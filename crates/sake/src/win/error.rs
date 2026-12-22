@@ -86,6 +86,14 @@ impl WinError {
     pub const FILE_EXISTS: WinError = WinError(80);
     /// ERROR_INVALID_PARAMETER
     pub const INVALID_PARAMETER: WinError = WinError(87);
+    /// ERROR_INVALID_SID
+    pub const INVALID_SID: WinError = WinError(1337);
+    /// ERROR_OLD_WIN_VERSION
+    pub const OLD_WIN_VERSION: WinError = WinError(1150);
+    /// ERROR_BAD_ARGUMENTS
+    pub const BAD_ARGUMENTS: WinError = WinError(160);
+    /// ERROR_CAN_NOT_COMPLETE (GetOutlineTextMetricsA の文字列が入らない)
+    pub const CAN_NOT_COMPLETE: WinError = WinError(1003);
     /// ERROR_GEN_FAILURE
     pub const GEN_FAILURE: WinError = WinError(31);
     /// ERROR_INSUFFICIENT_BUFFER
@@ -160,6 +168,10 @@ impl WinError {
     pub const NO_UNICODE_TRANSLATION: WinError = WinError(1113);
     /// ERROR_TOO_MANY_POSTS
     pub const TOO_MANY_POSTS: WinError = WinError(298);
+    /// ERROR_INVALID_MESSAGE
+    pub const INVALID_MESSAGE: WinError = WinError(1002);
+    /// ERROR_MESSAGE_SYNC_ONLY
+    pub const MESSAGE_SYNC_ONLY: WinError = WinError(1159);
     /// ERROR_INVALID_MONITOR_HANDLE
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
     /// ERROR_INVALID_WINDOW_HANDLE

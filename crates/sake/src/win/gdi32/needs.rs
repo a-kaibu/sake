@@ -7,7 +7,6 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::host::HostPath;
 use crate::win::ctx::Ctx;
-use crate::win::kernel32::file::{Started, Unstarted};
 use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::kernel32::vm::Origin;
 use crate::win::state;
@@ -134,35 +133,4 @@ pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(crate::win::api::unsupported(api, crate::win::cases::Gdi32Case::UnmeasuredFontFileName)),
     }
-}
-
-/// 道筋 `path` のフォントのファイル全体の読み込みを始める (kernel32 の [`read_whole`](crate::win::kernel32::file::read_whole))。
-///
-/// # 契約
-/// - 拒む: kernel32 の `read_whole` の拒むものなら `End`
-/// - 後: kernel32 の `read_whole` の答え @test(sake::guests fontfilew_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 開いた後で止まる
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
-pub(super) fn read_font_file(ctx: &mut Ctx<'_, '_, Gdi>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::kernel32::file::read_whole(&mut Ctx::new(win, env, at), path)
-}
-
-/// 全体を読んだフォントのファイルの要求の終端 `outcome` と中身 `data` から読んだバイト (kernel32 の
-/// [`whole_bytes`](crate::win::kernel32::file::whole_bytes))。
-///
-/// # 契約
-/// - 拒む: kernel32 の `whole_bytes` の拒むものなら `End`
-/// - 後: kernel32 の `whole_bytes` の答え (`expected` はファイルの表の長さ) @test(sake::guests fontfilew_matches_japanese_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
-#[flux_rs::spec(fn(kome::IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
-pub(super) fn whole_font_bytes(outcome: kome::IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
-    crate::win::kernel32::file::whole_bytes(outcome, expected, data)
 }

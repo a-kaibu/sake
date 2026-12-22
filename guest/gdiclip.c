@@ -29,7 +29,7 @@ static void show(const char *tag, LONG *rc) {
     put("\r\n");
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     static DWORD buf[64];
     static LONG rc[4];
     HDC dc;
@@ -179,5 +179,5 @@ int WINAPI entry(void) {
     }
 
     line("gdiclip: end", 1);
-    return 42;
+    ExitProcess(42);
 }

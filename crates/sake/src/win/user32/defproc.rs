@@ -232,7 +232,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
             let reply = set_title(ctx, encoding, handle, lparam)?;
             let shown = ctx.dll().window(hwnd).is_some_and(|window| window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
             // wparam は DrawCaption の旗: 題名の文字 (DC_TEXT) と、活性なら DC_ACTIVE (Windows 実機で 9)。
-            let active = ctx.dll().desktop.active == Some(handle) && !ctx.dll().desktop.behind;
+            let active = ctx.dll().desktop.activation.active() == Some(handle) && !ctx.dll().desktop.activation.behind();
             let flags = DC_TEXT | if active { DC_ACTIVE } else { 0 };
             match reply {
                 Reply::Return(TRUE) if shown => seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, flags, 0))], Done::Value(TRUE)),
@@ -266,7 +266,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_NCACTIVATE => nc_activate(ctx, api, handle, wparam),
         WM_NCPAINT if ctx.dll().window(hwnd).is_some_and(|window| window.menu.is_some() && window.visible) => nc_paint_menu(ctx, api, handle, wparam),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
-            if ctx.dll().desktop.active != Some(handle) {
+            if ctx.dll().desktop.activation.active() != Some(handle) {
                 return Err(unsupported(api, User32Case::ActivateInactiveWindow));
             }
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
@@ -274,7 +274,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam),
         // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
         WM_ERASEBKGND => {
-            let background = ctx.dll().classes.get(&atom).map_or(0, |class| class.background);
+            let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
             if background == 0 {
                 return Ok(Reply::Return(0));
             }
@@ -309,7 +309,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         super::wintext::WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, encoding, handle).map(Reply::Return),
         WM_SETICON | WM_GETICON => icon_message(ctx, api, handle, message, [wparam, lparam]),
         WM_SETCURSOR => {
-            let cursor = ctx.dll().classes.get(&atom).map_or(0, |class| class.cursor);
+            let cursor = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
                 return Err(unsupported(api, User32Case::ClassCursorSetCursor));
             }
@@ -318,14 +318,14 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_RBUTTONUP => {
             let client = point(lparam);
             let screen = Point { x: client.x.wrapping_add(client_rect.left), y: client.y.wrapping_add(client_rect.top) };
-            let send = Send::values(handle, WM_CONTEXTMENU, hwnd, point_lparam(screen));
-            seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
+            seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_CONTEXTMENU, hwnd, point_lparam(screen)))], Done::Value(0))
         }
+        super::family::WM_CANCELMODE if ctx.dll().desktop.capture.is_some() => Err(unsupported(api, User32Case::CancelModeWithCapture)),
         // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせは何もしない (guest/translateaccel.golden)。
         WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
         | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
-        | super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM => Ok(Reply::Return(0)),
+        | super::family::WM_CANCELMODE | super::family::WM_ENABLE | super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM => Ok(Reply::Return(0)),
         message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
         _ => Err(unsupported(api, User32Case::OtherLowMessage)),
@@ -357,11 +357,11 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 /// メニューの行を描いて ([`super::menu::draw_steps`]) TRUE (Windows 実機 guest/showframed.golden)。メニューの行の無い
 /// 題名の欄のあるウィンドウは、見えるかどうかによらず、ウィンドウで最初の WM_NCACTIVATE だけが WM_GETICON を
 /// ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (wParam に依らない)、二度目からは何も送らずに TRUE
-/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。他は何もせず TRUE。
+/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden。起こされた子のプロセスでも同じ: guest/fgchain.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。他は何もせず TRUE。
 ///
 /// # 契約
 /// - 拒む: メニューの行のある隠れたウィンドウ、[`super::menu::draw_steps`] の拒むもの なら `End`
-/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows)
+/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///
@@ -401,7 +401,7 @@ fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, w
     if wparam != 1 {
         return Err(unsupported(api, User32Case::PartialNcPaintWithMenu));
     }
-    if ctx.dll().desktop.active != Some(handle) {
+    if ctx.dll().desktop.activation.active() != Some(handle) {
         return Err(unsupported(api, User32Case::NcPaintInactiveWithMenu));
     }
     let steps = super::menu::draw_steps(ctx, handle, false)?;

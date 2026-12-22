@@ -1,4 +1,4 @@
-//! 書体の列挙 (gdi32 の `EnumFontFamiliesExA`・`EnumFontFamiliesA`)。
+//! 書体の列挙 (gdi32 の `EnumFontFamiliesExA`・`EnumFontFamiliesA`・`EnumFontsA`)。
 //!
 //! Windows 実機 (guest/fontenum.golden、1252 の CI の Windows Server) で測った規則:
 //! - LOGFONTA の文字集合と名前の組ごとに、決まった順に書体を呼び戻しへ渡す。DEFAULT_CHARSET と空の名前は書体と文字集合の
@@ -19,6 +19,9 @@
 //! 置き換えて渡す。名前があればその家族の形ごとに文字集合 0 の行と置き換えの名前の行。呼び戻しは (ENUMLOGFONTA、
 //! NEWTEXTMETRICA (TrueType でなければ TEXTMETRICA)、FontType、lParam)、止め方・答え・最後のエラーは Ex と同じ。表は 932 の
 //! 測った名前の分だけで、1252 の家族の列挙は測っていない。
+//!
+//! `EnumFontsA` (体験版 c02c の Inno Setup の子 trial.tmp。808 の guest/fontsa.c): どの名前と DC でも同じ引数の
+//! `EnumFontFamiliesA` と同じ書体を同じ順に同じ引数で渡し、答えと最後のエラーも同じ。
 
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
@@ -37,14 +40,17 @@ use crate::win::gdi32::Gdi;
 include!(concat!(env!("OUT_DIR"), "/fontlist_table.rs"));
 
 /// 書体の列挙の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!(Gdi32, "EnumFontFamiliesA", enum_font_families_a),
     api!(Gdi32, "EnumFontFamiliesExA", enum_font_families_ex_a),
+    api!(Gdi32, "EnumFontsA", enum_fonts_a),
 ];
 
 const API: &str = "EnumFontFamiliesExA";
 /// 家族の列挙の関数の名前。
 const FAMILY_API: &str = "EnumFontFamiliesA";
+/// EnumFontsA の名前 (家族の列挙と同じ)。
+const FONTS_API: &str = "EnumFontsA";
 /// ENUMLOGFONTA の名前の欄の大きさ (名前、全体の名前、形の名前)。
 const FAMILY_ROOMS: [usize; 3] = [32, 64, 32];
 /// NEWTEXTMETRICA の大きさ (TEXTMETRICA の 56 バイトと残りの 16 バイト)。
@@ -348,7 +354,7 @@ fn measured_family(page: CodePage, family: Option<&[u8]>) -> Option<&'static [u1
     }
 }
 
-/// `EnumFontFamiliesA(DC, 家族の名前, 呼び戻し, lParam)`。
+/// 関数 `api` (`EnumFontFamiliesA` か `EnumFontsA`) の家族の列挙 (DC、家族の名前、呼び戻し、lParam)。
 ///
 /// # 契約
 /// - 拒む: DC でないハンドル、読めないか 32 バイトまでに NUL の無い名前、測っていない名前かコードページなら `End`
@@ -358,18 +364,48 @@ fn measured_family(page: CodePage, family: Option<&[u8]>) -> Option<&'static [u1
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_font_families_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, family, proc_addr, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
+fn enum_font_families_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    walk_families(ctx, FAMILY_API, args)
+}
+
+/// `EnumFontsA(DC, 書体の名前, 呼び戻し, lParam)`。日本語の Windows 11 の 808 の PC (guest/fontsa.c) では、どの名前と DC
+/// でも呼び戻しの引数 (FontType・LOGFONTA・TEXTMETRICA と NEWTEXTMETRICA の残り・lParam)・順・答え・最後のエラーが
+/// 同じ引数の `EnumFontFamiliesA` と同じ (書体名の NUL より後ろは実機が前の中身を残すので比べない)。
+///
+/// # 契約
+/// - 拒む: DC でないハンドル、読めないか 32 バイトまでに NUL の無い名前、測っていない名前かコードページなら `End`
+/// - 後: 同じ引数の EnumFontFamiliesA と同じ書体を同じ順に呼び戻しへ渡し、同じ答え。最後のエラーは変えない @test(sake::guests fontsa_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn enum_fonts_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    walk_families(ctx, FONTS_API, args)
+}
+
+/// 家族の列挙 (EnumFontFamiliesA と EnumFontsA) を `api` の名前で始める。
+///
+/// # 契約
+/// - 拒む: DC でないハンドル、読めないか 32 バイトまでに NUL の無い名前、測っていない名前かコードページなら `api` の `End`
+/// - 後: 測った名前の書体を順に呼び戻しへ渡す列挙を始める @test(sake::guests fontfam_matches_japanese_windows) @test(sake::guests fontsa_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn walk_families(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, family, proc_addr, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
-    dc_ref_of(ctx.dll(), FAMILY_API, dc)?;
+    dc_ref_of(ctx.dll(), api, dc)?;
     let name = if family == 0 {
         None
     } else {
         let Ok(read) = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(family), FACE_ROOM).or_raise(at)? else {
-            return Err(unsupported(FAMILY_API, Gdi32Case::UnreadableName));
+            return Err(unsupported(api, Gdi32Case::UnreadableName));
         };
-        Some(read.ok_or(unsupported(FAMILY_API, Gdi32Case::NameWithoutNul))?)
+        Some(read.ok_or(unsupported(api, Gdi32Case::NameWithoutNul))?)
     };
-    let rows = measured_family(ctx.core().code_page, name.as_deref()).ok_or(unsupported(FAMILY_API, Gdi32Case::UnmeasuredCharsetAndName))?;
+    let rows = measured_family(ctx.core().code_page, name.as_deref()).ok_or(unsupported(api, Gdi32Case::UnmeasuredCharsetAndName))?;
     let mut rest = rows.to_vec();
     rest.reverse();
     let (gdi, core, _) = ctx.parts();

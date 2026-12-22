@@ -60,7 +60,7 @@ pub(super) enum DescShape {
 /// CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形 (装置の版で違うのは断る大きさ)。
 ///
 /// # 契約
-/// - 後: 0x14 は `Short`、0x24 は `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24 と guest/dsdesc7.golden の second.14・second.24)、7 の装置の 0x20 と 0x28 は `Refused` (guest/dsdesc7.golden の second.20・second.28)、他は `Unmeasured` @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows) @kani(dsound_desc_shape)
+/// - 後: 0x14 は `Short`、0x24 は `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24 と guest/dsdesc7.golden の second.14・second.24・guest/dsoundseven.golden の second.short・second.zero)、7 の装置の 0x20 と 0x28 は `Refused` (guest/dsdesc7.golden の second.20・second.28)、他は `Unmeasured` @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows) @test(sake::guests dsoundseven::the_default_host_matches_windows) @kani(dsound_desc_shape)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Version, u32) -> DescShape)]
@@ -108,5 +108,66 @@ pub(super) const fn primary_flags(flags: u32) -> PrimaryFlags {
         PRIMARYBUFFER | VOLUME | STICKY => PrimaryFlags::Made,
         GLOBAL => PrimaryFlags::Refused,
         _ => PrimaryFlags::Unmeasured,
+    }
+}
+
+/// guid3DAlgorithm の中身。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Algorithm {
+    /// 既定 (全て 0 の GUID、または算法の欄の無い形)。
+    Default,
+    /// DS3DALG_NO_VIRTUALIZATION。
+    NoVirtualization,
+    /// DS3DALG_HRTF_FULL か DS3DALG_HRTF_LIGHT。
+    Hrtf,
+    /// 知られていない GUID (欄を書かずに渡したごみの値)。
+    Unknown,
+}
+
+/// DS3DALG_NO_VIRTUALIZATION {C241333F-1C1B-11D2-94F5-00C04FC28ACA}・DS3DALG_HRTF_FULL {C2413340-…}・DS3DALG_HRTF_LIGHT {C2413342-…}。
+const NO_VIRTUALIZATION: [u8; 16] = [0x3F, 0x33, 0x41, 0xC2, 0x1B, 0x1C, 0xD2, 0x11, 0x94, 0xF5, 0x00, 0xC0, 0x4F, 0xC2, 0x8A, 0xCA];
+const HRTF_FULL: [u8; 16] = [0x40, 0x33, 0x41, 0xC2, 0x1B, 0x1C, 0xD2, 0x11, 0x94, 0xF5, 0x00, 0xC0, 0x4F, 0xC2, 0x8A, 0xCA];
+const HRTF_LIGHT: [u8; 16] = [0x42, 0x33, 0x41, 0xC2, 0x1B, 0x1C, 0xD2, 0x11, 0x94, 0xF5, 0x00, 0xC0, 0x4F, 0xC2, 0x8A, 0xCA];
+
+/// guid3DAlgorithm の 16 バイトの中身。
+///
+/// # 契約
+/// - 後: 0 は既定、DS3DALG_* はその算法、他は知られていない GUID @test(sake::guests dsoundseven::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: GUID はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&[u8; 16]) -> Algorithm)]
+pub(super) const fn algorithm_of(guid: &[u8; 16]) -> Algorithm {
+    match *guid {
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] => Algorithm::Default,
+        NO_VIRTUALIZATION => Algorithm::NoVirtualization,
+        HRTF_FULL | HRTF_LIGHT => Algorithm::Hrtf,
+        _ => Algorithm::Unknown,
+    }
+}
+
+/// CreateSoundBuffer が算法をどう扱うか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Verdict {
+    /// 算法に依らずバッファを作る。
+    Accept,
+    /// E_INVALIDARG。
+    Invalid,
+    /// Windows で測っていない組。
+    Unmeasured,
+}
+
+/// 版 `version` の装置の CreateSoundBuffer が、DSBCAPS_CTRL3D の有無 `positional` と算法 `algorithm` をどう扱うか。
+///
+/// # 契約
+/// - 後: 既定の算法はいつも受ける。7 の装置は知られていない GUID を読み捨て、DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D のあるときだけ受ける (Windows 実機 guest/dsoundseven.golden)。8 の装置は DSBCAPS_CTRL3D の無い算法を拒む (guest/dsound8.golden)。7 の装置の HRTF の算法と 8 の装置の DSBCAPS_CTRL3D の算法は測っていない @kani(dsound_algorithm_verdicts) @test(sake::guests dsoundseven::the_default_host_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 版と算法はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Version, bool, Algorithm) -> Verdict)]
+pub(super) const fn verdict(version: Version, positional: bool, algorithm: Algorithm) -> Verdict {
+    match (version, algorithm) {
+        (Version::Seven | Version::Eight, Algorithm::Default) | (Version::Seven, Algorithm::Unknown) => Verdict::Accept,
+        (Version::Seven, Algorithm::Hrtf) => Verdict::Unmeasured,
+        (Version::Seven, Algorithm::NoVirtualization) => if positional { Verdict::Accept } else { Verdict::Invalid },
+        (Version::Eight, Algorithm::NoVirtualization | Algorithm::Hrtf | Algorithm::Unknown) => if positional { Verdict::Unmeasured } else { Verdict::Invalid },
     }
 }

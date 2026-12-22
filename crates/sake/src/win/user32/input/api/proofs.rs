@@ -17,8 +17,9 @@ fn user_framed_show() {
     assert_eq!(framed_show(menu, pending, empty) == FramedShow::MenuBar, menu && pending);
 }
 
-/// 全ての見え方・形・活性・表示の指定で: 何も送らないのは見えるウィンドウへの SW_SHOW だけ、前面に見せるのは活性の無いときの
-/// 隠れた大きさのあるポップアップへの SW_SHOW だけ、後ろに見せるのは活性の無いときの測った三つの形への SW_SHOWDEFAULT だけ、
+/// 全ての見え方・形・活性・表示の指定で: 何も送らないのは見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE
+/// だけ、前面に見せるのは活性の無いときの隠れた大きさのあるポップアップと WM_SIZE をまだ送っていないメニューの行の無いウィンドウへの
+/// SW_SHOW だけ、後ろに見せるのは活性の無いときの測った三つの形への SW_SHOWDEFAULT と隠れた大きさ 0 のポップアップへの SW_SHOW だけ、
 /// 活性化を送らずに見せるのはもう活性の測った形への二つの指定だけで、他の指定は止まる。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -32,13 +33,16 @@ fn user_framed_call() {
     };
     let nobody = active == ActiveNow::Nobody;
     let measured = matches!(shape, FramedShow::MenuBar | FramedShow::EmptyPopup | FramedShow::WithoutMenuBar);
-    let area = shape == FramedShow::PopupWithArea;
+    let front = matches!(shape, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar);
+    let empty = shape == FramedShow::EmptyPopup;
     let call = framed_call(visible, shape, active, command);
-    assert_eq!(call == Ok(FramedCall::Already), visible && command == SW_SHOW);
-    assert_eq!(call == Ok(FramedCall::Front), !visible && nobody && area && command == SW_SHOW);
-    assert_eq!(call == Ok(FramedCall::Behind), !visible && nobody && measured && command == SW_SHOWDEFAULT);
+    assert_eq!(call == Ok(FramedCall::Already), visible && (command == SW_SHOW || empty && command == SW_RESTORE));
+    assert_eq!(call == Ok(FramedCall::Front), !visible && nobody && front && command == SW_SHOW);
+    assert_eq!(call == Ok(FramedCall::Behind), !visible && nobody && (measured && command == SW_SHOWDEFAULT || empty && command == SW_SHOW));
     assert_eq!(
         call == Ok(FramedCall::Kept),
         !visible && active == ActiveNow::This && shape == FramedShow::WithoutMenuBar && (command == SW_SHOW || command == SW_SHOWDEFAULT),
     );
 }
+
+use super::{FramedCall, FramedShow, SW_RESTORE, SW_SHOW, SW_SHOWDEFAULT, framed_call, framed_show};

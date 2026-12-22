@@ -73,7 +73,7 @@ pub const CS_OWNDC: u32 = 0x0020;
 /// - 失敗: 変えうる ctx — DC を作った後で、その状態が無いと分かる
 fn kept_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Result<Option<Hgdi>, End> {
     let window = ctx.dll().windows.get(&hwnd).ok_or(state("ウィンドウが無い"))?;
-    let style = ctx.dll().classes.get(&window.atom).map_or(0, |class| class.style);
+    let style = ctx.dll().local.classes.get(&window.atom).map_or(0, |class| class.style);
     let Some(kind) = DcKind::kept(style, window.atom) else { return Ok(None) };
     let Some((handle, before)) = ctx.dll().dcs.kept(kind, hwnd) else {
         let dc = super::needs::window_dc(ctx, hwnd, system)?;

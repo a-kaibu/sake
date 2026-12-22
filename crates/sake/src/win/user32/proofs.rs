@@ -169,51 +169,17 @@ fn user_popup_default_placement() {
     }
 }
 
-/// ポップアップの様式は、枠の無いものと、題名の欄・システムメニュー・最小化のボタンに最大化のボタンと大きさを変える枠を
-/// 足したものだけを受け、題名の欄があれば WS_EX_WINDOWEDGE、大きさを変える枠があるときだけ WM_GETMINMAXINFO を送る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_popup_frame() {
-    let style: u32 = kani::any();
-    let body = style & !(0x8000_0000 | 0x0200_0000 | 0x0400_0000);
-    match crate::win::user32::frame::popup_frame(style) {
-        Some((0, false)) => assert_eq!(body, 0),
-        Some((0x100, thick)) => {
-            assert_eq!(body & !(0x0001_0000 | 0x0004_0000), 0x00C0_0000 | 0x0008_0000 | 0x0002_0000);
-            assert_eq!(thick, body & 0x0004_0000 != 0);
-        }
-        Some(_) => panic!("測っていない拡張の様式"),
-        None => assert!(body != 0 && body & !(0x0001_0000 | 0x0004_0000) != 0x00C0_0000 | 0x0008_0000 | 0x0002_0000),
-    }
-}
-
-/// 重なるウィンドウの様式は、様式 0 なら題名の欄 (WS_CAPTION) を足し、題名の欄のある測った様式はそのまま、他は受けない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_overlapped_style() {
-    let style: u32 = kani::any();
-    let measured = 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0001_0000 | 0x0004_0000 | 0x0400_0000 | 0x0200_0000;
-    match crate::win::user32::frame::overlapped_style(style) {
-        Some(0x00C0_0000) if style == 0 => {}
-        Some(kept) => {
-            assert_eq!(kept, style);
-            assert_eq!(style & !measured, 0);
-            assert_eq!(style & 0x00C0_0000, 0x00C0_0000);
-        }
-        None => assert!(style != 0 && (style & !measured != 0 || style & 0x00C0_0000 != 0x00C0_0000)),
-    }
-}
-
-/// システムメニューは、題名の欄のある重なるウィンドウかポップアップの測った様式だけで答え、WS_SYSMENU の有無だけで決まる。
-/// 任意の様式。
+/// システムメニューは、題名の欄のある隠れた重なるウィンドウかポップアップの測った様式と、WS_VISIBLE を足した題名の欄・システムメニュー・
+/// 最小化のボタンのポップアップだけで答え、WS_SYSMENU の有無だけで決まる。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_measured_system_menu_style() {
-    use crate::win::user32::frame::{SystemMenu, system_menu};
+    use crate::win::user32::menu::system::{SystemMenu, system_menu};
     let style: u32 = kani::any();
-    let measured = style & 0x00C0_0000 == 0x00C0_0000 && style & !0x86CF_0000 == 0;
+    let hidden = style & 0x00C0_0000 == 0x00C0_0000 && style & !0x86CF_0000 == 0;
+    let popup = style & !0x1200_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
     let expected = if style & 0x0008_0000 == 0 { SystemMenu::Absent } else { SystemMenu::Standard };
-    assert!(system_menu(style) == measured.then_some(expected));
+    assert!(system_menu(style) == (hidden || popup).then_some(expected));
 }
 
 /// システムメニューの項目: 0 は灰色で選べない区切り、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE だけが Windows の絵の
@@ -274,14 +240,19 @@ fn user_char_prev_offset() {
     assert!(got + char_width(pages, span[got]) >= len);
 }
 
-/// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33 だけが列になり、どちらも後ろの窓は他のアプリの
-/// ウィンドウ、WM_NCCALCSIZE の旗は WM_WINDOWPOSCHANGED の旗に 0x1800 を足したもの、HWND_TOP だけが最後のエラーを 0 に
-/// する。任意の後ろの窓と旗。
+/// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33、特別な四つの値と 0x37 だけが列になる。0x37 の
+/// 後ろの窓は渡した値、他は他のアプリのウィンドウ。WM_NCCALCSIZE の旗は WM_WINDOWPOSCHANGED の旗に 0x1800 を足したもので、
+/// HWND_TOP と 0x33 だけが最後のエラーを 0 にする。任意の後ろの窓と旗。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_frame_request() {
     let (after, flags): (u32, u32) = (kani::any(), kani::any());
+    let special = after <= 1 || after >= (-2i32).cast_unsigned();
     match crate::win::user32::place::frame_request(after, flags) {
+        Some(request) if flags == 0x37 => {
+            assert!(special);
+            assert_eq!((request.requested, request.after, request.calc, request.placed, request.cleared), (0x37, after, 0x183F, 0x3F, false));
+        }
         Some(request) => {
             assert_eq!(request.requested, flags);
             assert_eq!(request.after, crate::win::user32::input::api::OTHER_APP_WINDOW);
@@ -294,7 +265,7 @@ fn user_frame_request() {
                 assert_eq!((request.placed, request.cleared), (0x3B, true));
             }
         }
-        None => assert!(!((after == (-2i32).cast_unsigned() && flags == 0x233) || (after == 0 && flags == 0x33))),
+        None => assert!(!((after == (-2i32).cast_unsigned() && flags == 0x233) || (after == 0 && flags == 0x33) || (special && flags == 0x37))),
     }
 }
 
@@ -369,6 +340,8 @@ fn user_get_menu_field() {
     let child = super::family::Family::Child { parent: super::Hwnd(kani::any()), id };
     assert_eq!(super::family::menu_field(child, menu), id);
     assert_eq!(super::family::menu_field(super::family::Family::Top, menu), menu.unwrap_or(0));
+    let owned = super::family::Family::Owned { owner: super::Hwnd(kani::any()) };
+    assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
 /// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの

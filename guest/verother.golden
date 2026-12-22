@@ -1,0 +1,14 @@
+verother: start
+copy.size=0x00000274 error=0x00000000 handle=0x00000000
+copy.info=0x00000001 error=0x00000000 same_as_own=0x00000001 untouched=0x00000000
+dll.size=0x00000274 error=0x00000000 handle=0x00000000
+dll.info=0x00000001 error=0x00000000 same_as_own=0x00000001 untouched=0x00000000
+bare.size=0x00000000 error=0x00000715 handle=0x00000000
+bare.info=0x00000000 error=0x00000715 same_as_own=0x00000000 untouched=0x00000001
+text.size=0x00000000 error=0x00000714 handle=0x00000000
+text.info=0x00000000 error=0x00000714 same_as_own=0x00000000 untouched=0x00000001
+mz.size=0x00000000 error=0x00000714 handle=0x00000000
+mz.info=0x00000000 error=0x00000714 same_as_own=0x00000000 untouched=0x00000001
+empty.size=0x00000000 error=0x00000714 handle=0x00000000
+empty.info=0x00000000 error=0x00000714 same_as_own=0x00000000 untouched=0x00000001
+verother: exit

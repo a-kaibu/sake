@@ -13,7 +13,7 @@ pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
 mod draw;
-pub(crate) use draw::erase_background;
+pub(crate) use self::draw::erase_background;
 pub mod object;
 pub(in crate::win) mod packed;
 pub mod palette;
@@ -24,8 +24,8 @@ pub(crate) mod text;
 pub(crate) mod wide;
 mod needs;
 
-pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
-pub(crate) use draw::draw_bitmap;
+pub(crate) use self::draw::{fill_rect, frame_rect, invert_rect};
+pub(crate) use self::draw::draw_bitmap;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -33,9 +33,9 @@ use kome::ThreadId;
 
 use crate::guest::Va;
 use crate::win::user32::Hwnd;
-use text::font::Font;
-use pen::Pen;
-use surface::{Layout, Quad, Region, Rgb};
+use self::text::font::Font;
+use self::pen::Pen;
+use self::surface::{Layout, Quad, Region, Rgb};
 
 include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
 
@@ -135,9 +135,86 @@ pub struct Device {
     pub format: Format,
     /// 画素の色 (幅 × 高さ、上の行から)。
     pub pixels: Vec<surface::Rgb>,
-    /// 32 ビットの BI_RGB の資源から読んだ画素の上の 8 ビット (LoadBitmapA。`None` は全て 0)。残したビットマップへの
-    /// 描画は上の 8 ビットの扱いを測っていないので断る。
-    pub spare: Option<Vec<u8>>,
+    /// 画素の上の 8 ビット。
+    pub spare: Spare,
+}
+
+/// 装置のビットマップの画素の、色に使わない上の 8 ビット。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Spare {
+    /// 全て 0。
+    Zero,
+    /// 32 ビットの BI_RGB の画素から読んだもの (LoadBitmapA と ImageList_Read)。残したビットマップへの描画は
+    /// 上の 8 ビットの扱いを測っていないので断る。
+    Kept(Vec<u8>),
+    /// WHITENESS で塗ったことのあるビットマップの画素ごとの値。`None` は、塗った後に値を測っていない描画で書いた画素。
+    Painted(Vec<Option<u8>>),
+}
+
+impl Device {
+    /// 画素の範囲 `range` を WHITENESS (`top` が 0xFF) か BLACKNESS (`top` が 0) で塗ったときの上の 8 ビットを覚える。
+    ///
+    /// Windows 実機 (guest/compatbits.golden の white と black): 塗った画素の 32 ビットは 0xFFFFFFFF と 0x00000000。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットの形式で `top` が 0 でないか塗ったことがあれば、範囲の画素の値が `top` @test(sake::guests compatbits::the_default_host_matches_windows) @kani(gdi_spare_painted)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
+    #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>, u8))]
+    fn paint_spare(&mut self, range: core::ops::Range<usize>, top: u8) {
+        if self.format == Format::Mono {
+            return;
+        }
+        if self.spare == Spare::Zero && top != 0 {
+            self.spare = Spare::Painted(vec![Some(0); self.pixels.len()]);
+        }
+        self.set_spare(range, Some(top));
+    }
+
+    /// 画素の範囲 `range` を、上の 8 ビットの値を測っていない描画で書いたことを覚える。
+    ///
+    /// # 契約
+    /// - 後: 塗ったことのあるビットマップなら範囲の画素の値は分からない。他は変えない @kani(gdi_spare_painted)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
+    #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>))]
+    fn forget_spare(&mut self, range: core::ops::Range<usize>) {
+        self.set_spare(range, None);
+    }
+
+    /// 塗ったことのあるビットマップの画素の範囲 `range` の値を `value` にする。
+    ///
+    /// # 契約
+    /// - 後: `Painted` なら範囲の画素の値が `value`。他は変えない @kani(gdi_spare_painted)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
+    #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>, Option<u8>))]
+    fn set_spare(&mut self, range: core::ops::Range<usize>, value: Option<u8>) {
+        if let Spare::Painted(tops) = &mut self.spare
+            && let Some(slots) = tops.get_mut(range)
+        {
+            slots.fill(value);
+        }
+    }
+
+    /// `index` 番目の画素の上の 8 ビット。
+    ///
+    /// # 契約
+    /// - 拒む: 塗った後に値を測っていない描画で書いた画素なら `None`
+    /// - 後: 残した値か塗った値。他は 0 @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_spare_painted)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (ビットマップの外は 0)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<u8>)]
+    fn spare_of(&self, index: usize) -> Option<u8> {
+        match &self.spare {
+            Spare::Zero => Some(0),
+            Spare::Kept(tops) => Some(tops.get(index).copied().unwrap_or(0)),
+            Spare::Painted(tops) => tops.get(index).copied().unwrap_or(Some(0)),
+        }
+    }
 }
 
 /// DC が描く先。
@@ -802,7 +879,7 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 13] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 15] = [
     &api::APIS,
     &attrs::APIS,
     &device::APIS,
@@ -815,6 +892,8 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 13] = [
     &text::draw::APIS,
     &text::font::APIS,
     &text::fontlist::APIS,
+    &text::outlinetm::APIS,
+    &text::glyphform::APIS,
     &text::fontfile::APIS,
 ];
 

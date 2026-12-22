@@ -19,12 +19,15 @@
 //! 隠れたウィンドウの枠を変える SetWindowPos (SWP_FRAMECHANGED。113f の体験版。guest/sysmenuthick.golden) は SetMenu・
 //! DrawMenuBar と同じ列 ([`crate::win::user32::menu::set`]) を、渡した旗と他のアプリのウィンドウの後ろの窓で送る ([`frame_request`])。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::input::api::OTHER_APP_WINDOW;
-use super::menu::set::Reframe;
+use super::menu::set::{Reframe, SWP_FRAME};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Hwnd, Rect};
 use crate::end::End;
@@ -47,6 +50,10 @@ pub static APIS: [Api; 5] = [
 const HWND_NOTOPMOST: u32 = (-2i32).cast_unsigned();
 /// HWND_TOP。
 const HWND_TOP: u32 = 0;
+/// HWND_BOTTOM。
+const HWND_BOTTOM: u32 = 1;
+/// HWND_TOPMOST。
+const HWND_TOPMOST: u32 = (-1i32).cast_unsigned();
 /// 枠を変える SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED)。
 const REFRAME: u32 = 0x0033;
 /// 持ち主の Z 順を変えない枠を変える SetWindowPos の旗 (REFRAME | SWP_NOOWNERZORDER)。
@@ -79,11 +86,11 @@ const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// 項目を足した後に呼ぶもの。guest/sysmenuthick.golden) なら、その列の形。
 ///
 /// # 契約
-/// - 拒む: 下の二つの形の他は `None` (測っていない旗か後ろの窓。SetWindowPos の他の形の扱いに回る)
+/// - 拒む: 下の三つの形の他は `None` (測っていない旗か後ろの窓。SetWindowPos の他の形の扱いに回る)
 /// - 後: HWND_NOTOPMOST と SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_NOOWNERZORDER (0x233) は、
 ///   後ろの窓を他のアプリのウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOZORDER と SWP_NOREDRAW を足す (最後のエラーは
 ///   変えない)。HWND_TOP と SWP_NOOWNERZORDER の無い 0x33 は、初めに最後のエラーを 0 にし、後ろの窓を他のアプリの
-///   ウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOREDRAW を足す。どちらも WM_NCCALCSIZE の WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_frame_request)
+///   ウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOREDRAW を足す。どちらも WM_NCCALCSIZE の WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの。SWP_NOZORDER つきの 0x37 は、HWND_TOP・HWND_BOTTOM・HWND_TOPMOST・HWND_NOTOPMOST のどれでも、後ろの窓を渡した値のままにした SetMenu と同じ形 (最後のエラーも最前面の様式も変えない) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests swpnoz::the_default_host_matches_windows) @kani(user_frame_request)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Option<Reframe>)]
@@ -91,6 +98,7 @@ pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32) -> Opt
     match (after, flags) {
         (HWND_NOTOPMOST, REFRAME_KEEP_OWNER) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_NOTOPMOST, placed: flags | SWP_NOZORDER | SWP_NOREDRAW, cleared: false }),
         (HWND_TOP, REFRAME) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_TOP, placed: flags | SWP_NOREDRAW, cleared: true }),
+        (HWND_TOP | HWND_BOTTOM | HWND_TOPMOST | HWND_NOTOPMOST, SWP_FRAME) => Some(Reframe::unordered(after)),
         _ => None,
     }
 }
@@ -128,6 +136,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if flags == SWP_NOZORDER {
         return move_shown(ctx, hwnd, [x, y, cx, cy].map(u32::cast_signed));
     }
+    if flags == super::destroy::SWP_HIDE {
+        return hide(ctx, Hwnd(hwnd));
+    }
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if after != HWND_NOTOPMOST {
         return Err(unsupported(API, User32Case::OtherZOrder));
@@ -138,7 +149,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if window.visible || window.window == window.client {
         return Err(unsupported(API, User32Case::VisibleOrFrameless));
     }
-    if !ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some() {
+    if !ctx.dll().desktop.activation.focused() || ctx.dll().desktop.activation.active().is_some() {
         return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
     }
     let handle = Hwnd(hwnd);
@@ -215,7 +226,7 @@ fn place_hidden(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Re
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let (width, height) = window.client.size();
     hidden_place_case(window.visible, window.style, window.menu.is_some(), width == 0 || height == 0).map_err(|case| unsupported(API, case))?;
-    if !ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some() {
+    if !ctx.dll().desktop.activation.focused() || ctx.dll().desktop.activation.active().is_some() {
         return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
     }
     let [left, top, cx, cy] = rect;
@@ -223,7 +234,7 @@ fn place_hidden(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Re
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let mut steps = vec![
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: HWND_TOP, rect, flags: PLACE_FRAMED }), Check::Nothing),
-        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: HWND_TOP, flags: PLACE_FRAMED_CALC }, Check::Framed(handle)),
+        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: HWND_TOP, flags: PLACE_FRAMED_CALC }, Check::CalcSize(handle)),
         Step::Succeed,
     ];
     steps.extend(super::input::activated_steps(handle, super::input::Place::Behind));
@@ -301,7 +312,7 @@ fn move_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4]) -> Result<
     let handle = Hwnd(hwnd);
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let (width, height) = window.client.size();
-    let presence = match (window.visible, ctx.dll().desktop.active == Some(handle)) {
+    let presence = match (window.visible, ctx.dll().desktop.activation.active() == Some(handle)) {
         (false, _) => Presence::Hidden,
         (true, false) => Presence::Inactive,
         (true, true) => Presence::Active,
@@ -466,11 +477,67 @@ pub(in crate::win::user32) const fn kept_style(value: u32, top: bool) -> u32 {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    let (old, top) = ctx.dll().window(hwnd.0).map_or((0, false), |window| (window.style, window.family == super::Family::Top));
+    let (old, top) = ctx.dll().window(hwnd.0).map_or((0, false), |window| (window.style, super::family::listed(window.family)));
     let kept = kept_style(value, top);
     if old != kept {
         return Err(unsupported(api, User32Case::ChangeStyle));
     }
     let send = |message, new| Step::Send(Send { hwnd, message, wparam: Param::Value(GWL_STYLE), lparam: Param::Style([old, new]), check: Check::Nothing });
     seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING, value), send(WM_STYLECHANGED, kept)], Done::Value(old))
+}
+
+/// SetWindowPos の SWP_HIDEWINDOW (旗 0x97) で隠すと測ったウィンドウか: 子の無いトップレベルの、隠れたウィンドウか、
+/// 前面でない活性の見えるウィンドウ (体験版 c02c の Delphi の TApplication。Windows 実機 guest/swphide.golden)。
+///
+/// # 契約
+/// - 拒む: トップレベルでないか子のある、または前面でない活性でない見えるウィンドウは [`User32Case::HideUnmeasured`] @kani(user_hide_case)
+/// - 後: 見えれば [`Hiding::Shown`]、隠れていれば [`Hiding::Hidden`] @test(sake::guests swphide::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 真偽はどの組でも (比べるだけ)
+#[flux_rs::spec(fn(bool, bool, bool) -> Result<Hiding, User32Case>)]
+pub(in crate::win::user32) const fn hide_case(lone_top: bool, visible: bool, active_behind: bool) -> Result<Hiding, User32Case> {
+    match (lone_top, visible, active_behind) {
+        (false, _, _) | (true, true, false) => Err(User32Case::HideUnmeasured),
+        (true, true, true) => Ok(Hiding::Shown),
+        (true, false, _) => Ok(Hiding::Hidden),
+    }
+}
+
+/// SetWindowPos の SWP_HIDEWINDOW で隠す形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum Hiding {
+    /// 見える: WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED。活性とフォーカスは残す。
+    Shown,
+    /// 隠れている: WM_WINDOWPOSCHANGING だけ。
+    Hidden,
+}
+
+/// SetWindowPos(`hwnd`, .., SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW) で隠す。
+///
+/// # 契約
+/// - 拒む: [`hide_case`] の拒むウィンドウは `Unsupported`。ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 見えれば WM_WINDOWPOSCHANGING (旗 0x97)・隠す・WM_WINDOWPOSCHANGED (旗 0x20001897)、隠れていれば WM_WINDOWPOSCHANGING だけを送って TRUE。活性とフォーカスと最後のエラーは変えない (guest/swphide.golden) @test(sake::guests swphide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
+fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
+    let at = ctx.at();
+    let window = ctx.dll().window(hwnd.0).ok_or(crate::win::state("確かめたウィンドウが無い"))?;
+    let lone_top = super::family::parent_word(window.family) == 0 && super::family::first_leaf(ctx.dll(), hwnd).is_none() && !super::family::owns(ctx.dll(), hwnd);
+    let desktop = &ctx.dll().desktop;
+    let active_behind = desktop.activation.active() == Some(hwnd) && desktop.activation.behind();
+    let case = hide_case(lone_top, window.visible, active_behind).map_err(|case| unsupported("SetWindowPos", case))?;
+    let steps = match case {
+        Hiding::Shown => {
+            let [changing, hidden, changed] = super::destroy::hiding_steps(hwnd, window.window);
+            vec![changing, hidden, changed, Step::Effect(Effect::Arranged)]
+        }
+        Hiding::Hidden => {
+            let [changing, ..] = super::destroy::hiding_steps(hwnd, window.window);
+            vec![changing]
+        }
+    };
+    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }

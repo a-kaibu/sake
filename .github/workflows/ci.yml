@@ -47,6 +47,8 @@ jobs:
         run: python3 -B scripts/ci/api_evidence.py --base "$BASE"
       - name: 変異試験の台帳と守る関数の書き方
         run: python3 -B scripts/ci/mutants.py check
+      - name: 台帳の並び (名前の順) と、項目ごとの合流の自己試験
+        run: python3 -B scripts/ci/test_ledgers.py && python3 -B scripts/ci/ledgers.py check
       - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
@@ -382,6 +384,10 @@ jobs:
         shell: pwsh
         timeout-minutes: 5
         run: scripts/ci/system-fonts.ps1
+      - name: D3DX 9 の 35 版 (d3dx9_35.dll、guest/asmps10.golden のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/d3dx9.ps1
       - name: 実機比較の環境を記録
         shell: pwsh
         run: |

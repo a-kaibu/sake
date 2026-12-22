@@ -1,13 +1,19 @@
 //! comctl32 の関数と、その状態。
 
 pub mod cases;
+pub(super) mod imagelist;
 pub(super) mod init;
+mod needs;
 
 /// comctl32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Default)]
 pub struct Comctl32 {
     /// `InitCommonControlsEx` で登録した種類 (ICC_* のビット)。
     pub(super) registered: u32,
+    /// 画像の並び (ハンドルごと)。
+    lists: std::collections::BTreeMap<u32, imagelist::List>,
+    /// 画像の並びを作ったことがあるか (初めて作るときだけ最後のエラーが 0 になる)。
+    listed: bool,
 }
 
 impl crate::win::ctx::DllState for Comctl32 {
@@ -21,7 +27,8 @@ impl crate::win::ctx::DllState for Comctl32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Comctl32`] の [`crate::win::api::Dll::tables`])。win/comctl32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+    &imagelist::APIS,
     &init::APIS,
 ];
 

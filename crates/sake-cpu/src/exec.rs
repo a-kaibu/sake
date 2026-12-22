@@ -528,6 +528,37 @@ impl<B: Bus> Ctx<'_, B> {
         Ok(value)
     }
 
+    /// スタックへ `value` の下の 16 ビットを積む書き込みを作り、ESP を進める (PUSHFW)。
+    ///
+    /// # 契約
+    /// - 後: ESP を 2 減らし、新しい ESP へ `value` の下の 16 ビットを書く書き込み @test(word_flags_push_and_pop_two_bytes)
+    /// - 変える: self.next
+    ///
+    /// 篩型で絞らない: スタックの番地は 2^32 で回る算術の全てのビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&mut Self, u32) -> Store)]
+    const fn push_word(&mut self, value: u32) -> Store {
+        let esp = self.next.reg(Reg::Esp).wrapping_sub(2);
+        self.next.set_reg(Reg::Esp, esp);
+        Store::value(esp, Width::W16, value & 0xFFFF)
+    }
+
+    /// スタックから 16 ビットを下ろし、ESP を進める (POPFW)。
+    ///
+    /// # 契約
+    /// - 拒む: スタックの先頭を読めなければ `Fault`
+    /// - 後: スタックの先頭の 16 ビット (上は 0) を返し、ESP を 2 増やした @test(word_flags_push_and_pop_two_bytes)
+    /// - 変える: self.bus, self.next
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
+    ///
+    /// 篩型で絞らない: 読んだ値はビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&mut Self) -> Result<u32, Exit>)]
+    fn pop_word(&mut self) -> Result<u32, Exit> {
+        let esp = self.next.reg(Reg::Esp);
+        let value = self.load(Width::W16, esp)?;
+        self.next.set_reg(Reg::Esp, esp.wrapping_add(2));
+        Ok(value)
+    }
+
     /// # 契約
     /// - 後: 即値の回数か、命令の前の CL (8 ビット) @flux
     #[flux_rs::spec(fn(&Self, Count) -> u32{v: v < 256})]

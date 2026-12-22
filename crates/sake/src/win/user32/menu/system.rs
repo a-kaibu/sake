@@ -23,7 +23,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
-use crate::win::user32::frame::{SystemMenu, system_menu};
+use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
 use crate::win::user32::menu::{Bar, Item, Menu, Target};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -37,6 +37,34 @@ pub static APIS: [Api; 4] = [
     api!(User32, "SetClassLongA", set_class_long_a),
     api!(User32, "GetClassLongA", get_class_long_a),
 ];
+
+/// ウィンドウのシステムメニュー。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SystemMenu {
+    /// 無い (GetSystemMenu は NULL)。
+    Absent,
+    /// 7 つの項目 (様式のボタンや枠で変わらない)。
+    Standard,
+}
+
+/// 様式 `style` のウィンドウのシステムメニュー (Windows 実機 guest/sysmenustyle.golden、WS_VISIBLE で作った見えるポップアップは
+/// guest/sysmenuvis.golden)。
+///
+/// # 契約
+/// - 拒む: 題名の欄のある隠れた重なるウィンドウかポップアップでも、WS_VISIBLE を除いて [`is_captioned_popup`] でもなければ `None` (Windows で測っていない)
+/// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32) -> Option<SystemMenu>)]
+#[must_use]
+pub const fn system_menu(style: u32) -> Option<SystemMenu> {
+    const BOXES: u32 = WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+    let hidden = style & WS_CAPTION == WS_CAPTION && style & !(WS_CAPTION | BOXES | WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == 0;
+    if !hidden && !is_captioned_popup(style & !WS_VISIBLE) {
+        return None;
+    }
+    Some(if style & WS_SYSMENU == 0 { SystemMenu::Absent } else { SystemMenu::Standard })
+}
 
 /// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。
 pub(in crate::win::user32) const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
@@ -206,7 +234,7 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
     const API: &str = "SetClassLongA";
     let field = class_field(index).ok_or(unsupported(API, User32Case::OtherClassIndex))?;
     let atom = class_of(ctx, API, hwnd)?;
-    let class = ctx.dll_mut().classes.get_mut(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
+    let class = ctx.dll_mut().local.classes.get_mut(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
     match field {
         ClassField::Icon => {
             if value == 0 {
@@ -237,7 +265,7 @@ fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> R
     const API: &str = "GetClassLongA";
     let field = class_field(index).ok_or(unsupported(API, User32Case::OtherClassIndex))?;
     let atom = class_of(ctx, API, hwnd)?;
-    let class = ctx.dll().classes.get(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
+    let class = ctx.dll().local.classes.get(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
     match field {
         ClassField::Icon => Ok(Reply::Return(class.icon)),
         ClassField::Style if measured_style(class.style) => Ok(Reply::Return(class.style)),

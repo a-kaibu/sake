@@ -4,6 +4,7 @@
 //! ここはゲストのメモリに触れない。呼び出し側が面のメモリから行の帯を読み、ここで画素を書き換え、
 //! 書き戻す。規則は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
 
+use crate::win::geom::Point;
 use crate::win::pixels::{self, Masks};
 
 /// 面の画素の形式。
@@ -389,26 +390,73 @@ pub fn copy(dst: &mut [u8], dst_plane: Plane, src: &[u8], src_plane: Plane, tran
     if dst_plane.format != src_plane.format || !dst_plane.contains(to) || !src_plane.contains(from) {
         return None;
     }
-    let (left, top) = (u32::try_from(to.left).ok()?, u32::try_from(to.top).ok()?);
+    stretch(dst, dst_plane, Point { x: 0, y: 0 }, src, src_plane, Transfer { from, to, key }, clip)
+}
+
+/// 転送元の矩形を転送先の矩形へ `scale_index` の規則で写した画のうち、面に入る部分だけを書く。面の左上の画素は、転送先の座標の
+/// `corner` にある。転送先の矩形は面よりどれだけ大きくても (画面の外へ出ても) よく、面の外の画素は計算しない。
+///
+/// # 契約
+/// - 拒む: 形式が違う、転送元の矩形が面の外、転送先の矩形が空なら何も書かずに `None`。バイト列が面より短ければ、書けたところまで書いて `None` @test(a_part_of_a_transfer_matches_the_whole)
+/// - 後: 面の各画素のうち転送先の矩形に入るものは、矩形の全体へ写したときと同じ画素。色のキーと同じ画素、クリップの矩形の外、転送先の矩形の外は変えない @test(a_part_of_a_transfer_matches_the_whole)
+/// - 変える: dst
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut [u8], Plane, Point<i32>, &[u8], Plane, Transfer, Option<&[Rect]>) -> Option<()>)]
+pub fn stretch(dst: &mut [u8], dst_plane: Plane, corner: Point<i32>, src: &[u8], src_plane: Plane, transfer: Transfer, clip: Option<&[Rect]>) -> Option<()> {
+    let Transfer { from, to, key } = transfer;
+    if dst_plane.format != src_plane.format || !src_plane.contains(from) {
+        return None;
+    }
     let (src_left, src_top) = (u32::try_from(from.left).ok()?, u32::try_from(from.top).ok()?);
     let (sw, sh) = (from.width()?, from.height()?);
     let (dw, dh) = (to.width()?, to.height()?);
-    for y in top..u32::try_from(to.bottom).ok()? {
-        let sy = src_top.checked_add(scale_index(sh, dh, y.checked_sub(top)?)?)?;
-        for x in left..u32::try_from(to.right).ok()? {
-            let sx = src_left.checked_add(scale_index(sw, dw, x.checked_sub(left)?)?)?;
+    let Some(part) = to.overlap(dst_plane.bounds().moved(corner.x, corner.y)?) else { return Some(()) };
+    for y in part.top..part.bottom {
+        let sy = src_top.checked_add(scale_index(sh, dh, distance(to.top, y)?)?)?;
+        let row = distance(corner.y, y)?;
+        for x in part.left..part.right {
+            let sx = src_left.checked_add(scale_index(sw, dw, distance(to.left, x)?)?)?;
             let value = src_plane.get(src, sx, sy)?;
             // クリップの矩形があるとき、どれかに入る画素だけを写す (実機: ddclip)。
-            let inside = match clip {
-                None => true,
-                Some(rects) => {
-                    let (xi, yi) = (i32::try_from(x).ok()?, i32::try_from(y).ok()?);
-                    rects.iter().any(|rect| xi >= rect.left && xi < rect.right && yi >= rect.top && yi < rect.bottom)
-                }
-            };
+            let inside = clip.is_none_or(|rects| rects.iter().any(|rect| x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom));
             if key != Some(value) && inside {
-                dst_plane.put(dst, x, y, value)?;
+                dst_plane.put(dst, distance(corner.x, x)?, row, value)?;
             }
+        }
+    }
+    Some(())
+}
+
+/// 座標 `from` から `to` までの隔たり。
+///
+/// # 契約
+/// - 拒む: `to` が `from` より小さければ `None` @kani(ddraw_distances_cover_every_coordinate)
+/// - 後: `to` - `from` (32 ビットの全ての座標の組で正しい) @kani(ddraw_distances_cover_every_coordinate)
+///
+/// 篩型で絞らない: 座標はどの値でも (届かなければ None で返す全関数)
+#[flux_rs::spec(fn(i32, i32) -> Option<u32>)]
+pub(super) const fn distance(from: i32, to: i32) -> Option<u32> {
+    if to < from { None } else { Some(to.abs_diff(from)) }
+}
+
+/// 矩形の中の 32 ビットの画素の上の 8 ビットを 0 にする。
+///
+/// # 契約
+/// - 拒む: 矩形が面の外か、バイト列が足りなければ `None`
+/// - 後: 矩形の中の画素の上の 8 ビットは 0。色と、矩形の外は変えない @test(high_bits_are_found_only_in_the_rectangle)
+/// - 変える: bytes
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut [u8], Plane, Rect) -> Option<()>)]
+pub fn clear_high_bits(bytes: &mut [u8], plane: Plane, rect: Rect) -> Option<()> {
+    if !plane.contains(rect) {
+        return None;
+    }
+    for y in u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()? {
+        for x in u32::try_from(rect.left).ok()?..u32::try_from(rect.right).ok()? {
+            let color = plane.get(bytes, x, y)? & 0x00FF_FFFF;
+            plane.put(bytes, x, y, color)?;
         }
     }
     Some(())

@@ -193,7 +193,7 @@ static void pos(HDC dc, const char *tag) {
     put("\r\n");
 }
 
-int entry(void) {
+void entry(void) {
     HDC dc;
     HBITMAP bmp;
     BYTE *bits = NULL;
@@ -209,7 +209,7 @@ int entry(void) {
     dc = CreateCompatibleDC(NULL);
     SelectObject(dc, bmp);
     if (bits == NULL) {
-        return 42;
+        ExitProcess(42);
     }
     dp = (DWORD *)bits;
 
@@ -334,5 +334,5 @@ int entry(void) {
     line("x.extnull", (DWORD)ExtTextOutA(dc, 4, 2, 0, NULL, NULL, 0, NULL));
 
     put("gdidraw: end\r\n");
-    return 42;
+    ExitProcess(42);
 }

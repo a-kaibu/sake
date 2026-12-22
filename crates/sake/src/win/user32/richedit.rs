@@ -55,7 +55,7 @@ const WM_NCDESTROY: u32 = 0x0082;
 /// EM_GETLIMITTEXT。
 const EM_GETLIMITTEXT: u32 = 0x00D5;
 /// EM_EXLIMITTEXT。
-const EM_EXLIMITTEXT: u32 = 0x0435;
+pub(super) const EM_EXLIMITTEXT: u32 = 0x0435;
 
 /// 大文字にしたクラスの名前 `key` の RichEdit のクラス。
 ///
@@ -105,7 +105,7 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
         Ok(Err(_)) => return Err(unsupported(API, User32Case::UnmeasuredGlobalClassQuery)),
         Err(reply) => return Ok(reply),
     };
-    if ctx.dll().classes.values().any(|class| class.key == key && class.instance != 0) {
+    if ctx.dll().local.classes.values().any(|class| class.key == key && class.instance != 0) {
         return Err(unsupported(API, User32Case::GlobalClassShadowed));
     }
     let Some(class) = class_named(&key) else {
@@ -204,11 +204,13 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     let client = super::dialog::inset(window, super::dialog::child_edge(style, ex_style));
     let kind = Kind::RichEdit { limit: DEFAULT_LIMIT };
     let created_error = kind.created_error();
+    let prepares = kind.prepares();
     let shape = super::dialog::Shape {
         class, style, ex_style, window, client, text: crate::text::Wide::default(),
         family: Family::Child { parent: dialog.hwnd(), id: menu }, role: Role::Control(Control { kind, font: 0 }),
     };
     let child = super::dialog::insert(ctx, instance, shape)?;
+    ctx.dll_mut().local.metrics.control_created(prepares);
     if let Some(error) = created_error {
         ctx.set_last_error(error)?;
     }

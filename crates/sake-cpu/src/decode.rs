@@ -9,8 +9,8 @@ mod sse;
 mod two_byte;
 mod x87;
 
-use one_byte::one_byte;
-use two_byte::two_byte;
+use self::one_byte::one_byte;
+use self::two_byte::two_byte;
 
 /// 一つの命令の最大のバイト数。
 pub const MAX_LEN: u8 = 15;
@@ -418,8 +418,8 @@ fn lockable(op: &Op) -> bool {
         | Op::Pop { .. }
         | Op::Pushad
         | Op::Popad
-        | Op::Pushfd
-        | Op::Popfd
+        | Op::Pushf { .. }
+        | Op::Popf { .. }
         | Op::Lahf
         | Op::Sahf
         | Op::Flag(_)

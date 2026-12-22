@@ -20,8 +20,8 @@ mod control;
 mod sse;
 mod x87;
 
-pub use sse::lifted as sse_lifted;
-pub use x87::lifted as x87_lifted;
+pub use self::sse::lifted as sse_lifted;
+pub use self::x87::lifted as x87_lifted;
 
 /// 分岐・呼び出し・復帰か (持ち上げたら、ブロックはこの命令で終わる)。
 ///
@@ -635,8 +635,8 @@ impl Exec<'_> {
             | Op::Bit { .. }
             | Op::Pushad
             | Op::Popad
-            | Op::Pushfd
-            | Op::Popfd
+            | Op::Pushf { .. }
+            | Op::Popf { .. }
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into

@@ -135,7 +135,6 @@ void entry(void) {
         if (step != 0) {
             row(names[i], "fixture.error", (DWORD)step);
             ExitProcess(70);
-            return;
         }
     }
     line("done", 1);

@@ -1,4 +1,4 @@
-//! DIB セクションとゲストのバッファの間で走査線を写す。
+//! DIB セクションか装置のビットマップと、ゲストのバッファの間で走査線を写す。
 //! 走査線の番号は下から、メモリの行は高さの符号に従う。部分転送のバッファは写す行だけを詰める。
 
 use crate::win::cases::Gdi32Case;
@@ -22,6 +22,30 @@ pub(super) enum Direction {
     Read,
     /// SetDIBits。
     Write,
+}
+
+/// 転送するビットマップの画素の在りか。
+pub(super) enum Store {
+    /// DIB セクションの、ゲストのメモリの先頭。
+    Guest(Va),
+    /// 装置のビットマップから作った行の並び (読むだけ)。
+    Host(Vec<u8>),
+}
+
+/// 転送するビットマップ。
+pub(super) struct Image<'a> {
+    /// 画素の在りか。
+    pub(super) store: Store,
+    /// 行の並びと形式。
+    pub(super) layout: Layout,
+    /// 色表。
+    pub(super) palette: &'a [Quad],
+}
+
+impl<'a> From<&'a Dib> for Image<'a> {
+    fn from(dib: &'a Dib) -> Image<'a> {
+        Image { store: Store::Guest(dib.bits), layout: dib.layout, palette: &dib.palette }
+    }
 }
 
 /// # 契約
@@ -117,8 +141,8 @@ fn write_info(process: ProcessId, env: &mut Env<'_>, info: u32, header: &[u8], l
 /// - 失敗: 変えうる env — メモリを借りる。見出しを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(ProcessId, &mut Env, &str, &Dib, Direction, u32) -> Result<(Layout, Vec<Quad>), End>)]
-fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Dib, direction: Direction, info: u32) -> Result<(Layout, Vec<Quad>), End> {
+#[flux_rs::spec(fn(ProcessId, &mut Env, &str, &Image, Direction, u32) -> Result<(Layout, Vec<Quad>), End>)]
+fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Image<'_>, direction: Direction, info: u32) -> Result<(Layout, Vec<Quad>), End> {
     let header = abi::read_vec(process, env, Va::new(info), HEADER_LEN).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
     if header_word(&header, 0) != 40 {
         return Err(unsupported(api, Gdi32Case::OtherInfoHeader));
@@ -172,7 +196,7 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Dib, d
             let bytes = abi::read_vec(process, env, Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
             bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
         } else {
-            let mut colors = if depth == dib.layout.depth() { dib.palette.clone() } else { default_table(host_len(cap)) };
+            let mut colors = if depth == dib.layout.depth() { dib.palette.to_vec() } else { default_table(host_len(cap)) };
             colors.truncate(host_len(count));
             colors
         }
@@ -220,15 +244,22 @@ impl Plane<'_> {
 /// - 順序: GetDIBits は見出しに続く色表またはマスクを書いてから画素を写す
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(ProcessId, &mut Env, &Dib, Direction, [u32; 5]) -> Result<Reply, End>)]
-pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, dib: &Dib, direction: Direction, [start, lines, bits, info, usage]: [u32; 5]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(ProcessId, &mut Env, &Image, Direction, [u32; 5]) -> Result<Reply, End>)]
+pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, direction: Direction, [start, lines, bits, info, usage]: [u32; 5]) -> Result<Reply, End> {
     let api = match direction { Direction::Read => "GetDIBits", Direction::Write => "SetDIBits" };
     if usage != DIB_RGB_COLORS {
         return Err(unsupported(api, Gdi32Case::DibPalColors));
     }
-    let (layout, colors) = buffer(process, env, api, dib, direction, info)?;
-    let (count, rows) = transfer_rows(direction, layout, dib.layout.height(), start, lines);
-    let section = Plane { bits: dib.bits.get(), layout: dib.layout, palette: &dib.palette, rows: dib.layout.height(), start };
+    let (layout, colors) = buffer(process, env, api, image, direction, info)?;
+    let (count, rows) = transfer_rows(direction, layout, image.layout.height(), start, lines);
+    let (base, host) = match &image.store {
+        Store::Guest(bits) => (bits.get(), None),
+        Store::Host(bytes) => (0, Some(bytes)),
+    };
+    if host.is_some() && direction == Direction::Write {
+        return Err(state("装置のビットマップへ写す走査線"));
+    }
+    let section = Plane { bits: base, layout: image.layout, palette: image.palette, rows: image.layout.height(), start };
     let memory = Plane { bits, layout, palette: &colors, rows, start: 0 };
     let (src, dst) = match direction {
         Direction::Read => (section, memory),
@@ -240,7 +271,14 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, dib: &Dib, direction: 
     let output = dst.layout.span(0, 0, width).ok_or(state("行の長さ"))?;
     let same = from == to && src.palette == dst.palette;
     for j in 0..count {
-        let bytes = abi::read_vec(process, env, Va::new(src.address(j)?), host_len(input.len)).or_unsupported(api, Gdi32Case::UnreadablePixelMemory)?;
+        let from_at = src.address(j)?;
+        let bytes = match host {
+            Some(rows) => {
+                let first = host_len(from_at);
+                rows.get(first..first.saturating_add(host_len(input.len))).ok_or(state("装置のビットマップの行"))?.to_vec()
+            }
+            None => abi::read_vec(process, env, Va::new(from_at), host_len(input.len)).or_unsupported(api, Gdi32Case::UnreadablePixelMemory)?,
+        };
         let address = dst.address(j)?;
         let result = if same && !to.packed() {
             bytes

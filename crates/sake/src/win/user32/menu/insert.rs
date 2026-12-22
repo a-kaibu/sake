@@ -259,8 +259,57 @@ const fn appended(flags: u32) -> Appended {
     }
 }
 
+/// 名前の番地 `name` を合わせた項目の種類。印の無い名前の項目の NULL の名前は区切りになる (Windows 実機 guest/menuedit.golden の
+/// insert.null.name: 状態 0x803 で番号は残る)。
+///
 /// # 契約
-/// - 拒む: 測っていない旗、16 ビットを超える番号、メニューでないサブメニュー、NULL・空・読めない・長すぎる名前、932 で CP932 として正しくない名前、ウィンドウのメニューの行へ足すこと、kome の失敗なら `End`
+/// - 後: 印の無い `Text` で `name` が 0 なら区切り、他は `kind` のまま @kani(null_names_become_separators) @test(sake::guests menuedit::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (0 と比べるだけ)
+#[flux_rs::spec(fn(Appended, u32) -> Appended)]
+const fn named(kind: Appended, name: u32) -> Appended {
+    match (kind, name) {
+        (Appended::Text { grayed: false, checked: false }, 0) => Appended::Separator,
+        (kind, _) => kind,
+    }
+}
+
+/// AppendMenuA・InsertMenuA・ModifyMenuA の旗 `flags` (MF_BYPOSITION を除いたもの)・番号の欄 `id`・名前 `name` が作る項目。
+///
+/// # 契約
+/// - 拒む: 測っていない旗、16 ビットを超える番号、メニューでないサブメニュー、印のある項目かサブメニューの NULL の名前、サブメニューの空の名前、読めない・長すぎる名前、932 で CP932 として正しくない名前、kome の失敗なら `End`
+/// - 後: [`appended`] と [`named`] の項目 (名前と番号、灰色で選べない区切りと番号、サブメニュー) @test(sake::guests menusep::the_default_host_matches_windows) @test(sake::guests menuedit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32, u32) -> Result<Item, End>)]
+pub(in crate::win::user32) fn new_item(ctx: &mut Ctx<'_, '_, User>, api: &'static str, flags: u32, id: u32, name: u32) -> Result<Item, End> {
+    let kind = named(appended(flags), name);
+    let text = match kind {
+        Appended::Separator => Vec::new(),
+        Appended::Unmeasured => return Err(unsupported(api, User32Case::OtherMenuType)),
+        Appended::Text { .. } => item_name(ctx, api, name)?,
+        Appended::Popup => {
+            let text = item_name(ctx, api, name)?;
+            if text.is_empty() {
+                return Err(unsupported(api, User32Case::EmptyAppendedName));
+            }
+            text
+        }
+    };
+    let number = || u16::try_from(id).map_err(|_| unsupported(api, User32Case::IndexOver16Bits));
+    Ok(match kind {
+        Appended::Text { grayed, checked } => Item { checked, grayed, disabled: false, target: Target::Command(number()?), text, picture: false, data: 0, measured: false },
+        Appended::Separator => Item { checked: false, grayed: true, disabled: true, target: Target::Separator(number()?), text, picture: false, data: 0, measured: false },
+        Appended::Popup if ctx.dll().menus.get(id).is_some() => Item { checked: false, grayed: false, disabled: false, target: Target::Popup(id), text, picture: false, data: 0, measured: false },
+        Appended::Popup => return Err(unsupported(api, User32Case::AppendedPopupNotMenu)),
+        Appended::Unmeasured => return Err(unsupported(api, User32Case::OtherMenuType)),
+    })
+}
+
+/// # 契約
+/// - 拒む: 測っていない旗、16 ビットを超える番号、メニューでないサブメニュー、印のある項目かサブメニューの NULL の名前、サブメニューの空の名前、読めない・長すぎる名前、932 で CP932 として正しくない名前、ウィンドウのメニューの行へ足すこと、kome の失敗なら `End`
 /// - 後: [`appended`] の項目 (名前と番号、灰色で選べない区切りと番号、サブメニュー) をメニューの最後に足して TRUE (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menusep::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる。メニューは変えない
@@ -275,26 +324,7 @@ fn append_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (u32, u32
     if is_bar(ctx, menu) {
         return Err(unsupported(API, User32Case::InsertIntoMenuBar));
     }
-    let kind = appended(flags);
-    let text = match kind {
-        Appended::Separator => Vec::new(),
-        Appended::Unmeasured => return Err(unsupported(API, User32Case::OtherMenuType)),
-        Appended::Text { .. } | Appended::Popup => {
-            let text = item_name(ctx, API, name)?;
-            if text.is_empty() {
-                return Err(unsupported(API, User32Case::EmptyAppendedName));
-            }
-            text
-        }
-    };
-    let number = || u16::try_from(id).map_err(|_| unsupported(API, User32Case::IndexOver16Bits));
-    let entry = match kind {
-        Appended::Text { grayed, checked } => Item { checked, grayed, disabled: false, target: Target::Command(number()?), text, picture: false, data: 0, measured: false },
-        Appended::Separator => Item { checked: false, grayed: true, disabled: true, target: Target::Separator(number()?), text, picture: false, data: 0, measured: false },
-        Appended::Popup if ctx.dll().menus.get(id).is_some() => Item { checked: false, grayed: false, disabled: false, target: Target::Popup(id), text, picture: false, data: 0, measured: false },
-        Appended::Popup => return Err(unsupported(API, User32Case::AppendedPopupNotMenu)),
-        Appended::Unmeasured => return Err(unsupported(API, User32Case::OtherMenuType)),
-    };
+    let entry = new_item(ctx, API, flags, id, name)?;
     ctx.dll_mut().menus.insert_item(menu, usize::MAX, entry).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
     Ok(Reply::Return(TRUE))
 }

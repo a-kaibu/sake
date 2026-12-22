@@ -31,6 +31,7 @@ const SW_HIDE: u32 = 0;
 const SW_SHOWNORMAL: u32 = 1;
 const SW_SHOW: u32 = 5;
 const SW_SHOWDEFAULT: u32 = 10;
+const SW_RESTORE: u32 = 9;
 /// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
 const WAS_VISIBLE: u32 = 0x18;
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
@@ -102,16 +103,15 @@ fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> R
 pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
     let at = ctx.at();
     let own = ctx.core().threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
-    let Some(active) = ctx.dll().desktop.active else { return Ok(OTHER_APP_THREAD) };
+    let Some(active) = ctx.dll().desktop.activation.active() else { return Ok(OTHER_APP_THREAD) };
     let thread = ctx.dll().window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
     if thread == at.thread && active != hwnd {
         return Err(unsupported(api, User32Case::ActivateFromSameThreadWindow));
     }
     let previous = ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
-    ctx.dll_mut().desktop.active = None;
-    ctx.dll_mut().desktop.behind = false;
-    let (user, core, env) = ctx.parts();
-    deliver(user, core.process, env, active, deactivation_steps(active, own))?;
+    ctx.dll_mut().desktop.activation.deactivate();
+    let (user, _, env) = ctx.parts();
+    deliver(user, env, active, deactivation_steps(active, own))?;
     Ok(previous)
 }
 
@@ -149,7 +149,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
         (true, SW_SHOWNORMAL) => return Err(unsupported(API, User32Case::ShowNormalVisible)),
         (_, _) => return Err(unsupported(API, User32Case::OtherShowCommand)),
     }
-    if !ctx.dll().desktop.focused {
+    if !ctx.dll().desktop.activation.focused() {
         return Err(unsupported(API, User32Case::ShowForegroundElsewhere));
     }
     let handle = Hwnd(hwnd);
@@ -204,7 +204,7 @@ pub enum ActiveNow {
 /// 枠つきのウィンドウを見せる呼び出しがすること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FramedCall {
-    /// SW_SHOWDEFAULT で、前面のアプリの後ろに見せる。
+    /// SW_SHOWDEFAULT と、大きさ 0 のポップアップへの SW_SHOW で、前面のアプリの後ろに見せる。
     Behind,
     /// SW_SHOW で、前面に見せる。
     Front,
@@ -217,21 +217,23 @@ pub enum FramedCall {
 /// 枠つきのウィンドウの見え方 `visible`・形 `shape`・今の活性のウィンドウ `active` と、表示の指定 `command` から、すること。
 ///
 /// # 契約
-/// - 拒む: 測っていない組は [`User32Case`] — 見えるウィンドウへの SW_SHOW の他の指定、WM_SIZE と WM_MOVE を送った後のメニューの行のあるウィンドウ、SW_SHOWDEFAULT で見せる大きさのあるポップアップ、SW_SHOW で見せるそれ以外の形、同じプロセスのウィンドウが活性のとき (`Kept` の組を除く)、他の指定
-/// - 後: 見えるウィンドウへの SW_SHOW は `Already`、隠れた大きさのあるポップアップへの SW_SHOW は `Front`、他の測った形への SW_SHOWDEFAULT は `Behind`、もう活性でメニューの行が無く WM_SIZE と WM_MOVE をまだ送っていないウィンドウへの SW_SHOW と SW_SHOWDEFAULT は `Kept` (活性化のメッセージは来ない) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests showsized::the_default_host_matches_windows) @kani(user_framed_call)
+/// - 拒む: 測っていない組は [`User32Case`] — 見えるウィンドウへの SW_SHOW の他の指定 (大きさ 0 のポップアップへの SW_RESTORE は可)、隠れたウィンドウへの SW_RESTORE、WM_SIZE と WM_MOVE を送った後のメニューの行のあるウィンドウ、SW_SHOWDEFAULT で見せる大きさのあるポップアップ、SW_SHOW で見せるそれ以外の形、同じプロセスのウィンドウが活性のとき (`Kept` の組を除く)、他の指定
+/// - 後: 見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE は `Already` (guest/showrestore.golden・showagain.golden)、隠れた大きさのあるポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOW は `Front`、隠れた大きさ 0 のポップアップへの SW_SHOW (guest/createvis.golden) と他の測った形への SW_SHOWDEFAULT は `Behind`、もう活性でメニューの行が無く WM_SIZE と WM_MOVE をまだ送っていないウィンドウへの SW_SHOW と SW_SHOWDEFAULT は `Kept` (活性化のメッセージは来ない) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests showsized::the_default_host_matches_windows) @test(sake::guests showrestore::the_default_host_matches_windows) @test(sake::guests showagain::the_default_host_matches_windows) @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows) @kani(user_framed_call)
 ///
 /// 篩型で絞らない: 表示の指定はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(bool, FramedShow, ActiveNow, u32) -> Result<FramedCall, User32Case>)]
 const fn framed_call(visible: bool, shape: FramedShow, active: ActiveNow, command: u32) -> Result<FramedCall, User32Case> {
     match (visible, shape, active, command) {
-        (true, _, _, SW_SHOW) => Ok(FramedCall::Already),
+        (true, _, _, SW_SHOW) | (true, FramedShow::EmptyPopup, _, SW_RESTORE) => Ok(FramedCall::Already),
+        (true, _, _, SW_RESTORE) => Err(User32Case::RestoreOtherFramed),
+        (false, _, _, SW_RESTORE) => Err(User32Case::RestoreHiddenFramed),
         (true, _, _, SW_SHOWDEFAULT) => Err(User32Case::ShowVisibleFramed),
         (false, FramedShow::WithoutMenuBar, ActiveNow::This, SW_SHOW | SW_SHOWDEFAULT) => Ok(FramedCall::Kept),
         (false, FramedShow::PopupWithArea, _, SW_SHOWDEFAULT) => Err(User32Case::ShowFramedPopupWithArea),
         (false, FramedShow::AfterSizeMove, _, SW_SHOWDEFAULT) => Err(User32Case::ShowFramedAfterSizeMove),
-        (false, FramedShow::PopupWithArea, ActiveNow::Nobody, SW_SHOW) => Ok(FramedCall::Front),
-        (false, FramedShow::MenuBar | FramedShow::EmptyPopup | FramedShow::WithoutMenuBar, ActiveNow::Nobody, SW_SHOWDEFAULT) => Ok(FramedCall::Behind),
-        (false, FramedShow::PopupWithArea, _, SW_SHOW) | (false, _, _, SW_SHOWDEFAULT) => Err(User32Case::ShowFramedForegroundElsewhere),
+        (false, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar, ActiveNow::Nobody, SW_SHOW) => Ok(FramedCall::Front),
+        (false, FramedShow::EmptyPopup, ActiveNow::Nobody, SW_SHOW | SW_SHOWDEFAULT) | (false, FramedShow::MenuBar | FramedShow::WithoutMenuBar, ActiveNow::Nobody, SW_SHOWDEFAULT) => Ok(FramedCall::Behind),
+        (false, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar | FramedShow::EmptyPopup, _, SW_SHOW) | (false, _, _, SW_SHOWDEFAULT) => Err(User32Case::ShowFramedForegroundElsewhere),
         (_, _, _, _) => Err(User32Case::OtherShowForFramed),
     }
 }
@@ -266,7 +268,7 @@ pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedS
 /// # 契約
 /// - 前: `hwnd` は呼んだスレッドの枠つきのウィンドウ @caller
 /// - 拒む: [`framed_call`] の拒む組、他のアプリが前面でないとき、kome の失敗なら `End`
-/// - 後: 見えるウィンドウへの SW_SHOW は前から見えていたと返し、隠れた大きさのあるポップアップへの SW_SHOW は [`show_popup_in_front`]。SW_SHOWDEFAULT は上の順の列 (WM_SIZE と WM_MOVE を作ったときに送った大きさの無いメニューの行の無いポップアップは WM_NCPAINT・WM_ERASEBKGND・WM_UAHINITMENU・WM_SIZE・WM_MOVE を除いた列、まだ送っていないメニューの行の無いウィンドウは WM_UAHINITMENU を除いた列) を、もう活性のウィンドウなら Z 順の WM_WINDOWPOSCHANGING から活性化までを除いて始めて 0 (前は隠れていた) を返す @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showplain::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 後: 見えるウィンドウへの SW_SHOW は前から見えていたと返し、SW_SHOW は前面に、SW_SHOWDEFAULT は前面のアプリの後ろに見せる上の順の列 (WM_SIZE と WM_MOVE を作ったときに送った大きさの無いメニューの行の無いポップアップは WM_NCPAINT・WM_ERASEBKGND・WM_UAHINITMENU・WM_SIZE・WM_MOVE を除いた列、まだ送っていないメニューの行の無いウィンドウは WM_UAHINITMENU を除いた列) を、もう活性のウィンドウなら Z 順の WM_WINDOWPOSCHANGING から活性化までを除いて始めて 0 (前は隠れていた) を返す @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showplain::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 ///
@@ -278,18 +280,18 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     let window = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
     let (width, height) = window.window.size();
     let shape = framed_show(window.menu.is_some(), window.size_pending, width == 0 && height == 0);
-    let active = match ctx.dll().desktop.active {
+    let active = match ctx.dll().desktop.activation.active() {
         None => ActiveNow::Nobody,
         Some(active) if active == handle => ActiveNow::This,
         Some(_) => ActiveNow::Other,
     };
     let place = match framed_call(window.visible, shape, active, command).map_err(|case| unsupported(API, case))? {
         FramedCall::Already => return Ok(Reply::Return(WAS_VISIBLE)),
-        FramedCall::Front => return show_popup_in_front(ctx, handle),
+        FramedCall::Front => Some(Place::Front),
         FramedCall::Behind => Some(Place::Behind),
         FramedCall::Kept => None,
     };
-    if !ctx.dll().desktop.focused {
+    if !ctx.dll().desktop.activation.focused() {
         return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
     let menu_bar = window.menu.is_some();
@@ -299,18 +301,24 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     if let Some(window) = ctx.dll_mut().windows.get_mut(&handle) {
         window.size_pending = false;
     }
-    if !menu_bar && !size_pending {
-        // 大きさの無いポップアップ: 描く所が無いので WM_NCPAINT・WM_ERASEBKGND を送らず、WM_SIZE と WM_MOVE は作ったときに
-        // 送ってある (Windows 実機 guest/showpopcap.golden)。
-        return seq::run(ctx, at.thread, framed_steps(handle, place, Painted::Nothing), Done::Value(0));
-    }
-    let mut steps = framed_steps(handle, place, Painted::Frame);
+    let mut steps = if shape == FramedShow::EmptyPopup {
+        empty_popup_steps(handle)
+    } else {
+        framed_steps(handle, place, Painted::Frame)
+    };
     // メニューの行があれば WM_WINDOWPOSCHANGED の後に WM_UAHINITMENU を送る (guest/showframed.golden)。無ければ送らない
     // (guest/showplain.golden)。
     let menu = Send { hwnd: handle, message: WM_UAHINITMENU, wparam: Param::Value(0), lparam: Param::MenuInit(handle), check: Check::Equals(INIT_RESULT) };
     steps.extend(menu_bar.then_some(Step::Send(menu)));
-    steps.push(Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))));
-    steps.push(Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))));
+    // ポップアップの WM_SIZE と WM_MOVE は作ったときに送ってある。重なるウィンドウは、隠れている間に動かして送っていても、
+    // 初めて見せるときにもう一度送る (guest/showmoved.golden)。
+    if size_pending {
+        steps.push(Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))));
+        steps.push(Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))));
+    }
+    if place == Some(Place::Front) {
+        steps.push(Step::Effect(Effect::Arranged));
+    }
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }
 
@@ -351,27 +359,17 @@ fn framed_steps(handle: Hwnd, place: Option<Place>, painted: Painted) -> Vec<Ste
     steps
 }
 
-/// 大きさのある題名つきの隠れたポップアップを SW_SHOW で前面に見せる (体験版 7766)。Windows 実機
-/// (guest/showpoparea.golden) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、
-/// Z 順の WM_WINDOWPOSCHANGING、前面の活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (1)・WM_ACTIVATE・フォーカス)、WM_NCPAINT、
-/// WM_ERASEBKGND、WM_WINDOWPOSCHANGED。WM_SIZE と WM_MOVE は作ったときに送ってあるので送らない。
+/// 大きさの無いメニューの無い隠れたポップアップ `handle` を前面にせずに見せる段 (他のアプリが前面で、活性のウィンドウが無い
+/// か他のプロセスのものであるとき)。描く所が
+/// 無いので WM_NCPAINT・WM_ERASEBKGND を送らず、WM_SIZE と WM_MOVE は作ったときに送ってある。Windows 実機
+/// (guest/showpopcap.golden の SW_SHOWDEFAULT、guest/createvis.golden の SW_SHOW と WS_VISIBLE で作るとき) の順:
+/// WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない
+/// 活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED。
 ///
 /// # 契約
-/// - 前: `handle` は呼んだスレッドの隠れたウィンドウ @caller
-/// - 拒む: 他のアプリが前面か、活性のウィンドウがあるとき (測っていない)、kome の失敗なら `End`
-/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests showpoparea::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
-fn show_popup_in_front(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
-    if !ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some() {
-        return Err(unsupported("ShowWindow", User32Case::ShowFramedForegroundElsewhere));
-    }
-    let mut steps = framed_steps(handle, Some(Place::Front), Painted::Frame);
-    steps.push(Step::Effect(Effect::Arranged));
-    seq::run(ctx, ctx.thread(), steps, Done::Value(0))
+/// - 後: 上の順の段 @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
+pub(in crate::win::user32) fn empty_popup_steps(handle: Hwnd) -> Vec<Step> {
+    framed_steps(handle, Some(Place::Behind), Painted::Nothing)
 }
 
 /// # 契約
@@ -390,12 +388,12 @@ pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>,
     if !window.visible {
         return Err(unsupported(API, User32Case::HiddenWindow));
     }
-    if !ctx.dll().desktop.focused {
+    if !ctx.dll().desktop.activation.focused() {
         return Err(unsupported(API, User32Case::ForegroundElsewhere));
     }
     let handle = Hwnd(hwnd);
-    match ctx.dll().desktop.active {
-        Some(active) if active == handle && ctx.dll().desktop.behind => {
+    match ctx.dll().desktop.activation.active() {
+        Some(active) if active == handle && ctx.dll().desktop.activation.behind() => {
             return seq::run(ctx, at.thread, foreground_steps(handle), Done::Value(TRUE));
         }
         Some(active) if active == handle => return Ok(Reply::Return(TRUE)),
@@ -435,13 +433,12 @@ pub(in crate::win::user32) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(in crate::win::user32) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    match (ctx.dll().desktop.focused, ctx.dll().desktop.active) {
-        (true, Some(_)) if ctx.dll().desktop.behind => Ok(Reply::Return(OTHER_APP_WINDOW)),
-        (true, Some(active)) => Ok(Reply::Return(active.0)),
-        // まだ活性のウィンドウが無い: 前面は他のアプリのウィンドウ (Windows 実機 guest/sdlwindow.golden)。
-        (true, None) => Ok(Reply::Return(OTHER_APP_WINDOW)),
-        (false, _) => Err(unsupported("GetForegroundWindow", User32Case::OtherAppWindowForeground)),
+    let activation = &ctx.dll().desktop.activation;
+    if !activation.focused() {
+        return Err(unsupported("GetForegroundWindow", User32Case::OtherAppWindowForeground));
     }
+    // まだ活性のウィンドウが無いか前面でない: 前面は他のアプリのウィンドウ (Windows 実機 guest/sdlwindow.golden)。
+    Ok(Reply::Return(activation.foreground().map_or(OTHER_APP_WINDOW, |hwnd| hwnd.0)))
 }
 
 /// # 契約
@@ -465,7 +462,7 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
     match current {
         Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
         Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
-        None if ctx.dll().desktop.active == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
+        None if ctx.dll().desktop.activation.active() == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
         None => Err(unsupported(API, User32Case::InactiveWindow)),
     }
 }
@@ -497,8 +494,8 @@ pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y)
         }
         return Err(unsupported("SetCursorPos", User32Case::SetCursorPosSameSpot));
     }
-    let (user, core, env) = ctx.parts();
-    input::move_cursor(user, core.process, env, x, y)?;
+    let (user, _, env) = ctx.parts();
+    input::move_cursor(user, env, x, y)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -659,8 +656,8 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
         events.push(input_event(words)?);
     }
     for event in events {
-        let (user, core, env) = ctx.parts();
-        input::inject_event(user, core.process, env, event)?;
+        let (user, _, env) = ctx.parts();
+        input::inject_event(user, env, event)?;
     }
     Ok(Reply::Return(count))
 }
@@ -698,8 +695,8 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
         if unit > 0x7F {
             return Err(unsupported(API, User32Case::NonAsciiCodePageChar));
         }
-        let (user, core, env) = ctx.parts();
-        post(user, core.process, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u32::from(unit), lparam, time, pt })?;
+        let (user, _, env) = ctx.parts();
+        post(user, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u32::from(unit), lparam, time, pt })?;
     }
     Ok(Reply::Return(TRUE))
 }
