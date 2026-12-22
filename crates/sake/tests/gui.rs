@@ -22,13 +22,13 @@ mod gui {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{Frame, Sound, SoundFormat};
-    use sake::run::{Options, Reference, Speakers};
+    use sake::run::{CodePage, Options, Reference, Speakers};
     use sake::trace::{self, text};
     use sake::win::gdi32::surface::{Area, Region};
     use sake_testkit::{GUI, GUI_EXIT, GUI_GOLDEN};
 
     fn without_speakers() -> Options {
-        Options { speakers: Speakers::None, ..Options::default() }
+        Options { speakers: Speakers::None, code_page: CodePage::Western, ..Options::default() }
     }
 
     /// 画面の (x, y) の COLORREF (0x00BBGGRR)。
@@ -41,7 +41,7 @@ mod gui {
     #[test]
     fn the_gui_scenario_matches_windows() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = host.run(GUI, Options::default());
+        let outcome = host.run(GUI, Options { code_page: CodePage::Western, ..Options::default() });
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         assert_eq!(outcome.end, End::Exited { code: GUI_EXIT, exception: None }, "{stdout}");
         assert_eq!(stdout, String::from_utf8_lossy(GUI_GOLDEN));
