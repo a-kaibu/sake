@@ -69,7 +69,7 @@ pub(crate) const RULE: Rule = Rule {
     about: "docs/architecture.md の依存の表は architecture.toml から生成したものと同じ (依存の正本は構成表だけ)",
     check: architecture_doc,
     breaks: &[
-        |repo| repo.edit(ARCHITECTURE, |text| text.replacen("\"sake-guestmem\", \"sake-meter\", \"sha2\"]", "\"sake-guestmem\", \"sake-meter\", \"sake-ssa\", \"sha2\"]", 1)),
+        |repo| repo.edit(ARCHITECTURE, |text| text.replacen("\"sake-guestmem\", \"sake-meter\", ", "\"sake-guestmem\", \"sake-meter\", \"sake-ssa\", ", 1)),
         |repo| repo.edit(DOC, |text| text.replacen("| `sake` |", "| `sake` (kome と sake-cpu だけ) |", 1)),
         |repo| repo.edit(DOC, |text| text.replacen(END, "", 1)),
     ],
