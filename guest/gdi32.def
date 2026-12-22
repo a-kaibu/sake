@@ -20,6 +20,7 @@ CreateEllipticRgn@16
 CreateFontA@56
 CreateFontIndirectA@4
 CreateFontIndirectW@4
+CreateFontW@56
 CreateHalftonePalette@4
 CreateHatchBrush@8
 CreatePalette@4
@@ -34,6 +35,7 @@ DescribePixelFormat@16
 Ellipse@20
 EnumFontFamiliesA@16
 EnumFontFamiliesExA@20
+EnumFontFamiliesExW@20
 EnumFontsA@16
 EqualRgn@8
 ExcludeClipRect@20
@@ -53,6 +55,7 @@ GetBkColor@4
 GetBkMode@4
 GetBrushOrgEx@8
 GetCharABCWidthsA@16
+GetCharABCWidthsFloatW@16
 GetCharWidth32A@16
 GetClipBox@8
 GetClipRgn@8
@@ -69,6 +72,7 @@ GetMapMode@4
 GetObjectA@12
 GetObjectType@4
 GetOutlineTextMetricsA@12
+GetOutlineTextMetricsW@12
 GetPaletteEntries@16
 GetPixel@12
 GetPixelFormat@4
@@ -143,4 +147,5 @@ StretchBlt@44
 StretchDIBits@52
 SwapBuffers@4
 TextOutA@20
+TextOutW@20
 UnrealizeObject@4
