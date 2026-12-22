@@ -1,5 +1,6 @@
 //! user32 のコントロールの描画のために gdi32 がすること: システムの色のブラシ、コントロールの DC の書体と色。
 
+use super::colorref::ColorRef;
 use super::surface::Rgb;
 use super::{Brush, Gdi, Hgdi, Object, system_brush_handle};
 
@@ -15,7 +16,7 @@ impl Gdi {
     #[flux_rs::spec(fn(&mut Self, u8, Rgb) -> Hgdi)]
     pub(crate) fn system_brush(&mut self, index: u8, color: Rgb) -> Hgdi {
         let handle = system_brush_handle(index);
-        self.objects.entry(handle).or_insert(Object::Brush(Brush::Solid(color)));
+        self.objects.entry(handle).or_insert(Object::Brush(Brush::Solid(ColorRef::of(color))));
         handle
     }
 
@@ -40,8 +41,8 @@ impl Gdi {
     /// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<(u32, u32)>)]
-    pub(crate) fn control_colors(&self, dc: Hgdi) -> Option<(u32, u32)> {
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<(ColorRef, ColorRef)>)]
+    pub(crate) fn control_colors(&self, dc: Hgdi) -> Option<(ColorRef, ColorRef)> {
         self.dc_ref(dc).map(|state| (state.attributes.text, state.attributes.background))
     }
 
@@ -52,8 +53,8 @@ impl Gdi {
     /// - 変える: self.objects
     ///
     /// 篩型で絞らない: 色はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, Hgdi, u32, u32))]
-    pub(crate) fn set_control_colors(&mut self, dc: Hgdi, text: u32, background: u32) {
+    #[flux_rs::spec(fn(&mut Self, Hgdi, ColorRef, ColorRef))]
+    pub(crate) fn set_control_colors(&mut self, dc: Hgdi, text: ColorRef, background: ColorRef) {
         if let Some(state) = self.dc_state_mut(dc) {
             state.attributes.text = text;
             state.attributes.background = background;
@@ -63,7 +64,7 @@ impl Gdi {
 
 #[cfg(test)]
 mod tests {
-    use super::{Brush, Gdi, Rgb};
+    use super::{Brush, ColorRef, Gdi, Rgb};
 
     /// システムの色のブラシは番号ごとに一つで、標準のオブジェクトとして残る。
     #[test]
@@ -74,6 +75,6 @@ mod tests {
         assert_eq!(gdi.system_brush(15, color), brush);
         assert_ne!(gdi.system_brush(5, color), brush);
         assert!(gdi.is_stock(brush));
-        assert_eq!(gdi.brush(brush), Some(Brush::Solid(color)));
+        assert_eq!(gdi.brush(brush), Some(Brush::Solid(ColorRef::of(color))));
     }
 }

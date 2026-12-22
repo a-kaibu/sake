@@ -31,6 +31,22 @@ pub(super) enum Access {
     Load(Size),
     /// i64 の局所変数の下位を書く。
     Store(Size, u32),
+    /// i64 の局所変数二つを、続く 16 バイトに書く。
+    StorePair([u32; 2]),
+}
+
+impl Access {
+    /// バイト数。
+    ///
+    /// # 契約
+    /// - 後: 触れるバイト数 @flux @test(x64_accesses_take_the_fast_path)
+    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 16})]
+    pub(super) const fn bytes(self) -> u32 {
+        match self {
+            Access::Load(size) | Access::Store(size, _) => size.bytes(),
+            Access::StorePair(_) => 16,
+        }
+    }
 }
 
 /// 項目の中の、書き込みの頁の印の位置 (読み出しの頁は 0)。
@@ -74,18 +90,18 @@ pub(super) const fn store(size: Size, memarg: MemArg) -> Instruction<'static> {
 /// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任
 #[flux_rs::spec(fn(&mut Body, Access, u32) -> ())]
 pub(super) fn open(code: &mut Body, access: Access, addr: u32) {
-    let (size, tag, done) = match access {
-        Access::Load(size) => (size, 0, BlockType::Result(ValType::I64)),
-        Access::Store(size, _) => (size, WRITE_TAG, BlockType::Empty),
+    let (tag, done) = match access {
+        Access::Load(_) => (0, BlockType::Result(ValType::I64)),
+        Access::Store(..) | Access::StorePair(_) => (WRITE_TAG, BlockType::Empty),
     };
     code.push(Instruction::Block(done));
     code.push(Instruction::Block(BlockType::Empty));
-    if size != Size::B1 {
+    if access.bytes() > 1 {
         code.push(Instruction::LocalGet(addr));
         code.push(Instruction::I32WrapI64);
         code.push(Instruction::I32Const(IN_PAGE.cast_signed()));
         code.push(Instruction::I32And);
-        code.push(Instruction::I32Const(PAGE.saturating_sub(size.bytes()).cast_signed()));
+        code.push(Instruction::I32Const(PAGE.saturating_sub(access.bytes()).cast_signed()));
         code.push(Instruction::I32GtU);
         code.push(Instruction::BrIf(0));
     }
@@ -118,6 +134,14 @@ pub(super) fn open(code: &mut Body, access: Access, addr: u32) {
         Access::Store(size, value) => {
             code.push(Instruction::LocalGet(value));
             code.push(store(size, guest(0, 0)));
+        }
+        Access::StorePair([low, high]) => {
+            code.push(Instruction::LocalTee(PLACE));
+            code.push(Instruction::LocalGet(low));
+            code.push(Instruction::I64Store(guest(0, 0)));
+            code.push(Instruction::LocalGet(PLACE));
+            code.push(Instruction::LocalGet(high));
+            code.push(Instruction::I64Store(guest(8, 0)));
         }
     }
     code.push(Instruction::Br(1));

@@ -12,6 +12,22 @@ use super::{Hwnd, User};
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Canvas(Vec<u8>);
 
+impl Canvas {
+    /// クライアントの大きさが `before` から `after` に変わった面を、描いてある所を左上をそろえて残して作り直す。
+    ///
+    /// # 契約
+    /// - 後: まだ描いていなければ空のまま。他は画素を後の行の幅へ並べ直す ([`super::grow::relaid`]) @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(a_resized_form_keeps_its_pixels)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&mut Self, (u32, u32), (u32, u32)))]
+    pub(super) fn reflow(&mut self, before: (u32, u32), after: (u32, u32)) {
+        if !self.0.is_empty() {
+            self.0 = super::grow::relaid(&self.0, crate::guest::host_len(before.0), crate::guest::host_len(after.0), crate::guest::host_len(after.1));
+        }
+    }
+}
+
 /// 前にホストへ見せてから面へ描いたか (画素と分けて、ウィンドウの状態の隙間に収める)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Drawn(bool);
@@ -26,22 +42,6 @@ impl Drawn {
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn unshown(self) -> bool {
         self.0
-    }
-}
-
-impl Canvas {
-    /// クライアントが前の大きさ `before` から今の大きさ `now` へ広がったことを画素の並びへ写す。
-    ///
-    /// # 契約
-    /// - 後: まだ描いていなければ空のまま。他は画素を今の行の幅へ並べ直す ([`super::grow::relaid`]) @test(sake::guests fullwin::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (足りない所を 0 にする)
-    #[flux_rs::spec(fn(&mut Self, (u32, u32), (u32, u32)))]
-    pub(super) fn widen(&mut self, before: (u32, u32), now: (u32, u32)) {
-        if !self.0.is_empty() {
-            self.0 = super::grow::relaid(&self.0, crate::guest::host_len(before.0), crate::guest::host_len(now.0), crate::guest::host_len(now.1));
-        }
     }
 }
 
@@ -99,6 +99,20 @@ impl User {
         Some(drawn)
     }
 
+    /// ウィンドウ `hwnd` の面に描いた画素があれば、場所か大きさが変わったので同じ画素をもう一度見せる印を付ける。
+    ///
+    /// # 契約
+    /// - 後: 面が空でなければ描いた印が付く。空の面とウィンドウの無い番号では何も変えない @test(sake::guests formmove::the_default_host_matches_windows) @test(a_moved_form_is_shown_again)
+    /// - 変える: self.windows
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, Hwnd))]
+    pub(super) fn redraw_same(&mut self, hwnd: Hwnd) {
+        if let Some(window) = self.windows.get_mut(&hwnd) && !window.canvas.0.is_empty() {
+            window.drawn = Drawn(true);
+        }
+    }
+
     /// いちばん上の親 `root` の面を前に見せてから描いていれば、その画素を渡して描いた印を消す。
     ///
     /// # 契約
@@ -114,3 +128,6 @@ impl User {
         drawn.then(|| window.canvas.0.clone())
     }
 }
+
+#[cfg(test)]
+mod tests;
