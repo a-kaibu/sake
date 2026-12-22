@@ -1,6 +1,6 @@
 //! スレッドが止まっている理由と、待ちが解けてから答えるのに要るもの。
 
-use kome::IoId;
+use kome::{IoId, ObjectId};
 
 use super::error::WinError;
 use super::{kernel32, user32};
@@ -50,6 +50,13 @@ pub enum Pending {
     Section {
         /// 待っているクリティカルセクション。
         cs: u32,
+    },
+    /// ファイルの範囲の錠が外れるのを待つスレッド ([`kernel32::lockex`])。
+    FileLock {
+        /// 結果を書く OVERLAPPED。
+        area: Va,
+        /// 済めばシグナルにするイベント (待つ間保持する)。
+        event: Option<ObjectId>,
     },
     /// 番地ごとの列で待つスレッド ([`kernel32::park`])。起こされるか時間切れで解ける。
     Park {

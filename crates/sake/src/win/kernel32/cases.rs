@@ -34,6 +34,7 @@ cases! {
         ClassDllCompanionLookup = "クラスだけを作る DLL (riched32) を読み込んだ後の、一緒に読み込まれたかを測っていないシステムの DLL の名前",
         ClassDllRelease = "クラスだけを作る DLL (riched32) の最後の FreeLibrary か、それが一緒に読み込んだ DLL (riched20) の FreeLibrary",
         ClassDllUnmeasuredImports = "測った組と違う DLL を import (や読み込み) したプロセスでの、クラスだけを作る DLL (riched32) の読み込み",
+        CloseWaitedLock = "スレッドが錠を待っているファイルを閉じる",
         CloseWaitedMutex = "スレッドが待っている mutex を閉じる",
         ColonInName = "名前の中のコロン (ストリーム)",
         CommandLineTooLong = "32767 文字より長いコマンド行",

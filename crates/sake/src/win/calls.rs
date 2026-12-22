@@ -257,6 +257,11 @@ impl Windows {
                 let reply = super::kernel32::park::woken(&mut ctx::Ctx::new(self, env, at), thread, address, mark, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
+            Pending::FileLock { area, event } => {
+                let at = api::At { thread, eip: frame.ret };
+                let reply = super::kernel32::lockex::woken(&mut ctx::Ctx::new(self, env, at), area, event, outcome)?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::Loader { resume } => {
                 self.loader_waited()?;
                 match resume {
@@ -515,6 +520,14 @@ impl Windows {
         super::kernel32::waitmany::forget(&mut self.kernel32, thread)?;
         let parked = self.kernel32.parking.forget(thread);
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
+        if let Some((Pending::FileLock { area: _, event }, _)) = entry.pending {
+            if let Some(file) = self.kernel32.lock_waits.forget(thread) {
+                self.core.files.end(file, 0, false, env.host);
+            }
+            if let Some(event) = event.filter(|_| alive) {
+                env.kernel.release_object(self.core.process, event)?;
+            }
+        }
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
         self.kernel32.fibers.thread_exited(thread);

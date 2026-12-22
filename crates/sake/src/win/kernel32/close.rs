@@ -27,8 +27,8 @@ const fn current_pseudo(handle: u32) -> bool {
 }
 
 /// # 契約
-/// - 拒む: 放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
-/// - 後: 現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE で、最後のエラーは変えない (guest/sysmisc.golden の close.current_process・close.current_thread)。他はハンドルを消し、ファイルは閉じ、イベントとセマフォは放し、待機可能タイマはタイマと合図を放し、写像は名前空間の数を減らして使われなくなれば実体を放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
+/// - 拒む: 錠を待つスレッドがいるファイル (閉じた後の待ちを Windows で測っていない) と、放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
+/// - 後: 現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE で、最後のエラーは変えない (guest/sysmisc.golden の close.current_process・close.current_thread)。他はハンドルを消し、ファイルは閉じて外れた錠を待つスレッドに掛け、イベントとセマフォは放し、待機可能タイマはタイマと合図を放し、写像は名前空間の数を減らして使われなくなれば実体を放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを消した後で放す途中で止まる
 /// - 順序: ハンドルを消してから指すものを放す
@@ -43,6 +43,11 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
     if let Some(Object::Key(_)) = ctx.core().handles.get(Handle(handle)) {
         return Err(unsupported("CloseHandle", Kernel32Case::RegistryKeyHandle));
     }
+    if let Some(Object::File(key)) = ctx.core().handles.get(Handle(handle))
+        && ctx.dll().lock_waits.waits_on(key)
+    {
+        return Err(unsupported("CloseHandle", Kernel32Case::CloseWaitedLock));
+    }
     match ctx.parts().1.handles.remove(Handle(handle)) {
         None => ctx.fail(WinError::INVALID_HANDLE, FALSE),
         Some(object) => {
@@ -50,9 +55,11 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
                 Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) => {}
                 Object::Key(_) => return Err(state("確かめた後で消したハンドルがキーになった")),
                 Object::File(key) => {
-                    let (_, core, env) = ctx.parts();
+                    let (dll, core, env) = ctx.parts();
                     let written = core.files.close(key, env.host);
                     crate::win::kernel32::notify::written(core, env, written)?;
+                    // 閉じたハンドルの錠は外れる。
+                    crate::win::kernel32::lockex::freed(dll, core, env)?;
                 }
                 Object::Event(object) => {
                     // 最後のハンドルでも、合図はハンドルごとに保持した分を放すだけでよい。

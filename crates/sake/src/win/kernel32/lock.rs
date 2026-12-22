@@ -11,7 +11,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
-use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::{Kernel32, lockex};
 use crate::win::{Reply, state};
 
 /// 関数の表。
@@ -29,7 +29,7 @@ pub static APIS: [Api; 3] = [
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Option<FileKey>, End>)]
-fn file_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<FileKey>, End> {
+pub(super) fn file_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<FileKey>, End> {
     if handle == CURRENT_PROCESS {
         return Ok(None);
     }
@@ -53,7 +53,7 @@ fn file_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resul
 ///
 /// 篩型で絞らない: ビットの組み立ては Flux で追えない (docs/flux.md)
 #[flux_rs::spec(fn([u32; 4]) -> (u64, u64))]
-fn wide([low, high, len, len_high]: [u32; 4]) -> (u64, u64) {
+pub(super) fn wide([low, high, len, len_high]: [u32; 4]) -> (u64, u64) {
     (u64::from(high) << 32 | u64::from(low), u64::from(len_high) << 32 | u64::from(len))
 }
 
@@ -97,16 +97,34 @@ fn lock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high)
     change_lock(ctx, "LockFile", handle, [low, high, len, len_high], lock_alone, WinError::LOCK_VIOLATION)
 }
 
+/// 錠を外し、その錠が外れるのを待っていたスレッドに掛ける (UnlockFile と UnlockFileEx)。
+///
 /// # 契約
-/// - 拒む: `change_lock` の拒むもの
-/// - 後: 同じハンドルで掛けたちょうど同じ範囲の錠を一つ外して TRUE。無ければ ERROR_NOT_LOCKED で FALSE @test(sake::guests filelock::the_default_host_matches_windows)
+/// - 拒む: `change_lock` の拒むもの、または待つスレッドを起こせなければ `End`
+/// - 後: 同じハンドルで掛けたちょうど同じ範囲の錠を (排他のものから) 一つ外し、掛けられるようになった待ちを掛けて TRUE。無ければ ERROR_NOT_LOCKED で FALSE @test(sake::guests filelock::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — `change_lock` に従う
+/// - 失敗: 変えうる ctx — 錠を外した後で待つスレッドを起こす途中で止まる
+/// - 順序: 錠を外してから待ちに掛ける
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, [u32; 4]) -> Result<Reply, End>)]
+pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, words: [u32; 4]) -> Result<Reply, End> {
+    let reply = change_lock(ctx, api, handle, words, Files::unlock, WinError::NOT_LOCKED)?;
+    let (dll, core, env) = ctx.parts();
+    lockex::freed(dll, core, env)?;
+    Ok(reply)
+}
+
+/// # 契約
+/// - 拒む: [`unlock`] の拒むもの
+/// - 後: [`unlock`] の答え @test(sake::guests filelock::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`unlock`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn unlock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    change_lock(ctx, "UnlockFile", handle, [low, high, len, len_high], Files::unlock, WinError::NOT_LOCKED)
+    unlock(ctx, "UnlockFile", handle, [low, high, len, len_high])
 }
 
 /// 書いた中身は WriteFile が終わる前に記憶域へ渡っているので、ここで書き出すものは残っていない。
