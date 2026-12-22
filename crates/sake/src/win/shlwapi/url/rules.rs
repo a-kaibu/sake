@@ -96,6 +96,8 @@ const AT: u16 = 0x40;
 const DOT: u16 = 0x2E;
 /// `|`。
 const BAR: u16 = 0x7C;
+/// ファイルの名前から除く要素の始め (U+0008 と `|`)。
+const MARKED: [u16; 2] = [0x08, BAR];
 /// URL_APPLY_DEFAULT。
 const DEFAULT: u32 = 1;
 /// URL_APPLY_GUESSSCHEME。
@@ -238,15 +240,20 @@ pub(super) fn kind_of(scheme: &[u16]) -> Kind {
     }
 }
 
-/// `at` の位置から、ドライブの文字と `:` か `|` が並ぶか。
+/// `at` の位置から、ドライブの文字と `:`、または区切りの他の文字と `|` が並ぶか。
 ///
 /// # 契約
-/// - 後: [`is_drive_letter`] の次が `:` か `|` なら真 @kani(url_drives)
+/// - 後: 次が `|` なら区切りの他のどの文字でも真 (guest/urlchars.h の `file-bar`・`unc-bar`)、次が `:` なら [`is_drive_letter`] のとき真 @kani(url_drives) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
 ///
 /// 篩型で絞らない: 位置はどの値でも (列の外なら偽)
 #[flux_rs::spec(fn(&[u16], usize) -> bool)]
 pub(super) fn is_drive(text: &[u16], at: usize) -> bool {
-    unit_at(text, at).is_some_and(is_drive_letter) && matches!(unit_at(text, at.saturating_add(1)), Some(COLON | BAR))
+    let Some(unit) = unit_at(text, at) else { return false };
+    match unit_at(text, at.saturating_add(1)) {
+        Some(BAR) => !is_slash(unit),
+        Some(COLON) => is_drive_letter(unit),
+        _ => false,
+    }
 }
 
 /// 宛先の、名前の後ろの番号の前の `:` の位置 (無ければ `to`)。`[` で始まる名前は、`]` の前の `:` を名前に含む。
@@ -423,7 +430,7 @@ pub(super) fn ends_with_dots(path: &[u16]) -> bool {
 /// ファイルの名前 `name` の file の URL。
 ///
 /// # 契約
-/// - 後: タブと改行と、終わりの空白以下の字を除き、二重の `\\\\` は一つにし、UNC は `file://`、他は `file:///` の後ろに [`spelled`] の字を並べ、`.` で終わるかサーバーだけなら `/` を足し、[`fragment`] から後ろはそのまま @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+/// - 後: タブと改行と、終わりの空白以下の字を除き、二重の `\\\\` は一つにし、[`without_marked`] の要素を除き、UNC は `file://`、他は `file:///` の後ろに [`spelled`] の字を並べ、`.` で終わるかサーバーだけなら `/` を足し、[`fragment`] から後ろはそのまま @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
 ///
 /// 篩型で絞らない: 列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
@@ -438,19 +445,40 @@ pub(super) fn file_url(name: &[u16]) -> Vec<u16> {
     let served = unc && !is_drive(rest, 0);
     let (place, mark) = rest.split_at_checked(fragment(rest)).unwrap_or((rest, &[]));
     let mut url: Vec<u16> = if served { "file://" } else { "file:///" }.encode_utf16().collect();
-    for &unit in place {
+    let kept = without_marked(place);
+    for &unit in &kept {
         match spelled(unit) {
             Spelled::Dropped => {}
             Spelled::Plain(unit) => url.push(unit),
             Spelled::Percent(byte) => url.extend(percent(byte)),
         }
     }
-    let alone = served && find(place, 0, place.len(), is_slash) == place.len();
+    let alone = served && find(&kept, 0, kept.len(), is_slash) == kept.len();
     if alone || ends_with_dots(place) {
         url.push(SLASH);
     }
     url.extend_from_slice(mark);
     url
+}
+
+/// ファイルの名前 `place` から、U+0008 と `|` で始まる要素を、区切りの一つと共に除いたもの。
+///
+/// # 契約
+/// - 後: 区切りは `/` と `\`。残る要素の間の区切りはそのまま @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
+///
+/// 篩型で絞らない: 列はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
+fn without_marked(place: &[u16]) -> Vec<u16> {
+    let mut kept = Vec::with_capacity(place.len());
+    for (index, part) in place.split_inclusive(|&unit| is_slash(unit)).enumerate() {
+        if !part.starts_with(&MARKED) {
+            kept.extend_from_slice(part);
+        } else if index > 0 && !part.last().is_some_and(|&unit| is_slash(unit)) {
+            // 終わりの要素を除くときは、前の区切りも除く。
+            kept.pop();
+        }
+    }
+    kept
 }
 
 /// `%` と、`byte` の大文字の 16 進二桁。

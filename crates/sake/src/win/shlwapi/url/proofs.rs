@@ -81,13 +81,13 @@ fn url_words() {
     assert!(!starts_with(&text, "home"));
 }
 
-/// ドライブとみなす列は、ドライブの文字と `:` か `|`。ファイルとみなす列は、ドライブの文字と `:` か、`\\` の後が `?` でないもの。
+/// ドライブとみなす列は、ドライブの文字と `:` か、区切りの他の文字と `|`。ファイルとみなす列は、ドライブの文字と `:` か、`\\` の後が `?` でないもの。
 #[kani::proof]
 #[kani::unwind(1)]
 fn url_drives() {
     let text: [u16; 3] = kani::any();
     let letter = is_drive_letter(text[0]);
-    assert!(rules::is_drive(&text, 0) == (letter && (text[1] == 0x3A || text[1] == 0x7C)));
+    assert!(rules::is_drive(&text, 0) == (text[1] == 0x7C && !matches!(text[0], 0x2F | 0x5C) || letter && text[1] == 0x3A));
     let served = text[0] == 0x5C && text[1] == 0x5C && text[2] != 0x3F;
     assert!(rules::is_file(&text, 0) == ((letter && text[1] == 0x3A) || served));
     assert!(!rules::is_file(&text, 3));
