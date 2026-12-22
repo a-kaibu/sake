@@ -40,6 +40,7 @@ cases! {
         UnmeasuredVerb = "測っていない動詞か、サイトの無い動詞",
         ViewNotCreated = "部品のウィンドウを作れない",
         WideConversion = "広い文字の変換 (C・S・lc・ls・w)",
+        UnwaitableRegistration = "待てない対象か、登録の間に閉じた対象",
         WildcardExpansion = "ワイルドカードを含む引数の展開 (dowildcard)",
     }
 }

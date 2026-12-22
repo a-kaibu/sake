@@ -82,6 +82,11 @@ fn machine_fonts_are_part_of_the_recorded_program() {
     exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()], 0).unwrap();
     // フォントを添えない再生は、記録と違う実行するもの。
     exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1).unwrap();
+    // 書体の一覧も実行するものの一部: 同じ一覧の再生は記録と同じで、違う一覧の再生は記録と違う。
+    let listed = "--measured-font-list";
+    exits(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str(), listed.as_ref()], i32::try_from(HEADLESS_EXIT).unwrap()).unwrap();
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str(), listed.as_ref()], 0).unwrap();
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1).unwrap();
     // フォントのファイルの無いディレクトリと、値の無い --fonts は使い方の誤り。
     exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref(), dir.join("none").as_os_str()], 2).unwrap();
     exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref()], 2).unwrap();

@@ -246,6 +246,30 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipbrk"
+about = "GDI+ の文章の折り返しの、字の種類と、種類の組の間で折り返せるかを測るゲスト (`guest/gdipbrk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiplay"
+about = "GDI+ の文章の割り付け (折り返し・削り方・行の数・タブ・アクセス キーの印) の格子のゲスト (`guest/gdiplay.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmeas"
+about = "GdipMeasureString の引数・旗・書式・長方形の端の値と、MS ゴシックの文章のゲスト (`guest/gdipmeas.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipsize"
+about = "GdipMeasureString の答えの数を、書体の寸法・大きさ・単位・倍率の組で測るゲスト (`guest/gdipsize.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdith"
 about = "16 ビットの色の絵への塗りで、誤差を散らす位相と透明な画素の扱いを、不透明さの並びごとに測るゲスト (`guest/gdipdith.c`)。"
 golden = true
@@ -4732,3 +4756,8 @@ name = "restyle"
 about = "見えるウィンドウの様式から WS_VISIBLE を外して隠し、置き直して見せ直すゲスト (`guest/restyle.c`、体験版 9e38)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "pool"
+about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.c`): QueueUserWorkItem、タイマーの列、待ちの登録 (RegisterWaitForSingleObject) の、動くスレッド・引数・消し方・最後のエラー。"
+golden = true

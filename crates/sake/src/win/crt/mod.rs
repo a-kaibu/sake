@@ -31,7 +31,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 48] = [
+static CASES: [Case; 49] = [
     Case {
         api: "IWebBrowser2::Navigate",
         case: CrtCase::PageOtherThanBlank,
@@ -99,6 +99,10 @@ static CASES: [Case; 48] = [
     Case {
         api: "__getmainargs",
         case: CrtCase::WildcardExpansion,
+    },
+    Case {
+        api: "RegisterWaitForSingleObject",
+        case: CrtCase::UnwaitableRegistration,
     },
     Case {
         api: "_amsg_exit",

@@ -74,17 +74,17 @@ impl Dye {
         let [tint_blue, tint_green, tint_red, _] = shares(self.tint);
         let [glow_blue, glow_green, glow_red, _] = shares(self.glow);
         let lit = |value: f32, tint: f32, glow: f32| (value * tint + glow).min(1.0);
-        [lit(blue, tint_blue, glow_blue), lit(green, tint_green, glow_green), lit(red, tint_red, glow_red), self.faded(alpha)]
+        [lit(blue, tint_blue, glow_blue), lit(green, tint_green, glow_green), lit(red, tint_red, glow_red), self.opacity(alpha)]
     }
 
-    /// アルファだけの標本 `alpha` に掛けたアルファ (1 が全て)。
+    /// 標本のアルファ `alpha` (1 が全て) に掛けたアルファ。
     ///
     /// # 契約
-    /// - 後: 頂点のアルファに替えるならその値、替えないなら掛ける色のアルファとの積 @test(tested_texels_match_the_single_precision_alphas) @test(sake::guests d3d9pal::the_default_host_matches_windows)
+    /// - 後: 替えるアルファが在ればその [`share`]、無ければ掛ける色のアルファとの積 @test(tested_texels_match_the_single_precision_alphas) @test(sake::guests d3d9pal::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (掛けるだけ)
     #[flux_rs::spec(fn(&Self, f32) -> f32)]
-    fn faded(&self, alpha: f32) -> f32 {
+    fn opacity(&self, alpha: f32) -> f32 {
         let [_, _, _, tint] = self.tint;
         self.alpha.map_or(alpha * share(tint), share)
     }
@@ -111,7 +111,7 @@ fn enough(alpha: f32, floor: Option<u8>) -> bool {
 fn passing(dye: &Dye, floor: u8) -> [bool; 256] {
     let mut table = [false; 256];
     for (value, drawn) in (0..=u8::MAX).zip(&mut table) {
-        *drawn = enough(dye.faded(share(value)), Some(floor));
+        *drawn = enough(dye.opacity(share(value)), Some(floor));
     }
     table
 }
