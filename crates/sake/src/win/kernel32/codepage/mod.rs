@@ -782,14 +782,14 @@ pub(crate) fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
 /// UTF-16 の文字列を既定の ANSI コードページ `code_page` のバイトにする。
 ///
 /// # 契約
-/// - 拒む: 1252 の表に無い文字があれば `None` (932 は拒まない)
-/// - 後: 932 は WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`。日本語版 Windows 実機の guest/loadstr.ja-golden)、1252 は表のそのままの対応 @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::guests exename::the_default_host_matches_windows) @test(sake::guests loadstr_matches_japanese_windows)
+/// - 拒む: 1252 の表に無い、仮名でも漢字 (U+4E00 から U+9FFF) でもない文字があれば `None` (932 は拒まない)
+/// - 後: 932 は WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`。日本語版 Windows 実機の guest/loadstr.ja-golden)、1252 は表のそのままの対応で、仮名と漢字は既定の文字 `?` (guest/dxmenuja.golden の text) @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows) @test(sake::guests exename::the_default_host_matches_windows) @test(sake::guests loadstr_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u16], CodePage) -> Option<Vec<u8>>)]
 pub(crate) fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     match code_page {
-        CodePage::Western => units.iter().map(|unit| western(*unit)).collect(),
+        CodePage::Western => units.iter().map(|unit| western(*unit).or(matches!(unit, 0x3040..=0x30FF | 0x4E00..=0x9FFF).then_some(b'?'))).collect(),
         CodePage::Japanese => {
             let [default, _] = CP932_INFO.default_char;
             Some(encode_into(units, true, default, None).bytes)

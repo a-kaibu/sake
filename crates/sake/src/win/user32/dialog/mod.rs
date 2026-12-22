@@ -23,7 +23,7 @@ pub(super) mod modal;
 mod show;
 mod units;
 pub use self::units::{centered, to_pixels};
-pub(super) use self::units::ansi;
+use crate::win::kernel32::codepage::ansi;
 use self::units::font_height;
 pub(super) mod message;
 pub(super) mod own_class;
@@ -445,7 +445,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         return Err(unsupported(API, User32Case::DialogWithoutFont));
     };
     let code_page = ctx.core().code_page;
-    let face = ansi(code_page, &font.face).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
+    let face = ansi(&font.face, code_page).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
     let handle = super::needs::dialog_font(ctx, font_height(font.points), u32::from(font.weight.unwrap_or(400)), shell_face(style, &face, code_page))?;
     let (across, down) = super::needs::base_units(ctx, handle).map_err(|error| unsupported(API, font_case(error)))?;
     let units = (across, down);

@@ -209,7 +209,7 @@ pub(in crate::win::user32) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part
     }
     let (window, control) = control(ctx.dll(), hwnd)?;
     let (kind, pressed, font, words, style) = (control.kind.clone(), control.pressed, control.font, window.text.clone(), window.style);
-    let words = super::super::dialog::ansi(ctx.core().code_page, words.units()).ok_or(unsupported(API, User32Case::ControlTextMarks))?;
+    let words = crate::win::kernel32::codepage::ansi(words.units(), ctx.core().code_page).ok_or(unsupported(API, User32Case::ControlTextMarks))?;
     let (width, height) = window.client.size();
     let focused = ctx.dll().queues.get(&window.thread).is_some_and(|queue| queue.focus == Some(hwnd));
     let refuse = |case| unsupported(API, case);
