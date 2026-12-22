@@ -541,6 +541,8 @@ sizes_name_sixty_four_kilobytes_by_zero	1	全ての 16 ビットの長さ
 slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・数が 0
 sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値
 sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)
+stack_asked	1	任意の大きさとフラグ。0x10000 のビットだけが予約か確定かを決め、大きさは変わらないこと
+stack_reservation	1	任意のヘッダの予約と確定、頼まれた大きさと種類。64 ビットで求めた大きさと等しく、入らない大きさのエラーが 0x7FFE0000・0x7FFF0000 の境の通りであること
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
 sums_agree_with_the_model_of_arm	5	ADD・SUB の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 sums_with_carry_agree_with_the_model_of_arm	5	ADC・ADCS・SBC・SBCS の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ

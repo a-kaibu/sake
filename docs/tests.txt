@@ -2184,6 +2184,10 @@ sake::guests thickframe::any_working_host_matches_windows
 sake::guests thickframe::the_default_host_matches_windows
 sake::guests threadexit::any_working_host_matches_windows
 sake::guests threadexit::the_default_host_matches_windows
+sake::guests threadflags::any_working_host_matches_windows
+sake::guests threadflags::the_default_host_matches_windows
+sake::guests threadstack::any_working_host_matches_windows
+sake::guests threadstack::the_default_host_matches_windows
 sake::guests tickcount64_native::any_working_host_matches_windows
 sake::guests tickcount64_native::the_default_host_matches_windows
 sake::guests tickcount::any_working_host_matches_windows
