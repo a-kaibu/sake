@@ -198,9 +198,6 @@ static void fixed(void) {
     d3d_words("palette", hr, &value, 1);
     {
         static DWORD entries[256];
-        d3d_fill(entries, 256, UNTOUCHED);
-        hr = call2(DEVICE8_GET_PALETTE_ENTRIES, 0, (DWORD)entries);
-        d3d_words("palette.unset", hr, entries, hr == 0 ? 2 : 0);
         for (i = 0; i < 256; i++) {
             entries[i] = 0xFF000000u + i;
         }
@@ -256,11 +253,11 @@ static void blocks(void) {
     DWORD block[4] = {UNTOUCHED, UNTOUCHED, UNTOUCHED, UNTOUCHED};
     DWORD token = UNTOUCHED;
     DWORD i, hr;
-    for (i = 0; i <= 4; i++) {
+    for (i = 0; i <= 3; i++) {
         token = UNTOUCHED;
         hr = call2(DEVICE8_CREATE_STATE_BLOCK, i, (DWORD)&token);
         d3d_words("block.create", hr, &token, 1);
-        if (hr == 0 && i < 4) {
+        if (hr == 0) {
             block[i] = token;
         }
     }

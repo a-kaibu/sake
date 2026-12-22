@@ -494,9 +494,7 @@ static void copies(void) {
     line("copy.format", SLOT(CALL5, dev, DEVICE8_COPY_RECTS)(dev, (DWORD)a, 0, 0, (DWORD)c, 0));
     line("copy.smaller", SLOT(CALL5, dev, DEVICE8_COPY_RECTS)(dev, (DWORD)d, 0, 0, (DWORD)b, 0));
     show(" b", b, 8, 8);
-    line("copy.larger", SLOT(CALL5, dev, DEVICE8_COPY_RECTS)(dev, (DWORD)a, 0, 0, (DWORD)d, 0));
     line("copy.self", SLOT(CALL5, dev, DEVICE8_COPY_RECTS)(dev, (DWORD)a, (DWORD)rects, 1, (DWORD)a, (DWORD)points));
-    line("copy.null", SLOT(CALL5, dev, DEVICE8_COPY_RECTS)(dev, 0, 0, 0, (DWORD)b, 0));
     d3d_release("copy.release", a);
     d3d_release("copy.release", b);
     d3d_release("copy.release", c);

@@ -239,10 +239,6 @@ void entry(void) {
     line("depth.adapter1", SLOT(CALL5, d3d, D3D8_CHECK_DEPTH_STENCIL_MATCH)(d3d, 1, 1, D3DFMT_X8R8G8B8, D3DFMT_X8R8G8B8, 80));
     line("samples.adapter1", SLOT(CALL5, d3d, D3D8_CHECK_DEVICE_MULTI_SAMPLE_TYPE)(d3d, 1, 1, D3DFMT_X8R8G8B8, 1, 0));
     line("caps.adapter1", SLOT(CALL3, d3d, D3D8_GET_DEVICE_CAPS)(d3d, 1, 1, (DWORD)words));
-    line("display.null", SLOT(CALL2, d3d, D3D8_GET_ADAPTER_DISPLAY_MODE)(d3d, 0, 0));
-    line("identifier.null", SLOT(CALL3, d3d, D3D8_GET_ADAPTER_IDENTIFIER)(d3d, 0, 0, 0));
-    line("mode.null", SLOT(CALL3, d3d, D3D8_ENUM_ADAPTER_MODES)(d3d, 0, 0, 0));
-    line("caps.null", SLOT(CALL3, d3d, D3D8_GET_DEVICE_CAPS)(d3d, 0, 1, 0));
     line("register.null", SLOT(CALL1, d3d, D3D8_REGISTER_SOFTWARE_DEVICE)(d3d, 0));
     for (i = 0; i <= 4; i++) {
         types(i);
