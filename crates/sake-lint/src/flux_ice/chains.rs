@@ -7,6 +7,9 @@
 //! - 組の形の閉包の filter で束ねた繰り返しに、組の形の閉包の map を続ける (`let sizes = ...filter(|([known, ..], _)| ..);` と
 //!   `sizes.map(|([_, size, ..], _)| *size).max()`): 同じく projections.rs が止まった (形式の大きさ、msacm32/suggest.rs)。
 //!   一つの filter_map で書く。
+//! - スライスの繰り返しに、一つの名前を取る閉包の filter と map を一つの行で続ける
+//!   (`self.tags.iter().filter(|known| ..).map(|known| known.size).max()`): 同じく projections.rs が止まった (アプリが足した
+//!   駆動部の最も大きい形式、msacm32/own.rs)。一つの filter_map で書く。
 //! - `Option` の並びを平らにして写す (`edges.get(at).into_iter().flatten().copied()`): 同じく projections.rs が止まった
 //!   (import を幅優先で辿る、modules.rs)。`if let` と for 文で積む。
 //! - 二重の繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す (`last = self.number_after(needed, last)?;`):
@@ -210,9 +213,29 @@ pub(super) fn check(path: &str, lines: &[&str], report: &mut Report) {
     }
 }
 
+/// スライスの繰り返しに、一つの名前を取る閉包の filter と map を続ける行。cargo flux が見る所だけに使う
+/// (clippy の `filter_map_bool_then` は、閉包で作る値なら filter と map を求める)。
+///
+/// # 契約
+/// - 後: 続ける行ごとに一つの指摘 @test(each_shape_is_found_once)
+/// - 変える: report
+pub(super) fn chosen_then_mapped(path: &str, lines: &[&str], report: &mut Report) {
+    for (at, line) in lines.iter().enumerate() {
+        if line.split_once(".iter().filter(|").is_some_and(|(_, rest)| !rest.starts_with('(') && rest.contains(").map(|")) {
+            report.add(path, at.saturating_add(1), "スライスの繰り返しに閉包の filter と閉包の map を続けると Flux が ICE で止まる (impossible case reached。一つの filter_map で書く)");
+        }
+    }
+}
+
 const SELECTED: &str = "
 fn broken(edges: &[(bool, u32)]) -> Vec<usize> {
     edges.iter().enumerate().filter(|(_, (root, _))| *root).map(|(index, _)| index).collect()
+}
+";
+
+const CHOSEN: &str = r"
+fn broken(tags: &[(u32, u32)], tag: u32) -> Option<u32> {
+    tags.iter().filter(|known| known.0 == tag).map(|known| known.1).max()
 }
 ";
 
@@ -290,6 +313,11 @@ pub(super) fn selected(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/leave.rs", SELECTED);
 }
 
+/// 自己試験: 形式の大きさを、一つの名前を取る filter と map で選ぶ。
+pub(super) fn chosen(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/msacm32/suggest.rs", CHOSEN);
+}
+
 /// 自己試験: 形式の大きさを、組の形の filter で束ねてから map で写す。
 pub(super) fn bound(repo: &mut Repo) {
     repo.append("crates/sake/src/win/msacm32/suggest.rs", BOUND);
@@ -334,18 +362,20 @@ pub(super) fn remembered(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BOUND, COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, REMEMBERED, SELECTED, check};
+    use super::{BOUND, CHOSEN, COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, REMEMBERED, SELECTED, check, chosen_then_mapped};
     use crate::Report;
 
     fn count(text: &str) -> usize {
         let mut report = Report::new("flux-ice");
-        check("sample.rs", &text.lines().collect::<Vec<_>>(), &mut report);
+        let lines = text.lines().collect::<Vec<_>>();
+        check("sample.rs", &lines, &mut report);
+        chosen_then_mapped("sample.rs", &lines, &mut report);
         report.findings.len()
     }
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, BOUND, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
+        for text in [SELECTED, CHOSEN, BOUND, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }

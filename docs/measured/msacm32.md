@@ -25,6 +25,19 @@
 - 使うのは一フレームの単位だけ。出力先が足りなければ、出力先のフレームの数 × 元の周波数 ÷ 先の周波数 (切り捨て) のフレームだけを使う
 - acmStreamSize はどちらの向きもフレームの数を切り上げる。0 バイトは MMSYSERR_INVALPARAM、一フレームに満たなければ ACMERR_NOTPOSSIBLE
 
+## アプリが足した駆動部 (guest/acmuser.golden、CI の Windows)
+
+- 並びは、このプロセスだけに足したもの (fdwSupport に LOCAL)、Windows の六つ、全てのプロセスへ足したもの
+- 足すと手続きに届く順は DRV_LOAD、DRV_ENABLE、DRV_OPEN (二つ目の引数は 0)、ACMDM_DRIVER_DETAILS、形式の種類ごとの ACMDM_FORMATTAG_DETAILS。
+  DRV_LOAD か DRV_OPEN に 0 を答えると MMSYSERR_NODRIVER。全てのプロセスへ足すと、他の駆動部へ ACMDM_DRIVER_NOTIFY が届く
+- 説明した数の形式の種類を答えない駆動部を足すと、Windows では呼び手のプロセスが異常終了する
+- 15 より大きい旗は、出力先を変えずに MMSYSERR_INVALFLAG。同じ手続きを同じ範囲へ二度足すと MMSYSERR_ERROR
+- 開いたままの駆動部を外すと MMSYSERR_ALLOCATED。外すと DRV_CLOSE、DRV_DISABLE、DRV_FREE が届く
+- 駆動部を決めない acmFormatTagDetails は、その種類を扱う並びの終わりの駆動部に聞く。最も大きいものは、大きさの同じ中の初め
+- 駆動部を決めない acmFormatSuggest は、求めた種類の大きさを並びの終わりの駆動部に聞いてから、並びの順に ACMDM_FORMAT_SUGGEST を送る
+- 流れの知らせは、開いた駆動部の dwDriverId を渡す。頭の dwReservedDriver の後ろに、流れのハンドルと、用意したときの元と先を覚える
+- 大きさを変えたまま下ろすと、駆動部が呼ばれる間だけ頭の大きさは用意したときの値に戻り、答えは MMSYSERR_INVALPARAM
+
 ## 形式の勧め (guest/acmedge.golden・guest/acmadmin.golden・guest/acmleft.golden)
 
 - 駆動部を決めなければ、PCM の変換が初めに答え、それが勧めなければ、写す先に形式の最も大きいもの (50 バイト) が入るときだけ全ての駆動部に列挙の順に

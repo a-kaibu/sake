@@ -2,9 +2,10 @@
 //!
 //! 管理は、元の形式を扱う駆動部に順に聞き、初めに勧めたものを写す。勧め方は駆動部ごとに違う ([`offer`])。
 
-use super::Msacm32;
-use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, every, load, searched, touch};
+use super::{Msacm32, own};
+use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, searched, touch};
 use super::format::{Adpcm, Codec, Fields, Format, TAG_ALAW, TAG_GSM, TAG_IMA, TAG_MPEG, TAG_MS, TAG_PCM, TAG_ULAW, bits, channels};
+use super::own::Asked;
 use super::pcm::{Bits, Channels, Pcm};
 use crate::end::End;
 use crate::guest::Va;
@@ -403,7 +404,7 @@ fn wish(ctx: &mut Ctx<'_, '_, Msacm32>, to: u32, room: u32, flags: u32) -> Resul
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 #[flux_rs::spec(fn(&Format, &Wish) -> Result<Vec<u8>, Refusal>)]
 fn search(source: &Format, wish: &Wish) -> Result<Vec<u8>, Refusal> {
-    let Some(size) = every().into_iter().filter_map(|(_, driver)| driver.size(wish.tag)).max() else { return Err(Refusal::new(NOTPOSSIBLE)) };
+    let Some(size) = every().into_iter().filter_map(|(_, driver)| driver.size(wish.tag.map(u32::from))).max() else { return Err(Refusal::new(NOTPOSSIBLE)) };
     if wish.tag.is_some() && wish.room < size {
         return Err(Refusal::new(INVALPARAM));
     }
@@ -438,12 +439,50 @@ fn search(source: &Format, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &AcmDriver, &Format, &Wish) -> Result<Result<Vec<u8>, Refusal>, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, Msacm32>, driver: &AcmDriver, source: &Format, wish: &Wish) -> Result<Result<Vec<u8>, Refusal>, End> {
-    let Some(size) = driver.size(wish.tag) else { return Ok(Err(Refusal::new(NOTPOSSIBLE))) };
+    let Some(size) = driver.size(wish.tag.map(u32::from)) else { return Ok(Err(Refusal::new(NOTPOSSIBLE))) };
     if wish.tag.is_none() && wish.room < size {
         return Ok(Err(Refusal::new(INVALPARAM)));
     }
     touch(ctx, driver)?;
     Ok(if wish.room < size { Err(Refusal::new(INVALPARAM)) } else { offer(style(driver), source, wish) })
+}
+
+/// 関数の値と、写す先へ書く位置と中身。
+type Written = (u32, Vec<(u32, Vec<u8>)>);
+
+/// 勧めの答えを、関数の値と書くものにする。
+///
+/// # 契約
+/// - 後: 勧めた形式の全てか、断るまでに駆動部が書いた欄 @test(sake::guests acmleft::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
+#[flux_rs::spec(fn(Result<Vec<u8>, Refusal>) -> _)]
+fn written(answer: Result<Vec<u8>, Refusal>) -> Written {
+    match answer {
+        Ok(bytes) => (NOERROR, vec![(0, bytes)]),
+        Err(refusal) => (refusal.answer, refusal.filled.writes()),
+    }
+}
+
+/// アプリが足した駆動部と並んで聞かれる、Windows に入っている駆動部の答え。
+///
+/// # 契約
+/// - 拒む: 読めない形式は `End`。Windows の駆動部も扱う元が、扱わない形式なら `End`
+/// - 後: 元の種類 `source` と求めた種類 `wished` の両方を扱う駆動部が無ければ `None`、他は [`search`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, Asked, u32, Option<u32>) -> Result<Option<_>, End>)]
+pub(super) fn built_in(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked: Asked, source: u32, wished: Option<u32>) -> Result<Option<Written>, End> {
+    let both = every().into_iter().any(|(_, driver)| driver.size(Some(source)).is_some() && (wished.is_none() || driver.size(wished).is_some()));
+    if !both {
+        return Ok(None);
+    }
+    let source = Format::read(ctx, api, asked.from)?.ok_or(unsupported(api, Msacm32Case::SuggestedShape))?;
+    let mut wish = wish(ctx, asked.to, asked.room, asked.flags)?;
+    wish.tag = wished.and_then(|tag| u16::try_from(tag).ok());
+    Ok(Some(written(search(&source, &wish))))
 }
 
 /// acmFormatSuggest。
@@ -464,9 +503,15 @@ fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, f
     if from == 0 || to == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    let driver = ctx.dll().opened(handle);
-    if driver.is_none() && handle != 0 {
+    let state = ctx.dll();
+    let driver = state.opened(handle);
+    if driver.is_none() && handle != 0 && !state.opened_own.contains_key(&handle) {
         return Ok(Reply::Return(INVALHANDLE));
+    }
+    if driver.is_none()
+        && let Some(reply) = own::suggest(ctx, API, Asked { handle, from, to, room, flags })?
+    {
+        return Ok(reply);
     }
     let source = Format::read(ctx, API, from)?.ok_or(unsupported(API, Msacm32Case::SuggestedShape))?;
     load(ctx)?;
@@ -475,16 +520,13 @@ fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, f
         asked(ctx, driver, &source, &wish)?
     } else {
         // 種類を決めずに PCM でない元を渡すと、管理が先に、全ての形式の入る写す先かを見る。
-        if wish.tag.is_none() && source.tag() != TAG_PCM && room < every().into_iter().map(|(_, driver)| driver.largest()).max().unwrap_or(0) {
+        if wish.tag.is_none() && source.tag() != TAG_PCM && room < Place::largest(None).max(ctx.dll().own_largest(None)).unwrap_or_default() {
             return Ok(Reply::Return(INVALPARAM));
         }
         ctx.set_last_error(WinError::SUCCESS)?;
         search(&source, &wish)
     };
-    let (answer, writes) = match answer {
-        Ok(bytes) => (NOERROR, vec![(0, bytes)]),
-        Err(refusal) => (refusal.answer, refusal.filled.writes()),
-    };
+    let (answer, writes) = written(answer);
     for (at, bytes) in writes {
         abi::write_bytes(ctx.process(), ctx.env(), Va::new(to.wrapping_add(at)), &bytes).or_unsupported(API, Msacm32Case::UnwritableOut)?;
     }

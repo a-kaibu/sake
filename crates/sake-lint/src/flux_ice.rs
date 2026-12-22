@@ -323,6 +323,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         // cargo flux が見るのは印のある crate の、試験でない所だけ。
         if fluxed(repo, path) && !path.ends_with("/tests.rs") {
             copies::check(path, text, report);
+            chains::chosen_then_mapped(path, &text.lines().collect::<Vec<_>>(), report);
         }
         lending::check(path, text, report);
         joins::check(path, text, report);

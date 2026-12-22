@@ -1,7 +1,7 @@
 //! 管理の数 (acmMetrics)。決まりは Windows 実機 (guest/acmstream.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
 use super::Msacm32;
-use super::driver::{AcmDriver, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, put};
+use super::driver::{AcmDriver, SUPPORT_CODEC, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, put};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, api};
@@ -34,6 +34,8 @@ struct Facts {
     codecs: u32,
     /// 変換だけの駆動部の数。
     converters: u32,
+    /// そのうち、このプロセスだけの圧縮の駆動部と変換だけの駆動部の数。
+    local: [u32; 2],
     /// 相手の (NULL なら全ての) 形式の最も大きいバイト数。
     largest: u32,
     /// 相手の fdwSupport。
@@ -56,16 +58,20 @@ struct Measure {
 /// 相手 `subject` への問い `metric` の答え。
 ///
 /// # 契約
-/// - 後: 知らない問いは MMSYSERR_NOTSUPPORTED で何も書かない。駆動部の数の問い (1〜6・20〜24) は NULL だけが答えを持ち、使えなくした駆動部とこのプロセスだけの駆動部とハードウェアの圧縮は 0。装置の問い (30・31) は音の装置でない相手には MMSYSERR_INVALHANDLE と 0xFFFFFFFF。50 は形式の最も大きいバイト数、51 はフィルターが無いので ACMERR_NOTPOSSIBLE、100 と 101 は HACMDRIVERID だけが答えを持つ @kani(acm_metric_answers) @test(sake::guests acmedge::the_default_host_matches_windows)
+/// - 後: 知らない問いは MMSYSERR_NOTSUPPORTED で何も書かない。駆動部の数の問い (1〜6・20〜24) は NULL だけが答えを持ち、20〜22 はこのプロセスだけの駆動部。フィルターと使えなくした駆動部とハードウェアの圧縮は 0。装置の問い (30・31) は音の装置でない相手には MMSYSERR_INVALHANDLE と 0xFFFFFFFF。50 は形式の最も大きいバイト数、51 はフィルターが無いので ACMERR_NOTPOSSIBLE、100 と 101 は HACMDRIVERID だけが答えを持つ @kani(acm_metric_answers) @test(sake::guests acmedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 問いはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, Subject, Facts) -> Measure)]
 const fn measure(metric: u32, subject: Subject, facts: Facts) -> Measure {
+    let [local_codecs, local_converters] = facts.local;
     match (metric, subject) {
         (1, Subject::All) => counted(facts.codecs.saturating_add(facts.converters)),
         (2, Subject::All) => counted(facts.codecs),
         (3, Subject::All) => counted(facts.converters),
-        (4..=6 | 20..=24, Subject::All) => counted(0),
+        (20, Subject::All) => counted(local_codecs.saturating_add(local_converters)),
+        (21, Subject::All) => counted(local_codecs),
+        (22, Subject::All) => counted(local_converters),
+        (4..=6 | 23 | 24, Subject::All) => counted(0),
         (30 | 31, Subject::All | Subject::Listed | Subject::Opened | Subject::Stream) => absent(Some(u32::MAX)),
         (50, Subject::All | Subject::Listed | Subject::Opened) => Measure { answer: NOERROR, value: Some(facts.largest), clears: false },
         (51, Subject::All | Subject::Listed | Subject::Opened) => Measure { answer: NOTPOSSIBLE, value: Some(0), clears: false },
@@ -100,6 +106,24 @@ const fn absent(value: Option<u32>) -> Measure {
 }
 
 impl Msacm32 {
+    /// 足した駆動部のハンドル `object` の種類。
+    ///
+    /// # 契約
+    /// - 拒む: 足した駆動部のハンドルでなければ `None`
+    /// - 後: HACMDRIVERID か HACMDRIVER か HACMSTREAM @test(sake::guests acmuser::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Subject>)]
+    fn own_subject(&self, object: u32) -> Option<Subject> {
+        if self.flows.contains_key(&object) {
+            return Some(Subject::Stream);
+        }
+        if self.opened_own.contains_key(&object) {
+            return Some(Subject::Opened);
+        }
+        self.own_id(object).map(|_| Subject::Listed)
+    }
+
     /// ハンドル `object` の種類と駆動部。
     ///
     /// # 契約
@@ -133,24 +157,40 @@ impl Msacm32 {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn acm_metrics(ctx: &mut Ctx<'_, '_, Msacm32>, (object, metric, out): (u32, u32, u32)) -> Result<Reply, End> {
-    let Some((subject, place)) = ctx.dll().subject(object) else { return Ok(Reply::Return(INVALHANDLE)) };
+    let state = ctx.dll();
+    let own = state.own_facts(object);
+    let subject = if own.is_some() { state.own_subject(object).map(|subject| (subject, None)) } else { state.subject(object) };
+    let Some((subject, place)) = subject else { return Ok(Reply::Return(INVALHANDLE)) };
     if out == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
     load(ctx)?;
-    let (mut codecs, mut converters, mut most) = (0u32, 0u32, 0u32);
+    let state = ctx.dll();
+    let (mut codecs, mut converters, mut most) = (0u32, 0u32, state.own_largest(None).unwrap_or_default());
     for (_, driver) in every() {
         let kind = if driver.is_codec() { &mut codecs } else { &mut converters };
         *kind = kind.saturating_add(1);
         most = most.max(driver.largest());
     }
-    let own = place.and_then(Place::driver);
+    let mut local = [0u32; 2];
+    for (among, global) in [(true, false), (false, true)] {
+        for (_, support) in state.own_ids(global) {
+            let at = usize::from(support & SUPPORT_CODEC == 0);
+            let count = if at == 0 { &mut codecs } else { &mut converters };
+            *count = count.saturating_add(1);
+            if among && let Some(count) = local.get_mut(at) {
+                *count = count.saturating_add(1);
+            }
+        }
+    }
+    let built_in = place.and_then(Place::driver);
     let facts = Facts {
         codecs,
         converters,
-        largest: own.map_or(most, AcmDriver::largest),
-        support: own.map_or(0, AcmDriver::support),
-        priority: place.map_or(0, Place::priority),
+        local,
+        largest: own.map_or(built_in.map_or(most, AcmDriver::largest), |own| own.largest),
+        support: own.map_or(built_in.map_or(0, AcmDriver::support), |own| own.support),
+        priority: own.map_or(place.map_or(0, Place::priority), |own| own.priority),
     };
     let measure = measure(metric, subject, facts);
     if measure.clears {

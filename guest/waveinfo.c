@@ -62,6 +62,12 @@ static void caps(const char *name, DWORD_PTR device, UINT size, int wide) {
         }
     }
     value(" touched", touched);
+    /* A 版の名前の終わりの 0 より後は、Windows では呼ぶたびに変わる積んだままの値。 */
+    for (i = 8; !wide && i < full - 12 && bytes[i] != 0; i++) {
+    }
+    for (; !wide && i < full - 12; i++) {
+        bytes[i] = bytes[i] == 0xCC ? 0xCC : 0;
+    }
     if (got == 0 && size >= full) {
         value(" ids", *(DWORD *)(void *)bytes);
         value(" version", *(DWORD *)(void *)(bytes + 4));

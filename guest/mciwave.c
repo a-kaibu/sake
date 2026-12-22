@@ -324,6 +324,16 @@ void entry(void) {
     send_short("status se length", 4);
     send_short("status se length", 3);
     send_short("status se length", 0);
+    send_short("status se length", 5);
+    send_short("status se length", 6);
+    send_short("status se length", 7);
+    send_short("status se length", 8);
+    send_short("info se product", 6);
+    send_short("info se product", 7);
+    send_short("info se product", 8);
+    send_short("status none length", 0);
+    send_short("status none length", 1);
+    send_wide("status se length", 4);
     send_short("seek se to 0", 0);
     send_wide("status none length", 64);
     send_wide("open mciwave2.wav type waveaudio alias second", 64);

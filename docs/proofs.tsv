@@ -19,6 +19,8 @@ acm_pcm_room	1	255 までの 0 でない周波数の全ての組、全てのチ�
 acm_pcm_shapes	1	全ての 16 ビットのチャンネルの数とビット数
 acm_pcm_sizes	1	31 までの 0 でない周波数の全ての組、全てのチャンネルとビット数、63 バイトまでの大きさ
 acm_prepared_buffers	1	全ての番地と大きさの組
+acm_script_replay	4	二つまでの覚えた答えの数と全ての値、尽きた後の二つの頼み
+acm_script_words	13	11 バイトの全ての中身と、全ての位置と値
 acm_stream_flags	1	流れが開いているかと全ての旗
 acm_stream_listeners	1	全ての番地と値と旗
 acm_tag_queries	1	全ての旗

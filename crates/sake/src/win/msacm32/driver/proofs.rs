@@ -9,7 +9,8 @@ fn acm_handle_ordinals() {
     let any = || match kani::any() {
         0u8 => Object::Driver,
         1 => Object::Open,
-        _ => Object::Stream,
+        2 => Object::Stream,
+        _ => Object::Module,
     };
     let (kind, other, at, handle): (Object, Object, u32, u32) = (any(), any(), kani::any(), kani::any());
     if let Some(made) = kind.handle(at) {

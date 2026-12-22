@@ -2617,6 +2617,12 @@ clauses = []
 kani = "kernelbase_critsec_try_enter"
 
 [[check]]
+apis = ["msacm32!acmDriverAddA", "msacm32!acmDriverAddW", "msacm32!acmDriverRemove"]
+clauses = []
+kani = "acm_script_replay"
+domain = "手続きとのやり取りの手順を、覚えた答えで進め直すこと。知らせの順と中身は guest/acmuser.c の縦断試験"
+
+[[check]]
 apis = ["msacm32!acmDriverDetailsA", "msacm32!acmDriverDetailsW"]
 clauses = []
 kani = "acm_details_sizes"

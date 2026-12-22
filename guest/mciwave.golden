@@ -100,11 +100,21 @@ info.file=0x00000000 error=0x00000000 rooted tail=\mciwave1.wav
 W[status se length] result=0x00000000 error=0x00000000 answer=250
 W[status se length] result=0x0000010c error=0x00000000 answer=
 W[status se length] result=0x00000000 error=0x00000000 answer=
-short[status se length] result=0x00000000 error=0x00000000 bytes=0x00000032,0x00000035,0x00000030,0x00000000
 short[status se length] result=0x0000010c error=0x00000000 bytes=0x00000000,0x0000005a,0x0000005a,0x0000005a
-short[status se length] result=0x00000000 error=0x00000000 bytes=0x00000000,0x0000005a,0x0000005a,0x0000005a
-short[seek se to 0] result=0x00000000 error=0x00000000 bytes=0x00000000,0x0000005a,0x0000005a,0x0000005a
-W[status none length] result=0x00000107 error=0x00000000 answer=
+short[status se length] result=0x0000010c error=0x00000000 bytes=0x00000000,0x0000005a,0x0000005a,0x0000005a
+short[status se length] result=0x00000000 error=0x00000000 bytes=0x0000005a,0x0000005a,0x0000005a,0x0000005a
+short[status se length] result=0x00000000 error=0x00000000 bytes=0x00000032,0x00000035,0x00000030,0x00000000
+short[status se length] result=0x00000000 error=0x00000000 bytes=0x00000032,0x00000035,0x00000030,0x00000000
+short[status se length] result=0x00000000 error=0x00000000 bytes=0x00000032,0x00000035,0x00000030,0x00000000
+short[status se length] result=0x00000000 error=0x00000000 bytes=0x00000032,0x00000035,0x00000030,0x00000000
+short[info se product] result=0x0000010c error=0x00000000 bytes=0x00000000,0x0000005a,0x0000005a,0x0000005a
+short[info se product] result=0x00000000 error=0x00000000 bytes=0x00000053,0x0000006f,0x00000075,0x0000006e
+short[info se product] result=0x00000000 error=0x00000000 bytes=0x00000053,0x0000006f,0x00000075,0x0000006e
+short[status none length] result=0x00000107 error=0x00000000 bytes=0x0000005a,0x0000005a,0x0000005a,0x0000005a
+short[status none length] result=0x00000107 error=0x000004d2 bytes=0x00000000,0x0000005a,0x0000005a,0x0000005a
+W[status se length] result=0x00000000 error=0x00000000 answer=250
+short[seek se to 0] result=0x00000000 error=0x00000000 bytes=0x0000005a,0x0000005a,0x0000005a,0x0000005a
+W[status none length] result=0x00000107 error=0x000004d2 answer=
 W[open mciwave2.wav type waveaudio alias second] result=0x00000000 error=0x00000000 answer=2
 W[status second length] result=0x00000000 error=0x00000000 answer=91
 [seek second to 50] result=0x00000000 error=0x00000000 answer=
@@ -217,11 +227,11 @@ open.nodevice=0x00000107 error=0x00000000 params=0x00000000,0x00000001
 [info mciwave1.wav product] result=0x00000000 error=0x000004d2 answer=Sound
 [close mciwave1.wav] result=0x00000107 error=0x000004d2 answer=
 [play mciwave1.wav] result=0x00000000 error=0x000004d2 answer=
-[status mciwave1.wav mode] result=0x00000000 error=0x00000000 answer=playing
+[status mciwave1.wav mode] result=0x00000000 error=0x000004d2 answer=playing
 [open mciwave1.wav type waveaudio] result=0x00000000 error=0x00000000 answer=1
 [close mciwave1.wav] result=0x00000000 error=0x00000000 answer=
 [play mciwave1.wav] result=0x00000000 error=0x000004d2 answer=
-[stop mciwave1.wav] result=0x00000000 error=0x00000000 answer=
+[stop mciwave1.wav] result=0x00000000 error=0x000004d2 answer=
 [open mciwave1.wav type waveaudio] result=0x00000000 error=0x00000000 answer=1
 [close mciwave1.wav] result=0x00000000 error=0x00000000 answer=
 [open "mciwave1.wav" type waveaudio alias "two words"] result=0x00000000 error=0x00000000 answer=1

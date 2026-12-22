@@ -179,6 +179,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
     borrowed_closure,
     borrowed_loop,
+    chains::chosen,
     chains::bound,
     chains::coloured,
     chains::deep,

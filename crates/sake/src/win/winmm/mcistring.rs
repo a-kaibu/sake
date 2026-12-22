@@ -47,14 +47,14 @@ impl Talk {
     ///
     /// # 契約
     /// - 拒む: 書けない入れ物は `Unsupported`、既定の ANSI のコードページに無い文字は `End`
-    /// - 後: NULL でなければ、`text` と終わりの 0 が関数の文字の形で入る @test(sake::guests mciwave::the_default_host_matches_windows) @test(sake::guests mcistring::the_default_host_matches_windows)
+    /// - 後: NULL でなく、A 版で大きさ 0 でもなければ、`text` と終わりの 0 が関数の文字の形で入る @test(sake::guests mciwave::the_default_host_matches_windows) @test(sake::guests mcistring::the_default_host_matches_windows)
     /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 書く途中で止まる
     ///
     /// 篩型で絞らない: 文はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(Talk, &mut Ctx<Winmm>, &str) -> Result<(), End>)]
     fn put(self, ctx: &mut Ctx<'_, '_, Winmm>, text: &str) -> Result<(), End> {
-        if self.at.get() == 0 {
+        if self.at.get() == 0 || self.chars == Chars::Ansi && self.size == 0 {
             return Ok(());
         }
         let bytes = needs::answer_text(ctx, self.api, text, self.chars)?;
@@ -66,7 +66,7 @@ impl Talk {
     ///
     /// # 契約
     /// - 拒む: 書けない入れ物は `Unsupported`
-    /// - 後: NULL でなければ (大きさ 0 でも)、初めの文字が 0 @test(sake::guests mciwave::the_default_host_matches_windows)
+    /// - 後: NULL でなければ (W 版は大きさ 0 でも、A 版は大きさ 0 なら触れない)、初めの文字が 0 @test(sake::guests mciwave::the_default_host_matches_windows)
     /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 書く途中で止まる
     pub(super) fn clear(self, ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
@@ -77,7 +77,7 @@ impl Talk {
     ///
     /// # 契約
     /// - 拒む: [`Talk::put`] の拒むもの
-    /// - 後: 終わりの 0 まで収まれば文を書いて 0。大きさ 0 なら空にして 0、収まらなければ空にして MCIERR_PARAM_OVERFLOW @test(sake::guests mciwave::the_default_host_matches_windows)
+    /// - 後: 終わりの 0 まで (A 版はさらに 1 バイトの余りまで) 収まれば文を書いて 0。大きさ 0 なら空にして 0、収まらなければ空にして MCIERR_PARAM_OVERFLOW @test(sake::guests mciwave::the_default_host_matches_windows)
     /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 書く途中で止まる
     ///
@@ -87,7 +87,11 @@ impl Talk {
         if self.size == 0 {
             return self.done(ctx, Ok(()));
         }
-        if self.at.get() != 0 && needs::text_len(ctx, self.api, text, self.chars)? >= crate::guest::host_len(self.size) {
+        let ended = match self.chars {
+            Chars::Ansi => 2,
+            Chars::Wide => 1,
+        };
+        if self.at.get() != 0 && needs::text_len(ctx, self.api, text, self.chars)?.saturating_add(ended) > crate::guest::host_len(self.size) {
             return self.done(ctx, Err(Code::AnswerOverflow));
         }
         self.put(ctx, text)?;
@@ -148,7 +152,7 @@ impl Talk {
 ///
 /// # 契約
 /// - 拒む: NULL か MAX_PATH を超える命令、測っていない命令や語、開いていない装置の種類の名前、別のスレッドが開いた装置、書けない答えの入れ物は `Unsupported`
-/// - 後: 読む段の誤りはその番号で、最後のエラーを変えない。開いていない別名は MCIERR_INVALID_DEVICE_NAME (知らせを求めれば MCIERR_NOTIFY_ON_AUTO_OPEN) で、プロセスで初めてのものだけが最後のエラーを 0 にする。装置へ届いた命令は最後のエラーを 0 にして [`device`] の答え @test(sake::guests mcistring::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
+/// - 後: 読む段の誤りはその番号で、最後のエラーを変えない。開いていない別名は MCIERR_INVALID_DEVICE_NAME (知らせを求めれば MCIERR_NOTIFY_ON_AUTO_OPEN) で、プロセスで初めてのものだけが最後のエラーを 0 にする。装置へ届いた命令は最後のエラーを 0 にして (ファイルの名前への play が開いた装置なら変えずに) [`device`] の答え @test(sake::guests mcistring::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 命令の途中で止まる
 ///
@@ -175,7 +179,7 @@ fn send_string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (c
     }
     match ctx.dll().decks.named(&line.name) {
         Some((id, owner)) if owner == ctx.thread() => match line.order {
-            Ok(ref order) => device(ctx, talk, id, order, line.ending.wait, line.ending.notify.then_some(Hwnd(callback))),
+            Ok(ref order) => device(ctx, Talk { silent: ctx.dll().decks.auto_opened(id), ..talk }, id, order, line.ending.wait, line.ending.notify.then_some(Hwnd(callback))),
             Err(wrong) => talk.wrong(ctx, wrong),
         },
         Some(_) => Err(unsupported(api, WinmmCase::MciOfOtherThread)),
@@ -278,7 +282,7 @@ fn open_text(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, file: String, Opening { k
 ///
 /// # 契約
 /// - 拒む: 再生と停止の他の命令への知らせ (測っていない)、各々の命令の拒むものは `End`
-/// - 後: 命令をして、答えの文字を書き、最後のエラーは 0 @test(sake::guests mciwave::the_default_host_matches_windows)
+/// - 後: 命令をして、答えの文字を書き、最後のエラーは [`Talk::settle`] のとおり @test(sake::guests mciwave::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 命令の途中で止まる
 ///

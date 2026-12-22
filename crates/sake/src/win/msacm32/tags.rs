@@ -1,9 +1,9 @@
 //! 形式の種類の説明 (acmFormatTagDetailsA/W)。決まりは Windows 実機 (guest/dxsound.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
-use super::Msacm32;
+use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, every, load, searched, touch};
 use super::format::TAG_PCM;
-use super::needs::{Text, text};
+use super::needs::{Text, narrowed, text};
 use crate::end::End;
 use crate::guest::{Va, host_len, le_bytes};
 use crate::win::Reply;
@@ -130,11 +130,15 @@ fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (hand
     if query == Query::Tag && tag == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    let driver = ctx.dll().opened(handle);
-    if driver.is_none() && (handle != 0 || query == Query::Index) {
+    let state = ctx.dll();
+    let driver = state.opened(handle);
+    if driver.is_none() && (handle != 0 || query == Query::Index) && !state.opened_own.contains_key(&handle) {
         return Ok(Reply::Return(INVALHANDLE));
     }
     load(ctx)?;
+    if let Some(reply) = own::describe_tag(ctx, api, (handle, out, flags), (index, tag), kind)? {
+        return Ok(reply);
+    }
     let row = if let Some(driver) = driver {
         let own = rows(driver);
         let row = match query {
@@ -158,6 +162,24 @@ fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (hand
     bytes.extend(text(ctx, name, kind, host_len(ROOM)).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?);
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out.wrapping_add(4)), &bytes).or_unsupported(api, Msacm32Case::UnwritableOut)?;
     Ok(Reply::Return(NOERROR))
+}
+
+/// 駆動部の答えた ACMFORMATTAGDETAILSW `block` の、dwFormatTagIndex から後を文字の種類 `kind` にする。
+///
+/// # 契約
+/// - 拒む: 既定のコードページに直せない名前なら `None`
+/// - 後: 語はそのまま。名前は初めの 0 までを直し、後ろは 0 @test(sake::guests acmuser::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (短ければ 0)
+#[flux_rs::spec(fn(&Ctx<Msacm32>, Vec<u8>, Text) -> Option<Vec<u8>>)]
+pub(super) fn converted(ctx: &Ctx<'_, '_, Msacm32>, block: Vec<u8>, kind: Text) -> Option<Vec<u8>> {
+    let mut bytes = match kind {
+        Text::Wide => block,
+        Text::Ansi => narrowed(ctx, &block, 24, &[ROOM])?,
+    };
+    // cbStruct は呼び手の書いたまま。
+    bytes.drain(..4.min(bytes.len()));
+    Some(bytes)
 }
 
 /// [`NONE_LARGEST`] の名前。

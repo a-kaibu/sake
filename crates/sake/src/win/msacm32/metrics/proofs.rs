@@ -14,7 +14,8 @@ fn acm_metric_answers() {
         _ => Subject::Stream,
     };
     let (codecs, converters): (u16, u16) = (kani::any(), kani::any());
-    let facts = Facts { codecs: u32::from(codecs), converters: u32::from(converters), largest: kani::any(), support: kani::any(), priority: kani::any() };
+    let locals: (u16, u16) = (kani::any(), kani::any());
+    let facts = Facts { codecs: u32::from(codecs), converters: u32::from(converters), local: [u32::from(locals.0), u32::from(locals.1)], largest: kani::any(), support: kani::any(), priority: kani::any() };
     let made = measure(metric, subject, facts);
     let asks = match subject {
         Subject::All => matches!(metric, 1..=6 | 20..=24 | 50),
@@ -31,6 +32,9 @@ fn acm_metric_answers() {
             1 => facts.codecs + facts.converters,
             2 => facts.codecs,
             3 => facts.converters,
+            20 => facts.local[0] + facts.local[1],
+            21 => facts.local[0],
+            22 => facts.local[1],
             50 => facts.largest,
             100 => facts.support,
             101 => facts.priority,

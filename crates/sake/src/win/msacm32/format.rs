@@ -323,6 +323,17 @@ impl Pcm {
     }
 }
 
+/// sake が変換をする種類か。
+///
+/// # 契約
+/// - 後: PCM と二つの ADPCM なら真 @test(sake::guests acmuser::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+pub(super) fn converted(tag: u32) -> bool {
+    [TAG_PCM, TAG_IMA, TAG_MS].iter().any(|known| u32::from(*known) == tag)
+}
+
 impl Format {
     /// 欄 `fields` の PCM。
     ///

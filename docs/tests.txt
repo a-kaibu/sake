@@ -436,6 +436,7 @@ sake-lint flux_ice::chains::tests::each_shape_is_found_once
 sake-lint flux_ice::chains::tests::shapes_flux_accepts_are_left_alone
 sake-lint flux_ice::copies::tests::only_the_shapes_flux_stops_on_are_reported
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
+sake-lint flux_ice::joins::tests::joins_that_stop_flux_are_found
 sake-lint flux_ice::lending::tests::only_a_read_in_a_lending_call_before_a_write_is_found
 sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
 sake-lint proof_vtables::tests::only_a_path_through_the_vtables_is_found
@@ -917,8 +918,12 @@ sake::guests acmpack::any_working_host_matches_windows
 sake::guests acmpack::the_default_host_matches_windows
 sake::guests acmpcm::any_working_host_matches_windows
 sake::guests acmpcm::the_default_host_matches_windows
+sake::guests acmrates::any_working_host_matches_windows
+sake::guests acmrates::the_default_host_matches_windows
 sake::guests acmstream::any_working_host_matches_windows
 sake::guests acmstream::the_default_host_matches_windows
+sake::guests acmuser::any_working_host_matches_windows
+sake::guests acmuser::the_default_host_matches_windows
 sake::guests acp::any_working_host_matches_windows
 sake::guests acp::the_default_host_matches_windows
 sake::guests addr16::any_working_host_matches_windows

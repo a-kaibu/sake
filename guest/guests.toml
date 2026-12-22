@@ -3566,3 +3566,13 @@ codepage = 1252
 name = "acmleft"
 about = "音の形式の勧め (`acmFormatSuggest`) が、駆動部・元の形式・求めの組ごとに答えるものと、断るまでに書く欄を測るゲスト (`guest/acmleft.c`)。"
 golden = true
+
+[[guest]]
+name = "acmrates"
+about = "ADPCM の駆動部が受ける周波数とブロックの大きさと 1 秒のバイト数を測るゲスト (`guest/acmrates.c`)。"
+golden = true
+
+[[guest]]
+name = "acmuser"
+about = "アプリが手続きで足した音の圧縮の駆動部 (acmDriverAddA/W・acmDriverRemove) に届くメッセージの順と中身、関数の答えを測るゲスト (`guest/acmuser.c`)。"
+golden = true

@@ -175,6 +175,17 @@ impl WaveDecks {
         self.decks.get(&id).map(|deck| deck.unit)
     }
 
+    /// 番号 `id` の装置は、ファイルの名前への play が開いたものか。
+    ///
+    /// # 契約
+    /// - 後: 終わるか止めれば閉じる装置なら真 @test(sake::guests mciwave::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
+    pub(super) fn auto_opened(&self, id: u32) -> bool {
+        self.decks.get(&id).is_some_and(|deck| deck.once)
+    }
+
     /// 止まったスレッド `thread` の読み込みと待ちの覚えを捨てる。
     ///
     /// # 契約
