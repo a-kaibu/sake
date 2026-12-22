@@ -59,8 +59,6 @@ cases! {
         MirroredLayout = "右から左などの向き (SetLayout) の DC への描画",
         SelectedColorSpace = "DC に選んである色空間",
         UnmeasuredLocale = "測っていないロケールの文字セットの組",
-        UnmeasuredSpareBytes = "WHITENESS で塗った装置のビットマップへ描いた後の画素の上の 8 ビット (値を測っていない)",
-        KeptSpareBytes = "32 ビットの BI_RGB の上の 8 ビットを残した装置のビットマップへの描画 (上の 8 ビットの扱いを測っていない)",
         MapModeUnmeasured = "MM_TEXT 以外の写像の形 (2 から 8)",
         MaskBlt = "マスクを使う転送",
         MaskNot555Or565 = "5-5-5 でも 5-6-5 でもないマスク",

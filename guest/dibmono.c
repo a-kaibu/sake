@@ -19,10 +19,13 @@ static struct {
     DWORD rest[2 + WIDE];
 } dib;
 
+/* 色表の項目の数 (画素は色表の後ろにある)。 */
+static DWORD table;
+
 /* 作ったビットマップの一行目の画素を 0 か 1 で書く。 */
 static void show(DWORD count) {
     static char text[WIDE + 3];
-    HBITMAP bitmap = CreateDIBitmap(NULL, &dib.header, 4, dib.rest + (dib.header.bit_count == 1 ? 2 : 0), &dib, 0);
+    HBITMAP bitmap = CreateDIBitmap(NULL, &dib.header, 4, dib.rest + table, &dib, 0);
     HGDIOBJ old = SelectObject(other, bitmap);
     DWORD i;
     BitBlt(canvas, 0, 0, (int)count, 1, other, 0, 0, SRCCOPY);
@@ -82,6 +85,7 @@ void entry(void) {
         show(WIDE);
     }
     prepare(2, 1);
+    table = 2;
     dib.rest[2] = 0x40;
     for (i = 0; i < 16; i++) {
         for (j = 0; j < 16; j++) {
@@ -94,5 +98,37 @@ void entry(void) {
             show(2);
         }
     }
+    /* 4 ビットと 8 ビットの色表の、続く四つの色。 */
+    table = 4;
+    for (i = 0; i < 16; i++) {
+        for (j = 0; j < 4; j++) {
+            dib.rest[j] = colors[(i * 3 + j) % 16];
+            put_hex(dib.rest[j]);
+            put(" ");
+        }
+        prepare(4, 8);
+        dib.header.clr_used = 4;
+        dib.rest[4] = 0x03020100u;
+        show(4);
+        put("nibbles ");
+        prepare(4, 4);
+        dib.header.clr_used = 4;
+        dib.rest[4] = 0x00002301u;
+        show(4);
+    }
+    /* 24 ビットと 16 ビットの白とその隣。 */
+    table = 0;
+    prepare(4, 24);
+    dib.header.clr_used = 0;
+    dib.rest[0] = 0xFFFFFFFFu;
+    dib.rest[1] = 0xFEFFFEFFu;
+    dib.rest[2] = 0x808080FFu;
+    put("dib24 ");
+    show(4);
+    prepare(4, 16);
+    dib.rest[0] = 0x7FFE7FFFu;
+    dib.rest[1] = 0xFFFF7BDEu;
+    put("dib16 ");
+    show(4);
     ExitProcess(42);
 }

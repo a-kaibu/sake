@@ -117,7 +117,7 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
     }
     let pixels = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
-            Some(Bitmap::Device(device)) => device_pixels(api, bitmap, device)?,
+            Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
             _ => Pixels::Guest(ctx.dll().dib_of(current).ok_or(unsupported(api, Gdi32Case::DrawDefaultMonoBitmap))?.clone()),
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::DrawToScreenDc)),
@@ -130,12 +130,9 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
 /// 装置のビットマップの画素の置き場所 (32 ビットの上から下への行)。
 ///
 /// # 契約
-/// - 拒む: 上の 8 ビットを残したビットマップは `Unsupported`、並びを作れない大きさなら `End` (内部の不変条件の違反)
+/// - 拒む: 並びを作れない大きさなら `End` (内部の不変条件の違反)
 /// - 後: ビットマップのハンドル、32 ビットの上から下への並び、形式 @test(sake::guests devbitmap::the_default_host_matches_windows)
-fn device_pixels(api: &'static str, bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
-    if matches!(device.spare, super::Spare::Kept(_)) {
-        return Err(unsupported(api, Gdi32Case::KeptSpareBytes));
-    }
+fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
     let height = device.height.cast_signed().checked_neg().ok_or(state("装置のビットマップの高さ"))?;
     let layout = Layout::new(device.width.cast_signed(), height, Depth::Rgb32).ok_or(state("装置のビットマップの並び"))?;
     Ok(Pixels::Device { bitmap, layout, format: device.format })
@@ -365,8 +362,9 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
             let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
             let range = band_range(band)?;
             let mut bytes = Vec::with_capacity(range.len());
-            for color in device.pixels.get(range.start / 4..range.end / 4).ok_or(state("装置のビットマップの外の帯"))? {
-                bytes.extend_from_slice(&[color.blue, color.green, color.red, 0]);
+            let first = range.start / 4;
+            for (at, color) in device.pixels.get(first..range.end / 4).ok_or(state("装置のビットマップの外の帯"))?.iter().enumerate() {
+                bytes.extend_from_slice(&[color.blue, color.green, color.red, device.spare_of(first.saturating_add(at))]);
             }
             Ok(bytes)
         }
@@ -423,7 +421,7 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
                 }
                 *slot = color;
             }
-            device.forget_spare(range.start / 4..range.end / 4);
+            device.write_spare(range.start / 4, bytes);
             Ok(())
         }
     }
@@ -456,7 +454,7 @@ pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'
     write_band(ctx, pixels, band, &bytes)
 }
 
-/// ホストが持つカラー装置ビットマップの矩形を一色にする。`top` は塗った後の上の 8 ビット (`None` は測っていない)。
+/// ホストが持つカラー装置ビットマップの矩形を一色にする。`top` は塗った後の上の 8 ビット。
 ///
 /// # 契約
 /// - 前: `pixels` と `bitmap` は同じ装置ビットマップ。 `area` は clip 後の空でない矩形
@@ -466,8 +464,8 @@ pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 矩形はどの値でも (面の外は断る)
-#[flux_rs::spec(fn(&mut Gdi, &Pixels, Hgdi, Area, Rgb, Option<u8>) -> Result<(), End>)]
-fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb, top: Option<u8>) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Gdi, &Pixels, Hgdi, Area, Rgb, u8) -> Result<(), End>)]
+fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb, top: u8) -> Result<(), End> {
     // 従来の読み書きと同じ帯を先に検査する。一行だけの帯は既に必要な列に切られている。
     let band = band_range(band_of(pixels, area)?)?;
     let cells = band.start / 4..band.end / 4;
@@ -486,10 +484,7 @@ fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, c
         if let Some(slots) = device.pixels.get_mut(run.clone()) {
             slots.fill(color);
         }
-        match top {
-            Some(top) => device.paint_spare(run, top),
-            None => device.forget_spare(run),
-        }
+        device.paint_spare(run, top);
     }
     Ok(())
 }
@@ -514,7 +509,7 @@ pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
         // 転送元も転送先も模様も使わず、画素の 32 ビットの全てが 1 か 0 になる。
         let (color, top) = if code == WHITENESS { (device::WHITE, 0xFF) } else { (device::BLACK, 0) };
         for part in clipped.areas() {
-            fill_color_device(ctx.dll_mut(), &target.pixels, *bitmap, *part, color, Some(top))?;
+            fill_color_device(ctx.dll_mut(), &target.pixels, *bitmap, *part, color, top)?;
         }
         return Ok(());
     }
@@ -522,10 +517,10 @@ pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
     let Some(pat) = pat else { return Ok(()) };
     if let (PATCOPY, Pattern::Solid(raw), Pixels::Device { bitmap, format: Format::Screen, .. }) = (code, &pat, &target.pixels) {
         // PATCOPY は転送先を参照しない。
-        let [blue, green, red, _] = raw.to_le_bytes();
+        let [blue, green, red, top] = raw.to_le_bytes();
         let color = Rgb { red, green, blue };
         for part in clipped.areas() {
-            fill_color_device(ctx.dll_mut(), &target.pixels, *bitmap, *part, color, None)?;
+            fill_color_device(ctx.dll_mut(), &target.pixels, *bitmap, *part, color, top)?;
         }
         return Ok(());
     }

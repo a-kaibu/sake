@@ -194,13 +194,10 @@ pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, va
     if let Some((bitmap, index)) = device_point(ctx, dc, x, y) {
         let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
         let device = ctx.dll_mut().device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
-        if matches!(device.spare, crate::win::gdi32::Spare::Kept(_)) {
-            return Err(unsupported(API, Gdi32Case::KeptSpareBytes));
-        }
         let written = device::rounded(API, device.format, value)?;
         let pixel = device.pixels.get_mut(index).ok_or(state("装置のビットマップの外の画素"))?;
         *pixel = written;
-        device.forget_spare(index..index.saturating_add(1));
+        device.paint_spare(index..index.saturating_add(1), 0);
         return Ok(Reply::Return(written.colorref()));
     }
     let target = draw_target(ctx, API, dc)?;

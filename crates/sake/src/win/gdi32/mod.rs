@@ -148,80 +148,75 @@ pub struct Device {
     pub spare: Spare,
 }
 
-/// 装置のビットマップの画素の、色に使わない上の 8 ビット。
+/// 装置のビットマップの画素の、色に使わない上の 8 ビット。描画は 32 ビットの DIB と同じく画素の 32 ビットの全てを
+/// 書く (Windows 実機 guest/ddbtops.golden)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Spare {
     /// 全て 0。
     Zero,
-    /// 32 ビットの BI_RGB の画素から読んだもの (LoadBitmapA と ImageList_Read)。残したビットマップへの描画は
-    /// 上の 8 ビットの扱いを測っていないので断る。
+    /// 画素ごとの値。
     Kept(Vec<u8>),
-    /// WHITENESS で塗ったことのあるビットマップの画素ごとの値。`None` は、塗った後に値を測っていない描画で書いた画素。
-    Painted(Vec<Option<u8>>),
 }
 
 impl Device {
-    /// 画素の範囲 `range` を WHITENESS (`top` が 0xFF) か BLACKNESS (`top` が 0) で塗ったときの上の 8 ビットを覚える。
-    ///
-    /// Windows 実機 (guest/compatbits.golden の white と black): 塗った画素の 32 ビットは 0xFFFFFFFF と 0x00000000。
+    /// 画素の範囲 `range` の上の 8 ビットを `top` にする。
     ///
     /// # 契約
-    /// - 後: 32 ビットの形式で `top` が 0 でないか塗ったことがあれば、範囲の画素の値が `top` @test(sake::guests compatbits::the_default_host_matches_windows) @kani(gdi_spare_painted)
+    /// - 後: 32 ビットの形式なら範囲の画素の値が `top`。他の画素と白黒の形式は変えない @test(sake::guests compatbits::the_default_host_matches_windows) @kani(gdi_spare_painted)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
     #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>, u8))]
     fn paint_spare(&mut self, range: core::ops::Range<usize>, top: u8) {
-        if self.format == Format::Mono {
+        if self.format == Format::Mono || self.spare == Spare::Zero && top == 0 {
             return;
         }
-        if self.spare == Spare::Zero && top != 0 {
-            self.spare = Spare::Painted(vec![Some(0); self.pixels.len()]);
+        if self.spare == Spare::Zero {
+            self.spare = Spare::Kept(vec![0; self.pixels.len()]);
         }
-        self.set_spare(range, Some(top));
-    }
-
-    /// 画素の範囲 `range` を、上の 8 ビットの値を測っていない描画で書いたことを覚える。
-    ///
-    /// # 契約
-    /// - 後: 塗ったことのあるビットマップなら範囲の画素の値は分からない。他は変えない @kani(gdi_spare_painted)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
-    #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>))]
-    fn forget_spare(&mut self, range: core::ops::Range<usize>) {
-        self.set_spare(range, None);
-    }
-
-    /// 塗ったことのあるビットマップの画素の範囲 `range` の値を `value` にする。
-    ///
-    /// # 契約
-    /// - 後: `Painted` なら範囲の画素の値が `value`。他は変えない @kani(gdi_spare_painted)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
-    #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>, Option<u8>))]
-    fn set_spare(&mut self, range: core::ops::Range<usize>, value: Option<u8>) {
-        if let Spare::Painted(tops) = &mut self.spare
+        if let Spare::Kept(tops) = &mut self.spare
             && let Some(slots) = tops.get_mut(range)
         {
-            slots.fill(value);
+            slots.fill(top);
         }
     }
 
-    /// `index` 番目の画素の上の 8 ビット。
+    /// `start` 番目の画素からの上の 8 ビットを、画素 4 バイトずつの並び `bytes` の 4 番目のバイトにする。
     ///
     /// # 契約
-    /// - 拒む: 塗った後に値を測っていない描画で書いた画素なら `None`
-    /// - 後: 残した値か塗った値。他は 0 @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_spare_painted)
+    /// - 後: 32 ビットの形式なら `bytes` の画素の値がその 4 番目のバイト。他の画素と白黒の形式は変えない @test(sake::guests ddbtops::the_default_host_matches_windows) @kani(gdi_spare_written)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (ビットマップの外は書かない)
+    #[flux_rs::spec(fn(&mut Self, usize, &[u8]))]
+    fn write_spare(&mut self, start: usize, bytes: &[u8]) {
+        let quads = bytes.as_chunks::<4>().0;
+        if self.format == Format::Mono || self.spare == Spare::Zero && quads.iter().all(|quad| quad[3] == 0) {
+            return;
+        }
+        if self.spare == Spare::Zero {
+            self.spare = Spare::Kept(vec![0; self.pixels.len()]);
+        }
+        if let Spare::Kept(tops) = &mut self.spare
+            && let Some(slots) = tops.get_mut(start..start.saturating_add(quads.len()))
+        {
+            for (slot, quad) in slots.iter_mut().zip(quads) {
+                *slot = quad[3];
+            }
+        }
+    }
+
+    /// 画素の番号 `index` の上の 8 ビット。
+    ///
+    /// # 契約
+    /// - 後: 覚えた値。覚えていなければ 0 @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_spare_painted)
     ///
     /// 篩型で絞らない: 番号はどの値でも (ビットマップの外は 0)
-    #[flux_rs::spec(fn(&Self, usize) -> Option<u8>)]
-    fn spare_of(&self, index: usize) -> Option<u8> {
+    #[flux_rs::spec(fn(&Self, usize) -> u8)]
+    fn spare_of(&self, index: usize) -> u8 {
         match &self.spare {
-            Spare::Zero => Some(0),
-            Spare::Kept(tops) => Some(tops.get(index).copied().unwrap_or(0)),
-            Spare::Painted(tops) => tops.get(index).copied().unwrap_or(Some(0)),
+            Spare::Zero => 0,
+            Spare::Kept(tops) => tops.get(index).copied().unwrap_or(0),
         }
     }
 }
@@ -731,7 +726,7 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 無ければ `None` で何も変えない
     /// - 後: 消して、そのオブジェクトを返す @test(the_gdi_scenario_matches_windows)
-    /// - 変える: self.objects
+    /// - 変える: self.objects, self.dimensions, self.tiles
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn remove(&mut self, handle: Hgdi) -> Option<Object> {
         self.dimensions.remove(&handle);
