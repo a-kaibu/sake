@@ -666,6 +666,7 @@ sake-linux::native empty_selectors_are_cleared_like_an_intel_cpu
 sake-linux::native faults_end_with_the_same_signal_as_linux
 sake-linux::native faults_of_unmarked_programs_end_with_the_same_signal_as_linux
 sake-linux::native files::files_match_linux
+sake-linux::native files::opening_marks_the_links_it_follows_as_linux
 sake-linux::native files::pipes_match_linux
 sake-linux::native files::resizing_a_descriptor_far_matches_linux
 sake-linux::native files::resizing_to_the_same_length_matches_linux

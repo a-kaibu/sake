@@ -468,6 +468,20 @@ fn times_match_linux() {
     scenes_agree(quiet, (30, 40), 1, |scene| format!("@\n~\n{}\n~\n{}", scene.join("\n~\n"), hours()));
 }
 
+/// 開けても断られても、読んだことになるリンクが、この機械の Linux の通り。
+#[test]
+fn opening_marks_the_links_it_follows_as_linux() {
+    let mut lines = String::new();
+    for target in ["a", "none", "c", "d/"] {
+        for flags in [0, 0o1, 0o100, 0o101, 0o1000, 0o200_000] {
+            for (large, refuse) in [(0, 0), (0o100_000, 0), (0, 0o400_000), (0o100_000, 0o400_000)] {
+                write!(lines, "@\n5 'a 33090 420\n194 3 2147483648 0\n39 'd 493\n304 '{target} -100 'c\n~\n5 'c {} 420\n~\n383 -100 'c 256 4095 >256\n383 -100 'a 256 4095 >256\n", flags | large | refuse).unwrap();
+            }
+        }
+    }
+    Bench::new().unwrap().agree(&lines).unwrap();
+}
+
 /// 時刻を頼まれた値にする操作の答えと、その後の全ての時刻が、この機械の Linux の通り。
 #[test]
 fn touching_matches_linux() {

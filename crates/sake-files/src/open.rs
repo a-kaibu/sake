@@ -46,6 +46,8 @@ pub struct Open {
     pub truncate: bool,
     /// ディレクトリだけを開く。
     pub directory: bool,
+    /// 開いてよいファイルの大きさの上限。無ければどの大きさでも。
+    pub largest: Option<u64>,
     /// `exec` で閉じる。
     pub close_on_exec: bool,
     /// OS の層が後で示すために覚える、開いた後は変わらない旗。
@@ -143,7 +145,7 @@ impl<S: Store> Files<S> {
     /// 名前のものを開く。
     ///
     /// # 契約
-    /// - 拒む: 名前・権限・種類・開き方・記述子の数が許さなければ `Refusal`、確かめていない使い方なら `Failure::Unmeasured`
+    /// - 拒む: 名前・権限・種類・大きさ・開き方・記述子の数が許さなければ `Refusal`、確かめていない使い方なら `Failure::Unmeasured`
     /// - 後: 空いていた最も小さい記述子が、始まりの位置で開いたものを指す @test(every_case_answers_as_macos_did)
     /// - 変える: self.store, self.table, self.tree
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
@@ -177,6 +179,13 @@ impl<S: Store> Files<S> {
             (Some(_), Create::New(_)) => return Err(Refusal::Exists.into()),
             (Some(id), Create::No | Create::Missing(_)) => {
                 self.openable(id, how)?;
+                // (内容を捨てる前の大きさで断る)
+                if let Some(largest) = how.largest
+                    && self.tree.node(id)?.body == Body::File
+                    && self.show(id)?.size > largest
+                {
+                    return Err(Refusal::Overflow.into());
+                }
                 if how.truncate && self.tree.node(id)?.body == Body::File {
                     self.cut(id, 0)?;
                 }

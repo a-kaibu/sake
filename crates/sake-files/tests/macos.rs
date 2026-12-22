@@ -103,7 +103,7 @@ mod macos {
             (true, true) => Create::New(mode),
         };
         let link = if flags & 0x100 != 0 { LastLink::Refuse } else if flags & 0x20_0000 != 0 { LastLink::Open } else { LastLink::Follow };
-        files.open(here(path), Open { access, status: status(flags), create, link, truncate: flags & 0x400 != 0, directory: flags & 0x10_0000 != 0, close_on_exec: flags & 0x100_0000 != 0, kept: 0 })
+        files.open(here(path), Open { access, status: status(flags), create, link, truncate: flags & 0x400 != 0, directory: flags & 0x10_0000 != 0, largest: None, close_on_exec: flags & 0x100_0000 != 0, kept: 0 })
     }
 
     fn fcntl<S: Store>(files: &mut Files<S>, fd: i32, command: i64, value: i64) -> Answer<i64> {

@@ -346,21 +346,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             link: if flags & REFUSE_LINK != 0 { LastLink::Refuse } else { LastLink::Follow },
             truncate: flags & TRUNCATE != 0,
             directory: flags & DIRECTORY != 0,
+            largest: (flags & LARGE == 0).then_some(SMALL_END.cast_unsigned()),
             close_on_exec: flags & CLOSE_ON_EXEC != 0,
             kept: flags & (LARGE | DIRECTORY | REFUSE_LINK),
         };
         let name = self.name_at(name)?;
         let path = Path { from: start(from), name: &name };
-        if flags & LARGE == 0
-            && let Ok(stat) = self.disk.files.stat(path, true)
-            && stat.kind == Kind::File
-            && stat.size > SMALL_END.cast_unsigned()
-        {
-            // (開けるかを、内容を捨てる前に確かめる)
-            let fd = self.disk.files.open(path, Open { truncate: false, ..how }).map_err(failure)?;
-            self.disk.files.close(fd).map_err(failure)?;
-            return Err(Errno::Overflow.into());
-        }
         self.disk.files.open(path, how).map(shown).map_err(failure)
     }
 

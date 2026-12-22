@@ -83,7 +83,7 @@ pub enum Refusal {
     TooLong,
     /// 使われている (`EBUSY`)。
     Busy,
-    /// 位置が表せない (`EOVERFLOW`)。
+    /// 位置か大きさが表せない (`EOVERFLOW`)。
     Overflow,
     /// 置き場所が足りない (`ENOSPC`)。
     NoSpace,

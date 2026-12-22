@@ -204,7 +204,7 @@ fn opening(flags: u32, mode: u16) -> Result<Open, Stop> {
     } else {
         LastLink::Follow
     };
-    Ok(Open { access, status: status(flags), create, link, truncate: has(TRUNCATE), directory: has(DIRECTORY), close_on_exec: has(CLOSE_ON_EXEC), kept: 0 })
+    Ok(Open { access, status: status(flags), create, link, truncate: has(TRUNCATE), directory: has(DIRECTORY), largest: None, close_on_exec: has(CLOSE_ON_EXEC), kept: 0 })
 }
 
 /// 符号のある答え。
