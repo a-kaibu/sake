@@ -566,3 +566,32 @@ use crate::run::Screen;
 
 /// 既定の画面の長方形。
 const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
+
+/// 最後のエラーを 0 にするのは、取り除いた WM_CHAR だけ。任意の番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_removed_char() {
+    let message: u32 = kani::any();
+    let removed: bool = kani::any();
+    let got = crate::win::user32::retrieve::clears_error(message, removed);
+    assert_eq!(got, removed && message == 0x102);
+}
+
+/// 登録したメッセージとクラスの番号: 0xC000 から始まり、覚えた値から続けて取れば必ず大きくなる (同じ番号を二度返さない)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_next_atom() {
+    use crate::win::user32::atoms::next_atom;
+    assert!(next_atom(0) == Some((0xC000, 0xC001)));
+    let next: u16 = kani::any();
+    kani::assume(next >= 0xC000);
+    match next_atom(next) {
+        Some((atom, following)) => {
+            assert!(atom == next && following == next + 1);
+            if let Some((second, _)) = next_atom(following) {
+                assert!(second > atom);
+            }
+        }
+        None => assert!(next == 0xFFFF),
+    }
+}
