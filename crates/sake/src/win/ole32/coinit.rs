@@ -27,6 +27,7 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::ole32::com::S_OK;
 use crate::win::error::WinError;
 use crate::win::Reply;
+use crate::win::companions::Deed;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::Ole32;
 use crate::end::End;
@@ -37,9 +38,9 @@ pub static APIS: [Api; 6] = [
     api!(Ole32, "CoInitialize", co_initialize),
     api!(Ole32, "CoInitializeEx", co_initialize_ex),
     api!(Ole32, "CoUninitialize", co_uninitialize),
-    api!(Ole32, "OleInitialize", ole_initialize),
+    api!(Ole32, "OleInitialize", ole_initialize, loads Unmeasured),
     api!(Ole32, "OleUninitialize", ole_uninitialize),
-    api!(Ole32, "CoCreateGuid", co_create_guid),
+    api!(Ole32, "CoCreateGuid", co_create_guid, loads Guid),
 ];
 
 /// S_FALSE (既に初期化してある)。
@@ -275,6 +276,10 @@ pub(in crate::win) fn initialize(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str
     match init_step(ctx.dll().co_init.entered.get(&thread).copied(), wanted) {
         InitStep::First(entered) => {
             ctx.dll_mut().co_init.entered.insert(thread, entered);
+            ctx.parts().1.deeds.mark(match wanted {
+                Apartment::Single => Deed::SingleApartment,
+                Apartment::Multi => Deed::MultiApartment,
+            });
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(S_OK)
         }
@@ -332,7 +337,7 @@ fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 回数を一つ減らす。最後の一回なら種類を忘れて最後のエラーを ERROR_MOD_NOT_FOUND (サーバを載せていれば 0) にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows) @test(sake::guests winrtinit::the_default_host_matches_windows)
+/// - 後: 回数を一つ減らす。最後の一回なら載せたサーバを降ろし、種類を忘れて最後のエラーを ERROR_MOD_NOT_FOUND (サーバを載せていれば 0) にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows) @test(sake::guests winrtinit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
 pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<(), End> {
@@ -341,6 +346,8 @@ pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<(), E
         None => {}
         Some(None) => {
             ctx.dll_mut().co_init.entered.remove(&thread);
+            let alone = ctx.dll().co_init.entered.is_empty() && ctx.dll().wmi.is_empty();
+            ctx.parts().1.deeds.unload_servers(alone);
             let error = ctx.dll().co_init.uninitialized_error();
             ctx.set_last_error(error)?;
         }

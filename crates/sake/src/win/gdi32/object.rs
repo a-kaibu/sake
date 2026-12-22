@@ -359,9 +359,9 @@ fn brush_object(ctx: &mut Ctx<'_, '_, Gdi>, brush: Brush, size: u32, out: u32) -
         return Err(unsupported("GetObjectA", Gdi32Case::BrushSizeBelow8));
     }
     let words = match brush {
-        Brush::Solid(color) => [0, color.colorref(), 0],
+        Brush::Solid(color) => [0, color.word(), 0],
         Brush::Hollow => [1, 0, 0],
-        Brush::Hatch(color, style) => [2, color.colorref(), style],
+        Brush::Hatch(color, style) => [2, color.word(), style],
         Brush::Dib(_) => [5, 0, 0],
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).zip(0..size).map(|(byte, _)| byte).collect();

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::env::{Env, abi};
 use super::handles::{Handles, Object};
-use super::{Core, DEFAULT_STACK, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, userland, winmm};
+use super::{Core, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, userland, winmm};
 use crate::end::{End, Unsupported};
 use abi::Guest;
 use crate::guest::{PAGE, Va};
@@ -23,11 +23,11 @@ impl Core {
     ///
     /// # 契約
     /// - 後: kome のプロセス `process`、ゲストに見せるプロセス ID `pid` と親の `parent_pid` の、スレッドもハンドルも
-    ///   モジュールも無い核 (起こされ方の権利は `start`)。スタックの既定の大きさはイメージの予約 `stack_reserve` (0 なら 1 MiB) @test(sake::guests childproc::the_default_host_matches_windows)
+    ///   モジュールも無い核 (起こされ方の権利は `start`)。スレッドのスタックの大きさはイメージの `stack` で決まる @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と大きさはどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(ProcessId, [u32; 2], u32, crate::run::CodePage, modules::Libraries, super::Rights) -> Core)]
-    pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack_reserve: u32, code_page: crate::run::CodePage, libraries: modules::Libraries, start: super::Rights) -> Core {
+    #[flux_rs::spec(fn(ProcessId, [u32; 2], crate::pe::StackSizes, crate::run::CodePage, modules::Libraries, super::Rights) -> Core)]
+    pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack: crate::pe::StackSizes, code_page: crate::run::CodePage, libraries: modules::Libraries, start: super::Rights) -> Core {
         Core {
             process,
             pid,
@@ -36,12 +36,13 @@ impl Core {
             handles: Handles::default(),
             files: Files::default(),
             watches: crate::svc::watches::Watches::default(),
+            cycles: crate::win::kernel32::cycles::Cycles::default(),
             patched_pages: BTreeSet::new(),
             threads: BTreeMap::new(),
             records: records::Records::new(super::main_thread_id(pid)),
             transfers: BTreeMap::new(),
             peb: Va::new(0),
-            default_stack: if stack_reserve == 0 { DEFAULT_STACK } else { stack_reserve },
+            stack,
             exit: None,
             exception: None,
             image_base: 0,
@@ -57,6 +58,7 @@ impl Core {
             clock_shown: None,
             message_filter: user32::filter::MessageFilter::default(),
             start,
+            deeds: super::companions::Deeds::default(),
         }
     }
 }
@@ -82,6 +84,7 @@ impl Windows {
         self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         self.core.image_handlers = core::mem::take(&mut image.handlers);
         self.core.image_size = image.size();
+        self.kernel32.console.begin(image.subsystem);
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
         let needed = self.beside_exe_imports(&image.imports);
@@ -115,8 +118,7 @@ impl Windows {
         peb::fill(process, env, environment, base, self.kernel32.std_handles)?;
 
         let start = base.wrapping_add(entry);
-        // 受け手を借りたまま引数で同じ値の欄を読むと Flux が止まるので、先に写す。
-        let stack = self.core.default_stack;
+        let stack = super::stack::reservation(self.core.stack, super::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
         self.spawn(env, start, environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
         Ok(())
     }
@@ -154,7 +156,7 @@ impl Windows {
         super::kernel32::vm::block_unusable(env, process)?;
         let pid = self.procs.next_pid;
         self.procs.next_pid = pid.checked_add(super::PROCESS_ID_STRIDE).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        let core = Core::fresh(process, [pid, self.core.pid], image.stack_reserve, self.core.code_page, modules::libraries(&[]), super::Rights { elevated: launch.elevated });
+        let core = Core::fresh(process, [pid, self.core.pid], image.stack, self.core.code_page, modules::libraries(&[]), super::Rights { elevated: launch.elevated });
         let (current_dir, environment) = (self.kernel32.current_dir.clone(), self.kernel32.environment.inherited());
 
         let mut parked = super::procs::Parked::fresh(core, self.procs.speakers);

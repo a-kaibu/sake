@@ -19,6 +19,7 @@ mod movie;
 pub mod mmio;
 mod needs;
 pub mod timer;
+pub mod wasapi;
 
 #[cfg(kani)]
 mod proofs;
@@ -86,12 +87,28 @@ pub struct Winmm {
     pub mixers: mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
     pub mmio: mmio::Mmio,
+    /// 音の終端と WASAPI ([`wasapi`])。
+    pub audio: wasapi::Audio,
     /// 次の HWAVEOUT。
     next: u32,
+    /// 装置の数を尋ねたか。
+    counted: bool,
 }
 
 /// 最初の HWAVEOUT。
 const FIRST_WAVE: u32 = 0x0000_C001;
+
+/// 装置の数を尋ねる: 数えたことがあるか `counted`、次の HWAVEOUT の番号 `next` (0 なら装置を開いたことが無い)。
+///
+/// # 契約
+/// - 後: 初めの問い合わせで、装置を開いたことが無ければ真。以後は偽 @kani(winmm_first_count) @test(sake::guests oncewavein::the_default_host_matches_windows)
+/// - 変える: counted
+///
+/// 篩型で絞らない: 番号はどの値でも (0 と比べるだけ)
+#[flux_rs::spec(fn(&mut bool, u32) -> bool)]
+const fn first_count(counted: &mut bool, next: u32) -> bool {
+    !core::mem::replace(counted, true) && next == 0
+}
 
 impl Winmm {
     /// 開いた装置の無い状態。
@@ -100,7 +117,17 @@ impl Winmm {
     /// - 後: 開いた装置もサービスも無く、次の HWAVEOUT が初めの値の状態 @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn new(speakers: crate::run::Speakers) -> Winmm {
-        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), movies: mcimovie::Movies::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), next: 0 }
+        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), movies: mcimovie::Movies::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), audio: wasapi::Audio::default(), next: 0, counted: false }
+    }
+
+    /// 装置の数を尋ねる。装置をまだ数えても開いてもいなかったかを答える。
+    ///
+    /// # 契約
+    /// - 後: [`first_count`] の答え @test(sake::guests oncewavein::the_default_host_matches_windows)
+    /// - 変える: self.counted
+    #[flux_rs::spec(fn(&mut Self) -> bool)]
+    const fn count(&mut self) -> bool {
+        first_count(&mut self.counted, self.next)
     }
 
     /// 新しい HWAVEOUT の値。

@@ -29,13 +29,13 @@ const CO_E_CLASSSTRING: u32 = 0x8004_01F3;
 /// 読む単位の上限 (これより長い文字列は測っていない)。
 const TEXT_LIMIT: usize = 256;
 /// 波括弧の GUID の長さ。
-const BRACED_LEN: usize = 38;
+pub(super) const BRACED_LEN: usize = 38;
 /// `{`。
-const OPEN: u16 = 0x7B;
+pub(super) const OPEN: u16 = 0x7B;
 /// `}`。
-const CLOSE: u16 = 0x7D;
+pub(super) const CLOSE: u16 = 0x7D;
 /// `-`。
-const DASH: u16 = 0x2D;
+pub(super) const DASH: u16 = 0x2D;
 
 /// クラスの GUID (メモリの並び)。
 pub(in crate::win) type Clsid = [u8; 16];
@@ -54,13 +54,13 @@ static PROG_IDS: [(&str, Clsid); 3] = [
 
 /// 波括弧の GUID を読んだ結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Braced {
+pub(super) struct Braced {
     /// 読めた GUID (読めていない所は 0)。
-    id: Clsid,
+    pub(super) id: Clsid,
     /// 出力先へ書く先頭のバイト数。
-    written: usize,
+    pub(super) written: usize,
     /// 全体が正しい形か。
-    whole: bool,
+    pub(super) whole: bool,
 }
 
 /// 十六進の一桁。
@@ -131,7 +131,7 @@ const PARTS: [(usize, usize, bool, usize); 10] = [
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (外は桁でないのと同じ)
 #[flux_rs::spec(fn(&[u16]) -> Braced)]
-fn braced(text: &[u16]) -> Braced {
+pub(super) fn braced(text: &[u16]) -> Braced {
     let mut id = [0u8; 16];
     let (first, count) = digits(text, 1, 8);
     put(&mut id, 0, &first.to_le_bytes());
@@ -226,7 +226,7 @@ fn clsid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (u32, u32)) -> R
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, &[u8], u32) -> Result<Reply, End>)]
-fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, out: u32, bytes: &[u8], answer: u32) -> Result<Reply, End> {
+pub(super) fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, out: u32, bytes: &[u8], answer: u32) -> Result<Reply, End> {
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), bytes).or_fault()?.is_err() {
         return Err(unsupported(api, Ole32Case::UnwritableOut));
     }

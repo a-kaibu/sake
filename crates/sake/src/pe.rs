@@ -4,6 +4,8 @@
 //! [`crate::load`] が行う。壊れたファイル ([`PeError::Malformed`]・[`PeError::Truncated`]) と、
 //! 正しいがこのローダの対応範囲に無いファイル ([`PeError::Unsupported`]) を区別する。
 
+use std::rc::Rc;
+
 use kome::{Access, Prot};
 
 use crate::guest::{GRANULE, PAGE, align_up, host_len};
@@ -121,8 +123,8 @@ pub enum Symbol {
 /// 一つの import。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Import {
-    /// モジュールの名前 (ファイルに書かれたまま)。
-    pub module: String,
+    /// モジュールの名前 (ファイルに書かれたまま)。同じモジュールの import が一つの文字列を共有する。
+    pub module: Rc<str>,
     /// 相手。
     pub symbol: Symbol,
     /// 解決したアドレスを書く場所 (イメージの先頭からの位置)。
@@ -145,6 +147,15 @@ pub struct Tls {
     pub zero_fill: u32,
 }
 
+/// ヘッダの決めるスレッドのスタックの大きさ (SizeOfStackReserve・SizeOfStackCommit)。予約の 0 は既定の大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StackSizes {
+    /// 予約する大きさ。
+    pub reserve: u32,
+    /// 初めに確定する大きさ。
+    pub commit: u32,
+}
+
 /// 配置前のイメージ。内容 (イメージの大きさ) を持つので複製しない (Clone を実装しない。
 /// load::place が受け取り、その場で書き換える)。
 #[derive(Debug, PartialEq, Eq)]
@@ -153,8 +164,8 @@ pub struct Image {
     pub preferred_base: u32,
     /// 入口 (イメージの先頭からの位置)。無いこともある。
     pub entry: Option<u32>,
-    /// 最初のスレッドのスタックとして予約する大きさ。
-    pub stack_reserve: u32,
+    /// スレッドのスタックの大きさ。
+    pub stack: StackSizes,
     /// サブシステム (2 が GUI、3 がコンソール)。
     pub subsystem: u16,
     /// 望む基底以外へ配置できるか (再配置の情報が取り除かれていない)。
@@ -271,7 +282,7 @@ struct Optional {
     headers: u32,
     subsystem: u16,
     dll_characteristics: u16,
-    stack_reserve: u32,
+    stack: StackSizes,
     directories: Vec<(u32, u32)>,
 }
 
@@ -288,7 +299,7 @@ const DIR_COM: usize = 14;
 
 /// # 契約
 /// - 拒む: 短ければ `Truncated(OptionalHeader)`、PE32 でなければ `Unsupported`、欄が足りないかディレクトリが 16 を超えれば `Malformed(OptionalHeaderSize)`
-/// - 後: 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステム、DllCharacteristics、スタックの予約、データディレクトリ
+/// - 後: 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステム、DllCharacteristics、スタックの予約と確定、データディレクトリ
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
@@ -319,7 +330,7 @@ fn optional(bytes: &[u8], at: usize, len: usize) -> Result<Optional, PeError> {
         headers: field(60)?,
         subsystem: u16_at(header, 68).ok_or(small)?,
         dll_characteristics: u16_at(header, 70).ok_or(small)?,
-        stack_reserve: field(72)?,
+        stack: StackSizes { reserve: field(72)?, commit: field(76)? },
         directories,
     })
 }
@@ -366,7 +377,7 @@ fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
 #[flux_rs::spec(fn(&[u8]) -> Result<Image, PeError>)]
 pub fn parse(file: &[u8]) -> Result<Image, PeError> {
-    parse_image(file, false, &[])
+    parse_image(file, false)
 }
 
 /// DLL を解析する。
@@ -379,20 +390,7 @@ pub fn parse(file: &[u8]) -> Result<Image, PeError> {
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
 #[flux_rs::spec(fn(&[u8]) -> Result<Image, PeError>)]
 pub fn parse_dll(file: &[u8]) -> Result<Image, PeError> {
-    parse_image(file, true, &[])
-}
-
-/// DLL の export 名が組み込みの静的な名前と一致すれば、その名前を共有する。
-///
-/// # 契約
-/// - 拒む: `parse_dll` と同じ
-/// - 後: `parse_dll` と同じ内容。検証済みの export 名と一致する静的な名前を共有する
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
-#[flux_rs::spec(fn(&[u8], &[&str]) -> Result<Image, PeError>)]
-pub(crate) fn parse_dll_with_export_names(file: &[u8], static_names: &'static [&'static str]) -> Result<Image, PeError> {
-    parse_image(file, true, static_names)
+    parse_image(file, true)
 }
 
 /// PE のファイルを解析する。`dll` は DLL を求めるか。
@@ -403,8 +401,8 @@ pub(crate) fn parse_dll_with_export_names(file: &[u8], static_names: &'static [&
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
-#[flux_rs::spec(fn(&[u8], bool, &[&str]) -> Result<Image, PeError>)]
-fn parse_image(file: &[u8], dll: bool, static_names: &'static [&'static str]) -> Result<Image, PeError> {
+#[flux_rs::spec(fn(&[u8], bool) -> Result<Image, PeError>)]
+fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
     if file.get(..2) != Some(b"MZ") {
         return Err(if file.len() < 2 { PeError::Truncated(Part::DosHeader) } else { PeError::Malformed(Defect::DosMagic) });
     }
@@ -496,7 +494,7 @@ fn parse_image(file: &[u8], dll: bool, static_names: &'static [&'static str]) ->
         None => Vec::new(),
     };
     let exports = match directory(DIR_EXPORT) {
-        Some((rva, len)) => exports::exports(&contents, rva, len, static_names)?,
+        Some((rva, len)) => exports::exports(&contents, rva, len)?,
         None => Exports::default(),
     };
     let resources = directory(DIR_RESOURCE).map(|(rva, len)| resources::resources(&contents, rva, len)).transpose()?;
@@ -508,7 +506,7 @@ fn parse_image(file: &[u8], dll: bool, static_names: &'static [&'static str]) ->
     Ok(Image {
         preferred_base: opt.base,
         entry,
-        stack_reserve: opt.stack_reserve,
+        stack: opt.stack,
         subsystem: opt.subsystem,
         relocatable: characteristics & 1 == 0 && directory(DIR_RELOC).is_some(),
         dynamic_base: opt.dll_characteristics & DYNAMIC_BASE != 0,
@@ -569,7 +567,8 @@ fn relocations(contents: &[u8], rva: u32, len: u32) -> Result<Vec<u32>, PeError>
     if host_len(end) > contents.len() {
         return Err(PeError::Malformed(Defect::Directory));
     }
-    let mut places = Vec::new();
+    // 項目は 2 バイトなので、場所の数は表の長さの半分を超えない (表はイメージの中に収まる)。
+    let mut places = Vec::with_capacity(host_len(len / 2));
     let mut at = rva;
     // 8 バイトに満たない残りは、表の終わりの詰め物である。
     while end.saturating_sub(at) >= 8 {
@@ -620,7 +619,7 @@ fn imports(contents: &[u8], rva: u32) -> Result<Vec<Import>, PeError> {
         if name == 0 || first == 0 {
             return Err(bad);
         }
-        let module = name_at(contents, name)?;
+        let module: Rc<str> = Rc::from(name_str_at(contents, name)?);
         // 名前の表が無ければ、アドレスの表が名前を兼ねる。
         let lookup = if lookup == 0 { first } else { lookup };
         let mut index = 0u32;
@@ -641,7 +640,7 @@ fn imports(contents: &[u8], rva: u32) -> Result<Vec<Import>, PeError> {
             if found.len() >= MAX_IMPORTS {
                 return Err(bad);
             }
-            found.push(Import { module: module.clone(), symbol, slot });
+            found.push(Import { module: Rc::clone(&module), symbol, slot });
             index = index.checked_add(1).ok_or(bad)?;
         }
         descriptor = descriptor.checked_add(20).ok_or(bad)?;

@@ -3,6 +3,8 @@
 cases! {
     /// ws2_32 の、扱わない使い方。
     Ws2_32Case, Ws2_32 {
+        HeapExhausted = "inet_ntoa の入れ物を取れないヒープ",
+        LongAddressText = "4096 バイトを超える住所の文字列",
         NullWsaData = "NULL の WSADATA",
         SocketBadPointer = "ソケットの関数の読めないか書けない引数",
         SocketHandleClosed = "CloseHandle で閉じたか下位のビットを立てて閉じたソケットの番号",
@@ -11,7 +13,9 @@ cases! {
         UnmeasuredSocketArgs = "測っていない組合せのソケットの家族・種類・手順",
         UnmeasuredSocketCommand = "FIONBIO でない ioctlsocket の命令",
         UnmeasuredSocketOption = "測っていないソケットの設定",
+        TextBufferFreed = "ゲストが書けなくした inet_ntoa の入れ物",
         UnmeasuredWinsockVersion = "Windows で測っていない版 (0.x・1.1・2.0・2.2・3.3 の他)",
+        UnreadableAddressText = "読めない住所の文字列",
         UnwritableWsaData = "書けない WSADATA",
     }
 }

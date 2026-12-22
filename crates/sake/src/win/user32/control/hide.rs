@@ -1,58 +1,50 @@
-//! 見えないダイアログの中のコントロールを ShowWindow(SW_HIDE) で隠す。
+//! 見えない親の子のコントロールを ShowWindow(SW_SHOW・SW_HIDE) で見せるか隠す。
 //!
-//! Windows 実機 (808、guest/richedit.golden の hide.edit・hide.rich): WM_INITDIALOG の中 (ダイアログはまだ隠れている) で
-//! WS_VISIBLE のコントロール (Edit・RICHEDIT) を隠すと、前は WS_VISIBLE だったとして 0x18 を返し、最後のエラーを変えず、
-//! ダイアログの手続きには何も送らない。その後の IsWindowVisible は偽。コントロールの手続きはホストのものなので、
-//! コントロール自身への WM_SHOWWINDOW・WM_WINDOWPOS* はゲストからは見えない。
+//! Windows 実機: 親が隠れている間、子に WM_SHOWWINDOW だけを送って WS_VISIBLE を替え、前の WS_VISIBLE を返し (0x18 か 0)、
+//! 最後のエラーを変えず、親には何も送らない (808 の guest/editchild.ja-golden の show・hide.again)。WM_INITDIALOG の中の
+//! ダイアログ (まだ隠れている) の Edit・RICHEDIT も同じ (808 の guest/richedit.golden の hide.edit・hide.rich。手続きは
+//! ホストのものなので WM_SHOWWINDOW はゲストから見えない)。
 
-use crate::end::End;
-use crate::win::state;
-use crate::win::user32::{User, Window};
-use crate::win::ctx::Ctx;
+use crate::win::user32::{Hwnd, Role, User, Window};
 use super::super::family::{self, Family};
-use super::OwnControl;
+use super::super::seq::{Effect, Send, Step};
 
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
+/// WM_SHOWWINDOW。
+pub(super) const WM_SHOWWINDOW: u32 = 0x0018;
 
-/// 見えない親の子で、フォーカスを持たないコントロール `control` のウィンドウ ([`hideable`] と [`super::remove::removable`] の
+/// 見えない親の子で、フォーカスを持たないコントロール `hwnd` のウィンドウ ([`change`] と [`super::remove::removable`] の
 /// 測った形の共通の条件)。
 ///
 /// # 契約
-/// - 拒む: ウィンドウが無いか、子でないか、親が見えるか、フォーカスを持てば `None`
+/// - 拒む: ウィンドウが無いか、コントロールでないか、子でないか、親が見えるか、フォーカスを持てば `None`
 /// - 後: そのウィンドウ @test(sake::guests richedit::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[must_use]
-pub(in crate::win::user32) fn quiet_child(user: &User, control: OwnControl) -> Option<&Window> {
-    let hwnd = control.hwnd();
+#[flux_rs::spec(fn(&User, Hwnd) -> Option<&Window>)]
+pub(in crate::win::user32) fn quiet_child(user: &User, hwnd: Hwnd) -> Option<&Window> {
     let window = user.window(hwnd.0)?;
-    let Family::Child { parent, .. } = window.family else { return None };
+    let (Family::Child { parent, .. }, Role::Control(_)) = (window.family, &window.role) else { return None };
     (!family::shown(user, parent) && user.queues.slots().iter().all(|(_, queue)| queue.focus != Some(hwnd))).then_some(window)
 }
 
-/// コントロール `control` を隠せるか: WS_VISIBLE で、親が見えず、フォーカスを持たない子なら真。
+/// 見えない親の子のコントロール `hwnd` を見せる (`show`) か隠すときの、前に WS_VISIBLE だったかと送る列。
 ///
 /// # 契約
-/// - 拒む: 測った形でなければ偽
-/// - 後: 測った形 (見えない親の WS_VISIBLE の子でフォーカスが無い) なら真 @test(sake::guests richedit::the_default_host_matches_windows)
+/// - 拒む: [`quiet_child`] の形でなければ `None`
+/// - 後: 前と同じなら空の列、違えば WM_SHOWWINDOW を送ってから WS_VISIBLE を替える列 @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[must_use]
-pub(in crate::win::user32) fn hideable(user: &User, control: OwnControl) -> bool {
-    quiet_child(user, control).is_some_and(|window| window.style & WS_VISIBLE != 0)
-}
-
-/// [`hideable`] のコントロール `control` を隠す。
-///
-/// # 契約
-/// - 前: [`hideable`] が真 @caller
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WS_VISIBLE を外して見えないものにし、前は WS_VISIBLE だった印 0x18 を返す。メッセージは送らない @test(sake::guests richedit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<User>, OwnControl, u32) -> Result<u32, End>)]
-pub(in crate::win::user32) fn hide(ctx: &mut Ctx<'_, '_, User>, control: OwnControl, was_visible: u32) -> Result<u32, End> {
-    let window = ctx.dll_mut().windows.get_mut(&control.hwnd()).ok_or(state("隠すコントロールが無い"))?;
-    window.style &= !WS_VISIBLE;
-    window.visible = false;
-    Ok(was_visible)
+#[flux_rs::spec(fn(&User, Hwnd, bool) -> Option<(bool, Vec<Step>)>)]
+pub(in crate::win::user32) fn change(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<Step>)> {
+    let was = quiet_child(user, hwnd)?.style & WS_VISIBLE != 0;
+    let steps = if was == show {
+        Vec::new()
+    } else {
+        vec![Step::Send(Send::values(hwnd, WM_SHOWWINDOW, u32::from(show), 0)), Step::Effect(if show { Effect::ShowChild(hwnd) } else { Effect::HideChild(hwnd) })]
+    };
+    Some((was, steps))
 }

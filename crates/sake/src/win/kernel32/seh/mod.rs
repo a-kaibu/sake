@@ -17,11 +17,13 @@
 mod bottom;
 pub(super) mod context;
 mod dispatch;
+pub(in crate::win) mod print;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
 pub(in crate::win) mod unwind;
+pub(in crate::win) mod vectored;
 
 pub use self::unwind::Request;
 
@@ -207,6 +209,12 @@ enum Kind {
     Final,
     /// ゲストが底のハンドラを直接呼んだ: 行き先 (`target`) は呼び出し元へ戻る所、`origin` は戻った ESP。
     Called,
+    /// 文字列の例外 DBG_PRINTEXCEPTION_WIDE_C ([`print`])。`origin` は捕まえる枠。
+    WideText,
+    /// 文字列の例外 DBG_PRINTEXCEPTION_C ([`print`])。`origin` は捕まえる枠。
+    AnsiText,
+    /// 続けられない失敗の知らせ (RtlReportFatalFailure): ベクタ化された例外のハンドラだけに見せて、プロセスを例外の番号で終える。
+    Fatal,
 }
 
 /// 配送の今の呼び出し。
@@ -216,6 +224,10 @@ enum Stage {
     Handler,
     /// 未処理の例外の関数。
     Filter,
+    /// ベクタ化された例外のハンドラ ([`Block::current`] は登録の番号)。
+    Vectored,
+    /// 続ける時のハンドラ ([`Block::current`] は登録の番号)。
+    Continuing,
 }
 
 /// 配送の状態 (ゲストのスタックに置く)。
@@ -227,7 +239,7 @@ struct Block {
     record: u32,
     /// CONTEXT のアドレス。
     context: u32,
-    /// 呼んでいる登録。
+    /// 呼んでいる登録 (ベクタ化されたハンドラの間は、その登録の番号)。
     current: u32,
     /// 入れ子の例外が届いた一番外の登録 (RtlDispatchException の NestedFrame、無ければ 0)。
     nested: u32,
@@ -239,7 +251,7 @@ struct Block {
     pointers: [u32; 2],
     /// ハンドラを呼ぶ間に連なりへ積む入れ子の登録 (次、ハンドラ、呼んでいる登録)。
     frame: [u32; 3],
-    /// 底のハンドラの巻き戻しの元の例外の記録のアドレス、底のハンドラを呼んだ呼び出し元の ESP (他は 0)。
+    /// 底のハンドラの巻き戻しの元の例外の記録のアドレス、底のハンドラを呼んだ呼び出し元の ESP、例外の配送を置き始めた ESP (文字列の例外では捕まえる枠。他は 0)。
     origin: u32,
     /// ハンドラを呼ぶ ntdll の関数の枠 (保った EBP、戻り先、ハンドラの四つの引数、ハンドラ)。ハンドラが呼ばれたときの EBP が
     /// ここを指し、枠を作らないハンドラは EBP から引数を読む (guest/sehframe.golden)。ハンドラを呼ぶ前は全て 0。
@@ -275,7 +287,7 @@ impl Block {
     const fn saved_ebp(&self) -> u32 {
         match self.kind {
             Kind::Unwind | Kind::Final => self.context.wrapping_add(context::CONTEXT_BYTES),
-            Kind::Exception | Kind::Called => self.record,
+            Kind::Exception | Kind::Called | Kind::WideText | Kind::AnsiText | Kind::Fatal => self.record,
         }
     }
 
@@ -292,10 +304,15 @@ impl Block {
             Kind::Unwind => 2,
             Kind::Final => 3,
             Kind::Called => 4,
+            Kind::WideText => 5,
+            Kind::AnsiText => 6,
+            Kind::Fatal => 7,
         };
         let stage = match self.stage {
             Stage::Handler => 1,
             Stage::Filter => 2,
+            Stage::Vectored => 3,
+            Stage::Continuing => 4,
         };
         let [first, second] = self.pointers;
         let [next, handler, establisher] = self.frame;
@@ -324,11 +341,16 @@ impl Block {
             2 => Kind::Unwind,
             3 => Kind::Final,
             4 => Kind::Called,
+            5 => Kind::WideText,
+            6 => Kind::AnsiText,
+            7 => Kind::Fatal,
             _ => return None,
         };
         let stage = match stage {
             1 => Stage::Handler,
             2 => Stage::Filter,
+            3 => Stage::Vectored,
+            4 => Stage::Continuing,
             _ => return None,
         };
         Some(Block { kind, stage, record, context, current, nested, dispatcher, target, pointers: [first, second], frame: [next, handler, establisher], origin, call: [saved, back, first_arg, second_arg, third_arg, fourth_arg, called] })

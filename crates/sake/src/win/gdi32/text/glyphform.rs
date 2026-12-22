@@ -331,11 +331,15 @@ fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code:
     if !is_measured(shade, found.size) {
         return Err(SystemError::Unmeasured);
     }
-    let (glyph, advance) = found.placed(code)?;
-    if !system::draws_own_glyph(found.face, code) {
+    let (glyph, spaced) = match found.placed(code) {
+        Err(SystemError::MissingGlyph) if system::is_undefined(code) => found.undefined()?,
+        placed => placed?,
+    };
+    if !system::draws_own_glyph(found.face, code, face.code_page) {
         return Err(SystemError::Linked);
     }
     let hinted = found.file.hinted(found.face, glyph, found.size).ok_or(SystemError::Undrawable)?;
+    let advance = found.outlined(glyph, hinted.advance, spaced)?;
     let lines = (i64::from(metrics.descent).saturating_neg(), i64::from(metrics.ascent));
     if hinted.contours.iter().all(Vec::is_empty) {
         return Ok((None, advance));
@@ -398,7 +402,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: u32,
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
     }
     let Some((face, logical)) = sysfont_of(ctx.dll(), dc) else {
-        default_font(ctx, api, dc)?;
+        default_font(ctx.dll(), api, dc)?;
         return Ok(Reply::Return(GDI_ERROR));
     };
     let (form, advance) = drawn(ctx.dll(), face, logical, code, shade).map_err(|error| system_error(api, error))?;

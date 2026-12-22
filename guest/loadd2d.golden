@@ -1,0 +1,8 @@
+after d2d1.dll= 0 400004d2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+before d2d1.dll= 400004d2 7a 0 36b7 36b7 0 2 2 cb 4d2 4d2 2 7e 0 0 0 2 0 0 0 36b7 36b7 4d2 36b7 4d2 400004d2 0 0 0 7e cb 400004d2 0 0 7e 0 36b7 4d2 0 4d2 0 0 0 2
+after dwrite.dll= 7a 7a 400004d2 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a 7a
+before dwrite.dll= 0 400004d2 0 36b7 36b7 0 2 2 cb 4d2 4d2 2 7e 0 0 0 2 0 0 0 36b7 36b7 4d2 36b7 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 7e 4d2 36b7 4d2 0 4d2 4d2 0 4d2 2
+modules none= psapi.dll count 5
+modules d2d1.dll= d2d1.dll msvcrt.dll psapi.dll count 7
+modules dwrite.dll= bcryptprimitives.dll dwrite.dll msvcp_win.dll psapi.dll rpcrt4.dll ucrtbase.dll count a
+loadd2d: end

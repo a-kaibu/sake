@@ -6,14 +6,15 @@ pub(super) mod affinity;
 pub mod atoms;
 pub(super) mod calendar;
 pub(in crate::win) mod child;
+mod cancelio;
 pub(super) mod text_calls;
 pub(super) mod clock;
 pub(super) mod close;
 pub(super) mod compare;
-pub(super) mod condition;
 pub(in crate::win) mod sortkey;
 pub(super) mod console;
 pub(crate) mod ctype;
+pub(super) mod debug;
 pub(super) mod dostime;
 pub(super) mod dynamic;
 pub(super) mod environ;
@@ -31,6 +32,7 @@ pub(super) mod heap;
 pub(super) mod interlocked;
 pub(super) mod library;
 pub(super) mod localename;
+mod lock;
 pub(super) mod lstr;
 mod machine;
 pub(in crate::win) mod mapping;
@@ -38,7 +40,7 @@ mod relocate;
 mod marks;
 mod volume;
 pub(super) mod memory;
-pub(super) mod memstatus;
+pub(in crate::win) mod memstatus;
 pub(super) mod message;
 pub mod muldiv;
 pub mod inifile;
@@ -47,6 +49,7 @@ pub(super) mod nls;
 pub(super) mod nls_table;
 pub(super) mod objects;
 pub(super) mod open;
+pub(in crate::win) mod lookup;
 pub mod path;
 pub(super) mod pointer;
 pub(super) mod priority;
@@ -64,10 +67,12 @@ pub mod sync;
 pub(super) mod thread;
 pub(in crate::win) mod toolhelp;
 pub(super) mod threading;
+pub(in crate::win) mod park;
 pub(super) mod verify;
 pub(super) mod version;
 pub mod vm;
 pub(in crate::win) mod wait;
+pub(in crate::win) mod cycles;
 pub(in crate::win) mod waitable;
 pub(in crate::win) mod notify;
 pub(in crate::win) mod waitmany;
@@ -96,6 +101,8 @@ pub struct Kernel32 {
     pub(in crate::win) sections: BTreeMap<u32, sync::Section>,
     /// 待たせたセクションの記録の置き場の使い方。
     pub(in crate::win) section_records: sync::Records,
+    /// 錠・条件変数・一度だけの初期化で待つスレッドの列。
+    pub(in crate::win) parking: park::Parking,
     /// イベントと mutex の名前空間とハンドルの数。
     pub(in crate::win) objects: objects::Objects,
     /// mutex。
@@ -126,6 +133,8 @@ pub struct Kernel32 {
     pub(in crate::win) console: console::Console,
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
     pub(in crate::win) top_filter: u32,
+    /// ベクタ化された例外のハンドラと続ける時のハンドラ。
+    pub(in crate::win) vectored: seh::vectored::Vectored,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
     pub(in crate::win) heaps: heap::Heaps,
     /// Global と Local のメモリの動かせるブロック。
@@ -134,6 +143,8 @@ pub struct Kernel32 {
     pub(in crate::win) atoms: atoms::Atoms,
     /// 読み込み中の初期化ファイルの問い合わせ (kome の要求から)。
     pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
+    /// 中身を読んでいるファイルの写像 (kome の要求から)。
+    pub(in crate::win) section_reads: mapping::SectionReads,
     /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
     pub(in crate::win) launches: BTreeMap<kome::IoId, child::Launch>,
 }
@@ -156,6 +167,7 @@ impl Kernel32 {
             finds: find::Finds::default(),
             sections: BTreeMap::new(),
             section_records: sync::Records::default(),
+            parking: park::Parking::default(),
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
             many_waits: BTreeMap::new(),
@@ -171,10 +183,12 @@ impl Kernel32 {
             environment: environ::Environment::default(),
             console: console::Console::default(),
             top_filter: 0,
+            vectored: seh::vectored::Vectored::new(),
             heaps: heap::Heaps::default(),
             globals: global::Globals::default(),
             atoms: atoms::Atoms::default(),
             profile_reads: BTreeMap::new(),
+            section_reads: mapping::SectionReads::new(),
             launches: BTreeMap::new(),
         }
     }
@@ -191,7 +205,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 70] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 72] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -202,9 +216,9 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 70] = [
     &codepage::APIS,
     &codepage::valid::APIS,
     &compare::APIS,
-    &condition::APIS,
     &console::APIS,
     &ctype::APIS,
+    &debug::APIS,
     &dostime::APIS,
     &duplicate::APIS,
     &dynamic::APIS,
@@ -226,7 +240,9 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 70] = [
     &heap::APIS,
     &interlocked::APIS,
     &library::APIS,
+    &cancelio::APIS,
     &localename::APIS,
+    &lock::APIS,
     &lstr::APIS,
     &mapping::APIS,
     &memory::APIS,

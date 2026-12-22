@@ -9,7 +9,7 @@ mod files {
     use kome::{Instant, IoId};
     use proptest::prelude::*;
     use sake::host::{Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
-    use sake::svc::files::{FileKey, Files, Share, Written};
+    use sake::svc::files::{FileKey, Files, Share, Span, Written};
     use sake::svc::stamps::Entry;
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
@@ -57,6 +57,8 @@ mod files {
         position: u64,
         handles: u32,
         in_flight: u32,
+        /// 掛けた錠の始まりと長さ。
+        locks: Vec<(u64, u64)>,
         /// 前に伝えた後で、このハンドルが 1 バイト以上書いたか。
         wrote: bool,
         /// 前に伝えた後で、このハンドルの書き込みがファイルを伸ばしたか。
@@ -80,6 +82,10 @@ mod files {
         Stamp(usize, StampOp),
         /// 閉じていないファイルの長さを時刻つきで変えた。
         Resize(usize, u64, u64),
+        /// 錠を掛ける。
+        Lock(usize, (u64, u64)),
+        /// 錠を外す。
+        Unlock(usize, (u64, u64)),
     }
 
     /// 時刻と番号の表への操作 (時刻つき)。
@@ -168,6 +174,27 @@ mod files {
         prop_oneof![4 => 0u64..1000, 1 => 149_999_500u64..150_000_500]
     }
 
+    /// 小さな範囲 (長さ 0 も、64 ビットの終わりに着くものも)。
+    fn span() -> impl Strategy<Value = (u64, u64)> {
+        (prop_oneof![9 => 0u64..8, 1 => (u64::MAX - 3)..(u64::MAX - 2)], 0u64..4)
+    }
+
+    /// 二つの範囲がぶつかるか: 共有するバイトがあるか、長さ 0 のものが相手の二つのバイトの間にある。
+    fn overlap((a, a_len): (u64, u64), (b, b_len): (u64, u64)) -> bool {
+        let covers = |start: u64, len: u64, at: u64| (0..len).any(|by| start.checked_add(by) == Some(at));
+        match (a_len, b_len) {
+            (0, 0) => false,
+            (0, _) => a > b && covers(b, b_len, a),
+            (_, 0) => b > a && covers(a, a_len, b),
+            _ => (0..a_len).any(|by| a.checked_add(by).is_some_and(|at| covers(b, b_len, at))),
+        }
+    }
+
+    /// 道筋 `at` のファイルの、鍵 `except` の他のゲストが閉じていないハンドルの錠が、範囲 `asked` とぶつかるか。
+    fn barred(model: &BTreeMap<FileKey, Model>, at: usize, except: Option<FileKey>, asked: (u64, u64)) -> bool {
+        model.iter().any(|(key, file)| Some(*key) != except && file.handles > 0 && file.path == at && file.locks.iter().any(|lock| overlap(*lock, asked)))
+    }
+
     fn op() -> impl Strategy<Value = Op> {
         prop_oneof![
             4 => (0usize..PATHS.len(), any::<bool>(), any::<bool>(), any::<(bool, bool, bool)>(), 0u64..64)
@@ -191,6 +218,8 @@ mod files {
                 clock().prop_map(StampOp::Removed),
                 clock().prop_map(StampOp::RemovedDirectory),
             ]).prop_map(|(at, op)| Op::Stamp(at, op)),
+            4 => (0usize..8, span()).prop_map(|(at, span)| Op::Lock(at, span)),
+            2 => (0usize..8, span()).prop_map(|(at, span)| Op::Unlock(at, span)),
         ]
     }
 
@@ -309,6 +338,43 @@ mod files {
         Ok(())
     }
 
+    /// 模型の鍵 `key` のハンドルで範囲 `asked` に錠を掛け、掛けたかを返す。
+    fn lock(model: &mut BTreeMap<FileKey, Model>, key: FileKey, asked: (u64, u64)) -> bool {
+        let free = model.get(&key).filter(|file| file.handles > 0).is_some_and(|file| !barred(model, file.path, None, asked));
+        if let Some(file) = model.get_mut(&key).filter(|_| free) {
+            file.locks.push(asked);
+        }
+        free
+    }
+
+    /// 模型の鍵 `key` のハンドルの、範囲 `asked` と同じ錠を一つ外し、外したかを返す。
+    fn unlock(model: &mut BTreeMap<FileKey, Model>, key: FileKey, asked: (u64, u64)) -> bool {
+        let Some(file) = model.get_mut(&key).filter(|file| file.handles > 0) else { return false };
+        let found = file.locks.iter().position(|lock| *lock == asked);
+        found.map(|at| file.locks.remove(at)).is_some()
+    }
+
+    /// 模型の全てのファイルを鍵の順に閉じる。
+    fn close_all(model: &mut BTreeMap<FileKey, Model>, lengths: &mut BTreeMap<usize, u64>, closes: &mut Vec<FileToken>) {
+        closes.extend(core::mem::take(model).into_values().map(|file| file.token));
+        lengths.clear();
+    }
+
+    /// どの道筋とどの鍵についても、いくつかの範囲を錠が拒むかが模型と同じ。
+    fn locks_follow(files: &Files, model: &BTreeMap<FileKey, Model>, keys: &[FileKey]) -> Result<(), TestCaseError> {
+        for asked in [(0, 2), (1, 1), (2, 0), (3, 9), (u64::MAX, 1)] {
+            let span = Span::new(asked.0, asked.1).unwrap();
+            for at in 0..PATHS.len() {
+                prop_assert_eq!(files.locked(&path(at), span), barred(model, at, None, asked));
+            }
+            for &key in keys {
+                let expected = model.get(&key).filter(|file| file.handles > 0).is_some_and(|file| barred(model, file.path, Some(key), asked));
+                prop_assert_eq!(files.barred(key, span), expected);
+            }
+        }
+        Ok(())
+    }
+
     /// 移す先を開いたものが無く、同じ名前でもなければ、記憶域でファイル (`Ok`) かディレクトリ (`Err`) を移したことを表と模型へ伝える。
     fn moved(files: &mut Files, (model, lengths, stamped): (&mut BTreeMap<FileKey, Model>, &mut BTreeMap<usize, u64>, &mut Stamped), pair: Result<(usize, usize), (usize, usize)>, over: bool, now: u64) {
         let (from, to) = match pair {
@@ -354,7 +420,7 @@ mod files {
                         token = token.wrapping_add(1);
                         let key = files.insert(FileToken(token), path(at), read, write, share, len);
                         prop_assert!(!model.contains_key(&key), "鍵は開いている間一意");
-                        model.insert(key, Model { token: FileToken(token), path: at, read, write, share, position: 0, handles: 1, in_flight: 0, wrote: false, grew: false });
+                        model.insert(key, Model { token: FileToken(token), path: at, read, write, share, position: 0, handles: 1, in_flight: 0, wrote: false, grew: false, locks: Vec::new() });
                         lengths.insert(at, len);
                         keys.push(key);
                     }
@@ -412,7 +478,7 @@ mod files {
                     },
                     Op::CloseAll => {
                         files.close_all(&mut storage);
-                        closes.extend(core::mem::take(&mut model).into_values().map(|file| file.token));
+                        close_all(&mut model, &mut lengths, &mut closes);
                     }
                     Op::Moved { pair, over, now } => {
                         let now = tick(now);
@@ -437,9 +503,30 @@ mod files {
                             *known = len;
                         }
                     }
+                    Op::Lock(at, asked) => if let Some(&key) = keys.get(at) {
+                        prop_assert_eq!(files.lock(key, Span::new(asked.0, asked.1).unwrap()), lock(&mut model, key, asked));
+                    },
+                    Op::Unlock(at, asked) => if let Some(&key) = keys.get(at) {
+                        prop_assert_eq!(files.unlock(key, Span::new(asked.0, asked.1).unwrap()), unlock(&mut model, key, asked));
+                    },
                 }
                 prop_assert_eq!(&storage.0, &closes);
                 same_tables(&files, &model, &lengths, &keys)?;
+                locks_follow(&files, &model, &keys)?;
+            }
+        }
+
+        #[test]
+        fn closing_everything_drops_the_locks(start in any::<u64>(), len in any::<u64>()) {
+            let mut files = Files::default();
+            let share = Share { read: true, write: true, delete: false };
+            let key = files.insert(FileToken(1), path(0), true, true, share, 0);
+            if let Some(span) = Span::new(start, len) {
+                prop_assert!(files.lock(key, span));
+                files.close_all(&mut Closes::default());
+                prop_assert!(!files.unlock(key, span));
+                let again = files.insert(FileToken(2), path(0), true, true, share, 0);
+                prop_assert!(files.lock(again, span));
             }
         }
 

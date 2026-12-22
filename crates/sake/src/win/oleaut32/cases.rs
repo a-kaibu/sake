@@ -5,6 +5,10 @@ cases! {
     Oleaut32Case, Oleaut32 {
         AcPositionOver63 = "63 を超える AC の位置",
         ArithmeticTable = "算術符号の表 (DAC)",
+        BstrLengthUnmeasured = "測っていない大きすぎる長さの BSTR",
+        BstrNotAllocated = "SysAllocStringLen で取った BSTR でない番地",
+        BstrResizeFailed = "取り直せない大きさの SysReAllocStringLen",
+        BstrUnreadable = "読めない元の文字列か、読み書きできない BSTR の置き場所",
         ChromaNot1x1 = "色差の倍率が 1x1 でない JPEG",
         ChromaWidthAtMost2 = "色差の縮めた幅が 2 以下の JPEG (libjpeg-turbo は滑らかに拡大しない)",
         ComponentCountOther = "成分の数が 1・3 以外の JPEG",
@@ -58,6 +62,8 @@ cases! {
         TruncatedSof = "途中で切れた SOF",
         TruncatedSos = "途中で切れた SOS",
         UnreadableIid = "読めない IID",
+        VariantChange = "同じ VARIANT の中での VT_BSTR への直しでない VariantChangeType",
+        VariantType = "測っていない型の VARIANT",
         ValueOutsideHuffmanTable = "Huffman の表の外の値",
         ZeroAfterMarker = "印の後の 0",
     }

@@ -22,6 +22,17 @@ class Profile(unittest.TestCase):
         with self.assertRaises(ValueError):
             difference("spi", base, native.replace(b"\r\n", b"\n"))
 
+    def test_code_page_bytes_outside_ascii_are_compared(self):
+        base = Path("guest/editchild.golden").read_bytes()
+        record = Path("scripts/ci/windows-2025/editchild.diff").read_text(encoding="ascii").splitlines()
+        lines = base.split(b"\r\n")
+        self.assertTrue(any(line.isascii() is False for line in lines))
+        lines[42] = record[-1][1:].encode()
+        native = b"\r\n".join(lines)
+        self.assertEqual(difference("editchild", base, native), record)
+        at = next(i for i, byte in enumerate(native) if byte >= 0x80)
+        self.assertNotEqual(difference("editchild", base, native[:at] + b"\xff" + native[at + 1:]), record)
+
     def test_dll_allows_only_the_two_measured_thread_attach_orders(self):
         golden = Path("guest/dll.golden")
         profile = Path("scripts/ci/windows-2025/dll.diff")

@@ -52,7 +52,7 @@ pub(in crate::win) fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32
 pub(in crate::win) fn open(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, target: Hwnd) -> Result<Hwnd, End> {
     let area = ctx.dll().window(target.0).ok_or(state("映す先のウィンドウが無い"))?.client;
     let shape = Shape {
-        class: SystemClass::Screen, style: STYLE, ex_style: 0, window: area, client: area, text: Vec::new(),
+        class: SystemClass::Screen, style: STYLE, ex_style: 0, window: area, client: area, text: crate::text::Wide::default(),
         family: Family::Child { parent: target, id: 0 }, role: Role::Screen,
     };
     let hwnd = insert(ctx, 0, shape)?;
@@ -75,10 +75,7 @@ pub(in crate::win) fn show(ctx: &mut Ctx<'_, '_, User>, screen: Hwnd, picture: &
     if !super::family::shown(user, screen) {
         return Ok(());
     }
-    user.draw(screen, |pixels| {
-        picture.bgrx(pixels);
-        Ok::<(), End>(())
-    }).ok_or(state("映すウィンドウの親が無い"))??;
+    user.cover(screen, |row, left, pixels| picture.bgrx_row(row, left, pixels)).ok_or(state("映すウィンドウの親が無い"))?;
     super::paint::present(user, env, screen);
     Ok(())
 }

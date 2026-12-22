@@ -209,6 +209,20 @@ pub fn len64(len: usize) -> u64 {
     u64::try_from(len).unwrap_or(u64::MAX)
 }
 
+/// 二つの範囲 `[a, a + a_len)` と `[b, b + b_len)` (バイト) が重なるか。
+///
+/// # 契約
+/// - 後: 共に 0 でない長さで、重なる所があれば真 (32 ビットの終わりは越えないものとする) @kani(guest_ranges_overlap)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[must_use]
+#[flux_rs::spec(fn(u32, usize, u32, usize) -> bool)]
+pub fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
+    let (a, b) = (u64::from(a), u64::from(b));
+    let (a_end, b_end) = (a.saturating_add(len64(a_len)), b.saturating_add(len64(b_len)));
+    a_len != 0 && b_len != 0 && a < b_end && b < a_end
+}
+
 /// `usize` の長さを 32 ビットにする。収まらなければ `None`。
 ///
 /// # 契約
@@ -236,6 +250,18 @@ const _: () = assert!(usize::BITS >= u32::BITS, "ホストの usize が 32 ビ�
 #[flux_rs::spec(fn(u32) -> usize)]
 pub fn host_len(len: u32) -> usize {
     usize::try_from(len).unwrap_or(usize::MAX)
+}
+
+/// 32 ビットの数を 64 ビットにする (const の関数で使えるように、バイトで写す)。
+///
+/// # 契約
+/// - 後: 同じ値 @kani(acm_pcm_sizes)
+///
+/// 篩型で絞らない: 数はどの値でも (写すだけ)
+#[flux_rs::spec(fn(u32) -> u64)]
+pub(crate) const fn long(value: u32) -> u64 {
+    let [a, b, c, d] = value.to_le_bytes();
+    u64::from_le_bytes([a, b, c, d, 0, 0, 0, 0])
 }
 
 /// ゲストのメモリに小さい端のバイトで並べる整数。

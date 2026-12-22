@@ -7,10 +7,14 @@
 //!   0xFFFFFFFF。DidAlloc はそのブロックに 1、NULL に -1、ブロックでない番地 (スタック) に 0。
 //! - Realloc はブロックを伸ばして前の中身を残す。NULL の Realloc は新しいブロック。Free(NULL) と HeapMinimize は何もしない。
 //! - CoTaskMemAlloc と CoTaskMemFree は同じヒープの Alloc と Free (guest/comdsound.golden の alloc・free)。
-//! - どの関数も最後のエラーを変えない。
+//! - 大きさ 0 の Realloc はブロックを解放して NULL (NULL の大きさ 0 は新しい大きさ 0 のブロック)。CoTaskMemRealloc も同じ
+//!   (guest/guidtext.golden の realloc.*・malloc.realloc.*)。
+//! - 取れない大きさの Alloc と Realloc は NULL で最後のエラーを ERROR_NOT_ENOUGH_MEMORY にし、前のブロックは残る
+//!   (guest/guidtext.golden の *.huge)。他はどの関数も最後のエラーを変えない。
 
 use crate::win::cases::Ole32Case;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::error::WinError;
 use crate::win::ole32::com::{Interface, S_OK, Slot, com_out};
 use crate::win::Reply;
 use crate::win::ctx::Ctx;
@@ -21,10 +25,11 @@ use crate::end::End;
 mod proofs;
 
 /// 割り当て器の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Ole32, "CoGetMalloc", co_get_malloc),
     api!(Ole32, "CoTaskMemAlloc", co_task_mem_alloc),
     api!(Ole32, "CoTaskMemFree", co_task_mem_free),
+    api!(Ole32, "CoTaskMemRealloc", co_task_mem_realloc),
 ];
 
 /// IMalloc (objidl.h の宣言の順)。
@@ -139,15 +144,110 @@ fn co_get_malloc(ctx: &mut Ctx<'_, '_, Ole32>, (context, out): (u32, u32)) -> Re
 ///
 /// # 契約
 /// - 拒む: ヒープの領域を足す途中の失敗なら `End`
-/// - 後: プロセスのヒープの `size` バイトのブロック (取れなければ NULL)。最後のエラーは変えない @test(sake::guests comdsound::the_default_host_matches_windows)
+/// - 後: [`task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ヒープの領域を足す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
 fn co_task_mem_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (size,): (u32,)) -> Result<Reply, End> {
+    task_block(ctx, size)
+}
+
+/// プロセスのヒープから取った `size` バイトのブロックの答え (IMalloc::Alloc と CoTaskMemAlloc、NULL の伸縮)。
+///
+/// # 契約
+/// - 拒む: ヒープの領域を足す途中の失敗なら `End`
+/// - 後: プロセスのヒープの `size` バイトのブロックの [`answered`] @test(sake::guests guidtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ヒープの領域を足す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, u32) -> Result<Reply, End>)]
+fn task_block(ctx: &mut Ctx<'_, '_, Ole32>, size: u32) -> Result<Reply, End> {
     let block = super::needs::heap_alloc(ctx, size)?;
-    Ok(Reply::Return(block.unwrap_or(0)))
+    answered(ctx, block)
+}
+
+/// 取ったか伸縮したブロック `block` の答え。
+///
+/// # 契約
+/// - 拒む: スレッド環境へ書けなければ `End`
+/// - 後: ブロックの先頭で最後のエラーは変えない。取れなければ NULL で最後のエラーを ERROR_NOT_ENOUGH_MEMORY にする @test(sake::guests guidtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (返すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, Option<u32>) -> Result<Reply, End>)]
+fn answered(ctx: &mut Ctx<'_, '_, Ole32>, block: Option<u32>) -> Result<Reply, End> {
+    match block {
+        Some(start) => Ok(Reply::Return(start)),
+        None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
+    }
+}
+
+/// Realloc のブロックの扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Resizing {
+    /// NULL: 新しいブロックを取る。
+    Fresh,
+    /// 大きさ 0: ブロックを解放して NULL を返す。
+    Free,
+    /// ブロックを伸縮する。
+    Resize,
+}
+
+/// 番地 `block` を大きさ `size` にする Realloc の扱い。
+///
+/// # 契約
+/// - 後: NULL なら大きさによらず `Fresh`、他は大きさ 0 なら `Free`、0 でなければ `Resize` (guest/guidtext.golden の realloc.*) @kani(ole32_resizing)
+///
+/// 篩型で絞らない: 番地と大きさはどの値でも (0 と比べるだけ)
+#[flux_rs::spec(fn(u32, u32) -> Resizing)]
+const fn resizing(block: u32, size: u32) -> Resizing {
+    match (block, size) {
+        (0, _) => Resizing::Fresh,
+        (_, 0) => Resizing::Free,
+        _ => Resizing::Resize,
+    }
+}
+
+/// 割り当て器のブロック `block` を `size` バイトにする (IMalloc::Realloc と CoTaskMemRealloc)。
+///
+/// # 契約
+/// - 拒む: NULL でもブロックでもない番地 (Windows で測っていない) なら `End`
+/// - 後: [`resizing`] の扱い。伸縮はブロックを `size` バイトへ (動けば前の中身を写して) 変えた先頭で、取れなければ NULL と ERROR_NOT_ENOUGH_MEMORY で前のブロックは残る。他は最後のエラーを変えない @test(sake::guests guidtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<Reply, End>)]
+fn resize_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32, size: u32) -> Result<Reply, End> {
+    match resizing(block, size) {
+        Resizing::Fresh => task_block(ctx, size),
+        Resizing::Free => free_task_block(ctx, api, block),
+        Resizing::Resize => {
+            if super::needs::heap_size(ctx, block).is_none() {
+                return Err(unsupported(api, Ole32Case::NotHeapBlock));
+            }
+            let moved = super::needs::heap_resize(ctx, block, size)?;
+            answered(ctx, moved)
+        }
+    }
+}
+
+/// CoTaskMemRealloc — IMalloc::Realloc と同じ。
+///
+/// # 契約
+/// - 拒む: [`resize_task_block`] の拒むもの
+/// - 後: [`resize_task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`resize_task_block`] に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
+fn co_task_mem_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (block, size): (u32, u32)) -> Result<Reply, End> {
+    resize_task_block(ctx, "CoTaskMemRealloc", block, size)
 }
 
 /// CoTaskMemFree — IMalloc::Free と同じ。
@@ -174,7 +274,7 @@ fn co_task_mem_free(ctx: &mut Ctx<'_, '_, Ole32>, (block,): (u32,)) -> Result<Re
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Reply, End>)]
-fn free_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32) -> Result<Reply, End> {
+pub(super) fn free_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32) -> Result<Reply, End> {
     let freed = block != 0 && super::needs::heap_free(ctx, block);
     freed_or_null(block, freed).map_err(|case| unsupported(api, case))?;
     Ok(Reply::Return(0))
@@ -260,7 +360,7 @@ fn malloc_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply
 
 /// # 契約
 /// - 拒む: IMalloc でなければ `End`
-/// - 後: プロセスのヒープの `size` バイトのブロック (取れなければ NULL)。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows)
+/// - 後: [`task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows) @test(sake::guests shmalloc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ヒープの領域を足す途中で止まる
 ///
@@ -268,13 +368,12 @@ fn malloc_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
 fn malloc_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, size): (u32, u32)) -> Result<Reply, End> {
     check_malloc(ctx.dll(), "IMalloc::Alloc", this)?;
-    let block = super::needs::heap_alloc(ctx, size)?;
-    Ok(Reply::Return(block.unwrap_or(0)))
+    task_block(ctx, size)
 }
 
 /// # 契約
-/// - 拒む: IMalloc でない、ブロックでない番地、NULL でないブロックの大きさ 0 (Windows で測っていない) なら `End`
-/// - 後: NULL なら新しいブロック。他はブロックを `size` バイトへ伸縮して (動けば前の中身を写して) その先頭。取れなければ NULL で前のブロックは残る。最後のエラーは変えない @test(sake::guests shmalloc::the_default_host_matches_windows)
+/// - 拒む: IMalloc でない、NULL でもブロックでもない番地 (Windows で測っていない) なら `End`
+/// - 後: [`resize_task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows) @test(sake::guests shmalloc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
 ///
@@ -283,18 +382,7 @@ fn malloc_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, size): (u32, u32)) -> Resul
 fn malloc_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block, size): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IMalloc::Realloc";
     check_malloc(ctx.dll(), API, this)?;
-    if block == 0 {
-        let fresh = super::needs::heap_alloc(ctx, size)?;
-        return Ok(Reply::Return(fresh.unwrap_or(0)));
-    }
-    if size == 0 {
-        return Err(unsupported(API, Ole32Case::ReallocToZero));
-    }
-    if super::needs::heap_size(ctx, block).is_none() {
-        return Err(unsupported(API, Ole32Case::NotHeapBlock));
-    }
-    let moved = super::needs::heap_resize(ctx, block, size)?;
-    Ok(Reply::Return(moved.unwrap_or(0)))
+    resize_task_block(ctx, API, block, size)
 }
 
 /// # 契約

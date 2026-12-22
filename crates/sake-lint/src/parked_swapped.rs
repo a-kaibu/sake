@@ -62,6 +62,6 @@ pub(crate) const RULE: Rule = Rule {
     check: parked_swapped,
     breaks: &[
         |repo| repo.edit(PROCS, |text| text.replacen("        core::mem::swap(&mut self.user32.local, &mut parked.user32);\n", "", 1)),
-        |repo| repo.edit(PROCS, |text| text.replacen("    pub(super) user32: user32::Local,\n", "    pub(super) user32: user32::Local,\n    pub(super) shell32: u32,\n", 1)),
+        |repo| repo.edit(PROCS, |text| text.replacen("    pub(super) user32: user32::Local,\n", "    pub(super) user32: user32::Local,\n    pub(super) unswapped: u32,\n", 1)),
     ],
 };

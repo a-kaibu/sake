@@ -293,8 +293,8 @@ const fn section_image(spin: u32) -> [u8; 24] {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, kome::ThreadId) -> Result<u32, End>)]
-pub(in crate::win) fn caller(ctx: &Ctx<'_, '_, Kernel32>, thread: kome::ThreadId) -> Result<u32, End> {
+#[flux_rs::spec(fn<S>(&Ctx<S>, kome::ThreadId) -> Result<u32, End>)]
+pub(in crate::win) fn caller<S: crate::win::ctx::DllState>(ctx: &Ctx<'_, '_, S>, thread: kome::ThreadId) -> Result<u32, End> {
     ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))
 }
 

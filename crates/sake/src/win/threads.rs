@@ -5,6 +5,9 @@ use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::{After, Arg, Callback, Ending, FlsDone, Then};
 
+#[cfg(kani)]
+mod proofs;
+
 /// 32 ビットのスレッドを始めるときの x87 の制御語: 全ての例外を隠し、53 ビットの精度、最も近い値への丸め。
 const THREAD_CONTROL: u16 = 0x027F;
 
@@ -47,7 +50,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32) -> Result<(ThreadId, ObjectId), End>)]
     pub(in crate::win) fn start_service(&mut self, env: &mut Env<'_>, gate: u32, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
         /// 通知のスレッドのスタックの大きさ。
-        const SERVICE_STACK: u32 = 0x1_0000;
+        const SERVICE_STACK: PageLen = PageLen::GRANULE;
         let wake = or_limit(env.kernel.create_object(self.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
         let id = self.spawn(env, Va::new(gate), parameter, SERVICE_STACK, TlsReason::ThreadAttach, Start::Ready)?.map_err(End::Limit)?;
         let thread = self.core.records.thread(id).ok_or(state("通知のスレッドが無い"))?;
@@ -66,9 +69,8 @@ impl Windows {
     /// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32, u32, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
-    pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack: u32, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
-        let Some(stack_len) = PageLen::granules(stack) else { return Ok(Err(Resource::BackingBytes)) };
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32, PageLen, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
+    pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack_len: PageLen, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
         let stack_base = match self.allocate(env, stack_len, super::kernel32::vm::Origin::Stack)? {
             Ok(base) => base,
             Err(resource) => return Ok(Err(resource)),
@@ -396,8 +398,22 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — 書く途中で止まる
     pub(super) fn set_last_error(&self, env: &mut Env<'_>, thread: ThreadId, error: WinError) -> Result<(), End> {
+        self.keep_guest_error(env, thread, error.number())
+    }
+
+    /// スレッドの最後のエラーコードの欄へ、ゲストの渡した番号 `number` をそのまま書く (ws2_32 の WSASetLastError)。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無い、またはスレッド環境へ書けなければ `End`
+    /// - 後: スレッドの最後のエラーコードは `number` @test(sake::guests netaddr::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 書く途中で止まる
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (ゲストの値を写すだけ)
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
+    pub(super) fn keep_guest_error(&self, env: &mut Env<'_>, thread: ThreadId, number: u32) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_LAST_ERROR), error.number()).or_fault()?
+        abi::write_u32(self.core.process, env, last_error_at(teb), number).or_fault()?
             .map_err(|_| state("スレッド環境へ書けない"))
     }
 
@@ -413,7 +429,7 @@ impl Windows {
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId) -> Result<u32, End>)]
     pub(super) fn last_error(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        abi::read_value::<u32>(self.core.process, env, teb.wrapping_add(TEB_LAST_ERROR)).or_fault()?
+        abi::read_value::<u32>(self.core.process, env, last_error_at(teb)).or_fault()?
             .map_err(|_| state("スレッド環境を読めない"))
     }
 
@@ -431,4 +447,23 @@ impl Windows {
         self.set_last_error(env, thread, error)?;
         Ok(Reply::Return(value))
     }
+}
+
+/// スレッド環境 `teb` の、最後のエラーコードの欄の番地。
+///
+/// # 契約
+/// - 後: 0x34 から 4 バイトの欄の先頭で、sake の書く他の欄と重ならない @kani(teb_last_error_field)
+///
+/// 篩型で絞らない: 番地はどの値でも (足すだけ)
+#[flux_rs::spec(fn(Va) -> Va)]
+const fn last_error_at(teb: Va) -> Va {
+    teb.wrapping_add(TEB_LAST_ERROR)
+}
+
+/// 試験のための、一つのプロセスの互いに違うスレッド。
+#[cfg(test)]
+pub(in crate::win) fn some_threads<const N: usize>() -> [ThreadId; N] {
+    let mut kernel = kome::Kernel::new(crate::host::Runs::default().next(), kome::Limits::DEFAULT).unwrap().0;
+    let process = kernel.create_process(kome::AddrWidth::Bits32, kome::PageSize::new(4096).unwrap()).unwrap().0;
+    [(); N].map(|()| kernel.create_thread(process, kome::Start::Ready).unwrap().0)
 }

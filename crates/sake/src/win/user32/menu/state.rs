@@ -182,7 +182,7 @@ const fn change_of(mask: u32, kind: u32, state: u32) -> Result<Change, User32Cas
             None => Err(User32Case::OtherMenuState),
         },
         (MIIM_TYPE | MIIM_TYPE_STATE, _) => Err(User32Case::OtherMenuType),
-        _ => Err(User32Case::OtherMenuStateMask),
+        _ => Err(User32Case::OtherMenuItemMask),
     }
 }
 

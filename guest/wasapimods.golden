@@ -1,0 +1,31 @@
+initialize=0x00000000
+initialize.modules=0x00000001
+  bcryptprimitives combase gdi32 gdi32full imm32 kernel.appcore msvcp_win msvcrt ole32 psapi rpcrt4 ucrtbase user32 uxtheme win32u
+  unknown=0x00000000
+create=0x00000000
+create.modules=0x00000001
+  bcryptprimitives cfgmgr32 clbcatq combase devobj gdi32 gdi32full imm32 kernel.appcore mmdevapi msvcp_win msvcrt ole32 psapi rpcrt4 ucrtbase user32 uxtheme win32u
+  unknown=0x00000000
+default=0x00000000
+default.modules=0x00000001
+  bcryptprimitives cfgmgr32 clbcatq combase devobj gdi32 gdi32full imm32 kernel.appcore mmdevapi msvcp_win msvcrt ole32 psapi rpcrt4 ucrtbase user32 uxtheme win32u
+  unknown=0x00000000
+activate=0x00000000
+activate.modules=0x00000001
+  audioses bcryptprimitives cfgmgr32 clbcatq combase devobj gdi32 gdi32full imm32 kernel.appcore mmdevapi msvcp_win msvcrt ole32 psapi rpcrt4 sechost shcore ucrtbase user32 uxtheme win32u
+  unknown=0x00000000
+mix=0x00000000
+mix.modules=0x00000001
+  audioses bcryptprimitives cfgmgr32 clbcatq combase devobj gdi32 gdi32full imm32 kernel.appcore mmdevapi msvcp_win msvcrt ole32 psapi resourcepolicyclient rpcrt4 sechost shcore ucrtbase user32 uxtheme win32u
+  unknown=0x00000000
+prepare=0x00000000
+prepare.modules=0x00000001
+  audioses bcryptprimitives cfgmgr32 clbcatq combase devobj gdi32 gdi32full imm32 kernel.appcore mmdevapi msvcp_win msvcrt ole32 powrprof psapi resourcepolicyclient rpcrt4 sechost shcore ucrtbase umpdc user32 uxtheme win32u
+  unknown=0x00000000
+service=0x00000000
+start=0x00000000
+stop=0x00000000
+uninitialize.modules=0x00000001
+  audioses bcryptprimitives cfgmgr32 clbcatq combase devobj gdi32 gdi32full imm32 kernel.appcore mmdevapi msvcp_win msvcrt ole32 powrprof psapi resourcepolicyclient rpcrt4 sechost shcore ucrtbase umpdc user32 uxtheme win32u
+  unknown=0x00000000
+wasapimods: end

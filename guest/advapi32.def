@@ -2,6 +2,14 @@ LIBRARY advapi32.dll
 EXPORTS
 AllocateAndInitializeSid@44
 CheckTokenMembership@12
+CryptAcquireContextA@20
+CryptAcquireContextW@20
+CryptCreateHash@20
+CryptDestroyHash@4
+CryptGenRandom@12
+CryptGetHashParam@20
+CryptHashData@16
+CryptReleaseContext@8
 FreeSid@4
 GetSidSubAuthority@8
 GetTokenInformation@20

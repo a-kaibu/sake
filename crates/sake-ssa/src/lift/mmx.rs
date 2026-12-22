@@ -4,7 +4,7 @@
 
 use sake_cpu::Width;
 use sake_cpu::inst::mmx::{Mm, MmCount, Mmx};
-use sake_cpu::inst::sse::Way;
+use sake_cpu::inst::sse::{Mix, Way};
 use sake_cpu::inst::{MemRef, Place};
 
 use super::Exec;
@@ -47,11 +47,12 @@ pub const fn lifted(op: Mmx) -> bool {
 /// 命令 `op` が MM レジスタの他から読む値。
 ///
 /// # 契約
-/// - 後: MOVD mm は 32 ビット、PINSRW は 16 ビットのレジスタかメモリ、読む側がメモリの命令は 64 ビットのメモリ、他は None @test(mmx_blocks_match_the_reference)
+/// - 後: MOVD mm は 32 ビット、PINSRW は 16 ビットのレジスタかメモリ、PUNPCKL は 32 ビットのメモリ、他の読む側がメモリの命令は 64 ビットのメモリ、他は None @test(mmx_blocks_match_the_reference) @test(a_low_unpack_reads_four_bytes)
 const fn source_of(op: Mmx) -> Source {
     match op {
         Mmx::MoveToMm { src, .. } => Source::Place(Width::W32, src),
         Mmx::InsertWord { src, .. } => Source::Place(Width::W16, src),
+        Mmx::Mix { op: Mix::UnpackLow(_), src: Mm::Mem(mem), .. } => Source::Place(Width::W32, Place::Mem(mem)),
         Mmx::Move { way: Way::Load, other: Mm::Mem(mem), .. }
         | Mmx::Int { src: Mm::Mem(mem), .. }
         | Mmx::Bits { src: Mm::Mem(mem), .. }
@@ -94,12 +95,12 @@ impl Exec<'_> {
             Source::None => [zero, zero],
             Source::Place(width, place) => {
                 if matches!(place, Place::Mem(_)) {
-                    self.b.effects.push(Effect::X87Wait);
+                    self.b.effect(Effect::X87Wait);
                 }
                 [self.read(width, place), zero]
             }
             Source::Quad(mem) => {
-                self.b.effects.push(Effect::X87Wait);
+                self.b.effect(Effect::X87Wait);
                 let addr = self.address(self.old, mem);
                 self.quad(addr)
             }
@@ -124,13 +125,16 @@ impl Exec<'_> {
             | Mmx::ToInts { .. }
             | Mmx::Empty => zero,
         };
-        let step = Effect::X87(X87Step { op: Unit::Mmx(lifted), at, len, src, offset: zero, addr, flags: zero });
+        let [low, high] = src;
+        let step = Effect::X87(X87Step { op: Unit::Mmx(lifted), at, len, src: [low, high, zero], offset: zero, addr, flags: zero });
         match lifted.target() {
             Some(target) => {
                 let value = self.b.yielding(step);
                 self.set_part(target, value);
             }
-            None => self.b.effects.push(step),
+            None => {
+                self.b.effect(step);
+            }
         }
         true
     }

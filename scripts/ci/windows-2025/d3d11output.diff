@@ -1,0 +1,5 @@
+--- guest/d3d11output.golden
++++ windows-2025/d3d11output
+@@ -7 +7 @@
+-hidden hr=0x00000000 error=0x000004d2 null=0x00000000 count=0x00000001 chain=0x00000000 adapter=0x00000001 factory=0x00000000 again=0x00000000 same=0x00000000 parent=0x00000000 same=0x00000001 desc=0x00000000 \\.\DISPLAY1 release=0x00000000
++hidden hr=0x00000000 error=0x00000000 null=0x00000000 count=0x00000001 chain=0x00000000 adapter=0x00000001 factory=0x00000000 again=0x00000000 same=0x00000000 parent=0x00000000 same=0x00000001 desc=0x00000000 \\.\DISPLAY1 release=0x00000000

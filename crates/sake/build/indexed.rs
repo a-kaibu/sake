@@ -490,12 +490,9 @@ pub fn stock_objects(golden: &str) -> Result<String, String> {
             continue;
         }
         let object = match (section.kind, section.words.as_slice(), &section.face) {
-            (OBJ_BRUSH, [0, color, 0], None) if *color <= 0x00FF_FFFF => {
-                let [red, green, blue, _] = color.to_le_bytes();
-                format!("Object::Brush(Brush::Solid(Rgb {{ red: {red}, green: {green}, blue: {blue} }}))")
-            }
+            (OBJ_BRUSH, [0, color, 0], None) => format!("Object::Brush(Brush::Solid(ColorRef({color:#x})))"),
             (OBJ_BRUSH, [1, 0, 0], None) => "Object::Brush(Brush::Hollow)".to_owned(),
-            (OBJ_PEN, [style, width, 0, color], None) => format!("Object::Pen(Pen {{ style: {style}, width: {width}, color: {color:#x}, ext: false }}, Life::Live)"),
+            (OBJ_PEN, [style, width, 0, color], None) => format!("Object::Pen(Pen {{ style: {style}, width: {width}, color: ColorRef({color:#x}), ext: false }}, Life::Live)"),
             (OBJ_FONT, [a, b, c, d, e, f, g], Some(face)) if face.is_ascii() && face.len() < 32 => {
                 format!("Object::Font(Font::stock_font([{a:#x}, {b:#x}, {c:#x}, {d:#x}, {e:#x}, {f:#x}, {g:#x}], *b\"{padded}\"), Life::Live)", padded = padded_face(face))
             }

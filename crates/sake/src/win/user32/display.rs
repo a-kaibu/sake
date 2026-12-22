@@ -54,7 +54,7 @@ const MODE_FIELDS: u32 = 0x007C_0080;
 const BARE_FIELDS: u32 = 0x0058_0000;
 /// 画面のビット数と書き換えの周波数。
 const BITS: u32 = 32;
-const FREQUENCY: u32 = 64;
+pub(super) const FREQUENCY: u32 = 64;
 /// 番号の順の設定の大きさ (ビット数ごとに同じ並び)。
 const SIZES: [(u32, u32); 13] = [
     (640, 480),

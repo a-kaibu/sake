@@ -216,7 +216,6 @@ mod gdi {
             if matches!(depth, Depth::Rgb24 | Depth::Rgb32) {
                 prop_assert_eq!(back, color);
             }
-            prop_assert_eq!(Rgb::from_colorref(color.colorref()), Some(color));
         }
 
         /// 最も近い色は、色表のどの色よりも遠くない (同じ距離なら小さい番号)。
@@ -269,7 +268,6 @@ mod gdi {
             prop_assert_eq!(Quad::from_bytes(quad).bytes(), quad);
             prop_assert_eq!(from_raw(raw, Depth::Rgb32, &[]), from_raw((raw & 0x00FF_FFFF) | (high << 24), Depth::Rgb32, &[]));
             prop_assert_eq!(from_raw(raw & 0x7FFF, Depth::Rgb555, &[]), from_raw((raw & 0x7FFF) | 0x8000, Depth::Rgb555, &[]));
-            prop_assert!(Rgb::from_colorref(raw | 0x0100_0000).is_none());
         }
 
         /// 領域は足した矩形の点の和で、矩形は互いに重ならない。重なり・囲む矩形・平行移動・引き算も
@@ -291,6 +289,8 @@ mod gdi {
             let (mut low_x, mut low_y, mut high_x, mut high_y) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
             let intersection = region.intersect(cut);
             let common = region.intersect_region(&other);
+            let mut removed = region.clone();
+            removed.remove(cut);
             let shifted = region.offset(dx, dy);
             let shifted_cut = cut.shift(dx, dy);
             for y in -40i64..60 {
@@ -299,6 +299,7 @@ mod gdi {
                     prop_assert_eq!(region.contains(x, y), inside);
                     prop_assert!(region.areas().iter().filter(|each| each.contains(x, y)).count() <= 1);
                     prop_assert_eq!(intersection.contains(x, y), inside && cut.contains(x, y));
+                    prop_assert_eq!(removed.areas().iter().filter(|each| each.contains(x, y)).count(), usize::from(inside && !cut.contains(x, y)));
                     prop_assert_eq!(common.contains(x, y), inside && cut.contains(x, y));
                     let (tx, ty) = (x.wrapping_add(dx), y.wrapping_add(dy));
                     prop_assert_eq!(shifted_cut.contains(tx, ty), cut.contains(x, y));

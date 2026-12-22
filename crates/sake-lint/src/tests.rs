@@ -16,119 +16,81 @@ fn the_repository_is_clean() {
     assert!(findings.is_empty(), "違反がある:\n{}", shown.join("\n"));
 }
 
-/// 組の番号ごとの試験と、組の数。組の数は並べた試験の数そのものなので、どの試験も受け持たない組は作れない。
-macro_rules! breakage_groups {
-    ($(fn $name:ident() { $group:literal })*) => {
-        const GROUPS: usize = [$($group),*].len();
-        const _: () = {
-            let groups: [usize; GROUPS] = [$($group),*];
-            let mut at = 0;
-            while at < GROUPS {
-                assert!(groups[at] == at, "組の番号が 0 から順に並んでいない");
-                at += 1;
-            }
-        };
-        $(
-            #[test]
-            fn $name() {
-                rule_breakages_are_detected($group);
-            }
-        )*
-    };
-}
-
-// 規則ごとに壊し方の数が違うので、contracts 以外は壊し方を一列にして配る。
-breakage_groups! {
-    fn every_rule_detects_each_of_its_breakages_in_group_0() { 0 }
-    fn every_rule_detects_each_of_its_breakages_in_group_1() { 1 }
-    fn every_rule_detects_each_of_its_breakages_in_group_2() { 2 }
-    fn every_rule_detects_each_of_its_breakages_in_group_3() { 3 }
-    fn every_rule_detects_each_of_its_breakages_in_group_4() { 4 }
-    fn every_rule_detects_each_of_its_breakages_in_group_5() { 5 }
-    fn every_rule_detects_each_of_its_breakages_in_group_6() { 6 }
-    fn every_rule_detects_each_of_its_breakages_in_group_7() { 7 }
-    fn every_rule_detects_each_of_its_breakages_in_group_8() { 8 }
-    fn every_rule_detects_each_of_its_breakages_in_group_9() { 9 }
-    fn every_rule_detects_each_of_its_breakages_in_group_10() { 10 }
-    fn every_rule_detects_each_of_its_breakages_in_group_11() { 11 }
-    fn every_rule_detects_each_of_its_breakages_in_group_12() { 12 }
-    fn every_rule_detects_each_of_its_breakages_in_group_13() { 13 }
-    fn every_rule_detects_each_of_its_breakages_in_group_14() { 14 }
-    fn every_rule_detects_each_of_its_breakages_in_group_15() { 15 }
-}
-
-/// 試験間の並列化は nextest に任せ、同じ試験の全規則で構文木を再利用する。
-fn rule_breakages_are_detected(group: usize) {
+/// 全ての規則の全ての壊し方を、一つのプロセスのスレッドで分けて確かめる。リポジトリは一度だけ読み、構文木はスレッドごとに使い回す
+/// (壊し方を試験に分けると、nextest は試験ごとにプロセスを作り、どのプロセスも全てのファイルを読んで構文木を作り直した。CI で 118 秒)。
+#[test]
+fn every_rule_detects_each_of_its_breakages() {
     let clean = repo();
-    let mut trees = crate::Trees::new();
-    let cases = RULES.iter().filter(|rule| rule.id != CONTRACTS).flat_map(|rule| {
-        assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則", rule.id);
-        rule.breaks.iter().enumerate().map(move |(at, &breakage)| (rule, at, breakage))
-    });
-    for (rule, at, breakage) in cases.skip(group).step_by(GROUPS) {
-        breakage_is_detected(rule, &clean, at, breakage, &mut trees);
+    let changed = Changed::read();
+    let cases: Vec<(&crate::Rule, usize, fn(&mut Repo))> = RULES
+        .iter()
+        .flat_map(|rule| {
+            assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則", rule.id);
+            rule.breaks.iter().enumerate().map(move |(at, &breakage)| (rule, at, breakage))
+        })
+        .collect();
+    let missed = crate::shared_out(&cases, |&(rule, at, breakage), trees| undetected(rule, &clean, at, breakage, trees, &changed));
+    let missed: Vec<String> = missed.into_iter().flatten().collect();
+    assert!(missed.is_empty(), "{}", missed.join("\n"));
+}
+
+/// 確かめ直す壊し方の範囲: PR が変えたファイルの一覧 (`SAKE_LINT_CHANGED` のファイル、scripts/ci/affected.py lint が書く)。
+/// 無ければ全ての壊し方を確かめる (毎朝の run と手元)。規則の答えを変えるのは、規則のソースと、壊し方が触るファイルだけ。
+struct Changed(Option<Vec<String>>);
+
+impl Changed {
+    fn read() -> Changed {
+        Changed(crate::listed_changes().unwrap())
+    }
+
+    /// この変更で `rule` の壊し方 (`clean` を `broken` にする) を確かめ直すか。
+    fn concerns(&self, rule: &crate::Rule, clean: &Repo, broken: &Repo) -> bool {
+        let Some(changed) = &self.0 else { return true };
+        let own = format!("id: \"{}\"", rule.id);
+        changed.iter().any(|path| {
+            let source = path.starts_with("crates/sake-lint/src/");
+            // 規則を書いていないリンターのファイルは、どの規則も使う道具。
+            let used = source && (clean.text(path).contains(&own) || !clean.text(path).contains("id: \""));
+            used || clean.has(path) != broken.has(path) || clean.text(path) != broken.text(path)
+        })
     }
 }
 
-/// 規則 contracts の壊し方の 1 つ目の四半分。
+/// 変えたファイルに触れる壊し方と、変えた規則の壊し方だけを確かめ直す。
 #[test]
-fn the_contracts_rule_detects_the_first_quarter_of_its_breakages() {
-    contract_breakages_are_detected(0);
-}
-
-/// 規則 contracts の壊し方の 2 つ目の四半分。
-#[test]
-fn the_contracts_rule_detects_the_second_quarter_of_its_breakages() {
-    contract_breakages_are_detected(1);
-}
-
-/// 規則 contracts の壊し方の 3 つ目の四半分。
-#[test]
-fn the_contracts_rule_detects_the_third_quarter_of_its_breakages() {
-    contract_breakages_are_detected(2);
-}
-
-/// 規則 contracts の壊し方の 4 つ目の四半分。
-#[test]
-fn the_contracts_rule_detects_the_fourth_quarter_of_its_breakages() {
-    contract_breakages_are_detected(3);
-}
-
-/// 壊し方の一覧を分ける数。
-const QUARTERS: usize = 4;
-
-/// 並べるのは nextest に任せ、一つの試験は一つの構文木を引き継ぐ (試験の中でも並べると、同じ構文木を CPU の数の二乗だけ作り直した)。
-fn contract_breakages_are_detected(quarter: usize) {
+fn only_the_breakages_a_change_concerns_are_checked_again() {
     let clean = repo();
-    let found: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id == CONTRACTS).collect();
-    assert_eq!(found.len(), 1, "規則 {CONTRACTS} が一つだけ無い");
-    for rule in found {
-        let size = rule.breaks.len().div_ceil(QUARTERS);
-        let offset = size.saturating_mul(quarter).min(rule.breaks.len());
-        let breaks = &rule.breaks[offset..offset.saturating_add(size).min(rule.breaks.len())];
-        let mut trees = crate::Trees::new();
-        for (at, &breakage) in breaks.iter().enumerate() {
-            breakage_is_detected(rule, &clean, offset.saturating_add(at), breakage, &mut trees);
-        }
-    }
+    let rule = RULES.iter().find(|rule| rule.id == "ci-queue").unwrap();
+    let mut broken = clean.clone();
+    broken.append(".github/workflows/ci.yml", "x");
+    let concerns = |paths: &[&str]| Changed(Some(paths.iter().map(|&path| path.to_owned()).collect())).concerns(rule, &clean, &broken);
+    assert!(Changed(None).concerns(rule, &clean, &broken));
+    assert!(concerns(&["docs/tests.txt", ".github/workflows/ci.yml"]));
+    assert!(concerns(&["crates/sake-lint/src/ci_queue.rs"]));
+    assert!(concerns(&["crates/sake-lint/src/syntax.rs"]));
+    assert!(!concerns(&["docs/tests.txt", "crates/sake-lint/src/pins.rs"]));
+    assert!(!concerns(&[]));
 }
 
-/// 別の試験で確かめる、壊し方の多い規則。
-const CONTRACTS: &str = "contracts";
-
-fn breakage_is_detected(rule: &crate::Rule, clean: &Repo, at: usize, breakage: fn(&mut Repo), trees: &mut crate::Trees) {
+/// `rule` が壊し方 `at` を検出しなければ、その理由。
+fn undetected(rule: &crate::Rule, clean: &Repo, at: usize, breakage: fn(&mut Repo), trees: &mut crate::Trees, changed: &Changed) -> Option<String> {
     let mut broken = clean.clone();
     breakage(&mut broken);
-    // 失敗時にリポジトリ全体を二度出力しない。
-    assert!(&broken != clean, "{} の壊し方 {at} が何も変えていない (置き換える文字列が無くなった)", rule.id);
+    if &broken == clean {
+        return Some(format!("{} の壊し方 {at} が何も変えていない (置き換える文字列が無くなった)", rule.id));
+    }
+    if !changed.concerns(rule, clean, &broken) {
+        return None;
+    }
     let findings = crate::check_reusing(rule, &broken, trees);
-    assert!(!findings.is_empty(), "{} が壊し方 {at} を検出しなかった", rule.id);
+    if findings.is_empty() {
+        return Some(format!("{} が壊し方 {at} を検出しなかった", rule.id));
+    }
     // 壊し方が構文を壊しただけなら、規則そのものを確かめたことにならない。
-    assert!(
-        findings.iter().all(|finding| !finding.message.contains("読めない")),
-        "{} の壊し方 {at} は読めないファイルを作っただけ: {findings:?}",
-        rule.id
-    );
+    findings
+        .iter()
+        .any(|finding| finding.message.contains("読めない"))
+        .then(|| format!("{} の壊し方 {at} は読めないファイルを作っただけ: {findings:?}", rule.id))
 }
 
 #[test]
@@ -137,7 +99,6 @@ fn rule_names_are_unique() {
         assert!(RULES.iter().skip(at + 1).all(|other| other.id != rule.id), "{} が二つある", rule.id);
     }
 }
-
 
 /// 本体が同じ行で閉じる関数は一行と数え、次の関数を巻き込まない (入れ子の字下げでも)。
 #[test]

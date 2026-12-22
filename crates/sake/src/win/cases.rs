@@ -11,10 +11,14 @@
 
 pub use super::kernel32::cases::Kernel32Case;
 pub use super::user32::cases::User32Case;
+pub use super::user32::input::cases::InputCase;
+pub use super::user32::clipboard::cases::ClipboardCase;
 pub use super::gdi32::cases::Gdi32Case;
 pub use super::gdiplus::cases::GdiplusCase;
 pub use super::ddraw::cases::DdrawCase;
 pub use super::dsound::cases::DsoundCase;
+pub use super::d3d11::cases::D3d11Case;
+pub use super::dxgi::cases::DxgiCase;
 pub use super::winmm::cases::WinmmCase;
 pub use super::advapi32::cases::Advapi32Case;
 pub use super::appcore::cases::AppcoreCase;
@@ -28,17 +32,22 @@ pub use super::msvfw32::cases::Msvfw32Case;
 pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
 pub use super::wtsapi32::cases::Wtsapi32Case;
+pub use super::avrt::cases::AvrtCase;
 pub use super::uxtheme::cases::UxthemeCase;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::combase::cases::CombaseCase;
 pub use super::shcore::cases::ShcoreCase;
+pub use super::psapi::cases::PsapiCase;
+pub use super::winhttp::cases::WinhttpCase;
 pub use super::comctl32::cases::Comctl32Case;
+pub use super::d3d8::cases::D3d8Case;
 pub use super::d3d9::cases::D3d9Case;
 pub use super::msacm32::cases::Msacm32Case;
 pub use super::usp10::cases::Usp10Case;
 pub use super::d3dx9::cases::D3dx9Case;
 pub use super::dinput8::cases::Dinput8Case;
 pub use super::quartz::cases::QuartzCase;
+pub use super::dwrite::cases::DwriteCase;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
 macro_rules! cases {
@@ -106,6 +115,10 @@ pub enum Case {
     Kernel32(Kernel32Case),
     /// user32 の使い方。
     User32(User32Case),
+    /// 入力の機器の使い方。
+    Input(InputCase),
+    /// user32 のクリップボードの使い方。
+    Clipboard(ClipboardCase),
     /// gdi32 の使い方。
     Gdi32(Gdi32Case),
     /// gdiplus の使い方。
@@ -114,6 +127,10 @@ pub enum Case {
     Ddraw(DdrawCase),
     /// dsound の使い方。
     Dsound(DsoundCase),
+    /// d3d11 の使い方。
+    D3d11(D3d11Case),
+    /// dxgi の使い方。
+    Dxgi(DxgiCase),
     /// winmm の使い方。
     Winmm(WinmmCase),
     /// advapi32 の使い方。
@@ -136,6 +153,10 @@ pub enum Case {
     Combase(CombaseCase),
     /// shcore の使い方。
     Shcore(ShcoreCase),
+    /// psapi の使い方。
+    Psapi(PsapiCase),
+    /// winhttp の使い方。
+    Winhttp(WinhttpCase),
     /// msvfw32 の使い方。
     Msvfw32(Msvfw32Case),
     /// comctl32 の使い方。
@@ -146,16 +167,22 @@ pub enum Case {
     Imm32(Imm32Case),
     /// wtsapi32 の使い方。
     Wtsapi32(Wtsapi32Case),
+    /// avrt の使い方。
+    Avrt(AvrtCase),
     /// d3dx9 の使い方。
     D3dx9(D3dx9Case),
     /// dinput8 の使い方。
     Dinput8(Dinput8Case),
+    /// dwrite の使い方。
+    Dwrite(DwriteCase),
     /// quartz の使い方。
     Quartz(QuartzCase),
     /// shlwapi の使い方。
     Shlwapi(ShlwapiCase),
     /// usp10 の使い方。
     Usp10(Usp10Case),
+    /// d3d8 の使い方。
+    D3d8(D3d8Case),
     /// d3d9 の使い方。
     D3d9(D3d9Case),
     /// msacm32 の使い方。

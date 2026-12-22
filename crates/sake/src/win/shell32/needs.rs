@@ -132,3 +132,17 @@ pub(super) fn launch(ctx: &mut Ctx<'_, '_, Shell32>, file: &[u8], command: Optio
     let (win, env) = ctx.whole();
     crate::win::kernel32::child::shell_launch(&mut Ctx::new(win, env, at), file, command, info, elevated)
 }
+
+/// kernel32 に、C: の `parts` のフォルダーを無ければ作らせる (道筋を答えたフォルダーは Windows では必ずある)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::kernel32::folders::present`] の拒むもの
+/// - 後: 記憶域にフォルダーがある @test(sake::guests folderw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 上のフォルダーだけを作って止まる
+///
+/// 篩型で絞らない: 部分の数はいくつでも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &[&str]) -> Result<(), End>)]
+pub(super) fn present(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[&str]) -> Result<(), End> {
+    crate::win::kernel32::folders::present(ctx.env(), parts)
+}

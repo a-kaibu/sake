@@ -11,9 +11,9 @@
   trial_bench.py check <docs/trials.tsv> <基準のディレクトリ> <出力のディレクトリ> [--update]
       出力のディレクトリの <sha>.summary (summary の出力) と <sha>.seconds (実時間) を読み、基準と照らす。
       GITHUB_STEP_SUMMARY があれば、体験版ごとの表 (エンジン・年・終わり方・命令・画面・秒) をそこへ書く。
-  trial_bench.py cross <docs/trials.tsv> [sha]
-      参照実行器と比べる行 (sha・codepage・cross・screen・exe) をタブ区切りで出す。cross は比べる頭の命令数で、全ての行に
-      1 以上 steps 以下の数が要る (読めない行があれば落ちる)。
+  trial_bench.py steps|cross <docs/trials.tsv> <基準のディレクトリ> <sha か空> <share>
+      動かす行 (sha・codepage・命令の数・screen・exe) を、長くかかるものからタブ区切りで出す。steps は継続ベンチ、cross は参照実行器
+      との比較で、命令の数はその欄を share で割った頭。cross は全ての行に 1 以上 steps 以下の数が要る (読めない行があれば落ちる)。
 """
 
 import os
@@ -106,9 +106,19 @@ def whole(path, sha, name, text):
     return int(text)
 
 
-def cross_rows(trials, only):
-    """参照実行器と比べる行 (sha・codepage・cross・screen・exe) をタブ区切りで。only が空でなければその sha だけ。"""
-    return [f"{t['sha']}\t{t['codepage']}\t{t['cross']}\t{t['screen']}\t{t['exe']}" for t in trials if not only or t["sha"] == only]
+def longest_first(trials, baselines):
+    """体験版を、基準の表で翻訳したコードを呼ぶ数の多いものから並べる (この数は動かす時間の順にほぼ従う。長いものが最後に残ると、
+    他の CPU が空いたまま待つ)。"""
+    def calls(trial):
+        path = os.path.join(baselines, f"{trial['sha']}.tsv")
+        return int(read_table(path).get("stat.jit.calls", 0)) if os.path.exists(path) else 0
+    return sorted(trials, key=lambda trial: -calls(trial))
+
+
+def rows(trials, steps, only, share=1):
+    """動かす行 (sha・codepage・命令の数・screen・exe) をタブ区切りで。命令の数は `steps` の欄 (steps か cross) を share で割った頭。
+    only が空でなければその sha だけ。"""
+    return [f"{t['sha']}\t{t['codepage']}\t{max(t[steps] // share, 1)}\t{t['screen']}\t{t['exe']}" for t in trials if not only or t["sha"] == only]
 
 
 def check(trials, baselines, outputs, update):
@@ -159,8 +169,8 @@ def check(trials, baselines, outputs, update):
 def main(argv):
     update = "--update" in argv
     args = [arg for arg in argv if arg != "--update"]
-    if len(args) in (2, 3) and args[0] == "cross":
-        print("\n".join(cross_rows(read_trials(args[1]), args[2] if len(args) == 3 else "")))
+    if len(args) == 5 and args[0] in ("steps", "cross"):
+        print("\n".join(rows(longest_first(read_trials(args[1]), args[2]), args[0], args[3], int(args[4]))))
         return 0
     if len(args) != 4 or args[0] != "check":
         print(__doc__, file=sys.stderr)

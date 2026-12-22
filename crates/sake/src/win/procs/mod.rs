@@ -6,18 +6,19 @@
 //!
 //! システム全体のもの (ウィンドウとメッセージ、GDI、入力文脈、レジストリ、名前つきのカーネルオブジェクトの
 //! 名前空間と mutex) は入れ替えない。kernel32 の欄のうち名前空間 (`objects`)・mutex (`mutexes`)・写像 (`mappings`、名前は
-//! 名前空間にある) はシステム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
-//! その三つの欄は使わない (空のまま)。
+//! 名前空間にある)・読み込みの途中の写像 (`section_reads`、同じファイルを他のプロセスが書くか移せば効く) はシステム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
+//! その四つの欄は使わない (空のまま)。
 
 use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, user32, d3d9, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msacm32, msvfw32, ole32, oleaut32, quartz, state, usp10, uxtheme, winmm, ws2_32};
+use super::{Core, Windows, appcore, avrt, combase, crt, hid, mpr, psapi, shcore, shlwapi, winhttp, comctl32, user32, ddraw, dsound, dwrite, dxgi, kernel32, ole32, oleaut32, shell32, state, uxtheme, winmm, ws2_32, d3d9, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, usp10, xinput1_4, d3d8, d2d1};
 use crate::end::End;
-use super::cases::Kernel32Case;
 use super::handles::Object;
+use super::kernel32::mapping;
 use super::kernel32::objects::Shared;
+use super::Env;
 
 /// 複数のプロセスの、システム全体の覚え。
 #[derive(Debug)]
@@ -53,13 +54,19 @@ pub(super) struct Parked {
     pub(super) core: Core,
     pub(super) kernel32: kernel32::Kernel32,
     pub(super) winmm: winmm::Winmm,
+    pub(super) avrt: avrt::Avrt,
     pub(super) ddraw: ddraw::Ddraw,
     pub(super) dsound: dsound::Dsound,
+    pub(super) dxgi: dxgi::Dxgi,
+    pub(super) dwrite: dwrite::Dwrite,
     pub(super) ole32: ole32::Ole32,
     pub(super) oleaut32: oleaut32::Oleaut32,
+    pub(super) shell32: shell32::Shell32,
     pub(super) gdiplus: gdiplus::Gdiplus,
     pub(super) msacm32: msacm32::Msacm32,
     pub(super) msvfw32: msvfw32::Msvfw32,
+    pub(super) d2d1: d2d1::D2d1,
+    pub(super) d3d8: d3d8::D3d8,
     pub(super) d3d9: d3d9::D3d9,
     pub(super) d3dx9: d3dx9::D3dx9,
     pub(super) dinput8: dinput8::Dinput8,
@@ -68,6 +75,8 @@ pub(super) struct Parked {
     pub(super) comctl32: comctl32::Comctl32,
     pub(super) usp10: usp10::Usp10,
     pub(super) uxtheme: uxtheme::Uxtheme,
+    pub(super) xinput1_4: xinput1_4::Xinput,
+    pub(super) shlwapi: shlwapi::Shlwapi,
     /// user32 のうちプロセスごとのもの (user32 のウィンドウとメッセージの列はプロセスをまたいで一つ)。
     pub(super) user32: user32::Local,
 }
@@ -82,13 +91,19 @@ impl Parked {
             core,
             kernel32: kernel32::Kernel32::new(),
             winmm: winmm::Winmm::new(speakers),
+            avrt: avrt::Avrt::default(),
             ddraw: ddraw::Ddraw::default(),
             dsound: dsound::Dsound::default(),
+            dxgi: dxgi::Dxgi::default(),
+            dwrite: dwrite::Dwrite::default(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
+            shell32: shell32::Shell32::default(),
             gdiplus: gdiplus::Gdiplus::default(),
             msacm32: msacm32::Msacm32::default(),
             msvfw32: msvfw32::Msvfw32::default(),
+            d2d1: d2d1::D2d1,
+            d3d8: d3d8::D3d8::default(),
             d3d9: d3d9::D3d9::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
@@ -97,40 +112,52 @@ impl Parked {
             comctl32: comctl32::Comctl32::default(),
             usp10: usp10::Usp10::default(),
             uxtheme: uxtheme::Uxtheme::default(),
+            xinput1_4: xinput1_4::Xinput::default(),
+            shlwapi: shlwapi::Shlwapi::default(),
             user32: user32::Local::default(),
         }
     }
 }
 
 impl Windows {
-    /// 動いているプロセスの状態 (user32 はプロセスごとの [`user32::Local`] だけ) と `parked` を入れ替える。名前空間と mutex と写像とディレクトリの変化の通知の表は、
+    /// 動いているプロセスの状態 (user32 はプロセスごとの [`user32::Local`] だけ) と `parked` を入れ替える。名前空間と mutex と写像とディレクトリの変化の通知の表と周期のタイマの表は、
     /// 全てのプロセスで一つなので動いている側に残す。
     ///
     /// # 契約
-    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像と、変化の通知の表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
+    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像と、変化の通知と周期のタイマの表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
     /// - 変える: self, parked
     pub(super) const fn exchange(&mut self, parked: &mut Parked) {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msacm32: _, msvfw32: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, user32: _,
-            // システム全体のものと、状態の無いもの。
-            gdi32: _, advapi32: _, appcore: _, combase: _, shcore: _, mpr: _, imm32: _, wtsapi32: _, shlwapi: _, shell32: _, version: _, crt: _, procs: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d8: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, xinput1_4: _, shlwapi: _, user32: _,
+            // システム全体のもの。
+            gdi32: _, advapi32: _, imm32: _, wtsapi32: _, version: _, procs: _,
+            // 状態の無いもの。空の型の値で並べるので、状態 (欄) を足すとコンパイルが通らず、上のどちらかへ移すことになる。
+            appcore: appcore::Appcore, mpr: mpr::Mpr, crt: crt::Crt, combase: combase::Combase, shcore: shcore::Shcore, hid: hid::Hid, psapi: psapi::Psapi, winhttp: winhttp::Winhttp,
         } = &*self;
         core::mem::swap(&mut self.core, &mut parked.core);
         core::mem::swap(&mut self.core.watches, &mut parked.core.watches);
+        core::mem::swap(&mut self.core.cycles, &mut parked.core.cycles);
         core::mem::swap(&mut self.kernel32, &mut parked.kernel32);
         core::mem::swap(&mut self.kernel32.objects, &mut parked.kernel32.objects);
         core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
         core::mem::swap(&mut self.kernel32.mappings, &mut parked.kernel32.mappings);
+        core::mem::swap(&mut self.kernel32.section_reads, &mut parked.kernel32.section_reads);
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
+        core::mem::swap(&mut self.avrt, &mut parked.avrt);
         core::mem::swap(&mut self.ddraw, &mut parked.ddraw);
         core::mem::swap(&mut self.dsound, &mut parked.dsound);
+        core::mem::swap(&mut self.dxgi, &mut parked.dxgi);
+        core::mem::swap(&mut self.dwrite, &mut parked.dwrite);
         core::mem::swap(&mut self.ole32, &mut parked.ole32);
         core::mem::swap(&mut self.oleaut32, &mut parked.oleaut32);
+        core::mem::swap(&mut self.shell32, &mut parked.shell32);
         core::mem::swap(&mut self.gdiplus, &mut parked.gdiplus);
         core::mem::swap(&mut self.msacm32, &mut parked.msacm32);
         core::mem::swap(&mut self.msvfw32, &mut parked.msvfw32);
+        core::mem::swap(&mut self.d2d1, &mut parked.d2d1);
+        core::mem::swap(&mut self.d3d8, &mut parked.d3d8);
         core::mem::swap(&mut self.d3d9, &mut parked.d3d9);
         core::mem::swap(&mut self.d3dx9, &mut parked.d3dx9);
         core::mem::swap(&mut self.dinput8, &mut parked.dinput8);
@@ -139,6 +166,8 @@ impl Windows {
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
         core::mem::swap(&mut self.usp10, &mut parked.usp10);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
+        core::mem::swap(&mut self.xinput1_4, &mut parked.xinput1_4);
+        core::mem::swap(&mut self.shlwapi, &mut parked.shlwapi);
         core::mem::swap(&mut self.user32.local, &mut parked.user32);
     }
 
@@ -246,6 +275,7 @@ impl Windows {
         if self.core.process == process {
             self.switch_to(root)?;
         }
+        self.user32.raw_inputs.remove(&process);
         if let Some(parked) = self.procs.parked.remove(&process) {
             self.procs.ended.insert(process, parked.core.exit.unwrap_or(0));
         }
@@ -254,27 +284,40 @@ impl Windows {
 }
 
 impl Windows {
-    /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex) を閉じたと数え、
-    /// 見張っていたディレクトリの変化の通知を表から消す。保持は kome がプロセスの終わりに放す。
+    /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex・写像) を閉じたと数え、写像の見え方を外したと数え、
+    /// 見張っていたディレクトリの変化の通知と、動いている周期のタイマを表から消す。保持は kome がプロセスの終わりに放す。
     ///
     /// # 契約
     /// - 拒む: 名前空間に登録の無いハンドルなら内部の不変条件の違反
-    /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。他のプロセスが開いたものは残る。このプロセスの変化の通知は表に無い @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests chgchild::the_default_host_matches_windows)
-    /// - 変える: self.core, self.kernel32
-    /// - 失敗: 変えうる self.core, self.kernel32 — 途中まで数えて止まる
-    pub(super) fn close_shared_at_exit(&mut self) -> Result<(), End> {
+    /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。写像は、ハンドルも見え方もどのプロセスにも無くなれば表から外して実体の参照を放す (guest/sharemap.golden の kept.*・view.*・orphan.*)。他のプロセスが開いたものは残る。このプロセスの変化の通知と周期のタイマは表に無い @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests chgchild::the_default_host_matches_windows)
+    /// - 変える: env, self.core, self.kernel32
+    /// - 失敗: 変えうる env, self.core, self.kernel32 — 途中まで数えて止まる
+    pub(super) fn close_shared_at_exit(&mut self, env: &mut Env<'_>) -> Result<(), End> {
         use super::kernel32::objects::Closed;
         self.core.watches.forget(self.core.process);
+        self.core.cycles.forget(self.core.process);
         for index in 0..self.core.handles.slot_count() {
             let Some(object) = self.core.handles.slot(index) else { continue };
-            let counted = exit_count(&object).map_err(|case| super::api::unsupported("ExitProcess", case))?;
-            match counted {
+            match exit_count(&object) {
                 Some(Shared::Mutex(key)) => match self.kernel32.objects.closed(Shared::Mutex(key))? {
                     Closed::Open => {}
                     Closed::Last => drop(self.kernel32.mutexes.table.remove(&key)),
                 },
-                Some(shared @ (Shared::Event(_) | Shared::Semaphore(_) | Shared::Section(_))) => drop(self.kernel32.objects.closed(shared)?),
+                Some(Shared::Section(key)) => match self.kernel32.objects.closed(Shared::Section(key))? {
+                    Closed::Open => {}
+                    Closed::Last => {
+                        if let Some(unused) = self.kernel32.mappings.handles_closed(key)? {
+                            mapping::release(env, unused)?;
+                        }
+                    }
+                },
+                Some(shared @ (Shared::Event(_) | Shared::Semaphore(_))) => drop(self.kernel32.objects.closed(shared)?),
                 None => {}
+            }
+        }
+        for view in self.kernel32.allocations.values().filter_map(|allocation| allocation.mapped_view()) {
+            if let Some(unused) = self.kernel32.mappings.view_removed(view.section)? {
+                mapping::release(env, unused)?;
             }
         }
         Ok(())
@@ -316,17 +359,17 @@ impl Windows {
 /// 終わる子のプロセスのハンドルの中身 `object` のうち、システム全体の名前空間に数えたもの。
 ///
 /// # 契約
-/// - 拒む: 写像のハンドル (見え方と合わせて閉じるのを測っていない) は [`Kernel32Case::ExitWithMapping`] @kani(procs_exit_count)
-/// - 後: イベント・セマフォ・mutex はその名前空間の項目、他は `None` @kani(procs_exit_count) @test(sake::guests childproc::the_default_host_matches_windows)
+/// - 拒む: 名前空間に数えないものは `None` @kani(procs_exit_count)
+/// - 後: イベント・セマフォ・mutex・写像はその名前空間の項目 @kani(procs_exit_count) @test(sake::guests childproc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどの値でも (種類を見るだけ)
-#[flux_rs::spec(fn(&Object) -> Result<Option<Shared>, Kernel32Case>)]
-pub(super) const fn exit_count(object: &Object) -> Result<Option<Shared>, Kernel32Case> {
+#[flux_rs::spec(fn(&Object) -> Option<Shared>)]
+pub(super) const fn exit_count(object: &Object) -> Option<Shared> {
     match *object {
-        Object::Event(signal) => Ok(Some(Shared::Event(signal))),
-        Object::Semaphore(signal) => Ok(Some(Shared::Semaphore(signal))),
-        Object::Mutex(key) => Ok(Some(Shared::Mutex(key))),
-        Object::Section(..) => Err(Kernel32Case::ExitWithMapping),
+        Object::Event(signal) => Some(Shared::Event(signal)),
+        Object::Semaphore(signal) => Some(Shared::Semaphore(signal)),
+        Object::Mutex(key) => Some(Shared::Mutex(key)),
+        Object::Section(key, _) => Some(Shared::Section(key)),
         Object::ConsoleInput
         | Object::ConsoleOutput(_)
         | Object::File(_)
@@ -341,7 +384,7 @@ pub(super) const fn exit_count(object: &Object) -> Result<Option<Shared>, Kernel
         | Object::ChildThread(_)
         | Object::Token(_)
         | Object::Socket(_)
-        | Object::Snapshot(_) => Ok(None),
+        | Object::Snapshot(_) => None,
     }
 }
 

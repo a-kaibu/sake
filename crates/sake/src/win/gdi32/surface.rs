@@ -169,12 +169,12 @@ impl Quad {
 
     /// # 契約
     /// - 後: 予約のバイトを除いた赤・緑・青
-    const fn rgb(self) -> Rgb {
+    pub(super) const fn rgb(self) -> Rgb {
         Rgb { red: self.red, green: self.green, blue: self.blue }
     }
 }
 
-/// 色。COLORREF の上の 8 ビットが 0 のもの (PALETTEINDEX・PALETTERGB ではない)。
+/// 色。ゲストの渡した COLORREF からは [`super::colorref::ColorRef::color`] だけで求める。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rgb {
     /// 赤。
@@ -186,24 +186,10 @@ pub struct Rgb {
 }
 
 impl Rgb {
-    /// COLORREF から。上の 8 ビットが 0 でなければ `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 上の 8 ビットが 0 でなければ `None` @test(depths_name_their_bits)
-    /// - 後: 下から赤・緑・青のバイトの色 @test(colors_round_trip)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u32) -> Option<Rgb>)]
-    pub fn from_colorref(value: u32) -> Option<Rgb> {
-        let [red, green, blue, flags] = value.to_le_bytes();
-        (flags == 0).then_some(Rgb { red, green, blue })
-    }
-
     /// COLORREF (0x00BBGGRR)。
     ///
     /// # 契約
-    /// - 後: 0x00BBGGRR (`from_colorref` の逆) @test(colors_round_trip)
+    /// - 後: 0x00BBGGRR @kani(gdi_colorref_kinds)
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -376,6 +362,15 @@ impl Region {
         self.0.extend(pieces);
     }
 
+    /// `area` を除く。
+    ///
+    /// # 契約
+    /// - 後: 前の点のうち `area` に含まれない点を、互いに重ならない矩形で持つ @test(regions_hold_exactly_their_points) @kani(gdi_region_remove)
+    /// - 変える: self
+    pub fn remove(&mut self, area: Area) {
+        self.0 = self.0.iter().flat_map(|part| part.subtract(area)).collect();
+    }
+
     /// `area` との重なり。
     ///
     /// # 契約
@@ -476,6 +471,9 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// 画素の無い並び (見えないか大きさが 0 のウィンドウ)。どの行の帯も無い。
+    pub const EMPTY: Layout = Layout { width: 0, height: 0, top_down: true, depth: Depth::Rgb32, stride: 0 };
+
     /// BITMAPINFOHEADER の幅と高さ (負なら上から下) から。幅が正でない、高さが 0、大きすぎる
     /// なら `None`。
     ///

@@ -26,6 +26,7 @@ use crate::win::kernel32::fullpath::{full_units, name_error};
 use crate::win::kernel32::look::Kind;
 use crate::win::kernel32::{Kernel32, notify};
 use crate::win::kernel32::stat::file_time;
+use crate::win::kernel32::mapping::follow_move;
 use crate::svc::attributes::{self, Attributes, Marks};
 
 pub(super) mod wide;
@@ -72,13 +73,27 @@ const SYSTEM_DIRS: [&[&str]; 3] = [&[WINDOWS, TEMP], &[WINDOWS, SYSTEM], &[WINDO
 /// - 失敗: 変えうる env — 途中まで作って止まる
 pub(in crate::win) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
     for parts in SYSTEM_DIRS {
-        let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
-        match env.host.change(&path, Change::CreateTree) {
-            Ok(()) | Err(StorageError::AlreadyExists) => {}
-            Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
-        }
+        present(env, parts)?;
     }
     Ok(())
+}
+
+/// C: の `parts` のディレクトリを、上のディレクトリも一緒に、無ければ記憶域に作る。
+///
+/// # 契約
+/// - 拒む: 既にある以外の記憶域の失敗なら `End`
+/// - 後: 記憶域にその名前のものがある (同じ名前のファイルがあればそのまま) @test(sake::guests windir::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 上のディレクトリだけを作って止まる
+///
+/// 篩型で絞らない: 部分の数はいくつでも (記憶域に渡すだけ)
+#[flux_rs::spec(fn(&mut Env, &[&str]) -> Result<(), End>)]
+pub(in crate::win) fn present(env: &mut Env<'_>, parts: &[&str]) -> Result<(), End> {
+    let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
+    match env.host.change(&path, Change::CreateTree) {
+        Ok(()) | Err(StorageError::AlreadyExists) => Ok(()),
+        Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
+    }
 }
 
 /// ディレクトリの属性。
@@ -288,8 +303,8 @@ pub(crate) fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str
 /// 名前 `name` の道筋を `change` で変える。
 ///
 /// # 契約
-/// - 拒む: `read_path` の拒むもの、名前の無い道筋 (根や `.`) を消すこと、現在のディレクトリを消すこと、FILE_SHARE_DELETE で開いているファイルを消すこと、`guest_error` の写さない記憶域の失敗なら `End`
-/// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION で FALSE。根を作るなら ERROR_ALREADY_EXISTS で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
+/// - 拒む: `read_path` の拒むもの、名前の無い道筋 (根や、根が今のディレクトリの `.`) のディレクトリを消すこと、現在のディレクトリを消すこと、FILE_SHARE_DELETE で開いているファイルを消すこと、`guest_error` の写さない記憶域の失敗なら `End`
+/// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION で FALSE。根を作るなら ERROR_ALREADY_EXISTS、ファイルとして消すなら ERROR_ACCESS_DENIED (guest/mmiowide.golden の delete.folder) で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、開いているファイルを確かめてから記憶域で変える
@@ -308,6 +323,9 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
         // 環境で分かれるので縦断試験の golden には載せない (docs/measured/kernel32.md)。根を消すのは測っていない。
         if matches!(change, Change::CreateDirectory) {
             return ctx.fail(WinError::ALREADY_EXISTS, FALSE);
+        }
+        if matches!(change, Change::RemoveFile) {
+            return ctx.fail(WinError::ACCESS_DENIED, FALSE);
         }
         return Err(unsupported(api, Kernel32Case::PathWithoutName));
     }
@@ -341,10 +359,12 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
                 Change::RemoveFile => {
                     core.files.removed(&folded, Entry::File, now);
                     notify::removed(core, env, &folded, Kind::File)?;
+                    follow_move(ctx, &folded, None);
                 }
                 Change::RemoveDirectory => {
                     core.files.removed(&folded, Entry::Directory, now);
                     notify::removed(core, env, &folded, Kind::Directory)?;
+                    follow_move(ctx, &folded, None);
                 }
             }
             Ok(Reply::Return(TRUE))

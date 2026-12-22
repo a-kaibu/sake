@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SpaceObserver};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
+use sake_isa::Addr64;
 
 use sake_guestmem::backing::Filled;
 use sake_guestmem::backing::Generation;
@@ -28,10 +29,12 @@ use self::through::wanted;
 mod strings;
 mod tlbs;
 mod pieces;
+mod wide;
 mod privatize;
 mod copied;
 use self::pieces::pieces_of;
 use self::tlbs::Tlbs;
+use self::wide::{narrow, wide};
 
 /// 実体の内容と、実体の頁ごとの書き込みの世代 (翻訳したコードの書き換えの検出に使う)。
 pub struct Backings {
@@ -305,7 +308,7 @@ impl Backings {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut R, BackingId, u64, &[u8]) -> bool)]
-    fn write<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, offset: u64, data: &[u8]) -> bool {
+    pub(crate) fn write<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, offset: u64, data: &[u8]) -> bool {
         let Some(at) = self.position(backing, offset, data.len()) else { return false };
         if !region.write(at, data) {
             return false;
@@ -580,9 +583,9 @@ impl<'a> Memory<'a> {
     /// - 後: 経路の障害をまだ覚えていなければ覚え、そのアドレスの「無い」の fault を返す
     /// - 変える: self.broken
     ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, MemoryBroken, u32, exec::Access) -> MemFault)]
-    fn fail(&mut self, broken: MemoryBroken, addr: u32, access: exec::Access) -> MemFault {
+    /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
+    #[flux_rs::spec(fn(&mut Self, MemoryBroken, Addr64, exec::Access) -> MemFault<Addr64>)]
+    fn fail(&mut self, broken: MemoryBroken, addr: Addr64, access: exec::Access) -> MemFault<Addr64> {
         self.broken.get_or_insert(broken);
         MemFault { addr, access, cause: Cause::NotPresent }
     }
@@ -590,21 +593,21 @@ impl<'a> Memory<'a> {
     /// `addr` から `len` バイトを、マッピングの境界ごとに区切ってたどる。
     ///
     /// # 契約
-    /// - 拒む: 32 ビットを越えるか、kome が見えない・許さないと答えれば、その理由を覚えて fault。kome の失敗か実体の内容が無ければ障害を覚えて fault
+    /// - 拒む: 64 ビットの空間の終わりをまたぐか、kome が見えない・許さないと答えれば、その理由を覚えて fault。kome の失敗か実体の内容が無ければ障害を覚えて fault
     /// - 後: マッピングの境ごとに区切って、範囲の全てを確かめるか読むか書いた
     /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.backings, self.broken, self.fault, self.guarded, self.region — 前の部分を読み書きした後で止まる (呼ぶ側は確かめだけを先に回す)
     ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, u32, usize, exec::Access, Transfer) -> Result<(), MemFault>)]
-    fn walk(&mut self, addr: u32, len: usize, access: exec::Access, mut transfer: Transfer<'_>) -> Result<(), MemFault> {
+    /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
+    #[flux_rs::spec(fn(&mut Self, Addr64, usize, exec::Access, Transfer) -> Result<(), MemFault<Addr64>>)]
+    fn walk(&mut self, addr: Addr64, len: usize, access: exec::Access, mut transfer: Transfer<'_>) -> Result<(), MemFault<Addr64>> {
         let wanted = wanted(access);
         let mut done = 0usize;
         while done < len {
             let rest = len.saturating_sub(done);
-            // 32 ビットを越えた先には何も無い。越えたアドレスは kome が「マッピングなし」と答える。
-            let at = u64::from(addr).saturating_add(len64(done));
-            let fault_addr = u32::try_from(at).unwrap_or(u32::MAX);
+            // プロセスの番地の幅を越えた先には何も無い。越えたアドレスは kome が「マッピングなし」と答える。
+            let at = addr.get().saturating_add(len64(done));
+            let fault_addr = Addr64::new(at);
             let Some(range) = kome::GuestRange::new(kome::GuestAddr::new(at), len64(rest)) else {
                 self.fault = Some(kome::MemFault::new(kome::GuestAddr::new(at), MemFaultKind::Unmapped));
                 return Err(MemFault { addr: fault_addr, access, cause: Cause::NotPresent });
@@ -661,7 +664,7 @@ impl<'a> Memory<'a> {
         if self.through_table(addr.get(), len, wanted, &mut Transfer::Probe) {
             return Ok(());
         }
-        self.walk(addr.get(), len, access, Transfer::Probe)
+        self.walk(wide(addr.get()), len, access, Transfer::Probe).map_err(narrow)
     }
 
     /// `addr` から `out` の長さだけ読む。
@@ -679,8 +682,8 @@ impl<'a> Memory<'a> {
         if self.through_table(addr.get(), out.len(), Access::Read, &mut Transfer::Load(&mut *out)) {
             return Ok(());
         }
-        self.walk(addr.get(), out.len(), exec::Access::Read, Transfer::Probe)?;
-        self.walk(addr.get(), out.len(), exec::Access::Read, Transfer::Load(out))?;
+        self.walk(wide(addr.get()), out.len(), exec::Access::Read, Transfer::Probe).map_err(narrow)?;
+        self.walk(wide(addr.get()), out.len(), exec::Access::Read, Transfer::Load(out)).map_err(narrow)?;
         self.remember(addr.get(), out.len(), false);
         Ok(())
     }
@@ -700,8 +703,8 @@ impl<'a> Memory<'a> {
         if self.through_table(addr.get(), data.len(), Access::Write, &mut Transfer::Store(data)) {
             return Ok(());
         }
-        self.walk(addr.get(), data.len(), exec::Access::Write, Transfer::Probe)?;
-        self.walk(addr.get(), data.len(), exec::Access::Write, Transfer::Store(data))?;
+        self.walk(wide(addr.get()), data.len(), exec::Access::Write, Transfer::Probe).map_err(narrow)?;
+        self.walk(wide(addr.get()), data.len(), exec::Access::Write, Transfer::Store(data)).map_err(narrow)?;
         self.remember(addr.get(), data.len(), true);
         Ok(())
     }
@@ -760,7 +763,7 @@ impl Bus for Memory<'_> {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        self.fetch_code(addr, out)
+        self.fetch_code(wide(addr), out).map_err(narrow)
     }
 
     /// # 契約

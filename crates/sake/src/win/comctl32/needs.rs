@@ -3,11 +3,44 @@
 
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::packed::Pixels;
 
 use super::Comctl32;
+
+/// user32 にウィンドウの標準のスクロールバーの範囲を置かせる (SetScrollInfo の処理。`api` は呼ばれた関数の名前)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::user32::scroll::set_scroll_info`] の拒むもの
+/// - 後: 範囲を置いて最後のエラーを決める列を始める答え @test(sake::guests flatsb::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 範囲を替えた後で列を始める途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::user32::scroll::set_scroll_info(&mut Ctx::new(win, env, at), api, args)
+}
+
+/// user32 にウィンドウの標準のスクロールバーの位置を尋ねる (GetScrollPos の処理。`api` は呼ばれた関数の名前)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::user32::scroll::scroll_pos`] の拒むもの
+/// - 後: 位置と最後のエラーを決めた答え @test(sake::guests qlieform::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, args: (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::user32::scroll::scroll_pos(&mut Ctx::new(win, env, at), api, args)
+}
 
 /// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る。
 ///
@@ -68,4 +101,20 @@ pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Re
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::gdi32::api::delete_object(&mut Ctx::new(win, env, at), (bitmap.0,)).map(|_| ())
+}
+
+/// マウスの離れを追跡する (user32 の [`crate::win::user32::input::track::track_mouse_event`])。
+///
+/// # 契約
+/// - 拒む: user32 の TrackMouseEvent の拒むもの
+/// - 後: user32 の TrackMouseEvent の答え @test(sake::guests trackcc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 追跡を替えた後で WM_MOUSELEAVE を積む途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32) -> Result<Reply, End>)]
+pub(super) fn track_mouse(ctx: &mut Ctx<'_, '_, Comctl32>, event: u32) -> Result<Reply, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::user32::input::track::track_mouse_event(&mut Ctx::new(win, env, at), (event,))
 }

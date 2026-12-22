@@ -23,6 +23,7 @@
 /// let _ = sake::win::error::WinError(998);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct WinError(u32);
 
 impl WinError {
@@ -45,17 +46,6 @@ impl WinError {
     /// - 後: 番号が `code`
     #[cfg(kani)]
     pub(crate) const fn any(code: u32) -> WinError {
-        WinError(code)
-    }
-
-    /// ゲストが最後のエラーとして渡した番号 (WSASetLastError)。
-    ///
-    /// # 契約
-    /// - 後: 番号が `code` @test(sake::guests sockopen::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストは u32 の全ての値を渡せる
-    #[flux_rs::sig(fn(u32) -> WinError)]
-    pub(in crate::win) const fn of_guest(code: u32) -> WinError {
         WinError(code)
     }
 
@@ -93,6 +83,12 @@ impl WinError {
     pub const BAD_LENGTH: WinError = WinError(24);
     /// ERROR_SHARING_VIOLATION
     pub const SHARING_VIOLATION: WinError = WinError(32);
+    /// ERROR_LOCK_VIOLATION (他が錠を掛けた範囲、guest/filelock.golden)
+    pub const LOCK_VIOLATION: WinError = WinError(33);
+    /// ERROR_NOT_LOCKED (掛けていない範囲の錠を外す、guest/filelock.golden)
+    pub const NOT_LOCKED: WinError = WinError(158);
+    /// ERROR_INVALID_LOCK_RANGE (64 ビットをあふれる範囲、guest/filelock.golden)
+    pub const INVALID_LOCK_RANGE: WinError = WinError(307);
     /// ERROR_FILE_EXISTS
     pub const FILE_EXISTS: WinError = WinError(80);
     /// ERROR_INVALID_PARAMETER
@@ -131,7 +127,17 @@ impl WinError {
     pub const BUFFER_OVERFLOW: WinError = WinError(111);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
-    /// ERROR_FILENAME_EXCED_RANGE (PathCanonicalizeW の長すぎるパス、guest/pathcanon.golden)
+    /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
+    pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
+    /// NTE_BAD_FLAGS (提供者を取る・解放する知らない旗、guest/cryptw.golden)
+    pub const BAD_FLAGS: WinError = WinError(0x8009_0009);
+    /// NTE_BAD_PROV_TYPE (範囲の外の提供者の種類、guest/cryptw.golden)
+    pub const BAD_PROV_TYPE: WinError = WinError(0x8009_0014);
+    /// NTE_PROV_TYPE_NOT_DEF (既定の提供者の無い種類、guest/cryptw.golden)
+    pub const PROV_TYPE_NOT_DEF: WinError = WinError(0x8009_0017);
+    /// NTE_KEYSET_NOT_DEF (機械に無い提供者の名前、guest/cryptw.golden)
+    pub const KEYSET_NOT_DEF: WinError = WinError(0x8009_0019);
+    /// ERROR_FILENAME_EXCED_RANGE (PathCanonicalize の収まらない道筋、guest/pathjoin.golden)
     pub const FILENAME_EXCED_RANGE: WinError = WinError(206);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
@@ -177,8 +183,26 @@ impl WinError {
             sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => WinError::NOACCESS,
         }
     }
+    /// ERROR_INVALID_USER_BUFFER (ファイルへ書く中身を読めない、guest/filelock.golden の nobuffer.free)
+    const INVALID_USER_BUFFER: WinError = WinError(1784);
+
+    /// ファイルへ書く中身を読めなかった WriteFile の最後のエラー: 見張りのページなら
+    /// [`WinError::GUARD_PAGE_VIOLATION`]、他は [`WinError::INVALID_USER_BUFFER`] (ファイルシステムが中身を写す途中で気付くので、
+    /// カーネルが受け取り先を確かめる [`WinError::of_buffer`] と違う)。
+    ///
+    /// # 契約
+    /// - 後: 見張りに触れたなら GUARD_PAGE_VIOLATION、他は INVALID_USER_BUFFER @test(sake::guests filelock::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of_written(fault: sake_cpu::exec::MemFault) -> WinError {
+        match fault.cause {
+            sake_cpu::exec::Cause::Guard => WinError::GUARD_PAGE_VIOLATION,
+            sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => WinError::INVALID_USER_BUFFER,
+        }
+    }
     /// ERROR_NOT_A_REPARSE_POINT
     pub const NOT_A_REPARSE_POINT: WinError = WinError(4390);
+    /// ERROR_INVALID_DATA
+    pub const INVALID_DATA: WinError = WinError(13);
     /// ERROR_FILE_INVALID (空のファイルの LoadCursorFromFileA、guest/curfile.golden の empty)
     pub const FILE_INVALID: WinError = WinError(1006);
     /// ERROR_INVALID_FLAGS
@@ -195,8 +219,12 @@ impl WinError {
     pub const MESSAGE_SYNC_ONLY: WinError = WinError(1159);
     /// ERROR_INVALID_MONITOR_HANDLE
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
+    /// ERROR_INVALID_THREAD_ID
+    pub const INVALID_THREAD_ID: WinError = WinError(1444);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
+    /// ERROR_NO_SCROLLBARS
+    pub const NO_SCROLLBARS: WinError = WinError(1447);
     /// ERROR_INVALID_MENU_HANDLE
     pub const INVALID_MENU_HANDLE: WinError = WinError(1401);
     /// ERROR_CHILD_WINDOW_MENU
@@ -211,6 +239,8 @@ impl WinError {
     pub const CANNOT_FIND_WND_CLASS: WinError = WinError(1407);
     /// ERROR_CLASS_ALREADY_EXISTS
     pub const CLASS_ALREADY_EXISTS: WinError = WinError(1410);
+    /// ERROR_INVALID_COMBOBOX_MESSAGE
+    pub const INVALID_COMBOBOX_MESSAGE: WinError = WinError(1422);
     /// ERROR_CLASS_DOES_NOT_EXIST
     pub const CLASS_DOES_NOT_EXIST: WinError = WinError(1411);
     /// ERROR_CLASS_HAS_WINDOWS
@@ -219,6 +249,12 @@ impl WinError {
     pub const CONTROL_ID_NOT_FOUND: WinError = WinError(1421);
     /// ERROR_INVALID_INDEX
     pub const INVALID_INDEX: WinError = WinError(1413);
+    /// ERROR_INVALID_TASK_NAME: 登録の無い仕事の名前。
+    pub const INVALID_TASK_NAME: WinError = WinError(1550);
+    /// ERROR_INVALID_TASK_INDEX: 渡していない仕事の組の番号。
+    pub const INVALID_TASK_INDEX: WinError = WinError(1551);
+    /// ERROR_THREAD_ALREADY_IN_TASK: スレッドが既に仕事に入っている。
+    pub const THREAD_ALREADY_IN_TASK: WinError = WinError(1552);
     /// ERROR_NO_SYSTEM_RESOURCES
     pub const NO_SYSTEM_RESOURCES: WinError = WinError(1450);
     /// ERROR_NO_TOKEN (SHGetSpecialFolderPathA が成功しても残す。guest/krkrpaths.golden)
@@ -231,7 +267,7 @@ impl WinError {
     pub const RESOURCE_TYPE_NOT_FOUND: WinError = WinError(1813);
     /// ERROR_RESOURCE_NAME_NOT_FOUND (その名前の資源が無い)。
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
-    /// WSAEFAULT (guest/sockend.golden の nodelay.set_null)
+    /// WSAEFAULT (guest/sockend.golden の nodelay.set_null、NULL の文字列の inet_addr。guest/netaddr.golden の null)。
     pub const WSA_FAULT: WinError = WinError(10014);
     /// WSAEINVAL (guest/sockopen.golden の unspecified)
     pub const WSA_INVALID: WinError = WinError(10022);

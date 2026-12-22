@@ -21,6 +21,16 @@
 - 成功の後の最後のエラーは、quartz.dll を初めて載せる呼び出しだけ、DLL を探した跡の 0x36B7 が残ることがある (実行のたびに違う)。他は 0。E_NOINTERFACE の後も 0。
 - 最後の Release は最後のエラーを 0 にする。照会と他の Release は変えない。
 
+## GUID の文字列と割り当て器の伸縮 (guidtext.golden、CI の windows-2025、2026-12-22、masu の移植)
+
+- StringFromGUID2 は大文字の `{8-4-4-4-12}` と終わりの 0 を書いて 39。入れ物の大きさは符号のある字の数で、39 より小さければ (38・1・0・負) 何も書かず 0
+- StringFromCLSID・StringFromIID は 78 バイトのブロック (IMalloc::GetSize が 0x4E)
+- IIDFromString は 38 字でなければ E_INVALIDARG (終わりの空白も)、38 字で `{` で始まらなければ CO_E_IIDSTRING (0x800401F4)、どちらも何も書かない。
+  他の書く分は CLSIDFromString と同じで、失敗の番号だけが違う。NULL は 0 の GUID と S_OK
+- ここまでのどれも最後のエラーを変えない (COM を初期化していなくても働く)
+- CoTaskMemRealloc と IMalloc::Realloc は同じ: ブロックを 0 バイトにすると解放して NULL (最後のエラーは変えない)、NULL の 0 バイトは大きさ 0 のブロック。
+  大きすぎれば NULL と ERROR_NOT_ENOUGH_MEMORY で、前のブロックは残る。CoTaskMemAlloc・IMalloc::Alloc も取れなければ NULL と ERROR_NOT_ENOUGH_MEMORY
+
 ## OLE の初期化 (oleinit.golden、808)
 
 - OleInitialize(NULL) は COM の初期化の回数を CoInitialize(NULL) と同じく足す: 初めては S_OK と最後のエラー 0、二度目は S_FALSE で
@@ -29,6 +39,41 @@
   初期化していないスレッドの呼び出しは最後のエラーを変えない
 - FindWindowExA(HWND_MESSAGE, ..) は他のプロセスのメッセージだけの窓 (OleMainThreadWndClass・CLIPBRDWNDCLASS) も見つけるので、
   OLE の窓の有る無しはゲストの出力に使えない (初期化の前から found)
+
+## PROPVARIANT の後始末 (guest/propclear.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+- PropVariantClear は型の持つブロック (VT_LPSTR・VT_LPWSTR・VT_CLSID は初めの語、VT_BLOB は二番目の語) を返し、予約の語も値も含む 16 バイトを全て 0 にして S_OK。17 バイト目からは変えない。
+- 何も持たない型 (VT_EMPTY・VT_NULL・数・VT_FILETIME) も、持つブロックが NULL の型も同じ。NULL の PROPVARIANT は S_OK。最後のエラーは変えない。
+- 知らない型 (0x3F・0xFFE) は 16 バイトを 0 にして STG_E_INVALIDPARAMETER (0x80030057)。最後のエラーは初めの一度だけ 0xCB になり、それが型によるのか最初の失敗だけなのかを分けていないので、sake は知らない型を止める。
+
+## PropVariantClear (guest/wasapidev.golden、808、2026-12-22、体験版 35b2)
+
+- VT_LPWSTR の文字列は CoTaskMemFree と同じく返し、16 バイトを全て 0 にして S_OK。最後のエラーは変えない。
+
+## WMI (wmi.golden・wmimods.golden、808、2026-12-22、体験版 35b2)
+
+- 場所を探す物 (CLSID_WbemLocator) は文脈 1 と 0x17 で作れ、作るごとに新しい。IWbemLocator と IUnknown は同じポインタ。
+- 初期化の後の最初の成功の最後のエラーは、作ったばかりの実行ファイルを初めて動かしたときだけ 0x36B7、二度目からは 0x7F。その後の成功は 0x36B7。
+  sake の機械ではどの実行ファイルも初めてなので 0x36B7。
+- ConnectServer は `\\.\root\cimv2` も `root\cimv2` も `ROOT\CIMV2` も S_OK で最後のエラー 0、つなぐごとに新しい接続。
+- CoSetProxyBlanket(接続, 10, 0, NULL, 3, 3, NULL, 0) は S_OK で、何度でも最後のエラーは ERROR_NO_TOKEN (0x3F0)。
+- 接続と列挙は代理で、IUnknown は別のポインタになる。インスタンス (IWbemClassObject) の IUnknown は同じポインタ。どれも WMI の他の
+  インターフェイスには E_NOINTERFACE と NULL。AddRef・Release・QueryInterface は最後のエラーを変えない。
+- CreateInstanceEnum は旗 0 でも 0x30 でも S_OK で最後のエラー 0。クラスと項目の名前は大文字と小文字を区別しない。
+- Next(-1, 1) はプロセスで最初のインスタンスのときだけ最後のエラーを 0x36B7 にし、二つ目からは変えない。終わりは WBEM_S_FALSE (1) と数 0 で、
+  インスタンスの出力先には書かない。
+- Get は 16 バイトの VARIANT を全て書く (VT_BSTR、残りの欄は 0)。最後のエラーは 0。
+- 読み込む DLL: 場所を探す物を作ると clbcatq・wbemcomn・wbemprox、つなぐと amsi・fastprox・wbemsvc。他の段では増えない。最後の CoUninitialize は
+  fastprox・wbemcomn・wbemprox・wbemsvc を降ろし、amsi と clbcatq は残す。
+- 接続は AMSI を用意し、登録されたマルウェア対策の提供者を読み込む。提供者は機械ごとに違う (測った機械では提供者とともに
+  advapi32・sechost・profapi・userenv・version が増えた)。sake の機械には登録されていない。
+- 項目の値は機械ごとに違うので測った値を書かない。sake の機械の値は crates/sake/src/win/ole32/wmi/machine.rs。
+
+## クラスを作った後の DLL (commods.golden、808、2026-12-22、体験版 a3fd)
+
+- DirectSound と DirectSound8 は dsound と、それと一緒に読み込まれる DLL を載せ、最後の CoUninitialize の後も残る。
+- FilterGraph は quartz と、それと一緒に読み込まれる DLL と、msctf を載せる。最後の CoUninitialize から戻った後に別のスレッドが quartz・
+  mfperfhelper・winmm・ws2_32・shlwapi・shcore・advapi32 を降ろすので、直後の集まりは見る時で変わる (golden には書かない)。
 
 ## スレッドの種類 (guest/winrtinit.golden、808)
 

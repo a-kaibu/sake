@@ -32,8 +32,10 @@ fn kind(op: &Op) -> &'static str {
         Op::Cmov { .. } => "Cmov",
         Op::Push { .. } => "Push",
         Op::Pop { .. } => "Pop",
-        Op::Pushad => "Pushad",
-        Op::Popad => "Popad",
+        Op::Pushad { narrow: false } => "Pushad",
+        Op::Pushad { narrow: true } => "Pusha",
+        Op::Popad { narrow: false } => "Popad",
+        Op::Popad { narrow: true } => "Popa",
         Op::Pushf { narrow: false } => "Pushfd",
         Op::Pushf { narrow: true } => "Pushfw",
         Op::Popf { narrow: false } => "Popfd",
@@ -62,7 +64,7 @@ fn kind(op: &Op) -> &'static str {
     }
 }
 
-const KINDS: usize = 43;
+const KINDS: usize = 45;
 
 #[test]
 fn the_generator_reaches_every_kind_of_instruction() {

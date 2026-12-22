@@ -9,11 +9,38 @@
 - lstrcmpiA の確かめ: "Symbol" と "ＭＳ ゴシック" は greater、"メイリオ"・"游ゴシック"・"ＳＹＭＢＯＬ" は less、"ア" と "ｱ" は greater、"Arial" と "Ａrial" は less。主の重みが同じ組 (後の 3 つ) は後の重み (幅・かなの種類) で決まり、それは測っていない。
 - sake は主の重みの列が違う組 (区切り 01 は主の重みのバイトより小さいので、短い方が他方の先頭なら短い方が先) だけを答え、主の重みが同じか、繰り返しの文字で切れた所までで決まらない組は止める。
 
+## CancelIo (guest/netmisc.golden、808、2026-12-22、体験版 35b2)
+
+ファイルなら待っている要求が無くても TRUE で、最後のエラーを
+変えない。NULL・INVALID_HANDLE_VALUE・ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。
+
+sake のファイルの読み書きは済むまで呼んだスレッドを待たせるので、CancelIo を呼んだスレッドが出して待っている要求は無い。
+
 ## CreateDirectoryA・W のセキュリティ記述子と根 (secdir.golden、2026-12-20)
 
 - SECURITY_ATTRIBUTES の nLength (0・4・12・100) と bInheritHandle は答えを変えない。lpSecurityDescriptor が NULL か全て 0 の記述子なら作る。
 - 途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND (3)、在る名前は ERROR_ALREADY_EXISTS (183)。
 - 根 (`C:`・`C:\`) を作る答えは環境で分かれる: 利用者の実機 808 (日本語版、昇格無し) は ERROR_ALREADY_EXISTS (183)、CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED (5)。sake はゲームを動かす 808 に合わせ、golden には載せない。
+
+## CreateFileA の FILE_FLAG_WRITE_THROUGH (writethru.golden、808 実機、2026-12-22、体験版 4025)
+
+- 旗の無い開き方と、作成・書き込み・書き直し・切り詰めの答えも残る中身も同じ (FILE_ATTRIBUTE_NORMAL と共でも旗だけでも)。
+
+## DLL を名前で読み込んだ直後の最後のエラー (guest/loadpairs.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+一緒に読み込まれる DLL の初期化が残す値で、先に読み込まれている DLL で変わる。もう読み込まれている DLL は変えない。
+
+- 変えない: advapi32・avrt・hid・kernel.appcore・psapi・usp10・version。0: d3d11・d3d9・dinput8・dsound・dxgi・mpr・msacm32・quartz・uxtheme・winmm。
+- combase と dinput は 2、comctl32 は 0x7E、gdi32・imm32・user32 は 0x36B7、oleaut32 は 0xCB。
+- shcore・shlwapi・winhttp・ws2_32 は 0 で、ucrtbase が先に読み込まれていれば変えない。ddraw は 0 で、dxgi が先なら変えない。
+  wtsapi32 は 2 で、combase が先なら変えない。
+- ole32 は 0x7E で、oleaut32 が先なら 0。msvfw32 は 0 で、winmm が先なら 0x7E。
+- shell32 は 0x7E で、advapi32 が先なら 0x36B7、advapi32 と user32 が先なら変えない。
+- gdiplus は 0x36B7 で、user32 が先なら 2、user32 と、combase・dinput・dinput8 のどれかが先なら変えない。
+- d3d8 と ksproxy.ax は 0。d3dx9_35 と d3dx9_43 は 0x36B7 で、user32 が先なら変えない。ksuser と msdmo は 2 で、combase が先なら変えない。
+  olepro32 は 0xCB で、oleaut32 が先なら 0、oleaut32 と ole32 が先なら変えない。その後に読み込む上の DLL の値は、七つと一緒に読み込まれる DLL から上の規則で
+  決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
+- d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ。dwrite はいつも 0x7A で、一緒に読み込まれるのは bcryptprimitives・msvcp_win・rpcrt4・ucrtbase (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
 
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 
@@ -38,6 +65,13 @@
 - 名前が増えたディレクトリ自身は、上のディレクトリから見て書いた時刻が変わる。減ったときは伝わらない。
 - 見張るディレクトリの名前を変えても見張り続ける。消すと、どのフィルタの通知も合図され、FindNextChangeNotification は ERROR_ACCESS_DENIED で FALSE。
 - 触れた時刻 (0x20) と作った時刻 (0x40) の変化は、同じ操作でも実行ごとに変わったので正解データに入れない。sake はこの二つとセキュリティのフィルタを受けない。
+
+## FindFirstFileExA・W と SetFileAttributesW と SleepEx (guest/findex.golden・sleepex.golden、808、2026-12-22、3 回同じ、体験版 35b2 の mono.dll)
+
+- FindFirstFileEx は FindFirstFile と同じ検索。返す面 0 と 1 を受け、2 は ERROR_INVALID_PARAMETER。探し方 1 (FindExSearchLimitToDirectories) と旗 2 (FIND_FIRST_EX_LARGE_FETCH) は答えを変えない (ファイルも返る)。
+- WIN32_FIND_DATA の名前と別名は 0 までを書き、欄の残りのバイトには触れない (A も W も)。
+- SetFileAttributesW は 0x2020 をそのまま残す。無いファイルは ERROR_FILE_NOT_FOUND。
+- SleepEx は待っている APC が無ければ、警告できる待ちもできない待ちも 0 を返し、最後のエラーを変えない。
 
 ## FindResourceW (guest/findresw.golden、808、2026-12-20)
 
@@ -190,6 +224,15 @@
   開いていれば (書き手でも) 上書きできる。FILE_ATTRIBUTE_TEMPORARY は元から先へ移り、在った先のものも残る。
 - 808 の Remote Control から guest を動かすのは auto mode が止めた (2026-12-21)。第二回・第三回は PR の windows ジョブ (windows-2025) の出力。
 
+## OutputDebugStringW (guest/dbgstrw.golden・dbgstrv.golden、808、2026-12-21、体験版 9e38)
+
+- デバッガの付いていないプロセスでは、普通の文字列・空の文字列・NULL・4 KiB より長い文字列のどれでも最後のエラーを変えずに戻り、FS:[0] の連なりのハンドラは例外を見ない。
+- 終わりの 0 まで読めない文字列は、呼び出し元の連なりのハンドラが 0xC0000005 (読み、読めないアドレス) を見る。
+- ベクタ化されたハンドラは例外を二つ見る (続けて起きる)。0x4001000A は旗 0・引数 4 つで、終わりの 0 を含む単位の数、渡した文字列の番地、ANSI にしたバイトの数 (終わりの 0 を含む。U+3055 U+3051 と改行は 4 単位で 6)、ANSI の番地。
+  0x40010006 は旗 0・引数 2 つで、ANSI のバイトの数と番地。NULL は長さ 1 の空の文字列で、番地は NULL でない。
+- 一つ目のハンドラから順に一つ目の例外、続けて二つ目の例外を見る (guest/dbgstrv.golden、CI の windows-2025、2026-12-22)。二つの例外の ANSI の番地は同じ。呼び出し元の FS:[0] の連なりのハンドラは呼ばれない。
+  ハンドラの中の最後のエラーは呼ぶ前のまま。続けると答えると続ける時のハンドラが呼ばれて関数が戻り、一つ目に答えれば二つ目は起きない。どの場合も最後のエラーは変わらない。
+
 ## PAGE_GUARD (guest/guard.golden、808、2026-12-21)
 
 - VirtualAlloc は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に PAGE_GUARD を付けて確定でき、MEM_RESERVE だけでも付く。確保の時の権限にも 0x100 が残り、最後のエラーは変えない
@@ -209,6 +252,14 @@
 
 - 頭は 8 バイト: 先頭の項目、深さ (16 ビット)、最後の 16 ビット。入れても取っても最後の 16 ビットは 0 のまま。
 - InterlockedPushEntrySList は前の先頭を、InterlockedPopEntrySList は取った項目を、InterlockedFlushSList は前の先頭を返す。取った項目の次の番地は残る。空なら NULL。最後のエラーは変えない。
+
+## SRW ロック・条件変数・一度だけの初期化 (guest/srwlock.golden・oncefatal.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- SRWLOCK の語は、空きが 0、排他が 1、共有が持つ数の 16 倍に 1 を足した値。排他を待つスレッドがある間、新しい共有は (TryAcquire も) 入れない。待つスレッドは並んだ順に入る。
+- ReleaseSRWLockExclusive は持ち方を確かめずに 1 を引く (空きは 0xFFFFFFFF、共有 1 つは 0x10)。例外は上がらない。ReleaseSRWLockShared は、空きなら STATUS_RESOURCE_NOT_OWNED (0xC0000264) の続けられない例外、排他の 1 なら 16 を引いて 0xFFFFFFF1。
+- SleepConditionVariableCS・SRW は、起こされれば TRUE で最後のエラーは 0、時間切れなら FALSE と ERROR_TIMEOUT。二度入ったクリティカルセクションは一度だけ抜ける。SRW の旗は 0 と 1 だけで、他は錠に触れずに ERROR_INVALID_PARAMETER。WakeConditionVariable は先に眠ったスレッドから起こす。
+- INIT_ONCE の語の下の 2 ビットは、0 が始めていない、1 が同期の途中、2 が終えた (残りが文脈)、3 が非同期の途中。InitOnceExecuteOnce の文脈の置き場が NULL なら、関数にも NULL が渡り、語の文脈は 0。関数が失敗すれば待っていたスレッドがやり直す。
+- InitOnceExecuteOnce が始められないか終えられないと、プロセスがその番号で終わる: 文脈の下の 2 ビットが立つと 0xC00000F1、語が非同期の途中だと 0xC00000F0、関数が語を途中でなくすと 0xC0000001。ベクタ化された例外のハンドラだけが、続けられない・引数一つ (スタックの中の、語の最後のバイトの番地) の記録を見る。SEH の連なりと処理されない例外のフィルタは呼ばれない。ハンドラが「続ける」を答えると、続ける時のハンドラの後で FALSE が返る。
 
 ## SetEndOfFile (guest/setend.golden、808、2026-12-20)
 
@@ -261,6 +312,11 @@
 - 答えは測った 20 の ASCII の組の全てで CompareStringA(LOCALE_USER_DEFAULT, 0) の答えから 2 を引いた値と同じ: 小文字は大文字より前 (a < A)、ハイフンとアポストロフィは後ろに回り (a-b > ab)、空白は前 (a b < ab)。
 - プロセスで最初の lstrcmpA だけが最後のエラーを 0 にする。NULL は空の列より前、両方 NULL は 0 で、どれも最後のエラーは ERROR_INVALID_PARAMETER。
 
+## lstrcmpW・lstrcmpiW・lstrlenW (guest/cmpw.golden、808 の日本語版 Windows、2026-12-21、体験版 9e38)
+
+- lstrcmpW・lstrcmpiW の順と答えと最後のエラーは、同じ文字の lstrcmpA・lstrcmpiA と全ての組で同じ。NULL の決まりと、プロセスで最初の比べる呼び出しが最後のエラーを 0 にすることも同じ。
+- lstrlenW は終わりの 0 がページの終わりを越えて読めなければ 0 を返す。NULL も 0。どちらも最後のエラーを変えない。
+
 ## lstrcpyW (guest/lstrw.golden、808、2026-12-21)
 
 - 2 バイトの単位で 0 の単位まで写して書き先を返す。最後のエラーは変えない。
@@ -273,6 +329,13 @@
 - 体験版と同じ import でコモンコントロール版 6 の manifest を付けても同じ出力だった (manifest は要求する特権が無いと昇格を求められる、エラー 740)。
 - Windows の更新で 808 の kernel32.dll の export は関数 0x686 個になった (exports.golden を取った時は 0x680)。
 
+## system32 の msdmo・ksuser・ksproxy.ax・olepro32 (guest/loaddmo.golden・guest/exportsdm.golden、808、2026-12-21、体験版 b502)
+
+- どれも名前だけの LoadLibraryA で読め、GetModuleFileNameA は `C:\Windows\SYSTEM32\` に渡した名前の綴りをつないだ道。拡張子を省いた名前は `.dll` を足して探すので `Ksproxy` は ERROR_MOD_NOT_FOUND (在るのは `.ax`)。
+- 最後のエラー: Msdmo を初めて (数が 0 から) 読むと 2、Ksproxy.ax は 0、Ksuser と olepro32 は変えない。読み込み済みなら変えない。
+- FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは scripts/ci/windows-2025/loaddmo.diff に置く。
+- 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。
+
 ## アドレスの全体を辿る VirtualQuery (guest/vwalk.golden、808、2026-12-21、3 回同じ、体験版 35b2 の mono.dll)
 
 - 0 から答えの長さだけ進むと、隙間なく 0x7FFF0000 に着き、そこで ERROR_INVALID_PARAMETER。空きの確保の先頭・確保の時の権限・種類は 0、権限は PAGE_NOACCESS。
@@ -280,6 +343,12 @@
 - 0x7FFE0000 の共有のページは、確保の先頭が自分の 1 ページだけの PAGE_READONLY の MEM_PRIVATE。
 - DLL の頭は PAGE_READONLY、関数は PAGE_EXECUTE_READ の MEM_IMAGE で、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
 - DYNAMIC_BASE の実行ファイルの再配置で書き換わるデータのページも、書くまで PAGE_WRITECOPY (再配置の無いページと同じ並び)。読んでも変わらず、書いたページだけが PAGE_READWRITE になる。
+
+## コンソールのコードページ (guest/concode.golden・guest/nocon.golden、808、2026-12-22、体験版 35b2)
+
+- 新しいコンソールの入力と出力のコードページは GetOEMCP と同じ (808 は ACP も OEM も 932)。親のコンソールを受け継ぐと、親が chcp した値になる (65001 のシェルから動かすと 65001) ので、golden は CREATE_NO_WINDOW の新しいコンソールで取る。
+- GUI のプログラムはコンソールが無く、GetConsoleCP・GetConsoleOutputCP は 0 と ERROR_INVALID_HANDLE。二度目も同じ。
+- 三つとも成功は最後のエラーを変えない。
 
 ## スレッドの停止とレジスタ (guest/suspend.golden、808、2026-12-22、3 回同じ、体験版 35b2 の mono.dll)
 
@@ -313,6 +382,13 @@
 - 疑似ハンドルの複製は本物のハンドル。受け取り先が NULL で DUPLICATE_CLOSE_SOURCE なら元を閉じるだけで TRUE。
 - プロセスのハンドルが無効なら ERROR_INVALID_HANDLE。
 
+## ヒープの詰め直し HeapCompact (guest/heapcompact.golden、808、2026-12-22)
+
+- 答えは一番長い空いた範囲か確定していない残りのバイト数で、0 にならない。最後のエラーは変えない。旗 (1・2・4・8・0x10・0x40000・
+  0x80000000) は答えを変えない。ブロックは動かない。
+- 値そのものはヒープの見出しと区画の並びで決まり、実行のたびに変わる。大きさを決めたヒープ (初め 0x1000、最大 0x10000) の作ったばかりの
+  答えは 0xF000。
+
 ## ファイルの時刻と番号 (guest/filetimes.golden・fileinfo.golden・attrex.golden、808)
 
 - 消すか移して空いた名前を 15 秒の中に作り直すと、作った時刻を引き継ぐ (番号は新しい)。ディレクトリも別に引き継ぐ。時刻を比べる計測を 15 秒の中に
@@ -343,6 +419,24 @@
   RemoveDirectoryA は 5。印のあるディレクトリの検索の `.` はそのディレクトリの属性。
 - FILE_ATTRIBUTE_ENCRYPTED (0x4000) で作ると CI の Windows では暗号化され 0x4020 になる。sake は暗号化を扱わない (CreateFileA の測っていない属性)。
 
+## ファイルの範囲の錠と FlushFileBuffers (filelock.golden、808 実機 (NTFS)、2026-12-22、体験版 4025)
+
+- LockFile・UnlockFile は成功しても最後のエラーを変えない。錠はハンドルごとで、掛けたハンドル自身が重ねて掛けても ERROR_LOCK_VIOLATION (33)。
+- 範囲がぶつかるのは、互いの始まりが相手の終わりより前のとき。長さ 0 の錠も掛かり、位置が相手の範囲の内側 (始まりと終わりを除く) にある
+  ときだけぶつかる。同じ位置の長さ 0 の錠は二つ掛かる。
+- 範囲は 64 ビットの終わりまで掛けられ、最後のバイトの位置があふれれば ERROR_INVALID_LOCK_RANGE (307)。ハンドルを先に確かめる。
+- UnlockFile は同じハンドルのちょうど同じ範囲だけを一つ外し、無ければ ERROR_NOT_LOCKED (158)。
+- 他のハンドルの ReadFile・WriteFile は、錠とぶつかれば 33 で、転送量は 0、位置は動かない。長さ 0 の読み書きは通る。ファイルの終わりより
+  後ろの錠も同じで、読む長さは終わりで切らずに比べる。
+- 触れないバッファ: ReadFile は錠より先に ERROR_NOACCESS (998)。WriteFile は錠が先で、錠が無ければ ERROR_INVALID_USER_BUFFER (1784)。
+- 読むだけ・書くだけのハンドルでも掛けられる。NULL・INVALID_HANDLE_VALUE・イベントは ERROR_INVALID_HANDLE。
+  読みも書きも求めないハンドル (アクセス 0) は ERROR_ACCESS_DENIED (あふれる範囲でも)。
+- SetEndOfFile と CREATE_ALWAYS の切り詰めは錠に拒まれず、錠は残る。ハンドルを閉じると錠は消える。
+- CopyFileA は、写す範囲 (元の長さまで) に元か先の錠があれば 33 で、写し先は残らない。在った写し先も消える。終わりより後ろの錠は関係ない。
+  写し先を開いたままなら、FILE_SHARE_DELETE の無い開き方では長さだけ元と同じになって残り、FILE_SHARE_DELETE なら名前が消える
+  (残った中身は測っていないので、sake はここで止める)。
+- FlushFileBuffers は書けるハンドルなら TRUE で最後のエラーを変えない。読むだけのハンドルは ERROR_ACCESS_DENIED、ファイルでないものは 6。
+
 ## プロセスの一覧の写し (guest/toolhelp.golden、808、2026-12-21、体験版 0b71)
 
 - CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS) は最後のエラーを変えない。プロセスの番号の引数は見ず、TH32CS_INHERIT を足しても答えは同じ。写しは作ったときのままで、後で作った (止めたままの) スレッドは新しい写しにだけ数える。
@@ -351,6 +445,17 @@
 - 終わりは FALSE と ERROR_NO_MORE_FILES (18)。dwSize が 296 より小さければ ERROR_BAD_LENGTH (24) で位置は進まない。大きければ成功。NULL・INVALID_HANDLE_VALUE・閉じた写し・イベントは ERROR_INVALID_HANDLE。
 - WaitForSingleObject は WAIT_FAILED と ERROR_ACCESS_DENIED。CloseHandle は TRUE、二度目は ERROR_INVALID_HANDLE。
 - 失敗した Process32Next の後の項目の中身は、実行ごとに変わる (スタックの残り) ので golden に入れていない。
+
+## ベクタ化された例外のハンドラ (guest/vectored.golden、CI の Windows (windows-2025)、2026-12-21)
+
+- AddVectoredExceptionHandler・AddVectoredContinueHandler は first が 0 なら末尾、他のどの値でも先頭へ足す。同じ関数も足した数だけ呼ぶ。
+  足す・外すはどれも最後のエラーを変えない。外した番号・NULL・もう一方の一覧の番号を外すのは FALSE。
+- 例外のハンドラは FS:[0] の連なりより先に呼び、呼ぶ間 FS:[0] は変わらない。-1 だけが続ける答えで、残りの例外のハンドラと連なりを飛ばす。
+  他の値 (-2・0x80000000・1・2 も) は次へ進む。続けられない例外でも -1 なら続く (0xC0000025 は上がらない)。
+- 続ける時のハンドラは、例外のハンドラ・連なりのハンドラ・未処理の例外の関数のどれが続けると答えても、続ける前に呼ぶ。-1 なら残りを呼ばない。
+  連なりのハンドラが RtlUnwind で抜け出せば呼ばない。書き換えた CONTEXT は続けた所に効く。
+- 呼ばれている間に自分や他を外せて、外したものは呼ばれない。後ろに足したものは同じ例外で呼ばれ、先頭に足したものは次の例外から呼ばれる。
+- ハンドラの中の例外は、入れ子の印も前の記録も無い新しい例外として先頭のハンドラから配る。
 
 ## メモリの量と CPU の並び (guest/machinfo.golden、808、2026-12-21、3 回同じ、体験版 35b2)
 
@@ -383,6 +488,13 @@
 - MEM_TOP_DOWN: 最も高い空き (前の上からの確保のすぐ下) に置く。MEM_COMMIT だけでも予約して確定する。放した後の同じ大きさの確保は同じ
   番地。番地を渡せば効かない。MEM_TOP_DOWN だけは 87。
 
+## 作成のフラグとスタックの大きさ CreateThread (guest/threadflags.golden・guest/threadstack.golden、808、2026-12-22、体験版 7766)
+
+- 作成のフラグは 32 ビットのどれを立ててもスレッドができ、最後のエラーを変えない。止まって始まるのは 4 を含むときだけ (体験版 7766 は _beginthreadex に 1 を渡す)。
+- スタックの予約と確定: STACK_SIZE_PARAM_IS_A_RESERVATION (0x10000) があれば引数は予約で、確定は実行ファイルのヘッダの SizeOfStackCommit。無ければ引数は確定で、予約はヘッダの SizeOfStackReserve。0 はどちらもヘッダの値。
+- 確定が予約に届けば (等しいときも)、予約は確定を 1 MiB の倍数へ切り上げたもの。届かなければ予約を 64 KiB の倍数へ切り上げたもの。だから 0x10000 を付けて小さい大きさを頼むと、ヘッダの予約が 0x180000 でも 1 MiB になる。
+- 切り上げた大きさが 0x7FFE0000 までは、場所が無ければ ERROR_NOT_ENOUGH_MEMORY、0x7FFF0000 は ERROR_INVALID_ADDRESS (0x1E7)、それより大きければ ERROR_INVALID_PARAMETER。
+
 ## 例外のハンドラが呼ばれたときのレジスタとスタック (guest/sehframe.golden、808 と CI の Windows、2026-12-21、体験版 9ecf)
 
 - ESP から戻り先と四つの引数 (記録・登録・CONTEXT・配送の登録) が並ぶ。EBP は入れ子の登録の 12 バイト上の枠を指し、[EBP] に保った EBP、[EBP+4] に戻り先、
@@ -402,6 +514,23 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 見え方への VirtualProtect: PAGE_READONLY・PAGE_WRITECOPY は成功、実行できない写像への PAGE_EXECUTE_READWRITE と書くまで共有のまだ写していないページへの PAGE_READWRITE は 87 で、受け取り先は 1。見え方の先頭の VirtualFree(MEM_RELEASE) と SEC_RESERVE の見え方の MEM_DECOMMIT は 87。
 - UnmapViewOfFile は見え方の途中のアドレスでも全てを外し、成功は最後のエラーを変えない。二度目・NULL・VirtualAlloc の領域は 487。写像のハンドルを閉じても見え方は残る。MapViewOfFileEx は空いた 64 KiB の境なら置き、使用中 (VirtualAlloc の予約の中も) は 487、揃っていなければ 1132。
 - SEC_RESERVE の見え方のページは MEM_RESERVE で、書くと例外。見え方の中の VirtualAlloc(MEM_COMMIT) はそのページを写像で確定し、確定した見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY で、PAGE_READWRITE は 87)、他の見え方はそれぞれの見え方の権限で見せる。確定済みのページは求めた権限になる。見え方を越える範囲と MEM_RESERVE は 487。
+
+### 名前の付いた写像を二つのプロセスで使う (guest/sharemap.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- 親が書いた値は子に、子が書いた値は親に見える。書くまで共有の見え方は、写す前は他のプロセスの書いた値を見せ、写した後は自分の値だけを見せる。
+- SEC_RESERVE の写像で一つのプロセスが確定したページは、他のプロセスの見え方でも MEM_COMMIT・PAGE_READWRITE になり、値も見える。確定したプロセスが終わっても確定したまま。
+- 写像は、どれかのプロセスにハンドルか見え方が残る間は生きる。ハンドルを閉じ忘れて終わったプロセスの分は終わりで消える: そのプロセスだけが持っていた写像は、終わった後の OpenFileMappingA で 2。
+- 名前は最後のハンドルで消える。見え方だけが残る写像は、値は読めても OpenFileMappingA は 2。
+- FILE_MAP_WRITE で開いたハンドルは読み書きの見え方だけを許し、読む見え方と書くまで共有の見え方は 5。FILE_MAP_READ | FILE_MAP_WRITE のハンドルは三つとも許す。
+
+### ファイルを裏にする、読むだけと書くまで共有の写像 (guest/filemapro.golden、CI の Windows (windows-2025)、2026-12-21)
+
+- 大きさ 0 はファイル全体。空のファイルの全体は 1006、ファイルより大きい大きさ (4 GiB 以上も) は 8。成功は最後のエラー 0。
+- 権利: 書くだけのハンドルは 5。読むハンドルの PAGE_READWRITE と、GENERIC_EXECUTE の無いハンドルの PAGE_EXECUTE_READ は 5。閉じたハンドルとイベントは 6。PAGE_NOACCESS は 87、PE でないファイルの SEC_IMAGE は 193、SEC_RESERVE と SEC_COMMIT は成功。
+- 見え方の範囲は切り上げない大きさで確かめる: 0x12345 バイトの写像の位置 0x10000 から 0x2345 は置け、0x2346 は 5。VirtualQuery の大きさはページへ切り上げる。PAGE_READONLY の写像への READ|EXECUTE は 5。
+- 最後のページの写像の大きさの後ろには、ファイルの続きが見える (ファイルの終わりの後ろは 0)。
+- WriteFile の内容は見え方に見える (書くまで共有の見え方の写したページには見えない)。終わりを越えて伸ばした書き込みも、最後のページの中なら見え、写像の大きさは変わらない。
+- 写像か見え方が残る間: 縮める SetEndOfFile・CREATE_ALWAYS・TRUNCATE_EXISTING・先への CopyFileA は 1224 で何も変えない。同じ長さと伸ばす SetEndOfFile・DeleteFileA・MoveFileA・MoveFileExA の置き換え・元からの CopyFileA は成功し、見え方の中身は残る。ファイルのハンドルを閉じた後は、共有を許さずに開くこともできる。
 
 ## 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、guest/profile.golden、808)
 
@@ -428,7 +557,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
 
 - EnumSystemLocalesEx(LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL): 913 の地域を列挙の順に、中立なら 0x11、特定なら 0x21 の
-  旗で呼ぶ。NULL の呼び戻しは ERROR_INVALID_PARAMETER。
+  旗で呼ぶ。LOCALE_ALTERNATE_SORTS は並べ方だけが違う 15 の地域を旗 4 で呼ぶ (guest/localealt.golden)。NULL の呼び戻しは ERROR_INVALID_PARAMETER。
 - GetLocaleInfoEx: 名前は大文字と小文字を区別しない。NULL と !x-sys-default-locale は利用者の既定。大きさ 0 は要る
   単位の数、足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、知らない種類は ERROR_INVALID_FLAGS。
 - GetLocaleInfoEx の中立の名前 "ja"・"en" (guest/localedef.golden の def.ja.*・def.en.*): ja-JP・en-US と違うのは六つの種類
@@ -494,6 +623,11 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - CreateWaitableTimerA (名前無し、手動も自動も) は止まって合図の無いタイマを作り、最後のエラーを 0 にする。
 - SetWaitableTimer は成功で最後のエラーを 0 にし、合図を解く (合図したタイマに 10 秒の期限を設定すると、0 ミリ秒の待ちは WAIT_TIMEOUT)。期限 0 (絶対の 1601 年) は過ぎた期限としてすぐ合図する。
 - CancelWaitableTimer は動いているタイマにも止まったタイマにも TRUE を返し、最後のエラーを変えない。合図した状態は解かない。
+- 周期 (waitcycle.golden、2026-12-22、808。下調べは 40 回の待ちの間隔): 期限に周期を足していった名目の期限ごとに、その以後の最初の時計の割り込みで合図が立つ。
+  既定の間隔 (15.625 ミリ秒) では、周期 1〜15 は割り込みごと、20 は 15.6・15.6・15.6・31.2 ミリ秒の繰り返しで平均 20 ミリ秒。
+  timeBeginPeriod(1) の間は、周期の通り。動いているタイマも、timeBeginPeriod と timeEndPeriod の後は新しい間隔に従う。
+- 自動のタイマに溜まる合図は一つ。何周期も遅れて待つと、一度だけすぐ解け、次は次の名目の期限まで待つ。
+- 負の周期は ERROR_INVALID_PARAMETER で FALSE。取り消しは、手動のタイマの立った合図を残す。
 - タイマでないハンドル (イベント)・NULL・閉じたハンドルへの SetWaitableTimer と CancelWaitableTimer は FALSE と ERROR_INVALID_HANDLE。
 - 自動のタイマは待ちが一つ成立すると合図を解く。手動のタイマは合図したまま。
 - WaitForSingleObjectEx は APC が無ければ警告可能でも WaitForSingleObject と同じ答え (NULL は WAIT_FAILED と ERROR_INVALID_HANDLE)。
@@ -510,6 +644,14 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## 画面の言語 (guest/uilang.ja-golden、808 日本語版、2026-12-20)
 
 - GetUserDefaultUILanguage・GetSystemDefaultUILanguage・GetSystemDefaultLangID は三つとも 0x0411 を返し、最後のエラーを変えない。英語版の CI の値は guest/uilang.golden (CI の Windows で取る)。
+
+## 空の名前・根を消す・探す順 (guest/mmiowide.golden・mmioname.golden・bestfit.golden、CI の Windows、2026-12-22)
+
+- GetFullPathNameA の空の名前は 0 と ERROR_INVALID_NAME (0x7B)。DeleteFileA の根と `.` は ERROR_ACCESS_DENIED (5)。
+- SearchPath の既定の並びは、実行ファイルの所、現在の所、system32、System、Windows、PATH。ドライブか区切りで始まる名前と、始めの部分が
+  `.` か `..` の名前は現在の所からだけ。中にディレクトリを含む名前は並びの全てで探す。
+- WideCharToMultiByte の既定の変換 (1252) は、表に無い文字の一部を似た文字のバイトにする (U+0100 は `A`)。似た文字の表は
+  guest/bestfit.golden で、他は `?`。
 
 ## 関数の入口の機械語 (guest/apistub.golden、808、2026-12-21、体験版 0b71)
 

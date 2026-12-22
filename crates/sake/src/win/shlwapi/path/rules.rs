@@ -10,19 +10,21 @@
 use crate::run::CodePage;
 use crate::win::kernel32::codepage::cp932;
 
+pub(super) mod join;
 mod root;
+pub(crate) use self::join::{append, canonicalize, combine};
 use self::root::{VOLUME_END, after_root, drive_at, plain_unc, prefixed_disk, prefixed_unc, prefixed_volume, question, root_drive_at, root_only, starts};
 
 /// `\`。
-const BACKSLASH: u16 = 0x5C;
+pub(super) const BACKSLASH: u16 = 0x5C;
 /// `/`。
 const SLASH: u16 = 0x2F;
 /// `:`。
-const COLON: u16 = 0x3A;
+pub(super) const COLON: u16 = 0x3A;
 /// `.`。
 const DOT: u16 = 0x2E;
 /// 空白。
-const SPACE: u16 = 0x20;
+pub(super) const SPACE: u16 = 0x20;
 /// `"`。
 const QUOTE: u16 = 0x22;
 /// `?`。
@@ -97,6 +99,17 @@ impl Buffer {
         units.extend_from_slice(text);
         units.push(NUL);
         Buffer { units }
+    }
+
+    /// まだ何も書いていないバッファ (出力の先の今の中身を問わない関数の出力)。
+    ///
+    /// # 契約
+    /// - 後: 中身は空 @test(sake::guests pathjoin::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 引数は無い
+    #[flux_rs::spec(fn() -> Self)]
+    pub(crate) const fn blank() -> Self {
+        Buffer { units: Vec::new() }
     }
 
     /// 今の中身 (書いた所まで)。

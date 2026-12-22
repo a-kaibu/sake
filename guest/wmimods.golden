@@ -1,0 +1,26 @@
+start=0x00000001
+  combase gdi32 gdi32full imm32 msvcp_win ole32 oleaut32 psapi rpcrt4 ucrtbase user32 win32u
+  unknown=0x00000000
+initialize=0x00000000
+initialize.modules=0x00000001
+  bcryptprimitives combase gdi32 gdi32full imm32 kernel.appcore msvcp_win msvcrt ole32 oleaut32 psapi rpcrt4 ucrtbase user32 uxtheme win32u
+  unknown=0x00000000
+locate=0x00000000
+locate.modules=0x00000001
+  bcryptprimitives clbcatq combase gdi32 gdi32full imm32 kernel.appcore msvcp_win msvcrt ole32 oleaut32 psapi rpcrt4 ucrtbase user32 uxtheme wbemcomn wbemprox win32u
+  unknown=0x00000000
+connect=0x00000000
+connect.modules=0x00000001
+  amsi bcryptprimitives clbcatq combase fastprox gdi32 gdi32full imm32 kernel.appcore msvcp_win msvcrt ole32 oleaut32 psapi rpcrt4 ucrtbase user32 uxtheme wbemcomn wbemprox wbemsvc win32u
+  unknown=0x00000000
+blanket=0x00000000
+instances=0x00000000
+next=0x00000000
+get=0x00000000
+get.modules=0x00000001
+  amsi bcryptprimitives clbcatq combase fastprox gdi32 gdi32full imm32 kernel.appcore msvcp_win msvcrt ole32 oleaut32 psapi rpcrt4 ucrtbase user32 uxtheme wbemcomn wbemprox wbemsvc win32u
+  unknown=0x00000000
+uninitialize.modules=0x00000001
+  amsi bcryptprimitives clbcatq combase gdi32 gdi32full imm32 kernel.appcore msvcp_win msvcrt ole32 oleaut32 psapi rpcrt4 ucrtbase user32 uxtheme win32u
+  unknown=0x00000000
+wmimods: end

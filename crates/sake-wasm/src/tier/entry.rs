@@ -29,10 +29,10 @@ impl Tier<'_> {
         }
         self.block.effects.iter().flat_map(|effect| effect.operands()).for_each(&mut mark);
         for step in &self.block.steps {
-            mark(step.after.eip);
-            mark(step.after.flags);
-            step.lazy.iter().flat_map(|lazy| lazy.values()).for_each(&mut mark);
-            for ((index, _), value) in REG_SLOTS.into_iter().zip(step.after.regs) {
+            mark(step.after().eip);
+            mark(step.after().flags);
+            step.lazy().iter().flat_map(|lazy| lazy.values()).for_each(&mut mark);
+            for ((index, _), value) in REG_SLOTS.into_iter().zip(step.after().regs) {
                 if !(self.kept(index) && self.entry_value(index, value)) {
                     mark(value);
                 }

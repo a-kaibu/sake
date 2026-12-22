@@ -1,0 +1,9 @@
+dsound.made=0x00000000
+dsound.created= advapi32.dll bcryptprimitives.dll cfgmgr32.dll clbcatq.dll combase.dll dsound.dll gdi32.dll gdi32full.dll imm32.dll kernel.appcore.dll msdmo.dll msvcp_win.dll msvcrt.dll ole32.dll oleaut32.dll powrprof.dll psapi.dll resampledmo.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll umpdc.dll user32.dll uxtheme.dll win32u.dll winmmbase.dll count 0x0000001f
+dsound.released= advapi32.dll bcryptprimitives.dll cfgmgr32.dll clbcatq.dll combase.dll dsound.dll gdi32.dll gdi32full.dll imm32.dll kernel.appcore.dll msdmo.dll msvcp_win.dll msvcrt.dll ole32.dll oleaut32.dll powrprof.dll psapi.dll resampledmo.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll umpdc.dll user32.dll uxtheme.dll win32u.dll winmmbase.dll count 0x0000001f
+dsound8.made=0x00000000
+dsound8.created= advapi32.dll bcryptprimitives.dll cfgmgr32.dll clbcatq.dll combase.dll dsound.dll gdi32.dll gdi32full.dll imm32.dll kernel.appcore.dll msdmo.dll msvcp_win.dll msvcrt.dll ole32.dll oleaut32.dll powrprof.dll psapi.dll resampledmo.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll umpdc.dll user32.dll uxtheme.dll win32u.dll winmmbase.dll count 0x0000001f
+dsound8.released= advapi32.dll bcryptprimitives.dll cfgmgr32.dll clbcatq.dll combase.dll dsound.dll gdi32.dll gdi32full.dll imm32.dll kernel.appcore.dll msdmo.dll msvcp_win.dll msvcrt.dll ole32.dll oleaut32.dll powrprof.dll psapi.dll resampledmo.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll umpdc.dll user32.dll uxtheme.dll win32u.dll winmmbase.dll count 0x0000001f
+graph.made=0x00000000
+graph.created= advapi32.dll bcrypt.dll bcryptprimitives.dll clbcatq.dll combase.dll gdi32.dll gdi32full.dll imm32.dll kernel.appcore.dll mfperfhelper.dll msctf.dll msvcp_win.dll msvcrt.dll ole32.dll oleaut32.dll psapi.dll quartz.dll rpcrt4.dll sechost.dll shcore.dll shlwapi.dll ucrtbase.dll user32.dll uxtheme.dll win32u.dll winmm.dll ws2_32.dll count 0x0000001f
+commods: end

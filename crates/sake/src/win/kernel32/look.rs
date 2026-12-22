@@ -1,9 +1,9 @@
 //! 名前の指すファイルかディレクトリを調べる関数 (kernel32 の `GetFileAttributesA`・`GetFileAttributesW` と、GetFileAttributesExW・
-//! shlwapi の PathFileExistsW の元)。名前の読み方と属性の決め方は [`super::folders`] が持つ。
+//! shlwapi の PathIsDirectory・PathFileExists の元)。名前の読み方と属性の決め方は [`super::folders`] が持つ。
 
 use crate::end::End;
 use crate::host::{Create, HostPath, OpenHow, StorageError};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -66,7 +66,7 @@ pub(in crate::win) struct Seen {
 ///
 /// # 契約
 /// - 拒む: [`spelled`] の拒むもの、`resolve` の扱わない道筋 (C: 以外のドライブの他)、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: 無いドライブは ERROR_PATH_NOT_FOUND。根は隠し・システム・ディレクトリ、ディレクトリは [`directory_bits`]、ファイルは [`file_bits`] の属性。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラー @test(sake::guests attrex::the_default_host_matches_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
+/// - 後: 無いドライブと、現在のディレクトリとつないで MAX_PATH を超える名前は ERROR_PATH_NOT_FOUND。根は隠し・システム・ディレクトリ、ディレクトリは [`directory_bits`]、ファイルは [`file_bits`] の属性。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラー @test(sake::guests attrex::the_default_host_matches_windows) @test(sake::guests attrlong::the_default_host_matches_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
@@ -81,6 +81,7 @@ pub(in crate::win) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
         Spelled::Name(Err(PathError::Guest(error))) => return Ok(Looked::Fail(error)),
         // この機械には C: しか無い (GetDriveTypeA も他のドライブを無いと答える)。
         Spelled::Name(Err(PathError::Unsupported(Kernel32Case::DriveOtherThanC))) => return Ok(Looked::Fail(WinError::PATH_NOT_FOUND)),
+        Spelled::Name(Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath))) => return Ok(Looked::Fail(WinError::PATH_NOT_FOUND)),
         Spelled::Name(Err(PathError::Unsupported(case))) => return Err(unsupported(api, case)),
         Spelled::Raise(reply) => return Ok(Looked::Raise(reply)),
     };
@@ -113,24 +114,6 @@ fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32
     match look(ctx, api, name, chars)? {
         Looked::There(seen) => Ok(Reply::Return(seen.attributes)),
         Looked::Fail(error) => ctx.fail(error, INVALID_FILE_ATTRIBUTES),
-        Looked::Raise(reply) => Ok(reply),
-    }
-}
-
-/// UTF-16 の名前 `name` のファイルかディレクトリが有るか (shlwapi の PathFileExistsW)。
-///
-/// # 契約
-/// - 拒む: [`look`] の拒むもの
-/// - 後: 有れば TRUE (最後のエラーは変えない)、無いか名前の誤りはそのエラーで FALSE @test(sake::guests attrex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Reply, End>)]
-pub(in crate::win) fn file_exists(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Reply, End> {
-    match look(ctx, api, name, Chars::Wide)? {
-        Looked::There(_) => Ok(Reply::Return(TRUE)),
-        Looked::Fail(error) => ctx.fail(error, FALSE),
         Looked::Raise(reply) => Ok(reply),
     }
 }

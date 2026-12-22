@@ -150,6 +150,7 @@ impl Windows {
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
         let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
         self.user32.local.metrics.saw(spec.first_use);
+        self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(self, env, &call)?;
         self.reply(env, thread, frame, reply)
     }
@@ -190,6 +191,27 @@ impl Windows {
         self.resume(env, thread, frame, low)
     }
 
+    /// 単精度の戻り値を ST(0) に積み、スレッドを実行待ちへ戻す。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
+    /// - 後: `bits` を FLD m32 と同じく ST(0) へ積み、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す (float を返す関数は EAX を約束しない)。隠していない x87 の例外が待っていれば、FLD と同じ例外を上げる @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests d2dmath::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 積んだ後でスレッドを続けられずに止まるか、例外を上げる途中で止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u32) -> Result<(), End>)]
+    pub(super) fn resume_single(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, bits: u32) -> Result<(), End> {
+        let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let loaded = sake_cpu::exec::load_single(cpu, bits);
+        let (eax, eip, mxcsr) = (cpu.reg(Reg::Eax), cpu.eip, cpu.sse.mxcsr());
+        match loaded {
+            Ok(()) => self.resume(env, thread, frame, eax),
+            Err(sake_cpu::exec::Exit::Trap(trap)) => self.raise(env, thread, crate::run::exception(eip, trap, mxcsr)?),
+            Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp) => Err(state("戻り値を積めない")),
+        }
+    }
+
     /// スレッド `thread` が RDTSC に当たった (CPU は命令の前の状態)。時刻の刻みの数を EDX:EAX に書いて次の命令へ進める。
     ///
     /// # 契約
@@ -208,7 +230,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: スレッドの状態が無い、待っていない、待ちの種類と結果が合わない、または続きを扱えなければ `End`
-    /// - 後: 待ちの種類ごとに結果を扱い (待機の値、mutex、クリティカルセクション、音、メッセージ、読み書きの結果と最後のエラー)、関数から戻す @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests critsec::the_default_host_matches_windows)
+    /// - 後: 待ちの種類ごとに結果を扱い (待機の値、眠りの 0、mutex、クリティカルセクション、音、メッセージ、読み書きの結果と最後のエラー)、関数から戻す @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests critsec::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 待ちを取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn wait_done(&mut self, env: &mut Env<'_>, thread: ThreadId, outcome: WaitOutcome) -> Result<(), End> {
@@ -217,6 +239,7 @@ impl Windows {
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         match pending {
             Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
+            Pending::Sleep => self.resume(env, thread, frame, 0),
             Pending::Mutex { key } => {
                 let at = api::At { thread, eip: frame.ret };
                 let value = super::kernel32::mutex::woken(&mut ctx::Ctx::new(self, env, at), thread, key, outcome)?;
@@ -229,6 +252,11 @@ impl Windows {
             }
             Pending::Section { .. } => {
                 let reply = super::kernel32::sync::woken(outcome)?;
+                self.reply(env, thread, frame, reply)
+            }
+            Pending::Park { address, mark } => {
+                let at = api::At { thread, eip: frame.ret };
+                let reply = super::kernel32::park::woken(&mut ctx::Ctx::new(self, env, at), thread, address, mark, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Loader { resume } => {
@@ -260,9 +288,20 @@ impl Windows {
                 let reply = user32::seq::returned(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, value, &[])?;
                 self.reply(env, thread, frame, reply)
             }
+            Pending::Text(text) => {
+                let value = user32::sent::answered(&mut self.user32, env, thread)?;
+                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
+                let reply = user32::wintext::other::answered(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), text, value)?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::MsgWait => {
                 let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
                 let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, outcome)?;
+                self.reply(env, thread, frame, reply)
+            }
+            Pending::Completion { graph, code, peeks } => {
+                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
+                let reply = super::quartz::music::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), (graph, code, peeks))?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Message { out, filter } => {
@@ -330,10 +369,12 @@ impl Windows {
             let at = api::At { thread, eip };
             let answer = match reader {
                 Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Section => super::kernel32::mapping::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
@@ -361,6 +402,10 @@ impl Windows {
                 None => return Err(state("記憶域が出していない失敗の番号")),
             },
         };
+        if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.kernel32.mappings.largest_on(open.path()).is_some()) {
+            // 写像には書く要求を出すときに同じ内容を書いた (kernel32::mapping::written)。
+            return Err(api::unsupported("WriteFile", crate::win::cases::Kernel32Case::MappedFileWriteFailed));
+        }
         let mut done = u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?;
         let mut error = failure;
         if let Direction::Read { buffer } = direction
@@ -418,18 +463,46 @@ impl Windows {
             }
         }
         if let Some((Pending::Whole { io, file, reader, answer }, _)) = entry.pending {
-            // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは互換層が開いたものなので閉じる。
+            // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは、互換層が開いたものなら閉じる。
             self.core.transfers.remove(&io);
-            match reader {
-                Whole::Profile => drop(self.kernel32.profile_reads.remove(&io)),
-                Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
-                Whole::CursorFile | Whole::Library => {}
-                Whole::Movie => self.winmm.movies.forget_read(io),
-                Whole::VersionInfo => drop(self.version.reads.remove(&io)),
-                Whole::Image => drop(self.kernel32.launches.remove(&io)),
-            }
+            // 写像の元のファイルはゲストのハンドルなので、要求だけを終えて閉じない。
+            let ours = match reader {
+                Whole::Profile => {
+                    self.kernel32.profile_reads.remove(&io);
+                    true
+                }
+                Whole::FontFile => {
+                    self.gdi32.font_reads.remove(&io);
+                    true
+                }
+                Whole::Section => {
+                    self.kernel32.section_reads.remove(&io);
+                    false
+                }
+                Whole::CursorFile | Whole::Library => true,
+                Whole::Movie => {
+                    self.winmm.movies.forget_read(io);
+                    true
+                }
+                Whole::Song => {
+                    self.quartz.forget_read(io);
+                    true
+                }
+                Whole::VersionInfo => {
+                    self.version.reads.remove(&io);
+                    true
+                }
+                Whole::Image => {
+                    self.kernel32.launches.remove(&io);
+                    true
+                }
+            };
             if answer.is_none() {
-                self.core.files.finish_reading(file, 0, env.host);
+                if ours {
+                    self.core.files.finish_reading(file, 0, env.host);
+                } else {
+                    self.core.files.end(file, 0, None, env.host);
+                }
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
@@ -439,9 +512,13 @@ impl Windows {
             super::kernel32::mutex::left_waiting(&mut self.kernel32, key)?;
         }
         super::kernel32::waitmany::forget(&mut self.kernel32, thread)?;
+        let parked = self.kernel32.parking.forget(thread);
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
+        if super::user32::clipboard::thread_quits(&mut self.user32, thread) && alive {
+            return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));
+        }
         self.kernel32.loader.forget(thread);
         if matches!(entry.pending, Some((Pending::Loader { .. }, _))) {
             self.loader_waited()?;
@@ -454,6 +531,7 @@ impl Windows {
             if let Some(queue) = queue {
                 env.kernel.release_object(self.core.process, queue.wake)?;
             }
+            super::ws2_32::address::thread_exited(&mut self.ws2_32, &mut self.kernel32, thread);
             self.release(env, entry.stack)?;
             self.release_system_page(env, entry.teb)?;
             if let Some((block, _)) = entry.tls {
@@ -463,6 +541,9 @@ impl Windows {
                 self.release_system_page(env, expansion)?;
             }
             env.kernel.release_object(self.core.process, entry.io_done)?;
+            if let Some(signal) = parked {
+                env.kernel.release_object(self.core.process, signal)?;
+            }
         }
         let code = u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?;
         let last = self.core.records.finish(entry.id, code).or(Err(state("スレッドの記録が無い")))?;
@@ -500,6 +581,7 @@ impl Windows {
             }
         }
         self.winmm.movies.release(env);
+        self.winmm.audio.close(env);
         for (handle, wave) in &mut self.winmm.waves {
             if !wave.closed {
                 wave.closed = true;
@@ -518,15 +600,16 @@ impl Windows {
     pub fn process_exited(&mut self, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
         self.quiet_ended(env)?;
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
-        self.close_shared_at_exit()?;
+        self.close_shared_at_exit(env)?;
         self.core.handles.clear();
         self.release_host(env);
         self.core.records.clear();
         self.kernel32.allocations.clear();
-        // ファイルのフォントの登録と版の情報の問い合わせの表はシステム全体なので、このプロセスの要求の分だけを外す。
+        // ファイルのフォントの登録と版の情報の問い合わせと、読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
         for io in self.core.transfers.keys() {
             self.gdi32.font_reads.remove(io);
             self.version.reads.remove(io);
+            self.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();
         self.kernel32.profile_reads.clear();

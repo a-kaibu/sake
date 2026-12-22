@@ -1,7 +1,7 @@
 //! ウィンドウの面の画素と、それを書く唯一の道。
 //!
 //! 子のウィンドウは自分の面を持たず、いちばん上の親の面に描く ([`super::shared`])。面の欄はこのファイルの外から見えないので、GDI も
-//! DirectDraw も動画も [`User::draw`] を通り、子の面だけに書いて画面に出ないことは起こらない。
+//! DirectDraw も動画も [`User::draw`] か [`User::cover`] を通り、子の面だけに書いて画面に出ないことは起こらない。
 
 use std::borrow::Cow;
 
@@ -12,23 +12,36 @@ use super::{Hwnd, User};
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Canvas(Vec<u8>);
 
+impl Canvas {
+    /// クライアントの大きさが `before` から `after` に変わった面を、描いてある所を左上をそろえて残して作り直す。
+    ///
+    /// # 契約
+    /// - 後: まだ描いていなければ空のまま。他は画素を後の行の幅へ並べ直す ([`super::grow::relaid`]) @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(a_resized_form_keeps_its_pixels)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&mut Self, (u32, u32), (u32, u32)))]
+    pub(super) fn reflow(&mut self, before: (u32, u32), after: (u32, u32)) {
+        if !self.0.is_empty() {
+            self.0 = super::grow::relaid(&self.0, crate::guest::host_len(before.0), crate::guest::host_len(after.0), crate::guest::host_len(after.1));
+        }
+    }
+}
+
 /// 前にホストへ見せてから面へ描いたか (画素と分けて、ウィンドウの状態の隙間に収める)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Drawn(bool);
 
-impl Canvas {
-    /// クライアントが前の大きさ `before` から今の大きさ `now` へ広がったことを画素の並びへ写す。
+impl Drawn {
+    /// 前にホストへ見せてから描いたか。
     ///
     /// # 契約
-    /// - 後: まだ描いていなければ空のまま。他は画素を今の行の幅へ並べ直す ([`super::grow::relaid`]) @test(sake::guests fullwin::the_default_host_matches_windows)
-    /// - 変える: self
+    /// - 後: 描いて、まだ見せていなければ真 @test(a_child_draws_on_the_surface_the_host_sees)
     ///
-    /// 篩型で絞らない: 大きさはどの値でも (足りない所を 0 にする)
-    #[flux_rs::spec(fn(&mut Self, (u32, u32), (u32, u32)))]
-    pub(super) fn widen(&mut self, before: (u32, u32), now: (u32, u32)) {
-        if !self.0.is_empty() {
-            self.0 = super::grow::relaid(&self.0, crate::guest::host_len(before.0), crate::guest::host_len(now.0), crate::guest::host_len(now.1));
-        }
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(Self) -> bool)]
+    pub(super) const fn unshown(self) -> bool {
+        self.0
     }
 }
 
@@ -86,6 +99,40 @@ impl User {
         Some(drawn)
     }
 
+    /// ウィンドウ `hwnd` のクライアントの全ての画素を、面の行ごとに `draw` に直に書かせ、描いた印を付ける。前の画素を読まない絵
+    /// (動画の一枚) のためで、子の写しを作って戻す [`User::draw`] より速い。
+    ///
+    /// # 契約
+    /// - 拒む: ウィンドウか先祖が無ければ `None`
+    /// - 後: 面の中に見えるクライアントの行ごとに、上から順に、クライアントの中の行・初めの列と、その画素の並びで `draw` を呼び、描いた印を付けた @test(sake::guests mcivideo::the_default_host_matches_windows) @test(a_child_draws_on_the_surface_the_host_sees)
+    /// - 変える: self.windows
+    /// - 順序: 書いてから描いた印を付ける
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn<F>(&mut Self, Hwnd, F) -> Option<()>)]
+    pub(in crate::win) fn cover<F: FnMut(usize, usize, &mut [u8])>(&mut self, hwnd: Hwnd, draw: F) -> Option<()> {
+        let shared = self.shared(hwnd);
+        let root = self.root(hwnd)?;
+        let window = self.windows.get_mut(&root)?;
+        shared.unwrap_or_else(|| Shared::whole(root, window.client.size())).rows(&mut window.canvas.0, draw);
+        window.drawn = Drawn(true);
+        Some(())
+    }
+
+    /// ウィンドウ `hwnd` の面に描いた画素があれば、場所か大きさが変わったので同じ画素をもう一度見せる印を付ける。
+    ///
+    /// # 契約
+    /// - 後: 面が空でなければ描いた印が付く。空の面とウィンドウの無い番号では何も変えない @test(sake::guests formmove::the_default_host_matches_windows) @test(a_moved_form_is_shown_again)
+    /// - 変える: self.windows
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, Hwnd))]
+    pub(super) fn redraw_same(&mut self, hwnd: Hwnd) {
+        if let Some(window) = self.windows.get_mut(&hwnd) && !window.canvas.0.is_empty() {
+            window.drawn = Drawn(true);
+        }
+    }
+
     /// いちばん上の親 `root` の面を前に見せてから描いていれば、その画素を渡して描いた印を消す。
     ///
     /// # 契約
@@ -101,3 +148,6 @@ impl User {
         drawn.then(|| window.canvas.0.clone())
     }
 }
+
+#[cfg(test)]
+mod tests;

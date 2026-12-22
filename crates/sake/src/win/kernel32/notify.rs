@@ -203,6 +203,18 @@ pub(in crate::win) fn written(core: &mut Core, env: &mut Env<'_>, written: Optio
     }
 }
 
+/// 伝わる変化を測っていない変更を、見張る通知が一つでもあれば拒む。
+///
+/// # 契約
+/// - 拒む: 開いている通知があれば `case` の `Unsupported`
+/// - 後: 通知が一つも無い (伝える相手がいない) @test(sake::guests filelock::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前と場合はどの値でも (返すだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, Kernel32Case) -> Result<(), End>)]
+pub(in crate::win) fn refuse_watched(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, case: Kernel32Case) -> Result<(), End> {
+    if ctx.core().watches.is_empty() { Ok(()) } else { Err(unsupported(api, case)) }
+}
+
 /// 変化を伝えるために、変える前の `path` のファイルの長さを調べる (通知が一つも無ければ調べない)。
 ///
 /// # 契約

@@ -5,9 +5,10 @@
 //! Windows のエラーへ写す表は関数ごとに違う。規則は全て Windows 実機で測った (guest/movecopy.golden)。
 
 use crate::end::End;
-use crate::host::{FoldedPath, HostPath, Relocate, Relocation, StorageError};
+use crate::host::{Change, FoldedPath, HostPath, Relocate, Relocation, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
-use crate::svc::files::Share;
+use crate::svc::files::{Share, Span};
+use crate::svc::stamps::Entry;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
@@ -16,6 +17,7 @@ use crate::win::error::WinError;
 use crate::win::kernel32::{Kernel32, notify};
 use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::look::{Kind, kind_of, length_of};
+use crate::win::kernel32::mapping::{USER_MAPPED_FILE, follow_move, held, held_below};
 use crate::win::kernel32::path::Ending;
 use crate::win::kernel32::stat::file_time;
 
@@ -175,7 +177,7 @@ fn move_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, flags): (u32, u32,
 /// 道筋 `pair.from` のファイルかディレクトリを `pair.to` へ移す (`replace` なら先に在るファイルを置き換える)。
 ///
 /// # 契約
-/// - 拒む: 置き換える先をゲストが閉じて要求の終端を待つこと、`move_error` の写さない記憶域の失敗は `Unsupported` か `End`
+/// - 拒む: 中のファイルの写像が残るディレクトリを移すこと、置き換える先をゲストが閉じて要求の終端を待つこと、`move_error` の写さない記憶域の失敗は `Unsupported` か `End`
 /// - 後: FILE_SHARE_DELETE の無いハンドルで元を開いていれば ERROR_SHARING_VIOLATION、ディレクトリの中のファイルか置き換える先を開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED、ディレクトリを自分の下へ移すなら ERROR_INVALID_PARAMETER、読み取り専用のファイルを置き換えるなら ERROR_ACCESS_DENIED で FALSE。他は記憶域で移し、開いているファイルの道筋と属性を付け替え、移したファイルに ARCHIVE を足して TRUE (最後のエラーは変えない)。記憶域の失敗は `move_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -190,6 +192,9 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
     // 中のファイルを開いていれば、FILE_SHARE_DELETE でも移さない (move.dir_open_inside・move.dir_open_inside_shared_delete)。
     if files.held_below(folded_from) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    if held_below(ctx, folded_from) {
+        return Err(unsupported(api, Kernel32Case::MoveAroundMapping));
     }
     if into_itself(folded_from, folded_to) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
@@ -215,7 +220,9 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
             let files = &mut ctx.parts().1.files;
             if folded_from != folded_to {
                 files.renamed(folded_from, folded_to, over, now);
+                follow_move(ctx, folded_from, Some(folded_to));
             }
+            let files = &mut ctx.parts().1.files;
             // 移したファイルは ARCHIVE を持つ (attr.readonly.move.to)。ディレクトリの印は変えない (rodir.rename.to)。
             let mut archived = false;
             if let Some(Marks::File(marks)) = files.marks(folded_to) {
@@ -254,7 +261,7 @@ const TARGET_SHARE: Share = Share { read: true, write: true, delete: false };
 ///
 /// # 契約
 /// - 拒む: `copy_error` の写さない記憶域の失敗は `Unsupported` か `End`
-/// - 後: 同じファイルへは、`fail` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION で FALSE。元か先を開いたハンドルの共有と衝突すれば ERROR_SHARING_VIOLATION、`fail` でなく先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で FALSE。他は記憶域で写し、先を開いているファイルの長さを写した長さにし、先の印を `copied`、先の書いた時刻を元の書いた時刻にし、最後のエラーを 0 にして TRUE。記憶域の失敗は `copy_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
+/// - 後: 同じファイルへは、`fail` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION で FALSE。元か先を開いたハンドルの共有と衝突すれば ERROR_SHARING_VIOLATION、`fail` でなく先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED、写像の残るファイルなら ERROR_USER_MAPPED_FILE で FALSE。写した範囲に元か先の錠があれば `copy_locked` の答え。他は記憶域で写し、先を開いているファイルの長さを写した長さにし、先の印を `copied`、先の書いた時刻を元の書いた時刻にし、最後のエラーを 0 にして TRUE。記憶域の失敗は `copy_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 元、先の開いているファイルを確かめてから記憶域で写す
@@ -274,9 +281,18 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     let over = !fail && length_of(ctx, to).is_ok();
+    // 写像の残るファイルへは写さない (guest/filemapro.golden の copy_over)。
+    if !fail && held(ctx, folded_to).is_some() {
+        return ctx.fail(USER_MAPPED_FILE, FALSE);
+    }
     let before = notify::length_before(ctx, to)?;
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Copy, replace: !fail }) {
         Ok(len) => {
+            let whole = Span::within(0, len);
+            let files = &ctx.core().files;
+            if files.locked(folded_from, whole) || files.locked(folded_to, whole) {
+                return copy_locked(ctx, pair, over);
+            }
             let now = file_time(ctx);
             let files = &mut ctx.parts().1.files;
             files.replaced(folded_to, len);
@@ -292,6 +308,28 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
             None => Err(End::Host(error)),
         },
     }
+}
+
+/// 写す範囲に錠があった CopyFileA の終わり: 途中まで作った (`over` なら在ったものに書いた) 写し先 `pair.to` を消して断る (在った写し先も残らない、guest/filelock.golden の copy.first・copy.over)。
+///
+/// # 契約
+/// - 拒む: 写し先を開いたままか、変化の通知があれば `Unsupported`、写し先を消せなければ `End`
+/// - 後: 写し先を消して印を忘れ、写してから消した時刻を覚え、ERROR_LOCK_VIOLATION で FALSE @test(sake::guests filelock::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写し先を消した後で最後のエラーを書く途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Pair, bool) -> Result<Reply, End>)]
+fn copy_locked(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, over: bool) -> Result<Reply, End> {
+    let Pair { from: _, to, folded_from, folded_to } = pair;
+    if ctx.core().files.in_table(folded_to) {
+        return Err(unsupported("CopyFileA", Kernel32Case::CopyLockedOntoOpen));
+    }
+    notify::refuse_watched(ctx, "CopyFileA", Kernel32Case::CopyLockedWatched)?;
+    ctx.env().host.change(to, Change::RemoveFile).map_err(End::Host)?;
+    let now = file_time(ctx);
+    let files = &mut ctx.parts().1.files;
+    files.stamps().wrote_copy(folded_from, folded_to, over, now);
+    files.removed(folded_to, Entry::File, now);
+    ctx.fail(WinError::LOCK_VIOLATION, FALSE)
 }
 
 /// 覚えている印 `marks` がファイルの印で、立つ所 `bits` のどれかを持つか (置き換えと写しを拒む印)。

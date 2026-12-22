@@ -4,7 +4,7 @@
 //! 配列は米国の配列 (kbdus、HKL 0x04090409、名前 "00000409") の一つだけで、全てのスレッドが使う。
 //! 文字は [`crate::win::user32::input::keys::us_char`]、走査コードは [`crate::win::user32::layout`] (guest/keyboard.golden)。
 
-use crate::win::cases::User32Case;
+use crate::win::cases::{InputCase, User32Case};
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -21,7 +21,7 @@ use crate::win::Reply;
 pub static APIS: [Api; 9] = [
     api!(User32, "GetKeyboardLayout", get_keyboard_layout, crate::win::api::FirstUse::SIZED),
     api!(User32, "GetKeyboardLayoutNameA", get_keyboard_layout_name_a),
-    api!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a),
+    api!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a, loads Unmeasured),
     api!(User32, "GetKeyboardState", get_keyboard_state),
     api!(User32, "SetKeyboardState", set_keyboard_state),
     api!(User32, "MapVirtualKeyExA", map_virtual_key_ex_a),
@@ -32,6 +32,17 @@ pub static APIS: [Api; 9] = [
 
 /// 米国の配列の HKL。
 const HKL_US: u32 = 0x0409_0409;
+
+/// 入力の言語 (配列の下の語)。クリップボードの CF_LOCALE に入る。
+///
+/// # 契約
+/// - 後: 米国の英語 0x0409 @test(sake::guests clipboard2::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値は一つだけ
+#[flux_rs::spec(fn() -> u32)]
+pub(in crate::win::user32) const fn language() -> u32 {
+    HKL_US & 0xFFFF
+}
 /// 米国の配列の名前 (0 で終わる)。
 const NAME_US: &[u8; 9] = b"00000409\0";
 /// LoadKeyboardLayoutA の扱う印 (KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL)。
@@ -188,7 +199,7 @@ fn map_virtual_key_ex_a(_: &mut Ctx<'_, '_, User>, (code, kind, hkl): (u32, u32,
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32, u32) -> Result<Option<u8>, End>)]
 fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32, state: u32) -> Result<Option<u8>, End> {
-    let vk = u8::try_from(vk).map_err(|_| unsupported(api, User32Case::VirtualKeyAbove255))?;
+    let vk = u8::try_from(vk).map_err(|_| unsupported(api, InputCase::VirtualKeyAbove255))?;
     let mut bytes = [0u8; 256];
     abi::read_into(ctx.core().process, ctx.env(), Va::new(state), &mut bytes).or_fault()?.map_err(|_| unsupported(api, User32Case::UnreadableKeyState))?;
     if scan & KEY_UP != 0 {

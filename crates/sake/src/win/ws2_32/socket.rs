@@ -159,6 +159,7 @@ fn socket(ctx: &mut Ctx<'_, '_, Ws2_32>, (family, kind, protocol): (u32, u32, u3
     let sockets = &mut ctx.dll_mut().sockets;
     sockets.next = next;
     sockets.entries.insert(key, Socket { handle, kind, nonblocking: false });
+    ctx.parts().1.deeds.mark(crate::win::companions::Deed::Socket);
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(handle.0))
 }

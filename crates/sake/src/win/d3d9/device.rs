@@ -9,6 +9,8 @@ use super::adapter::{DISPLAY_MODE, device_caps};
 use super::bits::{DepthFormat, X8R8G8B8};
 use super::image::{Image, POOL_DEFAULT, Pixels, Shape, get_words, put_words};
 use super::object::{Kind, Surface, new_object, retain};
+use super::state::State;
+use super::rendertarget::Viewport;
 use super::{D3D_OK, D3d9, NOTFOUND};
 use crate::end::End;
 use crate::guest::host_len;
@@ -16,21 +18,20 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::IDENTITY;
 use crate::win::error::WinError;
 use crate::win::state;
 
 /// D3DUSAGE_RENDERTARGET。
-const USAGE_RENDERTARGET: u32 = 1;
+pub(super) const USAGE_RENDERTARGET: u32 = 1;
 /// D3DUSAGE_DEPTHSTENCIL。
 const USAGE_DEPTHSTENCIL: u32 = 2;
 /// D3DCREATE_FPU_PRESERVE。
 const FPU_PRESERVE: u32 = 2;
 /// 一度に描ける先の数 (D3DCAPS9 の NumSimultaneousRTs)。
-const TARGETS: u32 = 4;
+pub(super) const TARGETS: u32 = 4;
 /// 1.0 のビット。
-const ONE: u32 = 0x3F80_0000;
-/// 単位行列。
-const IDENTITY: [u32; 16] = [ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE];
+pub(super) const ONE: u32 = 0x3F80_0000;
 
 /// IDirect3DDevice9 の状態。
 #[derive(Debug)]
@@ -39,14 +40,20 @@ pub(super) struct Device {
     pub(super) factory: u32,
     /// D3DDEVICE_CREATION_PARAMETERS (アダプター、装置の種類、窓、振る舞いの旗)。
     creation: [u32; 4],
+    /// 表へ出す先の窓。
+    window: u32,
     /// 裏の面のオブジェクト。
     backs: Vec<u32>,
     /// 自動の深度の面のオブジェクト。
     pub(super) depth: Option<u32>,
     /// 描く先の面のオブジェクト。
     pub(super) target: u32,
+    /// 描く先の中の、描くことと塗ることを収める範囲。
+    pub(super) viewport: Viewport,
     /// 据えた変換の行列 (番号から)。
     transforms: BTreeMap<u32, [u32; 16]>,
+    /// 描画の状態と据えた資源と場面。
+    pub(super) state: State,
 }
 
 impl Device {
@@ -59,6 +66,21 @@ impl Device {
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn surfaces(&self) -> Vec<u32> {
         self.backs.iter().copied().chain(self.depth).collect()
+    }
+
+    /// ただ一つの裏の面のオブジェクトと、写す先の窓。
+    ///
+    /// # 契約
+    /// - 拒む: 裏の面が一つでなければ `None`
+    /// - 後: 裏の面の番地と、D3DPRESENT_PARAMETERS の窓
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Option<(u32, u32)>)]
+    pub(super) const fn only_back(&self) -> Option<(u32, u32)> {
+        match self.backs.as_slice() {
+            [back] => Some((*back, self.window)),
+            _ => None,
+        }
     }
 }
 
@@ -204,7 +226,9 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
     }
     device_caps(behavior).ok_or(unsupported(API, D3d9Case::DeviceBehavior))?;
     let asked = Present::from_words(get_words(ctx, API, present)?).ok_or(unsupported(API, D3d9Case::PresentParameters))?;
-    let client = super::needs::client_size(ctx, asked.window).ok_or(unsupported(API, D3d9Case::WindowMissing))?;
+    // 描く窓を渡さなければ、焦点の窓に描く。
+    let window = if asked.window == 0 { focus } else { asked.window };
+    let client = super::needs::client_size(ctx, window).ok_or(unsupported(API, D3d9Case::WindowMissing))?;
     let [_, _, _, display] = DISPLAY_MODE;
     let settled = asked.settled(client, display);
     let made = ctx.com_object(&super::vtables::IDIRECT3DDEVICE9)?;
@@ -218,7 +242,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
         AutoDepth::Absent { .. } => None,
     };
     let target = *backs.first().ok_or(state("裏の面の無い装置"))?;
-    let device = Device { factory: this, creation: [adapter, kind, focus, behavior], backs, depth, target, transforms: BTreeMap::new() };
+    let device = Device { factory: this, creation: [adapter, kind, focus, behavior], window, backs, depth, target, viewport: Viewport::whole(shape), transforms: BTreeMap::new(), state: State::new(depth.is_some()) };
     ctx.dll_mut().adopt(made, 1, Kind::Device(Box::new(device)));
     retain(ctx.dll_mut(), API, this)?;
     if behavior & FPU_PRESERVE == 0 {
@@ -413,24 +437,6 @@ pub(super) fn get_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, out)
     }
     put_words(ctx, API, out, &[0])?;
     Ok(Reply::Return(NOTFOUND))
-}
-
-/// IDirect3DDevice9::GetViewport — 描く先の全体で、深度は 0 から 1。
-///
-/// # 契約
-/// - 拒む: 装置でないか、書けない出力先なら `End`
-/// - 後: `out` に D3DVIEWPORT9 (左上 0、描く先の大きさ、深度 0 から 1) @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_viewport(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice9::GetViewport";
-    let target = ctx.dll().device(API, this)?.target;
-    let shape = ctx.dll().image(API, target)?.shape;
-    put_words(ctx, API, out, &[0, 0, shape.width, shape.height, 0, ONE])?;
-    Ok(Reply::Return(D3D_OK))
 }
 
 /// Direct3D 9 に在る変換の番号 (D3DTS_VIEW・PROJECTION・TEXTURE0 から 7・WORLDMATRIX の 0 から 255) か。

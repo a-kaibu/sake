@@ -1,0 +1,84 @@
+whole=0x00000001 error=0x000004d2
+one=0x00000001 error=0x000004d2
+  same_need=0x00000001
+  first=0x00000001
+  second=0xcccccccc
+none=0x00000001 error=0x000004d2
+  same_need=0x00000001
+  first=0xcccccccc
+odd=0x00000001 error=0x000004d2
+  same_need=0x00000001
+  first=0x00000001
+  second=0xcccccccc
+null=0x00000000 error=0x00000006
+start=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  psapi
+  unknown=0x00000000
+  twice=0x00000000
+user32=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  gdi32 gdi32full imm32 msvcp_win psapi ucrtbase user32 win32u
+  unknown=0x00000000
+  twice=0x00000000
+ole32=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  combase gdi32 gdi32full imm32 msvcp_win ole32 psapi rpcrt4 ucrtbase user32 win32u
+  unknown=0x00000000
+  twice=0x00000000
+initialize=0x00000000
+initialize.modules=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  bcryptprimitives combase gdi32 gdi32full imm32 kernel.appcore msvcp_win msvcrt ole32 psapi rpcrt4 ucrtbase user32 uxtheme win32u
+  unknown=0x00000000
+  twice=0x00000000
+window=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  bcryptprimitives combase gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 psapi rpcrt4 ucrtbase user32 uxtheme win32u
+  unknown=0x00000000
+  twice=0x00000000
+show=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  bcryptprimitives combase gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 psapi rpcrt4 sechost textinputframework ucrtbase user32 uxtheme win32u
+  unknown=0x00000000
+  twice=0x00000000
+dxgi=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  bcryptprimitives combase dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
+  unknown=0x00000000
+  twice=0x00000000
+factory=0x00000000
+factory.modules=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  bcryptprimitives cfgmgr32 combase crypt32 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
+  unknown=0x00000000
+  twice=0x00000000
+d3d11=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  bcryptprimitives cfgmgr32 combase crypt32 d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
+  unknown=0x00000000
+  twice=0x00000000
+device=0x00000000
+device.modules=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  bcryptprimitives cfgmgr32 combase crypt32 d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u
+  unknown=0x00000000
+  twice=0x00000000
+ws2_32=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  bcryptprimitives cfgmgr32 combase crypt32 d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u ws2_32
+  unknown=0x00000000
+  twice=0x00000000
+startup=0x00000000
+startup.modules=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  bcryptprimitives cfgmgr32 combase crypt32 d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u ws2_32
+  unknown=0x00000000
+  twice=0x00000000
+socket=0x00000001
+socket.modules=0x00000001 error=0x000004d2
+  first_four=0x00000001
+  bcryptprimitives cfgmgr32 combase crypt32 d3d10warp d3d11 directxdatabasehelper dxcore dxgi gdi32 gdi32full imm32 kernel.appcore msctf msvcp_win msvcrt mswsock ole32 oleacc oleaut32 powrprof psapi rpcrt4 sechost textinputframework ucrtbase umpdc user32 uxtheme win32u ws2_32
+  unknown=0x00000000
+  twice=0x00000000
+procmods: end

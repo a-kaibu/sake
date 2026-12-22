@@ -49,6 +49,20 @@
 - 閉じたハンドルは ERROR_INVALID_HANDLE で、書いた大きさが 0xFFFFFFF8 になる (昇格の種類では変わらない)。
 - GetSidSubAuthority は 8 + 4 × 番号の番地を返すだけで、番号も SID も確かめない。最後のエラーは 0 になる。
 
+## 暗号のサービスの MD5 (guest/cryptmd5.golden、808、2026-12-21、体験版 9e38)
+
+- CryptAcquireContextW(NULL, NULL, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT) は成功すると最後のエラーを 0 にする。CryptCreateHash はプロセスの最初の成功だけが 0 にし、他の関数は成功すると変えない。
+- CryptGetHashParam は要る大きさを必ず `*size` に書く (足りずに ERROR_MORE_DATA で失敗しても)。受け取り先が NULL か足りないときは値を取り出したことにならず、続けてデータを足せる。値を取り出すと CryptHashData は NTE_BAD_HASH_STATE で失敗するが、大きさ 0 は成功する。値は何度でも同じ。
+- NULL のハンドルは、どの関数も ERROR_INVALID_PARAMETER。
+
+## 暗号のサービスの SHA-1・乱数・無い提供者 (guest/crypta.golden・guest/cryptw.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+- CALG_SHA1 は CALG_MD5 と同じ振る舞いで、HP_HASHSIZE は 20。
+- CryptAcquireContextW は、旗 0xF0000001 だけが受け取り先に 0 を書く (NTE_BAD_FLAGS)。他の失敗は受け取り先を変えない: 種類 0 と 1000 は NTE_BAD_PROV_TYPE、名前の無い種類 22 は NTE_PROV_TYPE_NOT_DEF、`Intel Hardware Cryptographic Service Provider` (種類 22) と無い名前 (種類 1) は NTE_KEYSET_NOT_DEF。
+- CryptReleaseContext の旗 1 は NTE_BAD_FLAGS で FALSE だが、提供者は閉じている (次の解放は ERROR_INVALID_PARAMETER)。
+- CryptGenRandom は長さ 0 でも TRUE。最後のエラーは変えない。NULL の提供者は ERROR_INVALID_PARAMETER。
+- 提供者を取ると bcryptprimitives・cryptbase・cryptsp・rsaenh が読み込まれる。
+
 ## 管理者に上げたプロセスのトークン (guest/runas.golden、808、2026-12-21)
 
 - ShellExecuteExA の動詞 runas で起こし、UAC の確認で「はい」を押した子: TokenElevationType は 2 (Full)、TokenElevation は 1、CheckTokenMembership(NULL, 組み込みの Administrators) は 1。sake は runas の子をこのトークンにする (確認は「はい」とする)。

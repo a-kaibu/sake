@@ -5,6 +5,7 @@ mod float;
 mod guard;
 mod mmx;
 mod packed;
+mod vector;
 mod x87;
 
 use sake_ssa::ir::{Effect, EffectId, Node, Step, Unit, Value};
