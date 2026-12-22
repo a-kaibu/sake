@@ -6,7 +6,7 @@
 
 use super::{Access, Bus, Cause, Exit, MemFault, step_inst};
 use crate::inst::x87::{Operand, Real, X87};
-use crate::inst::{Atomicity, Inst, MemRef, Op};
+use crate::inst::{Atomicity, Inst, MemRef, Op, Seg};
 use crate::state::Cpu;
 
 /// 番地 0 に 4 バイトの値だけがあるメモリ。
@@ -58,7 +58,7 @@ impl Bus for Word {
 pub fn load_single(cpu: &mut Cpu, bits: u32) -> Result<(), Exit> {
     let load = Op::X87(X87::Load(Operand::Real(MemRef::absolute(0), Real::F32)));
     let mut after = *cpu;
-    step_inst(&mut after, &mut Word(bits.to_le_bytes()), Inst { len: 2, op: load, atomicity: Atomicity::Plain })?;
+    step_inst(&mut after, &mut Word(bits.to_le_bytes()), Inst { len: 2, op: load, atomicity: Atomicity::Plain, seg: Seg::Flat })?;
     cpu.fpu = after.fpu;
     Ok(())
 }
