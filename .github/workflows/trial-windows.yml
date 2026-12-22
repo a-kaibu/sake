@@ -2,7 +2,7 @@ name: trial-windows
 
 # 体験版の場面の台本 (docs/trial-scenes/<sha>/plan.txt) を Windows 実機で動かし、着いた画面の記録 (windows.txt) を撮る
 # (scripts/ci/trial_windows.py)。台本を変えて push すると、記録が今の台本のものでない体験版だけを撮り直す。撮れた記録は成果物
-# trial-windows-* にあり、windows.txt だけをコミットする。画面の絵は台本を書くために見るだけで、リポジトリには入れない。
+# trial-windows-* にあり、windows.txt だけをコミットする。リポジトリと成果物は公開なので、画面の絵は書かず、升の色だけを出す。
 on:
   push:
     paths:

@@ -2,6 +2,8 @@
 
 use sake::host::Pending;
 
+use crate::scenes::Scenes;
+
 /// 入力の機器。
 #[derive(Debug)]
 pub(crate) enum Device {
@@ -11,6 +13,8 @@ pub(crate) enum Device {
     Bench(sake::host::bench::Driver),
     /// 時刻を決めた入力の台本 (`sake prof run --input`)。
     Script(Pending),
+    /// 体験版の場面の台本の駆動 (`sake prof run --scenes`)。
+    Scenes(Scenes),
 }
 
 impl Device {
@@ -23,6 +27,7 @@ impl Device {
     pub(crate) const fn bench(&mut self) -> Option<&mut sake::host::bench::Driver> {
         match self {
             Device::Bench(driver) => Some(driver),
-            Device::Absent | Device::Script(_) => None,
+            Device::Absent | Device::Script(_) | Device::Scenes(_) => None,
         }
-    }}
+    }
+}

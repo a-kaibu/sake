@@ -20,10 +20,13 @@ Windows の側は scripts/ci/trial_windows.py が動かして記録し、sake �
                                  NAME に着くまで、MS ミリ秒ごとに操作を繰り返す
   exit [within=MS]               ゲームが自分で終わる (end の段だけ。着いた画面の代わりになる)
 
+判定しない体験版には、台本の代わりに理由を書いた excluded.txt だけを置く。
+
 画面は CELLS_X x CELLS_Y の升の平均の色で比べる。絵そのものは置かない (リポジトリに入れるのは升の色だけ)。
 
   trial_scenes.py check <docs/trials.tsv> <docs/trial-scenes>    台本と記録の形を確かめる
   trial_scenes.py stale <docs/trial-scenes>                      記録が台本と合わない (撮り直す) 体験版を出す
+  trial_scenes.py program <docs/trial-scenes/sha>                台本と記録から、sake の動かす台本 (sake-host-native の scenes.rs) を出す
 """
 
 import hashlib
@@ -194,16 +197,44 @@ def read_record(text):
     return lines[0].split()[1], screens
 
 
+def program(plan_text, record_text, partial=False):
+    """sake の動かす台本 (形は crates/sake-host-native/src/scenes.rs)。"""
+    screens = read_record(record_text)[1]
+    out = [f"same {CELL_TOL} {BAD_MAX} {MEAN_TOL * CELLS_X * CELLS_Y * 3}"]
+    for step in parse(plan_text, partial):
+        do = " ".join(str(word) for word in step.get("do", ()))
+        if step["kind"] == "wait":
+            out.append(f"wait {step['ms']}")
+        elif step["kind"] in ("click", "key"):
+            out.append(f"do {do}")
+        elif step["kind"] == "exit":
+            out.append(f"exit {step['within']}")
+        else:
+            width, height, grid = screens[step["name"]]
+            line = f"{step['kind']} {step['name']} {width}x{height} {step['still']} {step['within']} {grid.hex()}"
+            out.append(f"{line} {step['every']} {do}" if "every" in step else line)
+    return "\n".join(out) + "\n"
+
+
 def read(path):
     with open(path, encoding="utf-8") as file:
         return file.read()
 
 
+def excluded(directory):
+    """段を判定しない体験版か (理由を excluded.txt に書き、台本は置かない)。"""
+    return os.path.isfile(os.path.join(directory, "excluded.txt"))
+
+
 def problem_of(directory):
     """体験版一つの台本と記録の誤り (無ければ None)。"""
+    if excluded(directory):
+        extra = sorted(set(os.listdir(directory)) - {"excluded.txt"})
+        return f"判定しない体験版に台本か記録がある: {'、'.join(extra)}" if extra else None
     try:
         plan = read(os.path.join(directory, "plan.txt"))
-        names = {step["name"] for step in parse(plan) if "name" in step}
+        steps = parse(plan)
+        names = {step["name"] for step in steps if "name" in step}
         plan_digest, screens = read_record(read(os.path.join(directory, "windows.txt")))
     except (OSError, PlanError) as error:
         return str(error)
@@ -211,6 +242,10 @@ def problem_of(directory):
         return "記録が今の台本のものでない (Windows で撮り直す)"
     if set(screens) != names:
         return f"記録の画面が台本と違う: {'、'.join(sorted(set(screens) ^ names))}"
+    order = [step["name"] for step in steps if "name" in step]
+    alike = [f"{a}・{b}" for a, b in zip(order, order[1:]) if screens[a][:2] == screens[b][:2] and same(screens[a][2], screens[b][2])]
+    if alike:
+        return f"続く画面が同じとみなされ、進んだかを見分けられない: {'、'.join(alike)}"
     dark = sorted(name for name, (_, _, grid) in screens.items() if blank(grid))
     return f"一色の画面は場面を見分けられない: {'、'.join(dark)}" if dark else None
 
@@ -219,6 +254,8 @@ def stale(scenes):
     """記録が無いか、今の台本のものでない体験版。"""
     found = []
     for sha in sorted(os.listdir(scenes)):
+        if excluded(os.path.join(scenes, sha)):
+            continue
         try:
             recorded = read_record(read(os.path.join(scenes, sha, "windows.txt")))[0]
         except (OSError, PlanError):
@@ -246,6 +283,13 @@ def main(argv):
         return check(argv[1], argv[2])
     if len(argv) == 2 and argv[0] == "stale":
         print(" ".join(stale(argv[1])))
+        return 0
+    if len(argv) == 2 and argv[0] == "program":
+        why = problem_of(argv[1])
+        if why:
+            print(f"{argv[1]}: {why}", file=sys.stderr)
+            return 1
+        print(program(*(read(os.path.join(argv[1], name)) for name in ("plan.txt", "windows.txt"))), end="")
         return 0
     print(__doc__, file=sys.stderr)
     return 2

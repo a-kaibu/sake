@@ -20,11 +20,13 @@ use sake::text::Wtf8;
 mod device;
 mod errors;
 mod program;
+pub mod scenes;
 
 use self::device::Device;
 use self::errors::storage_error;
 pub use self::program::ProgramFiles;
 use self::program::storage_root;
+use self::scenes::Scenes;
 
 /// OS の機能を使うホスト。
 #[derive(Debug)]
@@ -168,6 +170,30 @@ impl NativeHost {
     pub fn with_script(mut self, script: Pending) -> NativeHost {
         self.device = Device::Script(script);
         self
+    }
+
+    /// 体験版の場面の台本の駆動 ([`Scenes`]) を入力の機器にする。
+    ///
+    /// # 契約
+    /// - 後: 見せた画面を `scenes` に渡し、その操作を入力として返し、台本が終われば止まるホスト @test(the_native_host_plays_a_program_until_it_ends)
+    /// - 変える: なし
+    #[must_use]
+    pub fn with_scenes(mut self, scenes: Scenes) -> NativeHost {
+        self.device = Device::Scenes(scenes);
+        self
+    }
+
+    /// 体験版の場面の台本の駆動。
+    ///
+    /// # 契約
+    /// - 拒む: 入力の機器が場面の台本でなければ `None` @test(the_native_host_plays_a_program_until_it_ends)
+    /// - 後: 場面の台本の駆動 @test(the_native_host_plays_a_program_until_it_ends)
+    #[must_use]
+    pub const fn scenes(&self) -> Option<&Scenes> {
+        match &self.device {
+            Device::Scenes(scenes) => Some(scenes),
+            Device::Absent | Device::Bench(_) | Device::Script(_) => None,
+        }
     }
 
     /// 時計を仮想の時刻にする: 時刻 0 から始まり、命令一つで [`VIRTUAL_STEP`] 進み、眠ればその時刻へ飛び、
@@ -513,11 +539,13 @@ impl Screen for NativeHost {
     // コマンドの実ホストは画面を持たない。画面はゲストへ何も返さないので、捨ててもゲストの
     // 振る舞いは変わらない (画面を受け取るのは公開の接続 sake::session::Session の出力)。
     /// # 契約
-    /// - 後: ベンチの駆動があればクライアントの左上を伝え、画素は捨てる (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: ベンチの駆動があればクライアントの左上を、場面の台本の駆動があれば画面を伝え、他は捨てる (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run) @test(the_native_host_plays_a_program_until_it_ends)
     /// - 変える: self.device
     fn frame(&mut self, frame: Frame) {
-        if let Some(bench) = self.device.bench() {
-            bench.frame(&frame);
+        match &mut self.device {
+            Device::Bench(driver) => driver.frame(&frame),
+            Device::Scenes(scenes) => scenes.frame(frame),
+            Device::Absent | Device::Script(_) => {}
         }
     }
 }
@@ -532,7 +560,7 @@ impl Speaker for NativeHost {
 }
 
 impl Input for NativeHost {
-    // コマンドの実ホストの入力の機器はベンチの駆動と時刻を決めた台本だけ (他の入力は公開の接続 sake::session::Session::input で渡す)。
+    // コマンドの実ホストの入力の機器はベンチの駆動と時刻を決めた台本と場面の台本だけ (他の入力は公開の接続 sake::session::Session::input で渡す)。
     /// # 契約
     /// - 拒む: 入力の機器が無いか、時刻 `now` までに届く入力が無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: 入力の機器の、時刻 `now` までに届く一番早い出来事 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host) @test(a_script_delivers_its_inputs_at_their_times)
@@ -542,6 +570,7 @@ impl Input for NativeHost {
             Device::Absent => None,
             Device::Bench(driver) => driver.input(now),
             Device::Script(script) => script.take(now),
+            Device::Scenes(scenes) => scenes.input(now),
         }
     }
 
@@ -554,6 +583,7 @@ impl Input for NativeHost {
             Device::Absent => None,
             Device::Bench(driver) => driver.next_input(),
             Device::Script(script) => script.next_due(),
+            Device::Scenes(scenes) => scenes.next_input(),
         }
     }
 }
@@ -597,11 +627,12 @@ impl Control for NativeHost {
     }
 
     /// # 契約
-    /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
+    /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだか、場面の台本が終わったら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
     /// - 変える: なし
     fn halted(&mut self) -> bool {
         match &self.device {
             Device::Bench(driver) => driver.ended(),
+            Device::Scenes(scenes) => scenes.ended(),
             Device::Absent | Device::Script(_) => false,
         }
     }

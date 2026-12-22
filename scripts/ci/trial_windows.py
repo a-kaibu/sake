@@ -6,7 +6,8 @@
 
   trial_windows.py setup                         実機の用意: 画面の大きさ、日本の時間帯、exe の隣の manifest を読ませる設定
   trial_windows.py record <リポジトリ> <出力> <sha…>   体験版を取って展開し、台本を動かす。<出力>/<sha>/ に windows.txt (最後まで着いた
-                                                 ときだけ)、log.txt (手順ごとの時刻と終わり方)、film/ (変わった画面を半分の大きさで) を書く
+                                                 ときだけ)、log.txt (手順ごとの時刻と終わり方)、film.txt (変わった画面の時刻・大きさ・升の色) を書く。
+                                                 成果物は公開なので、画面の絵は書かない
 
 英語版の Windows で日本語のゲームを動かすため、exe の隣に activeCodePage ja-JP (コードページ 932) の manifest を置く。元の manifest の
 他の設定は残す。着いた画面の上にゲームのダイアログの窓 (エラーの知らせなど) が出ていれば記録しない。
@@ -22,7 +23,6 @@ import sys
 import tarfile
 import tempfile
 import time
-import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trial_install  # noqa: E402
@@ -49,22 +49,6 @@ def with_codepage(xml):
         return xml[:found.end()] + page + xml[found.end():]
     end = xml.rindex("</")
     return xml[:end] + block + "\n" + xml[end:]
-
-
-def png(width, height, bgrx):
-    """半分の大きさの PNG (台本を書くために見る)。"""
-    rows = []
-    for y in range(0, height - 1, 2):
-        row = bgrx[y * width * 4:(y + 1) * width * 4]
-        line = bytearray(width // 2 * 3)
-        for c in range(3):
-            line[c::3] = row[2 - c::8][:width // 2]
-        rows.append(b"\0" + bytes(line))
-
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width // 2, len(rows), 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows), 6)) + chunk(b"IEND", b"")
 
 
 class Arrival:
@@ -260,7 +244,7 @@ class Player:
         self.game, self.out, self.start = game, out, time.time()
         self.screens, self.filmed, self.last = [], [], None
         self.log = open(os.path.join(out, "log.txt"), "w", encoding="utf-8")
-        os.makedirs(os.path.join(out, "film"), exist_ok=True)
+        self.film = open(os.path.join(out, "film.txt"), "w", encoding="utf-8")
 
     def say(self, text):
         line = f"{time.time() - self.start:8.2f} {text}"
@@ -268,7 +252,7 @@ class Player:
         print(line, file=self.log, flush=True)
 
     def look(self):
-        """今の画面の升。変わっていれば film に足す。"""
+        """今の画面の升。変わっていれば film.txt に升の色を足す。"""
         shot = self.game.screen()
         if shot is None:
             self.last = None
@@ -278,8 +262,7 @@ class Player:
         self.last = (left, top, width, height, grid)
         if len(self.filmed) < FILM_MOST and (not self.filmed or trial_scenes.difference(self.filmed[-1], grid)[0] > 8):
             self.filmed.append(grid)
-            with open(os.path.join(self.out, "film", f"{len(self.filmed):03}-{int((time.time() - self.start) * 1000):07}-{width}x{height}.png"), "wb") as file:
-                file.write(png(width, height, pixels))
+            print(f"{int((time.time() - self.start) * 1000)} {width}x{height} {grid.hex()}", file=self.film, flush=True)
         return grid
 
     def pause(self, seconds):
