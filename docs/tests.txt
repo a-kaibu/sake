@@ -266,6 +266,7 @@ sake-arm64 exec::tests::a_clear_and_a_system_call_drop_the_reservation
 sake-arm64 exec::tests::a_misaligned_pc_stops_before_reading
 sake-arm64 exec::tests::an_exclusive_store_needs_its_own_reservation
 sake-arm64 exec::tests::runs_stop_at_their_limits
+sake-arm64 exec::tests::tags_reach_neither_memory_nor_the_pc
 sake-arm64 exec::tests::unpredictable_overlaps_are_undefined
 sake-arm64 fp::tests::arithmetic_matches_the_host
 sake-arm64 fp::tests::comparisons_match_the_host
@@ -652,6 +653,13 @@ sake-ssa simplify::tests::the_table_returns_the_first_number_of_each_value
 sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load
 sake-ssa::ssa alias::an_x87_store_is_seen_by_the_next_load
 sake-ssa::ssa alias::the_memory_model_finds_a_load_forwarded_across_an_aliased_store
+sake-ssa::ssa arm64::arm64_blocks_and_their_rewrites_match_the_reference
+sake-ssa::ssa arm64::arm64_conditions_match_the_reference_for_every_flag_source
+sake-ssa::ssa arm64::arm64_inputs_are_numbered_once
+sake-ssa::ssa arm64::arm64_loads_are_not_reused_across_ordered_accesses
+sake-ssa::ssa arm64::arm64_states_round_trip_through_their_words
+sake-ssa::ssa arm64::simplify_is_equivalent_on_arm64_blocks
+sake-ssa::ssa arm64::the_arm64_reach_is_where_the_lifter_ends
 sake-ssa::ssa atomic::a_locked_read_does_not_reuse_an_earlier_load_of_the_same_address
 sake-ssa::ssa atomic::deduplication_does_not_reuse_a_load_across_a_locked_instruction
 sake-ssa::ssa atomic::lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it
@@ -884,6 +892,11 @@ sake-wasm::differential wide::far_codes_round_trip
 sake-wasm::differential wide::x64_accesses_take_the_fast_path
 sake-wasm::differential wide::x64_divisions_match_the_reference_at_the_edges
 sake-wasm::differential wide::x64_modules_run_the_same_as_the_reference
+sake-wasm::differential wide_arm64::an_arm64_loop_runs_many_rounds_in_one_call
+sake-wasm::differential wide_arm64::arm64_divisions_match_the_reference_at_the_edges
+sake-wasm::differential wide_arm64::arm64_exclusive_stores_write_only_when_held
+sake-wasm::differential wide_arm64::arm64_modules_run_the_same_as_the_reference
+sake-wasm::differential wide_arm64::arm64_pair_stores_are_one_access
 sake-wasm::differential wide_run::a_failing_wide_engine_stops_the_run_with_its_error
 sake-wasm::differential wide_run::a_linked_x64_block_that_rewrites_itself_runs_the_new_code
 sake-wasm::differential wide_run::a_trap_flag_stops_after_every_instruction
@@ -895,6 +908,9 @@ sake-wasm::differential wide_run::x64_blocks_chain_without_returning_to_the_host
 sake-wasm::differential wide_run::x64_code_changed_between_runs_is_translated_again
 sake-wasm::differential wide_run::x64_code_rewritten_by_a_linked_block_runs_anew
 sake-wasm::differential wide_run::x64_runs_match_the_reference_at_every_budget
+sake-wasm::differential wide_run_arm64::arm64_blocks_chain_without_returning_to_the_host
+sake-wasm::differential wide_run_arm64::arm64_code_rewritten_by_a_linked_block_runs_anew
+sake-wasm::differential wide_run_arm64::arm64_runs_match_the_reference_at_every_budget
 sake-wasm::differential x87::x87_carried_c1_reads_the_values_before_the_homes_change
 sake-wasm::differential x87::x87_loops_run_the_same_as_the_reference
 sake-wasm::differential x87::x87_memory_signaling_nan_keeps_the_quiet_operand_payload
@@ -2164,6 +2180,8 @@ sake::guests setmenu::any_working_host_matches_windows
 sake::guests setmenu::the_default_host_matches_windows
 sake::guests setmenuerr::any_working_host_matches_windows
 sake::guests setmenuerr::the_default_host_matches_windows
+sake::guests sharemap::any_working_host_matches_windows
+sake::guests sharemap::the_default_host_matches_windows
 sake::guests shfolder::any_working_host_matches_windows
 sake::guests shfolder::the_default_host_matches_windows
 sake::guests shlmisc::any_working_host_matches_windows
