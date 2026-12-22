@@ -86,6 +86,9 @@ fn arm64_places_memory_where_linux_does() {
     assert_eq!(memory.map(0x5A00_5000_0000_0000, PAGE, 3, FIXED, None), Err(Failure::Errno(Errno::NoMemory)));
     assert_eq!(memory.map(0, 0x7FFF_FFFF_FFFF, 0, own, None), Ok(0x7FFF_F7E0_0000));
     assert_eq!(memory.map(0, u64::MAX, 0, own, None), Err(Failure::Errno(Errno::NoMemory)));
+    // 決まった番地が errno の値と同じなら、その値が返る。
+    let answers = [(u64::MAX, PAGE), (u64::MAX - 0xFFE, PAGE), (u64::MAX - 0xFFF, PAGE), (u64::MAX, 1 << 48)].map(|(at, len)| memory.map(at, len, 0, FIXED, None));
+    assert_eq!(answers, [Ok(u64::MAX), Ok(u64::MAX - 0xFFE), Err(Failure::Errno(Errno::NoMemory)), Err(Failure::Errno(Errno::NoMemory))]);
     assert_eq!(memory.unmap(0x5A00_FFFF_F7FF_4000, 0x4000), Ok(0));
     assert_eq!(memory.map(0, 0x4000, 3, own, None), Ok(0xFFFF_F7FF_4000));
 }

@@ -40,6 +40,9 @@ const WINDOW: u64 = 64 * PAGE_BYTES;
 /// 超えるときだけ断る。
 const MACHINE_MEMORY: u64 = 1 << 34;
 
+/// システムコールの答えのうち、これより大きいものは errno の符号を変えたもの。
+const ERRORS: u64 = u64::MAX - 4095;
+
 /// mmap・mprotect の権限の旗。
 const PROT_READ: u32 = 1;
 const PROT_WRITE: u32 = 2;
@@ -455,7 +458,7 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// # 契約
     /// - 拒む: Linux と同じ順に、開いていない記述子なら EBADF、長さが 0 か正しくない種類・番地なら EINVAL、低すぎる番地なら EPERM、上書きしない指定で塞がっていれば EEXIST、空きか資源が無いか、機械のメモリより多くを書けるようにすれば ENOMEM、標準の入出力なら [`refused_pipe`] の答え。大きなページ・メモリに留める・下へ伸びる指定は扱わない使い方
-    /// - 後: `bits` の権限の 0 のページを置いた番地 @test(memory_calls_match_linux)
+    /// - 後: `bits` の権限の 0 のページを置いた番地。決まった番地が errno の値と同じなら、何も置かずにその値 @test(memory_calls_match_linux)
     /// - 変える: self
     /// - 失敗: 変えうる self — 決まった番地へ置くとき、前の対応を外した後で資源が尽きる @test(memory_calls_match_linux)
     ///
@@ -478,6 +481,10 @@ impl<R: Region> ProcessMemory<R> {
         let bytes = page_up(len);
         let replaces = flags & MAP_FIXED_NOREPLACE == 0;
         let chosen = flags & MAP_FIXED != 0 || !replaces;
+        // カーネルの中で失敗を表す値 (-4095 から -1) と同じ番地は、失敗として、そのままゲストへ返る。
+        if chosen && hint > ERRORS && bytes <= self.abi.task_end().saturating_sub(self.lowest) {
+            return Ok(hint);
+        }
         let start = if chosen { self.fixed(hint, bytes)? } else { self.place_for(hint, bytes, flags & MAP_TYPE != MAP_SHARED)? };
         let end = start.saturating_add(bytes);
         let occupied = self.areas.overlaps(start, end);

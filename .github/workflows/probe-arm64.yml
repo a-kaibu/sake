@@ -14,6 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
+      - run: sed -i "s/with_cases(400)/with_cases(20000)/" crates/sake-linux/tests/arm64.rs
       - run: scripts/ci/arm64-linux.sh record
       - if: always()
         run: xz -9 < target/tmp/arm64-native.txt | base64 -w 200 | sed 's/^/REC:/'
