@@ -336,6 +336,32 @@ pub(crate) fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: 
     Ok(Ok([le_i32_at(&bytes, 0), le_i32_at(&bytes, 1), le_i32_at(&bytes, 2), le_i32_at(&bytes, 3)]))
 }
 
+/// ゲストの RECT `addr` から 4 つの語 [左, 上, 右, 下] を **4 語目 (+0xc) から**読む。
+/// FrameRect・InvertRect・CreateRectRgnIndirect はこの順で読み、NULL なら +0xc・1 なら +0xd・
+/// 縁またぎなら +0xc の語の届く最初の不通のバイトで access violation する (membad プローブの
+/// framer/invertr/crri の null・in_one・edge)。残りの語の順序は測っていない。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: [左, 上, 右, 下]。読めなければ呼び出し元のスレッドの access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(ProcessId, &mut Env, At, u32) -> Result<Result<[i32; 4], Reply>, End>)]
+pub(crate) fn read_rect_bottom_first(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
+    let last = match abi::read_value::<[u8; 4]>(process, env, Va::new(addr.wrapping_add(12))).or_raise(at)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let rest = match abi::read_value::<[u8; 12]>(process, env, Va::new(addr)).or_raise(at)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let bottom = i32::from_le_bytes(last);
+    Ok(Ok([le_i32_at(&rest, 0), le_i32_at(&rest, 1), le_i32_at(&rest, 2), bottom]))
+}
+
 pub(crate) const TRUE: u32 = 1;
 pub(crate) const FALSE: u32 = 0;
 /// 現在のプロセスと現在のスレッドを表す疑似ハンドル。

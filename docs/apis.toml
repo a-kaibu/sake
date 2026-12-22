@@ -890,9 +890,9 @@ verified = ["stock.golden: extstyle.0x00000000, extstyle.0x00000005, extstyle.0x
 [[api]]
 module = "gdi32"
 name = "CreatePolygonRgn"
-contract = "多角形の領域を作る。整数の走査線で辺との交差を両端 ceil の画素にしてから対にし、左は含み右は含まない (kikizake region-32 の poly 群で測定。描画の Polygon の画素の中心の規則とは違う)。NULL や頂数が 2 より小さいか知らない形なら 0。"
+contract = "多角形の領域を作る。整数の走査線で辺との交差を両端 ceil の画素にしてから対にし、左は含み右は含まない (kikizake region-32 の poly 群で測定。描画の Polygon の画素の中心の規則とは違う)。NULL や頂数が 2 より小さいか知らない形なら 0。読めない点はエラーを変えずに 0。"
 unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint", "Gdi32Case::HandlesExhausted"]
-verified = ["gdirgn2.golden: polygon, data.tri, null.poly"]
+verified = ["gdirgn2.golden: polygon, data.tri, null.poly", "gdibadptr.golden: cprgn.control, cprgn.pts_null, cprgn.pts_wild, cprgn.pts_edge"]
 
 [[api]]
 module = "gdi32"
@@ -904,9 +904,9 @@ verified = ["gdirgn.golden: createrect, empty.w0"]
 [[api]]
 module = "gdi32"
 name = "CreateRectRgnIndirect"
-contract = "RECT の対角の二点を並べ直して矩形の領域を作る。NULL なら 0。"
+contract = "RECT の対角の二点を並べ直して矩形の領域を作る。読めない矩形 (NULL・野性・縁のどれでも) は access violation — 語は +0xc から読む。"
 unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
-verified = ["gdirgn.golden: createrect"]
+verified = ["gdirgn.golden: createrect", "gdibadptr.golden: crri.control, crri.null, crri.edge, crri.in_one"]
 
 [[api]]
 module = "gdi32"
@@ -1340,7 +1340,7 @@ verified = ["gdirgn.golden: equal.self, equal.other, equal.after"]
 module = "gdi32"
 name = "ExcludeClipRect"
 contract = "切り抜き (無ければ面の全体) から、対角の順序をそろえた矩形を抜く。残りが空なら NULLREGION、他は COMPLEXREGION。NULL の DC は 0。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
 verified = ["gdiclip.golden: bmp.exclude, null.exclude"]
 
 [[api]]
@@ -1374,9 +1374,9 @@ verified = ["threadexit.golden: exit_thread, exit_thread.code, exit_thread.after
 [[api]]
 module = "gdi32"
 name = "ExtCreateRegion"
-contract = "RGNDATA のバイト列から領域を作る。0 や NULL、数の足りないデータなら ERROR_INVALID_PARAMETER で 0。xform は単位行列だけ。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle"]
-verified = ["gdiclip.golden: ext, ext.short, ext.zero, ext.null, ext.xform, err.short, err.zero, err.null, err.good"]
+contract = "RGNDATA のバイト列から領域を作る。0 や NULL、数の足りないデータなら ERROR_INVALID_PARAMETER で 0。読めないデータは access violation — ヘッダは +8 の語から読む。xform は単位行列だけ。"
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle"]
+verified = ["gdiclip.golden: ext, ext.short, ext.zero, ext.null, ext.xform, err.short, err.zero, err.null, err.good", "gdibadptr.golden: extrgn.control, extrgn.null, extrgn.wild, extrgn.edge"]
 
 [[api]]
 module = "gdi32"
@@ -1480,7 +1480,7 @@ module = "user32"
 name = "FrameRect"
 contract = "論理の矩形の枠を幅 1 画素で渡したブラシで塗る (右と下の端は含まない)。左右・上下が逆なら FALSE で何も描かない。"
 unsupported = ["Gdi32Case::NotBrush", "User32Case::UnreadableRect", "Gdi32Case::NotDc"]
-verified = ["gdiframe.golden: frame, frame.inv, fp"]
+verified = ["gdiframe.golden: frame, frame.inv, fp", "gdibadptr.golden: framer.control, framer.null, framer.edge, framer.in_one"]
 
 [[api]]
 module = "gdi32"
@@ -4687,7 +4687,7 @@ module = "user32"
 name = "InvertRect"
 contract = "論理の矩形の画素をビットごとに反転する (右と下の端は含まない)。左右・上下が逆なら正規化する。DC が NULL なら FALSE。"
 unsupported = ["User32Case::UnreadableRect", "Gdi32Case::NotDc"]
-verified = ["gdiframe.golden: invert, i0, i1, i2, invert.inv, ip, null.inv"]
+verified = ["gdiframe.golden: invert, i0, i1, i2, invert.inv, ip, null.inv", "gdibadptr.golden: invertr.control, invertr.null, invertr.edge, invertr.in_one"]
 
 [[api]]
 module = "gdi32"
@@ -5040,7 +5040,7 @@ verified = ["oemchar.golden: oembuff.0, oembuff.3"]
 module = "gdi32"
 name = "OffsetClipRgn"
 contract = "切り抜きをずらして複雑さを返す。切り抜きが無ければ SIMPLEREGION、NULL の DC は 0。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
 verified = ["gdiclip.golden: bmp.offset, offset, null.offset"]
 
 [[api]]
@@ -5221,7 +5221,7 @@ module = "gdi32"
 name = "Polygon"
 contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺の x は有理数の交点ではなく X11 型の整数の増分規則で進め、ALTERNATE は active edge を x 順に対にし、WINDING は向きの数が 0 でない区間にする。各区間は左端を含み右端を含まず塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
 unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
-verified = ["gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
+verified = ["gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero", "gdibadptr.golden: poly.control, poly.pts_null, poly.pts_wild, poly.pts_edge"]
 
 [[api]]
 module = "gdi32"
@@ -5235,7 +5235,7 @@ module = "gdi32"
 name = "PolylineTo"
 contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。太いペンでは Polyline と同じ widened outline を開始位置を含む全体の折れ線に使う。点が 1 つも無ければ FALSE。NULL の DC は FALSE。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
-verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null"]
+verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null", "gdibadptr.golden: plto.control, plto.pts_null, plto.pts_wild, plto.pts_edge"]
 
 [[api]]
 module = "user32"
@@ -5269,7 +5269,7 @@ verified = ["gdirgn.golden: pt.in, pt.edge, pt.left, pt.out, empty.pt, null.pt"]
 module = "gdi32"
 name = "PtVisible"
 contract = "点が見えるか (切り抜きと面の範囲の重なりの中か)。左端・上端を含み右端・下端は含まない。NULL の DC は 0xffffffff。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
 verified = ["gdiclip.golden: vis.in, bmp.vis.in, bmp.cvis.edge.l, bmp.cvis.excl.r, null.vis"]
 
 [[api]]
@@ -5311,8 +5311,8 @@ verified = ["gdirgn.golden: rin.in, rin.part, rin.out"]
 module = "gdi32"
 name = "RectVisible"
 contract = "対角の順序をそろえた矩形が少しでも見えるか。幅や高さが 0 でも辺が可視領域の内側を通れば 1。NULL の DC は 0xffffffff、NULL の RECT なら 0。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
-verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis, rvis.null"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis, rvis.null", "gdibadptr.golden: rectvis.control, rectvis.null, rectvis.edge, rectvis.in_one"]
 
 [[api]]
 module = "gdi32"

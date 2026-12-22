@@ -168,7 +168,6 @@ cases! {
         UnreadableBits = "読めないビット列",
         UnreadableColor = "読めない色",
         UnreadableCount = "読めない数",
-        UnreadableData = "読めないデータ",
         UnreadableDriverName = "読めない装置の名前",
         UnreadableDx = "読めない dx の列",
         UnreadableElement = "読めない要素",

@@ -590,11 +590,7 @@ fn read_rect_normalized(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<[i32; 2], End>)]
 fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, points: u32, index: u32) -> Result<[i32; 2], End> {
-    let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_unsupported(api, Gdi32Case::UnreadablePoint)?;
-    let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
-    let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
-    Ok([i32::from_le_bytes(xb), i32::from_le_bytes(yb)])
+    read_logical_point_graceful(ctx, points, index)?.ok_or(unsupported(api, Gdi32Case::UnreadablePoint))
 }
 
 /// 点の列 (x・y の対が count 個) を読んで装置の座標にする。
@@ -607,14 +603,39 @@ fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, points: u32
 /// - 失敗: 変えうる ctx — 点を読むために借りる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, u32, u32) -> Result<Vec<(i64, i64)>, End>)]
-fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, u32, u32) -> Result<Option<Vec<(i64, i64)>>, End>)]
+fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Option<Vec<(i64, i64)>>, End> {
+    let _ = api;
     let mut spots = Vec::new();
     for i in 0..count {
-        let logical = read_logical_point(ctx, api, points, i)?;
+        // 実機は読めない点の列を (NULL・野性・縁のどれでも) エラーを変えずに FALSE とする (membad プローブの poly.in_*)。
+        let Some(logical) = read_logical_point_graceful(ctx, points, i)? else {
+            return Ok(None);
+        };
         spots.push(target.dc.device(logical[0], logical[1]));
     }
-    Ok(spots)
+    Ok(Some(spots))
+}
+
+/// 点の列の `index` 番目を論理の座標のまま読む。読めなければ `None` (例外にはしない — 呼び出し元が FALSE を返す)。
+///
+/// # 契約
+/// - 前: `points` に `index` 番目の点がある
+/// - 拒む: kome の失敗なら `End`
+/// - 後: その点の論理の座標。読めなければ `None`
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 点を読むために借りる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32) -> Result<Option<[i32; 2]>, End>)]
+fn read_logical_point_graceful(ctx: &mut Ctx<'_, '_, Gdi>, points: u32, index: u32) -> Result<Option<[i32; 2]>, End> {
+    let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
+    let Ok(bytes) = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8) else {
+        return Ok(None);
+    };
+    let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
+    let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
+    Ok(Some([i32::from_le_bytes(xb), i32::from_le_bytes(yb)]))
 }
 
 

@@ -372,7 +372,7 @@ pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target:
 /// GDI の PolyBezier: 3 次のベジェ曲線をペンで引く。現在の位置は使わず動かさない。
 ///
 /// # 契約
-/// - 拒む: DC でない、読めない点の列、`draw_bezier` の拒むものは `End`
+/// - 拒む: DC でない、`draw_bezier` の拒むものは `End`
 /// - 後: 点の数が 3n+1 でなければ FALSE。そうでなければ 3 点ごとの区間を曲線で結んで TRUE (位置は変えない)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点の列を読むために借りる
@@ -393,7 +393,9 @@ pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
         return Ok(Reply::Return(TRUE));
     }
     let target = draw_target(ctx, API, dc)?;
-    let spots = read_points(ctx, API, &target, points, count)?;
+    let Some(spots) = read_points(ctx, API, &target, points, count)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     draw_bezier(ctx, API, &target, &spots, false)?;
     Ok(Reply::Return(TRUE))
 }
@@ -401,7 +403,7 @@ pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
 /// GDI の PolyBezierTo: 現在の位置から 3 次のベジェ曲線をペンで引き、位置は最後の点に移る。
 ///
 /// # 契約
-/// - 拒む: DC でない、読めない点の列、`draw_bezier` の拒むものは `End`
+/// - 拒む: DC でない、`draw_bezier` の拒むものは `End`
 /// - 後: 点の数が 3 の倍数でなければ FALSE。そうでなければ現在の位置から 3 点ごとの区間を曲線で結び、位置を最後に使った点 (論理の座標) にして TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点の列を読むために借りる
@@ -422,7 +424,9 @@ pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poi
         return Ok(Reply::Return(TRUE));
     }
     let target = draw_target(ctx, API, dc)?;
-    let spots = read_points(ctx, API, &target, points, count)?;
+    let Some(spots) = read_points(ctx, API, &target, points, count)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     draw_bezier(ctx, API, &target, &spots, true)?;
     // 位置は最後に使った点の論理の座標 (3 の倍数に満たない端数は使わない)。
     let used = count.checked_div(3).unwrap_or(0).saturating_mul(3);

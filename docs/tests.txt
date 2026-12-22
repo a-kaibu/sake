@@ -883,6 +883,8 @@ sake::guests gdi::any_working_host_matches_windows
 sake::guests gdi::the_default_host_matches_windows
 sake::guests gdiarc::any_working_host_matches_windows
 sake::guests gdiarc::the_default_host_matches_windows
+sake::guests gdibadptr::any_working_host_matches_windows
+sake::guests gdibadptr::the_default_host_matches_windows
 sake::guests gdibits::any_working_host_matches_windows
 sake::guests gdibits::the_default_host_matches_windows
 sake::guests gdiblend::any_working_host_matches_windows

@@ -215,8 +215,9 @@ pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i
 ///
 /// # 契約
 /// - 前: `points` に POINT の並びが count だけゲストのメモリにある
-/// - 拒む: DC でない、読めない点、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
-/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、頂点が 2 つより少ないなら FALSE
+/// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、頂点が 2 つより少ないなら FALSE。
+///   読めない点はエラーを変えずに FALSE (membad プローブの poly.in_*)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 ///
@@ -236,7 +237,9 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     }
     let target = draw_target(ctx, API, dc)?;
     // 頂点を読んで装置の座標にする。
-    let verts = read_points(ctx, API, &target, points, count)?;
+    let Some(verts) = read_points(ctx, API, &target, points, count)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
@@ -253,7 +256,7 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
 ///
 /// # 契約
 /// - 前: `points` に POINT の並びが合計の数だけ、`counts` に多角形ごとの頂点の数が `npoly` だけゲストのメモリにある
-/// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 拒む: DC でない、読めない数、頂点が 2 つより少ない多角形、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
@@ -282,7 +285,9 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         total = total.checked_add(n).ok_or(unsupported(API, Gdi32Case::TooManyVertices))?;
         ns.push(n);
     }
-    let all = read_points(ctx, API, &target, points, total)?;
+    let Some(all) = read_points(ctx, API, &target, points, total)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     // loop に分ける。
     let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
     let mut at = 0usize;

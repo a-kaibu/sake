@@ -15,6 +15,15 @@
 - 実機測定の手順: このマシン自体が Windows 実機。sake-testkit でビルド後に  を直接実行するだけ (終了コード 42 が正常)。ssh は要らない
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)
 
+## 悪いポインタの規則 (membad プローブ・guest/gdibadptr.golden で三者一致)
+
+矩形や点の入力に NULL・野性 (小さい番地)・頁の縁またぎを渡したときの実機の挙動。API ごとに違うので一族だからといって一律に推論しない:
+
+- FrameRect・InvertRect・CreateRectRgnIndirect は矩形の語を **+0xc (4 語目) から読む** — NULL は +0xc・1 は +0xd・縁またぎは +0xc の語が届く最初の不通のバイトで access violation (0xc0000005)。残りの語の順序は未測定
+- ExtCreateRegion は RGNDATAHEADER を **+8 (nCount) から読む** (野性なら +8・縁またぎなら +8 の語の届く不通のバイトで AV)。NULL のデータは ERROR_INVALID_PARAMETER で 0 (読む前に検証)
+- RectVisible は読めない矩形を SEH で保護して FALSE — エラーも変わらない (AV する API と graceful な API が混在する)
+- Polygon・PolylineTo・CreatePolygonRgn は読めない点の列 (NULL・野性・縁のどれでも) をエラーを変えずに FALSE/0 とする
+
 ## GDI の ArcTo (gdiarc.golden で確定)
 
 - 終了位置は、終点方向と「右下端を含まない楕円」の交点を床で整数化したもの。方向ベクトルの中心は整数中心 `(left+幅÷2, top+高さ÷2)`、楕円の中心は半画素 `(left+right−1)/2` という混合規則。角方向 `(18,2)` は `(14,4)`、真横は `(17,9)`、真上は `(9,2)`。

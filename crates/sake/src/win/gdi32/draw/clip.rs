@@ -164,7 +164,8 @@ pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     if rect == 0 {
         return Ok(Reply::Return(0));
     }
-    let Ok([left, top, right, bottom]) = crate::win::api::read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, Gdi32Case::UnreadableRect)) };
+    // 実機は読めない矩形を SEH で保護して FALSE とする (membad プローブの rectvis.null/edge/in_one — エラーも変わらない)。
+    let Ok([left, top, right, bottom]) = crate::win::api::read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Ok(Reply::Return(0)) };
     let (current, _, region) = visible(ctx, API, dc)?;
     let query = clip_rect(current, [left, top, right, bottom]);
     Ok(Reply::Return(u32::from(region.overlaps_rect(query))))
