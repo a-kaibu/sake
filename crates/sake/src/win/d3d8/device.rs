@@ -30,7 +30,7 @@ const BEHAVIORS: u32 = 0x1F6;
 /// D3DRS_ZENABLE。
 const ZENABLE: u32 = 7;
 /// D3DRS_SOFTWAREVERTEXPROCESSING。
-const SOFTWARE_VERTICES: u32 = 153;
+pub(super) const SOFTWARE_VERTICES: u32 = 153;
 /// GetClipStatus の初めの値。
 const CLIP_STATUS: [u32; 2] = [0, 0xFFFF_FFFF];
 
