@@ -19,7 +19,7 @@ typedef struct {
     DWORD first;
 } Group;
 static void *fallback;
-#define LOCALE_COUNT 8u
+#define LOCALE_COUNT 9u
 static unsigned short all_of[LOCALE_COUNT][END], *groups_of;
 static Group all_groups[LOCALE_COUNT][1024], *groups;
 static DWORD group_count, scales, wrong;
@@ -279,6 +279,10 @@ static BOOL WINAPI classed(const WCHAR *name, DWORD flags, DWORD extra) {
     }
     return 1;
 }
+/* 機械に無い地域と、大文字小文字の違う地域。 */
+static const char *const OTHERS[] = {"ja-jp", "JA", "ja-us", "jav", "ko-kr", "ko-us", "KO", "zh", "zh-cn", "zh-us", "zh-hans", "zh-hans-us", "zh-hant", "zh-hant-us", "zh-hant-hk", "zh-hk", "zh-HK-x", "zh-tw", "zh-mo", "zh-sg", "en-JP", "x-ja"};
+static WCHAR wide_name[32];
+
 void entry(void) {
     static const WCHAR ENGLISH[] = {'e', 'n', '-', 'u', 's', 0};
     static const WCHAR JAPANESE[] = {'j', 'a', '-', 'J', 'P', 0};
@@ -288,7 +292,8 @@ void entry(void) {
     static const WCHAR SIMPLIFIED[] = {'z', 'h', '-', 'C', 'N', 0};
     static const WCHAR TRADITIONAL[] = {'z', 'h', '-', 'T', 'W', 0};
     static const WCHAR KOREAN[] = {'k', 'o', '-', 'K', 'R', 0};
-    static const WCHAR *const LOCALES[LOCALE_COUNT] = {ENGLISH, JAPANESE, NEUTRAL, FRENCH, EMPTY, SIMPLIFIED, TRADITIONAL, KOREAN};
+    static const WCHAR HONG_KONG[] = {'z', 'h', '-', 'H', 'K', 0};
+    static const WCHAR *const LOCALES[LOCALE_COUNT] = {ENGLISH, JAPANESE, NEUTRAL, FRENCH, EMPTY, SIMPLIFIED, TRADITIONAL, KOREAN, HONG_KONG};
     DWORD i, k;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwfallmap");
@@ -314,6 +319,13 @@ void entry(void) {
     EnumSystemLocalesEx((void *)classed, 0, 0, NULL);
     line("locales", locale_total);
     lacking();
+    for (i = 0; i < COUNT(OTHERS); i++) {
+        for (k = 0; OTHERS[i][k] != 0; k++) {
+            wide_name[k] = (WCHAR)OTHERS[i][k];
+        }
+        wide_name[k] = 0;
+        classed(wide_name, 0, 0);
+    }
     line("scales", scales);
     line("wrong", wrong);
     put("dwfallmap: done\r\n");
