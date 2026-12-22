@@ -4,41 +4,15 @@
  *
  * D3DPERF_* の答え、検査の答えと callback に来た番号・位置・文を書く。
  */
-#include "out.h"
-#include "d3d9.h"
-
-IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
-
-IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
+#include "d3d9check.h"
 
 typedef int(WINAPI *BEGINEVENT)(DWORD color, const WORD *name);
 typedef int(WINAPI *ENDEVENT)(void);
 typedef void(WINAPI *SETMARKER)(DWORD color, const WORD *name);
 typedef void(WINAPI *SETOPTIONS)(DWORD options);
 typedef DWORD(WINAPI *GETSTATUS)(void);
-typedef void *(WINAPI *CREATEVALIDATOR)(void);
 
 static const WORD label[] = {'a', 'b', 0};
-static DWORD context_word;
-
-static DWORD WINAPI report(const char *file, int at, DWORD flags, DWORD id, const char *message, void *context) {
-    put("  report file=");
-    put(file == NULL ? "(null)" : file);
-    put(" line=");
-    put_hex((DWORD)at);
-    put(" flags=");
-    put_hex(flags);
-    put(" id=");
-    put_hex(id);
-    put(" context=");
-    put_hex((DWORD)(context == &context_word));
-    put(" ");
-    put(message == NULL ? "(null)" : message);
-    put("\r\n");
-    return 0;
-}
-
-/* 版と命令の列。命令は長さとその語で、長さ 0 で終わる。 */
 static const DWORD good_vs[] = {
     1, 0xFFFE0200u,
     3, 0x0200001Fu, 0x80000000u, 0x900F0000u,
@@ -215,19 +189,6 @@ static void answer(const char *name, DWORD value) {
     put(" error=");
     put_hex(error);
     put("\r\n");
-}
-
-static void run(const char *name, void *validator, const DWORD *shader, DWORD flags) {
-    DWORD at = 1;
-    put(name);
-    put("\r\n");
-    line(" begin", SLOT(CALL3, validator, VALIDATOR9_BEGIN)(validator, (DWORD)report, (DWORD)&context_word, flags));
-    while (*shader != 0) {
-        line(" instruction", SLOT(CALL4, validator, VALIDATOR9_INSTRUCTION)(validator, (DWORD)"shader.txt", at, (DWORD)(shader + 1), *shader));
-        shader += 1 + *shader;
-        at++;
-    }
-    line(" end", SLOT(CALL0, validator, VALIDATOR9_END)(validator));
 }
 
 void entry(void) {
