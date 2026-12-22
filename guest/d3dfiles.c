@@ -83,6 +83,9 @@ void entry(void) {
     read("empty name", W(""));
     read("star", W("*.bin"));
     read("null", NULL);
+    read("space", W("ten.bin "));
+    read("dot", W("ten.bin."));
+    read("spaces and dots", W("ten.bin . ."));
     for (i = 0; i < SOME(SHARES); i++) {
         for (k = 0; k < SOME(ACCESS); k++) {
             HANDLE file = CreateFileA("ten.bin", ACCESS[k], SHARES[i], NULL, 3, 0, NULL);
@@ -114,6 +117,9 @@ void entry(void) {
     write("none", none, W("zero.bin"), 0);
     read("zero", W("zero.bin"));
     write("empty name", blob, W(""), 0);
+    write("trailing", blob, W("fresh.bin. "), 0);
+    write("trailing", blob, W("trail.bin. "), 0);
+    read("trailing", W("trail.bin"));
     write("null name", blob, NULL, 0);
     write("null both", NULL, NULL, 1);
     for (i = 0; i < SOME(SHARES); i++) {
@@ -161,6 +167,7 @@ void entry(void) {
     DeleteFileA("new.bin");
     DeleteFileA("fresh.bin");
     DeleteFileA("zero.bin");
+    DeleteFileA("trail.bin");
     RemoveDirectoryA("d3dsub");
     ExitProcess(42);
 }
