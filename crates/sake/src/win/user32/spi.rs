@@ -20,6 +20,7 @@ mod proofs;
 
 use std::borrow::Cow;
 
+use crate::run::Screen;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -57,13 +58,31 @@ const ICON_TITLE_LOGFONT: u32 = 0x1F;
 /// SPI_GETWORKAREA。
 const WORK_AREA: u32 = 0x30;
 
-/// 作業の領域 (SPI_GETWORKAREA の測った RECT。GetMonitorInfoA の rcWork も同じ)。
+/// 1280x720 の画面の作業の領域 (guest/screenhd.golden の work)。
+const HD_WORK_AREA: [u32; 4] = [0, 0, 1280, 672];
+
+/// 画面 `screen` の作業の領域の語 (SPI_GETWORKAREA の測った RECT)。
 ///
 /// # 契約
-/// - 拒む: 表に SPI_GETWORKAREA の 4 語が無ければ `None`
-/// - 後: 表の SPI_GETWORKAREA の 4 語の RECT @test(the_monitors_scenario_translated_matches_windows)
-pub(crate) fn work_area() -> Option<super::Rect> {
-    let words = SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?.words;
+/// - 拒む: 表に SPI_GETWORKAREA の行が無ければ `None`
+/// - 後: 測った 4 語 @test(the_spi_scenario_translated_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
+#[flux_rs::spec(fn(Screen) -> Option<&[u32]>)]
+fn work_words(screen: Screen) -> Option<&'static [u32]> {
+    match screen {
+        Screen::Xga => Some(SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?.words),
+        Screen::Hd => Some(&HD_WORK_AREA),
+    }
+}
+
+/// 画面 `screen` の作業の領域 (GetMonitorInfoA の rcWork も同じ)。
+///
+/// # 契約
+/// - 拒む: 測った語が 4 つでなければ `None`
+/// - 後: [`work_words`] の RECT @test(the_monitors_scenario_translated_matches_windows)
+pub(crate) fn work_area(screen: Screen) -> Option<super::Rect> {
+    let words = work_words(screen)?;
     if words.len() != 4 {
         return None;
     }
@@ -248,7 +267,8 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
                 };
                 return Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: Some(error) });
             }
-            Ok(Answer { offset: 0, words: Cow::Borrowed(simple.words), ok: simple.ok, error: simple.error })
+            let words = if action == WORK_AREA { work_words(ctx.dll().desktop.screen).unwrap_or(simple.words) } else { simple.words };
+            Ok(Answer { offset: 0, words: Cow::Borrowed(words), ok: simple.ok, error: simple.error })
         }
     }
 }
