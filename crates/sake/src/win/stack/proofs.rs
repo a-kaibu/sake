@@ -28,7 +28,7 @@ fn stack_reservation() {
     let header = if image.reserve == 0 { 1 << 20 } else { u64::from(image.reserve) };
     let reserve = if reserving && size != 0 { u64::from(size) } else { header };
     let commit = if !reserving && size != 0 { u64::from(size) } else { u64::from(image.commit) };
-    let whole = if commit >= reserve { (commit + 0xF_FFFF) >> 20 << 20 } else { (reserve + 0xFFFF) >> 16 << 16 };
+    let whole = if commit >= reserve { (commit + 0xF_FFFF) & !0xF_FFFF } else { (reserve + 0xFFFF) & !0xFFFF };
     match got {
         Ok(len) => assert!(u64::from(len.get()) == whole && whole <= 0x7FFE_0000 && whole >= reserve && whole >= commit),
         Err(error) if whole == 0x7FFF_0000 => assert!(error == WinError::INVALID_ADDRESS),
