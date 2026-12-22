@@ -46,7 +46,8 @@ fn midi_playback_steps() {
                     assert!(open && at == before.length);
                     assert_eq!(song.completion(now), Completion::Wrong);
                 }
-                Completion::Due(due) => assert!(open && at < before.length && now < due && song == before),
+                // 時計の終わりを越える終わりの時刻は、時計の終わりになる。
+                Completion::Due(due) => assert!(open && at < before.length && (now < due || due.nanos() == u64::MAX) && song == before),
             }
         }
     }
