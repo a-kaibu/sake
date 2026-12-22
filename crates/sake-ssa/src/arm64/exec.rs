@@ -3,6 +3,7 @@
 use sake_arm64::alu::field_move;
 use sake_arm64::bits::ones;
 use sake_arm64::exec::fixed;
+use sake_arm64::fp::Status;
 use sake_arm64::inst::{
     AddSub, Branch, CompareWith, Data, Extend, FieldFill, Inst, JumpKind, Logic, MemSize, MoveWide, Operand, Otherwise, SetFlags, Shift, System, SystemRegister, Unary,
     WritableRegister,
@@ -10,7 +11,8 @@ use sake_arm64::inst::{
 use sake_arm64::{Gpr, Index, Size};
 
 use crate::build::{Breadth, Builder};
-use crate::ir::{Bin, Node, Un, Value, Wide};
+use crate::exact::Settled;
+use crate::ir::{Bin, Node, Un, V128, Value, Wide};
 
 use super::flags::Flags;
 use super::{Arm64, Effect};
@@ -26,6 +28,12 @@ pub(super) struct Now {
     pub(super) tpidrro: Value,
     /// 排他の印の番地と大きさ。
     pub(super) held: [Value; 2],
+    /// FPSR の値。
+    pub(super) status: Value,
+    /// FPCR の値。
+    pub(super) control: Value,
+    /// V0 から V31。
+    pub(super) v: [V128; 32],
     /// SP が 16 の倍数だと、ブロックの中で分かっているか。
     pub(super) sp_aligned: bool,
 }
@@ -53,6 +61,8 @@ pub(super) struct ArmExec<'a> {
     pub(super) pc: u64,
     /// 命令の最後に行う書き込み。
     pub(super) store: Option<Effect>,
+    /// 浮動小数点の計算のために、このブロックで確かめた事。
+    pub(super) settled: &'a mut Settled,
 }
 
 impl ArmExec<'_> {
@@ -156,7 +166,7 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 後: 幅 `size` の値を 64 ビットへ符号で広げた値
     /// - 変える: self.b
-    fn signed(&mut self, size: Size, value: Value) -> Value {
+    pub(super) fn signed(&mut self, size: Size, value: Value) -> Value {
         match size {
             Size::W => self.b.sign_extend(size, value),
             Size::X => value,
@@ -215,7 +225,11 @@ impl ArmExec<'_> {
             Inst::Branch(inst) => return Some(self.branch(inst)),
             Inst::Memory(inst) => self.memory(inst),
             Inst::System(inst) => self.system(inst)?,
-            Inst::Vector(_) | Inst::Arrange(_) | Inst::Float(_) | Inst::VectorMemory(_) | Inst::SupervisorCall(_) | Inst::Breakpoint(_) => return None,
+            Inst::Vector(inst) => self.vector(inst)?,
+            Inst::Arrange(inst) => self.arrange(inst),
+            Inst::Float(inst) => self.float(inst)?,
+            Inst::VectorMemory(inst) => self.vector_memory(inst)?,
+            Inst::SupervisorCall(_) | Inst::Breakpoint(_) => return None,
         }
         Some(self.b.c(self.pc.wrapping_add(4)))
     }
@@ -612,10 +626,10 @@ impl ArmExec<'_> {
                     (SystemRegister::Nzcv, None) => self.now.flags.value,
                     (SystemRegister::Tpidr, None) => self.now.tpidr,
                     (SystemRegister::TpidrRo, None) => self.now.tpidrro,
+                    (SystemRegister::FloatControl, None) => self.now.control,
+                    (SystemRegister::FloatStatus, None) => self.now.status,
                     (
-                        SystemRegister::FloatControl
-                        | SystemRegister::FloatStatus
-                        | SystemRegister::Counter
+                        SystemRegister::Counter
                         | SystemRegister::CacheType
                         | SystemRegister::ZeroBlock
                         | SystemRegister::CounterFrequency,
@@ -629,7 +643,11 @@ impl ArmExec<'_> {
                 match reg {
                     WritableRegister::Nzcv => self.now.flags.write(self.b, value),
                     WritableRegister::Tpidr => self.now.tpidr = value,
-                    WritableRegister::FloatControl | WritableRegister::FloatStatus => return None,
+                    WritableRegister::FloatStatus => {
+                        self.now.status = self.b.bin_c(Bin::And, value, Status::from_register(u64::MAX).register());
+                        self.settled.steady = false;
+                    }
+                    WritableRegister::FloatControl => return None,
                 }
             }
             System::DataCache { op: _, rt } => {

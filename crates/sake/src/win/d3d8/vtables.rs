@@ -11,6 +11,7 @@ use super::clear::clear;
 use super::copy::copy_rects;
 use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode};
 use super::factory::{check_depth_stencil_match, check_device_format, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor, register_software_device};
+use super::draw::{draw_indexed_primitive, draw_indexed_primitive_up, draw_primitive, draw_primitive_up};
 use super::fixed::{get_clip_plane, get_clip_status, get_current_texture_palette, get_light, get_light_enable, get_material, get_palette_entries, get_transform, get_viewport, light_enable, multiply_transform, set_clip_plane, set_clip_status, set_current_texture_palette, set_light, set_material, set_palette_entries, set_transform, set_viewport};
 use super::misc::{delete_patch, get_available_texture_mem, get_gamma_ramp, get_info, resource_manager_discard_bytes, set_cursor_properties, set_gamma_ramp, show_cursor, validate_device};
 use super::object::{add_ref, release};
@@ -124,10 +125,10 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetPaletteEntries", get_palette_entries)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetCurrentTexturePalette", set_current_texture_palette)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetCurrentTexturePalette", get_current_texture_palette)),
-        Slot::Missing("IDirect3DDevice8::DrawPrimitive"),
-        Slot::Missing("IDirect3DDevice8::DrawIndexedPrimitive"),
-        Slot::Missing("IDirect3DDevice8::DrawPrimitiveUP"),
-        Slot::Missing("IDirect3DDevice8::DrawIndexedPrimitiveUP"),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawPrimitive", draw_primitive)),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawIndexedPrimitive", draw_indexed_primitive)),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawPrimitiveUP", draw_primitive_up)),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawIndexedPrimitiveUP", draw_indexed_primitive_up)),
         Slot::Missing("IDirect3DDevice8::ProcessVertices"),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::CreateVertexShader", create_vertex_shader)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetVertexShader", set_vertex_shader)),

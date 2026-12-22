@@ -45,7 +45,11 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region
         return Err(state("裏の面の画素がホストに無い"));
     };
     // ウィンドウの面は青・緑・赤・0 の並び。
-    let shown = pixels.as_chunks::<4>().0.iter().flat_map(|[blue, green, red, _]| [*blue, *green, *red, 0]).collect();
+    let mut shown = pixels.clone();
+    for pixel in shown.as_chunks_mut::<4>().0 {
+        let [blue, green, red, _] = *pixel;
+        *pixel = [blue, green, red, 0];
+    }
     super::needs::show_on_window(ctx, window, shown)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(D3D_OK))

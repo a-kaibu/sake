@@ -118,6 +118,32 @@ impl<M: Isa> Builder<M> {
         value.unwrap_or(Value(u32::MAX))
     }
 
+    /// 値 `value` を作った、一まとまりの値の演算。
+    ///
+    /// # 契約
+    /// - 拒む: 他の節の値なら `None`
+    /// - 後: `value` を作った演算
+    pub(crate) fn packed(&self, value: Value) -> Option<M::Lanes> {
+        match self.nodes.get(value.index()) {
+            Some(Node::Packed(op)) => Some(*op),
+            Some(_) | None => None,
+        }
+    }
+
+    /// `value` の `cover` のビットが全て 1 でなければ抜ける作用を足す。`leave` は、0 でなければ抜ける作用。
+    ///
+    /// # 契約
+    /// - 後: 覆いのビットの一つでも 0 なら抜ける作用
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 覆いはどの値でも
+    #[flux_rs::spec(fn<F>(&mut Self, Value, _, F) -> ())]
+    pub(crate) fn leave_unless<F: FnOnce(Value) -> M::Effect>(&mut self, value: Value, cover: M::Word, leave: F) {
+        let held = self.bin_c(Bin::And, value, cover);
+        let when = self.bin_c(Bin::Xor, held, cover);
+        self.effect(leave(when));
+    }
+
     /// # 契約
     /// - 後: 定数 `value` の値
     /// - 変える: self.full, self.nodes

@@ -18,6 +18,9 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+#[cfg(all(target_family = "wasm", not(target_feature = "simd128")))]
+compile_error!("sake-node は SIMD の命令で作る: RUSTFLAGS を消すか、-C target-feature=+simd128 を足す (.cargo/config.toml)");
+
 #[cfg(target_family = "wasm")]
 mod engine;
 #[cfg(target_family = "wasm")]
