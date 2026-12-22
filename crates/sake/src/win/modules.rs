@@ -283,7 +283,7 @@ impl Windows {
         if matches!(library.bytes, Contents::Runtime(_)) && self.kernel32.handed_out(kernel32::library::module_stem(&name)) {
             return Err(api::unsupported("LoadLibraryA", crate::win::cases::Kernel32Case::RuntimeAfterHandle));
         }
-        let mut image = match crate::pe::parse_dll(library.bytes.bytes()) {
+        let mut image = match crate::pe::parse_dll::<u32>(library.bytes.bytes()) {
             Ok(image) => image,
             Err(crate::pe::PeError::Unsupported(feature)) => return Err(End::Unsupported(Unsupported::Image(feature))),
             Err(error @ (crate::pe::PeError::Truncated(_) | crate::pe::PeError::Malformed(_))) => return Err(End::BadImage(error)),
@@ -303,7 +303,7 @@ impl Windows {
         let resources = crate::win::user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         let (entry, size) = (image.entry, image.size());
         let before = table_runtime(&name).then(|| self.kernel32.imported_tables());
-        let placed = self.place_image(env, image)?;
+        let placed = self.place_image(env, image, Self::bind)?;
         if let Some(before) = before {
             // sake の DLL が何を import するかは Windows の DLL と違う。Windows で一緒に読み込まれる DLL は、名前から決まる ([`super::companions::closure`])。
             let own = self.kernel32.release_imports(&before);

@@ -105,6 +105,8 @@ pub struct Face {
     pub left_bearing: i16,
     /// グリフの送り幅 (hmtx の advanceWidth、hhea の numberOfHMetrics の数。後ろのグリフは最後の値)。
     pub advances: Vec<u16>,
+    /// グリフの数 (maxp の numGlyphs)。
+    pub(super) glyph_count: u16,
     /// 埋め込みビットマップの表 ([`FontFile::strikes`]) の添字。無い面は `None`。
     pub bitmaps: Option<usize>,
     /// GetOutlineTextMetricsA の寸法の欄。
@@ -558,7 +560,8 @@ impl FontFile {
             let scan_control = tables.get(*b"prep").and_then(|prep| ScanControl::read(prep.bytes));
             let long_offsets = head.i16(50)? == 1;
             let left_bearing = tables.get(*b"hhea")?.i16(12)?;
-            faces.push(Face { names, left_bearing, english, japanese, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, outline, spellings, directory: dir, long_offsets, behaviors, strikes, linear, scan_control, bitmaps: shared_strikes(&tables, &mut bitmaps) });
+            let glyph_count = tables.get(*b"maxp")?.u16(4)?;
+            faces.push(Face { names, left_bearing, english, japanese, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, glyph_count, outline, spellings, directory: dir, long_offsets, behaviors, strikes, linear, scan_control, bitmaps: shared_strikes(&tables, &mut bitmaps) });
         }
         Some(FontFile { machine: None, faces, strikes: bitmaps, bytes: bytes.into() })
     }

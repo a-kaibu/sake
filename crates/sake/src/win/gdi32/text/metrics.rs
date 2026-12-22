@@ -3,7 +3,6 @@
 //!
 //! 既定のフォント (SYSTEM_FONT) の規則は Windows 実機 (guest/gditext.golden)、メモリの
 //! フォントの規則は Windows 実機 (guest/gdifont.golden) で測った。
-use crate::win::division::floor_div;
 
 use super::encoding::{self, Unit};
 use crate::win::kernel32::codepage::cp932::is_lead;
@@ -146,117 +145,8 @@ pub(super) enum MemfontError {
     Overflow,
     /// グリフのアウトラインが無い。
     NoOutline,
-}
-
-/// 欠けた文字の幅 (cmap に無い番号を引いて glyph 0 の advance を使う)。
-///
-/// # 契約
-/// - 拒む: 大きさが決まらなければ `Unsized`
-/// - 後: glyph 0 の幅
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&crate::win::gdi32::text::ttf::Ttf, &crate::win::gdi32::text::font::Font) -> Result<i64, MemfontError>)]
-fn missing_width(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font) -> Result<i64, MemfontError> {
-    crate::win::gdi32::text::truetype::width(ttf, logical, u32::MAX).ok_or(MemfontError::Unsized)
-}
-
-/// 読めた Unicode の番号の幅。
-///
-/// # 契約
-/// - 前: `decoded` は空でない
-/// - 拒む: 大きさが決まらなければ `Unsized`
-/// - 後: 最初の文字の幅
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&crate::win::gdi32::text::ttf::Ttf, &crate::win::gdi32::text::font::Font, &[u16]) -> Result<i64, MemfontError>)]
-fn decoded_width(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, decoded: &[u16]) -> Result<i64, MemfontError> {
-    let cp = u32::from(decoded.first().copied().unwrap_or(0));
-    crate::win::gdi32::text::truetype::width(ttf, logical, cp).ok_or(MemfontError::Unsized)
-}
-
-/// SHIFTJIS_CHARSET の GetCharWidth32A の番号の幅。0x82a0 は cp932 の 82 a0 (あ)。
-///
-/// # 契約
-/// - 拒む: 0xffff を越える番号か制御文字なら `NonAscii`、大きさが決まらなければ `Unsized`
-/// - 後: 文字の幅。cp932 として正しくない番号は glyph 0 の幅 @test(sake::guests gdifont::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&crate::win::gdi32::text::ttf::Ttf, &crate::win::gdi32::text::font::Font, u32) -> Result<i64, MemfontError>)]
-fn memfont_sjis_code_width(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, code: u32) -> Result<i64, MemfontError> {
-    use crate::win::kernel32::codepage::cp932::{self, Invalid};
-    if code > 0xffff {
-        return Err(MemfontError::NonAscii);
-    }
-    if code < 0x100 {
-        let byte = u8::try_from(code).unwrap_or_default();
-        if byte < 0x20 || byte == 0x7f {
-            return Err(MemfontError::NonAscii);
-        }
-        if let Ok(decoded) = cp932::decode(&[byte], Invalid::Fail) {
-            return decoded_width(ttf, logical, &decoded);
-        }
-        return missing_width(ttf, logical);
-    }
-    let [lo, hi, ..] = code.to_le_bytes();
-    if is_lead(hi) && encoding::is_trail(lo)
-        && let Ok(decoded) = cp932::decode(&[hi, lo], Invalid::Fail)
-    {
-        return decoded_width(ttf, logical, &decoded);
-    }
-    missing_width(ttf, logical)
-}
-
-/// メモリフォントの ASCII の範囲の幅。
-///
-/// # 契約
-/// - 前: `first <= last`
-/// - 拒む: ASCII でない文字があれば `NonAscii`、大きさが決まらなければ `Unsized`
-/// - 後: 両端を含む範囲の幅の列 @test(sake::guests gdifont::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::guests gdifont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&crate::win::gdi32::text::ttf::Ttf, &crate::win::gdi32::text::font::Font, u32, u32) -> Result<Vec<i64>, MemfontError>)]
-pub(super) fn memfont_width_range(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, first: u32, last: u32) -> Result<Vec<i64>, MemfontError> {
-    let mut widths = Vec::new();
-    for code in first..=last {
-        if logical.is_shiftjis() {
-            widths.push(memfont_sjis_code_width(ttf, logical, code)?);
-            continue;
-        }
-        let byte = u8::try_from(code).map_err(|_| MemfontError::NonAscii)?;
-        if byte < 0x20 || byte == 0x7f {
-            return Err(MemfontError::NonAscii);
-        }
-        widths.push(memfont_width(ttf, logical, byte).ok_or(MemfontError::Unsized)?);
-    }
-    Ok(widths)
-}
-
-/// メモリフォントの ASCII の範囲の ABC。
-///
-/// # 契約
-/// - 前: `first <= last`
-/// - 拒む: ASCII でない文字があれば `NonAscii`、アウトラインが無ければ `NoOutline`
-/// - 後: 両端を含む範囲の ABC の列 @test(sake::guests gdifont::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::guests gdifont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&crate::win::gdi32::text::ttf::Ttf, &crate::win::gdi32::text::font::Font, u32, u32) -> Result<Vec<(i64, i64, i64)>, MemfontError>)]
-pub(super) fn memfont_abc_range(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, first: u32, last: u32) -> Result<Vec<(i64, i64, i64)>, MemfontError> {
-    let mut widths = Vec::new();
-    for code in first..=last {
-        let byte = u8::try_from(code).map_err(|_| MemfontError::NonAscii)?;
-        if !(0x20..=0x7E).contains(&byte) {
-            return Err(MemfontError::NonAscii);
-        }
-        widths.push(crate::win::gdi32::text::truetype::abc(ttf, logical, u32::from(byte)).ok_or(MemfontError::NoOutline)?);
-    }
-    Ok(widths)
+    /// つないだフォントの字の幅を測っていない高さ。
+    LinkedHeight,
 }
 
 /// メモリフォントの文字列の計測。
@@ -267,7 +157,7 @@ pub(super) struct MemfontMeasure {
     pub cumulative_by_byte: Vec<i64>,
 }
 
-/// メモリフォントで測る文字の番号。今は ASCII だけにする。
+/// メモリフォントで測る文字の番号。
 ///
 /// # 契約
 /// - 拒む: 制御文字なら `NonAscii`
@@ -343,29 +233,22 @@ const LINKED_INVALID_NEGATIVE: [u8; 256] = [
 /// 不正な cp932 の単位の font linking 側の幅。高さ 0 は -18 と同じにする。
 ///
 /// 実機では置き換え文字の幅は埋め込んだフォントではなくリンク先のフォントの hinted な幅に
-/// なる。高さ 1 から 256 までは表が実測と一致する。257 以上は測っていないので、256 の幅の
-/// 比で伸ばす近似にする。太字の合成では 1 を足す (実機: target/memfont-link-sweep-256.txt)。
+/// なる。高さ 1 から 256 までを測った表を引く。太字の合成では 1 を足す (実機: target/memfont-link-sweep-256.txt)。
 ///
 /// # 契約
-/// - 拒む: 失敗しない
+/// - 拒む: 257 以上の高さは `LinkedHeight`
 /// - 後: 論理フォントの高さと太さに対応する幅
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&crate::win::gdi32::text::font::Font) -> i64)]
-fn linked_invalid_width(logical: &crate::win::gdi32::text::font::Font) -> i64 {
+#[flux_rs::spec(fn(&crate::win::gdi32::text::font::Font) -> Result<i64, MemfontError>)]
+fn linked_invalid_width(logical: &crate::win::gdi32::text::font::Font) -> Result<i64, MemfontError> {
     let height = logical.effective_height();
     let negative = height < 0;
-    let magnitude = i64::from(height).abs();
     let table = if negative { &LINKED_INVALID_NEGATIVE } else { &LINKED_INVALID_POSITIVE };
-    let base = if magnitude <= 256 {
-        i64::from(table.get(usize::try_from(magnitude.saturating_sub(1)).unwrap_or(0)).copied().unwrap_or(0))
-    } else {
-        // 測った範囲の外: 256 の幅の比で伸ばす。半分は上に丸める。
-        let end = i64::from(*table.last().unwrap_or(&0));
-        floor_div(magnitude.saturating_mul(end).saturating_mul(2).saturating_add(256), 512)
-    };
-    base.saturating_add(i64::from(logical.is_bold()))
+    let row = usize::try_from(height.unsigned_abs().saturating_sub(1)).map_err(|_| MemfontError::LinkedHeight)?;
+    let base = table.get(row).copied().ok_or(MemfontError::LinkedHeight)?;
+    Ok(i64::from(base).saturating_add(i64::from(logical.is_bold())))
 }
 
 /// メモリフォントの文字列の幅。文字の間隔を 1 文字ごとに足す。
@@ -385,7 +268,7 @@ pub(super) fn measure_memfont(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: 
     while let Some(unit) = units.read() {
         let base = match memfont_unit_code(ttf, logical, unit)? {
             Some(cp) => crate::win::gdi32::text::truetype::width(ttf, logical, cp).ok_or(MemfontError::Unsized)?,
-            None => linked_invalid_width(logical),
+            None => linked_invalid_width(logical)?,
         };
         let w = memfont_extra(base, extra);
         width = width.checked_add(w).ok_or(MemfontError::Overflow)?;
@@ -410,15 +293,3 @@ pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
     w.checked_add(extra).unwrap_or(w).max(w.min(1))
 }
 
-/// メモリフォントの 1 文字の幅 (ASCII のバイトから。太字なら 1 を足したもの)。
-///
-/// # 契約
-/// - 拒む: 大きさが決まらなければ `None`
-/// - 後: 文字の幅 @test(sake::guests gdifont::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&crate::win::gdi32::text::ttf::Ttf, &crate::win::gdi32::text::font::Font, u8) -> Option<i64>)]
-pub(super) fn memfont_width(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, byte: u8) -> Option<i64> {
-    crate::win::gdi32::text::truetype::width(ttf, logical, u32::from(byte))
-}
