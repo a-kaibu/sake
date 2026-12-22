@@ -12,10 +12,11 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
+use crate::run::Screen;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::input::pointer::absolute_pixel;
-use crate::win::user32::input::{self, OTHER_APP_THREAD, SCREEN, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, point_lparam};
+use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, point_lparam};
 use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU};
 use crate::win::user32::input::show::show_active;
 use crate::win::user32::input::keys::{VK_PACKET, us_char};
@@ -185,8 +186,8 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous)),
         send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
-        Step::FocusIfNone(handle),
-        send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
+        Step::FocusBeforePaint(handle),
+        Step::Send(Send { hwnd: handle, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::FramePainted(handle) }),
         Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), pos(size, SWP_SHOWN)),
         Step::Effect(Effect::Arranged),
@@ -358,6 +359,10 @@ fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
         Place::Behind => (Effect::ActivateBehind(handle), 0),
         Place::Front => (Effect::Activate(handle), 1),
     };
+    let focus = match painted {
+        Painted::Frame => Step::FocusBeforePaint(handle),
+        Painted::Nothing => Step::FocusIfNone(handle),
+    };
     let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
         Step::Succeed,
@@ -368,11 +373,11 @@ fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
         send(WM_NCACTIVATE, Param::Value(active), Param::Value(0), Check::Nothing),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-        Step::FocusIfNone(handle),
+        focus,
     ];
     match painted {
         Painted::Frame => steps.extend([
-            send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+            send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::FramePainted(handle)),
             send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
         ]),
         Painted::Nothing => {}
@@ -515,7 +520,7 @@ enum Injected {
     MoveTo(Point),
 }
 
-/// INPUT 一つを出来事にする。
+/// 画面 `screen` の、INPUT 一つを出来事にする。
 ///
 /// # 契約
 /// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、位置への動きかボタンかホイールの一つ以外の MOUSEEVENTF (相対の動きはポインタの加速を受ける)、0 から 65535 でない位置、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
@@ -523,8 +528,8 @@ enum Injected {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([u32; 7]) -> Result<Injected, End>)]
-fn input_event(words: [u32; 7]) -> Result<Injected, End> {
+#[flux_rs::spec(fn([u32; 7], Screen) -> Result<Injected, End>)]
+fn input_event(words: [u32; 7], screen: Screen) -> Result<Injected, End> {
     const API: &str = "SendInput";
     match raw_input(words) {
         RawInput::Keyboard(KeybdInput { vk, scan, flags, time }) => {
@@ -550,7 +555,8 @@ fn input_event(words: [u32; 7]) -> Result<Injected, End> {
                 return Err(unsupported(API, User32Case::TimedInput));
             }
             if flags == MOUSEEVENTF_MOVE_TO {
-                return match (absolute_pixel(dx, SCREEN.x), absolute_pixel(dy, SCREEN.y)) {
+                let (width, height) = screen.size();
+                return match (absolute_pixel(dx, width), absolute_pixel(dy, height)) {
                     (Some(x), Some(y)) => Ok(Injected::MoveTo(Point { x, y })),
                     (_, _) => Err(unsupported(API, User32Case::OtherMouseEvent)),
                 };
@@ -591,7 +597,7 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
             Ok(words) => words,
             Err(reply) => return Ok(reply),
         };
-        events.push(input_event(words)?);
+        events.push(input_event(words, ctx.dll().desktop.screen)?);
     }
     for event in events {
         let (user, _, env) = ctx.parts();

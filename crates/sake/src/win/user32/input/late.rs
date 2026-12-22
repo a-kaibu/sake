@@ -11,7 +11,7 @@ use crate::end::End;
 use crate::win::env::Env;
 use crate::win::state;
 use crate::win::user32::User;
-use super::{SCREEN, mouse_move, mouse_target};
+use super::{mouse_move, mouse_target};
 use super::Point;
 
 /// 動きを積むまでの時間 (Windows の時計の刻み一つ、ナノ秒)。
@@ -49,7 +49,8 @@ pub(super) fn place(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Resul
 /// 篩型で絞らない: 位置はどの値でも (画面の内へ収める)
 #[flux_rs::spec(fn(&mut User, i32, i32) -> bool)]
 pub(super) fn put(user: &mut User, x: i32, y: i32) -> bool {
-    let pt = Point { x: x.clamp(0, SCREEN.x.saturating_sub(1)), y: y.clamp(0, SCREEN.y.saturating_sub(1)) };
+    let (width, height) = user.desktop.screen.size();
+    let pt = Point { x: x.clamp(0, width.saturating_sub(1)), y: y.clamp(0, height.saturating_sub(1)) };
     let moved = pt != user.desktop.cursor;
     user.desktop.cursor = pt;
     moved

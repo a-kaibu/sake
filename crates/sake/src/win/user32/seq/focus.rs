@@ -34,11 +34,49 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
             let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
             let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, partner, 0));
             if crate::win::user32::needs::ime_detached(ctx, hwnd) {
-                return Ok(vec![context, Step::Error(crate::win::error::WinError::INVALID_HANDLE), set_focus, Step::Succeed]);
+                return Ok(vec![context, Step::Error(crate::win::error::WinError::INVALID_HANDLE), set_focus]);
             }
             Ok(vec![context, set_focus])
         }
     }
+}
+
+/// `hwnd` が活性のままで、スレッドにフォーカスが無ければ [`focus`]。
+///
+/// # 契約
+/// - 拒む: [`focus`] の拒むものなら `End`
+/// - 後: 上の動きの段。活性でないかフォーカスがあれば空 @test(sake::guests showpopcap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — キューを作った後で止まる
+pub(super) fn focus_if_none(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
+    let active = ctx.dll().desktop.activation.active() == Some(hwnd);
+    let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
+    if active && none { focus(ctx, thread, hwnd) } else { Ok(Vec::new()) }
+}
+
+/// `hwnd` が imm32 で入力文脈を外したウィンドウなら、フォーカスを移して ERROR_INVALID_HANDLE になった最後のエラーを 0 に戻す。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 外したウィンドウなら最後のエラーは 0、他は変えない @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+pub(super) fn settle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
+    if crate::win::user32::needs::ime_detached(ctx, hwnd) {
+        ctx.set_last_error(crate::win::error::WinError::SUCCESS)?;
+    }
+    Ok(())
+}
+
+/// フォーカスを `hwnd` へ移す段 `steps` に、終わりの最後のエラーの扱い ([`settle`] と同じ) を足したもの。
+///
+/// # 契約
+/// - 後: 入力文脈を外したウィンドウなら `steps` の後に [`Step::Succeed`]、他は `steps` のまま @test(sake::guests showpopcap::the_default_host_matches_windows)
+pub(super) fn settled(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, mut steps: Vec<Step>) -> Vec<Step> {
+    if crate::win::user32::needs::ime_detached(ctx, hwnd) {
+        steps.push(Step::Succeed);
+    }
+    steps
 }
 
 /// 同じ一番上の親の下で、フォーカスを `current` から `hwnd` へ移す段。

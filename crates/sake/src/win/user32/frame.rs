@@ -9,7 +9,6 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::api::window_or_fail;
-use super::input::SCREEN;
 use super::{Point, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
@@ -310,7 +309,10 @@ const MENU: i32 = SM_CYMENU;
 const EDGE: i32 = SM_CXEDGE;
 /// SM_CXMINTRACK・SM_CYMINTRACK。
 pub const MIN_TRACK: (i32, i32) = (SM_CXMINTRACK, SM_CYMINTRACK);
-/// SM_CXMAXTRACK・SM_CYMAXTRACK。
+/// SM_CXMAXTRACK・SM_CYMAXTRACK の番号。
+const SM_CXMAXTRACK_INDEX: i32 = 59;
+const SM_CYMAXTRACK_INDEX: i32 = 60;
+/// SM_CXMAXTRACK・SM_CYMAXTRACK (既定の画面での値)。
 const MAX_TRACK: (i32, i32) = (SM_CXMAXTRACK, SM_CYMAXTRACK);
 
 /// ウィンドウの長方形からクライアントの長方形への、四辺の幅。
@@ -400,31 +402,6 @@ pub fn window_insets(api: &'static str, window: &Window) -> Result<Insets, End> 
     insets(api, window.style, window.ex_style, false)
 }
 
-/// WM_GETMINMAXINFO に入れて渡す初めの値 (MINMAXINFO の 40 バイト)。
-///
-/// # 契約
-/// - 後: ptReserved は 0、ptMaxSize は画面を枠の幅だけ四方に広げた大きさ、ptMaxPosition は枠の幅の負、ptMinTrackSize・ptMaxTrackSize は SM_CXMINTRACK・SM_CXMAXTRACK の組 @test(the_frame_scenario_translated_matches_windows)
-#[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Insets) -> Vec<u8>)]
-pub fn min_max(insets: Insets) -> Vec<u8> {
-    let border = insets.border;
-    let words = [
-        0,
-        0,
-        SCREEN.x.saturating_add(border.saturating_mul(2)),
-        SCREEN.y.saturating_add(border.saturating_mul(2)),
-        border.saturating_neg(),
-        border.saturating_neg(),
-        MIN_TRACK.0,
-        MIN_TRACK.1,
-        MAX_TRACK.0,
-        MAX_TRACK.1,
-    ];
-    crate::guest::le_bytes(&words)
-}
-
 /// # 契約
 /// - 拒む: 測った範囲の外の番号、最後のエラーを 0 以外へ変える番号の一度だけの準備、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
 /// - 後: 測った値を返す。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
@@ -443,7 +420,7 @@ fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<R
     let Some(metric) = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index) else {
         return Err(unsupported(API, User32Case::IndexOutsideMeasured));
     };
-    let value = metric.value.cast_unsigned();
+    let value = on_screen(ctx.dll().desktop.screen, index, metric.value).cast_unsigned();
     let (called, sized) = metric_preparation(ctx.dll().local.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
@@ -579,7 +556,7 @@ fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style,
 fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window) -> Rect) -> Result<Reply, End> {
     if hwnd == desktop::DESKTOP {
         let at = ctx.at();
-        return write_rect(ctx, at, rect, desktop::desktop_rect(), TRUE);
+        return write_rect(ctx, at, rect, desktop::desktop_rect(ctx.dll().desktop.screen), TRUE);
     }
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
@@ -861,6 +838,9 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
 }
 
 pub mod dialog;
+mod screen;
+pub use self::screen::min_max;
+pub(super) use self::screen::on_screen;
 mod tool;
 pub use self::tool::tool_window;
 mod styles;

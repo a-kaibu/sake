@@ -29,6 +29,7 @@ mod target;
 pub(crate) mod track;
 mod under;
 
+use crate::run::Screen;
 use crate::win::cases::User32Case;
 use kome::ThreadId;
 
@@ -45,8 +46,6 @@ use crate::win::api::unsupported;
 use crate::win::{Env, state};
 use super::User;
 
-/// 画面の大きさ (Windows 実機の CI の画面と同じ 1024×768)。カーソルは中央から始まる。
-pub const SCREEN: Point = Point { x: 1024, y: 768 };
 /// WM_ACTIVATEAPP に渡す、他のアプリのスレッドの番号。このプロセスのどのスレッドの番号とも
 /// 重ならない (スレッドの番号は 0x1004 から 4 ずつ)。
 pub const OTHER_APP_THREAD: u32 = 0x0FFC;
@@ -147,6 +146,10 @@ pub struct Click {
 /// 画面とポインタとキーボードと活性化。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Desktop {
+    /// 今の画面の大きさ (ChangeDisplaySettingsA が替える)。
+    pub screen: Screen,
+    /// 始めの画面の大きさ (ChangeDisplaySettingsA(NULL, 0) が戻す)。
+    pub home: Screen,
     /// カーソルの位置 (画面の座標)。
     pub cursor: Point,
     /// 非同期のキーの状態。
@@ -177,13 +180,43 @@ pub struct Desktop {
     serial: u64,
 }
 
-impl Default for Desktop {
-    fn default() -> Desktop {
+/// 画面 `screen` の中央の点。
+///
+/// # 契約
+/// - 後: 幅と高さの半分 @test(sake::guests screenhd::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
+#[flux_rs::spec(fn(Screen) -> Point)]
+const fn centre(screen: Screen) -> Point {
+    let (width, height) = screen.size();
+    Point { x: width / 2, y: height / 2 }
+}
+
+impl Desktop {
+    /// 画面を `screen` に替える。Windows はカーソルを新しい画面の中央へ置く (Windows 実機 guest/screenhd.golden の
+    /// wide.cursor・back.cursor)。
+    ///
+    /// # 契約
+    /// - 後: 画面は `screen`、カーソルはその中央。始めの画面は変えない @test(sake::guests screenhd::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn switch(&mut self, screen: Screen) {
+        self.screen = screen;
+        self.cursor = centre(screen);
+    }
+
+    /// 画面 `screen` の、ウィンドウの無いデスクトップ。
+    ///
+    /// # 契約
+    /// - 後: カーソルは画面の中央にあり、押したキーも活性のウィンドウも無い @test(the_input_scenario_matches_windows)
+    #[must_use]
+    pub fn new(screen: Screen) -> Desktop {
         Desktop {
-            cursor: Point { x: SCREEN.x / 2, y: SCREEN.y / 2 },
+            screen,
+            home: screen,
+            cursor: centre(screen),
             keys: Keys::default(),
             scans: scans::Scans::default(),
-            pointer: pointer::Pointer::default(),
+            pointer: pointer::Pointer::new(centre(screen)),
             activation: Activation::default(),
             last_active: None,
             zorder: Vec::new(),
