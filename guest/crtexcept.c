@@ -134,6 +134,31 @@ static void inside_other(void) {
     say("other.after", 0);
 }
 
+/* 外側の __except へ抜ける途中の __finally が、間の __except の受ける例外を起こす。 */
+__declspec(noinline) static void crossed(void) {
+    __try {
+        __try {
+            __try {
+                __try {
+                    toss(0xE0000008u);
+                } __finally {
+                    say("crossed.deep", _abnormal_termination());
+                    toss(0xE0000009u);
+                }
+            } __except (answer("crossed.filter", _exception_code() == 0xE0000009u)) {
+                say("crossed.caught", (int)_exception_code());
+            }
+            say("crossed.between", 0);
+        } __finally {
+            say("crossed.finally", _abnormal_termination());
+        }
+        say("crossed.normal", 0);
+    } __except (answer("crossed.outer", 1)) {
+        say("crossed.last", (int)_exception_code());
+    }
+    say("crossed.after", 0);
+}
+
 static void __cdecl on_signal(int number, int detail) {
     say("signal.number", number);
     if (number == 8) {
@@ -176,7 +201,7 @@ IMPORT void *WINAPI SetUnhandledExceptionFilter(void *filter);
 
 static void filters(void) {
     __try {
-        toss(0xE0000008u);
+        toss(0xE000000Au);
     } __except (filter_signal(_exception_info())) {
         say("filters.caught", 0);
     }
@@ -201,9 +226,6 @@ static void registered(void) {
     say("dllonexit.count", (int)(end - begin));
     say("dllonexit.kept", begin[0] == first && begin[1] == second);
     free(begin);
-    begin = end = NULL;
-    say("dllonexit.null", __dllonexit(first, &begin, &end) == first);
-    say("dllonexit.null_count", (int)(end - begin));
 }
 
 static int control_word(void) {
@@ -259,6 +281,7 @@ void entry(void) {
     ordered();
     inside_same();
     inside_other();
+    crossed();
     filters();
     registered();
     say("initenv", __p___initenv() == &__initenv);

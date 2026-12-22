@@ -134,6 +134,15 @@ static void direct(int how) {
     }
 }
 
+/* 受けている例外が無いときの投げ直し。 */
+static void empty(void) {
+    __try {
+        throw_again(0);
+    } __except (seen(_exception_info())) {
+        say("empty.caught", 0);
+    }
+}
+
 extern "C" __declspec(noreturn) void entry(void) {
     int how;
     int again;
@@ -144,6 +153,7 @@ extern "C" __declspec(noreturn) void entry(void) {
             guarded(how, again);
         }
     }
+    empty();
     fflush(stdout);
     ExitProcess(42);
 }
