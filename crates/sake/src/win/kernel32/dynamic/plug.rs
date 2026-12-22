@@ -660,7 +660,7 @@ fn dropped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Res
 ///
 /// # 契約
 /// - 拒む: [`dropped`]・[`detach`] の拒むもの
-/// - 後: 起動のときに読み込んだ DLL は何もせず TRUE。他は数を一つ減らし、着かなくなった DLL を [`leaving`] の順に外して TRUE @test(sake::guests loadplug::the_default_host_matches_windows)
+/// - 後: 起動のときに読み込んだ DLL は何もせず TRUE。他は数を一つ減らし、着かなくなった DLL を [`leaving`] の順に外して TRUE。[`table_runtime`] の DLL (quartz.dll) が外れれば最後のエラーは ERROR_CLASS_DOES_NOT_EXIST @test(sake::guests loadplug::the_default_host_matches_windows) @test(sake::guests loadquartz::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を減らした後で止まる
 ///
@@ -676,7 +676,9 @@ pub(super) fn free(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, 
         needs::loader_leave(ctx)?;
         return Ok(Reply::Return(TRUE));
     };
-    let phase = Phase::Detach { dying, next: 0, done: Done { value: TRUE, error: None } };
+    // Windows の quartz.dll は外れるときに登録していないクラスを消そうとする (guest/loadquartz.golden の free)。
+    let error = dying.names().iter().any(|name| table_runtime(name)).then_some(WinError::CLASS_DOES_NOT_EXIST);
+    let phase = Phase::Detach { dying, next: 0, done: Done { value: TRUE, error } };
     ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api: API, phase });
     detach(ctx)
 }
