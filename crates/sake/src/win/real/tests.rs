@@ -1,14 +1,30 @@
 //! 四則と整数からの変換を、SSE の命令の実装 (sake-cpu の ieee、実 CPU と照らしてある) と照らす。
 
 use proptest::prelude::*;
+use sake_cpu::f80::F80;
 use sake_cpu::ieee::{self, Mode, Size};
 
-use super::{Double, Real};
+use super::{Double, FAR_TURNS, Real};
 
 /// 数のビット列。0・無限大・NaN・非正規化数・境の数がよく出る。
 fn bits() -> impl Strategy<Value = u32> {
     let edges = vec![0u32, 1, 0x007f_ffff, 0x0080_0000, 0x3f80_0000, 0x7f7f_ffff, 0x7f80_0000, 0x7f80_0001, 0x7fa0_0000, 0x7fc0_0000, 0x7fff_ffff];
     prop_oneof![any::<u32>(), (prop::sample::select(edges), any::<bool>()).prop_map(|(bits, negative)| if negative { bits | 0x8000_0000 } else { bits })]
+}
+
+/// 三角関数の命令の範囲の外 (2^63 以上) の全ての指数と、仮数の端と間: FPREM1 は二度までで終わり、余りは範囲に入る。
+#[test]
+fn huge_angles_come_into_range() {
+    for exponent in 190u32..255 {
+        for fraction in (0..0x80_0000u32).step_by(0x1001).chain([0x7f_ffff]) {
+            for sign in [0, 0x8000_0000] {
+                let first = F80::from_f32_bits(sign | exponent << 23 | fraction).value.remainder(FAR_TURNS, true);
+                let last = if first.partial { first.value.value.remainder(FAR_TURNS, true) } else { first };
+                assert!(!last.partial);
+                assert!(last.value.value.sign_exponent & 0x7fff < 0x3fff + 63);
+            }
+        }
+    }
 }
 
 proptest! {

@@ -97,6 +97,9 @@
 //! - 引数で受けた閉包を参照で `Option` の `and_then` に渡す (`fn f(change: impl Fn(P) -> Option<P>)` の `x.and_then(&change)`):
 //!   flux-middle の queries.rs が「cannot generate default assoc refinement for extern trait」で止まった (写像の裏の
 //!   道筋の付け替え、kernel32/mapping.rs)。名前のある関数で書く。
+//! - 列挙の中の列挙と配列を一緒に分ける腕に条件を付けて並べる (`Packed::Bin(VectorBin::And | .., [a, b]) if a == b => ..` と
+//!   `Packed::Pick(_, [a, b]) if a == b => ..`): flux-refineck の type_env.rs が「unexpected types」で止まった (128 ビットの値の簡約、
+//!   sake-ssa の ir/vector.rs)。演算ごとの関数に分け、腕の中の if で分ける。
 //! - 繰り返しを `Result` に入れて返す (`fn checked(text: &str) -> Result<impl Iterator<Item = &str>, String>`): flux-infer の projections.rs が
 //!   「impossible case reached」で止まった (実機の出力の行、build/fold.rs)。集めた `Vec` を返す。
 //! - Option を並べた繰り返しを flatten して写す (`self.slots.iter().flatten().copied()`): flux-infer の projections.rs が
@@ -189,7 +192,8 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 9] = [
+const PATTERNS: [(&str, &str); 10] = [
+    (", [a, b]) if a == b =>", "列挙の中の列挙と配列を一緒に分ける腕に条件を付けると Flux が ICE で止まる (unexpected types。腕の中の if で分ける)"),
     (")).filter(|(_", "組を作る map の後に組の形の閉包の filter を続けると Flux が ICE で止まる (impossible case reached、gdi32 の字の画素の並べ方。for 文と if で書く)"),
     ("8).filter(move |", "整数の範囲を move の閉包の filter で絞った繰り返しを返すと Flux が ICE で止まる (impossible case reached。呼ぶ側で for 文と if で書く)"),
     (".and_then(&", "引数の閉包を参照で and_then に渡すと Flux が ICE で止まる (cannot generate default assoc refinement for extern trait。名前のある関数か if で書く)"),
