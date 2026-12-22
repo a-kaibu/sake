@@ -120,6 +120,17 @@ static DWORD WINAPI worker(LPVOID unused) {
     return 0;
 }
 
+static HANDLE peeked;
+static BOOL peek_answer;
+static DWORD peek_available;
+
+static DWORD WINAPI peeker(LPVOID unused) {
+    (void)unused;
+    peek_available = 0x77;
+    peek_answer = PeekNamedPipe(peeked, NULL, 0, NULL, &peek_available, NULL);
+    return 0;
+}
+
 static HANDLE begin(HANDLE pipe, BOOL reads, DWORD len) {
     work.pipe = pipe;
     work.reads = reads;
@@ -306,15 +317,22 @@ static void basics(void) {
 }
 
 static void waits(void) {
+    HANDLE peek_thread;
     HANDLE r;
     HANDLE w;
     HANDLE thread;
     make(&r, &w, 0);
     thread = begin(r, TRUE, 10);
     finished("reader.empty", thread);
-    do_peek("reader.peek", r, 4);
+    /* 同じハンドルの覗き見は、待っている読み出しが済むまで待つ。 */
+    peeked = r;
+    peek_thread = CreateThread(NULL, 0, peeker, NULL, 0, NULL);
+    line("peeker.waits", WaitForSingleObject(peek_thread, 150));
     do_write("reader.write", w, "abcd", 4);
     finished("reader.woken", thread);
+    line("peeker.done", WaitForSingleObject(peek_thread, 1000));
+    say("peeker", peek_answer, peek_available);
+    CloseHandle(peek_thread);
     do_peek("reader.left", r, 4);
     thread = begin(r, TRUE, 2);
     finished("short.empty", thread);
