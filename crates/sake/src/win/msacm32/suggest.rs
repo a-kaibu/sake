@@ -1,4 +1,4 @@
-//! 形式の勧め (acmFormatSuggest)。決まりは Windows 実機 (guest/acmstream.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
+//! 形式の勧め (acmFormatSuggest)。決まりは Windows 実機 (guest/acmstream.golden・guest/acmadmin.golden・guest/acmedge.golden・guest/acmforeign.golden) で測った。
 //!
 //! 管理は、元の形式を扱う駆動部に順に聞き、初めに勧めたものを写す。勧め方は駆動部ごとに違う ([`offer`])。
 
@@ -395,21 +395,66 @@ fn wish(ctx: &mut Ctx<'_, '_, Msacm32>, to: u32, room: u32, flags: u32) -> Resul
     })
 }
 
+/// 勧めを聞く元の形式。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    /// Windows の駆動部のどれかが扱う形式。
+    Known(Format),
+    /// Windows の駆動部のどれも扱わない種類 (Ogg Vorbis など)。種類の番号の他の欄は答えを変えない。
+    Foreign,
+}
+
+impl Source {
+    /// `from` の元の形式。
+    ///
+    /// # 契約
+    /// - 拒む: 読めない形式か、標準でない形式か、[`Format::read`] の拒む形式なら `api` の `End`
+    /// - 後: どの駆動部も扱わない種類なら [`Source::Foreign`]、他はその形式 @test(sake::guests acmforeign::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows)
+    /// - 変える: ctx
+    /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
+    #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32) -> Result<Source, End>)]
+    fn read(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, from: u32) -> Result<Source, End> {
+        let tag = own::short(ctx, api, from)?;
+        if every().iter().all(|(_, driver)| driver.size(Some(tag)).is_none()) {
+            return Ok(Source::Foreign);
+        }
+        Format::read(ctx, api, from)?.map(Source::Known).ok_or(unsupported(api, Msacm32Case::SuggestedShape))
+    }
+
+    /// 駆動部の扱う種類の番号。
+    ///
+    /// # 契約
+    /// - 拒む: どの駆動部も扱わなければ `None`
+    /// - 後: その形式の wFormatTag @test(sake::guests acmforeign::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号を写すだけ
+    #[flux_rs::spec(fn(&Self) -> Option<u16>)]
+    const fn tag(&self) -> Option<u16> {
+        match self {
+            Source::Known(format) => Some(format.tag()),
+            Source::Foreign => None,
+        }
+    }
+}
+
 /// 駆動部を決めない勧めを探す。
 ///
 /// # 契約
-/// - 拒む: 求めた形式を扱う駆動部が無ければ ACMERR_NOTPOSSIBLE、写す先がその形式の大きさに足りなければ MMSYSERR_INVALPARAM、元と求めた形式の両方を扱う駆動部が無ければ MMSYSERR_NODRIVER。他は最後に聞いた駆動部の答えで、断った全ての駆動部が順に書いた値
-/// - 後: 初めに勧めた駆動部の形式 @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
+/// - 拒む: 求めた形式を扱う駆動部が無ければ ACMERR_NOTPOSSIBLE、写す先がその形式の大きさに足りなければ MMSYSERR_INVALPARAM、元と求めた形式の両方を扱う駆動部が無いか、元をどの駆動部も扱わなければ MMSYSERR_NODRIVER。他は最後に聞いた駆動部の答えで、断った全ての駆動部が順に書いた値
+/// - 後: 初めに勧めた駆動部の形式 @kani(acm_foreign_source) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
-#[flux_rs::spec(fn(&Format, &Wish) -> Result<Vec<u8>, Refusal>)]
-fn search(source: &Format, wish: &Wish) -> Result<Vec<u8>, Refusal> {
+#[flux_rs::spec(fn(&Source, &Wish) -> Result<Vec<u8>, Refusal>)]
+fn search(source: &Source, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     let Some(size) = every().into_iter().filter_map(|(_, driver)| driver.size(wish.tag.map(u32::from))).max() else { return Err(Refusal::new(NOTPOSSIBLE)) };
     if wish.tag.is_some() && wish.room < size {
         return Err(Refusal::new(INVALPARAM));
     }
+    let mut refusal = Refusal::new(NODRIVER);
+    let Source::Known(source) = source else { return Err(refusal) };
     let plain = source.tag() == TAG_PCM && wish.tag == Some(TAG_PCM);
-    let mut refusal = Refusal::new(if wish.tag.is_some() { NODRIVER } else { NOTPOSSIBLE });
     // PCM の変換だけに初めに聞き、断られたら、一覧の順に全ての駆動部 (終わりの PCM の変換も) に聞く。
     let first = searched().into_iter().take(1);
     for (_, driver) in first.chain(every()) {
@@ -431,20 +476,24 @@ fn search(source: &Format, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// 開いた駆動部 `driver` の勧め。
 ///
 /// # 契約
-/// - 拒む: 扱わない種類を求めれば ACMERR_NOTPOSSIBLE、決めた種類か、決めなければその駆動部の最も大きい形式に写す先が足りなければ MMSYSERR_INVALPARAM、他は [`offer`] の答え
-/// - 後: [`offer`] の答え。最後のエラーは、種類を決めない小さい写す先と扱わない種類なら変えず、他は [`touch`] のとおり @test(sake::guests acmleft::the_default_host_matches_windows)
+/// - 拒む: 扱わない種類を求めれば ACMERR_NOTPOSSIBLE、決めた種類か、決めなければその駆動部の最も大きい形式に写す先が足りなければ MMSYSERR_INVALPARAM、どの駆動部も扱わない元は ACMERR_NOTPOSSIBLE、他は [`offer`] の答え
+/// - 後: [`offer`] の答え。最後のエラーは、種類を決めない小さい写す先と扱わない種類なら変えず、他は [`touch`] のとおり @test(sake::guests acmleft::the_default_host_matches_windows) @test(sake::guests acmforeign::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 欄はどの値でも (合わなければ拒む)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &AcmDriver, &Format, &Wish) -> Result<Result<Vec<u8>, Refusal>, End>)]
-fn asked(ctx: &mut Ctx<'_, '_, Msacm32>, driver: &AcmDriver, source: &Format, wish: &Wish) -> Result<Result<Vec<u8>, Refusal>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &AcmDriver, &Source, &Wish) -> Result<Result<Vec<u8>, Refusal>, End>)]
+fn asked(ctx: &mut Ctx<'_, '_, Msacm32>, driver: &AcmDriver, source: &Source, wish: &Wish) -> Result<Result<Vec<u8>, Refusal>, End> {
     let Some(size) = driver.size(wish.tag.map(u32::from)) else { return Ok(Err(Refusal::new(NOTPOSSIBLE))) };
     if wish.tag.is_none() && wish.room < size {
         return Ok(Err(Refusal::new(INVALPARAM)));
     }
     touch(ctx, driver)?;
-    Ok(if wish.room < size { Err(Refusal::new(INVALPARAM)) } else { offer(style(driver), source, wish) })
+    Ok(match source {
+        _ if wish.room < size => Err(Refusal::new(INVALPARAM)),
+        Source::Known(source) => offer(style(driver), source, wish),
+        Source::Foreign => Err(Refusal::new(NOTPOSSIBLE)),
+    })
 }
 
 /// 関数の値と、写す先へ書く位置と中身。
@@ -479,7 +528,7 @@ pub(super) fn built_in(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked:
     if !both {
         return Ok(None);
     }
-    let source = Format::read(ctx, api, asked.from)?.ok_or(unsupported(api, Msacm32Case::SuggestedShape))?;
+    let source = Source::read(ctx, api, asked.from)?;
     let mut wish = wish(ctx, asked.to, asked.room, asked.flags)?;
     wish.tag = wished.and_then(|tag| u16::try_from(tag).ok());
     Ok(Some(written(search(&source, &wish))))
@@ -489,7 +538,7 @@ pub(super) fn built_in(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked:
 ///
 /// # 契約
 /// - 拒む: 扱わない元の形式、読めないか書けない形式なら `End`
-/// - 後: 知らない旗は MMSYSERR_INVALFLAG、NULL の形式は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。他は [`asked`] か [`search`] の答えで、勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows)
+/// - 後: 知らない旗は MMSYSERR_INVALFLAG、NULL の形式は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を 0 に決めるか、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。他は [`asked`] か [`search`] の答えで、勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmforeign::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 形式を書く途中で止まる
 ///
@@ -513,14 +562,18 @@ fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, f
     {
         return Ok(reply);
     }
-    let source = Format::read(ctx, API, from)?.ok_or(unsupported(API, Msacm32Case::SuggestedShape))?;
+    // 求めた種類が 0 なら、管理は駆動部にも元の形式にも聞かずに断る。
+    if flags & SUGGEST_TAG != 0 && own::short(ctx, API, to)? == 0 {
+        return Ok(Reply::Return(INVALPARAM));
+    }
+    let source = Source::read(ctx, API, from)?;
     load(ctx)?;
     let wish = wish(ctx, to, room, flags)?;
     let answer = if let Some(driver) = driver {
         asked(ctx, driver, &source, &wish)?
     } else {
         // 種類を決めずに PCM でない元を渡すと、管理が先に、全ての形式の入る写す先かを見る。
-        if wish.tag.is_none() && source.tag() != TAG_PCM && room < Place::largest(None).max(ctx.dll().own_largest(None)).unwrap_or_default() {
+        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room < Place::largest(None).max(ctx.dll().own_largest(None)).unwrap_or_default() {
             return Ok(Reply::Return(INVALPARAM));
         }
         ctx.set_last_error(WinError::SUCCESS)?;
