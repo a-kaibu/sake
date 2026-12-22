@@ -15,6 +15,8 @@ use crate::win::Reply;
 const RT_MENU: u16 = 4;
 /// 資源の項目の印: 灰色の (選べない) 項目 (MF_GRAYED)。
 const MF_GRAYED: u16 = 0x0001;
+/// 資源の項目の印: 灰色に見えないが選べない項目 (MF_DISABLED。INACTIVE)。
+const MF_DISABLED: u16 = 0x0002;
 /// 資源の項目の印: 印をつけた項目 (MF_CHECKED)。
 const MF_CHECKED: u16 = 0x0008;
 /// 資源の項目の印: サブメニュー (MF_POPUP)。
@@ -80,7 +82,7 @@ fn broken() -> End {
 /// 資源の一つの段 (と入れ子のサブメニュー) を読み、メニューを作る。
 ///
 /// # 契約
-/// - 拒む: 壊れた資源、測っていない項目の印 (MF_GRAYED・MF_CHECKED・MF_POPUP・MF_END の他)、印のある名前の空の項目、項目の無い段、[`DEPTH_LIMIT`] より深い入れ子、ハンドルが尽きれば `End`
+/// - 拒む: 壊れた資源、測っていない項目の印 (MF_GRAYED・MF_DISABLED・MF_CHECKED・MF_POPUP・MF_END の他)、印のある名前の空の項目、項目の無い段、[`DEPTH_LIMIT`] より深い入れ子、ハンドルが尽きれば `End`
 /// - 後: 段の項目 (サブメニューは先に作ったハンドル) のメニューのハンドル。名前の空の項目は灰色で選べない項目にし、サブメニューでなければ区切りにする @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
 /// - 変える: menus, reader.at
 /// - 失敗: 変えうる menus, reader.at — 入れ子のサブメニューを作った後で止まる
@@ -95,14 +97,14 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
     let mut menu = Menu::default();
     loop {
         let flags = reader.word()?;
-        if flags & !(MF_GRAYED | MF_CHECKED | MF_POPUP | MF_END) != 0 {
+        if flags & !(MF_GRAYED | MF_DISABLED | MF_CHECKED | MF_POPUP | MF_END) != 0 {
             return Err(unsupported(API, User32Case::UnmeasuredItemMark));
         }
         let id = if flags & MF_POPUP == 0 { Some(reader.word()?) } else { None };
         let text = reader.text()?;
         // 名前の空の項目は灰色で選べない項目になり、サブメニューでなければ区切りになる (guest/menusep.golden)。
         let empty = text.is_empty();
-        if empty && flags & (MF_GRAYED | MF_CHECKED) != 0 {
+        if empty && flags & (MF_GRAYED | MF_DISABLED | MF_CHECKED) != 0 {
             return Err(unsupported(API, User32Case::EmptyNameItemWithMark));
         }
         let target = match id {
@@ -110,7 +112,7 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
             Some(id) => Target::Command(id),
             None => Target::Popup(parse(reader, menus, depth.saturating_add(1))?),
         };
-        menu.items.push(Item { checked: flags & MF_CHECKED != 0, grayed: empty || flags & MF_GRAYED != 0, disabled: empty, target, text, picture: false, data: 0, measured: false });
+        menu.items.push(Item { checked: flags & MF_CHECKED != 0, grayed: empty || flags & MF_GRAYED != 0, disabled: empty || flags & MF_DISABLED != 0, target, text, picture: false, data: 0, radio: false, measured: false });
         if flags & MF_END != 0 {
             break;
         }

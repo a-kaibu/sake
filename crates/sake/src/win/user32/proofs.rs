@@ -182,6 +182,7 @@ fn user_insert_menu_item_shape() {
             assert_eq!(kept, if mask == 0x32 { data } else { 0 });
         }
         Ok(Shape::Separator) => assert!(separator),
+        Ok(Shape::Full(_) | Shape::FullSeparator) => panic!("全ての欄の形"),
         Err(_) => assert!(!text && !separator),
     }
 }

@@ -7,6 +7,7 @@
  * - gray・enable: 項目を灰色にする・灰色の項目を選べるようにする。shut: 項目のポップアップを灰色にする。
  * - delete: 項目を消す。replace: ウィンドウのメニューを、同じ番号の項目が別の位置にある別のメニューに替える。strip: ウィンドウのメニューを外す。
  * - insert: 項目のポップアップの前に別の項目を入れる (位置が変わる)。
+ * - 変える関数の動くあいだに届いたメッセージの番号 (during) と、その答え (did) も書く。
  * - disable: ウィンドウを無効にする。capture: マウスを捕まえる。destroy: ウィンドウを壊す。
  */
 #include "out.h"
@@ -40,6 +41,7 @@ static const char *const deeds[] = {"gray", "enable", "shut", "delete", "replace
 static HINSTANCE instance;
 static HANDLE bars[2];
 static int recording;
+static int acting;
 static UINT moment;
 static int deed;
 static UINT chosen;
@@ -66,41 +68,52 @@ static void put_menu(HANDLE value) {
 }
 
 static void act(HWND hwnd) {
+    DWORD answer = 0;
+    acting = 1;
     switch (deed) {
     case 0:
-        EnableMenuItem(bars[0], chosen, 1);
+        answer = (DWORD)EnableMenuItem(bars[0], chosen, 1);
         break;
     case 1:
-        EnableMenuItem(bars[0], chosen, 0);
+        answer = (DWORD)EnableMenuItem(bars[0], chosen, 0);
         break;
     case 2:
-        EnableMenuItem(bars[0], 1, BY_POSITION | 1);
+        answer = (DWORD)EnableMenuItem(bars[0], 1, BY_POSITION | 1);
         break;
     case 3:
-        DeleteMenu(bars[0], chosen, 0);
+        answer = (DWORD)DeleteMenu(bars[0], chosen, 0);
         break;
     case 4:
-        SetMenu(hwnd, bars[1]);
+        answer = (DWORD)SetMenu(hwnd, bars[1]);
         break;
     case 5:
-        SetMenu(hwnd, NULL);
+        answer = (DWORD)SetMenu(hwnd, NULL);
         break;
     case 6:
-        InsertMenuA(bars[0], 0, BY_POSITION, 60, "First");
+        answer = (DWORD)InsertMenuA(bars[0], 0, BY_POSITION, 60, "First");
         break;
     case 7:
-        EnableWindow(hwnd, 0);
+        answer = (DWORD)EnableWindow(hwnd, 0);
         break;
     case 8:
-        SetCapture(hwnd);
+        answer = SetCapture(hwnd) == NULL;
         break;
     default:
-        DestroyWindow(hwnd);
+        answer = (DWORD)DestroyWindow(hwnd);
         break;
     }
+    acting = 0;
+    put("  did=");
+    put_hex(answer);
+    put("\r\n");
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (acting) {
+        put("  during msg=");
+        put_hex(msg);
+        put("\r\n");
+    }
     if (recording && (msg == 0x0111u || msg == 0x0116u || msg == 0x0117u || msg == 0x0125u)) {
         put("  got msg=");
         put_hex(msg);
