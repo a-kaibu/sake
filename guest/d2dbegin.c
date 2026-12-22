@@ -116,6 +116,14 @@ static void saved(void) {
         fill(got, 13);
         SLOT(CALL1, target, TARGET_GET_TRANSFORM)(target, (DWORD)got);
         words("restored.transform", got, 7);
+        /* 知らない滑らかさの番号を戻す。 */
+        SLOT(CALL1, block, BLOCK_GET_DESCRIPTION)(block, (DWORD)got);
+        got[0] = 7;
+        got[1] = 9;
+        SLOT(CALL1, block, BLOCK_SET_DESCRIPTION)(block, (DWORD)got);
+        SLOT(CALL1, target, TARGET_RESTORE_DRAWING_STATE)(target, (DWORD)block);
+        line("unknown.antialias", SLOT(CALL0, target, TARGET_GET_ANTIALIAS_MODE)(target));
+        line("unknown.text", SLOT(CALL0, target, TARGET_GET_TEXT_ANTIALIAS_MODE)(target));
         if (pass == 1) {
             line("saved.end", end(target));
         }

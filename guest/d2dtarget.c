@@ -107,6 +107,25 @@ static void creations(void) {
     made_with("window", 0, 0, properties, place);
     place[0] = 0x12345678u;
     made_with("window", 0, 1, properties, place);
+    /* 誤りが重なるとき、どれを先に見るか。 */
+    {
+        static const DWORD mixed[][4] = {{88, 0, 64, 0}, {0, 4, 64, 0}, {0, 0, 0xFFFFFFFFu, 0}, {88, 0, 0xFFFFFFFFu, 0}, {0, 0, 64, 4}, {88, 0, 64, 4}, {0, 0, 0xFFFFFFFFu, 4}};
+        for (i = 0; i < 7; i++) {
+            properties[i] = 0;
+        }
+        for (i = 0; i < sizeof mixed / sizeof mixed[0]; i++) {
+            for (k = 0; k < 2; k++) {
+                properties[1] = mixed[i][0];
+                properties[2] = mixed[i][1];
+                place[0] = k == 0 ? (DWORD)window : 0;
+                place[1] = mixed[i][2];
+                place[2] = 48;
+                place[3] = mixed[i][3];
+                words("mixed", mixed[i], 4);
+                made_with("mixed.target", k, 0, properties, place);
+            }
+        }
+    }
 }
 
 /* 描く間に `slot` を呼び、終わりの答えを書く。 */
@@ -224,7 +243,7 @@ static void compatible(const char *name, void *parent, const DWORD *size, const 
 static void compatibles(void) {
     static const DWORD sizes[][2] = {{TEN, TWO}, {0x41240000u, 0x40066666u}, {ZERO, TEN}, {MINUS, TEN}, {NAN, TEN}, {HUGE, TEN}};
     static const DWORD pixels[][2] = {{20, 30}, {0, 30}, {30, 0}, {16384, 1}, {16385, 1}};
-    static const DWORD formats[][2] = {{0, 0}, {87, 1}, {87, 3}, {87, 2}, {28, 1}, {65, 1}, {65, 0}, {88, 3}, {2, 1}, {0, 1}, {0, 3}};
+    static const DWORD formats[][2] = {{0, 0}, {87, 1}, {87, 3}, {87, 2}, {28, 1}, {65, 1}, {65, 0}, {88, 3}, {2, 1}, {0, 1}, {0, 3}, {28, 3}, {2, 3}, {65, 2}, {10, 1}, {91, 1}, {87, 4}};
     static const DWORD options[] = {1, 2, 3, 0xFFFFFFFFu};
     void *parent = target_new();
     void *made = UNTOUCHED;

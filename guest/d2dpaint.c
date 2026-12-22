@@ -275,6 +275,10 @@ static void clips(void) {
     unclip();
     rectangle(target, 8.0f, 1.0f, 14.0f, 6.0f, brush);
     show("clip.error", end(target));
+    /* 誤りで終えた一枚の後に、下地を塗らずに描く。 */
+    begin(target);
+    rectangle(target, 16.0f, 8.0f, 20.0f, 12.0f, brush);
+    show("clip.error.kept", end(target));
     release(brush);
 }
 
@@ -441,6 +445,26 @@ static void children(void) {
         show("child.left", end(target));
         release(image);
     }
+    /* 誤りで終えた描画先のビットマップ。 */
+    SLOT(CALL5, target, TARGET_CREATE_COMPATIBLE_RENDER_TARGET)(target, (DWORD)size, 0, 0, 0, (DWORD)&child);
+    SLOT(CALL1, child, TARGET_GET_BITMAP)(child, (DWORD)&image);
+    begin(child);
+    rectangle(child, 1.0f, 1.0f, 7.5f, 6.0f, brush);
+    line("child.good", end(child));
+    begin(child);
+    rectangle(child, 4.0f, 3.0f, 11.0f, 7.25f, brush);
+    SLOT(CALL0, child, TARGET_POP_AXIS_ALIGNED_CLIP)(child);
+    line("child.bad", end(child));
+    start();
+    draw_bitmap(target, image, NULL, 1.0f, NEAREST, NULL);
+    show("child.bad.draw", end(target));
+    begin(child);
+    line("child.next", end(child));
+    start();
+    draw_bitmap(target, image, NULL, 1.0f, NEAREST, NULL);
+    show("child.next.draw", end(target));
+    release(child);
+    release(image);
     release(brush);
 }
 
@@ -452,12 +476,21 @@ static void sizes(void) {
     for (i = 0; i < 4; i++) {
         line("size.resize", SLOT(CALL1, target, TARGET_RESIZE)(target, (DWORD)all[i]));
         show("size.resized", 0);
+        /* 大きさを変えた後の、下地を塗らない一枚。 */
+        begin(target);
+        rectangle(target, 2.0f, 2.0f, 6.0f, 5.0f, brush);
+        show("size.kept", end(target));
         start();
         rectangle(target, 1.0f, 1.0f, 5.0f, 4.0f, brush);
         rectangle(target, 9.0f, 5.0f, 12.0f, 8.0f, brush);
         rectangle(target, 20.0f, 9.0f, 40.0f, 30.0f, brush);
         show("size.draw", end(target));
     }
+    /* 同じ大きさに変える。 */
+    line("size.same", SLOT(CALL1, target, TARGET_RESIZE)(target, (DWORD)all[3]));
+    begin(target);
+    rectangle(target, 2.0f, 2.0f, 6.0f, 5.0f, brush);
+    show("size.same.kept", end(target));
     /* Flush の後で終える前の画素。 */
     start();
     rectangle(target, 1.0f, 1.0f, 20.0f, 4.0f, brush);
@@ -515,7 +548,6 @@ void entry(void) {
     line("target", target_with(properties, place, &target));
     /* 構造体を返す方法は、渡した番地を返す。 */
     line("structure", SLOT(CALL1, target, TARGET_GET_SIZE)(target, (DWORD)got) == (DWORD)got);
-    show("fresh", 0);
     clears();
     fills();
     transforms();

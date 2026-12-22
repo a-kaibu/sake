@@ -72,6 +72,23 @@ static void creations(void) {
     }
     /* 一行だけなら一行のバイト数を見るか。 */
     tried("bitmap.single", 4, 1, pixels, 0, plain);
+    /* 誤りが重なるとき、どれを先に見るか。 */
+    {
+        static const DWORD mixed[][7] = {
+            {4, 2, 0, BGRA, 2, MINUS, MINUS}, {0xFFFFFFFFu, 2, 0, BGRA, 2, 0, 0}, {0xFFFFFFFFu, 2, 0, BGRA, 1, MINUS, MINUS}, {4, 2, 1, BGRA, 2, 0, 0}, {4, 2, 1, BGRA, 1, MINUS, MINUS},
+            {0xFFFFFFFFu, 2, 1, BGRA, 1, 0, 0}, {8388608, 1, 0, BGRA, 1, 0, 0}, {8388609, 1, 0, BGRA, 1, 0, 0}, {0x80000000u, 1, 0, BGRA, 1, 0, 0}, {0, 4, 1, BGRA, 1, 0, 0},
+        };
+        for (i = 0; i < sizeof mixed / sizeof mixed[0]; i++) {
+            void *made = UNTOUCHED;
+            DWORD hr;
+            words("mixed", mixed[i], 7);
+            hr = SLOT(CALL6, target, TARGET_CREATE_BITMAP)(target, mixed[i][0], mixed[i][1], mixed[i][2] ? (DWORD)pixels : 0, 0, (DWORD)&mixed[i][3], (DWORD)&made);
+            made_line("mixed.bitmap", hr, &made);
+            if (hr == 0) {
+                release_line("mixed.release", made);
+            }
+        }
+    }
     /* 描画先の一インチの点の数を継ぐか。 */
     SLOT(CALL2, target, TARGET_SET_DPI)(target, DOTS144, DOTS120);
     tried("bitmap.inherit", 40, 20, NULL, 0, plain);
