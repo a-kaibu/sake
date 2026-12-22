@@ -51,7 +51,10 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 今の色か番号 @test(vertices_take_the_current_values)
+    ///
+    /// 篩型で絞らない: どの値でも
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> [f32; 4])]
     pub const fn color(&self) -> [f32; 4] {
         if indexed(self.format) { [self.groups.current.index, 0.0, 0.0, 0.0] } else { self.groups.current.color }
     }

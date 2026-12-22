@@ -1,8 +1,9 @@
 //! 滑らかな線の画素 (GL_LINE_SMOOTH。kikizake の opengl の raster-mode-*・raster-open-*・line-aa-wide-*・line-smooth-blend-*、
 //! Windows 実機)。
 
-use crate::number::{narrow, truncated};
+use crate::number::{narrow, octet, truncated};
 use crate::shape::corner::{Corner, zip};
+use crate::shape::fill::low;
 use crate::shape::smooth::{Place, biased, cut, single, unbiased};
 
 /// 2 の 31 乗。
@@ -52,7 +53,10 @@ fn wall([x, y, z, w]: [f32; 4], wall: u8) -> (f32, bool) {
 /// # 契約
 /// - 拒む: 一つの面の外に両端があれば `None`
 /// - 後: 切った線の両端と、それぞれが初めに見える範囲の外にあったか @test(threads_are_cut_by_the_view)
+///
+/// 篩型で絞らない: どの値でも
 #[must_use]
+#[flux_rs::spec(fn([End; 2]) -> Option<([End; 2], [bool; 2])>)]
 pub fn within(ends: [End; 2]) -> Option<([End; 2], [bool; 2])> {
     let outside = |end: End| (0..6).map(move |at| wall(end.clip, at).1);
     let [first, second] = ends;
@@ -60,8 +64,10 @@ pub fn within(ends: [End; 2]) -> Option<([End; 2], [bool; 2])> {
         return None;
     }
     let mut held = ends;
-    for (at, _) in outside(first).zip(outside(second)).enumerate().filter(|(_, (first, second))| *first || *second) {
-        let at = u8::try_from(at).unwrap_or(u8::MAX);
+    for (at, is_out) in (0..6).zip(outside(first).zip(outside(second)).map(|(first, second)| first || second)) {
+        if !is_out {
+            continue;
+        }
         let [a, b] = held;
         let [(before, _), (after, _)] = [a, b].map(|end| wall(end.clip, at));
         let toward = |outside: End, inside: End, far: f32, near: f32| {
@@ -106,8 +112,8 @@ impl Dashes {
     /// - 後: 0 から 1。隣り合う二つのビットを、画素の掛かる割合で混ぜたもの @test(dashes_blend_neighbouring_bits)
     ///
     /// 篩型で絞らない: どの長さでも
-    #[flux_rs::spec(fn(&Self, f32) -> f32)]
-    fn keeps(&self, length: f32) -> f32 {
+    #[flux_rs::spec(fn(Self, f32) -> f32)]
+    fn keeps(self, length: f32) -> f32 {
         let factor = f32::from(self.factor);
         let start = (f32::from(self.phase.position) * factor + f32::from(self.phase.count)) - 0.5;
         let at = start + if length > 0.5 { length } else { 0.5 };
@@ -127,8 +133,7 @@ impl Dashes {
         let factor = i64::from(self.factor);
         let position = i64::from(self.phase.position).saturating_add(steps.checked_div(factor).unwrap_or(0)) & 15;
         let count = i64::from(self.phase.count).saturating_add(steps).checked_rem(factor).unwrap_or(0);
-        let byte = |value: i64| u8::try_from(value).unwrap_or(0);
-        Phase { position: byte(position), count: byte(count) }
+        Phase { position: octet(low(position)), count: octet(low(count)) }
     }
 }
 
@@ -172,6 +177,24 @@ struct Step {
     fraction: u32,
 }
 
+impl Step {
+    /// 線の始まりより半画素も手前ではないか。
+    ///
+    /// # 契約
+    /// - 後: 半画素手前より先なら真。数でない値は偽 @test(threads_start_half_a_pixel_before)
+    fn is_ahead(&self) -> bool {
+        self.along > -0.5
+    }
+
+    /// 線の始まりより半画素以上手前か。
+    ///
+    /// # 契約
+    /// - 後: 半画素以上手前なら真。数でない値は偽 @test(threads_start_half_a_pixel_before)
+    fn is_behind(&self) -> bool {
+        self.along <= -0.5
+    }
+}
+
 /// 一歩の動き。
 #[derive(Clone, Copy, Debug)]
 struct Pace {
@@ -199,6 +222,9 @@ impl Gait {
     ///
     /// # 契約
     /// - 後: 一番上のビットが立っていれば斜めの一歩 @test(threads_fade_at_their_sides)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&Self, u32) -> Pace)]
     const fn pace(&self, fraction: u32) -> Pace {
         if fraction >> 31 == 0 { self.little } else { self.big }
     }
@@ -280,10 +306,10 @@ pub fn specks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], width: f32
     let change = zip(second, first, |second, first| (second - first) * (1.0 / span));
     let (half, last) = (0.5 * width - 0.5, reach - 0.5);
     for _ in 0..cut(rows).saturating_add(1) {
-        while row.along > -0.5 {
+        while row.is_ahead() {
             gait.back(&mut row);
         }
-        while row.along <= -0.5 {
+        while row.is_behind() {
             gait.ahead(&mut row);
         }
         let (mut step, mut color) = (row, first);
@@ -403,7 +429,7 @@ pub fn flecks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], scale: f32
     let ([dr, dg, db], da) = ([change(r0, r1, 65536.0), change(g0, g1, 65536.0), change(b0, b1, 65536.0)], change(a0, a1, opaque));
     for at in 0..end.saturating_sub(start).saturating_mul(step) {
         let major = start.saturating_add(at.saturating_mul(step));
-        let weight = u8::try_from(fraction >> 23).unwrap_or(u8::MAX);
+        let weight = octet(low(fraction >> 23));
         let mut put = |line: i64, weight: u8| {
             let (x, y) = if level { (major, line) } else { (line, major) };
             if let (Some(x), Some(down)) = (unbiased(x), unbiased(y)) {
@@ -425,11 +451,17 @@ pub fn flecks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], scale: f32
 
 #[cfg(test)]
 mod tests {
-    use super::{Dashes, End, Fleck, Phase, flecks, specks, thickness, upper, within};
+    use super::{Dashes, End, Fleck, Phase, Step, flecks, specks, thickness, upper, within};
     use crate::shape::smooth::{BIAS, Place};
 
     fn at(x: f32, y: f32) -> Place {
         Place { x: BIAS + x, y: BIAS + y }
+    }
+
+    #[test]
+    fn threads_start_half_a_pixel_before() {
+        let step = |along: f32| Step { at: [0, 0], along, aside: 0.0, fraction: 0 };
+        assert_eq!([0.0, -0.5, -0.75, f32::NAN].map(|along| (step(along).is_ahead(), step(along).is_behind())), [(true, false), (false, true), (false, true), (false, false)]);
     }
 
     #[test]

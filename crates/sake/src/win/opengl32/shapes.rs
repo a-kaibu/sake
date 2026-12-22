@@ -2,6 +2,7 @@
 
 use sake_gl::command::Command;
 use sake_gl::component::Component;
+use sake_gl::context::Context;
 use sake_gl::error::GlError;
 use sake_gl::image::{Image, Packing, PixelFormat};
 
@@ -187,7 +188,7 @@ where
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 fn gl_end(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
-    if let Some((primitive, vertices)) = ask(ctx, |context| context.end()) {
+    if let Some((primitive, vertices)) = ask(ctx, Context::end) {
         on_surface(ctx, "glEnd", Touch::Draw, |context, frame| context.draw(frame, primitive, &vertices))?;
     }
     Ok(Reply::Return(0))

@@ -181,9 +181,9 @@ fn slanted_shapes_change_their_depth() {
         let mut scene = Scene::new(number).with(&[Command::ClearDepth(1.0)]).on(&[Cap::DepthTest]);
         scene.context.groups.depth.compare = Compare::Always;
         scene.draw(7, &[(RED, [0.0, 0.0, 1.0]), (RED, [8.0, 0.0, -1.0]), (RED, [8.0, 8.0, -1.0]), (RED, [0.0, 8.0, 1.0])]);
-        let depths: Vec<f64> = (0..8).map(|x| f64::from(scene.frame.depth_at(x) as u32) / if number == 1 { 4_294_967_296.0 } else { 65536.0 }).collect();
-        for (at, depth) in depths.iter().enumerate() {
-            assert!((depth - (at as f64 + 0.5) / 8.0).abs() < 0.07, "{depths:?}");
+        let depths: Vec<f64> = (0..8).map(|x| f64::from(u32::try_from(scene.frame.depth_at(x)).unwrap()) / if number == 1 { 4_294_967_296.0 } else { 65536.0 }).collect();
+        for (at, depth) in (0u8..).zip(&depths) {
+            assert!((depth - (f64::from(at) + 0.5) / 8.0).abs() < 0.07, "{depths:?}");
         }
         scene.draw(1, &[(RED, [0.5, 0.5, -0.75]), (RED, [7.5, 0.5, 0.75])]);
         let depths = [0, 3, 6].map(|x| scene.frame.depth_at(x));
@@ -217,7 +217,7 @@ fn offsets_move_the_depth() {
 #[test]
 fn polygons_know_their_face() {
     let quad = flat(&[[0.0, 0.0], [8.0, 0.0], [8.0, 8.0], [0.0, 8.0]]);
-    let back: Vec<_> = quad.iter().rev().copied().collect();
+    let back = flat(&[[0.0, 8.0], [8.0, 8.0], [8.0, 0.0], [0.0, 0.0]]);
     let lit = |points: &[([f32; 4], [f32; 3])], face: Face, smooth: bool| {
         let mut scene = Scene::new(1).on(&[Cap::CullFace]);
         scene.context.groups.enables.switch(Cap::PolygonSmooth, smooth);

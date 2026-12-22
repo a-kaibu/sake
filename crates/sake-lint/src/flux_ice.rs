@@ -131,6 +131,7 @@ mod guards;
 mod loops;
 mod lending;
 mod lines;
+mod picked;
 
 use self::lines::{matched_into_field, rest_binding_elsewhere, self_field_argument};
 use crate::{Repo, Report, Rule};
@@ -352,6 +353,7 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     let lines: Vec<&str> = text.lines().collect();
     calls::check(path, text, report);
     chains::check(path, &lines, report);
+    picked::check(path, &lines, report);
     loops::check(path, &lines, report);
     for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
         report.add(path, at.saturating_add(1), "flat_map の中で別の表を参照の型紙の閉包で写すと Flux が ICE で止まる (ambiguous substitution。番号の商と余りで二つの表を引く)");

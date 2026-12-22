@@ -47,7 +47,8 @@ pub fn cut(value: f32) -> i64 {
 /// [`BIAS`] を引いた、列か上からの行。
 ///
 /// # 契約
-/// - 後: 面の外なら `None` @test(places_are_biased)
+/// - 拒む: 面の外なら `None`
+/// - 後: 足した数だけ戻した所 @test(places_are_biased) @kani(gl_shape_biased)
 ///
 /// 篩型で絞らない: どの列でも
 #[must_use]
@@ -63,7 +64,7 @@ pub fn unbiased(at: i64) -> Option<u32> {
 ///
 /// 篩型で絞らない: どの範囲でも
 #[must_use]
-#[flux_rs::spec(fn(u32, u32) -> Range<i64>)]
+#[flux_rs::spec(fn(u32, u32) -> core::ops::Range<i64>)]
 pub fn biased(low: u32, high: u32) -> core::ops::Range<i64> {
     BIAS_WHOLE.saturating_add(i64::from(low))..BIAS_WHOLE.saturating_add(i64::from(high))
 }
@@ -105,25 +106,28 @@ impl Place {
     }
 }
 
-/// 三角形の角 `places` を塗る順 (上の行から) に並べた番号。
+/// 三角形の角 `corners` を、窓の場所で塗る順 (上の行から) に並べたもの。
 ///
 /// # 契約
-/// - 後: 0 から 2 を並べ替えたもの。同じ行の角は測った順 @test(corners_are_sorted_by_row)
+/// - 後: 三つの角を並べ替えたもの。同じ行の角は測った順 @test(corners_are_sorted_by_row) @kani(gl_shape_sorted)
+///
+/// 篩型で絞らない: どの値でも
 #[must_use]
-pub fn by_row(places: [Place; 3]) -> [usize; 3] {
-    let [p, q, r] = places.map(|place| place.y);
+#[flux_rs::spec(fn<T>([(T, Place); 3]) -> [(T, Place); 3])]
+pub fn by_row<T>([a, b, c]: [(T, Place); 3]) -> [(T, Place); 3] {
+    let (p, q, r) = (a.1.y, b.1.y, c.1.y);
     if p < q {
         if q < r {
-            [0, 1, 2]
+            [a, b, c]
         } else if p < r {
-            [0, 2, 1]
+            [a, c, b]
         } else {
-            [2, 0, 1]
+            [c, a, b]
         }
     } else if q < r {
-        if p < r { [1, 0, 2] } else { [1, 2, 0] }
+        if p < r { [b, a, c] } else { [b, c, a] }
     } else {
-        [2, 1, 0]
+        [c, b, a]
     }
 }
 
@@ -231,7 +235,7 @@ pub fn patches(places: [Place; 3], side: u8, bounds: Bounds, mut each: impl FnMu
             if let (1.., Some(x), Some(down)) = (hits, unbiased(x), unbiased(y)) {
                 let whole = hits == side.saturating_mul(side);
                 let ([left, top], [right, bottom]) = (low, high);
-                each(&Patch { x, down, cover: if whole { 1.0 } else { f32::from(hits) * share }, at: if whole { center } else { [(left + right) * 0.5, (top + bottom) * 0.5] } });
+                each(&Patch { x, down, cover: if whole { 1.0 } else { f32::from(hits) * share }, at: if whole { center } else { [f32::midpoint(left, right), f32::midpoint(top, bottom)] } });
             }
         }
     }
@@ -300,6 +304,9 @@ pub fn covered_index(index: f32, cover: f32) -> f32 {
     single(cut(index) & !15 | cut(cover * 15.0 + 0.5))
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::{BIAS, Level, Place, biased, by_row, covered_index, patches, single, unbiased};
@@ -322,7 +329,7 @@ mod tests {
 
     #[test]
     fn corners_are_sorted_by_row() {
-        let sorted = |rows: [f32; 3]| by_row(rows.map(|row| at(0.0, row)));
+        let sorted = |[a, b, c]: [f32; 3]| by_row([(0, at(0.0, a)), (1, at(0.0, b)), (2, at(0.0, c))]).map(|(corner, _)| corner);
         assert_eq!([sorted([0.0, 1.0, 2.0]), sorted([0.0, 2.0, 1.0]), sorted([1.0, 2.0, 0.0])], [[0, 1, 2], [0, 2, 1], [2, 0, 1]]);
         assert_eq!([sorted([1.0, 0.0, 2.0]), sorted([2.0, 0.0, 1.0]), sorted([2.0, 1.0, 0.0])], [[1, 0, 2], [1, 2, 0], [2, 1, 0]]);
     }

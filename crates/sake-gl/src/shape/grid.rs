@@ -23,8 +23,11 @@ impl Sub {
     /// 含まれる画素の列か行。
     ///
     /// # 契約
-    /// - 後: 小さい方の画素の端へ寄せた番号 @test(centers_and_pixels_agree)
+    /// - 後: 小さい方の画素の端へ寄せた番号 @test(centers_and_pixels_agree) @kani(gl_shape_cells)
+    ///
+    /// 篩型で絞らない: どの値でも
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> i64)]
     pub const fn pixel(self) -> i64 {
         self.0 >> 8
     }
@@ -33,7 +36,10 @@ impl Sub {
     ///
     /// # 契約
     /// - 後: 引いた差 (1/256 画素) @test(centers_and_pixels_agree)
+    ///
+    /// 篩型で絞らない: どの値でも
     #[must_use]
+    #[flux_rs::spec(fn(Self, Sub) -> i64)]
     pub const fn past(self, from: Sub) -> i64 {
         self.0.saturating_sub(from.0)
     }
@@ -102,7 +108,7 @@ impl Window {
     pub fn new(viewport: &Viewport) -> Window {
         let area = viewport.area;
         let [near, far] = viewport.depth.map(f64::from);
-        Window { origin: [f64::from(area.x), f64::from(area.y)], size: [f64::from(area.width), f64::from(area.height)], slope: [narrow((far - near) / 2.0), narrow((near + far) / 2.0)] }
+        Window { origin: [f64::from(area.x), f64::from(area.y)], size: [f64::from(area.width), f64::from(area.height)], slope: [narrow((far - near) / 2.0), narrow(f64::midpoint(near, far))] }
     }
 
     /// 切り取りの座標 `clip` を w で割った座標。
@@ -175,6 +181,9 @@ impl Window {
         [left + 0.75 * width, bottom + 0.25 * height]
     }
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests {

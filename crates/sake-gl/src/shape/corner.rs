@@ -65,7 +65,7 @@ pub fn zip([a, b, c, d]: [f32; 4], [e, f, g, h]: [f32; 4], join: impl Fn(f32, f3
 /// - 後: 同じ場所の二つの値の `join` の答え @test(planes_cut_polygons_and_lines)
 ///
 /// 篩型で絞らない: どの値でも
-#[flux_rs::spec(fn([f32; 6], [f32; 6], _) -> [f32; 6])]
+#[flux_rs::spec(fn([f32; _], [f32; _], _) -> [f32; _])]
 fn zip6([a, b, c, d, e, f]: [f32; PLANES], [g, h, i, j, k, l]: [f32; PLANES], join: impl Fn(f32, f32) -> f32) -> [f32; PLANES] {
     [join(a, g), join(b, h), join(c, i), join(d, j), join(e, k), join(f, l)]
 }
@@ -77,7 +77,7 @@ fn zip6([a, b, c, d, e, f]: [f32; PLANES], [g, h, i, j, k, l]: [f32; PLANES], jo
 ///
 /// 篩型で絞らない: どの座標でも
 #[must_use]
-#[flux_rs::spec(fn(Enables, &[[f32; 4]; 6], [f32; 4]) -> [f32; 6])]
+#[flux_rs::spec(fn(Enables, &[[f32; 4]; _], [f32; 4]) -> [f32; _])]
 pub fn inner(enables: Enables, planes: &[[f32; 4]; PLANES], [x, y, z, w]: [f32; 4]) -> [f32; PLANES] {
     let mut inner = [0.0; PLANES];
     for ((inner, cap), [a, b, c, d]) in inner.iter_mut().zip(CAPS).zip(planes) {
@@ -154,7 +154,10 @@ pub struct Cut {
 ///
 /// # 契約
 /// - 後: 面ごとに、前の頂点からの辺が横切る点と、内側の頂点を順に並べたもの。切った辺の縁の印は、出る所では真、入る所では元の辺のもの @test(polygons_are_cut_by_the_view) @test(planes_cut_polygons_and_lines)
+///
+/// 篩型で絞らない: どの値でも
 #[must_use]
+#[flux_rs::spec(fn(&[Corner]) -> Cut)]
 pub fn cut(corners: &[Corner]) -> Cut {
     let mut all = Cut { corners: corners.to_vec(), crossings: 0, changed: false };
     for wall in VIEW {
@@ -202,6 +205,9 @@ impl Cut {
 /// # 契約
 /// - 拒む: 一つの面の外に両端があれば `None`
 /// - 後: 内側の部分の両端 @test(planes_cut_polygons_and_lines)
+///
+/// 篩型で絞らない: どの値でも
+#[flux_rs::spec(fn([Corner; 2], &[Wall]) -> Option<[Corner; 2]>)]
 fn trimmed(mut ends: [Corner; 2], walls: &[Wall]) -> Option<[Corner; 2]> {
     for wall in walls {
         let [a, b] = ends;
@@ -221,7 +227,10 @@ fn trimmed(mut ends: [Corner; 2], walls: &[Wall]) -> Option<[Corner; 2]> {
 /// # 契約
 /// - 拒む: 一つの面の外に両端があれば `None`
 /// - 後: 内側の部分の両端 @test(planes_cut_polygons_and_lines)
+///
+/// 篩型で絞らない: どの値でも
 #[must_use]
+#[flux_rs::spec(fn([Corner; 2]) -> Option<[Corner; 2]>)]
 pub fn within_planes(ends: [Corner; 2]) -> Option<[Corner; 2]> {
     trimmed(ends, &OWN)
 }
@@ -231,7 +240,10 @@ pub fn within_planes(ends: [Corner; 2]) -> Option<[Corner; 2]> {
 /// # 契約
 /// - 拒む: 一つの面の外に両端があれば `None`
 /// - 後: 内側の部分の両端 @test(planes_cut_polygons_and_lines)
+///
+/// 篩型で絞らない: どの値でも
 #[must_use]
+#[flux_rs::spec(fn([Corner; 2]) -> Option<[Corner; 2]>)]
 pub fn within_view(ends: [Corner; 2]) -> Option<[Corner; 2]> {
     trimmed(ends, &VIEW)
 }

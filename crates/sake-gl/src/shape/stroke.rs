@@ -56,6 +56,9 @@ pub struct Run {
 /// # 契約
 /// - 拒む: どの菱形にも入らなければ `None`
 /// - 後: 中心からの縦と横の長さの和が半画素までの画素。頂点の上の点は、右で下の画素のもの @test(lines_start_at_their_diamond)
+///
+/// 篩型で絞らない: どの値でも
+#[flux_rs::spec(fn(Spot) -> Option<[i64; 2]>)]
 fn diamond(spot: Spot) -> Option<[i64; 2]> {
     let (left, bottom) = (spot.x.pixel(), spot.y.pixel());
     let corner = spot.x == Sub::center(left) || spot.y == Sub::center(bottom);
@@ -102,27 +105,29 @@ impl Stroke {
         Some(Stroke { upright, ends, step, from: first, to: index(to, end), length, drift, across: across.saturating_mul(length), width })
     }
 
-    /// 長い向きが `visible` の中にある並びを、進む順に並べたもの。
+    /// 描き始めから進む数の、並びが長い向きの `visible` の中にある範囲。
     ///
     /// # 契約
-    /// - 後: 初めの端の菱形の画素から、終わりの端の菱形の画素の手前まで。短い向きは、中心での線の位置を割り算の余りまで正確に数える @test(lines_start_at_their_diamond) @test(wide_lines_cover_their_width)
-    pub fn runs(&self, visible: core::ops::Range<i64>) -> impl Iterator<Item = Run> + use<> {
-        let stroke = *self;
-        let last = visible.end.saturating_sub(1);
-        let (low, high) = if stroke.step > 0 { (stroke.from.max(visible.start), stroke.to.min(visible.end)) } else { (stroke.to.saturating_add(1).max(visible.start), stroke.from.min(last).saturating_add(1)) };
-        let count = high.saturating_sub(low).max(0);
-        (0..count).map(move |at| stroke.run(if stroke.step > 0 { low.saturating_add(at) } else { high.saturating_sub(1).saturating_sub(at) }))
+    /// - 後: 0 は初めの端の菱形の画素。終わりの端の菱形の画素の手前まで @test(lines_start_at_their_diamond) @kani(gl_shape_steps)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, core::ops::Range<i64>) -> core::ops::Range<i64>)]
+    pub fn steps(&self, visible: core::ops::Range<i64>) -> core::ops::Range<i64> {
+        let (first, end) = if self.step > 0 { (visible.start.saturating_sub(self.from), visible.end.saturating_sub(self.from)) } else { (self.from.saturating_add(1).saturating_sub(visible.end), self.from.saturating_add(1).saturating_sub(visible.start)) };
+        first.max(0)..end.min(self.to.saturating_sub(self.from).saturating_mul(self.step))
     }
 
-    /// 列か行 `at` での並び。
+    /// 描き始めから `steps` だけ進んだ所の並び。
     ///
     /// # 契約
-    /// - 後: 線の位置を中央とする、太さの数の画素。境目のちょうど上は、横長の線では下、縦長の線では右の画素 @test(wide_lines_cover_their_width)
+    /// - 後: 線の位置を中央とする、太さの数の画素。短い向きは、中心での線の位置を割り算の余りまで正確に数える。境目のちょうど上は、横長の線では下、縦長の線では右の画素 @test(wide_lines_cover_their_width)
     ///
-    /// 篩型で絞らない: どの列でも
+    /// 篩型で絞らない: どの数でも
+    #[must_use]
     #[flux_rs::spec(fn(&Self, i64) -> Run)]
-    fn run(&self, at: i64) -> Run {
-        let steps = at.saturating_sub(self.from).saturating_abs();
+    pub fn run(&self, steps: i64) -> Run {
+        let at = self.from.saturating_add(steps.saturating_mul(self.step));
         let count = match self.width {
             Width::Pixels(width) | Width::Entering(width, _) => i64::from(width.max(1)),
             Width::Pair => 1,
@@ -224,23 +229,40 @@ impl GdiLine {
         GdiLine { from, toward: [right.saturating_sub(left), bottom.saturating_sub(top)] }
     }
 
-    /// 画素の、列と上からの行を順に並べたもの。
+    /// 長い向きの長さ。
     ///
     /// # 契約
-    /// - 後: 終わりの画素は含まない。短い向きは長い向きの割合の最も近い画素で、ちょうど半分は、上る横長の線と左へ行く縦長の線だけ先へ進む @test(gdi_lines_step_as_line_to)
-    pub fn pixels(&self) -> impl Iterator<Item = [i64; 2]> + use<> {
+    /// - 後: 列の数と行の数の大きい方。終わりの画素は含まない @test(gdi_lines_step_as_line_to)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> i64)]
+    pub fn length(&self) -> i64 {
+        let [right, down] = self.toward;
+        right.saturating_abs().max(down.saturating_abs())
+    }
+
+    /// 描き始めから `at` だけ進んだ画素の、列と上からの行。
+    ///
+    /// # 契約
+    /// - 後: 短い向きは長い向きの割合の最も近い画素で、ちょうど半分は、上る横長の線と左へ行く縦長の線だけ先へ進む @test(gdi_lines_step_as_line_to)
+    ///
+    /// 篩型で絞らない: どの数でも
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, i64) -> [i64; 2])]
+    pub fn pixel(&self, at: i64) -> [i64; 2] {
         let ([x, y], [right, down]) = (self.from, self.toward);
         let level = right.saturating_abs() >= down.saturating_abs();
-        let (length, minor) = if level { (right.saturating_abs(), down.saturating_abs()) } else { (down.saturating_abs(), right.saturating_abs()) };
-        let ahead = if level { down < 0 } else { right < 0 };
-        (0..length).map(move |at| {
-            let (value, twice) = (at.saturating_mul(2).saturating_mul(minor).saturating_add(length), length.saturating_mul(2));
-            let across = value.checked_div(twice).unwrap_or(0).saturating_sub(i64::from(value.checked_rem(twice) == Some(0) && !ahead));
-            let (along, across) = if level { (at, across) } else { (across, at) };
-            [x.saturating_add(right.signum().saturating_mul(along)), y.saturating_add(down.signum().saturating_mul(across))]
-        })
+        let (minor, ahead) = if level { (down.saturating_abs(), down < 0) } else { (right.saturating_abs(), right < 0) };
+        let (value, twice) = (at.saturating_mul(2).saturating_mul(minor).saturating_add(self.length()), self.length().saturating_mul(2));
+        let across = value.checked_div(twice).unwrap_or(0).saturating_sub(i64::from(value.checked_rem(twice) == Some(0) && !ahead));
+        let (along, across) = if level { (at, across) } else { (across, at) };
+        [x.saturating_add(right.signum().saturating_mul(along)), y.saturating_add(down.signum().saturating_mul(across))]
     }
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests {
@@ -253,7 +275,8 @@ mod tests {
     }
 
     fn runs(from: Spot, to: Spot, width: Width) -> Vec<Run> {
-        Stroke::new(from, to, width).unwrap().runs(0..8).collect()
+        let stroke = Stroke::new(from, to, width).unwrap();
+        stroke.steps(0..8).map(|at| stroke.run(at)).collect()
     }
 
     #[test]
@@ -301,7 +324,10 @@ mod tests {
 
     #[test]
     fn gdi_lines_step_as_line_to() {
-        let line = |from: [f64; 2], to: [f64; 2]| GdiLine::new([from, to], [[0.0; 2]; 2]).pixels().collect::<Vec<_>>();
+        let line = |from: [f64; 2], to: [f64; 2]| {
+            let line = GdiLine::new([from, to], [[0.0; 2]; 2]);
+            (0..line.length()).map(|at| line.pixel(at)).collect::<Vec<_>>()
+        };
         assert_eq!(line([0.5, 0.5], [4.5, 2.5]), [[0, 0], [1, 0], [2, 1], [3, 1]]);
         assert_eq!(line([0.5, 2.5], [4.5, 0.5]), [[0, 2], [1, 1], [2, 1], [3, 0]]);
         assert!(line([1.5, 1.5], [1.5, 1.5]).is_empty());

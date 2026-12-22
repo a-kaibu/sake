@@ -38,7 +38,7 @@ impl<'a> Painter<'a> {
     /// 形式 `format` の面 `frame` に、状態 `groups` で描くもの。
     ///
     /// # 契約
-    /// - 後: 窓は今の glViewport のもの @test(super::tests::shapes_join_their_vertices)
+    /// - 後: 窓は今の glViewport のもの @test(sake-gl shape::tests::shapes_join_their_vertices)
     /// - 変える: frame
     #[must_use]
     pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups) -> Painter<'a> {
@@ -50,7 +50,7 @@ impl<'a> Painter<'a> {
     /// 機能 `cap` が入っているか。
     ///
     /// # 契約
-    /// - 後: glEnable で入れたものなら真 @test(super::tests::shapes_join_their_vertices)
+    /// - 後: glEnable で入れたものなら真 @test(sake-gl shape::tests::shapes_join_their_vertices)
     pub(super) const fn has(&self, cap: Cap) -> bool {
         self.groups.enables.has(cap)
     }
@@ -58,7 +58,7 @@ impl<'a> Painter<'a> {
     /// 平らに塗るか。
     ///
     /// # 契約
-    /// - 後: glShadeModel が GL_FLAT なら真 @test(super::tests::flat_shapes_take_one_color)
+    /// - 後: glShadeModel が GL_FLAT なら真 @test(sake-gl shape::tests::flat_shapes_take_one_color)
     pub(super) fn is_flat(&self) -> bool {
         self.groups.shade == Shade::Flat
     }
@@ -66,7 +66,10 @@ impl<'a> Painter<'a> {
     /// 角 `corner` の、霧を掛けた色。
     ///
     /// # 契約
-    /// - 後: 霧が切れていれば同じ色 @test(super::tests::points_are_squares_or_discs)
+    /// - 後: 霧が切れていれば同じ色 @test(sake-gl shape::tests::points_are_squares_or_discs)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&Self, &Corner) -> [f32; 4])]
     pub(super) fn fogged(&self, corner: &Corner) -> [f32; 4] {
         let fog = &self.groups.fog;
         if self.has(Cap::Fog) { fog.over(corner.color, fog.factor(corner.eye), indexed(self.format)) } else { corner.color }
@@ -75,7 +78,7 @@ impl<'a> Painter<'a> {
     /// 一色の多角形と線の、色の丸め方。
     ///
     /// # 契約
-    /// - 後: 霧か光が入っていれば [`Rounding::Span`]、他は [`Rounding::Nearest`] @test(super::tests::flat_shapes_take_one_color)
+    /// - 後: 霧か光が入っていれば [`Rounding::Span`]、他は [`Rounding::Nearest`] @test(sake-gl shape::tests::flat_shapes_take_one_color)
     pub(super) const fn span(&self) -> Rounding {
         if self.has(Cap::Fog) || self.has(Cap::Lighting) { Rounding::Span } else { Rounding::Nearest }
     }
@@ -83,8 +86,11 @@ impl<'a> Painter<'a> {
     /// 形 `primitive` を頂点 `vertices` で描く。
     ///
     /// # 契約
-    /// - 後: 仕様の並びの形。足りない頂点は描かない @test(super::tests::shapes_join_their_vertices)
+    /// - 後: 仕様の並びの形。足りない頂点は描かない @test(sake-gl shape::tests::shapes_join_their_vertices)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, Primitive, &[Vertex]))]
     pub fn draw(&mut self, primitive: Primitive, vertices: &[Vertex]) {
         if self.pen.bounds().is_empty() {
             return;
@@ -106,14 +112,16 @@ impl<'a> Painter<'a> {
             Primitive::LineLoop => {}
             Primitive::Triangles => vertices.as_chunks::<3>().0.iter().for_each(|corners| self.polygon(corners, 2)),
             Primitive::TriangleStrip => {
-                for (turned, corners) in vertices.array_windows::<3>().zip([false, true].into_iter().cycle()).map(|(corners, turned)| (turned, corners)) {
+                for (corners, turned) in vertices.array_windows::<3>().zip([false, true].into_iter().cycle()) {
                     let [a, b, c] = *corners;
                     self.polygon(&if turned { [b, a, c] } else { [a, b, c] }, 2);
                 }
             }
             Primitive::TriangleFan => {
                 if let Some((first, rest)) = vertices.split_first() {
-                    rest.array_windows::<2>().for_each(|[b, c]| self.polygon(&[*first, *b, *c], 2));
+                    for [b, c] in rest.array_windows::<2>() {
+                        self.polygon(&[*first, *b, *c], 2);
+                    }
                 }
             }
             Primitive::Quads => vertices.as_chunks::<4>().0.iter().for_each(|corners| self.quad(corners)),
@@ -129,7 +137,7 @@ impl<'a> Painter<'a> {
     /// つながった線 `pairs` を描く。破線は続く。
     ///
     /// # 契約
-    /// - 後: 二つずつの頂点の線 @test(super::tests::shapes_join_their_vertices)
+    /// - 後: 二つずつの頂点の線 @test(sake-gl shape::tests::shapes_join_their_vertices)
     /// - 変える: self
     fn strip<'v>(&mut self, pairs: impl Iterator<Item = (&'v Vertex, &'v Vertex)>) {
         for (at, (from, to)) in pairs.enumerate() {
@@ -140,7 +148,7 @@ impl<'a> Painter<'a> {
     /// 点を描く。色は霧を掛けたもの。奥行きに `lift` を足す。
     ///
     /// # 契約
-    /// - 後: 窓の中の点だけ。GL_POINT_SMOOTH なら円、他は四角 @test(super::tests::points_are_squares_or_discs)
+    /// - 後: 窓の中の点だけ。GL_POINT_SMOOTH なら円、他は四角 @test(sake-gl shape::tests::points_are_squares_or_discs)
     /// - 変える: self
     ///
     /// 篩型で絞らない: どの点でも

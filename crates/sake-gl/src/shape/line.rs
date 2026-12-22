@@ -29,7 +29,10 @@ impl Painter<'_> {
     /// 太さの画素の数。
     ///
     /// # 契約
-    /// - 後: 1 から 10 に止めて丸めた太さ @test(super::tests::lines_take_their_course)
+    /// - 後: 1 から 10 に止めて丸めた太さ @test(sake-gl shape::tests::lines_take_their_course)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&Self) -> u32)]
     fn thick(&self) -> u32 {
         unsigned((self.groups.line.width.clamp(1.0, 10.0) + 0.5).floor())
     }
@@ -37,7 +40,7 @@ impl Painter<'_> {
     /// 平らに塗る線の描き方。
     ///
     /// # 契約
-    /// - 後: 画素ごとの演算が無ければ [`Course::Gdi`]。GL_LINE_SMOOTH と、奥行きかはさみの検査だけの細い線は初めの色、他は終わりの色 @test(super::tests::lines_take_their_course)
+    /// - 後: 画素ごとの演算が無ければ [`Course::Gdi`]。GL_LINE_SMOOTH と、奥行きかはさみの検査だけの細い線は初めの色、他は終わりの色 @test(sake-gl shape::tests::lines_take_their_course)
     fn course(&self) -> Course {
         if self.has(Cap::LineSmooth) {
             return Course::First;
@@ -53,7 +56,7 @@ impl Painter<'_> {
     /// GL_LINE_SMOOTH の線を滑らかに描くか。
     ///
     /// # 契約
-    /// - 後: 平らに塗るときと、霧か奥行きの検査が入っているときは偽 @test(super::tests::lines_take_their_course)
+    /// - 後: 平らに塗るときと、霧か奥行きの検査が入っているときは偽 @test(sake-gl shape::tests::lines_take_their_course)
     pub(super) fn is_threaded(&self) -> bool {
         self.has(Cap::LineSmooth) && !self.is_flat() && !self.has(Cap::Fog) && !self.has(Cap::DepthTest)
     }
@@ -61,7 +64,7 @@ impl Painter<'_> {
     /// 頂点 `ends` を結ぶ線を描く。`fresh` なら破線を始めから数える。奥行きに `lift` を足す。
     ///
     /// # 契約
-    /// - 後: glClipPlane の面で切ってから、塗り方と状態で決まる道の線 @test(super::tests::lines_take_their_course)
+    /// - 後: glClipPlane の面で切ってから、塗り方と状態で決まる道の線 @test(sake-gl shape::tests::lines_take_their_course)
     /// - 変える: self
     ///
     /// 篩型で絞らない: どの線でも
@@ -98,7 +101,7 @@ impl Painter<'_> {
     /// 破線の次の画素を描くか。数を一つ進める。
     ///
     /// # 契約
-    /// - 後: 破線が切れていれば真で、数えない @test(super::tests::lines_take_their_course)
+    /// - 後: 破線が切れていれば真で、数えない @test(sake-gl shape::tests::lines_take_their_course)
     /// - 変える: self
     fn is_dashed_on(&mut self) -> bool {
         if !self.has(Cap::LineStipple) {
@@ -112,7 +115,7 @@ impl Painter<'_> {
     /// 色の決まった端 `ends` を結ぶ線を、画素ごとの検査を通して描く。奥行きに `lift` を足す。
     ///
     /// # 契約
-    /// - 後: 奥行きの同じ一色の細い線は切らずに、他は見える範囲で切って、[`Stroke`] の画素を描く @test(super::tests::lines_take_their_course) @test(super::tests::slanted_shapes_change_their_depth)
+    /// - 後: 奥行きの同じ一色の細い線は切らずに、他は見える範囲で切って、[`Stroke`] の画素を描く @test(sake-gl shape::tests::lines_take_their_course) @test(sake-gl shape::tests::slanted_shapes_change_their_depth)
     /// - 変える: self
     ///
     /// 篩型で絞らない: どの線でも
@@ -145,7 +148,8 @@ impl Painter<'_> {
         let seen = self.visible;
         let (along, across) = if stroke.upright { ((seen.bottom, seen.top), (seen.left, seen.right)) } else { ((seen.left, seen.right), (seen.bottom, seen.top)) };
         let mut begun = None;
-        for run in stroke.runs(i64::from(along.0)..i64::from(along.1)) {
+        for at in stroke.steps(i64::from(along.0)..i64::from(along.1)) {
+            let run = stroke.run(at);
             let pixels = held(run.first, run.end, across.0, across.1);
             if pixels.is_empty() {
                 continue;
@@ -164,8 +168,11 @@ impl Painter<'_> {
     /// 頂点 `ends` を結ぶ平らな線を、GDI の線として描く。
     ///
     /// # 契約
-    /// - 後: 切る前の終わりの端の色の [`GdiLine`] の画素。太い線は、一画素ごとに横切る向きに太さの数の画素 @test(super::tests::lines_take_their_course)
+    /// - 後: 切る前の終わりの端の色の [`GdiLine`] の画素。太い線は、一画素ごとに横切る向きに太さの数の画素 @test(sake-gl shape::tests::lines_take_their_course)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, [Corner; 2]))]
     fn gdi_line(&mut self, ends: [Corner; 2]) {
         let Some(cut) = within_view(ends) else { return };
         let ([_, last], [_, Corner { color, .. }], [wide, high]) = (cut, ends, self.size);
@@ -181,7 +188,9 @@ impl Painter<'_> {
         let (level, distance) = ((x1 - x0).abs() >= (y1 - y0).abs(), Distance::Window(self.window.depth(z)));
         let thick = i64::from(self.thick());
         let before = thick.saturating_sub(1) >> 1;
-        for [x, down] in GdiLine::new(places, flats).pixels() {
+        let line = GdiLine::new(places, flats);
+        for at in 0..line.length() {
+            let [x, down] = line.pixel(at);
             let whole = |at: i64| (at, at.saturating_add(1));
             let run = |at: i64| (at.saturating_sub(before), at.saturating_sub(before).saturating_add(thick));
             let ((left, right), (top, bottom)) = if level { (whole(x), run(down)) } else { (run(x), whole(down)) };
@@ -196,7 +205,10 @@ impl Painter<'_> {
     /// 滑らかな形の色に掛ける、成分の倍率。
     ///
     /// # 契約
-    /// - 後: 番号の形式では 1 @test(super::tests::smooth_shapes_cover_their_edges)
+    /// - 後: 番号の形式では 1 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&Self) -> [f32; 4])]
     pub(super) fn scales(&self) -> [f32; 4] {
         Scales::drawn(self.format).get()
     }
@@ -204,7 +216,7 @@ impl Painter<'_> {
     /// 細い滑らかな線の速い道を通るか。
     ///
     /// # 契約
-    /// - 後: アルファの無い色の面への、太さ 1 の、破線でない、検査とマスクとビットの演算の無い線だけ真。混ぜ方は (SRC_ALPHA, ONE_MINUS_SRC_ALPHA) か (SRC_ALPHA, ONE) @test(super::tests::smooth_shapes_cover_their_edges)
+    /// - 後: アルファの無い色の面への、太さ 1 の、破線でない、検査とマスクとビットの演算の無い線だけ真。混ぜ方は (SRC_ALPHA, ONE_MINUS_SRC_ALPHA) か (SRC_ALPHA, ONE) @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
     fn is_fast(&self) -> bool {
         let color = &self.groups.color;
         let worked = [Cap::LineStipple, Cap::ScissorTest, Cap::StencilTest, Cap::ColorLogicOp].iter().any(|cap| self.has(*cap)) || color.mask.contains(&0);
@@ -215,8 +227,11 @@ impl Painter<'_> {
     /// 端 `ends` を結ぶ滑らかな線を描く。`fresh` なら破線を始めから数える。
     ///
     /// # 契約
-    /// - 後: 見える範囲で切った線の、掛かっている割合をアルファに掛けた画素 @test(super::tests::smooth_shapes_cover_their_edges)
+    /// - 後: 見える範囲で切った線の、掛かっている割合をアルファに掛けた画素 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, [End; 2], bool))]
     pub(super) fn thread(&mut self, ends: [End; 2], fresh: bool) {
         let Some((ends, cut)) = within(ends) else { return };
         let (area, [wide, high]) = (self.groups.viewport.area, self.size);

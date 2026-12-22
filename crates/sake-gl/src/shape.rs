@@ -57,6 +57,9 @@ impl Context {
     /// # 契約
     /// - 後: 仕様の並びでつないだ点・線・多角形が描かれ、今の色は [`Context::settle_color`] の値になる @test(shapes_join_their_vertices)
     /// - 変える: self, frame
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, &mut Frame, Primitive, &[Vertex]))]
     pub fn draw(&mut self, frame: &mut Frame, primitive: Primitive, vertices: &[Vertex]) {
         Painter::new(frame, self.format, &self.groups).draw(primitive, vertices);
         self.settle_color();

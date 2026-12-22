@@ -1,7 +1,7 @@
 /*
  * 画像と画素の表の番地に触れられないとき。例外の種類と、落ちる前に書いた所・描いた所。
  *
- * 触れられる 1 ページと触れられないページの境をまたぐ画像と、NULL の画像を渡し、例外と、面とページの終わりのバイトを書き出す。
+ * 触れられる 1 ページと触れられないページの境をまたぐ画像・頂点・模様と、NULL を渡し、例外と、面とページの終わりのバイトを書き出す。
  * Windows では、opengl32 の中で落ちた後のプロセスは次の GL の関数で終わるので、一つの場合ごとに子プロセス (同じ実行ファイル、
  * 引数 "child <場合の一字>") で行い、子がファイルに書いたものを親が標準出力に写す。GL の状態は、落ちなかったときだけ書く。
  */
@@ -85,6 +85,35 @@ static void get_map(void) {
     glGetPixelMapfv(0xC76, (float *)at);
 }
 
+static void set_vertex(void) {
+    glBegin(0);
+    glVertex4fv((const float *)at);
+    glEnd();
+}
+
+static void set_raster(void) {
+    glRasterPos4fv((const float *)at);
+}
+
+/* 描ける角。 */
+static const float CORNER[] = {4.0f, 3.0f};
+
+static void draw_from(void) {
+    glRectfv((const float *)at, CORNER);
+}
+
+static void draw_to(void) {
+    glRectfv(CORNER, (const float *)at);
+}
+
+static void set_pattern(void) {
+    glPolygonStipple(at);
+}
+
+static void get_pattern(void) {
+    glGetPolygonStipple(at);
+}
+
 /* エラーと、画素の表と、ラスタの位置。 */
 static void state(void) {
     float values[4] = {-1.0f, -1.0f, -1.0f, -1.0f};
@@ -148,6 +177,16 @@ static const struct {
     {"set.null", set_map, 0, 0},
     {"set.edge", set_map, 8, 0},
     {"set.empty", set_empty_map, 0, 0},
+    {"vertex.null", set_vertex, 0, 0},
+    {"vertex.split", set_vertex, 12, 0},
+    {"raster.null", set_raster, 0, 0},
+    {"raster.split", set_raster, 12, 0},
+    {"rect.from", draw_from, 4, 0},
+    {"rect.to", draw_to, 4, 0},
+    {"pattern.null", set_pattern, 0, 0},
+    {"pattern.split", set_pattern, 126, 0},
+    {"stipple.null", get_pattern, 0, 0},
+    {"stipple.split", get_pattern, 126, 0},
 };
 #define COUNT (sizeof CASES / sizeof CASES[0])
 

@@ -54,7 +54,10 @@ impl Disc {
     ///
     /// # 契約
     /// - 後: 範囲の外の画素の [`Disc::covered`] は 0 @test(discs_count_their_samples)
+    ///
+    /// 篩型で絞らない: どの値でも
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> [core::ops::Range<i64>; 2])]
     pub fn reach(&self) -> [core::ops::Range<i64>; 2] {
         [self.center.x, self.center.y].map(|Sub(at)| Sub(at.saturating_sub(self.radius)).pixel()..Sub(at.saturating_add(self.radius)).pixel().saturating_add(1))
     }
@@ -73,8 +76,15 @@ impl Disc {
             far.saturating_mul(far)
         };
         let samples = [32, 96, 160, 224];
-        let inside = samples.iter().flat_map(|across| samples.iter().map(move |up| (*across, *up))).filter(|(across, up)| square(self.center.x, x, *across).saturating_add(square(self.center.y, y, *up)) < self.radius.saturating_mul(self.radius));
-        inside.map(|_| 1.0).sum()
+        let mut count = 0.0;
+        for across in samples {
+            for up in samples {
+                if square(self.center.x, x, across).saturating_add(square(self.center.y, y, up)) < self.radius.saturating_mul(self.radius) {
+                    count += 1.0;
+                }
+            }
+        }
+        count
     }
 }
 

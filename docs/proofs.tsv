@@ -547,6 +547,12 @@ gl_narrow	1	倍精度の全てのビット列。処理系の単精度への変�
 gl_overlaps	1	位置・大きさ・面の大きさの全ての 32 ビットの値。画像と面の重なりは両方の中で、漏れが無い
 gl_query_lengths	33	光・面・名前の全ての 32 ビットの値。glGetLight・glGetMaterial・glGetClipPlane・glGetString の受け付け方と値の数
 gl_query_values	33	単精度の全てのビット列と全ての 32 ビットの整数。書いた値が glGet と glGetLight で同じビットで読める
+gl_shape_biased	1	面の全ての列の組と全ての整数。足した数が元の列に戻り、外の列は戻らない
+gl_shape_cells	1	全ての画素の番号と座標。中心は画素に含まれ、座標は含まれる画素の両端の間
+gl_shape_fixed	1	-1 から 1 の全ての単精度と全ての 64 ビットの整数。奥行きの固定小数点と下位の語
+gl_shape_held	1	両端の全ての整数と面の範囲。描く範囲は両方に入る番号だけ
+gl_shape_sorted	1	NaN を除く全ての単精度の三つの行。角は一度ずつ、上の行から並ぶ
+gl_shape_steps	1	両端と見える範囲の全ての 32 ビットの値と二つの向き。歩みは見える範囲の線の画素の全て
 gl_truncated	1	単精度の全てのビット列。範囲の中は処理系の変換と同じ、外と NaN は 0x80000000
 gl_value_forms	3	全ての 32 ビットの整数・真偽・単精度の全てのビット列。glGet の型ごとの変え方
 gl_wide	1	倍精度の全てのビット列。処理系の符号の無い 64 ビットへの変換と同じ

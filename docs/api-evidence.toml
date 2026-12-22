@@ -4479,6 +4479,11 @@ clauses = []
 kani = "gl_map_entries"
 
 [[check]]
+apis = ["opengl32!glGetPolygonStipple", "opengl32!glPolygonStipple"]
+clauses = []
+kani = "gl_image_rows"
+
+[[check]]
 apis = ["opengl32!glHint"]
 clauses = []
 kani = "gl_command_hint"
@@ -4507,6 +4512,16 @@ kani = "gl_command_pixels"
 apis = ["opengl32!glPopAttrib", "opengl32!glPushAttrib"]
 clauses = []
 kani = "gl_attributes"
+
+[[check]]
+apis = ["opengl32!glRasterPos2d", "opengl32!glRasterPos2dv", "opengl32!glRasterPos2f", "opengl32!glRasterPos2fv", "opengl32!glRasterPos2i", "opengl32!glRasterPos2iv", "opengl32!glRasterPos3d", "opengl32!glRasterPos3dv", "opengl32!glRasterPos3f", "opengl32!glRasterPos3fv", "opengl32!glRasterPos3i", "opengl32!glRasterPos3iv", "opengl32!glRasterPos4d", "opengl32!glRasterPos4dv", "opengl32!glRasterPos4f", "opengl32!glRasterPos4fv", "opengl32!glRasterPos4i", "opengl32!glRasterPos4iv", "opengl32!glRectd", "opengl32!glRectdv", "opengl32!glRectf", "opengl32!glRectfv", "opengl32!glRecti", "opengl32!glRectiv", "opengl32!glVertex2d", "opengl32!glVertex2dv", "opengl32!glVertex2f", "opengl32!glVertex2fv", "opengl32!glVertex2i", "opengl32!glVertex2iv", "opengl32!glVertex3d", "opengl32!glVertex3dv", "opengl32!glVertex3f", "opengl32!glVertex3fv", "opengl32!glVertex3i", "opengl32!glVertex3iv", "opengl32!glVertex4d", "opengl32!glVertex4dv", "opengl32!glVertex4f", "opengl32!glVertex4fv", "opengl32!glVertex4i", "opengl32!glVertex4iv"]
+clauses = []
+kani = "gl_component_words"
+
+[[check]]
+apis = ["opengl32!glRasterPos2s", "opengl32!glRasterPos2sv", "opengl32!glRasterPos3s", "opengl32!glRasterPos3sv", "opengl32!glRasterPos4s", "opengl32!glRasterPos4sv", "opengl32!glRects", "opengl32!glRectsv", "opengl32!glVertex2s", "opengl32!glVertex2sv", "opengl32!glVertex3s", "opengl32!glVertex3sv", "opengl32!glVertex4s", "opengl32!glVertex4sv"]
+clauses = []
+kani = "gl_component_integers"
 
 [[check]]
 apis = ["opengl32!glReadPixels", "opengl32!glDrawPixels"]

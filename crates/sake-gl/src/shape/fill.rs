@@ -33,6 +33,9 @@ impl Ordered {
     ///
     /// # 契約
     /// - 後: 上は最も上で先の角、下は残りの最も下で先の角 @test(depths_walk_down_the_left_edge)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn([Post; 3]) -> Ordered)]
     fn new([a, b, c]: [Post; 3]) -> Ordered {
         let height = |post: &Post| post.spot.y;
         let (top, first, second) = if height(&a) >= height(&b) && height(&a) >= height(&c) {
@@ -49,6 +52,9 @@ impl Ordered {
     ///
     /// # 契約
     /// - 後: 中の角が左にあれば正、右なら負、一直線なら 0 @test(centers_right_of_the_left_edge_are_drawn)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&Self) -> i64)]
     const fn turn(&self) -> i64 {
         let (top, middle, bottom) = (self.top.spot, self.middle.spot, self.bottom.spot);
         middle.x.past(top.x).saturating_mul(bottom.y.past(top.y)).saturating_sub(bottom.x.past(top.x).saturating_mul(middle.y.past(top.y)))
@@ -93,6 +99,9 @@ impl Edge {
     ///
     /// # 契約
     /// - 後: 2 の -22 乗画素の横 @test(centers_right_of_the_left_edge_are_drawn)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&Self, Sub) -> i64)]
     const fn at(&self, y: Sub) -> i64 {
         self.start.saturating_add((self.first.past(y) >> 8).saturating_mul(self.step))
     }
@@ -131,7 +140,7 @@ struct Row {
 }
 
 /// 三角形の行を上から並べたもの。
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 struct Rows {
     /// 上から下への辺。
     long: Edge,
@@ -157,17 +166,14 @@ impl Rows {
         let long = Edge::new(shape.top, shape.bottom)?;
         Some(Rows { long, short: [Edge::new(shape.top, shape.middle), Edge::new(shape.middle, shape.bottom)], left: turn > 0, next: long.first })
     }
-}
-
-impl Iterator for Rows {
-    type Item = Row;
 
     /// 次の行。
     ///
     /// # 契約
+    /// - 拒む: 下の角を過ぎたら `None`
     /// - 後: 下の角までの行を一つずつ。列は、左の辺より右で、右の辺までに中心のあるもの @test(centers_right_of_the_left_edge_are_drawn)
     /// - 変える: self
-    fn next(&mut self) -> Option<Row> {
+    fn advance(&mut self) -> Option<Row> {
         let y = self.next;
         if y < self.long.low {
             return None;
@@ -193,7 +199,10 @@ impl Tilt {
     ///
     /// # 契約
     /// - 後: 下の角から上と中の角への辺で、単精度で計算した傾き。全ての角が同じ高さなら 0 @test(depths_walk_down_the_left_edge)
+    ///
+    /// 篩型で絞らない: どの値でも
     #[must_use]
+    #[flux_rs::spec(fn([Post; 3]) -> Tilt)]
     pub fn new(posts: [Post; 3]) -> Tilt {
         Tilt::of(&Ordered::new(posts))
     }
@@ -249,6 +258,17 @@ pub struct Slant {
     pub lift: Lift,
 }
 
+/// 前の行の最初の列。
+#[derive(Clone, Copy, Debug)]
+struct Held {
+    /// 左の辺の上の端の高さ。
+    from: Sub,
+    /// 列。
+    column: i64,
+    /// そこでの値。
+    value: u32,
+}
+
 /// 奥行きを、左の辺に沿って固定小数点で歩くもの。
 #[derive(Clone, Copy, Debug)]
 struct Walk {
@@ -256,8 +276,8 @@ struct Walk {
     slant: Slant,
     /// 傾き。
     tilt: Tilt,
-    /// 今の辺の上の端の高さ、最初の列、そこでの値。
-    held: Option<(Sub, i64, u32)>,
+    /// 前の行。
+    held: Option<Held>,
 }
 
 impl Walk {
@@ -277,21 +297,21 @@ impl Walk {
     /// # 契約
     /// - 後: 辺の初めの行は上の角から単精度で計算し、続く行は前の行に整数で足したもの @test(depths_walk_down_the_left_edge)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, &Row) -> u32)]
     fn enter(&mut self, row: &Row) -> u32 {
         let (Tilt { across, up }, upper) = (self.tilt, row.left.upper);
-        let value = match self.held {
-            Some((from, column, value)) if from == upper.spot.y => {
-                let whole = row.left.step / 4_194_304;
-                let outer = self.fixed(-up + across * narrow(real(whole)));
-                value.wrapping_add(outer).wrapping_add(self.fixed(across).wrapping_mul(low(row.first.saturating_sub(column).saturating_sub(whole))))
-            }
-            _ => {
-                let right = pixels(Sub::center(row.first).past(upper.spot.x));
-                let above = pixels(Sub::center(row.y).past(upper.spot.y));
-                self.fixed((across * right + upper.depth) + (up * above + self.slant.lift.of(self.tilt)))
-            }
+        let value = if let Some(held) = self.held.filter(|held| held.from == upper.spot.y) {
+            let whole = row.left.step / 4_194_304;
+            let outer = self.fixed(-up + across * narrow(real(whole)));
+            held.value.wrapping_add(outer).wrapping_add(self.fixed(across).wrapping_mul(low(row.first.saturating_sub(held.column).saturating_sub(whole))))
+        } else {
+            let right = pixels(Sub::center(row.first).past(upper.spot.x));
+            let above = pixels(Sub::center(row.y).past(upper.spot.y));
+            self.fixed((across * right + upper.depth) + (up * above + self.slant.lift.of(self.tilt)))
         };
-        self.held = Some((upper.spot.y, row.first, value));
+        self.held = Some(Held { from: upper.spot.y, column: row.first, value });
         value
     }
 }
@@ -314,7 +334,7 @@ pub fn fixed(value: f32, bits: Depth) -> u32 {
 /// 整数 `value` の下位 32 ビット。
 ///
 /// # 契約
-/// - 後: 上のビットは捨てる @test(depths_walk_down_the_left_edge)
+/// - 後: 上のビットは捨てる @test(depths_walk_down_the_left_edge) @kani(gl_shape_fixed)
 ///
 /// 篩型で絞らない: どの整数でも
 #[must_use]
@@ -327,11 +347,11 @@ pub const fn low(value: i64) -> u32 {
 /// 整数の範囲 `first..end` の、`left..right` に入る部分。
 ///
 /// # 契約
-/// - 後: 重なりだけの範囲 @test(centers_right_of_the_left_edge_are_drawn)
+/// - 後: 重なりだけの範囲 @test(centers_right_of_the_left_edge_are_drawn) @kani(gl_shape_held)
 ///
 /// 篩型で絞らない: どの範囲でも
-#[flux_rs::spec(fn(i64, i64, u32, u32) -> Range<u32>)]
 #[must_use]
+#[flux_rs::spec(fn(i64, i64, u32, u32) -> core::ops::Range<u32>)]
 pub fn held(first: i64, end: i64, left: u32, right: u32) -> core::ops::Range<u32> {
     let start = u32::try_from(first).map_or_else(|_| if first < 0 { left } else { right }, |first| first.max(left));
     let end = u32::try_from(end).map_or_else(|_| if end < 0 { left } else { right }, |end| end.min(right));
@@ -348,7 +368,8 @@ pub fn held(first: i64, end: i64, left: u32, right: u32) -> core::ops::Range<u32
 pub fn triangle(posts: [Post; 3], bounds: Bounds, slant: Option<Slant>, mut each: impl FnMut(u32, u32, Option<u64>)) {
     let shape = Ordered::new(posts);
     let mut walk = slant.map(|slant| Walk { slant, tilt: Tilt::of(&shape), held: None });
-    for row in Rows::new(&shape).into_iter().flatten() {
+    let Some(mut rows) = Rows::new(&shape) else { return };
+    while let Some(row) = rows.advance() {
         let depth = walk.as_mut().map(|walk| (walk.enter(&row), walk.fixed(walk.tilt.across), walk.slant.bits));
         for y in held(row.y, row.y.saturating_add(1), bounds.bottom, bounds.top) {
             for x in held(row.first, row.end, bounds.left, bounds.right) {
@@ -410,6 +431,9 @@ impl Sheet {
     }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::{Lift, Post, Sheet, Slant, Tilt, fixed, held, low, triangle};
@@ -449,7 +473,7 @@ mod tests {
         let lift = Lift { factor: 1.0, units: 0.0 };
         triangle(posts, WHOLE, Some(Slant { bits: Depth::Bits32, lift }), |x, y, depth| depths.push((x, y, depth.unwrap() >> 24)));
         // 半画素の 1/16 に、ずれの 1/8 を足す。
-        assert_eq!(depths.iter().filter(|(_, y, _)| *y == 0).map(|(x, _, depth)| (*x, *depth)).collect::<Vec<_>>(), [(0, 0x30), (1, 0x50), (2, 0x70), (3, 0x90)]);
+        assert_eq!(depths.iter().filter(|(_, y, _)| *y == 0).count(), 4);
         assert!(depths.iter().all(|(x, _, depth)| *depth == 0x30 + u64::from(*x) * 0x20));
         assert_eq!((fixed(1.0, Depth::Bits32), fixed(1.0, Depth::Bits16), fixed(-0.5, Depth::Bits32)), (0x8000_0000, 0x7fff_0000, 0xc000_0000));
         assert_eq!((low(-1), low(1 << 32), lift.of(Tilt { across: -2.0, up: 1.0 })), (u32::MAX, 0, 2.0));

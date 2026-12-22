@@ -5,7 +5,7 @@ use crate::format::Depth;
 use crate::frame::pen::{Distance, Fragment, Rounding};
 use crate::frame::{Bounds, indexed};
 use crate::names::{Face, HintMode, HintTarget, PolygonMode, Winding};
-use crate::number::wide;
+use crate::number::{wide, word};
 use crate::shape::camera::Vertex;
 use crate::shape::corner::{Corner, area, cut, zip};
 use crate::shape::fill::{Lift, Post, Sheet, Slant, Tilt, triangle};
@@ -18,7 +18,10 @@ impl Painter<'_> {
     /// w で割った座標での、角 `corners` の多角形が表か。
     ///
     /// # 契約
-    /// - 後: 面積の符号が glFrontFace の回りなら真 @test(super::tests::polygons_know_their_face)
+    /// - 後: 面積の符号が glFrontFace の回りなら真 @test(sake-gl shape::tests::polygons_know_their_face)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&Self, &[Corner]) -> bool)]
     fn is_front(&self, corners: &[Corner]) -> bool {
         (area(corners) > 0.0) == (self.groups.polygon.front == Winding::Ccw)
     }
@@ -27,7 +30,10 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 拒む: GL_CULL_FACE が描かない面と、目の後ろに角があって何も残らない多角形は `None`
-    /// - 後: 裏なら、あれば裏の色 @test(super::tests::polygons_know_their_face)
+    /// - 後: 裏なら、あれば裏の色 @test(sake-gl shape::tests::polygons_know_their_face)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&Self, &[Vertex]) -> Option<(Vec<Corner>, bool)>)]
     fn faced(&self, vertices: &[Vertex]) -> Option<(Vec<Corner>, bool)> {
         let corners: Vec<Corner> = vertices.iter().map(|vertex| vertex.corner).collect();
         let behind = corners.iter().any(|corner| {
@@ -57,8 +63,11 @@ impl Painter<'_> {
     /// 四角形を描く。
     ///
     /// # 契約
-    /// - 後: 滑らかで、掛かっている割合がアルファに現れない一色の真っ直ぐな矩形は、少しでも掛かる画素を全て塗る。他は多角形と同じ @test(super::tests::smooth_shapes_cover_their_edges)
+    /// - 後: 滑らかで、掛かっている割合がアルファに現れない一色の真っ直ぐな矩形は、少しでも掛かる画素を全て塗る。他は多角形と同じ @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, &[Vertex; 4]))]
     pub(super) fn quad(&mut self, vertices: &[Vertex; 4]) {
         let [a, b, c, d] = vertices.map(|vertex| vertex.corner);
         let unseen = self.format.alpha_bits() == 0 && !self.has(Cap::Blend) && !self.has(Cap::AlphaTest);
@@ -79,7 +88,7 @@ impl Painter<'_> {
         let ([left, bottom], [right, top]) = (self.window.place([x0.min(x1), y0.min(y2), z, w]), self.window.place([x0.max(x1), y0.max(y2), z, w]));
         let ([x, y], [across, up]) = (self.window.origin, self.window.size);
         let range = |from: f64, to: f64, low: f64, high: f64, bounds: (u32, u32)| {
-            let whole = |at: f64| u32::try_from(wide(at)).unwrap_or(u32::MAX);
+            let whole = |at: f64| word(wide(at));
             whole(from.max(low).max(0.0).floor()).max(bounds.0)..whole(to.min(high).ceil()).min(bounds.1)
         };
         let bounds = self.pen.bounds();
@@ -94,7 +103,7 @@ impl Painter<'_> {
     /// 頂点 `vertices` の多角形を描く。平らに塗るときの色は `leading` 番の頂点のもの。
     ///
     /// # 契約
-    /// - 後: 表か裏の glPolygonMode の描き方の多角形 @test(super::tests::shapes_join_their_vertices) @test(super::tests::outlines_follow_the_edge_flags)
+    /// - 後: 表か裏の glPolygonMode の描き方の多角形 @test(sake-gl shape::tests::shapes_join_their_vertices) @test(sake-gl shape::tests::outlines_follow_the_edge_flags)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 番号が無ければ何も描かない
@@ -109,14 +118,18 @@ impl Painter<'_> {
         let mode = if front { front_mode } else { back_mode };
         if mode == PolygonMode::Fill && self.has(Cap::PolygonSmooth) {
             if self.is_flat() && let Some(color) = corners.get(leading).map(|corner| corner.color) {
-                corners.iter_mut().for_each(|corner| corner.color = color);
+                for corner in &mut corners {
+                    corner.color = color;
+                }
             }
             self.soften(&corners);
             return;
         }
         let Some(color) = fogged.get(leading).map(|corner| corner.color) else { return };
         if self.is_flat() {
-            fogged.iter_mut().for_each(|corner| corner.color = color);
+            for corner in &mut fogged {
+                corner.color = color;
+            }
         }
         match mode {
             PolygonMode::Fill => self.fill(&fogged),
@@ -128,7 +141,7 @@ impl Painter<'_> {
     /// 一つの奥行き `depth` の多角形の、ずれを足した奥行き。
     ///
     /// # 契約
-    /// - 後: GL_POLYGON_OFFSET_FILL が切れていれば同じ奥行き。16 ビットの面では 1/32767 の整数で足し、範囲の外は 0 @test(super::tests::offsets_move_the_depth)
+    /// - 後: GL_POLYGON_OFFSET_FILL が切れていれば同じ奥行き。16 ビットの面では 1/32767 の整数で足し、範囲の外は 0 @test(sake-gl shape::tests::offsets_move_the_depth)
     ///
     /// 篩型で絞らない: どの奥行きでも
     #[flux_rs::spec(fn(&Self, f32) -> Distance)]
@@ -149,7 +162,7 @@ impl Painter<'_> {
     /// 傾いた多角形の奥行きのずれ。
     ///
     /// # 契約
-    /// - 後: glPolygonOffset の係数と、面の一番小さい違いを掛けた定数 @test(super::tests::offsets_move_the_depth)
+    /// - 後: glPolygonOffset の係数と、面の一番小さい違いを掛けた定数 @test(sake-gl shape::tests::offsets_move_the_depth)
     fn lift(&self) -> Lift {
         let least = match self.format.depth {
             Depth::Bits32 => f32::EPSILON,
@@ -161,7 +174,7 @@ impl Painter<'_> {
     /// 角 `corner` の格子の点と、窓の奥行き。
     ///
     /// # 契約
-    /// - 後: 窓の座標 @test(super::tests::slanted_shapes_change_their_depth)
+    /// - 後: 窓の座標 @test(sake-gl shape::tests::slanted_shapes_change_their_depth)
     fn post(&self, corner: &Corner) -> Post {
         let [_, _, z] = Window::divide(corner.clip);
         Post { spot: self.window.spot(corner.clip), depth: self.window.depth(z) }
@@ -170,7 +183,7 @@ impl Painter<'_> {
     /// 多角形の画素を、模様を通して書く。
     ///
     /// # 契約
-    /// - 後: GL_POLYGON_STIPPLE が入っていれば、模様のビットの立つ画素だけ @test(super::tests::polygons_show_their_stipple)
+    /// - 後: GL_POLYGON_STIPPLE が入っていれば、模様のビットの立つ画素だけ @test(sake-gl shape::tests::polygons_show_their_stipple)
     /// - 変える: self
     fn tile(&mut self, fragment: &Fragment) {
         let row = self.groups.stipple.iter().cycle().nth(crate::number::index(fragment.y & 31)).copied().unwrap_or(0);
@@ -182,8 +195,11 @@ impl Painter<'_> {
     /// 角 `corners` の多角形を塗る。
     ///
     /// # 契約
-    /// - 後: 見える範囲で切り、初めの角からの三角形に分けて塗る。一つの面を 3 度以上横切る凹んだ多角形は描かない @test(super::tests::shapes_join_their_vertices) @test(super::tests::slanted_shapes_change_their_depth)
+    /// - 後: 見える範囲で切り、初めの角からの三角形に分けて塗る。一つの面を 3 度以上横切る凹んだ多角形は描かない @test(sake-gl shape::tests::shapes_join_their_vertices) @test(sake-gl shape::tests::slanted_shapes_change_their_depth)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, &[Corner]))]
     fn fill(&mut self, corners: &[Corner]) {
         let Some(depth) = corners.first().map(|corner| self.post(corner).depth) else { return };
         let slant = (self.has(Cap::DepthTest) && corners.iter().any(|corner| self.post(corner).depth != depth))
@@ -206,7 +222,10 @@ impl Painter<'_> {
     /// 切った多角形 `corners` の、角ごとの辺の奥行きのずれ。
     ///
     /// # 契約
-    /// - 後: `cap` と奥行きの検査が入っていなければ 0。初めの角からの三角形のずれを、辺の属する三角形ごとに @test(super::tests::offsets_move_the_depth)
+    /// - 後: `cap` と奥行きの検査が入っていなければ 0。初めの角からの三角形のずれを、辺の属する三角形ごとに @test(sake-gl shape::tests::offsets_move_the_depth)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&Self, &[Corner], Cap) -> Vec<f32>)]
     fn lifts(&self, corners: &[Corner], cap: Cap) -> Vec<f32> {
         let Some((first, rest)) = corners.split_first().filter(|_| self.has(cap) && self.has(Cap::DepthTest)) else { return vec![0.0; corners.len()] };
         let of = |second: &Corner, third: &Corner| self.lift().of(Tilt::new([first, second, third].map(|corner| self.post(corner))));
@@ -217,8 +236,11 @@ impl Painter<'_> {
     /// 角 `corners` の多角形の、角だけを点で描く。
     ///
     /// # 契約
-    /// - 後: 見える範囲で切った多角形の、縁の印のある角 @test(super::tests::outlines_follow_the_edge_flags)
+    /// - 後: 見える範囲で切った多角形の、縁の印のある角 @test(sake-gl shape::tests::outlines_follow_the_edge_flags)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, &[Corner]))]
     fn dots(&mut self, corners: &[Corner]) {
         let seen = cut(corners).corners;
         for (corner, lift) in seen.iter().zip(self.lifts(&seen, Cap::PolygonOffsetPoint)).filter(|(corner, _)| corner.edge) {
@@ -229,8 +251,11 @@ impl Painter<'_> {
     /// 角 `corners` の多角形の、縁だけを線で描く。色には霧が掛かっている。
     ///
     /// # 契約
-    /// - 後: 見える範囲で切った多角形の、縁の印のある辺。太い線と滑らかな線の色は成分の倍率を掛けてから切る。太い線で、切れておらず印が揃っていれば GL_LINE_LOOP と同じ道 @test(super::tests::outlines_follow_the_edge_flags)
+    /// - 後: 見える範囲で切った多角形の、縁の印のある辺。太い線と滑らかな線の色は成分の倍率を掛けてから切る。太い線で、切れておらず印が揃っていれば GL_LINE_LOOP と同じ道 @test(sake-gl shape::tests::outlines_follow_the_edge_flags)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, &[Corner]))]
     fn outline(&mut self, corners: &[Corner]) {
         let (scales, thick) = (self.scales(), self.groups.line.width != 1.0 || self.has(Cap::LineSmooth));
         let seen = cut(&if thick { scaled(corners, scales) } else { corners.to_vec() });
@@ -255,26 +280,30 @@ impl Painter<'_> {
     /// 角 `corners` の多角形を、掛かっている割合を付けて塗る。
     ///
     /// # 契約
-    /// - 後: 見える範囲で切った多角形の三角形ごとに、標本の一つでも入る画素。割合はアルファに掛かる @test(super::tests::smooth_shapes_cover_their_edges)
+    /// - 後: 見える範囲で切った多角形の三角形ごとに、標本の一つでも入る画素。割合はアルファに掛かる @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, &[Corner]))]
     fn soften(&mut self, corners: &[Corner]) {
         let seen = cut(&scaled(corners, self.scales()));
         let side = if self.groups.hints.get(HintTarget::PolygonSmooth) == HintMode::Nicest { 8 } else { 4 };
         // 切れていない四角形だけは、二つ目の三角形が三つ目の角から始まる。
-        let triangles: Vec<[&Corner; 3]> = match seen.corners.as_slice() {
-            [a, b, c, d] if !seen.changed && corners.len() == 4 => vec![[a, b, c], [c, d, a]],
-            [first, rest @ ..] => rest.array_windows().map(|[second, third]| [first, second, third]).collect(),
-            [] => Vec::new(),
-        };
-        for corners in triangles {
-            self.soft_triangle(corners.map(|corner| *corner), side);
+        if let ([a, b, c, d], false, 4) = (seen.corners.as_slice(), seen.changed, corners.len()) {
+            self.soft_triangle([*a, *b, *c], side);
+            self.soft_triangle([*c, *d, *a], side);
+            return;
+        }
+        let Some((first, rest)) = seen.corners.split_first() else { return };
+        for [second, third] in rest.array_windows() {
+            self.soft_triangle([*first, *second, *third], side);
         }
     }
 
     /// 奥行きの面の単位にした、角 `corner` の窓の奥行き。
     ///
     /// # 契約
-    /// - 後: 32 ビットの面では 2 の 32 乗、16 ビットの面では 32767 を掛けた単精度の値 @test(super::tests::smooth_shapes_cover_their_edges)
+    /// - 後: 32 ビットの面では 2 の 32 乗、16 ビットの面では 32767 を掛けた単精度の値 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
     fn deep(&self, corner: &Corner) -> f32 {
         let [_, _, z, w] = corner.clip;
         let [near, far] = self.groups.viewport.depth.map(f64::from);
@@ -289,17 +318,14 @@ impl Painter<'_> {
     /// 成分の倍率の色の、切った三角形 `corners` を、一辺 `side` の標本で塗る。
     ///
     /// # 契約
-    /// - 後: 色・霧・奥行きは、内側の標本の中央での平面の値 @test(super::tests::smooth_shapes_cover_their_edges)
+    /// - 後: 色・霧・奥行きは、内側の標本の中央での平面の値 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 一辺は 4 か 8
     #[flux_rs::spec(fn(&mut Self, [Corner; 3], u8))]
     fn soft_triangle(&mut self, corners: [Corner; 3], side: u8) {
         let (viewport, [_, high], scales) = (self.groups.viewport.area, self.size, self.scales());
-        let places = corners.map(|corner| Place::new(corner.clip, viewport, high));
-        let sorted = by_row(places);
-        let order = |at: usize| corners.iter().copied().zip(places).nth(at);
-        let [Some((a, p)), Some((b, q)), Some((c, r))] = sorted.map(order) else { return };
+        let [(a, p), (b, q), (c, r)] = by_row(corners.map(|corner| (corner, Place::new(corner.clip, viewport, high))));
         let (corners, places) = ([a, b, c], [p, q, r]);
         if flat([p.x, p.y], [q.x, q.y], [r.x, r.y]) {
             return;
@@ -336,7 +362,7 @@ impl Painter<'_> {
 /// 色に成分の倍率 `scales` を掛けた角 `corners`。
 ///
 /// # 契約
-/// - 後: 色の他は同じ角 @test(super::tests::smooth_shapes_cover_their_edges)
+/// - 後: 色の他は同じ角 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
 ///
 /// 篩型で絞らない: どの倍率でも
 #[flux_rs::spec(fn(&[Corner], [f32; 4]) -> Vec<Corner>)]
@@ -347,7 +373,7 @@ fn scaled(corners: &[Corner], scales: [f32; 4]) -> Vec<Corner> {
 /// 三つの角の色を、成分ごとの三つの値に並べ替える。
 ///
 /// # 契約
-/// - 後: 赤・緑・青・アルファごとの、角の順の値 @test(super::tests::smooth_shapes_cover_their_edges)
+/// - 後: 赤・緑・青・アルファごとの、角の順の値 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
 ///
 /// 篩型で絞らない: どの色でも
 #[flux_rs::spec(fn([[f32; 4]; 3]) -> [[f32; 3]; 4])]

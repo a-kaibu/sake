@@ -114,7 +114,10 @@ impl Lighting {
     ///
     /// # 契約
     /// - 後: 放射・場面の環境光・入っている光の和を 0 から 1 に止めた色。アルファは拡散光のもの @test(lights_add_up) @test(cones_and_distances_weaken_the_light)
+    ///
+    /// 篩型で絞らない: どの値でも
     #[must_use]
+    #[flux_rs::spec(fn(&Self, Enables, &Material, &Spot, Scales) -> [f32; 4])]
     pub fn shade(&self, enables: Enables, material: &Material, spot: &Spot, scales: Scales) -> [f32; 4] {
         let [red, green, blue, _] = material.specular;
         let shininess = (red != 0.0 || green != 0.0 || blue != 0.0).then(|| material.shininess.get());
