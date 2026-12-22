@@ -112,6 +112,8 @@ impl WinError {
     pub const NEGATIVE_SEEK: WinError = WinError(131);
     /// ERROR_DIR_NOT_EMPTY
     pub const DIR_NOT_EMPTY: WinError = WinError(145);
+    /// ERROR_NOT_LOCKED
+    pub const NOT_LOCKED: WinError = WinError(158);
     /// ERROR_ALREADY_EXISTS
     pub const ALREADY_EXISTS: WinError = WinError(183);
     /// ERROR_ENVVAR_NOT_FOUND

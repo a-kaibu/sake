@@ -382,6 +382,8 @@ pub struct Windows {
     d3dcompiler: d3dcompiler::D3dcompiler,
     /// D3DX 9 の状態。
     d3dx9: d3dx9::D3dx9,
+    /// Direct3D 12 の装置と根の署名の読み手。
+    d3d12: d3d12::D3d12,
     /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
     /// DirectShow のフィルタグラフ。
@@ -625,6 +627,7 @@ impl Windows {
             ddraw: ddraw::Ddraw::default(),
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d3dx9: d3dx9::D3dx9::default(),
+            d3d12: d3d12::D3d12::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),

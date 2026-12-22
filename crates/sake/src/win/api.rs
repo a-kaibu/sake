@@ -91,6 +91,8 @@ pub enum Dll {
     Usp10,
     /// Direct3D 9。
     D3d9,
+    /// Direct3D 12。
+    D3d12,
     /// 音の圧縮の管理。
     Msacm32,
     /// 端末のセッション。
@@ -101,7 +103,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 28] = [Dll::Advapi32, Dll::Comctl32, Dll::D3d9, Dll::D3dcompiler, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
+    pub const ALL: [Dll; 29] = [Dll::Advapi32, Dll::Comctl32, Dll::D3d12, Dll::D3d9, Dll::D3dcompiler, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -135,6 +137,7 @@ impl Dll {
             Dll::Shlwapi => "shlwapi",
             Dll::Usp10 => "usp10",
             Dll::D3d9 => "d3d9",
+            Dll::D3d12 => "d3d12",
             Dll::Msacm32 => "msacm32",
             Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
@@ -176,6 +179,7 @@ impl Dll {
             Dll::Shlwapi => &super::shlwapi::TABLES,
             Dll::Usp10 => &super::usp10::TABLES,
             Dll::D3d9 => &super::d3d9::TABLES,
+            Dll::D3d12 => &super::d3d12::TABLES,
             Dll::Msacm32 => &super::msacm32::TABLES,
             Dll::Uxtheme => &super::uxtheme::TABLES,
             Dll::Wtsapi32 => &super::wtsapi32::TABLES,
@@ -194,7 +198,7 @@ impl Dll {
         match self {
             Dll::Usp10 => None,
             Dll::Wtsapi32 => Some(WinError::FILE_NOT_FOUND),
-            Dll::Advapi32 | Dll::Comctl32 | Dll::D3d9 | Dll::D3dcompiler | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
+            Dll::Advapi32 | Dll::Comctl32 | Dll::D3d12 | Dll::D3d9 | Dll::D3dcompiler | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
             | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => Some(WinError::SUCCESS),
         }
     }
@@ -330,6 +334,14 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 /// (NScripter は oleaut32 を、体験版の一つは comctl32 の InitCommonControls を序数だけで import する。guest/commctl.golden)。
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
     (Dll::Comctl32, 17, "InitCommonControls"),
+    (Dll::D3d12, 101, "D3D12CreateDevice"),
+    (Dll::D3d12, 102, "D3D12GetDebugInterface"),
+    (Dll::D3d12, 106, "D3D12CreateRootSignatureDeserializer"),
+    (Dll::D3d12, 107, "D3D12CreateVersionedRootSignatureDeserializer"),
+    (Dll::D3d12, 109, "D3D12EnableExperimentalFeatures"),
+    (Dll::D3d12, 110, "D3D12GetInterface"),
+    (Dll::D3d12, 115, "D3D12SerializeRootSignature"),
+    (Dll::D3d12, 116, "D3D12SerializeVersionedRootSignature"),
     (Dll::Dsound, 1, "DirectSoundCreate"),
     (Dll::Dsound, 2, "DirectSoundEnumerateA"),
     (Dll::Dsound, 11, "DirectSoundCreate8"),

@@ -139,15 +139,16 @@ static void exports(void) {
         "D3D12CreateDevice", "D3D12GetDebugInterface", "D3D12CreateRootSignatureDeserializer", "D3D12CreateVersionedRootSignatureDeserializer",
         "D3D12EnableExperimentalFeatures", "D3D12GetInterface", "D3D12SerializeRootSignature", "D3D12SerializeVersionedRootSignature",
     };
+    static const DWORD ordinals[] = {101, 102, 106, 107, 109, 110, 115, 116};
     HANDLE module = LoadLibraryA("d3d12.dll");
     DWORD i, k;
     for (i = 0; i < 8; i++) {
         void *named = GetProcAddress(module, names[i]);
         put(names[i]);
         field("=", shown(named));
-        for (k = 95; k < 130; k++) {
-            if (named != NULL && GetProcAddress(module, (LPCSTR)k) == named) {
-                field(" ordinal=", k);
+        for (k = 0; k < 8; k++) {
+            if (named != NULL && GetProcAddress(module, (LPCSTR)ordinals[k]) == named) {
+                field(" ordinal=", ordinals[k]);
             }
         }
         put("\r\n");

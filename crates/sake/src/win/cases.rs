@@ -29,6 +29,7 @@ pub use super::wtsapi32::cases::Wtsapi32Case;
 pub use super::uxtheme::cases::UxthemeCase;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::comctl32::cases::Comctl32Case;
+pub use super::d3d12::cases::D3d12Case;
 pub use super::d3d9::cases::D3d9Case;
 pub use super::msacm32::cases::Msacm32Case;
 pub use super::usp10::cases::Usp10Case;
@@ -149,6 +150,8 @@ pub enum Case {
     Usp10(Usp10Case),
     /// d3d9 の使い方。
     D3d9(D3d9Case),
+    /// d3d12 の使い方。
+    D3d12(D3d12Case),
     /// msacm32 の使い方。
     Msacm32(Msacm32Case),
     /// uxtheme の使い方。
