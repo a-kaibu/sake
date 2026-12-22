@@ -10,6 +10,8 @@
 # 2. 全ての体験版で、参照実行器で cross 欄の命令数までの記録を作り、baseline と最適化の段で再生してホストとの
 #    やり取り・画面と音の要約・終わり方・命令の数が全て同じことを確かめる (trace::cross_replay)。
 #
+#    TRIALS_CROSS=false なら飛ばす (CI は命令の実行に関わるソースを変えたときと毎朝だけ比べる)。
+#
 # TRIAL_BENCH_UPDATE=1 なら基準を書き直す。TRIALS_ONLY=<sha> なら一つだけ。
 set -euo pipefail
 
@@ -98,6 +100,10 @@ fail=0
 update=()
 [ -n "${TRIAL_BENCH_UPDATE:-}" ] && update=(--update)
 python3 -B scripts/ci/trial_bench.py check docs/trials.tsv docs/trial-bench "$out" "${update[@]}" || fail=1
+
+if [ "${TRIALS_CROSS:-true}" != true ]; then
+  exit "$fail"
+fi
 
 # 実行器どうしの比較 (全ての体験版。cross 欄の命令数までの頭)。体験版が途中で扱わない API に当たって止まっても、
 # そこまでの実行が同じなら成り立つ。体験版ごとに一つの処理 (CPU の数だけ並べる) で、結果は $out/<sha>.cross に置く。
