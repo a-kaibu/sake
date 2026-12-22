@@ -4525,6 +4525,11 @@ about = "Direct3D 11 の文脈の、定数・標本・頂点・番号・流し�
 golden = true
 
 [[guest]]
+name = "d3d11tags"
+about = "Direct3D 11 の物に付ける札 (ゲストのオブジェクト・優先度・段の下限・例外の旗・印) のゲスト (`guest/d3d11tags.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11use"
 about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -4532,6 +4537,11 @@ golden = true
 [[guest]]
 name = "d3d11views"
 about = "Direct3D 11 の書く口、計算の段の順番の無い見え方と、描く先と並べる見え方のゲスト (`guest/d3d11views.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11stages"
+about = "Direct3D 11 の形・外殻・領域・計算の段のシェーダのゲスト (`guest/d3d11stages.c`)。"
 golden = true
 
 [[guest]]

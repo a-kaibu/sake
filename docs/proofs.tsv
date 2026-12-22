@@ -173,6 +173,7 @@ d3d11_feature_levels	1	全ての 32 ビットの段
 d3d11_feature_sizes	1	全ての 32 ビットの番号と大きさ。形の答えとゲストへの書き込みを除く
 d3d11_half_truncates	1	全ての 32 ビットの単精度の値
 d3d11_layout_rounds	1	全ての 32 ビットの値と、歩幅 4 と 16
+d3d11_level_floor	1	全ての単精度のビットの並び
 d3d11_map_kinds	1	四つの使い方と、全ての 32 ビットの CPU の触り方と写し方
 d3d11_mip_counts	1	全ての 32 ビットの寸法と段の数
 d3d11_query_sizes	1	全ての 32 ビットの種類
