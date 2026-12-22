@@ -310,6 +310,7 @@ gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別�
 gdi_bytecode_scaled	3	任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536。半分を上へ丸めた最も近い整数で、0 の割る数と溢れは断ること
 gdi_bytecode_values	1	任意の 32 ビットの二つの値。比べる・足す・引く・反対・切り捨て・切り上げが仕様の通り
 gdi_caps_follow_the_screen	1	caps_on: 全ての番号と値、二つの画面。測った表を除く
+gdi_chars_of_a_measured_face	9	任意の測った四つ・文字の範囲・文字集合とコードページ
 gdi_color_entries	1	任意の始まりと数と色表の長さ。DC の検査とゲストの読み書きを除く
 gdi_colorref_kinds	1	全ての 32 ビットの COLORREF と全ての赤・緑・青
 gdi_coverage_level	1	全ての 32 ビットの重みつきの数
@@ -360,6 +361,7 @@ gdi_scan_lines	1	任意の 32 ビットの始め・高さ・バッファの始�
 gdi_scan_nearest	1	全ての 16 ビットの被除数と 8 ビットの除数 (広い値は性質試験 curves_stay_near_the_exact_parabola と実機の画素)
 gdi_screen_bits_spare	10	device::screen_bits: 2 画素の任意の色と上の 8 ビット、残したかどうか
 gdi_select_choice	1	任意の 32 ビットのハンドルと、消した DC・フォントの全ての組
+gdi_shell_letter	1	測った 110 の寸法の全てと u32 の全ての文字
 gdi_six_pairs	13	全ての標本と、番号の同じ標本の組、任意の隣の画素
 gdi_six_raised	1	全ての二つの標本の組
 gdi_six_span	1	全ての 64 ビットの範囲の端と全ての標本
@@ -784,6 +786,8 @@ user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差�
 user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウ (持ち主のある・無い) と任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
 user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
 user_foreground_bring	1	bring_case: 見え方・フォーカス・前面でない印・活性のウィンドウの全ての組と任意のハンドル
+user_frame_era_metrics	3	u32 の全ての番号・値と iBorderWidth・iPaddedBorderWidth
+user_frame_era_versions	1	u16 の全ての上と下の番号
 user_frame_outside	5	frame_outside: ±4096 の全ての長方形の組、画面 1280x720、全ての点
 user_frame_request	1	u32 の全ての後ろの窓と旗、全ての重なりの立場
 user_framed_call	1	見え方・形の全ての組と全ての表示の指定

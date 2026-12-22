@@ -1,0 +1,51 @@
+// guest/shelldlg.c の資源: DS_SHELLFONT の MS Shell Dlg のダイアログ (大きさごと) と、体験版 4907 の起動メニューと同じ大きさのもの。どれも見せない。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+SHELL7 DIALOGEX 0, 0, 100, 50
+STYLE 0x80c800c8
+CAPTION "shell"
+FONT 7, "MS Shell Dlg", 400, 0, 1
+BEGIN
+    CONTROL "ok", 1, "Button", 0x50010001, 10, 10, 40, 14
+END
+
+SHELL8 DIALOGEX 0, 0, 100, 50
+STYLE 0x80c800c8
+CAPTION "shell"
+FONT 8, "MS Shell Dlg", 400, 0, 1
+BEGIN
+    CONTROL "ok", 1, "Button", 0x50010001, 10, 10, 40, 14
+END
+
+SHELL9 DIALOGEX 0, 0, 100, 50
+STYLE 0x80c800c8
+CAPTION "shell"
+FONT 9, "MS Shell Dlg", 400, 0, 1
+BEGIN
+    CONTROL "ok", 1, "Button", 0x50010001, 10, 10, 40, 14
+END
+
+SHELL10 DIALOGEX 0, 0, 100, 50
+STYLE 0x80c800c8
+CAPTION "shell"
+FONT 10, "MS Shell Dlg", 400, 0, 1
+BEGIN
+    CONTROL "ok", 1, "Button", 0x50010001, 10, 10, 40, 14
+END
+
+SHELL12 DIALOGEX 0, 0, 100, 50
+STYLE 0x80c800c8
+CAPTION "shell"
+FONT 12, "MS Shell Dlg", 400, 0, 1
+BEGIN
+    CONTROL "ok", 1, "Button", 0x50010001, 10, 10, 40, 14
+END
+
+LAUNCHER DIALOGEX 0, 0, 275, 108
+STYLE 0x80c800c8
+CAPTION "shell"
+FONT 8, "MS Shell Dlg", 400, 0, 1
+BEGIN
+    CONTROL "ok", 1, "Button", 0x50010001, 10, 10, 40, 14
+END

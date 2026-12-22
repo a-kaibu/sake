@@ -63,7 +63,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             }
             Param::MinMax(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                Arg::Block(crate::win::user32::frame::min_max(ctx.dll().desktop.screen, crate::win::user32::frame::window_insets(API, window)?))
+                Arg::Block(crate::win::user32::frame::min_max(ctx.dll().desktop.screen, crate::win::user32::frame::window_insets(API, crate::win::user32::frame::era(API, ctx.core())?, window)?))
             }
             Param::CalcSize { hwnd, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;

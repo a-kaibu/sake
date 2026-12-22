@@ -596,6 +596,14 @@
 - ReplyMessage は送り手をすぐに起こし、手続きの戻り値は使われない。二度目と、送られた手続きの外では FALSE (sent・outside.reply)。InSendMessageEx は ISMEX_SEND (1)、答えた後は ISMEX_REPLIED (8) も立つ。
 - PostThreadMessageA と PostThreadMessageW (threadw) は、列をまだ持たないスレッドと終わったスレッドに ERROR_INVALID_THREAD_ID (thread.without・thread.ended)。番地を持つメッセージは ERROR_MESSAGE_SYNC_ONLY。捨てる番号はスレッドを確かめる前に ERROR_INVALID_WINDOW_HANDLE で TRUE (thread.listbox)。
 
+## 枠の太さと実行ファイルの版 (guest/framever・framever400・spi400・delphiapp400・movewin400.golden、CI と 808、2026-12-22、体験版 0e23・2037)
+
+- 枠の太さは、プロセスの実行ファイルのサブシステムの版で決まる (ウィンドウのクラスの hInstance の版は使わない)。4.0・4.10・5.0・5.01・5.02・
+  5.10 は互いに同じ、6.0・6.1・6.2 も互いに同じ。コンソールと GUI の違いは無い。3.10 はどちらとも違うので断る。
+- 6.0 より古い版: 太い枠の無い題名つきの枠は 3 (上は 26)、SM_CXFRAME・SM_CYFRAME は 8、SM_CXPADDEDBORDER は 0、NONCLIENTMETRICS の
+  iBorderWidth は 5 で iPaddedBorderWidth は 0、WM_GETMINMAXINFO の枠は 3。
+- 6.0 から: 同じ枠は 8 (上は 31)、SM_CXFRAME・SM_CYFRAME・SM_CXPADDEDBORDER は 4。
+
 ## 様式 0 の重なるウィンドウ・親の無い STATIC・CallWindowProcA・CharPrevA (guest/ovlzero・ovlstatic・oncecharprev.golden、808、2026-12-21)
 
 - CreateWindowExA の様式 0 (WS_OVERLAPPED) の重なるウィンドウは WS_CAPTION | WS_CLIPSIBLINGS (0x04C00000)、拡張の様式 WS_EX_WINDOWEDGE になる。大きさ 0 は WM_GETMINMAXINFO の ptMinTrackSize (136x39) に広がり、WM_NCCALCSIZE の既定の処理のクライアントは高さ 0 (8, 31)-(128, 31)。WM_GETMINMAXINFO の最大の大きさは画面に依るので、golden は既定のホストの画面 (1024x768) の値に替えた。

@@ -36,7 +36,7 @@ fn faces_are_found_by_every_spelling_of_their_name() {
     assert_eq!(find(&gdi.system, b"MS PGothi", asked(0), CodePage::Western), None);
     let chosen = |face, choice| Some(SystemFace { file: 0, face, code_page: CodePage::Japanese, choice });
     assert_eq!(find(&gdi.system, b"ms shell dlg", asked(0), CodePage::Japanese), chosen(1, Choice::Substituted));
-    assert_eq!(find(&gdi.system, b"MS Shell Dlg 2", asked(0x80), CodePage::Japanese), chosen(1, Choice::Substituted));
+    assert_eq!(find(&gdi.system, b"MS Shell Dlg 2", asked(0x80), CodePage::Japanese), chosen(1, Choice::Shell));
     assert_eq!(find(&gdi.system, b"SakeMissing", asked(1), CodePage::Japanese), chosen(2, Choice::Mapped));
     assert_eq!(find(&gdi.system, b"SakeMissing", asked(0), CodePage::Japanese), None);
     assert_eq!(find(&gdi.system, b"MS Shell Dlg", asked(0x80), CodePage::Western), None);

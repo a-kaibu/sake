@@ -1,0 +1,2 @@
+// guest/spi400.c の資源 (guest/spi.c と同じ)。
+#include "spi.rc"

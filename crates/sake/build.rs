@@ -32,6 +32,7 @@
 //! 音の圧縮の駆動部の表 (`OUT_DIR/acm_table.rs`) は guest/dxsound.golden から作る (build/acm.rs)。
 //! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
 //! guest/dxfont.golden と guest/dxfont.ja-golden から作る (build/dxfont.rs)。
+//! 日本語のシェルのダイアログの書体の寸法の表 (`OUT_DIR/shell_font_table.rs`) は guest/shelldlg.ja-golden と guest/shelllink.golden から作る (build/shellfont.rs)。
 //!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
@@ -84,6 +85,8 @@ mod spi;
 mod keys;
 #[path = "build/charpages.rs"]
 mod charpages;
+#[path = "build/shellfont.rs"]
+mod shellfont;
 
 use sha2::{Digest, Sha256};
 use std::{
@@ -193,6 +196,18 @@ fn dxfont_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error
     Ok([western, japanese])
 }
 
+/// MS Shell Dlg 2 の寸法の表を guest/shelldlg.ja-golden (932) と guest/shelllink.golden から書き、二つの golden のパスを返す。
+fn shell_font_table(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
+    let paths = ["shelldlg.ja-golden", "shelllink.golden"].map(|name| guest.join(name));
+    for golden in &paths {
+        println!("cargo:rerun-if-changed={}", golden.display());
+    }
+    let [sizes, links] = paths.each_ref().map(fs::read_to_string);
+    let table = shellfont::fonts(&sizes?, &links?).map_err(|error| format!("MS Shell Dlg 2 の寸法: {error}"))?;
+    fs::write(out.join("shell_font_table.rs"), literal::readable(&table))?;
+    Ok(paths)
+}
+
 /// SystemParametersInfoA の表を guest/spi.golden と、最初の呼び出しの golden ([`spi::FIRST_ACTIONS`]) から `OUT_DIR/spi_table.rs` に書く。
 fn spi_table(guest: &Path, out: &Path, parameters: &Path) -> Result<(), Box<dyn Error>> {
     let mut first_goldens = Vec::new();
@@ -266,6 +281,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dxsound = guest.join("dxsound.golden");
     emit(&out, &dxsound, "acm_table.rs", acm::generate)?;
     let dxfont = dxfont_tables(&guest, &out)?;
+    let shell_font = shell_font_table(&guest, &out)?;
     let d3d8state = guest.join("d3d8state.golden");
     emit(&out, &d3d8state, "d3d8_state.rs", d3d8::generate_state)?;
     let d3d9state = guest.join("d3d9state.golden");
@@ -280,6 +296,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);
+    files.extend(shell_font);
     files.extend(fold_tables(&guest, &out)?);
     files.extend(direct3d_tables(&guest, &out, "d3d8", d3d8::generate)?);
     files.extend(direct3d_tables(&guest, &out, "d3d9", d3d9::generate)?);

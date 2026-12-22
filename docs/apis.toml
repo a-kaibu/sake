@@ -14305,15 +14305,15 @@ verified = ["clipboard.golden: listener.add, listener.add_again", "clipboard2.go
 module = "user32"
 name = "AdjustWindowRect"
 contract = "拡張の様式を 0 にした AdjustWindowRectEx と同じ。"
-unsupported = ["User32Case::UnmeasuredStyleFrame", "Kernel32Case::UnreadablePlace", "User32Case::UnwritablePlace", "User32Case::FirstSharedMetricsCall"]
+unsupported = ["User32Case::UnmeasuredStyleFrame", "Kernel32Case::UnreadablePlace", "User32Case::UnwritablePlace", "User32Case::FirstSharedMetricsCall", "User32Case::SubsystemBeforeFour"]
 verified = ["frame.golden: adjust.short"]
 
 [[api]]
 module = "user32"
 name = "AdjustWindowRectEx"
 contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE・WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW は変えない。枠の無い様式の WS_EX_TOOLWINDOW も変えない。"
-unsupported = ["User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "Kernel32Case::UnreadablePlace", "User32Case::UnwritablePlace", "User32Case::FirstSharedMetricsCall"]
-verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped", "exbits.golden: adjust.acceptfiles, adjust.controlparent, adjust.appwindow, adjust.all", "oncesetcursor.golden: adjustex", "oncecharupper.golden: adjustex"]
+unsupported = ["User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "Kernel32Case::UnreadablePlace", "User32Case::UnwritablePlace", "User32Case::FirstSharedMetricsCall", "User32Case::SubsystemBeforeFour"]
+verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped", "exbits.golden: adjust.acceptfiles, adjust.controlparent, adjust.appwindow, adjust.all", "oncesetcursor.golden: adjustex", "oncecharupper.golden: adjustex", "framever.golden: adjust", "framever400.golden: adjust"]
 
 [[api]]
 module = "user32"
@@ -14681,6 +14681,7 @@ verified = [
     "childshow.golden: second",
     "sysclass.golden: create",
     "childdlgerr.golden: (全ての行)",
+    "delphiapp400.golden: (全ての行)",
 ]
 
 [[api]]
@@ -14777,6 +14778,7 @@ unsupported = [
     "User32Case::SetIconOtherState",
     "User32Case::SetCursorAcrossFamily",
     "User32Case::SizingCursorOtherFrame",
+    "User32Case::SubsystemBeforeFour",
 ]
 verified = [
     "sysclose.golden: full.accel, full.zero, full.point, full.low, full.lowest, full.high, full.own, full.unknown, bare.accel, disabled.accel, captured.other, captured.self, gray.accel, gone.accel, destroy",
@@ -14803,6 +14805,8 @@ verified = [
     "iconvis.golden: (全ての行)",
     "setcurdef.golden: (全ての行)",
     "classcursor.golden: (全ての行)",
+    "framever.golden: window",
+    "framever400.golden: window",
 ]
 
 [[api]]
@@ -14850,6 +14854,7 @@ unsupported = [
     "User32Case::SetIconOtherState",
     "User32Case::SetCursorAcrossFamily",
     "User32Case::SizingCursorOtherFrame",
+    "User32Case::SubsystemBeforeFour",
 ]
 verified = ["widewin.golden: (手続きが DefWindowProcW へ渡す全ての行)", "classdc.golden: window, destroy0, destroy1", "bgiwin.golden: seticon, geticon, seticon2"]
 
@@ -14907,7 +14912,7 @@ module = "user32"
 name = "DialogBoxParamA"
 contract = "資源の RT_DIALOG のテンプレート (DLGTEMPLATE と DLGTEMPLATEEX) からモーダルのダイアログを作る。無い名前は -1 と ERROR_RESOURCE_NAME_NOT_FOUND。ダイアログ (#32770、手続きは DefDlgProcA) は WS_VISIBLE を外し WS_CLIPSIBLINGS と DS_3DLOOK を足した様式、WS_EX_WINDOWEDGE・WS_EX_CONTROLPARENT (DS_MODALFRAME なら WS_EX_DLGMODALFRAME も) の拡張の様式で隠したまま作り、クライアントの大きさはダイアログの単位をテンプレートの書体の基準の単位で一つずつ MulDiv した値、DS_CENTER は作業の領域の真ん中 (切り捨て)。ダイアログの手続きへ WM_SETFONT (フォント、0) を送り、子をテンプレートの順に作る (WS_EX_NOPARENTNOTIFY を足す。DS_3DLOOK は WS_BORDER を WS_EX_CLIENTEDGE に替える。ComboBox は WS_VSCROLL を外し CBS_HASSTRINGS を足して高さを文字の高さ + 8 にし、中に番号 1001 の Edit を作る。msctls_progress32 は WS_BORDER を WS_EX_STATICEDGE に替える。SS_ETCHEDHORZ・SS_ETCHEDVERT は細い向きを 2、長い向きを 2 減らし、SS_SUNKEN と刻んだ線は WS_EX_STATICEDGE)。WM_INITDIALOG (最初の WS_TABSTOP の子、引数) を送り、その中で EndDialog が呼ばれていれば WM_CHANGEUISTATE (UIS_INITIALIZE、0) を送ってから壊し (0x0090・WM_DESTROY・子・WM_NCDESTROY)、最後の EndDialog の値を最後のエラー 0 で返す。テンプレートのフォントは壊した後で消す。hWndParent が隠れたダイアログ (子なら一番上の親) なら、資源を引いた後、ダイアログを作る前に持ち主へ WM_CANCELMODE を送り、WS_DISABLED を付けて WM_ENABLE (0) を送る (最後のエラーは変えない)。ダイアログの持ち主はそのウィンドウで、DS_CENTER は持ち主でなく作業の領域の真ん中。プロセスで最初のダイアログは、WM_INITDIALOG が答えを返した後で最後のエラーを 0 にする (進み具合の棒を先に作ったか riched32.dll を先に読み込んでいればしない)。最初の GetSystemMetrics の準備は済み、最初の SM_CXSIZE の準備は進み具合の棒・RichEdit・WS_VSCROLL のある Edit とコンボボックスを作ったときだけ済む。 WM_INITDIALOG の後も EndDialog されていなければ、列が空になったときに見せて (DM_GETDEFID・WM_CHANGEUISTATE・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED の順)、EndDialog までメッセージの輪を回す。コントロールは押しボタン・チェック ボックス・グループ・文字・ComboBox を、親の WM_CTLCOLOR* の答えの色で描く。ボタンの押しは捕まえて見かけを替え、中で離せば WM_COMMAND を親へ送る。"
 unsupported = ["User32Case::DialogOwner", "User32Case::NullInstanceDialog", "User32Case::ModuleWithoutDialogs", "User32Case::MalformedDialogTemplate", "User32Case::DialogMenuOrClass", "User32Case::UnmeasuredDialogStyle", "User32Case::DialogWithoutFont", "User32Case::DialogTextNotAnsi", "User32Case::DialogFontUnbound", "User32Case::DialogFontUnmeasuredSize", "User32Case::DialogFontUnsized", "User32Case::DialogLargerThanWorkArea", "User32Case::ControlCreationData", "User32Case::ControlTextResourceId", "User32Case::DialogDestroyedWhileCreating", "User32Case::DialogWithoutTabStop", "User32Case::DialogSubclassed", "User32Case::ControlWithoutChildStyle", "User32Case::UnmeasuredControlExtendedStyle", "User32Case::UnmeasuredControlStyle", "User32Case::ImageStaticWithResource", "User32Case::ProgressWithoutComctl32", "User32Case::UnmeasuredControlClass", "User32Case::DialogPosition", "User32Case::DialogShowOwned", "User32Case::DialogShowInactive", "User32Case::DialogFocusElsewhere", "User32Case::ModalQuit", "User32Case::ModalKeyboard", "User32Case::DialogBackgroundPress", "User32Case::PushButtonDefaultChange", "User32Case::DisabledButtonPress", "User32Case::ButtonDragOutside"]
-verified = ["dialog.golden: missing.result, missing.error, init.wparam, dlg.style, dlg.ex, dlg.id, dlg.visible, dlg.parent, dlg.width, dlg.height, dlg.center_dx, dlg.center_dy, dlg.client, dlg.class, init.result, font.after, edges.result", "dialog.golden: (init の child と inner、edges の edge の全ての行と、ダイアログの手続きが受けた msg の行)", "dlgowner.golden: license.result, small.result, again.result, line.result, child.result, missing.result", "dlgfirst.golden: uistate.entered, size, screen", "dlgcombo.golden: uistate.entered, size", "dxmenu.golden: created, style, ex, visible, active, child, defid, moved, init.end, idle, foreground, focus, face, pixels, result, result.error, alive", "dxclick.golden: input, first, msg, check.state, button.style, result, alive"]
+verified = ["dialog.golden: missing.result, missing.error, init.wparam, dlg.style, dlg.ex, dlg.id, dlg.visible, dlg.parent, dlg.width, dlg.height, dlg.center_dx, dlg.center_dy, dlg.client, dlg.class, init.result, font.after, edges.result", "dialog.golden: (init の child と inner、edges の edge の全ての行と、ダイアログの手続きが受けた msg の行)", "dlgowner.golden: license.result, small.result, again.result, line.result, child.result, missing.result", "dlgfirst.golden: uistate.entered, size, screen", "dlgcombo.golden: uistate.entered, size", "dxmenu.golden: created, style, ex, visible, active, child, defid, moved, init.end, idle, foreground, focus, face, pixels, result, result.error, alive", "dxclick.golden: input, first, msg, check.state, button.style, result, alive", "dialog400.golden: (全ての行)"]
 
 [[api]]
 module = "user32"
@@ -15576,8 +15581,8 @@ verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysme
 module = "user32"
 name = "GetSystemMetrics"
 contract = "Windows 実機の CI の画面 (96 DPI、1024x768) で測った値 (guest/metrics.golden から build.rs が作る表): -0x100 から 0x2710 の番号ごとの値と最後のエラー。0x00-0x60・0x1000・0x1800・0x2000-0x2006 は最後のエラーを変えず (SM_MEDIACENTER 0x57 は ERROR_FILE_NOT_FOUND)、-0x100 から -1・0x61-0x17FF (0x1000 の他)・0x1801-0x1FFF・0x2007-0x2710 は 0 と ERROR_INVALID_PARAMETER。プロセスで最初の呼び出しと、プロセスで最初の SM_CXSIZE (と一度だけの準備を共にする番号) は最後のエラーを 0 にする (スレッドごとではない)。正の容量で戻る LoadStringW の後は、GetSystemMetrics に限って、最初の SM_CYCAPTION と最初の SM_CXSIZE の準備に実測を適用する。未測定の履歴や他の共有 API へは広げない。"
-unsupported = ["User32Case::IndexOutsideMeasured", "User32Case::VaryingIndex", "User32Case::FirstCallUnmeasuredIndex", "User32Case::FirstCallAfterUnmeasured", "User32Case::SharedSetupOrUnmeasured", "User32Case::SharedSetupIndexAfterUnmeasured", "User32Case::LastErrorSetupIndex"]
-verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxscreen.again, metric.cxvscroll, metric.cyborder, metric.cxborder, metric.cycaption, metric.cxfixedframe, metric.cyfixedframe, metric.cxicon, metric.cyicon, metric.cxcursor, metric.cycursor, metric.cymenu, metric.cxmin, metric.cymin, metric.cxframe, metric.cyframe, metric.cxmintrack, metric.cymintrack, metric.cxedge, metric.cyedge, metric.cxmaxtrack, metric.cymaxtrack, metric.cxmaximized, metric.cymaximized, metric.cxpaddedborder, metric.outside, metric.negative", "metrics.golden: metric.0x0000004a, metric.0x0000002a, metric.0x0000001e, metric.0x00000057, metric.0x00001001", "metricfirst.golden: first.error, size.error"]
+unsupported = ["User32Case::IndexOutsideMeasured", "User32Case::VaryingIndex", "User32Case::FirstCallUnmeasuredIndex", "User32Case::FirstCallAfterUnmeasured", "User32Case::SharedSetupOrUnmeasured", "User32Case::SharedSetupIndexAfterUnmeasured", "User32Case::LastErrorSetupIndex", "User32Case::SubsystemBeforeFour"]
+verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxscreen.again, metric.cxvscroll, metric.cyborder, metric.cxborder, metric.cycaption, metric.cxfixedframe, metric.cyfixedframe, metric.cxicon, metric.cyicon, metric.cxcursor, metric.cycursor, metric.cymenu, metric.cxmin, metric.cymin, metric.cxframe, metric.cyframe, metric.cxmintrack, metric.cymintrack, metric.cxedge, metric.cyedge, metric.cxmaxtrack, metric.cymaxtrack, metric.cxmaximized, metric.cymaximized, metric.cxpaddedborder, metric.outside, metric.negative", "metrics.golden: metric.0x0000004a, metric.0x0000002a, metric.0x0000001e, metric.0x00000057, metric.0x00001001", "metricfirst.golden: first.error, size.error", "framever.golden: metric", "framever400.golden: metric"]
 
 [[api]]
 module = "user32"
@@ -16116,7 +16121,12 @@ unsupported = [
     "User32Case::MoveWithoutRepaint",
     "User32Case::WindowPosRewritten",
 ]
-verified = ["movewin.golden: move, move.again, move.other, rects", "fullwin.golden: widen, again, wide", "movequiet.golden: hidden.quiet result, hidden.quiet.same result, hidden.same result, hidden.quiet.moved result, hidden.moved result, hidden.over result, hidden.under result, hidden.negative result, limits.over result, limits.flat result, limits.tiny result, limits.low result, nested.changed result, visible.quiet.same result, visible.same result"]
+verified = [
+    "movewin.golden: move, move.again, move.other, rects",
+    "fullwin.golden: widen, again, wide",
+    "movequiet.golden: hidden.quiet result, hidden.quiet.same result, hidden.same result, hidden.quiet.moved result, hidden.moved result, hidden.over result, hidden.under result, hidden.negative result, limits.over result, limits.flat result, limits.tiny result, limits.low result, nested.changed result, visible.quiet.same result, visible.same result",
+    "movewin400.golden: (全ての行)",
+]
 
 [[api]]
 module = "user32"
@@ -16471,7 +16481,7 @@ module = "user32"
 name = "SetMenu"
 contract = "ウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える SetWindowPos と同じに WM_WINDOWPOSCHANGING (0 の位置と大きさ、SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)、WM_NCCALCSIZE (wParam 1、今の長方形。メニューがあれば既定の処理が WM_UAHINITMENU と計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM を送る)、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足し、クライアントが変わらなければ SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE も。変われば既定の処理が WM_MOVE と WM_SIZE を送る) を送り、メニューがあれば最後に WM_UAHINITMENU を送って TRUE。プロセスで最初の SetMenu と、計っていない最上段の項目のあるメニューを付けるときは最後のエラーを 0 にし、他は変えない。メニューでないハンドルは何も送らずに FALSE と ERROR_INVALID_MENU_HANDLE。ウィンドウで最初の枠の変化 (DrawMenuBar と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。WM_CREATE の中で呼んでも、CreateWindowExA は後で WM_SIZE と WM_MOVE を送らない。子のウィンドウ (WS_POPUP の無い WS_CHILD) は見えても隠れても何も送らずに FALSE で、メニューでない値なら ERROR_INVALID_MENU_HANDLE、NULL とメニューなら ERROR_CHILD_WINDOW_MENU。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::VisibleWindow"]
-verified = ["setmenu.golden: create.same result, create.rects window, same result, same.rects window, other result, other.rects window, other.old_count, null result, null.rects window, null.old_count, bad result, bad.rects window, attach result, attach.rects window, destroyed.created", "setmenuerr.golden: w1.first, w1.again, w2.create.same, w2.after, w1.null, w1.fresh, w1.fresh.again, w1.back, w3.fresh, w3.null, w3.null.again, w1.nested.same, w1.top.same", "childmenu.golden: shown.null, shown.menu, shown.bad, hidden.null, hidden.menu, hidden.bad"]
+verified = ["setmenu.golden: create.same result, create.rects window, same result, same.rects window, other result, other.rects window, other.old_count, null result, null.rects window, null.old_count, bad result, bad.rects window, attach result, attach.rects window, destroyed.created", "setmenuerr.golden: w1.first, w1.again, w2.create.same, w2.after, w1.null, w1.fresh, w1.fresh.again, w1.back, w3.fresh, w3.null, w3.null.again, w1.nested.same, w1.top.same", "childmenu.golden: shown.null, shown.menu, shown.bad, hidden.null, hidden.menu, hidden.bad", "menu400.golden: (全ての行)"]
 
 [[api]]
 module = "user32"
@@ -16568,8 +16578,76 @@ verified = ["widewin.golden: userdata, style_set, style"]
 module = "user32"
 name = "SetWindowPos"
 contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE を足し、HWND_NOTOPMOST と、もう重なりの先頭にあるウィンドウの HWND_TOP には SWP_NOZORDER も足したもの (0x33 は既定の IME のウィンドウや持ち主のあるウィンドウと組で動くので、その持ち主のウィンドウは先頭のままにならない)。組のあるウィンドウの 0x33 は初めに最後のエラーを 0 にする。前面で活性の見える題名の欄のある重なるウィンドウ (子もメニューも無い) への 0x233 は、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の間に WM_NCPAINT (枠と描き直しを待つ領域) と WM_ERASEBKGND (待つ領域だけに描ける DC) を送り、旗に SWP_NOREDRAW を足さない。クライアントの画素と待つ領域は残り、最後のエラーは変えない。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。@test(sake::guests swpmove::the_default_host_matches_windows) 隠れた重なるウィンドウへの SWP_NOZORDER|SWP_NOACTIVATE は MoveWindow と同じ。大きさ 0 の題名の欄のあるメニューの無いポップアップへの SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW は、他に見えるウィンドウが無ければ、WM_WINDOWPOSCHANGING (渡した値)、WM_WINDOWPOSCHANGED (0x10001857) を送り、まだなら題名の欄のアイコンを尋ねて、活性にせずに見せる。もう見えていれば WM_WINDOWPOSCHANGING だけを送る。見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。隠れた題名の欄のある (メニューの無い) 重なるウィンドウを初めて置く SWP_NOZORDER | SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (渡した値)、WM_NCCALCSIZE (wParam 1)、最後のエラーを 0 にして Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足す) を送って TRUE。ウィンドウは隠れたまま活性になる。題名の欄がありメニューの無い大きさのあるポップアップは、画面の外で準備してから見せる四つの形 (体験版 47d8) も扱う: 隠れたものを画面の外へ置いて見せる HWND_NOTOPMOST と 0x559 は WM_WINDOWPOSCHANGED (0x10000D59) とまだなら WM_GETICON だけ、隠す 0x59B は WM_WINDOWPOSCHANGED (0x1D9B) だけ、今と同じ大きさの 0x10A は WM_WINDOWPOSCHANGING と他のアプリを前面に残す活性化 (もう活性なら WM_WINDOWPOSCHANGING だけ。活性で違う大きさなら続けて WM_NCCALCSIZE (0x190E) と WM_WINDOWPOSCHANGED (0x110A) を送り、左上を動かさずに大きさを変える)、HWND_TOP と 0x25 は WM_WINDOWPOSCHANGING、WM_NCCALCSIZE (0x1825)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x825) を送って動かす。どれも初めに最後のエラーを 0 にする。見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。@test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。前面で活性の見えるフォーム (題名の欄があり、子もメニューも無い) への SWP_NOZORDER|SWP_NOACTIVATE と SWP_NOMOVE を足したものは、WM_WINDOWPOSCHANGING を送り、同じ長方形なら終わる。大きさが変われば WM_NCCALCSIZE (wParam 1)・WM_NCPAINT (描いてある所を除いた領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送り、クライアントの絵を左上をそろえて運び、広がった所と待っていた領域を更新の領域にする。位置だけなら WM_NCCALCSIZE を送らず、待つ領域があるときだけ WM_NCPAINT と WM_ERASEBKGND を送る。変われば最後のエラーは 0。メニューの行と題名の欄のある隠れたポップアップへの HWND_NOTOPMOST と旗 0 は、最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (渡した値) と、大きさが変われば WM_NCCALCSIZE (1) を送り、活性でなければ Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化を送り、長方形が変われば WM_WINDOWPOSCHANGED (変わらないものの旗と SWP_NOREDRAW、活性のままなら SWP_NOZORDER) と WM_UAHINITMENU を送って TRUE。@test(sake::guests swpmenu::the_default_host_matches_windows) 同じプロセスの別のスレッドの、題名の欄のあるメニューの無い隠れた重なるウィンドウを HWND_NOTOPMOST と 0x43 で見せると、WM_WINDOWPOSCHANGING・WM_SYNCPAINT (4。既定の処理が WM_NCPAINT と WM_ERASEBKGND を送る)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主のスレッドへ一つずつ送り、全ての答えの後に TRUE。活性にも前面にもしない。見えて前面なら WM_WINDOWPOSCHANGING だけ。最後のエラーは変えない。"
-unsupported = ["User32Case::MissingWindow", "User32Case::VisibleWindow", "User32Case::FirstFrameChangeInProcess", "User32Case::OtherZOrder", "User32Case::OtherSetWindowPosFlags", "User32Case::VisibleOrFrameless", "User32Case::ForegroundOrActiveElsewhere", "User32Case::PosMoveHidden", "User32Case::PosMoveOtherStyle", "User32Case::PosMoveDrawnClient", "User32Case::PosMoveInactive", "User32Case::PosSameEmptyClient", "User32Case::MoveOtherStyle", "User32Case::MoveTracked", "User32Case::PlacedChild", "User32Case::QuietShowAmongVisible", "User32Case::QuietShowOtherStyle", "User32Case::QuietShowWithArea", "User32Case::ChildWindowPos", "User32Case::ChildInShownParent", "User32Case::HideUnmeasured", "User32Case::ReshapeInactive", "User32Case::ReshapeOtherStyle", "User32Case::ReshapeWithChildren", "User32Case::ReshapeBeforeIcons", "User32Case::ReshapeOverOwnWindow", "User32Case::ReshapeWithDc", "User32Case::ReframeShownClient", "User32Case::MoveVisibleOtherWindow", "User32Case::MoveVisibleInactive", "User32Case::ReplaceVisible", "User32Case::ReplaceOtherStyle", "User32Case::ActivateHiddenInPlace", "User32Case::HiddenPlaceMoves", "User32Case::OtherProcessWindow", "User32Case::AcrossOtherStyle", "User32Case::AcrossOtherForeground", "User32Case::SendToSendingThread", "User32Case::PosFrameSizedClient", "User32Case::PosFrameOtherStyle", "User32Case::PosFrameVisible", "User32Case::OffscreenOtherStage", "User32Case::OffscreenOtherWindow"]
-verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3", "toolpopup.golden: app.show, app.show.again", "flatsb.golden: place.move.same.size, place.again, place.size, place.move.size", "ownedtool.golden: second.top result, second.bottom result", "childlate.golden: second.top result, second.top.again result, second.bottom result", "swphide.golden: hide.call, hide, state", "formmove.golden: wide, tall, grow, shrink, mixed, move, move.back, move.grow, same, size, size.same, pending.move, pending.keep.move, pending.grow", "qlieform.golden: form.wide, form.tall, app.show, form.center, front, front.away, wide, wide.size, tall, tall.size, left, up, same", "qlieconf.golden: front result, move result, size result, bottom result, move.same result", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top", "swpmenu.golden: pos, same, move, size, back", "otherwin.golden: show, show.again, visible.after, foreground.after_show", "widewin.golden: (move.call から rects まで)", "bgiwin.golden: away, hide, size, size2, frame", "bgigrow.golden: grow, grow2, shrink, regrow, frame", "reframeshown.golden: clean.notopmost, clean.top, kept.notopmost, kept.drained, erased.top, erased.drained, first.frame result, first.top result, first.top.again result, first.top.framed result, first.top.under result, second.top result, second.frame result, second.frame.again result, first.top.alone result, shown.top result, shown.top.again result", "movequiet.golden: hidden.frame result, hidden.notopmost result, hidden.top result, visible.notopmost result, visible.top result"]
+unsupported = [
+    "User32Case::MissingWindow",
+    "User32Case::VisibleWindow",
+    "User32Case::FirstFrameChangeInProcess",
+    "User32Case::OtherZOrder",
+    "User32Case::OtherSetWindowPosFlags",
+    "User32Case::VisibleOrFrameless",
+    "User32Case::ForegroundOrActiveElsewhere",
+    "User32Case::PosMoveHidden",
+    "User32Case::PosMoveOtherStyle",
+    "User32Case::PosMoveDrawnClient",
+    "User32Case::PosMoveInactive",
+    "User32Case::PosSameEmptyClient",
+    "User32Case::MoveOtherStyle",
+    "User32Case::MoveTracked",
+    "User32Case::PlacedChild",
+    "User32Case::QuietShowAmongVisible",
+    "User32Case::QuietShowOtherStyle",
+    "User32Case::QuietShowWithArea",
+    "User32Case::ChildWindowPos",
+    "User32Case::ChildInShownParent",
+    "User32Case::HideUnmeasured",
+    "User32Case::ReshapeInactive",
+    "User32Case::ReshapeOtherStyle",
+    "User32Case::ReshapeWithChildren",
+    "User32Case::ReshapeBeforeIcons",
+    "User32Case::ReshapeOverOwnWindow",
+    "User32Case::ReshapeWithDc",
+    "User32Case::ReframeShownClient",
+    "User32Case::MoveVisibleOtherWindow",
+    "User32Case::MoveVisibleInactive",
+    "User32Case::ReplaceVisible",
+    "User32Case::ReplaceOtherStyle",
+    "User32Case::ActivateHiddenInPlace",
+    "User32Case::HiddenPlaceMoves",
+    "User32Case::OtherProcessWindow",
+    "User32Case::AcrossOtherStyle",
+    "User32Case::AcrossOtherForeground",
+    "User32Case::SendToSendingThread",
+    "User32Case::PosFrameSizedClient",
+    "User32Case::PosFrameOtherStyle",
+    "User32Case::PosFrameVisible",
+    "User32Case::OffscreenOtherStage",
+    "User32Case::OffscreenOtherWindow",
+]
+verified = [
+    "sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)",
+    "sdlwindow.golden: setpos, shown",
+    "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top",
+    "richedit.golden: order, order.next_is_ok",
+    "swpmove.golden: (pos.call から rects まで)",
+    "swpmove.golden: pos2, pos3",
+    "toolpopup.golden: app.show, app.show.again",
+    "flatsb.golden: place.move.same.size, place.again, place.size, place.move.size",
+    "ownedtool.golden: second.top result, second.bottom result",
+    "childlate.golden: second.top result, second.top.again result, second.bottom result",
+    "swphide.golden: hide.call, hide, state",
+    "formmove.golden: wide, tall, grow, shrink, mixed, move, move.back, move.grow, same, size, size.same, pending.move, pending.keep.move, pending.grow",
+    "qlieform.golden: form.wide, form.tall, app.show, form.center, front, front.away, wide, wide.size, tall, tall.size, left, up, same",
+    "qlieconf.golden: front result, move result, size result, bottom result, move.same result",
+    "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top",
+    "swpmenu.golden: pos, same, move, size, back",
+    "otherwin.golden: show, show.again, visible.after, foreground.after_show",
+    "widewin.golden: (move.call から rects まで)",
+    "bgiwin.golden: away, hide, size, size2, frame",
+    "bgigrow.golden: grow, grow2, shrink, regrow, frame",
+    "reframeshown.golden: clean.notopmost, clean.top, kept.notopmost, kept.drained, erased.top, erased.drained, first.frame result, first.top result, first.top.again result, first.top.framed result, first.top.under result, second.top result, second.frame result, second.frame.again result, first.top.alone result, shown.top result, shown.top.again result",
+    "movequiet.golden: hidden.frame result, hidden.notopmost result, hidden.top result, visible.notopmost result, visible.top result",
+    "fullwin400.golden: (全ての行)",
+]
 
 [[api]]
 module = "user32"
@@ -16686,8 +16764,8 @@ verified = ["swapbutton.golden: swap.first, swap.again, adjust.error"]
 module = "user32"
 name = "SystemParametersInfoA"
 contract = "SPI_SETSCREENSAVEACTIVE の他は読む操作だけ。単純な操作 (0x01 から 0x2012 の測った 71 個と無い操作 0x7FFF) の答え・最後のエラー・書く値と、NONCLIENTMETRICSA (cbSize 344 と 340、uiParam は見ない。cbSize 0・100 と NULL は何も書かず最後のエラーを変えずに FALSE)、ICONTITLELOGFONT (uiParam 0 と 60)、ICONMETRICSA・MINIMIZEDMETRICS・ANIMATIONINFO の中身は guest/spi.golden から build.rs が作る表の通り。プロセスで最初の呼び出し (前に呼んだ user32 の関数が吉里吉里2 と同じ前置き GetKeyboardType・LoadStringA・GetSystemMetrics・GetDC・ReleaseDC・LoadIconA だけのとき) と最初の SPI_GETNONCLIENTMETRICS (前に呼んだ user32 の関数がそれらと LoadCursorA・GetKeyboardLayout・EnumDisplayMonitors だけのとき) は最後のエラーを 0 にする。SPI_GETWHEELSCROLLLINES は uiParam 4 も同じ、NULL は ERROR_NOACCESS、fWinIni 3 は同じ値を書いて最後のエラーを変えずに FALSE。SPI_GETSCREENSAVEACTIVE は fWinIni 0 から 3 のどれでも 0 (スクリーンセーバーの選ばれていない機械の値) を書いて最後のエラーを変えずに TRUE (プロセスで最初の user32 の関数なら 0 にする)、NULL なら ERROR_NOACCESS。SPI_SETSCREENSAVEACTIVE は uiParam 0 と 1 で TRUE、5 で FALSE、出力先を見ず、最後のエラーも読む値も変えず、SPIF_SENDCHANGE でも呼んだスレッドのウィンドウへ何も送らない。 SPI_GETANIMATION は cbSize 8 と uiParam 8 だけ ANIMATIONINFO を書いて TRUE、cbSize 8 で uiParam が他 (Delphi の VCL の 0 など) なら iMinAnimate を 0 にして FALSE、cbSize が他か出力先が NULL なら何も書かずに FALSE。どれも最後のエラーを変えない (guest/spianim.golden)。"
-unsupported = ["User32Case::UnreadableStructOut", "User32Case::UnmeasuredStructParam", "User32Case::UnmeasuredMetricsSize", "User32Case::UnmeasuredStructCall", "User32Case::UnmeasuredAction", "User32Case::UnmeasuredUiParam", "User32Case::UnmeasuredNullOut", "User32Case::UnmeasuredWinIni", "User32Case::NonzeroWinIniOnFailure", "User32Case::FirstCallUnmeasuredAction", "User32Case::FirstCallAfterUnmeasured", "User32Case::FirstNonClientMetricsAfterUnmeasured", "User32Case::UnwritableOut"]
-verified = ["spianim.golden: vcl.0.8, again.0.8, sized.8.8, param.4.8, param.16.8, param.1.8, size.8.0, size.8.4, size.8.16, size.0.0, size.0.16, null.0, null.8", "spi.golden: first.0x00000068, get.0x00000001, get.0x00000012, get.0x00000030, get.0x0000005c, get.0x00000068, get.0x00000078, get.0x00002012, null.0x00000068, param.0x00000068, nonclient.344.0x00000029, nonclient.340.0x00000029, nonclient.344.again.0x00000029, nonclient.param100.0x00000029, nonclient.size100.0x00000029, nonclient.param0.0x00000029, nonclient.size0.0x00000029, nonclient.null.0x00000029, iconfont.60.0x0000001f, iconfont.0.0x0000001f, iconmetrics.0x0000002d, minimized.0x0000002b, animation.0x00000048, flags.0x00000068, unknown.0x00007fff", "spikrkr.golden: first.0x68, iconfont.60, nonclient.param0.340, nonclient.again", "spiwork.golden: spi, spi.error", "spisaver.golden: get.first, get.0, get.1, get.2, get.3, get.null, set.0.send, set.1.send, set.0.quiet, set.5.quiet, set.0.out, drain"]
+unsupported = ["User32Case::UnreadableStructOut", "User32Case::UnmeasuredStructParam", "User32Case::UnmeasuredMetricsSize", "User32Case::UnmeasuredStructCall", "User32Case::UnmeasuredAction", "User32Case::UnmeasuredUiParam", "User32Case::UnmeasuredNullOut", "User32Case::UnmeasuredWinIni", "User32Case::NonzeroWinIniOnFailure", "User32Case::FirstCallUnmeasuredAction", "User32Case::FirstCallAfterUnmeasured", "User32Case::FirstNonClientMetricsAfterUnmeasured", "User32Case::UnwritableOut", "User32Case::SubsystemBeforeFour"]
+verified = ["spianim.golden: vcl.0.8, again.0.8, sized.8.8, param.4.8, param.16.8, param.1.8, size.8.0, size.8.4, size.8.16, size.0.0, size.0.16, null.0, null.8", "spi.golden: first.0x00000068, get.0x00000001, get.0x00000012, get.0x00000030, get.0x0000005c, get.0x00000068, get.0x00000078, get.0x00002012, null.0x00000068, param.0x00000068, nonclient.344.0x00000029, nonclient.340.0x00000029, nonclient.344.again.0x00000029, nonclient.param100.0x00000029, nonclient.size100.0x00000029, nonclient.param0.0x00000029, nonclient.size0.0x00000029, nonclient.null.0x00000029, iconfont.60.0x0000001f, iconfont.0.0x0000001f, iconmetrics.0x0000002d, minimized.0x0000002b, animation.0x00000048, flags.0x00000068, unknown.0x00007fff", "spikrkr.golden: first.0x68, iconfont.60, nonclient.param0.340, nonclient.again", "spiwork.golden: spi, spi.error", "spisaver.golden: get.first, get.0, get.1, get.2, get.3, get.null, set.0.send, set.1.send, set.0.quiet, set.5.quiet, set.0.out, drain", "spi400.golden: (全ての行)"]
 
 [[api]]
 module = "user32"

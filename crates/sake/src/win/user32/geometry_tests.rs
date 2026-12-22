@@ -198,7 +198,24 @@ fn exhaustive_rect_sets() {
 /// ほかの様式 7 ビット、拡張 2 ビットも独立に変える。
 #[test]
 fn exhaustive_adjust_window_styles() {
-    let frames: [(u32, i64); 8] = [(0, 0), (0x40, 3), (0x80, 1), (0xc0, 8), (4, 7), (0x44, 8), (0x84, 8), (0xc4, 8)];
+    adjust_window_styles(frame::FrameEra::Padded, 8);
+}
+
+/// 求める Windows の版が 6.0 より古い実行ファイル (guest/framever400.golden) では、WS_CAPTION だけの枠が 3 になる。
+#[test]
+fn exhaustive_adjust_window_styles_before_six() {
+    adjust_window_styles(frame::FrameEra::Thin, 3);
+}
+
+/// `era` での全ての様式の枠を、WS_CAPTION だけの枠の幅を `captioned` として確かめる。
+///
+/// # 契約
+/// - 後: 全ての様式の枠が Windows 実機で測った幅
+///
+/// 篩型で絞らない: 幅はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(frame::FrameEra, i64))]
+fn adjust_window_styles(era: frame::FrameEra, captioned: i64) {
+    let frames: [(u32, i64); 8] = [(0, 0), (0x40, 3), (0x80, 1), (0xc0, captioned), (4, 7), (0x44, 8), (0x84, 8), (0xc4, 8)];
     let rects = [
         Rect { left: 0, top: 0, right: 30, bottom: 100 },
         Rect { left: i32::MIN, top: i32::MIN, right: i32::MAX, bottom: i32::MAX },
@@ -213,7 +230,7 @@ fn exhaustive_adjust_window_styles() {
                 for menu in [false, true] {
                     let border = width.saturating_add(edge);
                     let top = border.saturating_add(if flags >= 0xc0 { 23 } else { 0 }).saturating_add(if menu { 20 } else { 0 });
-                    let insets = frame::insets("AdjustWindowRectEx", style, extra, menu).expect("測った様式");
+                    let insets = frame::insets("AdjustWindowRectEx", era, style, extra, menu).expect("測った様式");
                     for rect in rects {
                         let expected = Rect {
                             left: shifted(rect.left, border.saturating_neg()),

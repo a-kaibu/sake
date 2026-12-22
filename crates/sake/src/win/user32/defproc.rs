@@ -561,7 +561,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
     let insets = if matches!(window.family, super::Family::Child { .. }) {
         super::child::insets(window.style, window.ex_style).map_err(|case| unsupported(api, case))?
     } else {
-        super::frame::window_insets(api, window)?
+        super::frame::window_insets(api, super::frame::era(api, ctx.core())?, window)?
     };
     let menu = window.menu.as_ref().filter(|_| super::menu::init::has_row(ctx.dll(), window)).map(|menu| menu.handle);
     let current = window.window;

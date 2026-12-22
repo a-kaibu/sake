@@ -15,6 +15,8 @@
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
 # - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、
 #   前面の列が実行ごとに変わる)。
+# - windows: 実行ファイルの求める Windows の版 (サブシステムの版。既定 "6.0")。Windows は 6.0 より古い版の実行ファイルに
+#   細い枠と古い寸法を見せる。同じ中身を古い版でも確かめるゲストは、元の .c を取り込むだけの <元の名前>400.c にする。
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
 # - own: golden を crates/sake/tests/<name>.rs (tests があればその名前) が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
@@ -639,6 +641,17 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "framever"
+about = "枠の幅・寸法・AdjustWindowRectEx・WM_GETMINMAXINFO を、様式ごとに測るゲスト (`guest/framever.c`)。"
+golden = true
+
+[[guest]]
+name = "framever400"
+about = "枠の幅・寸法・AdjustWindowRectEx・WM_GETMINMAXINFO を、求める Windows の版が 4.0 の実行ファイルで測るゲスト (`guest/framever400.c`)。"
+golden = true
+windows = "4.0"
+
+[[guest]]
 name = "sdlwindow"
 about = "SDL 1.2 のウィンドウのゲスト (`guest/sdlwindow.c`)。"
 golden = true
@@ -967,6 +980,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "spi400"
+about = "SystemParametersInfoAを、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/spi400.c`)。"
+golden = true
+windows = "4.0"
+
+[[guest]]
 name = "heapcompact"
 about = "HeapCompact (空いた範囲の長さ・旗・ブロックの中身・最後のエラー) を確かめるゲスト (`guest/heapcompact.c`)。"
 golden = true
@@ -1138,6 +1157,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menu400"
+about = "資源のメニューとメニューつきのウィンドウを、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/menu400.c`)。"
+golden = true
+windows = "4.0"
+
+[[guest]]
 name = "coinit"
 about = "COM の初期化 (CoInitialize・CoUninitialize)を確かめるゲスト (`guest/coinit.c`)。"
 golden = true
@@ -1160,6 +1185,12 @@ name = "delphiapp"
 about = "Delphi の TApplication のウィンドウのゲスト (`guest/delphiapp.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "delphiapp400"
+about = "Delphi の TApplication のウィンドウを、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/delphiapp400.c`)。"
+golden = true
+windows = "4.0"
 
 [[guest]]
 name = "suspended"
@@ -1656,6 +1687,18 @@ exit = 42
 name = "fontsubst"
 about = "シェルのダイアログの書体 MS Shell Dlg の結びつきとダイアログのテンプレートの文字集合を日本語版 Windows (932) と比べるゲスト (`guest/fontsubst.c`、資源は `guest/fontsubst.rc`)。"
 exit = 42
+
+[[guest]]
+name = "shelldlg"
+about = "DS_SHELLFONT のダイアログの書体 MS Shell Dlg 2 の行の寸法と一字ずつの幅とダイアログの大きさを日本語版 Windows (932) と比べるゲスト (`guest/shelldlg.c`、資源は `guest/shelldlg.rc`)。"
+exit = 42
+
+[[guest]]
+name = "shelllink"
+about = "MS Shell Dlg 2 が日本語の字を引く MS UI Gothic の大きさを実機で測るゲスト (`guest/shelllink.c`)。"
+golden = true
+own = true
+measured_only = true
 
 [[guest]]
 name = "fontw"
@@ -2194,6 +2237,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dialog400"
+about = "モーダルのダイアログを、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/dialog400.c`)。"
+golden = true
+windows = "4.0"
+
+[[guest]]
 name = "sysfont"
 about = "システムのフォント (msgothic.ttc の三つの面) の名前の一致と寸法を測るゲスト (`guest/sysfont.c`)。"
 golden = true
@@ -2242,6 +2291,12 @@ name = "movewin"
 about = "隠れた枠付きウィンドウの移動 (MoveWindow) で送られるメッセージを確かめるゲスト (`guest/movewin.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "movewin400"
+about = "隠れた枠付きウィンドウの移動を、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/movewin400.c`)。"
+golden = true
+windows = "4.0"
 
 [[guest]]
 name = "showplain"
@@ -3915,6 +3970,12 @@ name = "fullwin"
 about = "メニューつきの見えるウィンドウを、様式を変えて画面いっぱいに広げるゲスト (`guest/fullwin.c`、体験版 2199)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "fullwin400"
+about = "メニューつきの見えるウィンドウを画面いっぱいに広げる列を、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/fullwin400.c`)。"
+golden = true
+windows = "4.0"
 
 [[guest]]
 name = "screenhd"

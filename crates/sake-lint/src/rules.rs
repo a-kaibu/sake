@@ -220,6 +220,8 @@ pub const RULES: &[Rule] = &[
     crate::gdi_rows::RULE,
     crate::gdiplus::MEASURED,
     crate::gdiplus::REAL_ONLY,
+    crate::font_substitutes::RULE,
+    crate::frame_era::RULE,
     crate::teb_offsets::RULE,
     crate::listed::RULE,
     crate::outputs::RULE,
