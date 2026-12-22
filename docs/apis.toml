@@ -622,8 +622,8 @@ verified = ["d3d8state.golden: record.capture, record.captured"]
 [[api]]
 module = "d3d8"
 name = "IDirect3DDevice8::Clear"
-contract = "描く先の矩形を色で塗って D3D_OK。受けない旗は何も塗らず INVALIDCALL。"
-unsupported = ["D3d8Case::ClearFormat", "D3d8Case::CopyShape", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+contract = "描く先の矩形を色で、深度の面の矩形を深度とステンシルの値で塗って D3D_OK。受けない旗は何も塗らず INVALIDCALL。"
+unsupported = ["D3d8Case::ClearFormat", "D3d8Case::CopyShape", "D3d8Case::DrawState", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
 verified = ["d3d8lock.golden: clear.view, clear.view.rect"]
 
 [[api]]
@@ -744,6 +744,34 @@ name = "IDirect3DDevice8::DeleteVertexShader"
 contract = "番号を空けて D3D_OK。据えていれば 0 に戻す。作っていない番号と頂点の形は INVALIDCALL。"
 unsupported = ["D3d8Case::NotDirect3dObject"]
 verified = ["d3d8reset.golden: kept.vertex.delete", "d3d8state.golden: vs.delete.current, vs.delete.again, vs.delete.fvf, vs.delete.zero"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawIndexedPrimitive"
+contract = "番号のバッファの番号に SetIndices の足す番号を足した、流れ 0 の頂点を描いて D3D_OK。描いている間でない、無い種類、0 個、頂点の形か流れか番号のバッファの無い描画は INVALIDCALL。"
+unsupported = ["D3d8Case::CopyShape", "D3d8Case::DrawShader", "D3d8Case::DrawState", "D3d8Case::DrawTexture", "D3d8Case::DrawVertex", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: indexed, base.draw, wide.draw"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawIndexedPrimitiveUP"
+contract = "ゲストのメモリの頂点と番号で描き、流れ 0 と番号のバッファを外して D3D_OK。描いている間でない、無い種類、0 個、頂点の形・頂点・番号の無い描画、番号でない形式は INVALIDCALL。"
+unsupported = ["D3d8Case::CopyShape", "D3d8Case::DrawShader", "D3d8Case::DrawState", "D3d8Case::DrawTexture", "D3d8Case::DrawVertex", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: kind.indexed.up, after.indexed.up", "d3d8scene.golden: scene"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawPrimitive"
+contract = "流れ 0 の頂点を描いて D3D_OK。描いている間でない、無い種類、0 個、頂点の形か流れの無い描画は INVALIDCALL。"
+unsupported = ["D3d8Case::CopyShape", "D3d8Case::DrawShader", "D3d8Case::DrawState", "D3d8Case::DrawTexture", "D3d8Case::DrawVertex", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: draw.1, draw.fan, draw.strip"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawPrimitiveUP"
+contract = "ゲストのメモリの頂点を描き、流れ 0 を外して D3D_OK。描いている間でない、無い種類、0 個、頂点の形か頂点の無い描画は INVALIDCALL。"
+unsupported = ["D3d8Case::CopyShape", "D3d8Case::DrawShader", "D3d8Case::DrawState", "D3d8Case::DrawTexture", "D3d8Case::DrawVertex", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: kind.up, after.up", "d3d8scene.golden: scene"]
 
 [[api]]
 module = "d3d8"
@@ -7503,7 +7531,7 @@ module = "gdi32"
 name = "CreateFontW"
 contract = "引数の LOGFONTW から作るのと同じ新しいフォントのハンドル: 高さ・幅・傾き 2 つ・太さはそのまま、斜体・下線・取り消し線・文字集合・精度 2 つ・品質・形は引数の下位のバイト。名前は最初の NUL までを既定の ANSI コードページのバイトにして覚える。最後のエラーは変えない。"
 unsupported = ["Gdi32Case::UnreadableName", "Gdi32Case::NameWithoutNul", "Gdi32Case::WideNameNotInAnsi", "Gdi32Case::WideNameOver32AnsiBytes"]
-verified = ["widefont.ja-golden: font.made, font.error"]
+verified = ["widefont.ja-golden: font.made, font.error", "bigfont.ja-golden: (全ての行)", "meiryow.ja-golden: (全ての行)"]
 
 [[api]]
 module = "gdi32"
@@ -7632,9 +7660,9 @@ verified = ["fontenum.golden: default, shiftjis, ansi, arial, arial.ansi, system
 [[api]]
 module = "gdi32"
 name = "EnumFontFamiliesExW"
-contract = "LOGFONTW の文字集合と名前の組の書体を呼び戻し (ENUMLOGFONTEXW、NEWTEXTMETRICEXW、FontType、lParam) へ渡す。「ＭＳ ゴシック」は文字集合 0・0x80・0x86・0x88 で一つ、DEFAULT_CHARSET で 0x80・0・0xA1・0xA2・0xBA・0xEE・0xCC の七つ。呼び戻しが 0 を返すと止めて 0、全て渡せば最後の呼び戻しの答え、書体が無ければ呼ばずに 1。最後のエラーは変えない。932 の設定だけを日本語の Windows 11 の 808 の PC で測った (guest/widefont.ja-golden)。"
+contract = "LOGFONTW の文字集合と名前の組の書体を呼び戻し (ENUMLOGFONTEXW、NEWTEXTMETRICEXW、FontType、lParam) へ渡す。「ＭＳ ゴシック」は文字集合 0・0x80・0x86・0x88 で一つ、DEFAULT_CHARSET で 0x80・0・0xA1・0xA2・0xBA・0xEE・0xCC の七つ、「メイリオ」も同じ。呼び戻しが 0 を返すと止めて 0、全て渡せば最後の呼び戻しの答え、書体が無ければ呼ばずに 1。最後のエラーは変えない。932 の設定だけを日本語の Windows 11 の 808 の PC で測った (guest/widefont.ja-golden)。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadableLogFont", "Gdi32Case::NameWithoutNul", "Gdi32Case::UnmeasuredCharsetAndName"]
-verified = ["widefont.ja-golden: enum.0x00000080, enum.0x00000088, enum.0x00000086, enum.0x00000000, enum.0x00000001"]
+verified = ["widefont.ja-golden: enum.0x00000080, enum.0x00000088, enum.0x00000086, enum.0x00000000, enum.0x00000001", "meiryow.ja-golden: enum.0x00000080, enum.0x00000088, enum.0x00000086, enum.0x00000000, enum.0x00000001"]
 
 [[api]]
 module = "gdi32"
@@ -7934,7 +7962,7 @@ module = "gdi32"
 name = "GetOutlineTextMetricsW"
 contract = "OUTLINETEXTMETRICW (216 バイト) と日本語の名前 (ファミリ・全体の名前・形・識別の名前) を書いて全体の大きさを返す。出力先が NULL なら大きさだけを返す。212 バイトでは同じ内容の前の 212 バイトを書いて 212。最後のエラーは変えない。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredWideFont"]
-verified = ["widefont.ja-golden: outline.need, outline.got, outline.bytes, outline.after, outline.fixed, outline.fixed.names, outline.fixed.size"]
+verified = ["widefont.ja-golden: outline.need, outline.got, outline.bytes, outline.after, outline.fixed, outline.fixed.names, outline.fixed.size", "bigfont.ja-golden: (全ての行)", "meiryow.ja-golden: (全ての行)"]
 
 [[api]]
 module = "gdi32"
@@ -14025,6 +14053,13 @@ name = "GetCursor"
 contract = "呼んだスレッドの今のカーソル。始めはシステムの矢印 (作ったカーソルとは違う、NULL でないカーソル)。"
 unsupported = []
 verified = ["cursor.golden: initial, get.big, get.small, get.null"]
+
+[[api]]
+module = "user32"
+name = "GetCursorInfo"
+contract = "画面のカーソルの様子。cbSize が 20 でなければ何も書かずに ERROR_INVALID_PARAMETER で FALSE、触れられない構造体は ERROR_NOACCESS (見張りのページは STATUS_GUARD_PAGE_VIOLATION) で FALSE。他は cbSize に 0、flags と hCursor、位置 (GetCursorPos と同じ) を書いて TRUE で、最後のエラーは変えない。カーソルの下がこのアプリのウィンドウで、そのスレッドの表示の数 (ShowCursor、始めは -1) が 0 以上なら flags は CURSOR_SHOWING で hCursor は今のカーソル、他は 0 と NULL。"
+unsupported = ["User32Case::NoCursorOverWindow"]
+verified = ["cursorinfo.ja-golden: size.0, size.19, size.21, size.24, plain, outside.more, outside.back, hidden, shown, wait, none, cross, less, more, back, destroyed, null.answer"]
 
 [[api]]
 module = "user32"

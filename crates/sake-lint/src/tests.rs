@@ -34,42 +34,81 @@ fn every_rule_detects_each_of_its_breakages() {
     assert!(missed.is_empty(), "{}", missed.join("\n"));
 }
 
-/// 確かめ直す壊し方の範囲: PR が変えたファイルの一覧 (`SAKE_LINT_CHANGED` のファイル、scripts/ci/affected.py lint が書く)。
-/// 無ければ全ての壊し方を確かめる (毎朝の run と手元)。規則の答えを変えるのは、規則のソースと、壊し方が触るファイルだけ。
+/// 確かめ直す壊し方の範囲: PR が変えたファイルと、変えた規則 (`rule:名前`) の一覧 (`SAKE_LINT_CHANGED` のファイル、
+/// scripts/ci/affected.py lint が書く)。無ければ全ての壊し方を確かめる (毎朝の run と手元)。
 struct Changed(Option<Vec<String>>);
+
+/// 規則を書いたファイルの、規則の名前の欄。
+const ID: &str = "id: \"";
 
 impl Changed {
     fn read() -> Changed {
         Changed(crate::listed_changes().unwrap())
     }
 
-    /// この変更で `rule` の壊し方 (`clean` を `broken` にする) を確かめ直すか。
-    fn concerns(&self, rule: &crate::Rule, clean: &Repo, broken: &Repo) -> bool {
+    /// この変更で `rule` の `at` 番目の壊し方 (`clean` を `broken` にする) を確かめ直すか。
+    ///
+    /// 規則そのものか、規則が名指しする道具を変えたら全ての壊し方を、他の道具 (どの規則も使いうる) を変えたら初めの一つを確かめ直す。
+    /// 規則を足す PR はどれも一覧と道具に触るので、全ての壊し方に広げると、遅い機械で時間の上限を超える (PR 212・285)。
+    fn concerns(&self, rule: &crate::Rule, at: usize, clean: &Repo, broken: &Repo) -> bool {
         let Some(changed) = &self.0 else { return true };
-        let own = format!("id: \"{}\"", rule.id);
+        let (home, body) = written(clean, rule);
         changed.iter().any(|path| {
-            let source = path.starts_with("crates/sake-lint/src/");
-            // 規則を書いていないリンターのファイルは、どの規則も使う道具。
-            let used = source && (clean.text(path).contains(&own) || !clean.text(path).contains("id: \""));
-            used || clean.has(path) != broken.has(path) || clean.text(path) != broken.text(path)
+            if let Some(id) = path.strip_prefix("rule:") {
+                return id == rule.id;
+            }
+            if clean.has(path) != broken.has(path) || clean.text(path) != broken.text(path) {
+                return true;
+            }
+            let Some(module) = path.strip_prefix(SOURCES).and_then(|inside| inside.strip_suffix(".rs")) else { return false };
+            // 規則を一つだけ書いたファイルは、その規則のもの。
+            if clean.text(path).matches(ID).count() == 1 {
+                return *path == home;
+            }
+            let named = module.split('/').any(|part| body.contains(&format!("{part}::")));
+            // 別のファイルに分けた、その規則の部品。
+            let part = home.strip_suffix(".rs").is_some_and(|root| path.starts_with(&format!("{root}/")));
+            named || part || at == 0
         })
     }
+}
+
+/// リンターのソースの置き場。
+const SOURCES: &str = "crates/sake-lint/src/";
+
+/// `rule` を書いたファイルと、その中の規則の本文 (次の規則まで。規則が一つのファイルは全て)。
+fn written<'a>(repo: &'a Repo, rule: &crate::Rule) -> (&'a str, &'a str) {
+    let own = format!("{ID}{}\"", rule.id);
+    let found = repo.under(SOURCES, ".rs").find_map(|(path, text)| {
+        let (_, after) = text.split_once(&own)?;
+        let alone = text.matches(ID).count() == 1;
+        Some((path, if alone { text } else { after.split(ID).next().unwrap_or(after) }))
+    });
+    found.unwrap_or_else(|| panic!("{} を書いたファイルが無い", rule.id))
 }
 
 /// 変えたファイルに触れる壊し方と、変えた規則の壊し方だけを確かめ直す。
 #[test]
 fn only_the_breakages_a_change_concerns_are_checked_again() {
     let clean = repo();
-    let rule = RULES.iter().find(|rule| rule.id == "ci-queue").unwrap();
+    let find = |id: &str| RULES.iter().find(|rule| rule.id == id).unwrap();
     let mut broken = clean.clone();
     broken.append(".github/workflows/ci.yml", "x");
-    let concerns = |paths: &[&str]| Changed(Some(paths.iter().map(|&path| path.to_owned()).collect())).concerns(rule, &clean, &broken);
-    assert!(Changed(None).concerns(rule, &clean, &broken));
-    assert!(concerns(&["docs/tests.txt", ".github/workflows/ci.yml"]));
-    assert!(concerns(&["crates/sake-lint/src/ci_queue.rs"]));
-    assert!(concerns(&["crates/sake-lint/src/syntax.rs"]));
-    assert!(!concerns(&["docs/tests.txt", "crates/sake-lint/src/pins.rs"]));
-    assert!(!concerns(&[]));
+    let concerns = |id: &str, at: usize, paths: &[&str]| Changed(Some(paths.iter().map(|&path| path.to_owned()).collect())).concerns(find(id), at, &clean, &broken);
+    assert!(Changed(None).concerns(find("ci-queue"), 1, &clean, &broken));
+    assert!(concerns("ci-queue", 1, &["docs/tests.txt", ".github/workflows/ci.yml"]));
+    assert!(concerns("ci-queue", 1, &["crates/sake-lint/src/ci_queue.rs"]));
+    assert!(!concerns("ci-queue", 0, &["docs/tests.txt", "crates/sake-lint/src/pixel_masks.rs"]));
+    assert!(!concerns("ci-queue", 0, &[]));
+    // どの規則も使いうる道具は、規則ごとに初めの一つ。
+    assert!(concerns("ci-queue", 0, &["crates/sake-lint/src/lib.rs"]));
+    assert!(!concerns("ci-queue", 1, &["crates/sake-lint/src/lib.rs"]));
+    // 規則の部品と、規則の一覧の中の一つの規則と、その規則が名指しする道具。
+    assert!(concerns("flux-ice", 1, &["crates/sake-lint/src/flux_ice/guards.rs"]));
+    assert!(concerns("contracts", 1, &["crates/sake-lint/src/contract.rs"]));
+    assert!(!concerns("dup", 1, &["crates/sake-lint/src/contract.rs"]));
+    assert!(concerns("dup", 1, &["rule:dup"]));
+    assert!(!concerns("contracts", 0, &["rule:dup"]));
 }
 
 /// `rule` が壊し方 `at` を検出しなければ、その理由。
@@ -79,7 +118,7 @@ fn undetected(rule: &crate::Rule, clean: &Repo, at: usize, breakage: fn(&mut Rep
     if &broken == clean {
         return Some(format!("{} の壊し方 {at} が何も変えていない (置き換える文字列が無くなった)", rule.id));
     }
-    if !changed.concerns(rule, clean, &broken) {
+    if !changed.concerns(rule, at, clean, &broken) {
         return None;
     }
     let findings = crate::check_reusing(rule, &broken, trees);

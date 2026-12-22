@@ -256,6 +256,7 @@ cases! {
         NegativePosition = "負の位置",
         NegativeSize = "負の大きさ",
         NoActiveWindow = "活性のウィンドウが無いとき",
+        NoCursorOverWindow = "カーソルの無い (SetCursor(NULL)) スレッドのウィンドウの上の、表示の数が 0 以上のカーソルの様子",
         NonAsciiClassName = "ASCII でないクラスの名前",
         NonAsciiCodePageChar = "ASCII 以外の文字 (コードページの変換)",
         NonAsciiMenuName = "名前つきのメニューの資源のあるモジュールの、ASCII でないクラスのメニューの名前",
