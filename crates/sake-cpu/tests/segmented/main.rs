@@ -254,13 +254,13 @@ fn user_code_cannot_touch_ports_or_the_interrupt_flag() {
         // 実モードでは許す。
         assert!(!matches!(one(code, |_| ()).2, Err(Stop::Exception(_))), "{code:02x?}");
     }
-    for (mode, kept) in [(Mode::User, Flags::IF), (Mode::Real, Flags::IOPL | Flags::NT)] {
+    for (mode, kept) in [(Mode::User, Flags::IF), (Mode::Real, Flags::IOPL)] {
         let mut machine = Machine::new(mode, &[0x9D]);
         machine.bytes[0x2_0000..0x2_0002].copy_from_slice(&[0x01, 0x70]);
         let mut cpu = real(0);
         cpu.cpu.flags = Flags::from_bits(Flags::IF);
         step(&mut cpu, &mut machine).unwrap();
-        assert_eq!(cpu.cpu.flags, Flags::from_bits(Flags::CF | kept), "{mode:?}");
+        assert_eq!(cpu.cpu.flags, Flags::from_bits(Flags::CF | Flags::NT | kept), "{mode:?}");
     }
 }
 
