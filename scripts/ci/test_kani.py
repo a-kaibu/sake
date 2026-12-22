@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import affected
 import kani
@@ -85,7 +86,7 @@ class Sources(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "偽の cargo と cbmc は Linux で動かす")
 class Driver(Sources):
-    def drive(self, ledger, *base, dropped="", cbmc="VERIFICATION SUCCESSFUL"):
+    def drive(self, ledger, *base, dropped="", cbmc="VERIFICATION SUCCESSFUL", spied=""):
         """偽の cargo・cbmc で kani.py を動かし、結果と cargo の呼び出しを返す。"""
         self.write("docs/proofs.tsv", ledger)
         (self.root / "scripts/ci").mkdir(parents=True, exist_ok=True)
@@ -93,8 +94,10 @@ class Driver(Sources):
             shutil.copyfile(module.__file__, self.root / "scripts/ci" / Path(module.__file__).name)
         self.write("bin/cargo", f"#!{sys.executable}\nimport json, os, sys\nargs = sys.argv[1:]\n"
                    "picked = [name for at, name in enumerate(args) if args[at - 1] == '--harness']\n"
+                   f"assert not set({spied.split()!r}) & set(os.environ)\n"
                    "open(os.environ['SPY'], 'a').write(' '.join(args[:3] + picked) + '\\n')\n"
                    f"names = [n for n in picked or {NAMES!r} if n != {dropped!r}]\ncount = len(names)\n"
+                   "if '--only-codegen' in args: sys.exit()\n"
                    "json.dump({'verification_results': {'summary': {'total_harnesses': count, 'executed': count, 'successful': count, 'failed': 0,"
                    " 'status': 'completed'}, 'results': [{'harness_id': n, 'status': 'Success', 'duration_ms': 1} for n in names]}},"
                    " open(args[args.index('--export-json') + 1], 'w'))\n")
@@ -114,6 +117,18 @@ class Driver(Sources):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(calls, ["kani -p a"])
         self.assertIn("4 個の証明が成功した", done.stdout)
+
+    def test_the_build_compiles_one_proof_of_each_crate_and_solves_nothing(self):
+        self.write("crates/b/src/proofs.rs", "#[kani::proof]\nfn fourth() {}\n")
+        done, calls = self.drive(self.LEDGER, "build")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(calls, [f"kani -p a {NAMES[0]}", "kani -p b proofs::fourth"])
+        self.assertEqual(done.stdout, "")
+
+    def test_the_compiler_does_not_get_the_settings_of_other_builds(self):
+        with mock.patch.dict(os.environ, CARGO_INCREMENTAL="1", RUSTC_WRAPPER="/x"):
+            done, _ = self.drive(self.LEDGER, "build", spied="CARGO_INCREMENTAL RUSTC_WRAPPER")
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_a_change_runs_only_the_proofs_that_reach_it_in_one_call(self):
         def git(*args):

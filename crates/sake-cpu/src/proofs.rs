@@ -91,26 +91,25 @@ fn multiplications_never_panic_and_stay_in_width() {
 }
 
 /// 16・32 ビットは SAT の割り算の回路が大きく、CI の時間に収まらない。その幅は
-/// tests/exec.rs の性質試験と、checks/x86-oracle の実 CPU との比較が確かめる。
-fn unsigned_division_is_exact(width: Width) {
-    let (low, high, divisor): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    match alu::div(width, low, high, divisor) {
-        Ok((pair, _)) => {
-            let mask = u64::from(width.mask());
-            let dividend = ((u64::from(high) & mask) << width.bits()) | (u64::from(low) & mask);
-            let divisor = u64::from(divisor) & mask;
-            assert!(u64::from(pair.high) < divisor);
-            assert_eq!(u64::from(pair.low) * divisor + u64::from(pair.high), dividend);
-        }
-        Err(DivideError::ByZero) => assert_eq!(divisor & width.mask(), 0),
-        Err(DivideError::Overflow) => assert_ne!(divisor & width.mask(), 0),
-    }
-}
-
+/// tests/exec.rs の性質試験と、checks/x86-oracle の実 CPU との比較が確かめる。商と余りを照らす式は、回路が小さくて済む 16 ビットで書く。
 #[kani::proof]
 #[kani::unwind(1)]
 fn unsigned_division_is_exact_in_8_bits() {
-    unsigned_division_is_exact(Width::W8);
+    let (low, high, divisor): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let byte = |value: u32| u16::from(value.to_le_bytes()[0]);
+    let (upper, lower, by) = (byte(high), byte(low), byte(divisor));
+    match alu::div(Width::W8, low, high, divisor) {
+        Ok((pair, _)) => {
+            assert!(pair.low <= 0xFF && pair.high <= 0xFF);
+            let (quotient, rest) = (byte(pair.low), byte(pair.high));
+            assert!(rest < by);
+            // 255 * 255 + 254 は 16 ビットに収まる。
+            assert_eq!(quotient * by + rest, upper << 8 | lower);
+        }
+        Err(DivideError::ByZero) => assert_eq!(by, 0),
+        // 商が 8 ビットに収まらないのは、被除数の上の桁が除数以上のときだけ。
+        Err(DivideError::Overflow) => assert!(by != 0 && upper >= by),
+    }
 }
 
 #[kani::proof]

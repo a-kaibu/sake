@@ -12,14 +12,14 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# 途中結果を引き継ぐビルドの設定 (scripts/ci/build_cache.py) のうち、Flux の検査器の受けないもの (増分ビルド) と、要らない rustc の包み。
+export CARGO_INCREMENTAL=0
+unset RUSTC_WRAPPER
 scripts/ci/flux-tool.sh
 sysroot="${FLUX_HOME:-$HOME/.flux}/sysroot"
 # cargo flux の実行ファイルは、flux-main の残したキャッシュ (~/.flux) の中のものを使う。インストールが ~/.cargo/bin にも置く写しは、
 # キャッシュを戻した CI には無い。
 export PATH="$sysroot/bin:$PATH"
-# 途中結果を引き継ぐビルドの設定 (scripts/ci/build_cache.py) のうち、Flux の検査器の受けないもの (増分ビルド) と、要らない rustc の包み。
-export CARGO_INCREMENTAL=0
-unset RUSTC_WRAPPER
 
 crates=()
 for manifest in crates/*/Cargo.toml; do

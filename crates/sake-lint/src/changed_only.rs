@@ -22,9 +22,9 @@
 //!   誤りになる。build.rs が作る表の static は信じるとしても検査するので (75〜130 秒)、作るソースを変えた表だけを集まりに入れる
 //!   (毎朝は全て。2026-12-22、ゲストの一覧を作る sake-testkit の build.rs を変えただけの PR が、sake の書体の表まで検査していた)。
 //!   `-Finclude` が一つも無いと全てを検査するので、検査するソースの無い run にも集まりを一つ渡す。
-//! - main の run のジョブ flux-main が、Flux の道具 (キャッシュに無いときだけ作る。約 3 分半) と検査の途中結果を残し、PR の flux は両方を
-//!   引き継いで変えた crate だけを検査し直す (2026-12-22、依存と kome の検査を毎回一から 50 秒やり直していた)。main の push が flux を
-//!   走らせず、PR が残していたときは、残したものが他の PR から見えなかった。
+//! - main の run のジョブ flux-main と kani-main ([`HANDED`]) が、道具 (Flux をソースから作ると約 3 分半) と途中結果を残し、PR の flux と kani は
+//!   両方を引き継いで変えた crate だけを作り直す (2026-12-22、依存と kome を毎回一から作って 50 秒と 25 秒かけていた)。main の push が
+//!   どちらも走らせず、PR が残していたときは、残したものが他の PR から見えなかった。
 //! - 性能のゲートと体験版は、その基準・台本・測る仕掛けを変えた PR と毎朝だけ走らせる (こた 2026-12-22「もっと！ドラスティックに」。
 //!   どちらも 6〜9 分かかり、製品を変えた全ての PR で走らせていた)。
 //! - Windows の sake の実ホストは、main の run が動かさないときも作って途中結果に残す (手元の Linux で、一から 94 秒が変えた所だけの 8 秒になる)。
@@ -95,8 +95,19 @@ const TABLES: &str = "    tables = [f\"target/**/{name}\" for name in sorted(gen
 const TRUSTED_SOURCES: &str = "    trusted = [*rest(change.root / \"crates\")]\n";
 /// Flux の道具のキャッシュの鍵。
 const TOOL_KEY: &str = "          key: ${{ steps.tool.outputs.key }}\n";
-/// `cargo flux` は、戻したキャッシュの中の実行ファイルを使う。
-const TOOL_PATH: &str = "scripts/ci/flux-tool.sh\nsysroot=\"${FLUX_HOME:-$HOME/.flux}/sysroot\"\n";
+/// main の run のジョブ `名前-main` が道具と途中結果を残し、PR のジョブが引き継ぐ検査: (ジョブ, 道具を入れる台本, PR で走らせる段, main で走らせる段)。
+const HANDED: [(&str, &str, &str, &str); 2] = [
+    ("flux", "scripts/ci/flux-tool.sh", "run: scripts/ci/flux.sh\n", "run: scripts/ci/flux.sh\n"),
+    ("kani", "scripts/ci/kani-install.sh", "run: python3 -B scripts/ci/kani.py \"$CHECK_BASE\"\n", "run: python3 -B scripts/ci/kani.py build\n"),
+];
+/// Kani のコンパイラーに渡さない、途中結果を引き継ぐビルドの設定。
+const KANI_ENV: &str = "    for name in (\"CARGO_INCREMENTAL\", \"RUSTC_WRAPPER\"):\n        os.environ.pop(name, None)\n";
+const KANI_PY: &str = "scripts/ci/kani.py";
+const KANI_INSTALL: &str = "scripts/ci/kani-install.sh";
+/// 入っている Kani は取り寄せ直さない。
+const KANI_READY: &str = "if [ ! -x \"$home/bin/cbmc\" ] || [ ! -x \"$home/toolchain/bin/cargo\" ]; then\n    cargo-kani kani setup\nfi\n";
+/// Flux の検査器は増分ビルドの設定を受けない (道具を作る前に外す)。`cargo flux` は、戻したキャッシュの中の実行ファイルを使う。
+const TOOL_PATH: &str = "export CARGO_INCREMENTAL=0\nunset RUSTC_WRAPPER\nscripts/ci/flux-tool.sh\nsysroot=\"${FLUX_HOME:-$HOME/.flux}/sysroot\"\n";
 const TOOL_BIN: &str = "\nexport PATH=\"$sysroot/bin:$PATH\"\n";
 /// Windows の sake の実ホストは main の run がいつも作り、PR はその途中結果から変えた所だけを作り直す。
 const HOSTED: &str = "    if [ -z \"$hosted\" ] && [ \"${GITHUB_REF:-}\" != refs/heads/main ]; then return 0; fi\n    export CARGO_PROFILE_RELEASE_LTO=off\n";
@@ -213,19 +224,26 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     if [TABLES, TRUSTED_SOURCES].iter().any(|line| !repo.text(AFFECTED).contains(line)) {
         report.add(AFFECTED, 1, "build.rs の作る表を、作るソースを変えていない PR でも Flux で検査する (毎朝の run が全てを検査する)");
     }
-    let make = "      - if: steps.kept.outputs.cache-hit != 'true'\n        run: scripts/ci/flux-tool.sh\n";
-    let keep = "      - if: steps.kept.outputs.cache-hit != 'true'\n        uses: actions/cache/save@";
-    let tool = ["uses: actions/cache/restore@", TOOL_KEY];
-    let restore = ["        if: env.CHECK_BASE != ''\n        uses: actions/cache/restore@", "          restore-keys: target-flux-\n", " -B scripts/ci/build_cache.py fresh\n", "run: scripts/ci/flux.sh\n"];
-    let main: Vec<&str> = [&["github.ref == 'refs/heads/main'\n", "run: scripts/ci/check-base.sh\n"], &tool[..], &[make, keep, TOOL_KEY], &restore, &[TRIMMED, SAVED, "          key: target-flux-${{ github.run_id }}\n"]].concat();
-    if !in_order(job(ci, "flux-main"), &main) {
-        report.add(CI, 1, "main の run の flux-main が、無い Flux の道具を作って残し、検査の途中結果を引き継いで残していない (PR の flux が毎回一から作る)");
+    for (name, install, run, build) in HANDED {
+        let make = format!("run: {install}\n");
+        let keep = "      - if: steps.kept.outputs.cache-hit != 'true'\n        uses: actions/cache/save@";
+        let tool = ["uses: actions/cache/restore@", TOOL_KEY];
+        let prefix = format!("          restore-keys: target-{name}-\n");
+        let restore = ["        if: env.CHECK_BASE != ''\n        uses: actions/cache/restore@", &prefix, " -B scripts/ci/build_cache.py fresh\n"];
+        let save = format!("          key: target-{name}-${{{{ github.run_id }}}}\n");
+        let main: Vec<&str> = [&["github.ref == 'refs/heads/main'\n", "run: scripts/ci/check-base.sh\n"], &tool[..], &[&make, keep, TOOL_KEY], &restore, &[build, TRIMMED, SAVED, &save]].concat();
+        if !in_order(job(ci, &format!("{name}-main")), &main) {
+            report.add(CI, 1, format!("main の run の {name}-main が、無い道具を入れて残し、途中結果を引き継いで残していない (PR の {name} が毎回一から作る)"));
+        }
+        if !in_order(job(ci, name), &[&tool[..], &restore, &[run]].concat()) {
+            report.add(CI, 1, format!("{name} が、{name}-main の残した道具と途中結果を引き継いでいない (毎回一から作る)"));
+        }
     }
-    if !in_order(job(ci, "flux"), &[&tool[..], &restore].concat()) {
-        report.add(CI, 1, "flux が、flux-main の残した Flux の道具と検査の途中結果を引き継いでいない (毎回一から作る)");
+    if !repo.text(KANI_PY).contains(KANI_ENV) || !repo.text(KANI_INSTALL).contains(KANI_READY) {
+        report.add(KANI_PY, 1, "Kani が、途中結果の引き継ぎの増分ビルドの設定を外さないか、入っている道具を取り寄せ直す (PR ごとに 10 秒)");
     }
     if !in_order(repo.text(FLUX_SH), &[TOOL_PATH, TOOL_BIN, "\nRUSTFLAGS=\"-L $lib\" cargo flux "]) {
-        report.add(FLUX_SH, 1, "cargo flux を、flux-main の残した ~/.flux の中から見つけない (~/.cargo/bin の写しはキャッシュに無く、PR の flux が全て落ちる)");
+        report.add(FLUX_SH, 1, "増分ビルドの設定を外してから (検査器は受けない)、cargo flux を、flux-main の残した ~/.flux の中から見つけない (~/.cargo/bin の写しはキャッシュに無く、PR の flux が全て落ちる)");
     }
     if !repo.text(WINDOWS_SH).contains(HOSTED) {
         report.add(WINDOWS_SH, 1, "main の run が sake の実ホストの途中結果を残さないか、crate の中の LTO をする (実ホストを変えた PR が 3〜6 分かけて一から作る)");
@@ -280,6 +298,11 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(AFFECTED, |text| text.replace("sorted(generated(change))", "[\"**\"]")),
         |repo| repo.edit(AFFECTED, |text| text.replace(" or [\"target/none\"]", "")),
         |repo| in_job(repo, "flux-main", "uses: actions/cache/save@", "uses: actions/cache/restore@"),
+        |repo| repo.edit(FLUX_SH, |text| text.replace("unset RUSTC_WRAPPER\n", "")),
+        |repo| repo.edit(KANI_PY, |text| text.replace(KANI_ENV, "    if True:\n")),
+        |repo| repo.edit(KANI_INSTALL, |text| text.replace(KANI_READY, "cargo-kani kani setup\n")),
+        |repo| in_job(repo, "kani-main", "kani.py build", "kani.py"),
+        |repo| in_job(repo, "kani", "          restore-keys: target-kani-\n", ""),
         |repo| in_job(repo, "flux-main", SAVED, "if: false\n        uses: actions/cache/save@"),
         |repo| in_job(repo, "flux", "          restore-keys: target-flux-\n", ""),
         |repo| repo.edit(FLUX_SH, |text| text.replace(TOOL_BIN, "\n")),

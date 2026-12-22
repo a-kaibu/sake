@@ -430,6 +430,78 @@ jobs:
       - name: 本物の Arm の Linux との照合
         run: scripts/ci/arm64-linux.sh
 
+  kani-main:
+    # main の run が、PR の引き継ぐ Kani の道具と、証明の前のコンパイルの途中結果を残す。証明は PR と毎朝の run が解く。
+    name: kani-main
+    if: github.event.action != 'closed' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+      - name: 変更の起点
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: scripts/ci/check-base.sh
+      - id: tool
+        run: scripts/ci/kani-install.sh key >> "$GITHUB_OUTPUT"
+      - id: kept
+        name: Kani
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.kani
+            ~/.rustup/toolchains/nightly-*
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+          key: ${{ steps.tool.outputs.key }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Kani を入れる
+        run: scripts/ci/kani-install.sh
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.kani
+            ~/.rustup/toolchains/nightly-*
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+          key: ${{ steps.tool.outputs.key }}
+      # 最後の main の run の途中結果から、変えた crate だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
+      - name: ビルドの途中結果
+        if: env.CHECK_BASE != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            target
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: target-kani-${{ github.run_id }}
+          restore-keys: target-kani-
+      - run: python3 -B scripts/ci/build_cache.py fresh
+      - name: 証明の前のコンパイル
+        run: python3 -B scripts/ci/kani.py build
+      - name: 残さない試験の実行ファイルを消す
+        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        run: python3 -B scripts/ci/build_cache.py trim
+      - name: ビルドの途中結果を残す (main の run だけ。PR の kani はこれを引き継ぐ)
+        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            target
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: target-kani-${{ github.run_id }}
+
   kani:
     # 全ての証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。
     name: kani
@@ -451,15 +523,35 @@ jobs:
         run: scripts/ci/check-base.sh
       - name: 照合の自己試験
         run: python3 -B scripts/ci/test_kani.py
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - id: tool
+        run: scripts/ci/kani-install.sh key >> "$GITHUB_OUTPUT"
+      - id: kept
+        name: Kani (main の run の kani-main が残す)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          shared-key: kani
-          cache-on-failure: true
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          cache-directories: ~/.kani
+          path: |
+            ~/.kani
+            ~/.rustup/toolchains/nightly-*
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+          key: ${{ steps.tool.outputs.key }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: rustup show active-toolchain || rustup toolchain install
       - name: Kani を入れる
         run: scripts/ci/kani-install.sh
+      # 最後の main の run の途中結果から、変えた crate だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
+      - name: ビルドの途中結果
+        if: env.CHECK_BASE != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            target
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: target-kani-${{ github.run_id }}
+          restore-keys: target-kani-
+      - run: python3 -B scripts/ci/build_cache.py fresh
       - name: どの試験と証明がどの関数を通るかの表 (毎朝の run が作る)
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
