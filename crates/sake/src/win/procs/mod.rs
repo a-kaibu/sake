@@ -379,7 +379,8 @@ pub(super) const fn exit_count(object: &Object) -> Option<Shared> {
         Object::Semaphore(signal) => Some(Shared::Semaphore(signal)),
         Object::Mutex(key) => Some(Shared::Mutex(key)),
         Object::Section(key, _) => Some(Shared::Section(key)),
-        Object::ConsoleInput
+        Object::Null
+        | Object::Pipe(_)
         | Object::ConsoleOutput(_)
         | Object::File(_)
         | Object::Thread(_)

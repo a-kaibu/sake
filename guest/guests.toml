@@ -25,6 +25,8 @@
 # - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
 #   own のゲストだけが持てる。
 # - tests: own の golden を比べる試験のファイルの名前 (既定 <name>)。いくつかのゲストの出力を合わせて一つの表にするとき。
+# - arguments: コマンド行の引数の並び (実行ファイルの名前の後)。
+# - stdin: 標準入力のパイプの中身 (書き終えて閉じてある)。無ければ標準入力は NUL。
 # - behaviors: false なら guests.rs は偽のホストの様々な振る舞いの性質試験を作らない (一度の実行が重いゲスト)。
 
 [[guest]]
@@ -6145,3 +6147,46 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "pipe"
+about = "名前の無いパイプ (CreatePipe) の読み書き・覗き見・閉じた後・置ける量のゲスト (`guest/pipe.c`)。"
+golden = true
+
+[[guest]]
+name = "stdinpipe"
+about = "パイプの標準入力と、空白と引用のある引数のゲスト (`guest/stdinpipe.c`)。"
+golden = true
+arguments = ["one", "two words", "three"]
+stdin = "first\r\nsecond"
+
+[[guest]]
+name = "stdinnul"
+about = "標準入力が NUL のときの読み方のゲスト (`guest/stdinnul.c`)。"
+golden = true
+arguments = ["one", "two words", "three"]
+
+[[guest]]
+name = "nuldevice"
+about = "NUL のデバイスと、パイプの位置・閉じ方・OVERLAPPED のゲスト (`guest/nuldevice.c`)。"
+golden = true
+
+[[guest]]
+name = "overlap"
+about = "OVERLAPPED つきの読み書きと、LockFileEx・UnlockFileEx の待ちのゲスト (`guest/overlap.c`)。"
+golden = true
+
+[[guest]]
+name = "overlapedge"
+about = "OVERLAPPED を渡した読み書きと錠の、確かめる順と失敗の後の値のゲスト (`guest/overlapedge.c`)。"
+golden = true
+
+[[guest]]
+name = "openw"
+about = "名前で開くイベントとセマフォと写像 (OpenEventW・OpenSemaphoreA・OpenFileMappingW) のゲスト (`guest/openw.c`)。"
+golden = true
+
+[[guest]]
+name = "pipedup"
+about = "パイプの端と NUL を写したときの数え方と、それらの情報・時刻・CancelIo のゲスト (`guest/pipedup.c`)。"
+golden = true

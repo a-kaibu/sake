@@ -466,7 +466,8 @@ impl Windows {
         win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
-        win.load(env, image, format!("C:\\{}", program.name.get()), &command)?;
+        let input = win.standard_input(program.stdin);
+        win.load(env, image, format!("C:\\{}", program.name.get()), &command, input)?;
         Ok(win)
     }
 
