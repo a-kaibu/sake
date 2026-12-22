@@ -1,0 +1,402 @@
+qlieconf: start
+font=0x00000001
+registered=0x00000001
+registered=0x00000001
+registered=0x00000001
+init=0x00000001
+info.module=0x00000001 error=0x000004d2 instance=0x00000001
+registered=0x00000001
+info.module=0x00000001 error=0x000004d2 instance=0x00000001
+registered=0x00000001
+tabs.call
+  proc=tabs msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x000001b7,0x000001a9 style=0x46010000 ex_style=0x00000000 parent=form menu=0x00000000 param=0x00000000
+  ret=tabs msg=0x00000081 result=0x00000001
+  proc=tabs msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x0000006c,0x00000083,0x00000223,0x0000022c
+  ret=tabs msg=0x00000083 result=0x00000000 after=0x0000006c,0x00000083,0x00000223,0x0000022c
+  proc=tabs msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x000001b7,0x000001a9 style=0x46010000 ex_style=0x00000000 parent=form menu=0x00000000 param=0x00000000
+    proc=form msg=0x00000055 window=tabs lparam=0x00000003
+    ret=form msg=0x00000055 result=0x00000001
+    proc=form msg=0x00000129 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+    ret=form msg=0x00000129 result=0x00000000
+    proc=tabs msg=0x0000007c error=0x00000000 wparam=0xfffffff0 old=0x46010000 new=0x46010000
+    ret=tabs msg=0x0000007c result=0x00000000
+    proc=tabs msg=0x0000007d error=0x00000006 wparam=0xfffffff0 old=0x46010000 new=0x46010000
+    ret=tabs msg=0x0000007d result=0x00000000
+  ret=tabs msg=0x00000001 result=0x00000000
+  proc=tabs msg=0x00000005 error=0x00000000 wparam=0x00000000 lparam=0x01a901b7
+  ret=tabs msg=0x00000005 result=0x00000000
+  proc=tabs msg=0x00000003 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=tabs msg=0x00000003 result=0x00000000
+  proc=form msg=0x00000210 error=0x00000000 wparam=0x00000001 window=tabs
+  ret=form msg=0x00000210 result=0x00000000
+tabs result=0x00000001 error=0x00000000
+tabs parent=form:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=form:=0x000004d2 id=0x00000000 style=0x46010000 ex_style=0x00000000 visible=0x00000000 window=0x0000006c,0x00000083,0x00000223,0x0000022c client=0x00000000,0x00000000,0x000001b7,0x000001a9
+id.call
+id result=0x00000000 error=0x000004d2
+id.same=0x00000001
+front.call
+  proc=tabs msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=0x00000000
+  ret=tabs msg=0x00000046 result=0x00000000
+front result=0x00000001 error=0x000004d2
+redraw.call
+redraw result=0x00000001 error=0x000004d2
+tabs.font.call
+  proc=tabs msg=0x00000030
+  ret=tabs msg=0x00000030 result=0x00000000
+tabs.font result=0x00000000 error=0x000004d2
+select.empty.call
+  proc=tabs msg=0x0000130c
+  ret=tabs msg=0x0000130c result=0xffffffff
+select.empty result=0xffffffff error=0x000004d2
+selected.empty.call
+  proc=tabs msg=0x0000130b
+  ret=tabs msg=0x0000130b result=0xffffffff
+selected.empty result=0xffffffff error=0x000004d2
+tabs.reflected.call
+  proc=tabs msg=0x0000be10
+  ret=tabs msg=0x0000be10 result=0x00000000
+tabs.reflected result=0x00000000 error=0x000004d2
+sheet.call
+  proc=sheet msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 style=0x46000000 ex_style=0x00010000 parent=tabs menu=0x00000000 param=0x00000000
+  ret=sheet msg=0x00000081 result=0x00000001
+  proc=sheet msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x0000006c,0x00000083,0x0000006c,0x00000083
+  ret=sheet msg=0x00000083 result=0x00000000 after=0x0000006c,0x00000083,0x0000006c,0x00000083
+  proc=sheet msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 style=0x46000000 ex_style=0x00010000 parent=tabs menu=0x00000000 param=0x00000000
+  ret=sheet msg=0x00000001 result=0x00000000
+  proc=sheet msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=sheet msg=0x00000005 result=0x00000000
+  proc=sheet msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=sheet msg=0x00000003 result=0x00000000
+  proc=tabs msg=0x00000210 error=0x000004d2 wparam=0x00000001 window=sheet
+  ret=tabs msg=0x00000210 result=0x00000000
+sheet result=0x00000001 error=0x000004d2
+sheet parent=tabs:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=tabs:=0x000004d2 id=0x00000000 style=0x46000000 ex_style=0x00010000 visible=0x00000000 window=0x0000006c,0x00000083,0x0000006c,0x00000083 client=0x00000000,0x00000000,0x00000000,0x00000000
+id.call
+id result=0x00000000 error=0x000004d2
+id.same=0x00000001
+front.call
+  proc=sheet msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=0x00000000
+  ret=sheet msg=0x00000046 result=0x00000000
+front result=0x00000001 error=0x000004d2
+group.call
+  proc=group msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000008,0x000000e8,0x000001a1,0x00000051 style=0x46000000 ex_style=0x00010000 parent=sheet menu=0x00000000 param=0x00000000
+  ret=group msg=0x00000081 result=0x00000001
+  proc=group msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000074,0x0000016b,0x00000215,0x000001bc
+  ret=group msg=0x00000083 result=0x00000000 after=0x00000074,0x0000016b,0x00000215,0x000001bc
+  proc=group msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000008,0x000000e8,0x000001a1,0x00000051 style=0x46000000 ex_style=0x00010000 parent=sheet menu=0x00000000 param=0x00000000
+  ret=group msg=0x00000001 result=0x00000000
+  proc=group msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x005101a1
+  ret=group msg=0x00000005 result=0x00000000
+  proc=group msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00e80008
+  ret=group msg=0x00000003 result=0x00000000
+  proc=sheet msg=0x00000210 error=0x000004d2 wparam=0x00000001 window=group
+  ret=sheet msg=0x00000210 result=0x00000000
+group result=0x00000001 error=0x000004d2
+group parent=sheet:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=sheet:=0x000004d2 id=0x00000000 style=0x46000000 ex_style=0x00010000 visible=0x00000000 window=0x00000074,0x0000016b,0x00000215,0x000001bc client=0x00000000,0x00000000,0x000001a1,0x00000051
+group.whole.call
+group.whole result=0x00000001 error=0x000004d2
+update.call
+update result=0x00000001 error=0x000004d2
+id.call
+id result=0x00000000 error=0x000004d2
+id.same=0x00000001
+front.call
+  proc=group msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=0x00000000
+  ret=group msg=0x00000046 result=0x00000000
+front result=0x00000001 error=0x000004d2
+combo.call
+  proc=combo msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000018,0x00000032,0x000000c9,0x00000015 style=0x44210243 ex_style=0x00000000 parent=group menu=0x00000000 param=0x00000000
+  ret=combo msg=0x00000081 result=0x00000001
+  proc=combo msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x0000008c,0x0000019d,0x00000155,0x000001b2
+  ret=combo msg=0x00000083 result=0x00000000 after=0x0000008c,0x0000019d,0x00000155,0x000001b2
+  proc=combo msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000018,0x00000032,0x000000c9,0x00000015 style=0x44210243 ex_style=0x00000000 parent=group menu=0x00000000 param=0x00000000
+    list.prop=0x00000000 error=0x000004d2
+    proc=combo msg=0x00000210 error=0x00000000 wparam=0x03e80001 window=other
+    ret=combo msg=0x00000210 result=0x00000000
+    proc=combo msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x000000c9,0x0000001a flags=0x00000016 after=0x00000000
+    ret=combo msg=0x00000046 result=0x00000000
+    proc=combo msg=0x00000083 error=0x00000000 wparam=0x00000001 rect=0x00000018,0x00000032,0x000000e1,0x0000004c old_window=0x00000018,0x00000032,0x000000e1,0x00000047 old_client=0x00000018,0x00000032,0x000000e1,0x00000047 pos_flags=0x0000181e pos_after=0x00000000
+    ret=combo msg=0x00000083 result=0x00000000 after=0x00000018,0x00000032,0x000000e1,0x0000004c
+    proc=combo msg=0x00000047 error=0x00000000 wparam=0x00000000 pos=0x00000018,0x00000032,0x000000c9,0x0000001a flags=0x0000101e after=0x00000000
+      proc=combo msg=0x00000005 error=0x00000000 wparam=0x00000000 lparam=0x001a00c9
+      ret=combo msg=0x00000005 result=0x00000000
+    ret=combo msg=0x00000047 result=0x00000000
+  ret=combo msg=0x00000001 result=0x00000001
+  proc=combo msg=0x00000005 error=0x00000000 wparam=0x00000000 lparam=0x001a00c9
+  ret=combo msg=0x00000005 result=0x00000000
+  proc=combo msg=0x00000003 error=0x00000000 wparam=0x00000000 lparam=0x00320018
+  ret=combo msg=0x00000003 result=0x00000000
+  proc=group msg=0x00000210 error=0x00000000 wparam=0x00000001 window=combo
+  ret=group msg=0x00000210 result=0x00000000
+combo result=0x00000001 error=0x00000000
+combo parent=group:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=group:=0x000004d2 id=0x00000000 style=0x44010243 ex_style=0x00000000 visible=0x00000000 window=0x0000008c,0x0000019d,0x00000155,0x000001b7 client=0x00000000,0x00000000,0x000000c9,0x0000001a
+combo rect=0x00000018,0x00000032,0x000000e1,0x0000004c client=0x00000000,0x00000000,0x000000c9,0x0000001a beyond=0x0000000d
+id.call
+id result=0x00000000 error=0x000004d2
+id.same=0x00000001
+front.call
+  proc=combo msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=0x00000000
+  ret=combo msg=0x00000046 result=0x00000000
+front result=0x00000001 error=0x000004d2
+combo.text.call
+  proc=combo msg=0x0000000c
+  ret=combo msg=0x0000000c result=0xffffffff
+combo.text result=0xffffffff error=0x0000058e
+combo.font.call
+  proc=combo msg=0x00000030
+    proc=combo msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x000000c9,0x00000015 flags=0x00000016 after=0x00000000
+    ret=combo msg=0x00000046 result=0x00000000
+    proc=combo msg=0x00000083 wparam=0x00000001 rect=0x00000018,0x00000032,0x000000e1,0x00000047 old_window=0x00000018,0x00000032,0x000000e1,0x0000004c old_client=0x00000018,0x00000032,0x000000e1,0x0000004c pos_flags=0x0000181e pos_after=0x00000000
+    ret=combo msg=0x00000083 result=0x00000000 after=0x00000018,0x00000032,0x000000e1,0x00000047
+    proc=combo msg=0x00000047 wparam=0x00000000 pos=0x00000018,0x00000032,0x000000c9,0x00000015 flags=0x0000101e after=0x00000000
+      proc=combo msg=0x00000005 wparam=0x00000000 lparam=0x001500c9
+      ret=combo msg=0x00000005 result=0x00000000
+    ret=combo msg=0x00000047 result=0x00000000
+  ret=combo msg=0x00000030 result=0x00000001
+combo.font result=0x00000001 error=0x000004d2
+combo rect=0x00000018,0x00000032,0x000000e1,0x00000047 client=0x00000000,0x00000000,0x000000c9,0x00000015 beyond=0x00000008
+combo.limit.call
+  proc=combo msg=0x00000141
+  ret=combo msg=0x00000141 result=0xffffffff
+combo.limit result=0xffffffff error=0x0000058e
+combo.count.call
+  proc=combo msg=0x00000146
+  ret=combo msg=0x00000146 result=0x00000000
+combo.count result=0x00000000 error=0x000004d2
+combo.reflected.call
+  proc=combo msg=0x0000be10
+  ret=combo msg=0x0000be10 result=0x00000000
+combo.reflected result=0x00000000 error=0x000004d2
+combo.still.call
+  proc=combo msg=0x0000000b error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=combo msg=0x0000000b result=0x00000000
+combo.still result=0x00000000 error=0x000004d2
+combo.length.call
+  proc=combo msg=0x0000000e error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=combo msg=0x0000000e result=0x00000000
+combo.length result=0x00000000 error=0x000004d2
+combo.reset.call
+  proc=combo msg=0x0000014b
+  ret=combo msg=0x0000014b result=0x00000001
+combo.reset result=0x00000001 error=0x000004d2
+update.call
+update result=0x00000001 error=0x000004d2
+combo.add.call
+  proc=combo msg=0x00000143
+  ret=combo msg=0x00000143 result=0x00000000
+combo.add result=0x00000000 error=0x000004d2
+combo.add.call
+  proc=combo msg=0x00000143
+  ret=combo msg=0x00000143 result=0x00000001
+combo.add result=0x00000001 error=0x000004d2
+combo.add.call
+  proc=combo msg=0x00000143
+  ret=combo msg=0x00000143 result=0x00000002
+combo.add result=0x00000002 error=0x000004d2
+combo.moving.call
+  proc=combo msg=0x0000000b error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=combo msg=0x0000000b result=0x00000000
+combo.moving result=0x00000000 error=0x00000000
+combo.whole.call
+combo.whole result=0x00000001 error=0x000004d2
+update.call
+update result=0x00000001 error=0x000004d2
+combo.count.call
+  proc=combo msg=0x00000146
+  ret=combo msg=0x00000146 result=0x00000003
+combo.count result=0x00000003 error=0x000004d2
+combo.selected.call
+  proc=combo msg=0x00000147
+  ret=combo msg=0x00000147 result=0xffffffff
+combo.selected result=0xffffffff error=0x000004d2
+combo.select.call
+  proc=combo msg=0x0000014e
+  ret=combo msg=0x0000014e result=0x00000001
+combo.select result=0x00000001 error=0x000004d2
+combo.selected.call
+  proc=combo msg=0x00000147
+  ret=combo msg=0x00000147 result=0x00000001
+combo.selected result=0x00000001 error=0x000004d2
+combo.length.call
+  proc=combo msg=0x0000000e error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=combo msg=0x0000000e result=0x00000003
+combo.length result=0x00000003 error=0x000004d2
+combo.select.call
+  proc=combo msg=0x0000014e
+  ret=combo msg=0x0000014e result=0xffffffff
+combo.select result=0xffffffff error=0x000004d2
+combo.selected.call
+  proc=combo msg=0x00000147
+  ret=combo msg=0x00000147 result=0x00000001
+combo.selected result=0x00000001 error=0x000004d2
+combo.select.call
+  proc=combo msg=0x0000014e
+  ret=combo msg=0x0000014e result=0x00000000
+combo.select result=0x00000000 error=0x000004d2
+combo.select.call
+  proc=combo msg=0x0000014e
+  ret=combo msg=0x0000014e result=0x00000000
+combo.select result=0x00000000 error=0x000004d2
+combo.font.same=0x00000001
+combo rect=0x00000018,0x00000032,0x000000e1,0x00000047 client=0x00000000,0x00000000,0x000000c9,0x00000015 beyond=0x00000008
+insert.call
+  proc=tabs msg=0x00001307
+  ret=tabs msg=0x00001307 result=0x00000000
+insert result=0x00000000 error=0x000004d2
+size.call
+  proc=tabs msg=0x00000005 wparam=0x00000000 lparam=0x01a901b7
+  ret=tabs msg=0x00000005 result=0x00000000
+size result=0x00000000 error=0x000004d2
+redraw.call
+redraw result=0x00000001 error=0x000004d2
+set.call
+  proc=tabs msg=0x00001306
+  ret=tabs msg=0x00001306 result=0x00000001
+set result=0x00000001 error=0x000004d2
+selected.call
+  proc=tabs msg=0x0000130b
+  ret=tabs msg=0x0000130b result=0x00000000
+selected result=0x00000000 error=0x000004d2
+get.call
+  proc=tabs msg=0x00001305
+  ret=tabs msg=0x00001305 result=0x00000001
+get result=0x00000001 error=0x000004d2
+item mask=0x0000000b state=0x00000000 state_mask=0xeeeeeeee text=0x00000001 max=0x00000008 image=0x00000002 param=0x00000064 low=0x6f72655a high=0x55555500
+get.param.call
+  proc=tabs msg=0x00001305
+  ret=tabs msg=0x00001305 result=0x00000001
+get.param result=0x00000001 error=0x000004d2
+param=0x00000064
+select.call
+  proc=tabs msg=0x0000130c
+  ret=tabs msg=0x0000130c result=0x00000000
+select result=0x00000000 error=0x000004d2
+insert.call
+  proc=tabs msg=0x00001307
+  ret=tabs msg=0x00001307 result=0x00000001
+insert result=0x00000001 error=0x000004d2
+size.call
+  proc=tabs msg=0x00000005 wparam=0x00000000 lparam=0x01a901b7
+  ret=tabs msg=0x00000005 result=0x00000000
+size result=0x00000000 error=0x000004d2
+redraw.call
+redraw result=0x00000001 error=0x000004d2
+set.call
+  proc=tabs msg=0x00001306
+  ret=tabs msg=0x00001306 result=0x00000001
+set result=0x00000001 error=0x000004d2
+selected.call
+  proc=tabs msg=0x0000130b
+  ret=tabs msg=0x0000130b result=0x00000000
+selected result=0x00000000 error=0x000004d2
+get.call
+  proc=tabs msg=0x00001305
+  ret=tabs msg=0x00001305 result=0x00000001
+get result=0x00000001 error=0x000004d2
+item mask=0x0000000b state=0x00000000 state_mask=0xeeeeeeee text=0x00000001 max=0x00000008 image=0x00000003 param=0x00000065 low=0x6f636553 high=0x0020646e
+get.param.call
+  proc=tabs msg=0x00001305
+  ret=tabs msg=0x00001305 result=0x00000001
+get.param result=0x00000001 error=0x000004d2
+param=0x00000064
+select.call
+  proc=tabs msg=0x0000130c
+  ret=tabs msg=0x0000130c result=0x00000000
+select result=0x00000000 error=0x000004d2
+insert.call
+  proc=tabs msg=0x00001307
+  ret=tabs msg=0x00001307 result=0x00000002
+insert result=0x00000002 error=0x000004d2
+size.call
+  proc=tabs msg=0x00000005 wparam=0x00000000 lparam=0x01a901b7
+  ret=tabs msg=0x00000005 result=0x00000000
+size result=0x00000000 error=0x000004d2
+redraw.call
+redraw result=0x00000001 error=0x000004d2
+set.call
+  proc=tabs msg=0x00001306
+  ret=tabs msg=0x00001306 result=0x00000001
+set result=0x00000001 error=0x000004d2
+selected.call
+  proc=tabs msg=0x0000130b
+  ret=tabs msg=0x0000130b result=0x00000000
+selected result=0x00000000 error=0x000004d2
+get.call
+  proc=tabs msg=0x00001305
+  ret=tabs msg=0x00001305 result=0x00000001
+get result=0x00000001 error=0x000004d2
+item mask=0x0000000b state=0x00000000 state_mask=0xeeeeeeee text=0x00000001 max=0x00000008 image=0x00000004 param=0x00000066 low=0x55555500 high=0x55555555
+get.param.call
+  proc=tabs msg=0x00001305
+  ret=tabs msg=0x00001305 result=0x00000001
+get.param result=0x00000001 error=0x000004d2
+param=0x00000064
+select.call
+  proc=tabs msg=0x0000130c
+  ret=tabs msg=0x0000130c result=0x00000000
+select result=0x00000000 error=0x000004d2
+bottom.call
+  proc=sheet msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=0x00000001
+  ret=sheet msg=0x00000046 result=0x00000000
+  proc=sheet msg=0x00000022 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=sheet msg=0x00000022 result=0x00000000
+bottom result=0x00000001 error=0x000004d2
+adjust.call
+  proc=tabs msg=0x00001328
+  ret=tabs msg=0x00001328 result=0x00000000
+adjust result=0x00000000 error=0x000004d2
+adjusted=0x00000004,0x00000009,0x000001b3,0x000001a5
+move.call
+  proc=sheet msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000004,0x00000019,0x000001af,0x0000018c flags=0x00000014 after=0x00000000
+  ret=sheet msg=0x00000046 result=0x00000000
+  proc=sheet msg=0x00000083 error=0x000004d2 wparam=0x00000001 rect=0x00000004,0x00000019,0x000001b3,0x000001a5 old_window=0x00000000,0x00000000,0x00000000,0x00000000 old_client=0x00000000,0x00000000,0x00000000,0x00000000 pos_flags=0x0000181c pos_after=0x00000000
+  ret=sheet msg=0x00000083 result=0x00000000 after=0x00000004,0x00000019,0x000001b3,0x000001a5
+  proc=sheet msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x00000004,0x00000019,0x000001af,0x0000018c flags=0x0000001c after=0x00000000
+    proc=sheet msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00190004
+    ret=sheet msg=0x00000003 result=0x00000000
+    proc=sheet msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x018c01af
+    ret=sheet msg=0x00000005 result=0x00000000
+  ret=sheet msg=0x00000047 result=0x00000000
+move result=0x00000001 error=0x000004d2
+sheet rect=0x00000004,0x00000019,0x000001b3,0x000001a5 client=0x00000000,0x00000000,0x000001af,0x0000018c beyond=0x0000017f
+move.same.call
+  proc=sheet msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000004,0x00000019,0x000001af,0x0000018c flags=0x00000014 after=0x00000000
+  ret=sheet msg=0x00000046 result=0x00000000
+move.same result=0x00000001 error=0x000004d2
+highlight.call
+  proc=tabs msg=0x00001333
+  ret=tabs msg=0x00001333 result=0x00000000
+highlight result=0x00000000 error=0x000004d2
+highlight.call
+  proc=tabs msg=0x00001333
+  ret=tabs msg=0x00001333 result=0x00000000
+highlight result=0x00000000 error=0x000004d2
+highlight.call
+  proc=tabs msg=0x00001333
+  ret=tabs msg=0x00001333 result=0x00000000
+highlight result=0x00000000 error=0x000004d2
+highlight.call
+  proc=tabs msg=0x00001333
+  ret=tabs msg=0x00001333 result=0x00000000
+highlight result=0x00000000 error=0x000004d2
+select.last.call
+  proc=tabs msg=0x0000130c
+  ret=tabs msg=0x0000130c result=0x00000000
+select.last result=0x00000000 error=0x000004d2
+selected.call
+  proc=tabs msg=0x0000130b
+  ret=tabs msg=0x0000130b result=0x00000002
+selected result=0x00000002 error=0x000004d2
+select.outside.call
+  proc=tabs msg=0x0000130c
+  ret=tabs msg=0x0000130c result=0xffffffff
+select.outside result=0xffffffff error=0x000004d2
+selected.call
+  proc=tabs msg=0x0000130b
+  ret=tabs msg=0x0000130b result=0x00000002
+selected result=0x00000002 error=0x000004d2
+count.call
+  proc=tabs msg=0x00001304
+  ret=tabs msg=0x00001304 result=0x00000003
+count result=0x00000003 error=0x000004d2
+qlieconf: exit

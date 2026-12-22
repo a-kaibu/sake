@@ -14,13 +14,14 @@
 //!
 //! どれも初めに最後のエラーを 0 にする。
 
-use super::{HWND_NOTOPMOST, HWND_TOP, SWP_NOZORDER, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, WS_CHILD};
+use super::{HWND_NOTOPMOST, HWND_TOP, SWP_NOZORDER, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::desktop::desktop_rect;
+use crate::win::user32::family::WS_CHILD;
 use crate::win::user32::input::api::OTHER_APP_WINDOW;
 use crate::win::user32::input::{self, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
