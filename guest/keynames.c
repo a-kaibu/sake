@@ -55,6 +55,7 @@ IMPORT WORD WINAPI RegisterClassA(const WNDCLASSA *kind);
 IMPORT HANDLE WINAPI CreateWindowExA(DWORD extended, const char *kind, const char *title, DWORD style, int x, int y, int width,
                                      int height, HANDLE parent, HANDLE menu, HANDLE instance, LPVOID data);
 IMPORT LONG WINAPI DefWindowProcA(HANDLE window, UINT message, DWORD wparam, LONG lparam);
+IMPORT BOOL WINAPI ShowWindow(HANDLE window, int how);
 IMPORT HANDLE WINAPI SetFocus(HANDLE window);
 IMPORT BOOL WINAPI DestroyWindow(HANDLE window);
 
@@ -295,7 +296,7 @@ static void sized(const char *name, LONG key, int size) {
     result("got", (DWORD)got);
 }
 
-/* 配列を切り替えるときに、焦点のある隠れたウィンドウへ届くメッセージ。 */
+/* 配列を切り替えるときに、焦点のある見えているウィンドウへ届くメッセージ。 */
 static DWORD received;
 
 static LONG WINAPI procedure(HANDLE window, UINT message, DWORD wparam, LONG lparam) {
@@ -316,7 +317,8 @@ static void focused(void) {
     kind.instance = GetModuleHandleA(NULL);
     kind.name = "keynames";
     RegisterClassA(&kind);
-    window = CreateWindowExA(0, "keynames", "keynames", 0x80000000u, 0, 0, 10, 10, NULL, NULL, kind.instance, NULL);
+    window = CreateWindowExA(0, "keynames", "keynames", 0x80000000u, 100, 100, 200, 150, NULL, NULL, kind.instance, NULL);
+    ShowWindow(window, 1);
     SetFocus(window);
     received = 0;
     line("activate.focus.same", (DWORD)ActivateKeyboardLayout(layout, 0));

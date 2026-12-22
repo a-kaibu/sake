@@ -1,1 +1,1 @@
-chartype keynames charpages keypacket oncekeys charedge
+keynames
