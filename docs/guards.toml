@@ -1272,15 +1272,17 @@ functions = [
 
 [[guard]]
 replaces = "cold-entries"
-keeps = "翻訳する前の冷たい入口は、製品の形 (TargetProfile::OPTIMIZING) で数えてから翻訳し、翻訳と同じ区切り (制御を移す命令) で参照実行器が止まり、別のメモリへ移って置き場を空にしたら回数も忘れる。最初の命令を持ち上げないブロックはその命令だけに作り直す。製品の形は baseline を経ずに最適化の段で訳す。count が Tiering::Direct で数えないのは置き方の帰結 (Direct は Tier::Baseline のブロックを置かないので、数えても作り直さない)"
+keeps = "翻訳する前の冷たい入口は、製品の形 (TargetProfile::OPTIMIZING) で数えてから翻訳し、持ち上げと同じ区切り (sake-ssa の Extent を両方が使う) で参照実行器が止まり、別のメモリへ移って置き場を空にしたら回数も忘れる。最初の命令を持ち上げないブロックはその命令だけに作り直す。製品の形は baseline を経ずに最適化の段で訳す。count が Tiering::Direct で数えないのは置き方の帰結 (Direct は Tier::Baseline のブロックを置かないので、数えても作り直さない)"
 tests = [
     "sake-wasm::differential cold::a_loop_head_is_one_cold_entry_until_it_is_translated",
     "sake-wasm::differential cold::another_memory_counts_cold_entries_from_zero",
+    "sake-wasm::differential cold::cold_runs_enter_only_where_translated_blocks_start",
     "sake-wasm::differential tier::a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up",
     "sake-wasm::differential tier::a_loop_mixing_tiers_counts_each_block_in_its_own_tier",
     "sake-wasm::differential tier::directly_optimized_blocks_run_the_same_as_the_reference",
 ]
 functions = [
+    "crates/sake-ssa/src/lift.rs Extent::take",
     "crates/sake-wasm/src/dispatch.rs Translator::cold",
     "crates/sake-wasm/src/dispatch.rs Translator::forget",
     "crates/sake-wasm/src/dispatch.rs Translator::place",

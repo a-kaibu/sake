@@ -7,7 +7,7 @@ use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Translator};
 use sake_wasmi::Wasmi;
 
-use super::harness::{Jit, case, compare_case};
+use super::harness::{DATA, Jit, case, compare_case};
 
 /// 冷たい入口を `after` 回だけ参照実行器で走らせ、二回走ったブロックを最適化の段へ上げる統括。
 fn cold(after: u32) -> Jit {
@@ -94,7 +94,7 @@ fn product_loop(loops: impl Fn(u32) -> u8, spaces: &[u64]) -> (u32, sake_meter::
     (runs, translator.stats())
 }
 
-/// 製品の形では、冷たい入口は翻訳と同じ区切り (制御を移す命令) まで参照実行器で走り、入口ごとに数える。
+/// 製品の形では、冷たい入口は翻訳と同じ区切りまで参照実行器で走り、入口ごとに数える。
 /// CODE の入口 (一周目を含む) で一回、ループの頭で translate_after 回、HLT の入口で一回だけ参照実行器へ落ち、
 /// 翻訳するのはループの頭の一つだけ。
 #[test]
@@ -110,4 +110,48 @@ fn another_memory_counts_cold_entries_from_zero() {
     let (runs, stats) = product_loop(|runs| u8::try_from(runs).unwrap().wrapping_sub(1), &[1, 2]);
     // 一つのメモリで、CODE の入口で一回、ループの頭で runs - 2 回、HLT の入口で一回。
     assert_eq!((stats.fallbacks.cold, stats.translated), (u64::from(runs).wrapping_mul(2), 0), "{stats:?}");
+}
+
+/// 周の中身 `body` を 20 周する (`mov dword [N], 20; head: body; sub dword [N], 1; jnz head; hlt`)。`body` の使わない番地 N に数を置く。
+fn counted(body: &[u8]) -> Vec<u8> {
+    let counter = DATA.wrapping_add(0xC00).to_le_bytes();
+    let mut code = [&[0xC7, 0x05][..], &counter, &20u32.to_le_bytes(), body, &[0x83, 0x2D], &counter, &[1, 0x0F, 0x85]].concat();
+    let back = 10i32.wrapping_sub(i32::try_from(code.len()).unwrap()).wrapping_sub(4);
+    code.extend(back.to_le_bytes());
+    code.push(0xF4);
+    code
+}
+
+/// 参照実行器で走らせる区切りは最適化の段のブロックと同じなので、冷たい入口はブロックの先頭だけになる: SSE・x87・MMX の命令が
+/// 並ぶ周でも、訳すのは周の頭の一つだけ。体験版 a3fd では、MMX の 25 命令の周を途中の命令ごとに訳し直し、一つの周に 25 個の
+/// ブロックを作っていた。
+#[test]
+fn cold_runs_enter_only_where_translated_blocks_start() {
+    let runs = u64::from(TargetProfile::OPTIMIZING.translate_after);
+    let mut rng = sake_harness::Rng::new(0xC01D);
+    // movq mm0, [ebx]; movq mm2, mm0; psrlw mm2, 8; paddw mm0, mm2; movq [ebx], mm0
+    let mmx = vec![0x0F, 0x6F, 0x03, 0x0F, 0x6F, 0xD0, 0x0F, 0x71, 0xD2, 8, 0x0F, 0xFD, 0xC2, 0x0F, 0x7F, 0x03];
+    // fld dword [ebx]; fadd dword [ebx]; fstp dword [ebx]
+    let x87 = vec![0xD9, 0x03, 0xD8, 0x03, 0xD9, 0x1B];
+    let bodies = [mmx, x87].into_iter().chain((0..400usize).map(|seed| sake_harness::sse_program(&mut rng, 1usize.wrapping_add(seed % 8))));
+    let mut left = 0usize;
+    for body in bodies {
+        let (mut ram, mut cpu) = super::harness::program(&counted(&body));
+        ram.data_mut()[0x400..0x404].copy_from_slice(&1.0f32.to_le_bytes());
+        cpu.set_reg(sake_cpu::Reg::Ebx, DATA.wrapping_add(0x400));
+        // x87 の速い経路の状態 (倍精度・最近への丸め・全て隠す、PE が立っている)。
+        cpu.fpu.set_control(0x027F);
+        cpu.fpu.set_status_bits(0x20, 0x20);
+        let mut translator = Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, Limits::DEFAULT);
+        super::harness::same_for(&mut translator, &ram, cpu, None, 5000);
+        let stats = translator.stats();
+        // 値によって訳したコードを抜ける命令 (結果が NaN になる割り算など) は、その次の命令も入口になるので数えない。
+        // 一周目で失敗して (そろっていない番地など) 20 周に届かない列も数えない。
+        if stats.fallbacks.inside > 0 || stats.compiled.wrapping_add(stats.interpreted) < 40 {
+            left = left.wrapping_add(1);
+            continue;
+        }
+        assert_eq!((stats.fallbacks.cold, stats.translated), (runs.wrapping_add(2), 1), "{body:02X?}: {stats:?}");
+    }
+    assert!(left < 320, "回り続けた周が少なすぎる: 402 個のうち {left} 個を数えなかった");
 }
