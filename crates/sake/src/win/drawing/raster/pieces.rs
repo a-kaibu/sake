@@ -2,9 +2,11 @@
 //!
 //! CI の Windows の描画装置 (Microsoft Basic Render Driver) の規則 (guest/d3d9turn.golden の面の全体のハッシュと一致):
 //! - 頂点の位置は 1/256 画素へ、半分は偶数へ丸める。画素の値の平面も、丸めた位置から求める。
-//! - 描く範囲の外へ出る三角形は、範囲の端を -1 と 1 とする座標の上で、左・右・上・下の順に切る。切った点の値は、内の頂点から外の頂点へ
-//!   向けて、両端の差だけを単精度で求め、残りを一度だけ丸めて補間する。端までの隔たりも同じように補間する。
-//! - 切ってできた多角形は、一番左 (同じなら一番上) の点から扇に分ける。
+//! - 平面の元 (初めの足し算の基準) は、切らない三角形なら一番左 (同じなら一番上) の頂点。
+//! - 頂点が描く範囲の端を越える三角形は、越えた端だけで、左・右・上・下の順に切る。右と下は、最後の画素の中心から半画素の先まで
+//!   越えたことにならない。座標は範囲の端を -1 と 1 とし、切った点の値は、内の頂点から外の頂点へ向けて、両端の差だけを単精度で
+//!   求め、残りを一度だけ丸めて補間する。端までの隔たりも同じように補間し、点の位置は最後に範囲の中へ収める。
+//! - 切る多角形は一番左の頂点から始め、切ってできた多角形の初めの点から扇に分ける。扇の要が平面の元になる。
 
 use super::{Channels, Corner, GRID, edge, shares};
 use crate::win::single::{narrow, nearest_f32, trunc_i32};
@@ -33,25 +35,32 @@ pub(super) struct Piece {
 }
 
 impl Piece {
-    /// 三頂点の三角形。
+    /// `base` を平面の元とする、`base`・`here`・`next` の三角形。
     ///
     /// # 契約
     /// - 拒む: 面積が無ければ `None`
-    /// - 後: 時計回りの同じ三頂点。縦に並べた (同じ高さなら渡した順の) 中の頂点が上と下を結ぶ辺の左に在れば、初めの頂点はその頂点。
-    ///   右に在れば、上と下の頂点のうちの左の方で、下の辺が水平か二つが同じ横の位置なら上の頂点 @test(pieces_start_from_the_left_side) @test(sake::guests d3d9turn::the_default_host_matches_windows)
+    /// - 後: `base` から時計回りの同じ三頂点 @test(pieces_go_clockwise_from_their_base) @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置は [`Corner`] が 2^24 より小さくしている
-    #[flux_rs::spec(fn([Spot; _]) -> Option<Self>)]
-    pub(super) fn new(mut spots: [Spot; 3]) -> Option<Self> {
-        spots.sort_by_key(|Spot { at: [_, y], .. }| *y);
-        let [top, middle, bottom] = spots;
-        let ([left, _], [_, level], [right, floor]) = (top.at, middle.at, bottom.at);
-        match edge(top.at, bottom.at, middle.at).cmp(&0) {
-            std::cmp::Ordering::Greater => Some(Piece { spots: [middle, top, bottom] }),
-            std::cmp::Ordering::Less if level < floor && right < left => Some(Piece { spots: [bottom, top, middle] }),
-            std::cmp::Ordering::Less => Some(Piece { spots: [top, middle, bottom] }),
+    #[flux_rs::spec(fn(Spot, Spot, Spot) -> Option<Self>)]
+    fn new(base: Spot, here: Spot, next: Spot) -> Option<Self> {
+        match edge(base.at, here.at, next.at).cmp(&0) {
+            std::cmp::Ordering::Greater => Some(Piece { spots: [base, here, next] }),
+            std::cmp::Ordering::Less => Some(Piece { spots: [base, next, here] }),
             std::cmp::Ordering::Equal => None,
         }
+    }
+
+    /// 多角形 `spots` を初めの点から扇に分けた、面積のある三角形。
+    ///
+    /// # 契約
+    /// - 後: 三角形の平面の元は多角形の初めの点 @test(cut_pieces_stay_inside_and_cover_the_same_pixels)
+    ///
+    /// 篩型で絞らない: 点の数はどの値でも (二つより少なければ空)
+    #[flux_rs::spec(fn(&[Spot]) -> Vec<Self>)]
+    fn fan(spots: &[Spot]) -> Vec<Self> {
+        let Some((base, rest)) = spots.split_first() else { return Vec::new() };
+        rest.windows(2).filter_map(|pair| if let [here, next] = pair { Piece::new(*base, *here, *next) } else { None }).collect()
     }
 }
 
@@ -89,15 +98,15 @@ impl Axis {
         ((at + 0.5) - self.half) * self.scale
     }
 
-    /// 座標 `at` の、画素の角を整数とする位置を、1/[`GRID`] 画素を 1 として丸めたもの。
+    /// 座標 `at` を範囲の中へ収めた、画素の角を整数とする位置を、1/[`GRID`] 画素を 1 として丸めたもの。
     ///
     /// # 契約
-    /// - 後: 最も近い整数で、半分は偶数 @test(sake::guests d3d9turn::the_default_host_matches_windows)
+    /// - 後: 0 から範囲の長さまでの最も近い整数で、半分は偶数 @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 座標はどの値でも (掛けて足すだけ)
+    /// 篩型で絞らない: 座標はどの値でも (収めて掛けて足すだけ)
     #[flux_rs::spec(fn(&Self, f32) -> f32)]
     fn outward(&self, at: f32) -> f32 {
-        ((at * self.half + self.half) * 256.0).round_ties_even()
+        ((at.clamp(-1.0, 1.0) * self.half + self.half) * 256.0).round_ties_even()
     }
 }
 
@@ -132,6 +141,22 @@ impl Side {
             Side::Top => *top,
             Side::Bottom => *bottom,
         }
+    }
+
+    /// 三角形 `corners` の頂点が、大きさ `size` の範囲のこの端を越えるか。
+    ///
+    /// # 契約
+    /// - 後: 左と上は画素の左上の角より前、右と下は最後の画素の次の中心より後に、頂点が一つでもあれば真 @test(only_the_passed_sides_cut) @test(sake::guests d3d9turn::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置と大きさはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(Self, &[Corner; _], [u16; _]) -> bool)]
+    fn passed(self, corners: &[Corner; 3], [width, height]: [u16; 2]) -> bool {
+        corners.iter().any(|Corner { place: [x, y], .. }| match self {
+            Side::Left => *x < -0.5,
+            Side::Right => *x > f32::from(width),
+            Side::Top => *y < -0.5,
+            Side::Bottom => *y > f32::from(height),
+        })
     }
 }
 
@@ -208,20 +233,19 @@ pub(super) fn pieces(corners: &[Corner; 3], size: [u16; 2]) -> Vec<Piece> {
             carried: [blue, green, red, alpha, u, v],
         }
     }).to_vec();
-    if corners.iter().any(|corner| corner.place.iter().zip(size).any(|(at, len)| *at < -0.5 || *at > f32::from(len))) {
-        for side in Side::ALL {
-            points = within(&points, side);
-        }
+    let passed = Side::ALL.map(|side| side.passed(corners, size).then_some(side));
+    let whole = passed.iter().all(Option::is_none);
+    let first = corners.iter().enumerate().min_by(|(_, one), (_, other)| {
+        let ([x, y], [other_x, other_y]) = (one.place, other.place);
+        x.total_cmp(&other_x).then(if whole { y.total_cmp(&other_y) } else { std::cmp::Ordering::Equal })
+    }).map_or(0, |(index, _)| index);
+    points.rotate_left(first);
+    for side in passed.into_iter().flatten() {
+        points = within(&points, side);
     }
-    let mut spots: Vec<Spot> = points.iter().map(|Point { given, at: [x, y], carried: [blue, green, red, alpha, u, v], .. }| {
+    let spots: Vec<Spot> = points.iter().map(|Point { given, at: [x, y], carried: [blue, green, red, alpha, u, v], .. }| {
         let at = given.unwrap_or_else(|| [across.outward(*x), down.outward(*y)]);
         Spot { at: at.map(|at| i64::from(trunc_i32(at)).saturating_sub(GRID / 2)), place: at.map(|at| at / 256.0), color: [*blue, *green, *red, *alpha], uv: [*u, *v] }
     }).collect();
-    if let [a, b, c] = spots.as_slice() {
-        return Piece::new([*a, *b, *c]).into_iter().collect();
-    }
-    let first = (0..spots.len()).min_by_key(|index| spots.get(*index).map(|spot| spot.at)).unwrap_or(0);
-    spots.rotate_left(first);
-    let Some((first, rest)) = spots.split_first() else { return Vec::new() };
-    rest.windows(2).filter_map(|pair| if let [here, next] = pair { Piece::new([*first, *here, *next]) } else { None }).collect()
+    Piece::fan(&spots)
 }

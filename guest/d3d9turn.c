@@ -140,11 +140,14 @@ static void every_turn(const char *name, DWORD index, const float *at, void *ram
 }
 
 /* 測定用: 一度の描画でつながる `faces` 個の三角形 (型 `kind`) と、それぞれの三角形の辺りの絵。 */
-static void joined(const char *name, DWORD index, DWORD kind, DWORD count, DWORD faces, void *ramp) {
-    VERTEX list[6];
+static void joined(const char *name, DWORD index, DWORD kind, DWORD count, DWORD faces, void *ramp, float step) {
+    VERTEX list[8];
     DWORD k, n;
+    float x = random() * 1000 - 100, y = random() * 800 - 100;
     for (k = 0; k < count; k++) {
-        list[k].x = random() * 1100 - 150; list[k].y = random() * 900 - 150; list[k].z = 1; list[k].rhw = 1;
+        list[k].x = x + random() * 400 - 200; list[k].y = y + random() * 400 - 200; list[k].z = 1; list[k].rhw = 1;
+        x += random() * 160 - 80; y += random() * 160 - 80;
+        if (step > 0) { list[k].x = (float)(int)(list[k].x / step) * step + 0.3f; list[k].y = (float)(int)(list[k].y / step) * step + 0.7f; }
         list[k].color = 0xFFFFFFFFu; list[k].specular = 0xFF000000u;
         list[k].u = random(); list[k].v = random();
     }
@@ -188,10 +191,11 @@ void entry(void) {
     sampler_state(5, 2);
     sampler_state(6, 2);
     render_state(0x1B, 0);
-    for (i = 0; i < 30; i++) { joined("strip", i, 5, 4, 2, ramps[1]); }
-    for (i = 0; i < 15; i++) { joined("long", i, 5, 6, 4, ramps[1]); }
-    for (i = 0; i < 15; i++) { joined("fan", i, 6, 5, 3, ramps[1]); }
-    for (i = 0; i < 15; i++) { joined("list", i, 4, 6, 2, ramps[1]); }
+    for (i = 0; i < 30; i++) { joined("strip", i, 5, 8, 6, ramps[1], 0); }
+    for (i = 0; i < 15; i++) { joined("fan", i, 6, 7, 5, ramps[1], 0); }
+    for (i = 0; i < 15; i++) { joined("tied", i, 5, 8, 6, ramps[1], 90); }
+    render_state(0x16, 3);
+    for (i = 0; i < 15; i++) { joined("culled", i, 5, 8, 6, ramps[1], 0); }
     put("d3d9turn: measured\r\n");
     ExitProcess(42);
     for (i = 0; i < 8; i++) {
