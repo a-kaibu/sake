@@ -3,6 +3,7 @@
 //! 一つの要素だけの形 (S・D など) と、並んだ要素の形 (4S など) は、要素の数 ([`Shape`]) だけが違う同じ命令として表す。
 
 use super::{AddSub, Address};
+use crate::fp::Precision;
 use crate::state::{Gpr, Size, Span, Vreg};
 
 /// 要素の幅。
@@ -20,6 +21,20 @@ pub enum Lane {
 }
 
 impl Lane {
+    /// 形式 `precision` の要素の幅。
+    ///
+    /// # 契約
+    /// - 後: 半精度なら H、単精度なら S、倍精度なら D @test(lanes_split_and_join_registers)
+    #[flux_rs::spec(fn(Precision) -> Self)]
+    #[must_use]
+    pub const fn of(precision: Precision) -> Lane {
+        match precision {
+            Precision::Half => Lane::H,
+            Precision::Single => Lane::S,
+            Precision::Double => Lane::D,
+        }
+    }
+
     /// ビット数。
     ///
     /// # 契約

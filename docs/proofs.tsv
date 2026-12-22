@@ -129,7 +129,7 @@ d3d9_texture_memory	1	texture_memory_left: 任意の 64 ビットの使った量
 d3d9_transform_states	1	任意の 32 ビットの番号
 d3d9_versions	1	任意の 32 ビットの番号
 d3d9_viewport_areas	1	area・whole: 任意の 32 ビットの視野と面の大きさと画素
-d3d9_whole_rounding	1	nearest: 任意の 32 ビットの分子
+d3d9_whole_rounding	1	nearest: 255 × 255 までの全ての分子
 d3dx_blob_answers	1	任意の番地と長さ
 d3dx_bulk_elements	1	任意の個数と番地
 d3dx_elements_within	1	任意の 16 ビットの幅と、15 個までの並びの番号
@@ -368,6 +368,7 @@ gdiplus_cap_defaults	1	道から作った端の底の端の番号と引っ込み
 gdiplus_covered_samples	1	標本の範囲の全 i32 と、長さ 2^31 までの全ての画素 (Samples・sample_from)。
 gdiplus_deep_products	5	0 から 8192 の全ての値と割合 (scaled)。
 gdiplus_drawn_pairs	1	5 画素の全ての色と位置、番地の全ての余り (drawn)。
+gdiplus_edge_crossings	1	両端の位置と行の全ての i8 (Edge::between・crossing)。
 gdiplus_format_numbers	1	番号とその最大の全 u32 の組 (numbered)。
 gdiplus_format_stops	4	始めの幅と二つの位置の全てのビット列と、空の並び (Format::set_stops)。
 gdiplus_hatch_styles	1	GpHatchStyle と二つの色の全 u32 (Hatch::of)。
@@ -405,6 +406,9 @@ gdiplus_spread_steps	1	成分の全ての値と八つの段 (spread・laid_coars
 gdiplus_texture_parts	1	絵の幅・高さと長方形の四つの値の全 u32 (inside)。
 gdiplus_tiled_places	1	-128 から 127 の位置と、7 画素までの絵 (laid_at)。
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
+gdiplus_trace_centers	1	全ての i32 の位置 (center)。
+gdiplus_trace_diamond	1	全ての i32 の差の組 (in_diamond)。
+gdiplus_trace_steps	1	16 ビットの全ての位置と終わり、32 ビットの全ての誤差 (Walk::step)。
 gdiplus_wide_channels	9	8 ビットと 16 ビットの全ての値 (widened・narrowed)。
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 guest_ranges_overlap	1	任意の番地と 32 ビットの長さの二つの範囲
@@ -559,8 +563,8 @@ plug_counts	1	全ての 32 ビットの読み込んだ数と印と三つの数�
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。
 policy_answers_by_token	1	AppPolicyGet* のトークンの引数の全ての 32 ビットの値 (token・answer)。ゲストのメモリへ書くことを除く
 prefixes_64_never_panic	17	15 バイトの全ての列 (接頭辞と番号の読み取り)
-printf_fill_and_refusal	1	fill_of の任意の書式と長さ、integer_unmeasured の任意の書式と整数の種類と u32 の値。
-printf_units	1	任意の 16 ビットの単位と 32 ビットの引数、二つの文字種。書式の読み方とゲストの読み書きは試験。
+printf_fill_and_refusal	1	任意の 32 ビットの幅と精度、1 桁から 20 桁、符号の有無と、拒む組。書式の読み方と書いた文字は試験。
+printf_units	1	任意の 16 ビットの単位と 32 ビットの引数、全ての大きさ、二つの文字種。書式の読み方とゲストの読み書きは試験。
 proc_lookup_decision	1	lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
 processor_feature_rules	2	present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
 processor_level_revision	1	level_and_revision の全 u32 の CPUID 署名。系列とモデル・ステッピングの組み立て。

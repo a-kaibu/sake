@@ -75,10 +75,7 @@ pub(in crate::win) fn show(ctx: &mut Ctx<'_, '_, User>, screen: Hwnd, picture: &
     if !super::family::shown(user, screen) {
         return Ok(());
     }
-    user.draw(screen, |pixels| {
-        picture.bgrx(pixels);
-        Ok::<(), End>(())
-    }).ok_or(state("映すウィンドウの親が無い"))??;
+    user.cover(screen, |row, left, pixels| picture.bgrx_row(row, left, pixels)).ok_or(state("映すウィンドウの親が無い"))?;
     super::paint::present(user, env, screen);
     Ok(())
 }

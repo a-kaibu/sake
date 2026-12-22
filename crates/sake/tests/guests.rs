@@ -365,6 +365,12 @@ fn oemchar_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("oemchar"), Ok(()));
 }
 
+/// `guest/printfset.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn printfset_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("printfset"), Ok(()));
+}
+
 /// `guest/sortkeyja.c` は日本語版 Windows 実機 (932) と同じ。
 #[test]
 fn sortkeyja_matches_japanese_windows() {
