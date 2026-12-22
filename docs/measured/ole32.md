@@ -29,3 +29,13 @@
 - CoInitializeEx と RoInitialize は同じ回数を数える。同じ種類なら S_FALSE、違う種類は RPC_E_CHANGED_MODE (0x80010106) で数えない。
 - RoInitialize の 0 は一本、1 は複数。他の値は初期化していないスレッドで E_INVALIDARG。
 - 余分な CoUninitialize・RoUninitialize は何もしない。
+
+## 文字列からクラスを引く CLSIDFromString (clsidprog・clsidole.golden、808、2026-12-21、体験版 2061)
+
+- NULL は 0 の GUID を書いて S_OK。空の文字列は何も書かず CO_E_CLASSSTRING (0x800401F3)
+- `{` で始まる文字列は部品ごとに出力先へ書く。Data1 は桁の途中で止まっても、そこまでの値を書く (`{8856G…` は 0x00008856、`{` だけは
+  0)。Data2・Data3 と 8 つのバイトは、桁が揃い、直後に要る `-` もあるときだけ書く。閉じる `}` と文字列の終わりは最後に確かめるので、
+  そこだけ違う文字列は 16 バイトを全て書いて CO_E_CLASSSTRING。登録に無い GUID も S_OK
+- 他は ProgID。大文字と小文字を区別しない。Shell.Explorer は Shell.Explorer.2 (8856F961-…) と同じ。無い ProgID・終わりに空白のある
+  ProgID・波括弧の無い GUID は 0 の GUID を書いて CO_E_CLASSSTRING (golden には入れていない。sake は測っていない ProgID を止める)
+- 最後のエラーは、プロセスで最初に ProgID を引いたときだけ ERROR_NO_TOKEN (0x3F0)。OLE を初期化しているかによらず、二度目からは変えない

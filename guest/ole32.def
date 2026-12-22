@@ -1,5 +1,6 @@
 LIBRARY ole32.dll
 EXPORTS
+CLSIDFromString@8
 CoCreateGuid@4
 CoCreateInstance@20
 CoGetMalloc@8

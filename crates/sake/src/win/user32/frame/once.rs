@@ -98,6 +98,8 @@ pub struct MetricsOnce {
     called: History,
     /// プロセスで最初の [`ONCE_TRIGGERS`] の番号。
     sized: History,
+    /// プロセスで最初のダイアログの、最後のエラーを 0 にする準備が済んだか。
+    dialog: bool,
 }
 
 /// GetSystemMetrics の一般の準備を先に済ませる実測の番号 (guest/metrics.c)。
@@ -325,6 +327,7 @@ fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool
     Ok((called, sized))
 }
 
+pub mod dialog;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

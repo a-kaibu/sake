@@ -22,6 +22,11 @@ use super::{ClassEncoding, Hwnd};
 pub enum Family {
     /// 親の無いウィンドウ (持ち主も無い)。
     Top,
+    /// 親の無い、持ち主のあるウィンドウ。
+    Owned {
+        /// 持ち主 (親の無いウィンドウ)。
+        owner: Hwnd,
+    },
     /// 子のウィンドウ (WS_CHILD)。
     Child {
         /// 親。
@@ -100,7 +105,7 @@ pub(super) struct NotSibling;
 /// 親の語 (GetWindowLongA の GWL_HWNDPARENT と GetParent の答え)。
 ///
 /// # 契約
-/// - 後: 子は親の番号、親の無いウィンドウは 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_long_words)
+/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (Windows 実機 guest/dlgowner.golden の parent・hwndparent)、他は 0 (guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @kani(user_family_long_words)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
@@ -108,6 +113,7 @@ pub(super) struct NotSibling;
 pub(super) const fn parent_word(family: Family) -> u32 {
     match family {
         Family::Child { parent, .. } => parent.0,
+        Family::Owned { owner } => owner.0,
         Family::Top => 0,
     }
 }
@@ -123,7 +129,7 @@ pub(super) const fn parent_word(family: Family) -> u32 {
 pub(super) const fn id_word(family: Family) -> u32 {
     match family {
         Family::Child { id, .. } => id,
-        Family::Top => 0,
+        Family::Top | Family::Owned { .. } => 0,
     }
 }
 
@@ -134,7 +140,19 @@ pub(super) const fn id_word(family: Family) -> u32 {
 #[must_use]
 #[flux_rs::spec(fn(Family) -> bool)]
 pub(super) const fn listed(family: Family) -> bool {
-    matches!(family, Family::Top)
+    matches!(family, Family::Top | Family::Owned { .. })
+}
+
+/// ウィンドウ `hwnd` が他のウィンドウの持ち主か。
+///
+/// # 契約
+/// - 後: 持ち主が `hwnd` のウィンドウがあれば真 @test(sake::guests dlgowner::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[must_use]
+#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
+pub(super) fn owns(user: &User, hwnd: Hwnd) -> bool {
+    user.windows.values().any(|window| window.family == Family::Owned { owner: hwnd })
 }
 
 /// WS_DISABLED を `disabled` に合わせた様式 (EnableWindow)。
@@ -271,7 +289,7 @@ pub(super) enum Shown {
 pub(super) const fn shown_step(window: Option<(bool, Family)>) -> Shown {
     match window {
         None | Some((false, _)) => Shown::No,
-        Some((true, Family::Top)) => Shown::Yes,
+        Some((true, Family::Top | Family::Owned { .. })) => Shown::Yes,
         Some((true, Family::Child { parent, .. })) => Shown::Up(parent),
     }
 }
@@ -293,7 +311,7 @@ fn origin(user: &User, hwnd: u32) -> Option<(i32, i32)> {
 
 /// # 契約
 /// - 拒む: 子でない (親の無い) ウィンドウの兄弟と GW_ENABLEDPOPUP などの他の指定なら `End`
-/// - 後: 子の兄弟は親の子の並びの最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は子と持ち主の無いウィンドウで NULL。無ければ NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: 子の兄弟は親の子の並びの最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は持ち主 (子と持ち主の無いウィンドウは NULL)。無ければ NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -307,12 +325,13 @@ fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (u32, u32)) -> Result<Re
     };
     let found = match (cmd, window.family) {
         (GW_CHILD, _) => window.children.first().copied(),
-        (GW_OWNER, _) => None,
+        (GW_OWNER, Family::Owned { owner }) => Some(owner),
+        (GW_OWNER, Family::Top | Family::Child { .. }) => None,
         (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Child { parent, .. }) => {
             let parent = ctx.dll().windows.get(&parent).ok_or(state("子の親が無い"))?;
             sibling(&parent.children, Hwnd(hwnd), cmd).map_err(|NotSibling| state("親の子の並びに子が無い"))?
         }
-        (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Top) => return Err(unsupported(API, User32Case::TopLevelSibling)),
+        (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Top | Family::Owned { .. }) => return Err(unsupported(API, User32Case::TopLevelSibling)),
         _ => return Err(unsupported(API, User32Case::OtherGetWindowCommand)),
     };
     Ok(Reply::Return(found.map_or(0, |found| found.0)))
@@ -331,7 +350,7 @@ fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.family == Family::Top && window.menu.is_some() {
+    if listed(window.family) && window.menu.is_some() {
         return Err(unsupported("GetDlgCtrlID", User32Case::TopLevelMenuAsId));
     }
     Ok(Reply::Return(id_word(window.family)))
@@ -498,7 +517,7 @@ fn set_disabled(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, disabled: bool) -> Resu
 pub(super) fn menu_field(family: Family, menu: Option<u32>) -> u32 {
     match family {
         Family::Child { id, .. } => id,
-        Family::Top => menu.unwrap_or(0),
+        Family::Top | Family::Owned { .. } => menu.unwrap_or(0),
     }
 }
 

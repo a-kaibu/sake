@@ -74,7 +74,7 @@ struct Metric {
 include!(concat!(env!("OUT_DIR"), "/metrics_table.rs"));
 
 use self::once::get_system_metrics;
-pub use self::once::{MetricsOnce, Once};
+pub use self::once::{MetricsOnce, Once, dialog};
 
 /// SM_CXFRAME・SM_CYFRAME。
 const FRAME: i32 = SM_CXFRAME;
