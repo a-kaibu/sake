@@ -51,20 +51,23 @@ pub(in crate::win) enum Name {
     Empty,
     /// 名前。
     Text(ObjectName),
+    /// 無いディレクトリの下の名前 (`sake\x` など、[`missing_directory`])。
+    MissingDirectory,
 }
 
 impl Name {
     /// NULL と空の名前を名前の無いものとして、名前を返す。
     ///
     /// # 契約
-    /// - 拒む: なし
-    /// - 後: `Text` ならその名前、他は None
+    /// - 拒む: 無いディレクトリの下の名前は `api` の `Unsupported` (CreateEvent の他は測っていない)
+    /// - 後: `Text` ならその名前、NULL と空の名前は None
     /// - 変える: なし
     /// - 失敗: 何も変えない
-    pub(in crate::win) fn given(self) -> Option<ObjectName> {
+    pub(in crate::win) fn given(self, api: &'static str) -> Result<Option<ObjectName>, End> {
         match self {
-            Name::Null | Name::Empty => None,
-            Name::Text(name) => Some(name),
+            Name::Null | Name::Empty => Ok(None),
+            Name::Text(name) => Ok(Some(name)),
+            Name::MissingDirectory => Err(unsupported(api, Kernel32Case::NameWithBackslash)),
         }
     }
 }
@@ -111,12 +114,33 @@ pub(in crate::win) fn read_name_wide(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
 ///
 /// # 契約
 /// - 拒む: [`namespaced`] の拒む名前は `api` の `Unsupported`
-/// - 後: 空なら `Empty`、他は [`namespaced`] の鍵の `Text` @test(sake::guests namedmutex::the_default_host_matches_windows)
+/// - 後: 空なら `Empty`、[`missing_directory`] なら `MissingDirectory`、他は [`namespaced`] の鍵の `Text` @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests syncw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 #[flux_rs::sig(fn(&str, Vec<u16>) -> Result<Name, End>)]
 fn named(api: &'static str, units: Vec<u16>) -> Result<Name, End> {
-    Ok(if units.is_empty() { Name::Empty } else { Name::Text(ObjectName(namespaced(api, units)?)) })
+    Ok(match units.as_slice() {
+        [] => Name::Empty,
+        name if missing_directory(name) => Name::MissingDirectory,
+        _ => Name::Text(ObjectName(namespaced(api, units)?)),
+    })
+}
+
+/// 名前空間の中の決まったディレクトリの名前 (`Local`・`Global`・`Session`) の長さ。これより短い名前と違う長さの名前は決まった名前でない。
+const DIRECTORY_LENGTHS: [usize; 3] = [5, 6, 7];
+
+/// 名前 `text` が、無いと分かるディレクトリの下の名前か。印 (`Local\` など、大文字と小文字の違うものも) と同じ長さの部分は、
+/// 決まった名前でないかを確かめないので偽にする。
+///
+/// # 契約
+/// - 後: 一つだけのバックスラッシュの前後が空でなく、前の長さが決まった名前の長さでなければ真 (guest/syncw.golden の event.slash) @test(sake::guests syncw::the_default_host_matches_windows) @kani(object_name_directories)
+///
+/// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
+#[flux_rs::sig(fn(&[u16]) -> bool)]
+fn missing_directory(text: &[u16]) -> bool {
+    let Some(at) = text.iter().position(|&unit| unit == BACKSLASH) else { return false };
+    let after = text.get(at.saturating_add(1)..).unwrap_or_default();
+    at != 0 && !after.is_empty() && !after.contains(&BACKSLASH) && !DIRECTORY_LENGTHS.contains(&at)
 }
 
 /// セッションの名前空間の印 (名前の無い印と同じ所、UTF-16 の単位)。

@@ -21,7 +21,7 @@
 
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -104,11 +104,12 @@ struct Block {
     capacity: Capacity,
 }
 
-/// 一つのヒープの覚え: 空いた範囲 (先頭から長さへ) と使っているブロック (先頭からブロックへ)。
+/// 一つのヒープの覚え: 空いた範囲 (先頭から長さへ) と使っているブロック (先頭からブロックへ)、足した領域の先頭。
 #[derive(Debug, Default)]
 struct Heap {
     free: BTreeMap<u32, u32>,
     used: BTreeMap<u32, Block>,
+    regions: BTreeSet<u32>,
 }
 
 /// `HeapCreate` で作ったヒープの初めの区画の、確定した範囲の終わりと予約の終わり。
@@ -172,25 +173,44 @@ impl Heaps {
 }
 
 impl Heap {
-    /// 空いた範囲を入れ、前後の空いた範囲とつなぐ。
+    /// 新しく確保した領域を空いた範囲に入れる。前後に別の領域が隣り合っていても、範囲はつながない: ブロックは一つの領域の
+    /// 中に収まる。
+    ///
+    /// # 契約
+    /// - 前: `[start, start + len)` は新しく確保した領域の全体
+    /// - 後: 領域の先頭を覚え、その範囲を一つの空いた範囲に入れる @test(sake::guests vwalk::the_default_host_matches_windows)
+    /// - 変える: self.free, self.regions
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, u32, u32))]
+    fn add_region(&mut self, start: u32, len: u32) {
+        self.regions.insert(start);
+        self.release(start, len);
+    }
+
+    /// 空いた範囲を入れ、同じ領域の中の前後の空いた範囲とつなぐ。
     ///
     /// # 契約
     /// - 前: `[start, start + len)` は使っているブロックとも空いた範囲とも重ならない
-    /// - 後: その範囲を空いた範囲に入れ、隣り合う空いた範囲を一つにする @test(the_heap_scenario_translated_matches_windows)
+    /// - 後: その範囲を空いた範囲に入れ、同じ領域の中で隣り合う空いた範囲を一つにする @test(the_heap_scenario_translated_matches_windows)
     /// - 変える: self.free
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32, u32))]
     fn release(&mut self, start: u32, len: u32) {
         let (mut start, mut len) = (start, len);
-        if let Some((&before, &size)) = self.free.range(..start).next_back()
+        if !self.regions.contains(&start)
+            && let Some((&before, &size)) = self.free.range(..start).next_back()
             && before.saturating_add(size) == start
         {
             self.free.remove(&before);
             start = before;
             len = len.saturating_add(size);
         }
-        if let Some(size) = self.free.remove(&start.saturating_add(len)) {
+        let next = start.saturating_add(len);
+        if !self.regions.contains(&next)
+            && let Some(size) = self.free.remove(&next)
+        {
             len = len.saturating_add(size);
         }
         self.free.insert(start, len);
@@ -235,7 +255,7 @@ impl Heap {
     ///
     /// # 契約
     /// - 前: `start` は容量 `have` の使っているブロック、`block.capacity` は `have` より大きい
-    /// - 拒む: すぐ後ろに足りる空いた範囲が無ければ `false` で何も変えない
+    /// - 拒む: 同じ領域のすぐ後ろに足りる空いた範囲が無ければ `false` で何も変えない
     /// - 後: ブロックを `block` にし、残りを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
     /// - 変える: self.free, self.used
     ///
@@ -243,6 +263,9 @@ impl Heap {
     #[flux_rs::spec(fn(&mut Self, u32, Capacity, Block) -> bool)]
     fn grow_in_place(&mut self, start: u32, have: Capacity, block: Block) -> bool {
         let next = start.saturating_add(have.get());
+        if self.regions.contains(&next) {
+            return false;
+        }
         let Some(&size) = self.free.get(&next) else { return false };
         let need = block.capacity.get().saturating_sub(have.get());
         if size < need {
@@ -313,7 +336,7 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
         made.regions.push(base.get());
     }
     let (heap, _) = ctx.dll_mut().heaps.get(which)?;
-    heap.release(base.get(), chunk.get());
+    heap.add_region(base.get(), chunk.get());
     Ok(heap.take(block))
 }
 

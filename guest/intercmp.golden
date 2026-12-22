@@ -1,0 +1,342 @@
+intercmp: start
+compare.equal got=0x00000007 value=0x00000009 error=0x000004d2
+compare.different got=0x00000007 value=0x00000007 error=0x000004d2
+compare.negative got=0xffffffff value=0x00000003 error=0x000004d2
+compare.odd got=0x12345678 value=0x55667788 error=0x000004d2
+add got=0x00000007 value=0x0000000c error=0x000004d2
+add.negative got=0x00000007 value=0xfffffffe error=0x000004d2
+add.wrap got=0x7fffffff value=0x80000000 error=0x000004d2
+add.around got=0xffffffff value=0x00000000 error=0x000004d2
+add.odd got=0x12345678 value=0x13355779 error=0x000004d2
+readonly
+increment:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+decrement:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+exchange:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+add:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.equal:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.different:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+readonly.after got=0x00000000 value=0x00000007 error=0x000004d2
+noaccess
+increment:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+decrement:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+exchange:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+add:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.equal:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.different:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+null
+increment:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+decrement:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+exchange:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+add:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.equal:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.different:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+cross.writable_noaccess
+increment:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000002
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+decrement:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000002
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+exchange:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000002
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+add:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000002
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.equal:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000002
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.different:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000002
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+cross.readonly_noaccess
+increment:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+decrement:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+exchange:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+add:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.equal:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.different:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+cross.readonly_writable
+increment:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+decrement:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+exchange:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+add:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.equal:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+compare.different:
+  code=0xc0000005
+  flags=0x00000000
+  params=0x00000002
+  touch=0x00000001
+  at=0x00000000
+  error=0x000004d2
+  escaped=0x00000001
+  caught=0x00000001
+intercmp: end

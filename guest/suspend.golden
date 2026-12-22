@@ -1,0 +1,136 @@
+suspend: start
+suspend.fresh=0x00000001 error=0x000004d2
+suspend.again=0x00000002 error=0x000004d2
+resume.three=0x00000003 error=0x000004d2
+resume.two=0x00000002 error=0x000004d2
+flags=0x00010001
+  get=0x00000001 error=0x000004d2
+  kept=0x00010001
+  written=[0x000000b4,0x000000cc)
+flags=0x00010002
+  get=0x00000001 error=0x000004d2
+  kept=0x00010002
+  written=[0x0000009c,0x000000b4)
+flags=0x00010004
+  get=0x00000001 error=0x000004d2
+  kept=0x00010004
+  written=[0x0000008c,0x0000009c)
+flags=0x00010010
+  get=0x00000001 error=0x000004d2
+  kept=0x00010010
+  written=[0x00000004,0x0000001c)
+flags=0x00010007
+  get=0x00000001 error=0x000004d2
+  kept=0x00010007
+  written=[0x0000008c,0x000000cc)
+flags=0x00010003
+  get=0x00000001 error=0x000004d2
+  kept=0x00010003
+  written=[0x0000009c,0x000000cc)
+flags=0x00010000
+  get=0x00000001 error=0x000004d2
+  kept=0x00010000
+  written=
+flags=0x00000000
+  get=0x00000001 error=0x000004d2
+  kept=0x00010000
+  written=
+flags=0x00000001
+  get=0x00000001 error=0x000004d2
+  kept=0x00010001
+  written=[0x000000b4,0x000000cc)
+flags=0x00000007
+  get=0x00000001 error=0x000004d2
+  kept=0x00010007
+  written=[0x0000008c,0x000000cc)
+fresh.eax_start=0x00000001
+fresh.ebx_parameter=0x00001234
+fresh.ecx=0x00000000
+fresh.edx=0x00000000
+fresh.esi=0x00000000
+fresh.edi=0x00000000
+fresh.ebp=0x00000000
+fresh.eflags=0x00000202
+fresh.cs=0x00000023
+fresh.ss=0x0000002b
+fresh.ds=0x0000002b
+fresh.es=0x0000002b
+fresh.fs=0x00000053
+fresh.gs=0x0000002b
+fresh.eip_outside=0x00000001
+before=0x00000000
+resume.one=0x00000001 error=0x000004d2
+after=0x00001234
+resume.ended=0x00000000 error=0x000004d2
+suspend.ended=0xffffffff error=0x00000005
+context.ended=0x00000000 error=0x0000001f
+  written=
+most.before=0x0000007e
+most.last=0xffffffff error=0x0000009c
+most.over=0xffffffff error=0x0000009c
+most.resume=0x0000007f error=0x000004d2
+spin.suspend=0x00000000 error=0x000004d2
+spin.context=0x00000001 error=0x000004d2
+  eax=0x77777777
+  ebx=0x11111111
+  ecx=0x22222222
+  edx=0x33333333
+  esi=0x44444444
+  edi=0x55555555
+  ebp=0x66666666
+  esp=0x00000001
+  eip=0x00000001
+  carry=0x00000045
+  stopped=0x00000000
+spin.resume=0x00000001 error=0x000004d2
+  goes=0x00000001
+wait.suspend=0x00000000 error=0x000004d2
+wait.context=0x00000001 error=0x000004d2
+  esp_below=0x00000001
+  esp_near=0x00000001
+  eip_outside=0x00000001
+  held=0x00000102
+wait.resume=0x00000001 error=0x000004d2
+  done=0x00000000
+  code=0x00000000
+itself.stopped=0x00000001
+itself.resume=0x00000001 error=0x000004d2
+  done=0x00000000
+  after=0x00000002
+  error=0x000004d2
+  got=0x00000000
+flags=0x00010008
+  get=0x00000001 error=0x000004d2
+  kept=0x00010008
+  written=[0x0000001c,0x0000008c)
+flags=0x00010020
+  get=0x00000001 error=0x000004d2
+  kept=0x00010020
+  written=[0x000000cc,0x000001ec)
+flags=0x0001003f
+  get=0x00000001 error=0x000004d2
+  kept=0x0001003f
+  written=[0x00000004,0x000001ec)
+flags=0x00010040
+  get=0x00000000 error=0x00000057
+  kept=0x00010040
+  written=
+  float=0x0000027f
+  float=0x00000000
+  float=0x0000ffff
+  float=0x00000000
+  float=0x00000000
+  float=0x00000000
+  float=0x00000000
+  float=0x00000000
+  extended.control=0x0000027f
+  extended.mxcsr=0x00001f80
+null.suspend=0xffffffff error=0x00000006
+null.context=0x00000000 error=0x00000006
+event.suspend=0xffffffff error=0x00000006
+event.context=0x00000000 error=0x00000006
+self.context=0x00000001 error=0x000004d2
+  written=[0x0000008c,0x000000cc)
+  esp_near=0x00000001
+  eip_outside=0x00000001
+suspend: end

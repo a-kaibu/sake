@@ -12,6 +12,7 @@ mod proofs;
 
 use crate::end::End;
 use crate::guest::Va;
+use crate::text::Wide;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Oleaut32Case;
 use crate::win::ctx::Ctx;
@@ -211,6 +212,42 @@ fn sys_re_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text, length
     Ok(Reply::Return(TRUE))
 }
 
+/// `text` の新しい BSTR。最後のエラーは変えない。
+///
+/// # 契約
+/// - 拒む: ヒープに入らない長さなら `api` の `End`
+/// - 後: `text` を持つ BSTR の番地 @test(sake::guests variant::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
+///
+/// 篩型で絞らない: 番地と文字列はどの値でも (ゲストのメモリへ書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, &Wide) -> Result<u32, End>)]
+pub(in crate::win) fn string(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, text: &Wide) -> Result<u32, End> {
+    let contents: Vec<u8> = text.units().iter().flat_map(|unit| unit.to_le_bytes()).collect();
+    let length = u32::try_from(text.units().len()).map_err(|_| unsupported(api, Oleaut32Case::BstrLengthUnmeasured))?;
+    let Room::Fits { bytes, size } = room(length) else { return Err(unsupported(api, Oleaut32Case::BstrLengthUnmeasured)) };
+    let block = needs::heap_alloc(ctx, size)?.ok_or(unsupported(api, Oleaut32Case::BstrLengthUnmeasured))?;
+    fill(ctx, api, block, bytes, Some(contents))
+}
+
+/// BSTR `string` を解放する (SysFreeString と、VT_BSTR の VariantClear)。
+///
+/// # 契約
+/// - 拒む: NULL でも BSTR でもない番地なら `api` の `End`
+/// - 後: NULL なら何もしない (最後のエラーも変えない)。他はブロックを解放して最後のエラーを 0 にする @test(sake::guests bstr::the_default_host_matches_windows) @test(sake::guests variant::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 解放した後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ヒープの表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<(), End>)]
+pub(super) fn discard(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32) -> Result<(), End> {
+    let Some(block) = block_of(string) else { return Ok(()) };
+    if !needs::heap_free(ctx, block) {
+        return Err(unsupported(api, Oleaut32Case::BstrNotAllocated));
+    }
+    ctx.set_last_error(WinError::SUCCESS)
+}
+
 /// # 契約
 /// - 拒む: NULL でも BSTR でもない番地なら `End`
 /// - 後: NULL なら何もしない (最後のエラーも変えない)。他はブロックを解放して最後のエラーを 0 にする @test(sake::guests bstr::the_default_host_matches_windows)
@@ -220,9 +257,6 @@ fn sys_re_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text, length
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
 fn sys_free_string(ctx: &mut Ctx<'_, '_, Oleaut32>, (string,): (u32,)) -> Result<Reply, End> {
-    let Some(block) = block_of(string) else { return Ok(Reply::Return(0)) };
-    if !needs::heap_free(ctx, block) {
-        return Err(unsupported("SysFreeString", Oleaut32Case::BstrNotAllocated));
-    }
-    ctx.fail(WinError::SUCCESS, 0)
+    discard(ctx, "SysFreeString", string)?;
+    Ok(Reply::Return(0))
 }

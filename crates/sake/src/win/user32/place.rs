@@ -25,6 +25,7 @@
 //! DrawMenuBar と同じ列 ([`crate::win::user32::menu::set`]) を、渡した旗と他のアプリのウィンドウの後ろの窓で送る ([`frame_request`])。
 
 pub(in crate::win::user32) mod asked;
+pub(super) mod fit;
 mod framed;
 pub(in crate::win::user32) mod hidden;
 mod hide;
@@ -32,6 +33,8 @@ pub(in crate::win::user32) mod moving;
 pub(in crate::win::user32) mod reframe;
 pub(in crate::win::user32) mod style;
 pub(in crate::win::user32) mod visible;
+
+pub(in crate::win) use self::fit::fit_client;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;

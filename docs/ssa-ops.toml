@@ -109,4 +109,4 @@ kind = "Cmpxchg8b"
 ops = "CMPXCHG8B (0F C7 /1)"
 why = "二つのレジスタをつないだ 64 ビットの比較と読み書きで、SSA に 64 ビットの値が無い"
 lift_in = "E3"
-verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference", "sake::guests cas64::the_default_host_matches_windows"]

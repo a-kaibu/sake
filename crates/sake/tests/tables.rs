@@ -23,6 +23,10 @@ pub mod cp932;
 pub mod mixer;
 
 #[cfg(test)]
+#[path = "../build/firstcalls.rs"]
+pub mod firstcalls;
+
+#[cfg(test)]
 #[path = "../build/indexed.rs"]
 pub mod indexed;
 

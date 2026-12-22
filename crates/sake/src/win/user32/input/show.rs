@@ -123,6 +123,7 @@ pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     window.style |= super::super::api::WS_VISIBLE;
     user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
     user.raise(hwnd);
+    user.local.ever_shown = true;
     Ok(())
 }
 

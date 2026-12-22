@@ -2,7 +2,7 @@
 
 use super::marks_of;
 use crate::svc::attributes::{Attributes, Marks};
-use crate::win::kernel32::folders::Kind;
+use crate::win::kernel32::look::Kind;
 
 /// ファイルはどの立つ所でも残る印を覚え、ディレクトリは TEMPORARY のときだけ拒む。
 #[kani::proof]

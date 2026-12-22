@@ -1,0 +1,32 @@
+attrex: start
+ex[attrex.tmp] level=0x00000000 result=0x00000000 error=0x00000002 touched=0x00000000 exists=0x00000000 error=0x00000002
+ex[attrex.tmp] level=0x00000000 result=0x00000001 error=0x000004d2 touched=0x000001ff attributes=0x00000020 size=0x00000000:0x00000005 exists=0x00000001 error=0x000004d2
+ex[attrex.tmp] level=0x00000000 result=0x00000001 error=0x000004d2 touched=0x000001ff attributes=0x00000020 size=0x00000000:0x00000005 exists=0x00000001 error=0x000004d2
+ex[ATTREX.TMP] level=0x00000000 result=0x00000001 error=0x000004d2 touched=0x000001ff attributes=0x00000020 size=0x00000000:0x00000005 exists=0x00000001 error=0x000004d2
+ex[.\attrex.tmp] level=0x00000000 result=0x00000001 error=0x000004d2 touched=0x000001ff attributes=0x00000020 size=0x00000000:0x00000005 exists=0x00000001 error=0x000004d2
+ex[./attrex.tmp] level=0x00000000 result=0x00000001 error=0x000004d2 touched=0x000001ff attributes=0x00000020 size=0x00000000:0x00000005 exists=0x00000001 error=0x000004d2
+ex[attrex.dir] level=0x00000000 result=0x00000001 error=0x000004d2 touched=0x000001ff attributes=0x00000010 size=0x00000000:0x00000000 exists=0x00000001 error=0x000004d2
+ex[attrex.dir\] level=0x00000000 result=0x00000001 error=0x000004d2 touched=0x000001ff attributes=0x00000010 size=0x00000000:0x00000000 exists=0x00000001 error=0x000004d2
+ex[attrex.dir\..\attrex.tmp] level=0x00000000 result=0x00000001 error=0x000004d2 touched=0x000001ff attributes=0x00000020 size=0x00000000:0x00000005 exists=0x00000001 error=0x000004d2
+ex[attrex.tmp\] level=0x00000000 result=0x00000000 error=0x0000010b touched=0x00000000 exists=0x00000000 error=0x0000010b
+ex[attrex.tmp\inside] level=0x00000000 result=0x00000000 error=0x00000003 touched=0x00000000 exists=0x00000000 error=0x00000003
+ex[attrex.none] level=0x00000000 result=0x00000000 error=0x00000002 touched=0x00000000 exists=0x00000000 error=0x00000002
+ex[attrex.none\inside] level=0x00000000 result=0x00000000 error=0x00000003 touched=0x00000000 exists=0x00000000 error=0x00000003
+ex[attrex.*] level=0x00000000 result=0x00000000 error=0x0000007b touched=0x00000000 exists=0x00000000 error=0x0000007b
+ex[attrex.t?p] level=0x00000000 result=0x00000000 error=0x0000007b touched=0x00000000 exists=0x00000000 error=0x0000007b
+ex[] level=0x00000000 result=0x00000000 error=0x00000003 touched=0x00000000 exists=0x00000000 error=0x00000003
+ex[C:\] level=0x00000000 result=0x00000001 error=0x000004d2 touched=0x000001ff attributes=same exists=0x00000001 error=0x000004d2
+ex[C:\Windows] level=0x00000000 result=0x00000001 error=0x000004d2 touched=0x000001ff attributes=same exists=0x00000001 error=0x000004d2
+ex[Q:\attrex] level=0x00000000 result=0x00000000 error=0x00000003 touched=0x00000000 exists=0x00000000 error=0x00000003
+ex[attrex.tmp] level=0x00000001 result=0x00000000 error=0x00000057 touched=0x00000000 exists=0x00000001 error=0x000004d2
+ex[attrex.none] level=0x00000001 result=0x00000000 error=0x00000057 touched=0x00000000 exists=0x00000000 error=0x00000002
+ex[attrex.tmp] level=0xffffffff result=0x00000000 error=0x00000057 touched=0x00000000 exists=0x00000001 error=0x000004d2
+ex[attrex.tmp] level=0x00000000 result=0x00000001 error=0x000004d2 touched=0x000001ff attributes=0x00000003 size=0x00000000:0x00000005 exists=0x00000001 error=0x000004d2
+null.exists=0x00000000
+null.exists.error=0x000004d2
+null.ex=0x00000000
+null.ex.error=0x00000003
+time=0x00000001
+time.error=0x000004d2
+time.same=0x00000001
+attrex: exit

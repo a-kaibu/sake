@@ -12,6 +12,7 @@
 //!   バイトへ変え、バイトの長さ + 1 に足りなければ大きさ - 1 バイトまでを書いて 0 を置く (どちらも 0 を返して
 //!   ERROR_INSUFFICIENT_BUFFER)。
 //! - 成功は最後のエラーを変えない。無い番号は ERROR_MR_MID_NOT_FOUND で、入れ物を変えない。
+//! - 差し込み (`%1` など) の無い文は、FORMAT_MESSAGE_IGNORE_INSERTS が無くても同じ答え (guest/fmtnoins.golden)。
 //! - FORMAT_MESSAGE_MAX_WIDTH_MASK (0xFF) は終わりの CRLF を空白一つにする。
 //! - FORMAT_MESSAGE_ALLOCATE_BUFFER は文と同じ長さの入れ物を LocalAlloc で作り、その指し先を書く (LocalFree で返せる)。
 //! - 英語版 Windows に資源の無い言語 (日本語 0x411・韓国語 0x412・中国語 (簡体字) 0x804) を渡すと、プロセスで初めて引いた
@@ -100,6 +101,45 @@ static MESSAGES: [Message; 17] = [
     Message { id: 1400, english: "Invalid window handle.", japanese: "ウィンドウ ハンドルが無効です。" },
 ];
 
+/// 差し込み (`%`) の無い文か。
+///
+/// # 契約
+/// - 後: どの文も `%` を含まない (含めばコンパイルの誤り)
+///
+/// 篩型で絞らない: 文の並びはどれでも (読むだけ)
+#[flux_rs::spec(fn(&[Message]) -> bool)]
+const fn without_inserts(messages: &[Message]) -> bool {
+    let mut rest = messages;
+    while let Some((message, tail)) = rest.split_first() {
+        if has_percent(message.english.as_bytes()) || has_percent(message.japanese.as_bytes()) {
+            return false;
+        }
+        rest = tail;
+    }
+    true
+}
+
+/// `%` のバイトを含むか (UTF-8 の続きのバイトは `%` と重ならない)。
+///
+/// # 契約
+/// - 後: どれかのバイトが `%` か
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u8]) -> bool)]
+const fn has_percent(text: &[u8]) -> bool {
+    let mut rest = text;
+    while let Some((byte, tail)) = rest.split_first() {
+        if *byte == b'%' {
+            return true;
+        }
+        rest = tail;
+    }
+    false
+}
+
+// 差し込みの無い文だけなので、IGNORE_INSERTS の有無で文は変わらない (guest/fmtnoins.golden の same)。
+const _: () = assert!(without_inserts(&MESSAGES));
+
 /// 文の言語。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Language {
@@ -128,14 +168,16 @@ struct Request {
 /// 旗の頼み。
 ///
 /// # 契約
-/// - 拒む: FROM_SYSTEM と IGNORE_INSERTS の無い旗、ARGUMENT_ARRAY・ALLOCATE_BUFFER・幅の他の旗、幅が 0 と 0xFF の他なら `None` (Windows で測っていない)
+/// - 拒む: FROM_SYSTEM の無い旗、IGNORE_INSERTS の無い ARGUMENT_ARRAY、IGNORE_INSERTS・ARGUMENT_ARRAY・ALLOCATE_BUFFER・幅の他の旗、幅が 0 と 0xFF の他なら `None` (Windows で測っていない)
 /// - 後: ALLOCATE_BUFFER の有無と、幅 0 なら CRLF、0xFF なら空白の終わり @kani(message_request_rules)
 ///
 /// 篩型で絞らない: 旗はゲストが渡すどの値でも (ビットを調べるだけ)
 #[flux_rs::sig(fn(u32) -> Option<Request>)]
 const fn request_of(flags: u32) -> Option<Request> {
-    let needed = FROM_SYSTEM | IGNORE_INSERTS;
-    if flags & needed != needed || flags & !(needed | ARGUMENT_ARRAY | ALLOCATE_BUFFER | WIDTH_MASK) != 0 {
+    if flags & FROM_SYSTEM == 0 || flags & !(FROM_SYSTEM | IGNORE_INSERTS | ARGUMENT_ARRAY | ALLOCATE_BUFFER | WIDTH_MASK) != 0 {
+        return None;
+    }
+    if flags & (IGNORE_INSERTS | ARGUMENT_ARRAY) == ARGUMENT_ARRAY {
         return None;
     }
     let ending = match flags & WIDTH_MASK {

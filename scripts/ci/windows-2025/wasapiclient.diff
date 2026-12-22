@@ -1,0 +1,9 @@
+--- guest/wasapiclient.golden
++++ windows-2025/wasapiclient
+@@ -144,3 +144,3 @@
+-align.bad=0x80070057 error=0x000004d2
+-  closest=null
+-average.bad=0x80070057 error=0x000004d2
++align.bad=0x88890008 error=0x000004d2
++  closest=null
++average.bad=0x88890008 error=0x000004d2

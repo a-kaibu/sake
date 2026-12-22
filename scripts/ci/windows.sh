@@ -199,7 +199,7 @@ compare_native() {
             python -B scripts/ci/rawread_replay.py "$(exe_of "$name" "$out")" || differed+=("$name")
             continue
         fi
-        if [[ "$name" =~ ^(sleepgrid|tickcount)$ ]]; then run_native_timed "$name"; else run_native "$name"; fi
+        if [[ "$name" =~ ^(mmtimer|sleepgrid|tickcount|waitcycle)$ ]]; then run_native_timed "$name"; else run_native "$name"; fi
         check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err" || differed+=("$name")
     done
 }

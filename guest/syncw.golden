@@ -1,0 +1,28 @@
+syncw: start
+event.manual.unset made error=0x00000000 wait=0x00000102,0x00000102
+event.manual.set made error=0x00000000 wait=0x00000000,0x00000000
+event.auto.unset made error=0x00000000 wait=0x00000102,0x00000102
+event.auto.set made error=0x00000000 wait=0x00000000,0x00000102
+event.empty made error=0x00000000 wait=0x00000000,0x00000000
+event.empty.again made error=0x00000000 wait=0x00000102,0x00000102
+event.named made error=0x00000000 wait=0x00000000,0x00000000
+event.named.again made error=0x000000b7 wait=0x00000000,0x00000000
+event.named.upper made error=0x00000000 wait=0x00000102,0x00000102
+event.named.local made error=0x000000b7 wait=0x00000000,0x00000000
+event.named.a made error=0x000000b7 wait=0x00000000,0x00000000
+event.wide made error=0x00000000 wait=0x00000000,0x00000000
+event.wide.again made error=0x000000b7 wait=0x00000000,0x00000000
+event.slash null error=0x00000003
+semaphore.on_event null error=0x00000006
+semaphore.mono made error=0x00000000 wait=0x00000102,0x00000102
+semaphore.unity made error=0x00000000 wait=0x00000102,0x00000102
+semaphore.one made error=0x00000000 wait=0x00000000,0x00000102
+release=0x00000001
+release.error=0x000004d2
+release.previous=0x00000000
+semaphore.over null error=0x00000057
+semaphore.zero null error=0x00000057
+semaphore.negative null error=0x00000057
+semaphore.named null error=0x00000006
+semaphore.named.empty made error=0x00000000 wait=0x00000000,0x00000000
+syncw: exit

@@ -9,6 +9,10 @@
 - ImageList_GetImageInfo は IMAGEINFO の Unused1・Unused2 に触れない。番号が数の外なら何も書かずに FALSE。
 - NULL の並び: ImageList_GetIconSize・ImageList_Destroy は FALSE、ImageList_GetImageCount・ImageList_GetBkColor は 0 で、最後のエラーは変えない。
 
+## _TrackMouseEvent (guest/trackcc.golden、808、2026-12-22)
+
+- user32 の TrackMouseEvent と同じ筋書き (guest/track.c) の出力が一字も違わない。返り値・最後のエラー・WM_MOUSELEAVE の届き方のどれも同じで、sake は user32 の同じ関数へ渡す。
+
 ## 作る間の平らなスクロールバー (guest/qliebars・qlieform.golden、808、2026-12-22、体験版 b502)
 
 - WM_NCCREATE の間に FlatSB_SetScrollInfo を呼ぶフォームでも、答えと GetScrollInfo の値は作った後と同じ。題名の欄のアイコンの尋ね (WM_GETICON) もその中で済み、後の列ではもう尋ねない。

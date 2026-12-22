@@ -14,6 +14,7 @@ mod handles {
         Insert(u32),
         Remove(u32),
         Get(u32),
+        Inherit(u32, bool),
         Clear,
     }
 
@@ -22,6 +23,7 @@ mod handles {
             4 => any::<u32>().prop_map(Op::Insert),
             3 => (0u32..64).prop_map(Op::Remove),
             2 => (0u32..64).prop_map(Op::Get),
+            2 => (0u32..64, any::<bool>()).prop_map(|(slot, inherit)| Op::Inherit(slot, inherit)),
             1 => Just(Op::Clear),
         ]
     }
@@ -33,6 +35,7 @@ mod handles {
             let mut model: BTreeMap<u32, Object> = BTreeMap::new();
             // 閉じた数値 (後から閉じたものが最後)。
             let mut closed: Vec<u32> = Vec::new();
+            let mut inherited: BTreeMap<u32, bool> = BTreeMap::new();
             for op in ops {
                 match op {
                     Op::Insert(id) => {
@@ -50,19 +53,30 @@ mod handles {
                         let removed = table.remove(Handle(value));
                         let expected = model.remove(&value);
                         prop_assert_eq!(removed, expected);
+                        inherited.remove(&value);
                         if expected.is_some() {
                             closed.push(value);
+                        }
+                    }
+                    Op::Inherit(slot, inherit) => {
+                        let value = slot.saturating_mul(4);
+                        table.set_inherited(Handle(value), inherit);
+                        if model.contains_key(&value) {
+                            inherited.insert(value, inherit);
                         }
                     }
                     Op::Get(slot) => {
                         let value = slot.saturating_mul(4);
                         prop_assert_eq!(table.get(Handle(value)), model.get(&value).copied());
+                        let inherit = model.get(&value).map(|_| inherited.get(&value).copied().unwrap_or(false));
+                        prop_assert_eq!(table.inherited(Handle(value)), inherit);
                         // 下位 2 ビットは無視する。
                         prop_assert_eq!(table.get(Handle(value | 3)), model.get(&value).copied());
                     }
                     Op::Clear => {
                         table.clear();
                         model.clear();
+                        inherited.clear();
                         closed.clear();
                     }
                 }

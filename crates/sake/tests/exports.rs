@@ -8,6 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 /// export の名前の golden (一行に一つ)。
 const GOLDENS: &[(&str, &[u8])] = &[
     ("guest/exports.golden", kit::EXPORTS_GOLDEN),
+    ("guest/exportsav.golden", kit::EXPORTSAV_GOLDEN),
+    ("guest/exportsdev.golden", kit::EXPORTSDEV_GOLDEN),
     ("guest/exportsd3d8.golden", kit::EXPORTSD3D8_GOLDEN),
     ("guest/exportsd3dx.golden", kit::EXPORTSD3DX_GOLDEN),
     ("guest/exportsd2d.golden", kit::EXPORTSD2D_GOLDEN),

@@ -1,0 +1,9 @@
+--- guest/rawmsg.golden
++++ windows-2025/rawmsg
+@@ -10 +10 @@
+-  status=0x04020402 again=0x04020000
++  status=0x04000400 again=0x04000000
+@@ -29,3 +28,0 @@
+-  get=0x00000200 self=0x00000001 wparam=0x00000000 extra=0x00000066
+-    previous=0xffffffff error=0x00000006
+-  proc=0x00000200 wparam=0x00000000

@@ -27,7 +27,7 @@ use crate::win::shell32::Shell32;
 
 /// ITEMIDLIST の関数。
 pub static APIS: [Api; 2] = [
-    api!(Shell32, "SHGetSpecialFolderLocation", sh_get_special_folder_location),
+    api!(Shell32, "SHGetSpecialFolderLocation", sh_get_special_folder_location, loads FolderList),
     api!(Shell32, "SHGetPathFromIDListA", sh_get_path_from_id_list_a),
 ];
 
@@ -172,6 +172,23 @@ pub fn append_item(path: &mut Vec<u8>, item: &[u8]) -> Option<()> {
     Some(())
 }
 
+/// `bytes` を CoTaskMemFree で返せる新しいブロックに書き、出力先 `out` に番地を書く。`api` は拒むときの名前。
+///
+/// # 契約
+/// - 拒む: 取れないヒープ、ブロックの大きさにできない `bytes`、書けないブロックか出力先なら `End`
+/// - 後: 出力先の番地のブロックが `bytes` を持つ @test(sake::guests shfolder::the_default_host_matches_windows) @test(sake::guests folderw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
+///
+/// 篩型で絞らない: 出力先と中身はどの値でも (ゲストのメモリへ書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u8], Va) -> Result<(), End>)]
+pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u8], out: Va) -> Result<(), End> {
+    let len = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Shell32Case::HeapExhausted))?;
+    let block = super::needs::heap_block(ctx, len)?.ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), bytes).or_unsupported(api, Shell32Case::UnwritableBuffer)?;
+    abi::write_u32(ctx.process(), ctx.env(), out, block).or_unsupported(api, Shell32Case::UnwritableOut)
+}
+
 /// `SHGetSpecialFolderLocation(持ち主, 番号, 出力先)`。
 ///
 /// # 契約
@@ -195,10 +212,7 @@ fn sh_get_special_folder_location(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folde
         return Err(unsupported(API, Shell32Case::UnmeasuredLocationFolder));
     };
     let bytes = encode(items).ok_or(unsupported(API, Shell32Case::HeapExhausted))?;
-    let len = u32::try_from(bytes.len()).map_err(|_| unsupported(API, Shell32Case::HeapExhausted))?;
-    let block = super::needs::heap_block(ctx, len)?.ok_or(unsupported(API, Shell32Case::HeapExhausted))?;
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &bytes).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(out), block).or_unsupported(API, Shell32Case::UnwritableOut)?;
+    give(ctx, API, &bytes, Va::new(out))?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(0))
 }

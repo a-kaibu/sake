@@ -1,0 +1,60 @@
+d3d11shader: start
+device=0x00000000
+vs.as.vertex hr=0x00000000 count=0x00000001 device=0x00000001
+ps.as.vertex hr=0x80070057 out=0x00000000
+vs.as.geometry hr=0x80070057 out=0x00000000
+ps.as.geometry hr=0x80070057 out=0x00000000
+vs.as.pixel hr=0x80070057 out=0x00000000
+ps.as.pixel hr=0x00000000 count=0x00000001 device=0x00000001
+vs.as.hull hr=0x80070057 out=0x00000000
+ps.as.hull hr=0x80070057 out=0x00000000
+vs.as.domain hr=0x80070057 out=0x00000000
+ps.as.domain hr=0x80070057 out=0x00000000
+vs.as.compute hr=0x80070057 out=0x00000000
+ps.as.compute hr=0x80070057 out=0x00000000
+plain hr=0x00000000 count=0x00000001 device=0x00000001
+longer hr=0x80070057 out=0x00000000
+shorter hr=0x80070057 out=0x00000000
+size0 hr=0x80070057 out=0x00000000
+size4 hr=0x80070057 out=0x00000000
+magic hr=0x80070057 out=0x00000000
+checksum hr=0x80070057 out=0x00000000
+body hr=0x80070057 out=0x00000000
+null hr=0x80070057 out=0x00000000
+nullout good=0x00000001 bad=0x80070057
+error.shaders=0x000004d2
+layout.good hr=0x00000000 count=0x00000001
+layout.extra hr=0x00000000 count=0x00000001
+layout.missing hr=0x80070057 out=0x00000000
+layout.none hr=0x80070057 out=0x00000000
+layout.pixel hr=0x80070057 out=0x00000000
+layout.damaged hr=0x80070057 out=0x00000000
+layout.lowercase hr=0x00000000 count=0x00000001
+layout.index hr=0x80070057 out=0x00000000
+layout.typeless hr=0x80070057 out=0x00000000
+layout.integer hr=0x00000000 count=0x00000001
+layout.blocks hr=0x80070057 out=0x00000000
+layout.format0 hr=0x80070057 out=0x00000000
+layout.offset14 hr=0x80070057 out=0x00000000
+layout.overlap hr=0x00000000 count=0x00000001
+layout.offset2045 hr=0x80070057 out=0x00000000
+layout.offset4096 hr=0x00000000 count=0x00000001
+layout.slot31 hr=0x00000000 count=0x00000001
+layout.slot32 hr=0x80070057 out=0x00000000
+layout.rate hr=0x80070057 out=0x00000000
+layout.mixed hr=0x80070057 out=0x00000000
+layout.instance hr=0x00000000 count=0x00000001
+layout.class2 hr=0x80070057 out=0x00000000
+layout.nullout good=0x00000001 bad=0x80070057
+error.layouts=0x000004d2
+bound.vertex hr=0x00000000 count=0x00000001 device=0x00000001
+vertex queries unknown~0x00000001 child=0x00000001 vertex=0x00000001 pixel hr=0x80004002 out=0x00000000 layout hr=0x80004002 out=0x00000000 dxgi.object hr=0x80004002 out=0x00000000
+vertex count=0x00000001 same=0x00000001 many=0x00000000 class=0x00000022 release=0x00000001 release=0x00000001 last=0x00000000 kept=0x00000001 unbound=0x00000001 null=0x00000001
+bound.pixel hr=0x00000000 count=0x00000001 device=0x00000001
+pixel queries unknown~0x00000001 child=0x00000001 vertex hr=0x80004002 out=0x00000000 pixel=0x00000001 layout hr=0x80004002 out=0x00000000 dxgi.object hr=0x80004002 out=0x00000000
+pixel count=0x00000001 same=0x00000001 many=0x00000000 class=0x00000022 release=0x00000001 release=0x00000001 last=0x00000000 kept=0x00000001 unbound=0x00000001 null=0x00000001
+layout.bound hr=0x00000000 count=0x00000001
+layout queries unknown~0x00000001 child=0x00000001 vertex hr=0x80004002 out=0x00000000 pixel hr=0x80004002 out=0x00000000 layout=0x00000001 dxgi.object hr=0x80004002 out=0x00000000
+layout same=0x00000001 release=0x00000001 last=0x00000000 cleared=0x00000001
+error.binding=0x000004d2
+d3d11shader: end

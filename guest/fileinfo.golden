@@ -1,0 +1,35 @@
+fileinfo: start
+info.empty result=0x00000001 error=0x000004d2 attributes=0x00000020 size=0x00000000:0x00000000 links=0x00000001 times=same
+info.written result=0x00000001 error=0x000004d2 attributes=0x00000020 size=0x00000000:0x0000000a links=0x00000001 times=same
+open.unity=0x00000000
+open.unity.error=0x00000000
+info.again result=0x00000001 error=0x000004d2 attributes=0x00000020 size=0x00000000:0x0000000a links=0x00000001 times=same
+info.other result=0x00000001 error=0x000004d2 attributes=0x00000020 size=0x00000000:0x00000000 links=0x00000001 times=same
+same.volume=0x00000001
+same.volume.other=0x00000001
+same.index=0x00000001
+same.index.other=0x00000000
+info.readonly result=0x00000001 error=0x000004d2 attributes=0x00000001 size=0x00000000:0x0000000a links=0x00000001 times=same
+info.event result=0x00000000 error=0x00000006 touched=0x00000000
+info.null result=0x00000000 error=0x00000006 touched=0x00000000
+info.invalid result=0x00000000 error=0x00000006 touched=0x00000000
+move.start result=0x00000001 error=0x000004d2 position=0x11223344:0x55667788 read=0x00000001 byte=0
+move.begin3 result=0x00000001 error=0x000004d2 position=0x00000000:0x00000003 read=0x00000001 byte=3
+move.current2 result=0x00000001 error=0x000004d2 position=0x00000000:0x00000006 read=0x00000001 byte=6
+move.back1 result=0x00000001 error=0x000004d2 position=0x00000000:0x00000006 read=0x00000001 byte=6
+move.end result=0x00000001 error=0x000004d2 position=0x00000000:0x0000000a read=0x00000000 byte=-
+move.end-2 result=0x00000001 error=0x000004d2 position=0x00000000:0x00000008 read=0x00000001 byte=8
+move.past result=0x00000001 error=0x000004d2 position=0x00000000:0x00000064 read=0x00000000 byte=-
+move.past4g result=0x00000001 error=0x000004d2 position=0x00000001:0x00000005 read=0x00000000 byte=-
+move.low0 result=0x00000001 error=0x000004d2 position=0x11223344:0x55667788 read=0x00000000 byte=-
+move.back.out result=0x00000001 error=0x000004d2 position=0x00000000:0x00000000 read=0x00000001 byte=0
+move.negative result=0x00000000 error=0x00000083 position=0x11223344:0x55667788 read=0x00000001 byte=1
+move.negative.current result=0x00000000 error=0x00000083 position=0x11223344:0x55667788 read=0x00000001 byte=2
+move.negative.null result=0x00000000 error=0x00000083 position=0x11223344:0x55667788 read=0x00000001 byte=3
+move.huge result=0x00000001 error=0x000004d2 position=0x7fffffff:0xffffffff read=0x00000000 byte=-
+move.huge.current result=0x00000000 error=0x00000083 position=0x11223344:0x55667788 read=0x00000000 byte=-
+move.method3 result=0x00000000 error=0x00000057 position=0x11223344:0x55667788 read=0x00000000 byte=-
+move.event result=0x00000000 error=0x00000006 position=0x11223344:0x55667788 read=0x00000000 byte=-
+move.null result=0x00000000 error=0x00000006 position=0x11223344:0x55667788 read=0x00000000 byte=-
+info.closed result=0x00000000 error=0x00000006 touched=0x00000000
+fileinfo: exit

@@ -1,7 +1,7 @@
 //! HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion (32 ビットのプロセスの既定の見え方と、KEY_WOW64_64KEY の見え方) の値。
 //! CI の Windows 実機 (guest/wincurver.golden) で測った全ての値を、RegEnumValueA の番号の順に持つ。
 
-use super::{Data, KeyId, Known, Registry, TextKind, Value};
+use super::tree::{Data, KeyId, Known, Registry, TextKind, Value, units};
 
 /// 値の名前・種類・中身。
 type Row = (&'static str, TextKind, &'static str);
@@ -51,7 +51,7 @@ const NO_OWNER: [&str; 2] = ["RegisteredOwner", "RegisteredOrganization"];
 fn fill(registry: &mut Registry, key: KeyId, values: &[Row]) {
     if let Some(node) = registry.node_mut(key) {
         for (name, kind, text) in values {
-            node.values.push(Value { name: (*name).to_owned(), data: Data::Text(*kind, text.encode_utf16().collect()) });
+            node.values.push(Value { name: units(name), data: Data::Text(*kind, units(text)) });
         }
     }
 }
@@ -66,11 +66,11 @@ fn fill(registry: &mut Registry, key: KeyId, values: &[Row]) {
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Registry, KeyId, &[Row]))]
 pub(super) fn add(registry: &mut Registry, microsoft: KeyId, values: &[Row]) {
-    let windows = registry.add(microsoft, "Windows", Known::Partial);
-    let current = registry.add(windows, "CurrentVersion", Known::Values);
+    let windows = registry.add(microsoft, &units("Windows"), Known::Partial);
+    let current = registry.add(windows, &units("CurrentVersion"), Known::Values);
     fill(registry, current, values);
-    let nt = registry.add(microsoft, "Windows NT", Known::Partial);
-    let current = registry.add(nt, "CurrentVersion", Known::Partial);
+    let nt = registry.add(microsoft, &units("Windows NT"), Known::Partial);
+    let current = registry.add(nt, &units("CurrentVersion"), Known::Partial);
     if let Some(node) = registry.node_mut(current) {
         node.absent = &NO_OWNER;
     }

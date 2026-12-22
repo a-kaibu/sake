@@ -1,0 +1,5 @@
+--- guest/pathjoin.golden
++++ windows-2025/pathjoin
+@@ -3080 +3080 @@
+-d22=\Windows 10 1
++d22=\Windows 0!2 0!2

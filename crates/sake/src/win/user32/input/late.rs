@@ -11,8 +11,7 @@ use crate::end::End;
 use crate::win::env::Env;
 use crate::win::state;
 use crate::win::user32::User;
-use super::{mouse_move, mouse_target};
-use super::Point;
+use super::{mouse_move, mouse_target, on_screen};
 
 /// 動きを積むまでの時間 (Windows の時計の刻み一つ、ナノ秒)。
 const TICK: u64 = 15_625_000;
@@ -30,14 +29,15 @@ pub(in crate::win::user32) struct Moved {
 ///
 /// # 契約
 /// - 拒む: [`later`] の拒むもの
-/// - 後: 画面の内へ収めた位置へカーソルを動かし、動いたなら動きを覚える ([`later`])。同じ位置なら何もしない @test(sake::guests dlgspy::the_default_host_matches_windows)
+/// - 後: 画面の内へ収めた位置へカーソルを動かし、位置が変わらなくても動きを覚える ([`later`]、guest/rawmsg.golden の cursor.set.same)。生の入力にはならない (cursor.set) @test(sake::guests rawmsg::the_default_host_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — カーソルを動かした後で [`later`] が止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (画面の内へ収める)
 #[flux_rs::spec(fn(&mut User, &mut Env, i32, i32) -> Result<(), End>)]
 pub(super) fn place(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
-    if put(user, x, y) { later(user, env) } else { Ok(()) }
+    user.desktop.cursor = on_screen(user.desktop.screen, x, y);
+    later(user, env)
 }
 
 /// カーソルの位置だけを変え、動いたかを答える。
@@ -49,8 +49,7 @@ pub(super) fn place(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Resul
 /// 篩型で絞らない: 位置はどの値でも (画面の内へ収める)
 #[flux_rs::spec(fn(&mut User, i32, i32) -> bool)]
 pub(super) fn put(user: &mut User, x: i32, y: i32) -> bool {
-    let (width, height) = user.desktop.screen.size();
-    let pt = Point { x: x.clamp(0, width.saturating_sub(1)), y: y.clamp(0, height.saturating_sub(1)) };
+    let pt = on_screen(user.desktop.screen, x, y);
     let moved = pt != user.desktop.cursor;
     user.desktop.cursor = pt;
     moved
@@ -67,7 +66,7 @@ pub(super) fn put(user: &mut User, x: i32, y: i32) -> bool {
 pub(in crate::win::user32) fn later(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
     let Some((hwnd, _)) = mouse_target(user, user.desktop.cursor, false)? else {
         user.desktop.moved = None;
-        return mouse_move(user, env);
+        return mouse_move(user, env, 0);
     };
     let thread = user.window(hwnd.0).ok_or(state("動きの宛先のウィンドウが無い"))?.thread;
     let due = Instant::from_nanos(env.kernel.now().nanos().saturating_add(TICK));
@@ -90,7 +89,7 @@ pub(in crate::win::user32) fn overdue(user: &mut User, env: &mut Env<'_>) -> Res
         return Ok(());
     }
     user.desktop.moved = None;
-    mouse_move(user, env)
+    mouse_move(user, env, 0)
 }
 
 /// 他に取り出すものの無いスレッド `thread` の、覚えた動きを積む。
@@ -105,6 +104,17 @@ pub(in crate::win::user32) fn idle(user: &mut User, env: &mut Env<'_>, thread: T
         return Ok(false);
     }
     user.desktop.moved = None;
-    mouse_move(user, env)?;
+    mouse_move(user, env, 0)?;
     Ok(true)
+}
+
+/// スレッド `thread` へ届ける動きを、まだ積まずに覚えているか。
+///
+/// # 契約
+/// - 後: 覚えた動きの宛先のスレッドが `thread` なら真 @test(sake::guests rawmsg::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: スレッドはどれでも (比べるだけ)
+#[flux_rs::spec(fn(&User, ThreadId) -> bool)]
+pub(in crate::win::user32) fn awaited(user: &User, thread: ThreadId) -> bool {
+    user.desktop.moved.is_some_and(|moved| moved.thread == thread)
 }

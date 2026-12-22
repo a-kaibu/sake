@@ -2,7 +2,7 @@
 //! InitializeCriticalSectionAndSpinCount が SpinCount に置く値 (`given_spin`)。対象関数と入力範囲は
 //! docs/proofs.tsv。構造体の他の欄と Windows 実機との照合は guest/spincount.c の縦断試験。
 
-use super::{DEFAULT_SPIN, ExInit, NO_DEBUG_INFO, RECORDS, SPIN_MASK, contended, ex_request, given_spin, handed, record_at, record_image, section_image, unwaited, waiters};
+use super::{DEFAULT_SPIN, ExInit, NO_DEBUG_INFO, RECORDS, SPIN_MASK, contended_spin, ex_request, given_spin, handed, record_at, record_image, section_image, unwaited, waiters};
 use crate::win::cases::Kernel32Case;
 use kome::WaitOutcome;
 
@@ -23,22 +23,17 @@ fn section_wait_and_wake() {
         _ => (WaitOutcome::Interrupted, false),
     };
     assert_eq!(handed(outcome), signaled);
-    // 待つ前の SpinCount: 動的な印があれば回る回数だけ一つ減って印は残り、無ければ変わらない。記録は NO_DEBUG_INFO の
-    // 印が無いときだけ付く。受けるのは、回る回数が 0 でなく、上位の印がその二つだけの値。
+    // 待つ前の SpinCount: 動的な印があり回る回数が 100 より多ければ回る回数だけ一つ減り、印は残る。他は変わらない。
     let spin: u32 = kani::any();
-    let (marks, turns) = (spin >> 24, spin & 0x00FF_FFFF);
-    let answer = contended(spin);
-    assert_eq!(answer.is_ok(), marks <= 3 && turns != 0);
-    match answer {
-        Ok(next) => {
-            assert_eq!(next.spin, if marks & 2 != 0 { spin - 1 } else { spin });
-            assert_eq!(next.recorded, marks & 1 == 0);
-        }
-        Err(Kernel32Case::DynamicSpinCountAtZero) => assert!(marks & 2 != 0 && turns == 0),
-        Err(Kernel32Case::ContendedResourceSection) => assert!(marks & 8 != 0 && marks & 0xF4 == 0),
-        Err(Kernel32Case::ForeignSectionFields) => assert!(marks & 0xF4 != 0 || marks < 2 && turns == 0),
-        Err(_) => panic!("contended の他の扱わない使い方"),
+    let next = contended_spin(spin);
+    if spin & 0x0200_0000 != 0 && spin & 0x00FF_FFFF > 100 {
+        assert_eq!(next, spin - 1);
+        assert_eq!(next & 0xFF00_0000, spin & 0xFF00_0000);
+    } else {
+        assert_eq!(next, spin);
     }
+    kani::cover!(next != spin, "減る");
+    assert_eq!(contended_spin(DEFAULT_SPIN), 0x0200_07CF);
     // 初めて待ったセクションの記録: Type 0、CriticalSection、列のつなぎ、EntryCount 0、ContentionCount 1、Flags 0。
     let (cs, flink, blink): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let image = record_image(cs, flink, blink);

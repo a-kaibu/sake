@@ -10,7 +10,7 @@ use crate::win::error::WinError;
 
 use super::Kernel32;
 use super::child::standard_dirs;
-use super::folders::kind_of;
+use super::look::kind_of;
 use super::path::{PathError, current_name, resolve_ending};
 
 /// 名前 `name` が、探すディレクトリの並びを使わずに所を決めているか。

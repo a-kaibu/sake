@@ -33,3 +33,15 @@ pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name:
 pub(super) fn exe_file_name(ctx: &Ctx<'_, '_, Version>) -> String {
     ctx.view().exe_file_name().to_owned()
 }
+
+/// shell32 に、版の情報の名前を比べたことを知らせる (文書のフォルダーの初めの問い合わせの最後のエラーが変わる、
+/// guest/krkrpaths.golden の personal)。
+///
+/// # 契約
+/// - 後: 文書と利用者のデータの組を尋ねたことになる @test(sake::guests krkrpaths::the_default_host_matches_windows)
+/// - 変える: ctx
+#[flux_rs::spec(fn(&mut Ctx<Version>))]
+pub(super) const fn names_compared(ctx: &mut Ctx<'_, '_, Version>) {
+    let (win, _) = ctx.whole();
+    win.shell32.lookups.names_compared();
+}

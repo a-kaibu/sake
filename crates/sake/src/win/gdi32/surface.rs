@@ -362,6 +362,15 @@ impl Region {
         self.0.extend(pieces);
     }
 
+    /// `area` を除く。
+    ///
+    /// # 契約
+    /// - 後: 前の点のうち `area` に含まれない点を、互いに重ならない矩形で持つ @test(regions_hold_exactly_their_points) @kani(gdi_region_remove)
+    /// - 変える: self
+    pub fn remove(&mut self, area: Area) {
+        self.0 = self.0.iter().flat_map(|part| part.subtract(area)).collect();
+    }
+
     /// `area` との重なり。
     ///
     /// # 契約

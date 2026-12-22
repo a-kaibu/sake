@@ -12,7 +12,6 @@ cases! {
         OutOfHeap = "プロセスのヒープに確保できない大きさ",
         SharedWithOtherProcess = "自分と 0 の他のプロセスの SHAllocShared・SHLockShared・SHFreeShared",
         UnknownShared = "SHAllocShared のハンドルでない値の SHLockShared・SHFreeShared と、SHLockShared の番地でない値の SHUnlockShared",
-        UnmeasuredFirstAnsiPathCall = "プロセスで初めての A のパスの関数が PathRemoveFileSpecA でない (W の後も含む) 空でない文字列の呼び出し",
         UnmeasuredNullPath = "NULL の文字列のパスの関数 (と NULL の拡張子の PathRenameExtension)",
         UnmappableText = "1252 に無い文字か、32 ビットに収まらない長さの答えの A の URL の関数",
         UnmeasuredWeights = "結合する字か二つ以上の重みに広がる字、測っていない字の後の長音と繰り返しの印で答えの決まる StrStrI と StrRStrI",

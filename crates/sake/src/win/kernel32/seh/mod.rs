@@ -15,7 +15,7 @@
 //! 番号・フラグ・引数・CONTEXT の欄は Windows 実機の値 (guest/seh*.golden)。
 
 mod bottom;
-mod context;
+pub(super) mod context;
 mod dispatch;
 pub(in crate::win) mod print;
 #[cfg(kani)]

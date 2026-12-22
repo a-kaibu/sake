@@ -1,4 +1,4 @@
-//! セマフォ (kernel32 の `CreateSemaphoreA`・`OpenSemaphoreA`・`ReleaseSemaphore` と、セマフォの `WaitForSingleObject`)。名前は
+//! セマフォ (kernel32 の `CreateSemaphoreA`・`CreateSemaphoreW`・`OpenSemaphoreA`・`ReleaseSemaphore` と、セマフォの `WaitForSingleObject`)。名前は
 //! イベント・mutex と同じ名前空間 ([`crate::win::kernel32::objects`]) にある。
 //!
 //! 残りの数を kome の合図 (待ちが成立するたびに 1 減る、上限は最大の数) の数にする。SDL 1.2 の
@@ -17,33 +17,76 @@ use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::event::{another_signal_handle, named_signal_handle};
+use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::objects::{self, Shared};
 
 /// セマフォの関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Kernel32, "CreateSemaphoreA", create_semaphore_a),
+    api!(Kernel32, "CreateSemaphoreW", create_semaphore_w),
     api!(Kernel32, "OpenSemaphoreA", open_semaphore_a),
     api!(Kernel32, "ReleaseSemaphore", release_semaphore),
 ];
 
 /// # 契約
-/// - 拒む: セキュリティ属性の指定か `read_name` の拒む名前なら `End`。ハンドルが尽きれば `Limit`
-/// - 後: 最大の数が正で、始めの数が 0 から最大の数までなら: 同じ名前のセマフォがあればそのセマフォの新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (数は見ない)、同じ名前のイベントか mutex があれば ERROR_INVALID_HANDLE で NULL、無ければその数のセマフォのハンドルを返す (最後のエラーは 0、NULL と空の名前は名前の無いセマフォ) @test(sake::guests semname::the_default_host_matches_windows) @test(sake::guests semaphore::the_default_host_matches_windows)。数の誤りは ERROR_INVALID_PARAMETER で NULL。合図を作れなければ ERROR_NO_SYSTEM_RESOURCES で NULL
+/// - 拒む: [`create_semaphore`] の拒むもの
+/// - 後: [`create_semaphore`] の答え @test(sake::guests semname::the_default_host_matches_windows) @test(sake::guests semaphore::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 合図を作った後でハンドルが尽きれば合図を放してから止まる
+/// - 失敗: 変えうる ctx — [`create_semaphore`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maximum, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "CreateSemaphoreA";
+    create_semaphore(ctx, "CreateSemaphoreA", security, (initial, maximum), (name, Chars::Ansi))
+}
+
+/// # 契約
+/// - 拒む: [`create_semaphore`] の拒むもの
+/// - 後: CreateSemaphoreA と同じ (名前は UTF-16) @test(sake::guests syncw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`create_semaphore`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn create_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maximum, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    create_semaphore(ctx, "CreateSemaphoreW", security, (initial, maximum), (name, Chars::Wide))
+}
+
+/// 始めの数と最大の数の指定 `initial`・`maximum` のセマフォの数 (始め、最大)。
+///
+/// # 契約
+/// - 拒む: 最大の数が正でないか、始めの数が 0 から最大の数までに無ければ None (どちらも符号つき)
+/// - 後: 指定の数をそのまま @kani(semaphore_counts)
+///
+/// 篩型で絞らない: 数はゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(u32, u32) -> Option<(u32, u32)>)]
+const fn counts(initial: u32, maximum: u32) -> Option<(u32, u32)> {
+    let (first, most) = (initial.cast_signed(), maximum.cast_signed());
+    if most <= 0 || first < 0 || first > most { None } else { Some((initial, maximum)) }
+}
+
+/// 名前 `name` (`chars` の文字) のセマフォを作るか開く (CreateSemaphoreA・CreateSemaphoreW)。
+///
+/// # 契約
+/// - 拒む: セキュリティ属性の指定か、`read_name`・`read_name_wide` の拒む名前なら `End`。ハンドルが尽きれば `Limit`
+/// - 後: 最大の数が正で、始めの数が 0 から最大の数までなら: 同じ名前のセマフォがあればそのセマフォの新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (数は見ない)、同じ名前のイベントか mutex があれば ERROR_INVALID_HANDLE で NULL、無ければその数のセマフォのハンドルを返す (最後のエラーは 0、NULL と空の名前は名前の無いセマフォ) @test(sake::guests semname::the_default_host_matches_windows) @test(sake::guests semaphore::the_default_host_matches_windows) @test(sake::guests syncw::the_default_host_matches_windows)。数の誤りは ERROR_INVALID_PARAMETER で NULL。合図を作れなければ ERROR_NO_SYSTEM_RESOURCES で NULL
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 合図を作った後でハンドルが尽きれば合図を放してから止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, (u32, u32), (u32, Chars)) -> Result<Reply, End>)]
+fn create_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32, (initial, maximum): (u32, u32), (name, chars): (u32, Chars)) -> Result<Reply, End> {
     if security != 0 {
-        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
+        return Err(unsupported(api, Kernel32Case::SecurityAttributesGiven));
     }
-    let (initial, maximum) = (initial.cast_signed(), maximum.cast_signed());
-    if maximum <= 0 || initial < 0 || initial > maximum {
+    let Some((initial, maximum)) = counts(initial, maximum) else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    };
+    let name = match chars {
+        Chars::Ansi => objects::read_name(ctx, api, name)?,
+        Chars::Wide => objects::read_name_wide(ctx, api, name)?,
     }
-    let name = objects::read_name(ctx, API, name)?.given();
+    .given(api)?;
     match name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
         Some(Shared::Semaphore(object)) => {
             let Some(handle) = another_signal_handle(ctx, object, Object::Semaphore, Shared::Semaphore)? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0) };
@@ -53,7 +96,7 @@ fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maxim
         Some(Shared::Event(_) | Shared::Mutex(_) | Shared::Section(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
         None => {}
     }
-    let spec = SignalSpec::new(SignalMode::Consume, u64::from(maximum.cast_unsigned())).starting_at(u64::from(initial.cast_unsigned()));
+    let spec = SignalSpec::new(SignalMode::Consume, u64::from(maximum)).starting_at(u64::from(initial));
     named_signal_handle(ctx, spec, Object::Semaphore, Shared::Semaphore, name)
 }
 
@@ -102,3 +145,6 @@ fn release_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, count, previous):
     }
     Ok(Reply::Return(TRUE))
 }
+
+#[cfg(kani)]
+mod proofs;

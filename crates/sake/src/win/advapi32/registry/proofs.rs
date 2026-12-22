@@ -3,6 +3,7 @@
 
 use super::answers::{Delivery, Listing, View, delivery, empty_name_handle, value_listing, view_of};
 use super::names::{Spelling, segment};
+use super::rights::KeyRights;
 
 /// 空の名前は予め決まったキーだけがそのハンドルを返し、値の無いキーの列挙は 終わり。
 #[kani::proof]
@@ -53,4 +54,17 @@ fn registry_name_segments() {
     let empty: bool = kani::any();
     let spelling = if open { Spelling::Open } else { Spelling::Strict };
     assert_eq!(segment(spelling, empty), if !empty { Some(true) } else if open { Some(false) } else { None });
+}
+
+/// 個別の権利はその使い方だけを許し、総称と最大の権利は含む使い方を全て許す。他のビットは何も許さない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn registry_key_rights() {
+    let access: u32 = kani::any();
+    let rights = KeyRights::of(access);
+    let bit = |at: u32| access >> at & 1 == 1;
+    let every = bit(28) || bit(25);
+    assert_eq!(rights.query(), bit(0) || bit(31) || every);
+    assert_eq!(rights.set(), bit(1) || bit(30) || every);
+    assert_eq!(rights.enumerate(), bit(3) || bit(31) || every);
 }

@@ -27,7 +27,7 @@ use super::api::{RETRIES, read_words, write_word};
 
 /// 実装している関数。
 pub static APIS: [Api; 1] = [
-    api!(Winmm, "mciSendCommandA", mci_send_command_a),
+    api!(Winmm, "mciSendCommandA", mci_send_command_a, loads Unmeasured),
 ];
 
 const API: &str = "mciSendCommandA";
