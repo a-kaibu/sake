@@ -70,7 +70,7 @@ static BOOL matched(int size, int weight, DWORD picture) {
     HGDIOBJ old = SelectObject(paper.dc, gothic);
     BOOL found = FALSE;
     int shift;
-    for (shift = -8; shift <= 8 && !found; shift++) {
+    for (shift = 0; shift <= 8 && !found; shift++) {
         if (drawn(10 + shift) == picture) {
             field("size", (DWORD)size);
             field("shift", (DWORD)shift);
@@ -82,22 +82,23 @@ static BOOL matched(int size, int weight, DWORD picture) {
     return found;
 }
 
-/* 高さ -size・太さ weight の MS Shell Dlg 2 の寸法と、英字の幅、MENU の幅と高さ、太さ 400 なら同じ画素の MS UI Gothic。 */
-static void row(int size, int weight) {
+/* 高さ height (lfHeight)・太さ weight の MS Shell Dlg 2 の寸法と、英字の幅、MENU の幅と高さ、太さ 400 なら同じ画素の MS UI Gothic。 */
+static void row(int height, int weight) {
     static const char LETTERS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-    HGDIOBJ font = CreateFontA(-size, 0, 0, 0, weight, 0, 0, 0, 0x80, 0, 0, 0, 0, "MS Shell Dlg 2");
+    HGDIOBJ font = CreateFontA(height, 0, 0, 0, weight, 0, 0, 0, 0x80, 0, 0, 0, 0, "MS Shell Dlg 2");
     HGDIOBJ old = SelectObject(paper.dc, font);
     TEXTMETRICA metrics;
     LONG letters[2] = {0, 0};
     LONG menu[2] = {0, 0};
     DWORD picture;
+    int size;
     int other;
     GetTextMetricsA(paper.dc, &metrics);
     GetTextExtentPoint32A(paper.dc, LETTERS, sizeof LETTERS - 1, letters);
     GetTextExtentPoint32A(paper.dc, MENU, sizeof MENU - 1, menu);
     picture = weight == 400 ? drawn(10) : 0;
     put("row");
-    field("asked", (DWORD)size);
+    field("asked", (DWORD)height);
     field("weight", (DWORD)metrics.weight);
     field("height", (DWORD)metrics.height);
     field("ascent", (DWORD)metrics.ascent);
@@ -115,25 +116,9 @@ static void row(int size, int weight) {
     widths("kana", 0xA1, 0xDF);
     SelectObject(paper.dc, old);
     DeleteObject(font);
+    size = metrics.height - metrics.internal;
     for (other = size; weight == 400 && other <= size + 4 && !matched(other, weight, picture); other++) {
     }
-    put("\r\n");
-}
-
-/* 行の高さ height (正の値) を頼んだ MS Shell Dlg 2 の行の寸法。 */
-static void cell(int height) {
-    HGDIOBJ font = CreateFontA(height, 0, 0, 0, 400, 0, 0, 0, 0x80, 0, 0, 0, 0, "MS Shell Dlg 2");
-    HGDIOBJ old = SelectObject(paper.dc, font);
-    TEXTMETRICA metrics;
-    GetTextMetricsA(paper.dc, &metrics);
-    SelectObject(paper.dc, old);
-    DeleteObject(font);
-    put("cell");
-    field("asked", (DWORD)height);
-    field("height", (DWORD)metrics.height);
-    field("ascent", (DWORD)metrics.ascent);
-    field("internal", (DWORD)metrics.internal);
-    field("ave", (DWORD)metrics.ave);
     put("\r\n");
 }
 
@@ -164,18 +149,17 @@ void entry(void) {
     int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("shelldlg: start\r\n");
-    paper = canvas(400, 80, 32);
+    paper = canvas(170, 60, 32);
     if (paper.bits == NULL) {
         ExitProcess(1);
     }
     SetTextColor(paper.dc, RGB(255, 255, 255));
     SetBkMode(paper.dc, TRANSPARENT);
-    for (i = 8; i <= 32; i++) {
-        row(i, 400);
-        row(i, 700);
-    }
-    for (i = 10; i <= 39; i++) {
-        cell(i);
+    for (i = -32; i <= 39; i++) {
+        if (i <= -8 || i >= 10) {
+            row(i, 400);
+            row(i, 700);
+        }
     }
     for (i = 0; i < (int)(sizeof DIALOGS / sizeof DIALOGS[0]); i++) {
         DialogBoxParamA(GetModuleHandleA(NULL), DIALOGS[i], NULL, proc, (LPARAM)DIALOGS[i]);
