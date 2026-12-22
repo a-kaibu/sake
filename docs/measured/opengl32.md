@@ -24,3 +24,7 @@
 - opengl32 が載っていないとき、gdi32 は呼び出しの間だけ opengl32 を読み込む。成功しても最後のエラーは ERROR_INVALID_PARAMETER で、
   選んだ形式は残らない
 - wglMakeCurrent の失敗は、消した DC のときを除いて今の文脈を外す。wglShareLists に同じ文脈を二つ渡すと Windows が落ちる
+
+## 公開する名前 (guest/exportsgl.golden)
+
+- opengl32 は 368 個 (OpenGL 1.1 の 336 個と、wgl・Glmf・glDebugEntry)、glu32 は 52 個。gluErrorStringWIN は無い (glu.h だけにある)

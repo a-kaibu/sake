@@ -368,7 +368,7 @@ opengl32.dll functions=0x00000170 names=0x00000170
  wglUseFontBitmapsW
  wglUseFontOutlinesA
  wglUseFontOutlinesW
-glu32.dll functions=0x00000035 names=0x00000035
+glu32.dll functions=0x00000034 names=0x00000034
  gluBeginCurve
  gluBeginPolygon
  gluBeginSurface
@@ -385,7 +385,6 @@ glu32.dll functions=0x00000035 names=0x00000035
  gluEndSurface
  gluEndTrim
  gluErrorString
- gluErrorStringWIN
  gluErrorUnicodeStringEXT
  gluGetNurbsProperty
  gluGetString
