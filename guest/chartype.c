@@ -18,10 +18,10 @@
 
 typedef unsigned short WCHAR;
 
-IMPORT BOOL WINAPI IsCharAlphaA(char c);
-IMPORT BOOL WINAPI IsCharAlphaNumericA(char c);
-IMPORT BOOL WINAPI IsCharUpperA(char c);
-IMPORT BOOL WINAPI IsCharLowerA(char c);
+IMPORT BOOL WINAPI IsCharAlphaA(DWORD c);
+IMPORT BOOL WINAPI IsCharAlphaNumericA(DWORD c);
+IMPORT BOOL WINAPI IsCharUpperA(DWORD c);
+IMPORT BOOL WINAPI IsCharLowerA(DWORD c);
 IMPORT BOOL WINAPI IsCharAlphaW(DWORD c);
 IMPORT WCHAR *WINAPI CharNextW(const WCHAR *text);
 IMPORT WCHAR *WINAPI CharPrevW(const WCHAR *start, const WCHAR *current);
@@ -332,10 +332,10 @@ void entry(void) {
     static const WCHAR empty[] = {0, 'a', 0};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("chartype: start\r\n");
-    bytes("alpha", (BYTE_KIND)IsCharAlphaA);
-    bytes("alnum", (BYTE_KIND)IsCharAlphaNumericA);
-    bytes("upper", (BYTE_KIND)IsCharUpperA);
-    bytes("lower", (BYTE_KIND)IsCharLowerA);
+    bytes("alpha", IsCharAlphaA);
+    bytes("alnum", IsCharAlphaNumericA);
+    bytes("upper", IsCharUpperA);
+    bytes("lower", IsCharLowerA);
     wide_alpha();
     moves("bare", 0, 0);
     moves("a", 'a', 1);

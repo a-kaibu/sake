@@ -107,7 +107,7 @@ pub fn each<T: Sync>(items: &[T], work: impl Fn(&T) -> Result<(), String> + Sync
 }
 
 /// `dir/<名前>.c` を i686 のオブジェクト `out/<名前>.obj` にする。C のランタイムを使わない
-/// (自前の入口、組み込み関数を呼ばない、スタックの検査を入れない)。
+/// (自前の入口、組み込み関数を呼ばない、スタックの検査を入れない)。関数の型を合わない型へ変えると、clang の版によらず断る。
 ///
 /// # Errors
 ///
@@ -130,6 +130,7 @@ pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
             "-mno-stack-arg-probe",
             "-Wall",
             "-Wextra",
+            "-Wcast-function-type-strict",
             "-Werror",
             "-c",
         ])

@@ -386,6 +386,7 @@ pub const RULES: &[Rule] = &[
     typed::RULE,
     codepage::RULE,
     crate::guest_text::RULE,
+    crate::guest_casts::RULE,
     crate::guest_window_values::RULE,
     names::RULE,
     crate::geom_types::RULE,

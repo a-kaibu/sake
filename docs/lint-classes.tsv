@@ -51,6 +51,7 @@ gdiplus-real	番人	GDI+ の数の型 Real。規則は real.rs の外で f32・f
 geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の型を作ることを止める
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
+guest-casts	番人	ゲストの C の関数の型。clang の旗 -Wcast-function-type-strict が合わない型への変換を断り、規則は旗を外す変更を止める
 guest-seh	意味	
 guest-shared-answers	意味	
 guest-stack-depth	意味	
