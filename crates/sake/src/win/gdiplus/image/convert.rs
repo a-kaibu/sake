@@ -10,7 +10,7 @@ use crate::win::gdiplus::image::format::PixelFormat;
 use crate::win::gdiplus::image::palette::Palette;
 
 /// 不透明度を掛けない色: 青・緑・赤・不透明度。ARGB の番号の小さい端のバイトの並び。
-pub(super) type Color = [u8; 4];
+pub(in crate::win::gdiplus) type Color = [u8; 4];
 
 /// 16 ビットの色と不透明度の最大 (1.0)。
 const FULL: i16 = 8192;
@@ -80,7 +80,7 @@ const fn byte_at(value: u64, shift: u32) -> u8 {
 ///
 /// 篩型で絞らない: ビットを分けるだけ
 #[flux_rs::spec(fn(u64) -> [u16; 4])]
-const fn words(value: u64) -> [u16; 4] {
+pub(in crate::win::gdiplus) const fn words(value: u64) -> [u16; 4] {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
     [u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]), u16::from_le_bytes([e, f]), u16::from_le_bytes([g, h])]
 }
@@ -92,7 +92,7 @@ const fn words(value: u64) -> [u16; 4] {
 ///
 /// 篩型で絞らない: ビットを並べるだけ
 #[flux_rs::spec(fn([u16; 4]) -> u64)]
-const fn joined([blue, green, red, alpha]: [u16; 4]) -> u64 {
+pub(in crate::win::gdiplus) const fn joined([blue, green, red, alpha]: [u16; 4]) -> u64 {
     let ([a, b], [c, d], [e, f], [g, h]) = (blue.to_le_bytes(), green.to_le_bytes(), red.to_le_bytes(), alpha.to_le_bytes());
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
 }
@@ -128,7 +128,7 @@ const fn from_six(value: u8) -> u8 {
 ///
 /// 篩型で絞らない: 掛けて割るだけ
 #[flux_rs::spec(fn(u8, u8) -> u8)]
-pub(super) fn premultiplied(value: u8, alpha: u8) -> u8 {
+pub(in crate::win::gdiplus) fn premultiplied(value: u8, alpha: u8) -> u8 {
     low_byte(u32::from(value).wrapping_mul(u32::from(alpha)).wrapping_add(127) / 255)
 }
 
@@ -153,7 +153,7 @@ fn unmultiplied(value: u8, alpha: u8) -> u8 {
 ///
 /// 篩型で絞らない: 表を引くだけ
 #[flux_rs::spec(fn(u8) -> u16)]
-fn widened(value: u8) -> u16 {
+pub(in crate::win::gdiplus) fn widened(value: u8) -> u16 {
     WIDE.get(usize::from(value)).map_or(0, |wide| *wide)
 }
 
@@ -175,7 +175,7 @@ fn level(word: u16) -> u16 {
 ///
 /// 篩型で絞らない: 表を引くだけ
 #[flux_rs::spec(fn(u16) -> u8)]
-fn narrowed(word: u16) -> u8 {
+pub(in crate::win::gdiplus) fn narrowed(word: u16) -> u8 {
     let level = level(word);
     let mut value = 0u8;
     for bit in [128u8, 64, 32, 16, 8, 4, 2, 1] {
@@ -193,7 +193,7 @@ fn narrowed(word: u16) -> u8 {
 ///
 /// 篩型で絞らない: 掛けて割るだけ
 #[flux_rs::spec(fn(u8) -> u16)]
-fn widened_alpha(alpha: u8) -> u16 {
+pub(in crate::win::gdiplus) fn widened_alpha(alpha: u8) -> u16 {
     low_half(u32::from(alpha).wrapping_mul(8192) / 255)
 }
 
@@ -204,7 +204,7 @@ fn widened_alpha(alpha: u8) -> u16 {
 ///
 /// 篩型で絞らない: 掛けて割るだけ
 #[flux_rs::spec(fn(u16) -> u8)]
-fn narrowed_alpha(word: u16) -> u8 {
+pub(in crate::win::gdiplus) fn narrowed_alpha(word: u16) -> u8 {
     low_byte(u32::from(level(word)).wrapping_mul(255) / 8192)
 }
 
@@ -361,7 +361,7 @@ pub(super) fn value_of<F: FnOnce(Color) -> Option<u8>>(format: PixelFormat, colo
 /// 画素を写す向き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Way {
+pub(in crate::win::gdiplus) enum Way {
     /// 絵から読む。
     Read,
     /// 絵へ書く。
@@ -376,7 +376,7 @@ pub(super) enum Way {
 ///
 /// 篩型で絞らない: 画素の値はどの値でも
 #[flux_rs::spec(fn<F>(Way, (PixelFormat, &Palette), PixelFormat, u64, F) -> Option<u64>)]
-pub(super) fn turned<F: FnOnce(Color) -> Option<u8>>(way: Way, (from, palette): (PixelFormat, &Palette), to: PixelFormat, value: u64, nearest: F) -> Option<u64> {
+pub(in crate::win::gdiplus) fn turned<F: FnOnce(Color) -> Option<u8>>(way: Way, (from, palette): (PixelFormat, &Palette), to: PixelFormat, value: u64, nearest: F) -> Option<u64> {
     let kept = !from.indexed() && !matches!(from, PixelFormat::Rgb32 | PixelFormat::Undefined | PixelFormat::Gray16 | PixelFormat::Cmyk32);
     if from == to && (way == Way::Read || kept) {
         return Some(value);

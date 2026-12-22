@@ -21,7 +21,7 @@ fn libraries_shared(repo: &Repo, report: &mut Report) {
         report.add(MODULES, 1, format!("互換層の表が実行ファイルの横の DLL を `{SHARED}` で受け取らない (中身を写して二重に持つ)"));
     }
     for (index, line) in modules.lines().enumerate() {
-        if line.contains("library.bytes.to_vec()") || line.contains("Cow<") {
+        if line.contains("library.bytes.to_vec()") || (line.contains("Cow<") && line.contains("[u8]")) {
             report.add(MODULES, index.saturating_add(1), "DLL の中身を写す (to_vec・Cow の Owned)。Rc で分け持つ");
         }
     }

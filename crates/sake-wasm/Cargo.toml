@@ -12,7 +12,9 @@ description = "baseline コンパイラ: sake-cpu の命令の意味定義から
 flux-rs.workspace = true
 sake-guestmem.workspace = true
 sake-cpu.workspace = true
+sake-isa.workspace = true
 sake-ssa.workspace = true
+sake-x64.workspace = true
 sake-meter.workspace = true
 wasm-encoder.workspace = true
 

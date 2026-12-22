@@ -4,6 +4,8 @@
 //! [`crate::load`] が行う。壊れたファイル ([`PeError::Malformed`]・[`PeError::Truncated`]) と、
 //! 正しいがこのローダの対応範囲に無いファイル ([`PeError::Unsupported`]) を区別する。
 
+use std::rc::Rc;
+
 use kome::{Access, Prot};
 
 use crate::guest::{GRANULE, PAGE, align_up, host_len};
@@ -121,8 +123,8 @@ pub enum Symbol {
 /// 一つの import。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Import {
-    /// モジュールの名前 (ファイルに書かれたまま)。
-    pub module: String,
+    /// モジュールの名前 (ファイルに書かれたまま)。同じモジュールの import が一つの文字列を共有する。
+    pub module: Rc<str>,
     /// 相手。
     pub symbol: Symbol,
     /// 解決したアドレスを書く場所 (イメージの先頭からの位置)。
@@ -362,7 +364,7 @@ fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
 #[flux_rs::spec(fn(&[u8]) -> Result<Image, PeError>)]
 pub fn parse(file: &[u8]) -> Result<Image, PeError> {
-    parse_image(file, false, &[])
+    parse_image(file, false)
 }
 
 /// DLL を解析する。
@@ -375,20 +377,7 @@ pub fn parse(file: &[u8]) -> Result<Image, PeError> {
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
 #[flux_rs::spec(fn(&[u8]) -> Result<Image, PeError>)]
 pub fn parse_dll(file: &[u8]) -> Result<Image, PeError> {
-    parse_image(file, true, &[])
-}
-
-/// DLL の export 名が組み込みの静的な名前と一致すれば、その名前を共有する。
-///
-/// # 契約
-/// - 拒む: `parse_dll` と同じ
-/// - 後: `parse_dll` と同じ内容。検証済みの export 名と一致する静的な名前を共有する
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
-#[flux_rs::spec(fn(&[u8], &[&str]) -> Result<Image, PeError>)]
-pub(crate) fn parse_dll_with_export_names(file: &[u8], static_names: &'static [&'static str]) -> Result<Image, PeError> {
-    parse_image(file, true, static_names)
+    parse_image(file, true)
 }
 
 /// PE のファイルを解析する。`dll` は DLL を求めるか。
@@ -399,8 +388,8 @@ pub(crate) fn parse_dll_with_export_names(file: &[u8], static_names: &'static [&
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
-#[flux_rs::spec(fn(&[u8], bool, &[&str]) -> Result<Image, PeError>)]
-fn parse_image(file: &[u8], dll: bool, static_names: &'static [&'static str]) -> Result<Image, PeError> {
+#[flux_rs::spec(fn(&[u8], bool) -> Result<Image, PeError>)]
+fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
     if file.get(..2) != Some(b"MZ") {
         return Err(if file.len() < 2 { PeError::Truncated(Part::DosHeader) } else { PeError::Malformed(Defect::DosMagic) });
     }
@@ -492,7 +481,7 @@ fn parse_image(file: &[u8], dll: bool, static_names: &'static [&'static str]) ->
         None => Vec::new(),
     };
     let exports = match directory(DIR_EXPORT) {
-        Some((rva, len)) => exports::exports(&contents, rva, len, static_names)?,
+        Some((rva, len)) => exports::exports(&contents, rva, len)?,
         None => Exports::default(),
     };
     let resources = directory(DIR_RESOURCE).map(|(rva, len)| resources::resources(&contents, rva, len)).transpose()?;
@@ -564,7 +553,8 @@ fn relocations(contents: &[u8], rva: u32, len: u32) -> Result<Vec<u32>, PeError>
     if host_len(end) > contents.len() {
         return Err(PeError::Malformed(Defect::Directory));
     }
-    let mut places = Vec::new();
+    // 項目は 2 バイトなので、場所の数は表の長さの半分を超えない (表はイメージの中に収まる)。
+    let mut places = Vec::with_capacity(host_len(len / 2));
     let mut at = rva;
     // 8 バイトに満たない残りは、表の終わりの詰め物である。
     while end.saturating_sub(at) >= 8 {
@@ -615,7 +605,7 @@ fn imports(contents: &[u8], rva: u32) -> Result<Vec<Import>, PeError> {
         if name == 0 || first == 0 {
             return Err(bad);
         }
-        let module = name_at(contents, name)?;
+        let module: Rc<str> = Rc::from(name_str_at(contents, name)?);
         // 名前の表が無ければ、アドレスの表が名前を兼ねる。
         let lookup = if lookup == 0 { first } else { lookup };
         let mut index = 0u32;
@@ -636,7 +626,7 @@ fn imports(contents: &[u8], rva: u32) -> Result<Vec<Import>, PeError> {
             if found.len() >= MAX_IMPORTS {
                 return Err(bad);
             }
-            found.push(Import { module: module.clone(), symbol, slot });
+            found.push(Import { module: Rc::clone(&module), symbol, slot });
             index = index.checked_add(1).ok_or(bad)?;
         }
         descriptor = descriptor.checked_add(20).ok_or(bad)?;
