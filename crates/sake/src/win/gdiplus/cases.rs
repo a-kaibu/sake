@@ -40,6 +40,17 @@ cases! {
         UnmeasuredLogFontDc = "DC でない GDI の物を DC にした、LOGFONT からのフォント",
         UnmeasuredLogFont = "測っていない名前・文字集合・太さ・高さの LOGFONT からのフォント",
         UnmeasuredFaceName = "LOGFONT の名前の欄に収まらないか、既定のコードページに無い字のある書体の名前",
+        UnloadedFace = "中身を読み込んでいない機械の書体での文章の大きさ",
+        UnmeasuredLetter = "行に割り付けて測っていない字 (制御の字・組み合わせる字・右から左の字・サロゲートなど) のある文章",
+        AbsentGlyph = "書体に無い字のある文章 (Windows は他の書体で描く)",
+        ReshapingFace = "字の並びで形か幅の替わる書体の、行に割り付ける文章",
+        TurnedText = "右から左か、縦に書く文章",
+        SubstitutedDigits = "数字を言語の数字に置き換える文章",
+        MarkedLine = "折り返すか削る行の、タブかアクセス キーの印",
+        TrailingTrim = "終わりの空白も測る並べ方での、入りきらない行の削り方",
+        NarrowTrim = "一字も入らない幅での、点を置く削り方",
+        PathTrim = "道の削り方 (StringTrimmingEllipsisPath) での、二行目から後ろの行か、U+000D のある行の削り方",
+        OversizedText = "32 ビットの整数に入らない大きさの文章",
         NotAnArrow = "矢じりでない線の端への、矢じりの関数 (Windows は別の物の欄を読み書きする)",
     }
 }

@@ -15,6 +15,12 @@
 - 途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND (3)、在る名前は ERROR_ALREADY_EXISTS (183)。
 - 根 (`C:`・`C:\`) を作る答えは環境で分かれる: 利用者の実機 808 (日本語版、昇格無し) は ERROR_ALREADY_EXISTS (183)、CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED (5)。sake はゲームを動かす 808 に合わせ、golden には載せない。
 
+## CreateEventW (guest/eventw.golden、CI の Windows、2026-12-22、体験版 9e38)
+
+- 名前が UTF-16 なことの他は CreateEventA と同じ。A 版と W 版の同じ名前は同じイベントで、後から作るときの手動か自動と初めの状態は見ない。
+- 新しいイベントは最後のエラーを 0 にする。同じ名前があれば ERROR_ALREADY_EXISTS (183)、mutex の名前なら NULL と ERROR_INVALID_HANDLE (6)。空の名前は名前の無いイベントになる。
+- 手動と初めの状態の引数は 0 でなければ真 (2 でも)。
+
 ## CreateFileA の FILE_FLAG_WRITE_THROUGH (writethru.golden、808 実機、2026-12-22、体験版 4025)
 
 - 旗の無い開き方と、作成・書き込み・書き直し・切り詰めの答えも残る中身も同じ (FILE_ATTRIBUTE_NORMAL と共でも旗だけでも)。

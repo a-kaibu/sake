@@ -181,7 +181,9 @@ impl<E, M> Translator<E, M> {
     /// - 後: 空の記録を持ち、以後の実行で参照実行器が実行した命令の番地と、命令を実行したブロックの先頭・段・バイト数を記録し、ブロックをつながない統括 @test(every_instruction_runs_in_the_stage_it_is_forced_to)
     #[must_use]
     pub fn with_coverage(self) -> Translator<E, M> {
-        Translator { coverage: Some(Coverage::default()), ..self }
+        // 走ったアドレスをブロックごとに数えるので、まとめない。
+        let profile = TargetProfile { regions: crate::region::Regions::Single, ..self.profile };
+        Translator { coverage: Some(Coverage::default()), profile, heads: None, ..self }
     }
 
     /// どの命令をどの段が実行したかの記録 ([`Translator::with_coverage`] でなければ `None`)。
@@ -290,8 +292,8 @@ impl<E, M> Translator<E, M> {
         }
         let remembered = self.remembered(eip, shape);
         let built = (self.profile.tiering == Tiering::Direct).then(|| self.build(bus, eip, gate, remembered, meter));
-        let limit = self.profile.block_limit;
-        let (head, empty) = (&self.heads.get_or_insert_with(|| Heads::new(limit)).baseline, self.empty);
+        let profile = self.profile;
+        let (head, empty) = (&self.heads.get_or_insert_with(|| Heads::new(profile)).baseline, self.empty);
         // もうすぐ翻訳する入口を一緒に読み込むのは、いまの精度の形で作ったブロックだけ (80 ビットの形の module にまとめると、
         // f64 の形で速く走る入口まで 80 ビットの形になる)。
         let shared = matches!(built, Some(Ok((_, made))) if made == shape);
@@ -510,6 +512,8 @@ impl<E, M> Translator<E, M> {
                     }
                 }
                 // 周の入口へ戻った: 参照実行器が翻訳と同じ区切りまで (実行量の中で) 実行し直す。
+                // 領域の途中のブロックの入口なら、実行量が残っていないこともある。
+                Code::Short if steps >= budget => {}
                 Code::Short => {
                     if let Some(ran) = interpret_block(cpu, bus, Bounds { why: Fallback::Short, ..bounds }, &mut steps, &mut self.shelf.stats, &mut self.coverage, meter) {
                         break ran;

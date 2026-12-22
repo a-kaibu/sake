@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{chains, copies, guards, lending};
+use super::{carried, chains, copies, guards, lending, opaque};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -213,11 +213,13 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     flattened_copy,
     guarded,
     guarded_fail,
+    carried::rotated,
     guards::braced_variants,
     guards::chained_field,
     guards::field,
     guards::guarded_none,
     guards::guarded_none_fields,
+    guards::guarded_none_literal,
     guards::guarded_none_held,
     guards::guarded_none_tuple,
     guards::guarded_beside_whole_arm,
@@ -233,6 +235,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     map_then_filter_tuple,
     named_length,
     nested_tuples,
+    opaque::inferred,
     optional_array,
     matched_field,
     ranged_filter,
@@ -254,6 +257,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     take_while_last,
     take_while_tuple,
     variant_write,
+    borrowed_opaque,
+    extended_filter,
 ];
 
 /// 自己試験: 他の見えるウィンドウのスレッドを、組の形の閉包の filter と map で一行に集める。
@@ -359,4 +364,14 @@ fn guarded_pair(repo: &mut Repo) {
 /// 自己試験: 出力の行の繰り返しを Result に入れて返す (PR #237 の後の main の flux の失敗)。
 fn fallible_lines(repo: &mut Repo) {
     repo.edit("crates/sake/build/fold.rs", |text| format!("{text}\nfn broken(text: &str){}Iterator<Item = &str>, String> {{\n    Ok(text.lines())\n}}\n", " -> Result<impl "));
+}
+
+/// 自己試験: 外形の行き先を、借りた外形から作って返す。
+fn borrowed_opaque(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/region.rs", |text| text.replacen("#[flux_rs::spec(fn(Outline) -> _)]\nfn known(part: Outline)", &["#[flux_rs::spec(fn(", "&Outline) -> _)]\nfn known(part: &Outline)"].concat(), 1));
+}
+
+/// 自己試験: 終わりで要る値を、閉包の filter の繰り返しで足す。
+fn extended_filter(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/tier/sketch.rs", |text| text.replacen("        if last.after().regs.contains(&eip) {\n            roots.push(eip);\n        }\n", &["        roots.extend(last.after().regs.into_iter()", ".filter(|value| *value == eip));\n"].concat(), 1));
 }
