@@ -1,0 +1,23 @@
+--- guest/filetimes.golden
++++ windows-2025/filetimes
+@@ -21 +21 @@
+-remake.moved created=same written=later
++remake.moved created=later written=later
+@@ -23 +23 @@
+-remake.deleted created=same written=later
++remake.deleted created=later written=later
+@@ -25,3 +25,3 @@
+-remake.upper created=same written=later
+-move.over_deleted created=same written=earlier
+-move.over_deleted.source created=later written=same
++remake.upper created=later written=later
++move.over_deleted created=earlier written=earlier
++move.over_deleted.source created=same written=same
+@@ -34,2 +34,2 @@
+-move.replace created=same written=later
+-move.replace.source created=later written=same
++move.replace created=earlier written=later
++move.replace.source created=same written=same
+@@ -37 +37 @@
+-copy.over_deleted created=same written=earlier
++copy.over_deleted created=later written=earlier

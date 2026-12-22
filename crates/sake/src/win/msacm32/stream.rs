@@ -27,7 +27,7 @@ mod proofs;
 pub static APIS: [Api; 7] = [
     api!(Msacm32, "acmStreamClose", acm_stream_close),
     api!(Msacm32, "acmStreamConvert", acm_stream_convert),
-    api!(Msacm32, "acmStreamOpen", acm_stream_open),
+    api!(Msacm32, "acmStreamOpen", acm_stream_open, loads Unmeasured),
     api!(Msacm32, "acmStreamPrepareHeader", acm_stream_prepare_header),
     api!(Msacm32, "acmStreamReset", acm_stream_reset),
     api!(Msacm32, "acmStreamSize", acm_stream_size),

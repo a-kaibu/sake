@@ -289,6 +289,8 @@ mod gdi {
             let (mut low_x, mut low_y, mut high_x, mut high_y) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
             let intersection = region.intersect(cut);
             let common = region.intersect_region(&other);
+            let mut removed = region.clone();
+            removed.remove(cut);
             let shifted = region.offset(dx, dy);
             let shifted_cut = cut.shift(dx, dy);
             for y in -40i64..60 {
@@ -297,6 +299,7 @@ mod gdi {
                     prop_assert_eq!(region.contains(x, y), inside);
                     prop_assert!(region.areas().iter().filter(|each| each.contains(x, y)).count() <= 1);
                     prop_assert_eq!(intersection.contains(x, y), inside && cut.contains(x, y));
+                    prop_assert_eq!(removed.areas().iter().filter(|each| each.contains(x, y)).count(), usize::from(inside && !cut.contains(x, y)));
                     prop_assert_eq!(common.contains(x, y), inside && cut.contains(x, y));
                     let (tx, ty) = (x.wrapping_add(dx), y.wrapping_add(dy));
                     prop_assert_eq!(shifted_cut.contains(tx, ty), cut.contains(x, y));

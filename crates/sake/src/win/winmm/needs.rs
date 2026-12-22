@@ -9,19 +9,23 @@ use sake_mpeg1::Frame;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::user32::{Hwnd, Message, TickCount};
+use crate::guest::{PageLen, Va};
 use crate::host::HostPath;
 use crate::text::{Wide, Wtf8};
+use crate::win::abi::{self, Guest};
 use crate::run::CodePage;
 use crate::win::api::unsupported;
 use crate::win::cases::WinmmCase;
 use crate::win::kernel32::file::{Started, Unstarted};
-use crate::win::error::WinError;
-use crate::win::kernel32::codepage::{ansi, western_fit, wide};
 use crate::win::kernel32::folders::{Chars, Named, read_name, read_name_units};
+use crate::win::kernel32::fullpath;
 use crate::win::kernel32::path::{self, PathError};
 use crate::win::kernel32::{heap, lookup};
+use crate::win::kernel32::vm::Origin;
+use crate::win::error::WinError;
+use crate::win::kernel32::codepage::{ansi, western_fit, wide};
 use crate::win::user32::screen;
-use crate::win::{GateTarget, Reply};
+use crate::win::{GateTarget, Reply, state};
 
 use super::Winmm;
 
@@ -145,9 +149,9 @@ pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str)
         PathError::Guest(_) => unsupported(api, WinmmCase::BrokenWaveFile),
         PathError::Unsupported(case) => unsupported(api, case),
     };
-    let full = path::full_units(&units, current).map_err(refused)?;
+    let full = fullpath::full_units(&units, current).map_err(|case| unsupported(api, case))?.ok_or(unsupported(api, WinmmCase::BrokenWaveFile))?;
     let resolved = path::resolve_wide(&Wide::new(units), current).map_err(refused)?;
-    let full = Wtf8::from_units(&full.units).as_str().map(str::to_owned).ok_or(unsupported(api, WinmmCase::LoneSurrogateCommand))?;
+    let full = Wtf8::from_units(&full.bytes).as_str().map(str::to_owned).ok_or(unsupported(api, WinmmCase::LoneSurrogateCommand))?;
     Ok((resolved, full))
 }
 
@@ -285,6 +289,54 @@ pub(super) fn close_screen(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, shown: Hw
     let at = ctx.at();
     let (win, env) = ctx.whole();
     screen::close(&mut Ctx::new(win, env, at), target, shown)
+}
+
+/// 音の流れの区画を置く `len` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
+///
+/// # 契約
+/// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
+/// - 後: 確保した領域の先頭で、中身は 0 @test(sake::guests wasapirender::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確保する途中で止まる
+///
+/// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Va, End>)]
+pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Winmm>, len: u32) -> Result<Va, End> {
+    let reserved = PageLen::covering(len).ok_or(state("音の区画の大きさ"))?;
+    let (win, env) = ctx.whole();
+    win.allocate(env, reserved, Origin::SoundBuffer)?.map_err(End::Limit)
+}
+
+/// [`allocate_sound`] で確保した領域を返す。
+///
+/// # 契約
+/// - 前: `base` は [`allocate_sound`] の領域の先頭 @caller
+/// - 拒む: 返せなければ `End`
+/// - 後: 領域が無い @test(sake::guests wasapiclient::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 返す途中で止まる
+pub(super) fn release_sound(ctx: &mut Ctx<'_, '_, Winmm>, base: Va) -> Result<(), End> {
+    let (win, env) = ctx.whole();
+    win.release(env, base)
+}
+
+/// `bytes` を写した新しいブロック (ole32 の CoTaskMemAlloc と同じく、プロセスのヒープから取る)。
+///
+/// # 契約
+/// - 拒む: ヒープから取れなければ `api` の `End`
+/// - 後: CoTaskMemFree で返せるブロックの先頭 @test(sake::guests wasapidev::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, &[u8]) -> Result<u32, End>)]
+pub(super) fn task_block(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, bytes: &[u8]) -> Result<u32, End> {
+    let len = u32::try_from(bytes.len()).map_err(|_| state("ブロックの大きさ"))?;
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    let block = heap::alloc_bytes(&mut Ctx::new(win, env, at), len, false)?.ok_or(unsupported(api, WinmmCase::AudioHeapFull))?;
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), bytes).or_unsupported(api, WinmmCase::UnwritableAudioOut)?;
+    Ok(block)
 }
 
 /// mmio の手続きと kernel32 の関数の、ゲストから呼べる入口。

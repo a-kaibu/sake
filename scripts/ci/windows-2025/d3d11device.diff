@@ -1,0 +1,18 @@
+--- guest/d3d11device.golden
++++ windows-2025/d3d11device
+@@ -221,2 +221,2 @@
+- flag=0x00000002 make.flag hr=0x887a002d device=0x00000000 context=0x00000000 level=0x00000000
+- flag=0x00000004 make.flag hr=0x887a002d device=0x00000000 context=0x00000000 level=0x00000000
++ flag=0x00000002 make.flag hr=0x00000000 device=0x00000001 context=0x00000001 level=0x0000b000 context.release=0x00000000 device.release=0x00000000
++ flag=0x00000004 make.flag hr=0x00000000 device=0x00000001 context=0x00000001 level=0x0000b000 context.release=0x00000000 device.release=0x00000000
+@@ -224 +224 @@
+- flag=0x00000010 make.flag hr=0x887a002d device=0x00000000 context=0x00000000 level=0x00000000
++ flag=0x00000010 make.flag hr=0x00000000 device=0x00000001 context=0x00000001 level=0x0000b000 context.release=0x00000000 device.release=0x00000000
+@@ -226 +226 @@
+- flag=0x00000040 make.flag hr=0x887a002d device=0x00000000 context=0x00000000 level=0x00000000
++ flag=0x00000040 make.flag hr=0x00000000 device=0x00000001 context=0x00000001 level=0x0000b000 context.release=0x00000000 device.release=0x00000000
+@@ -229,2 +229,2 @@
+- flag=0x00000200 make.flag hr=0x887a002d device=0x00000000 context=0x00000000 level=0x00000000
+- flag=0x00000400 make.flag hr=0x887a002d device=0x00000000 context=0x00000000 level=0x00000000
++ flag=0x00000200 make.flag hr=0x00000000 device=0x00000001 context=0x00000001 level=0x0000b000 context.release=0x00000000 device.release=0x00000000
++ flag=0x00000400 make.flag hr=0x00000000 device=0x00000001 context=0x00000001 level=0x0000b000 context.release=0x00000000 device.release=0x00000000

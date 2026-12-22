@@ -188,8 +188,8 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     |repo| repo.edit("crates/sake/src/win/gdi32/mod.rs", |text| text.replacen("        self.objects.remove(&handle)\n", "        self.objects.retain(|_, _| true);\n        self.objects.remove(&handle)\n", 1)),
     // 欄へ代入してから失敗で抜ける (ローカル変数への書き込みを数えないことが、欄への代入を見逃さない)。
     |repo| repo.edit("crates/sake/src/win/handles.rs", |text| text.replacen("        let index = Handles::index(handle)?;\n        // 開いている", "        self.free = Vec::new();\n        let index = Handles::index(handle)?;\n        // 開いている", 1)),
-    // 開いたファイル (`File`) を持つ欄から取り出して書く (`write_all`) のに、「変える」から `外のファイル` を外す。
-    |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("    /// - 変える: self.open, 外のファイル\n    /// - 失敗: 変えうる self.open, 外のファイル", "    /// - 変える: self.open\n    /// - 失敗: 変えうる self.open", 1)),
+    // 開いたファイル (`File`) を持つ欄から取り出して書く (`write_all`) のに、「変える」に `外のファイル` が無い。
+    |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("BTreeMap<FileToken, disk::Disk>", "BTreeMap<FileToken, std::fs::File>", 1).replacen(".write(*offset, data.bytes())?", ".write_all(data.bytes())?", 1)),
     // 開き方 (`OpenOptions`) の `open` で作る・切り詰めるのに、「変える」から `外のファイル` を外す。
     |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("    /// - 変える: self.next_token, self.open, 外のファイル\n    /// - 失敗: 変えうる 外のファイル — 作るか", "    /// - 変える: self.next_token, self.open\n    /// - 失敗: 何も変えない — 作るか", 1)),
     // 範囲の中の trait の実装が自分の契約を書いたなら、それも確かめる (宣言の「変える」の内でも、実装の「変える」から外せば誤り)。

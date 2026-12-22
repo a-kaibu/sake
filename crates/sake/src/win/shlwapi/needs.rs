@@ -5,6 +5,8 @@ use kome::ThreadId;
 
 use crate::end::End;
 use crate::win::ctx::Ctx;
+use crate::win::kernel32::folders::Chars;
+use crate::win::kernel32::look::{Looked, look};
 use crate::win::kernel32::{compare, heap};
 use crate::win::user32::Hwnd;
 
@@ -77,4 +79,20 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Shlwapi>, start: u32) -> bool {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     heap::free_bytes(&mut Ctx::new(win, env, at), start)
+}
+
+/// 名前 `name` の属性 (`wide` なら UTF-16 の名前。kernel32 の GetFileAttributes と同じ見方)。
+///
+/// # 契約
+/// - 拒む: [`look`] の拒むもの
+/// - 後: [`look`] の答え @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域を見る途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, bool) -> Result<Looked, End>)]
+pub(super) fn file_look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, name: u32, wide: bool) -> Result<Looked, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    look(&mut Ctx::new(win, env, at), api, name, if wide { Chars::Wide } else { Chars::Ansi })
 }

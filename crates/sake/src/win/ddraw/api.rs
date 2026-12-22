@@ -30,10 +30,10 @@ use super::surface::screen;
 
 /// 実装している ddraw の関数。
 pub static APIS: [Api; 4] = [
+    api!(Ddraw, "DirectDrawCreate", direct_draw_create, loads Unmeasured),
+    api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper, loads Unmeasured),
+    api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex, loads Unmeasured),
     api!(Ddraw, "DirectDrawEnumerateA", direct_draw_enumerate_a),
-    api!(Ddraw, "DirectDrawCreate", direct_draw_create),
-    api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper),
-    api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex),
 ];
 
 /// 最初の表示の装置の説明 (Windows 実機 guest/ddenuma.golden・ddenuma.ja-golden。日本語は CP932 の「プライマリ ディスプレイ ドライバー」)。

@@ -2,21 +2,14 @@
 //! 幅ごとの組 (node/sake.mjs の makeSide) を、本物の macOS の答えと参照実行器に照らす。
 
 #[cfg(test)]
+mod command;
+#[cfg(test)]
 mod common;
 
 #[cfg(test)]
 mod mac {
-    use std::path::PathBuf;
-    use std::process::Command;
-
-    use super::common::{WESTERN, number, repository, run_args, url, wasm};
-
-    /// 試験の名前のディレクトリ。
-    fn empty(name: &str) -> PathBuf {
-        let dir = repository().join("target/node-test").join(name);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
+    use super::command::{empty, script as script_output};
+    use super::common::{WESTERN, number, run_args};
 
     /// 記録された Mac の実行ファイルの全てを、全てのブロックを訳した V8 と、冷たい所を参照実行器に任せる製品の形の V8 で動かすと、
     /// 本物の macOS と同じ出力と終わり方になる。対応範囲の外だと答えて止まる四つは、どちらでも同じ理由で止まる。
@@ -54,9 +47,7 @@ for (let index = 0; index < Number(count); index++) {
 }
 process.stdout.write(`${translated} ${sake.liveBlocks()} ${sake.linkedSlots()}\n`);
 "#;
-        let output = Command::new("node").args(["--input-type=module", "-e", script]).arg(url(&repository().join("node/sake.mjs"))).arg(wasm()).arg(&dir).arg(files.len().to_string()).output().unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        let text = String::from_utf8(output.stdout).unwrap();
+        let text = script_output(script, &[dir.as_os_str(), files.len().to_string().as_ref()]);
         let mut lines = text.lines();
         let mut outside = Vec::new();
         for ((name, _, expected), line) in files.iter().zip(&mut lines) {
@@ -162,9 +153,7 @@ for (let round = 0; round < 3; round++) {
   process.stdout.write([narrow, wide].map((ran) => `${ran.code} ${ran.report.steps} ${ran.report.translated} ${ran.linkWrites > 0} ${sake.liveBlocks()}`).join(" / ") + "\n");
 }
 "#;
-        let output = Command::new("node").args(["--input-type=module", "-e", script]).arg(url(&repository().join("node/sake.mjs"))).arg(wasm()).arg(&dir).output().unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        let text = String::from_utf8(output.stdout).unwrap();
+        let text = script_output(script, &[dir.as_os_str()]);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 3);
         assert!(lines.iter().all(|line| *line == lines[0]), "{text}");

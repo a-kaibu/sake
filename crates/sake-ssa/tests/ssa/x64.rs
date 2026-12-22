@@ -19,7 +19,7 @@ use sake_x64::inst::sse::{Binary, Sse};
 use sake_x64::inst::Op;
 
 use super::harness::{kind, length};
-use super::wide::{edges, random_blocks_simplify, sweep};
+use super::wide::{edges, number, random_blocks_simplify, sweep};
 
 /// 番地 `start` からの、多くて `limit` 個の命令のブロック。
 fn block(ram: &mut Flat, start: u64, limit: BlockLimit) -> Block {
@@ -166,14 +166,6 @@ fn x64_floats_match_the_reference_at_the_edges() {
 
 /// 計算してよい形で、不正確の印だけが立っていない MXCSR。
 const UNROUNDED: u16 = STEADY & !0x20;
-
-/// 仮数の幅の前後までの整数か、それに小さい 2 の冪の分数を足した値の、十進の文字列。
-fn number(rng: &mut Rng) -> String {
-    let unused = [62, 60, 52, 41, 40, 39, 32, 12, 11, 10, 1][usize::try_from(rng.below(11)).unwrap()];
-    let sign = if rng.chance() { "-" } else { "" };
-    let fraction = ["", "", ".5", ".0625"][usize::try_from(rng.below(4)).unwrap()];
-    format!("{sign}{}{fraction}", rng.next() >> unused)
-}
 
 /// 不正確の印がまだ立っていないと仮定したブロックは、印が立っていない入口で、境界の値と、誤差の有無が下の数ビットで決まる値の計算を、
 /// 参照実行器と同じ値と印で終えるか、命令の前で抜ける。抜けるのは参照実行器が印を立てる計算だけ (誤差を表せないほど小さい積・商・
