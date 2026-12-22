@@ -193,6 +193,15 @@ class Others(Case):
                 self.assertEqual(set(found), names)
                 self.assertEqual({name for name, on in found.items() if on}, wanted)
 
+    def test_a_job_whose_steps_or_scripts_changed_runs(self):
+        steps = "jobs:\n  bench:\n    steps:\n      - run: scripts/ci/apt.sh valgrind\n\n  flux:\n    steps:\n      - run: scripts/ci/flux.sh\n"
+        ci = "on: push\n\n" + steps
+        self.commit({affected.CI: ci, "scripts/ci/apt.sh": "a"})
+        for files, wanted in (({affected.CI: ci.replace("push", "pull")}, set()), ({affected.CI: ci.replace("valgrind", "z3")}, {"bench"}), ({"scripts/ci/apt.sh": "b"}, {"bench"})):
+            with self.subTest(files):
+                change = self.change(files)
+                self.assertEqual({name for name, on in affected.jobs(change, set(), set()).items() if on}, wanted)
+
     def test_the_linter_checks_again_only_what_a_rule_reads(self):
         rules = "crates/sake-lint/src/rules.rs"
         self.commit({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n];\n"})
