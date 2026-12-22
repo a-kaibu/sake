@@ -524,6 +524,16 @@ sake-host-native::native_host native_host::names_are_matched_with_the_measured_u
 sake-host-native::native_host native_host::opening_follows_the_create_rules
 sake-host-native::native_host native_host::relocations_agree_between_the_native_and_fake_hosts
 sake-host-native::native_host native_host::the_virtual_clock_moves_only_with_steps_and_sleeps
+sake-host-native::scenes scenes::a_late_screen_stops_the_run
+sake-host-native::scenes scenes::a_program_plays_to_its_end
+sake-host-native::scenes scenes::a_program_that_is_not_one_is_refused
+sake-host-native::scenes scenes::a_screen_already_shown_counts
+sake-host-native::scenes scenes::a_screen_is_the_same_within_the_limits
+sake-host-native::scenes scenes::a_screen_that_does_not_hold_still_is_not_an_arrival
+sake-host-native::scenes scenes::any_run_ends_with_every_press_released
+sake-host-native::scenes scenes::cells_agree_with_the_recorder
+sake-host-native::scenes scenes::clicks_count_from_the_window_that_arrived
+sake-host-native::scenes scenes::the_native_host_plays_a_program_until_it_ends
 sake-isa tests::a_distance_wraps_with_the_width_of_the_address
 sake-isa tests::a_gate_holds_its_ends
 sake-isa tests::an_address_wraps_at_the_end_of_the_space
@@ -669,6 +679,8 @@ sake-process::space space::a_thread_waits_until_it_is_resumed
 sake-process::space space::an_empty_range_is_refused
 sake-process::space space::pages_round_as_the_quotient_does
 sake-prof fetch::tests::names_become_utf8_from_cp932
+sake-prof shots::tests::a_shot_is_a_top_down_bitmap
+sake-prof shots::tests::the_report_tells_arrivals_the_stand_and_the_end
 sake-prof tests::any_profile_keeps_its_total_in_the_table
 sake-prof tests::diff_shows_what_moved_between_two_profiles
 sake-prof tests::folded_stacks_keep_every_nonzero_row
@@ -2674,6 +2686,8 @@ sake::guests vquery::any_working_host_matches_windows
 sake::guests vquery::the_default_host_matches_windows
 sake::guests vwalk::any_working_host_matches_windows
 sake::guests vwalk::the_default_host_matches_windows
+sake::guests waitaddr::any_working_host_matches_windows
+sake::guests waitaddr::the_default_host_matches_windows
 sake::guests waitcycle::any_working_host_matches_windows
 sake::guests waitcycle::the_default_host_matches_windows
 sake::guests waitmany::any_working_host_matches_windows
