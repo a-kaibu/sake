@@ -102,7 +102,7 @@ impl Windows {
                 // DLL_THREAD_DETACH で呼ぶ。
                 let code = cpu.reg(Reg::Eax);
                 let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
-                if self.core.threads.get(&thread).is_some_and(|entry| entry.id == MAIN_THREAD_ID) {
+                if self.core.threads.get(&thread).is_some_and(|entry| entry.id == main_thread_id(self.core.pid)) {
                     let reply = self.exit_process(env, thread, code)?;
                     return self.reply(env, thread, frame, reply);
                 }
@@ -151,7 +151,7 @@ impl Windows {
         let ret = words.first().copied().ok_or(state("戻り先"))?;
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
         let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
-        self.user32.metrics.saw(spec.first_use);
+        self.user32.local.metrics.saw(spec.first_use);
         let reply = (spec.call.0)(self, env, &call)?;
         self.reply(env, thread, frame, reply)
     }
@@ -236,6 +236,15 @@ impl Windows {
                 let reply = winmm::timer::service(self, env, thread)?;
                 self.reply(env, thread, frame, reply)
             }
+            Pending::Reply => {
+                let value = user32::sent::answered(&mut self.user32, env, thread)?;
+                self.resume(env, thread, frame, value)
+            }
+            Pending::MsgWait => {
+                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
+                let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, outcome)?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::Message { msg, filter } => {
                 if matches!(outcome, WaitOutcome::Interrupted) {
                     return Err(state("中断を受け付けない待機が中断された"));
@@ -299,6 +308,8 @@ impl Windows {
                 Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
             entry.pending = Some((Pending::Whole { io: waited, file, reader, answer: Some(answer) }, frame));
@@ -384,6 +395,8 @@ impl Windows {
                 Whole::Profile => drop(self.kernel32.profile_reads.remove(&io)),
                 Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
                 Whole::Movie => self.winmm.movies.forget_read(io),
+                Whole::VersionInfo => drop(self.version.reads.remove(&io)),
+                Whole::Image => drop(self.kernel32.launches.remove(&io)),
             }
             if answer.is_none() {
                 self.core.files.end(file, 0, false, env.host);
@@ -400,6 +413,7 @@ impl Windows {
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
         let (queue, props) = self.user32.thread_exited(thread);
+        super::user32::sent::thread_exited(&mut self.user32, env, thread, queue.as_ref(), alive)?;
         super::user32::atoms::release_props(&mut self.kernel32.atoms, &props);
         if alive {
             if let Some(queue) = queue {
@@ -469,13 +483,19 @@ impl Windows {
     pub fn process_exited(&mut self, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
         self.quiet_ended(env)?;
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
+        self.close_shared_at_exit()?;
         self.core.handles.clear();
         self.release_host(env);
         self.core.records.clear();
         self.kernel32.allocations.clear();
+        // ファイルのフォントの登録と版の情報の問い合わせの表はシステム全体なので、このプロセスの要求の分だけを外す。
+        for io in self.core.transfers.keys() {
+            self.gdi32.font_reads.remove(io);
+            self.version.reads.remove(io);
+        }
         self.core.transfers.clear();
         self.kernel32.profile_reads.clear();
-        self.gdi32.font_reads.clear();
+        self.kernel32.launches.clear();
         self.kernel32.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }

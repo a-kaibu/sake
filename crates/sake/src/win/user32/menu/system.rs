@@ -23,7 +23,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
-use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME, is_captioned_popup};
+use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
 use crate::win::user32::menu::{Bar, Item, Menu, Target};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -48,18 +48,18 @@ const FORM_WINDOW_BOXES: u32 = FORM_WINDOW_MINIMIZE | WS_MAXIMIZEBOX;
 
 /// システムメニューを Windows 実機で測った様式か。
 ///
-/// 題名の欄のあるポップアップ (guest/delphiapp.golden) と、WS_OVERLAPPEDWINDOW の
+/// 題名の欄のあるポップアップ (隠れたもの guest/delphiapp.golden、WS_VISIBLE で作った見えるもの guest/sysmenuvis.golden) と、WS_OVERLAPPEDWINDOW の
 /// 重なるウィンドウ (guest/sysmenuthick.golden)、題名の欄とシステムメニューの、大きさを変える枠の無い重なるウィンドウ (最小化のボタンか、
 /// 最小化と最大化のボタンはあってもなくても。guest/formsys.golden)。WS_CLIPCHILDREN はあってもなくてもよい。どれも項目は同じ 7 つ。
 ///
 /// # 契約
-/// - 後: [`is_captioned_popup`] か、WS_CLIPCHILDREN の他が WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS か、WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS と WS_MINIMIZEBOX (と WS_MAXIMIZEBOX) なら真 @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
+/// - 後: WS_VISIBLE を除いて [`is_captioned_popup`] か、WS_CLIPCHILDREN の他が WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS か、WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS と WS_MINIMIZEBOX (と WS_MAXIMIZEBOX) なら真 @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[flux_rs::spec(fn(u32) -> bool)]
 #[must_use]
 pub const fn has_measured_system_menu(style: u32) -> bool {
-    is_captioned_popup(style) || matches!(style & !WS_CLIPCHILDREN, OVERLAPPED_WINDOW | FORM_WINDOW | FORM_WINDOW_MINIMIZE | FORM_WINDOW_BOXES)
+    is_captioned_popup(style & !WS_VISIBLE) || matches!(style & !WS_CLIPCHILDREN, OVERLAPPED_WINDOW | FORM_WINDOW | FORM_WINDOW_MINIMIZE | FORM_WINDOW_BOXES)
 }
 
 /// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。
@@ -229,7 +229,7 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
     const API: &str = "SetClassLongA";
     let field = class_field(index).ok_or(unsupported(API, User32Case::OtherClassIndex))?;
     let atom = class_of(ctx, API, hwnd)?;
-    let class = ctx.dll_mut().classes.get_mut(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
+    let class = ctx.dll_mut().local.classes.get_mut(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
     match field {
         ClassField::Icon => {
             if value == 0 {
@@ -260,7 +260,7 @@ fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> R
     const API: &str = "GetClassLongA";
     let field = class_field(index).ok_or(unsupported(API, User32Case::OtherClassIndex))?;
     let atom = class_of(ctx, API, hwnd)?;
-    let class = ctx.dll().classes.get(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
+    let class = ctx.dll().local.classes.get(&atom).ok_or(unsupported(API, User32Case::WindowWithoutClass))?;
     match field {
         ClassField::Icon => Ok(Reply::Return(class.icon)),
         ClassField::Style if measured_style(class.style) => Ok(Reply::Return(class.style)),

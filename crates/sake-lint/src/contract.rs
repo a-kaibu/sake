@@ -172,11 +172,11 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 標準の `Instant` の `elapsed` は読むだけである (書き込みと数えると、「変える」に書いても古いと言えない)。
     |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("仮想なら仮想の時刻 @test(the_virtual_clock_moves_only_with_steps_and_sleeps)\n    fn elapsed(&self)", "仮想なら仮想の時刻 @test(the_virtual_clock_moves_only_with_steps_and_sleeps)\n    /// - 変える: self.time\n    fn elapsed(&self)", 1)),
     // 必ず `return` で抜けない枝の書き込みは、その後の失敗の経路へ続く。
-    |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("        let code = queue.quit?;\n", "        if remove {\n            queue.quit = None;\n        }\n        let code = queue.quit?;\n", 1)),
+    |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("        let code = queue.quit()?;\n", "        if remove {\n            queue.changes = Changes::new();\n        }\n        let code = queue.quit()?;\n", 1)),
     // `iter_mut()` から取り出した要素 (`min_by_key`) のメソッドは、入れ物の欄を書く。
     |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("`remove` なら期限を進める @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)\n    /// - 変える: self.timers\n", "`remove` なら期限を進める @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)\n", 1)),
     // 書いてから、標準の入れ物の `remove` の結果 (無ければ `None`) をそのまま返す。
-    |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("                return queue.posted.remove(at);\n", "                queue.posted.make_contiguous();\n                return queue.posted.remove(at);\n", 1)),
+    |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("                return queue.remove_posted(at);\n", "                queue.posted.make_contiguous();\n                return queue.remove_posted(at);\n", 1)),
     // 書いてから `a.or_else(|| b)` の失敗で抜ける。
     |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("        self.take_posted(thread, filter, remove, now).or_else(", "        self.timers.shrink_to_fit();\n        self.take_posted(thread, filter, remove, now).or_else(", 1)),
     // 書き換えられる参照を返す関数 (`clipper_mut(ctx.dll_mut(), ..)`) を通した代入は、その関数の「変える」の欄 (`ctx`) を書く。

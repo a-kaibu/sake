@@ -147,7 +147,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
 pub(in crate::win::user32) fn reframe(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, reframe: Reframe) -> Result<Reply, End> {
     let at = ctx.at();
     framable(ctx, api, at, hwnd)?;
-    if !ctx.dll().caption_icons_loaded && ctx.dll().window(hwnd).is_some_and(|window| captioned(window.style)) {
+    if !ctx.dll().local.caption_icons_loaded && ctx.dll().window(hwnd).is_some_and(|window| captioned(window.style)) {
         return Err(unsupported(api, User32Case::FirstFrameChangeInProcess));
     }
     frame_changed(ctx, Hwnd(hwnd), reframe, TRUE)

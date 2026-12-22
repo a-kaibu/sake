@@ -19,6 +19,7 @@ use std::collections::VecDeque;
 
 use kome::ThreadId;
 
+use super::sent::Sender;
 use super::retrieve::Retrieve;
 use super::{Hwnd, input};
 use super::control::OwnControl;
@@ -153,6 +154,10 @@ pub enum Check {
     Framed(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
     Equals(u32),
+    /// 別のスレッドから送られたメッセージ: 手続きの戻り値を送り手へ答える ([`super::sent`])。
+    Reply(kome::ThreadId),
+    /// 別のスレッドから SendNotifyMessageA で送られたメッセージ: 手続きの間だけ送られた最中にし、答えは返さない ([`super::sent`])。
+    Notify,
     /// TranslateAcceleratorA のメニューの知らせ (WM_INITMENU・WM_INITMENUPOPUP) の後: ウィンドウのメニューと番号の場所が
     /// 送る前と違えば扱わない ([`super::accel::same_place`]。知らせの中でメニューを変えた後の振る舞いは測っていない)。
     SamePlace {
@@ -416,6 +421,18 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 return Err(unsupported(API, User32Case::NonDefaultAnswer));
             }
         }
+        Check::Reply(sender) => {
+            if !super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Waiting(sender)) {
+                return Err(state("返った手続きの送り手が一番内側の送り手でない"));
+            }
+            let (user, _, env) = ctx.parts();
+            super::sent::answer(user, env, sender, result)?;
+        }
+        Check::Notify => {
+            if !super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Notify) {
+                return Err(state("返った手続きの知らせが一番内側の送り手でない"));
+            }
+        }
         Check::Erase(hwnd) => {
             if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
                 window.erase = false;
@@ -453,8 +470,33 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
         };
         let expanded = match step {
             Step::Send(send) => {
+                let sender = match send.check {
+                    Check::Reply(sender) => Some(Sender::Waiting(sender)),
+                    Check::Notify => Some(Sender::Notify),
+                    Check::Nothing
+                    | Check::Erase(_)
+                    | Check::ZeroUnsupported(_)
+                    | Check::Track(_)
+                    | Check::CalcSize(_)
+                    | Check::Framed(_)
+                    | Check::Equals(_)
+                    | Check::SamePlace { .. } => None,
+                };
+                if let Some(sender) = sender {
+                    super::msg::queue(ctx.dll_mut(), thread)?.replying.begin(sender);
+                }
                 if let Some(reply) = send_now(ctx, thread, send)? {
                     return Ok(reply);
+                }
+                // 宛先が既に無い。答えを待つ送り手は 0 を受け取る。
+                if let Some(sender) = sender {
+                    if !super::msg::queue(ctx.dll_mut(), thread)?.replying.end(sender) {
+                        return Err(state("宛先の無い手続きの送り手が一番内側の送り手でない"));
+                    }
+                    if let Sender::Waiting(waiting) = sender {
+                        let (user, _, env) = ctx.parts();
+                        super::sent::answer(user, env, waiting, 0)?;
+                    }
                 }
                 Vec::new()
             }
@@ -467,8 +509,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::Unfocus => unfocus(ctx, thread),
             Step::DropFocus => drop_focus(ctx, thread),
             Step::Effect(effect) => {
-                let (user, core, env) = ctx.parts();
-                input::apply(user, core.process, env, effect)?;
+                let (user, _, env) = ctx.parts();
+                input::apply(user, env, effect)?;
                 Vec::new()
             }
             Step::Succeed => {

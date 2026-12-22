@@ -148,7 +148,7 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u
     if ctx.core().threads.values().any(|thread| thread.id == id) {
         return Err(unsupported(API, Kernel32Case::ThreadId));
     }
-    if id != crate::win::PROCESS_ID {
+    if id != ctx.core().pid {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let handle = ctx.parts().1.handles.insert(Object::Process(access)).ok_or(End::Limit(Resource::HostMemory))?;
@@ -170,7 +170,7 @@ fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_o
             Some(Object::Process(access)) if access & QUERY_INFORMATION != 0 => {}
             Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::WithoutQueryInformation)),
             Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-            Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
+            Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
                 return ctx.fail(WinError::INVALID_HANDLE, FALSE);
             }
         }
@@ -207,7 +207,7 @@ fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u3
 }
 
 /// # 契約
-/// - 拒む: レジストリのキーのハンドルなら `Unsupported`。スレッドの記録が無ければ内部の不変条件の違反
+/// - 拒む: レジストリのキーか子のプロセスのスレッドのハンドルなら `Unsupported`。スレッドの記録が無ければ内部の不変条件の違反
 /// - 後: スレッド (止まっているもの・終わったもの・自分の疑似ハンドルを含む) なら、前の望みの CPU を返して最後のエラーを変えない。割り当てのマスクの中の番号なら覚え、他の 64 までの番号は問うだけ。64 を超える番号は ERROR_INVALID_PARAMETER で 0xFFFFFFFF。スレッドでないハンドル (現在のプロセスの疑似ハンドルを含む) は、番号に関わらず ERROR_INVALID_HANDLE で 0xFFFFFFFF (guest/idealproc.golden) @test(sake::guests idealproc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -223,7 +223,8 @@ fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processo
         match ctx.core().handles.get(Handle(handle)) {
             Some(Object::Thread(id)) => id,
             Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-            Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
+            Some(Object::ChildThread(_)) => return Err(unsupported(API, Kernel32Case::ChildThreadHandle)),
+            Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
                 return ctx.fail(WinError::INVALID_HANDLE, u32::MAX);
             }
         }

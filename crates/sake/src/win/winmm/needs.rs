@@ -74,7 +74,7 @@ pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: 
     let Some(owner) = win.user32.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
     let time = TickCount::at(env.kernel.now());
     let pt = win.user32.desktop.cursor;
-    crate::win::user32::msg::post(&mut win.user32, win.core.process, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
+    crate::win::user32::msg::post(&mut win.user32, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
 }
 
 /// 動画のファイルの関数 `api` の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
@@ -108,9 +108,7 @@ pub(super) fn movie_path(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: 
 /// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
 pub(super) fn read_movie(ctx: &mut Ctx<'_, '_, Winmm>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::kernel32::file::read_whole(&mut Ctx::new(win, env, at), path)
+    crate::win::kernel32::file::read_whole(ctx, path)
 }
 
 /// ウィンドウ `target` のクライアントの幅と高さ (user32 の [`screen::client_size`])。

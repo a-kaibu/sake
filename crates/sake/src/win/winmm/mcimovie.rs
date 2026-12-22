@@ -425,7 +425,7 @@ fn open(ctx: &mut Ctx<'_, '_, Winmm>, device: u32, flags: u32, param: u32) -> Re
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(Reply::Return(FILE_NOT_FOUND))
         }
-        Ok(Started::Empty) | Err(Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, WinmmCase::UnopenableMovie)),
+        Ok(Started::Empty) | Err(Unstarted::NoDirectory | Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, WinmmCase::UnopenableMovie)),
     }
 }
 

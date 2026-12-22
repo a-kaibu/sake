@@ -7,7 +7,7 @@ mod synthesis;
 
 use crate::Broken;
 use crate::bits::Bits;
-use synthesis::{Kernel, Synthesis, decimal};
+use self::synthesis::{Kernel, Synthesis, decimal};
 
 /// 1 フレームの 1 チャンネルの標本の数。
 pub const FRAME_SAMPLES: usize = 1152;

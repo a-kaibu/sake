@@ -57,7 +57,7 @@ pub(super) struct IconsAsked {
 /// 篩型で絞らない: ハンドルはどの値でも (印を付けるだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd) -> IconsAsked)]
 pub(super) fn ask_icons_once(user: &mut User, handle: Hwnd) -> IconsAsked {
-    let first_in_process = !core::mem::replace(&mut user.caption_icons_loaded, true);
+    let first_in_process = !core::mem::replace(&mut user.local.caption_icons_loaded, true);
     let first_in_window = user.windows.get_mut(&handle).is_some_and(|window| !core::mem::replace(&mut window.caption_icons_asked, true));
     IconsAsked { first_in_process, first_in_window }
 }

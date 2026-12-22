@@ -46,9 +46,9 @@ mod idct;
 
 use crate::win::cases::Oleaut32Case;
 use Refusal::{Invariant, Unsupported};
-use bits::{Bits, Huffman, extend};
-use color::{Plane, Sampling, colors};
-use idct::idct;
+use self::bits::{Bits, Huffman, extend};
+use self::color::{Plane, Sampling, colors};
+use self::idct::idct;
 use sake_mpeg1::ZIGZAG;
 
 /// 一つの成分の宣言 (SOF0)。
