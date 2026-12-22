@@ -224,11 +224,11 @@ class Tests(Case):
     def test_the_arguments_name_each_selected_test(self):
         out = self.root / "chosen"
         affected.write_tests(self.change({MENU: SOURCE + "/// ```\n"}), {DRAWS, PICKS}, out)
-        read = {name: (out / name).read_text(encoding="utf-8").splitlines() for name in ("tests.txt", "targets", "filters", "documented")}
-        self.assertEqual(read, {"tests.txt": [DRAWS, PICKS], "targets": ["--lib", "--test=menu"], "documented": ["--package=sake"], "filters": [
+        read = {name: (out / name).read_text(encoding="utf-8").splitlines() for name in ("tests.txt", "packages", "filters", "documented")}
+        self.assertEqual(read, {"tests.txt": [DRAWS, PICKS], "packages": ["--lib", "--package=sake", "--package=sake-mpeg1", "--test=menu"], "documented": ["--package=sake"], "filters": [
             "--filterset=binary_id(=sake) and (test(=win::menu::tests::draws))", "--filterset=binary_id(=sake::menu) and (test(=menu::picks))"]})
         affected.write_tests(affected.Change("HEAD", self.root), None, out)
-        self.assertEqual((out / "targets").read_text(encoding="utf-8") + (out / "filters").read_text(encoding="utf-8"), "")
+        self.assertEqual((out / "packages").read_text(encoding="utf-8") + (out / "filters").read_text(encoding="utf-8"), "--exclude=sake-lint\n--workspace\n")
         self.assertEqual((out / "tests.txt").read_text(encoding="utf-8"), "".join(sorted(TESTS.splitlines(True))))
 
 
@@ -301,10 +301,20 @@ class Others(Case):
                 change = self.change(files)
                 self.assertEqual({name for name, on in affected.jobs(change, set(), set()).items() if on}, wanted)
 
+    def test_a_table_of_a_large_test_file_is_sampled(self):
+        many = [f"sake::menu case{at:03}" for at in range(100)]
+        source = "".join(f"#[test]\nfn case{at:03}() {{\n    one({at});\n}}\n\n" for at in range(100))
+        self.commit({"crates/sake/tests/menu.rs": "const TABLE: u32 = 1;\n\n" + source, "docs/tests.txt": "".join(f"{row}\n" for row in many)})
+        table = {row: {DRAW} for row in many}
+        change = self.change({"crates/sake/tests/menu.rs": "const TABLE: u32 = 2;\n\n" + source.replace("one(7)", "one(8)")})
+        chosen = affected.select_tests(change, table)
+        self.assertIn(many[7], chosen)
+        self.assertEqual(len(chosen), affected.SAMPLE)
+
     def test_the_linter_checks_again_only_what_a_rule_reads(self):
         rules = "crates/sake-lint/src/rules.rs"
         self.commit({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n];\n"})
-        self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    b::RULE,\n];\n", "docs/a.md": "x"})), ["docs/a.md"])
+        self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    b::RULE, c::ONE, c::TWO,\n];\n", "docs/a.md": "x"})), ["docs/a.md"])
         self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    Rule { id: 1 },\n];\n"})), [rules])
 
 
