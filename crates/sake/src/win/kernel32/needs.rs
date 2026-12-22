@@ -458,8 +458,8 @@ pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, inde
 /// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32, u32, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
-pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, stack: u32, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32, PageLen, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
+pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, stack: PageLen, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
     let (win, env) = ctx.whole();
     win.spawn(env, start, parameter, stack, reason, begin)
 }

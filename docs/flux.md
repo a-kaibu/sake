@@ -89,7 +89,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | `Some` の中身を型紙で選んだ真偽値を直に欄へ書く (`cur.stack_based = matches!(base, Some(Reg::Esp \| Reg::Ebp));`)。前の分かれ道の全ての組を場合分けし、一つの関数に 10 GB と 7 分を使う | 名前のある関数の戻り値を書く (`on_the_stack(base)`) |
 | 自分を可変で借りる方法の引数の中で、自分の欄の先の欄を読む (`self.push(width, self.old.cpu.flags.pushed())`)。腕の多い `match` の合流で type_env.rs の unexpected types: `Run` - `Run { .. }` | 引数の値を先に変数へ読む (`let flags = self.old.cpu.flags.pushed(); self.push(width, flags)`) |
 | 写せる値の待ちを `&mut` で型紙に分けて、枝を進めた後で書く | 写して書き換えた全体を置き直す |
-| `self.f(.., self.g, ..)` (受け手を借りたまま引数で同じ値の欄を読む) | 先に `let stack = win.default_stack;` |
+| `self.f(.., self.g, ..)` (受け手を借りたまま引数で同じ値の欄を読む) | 先に `let field = win.field;` |
 | 同じ関数の中で、`self` の欄を腕の条件 (`Lazy(lazy) if !self.loop_full`) で読み、後で `self.op(.. local(self.block, v) ..)` | 欄を先に写し (`let block = self.block;`)、積む局所変数を集めてから `self.op` を呼ぶ |
 | 組を並べる trait object の繰り返し (`&mut dyn Iterator<Item = (Value, u32)>`) を閉包の引数にする | 具体的な型のまま `demand(block, ..)` へ渡し、結果だけを閉包で読む (lint flux-ice) |
 | 表の借りへの match の条件付きの腕で中身を写す (`Some(metric) if metric.first <= index => *metric,`) | `let Some(metric) = TABLE.get(i).copied() else { .. }` で写してから比べる (lint flux-ice) |

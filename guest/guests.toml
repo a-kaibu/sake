@@ -1086,6 +1086,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "threadstack"
+about = "CreateThread のスタックの大きさと実行ファイルのヘッダの大きさのゲスト (`guest/threadstack.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "affinity"
 about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
 golden = true
