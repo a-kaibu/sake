@@ -343,6 +343,8 @@ pub enum Effect {
         /// 書く値。
         value: Value,
     },
+    /// MXCSR を読む (STMXCSR)。値は `Node::Load(作用の番号)`。
+    Mxcsr,
     /// SSE の浮動小数点の作用 (MXCSR を読み、例外のフラグを変えうるなら命令の前の状態で参照実行器へ抜ける)。
     Float(Float),
     /// x87 の待つ命令がメモリの相手を読む前の確かめ: 隠していない例外が待っていれば、命令の前の状態で #MF
@@ -682,7 +684,7 @@ impl Block {
                         return false;
                     }
                 }
-                Effect::Load { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => wide = None,
+                Effect::Load { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => wide = None,
             }
         }
         let mut expected = 0u32;
@@ -717,30 +719,30 @@ impl Effect {
     pub fn operands(self) -> impl Iterator<Item = Value> {
         let used: [Option<Value>; 5] = match self {
             Self::Load { addr, width: _ } | Self::LoadWide { addr, span: _ } => [Some(addr), None, None, None, None],
-            Self::LoadLane { of: _, lane: _ } | Self::XmmLoad { xmm: _, lane: _ } | Self::X87Wait => [None, None, None, None, None],
+            Self::LoadLane { of: _, lane: _ } | Self::XmmLoad { xmm: _, lane: _ } | Self::Mxcsr | Self::X87Wait => [None, None, None, None, None],
             Self::Store { addr, value, width: _ } => [Some(addr), Some(value), None, None, None],
             Self::StoreWide { addr, chunk: Chunk::Eight([a, b]) } => [Some(addr), Some(a), Some(b), None, None],
             Self::StoreWide { addr, chunk: Chunk::Sixteen([a, b, c, d]) } => [Some(addr), Some(a), Some(b), Some(c), Some(d)],
             Self::Trap { when, trap: _ } => [Some(when), None, None, None, None],
             Self::XmmStore { value, xmm: _, lane: _ } | Self::Float(Float::FromInt { value, size: _, dst: _ }) => [Some(value), None, None, None, None],
-            Self::Float(Float::Scalar { low, high, op: _, size: _, dst: _ } | Float::ToInt { low, high, size: _, truncate: _ }) => [Some(low), Some(high), None, None, None],
+            Self::Float(Float::Scalar { low, high, op: _, size: _, dst: _ } | Float::ToInt { low, high, size: _, truncate: _ } | Float::FromInts { values: [low, high], dst: _ }) => [Some(low), Some(high), None, None, None],
             Self::Float(Float::Packed { src: [a, b, c, d], op: _, size: _, dst: _ }) => [Some(a), Some(b), Some(c), Some(d), None],
             Self::X87(step) => step.values().map(Some),
         };
         used.into_iter().flatten()
     }
 
-    /// 値 (`Node::Load(作用の番号)`) を返す作用か (読み出し、XMM の欄の読み出し、整数への変換、FCOMI の形と FNSTSW AX、
+    /// 値 (`Node::Load(作用の番号)`) を返す作用か (読み出し、XMM の欄と MXCSR の読み出し、整数への変換、FCOMI の形と FNSTSW AX、
     /// レジスタへ書く MMX の命令)。
     ///
     /// # 契約
-    /// - 後: 読み出し・XMM の欄の読み出し・整数への変換と、値を返す x87 の命令 (X87Step::yields) なら真 @test(simplify_is_equivalent_on_random_blocks)
+    /// - 後: 読み出し・XMM の欄の読み出し・MXCSR の読み出し・整数への変換と、値を返す x87 の命令 (X87Step::yields) なら真 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     pub const fn yields(self) -> bool {
         match self {
-            Effect::Load { .. } | Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::Float(Float::ToInt { .. }) => true,
+            Effect::Load { .. } | Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::Mxcsr | Effect::Float(Float::ToInt { .. }) => true,
             Effect::X87(step) => step.yields(),
-            Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::Packed { .. }) | Effect::X87Wait => false,
+            Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::Packed { .. }) | Effect::X87Wait => false,
         }
     }
 
@@ -754,20 +756,20 @@ impl Effect {
     #[must_use]
     pub const fn commits(self) -> bool {
         match self {
-            Effect::Store { .. } | Effect::StoreWide { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::Packed { .. }) => true,
+            Effect::Store { .. } | Effect::StoreWide { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::Packed { .. }) => true,
             Effect::X87(step) => step.writes(),
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::Float(Float::ToInt { .. }) | Effect::X87Wait => false,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::Mxcsr | Effect::Float(Float::ToInt { .. }) | Effect::X87Wait => false,
         }
     }
 
     /// XMM か MXCSR を読み書きする作用か (それを含むブロックを走らせる呼び出しは、状態の記憶に XMM と MXCSR を写す)。
     ///
     /// # 契約
-    /// - 後: XMM の欄の読み書きと浮動小数点の作用なら真 @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 後: XMM の欄の読み書きと MXCSR の読み出しと浮動小数点の作用なら真 @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     #[must_use]
     pub const fn touches_xmm(self) -> bool {
         match self {
-            Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => true,
+            Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) => true,
             Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) => false,
         }
     }
@@ -780,7 +782,7 @@ impl Effect {
     pub const fn touches_x87(self) -> bool {
         match self {
             Effect::X87Wait | Effect::X87(_) => true,
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => false,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) => false,
         }
     }
 
@@ -794,7 +796,7 @@ impl Effect {
         match self {
             Effect::Store { .. } | Effect::StoreWide { .. } => true,
             Effect::X87(step) => step.writes(),
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait => false,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait => false,
         }
     }
 
@@ -807,7 +809,7 @@ impl Effect {
     pub const fn access(self) -> Option<(Value, Width)> {
         match self {
             Effect::Load { width, addr } | Effect::Store { width, addr, value: _ } => Some((addr, width)),
-            Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { when: _, trap: _ } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
+            Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { when: _, trap: _ } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
         }
     }
 }

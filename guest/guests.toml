@@ -959,6 +959,12 @@ golden = true
 own = true
 
 [[guest]]
+name = "clockspin"
+about = "API を呼ばずに timeGetTime と GetTickCount だけを読んで回すスレッドの時刻が進み、番を渡し合うスレッドの間で戻らないことを確かめるゲスト (`guest/clockspin.c`)。命令ごとに時刻の進むホストで動かす (`crates/sake/tests/clockspin.rs`)。"
+golden = true
+own = true
+
+[[guest]]
 name = "postsys"
 about = "WM_USER より下の全ての番号のメッセージを PostMessageA で投函した答えと、取り出した中身を確かめるゲスト (`guest/postsys.c`)。"
 golden = true

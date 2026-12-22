@@ -45,8 +45,10 @@ fn pictures(stream: &[u8]) -> Result<Vec<Rc<Frame>>, Broken> {
 
 /// DirectShow の RGB の絵 (下の行から) の画素の、先頭の `bytes` バイトずつ。
 fn upside_down(frame: &Frame, bytes: usize) -> Vec<u8> {
-    let pixels = frame.bgrx();
-    pixels.chunks(usize::from(frame.size().width())).rev().flatten().flat_map(|pixel| pixel.iter().copied().take(bytes)).collect()
+    // 前の中身 (長さも値も違う) は残らない。
+    let mut pixels = vec![0xAA; 7];
+    frame.bgrx(&mut pixels);
+    pixels.as_chunks::<4>().0.chunks(usize::from(frame.size().width())).rev().flatten().flat_map(|pixel| pixel.iter().copied().take(bytes)).collect()
 }
 
 #[test]
