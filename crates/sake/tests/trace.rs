@@ -8,7 +8,7 @@ use proptest::prelude::*;
 use sake::end::End;
 use sake_host_fake::{Behavior, CancelPolicy, FakeHost, Timing};
 use sake::host::StorageError;
-use sake::run::{FontList, Options, Outcome, Program, Reference};
+use sake::run::{Options, Outcome, Reference};
 use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};
 use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, MOVECOPY, MOVECOPY_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_GOLDEN};
 use sake_wasm::TargetProfile;
@@ -266,7 +266,7 @@ fn a_changed_frame_or_sound_is_found() {
 fn another_image_or_setting_or_runtime_is_refused() {
     let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
     assert_eq!(trace::replay(&trace, &mut Reference, EXIT_DURING_READ, Options::default()), Err(ReplayError::Image));
-    let measured = Program::exe(HEADLESS).listing(FontList::Measured);
+    let measured = sake::run::Program::exe(HEADLESS).listing(sake::run::FontList::Measured);
     assert_eq!(trace::replay(&trace, &mut Reference, measured, Options::default()), Err(ReplayError::Image));
     assert_eq!(trace::replay(&trace, &mut Reference, HEADLESS, options(7)), Err(ReplayError::Options));
     let steps = Options { step_limit: 99, ..Options::default() };

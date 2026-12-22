@@ -1,6 +1,6 @@
 //! 書体の一覧と、受け取ったフォントのファイルの面の食い違いが無いこと。
 
-use super::{Table, Walk, face, rows_of};
+use super::{Table, FontWalk, face, rows_of};
 use crate::run::{CodePage, FontList};
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::text::fontlist::{FAMILY_ROWS_932, WIDE_LISTS_932};
@@ -21,7 +21,7 @@ fn tables() -> Vec<(CodePage, Table, usize)> {
 
 /// 表の全ての書体を頼んだとき、列挙が渡す書体の番号。
 fn shown(gdi: &Gdi, page: CodePage, table: Table, count: usize) -> Vec<u16> {
-    let mut walk = Walk::begin(gdi, page, (0, 0), table, 0..u16::try_from(count).unwrap());
+    let mut walk = FontWalk::begin(gdi, page, (0, 0), table, 0..u16::try_from(count).unwrap());
     std::iter::from_fn(|| walk.pop()).map(|(_, index)| index).collect()
 }
 

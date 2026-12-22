@@ -1,6 +1,6 @@
 //! 途中の書体の列挙。
 //!
-//! 列挙は [`Walk::begin`] だけが始める。測った一覧の書体は、機械に有るフォント ([`crate::run::FontList`]) に絞ってから渡すので、
+//! 列挙は [`FontWalk::begin`] だけが始める。測った一覧の書体は、機械に有るフォント ([`crate::run::FontList`]) に絞ってから渡すので、
 //! 絞らない一覧を呼び戻しへ渡す道は無い。
 
 use super::{FAMILY_ROWS_932, Table, rows_of, wide};
@@ -12,7 +12,7 @@ use crate::win::kernel32::ctype::upper;
 
 /// 途中の列挙: 呼び戻し、lParam、表、まだ渡していない書体の表の番号 (次に渡すものが最後)。
 #[derive(Debug)]
-pub struct Walk {
+pub struct FontWalk {
     proc_addr: u32,
     data: u32,
     table: Table,
@@ -49,17 +49,17 @@ fn has_file(gdi: &Gdi, page: CodePage, table: Table, index: u16) -> bool {
     })
 }
 
-impl Walk {
+impl FontWalk {
     /// 表 `table` の番号 `rows` の書体を、呼び戻し `proc_addr` へ lParam `data` を添えて渡す列挙。
     ///
     /// # 契約
     /// - 後: `rows` のうち機械の一覧に出す書体 ([`crate::run::FontList::shows`]) を、同じ順に渡す列挙 @test(the_supplied_list_shows_only_faces_with_files) @test(sake::guests fontenum::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Gdi, CodePage, (u32, u32), Table, _) -> Walk)]
-    pub(super) fn begin(gdi: &Gdi, page: CodePage, (proc_addr, data): (u32, u32), table: Table, rows: impl DoubleEndedIterator<Item = u16>) -> Walk {
+    #[flux_rs::spec(fn(&Gdi, CodePage, (u32, u32), Table, _) -> FontWalk)]
+    pub(super) fn begin(gdi: &Gdi, page: CodePage, (proc_addr, data): (u32, u32), table: Table, rows: impl DoubleEndedIterator<Item = u16>) -> FontWalk {
         let rest = rows.rev().filter(|&index| gdi.font_list.shows(has_file(gdi, page, table, index))).collect();
-        Walk { proc_addr, data, table, rest }
+        FontWalk { proc_addr, data, table, rest }
     }
 
     /// 次に渡す書体の表と番号。

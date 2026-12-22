@@ -436,7 +436,7 @@ pub struct Gdi {
     objects: BTreeMap<Hgdi, Object>,
     next: u32,
     /// スレッドごとの途中の書体の列挙 (EnumFontFamiliesExA、呼び戻しの中の列挙は後ろに積む)。
-    pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::Walk>>,
+    pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::FontWalk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     dead_dcs: BTreeSet<Hgdi>,
     /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。

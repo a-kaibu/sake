@@ -47,7 +47,7 @@ include!(concat!(env!("OUT_DIR"), "/fontlist_table.rs"));
 mod walk;
 mod wide;
 
-pub use self::walk::Walk;
+pub use self::walk::FontWalk;
 use self::wide::{WideListed, enum_font_families_ex_w};
 
 /// 書体の列挙の関数。
@@ -229,8 +229,8 @@ impl Listed {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&mut Gdi, CodePage, ThreadId, Walk, u32) -> Result<Reply, End>)]
-fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: Walk, last: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Gdi, CodePage, ThreadId, FontWalk, u32) -> Result<Reply, End>)]
+fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: FontWalk, last: u32) -> Result<Reply, End> {
     let Some((table, index)) = walk.pop() else {
         return Ok(Reply::Return(last));
     };
@@ -339,7 +339,7 @@ fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, dat
     };
     let rows = measured(ctx.core().code_page, charset, face.get(..end).unwrap_or_default()).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharsetAndName))?;
     let (gdi, core, _) = ctx.parts();
-    let walk = Walk::begin(gdi, core.code_page, (proc_addr, data), Table::Fonts, rows.iter().copied());
+    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr, data), Table::Fonts, rows.iter().copied());
     next(gdi, core.code_page, at.thread, walk, NOTHING)
 }
 
@@ -426,6 +426,6 @@ fn walk_families(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, family, pro
     };
     let rows = measured_family(ctx.core().code_page, name.as_deref()).ok_or(unsupported(api, Gdi32Case::UnmeasuredCharsetAndName))?;
     let (gdi, core, _) = ctx.parts();
-    let walk = Walk::begin(gdi, core.code_page, (proc_addr, data), Table::Families, rows.iter().copied());
+    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr, data), Table::Families, rows.iter().copied());
     next(gdi, core.code_page, at.thread, walk, NOTHING)
 }
