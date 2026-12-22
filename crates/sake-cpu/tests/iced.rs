@@ -16,12 +16,12 @@
 
 extern crate alloc;
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 
 use iced_x86::{Decoder, DecoderError, DecoderOptions, Instruction, OpKind, Register};
 use proptest::prelude::*;
 use sake_cpu::decode::{DecodeError, decode, segmented};
-use sake_cpu::inst::{AddrSize, Inst, Op, Target};
+use sake_cpu::inst::{AddrSize, Inst, Op, Target, Trap};
 use sake_cpu::segmented::SegReg;
 use sake_cpu::segmented::inst::{SegInst, SegOp};
 
@@ -207,6 +207,96 @@ fn every_prefixed_two_byte_opcode_agrees_with_iced_at_every_length() {
         }
     }
     assert_agrees(&found);
+}
+
+/// セグメントや幅で形の変わるので、平らな命令 ([`SegOp::Flat`]) として読んではならない命令か。
+const fn needs_segments(op: &Op) -> bool {
+    match op {
+        Op::Push { .. }
+        | Op::Pop { .. }
+        | Op::Pushad
+        | Op::Popad
+        | Op::Pushf { .. }
+        | Op::Popf { .. }
+        | Op::Call { .. }
+        | Op::Jmp { .. }
+        | Op::Jcc { .. }
+        | Op::Loop { .. }
+        | Op::Ret { .. }
+        | Op::Leave
+        | Op::Str { .. }
+        | Op::Into => true,
+        // UD2 はどのコードでも同じ #UD。
+        Op::Trap(trap) => !matches!(trap, Trap::InvalidOpcode),
+        Op::Alu { .. }
+        | Op::Test { .. }
+        | Op::Mov { .. }
+        | Op::MovExtend { .. }
+        | Op::Lea { .. }
+        | Op::Xchg { .. }
+        | Op::Unary { .. }
+        | Op::MulDiv { .. }
+        | Op::Imul { .. }
+        | Op::Shift { .. }
+        | Op::DoubleShift { .. }
+        | Op::Bit { .. }
+        | Op::BitScan { .. }
+        | Op::Bswap { .. }
+        | Op::Xadd { .. }
+        | Op::Cmpxchg { .. }
+        | Op::Setcc { .. }
+        | Op::Cmov { .. }
+        | Op::Lahf
+        | Op::Sahf
+        | Op::Flag(_)
+        | Op::Extend { .. }
+        | Op::SignSplit { .. }
+        | Op::Xlat { .. }
+        | Op::Nop
+        | Op::X87(_)
+        | Op::Sse(_)
+        | Op::Mmx(_)
+        | Op::Cpuid
+        | Op::Rdtsc => false,
+    }
+}
+
+/// セグメントのあるコードの全ての番号を読み、扱わない命令がちょうどこの一覧であることと、セグメントや幅で形の変わる命令を
+/// 平らな命令として読まないことを確かめる (iced-x86 との比較は「扱わない」という答えをいつも認めるので、ここで数える)。
+#[test]
+fn segmented_code_leaves_only_the_listed_instructions_unsupported() {
+    let mut unsupported = BTreeSet::new();
+    let mut read = BTreeSet::new();
+    let mut flat = BTreeSet::new();
+    for size in [AddrSize::A16, AddrSize::A32] {
+        for escape in [None, Some(0x0Fu8)] {
+            for prefix in [None, Some(0x66u8)] {
+                for opcode in 0..=u8::MAX {
+                    if escape.is_none() && (opcode == 0x0F || PREFIXES.contains(&opcode)) {
+                        continue;
+                    }
+                    for modrm in (0..=u8::MAX).step_by(8) {
+                        let bytes: Vec<u8> = prefix.into_iter().chain(escape).chain([opcode, modrm]).chain([0; 11]).collect();
+                        let name = (escape.is_some(), opcode);
+                        match segmented::decode(&bytes, 0, size) {
+                            Err(DecodeError::Unsupported) => drop(unsupported.insert(name)),
+                            Ok(SegInst { op: SegOp::Flat(op), .. }) if needs_segments(&op) => drop(flat.insert(format!("{bytes:02x?}: {op:?}"))),
+                            Ok(_) => drop(read.insert(name)),
+                            Err(DecodeError::Invalid | DecodeError::Short | DecodeError::TooLong) => {}
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(flat, BTreeSet::new());
+    // どの形も扱わない番号。(0F で始まるか、番号)。
+    let never: Vec<String> = unsupported.difference(&read).map(|(escape, opcode)| format!("{}{opcode:02X}", if *escape { "0F" } else { "" })).collect();
+    // 特権のシステムの命令 (0F00・0F01・0F2x・0F3x など)、記述子を調べる命令 (63・0F02・0F03)、後の時代の命令と空きの番号。
+    let listed = "63 0F00 0F01 0F02 0F03 0F04 0F05 0F07 0F08 0F09 0F0A 0F0C 0F0D 0F0E 0F0F 0F19 0F1A 0F1B 0F1C 0F1D 0F1E \
+                  0F20 0F21 0F22 0F23 0F24 0F25 0F26 0F27 0F30 0F32 0F33 0F34 0F35 0F36 0F37 0F38 0F39 0F3A 0F3B 0F3C \
+                  0F3D 0F3E 0F3F 0F78 0F79 0F7A 0F7B 0F7C 0F7D 0FA6 0FA7 0FAA 0FB8 0FB9 0FC7 0FD0 0FF0 0FFF";
+    assert_eq!(never.join(" "), listed);
 }
 
 /// 食い違いを、食い違い方 (バイト列を除いた部分) ごとに一つずつ見せる。
