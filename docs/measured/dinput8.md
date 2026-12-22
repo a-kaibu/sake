@@ -2,6 +2,14 @@
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。
 
+## キーボードの取得と状態 (guest/dinputfg.golden、guest/dinputscan.golden)
+
+- 状態には、Acquire の後に届いたキーの出来事だけが出る。取得の前から押しているキーは、離して押し直すまで出ない。
+- DISCL_FOREGROUND の Acquire は、ウィンドウが前面でなければ 0x80070005 で、その後の GetDeviceState は 0x8007000C。
+- 前面を失うのは、ウィンドウのスレッドがメッセージを取り出して WM_ACTIVATE (WA_INACTIVE) が届いたとき。別のスレッドのウィンドウが前面になっても、それまでは状態を読める。失うと GetDeviceState は 0x8007001E を返し続け、次の Acquire か Unacquire (S_FALSE) まで変わらない。前面が戻っても、取得し直すまで状態は読めない。DISCL_BACKGROUND と協調レベルを据えていない装置は、前面を失っても取得したまま。
+- 最後のエラーを 0 にするのは、DISCL_FOREGROUND の成功した Acquire と、プロセスで初めて成功した Acquire だけ。
+- キーの番号は走査コードの下の 7 ビットに拡張キーの 0x80 を足したもの。右の Shift は拡張キーの印や 0x80 があっても 0x36、拡張キーの印のある 0x2A (偽の Shift) はどの番号も変えない。仮想キーの番号は関わらない。日本語の 106 キーボードの PC では拡張でない 0x76 (F24) が 0 になった。sake のキーボードは GetKeyboardType の答えのとおり 101・102 キー。
+
 ## 作成と照会 (guest/dinput8.golden、体験版 e155)
 
 - DirectInput8Create の確かめる順は、出力先 NULL (E_POINTER)、IID (E_NOINTERFACE。最後のエラーは変えない)、NULL のモジュール (E_INVALIDARG、最後のエラー 0。版が誤っていても同じ)、版。版 0 は 0x80070015、0x0800 より古い版は 0x80070481、新しい版は 0x8007047E。成功と版の失敗は最後のエラーを 0x7A (ERROR_INSUFFICIENT_BUFFER) にする。
@@ -13,11 +21,3 @@
 - SetDataFormat は構造体の大きさ 24 とデータの大きさ (4 の倍数) を確かめる。NULL は E_POINTER。取得している間は、正しい引数なら 0x800700AA。
 - SetCooperativeLevel は DISCL_EXCLUSIVE・NONEXCLUSIVE のちょうど一つと FOREGROUND・BACKGROUND のちょうど一つを求める。EXCLUSIVE | BACKGROUND は E_NOTIMPL、FOREGROUND の NULL のウィンドウは E_HANDLE、BACKGROUND の NULL は通る。取得している間は、旗やウィンドウが誤っていても 0x800700AA。
 - 形式を据えない Acquire は E_INVALIDARG。協調レベルを据えなくても、形式があれば取得できる。
-
-## キーボードの取得と状態 (guest/dinputfg.golden、guest/dinputscan.golden)
-
-- 状態には、Acquire の後に届いたキーの出来事だけが出る。取得の前から押しているキーは、離して押し直すまで出ない。
-- DISCL_FOREGROUND の Acquire は、ウィンドウが前面でなければ 0x80070005 で、その後の GetDeviceState は 0x8007000C。
-- 前面を失うのは、ウィンドウのスレッドがメッセージを取り出して WM_ACTIVATE (WA_INACTIVE) が届いたとき。別のスレッドのウィンドウが前面になっても、それまでは状態を読める。失うと GetDeviceState は 0x8007001E を返し続け、次の Acquire か Unacquire (S_FALSE) まで変わらない。前面が戻っても、取得し直すまで状態は読めない。DISCL_BACKGROUND と協調レベルを据えていない装置は、前面を失っても取得したまま。
-- 最後のエラーを 0 にするのは、DISCL_FOREGROUND の成功した Acquire と、プロセスで初めて成功した Acquire だけ。
-- キーの番号は走査コードの下の 7 ビットに拡張キーの 0x80 を足したもの。右の Shift は拡張キーの印や 0x80 があっても 0x36、拡張キーの印のある 0x2A (偽の Shift) はどの番号も変えない。仮想キーの番号は関わらない。日本語の 106 キーボードの PC では拡張でない 0x76 (F24) が 0 になった。sake のキーボードは GetKeyboardType の答えのとおり 101・102 キー。
