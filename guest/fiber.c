@@ -428,6 +428,48 @@ static void raised(const char *name) {
     put("\r\n");
 }
 
+/* 一度もファイバーにしていないスレッドからの切り替え。 */
+static DWORD WINAPI never_fiber(LPVOID parameter) {
+    raised((const char *)parameter);
+    return 0x55;
+}
+
+/* 後に始めたスレッドが先に値を置いたときの、FlsFree の後始末の順。 */
+static HANDLE first_set;
+static HANDLE both_set;
+static HANDLE finish;
+
+static DWORD WINAPI sets_late(LPVOID parameter) {
+    WaitForSingleObject(first_set, INFINITE);
+    FlsSetValue(fls_index, parameter);
+    SetEvent(both_set);
+    WaitForSingleObject(finish, INFINITE);
+    return 0;
+}
+
+static DWORD WINAPI sets_early(LPVOID parameter) {
+    FlsSetValue(fls_index, parameter);
+    SetEvent(first_set);
+    WaitForSingleObject(finish, INFINITE);
+    return 0;
+}
+
+static void thread_order(void) {
+    HANDLE late, early;
+    fls_index = FlsAlloc(cleanup);
+    first_set = CreateEventA(NULL, TRUE, FALSE, NULL);
+    both_set = CreateEventA(NULL, TRUE, FALSE, NULL);
+    finish = CreateEventA(NULL, TRUE, FALSE, NULL);
+    late = CreateThread(NULL, 0, sets_late, (LPVOID)0x7001u, 0, NULL);
+    early = CreateThread(NULL, 0, sets_early, (LPVOID)0x7002u, 0, NULL);
+    WaitForSingleObject(both_set, INFINITE);
+    SetLastError(MARK);
+    say("order.free", (DWORD)FlsFree(fls_index));
+    SetEvent(finish);
+    WaitForSingleObject(late, INFINITE);
+    WaitForSingleObject(early, INFINITE);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("fiber: start\r\n");
@@ -447,6 +489,8 @@ void entry(void) {
     target = CreateFiber(0, returns, NULL);
     ConvertFiberToThread();
     raised("thread.switch");
+    ending("never", never_fiber, (LPVOID)"never.switch");
+    thread_order();
     put("fiber: end\r\n");
     ExitProcess(42);
 }

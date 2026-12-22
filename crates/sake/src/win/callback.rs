@@ -213,6 +213,8 @@ pub struct FlsCleanup {
 pub enum FlsDone {
     /// 関数 (`FlsFree`) の結果としてこの値を返す。
     Return(u32),
+    /// 眠っているファイバー (記録の番地) を消す続き (`DeleteFiber`)。
+    Fiber(u32),
     /// スレッドかプロセスの終わりの続き。
     End(Ending),
 }
@@ -372,6 +374,7 @@ impl Windows {
             Reply::Raise(exception) => self.raise(env, thread, exception),
             Reply::Call(callback) => self.call_guest(env, thread, frame, callback),
             Reply::Seh(request) => self.seh(env, thread, frame, request),
+            Reply::Fiber(record) => self.switch_fiber(env, thread, frame, record),
         }
     }
 
