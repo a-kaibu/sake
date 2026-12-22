@@ -4439,6 +4439,11 @@ about = "Direct3D 11 の資源・見え方・状態を作るゲスト (`guest/d3
 golden = true
 
 [[guest]]
+name = "d3d11slots"
+about = "Direct3D 11 の文脈の、定数・標本・頂点・番号・流し出す先・塗り方・条件の口のゲスト (`guest/d3d11slots.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11use"
 about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -5499,6 +5504,14 @@ safeseh = false
 [[guest]]
 name = "dwpick"
 about = "DirectWrite の、同じ形の書体が幾つもある家族から書体を選ぶ順のゲスト (`guest/dwpick.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstpick"
+about = "DirectWrite の、最も合う一つの書体が、合う順の並びの先頭と違うところのゲスト (`guest/dwfirstpick.c`)。"
 golden = true
 exit = 42
 codepage = 1252

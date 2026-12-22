@@ -3,6 +3,7 @@
 //! 命令はすぐに終わるので、End の後の答えはいつも出来ている。
 
 use super::Kind as Child;
+use super::bind::{Slot, attach, hand};
 use super::create::{BAD, failed, words};
 use crate::end::End;
 use crate::win::Reply;
@@ -98,6 +99,25 @@ impl Dxgi {
     }
 }
 
+/// 種類 `kind` と旗 `misc` の問い合わせを作り、`out` へ書く。
+///
+/// # 契約
+/// - 拒む: 装置を持てないか、書けない番地なら `End`
+/// - 後: 参照 1 の問い合わせで S_OK。出力先が NULL なら作らず S_FALSE @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11slots::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (種類と旗は呼ぶ側が確かめる)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, [u32; _], u32) -> Result<Reply, End>)]
+fn asked(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, [kind, misc]: [u32; 2], out: u32) -> Result<Reply, End> {
+    if out == 0 {
+        return Ok(Reply::Return(S_FALSE));
+    }
+    let made = make(ctx, Kind::Child(Child::Query(Query { kind, misc, progress: Progress::Open })), vec![device], Vec::new())?;
+    put(ctx, api, out, &made.to_le_bytes())?;
+    Ok(Reply::Return(S_OK))
+}
+
 /// ID3D11Device::CreateQuery。
 ///
 /// # 契約
@@ -117,12 +137,7 @@ pub(super) fn create_query(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (u32,
     if misc != 0 {
         return Err(unsupported(API, D3d11Case::QueryFlags));
     }
-    if out == 0 {
-        return Ok(Reply::Return(S_FALSE));
-    }
-    let made = make(ctx, Kind::Child(Child::Query(Query { kind, misc, progress: Progress::Open })), vec![device], Vec::new())?;
-    put(ctx, API, out, &made.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
+    asked(ctx, API, device, [kind, misc], out)
 }
 
 /// ID3D11Asynchronous::GetDataSize。
@@ -235,4 +250,79 @@ pub(super) fn get_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query, out, len, flag
     let bytes = query.answer(ended).unwrap_or_default();
     put(ctx, API, out, &bytes)?;
     Ok(Reply::Return(S_OK))
+}
+
+/// ID3D11Device::CreatePredicate。
+///
+/// # 契約
+/// - 拒む: 装置でないか、読み書きできない番地なら `End`
+/// - 後: 隠れの条件 (旗は 0 か D3D11_QUERY_MISC_PREDICATEHINT) と流しのあふれの条件 (旗は 0) なら参照 1 の条件で S_OK、出力先が NULL なら作らず S_FALSE。旗が違えば NULL を書いて、種類が違えば書かずに E_INVALIDARG @test(sake::guests d3d11slots::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn create_predicate(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11Device::CreatePredicate";
+    let device = ctx.dll().device(API, this)?.0;
+    let Some([kind, misc]) = words::<2>(ctx, API, desc)? else {
+        return Err(unsupported(API, D3d11Case::BadPointer));
+    };
+    let most = match kind {
+        5 => 1,
+        7 => 0,
+        _ => return Ok(Reply::Return(E_INVALIDARG)),
+    };
+    if misc > most {
+        return failed(ctx, API, out, BAD);
+    }
+    asked(ctx, API, device, [kind, misc], out)
+}
+
+/// ID3D11DeviceContext::SetPredication。
+///
+/// # 契約
+/// - 拒む: 文脈と条件でなければ `End`
+/// - 後: 条件 (NULL なら空) と、描かない時の値が渡した語 @test(sake::guests d3d11slots::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_predication(ctx: &mut Ctx<'_, '_, Dxgi>, (this, predicate, value): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::SetPredication";
+    let context = ctx.dll().context(API, this)?;
+    let new = if predicate == 0 {
+        None
+    } else {
+        let (id, query) = ctx.dll().query(API, predicate)?;
+        if !query.predicate() {
+            return Err(unsupported(API, D3d11Case::NotQuery));
+        }
+        Some(id)
+    };
+    ctx.dll_mut().pipeline_mut(context)?.expected = value;
+    attach(ctx, context, Slot::Condition, new)?;
+    Ok(Reply::Return(0))
+}
+
+/// ID3D11DeviceContext::GetPredication。
+///
+/// # 契約
+/// - 拒む: 文脈でないか、書けない出力先なら `End`
+/// - 後: NULL でない出力先に、条件 (参照を一つ増やす) か NULL と、描かない時の値を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_predication(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, value): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::GetPredication";
+    let context = ctx.dll().context(API, this)?;
+    hand(ctx, API, context, Slot::Condition, out)?;
+    if value != 0 {
+        let known = ctx.dll().pipeline(context)?.expected;
+        put(ctx, API, value, &known.to_le_bytes())?;
+    }
+    Ok(Reply::Return(0))
 }

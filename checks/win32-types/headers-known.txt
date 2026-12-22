@@ -1,0 +1,62 @@
+# headers.py の見つける、mingw-w64 のヘッダとの違い。一行に「種類 名前」と、違うものはその理由。
+# absent は mingw-w64 のヘッダに無い名前 (比べる相手が無い)。
+differs SLIST_ENTRY  64 ビットでは 16 の境界に置く印 (DECLSPEC_ALIGN) を win32metadata が持たない
+differs PROPSHEETPAGEW  同じ
+differs PROPSHEETPAGEA  mingw-w64 は第 3 版までで、第 4 版の最後の欄 hbmHeader が無い
+absent tACMFORMATDETAILSW
+absent _PACKAGE_INFO_REFERENCE
+absent XLATEOBJ
+absent WINHTTP_QUERY_CONNECTION_GROUP_RESULT
+absent WINHTTP_PROXY_SETTINGS_PARAM
+absent WINHTTP_HEADER_NAME
+absent WINHTTP_EXTENDED_HEADER
+absent SURFOBJ
+absent STROBJ
+absent STGMEDIUM.u
+absent SERVICE_NOTIFY_2W
+absent SERVICE_NOTIFY_2A
+absent SAFER_CODE_PROPERTIES_V2
+absent PropertyItem
+absent PSS_ALLOCATOR
+absent PROPSHEETHEADERW_V2
+absent PROPSHEETHEADERA_V2
+absent PROCESSTRACE_HANDLE
+absent PERF_PROVIDER_CONTEXT
+absent PATHDATA
+absent PACKAGE_ID
+absent NSPV2_ROUTINE
+absent MENUBARINFO._bitfield
+absent MEMORY_MAPPED_VIEW_ADDRESS
+absent LSA_FOREST_TRUST_INFORMATION2
+absent LINEATTRS
+absent JOBOBJECT_IO_RATE_CONTROL_INFORMATION
+absent ImageItemData
+absent ImageCodecInfo
+absent IORING_HANDLE_REF
+absent IORING_BUFFER_REF
+absent INSTALLDATA
+absent INPUTCONTEXT
+absent IMEPROW
+absent IMEPROA
+absent IFIMETRICS
+absent HIDP_LINK_COLLECTION_NODE._bitfield
+absent GdiplusStartupOutput
+absent GdiplusStartupInput
+absent FONTOBJ
+absent FD_GLYPHSET
+absent EncoderParameters
+absent ETW_OPEN_TRACE_OPTIONS
+absent ENCRYPTION_CERTIFICATE_LIST
+absent ENCRYPTION_CERTIFICATE_HASH_LIST
+absent ENCRYPTION_CERTIFICATE_HASH
+absent ENCRYPTION_CERTIFICATE
+absent EMFINFO
+absent DXGI_SWAP_CHAIN_DESC
+absent D3D9ON12_ARGS
+absent D2D_POINT_2F
+absent D2D1_COLOR_F
+absent CONVINFO
+absent CONTROLTRACE_HANDLE
+absent BitmapData
+absent BRUSHOBJ
+absent APPCATEGORYINFOLIST

@@ -140,6 +140,7 @@ d2d_right_angles	6	0・90・180・270 度と一回り
 d2d_stroke_styles	8	記述の 7 語と並びの有無と個数の全ての値
 d2d_values_are_kept	49	図形の数と行列の語の全ての値
 d3d11_boxes	13	箱の六つの辺の全ての値。画素の写しは除く
+d3d11_constant_ranges	1	最初の定数と数の全ての 32 ビットの値
 d3d11_creation_flags	1	全ての 32 ビットの旗。装置の作成とゲストへの書き込みを除く
 d3d11_family_units	1	全ての 32 ビットの形の番号
 d3d11_feature_levels	1	全ての 32 ビットの段
