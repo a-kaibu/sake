@@ -196,7 +196,7 @@ tests = [
     "sake::guests mcistring::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/winmm/mci.rs mci_send_string_a",
+    "crates/sake/src/win/winmm/mcistring.rs unopened",
 ]
 
 [[guard]]
