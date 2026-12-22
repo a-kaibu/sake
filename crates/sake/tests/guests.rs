@@ -43,12 +43,12 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
     with_machine_fonts(|fonts| scenario::matches_windows(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest.exit, sake_host_fake::Behavior::default()))
 }
 
-/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
+/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    let tested = ["charlower", "charprev", "charupper", "ddenuma", "exename", "expandenv", "fontfam", "fontfilew", "fontsa", "fontw", "loadstr", "mbcs", "nls", "oemchar", "pathgrid", "sortkeyja", "uilang"];
     for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
-        assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
+        let compared = format!("matches_japanese_windows(\"{name}\")");
+        assert!(include_str!("guests.rs").contains(&compared), "{name} の ja-golden を比べる試験が無い");
     }
 }
 
@@ -152,6 +152,18 @@ fn sortkeyja_matches_japanese_windows() {
 #[test]
 fn uilang_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("uilang"), Ok(()));
+}
+
+/// `guest/outlinetm.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn outlinetm_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("outlinetm"), Ok(()));
+}
+
+/// `guest/enumfonts.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn enumfonts_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("enumfonts"), Ok(()));
 }
 
 /// 振る舞いの性質試験がかつて落とした (縮めた) ホストの振る舞いと、そのときのゲスト (名前が `guest` で始まるゲスト)。

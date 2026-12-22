@@ -8,6 +8,10 @@
 //! Visual C++ 2015 以後の C 実行時ライブラリは同じ写しを LCMapStringEx に地域の名前 (GetUserDefaultLocaleName) で問う。
 //! 測った名前の写しは全ての単位で 0x411 と同じ (guest/lcmapex.golden の ex.*)。
 
+pub(super) mod ansi;
+
+use self::ansi::get_string_type_a;
+
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, TRUE, api, unsupported};
@@ -22,7 +26,8 @@ use crate::win::kernel32::Kernel32;
 include!(concat!(env!("OUT_DIR"), "/ctype_table.rs"));
 
 /// 文字の種類と写しの関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
+    api!(Kernel32, "GetStringTypeA", get_string_type_a),
     api!(Kernel32, "GetStringTypeW", get_string_type_w),
     api!(Kernel32, "LCMapStringEx", lc_map_string_ex),
     api!(Kernel32, "LCMapStringW", lc_map_string_w),

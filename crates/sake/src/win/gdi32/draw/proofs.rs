@@ -2,7 +2,7 @@
 
 use crate::end::{End, Unsupported};
 use crate::win::cases::{Case, Gdi32Case};
-use crate::win::gdi32::{Device, Format, Hgdi};
+use crate::win::gdi32::{Device, Format, Hgdi, Spare};
 
 /// 装置のビットマップの描画先: 上の 8 ビットを残したビットマップ (LoadBitmapA の 32 ビット BI_RGB) は
 /// 描く前に `KeptSpareBytes` で断り、残していないものは 32 ビットの上から下への並びと形式をそのまま返す。
@@ -14,7 +14,7 @@ fn gdi_device_pixels_spare() {
     kani::assume(width >= 1 && width <= 4 && height >= 1 && height <= 4);
     let kept: bool = kani::any();
     let format = if kani::any() { Format::Screen } else { Format::Mono };
-    let device = Device { width, height, format, pixels: Vec::new(), spare: kept.then(Vec::new) };
+    let device = Device { width, height, format, pixels: Vec::new(), spare: if kept { Spare::Kept(Vec::new()) } else { Spare::Zero } };
     let handle: u32 = kani::any();
     match super::device_pixels("SetPixel", Hgdi(handle), &device) {
         Err(End::Unsupported(Unsupported::Api { api, case: Case::Gdi32(Gdi32Case::KeptSpareBytes) })) => {

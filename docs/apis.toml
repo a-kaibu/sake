@@ -145,6 +145,48 @@ verified = ["flatsb.golden: (before index と after index の全ての行)"]
 
 [[api]]
 module = "comctl32"
+name = "ImageList_Destroy"
+contract = "NULL は FALSE。並びは二つの帯のビットマップごと消して TRUE。最後のエラーは変えない。"
+unsupported = ["Comctl32Case::UnknownList"]
+verified = ["imagelist.golden: destroy"]
+
+[[api]]
+module = "comctl32"
+name = "ImageList_GetBkColor"
+contract = "並びの背景の色 (CLR_NONE は 0xFFFFFFFF)。NULL は 0。最後のエラーは変えない。"
+unsupported = ["Comctl32Case::UnknownList"]
+verified = ["imagelist.golden: null.background, size"]
+
+[[api]]
+module = "comctl32"
+name = "ImageList_GetIconSize"
+contract = "画像の幅と高さを書いて TRUE。NULL の並びは何も書かずに FALSE。最後のエラーは変えない。書けない出力先は access violation。"
+unsupported = ["Comctl32Case::UnknownList", "Comctl32Case::NullSizeOut"]
+verified = ["imagelist.golden: size"]
+
+[[api]]
+module = "comctl32"
+name = "ImageList_GetImageCount"
+contract = "画像の数。NULL は 0。最後のエラーは変えない。"
+unsupported = ["Comctl32Case::UnknownList"]
+verified = ["imagelist.golden: null.count, size"]
+
+[[api]]
+module = "comctl32"
+name = "ImageList_GetImageInfo"
+contract = "番号が画像の数の中なら、IMAGEINFO に帯の二つのハンドル (マスクが無ければ NULL) と、横に 4 枚ずつ並ぶ帯の中の枠を書いて TRUE (Unused1・Unused2 は書かない)。外なら何も書かずに FALSE。最後のエラーは変えない。"
+unsupported = ["Comctl32Case::UnknownList"]
+verified = ["imagelist.golden: info"]
+
+[[api]]
+module = "comctl32"
+name = "ImageList_Read"
+contract = "IStream の Read だけを呼んで流れを順に読む: 28 バイトの見出し (目印 IL、版 0x0101、数・持てる数・大きさ・背景・印)、色の帯 (BITMAPFILEHEADER・BITMAPINFOHEADER・色表・画素)、印が 0x20 でなければ 1 ビットのマスクの帯、印が 0x10FF なら終わりの 22 バイト。画素は 4096 バイトに入る行の数ごと (印 0x21・0x20 は DIB セクションのメモリへ一度に) 読む。目印か版か見出しの大きさが違うか、足りない読みは作った帯を消して NULL (最後のエラーは変えない)。プロセスで最初に作った並びは最後のエラーを 0 にし、次からは変えない。印 0x10FF の帯は画面と互換のビットマップ、マスクは白黒のビットマップになり、GetDIBits で読める。"
+unsupported = ["Comctl32Case::NullStream", "Comctl32Case::OtherListHead", "Comctl32Case::StripShape", "Gdi32Case::DibBadSize"]
+verified = ["imagelist.golden: read, list, lines"]
+
+[[api]]
+module = "comctl32"
 name = "InitCommonControls"
 contract = "何も変えずに戻る (コントロールの登録は Windows と同じく変わらない)。最後のエラーは変えない。"
 unsupported = []
@@ -3964,7 +4006,7 @@ unsupported = [
     "Gdi32Case::NameWithoutNul",
     "Gdi32Case::UnmeasuredCharsetAndName",
 ]
-verified = ["fontsa.ja-golden: all, screen, empty, arial, upper, missing, stop.first, stop.third, answer.five"]
+verified = ["fontsa.ja-golden: all, screen, empty, arial, upper, missing, stop.first, stop.third, answer.five", "enumfonts.ja-golden: memory"]
 
 [[api]]
 module = "gdi32"
@@ -4147,7 +4189,7 @@ verified = ["dcstate.golden: position.first, position"]
 [[api]]
 module = "gdi32"
 name = "GetDIBColorTable"
-contract = "DC が選んでいる 8 ビットの DIB の色表の start から count 個を書いて count を返す。"
+contract = "DC が選んでいる 8 ビットの DIB の色表の start から count 個を書いて count を返す。count が 0 なら 0。装置のビットマップと 16・24・32 ビットの DIB は 0 と ERROR_INVALID_HANDLE。既定のビットマップは黒と白の 2 色の残りまで。"
 unsupported = [
     "Gdi32Case::NotDc",
     "Gdi32Case::DibWithoutColorTable",
@@ -4159,9 +4201,9 @@ verified = ["gdi.golden: dib8.table, dib8.table.3"]
 [[api]]
 module = "gdi32"
 name = "GetDIBits"
-contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): 同じ幅の 1/4/8/16 (555, 565)/24/32 ビット間で各走査線の画素を変換する (16/24/32 から 8 への変換は除く)。16 ビットの BI_BITFIELDS は元が 565 の場合だけ 565、他は 555 でマスクも返す。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。画像全体のバイト数を biSizeImage に書き、biClrUsed と biClrImportant を 0 にする。戻り値は写した行数 (0 行でも 1)。DC かビットマップが NULL なら 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette"]
-verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get"]
+contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): 同じ幅の 1/4/8/16 (555, 565)/24/32 ビット間で各走査線の画素を変換する (16/24/32 から 8 への変換は除く)。16 ビットの BI_BITFIELDS は元が 565 の場合だけ 565、他は 555 でマスクも返す。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。画像全体のバイト数を biSizeImage に書き、biClrUsed と biClrImportant を 0 にする。戻り値は写した行数 (0 行でも 1)。DC かビットマップが NULL なら 0。 画面と互換のビットマップは 32・24・16 ビットで (32 ビットは上の 8 ビットまで: WHITENESS で塗った画素は 0xFF、BLACKNESS と作ったままは 0)、白黒のビットマップは 32 ビットで、同じ形の DIB と同じ規則で読む。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::UnmeasuredSpareBytes", "Gdi32Case::DibBadSize", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette"]
+verified = ["compatbits.golden: white, white.screen, white.top_down, white.24, fresh, up, down, part, over, beyond", "screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get"]
 
 [[api]]
 module = "gdi32"
@@ -4183,6 +4225,13 @@ name = "GetGlyphOutlineA"
 contract = "GGO_BITMAP では、黒い箱 (上がりと下がりの範囲の行) の寸法と原点 (x0, 範囲の最後の行+1) と進みを GLYPHMETRICS に、上から下で DWORD に揃えた行のビットマップをバッファに書き、必要なバイト数を返す。最後のエラーは変えない。"
 unsupported = ["Gdi32Case::OtherGlyphFormat", "Gdi32Case::NotMemoryFont", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnwritableGlyphMetrics", "Gdi32Case::UnwritableBitmap"]
 verified = ["gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, a16.bits, a16b.need, a16b.bits"]
+
+[[api]]
+module = "gdi32"
+name = "GetGlyphOutlineW"
+contract = "MS PGothic・MS UI Gothic・MS Gothic (msgothic.ttc) の、単位行列の GGO_BITMAP・GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP・GGO_GRAY8_BITMAP。TrueType の命令を白黒の描画の向きで実行した輪郭を縦横 1・2・4・8 倍の標本で走査変換し (細い所は輪郭の先端を除いて標本を補い、列は上から順に見る)、画素の濃さは灯った標本の数。太さ 700 は右へ 1 画素ずらして足して上限で止める。GLYPHMETRICS の高さと原点は行の箱の外を切った値で、必要な大きさと書く行は切らない。NULL の DC と既定のフォントと足りないバッファは何も書かずに GDI_ERROR。バッファ NULL か大きさ 0 は GLYPHMETRICS だけ、大きいバッファは後ろを 0 で埋める。輪郭の無い字は必要な大きさ 0 で 1 × 1 の箱。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherGlyphFormat", "Gdi32Case::OtherGlyphMatrix", "Gdi32Case::BlankGlyphBuffer", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableGlyphMetrics", "Gdi32Case::UnwritableBitmap", "Gdi32Case::TooWide"]
+verified = ["fonttrial.golden: null.dc, stock, glyph, short", "glyphhash.golden: (CP932 の全ての字の GRAY8・GRAY4・GRAY2・BITMAP の 20・24・36・48・64 画素と太さ 700)"]
 
 [[api]]
 module = "gdi32"
@@ -4218,6 +4267,13 @@ name = "GetObjectType"
 contract = "CreateDCA の表示の装置の DC 3 (消した後も)、ペン 1 (DC に選んだまま消したものも)、ブラシ 2、論理パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14 を返す。最後のエラーは変えない。NULL は 0 と ERROR_INVALID_HANDLE。"
 unsupported = ["Gdi32Case::NotGdiObjectNotNull", "Gdi32Case::ScreenAndWindowDc"]
 verified = ["stock.golden: type, type.selected, type.deleted, type.stock.after, type.null, type.dc", "createdc.golden: display.type, display.type_after_release, display.type_after_delete, lower.type_after_delete"]
+
+[[api]]
+module = "gdi32"
+name = "GetOutlineTextMetricsA"
+contract = "機械のフォント (msgothic.ttc の三つの面) の OUTLINETEXTMETRICA: 212 バイトの構造体の後ろに族・面・様式・全体の名前の ANSI の文字列が続く。出力先 NULL は全体の大きさ。全体が入ればその全てを書いて大きさ、212 バイトまでなら文字列の位置を 0 にした初めの部分を書いてその大きさ、3 バイト以下なら OUTLINETEXTMETRICW の大きさの下のバイト。間なら otmSize 0 の構造体を書いて 0 と ERROR_CAN_NOT_COMPLETE。寸法は表の値を最も近い画素 (半分は上) にする。NULL の DC は 0 と ERROR_INVALID_HANDLE。日本語版 Windows (932) で測った。 @test(sake::guests outlinetm_matches_japanese_windows)"
+unsupported = ["Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::UnwritableOut"]
+verified = ["outlinetm.ja-golden: p24, p24b, p12, p17, u24, g24, p24.english, null.dc, null.dc.buffer"]
 
 [[api]]
 module = "gdi32"
@@ -4317,6 +4373,13 @@ name = "GetTextExtentPoint32A"
 contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (正負の高さ 1 から 256 は実測表、高さ 0 は -18、太字は +1) にする。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは各々の文字の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値の和と、空でなければ em の画素の数 (ASCII の印字できる文字だけ、文字の間隔は 0 だけ測った)。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide"]
 verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null", "gdifont.golden: j16cp.ascii.x, j16cp.jp.x, j16cp.kana.x, j16cp.lead.x, j16cp.badtrail.x, j16cp.mix.x, j16cp.kmix.x, lh8b.x, lh12b.x, lh16n.x, lh16b.x, lh20b.x, lh24b.x, lh32n.x, lh48b.x, ln16n.x, ln16b.x, ln32n.x, ln32b.x, lz16n.x, lz16b.x", "sysfont.golden: pn10.letters, pn12.letters, gn11.letters, uin24.letters"]
+
+[[api]]
+module = "gdi32"
+name = "GetTextExtentPoint32W"
+contract = "機械のフォント (msgothic.ttc の三つの面) で、文字ごとの hmtx の送り幅を画素にした値の和 (太さ 700 は 1 文字ごとに 1 を足さない) と em の画素の数を SIZE に書いて TRUE (長さ 0 は 0, 0)。NULL の DC は 0 と ERROR_INVALID_PARAMETER で何も書かない。成功は最後のエラーを変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide"]
+verified = ["fonttrial.golden: script, mixed, empty, ascii, null.dc"]
 
 [[api]]
 module = "gdi32"
@@ -5110,10 +5173,24 @@ verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_di
 
 [[api]]
 module = "kernel32"
+name = "FindFirstFileW"
+contract = "UTF-16 の名前の FindFirstFileA: 同じ型紙と順と誤りで、WIN32_FIND_DATAW (名前は置かれた綴りの UTF-16、dwReserved0・dwReserved1 には触れない) を書く。"
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
+verified = ["findfilew.golden: exact, case, empty, long, japanese, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry"]
+
+[[api]]
+module = "kernel32"
 name = "FindNextFileA"
 contract = "残りがあれば次を書いて TRUE (最後のエラーは変えない)。終わりは何も書かずに FALSE と ERROR_NO_MORE_FILES (何度でも)。"
 unsupported = ["Kernel32Case::NotOpenFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
 verified = ["findfile.golden: all.end, list.again, list.again.error"]
+
+[[api]]
+module = "kernel32"
+name = "FindNextFileW"
+contract = "FindFirstFileW か FindFirstFileA の検索の残りがあれば次を UTF-16 の名前で書いて TRUE (最後のエラーは変えない)。終わりは何も書かずに FALSE と ERROR_NO_MORE_FILES (何度でも)。"
+unsupported = ["Kernel32Case::NotOpenFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
+verified = ["findfilew.golden: all.entry, all.end, list.again, list.again.error"]
 
 [[api]]
 module = "kernel32"
@@ -5612,6 +5689,13 @@ verified = ["headless.golden: (出力の全て)"]
 
 [[api]]
 module = "kernel32"
+name = "GetStringTypeA"
+contract = "列を地域 (0x411 は 932、0x409 は 1252、0 は実行の既定) の ANSI コードページで UTF-16 にし、GetStringTypeW と同じ表の CT_CTYPE1・2・3 の値を文字ごとに書いて TRUE (長さ -1 は終わりの 0 まで、二バイトの文字は値一つ、最後のエラーは変えない)。NULL の列・NULL の出力先・長さ 0・無い地域 0x7777 は FALSE と ERROR_INVALID_PARAMETER、誤った種類 (0・3) は FALSE と ERROR_INVALID_FLAGS で何も書かない。"
+unsupported = ["Kernel32Case::UnmeasuredKind", "Kernel32Case::UnmeasuredLocale", "Kernel32Case::UnmeasuredErrorPair", "Kernel32Case::LengthBelowMinus1", "Kernel32Case::UnreadableWritableMemory", "Kernel32Case::PartlyOverlappingBuffers"]
+verified = ["ctypea.golden: 0411.1.00, 0411.1.80, 0411.2.80, 0411.4.80"]
+
+[[api]]
+module = "kernel32"
 name = "GetStringTypeW"
 contract = "CT_CTYPE1・CT_CTYPE2・CT_CTYPE3 (1・2・4) の、列の単位ごとの種類の値を書いて TRUE (Windows 実機で測った 0000..FFFF の表。サロゲートも一単位ずつ。長さ -1・-2 は終わりの 0 まで、0 の値も書く。最後のエラーは変えない)。NULL の列・NULL の出力先・長さ 0・列と同じ出力先は FALSE と ERROR_INVALID_PARAMETER、測った誤った種類 (0・3・5・6・7・8・0x10) は FALSE と ERROR_INVALID_FLAGS (何も書かない)。"
 unsupported = ["Kernel32Case::UnmeasuredKind", "Kernel32Case::UnmeasuredErrorPair", "Kernel32Case::InputLengthBelowMinus2", "Kernel32Case::UnreadableWritableMemory", "Kernel32Case::PartlyOverlappingBuffers"]
@@ -5941,6 +6025,13 @@ verified = ["sysmisc.golden: slist.aligned, slist.off4"]
 
 [[api]]
 module = "kernel32"
+name = "InterlockedCompareExchange"
+contract = "32 ビットの値が比べる値と同じなら新しい値を書き、どちらでも前の値を返す。4 の倍数でない番地も同じ。読めないか書けなければアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["cmpxchg.golden: same, other, zero, negative, sign, odd.same, odd.other"]
+
+[[api]]
+module = "kernel32"
 name = "InterlockedDecrement"
 contract = "32 ビットの値から 1 を引き (回る)、新しい値を返す。読めないか書けなければアクセス違反の例外。最後のエラーは変えない。"
 unsupported = []
@@ -6008,9 +6099,9 @@ verified = ["wow64.golden: pseudo, pseudo.again, opened, null"]
 [[api]]
 module = "kernel32"
 name = "LCMapStringA"
-contract = "LOCALE_USER_DEFAULT の LCMAP_SORTKEY (NORM_IGNORECASE も) で、ASCII の 0x01-0x7F と日本語の地域の測った 2 バイトの文字 (漢字・かな・全角の記号、sortkeyja.ja-golden) の列の並べ方のキー (主・区別・大文字と小文字・余り・特別の重みを 01 で区切り 00 で終える) を書き、キーのバイトの数を返す。最後のエラーは変えない。"
-unsupported = ["Kernel32Case::OtherLocale", "Kernel32Case::OtherMapFlags", "Kernel32Case::LengthBelowMinus1", "Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes", "Kernel32Case::SortKeyTargetTooSmall"]
-verified = ["sortkey.golden: char.0x00000001, char.0x00000002, char.0x00000003, char.0x00000004, char.0x00000005, char.0x00000006, char.0x00000007, char.0x00000008, char.0x00000009, char.0x0000000a, char.0x0000000b, char.0x0000000c, char.0x0000000d, char.0x0000000e, char.0x0000000f, char.0x00000010, char.0x00000011, char.0x00000012, char.0x00000013, char.0x00000014, char.0x00000015, char.0x00000016, char.0x00000017, char.0x00000018, char.0x00000019, char.0x0000001a, char.0x0000001b, char.0x0000001c, char.0x0000001d, char.0x0000001e, char.0x0000001f, char.0x00000020, char.0x00000021, char.0x00000022, char.0x00000023, char.0x00000024, char.0x00000025, char.0x00000026, char.0x00000027, char.0x00000028, char.0x00000029, char.0x0000002a, char.0x0000002b, char.0x0000002c, char.0x0000002d, char.0x0000002e, char.0x0000002f, char.0x00000030, char.0x00000031, char.0x00000032, char.0x00000033, char.0x00000034, char.0x00000035, char.0x00000036, char.0x00000037, char.0x00000038, char.0x00000039, char.0x0000003a, char.0x0000003b, char.0x0000003c, char.0x0000003d, char.0x0000003e, char.0x0000003f, char.0x00000040, char.0x00000041, char.0x00000042, char.0x00000043, char.0x00000044, char.0x00000045, char.0x00000046, char.0x00000047, char.0x00000048, char.0x00000049, char.0x0000004a, char.0x0000004b, char.0x0000004c, char.0x0000004d, char.0x0000004e, char.0x0000004f, char.0x00000050, char.0x00000051, char.0x00000052, char.0x00000053, char.0x00000054, char.0x00000055, char.0x00000056, char.0x00000057, char.0x00000058, char.0x00000059, char.0x0000005a, char.0x0000005b, char.0x0000005c, char.0x0000005d, char.0x0000005e, char.0x0000005f, char.0x00000060, char.0x00000061, char.0x00000062, char.0x00000063, char.0x00000064, char.0x00000065, char.0x00000066, char.0x00000067, char.0x00000068, char.0x00000069, char.0x0000006a, char.0x0000006b, char.0x0000006c, char.0x0000006d, char.0x0000006e, char.0x0000006f, char.0x00000070, char.0x00000071, char.0x00000072, char.0x00000073, char.0x00000074, char.0x00000075, char.0x00000076, char.0x00000077, char.0x00000078, char.0x00000079, char.0x0000007a, char.0x0000007b, char.0x0000007c, char.0x0000007d, char.0x0000007e, char.0x0000007f, text.[a], text.[A], text.[ab], text.[aB], text.[Ab], text.[AB], text.[a-b], text.[-ab], text.[ab-], text.[a--b], text.[a'b], text.['ab], text.[a, text.[, text.[co-op], text.[coop], text.[co, text.[a1], text.[1a], text.[10], text.[9], text.[a.b], text.[a_b], text.[file.dat], text.[FILE.DAT], text.[abc], text.[abd]", "sortkeyja.ja-golden: char.9149, char.91f0, char.82b5, char.82bd, char.8374, char.8348, char.838b, char.835f, char.82c9, char.8175, char.82a2, char.82b8, char.82e7, char.91cc, char.8cb1, char.94c5, char.32, char.8176, char.82aa, char.8dec, char.90ac, char.82b3, char.82ea, char.8141, char.82bb, char.82cc, char.9286, char.89f0, char.9380, char.82dc, char.82b7, line"]
+contract = "LOCALE_USER_DEFAULT の LCMAP_SORTKEY (NORM_IGNORECASE も) で、ASCII の 0x01-0x7F と日本語の地域の測った 2 バイトの文字 (漢字・かな・全角の記号、sortkeyja.ja-golden) の列の並べ方のキー (主・区別・大文字と小文字・余り・特別の重みを 01 で区切り 00 で終える) を書き、キーのバイトの数を返す。最後のエラーは変えない。 LCMAP_LOWERCASE か LCMAP_UPPERCASE は、列を地域 (0x411・0x409・0 の実行の既定) の ANSI コードページで UTF-16 にして写し、同じコードページのバイトに戻して書いてバイトの数を返す (NULL の入れ物は数だけ、列と同じ入れ物も書ける)。128 文字 (UTF-16) より長い列は成功で最後のエラーを 0 にし、他は変えない。足りない入れ物は入る文字まで書いて 0 と ERROR_INSUFFICIENT_BUFFER、NULL の列・長さ 0・地域 0x7777 は ERROR_INVALID_PARAMETER、旗 0 と両方の旗は ERROR_INVALID_FLAGS で 0。"
+unsupported = ["Kernel32Case::OtherLocale", "Kernel32Case::OtherMapFlags", "Kernel32Case::LengthBelowMinus1", "Kernel32Case::UnreadableString", "Kernel32Case::UnmeasuredSortBytes", "Kernel32Case::SortKeyTargetTooSmall", "Kernel32Case::UnmeasuredLocale", "Kernel32Case::UnmeasuredErrorPair", "Kernel32Case::UnreadableWritableMemory", "Kernel32Case::PartlyOverlappingBuffers", "Kernel32Case::SequenceOver4GiB"]
+verified = ["lcmapsize.golden: single.room, single.count, single.exact, single.short, pairs.room, pairs.short, western.room", "sortkey.golden: char.0x00000001, char.0x00000002, char.0x00000003, char.0x00000004, char.0x00000005, char.0x00000006, char.0x00000007, char.0x00000008, char.0x00000009, char.0x0000000a, char.0x0000000b, char.0x0000000c, char.0x0000000d, char.0x0000000e, char.0x0000000f, char.0x00000010, char.0x00000011, char.0x00000012, char.0x00000013, char.0x00000014, char.0x00000015, char.0x00000016, char.0x00000017, char.0x00000018, char.0x00000019, char.0x0000001a, char.0x0000001b, char.0x0000001c, char.0x0000001d, char.0x0000001e, char.0x0000001f, char.0x00000020, char.0x00000021, char.0x00000022, char.0x00000023, char.0x00000024, char.0x00000025, char.0x00000026, char.0x00000027, char.0x00000028, char.0x00000029, char.0x0000002a, char.0x0000002b, char.0x0000002c, char.0x0000002d, char.0x0000002e, char.0x0000002f, char.0x00000030, char.0x00000031, char.0x00000032, char.0x00000033, char.0x00000034, char.0x00000035, char.0x00000036, char.0x00000037, char.0x00000038, char.0x00000039, char.0x0000003a, char.0x0000003b, char.0x0000003c, char.0x0000003d, char.0x0000003e, char.0x0000003f, char.0x00000040, char.0x00000041, char.0x00000042, char.0x00000043, char.0x00000044, char.0x00000045, char.0x00000046, char.0x00000047, char.0x00000048, char.0x00000049, char.0x0000004a, char.0x0000004b, char.0x0000004c, char.0x0000004d, char.0x0000004e, char.0x0000004f, char.0x00000050, char.0x00000051, char.0x00000052, char.0x00000053, char.0x00000054, char.0x00000055, char.0x00000056, char.0x00000057, char.0x00000058, char.0x00000059, char.0x0000005a, char.0x0000005b, char.0x0000005c, char.0x0000005d, char.0x0000005e, char.0x0000005f, char.0x00000060, char.0x00000061, char.0x00000062, char.0x00000063, char.0x00000064, char.0x00000065, char.0x00000066, char.0x00000067, char.0x00000068, char.0x00000069, char.0x0000006a, char.0x0000006b, char.0x0000006c, char.0x0000006d, char.0x0000006e, char.0x0000006f, char.0x00000070, char.0x00000071, char.0x00000072, char.0x00000073, char.0x00000074, char.0x00000075, char.0x00000076, char.0x00000077, char.0x00000078, char.0x00000079, char.0x0000007a, char.0x0000007b, char.0x0000007c, char.0x0000007d, char.0x0000007e, char.0x0000007f, text.[a], text.[A], text.[ab], text.[aB], text.[Ab], text.[AB], text.[a-b], text.[-ab], text.[ab-], text.[a--b], text.[a'b], text.['ab], text.[a, text.[, text.[co-op], text.[coop], text.[co, text.[a1], text.[1a], text.[10], text.[9], text.[a.b], text.[a_b], text.[file.dat], text.[FILE.DAT], text.[abc], text.[abd]", "sortkeyja.ja-golden: char.9149, char.91f0, char.82b5, char.82bd, char.8374, char.8348, char.838b, char.835f, char.82c9, char.8175, char.82a2, char.82b8, char.82e7, char.91cc, char.8cb1, char.94c5, char.32, char.8176, char.82aa, char.8dec, char.90ac, char.82b3, char.82ea, char.8141, char.82bb, char.82cc, char.9286, char.89f0, char.9380, char.82dc, char.82b7, line"]
 
 [[api]]
 module = "kernel32"

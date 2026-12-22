@@ -2,6 +2,7 @@
 
 pub mod cases;
 pub(super) mod flat;
+pub(super) mod imagelist;
 pub(super) mod init;
 mod needs;
 
@@ -12,6 +13,10 @@ pub struct Comctl32 {
     pub(super) registered: u32,
     /// 実行ファイルの manifest がコモンコントロール版 6 を求めるか (初めて問われるまで `None`)。
     pub(super) version6: Option<bool>,
+    /// 画像の並び (ハンドルごと)。
+    lists: std::collections::BTreeMap<u32, imagelist::List>,
+    /// 画像の並びを作ったことがあるか (初めて作るときだけ最後のエラーが 0 になる)。
+    listed: bool,
 }
 
 impl crate::win::ctx::DllState for Comctl32 {
@@ -25,8 +30,9 @@ impl crate::win::ctx::DllState for Comctl32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Comctl32`] の [`crate::win::api::Dll::tables`])。win/comctl32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [
     &flat::APIS,
+    &imagelist::APIS,
     &init::APIS,
 ];
 

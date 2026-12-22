@@ -1,6 +1,6 @@
 //! 機械のフォント (msgothic.ttc) の面の読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
-use super::{CharRange, FontFile, Panose, ScanControl};
+use super::{CharRange, FontFile, OutlineUnits, Panose, ScanControl};
 use crate::win::gdi32::text::cleartype::Dropout;
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
@@ -56,6 +56,32 @@ fn the_pgothic_advances_follow_hmtx() {
     );
     let gothic_letters: u32 = ('A'..='Z').chain('a'..='z').map(|ch| u32::from(file.faces[0].advances[usize::from(glyph(&file, 0, ch))])).sum();
     assert_eq!(gothic_letters, 6656);
+}
+
+/// GetOutlineTextMetricsA の寸法の欄 (三つの面で同じ、PANOSE の等幅の印だけ違う) と、日本語の名前。
+#[test]
+fn the_pgothic_outline_units_are_read() {
+    let file = gothic();
+    let units_of = |panose: [u8; 10]| OutlineUnits {
+        panose,
+        embedding: 8,
+        selection: 0x40,
+        slope: [1, 0],
+        italic_angle: 0,
+        typo: [220, -36, 0],
+        bounds: [-250, -35, 255, 220],
+        mac: [220, -36, 0],
+        lowest_ppem: 25,
+        subscript: [128, 128, 0, 92],
+        superscript: [128, 128, 0, 220],
+        strikeout: [13, 66],
+        underline: [-17, 19],
+    };
+    assert_eq!(file.faces[0].outline, units_of([2, 11, 6, 9, 7, 2, 5, 8, 2, 4]));
+    assert_eq!(file.faces[1].outline, units_of([2, 11, 6, 0, 7, 2, 5, 8, 2, 4]));
+    assert_eq!(file.faces[2].outline, units_of([2, 11, 6, 0, 7, 2, 5, 8, 2, 4]));
+    let japanese: Vec<(u16, Vec<u16>)> = file.faces[2].spellings.iter().filter(|spelling| spelling.language == 0x411).map(|spelling| (spelling.id, spelling.units.clone())).collect();
+    assert_eq!(japanese, [(1, units("ＭＳ Ｐゴシック")), (2, units("標準")), (3, units("Microsoft:ＭＳ Ｐゴシック")), (4, units("ＭＳ Ｐゴシック"))]);
 }
 
 #[test]
