@@ -61,10 +61,14 @@ pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sourc
 ///
 /// 形式と色表の比べは作るときの一度だけで、色を通す変換は最後に見た値の答えを覚える (絵は同じ値が続くことが多く、
 /// 色表の全ての色との距離を画素ごとに計算し直さない)。
-struct Conversion<'a> {
+pub(super) struct Conversion<'a> {
     api: &'static str,
-    from: &'a Pixels,
-    to: &'a Pixels,
+    /// 転送元の形式と色表。
+    from: (Depth, &'a [Quad]),
+    /// 転送先の形式と色表。
+    to: (Depth, &'a [Quad]),
+    /// 転送元の色表の外の番号の画素の色 (`None` は扱わない)。
+    outside: Option<Rgb>,
     /// 生の値と変えた値の組。生の値から決まる場所に置き、同じ場所の古い組は捨てる。同じ形式の変換では空。
     seen: Vec<Option<(u32, u32)>>,
 }
@@ -78,22 +82,32 @@ impl<'a> Conversion<'a> {
     /// # 契約
     /// - 後: 同じ形式 (色表の番号の形式は同じ色表) なら生の値のままの、違えば色を通す変換
     fn new(api: &'static str, from: &'a Pixels, to: &'a Pixels) -> Conversion<'a> {
-        let depth = from.layout().depth();
-        let same = depth == to.layout().depth() && (depth.masks().is_some() || from.palette() == to.palette());
-        Conversion { api, from, to, seen: if same { Vec::new() } else { vec![None; SEEN] } }
+        let (from, to) = ((from.layout().depth(), from.palette()), (to.layout().depth(), to.palette()));
+        let same = from.0 == to.0 && (from.0.masks().is_some() || from.1 == to.1);
+        Conversion { api, from, to, outside: None, seen: if same { Vec::new() } else { vec![None; SEEN] } }
+    }
+
+    /// メモリの DIB の画素 `from` から `to` への変換 (SetDIBitsToDevice)。
+    ///
+    /// # 契約
+    /// - 後: 同じ直接色の形式なら生の値のまま、色表の番号の形式は色表が同じでも色を通し、色表の外の番号を黒 (guest/dibdevice.golden の index8.used10) にする変換 @test(sake::guests dibdevice::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&str, (Depth, &[Quad]), (Depth, &[Quad])) -> Conversion)]
+    pub(super) fn of_memory(api: &'static str, from: (Depth, &'a [Quad]), to: (Depth, &'a [Quad])) -> Conversion<'a> {
+        let same = from.0 == to.0 && from.0.masks().is_some();
+        Conversion { api, from, to, outside: Some(device::BLACK), seen: if same { Vec::new() } else { vec![None; SEEN] } }
     }
 
     /// 生の値の並び `raws` を変えて `out` の後ろに足す。
     ///
     /// # 契約
-    /// - 拒む: 色表の外の番号の画素か、色表が空の転送先なら `End`
+    /// - 拒む: 色表の外の番号の画素 (`outside` の色があれば拒まずその色) か、色表が空の転送先なら `End`
     /// - 後: 値ごとに、同じ形式なら生の値のまま、違えば色を通して転送先の形式の値 (8 ビットは最も近い色の番号) を順に足す
     /// - 変える: self.seen, out
     /// - 失敗: 変えうる self.seen, out — 変えられた画素まで足す
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, &[u32], &mut Vec<u32>) -> Result<(), End>)]
-    fn row(&mut self, raws: &[u32], out: &mut Vec<u32>) -> Result<(), End> {
+    pub(super) fn row(&mut self, raws: &[u32], out: &mut Vec<u32>) -> Result<(), End> {
         if self.seen.is_empty() {
             out.extend_from_slice(raws);
             return Ok(());
@@ -104,8 +118,8 @@ impl<'a> Conversion<'a> {
             let value = match *slot {
                 Some((seen, value)) if seen == *raw => value,
                 Some(_) | None => {
-                    let color = from_raw(*raw, self.from.layout().depth(), self.from.palette()).ok_or(unsupported(self.api, Gdi32Case::PixelOutsideColorTable))?;
-                    let value = to_raw(color, self.to.layout().depth(), self.to.palette()).ok_or(unsupported(self.api, Gdi32Case::DibEmptyColorTable))?;
+                    let color = from_raw(*raw, self.from.0, self.from.1).or(self.outside).ok_or(unsupported(self.api, Gdi32Case::PixelOutsideColorTable))?;
+                    let value = to_raw(color, self.to.0, self.to.1).ok_or(unsupported(self.api, Gdi32Case::DibEmptyColorTable))?;
                     *slot = Some((*raw, value));
                     value
                 }
