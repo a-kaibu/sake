@@ -6,7 +6,7 @@
 #include "wicpng.h"
 
 #define ROW (BIG_WIDTH * 3)
-static unsigned char work[sizeof big + 64];
+static unsigned char work[sizeof big + 8192];
 static unsigned char good[ROW * BIG_HEIGHT];
 static unsigned char pixels[ROW * BIG_HEIGHT];
 
@@ -135,9 +135,43 @@ static DWORD shortened(DWORD count) {
     return BIG_DATA + 8 + count + 16;
 }
 
+/* 中身の前に空の区画 (5 バイト) を blocks 個足し、最後の検査の数を壊す。count が 0 でなければ、終わりの count バイトを二つ目の塊に分ける。 */
+static DWORD padded(DWORD blocks, DWORD count) {
+    static const unsigned char empty[5] = {0, 0, 0, 0xff, 0xff};
+    DWORD i, length = BIG_LENGTH + blocks * 5, size;
+    unsigned char *data = work + BIG_DATA + 8;
+    fresh();
+    for (i = BIG_LENGTH; i-- > 2;) {
+        data[i + blocks * 5] = big[BIG_DATA + 8 + i];
+    }
+    for (i = 0; i < blocks; i++) {
+        copy_bytes(data + 2 + i * 5, empty, 5);
+    }
+    data[length - 1] ^= 1;
+    size = shortened(length);
+    if (count != 0) {
+        unsigned char tail[16];
+        copy_bytes(tail, data + length - count, count);
+        shortened(length - count);
+        data += length - count + 4;
+        fill(data, 0, 4);
+        data[3] = (unsigned char)count;
+        data[4] = 'I';
+        data[5] = 'D';
+        data[6] = 'A';
+        data[7] = 'T';
+        copy_bytes(data + 8, tail, count);
+        fill(data + 8 + count, 0, 4);
+        copy_bytes(data + 12 + count, big + sizeof big - 12, 12);
+        size += 12;
+    }
+    return size;
+}
+
 static void broken(void) {
     static const DWORD cuts[] = {0, 1, 2, 3, 40, 400, 3000, 8000, 12000, BIG_LENGTH - 60, BIG_LENGTH - 5, BIG_LENGTH - 4, BIG_LENGTH - 1};
     static const DWORD spots[] = {3, 10, 30, 60, 90, 200, 3000, 6000, 9000, 12000, BIG_LENGTH - 20, BIG_LENGTH - 6};
+    static const DWORD pads[][2] = {{0, 1}, {0, 3}, {0, 4}, {0, 5}, {0, 6}, {0, 7}, {0, 12}, {698, 0}, {699, 0}, {700, 0}, {701, 0}, {1518, 0}, {1519, 0}, {1520, 0}};
     static const unsigned char heads[][2] = {{0x78, 0x9c}, {0x78, 0x00}, {0x79, 0x18}, {0x88, 0x1c}, {0x18, 0x19}, {0x08, 0x1d}, {0x78, 0xbb}, {0x58, 0x85}};
     unsigned char *data = work + BIG_DATA + 8;
     DWORD i;
@@ -164,6 +198,11 @@ static void broken(void) {
         put_byte(data[1]);
         put(" ");
         picture("head", sizeof big);
+    }
+    for (i = 0; i < sizeof pads / sizeof *pads; i++) {
+        line("pad", pads[i][0]);
+        line("split", pads[i][1]);
+        picture("padded", padded(pads[i][0], pads[i][1]));
     }
     fresh();
     data[2] |= 6;

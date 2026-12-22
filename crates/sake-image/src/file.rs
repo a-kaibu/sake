@@ -5,6 +5,7 @@
 mod bmp;
 mod gif;
 mod inflate;
+mod jpeg;
 #[cfg(kani)]
 mod proofs;
 mod png;
@@ -22,6 +23,8 @@ pub enum Container {
     Bmp,
     /// GIF。
     Gif,
+    /// JPEG。
+    Jpeg,
     /// PNG。
     Png,
 }
@@ -33,7 +36,7 @@ pub enum Fault {
     Unknown,
     /// 入れ物の名乗りはあるが見出しが違う (WINCODEC_ERR_UNKNOWNIMAGEFORMAT)。
     Header,
-    /// 幅か高さが 0 の PNG (WINCODEC_ERR_BADHEADER)。
+    /// 幅か高さが 0 の PNG と、見出しの壊れた JPEG (WINCODEC_ERR_BADHEADER)。
     Empty,
     /// 見出しの途中で終わる (WINCODEC_ERR_STREAMREAD)。
     Short,
@@ -160,6 +163,8 @@ impl File {
             Ok(File { container: Container::Png, pictures: vec![png::read(data)?] })
         } else if data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a") {
             Ok(File { container: Container::Gif, pictures: gif::read(data)? })
+        } else if data.starts_with(jpeg::SIGNATURE) {
+            Ok(File { container: Container::Jpeg, pictures: vec![jpeg::read(data)?] })
         } else if other_container(data) {
             Err(Unread::Unmeasured)
         } else {
@@ -195,11 +200,11 @@ fn dword(data: &[u8], at: usize) -> Option<u32> {
 /// 読まない入れ物の名乗りか。
 ///
 /// # 契約
-/// - 後: TIFF・JPEG XR・ICO・CUR・DDS・JPEG・WebP・HEIF の始まりなら真。名乗りの途中で終わるファイルは偽 @test(files_are_known_by_their_first_bytes)
+/// - 後: TIFF・JPEG XR・ICO・CUR・DDS・WebP・HEIF の始まりなら真。名乗りの途中で終わるファイルは偽 @test(files_are_known_by_their_first_bytes)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 fn other_container(data: &[u8]) -> bool {
-    let known: [&[u8]; 8] = [b"II*\0", b"MM\0*", b"II\xbc", &[0, 0, 1, 0], &[0, 0, 2, 0], b"DDS ", b"\xff\xd8\xff", b"RIFF"];
+    let known: [&[u8]; 7] = [b"II*\0", b"MM\0*", b"II\xbc", &[0, 0, 1, 0], &[0, 0, 2, 0], b"DDS ", b"RIFF"];
     known.iter().any(|start| data.starts_with(start)) || data.get(4..8) == Some(b"ftyp")
 }
