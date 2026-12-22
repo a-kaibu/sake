@@ -1,0 +1,30 @@
+name: probe-gdi
+on:
+  push:
+    branches: [claude/project-thread-jobzfw]
+    paths: ['.github/workflows/probe-gdi.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: scripts/ci/system-fonts.ps1
+      - name: uspdump
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > uspdump.exe
+          H4sIAAAAAAAC/+1ZfVBU1xU/D1aDYISIqLVqVucpJAV8bz/YNcVmgQVxRF1FlqnmgxWe7sKyS5dHio1NoMYpK26rM6Y6U9NRSWLq5A+TWkVDDLbRSKpJatSYxFgj/fAjNk1H8aOxt7/79gGKpPUPZzqM3p1zzz3nnnvOued+vHfezlpQTwIRGejm4qD/XeoBwx7cPYy2Dzk0oVUoOjRhvtdXa6wJBZeEPNXGck8gEFSNixRjqC5g9AWMzjnFxupghZIpErnyiYoEA31r1Pk93fpOUYyQIAwjiueKdWaSDt1e8XYM0WCd043J1TuJWHKs0ASTdAVJvaq6y/HJ0SHfWGBqBALTBrmxdPtFTcW8/kt/pqrUq8CjhugOxd8afCNRWWaowqN6iC7HRRk3xaTXRUdmVIwO8EWUorGh0bfItWeGFH+wPDonbXG53Jhb5HLpXrmrSklxqbvxi1bsispLLKU+1UEt6ZKDIm3i1+iVu0rd3vU4Y954o4NYShP63SxlFRdrlyHmFx1ud4nba8AYF0tZncqRlXexlBdBNOdTy9ugvAfGZ1N3x6vo8F77x4IexitgtDYwxnZdRRVeRQ6wgbI5ampDvbzdUPe3Vt7bYoepFguvJFS7GuFms3UZNEQay9C//Ioj9EikMUlrxoemvJGHVlOR6AgfN1xvcoo5lUJpZUxJZZz3xVii8PXw++xY+Gr4Sz6VvLpjOY1Xr0Nj3euVFJ1neP82oTmDz+Utbv6NQwcPHpQ7wqo4IuwUjc2GCCEyaIoNHVK4SJRaR2E46NGXjzNVFOWOuXrxrkaQgRGmtVzvV3s288k6xXTXXHYUOC1S8Ozi8HMqX4yCun9WUsQpOl2VT0SeE+PAcnF1LGUjxsodWrTCbdFAtUUD1doTqPA0HqTwNItW8zDBs7ERtcgBlRaXu1LA7DRtG6Bt+TLRQvUJQNmUGN7CV5sP8WZrFV884q04zLNScHu5FQy2sJRWDN7vFJOp2SlKCO1wuStsEd2wYXC5vbsmQ87KNxNLaeATtohye2HDMkMyRRxCXZfc5Y4UiYa5LsiPd0UlmzO4JKKhinFcz1BXpeD9ba+io5q5iComN/vF0eEzlzv3nouNGIZHDA3hsw/txRI0zWazl18fEj76w8/lC+F0sUTzpuRWb9Kj3gwWdG8ulES9ceueWDVPjoX9YlxJP54cw5zHRrwTehz6fztjCe+7/Bl2kSGx8MztOoUlN1Ar92bXb1AlFu59xyDyW0HumNGwDJsuMkP3Zr5omDfXdad9tg9An7MHms+btMthoDmtXVoDzWnLQHTaPiCcjvHuvPEcag/kZjzUcpZffSJxxYUrjEUfTCnbU7XHU1qzKo52s6NoprOU9Vwaz2THtAPwMHHFY5DvwuNbaOUe7xI0ZjqYlQ+zFBXCB++W8gqiuhkwXNDSwHhqQPpknFM8xeTaNO8kOK8C3OXVnhr5T0I7kcBzlVVL/EsXiwmTroBejVTijFfxVOzO+2ArUhmeFGZ5wRDO069AbwMteqvV+oRG6gJ9BHQ2UhEkLaOQpwziOZCj2lNfQ8k8vxnEkzJjwFOtPHBY/BB0DWwMrgnWquwTGo58r17LhwQ6AcuDiNinbB87y47Tv2kY+4CdwAwqeHIzKLbnFVfQch09/Zu5YGY+tZORVRFjO+khYTw1ol+4QTpWo4YiK2sgnvwlgTMUNjOQX8mUgxwpj5yUTx5aJOWyKsY0j76xl51hJ9nH+LX3/F5iL73/Lm2+wWp/JYZdJBO0noP9++CYXsAlehBwvz4nE72GOMyhCbQO2IfZTGUddJJ23TyOeJr4Y0gsBH4SuIO+h/p3FKCfAD8Db9xUR9X0McZpo0BjkfjbMI8p26Cl1unsMH1ISzXdCb3aNXmFJ7iQPAVcBvx94GeBD9MWjSqlROCvWDuXZL/Uou2kp2k6vd1j06lZIXBnQGanJjOGvQu7n/bI8LwVewHcB1B/qWWzo2B1AW3oM2fufR5kPgceD5hMI0B9wXZTG7CTYtkpdo0K6Wi/8+H7pgByLwNbgd8EflSLeAuox9lJ/gmENbFzeuS5r+Ow9nNpWY+v48C1APLJpsWcr+tptg97cGMfX5Gd0+OQmahn8Im0BlSQ7aCVwE9h3DXseAWv4zfvh2v6lwGbNj8cGUqB/HnsD6wf2wrpkTgff6Fn+p3jyKhVbS/CMnsPGDkV5rYRdRm0I4bsLOR+CryUrw7rZEfoDD3fr74QJJ7So/Ed4CU8yQQ+QlWon4eX3wXex76mnwGHdMuABY+tuf5kYvYlSrj1WGCV9sHiOTTjek4rr0+xPeSgE+i/iP6+AxPJBP4JmgpwA9IBTsAYwCg+CpgA49A+DbjG54xdNBLtTl2HHYA7iNYC/gyjcYB0AE6EsF2H41hUnMSYQh3W8ztR8yYRN0f0Jorp54QPwm2B28YwBLITtX3P2zFYzYl6O1a7AaJtA9qL9PZgcNfSTPIhqj76Ec52FXaGEdFVsNtsuIkk7TcP9BKcXz8kQrchb7zjI/rKZ/SRJz0+xD7ip/nWOzEn5PP4aVax0TU9qHp95dBgpPvj9d7u74dJfUalpfa2j6VFv8tl38DrBK8JtPcG3gXwtqf2fxm3g/8e4CTgYrcM5EcDMgG5ABegjNviugHrAS+nRUV3AB9Iu/O6cLHU+1RXKFiu1NaCmq6oxWpFoSdQ4ee3Mc2q86u+3KWqMj9Y6qtQ8rweHvLSkE9VCnyaSE5FRUEwoM5SqucptcG6ULmSz5+xlBdSPKqSF6yu8ai+RX7FmdfLdc7ILVbKVV8w0MvjSnJAORW/oipzFlVCgKIecas5uXlwQPXWzojypvuX1nhnBCp8cLyUyxVjXLnaO65YUXOr8oL+YEin5iv1ai9dHvLVqAUhRcnzlHuVHo7L7ylXqEoJBRS/2ZRZ4ffTkgqf3qqrrZElrXWv9FxB2tbTrrjjeFkRtI/N98pdU3Bx8q+Lw6RkKU3KlKzSI9J0abZUIi2UyqWApErPSiukX0gvSC3S69JOqU16Rxonp8q5cp38mvyWvF8+KH8kfyZ3ykweafq2yWiaZHrYZDJlmxaYykyLTStNq00tpl+bzpj+brpoGmEeY84wm8115qfNjeZN5i3m3eZ2c6wlzjLFYrWUWBZaAhbVstPSZum0nLUMsSZaJ1rTrFXWGus66wvWN62/tx6znrB2Wo1Zk7KKsuZlhbLqs5qz1mStzzqa9UmWYLvPlmrLsDlsBbZZtpW2n9t22NpsJ2ynbZds/7LF2B+1O+1V9h/Y19jX2bfat9lb7X+w/9H+V3vy1Oh/LEN5PCSDdDct/38AkCf1dgAcAAA=
+          B64
+          set +e
+          timeout 90 ./uspdump.exe > uspdump.txt
+          echo "exit-uspdump=$?"
+          echo "BEGIN-uspdump"
+          gzip -9c uspdump.txt | base64 -w 4000
+          echo "END-uspdump"
