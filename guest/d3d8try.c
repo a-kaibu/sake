@@ -1,3 +1,4 @@
+#pragma clang diagnostic ignored "-Wunused-function"
 /*
  * Direct3D 8 の描画の関数のシナリオ (d3d8)。DrawPrimitive・DrawIndexedPrimitive とそれぞれの UP の答え (描いている間か、種類と数、
  * 頂点の形・流れ・番号のバッファの有無)、UP の後に外れる流れと番号のバッファ、番号の足し数、面の一枚の描き方、曲面、ProcessVertices、
@@ -10,11 +11,13 @@
 
 static void *jump[5];
 static DWORD danger;
-#define CAUGHT(value) ({ DWORD r_; if (__builtin_setjmp(jump) == 0) { danger = 1; r_ = (value); } else { r_ = 0xDEADDEADu; } danger = 0; r_; })
+static DWORD seen[1];
+#define CAUGHT(value) ({ DWORD r_; if (__builtin_setjmp(jump) == 0) { danger = 1; r_ = (value); } else { r_ = seen[0]; } danger = 0; r_; })
 __declspec(dllimport) void *__stdcall AddVectoredExceptionHandler(DWORD, void *);
 static LONG __stdcall caught(void *info) {
     DWORD code = **(DWORD **)info;
-    if (danger != 0 && code == 0xC0000005u) {
+    if (danger != 0 && (code == 0xC0000005u || code == 0xE06D7363u || code == 0xC0000094u)) {
+        *seen = code;
         __builtin_longjmp(jump, 1);
     }
     return 0;
@@ -132,39 +135,27 @@ static void four(CORNER *list) {
 
 /* 描いている間の外と中、種類と数ごとの答え。 */
 static void returns(void) {
-    static const DWORD kinds[] = {0, 1, 2, 3, 4, 5, 6, 7, 0x80000000u};
-    static const DWORD counts[] = {0, 1, 2, 4};
-    CORNER list[12];
     static const WORD order[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
-    DWORD i, j, got[4];
+    CORNER list[12];
     four(list);
-    line("outside.up", draw_up(4, 1, list, sizeof(CORNER)));
-    line("outside.indexed.up", draw_indexed_up(4, 0, 3, 1, order, INDEX16, list, sizeof(CORNER)));
-    line("outside.draw", call3(DEVICE8_DRAW_PRIMITIVE, 4, 0, 1));
-    line("outside.indexed", call5(DEVICE8_DRAW_INDEXED_PRIMITIVE, 4, 0, 3, 0, 1));
-    line("shader.none", call1(DEVICE8_SET_VERTEX_SHADER, 0));
-    call0(DEVICE8_BEGIN_SCENE);
-    line("shader.none.up", draw_up(4, 1, list, sizeof(CORNER)));
     line("shader", call1(DEVICE8_SET_VERTEX_SHADER, FVF));
-    for (i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
-        for (j = 0; j < 4; j++) {
-            got[j] = CAUGHT(draw_up(kinds[i], counts[j], list, sizeof(CORNER)));
-        }
-        d3d_words("kind.up", kinds[i], got, 4);
-        for (j = 0; j < 4; j++) {
-            got[j] = CAUGHT(draw_indexed_up(kinds[i], 0, 12, counts[j], order, INDEX16, list, sizeof(CORNER)));
-        }
-        d3d_words("kind.indexed.up", kinds[i], got, 4);
-    }
-    line("null.up", draw_up(4, 1, NULL, sizeof(CORNER)));
-    line("stride0.up", draw_up(4, 1, list, 0));
-    line("stride12.up", draw_up(4, 1, list, 12));
-    line("null.indices", draw_indexed_up(4, 0, 3, 1, NULL, INDEX16, list, sizeof(CORNER)));
-    line("null.vertices", draw_indexed_up(4, 0, 3, 1, order, INDEX16, NULL, sizeof(CORNER)));
+    call0(DEVICE8_BEGIN_SCENE);
+    line("vertices0", draw_indexed_up(4, 0, 0, 1, order, INDEX16, list, sizeof(CORNER)));
     line("format0", draw_indexed_up(4, 0, 3, 1, order, 0, list, sizeof(CORNER)));
     line("format21", draw_indexed_up(4, 0, 3, 1, order, 21, list, sizeof(CORNER)));
-    line("vertices0", draw_indexed_up(4, 0, 0, 1, order, INDEX16, list, sizeof(CORNER)));
+    line("stride12.up", draw_up(4, 1, list, 12));
+    line("stride0.up", draw_up(4, 1, list, 0));
     line("indexed.stride0", draw_indexed_up(4, 0, 3, 1, order, INDEX16, list, 0));
+    line("null.up", draw_up(4, 1, NULL, sizeof(CORNER)));
+    line("null.vertices", draw_indexed_up(4, 0, 3, 1, order, INDEX16, NULL, sizeof(CORNER)));
+    line("null.indices", draw_indexed_up(4, 0, 3, 1, NULL, INDEX16, list, sizeof(CORNER)));
+    line("after", draw_up(4, 1, list, sizeof(CORNER)));
+    picture("after");
+    line("kind7.count0", draw_up(7, 0, list, sizeof(CORNER)));
+    line("kind7", draw_up(7, 1, list, sizeof(CORNER)));
+    line("kind7.indexed", draw_indexed_up(7, 0, 12, 1, order, INDEX16, list, sizeof(CORNER)));
+    line("kind80000000", draw_up(0x80000000u, 1, list, sizeof(CORNER)));
+    line("after.kind7", draw_up(4, 1, list, sizeof(CORNER)));
     call0(DEVICE8_END_SCENE);
 }
 
@@ -224,7 +215,6 @@ static void buffers(void) {
     clear();
     line("draw.count0", call3(DEVICE8_DRAW_PRIMITIVE, 4, 0, 0));
     line("draw.kind0", call3(DEVICE8_DRAW_PRIMITIVE, 0, 0, 1));
-    line("draw.kind7", call3(DEVICE8_DRAW_PRIMITIVE, 7, 0, 1));
     picture("draw.none");
     line("draw.1", call3(DEVICE8_DRAW_PRIMITIVE, 4, 3, 1));
     picture("draw.start3");
@@ -437,7 +427,7 @@ static void front(void) {
 
 void entry(void) {
     HINSTANCE instance = GetModuleHandleA(NULL);
-    WNDCLASSA wc = {0, DefWindowProcA, 0, 0, NULL, NULL, NULL, NULL, NULL, "SakeD3d8draw"};
+    WNDCLASSA wc = {0, DefWindowProcA, 0, 0, NULL, NULL, NULL, NULL, NULL, "SakeD3d8try"};
     static const DWORD behaviors[2] = {0x20, 0x40};
     DWORD words[PRESENT8_WORDS];
     DWORD i;
@@ -445,7 +435,7 @@ void entry(void) {
     AddVectoredExceptionHandler(1, caught);
     wc.instance = instance;
     RegisterClassA(&wc);
-    window = CreateWindowExA(0, "SakeD3d8draw", "d3d8draw", 0x00CA0000u, 26, 26, 336, 279, NULL, NULL, instance, NULL);
+    window = CreateWindowExA(0, "SakeD3d8try", "d3d8draw", 0x00CA0000u, 26, 26, 336, 279, NULL, NULL, instance, NULL);
     d3d = Direct3DCreate8(220);
     if (d3d == NULL) {
         ExitProcess(1);
@@ -466,15 +456,10 @@ void entry(void) {
         line("target", SLOT(CALL6, dev, DEVICE8_CREATE_RENDER_TARGET)(dev, SIDE, SIDE, D3DFMT_A8R8G8B8, 0, 1, (DWORD)&target));
         line("target.set", call2(DEVICE8_SET_RENDER_TARGET, (DWORD)target, 0));
         returns();
-        buffers();
-        transformed();
-        rest();
-        cursor();
-        front();
         d3d_release("target.release", target);
         d3d_release("dev.release", dev);
     }
     d3d_release("d3d.release", d3d);
-    put("d3d8draw: end\r\n");
+    put("d3d8try: end\r\n");
     ExitProcess(42);
 }

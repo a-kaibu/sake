@@ -716,11 +716,82 @@ static DWORD foggy(DWORD i) {
     return shape(form, rare(5) && !is_open, rare(2));
 }
 
+/* 切り詰めの表: 段 0 の色とアルファの演算の全ての組を、溢れた値がそのまま次の段の掛け算に見える形で描く。 */
+static DWORD clamped(DWORD i) {
+    static const DWORD operations[] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 16, 24, 25, 26};
+    plain();
+    call2(DEVICE8_SET_TEXTURE, 0, (DWORD)textures[i % 3]);
+    stage(0, 1, operations[i % 16]);
+    stage(0, 4, operations[i / 16 % 16]);
+    still(0, 1);
+    stage(0, 2, argument() & 0x17);
+    stage(0, 3, argument() & 0x17);
+    stage(0, 26, argument() & 0x17);
+    stage(0, 5, argument() & 0x17);
+    stage(0, 6, argument() & 0x17);
+    stage(0, 27, argument() & 0x17);
+    stage(1, 1, 4);
+    stage(1, 2, 1 | (rare(3) ? 0x20 : 0));
+    stage(1, 3, 3);
+    stage(1, 4, 4);
+    stage(1, 5, 1);
+    stage(1, 6, 3);
+    still(1, 1);
+    call2(DEVICE8_SET_TEXTURE, 1, 0);
+    end_stage(2);
+    return even(&placed[2]);
+}
+
+/* 直線の霧の始まりと終わりの順。 */
+static DWORD reversed(DWORD i) {
+    DWORD hr = foggy(3 * i + 1);
+    static const float ends[][2] = {{0.5f, 0.5f}, {0.75f, 0.25f}, {0.25f, 0.75f}, {0, 0}, {1, 0}, {0.5f, 0.25f}};
+    render(28, 1);
+    render(35, 3);
+    render(36, bits(ends[i % 6][0]));
+    render(37, bits(ends[i % 6][1]));
+    return hr | shape(&placed[2], 0, rare(2));
+}
+
+/* 頂点を分け合う番号の描画。 */
+static DWORD shared(DWORD i) {
+    static const VERTEX forms[] = {{0x44, 5}, {0x1C4, 8}, {0x142, 6}, {0x42, 4}};
+    const VERTEX *form = &forms[below(4)];
+    static WORD order[12];
+    static const DWORD kinds[] = {4, 4, 5, 6};
+    static const DWORD most[] = {4, 4, 6, 6};
+    DWORD kind = below(4);
+    DWORD wide[12];
+    DWORD k;
+    plain();
+    matrices();
+    call2(DEVICE8_SET_TEXTURE, 0, 0);
+    stage(0, 1, 2);
+    stage(0, 2, 0);
+    stage(0, 4, 2);
+    stage(0, 5, 0);
+    end_stage(1);
+    render(22, 1 + below(3));
+    render(9, 1 + (i % 4 != 0));
+    vertices(list2, form, MOST, rare(2));
+    for (k = 0; k < 12; k++) {
+        do {
+            order[k] = (WORD)below(MOST);
+        } while ((k > 0 && order[k] == order[k - 1]) || (k > 1 && order[k] == order[k - 2]));
+        wide[k] = order[k];
+    }
+    call1(DEVICE8_SET_VERTEX_SHADER, form->fvf);
+    d3d_words(" L", kinds[kind], list2, MOST * form->words);
+    d3d_words(" IX", 0, wide, 12);
+    line(" count", most[kind]);
+    return SLOT(CALL8, dev, DEVICE8_DRAW_INDEXED_PRIMITIVE_UP)(dev, kinds[kind], 0, MOST, most[kind], (DWORD)order, 101, (DWORD)list2, 4 * form->words);
+}
+
 typedef DWORD (*FAMILY)(DWORD);
 
 void entry(void) {
-    static const FAMILY families[] = {fetch, share, combined, mixed, foggy};
-    static const DWORD counts[] = {640, 256, 640, 240, 60};
+    static const FAMILY families[] = {fetch, share, combined, mixed, foggy, clamped, reversed, shared};
+    static const DWORD counts[] = {640, 256, 640, 240, 60, 512, 48, 400};
     static const DWORD whole[6] = {0, 0, SIDE, SIDE, 0, ONE};
     DWORD f, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);

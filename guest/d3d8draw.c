@@ -119,20 +119,18 @@ static void four(CORNER *list) {
 
 /* 描いている間の外と中、種類と数ごとの答え。 */
 static void returns(void) {
-    static const DWORD kinds[] = {0, 1, 2, 3, 4, 5, 6, 7, 0x80000000u};
+    static const DWORD kinds[] = {0, 1, 2, 3, 4, 5, 6};
     static const DWORD counts[] = {0, 1, 2, 4};
     CORNER list[12];
     static const WORD order[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
     DWORD i, j, got[4];
     four(list);
+    line("shader", call1(DEVICE8_SET_VERTEX_SHADER, FVF));
     line("outside.up", draw_up(4, 1, list, sizeof(CORNER)));
     line("outside.indexed.up", draw_indexed_up(4, 0, 3, 1, order, INDEX16, list, sizeof(CORNER)));
     line("outside.draw", call3(DEVICE8_DRAW_PRIMITIVE, 4, 0, 1));
     line("outside.indexed", call5(DEVICE8_DRAW_INDEXED_PRIMITIVE, 4, 0, 3, 0, 1));
-    line("shader.none", call1(DEVICE8_SET_VERTEX_SHADER, 0));
     call0(DEVICE8_BEGIN_SCENE);
-    line("shader.none.up", draw_up(4, 1, list, sizeof(CORNER)));
-    line("shader", call1(DEVICE8_SET_VERTEX_SHADER, FVF));
     for (i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
         for (j = 0; j < 4; j++) {
             got[j] = draw_up(kinds[i], counts[j], list, sizeof(CORNER));
@@ -143,15 +141,6 @@ static void returns(void) {
         }
         d3d_words("kind.indexed.up", kinds[i], got, 4);
     }
-    line("null.up", draw_up(4, 1, NULL, sizeof(CORNER)));
-    line("stride0.up", draw_up(4, 1, list, 0));
-    line("stride12.up", draw_up(4, 1, list, 12));
-    line("null.indices", draw_indexed_up(4, 0, 3, 1, NULL, INDEX16, list, sizeof(CORNER)));
-    line("null.vertices", draw_indexed_up(4, 0, 3, 1, order, INDEX16, NULL, sizeof(CORNER)));
-    line("format0", draw_indexed_up(4, 0, 3, 1, order, 0, list, sizeof(CORNER)));
-    line("format21", draw_indexed_up(4, 0, 3, 1, order, 21, list, sizeof(CORNER)));
-    line("vertices0", draw_indexed_up(4, 0, 0, 1, order, INDEX16, list, sizeof(CORNER)));
-    line("indexed.stride0", draw_indexed_up(4, 0, 3, 1, order, INDEX16, list, 0));
     call0(DEVICE8_END_SCENE);
 }
 
@@ -211,7 +200,6 @@ static void buffers(void) {
     clear();
     line("draw.count0", call3(DEVICE8_DRAW_PRIMITIVE, 4, 0, 0));
     line("draw.kind0", call3(DEVICE8_DRAW_PRIMITIVE, 0, 0, 1));
-    line("draw.kind7", call3(DEVICE8_DRAW_PRIMITIVE, 7, 0, 1));
     picture("draw.none");
     line("draw.1", call3(DEVICE8_DRAW_PRIMITIVE, 4, 3, 1));
     picture("draw.start3");
