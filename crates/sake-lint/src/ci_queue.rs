@@ -7,15 +7,14 @@
 //!   走っている run は最後まで走り、待っている古いコミットの run だけを新しい push が置き換える (こた 2026-12-22「飛ばす」。
 //!   コミットごとの組では、続けてマージした数だけ 9 ジョブが枠を塞いだ)。
 //! - 取り消された run でジョブを始めない: ジョブの条件に `always()` を書かない (`!cancelled()` を使う)。
-//! - PR ごとの変異試験は一つのジョブ (差分の変異 10 件まで、`mutants.py pr`)。それを超える分と main に入った全ての
-//!   差分は夜間 (nightly.yml) が、変異の数から決めた shard で当てる (こた 2026-12-20「mutation は最低限にして
-//!   夜間バッチでもいい」。PR ごとの 8 個の shard が枠を塞いでいた)。
+//! - 変異試験は PR では走らせず、main に入った全ての差分に毎朝 (nightly.yml) が、変異の数から決めた shard で当てる
+//!   (こた 2026-12-22、重い検査は一日一度。PR ごとの 8 個の shard が枠を塞いでいた)。
 //! - Windows のジョブは、ツールチェーン・cargo のキャッシュ・一時ファイルを速い D: (RUNNER_TEMP) に置く。既定の
 //!   C: はネットワーク越しの遅いディスク。
 //! - 変異試験の増分ビルドは scripts/ci/mutants.py が子のプロセスに渡す。Swatinem/rust-cache が GITHUB_ENV に書く
 //!   CARGO_INCREMENTAL=0 はジョブの env より勝つので、ワークフローの env で "1" を書いても効かない (変異ごとに sake を
 //!   一から作り直し、一件 260 秒かかっていた)。
-//! - Kani の証明は crate ごとに一度の `cargo kani` で全て解く (scripts/ci/kani.py)。証明ごとに `--harness` で呼ぶと、その
+//! - Kani の証明は crate ごとに一度の `cargo kani` で解く (scripts/ci/kani.py)。証明ごとに `--harness` で呼ぶと、その
 //!   たびに crate 全体をコンパイルし直す (2026-12-21、証明 190 本で 1 本 10 秒、二つのジョブで 23 分ずつかかっていた)。
 //! - 下書きの PR では早い検査 ([`LIGHT`]) だけを走らせ、重いジョブは飛ばす (2026-12-21、100 回の run のうち 52 回が次の
 //!   push で取り消され、動いている PR の半分は下書きだった)。GitHub は下書きをマージできず、下書きを外すと
@@ -34,13 +33,15 @@ const NIGHTLY: &str = ".github/workflows/nightly.yml";
 const MUTANTS_PY: &str = "scripts/ci/mutants.py";
 const KANI_PY: &str = "scripts/ci/kani.py";
 /// CI が全ての証明を解く段と、その照合の自己試験の段。
-const KANI_STEPS: [&str; 2] = ["        run: python3 -B scripts/ci/kani.py\n", "        run: python3 -B scripts/ci/test_kani.py\n"];
+const KANI_STEPS: [&str; 2] = ["        run: python3 -B scripts/ci/kani.py \"$CHECK_BASE\"\n", "        run: python3 -B scripts/ci/test_kani.py\n"];
 /// 全ての PR が足す台帳が名前の順であることを確かめる段 (末尾に足すと PR どうしが必ず衝突し、CI をやり直す)。
 const LEDGER_ORDER: &str = "        run: python3 -B scripts/ci/test_ledgers.py && python3 -B scripts/ci/ledgers.py check\n";
 /// crate ごとに一度の `cargo kani` の呼び方。
 const KANI_CALL: &str = "[\"cargo\", \"kani\", \"-p\", package,";
-/// PR の CI に置かない、shard に分ける変異試験の段。
-const SHARDED: [&str; 2] = ["mutants.py diff", "mutants.py plan"];
+/// 選んだ証明を一度の呼び出しに並べる所。
+const KANI_PICKED: &str = "picked = [] if every else [\"--exact\", *(part for name in names for part in (\"--harness\", name))]";
+/// 台帳の照合。変異試験の道具のうち PR の CI が使うのはこれだけ。
+const MUTANTS_CHECK: &str = "mutants.py check";
 
 /// target とツールチェーンのキャッシュを戻す段。
 const CACHE: &str = "uses: Swatinem/rust-cache@";
@@ -51,7 +52,7 @@ const TYPES: &str = "    types: [opened, synchronize, reopened, ready_for_review
 /// 下書きの PR でジョブを動かさない条件。
 const READY: &str = "!github.event.pull_request.draft";
 /// 下書きの PR でも走らせる早いジョブ。
-const LIGHT: [&str; 3] = ["lint", "test", "windows"];
+const LIGHT: [&str; 4] = ["scope", "lint", "test", "windows"];
 /// 配布の実行ファイルを入れる台本と、その呼び方。
 const TOOLS: [&str; 3] = ["scripts/ci/nextest.sh", "scripts/ci/cargo-mutants.sh", "scripts/ci/z3.sh"];
 const PREBUILT: &str = "\ninstall_prebuilt ";
@@ -60,7 +61,7 @@ const CANCEL: &str = "  cancel-in-progress: ${{ github.event_name == 'pull_reque
 /// PR の run は PR の番号の組 (閉じた PR の github.ref は main で、ref の組だと main の run を取り消す)。push の run は
 /// ref の一つの組 (待っている古いコミットの run だけを新しい push が置き換える)。
 const GROUP: &str = "  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}\n";
-/// 夜間の差分の変異の shard を変異の数から決める。
+/// 毎朝の差分の変異の shard を変異の数から決める。
 const PLANNED: &str = "        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n";
 /// Windows のジョブが D: に移す環境変数 (GITHUB_ENV に書く行)。
 const D_DRIVE: [&str; 4] = ["echo \"CARGO_HOME=$root\\\\cargo\"", "echo \"RUSTUP_HOME=$root\\\\rustup\"", "echo \"TEMP=$root\\\\tmp\"", "echo \"TMP=$root\\\\tmp\""];
@@ -121,10 +122,8 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
     if !ci.contains(LEDGER_ORDER) {
         report.add(CI, 1, format!("CI が `{}` を走らせていない (台帳の末尾に足す PR どうしが衝突する)", LEDGER_ORDER.trim()));
     }
-    for step in SHARDED {
-        if let Some(at) = ci.lines().position(|row| row.contains(step)) {
-            report.add(CI, at.saturating_add(1), format!("PR の CI が shard に分けた変異試験 (`{step}`) を走らせる (PR は `mutants.py pr` の一つのジョブ、残りは夜間)"));
-        }
+    if let Some(at) = ci.lines().position(|row| row.contains("mutants.py ") && !row.contains(MUTANTS_CHECK)) {
+        report.add(CI, at.saturating_add(1), "PR の CI が変異試験を走らせる (毎朝の nightly.yml が main に入った差分に当てる)");
     }
     kani_once(repo, &ci, report);
     for tool in TOOLS {
@@ -134,7 +133,7 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
         }
     }
     if !repo.text(NIGHTLY).contains(PLANNED) {
-        report.add(NIGHTLY, 1, "夜間の mutants diff の shard を plan が変異の数から決めていない");
+        report.add(NIGHTLY, 1, "毎朝の mutants diff の shard を plan が変異の数から決めていない");
     }
     for line in D_DRIVE {
         if !ci.contains(line) {
@@ -185,11 +184,11 @@ fn kani_once(repo: &Repo, ci: &str, report: &mut Report) {
         }
     }
     if ci.contains("--harness") {
-        report.add(CI, 1, "CI が証明を選んで cargo kani を呼ぶ (呼ぶたびに crate 全体をコンパイルし直す。scripts/ci/kani.py が一度で全て解く)");
+        report.add(CI, 1, "CI が証明を選んで cargo kani を呼ぶ (呼ぶたびに crate 全体をコンパイルし直す。scripts/ci/kani.py が一度で解く)");
     }
     let driver = repo.text(KANI_PY);
-    if driver.matches("\"cargo\", \"kani\"").count() != 1 || !driver.contains(KANI_CALL) || driver.contains("\"--harness\"") {
-        report.add(KANI_PY, 1, "cargo kani を crate ごとに一度だけ、証明を選ばずに呼んでいない (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)");
+    if driver.matches("\"cargo\", \"kani\"").count() != 1 || !driver.contains(KANI_CALL) || driver.matches("\"--harness\"").count() != 1 || !driver.contains(KANI_PICKED) {
+        report.add(KANI_PY, 1, "cargo kani を crate ごとに一度だけ、選んだ証明を並べて呼んでいない (証明ごとに呼ぶと、そのたびに crate 全体をコンパイルし直す)");
     }
     for (path, text) in repo.under("crates/", ".rs").filter(|(path, _)| path.ends_with("/proofs.rs") || path.contains("/proofs/")) {
         for (at, line) in text.lines().enumerate() {
@@ -265,14 +264,14 @@ fn always_job(repo: &mut Repo) {
     repo.edit(CI, |text| text.replacen(&format!("    if: {OPEN}\n"), &format!("    if: always() && {OPEN}\n"), 1));
 }
 
-/// 自己試験: 夜間の差分の変異を固定の 8 個の shard に戻す。
+/// 自己試験: 毎朝の差分の変異を固定の 8 個の shard に戻す。
 fn fixed_shards(repo: &mut Repo) {
     repo.edit(NIGHTLY, |text| text.replace(PLANNED, "        shard: [0, 1, 2, 3, 4, 5, 6, 7]\n"));
 }
 
-/// 自己試験: PR の CI に shard に分けた変異試験を戻す。
+/// 自己試験: PR の CI に変異試験を戻す。
 fn sharded_pr(repo: &mut Repo) {
-    repo.edit(CI, |text| text.replace("run: python3 scripts/ci/mutants.py pr \"$BASE\"", "run: python3 scripts/ci/mutants.py diff \"$BASE\" ${{ matrix.shard }} 8"));
+    repo.edit(CI, |text| text.replace("run: python3 -B scripts/ci/mutants.py check", "run: python3 scripts/ci/mutants.py diff \"$BASE\" ${{ matrix.shard }} 8"));
 }
 
 /// 自己試験: 効かないジョブの env で増分ビルドを指定し、スクリプトからは外す。
@@ -297,7 +296,7 @@ fn mutants_debug(repo: &mut Repo) {
 
 /// 自己試験: 証明ごとに cargo kani を呼ぶ (毎回コンパイルし直す)。
 fn kani_per_proof(repo: &mut Repo) {
-    repo.edit(KANI_PY, |text| text.replace("\"-Z\", \"stubbing\",", "\"-Z\", \"stubbing\", \"--harness\", name,"));
+    repo.edit(KANI_PY, |text| text.replace(KANI_PICKED, "picked = [\"--harness\", names]"));
 }
 
 /// 自己試験: 証明を解く段が CI から消える。
@@ -319,7 +318,7 @@ fn kani_picked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の push は実行中を止めず、待っている古い run だけを置き換える)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、PR ごとの変異試験は一つのジョブ (10 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き (任意の値は Vec に集めず配列に選ぶ)、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の push は実行中を止めず、待っている古い run だけを置き換える)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、変異試験は PR では走らせず毎朝が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き (任意の値は Vec に集めず配列に選ぶ)、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
     check: ci_queue,
     breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, no_cancel, ref_group, main_per_commit, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, mutants_debug, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, kani_collected],
 };

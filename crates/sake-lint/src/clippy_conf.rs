@@ -31,7 +31,9 @@ const TRANSCENDENTAL: [&str; 26] = [
     "sin", "cos", "tan", "sin_cos", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "exp", "exp2", "exp_m1", "ln", "ln_1p", "log", "log2", "log10", "powf", "powi", "cbrt", "hypot",
 ];
 /// clippy を走らせる、ワークスペースの外の crate。
-const OUTSIDE: [&str; 3] = ["checks/x86-oracle/Cargo.toml", "checks/testfloat/Cargo.toml", "fuzz/Cargo.toml"];
+const OUTSIDE: [&str; 3] = ["checks/x86-oracle", "checks/testfloat", "fuzz"];
+/// ワークスペースの普段の clippy が見ない Rust に clippy を走らせる台本。
+const OUTSIDE_SH: &str = "scripts/ci/clippy-outside.sh";
 
 /// clippy.toml の禁止の欄。
 #[derive(Deserialize)]
@@ -72,9 +74,14 @@ pub fn clippy_disallowed(repo: &Repo, report: &mut Report) {
     if !ci.contains("run: cargo clippy --workspace --all-targets --locked -- -D warnings\n") {
         report.add(crate::rules::CI, 1, "CI がワークスペースの全ての対象に clippy を -D warnings で走らせていない");
     }
-    for manifest in OUTSIDE {
-        if !ci.contains(manifest) || !ci.contains("(cd \"$(dirname \"$manifest\")\" && cargo clippy --all-targets --locked -- -D warnings)") {
-            report.add(crate::rules::CI, 1, format!("CI が {manifest} に clippy を走らせていない"));
+    if !ci.contains("run: scripts/ci/clippy-outside.sh\n") {
+        report.add(crate::rules::CI, 1, format!("CI が {OUTSIDE_SH} を走らせていない"));
+    }
+    let script = repo.text(OUTSIDE_SH);
+    let dirs: Vec<&str> = script.lines().find_map(|line| line.strip_prefix("for dir in ")?.strip_suffix("; do")).map_or_else(Vec::new, |dirs| dirs.split(' ').collect());
+    for dir in OUTSIDE {
+        if !dirs.contains(&dir) || !script.contains("(cd \"$dir\" && cargo clippy --all-targets --locked -- -D warnings)") {
+            report.add(OUTSIDE_SH, 1, format!("{dir} に clippy を走らせていない"));
         }
     }
 }
@@ -112,7 +119,7 @@ fn utf16_to_string_allowed(repo: &mut Repo) {
 
 /// 自己試験: fuzz に clippy を走らせない。
 fn fuzz_unchecked(repo: &mut Repo) {
-    repo.edit(crate::rules::CI, |text| text.replace(" fuzz/Cargo.toml;", ";"));
+    repo.edit(OUTSIDE_SH, |text| text.replace("checks/testfloat fuzz; do", "checks/testfloat; do"));
 }
 
 /// 規則。
