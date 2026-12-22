@@ -75,4 +75,27 @@ SetSecurityDescriptorDacl.descriptor raised=0xc0000005 write=0x00000000 at=0x000
 SetSecurityDescriptorDacl.acl result=0x00000001 error=0x000004d2 size=0x00000044 control=0x00040001 count=0x00000001
 SetSecurityDescriptorSacl.descriptor raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
 SetSecurityDescriptorSacl.acl result=0x00000001 error=0x000004d2 size=0x00000044 control=0x00140001 count=0x00000001
+AddAtomA.name result=0x00000000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
+FindAtomA.name result=0x00000000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
+GetAtomNameA.buffer raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+GetAtomNameA.missing result=0x00000000 error=0x00000006 size=0x00000044 control=0x00040001 count=0x00000001
+AddAtomW.name result=0x00000000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
+FindAtomW.name result=0x00000000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
+GetAtomNameW.buffer result=0x00000000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
+GetAtomNameW.missing result=0x00000000 error=0x00000006 size=0x00000044 control=0x00040001 count=0x00000001
+GlobalAddAtomA.name result=0x00000000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
+GlobalFindAtomA.name result=0x00000000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
+GlobalGetAtomNameA.buffer raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+GlobalGetAtomNameA.missing result=0x00000000 error=0x00000006 size=0x00000044 control=0x00040001 count=0x00000001
+GlobalAddAtomW.name result=0x00000000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
+GlobalFindAtomW.name result=0x00000000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
+GlobalGetAtomNameW.buffer raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+GlobalGetAtomNameW.missing result=0x00000000 error=0x00000006 size=0x00000044 control=0x00040001 count=0x00000001
+AddAtomA.guard result=0x00000000 error=0x80000001 size=0x00000044 control=0x00040001 count=0x00000001
+FindAtomW.guard result=0x00000000 error=0x80000001 size=0x00000044 control=0x00040001 count=0x00000001
+GlobalAddAtomW.guard result=0x00000000 error=0x80000001 size=0x00000044 control=0x00040001 count=0x00000001
+GlobalFindAtomA.guard result=0x00000000 error=0x80000001 size=0x00000044 control=0x00040001 count=0x00000001
+GetAtomNameA.guard raised=0x80000001 write=0x00000001 at=guarded size=0x00000044 control=0x00040001 count=0x00000001
+GetAtomNameW.guard result=0x00000000 error=0x80000001 size=0x00000044 control=0x00040001 count=0x00000001
+GlobalGetAtomNameW.guard raised=0x80000001 write=0x00000001 at=guarded size=0x00000044 control=0x00040001 count=0x00000001
 rawptr: end

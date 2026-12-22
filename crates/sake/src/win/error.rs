@@ -7,6 +7,9 @@ pub enum Side {
     Out,
     /// カーネルが読む渡し元 (WriteFile)。
     In,
+    /// カーネルを呼ばずに自分で触れて、例外を最後のエラーに変える関数の番地 (AddAtomA の名前・GetAtomNameW の入れ物、
+    /// guest/rawptr.golden)。
+    Caught,
 }
 
 /// Win32 のエラーコード (`GetLastError` の値)。
@@ -176,12 +179,12 @@ impl WinError {
     /// writefile) ので、呼び手は必ず向きを言う。
     ///
     /// # 契約
-    /// - 後: カーネルが読む渡し元なら INVALID_USER_BUFFER。書く受け取り先なら、見張りに触れたら GUARD_PAGE_VIOLATION、他は NOACCESS @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests lfile::the_default_host_matches_windows) @test(sake::guests filelock::the_default_host_matches_windows)
+    /// - 後: カーネルが読む渡し元なら INVALID_USER_BUFFER。書く受け取り先と、例外を自分で受ける関数の番地なら、見張りに触れたら GUARD_PAGE_VIOLATION、他は NOACCESS @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests lfile::the_default_host_matches_windows) @test(sake::guests filelock::the_default_host_matches_windows)
     #[must_use]
     pub const fn of_buffer(fault: sake_cpu::exec::MemFault, side: Side) -> WinError {
         match (fault.cause, side) {
-            (sake_cpu::exec::Cause::Guard, Side::Out) => WinError::GUARD_PAGE_VIOLATION,
-            (sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::Out) => WinError::NOACCESS,
+            (sake_cpu::exec::Cause::Guard, Side::Out | Side::Caught) => WinError::GUARD_PAGE_VIOLATION,
+            (sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::Out | Side::Caught) => WinError::NOACCESS,
             (sake_cpu::exec::Cause::Guard | sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::In) => WinError::INVALID_USER_BUFFER,
         }
     }

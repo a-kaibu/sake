@@ -126,6 +126,12 @@
 
 - 前の値が比べる値と同じなら新しい値を書き、いつも前の値を返す。4 の倍数でない番地も同じ。最後のエラーは変えない
 
+## IsBad 系 (guest/badptr.golden、CI の Windows、2026-12-22)
+
+- どれも最後のエラーを変えない。0 バイトと上限 0 は番地によらず FALSE。
+- IsBadCodePtr は読めるかだけを見て、実行できるかは見ない。PAGE_EXECUTE (0x10) のページも読める。
+- 見張り (PAGE_GUARD) のページは TRUE を返し、見張りは外れるので二度目は FALSE。
+
 ## IsProcessorFeaturePresent (cpufeature.golden)
 
 - 21 (VIRT_FIRMWARE_ENABLED) は実行機で 0 と 1 に分かれ、CPUID の VMX のビットとも揃わない。sake は 808 と同じ 0
@@ -249,6 +255,13 @@
 - 体験版と同じ import でコモンコントロール版 6 の manifest を付けても同じ出力だった (manifest は要求する特権が無いと昇格を求められる、エラー 740)。
 - Windows の更新で 808 の kernel32.dll の export は関数 0x686 個になった (exports.golden を取った時は 0x680)。
 
+## アトム (guest/atoms.golden・atomsw.golden・rawptr.golden、CI の Windows、2026-12-22)
+
+- 名前は UTF-16 の単位で覚え、ASCII の大文字と小文字だけを同じに見る。é と É、а と А (キリル文字)、全角の ａ と Ａ、あ と ア などは別の名前。A 版は既定のコードページで写してから同じ表を使う。
+- 読めない名前は、足すのも探すのも例外にならず ERROR_NOACCESS で 0。名前を書く入れ物は、GetAtomNameW だけが ERROR_NOACCESS で 0 になり、他の三つは access violation。
+- グローバルの表の API は user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。プロセスの表の API は要らない。
+- GetAtomName は大きさ 1 を ERROR_INSUFFICIENT_BUFFER で断り、入らない名前は切り詰めて成り立つ。GlobalGetAtomNameA は入らなければ切り詰めた名前を書いて ERROR_MORE_DATA で 0、GlobalGetAtomNameW は終わりの 0 無しで大きさの文字まで書いて成り立つ。
+
 ## ソートキー (sortkey.golden、日本語版は 808 の出力)
 
 - 日本語版 (932) は 0x5C (円記号) の第一の重みだけが英語版と違う: 07 9A (英語版 07 41)
@@ -309,6 +322,11 @@
 - 終わりは FALSE と ERROR_NO_MORE_FILES (18)。dwSize が 296 より小さければ ERROR_BAD_LENGTH (24) で位置は進まない。大きければ成功。NULL・INVALID_HANDLE_VALUE・閉じた写し・イベントは ERROR_INVALID_HANDLE。
 - WaitForSingleObject は WAIT_FAILED と ERROR_ACCESS_DENIED。CloseHandle は TRUE、二度目は ERROR_INVALID_HANDLE。
 - 失敗した Process32Next の後の項目の中身は、実行ごとに変わる (スタックの残り) ので golden に入れていない。
+
+## ボリュームとディレクトリの名前の W 版 (guest/volinfo.golden、CI の Windows、2026-12-22)
+
+- W 版の大きさと長さは UTF-16 の単位。GetVolumeInformationW はファイルシステムの名前が入らないときもラベルは書く。
+- GetDriveType は区切りで終わる在るディレクトリを 3 とし、最後のエラーを ERROR_NOT_A_REPARSE_POINT にする。終わらなければ 1。
 
 ## ローダの錠 (guest/loaderlock.golden)
 

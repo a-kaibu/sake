@@ -60,6 +60,7 @@ IMPORT DWORD WINAPI GlobalAddAtomW(DWORD);
 IMPORT DWORD WINAPI GlobalFindAtomW(DWORD);
 IMPORT DWORD WINAPI GlobalGetAtomNameW(DWORD, DWORD, DWORD);
 IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR);
+IMPORT BOOL WINAPI VirtualProtect(LPVOID, DWORD, DWORD, DWORD *);
 
 /* 一つの呼び出し。引数の USERS から SIZE までは下の表の番地に読み替える。 */
 typedef struct {
@@ -79,6 +80,8 @@ typedef struct {
 #define SIZE (PLACE + 6)
 /* 整数のアトムと区別のつく、利用者のプログラムの触れない番地。 */
 #define KERNEL (PLACE + 7)
+/* 呼ぶたびに見張り (PAGE_GUARD) を付け直すページ。 */
+#define GUARDED (PLACE + 8)
 
 static DWORD users[4] = {0x0201u, 0x05000000u, 32, 545};
 static DWORD authority[2];
@@ -87,7 +90,7 @@ static DWORD descriptor[5];
 static DWORD room[32];
 static DWORD list[6] = {0x00180000u, 1, 0x0201u, 0x05000000u, 32, 545};
 static DWORD size;
-static DWORD *const PLACES[] = {users, authority, acl, descriptor, room, list, &size, (DWORD *)0xFFFF0000u};
+static DWORD *PLACES[] = {users, authority, acl, descriptor, room, list, &size, (DWORD *)0xFFFF0000u, NULL};
 
 static const Case CASES[] = {
     {"InitializeSid.sid", InitializeSid, 3, {BAD, AUTHORITY, 1}},
@@ -182,6 +185,13 @@ static const Case CASES[] = {
     {"GlobalFindAtomW.name", GlobalFindAtomW, 1, {KERNEL}},
     {"GlobalGetAtomNameW.buffer", GlobalGetAtomNameW, 3, {7, BAD, 10}},
     {"GlobalGetAtomNameW.missing", GlobalGetAtomNameW, 3, {0xC123, BAD, 10}},
+    {"AddAtomA.guard", AddAtomA, 1, {GUARDED}},
+    {"FindAtomW.guard", FindAtomW, 1, {GUARDED}},
+    {"GlobalAddAtomW.guard", GlobalAddAtomW, 1, {GUARDED}},
+    {"GlobalFindAtomA.guard", GlobalFindAtomA, 1, {GUARDED}},
+    {"GetAtomNameA.guard", GetAtomNameA, 3, {7, GUARDED, 10}},
+    {"GetAtomNameW.guard", GetAtomNameW, 3, {7, GUARDED, 10}},
+    {"GlobalGetAtomNameW.guard", GlobalGetAtomNameW, 3, {7, GUARDED, 10}},
 };
 
 static const Case *now;
@@ -231,9 +241,11 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("rawptr: start\r\n");
     LoadLibraryA("user32.dll");
+    PLACES[GUARDED - PLACE] = VirtualAlloc(NULL, 4096, 0x3000u, 4);
     for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
         Registration frame;
         DWORD error;
+        DWORD old;
         now = CASES + i;
         size = 68;
         InitializeAcl((DWORD)acl, 128, 2);
@@ -244,6 +256,7 @@ void entry(void) {
             DWORD value = now->arguments[j];
             arguments[j] = value >= PLACE ? (DWORD)PLACES[value - PLACE] : value;
         }
+        VirtualProtect(PLACES[GUARDED - PLACE], 4096, 0x104, &old);
         put(now->name);
         if (attempt(&frame, on_fault, call) == 0) {
             error = GetLastError();
@@ -252,7 +265,11 @@ void entry(void) {
         } else {
             put_value(" raised", seen.code);
             put_value(" write", seen.info[0]);
-            put_value(" at", seen.info[1]);
+            if (seen.info[1] - (DWORD)PLACES[GUARDED - PLACE] < 4096) {
+                put(" at=guarded");
+            } else {
+                put_value(" at", seen.info[1]);
+            }
         }
         put_value(" size", size);
         put_value(" control", descriptor[0]);

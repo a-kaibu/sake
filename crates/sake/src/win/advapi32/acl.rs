@@ -211,8 +211,8 @@ fn ace_verdict(revision: u8, ace: &[u8]) -> Verdict {
 /// 一覧のバイト `acl` の、番号 `index` の項目の先頭 (`index` が項目の数なら、最後の項目の次)。
 ///
 /// # 契約
-/// - 拒む: 途中の項目が頭より小さいか、一覧からはみ出せば `None`
-/// - 後: 項目の大きさを足して進んだ場所で、頭より後で `acl` の長さを超えない @kani(acl_walks) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
+/// - 拒む: 途中の項目が一覧からはみ出せば `None`
+/// - 後: 項目の大きさを足して進んだ場所 (頭より小さい大きさも断らない) で、頭より前でなく `acl` の長さを超えない @kani(acl_walks) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 一覧はゲストのメモリのもので、どの長さでも (範囲の外は断る)
 #[flux_rs::spec(fn(&[u8], usize) -> Option<usize>)]
@@ -222,7 +222,7 @@ fn ace_at(acl: &[u8], index: usize) -> Option<usize> {
     while left > 0 {
         let size = word(acl, at.checked_add(2)?)?;
         at = at.checked_add(size)?;
-        if size < ACE_HEAD || at > acl.len() {
+        if at > acl.len() {
             return None;
         }
         left = left.saturating_sub(1);
@@ -288,7 +288,7 @@ fn step(at: u32, size: u16, len: u32) -> Step {
     }
 }
 
-/// 種類 `kind` の項目を、版 `revision` の一覧へ AddAce で置けるか。
+/// 種類 `kind` の項目を、AddAce に渡した版 `revision` で置けるか (一覧の今の版は見ない)。
 ///
 /// # 契約
 /// - 後: 組 (4) は版 3 から、物の種類のある 5〜8 は版 4 から。他はどの版でも @kani(acl_shapes) @test(sake::guests aclforms::the_default_host_matches_windows)
@@ -307,7 +307,7 @@ const fn placeable(kind: u8, revision: u8) -> bool {
 ///
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事、大きさ 0 の項目は `Unsupported`、kome の失敗は `End`
-/// - 後: 前から項目の頭だけを読んで進み ([`step`])、ちょうど終われば項目の数。途中で終わる並びと、版 `revision` の一覧に置けない種類 ([`placeable`]) のある並びは `None`。SID は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
+/// - 後: 前から項目の頭だけを読んで進み ([`step`])、ちょうど終われば項目の数。途中で終わる並びと、渡した版 `revision` で置けない種類 ([`placeable`]) のある並びは `None`。SID は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
@@ -577,7 +577,7 @@ fn add_access_denied_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, fla
 
 /// # 契約
 /// - 拒む: 大きさ 0 の項目のある並び、255 を超える版、SID の後の中身による項目のある一覧は `Unsupported`。触れない番地は access violation の返事
-/// - 後: 正しくない一覧と、途中で終わる並びと、版に合わない種類 ([`placeable`]) のある並びは ERROR_INVALID_PARAMETER、入る所が無ければ ERROR_INSUFFICIENT_BUFFER で FALSE。他は番号 `index` の項目の前 (項目の数を超えれば最後) に入れ、一覧の版は今の版と渡した版の大きい方になり TRUE (最後のエラーは変えない)。並びの項目の SID は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
+/// - 後: 正しくない一覧と、途中で終わる並びと、渡した版に合わない種類 ([`placeable`]) のある並びは ERROR_INVALID_PARAMETER、入る所が無ければ ERROR_INSUFFICIENT_BUFFER で FALSE。他は番号 `index` の項目の前 (項目の数を超えれば最後) に入れ、一覧の版は今の版と渡した版の大きい方になり TRUE (最後のエラーは変えない)。並びの項目の SID は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを書いた後で止まる
 ///
@@ -587,7 +587,7 @@ fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): 
     const API: &str = "AddAce";
     let Some(bytes) = valid_acl(ctx, API, acl)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let revision = u8::try_from(revision).map_err(|_| unsupported(API, Advapi32Case::AclRevisionOver255))?;
-    let added = match listed(ctx, list, size, revision.max(bytes.first().copied().unwrap_or_default()))? {
+    let added = match listed(ctx, list, size, revision)? {
         Ok(Some(added)) => added,
         Ok(None) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
         Err(reply) => return Ok(reply),

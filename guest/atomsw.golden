@@ -273,4 +273,54 @@ init=0x00000000 result=0x00000001 error=0x000004d2
 init=0x00000001 result=0x00000001 error=0x000004d2
 init=0x00000025 result=0x00000001 error=0x000004d2
 init=0x000003e8 result=0x00000001 error=0x000004d2
+local_a short length=0x00000000 error=0x0000007a text=~~~~~~~~~~~~
+local_a short length=0x00000001 error=0x000004d2 text=#.~~~~~~~~~~
+local_a short length=0x00000002 error=0x000004d2 text=#4.~~~~~~~~~
+local_a short length=0x00000003 error=0x000004d2 text=#49.~~~~~~~~
+local_a short length=0x00000004 error=0x000004d2 text=#491.~~~~~~~
+local_a short length=0x00000005 error=0x000004d2 text=#4915.~~~~~~
+local_a short length=0x00000006 error=0x000004d2 text=#49151.~~~~~
+local_a long300 add=0x00000000 error=0x00000057 find=0x00000000 error=0x00000002
+local_a digits200 add=0x00000007 error=0x000004d2 find=0x00000007 error=0x000004d2
+local_w short length=0x00000000 error=0x0000007a text=~~~~~~~~~~~~
+local_w short length=0x00000001 error=0x000004d2 text=#.~~~~~~~~~~
+local_w short length=0x00000002 error=0x000004d2 text=#4.~~~~~~~~~
+local_w short length=0x00000003 error=0x000004d2 text=#49.~~~~~~~~
+local_w short length=0x00000004 error=0x000004d2 text=#491.~~~~~~~
+local_w short length=0x00000005 error=0x000004d2 text=#4915.~~~~~~
+local_w short length=0x00000006 error=0x000004d2 text=#49151.~~~~~
+local_w long300 add=0x00000000 error=0x00000057 find=0x00000000 error=0x00000002
+local_w digits200 add=0x00000007 error=0x000004d2 find=0x00000007 error=0x000004d2
+global_a short length=0x00000000 error=0x000000ea text=.~~~~~~~~~~~
+global_a short length=0x00000000 error=0x000000ea text=#.~~~~~~~~~~
+global_a short length=0x00000000 error=0x000000ea text=#4.~~~~~~~~~
+global_a short length=0x00000000 error=0x000000ea text=#49.~~~~~~~~
+global_a short length=0x00000000 error=0x000000ea text=#491.~~~~~~~
+global_a short length=0x00000000 error=0x000000ea text=#4915.~~~~~~
+global_a short length=0x00000006 error=0x000004d2 text=#49151.~~~~~
+global_a long300 add=0x00000000 error=0x00000057 find=0x00000000 error=0x00000057
+global_a digits200 add=0x00000007 error=0x000004d2 find=0x00000007 error=0x000004d2
+global_w short length=0x00000001 error=0x000004d2 text=#~~~~~~~~~~~
+global_w short length=0x00000002 error=0x000004d2 text=#4~~~~~~~~~~
+global_w short length=0x00000003 error=0x000004d2 text=#49~~~~~~~~~
+global_w short length=0x00000004 error=0x000004d2 text=#491~~~~~~~~
+global_w short length=0x00000005 error=0x000004d2 text=#4915~~~~~~~
+global_w short length=0x00000006 error=0x000004d2 text=#49151~~~~~~
+global_w short length=0x00000006 error=0x000004d2 text=#49151.~~~~~
+global_w long300 add=0x00000000 error=0x00000057 find=0x00000000 error=0x00000057
+global_w digits200 add=0x00000007 error=0x000004d2 find=0x00000007 error=0x000004d2
+pair=0x000000e9 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+pair=0x000000df add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+pair=0x000000ff add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+pair=0x000003b1 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+pair=0x000003c2 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+pair=0x00000430 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+pair=0x0000ff41 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+pair=0x00003042 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+pair=0x00003042 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+pair=0x00000131 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+pair=0x000001c6 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+pair=0x000024d0 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000 add=string error=0x000004d2 other=0x00000000 error=0x00000002 gone=0x00000000
+ansi add=string error=0x00000002 other=0x00000000 error=0x00000002 length=0x00000004 last=0x000000e9
+ansi add=string error=0x00000002 other=0x00000000 error=0x00000002 length=0x00000004 last=0x000000e9
 atomsw: end

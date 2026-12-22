@@ -4,14 +4,14 @@
 //! Windows 実機 (guest/atoms.golden・guest/atomsw.golden、1252 の CI) で測った規則:
 //! - 二つの表は分かれていて、A 版と W 版は同じ表を使う。
 //! - 名前のアトムは 0xC000 から番号を振り、続けて足すと 1 ずつ増える。消した番号は後に消したものから先に使い直す。
-//! - 名前は大文字と小文字を区別せずに比べ、最初に足したときの綴りを覚える。同じ名前を足すと参照の数が増え、
+//! - 名前は ASCII の大文字と小文字だけを区別せずに比べ (é と É は別の名前)、最初に足したときの綴りを覚える。同じ名前を足すと参照の数が増え、
 //!   消す関数は参照の数を減らして 0 で消す (どちらも 0 を返し、最後のエラーは変えない)。消えた番号は
 //!   ERROR_INVALID_HANDLE で 0。
 //! - "#10 進" の名前と MAKEINTATOM(n) は整数のアトム: 1 から 0xBFFF はその数 (表に足さない)、0 と 0xC000 以上は
 //!   ERROR_INVALID_PARAMETER で 0。10 進は 32 ビットで溢れれば上の桁を捨てる ("#4294967303" は 7)。MAKEINTATOM(0) (NULL) は
 //!   最後のエラーを変えずに 0。数字でない文字のある "#12a" と "#" は名前のアトム。
 //! - 空の名前は ERROR_INVALID_NAME、255 文字を超える名前は ERROR_INVALID_PARAMETER で 0 (プロセスの表を探すときだけは
-//!   ERROR_FILE_NOT_FOUND)。
+//!   ERROR_FILE_NOT_FOUND)。読めない名前は例外にならず ERROR_NOACCESS で 0 (guest/rawptr.golden)。
 //! - 名前を読む関数の大きさと答えは表と文字の形で違う ([`copy_plan`])。
 //! - グローバルの表は、user32.dll を読み込んでいないプロセス (窓の端末につながっていない) では、名前と名前のアトムの全てを
 //!   ERROR_ACCESS_DENIED で断る。
@@ -22,16 +22,16 @@ mod proofs;
 use crate::win::cases::Kernel32Case;
 use kome::ProcessId;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, TRUE, api, unsupported};
-use crate::win::error::WinError;
-use crate::win::{Env, Reply};
+use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::error::{Side, WinError};
+use crate::win::{Env, Reply, access_violation};
+use sake_cpu::exec::MemFault;
 use crate::end::End;
 use crate::guest::{Va, len32};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::run::CodePage;
 use crate::win::kernel32::codepage;
-use crate::win::kernel32::ctype::upper;
 use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::needs::module_named;
 
@@ -232,14 +232,14 @@ fn index_of(atom: u16) -> Option<usize> {
 /// アトムの名前の引数 `addr` を文字の形 `chars` (A 版はコードページ `code_page`) で読む。HIWORD が 0 なら MAKEINTATOM。
 ///
 /// # 契約
-/// - 拒む: 触れなければ access violation の返事。コードページ `code_page` に無い字の名前なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 拒む: 触れなければその `MemFault`。コードページ `code_page` に無い字の名前なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 測った規則の読み方 (モジュールの説明) @test(the_atoms_scenario_translated_matches_windows) @test(sake::guests atomsw::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, (Chars, CodePage)) -> Result<Result<Named, Reply>, End>)]
-pub(crate) fn read_atom_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, addr: u32, (chars, code_page): (Chars, CodePage)) -> Result<Result<Named, Reply>, End> {
+#[flux_rs::spec(fn(ProcessId, &mut Env, &str, u32, (Chars, CodePage)) -> Result<Result<Named, MemFault>, End>)]
+pub(crate) fn read_atom_name(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, (chars, code_page): (Chars, CodePage)) -> Result<Result<Named, MemFault>, End> {
     if let Ok(value) = u16::try_from(addr) {
         return Ok(Ok(match value {
             0 => Named::Null,
@@ -249,36 +249,42 @@ pub(crate) fn read_atom_name(process: ProcessId, env: &mut Env<'_>, at: At, api:
     }
     let text = match chars {
         // 二バイトの字だけの名前でも、最も長い名前より長いと分かるまで読む。
-        Chars::Ansi => match abi::read_c_string(process, env, Va::new(addr), NAME_MAX.saturating_mul(2).saturating_add(1)).or_raise(at)? {
+        Chars::Ansi => match abi::read_c_string(process, env, Va::new(addr), NAME_MAX.saturating_mul(2).saturating_add(1)).or_fault()? {
             Ok(Some(text)) => Some(codepage::wide(&text, code_page).ok_or(unsupported(api, Kernel32Case::AtomNameOutsideCodePage))?),
             Ok(None) => None,
-            Err(reply) => return Ok(Err(reply)),
+            Err(fault) => return Ok(Err(fault)),
         },
-        Chars::Wide => match abi::read_wide(process, env, Va::new(addr), NAME_MAX.saturating_add(1)).or_raise(at)? {
+        Chars::Wide => match abi::read_wide(process, env, Va::new(addr), NAME_MAX.saturating_add(1)).or_fault()? {
             Ok(wide) => wide.map(|wide| wide.units().to_vec()),
-            Err(reply) => return Ok(Err(reply)),
+            Err(fault) => return Ok(Err(fault)),
         },
     };
     Ok(Ok(text.map_or(Named::Long, classify)))
 }
 
-/// 名前 `a` と `b` が、大文字と小文字を区別せずに同じか。
+/// アトムの名前を比べるときの単位。
 ///
 /// # 契約
-/// - 後: 長さと、単位ごとの大文字 ([`upper`]) が同じなら真 @test(sake::guests atomsw::the_default_host_matches_windows)
+/// - 後: `a` から `z` は大文字、他はそのまま @kani(atom_names) @test(sake::guests atomsw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 単位はゲストの値で、どの値もとる
+#[flux_rs::spec(fn(u16) -> u16)]
+const fn folded(unit: u16) -> u16 {
+    match unit {
+        0x61..=0x7A => unit ^ 0x20,
+        _ => unit,
+    }
+}
+
+/// 名前 `a` と `b` が、ASCII の大文字と小文字を区別せずに同じか。
+///
+/// # 契約
+/// - 後: 長さと、ASCII の小文字を大文字にした単位が同じなら真 @kani(atom_names) @test(sake::guests atomsw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[u16], &[u16]) -> bool)]
 fn same_name(a: &[u16], b: &[u16]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-    for (one, other) in a.iter().zip(b) {
-        if one != other && upper(*one) != upper(*other) {
-            return false;
-        }
-    }
-    true
+    a.len() == b.len() && a.iter().zip(b).all(|(one, other)| folded(*one) == folded(*other))
 }
 
 /// "#10 進" の名前 `text` の数。
@@ -364,7 +370,7 @@ enum Purpose {
 /// 表 `scope` を引く名前 `name` を読む。引くまでもなく答えの決まる名前は、その返事。
 ///
 /// # 契約
-/// - 拒む: [`read_atom_name`] と [`connected`] の拒むものは `End`。表を引かない名前は返事: NULL は 0、整数のアトムはその数 (最後のエラーは変えない)。整数のアトムにならない MAKEINTATOM は ERROR_INVALID_PARAMETER で 0。つながっていない表は ERROR_ACCESS_DENIED で 0 (探すときの空の名前は先に ERROR_INVALID_NAME)。空は ERROR_INVALID_NAME、長い名前と整数のアトムにならない "#10 進" は ERROR_INVALID_PARAMETER で 0 (プロセスの表を探すときの長い名前は ERROR_FILE_NOT_FOUND)
+/// - 拒む: [`read_atom_name`] と [`connected`] の拒むものは `End`。表を引かない名前は返事: 読めない名前は ERROR_NOACCESS (見張りなら STATUS_GUARD_PAGE_VIOLATION) で 0。NULL は 0、整数のアトムはその数 (最後のエラーは変えない)。整数のアトムにならない MAKEINTATOM は ERROR_INVALID_PARAMETER で 0。つながっていない表は ERROR_ACCESS_DENIED で 0 (探すときの空の名前は先に ERROR_INVALID_NAME)。空は ERROR_INVALID_NAME、長い名前と整数のアトムにならない "#10 進" は ERROR_INVALID_PARAMETER で 0 (プロセスの表を探すときの長い名前は ERROR_FILE_NOT_FOUND)
 /// - 後: 表を引く名前 @test(the_atoms_scenario_translated_matches_windows) @test(sake::guests atomsw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
@@ -372,11 +378,10 @@ enum Purpose {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Scope, Chars, u32, Purpose) -> Result<Result<Vec<u16>, Reply>, End>)]
 fn wanted(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, scope: Scope, chars: Chars, name: u32, purpose: Purpose) -> Result<Result<Vec<u16>, Reply>, End> {
-    let at = ctx.at();
     let code_page = ctx.core().code_page;
-    let named = match read_atom_name(ctx.process(), ctx.env(), at, api, name, (chars, code_page))? {
+    let named = match read_atom_name(ctx.process(), ctx.env(), api, name, (chars, code_page))? {
         Ok(named) => named,
-        Err(reply) => return Ok(Err(reply)),
+        Err(fault) => return ctx.fail(WinError::of_buffer(fault, Side::Caught), 0).map(Err),
     };
     if named == Named::Empty && purpose == Purpose::Find {
         return ctx.fail(WinError::INVALID_NAME, 0).map(Err);
@@ -478,7 +483,7 @@ fn copy_plan(scope: Scope, chars: Chars, len: usize, size: u32) -> Copy {
 /// 表 `scope` の番号 `atom` の名前を、`size` 文字の入れ物 `buffer` へ書く。
 ///
 /// # 契約
-/// - 拒む: 触れない番地は access violation の返事。A 版で、コードページに無い字の名前は `api` の `Unsupported`。[`connected`] の拒むものと kome の失敗は `End`
+/// - 拒む: 触れない番地は access violation の返事 (プロセスの表の W 版は ERROR_NOACCESS で 0)。A 版で、コードページに無い字の名前は `api` の `Unsupported`。[`connected`] の拒むものと kome の失敗は `End`
 /// - 後: 大きさ 0 は ERROR_MORE_DATA、つながっていない表は ERROR_ACCESS_DENIED、番号 0 は ERROR_INVALID_PARAMETER、消えた番号は ERROR_INVALID_HANDLE で 0。他は [`copy_plan`] のとおりに書いて書いた文字の数 (最後のエラーは変えない)。整数のアトムの名前は "#10 進" @test(the_atoms_scenario_translated_matches_windows) @test(sake::guests atomsw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前か最後のエラーを書く途中で止まる
@@ -520,8 +525,12 @@ fn name_of(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, scope: Scope, cha
             bytes.push(high);
         }
     }
-    if let Err(reply) = ctx.write_or_raise(buffer, &bytes)? {
-        return Ok(reply);
+    if let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_fault()? {
+        // プロセスの表の W 版だけは、例外を自分で受けて最後のエラーにする。
+        return match (scope, chars) {
+            (Scope::Local, Chars::Wide) => ctx.fail(WinError::of_buffer(fault, Side::Caught), 0),
+            (Scope::Local, Chars::Ansi) | (Scope::Global, Chars::Ansi | Chars::Wide) => Ok(Reply::Raise(access_violation(ctx.at().eip, fault))),
+        };
     }
     match len32(kept) {
         Some(kept) if whole => Ok(Reply::Return(kept)),

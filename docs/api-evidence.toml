@@ -1147,6 +1147,12 @@ kani = "imm_status_notices"
 domain = "開閉・変換の状態・文の状態の前と後の全ての組"
 
 [[check]]
+apis = ["kernel32!AddAtomA", "kernel32!AddAtomW", "kernel32!FindAtomA", "kernel32!FindAtomW", "kernel32!GlobalAddAtomA", "kernel32!GlobalAddAtomW", "kernel32!GlobalFindAtomA", "kernel32!GlobalFindAtomW"]
+clauses = []
+kani = "atom_names"
+domain = "2 単位までの全ての名前の組が同じか (ASCII の大文字と小文字だけを同じに見る)。"
+
+[[check]]
 apis = ["kernel32!AddAtomA", "kernel32!AddAtomW", "kernel32!DeleteAtom", "kernel32!FindAtomA", "kernel32!FindAtomW", "kernel32!GlobalAddAtomW", "kernel32!GlobalFindAtomW", "kernel32!InitAtomTable"]
 clauses = []
 kani = "atom_numbers"

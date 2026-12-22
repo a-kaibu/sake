@@ -1,7 +1,7 @@
 //! アトムの番号と "#10 進" の読み方と、名前の写し方の証明 (`number_of`・`atom_of`・`index_of`・`copy_plan`)。表の中身と
 //! ゲストのメモリの読み書きは guest/atoms.c と guest/atomsw.c の縦断試験。
 
-use super::{Copy, FIRST_STRING_ATOM, NAME_MAX, Scope, atom_of, copy_plan, index_of, number_of};
+use super::{Copy, FIRST_STRING_ATOM, NAME_MAX, Scope, atom_of, copy_plan, folded, index_of, number_of, same_name};
 use crate::win::error::WinError;
 use crate::win::kernel32::folders::Chars;
 
@@ -57,4 +57,24 @@ fn atom_copies() {
             assert!(whole || (scope == Scope::Global && chars == Chars::Ansi && room <= len));
         }
     }
+}
+
+/// どの 2 文字までの名前でも、同じと見るのは長さが同じで、各々の単位が同じか ASCII の同じ字の大文字と小文字のときだけ。
+#[kani::proof]
+#[kani::unwind(4)]
+fn atom_names() {
+    let (a, b): ([u16; 2], [u16; 2]) = (kani::any(), kani::any());
+    let (one, other): (usize, usize) = (kani::any(), kani::any());
+    kani::assume(one <= 2 && other <= 2);
+    let mut same = one == other;
+    for at in 0..2 {
+        let alike = match (u8::try_from(a[at]), u8::try_from(b[at])) {
+            (Ok(x), Ok(y)) => x.eq_ignore_ascii_case(&y),
+            (Ok(_), Err(_)) | (Err(_), Ok(_)) => false,
+            (Err(_), Err(_)) => a[at] == b[at],
+        };
+        same = same && (at >= one || alike);
+        assert_eq!(folded(a[at]) == folded(b[at]), alike);
+    }
+    assert_eq!(same_name(&a[..one], &b[..other]), same);
 }

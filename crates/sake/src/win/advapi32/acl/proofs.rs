@@ -40,7 +40,7 @@ fn acl_walks() {
     let index: usize = kani::any();
     kani::assume(index < 3);
     if let Some(next) = ace_at(&bytes, index + 1) {
-        assert!((HEAD + 4..=bytes.len()).contains(&next));
+        assert!((HEAD..=bytes.len()).contains(&next));
         let Some(at) = ace_at(&bytes, index) else { panic!("次の項目へ歩けるなら、その前へも歩ける") };
         assert_eq!(word(&bytes, at + 2), Some(next - at));
     }

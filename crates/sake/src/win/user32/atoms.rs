@@ -20,7 +20,7 @@ use crate::win::api::{Api, At, TRUE, api, unsupported};
 use crate::win::kernel32::atoms::{Named, read_atom_name};
 use crate::win::kernel32::folders::Chars;
 use crate::win::error::WinError;
-use crate::win::Reply;
+use crate::win::{Reply, access_violation};
 
 /// プロパティと登録したメッセージ。
 pub static APIS: [Api; 5] = [
@@ -72,8 +72,8 @@ fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Key,
     }
     let at = ctx.at();
     let code_page = ctx.core().code_page;
-    match read_atom_name(ctx.process(), ctx.env(), at, api, addr, (Chars::Ansi, code_page))? {
-        Err(reply) => Ok(Key::Raise(reply)),
+    match read_atom_name(ctx.process(), ctx.env(), api, addr, (Chars::Ansi, code_page))? {
+        Err(fault) => Ok(Key::Raise(Reply::Raise(access_violation(at.eip, fault)))),
         Ok(Named::Text(text)) => Ok(Key::Text(text)),
         Ok(Named::Null | Named::Integer(_) | Named::Reserved | Named::ReservedText | Named::Empty | Named::Long) => Err(unsupported(api, User32Case::IntAtomOrInvalidPropName)),
     }

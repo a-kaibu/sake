@@ -13,7 +13,7 @@
 [[api]]
 module = "advapi32"
 name = "AddAccessAllowedAce"
-contract = "許可の項目 (旗 0) を一覧の最後に足して TRUE (最後のエラーは変えない)。正しくない SID は ERROR_INVALID_SID、4 を超える版は ERROR_REVISION_MISMATCH、正しくない一覧は ERROR_INVALID_ACL、入る所が無ければ ERROR_ALLOTTED_SPACE_EXCEEDED で FALSE。触れない番地は access violation。"
+contract = "許可の項目 (旗 0) を一覧の最後に足して TRUE (最後のエラーは変えない)。正しくない SID は ERROR_INVALID_SID、一覧の今の版か渡した版が 4 を超えれば ERROR_REVISION_MISMATCH、正しくない一覧は ERROR_INVALID_ACL、入る所が無ければ ERROR_ALLOTTED_SPACE_EXCEEDED で FALSE。触れない番地は access violation。"
 unsupported = ["Advapi32Case::AceWithData"]
 verified = ["acls.golden: add.allowed, add.bad_sid, add.bad_acl, add.full, add.exact, add.revision"]
 
@@ -41,7 +41,7 @@ verified = ["acls.golden: add.flags"]
 [[api]]
 module = "advapi32"
 name = "AddAce"
-contract = "項目の並びを番号の前 (数を超えれば最後) に入れて TRUE (最後のエラーは変えない)。正しくない一覧と途中で終わる並びは ERROR_INVALID_PARAMETER、入る所が無ければ ERROR_INSUFFICIENT_BUFFER で FALSE。触れない番地は access violation。"
+contract = "項目の並びを番号の前 (数を超えれば最後) に入れて TRUE (最後のエラーは変えない)。正しくない一覧と、途中で終わる並びと、渡した版に合わない種類 (組の 4 は版 3 から、物の種類のある 5〜8 は版 4 から) のある並びは ERROR_INVALID_PARAMETER、入る所が無ければ ERROR_INSUFFICIENT_BUFFER で FALSE。触れない番地は access violation。"
 unsupported = ["Advapi32Case::AceWithData", "Advapi32Case::AclRevisionOver255", "Advapi32Case::ZeroSizedAce"]
 verified = ["acls.golden: list.index, list.no_room, list.cut, list.empty"]
 
@@ -6196,14 +6196,14 @@ verified = ["imestatus.ja-golden: open, open.again, open.two, close, close.again
 [[api]]
 module = "kernel32"
 name = "AddAtomA"
-contract = "名前 (大文字と小文字を区別しない) をプロセスの表に足すか参照の数を増やして番号を返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。空は ERROR_INVALID_NAME、255 文字を超える名前と範囲の外の数は ERROR_INVALID_PARAMETER で 0。"
+contract = "名前 (ASCII の大文字と小文字を区別しない) をプロセスの表に足すか参照の数を増やして番号を返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。空は ERROR_INVALID_NAME、255 文字を超える名前と範囲の外の数は ERROR_INVALID_PARAMETER で 0。読めない名前は例外にならず ERROR_NOACCESS で 0。"
 unsupported = ["Kernel32Case::AtomNameOutsideCodePage", "Kernel32Case::AtomsExhausted"]
 verified = ["atomsw.golden: local_a life add, local_a form [#1] add, local_a number, local_a long256 add"]
 
 [[api]]
 module = "kernel32"
 name = "AddAtomW"
-contract = "名前 (大文字と小文字を区別しない) をプロセスの表に足すか参照の数を増やして番号を返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。空は ERROR_INVALID_NAME、255 文字を超える名前と範囲の外の数は ERROR_INVALID_PARAMETER で 0。"
+contract = "名前 (ASCII の大文字と小文字を区別しない) をプロセスの表に足すか参照の数を増やして番号を返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。空は ERROR_INVALID_NAME、255 文字を超える名前と範囲の外の数は ERROR_INVALID_PARAMETER で 0。読めない名前は例外にならず ERROR_NOACCESS で 0。"
 unsupported = ["Kernel32Case::AtomsExhausted"]
 verified = ["atomsw.golden: local_w life add, local_w form [#1] add, local_w number, local_w long256 add"]
 
@@ -6513,14 +6513,14 @@ verified = ["clock.golden: civil.zero, civil.tick, civil.millisecond, civil.day_
 [[api]]
 module = "kernel32"
 name = "FindAtomA"
-contract = "名前 (大文字と小文字を区別しない) の番号をプロセスの表から返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。無ければ ERROR_FILE_NOT_FOUND、空は ERROR_INVALID_NAME、範囲の外の数は ERROR_INVALID_PARAMETER、255 文字を超える名前は ERROR_FILE_NOT_FOUND で 0。"
+contract = "名前 (ASCII の大文字と小文字を区別しない) の番号をプロセスの表から返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。無ければ ERROR_FILE_NOT_FOUND、空は ERROR_INVALID_NAME、範囲の外の数は ERROR_INVALID_PARAMETER、255 文字を超える名前は ERROR_FILE_NOT_FOUND で 0。読めない名前は例外にならず ERROR_NOACCESS で 0。"
 unsupported = ["Kernel32Case::AtomNameOutsideCodePage"]
 verified = ["atomsw.golden: local_a life add, local_a form [#1] add, local_a long256 add"]
 
 [[api]]
 module = "kernel32"
 name = "FindAtomW"
-contract = "名前 (大文字と小文字を区別しない) の番号をプロセスの表から返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。無ければ ERROR_FILE_NOT_FOUND、空は ERROR_INVALID_NAME、範囲の外の数は ERROR_INVALID_PARAMETER、255 文字を超える名前は ERROR_FILE_NOT_FOUND で 0。"
+contract = "名前 (ASCII の大文字と小文字を区別しない) の番号をプロセスの表から返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。無ければ ERROR_FILE_NOT_FOUND、空は ERROR_INVALID_NAME、範囲の外の数は ERROR_INVALID_PARAMETER、255 文字を超える名前は ERROR_FILE_NOT_FOUND で 0。読めない名前は例外にならず ERROR_NOACCESS で 0。"
 unsupported = []
 verified = ["atomsw.golden: local_w life add, local_w form [#1] add, local_w long256 add"]
 
@@ -6702,7 +6702,7 @@ verified = ["atomsw.golden: local_a name0 length, local_a name1 length, local_a 
 [[api]]
 module = "kernel32"
 name = "GetAtomNameW"
-contract = "番号の名前 (整数のアトムは \"#10 進\") を大きさ - 1 文字までと終わりの 0 で書き、書いた文字の数を返す (最後のエラーは変えない)。大きさ 0 は ERROR_MORE_DATA、1 は ERROR_INSUFFICIENT_BUFFER、番号 0 は ERROR_INVALID_PARAMETER、無い番号は ERROR_INVALID_HANDLE で 0。"
+contract = "番号の名前 (整数のアトムは \"#10 進\") を大きさ - 1 文字までと終わりの 0 で書き、書いた文字の数を返す (最後のエラーは変えない)。大きさ 0 は ERROR_MORE_DATA、1 は ERROR_INSUFFICIENT_BUFFER、番号 0 は ERROR_INVALID_PARAMETER、無い番号は ERROR_INVALID_HANDLE で 0。書けない入れ物は例外にならず ERROR_NOACCESS で 0。"
 unsupported = []
 verified = ["atomsw.golden: local_w name0 length, local_w name1 length, local_w name5 length, local_w name_minus length, local_w name_dropped length"]
 
@@ -7351,14 +7351,14 @@ verified = ["volinfo.golden: windows, windows.null"]
 [[api]]
 module = "kernel32"
 name = "GlobalAddAtomA"
-contract = "名前のアトムは 0xC000 以上の番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返して参照の数を増やす (最初の綴りを覚える)。消した番号は後に消したものから先に使い直す。\"#10 進\" と MAKEINTATOM(n) は整数のアトムで 1 から 0xBFFF はその数、\"#0\"・0xC000 以上は ERROR_INVALID_PARAMETER で 0、MAKEINTATOM(0) は最後のエラーを変えずに 0。数字でない文字のある \"#12a\" と \"#\" は名前のアトム。空の名前は ERROR_INVALID_NAME、255 文字を超える名前は ERROR_INVALID_PARAMETER で 0。成功は最後のエラーを変えない。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。"
+contract = "名前のアトムは 0xC000 以上の番号を返し、ASCII の大文字と小文字を区別しない同じ名前には同じ番号を返して参照の数を増やす (最初の綴りを覚える)。消した番号は後に消したものから先に使い直す。\"#10 進\" と MAKEINTATOM(n) は整数のアトムで 1 から 0xBFFF はその数、\"#0\"・0xC000 以上は ERROR_INVALID_PARAMETER で 0、MAKEINTATOM(0) は最後のエラーを変えずに 0。数字でない文字のある \"#12a\" と \"#\" は名前のアトム。空の名前は ERROR_INVALID_NAME、255 文字を超える名前は ERROR_INVALID_PARAMETER で 0。成功は最後のエラーを変えない。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。読めない名前は例外にならず ERROR_NOACCESS で 0。"
 unsupported = ["Kernel32Case::AtomNameOutsideCodePage", "Kernel32Case::AtomsExhausted"]
 verified = ["atomsw.golden: global_a life add, global_a form [#1] add, global_a number, global_a long256 add", "atoms.golden: add, add.again, add.case, reuse.n1.is_a2, reuse.n2.is_a1, int.123, int.0, int.49151, int.49152, int.65535, int.65536, int.12a.is_string, int.12a.add_error, int.12a.name, int.empty.is_string, int.empty.add_error, int.empty.name, int.make7, int.make0, int.makeC000, empty, long.255, long.256, null"]
 
 [[api]]
 module = "kernel32"
 name = "GlobalAddAtomW"
-contract = "名前 (大文字と小文字を区別しない) をグローバルの表に足すか参照の数を増やして番号を返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。空は ERROR_INVALID_NAME、255 文字を超える名前と範囲の外の数は ERROR_INVALID_PARAMETER で 0。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。"
+contract = "名前 (ASCII の大文字と小文字を区別しない) をグローバルの表に足すか参照の数を増やして番号を返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。空は ERROR_INVALID_NAME、255 文字を超える名前と範囲の外の数は ERROR_INVALID_PARAMETER で 0。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。読めない名前は例外にならず ERROR_NOACCESS で 0。"
 unsupported = ["Kernel32Case::AtomsExhausted"]
 verified = ["atomsw.golden: global_w life add, global_w form [#1] add, global_w number, global_w long256 add"]
 
@@ -7379,14 +7379,14 @@ verified = ["atomsw.golden: global_a life add, global_a form [#1] add, global_a 
 [[api]]
 module = "kernel32"
 name = "GlobalFindAtomA"
-contract = "大文字と小文字を区別しない同じ名前のアトム、\"#10 進\" は整数のアトムの数 (最後のエラーは変えない)。空の名前は ERROR_INVALID_NAME、範囲の外の数と 255 文字を超える名前は ERROR_INVALID_PARAMETER、NULL は最後のエラーを変えずに 0。表に無い名前は ERROR_FILE_NOT_FOUND で 0。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。"
+contract = "ASCII の大文字と小文字を区別しない同じ名前のアトム、\"#10 進\" は整数のアトムの数 (最後のエラーは変えない)。空の名前は ERROR_INVALID_NAME、範囲の外の数と 255 文字を超える名前は ERROR_INVALID_PARAMETER、NULL は最後のエラーを変えずに 0。表に無い名前は ERROR_FILE_NOT_FOUND で 0。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。読めない名前は例外にならず ERROR_NOACCESS で 0。"
 unsupported = ["Kernel32Case::AtomNameOutsideCodePage"]
 verified = ["atomsw.golden: global_a life add, global_a form [#1] add, global_a number, global_a long256 add", "atoms.golden: find, find.after1, find.after3, find.int"]
 
 [[api]]
 module = "kernel32"
 name = "GlobalFindAtomW"
-contract = "名前 (大文字と小文字を区別しない) の番号をグローバルの表から返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。無ければ ERROR_FILE_NOT_FOUND、空は ERROR_INVALID_NAME、範囲の外の数は ERROR_INVALID_PARAMETER、255 文字を超える名前は ERROR_INVALID_PARAMETER で 0。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。"
+contract = "名前 (ASCII の大文字と小文字を区別しない) の番号をグローバルの表から返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。無ければ ERROR_FILE_NOT_FOUND、空は ERROR_INVALID_NAME、範囲の外の数は ERROR_INVALID_PARAMETER、255 文字を超える名前は ERROR_INVALID_PARAMETER で 0。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。読めない名前は例外にならず ERROR_NOACCESS で 0。"
 unsupported = []
 verified = ["atomsw.golden: global_w life add, global_w form [#1] add, global_w long256 add"]
 
