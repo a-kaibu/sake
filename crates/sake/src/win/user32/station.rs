@@ -204,7 +204,7 @@ fn information(ctx: &mut Ctx<'_, '_, User>, api: &'static str, chars: Chars, que
             put_needed(ctx, api, query.needed, 0)?;
             return ctx.fail(WinError::INVALID_FUNCTION, FALSE);
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(..) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(..) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => {
             return Err(unsupported(api, User32Case::InformationOfOtherObject));
         }
     };

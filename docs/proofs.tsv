@@ -79,7 +79,7 @@ clipboard_places_in_order	4	任意の違う二つの形式と任意の問い
 clipboard_replaces_the_same_format	3	任意の形式と二つの手
 clipboard_sources_are_placed	1	文字の形式の有無の全ての組と作る形式
 clipboard_text_formats_round_trip	1	任意の番号
-clipboard_text_is_terminated	7	5 バイトまでの任意の中身と形式
+clipboard_text_is_terminated	7	任意の 4 バイトと形式
 clipboard_viewer_is_the_last_set	1	任意の窓 (NULL を含む)
 clipboard_wide_names_are_ascii	4	任意の 2 語の名前
 close_pseudo_handles	1	CloseHandle が何もしない疑似ハンドルは 0xFFFFFFFF と 0xFFFFFFFE だけ
@@ -126,20 +126,45 @@ cycle_next_due	1	周期 20 と 2^16 未満の時刻
 cycle_passed_interrupt	1	15.625 ミリ秒の間隔と 2^32 ナノ秒未満の時刻
 cycle_renewal	1	15.625 ミリ秒の間隔と 20 ミリ秒の周期と 2^28 ナノ秒未満の期限と今
 d2d_arcs	1	弧の記述の 7 語の全ての値
+d2d_areas_meet	9	範囲の全ての値
+d2d_bitmap_formats	6	番号と大きさの全ての値
+d2d_bytes_scale	5	全てのバイトと濃さ、全ての下の画素
 d2d_channel_is_clamped	1	全ての値
+d2d_child_extents	3	長さと画素の数の全ての値
+d2d_child_formats	16	番号の全ての値
 d2d_color_routes	1	全ての番号の組
+d2d_cover_edges	17	-128 から 127 の画素の境目
+d2d_cover_levels	10	-4 から 20 の点の縁と 0 から 2 の画素
+d2d_dots	3	数の全ての組
 d2d_factory_arguments	1	種類と度合いの全ての値
+d2d_first_error_ends_the_frame	17	全ての四つの呼び出しの並びと全ての印
 d2d_first_fault_stays	5	口への全ての三つの呼び出しの並び
 d2d_group_sources	4	塗り方と番号の全ての値、二つの図形の並び
-d2d_interfaces	31	測った 25 個の IID と 10 種類の物の全ての組
+d2d_half_up	1	端が 4096 までで 2^31 より小さい全ての数と NaN
+d2d_images_are_taken	9	一画素の全ての色の組
+d2d_interfaces	31	測った IID と 17 種類の物の全ての組
 d2d_invertible_diagonals	1	一方の対角が 1 の対角行列の、有限の全ての値
 d2d_leaning_fixes_its_center	7	原点の周りの全ての係数と、係数 0 の有限の全ての点
-d2d_objects_hold_their_parts	13	工場・図形・道のポインタの全ての値
+d2d_near_positions	1	有限の全ての数と 0・1
+d2d_objects_hold_their_parts	13	工場・図形・道・装置・色の並びのポインタの全ての値
 d2d_paths_open_once	3	線の数の全ての値と、開け閉めの前後の全ての呼び出し
+d2d_ramp_lengths	1	全ての長さと塗り方
+d2d_ramp_places	1	全ての番号と、作られる全ての表の長さ
 d2d_right_angles	6	0・90・180・270 度と一回り
+d2d_rounds_up	1	大きさが 2^23 より小さい全ての数
+d2d_shares	1	全ての数
+d2d_states_keep_known_modes	25	記述の 12 語の全ての組
+d2d_states_round_trip	49	記述の 12 語の全ての値
+d2d_stop_collections	1	個数と番号の全ての値
 d2d_stroke_styles	8	記述の 7 語と並びの有無と個数の全ての値
+d2d_supported_targets	1	番号の全ての値
+d2d_upright_matrices	1	要素の全ての値
 d2d_values_are_kept	49	図形の数と行列の語の全ての値
+d2d_walks	1	全ての歩きの、初めから 16 画素
+d2d_weighted_bytes	1	全てのバイトと重み
+d2d_window_targets	12	番号の全ての値
 d3d11_boxes	13	箱の六つの辺の全ての値。画素の写しは除く
+d3d11_constant_ranges	1	最初の定数と数の全ての 32 ビットの値
 d3d11_creation_flags	1	全ての 32 ビットの旗。装置の作成とゲストへの書き込みを除く
 d3d11_family_units	1	全ての 32 ビットの形の番号
 d3d11_feature_levels	1	全ての 32 ビットの段
@@ -209,7 +234,33 @@ d3d9_transform_states	1	任意の 32 ビットの番号
 d3d9_versions	1	任意の 32 ビットの番号
 d3d9_viewport_areas	1	area・whole: 任意の 32 ビットの視野と面の大きさと画素
 d3d9_whole_rounding	1	nearest: 255 × 255 までの全ての分子
-d3dx_blob_answers	1	任意の番地と長さ
+d3dcompiler_bindings	29	割り当ての記録の任意の 8 語
+d3dcompiler_blob_contents	2	任意の番地の一つの ID3DBlob と、引く番地
+d3dcompiler_blob_interfaces	17	任意の IID
+d3dcompiler_blob_refusals	1	任意の大きさと出力先
+d3dcompiler_body_entries	7	表の任意の先頭と u16 の全ての番号
+d3dcompiler_body_words	13	12 バイトの任意の中身と、任意の位置
+d3dcompiler_chunk_ends	1	任意の位置と大きさ
+d3dcompiler_error_results	1	任意の Win32 のエラー
+d3dcompiler_global_flags	1	任意の宣言の語
+d3dcompiler_heads	5	任意の頭の 8 語と大きさ
+d3dcompiler_interface_slots	1	任意の始まり・大きさ・番号
+d3dcompiler_levels	1	任意の版の語・9 の代の語・機能の旗
+d3dcompiler_looks	6	任意の旗
+d3dcompiler_nibbles	1	任意の語
+d3dcompiler_part_numbers	5	任意の番号
+d3dcompiler_pixel_names	21	SV_Target の全ての大文字と小文字の組
+d3dcompiler_preprocess_scan	8	4 バイトまでの任意の中身
+d3dcompiler_preprocess_sealed	6	任意の 4 バイト
+d3dcompiler_preprocess_values	8	3 桁の任意の数字と、任意の二つの 32 ビットの値と 6 個の演算子
+d3dcompiler_programs	21	20 バイトまでの全ての本体
+d3dcompiler_reflection_interfaces	17	任意の IID
+d3dcompiler_reflection_names	4	任意の 2 バイトの名前三つ
+d3dcompiler_signature_sizes	4	任意の数と大きさ
+d3dcompiler_statistics_order	38	統計の区画の任意の 37 語
+d3dcompiler_strip_flags	5	任意の旗と印
+d3dcompiler_type_relations	5	三つの型の任意の記録の位置
+d3dcompiler_words	5	3 語の任意の並びと任意の長さ
 d3dx_bulk_elements	1	任意の個数と番地
 d3dx_elements_within	1	任意の 16 ビットの幅と、15 個までの並びの番号
 d3dx_lanes	17	任意の 16 語の行列
@@ -342,6 +393,8 @@ dwrite_substitution_methods	1	全ての 32 ビットの番号
 dwrite_table_texts	4	ASCII の二文字の全ての文字列
 dwrite_trimming_ranges	1	三つの値の全ての 32 ビットの語
 dwrite_written_keys	19	全ての時刻と置き場所の外の道筋一つ
+dxbc_parts_stand_where_the_header_says	17	4 バイトと 3 バイトの二つの部分の、任意の名前と中身
+dxbc_words_keep_the_bytes	17	任意の 7 バイト
 dxgi_chain_descriptions	1	説明の 12 語の全ての値
 dxgi_chain_formats	1	全ての 32 ビットの形の番号
 dxgi_every_object_is_an_unknown	1	オブジェクトの全ての形と、名前のある全ての IID
@@ -425,7 +478,7 @@ folders_wide_errors	1	全てのエラーの値と記憶域の失敗
 font_list_shows	1	一覧の選び方の二つと、面が有るかの両方
 fpu_words_round_trip	9	全ての制御語・状態語・タグ語、積む値は全ての 80 ビットの値 (積む前の中身は FNINIT の 0)
 full_name_fresh_errors	10	full_name_fresh: version・usp10・user32 と 7 バイトまでの任意の名前
-full_path_parts	6	upper の全ての単位と、inner_len・last_len の長さ 4 までの全ての列。
+full_path_parts	6	任意の単位と、4 単位までの任意の部分
 gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別が番号の通りで、他の命令は積まないこと。命令の実行を除く
 gdi_bytecode_scaled	3	任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536。半分を上へ丸めた最も近い整数で、0 の割る数と溢れは断ること
 gdi_bytecode_values	1	任意の 32 ビットの二つの値。比べる・足す・引く・反対・切り捨て・切り上げが仕様の通り
@@ -702,6 +755,11 @@ oleaut_variant_clearing	1	全ての型と値の語。文字列の解放とゲス
 oleaut_variant_number	1	全ての型と値の二つの語。数字への直しを除く
 only_minus_one_continues	1	任意の 32 ビットの答え
 os_kinds	1	identity の os_answer: 任意の種類と、一度だけの準備をしたかの全ての組
+overlapped_answers	1	読むか書くか、FILE_FLAG_OVERLAPPED のファイルか、知らせを省くかと、六つの結果の全ての組
+overlapped_notification_modes	1	全ての 32 ビットの旗と、前に消した知らせの全ての組
+overlapped_offsets	1	全ての 64 ビットの位置・今の位置・長さと、読むか書くか、FILE_FLAG_OVERLAPPED のファイルか
+overlapped_result	12	GetOverlappedResult と GetOverlappedResultEx (CBMC)。OVERLAPPED の全ての欄・ハンドル・時間と、待ちの全ての答えと待つ間に変わる欄。並行に動く他のスレッドを除く
+overlapped_statuses	1	六つの結果の NTSTATUS と最後のエラー
 packed_header_rules	1	52 バイトの全ての見出し
 packed_rle_rules	5	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
 page_boundaries_are_the_nearest	1	全ての 64 ビットの番地
@@ -752,6 +810,7 @@ pool_queue_work	3	QueueUserWorkItem (CBMC)。任意のフラグ・引数・最�
 pool_timer_life	3	既定の列のタイマー一つを作る・変える・消す (CBMC)。任意の期限・間隔・フラグ・completion、関数が動いているかの全ての場合。並行に動く他のスレッドを除く
 pool_timer_order	5	pool.c のタイマーの列 (CBMC)。任意の期限の三つを並べて任意の一つを外した後の順
 pool_wait_life	3	待ちの登録一つを作って外す (CBMC)。任意の対象・時間・フラグ・completion、関数が動いているかの全ての場合。並行に動く他のスレッドを除く
+port_releases	1	全ての知らせ・待つスレッド・動いているスレッドの数と、作る時の全ての上限。列の操作は試験で確かめる
 prefixes_64_never_panic	17	15 バイトの全ての列 (接頭辞と番号の読み取り)
 printf_fill_and_refusal	1	任意の 32 ビットの幅と精度、1 桁から 20 桁、符号の有無と、拒む組。書式の読み方と書いた文字は試験。
 printf_units	1	任意の 16 ビットの単位と 32 ビットの引数、全ての大きさ、二つの文字種。書式の読み方とゲストの読み書きは試験。
@@ -776,6 +835,7 @@ raw_handles	1	WM_INPUT のハンドルの全ての番号
 raw_registration_rules	1	全 u16 の用途・全 u32 の旗と受け手の有無
 read_only_refuses_removal	1	任意の 32 ビットの属性の値と全ての変更の種類
 real_classes	1	全ての 32 ビットの並び
+real_nearest	1	全ての値
 real_plain_angles	1	全ての 32 ビットの並び
 refused_opens	1	refused の記憶域の失敗の全ての種類。
 registry_key_rights	1	全ての u32 の、頼んだ権利とハンドルの権利。
@@ -1158,5 +1218,10 @@ ws2_option_answers	5	ソケットの設定の答え (option_of・got)。全 u32 
 ws2_socket_choices	1	socket の引数の決め方 (choose)。全 u32 の家族・種類・手順
 ws2_startup_versions	1	u16 の全ての版
 wts_registrations	1	任意の 32 ビットの種類、登録の任意の 32 ビットの数と全ての範囲の組
+x3d_cell	1	64 までの行と列の行列の二つの欄と、全ての番地。欄が違えば番地も違う
+x3d_low_channel	5	全ての 32 ビットの配置
+x3d_rows	1	知っている全ての配置と、中央を使わないかと、二つの話者の番号。行は番号の順に増え、低音と使わない中央の行に当たらない
+x3d_speakers	1	全ての 32 ビットの配置と、中央を使わないか。方位の数は低音と使わない中央を除いた話者の数
+x3d_spread_rows	33	全ての 32 ビットの配置と、中央を使わないか。均す行の数が、一行ずつ数えた数と同じ
 xinput_absent_answers	1	全ての 32 ビットの番号と BOOL、他の引数の正しさの両方
 xinput_absent_strokes	1	全ての 32 ビットの番号と BOOL、版と入れ物の有無の全ての組

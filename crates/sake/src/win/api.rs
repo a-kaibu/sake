@@ -57,6 +57,8 @@ pub enum Dll {
     D3d11,
     /// DirectDraw と Direct3D 7。
     Ddraw,
+    /// シェーダーのコンパイラの 47 版。
+    D3dcompiler,
     /// D3DX 9 の 35 版。
     D3dx9,
     /// DirectInput の 7 までの版。
@@ -129,11 +131,17 @@ pub enum Dll {
     Xinput1_4,
     /// XInput 9.1.0。
     Xinput9_1_0,
+    /// X3DAudio 1.7。
+    X3daudio1_7,
+    /// XAudio2 2.8。
+    Xaudio2_8,
+    /// XAudio2 2.9。
+    Xaudio2_9,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 44] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::Comdlg32, Dll::D2d1, Dll::D3d11, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dwrite, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
+    pub const ALL: [Dll; 48] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::Comdlg32, Dll::D2d1, Dll::D3d11, Dll::D3d8, Dll::D3d9, Dll::D3dcompiler, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dwrite, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::X3daudio1_7, Dll::Xaudio2_8, Dll::Xaudio2_9, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -148,6 +156,7 @@ impl Dll {
             Dll::Appcore => "kernel.appcore",
             Dll::Comctl32 => "comctl32",
             Dll::Comdlg32 => "comdlg32",
+            Dll::D3dcompiler => "d3dcompiler_47",
             Dll::D3d11 => "d3d11",
             Dll::D3dx9 => "d3dx9_35",
             Dll::Ddraw => "ddraw",
@@ -182,6 +191,9 @@ impl Dll {
             Dll::Msacm32 => "msacm32",
             Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
+            Dll::X3daudio1_7 => "x3daudio1_7",
+            Dll::Xaudio2_8 => "xaudio2_8",
+            Dll::Xaudio2_9 => "xaudio2_9",
             Dll::D2d1 => "d2d1",
             Dll::Xinput1_3 => "xinput1_3",
             Dll::Xinput1_4 => "xinput1_4",
@@ -205,6 +217,7 @@ impl Dll {
             Dll::Appcore => &super::appcore::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
             Dll::Comdlg32 => &super::comdlg32::TABLES,
+            Dll::D3dcompiler => &super::d3dcompiler::TABLES,
             Dll::D3d11 => &super::d3d11::TABLES,
             Dll::D3dx9 => &super::d3dx9::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
@@ -240,6 +253,9 @@ impl Dll {
             Dll::Uxtheme => &super::uxtheme::TABLES,
             Dll::D2d1 => &super::d2d1::TABLES,
             Dll::Wtsapi32 => &super::wtsapi32::TABLES,
+            Dll::X3daudio1_7 => &super::x3daudio1_7::TABLES,
+            Dll::Xaudio2_8 => &super::xaudio2_8::TABLES,
+            Dll::Xaudio2_9 => &super::xaudio2_9::TABLES,
             Dll::Xinput1_3 => &super::xinput1_3::TABLES,
             Dll::Xinput1_4 => &super::xinput1_4::TABLES,
             Dll::Xinput9_1_0 => &super::xinput9_1_0::TABLES,

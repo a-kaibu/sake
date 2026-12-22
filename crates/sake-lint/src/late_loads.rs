@@ -15,7 +15,7 @@ const MEASURED: [&str; 13] = [
     "crates/sake/src/win/dsound/api.rs",
     "crates/sake/src/win/dsound/buffer.rs",
     "crates/sake/src/win/dsound/device.rs",
-    "crates/sake/src/win/kernel32/dynamic.rs",
+    "crates/sake/src/win/kernel32/dynamic/forwarding.rs",
     "crates/sake/src/win/kernel32/dynamic/fullname.rs",
     "crates/sake/src/win/kernel32/dynamic/routes.rs",
     "crates/sake/src/win/ole32/activate.rs",

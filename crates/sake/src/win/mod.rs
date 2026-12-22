@@ -12,8 +12,10 @@ mod calls;
 mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
+pub mod d3dcompiler;
 pub mod d2d1;
 pub mod d3dx9;
+mod dxbc;
 pub mod dinput;
 pub mod dinput8;
 pub mod quartz;
@@ -38,6 +40,7 @@ pub mod geom;
 mod division;
 mod exports;
 mod fault;
+pub(in crate::win) mod float;
 mod gates;
 pub mod drawing;
 pub mod pixels;
@@ -54,6 +57,9 @@ mod d3d9;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
+mod x3daudio1_7;
+mod xaudio2_8;
+mod xaudio2_9;
 mod avrt;
 mod xinput1_3;
 mod xinput1_4;
@@ -101,12 +107,10 @@ use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
-use crate::host::{StorageError, Stream, Transfer};
+use crate::host::{Stream, Transfer};
 use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
-use self::error::{
-    STATUS_ACCESS_VIOLATION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError,
-};
+use self::error::{STATUS_ACCESS_VIOLATION, WinError};
 use self::handles::Handles;
 
 /// 利用者の領域の最初のアドレス (それより下は、無効なポインタを捕まえるために空けておく)。
@@ -226,9 +230,11 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
+    /// 作った ID3DBlob。
+    d3dcompiler: d3dcompiler::D3dcompiler,
     /// Direct2D のオブジェクト。
     d2d1: d2d1::D2d1,
-    /// D3DX 9 のバッファ。
+    /// D3DX 9 の状態。
     d3dx9: d3dx9::D3dx9,
     /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
@@ -285,6 +291,8 @@ pub struct Windows {
     wtsapi32: wtsapi32::Wtsapi32,
     /// XInput の三つの版の状態 (知らせを止めているか)。
     xinput1_4: xinput1_4::Xinput,
+    /// X3DAudio の状態 (何も覚えない)。
+    x3daudio1_7: x3daudio1_7::X3daudio,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
     uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
@@ -314,6 +322,8 @@ pub struct Core {
     pub(in crate::win) gates: Vec<GateTarget>,
     pub(in crate::win) handles: Handles,
     pub(in crate::win) files: Files,
+    /// FILE_FLAG_OVERLAPPED で開いたファイル。
+    pub(in crate::win) asyncs: BTreeMap<crate::svc::files::FileKey, kernel32::overlapped::AsyncFile>,
     /// ディレクトリの変化の通知。
     pub(in crate::win) watches: crate::svc::watches::Watches,
     /// 動いている周期の待機可能タイマ (全てのプロセスの)。
@@ -383,22 +393,6 @@ const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
 
-/// 待機の結果を、`WaitForSingleObject` の返す値にする。
-///
-/// # 契約
-/// - 拒む: 中断を受け付けない待機が中断されたか、位置が 32 ビットを超えれば内部の不変条件の違反
-/// - 後: WAIT_OBJECT_0 に位置を足した値、全て揃えば WAIT_OBJECT_0、時間切れなら WAIT_TIMEOUT
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(WaitOutcome) -> Result<u32, End>)]
-fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
-    match outcome {
-        WaitOutcome::Signaled { index } => WAIT_OBJECT_0.checked_add(index).ok_or(state("待機の対象の位置")),
-        WaitOutcome::AllSignaled => Ok(WAIT_OBJECT_0),
-        WaitOutcome::TimedOut => Ok(WAIT_TIMEOUT),
-        WaitOutcome::Interrupted => Err(state("中断を受け付けない待機が中断された")),
-    }
-}
 
 impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
@@ -421,6 +415,7 @@ impl Windows {
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
+            d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d2d1: d2d1::D2d1::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
@@ -451,6 +446,7 @@ impl Windows {
             wtsapi32: wtsapi32::Wtsapi32::default(),
             avrt: avrt::Avrt::default(),
             xinput1_4: xinput1_4::Xinput::default(),
+            x3daudio1_7: x3daudio1_7::X3daudio,
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32::default(),

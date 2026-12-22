@@ -2587,6 +2587,107 @@ about = "IME の開閉・変換の状態・変換中の文字のフォントの�
 exit = 42
 
 [[guest]]
+name = "d3dparts"
+about = "シェーダーの入れ物から部品を取り出す d3dcompiler_47.dll の関数と ID3DBlob の方法のゲスト (`guest/d3dparts.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dstrip"
+about = "シェーダーの入れ物から区画を剥がし、区画を置く d3dcompiler_47.dll の関数のゲスト (`guest/d3dstrip.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dbox"
+about = "壊れたシェーダーの入れ物と NULL・読めない引数への d3dcompiler_47.dll の答えのゲスト (`guest/d3dbox.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dload"
+about = "d3dcompiler_47.dll を LoadLibraryA と GetProcAddress で使うゲスト (`guest/d3dload.c`)。"
+golden = true
+
+[[guest]]
+name = "exportsd3dc"
+about = "d3dcompiler_47.dll が export する名前を全て書くゲスト (`guest/exportsd3dc.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "d3dreflect"
+about = "D3DReflect の、実機のコンパイラの作ったシェーダーの反映の全ての答えの縦断シナリオのゲスト (`guest/d3dreflect.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dreflectbad"
+about = "D3DReflect の断り方と QueryInterface の答えのゲスト (`guest/d3dreflectbad.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dreflectkin"
+about = "反映の型どうしの比較と、無いものと NULL の引数の答えのゲスト (`guest/d3dreflectkin.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dreflectedge"
+about = "組み立てた入れ物への D3DReflect の答えのゲスト (`guest/d3dreflectedge.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpretok"
+about = "D3DPreprocess の字句・空白・行の印・#line・#errorの答えのゲスト (`guest/d3dpretok.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpremac"
+about = "D3DPreprocess のマクロの定義と展開の答えのゲスト (`guest/d3dpremac.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpreif"
+about = "D3DPreprocess の条件の式と入れ子の答えのゲスト (`guest/d3dpreif.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpreprag"
+about = "D3DPreprocess の #pragmaの答えのゲスト (`guest/d3dpreprag.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpreinc"
+about = "D3DPreprocess の、呼び手の ID3DInclude による取り込みの答えのゲスト (`guest/d3dpreinc.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dprelong"
+about = "D3DPreprocess の、長い語と文と深い入れ子の境目の答えのゲスト (`guest/d3dprelong.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpremix"
+about = "D3DPreprocess の引数と、標準の取り込みの答えのゲスト (`guest/d3dpremix.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpreself"
+about = "D3DPreprocess の、自分自身に戻るマクロのゲスト (`guest/d3dpreself.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dfiles"
+about = "D3DReadFileToBlob と D3DWriteBlobToFileの答えのゲスト (`guest/d3dfiles.c`)。"
+golden = true
+
+[[guest]]
+name = "fullname"
+about = "GetFullPathNameA の、短い名前の全ての並びと、装置・ドライブ・UNC・長い名前のゲスト (`guest/fullname.c`)。"
+golden = true
+
+[[guest]]
 name = "sortkey932"
 about = "932 の ASCII でない文字の並べ方の主の重みを書くゲスト (`guest/sortkey932.c`)。 日本語の Windows 実機 (808) の出力 guest/sortkey932.txt が sake の表になる (CI の Windows は 1252 の英語なので golden を持たない)。"
 
@@ -2979,6 +3080,7 @@ name = "asmps10"
 about = "D3DXAssembleShader (d3dx9_35.dll) のピクセルシェーダー 1.0 の文・語・誤りの知らせと、結果の ID3DXBuffer のゲスト (`guest/asmps10.c`、体験版 e155)。"
 golden = true
 codepage = 1252
+safeseh = false
 
 [[guest]]
 name = "showmoved"
@@ -3495,6 +3597,36 @@ golden = true
 name = "deskname"
 about = "画面の装置 (EnumDisplayDevicesA)、デスクトップとウィンドウステーションの名前 (GetThreadDesktop・GetProcessWindowStation・GetUserObjectInformationA・W)、画面の DPI (GetDpiForMonitor) のゲスト (`guest/deskname.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "d3dasm"
+about = "本体の命令を逆アセンブルする d3dcompiler_47.dll の D3DDisassemble のゲスト (`guest/d3dasm.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmargs"
+about = "D3DDisassemble の断る引数の順番を確かめるゲスト (`guest/d3dasmargs.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmdcl"
+about = "本体の宣言を逆アセンブルする D3DDisassemble のゲスト (`guest/d3dasmdcl.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmflags"
+about = "D3DDisassemble の旗と行の形のゲスト (`guest/d3dasmflags.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmhead"
+about = "D3DDisassemble の見出しの表のゲスト (`guest/d3dasmhead.c`)。"
+golden = true
+safeseh = false
 
 [[guest]]
 name = "verother"
@@ -4354,6 +4486,11 @@ about = "Direct3D 11 の資源・見え方・状態を作るゲスト (`guest/d3
 golden = true
 
 [[guest]]
+name = "d3d11slots"
+about = "Direct3D 11 の文脈の、定数・標本・頂点・番号・流し出す先・塗り方・条件の口のゲスト (`guest/d3d11slots.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11use"
 about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -4949,8 +5086,23 @@ about = "d2d1.dll と dwrite.dll を名前で読み込んだ後の最後のエ�
 golden = true
 
 [[guest]]
+name = "loadd3dc"
+about = "d3dcompiler_47.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd3dc.c`)。"
+golden = true
+
+[[guest]]
 name = "loaddx"
 about = "d3d8.dll と d3dx9_35.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loaddx.c`、体験版 35b2 の読み込みの規則)。"
+golden = true
+
+[[guest]]
+name = "asyncio"
+about = "位置を渡す読み書きの縦断シナリオのゲスト (`guest/asyncio.c`): OVERLAPPED を渡す ReadFile・WriteFile の答えと欄と合図、GetOverlappedResult(Ex)、CancelIoEx、SetFileCompletionNotificationModes。"
+golden = true
+
+[[guest]]
+name = "iocp"
+about = "完了ポートの縦断シナリオのゲスト (`guest/iocp.c`): 作り方とファイルの結び方、通知の順と欄、済んだ読み書きの通知、待つスレッドの起きる順と同時に動く数。"
 golden = true
 
 [[guest]]
@@ -4987,6 +5139,21 @@ about = "Direct2D の工場 (ID2D1Factory) と、図形・線の書式・描画�
 golden = true
 
 [[guest]]
+name = "d2dbegin"
+about = "Direct2D の BeginDraw と EndDraw の間の順の誤り、切り抜きの数、印、描画の状態の写しと戻しのゲスト (`guest/d2dbegin.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dbitmap"
+about = "Direct2D のビットマップの作り方、値を読む方法、写す方法の答えのゲスト (`guest/d2dbitmap.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dbrush"
+about = "Direct2D の単色と線形グラデーションのブラシと色の並びの作り方、照会、参照の数、値の変え方のゲスト (`guest/d2dbrush.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dload"
 about = "d2d1.dll を名前だけで読み込み、放し、読み込み直したときの最後のエラーと、名前で引く関数のゲスト (`guest/d2dload.c`)。"
 golden = true
@@ -5004,6 +5171,21 @@ about = "d2d1.dll の行列・三角関数・色空間の関数へ NULL の番�
 golden = true
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "d2dorder"
+about = "Direct2D の描く命令が画素になる順番 (残った切り抜き・途中の描画先・書き換えたビットマップ) のゲスト (`guest/d2dorder.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dpaint"
+about = "Direct2D のウィンドウの描画先へ描いた長方形・ビットマップ・グラデーション・切り抜きの画素のゲスト (`guest/d2dpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dtarget"
+about = "Direct2D のウィンドウの描画先と、それに合わせた描画先の作り方、照会、参照の数、状態と大きさの変え方のゲスト (`guest/d2dtarget.c`)。"
+golden = true
 
 [[guest]]
 name = "localealt"
@@ -5415,6 +5597,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwfirstpick"
+about = "DirectWrite の、最も合う一つの書体が、合う順の並びの先頭と違うところのゲスト (`guest/dwfirstpick.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwcollect"
 about = "DirectWrite の書体の集まりの使い回しと、形式の持つ集まりと、参照の数のゲスト (`guest/dwcollect.c`)。"
 golden = true
@@ -5437,3 +5627,31 @@ golden = true
 exit = 42
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "loadaudio"
+about = "X3DAudio と XAudio2 の DLL (x3daudio1_7・xaudio2_8・xaudio2_9) を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadaudio.c`)。"
+golden = true
+
+[[guest]]
+name = "loadfwd"
+about = "全ての export が回送の xaudio2_8 から名前を引き当てたときに読み込まれる DLL と最後のエラーのゲスト (`guest/loadfwd.c`)。"
+golden = true
+
+[[guest]]
+name = "x3dplace"
+about = "X3DAudio (x3daudio1_7・xaudio2_9) のハンドルと、話者の配置ごとの音の振り分けを確かめるゲスト (`guest/x3dplace.c`)。"
+golden = true
+
+[[guest]]
+name = "exportsxaudio"
+about = "XAudio2 と X3DAudio と XAPOFX の DLL が export する名前を全て書くゲスト (`guest/exportsxaudio.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "x3dscene"
+about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
+golden = true

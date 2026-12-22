@@ -127,6 +127,8 @@ impl WinError {
     pub const BUFFER_OVERFLOW: WinError = WinError(111);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
+    /// ERROR_FILENAME_EXCED_RANGE (畳む前の長さが MAX_PATH に収まらない名前、guest/fullname.golden。PathCanonicalize の収まらない道筋、guest/pathjoin.golden)
+    pub const FILENAME_EXCED_RANGE: WinError = WinError(206);
     /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
     pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
     /// NTE_BAD_FLAGS (提供者を取る・解放する知らない旗、guest/cryptw.golden)
@@ -137,8 +139,6 @@ impl WinError {
     pub const PROV_TYPE_NOT_DEF: WinError = WinError(0x8009_0017);
     /// NTE_KEYSET_NOT_DEF (機械に無い提供者の名前、guest/cryptw.golden)
     pub const KEYSET_NOT_DEF: WinError = WinError(0x8009_0019);
-    /// ERROR_FILENAME_EXCED_RANGE (PathCanonicalize の収まらない道筋、guest/pathjoin.golden)
-    pub const FILENAME_EXCED_RANGE: WinError = WinError(206);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
@@ -155,6 +155,16 @@ impl WinError {
     pub const MUI_FILE_NOT_LOADED: WinError = WinError(15105);
     /// ERROR_INVALID_ADDRESS
     pub const INVALID_ADDRESS: WinError = WinError(487);
+    /// ERROR_HANDLE_EOF (位置を渡す読み込みがファイルの終わりから始まる、guest/asyncio.golden の read.end)
+    pub const HANDLE_EOF: WinError = WinError(38);
+    /// WAIT_TIMEOUT を最後のエラーにする関数の時間切れ (guest/iocp.golden の empty.zero)
+    pub const TIMED_OUT: WinError = WinError(258);
+    /// ERROR_ABANDONED_WAIT_0 (待つ間に完了ポートが閉じた、guest/iocp.golden の closed)
+    pub const ABANDONED_WAIT: WinError = WinError(735);
+    /// ERROR_IO_PENDING
+    pub const IO_PENDING: WinError = WinError(997);
+    /// ERROR_NOT_FOUND (取り消す読み書きが無い、guest/asyncio.golden の cancel.none)
+    pub const NOT_FOUND: WinError = WinError(1168);
     /// ERROR_OPERATION_ABORTED
     pub const OPERATION_ABORTED: WinError = WinError(995);
     /// ERROR_NOACCESS。ゲストのバッファに触れられなかった関数は見張りのページで別の値になるので、この値を
@@ -167,6 +177,9 @@ impl WinError {
     /// NULL の出力先に書けなかった SystemParametersInfoA の ERROR_NOACCESS (guest/spi.golden の null)。番地 0 は
     /// 見張りのページにならない。
     pub const NULL_OUTPUT: WinError = WinError::NOACCESS;
+    /// 始まった読み込みの STATUS_ACCESS_VIOLATION を最後のエラーにした ERROR_NOACCESS。始める前に確かめた受け取り先が、
+    /// 読んでいる間に書けなくなったとき。
+    pub const BUFFER_LOST: WinError = WinError::NOACCESS;
     /// STATUS_GUARD_PAGE_VIOLATION をそのまま最後のエラーにした値 (カーネルが受け取り先を確かめて見張りに
     /// 触れた関数。guest/guard.golden の api_out.error)
     const GUARD_PAGE_VIOLATION: WinError = WinError(0x8000_0001);

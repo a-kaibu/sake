@@ -7,6 +7,9 @@
 #[path = "common/behaviors.rs"]
 mod behaviors;
 #[cfg(test)]
+#[path = "common/regressions.rs"]
+mod regressions;
+#[cfg(test)]
 #[path = "common/scenario.rs"]
 mod scenario;
 
@@ -159,6 +162,126 @@ fn the_supplied_fonts_are_the_installed_families() {
 #[test]
 fn imestatus_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("imestatus"), Ok(()));
+}
+
+/// `guest/dwcollect.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwcollect_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwcollect"), Ok(()));
+}
+
+/// `guest/dwedge.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwedge_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwedge"), Ok(()));
+}
+
+/// `guest/dwface.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwface_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwface"), Ok(()));
+}
+
+/// `guest/dwfirstface.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstface_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstface"), Ok(()));
+}
+
+/// `guest/dwfirstfile.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstfile_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstfile"), Ok(()));
+}
+
+/// `guest/dwfirstoutline.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstoutline_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstoutline"), Ok(()));
+}
+
+/// `guest/dwfirstpick.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstpick_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstpick"), Ok(()));
+}
+
+/// `guest/dwfirsttable.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirsttable_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirsttable"), Ok(()));
+}
+
+/// `guest/dwfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfont"), Ok(()));
+}
+
+/// `guest/dwfonts.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfonts_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfonts"), Ok(()));
+}
+
+/// `guest/dwfresh.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfresh_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfresh"), Ok(()));
+}
+
+/// `guest/dwhold.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwhold_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwhold"), Ok(()));
+}
+
+/// `guest/dwkey.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwkey_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwkey"), Ok(()));
+}
+
+/// `guest/dwmatch.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwmatch_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwmatch"), Ok(()));
+}
+
+/// `guest/dwobj.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwobj_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwobj"), Ok(()));
+}
+
+/// `guest/dwoutline.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwoutline_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwoutline"), Ok(()));
+}
+
+/// `guest/dwpick.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwpick_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwpick"), Ok(()));
+}
+
+/// `guest/dwtypo.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypo_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypo"), Ok(()));
+}
+
+/// `guest/dwtypofresh.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypofresh_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypofresh"), Ok(()));
+}
+
+/// `guest/dwtypomatch.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypomatch_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypomatch"), Ok(()));
 }
 
 /// `guest/menu.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
@@ -461,63 +584,14 @@ fn enumfonts_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("enumfonts"), Ok(()));
 }
 
-/// 振る舞いの性質試験がかつて落とした (縮めた) ホストの振る舞いと、そのときのゲスト (名前が `guest` で始まるゲスト)。
-#[cfg(test)]
-struct Regression {
-    guest: &'static str,
-    latency: u64,
-    timing: Timing,
-    cancel: CancelPolicy,
-    duplicate: bool,
-    step_cost: u64,
-    utc: u64,
-    bias: i32,
-}
-
-#[cfg(test)]
-use sake_host_fake::{CancelPolicy, Timing};
-
-/// かつて落ちた振る舞い (それぞれのゲストの試験の proptest-regressions から写した)。
-#[cfg(test)]
-const REGRESSIONS: [Regression; 17] = [
-    Regression { guest: "capture", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 980, utc: 119_014_471_550_000_000, bias: 555 },
-    Regression { guest: "devbitmap", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 481, utc: 137_631_895_040_000_000, bias: -750 },
-    Regression { guest: "devcaps", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 2, utc: 134_394_349_750_000_000, bias: -480 },
-    Regression { guest: "fontselect", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 2, utc: 133_520_187_700_000_000, bias: 150 },
-    Regression { guest: "insertmenu", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 3, utc: 132_117_315_690_000_000, bias: -390 },
-    Regression { guest: "menustate", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 150, utc: 120_549_140_500_000_000, bias: -465 },
-    Regression { guest: "monitors", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 210, utc: 129_095_282_420_000_000, bias: -615 },
-    Regression { guest: "namedmutex", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 3, utc: 120_765_553_050_000_000, bias: -825 },
-    Regression { guest: "oncedraw", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 646, utc: 137_480_397_180_000_000, bias: 60 },
-    Regression { guest: "onceinput", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 14, utc: 137_542_338_900_000_000, bias: 525 },
-    Regression { guest: "oncemisc", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 7, utc: 122_628_930_380_000_000, bias: 375 },
-    Regression { guest: "oncesetitem", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 1, utc: 122_560_904_840_000_000, bias: -810 },
-    Regression { guest: "sdlwindow", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 222, utc: 122_931_428_690_000_000, bias: 510 },
-    Regression { guest: "seh", latency: 28860, timing: Timing::Unannounced, cancel: CancelPolicy::Honor, duplicate: true, step_cost: 1997, utc: 119_027_870_630_000_000, bias: -165 },
-    Regression { guest: "showframed", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 30, utc: 134_035_073_820_000_000, bias: 45 },
-    Regression { guest: "track", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 3, utc: 135_137_448_270_000_000, bias: 75 },
-    Regression { guest: "wintext", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 0, utc: 136_438_678_440_000_000, bias: -255 },
-];
-
 /// かつて落ちた振る舞いでも、そのゲストは Windows 実機と同じ。
 #[test]
 fn earlier_failing_behaviors_match_windows() {
-    for regression in &REGRESSIONS {
-        let behavior = sake_host_fake::Behavior {
-            latency: kome::Duration::from_nanos(regression.latency),
-            timing: regression.timing,
-            chunk: None,
-            fail: None,
-            cancel: regression.cancel,
-            duplicate: regression.duplicate,
-            step_cost: kome::Duration::from_nanos(regression.step_cost),
-            halt_after: None,
-            wall: sake::host::WallClock { utc: regression.utc, bias: regression.bias },
-        };
+    for regression in &regressions::REGRESSIONS {
         let mut matched = 0;
         for (index, guest) in sake_testkit::GUESTS.iter().enumerate() {
             if guest.golden.is_some() && guest.name.starts_with(regression.guest) {
-                assert_eq!(matches_windows(index, behavior), Ok(()), "{}", guest.name);
+                assert_eq!(matches_windows(index, regression.behavior()), Ok(()), "{}", guest.name);
                 matched += 1;
             }
         }

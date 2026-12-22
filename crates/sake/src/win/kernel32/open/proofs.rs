@@ -9,9 +9,9 @@ use crate::svc::attributes::{Attributes, Marks};
 #[kani::unwind(1)]
 fn create_file_hint_flags() {
     let flags: u32 = kani::any();
-    assert_eq!(plain_attributes(flags), flags & !(0x39F7 | 0x0800_0000 | 0x1000_0000 | 0x8000_0000) == 0);
-    assert!(plain_attributes(0) && plain_attributes(0x80) && plain_attributes(0x0800_0000) && plain_attributes(0x120) && plain_attributes(0x180) && plain_attributes(0x7) && plain_attributes(0x8000_0080));
-    assert!(!plain_attributes(0x4000_0000) && !plain_attributes(0x4000) && !plain_attributes(0x8) && !plain_attributes(0x200) && !plain_attributes(0x400));
+    assert_eq!(plain_attributes(flags), flags & !(0x39F7 | 0x0800_0000 | 0x1000_0000 | 0x4000_0000 | 0x8000_0000) == 0);
+    assert!(plain_attributes(0) && plain_attributes(0x80) && plain_attributes(0x0800_0000) && plain_attributes(0x120) && plain_attributes(0x180) && plain_attributes(0x7) && plain_attributes(0x8000_0080) && plain_attributes(0x4000_0080));
+    assert!(!plain_attributes(0x4000) && !plain_attributes(0x8) && !plain_attributes(0x200) && !plain_attributes(0x400));
 }
 
 /// 無いと測ったデバイスは、区切り二つと `.` と区切りの後の名前で決まる (区切りは `\` か `/`、大文字と小文字は区別しない)。
@@ -63,7 +63,7 @@ fn create_file_replaces_attributes() {
     }
 }
 
-/// 属性で拒むのは、覚えた印が READONLY で書くか置き換えるとき、HIDDEN・SYSTEM を渡さずに CREATE_ALWAYS で開くときだけ。
+/// 属性で拒むのは、CREATE_NEW (1) の他で開き、覚えた印が READONLY で書くか置き換えるとき、HIDDEN・SYSTEM を渡さずに CREATE_ALWAYS で開くときだけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn create_file_refuses_marked_files() {
@@ -74,7 +74,7 @@ fn create_file_refuses_marked_files() {
     let marks = Attributes::set(bits);
     let readonly = bits & 1 != 0;
     let hidden_missing = bits & 6 & !flags != 0;
-    let expected = (readonly && (write || how == 2 || how == 5)) || (how == 2 && hidden_missing);
+    let expected = (how != 1 && readonly && (write || how == 2 || how == 5)) || (how == 2 && hidden_missing);
     assert_eq!(super::refused(Some(Marks::File(marks)), write, how, flags), expected);
     assert!(!super::refused(None, write, how, flags));
     assert!(!super::refused(Some(Marks::Directory(marks)), write, how, flags));

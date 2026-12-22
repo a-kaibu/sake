@@ -39,7 +39,7 @@ fn file_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resul
         Some(Object::ConsoleOutput(_) | Object::ConsoleInput) => return Err(unsupported(api, Kernel32Case::LockConsole)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Socket(_)) => return Err(unsupported(api, Kernel32Case::SocketHandle)),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => return Ok(None),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => return Ok(None),
     };
     if ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.busy() {
         return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
