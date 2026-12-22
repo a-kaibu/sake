@@ -1,6 +1,6 @@
 # 体験版ごとに今届いている段 (none・title)。TRIALS_STAGES=true TRIAL_STAGES_UPDATE=1 scripts/ci/trials.sh で書き直す
 9ecfad46086a	none
-0e23a666d63d	none
+0e23a666d63d	title
 113f61cb6437	title
 4025deebff58	none
 47d84c6ec2da	none
