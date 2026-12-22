@@ -1,4 +1,4 @@
-//! 位置を渡す読み書き (ReadFile・WriteFile の OVERLAPPED) と、FILE_FLAG_OVERLAPPED で開いたファイル、`CancelIoEx`・
+//! 位置を渡す読み書き (ReadFile・WriteFile の OVERLAPPED) と、FILE_FLAG_OVERLAPPED で開いたファイル、
 //! `SetFileCompletionNotificationModes`。
 //!
 //! Windows 実機 (guest/asyncio.golden) では、中身が記憶にあるファイルの転送は呼び出しが戻る時に済んでいて、FILE_FLAG_OVERLAPPED の
@@ -11,7 +11,7 @@ use sake_cpu::exec::Access;
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
 use crate::host::{StorageError, Transfer};
-use crate::svc::files::{FileKey, Span};
+use crate::svc::files::{FileKey, OpenFile, Span};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
@@ -19,14 +19,12 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::file::issue;
-use crate::win::kernel32::mapping::written;
+use crate::win::kernel32::file::{issue, writing};
 use crate::win::kernel32::ports::{self, Binding, Packet};
 use crate::win::{Outgoing, Pending, Reply, state};
 
 /// 関数の表。
-pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CancelIoEx", cancel_io_ex),
+pub static APIS: [Api; 1] = [
     api!(Kernel32, "SetFileCompletionNotificationModes", set_file_completion_notification_modes),
 ];
 
@@ -63,6 +61,9 @@ impl Status {
     ///
     /// # 契約
     /// - 後: STATUS_SUCCESS・STATUS_END_OF_FILE・STATUS_FILE_LOCK_CONFLICT・STATUS_ACCESS_DENIED・STATUS_CANCELLED・STATUS_ACCESS_VIOLATION @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号は変種ごとの定数で、範囲に意味が無い
+    #[flux_rs::spec(fn(Status) -> u32)]
     pub(in crate::win) const fn code(self) -> u32 {
         match self {
             Status::Success => 0,
@@ -155,6 +156,7 @@ const fn start_of(offset: u64, reading: bool, asynchronous: bool, position: u64,
 /// 済んだ転送の、関数の答え: 成功か (TRUE) と、失敗の最後のエラー。
 ///
 /// # 契約
+/// - 拒む: 成功なら `None`
 /// - 後: FILE_FLAG_OVERLAPPED のファイルの読み込みは結果によらず ERROR_IO_PENDING、他は結果の [`Status::error`] @kani(overlapped_answers) @test(sake::guests asyncio::the_default_host_matches_windows)
 const fn answer(asynchronous: bool, reading: bool, status: Status) -> Option<WinError> {
     if asynchronous && reading { Some(WinError::IO_PENDING) } else { status.error() }
@@ -173,6 +175,9 @@ const fn reports(quiet: bool, answered: Option<WinError>) -> bool {
 /// # 契約
 /// - 拒む: 記憶域の、アクセスの拒否の他の失敗は `Host`。知らない失敗の番号か、32 ビットに収まらない転送量なら内部の不変条件の違反
 /// - 後: 転送したバイト数と、取り消したなら `Cancelled`、拒まれたなら `Denied`、成功なら `Success` @test(short_transfers_are_continued_until_the_request_is_whole)
+///
+/// 篩型で絞らない: 転送量はどの値でも (32 ビットに収まるかを見るだけ)
+#[flux_rs::spec(fn(IoOutcome) -> Result<(u32, Status), End>)]
 pub(in crate::win) fn ended(outcome: IoOutcome) -> Result<(u32, Status), End> {
     let (transferred, status) = match outcome {
         IoOutcome::Done { transferred } => (transferred, Status::Success),
@@ -200,7 +205,7 @@ pub(in crate::win) fn ended(outcome: IoOutcome) -> Result<(u32, Status), End> {
 /// - 拒む: 合図を作れなければ `Limit`
 /// - 後: `key` は [`AsyncFile`] で、合図は立ち、完了ポートに結ばれていない @test(sake::guests asyncio::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 合図を作れずに止まる
 pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<(), End> {
     let process = ctx.process();
     let made = or_limit(ctx.env().kernel.create_object(process, SignalSpec::new(SignalMode::Keep, 1).starting_at(1)))?;
@@ -209,14 +214,17 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<()
     Ok(())
 }
 
-/// ゲストがファイル `key` のハンドルを閉じる。
+/// ゲストがファイル `key` のハンドルを一つ閉じた。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: [`AsyncFile`] なら忘れて合図を放す。進んでいる転送は、結んだポートへ済んだことを知らせる @test(sake::guests iocp::the_default_host_matches_windows)
+/// - 後: 写したハンドルが残れば何もしない。[`AsyncFile`] なら忘れて合図を放す。進んでいる転送は、結んだポートへ済んだことを知らせる @test(sake::guests iocp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 忘れた後で放せずに止まる
 pub(super) fn closed(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<(), End> {
+    if ctx.core().files.get(key).is_some_and(OpenFile::held) {
+        return Ok(());
+    }
     let process = ctx.process();
     if let Some(file) = ctx.parts().1.asyncs.remove(&key) {
         ctx.env().kernel.release_object(process, file.signal)?;
@@ -263,7 +271,7 @@ pub(super) fn bind(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey, binding: Bindi
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 合図の数は、立てれば 1、下ろせば 0
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 合図の途中で止まる
 fn set(ctx: &mut Ctx<'_, '_, Kernel32>, signal: ObjectId, up: bool) -> Result<(), End> {
     let process = ctx.process();
     ctx.env().kernel.signal(process, signal, SignalOp::Set(u64::from(up)))?;
@@ -291,18 +299,13 @@ fn event_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> Result<Option<ObjectId>
 /// 読み書きの対象 `handle` のファイル。
 ///
 /// # 契約
-/// - 拒む: コンソールかレジストリのハンドル、FILE_FLAG_OVERLAPPED でないファイルへの同時の読み書きなら `End`
+/// - 拒む: [`file_of`] の拒むもの、FILE_FLAG_OVERLAPPED でないファイルへの同時の読み書きなら `End`
 /// - 後: ファイルでないものと無いハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED の `Err`、他はそのファイル @test(sake::guests asyncio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはゲストの値で、u32 の全ての値をとる
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, bool) -> Result<Result<FileKey, WinError>, End>)]
 fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, reading: bool) -> Result<Result<FileKey, WinError>, End> {
-    let key = match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::File(key)) => key,
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => return Err(unsupported(api, Kernel32Case::OverlappedConsole)),
-        Some(Object::Key(_)) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(_) | None => return Ok(Err(WinError::INVALID_HANDLE)),
-    };
+    let Some(key) = file_of(ctx, api, handle)? else { return Ok(Err(WinError::INVALID_HANDLE)) };
     let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
     if !(if reading { open.readable() } else { open.writable() }) {
         return Ok(Err(WinError::ACCESS_DENIED));
@@ -391,15 +394,16 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
 /// - 後: 要求を作れなければ ERROR_NO_SYSTEM_RESOURCES で FALSE。他は要求を出し、イベントを済むまで保持し、[`Overlap`] を要求から引けるように覚えて待たせる @test(sake::guests asyncio::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 要求を出した後で止まる
+///
+/// 篩型で絞らない: 書く中身の長さは [`transfer`] が求めた長さで作る
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Overlap, Vec<u8>) -> Result<Reply, End>)]
 fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, overlap: Overlap, data: Vec<u8>) -> Result<Reply, End> {
     let Overlap { file, start, len, .. } = overlap;
     let token = ctx.core().files.get(file).ok_or(state("ハンドルの指すファイルが無い"))?.token();
     let transfer = if overlap.reading {
         Transfer::Read { file: token, offset: start, len }
     } else {
-        let data = crate::host::Payload::new(data);
-        written(ctx, file, start, &data)?;
-        Transfer::Write { file: token, offset: start, data }
+        writing(ctx, (file, token), start, data)?
     };
     let process = ctx.process();
     let Some(io) = issue(ctx, Outgoing::Storage(transfer), Some(file))? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE) };
@@ -438,7 +442,8 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId, outcome
         }
     }
     let (dll, core, env) = ctx.parts();
-    core.files.end_at(overlap.file, overlap.start, u64::from(done), !overlap.reading, !overlap.asynchronous, env.host);
+    let wrote = (!overlap.reading).then(|| core.file_time(env));
+    core.files.end_at(overlap.file, overlap.start, u64::from(done), wrote, !overlap.asynchronous, env.host);
     dll.overlaps.insert(io, Overlap { settled: Some((status, done)), ..overlap });
     Ok(())
 }
@@ -529,7 +534,7 @@ pub(in crate::win) fn abandon(win: &mut crate::win::Windows, env: &mut crate::wi
     win.core.transfers.remove(&io);
     let Some(overlap) = win.kernel32.overlaps.remove(&io) else { return Ok(()) };
     if overlap.settled.is_none() {
-        win.core.files.end_at(overlap.file, overlap.start, 0, false, false, env.host);
+        win.core.files.end_at(overlap.file, overlap.start, 0, None, false, env.host);
     }
     if let Some(event) = overlap.event
         && alive
@@ -542,7 +547,7 @@ pub(in crate::win) fn abandon(win: &mut crate::win::Windows, env: &mut crate::wi
 /// 呼び出しの対象 `handle` のファイル (向きは問わない)。
 ///
 /// # 契約
-/// - 拒む: コンソールかレジストリのハンドルなら `End`
+/// - 拒む: コンソールと、他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション・ソケット) は Windows で測っていないので `End`
 /// - 後: ファイルならその鍵、他と無いハンドルは `None` @test(sake::guests asyncio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはゲストの値で、u32 の全ての値をとる
@@ -551,24 +556,10 @@ pub(super) fn file_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u3
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::File(key)) => Ok(Some(key)),
         Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Err(unsupported(api, Kernel32Case::OverlappedConsole)),
-        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Socket(_)) => Err(unsupported(api, Kernel32Case::SocketHandle)),
         Some(_) | None => Ok(None),
     }
-}
-
-/// `CancelIoEx(ファイル, OVERLAPPED)`。転送は呼んだスレッドが待つ間に済むので、呼べる時には取り消すものが無い。
-///
-/// # 契約
-/// - 拒む: [`file_of`] の拒むもの
-/// - 後: ファイルなら ERROR_NOT_FOUND、他は ERROR_INVALID_HANDLE で FALSE @test(sake::guests asyncio::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn cancel_io_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, _overlapped): (u32, u32)) -> Result<Reply, End> {
-    let error = if file_of(ctx, "CancelIoEx", handle)?.is_some() { WinError::NOT_FOUND } else { WinError::INVALID_HANDLE };
-    ctx.fail(error, FALSE)
 }
 
 /// 知らせを消す旗 `flags` を [`Quiet`] に足す。

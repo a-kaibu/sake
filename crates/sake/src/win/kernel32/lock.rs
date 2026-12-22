@@ -24,7 +24,7 @@ pub static APIS: [Api; 3] = [
 /// ハンドル `handle` の指すファイル。
 ///
 /// # 契約
-/// - 拒む: 現在のスレッドの疑似ハンドル、コンソールかレジストリのハンドル (Windows で測っていない) と、同期の読み書きの最中のファイルは `End`
+/// - 拒む: 現在のスレッドの疑似ハンドル、コンソール・レジストリ・ウィンドウ ステーション・デスクトップ・ソケットのハンドル (Windows で測っていない) と、同期の読み書きの最中のファイルは `End`
 /// - 後: 開いているファイルの鍵。無いハンドル、現在のプロセスの疑似ハンドル、他のカーネルのオブジェクトは `None` (ERROR_INVALID_HANDLE) @test(sake::guests filelock::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
@@ -37,7 +37,8 @@ fn file_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resul
     let key = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::File(key)) => key,
         Some(Object::ConsoleOutput(_) | Object::ConsoleInput) => return Err(unsupported(api, Kernel32Case::LockConsole)),
-        Some(Object::Key(_)) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Socket(_)) => return Err(unsupported(api, Kernel32Case::SocketHandle)),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => return Ok(None),
     };
     if ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.busy() {

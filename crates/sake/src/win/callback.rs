@@ -52,6 +52,8 @@ pub enum Then {
         /// 送った者。
         sender: crate::win::user32::paint::PaintSender,
     },
+    /// IDWriteFontFace::GetGlyphRunOutline の受け手の方法の続き ([`crate::win::dwrite::outline`])。
+    Sink(Box<crate::win::dwrite::outline::Sink>),
     /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
     Wave,
     /// マルチメディアの時計のスレッドの続き (次の手続きか待ち)。
@@ -62,6 +64,13 @@ pub enum Then {
         hwnd: Hwnd,
         /// 戻ってきたメッセージ。
         step: CreateStep,
+    },
+    /// WindowFromPoint の送った WM_NCHITTEST の答え ([`crate::win::user32::frompoint`])。
+    FromPoint {
+        /// 尋ねたウィンドウ。
+        hwnd: Hwnd,
+        /// 画面の点。
+        pt: crate::win::user32::Point,
     },
     /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
     Clipboard(Box<crate::win::user32::clipboard::ClipStep>),
@@ -195,13 +204,6 @@ pub enum Then {
         wparam: u32,
         /// 引数。
         lparam: u32,
-    },
-    /// WindowFromPoint の WM_NCHITTEST の答え ([`crate::win::user32::frompoint::answered`])。
-    FromPoint {
-        /// 尋ねたウィンドウ。
-        hwnd: Hwnd,
-        /// 画面の点。
-        pt: crate::win::user32::Point,
     },
     /// DestroyWindow の続き。
     Destroy {

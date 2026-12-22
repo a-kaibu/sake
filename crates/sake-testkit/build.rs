@@ -1,4 +1,4 @@
-//! guest/ のゲストを i686 の Windows の、guest/linux/ のゲストを i386 の Linux の実行ファイルとしてビルドし、ゲストの一覧 (guest/guests.toml) から
+//! guest/ のゲストを i686 の Windows の、guest/x64/ のゲストを x86-64 の Windows の、guest/linux/ のゲストを i386 の Linux の実行ファイルとしてビルドし、ゲストの一覧 (guest/guests.toml) から
 //! 定数と一覧 `GUESTS` の Rust (`OUT_DIR/guests.rs`) を作る。
 //!
 //! 使う道具は clang、lld-link、ld.lld、llvm-dlltool で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
@@ -12,7 +12,7 @@ mod literal;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, Language, LinuxCpu, StackMark};
+use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, Language, Library, LinuxCpu, Machine, StackMark};
 
 /// ゲストの一覧の置き場 (guest/ からの名前)。
 const LIST: &str = "guests.toml";
@@ -204,7 +204,7 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 27] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35", "d2d1", "dwrite"];
+const DLLS: [&str; 32] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "dinput8", "d3dx9_35", "ws2_32", "imm32", "shlwapi", "dxgi", "d3d11", "hid", "winhttp", "msvfw32", "psapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "d2d1", "dwrite"];
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
 const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 24] = [
@@ -234,33 +234,67 @@ const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 24] = [
     (LinuxCpu::Arm64, "memory", "arm64-memory-unmarked", StackMark::Absent),
 ];
 
+/// x64 のゲスト (guest/x64/) を、i686 のものと名前がぶつからないように `out/x64/` に作る: DLL (parts64.dll) と、それを使う
+/// 実行ファイルを、既定の形 (4 GiB より上を望む) と、4 GiB より下だけに置く形で。
+fn x64(guest: &Path, out: &Path) -> Result<(), String> {
+    let (source, out) = (guest.join("x64"), out.join("x64"));
+    std::fs::create_dir_all(&out).map_err(|error| format!("{}: {error}", out.display()))?;
+    let kernel32 = out.join("kernel32.lib");
+    // i686 の .def の名前には stdcall の飾り (@ と引数のバイト数) が付く。x64 の名前には飾りが無い。
+    let decorated = guest.join("kernel32.def");
+    let text = std::fs::read_to_string(&decorated).map_err(|error| format!("{}: {error}", decorated.display()))?;
+    let plain: Vec<&str> = text.lines().map(|line| line.split_once('@').map_or(line, |(name, _)| name)).collect();
+    let def = out.join("kernel32.def");
+    std::fs::write(&def, plain.join("\n")).map_err(|error| format!("{}: {error}", def.display()))?;
+    import_library(Machine::X64, &def, &kernel32)?;
+    let parts = compile(Machine::X64, &source, &out, "parts", Language::C, &[])?;
+    let (dll, implib) = (out.join("parts64.dll"), out.join("parts64.lib"));
+    let library = Library { machine: Machine::X64, def: &source.join("parts.def"), dll: &dll, implib: &implib, entry: DllEntry::DllMain };
+    link_dll(library, &[parts], std::slice::from_ref(&kernel32), &["/export:parts_thread_id=KERNEL32.GetCurrentThreadId"])?;
+    let libs = [kernel32, implib];
+    for (name, defines, extra) in X64_SHAPES {
+        let made = out.join(name);
+        std::fs::create_dir_all(&made).map_err(|error| format!("{}: {error}", made.display()))?;
+        let mut objects = vec![compile(Machine::X64, &source, &made, "shape", Language::C, defines)?];
+        objects.extend(sake_guestbuild::resources(&source, &made, "shape")?);
+        link_exe(Machine::X64, &objects, &libs, &made.join("shape.exe"), extra)?;
+    }
+    Ok(())
+}
+
+/// guest/x64/shape.c から作る実行ファイル: 名前、マクロの定義、リンカの引数。
+const X64_SHAPES: [(&str, &[&str], &[&str]); 2] = [
+    ("high", &[], &[]),
+    ("low", &["-DLOW"], &["/largeaddressaware:no", "/base:0x400000"]),
+];
+
 fn build() -> Result<(), String> {
     let (out, guest) = sake_guestbuild::dirs(&[""])?;
     let mut libs = Vec::new();
     for dll in DLLS {
         let lib = out.join(format!("{dll}.lib"));
-        import_library(&guest.join(format!("{dll}.def")), &lib)?;
+        import_library(Machine::X86, &guest.join(format!("{dll}.def")), &lib)?;
         libs.push(lib);
     }
     // C のランタイム (sake では sake-crt の DLL、Windows 実機では OS の DLL) の import ライブラリ。
     for runtime in RUNTIMES {
         let lib = out.join(format!("{runtime}.lib"));
-        import_library(&guest.join("crt").join(format!("{runtime}.def")), &lib)?;
+        import_library(Machine::X86, &guest.join("crt").join(format!("{runtime}.def")), &lib)?;
         libs.push(lib);
     }
     for name in GUEST_DLLS {
-        let obj = compile(&guest, &out, name, Language::C)?;
+        let obj = compile(Machine::X86, &guest, &out, name, Language::C, &[])?;
         let dll = out.join(format!("{name}.dll"));
         let lib = out.join(format!("{name}.lib"));
         let mut extra = vec![DLL_BASE];
         extra.extend(FORWARDS.iter().filter(|(dll, _)| *dll == name).map(|(_, export)| *export));
-        link_dll(&[obj], &libs, &guest.join(format!("{name}.def")), &dll, &lib, DllEntry::DllMain, &extra)?;
+        link_dll(Library { machine: Machine::X86, def: &guest.join(format!("{name}.def")), dll: &dll, implib: &lib, entry: DllEntry::DllMain }, &[obj], &libs, &extra)?;
         libs.push(lib);
     }
     let list = read_list(&guest)?;
     sake_guestbuild::each(&list, |entry| {
         let name = entry.name.as_str();
-        let mut objects = vec![compile(&guest, &out, name, entry.language.into())?];
+        let mut objects = vec![compile(Machine::X86, &guest, &out, name, entry.language.into(), &[])?];
         objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
         let exe = out.join(format!("{name}.exe"));
         let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
@@ -268,9 +302,10 @@ fn build() -> Result<(), String> {
             extra.push("/subsystem:windows");
         }
         extra.extend(entry.exports.iter().map(String::as_str));
-        link_exe(&objects, &libs, &exe, &extra)
+        link_exe(Machine::X86, &objects, &libs, &exe, &extra)
     })?;
     sake_guestbuild::each(&LINUX_GUESTS, |(cpu, source, name, mark)| linux_exe(*cpu, &guest.join("linux"), source, *mark, &out.join(format!("linux-{name}.elf"))))?;
+    x64(&guest, &out)?;
     let code = generate(&list, &guest).map_err(|error| format!("guests.rs: {error}"))?;
     let path = out.join("guests.rs");
     std::fs::write(&path, literal::readable(&code)).map_err(|error| format!("{}: {error}", path.display()))?;

@@ -37,6 +37,7 @@ impl Core {
             files: Files::default(),
             asyncs: BTreeMap::new(),
             watches: crate::svc::watches::Watches::default(),
+            cycles: crate::win::kernel32::cycles::Cycles::default(),
             patched_pages: BTreeSet::new(),
             threads: BTreeMap::new(),
             records: records::Records::new(super::main_thread_id(pid)),
@@ -58,6 +59,7 @@ impl Core {
             clock_shown: None,
             message_filter: user32::filter::MessageFilter::default(),
             start,
+            deeds: super::companions::Deeds::default(),
         }
     }
 }
@@ -83,6 +85,7 @@ impl Windows {
         self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         self.core.image_handlers = core::mem::take(&mut image.handlers);
         self.core.image_size = image.size();
+        self.kernel32.console.begin(image.subsystem);
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
         let needed = self.beside_exe_imports(&image.imports);

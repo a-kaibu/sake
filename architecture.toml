@@ -132,6 +132,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-win64]
+about = "x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない"
+dependencies = ["flux-rs", "sake-isa", "sake-x64"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
 dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-isa", "sake-x64"]
@@ -146,7 +156,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-isa", "sake-meter", "sake-mpeg1", "sha2"]
+dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-isa", "sake-meter", "sake-mpeg1", "sake-win64", "sha1", "sha2"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -189,7 +199,7 @@ process_globals = []
 about = "OS の機能を使うホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。地方時は jiff で読む"
 dependencies = ["flux-rs", "jiff", "kome", "sake", "sake-meter"]
 unsafe = false
-host_io = ["src/lib.rs"]
+host_io = ["src/disk.rs", "src/lib.rs"]
 io_paths = []
 real_time = ["src/lib.rs"]
 thread_locals = []

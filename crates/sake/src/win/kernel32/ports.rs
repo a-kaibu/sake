@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, VecDeque};
 use kome::{Interruptible, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use crate::end::{End, or_limit};
-use crate::guest::Va;
+use crate::guest::{Va, host_len};
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
@@ -234,6 +234,22 @@ impl Ports {
         (packet, woken)
     }
 
+    /// 時間切れのスレッド `thread` がポート `key` で待つのをやめて、また動き出す。
+    ///
+    /// # 契約
+    /// - 後: 待っていたなら待つものから外し、付いたポートで動いている数に入れて真。待っていなければ何もせずに偽 @test(a_waiter_that_gives_up_runs_again)
+    /// - 変える: self
+    fn leave(&mut self, thread: ThreadId, key: PortKey) -> bool {
+        let Some(port) = self.ports.get_mut(&key) else { return false };
+        let before = port.waiters.len();
+        port.waiters.retain(|waiter| *waiter != thread);
+        if port.waiters.len() == before {
+            return false;
+        }
+        self.runs(thread);
+        true
+    }
+
     /// 終わったスレッドを忘れる。
     ///
     /// # 契約
@@ -276,6 +292,7 @@ impl Ports {
 /// - 後: 全ての合図の数が 1 @test(sake::guests iocp::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 途中まで立てて止まる
+#[flux_rs::spec(fn(&Kernel32, ProcessId, &mut Env, &[ThreadId]) -> Result<(), End>)]
 fn wake(kernel32: &Kernel32, process: ProcessId, env: &mut Env<'_>, threads: &[ThreadId]) -> Result<(), End> {
     for thread in threads {
         let signal = kernel32.parking.signal(*thread).ok_or(state("知らせを待つスレッドの起こす合図が無い"))?;
@@ -306,7 +323,9 @@ fn show(kernel32: &Kernel32, process: ProcessId, env: &mut Env<'_>, key: PortKey
 /// - 変える: kernel32, env
 /// - 失敗: 変えうる kernel32, env — 起こす途中で止まる
 pub(in crate::win) fn blocks(kernel32: &mut Kernel32, process: ProcessId, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-    leave(kernel32, process, env, thread, Ports::stops)
+    let Some(worker) = kernel32.ports.workers.get(&thread).copied() else { return Ok(()) };
+    let woken = kernel32.ports.stops(thread);
+    announce(kernel32, process, env, worker.port, &woken)
 }
 
 /// 終わったスレッド `thread` をポートから外す。
@@ -317,21 +336,22 @@ pub(in crate::win) fn blocks(kernel32: &mut Kernel32, process: ProcessId, env: &
 /// - 変える: kernel32, env
 /// - 失敗: 変えうる kernel32, env — 起こす途中で止まる
 pub(in crate::win) fn thread_exited(kernel32: &mut Kernel32, process: ProcessId, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-    leave(kernel32, process, env, thread, Ports::forget)
+    let Some(worker) = kernel32.ports.workers.get(&thread).copied() else { return Ok(()) };
+    let woken = kernel32.ports.forget(thread);
+    announce(kernel32, process, env, worker.port, &woken)
 }
 
-/// スレッド `thread` を `how` で動いている数から外し、空いた所で待つスレッドを起こす。
+/// ポート `port` の空いた所に来たスレッド `woken` を起こす。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 付いたポートが無ければ何もしない。他は `how` の返すスレッドを起こし、ポートの合図を残った知らせに合わせる
-/// - 変える: kernel32, env
-/// - 失敗: 変えうる kernel32, env — 起こす途中で止まる
-fn leave(kernel32: &mut Kernel32, process: ProcessId, env: &mut Env<'_>, thread: ThreadId, how: fn(&mut Ports, ThreadId) -> Vec<ThreadId>) -> Result<(), End> {
-    let Some(worker) = kernel32.ports.workers.get(&thread).copied() else { return Ok(()) };
-    let woken = how(&mut kernel32.ports, thread);
-    wake(kernel32, process, env, &woken)?;
-    show(kernel32, process, env, worker.port)
+/// - 後: `woken` の合図を立て、ポートの合図を残った知らせに合わせる
+/// - 変える: env
+/// - 失敗: 変えうる env — 起こす途中で止まる
+#[flux_rs::spec(fn(&Kernel32, ProcessId, &mut Env, PortKey, &[ThreadId]) -> Result<(), End>)]
+fn announce(kernel32: &Kernel32, process: ProcessId, env: &mut Env<'_>, port: PortKey, woken: &[ThreadId]) -> Result<(), End> {
+    wake(kernel32, process, env, woken)?;
+    show(kernel32, process, env, port)
 }
 
 /// ポート `port` に知らせ `packet` を積む。
@@ -347,8 +367,7 @@ pub(super) fn post(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey, packet: Packe
     let Some(entry) = dll.ports.ports.get_mut(&port) else { return Ok(()) };
     entry.packets.push_back(packet);
     let woken = dll.ports.release(port);
-    wake(dll, process, env, &woken)?;
-    show(dll, process, env, port)
+    announce(dll, process, env, port, &woken)
 }
 
 /// ゲストがポート `port` のハンドルを閉じた。
@@ -370,7 +389,8 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey) -> Result<()
 /// ハンドル `handle` の指すポート。
 ///
 /// # 契約
-/// - 後: ポートならその鍵、他と無いハンドルは `None` @test(sake::guests iocp::the_default_host_matches_windows)
+/// - 拒む: ポートでないものと無いハンドルは `None`
+/// - 後: ポートの鍵 @test(sake::guests iocp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはゲストの値で、u32 の全ての値をとる
 #[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Option<PortKey>)]
@@ -525,7 +545,7 @@ fn receive(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, want: Want, millis: u32
 /// 知らせの待ちが解けた。
 ///
 /// # 契約
-/// - 拒む: 合図か時間切れの他で解けたか、起こされたのに渡されたものが無ければ内部の不変条件の違反
+/// - 拒む: 合図か時間切れの他で解けたか、時間切れのスレッドがポートで待っていないか、起こされたのに渡されたものが無ければ内部の不変条件の違反
 /// - 後: 渡された知らせなら [`deliver`]。ポートが閉じたか時間切れなら [`refuse`] (時間切れのスレッドは待つものから外れ、ポートに付いて動く) @test(sake::guests iocp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待つものから外した後で止まる
@@ -538,10 +558,9 @@ pub(in crate::win) fn woken_by(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId
         },
         WaitOutcome::TimedOut => {
             let ports = &mut ctx.dll_mut().ports;
-            if let Some(port) = ports.ports.get_mut(&port) {
-                port.waiters.retain(|waiter| *waiter != thread);
+            if !ports.leave(thread, port) {
+                return Err(state("時間切れのスレッドがポートで待っていない"));
             }
-            ports.runs(thread);
             refuse(ctx, want, Refusal::TimedOut)
         }
         WaitOutcome::AllSignaled | WaitOutcome::Interrupted => Err(state("知らせの待ちが合図と時間切れの他で解けた")),
@@ -603,7 +622,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey, want: Want, packet: P
         }
         Want::Many { entries, room, removed } => {
             let mut taken = vec![packet];
-            let more = usize::try_from(room.saturating_sub(1)).unwrap_or(usize::MAX);
+            let more = host_len(room.saturating_sub(1));
             if let Some(port) = ctx.dll_mut().ports.ports.get_mut(&port) {
                 taken.extend(port.packets.drain(..more.min(port.packets.len())));
             }

@@ -16,7 +16,7 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::{Create, HostPath, OpenHow, StorageError, Transfer};
+use crate::host::{FileToken, Create, HostPath, OpenHow, StorageError, Stream, Transfer};
 use crate::svc::files::{FileKey, Share, Span};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
@@ -71,8 +71,8 @@ fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result
     let key = match object {
         Object::File(key) => key,
         Object::ConsoleOutput(_) | Object::ConsoleInput => return Err(unsupported(API, Kernel32Case::ResizeConsole)),
-        Object::Key(_) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) => {
+        Object::Key(..) | Object::Desktop | Object::Station => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) => {
             return Err(unsupported(API, Kernel32Case::ResizeKernelObject));
         }
     };
@@ -127,6 +127,35 @@ fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, over
     transfer(ctx, "WriteFile", [handle, buffer, len, count, overlapped], Access::Read)
 }
 
+/// 読み書きできるハンドルの指すもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Channel {
+    /// ファイル。
+    File(FileKey),
+    /// 標準出力か標準エラー。
+    Stream(Stream),
+}
+
+/// ハンドルの指すもの `object` の、読む (`reading`) か書く先。
+///
+/// # 契約
+/// - 拒む: コンソールの入力と、コンソールの出力からの読み出し、他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション・ソケット) は Windows で測っていない
+/// - 後: ファイルと、書くときの標準出力と標準エラー。他のものと無いハンドルは `None` (ERROR_INVALID_HANDLE) @kani(transfer_targets) @test(sake::guests stdio::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (取り出すだけ)
+#[flux_rs::spec(fn(Option<Object>, bool) -> Result<Option<Channel>, Kernel32Case>)]
+const fn channel(object: Option<Object>, reading: bool) -> Result<Option<Channel>, Kernel32Case> {
+    match object {
+        Some(Object::File(key)) => Ok(Some(Channel::File(key))),
+        Some(Object::ConsoleOutput(_)) if reading => Err(Kernel32Case::ReadConsoleOutput),
+        Some(Object::ConsoleOutput(stream)) => Ok(Some(Channel::Stream(stream))),
+        Some(Object::ConsoleInput) => Err(Kernel32Case::ConsoleInput),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
+        Some(Object::Socket(_)) => Err(Kernel32Case::SocketHandle),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Ok(None),
+    }
+}
+
 /// `ReadFile` (`buffer_access` が書き込み) と `WriteFile` (読み出し)。
 ///
 /// # 契約
@@ -158,16 +187,12 @@ fn transfer(
     {
         return Ok(reply);
     }
-    let Some(object) = ctx.core().handles.get(Handle(handle)) else {
+    let Some(channel) = channel(ctx.core().handles.get(Handle(handle)), reading).map_err(|case| unsupported(api, case))? else {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
-    let (file, stream) = match object {
-        Object::File(key) => (Some(key), None),
-        Object::ConsoleOutput(stream) if !reading => (None, Some(stream)),
-        Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),
-        Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ConsoleInput)),
-        Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+    let (file, stream) = match channel {
+        Channel::File(key) => (Some(key), None),
+        Channel::Stream(stream) => (None, Some(stream)),
     };
     let file_state = match file {
         Some(key) => {
@@ -216,9 +241,7 @@ fn transfer(
             (Outgoing::Storage(Transfer::Read { file: token, offset, len }), Direction::Read { buffer })
         }
         (Request::Write { data }, Some((key, token, offset)), _) => {
-            let data = crate::host::Payload::new(data);
-            written(ctx, key, offset, &data)?;
-            (Outgoing::Storage(Transfer::Write { file: token, offset, data }), Direction::Write)
+            (Outgoing::Storage(writing(ctx, (key, token), offset, data)?), Direction::Write)
         }
         (Request::Write { data }, None, Some(stream)) => (Outgoing::Console { stream, data }, Direction::Write),
         (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),
@@ -226,6 +249,22 @@ fn transfer(
     let file = file_state.map(|(key, _, _)| key);
     let Some(io) = issue(ctx, outgoing, file)? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE) };
     Ok(Reply::Block(Pending::Transfer { io, direction, file, count, error: None, fault: None, settled: false }))
+}
+
+/// 中身 `data` をファイルの `offset` へ書く転送。同じファイルの写像には、要求を出す前に見せる。
+///
+/// # 契約
+/// - 拒む: 写像の見え方へ書けなければ `End`
+/// - 後: 写像の見え方に `data` が見え、返した転送を出せばファイルへ同じ中身を書く @test(sake::guests filemapro::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写像へ書く途中で止まる
+///
+/// 篩型で絞らない: 位置はどの値でも (移すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (FileKey, FileToken), u64, Vec<u8>) -> Result<Transfer, End>)]
+pub(super) fn writing(ctx: &mut Ctx<'_, '_, Kernel32>, (key, token): (FileKey, FileToken), offset: u64, data: Vec<u8>) -> Result<Transfer, End> {
+    let data = crate::host::Payload::new(data);
+    written(ctx, key, offset, &data)?;
+    Ok(Transfer::Write { file: token, offset, data })
 }
 
 /// 同期の読み書き `outgoing` を出し、呼び出し元のスレッドをその終端の待ちにする (ReadFile・WriteFile と初期化ファイルの読み込み)。
@@ -355,3 +394,6 @@ pub(in crate::win) fn whole_bytes(outcome: IoOutcome, expected: u64, data: &[u8]
     let whole = data.get(..host_len(u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?)).ok_or(state("転送量より短い内容"))?;
     Ok((transferred == expected).then_some(whole))
 }
+
+#[cfg(kani)]
+mod proofs;

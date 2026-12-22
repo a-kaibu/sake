@@ -1,7 +1,10 @@
 LIBRARY shell32.dll
 EXPORTS
+CommandLineToArgvW@8
 DragAcceptFiles@8
 ExtractIconA@12
+SHGetFolderPathW@20
+SHGetKnownFolderPath@16
 SHGetMalloc@4
 SHGetPathFromIDListA@8
 SHGetSpecialFolderLocation@12

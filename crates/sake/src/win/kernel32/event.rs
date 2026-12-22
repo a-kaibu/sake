@@ -23,11 +23,11 @@ pub static APIS: [Api; 5] = [
     api!(Kernel32, "ResetEvent", reset_event),
 ];
 
-/// イベントを作る (A 版と W 版、名前 `name` は読んだもの)。
+/// 名前 `name` の、手動か (`manual`)・初めに立つか (`initial`) のイベントを作るか開く (CreateEventA・CreateEventW)。
 ///
 /// # 契約
 /// - 拒む: セキュリティ属性の指定なら `End`。ハンドルが尽きれば (イベントを放してから) `Limit`
-/// - 後: 同じ名前のイベントがあれば新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS。同じ名前の mutex かセマフォがあれば ERROR_INVALID_HANDLE で 0 @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests eventw::the_default_host_matches_windows)。無ければ手動か自動の、初めの状態のイベントを作ってハンドルを返す (最後のエラーは 0)。kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で 0
+/// - 後: 無いディレクトリの下の名前は ERROR_PATH_NOT_FOUND で 0。同じ名前のイベントがあれば新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS。同じ名前の mutex かセマフォがあれば ERROR_INVALID_HANDLE で 0 @test(sake::guests namedmutex::the_default_host_matches_windows)。無ければ手動か自動の、初めの状態のイベントを作ってハンドルを返す (最後のエラーは 0) @test(sake::guests syncw::the_default_host_matches_windows) @test(sake::guests eventw::the_default_host_matches_windows)。kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — イベントを作った後でハンドルが尽きれば放してから止まる。最後のエラーを書く途中で止まる
 ///
@@ -37,7 +37,10 @@ fn create_event(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, m
     if security != 0 {
         return Err(unsupported(api, Kernel32Case::SecurityAttributesGiven));
     }
-    let name = name.given();
+    if matches!(name, Name::MissingDirectory) {
+        return ctx.fail(WinError::PATH_NOT_FOUND, 0);
+    }
+    let name = name.given(api)?;
     match name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
         Some(Shared::Event(object)) => {
             let Some(handle) = another_signal_handle(ctx, object, Object::Event, Shared::Event)? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0) };
@@ -220,8 +223,8 @@ fn mark(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, how: Ma
             ctx.env().kernel.signal(process, object, SignalOp::Set(how.count()))?;
             Ok(Reply::Return(TRUE))
         }
-        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => {
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => {
             ctx.fail(WinError::INVALID_HANDLE, FALSE)
         }
     }

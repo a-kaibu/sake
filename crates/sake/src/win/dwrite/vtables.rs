@@ -4,9 +4,10 @@
 //! 表は最も新しい版の一つだけを置く。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{add_ref, query_interface, release};
+use super::collection::{get_system_font_collection, get_system_font_collection_3, get_system_font_collection_6, get_system_font_collection_7};
 use super::factory::{create_custom_rendering_params, create_custom_rendering_params_1, create_custom_rendering_params_2, create_custom_rendering_params_3, create_monitor_rendering_params, create_number_substitution, create_rendering_params, create_text_format};
 use super::params::{get_clear_type_level, get_enhanced_contrast, get_gamma, get_grayscale_enhanced_contrast, get_grid_fit_mode, get_pixel_geometry, get_rendering_mode, get_rendering_mode_1};
-use super::text::{get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_fallback, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_trimming, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_trimming, set_vertical_glyph_orientation, set_word_wrapping};
+use super::text::{get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_collection, get_font_fallback, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_trimming, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_trimming, set_vertical_glyph_orientation, set_word_wrapping};
 use crate::win::api::{Api, Dll, api};
 use crate::win::ole32::com::{Interface, Slot};
 
@@ -18,7 +19,7 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFactory::QueryInterface", query_interface)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::AddRef", add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::Release", release)),
-        Slot::Missing("IDWriteFactory::GetSystemFontCollection"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontCollection", get_system_font_collection)),
         Slot::Missing("IDWriteFactory::CreateCustomFontCollection"),
         Slot::Missing("IDWriteFactory::RegisterFontCollectionLoader"),
         Slot::Missing("IDWriteFactory::UnregisterFontCollectionLoader"),
@@ -53,7 +54,7 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory::GetSystemFontSet"),
         Slot::Missing("IDWriteFactory::CreateFontSetBuilder"),
         Slot::Missing("IDWriteFactory::CreateFontCollectionFromFontSet"),
-        Slot::Missing("IDWriteFactory3::GetSystemFontCollection"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory3::GetSystemFontCollection", get_system_font_collection_3)),
         Slot::Missing("IDWriteFactory::GetFontDownloadQueue"),
         Slot::Missing("IDWriteFactory4::TranslateColorGlyphRun"),
         Slot::Missing("IDWriteFactory4::ComputeGlyphOriginsWithoutTransform"),
@@ -66,12 +67,12 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory6::CreateFontFaceReference"),
         Slot::Missing("IDWriteFactory::CreateFontResource"),
         Slot::Missing("IDWriteFactory6::GetSystemFontSet"),
-        Slot::Missing("IDWriteFactory6::GetSystemFontCollection"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory6::GetSystemFontCollection", get_system_font_collection_6)),
         Slot::Missing("IDWriteFactory6::CreateFontCollectionFromFontSet"),
         Slot::Missing("IDWriteFactory6::CreateFontSetBuilder"),
         Slot::Missing("IDWriteFactory6::CreateTextFormat"),
         Slot::Missing("IDWriteFactory7::GetSystemFontSet"),
-        Slot::Missing("IDWriteFactory7::GetSystemFontCollection"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory7::GetSystemFontCollection", get_system_font_collection_7)),
     ],
 };
 
@@ -99,7 +100,7 @@ pub static IDWRITETEXTFORMAT3: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetIncrementalTabStop", get_incremental_tab_stop)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetTrimming", get_trimming)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLineSpacing", get_line_spacing)),
-        Slot::Missing("IDWriteTextFormat::GetFontCollection"),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontCollection", get_font_collection)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontFamilyNameLength", get_font_family_name_length)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontFamilyName", get_font_family_name)),
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontWeight", get_font_weight)),

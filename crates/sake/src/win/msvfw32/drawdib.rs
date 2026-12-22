@@ -16,7 +16,7 @@ use super::Msvfw32;
 
 /// DrawDib の関数。
 pub static APIS: [Api; 3] = [
-    api!(Msvfw32, "DrawDibOpen", draw_dib_open),
+    api!(Msvfw32, "DrawDibOpen", draw_dib_open, loads Unmeasured),
     api!(Msvfw32, "DrawDibDraw", draw_dib_draw),
     api!(Msvfw32, "DrawDibClose", draw_dib_close),
 ];

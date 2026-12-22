@@ -31,7 +31,7 @@ const MORE_STATE: u32 = 2;
 /// [`MORE_STATE`] が足す StateFlags。
 const EXTRA_STATE: u32 = 0x0090_0000;
 /// 装置の名の欄の文字の数 (終わりの 0 を含む)。
-const NAME_ROOM: usize = 32;
+pub(super) const NAME_ROOM: usize = 32;
 /// DISPLAY_DEVICEA の欄の終わり: cb・DeviceName・DeviceString・StateFlags・DeviceID・DeviceKey。
 const ENDS: [u32; 6] = [4, 36, 164, 168, 296, 424];
 /// DISPLAY_DEVICEW の大きさ。

@@ -11,6 +11,31 @@ mod proofs;
 /// 32 ビットのスレッドを始めるときの x87 の制御語: 全ての例外を隠し、53 ビットの精度、最も近い値への丸め。
 const THREAD_CONTROL: u16 = 0x027F;
 
+/// スタックの底に置く枠のバイト数 (復帰先・引数・例外ハンドラの底の登録)。
+pub(super) const FIRST_FRAME: u32 = 16;
+/// 開始関数に着いたときの EFLAGS (割り込みの許し・ZF・PF)。
+const START_FLAGS: u32 = 0x246;
+
+impl ThreadState {
+    /// GetThreadContext に見せるレジスタ。
+    ///
+    /// Windows のスレッドはシステムの入口 (EAX が開始関数、EBX が引数、EFLAGS が始めの値) から始まる。sake は知らせる関数の無い
+    /// スレッドを開始関数から直に始めるので、始めの状態のままのスレッドは、同じ役の知らせの入口にいるものとして見せる。
+    ///
+    /// # 契約
+    /// - 後: 開始関数の始めで EAX も開始関数を指し、ESP がスタックの底のままなら、EIP が知らせの入口で EFLAGS が始めの値、他は今のレジスタ @test(sake::guests suspend::the_default_host_matches_windows)
+    pub(super) fn seen(&self) -> Cpu {
+        let mut cpu = self.cpu;
+        if cpu.eip == self.start && cpu.reg(sake_cpu::Reg::Eax) == self.start && cpu.reg(sake_cpu::Reg::Esp) % GRANULE == GRANULE - FIRST_FRAME {
+            cpu.eip = Windows::attach_gate();
+        }
+        if cpu.eip == Windows::attach_gate() {
+            cpu.flags = sake_cpu::Flags::INITIAL;
+        }
+        cpu
+    }
+}
+
 impl Windows {
     /// 入口 `gate` から引数 `parameter` で始まる、DLL の通知や時計のスレッド (戻る所の無いスレッド) と、
     /// それを起こす消費する印を作る。winmm と dsound の `needs.rs` が使う。
@@ -94,7 +119,7 @@ impl Windows {
         let top = stack_base.wrapping_add(stack_len.get());
         // 開始関数から見て、復帰先 (境界の入口 0) と引数が積んである。その上に例外ハンドラの連なりの
         // 底の登録 (次は連なりの終わり、ハンドラは底のハンドラ) を置く (guest/seh.golden の initial)。
-        let esp = top.wrapping_add(16u32.wrapping_neg());
+        let esp = top.wrapping_add(FIRST_FRAME.wrapping_neg());
         let bottom = esp.wrapping_add(8);
         let fields = [
             (TEB_EXCEPTION_LIST, bottom.get()),
@@ -137,6 +162,11 @@ impl Windows {
         };
         let mut cpu = Cpu::new(eip);
         cpu.set_reg(Reg::Esp, esp.get());
+        // Windows のスレッドは、EAX に開始関数、EBX に引数を持って始まり、開始関数には ZF と PF の立った EFLAGS で着く
+        // (guest/suspend.golden の fresh と spin.context)。
+        cpu.set_reg(Reg::Eax, start.get());
+        cpu.set_reg(Reg::Ebx, parameter);
+        cpu.flags = sake_cpu::Flags::from_bits(START_FLAGS);
         // Windows は 32 ビットのスレッドを、x87 の精度を 53 ビット (double) にして始める
         // (guest/x87.golden の initial.control と thread.control)。
         cpu.fpu.set_control(THREAD_CONTROL);
