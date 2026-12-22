@@ -229,23 +229,25 @@ impl Painter<'_> {
     /// 角 `corners` の多角形の、縁だけを線で描く。色には霧が掛かっている。
     ///
     /// # 契約
-    /// - 後: 見える範囲で切った多角形の、縁の印のある辺。太い線で、切れておらず印が揃っていれば GL_LINE_LOOP と同じ道 @test(super::tests::outlines_follow_the_edge_flags)
+    /// - 後: 見える範囲で切った多角形の、縁の印のある辺。太い線と滑らかな線の色は成分の倍率を掛けてから切る。太い線で、切れておらず印が揃っていれば GL_LINE_LOOP と同じ道 @test(super::tests::outlines_follow_the_edge_flags)
     /// - 変える: self
     fn outline(&mut self, corners: &[Corner]) {
-        let seen = cut(corners);
+        let (scales, thick) = (self.scales(), self.groups.line.width != 1.0 || self.has(Cap::LineSmooth));
+        let seen = cut(&if thick { scaled(corners, scales) } else { corners.to_vec() });
         let lifts = self.lifts(&seen.corners, Cap::PolygonOffsetLine);
-        let whole = !seen.changed && seen.corners.iter().all(|corner| corner.edge);
-        let looped = (self.groups.line.width != 1.0 || self.has(Cap::LineSmooth)) && whole;
-        let scales = self.scales();
+        let looped = thick && !seen.changed && seen.corners.iter().all(|corner| corner.edge);
+        let edges = if looped { corners } else { &seen.corners };
         self.counted = 0;
-        let edges = seen.corners.iter().zip(seen.corners.iter().cycle().skip(1)).zip(lifts);
-        for (at, ((from, to), lift)) in edges.enumerate().filter(|(_, ((from, _), _))| from.edge) {
-            if self.is_threaded() {
-                self.thread([from, to].map(|corner| End::new(corner, scales)), at == 0);
-            } else if looped && !self.has(Cap::Fog) {
+        for (at, ((from, to), lift)) in edges.iter().zip(edges.iter().cycle().skip(1)).zip(lifts).enumerate().filter(|(_, ((from, _), _))| from.edge) {
+            let back = |corner: &Corner| Corner { color: zip(corner.color, scales, |color, scale| color / scale), ..*corner };
+            if looped && !self.has(Cap::Fog) {
                 self.segment([*from, *to], at == 0, lift);
-            } else {
+            } else if looped || !thick {
                 self.stroke([*from, *to], lift);
+            } else if self.is_threaded() {
+                self.thread([from, to].map(|corner| End::new(corner, [1.0; 4])), at == 0);
+            } else {
+                self.stroke([back(from), back(to)], lift);
             }
         }
     }
@@ -256,7 +258,7 @@ impl Painter<'_> {
     /// - 後: 見える範囲で切った多角形の三角形ごとに、標本の一つでも入る画素。割合はアルファに掛かる @test(super::tests::smooth_shapes_cover_their_edges)
     /// - 変える: self
     fn soften(&mut self, corners: &[Corner]) {
-        let seen = cut(corners);
+        let seen = cut(&scaled(corners, self.scales()));
         let side = if self.groups.hints.get(HintTarget::PolygonSmooth) == HintMode::Nicest { 8 } else { 4 };
         // 切れていない四角形だけは、二つ目の三角形が三つ目の角から始まる。
         let triangles: Vec<[&Corner; 3]> = match seen.corners.as_slice() {
@@ -284,7 +286,7 @@ impl Painter<'_> {
         if w == 1.0 { z * scale + center } else { (z * scale) * (1.0 / w) + center }
     }
 
-    /// 切った三角形 `corners` を、一辺 `side` の標本で塗る。
+    /// 成分の倍率の色の、切った三角形 `corners` を、一辺 `side` の標本で塗る。
     ///
     /// # 契約
     /// - 後: 色・霧・奥行きは、内側の標本の中央での平面の値 @test(super::tests::smooth_shapes_cover_their_edges)
@@ -302,16 +304,15 @@ impl Painter<'_> {
         if flat([p.x, p.y], [q.x, q.y], [r.x, r.y]) {
             return;
         }
-        let [red, green, blue, alpha] = channels(corners.map(|corner| zip(corner.color, scales, |color, scale| color * scale))).map(|values| Level::new(places, values));
+        let [red, green, blue, alpha] = channels(corners.map(|corner| corner.color)).map(|values| Level::new(places, values));
         let one = a.color == b.color && b.color == c.color && self.is_flat();
-        let plain = zip(a.color, scales, |color, scale| color * scale);
         let fog = self.has(Cap::Fog).then(|| Level::new(places, corners.map(|corner| self.groups.fog.factor(corner.eye))));
         let depth = self.has(Cap::DepthTest).then(|| Level::new(places, corners.map(|corner| self.deep(&corner))));
         let (numbered, fog_color, fog_index) = (indexed(self.format), zip(self.groups.fog.color, scales, |color, scale| color * scale), self.groups.fog.index);
         let bounds = self.pen.bounds();
         let from_top = Bounds { bottom: high.saturating_sub(bounds.top), top: high.saturating_sub(bounds.bottom), ..bounds };
         patches(places, side, from_top, |patch| {
-            let color = if one { plain } else { [red.at(patch.at), green.at(patch.at), blue.at(patch.at), alpha.at(patch.at)] };
+            let color = if one { a.color } else { [red.at(patch.at), green.at(patch.at), blue.at(patch.at), alpha.at(patch.at)] };
             let [index, _, _, opaque] = color;
             let faded = fog.map(|fog| fog.at(patch.at));
             let (color, rounding) = if numbered {
@@ -330,6 +331,17 @@ impl Painter<'_> {
             self.tile(&Fragment { x: patch.x, y: high.saturating_sub(1).saturating_sub(patch.down), color, distance, rounding });
         });
     }
+}
+
+/// 色に成分の倍率 `scales` を掛けた角 `corners`。
+///
+/// # 契約
+/// - 後: 色の他は同じ角 @test(super::tests::smooth_shapes_cover_their_edges)
+///
+/// 篩型で絞らない: どの倍率でも
+#[flux_rs::spec(fn(&[Corner], [f32; 4]) -> Vec<Corner>)]
+fn scaled(corners: &[Corner], scales: [f32; 4]) -> Vec<Corner> {
+    corners.iter().map(|corner| Corner { color: zip(corner.color, scales, |color, scale| color * scale), ..*corner }).collect()
 }
 
 /// 三つの角の色を、成分ごとの三つの値に並べ替える。

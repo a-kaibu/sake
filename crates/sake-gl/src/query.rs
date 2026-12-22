@@ -337,7 +337,7 @@ impl Context {
             0xb63 => one(Value::Float(groups.fog.start)),
             0xb64 => one(Value::Float(groups.fog.end)),
             0xb65 => one(word(groups.fog.mode.word())),
-            0xb66 => each(Scales::new(self.format).round_trip(groups.fog.color), Value::Color),
+            0xb66 => each(Scales::drawn(self.format).round_trip(groups.fog.color), Value::Color),
             0xb72 => one(bits(groups.depth.write)),
             0xb73 => one(Value::Color(narrow(groups.depth.clear))),
             0xb74 => one(word(groups.depth.compare.word())),

@@ -164,11 +164,11 @@ impl Painter<'_> {
     /// 頂点 `ends` を結ぶ平らな線を、GDI の線として描く。
     ///
     /// # 契約
-    /// - 後: 終わりの端の色の [`GdiLine`] の画素。太い線は、一画素ごとに横切る向きに太さの数の画素 @test(super::tests::lines_take_their_course)
+    /// - 後: 切る前の終わりの端の色の [`GdiLine`] の画素。太い線は、一画素ごとに横切る向きに太さの数の画素 @test(super::tests::lines_take_their_course)
     /// - 変える: self
     fn gdi_line(&mut self, ends: [Corner; 2]) {
         let Some(cut) = within_view(ends) else { return };
-        let ([_, last], [wide, high]) = (cut, self.size);
+        let ([_, last], [_, Corner { color, .. }], [wide, high]) = (cut, ends, self.size);
         let places = cut.map(|corner| {
             let [x, y] = self.window.place(corner.clip);
             [x, f64::from(high) - y]
@@ -187,7 +187,7 @@ impl Painter<'_> {
             let ((left, right), (top, bottom)) = if level { (whole(x), run(down)) } else { (run(x), whole(down)) };
             for down in held(top, bottom, 0, high) {
                 for x in held(left, right, 0, wide) {
-                    self.pen.put(&Fragment { x, y: high.saturating_sub(1).saturating_sub(down), color: last.color, distance, rounding: self.span() });
+                    self.pen.put(&Fragment { x, y: high.saturating_sub(1).saturating_sub(down), color, distance, rounding: self.span() });
                 }
             }
         }
@@ -227,16 +227,18 @@ impl Painter<'_> {
         };
         let (places, colors) = ([place(from, from_cut), place(to, to_cut)], [from.color, to.color]);
         let distance = Distance::Window(0.0);
-        let (row, [red_bits, ..]) = (|down: u32| high.saturating_sub(1).saturating_sub(down), self.format.channels());
+        // 面の下の画素は無い。
+        let (row, [red_bits, ..]) = (|down: u32| high.checked_sub(1).and_then(|last| last.checked_sub(down)), self.format.channels());
         if self.is_fast() {
             let (small, blending) = (red_bits.0 < 8, self.has(Cap::Blend));
             let fine = small && (blending || self.has(Cap::Dither));
             let [_, _, _, scale] = self.scales();
             flecks(places, colors, scale, self.size, |fleck| {
+                let Some(y) = row(fleck.down) else { return };
                 let [red, green, blue] = fleck.color.map(|part| if fine { narrow(f64::from(part) / 65536.0) } else { f32::from(upper(part)) });
                 let weight = octet(u32::from(fleck.weight).saturating_mul(u32::from(fleck.alpha)) >> 8);
                 let rounding = if small && !blending { Rounding::Scaled } else { Rounding::Weighted(weight) };
-                self.pen.put(&Fragment { x: fleck.x, y: row(fleck.down), color: [red, green, blue, 0.0], distance, rounding });
+                self.pen.put(&Fragment { x: fleck.x, y, color: [red, green, blue, 0.0], distance, rounding });
             });
             return;
         }
@@ -248,9 +250,10 @@ impl Painter<'_> {
         let numbered = indexed(self.format);
         let colors = if numbered { colors.map(|[index, ..]| [index, 0.0, 0.0, 1.0]) } else { colors };
         specks(places, colors, thickness(self.groups.line.width), dashes, |speck| {
+            let Some(y) = row(speck.down) else { return };
             let [index, _, _, cover] = speck.color;
             let (color, rounding) = if numbered { ([covered_index(index, cover), 0.0, 0.0, 0.0], Rounding::Image) } else { (speck.color, Rounding::Scaled) };
-            self.pen.put(&Fragment { x: speck.x, y: row(speck.down), color, distance, rounding });
+            self.pen.put(&Fragment { x: speck.x, y, color, distance, rounding });
         });
         debug_assert!(wide > 0, "描ける範囲が空なら描き始めない");
     }
