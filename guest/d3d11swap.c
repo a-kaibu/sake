@@ -78,6 +78,12 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             put_value("wparam", wparam);
             put_value("lparam", (DWORD)lparam);
         }
+        if (msg == 0x46 || msg == 0x47) {
+            /* WINDOWPOS の後ろの窓は NULL かどうかだけ、位置・大きさ・旗はそのまま。 */
+            const DWORD *place = (const DWORD *)lparam;
+            put_value("top", place[1] == 0);
+            put_words(place + 2, 5);
+        }
         done();
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -133,17 +139,17 @@ static void describe(const char *name, void *made) {
     DWORD answer;
     put(name);
     fill(desc, sizeof desc, 0xCC);
-    answer = SLOT(GET, made, SWAP_CHAIN1_GET_DESC)(made, desc);
+    answer = SLOT(GET, made, SWAP_CHAIN3_GET_DESC)(made, desc);
     put_value("desc", answer);
     desc[11] = desc[11] == (DWORD)window;
     put_words(desc, 16);
     fill(desc, sizeof desc, 0xCC);
-    put_value("desc1", SLOT(GET, made, SWAP_CHAIN1_GET_DESC1)(made, desc));
+    put_value("desc1", SLOT(GET, made, SWAP_CHAIN3_GET_DESC1)(made, desc));
     put_words(desc, 13);
     fill(desc, sizeof desc, 0xCC);
-    put_value("full", SLOT(GET, made, SWAP_CHAIN1_GET_FULLSCREEN_DESC)(made, desc));
+    put_value("full", SLOT(GET, made, SWAP_CHAIN3_GET_FULLSCREEN_DESC)(made, desc));
     put_words(desc, 6);
-    put_value("hwnd", SLOT(GET, made, SWAP_CHAIN1_GET_HWND)(made, &hwnd));
+    put_value("hwnd", SLOT(GET, made, SWAP_CHAIN3_GET_HWND)(made, &hwnd));
     put_value("same", hwnd == window);
     done();
 }
@@ -153,7 +159,7 @@ static void *back(const char *name, void *made, DWORD index, const IID *iid) {
     void *got = (void *)0x11;
     DWORD answer, chains = count(made), devices = count(device);
     before();
-    answer = SLOT(BUFFER_BY, made, SWAP_CHAIN1_GET_BUFFER)(made, index, iid, &got);
+    answer = SLOT(BUFFER_BY, made, SWAP_CHAIN3_GET_BUFFER)(made, index, iid, &got);
     after(name, answer);
     if (answer != 0) {
         put_value("out", (DWORD)got);
@@ -209,9 +215,9 @@ static void rects(const char *name) {
 static void present(const char *name, void *made, DWORD interval, DWORD flags) {
     DWORD answer, presents = 0;
     before();
-    answer = SLOT(TWO_WORDS, made, SWAP_CHAIN1_PRESENT)(made, interval, flags);
+    answer = SLOT(TWO_WORDS, made, SWAP_CHAIN3_PRESENT)(made, interval, flags);
     after(name, answer);
-    put_value("asked", SLOT(GET, made, SWAP_CHAIN1_GET_LAST_PRESENT_COUNT)(made, &presents));
+    put_value("asked", SLOT(GET, made, SWAP_CHAIN3_GET_LAST_PRESENT_COUNT)(made, &presents));
     put_value("presents", presents);
     done();
 }
@@ -390,7 +396,7 @@ static void swap(void) {
         {"bad.flip.stretch", {64, 48, 0x1C, 0, 1, 0, 0x30, 2, 1, 0, 0, 0}},
     };
     static const DWORD COLOR[4] = {0x3F800000, 0x3F000000, 0, 0x3F800000};
-    static const DWORD MODE[7] = {80, 60, 0, 0, 0x1C, 0, 0}, MODE0[7] = {0, 0, 0, 0, 0, 0, 0};
+    static const DWORD MODE[7] = {80, 60, 0, 0, 0x1C, 0, 0}, MODE0[7] = {0, 0, 0, 0, 0, 0, 0}, WIDE[7] = {200, 100, 0, 0, 0x1C, 0, 0};
     static DWORD stats[8];
     void *made, *texture, *view, *output = (void *)0x11, *again, *owner = NULL, *got = NULL;
     HWND associated = (HWND)0x11;
@@ -431,7 +437,7 @@ static void swap(void) {
         SLOT(COUNT, again, RELEASE)(again);
         SLOT(PLAIN_CALL, context, CONTEXT2_FLUSH)(context);
     }
-    after("chain.device", SLOT(GET_BY, made, SWAP_CHAIN1_GET_DEVICE)(made, &IID_DEVICE, &owner));
+    after("chain.device", SLOT(GET_BY, made, SWAP_CHAIN3_GET_DEVICE)(made, &IID_DEVICE, &owner));
     put_value("same", owner == device);
     SLOT(COUNT, owner, RELEASE)(owner);
     done();
@@ -479,11 +485,11 @@ static void swap(void) {
     pump("present.shown");
     before();
     fill(stats, sizeof stats, 0);
-    after("statistics", SLOT(GET, made, SWAP_CHAIN1_GET_FRAME_STATISTICS)(made, stats));
+    after("statistics", SLOT(GET, made, SWAP_CHAIN3_GET_FRAME_STATISTICS)(made, stats));
     put_value("presents", stats[0]);
     done();
     before();
-    answer = SLOT(GET, made, SWAP_CHAIN1_GET_CONTAINING_OUTPUT)(made, &output);
+    answer = SLOT(GET, made, SWAP_CHAIN3_GET_CONTAINING_OUTPUT)(made, &output);
     after("output", answer);
     put_value("null", output == NULL);
     done();
@@ -491,48 +497,57 @@ static void swap(void) {
         SLOT(COUNT, output, RELEASE)(output);
     }
     before();
-    after("fullscreen.off", SLOT(SET_FULL, made, SWAP_CHAIN1_SET_FULLSCREEN_STATE)(made, 0, NULL));
+    after("fullscreen.off", SLOT(SET_FULL, made, SWAP_CHAIN3_SET_FULLSCREEN_STATE)(made, 0, NULL));
     done();
     output = (void *)0x11;
-    after("fullscreen", SLOT(GET_FULL, made, SWAP_CHAIN1_GET_FULLSCREEN_STATE)(made, &full, &output));
+    after("fullscreen", SLOT(GET_FULL, made, SWAP_CHAIN3_GET_FULLSCREEN_STATE)(made, &full, &output));
     put_value("full", full);
     put_value("output", (DWORD)output);
     done();
     pump("fullscreen.off");
     rects("target.before");
     before();
-    after("target", SLOT(RETARGET, made, SWAP_CHAIN1_RESIZE_TARGET)(made, MODE));
+    after("target", SLOT(RETARGET, made, SWAP_CHAIN3_RESIZE_TARGET)(made, MODE));
     done();
     pump("target");
     rects("target.after");
     before();
-    after("target.zero", SLOT(RETARGET, made, SWAP_CHAIN1_RESIZE_TARGET)(made, MODE0));
-    put_value("null", SLOT(RETARGET, made, SWAP_CHAIN1_RESIZE_TARGET)(made, NULL));
+    after("target.zero", SLOT(RETARGET, made, SWAP_CHAIN3_RESIZE_TARGET)(made, MODE0));
+    put_value("null", SLOT(RETARGET, made, SWAP_CHAIN3_RESIZE_TARGET)(made, NULL));
     done();
     pump("target.zero");
     rects("target.zero");
+    for (i = 0; i < 2; i++) {
+        before();
+        after(i == 0 ? "target.wide" : "target.same", SLOT(RETARGET, made, SWAP_CHAIN3_RESIZE_TARGET)(made, WIDE));
+        done();
+        pump("target.wide");
+        rects("target.wide");
+    }
     before();
-    after("resize.held", SLOT(RESIZE, made, SWAP_CHAIN1_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 0));
+    after("resize.held", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 0));
     done();
     describe("resize.held", made);
-    SLOT(TARGETS_CALL, context, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 0, NULL, NULL);
-    put_value("view", SLOT(COUNT, view, RELEASE)(view));
     put_value("texture", SLOT(COUNT, texture, RELEASE)(texture));
+    after("resize.view", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 0));
+    put_value("view", SLOT(COUNT, view, RELEASE)(view));
+    after(" resize.bound", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 0));
+    SLOT(TARGETS_CALL, context, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 0, NULL, NULL);
     done();
     before();
-    after("resize", SLOT(RESIZE, made, SWAP_CHAIN1_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 0));
+    after("resize", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 0));
     done();
     describe("resize", made);
     pump("resize");
-    after("resize.keep", SLOT(RESIZE, made, SWAP_CHAIN1_RESIZE_BUFFERS)(made, 0, 0, 0, 0, 0));
+    after("resize.keep", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 0, 0, 0, 0, 0));
     done();
     describe("resize.keep", made);
-    after("resize.format", SLOT(RESIZE, made, SWAP_CHAIN1_RESIZE_BUFFERS)(made, 1, 16, 16, 0x14, 0));
+    after("resize.format", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 16, 16, 0x14, 0));
     done();
-    after("resize.flags", SLOT(RESIZE, made, SWAP_CHAIN1_RESIZE_BUFFERS)(made, 1, 16, 16, 0x1C, 2));
+    after("resize.flags", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 16, 16, 0x1C, 2));
     done();
     describe("resize.flags", made);
-    after("resize.bgra", SLOT(RESIZE, made, SWAP_CHAIN1_RESIZE_BUFFERS)(made, 1, 16, 16, 0x57, 0));
+    after("resize.bgra", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 16, 16, 0x57, 0));
     done();
     texture = back("resized", made, 0, &IID_RESOURCE);
     SLOT(COUNT, texture, RELEASE)(texture);
