@@ -17,7 +17,7 @@ const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-static CLOSURES: [(&str, &[&str]); 64] = [
+static CLOSURES: [(&str, &[&str]); 66] = [
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
     ("amstream", &[
         "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
@@ -38,11 +38,16 @@ static CLOSURES: [(&str, &[&str]); 64] = [
     ("cryptbase", &[]),
     ("cryptsp", &[]),
     ("d3d11", &["dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
+    ("d3d8", &[
+        "advapi32", "combase", "crypt32", "d3d8thk", "dwmapi", "dxcore", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4",
+        "sechost", "ucrtbase", "user32", "win32u",
+    ]),
     ("d3d9", &[
         "combase", "crypt32", "dwmapi", "dxcore", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase",
         "user32", "version", "win32u",
     ]),
     ("d3dcompiler_47", &["cryptsp", "msvcp_win", "rpcrt4", "ucrtbase"]),
+    ("d3dx9_35", &["advapi32", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase", "user32", "win32u"]),
     ("dbghelp", &["combase", "msvcp_win", "oleaut32", "rpcrt4", "ucrtbase"]),
     ("ddraw", &[
         "crypt32", "dciman32", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "powrprof", "rpcrt4", "ucrtbase",

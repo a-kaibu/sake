@@ -1,0 +1,8 @@
+after d3d8.dll= 0 400004d2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+before d3d8.dll= 400004d2 4d2 400004d2 4d2 400004d2 7e 0 0 0 2 0 0 0 400004d2 4d2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 4d2 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 4d2
+after d3dx9_35.dll= 36b7 4d2 400004d2 36b7 36b7 36b7 4d2 4d2 4d2 4d2 4d2 4d2 36b7 4d2 4d2 4d2 36b7 4d2 36b7 36b7 36b7 36b7 4d2 4d2 36b7 36b7 4d2 36b7 4d2 36b7 4d2 36b7 4d2 36b7 36b7 36b7 36b7 36b7
+before d3dx9_35.dll= 0 400004d2 400004d2 4d2 2 7e 0 0 0 2 0 0 0 400004d2 2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 4d2 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 2
+modules none= psapi.dll count 5
+modules d3d8.dll= advapi32.dll combase.dll crypt32.dll d3d8.dll d3d8thk.dll dwmapi.dll dxcore.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll win32u.dll count 16
+modules d3dx9_35.dll= advapi32.dll d3dx9_35.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll win32u.dll count 11
+loaddx: end

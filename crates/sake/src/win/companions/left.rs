@@ -1,7 +1,7 @@
 //! 表の DLL を名前で読み込んだ直後の、読み込んだスレッドの最後のエラー。
 //!
 //! 一緒に読み込まれる DLL の初期化が残す値なので、先に読み込まれている DLL で変わる。808 で、35 個の DLL の全ての二つの組を、新しい
-//! プロセスで順に読み込んで測った (guest/loadpairs.golden)。
+//! プロセスで順に読み込んで測った (guest/loadpairs.golden)。d3d8 と d3dx9_35 も、その 35 個との組を同じに測った (guest/loaddx.golden)。
 
 use crate::end::End;
 use crate::win::api::{Dll, unsupported};
@@ -80,7 +80,8 @@ const fn rule(dll: Dll) -> Left {
         Dll::Advapi32 | Dll::Appcore | Dll::Avrt | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Usp10 | Dll::Version | Dll::Xinput9_1_0 => Left::Kept,
         Dll::Combase | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
-        Dll::D3d11 | Dll::D3d9 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Msacm32 | Dll::Quartz | Dll::Uxtheme | Dll::Winmm | Dll::Xinput1_3 => Left::Always(WinError::SUCCESS),
+        Dll::D3d11 | Dll::D3d8 | Dll::D3d9 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Msacm32 | Dll::Quartz | Dll::Uxtheme | Dll::Winmm | Dll::Xinput1_3 => Left::Always(WinError::SUCCESS),
+        Dll::D3dx9 => Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None),
         Dll::Ddraw => Left::Without(Witness::Dxgi, WinError::SUCCESS, None),
         Dll::Gdi32 | Dll::Imm32 | Dll::User32 | Dll::Xinput1_4 => Left::Always(WinError::SXS_KEY_NOT_FOUND),
         Dll::Msvfw32 => Left::Without(Witness::Winmm, WinError::SUCCESS, Some(WinError::MOD_NOT_FOUND)),
@@ -90,8 +91,8 @@ const fn rule(dll: Dll) -> Left {
         Dll::Shell32 => Left::Shell,
         Dll::Gdiplus => Left::Gdiplus,
         Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
-        // d3d8 は loadpairs で測った 35 個に無い。d3dx9_35 は Windows に付かない DLL で、808 に無い。sake の表は互換層だけの関数。
-        Dll::D3d8 | Dll::D3dx9 | Dll::Sake => Left::Unmeasured,
+        // sake の表は互換層だけの関数。
+        Dll::Sake => Left::Unmeasured,
     }
 }
 

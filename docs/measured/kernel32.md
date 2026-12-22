@@ -37,6 +37,8 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - ole32 は 0x7E で、oleaut32 が先なら 0。msvfw32 は 0 で、winmm が先なら 0x7E。
 - shell32 は 0x7E で、advapi32 が先なら 0x36B7、advapi32 と user32 が先なら変えない。
 - gdiplus は 0x36B7 で、user32 が先なら 2、user32 と、combase・dinput・dinput8 のどれかが先なら変えない。
+- d3d8 は 0。d3dx9_35 は 0x36B7 で、user32 が先なら変えない。その後に読み込む上の DLL の値は、二つと一緒に読み込まれる DLL から上の規則で
+  決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
 
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 

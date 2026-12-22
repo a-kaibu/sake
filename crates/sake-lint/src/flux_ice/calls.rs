@@ -15,7 +15,8 @@ fn passed_twice(text: &str) -> Vec<usize> {
         .collect();
     let lines: Vec<&str> = text.lines().collect();
     let twice = |at: usize, line: &str| {
-        let arguments: Vec<&str> = line.split(['(', ',', ')']).map(str::trim).collect();
+        // 後に「(」の続く名前は渡す引数ではなく呼び出し (`minus(minus(b, c), d)`)。
+        let arguments: Vec<&str> = line.split_inclusive(['(', ',', ')']).map(|piece| piece.trim_end_matches([',', ')']).trim()).collect();
         arguments.windows(2).any(|pair| matches!(pair, [first, second] if first == second && functions.contains(first) && !shadowed(&lines, at, first)))
     };
     lines.iter().enumerate().filter(|(at, line)| twice(*at, line)).map(|(at, _)| at).collect()
@@ -63,6 +64,7 @@ mod tests {
         assert_eq!(passed_twice("const fn up(v: u32) {}\nfn a() {\n    call(v, up, up);\n}"), [2]);
         assert_eq!(passed_twice("const fn up(v: u32) {}\nfn a() {\n    call(v, up, down);\n    call(v, v);\n}"), [0usize; 0]);
         assert_eq!(passed_twice("fn up(v: u32) {}\nfn a() {\n    let up = 1;\n    call(up, up);\n}\nfn b() {\n    call(up, up);\n}"), [6]);
+        assert_eq!(passed_twice("fn up(v: u32) {}\nfn a() {\n    call(up(up(v)), up(1), up(2));\n}"), [0usize; 0]);
         assert_eq!(passed_twice("impl A {\n    fn len(&self) {}\n}\nfn a(len: u32) {\n    call(len, len);\n}"), [0usize; 0]);
     }
 }
