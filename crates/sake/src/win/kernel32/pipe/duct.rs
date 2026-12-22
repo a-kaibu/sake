@@ -228,7 +228,7 @@ impl Duct {
     /// # 契約
     /// - 後: その端のハンドルの数を一つ減らし、両方の端が無くなったかを返す @test(pipes_follow_the_model)
     /// - 変える: self.readers, self.writers
-    pub fn close(&mut self, side: Side) -> bool {
+    pub const fn close(&mut self, side: Side) -> bool {
         let handles = match side {
             Side::Read => &mut self.readers,
             Side::Write => &mut self.writers,

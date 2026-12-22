@@ -24,10 +24,7 @@ mod process {
         while rest.peek().is_some() {
             let (mut word, mut quoted) = (String::new(), false);
             loop {
-                let mut slashes = 0;
-                while rest.next_if_eq(&'\\').is_some() {
-                    slashes += 1;
-                }
+                let slashes = std::iter::from_fn(|| rest.next_if_eq(&'\\')).count();
                 if rest.peek() == Some(&'"') {
                     word.extend(std::iter::repeat_n('\\', slashes / 2));
                     if slashes % 2 == 1 {

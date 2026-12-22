@@ -9,7 +9,7 @@ use kome::{ObjectId, SignalOp};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::unsupported;
+use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::{STATUS_ACCESS_VIOLATION, WinError};
@@ -18,31 +18,52 @@ use crate::win::kernel32::Kernel32;
 
 /// Internal に書く、済んだ要求の NTSTATUS。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u32)]
 pub(in crate::win) enum Status {
     /// 成功。
-    Success = 0,
+    Success,
     /// 読んだ所はファイルの終わりか、その先。
-    EndOfFile = 0xC000_0011,
+    EndOfFile,
     /// 終わりが符号つきの 64 ビットに収まらない読み出し。
-    InvalidParameter = 0xC000_000D,
+    InvalidParameter,
     /// 記憶域が許さない。
-    AccessDenied = 0xC000_0022,
+    AccessDenied,
     /// 錠とぶつかる読み出し。
-    FileLockConflict = 0xC000_0054,
+    FileLockConflict,
     /// 掛けられない錠。
-    LockNotGranted = 0xC000_0055,
+    LockNotGranted,
     /// 外す錠が無い。
-    RangeNotLocked = 0xC000_007E,
+    RangeNotLocked,
     /// 取り消された。
-    Cancelled = 0xC000_0120,
+    Cancelled,
     /// 待つ間に相手の端が閉じた。
-    PipeBroken = 0xC000_014B,
+    PipeBroken,
     /// 64 ビットをあふれる錠の範囲。
-    InvalidLockRange = 0xC000_01A1,
+    InvalidLockRange,
 }
 
 impl Status {
+    /// NTSTATUS の番号。
+    ///
+    /// # 契約
+    /// - 後: Windows の番号 @test(sake::guests overlap::the_default_host_matches_windows) @test(sake::guests overlapedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号は Windows の定数
+    #[flux_rs::spec(fn(Self) -> u32)]
+    pub(super) const fn code(self) -> u32 {
+        match self {
+            Self::Success => 0,
+            Self::EndOfFile => 0xC000_0011,
+            Self::InvalidParameter => 0xC000_000D,
+            Self::AccessDenied => 0xC000_0022,
+            Self::FileLockConflict => 0xC000_0054,
+            Self::LockNotGranted => 0xC000_0055,
+            Self::RangeNotLocked => 0xC000_007E,
+            Self::Cancelled => 0xC000_0120,
+            Self::PipeBroken => 0xC000_014B,
+            Self::InvalidLockRange => 0xC000_01A1,
+        }
+    }
+
     /// ゲストへ返す最後のエラー (RtlNtStatusToDosError の対応)。
     ///
     /// # 契約
@@ -127,18 +148,18 @@ pub(super) fn begun(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> Result<Result<A
 ///
 /// # 契約
 /// - 拒む: レジストリのキーのハンドルは止める
-/// - 後: 0 なら `Some(None)`、イベントならその合図、他のハンドルは `None` (ERROR_INVALID_HANDLE) @test(sake::guests overlapedge::the_default_host_matches_windows)
+/// - 後: 0 なら `None`、イベントならその合図、他のハンドルは ERROR_INVALID_HANDLE @test(sake::guests overlapedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Option<Option<ObjectId>>, End>)]
-pub(super) fn event_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<Option<ObjectId>>, End> {
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Result<Option<ObjectId>, WinError>, End>)]
+pub(super) fn event_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<Option<ObjectId>, WinError>, End> {
     if handle == 0 {
-        return Ok(Some(None));
+        return Ok(Ok(None));
     }
     match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Event(event)) => Ok(Some(Some(event))),
+        Some(Object::Event(event)) => Ok(Ok(Some(event))),
         Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(None),
+        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(Err(WinError::INVALID_HANDLE)),
     }
 }
 
@@ -146,17 +167,20 @@ pub(super) fn event_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u
 ///
 /// # 契約
 /// - 拒む: [`event_of`] の拒むもの、またはイベントに合図を送れなければ `End`
-/// - 後: イベントが無いか正しければ、それをシグナルでなくして結果を書く所。イベントでないハンドルは `None` (ERROR_INVALID_HANDLE) @test(sake::guests overlapedge::the_default_host_matches_windows)
+/// - 後: イベントが無いか正しければ、それをシグナルでなくして結果を書く所。イベントでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests overlapedge::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を送る途中で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Area) -> Result<Option<Notice>, End>)]
-pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, area: Area) -> Result<Option<Notice>, End> {
-    let Some(event) = event_of(ctx, api, area.event)? else { return Ok(None) };
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Area) -> Result<Result<Notice, WinError>, End>)]
+pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, area: Area) -> Result<Result<Notice, WinError>, End> {
+    let event = match event_of(ctx, api, area.event)? {
+        Ok(event) => event,
+        Err(error) => return Ok(Err(error)),
+    };
     if let Some(event) = event {
         let process = ctx.process();
         ctx.env().kernel.signal(process, event, SignalOp::Set(0))?;
     }
-    Ok(Some(Notice { base: area.base, event }))
+    Ok(Ok(Notice { base: area.base, event }))
 }
 
 /// 要求が済んだ: 結果を書き、イベントをシグナルにする。
@@ -170,13 +194,35 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, area: A
 /// 篩型で絞らない: 転送量はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Notice, Status, u32) -> Result<Result<(), Reply>, End>)]
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, status: Status, count: u32) -> Result<Result<(), Reply>, End> {
-    if let Err(reply) = ctx.write_or_raise(notice.base, &words(status as u32, count))? {
+    if let Err(reply) = ctx.write_or_raise(notice.base, &words(status.code(), count))? {
         return Ok(Err(reply));
     }
     if let Some(event) = notice.event {
         ctx.raise_signal(event)?;
     }
     Ok(Ok(()))
+}
+
+/// 待たずに済んだか、待ちの解けた要求の答え。
+///
+/// # 契約
+/// - 拒む: イベントに合図を送れなければ `End`
+/// - 後: OVERLAPPED があれば [`settled`] の結果を書き、成功なら TRUE (最後のエラーは変えない)、失敗はその最後のエラーで FALSE。書けなければ access violation @test(sake::guests overlap::the_default_host_matches_windows) @test(sake::guests overlapedge::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 結果を書いた後で止まる
+///
+/// 篩型で絞らない: 転送量はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Option<Notice>, Status, u32) -> Result<Reply, End>)]
+pub(super) fn finished(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Option<Notice>, status: Status, count: u32) -> Result<Reply, End> {
+    if let Some(notice) = notice
+        && let Err(reply) = settled(ctx, notice, status, count)?
+    {
+        return Ok(reply);
+    }
+    match status.error() {
+        Some(error) => ctx.fail(error, FALSE),
+        None => Ok(Reply::Return(TRUE)),
+    }
 }
 
 /// 記憶域の読み書きが `error` で (`None` は成功で) 済んだときの Internal の値。
@@ -188,10 +234,10 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, status: S
 #[flux_rs::spec(fn(Option<WinError>) -> u32)]
 pub(in crate::win) const fn transferred(error: Option<WinError>) -> u32 {
     match error {
-        None => Status::Success as u32,
-        Some(HANDLE_EOF) => Status::EndOfFile as u32,
-        Some(WinError::OPERATION_ABORTED) => Status::Cancelled as u32,
-        Some(WinError::ACCESS_DENIED) => Status::AccessDenied as u32,
+        None => Status::Success.code(),
+        Some(HANDLE_EOF) => Status::EndOfFile.code(),
+        Some(WinError::OPERATION_ABORTED) => Status::Cancelled.code(),
+        Some(WinError::ACCESS_DENIED) => Status::AccessDenied.code(),
         Some(_) => STATUS_ACCESS_VIOLATION,
     }
 }
@@ -260,8 +306,8 @@ pub(super) enum Start {
 ///
 /// 篩型で絞らない: ビットの組み立ては Flux で追えない (docs/flux.md)
 #[flux_rs::spec(fn([u32; 2], bool) -> Option<Start>)]
-pub(super) const fn start([low, high]: [u32; 2], reading: bool) -> Option<Start> {
-    let at = (high as u64) << 32 | low as u64;
+pub(super) fn start([low, high]: [u32; 2], reading: bool) -> Option<Start> {
+    let at = u64::from(high) << 32 | u64::from(low);
     match at.cast_signed() {
         0.. => Some(Start::At(at)),
         -2 => Some(Start::Here),
@@ -281,8 +327,7 @@ pub(super) const fn start([low, high]: [u32; 2], reading: bool) -> Option<Start>
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Option<Area>, bool) -> Result<Result<Option<(Notice, Start)>, WinError>, End>)]
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, area: Option<Area>, reading: bool) -> Result<Result<Option<(Notice, Start)>, WinError>, End> {
     let Some(area) = area else { return Ok(Ok(None)) };
-    let Some(notice) = opened(ctx, api, area)? else { return Ok(Err(WinError::INVALID_HANDLE)) };
-    Ok(start(area.offset, reading).map(|start| Some((notice, start))).ok_or(WinError::INVALID_PARAMETER))
+    Ok(opened(ctx, api, area)?.and_then(|notice| Ok(Some((notice, start(area.offset, reading).ok_or(WinError::INVALID_PARAMETER)?)))))
 }
 
 /// `at` から `len` バイトの終わりが、ファイルの位置に収まるか。
@@ -292,8 +337,8 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, area: O
 ///
 /// 篩型で絞らない: 収まりは符号つきと符号なしの混ざった和の性質で、Kani で確かめる
 #[flux_rs::spec(fn(u64, u32) -> bool)]
-pub(super) const fn fits(at: u64, len: u32) -> bool {
-    match at.checked_add(len as u64) {
+pub(super) fn fits(at: u64, len: u32) -> bool {
+    match at.checked_add(u64::from(len)) {
         Some(end) => end <= i64::MAX.cast_unsigned(),
         None => false,
     }

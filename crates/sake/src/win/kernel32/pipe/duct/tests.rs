@@ -31,7 +31,8 @@ fn op() -> impl Strategy<Value = Op> {
 struct Model {
     stream: Vec<u8>,
     taken: usize,
-    reading: Vec<(ThreadId, Op)>,
+    /// 読む端の仕事: スレッド、取り出すか (覗き見は残す)、多くとも読む数。
+    reading: Vec<(ThreadId, bool, usize)>,
     /// 書く端の仕事: スレッド、置くバイト (流しきる仕事なら `None`)、待ち始めたなら流れの中の終わり。
     writing: Vec<(ThreadId, Option<Vec<u8>>, Option<usize>)>,
     closed: [bool; 2],
@@ -48,7 +49,7 @@ impl Model {
                 // 待っている書き込みの始まりより前に読まれていない書き込みがあれば、それを捨てて空いた所に収まるかで決まる。
                 let done = match (len, *end) {
                     (Some(_), None) => Done::Failed(NO_DATA),
-                    (Some(len), Some(end)) if self.taken < end - len && len <= room => Done::Wrote(len),
+                    (Some(len), Some(end)) if self.taken.saturating_add(len) < end && len <= room => Done::Wrote(len),
                     (None, None) => Done::Flushed,
                     (Some(_) | None, Some(_)) => Done::Failed(BROKEN_PIPE),
                 };
@@ -61,7 +62,7 @@ impl Model {
                 self.stream.len()
             });
             let done = match len {
-                Some(len) => (end - self.taken <= room).then_some(Done::Wrote(len)),
+                Some(len) => (end <= self.taken.saturating_add(room)).then_some(Done::Wrote(len)),
                 None => (end == self.taken).then_some(Done::Flushed),
             };
             if let Some(done) = done {
@@ -69,18 +70,19 @@ impl Model {
                 return Some((thread, done));
             }
         }
-        let (thread, work) = self.reading.first()?.clone();
+        let (thread, takes, most) = *self.reading.first()?;
         let rest = self.stream.get(self.taken..).unwrap();
-        let done = match work {
-            _ if rest.is_empty() && no_writer => Done::Failed(BROKEN_PIPE),
-            Op::Read(_) if rest.is_empty() => return None,
-            Op::Read(most) => Done::Read(rest.get(..most.min(rest.len())).unwrap().to_vec()),
-            Op::Peek(most) => Done::Peeked(rest.get(..most.min(rest.len())).unwrap().to_vec(), rest.len()),
-            Op::Write(_) | Op::Flush | Op::Close(_) => unreachable!(),
+        let bytes = rest.get(..most.min(rest.len())).unwrap().to_vec();
+        let done = if rest.is_empty() && no_writer {
+            Done::Failed(BROKEN_PIPE)
+        } else if !takes {
+            Done::Peeked(bytes, rest.len())
+        } else if rest.is_empty() {
+            return None;
+        } else {
+            self.taken = self.taken.saturating_add(bytes.len());
+            Done::Read(bytes)
         };
-        if let Done::Read(bytes) = &done {
-            self.taken += bytes.len();
-        }
         self.reading.remove(0);
         Some((thread, done))
     }
@@ -105,11 +107,11 @@ proptest! {
             match op {
                 Op::Read(most) if !no_reader => {
                     duct.queue(thread, Work::Read(most));
-                    model.reading.push((thread, op));
+                    model.reading.push((thread, true, most));
                 }
                 Op::Peek(most) if !no_reader => {
                     duct.queue(thread, Work::Peek(most));
-                    model.reading.push((thread, op));
+                    model.reading.push((thread, false, most));
                 }
                 Op::Write(len) if !no_writer => {
                     let bytes: Vec<u8> = std::iter::repeat_with(|| { next = next.wrapping_add(1); next }).take(len).collect();

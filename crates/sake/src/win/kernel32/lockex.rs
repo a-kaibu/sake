@@ -11,12 +11,12 @@ use kome::{Deadline, Interruptible, SignalOp, ThreadId, WaitMode, WaitOutcome, W
 
 use crate::end::{End, or_limit};
 use crate::svc::files::{FileKey, Files, Hold, Span};
-use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::api::{Api, FALSE, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::lock::{Lockable, lockable, wide};
-use crate::win::kernel32::overlapped::{self, Area, Notice, Status, event_of};
+use crate::win::kernel32::overlapped::{self, Area, Notice, Status, event_of, finished};
 use crate::win::kernel32::park::signal_of;
 use crate::win::env::Env;
 use crate::win::{Core, Pending, Reply, state};
@@ -123,17 +123,17 @@ fn lock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, reserved, len, 
     if let Lockable::Refused(error) = target {
         return ctx.fail(error, FALSE);
     }
-    let notice = Notice { base: area.base, event: event_of(ctx, API, area.event)?.flatten() };
-    let Lockable::File(key) = target else { return finished(ctx, notice, Status::Success) };
+    let notice = Notice { base: area.base, event: event_of(ctx, API, area.event)?.ok().flatten() };
+    let Lockable::File(key) = target else { return finished(ctx, Some(notice), Status::Success, 0) };
     let [low, high] = area.offset;
     let (start, len) = wide([low, high, len, len_high]);
-    let Some(span) = Span::new(start, len) else { return finished(ctx, notice, Status::InvalidLockRange) };
+    let Some(span) = Span::new(start, len) else { return finished(ctx, Some(notice), Status::InvalidLockRange, 0) };
     let (hold, at_once) = asked(flags);
     if ctx.parts().1.files.lock(key, span, hold) {
-        return finished(ctx, notice, Status::Success);
+        return finished(ctx, Some(notice), Status::Success, 0);
     }
     if at_once {
-        return finished(ctx, notice, Status::LockNotGranted);
+        return finished(ctx, Some(notice), Status::LockNotGranted, 0);
     }
     let (process, thread) = (ctx.process(), ctx.thread());
     if let Some(event) = notice.event {
@@ -150,24 +150,6 @@ fn lock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, reserved, len, 
     }
 }
 
-/// 錠の要求が `status` で済んだ: 結果を書き、イベントをシグナルにして答える。
-///
-/// # 契約
-/// - 拒む: イベントに合図を送れなければ `End`
-/// - 後: [`overlapped::settled`] の結果を書き、成功なら TRUE (最後のエラーは変えない)、失敗はその最後のエラーで FALSE。書けなければ access violation @test(sake::guests overlap::the_default_host_matches_windows) @test(sake::guests overlapedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 結果を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Notice, Status) -> Result<Reply, End>)]
-fn finished(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, status: Status) -> Result<Reply, End> {
-    if let Err(reply) = overlapped::settled(ctx, notice, status, 0)? {
-        return Ok(reply);
-    }
-    match status.error() {
-        Some(error) => ctx.fail(error, FALSE),
-        None => Ok(Reply::Return(TRUE)),
-    }
-}
-
 /// 錠の待ちが解けた (錠は [`freed`] が掛けてある)。
 ///
 /// # 契約
@@ -180,7 +162,7 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, out
     if !matches!(outcome, WaitOutcome::Signaled { .. }) {
         return Err(state("錠の待ちが合図の他で解けた"));
     }
-    let reply = finished(ctx, notice, Status::Success)?;
+    let reply = finished(ctx, Some(notice), Status::Success, 0)?;
     overlapped::left(ctx, notice)?;
     Ok(reply)
 }
@@ -235,7 +217,7 @@ fn unlock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, reserved, len, len_h
     let (dll, core, env) = ctx.parts();
     freed(dll, core, env)?;
     // イベントは使わない (guest/overlapedge.golden の unlock.unset)。
-    finished(ctx, Notice { base, event: None }, status)
+    finished(ctx, Some(Notice { base, event: None }), status, 0)
 }
 
 #[cfg(kani)]

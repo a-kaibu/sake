@@ -21,7 +21,7 @@ use crate::svc::files::{FileKey, Share, Span, Usage};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::{Kernel32, pipe};
-use crate::win::kernel32::overlapped::{self, Area, Notice, Start, Status};
+use crate::win::kernel32::overlapped::{self, Area, Start, Status};
 use crate::win::kernel32::pipe::duct::Side;
 use crate::win::kernel32::mapping::{Cut, USER_MAPPED_FILE, cut, held, written};
 
@@ -243,13 +243,13 @@ fn transfer(
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     if len == 0 {
-        return done(ctx, notice, Status::Success, 0);
+        return overlapped::finished(ctx, notice, Status::Success, 0);
     }
     if let Target::File { key, .. } = target
         && ctx.core().files.barred(key, Span::within(offset, u64::from(len)), if reading { Usage::Read } else { Usage::Write })
     {
         ctx.parts().1.files.seek(key, offset);
-        return if reading { done(ctx, notice, Status::FileLockConflict, 0) } else { ctx.fail(WinError::LOCK_VIOLATION, FALSE) };
+        return if reading { overlapped::finished(ctx, notice, Status::FileLockConflict, 0) } else { ctx.fail(WinError::LOCK_VIOLATION, FALSE) };
     }
     let request = if reading {
         Request::Read { buffer, len }
@@ -352,28 +352,6 @@ enum Target {
     Stream(Stream),
 }
 
-/// 待たずに済んだ読み書きの答え。
-///
-/// # 契約
-/// - 拒む: イベントに合図を送れなければ `End`
-/// - 後: OVERLAPPED があれば結果を書いてイベントをシグナルにし、成功なら TRUE (最後のエラーは変えない)、他はその最後のエラーで FALSE @test(sake::guests overlapedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 結果を書いた後で止まる
-///
-/// 篩型で絞らない: 転送量はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Option<Notice>, Status, u32) -> Result<Reply, End>)]
-fn done(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Option<Notice>, status: Status, count: u32) -> Result<Reply, End> {
-    if let Some(notice) = notice
-        && let Err(reply) = overlapped::settled(ctx, notice, status, count)?
-    {
-        return Ok(reply);
-    }
-    match status.error() {
-        Some(error) => ctx.fail(error, FALSE),
-        None => Ok(Reply::Return(TRUE)),
-    }
-}
-
 /// NUL の装置の読み書き。
 ///
 /// # 契約
@@ -393,14 +371,14 @@ fn null_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, reading: bo
         Err(error) => return ctx.fail(error, FALSE),
     };
     if reading {
-        return done(ctx, notice, if notice.is_some() { Status::EndOfFile } else { Status::Success }, 0);
+        return overlapped::finished(ctx, notice, if notice.is_some() { Status::EndOfFile } else { Status::Success }, 0);
     }
     if let Some(count) = count
         && let Err(reply) = ctx.write_or_raise(count, &len.to_le_bytes())?
     {
         return Ok(reply);
     }
-    done(ctx, notice, Status::Success, len)
+    overlapped::finished(ctx, notice, Status::Success, len)
 }
 
 /// 同期の読み書き `outgoing` を出し、呼び出し元のスレッドをその終端の待ちにする (ReadFile・WriteFile と初期化ファイルの読み込み)。

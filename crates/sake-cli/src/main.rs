@@ -266,7 +266,8 @@ fn read_stdin(path: &Path) -> Result<Vec<u8>, ExitCode> {
         return read(path);
     }
     let mut bytes = Vec::new();
-    match std::io::Read::read_to_end(&mut std::io::stdin().lock(), &mut bytes) {
+    let read = std::io::Read::read_to_end(&mut std::io::stdin().lock(), &mut bytes);
+    match read {
         Ok(_) => Ok(bytes),
         Err(error) => {
             eprintln!("sake: 標準入力: {error}");

@@ -30,7 +30,7 @@ fn overlapped_offsets_are_signed() {
 #[kani::unwind(5)]
 fn settled_transfers_keep_their_error() {
     for status in [Status::Success, Status::EndOfFile, Status::Cancelled, Status::AccessDenied] {
-        assert_eq!(transferred(status.error()), status as u32);
+        assert_eq!(transferred(status.error()), status.code());
     }
     assert_eq!(transferred(Some(WinError::CLOSED_FIND)), STATUS_ACCESS_VIOLATION);
 }
