@@ -7587,7 +7587,7 @@ verified = ["frame.golden: sdl, placed, client.gone"]
 [[api]]
 module = "user32"
 name = "GetClipboardData"
-contract = "置いた形式は置いた手、閉じるときに足した形式は取るたびに作る新しい動かせるブロックの手を返し、最後のエラーは 0。遅い描画の形式 (か、作る元が遅い描画) なら持ち主に WM_RENDERFORMAT を送ってから取る。無い形式は ERROR_NOT_FOUND、開いていなければ ERROR_CLIPBOARD_NOT_OPEN で NULL。CF_TEXT と CF_UNICODETEXT は CF_LOCALE の ANSI コードページで大きさの全てを変換し、CF_TEXT と CF_OEMTEXT は機械のコードページの CharToOemA・OemToCharA と同じ写しで最初の 0 まで写し、CF_OEMTEXT から CF_UNICODETEXT は CF_TEXT を経る。最後の字は 0。足した CF_LOCALE は入力の言語。"
+contract = "置いた形式は置いた手、閉じるときに足した形式は取るたびに作る新しい動かせるブロックの手を返し、最後のエラーは 0。遅い描画の形式 (か、作る元が遅い描画) なら持ち主に WM_RENDERFORMAT を送ってから取る。無い形式は ERROR_NOT_FOUND、開いていなければ ERROR_CLIPBOARD_NOT_OPEN で NULL。CF_TEXT と CF_UNICODETEXT は CF_LOCALE の ANSI コードページで大きさの全てを変換し、CF_TEXT と CF_OEMTEXT は機械のコードページの CharToOemA・OemToCharA と同じ写しで最初の 0 まで写し、CF_OEMTEXT から CF_UNICODETEXT は CF_TEXT を経る。最後の字は 0。足した CF_LOCALE は入力の言語で、二度目からは同じ手。WM_RENDERFORMAT で描かなければ最後のエラーを 0 にして NULL。"
 unsupported = ["User32Case::SendToOtherThreadWindow", "User32Case::ClipboardLocale", "User32Case::ClipboardUnmeasuredChar"]
 verified = ["clipboard.golden: closed.get, first.get_empty, first.get_is_handle, first.missing, first.zero, delayed.get, delayed.get_again, delayed.other_custom, thread.get", "clipboard2.golden: reopened.is_placed, reopened.same, reopened.unicode_same, reopened.locale_same, third.same"]
 
@@ -8307,7 +8307,7 @@ verified = ["clipboard.golden: closed.set, null.set, first.set_is_handle, first.
 [[api]]
 module = "user32"
 name = "SetClipboardViewer"
-contract = "窓を鎖の頭にして WM_DRAWCLIPBOARD (wParam は持ち主) を送り、前の頭を返す (最後のエラーは変えない)。NULL は何も送らない。無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。"
+contract = "窓を鎖の頭にして WM_DRAWCLIPBOARD (wParam は持ち主) を送り、知らせる窓に WM_CLIPBOARDUPDATE を投函して、前の頭を返す (最後のエラーは変えない)。NULL は何も送らない。無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。"
 unsupported = ["User32Case::OtherThreadsWindow"]
 verified = ["clipboard.golden: viewer.previous", "clipboard2.golden: chain.first, chain.second, chain.set_null, chain.set_dead, chain.set_dying"]
 

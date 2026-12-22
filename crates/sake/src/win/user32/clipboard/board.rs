@@ -299,13 +299,21 @@ impl Board {
     /// 取るときに作った手を持つ。
     ///
     /// # 契約
-    /// - 後: 次に空にするときに `handle` を返す @test(sake::guests clipboard2::the_default_host_matches_windows)
-    /// - 変える: self.made
+    /// - 後: 次に空にするときに `handle` を返す。CF_LOCALE は置いた形式と同じになり、次も同じ手を取れる @test(sake::guests clipboard2::the_default_host_matches_windows)
+    /// - 変える: self.entries, self.made
     ///
     /// 篩型で絞らない: 手はどの値でも (持つだけ)
-    #[flux_rs::spec(fn(self: &mut Self, u32))]
-    pub(super) fn keep(&mut self, handle: u32) {
-        self.made.push(handle);
+    #[flux_rs::spec(fn(self: &mut Self, Format, u32))]
+    pub(super) fn keep(&mut self, format: Format, handle: u32) {
+        if format == CF_LOCALE {
+            for entry in &mut self.entries {
+                if entry.format == format {
+                    entry.data = Data::Placed(handle);
+                }
+            }
+        } else {
+            self.made.push(handle);
+        }
     }
 
     /// 閉じる。中身が変わっていれば、文字の形式を足して知らせを返す。
@@ -345,34 +353,35 @@ impl Board {
     ///
     /// # 契約
     /// - 後: 見る窓・持ち主・後に足した順の知らせる窓・形式の数 @test(sake::guests clipboard2::the_default_host_matches_windows)
-    fn notice(&self) -> Notice {
+    pub(super) fn notice(&self) -> Notice {
         let mut listeners = self.listeners.clone();
         listeners.reverse();
         Notice { viewer: self.viewer, owner: self.owner, listeners, count: self.count() }
     }
 
-    /// 持ち主が壊れる: 描いていない形式と、作る元の無くなった文字の形式を外す。
+    /// 持ち主が壊れる: 描いていない形式と、作る元の無くなった文字の形式を外し、その窓で開いていれば閉じる。
     ///
     /// # 契約
-    /// - 拒む: 描いていない形式が無いか、開いていれば `None` (持ち主は外す)
-    /// - 後: 持ち主が無い。描いていない形式が在ったなら、それと、置いた文字の形式が残らないときの足した文字の形式 (CF_LOCALE は残る) を外し、通し番号を一つ進める。開いていなければ知らせを返し、開いていれば変えた印を付ける @test(sake::guests clipboard2::the_default_host_matches_windows)
-    /// - 変える: self.changed, self.entries, self.owner, self.sequence
+    /// - 拒む: 描いていない形式が無く、その窓が開いて中身を変えてもいないか、他の者が開いていれば `None` (持ち主は外す)
+    /// - 後: 持ち主が無い。描いていない形式が在ったなら、それと、置いた文字の形式が残らないときの足した文字の形式 (CF_LOCALE は残る) を外し、通し番号を一つ進める。持ち主の窓で開いていれば [`Self::close`] の知らせ、開いていなければ知らせを返し、他の者が開いていれば変えた印を付ける @test(sake::guests clipboard2::the_default_host_matches_windows)
+    /// - 変える: self.changed, self.entries, self.opener, self.owner, self.sequence
     pub(in crate::win::user32) fn disown(&mut self) -> Option<Notice> {
+        let opened = self.owner.is_some() && self.open_window() == self.owner;
         self.owner = None;
         let before = self.entries.len();
         self.entries.retain(|entry| entry.data != Data::Delayed);
-        if self.entries.len() == before {
-            return None;
+        let dropped = self.entries.len() != before;
+        if dropped {
+            if self.source(TextFormat::Ansi).is_none() && self.source(TextFormat::Wide).is_none() {
+                self.entries.retain(|entry| entry.data != Data::Made || entry.format == CF_LOCALE);
+            }
+            self.sequence = self.sequence.wrapping_add(1);
         }
-        if self.source(TextFormat::Ansi).is_none() && self.source(TextFormat::Wide).is_none() {
-            self.entries.retain(|entry| entry.data != Data::Made || entry.format == CF_LOCALE);
-        }
-        self.sequence = self.sequence.wrapping_add(1);
         if self.opener.is_some() {
-            self.changed = true;
-            return None;
+            self.changed |= dropped;
+            return if opened { self.close() } else { None };
         }
-        Some(self.notice())
+        if dropped { Some(self.notice()) } else { None }
     }
 
     /// 窓が無くなった。その窓で開いていれば閉じる。

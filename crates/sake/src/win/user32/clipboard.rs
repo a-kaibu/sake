@@ -295,7 +295,7 @@ fn emptied(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: 続きの各々の拒むもの
-/// - 後: 空にする・取り直す・投函する続き。WM_RENDERFORMAT に描かなかった形式は遅い描画のまま残り、ERROR_NOT_FOUND で NULL @test(sake::guests clipboard2::the_default_host_matches_windows)
+/// - 後: 空にする・取り直す・投函する続き。WM_RENDERFORMAT に描かなかった形式は遅い描画のまま残り、最後のエラーを 0 にして NULL @test(sake::guests clipboard2::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 続きの各々の失敗
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, User>, step: ClipStep) -> Result<Reply, End> {
@@ -304,7 +304,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, User>, step: ClipStep) -> Result<Re
         ClipStep::Rendered { source, wanted } => {
             ctx.dll_mut().clipboard.render(None);
             if !matches!(ctx.dll().clipboard.data(source), Some(Data::Placed(_))) {
-                return ctx.fail(NOT_FOUND, 0);
+                return ctx.fail(WinError::SUCCESS, 0);
             }
             get(ctx, wanted)
         }
@@ -421,7 +421,7 @@ fn get(ctx: &mut Ctx<'_, '_, User>, wanted: Format) -> Result<Reply, End> {
     };
     let Some((handle, at)) = super::needs::alloc_global(ctx, API, contents.len())? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
     write(ctx, at, &contents)?;
-    ctx.dll_mut().clipboard.keep(handle);
+    ctx.dll_mut().clipboard.keep(wanted, handle);
     ctx.fail(WinError::SUCCESS, handle)
 }
 
@@ -608,7 +608,7 @@ fn get_open_clipboard_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Repl
 
 /// # 契約
 /// - 拒む: 別のスレッドの窓は `Unsupported`
-/// - 後: 無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。他は鎖の頭にし、NULL でなければ WM_DRAWCLIPBOARD (wParam は持ち主) を送って、前の頭を返す (最後のエラーは変えない) @test(sake::guests clipboard2::the_default_host_matches_windows)
+/// - 後: 無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。他は鎖の頭にし、NULL でなければ [`announce`] して、前の頭を返す (最後のエラーは変えない) @test(sake::guests clipboard2::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 頭にしてから送る
@@ -623,10 +623,11 @@ fn set_clipboard_viewer(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<
         return Ok(reply);
     }
     let previous = window_number(ctx.dll_mut().clipboard.set_viewer(named_window(hwnd)));
-    match named_window(hwnd) {
-        Some(viewer) => send_here(ctx, API, viewer, WM_DRAWCLIPBOARD, window_number(ctx.dll().clipboard.owner()), 0, Then::Value(previous)),
-        None => Ok(Reply::Return(previous)),
+    if hwnd == 0 {
+        return Ok(Reply::Return(previous));
     }
+    let notice = ctx.dll().clipboard.notice();
+    announce(ctx, notice, Announced::Value(previous))
 }
 
 /// # 契約

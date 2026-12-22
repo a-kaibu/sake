@@ -51,6 +51,12 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
             put(" posted=");
             put_hex((DWORD)PeekMessageA(&posted, NULL, WM_CLIPBOARDUPDATE, WM_CLIPBOARDUPDATE, PM_NOREMOVE));
         }
+        if (msg == WM_DESTROY || msg == WM_NCDESTROY || msg == WM_DRAWCLIPBOARD) {
+            put(" opened=");
+            put_hex(window_name(GetOpenClipboardWindow()));
+            put(" count=");
+            put_hex((DWORD)CountClipboardFormats());
+        }
         put("\r\n");
     }
     if (msg == WM_RENDERFORMAT && renders) {
@@ -447,6 +453,34 @@ static void chains(void) {
     set(custom, "c", 2);
     DestroyWindow(dead);
     pump("listen.dying_open_after");
+    /* 文字の形式と描いていない形式を置いて開いたまま。 */
+    dead = window();
+    put("listen.dying_open_text:\r\n");
+    OpenClipboard(dead);
+    EmptyClipboard();
+    set(CF_TEXT, "c", 2);
+    SetClipboardData(custom, NULL);
+    DestroyWindow(dead);
+    pump("listen.dying_open_text_after");
+    /* 持ち主でない窓が置いて、開いたまま壊れる。 */
+    begin("listen.dying_opener");
+    CloseClipboard();
+    pump("listen.dying_opener_before");
+    dead = window();
+    OpenClipboard(dead);
+    set(CF_TEXT, "c", 2);
+    DestroyWindow(dead);
+    pump("listen.dying_opener_after");
+    /* 開いて変えた後に、見る窓を替える。 */
+    begin("listen.view_open");
+    set(CF_TEXT, "c", 2);
+    SetClipboardViewer(second);
+    line("  count", (DWORD)CountClipboardFormats());
+    CloseClipboard();
+    line("  count_closed", (DWORD)CountClipboardFormats());
+    pump("listen.view_open_after");
+    SetClipboardViewer(NULL);
+    pump("listen.view_null_after");
     watched = FALSE;
     ChangeClipboardChain(second, NULL);
     begin("listen.twice");
