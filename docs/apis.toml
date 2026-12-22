@@ -5571,7 +5571,7 @@ module = "gdiplus"
 name = "GdipCloneBrush"
 contract = "筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ新しい筆 のポインタを書いて Ok。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
-verified = ["gdipbrush.golden: solid.clone, hatch.clone, hatch.other, clone.null"]
+verified = ["gdipbrush.golden: solid.clone, hatch.clone, hatch.other, clone.null", "gdipline.golden: copy.blend, copy.blend.other, copy.preset.other"]
 
 [[api]]
 module = "gdiplus"
@@ -5614,6 +5614,48 @@ name = "GdipCreateHatchBrush"
 contract = "起きていなければ GdiplusNotInitialized、出力先が NULL か形の番号が 0 から 52 でなければ InvalidParameter で出力先に触れない。他は網かけの筆のポインタを書いて Ok。"
 unsupported = ["GdiplusCase::ObjectsRunOut"]
 verified = ["gdipbrush.golden: hatch, hatch.wrong, hatch.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateLineBrush"
+contract = "起きていなければ GdiplusNotInitialized、どれかの引数が NULL か塗り方が 4 (WrapModeClamp) なら InvalidParameter で出力先に触れない。横も縦も座標の差が終わりの座標の 1.2e-6 倍より小さい二点か、長方形の行列式の大きさが 2^-23 より小さければNULL を書いて OutOfMemory、他は筆のポインタを書いて Ok。横か縦だけが近い二点は、線を真ん中に置いた正方形にする。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipline.golden: line, make.line.null_from, stopped.line"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateLineBrushFromRect"
+contract = "起きていなければ GdiplusNotInitialized、どれかの引数が NULL か塗り方が 4 (WrapModeClamp) なら InvalidParameter で出力先に触れない。形が 0 から 3 でないか、長方形の行列式の大きさが 2^-23 より小さければNULL を書いて OutOfMemory、他は筆のポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipline.golden: mode, make.mode.null_rect, stopped.mode"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateLineBrushFromRectI"
+contract = "起きていなければ GdiplusNotInitialized、どれかの引数が NULL か塗り方が 4 (WrapModeClamp) なら InvalidParameter で出力先に触れない。形が 0 から 3 でないか、長方形の行列式の大きさが 2^-23 より小さければNULL を書いて OutOfMemory、他は筆のポインタを書いて Ok。整数は最も近い REAL に直す。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipline.golden: mode_i, make.mode_i.null_rect, stopped.mode_i"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateLineBrushFromRectWithAngle"
+contract = "起きていなければ GdiplusNotInitialized、どれかの引数が NULL か塗り方が 4 (WrapModeClamp) なら InvalidParameter で出力先に触れない。長方形の行列式の大きさが 2^-23 より小さければNULL を書いて OutOfMemory、他は筆のポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipline.golden: angle, make.angle.null_rect, stopped.angle"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateLineBrushFromRectWithAngleI"
+contract = "起きていなければ GdiplusNotInitialized、どれかの引数が NULL か塗り方が 4 (WrapModeClamp) なら InvalidParameter で出力先に触れない。長方形の行列式の大きさが 2^-23 より小さければNULL を書いて OutOfMemory、他は筆のポインタを書いて Ok。整数は最も近い REAL に直す。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipline.golden: angle_i, make.angle_i.null_rect, stopped.angle_i"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateLineBrushI"
+contract = "起きていなければ GdiplusNotInitialized、どれかの引数が NULL か塗り方が 4 (WrapModeClamp) なら InvalidParameter で出力先に触れない。横も縦も座標の差が終わりの座標の 1.2e-6 倍より小さい二点か、長方形の行列式の大きさが 2^-23 より小さければNULL を書いて OutOfMemory、他は筆のポインタを書いて Ok。横か縦だけが近い二点は、線を真ん中に置いた正方形にする。整数は最も近い REAL に直す。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipline.golden: line_i, make.line_i.null_from, stopped.line_i"]
 
 [[api]]
 module = "gdiplus"
@@ -5730,9 +5772,9 @@ verified = ["gdipcap.golden: arrow, width.null"]
 [[api]]
 module = "gdiplus"
 name = "GdipGetBrushType"
-contract = "筆か出力先が NULL なら InvalidParameter、他は種類の番号 (一色は 0、網かけは 1)を書いて Ok。"
+contract = "筆か出力先が NULL なら InvalidParameter、他は種類の番号 (一色は 0、網かけは 1、線のグラデーションは 4) を書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
-verified = ["gdipbrush.golden: solid, hatch, type.null"]
+verified = ["gdipbrush.golden: solid, hatch, type.null", "gdipline.golden: line, mode"]
 
 [[api]]
 module = "gdiplus"
@@ -5780,22 +5822,92 @@ verified = ["gdipcap.golden: set.scale, scale.null"]
 module = "gdiplus"
 name = "GdipGetHatchBackgroundColor"
 contract = "筆か出力先が NULL なら InvalidParameter、他は網かけの地の色 (一色の筆では不透明な黒)を書いて Ok。"
-unsupported = ["GdiplusCase::UnknownObject"]
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdipbrush.golden: solid, hatch, back.null"]
 
 [[api]]
 module = "gdiplus"
 name = "GdipGetHatchForegroundColor"
 contract = "筆か出力先が NULL なら InvalidParameter、他は網かけの線の色 (一色の筆では不透明な黒)を書いて Ok。"
-unsupported = ["GdiplusCase::UnknownObject"]
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdipbrush.golden: solid, hatch, fore.null"]
 
 [[api]]
 module = "gdiplus"
 name = "GdipGetHatchStyle"
 contract = "筆か出力先が NULL なら InvalidParameter、他は網かけの形の番号 (一色の筆では 0)を書いて Ok。"
-unsupported = ["GdiplusCase::UnknownObject"]
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdipbrush.golden: solid, hatch, style.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLineBlend"
+contract = "どれかが NULL か数が 0 以下なら InvalidParameter、並びより短ければ InsufficientBuffer で、どちらも出力先に触れない。他は係数と位置を書いて Ok。係数が一つなら位置に触れない。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::PresetFactors", "GdiplusCase::UnknownObject"]
+verified = ["gdipblend.golden: blend, get.none, get.blend, get.one", "gdipline.golden: blend.get, blend.null_factors, blend.null_places"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLineBlendCount"
+contract = "筆か出力先が NULL なら InvalidParameter、他は係数の並びの数 (色の並びを持てばその数) を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipblend.golden: blend, preset", "gdipline.golden: count.get, count.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLineColors"
+contract = "筆か出力先が NULL なら InvalidParameter、他は始めと終わりの色を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: colors.set, colors.get, colors.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLineGammaCorrection"
+contract = "筆か出力先が NULL なら InvalidParameter、他は渡された BOOL のまま書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: gamma.set, gamma.get, gamma.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLinePresetBlend"
+contract = "どれかが NULL か数が 0 以下なら InvalidParameter、並びより短ければ InsufficientBuffer で、どちらも出力先に触れない。他は色と位置を書いて Ok。色の並びを持たなければ、色の出力先だけを書いて、数が 1 なら InvalidParameter、他は GenericError。並びの無い所の値は Windows では決まらず、sake は 0 を書く。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdipblend.golden: preset, get.none, get.blend, get.preset", "gdipline.golden: preset.get, preset.null_colors, preset.null_places"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLinePresetBlendCount"
+contract = "筆か出力先が NULL なら InvalidParameter、他は色の並びの数 (持たなければ 0) を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipblend.golden: blend, preset", "gdipline.golden: preset_count.get, preset_count.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLineRect"
+contract = "筆か出力先が NULL なら InvalidParameter、他は長方形を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: line, mode, rect.get, rect.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLineRectI"
+contract = "筆か出力先が NULL なら InvalidParameter、他は長方形の値に 0.5 を足して負の無限大の方向へ丸めた整数を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: mode, rect_i.get, rect_i.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLineTransform"
+contract = "筆か行列が NULL なら InvalidParameter、他は行列を筆の行列に替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: line, transform.get, transform.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLineWrapMode"
+contract = "筆か出力先が NULL なら InvalidParameter、他は塗り方の番号を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: wrap.set, wrap.get, wrap.null_out"]
 
 [[api]]
 module = "gdiplus"
@@ -5836,7 +5948,7 @@ verified = ["gdippath.golden: made, count.null, count.null_out"]
 module = "gdiplus"
 name = "GdipGetSolidFillColor"
 contract = "筆か出力先が NULL なら InvalidParameter、他は筆の色の欄 (網かけの筆では、替えるまで 1)を書いて Ok。"
-unsupported = ["GdiplusCase::UnknownObject"]
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdipbrush.golden: solid, hatch.set, color.null"]
 
 [[api]]
@@ -5869,10 +5981,24 @@ verified = ["gdipmat.golden: m4 invertible, m7 invertible, m13 invertible, inver
 
 [[api]]
 module = "gdiplus"
+name = "GdipMultiplyLineTransform"
+contract = "行列が NULL なら筆によらず何もせずに Ok、筆が NULL か行列に逆が無ければ InvalidParameter で何も変えない。他は行列を掛けて Ok。順は 0 が前、他は全て後。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: multiply, multiply.null, multiply.null_order, multiply.flat, transform.multiply"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipMultiplyMatrix"
 contract = "順が 0 (前) なら 掛ける行列 × 行列、1 (後) なら 行列 × 掛ける行列 にして Ok。積は単精度で (a b + c d) + e の順に丸める。どちらかが NULL なら InvalidParameter、同じ行列を掛けると順によらず ObjectBusy (4)、他の順は InvalidParameter で、どれも行列を変えない。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipmat.golden: m4 prepend, m4 append, multiply.null, multiply.null_by, multiply.order2, multiply.order_negative, multiply.self, multiply.self_order2, multiply.null_order2, squared"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipResetLineTransform"
+contract = "筆が NULL なら InvalidParameter、他は行列を恒等にして Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: reset, reset.after, transform.reset"]
 
 [[api]]
 module = "gdiplus"
@@ -5883,10 +6009,24 @@ verified = ["gdippath.golden: reset, open.reset, reset.null"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipRotateLineTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に回転を掛けて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: translate, transform.rotate"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipRotateMatrix"
 contract = "度の回転を前か後に掛けて Ok。弧度は単精度の π/180 との積、sin と cos は x87 の FSINCOS を倍精度を経て単精度に丸めた値で、弧度の大きさが 2^63 以上なら先に π × 2^62 で割った余り (FPREM1) にする。無限大と NaN の角は全ての係数が NaN。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipmat.golden: m4 rotate, angle, rotate.null, rotate.order2"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipScaleLineTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に倍率を掛けて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: translate, scale.zero, transform.scale"]
 
 [[api]]
 module = "gdiplus"
@@ -5960,6 +6100,62 @@ verified = ["gdipcap.golden: set.scale, arrow.scale, set.scale.null"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipSetLineBlend"
+contract = "どれかが NULL か数が 0 以下か、二つ以上で端の位置の 0 と 1 からの差が 2^-23 より大きければ InvalidParameter で何も変えない。他は係数と位置に替えて Ok。一つなら位置を持たない。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdipblend.golden: blend", "gdipline.golden: blend.set, blend.null_from, blend.null_at"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetLineColors"
+contract = "筆が NULL なら InvalidParameter、他は二つの色を替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: colors, colors.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetLineGammaCorrection"
+contract = "筆が NULL なら InvalidParameter、他はBOOL をそのまま持って Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: gamma, gamma.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetLineLinearBlend"
+contract = "筆が NULL か、頂の場所か高さが 0 より小さいか 1 より大きければ InvalidParameter、他は三角の二つか三つの並びに替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipblend.golden: linear", "gdipline.golden: linear.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetLinePresetBlend"
+contract = "どれかが NULL か数が 2 より小さいか、端の位置の 0 と 1 からの差が 2^-23 より大きければ InvalidParameter で何も変えない。他は色と位置に替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdipblend.golden: preset", "gdipline.golden: preset.set, preset.null_from, preset.null_at"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetLineSigmaBlend"
+contract = "筆が NULL か、頂の場所か高さが 0 より小さいか 1 より大きければ InvalidParameter、他は釣鐘の 256 か 511 の並びに替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipblend.golden: sigma", "gdipline.golden: sigma.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetLineTransform"
+contract = "筆か行列が NULL か、行列に逆が無ければ InvalidParameter で何も変えない。他は筆の行列を替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: set.null, set.flat, set.flat.after, transform.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetLineWrapMode"
+contract = "筆が NULL か番号が 4 なら InvalidParameter、他は Ok。3 までの番号には替わり、5 からの番号では変わらない。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: wrap, wrap.set, wrap.clamp"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipSetMatrixElements"
 contract = "行列の六つの要素を替えて Ok。NULL の行列なら InvalidParameter。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -5976,7 +6172,7 @@ verified = ["gdippath.golden: set_fill, open.fill, set_fill.null"]
 module = "gdiplus"
 name = "GdipSetSolidFillColor"
 contract = "筆が NULL なら InvalidParameter、他は筆の色の欄を替えて Ok。網かけの筆でも欄は変わるが、線の色と地の色は変わらない。"
-unsupported = ["GdiplusCase::UnknownObject"]
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdipbrush.golden: solid.set, hatch.set, set.null"]
 
 [[api]]
@@ -5999,6 +6195,13 @@ name = "GdipTransformMatrixPointsI"
 contract = "INT の点を REAL に直し、GdipTransformMatrixPoints と同じ式で変換し、単精度で 0.5 を足して負の無限大の方向へ丸めて書く。NaN と 32 ビットに入らない値は 0x80000000。数が負なら他の引数によらず OutOfMemory、点が NULL で数が正なら読むところでゲストのメモリ例外、行列が NULL か数が 0 なら InvalidParameter。"
 unsupported = ["GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
 verified = ["gdipmat.golden: m4 points_i, round, points_i.null, points_i.null_zero, points_i.null_negative, points_i.none_negative, points_i.zero, points_i.negative"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipTranslateLineTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に移動を掛けて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdipline.golden: translate, transform.translate"]
 
 [[api]]
 module = "gdiplus"

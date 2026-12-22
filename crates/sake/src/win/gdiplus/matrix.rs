@@ -22,7 +22,7 @@ use crate::win::gdiplus::real::Real;
 use crate::win::gdiplus::status::Status;
 
 pub(in crate::win) use self::rules::Matrix;
-use self::rules::Order;
+pub(super) use self::rules::Order;
 
 /// 行列の関数。
 pub static APIS: [Api; 21] = [

@@ -26,7 +26,7 @@ pub(in crate::win) struct Matrix {
 
 /// 変えるものの順 (`GpMatrixOrder`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Order {
+pub(in crate::win::gdiplus) enum Order {
     /// 今の行列の前に効く (MatrixOrderPrepend)。
     Prepend,
     /// 今の行列の後に効く (MatrixOrderAppend)。
@@ -42,7 +42,7 @@ impl Order {
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(u32) -> Option<Order>)]
-    pub(super) const fn of(raw: u32) -> Option<Order> {
+    pub(in crate::win::gdiplus) const fn of(raw: u32) -> Option<Order> {
         match raw {
             0 => Some(Order::Prepend),
             1 => Some(Order::Append),
@@ -87,7 +87,7 @@ fn cross(a: Real, b: Real, c: Real, d: Real) -> Real {
 
 impl Matrix {
     /// 恒等。
-    pub(super) const IDENTITY: Matrix = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO]);
+    pub(in crate::win::gdiplus) const IDENTITY: Matrix = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO]);
 
     /// 要素の並び (m11, m12, m21, m22, dx, dy) から。
     ///
@@ -107,7 +107,7 @@ impl Matrix {
     ///
     /// 篩型で絞らない: 要素は Real のどの値でも (並べるだけ)
     #[flux_rs::spec(fn(&Self) -> [Real; 6])]
-    pub(super) const fn elements(&self) -> [Real; 6] {
+    pub(in crate::win::gdiplus) const fn elements(&self) -> [Real; 6] {
         [self.m11, self.m12, self.m21, self.m22, self.dx, self.dy]
     }
 
@@ -194,7 +194,7 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 前なら `by`、`self` の順、後なら `self`、`by` の順に効く行列 @test(the_rules_match_the_windows_grid)
-    pub(super) fn multiplied(&self, by: &Matrix, order: Order) -> Matrix {
+    pub(in crate::win::gdiplus) fn multiplied(&self, by: &Matrix, order: Order) -> Matrix {
         match order {
             Order::Prepend => by.then(self),
             Order::Append => self.then(by),
@@ -205,7 +205,7 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 移動だけが変わる @test(the_rules_match_the_windows_grid)
-    pub(super) fn translated(&self, x: Real, y: Real, order: Order) -> Matrix {
+    pub(in crate::win::gdiplus) fn translated(&self, x: Real, y: Real, order: Order) -> Matrix {
         let (dx, dy) = match order {
             Order::Prepend => (dot(x, self.m11, y, self.m21) + self.dx, dot(x, self.m12, y, self.m22) + self.dy),
             Order::Append => (self.dx + x, self.dy + y),
@@ -217,7 +217,7 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 前なら四つの係数、後なら全ての要素に倍率が掛かる @test(the_rules_match_the_windows_grid)
-    pub(super) fn scaled(&self, x: Real, y: Real, order: Order) -> Matrix {
+    pub(in crate::win::gdiplus) fn scaled(&self, x: Real, y: Real, order: Order) -> Matrix {
         match order {
             Order::Prepend => Matrix { m11: self.m11 * x, m12: self.m12 * x, m21: self.m21 * y, m22: self.m22 * y, ..*self },
             Order::Append => Matrix { m11: self.m11 * x, m12: self.m12 * y, m21: self.m21 * x, m22: self.m22 * y, dx: self.dx * x, dy: self.dy * y },
@@ -252,7 +252,7 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 前なら四つの係数、後なら全ての要素に効く @test(the_rules_match_the_windows_grid)
-    pub(super) fn rotated(&self, degrees: Real, order: Order) -> Matrix {
+    pub(in crate::win::gdiplus) fn rotated(&self, degrees: Real, order: Order) -> Matrix {
         let (sin, cos) = degrees.sin_cos_degrees();
         match order {
             Order::Prepend => Matrix {
@@ -278,7 +278,7 @@ impl Matrix {
     /// # 契約
     /// - 拒む: 行列式が 0 か、逆の要素に有限でないものがあれば `None`
     /// - 後: 恒等とされる行列はそのまま、他は余因子に行列式の逆数を掛けた行列 @test(the_rules_match_the_windows_grid)
-    pub(super) fn inverted(&self) -> Option<Matrix> {
+    pub(in crate::win::gdiplus) fn inverted(&self) -> Option<Matrix> {
         if self.is_identity() {
             return Some(*self);
         }
@@ -302,20 +302,19 @@ impl Matrix {
     ///
     /// # 契約
     /// - 拒む: 行列式の大きさが [`FLAT`] より小さければ (潰れた長方形) `None`
-    /// - 後: 三点を通る変換。位置が大きさよりずっと大きい長方形では、行列式の丸めの誤差がそのまま残る @test(the_rules_match_the_windows_grid)
+    /// - 後: 三点を通る変換。位置が大きさよりずっと大きい長方形では、行列式の丸めの誤差がそのまま残る。掛ける順は NaN の内容を決める @test(the_rules_match_the_windows_grid) @test(the_line_shapes_match_the_windows_grid)
     ///
     /// 篩型で絞らない: 要素は Real のどの値でも (計算するだけ)
     #[flux_rs::spec(fn([Real; 4], [Point; 3]) -> Option<Matrix>)]
-    pub(super) fn onto([x, y, width, height]: [Real; 4], [origin, right, below]: [Point; 3]) -> Option<Matrix> {
+    pub(in crate::win::gdiplus) fn onto([x, y, width, height]: [Real; 4], [origin, right, below]: [Point; 3]) -> Option<Matrix> {
         let corner = cross(x + width, y + height, x, y);
-        let (across, down) = (y * width, x * height);
-        let determinant = corner - (across + down);
+        let determinant = corner + cross(-height, x, y, width);
         if determinant.abs().below(FLAT) {
             return None;
         }
         let ratio = Real::ONE / determinant;
-        let along = |size: Real, to: Real, from: Real| cross(to, size, from, size) * ratio;
-        let shift = |from: Real, at_right: Real, at_below: Real| (cross(from, corner, at_right, down) - at_below * across) * ratio;
+        let along = |size: Real, to: Real, from: Real| dot(size, to, -size, from) * ratio;
+        let shift = |from: Real, at_right: Real, at_below: Real| (dot(-x * height, at_right, corner, from) + -y * width * at_below) * ratio;
         Some(Matrix {
             m11: along(height, right.x, origin.x),
             m12: along(height, right.y, origin.y),

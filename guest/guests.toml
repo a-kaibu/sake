@@ -2846,6 +2846,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipblend"
+about = "GDI+ の線のグラデーションの筆の混ぜ方を読み書きする関数を、並びの長さ・端の位置・頂の場所の格子に通すゲスト (`guest/gdipblend.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipbrush"
 about = "GDI+ の一色の筆と網かけの筆 (GpBrush) の 10 個の関数を、色と形の番号の格子に通すゲスト (`guest/gdipbrush.c`)。"
 golden = true
@@ -2854,6 +2860,12 @@ codepage = 1252
 [[guest]]
 name = "gdipcap"
 about = "GDI+ の線の端 (GpCustomLineCap・GpAdjustableArrowCap) の 23 個の関数を、道の形と値の格子に通すゲスト (`guest/gdipcap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipline"
+about = "GDI+ の線のグラデーションの筆 (GpLineGradient) の、作る関数・値を読み書きする関数・行列を変える関数を、点・長方形・角の格子に通すゲスト (`guest/gdipline.c`)。"
 golden = true
 codepage = 1252
 

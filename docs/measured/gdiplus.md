@@ -16,6 +16,28 @@
 - 網かけの筆への GdipSetSolidFillColor は Ok で、読み返す一色の色だけが変わる。写しではその色が 1 に戻る。
 - GdipCreateHatchBrush は形の番号 0 から 52 だけを受け取り、他は出力先に触れずに InvalidParameter。
 
+## 線のグラデーションの筆 (gdipline.golden・gdipblend.golden、CI の windows-2025、2026-12-22)
+
+点・長方形・角の 1,000 通りほどで、長方形と行列の全てのビットが `win/gdiplus/brush/line/rules.rs` の式と一致する (NaN の内容も)。
+
+- 二点から作るとき、横も縦も |差 / 終わりの座標| (終わりが 0 なら差のまま) が 0x35a00000 (約 1.19e-6) より小さければ NULL を書いて OutOfMemory。
+  横だけ、縦だけが近ければ、残りの長さの正方形を線が真ん中に来るように置く。角は atan2 に 180 を掛けて π で割り、単精度に丸める。
+- 行列は、角の向きの線が長方形の端から端まで渡る枠の三つの角を倍精度で計算し、単精度に丸めてから GdipCreateMatrix3 と同じ式で作る。
+  行列式の大きさが 2^-23 より小さければ OutOfMemory (GdipCreateLineBrush も。InvalidParameter ではない)。
+- 角は 360 で割った商を INT に切り捨てて直す。商が INT に入らない大きい角は直らず、そのまま sin と cos に渡る。小さい角の sin と cos は正しく丸めた値、
+  この大きい角では x87 の FSINCOS (66 ビットの π) の値で、2^63 以上の弧度は GdipRotateMatrix と同じ FPREM1 で先に割る。90 × 2^33 から 90 × 2^59 までの角で確かめた。
+- isAngleScalable と形の番号 (LinearGradientMode) は、角を 1 × 1 の正方形で測ってから長方形に引き伸ばす。形の番号が 0 から 3 の他なら NULL を書いて OutOfMemory。
+- 塗り方の 4 (WrapModeClamp) は、作る関数でも替える関数でも InvalidParameter。5 からの番号は、作る関数ではそのまま残り、GdipSetLineWrapMode では Ok を返して変わらない。
+- 混ぜ方の端の位置は 0 と 1 から 2^-23 までずれてもよく、NaN もよい。間の位置と係数は確かめない。係数が一つなら位置を持たず、読むときも位置に触れない。
+- GdipSetLineSigmaBlend は、正規分布を ±2σ で切って 0 から 1 に伸ばし、65536 分の 1 に切り捨てた 256 個の表 (後の半分は前の半分の裏返し) に高さを掛ける。
+  頂が端なら 256、他は 511 の並び。位置は、頂までは単精度で 頂 × i / 255、頂からは倍精度で 頂 + (1 - 頂) × i / 255。
+- 頂の場所が NaN なら 0 と同じ。範囲の外 (−2^-24 や 1 の次の数) は InvalidParameter。
+- GdipMultiplyLineTransform は、行列が NULL なら筆が NULL でも Ok、順は 0 の他の全ての値で後。移動・拡大・回転は、順が 0 でも 1 でもなければ InvalidParameter。
+  逆の無い行列を渡す GdipSetLineTransform と GdipMultiplyLineTransform は InvalidParameter だが、0 倍の拡大は通る。
+- 色の並びを持つ筆に GdipGetLineBlend を呼ぶと NULL の並びを読んで落ちる。GdipGetLinePresetBlend は、色の並びを持たない筆でも、並びより長い出力先でも、
+  確保したままの値を出力先へ写す (実行ごとに変わる)。
+- 線のグラデーションの関数に他の種類の筆を渡すと、筆の外を読み書きする (値は決まらず、落ちた)。
+
 ## 線の端 (gdipcap.golden、CI の windows-2025、2026-12-22)
 
 - GdipCreateCustomLineCap は塗りの道から確かめる: 一点か二点なら InvalidParameter、塗りの長さ (縦の軸 x = 0 と交わる辺の最も低い点の深さ) が 2^-23 より小さければ

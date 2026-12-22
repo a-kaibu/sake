@@ -80,6 +80,22 @@ impl Real {
         ieee::to_int(Size::Single, u64::from((self + Real::HALF).0), down, false).0
     }
 
+    /// 0 の方向へ丸めた整数 (CVTTSS2SI) を、また単精度にした数。
+    ///
+    /// # 契約
+    /// - 後: INT に入らない数と NaN は -2^31 @test(sake::guests gdipline::the_default_host_matches_windows)
+    pub(super) fn through_int(self) -> Real {
+        Real::from_int(ieee::to_int(Size::Single, u64::from(self.0), Mode::NEAREST, true).0.cast_signed())
+    }
+
+    /// `other` との小さい方 (MINSS)。
+    ///
+    /// # 契約
+    /// - 後: `self` が `other` より小さければ `self`、他 (等しいか、どちらかが NaN) は `other` @test(sake::guests gdipline::the_default_host_matches_windows)
+    pub(super) const fn smaller(self, other: Real) -> Real {
+        if self.below(other) { self } else { other }
+    }
+
     /// 絶対値。
     ///
     /// # 契約
@@ -227,7 +243,10 @@ impl FromArg for Real {
     }
 }
 
+mod double;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
+
+pub(super) use self::double::{Double, bell, heading};

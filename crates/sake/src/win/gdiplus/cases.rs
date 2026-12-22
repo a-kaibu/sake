@@ -14,6 +14,8 @@ cases! {
         UnknownObject = "その種類の物として渡していないか、もう消したポインタ",
         ObjectsRunOut = "渡す物のポインタの番号が尽きた",
         ManyPoints = "写しを確保できるかが空きで決まるほど多い点",
+        AnotherBrush = "その種類の筆の関数でない筆 (Windows は筆の外を読み書きする)",
+        PresetFactors = "色の並びを持つ筆の係数の読み出し (Windows は NULL の並びを読んで落ちる)",
         NotAnArrow = "矢じりでない線の端への、矢じりの関数 (Windows は別の物の欄を読み書きする)",
     }
 }
