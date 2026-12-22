@@ -57,6 +57,10 @@ cargo_profile=(--config 'profile.test.package.sake-guestbuild.debug="line-tables
 if [[ "$part" != lint ]]; then
     # 機械のフォント (リポジトリに入れない msgothic.ttc と meiryo.ttc) を target/fonts に置く (システムのフォントの層が読む)。
     scripts/ci/fonts.sh
+    # 本物の Linux と比べる試験 (crates/sake-linux/tests/native.rs) は、musl を結合したゲストを rustc で作る。
+    if grep -q '^sake-linux::native ' "$listed"; then
+        rustup target add i686-unknown-linux-musl
+    fi
     # Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
     if grep -q '^sake-node::node ' "$listed"; then
         cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
