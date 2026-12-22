@@ -26,7 +26,7 @@ enum Piece {
 
 /// 書く座標の並び。
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate::win::fixed3d) struct Flow {
+pub(in crate::win::fixed3d) struct Course {
     /// 書く順の座標。
     pieces: Vec<Piece>,
     /// 元の組のままの並びか。
@@ -56,7 +56,10 @@ impl Piece {
     /// 読む頂点の組の番号。作る座標なら `None`。
     ///
     /// # 契約
+    /// - 拒む: 作る座標なら `None`
     /// - 後: 無い組は初めの組 @test(sake::guests d3d8process::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 組の番号はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     const fn source(&self) -> Option<u32> {
         match self {
@@ -79,6 +82,8 @@ impl Piece {
     ///
     /// # 契約
     /// - 後: 組のままなら組の数 @test(sake::guests d3d8process::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語の数はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self, Layout) -> u32)]
     const fn count(&self, layout: Layout) -> u32 {
         match self {
@@ -89,7 +94,7 @@ impl Piece {
     }
 }
 
-impl Flow {
+impl Course {
     /// 段の作り方 `stages` (初めの無効な段より前) で、形 `layout` の頂点から書く座標。
     ///
     /// # 契約
@@ -105,7 +110,7 @@ impl Flow {
         };
         if !pieces.iter().any(turns) {
             let moved = |set: u32| pieces.iter().find(|piece| piece.is_moved() && piece.source() == Some(set)).copied();
-            return Flow { pieces: (0..layout.sets).map(|set| moved(set).unwrap_or(Piece::Set(set))).collect(), is_kept: true };
+            return Course { pieces: (0..layout.sets).map(|set| moved(set).unwrap_or(Piece::Set(set))).collect(), is_kept: true };
         }
         let mut kept: Vec<Piece> = Vec::with_capacity(pieces.len());
         for piece in &pieces {
@@ -116,7 +121,7 @@ impl Flow {
                 kept.push(*piece);
             }
         }
-        Flow { pieces: kept, is_kept: false }
+        Course { pieces: kept, is_kept: false }
     }
 
     /// 形 `layout` の頂点から、形 `wanted` の頂点へ書けるか。

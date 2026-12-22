@@ -10,6 +10,7 @@ use crate::guest::host_len;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
 use crate::win::fixed3d::{Address, AlphaTest, Blend, Compare, Coordinates, Cull, Depth, Fill, Filter, Fog, FogMode, Format, Haze, Layout, Light, Level, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Source, Space, Stage, Stencil, StencilOp, Texture, View};
+use crate::win::single::narrow;
 
 /// 段の色の演算 D3DTOP_DISABLE。
 const DISABLE: u32 = 1;
@@ -112,7 +113,8 @@ fn sampled<'a>(state: &State, stage: u32, held: &'a Held, colors: &'a [[u8; 4]])
             filter: Filter::eight(word(17), word(17), word(21)),
             blends: code == 2,
             bias: real(state, Key::Stage(stage, 19), 0),
-            least: u8::try_from(word(20)).unwrap_or(u8::MAX),
+            least: narrow(f64::from(word(20))),
+            last: u8::try_from(levels.len()).ok()?,
         }),
         _ => return None,
     };
@@ -247,7 +249,7 @@ fn space(state: &State, layout: Layout) -> Option<Space> {
         unit: word(143) != 0,
         light: if word(LIGHTING) != 0 { Some(lighting(state, layout)?) } else { None },
         haze: if word(28) != 0 && vertex != 0 { Some(Haze { mode: fog_mode(state, vertex)?, range: word(48) != 0 }) } else { None },
-        planes: (0..6).filter(|plane| word(152) >> plane & 1 != 0).map(|plane| std::array::from_fn(|at| real(state, Key::Plane(plane), at))).collect(),
+        planes: (0..6).filter_map(|plane| (word(152) >> plane & 1 != 0).then(|| std::array::from_fn(|at| real(state, Key::Plane(plane), at)))).collect(),
     })
 }
 

@@ -8,7 +8,7 @@
 use super::color::{byte, color};
 use super::layout::Layout;
 use super::space::{Frames, Seat, Space};
-use super::texgen::flow::Flow;
+use super::texgen::flow::Course;
 use super::texgen::{Coordinates, Matrix, Seen, product, solved, through};
 use super::vertex::View;
 use crate::guest::host_len;
@@ -38,7 +38,7 @@ pub(in crate::win) struct Process {
     /// 切り取りの面の、切り取りの空間の係数。
     planes: Vec<[f32; 4]>,
     /// 座標の並び。
-    flow: Flow,
+    flow: Course,
 }
 
 /// 色の割合の語 (D3DCOLOR)。
@@ -64,7 +64,7 @@ impl Process {
         let last = product(&space.view, &product(&space.projection, &HALVED));
         let whole = space.worlds.iter().map(|world| product(world, &last)).collect();
         let planes = space.planes.iter().map(|plane| solved(&last, *plane)).collect();
-        Process { layout, frames: space.frames(), whole, view, clips, size, planes, flow: Flow::of(stages, layout), space }
+        Process { layout, frames: space.frames(), whole, view, clips, size, planes, flow: Course::of(stages, layout), space }
     }
 
     /// 形 `wanted` の頂点へ書けるか。
@@ -166,6 +166,7 @@ impl Process {
     #[flux_rs::spec(fn(&Self, &[u32], Layout, &mut [u32]) -> Option<()>)]
     fn dress(&self, words: &[u32], wanted: Layout, room: &mut [u32]) -> Option<()> {
         let raw = self.layout.read(words)?;
+        let tail = words.get(if raw.sets.is_empty() { 0 } else { self.layout.places().sets }..)?;
         let Seat { camera, normal, .. } = self.space.seat(&self.frames, raw.place.map(f32::from_bits), raw.weights, raw.normal.map(|normal| normal.map(f32::from_bits)));
         let seen = Seen { place: camera, normal, local: self.space.local };
         let (at, (_, _, has_specular)) = (wanted.places(), wanted.holdings());
@@ -191,7 +192,6 @@ impl Process {
                 crown(room, at.specular, clear(ez, (ex * ex + ey * ey + ez * ez).sqrt()));
             }
         }
-        let tail = words.get(if raw.sets.is_empty() { 0 } else { self.layout.places().sets }..)?;
         for (to, word) in room.iter_mut().skip(at.sets).zip(self.flow.words(&raw.sets, tail, &seen)) {
             *to = word;
         }

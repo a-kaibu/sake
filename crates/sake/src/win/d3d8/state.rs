@@ -189,6 +189,8 @@ impl State {
     ///
     /// # 契約
     /// - 後: 小さい番号からの並び @test(sake::guests d3d8light::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (アプリが決める)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn lit(&self) -> Vec<u32> {
         let lamps = self.values.range(Key::LightOn(0)..=Key::LightOn(u32::MAX));

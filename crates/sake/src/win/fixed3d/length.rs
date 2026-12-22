@@ -32,11 +32,11 @@ fn rooted(square: f32) -> f32 {
     let is_even = power & 1 == 0;
     let near = f32::from_bits(bits & FRACTION | if is_even { 0x4000_0000 } else { 0x3F80_0000 });
     let left = near.to_bits() & !WITHIN;
-    let [left, right] = [left, left + WITHIN + 1].map(|bits| f64::from(f32::from_bits(bits)));
+    let [left, right] = [left, left.wrapping_add(WITHIN + 1)].map(|bits| f64::from(f32::from_bits(bits)));
     let [high, low] = [left, right].map(|edge| f64::from(narrow(1.0 / edge.sqrt())));
     let slope = narrow((low - high) / (right - left));
     let base = narrow(high - f64::from(slope) * left);
-    (slope * near + base) * f32::from_bits((381 + u32::from(is_even) - power) / 2 << 23)
+    (slope * near + base) * f32::from_bits((381u32.wrapping_add(u32::from(is_even)).wrapping_sub(power) / 2) << 23)
 }
 
 /// 長さを 1 にした向きと、元の長さ。

@@ -114,7 +114,7 @@ impl Space {
     #[flux_rs::spec(fn(&Self, &[u32], I) -> [f32; _])]
     pub(super) fn blended<I: Iterator<Item = [f32; 4]>>(&self, weights: &[u32], spots: I) -> [f32; 4] {
         let mut made = [0.0; 4];
-        for (weight, spot) in self.shares(weights).zip(spots) {
+        for (weight, spot) in self.shares(weights).into_iter().zip(spots) {
             made.iter_mut().zip(spot).for_each(|(sum, value)| *sum += weight * value);
         }
         made
@@ -126,13 +126,14 @@ impl Space {
     /// - 後: 頂点の重みの後に、1 から他の重みを引いた値 @test(sake::guests d3d8light::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, &[u32]) -> _)]
-    fn shares<'s>(&'s self, weights: &'s [u32]) -> impl Iterator<Item = f32> + 's {
+    #[flux_rs::spec(fn(&Self, &[u32]) -> [f32; _])]
+    fn shares(&self, weights: &[u32]) -> [f32; 4] {
         let last = self.worlds.len().saturating_sub(1);
-        (0..self.worlds.len()).scan(1.0, move |rest, index| {
-            let weight = if index == last { *rest } else { weights.get(index).copied().map_or(0.0, f32::from_bits) };
-            *rest -= weight;
-            Some(weight)
+        let mut rest = 1.0;
+        std::array::from_fn(|index| {
+            let weight = if index == last { rest } else { weights.get(index).copied().map_or(0.0, f32::from_bits) };
+            rest -= weight;
+            weight
         })
     }
 
@@ -145,7 +146,7 @@ impl Space {
     #[flux_rs::spec(fn(&Self, &Frames, [f32; _], &[u32], Option<[f32; _]>) -> Seat)]
     pub(super) fn seat(&self, frames: &Frames, [x, y, z]: [f32; 3], weights: &[u32], normal: Option<[f32; 3]>) -> Seat {
         let mut made = Seat { camera: [0.0; 4], clip: [0.0; 4], normal: [0.0; 3] };
-        for (weight, frame) in self.shares(weights).zip(&frames.whole) {
+        for (weight, frame) in self.shares(weights).into_iter().zip(&frames.whole) {
             let add = |sums: &mut [f32], values: &[f32]| sums.iter_mut().zip(values).for_each(|(sum, value)| *sum += weight * value);
             add(&mut made.camera, &through([x, y, z, 1.0], &frame.seen));
             add(&mut made.clip, &through([x, y, z, 1.0], &frame.clip));

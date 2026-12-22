@@ -82,7 +82,7 @@ pub(super) fn use_single_precision(ctx: &mut Ctx<'_, '_, D3d8>) -> Result<(), En
 /// - 拒む: ハンドルが尽きれば `api` の `End`
 /// - 後: 新しいカーソルのハンドル @test(sake::guests d3d8cursor::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — ハンドルを取る途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Cursor) -> Result<Hcursor, End>)]
 pub(super) fn insert_cursor(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, cursor: Cursor) -> Result<Hcursor, End> {
     let (win, _) = ctx.whole();
@@ -103,7 +103,8 @@ pub(super) fn destroy_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Hcursor) {
 /// 呼び出したスレッドの今のカーソル。
 ///
 /// # 契約
-/// - 後: GetCursor の答え (NULL なら `None`) @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 拒む: 今のカーソルが NULL なら `None`
+/// - 後: GetCursor の答え @test(sake::guests d3d8cursor::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<D3d8>) -> Option<Hcursor>)]
 pub(super) fn current_cursor(ctx: &Ctx<'_, '_, D3d8>) -> Option<Hcursor> {
     ctx.view().user32.cursors.of(ctx.thread())

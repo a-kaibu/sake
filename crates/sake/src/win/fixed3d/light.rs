@@ -95,11 +95,10 @@ impl Light {
     /// 篩型で絞らない: 語はどの値でも (種類だけを拒む)
     #[flux_rs::spec(fn(&[u32; _], &[f32; _]) -> Option<Self>)]
     pub(in crate::win) fn of(words: &[u32; 26], view: &Matrix) -> Option<Self> {
-        let [kind, values @ ..] = words;
-        let [dr, dg, db, da, sr, sg, sb, sa, ar, ag, ab, aa, x, y, z, wx, wy, wz, range, falloff, still, linear, square, inner, outer] = values.map(f32::from_bits);
+        let [kind, dr, dg, db, da, sr, sg, sb, sa, ar, ag, ab, aa, x, y, z, wx, wy, wz, range, falloff, still, linear, square, inner, outer] = words.map(f32::from_bits);
         let near = [range, still, linear, square];
         let half = |angle: f32| libm::cosf(angle / 2.0);
-        let reach = match kind {
+        let reach = match kind.to_bits() {
             1 => Reach::Point(near),
             2 => Reach::Spot(near, [half(inner), half(outer), falloff]),
             3 => Reach::Along,

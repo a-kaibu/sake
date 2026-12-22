@@ -477,8 +477,8 @@ apis = [
     "d3d8!IDirect3DDevice8::GetInfo", "d3d8!IDirect3DDevice8::GetPaletteEntries", "d3d8!IDirect3DDevice8::GetPixelShaderFunction",
     "d3d8!IDirect3DDevice8::GetRenderTarget", "d3d8!IDirect3DDevice8::GetVertexShaderDeclaration", "d3d8!IDirect3DDevice8::GetVertexShaderFunction",
     "d3d8!IDirect3DDevice8::Present", "d3d8!IDirect3DDevice8::QueryInterface", "d3d8!IDirect3DDevice8::ResourceManagerDiscardBytes",
-    "d3d8!IDirect3DDevice8::SetClipStatus", "d3d8!IDirect3DDevice8::SetCursorProperties", "d3d8!IDirect3DDevice8::SetGammaRamp",
-    "d3d8!IDirect3DDevice8::SetPaletteEntries", "d3d8!IDirect3DDevice8::SetRenderTarget", "d3d8!IDirect3DDevice8::ShowCursor",
+    "d3d8!IDirect3DDevice8::SetClipStatus", "d3d8!IDirect3DDevice8::SetGammaRamp",
+    "d3d8!IDirect3DDevice8::SetPaletteEntries", "d3d8!IDirect3DDevice8::SetRenderTarget", "d3d8!IDirect3DDevice8::SetCursorPosition", "d3d8!IDirect3DDevice8::SetCursorProperties", "d3d8!IDirect3DDevice8::GetFrontBuffer", "d3d8!IDirect3DDevice8::ShowCursor",
     "d3d8!IDirect3DDevice8::TestCooperativeLevel", "d3d8!IDirect3DDevice8::ValidateDevice", "d3d8!IDirect3DIndexBuffer8::FreePrivateData",
     "d3d8!IDirect3DIndexBuffer8::GetDevice", "d3d8!IDirect3DIndexBuffer8::GetPriority", "d3d8!IDirect3DIndexBuffer8::GetPrivateData",
     "d3d8!IDirect3DIndexBuffer8::GetType", "d3d8!IDirect3DIndexBuffer8::Lock", "d3d8!IDirect3DIndexBuffer8::PreLoad",
@@ -1631,6 +1631,18 @@ apis = ["d3d8!IDirect3DDevice8::GetRasterStatus", "d3d9!IDirect3DDevice9::GetRas
 clauses = []
 kani = "d3d9_raster_wraps"
 domain = "毎秒 64 枚の走査線の位置。無い鎖と書き込みは guest/d3d9state.c の縦断試験"
+
+[[check]]
+apis = ["d3d8!IDirect3DDevice8::ProcessVertices"]
+clauses = []
+kani = "fixed3d_layouts"
+domain = "全ての頂点の形の、欄の数とバイト数。変換した値は guest/d3d8process.c の縦断試験"
+
+[[check]]
+apis = ["d3d8!IDirect3DDevice8::SetCursorProperties"]
+clauses = []
+kani = "d3d8_cursor_spots"
+domain = "絵の中の指す所と画素が、写した後も中にあること。絵と答えは guest/d3d8cursor.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!Direct3DCreate9"]
@@ -6238,6 +6250,12 @@ apis = ["user32!GetForegroundWindow", "user32!SetForegroundWindow"]
 clauses = []
 kani = "user_activation_changes"
 domain = "前面と活性の変え方の任意の三つの並びと任意のハンドル"
+
+[[check]]
+apis = ["user32!GetIconInfo"]
+clauses = []
+kani = "user_icon_rows"
+domain = "全ての幅の、白黒の面の行のバイト数。絵と答えは guest/d3d8cursor.c の縦断試験"
 
 [[check]]
 apis = ["user32!GetMenu"]

@@ -151,10 +151,11 @@ impl User {
             let Some(window) = self.windows.get_mut(hwnd) else { continue };
             let client = window.client;
             let Some(seen) = window.visible.then(|| super::monitors::clipped(whole, client)).flatten() else { continue };
-            let row = |across: i32, y: i32, x: i32| usize::try_from(i64::from(y).saturating_mul(i64::from(across)).saturating_add(i64::from(x)).saturating_mul(4)).unwrap_or(usize::MAX);
+            let row = |across: i32, y: i32, x: i32| crate::guest::host_len(y.unsigned_abs().saturating_mul(across.unsigned_abs()).saturating_add(x.unsigned_abs()).saturating_mul(4));
             let len = row(0, 0, seen.right.saturating_sub(seen.left));
             let across = client.right.saturating_sub(client.left);
-            window.canvas.lend(|pixels| {
+            let canvas = &mut window.canvas;
+            canvas.lend(|pixels| {
                 for y in seen.top..seen.bottom {
                     let from = row(across, y.saturating_sub(client.top), seen.left.saturating_sub(client.left));
                     let to = row(whole.right, y, seen.left);

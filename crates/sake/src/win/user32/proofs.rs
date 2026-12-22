@@ -583,3 +583,13 @@ fn user_next_atom() {
         None => assert!(next == 0xFFFF),
     }
 }
+
+/// どの幅でも、白黒の面の行は画素の全てを収め、次の 2 バイトは余らない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_icon_rows() {
+    let width: u32 = kani::any();
+    let (row, bits) = (super::iconinfo::plane_row(width), crate::guest::host_len(width));
+    assert!(row * 8 >= bits);
+    assert!(if width == 0 { row == 1 } else { row % 2 == 0 && (row - 2) * 8 < bits });
+}

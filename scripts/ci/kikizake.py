@@ -19,7 +19,7 @@ SUITES = {
     "lines": ("gdiline", r".+", 673),
     "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", 421),
     "stretch": ("", r"scale-[xy]", 2),
-    "d3d8draw": ("d3d9 d3d9draw d3d8draw", r".+", 2108),
+    "d3d8draw": ("d3d9 d3d9draw d3d8draw", r".+", 2257),
 }
 
 

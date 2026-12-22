@@ -326,7 +326,6 @@ static void coordinates(void) {
             stage(k, 11, kinds[3 * k + 1]);
             stage(k, 24, kinds[3 * k + 2]);
         }
-        d3d_words("stages", 0, kinds, 12);
         turn("coordinates", from, into, half, 0);
     }
     for (k = 0; k < 4; k++) {
@@ -348,6 +347,7 @@ static void streams(void) {
         DWORD from = 0x52 | sets << 8;
         DWORD into = 0xFFFF0044u | 4 << 8;
         DWORD kinds[12];
+        DWORD got[2];
         DWORD hr;
         void *source;
         void *wanted;
@@ -378,9 +378,10 @@ static void streams(void) {
         call1(DEVICE8_SET_VERTEX_SHADER, from);
         call3(DEVICE8_SET_STREAM_SOURCE, 0, (DWORD)source, 4 * width(from));
         hr = SLOT(CALL5, dev, DEVICE8_PROCESS_VERTICES)(dev, first[0], first[1], first[2], (DWORD)wanted, 0);
-        d3d_words("stream", from, kinds, 12);
         bits_of = open_buffer(wanted);
-        d3d_words("words", hr, bits_of, 28);
+        got[0] = from;
+        got[1] = digest(FNV_BASIS, bits_of, 28);
+        d3d_words("stream", hr, got, 2);
         SLOT(CALL0, wanted, VERTEXBUFFER8_UNLOCK)(wanted);
         call3(DEVICE8_SET_STREAM_SOURCE, 0, 0, 0);
         SLOT(CALL0, source, VERTEXBUFFER8_RELEASE)(source);

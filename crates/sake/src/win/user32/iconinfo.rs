@@ -20,6 +20,17 @@ use crate::win::gdi32::surface::Rgb;
 /// カーソルの中身の関数。
 pub static APIS: [Api; 1] = [api!(User32, "GetIconInfo", get_icon_info)];
 
+/// 白黒の面の、幅 `width` の行のバイト数。
+///
+/// # 契約
+/// - 後: 画素の入る一番小さい、2 バイトの倍数 (幅 0 なら 1) @kani(user_icon_rows)
+///
+/// 篩型で絞らない: 幅はどの値でも
+#[flux_rs::spec(fn(u32) -> usize)]
+pub(super) fn plane_row(width: u32) -> usize {
+    host_len(width).div_ceil(16).saturating_mul(2).max(1)
+}
+
 /// 白黒の面 `plane` (行は 2 バイトの境へ揃える) の、幅 `width` の画素。
 ///
 /// # 契約
@@ -28,11 +39,13 @@ pub static APIS: [Api; 1] = [api!(User32, "GetIconInfo", get_icon_info)];
 /// 篩型で絞らない: 面と幅はどの値でも (在る行だけを並べる)
 #[flux_rs::spec(fn(&[u8], u32) -> Vec<Rgb>)]
 fn shades(plane: &[u8], width: u32) -> Vec<Rgb> {
-    let row = host_len(width).div_ceil(16).saturating_mul(2).max(1);
     let mut colors = Vec::new();
-    for line in plane.chunks_exact(row) {
-        let bits = line.iter().flat_map(|byte| (0..8u32).rev().map(move |bit| byte >> bit & 1 == 1));
-        colors.extend(bits.take(host_len(width)).map(|is_white| if is_white { u8::MAX } else { 0 }).map(|level| Rgb { red: level, green: level, blue: level }));
+    for line in plane.chunks_exact(plane_row(width)) {
+        for x in 0..width {
+            let is_white = line.get(host_len(x / 8)).is_some_and(|byte| byte << (x % 8) & 0x80 != 0);
+            let level = if is_white { u8::MAX } else { 0 };
+            colors.push(Rgb { red: level, green: level, blue: level });
+        }
     }
     colors
 }

@@ -75,6 +75,8 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: XYZB1 から XYZB3 の数 @kani(fixed3d_layouts)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない (覚えた数を返すだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn weights(self) -> u32 {
         self.weights

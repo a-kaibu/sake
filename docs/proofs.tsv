@@ -190,6 +190,7 @@ d3d8_behaviors	1	任意の 32 ビットの旗
 d3d8_block_kinds	1	表を引かない九つの状態と、任意の 32 ビットの番号と塊の種類
 d3d8_buffer_usages	1	任意の使い道と置き場所
 d3d8_clear_channels	1	任意の 8 ビットの段と 1 から 6 の桁数
+d3d8_cursor_spots	1	一辺が 1 から 8192 の 2 の冪の絵の全ての番号
 d3d8_descriptions	1	A8R8G8B8 の任意の大きさ・使い道・置き場所・標本の数
 d3d8_dirty_levels	1	16 ビットまでの任意の大きさと矩形の左右、段は 0 から 15。A8R8G8B8
 d3d8_display_modes	32	任意の 32 ビットの番号
@@ -455,10 +456,11 @@ fixed3d_layouts	10	任意の 32 ビットの頂点の形
 fixed3d_pairs	1	全ての画素の番号と、描く先の始まりの組
 fixed3d_pieces	74	五つの番号の並びと、全ての形
 fixed3d_products	1	任意の 8 ビットの値と割合
+fixed3d_seats	1	段の間の全ての位置 (NaN と無限大も)、一番小さい段は 15 まで、一番大きい段は 255 まで
 fixed3d_shapes	4	任意の番号と 16 ビットまでの数
 fixed3d_strays	4	二つの段の座標の作り方の全て。組の番号は 0 から 7、頂点の組は 0 から 8 個
 fixed3d_turns	26	16 ビットの整数の三つの値の全て
-fixed3d_values	35	16 ビットの整数の値と任意の段の番号
+fixed3d_values	36	16 ビットの整数の値と任意の段の番号
 fixed3d_volumes	5	対角の行列の、8 ビットの整数の二つの成分の全て。一般の行列は guest/d3d8rules.c の縦断試験
 fixed_areas_partition	1	利用者の範囲の全ての番地
 float_comparisons_agree_with_ieee	4	全ての倍精度の値の組 (NaN も)
@@ -1025,6 +1027,7 @@ user_hide_case	2	任意の (子の無いトップレベルか・見えるか・�
 user_hit_results	1	全 u32 の WM_NCHITTEST の答え
 user_icon_answers	1	任意の 32 ビットの二つのアイコンと種類
 user_icon_replaced	1	任意の 32 ビットの二つのアイコン・種類・新しいアイコンと、見えるか
+user_icon_rows	1	全ての幅
 user_iconic_style	1	全ての 32 ビットの様式
 user_ime_switch	1	引数の形 (NULL・無い・自分・他のスレッド) とフォーカスの全ての組、ハンドル u32 全域、ウィンドウの有無
 user_ime_window	1	既定の IME のウィンドウへ送る全ての番号と引数

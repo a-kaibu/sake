@@ -10,8 +10,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
-use crate::win::d3d::beam::beam;
-use crate::win::state;
+use crate::win::d3d::beam::raster_status;
 
 /// E_FAIL。
 const FAIL: u32 = 0x8000_4005;
@@ -200,7 +199,7 @@ pub(super) fn draw_tri_patch(ctx: &mut Ctx<'_, '_, D3d8>, (this, _handle, _segme
 ///
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: `out` に今の時刻の [`beam`] を書いて D3D_OK @test(sake::guests d3d8draw::the_default_host_matches_windows)
+/// - 後: `out` に今の時刻の [`raster_status`] を書いて D3D_OK @test(sake::guests d3d8draw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -209,8 +208,7 @@ pub(super) fn draw_tri_patch(ctx: &mut Ctx<'_, '_, D3d8>, (this, _handle, _segme
 pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetRasterStatus";
     ctx.dll().device(API, this)?;
-    let [_, _, rate, _] = DISPLAY_MODE;
-    let (blank, line) = beam(ctx.now().nanos(), rate).ok_or(state("画面の更新の速さ"))?;
-    put_words(ctx, API, out, &[u32::from(blank), line])?;
+    let words = raster_status(ctx.now().nanos(), DISPLAY_MODE)?;
+    put_words(ctx, API, out, &words)?;
     Ok(Reply::Return(D3D_OK))
 }

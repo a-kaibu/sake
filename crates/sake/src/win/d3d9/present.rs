@@ -8,7 +8,7 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
-use crate::win::d3d::beam::beam;
+use crate::win::d3d::beam::raster_status;
 use crate::win::error::WinError;
 use crate::win::state;
 
@@ -83,7 +83,7 @@ fn rotate(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<(), End> {
 ///
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
-/// - 後: `chain` が 0 なら `out` に今の時刻の [`beam`] で D3D_OK、他は何も書かず INVALIDCALL。最後のエラーは変わらない @test(sake::guests d3d9state::the_default_host_matches_windows)
+/// - 後: `chain` が 0 なら `out` に今の時刻の [`raster_status`] で D3D_OK、他は何も書かず INVALIDCALL。最後のエラーは変わらない @test(sake::guests d3d9state::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -95,8 +95,7 @@ pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out):
     if chain != 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let [_, _, rate, _] = DISPLAY_MODE;
-    let (blank, line) = beam(ctx.now().nanos(), rate).ok_or(state("画面の更新の速さ"))?;
-    put_words(ctx, API, out, &[u32::from(blank), line])?;
+    let words = raster_status(ctx.now().nanos(), DISPLAY_MODE)?;
+    put_words(ctx, API, out, &words)?;
     Ok(Reply::Return(D3D_OK))
 }

@@ -4,7 +4,7 @@
 //! 絵は一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える。
 
 use super::adapter::DISPLAY_MODE;
-use super::image::{POOL_DEFAULT, Spot, load, store};
+use super::image::{POOL_SYSTEMMEM, Shape, Spot, load, store};
 use super::needs::{current_cursor, destroy_cursor, insert_cursor, point_at, screen, select_cursor};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use crate::end::End;
@@ -18,6 +18,21 @@ const SIDE: u32 = 32;
 /// D3DFMT_A8R8G8B8。
 const A8R8G8B8: u32 = 21;
 
+/// 一辺 `from` の絵の `at` 番の画素の、一辺 `to` の絵での番号。
+///
+/// # 契約
+/// - 拒む: 積が 32 ビットに収まらないか、`to` が 0 なら `None`
+/// - 後: 小さい方へ丸めた番号。`at` が絵の中なら答えも中 @test(sake::guests d3d8cursor::the_default_host_matches_windows) @kani(d3d8_cursor_spots)
+///
+/// 篩型で絞らない: 番号と大きさはどの値でも (溢れれば拒む)
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
+pub(super) const fn scaled(at: u32, to: u32, from: u32) -> Option<u32> {
+    match at.checked_mul(to) {
+        Some(product) => product.checked_div(from),
+        None => None,
+    }
+}
+
 /// 幅 `width`、高さ `height` の絵の画素の並び `texels` (0xAARRGGBB) から作る、`hot` を指す印。
 ///
 /// # 契約
@@ -30,7 +45,6 @@ fn picture(texels: &[u32], (width, height): (u32, u32), (x, y): (u32, u32)) -> O
     if !width.is_power_of_two() || !height.is_power_of_two() || x >= width || y >= height {
         return None;
     }
-    let scaled = |at: u32, from: u32, to: u32| at.checked_mul(from)?.checked_div(to);
     let (mut colors, mut and) = (Vec::new(), Vec::new());
     for row in 0..SIDE {
         let mut line = 0u32;
@@ -47,6 +61,19 @@ fn picture(texels: &[u32], (width, height): (u32, u32), (x, y): (u32, u32)) -> O
     Some(Cursor { hot, size: (SIDE, SIDE), and, xor: Xor::Solid(colors) })
 }
 
+/// 装置 `this` に渡した面 `surface` の形。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でないか、面でなければ `End`、NULL なら `None`
+/// - 後: 面の形 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<D3d8>, &str, u32, u32) -> Result<Option<Shape>, End>)]
+fn named(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, this: u32, surface: u32) -> Result<Option<Shape>, End> {
+    ctx.dll().device(api, this)?;
+    if surface == 0 { Ok(None) } else { Ok(Some(ctx.dll().image(api, surface)?.shape)) }
+}
+
 /// IDirect3DDevice8::SetCursorProperties。
 ///
 /// # 契約
@@ -59,11 +86,7 @@ fn picture(texels: &[u32], (width, height): (u32, u32), (x, y): (u32, u32)) -> O
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, surface): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetCursorProperties";
-    ctx.dll().device(API, this)?;
-    if surface == 0 {
-        return Ok(Reply::Return(INVALIDCALL));
-    }
-    let shape = ctx.dll().image(API, surface)?.shape;
+    let Some(shape) = named(ctx, API, this, surface)? else { return Ok(Reply::Return(INVALIDCALL)) };
     let made = if shape.format == A8R8G8B8 {
         let texels: Vec<u32> = load(ctx, API, Spot::Object(surface))?.as_chunks::<4>().0.iter().map(|texel| u32::from_le_bytes(*texel)).collect();
         picture(&texels, (shape.width, shape.height), (x, y))
@@ -125,7 +148,7 @@ pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, show): (u32, u32))
 ///
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、面でない、書けない画素なら `End`
-/// - 後: `surface` の左上に、画面の全体をアルファ 0xFF で写して D3D_OK (外の画素は変わらない)。面が NULL か、D3DPOOL_DEFAULT か、A8R8G8B8 でないか、画面より小さければ INVALIDCALL @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 後: `surface` の左上に、画面の全体をアルファ 0xFF で写して D3D_OK (外の画素は変わらない)。面が NULL か、D3DPOOL_DEFAULT か D3DPOOL_MANAGED か、A8R8G8B8 でないか、画面より小さければ INVALIDCALL @test(sake::guests d3d8cursor::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を書く途中で止まる
 ///
@@ -133,13 +156,9 @@ pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, show): (u32, u32))
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetFrontBuffer";
-    ctx.dll().device(API, this)?;
-    if surface == 0 {
-        return Ok(Reply::Return(INVALIDCALL));
-    }
-    let shape = ctx.dll().image(API, surface)?.shape;
+    let Some(shape) = named(ctx, API, this, surface)? else { return Ok(Reply::Return(INVALIDCALL)) };
     let [width, height, ..] = DISPLAY_MODE;
-    if shape.pool == POOL_DEFAULT || shape.format != A8R8G8B8 || shape.width < width || shape.height < height {
+    if shape.pool < POOL_SYSTEMMEM || shape.format != A8R8G8B8 || shape.width < width || shape.height < height {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let shown = screen(ctx, (width, height));

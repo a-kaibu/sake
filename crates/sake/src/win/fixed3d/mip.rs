@@ -21,7 +21,9 @@ pub(in crate::win) struct Mips {
     /// 位置に足す値 (D3DTSS_MIPMAPLODBIAS)。
     pub(in crate::win) bias: f32,
     /// 読む一番大きい段の番号 (D3DTSS_MAXMIPLEVEL)。
-    pub(in crate::win) least: u8,
+    pub(in crate::win) least: f32,
+    /// 一番小さい段の番号。
+    pub(in crate::win) last: u8,
 }
 
 /// 読む段。
@@ -49,16 +51,16 @@ fn logarithm(value: f32) -> (f32, f32) {
 }
 
 impl Mips {
-    /// 足跡の長さが `value` の `share` 乗 (一番大きい段のテクセルの単位) の画素の読む段。`last` は一番小さい段の番号。
+    /// 足跡の長さが `value` の `share` 乗 (一番大きい段のテクセルの単位) の画素の読む段。
     ///
     /// # 契約
-    /// - 後: 冒頭の規則の段。番号は `last` 以下で、混ぜるなら次の段も `last` 以下 @test(sake::guests d3d8mip::the_default_host_matches_windows) @kani(fixed3d_seats)
+    /// - 後: 冒頭の規則の段。番号は一番小さい段まで。混ぜるなら次の段も @test(sake::guests d3d8mip::the_default_host_matches_windows) @kani(fixed3d_seats)
     ///
     /// 篩型で絞らない: 長さはどの値でも (段の端で止まる)
-    #[flux_rs::spec(fn(Self, (f32, f32), usize) -> Seat)]
-    pub(super) fn seat(self, (value, share): (f32, f32), last: usize) -> Seat {
+    #[flux_rs::spec(fn(Self, (f32, f32)) -> Seat)]
+    pub(super) fn seat(self, (value, share): (f32, f32)) -> Seat {
         let (power, rest) = logarithm(value);
-        self.settled((power * share + self.bias) + rest * share, last)
+        self.settled((power * share + self.bias) + rest * share)
     }
 
     /// 段の間の位置 `place` の画素の読む段。
@@ -67,10 +69,9 @@ impl Mips {
     /// - 後: 端で止めた位置の段 @kani(fixed3d_seats)
     ///
     /// 篩型で絞らない: 位置はどの値でも (段の端で止まる)
-    #[flux_rs::spec(fn(Self, f32, usize) -> Seat)]
-    pub(super) fn settled(self, place: f32, last: usize) -> Seat {
-        let deepest = u8::try_from(last).unwrap_or(u8::MAX);
-        let place = place.max(f32::from(self.least)).min(f32::from(deepest));
+    #[flux_rs::spec(fn(Self, f32) -> Seat)]
+    pub(super) fn settled(self, place: f32) -> Seat {
+        let place = place.max(self.least).min(f32::from(self.last));
         // 半分は小さい方へ丸める。
         let steps = floor_i32(0.5 - f64::from(place) * f64::from(PARTS)).unsigned_abs();
         let (whole, part) = (steps / PARTS, steps % PARTS);
