@@ -78,18 +78,22 @@ mod query_scan;
 mod nls_table;
 mod meter;
 mod codepage;
+mod guest_reselect;
 mod guest_text;
 mod guest_casts;
 mod guest_window_values;
 mod option_size;
 mod names;
 mod gdi_rows;
+mod gdi_selected;
 mod gdiplus;
 mod geom_types;
 mod oracle_tests;
 mod one_blob;
+mod one_parse;
 mod path_grid;
 mod ported;
+mod root_messages;
 mod rounding;
 mod absent_dll;
 mod block_limit;
@@ -345,13 +349,11 @@ impl Report {
     }
 
     fn tree(&mut self, text: &str) -> syn::Result<&Tree> {
-        match self.trees.by_text.entry(text.to_owned()) {
-            std::collections::btree_map::Entry::Occupied(known) => Ok(known.into_mut()),
-            std::collections::btree_map::Entry::Vacant(place) => {
-                let file = std::rc::Rc::new(syn::parse_file(text)?);
-                Ok(place.insert(Tree { file, facts: std::cell::OnceCell::new() }))
-            }
+        if !self.trees.by_text.contains_key(text) {
+            let file = std::rc::Rc::new(syn::parse_file(text)?);
+            self.trees.by_text.insert(text.to_owned(), Tree { file, facts: std::cell::OnceCell::new() });
         }
+        self.trees.by_text.get(text).ok_or_else(|| syn::Error::new(proc_macro2::Span::call_site(), "読んだ構文木が無い"))
     }
 
     /// 一つのファイル (と、crate の印 `marked`) だけで決まる違反を `check` に書かせる。中身の同じファイルは調べ直さない。`check` は関数の

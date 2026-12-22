@@ -74,7 +74,7 @@ process_globals = []
 
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
-dependencies = ["flux-rs"]
+dependencies = ["flux-rs", "sake-guestmem"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -156,7 +156,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-isa", "sake-meter", "sake-mpeg1", "sake-win16", "sake-win64", "sha1", "sha2"]
+dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-isa", "sake-meter", "sake-mpeg1", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -218,9 +218,9 @@ executable = true
 
 [component.sake-linux]
 about = "Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-process"]
+dependencies = ["flux-rs", "kome", "sake", "sake-arm64", "sake-cpu", "sake-files", "sake-guestmem", "sake-isa", "sake-process"]
 unsafe = false
-host_io = ["tests/native.rs"]
+host_io = ["tests/native/files.rs", "tests/native/main.rs"]
 io_paths = []
 real_time = []
 thread_locals = []

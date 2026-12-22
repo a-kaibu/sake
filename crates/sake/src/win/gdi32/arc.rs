@@ -339,7 +339,7 @@ fn ef_half_diff(a: i32, b: i32) -> f32 {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i64) -> i32)]
-const fn wrap_i32(value: i64) -> i32 {
+pub(super) const fn wrap_i32(value: i64) -> i32 {
     let [b0, b1, b2, b3, ..] = value.to_le_bytes();
     i32::from_le_bytes([b0, b1, b2, b3])
 }
@@ -379,6 +379,33 @@ fn round_fixed(value: f32) -> i64 {
     if value < 0.0 { rounded.saturating_neg() } else { rounded }
 }
 
+/// 楕円と丸い角の矩形の形を作る箱の、矩形からの取り方 (guest/roundrgn.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Extent {
+    /// 枠を引く図形: 左上の画素から右下の画素まで。
+    Framed,
+    /// 領域と、枠を引かない図形: 左上は一画素の 4 分の 1 外側、右下は [`Extent::Framed`] より一画素の 4 分の 3 内側。
+    Filled,
+}
+
+impl Extent {
+    /// 一つの軸の `[lo, hi)` の画素の、28.4 固定小数点の両端 (32 ビットで折り返す)。
+    ///
+    /// # 契約
+    /// - 後: `Framed` は `16 lo` と `16 hi - 16`、`Filled` は `16 lo - 4` と `16 hi - 28` @kani(gdi_extent_ends) @test(sake::guests roundrgn::the_default_host_matches_windows)
+    /// - 変える: なし
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (証明 gdi_extent_ends が全ての値を確かめる)
+    #[flux_rs::spec(fn(Self, i32, i32) -> (i32, i32))]
+    pub(super) const fn ends(self, lo: i32, hi: i32) -> (i32, i32) {
+        let (lo, hi) = (lo.wrapping_mul(16), hi.wrapping_mul(16));
+        match self {
+            Extent::Framed => (lo, hi.wrapping_sub(16)),
+            Extent::Filled => (lo.wrapping_sub(4), hi.wrapping_sub(28)),
+        }
+    }
+}
+
 /// 軸に沿った楕円の箱。点は 28.4 固定小数点で、W は右半分、H は上半分のベクトル。
 struct ArcBox {
     a: (i64, i64),
@@ -395,15 +422,14 @@ impl ArcBox {
     ///
     /// # 契約
     /// - 前: `(l,t,r,b)` は装置の座標
-    /// - 後: 28.4 の角と半分のベクトルと中心
+    /// - 後: `extent` の取り方の 28.4 の角と半分のベクトルと中心
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(i64, i64, i64, i64) -> Self)]
-    fn new(l: i64, t: i64, r: i64, b: i64) -> Self {
-        let rr = r.saturating_sub(1).saturating_mul(16);
-        let bb = b.saturating_sub(1).saturating_mul(16);
-        let ll = l.saturating_mul(16);
-        let tt = t.saturating_mul(16);
+    #[flux_rs::spec(fn(Extent, i64, i64, i64, i64) -> Self)]
+    fn new(extent: Extent, l: i64, t: i64, r: i64, b: i64) -> Self {
+        let (ll, rr) = extent.ends(wrap_i32(l), wrap_i32(r));
+        let (tt, bb) = extent.ends(wrap_i32(t), wrap_i32(b));
+        let (ll, rr, tt, bb) = (i64::from(ll), i64::from(rr), i64::from(tt), i64::from(bb));
         let a = (rr, tt);
         let bp = (ll, tt);
         let c = (ll, bb);
@@ -565,16 +591,16 @@ fn append_flat_bezier(api: &'static str, chain: &mut Vec<(i64, i64)>, controls: 
 /// RoundRect の輪郭を 28.4 固定小数点で平坦化する。角は win32k の直径から半径への単精度の換算と最も近い固定小数点への丸めを使う。
 ///
 /// # 契約
-/// - 前: 座標は装置の画素。`corner` は API の楕円の直径
+/// - 前: `area` は装置の画素の左・上・右・下。`corner` は API の楕円の直径
 /// - 拒む: 32 ビットの平坦化器の届かない大きさなら `End`
 /// - 後: 右辺の上の角の終わりから反時計回りに回る開いた折れ線 (閉路の重ねた最後の点は含まない)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, i64, i64, i64, i64, (i32, i32)) -> Result<Vec<(i64, i64)>, End>)]
-pub(super) fn roundrect_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, corner: (i32, i32)) -> Result<Vec<(i64, i64)>, End> {
-    let arcbox = ArcBox::new(l, t, r, b);
+#[flux_rs::spec(fn(&str, Extent, [i64; 4], (i32, i32)) -> Result<Vec<(i64, i64)>, End>)]
+pub(super) fn roundrect_geometry(api: &'static str, extent: Extent, [l, t, r, b]: [i64; 4], corner: (i32, i32)) -> Result<Vec<(i64, i64)>, End> {
+    let arcbox = ArcBox::new(extent, l, t, r, b);
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
     let half_w = ef_half_diff(ir, il);
     let half_h = ef_half_diff(ib, it);
@@ -634,7 +660,7 @@ pub(super) struct ArcGeometry {
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&str, i64, i64, i64, i64, (i64, i64), (i64, i64)) -> Result<ArcGeometry, End>)]
 pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, start: (i64, i64), end: (i64, i64)) -> Result<ArcGeometry, End> {
-    let arcbox = ArcBox::new(l, t, r, b);
+    let arcbox = ArcBox::new(Extent::Framed, l, t, r, b);
     let (a0, q0) = radial_angle(l, t, r, b, start);
     let (a1, q1) = radial_angle(l, t, r, b, end);
     let precise = a0 != a1 && (a1 - a0).abs() < FP_3_0;
@@ -661,3 +687,6 @@ pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, st
     let flattened = flatten_polybezier(api, &controls)?;
     Ok(ArcGeometry { controls, flattened, center: arcbox.center })
 }
+
+#[cfg(kani)]
+mod proofs;
