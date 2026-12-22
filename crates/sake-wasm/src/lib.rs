@@ -11,6 +11,7 @@
 //! | [`helpers`] | 演算の import のホスト側 (sake-cpu の alu を呼ぶ) |
 //! | [`translate`] | ブロックの切り出し |
 //! | [`tier`] | 最適化の段: Guest SSA のブロックから、演算をその場で計算し途中の状態を出口でだけ作る Wasm |
+//! | [`wide`] | 64 ビットの CPU のブロック (Guest SSA) から作る Wasm |
 //! | [`compiler`] | 実行器なしで x86 の命令バイトから最適化したブロックを作る入口 |
 //! | [`dispatch`] | 統括: 翻訳・実行・参照実行器への受け渡し。よく走るブロックを最適化の段へ上げる。参照実行器の `run` と同じ契約 |
 //!
@@ -33,6 +34,7 @@ extern crate flux_core;
 pub mod abi;
 pub mod adapter;
 pub mod batch;
+mod cache;
 pub mod chain;
 pub mod body;
 pub mod compiler;
@@ -43,9 +45,13 @@ mod fast;
 pub mod float;
 mod flags;
 mod ops;
+mod plan;
 pub mod head;
 pub mod helpers;
+pub mod links;
+pub mod shelf;
 pub mod tier;
 pub mod translate;
+pub mod wide;
 
 pub use self::emit::{TargetProfile, Tiering};
