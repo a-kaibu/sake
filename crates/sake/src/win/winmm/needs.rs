@@ -10,10 +10,14 @@ use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::user32::{Hwnd, Message, TickCount};
 use crate::host::HostPath;
+use crate::run::CodePage;
 use crate::win::api::unsupported;
 use crate::win::cases::WinmmCase;
 use crate::win::kernel32::file::{Started, Unstarted};
-use crate::win::kernel32::folders::{Chars, Named};
+use crate::win::error::WinError;
+use crate::win::kernel32::codepage::{ansi, western_fit, wide};
+use crate::win::kernel32::folders::{Chars, Named, read_name_units};
+use crate::win::kernel32::{heap, lookup};
 use crate::win::user32::screen;
 use crate::win::{GateTarget, Reply};
 
@@ -186,4 +190,133 @@ pub(super) fn close_screen(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, shown: Hw
     let at = ctx.at();
     let (win, env) = ctx.whole();
     screen::close(&mut Ctx::new(win, env, at), target, shown)
+}
+
+/// mmio の手続きと kernel32 の関数の、ゲストから呼べる入口。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Entry {
+    /// winmm の中の mmio の手続き (mmioInstallIOProc が答える番地)。
+    Procedure(&'static str),
+    /// kernel32 の関数。
+    Kernel(&'static str),
+}
+
+/// 入口 `entry` の番地。
+///
+/// # 契約
+/// - 拒む: 入口が尽きたら `Unsupported`、kernel32 に無い名前なら `End`
+/// - 後: 同じ入口なら同じ番地 @test(sake::guests mmioproc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, Entry) -> Result<u32, End>)]
+pub(super) fn entry(ctx: &mut Ctx<'_, '_, Winmm>, entry: Entry) -> Result<u32, End> {
+    let target = match entry {
+        Entry::Procedure(name) => GateTarget::Missing { module: "winmm.dll".to_owned(), symbol: name.to_owned() },
+        Entry::Kernel(name) => GateTarget::Api(crate::win::api::find(crate::win::api::Dll::Kernel32, name).ok_or(crate::win::state("kernel32 の関数が無い"))?),
+    };
+    ctx.whole().0.gate_address(target).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))
+}
+
+/// プロセスのヒープから `size` バイトのブロックを取る。
+///
+/// # 契約
+/// - 拒む: 取れなければ `None` (ヒープは前のまま)
+/// - 後: 頼まれた大きさのブロックの先頭 @test(sake::guests mmiowrite::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
+///
+/// 篩型で絞らない: 大きさはどの値でも (取れなければ `None`)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Option<u32>, End>)]
+pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Winmm>, size: u32) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
+}
+
+/// プロセスのヒープの使っているブロック `start` を `size` バイトへ伸縮する。
+///
+/// # 契約
+/// - 前: `start` はプロセスのヒープの使っているブロックの先頭 @caller
+/// - 拒む: 確保できなければ `None` (前のブロックは残る)
+/// - 後: 伸縮したブロックの先頭 (動けば前の中身を写す) @test(sake::guests mmioname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
+///
+/// 篩型で絞らない: 番地と大きさはどの値でも (取れなければ `None`)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Option<u32>, End>)]
+pub(super) fn heap_resize(ctx: &mut Ctx<'_, '_, Winmm>, start: u32, size: u32) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::resize_bytes(&mut Ctx::new(win, env, at), start, size, false, true)
+}
+
+/// プロセスのヒープの使っているブロック `start` を解放する。
+///
+/// # 契約
+/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
+/// - 後: ブロックを解放して `true` @test(sake::guests mmiowrite::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> bool)]
+pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Winmm>, start: u32) -> bool {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::free_bytes(&mut Ctx::new(win, env, at), start)
+}
+
+/// 関数 `api` のために、名前 `name` のファイルを kernel32 に探させる。
+///
+/// # 契約
+/// - 拒む: kernel32 の [`lookup::find`] の拒むもの
+/// - 後: 完全な名前か、無い訳 @test(sake::guests mmioname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 探す途中で止まる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (kernel32 へ渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, &[u8]) -> Result<Result<Vec<u8>, WinError>, End>)]
+pub(super) fn find_file(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: &[u8]) -> Result<Result<Vec<u8>, WinError>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    lookup::find(&mut Ctx::new(win, env, at), api, name)
+}
+
+/// 関数 `api` の UTF-16 の名前の引数 `name` を、既定の ANSI のコードページのバイトにして読む。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_name_units` の拒むもの。1252 の制御文字とサロゲート (Windows で測っていない) は `UnmeasuredAnsiName`
+/// - 後: 似た文字への置き換えもするバイト (無い文字は `?`)。読めない名前は access violation の答え @test(sake::guests mmiowide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
+pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    let units = match read_name_units(&mut Ctx::new(win, env, at), api, name)? {
+        Ok(units) => units,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let code_page = ctx.core().code_page;
+    let bytes = match code_page {
+        CodePage::Western => units.units().iter().map(|unit| western_fit(*unit)).collect(),
+        CodePage::Japanese => ansi(units.units(), code_page),
+    };
+    bytes.map(Ok).ok_or(unsupported(api, WinmmCase::UnmeasuredAnsiName))
+}
+
+/// 既定の ANSI のコードページのバイト `bytes` を UTF-16 の終わりの 0 まで書けるバイトにする。
+///
+/// # 契約
+/// - 拒む: 932 で変換できない列なら `None`
+/// - 後: 小さい端の単位と終わりの 0 @test(sake::guests mmiowide::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&Ctx<Winmm>, &[u8]) -> Option<Vec<u8>>)]
+pub(super) fn wide_text(ctx: &Ctx<'_, '_, Winmm>, bytes: &[u8]) -> Option<Vec<u8>> {
+    let units = wide(bytes, ctx.view().core.code_page)?;
+    Some(units.iter().chain([&0]).flat_map(|unit| unit.to_le_bytes()).collect())
 }
