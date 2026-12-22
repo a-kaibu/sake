@@ -101,6 +101,7 @@ static const char *const HOSTS[] = {
     "http://:1", "ftp://u@h@i:1", "news://h/a?b", "news:a?b", "http:\\/h", "http:/\\h", "HTTP://H:1/A?B#C", "http://h#a?b", "http://h/#a?b#c", "x?y", "?", "#?a",
     "#", "#a?b", "a#?b", "ab#?b", "a#b?c", "http://h#?a", "http://h/#?a", "http:#?a", "http:#a?b", "x#a?b#c?d", "x?b?c#d#e", "x?a#b?c", "##?a", "a##?b", "#a#b?c", "#a?b#c",
     " #?a", "/#?a", "://#?a", "ftp:#?a", "file:#?a", "file://h/#?a#b", "res://h/#?a#b", "?#a", "?#?a", "x?#?a", "??#",
+    "res:#?a", "zz:#?a", "http://#?a", "http:/#?a", "file://#?a", "zz://#?a", "file:##?a", "zz:a#?b", "http:a#?b",
 };
 static const DWORD LENGTHS[] = {30, 31, 32, 33, 62, 63, 64, 65, 126, 127, 128, 129, 254, 255, 256, 257, 258, 259, 260, 261, 262, 2047, 2048, 2075, 2076, 2077,
                                 2078, 2079, 2080, 2081, 2082, 2083, 2084, 2085, 2100, 4095, 4096, 4097, 5000};
