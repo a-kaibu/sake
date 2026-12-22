@@ -1,0 +1,395 @@
+//! i386 の Linux のシステムコール: `int 0x80` の EAX の番号と、EBX・ECX・EDX・ESI・EDI・EBP の引数。答えは EAX に戻り、
+//! 失敗は errno の負の数になる。
+
+use sake::guest::host_len;
+use sake::host::{Clock, Console, Control, Stream};
+use sake_cpu::{Cpu, Reg};
+use sake_guestmem::region::Region;
+
+use crate::end::{End, Unsupported, state};
+use crate::errno::Errno;
+use crate::input::Input;
+use crate::mman::{Direction, Failure, ProcessMemory};
+use crate::stack::Identity;
+
+/// 割り込みの番号 (`int 0x80`)。
+pub const VECTOR: u8 = 0x80;
+/// 名乗るカーネルの版 (uname の release)。システムコールの表の大きさ [`LAST_CALL`] もこの版のもの。
+pub const RELEASE: &str = "6.8.0";
+/// [`RELEASE`] の i386 の最後のシステムコールの番号。これより大きい番号は ENOSYS。
+const LAST_CALL: u32 = 461;
+/// 一度に読み書きできる長さの上限 (MAX_RW_COUNT)。
+const TRANSFER_LIMIT: u32 = 0x7FFF_F000;
+/// readv・writev の並びの数の上限 (UIO_MAXIOV)。
+const VECTOR_LIMIT: u32 = 1024;
+/// パイプが一度に写す長さ。途中で触れられない番地に当たると、写し終えたこの長さの倍数だけが転送される。
+const PIPE_PIECE: usize = 4096;
+/// uname の欄の長さ (終わりの 0 を含む)。
+const UTS_FIELD: usize = 65;
+
+/// 実装しているシステムコール。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Call {
+    /// exit、exit_group (スレッドは一つ)。
+    Exit,
+    /// read。
+    Read,
+    /// readv。
+    ReadVector,
+    /// write。
+    Write,
+    /// writev。
+    WriteVector,
+    /// brk。
+    Break,
+    /// mmap2。
+    Map,
+    /// munmap。
+    Unmap,
+    /// mprotect。
+    Protect,
+    /// uname。
+    Name,
+    /// getpid、gettid (最初のスレッドの番号はプロセスの番号)。
+    Process,
+    /// getppid。
+    Parent,
+    /// getuid・geteuid (16 ビット)。
+    User16,
+    /// getgid・getegid (16 ビット)。
+    Group16,
+    /// getuid32・geteuid32。
+    User,
+    /// getgid32・getegid32。
+    Group,
+}
+
+impl Call {
+    /// 番号 `number` のシステムコール。
+    ///
+    /// # 契約
+    /// - 拒む: 実装していない番号なら `None`
+    /// - 後: i386 の番号 `number` のシステムコール @test(sort_orders_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
+    #[must_use]
+    #[flux_rs::spec(fn(u32) -> Option<Call>)]
+    pub const fn numbered(number: u32) -> Option<Call> {
+        Some(match number {
+            1 | 252 => Call::Exit,
+            3 => Call::Read,
+            4 => Call::Write,
+            20 | 224 => Call::Process,
+            24 | 49 => Call::User16,
+            45 => Call::Break,
+            47 | 50 => Call::Group16,
+            64 => Call::Parent,
+            91 => Call::Unmap,
+            122 => Call::Name,
+            125 => Call::Protect,
+            145 => Call::ReadVector,
+            146 => Call::WriteVector,
+            192 => Call::Map,
+            199 | 201 => Call::User,
+            200 | 202 => Call::Group,
+            _ => return None,
+        })
+    }
+}
+
+/// システムコールを処理した結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// 答えを書いて続ける。
+    Continue,
+    /// プロセスが終わる。値は終了コード。
+    Exit(u8),
+}
+
+/// 答えの EAX。
+///
+/// # 契約
+/// - 後: 成功なら値、失敗なら errno の負の数 @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
+///
+/// 篩型で絞らない: 答えはどの値でも (そのまま渡すだけ)
+#[flux_rs::spec(fn(Result<u32, Errno>) -> u32)]
+const fn answer(result: Result<u32, Errno>) -> u32 {
+    match result {
+        Ok(value) => value,
+        Err(error) => error.number().wrapping_neg(),
+    }
+}
+
+/// 16 ビットの識別。収まらない値は 65534 (overflowuid) になる。
+///
+/// # 契約
+/// - 後: 16 ビットに収まれば同じ値、収まらなければ 65534 @test(sake-linux calls::tests::wide_identities_overflow_in_the_old_calls)
+#[flux_rs::spec(fn(u32) -> u32{v: v <= 65535})]
+const fn narrow(id: u32) -> u32 {
+    if id <= 0xFFFF { id } else { 65534 }
+}
+
+/// 標準の入出力の記述子の向き。
+///
+/// # 契約
+/// - 拒む: 開いていない記述子なら `None`
+/// - 後: 0 は読む端、1 と 2 は書く端
+///
+/// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
+#[flux_rs::spec(fn(u32) -> Option<Direction>)]
+const fn direction(descriptor: u32) -> Option<Direction> {
+    match descriptor {
+        0 => Some(Direction::Read),
+        1 | 2 => Some(Direction::Write),
+        _ => None,
+    }
+}
+
+/// 書ける記述子の流れ。
+///
+/// # 契約
+/// - 拒む: 書けない記述子なら EBADF
+/// - 後: 1 は標準出力、2 は標準エラー
+///
+/// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
+#[flux_rs::spec(fn(u32) -> Result<Stream, Errno>)]
+const fn output(descriptor: u32) -> Result<Stream, Errno> {
+    match descriptor {
+        1 => Ok(Stream::Out),
+        2 => Ok(Stream::Err),
+        _ => Err(Errno::BadDescriptor),
+    }
+}
+
+/// 読み書きするゲストの範囲 (先頭と長さ)。
+type Piece = (u32, u32);
+
+/// システムコールが使うもの。
+pub struct Service<'a, R, H, I> {
+    /// ゲストのメモリ。
+    pub memory: &'a mut ProcessMemory<R>,
+    /// ホスト。
+    pub host: &'a mut H,
+    /// 標準入力。
+    pub input: &'a mut I,
+    /// 使う人。
+    pub identity: Identity,
+}
+
+impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
+    /// `cpu` の求めるシステムコールを処理し、答えを EAX に書く。
+    ///
+    /// # 契約
+    /// - 拒む: 実装していない番号と扱わない使い方は `Unsupported`、ホストか kome の失敗なら `End`
+    /// - 後: 終わるシステムコールなら終了コード、他は EAX に答えを書いて続ける @test(sort_orders_like_linux)
+    /// - 変える: cpu, self.host, self.input, self.memory
+    /// - 失敗: 変えうる cpu, self.host, self.input, self.memory — 処理の途中で止まる @test(unknown_calls_stop_with_their_number)
+    pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
+        let number = cpu.reg(Reg::Eax);
+        let [first, second, third, fourth, fifth] = [Reg::Ebx, Reg::Ecx, Reg::Edx, Reg::Esi, Reg::Edi].map(|reg| cpu.reg(reg));
+        let Some(call) = Call::numbered(number) else {
+            if number > LAST_CALL {
+                cpu.set_reg(Reg::Eax, answer(Err(Errno::NoCall)));
+                return Ok(Outcome::Continue);
+            }
+            return Err(End::Unsupported(Unsupported::Call(number)));
+        };
+        let result = match call {
+            Call::Exit => {
+                let [code, ..] = first.to_le_bytes();
+                return Ok(Outcome::Exit(code));
+            }
+            Call::Read => self.read(first, &[(second, third)]),
+            Call::ReadVector => self.pieces(direction(first).is_some(), second, third).and_then(|pieces| self.read(first, &pieces)),
+            Call::Write => self.write(first, &[(second, third)]),
+            Call::WriteVector => self.pieces(direction(first).is_some(), second, third).and_then(|pieces| self.write(first, &pieces)),
+            Call::Break => self.memory.set_break(first).map_err(Failure::End),
+            Call::Map => self.memory.map(first, second, third, fourth, direction(fifth)),
+            Call::Unmap => self.memory.unmap(first, second),
+            Call::Protect => self.memory.protect(first, second, third),
+            Call::Name => self.name(first),
+            Call::Process => Ok(self.identity.process),
+            Call::Parent => Ok(self.identity.parent),
+            Call::User16 => Ok(narrow(self.identity.user)),
+            Call::Group16 => Ok(narrow(self.identity.group)),
+            Call::User => Ok(self.identity.user),
+            Call::Group => Ok(self.identity.group),
+        };
+        let result = match result {
+            Ok(value) => Ok(value),
+            Err(Failure::Errno(error)) => Err(error),
+            Err(Failure::Unsupported(case)) => return Err(End::Unsupported(Unsupported::Use { call: number, case })),
+            Err(Failure::End(end)) => return Err(end),
+        };
+        cpu.set_reg(Reg::Eax, answer(result));
+        Ok(Outcome::Continue)
+    }
+
+    /// readv・writev の `count` 個の並びを `at` から読む。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていない記述子なら EBADF、個数が 1024 を超えるか長さが符号つきの 32 ビットに収まらなければ EINVAL、並びに触れられなければ EFAULT
+    /// - 後: 並びの順の範囲。長さの合計は一度に読み書きできる上限まで @test(sort_orders_like_linux)
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, bool, u32, u32) -> Result<Vec<Piece>, Failure>)]
+    fn pieces(&mut self, opened: bool, at: u32, count: u32) -> Result<Vec<Piece>, Failure> {
+        if !opened {
+            return Err(Errno::BadDescriptor.into());
+        }
+        if count > VECTOR_LIMIT {
+            return Err(Errno::Invalid.into());
+        }
+        let mut table = vec![0u8; host_len(count).saturating_mul(8)];
+        if self.memory.copy_in(at, &mut table)? < table.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        let mut words = table.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word));
+        let mut pieces = Vec::with_capacity(host_len(count));
+        let mut left = TRANSFER_LIMIT;
+        while let (Some(start), Some(len)) = (words.next(), words.next()) {
+            if i32::try_from(len).is_err() {
+                return Err(Errno::Invalid.into());
+            }
+            let len = len.min(left);
+            left = left.saturating_sub(len);
+            pieces.push((start, len));
+        }
+        Ok(pieces)
+    }
+
+    /// 記述子 `descriptor` から `pieces` へ読む。
+    ///
+    /// # 契約
+    /// - 拒む: 読めない記述子なら EBADF、一つ目の塊も写せなければ EFAULT、ホストが読めなければ `End::Host`
+    /// - 後: 届いている分を、範囲の長さの合計まで写した長さ。入力が終わっていれば 0 @test(reading_consumes_the_input_in_order) @test(sort_orders_like_linux)
+    /// - 変える: self.input, self.memory
+    /// - 失敗: 変えうる self.input, self.memory — 写す途中で止まる
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32, &[Piece]) -> Result<u32, Failure>)]
+    fn read(&mut self, descriptor: u32, pieces: &[Piece]) -> Result<u32, Failure> {
+        if !matches!(direction(descriptor), Some(Direction::Read)) {
+            return Err(Errno::BadDescriptor.into());
+        }
+        let wanted = pieces.iter().fold(0u32, |sum, (_, len)| sum.saturating_add(*len)).min(TRANSFER_LIMIT);
+        if wanted == 0 {
+            return Ok(0);
+        }
+        let arrived = self.input.arrived().map_err(|error| Failure::End(End::Host(error)))?;
+        let data = arrived.get(..host_len(wanted)).unwrap_or(arrived);
+        let mut done = 0usize;
+        for &(start, len) in pieces {
+            let rest = data.get(done..).unwrap_or(&[]);
+            let piece = rest.get(..host_len(len)).unwrap_or(rest);
+            let copied = self.memory.copy_out(start, piece)?;
+            done = done.saturating_add(copied);
+            if copied < piece.len() {
+                done = whole_pieces(done);
+                if done == 0 {
+                    return Err(Errno::BadAddress.into());
+                }
+                break;
+            }
+        }
+        self.input.consume(done);
+        u32::try_from(done).map_err(|_| state("上限を超えた転送").into())
+    }
+
+    /// `pieces` を記述子 `descriptor` へ書く。
+    ///
+    /// # 契約
+    /// - 拒む: 書けない記述子なら EBADF、一つ目の塊も読めなければ EFAULT、ホストが書けなければ `End::Host`
+    /// - 後: ホストへ書いた長さ @test(sort_orders_like_linux)
+    /// - 変える: self.host, self.memory
+    /// - 失敗: 変えうる self.host, self.memory — 書く途中で止まる
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32, &[Piece]) -> Result<u32, Failure>)]
+    fn write(&mut self, descriptor: u32, pieces: &[Piece]) -> Result<u32, Failure> {
+        let stream = output(descriptor)?;
+        let mut left = TRANSFER_LIMIT;
+        let mut data = Vec::new();
+        let mut whole = true;
+        'pieces: for &(start, len) in pieces {
+            let mut at = start;
+            let mut rest = len.min(left);
+            left = left.saturating_sub(rest);
+            while rest > 0 {
+                let mut piece = [0u8; PIPE_PIECE];
+                let len = host_len(rest).min(PIPE_PIECE);
+                let room = piece.get_mut(..len).unwrap_or(&mut []);
+                let copied = self.memory.copy_in(at, room)?;
+                data.extend(piece.iter().take(copied));
+                if copied < len {
+                    whole = false;
+                    break 'pieces;
+                }
+                let step = u32::try_from(len).map_err(|_| state("塊の長さ"))?;
+                at = at.wrapping_add(step);
+                rest = rest.saturating_sub(step);
+            }
+        }
+        if !whole {
+            data.truncate(whole_pieces(data.len()));
+            if data.is_empty() {
+                return Err(Errno::BadAddress.into());
+            }
+        }
+        if !data.is_empty() {
+            self.host.write(stream, &data).map_err(|error| Failure::End(End::Host(error)))?;
+        }
+        u32::try_from(data.len()).map_err(|_| state("上限を超えた転送").into())
+    }
+
+    /// uname(2)。`setarch i386` と同じく、機械の名前は i686。
+    ///
+    /// # 契約
+    /// - 拒む: 書けない番地なら EFAULT
+    /// - 後: `at` に、65 バイトずつの六つの名前 (OS・機械の名前・版・組み立ての版・CPU・領域) @test(sort_orders_like_linux)
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Failure>)]
+    fn name(&mut self, at: u32) -> Result<u32, Failure> {
+        let mut names = Vec::with_capacity(UTS_FIELD.saturating_mul(6));
+        for name in ["Linux", "sake", RELEASE, "#1 SMP", "i686", "(none)"] {
+            let end = names.len().saturating_add(UTS_FIELD);
+            names.extend_from_slice(name.as_bytes());
+            names.resize(end, 0);
+        }
+        if self.memory.copy_out(at, &names)? < names.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
+    }
+}
+
+/// 写し終えた `done` バイトのうち、パイプが転送したことにする長さ (塊の倍数)。
+///
+/// # 契約
+/// - 後: `done` 以下で最も大きい [`PIPE_PIECE`] の倍数
+#[flux_rs::spec(fn(usize[@n]) -> usize{v: v <= n})]
+const fn whole_pieces(done: usize) -> usize {
+    done.saturating_sub(done % PIPE_PIECE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn errors_come_back_as_negative_numbers() {
+        // 本物の Linux の番号 (asm-generic/errno-base.h・errno.h)。
+        let numbers = [(Errno::NotPermitted, 1), (Errno::BadDescriptor, 9), (Errno::NoMemory, 12), (Errno::Access, 13), (Errno::BadAddress, 14), (Errno::Exists, 17), (Errno::NoDevice, 19), (Errno::Invalid, 22), (Errno::NoCall, 38)];
+        for (error, number) in numbers {
+            assert_eq!(answer(Err(error)), 0u32.wrapping_sub(number));
+        }
+        assert_eq!(answer(Ok(5)), 5);
+    }
+
+    #[test]
+    fn wide_identities_overflow_in_the_old_calls() {
+        assert_eq!([0, 1000, 0xFFFF, 0x1_0000, u32::MAX].map(narrow), [0, 1000, 0xFFFF, 65534, 65534]);
+    }
+}

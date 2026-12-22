@@ -209,7 +209,7 @@ impl Queue {
 }
 
 /// スレッドごとのメッセージの列 (スレッドの番号の順)。スレッドは少ないので、番号の順に並べた一つの切れ端に置く (二分探索で
-/// 引く)。BTreeMap の葉 (11 個ぶんの場所) と違い、列の大きさ × 使う数に近い場所しか取らない。
+/// 引く)。BTreeMap の葉 (11 個ぶんの場所) や倍ずつ伸びる Vec (初めに 4 個ぶん) と違い、列の大きさ × 使う数の場所しか取らない。
 #[derive(Debug, Default)]
 pub struct Queues {
     slots: Vec<(ThreadId, Queue)>,
@@ -292,6 +292,7 @@ impl Queues {
         match self.find(thread) {
             Ok(at) => self.slots.get_mut(at).map(|(_, old)| core::mem::replace(old, queue)),
             Err(at) => {
+                self.slots.reserve_exact(1);
                 self.slots.insert(at, (thread, queue));
                 None
             }

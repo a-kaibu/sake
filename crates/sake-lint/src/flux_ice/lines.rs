@@ -15,6 +15,17 @@ pub(super) fn self_field_argument(line: &str) -> bool {
     rest.get(..open).is_some_and(name) && fields.len() == 2 && fields.iter().all(|part| name(part))
 }
 
+/// `Some` の中身を型紙で選んだ真偽値を、直に欄へ書く行 (`cur.stack_based = matches!(base, Some(Reg::Esp | Reg::Ebp));`)。
+///
+/// # 契約
+/// - 後: 行が `名前.名前 = matches!(名前, Some(` で始まるなら真
+#[must_use]
+pub(super) fn matched_into_field(line: &str) -> bool {
+    let name = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    let Some((place, rest)) = line.trim_start().split_once(" = matches!(") else { return false };
+    place.contains('.') && place.split('.').all(name) && rest.split_once(", Some(").is_some_and(|(value, _)| name(value))
+}
+
 /// 行が、既に他の検査が拾う形 (`let [..., rest @ ..] = `・腕の `[..., rest @ ..] =>`) の他で、スライスの型紙の中で
 /// 残りを名前に束ねるか (`x @ ..` が `[` か `,` の後にある)。
 ///
