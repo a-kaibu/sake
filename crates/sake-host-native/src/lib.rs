@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Pending, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::{host_len, len64};
 use sake::text::Wtf8;
 

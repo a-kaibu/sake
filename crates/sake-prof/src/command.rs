@@ -67,7 +67,7 @@ pub fn main(args: impl Iterator<Item = String>) -> ExitCode {
 enum Drive<'t> {
     /// ネイティブのホストで実行する。`record` があればやり取りを記録して書く。
     /// 場面の台本なら、着いた画面と報告を `shots` に置く。
-    Run { host: NativeHost, options: Options, record: Option<&'t Path>, shots: Option<&'t Path> },
+    Run { host: Box<NativeHost>, options: Options, record: Option<&'t Path>, shots: Option<&'t Path> },
     /// 記録を再生する。
     Replay { trace: &'t Trace, options: Options },
     /// 記録を、記録した実行器と違う実行器で再生する。
@@ -86,12 +86,12 @@ impl Drive<'_> {
         match self {
             Drive::Run { mut host, options, record, shots } => {
                 let (outcome, host) = match record {
-                    None => (run_program(&mut host, executor, program, options), host),
+                    None => (run_program(&mut *host, executor, program, options), host),
                     Some(path) => {
-                        let (outcome, recorded, host) = trace::record(host, executor, program, options);
+                        let (outcome, recorded, host) = trace::record(*host, executor, program, options);
                         write(path, text::write(&recorded)).map_err(Failure::Usage)?;
                         eprintln!("sake prof: sake の記録を {} に書いた ({} のやり取り)", path.display(), recorded.events.len());
-                        (outcome, host)
+                        (outcome, Box::new(host))
                     }
                 };
                 if let (Some(dir), Some(scenes)) = (shots, host.scenes()) {
@@ -237,7 +237,7 @@ fn execute(command: Command) -> Result<u8, String> {
             };
             let defaults = Options::default();
             let options = Options { step_limit: steps.unwrap_or(defaults.step_limit), code_page: code_page.unwrap_or(defaults.code_page), screen: screen.unwrap_or(defaults.screen), ..defaults };
-            failure(measured(&exe, &measure, Drive::Run { host, options, record: record.as_deref(), shots: shots.as_deref() }).map(|outcome| finish(&outcome, scripted)))
+            failure(measured(&exe, &measure, Drive::Run { host: Box::new(host), options, record: record.as_deref(), shots: shots.as_deref() }).map(|outcome| finish(&outcome, scripted)))
         }
         Command::Replay { exe, trace: path, measure, cross } => {
             let recorded = read_trace(&path)?;

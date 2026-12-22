@@ -8,8 +8,6 @@
 //! exited | stopped <終わり方>
 //! ```
 
-use std::fmt::Write as _;
-
 use sake::end::End;
 use sake::host::Frame;
 use sake_host_native::scenes::{Scenes, Stand};
@@ -43,20 +41,15 @@ pub(crate) fn bitmap(frame: &Frame) -> Option<Vec<u8>> {
 /// # 契約
 /// - 後: 着いた画面を着いた順に、台本がどこにいるか、ゲームが自分で終わったか @test(the_report_tells_arrivals_the_stand_and_the_end)
 pub(crate) fn report(scenes: &Scenes, end: &End, steps: u64) -> String {
-    let mut out = String::new();
-    for arrival in scenes.arrivals() {
-        let _ = writeln!(out, "arrive {} {}", arrival.name, arrival.at.nanos() / 1_000_000);
-    }
-    let _ = match scenes.stand() {
-        Stand::Done => writeln!(out, "done"),
-        Stand::Late(about) => writeln!(out, "late {about}"),
-        Stand::Waiting(about) => writeln!(out, "waiting {about}"),
-    };
-    let _ = match end {
-        End::Exited { .. } => writeln!(out, "exited"),
-        other => writeln!(out, "stopped {other:?} ({steps} 命令)"),
-    };
-    out
+    let mut lines: Vec<String> = scenes.arrivals().iter().map(|arrival| format!("arrive {} {}", arrival.name, arrival.at.nanos() / 1_000_000)).collect();
+    lines.push(match scenes.stand() {
+        Stand::Done => "done".to_owned(),
+        Stand::Late(about) => format!("late {about}"),
+        Stand::Waiting(about) => format!("waiting {about}"),
+    });
+    lines.push(if let End::Exited { .. } = end { "exited".to_owned() } else { format!("stopped {end:?} ({steps} 命令)") });
+    lines.push(String::new());
+    lines.join("\n")
 }
 
 /// 置くファイルの名前と中身。
@@ -89,7 +82,7 @@ mod tests {
     }
 
     fn frame(width: u32, height: u32, color: u8) -> Frame {
-        Frame { window: 1, left: 0, top: 0, width, height, at: at!(5), pixels: vec![color; usize::try_from(width * height * 4).unwrap()] }
+        Frame { window: 1, left: 0, top: 0, width, height, at: at!(5), pixels: vec![color; usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap()] }
     }
 
     #[test]
@@ -97,7 +90,7 @@ mod tests {
         let bytes = bitmap(&frame(2, 3, 7)).unwrap();
         assert_eq!(bytes.len(), 54 + 24);
         assert_eq!(bytes.get(..2), Some(&b"BM"[..]));
-        let word = |at: usize| i32::from_le_bytes(bytes.get(at..at + 4).unwrap().try_into().unwrap());
+        let word = |at: usize| i32::from_le_bytes(bytes.get(at..at.saturating_add(4)).unwrap().try_into().unwrap());
         assert_eq!((word(2), word(10), word(14), word(18), word(22), word(34)), (78, 54, 40, 2, -3, 24));
         assert_eq!(bytes.get(26..30), Some(&[1, 0, 32, 0][..]));
         assert_eq!(bytes.get(54..), Some(&[7; 24][..]));

@@ -155,7 +155,7 @@ fn goal<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Goal, String> {
     let name = word(words)?;
     let size: String = word(words)?;
     let (width, height) = size.split_once('x').ok_or("大きさでない")?;
-    let (mut width, mut height) = (Some(width).into_iter(), Some(height).into_iter());
+    let (mut width, mut height) = (std::iter::once(width), std::iter::once(height));
     let (width, height) = (word(&mut width)?, word(&mut height)?);
     let (still, within) = (millis(word(words)?), millis(word(words)?));
     let hex: String = word(words)?;
@@ -180,7 +180,7 @@ fn cells(frame: &Frame) -> Option<Vec<u8>> {
     if frame.width < CELLS_X || frame.height < CELLS_Y || frame.pixels.len() != stride.checked_mul(host_len(frame.height))? {
         return None;
     }
-    let edge = |at: u32, count: u32, size: u32| Some(host_len(u32::try_from(u64::from(at).checked_mul(u64::from(size))? / u64::from(count.max(1))).ok()?));
+    let edge = |at: u32, count: u32, size: u32| Some(host_len(u32::try_from(u64::from(at).checked_mul(u64::from(size))?.checked_div(u64::from(count))?).ok()?));
     let rows: Vec<&[u8]> = frame.pixels.chunks_exact(stride).collect();
     let mut colors = Vec::with_capacity(COLORS);
     for cy in 0..CELLS_Y {
@@ -189,7 +189,7 @@ fn cells(frame: &Frame) -> Option<Vec<u8>> {
             let (from, to) = (edge(cx, CELLS_X, frame.width)?.checked_mul(4)?, edge(cx.saturating_add(1), CELLS_X, frame.width)?.checked_mul(4)?);
             let (mut sums, mut count) = ([0_u64; 3], 0_u64);
             for row in band {
-                for pixel in row.get(from..to)?.chunks_exact(4) {
+                for pixel in row.get(from..to)?.as_chunks::<4>().0 {
                     count = count.saturating_add(1);
                     for (sum, value) in sums.iter_mut().zip(pixel) {
                         *sum = sum.saturating_add(u64::from(*value));

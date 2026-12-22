@@ -126,7 +126,7 @@ mod scenes {
 
     /// 式で決めた画面 (大きさが升で割り切れない)。scripts/ci/test_trial_scenes.py が同じ画面から program.txt を作る。
     fn pattern() -> Frame {
-        let pixels = (0_u32..50).flat_map(|y| (0_u32..70).flat_map(move |x| [x * 3 + y, x * y, y * 5 + 7, 0].map(|value| u8::try_from(value % 256).unwrap_or_default()))).collect();
+        let pixels = (0_u32..50).flat_map(|y| (0_u32..70).flat_map(move |x| [x.saturating_mul(3).saturating_add(y), x.saturating_mul(y), y.saturating_mul(5).saturating_add(7), 0].map(|value| u8::try_from(value % 256).unwrap_or_default()))).collect();
         Frame { width: 70, height: 50, pixels, ..plain(1, (0, 0), 0, 0) }
     }
 
@@ -191,10 +191,9 @@ mod scenes {
             let (mut now, mut downs, mut ups) = (0_u64, 0_u32, 0_u32);
             for _ in 0..1000 {
                 while let Some(event) = scenes.input(at(now)) {
-                    match event {
-                        InputEvent::Button { down: true, .. } => downs += 1,
-                        InputEvent::Button { down: false, .. } => ups += 1,
-                        _ => {}
+                    if let InputEvent::Button { down, .. } = event {
+                        let count = if down { &mut downs } else { &mut ups };
+                        *count = count.saturating_add(1);
                     }
                 }
                 let Some(next) = scenes.next_input() else { break };
