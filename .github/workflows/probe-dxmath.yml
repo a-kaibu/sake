@@ -1,0 +1,34 @@
+name: probe-dxmath
+on:
+  push:
+    branches: [claude/project-thread-qgzanw]
+permissions:
+  contents: read
+concurrency:
+  group: probe-dxmath
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - shell: pwsh
+        run: scripts/ci/d3dx9.ps1
+      - name: 測る
+        run: |
+          mkdir -p target
+          wmic cpu get name || true
+          cd guest
+          clang --target=i686-pc-windows-msvc -march=i686 -mno-sse -Os -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -Wall -Wextra -Werror -DROUNDS=200 -c dxmath.c -o ../target/dxmath.obj
+          llvm-dlltool -m i386 -k -d kernel32.def -l ../target/kernel32.lib
+          lld-link -nologo -entry:entry -subsystem:console -nodefaultlib -out:../target/dxmath.exe ../target/dxmath.obj ../target/kernel32.lib
+          cd ..
+          ./target/dxmath.exe > target/dxmath.txt || echo "exit $?"
+          wc target/dxmath.txt
+          sha256sum target/dxmath.txt
+          xz -9e -k -c target/dxmath.txt | base64 -w 200 > target/dxmath.b64 || gzip -9 -c target/dxmath.txt | base64 -w 200 > target/dxmath.b64
+          echo BEGIN; cat target/dxmath.b64; echo END
