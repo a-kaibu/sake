@@ -2,6 +2,9 @@
 //!
 //! 16 ビットの wParam は 16 ビット、lParam は 32 ビットなので、ハンドルと語を一緒に運ぶメッセージは詰め方が違う。ここは
 //! プログラムが登録したクラスのウィンドウに届くメッセージを扱う。0x400 からの番号はそのウィンドウの持ち主が意味を決める。
+//!
+//! Windows 3.1 より後に増えたメッセージに 16 ビットの構造体は無い。プログラムは知らない番号を既定の手続きへそのまま渡すので、lParam の
+//! 番地は 32 ビットのまま往復させる。
 
 use crate::layout::{self, Field, halves};
 use crate::names::Names;
@@ -42,6 +45,8 @@ pub enum Refused {
 pub enum Shape {
     /// 数だけ。
     Plain,
+    /// 数だけで、wParam は負にもなる番号。
+    Signed,
     /// wParam がハンドル。
     WordHandle,
     /// lParam がハンドル。
@@ -92,9 +97,12 @@ pub const fn shape(message: u32, word: u32) -> Option<Shape> {
         0x0114 | 0x0115 | 0x0120 => Shape::HandleHigh,
         // WM_SETFOCUS、WM_KILLFOCUS、WM_ERASEBKGND、WM_SETCURSOR、WM_MOUSEACTIVATE、WM_ICONERASEBKGND、WM_SETFONT、WM_NCPAINT、
         // WM_INITDIALOG、WM_INITMENU、WM_INITMENUPOPUP、WM_DROPFILES、WM_PALETTEISCHANGING、WM_PALETTECHANGED
-        0x0007 | 0x0008 | 0x0014 | 0x0020 | 0x0021 | 0x0027 | 0x0030 | 0x0085 | 0x0110 | 0x0116 | 0x0117 | 0x0233 | 0x0310 | 0x0311 => Shape::WordHandle,
-        // WM_ACTIVATEAPP (相手のタスク)、WM_ENTERIDLE
-        0x001C | 0x0121 => Shape::LongHandle,
+        0x0007 | 0x0008 | 0x0014 | 0x0020 | 0x0021 | 0x0027 | 0x0030 | 0x0085 | 0x0110 | 0x0116 | 0x0117
+        // WM_CONTEXTMENU、WM_UNINITMENUPOPUP
+        | 0x007B | 0x0125
+        | 0x0233 | 0x0310 | 0x0311 => Shape::WordHandle,
+        // WM_ACTIVATEAPP (相手のタスク)、WM_ENTERIDLE、WM_SETICON、WM_CAPTURECHANGED
+        0x001C | 0x0121 | 0x0080 | 0x0215 => Shape::LongHandle,
         // WM_SETTEXT、WM_WININICHANGE、WM_DEVMODECHANGE
         0x000C | 0x001A | 0x001B => Shape::Text,
         // WM_GETTEXT
@@ -109,6 +117,10 @@ pub const fn shape(message: u32, word: u32) -> Option<Shape> {
         0x0046 | 0x0047 => Shape::Struct(layout::POSITION),
         // WM_NCCALCSIZE
         0x0083 if word == 0 => Shape::Struct(layout::RECT),
+        // WM_SIZING、WM_MOVING
+        0x0214 | 0x0216 => Shape::Struct(layout::RECT),
+        // WM_STYLECHANGING と WM_STYLECHANGED (GWL_STYLE は -16)
+        0x007C | 0x007D => Shape::Signed,
         0x0083 => Shape::Sizes,
         0x0132..=0x0138 => Shape::Color(halves(message.wrapping_sub(COLOR_FIRST)).0),
         // WM_NULL、WM_DESTROY、WM_MOVE、WM_SIZE、WM_ENABLE、WM_SETREDRAW
@@ -123,6 +135,16 @@ pub const fn shape(message: u32, word: u32) -> Option<Shape> {
         | 0x0082 | 0x0084 | 0x0086 | 0x0087
         // ウィンドウの枠と中のマウス、キー、WM_SYSCOMMAND、WM_TIMER、マウスの知らせの WM_PARENTNOTIFY
         | 0x00A0..=0x00A9 | 0x0200..=0x0209 | 0x0100..=0x0108 | 0x0112 | 0x0113 | 0x0210
+        // WM_INPUTLANGCHANGEREQUEST、WM_INPUTLANGCHANGE、WM_HELP、WM_DISPLAYCHANGE、WM_GETICON、WM_SYNCPAINT
+        | 0x0050 | 0x0051 | 0x0053 | 0x007E | 0x007F | 0x0088
+        // メニューと題名の欄を描く内部のメッセージ (WM_UAH*)、WM_CHANGEUISTATE から WM_QUERYUISTATE
+        | 0x0090..=0x0095 | 0x00AB..=0x00AF | 0x0127..=0x0129
+        // ホイールと四つ目からのボタン (16 ビットの wParam はボタンの状態だけ)、WM_ENTERMENULOOP、WM_EXITMENULOOP
+        | 0x020A..=0x020E | 0x0211 | 0x0212
+        // WM_POWERBROADCAST、WM_ENTERSIZEMOVE、WM_EXITSIZEMOVE、WM_IME_SETCONTEXT から WM_IME_KEYUP
+        | 0x0218 | 0x0231 | 0x0232 | 0x0281..=0x0291
+        // WM_NCMOUSEHOVER から WM_MOUSELEAVE、WM_THEMECHANGED、WM_DWMCOMPOSITIONCHANGED から WM_DWMWINDOWMAXIMIZEDCHANGE
+        | 0x02A0..=0x02A3 | 0x031A | 0x031E..=0x0321
         // WM_CUT から WM_UNDO、WM_USER と RegisterWindowMessage の番号
         | 0x0300..=0x0304 | 0x0400..=0xFFFF => Shape::Plain,
         _ => return None,
@@ -132,13 +154,13 @@ pub const fn shape(message: u32, word: u32) -> Option<Shape> {
 /// メッセージ `message` (32 ビットの番号) の答えがハンドルか。
 ///
 /// # 契約
-/// - 後: `WM_CTLCOLOR*`・`WM_GETFONT`・`WM_QUERYDRAGICON` なら真 @test(some_answers_are_handles)
+/// - 後: `WM_CTLCOLOR*`・`WM_GETFONT`・`WM_QUERYDRAGICON`・`WM_GETICON`・`WM_SETICON` なら真 @test(some_answers_are_handles)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> bool)]
 #[must_use]
 pub const fn answers_handle(message: u32) -> bool {
-    matches!(message, 0x0132..=0x0138 | 0x0031 | 0x0037)
+    matches!(message, 0x0132..=0x0138 | 0x0031 | 0x0037 | 0x007F | 0x0080)
 }
 
 /// 二つの語 `lower` と `upper` を詰めた 32 ビット。
@@ -168,7 +190,7 @@ pub fn narrow<N: Names>(names: &mut N, from: Wide) -> Result<Thin, Refused> {
     let mut handle = |value| names.narrow(value).ok_or(Refused::Numbers);
     let (message, (plain, extra)) = (halves(from.message).0, halves(from.word));
     Ok(match kind {
-        Shape::Plain | Shape::Struct(_) | Shape::Sizes | Shape::Create | Shape::Text | Shape::Fill => Thin { message, word: plain, long: from.long },
+        Shape::Plain | Shape::Signed | Shape::Struct(_) | Shape::Sizes | Shape::Create | Shape::Text | Shape::Fill => Thin { message, word: plain, long: from.long },
         Shape::WordHandle => Thin { message, word: handle(from.word)?, long: from.long },
         Shape::LongHandle => Thin { message, word: plain, long: pack(handle(from.long)?, 0) },
         Shape::HandleLow => Thin { message, word: plain, long: pack(handle(from.long)?, extra) },
@@ -195,6 +217,7 @@ pub fn widen<N: Names>(names: &N, from: Thin) -> Result<Wide, Refused> {
     let (message, plain) = (u32::from(from.message), u32::from(from.word));
     Ok(match shape(message, plain).ok_or(Refused::Unlisted)? {
         Shape::Plain | Shape::Struct(_) | Shape::Sizes | Shape::Create | Shape::Text | Shape::Fill => Wide { message, word: plain, long: from.long },
+        Shape::Signed => Wide { message, word: layout::signed(from.word), long: from.long },
         Shape::WordHandle => Wide { message, word: names.wide(from.word), long: from.long },
         Shape::LongHandle => Wide { message, word: plain, long: names.wide(lower) },
         Shape::HandleLow => Wide { message, word: pack(from.word, upper), long: names.wide(lower) },

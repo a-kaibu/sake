@@ -16,6 +16,7 @@
 ## ID3DXBuffer (guest/asmps10.golden)
 
 - 作ったときの参照は 1。IUnknown と ID3DXBuffer の照会は同じポインタを返して参照を増やす。他の IID は E_NOINTERFACE で NULL を書く。
+- 出力先か IID が NULL の照会は例外になる。順は ID3DBlob と同じ (d3dcompiler.md)。sake は ID3DBlob の一つの実装を使う。
 
 ## 計算の関数 (guest/dxmath.golden・guest/dxnear.golden)
 
