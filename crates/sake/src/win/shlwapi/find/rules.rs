@@ -213,18 +213,32 @@ pub(crate) fn same(previous: Previous, a: Letter, b: Letter) -> Option<bool> {
     })
 }
 
+/// 前の字の重みを、次の字へそのまま渡す字か (前の字と同じ重みになる印か、印でない字)。
+///
+/// # 契約
+/// - 後: 印なら [`MarkGroup::copies`]、他は真 @kani(find_same_weight)
+///
+/// 篩型で絞らない: 字はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Letter) -> bool)]
+const fn carries(letter: Letter) -> bool {
+    match letter.weight {
+        Weight::Mark(group) => group.copies(),
+        Weight::Plain | Weight::Ignored | Weight::Loose => true,
+    }
+}
+
 /// 様子 `previous` の後で同じとみなした二つの字 `a`・`b` の後の様子。
 ///
 /// # 契約
-/// - 後: 印は、前に字が無ければ様子を変えず、あれば `Marked`。平らな字は種類 (二つの種類が違えば測っていない種類) @kani(find_same_weight)
+/// - 後: 印は、前に字が無いときと、前の字の重みを受け継ぐときは様子を変えず、他は `Marked`。平らな字は種類 (二つの種類が違えば測っていない種類) @kani(find_same_weight)
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Previous, Letter, Letter) -> Previous)]
 pub(crate) fn after(previous: Previous, a: Letter, b: Letter) -> Previous {
     match (a.weight, b.weight) {
-        (Weight::Mark(mark), _) | (_, Weight::Mark(mark)) => match previous {
+        (Weight::Mark(_), _) | (_, Weight::Mark(_)) => match previous {
             Previous::Start => Previous::Start,
-            Previous::Letter(Before::Base(..)) if mark.copies() => previous,
+            Previous::Letter(Before::Base(..)) if carries(a) && carries(b) => previous,
             Previous::Letter(..) | Previous::Marked => Previous::Marked,
         },
         (Weight::Plain, Weight::Plain) if a.before == b.before => Previous::Letter(a.before),

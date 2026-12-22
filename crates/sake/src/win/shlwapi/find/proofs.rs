@@ -1,7 +1,7 @@
 //! 部分文字列を探す規則 ([`super::rules`]) の性質。Windows 実機との照合は格子 (guest/strgrid.h) と表 (guest/strfold0.c から
 //! strfold7.c・strsame.c・strkind.c・strmark.c) の試験 (find/tests.rs)。
 
-use super::offset;
+use super::{Piece, offset, units_of};
 use super::rules::{Before, First, Letter, MarkGroup, Previous, Weight, after, before, begins, mark_group, same, same_alone};
 
 /// 任意の組。
@@ -41,6 +41,7 @@ fn letter() -> Letter {
 /// 印の単位の前の種類は測っていない (印の後の印は [`Previous::Marked`] が見る)。かなと漢字と英字の種類は決まりのとおりで、前の字と
 /// 同じ重みになるのは長音と繰り返しだけ。
 #[kani::proof]
+#[kani::unwind(2)]
 fn find_mark_groups() {
     let unit: u16 = kani::any();
     let japanese: bool = kani::any();
@@ -62,6 +63,7 @@ fn find_mark_groups() {
 
 /// 字の重みの比べ方も、その後の様子も、左右を入れ替えて同じ。同じ単位はいつも同じ、平らな字どうしは仲間だけで決まる。
 #[kani::proof]
+#[kani::unwind(2)]
 fn find_same_weight() {
     let previous = match kani::any::<u8>() % 3 {
         0 => Previous::Start,
@@ -83,7 +85,7 @@ fn find_same_weight() {
     }
 }
 
-/// 長さ `len` と `sought` の任意の列どうしで止まらない。初めの字が選び方で違えば他の字が何でも偽。平らな字だけの列は、探す側が
+/// 長さ `len` と `sought` の任意の列どうしで止まらない (切るのは呼ぶ側なので、探す側より長い列は違う)。初めの字が選び方で違えば他の字が何でも偽。平らな字だけの列は、探す側が
 /// 長くなくて全ての字の単位か仲間が同じときだけ同じ。自分と同じ列はいつも同じ。
 fn equal(len: usize, sought: usize) {
     let text = [letter(), letter()];
@@ -95,14 +97,14 @@ fn equal(len: usize, sought: usize) {
     };
     let answer = begins(&text[..len], &wanted[..sought], first);
     let candidate = match first {
-        First::Alone | First::Unit => text[0].unit == wanted[0].unit,
+        First::Alone | First::Unit => text[0].code == wanted[0].code,
         First::Class => text[0].class == wanted[0].class,
     };
     let mut plain = true;
-    let mut same = len >= sought;
+    let mut same = if first == First::Alone { len >= sought } else { len == sought };
     for at in 0..2 {
         plain = plain && (at >= len || text[at].weight == Weight::Plain) && (at >= sought || wanted[at].weight == Weight::Plain);
-        same = same && (at >= sought || text[at].unit == wanted[at].unit || text[at].class == wanted[at].class);
+        same = same && (at >= sought || at >= len || text[at].unit == wanted[at].unit || text[at].class == wanted[at].class);
     }
     if first == First::Alone {
         assert!(answer.is_some());
@@ -132,8 +134,22 @@ fn find_equal_two() {
     equal(2, 2);
 }
 
+/// 字の列の長さは、終わりの字の初めと幅の和。
+#[kani::proof]
+#[kani::unwind(3)]
+fn find_window_lengths() {
+    let at: usize = kani::any();
+    kani::assume(at < 0x1_0000);
+    let pair: bool = kani::any();
+    let piece = Piece { at, code: kani::any(), unit: kani::any(), head: kani::any(), pair };
+    assert!(piece.width() == if pair { 2 } else { 1 });
+    assert!(units_of(&[piece]) == at + piece.width());
+    assert!(units_of(&[]) == 0);
+}
+
 /// 終わりの位置は、文字列の中の単位の境のアドレスのときだけあり、その位置のアドレスは終わりの引数に戻る。
 #[kani::proof]
+#[kani::unwind(2)]
 fn find_last_offsets() {
     let (text, last): (u32, u32) = (kani::any(), kani::any());
     let len: usize = kani::any_where(|&len: &usize| len <= 0x1000_0000);
