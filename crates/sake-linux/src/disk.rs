@@ -3,7 +3,7 @@
 use sake::host::{Stream, WallClock};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Access, Answer, Files, Rules, Start, Time};
+use sake_files::{Access, Answer, Files, Reading, Rules, Start, Time};
 
 use crate::stack::Identity;
 
@@ -44,17 +44,18 @@ pub struct Disk<S> {
 
 impl<S: Store> Disk<S> {
     /// 時刻 `wall` に作った、`identity` の持つ、権限 `mode` の空の根のディレクトリに居て、標準の入出力だけが開いているプロセスのファイル。
+    /// 読んだ時刻は `reading` の通りに残す。
     ///
     /// # 契約
     /// - 拒む: 標準の入出力を開けなければ、その理由
     /// - 後: 記述子 0 は読む端、1 と 2 は書く端 @test(files_match_linux)
     ///
     /// 篩型で絞らない: 権限はどの値でも
-    #[flux_rs::spec(fn(Identity, u16, S, WallClock) -> Result<Self, sake_files::Failure>)]
-    pub fn new(identity: Identity, mode: u16, store: S, wall: WallClock) -> Answer<Disk<S>> {
+    #[flux_rs::spec(fn(Identity, u16, Reading, S, WallClock) -> Result<Self, sake_files::Failure>)]
+    pub fn new(identity: Identity, mode: u16, reading: Reading, store: S, wall: WallClock) -> Answer<Disk<S>> {
         let now = stamp(wall);
         let own = sake_files::Identity { user: identity.user, group: identity.group };
-        let mut files = Files::new(Rules::LINUX, Start { identity: own, root: own, mode, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
+        let mut files = Files::new(Rules { reading, ..Rules::LINUX }, Start { identity: own, root: own, mode, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
         files.attach(0, INPUT, Access::Read)?;
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;

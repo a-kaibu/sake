@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use sake::guest::host_len;
 use sake::host::{Clock, Console, Control, Stream};
 use sake_files::store::Store;
-use sake_files::{Access, Refusal, Room, Shown, Status, Whence};
+use sake_files::{Access, Kind, Refusal, Room, Shown, Status, Whence};
 use sake_guestmem::region::Region;
 
 use crate::calls::files::{LARGE, failure};
@@ -533,7 +533,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             },
             Some(_) | None => count,
         };
-        let regular = self.regular(source)?;
         let piped = sink == Sink::File && matches!(self.disk.files.stat_open(to.cast_signed()).map_err(failure)?, Shown::Pipe { .. });
         if piped {
             // (パイプへは、読む側と空きを、写す長さより先に確かめる)
@@ -549,8 +548,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         }
         let appends = !piped && self.disk.files.opened(to.cast_signed()).map_err(failure)?.status.has(Status::APPEND);
-        if !regular || appends {
+        if appends {
             return Err(Errno::Invalid.into());
+        }
+        match self.disk.files.stat_open(source).map_err(failure)? {
+            Shown::Node(stat) => match stat.kind {
+                Kind::File => {}
+                // (パイプの他へなら、断っても読んだことになり、長さが 0 なら断らない)
+                Kind::Directory | Kind::Link => {
+                    if !piped {
+                        self.disk.files.notice(source).map_err(failure)?;
+                    }
+                    return if count == 0 { Ok(0) } else { Err(Errno::Invalid.into()) };
+                }
+            },
+            Shown::Pipe { .. } | Shown::Outside(_) => return Err(Errno::Invalid.into()),
         }
         let mut at = match given {
             Some(at) => at,

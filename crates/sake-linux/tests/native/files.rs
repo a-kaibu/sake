@@ -374,19 +374,31 @@ fn writing_without_a_reader_matches_linux() {
     Bench::new().unwrap().agree(lines).unwrap();
 }
 
-/// ファイルの終わりと位置の上限からの sendfile が、写す先・位置の渡し方・長さのどの組でも、答えと読んだ時刻まで Linux の通り。
-#[test]
-fn sending_from_the_end_matches_linux() {
+/// 行 `opening` で開いたもの (記述子 3) から、パイプ (5) とファイル (6) へ、`counts` の長さを `calls` のどの sendfile (`T` が写す先、
+/// `N` が長さ) でも二度ずつ写し、答えと読んだ時刻がこの機械の Linux と同じことを確かめる。
+fn sending_agrees(opening: &str, counts: &[u32], calls: &[&str]) {
     let mut lines = String::new();
     for to in [5, 6] {
-        for count in [0, 1, 7] {
-            for how in ["187 T 3 0 N", "187 T 3 <02000000 N", "187 T 3 <feffff7f N", "187 T 3 <ffffff7f N", "239 T 3 <0200000000000000 N", "239 T 3 <ffffff7f00000000 N", "239 T 3 <feffffffffffff7f N", "239 T 3 <ffffffffffffff7f N", "239 T 3 <ffffffffffffffff N", "239 99 3 <ffffffffffffff7f N"] {
-                let how = how.replace('T', &to.to_string()).replace('N', &count.to_string());
-                write!(lines, "@\n~\n5 'a 66 493\n331 >8 2048\n5 'b 66 493\n~\n{how}\n383 3 ' 4096 4095 >256\n").unwrap();
+        for count in counts {
+            for call in calls {
+                let send = call.replace('T', &to.to_string()).replace('N', &count.to_string());
+                write!(lines, "@\n~\n{opening}\n331 >8 2048\n5 'b 66 493\n~\n{send}\n383 3 ' 4096 4095 >256\n~\n{send}\n383 3 ' 4096 4095 >256\n").unwrap();
             }
         }
     }
     Bench::new().unwrap().agree(&lines).unwrap();
+}
+
+/// ファイルの終わりと位置の上限からの sendfile が、写す先・位置の渡し方・長さのどの組でも Linux の通り。
+#[test]
+fn sending_from_the_end_matches_linux() {
+    sending_agrees("5 'a 66 493", &[0, 1, 7], &["187 T 3 0 N", "187 T 3 <02000000 N", "187 T 3 <feffff7f N", "187 T 3 <ffffff7f N", "239 T 3 <0200000000000000 N", "239 T 3 <ffffff7f00000000 N", "239 T 3 <feffffffffffff7f N", "239 T 3 <ffffffffffffff7f N", "239 T 3 <ffffffffffffffff N", "239 99 3 <ffffffffffffff7f N"]);
+}
+
+/// ディレクトリからの sendfile は断られるが、写す先がパイプの他なら読んだことになる。
+#[test]
+fn sending_a_directory_matches_linux() {
+    sending_agrees("39 'a 493\n5 'a 65536 0", &[0, 1], &["187 T 3 0 N", "187 T 3 <02000000 N", "239 T 3 <0200000000000000 N"]);
 }
 
 /// 場面の終わりに、残った木と開いたものの時刻を見る行。

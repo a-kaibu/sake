@@ -1,5 +1,7 @@
 //! ファイルとディレクトリとパイプの時刻。今の時刻は OS の層が [`crate::Files::set_now`] で渡す。
 
+use crate::Reading;
+
 /// 1970 年 1 月 1 日 0 時 (UTC) からの時刻。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Time {
@@ -59,14 +61,17 @@ impl Times {
         Times { accessed: now, modified: now, changed: now, born: now }
     }
 
-    /// 読んだことを残す (Linux の relatime)。
+    /// 読んだことを残す。
     ///
     /// # 契約
-    /// - 後: 読んだ時刻が、変えた時刻のどちらかより新しくないか、一日以上前なら `now` になる @test(times_match_linux)
+    /// - 後: `Reading::Relative` なら、読んだ時刻が、変えた時刻のどちらかより新しくないか、一日以上前のときに `now` になる。`Reading::Always` ならいつも `now` @test(times_match_linux) @test(reading_leaves_the_time_as_mounted)
     /// - 変える: self
-    pub(crate) fn note_read(&mut self, now: Time) {
-        let old = now.seconds.saturating_sub(self.accessed.seconds) >= DAY;
-        if self.accessed <= self.modified || self.accessed <= self.changed || old {
+    pub(crate) fn note_read(&mut self, now: Time, reading: Reading) {
+        let stale = match reading {
+            Reading::Always => true,
+            Reading::Relative => self.accessed <= self.modified || self.accessed <= self.changed || now.seconds.saturating_sub(self.accessed.seconds) >= DAY,
+        };
+        if stale {
             self.accessed = now;
         }
     }
@@ -98,5 +103,24 @@ impl Times {
     pub(crate) const fn note_write(&mut self, now: Time) {
         self.modified = now;
         self.changed = now;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DAY, Time, Times};
+    use crate::Reading;
+
+    /// 続けて読むと、relatime は一日たつまで初めの時刻のまま、strictatime は毎回新しくなる。
+    #[test]
+    fn reading_leaves_the_time_as_mounted() {
+        let at = |seconds| Time { seconds, nanos: 0 };
+        for (reading, kept) in [(Reading::Relative, [1, 1, 1, 1 + DAY]), (Reading::Always, [1, 2, DAY, 1 + DAY])] {
+            let mut times = Times::new(at(0));
+            for (now, kept) in [1, 2, DAY, 1 + DAY].into_iter().zip(kept) {
+                times.note_read(at(now), reading);
+                assert_eq!(times.accessed, at(kept), "{reading:?} {now}");
+            }
+        }
     }
 }

@@ -16,6 +16,7 @@ use sake::host::Clock as _;
 use sake::run::{Executor, Reference};
 use sake_harness::Scratch;
 use sake_host_fake::{Behavior, FakeHost};
+use sake_files::Reading;
 use sake_files::store::InMemory;
 use sake_linux::disk::Disk;
 use sake_linux::end::{End, Signal};
@@ -105,6 +106,19 @@ fn compile(name: &str) -> Tried<Placed> {
     Ok(Placed { path, exe, _scratch: scratch })
 }
 
+/// 照合に使う /dev/shm の、読んだ時刻の残し方。
+#[cfg(test)]
+fn reading() -> Tried<Reading> {
+    let mounts = std::fs::read_to_string("/proc/self/mounts")?;
+    // (後の行ほど新しく付けたもので、上に重なる)
+    let options = mounts.lines().rev().map(|line| line.split(' ')).find_map(|mut words| (words.nth(1) == Some("/dev/shm")).then(|| words.nth(1))).flatten();
+    let options: Vec<&str> = options.ok_or("/dev/shm が無い")?.split(',').collect();
+    if options.contains(&"noatime") {
+        return Err("/dev/shm が読んだ時刻を残さない".into());
+    }
+    Ok(if options.contains(&"relatime") { Reading::Relative } else { Reading::Always })
+}
+
 impl Placed {
     /// この機械の Linux で動かした結果と、そのときの識別。
     fn native(&self, arguments: &[&str], input: &[u8]) -> Tried<(Seen, Identity)> {
@@ -155,7 +169,7 @@ impl Placed {
         // この機械の、置ける最も低い番地。
         let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse()?;
         let mut host = FakeHost::new(Behavior { step_cost: Duration::from_nanos(10), ..Behavior::default() });
-        let mut disk = Disk::new(identity, 0o700, InMemory::new(1 << 28), host.wall()).map_err(|failure| format!("{failure:?}"))?;
+        let mut disk = Disk::new(identity, 0o700, reading()?, InMemory::new(1 << 28), host.wall()).map_err(|failure| format!("{failure:?}"))?;
         let outcome = run(&mut host, &mut Whole(input), &mut disk, &mut executor, &self.exe, contents, Options { lowest, step_limit, ..Options::default() });
         let end = match outcome.end {
             End::Exited(code) => Finish::Exited(i32::from(code)),

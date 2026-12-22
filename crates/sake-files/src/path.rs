@@ -293,7 +293,7 @@ impl<S: Store> Files<S> {
     pub fn link_target(&mut self, path: Path<'_>) -> Answer<&[u8]> {
         let id = self.existing(path, false)?;
         if self.rules.manner == Manner::Linux && matches!(self.tree.node(id)?.body, Body::Link(_)) {
-            self.tree.accessed(id)?;
+            self.tree.accessed(id, self.rules.reading)?;
         }
         match &self.tree.node(id)?.body {
             Body::Link(to) => Ok(to),

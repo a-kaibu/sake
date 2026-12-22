@@ -4,7 +4,7 @@ use sake::guest::host_len;
 use sake::host::{Clock, Console, Control};
 use sake_cpu::alu::low16;
 use sake_files::store::Store;
-use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Shown, Status, Whence};
+use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Status, Whence};
 use sake_guestmem::region::Region;
 
 use crate::calls::stat::{Layout, NO_FOLLOW};
@@ -662,18 +662,5 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Range.into());
         }
         if self.memory.copy_out(at, &name)? < name.len() { Err(Errno::BadAddress.into()) } else { Ok(needed) }
-    }
-
-    /// 開いたものが普通のファイルか。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ EBADF
-    /// - 後: 普通のファイルなら真 @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, i32) -> Result<bool, Failure>)]
-    pub(super) fn regular(&self, fd: i32) -> Result<bool, Failure> {
-        let shown = self.disk.files.stat_open(fd).map_err(failure)?;
-        Ok(matches!(shown, Shown::Node(stat) if stat.kind == Kind::File))
     }
 }

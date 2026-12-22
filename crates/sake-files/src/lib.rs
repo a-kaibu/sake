@@ -172,6 +172,15 @@ pub enum Manner {
     Linux,
 }
 
+/// 読んだ時刻の残し方 (置き場所の付け方で決まる)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reading {
+    /// 変えた時刻のどちらかより新しくないか、一日以上前のときだけ残す (relatime)。
+    Relative,
+    /// 読むたびに残す (strictatime)。
+    Always,
+}
+
 /// OS と置き場所ごとに違う意味。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
@@ -195,6 +204,8 @@ pub struct Rules {
     pub directory_links: DirectoryLinks,
     /// 新しいもののグループ。
     pub new_group: NewGroup,
+    /// 読んだ時刻の残し方。
+    pub reading: Reading,
 }
 
 impl Rules {
@@ -210,6 +221,7 @@ impl Rules {
         directory_size: DirectorySize { empty: 64, each: 32 },
         directory_links: DirectoryLinks::Entries,
         new_group: NewGroup::OfDirectory,
+        reading: Reading::Relative,
     };
 
     /// Linux の tmpfs。パイプは 16 個のページ。
@@ -224,6 +236,7 @@ impl Rules {
         directory_size: DirectorySize { empty: 40, each: 20 },
         directory_links: DirectoryLinks::Directories,
         new_group: NewGroup::OfCreator,
+        reading: Reading::Relative,
     };
 }
 

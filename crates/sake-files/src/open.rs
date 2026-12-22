@@ -518,7 +518,7 @@ impl<S: Store> Files<S> {
     /// - 変える: self.tree
     /// - 失敗: 何も変えない
     fn noticed(&mut self, id: NodeId, status: Status) -> Answer<()> {
-        if status.has(Status::QUIET) { Ok(()) } else { self.tree.accessed(id) }
+        if status.has(Status::QUIET) { Ok(()) } else { self.tree.accessed(id, self.rules.reading) }
     }
 
     /// 位置を決めて書く。今の位置は変わらない。

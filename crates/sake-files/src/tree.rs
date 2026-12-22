@@ -6,7 +6,7 @@ use crate::name::{Name, Part, Step, parts};
 use crate::shown::{Kind, Stat};
 use crate::store::PAGE;
 use crate::times::{Time, Times, Touch};
-use crate::{Answer, Case, DirectoryLinks, Failure, Identity, Manner, NewGroup, Refusal, Rules};
+use crate::{Answer, Case, DirectoryLinks, Failure, Identity, Manner, NewGroup, Reading, Refusal, Rules};
 
 /// 読む権限。
 pub(crate) const READ: u16 = 4;
@@ -219,10 +219,10 @@ impl Tree {
     /// - 後: 読んだ時刻は [`Times::read`] の通り
     /// - 変える: self.nodes
     /// - 失敗: 何も変えない
-    pub(crate) fn accessed(&mut self, id: NodeId) -> Answer<()> {
+    pub(crate) fn accessed(&mut self, id: NodeId, reading: Reading) -> Answer<()> {
         let now = self.now;
         let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
-        node.times.note_read(now);
+        node.times.note_read(now, reading);
         Ok(())
     }
 
@@ -377,7 +377,7 @@ impl Tree {
                 }
                 // (Linux は、たどれなくても、通ったリンクを読んだことにする)
                 if rules.manner == Manner::Linux {
-                    self.accessed(id)?;
+                    self.accessed(id, rules.reading)?;
                 }
                 continue;
             }
