@@ -3653,6 +3653,11 @@ about = "DirectSoundCreate の一次バッファの、協調レベルごとの S
 golden = true
 
 [[guest]]
+name = "dsodd"
+about = "長さがフレームの倍数でない二次バッファの GetCaps・Lock・位置・再生を確かめるゲスト (`guest/dsodd.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
 name = "oncemenutext"
 about = "メニューを作って変える関数がプロセスで最初の GetSystemMetrics の準備を済ませないことを確かめるゲスト (`guest/oncemenutext.c`、体験版 a3fd)。"
 golden = true
