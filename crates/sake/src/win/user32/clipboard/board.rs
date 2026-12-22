@@ -336,7 +336,7 @@ impl Board {
     /// # 契約
     /// - 後: 文字の形式が在れば、CF_LOCALE (無ければ) と [`missing_texts`] を足し、足すたびに通し番号を一つ進める @test(sake::guests clipboard2::the_default_host_matches_windows)
     /// - 変える: self.entries, self.sequence
-    pub(super) fn complete(&mut self) {
+    fn complete(&mut self) {
         let has = |format: TextFormat| self.data(format.format()).is_some();
         let missing = missing_texts(has(TextFormat::Ansi), has(TextFormat::Oem), has(TextFormat::Wide));
         let any = has(TextFormat::Ansi) || has(TextFormat::Oem) || has(TextFormat::Wide);
@@ -345,6 +345,17 @@ impl Board {
         }
         for format in missing.into_iter().flatten() {
             self.add(format.format());
+        }
+    }
+
+    /// 持ち主を壊した知らせを送り終えた。開いていれば無い文字の形式を足す (閉じていれば足さない)。
+    ///
+    /// # 契約
+    /// - 後: 開いていれば [`Self::complete`]、閉じていれば何も変えない @test(sake::guests clipboard2::the_default_host_matches_windows)
+    /// - 変える: self.entries, self.sequence
+    pub(super) fn disowned(&mut self) {
+        if self.opener.is_some() {
+            self.complete();
         }
     }
 
@@ -374,7 +385,7 @@ impl Board {
     ///
     /// # 契約
     /// - 拒む: 描いていない形式が無く、変えた印も無ければ `None` (持ち主は外す)
-    /// - 後: 持ち主が無い。描いていない形式が在ったなら、それと、置いた文字の形式が残らないときの足した文字の形式 (CF_LOCALE は残る) を外し、通し番号を一つ進める。外したか、開いて変えていれば知らせ (送った後で [`Self::complete`] する) @test(sake::guests clipboard2::the_default_host_matches_windows)
+    /// - 後: 持ち主が無い。描いていない形式が在ったなら、それと、置いた文字の形式が残らないときの足した文字の形式 (CF_LOCALE は残る) を外し、通し番号を一つ進める。外したか、開いて変えていれば知らせ (送った後で [`Self::disowned`] を呼ぶ) @test(sake::guests clipboard2::the_default_host_matches_windows)
     /// - 変える: self.changed, self.entries, self.owner, self.sequence
     pub(in crate::win::user32) fn disown(&mut self) -> Option<Notice> {
         self.owner = None;
@@ -431,7 +442,7 @@ impl Board {
                 && let Some(notice) = self.disown()
             {
                 heard |= notice.heard();
-                self.complete();
+                self.disowned();
             }
             self.forget(*window);
         }

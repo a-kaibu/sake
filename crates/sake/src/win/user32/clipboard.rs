@@ -120,7 +120,7 @@ pub enum ClipStep {
 pub enum Announced {
     /// この値を返す。
     Value(u32),
-    /// 壊した持ち主の代わりに無い文字の形式を足し、窓の破棄を続ける。
+    /// 開いていれば壊した持ち主の代わりに無い文字の形式を足し、窓の破棄を続ける。
     Disowned {
         /// 壊しているウィンドウ。
         hwnd: Hwnd,
@@ -252,7 +252,7 @@ fn post_updates(ctx: &mut Ctx<'_, '_, User>, notice: &Notice, after: Announced) 
     match after {
         Announced::Value(value) => Ok(Reply::Return(value)),
         Announced::Disowned { hwnd, step, done } => {
-            ctx.dll_mut().clipboard.complete();
+            ctx.dll_mut().clipboard.disowned();
             let thread = ctx.thread();
             super::destroy::destroy_step(ctx, thread, hwnd, step, done)
         }

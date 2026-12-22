@@ -57,7 +57,7 @@
 - 作る元は、CF_UNICODETEXT を置いてあればそれが先 (CF_UNICODETEXT を作るときは CF_TEXT が先)。後から別の窓が足した形式を置き換えると、残りの足した形式も新しい元から作る。
 - 置いた文字の最後の 1 バイト (CF_UNICODETEXT は 2 バイト) は 0 になる。5 バイトの CF_UNICODETEXT も最後の 2 バイトが 0。
 - 置いた手は、閉じて開き直しても同じ手で返り、中身も生きている。空にするか同じ形式を置き直すと解放される (GlobalFlags は 0x8000 を返した。解放した手は使い回されるので golden には入れない)。足した文字の形式は取るたびに違う手、足した CF_LOCALE は一度取れば同じ手。
-- 遅い描画: 取ると持ち主へ WM_RENDERFORMAT (足した形式なら元の形式の番号)。その中の SetClipboardData は通し番号を進めない。描かなければ NULL で最後のエラーは 0 (形式は残る)。持ち主を壊すと WM_DESTROY の前に WM_RENDERALLFORMATS (描いていない形式が無くても) を送り、描かれなかった形式と、元の無くなった足した文字の形式を外して (CF_LOCALE は残る) 通し番号を一つ進める。外したか、開いて変えていれば、開いたままで WM_DESTROY の前に見る窓と知らせる窓へ知らせ、その後で無い文字の形式を足す (知らせの形式の数は足す前)。持ち主でない窓が開いて変えたまま壊れると、知らせも形式も足さずに閉じる。
+- 遅い描画: 取ると持ち主へ WM_RENDERFORMAT (足した形式なら元の形式の番号)。その中の SetClipboardData は通し番号を進めない。描かなければ NULL で最後のエラーは 0 (形式は残る)。持ち主を壊すと WM_DESTROY の前に WM_RENDERALLFORMATS (描いていない形式が無くても) を送り、描かれなかった形式と、元の無くなった足した文字の形式を外して (CF_LOCALE は残る) 通し番号を一つ進める。外したか、開いて変えていれば、開いたままで WM_DESTROY の前に見る窓と知らせる窓へ知らせ、開いていればその後で無い文字の形式を足す (知らせの形式の数は足す前)。閉じていれば、CF_TEXT を外して CF_UNICODETEXT が残っても足さない。持ち主でない窓が開いて変えたまま壊れると、知らせも形式も足さずに閉じる。
 - 見る窓: SetClipboardViewer はすぐに WM_DRAWCLIPBOARD (wParam は持ち主) を送り、知らせる窓にも WM_CLIPBOARDUPDATE を投函する (NULL を渡しても投函する)。開いて変えた後に替えると、その後の CloseClipboard は知らせず、文字の形式も足さない。ChangeClipboardChain は頭でない窓なら頭へ WM_CHANGECBCHAIN を送り、その答え (DefWindowProcA は 0) を返す。壊した窓は鎖から外れる。
 - 知らせる窓: WM_CLIPBOARDUPDATE の wParam は形式の数 (空にして閉じただけなら 0)。後に足した窓から投函する。
 - GetClipboardFormatNameA の大きさ 0 と 1 は 122 で何も書かない。5 なら 4 字と 0。

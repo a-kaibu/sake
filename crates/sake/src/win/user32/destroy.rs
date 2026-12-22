@@ -142,7 +142,7 @@ fn descendant(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, index: u32) -> Option<Hwnd> {
 ///
 /// # 契約
 /// - 拒む: [`super::clipboard::announce`] の拒むもの
-/// - 後: 描かなかった形式を外し、外したか開いて変えていれば知らせて無い文字の形式を足し、`after` へ続ける @test(sake::guests clipboard2::the_default_host_matches_windows)
+/// - 後: 描かなかった形式を外し、外したか開いて変えていれば知らせて (開いていれば無い文字の形式を足す)、`after` へ続ける @test(sake::guests clipboard2::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 知らせる途中で止まる
 fn disown(ctx: &mut Ctx<'_, '_, User>, owner: Hwnd, after: Announced) -> Result<Reply, End> {
