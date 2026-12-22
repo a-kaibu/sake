@@ -193,6 +193,17 @@
 - A 版と同じ規則で、日本語の名前のディレクトリへも移れて消せる。SetCurrentDirectoryW の空の名前は ERROR_INVALID_NAME
   (A 版の名前の解決では PATH_NOT_FOUND になる形)。
 
+## WaitForMultipleObjects・スレッドの優先度・SetFilePointerEx (guest/waitmany.golden・guest/seekex.golden、808、2026-12-21、体験版 2199)
+
+- 数は 1 から 64。0 と 65 は WAIT_FAILED・87。閉じたハンドルと NULL は 6。ファイルの写像のハンドルは待てず 5。待てないハンドルが並べば最初のものの誤りになる。
+- 一つを待つ形は番号の小さい合図を選んで WAIT_OBJECT_0 + 番号を返し、選んだものだけを消費する。同じハンドルを 2 度並べてもよい。
+- 全てを待つ形は揃うまで何も消費しない。揃えば 0 を返して全てを消費する。同じハンドルを 2 度並べれば 87。
+- 捨てられたミューテックスは、一つを待つ形では 0x80 + 番号、全てを待つ形では 0x80。所有は移る。既に持つミューテックスは回数が増える。
+- 成功と時間切れは最後のエラーを変えない。スレッドのハンドルは終わりで合図される。
+- CreateThread の SECURITY_ATTRIBUTES (12, NULL, TRUE) は成功する。
+- 優先度: 初めは 0。GetThreadPriority の失敗は 0x7FFFFFFF・6。-15 と 15 と -2 から 2 が入り、他は 87 で変わらない。終わったスレッドも読み書きでき、初めは 0。
+- SetFilePointerEx: 64 ビットで動かし、負になる先・桁あふれは 131 (0x83)、知らない起点は 87 (負でも 87)、ファイルでないハンドルは 6。失敗は出力もファイルの位置も変えない。成功は最後のエラーを変えず、出力が NULL でも動く。0xffffffff で終わる位置も成功。
+
 ## lstrcmpA (guest/lstrcmpa.golden、808、2026-12-21、体験版 f5b8)
 
 - 答えは測った 20 の ASCII の組の全てで CompareStringA(LOCALE_USER_DEFAULT, 0) の答えから 2 を引いた値と同じ: 小文字は大文字より前 (a < A)、ハイフンとアポストロフィは後ろに回り (a-b > ab)、空白は前 (a b < ab)。

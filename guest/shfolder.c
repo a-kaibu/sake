@@ -143,6 +143,7 @@ void entry(void) {
     location("appdata", 0x1A, "\\AppData\\Roaming");
     location("local_appdata", 0x1C, "\\AppData\\Local");
     location("unknown", 0x7F, "");
+    location("program_files", 0x26, "\\Program Files (x86)");
     path[0] = 'x';
     path[1] = 0;
     SetLastError(MARK);

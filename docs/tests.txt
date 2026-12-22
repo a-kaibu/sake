@@ -250,6 +250,7 @@ sake-cpu::exec contract::shift_counts_in_cl_use_the_low_byte_of_ecx
 sake-cpu::exec contract::the_budget_counts_instructions_and_rep_iterations
 sake-cpu::exec contract::unmasked_exceptions_record_the_opcode_after_prefixes
 sake-cpu::exec contract::unsupported_and_undefined_instructions_are_different
+sake-cpu::exec contract::word_flags_push_and_pop_two_bytes
 sake-cpu::exec contract::x87_waits_raise_the_pending_float_error
 sake-cpu::iced any_bytes_agree_with_iced
 sake-cpu::iced every_prefixed_two_byte_opcode_agrees_with_iced_at_every_length
@@ -592,6 +593,7 @@ sake::cp932 cp932::every_strict_encoding_decodes_back
 sake::critsec critsec::a_single_thread_matches_the_model
 sake::critsec critsec::an_uninitialized_section_is_unsupported_or_busy
 sake::critsec critsec::any_working_host_matches_windows
+sake::ddraw ddraw::a_part_of_a_transfer_matches_the_whole
 sake::ddraw ddraw::fills_change_only_the_rectangle
 sake::ddraw ddraw::high_bits_are_found_only_in_the_rectangle
 sake::ddraw ddraw::pitches_round_rows_up_to_eight_bytes
@@ -823,6 +825,8 @@ sake::guests ddcaps::any_working_host_matches_windows
 sake::guests ddcaps::the_default_host_matches_windows
 sake::guests ddclip::any_working_host_matches_windows
 sake::guests ddclip::the_default_host_matches_windows
+sake::guests ddclipfree::any_working_host_matches_windows
+sake::guests ddclipfree::the_default_host_matches_windows
 sake::guests dddc::any_working_host_matches_windows
 sake::guests dddc::the_default_host_matches_windows
 sake::guests ddenum::any_working_host_matches_windows
@@ -897,6 +901,8 @@ sake::guests dsound8::any_working_host_matches_windows
 sake::guests dsound8::the_default_host_matches_windows
 sake::guests dsound::any_working_host_matches_windows
 sake::guests dsound::the_default_host_matches_windows
+sake::guests dsoundseven::any_working_host_matches_windows
+sake::guests dsoundseven::the_default_host_matches_windows
 sake::guests dynamic::any_working_host_matches_windows
 sake::guests dynamic::the_default_host_matches_windows
 sake::guests earlier_failing_behaviors_match_windows
@@ -1130,10 +1136,14 @@ sake::guests mapmode::the_default_host_matches_windows
 sake::guests mbcs::any_working_host_matches_windows
 sake::guests mbcs::the_default_host_matches_windows
 sake::guests mbcs_matches_japanese_windows
+sake::guests mcierror::any_working_host_matches_windows
+sake::guests mcierror::the_default_host_matches_windows
 sake::guests mcistring::any_working_host_matches_windows
 sake::guests mcistring::the_default_host_matches_windows
 sake::guests menu::any_working_host_matches_windows
 sake::guests menu::the_default_host_matches_windows
+sake::guests menuedit::any_working_host_matches_windows
+sake::guests menuedit::the_default_host_matches_windows
 sake::guests menuicon::any_working_host_matches_windows
 sake::guests menuicon::the_default_host_matches_windows
 sake::guests menusep::any_working_host_matches_windows
@@ -1319,6 +1329,8 @@ sake::guests secdir::any_working_host_matches_windows
 sake::guests secdir::the_default_host_matches_windows
 sake::guests seek::any_working_host_matches_windows
 sake::guests seek::the_default_host_matches_windows
+sake::guests seekex::any_working_host_matches_windows
+sake::guests seekex::the_default_host_matches_windows
 sake::guests seh::any_working_host_matches_windows
 sake::guests seh::the_default_host_matches_windows
 sake::guests sehbadtarget::any_working_host_matches_windows
@@ -1480,6 +1492,8 @@ sake::guests vprotimg::any_working_host_matches_windows
 sake::guests vprotimg::the_default_host_matches_windows
 sake::guests vquery::any_working_host_matches_windows
 sake::guests vquery::the_default_host_matches_windows
+sake::guests waitmany::any_working_host_matches_windows
+sake::guests waitmany::the_default_host_matches_windows
 sake::guests waittimer::any_working_host_matches_windows
 sake::guests waittimer::the_default_host_matches_windows
 sake::guests wavetext::any_working_host_matches_windows

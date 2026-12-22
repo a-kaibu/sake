@@ -8,7 +8,7 @@
 
 pub(super) mod security;
 
-use self::security::directory_security;
+pub(super) use self::security::plain_security;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -323,7 +323,7 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
 }
 
 /// # 契約
-/// - 拒む: [`security::directory_security`] の拒む属性と、`change` の拒むもの
+/// - 拒む: [`security::plain_security`] の拒む属性と、`change` の拒むもの
 /// - 後: `change` の CreateDirectory の答え (記述子の無い属性は NULL と同じ) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
@@ -332,12 +332,12 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryA";
-    directory_security(ctx, API, security)?;
+    plain_security(ctx, API, security)?;
     change(ctx, API, name, Chars::Ansi, Change::CreateDirectory)
 }
 
 /// # 契約
-/// - 拒む: [`security::directory_security`] の拒む属性と `change` の拒むもの
+/// - 拒む: [`security::plain_security`] の拒む属性と `change` の拒むもの
 /// - 後: CreateDirectoryA と同じ (名前は UTF-16) @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
@@ -346,7 +346,7 @@ fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryW";
-    directory_security(ctx, API, security)?;
+    plain_security(ctx, API, security)?;
     change(ctx, API, name, Chars::Wide, Change::CreateDirectory)
 }
 

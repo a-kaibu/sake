@@ -115,8 +115,8 @@ impl Exec<'_> {
             | Op::Cmpxchg { .. }
             | Op::Pushad
             | Op::Popad
-            | Op::Pushfd
-            | Op::Popfd
+            | Op::Pushf { .. }
+            | Op::Popf { .. }
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
@@ -238,8 +238,8 @@ impl Exec<'_> {
             | Op::Pop { .. }
             | Op::Pushad
             | Op::Popad
-            | Op::Pushfd
-            | Op::Popfd
+            | Op::Pushf { .. }
+            | Op::Popf { .. }
             | Op::Lahf
             | Op::Sahf
             | Op::Flag(_)

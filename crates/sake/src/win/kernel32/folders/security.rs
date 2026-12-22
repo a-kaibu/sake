@@ -19,7 +19,7 @@ use crate::win::kernel32::Kernel32;
 ///
 /// 篩型で絞らない: ゲストの番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
-pub(super) fn directory_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
+pub(in crate::win::kernel32) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
     let Some(field) = descriptor_field(security) else { return Ok(()) };
     let mut descriptor = [0; 4];
     abi::read_into(ctx.process(), ctx.env(), Va::new(field), &mut descriptor).or_unsupported(api, Kernel32Case::UnreadableSecurityAttributes)?;

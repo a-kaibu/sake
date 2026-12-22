@@ -87,30 +87,36 @@ pub(super) fn popad(e: &mut Emit, eip: u32) {
 }
 
 /// # 契約
-/// - 後: PUSHFD の作用を書く: pushed の import の値を積む @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+/// - 後: PUSHFD (`narrow` なら PUSHFW) の作用を書く: pushed の import の値 (PUSHFW は下の 16 ビット) を積む @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
 ///
 /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
-#[flux_rs::spec(fn(&mut Emit, u32) -> ())]
-pub(super) fn pushfd(e: &mut Emit, eip: u32) {
+#[flux_rs::spec(fn(&mut Emit, bool, u32) -> ())]
+pub(super) fn pushf(e: &mut Emit, narrow: bool, eip: u32) {
     e.old_flags();
     e.call(Import::Pushed);
     let value = e.keep();
-    e.push(value, eip);
+    e.push_width(if narrow { Width::W16 } else { Width::W32 }, value, eip);
     e.commit();
 }
 
 /// # 契約
-/// - 後: POPFD の作用を書く: 下ろした値を popped の import で EFLAGS にし、TF が変わりうるのでブロックを終えて次の命令 `next` で Next で抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+/// - 後: POPFD (`narrow` なら POPFW) の作用を書く: 下ろした値 (POPFW は今の EFLAGS の上の 16 ビットを継いだもの) を popped の import で EFLAGS にし、TF が変わりうるのでブロックを終えて次の命令 `next` で Next で抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
 ///
 /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
-#[flux_rs::spec(fn(&mut Emit, u32, u32) -> ())]
-pub(super) fn popfd(e: &mut Emit, eip: u32, next: u32) {
-    let value = e.pop(eip);
+#[flux_rs::spec(fn(&mut Emit, bool, u32, u32) -> ())]
+pub(super) fn popf(e: &mut Emit, narrow: bool, eip: u32, next: u32) {
+    let value = e.pop_width(if narrow { Width::W16 } else { Width::W32 }, eip);
     let flags = e.shadow_flags();
     e.old_flags();
     e.get(value);
+    if narrow {
+        e.old_flags();
+        e.konst(0xFFFF_0000);
+        e.op(Instruction::I32And);
+        e.op(Instruction::I32Or);
+    }
     e.call(Import::Popped);
     e.set(flags);
     e.commit();
