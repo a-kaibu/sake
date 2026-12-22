@@ -2,14 +2,11 @@
 
 use crate::enable::{Cap, Enables};
 use crate::light::{Glow, LIGHTS, Light, Lighting, Material, Scales};
-use crate::number::narrow;
+use crate::number::{narrow, wrapped_index};
 use crate::shape::corner::zip;
 
 /// 光の入り切り。
 const CAPS: [Cap; LIGHTS] = [Cap::Light0, Cap::Light1, Cap::Light2, Cap::Light3, Cap::Light4, Cap::Light5, Cap::Light6, Cap::Light7];
-
-/// 色の番号の数 (8 ビット)。
-const INDEXES: f32 = 256.0;
 
 /// 冪の表の、終わりの番号。
 const LAST: f64 = 255.0;
@@ -217,7 +214,7 @@ impl Lighting {
     ///
     /// # 契約
     /// - 後: 環境光の番号から、拡散光の強さで拡散光の番号へ、鏡面光の強さで鏡面光の番号へ動かした番号。鏡面光の番号を超えず、
-    ///   負なら 256 を法とする番号 @test(indexes_move_between_the_material_indexes) @test(sake::guests gldraw::the_default_host_matches_windows)
+    ///   [`wrapped_index`] で 8 ビットにする @test(indexes_move_between_the_material_indexes) @test(sake::guests gldraw::the_default_host_matches_windows)
     #[must_use]
     pub fn shade_index(&self, enables: Enables, material: &Material, spot: &Spot) -> f32 {
         let (mut diffused, mut shone) = (0.0, 0.0);
@@ -229,7 +226,7 @@ impl Lighting {
         }
         let ([ambient, diffuse, specular], shone) = (material.indexes, shone.min(1.0));
         let index = ((ambient + shone * (specular - ambient)) + (1.0 - shone) * (diffused * (diffuse - ambient))).min(specular);
-        if index < 0.0 { index.rem_euclid(INDEXES) } else { index }
+        wrapped_index(index)
     }
 }
 

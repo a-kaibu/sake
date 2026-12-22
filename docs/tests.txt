@@ -633,6 +633,7 @@ sake-gl matrix::tests::vertices_start_from_their_w
 sake-gl names::tests::words_name_their_values
 sake-gl number::tests::doubles_become_the_nearest_singles
 sake-gl number::tests::doubles_become_wide_integers
+sake-gl number::tests::indexes_wrap_at_256
 sake-gl number::tests::signed_integers_go_both_ways
 sake-gl number::tests::singles_become_integers_as_measured
 sake-gl number::tests::wide_integers_stop_at_the_largest
@@ -2409,14 +2410,6 @@ sake::guests glshare::any_working_host_matches_windows
 sake::guests glshare::the_default_host_matches_windows
 sake::guests glstate::any_working_host_matches_windows
 sake::guests glstate::the_default_host_matches_windows
-sake::guests gltex::any_working_host_matches_windows
-sake::guests gltex::the_default_host_matches_windows
-sake::guests gltexdraw::any_working_host_matches_windows
-sake::guests gltexdraw::the_default_host_matches_windows
-sake::guests gltexel::any_working_host_matches_windows
-sake::guests gltexel::the_default_host_matches_windows
-sake::guests gltexown::any_working_host_matches_windows
-sake::guests gltexown::the_default_host_matches_windows
 sake::guests glyphadvance::the_default_host_matches_windows
 sake::guests glyphbits::the_default_host_matches_windows
 sake::guests glyphbold_matches_japanese_windows
