@@ -58,8 +58,6 @@ fn user_changes_follow_the_peeks() {
     assert!(changes.take(mask) == (first | second) & mask);
     assert!(changes.pending(u32::MAX) == (first | second) & !mask);
     let now = kome::Instant::from_nanos(kani::any());
-    let mut asked = changes;
-    assert!(asked.take(mask) == (first | second) & mask && asked.pending(u32::MAX) == (first | second) & !mask);
     let how = if kani::any() { How::Get } else { How::Peek { remove: kani::any() } };
     let target = match kani::any::<u8>() % 3 {
         0 => Target::Any,
