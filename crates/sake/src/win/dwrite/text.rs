@@ -3,6 +3,7 @@
 use super::api::E_INVALIDARG;
 use super::cases::DwriteCase;
 use super::format::{Choice, Copy, Format, Shown, Spacing, Trimming, copy};
+use super::held::kind;
 use super::object::Kind;
 use super::{Dwrite, real};
 use crate::end::End;
@@ -13,7 +14,7 @@ use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 
 /// 入れ物が足りない失敗 (HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER))。
-const SHORT_BUFFER: u32 = 0x8007_007A;
+pub(super) const SHORT_BUFFER: u32 = 0x8007_007A;
 
 /// ポインタ `this` の形式。
 ///
@@ -25,10 +26,8 @@ const SHORT_BUFFER: u32 = 0x8007_007A;
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Format, End>)]
 fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Format, End> {
-    match ctx.dll().objects.kind_ref(this) {
-        Some(Kind::Format(format)) => Ok(format),
-        Some(Kind::Factory { .. } | Kind::Params(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
-    }
+    let Kind::Format(format) = kind(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    Ok(format)
 }
 
 /// ポインタ `this` の形式を、書き換えられる形で借りる。
@@ -42,10 +41,8 @@ fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Res
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<&mut Format, End>)]
 fn format_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a mut Format, End> {
-    match ctx.dll_mut().objects.kind_mut(this) {
-        Some(Kind::Format(format)) => Ok(format),
-        Some(Kind::Factory { .. } | Kind::Params(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
-    }
+    let Some(Kind::Format(format)) = ctx.dll_mut().objects.kind_mut(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    Ok(format)
 }
 
 /// 受けたかの答え。
@@ -94,7 +91,7 @@ fn chosen(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, choice: Choic
 ///
 /// 篩型で絞らない: 番地と語はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, &[u32]) -> Result<Reply, End>)]
-fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Result<Reply, End> {
+pub(super) fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Result<Reply, End> {
     Ok(match ctx.write_or_raise(out, words.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>().as_slice())? {
         Ok(()) => Reply::Return(S_OK),
         Err(reply) => reply,
@@ -123,7 +120,7 @@ pub(super) fn measured(length: usize) -> Result<u32, End> {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, Vec<u16>, (Va, u32)) -> Result<Reply, End>)]
-fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, mut units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
+pub(super) fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, mut units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
     if out.get() == 0 {
         return Err(unsupported(api, DwriteCase::NullNameBuffer));
     }

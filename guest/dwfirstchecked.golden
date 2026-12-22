@@ -1,0 +1,14 @@
+dwfirstchecked: start
+factory=0x00000000 error=0x00001234
+second=0x00000000 error=0x00001234
+checked=0x00000000 error=0x00000000
+unchecked=0x00000000 error=0x00001234
+checked again=0x00000000 error=0x00001234
+second checked=0x00000000 error=0x00000000
+second checked again=0x00000000 error=0x00001234
+shared=0x00000000 error=0x00001234 out=0x00000001
+shared checked=0x00000000 error=0x00000000
+shared checked again=0x00000000 error=0x00001234
+format=0x00000000 error=0x00001234 out=0x00000001
+type=0x80070057 error=0x00001234 out=0x00000000
+dwfirstchecked: done

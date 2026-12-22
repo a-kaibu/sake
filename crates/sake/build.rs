@@ -30,6 +30,8 @@
 //! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
 //! guest/dxfont.golden と guest/dxfont.ja-golden から作る (build/dxfont.rs)。
 //!
+//! DirectWrite のシステムの書体の集まりの表 (`OUT_DIR/dwfonts_table.rs`) は guest/dwfonts.golden から作る (build/dwfonts.rs)。
+//!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
 
@@ -53,6 +55,8 @@ mod ctype;
 mod d3d8;
 #[path = "build/d3d9.rs"]
 mod d3d9;
+#[path = "build/dwfonts.rs"]
+mod dwfonts;
 #[path = "build/dxfont.rs"]
 mod dxfont;
 #[path = "build/fold.rs"]
@@ -241,6 +245,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::write(out.join("syscolor_table.rs"), literal::readable(&table))?;
     let [fontenum, fontenum_932, fontfam, widefont] = fontlist_tables(&guest, &out)?;
     let menu_files = menu_tables(&guest, &out, &measured)?;
+    let dwfonts = guest.join("dwfonts.golden");
+    emit(&out, &dwfonts, "dwfonts_table.rs", dwfonts::generate)?;
     let localesex = guest.join("localesex.golden");
     emit(&out, &localesex, "locale_names_table.rs", localenames::generate)?;
     let localealt = guest.join("localealt.golden");
@@ -258,7 +264,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localealt, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
+    let mut files = vec![dwfonts, d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localealt, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);

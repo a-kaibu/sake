@@ -17,7 +17,7 @@
 use crate::emit::Lines;
 
 /// `\uXXXX` を戻した文字列。
-fn unescape(text: &str) -> Result<String, String> {
+pub fn unescape(text: &str) -> Result<String, String> {
     let mut out = String::new();
     let mut rest = text;
     while let Some(at) = rest.find("\\u") {

@@ -10,7 +10,7 @@ use sake_testkit::machine_fonts;
 fn gothic() -> FontFile {
     let fonts = machine_fonts().unwrap();
     let (_, bytes) = fonts.iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    FontFile::parse(bytes).unwrap()
+    FontFile::parse("msgothic.ttc", bytes).unwrap()
 }
 
 /// 命令の無いフォントの、em が 64 単位で横 32・縦 64 画素の機械。CVT は 10 と -3。

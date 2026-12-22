@@ -8,7 +8,7 @@ use crate::win::gdi32::text::cleartype::Dropout;
 pub(in crate::win::gdi32::text) fn gothic() -> FontFile {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let (_, bytes) = fonts.into_iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    FontFile::parse(&bytes).unwrap()
+    FontFile::parse("msgothic.ttc", &bytes).unwrap()
 }
 
 /// UTF-16 の綴り。
