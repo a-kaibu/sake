@@ -15,9 +15,9 @@ pub(crate) mod capture;
 pub(crate) mod track;
 
 use crate::win::cases::User32Case;
-use kome::{ProcessId, ThreadId};
+use kome::ThreadId;
 
-use keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
+use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::{Check, Effect, Send, Param, Step, WindowPos};
 use super::{Hwnd, Message, Point, TickCount};
 use crate::end::End;
@@ -170,6 +170,18 @@ impl Default for Desktop {
 }
 
 impl Desktop {
+    /// 活性のウィンドウが `hwnd` なら、活性のウィンドウが無い状態にする (知らせは送らない)。
+    ///
+    /// # 契約
+    /// - 後: `hwnd` が活性なら活性を無しにし、前面でない印も下ろす。違えば何も変えない @test(the_gui_scenario_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
+    /// - 変える: self.active, self.behind
+    pub fn lose_active(&mut self, hwnd: Hwnd) {
+        if self.active == Some(hwnd) {
+            self.active = None;
+            self.behind = false;
+        }
+    }
+
     /// ウィンドウを忘れる。
     ///
     /// # 契約
@@ -186,10 +198,7 @@ impl Desktop {
         if self.capture == Some(hwnd) {
             self.capture = None;
         }
-        if self.active == Some(hwnd) {
-            self.active = None;
-            self.behind = false;
-        }
+        self.lose_active(hwnd);
         if self.last_active == Some(hwnd) {
             self.last_active = None;
         }
@@ -311,32 +320,18 @@ pub fn point_lparam(pt: Point) -> u32 {
 /// - 順序: 列へ積んでからスレッドを起こす
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut User, ProcessId, &mut Env, Hwnd, (u32, u32, u32), Kind) -> Result<(), End>)]
-fn queue_input(user: &mut User, process: ProcessId, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam, lparam): (u32, u32, u32), kind: Kind) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut User, &mut Env, Hwnd, (u32, u32, u32), Kind) -> Result<(), End>)]
+fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam, lparam): (u32, u32, u32), kind: Kind) -> Result<(), End> {
     let thread = user.window(hwnd.0).ok_or(state("入力の宛先のウィンドウが無い"))?.thread;
     let pt = user.desktop.cursor;
     let time = TickCount::at(env.kernel.now());
     let serial = user.desktop.take_serial();
     let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind };
-    super::msg::ensure_queue(user, process, env, thread)?;
+    super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
-    match queue.input.back_mut() {
-        Some(last) if message == WM_MOUSEMOVE && last.message.message == WM_MOUSEMOVE && last.message.hwnd == hwnd.0 => *last = entry,
-        Some(last)
-            if message == WM_KEYDOWN
-                && last.message.message == WM_KEYDOWN
-                && last.message.hwnd == hwnd.0
-                && last.message.wparam == wparam
-                && lparam & (1 << 30) != 0
-                && last.kind == entry.kind =>
-        {
-            last.message.lparam = keys::repeat(last.message.lparam);
-        }
-        Some(_) | None => queue.input.push_back(entry),
-    }
+    queue.push_input(entry);
     let wake = queue.wake;
-    env.kernel.signal(process, wake, kome::SignalOp::Set(1))?;
-    Ok(())
+    super::msg::signal_from(env, thread, wake)
 }
 
 /// 離れを追跡しているウィンドウがカーソルの下に無ければ、追跡を終えて WM_MOUSELEAVE (0, 0) を積む (TrackMouseEvent の
@@ -347,13 +342,13 @@ fn queue_input(user: &mut User, process: ProcessId, env: &mut Env<'_>, hwnd: Hwn
 /// - 後: 追跡しているウィンドウがカーソルの下の最も前のウィンドウでなければ、追跡を終えてそのウィンドウへ WM_MOUSELEAVE を積む。他は何もしない @test(the_track_scenario_translated_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 追跡を終えた後で `queue_input` が止まる
-pub(super) fn leave(user: &mut User, process: ProcessId, env: &mut Env<'_>) -> Result<(), End> {
+pub(super) fn leave(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
     let Some(tracked) = user.desktop.tracking else { return Ok(()) };
     if user.window_at(user.desktop.cursor) == Some(tracked) {
         return Ok(());
     }
     user.desktop.tracking = None;
-    queue_input(user, process, env, tracked, (WM_MOUSELEAVE, 0, 0), Kind::Leave)
+    queue_input(user, env, tracked, (WM_MOUSELEAVE, 0, 0), Kind::Leave)
 }
 
 /// WM_MOUSELEAVE。
@@ -367,13 +362,13 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 /// - 後: 追跡しているウィンドウがカーソルの下に無ければ追跡を終え、下にこのアプリの別のウィンドウがあれば WM_MOUSELEAVE を積み、無ければ届けていない離れとして覚える @test(the_track_scenario_translated_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 追跡を終えた後で `queue_input` が止まる
-fn moved_out(user: &mut User, process: ProcessId, env: &mut Env<'_>) -> Result<(), End> {
+fn moved_out(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
     let Some(tracked) = user.desktop.tracking else { return Ok(()) };
     match user.window_at(user.desktop.cursor) {
         Some(hwnd) if hwnd == tracked => Ok(()),
         Some(_) => {
             user.desktop.tracking = None;
-            queue_input(user, process, env, tracked, (WM_MOUSELEAVE, 0, 0), Kind::Leave)
+            queue_input(user, env, tracked, (WM_MOUSELEAVE, 0, 0), Kind::Leave)
         }
         None => {
             user.desktop.tracking = None;
@@ -390,9 +385,9 @@ fn moved_out(user: &mut User, process: ProcessId, env: &mut Env<'_>) -> Result<(
 /// - 後: 届けていない離れを消し、あればそのウィンドウへ WM_MOUSELEAVE を積む @test(the_track_scenario_translated_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 離れを消した後で `queue_input` が止まる
-fn deliver_leaving(user: &mut User, process: ProcessId, env: &mut Env<'_>) -> Result<(), End> {
+fn deliver_leaving(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
     match user.desktop.leaving.take() {
-        Some(left) => queue_input(user, process, env, left, (WM_MOUSELEAVE, 0, 0), Kind::Leave),
+        Some(left) => queue_input(user, env, left, (WM_MOUSELEAVE, 0, 0), Kind::Leave),
         None => Ok(()),
     }
 }
@@ -405,14 +400,14 @@ fn deliver_leaving(user: &mut User, process: ProcessId, env: &mut Env<'_>) -> Re
 /// - 後: 離れを扱い、宛先 ([`mouse_target`]) があれば届けていない離れの WM_MOUSELEAVE と WM_MOUSEMOVE をこの順に積む。無ければ離れを扱うだけ @test(the_track_scenario_translated_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — `queue_input` の失敗
-pub(super) fn mouse_move(user: &mut User, process: ProcessId, env: &mut Env<'_>) -> Result<(), End> {
-    moved_out(user, process, env)?;
+pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
+    moved_out(user, env)?;
     let pt = user.desktop.cursor;
     let Some((hwnd, captured)) = mouse_target(user, pt, false) else { return Ok(()) };
-    deliver_leaving(user, process, env)?;
+    deliver_leaving(user, env)?;
     let lparam = client_lparam(user, hwnd, pt)?;
     let mk = user.desktop.mk();
-    queue_input(user, process, env, hwnd, (WM_MOUSEMOVE, mk, lparam), Kind::Mouse { button: None, captured })
+    queue_input(user, env, hwnd, (WM_MOUSEMOVE, mk, lparam), Kind::Mouse { button: None, captured })
 }
 
 /// マウスのボタン。
@@ -472,14 +467,14 @@ const fn button_vk(button: Button) -> Vk {
 /// - 順序: カーソルを動かしてから積む @test(the_input_scenario_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut User, ProcessId, &mut Env, i32, i32) -> Result<(), End>)]
-pub fn move_cursor(user: &mut User, process: ProcessId, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut User, &mut Env, i32, i32) -> Result<(), End>)]
+pub fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
     let pt = Point { x: x.clamp(0, SCREEN.x.saturating_sub(1)), y: y.clamp(0, SCREEN.y.saturating_sub(1)) };
     if pt == user.desktop.cursor {
         return Ok(());
     }
     user.desktop.cursor = pt;
-    mouse_move(user, process, env)
+    mouse_move(user, env)
 }
 
 /// ホストからの入力の機器の出来事一つを処理する ([`inject_event`])。
@@ -491,7 +486,7 @@ pub fn move_cursor(user: &mut User, process: ProcessId, env: &mut Env<'_>, x: i3
 /// - 失敗: 変えうる env, win — [`inject_event`] の失敗 @test(the_input_scenario_matches_windows)
 pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
     win.quiet_ended(env)?;
-    inject_event(&mut win.user32, win.core.process, env, event)
+    inject_event(&mut win.user32, env, event)
 }
 
 /// 入力の機器の出来事一つを処理する。
@@ -502,14 +497,14 @@ pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEven
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 非同期のキーの状態を変えた後で拒むか、積む途中で止まる @test(the_input_scenario_matches_windows)
 /// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
-pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
+pub fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
     match event {
-        InputEvent::Move { x, y } => move_cursor(user, process, env, x, y),
+        InputEvent::Move { x, y } => move_cursor(user, env, x, y),
         InputEvent::Button { button, down } => {
             user.desktop.keys.press_async(button_vk(button), None, down);
             let pt = user.desktop.cursor;
             let Some((hwnd, captured)) = mouse_target(user, pt, true) else { return Ok(()) };
-            deliver_leaving(user, process, env)?;
+            deliver_leaving(user, env)?;
             if down {
                 let root = user.root_of(hwnd);
                 if !user.desktop.focused || user.desktop.active != Some(root) {
@@ -518,23 +513,23 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
                 // 他のアプリが前面なら、押した時に前面になる (Windows 実機 guest/dxclick.golden)。
                 if user.desktop.behind {
                     let steps = api::foreground_steps(user, root);
-                    deliver(user, process, env, root, steps)?;
+                    deliver(user, env, root, steps)?;
                 }
             }
             let lparam = client_lparam(user, hwnd, pt)?;
             let mk = user.desktop.mk();
-            queue_input(user, process, env, hwnd, (button_message(button, down), mk, lparam), Kind::Mouse { button: Some((button, down)), captured })
+            queue_input(user, env, hwnd, (button_message(button, down), mk, lparam), Kind::Mouse { button: Some((button, down)), captured })
         }
         InputEvent::Wheel { delta } => {
             let pt = user.desktop.cursor;
             let Some(hit) = user.window_at(pt) else { return Ok(()) };
             let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
             let wparam = u32::from(delta.cast_unsigned()) << 16 | user.desktop.mk();
-            queue_input(user, process, env, focus, (WM_MOUSEWHEEL, wparam, point_lparam(pt)), Kind::Wheel { hit })
+            queue_input(user, env, focus, (WM_MOUSEWHEEL, wparam, point_lparam(pt)), Kind::Wheel { hit })
         }
-        InputEvent::Key { vk, scan, down } => key(user, process, env, vk, scan, down, None),
-        InputEvent::Text { unit, down } => key(user, process, env, VK_PACKET, Scan { code: 0, extended: false }, down, Some(unit)),
-        InputEvent::Focus { focused } => host_focus(user, process, env, focused),
+        InputEvent::Key { vk, scan, down } => key(user, env, vk, scan, down, None),
+        InputEvent::Text { unit, down } => key(user, env, VK_PACKET, Scan { code: 0, extended: false }, down, Some(unit)),
+        InputEvent::Focus { focused } => host_focus(user, env, focused),
         InputEvent::Ime(_) => Err(unsupported(INPUT, User32Case::ImeInput)),
     }
 }
@@ -547,8 +542,8 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
 /// - 順序: 前の状態を読んでから非同期の状態を変え、その後でメッセージを積む
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut User, ProcessId, &mut Env, Vk, Scan, bool, Option<u16>) -> Result<(), End>)]
-fn key(user: &mut User, process: ProcessId, env: &mut Env<'_>, vk: Vk, scan: Scan, down: bool, packet: Option<u16>) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut User, &mut Env, Vk, Scan, bool, Option<u16>) -> Result<(), End>)]
+fn key(user: &mut User, env: &mut Env<'_>, vk: Vk, scan: Scan, down: bool, packet: Option<u16>) -> Result<(), End> {
     let (generic, side) = keys::sides(vk, scan);
     let was_down = user.desktop.keys.down(side.unwrap_or(generic));
     user.desktop.keys.press_async(generic, side, down);
@@ -558,7 +553,7 @@ fn key(user: &mut User, process: ProcessId, env: &mut Env<'_>, vk: Vk, scan: Sca
     let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
     let message = if down { WM_KEYDOWN } else { WM_KEYUP };
     let lparam = keys::key_lparam(scan, false, was_down && down, down);
-    queue_input(user, process, env, focus, (message, u32::from(generic.0), lparam), Kind::Key { side, down, packet })
+    queue_input(user, env, focus, (message, u32::from(generic.0), lparam), Kind::Key { side, down, packet })
 }
 
 /// 活性化の変化 (Z 順の WINDOWPOS)。
@@ -623,7 +618,7 @@ pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 前面の印と活性の印を変えた後で積む途中で止まる
 /// - 順序: 活性の印を変えてから段を積む
-fn host_focus(user: &mut User, process: ProcessId, env: &mut Env<'_>, focused: bool) -> Result<(), End> {
+fn host_focus(user: &mut User, env: &mut Env<'_>, focused: bool) -> Result<(), End> {
     if user.desktop.focused == focused {
         return Ok(());
     }
@@ -634,12 +629,12 @@ fn host_focus(user: &mut User, process: ProcessId, env: &mut Env<'_>, focused: b
         };
         user.desktop.active = Some(hwnd);
         let steps = activation_steps(user, hwnd, OTHER_APP_THREAD)?;
-        deliver(user, process, env, hwnd, steps)
+        deliver(user, env, hwnd, steps)
     } else {
         let Some(hwnd) = user.desktop.active.take() else { return Ok(()) };
         user.desktop.behind = false;
         user.desktop.last_active = Some(hwnd);
-        deliver(user, process, env, hwnd, deactivation_steps(hwnd, OTHER_APP_THREAD))
+        deliver(user, env, hwnd, deactivation_steps(hwnd, OTHER_APP_THREAD))
     }
 }
 
@@ -651,14 +646,13 @@ fn host_focus(user: &mut User, process: ProcessId, env: &mut Env<'_>, focused: b
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 待ち行列を作るか段を積んだ後で起こす途中で止まる @test(the_gui_scenario_matches_windows)
 /// - 順序: 段を積んでからスレッドを起こす @test(the_gui_scenario_matches_windows)
-pub fn deliver(user: &mut User, process: ProcessId, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>) -> Result<(), End> {
+pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>) -> Result<(), End> {
     let thread = user.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?.thread;
-    super::msg::ensure_queue(user, process, env, thread)?;
+    super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
     queue.incoming.extend(steps);
     let wake = queue.wake;
-    env.kernel.signal(process, wake, kome::SignalOp::Set(1))?;
-    Ok(())
+    super::msg::signal_from(env, thread, wake)
 }
 
 /// `window` のクライアントの全体を更新の領域にして消去を求める。
@@ -679,7 +673,7 @@ fn invalidate_all(window: &mut super::Window) {
 /// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える (壊れたウィンドウは何もしない)、ホストへ見せる、マウスの捕まえを替える、ボタンの状態を替える、子孫と一緒に移す @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
-pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
+pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
     match effect {
         Effect::Show(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
@@ -712,7 +706,7 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
             user.desktop.active = None;
             user.desktop.behind = false;
         }
-        Effect::Arranged => mouse_move(user, process, env)?,
+        Effect::Arranged => mouse_move(user, env)?,
         Effect::Invalidate(hwnd) => {
             invalidate_all(user.windows.get_mut(&hwnd).ok_or(state("描き直すウィンドウが無い"))?);
         }
@@ -737,7 +731,7 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
         Effect::Present(hwnd) => super::paint::present(user, env, hwnd),
         Effect::Capture(hwnd) => {
             user.desktop.capture = hwnd;
-            mouse_move(user, process, env)?;
+            mouse_move(user, env)?;
         }
         Effect::Button { hwnd, change } => super::control::button::change(user, hwnd, change)?,
         Effect::Move(hwnd) => user.place_tree(hwnd)?,

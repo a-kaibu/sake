@@ -130,24 +130,22 @@ static Sample sleep_millis(DWORD millis) {
 }
 
 /* Sleep(`millis`) を 20 回続けた 1 回あたりのミリ秒 (四捨五入)。10 組のうち最も短い組で決める: 混んだ機械では
- * 割り込みの間に起きられず次の割り込みまで延びる回があるが、続けた Sleep が割り込みの数より早く終わることは無いので、
- * 揺れは長い側にしか出ない (細かい割り込みで早く解ければ、最も短い組が必ずそれを示す)。 */
+ * 割り込みの間に起きられず次の割り込みまで延びる回がある。長さは割り込みで進む GetTickCount で測るので、短い側には
+ * 揺れない (高分解能の時計で測ると、割り込みから測り始めまでの遅れの分だけ短くなり、最も短い組がそれを拾う)。 */
 static DWORD shortest_run(DWORD millis) {
     DWORD shortest = 0xFFFFFFFFu;
     DWORD run;
     for (run = 0; run < 10u; run++) {
-        DWORD start;
+        DWORD before = align();
         DWORD taken;
         DWORD round;
-        align();
-        start = counter();
         for (round = 0; round < 20u; round++) {
             Sleep(millis);
         }
-        taken = counter() - start;
+        taken = GetTickCount() - before;
         shortest = taken < shortest ? taken : shortest;
     }
-    return (shortest * 5u / ticks_per_milli + 50u) / 100u;
+    return (shortest + 10u) / 20u;
 }
 
 void entry(void) {

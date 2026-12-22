@@ -103,3 +103,20 @@ pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32C
 pub(super) fn exe_path<'a>(ctx: &'a Ctx<'_, '_, Shell32>) -> Option<&'a [u8]> {
     ctx.view().module_path(0)
 }
+
+/// kernel32 に、ドライブから書いた実行ファイル `file` をコマンド行 `command` (引数の無い呼び出しは `None`) で起こす読み込みを出させる (ShellExecuteExA。`elevated` は
+/// 管理者に上げるか)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::kernel32::child::shell_launch`] の拒むもの
+/// - 後: 無ければ `None`。有ればスレッドを止める答え (起こし終えたら SHELLEXECUTEINFOA `info` に答える) @test(sake::guests runas::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &[u8], Option<&[u8]>, crate::guest::Va, bool) -> Result<Option<crate::win::Reply>, End>)]
+pub(super) fn launch(ctx: &mut Ctx<'_, '_, Shell32>, file: &[u8], command: Option<&[u8]>, info: crate::guest::Va, elevated: bool) -> Result<Option<crate::win::Reply>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::kernel32::child::shell_launch(&mut Ctx::new(win, env, at), file, command, info, elevated)
+}

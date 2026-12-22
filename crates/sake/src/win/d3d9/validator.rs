@@ -20,7 +20,7 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
-use rules::{Program, Verdict, Version};
+use self::rules::{Program, Verdict, Version};
 
 /// 検査の関数。
 pub static APIS: [Api; 1] = [

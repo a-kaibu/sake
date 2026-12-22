@@ -37,8 +37,8 @@ const API: &str = "DialogBoxParamA";
 /// - 失敗: 変えうる ctx — 投函した後で止まる
 pub(in crate::win::user32) fn begin(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     let message = Message { hwnd: hwnd.0, message: WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time: TickCount::at(ctx.now()), pt: ctx.dll().desktop.cursor };
-    let (user, core, env) = ctx.parts();
-    crate::win::user32::msg::post(user, core.process, env, thread, message)?;
+    let (user, _, env) = ctx.parts();
+    crate::win::user32::msg::post(user, env, thread, message)?;
     next(ctx, thread, hwnd)
 }
 
@@ -46,13 +46,16 @@ pub(in crate::win::user32) fn begin(ctx: &mut Ctx<'_, '_, User>, thread: ThreadI
 ///
 /// # 契約
 /// - 拒む: 手続きの中で壊されたダイアログ、取り出しの拒むもの
-/// - 後: EndDialog が済んでいればダイアログを壊してその値、他は次のメッセージを [`deliver`] へ渡す答え @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: EndDialog が済んでいればダイアログを活性から外して (知らせは送らない) 壊し、その値、他は次のメッセージを [`deliver`] へ渡す答え @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 壊すか取り出す途中で止まる
 pub(in crate::win::user32) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     let ended = modal(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogDestroyedWhileCreating))?.ended;
     if let Some(value) = ended {
         ctx.dll_mut().dialogs.remove(&hwnd);
+        // EndDialog が隠したダイアログは、前面でもそうでなくても、壊すときに非活性化もフォーカスを外す知らせも受けない
+        // (Windows 実機 guest/dxclick.golden・guest/dxmenu.golden)。
+        ctx.dll_mut().desktop.lose_active(hwnd);
         return crate::win::user32::destroy::begin_destroy(ctx, hwnd.0, value);
     }
     retrieve_with(ctx, thread, Retrieve::new(Out::Dialog(hwnd), Filter { target: Target::Any, range: None }, How::Get))

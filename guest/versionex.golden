@@ -1,0 +1,30 @@
+versionex: start
+ex returned=0x00000001 error=0x000004d2
+size=0x0000009c
+major=0x00000006
+minor=0x00000002
+build=0x000023f0
+platform=0x00000002
+csd.first=0x00000000
+csd.nonzero=0x0000007f
+sp.major=0x00000000
+sp.minor=0x00000000
+suite=0x00000300
+product=0x00000001
+reserved=0x00000000
+after=0xcccccccc
+ex.again returned=0x00000001 error=0x000004d2
+size=0x0000009c
+major=0x00000006
+minor=0x00000002
+build=0x000023f0
+platform=0x00000002
+csd.first=0x00000000
+csd.nonzero=0x0000007f
+sp.major=0x00000000
+sp.minor=0x00000000
+suite=0x00000300
+product=0x00000001
+reserved=0x00000000
+after=0xcccccccc
+versionex: end

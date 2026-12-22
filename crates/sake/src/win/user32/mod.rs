@@ -42,6 +42,15 @@ pub(crate) mod syscolor;
 mod printf;
 pub mod retrieve;
 pub mod seq;
+mod queue;
+mod changes;
+pub(crate) mod msgwait;
+pub(crate) mod filter;
+pub(crate) mod ghosting;
+mod shown;
+pub(crate) mod shutdown;
+pub use self::queue::{Queue, Queues};
+pub(crate) mod sent;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -57,12 +66,12 @@ mod destroy;
 mod postable;
 mod richedit;
 mod timers;
-pub use timers::Timer;
-pub use class::class_key;
+pub use self::timers::Timer;
+pub use self::class::class_key;
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
-use kome::{Instant, ObjectId, ThreadId};
+use kome::{Instant, ThreadId};
 
 
 /// WM_QUIT。
@@ -292,7 +301,7 @@ pub struct Class {
     pub windows: u32,
 }
 
-pub use family::{Family, Role};
+pub use self::family::{Family, Role};
 
 /// ウィンドウの寿命の段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -358,6 +367,8 @@ pub struct Window {
     /// 最後に入力の焦点を得たとき見えていて、入力文脈の状態の窓を開いたか (開いていなければ、WM_IME_SETCONTEXT の既定の処理は
     /// 得たときも失ったときも知らせない。ウィンドウが自分で処理して既定の処理に渡さなくても開く、guest/input.golden)。
     pub ime_status_open: bool,
+    /// 終了を止める理由を持つか (ShutdownBlockReasonCreate)。
+    pub shutdown_reason: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
@@ -389,67 +400,36 @@ impl Window {
     }
 }
 
-/// スレッドのメッセージの列。
-#[derive(Debug)]
-pub struct Queue {
-    /// 投函したメッセージ。
-    pub posted: VecDeque<Message>,
-    /// PostQuitMessage の終了コード。
-    pub quit: Option<u32>,
-    /// 列に何か入ったことを、待っている GetMessageA へ知らせる資源。
-    pub wake: ObjectId,
-    /// 入力のメッセージ (届いた順)。
-    pub input: VecDeque<input::Queued>,
-    /// 他から送られた、まだ手続きへ渡していない処理 (活性化の変化)。取り出すときに先に処理する。
-    pub incoming: VecDeque<seq::Step>,
-    /// 同期のキーの状態。
-    pub keys: input::keys::Keys,
-    /// キーボードのフォーカス。
-    pub focus: Option<Hwnd>,
-    /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
-    pub packet: u16,
-    /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
-    pub click: Option<input::Click>,
-}
 
-impl Queue {
-    /// 空の列。
-    ///
-    /// # 契約
-    /// - 後: 投函も入力も段もフォーカスも無い、`wake` で起こす列 @test(taking_follows_the_windows_order)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(ObjectId) -> Queue)]
-    pub fn new(wake: ObjectId) -> Queue {
-        Queue {
-            posted: VecDeque::new(),
-            quit: None,
-            wake,
-            input: VecDeque::new(),
-            incoming: VecDeque::new(),
-            keys: input::keys::Keys::default(),
-            focus: None,
-            packet: 0,
-            click: None,
-        }
-    }
+/// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときにまとめて入れ替える
+/// ([`crate::win::Windows::exchange`])。
+#[derive(Debug, Default)]
+pub struct Local {
+    /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
+    /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
+    pub caption_icons_loaded: bool,
+    /// 登録したクラス (システムのクラスも、手続きの入口がプロセスの境界にあるのでプロセスごと)。アトムから
+    /// (guest/childclass.golden)。
+    pub classes: BTreeMap<u16, Class>,
+    /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
+    pub metrics: frame::MetricsOnce,
 }
 
 /// user32 の状態。
 #[derive(Debug, Default)]
 pub struct User {
-    /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
-    /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
-    pub caption_icons_loaded: bool,
-    /// 登録したクラス。アトムから。
-    pub classes: BTreeMap<u16, Class>,
+    /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は休んでいるプロセスの状態にしまう)。
+    pub local: Local,
     /// RegisterWindowMessageA の名前 ([`class_key`] の形) から番号へ。
     pub messages: BTreeMap<Vec<u8>, u16>,
     /// ウィンドウ。
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
-    pub queues: BTreeMap<ThreadId, Queue>,
+    pub queues: Queues,
+    /// MsgWaitForMultipleObjects で待っているスレッドの続き ([`msgwait`])。
+    pub msgwaits: BTreeMap<ThreadId, msgwait::MsgWait>,
+    /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
+    pub sending: BTreeMap<ThreadId, sent::Sending>,
     /// タイマ。
     pub timers: Vec<Timer>,
     /// 作成の途中のウィンドウの CreateWindowExA の引数 (WM_CREATE にも同じ CREATESTRUCTA を渡す)。
@@ -464,8 +444,6 @@ pub struct User {
     pub sequences: BTreeMap<ThreadId, Vec<seq::Sequence>>,
     /// 渡したウィンドウの DC (GetDC・BeginPaint)。
     pub dcs: paint::Dcs,
-    /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
-    pub metrics: frame::MetricsOnce,
     /// キー操作の補助の設定。
     pub access: accesskeys::AccessKeys,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
@@ -571,7 +549,7 @@ impl User {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&Self, &[u8], u32) -> Option<u16>)]
     pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
-        self.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
+        self.local.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
     }
 
     /// 次のアトム。尽きたら `None`。
@@ -625,20 +603,20 @@ impl User {
     pub fn take_posted(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
         let queue = self.queues.get_mut(&thread)?;
-        if let Some(at) = queue.posted.iter().position(|message| filter.accepts(message.hwnd, message.message)) {
+        if let Some(at) = queue.posted().iter().position(|message| filter.accepts(message.hwnd, message.message)) {
             if remove {
-                return queue.posted.remove(at);
+                return queue.remove_posted(at);
             }
-            return queue.posted.get(at).copied();
+            return queue.posted().get(at).copied();
         }
         // WM_QUIT は列に投函が一つも残っていないときだけ出る (選び方に合わない投函が残っても出ない。
         // Windows 実機の guest/quitqueue.golden)。
-        if !queue.posted.is_empty() {
+        if !queue.posted().is_empty() {
             return None;
         }
-        let code = queue.quit?;
+        let code = queue.quit()?;
         if remove {
-            queue.quit = None;
+            queue.clear_quit();
         }
         Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: TickCount::at(now), pt })
     }
@@ -659,7 +637,7 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
+    /// - 変える: self.local, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         if let Family::Child { parent, .. } = window.family
@@ -668,16 +646,7 @@ impl User {
             entry.children.retain(|child| *child != hwnd);
         }
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
-        for queue in self.queues.values_mut() {
-            queue.posted.retain(|message| message.hwnd != hwnd.0);
-            queue.input.retain(|queued| queued.message.hwnd != hwnd.0);
-            if queue.focus == Some(hwnd) {
-                queue.focus = None;
-            }
-            if queue.click.is_some_and(|click| click.hwnd == hwnd) {
-                queue.click = None;
-            }
-        }
+        self.queues.forget_window(hwnd);
         self.desktop.forget(hwnd);
         self.dcs.forget(hwnd);
         if let Some(menu) = &window.menu {
@@ -686,7 +655,7 @@ impl User {
         if let Some(menu) = window.system_menu {
             self.menus.destroy(menu);
         }
-        if let Some(class) = self.classes.get_mut(&window.atom) {
+        if let Some(class) = self.local.classes.get_mut(&window.atom) {
             class.windows = class.windows.saturating_sub(1);
         }
         Some(window)
@@ -698,8 +667,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.openings, self.queues, self.timers, self.windows
-    /// - 失敗: 変えうる self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.windows
+    /// - 失敗: 変えうる self.local, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -718,6 +687,7 @@ impl User {
         }
         self.openings.remove(&thread);
         self.timers.retain(|timer| timer.thread != thread);
+        self.msgwaits.remove(&thread);
         (self.queues.remove(&thread), props)
     }
 }
@@ -733,8 +703,13 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 38] = [
     &accel::APIS,
+    &filter::APIS,
+    &ghosting::APIS,
+    &shutdown::APIS,
+    &sent::APIS,
+    &msgwait::APIS,
     &api::APIS,
     &atoms::APIS,
     &bytemap::APIS,

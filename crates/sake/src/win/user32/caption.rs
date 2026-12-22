@@ -36,7 +36,7 @@ pub(super) const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
 /// 篩型で絞らない: ハンドルはどの値でも (印を付けるだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Vec<Step>)]
 pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
-    let first_in_process = !core::mem::replace(&mut user.caption_icons_loaded, true);
+    let first_in_process = !core::mem::replace(&mut user.local.caption_icons_loaded, true);
     if let Some(window) = user.windows.get_mut(&handle) {
         window.caption_icons_asked = true;
     }

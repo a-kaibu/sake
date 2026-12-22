@@ -60,6 +60,17 @@
 - GetSystemInfo の wProcessorRevision: 拡張のモデルは元の系列 (拡張の系列を足す前) が 6 か 15 のときに足す
   (AMD の CPUID 0x00A10F11 は系列 0x19、リビジョン 0x1101)。
 
+## GetNativeSystemInfo (guest/nativeinfo.golden、808、2026-12-21、体験版 c02c)
+
+- 64 ビットの Windows の 32 ビットのプロセス (LARGEADDRESSAWARE の無い実行ファイル) から: wProcessorArchitecture 9 (AMD64)、予約 0、頁 0x1000、下限 0x10000、上限 0xFFFEFFFF、dwProcessorType 8664、確保の単位 0x10000。プロセッサーのマスク・数・系列・リビジョンは GetSystemInfo と同じ。最後のエラーは変えない。
+- 3 回とも同じ (sha256 DF6D34B6…、441 バイト)。
+
+## GetSystemWow64DirectoryA (guest/wow64dir.golden、CI の Windows Server 2025、2026-12-21、3 回同じ、体験版 c02c)
+
+- 足りる入れ物: `C:\Windows\SysWOW64` を書き、終わりの 0 を除く長さ 0x13。大きさがちょうど 0x14 でも同じ。
+- NULL と大きさ 0、大きさ 0、1、0x13: 終わりの 0 を含む長さ 0x14 を返し、入れ物に何も書かない。
+- 最後のエラーはどれも変えない。ディレクトリの属性は 0x10。
+
 ## GetTempPathA (guest/temppath.golden)
 
 - 環境変数 TMP、無ければ TEMP、無ければ USERPROFILE の値を使い、どれも無ければ Windows のディレクトリ (C:\Windows)。
@@ -67,6 +78,15 @@
   存在しないディレクトリでもそのまま返す。
 - 入れ物が名前と終わりの 0 を収められなければ、何も書かずに終わりの 0 を含む長さを返す。収まれば名前の長さ。最後のエラーは変えない。
 - 空の値の TMP では長さ 1 を返した (中身は測っていない。sake は Unsupported)。
+
+## GetVersionExA の OSVERSIONINFOEXA (guest/versionex.golden、808 Windows 11 Home 10.0.26300、2026-12-21、体験版 c02c)
+
+- 大きさ 156: TRUE、最後のエラーを変えない。版 6.2.9200・platform 2 は OSVERSIONINFOA と同じ (互換の宣言の無い実行ファイル。c02c の trial.tmp の manifest も Vista・7 の supportedOS だけ)。
+- szCSDVersion は先頭の 0 の一バイトだけを書き、残り 127 バイトは変えない。
+- サービスパック 0.0、wSuiteMask 0x300 (VER_SUITE_SINGLEUSERTS | VER_SUITE_PERSONAL)、wProductType 1 (VER_NT_WORKSTATION)、wReserved 0。156 バイトより後ろは書かない。
+- wSuiteMask と wProductType は Windows の版で変わる (Home の値)。sake の既定のホストは 808 の値を見せる。
+- 2 回続けて呼んでも同じ。3 回とも同じ (sha256 DEB99BEC…、636 バイト)。
+- CI の windows-2025 (Windows Server): wSuiteMask 0x190、wProductType 3 (VER_NT_SERVER)。他の欄は 808 と同じ (scripts/ci/windows-2025/versionex.diff)。
 
 ## InitializeCriticalSectionEx (guest/critsecex.golden、測った範囲)
 
@@ -96,6 +116,14 @@
   54936・65000・65001 は TRUE。最後のエラーはどれも変えない。
 - InitializeConditionVariable は 0 を書く。Wake(All)ConditionVariable は待つものが無ければ何もしない。
 - CloseHandle(GetCurrentProcess()・GetCurrentThread()) は TRUE で最後のエラーを変えない。AreFileApisANSI は TRUE。
+
+## IsWow64Process (guest/wow64.golden、808、2026-12-21、体験版 c02c)
+
+- 自分のプロセスの疑似ハンドル (2 回とも)、OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) で開いた自分のプロセスのハンドル: TRUE、`*wow64` = 1。
+- NULL のハンドル: TRUE、`*wow64` = 0 (失敗しない)。
+- どれも最後のエラーを変えない (呼ぶ前の 1234 のまま)。
+- 子のプロセス・他の権利で開いたハンドル・プロセスでないハンドルは測っていない (sake は `Unsupported`)。
+- 3 回とも同じ (sha256 F5A98AAC…、297 バイト)。
 
 ## LCMapStringEx (guest/lcmapex.golden)
 
@@ -151,6 +179,11 @@
 ## UnhandledExceptionFilter (guest/uef.golden、808、2026-12-21、体験版 0b71)
 
 - 置いた関数を渡した EXCEPTION_POINTERS で一度呼び、答えが -1 なら -1、他 (0・1・2・-2) は 1 を返す。例外の番号には依らない。関数が無ければ 1。最後のエラーは変えない。
+
+## VerSetConditionMask・VerifyVersionInfoW (guest/versionmask.golden、808、2026-12-21、体験版 c02c)
+
+- VerSetConditionMask: 種類の印の一番上のビット (0 から 8) の番号 × 3 の場所に、条件の下の 3 ビット (8 は 0、9 は 1) を前の値へ OR で足し、最上位のビット (63) を立てる。下のビットは見ない (0xFF は 7 番の欄だけ)。種類の印 0 は前の値のまま。既にある欄も OR (全部 1 の値は全部 1 のまま)。最後のエラーは変えない。
+- VerifyVersionInfoW: 互換の宣言の無い実行ファイルでは 6.2.9200 と比べる (6.2 以下の以上は TRUE、6.2 SP1・6.3・10.0 は FALSE と ERROR_OLD_WIN_VERSION 1150)。major の等しいは 6 だけ、ビルドの以上は 9200 まで、プラットフォームの等しいは 2。成り立てば最後のエラーを変えない。種類の印 0 は FALSE と ERROR_BAD_ARGUMENTS 160。条件の印 0 は比べずに TRUE。dwOSVersionInfoSize 156 (OSVERSIONINFOEXA の大きさ) も受け取る。major・minor・SP major・SP minor の全部の以上 (0x33、c02c の子) と major・minor (0x3)・SP minor だけ (0x10) も、選んだ欄の辞書の順 (6.1 SP9.9 は TRUE、6.2 SP0.1 は FALSE)。
 
 ## W 版のディレクトリ (SetCurrentDirectoryW・RemoveDirectoryW、guest/curdirw.golden、808)
 
@@ -258,6 +291,20 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - GetUserDefaultLocaleName: 既定の地域の名前 (ja-JP・en-US) を書いて 6。足りない入れ物は大きさ - 1 単位と 0 を書いて
   0 と ERROR_CANNOT_COPY (266)。大きさ 0 か NULL は何も書かずに 0 と 266。
 
+## 子のプロセス: CreateProcessA・GetExitCodeProcess・OpenEventA (guest/childproc.golden、808、2026-12-21、3 回同じ、体験版 c02c)
+
+- CreateProcessA(NULL, "\"自分\" child <hwnd>", NULL, NULL, FALSE, 0, NULL, NULL, &si{cb=68}, &pi) は TRUE で最後のエラーを 0 にし、PROCESS_INFORMATION のプロセスとスレッドのハンドルと二つの ID はどれも 0 でなく、子のプロセス ID は親と違う。
+- 子の GetCommandLineA は渡したコマンド行と同じ長さ。子の OpenEventA(EVENT_ALL_ACCESS, FALSE, 親が作った名前) はハンドルを返す。
+- 子が動いている間の GetExitCodeProcess は TRUE で STILL_ACTIVE (0x103)、最後のエラーを変えない。子が ExitProcess(7) で終わった後は、プロセスのハンドルとスレッドのハンドルの待機が WAIT_OBJECT_0 (最後のエラーを変えない)、GetExitCodeProcess と GetExitCodeThread がどちらも 7。終わったプロセスの待機は何度でも WAIT_OBJECT_0。CloseHandle はどちらも TRUE で最後のエラーを変えない。
+- 無い実行ファイル ("sake-childproc-missing.exe") は FALSE と ERROR_FILE_NOT_FOUND (2) で、PROCESS_INFORMATION を書かない。
+- 実行ファイルの名前の切り方 (引用符・空白の前までを短い順に)、.exe を足すこと、探すディレクトリの順は Windows の文書に従う (引用符で囲んだ完全な名前と、区切りの無い無い名前だけを測った)。
+
+## 子のプロセスのいるときのプロセスの一覧の写し (guest/childsnap.golden、808、2026-12-22、3 回同じ)
+
+- CreateProcessA で起こした子は、終わるまで写しに一つあり、親の番号は起こしたプロセス、スレッドは 1 つ、名前は実行ファイルの名前。子の写しにも自分と親が一つずつある (終了コード 0x3F)。
+- 終わった子は、ハンドルを閉じる前でも写しに無い。
+- CreateProcessA を呼んだ後の親のスレッドは 808 では 2 つ (最初の版の測定)。Windows が裏で作るスレッドなので、ゲストは親のスレッドの数を書かない。
+
 ## 実在する DLL の一覧 (crates/sake/src/win/system_dlls.txt)
 
 - 808 (Windows 11 26300) の C:\Windows\SysWOW64 と C:\Windows の `*.dll` を小文字にした 2364 個 (2026-12-20)。PowerShell が
@@ -268,6 +315,12 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   無いものだけ NULL と ERROR_MOD_NOT_FOUND にする (`AbsentDll` の証を通す。規則 absent-dll)。
 - 体験版 2061 (WinRAR の自己解凍) は riched32.dll を読めれば使用許諾の欄を RichEdit に替え、読めなければ Edit のまま進む。
   4907 は usp10.dll を読み込む。
+
+## 実行ファイルの入口から戻る (guest/entryret.golden、2026-12-22)
+
+- 他のスレッドが動いている間に入口から戻ると、最初のスレッドだけが終わる。TLS の関数は DLL_THREAD_DETACH で呼ばれ、持っていた mutex は WAIT_ABANDONED で解ける。プロセスは続く。
+- 最後のスレッドが開始関数から戻ると、そのスレッドで TLS の関数を DLL_PROCESS_DETACH で呼び、その戻り値でプロセスが終わる。
+- CI の Windows で d3d7dev・d3d7draw が入口から戻ると、約 2,000 回に 1 回、スレッドプールのスレッドが残ってプロセスが終わらなかった (cdb で見ると最初のスレッドは無く、残りは NtWaitForWorkViaWorkerFactory で待つ)。ゲストは ExitProcess で終わる。
 
 ## 待機可能タイマ (guest/waittimer.c、808 で測定)
 

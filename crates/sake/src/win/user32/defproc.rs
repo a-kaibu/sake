@@ -305,7 +305,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam),
         // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
         WM_ERASEBKGND => {
-            let background = ctx.dll().classes.get(&atom).map_or(0, |class| class.background);
+            let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
             if background == 0 {
                 return Ok(Reply::Return(0));
             }
@@ -350,14 +350,14 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         // 子はまず親に問う。親の答えが既定の処理の答え (Windows 実機 guest/dxclick.golden: ダイアログにボタンの WM_MOUSEACTIVATE が届く)。
         WM_MOUSEACTIVATE | WM_SETCURSOR
             if let Some(parent) = ctx.dll().parent_of(handle)
-                && (message == WM_MOUSEACTIVATE || ctx.dll().classes.get(&atom).is_none_or(|class| class.cursor == 0)) =>
+                && (message == WM_MOUSEACTIVATE || ctx.dll().local.classes.get(&atom).is_none_or(|class| class.cursor == 0)) =>
         {
             super::api::send(ctx, parent, message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
         }
         WM_MOUSEACTIVATE if lparam & 0xFFFF == HTCLIENT => Ok(Reply::Return(MA_ACTIVATE)),
         WM_MOUSEACTIVATE => Err(unsupported(API, User32Case::MouseActivateOffClient)),
         WM_SETCURSOR => {
-            let cursor = ctx.dll().classes.get(&atom).map_or(0, |class| class.cursor);
+            let cursor = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
                 // クライアント領域の外は、矢印のクラスのカーソルだけを測った (guest/dxutwin.golden の setcursor)。
                 if lparam & 0xFFFF != HTCLIENT && !super::icons::is_arrow(super::cursor::Hcursor(cursor)) {
@@ -413,11 +413,11 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 /// メニューの行を描いて ([`super::menu::draw_steps`]) TRUE (Windows 実機 guest/showframed.golden)。メニューの行の無い
 /// 題名の欄のあるウィンドウは、見えるかどうかによらず、ウィンドウで最初の WM_NCACTIVATE だけが WM_GETICON を
 /// ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (wParam に依らない)、二度目からは何も送らずに TRUE
-/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。他は何もせず TRUE。
+/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden。起こされた子のプロセスでも同じ: guest/fgchain.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。他は何もせず TRUE。
 ///
 /// # 契約
 /// - 拒む: メニューの行のある隠れたウィンドウ、[`super::menu::draw_steps`] の拒むもの なら `End`
-/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows)
+/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///

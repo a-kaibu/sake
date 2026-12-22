@@ -267,7 +267,7 @@ static void rs_read(DEV *dev, const char *tag, DWORD state) {
     put("\r\n");
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -433,5 +433,5 @@ int WINAPI entry(void) {
     tfog_case(dev, rt, "tl-nofog", F05);
 
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }

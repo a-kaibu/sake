@@ -1266,7 +1266,7 @@ const fn free(page: u32, end: u32) -> BasicInfo {
 #[cfg(kani)]
 mod proofs;
 mod view;
-pub use view::View;
+pub use self::view::View;
 
 #[cfg(test)]
 mod tests {

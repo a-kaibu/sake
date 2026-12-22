@@ -31,8 +31,7 @@ fn mismatch(bytes: &[u8], eip: u32) -> Option<String> {
         // iced-x86 は x87 の予約の番号 (D9 D7 など) で ModRM の後の続きを読もうとし、列が ModRM で終われば
         // NoMoreBytes を返す (続きを足せば InvalidInstruction)。sake-cpu は ModRM で定義されていないと分かる。
         Err(DecodeError::Invalid) => {
-            let opcode = bytes.iter().find(|byte| !matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x64 | 0x65 | 0x66 | 0x67 | 0xF0 | 0xF2 | 0xF3));
-            let x87 = opcode.is_some_and(|byte| (0xD8..=0xDF).contains(byte));
+            let x87 = without_prefixes(bytes).first().is_some_and(|byte| (0xD8..=0xDF).contains(byte));
             error == DecoderError::InvalidInstruction
                 || (error == DecoderError::NoMoreBytes && (x87 || rejects_completed_mmx_memory_shift(bytes, eip)))
         }
@@ -45,10 +44,16 @@ fn mismatch(bytes: &[u8], eip: u32) -> Option<String> {
     (!agrees).then(|| format!("{bytes:02x?}: sake-cpu {ours:?}, iced-x86 {error:?} {:?} (長さ {})", theirs.code(), theirs.len()))
 }
 
+/// 命令の前置き (セグメント・大きさ・LOCK・REP) を除いた残り。
+fn without_prefixes(bytes: &[u8]) -> &[u8] {
+    let prefixes = bytes.iter().take_while(|byte| matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x64 | 0x65 | 0x66 | 0x67 | 0xF0 | 0xF2 | 0xF3)).count();
+    bytes.get(prefixes..).unwrap_or_default()
+}
+
 /// MMX の即値シフト (0F 71..73) にメモリ宛先はない。iced-x86 は即値まで
 /// 求めることがあるので、短い列では補った形も明示的に拒否することを確かめる。
 fn rejects_completed_mmx_memory_shift(bytes: &[u8], eip: u32) -> bool {
-    if bytes.len() >= 15 || !matches!(bytes, [0x0F, 0x71..=0x73, modrm, ..] if modrm & 0xC0 != 0xC0) {
+    if bytes.len() >= 15 || !matches!(without_prefixes(bytes), [0x0F, 0x71..=0x73, modrm, ..] if modrm & 0xC0 != 0xC0) {
         return false;
     }
     let mut completed = [0; 15];
@@ -74,6 +79,16 @@ fn truncated_mmx_immediate_shift_rejects_memory_but_not_register() {
     assert!(!rejects_completed_mmx_memory_shift(&complete_register[..3], 0));
     assert!(decode(&complete_register, 0).is_ok());
     assert!(mismatch(&complete_register, 0).is_none());
+    // 前置きのある列も同じ (無作為な列の試験が見つけた 36 0F 71 30)。
+    for prefix in [0x26, 0x2E, 0x36, 0x3E, 0x64, 0x65, 0x66, 0x67, 0xF0, 0xF2, 0xF3] {
+        for opcode in 0x71..=0x73 {
+            for modrm in 0..0xC0 {
+                let bytes = [prefix, 0x0F, opcode, modrm, 0, 0, 0, 0, 0, 0];
+                let found: Vec<String> = (1..=bytes.len()).filter_map(|len| mismatch(&bytes[..len], 0)).collect();
+                assert_agrees(&found);
+            }
+        }
+    }
 }
 
 /// 食い違いを、食い違い方 (バイト列を除いた部分) ごとに一つずつ見せる。

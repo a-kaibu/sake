@@ -1,0 +1,52 @@
+versionmask: start
+bit0 error=0x000004d2 mask=0x80000000:0x00000003
+bit1 error=0x000004d2 mask=0x80000000:0x00000018
+bit2 error=0x000004d2 mask=0x80000000:0x000000c0
+bit3 error=0x000004d2 mask=0x80000000:0x00000600
+bit4 error=0x000004d2 mask=0x80000000:0x00003000
+bit5 error=0x000004d2 mask=0x80000000:0x00018000
+bit6 error=0x000004d2 mask=0x80000000:0x000c0000
+bit7 error=0x000004d2 mask=0x80000000:0x00600000
+bit8 error=0x000004d2 mask=0x80000000:0x03000000
+major.cond0 error=0x000004d2 mask=0x80000000:0x00000000
+major.cond1 error=0x000004d2 mask=0x80000000:0x00000008
+major.cond7 error=0x000004d2 mask=0x80000000:0x00000038
+major.cond8 error=0x000004d2 mask=0x80000000:0x00000000
+major.cond9 error=0x000004d2 mask=0x80000000:0x00000008
+type0 error=0x000004d2 mask=0x00000000:0x00000000
+minor_major error=0x000004d2 mask=0x80000000:0x00000018
+all error=0x000004d2 mask=0x80000000:0x00200000
+over error=0x000004d2 mask=0xffffffff:0xffffffff
+keep error=0x000004d2 mask=0x80000000:0x00000008
+or_greater=0x80000000:0x0001801b
+v5.1 returned=0x00000001 error=0x000004d2
+v6.0 returned=0x00000001 error=0x000004d2
+v6.1 returned=0x00000001 error=0x000004d2
+v6.2 returned=0x00000001 error=0x000004d2
+v6.2sp1 returned=0x00000000 error=0x0000047e
+v6.3 returned=0x00000000 error=0x0000047e
+v10.0 returned=0x00000000 error=0x0000047e
+major.equal6 returned=0x00000001 error=0x000004d2
+major.equal5 returned=0x00000000 error=0x0000047e
+build.ge9200 returned=0x00000001 error=0x000004d2
+build.ge9201 returned=0x00000000 error=0x0000047e
+platform.equal2 returned=0x00000001 error=0x000004d2
+type0 returned=0x00000000 error=0x000000a0
+mask0 returned=0x00000001 error=0x000004d2
+size156 returned=0x00000001 error=0x000004d2
+or_greater4=0x80000000:0x0001b01b
+q6.0.0.0 returned=0x00000001 error=0x000004d2
+q6.2.0.0 returned=0x00000001 error=0x000004d2
+q6.2.0.1 returned=0x00000000 error=0x0000047e
+q6.1.9.9 returned=0x00000001 error=0x000004d2
+q6.2.1.0 returned=0x00000000 error=0x0000047e
+q6.3.0.0 returned=0x00000000 error=0x0000047e
+q5.9.0.0 returned=0x00000001 error=0x000004d2
+m6.1 returned=0x00000001 error=0x000004d2
+m6.2 returned=0x00000001 error=0x000004d2
+m6.3 returned=0x00000000 error=0x0000047e
+m7.0 returned=0x00000000 error=0x0000047e
+m5.9 returned=0x00000001 error=0x000004d2
+spminor0 returned=0x00000001 error=0x000004d2
+spminor1 returned=0x00000000 error=0x0000047e
+versionmask: end

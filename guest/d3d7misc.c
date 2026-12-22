@@ -120,7 +120,7 @@ static void zero_bytes(void *bytes, DWORD len) {
     for (i = 0; i < len; i++) ((BYTE *)bytes)[i] = 0;
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -191,5 +191,5 @@ int WINAPI entry(void) {
     line("preload-null", (DWORD)dev->vtbl->pre_load(dev, NULL));
     line("preload-vb", (DWORD)dev->vtbl->pre_load(dev, vb));
     ExitProcess(42);
-    return 42;
+    ExitProcess(42);
 }

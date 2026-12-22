@@ -124,7 +124,7 @@ static void dump(SURFACE *surface, const char *tag) {
     put("\r\n");
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -208,5 +208,5 @@ int WINAPI entry(void) {
             rt->vtbl->release(rt);
         }
     }
-    return 42;
+    ExitProcess(42);
 }

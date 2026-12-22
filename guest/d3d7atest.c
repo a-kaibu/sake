@@ -165,7 +165,7 @@ static void atest_case(DEV *dev, SURFACE *rt, const char *tag, DWORD alpha, DWOR
     dev->vtbl->set_render_state(dev, D3DRS_ALPHATESTENABLE, 0);
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -244,5 +244,5 @@ int WINAPI entry(void) {
     atest_case(dev, rt, "ref256", 255, D3DCMP_GREATEREQUAL, 256);
     atest_case(dev, rt, "ref255ge", 255, D3DCMP_GREATEREQUAL, 255);
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }

@@ -1,5 +1,8 @@
 //! ウィンドウの置き方の規則の証明。
 
+use super::{Hiding, hide_case};
+use crate::win::cases::User32Case;
+
 /// 重なるウィンドウの様式は WS_CLIPSIBLINGS だけが足され、子の様式はそのまま。二度書いても同じ。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -21,4 +24,21 @@ fn user_hidden_shape() {
     let flags: u32 = kani::any();
     let expected = if flags == 0 { Some(HiddenPlace::Activated) } else if flags == 0x41 { Some(HiddenPlace::Shown) } else { None };
     assert_eq!(hidden_shape(flags), expected);
+}
+
+/// 子の無いトップレベルだけを隠し、見えるものは前面でない活性のときだけ、隠れたものはいつでも受ける。
+#[kani::proof]
+#[kani::unwind(2)]
+fn user_hide_case() {
+    let lone_top: bool = kani::any();
+    let visible: bool = kani::any();
+    let active_behind: bool = kani::any();
+    let got = hide_case(lone_top, visible, active_behind);
+    if !lone_top || (visible && !active_behind) {
+        assert!(got == Err(User32Case::HideUnmeasured));
+    } else if visible {
+        assert!(got == Ok(Hiding::Shown));
+    } else {
+        assert!(got == Ok(Hiding::Hidden));
+    }
 }

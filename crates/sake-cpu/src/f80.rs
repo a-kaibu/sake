@@ -23,12 +23,12 @@ mod testing;
 mod trig;
 mod wide;
 
-pub use math::Math;
-pub use scale::{Extracted, Remainder};
-pub use trig::{Function, Trig};
+pub use self::math::Math;
+pub use self::scale::{Extracted, Remainder};
+pub use self::trig::{Function, Trig};
 
-pub(crate) use round::{jam, shift_round};
-use round::round_pack;
+pub(crate) use self::round::{jam, shift_round};
+use self::round::round_pack;
 
 /// 起きた例外 (状態語のビット 0 から 5 と同じ並び)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

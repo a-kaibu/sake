@@ -1,0 +1,13 @@
+runas: start
+runas returned=0x00000001 error=0x00000000 instance=0x0000002a process.nonzero=0x00000001 process.null=0x00000000
+runas waited=0x00000000 code=0x00000007 closed=0x00000001
+child quoted=0x00000001 tail=[ /child]
+child cwd.exe_dir=0x00000001 cwd.system32=0x00000000
+child type=0x00000002 elevation=0x00000001 admins=0x00000001
+plain returned=0x00000001 error=0x00000000 instance=0x0000002a process.nonzero=0x00000001 process.null=0x00000000
+plain waited=0x00000000 code=0x00000007 closed=0x00000001
+child quoted=0x00000001 tail=[ /child]
+child cwd.exe_dir=0x00000001 cwd.system32=0x00000000
+child type=0x00000003 elevation=0x00000000 admins=0x00000000
+missing returned=0x00000000 error=0x00000002 instance=0x00000002 process.nonzero=0x00000000 process.null=0x00000001
+runas: end

@@ -11,7 +11,6 @@ cases! {
         ExecutableWithoutResources = "資源のディレクトリの無い実行ファイル",
         InvalidName = "誤りのある名前",
         LongOrNonAsciiPath = "長いか ASCII でない道筋",
-        MissingFile = "無いファイル",
         NotExecutable = "実行ファイルでないファイル",
         NotOneLanguage = "版の情報が一つの言語の一つでない実行ファイル",
         NullBuffer = "NULL の入れ物",

@@ -13,7 +13,7 @@ mod divide;
 #[cfg(test)]
 mod tests;
 
-pub use divide::{UnsignedMagic, signed_magic, unsigned_magic};
+pub use self::divide::{UnsignedMagic, signed_magic, unsigned_magic};
 
 /// 簡約したブロック。約束の成り立たないブロックは、そのまま返す。
 ///

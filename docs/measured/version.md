@@ -7,3 +7,8 @@
 - 資源の長さ - 1 (0x137) の入れ物への GetFileVersionInfoW は TRUE と最後のエラー 0 を返し、先頭の wLength を 0x98 (StringFileInfo の長さと同じ値) に縮める。縮め方の規則は測りきっていないので sake は止める (64 バイトの入れ物への GetFileVersionInfoA は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER、guest/krkrpaths.golden)。
 - VerQueryValueW は道筋を大文字と小文字を区別せずに辿る。"\" は VS_FIXEDFILEINFO の位置 (0x28) と長さ 0x34、"\VarFileInfo\Translation" は値の位置と長さ 4、文字の値は木の中の UTF-16 の値そのものの位置と、終わりの 0 を含む文字数 ("1.2.3.4" → 8、"sake" → 5)。入れ物には何も書かない。成功は最後のエラーを 0。
 - 無い道筋は FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND (0x715)、長さの出力に 0。
+
+## 他のファイルの版の情報 (guest/verother.golden、808、2026-12-21、3 回同じ、体験版 c02c)
+
+- 実行ファイルを写したもの (拡張子 .exe・.dll) は、自分自身を尋ねるのと同じ大きさ (0x274) と中身。最後のエラーは 0。
+- 版の情報の無いイメージは 0 と 0x715 (ERROR_RESOURCE_TYPE_NOT_FOUND)。文字のファイル・MZ で始まるだけのファイル・空のファイルは 0 と 0x714 (ERROR_RESOURCE_DATA_NOT_FOUND)。大きさの関数はハンドルの出力に 0 を書き、中身の関数は入れ物に触らない。
