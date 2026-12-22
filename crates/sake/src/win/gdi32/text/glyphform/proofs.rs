@@ -1,6 +1,6 @@
 //! 字の形の純な関数の証明。
 
-use super::{Shade, clamped, covered, is_measured, packed, pixels, smear};
+use super::{Ppem, Shade, clamped, covered, is_measured, packed, pixels, sampled, smear};
 
 /// 任意の形。
 fn shade() -> Shade {
@@ -12,18 +12,14 @@ fn shade() -> Shade {
     }
 }
 
-/// 任意の大きさと em の単位で、確かめた大きさは 64 倍が em の単位で割り切れる 18 から 64 画素 (GGO_BITMAP は 23 から) だけで、em の単位が 0 なら無いこと。
+/// 任意の横と縦の大きさで、濃さの形は縦 7 から 256・横 8 から 256 (縦と同じなら 7 も)、GGO_BITMAP は横と縦が同じ 23 から 64 だけであること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_form_sizes() {
-    let (shade, ppem, upm) = (shade(), kani::any::<u32>(), kani::any::<u16>());
-    let got = is_measured(shade, ppem, upm);
-    let least = if shade == Shade::Bit { 23 } else { 18 };
-    if ppem < least || ppem > 64 || upm == 0 {
-        assert!(!got);
-    } else {
-        assert_eq!(got, ppem * 64 % u32::from(upm) == 0);
-    }
+    let (shade, x, y) = (shade(), kani::any::<u32>(), kani::any::<u32>());
+    let got = is_measured(shade, Ppem { wide: x, tall: y });
+    let want = if shade == Shade::Bit { x == y && y >= 23 && y <= 64 } else { y >= 7 && y <= 256 && x <= 256 && (x >= 8 || x == y) };
+    assert_eq!(got, want);
 }
 
 /// 任意の番号で、GGO_BITMAP と三つの濃さの形式だけが形を持ち、濃さの上限が 1 画素の標本の数 (2・4・8 の 2 乗、GGO_BITMAP は 1) であること。
@@ -130,4 +126,15 @@ fn gdi_form_packed() {
         kani::assume(at < stride);
         assert_eq!(got[at], if at < line.len() { line[at] } else { 0 });
     }
+}
+
+/// 任意の 32 ビットの 1/64 画素の座標と四つの形で、標本の座標が端数なく元の座標へ戻り、座標の順と隣の間隔 (標本の数) を保つこと。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_hinted_units() {
+    let (samples, units) = (shade().samples(), i64::from(kani::any::<i32>()));
+    let at = sampled(units, samples);
+    assert_eq!(at % samples, 0);
+    assert_eq!(at / samples, units);
+    assert_eq!(sampled(units + 1, samples) - at, samples);
 }
