@@ -24,6 +24,13 @@ def report(names):
     }}
 
 
+class Output(unittest.TestCase):
+    def test_a_failed_check_survives_thousands_of_successful_ones(self):
+        passed = "\n".join(f"[f.assertion.{at}] line {at} 表の中: SUCCESS" for at in range(2000))
+        failed = "[call_body.assertion.2] line 383 初めに合う catch: FAILURE"
+        self.assertIn(failed, kani.failures(f"{failed}\n{passed}\nVERIFICATION FAILED"))
+
+
 class Receipt(unittest.TestCase):
     def test_the_exact_set_passes_in_any_order(self):
         self.assertEqual(kani.verified(report(NAMES), NAMES), dict.fromkeys(NAMES, 1.5))

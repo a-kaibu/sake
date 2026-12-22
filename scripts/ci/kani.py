@@ -182,6 +182,11 @@ def build(proofs):
         subprocess.run([*command(package), *only(names[:1]), "--only-codegen"], cwd=ROOT, check=True)
 
 
+def failures(output):
+    """cbmc の出力のうち、成功した検査の行を除いた終わり (検査は千を超えるので、終わりだけを取ると失敗した検査が落ちる)。"""
+    return "\n".join(line for line in output.splitlines() if line and not line.endswith(": SUCCESS"))[-6000:]
+
+
 def run_c(cbmc, name, path, bound):
     """C の証明を、展開しきったことも確かめて動かす (32 ビットの x86)。"""
     started = time.monotonic()
@@ -190,7 +195,7 @@ def run_c(cbmc, name, path, bound):
          "--bounds-check", "--pointer-check", "--signed-overflow-check", "--pointer-overflow-check", "--div-by-zero-check"],
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
     require(done.returncode == 0 and "VERIFICATION SUCCESSFUL" in done.stdout.splitlines(),
-            f"C の証明 {name} が失敗した (終了 {done.returncode}、上限 {LIMIT} 秒)\n{done.stdout[-6000:]}")
+            f"C の証明 {name} が失敗した (終了 {done.returncode}、上限 {LIMIT} 秒)\n{failures(done.stdout)}")
     return time.monotonic() - started
 
 
