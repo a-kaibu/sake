@@ -1,0 +1,14 @@
+[package]
+name = "sake-unit-macros"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "crate sake の単体試験を、試験の実行ファイルでなくライブラリの中に集める `#[test]`"
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true
