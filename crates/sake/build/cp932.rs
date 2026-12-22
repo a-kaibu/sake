@@ -351,8 +351,8 @@ fn source(table: &Table) -> Result<String, String> {
     }
     out.push_str("];\n\n");
     for (byte, single) in (0..=u8::MAX).zip(table.single) {
-        let lead = matches!(single, Single::Lead);
-        writeln!(out, "const _: () = assert!(is_lead(0x{byte:02x}) == {lead});").map_err(fail)?;
+        let not = if matches!(single, Single::Lead) { "" } else { "!" };
+        writeln!(out, "const _: () = assert!({not}is_lead(0x{byte:02x}));").map_err(fail)?;
     }
     if table.pairs.len() != table.alone_loose.len() {
         return Err("先頭のバイトの数が alone と dbcs で違う".to_owned());
