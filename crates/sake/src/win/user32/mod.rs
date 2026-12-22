@@ -192,6 +192,8 @@ pub struct Window {
     pub erase: bool,
     /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
     pub unerased: bool,
+    /// 次の WM_PAINT の処理が WM_ERASEBKGND の前に WM_NCPAINT (1) を送るか (見せたダイアログの中のゲストの子。Windows 実機 guest/dlgstart.golden)。
+    pub unframed: bool,
     /// クライアントの面の画素 (32 ビット、上から下への行)。最初に描くまでは空。
     pub surface: Vec<u8>,
     /// 前にホストへ見せてから面へ描いたか。

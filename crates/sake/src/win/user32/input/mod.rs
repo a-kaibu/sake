@@ -696,8 +696,8 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             user.cursors.select(thread, Some(cursor));
         }
         Effect::Reorder { hwnd, end } => super::child::place(user, hwnd, end)?,
-        Effect::Show(hwnd) => {
-            if super::family::has_shown_guest_child(user, hwnd) {
+        Effect::Show(hwnd) | Effect::ShowDialog(hwnd) => {
+            if matches!(effect, Effect::Show(_)) && super::family::has_shown_guest_child(user, hwnd) {
                 return Err(crate::win::api::unsupported("ShowWindow", User32Case::ShowWithShownChild));
             }
             let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
@@ -734,6 +734,11 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::Arranged => mouse_move(user, env)?,
         Effect::Invalidate(hwnd) => {
             invalidate_all(user.windows.get_mut(&hwnd).ok_or(state("描き直すウィンドウが無い"))?);
+        }
+        Effect::Expose(hwnd) => {
+            let window = user.windows.get_mut(&hwnd).ok_or(state("描き直すウィンドウが無い"))?;
+            invalidate_all(window);
+            window.unframed = window.role == super::Role::Guest;
         }
         Effect::Validate(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {

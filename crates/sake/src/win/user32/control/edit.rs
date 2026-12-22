@@ -14,7 +14,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
-use crate::win::user32::seq::{self, Done, Step};
+use crate::win::user32::seq::{self, Done, Effect, Step};
 use crate::win::user32::{Hwnd, Role};
 use crate::win::{Reply, state};
 
@@ -101,7 +101,11 @@ pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, text: Vec<u8>, i
     let empty = text.is_empty();
     select(ctx.dll_mut(), edit, Selection::default())?;
     ctx.dll_mut().windows.get_mut(&edit).ok_or(state("文字を持つ Edit が無い"))?.text = text;
-    let mut steps = if empty { Vec::new() } else { vec![Step::Succeed] };
+    // 見える Edit は後で描き直す (キャレットは描き直すと点く)。
+    let mut steps = if crate::win::user32::family::shown(ctx.dll(), edit) { vec![Step::Effect(Effect::Invalidate(edit))] } else { Vec::new() };
+    if !empty {
+        steps.push(Step::Succeed);
+    }
     if !in_combo {
         steps.push(notice(ctx.dll(), edit, EN_UPDATE)?);
         steps.push(notice(ctx.dll(), edit, EN_CHANGE)?);
@@ -136,13 +140,17 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
             if !placed(new) {
                 return Err(unmeasured());
             }
-            if crate::win::user32::family::shown(ctx.dll(), edit) {
+            let shown = crate::win::user32::family::shown(ctx.dll(), edit);
+            let thread = ctx.at().thread;
+            let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus) == Some(edit);
+            // 見える Edit では、フォーカスを失った後に選択を解くときだけを測った (Windows 実機 guest/dlgstart.golden)。
+            if shown && (focused || new.from != new.to) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
-            let focused = ctx.dll().queues.get(&ctx.at().thread).and_then(|queue| queue.focus) == Some(edit);
             select(ctx.dll_mut(), edit, new)?;
             ctx.set_last_error(if focused { WinError::SUCCESS } else { WinError::ACCESS_DENIED })?;
-            Ok(Reply::Return(TRUE))
+            let steps = if shown { super::repaint::line_steps(ctx.dll(), edit)? } else { Vec::new() };
+            seq::run(ctx, thread, steps, Done::Value(TRUE))
         }
         EM_GETSEL => {
             let (from, to) = selection.ends();

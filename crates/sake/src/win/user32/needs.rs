@@ -157,11 +157,11 @@ pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::
     super::atoms::release_props(&mut win.kernel32.atoms, props);
 }
 
-/// gdi32 の DC `dc` でクライアント (`width` × `height`) をブラシ `brush` で塗る (WM_ERASEBKGND の既定の処理)。
+/// gdi32 の DC `dc` でクライアント (`width` × `height`) をクラスのブラシ `brush` (ハンドルか、システムの色の番号 + 1) で塗る (WM_ERASEBKGND の既定の処理)。
 ///
 /// # 契約
 /// - 拒む: [`crate::win::gdi32::erase_background`] の拒むもの
-/// - 後: [`crate::win::gdi32::erase_background`] と同じ @test(sake::guests showframed::the_default_host_matches_windows)
+/// - 後: システムの色の番号 + 1 ならその色で、他は [`crate::win::gdi32::erase_background`] と同じ @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`crate::win::gdi32::erase_background`] に従う
 ///
@@ -170,6 +170,7 @@ pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::
 pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: u32, width: i32, height: i32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
+    let brush = super::syscolor::numbered(brush).map_or(brush, |(index, color)| win.gdi32.system_brush(index, color).0);
     crate::win::gdi32::erase_background(&mut Ctx::new(win, env, at), dc, brush, width, height)
 }
 

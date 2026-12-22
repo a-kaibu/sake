@@ -22,6 +22,7 @@ cases! {
         ButtonOnInactiveWindow = "活性でないウィンドウでのボタン",
         ChangeStyle = "今と違う様式の書き換え",
         CharNotAnsi = "ANSI にできない文字",
+        CaretInGuestLoop = "フォーカスのある Edit のキャレットの点滅を、ゲストのメッセージの輪で取り出す",
         ChildClassMenu = "メニューの名前のあるクラスの子のウィンドウ",
         ChildClassSystem = "ダイアログのテンプレートの他で作るシステムのクラスの子のウィンドウ",
         ChildInShownParent = "見える親の子のウィンドウを見せる・見せたまま作る・並べ替える・壊す",

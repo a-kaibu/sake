@@ -10,6 +10,11 @@
 //! - 組の枠: 文字の高さの半分から下の、刻んだ線の矩形。文字は左から 9 で、その左右 2 までは線を消す。
 //! - コンボボックス: 沈んだ縁 (2) の内をブラシで塗り、右に 17 の幅の浮いたボタンと下向きの三角 ([`arrow_of`])。
 //! - Edit: 文字の左に、フォントの余白 ([`crate::win::gdi32::Gdi::edit_margin`])。
+//!
+//! Windows 実機 (guest/dlgstart.golden の pixels) の形:
+//! - 選んだ文字は、文字の幅より 1 だけ広い COLOR_HIGHLIGHT の上の COLOR_HIGHLIGHTTEXT。キャレットは選択の終わりの、幅 1・行の高さの反転。
+//! - 刻んだ線の Static は [`static_edge`] だけ。像の Static は像をそのまま写す。
+//! - 進み具合の棒 (PBS_SMOOTH) は [`static_edge`] の中に [`progress_ops`]。
 
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::{Op, Smoothing, TextSize, edges};
@@ -59,7 +64,13 @@ pub enum Look {
         enabled: bool,
         /// 左の余白。
         left: i64,
+        /// 文字の全体を選んでいるか。
+        chosen: bool,
     },
+    /// 刻んだ線の Static のクライアント (縁は [`static_edge`])。
+    Etched,
+    /// 像の Static。
+    Image(Hgdi),
 }
 
 /// コントロールの文字と、その寸法。
@@ -330,6 +341,76 @@ fn arrow(ops: &mut Vec<Op>, at: (i64, i64), rows: i64, ink: Color) {
     }
 }
 
+/// 左の余白 `left` の Edit の、全体を選んだ文字 `label` の背景。
+///
+/// # 契約
+/// - 後: 文字の左端から幅より 1 だけ広い、行の高さの矩形 @test(sake::guests dlgstart::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 座標はどの値でも (飽和する)
+#[flux_rs::spec(fn(&Label, i64) -> Area)]
+#[must_use]
+pub const fn chosen_area(label: &Label, left: i64) -> Area {
+    Area { left, top: 0, right: left.saturating_add(label.size.width).saturating_add(1), bottom: label.size.height }
+}
+
+/// 左の余白 `left` の Edit の、全体の寸法が `size` の文字の、始めから幅 `before` の所のキャレット。
+///
+/// # 契約
+/// - 後: 幅 1、行の高さの矩形 @test(sake::guests dlgstart::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 座標はどの値でも (飽和する)
+#[flux_rs::spec(fn(TextSize, i64, i64) -> Area)]
+#[must_use]
+pub const fn caret_area(size: TextSize, left: i64, before: i64) -> Area {
+    let at = left.saturating_add(before);
+    Area { left: at, top: 0, right: at.saturating_add(1), bottom: size.height }
+}
+
+/// WS_EX_STATICEDGE の縁 (矩形 `area` はウィンドウの全体)。
+///
+/// # 契約
+/// - 後: 上と左が COLOR_3DSHADOW、下と右が COLOR_3DHILIGHT の、幅 1 の縁 @test(sake::guests dlgstart::the_default_host_matches_windows)
+#[must_use]
+pub fn static_edge(area: Area) -> Vec<Op> {
+    let mut ops = Vec::new();
+    edge(&mut ops, area, Color::Shadow3d, Color::Hilight3d);
+    ops
+}
+
+/// 進み具合の棒の長さ: 幅 `room` のうち、範囲 `low` から `high` の中の `pos` までの分 (最も近い画素)。
+///
+/// # 契約
+/// - 後: 0 以上 `room` 以下で、`room` × (`pos` - `low`) / (`high` - `low`) に最も近い数。範囲が空なら 0 @kani(user_progress_length) @test(sake::guests dlgstart::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (範囲に収める)
+#[flux_rs::spec(fn(u32, i32, i32, i32) -> i64)]
+#[must_use]
+pub fn progress_length(room: u32, low: i32, high: i32, pos: i32) -> i64 {
+    let whole = i64::from(high).saturating_sub(i64::from(low));
+    if whole <= 0 {
+        return 0;
+    }
+    let done = i64::from(pos.clamp(low, high)).saturating_sub(i64::from(low));
+    i64::from(room).saturating_mul(done).saturating_add(whole.wrapping_div(2)).wrapping_div(whole)
+}
+
+/// クライアントの大きさ `(width, height)` の、滑らかな進み具合の棒の絵。棒は縁から 1 だけ内にある。
+///
+/// # 契約
+/// - 後: 全体が COLOR_3DFACE で、棒の長さ `length` が COLOR_HIGHLIGHT @test(sake::guests dlgstart::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (飽和する)
+#[flux_rs::spec(fn((u32, u32), i64) -> Vec<Op>)]
+#[must_use]
+pub fn progress_ops((width, height): (u32, u32), length: i64) -> Vec<Op> {
+    let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
+    let mut ops = vec![Op::Fill(whole, rgb(Color::Face3d))];
+    if length > 0 {
+        ops.push(Op::Fill(Area { right: length.saturating_add(1), ..nested(whole, 1) }, rgb(Color::Highlight)));
+    }
+    ops
+}
+
 /// 大きさ `(width, height)` のコントロールの絵の並び。
 ///
 /// # 契約
@@ -351,7 +432,13 @@ pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paint
         }
         Look::Combo { enabled, arrow } => combo_box(&mut ops, whole, paints.brush, enabled, arrow),
         Look::EditBack => ops.push(Op::Brush(whole, paints.brush)),
-        Look::EditText { enabled, left } => write(&mut ops, label, (left, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
+        Look::EditText { enabled: true, left, chosen: true } => {
+            ops.push(Op::Fill(chosen_area(label, left), rgb(Color::Highlight)));
+            write(&mut ops, label, (left, 0), rgb(Color::HighlightText), Smoothing::Font);
+        }
+        Look::Etched => {}
+        Look::Image(bitmap) => ops.push(Op::Bitmap((0, 0), bitmap)),
+        Look::EditText { enabled, left, chosen: _ } => write(&mut ops, label, (left, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
     }
     ops
 }

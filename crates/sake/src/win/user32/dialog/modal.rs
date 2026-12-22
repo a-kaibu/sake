@@ -12,7 +12,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::input::WM_LBUTTONDOWN;
-use crate::win::user32::control::{Control, Kind};
+use crate::win::user32::control::{Control, Kind, WM_GETDLGCODE};
 use crate::win::user32::defproc::WM_DWMNCRENDERINGCHANGED;
 use crate::win::user32::msg::Dispatcher;
 use crate::win::user32::retrieve::{How, Out, Retrieve, retrieve_with};
@@ -105,9 +105,19 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
                 steps.extend(become_default(child, false));
             }
         }
-        if !already {
-            steps.extend(become_default(target, true));
+        // 押しボタンの既定を外して回るとき、子ごとに WM_GETDLGCODE を送る (コントロールの手続きの答えは同じなので、ゲストの子だけに見える)。
+        for child in user.window(hwnd.0).map_or(&[][..], |window| &window.children) {
+            if user.window(child.0).is_some_and(|window| window.role == Role::Guest) {
+                steps.push(Step::Send(Send::values(*child, WM_GETDLGCODE, 0, 0)));
+            }
         }
+        // 既に既定のボタンは、外してから DM_GETDEFID の答えの既定として付け直す。
+        if already {
+            steps.push(Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)));
+        }
+        steps.extend(become_default(target, true));
+    } else if family::has_shown_guest_child(user, hwnd) {
+        return Err(User32Case::PushButtonDefaultChange);
     } else {
         let id = modal(user, hwnd).map_or(0, |modal| modal.def_id);
         if child_by_id(user, hwnd, id).and_then(default_of) == Some(false) {

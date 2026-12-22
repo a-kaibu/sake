@@ -639,7 +639,8 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             if matches!(kind, Kind::Edit { multiline: true, .. }) {
                 return Err(unsupported(API, User32Case::EditSetText));
             }
-            if super::family::shown(ctx.dll(), handle) {
+            let shown = super::family::shown(ctx.dll(), handle);
+            if shown && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. }) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
             // コンボボックスは中の Edit へそのまま送る (Windows 実機 guest/dlgfocus.golden)。
@@ -654,7 +655,11 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
                 return edit::set_text(ctx, handle, text, in_combo);
             }
             ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = text;
-            Ok(Reply::Return(TRUE))
+            // 見える押しボタンは、すぐに二度描く (Windows 実機 guest/dlgstart.golden)。
+            let mut steps = repaint::redraw_steps(ctx.dll(), handle)?;
+            steps.extend(steps.clone());
+            let thread = ctx.at().thread;
+            super::seq::run(ctx, thread, steps, super::seq::Done::Value(TRUE))
         }
         WM_GETTEXT => super::wintext::default_get_text(ctx, text_owner, wparam, lparam),
         WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, text_owner))),
@@ -726,6 +731,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
     }
 }
 
+pub(super) mod caret;
 pub(super) mod combo;
 pub(super) mod button;
 pub(super) mod edit;

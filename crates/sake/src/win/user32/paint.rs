@@ -322,6 +322,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     // 矩形の間は描かれない)。
     let update = core::mem::take(&mut window.update);
     let erase = window.erase;
+    let unframed = core::mem::take(&mut window.unframed);
     let rect = update.bounds().map_or(Rect::default(), |area| {
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
@@ -333,6 +334,9 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     };
     let painting = Painting { hwnd: handle, dc, out, rect, eip: at.eip };
     let mut steps = Vec::new();
+    if unframed {
+        steps.push(Step::Send(Send::values(handle, super::defproc::WM_NCPAINT, 1, 0)));
+    }
     if erase {
         steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Value(dc.0), lparam: Param::Value(0), check: Check::Erase(handle) }));
     }

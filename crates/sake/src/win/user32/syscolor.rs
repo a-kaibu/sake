@@ -39,6 +39,10 @@ pub enum Color {
     WindowFrame,
     /// COLOR_WINDOWTEXT。
     WindowText,
+    /// COLOR_HIGHLIGHT。
+    Highlight,
+    /// COLOR_HIGHLIGHTTEXT。
+    HighlightText,
     /// COLOR_3DFACE。
     Face3d,
     /// COLOR_3DSHADOW。
@@ -69,6 +73,8 @@ impl Color {
             Self::Window => 5,
             Self::WindowFrame => 6,
             Self::WindowText => 8,
+            Self::Highlight => 13,
+            Self::HighlightText => 14,
             Self::Face3d => 15,
             Self::Shadow3d => 16,
             Self::GrayText => 17,
@@ -88,4 +94,19 @@ impl Color {
 pub fn rgb(color: Color) -> Rgb {
     let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(color.index())).copied().unwrap_or(0).to_le_bytes();
     Rgb { red, green, blue }
+}
+
+/// クラスのブラシ `brush` がシステムの色の番号 + 1 なら、その番号と色。
+///
+/// # 契約
+/// - 拒む: 0 か、表の大きさを超える値 (ブラシのハンドル) なら `None`
+/// - 後: `brush` - 1 の番号と、GetSysColor と同じ色 @kani(user_class_brush_numbers) @test(sake::guests dlgstart::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどれでも (表を引くだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32) -> Option<(u8, Rgb)>)]
+pub fn numbered(brush: u32) -> Option<(u8, Rgb)> {
+    let index = u8::try_from(brush.checked_sub(1)?).ok()?;
+    let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(index))?.to_le_bytes();
+    Some((index, Rgb { red, green, blue }))
 }

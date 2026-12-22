@@ -223,6 +223,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         update: crate::win::gdi32::surface::Region::default(),
         erase: false,
         unerased: false,
+        unframed: false,
         surface: Vec::new(),
         drawn: false,
         size_pending: placement.overlapped,

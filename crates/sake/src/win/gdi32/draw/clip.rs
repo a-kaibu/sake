@@ -344,7 +344,7 @@ pub(in crate::win::gdi32) const fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -
 /// 座標の左上から) を塗る (PATCOPY。FillRect と同じ)。
 ///
 /// # 契約
-/// - 拒む: DC でない、システムの色の番号かブラシでないハンドル、`fill` の拒むものは `End`
+/// - 拒む: DC でない、ブラシでないハンドル、`fill` の拒むものは `End`
 /// - 後: クライアントの全体を装置の座標にし、DC の切り抜きの内をブラシで PATCOPY する @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `fill` に従う
@@ -354,9 +354,6 @@ pub(in crate::win::gdi32) const fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -
 pub(crate) fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: u32, width: i32, height: i32) -> Result<(), End> {
     const API: &str = "DefWindowProcA";
     let target = draw_target(ctx, API, dc)?;
-    if brush <= SYSTEM_COLORS {
-        return Err(unsupported(API, Gdi32Case::ClassBrushSystemColor));
-    }
     let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;
     let (x0, y0) = target.dc.device(0, 0);
     let (x1, y1) = target.dc.device(width, height);

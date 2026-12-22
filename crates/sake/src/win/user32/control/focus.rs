@@ -68,8 +68,13 @@ pub(super) fn notice(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
 /// 篩型で絞らない: 番号はどの値でも (他は断る)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32) -> Result<Reply, End> {
-    if crate::win::user32::family::shown(ctx.dll(), edit) {
+    if message == WM_SETFOCUS && crate::win::user32::family::shown(ctx.dll(), edit) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
+    match message {
+        WM_SETFOCUS => super::caret::place(ctx, edit)?,
+        WM_KILLFOCUS => super::caret::discard(ctx, edit)?,
+        _ => {}
     }
     let in_combo = matches!(super::repaint::control(ctx.dll(), edit)?.1.kind, Kind::Edit { in_combo: true, .. });
     let step = match message {
@@ -110,7 +115,7 @@ pub(super) fn context(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, active: bool) -> 
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn combo(ctx: &mut Ctx<'_, '_, User>, combo: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     let edit = ctx.dll().window(combo.0).and_then(|window| window.children.first().copied()).ok_or(state("コンボボックスの中の Edit が無い"))?;
-    if crate::win::user32::family::shown(ctx.dll(), combo) {
+    if matches!(message, WM_SETFOCUS | WM_COMMAND) && crate::win::user32::family::shown(ctx.dll(), combo) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     let steps = match message {

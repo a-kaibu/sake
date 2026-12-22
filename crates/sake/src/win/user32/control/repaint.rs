@@ -15,12 +15,12 @@ use crate::win::gdi32::surface::{Area, Region};
 use crate::win::user32::User;
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::win::user32::syscolor::{Color, rgb};
-use crate::win::user32::{Hwnd, Role, Window};
+use crate::win::user32::{Hwnd, Rect, Role, Window};
 use crate::win::{Reply, state};
 
 use super::button::Shown;
 use super::look::{self, Label, Look, Paints};
-use super::{Control, Kind, SS_NOPREFIX, SS_TYPEMASK, STATIC_FLAGS};
+use super::{Control, Kind, PBS_SMOOTH, SS_NOPREFIX, SS_TYPEMASK, STATIC_FLAGS};
 
 /// WM_CTLCOLOREDIT。
 pub(in crate::win::user32) const WM_CTLCOLOREDIT: u32 = 0x0133;
@@ -44,6 +44,8 @@ pub enum Part {
     Back,
     /// Edit の文字。
     Text,
+    /// Edit の背景と文字 (選択を解いた描き直し)。
+    Line,
 }
 
 /// WM_CTLCOLOR* の既定の処理の文字と背景の色 (背景の色のブラシを返す)。
@@ -97,8 +99,90 @@ const fn asks(window: &Window, kind: &Kind) -> Result<(u32, &'static [Part]), Us
         Kind::Edit { in_combo, multiline, .. } => {
             if *in_combo && !*multiline { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlLook) }
         }
-        Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => Err(User32Case::UnmeasuredControlLook),
+        Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
+        Kind::Progress { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
+        Kind::FrameStatic | Kind::RichEdit { .. } => Err(User32Case::UnmeasuredControlLook),
     }
+}
+
+/// コントロール `hwnd` の部分 `part` の色を親へ問い、答えで描く段。
+///
+/// # 契約
+/// - 拒む: 親が無ければ内部の不変条件の違反
+/// - 後: 親への `message` (描く DC、コントロールのハンドル) @test(sake::guests dxmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&User, Hwnd, u32, Part) -> Result<Step, End>)]
+fn ask(user: &User, hwnd: Hwnd, message: u32, part: Part) -> Result<Step, End> {
+    let parent = user.parent_of(hwnd).ok_or(state("描くコントロールの親が無い"))?;
+    Ok(Step::Send(Send { hwnd: parent, message, wparam: Param::Canvas(hwnd), lparam: Param::Value(hwnd.0), check: Check::Paint { control: hwnd, part } }))
+}
+
+/// 見える Edit `edit` を、選択を解いた後に描き直す段 (背景と文字を一度の問いで描く)。
+///
+/// # 契約
+/// - 拒む: 親が無ければ内部の不変条件の違反
+/// - 後: 親への WM_CTLCOLOREDIT 一つと、ホストへ見せる段 @test(sake::guests dlgstart::the_default_host_matches_windows)
+pub(super) fn line_steps(user: &User, edit: Hwnd) -> Result<Vec<Step>, End> {
+    Ok(vec![ask(user, edit, WM_CTLCOLOREDIT, Part::Line)?, Step::Effect(Effect::Present(user.root_of(edit)))])
+}
+
+/// 親に色を問わずに描く部分: 縁 (刻んだ線・進み具合の棒) と、進み具合の棒の中 (壊れていれば何もしない)。
+///
+/// # 契約
+/// - 拒む: 滑らか (PBS_SMOOTH) でない棒なら `UnmeasuredControlLook`、DC を作れないか描けなければ `End`
+/// - 後: 縁を親の DC に、棒の中を自分の DC に描いた @test(sake::guests dlgstart::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 縁を描いた後で止まる
+pub(in crate::win::user32) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
+    let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(()) };
+    let (rect, size, smooth) = (window.window, window.client.size(), window.style & PBS_SMOOTH != 0);
+    let bar = match control(ctx.dll(), hwnd)?.1.kind {
+        Kind::Progress { low, high, pos } => Some((low, high, pos)),
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::RichEdit { .. } => None,
+    };
+    if bar.is_some() && !smooth {
+        return Err(unsupported(API, User32Case::UnmeasuredControlLook));
+    }
+    let parent = ctx.dll().parent_of(hwnd).ok_or(state("描くコントロールの親が無い"))?;
+    let origin = ctx.dll().window(parent.0).ok_or(state("コントロールの親が無い"))?.client;
+    let seen = visible_region(ctx, parent)?;
+    let dc = crate::win::user32::needs::control_dc(ctx, parent, seen, 0)?;
+    crate::win::user32::needs::draw_look(ctx, dc, &look::static_edge(offset(rect, origin)))?;
+    crate::win::user32::needs::discard_dc(ctx, dc);
+    let Some((low, high, pos)) = bar else { return Ok(()) };
+    let dc = canvas(ctx, hwnd)?;
+    let room = size.0.saturating_sub(2);
+    crate::win::user32::needs::draw_look(ctx, dc, &look::progress_ops(size, look::progress_length(room, low, high, pos)))?;
+    crate::win::user32::needs::discard_dc(ctx, dc);
+    Ok(())
+}
+
+/// 画面の座標の矩形 `rect` の、クライアント `origin` の座標。
+///
+/// # 契約
+/// - 後: 四辺から `origin` の左上を引いた矩形 @kani(user_look_offset)
+fn offset(rect: Rect, origin: Rect) -> Area {
+    let from = |value: i32, start: i32| i64::from(value).saturating_sub(i64::from(start));
+    Area { left: from(rect.left, origin.left), top: from(rect.top, origin.top), right: from(rect.right, origin.left), bottom: from(rect.bottom, origin.top) }
+}
+
+/// ウィンドウ `hwnd` の描ける範囲 (クライアントの座標): クライアントのうち全ての親のクライアントの中の所。
+///
+/// # 契約
+/// - 拒む: ウィンドウか親が無ければ内部の不変条件の違反
+/// - 後: 自分と全ての親のクライアントの重なり @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+fn visible_region(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Region, End> {
+    let client = ctx.dll().window(hwnd.0).ok_or(state("描くウィンドウが無い"))?.client;
+    let mut seen = Region::rect(seq::window_bounds(ctx, hwnd)?);
+    let mut above = ctx.dll().parent_of(hwnd);
+    while let Some(parent) = above {
+        let rect = ctx.dll().window(parent.0).ok_or(state("コントロールの親が無い"))?.client;
+        seen = seen.intersect_region(&Region::rect(offset(rect, client)));
+        above = ctx.dll().parent_of(parent);
+    }
+    Ok(seen)
 }
 
 /// コントロール `hwnd` を描き直す段 (見えなければ無し)。
@@ -113,10 +197,12 @@ pub(super) fn redraw_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
         return Ok(Vec::new());
     }
     let (message, parts) = asks(window, &control.kind).map_err(|case| unsupported(API, case))?;
-    let parent = user.parent_of(hwnd).ok_or(state("描くコントロールの親が無い"))?;
     let mut steps: Vec<Step> = Vec::new();
     for part in parts {
-        steps.push(Step::Send(Send { hwnd: parent, message, wparam: Param::Canvas(hwnd), lparam: Param::Value(hwnd.0), check: Check::Paint { control: hwnd, part: *part } }));
+        steps.push(ask(user, hwnd, message, *part)?);
+    }
+    if matches!(control.kind, Kind::EtchedStatic { .. } | Kind::Progress { .. }) {
+        steps.push(Step::Quiet(hwnd));
     }
     steps.push(Step::Effect(Effect::Present(user.root_of(hwnd))));
     Ok(steps)
@@ -173,17 +259,8 @@ pub(super) fn focus_lost(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Repl
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作る途中で止まる
 pub(in crate::win::user32) fn canvas(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hgdi, End> {
-    let (window, control) = control(ctx.dll(), hwnd)?;
-    let (client, font) = (window.client, control.font);
-    let mut seen = Region::rect(seq::window_bounds(ctx, hwnd)?);
-    let mut above = ctx.dll().parent_of(hwnd);
-    while let Some(parent) = above {
-        let rect = ctx.dll().window(parent.0).ok_or(state("コントロールの親が無い"))?.client;
-        let x = |value: i32| i64::from(value).saturating_sub(i64::from(client.left));
-        let y = |value: i32| i64::from(value).saturating_sub(i64::from(client.top));
-        seen = seen.intersect_region(&Region::rect(Area { left: x(rect.left), top: y(rect.top), right: x(rect.right), bottom: y(rect.bottom) }));
-        above = ctx.dll().parent_of(parent);
-    }
+    let font = control(ctx.dll(), hwnd)?.1.font;
+    let seen = visible_region(ctx, hwnd)?;
     crate::win::user32::needs::control_dc(ctx, hwnd, seen, font)
 }
 
@@ -243,9 +320,15 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, par
     let blank = Label { text: Vec::new(), size: TextSize { width: 0, height: 0, ascent: 0 }, underline: None };
     let measured = match &kind {
         Kind::PushButton { .. } | Kind::GroupBox | Kind::TextStatic => enabled,
-        Kind::ComboBox { .. } | Kind::Edit { .. } => !focused,
-        Kind::CheckBox { .. } => true,
-        Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => false,
+        Kind::ComboBox { .. } => !focused,
+        // 選択は、フォーカスのある、使える Edit の全体を選んだものだけを測った。
+        Kind::Edit { selection, .. } => match selection.ends() {
+            (0, 0) => enabled || !focused,
+            (from, to) => enabled && focused && (from == to || (from == 0 && u32::try_from(words.len()) == Ok(to))),
+        },
+        Kind::CheckBox { .. } | Kind::EtchedStatic { .. } => true,
+        Kind::ImageStatic { image } => *image != 0,
+        Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => false,
     };
     if !measured {
         return Err(unsupported(API, User32Case::UnmeasuredControlLook));
@@ -259,18 +342,30 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, par
         Kind::GroupBox => (Look::Group, label(ctx, dc, &words, true, wide.saturating_sub(look::GROUP_TEXT))?),
         Kind::TextStatic => (Look::Text, label(ctx, dc, &words, prefix, wide)?),
         Kind::ComboBox { .. } => (Look::Combo { enabled, arrow: look::arrow_of(size.1).ok_or(unsupported(API, User32Case::UnmeasuredControlLook))? }, blank),
-        Kind::Edit { .. } => match part {
+        Kind::EtchedStatic { .. } => (Look::Etched, blank),
+        Kind::ImageStatic { image } => (Look::Image(Hgdi(image)), blank),
+        Kind::Edit { selection, .. } => match part {
             Part::Whole | Part::Back => (Look::EditBack, blank),
-            Part::Text => {
+            Part::Text | Part::Line => {
                 let margin = crate::win::user32::needs::edit_margin(ctx, font).map_err(|error| unsupported(API, crate::win::user32::dialog::font_case(error)))?;
                 let left = i64::from(margin);
-                (Look::EditText { enabled, left }, label(ctx, dc, &words, false, wide.saturating_sub(left))?)
+                (Look::EditText { enabled, left, chosen: selection.ends().0 != selection.ends().1 }, label(ctx, dc, &words, false, wide.saturating_sub(left))?)
             }
         },
-        Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => return Err(unsupported(API, User32Case::UnmeasuredControlLook)),
+        Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => return Err(unsupported(API, User32Case::UnmeasuredControlLook)),
     };
-    let ops = look::ops(look, size, &label, Paints { brush, text: rgb(text) });
-    crate::win::user32::needs::draw_look(ctx, dc, &ops)
+    let paints = Paints { brush, text: rgb(text) };
+    if part == Part::Line {
+        crate::win::user32::needs::draw_look(ctx, dc, &look::ops(Look::EditBack, size, &label, paints))?;
+    }
+    crate::win::user32::needs::draw_look(ctx, dc, &look::ops(look, size, &label, paints))?;
+    match part {
+        // 背景を塗り直すとキャレットも消えている。
+        Part::Back => super::caret::covered(ctx.dll_mut(), hwnd),
+        Part::Text => super::caret::light(ctx, hwnd)?,
+        Part::Whole | Part::Line => {}
+    }
+    Ok(())
 }
 
 /// ダイアログ `hwnd` のクライアントの全体を、DC `dc` にブラシ `brush` で塗る (壊れていれば何もしない)。

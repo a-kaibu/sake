@@ -197,6 +197,15 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         if let Some(message) = paint(ctx, thread, fresh.filter, now) {
             return deliver(ctx, thread, fresh, message);
         }
+        let caret = super::control::caret::due(ctx.dll(), thread);
+        if caret.is_some_and(|due| due <= now) {
+            // キャレットの点滅は WM_SYSTIMER として取り出される。ダイアログの輪の中では配るだけで、手続きには見えない。
+            if matches!(retrieve.out, Out::Guest(_)) {
+                return Err(unsupported("GetMessageA", User32Case::CaretInGuestLoop));
+            }
+            super::control::caret::blink(ctx, thread)?;
+            continue;
+        }
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message);
         }
@@ -209,7 +218,8 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         }
         super::msg::ensure_queue_in(ctx, thread)?;
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
-        let deadline = ctx.dll().next_due(thread, fresh.filter).map_or(Deadline::Never, Deadline::At);
+        let timer = ctx.dll().next_due(thread, fresh.filter);
+        let deadline = timer.into_iter().chain(caret).min().map_or(Deadline::Never, Deadline::At);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
             Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Message { out: fresh.out, filter: fresh.filter })),
             Ok(WaitStart::Done(_)) => {}

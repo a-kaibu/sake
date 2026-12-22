@@ -193,6 +193,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         update: crate::win::gdi32::surface::Region::default(),
         erase: false,
         unerased: false,
+        unframed: false,
         surface: Vec::new(),
         drawn: false,
         size_pending: false,

@@ -38,7 +38,7 @@ pub(super) const ICON_SMALL2: u32 = 2;
 /// WM_SHOWWINDOW。
 const WM_SHOWWINDOW: u32 = 0x0018;
 /// WM_NCPAINT。
-const WM_NCPAINT: u32 = 0x0085;
+pub(super) const WM_NCPAINT: u32 = 0x0085;
 /// WM_SETTEXT。
 pub(super) const WM_SETTEXT: u32 = 0x000C;
 /// WM_CAPTURECHANGED (マウスの捕まえを失ったウィンドウへ送る)。
@@ -353,6 +353,9 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         // BeginPaint と EndPaint と同じ: 消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
+            if ctx.dll_mut().windows.get_mut(&handle).is_some_and(|window| core::mem::take(&mut window.unframed)) {
+                steps.push(Step::Send(Send::values(handle, WM_NCPAINT, 1, 0)));
+            }
             if erase {
                 steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }));
             }

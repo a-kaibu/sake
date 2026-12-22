@@ -12,7 +12,6 @@ cases! {
         BrushSelectedInDc = "DC に選んであるブラシ",
         BrushSizeBelow8 = "ブラシに 8 より小さい大きさ",
         ClassBrushNotBrush = "ブラシでないクラスのブラシ",
-        ClassBrushSystemColor = "システムの色の番号のクラスのブラシ",
         ColorSpaceOtherSize = "既定の色空間に 0 と 124 以外の大きさ",
         ColorsBeyondBitCount = "色数がビット数の色表を超える",
         CompatibleBitmapOfMemoryDcWithBitmap = "既定でないビットマップを選んだメモリ DC と互換のビットマップ",

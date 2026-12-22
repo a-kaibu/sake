@@ -220,6 +220,8 @@ impl Send {
 pub enum Effect {
     /// 見えるようにし、Z 順の先頭に置き、描き直しを要るにする。
     Show(Hwnd),
+    /// WM_INITDIALOG の後のダイアログを見える状態にする ([`Effect::Show`] と違い、WS_VISIBLE のゲストのクラスの子があってよい)。
+    ShowDialog(Hwnd),
     /// 隠し、Z 順から外す。
     Hide(Hwnd),
     /// 見えない親の子に WS_VISIBLE を立てる (描くところが無いので描き直しは要らない)。
@@ -275,6 +277,8 @@ pub enum Effect {
         /// 新しい拡張様式。
         value: u32,
     },
+    /// 見せたダイアログの中の子を、WM_NCPAINT から描き直しの要るものにする。
+    Expose(Hwnd),
     /// 描いたウィンドウの面をホストへ見せる ([`super::paint::present`])。
     Present(Hwnd),
     /// マウスの捕まえを替える (ボタンのコントロール。外した先へは何も送らない)。
@@ -312,6 +316,8 @@ pub enum Step {
     DropFocus,
     /// 状態を変える。
     Effect(Effect),
+    /// コントロールの、親に色を問わない部分を描く ([`super::control::repaint::quiet`])。
+    Quiet(Hwnd),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
     Succeed,
     /// そのスレッドの最後のエラーをこの値にする (Windows 実機で列の途中で失敗の値になるところ)。
@@ -532,6 +538,10 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::Effect(effect) => {
                 let (user, _, env) = ctx.parts();
                 input::apply(user, env, effect)?;
+                Vec::new()
+            }
+            Step::Quiet(hwnd) => {
+                super::control::repaint::quiet(ctx, hwnd)?;
                 Vec::new()
             }
             Step::Succeed => {
