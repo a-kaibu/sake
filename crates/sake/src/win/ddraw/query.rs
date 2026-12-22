@@ -805,9 +805,8 @@ pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out):
     if surf == 0 || out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let mut cloned = surface(ctx.dll(), API, surf)?.clone();
-    cloned.owns_backing = false;
-    let addr = new_object(ctx, &IDIRECTDRAWSURFACE7, Kind::Surface(cloned))?;
+    let copy = surface(ctx.dll(), API, surf)?.duplicate();
+    let addr = new_object(ctx, &IDIRECTDRAWSURFACE7, Kind::Surface(copy))?;
     let children = device(ctx.dll(), API, this)?.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
     device_mut(ctx.dll_mut(), API, this)?.children = children;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
