@@ -11,10 +11,11 @@
 
 use alloc::vec::Vec;
 
+use sake_cpu::alu::Update;
 use sake_cpu::exec::{Bus, MemFault, fetch_decode};
 use sake_cpu::inst::Trap;
 use sake_cpu::fpu::Fpu;
-use sake_cpu::inst::sse::Lanes;
+use sake_cpu::inst::sse::{Binary, Lanes};
 use sake_cpu::sse::Sse;
 use sake_cpu::{Cpu, Flags, Reg, Width};
 
@@ -139,6 +140,18 @@ impl<M: Isa> Machine<'_, M> {
             self.cursor = self.cursor.saturating_add(1);
         }
         Ok(())
+    }
+}
+
+impl Machine<'_, X86> {
+    /// # 契約
+    /// - 拒む: 値の番号がブロックの外なら `Broken`
+    /// - 後: 四つの値を下位の欄から並べた 128 ビット
+    ///
+    /// 篩型で絞らない: 計算した値はどの値でも (ブロックの意味そのもの)
+    #[flux_rs::spec(fn(&Self, [Value; 4]) -> Result<u128, Refused>)]
+    fn whole(&self, [a, b, c, d]: [Value; 4]) -> Result<u128, Refused> {
+        Ok(u128::from(quad(self.value(a)?, self.value(b)?)) | (u128::from(quad(self.value(c)?, self.value(d)?)) << 64))
     }
 }
 
@@ -276,7 +289,7 @@ fn perform<B: Bus>(machine: &Machine<'_, X86>, entry: &Cpu, bus: &mut B, sse: &m
             sse.set_xmm(xmm, cleared | (u128::from(machine.value(value)?) << shift));
             Ok(0)
         }
-        Effect::Float(Float::Scalar { op, size, dst, low, high }) => sse.float(op.op(), Lanes::scalar(size), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Scalar { op, size, dst, low, high }) => sse.binary(Binary::Float(op.op(), Lanes::scalar(size)), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
         Effect::Mxcsr => Ok(sse.mxcsr()),
         Effect::Float(Float::FromInts { dst, values: [low, high] }) => {
             sse.from_ints(dst, [machine.value(low)?, machine.value(high)?]);
@@ -284,10 +297,11 @@ fn perform<B: Bus>(machine: &Machine<'_, X86>, entry: &Cpu, bus: &mut B, sse: &m
         }
         Effect::Float(Float::FromInt { size, dst, value }) => sse.from_int(size, dst, machine.value(value)?).map(|()| 0).map_err(simd),
         Effect::Float(Float::ToInt { size, truncate, low, high }) => sse.to_int(size, truncate, quad(machine.value(low)?, machine.value(high)?)).map_err(simd),
-        Effect::Float(Float::Packed { op, size, dst, src: [a, b, c, d] }) => {
-            let src = u128::from(quad(machine.value(a)?, machine.value(b)?)) | (u128::from(quad(machine.value(c)?, machine.value(d)?)) << 64);
-            sse.float(op.op(), Lanes::packed(size), dst, src).map(|()| 0).map_err(simd)
-        }
+        Effect::Float(Float::CompareFlags { size, signaling, a, low, high }) => sse.compare_flags(size, signaling, a, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(Update::value).map_err(simd),
+        Effect::Float(Float::Resize { from, dst, low, high }) => sse.binary(Binary::Resize(from), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Shift { op, lane, dst, count: [low, high] }) => sse.binary(Binary::Shift(op, lane), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Packed { op, size, dst, src }) => sse.binary(Binary::Float(op.op(), Lanes::packed(size)), dst, machine.whole(src)?).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Vector { op, dst, src }) => sse.binary(op.binary(), dst, machine.whole(src)?).map(|()| 0).map_err(simd),
         Effect::X87Wait => {
             if x87.now.pending() {
                 Err(Fault::Trap(Trap::FloatError(x87.now.pending_error())))
@@ -296,8 +310,8 @@ fn perform<B: Bus>(machine: &Machine<'_, X86>, entry: &Cpu, bus: &mut B, sse: &m
             }
         }
         Effect::X87(step) => {
-            let [low, high] = step.src;
-            let src = [machine.value(low)?, machine.value(high)?];
+            let [low, high, top] = step.src;
+            let src = [machine.value(low)?, machine.value(high)?, machine.value(top)?];
             match x87::compute(bus, step, entry, x87.now, machine.value(step.flags)?, src, machine.value(step.offset)?).map_err(|()| BROKEN)? {
                 Ok(computed) => {
                     let data = computed.written.get(..computed.len).ok_or(BROKEN)?;

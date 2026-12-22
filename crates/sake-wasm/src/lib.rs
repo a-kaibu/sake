@@ -42,6 +42,7 @@ pub mod dispatch;
 mod divide;
 mod emit;
 mod fast;
+pub mod float;
 mod flags;
 mod ops;
 mod plan;

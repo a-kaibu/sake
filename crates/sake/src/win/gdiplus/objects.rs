@@ -1,4 +1,4 @@
-//! GDI+ がゲストにポインタで渡す物 (行列・道・筆・線の端・ペン・領域・文字の並べ方・絵) の表と、その受け渡し。
+//! GDI+ がゲストにポインタで渡す物 (行列・道・筆・線の端・ペン・領域・文字の並べ方・絵・描く先) の表と、その受け渡し。
 //!
 //! 渡した物は種類ごとの表に持ち、ポインタの番号は種類をまたいで一つの数えから作る。だから、種類の違うポインタを渡しても別の物とは
 //! 取り違えず、[`GdiplusCase::UnknownObject`] で止まる。消した物の番号は二度と渡さない。
@@ -19,6 +19,7 @@ use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::brush::Brush;
 use crate::win::gdiplus::cap::Cap;
 use crate::win::gdiplus::format::{Format, Generic};
+use crate::win::gdiplus::graphics::Graphics;
 use crate::win::gdiplus::image::Image;
 use crate::win::gdiplus::matrix::Matrix;
 use crate::win::gdiplus::path::Path;
@@ -68,6 +69,8 @@ pub(super) struct Objects {
     formats: BTreeMap<u32, Format>,
     /// 絵。
     images: BTreeMap<u32, Image>,
+    /// 描く先。
+    graphics: BTreeMap<u32, Graphics>,
     /// 渡した共有の並べ方のポインタ。
     generics: BTreeMap<Generic, u32>,
     /// これまでに渡した物の数。
@@ -130,6 +133,7 @@ objects! {
     Region => regions,
     Format => formats,
     Image => images,
+    Graphics => graphics,
 }
 
 /// `made` 個の物を渡した後で、次に渡すポインタ。
