@@ -173,7 +173,14 @@ impl Even {
         }
         let (end, after) = match stops.get(next) {
             None => (last.color, last.color),
-            Some(stop) if near(stop.at, one) => (stop.color, stops.iter().skip(next).take_while(|stop| near(stop.at, one)).last()?.color),
+            Some(stop) if near(stop.at, one) => {
+                let mut last = stop.color;
+                while let Some(same) = stops.get(next.saturating_add(1)).filter(|same| near(same.at, one)) {
+                    last = same.color;
+                    next = next.saturating_add(1);
+                }
+                (stop.color, last)
+            }
             Some(stop) => {
                 let color = next.checked_sub(1).and_then(|at| stops.get(at)).map_or(first.color, |previous| between_stops(previous, stop, one));
                 (color, color)

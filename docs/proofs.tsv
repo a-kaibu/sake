@@ -89,7 +89,8 @@ d2d_channel_is_clamped	1	全ての値
 d2d_child_extents	3	長さと画素の数の全ての値
 d2d_child_formats	16	番号の全ての値
 d2d_color_routes	1	全ての番号の組
-d2d_cover_levels	17	-8 から 32 の点の縁と 0 から 4 の画素
+d2d_cover_edges	17	-128 から 127 の画素の境目
+d2d_cover_levels	10	-4 から 20 の点の縁と 0 から 2 の画素
 d2d_dots	3	数の全ての組
 d2d_factory_arguments	1	種類と度合いの全ての値
 d2d_first_error_ends_the_frame	17	全ての四つの呼び出しの並びと全ての印

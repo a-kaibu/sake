@@ -96,7 +96,7 @@ impl Cover {
     ///
     /// # 契約
     /// - 前: `bounds` は有限の数で、左と上が右と下より大きくない @caller
-    /// - 後: 縁を 1/256 画素に丸め、滑らかなら 1/16 画素に切り上げて一つ戻した所からの 1/8 画素ごとの点、画素ごとなら真ん中が中にある画素 @kani(d2d_cover_levels) @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    /// - 後: 縁を 1/256 画素に丸め、滑らかなら 1/16 画素に切り上げて一つ戻した所からの 1/8 画素ごとの点、画素ごとなら真ん中が中にある画素 @kani(d2d_cover_edges) @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (大き過ぎる縁は [`GUARD`] で切る)
     #[flux_rs::spec(fn([Real; 4], bool) -> Cover)]
