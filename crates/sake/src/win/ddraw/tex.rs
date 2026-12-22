@@ -3,7 +3,7 @@
 //! (d3d7tex.golden・d3d7tss.golden)。
 
 use crate::win::cases::DdrawCase;
-use super::api::{DD_OK, drop_ref, retain, write_out};
+use super::api::{DD_OK, drop_ref, lend, retain, write_out};
 use super::d3d::{device7, device7_mut};
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -23,10 +23,11 @@ use crate::win::Reply;
 pub(super) fn get_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetTexture";
     let texture = device7(ctx.dll(), API, this)?.textures.iter().find(|(at, _)| *at == stage).map_or(0, |(_, h)| *h);
-    if texture != 0 && ctx.dll().objects.contains_key(&texture) {
-        retain(ctx, API, texture)?;
+    if texture == 0 {
+        write_out(ctx, API, out, &0u32.to_le_bytes())?;
+    } else {
+        lend(ctx, API, out, texture)?;
     }
-    write_out(ctx, API, out, &texture.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 

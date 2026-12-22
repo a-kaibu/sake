@@ -204,6 +204,8 @@ void entry(void) {
     result("delete.4", again == first);
     result("delete.4.zero", again == 0);
     atom_name("name.deleted", first, 64);
+    /* 消した番号は空き、後で足した別の名前が受け取りうる (他のプロセスの出し入れで変わる) ので、もう比べない。 */
+    first = 0;
 
     reuse();
 
