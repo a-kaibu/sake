@@ -25,11 +25,11 @@ static HRESULT ask_caps(void *context, void *seeking) {
     return hr;
 }
 
-/* 流れの位置: 終わりまで流れていれば長さ、他は流れの時刻。 */
+/* 流れの位置: 終わりまで流れていれば止まる位置、他は流れの時刻。 */
 static TIME position(GRAPH *graph) {
     TIME now;
     EnterCriticalSection(&graph->lock);
-    now = graph->completed && graph->movie != NULL ? graph->movie->facts.length : stream_time(graph);
+    now = graph->completed && graph->movie != NULL ? end_of(graph->movie) : stream_time(graph);
     LeaveCriticalSection(&graph->lock);
     return now;
 }

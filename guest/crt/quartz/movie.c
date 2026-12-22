@@ -6,7 +6,7 @@
 static void *const SOUND_TABLE[] = {(void *)in_absent, (void *)part_add, (void *)part_release};
 
 static MOVIE *open_movie(GRAPH *graph) {
-    static void *const *const TABLES[PARTS] = {IN_TABLE, OUT_TABLE, OUT_SEEKING_TABLE, QUALITY_TABLE, DECODER_TABLE, SOUND_TABLE};
+    static void *const *const TABLES[PARTS] = {IN_TABLE, SPLIT_TABLE, OUT_TABLE, OUT_SEEKING_TABLE, QUALITY_TABLE, DECODER_TABLE, SOUND_TABLE};
     MOVIE *movie = take(sizeof *movie);
     int i;
     if (movie == NULL) { return NULL; }
@@ -27,6 +27,7 @@ static void *movie_input(MOVIE *movie) { return &movie->part[PART_IN]; }
 static HRESULT render_movie(MOVIE *movie) {
     movie->graph->renderers = 0;
     if (movie->facts.pictures) {
+        if (each_open_input(movie->graph, connect_mpeg, movie)) { CrtUnsupported("IGraphBuilder::Render", "RGB24・RGB32・YUY2 の他の形で絵を受ける描き手"); }
         if (!each_open_input(movie->graph, connect_picture, movie)) { CrtUnsupported("IGraphBuilder::Render", "映像を受ける描き手の無いグラフ"); }
         movie->graph->renderers++;
     }

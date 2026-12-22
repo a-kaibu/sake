@@ -13,6 +13,9 @@
 int _fltused = 1;
 void *__cdecl memset(void *at, int value, DWORD size) {
     volatile BYTE *to = at;
+    DWORD word = (BYTE)value * 0x01010101u;
+    /* 音の輪の一秒の無音を書くので、4 バイトずつ。 */
+    for (; size >= sizeof word; size -= sizeof word, to += sizeof word) { *(volatile DWORD *)to = word; }
     while (size-- != 0) { *to++ = (BYTE)value; }
     return at;
 }
@@ -29,6 +32,7 @@ static void halt(GRAPH *graph, BOOL gently);
 static void set_clock(GRAPH *graph, void *clock);
 static void choose_clock(GRAPH *graph);
 static void unplug(void *filter);
+static BOOL renders(void *filter);
 static BOOL has_song(GRAPH *graph);
 static BOOL each_open_input(GRAPH *graph, BOOL (*visit)(void *context, void *pin), void *context);
 static MOVIE *open_movie(GRAPH *graph);
@@ -36,7 +40,9 @@ static void *movie_input(MOVIE *movie);
 static HRESULT render_movie(MOVIE *movie);
 static void close_movie(MOVIE *movie);
 static void leave_source(MOVIE *movie);
+static TIME end_of(const MOVIE *movie);
 
+#include "quartz/palette.c"
 #include "quartz/media.c"
 #include "quartz/clock.c"
 #include "quartz/pool.c"

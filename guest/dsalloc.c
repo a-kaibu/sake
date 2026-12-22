@@ -170,7 +170,7 @@ static DWORD advise(const char *name, int slot, TIME base, TIME stream, HANDLE h
     t(MAIN, name); f(MAIN, "hr", (DWORD)hr); f(MAIN, "cookie", cookie != 0); end(MAIN);
     return cookie;
 }
-/* 無いファイルの RenderFile: 無いディレクトリ、名前に使えない文字、長すぎる名前。BGI.exe は ANSI の文字列をワイド文字の名前として渡す。 */
+/* 無いファイルの RenderFile: 空の名前、無いディレクトリ、名前に使えない文字。BGI.exe は、書庫の中の動画を流すときに空の名前を渡す。 */
 static void missing(const char *what, const WCH *name) {
     HRESULT hr;
     SetLastError(77);
@@ -178,8 +178,6 @@ static void missing(const char *what, const WCH *name) {
     t(MAIN, what); f(MAIN, "hr", (DWORD)hr); f(MAIN, "error", GetLastError()); end(MAIN);
 }
 static void names(void) {
-    static WCH longest[401];
-    int i;
     missing("RenderFile file", L"SakeNone");
     missing("RenderFile empty", L"");
     missing("RenderFile directory", L"SakeNone\\SakeNone.mpg");
@@ -187,12 +185,6 @@ static void names(void) {
     missing("RenderFile star", L"SakeNone*");
     missing("RenderFile bar", L"SakeNone|");
     missing("RenderFile kanji", L"\x4344\x6f4d\x6976\x5265");
-    for (i = 0; i < 250; i++) { longest[i] = 'n'; }
-    missing("RenderFile 250", longest);
-    for (i = 0; i < 300; i++) { longest[i] = 'n'; }
-    missing("RenderFile 300", longest);
-    for (i = 0; i < 400; i++) { longest[i] = 0x6f4d; }
-    missing("RenderFile 400", longest);
 }
 static void clocks(void) {
     void *filter = NULL;

@@ -110,10 +110,12 @@ void *__cdecl memcpy(void *to, const void *from, unsigned int size) { BYTE *a = 
 typedef enum { MAIN, RUNNING, READING, PICTURES, SOUNDS, CHANNELS } CHANNEL;
 typedef struct { char text[1 << 17]; DWORD used; } LOG;
 static LOG logs[CHANNELS];
+static BOOL muted; /* MAIN へ書かないか。 */
 static CRITICAL_SECTION guard;
 
 static void t(CHANNEL to, const char *s) {
     LOG *log = &logs[to];
+    if (muted && to == MAIN) { return; }
     while (*s != 0 && log->used < sizeof log->text - 1) { log->text[log->used++] = *s++; }
 }
 static void x(CHANNEL to, DWORD v) {

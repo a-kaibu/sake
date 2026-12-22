@@ -133,21 +133,17 @@ static TIME stream_time(GRAPH *graph) {
     return graph->reached;
 }
 
-/* 止める。`gently` なら、走っている所からは一時停止を通す。 */
+/* 止める。位置は、止めた所のまま残る。`gently` なら、走っている所からは一時停止を通す。 */
 static void halt(GRAPH *graph, BOOL gently) {
     cancel_starter(graph);
     EnterCriticalSection(&graph->lock);
     if (graph->state != STOPPED) {
+        graph->reached = stream_time(graph);
         if (gently && graph->state == RUNNING) { tell_all(graph, ORDER_PAUSE); }
         tell_all(graph, ORDER_STOP);
         graph->state = STOPPED;
         graph->rolling = FALSE;
-        graph->reached = 0;
         if (graph->movie != NULL) { rewind_movie(graph->movie); }
-        EnterCriticalSection(&graph->notice_lock);
-        graph->done = 0;
-        graph->completed = FALSE;
-        LeaveCriticalSection(&graph->notice_lock);
     }
     LeaveCriticalSection(&graph->lock);
 }
@@ -184,6 +180,7 @@ static HRESULT change(GRAPH *graph, STATE wanted) {
     waiting = before != STOPPED && WaitForSingleObject(graph->starter, 0) == 0x102u;
     if (before == wanted) { LeaveCriticalSection(&graph->lock); return waiting ? S_FALSE : S_OK; }
     if (before == STOPPED) {
+        if (graph->reached != 0 || graph->completed) { CrtUnsupported("IMediaControl", "流した後で止めたグラフを、位置を戻さずに流すこと"); }
         if (!graph->clock_chosen) { choose_clock(graph); }
     } else if (before == RUNNING) {
         graph->reached = stream_time(graph);
@@ -200,7 +197,7 @@ static HRESULT change(GRAPH *graph, STATE wanted) {
             graph->starter = CreateThread(NULL, 0, starter_thread, graph, 0, NULL);
         }
     } else if (!waiting) {
-        if (before == STOPPED || wanted == PAUSED) { announce(graph, EC_PAUSED, S_OK, 0); }
+        announce(graph, EC_PAUSED, S_OK, 0);
         if (wanted == RUNNING) { roll(graph); }
     }
     LeaveCriticalSection(&graph->lock);

@@ -41,7 +41,7 @@ const E_FAIL: u32 = 0x8000_4005;
 /// E_INVALIDARG。
 const E_INVALIDARG: u32 = 0x8007_0057;
 /// VFW_E_NOT_FOUND。
-const VFW_E_NOT_FOUND: u32 = 0x8004_0216;
+pub(super) const VFW_E_NOT_FOUND: u32 = 0x8004_0216;
 /// VFW_E_WRONG_STATE。
 const VFW_E_WRONG_STATE: u32 = 0x8004_0227;
 /// VFW_E_MONO_AUDIO_HW (左右の釣り合いを変えられない)。
@@ -211,7 +211,7 @@ fn cleared(ctx: &mut Ctx<'_, '_, Quartz>, answer: u32) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタ、NULL でない再生の並び、音楽を読み込んだ後の二度目、無いの他の理由で開けないファイルは `End`
-/// - 後: 名前が NULL なら E_POINTER (最後のエラーは変えない)、無いファイルは ERROR_FILE_NOT_FOUND で VFW_E_NOT_FOUND、空のファイルは 0x80040265。他はファイルの読み込みを出してスレッドを止め、[`settled`] で答える @test(sake::guests graphmidi::the_default_host_matches_windows)
+/// - 後: 名前が NULL なら E_POINTER (最後のエラーは変えない)、無いファイルは ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で VFW_E_NOT_FOUND、空のファイルは 0x80040265。他はファイルの読み込みを出してスレッドを止め、[`settled`] で答える @test(sake::guests graphmidi::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むかファイルを開く途中で止まる
 ///
@@ -238,12 +238,10 @@ pub(super) fn render_file(ctx: &mut Ctx<'_, '_, Quartz>, (this, name, list): (u3
             ctx.dll_mut().songs.reads.insert(io, this);
             Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Song, answer: None }))
         }
-        Ok(Started::Missing) => {
-            ctx.set_last_error(WinError::FILE_NOT_FOUND)?;
-            Ok(Reply::Return(VFW_E_NOT_FOUND))
-        }
+        Ok(Started::Missing) => ctx.fail(WinError::FILE_NOT_FOUND, VFW_E_NOT_FOUND),
         Ok(Started::Empty) => cleared(ctx, UNKNOWN_FILE),
-        Err(Unstarted::NoDirectory | Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, QuartzCase::UnopenableFile)),
+        Err(Unstarted::NoDirectory) => ctx.fail(WinError::PATH_NOT_FOUND, VFW_E_NOT_FOUND),
+        Err(Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, QuartzCase::UnopenableFile)),
     }
 }
 

@@ -34,6 +34,7 @@ struct PART {
 static const BYTE *movie;
 static DWORD movie_size;
 static BOOL reader_asked;
+static BOOL hashed;        /* 絵の中身のハッシュ (4 バイトずつの FNV-1a) を取るか。 */
 static BOOL only_accepted; /* 断った型を書かないか。 */
 
 #define P(self) (((FACE *)(self))->part)
@@ -283,7 +284,7 @@ static HRESULT WINAPI input_receive(void *self, void *sample) {
     BYTE *data = NULL;
     DWORD size = (DWORD)CALL1(sample, 11), i;
     CALL2(sample, 3, &data);
-    for (i = 0; i < size; i++) { part->hash = (part->hash ^ data[i]) * 0x01000193u; }
+    for (i = 0; hashed && i < size / 4; i++) { part->hash = (part->hash ^ ((const DWORD *)data)[i]) * 0x01000193u; }
     part->bytes += size;
     part->count++;
     if (part->shown != NULL) { part->shown(part, sample, from); }

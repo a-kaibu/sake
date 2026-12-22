@@ -9,19 +9,24 @@
 #define SAKE_QUARTZ_MOVIE_H
 #include "graph.h"
 
-/* 読み込んだ頭から分かること (互換層の MpegFacts が書く)。 */
+#define HEADER_ROOM 140
+/* 読み込んだ頭と終わりから分かること (互換層の MpegFacts が書く)。 */
 typedef struct {
     DWORD ready;              /* 続きを読まずに答えられるか。 */
     DWORD pictures;           /* 映像があるか。 */
     DWORD width, height;
-    DWORD speed;              /* 一秒の枚数の符号。 */
+    DWORD bit_rate;           /* 並びの頭に書かれた、一秒のビット数。 */
+    DWORD time_code;          /* 最初の絵の組の頭の時刻の符号。 */
     DWORD sounds;             /* 音があるか。 */
     DWORD rate, channels;
+    DWORD tail;               /* 長さを知るために読む、終わりの塊のバイト数。 */
     TIME period;              /* 一枚の時間。 */
     TIME length;              /* 全体の長さ。 */
+    DWORD header_size;        /* 映像の並びの頭と、その大きさ。 */
+    BYTE header[HEADER_ROOM];
 } FACTS;
 /* 互換層の復号の答え。 */
-typedef enum { WANTS_MORE, MADE_ONE, AT_END } PROGRESS;
+typedef enum { WANTS_MORE, MADE_ONE, AT_END, AT_CUT } PROGRESS;
 
 IMPORT DWORD WINAPI MpegOpen(void);
 IMPORT void WINAPI MpegClose(DWORD stream);
@@ -32,13 +37,13 @@ IMPORT void WINAPI MpegRewind(DWORD stream);
 IMPORT void WINAPI MpegFacts(DWORD stream, FACTS *facts);
 IMPORT BOOL WINAPI MpegFull(DWORD stream);
 IMPORT PROGRESS WINAPI MpegDecode(DWORD stream, TIME *from);
-/* `bytes` バイトの絵を、枚数の符号 `speed` で流す一秒のビット数。 */
-IMPORT DWORD WINAPI MpegBitRate(DWORD bytes, DWORD speed);
+/* `bytes` バイトの絵を `period` ごとに流す、一秒のビット数。 */
+IMPORT DWORD WINAPI MpegBitRate(DWORD bytes, DWORD period);
 IMPORT void WINAPI MpegDraw(DWORD stream, DWORD bits, BYTE *out);
 IMPORT PROGRESS WINAPI MpegSound(DWORD stream, BYTE *out, DWORD size, DWORD *written);
 
 /* 動画の部品の面。 */
-typedef enum { PART_IN, PART_OUT, PART_OUT_SEEKING, PART_OUT_QUALITY, PART_DECODER, PART_SOUND, PARTS } PART_KIND;
+typedef enum { PART_IN, PART_SPLIT, PART_OUT, PART_OUT_SEEKING, PART_OUT_QUALITY, PART_DECODER, PART_SOUND, PARTS } PART_KIND;
 typedef struct { void *const *table; MOVIE *movie; } PART;
 #define MOVIE_OF(self) (((PART *)(self))->movie)
 

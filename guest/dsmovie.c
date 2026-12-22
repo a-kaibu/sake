@@ -118,6 +118,7 @@ void entry(void) {
     InitializeCriticalSection(&guard);
     movie = LockResource(LoadResource(NULL, resource));
     movie_size = SizeofResource(NULL, resource);
+    hashed = TRUE;
     make_window();
     res("CoInitialize", CoInitialize(NULL));
     prepare(&source, "source", SOURCE);

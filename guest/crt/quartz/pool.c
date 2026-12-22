@@ -170,15 +170,35 @@ static HRESULT WINAPI sample_props(void *self, DWORD size, void *out) {
     copy_bytes(out, &props, props.size);
     return S_OK;
 }
-/* 他の塊を指すか、塊より長い中身は、何も変えずに断る。 */
+#define PART_FLAGS (3 * sizeof(DWORD))   /* 印まで。 */
+#define SETTABLE_FLAGS (SAMPLE_SPLICE | SAMPLE_PREROLL | SAMPLE_GAP | SAMPLE_TIME_VALID | SAMPLE_STOP_VALID)
+#define SAMPLE_MEDIA_TIME 0x20u
+#define SAMPLE_UNKNOWN 0x4000u
+/* 塊と大きさは替えられない。断るときは何も変えない。 */
 static HRESULT WINAPI sample_set_props(void *self, DWORD size, const void *given) {
-    const SAMPLE_PROPS *want = given, *props = &((SAMPLE *)self)->props;
-    if (size == sizeof *want && want->size == size) {
-        if (want->data != NULL && want->data != props->data) { return E_INVALIDARG; }
-        if (want->actual > props->room) { return E_INVALIDARG; }
+    const SAMPLE_PROPS *want = given;
+    SAMPLE_PROPS *props = &((SAMPLE *)self)->props;
+    DWORD flags;
+    if (want == NULL) { return E_POINTER; }
+    if (size > sizeof *want || want->size > sizeof *want) { return E_INVALIDARG; }
+    if (want->size < size) { size = want->size; }
+    if (size == sizeof size) { return S_OK; }
+    if (size < PART_FLAGS) { CrtUnsupported("IMediaSample", "IMediaSample2::SetProperties の測っていない大きさか印"); }
+    flags = want->flags;
+    if ((flags & (SAMPLE_MEDIA_TIME | SAMPLE_UNKNOWN)) != 0) { return E_INVALIDARG; }
+    if (size == 24 && (flags & SAMPLE_TIME_VALID) != 0) { return E_INVALIDARG; }
+    if ((flags & ~SETTABLE_FLAGS) != 0 || (size != PART_FLAGS && size != sizeof *want)) { CrtUnsupported("IMediaSample", "IMediaSample2::SetProperties の測っていない大きさか印"); }
+    if (size == sizeof *want) {
+        if ((want->data != NULL && want->data != props->data) || want->room != props->room) { return E_INVALIDARG; }
+        if (want->data == NULL || want->type != NULL || want->actual < 0 || want->actual > want->room) { CrtUnsupported("IMediaSample", "IMediaSample2::SetProperties の測っていない大きさか印"); }
+        props->actual = want->actual;
+        props->start = want->start;
+        props->stop = want->stop;
+        props->stream = want->stream;
     }
-    CrtUnsupported("IMediaSample", "IMediaSample2::SetProperties");
-    return E_NOTIMPL;
+    props->special = want->special;
+    props->flags = flags;
+    return S_OK;
 }
 static void *const SAMPLE_TABLE[] = {
     (void *)sample_query, (void *)sample_add, (void *)sample_release, (void *)sample_pointer, (void *)sample_size, (void *)sample_time, (void *)sample_set_time,

@@ -63,12 +63,13 @@ static BOOL pour(MOVIE *movie, BYTE *out, DWORD size, DWORD *done) {
     while (*done < size) {
         DWORD written = 0;
         if (sound->ended) {
-            volatile BYTE *quiet = out + *done;
-            for (; *done < size; ++*done) { *quiet++ = 0; }
+            memset(out + *done, 0, size - *done);
+            *done = size;
             break;
         }
         switch (MpegSound(movie->stream, out + *done, size - *done, &written)) {
         case MADE_ONE: *done += written; break;
+        case AT_CUT:
         case AT_END: sound->ended = TRUE; sound->total = sound->filled + *done; break;
         case WANTS_MORE: return FALSE;
         }
@@ -117,7 +118,7 @@ static DWORD WINAPI sound_thread(void *parameter) {
         if (whole) { SetEvent(sound->primed); }
         if (sound->ended && !sound->told && sound->played >= sound->total) {
             sound->told = TRUE;
-            renderer_done(movie->graph, &movie->part[PART_SOUND]);
+            renderer_done(movie->graph);
         }
         if (WaitForMultipleObjects(3, ways, FALSE, sound_wait(sound)) == 0) { return 0; }
     }

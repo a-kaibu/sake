@@ -43,21 +43,30 @@ static void *song_face(GRAPH *graph, SONG_KIND kind) {
     return graph->song[kind];
 }
 
+/* 次に外すフィルタ: 描き手があればその新しいもの、無ければ残りの新しいもの。 */
+static MEMBER *take_member(GRAPH *graph) {
+    MEMBER **at = &graph->filters, *member;
+    while (*at != NULL && !renders((*at)->filter)) { at = &(*at)->next; }
+    if (*at == NULL) { at = &graph->filters; }
+    member = *at;
+    if (member != NULL) { *at = member->next; }
+    return member;
+}
 /* 参照の無くなったグラフを片づける: 止め、つなぎを外し、フィルタを放す。 */
 static void destroy(GRAPH *graph) {
     int i;
     MEMBER *member;
     halt(graph, FALSE);
     set_clock(graph, NULL);
-    for (member = graph->filters; member != NULL; member = member->next) { unplug(member->filter); }
-    if (graph->movie != NULL) { close_movie(graph->movie); }
-    while (graph->filters != NULL) {
-        member = graph->filters;
-        graph->filters = member->next;
+    /* 足した新しい順ではなく、描き手から源へ向かう順に、ピンを外してから、時計とグラフを外す。 */
+    while ((member = take_member(graph)) != NULL) {
+        unplug(member->filter);
+        FILTER_CLOCK(member->filter, NULL);
         FILTER_JOIN(member->filter, NULL, NULL);
         RELEASE(member->filter);
         give(member);
     }
+    if (graph->movie != NULL) { close_movie(graph->movie); }
     for (i = 0; i < SONG_FACES; i++) {
         if (graph->song[i] != NULL) { RELEASE(graph->song[i]); }
     }
@@ -172,12 +181,15 @@ static HRESULT WINAPI builder_render_file(void *self, const WCHAR *name, const W
     GRAPH *graph = GRAPH_OF(self);
     void *trial;
     HRESULT hr;
+    DWORD error;
     if (graph->filters == NULL) { return RENDER_FILE(song_face(graph, SONG_BUILDER), name, list); }
     /* フィルタを足したグラフでは、開けないファイルの答えだけを測ってある (BGI.exe が無いファイルの名前を渡す)。 */
     trial = MusicGraph();
     hr = RENDER_FILE(trial, name, list);
     if (hr >= 0) { CrtUnsupported("IGraphBuilder::RenderFile", "フィルタを足したグラフの RenderFile"); }
+    error = GetLastError();
     RELEASE(trial);
+    SetLastError(error);
     return hr;
 }
 static HRESULT WINAPI builder_default_clock(void *self) {

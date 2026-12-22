@@ -55,6 +55,7 @@ IMPORT BOOL WINAPI HeapFree(HANDLE heap, DWORD flags, void *block);
 IMPORT void *WINAPI VirtualAlloc(void *at, DWORD size, DWORD kind, DWORD protect);
 IMPORT BOOL WINAPI VirtualFree(void *at, DWORD size, DWORD kind);
 IMPORT void WINAPI SetLastError(DWORD error);
+IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI InitializeCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI DeleteCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI EnterCriticalSection(CRITICAL_SECTION *section);

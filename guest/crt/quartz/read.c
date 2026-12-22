@@ -24,28 +24,46 @@ static DWORD WINAPI part_release(void *self) { return (DWORD)InterlockedDecremen
 /* 源の `at` から `size` バイトを `out` へ読む。 */
 static BOOL read_at(MOVIE *movie, DWORD at, DWORD size, BYTE *out) { return READER_READ(movie->reader, (TIME)at, (LONG)size, out) == S_OK; }
 
-/* 初めの塊を、映像と音の形が分かるまで読み、終わりの塊から長さを知る。 */
-static BOOL examine(MOVIE *movie) {
-    DWORD size = (DWORD)movie->size, at = 0;
-    BYTE *chunk = take(READ_SIZE);
-    BOOL good = chunk != NULL;
-    while (good && !movie->facts.ready) {
+/* 映像か音の片方だけの源を、頭を調べるために読む長さの、測ってある上限。 */
+#define LONGEST_HEAD 0x18800u
+
+static BOOL take_head(MOVIE *movie, const BYTE *data, DWORD size);
+/* 源の `at` から終わりまで、`READ_SIZE` ずつ読んで `take_in` へ渡す。FALSE で返るまで続ける。読めなければ FALSE。 */
+static BOOL read_chunks(MOVIE *movie, DWORD at, BYTE *chunk, BOOL (*take_in)(MOVIE *movie, const BYTE *data, DWORD size)) {
+    DWORD size = (DWORD)movie->size;
+    while (at < size) {
         DWORD part = size - at < READ_SIZE ? size - at : READ_SIZE;
-        if (part == 0) { MpegEnd(movie->stream); MpegFacts(movie->stream, &movie->facts); break; }
-        good = read_at(movie, at, part, chunk);
-        if (good) {
-            MpegFeed(movie->stream, chunk, part);
-            MpegFacts(movie->stream, &movie->facts);
-            at += part;
-        }
+        if (!read_at(movie, at, part, chunk)) { return FALSE; }
+        if (!take_in(movie, chunk, part)) { return TRUE; }
+        at += part;
+        if (take_in == take_head && at >= LONGEST_HEAD && at < size) { CrtUnsupported("IGraphBuilder::Render", "映像か音の片方だけの、100 KB より長い動画"); }
     }
-    at = size > READ_SIZE ? size - READ_SIZE : 0;
-    good = good && movie->facts.ready && read_at(movie, at, size - at, chunk);
-    if (good) {
-        MpegTail(movie->stream, chunk, size - at);
+    return TRUE;
+}
+/* 頭の塊。形が分かれば FALSE。 */
+static BOOL take_head(MOVIE *movie, const BYTE *data, DWORD size) {
+    MpegFeed(movie->stream, data, size);
+    MpegFacts(movie->stream, &movie->facts);
+    return !movie->facts.ready;
+}
+static BOOL take_tail(MOVIE *movie, const BYTE *data, DWORD size) {
+    MpegTail(movie->stream, data, size);
+    return TRUE;
+}
+/* 初めの塊を、映像と音の形が分かるまで読み、終わりの 1.5 秒の分の塊から長さを知る。 */
+static BOOL examine(MOVIE *movie) {
+    DWORD size = (DWORD)movie->size;
+    BYTE *chunk = take(READ_SIZE);
+    BOOL good = chunk != NULL && read_chunks(movie, 0, chunk, take_head);
+    if (good && !movie->facts.ready) {
+        MpegEnd(movie->stream);
         MpegFacts(movie->stream, &movie->facts);
     }
-    MpegRewind(movie->stream);
+    good = good && read_chunks(movie, size > movie->facts.tail ? size - movie->facts.tail : 0, chunk, take_tail);
+    if (good) {
+        MpegFacts(movie->stream, &movie->facts);
+        MpegRewind(movie->stream);
+    }
     if (chunk != NULL) { give(chunk); }
     return good;
 }
@@ -71,6 +89,8 @@ static HRESULT WINAPI in_receive_connection(void *self, void *from, const MEDIA 
     pool = make_pool();
     if (pool == NULL) { hr = E_OUTOFMEMORY; } else {
         hr = READER_ALLOCATOR(movie->reader, pool, &props, &movie->reading);
+        /* 流すときの標本は、頼んだ大きさでなく一度に読む大きさ。 */
+        if (hr >= 0 && movie->reading == pool && pool->props.bytes > (LONG)READ_SIZE) { pool->props.bytes = READ_SIZE; }
         RELEASE(pool);
     }
     if (hr >= 0) { hr = READER_LENGTH(movie->reader, &movie->size, &ready); }

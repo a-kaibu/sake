@@ -7,6 +7,7 @@ mod synthesis;
 
 use crate::Broken;
 use crate::bits::Bits;
+use crate::system::{Payload, Ticks};
 use self::synthesis::{Kernel, Synthesis, decimal};
 
 /// 1 フレームの 1 チャンネルの標本の数。
@@ -302,6 +303,52 @@ impl Audio {
             }
         }))
     }
+}
+
+/// 組 `payloads` の音の終わりの時刻: 最後に書かれた時刻に、その組から後で始まる全てのフレームの長さを足したもの。
+///
+/// 組の時刻は、その組で始まる最初のフレームのもの (ISO/IEC 11172-1 の 2.4.4.3 節)。
+///
+/// # 契約
+/// - 拒む: 時刻が一つも無いか、その組からフレームが続けて並んでいなければ `None`
+/// - 後: 終わりの時刻 (90 kHz の端数は切り捨てる)。終わりまで揃わないフレームは数えない @test(the_sound_ends_after_its_last_frame)
+///
+/// 篩型で絞らない: 組はどの長さでも (読むだけ)
+#[must_use]
+#[flux_rs::spec(fn(&[Payload]) -> Option<Ticks>)]
+pub fn sound_end(payloads: &[Payload]) -> Option<Ticks> {
+    let last = payloads.iter().rposition(|payload| payload.start.is_some())?;
+    let from = payloads.get(last..)?;
+    let data: Vec<u8> = from.iter().flat_map(|payload| payload.data.iter().copied()).collect();
+    let first = from.first()?;
+    let (frames, rate) = (0..first.data.len()).find_map(|at| run_of_frames(data.get(at..)?))?;
+    let samples = frames.checked_mul(u64::try_from(FRAME_SAMPLES).ok()?)?;
+    first.start?.after(samples.checked_mul(90_000)?.checked_div(u64::from(rate))?)
+}
+
+/// `data` の初めから終わりまで続けて並ぶフレームの数と、標本の速さ。
+///
+/// # 契約
+/// - 拒む: 初めがフレームの頭でないか、途中でフレームの頭の並びが切れれば `None`
+/// - 後: 終わりまで揃ったフレームの数 (1 以上) @test(the_sound_ends_after_its_last_frame)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<(u64, u32)>)]
+fn run_of_frames(data: &[u8]) -> Option<(u64, u32)> {
+    let mut rest = data;
+    let mut frames = 0_u64;
+    let mut rate = None;
+    // 誤り検査のあるヘッダは 6 バイト。
+    while rest.len() >= 6 {
+        let header = Header::read(&mut Bits::new(rest)).ok()?;
+        if *rate.get_or_insert(header.rate) != header.rate {
+            return None;
+        }
+        let Some(after) = rest.get(header.size..) else { break };
+        rest = after;
+        frames = frames.saturating_add(1);
+    }
+    if frames == 0 { None } else { rate.map(|rate| (frames, rate)) }
 }
 
 /// 副帯域ごとの割り当てと倍率を読む。

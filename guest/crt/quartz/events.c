@@ -6,6 +6,7 @@
  */
 
 #define EC_COMPLETE 1
+#define EC_STREAM_ERROR_STILLPLAYING 7
 #define EC_CLOCK_CHANGED 0x0D
 #define EC_PAUSED 0x0E
 
@@ -38,15 +39,15 @@ static void forget_notices(GRAPH *graph) {
     }
 }
 
-/* 描き手 `from` が終わりを告げた。全ての描き手が告げたら EC_COMPLETE を並べる。 */
-static void renderer_done(GRAPH *graph, void *from) {
+/* 描き手の一つが終わりを告げた。全ての描き手が告げたら、告げた描き手を書かない EC_COMPLETE を並べる。 */
+static void renderer_done(GRAPH *graph) {
     BOOL all;
     EnterCriticalSection(&graph->notice_lock);
     graph->done++;
     all = graph->done == graph->renderers;
     if (all) { graph->completed = TRUE; }
     LeaveCriticalSection(&graph->notice_lock);
-    if (all) { announce(graph, EC_COMPLETE, S_OK, (LONG)from); }
+    if (all) { announce(graph, EC_COMPLETE, S_OK, 0); }
 }
 
 static HRESULT WINAPI event_get(void *self, LONG *code, LONG *first, LONG *second, LONG timeout) {
@@ -104,8 +105,8 @@ static void *const EVENT_TABLE[] = {
 
 static HRESULT WINAPI sink_notify(void *self, LONG code, LONG first, LONG second) {
     if (code != EC_COMPLETE) { CrtUnsupported("IMediaEventSink::Notify", "EC_COMPLETE の他の知らせ"); }
-    (void)first;
-    renderer_done(GRAPH_OF(self), (void *)second);
+    (void)first; (void)second;
+    renderer_done(GRAPH_OF(self));
     return S_OK;
 }
 static void *const SINK_TABLE[] = {(void *)graph_query, (void *)graph_add, (void *)graph_release, (void *)sink_notify};

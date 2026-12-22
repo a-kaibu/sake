@@ -34,7 +34,7 @@ cases! {
         RuntimeErrorBoxNotConsole = "コンソールでないアプリケーションの実行時のエラーの窓",
         SecondRender = "動画を既につないだグラフの Render",
         SeekPastStart = "流れの初めでない位置へ移すこと",
-        SetSampleProperties = "IMediaSample2::SetProperties",
+        SetSampleProperties = "IMediaSample2::SetProperties の測っていない大きさか印",
         SourceNotMpeg1System = "MPEG-1 のシステムストリームでない源",
         SourceTooLongOrPartial = "2 GiB 以上か、全てが揃っていない源",
         SplitterPinUse = "分け手の入口のピンへの、測っていない方法",

@@ -18,6 +18,9 @@ static HRESULT WINAPI flow_caps(void *self, DWORD *caps) { (void)self; *caps = S
 static HRESULT WINAPI flow_supports(void *self, const GUID *format) { (void)self; return same(format, &TIME_FORMAT_MEDIA_TIME) ? S_OK : S_FALSE; }
 static HRESULT WINAPI flow_format(void *self, GUID *format) { (void)self; *format = TIME_FORMAT_MEDIA_TIME; return S_OK; }
 static HRESULT WINAPI flow_length(void *self, TIME *out) { *out = MOVIE_OF(self)->facts.length; return S_OK; }
+/* 止まる位置と、終わりまで流した後の位置は、長さの一つ後。 */
+static TIME end_of(const MOVIE *movie) { return movie->facts.length + 1; }
+static HRESULT WINAPI flow_stop(void *self, TIME *out) { *out = end_of(MOVIE_OF(self)); return S_OK; }
 static HRESULT WINAPI flow_set_rate(void *self, double rate) {
     (void)self;
     if (rate != 1.0) { CrtUnsupported("IMediaSeeking", "1 倍でない速さ"); }
@@ -36,6 +39,6 @@ static HRESULT WINAPI flow_absent(void) {
 }
 static void *const OUT_SEEKING_TABLE[] = {
     (void *)out_query, (void *)part_add, (void *)part_release, (void *)flow_caps, (void *)flow_absent, (void *)flow_supports, (void *)flow_format, (void *)flow_format,
-    (void *)flow_supports, (void *)flow_absent, (void *)flow_length, (void *)flow_length, (void *)flow_absent, (void *)flow_absent, (void *)flow_set,
+    (void *)flow_supports, (void *)flow_absent, (void *)flow_length, (void *)flow_stop, (void *)flow_absent, (void *)flow_absent, (void *)flow_set,
     (void *)flow_absent, (void *)flow_absent, (void *)flow_set_rate, (void *)flow_rate, (void *)flow_absent,
 };
