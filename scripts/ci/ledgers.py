@@ -126,8 +126,8 @@ LEDGERS = {
     "guest/guests.toml": Blocks("[[guest]]", value("name"), ordered=False),
 }
 # Windows の DLL の取り込みライブラリの元。書き出す DLL を作る .def (並びが書き出しの番号になる) は入れない。
-IMPORTS = ("advapi32", "comctl32", "comdlg32", "crypt32", "ddraw", "dsound", "gdi32", "imm32", "kernel32", "mpr", "ole32", "rpcrt4", "shell32",
-           "shlwapi", "user32", "version", "winmm", "ws2_32")
+IMPORTS = ("advapi32", "comctl32", "comdlg32", "crypt32", "ddraw", "dnsapi", "dsound", "gdi32", "imagehlp", "imm32", "kernel32", "mpr",
+           "msdmo", "ole32", "rpcrt4", "shell32", "shlwapi", "user32", "version", "winmm", "ws2_32")
 LEDGERS.update({f"guest/{dll}.def": Lines(lambda line: re.split(r"[@\s]", line.strip())[0], skip=2) for dll in IMPORTS})
 
 

@@ -41,6 +41,7 @@ sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_document
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
 sake win::dinput8::object::tests::only_a_mouse_remembers_its_travel
 sake win::division::tests::floor_and_ceil_bracket_the_quotient
+sake win::dnsapi::names::tests::names_match_the_windows_grid
 sake win::dsound::cursor_tests::exhaustive_notification_ranges
 sake win::dsound::cursor_tests::exhaustive_playback_cursors
 sake win::dsound::gain::tests::attenuation_matches_decibels
@@ -855,6 +856,7 @@ sake::dll dll::any_working_host_matches_windows
 sake::dll dll::exports_are_read_by_name_ordinal_and_forward
 sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
+sake::dnslike the_guest_stops_where_windows_weighs_characters
 sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports every_table_function_is_exported_by_windows
 sake::exportsdi both_directinput_dlls_are_listed_with_their_declared_names
@@ -955,6 +957,8 @@ sake::guests charprev_matches_japanese_windows
 sake::guests charupper::any_working_host_matches_windows
 sake::guests charupper::the_default_host_matches_windows
 sake::guests charupper_matches_japanese_windows
+sake::guests checksum::any_working_host_matches_windows
+sake::guests checksum::the_default_host_matches_windows
 sake::guests chgchild::any_working_host_matches_windows
 sake::guests chgchild::the_default_host_matches_windows
 sake::guests chgkinds::any_working_host_matches_windows
@@ -1011,6 +1015,8 @@ sake::guests comdsound::any_working_host_matches_windows
 sake::guests comdsound::the_default_host_matches_windows
 sake::guests comgraph::any_working_host_matches_windows
 sake::guests comgraph::the_default_host_matches_windows
+sake::guests comlast::any_working_host_matches_windows
+sake::guests comlast::the_default_host_matches_windows
 sake::guests commctl::any_working_host_matches_windows
 sake::guests commctl::the_default_host_matches_windows
 sake::guests compatbits::any_working_host_matches_windows
@@ -1273,6 +1279,10 @@ sake::guests dlgowner::any_working_host_matches_windows
 sake::guests dlgowner::the_default_host_matches_windows
 sake::guests dlgrich::any_working_host_matches_windows
 sake::guests dlgrich::the_default_host_matches_windows
+sake::guests dnsmore::any_working_host_matches_windows
+sake::guests dnsmore::the_default_host_matches_windows
+sake::guests dnsname::any_working_host_matches_windows
+sake::guests dnsname::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
 sake::guests dragaccept::any_working_host_matches_windows
@@ -1330,6 +1340,14 @@ sake::guests environ::any_working_host_matches_windows
 sake::guests environ::the_default_host_matches_windows
 sake::guests envw::any_working_host_matches_windows
 sake::guests envw::the_default_host_matches_windows
+sake::guests errgive::any_working_host_matches_windows
+sake::guests errgive::the_default_host_matches_windows
+sake::guests errinfo::any_working_host_matches_windows
+sake::guests errinfo::the_default_host_matches_windows
+sake::guests errorder::any_working_host_matches_windows
+sake::guests errorder::the_default_host_matches_windows
+sake::guests errtouch::any_working_host_matches_windows
+sake::guests errtouch::the_default_host_matches_windows
 sake::guests every_japanese_golden_has_a_test
 sake::guests exbits::any_working_host_matches_windows
 sake::guests exbits::the_default_host_matches_windows
@@ -1627,6 +1645,8 @@ sake::guests mcistring::any_working_host_matches_windows
 sake::guests mcistring::the_default_host_matches_windows
 sake::guests mcivideo::any_working_host_matches_windows
 sake::guests mcivideo::the_default_host_matches_windows
+sake::guests mediatype::any_working_host_matches_windows
+sake::guests mediatype::the_default_host_matches_windows
 sake::guests menu::any_working_host_matches_windows
 sake::guests menu::the_default_host_matches_windows
 sake::guests menu_matches_japanese_windows
@@ -1933,6 +1953,8 @@ sake::guests sleepgrid::any_working_host_matches_windows
 sake::guests sleepgrid::the_default_host_matches_windows
 sake::guests slots::any_working_host_matches_windows
 sake::guests slots::the_default_host_matches_windows
+sake::guests smallload::any_working_host_matches_windows
+sake::guests smallload::the_default_host_matches_windows
 sake::guests sortkey::any_working_host_matches_windows
 sake::guests sortkey::the_default_host_matches_windows
 sake::guests sortkeyja_matches_japanese_windows

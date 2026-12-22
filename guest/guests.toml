@@ -3645,3 +3645,71 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "mediatype"
+about = "msdmo: DMO_MEDIA_TYPE の作り方・写し方・放し方のゲスト (`guest/mediatype.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "errinfo"
+about = "oleaut32: スレッドのエラーの情報の持ち方のゲスト (`guest/errinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "errgive"
+about = "oleaut32: エラーの情報を渡すオブジェクトと COM の初期化の終わりのゲスト (`guest/errgive.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "errtouch"
+about = "oleaut32: 初めてエラーの情報に触れる呼び出しと COM の関数の順のゲスト (`guest/errtouch.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "errorder"
+about = "oleaut32: 終わるスレッドの FLS の後始末とエラーの情報の順のゲスト (`guest/errorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dnsname"
+about = "dnsapi: 名前の比べ方と確かめ方のゲスト (`guest/dnsname.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dnsmore"
+about = "dnsapi: 長い名前と ASCII でない字の確かめ方のゲスト (`guest/dnsmore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "checksum"
+about = "imagehlp: 実行ファイルの検査和のゲスト (`guest/checksum.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "smallload"
+about = "dnsapi・msdmo・imagehlp の読み込みと放しの最後のエラーのゲスト (`guest/smallload.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comlast"
+about = "ole32: 最後の CoUninitialize の最後のエラーと oleaut32のゲスト (`guest/comlast.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dnslike"
+about = "dnsapi: 名前の比べ方が並べ方の重みで決まる字のゲスト (`guest/dnslike.c`)。sake は写しで同じにならない ASCII でない字を止めるので、止まり方と golden の値を確かめる。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252

@@ -188,6 +188,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::remembered,
     chains::numbered,
     chains::selected,
+    chains::separated,
     closure_tuple_filter,
     collected_default,
     copies::cloned,

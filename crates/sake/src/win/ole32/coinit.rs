@@ -25,7 +25,7 @@ use crate::win::ole32::com::S_OK;
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::win::ctx::Ctx;
-use crate::win::ole32::Ole32;
+use crate::win::ole32::{Ole32, needs};
 use crate::end::End;
 use crate::guest::Va;
 
@@ -201,6 +201,7 @@ fn initialize(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str) -> Result<u32, En
     let count = ctx.dll().co_init.counts.get(&thread).copied().unwrap_or(0);
     let (next, answer) = init_step(count).ok_or(unsupported(api, Ole32Case::InitCountExhausted))?;
     ctx.dll_mut().co_init.counts.insert(thread, next);
+    needs::touch_error_info(ctx);
     if answer == S_OK {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -228,31 +229,37 @@ const fn init_step(count: u32) -> Option<(u32, u32)> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
 fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
-    uninitialize(ctx)?;
-    Ok(Reply::Return(0))
+    uninitialize(ctx)
 }
 
 /// COM の初期化の回数を一つ減らす (CoUninitialize と OleUninitialize)。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 回数を一つ減らす。最後の一回なら最後のエラーを ERROR_MOD_NOT_FOUND (サーバを載せていれば 0) にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows)
+/// - 後: 回数を一つ減らして 0 を返す。最後の一回なら最後のエラーを ERROR_MOD_NOT_FOUND ([`Com::uninitialized_error`]) か 0 にし、エラーの情報を手放す。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows) @test(sake::guests comlast::the_default_host_matches_windows) @test(sake::guests errgive::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
-fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<(), End> {
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Ctx<Ole32>) -> Result<Reply, End>)]
+fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply, End> {
     let thread = ctx.thread();
     match ctx.dll_mut().co_init.counts.get(&thread).copied() {
-        None | Some(0) => {}
+        None | Some(0) => Ok(Reply::Return(0)),
         Some(1) => {
             ctx.dll_mut().co_init.counts.remove(&thread);
+            if needs::automation_loaded(ctx) {
+                ctx.dll_mut().co_init.loaded_server();
+            }
             let error = ctx.dll().co_init.uninitialized_error();
             ctx.set_last_error(error)?;
+            needs::abandon_error_info(ctx)
         }
         Some(count) => {
             ctx.dll_mut().co_init.counts.insert(thread, count.saturating_sub(1));
+            Ok(Reply::Return(0))
         }
     }
-    Ok(())
 }
 
 /// OleUninitialize がすること。
@@ -311,13 +318,12 @@ fn ole_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> 
     let ole = ctx.dll().co_init.ole.get(&thread).copied().unwrap_or(0);
     let co = ctx.dll().co_init.counts.get(&thread).copied().unwrap_or(0);
     match ole_release(ole, co).map_err(|case| unsupported("OleUninitialize", case))? {
-        OleRelease::Nothing => {}
+        OleRelease::Nothing => Ok(Reply::Return(0)),
         OleRelease::Release => {
             ctx.dll_mut().co_init.ole.insert(thread, ole.saturating_sub(1));
-            uninitialize(ctx)?;
+            uninitialize(ctx)
         }
     }
-    Ok(Reply::Return(0))
 }
 
 #[cfg(kani)]

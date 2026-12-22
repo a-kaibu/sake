@@ -856,6 +856,18 @@ kani = "dinput_device_steps"
 domain = "装置の任意の四つの操作と任意の前面・版・数・大きさ"
 
 [[check]]
+apis = ["dnsapi!DnsNameCompare_A", "dnsapi!DnsNameCompare_W"]
+clauses = []
+kani = "dns_compare_rules"
+domain = "長さ 2 までの任意の ASCII の名前の組。"
+
+[[check]]
+apis = ["dnsapi!DnsValidateName_W"]
+clauses = []
+kani = "dns_unit_rules"
+domain = "任意の 16 ビットの単位。"
+
+[[check]]
 apis = ["dsound!DirectSoundCreate", "dsound!DirectSoundCreate8", "dsound!IDirectSound::Initialize"]
 clauses = []
 kani = "dsound_device_guids"
@@ -1628,6 +1640,24 @@ clauses = []
 kani = "gdiplus_admission"
 test = "sake::guests gdipstart::the_default_host_matches_windows"
 domain = "起動の構造の版・呼び戻し・裏のスレッドの抑えと出力の構造の有無の全ての組"
+
+[[check]]
+apis = ["imagehlp!CheckSumMappedFile"]
+clauses = []
+kani = "checksum_headers_stay_inside"
+domain = "見出しの位置の任意の 32 ビットの値と任意の版。"
+
+[[check]]
+apis = ["imagehlp!CheckSumMappedFile"]
+clauses = []
+kani = "checksum_ignores_its_field"
+domain = "欄の任意の 4 バイトと、欄の前後の任意のバイト、偶数と奇数の見出しの位置。"
+
+[[check]]
+apis = ["imagehlp!CheckSumMappedFile"]
+clauses = []
+kani = "checksum_order"
+domain = "任意の二つの語。"
 
 [[check]]
 apis = ["imm32!ImmAssociateContext", "imm32!ImmGetContext", "imm32!ImmReleaseContext"]
@@ -2731,6 +2761,12 @@ kani = "acm_pcm_sizes"
 domain = "PCM どうしの変換の大きさ"
 
 [[check]]
+apis = ["msdmo!MoInitMediaType", "msdmo!MoFreeMediaType", "msdmo!MoCopyMediaType", "msdmo!MoCreateMediaType", "msdmo!MoDeleteMediaType", "msdmo!MoDuplicateMediaType"]
+clauses = []
+kani = "dmo_copied_format"
+domain = "任意の書式の大きさと番地、型の終わりの三語の配置。"
+
+[[check]]
 apis = ["msvcrt!_CIpow"]
 clauses = []
 kani = "f80_log_and_exp_never_panic"
@@ -2936,6 +2972,12 @@ apis = ["oleaut32!SafeArrayRedim"]
 clauses = []
 kani = "safearray_redim_plans"
 domain = "任意の大きさの、範囲だけを書くか移すか断るか。"
+
+[[check]]
+apis = ["oleaut32!SetErrorInfo", "oleaut32!GetErrorInfo"]
+clauses = []
+kani = "ole_error_slot"
+domain = "持っている情報・新しい情報・渡した情報の任意の番地。"
 
 [[check]]
 apis = ["quartz!IFilterGraph::AddRef"]
