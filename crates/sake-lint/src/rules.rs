@@ -238,6 +238,7 @@ pub const RULES: &[Rule] = &[
     crate::outputs::RULE,
     crate::leftovers::RULE,
     crate::disk_changes::RULE,
+    crate::machine_ids::RULE,
     crate::child_uses::RULE,
     crate::owned::RULE,
     crate::owners::RULE,

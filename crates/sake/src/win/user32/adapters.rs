@@ -4,7 +4,7 @@
 //!   つながるモニター `\\.\DISPLAY1\Monitor0` (旗は 2: つながっている)。
 //! - 無い番号と無い名前は、大きさの欄の他を全て 0 にして FALSE。どの答えも最後のエラーを変えない。
 //!
-//! 装置の説明と識別は参照機のグラフィックボードのもの (IDirectDraw7::GetDeviceIdentifier と同じ)。モニターは型番を持たない汎用のもの。
+//! 装置の説明と識別は機械ごとに違い、sake の機械は Windows に入っている汎用の装置 (Microsoft Basic Display Adapter) を持つ。モニターは型番を持たない汎用のもの。
 
 #[cfg(kani)]
 mod proofs;
@@ -49,9 +49,9 @@ struct Device {
 /// 画面の出る装置。
 const ADAPTER: Device = Device {
     name: ADAPTER_NAME,
-    text: b"NVIDIA GeForce RTX 2080 Ti",
+    text: b"Microsoft Basic Display Adapter",
     flags: 5,
-    id: br"PCI\VEN_10DE&DEV_1E07&SUBSYS_37C41458&REV_A1",
+    id: br"ROOT\BasicDisplay",
     key: br"\Registry\Machine\System\CurrentControlSet\Control\Video\{73616B65-0000-0000-0000-000000000000}\0000",
 };
 
