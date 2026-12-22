@@ -98,6 +98,7 @@ mod parked_swapped;
 mod windows_fields;
 mod crt;
 mod test_build;
+mod sst;
 mod testfloat;
 mod license;
 mod linux_abi;

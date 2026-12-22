@@ -277,6 +277,7 @@ pub const RULES: &[Rule] = &[
     crate::meter::RULE,
     crate::cost::RULE,
     crate::hot::RULE,
+    crate::sst::RULE,
     crate::testfloat::RULE,
     weekly::RULE,
     crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE,
