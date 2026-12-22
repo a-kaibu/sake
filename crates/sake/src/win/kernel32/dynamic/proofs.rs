@@ -108,7 +108,7 @@ fn system32_file_names() {
     assert_eq!(super::paths::system32_shaped(&text), !(separated || spoiled));
 }
 
-/// 完全な名前で初めて読み込むときの最後のエラーは、version は変えず、user32 は ERROR_SXS_KEY_NOT_FOUND、他の 7 バイトまでの名前は
+/// 完全な名前で初めて読み込むときの最後のエラーは、version と usp10 は変えず、user32 は ERROR_SXS_KEY_NOT_FOUND、他の 7 バイトまでの名前は
 /// 測っていない。
 #[kani::proof]
 #[kani::unwind(10)]
@@ -116,13 +116,14 @@ fn full_name_fresh_errors() {
     use super::fullname::{FreshError, full_name_fresh};
     use crate::win::error::WinError;
     assert_eq!(full_name_fresh("version"), FreshError::Kept);
+    assert_eq!(full_name_fresh("usp10"), FreshError::Kept);
     assert_eq!(full_name_fresh("user32"), FreshError::Set(WinError::SXS_KEY_NOT_FOUND));
     let bytes: [u8; 7] = kani::any();
     let len: usize = kani::any();
     kani::assume(len <= bytes.len());
     let Ok(stem) = core::str::from_utf8(&bytes[..len]) else { return };
     let got = full_name_fresh(stem);
-    if stem != "version" && stem != "user32" {
+    if stem != "version" && stem != "usp10" && stem != "user32" {
         assert_eq!(got, FreshError::Unmeasured);
     }
 }
@@ -143,5 +144,16 @@ fn class_dll_release_rule() {
     }
     if counted && loaded && !imported {
         assert!(refused);
+    }
+}
+
+/// ローダの錠: 空いているか自分が持つときだけ入れ、深さは一つ増える。他のスレッドが持つときと、あふれるときは入らない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn loader_lock_depth() {
+    let (depth, mine): (u32, bool) = (kani::any(), kani::any());
+    match super::lock::entered(depth, mine) {
+        Some(next) => assert!((depth == 0 || mine) && next - 1 == depth),
+        None => assert!((depth != 0 && !mine) || depth == u32::MAX),
     }
 }

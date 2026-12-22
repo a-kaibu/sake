@@ -425,6 +425,8 @@ dependencies = [
  "sake-host-fake",
  "sake-jit",
  "sake-meter",
+ "sake-mpeg1",
+ "sake-runner",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
@@ -571,6 +573,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-mpeg1"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
+ "proptest",
+]
+
+[[package]]
 name = "sake-node"
 version = "0.1.0"
 dependencies = [
@@ -608,6 +619,16 @@ dependencies = [
  "sake",
  "sake-host-native",
  "sake-testkit",
+]
+
+[[package]]
+name = "sake-runner"
+version = "0.1.0"
+dependencies = [
+ "sake",
+ "sake-host-fake",
+ "sake-jit",
+ "sake-wasmi",
 ]
 
 [[package]]

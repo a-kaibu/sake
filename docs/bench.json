@@ -1,6 +1,7 @@
 {
-  "repeat": 5,
+  "repeat": 9,
   "ab": {
+    "warm": 40,
     "pairs": 9,
     "runs": 3,
     "max_ratio": 1.15
@@ -22,28 +23,28 @@
       "exe": "headless.exe",
       "translate": true,
       "baseline": {
-        "steps": 992740,
-        "translated": 17,
+        "steps": 993028,
+        "translated": 18,
         "invalidated": 0,
-        "blocks": 17,
-        "wasm_bytes": 19284,
-        "engine_bytes": 18014,
+        "blocks": 18,
+        "wasm_bytes": 21421,
+        "engine_bytes": 20024,
         "peak_guest_bytes": 2215936,
         "memory_calls": 30,
         "helper_calls": 0,
-        "block_calls": 179,
+        "block_calls": 190,
         "modules": 7,
-        "load_ms": 9.136855,
-        "run_ms": 16.19338,
-        "instantiate_ms": 1.540053,
-        "first_call_ms": 0.45335
+        "load_ms": 16.133876,
+        "run_ms": 32.218288,
+        "instantiate_ms": 2.552623,
+        "first_call_ms": 0.688729
       }
     },
     "headless_reference": {
       "exe": "headless.exe",
       "translate": false,
       "baseline": {
-        "steps": 992740,
+        "steps": 993028,
         "translated": 0,
         "invalidated": 0,
         "blocks": 0,
@@ -54,8 +55,8 @@
         "helper_calls": 0,
         "block_calls": 0,
         "modules": 0,
-        "load_ms": 11.006862,
-        "run_ms": 153.063804,
+        "load_ms": 15.042524,
+        "run_ms": 159.948581,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }
@@ -64,28 +65,28 @@
       "exe": "compute.exe",
       "translate": true,
       "baseline": {
-        "steps": 2664012,
-        "translated": 47,
+        "steps": 2664066,
+        "translated": 56,
         "invalidated": 0,
-        "blocks": 47,
-        "wasm_bytes": 33245,
-        "engine_bytes": 29944,
+        "blocks": 56,
+        "wasm_bytes": 46902,
+        "engine_bytes": 42585,
         "peak_guest_bytes": 1159168,
         "memory_calls": 14,
         "helper_calls": 0,
-        "block_calls": 195,
-        "modules": 21,
-        "load_ms": 9.190317,
-        "run_ms": 16.066679,
-        "instantiate_ms": 3.815806,
-        "first_call_ms": 1.208828
+        "block_calls": 196,
+        "modules": 22,
+        "load_ms": 19.182993,
+        "run_ms": 30.785518,
+        "instantiate_ms": 7.795642,
+        "first_call_ms": 2.630832
       }
     },
     "compute_reference": {
       "exe": "compute.exe",
       "translate": false,
       "baseline": {
-        "steps": 2664012,
+        "steps": 2664066,
         "translated": 0,
         "invalidated": 0,
         "blocks": 0,
@@ -96,8 +97,8 @@
         "helper_calls": 0,
         "block_calls": 0,
         "modules": 0,
-        "load_ms": 10.900963,
-        "run_ms": 396.328387,
+        "load_ms": 17.090567,
+        "run_ms": 287.506547,
         "instantiate_ms": 0,
         "first_call_ms": 0
       }

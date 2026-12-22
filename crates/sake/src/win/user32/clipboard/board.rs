@@ -12,11 +12,44 @@ pub struct Format(pub(in crate::win::user32) u32);
 /// CF_LOCALE。
 pub(super) const CF_LOCALE: Format = Format(16);
 
+/// 置いた Global のメモリの手と、その手の在るプロセス。クリップボードは全てのプロセスで一つだが、手はプロセスごとのブロックを指す
+/// ので、手は [`PlacedBlock::within`] でしか取り出せない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct PlacedBlock {
+    pid: u32,
+    handle: u32,
+}
+
+impl PlacedBlock {
+    /// プロセス `pid` の手 `handle`。
+    ///
+    /// # 契約
+    /// - 後: [`Self::within`] が `pid` にだけ `handle` を返す @kani(clipboard_handles_stay_in_their_process)
+    ///
+    /// 篩型で絞らない: 番号と手はどの値でも (持つだけ)
+    #[flux_rs::spec(fn(u32, u32) -> PlacedBlock)]
+    pub(super) const fn new(pid: u32, handle: u32) -> PlacedBlock {
+        PlacedBlock { pid, handle }
+    }
+
+    /// プロセス `pid` の中での手。
+    ///
+    /// # 契約
+    /// - 拒む: 他のプロセスのブロックなら `None`
+    /// - 後: 置いたときの手 @kani(clipboard_handles_stay_in_their_process)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(Self, u32) -> Option<u32>)]
+    pub(super) const fn within(self, pid: u32) -> Option<u32> {
+        if self.pid == pid { Some(self.handle) } else { None }
+    }
+}
+
 /// 一つの形式の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Data {
     /// 置いた Global のメモリの手。
-    Placed(u32),
+    Placed(PlacedBlock),
     /// 遅い描画 (NULL を置いた)。
     Delayed,
     /// 閉じるときに足した、取るときに他の文字の形式から作る形式。
@@ -57,7 +90,7 @@ pub(in crate::win) struct Board {
     owner: Option<Hwnd>,
     entries: Vec<Entry>,
     /// 取るときに作った手 (空にするまで持つ)。
-    made: Vec<u32>,
+    made: Vec<PlacedBlock>,
     sequence: u32,
     /// 開いてから中身を変えた (閉じるときに知らせる)。
     changed: bool,
@@ -240,8 +273,8 @@ impl Board {
     /// - 変える: self.changed, self.entries, self.made, self.owner, self.rendering, self.sequence
     ///
     /// 篩型で絞らない: 手はどの値でも (返すだけ)
-    #[flux_rs::spec(fn(self: &mut Self) -> Vec<u32>)]
-    pub(super) fn empty(&mut self) -> Vec<u32> {
+    #[flux_rs::spec(fn(self: &mut Self) -> Vec<PlacedBlock>)]
+    pub(super) fn empty(&mut self) -> Vec<PlacedBlock> {
         let mut freed = std::mem::take(&mut self.made);
         for entry in std::mem::take(&mut self.entries) {
             if let Data::Placed(handle) = entry.data
@@ -265,8 +298,8 @@ impl Board {
     /// - 変える: self.changed, self.entries, self.sequence
     ///
     /// 篩型で絞らない: 形式と手はどの値でも (持つだけ)
-    #[flux_rs::spec(fn(self: &mut Self, Format, Data) -> Option<u32>)]
-    pub(super) fn place(&mut self, format: Format, data: Data) -> Option<u32> {
+    #[flux_rs::spec(fn(self: &mut Self, Format, Data) -> Option<PlacedBlock>)]
+    pub(super) fn place(&mut self, format: Format, data: Data) -> Option<PlacedBlock> {
         let mut old = None;
         let mut replaced = false;
         for entry in &mut self.entries {
@@ -303,8 +336,8 @@ impl Board {
     /// - 変える: self.entries, self.made
     ///
     /// 篩型で絞らない: 手はどの値でも (持つだけ)
-    #[flux_rs::spec(fn(self: &mut Self, Format, u32))]
-    pub(super) fn keep(&mut self, format: Format, handle: u32) {
+    #[flux_rs::spec(fn(self: &mut Self, Format, PlacedBlock))]
+    pub(super) fn keep(&mut self, format: Format, handle: PlacedBlock) {
         if format == CF_LOCALE {
             for entry in &mut self.entries {
                 if entry.format == format {

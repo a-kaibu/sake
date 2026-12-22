@@ -3,6 +3,8 @@ EXPORTS
 joyGetDevCapsA@12
 joyGetNumDevs@0
 joyGetPosEx@8
+mciGetErrorStringA@12
+mciSendCommandA@16
 mciSendStringA@16
 mixerClose@4
 mixerGetControlDetailsA@12
@@ -12,6 +14,12 @@ mixerGetLineInfoA@12
 mixerGetNumDevs@0
 mixerOpen@20
 mixerSetControlDetails@12
+mmioAscend@12
+mmioClose@8
+mmioDescend@16
+mmioOpenA@12
+mmioRead@12
+mmioStringToFOURCCA@8
 timeBeginPeriod@4
 timeEndPeriod@4
 timeGetDevCaps@8

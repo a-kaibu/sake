@@ -1,7 +1,8 @@
-//! スレッドの進め方 (kernel32 の `GetCurrentThread`・`SetThreadPriority`・`Sleep`・`ResumeThread`)。
+//! スレッドの進め方 (kernel32 の `GetCurrentThread`・`SetThreadPriority`・`GetThreadPriority`・`Sleep`・`ResumeThread`)。
 //!
 //! SDL 1.2 の音のスレッドは、始めに自分の優先度を THREAD_PRIORITY_HIGHEST にする
-//! (guest/semaphore.golden)。sake のスレッドの進め方は優先度で変わらないので、優先度は受け入れるだけ。
+//! (guest/semaphore.golden)。sake のスレッドの進め方は優先度で変わらないので、優先度は
+//! 覚えて GetThreadPriority に答えるだけ (終わったスレッドもハンドルが残る間は置けて読める。guest/waitmany.golden)。
 //! `Sleep` は何も待たない期限つきの待機で、期限まで呼んだスレッドを止める (SDL_Delay)。
 
 use crate::win::cases::Kernel32Case;
@@ -10,22 +11,109 @@ use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use kome::{Interruptible, WaitMode, WaitStart};
 
-use crate::win::{Pending, Reply};
+use crate::win::{Pending, Reply, state};
 use crate::end::or_limit;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::sync::caller;
 
 /// スレッドの疑似ハンドルと優先度の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "ResumeThread", resume_thread),
     api!(Kernel32, "GetCurrentThread", get_current_thread),
     api!(Kernel32, "SetThreadPriority", set_thread_priority),
+    api!(Kernel32, "GetThreadPriority", get_thread_priority),
     api!(Kernel32, "Sleep", sleep),
 ];
 
-/// 受け入れる優先度 (THREAD_PRIORITY_IDLE・LOWEST・BELOW_NORMAL・NORMAL・ABOVE_NORMAL・HIGHEST・TIME_CRITICAL)。
-const PRIORITIES: [i32; 7] = [-15, -2, -1, 0, 1, 2, 15];
+/// GetThreadPriority の失敗 (THREAD_PRIORITY_ERROR_RETURN)。
+const PRIORITY_ERROR: u32 = 0x7FFF_FFFF;
+
+/// スレッドの優先度 (THREAD_PRIORITY_*)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Priority {
+    /// THREAD_PRIORITY_IDLE。
+    Idle,
+    /// THREAD_PRIORITY_LOWEST。
+    Lowest,
+    /// THREAD_PRIORITY_BELOW_NORMAL。
+    BelowNormal,
+    /// THREAD_PRIORITY_NORMAL (作ったスレッドの優先度)。
+    Normal,
+    /// THREAD_PRIORITY_ABOVE_NORMAL。
+    AboveNormal,
+    /// THREAD_PRIORITY_HIGHEST。
+    Highest,
+    /// THREAD_PRIORITY_TIME_CRITICAL。
+    TimeCritical,
+}
+
+impl Priority {
+    /// 全ての優先度。
+    #[cfg(test)]
+    pub(in crate::win) const ALL: [Priority; 7] = [Priority::Idle, Priority::Lowest, Priority::BelowNormal, Priority::Normal, Priority::AboveNormal, Priority::Highest, Priority::TimeCritical];
+
+    /// ゲストの語 `word` の優先度。
+    ///
+    /// # 契約
+    /// - 拒む: THREAD_PRIORITY_* のどれでもない語なら `None` @kani(thread_priorities_round_trip)
+    /// - 後: `word` を [`Priority::word`] に持つ優先度 @kani(thread_priorities_round_trip)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(u32) -> Option<Priority>)]
+    const fn of(word: u32) -> Option<Priority> {
+        match word.cast_signed() {
+            -15 => Some(Priority::Idle),
+            -2 => Some(Priority::Lowest),
+            -1 => Some(Priority::BelowNormal),
+            0 => Some(Priority::Normal),
+            1 => Some(Priority::AboveNormal),
+            2 => Some(Priority::Highest),
+            15 => Some(Priority::TimeCritical),
+            _ => None,
+        }
+    }
+
+    /// ゲストへ返す語。
+    ///
+    /// # 契約
+    /// - 後: THREAD_PRIORITY_* の値を符号つきの 32 ビットで表した語 @kani(thread_priorities_round_trip)
+    ///
+    /// 篩型で絞らない: 語は優先度ごとに決まる (値の対応は Kani が全ての優先度で示す)
+    #[flux_rs::spec(fn(Self) -> u32)]
+    const fn word(self) -> u32 {
+        let value: i32 = match self {
+            Priority::Idle => -15,
+            Priority::Lowest => -2,
+            Priority::BelowNormal => -1,
+            Priority::Normal => 0,
+            Priority::AboveNormal => 1,
+            Priority::Highest => 2,
+            Priority::TimeCritical => 15,
+        };
+        value.cast_unsigned()
+    }
+}
+
+/// 優先度を扱うハンドルの指すスレッドの ID (疑似ハンドルは呼んだスレッド)。
+///
+/// # 契約
+/// - 拒む: スレッドでないハンドルか無いハンドルなら `Ok(None)`、子のプロセスのスレッドのハンドルか、呼んだスレッドの状態が無ければ `End`
+/// - 後: 疑似ハンドルなら呼んだスレッド、スレッドのハンドルならそのスレッド (終わっていても) の ID @test(sake::guests waitmany::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Option<u32>, End>)]
+fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<u32>, End> {
+    if handle == CURRENT_THREAD {
+        return caller(ctx, ctx.thread()).map(Some);
+    }
+    match ctx.core().handles.get(Handle(handle)) {
+        Some(Object::Thread(id)) => Ok(Some(id)),
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Change(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Key(_)) | None => Ok(None),
+        Some(Object::ChildThread(_)) => Err(unsupported(api, Kernel32Case::ChildThreadPriority)),
+    }
+}
 
 /// # 契約
 /// - 拒む: なし
@@ -37,22 +125,32 @@ const fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Rep
 }
 
 /// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 疑似ハンドルかスレッドのハンドルで、決まった優先度なら TRUE (進め方は変えない)。他の優先度は ERROR_INVALID_PARAMETER、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE
+/// - 拒む: スレッドの記録が無いか、kome の失敗なら `End`
+/// - 後: 疑似ハンドルかスレッドのハンドルで、決まった優先度なら覚えて TRUE (進め方は変えない。終わったスレッドも、最後のエラーは変えない)。他の優先度は ERROR_INVALID_PARAMETER、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests waitmany::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn set_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, priority): (u32, u32)) -> Result<Reply, End> {
-    let thread = handle == CURRENT_THREAD || matches!(ctx.core().handles.get(Handle(handle)), Some(Object::Thread(_)));
-    if !thread {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-    }
-    if !PRIORITIES.contains(&priority.cast_signed()) {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
+    let Some(id) = thread_id(ctx, "SetThreadPriority", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    let Some(priority) = Priority::of(priority) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    ctx.parts().1.records.set_priority(id, priority).ok_or(state("優先度を置くスレッドの記録が無い"))?;
     Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: スレッドの記録が無いか、kome の失敗なら `End`
+/// - 後: 疑似ハンドルかスレッドのハンドルの優先度 (置いていなければ 0。終わったスレッドも、最後のエラーは変えない)。スレッドでないハンドルは ERROR_INVALID_HANDLE で THREAD_PRIORITY_ERROR_RETURN @test(sake::guests waitmany::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn get_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    let Some(id) = thread_id(ctx, "GetThreadPriority", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, PRIORITY_ERROR) };
+    let priority = ctx.core().records.priority(id).ok_or(state("優先度を読むスレッドの記録が無い"))?;
+    Ok(Reply::Return(priority.word()))
 }
 
 /// # 契約
@@ -102,7 +200,7 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => Ok(ctx.core().records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
         Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
             Ok(Aimed::NotThread)
         }
     }
@@ -127,3 +225,6 @@ fn resume_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<R
         Aimed::NotThread => ctx.fail(WinError::INVALID_HANDLE, u32::MAX),
     }
 }
+
+#[cfg(kani)]
+mod proofs;

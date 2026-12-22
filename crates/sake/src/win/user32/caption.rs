@@ -19,6 +19,8 @@ const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
 /// GWL_EXSTYLE (WM_STYLECHANGED の wParam)。
 pub(super) const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
+/// GWL_STYLE (WM_STYLECHANGED の wParam)。
+pub(super) const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// WS_EX_ACCEPTFILES。
 pub(super) const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
 
@@ -34,35 +36,67 @@ pub(super) const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
 /// 篩型で絞らない: ハンドルはどの値でも (印を付けるだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Vec<Step>)]
 pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
-    let first_in_process = !core::mem::replace(&mut user.caption_icons_loaded, true);
-    if let Some(window) = user.windows.get_mut(&handle) {
-        window.caption_icons_asked = true;
-    }
-    let mut steps = if first_in_process { vec![Step::Succeed] } else { Vec::new() };
-    steps.extend([ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send::values(handle, WM_GETICON, kind, 0))));
+    let mut steps = if ask_icons_once(user, handle).first_in_process { vec![Step::Succeed] } else { Vec::new() };
+    steps.extend(icon_steps(handle));
     steps
 }
 
-/// WM_STYLECHANGED の既定の処理がアイコンを尋ねるか: 前と後の様式が同じなら尋ねない。違うなら、測った形 (拡張様式
-/// (GWL_EXSTYLE) の変化、題名の欄があってメニューの無いウィンドウ) で、まだ尋ねていないウィンドウだけが尋ねる。
+/// 題名の欄のアイコンを尋ねるのが初めてか。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct IconsAsked {
+    /// プロセスで初めて。
+    pub first_in_process: bool,
+    /// ウィンドウで初めて。
+    pub first_in_window: bool,
+}
+
+/// ウィンドウ `handle` とプロセスに、題名の欄のアイコンを尋ねた印を付ける。
 ///
 /// # 契約
-/// - 拒む: 様式が変わり、拡張様式でない (GWL_STYLE など) か、題名の欄が無いかメニューのあるウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 上の答え @kani(user_style_change_asks)
+/// - 後: 付ける前に印が無かったか。ウィンドウが無ければ印はプロセスにだけ付き、`first_in_window` は偽 @test(sake::guests menuicon::the_default_host_matches_windows)
+/// - 変える: user
+///
+/// 篩型で絞らない: ハンドルはどの値でも (印を付けるだけ)
+#[flux_rs::spec(fn(&mut User, Hwnd) -> IconsAsked)]
+pub(super) fn ask_icons_once(user: &mut User, handle: Hwnd) -> IconsAsked {
+    let first_in_process = !core::mem::replace(&mut user.local.caption_icons_loaded, true);
+    let first_in_window = user.windows.get_mut(&handle).is_some_and(|window| !core::mem::replace(&mut window.caption_icons_asked, true));
+    IconsAsked { first_in_process, first_in_window }
+}
+
+/// 題名の欄のアイコンを尋ねる WM_GETICON の段。
+///
+/// # 契約
+/// - 後: `handle` への WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る段 @test(sake::guests dragaccept::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Hwnd) -> [Step; 3])]
+pub(super) fn icon_steps(handle: Hwnd) -> [Step; 3] {
+    [ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send::values(handle, WM_GETICON, kind, 0)))
+}
+
+/// WM_STYLECHANGED の既定の処理がアイコンを尋ねるか: 様式 (GWL_STYLE) も拡張様式 (GWL_EXSTYLE) も、題名の欄があってメニューの無い
+/// ウィンドウが、値が変わらなくても、まだ尋ねていなければ尋ねる (guest/dxutwin.golden の restyle・ownedform.golden の exstyle・
+/// dragaccept.golden の on。もう尋ねたウィンドウは guest/sdlwindow.golden の setstyle)。
+///
+/// # 契約
+/// - 拒む: 様式と拡張様式の他の番号で値が変わるか、題名の欄が無いかメニューのあるウィンドウの値が変わるか、メニューのあるウィンドウの同じ拡張様式をまだ尋ねていない (Windows で測っていない) ならその場合
+/// - 後: 上の答え @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @kani(user_style_change_asks)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 #[flux_rs::spec(fn(u32, [u32; 2], bool, bool, bool) -> Result<bool, User32Case>)]
 pub(super) const fn style_change_asks(index: u32, [old, new]: [u32; 2], captioned: bool, menu: bool, asked: bool) -> Result<bool, User32Case> {
-    if old == new {
-        return Ok(false);
+    let same = old == new;
+    if index != GWL_EXSTYLE && index != GWL_STYLE {
+        return if same { Ok(false) } else { Err(User32Case::StyleChangedOtherIndex) };
     }
-    if index != GWL_EXSTYLE {
-        return Err(User32Case::StyleChangedOtherIndex);
+    if !captioned {
+        return if same { Ok(false) } else { Err(User32Case::StyleChangedOtherWindow) };
     }
-    if !captioned || menu {
-        return Err(User32Case::StyleChangedOtherWindow);
+    if menu {
+        return if same && (asked || index == GWL_STYLE) { Ok(false) } else { Err(User32Case::StyleChangedOtherWindow) };
     }
     Ok(!asked)
 }

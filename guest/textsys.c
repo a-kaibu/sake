@@ -5,10 +5,9 @@
  */
 #include "out.h"
 #include "gdi.h"
+#include "canvas.h"
 
 IMPORT HGDIOBJ WINAPI CreateFontA(int h, int w, int esc, int orient, int weight, DWORD italic, DWORD underline, DWORD strike, DWORD charset, DWORD outprec, DWORD clipprec, DWORD quality, DWORD pitch, const char *face);
-IMPORT HDC WINAPI CreateCompatibleDC(HDC dc);
-IMPORT HGDIOBJ WINAPI SelectObject(HDC dc, HGDIOBJ obj);
 IMPORT BOOL WINAPI GetTextMetricsA(HDC dc, void *metrics);
 IMPORT BOOL WINAPI GetTextExtentPoint32A(HDC dc, const char *text, int len, void *size);
 IMPORT BOOL WINAPI TextOutA(HDC dc, int x, int y, const char *s, int len);
@@ -18,7 +17,6 @@ IMPORT int WINAPI SetBkMode(HDC dc, int mode);
 IMPORT UINT WINAPI SetTextAlign(HDC dc, UINT align);
 IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, POINT *old);
 IMPORT BOOL WINAPI GetCurrentPositionEx(HDC dc, POINT *at);
-IMPORT BOOL WINAPI GdiFlush(void);
 
 #define SHIFTJIS_CHARSET 0x80
 #define TRANSPARENT 1
@@ -28,61 +26,6 @@ IMPORT BOOL WINAPI GdiFlush(void);
 #define TA_CENTER 6
 #define TA_BOTTOM 8
 #define TA_BASELINE 24
-
-/* 描く先の面: 上から並ぶ 24 か 32 ビットの DIB。 */
-typedef struct {
-    HDC dc;
-    int width;
-    int height;
-    int bytes;
-    int pitch;
-    BYTE *bits;
-} CANVAS;
-
-static BITMAPINFO256 info;
-
-static CANVAS canvas(int width, int height, int bits) {
-    CANVAS c;
-    c.width = width;
-    c.height = height;
-    c.bytes = bits / 8;
-    c.pitch = (width * c.bytes + 3) & ~3;
-    c.bits = NULL;
-    c.dc = CreateCompatibleDC(NULL);
-    info.header.size = sizeof(BITMAPINFOHEADER);
-    info.header.width = width;
-    info.header.height = -height;
-    info.header.planes = 1;
-    info.header.bit_count = (WORD)bits;
-    info.header.compression = BI_RGB;
-    SelectObject(c.dc, CreateDIBSection(NULL, &info, 0, (void **)&c.bits, NULL, 0));
-    return c;
-}
-
-/* 面を 0 か、語ごとに変わる模様 (pattern) で埋める。 */
-static void wash(const CANVAS *c, int pattern) {
-    DWORD *word = (DWORD *)c->bits;
-    DWORD *end = (DWORD *)(c->bits + c->pitch * c->height);
-    DWORD value = 0;
-    while (word < end) {
-        *word++ = value;
-        if (pattern) {
-            value += 0x0D1F2B35u;
-        }
-    }
-}
-
-/* 面の全ての語の FNV-1a。 */
-static DWORD digest(const CANVAS *c) {
-    DWORD hash = 0x811C9DC5u;
-    const DWORD *word = (const DWORD *)c->bits;
-    const DWORD *end = (const DWORD *)(c->bits + c->pitch * c->height);
-    GdiFlush();
-    while (word < end) {
-        hash = (hash ^ *word++) * 0x01000193u;
-    }
-    return hash;
-}
 
 static HGDIOBJ font(const CANVAS *c, int height, int width, int weight, DWORD quality) {
     HGDIOBJ made = CreateFontA(height, width, 0, 0, weight, 0, 0, 0, SHIFTJIS_CHARSET, 0, 0, quality, 1, "MS Gothic");
@@ -228,32 +171,18 @@ static void errors(const CANVAS *c) {
 
 /* 小さな見本の全ての画素 (一行ごと)。 */
 static void picture(const CANVAS *c, const char *text, int height, int weight) {
-    static const char DIGITS[] = "0123456789ABCDEF";
     HGDIOBJ made = font(c, height, 0, weight, 0);
-    int x;
-    int y;
-    char pair[3];
-    pair[2] = 0;
     key("picture", height, weight);
     put("\r\n");
     wash(c, 0);
     SetTextColor(c->dc, RGB(255, 255, 255));
     SetBkMode(c->dc, TRANSPARENT);
     TextOutA(c->dc, 1, 0, text, 2);
-    GdiFlush();
-    for (y = 0; y < c->height; y++) {
-        for (x = 0; x < c->width * c->bytes; x++) {
-            BYTE value = c->bits[y * c->pitch + x];
-            pair[0] = DIGITS[value >> 4];
-            pair[1] = DIGITS[value & 15];
-            put(value == 0 ? "--" : pair);
-        }
-        put("\r\n");
-    }
+    dump(c);
     unfont(c, made);
 }
 
-int entry(void) {
+void entry(void) {
     /* あ 家 ア 襲 漢 と、二つの半角の組。 */
     static const char LETTERS[] = "\x82\xa0\x89\xc6\x83\x41\x8f\x50\x8a\xbf|_g@";
     static const int WEIGHTS[] = {0, 100, 400, 550, 600, 700, 900};
@@ -273,7 +202,7 @@ int entry(void) {
     wide = canvas(490, 62, 24);
     deep = canvas(200, 62, 32);
     if (small.bits == NULL || middle.bits == NULL || wide.bits == NULL || deep.bits == NULL) {
-        return 1;
+        ExitProcess(1);
     }
     for (i = 0; i < 7; i++) {
         metrics(&small, 40, WEIGHTS[i]);
@@ -321,5 +250,5 @@ int entry(void) {
     errors(&small);
     picture(&small, "\x82\xa0", 23, 400);
     picture(&small, "\x82\xa0", 24, 700);
-    return 42;
+    ExitProcess(42);
 }

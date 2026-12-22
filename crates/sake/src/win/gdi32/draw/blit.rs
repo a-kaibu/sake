@@ -1,4 +1,4 @@
-//! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt・StretchDIBits・SetDIBitsToDevice。
+//! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt。メモリの DIB からの転送は [`super::dib_blit`]。
 use crate::win::division::floor_div;
 
 use crate::win::cases::Gdi32Case;
@@ -26,33 +26,13 @@ pub(in crate::win::gdi32) fn pat_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
     Ok(Reply::Return(TRUE))
 }
 
-/// 転送元の画素を、転送先の形式の生の値にする。同じ形式 (8 ビットは同じ色表) なら生の値の
-/// まま、違えば色を通して変える (8 ビットの転送先は最も近い色の番号)。
-///
-/// # 契約
-/// - 拒む: 色表の外の番号の画素か、色表が空の転送先なら `End`
-/// - 後: 同じ形式 (8 ビットは同じ色表) なら生の値のまま、違えば色を通して転送先の形式の値 (8 ビットは最も近い色の番号)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32, &Pixels, &Pixels) -> Result<u32, End>)]
-pub(super) fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u32, End> {
-    let (source, dest) = (from.layout().depth(), to.layout().depth());
-    let same_table = source != Depth::Indexed8 || from.palette() == to.palette();
-    if source == dest && same_table {
-        return Ok(raw);
-    }
-    let color = from_raw(raw, source, from.palette()).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
-    to_raw(color, dest, to.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
-}
-
 /// ブリット系の転送の入り口で作るもの: 転送先と転送元の面、矩形、ずらし、パターン。
 pub(super) struct BlitInput {
     pub(super) target: Target,
     pub(super) area: Area,
     pub(super) source: Target,
     pub(super) shift: (i64, i64),
-    pub(super) pat: Pattern,
+    pub(super) pat: Option<Pattern>,
 }
 
 /// ブリット系の転送の入り口の処理: 面と矩形とパターンを作り、白黒と色の混ざりを拒む。
@@ -78,12 +58,12 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
     }
     let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
     let shift = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
-    let pat = if use_pattern { pattern(api, brush, &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
+    let pat = if use_pattern { pattern(api, brush, &target.pixels, &target.dc.attributes)? } else { Some(Pattern::Solid(0)) };
     Ok(BlitInput { target, area, source, shift, pat })
 }
 
 /// # 契約
-/// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、転送元のビットマップの外を含む転送、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
+/// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、転送元のビットマップの外を含む転送、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 転送元を使わない ROP なら `fill` と同じ。使うなら、clip と重なる矩形ごとに転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書いて TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
@@ -96,7 +76,10 @@ pub(in crate::win::gdi32) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
     let Some((code, input)) = blit_entry(ctx, API, rop, [dc, x, y, width, height, source_dc, source_x, source_y])? else {
         return Ok(Reply::Return(TRUE));
     };
-    blit(ctx, API, &input.target, input.area, (&input.source.pixels, input.shift), (code, &input.pat))?;
+    // 中空のブラシでパターンを使う ROP は何も描かずに成功する (Windows 実機 guest/hollowfill.golden)。
+    if let Some(pat) = &input.pat {
+        blit(ctx, API, &input.target, input.area, (&input.source.pixels, input.shift), (code, pat))?;
+    }
     Ok(Reply::Return(TRUE))
 }
 
@@ -171,7 +154,7 @@ pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
 /// - 幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE。マスクが NULL でも TRUE。
 ///
 /// # 契約
-/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、白黒でないマスクの DIB、転送元のビットマップの外を含む転送、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
+/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、白黒でないマスクの DIB、転送元のビットマップの外を含む転送、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL、色のマスクなら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
@@ -192,7 +175,7 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     let target = input.target;
     let area = input.area;
     let source = input.source;
-    let pat = input.pat;
+    let pat = input.pat.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     let shift = input.shift;
     // マスク: NULL なら全部背景。白黒の装置のビットマップならその画素、他は FALSE (実機と同じ)。
     let mask_pixels = if mask == 0 {
@@ -441,7 +424,7 @@ pub(in crate::win::gdi32) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, (dc, vert
 /// - DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。
 ///
 /// # 契約
-/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、転送元のビットマップの外を含む転送、4 より大きい伸縮の形、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
+/// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、転送元のビットマップの外を含む転送、4 より大きい伸縮の形、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
@@ -471,181 +454,9 @@ pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
     let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
-    let job = ScaledBlit { target: &input.target, area: input.area, pat: &input.pat, pixels: &pixels, sw, sh, dw, dh, mode, code };
+    let job = ScaledBlit { target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, sw, sh, dw, dh, mode, code };
     paint_scaled(ctx, &job)?;
     Ok(Reply::Return(TRUE))
-}
-
-/// 32 ビットの DIB のメモリ `bits` の `row` 行目 (`row_bytes` バイト) を読む。
-///
-/// # 契約
-/// - 拒む: 行の場所が 32 ビットを越えれば `State`。読めなければ `api` の扱わない使い方。kome の失敗は `End`
-/// - 後: `bits + row * row_bytes` からの `row_bytes` バイト
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, u32) -> Result<Vec<u8>, End>)]
-pub(super) fn dib_row(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32, row: u32, row_bytes: u32) -> Result<Vec<u8>, End> {
-    let at = row.checked_mul(row_bytes).and_then(|offset| bits.checked_add(offset)).ok_or(state("画素の場所"))?;
-    let len = usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?;
-    abi::read_vec(ctx.core().process, ctx.env(), Va::new(at), len).or_unsupported(api, Gdi32Case::UnreadablePixels)
-}
-
-/// gdi32 の StretchDIBits: メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ規則
-/// (拡大は真ん中・縮小は伸縮のモードで畳む — 実機で測った)。走査線は画像の下から数える。
-///
-/// # 契約
-/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、`pattern` の拒むものは `End`
-/// - 後: 成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素か見出しを読むために借りるか、帯を借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "StretchDIBits";
-    if dc == 0 {
-        return Ok(Reply::Return(0));
-    }
-    let target = draw_target(ctx, API, dc)?;
-    if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
-        return Err(unsupported(API, Gdi32Case::MixedMonoAndColorBlt));
-    }
-    // 見出しを読む。
-    let (src_width, src_height) = read_dib_header(ctx, API, info, usage)?;
-    let image_height = src_height.unsigned_abs();
-    let success = image_height;
-    // 幅か高さが 0 か負なら何もせず成功 (実機で測った — zero.dw・neg.dw)。
-    if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
-        return Ok(Reply::Return(success));
-    }
-    let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
-    if sw <= 0 || sh <= 0 {
-        return Ok(Reply::Return(success));
-    }
-    let mode = target.dc.attributes.stretch;
-    if mode > 4 {
-        return Err(unsupported(API, Gdi32Case::StretchModeAbove4));
-    }
-    // 転送元の画素を上の行から並べて読む (走査線は画像の下から数える)。
-    let mut pixels = Vec::new();
-    let row_bytes = src_width.checked_mul(4).ok_or(state("行の長さ"))?;
-    let top_down = src_height < 0;
-    let mut v: i64 = 0;
-    while v < sh {
-        // 上から v 番目の行は走査線 ys+sh-1-v。
-        let scanline = i64::from(ys.cast_signed()).checked_add(sh.checked_sub(1).and_then(|w| w.checked_sub(v)).ok_or(state("走査線"))?).ok_or(state("走査線"))?;
-        // メモリの行: 下向きなら走査線のまま、上向きなら裏返す。
-        let memory = if top_down { i64::from(image_height).checked_sub(scanline.checked_add(1).ok_or(state("走査線"))?).ok_or(state("走査線"))? } else { scanline };
-        let bytes = dib_row(ctx, API, bits, u32::try_from(memory).map_err(|_| state("画素の場所"))?, row_bytes)?;
-        let mut cx: i64 = 0;
-        while cx < sw {
-            let col = i64::from(xs.cast_signed()).checked_add(cx).ok_or(state("画素の位置"))?;
-            let offset = usize::try_from(col).ok().and_then(|c| c.checked_mul(4)).ok_or(state("画素の位置"))?;
-            let px: [u8; 4] = bytes.get(offset..offset.saturating_add(4)).and_then(|part| part.try_into().ok()).ok_or(unsupported(API, Gdi32Case::UnreadablePixels))?;
-            pixels.push(u32::from_le_bytes(px));
-            cx = cx.checked_add(1).ok_or(state("画素の位置"))?;
-        }
-        v = v.checked_add(1).ok_or(state("走査線"))?;
-    }
-    // 転送先の矩形とパターン。
-    let code = rop_code(rop);
-    let (dx, dy) = target.dc.device(x.cast_signed(), y.cast_signed());
-    let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
-    let area = Area { left: dx, top: dy, right: dx.checked_add(dw).ok_or(state("矩形"))?, bottom: dy.checked_add(dh).ok_or(state("矩形"))? };
-    let brush = selected_brush(ctx, &target.dc)?;
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
-    if !uses_source(code) {
-        fill(ctx, API, &target, area, brush, code)?;
-        return Ok(Reply::Return(success));
-    }
-    let job = ScaledBlit { target: &target, area, pat: &pat, pixels: &pixels, sw, sh, dw, dh, mode, code };
-    paint_scaled(ctx, &job)?;
-    Ok(Reply::Return(success))
-}
-
-/// gdi32 の SetDIBitsToDevice: メモリの DIB を伸縮せず DC に写す (実機で測った規則)。
-///
-/// 走査線は画像の下から数える。写す行走用は [ys, ys+高さ) と [start, start+行数) の両方に入るもので、
-/// バッファのメモリの行 j は走査線 start+j を持つ (下向きの並び)。戻り値は
-/// min(start+行数, ys+高さ) - start (0 未満なら 0 — 実機で測った)。
-///
-/// # 契約
-/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出しは `End`
-/// - 後: 行走用を写して上の式の数を返す。DC が NULL なら 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素か見出しを読むために借りるか、帯を借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, start, lines, bits, info, usage): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "SetDIBitsToDevice";
-    if dc == 0 {
-        return Ok(Reply::Return(0));
-    }
-    let target = draw_target(ctx, API, dc)?;
-    let (src_width, _) = read_dib_header(ctx, API, info, usage)?;
-    // 戻り値: min(start+行数, ys+高さ) - start (0 未満なら 0)。
-    let end = start.saturating_add(lines).min(ys.cast_signed().checked_add(height.cast_signed()).and_then(|v| u32::try_from(v).ok()).unwrap_or(0));
-    let result = end.saturating_sub(start);
-    if width == 0 || height == 0 {
-        return Ok(Reply::Return(result));
-    }
-    // 写す行走用: [max(ys, start), min(ys+高さ, start+行数))。
-    let lo = ys.max(start);
-    let hi = ys.saturating_add(height).min(end);
-    let row_bytes = src_width.checked_mul(4).ok_or(state("行の長さ"))?;
-    let (dx, dy) = target.dc.device(x.cast_signed(), y.cast_signed());
-    let mut scanline = lo;
-    while scanline < hi {
-        // 走査線 s の行は転送先の上から (ys+高さ-1-s) 番目。
-        let from_top = ys.checked_add(height).and_then(|v| v.checked_sub(1)).and_then(|v| v.checked_sub(scanline)).ok_or(state("走査線"))?;
-        let row_y = dy.checked_add(i64::from(from_top)).ok_or(state("行の位置"))?;
-        // バッファのメモリの行は scanline - start。
-        let memory = scanline.checked_sub(start).ok_or(state("走査線"))?;
-        let bytes = dib_row(ctx, API, bits, memory, row_bytes)?;
-        let xoff = i64::from(xs.cast_signed());
-        let w = i64::from(width);
-        let area = Area { left: dx, top: row_y, right: dx.checked_add(w).ok_or(state("矩形"))?, bottom: row_y.checked_add(1).ok_or(state("矩形"))? };
-        for part in target.clip.intersect(area).areas() {
-            paint(ctx, &target.pixels, *part, |px, _, _| {
-                let col = i64::from(px).checked_sub(dx).and_then(|c| c.checked_add(xoff)).ok_or(state("画素の位置"))?;
-                let offset = usize::try_from(col).ok().and_then(|c| c.checked_mul(4)).ok_or(state("画素の位置"))?;
-                let raw: [u8; 4] = bytes.get(offset..offset.saturating_add(4)).and_then(|part| part.try_into().ok()).unwrap_or([0, 0, 0, 0]);
-                Ok(u32::from_le_bytes(raw))
-            })?;
-        }
-        scanline = scanline.checked_add(1).ok_or(state("走査線"))?;
-    }
-    Ok(Reply::Return(result))
-}
-
-/// DIB の見出しを読んで検査する (32 ビットの BI_RGB の BITMAPINFOHEADER)。
-///
-/// # 契約
-/// - 拒む: 読めない、BITMAPINFOHEADER 以外、32 ビットの BI_RGB 以外、DIB_PAL_COLORS なら `End`
-/// - 後: (幅, 高さ) を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 見出しを読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<(u32, i32), End>)]
-pub(super) fn read_dib_header(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: u32) -> Result<(u32, i32), End> {
-    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), 40).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
-    let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
-    if usize::try_from(word(0)) != Ok(40) {
-        return Err(unsupported(api, Gdi32Case::OtherInfoHeader));
-    }
-    let depth = word(12) >> 16;
-    let compression = word(16);
-    if depth != 32 || compression != 0 {
-        return Err(unsupported(api, Gdi32Case::Other32BitCompression));
-    }
-    if usage != 0 {
-        return Err(unsupported(api, Gdi32Case::DibPalColors));
-    }
-    Ok((word(4), word(8).cast_signed()))
 }
 
 /// 伸縮の転送の注文。

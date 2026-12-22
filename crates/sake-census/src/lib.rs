@@ -4,13 +4,15 @@
 //! ブロックの演算を、本筋・フラグだけの仕事・途中の出口だけの仕事に分けて数える。生成命令数のゲート
 //! (sake-bench の codegen) とプロファイラー (熱いブロックの生成命令数) が使う。
 
-
 use sake_ssa::demand::state_uses;
 use sake_ssa::ir::{Block, Effect, Input, Node, Value};
 use wasmparser::{Operator, Parser, Payload, TypeRef};
 
+mod operators;
 #[cfg(test)]
 mod tests;
+
+use self::operators::{alu, float, simd};
 
 /// Wasm の命令の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -37,7 +39,7 @@ pub enum Kind {
     Alu,
     /// 浮動小数点の演算・比較・定数・整数との変換と読み替え (SSE の計算)。
     Float,
-    /// v128 の SIMD の命令 (SSE のパックの計算と、その条件・XMM の写しの組み立て)。
+    /// v128 の SIMD の命令 (SSE のパックの計算と、その条件・XMM の写しの組み立てと、MMX の計算)。
     Simd,
     /// それ以外 (最適化の段が作らないはずの命令。試験が 0 であることを確かめる)。
     Other,
@@ -140,177 +142,12 @@ fn kind(op: &Operator<'_>, imports: &[&str]) -> Kind {
     Kind::Other
 }
 
-/// v128 の SIMD の命令か (最適化の段が SSE のパックの計算に作る定数・欄の組み立てと取り出し・f32x4 と f64x2 の
-/// 演算と比較・ビットの論理・全ての欄の真偽)。記憶の読み書き (v128.load) は記憶の種類に数える。
-///
-/// # 契約
-/// - 後: 上の v128 の命令のどれかか @test(the_census_sorts_each_operator_into_its_kind)
-const fn simd(op: &Operator<'_>) -> bool {
-    matches!(
-        op,
-        Operator::V128Const { .. }
-            | Operator::I32x4Splat
-            | Operator::I32x4ReplaceLane { .. }
-            | Operator::I64x2Splat
-            | Operator::I64x2ReplaceLane { .. }
-            | Operator::I64x2ExtractLane { .. }
-            | Operator::F32x4Add
-            | Operator::F32x4Sub
-            | Operator::F32x4Mul
-            | Operator::F32x4Div
-            | Operator::F32x4Sqrt
-            | Operator::F32x4PMin
-            | Operator::F32x4PMax
-            | Operator::F32x4Abs
-            | Operator::F32x4Eq
-            | Operator::F32x4Lt
-            | Operator::F32x4Ge
-            | Operator::F64x2Add
-            | Operator::F64x2Sub
-            | Operator::F64x2Mul
-            | Operator::F64x2Div
-            | Operator::F64x2Sqrt
-            | Operator::F64x2PMin
-            | Operator::F64x2PMax
-            | Operator::F64x2Abs
-            | Operator::F64x2Eq
-            | Operator::F64x2Lt
-            | Operator::F64x2Ge
-            | Operator::V128And
-            | Operator::V128Or
-            | Operator::I32x4AllTrue
-            | Operator::I64x2AllTrue
-    )
-}
-
-/// 浮動小数点の命令か (最適化の段が SSE の計算に作る f32・f64 の定数・演算・比較と、整数との変換・読み替え)。
-///
-/// # 契約
-/// - 後: f32・f64 の定数・四則・平方根・絶対値・比較・最も近い値と切り捨て・整数からの変換・整数への切り捨て・ビットの読み替えのどれかか @test(the_census_sorts_each_operator_into_its_kind)
-const fn float(op: &Operator<'_>) -> bool {
-    matches!(
-        op,
-        Operator::F32Const { .. }
-            | Operator::F64Const { .. }
-            | Operator::F32Add
-            | Operator::F32Sub
-            | Operator::F32Mul
-            | Operator::F32Div
-            | Operator::F32Sqrt
-            | Operator::F32Abs
-            | Operator::F32Eq
-            | Operator::F32Ne
-            | Operator::F32Lt
-            | Operator::F32Le
-            | Operator::F32Gt
-            | Operator::F32Ge
-            | Operator::F32Nearest
-            | Operator::F32Trunc
-            | Operator::F64Add
-            | Operator::F64Sub
-            | Operator::F64Mul
-            | Operator::F64Div
-            | Operator::F64Sqrt
-            | Operator::F64Abs
-            | Operator::F64Eq
-            | Operator::F64Ne
-            | Operator::F64Lt
-            | Operator::F64Le
-            | Operator::F64Gt
-            | Operator::F64Ge
-            | Operator::F64Nearest
-            | Operator::F64Trunc
-            | Operator::F64Floor
-            | Operator::F64Ceil
-            | Operator::F64Neg
-            | Operator::F32ConvertI32S
-            | Operator::F64ConvertI32S
-            | Operator::F64ConvertI64S
-            | Operator::I64TruncF64S
-            | Operator::F64PromoteF32
-            | Operator::F32DemoteF64
-            | Operator::I32TruncF32S
-            | Operator::I32TruncF64S
-            | Operator::F32ReinterpretI32
-            | Operator::I32ReinterpretF32
-            | Operator::F64ReinterpretI64
-            | Operator::I64ReinterpretF64
-    )
-}
-
-/// 演算の命令か (32・64 ビットの整数の演算・比較・変換、選択、捨てる)。
-///
-/// # 契約
-/// - 後: 最適化の段が作る整数の演算・比較・変換・選択・捨てるのどれかか
-const fn alu(op: &Operator<'_>) -> bool {
-    matches!(
-        op,
-        Operator::I32Add
-            | Operator::I32Sub
-            | Operator::I32Mul
-            | Operator::I32And
-            | Operator::I32Or
-            | Operator::I32Xor
-            | Operator::I32Shl
-            | Operator::I32ShrU
-            | Operator::I32ShrS
-            | Operator::I32Rotl
-            | Operator::I32Rotr
-            | Operator::I32Eq
-            | Operator::I32Ne
-            | Operator::I32Eqz
-            | Operator::I32LtU
-            | Operator::I32LtS
-            | Operator::I32GtU
-            | Operator::I32GtS
-            | Operator::I32LeU
-            | Operator::I32LeS
-            | Operator::I32GeU
-            | Operator::I32GeS
-            | Operator::I32Clz
-            | Operator::I32Ctz
-            | Operator::I32Popcnt
-            | Operator::I32DivU
-            | Operator::I32DivS
-            | Operator::I32RemU
-            | Operator::I32RemS
-            | Operator::I32Extend8S
-            | Operator::I32Extend16S
-            | Operator::I32WrapI64
-            | Operator::I64Add
-            | Operator::I64Sub
-            | Operator::I64Mul
-            | Operator::I64And
-            | Operator::I64Or
-            | Operator::I64Xor
-            | Operator::I64Shl
-            | Operator::I64ShrU
-            | Operator::I64ShrS
-            | Operator::I64Eq
-            | Operator::I64Ne
-            | Operator::I64Eqz
-            | Operator::I64LtU
-            | Operator::I64LtS
-            | Operator::I64GtU
-            | Operator::I64LeU
-            | Operator::I64GeU
-            | Operator::I64ExtendI32S
-            | Operator::I64ExtendI32U
-            | Operator::I64DivU
-            | Operator::I64DivS
-            | Operator::I64RemU
-            | Operator::I64RemS
-            | Operator::Select
-            | Operator::Drop
-    )
-}
-
 /// 読み書きの命令なら、その記憶と位置。
 ///
 /// # 契約
 /// - 後: 最適化の段が作る読み書きの命令なら (記憶の番号, 即値の位置)、他は None
 const fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
-    let (Operator::I32Load { memarg } | Operator::I32Load8U { memarg } | Operator::I32Load8S { memarg } | Operator::I32Load16U { memarg } | Operator::I32Load16S { memarg } | Operator::I64Load { memarg } | Operator::F64Load { memarg } | Operator::I32Store { memarg } | Operator::I32Store8 { memarg } | Operator::I32Store16 { memarg } | Operator::I64Store { memarg } | Operator::F64Store { memarg } | Operator::V128Load { memarg }) = op else {
+    let (Operator::I32Load { memarg } | Operator::I32Load8U { memarg } | Operator::I32Load8S { memarg } | Operator::I32Load16U { memarg } | Operator::I32Load16S { memarg } | Operator::I64Load { memarg } | Operator::F64Load { memarg } | Operator::I32Store { memarg } | Operator::I32Store8 { memarg } | Operator::I32Store16 { memarg } | Operator::I64Store { memarg } | Operator::F64Store { memarg } | Operator::V128Load { memarg } | Operator::V128Store { memarg } | Operator::V128Load32Zero { memarg } | Operator::V128Load64Zero { memarg } | Operator::V128Store32Lane { memarg, .. } | Operator::V128Store64Lane { memarg, .. }) = op else {
         return None;
     };
     match memarg.target {
@@ -560,6 +397,7 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
             }
             Effect::XmmLoad { xmm, lane } => format!("effect {k}: xmm{xmm}.{lane}\n"),
             Effect::XmmStore { xmm, lane, value } => format!("effect {k}: xmm{xmm}.{lane} = v{}\n", value.0),
+            Effect::Mxcsr => format!("effect {k}: mxcsr\n"),
             Effect::Float(float) => format!("effect {k}: {float:?}\n"),
             Effect::X87Wait => format!("effect {k}: x87 wait\n"),
             Effect::X87(step) => {

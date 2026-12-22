@@ -6,6 +6,8 @@
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
+use std::thread;
 
 /// 道具の道筋。
 #[must_use]
@@ -25,6 +27,32 @@ pub fn run(command: &mut Command) -> Result<(), String> {
     let shown = format!("{command:?}");
     let status = command.status().map_err(|error| format!("{shown}: 起動できない: {error}"))?;
     if status.success() { Ok(()) } else { Err(format!("{shown}: {status}")) }
+}
+
+/// `items` の一つ一つに `work` を、計算機の並列の数だけ並べて行う (clang と lld-link の起動がビルドの時間のほとんどを占める)。
+///
+/// # Errors
+///
+/// `work` の失敗 (いくつもあれば、`items` の順で最も前のもの)。並びの残りは最後まで行う。
+pub fn each<T: Sync>(items: &[T], work: impl Fn(&T) -> Result<(), String> + Sync) -> Result<(), String> {
+    let queue = Mutex::new(items.iter().enumerate());
+    let failures = Mutex::new(Vec::new());
+    let worker = || {
+        while let Some((at, item)) = queue.lock().ok().and_then(|mut queue| queue.next()) {
+            if let Err(why) = work(item)
+                && let Ok(mut failures) = failures.lock()
+            {
+                failures.push((at, why));
+            }
+        }
+    };
+    thread::scope(|scope| {
+        for _ in 0..thread::available_parallelism().map_or(1, std::num::NonZero::get) {
+            scope.spawn(worker);
+        }
+    });
+    let failures = failures.into_inner().map_err(|_| "ビルドのスレッドが途中で止まった".to_owned())?;
+    failures.into_iter().min().map_or(Ok(()), |(_, why)| Err(why))
 }
 
 /// `dir/<名前>.c` を i686 のオブジェクト `out/<名前>.obj` にする。C のランタイムを使わない
@@ -56,7 +84,8 @@ pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
     Ok(obj)
 }
 
-/// `dir/<名前>.rc` があれば、資源のファイル `out/<名前>.res` にする (無ければ `None`)。.rc は UTF-8 で書く。
+/// `dir/<名前>.rc` があれば、資源のファイル `out/<名前>.res` にする (無ければ `None`)。.rc は UTF-8 で書き、
+/// `out` にビルドしたもの (DLL など) も名前だけで資源に取り込める。
 ///
 /// # Errors
 ///
@@ -67,7 +96,7 @@ pub fn resources(dir: &Path, out: &Path, name: &str) -> Result<Option<PathBuf>, 
         return Ok(None);
     }
     let res = out.join(format!("{name}.res"));
-    run(Command::new(tool("llvm-rc")).args(["/nologo", "/C", "65001", "/FO"]).arg(&res).arg(&rc))?;
+    run(Command::new(tool("llvm-rc")).args(["/nologo", "/C", "65001", "/I"]).arg(out).arg("/FO").arg(&res).arg(&rc))?;
     Ok(Some(res))
 }
 

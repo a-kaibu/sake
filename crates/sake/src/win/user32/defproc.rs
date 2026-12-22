@@ -1,7 +1,7 @@
 //! DefWindowProcA: 手続きが既定の処理へ渡したメッセージ。
 //!
 //! 枠の無いポップアップの既定の処理 (Windows 実機: guest/window.golden・guest/input.golden):
-//! WM_NCHITTEST はウィンドウの中なら HTCLIENT、WM_SETCURSOR はクラスのカーソルが無ければ FALSE、
+//! WM_NCHITTEST はウィンドウの中なら HTCLIENT、WM_SETCURSOR はクラスのカーソル (題名の欄なら矢印) を今のカーソルにして FALSE、
 //! WM_NCACTIVATE は TRUE、WM_ACTIVATE は活性化ならフォーカスを移し、WM_IME_SETCONTEXT は
 //! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
 //! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
@@ -14,16 +14,28 @@ use crate::win::abi::{self, Guest};
 use super::clipboard::{WM_CHANGECBCHAIN, WM_CLIPBOARDUPDATE, WM_DESTROYCLIPBOARD, WM_DRAWCLIPBOARD, WM_RENDERALLFORMATS, WM_RENDERFORMAT};
 use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER, name};
 use super::destroy::begin_destroy;
+use super::cursor::{Pointed, Shared};
 use super::accel::{WM_COMMAND, WM_INITMENU, WM_INITMENUPOPUP, WM_UNINITMENUPOPUP};
 use super::input::{WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
-use super::retrieve::{HTCLIENT, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
+use super::retrieve::{HTCLIENT, MA_ACTIVATE, WM_MOUSEACTIVATE, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
 use super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
-use super::{Hwnd, Point, WM_TIMER};
+use super::{Hwnd, Point, Rect, WM_TIMER};
 use crate::end::End;
-use crate::win::api::{TRUE, unsupported};
+use crate::win::api::{FALSE, TRUE, unsupported};
+use crate::win::callback::{Arg, Then};
 use crate::win::error::WinError;
 use crate::win::{Reply, access_violation, state};
 
+/// WM_CTLCOLORMSGBOX。
+const WM_CTLCOLORMSGBOX: u32 = 0x0132;
+/// WM_CTLCOLOREDIT。
+pub(super) const WM_CTLCOLOREDIT: u32 = 0x0133;
+/// WM_CTLCOLORLISTBOX。
+const WM_CTLCOLORLISTBOX: u32 = 0x0134;
+/// WM_CTLCOLORBTN。
+pub(super) const WM_CTLCOLORBTN: u32 = 0x0135;
+/// WM_CTLCOLORSTATIC。
+pub(super) const WM_CTLCOLORSTATIC: u32 = 0x0138;
 /// WM_ERASEBKGND。
 pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 /// WM_GETICON・WM_SETICON と ICON_SMALL・ICON_BIG・ICON_SMALL2。
@@ -35,7 +47,7 @@ pub(super) const ICON_SMALL2: u32 = 2;
 /// WM_SHOWWINDOW。
 const WM_SHOWWINDOW: u32 = 0x0018;
 /// WM_NCPAINT。
-const WM_NCPAINT: u32 = 0x0085;
+pub(super) const WM_NCPAINT: u32 = 0x0085;
 /// WM_SETTEXT。
 pub(super) const WM_SETTEXT: u32 = 0x000C;
 /// WM_CAPTURECHANGED (マウスの捕まえを失ったウィンドウへ送る)。
@@ -48,6 +60,10 @@ const WM_NCUAHDRAWCAPTION: u32 = 0x00AE;
 const DC_ACTIVE: u32 = 0x0001;
 /// DrawCaption の旗 DC_TEXT。
 const DC_TEXT: u32 = 0x0008;
+/// WM_CHANGEUISTATE。
+pub(super) const WM_CHANGEUISTATE: u32 = 0x0127;
+/// UIS_INITIALIZE。
+pub(super) const UIS_INITIALIZE: u32 = 3;
 /// WM_CONTEXTMENU。
 const WM_CONTEXTMENU: u32 = 0x007B;
 /// WM_IME_NOTIFY。
@@ -63,6 +79,8 @@ const MOUSE: core::ops::RangeInclusive<u32> = 0x0200..=0x0209;
 const WM_RBUTTONUP: u32 = 0x0205;
 /// WM_MOUSEWHEEL。
 const WM_MOUSEWHEEL: u32 = 0x020A;
+/// 動画の再生の終わりか中断の知らせ (winmm の MCI_NOTIFY、guest/mcistop.golden)。
+const MM_MCINOTIFY: u32 = 0x03B9;
 /// MM_WOM_OPEN から MM_WOM_DONE (CALLBACK_WINDOW の音の通知。既定の処理は何もしない)。
 const MM_WOM: core::ops::RangeInclusive<u32> = 0x03BB..=0x03BD;
 /// HTNOWHERE。
@@ -164,6 +182,41 @@ fn window_pos_flags(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<Result<u
     })
 }
 
+/// DefWindowProcA(WM_SETCURSOR): 子なら先に親へ同じメッセージを送り、[`super::cursor::pointed`] のカーソルを今のカーソルにする。
+///
+/// # 契約
+/// - 拒む: [`super::cursor::pointed`] の拒む場所、親の手続きが 0 でない答えを返す (Windows で測っていない) なら `End`
+/// - 後: 子なら親へ同じ引数の WM_SETCURSOR を送ってから、選んだカーソルを呼んだスレッドの今のカーソルにし、大きさを変える枠なら TRUE、他は 0。最後のエラーは変えない @test(sake::guests classcursor::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+/// - 順序: 親の手続きが戻ってから今のカーソルを替える
+///
+/// 篩型で絞らない: 引数はどの値でも (比べて渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u16, [u32; 2]) -> Result<Reply, End>)]
+fn set_cursor(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, atom: u16, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    let class = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.cursor);
+    let pointed = super::cursor::pointed(class, lparam & 0xFFFF).ok_or(unsupported(API, User32Case::ClassCursorSetCursor))?;
+    let mut steps = Vec::new();
+    if let Some(super::Family::Child { parent, .. }) = ctx.dll().window(handle.0).map(|window| window.family) {
+        steps.push(Step::Send(Send { hwnd: parent, message: WM_SETCURSOR, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Equals(0) }));
+    }
+    let shared = |cursor| super::icons::shared_cursor(cursor).ok_or(state("共有のカーソルのハンドルが無い"));
+    let (cursor, answer) = match pointed {
+        Pointed::Class(cursor) => (Some(cursor), FALSE),
+        Pointed::Arrow => (Some(shared(Shared::Arrow)?), FALSE),
+        Pointed::Sizing(cursor) => (Some(shared(cursor)?), TRUE),
+        Pointed::Keep => (None, FALSE),
+    };
+    if let Some(cursor) = cursor {
+        steps.push(Step::Effect(Effect::Point { thread, cursor }));
+    }
+    if steps.is_empty() {
+        return Ok(Reply::Return(answer));
+    }
+    seq::run(ctx, thread, steps, Done::Value(answer))
+}
+
 /// DefWindowProcA(WM_WINDOWPOSCHANGING): [`changing_sizes`] が送ると言えば WM_GETMINMAXINFO を送り、答えの範囲に移す先の
 /// 長方形を収める。
 ///
@@ -188,6 +241,83 @@ fn window_pos_changing(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -
     seq::run(ctx, at.thread, vec![Step::Send(Send { hwnd: handle, message: WM_GETMINMAXINFO, wparam: Param::Value(0), lparam: Param::MinMax(handle), check: Check::Track(handle) })], Done::Value(0))
 }
 
+/// WM_NCCREATE の既定の処理: CREATESTRUCTA (`lparam`) の題名を覚える。
+///
+/// # 契約
+/// - 拒む: [`set_title`] の拒むものなら `End`
+/// - 後: 題名を覚えて TRUE。CREATESTRUCTA を読めなければ access violation を上げる @test(sake::guests window::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 題名を読むためにゲストのメモリを借りた後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+fn create_title(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -> Result<Reply, End> {
+    let fields = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
+        Ok(fields) => fields,
+        Err(reply) => return Ok(reply),
+    };
+    let [_, _, _, _, _, _, _, _, _, title, _, _] = fields;
+    set_title(ctx, handle, title)
+}
+
+/// WM_SETTEXT の既定の処理。
+///
+/// 題名の見える (見えて題名の枠を持つ) ウィンドウには WM_NCUAHDRAWCAPTION を送る (Windows 実機 guest/sdlwindow.golden)。
+///
+/// # 契約
+/// - 拒む: [`set_title`] の拒むものなら `End`
+/// - 後: 題名を覚えて TRUE。題名の見えるウィンドウには WM_NCUAHDRAWCAPTION を送ってから TRUE @test(sake::guests sdlwindow::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 題名を覚えた後で送れずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+fn set_text(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    let reply = set_title(ctx, handle, lparam)?;
+    let shown = ctx.dll().window(handle.0).is_some_and(|window| window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
+    // wparam は DrawCaption の旗: 題名の文字 (DC_TEXT) と、活性なら DC_ACTIVE (Windows 実機で 9)。
+    let active = ctx.dll().desktop.activation.active() == Some(handle) && !ctx.dll().desktop.activation.behind();
+    let flags = DC_TEXT | if active { DC_ACTIVE } else { 0 };
+    match reply {
+        Reply::Return(TRUE) if shown => seq::run(ctx, thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, flags, 0))], Done::Value(TRUE)),
+        Reply::Return(value) => Ok(Reply::Return(value)),
+        reply @ (Reply::Return64(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => Ok(reply),
+    }
+}
+
+/// WM_WINDOWPOSCHANGED の既定の処理。
+///
+/// クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。位置と大きさが共に
+/// 変われば WM_MOVE (クライアントの左上の画面の座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
+/// 付け外しした SetMenu)。位置だけなら WM_MOVE だけ (guest/swpmenu.golden)。
+///
+/// # 契約
+/// - 拒む: 送る列を始められなければ `End`
+/// - 後: 上のメッセージを送って 0。WINDOWPOS を読めなければ access violation を上げる @test(sake::guests sdlwindow::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests swpmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 番地と長方形はどの値でも (読んで渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, Rect) -> Result<Reply, End>)]
+fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, client_rect: Rect) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    let flags = match window_pos_flags(ctx, lparam)? {
+        Ok(flags) => flags,
+        Err(raise) => return Ok(raise),
+    };
+    let (width, height) = client_rect.size();
+    let size = Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF));
+    let origin = Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client_rect.left, y: client_rect.top }));
+    let steps = match (flags & SWP_NOCLIENTMOVE != 0, flags & SWP_NOCLIENTSIZE != 0) {
+        (true, true) => return Ok(Reply::Return(0)),
+        (true, false) => vec![Step::Send(size)],
+        (false, false) => vec![Step::Send(origin), Step::Send(size)],
+        (false, true) => vec![Step::Send(origin)],
+    };
+    seq::run(ctx, thread, steps, Done::Value(0))
+}
+
 /// # 契約
 /// - 前: `at` は呼んだスレッドと呼び出し元の番地 @caller
 /// - 拒む: 扱わない形のメッセージ (位置の変わる WM_WINDOWPOSCHANGED、クラスのブラシやカーソル、資源の番号の題名、WM_USER より下の挙げていないメッセージなど) なら `Err(End)`
@@ -200,77 +330,38 @@ fn window_pos_changing(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -
 pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     // 呼ばれた時点のウィンドウの値 (面の画素は複製しない)。
-    let Some((atom, erase, frame, client_rect)) = ctx.dll().window(hwnd).map(|window| (window.atom, window.erase, window.window, window.client)) else {
+    let Some((atom, erase, unframed, frame, client_rect)) = ctx.dll().window(hwnd).map(|window| (window.atom, window.erase, window.unframed, window.window, window.client)) else {
         return Ok(Reply::Return(0));
     };
     let handle = Hwnd(hwnd);
     match message {
-        WM_NCCREATE => {
-            let fields = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
-                Ok(fields) => fields,
-                Err(reply) => return Ok(reply),
-            };
-            let [_, _, _, _, _, _, _, _, _, title, _, _] = fields;
-            set_title(ctx, handle, title)
-        }
-        // 題名の見える (見えて題名の枠を持つ) ウィンドウには WM_NCUAHDRAWCAPTION を送る (Windows 実機 guest/sdlwindow.golden)。
-        WM_SETTEXT => {
-            let reply = set_title(ctx, handle, lparam)?;
-            let shown = ctx.dll().window(hwnd).is_some_and(|window| window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
-            // wparam は DrawCaption の旗: 題名の文字 (DC_TEXT) と、活性なら DC_ACTIVE (Windows 実機で 9)。
-            let active = ctx.dll().desktop.active == Some(handle) && !ctx.dll().desktop.behind;
-            let flags = DC_TEXT | if active { DC_ACTIVE } else { 0 };
-            match reply {
-                Reply::Return(TRUE) if shown => seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, flags, 0))], Done::Value(TRUE)),
-                Reply::Return(value) => Ok(Reply::Return(value)),
-                reply @ (Reply::Return64(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => Ok(reply),
-            }
-        }
+        WM_NCCREATE => create_title(ctx, handle, lparam),
+        WM_SETTEXT => set_text(ctx, handle, lparam),
         WM_CLOSE => begin_destroy(ctx, hwnd, 0),
-        // クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。位置と大きさが共に
-        // 変われば WM_MOVE (クライアントの左上の画面の座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
-        // 付け外しした SetMenu)。
-        WM_WINDOWPOSCHANGED => {
-            let flags = match window_pos_flags(ctx, lparam)? {
-                Ok(flags) => flags,
-                Err(raise) => return Ok(raise),
-            };
-            let (width, height) = client_rect.size();
-            let size = Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF));
-            let origin = Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client_rect.left, y: client_rect.top }));
-            let steps = match (flags & SWP_NOCLIENTMOVE != 0, flags & SWP_NOCLIENTSIZE != 0) {
-                (true, true) => return Ok(Reply::Return(0)),
-                (true, false) => vec![Step::Send(size)],
-                (false, false) => vec![Step::Send(origin), Step::Send(size)],
-                (false, true) => return Err(unsupported(API, User32Case::ClientMoveOnly)),
-            };
-            seq::run(ctx, at.thread, steps, Done::Value(0))
-        }
+        WM_WINDOWPOSCHANGED => window_pos_changed(ctx, handle, lparam, client_rect),
         // 大きさの変わりうる (SWP_NOSIZE の無い) 重なるウィンドウには WM_GETMINMAXINFO を送り、答えの範囲に移す先の
         // 長方形を収める (Windows 実機 guest/movewin.golden: WM_WINDOWPOSCHANGING の中で送る)。
         WM_WINDOWPOSCHANGING => window_pos_changing(ctx, handle, lparam),
         WM_NCACTIVATE => nc_activate(ctx, handle, wparam),
         WM_NCPAINT if ctx.dll().window(hwnd).is_some_and(|window| window.menu.is_some() && window.visible) => nc_paint_menu(ctx, handle, wparam),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
-            if ctx.dll().desktop.active != Some(handle) {
+            if ctx.dll().desktop.activation.active() != Some(handle) {
                 return Err(unsupported(API, User32Case::ActivateInactiveWindow));
             }
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
         }
+        super::across::WM_SYNCPAINT => super::across::sync_paint(ctx, handle, wparam),
         WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam),
-        // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
-        WM_ERASEBKGND => {
-            let background = ctx.dll().classes.get(&atom).map_or(0, |class| class.background);
-            if background == 0 {
-                return Ok(Reply::Return(0));
-            }
-            let (width, height) = client_rect.size();
-            super::needs::erase_background(ctx, wparam, background, width.cast_signed(), height.cast_signed())?;
-            Ok(Reply::Return(TRUE))
+        WM_CTLCOLORMSGBOX | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN | super::dialog::own_class::WM_CTLCOLORDLG | WM_CTLCOLORSTATIC => {
+            super::dialog::own_class::color_brush(ctx, message, wparam).map(Reply::Return).ok_or(unsupported(API, User32Case::OtherLowMessage))
         }
-        // BeginPaint と EndPaint と同じ: 消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
+        WM_ERASEBKGND => erase_client(ctx, atom, wparam, client_rect.size()),
+        // BeginPaint と EndPaint と同じ: 枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
+            if unframed {
+                steps.extend([Step::Effect(Effect::Framed(handle)), super::child::frame_step(handle)]);
+            }
             if erase {
                 steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }));
             }
@@ -287,6 +378,9 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             }
             Ok(Reply::Return(HTNOWHERE))
         }
+        // 何も送らない (Windows 実機 guest/dialog.golden・dxmenu.golden)。
+        WM_CHANGEUISTATE if wparam == UIS_INITIALIZE && lparam == 0 => Ok(Reply::Return(0)),
+        WM_CHANGEUISTATE => Err(unsupported(API, User32Case::UnmeasuredUiState)),
         WM_NCCALCSIZE => nc_calc_size(ctx, handle, wparam, lparam),
         WM_STYLECHANGED => super::caption::style_changed(ctx, handle, wparam, lparam),
         super::menu::WM_UAHINITMENU => Ok(Reply::Return(super::menu::INIT_RESULT)),
@@ -294,13 +388,11 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, handle, wparam, lparam),
         super::wintext::WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, handle))),
         WM_SETICON | WM_GETICON => icon_message(ctx, handle, message, [wparam, lparam]),
-        WM_SETCURSOR => {
-            let cursor = ctx.dll().classes.get(&atom).map_or(0, |class| class.cursor);
-            if cursor != 0 {
-                return Err(unsupported(API, User32Case::ClassCursorSetCursor));
-            }
-            Ok(Reply::Return(0))
-        }
+        // 子はまず親に問う。親の答えが既定の処理の答え (Windows 実機 guest/dxclick.golden: ダイアログにボタンの WM_MOUSEACTIVATE が届く)。
+        WM_MOUSEACTIVATE if let Some(parent) = ctx.dll().parent_of(handle) => super::api::send(ctx, parent, message, Arg::Value(wparam), Arg::Value(lparam), Then::Result),
+        WM_MOUSEACTIVATE if lparam & 0xFFFF == HTCLIENT => Ok(Reply::Return(MA_ACTIVATE)),
+        WM_MOUSEACTIVATE => Err(unsupported(API, User32Case::MouseActivateOffClient)),
+        WM_SETCURSOR => set_cursor(ctx, handle, atom, [wparam, lparam]),
         WM_RBUTTONUP => {
             let client = point(lparam);
             let screen = Point { x: client.x.wrapping_add(client_rect.left), y: client.y.wrapping_add(client_rect.top) };
@@ -310,21 +402,42 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせは何もしない (guest/translateaccel.golden)。
         WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
-        | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
+        | super::child::WM_PARENTNOTIFY | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
         | super::family::WM_CANCELMODE | super::family::WM_ENABLE | super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM | WM_RENDERFORMAT | WM_RENDERALLFORMATS | WM_DESTROYCLIPBOARD | WM_DRAWCLIPBOARD | WM_CHANGECBCHAIN | WM_CLIPBOARDUPDATE => Ok(Reply::Return(0)),
-        message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
+        message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) || message == MM_MCINOTIFY => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
         _ => Err(unsupported(API, User32Case::OtherLowMessage)),
     }
 }
 
+/// WM_ERASEBKGND の既定の処理: クラス `atom` のブラシがあれば DC `dc` でクライアントの全体 (幅と高さ) を塗って 1、無ければ何もせず 0
+/// (Windows 実機 guest/showframed.golden・gui.golden)。システムの色の番号 + 1 のブラシはその色で塗る (guest/othershow.golden の pixel.inside)。
+///
+/// # 契約
+/// - 拒む: 塗れないブラシか DC なら `End`
+/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 塗る途中で止まる
+///
+/// 篩型で絞らない: 番号と大きさはどの値でも (表を引いて塗るだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u16, u32, (u32, u32)) -> Result<Reply, End>)]
+fn erase_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height): (u32, u32)) -> Result<Reply, End> {
+    let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
+    if background == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let brush = super::syscolor::class_brush(background);
+    super::needs::erase_background(ctx, dc, brush, width.cast_signed(), height.cast_signed())?;
+    Ok(Reply::Return(TRUE))
+}
+
 /// WM_IME_SETCONTEXT の既定の処理: WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0
 /// (Windows 実機 guest/input.golden)。ImmAssociateContext で入力文脈を外したウィンドウには送らずに 0
-/// (guest/showpopcap.golden)。
+/// (guest/showpopcap.golden)。隠れたまま入力文脈を得たウィンドウにも送らず、その後で失っても送らない (guest/dxutwin.golden)。
 ///
 /// # 契約
 /// - 拒む: 列を始められなければ `End`
-/// - 後: 上の答え @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests input::the_default_host_matches_windows)
+/// - 後: 上の答え @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests input::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -335,19 +448,23 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
     if super::needs::ime_detached(ctx, handle) {
         return Ok(Reply::Return(0));
     }
+    let window = ctx.dll().window(handle.0).ok_or(crate::win::state("WM_IME_SETCONTEXT のウィンドウが無い"))?;
+    if !window.ime_status_open {
+        return Ok(Reply::Return(0));
+    }
     let notify = if wparam != 0 { IMN_OPENSTATUSWINDOW } else { IMN_CLOSESTATUSWINDOW };
     seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_IME_NOTIFY, notify, 0))], Done::Value(0))
 }
 
-/// WM_NCACTIVATE の既定の処理: メニューの行のある見えるウィンドウは、wParam が 0 なら非活性の色で、他は活性の色で
+/// WM_NCACTIVATE の既定の処理: メニューの行のあるウィンドウは、wParam が 0 なら非活性の色で、他は活性の色で
 /// メニューの行を描いて ([`super::menu::draw_steps`]) TRUE (Windows 実機 guest/showframed.golden)。メニューの行の無い
 /// 題名の欄のあるウィンドウは、見えるかどうかによらず、ウィンドウで最初の WM_NCACTIVATE だけが WM_GETICON を
 /// ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (wParam に依らない)、二度目からは何も送らずに TRUE
-/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。他は何もせず TRUE。
+/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden。起こされた子のプロセスでも同じ: guest/fgchain.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。システムメニュー (WS_SYSMENU) の無い題名の欄はアイコンを描かないので尋ねない (guest/bootdlg.golden)。道具のウィンドウ ([`super::frame::tool_window`]) は尋ねない (guest/ownedtool.golden)。他は何もせず TRUE。
 ///
 /// # 契約
-/// - 拒む: メニューの行のある隠れたウィンドウ、[`super::menu::draw_steps`] の拒むもの なら `End`
-/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows)
+/// - 拒む: [`super::menu::draw_steps`] の拒むものなら `End`
+/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///
@@ -356,13 +473,24 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let captioned = |style: u32| style & super::frame::WS_CAPTION == super::frame::WS_CAPTION;
+    let icons = ctx.dll().window(handle.0).is_some_and(|window| window.style & super::frame::WS_SYSMENU != 0);
+    if ctx.dll().window(handle.0).is_some_and(|window| window.menu.is_none() && super::frame::tool_window(window.style, window.ex_style)) {
+        return Ok(Reply::Return(TRUE));
+    }
     match ctx.dll().window(handle.0).map(|window| (window.menu.is_some(), captioned(window.style), window.visible, window.caption_icons_asked)) {
-        Some((true, _, true, _)) => {
-            let steps = super::menu::draw_steps(ctx, handle, wparam == 0)?;
+        // 隠れたウィンドウは、題名の欄のアイコンをまだ尋ねていなければ、初めの WM_UAHINITMENU の後に尋ねる (guest/swpmenu.golden)。
+        Some((true, _, visible, asked)) => {
+            let mut steps = super::menu::draw_steps(ctx, handle, wparam == 0)?;
+            if !visible && !asked {
+                let icons = super::caption::ask_icons(ctx.dll_mut(), handle);
+                steps.splice(1..1, icons);
+            }
             seq::run(ctx, at.thread, steps, Done::Value(TRUE))
         }
-        Some((true, _, false, _)) => Err(unsupported(API, User32Case::NcActivateHiddenWithMenu)),
         Some((false, true, _, false)) => {
+            if !icons {
+                return Ok(Reply::Return(TRUE));
+            }
             let steps = super::caption::ask_icons(ctx.dll_mut(), handle);
             seq::run(ctx, at.thread, steps, Done::Value(TRUE))
         }
@@ -387,7 +515,7 @@ fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Resu
     if wparam != 1 {
         return Err(unsupported(API, User32Case::PartialNcPaintWithMenu));
     }
-    if ctx.dll().desktop.active != Some(handle) {
+    if ctx.dll().desktop.activation.active() != Some(handle) {
         return Err(unsupported(API, User32Case::NcPaintInactiveWithMenu));
     }
     let steps = super::menu::draw_steps(ctx, handle, false)?;
@@ -435,7 +563,7 @@ fn icon_message(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, message: u32, [wparam
 /// 並べてから、メニューの行も除いて縮める ([`super::menu::calc_size`])。
 ///
 /// # 契約
-/// - 拒む: wParam が 0 と 1 でないか、メニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていなければ `End`
+/// - 拒む: wParam が 0 と 1 でないか、題名の欄のあるポップアップでないメニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていなければ `End`
 /// - 後: 無いウィンドウには 0。題名の欄のあるウィンドウの wParam 0 は最後のエラーを 0 にする。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠の幅だけ縮め、枠がなくても逆転した辺を補正して書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後、書く途中か、計る DC を作った後で止まる
@@ -447,9 +575,15 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
         return Err(unsupported(API, User32Case::NcCalcSizeOtherWparam));
     }
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(Reply::Return(0)) };
-    let insets = super::frame::window_insets(API, window)?;
+    // ゲストのクラスの子のウィンドウの枠は、作る間の wParam 0 だけを測った (guest/childwin.golden・ownedtool.golden)。
+    let insets = if wparam == 0 && matches!(window.family, super::Family::Child { .. }) {
+        super::child::insets(window.style, window.ex_style).map_err(|case| unsupported(API, case))?
+    } else {
+        super::frame::window_insets(API, window)?
+    };
     let menu = window.menu.as_ref().map(|menu| menu.handle);
     let current = window.window;
+    let popup = window.style & (super::frame::WS_POPUP | super::frame::WS_CAPTION) == super::frame::WS_POPUP | super::frame::WS_CAPTION;
     // 題名の欄のあるウィンドウの wParam 0 の既定の処理は、初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden の
     // second・menuicon.golden の w2〜w5: スレッドに他のウィンドウがあるときの作成)。
     if wparam == 0 && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION {
@@ -460,9 +594,9 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
         Err(reply) => return Ok(reply),
     };
     if let Some(menu) = menu {
-        // wParam 1 は、枠の変わった (SetMenu・DrawMenuBar の SWP_FRAMECHANGED) 今の長方形だけを測った
-        // (guest/setmenu.golden)。
-        if wparam != 0 && rect != current {
+        // wParam 1 は、枠の変わった (SetMenu・DrawMenuBar の SWP_FRAMECHANGED) 今の長方形 (guest/setmenu.golden) と、題名の欄の
+        // あるポップアップの新しい長方形 (guest/swpmenu.golden) だけを測った。
+        if wparam != 0 && rect != current && !popup {
             return Err(unsupported(API, User32Case::NcCalcSizeMenuWindow));
         }
         return super::menu::calc_size(ctx, hwnd, menu, lparam, rect);

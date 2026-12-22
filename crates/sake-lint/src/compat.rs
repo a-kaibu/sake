@@ -12,13 +12,14 @@ use crate::doc;
 use crate::{Repo, Report};
 
 /// 製品のコード (互換層・カーネルとの接続・実行器・ホスト)。
-const PRODUCT: [(&str, &str); 12] = [
+const PRODUCT: [(&str, &str); 13] = [
     ("crates/sake/src/", ".rs"),
     ("crates/sake-cli/src/", ".rs"),
     ("crates/sake-host-fake/src/", ".rs"),
     ("crates/sake-host-native/src/", ".rs"),
     ("crates/sake-cpu/src/", ".rs"),
     ("crates/sake-guestmem/src/", ".rs"),
+    ("crates/sake-mpeg1/src/", ".rs"),
     ("crates/sake-jit/src/", ".rs"),
     ("crates/sake-wasm/src/", ".rs"),
     ("crates/sake-ssa/src/", ".rs"),
@@ -34,6 +35,13 @@ pub(crate) const COMPAT_DIR: &str = "compat/";
 const HASHING: [&str; 2] = [COMPAT_RS, "crates/sake/src/trace/"];
 
 /// コメントでない行の、`"..."` の中身。
+/// 文字列が実行ファイルの名前 (`.exe` の前に名前の文字のあるもの) を含むか。拡張子だけ (`.exe`、CreateProcessA が足す
+/// 既定の拡張子) は名前でない。
+fn names_executable(literal: &str) -> bool {
+    let lower = literal.to_ascii_lowercase();
+    lower.match_indices(".exe").any(|(at, _)| lower[..at].chars().next_back().is_some_and(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '$')))
+}
+
 fn literals(line: &str) -> Vec<&str> {
     let code = line.trim_start();
     if code.starts_with("//") || code.starts_with('*') {
@@ -90,7 +98,7 @@ pub(crate) fn compat_titles(repo: &Repo, report: &mut Report) {
             for (at, line) in text.lines().enumerate() {
                 let line_no = at.saturating_add(1);
                 for literal in literals(line) {
-                    if literal.to_ascii_lowercase().contains(".exe") {
+                    if names_executable(literal) {
                         report.add(path, line_no, format!("実行ファイルの名前「{literal}」で分岐している (回避策は compat/ の設定に書く)"));
                     }
                 }
@@ -102,5 +110,21 @@ pub(crate) fn compat_titles(repo: &Repo, report: &mut Report) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::names_executable;
+
+    /// 名前のある実行ファイルは見つけ、拡張子だけは見逃す。
+    #[test]
+    fn only_named_executables_are_flagged() {
+        assert!(names_executable("Game.EXE"));
+        assert!(names_executable("C:\\setup.exe"));
+        assert!(names_executable("is-$1.exe"));
+        assert!(!names_executable(".exe"));
+        assert!(!names_executable("\\.exe"));
+        assert!(!names_executable("no extension"));
     }
 }

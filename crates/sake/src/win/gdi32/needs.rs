@@ -4,10 +4,9 @@
 use core::ops::Range;
 
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{PageLen, Va};
 use crate::host::HostPath;
 use crate::win::ctx::Ctx;
-use crate::win::kernel32::file::{Started, Unstarted};
 use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::kernel32::vm::Origin;
 use crate::win::state;
@@ -25,8 +24,8 @@ use super::surface::Layout;
 /// - 失敗: 変えうる ctx — 確保する途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<Va, End>)]
-pub(super) fn allocate_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, len: u32) -> Result<Va, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, PageLen) -> Result<Va, End>)]
+pub(super) fn allocate_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, len: PageLen) -> Result<Va, End> {
     let (win, env) = ctx.whole();
     win.allocate(env, len, Origin::DibBits)?.map_err(End::Limit)
 }
@@ -55,58 +54,48 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
     ctx.view().user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))
 }
 
-/// ウィンドウ `hwnd` の面の `range` のバイト。まだ描いていない面は 0。
+/// ウィンドウ `hwnd` の面の `range` のバイト。まだ描いていない面は 0。子のウィンドウの面は一番上の親の面の一部。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
-/// - 後: 面の範囲のバイトの写し (面の外は 0) @test(sake::gui gui::the_gui_scenario_matches_windows)
+/// - 後: 面の範囲のバイトの写し (面の外は 0)。子はいちばん上の親の面の中の写し @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, Hwnd, Range<usize>) -> Result<Vec<u8>, End>)]
 pub(super) fn read_window(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>) -> Result<Vec<u8>, End> {
-    let window = ctx.view().user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
-    Ok(window.surface.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec))
+    let pixels = ctx.view().user32.pixels(hwnd).ok_or(state("DC のウィンドウが無い"))?;
+    Ok(pixels.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec))
 }
 
-/// ウィンドウ `hwnd` の面を並び `layout` の大きさにして、`draw` で書き、書けたら描いた印を付ける。
+/// ウィンドウ `hwnd` の面をクライアントの大きさにして、`draw` で書き、書けたら描いた印を付ける。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
-/// - 後: `draw` が書いた面に描いた印を付けた @test(sake::gui gui::the_gui_scenario_matches_windows)
+/// - 後: `draw` が書いた面に描いた印を付けた。子はいちばん上の親の面の中の写しに書いて戻す @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を伸ばした後か、`draw` が書く途中で止まる
 /// - 順序: 面を伸ばしてから書き、描いた印を付ける
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, Layout, F) -> Result<(), End>)]
-pub(super) fn draw_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, layout: Layout, draw: F) -> Result<(), End> {
+#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> Result<(), End>)]
+pub(super) fn draw_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (win, _) = ctx.whole();
-    let window = win.user32.windows.get_mut(&hwnd).ok_or(state("DC のウィンドウが無い"))?;
-    window.surface.resize(crate::guest::host_len(layout.bytes()), 0);
-    draw(&mut window.surface)?;
-    window.drawn = true;
-    Ok(())
+    win.user32.draw(hwnd, draw).ok_or(state("DC のウィンドウが無い"))?
 }
 
 /// ウィンドウ `hwnd` の面を `draw` で書き換え、書けた (真を返した) ときだけ描いた印を付ける。
 ///
 /// # 契約
-/// - 後: ウィンドウがあり `draw` が真なら描いた印を付けて真、それ以外は偽 @test(sake::guests gdistretch::the_default_host_matches_windows)
+/// - 後: ウィンドウがあり `draw` が真なら描いた印を付けて真、それ以外は偽 (画素は変えず、面をクライアントの大きさにするだけ)。子はいちばん上の親の面の中の写しに書いて戻す @test(sake::guests gdistretch::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> bool)]
 pub(super) fn try_draw_window<F: FnOnce(&mut Vec<u8>) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> bool {
     let (win, _) = ctx.whole();
-    let Some(window) = win.user32.windows.get_mut(&hwnd) else { return false };
-    if !draw(&mut window.surface) {
-        return false;
-    }
-    window.drawn = true;
-    true
+    win.user32.draw(hwnd, |pixels| if draw(pixels) { Ok(()) } else { Err(()) }) == Some(Ok(()))
 }
 
 /// ファイルのフォントの関数 `api` の名前の引数 `name` (`chars` の文字) を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
@@ -127,35 +116,4 @@ pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(crate::win::api::unsupported(api, crate::win::cases::Gdi32Case::UnmeasuredFontFileName)),
     }
-}
-
-/// 道筋 `path` のフォントのファイル全体の読み込みを始める (kernel32 の [`read_whole`](crate::win::kernel32::file::read_whole))。
-///
-/// # 契約
-/// - 拒む: kernel32 の `read_whole` の拒むものなら `End`
-/// - 後: kernel32 の `read_whole` の答え @test(sake::guests fontfilew_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 開いた後で止まる
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
-pub(super) fn read_font_file(ctx: &mut Ctx<'_, '_, Gdi>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::kernel32::file::read_whole(&mut Ctx::new(win, env, at), path)
-}
-
-/// 全体を読んだフォントのファイルの要求の終端 `outcome` と中身 `data` から読んだバイト (kernel32 の
-/// [`whole_bytes`](crate::win::kernel32::file::whole_bytes))。
-///
-/// # 契約
-/// - 拒む: kernel32 の `whole_bytes` の拒むものなら `End`
-/// - 後: kernel32 の `whole_bytes` の答え (`expected` はファイルの表の長さ) @test(sake::guests fontfilew_matches_japanese_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
-#[flux_rs::spec(fn(kome::IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
-pub(super) fn whole_font_bytes(outcome: kome::IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
-    crate::win::kernel32::file::whole_bytes(outcome, expected, data)
 }

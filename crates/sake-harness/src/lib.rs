@@ -10,9 +10,11 @@
 //! - 並べて走る試験が互いを壊さない一時ディレクトリ: [`Scratch`]。
 
 pub mod scratch;
-pub use scratch::Scratch;
+pub use self::scratch::Scratch;
+mod sse;
+pub use self::sse::sse_program;
 mod x87;
-pub use x87::{mmx_program, x87_entry, x87_program};
+pub use self::x87::{mmx_entry, mmx_program, mmx_run, x87_entry, x87_program};
 
 use sake_cpu::alu::low32;
 use sake_cpu::exec::{Access, Bus, Cause, MemFault};
@@ -101,6 +103,14 @@ pub struct Alias {
     pub of: u32,
 }
 
+/// `addr` が別名の頁にあるなら、同じ実体の頁のアドレス。
+const fn physical(alias: Option<Alias>, addr: u32) -> u32 {
+    match alias {
+        Some(alias) if addr >> PAGE_BITS == alias.page >> PAGE_BITS => addr.wrapping_sub(alias.page).wrapping_add(alias.of),
+        Some(_) | None => addr,
+    }
+}
+
 /// 試験のメモリ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ram {
@@ -168,16 +178,9 @@ impl Ram {
         }
     }
 
-    /// `addr` が別名の頁にあるなら、同じ実体の頁のアドレス。
-    const fn physical(&self, addr: u32) -> u32 {
-        match self.alias {
-            Some(alias) if addr >> PAGE_BITS == alias.page >> PAGE_BITS => addr.wrapping_sub(alias.page).wrapping_add(alias.of),
-            Some(_) | None => addr,
-        }
-    }
-
-    /// `addr` から `len` バイトを `access` で使えるなら、内容の中の位置。
-    fn check(&self, addr: u32, len: usize, access: Access) -> Result<usize, MemFault> {
+    /// `addr` から `len` バイトを `access` で使えるなら、続くバイトの内容の中の位置 (頁ごとに実体が違うので、頁の境で
+    /// 続かないことがある)。
+    fn check(&self, addr: u32, len: usize, access: Access) -> Result<impl Iterator<Item = usize> + use<>, MemFault> {
         for offset in 0..u32::try_from(len).map_err(|_| MemFault { addr, access, cause: Cause::NotPresent })? {
             let Some(at) = addr.checked_add(offset) else { return Err(MemFault { addr, access, cause: Cause::NotPresent }) };
             if !(CODE..END).contains(&at) {
@@ -192,7 +195,8 @@ impl Ram {
                 return Err(MemFault { addr: at, access, cause: Cause::Protection });
             }
         }
-        usize::try_from(self.physical(addr).wrapping_sub(CODE)).map_err(|_| MemFault { addr, access, cause: Cause::NotPresent })
+        let alias = self.alias;
+        Ok((0..len).zip(addr..).filter_map(move |(_, at)| usize::try_from(physical(alias, at).wrapping_sub(CODE)).ok()))
     }
 
     /// `addr` の頁と、同じ実体を見せる頁の番号。
@@ -206,28 +210,29 @@ impl Ram {
         [Some(page), other]
     }
 
-    fn read(&self, start: usize, out: &mut [u8], addr: u32, access: Access) -> Result<(), MemFault> {
-        let part = self.bytes.get(start..start.saturating_add(out.len())).ok_or(MemFault { addr, access, cause: Cause::NotPresent })?;
-        out.copy_from_slice(part);
+    fn read(&self, out: &mut [u8], addr: u32, access: Access) -> Result<(), MemFault> {
+        for (at, slot) in self.check(addr, out.len(), access)?.zip(out) {
+            *slot = *self.bytes.get(at).ok_or(MemFault { addr, access, cause: Cause::NotPresent })?;
+        }
         Ok(())
     }
 }
 
 impl Bus for Ram {
     fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        let start = self.check(addr, out.len(), Access::Read)?;
-        self.read(start, out, addr, Access::Read)
+        self.read(out, addr, Access::Read)
     }
 
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        let start = self.check(addr, out.len(), Access::Execute)?;
-        self.read(start, out, addr, Access::Execute)
+        self.read(out, addr, Access::Execute)
     }
 
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
-        let start = self.check(addr, data.len(), Access::Write)?;
+        let places = self.check(addr, data.len(), Access::Write)?;
         let fault = MemFault { addr, access: Access::Write, cause: Cause::NotPresent };
-        self.bytes.get_mut(start..start.saturating_add(data.len())).ok_or(fault)?.copy_from_slice(data);
+        for (at, byte) in places.zip(data) {
+            *self.bytes.get_mut(at).ok_or(fault)? = *byte;
+        }
         for offset in 0..u32::try_from(data.len()).map_err(|_| fault)? {
             for page in self.pages(addr.wrapping_add(offset)).into_iter().flatten() {
                 if let Some(generation) = usize::try_from(page).ok().and_then(|page| self.generations.get_mut(page)) {
@@ -375,96 +380,6 @@ pub fn float_bits(rng: &mut Rng, double: bool) -> u64 {
             _ => rng.word(),
         })
     }
-}
-
-/// 持ち上げる SSE・SSE2 の命令 (スカラーとパックの浮動小数点の演算を含む。ときどき持ち上げない UNPCKLPS) を `count` 個並べた列。メモリのオペランドは
-/// `[EBX + disp8]`。整数のレジスタを書く変換は EAX・ECX・EDX・ESI・EDI だけを書く (EBX・ESP・EBP は番地に使う)。
-pub fn sse_program(rng: &mut Rng, count: usize) -> Vec<u8> {
-    // (接頭辞 (0 は無し)、2 バイト目、メモリだけか、レジスタの側が整数のレジスタか、r/m が整数のレジスタになりうるか)
-    const FORMS: [(u8, u8, bool, bool, bool); 58] = [
-        (0, 0x28, false, false, false),
-        (0, 0x29, false, false, false),
-        (0, 0x10, false, false, false),
-        (0, 0x11, false, false, false),
-        (0x66, 0x28, false, false, false),
-        (0x66, 0x29, false, false, false),
-        (0x66, 0x6F, false, false, false),
-        (0x66, 0x7F, false, false, false),
-        (0xF3, 0x6F, false, false, false),
-        (0xF3, 0x7F, false, false, false),
-        (0xF3, 0x10, false, false, false),
-        (0xF3, 0x11, false, false, false),
-        (0xF2, 0x10, false, false, false),
-        (0xF2, 0x11, false, false, false),
-        (0x66, 0x6E, false, false, true),
-        (0x66, 0x7E, false, false, true),
-        (0xF3, 0x7E, false, false, false),
-        (0x66, 0xD6, false, false, false),
-        (0, 0xC3, true, true, false),
-        (0, 0x54, false, false, false),
-        (0, 0x55, false, false, false),
-        (0, 0x56, false, false, false),
-        (0, 0x57, false, false, false),
-        (0x66, 0xEF, false, false, false),
-        (0x66, 0xDF, false, false, false),
-        (0xF3, 0x58, false, false, false),
-        (0xF3, 0x59, false, false, false),
-        (0xF3, 0x5C, false, false, false),
-        (0xF3, 0x5E, false, false, false),
-        (0xF3, 0x51, false, false, false),
-        (0xF2, 0x58, false, false, false),
-        (0xF2, 0x59, false, false, false),
-        (0xF2, 0x5C, false, false, false),
-        (0xF2, 0x5E, false, false, false),
-        (0xF2, 0x51, false, false, false),
-        (0xF3, 0x2A, false, false, true),
-        (0xF2, 0x2A, false, false, true),
-        (0xF3, 0x2D, false, true, false),
-        (0xF2, 0x2C, false, true, false),
-        (0, 0x14, false, false, false),
-        (0xF3, 0x5D, false, false, false),
-        (0xF3, 0x5F, false, false, false),
-        (0xF2, 0x5D, false, false, false),
-        (0xF2, 0x5F, false, false, false),
-        (0, 0x58, false, false, false),
-        (0, 0x59, false, false, false),
-        (0, 0x5C, false, false, false),
-        (0, 0x5E, false, false, false),
-        (0, 0x51, false, false, false),
-        (0, 0x5D, false, false, false),
-        (0, 0x5F, false, false, false),
-        (0x66, 0x58, false, false, false),
-        (0x66, 0x59, false, false, false),
-        (0x66, 0x5C, false, false, false),
-        (0x66, 0x5E, false, false, false),
-        (0x66, 0x51, false, false, false),
-        (0x66, 0x5D, false, false, false),
-        (0x66, 0x5F, false, false, false),
-    ];
-    const WRITABLE: [u8; 5] = [0, 1, 2, 6, 7];
-    let mut bytes = Vec::new();
-    for _ in 0..count {
-        let index = usize::try_from(rng.below(u64::try_from(FORMS.len()).unwrap_or(1))).unwrap_or(0);
-        let Some(&(prefix, opcode, mem_only, int_reg, int_rm)) = FORMS.get(index) else { continue };
-        if prefix != 0 {
-            bytes.push(prefix);
-        }
-        bytes.extend([0x0F, opcode]);
-        let reg = if int_reg && !mem_only {
-            WRITABLE.get(usize::try_from(rng.below(5)).unwrap_or(0)).copied().unwrap_or(0)
-        } else {
-            u8::try_from(rng.below(8)).unwrap_or(0)
-        };
-        if mem_only || rng.below(3) == 0 {
-            // [EBX + disp8]: disp8 は 4 の倍数が多い。
-            let disp = if rng.below(4) == 0 { rng.byte() } else { rng.byte() & 0xFC };
-            bytes.extend([0x43 | (reg << 3), disp]);
-        } else {
-            let rm = if int_rm { WRITABLE.get(usize::try_from(rng.below(5)).unwrap_or(0)).copied().unwrap_or(0) } else { u8::try_from(rng.below(8)).unwrap_or(0) };
-            bytes.push(0xC0 | (reg << 3) | rm);
-        }
-    }
-    bytes
 }
 
 /// SSE の試験の入口の状態: `ram` の命令の領域の初めに `code` を置き、[`entry`] の状態とデータの領域の無作為な

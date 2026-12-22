@@ -13,7 +13,7 @@ mod divide;
 #[cfg(test)]
 mod tests;
 
-pub use divide::{UnsignedMagic, signed_magic, unsigned_magic};
+pub use self::divide::{UnsignedMagic, signed_magic, unsigned_magic};
 
 /// 簡約したブロック。約束の成り立たないブロックは、そのまま返す。
 ///
@@ -559,6 +559,8 @@ fn remap_effect(effect: Effect, map: impl Fn(Value) -> Value) -> Effect {
         Effect::XmmLoad { xmm, lane } => Effect::XmmLoad { xmm, lane },
         Effect::XmmStore { xmm, lane, value } => Effect::XmmStore { xmm, lane, value: map(value) },
         Effect::Float(Float::Scalar { op, size, dst, low, high }) => Effect::Float(Float::Scalar { op, size, dst, low: map(low), high: map(high) }),
+        Effect::Mxcsr => Effect::Mxcsr,
+        Effect::Float(Float::FromInts { dst, values }) => Effect::Float(Float::FromInts { dst, values: values.map(map) }),
         Effect::Float(Float::FromInt { size, dst, value }) => Effect::Float(Float::FromInt { size, dst, value: map(value) }),
         Effect::Float(Float::ToInt { size, truncate, low, high }) => Effect::Float(Float::ToInt { size, truncate, low: map(low), high: map(high) }),
         Effect::Float(Float::Packed { op, size, dst, src }) => Effect::Float(Float::Packed { op, size, dst, src: src.map(map) }),

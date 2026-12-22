@@ -160,7 +160,7 @@ static void draw_indexed(DEV *dev, SURFACE *rt, const char *tag, TLV *verts, DWO
     dump(rt, tag);
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -229,5 +229,5 @@ int WINAPI entry(void) {
     dev->vtbl->end_scene(dev);
     line("badtype", (DWORD)hr);
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }

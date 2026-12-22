@@ -82,7 +82,6 @@ void entry(void) {
     HANDLE module = GetModuleHandleW(NULL);
     if (selected < 0 || module == NULL) {
         ExitProcess(21);
-        return;
     }
     const Mode *mode = &modes[selected];
     Metric seed = {0, 0};

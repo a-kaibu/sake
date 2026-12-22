@@ -1,0 +1,7 @@
+createkids: start
+class=0x00000001
+plain made=0x00000001 error=0x000004d2 active=0x00000000
+outside made=0x00000001 error=0x00000000
+inside made=0x00000001 error=0x00000000 active=0x00000000
+inside.again made=0x00000001 error=0x000004d2 active=0x00000000
+createkids: exit

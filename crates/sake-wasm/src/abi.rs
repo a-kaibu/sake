@@ -32,9 +32,9 @@ mod slot;
 mod trap;
 mod x87;
 
-pub use slot::{Slot, link_partner};
-pub use trap::{DIVIDE_KIND, trap_code, trap_from};
-pub use x87::{decode_x87, encode_x87, exact_f64};
+pub use self::slot::{Slot, link_partner};
+pub use self::trap::{DIVIDE_KIND, trap_code, trap_from};
+pub use self::x87::{decode_x87, encode_x87, exact_f64};
 
 /// 汎用レジスタ 8 つ (`Reg::ALL` の順、4 バイトずつ)。
 pub const REGS: u32 = 0;
@@ -236,7 +236,7 @@ pub const fn link_slot(eip: u32) -> u32 {
 
 /// 何も載っていない表 (どの語も [`TLB_NEVER`])。表を持たないメモリで、ブロックの全てのアクセスを
 /// 遅い経路へ回す。
-pub const NEVER_TABLE: [u32; TLB_WORDS] = [TLB_NEVER; TLB_WORDS];
+pub static NEVER_TABLE: [u32; TLB_WORDS] = [TLB_NEVER; TLB_WORDS];
 
 /// 呼び出しごとに状態の記憶へ書く、`env.guest` の中の番地。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

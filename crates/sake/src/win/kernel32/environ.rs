@@ -13,9 +13,9 @@ use std::collections::BTreeMap;
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{GRANULE, Reply, access_violation, state};
+use crate::win::{Reply, access_violation, state};
 use crate::end::End;
-use crate::guest::{Va, align_up};
+use crate::guest::{PageLen, Va};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
@@ -49,6 +49,14 @@ pub(in crate::win) struct Environment {
 }
 
 impl Environment {
+    /// 子のプロセスが受け継ぐ環境: 同じ変数の並びで、写しの区画は無い。
+    ///
+    /// # 契約
+    /// - 後: 変数の並びが同じで、`GetEnvironmentStrings*` の写しの無い環境
+    pub(in crate::win) fn inherited(&self) -> Environment {
+        Environment { vars: self.vars.clone(), blocks: BTreeMap::new(), wide_blocks: BTreeMap::new() }
+    }
+
     /// 名前 `name` (大文字と小文字を区別しない) の変数の値。
     ///
     /// # 契約
@@ -221,7 +229,7 @@ fn copy_out(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width) -> Result<Reply, End>
         Width::Narrow => narrow,
         Width::Wide => widen(&narrow, ctx.core().code_page)?,
     };
-    let len = u32::try_from(block.len()).ok().and_then(|len| align_up(len, GRANULE)).ok_or(state("環境の長さ"))?;
+    let len = u32::try_from(block.len()).ok().and_then(PageLen::granules).ok_or(state("環境の長さ"))?;
     let Ok(base) = needs::allocate(ctx, len, crate::win::kernel32::vm::Origin::Environment)? else {
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
     };
@@ -230,7 +238,7 @@ fn copy_out(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width) -> Result<Reply, End>
         Width::Narrow => &mut ctx.dll_mut().environment.blocks,
         Width::Wide => &mut ctx.dll_mut().environment.wide_blocks,
     };
-    blocks.insert(base.get(), len);
+    blocks.insert(base.get(), len.get());
     Ok(Reply::Return(base.get()))
 }
 

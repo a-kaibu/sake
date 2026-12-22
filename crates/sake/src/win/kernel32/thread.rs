@@ -3,7 +3,7 @@
 use crate::win::cases::Kernel32Case;
 use kome::Resource;
 
-use crate::win::error::{STILL_ACTIVE, WinError};
+use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::{Reply, state};
@@ -33,9 +33,7 @@ fn create_thread(
     [security, stack, start, parameter, flags, id_out]: [u32; 6],
 ) -> Result<Reply, End> {
     const API: &str = "CreateThread";
-    if security != 0 {
-        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
-    }
+    super::folders::security::plain_security(ctx, API, security)?;
     let begin = match flags {
         0 => kome::Start::Ready,
         CREATE_SUSPENDED => kome::Start::Suspended,
@@ -59,7 +57,7 @@ pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 
 /// # 契約
 /// - 拒む: 疑似ハンドルなら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: 終了コード (まだ動いていれば STILL_ACTIVE) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE で FALSE
+/// - 後: 終了コード (まだ動いていれば STILL_ACTIVE。子のプロセスのスレッドはプロセスの終わりで終えればプロセスの終了コード、guest/childproc.golden の exitthread.after) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -70,12 +68,30 @@ fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u3
     pseudo(API, handle)?;
     let id = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
+        Some(Object::ChildThread(child)) => {
+            let code = super::child::reported_exit_code(ctx.main_thread_exit_code(child.process)?);
+            return write_exit_code(ctx, code_out, code);
+        }
         Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
             return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }
     };
-    let code = ctx.core().records.code(id).or(Err(state("スレッドのハンドルに記録が無い")))?.unwrap_or(STILL_ACTIVE);
+    let code = super::child::reported_exit_code(ctx.core().records.code(id).or(Err(state("スレッドのハンドルに記録が無い")))?);
+    write_exit_code(ctx, code_out, code)
+}
+
+/// 終了コード `code` を出力先 `code_out` へ書いて TRUE (GetExitCodeThread・GetExitCodeProcess)。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 書けたら TRUE、書けなければ access violation @test(sake::guests childproc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<Reply, End>)]
+pub(super) fn write_exit_code(ctx: &mut Ctx<'_, '_, Kernel32>, code_out: u32, code: u32) -> Result<Reply, End> {
     // 問い合わせの結果は、呼び出し元のスレッドの中で出力先へ写す。
     if let Err(reply) = ctx.write_or_raise(Va::new(code_out), &code.to_le_bytes())? {
         return Ok(reply);

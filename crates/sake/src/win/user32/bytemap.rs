@@ -41,11 +41,11 @@ use crate::win::Reply;
 
 /// バイトごとの写しの関数。
 pub static APIS: [Api; 11] = [
-    api!(User32, "OemToCharA", oem_to_char_a),
+    api!(User32, "OemToCharA", oem_to_char_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "CharToOemA", char_to_oem_a),
     api!(User32, "OemToCharBuffA", oem_to_char_buff_a),
     api!(User32, "CharToOemBuffA", char_to_oem_buff_a),
-    api!(User32, "CharLowerA", char_lower_a),
+    api!(User32, "CharLowerA", char_lower_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "CharLowerBuffA", char_lower_buff_a),
     api!(User32, "CharLowerW", char_lower_w),
     api!(User32, "CharUpperA", char_upper_a, crate::win::api::FirstUse::CALLED),
@@ -506,7 +506,7 @@ fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, En
 ///
 /// 篩型で絞らない: 字やバイトはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(CodePage, u8, u8) -> u32)]
-pub(super) fn next_offset(pages: CodePage, first: u8, second: u8) -> u32 {
+pub(super) const fn next_offset(pages: CodePage, first: u8, second: u8) -> u32 {
     match (first, pages) {
         (0, _) => 0,
         (_, CodePage::Japanese) if cp932::is_lead(first) && second != 0 => 2,

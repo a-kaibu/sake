@@ -25,7 +25,7 @@ use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use super::input::keys::{VK_CONTROL, VK_MENU, VK_SHIFT};
-use super::menu::Target;
+
 use super::rescursor::{resource_key, table_bytes};
 use super::Hwnd;
 use super::seq::{self, Check, Done, Param, Send, Step};
@@ -74,7 +74,7 @@ pub const WM_UNINITMENUPOPUP: u32 = 0x0125;
 /// WS_DISABLED。
 const WS_DISABLED: u32 = 0x0800_0000;
 /// WS_MINIMIZE。
-const WS_MINIMIZE: u32 = 0x2000_0000;
+pub(in crate::win::user32) const WS_MINIMIZE: u32 = 0x2000_0000;
 /// アクセラレータから来た WM_COMMAND の wParam の上位の語。
 const FROM_ACCELERATOR: u32 = 1 << 16;
 /// 最初のハンドル (ウィンドウ・アイコン・カーソルの並びと重ならない奇数)。
@@ -311,7 +311,7 @@ pub fn place(ctx: &Ctx<'_, '_, User>, menu: u32, cmd: u16) -> Result<Place, End>
     }
     let top = menus.get(menu).map_or_default(|found| found.items.as_slice());
     for (position, item) in top.iter().enumerate() {
-        let Target::Popup(sub) = item.target else { continue };
+        let Some(sub) = item.target.submenu() else { continue };
         if menus.find_command(sub, cmd).ok().flatten() != Some((owner, index)) {
             continue;
         }
@@ -339,7 +339,7 @@ fn popup_path_grayed(ctx: &Ctx<'_, '_, User>, sub: u32, owner: u32) -> bool {
             return grayed;
         }
         for item in menus.get(at).map_or_default(|menu| menu.items.as_slice()) {
-            if let Target::Popup(inner) = item.target {
+            if let Some(inner) = item.target.submenu() {
                 pending.push((inner, grayed || item.grayed));
             }
         }

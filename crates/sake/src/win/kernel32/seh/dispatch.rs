@@ -360,7 +360,7 @@ impl Windows {
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 入れ子の登録を積み、配送の状態の下に戻り先と四つの引数を置いて、方向のフラグを消してハンドラへ移る。置けなければプロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows)
+    /// - 後: 入れ子の登録を積み、配送の状態の下に戻り先と四つの引数を置いて、EBP を入れ子の登録のすぐ上の枠 ([`Block::call`])、ECX をハンドラ、EDX を入れ子の登録のハンドラ、他を 0 にし、方向のフラグを消してハンドラへ移る。置けなければプロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     ///
@@ -371,22 +371,34 @@ impl Windows {
         block.stage = Stage::Handler;
         let establisher = block.current;
         self.push_nested(env, thread, at, &mut block, nested, establisher)?;
-        let args = [Self::exception_return_gate(), block.record, block.current, block.context, at.wrapping_add(BLOCK_DISPATCHER)];
-        self.enter_guest(env, thread, at, &block, handler, &args)
+        let dispatcher = at.wrapping_add(BLOCK_DISPATCHER);
+        let nested = Self::nested_gate(nested);
+        block.call = [block.saved_ebp(), nested, block.record, block.current, block.context, dispatcher, handler];
+        let args = [Self::exception_return_gate(), block.record, block.current, block.context, dispatcher];
+        let regs = [
+            (Reg::Ebp, at.wrapping_add(BLOCK_CALL)),
+            (Reg::Eax, 0),
+            (Reg::Ebx, 0),
+            (Reg::Esi, 0),
+            (Reg::Edi, 0),
+            (Reg::Ecx, handler),
+            (Reg::Edx, nested),
+        ];
+        self.enter_guest(env, thread, at, &block, handler, (&args, &regs))
     }
 
-    /// 配送の状態を書き、その下に `args` (戻り先と引数) を置いて `target` へ移る。
+    /// 配送の状態を書き、その下に `args` (戻り先と引数) を置き、汎用レジスタを `regs` にして `target` へ移る。
     ///
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 状態を書き、ESP を置いた戻り先、EIP を `target` にして方向のフラグを消し、スレッドを続ける。置けなければプロセスを例外の番号で終える
+    /// - 後: 状態を書き、ESP を置いた戻り先、`regs` の汎用レジスタをその値、EIP を `target` にして方向のフラグを消し、スレッドを続ける。置けなければプロセスを例外の番号で終える
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, &Block, u32, &[u32]) -> Result<(), End>)]
-    pub(super) fn enter_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &Block, target: u32, args: &[u32]) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, &Block, u32, (&[u32], &[(Reg, u32)])) -> Result<(), End>)]
+    pub(super) fn enter_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &Block, target: u32, (args, regs): (&[u32], &[(Reg, u32)])) -> Result<(), End> {
         let count = u32::try_from(args.len()).map_err(|_| state("引数の数"))?;
         let esp = at.wrapping_sub(count.wrapping_mul(4));
         let words: Vec<u8> = crate::guest::le_bytes(args);
@@ -398,6 +410,9 @@ impl Windows {
             return self.terminate(env, record);
         }
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        for &(reg, value) in regs {
+            cpu.set_reg(reg, value);
+        }
         cpu.set_reg(Reg::Esp, esp);
         cpu.eip = target;
         cpu.flags = sake_cpu::Flags::from_bits(cpu.flags.bits() & !sake_cpu::Flags::DF);
@@ -448,7 +463,7 @@ impl Windows {
         let esp = cpu.reg(Reg::Esp);
         let mut found = None;
         for at in [esp.wrapping_add(16), esp.wrapping_add(4), esp] {
-            let read = abi::read_value::<[u8; 60]>(self.core.process, env, Va::new(at)).or_fault()?;
+            let read = abi::read_value::<[u8; 88]>(self.core.process, env, Va::new(at)).or_fault()?;
             if let Ok(bytes) = read
                 && let Some(block) = Block::from_bytes(&bytes, at)
             {

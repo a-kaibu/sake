@@ -53,6 +53,16 @@
   high は見ない (範囲キーは low だけが効く)。比較は形式の生のビットで、広げる前。
   線形フィルタのタップでは未測定。SetColorKey は範囲のキーも受理する (実機は DD_OK)
 
+- **DirectDrawCreateClipper** (guest/ddclipfree.golden、808、2026-12-21、体験版 2199): 集約は出力先に触れず CLASS_E_NOAGGREGATION
+  (旗が不正でも先)。出力先 NULL は E_INVALIDARG、0 でない旗は出力先を 0 にして E_INVALIDARG。DirectDraw に属さず、
+  全ての DirectDraw を手放した後も使える
+- **一次面への Blt とウィンドウのクリッパ** (ddclipfree の inside・frame・beyond・whole・off): 枠のあるウィンドウは
+  クライアント領域だけに切り抜く。行き先が画面からはみ出してもよく、伸縮の比は切り抜く前の長方形で決まる。
+  空か逆さの長方形は DDERR_INVALIDRECT で画面は変わらない。CI の Windows はウィンドウを見せる間に
+  動きを付けて画素を混ぜるので、プローブは見せてから待つ
+- **オブジェクトを返す Get 系は参照を一つ増やす** (ddsurfq の ddiface-lent、d3d7misc の gd3d-lent、ddclipfree の found.release)。
+  sake では `lend` だけがこれを書く (lint `lent-objects`)
+
 ## Direct3D 7 — ComputeSphereVisibility (2025-12-10 測定、d3d7csv.golden)
 
 - 球ごとに 1 DWORD。面は左・右・上・下・前・奥の順で idx 0-5: 交わりは 1<<idx、完全に外はさらに 0x1000<<idx
@@ -61,6 +71,14 @@
 - 特異な行列 (零行列) でもエラーにならず全て内側 (0) — NaN の比較が全て偽になる振る舞いと一致
 - 交わりの判定は二乗の比較 (d² < r²) と読める — 負の半径 -1 で前・奥が交わり扱いになる実機の癖を再現
 - 数 0・フラグ非零も DD_OK。中心は 12 バイト、半径は 4 バイトの配列
+
+## Direct3D 7 — HAL の装置 (guest/d3d7hal.golden、808、2026-12-21、体験版 9ecf)
+
+- HAL・T&L HAL の CreateDevice は、描画先がビデオメモリ (LOCALVIDMEM・NONLOCALVIDMEM のどちらも) なら DD_OK、システムメモリなら DDERR_NO3D。
+  DDSCAPS_3DDEVICE の無い面の DDERR_INVALIDSURFACETYPE と DDERR_NO3D は、出力先に NULL を書く。
+- HAL の装置の GetCaps は列挙 (EnumDevices) の HAL の値に D3DDEVCAPS_HWTRANSFORMANDLIGHT (0x10000) を足したもので、残りの 232 バイトは同じ。
+- 値は画面の装置に依るので、CI の Windows Server 2025 (WARP) との差は scripts/ci/windows-2025/d3d7hal.diff に置く。
+- T&L HAL の GetCaps と、HAL・T&L HAL の装置での描画は測っていない (DdrawCase::HardwareDevice で止める)。
 
 ## Direct3D 7 — ProcessVerticesStrided (2025-12-10 測定、d3d7pvs.golden)
 
@@ -115,8 +133,8 @@
 - **実装済み**: EnumDevices (`086c478`)、CreateDevice+レンダーステート (`b3e54fa`)、
   BeginScene・EndScene・GetRenderTarget・Clear (`3d771d7`)。全て三者一致
   (d3d7enum・d3d7dev・d3d7draw)
-- **装置作成の要点**: RGB Emulation のみ成功、HAL・T&L は測定マシンで DDERR_NO3D。
-  面には DDSCAPS_3DDEVICE が要る (無ければ DDERR_INVALIDSURFACETYPE)。装置を解放しても
+- **装置作成の要点**: 面には DDSCAPS_3DDEVICE が要る (無ければ DDERR_INVALIDSURFACETYPE)。RGB Emulation はどのメモリの面でも、
+  HAL・T&L HAL はビデオメモリの面でだけ作れ、システムメモリの面では DDERR_NO3D (下の「HAL の装置」)。装置を解放しても
   IDirect3D7 の参照は減らない (実機のリーク的挙動)
 - **Clear の色変換**: 565 では桁の上のビットを取る**切り捨て** (四捨五入ではない —
   d3d7blend で決定的に判明。赤 240 は 29 ではなく 30)。32 ビットは桁そのまま
@@ -170,6 +188,13 @@
   大きさ欄の合わない構造は全て E_INVALIDARG。装置側と HEL 側で能力の値が違う (参照機の表を query.rs に写した)
 - GetDisplayMode は参照機の表示 2560×1440・32bpp。dwFlags=0x4100e。形式は DDPIXELFORMAT が構造の **0x48** 始まり
   (size@0x48・flags 0x40@0x4c・bpp 32@0x54) — 0x4c 始まりと勘違いすると pf flags がずれる
+- EnumDisplayModes と GetDisplayMode の記述 (2026-12-21 808 測定、ddrate.golden): 版 1・2 は DDSURFACEDESC (0x6c)、版 4・7 は
+  DDSURFACEDESC2 (0x7c) で、並びは同じ。行のバイト数 (幅×4)・リフレッシュレート・色のマスク (0xff0000・0xff00・0xff) も入る。
+  EnumDisplayModes の旗 1 はモードごとに 60・100・75 Hz の順に三度渡し、旗 2 は答えを変えず、旗 0・2 のレートの欄は 0。
+  **新しい場所に置いた実行ファイルの最初の一度だけ** Windows は 8・16 ビットのモードも足して三倍 (75 個) を渡す — golden は二度目からの答え
+- EnumDisplayModes の呼び返しに入ったときのスタックポインタは、EnumDisplayModes に入ったときより版 1・2 で 0x280、版 4・7 で
+  0x1c0 だけ低い (2026-12-22 808 で 3 回とも、CI の Windows も同じ、ddresidue.golden)。旗とモードによらない。その下の語は、同じ exe でも最初の一度と
+  二度目からで違う (書かれないまま残る語がある) ので golden に入れていない
 - EnumSurfaces は探索の旗 (ALL/MATCH/NOMATCH) だけでは E_INVALIDARG — CANBECREATED か DOESEXIST の組み合わせが要る。
   呼び返し NULL も E_INVALIDARG。面は**作ったのと逆の順**で列挙する
 - EnumSurfaces (2026-12-21 808 測定、ddenumref.golden) は呼び返しの前に面を **AddRef して渡す** (呼び返しの中で
@@ -177,6 +202,16 @@
   0 まで手放すと、その面は飛ばして**列挙を続ける (内部の失敗にしない)。sake は並べた面を番地と作った順の番号
   (`ddraw::query::Listed`) で持ち、渡す直前に照らし直す
 - GetFourCCCodes は DD_OK を返すだけで個数を変えない
+
+## DirectDraw 7 — 面のメモリの場所と GetCaps (guest/ddvidmem.golden・ddtexmem.golden、808、2026-12-21、体験版 9ecf)
+
+- 場所を名指さない面と VIDEOMEMORY、VIDEOMEMORY | LOCALVIDMEM は 0x10004000、VIDEOMEMORY | NONLOCALVIDMEM は 0x20004000、SYSTEMMEMORY は 0x800。
+  OFFSCREENPLAIN・TEXTURE・種類の旗の無い面で同じ。
+- VIDEOMEMORY の無い LOCALVIDMEM か NONLOCALVIDMEM、VIDEOMEMORY と両方、SYSTEMMEMORY | VIDEOMEMORY、OFFSCREENPLAIN | TEXTURE は
+  DDERR_INVALIDCAPS で、出力先に NULL を書く。
+- 40×24 のように 2 のべき乗でないテクスチャも、どの場所でも作れる。
+- GetCaps の値は GetSurfaceDesc の dwCaps と同じ。IDirectDrawSurface7 は DDSCAPS2 の 16 バイト (後ろの三語は 0) を、IDirectDraw2 の作った面は
+  DDSCAPS の 4 バイトだけを書く。
 
 ## DirectDraw の COM の同一性 (2025-12 測定 — ddver プローブで計測。実装は全 QI に同じオブジェクトを返す)
 

@@ -1,0 +1,10 @@
+cmpxchg: start
+same returned=0x00000005 now=0x00000009 error=0x000004d2
+other returned=0x00000005 now=0x00000005 error=0x000004d2
+same.value returned=0x00000005 now=0x00000005 error=0x000004d2
+zero returned=0x00000000 now=0x00000001 error=0x000004d2
+negative returned=0xffffffff now=0x7fffffff error=0x000004d2
+sign returned=0x80000000 now=0x80000000 error=0x000004d2
+odd.same returned=0x12345678 now=0xfffffffd error=0x000004d2
+odd.other returned=0x12345678 now=0x12345678 error=0x000004d2
+cmpxchg: end

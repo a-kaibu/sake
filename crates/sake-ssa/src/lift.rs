@@ -17,11 +17,13 @@ use crate::ir::{Bin, Block, Effect, Input, Lazy, LazyKind, LazyOp, Node, State, 
 use crate::support::{Support, support};
 
 mod control;
+mod mmx;
 mod sse;
 mod x87;
 
-pub use sse::lifted as sse_lifted;
-pub use x87::lifted as x87_lifted;
+pub use self::mmx::lifted as mmx_lifted;
+pub use self::sse::lifted as sse_lifted;
+pub use self::x87::lifted as x87_lifted;
 
 /// 分岐・呼び出し・復帰か (持ち上げたら、ブロックはこの命令で終わる)。
 ///
@@ -86,6 +88,7 @@ fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limi
     let gs = b.push(Node::Input(Input::GsBase));
     let mut lifter = Lifter { b, now: Regs { regs, flags }, fs, gs, steps: Vec::new(), lazy: None };
     let mut eip = start;
+    let (mut x87, mut mmx) = (false, false);
     let stop = loop {
         if limit.reached(lifter.steps.len()) {
             break Stop::Limit;
@@ -95,6 +98,12 @@ fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limi
         }
         let Some(inst) = fetch(eip) else { break Stop::Undecodable };
         let next = eip.wrapping_add(u32::from(inst.len));
+        // x87 と MMX は同じレジスタを違う形で持つので、逆の方の命令からは次のブロックにする。
+        x87 |= matches!(inst.op, Op::X87(_));
+        mmx |= matches!(inst.op, Op::Mmx(_));
+        if x87 && mmx {
+            break Stop::Shared;
+        }
         if !lifter.instruction(inst.op, inst.atomicity, inst.len, next) {
             break Stop::Unlifted;
         }
@@ -584,6 +593,7 @@ impl Exec<'_> {
             Op::Unary { op, width, dst } => self.unary(op, width, dst),
             Op::Sse(op) => return self.sse(op),
             Op::X87(op) => return self.x87(op, self.at, self.len),
+            Op::Mmx(op) => return self.mmx(op, self.at, self.len),
             Op::Shift { op, width, dst, count } => {
                 let Some(op) = shift3(op) else { return false };
                 self.shift(op, width, dst, count);
@@ -635,12 +645,11 @@ impl Exec<'_> {
             | Op::Bit { .. }
             | Op::Pushad
             | Op::Popad
-            | Op::Pushfd
-            | Op::Popfd
+            | Op::Pushf { .. }
+            | Op::Popf { .. }
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
-            | Op::Mmx(_)
             | Op::Cpuid
             | Op::Rdtsc
             | Op::Call { .. }

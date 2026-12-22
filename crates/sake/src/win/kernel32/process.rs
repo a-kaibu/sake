@@ -53,7 +53,7 @@ pub(in crate::win) struct Process {
     /// 実行ファイルのパス。
     exe_path: String,
     /// 実行ファイルのパスの、既定の ANSI コードページのバイト (GetModuleFileNameA が書くもの)。
-    exe_ansi: Vec<u8>,
+    pub(in crate::win::kernel32) exe_ansi: Vec<u8>,
     /// ゲストのメモリに置いたコマンド行 (0 で終わる)。
     command_line: u32,
     /// 同じコマンド行の UTF-16 (0 の語で終わる。GetCommandLineW が返す、A 版とは別の場所)。
@@ -66,22 +66,55 @@ pub(in crate::win) struct Process {
     title_wide: u32,
 }
 
+impl Process {
+    /// 実行ファイルのファイルの名前 (パスの最後の部分)。
+    ///
+    /// # 契約
+    /// - 後: 実行ファイルのパスの最後の部分
+    fn exe_file_name(&self) -> &str {
+        self.exe_path.rsplit('\\').next().unwrap_or(&self.exe_path)
+    }
+}
+
+/// 終わっていないプロセスの一つ。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Member<'a> {
+    /// プロセス ID。
+    pub(super) pid: u32,
+    /// 起こしたプロセスのプロセス ID。
+    pub(super) parent: u32,
+    /// スレッドの数。
+    pub(super) threads: usize,
+    /// 実行ファイルのファイルの名前。
+    pub(super) name: &'a str,
+}
+
+impl<'a> Member<'a> {
+    /// 核 `core` と kernel32 の状態 `kernel32` のプロセス。
+    ///
+    /// # 契約
+    /// - 後: `core` の番号・親・スレッドの数と、`kernel32` の覚える実行ファイルの名前 @test(sake::guests childsnap::the_default_host_matches_windows)
+    fn of(core: &crate::win::Core, kernel32: &'a Kernel32) -> Member<'a> {
+        Member { pid: core.pid, parent: core.parent_pid, threads: core.threads.len(), name: kernel32.process_text.exe_file_name() }
+    }
+}
+
 impl Windows {
     /// 実行ファイルのパスとコマンド行を置く。
     ///
     /// # 契約
     /// - 拒む: 長さや位置があふれる、システムの区画を書けない、またはコマンド行か実行ファイルの名前に既定の ANSI コードページの表に無い文字があれば `End`。区画を確保できなければ `Ok(Err(資源))` で何も覚えない
-    /// - 後: コマンド行、デスクトップの名前、実行ファイルのパス (`C:\名前`) を既定の ANSI コードページのバイトにし、0 で終えて一つの区画に置き、続けてデスクトップの名前・題・コマンド行の UTF-16 を置き、その番地を覚える @test(sake::guests exename::the_default_host_matches_windows)
+    /// - 後: コマンド行 `command`、デスクトップの名前、実行ファイルのパス `exe_path` を既定の ANSI コードページのバイトにし、0 で終えて一つの区画に置き、続けてデスクトップの名前・題・コマンド行の UTF-16 を置き、その番地を覚える @test(sake::guests exename::the_default_host_matches_windows) @test(sake::guests childproc::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 区画を確保して書いた後で、位置を求められずに止まる
-    pub(in crate::win) fn place_process_text(&mut self, env: &mut Env<'_>, program: crate::run::Program<'_>) -> Result<Result<(), Resource>, End> {
-        let exe_path = format!("C:\\{}", program.name.get());
-        let to_ansi = |text: &str| {
-            let units: Vec<u16> = text.encode_utf16().collect();
-            ansi(&units, self.core.code_page).ok_or(unsupported("GetCommandLineA", Kernel32Case::ExeNameNotInAnsiTable))
-        };
-        let exe_ansi = to_ansi(&exe_path)?;
-        let mut text = to_ansi(&program.command_line())?;
+    ///
+    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, String, &[u16]) -> Result<Result<(), Resource>, End>)]
+    pub(in crate::win) fn place_process_text(&mut self, env: &mut Env<'_>, exe_path: String, command: &[u16]) -> Result<Result<(), Resource>, End> {
+        let to_ansi = |units: &[u16]| ansi(units, self.core.code_page).ok_or(unsupported("GetCommandLineA", Kernel32Case::ExeNameNotInAnsiTable));
+        let exe_units: Vec<u16> = exe_path.encode_utf16().collect();
+        let exe_ansi = to_ansi(&exe_units)?;
+        let mut text = to_ansi(command)?;
         text.push(0);
         let desktop_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
         text.extend_from_slice(DESKTOP);
@@ -97,8 +130,7 @@ impl Windows {
         let title_wide: Vec<u16> = exe_path.encode_utf16().collect();
         let desktop_wide_at = append_wide(&mut text, &desktop_wide)?;
         let title_wide_at = append_wide(&mut text, &title_wide)?;
-        let command_wide: Vec<u16> = program.command_line().encode_utf16().collect();
-        let command_wide_at = append_wide(&mut text, &command_wide)?;
+        let command_wide_at = append_wide(&mut text, command)?;
         let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
             Ok(block) => block,
@@ -110,12 +142,35 @@ impl Windows {
         Ok(Ok(()))
     }
 
+    /// 実行ファイルの、ゲストから見えるパス。
+    ///
+    /// # 契約
+    /// - 後: `C:\` から始まるパス
+    pub(in crate::win) fn exe_path(&self) -> &str {
+        &self.kernel32.process_text.exe_path
+    }
+
     /// 実行ファイルのファイルの名前 (パスの最後の部分)。
     ///
     /// # 契約
     /// - 後: 実行ファイルのパスの最後の部分
     pub(in crate::win) fn exe_file_name(&self) -> &str {
-        self.kernel32.process_text.exe_path.rsplit('\\').next().unwrap_or(&self.kernel32.process_text.exe_path)
+        self.kernel32.process_text.exe_file_name()
+    }
+
+    /// 終わっていないプロセスの、プロセス ID の順の一覧。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスと、終わっていない休んでいるプロセスを一つずつ、プロセス ID の順に @test(sake::guests childsnap::the_default_host_matches_windows)
+    pub(super) fn running_processes(&self) -> Vec<Member<'_>> {
+        let mut members = vec![Member::of(&self.core, &self.kernel32)];
+        for parked in self.procs.parked.values() {
+            if parked.core.exit.is_none() {
+                members.push(Member::of(&parked.core, &parked.kernel32));
+            }
+        }
+        members.sort_unstable_by_key(|member| member.pid);
+        members
     }
 
     /// 基底が `module` のモジュール (0 は実行ファイル) のパス。

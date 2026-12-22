@@ -1,0 +1,22 @@
+--- guest/otherwin.golden
++++ windows-2025/otherwin
+@@ -26,3 +26 @@
+-foreground=0x00000001 error=0x000004d2
+-  msg 0x00000046 sent=0x00000000 flags=0x00000003
+-  end 0x00000046 result=0x00000000
++foreground=0x00000000 error=0x000004d2
+@@ -31 +29 @@
+-  msg 0x00000086 sent=0x00000000 wparam=0x00000001
++  msg 0x00000086 sent=0x00000000 wparam=0x00000000
+@@ -37 +35 @@
+-foreground.after=0x00000001
++foreground.after=0x00000000
+@@ -55,8 +52,0 @@
+-  msg 0x00000086 sent=0x00000000 wparam=0x00000000
+-  end 0x00000086 result=0x00000001
+-  msg 0x00000006 sent=0x00000000 wparam=0x00000000
+-  end 0x00000006 result=0x00000000
+-  msg 0x0000001c sent=0x00000000 wparam=0x00000000
+-  end 0x0000001c result=0x00000000
+-  msg 0x00000008 sent=0x00000000
+-  end 0x00000008 result=0x00000000

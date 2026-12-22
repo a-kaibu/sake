@@ -86,6 +86,14 @@ impl WinError {
     pub const FILE_EXISTS: WinError = WinError(80);
     /// ERROR_INVALID_PARAMETER
     pub const INVALID_PARAMETER: WinError = WinError(87);
+    /// ERROR_INVALID_SID
+    pub const INVALID_SID: WinError = WinError(1337);
+    /// ERROR_OLD_WIN_VERSION
+    pub const OLD_WIN_VERSION: WinError = WinError(1150);
+    /// ERROR_BAD_ARGUMENTS
+    pub const BAD_ARGUMENTS: WinError = WinError(160);
+    /// ERROR_CAN_NOT_COMPLETE (GetOutlineTextMetricsA の文字列が入らない)
+    pub const CAN_NOT_COMPLETE: WinError = WinError(1003);
     /// ERROR_GEN_FAILURE
     pub const GEN_FAILURE: WinError = WinError(31);
     /// ERROR_INSUFFICIENT_BUFFER
@@ -96,6 +104,10 @@ impl WinError {
     pub const INVALID_NAME: WinError = WinError(123);
     /// ERROR_MOD_NOT_FOUND
     pub const MOD_NOT_FOUND: WinError = WinError(126);
+    /// ERROR_BAD_EXE_FORMAT
+    pub const BAD_EXE_FORMAT: WinError = WinError(193);
+    /// ERROR_DLL_INIT_FAILED
+    pub const DLL_INIT_FAILED: WinError = WinError(1114);
     /// ERROR_NEGATIVE_SEEK
     pub const NEGATIVE_SEEK: WinError = WinError(131);
     /// ERROR_DIR_NOT_EMPTY
@@ -150,6 +162,8 @@ impl WinError {
     }
     /// ERROR_NOT_A_REPARSE_POINT
     pub const NOT_A_REPARSE_POINT: WinError = WinError(4390);
+    /// ERROR_FILE_INVALID (空のファイルの LoadCursorFromFileA、guest/curfile.golden の empty)
+    pub const FILE_INVALID: WinError = WinError(1006);
     /// ERROR_INVALID_FLAGS
     pub const INVALID_FLAGS: WinError = WinError(1004);
     /// ERROR_DC_NOT_FOUND (消した表示の装置の DC の ReleaseDC、guest/createdc.golden の lower.release_after_delete)
@@ -200,6 +214,8 @@ impl WinError {
     pub const RESOURCE_TYPE_NOT_FOUND: WinError = WinError(1813);
     /// ERROR_RESOURCE_NAME_NOT_FOUND (その名前の資源が無い)。
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
+    /// ERROR_RESOURCE_ENUM_USER_STOP (資源の列挙を呼び戻しが止めた。ExtractIconA が番号のアイコンで列挙を止める)。
+    pub const RESOURCE_ENUM_USER_STOP: WinError = WinError(15106);
     /// WSANOTINITIALISED (WSAStartup の前か、全て WSACleanup した後の WSACleanup。guest/wsastart.golden)
     pub const WSA_NOT_INITIALISED: WinError = WinError(10093);
 }

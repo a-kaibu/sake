@@ -21,8 +21,8 @@ mod outcome;
 /// 長く続くブロック (smt の試験の種 95) で 37 秒かかった (qfbv は 0.1 秒)。
 const CHECK: &str = "(check-sat-using qfbv)\n";
 
-pub use integer::{Linear, linear_equivalence};
-pub use outcome::outcome;
+pub use self::integer::{Linear, linear_equivalence};
+pub use self::outcome::outcome;
 
 /// 問いにできない (形の違う) 二つのブロック。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -222,9 +222,9 @@ pub fn equivalence(a: &Block, b: &Block) -> Result<String, Shape> {
         (Effect::Trap { trap: a, .. }, Effect::Trap { trap: b, .. }) => a == b,
         (Effect::XmmLoad { xmm: a, lane: i }, Effect::XmmLoad { xmm: b, lane: j }) | (Effect::XmmStore { xmm: a, lane: i, .. }, Effect::XmmStore { xmm: b, lane: j, .. }) => (a, i) == (b, j),
         (Effect::Float(a), Effect::Float(b)) => outcome::float_code(a) == outcome::float_code(b),
-        (Effect::X87Wait, Effect::X87Wait) => true,
+        (Effect::X87Wait, Effect::X87Wait) | (Effect::Mxcsr, Effect::Mxcsr) => true,
         (Effect::X87(a), Effect::X87(b)) => (a.op, a.at, a.len) == (b.op, b.at, b.len),
-        (Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_), _) => false,
+        (Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_), _) => false,
     };
     if a.effects.len() != b.effects.len() || !a.effects.iter().zip(&b.effects).all(|(x, y)| same_kind(x, y)) {
         return Err(Shape::Effects);

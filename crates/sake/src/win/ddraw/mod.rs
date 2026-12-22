@@ -7,6 +7,8 @@
 
 pub mod cases;
 pub mod api;
+pub(crate) mod faces;
+mod memory;
 mod needs;
 pub mod d3d;
 pub mod blit;
@@ -23,7 +25,7 @@ pub mod vtables;
 
 use std::collections::BTreeMap;
 
-use blit::{Format, Plane, Rect};
+use self::blit::{Format, Plane, Rect};
 
 use super::user32::Hwnd;
 
@@ -76,9 +78,22 @@ pub(crate) enum Kind {
 #[derive(Debug)]
 pub(crate) struct StateBlock(pub(crate) u32, pub(crate) Vec<(u32, u32)>);
 
+/// 装置の描く仕組み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Rasterizer {
+    /// RGB Emulation (ソフトウェア)。
+    Rgb,
+    /// Direct3D HAL。
+    Hal,
+    /// Direct3D T&L HAL。
+    Tnl,
+}
+
 /// IDirect3DDevice7 の状態。
 #[derive(Debug)]
 pub(crate) struct Device7 {
+    /// 描く仕組み (装置を作った GUID)。
+    pub(crate) rasterizer: Rasterizer,
     /// DirectDraw 本体 (子に数える)。
     pub(crate) device: u32,
     /// この装置を作った IDirect3D7 のオブジェクト (GetDirect3D が返す)。
@@ -205,8 +220,10 @@ pub(crate) enum Role {
         pixels: u32,
         /// 確保した長さ。
         reserved: u32,
-        /// ビデオメモリの面か (DDSCAPS_SYSTEMMEMORY を指定しなかった)。
-        video: bool,
+        /// 画素のメモリの場所。
+        memory: memory::Memory,
+        /// 面の種類。
+        shape: memory::Shape,
     },
 }
 
@@ -256,14 +273,14 @@ pub(crate) struct Surface {
     pub(crate) dc: Option<u32>,
     /// DDSCAPS_3DDEVICE を指定して作った面か。
     pub(crate) d3d: bool,
-    /// DDSCAPS_TEXTURE を指定して作った面か。
-    pub(crate) texture: bool,
     /// 深度の面として作られたか (DDSCAPS_ZBUFFER)。
     pub(crate) zbuffer: bool,
     /// 貼り付けられた深度の面 (AddAttachedSurface)。
     pub(crate) zbuf: Option<u32>,
     /// 画素の確保を持つか。DuplicateSurface の写しは元の面に借りるので外さない。
     pub(crate) owns_backing: bool,
+    /// ゲストに渡した面のインターフェイスの版。
+    pub(crate) faces: faces::Faces,
 }
 
 impl Surface {
@@ -278,7 +295,7 @@ impl Surface {
     pub(crate) const fn backing(&self) -> Option<(u32, u32)> {
         match self.role {
             Role::Primary => None,
-            Role::PrimaryChain { pixels, reserved } | Role::Offscreen { pixels, reserved, video: _ } => Some((pixels, reserved)),
+            Role::PrimaryChain { pixels, reserved } | Role::Offscreen { pixels, reserved, .. } => Some((pixels, reserved)),
         }
     }
 
@@ -297,7 +314,7 @@ impl Surface {
             self.role = match self.role {
                 Role::Primary => Role::Primary,
                 Role::PrimaryChain { .. } => Role::PrimaryChain { pixels, reserved },
-                Role::Offscreen { video, .. } => Role::Offscreen { pixels, reserved, video },
+                Role::Offscreen { memory, shape, .. } => Role::Offscreen { pixels, reserved, memory, shape },
             };
         }
         old
@@ -305,6 +322,17 @@ impl Surface {
 }
 
 impl Surface {
+    /// DDSCAPS_TEXTURE を指定して作った面か。
+    ///
+    /// # 契約
+    /// - 後: テクスチャの面なら真 @test(sake::guests d3d7hal::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 列挙子を見るだけ
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub(crate) const fn is_texture(&self) -> bool {
+        matches!(self.role, Role::Offscreen { shape: memory::Shape::Texture, .. })
+    }
+
     /// DDSCAPS の値 (実機: 主面 0x1000C200、システムメモリ 0x840、ビデオメモリ 0x10004040。
     /// 連鎖の面は COMPLEX・FLIP と、先頭は FRONTBUFFER、裏は BACKBUFFER を持つ)。
     ///
@@ -316,8 +344,7 @@ impl Surface {
     pub(crate) const fn caps(&self) -> u32 {
         let base = match self.role {
             Role::Primary | Role::PrimaryChain { .. } => DDSCAPS_LOCALVIDMEM | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY | DDSCAPS_PRIMARYSURFACE,
-            Role::Offscreen { video: false, .. } => DDSCAPS_SYSTEMMEMORY | DDSCAPS_OFFSCREENPLAIN,
-            Role::Offscreen { video: true, .. } => DDSCAPS_LOCALVIDMEM | DDSCAPS_VIDEOMEMORY | DDSCAPS_OFFSCREENPLAIN,
+            Role::Offscreen { memory, shape, .. } => memory.caps() | shape.caps(),
         };
         let chained = match self.chain {
             Chain::None => base,
@@ -366,8 +393,8 @@ impl Palette {
 /// クリッパの状態。
 #[derive(Debug)]
 pub(crate) struct Clipper {
-    /// 作った DirectDraw。
-    pub(crate) device: u32,
+    /// 作った DirectDraw。DirectDrawCreateClipper で作ったものはどの本体の子でもない (`None`)。
+    pub(crate) device: Option<u32>,
     /// SetHWnd のウィンドウ。
     pub(crate) hwnd: Option<Hwnd>,
     /// SetClipList の矩形 (決めていなければ `None`)。
@@ -395,6 +422,7 @@ pub(crate) const DDSCAPS_3DDEVICE: u32 = 0x2000;
 pub(crate) const DDSCAPS_VIDEOMEMORY: u32 = 0x4000;
 pub(crate) const DDSCAPS_VISIBLE: u32 = 0x8000;
 pub(crate) const DDSCAPS_LOCALVIDMEM: u32 = 0x1000_0000;
+pub(crate) const DDSCAPS_NONLOCALVIDMEM: u32 = 0x2000_0000;
 
 impl crate::win::ctx::DllState for Ddraw {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {

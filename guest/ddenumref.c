@@ -96,7 +96,7 @@ static void report(const char *name, HRESULT hr) {
     }
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -127,7 +127,7 @@ int WINAPI entry(void) {
     if (seen[0] < 2) {
         line("added", 0);
         ExitProcess(42);
-        return 42;
+        ExitProcess(42);
     }
     line("added", 1);
     /* 足された分があれば手放して、作ったときの数へ戻す。 */
@@ -144,5 +144,5 @@ int WINAPI entry(void) {
     calls = 0;
     report("drop", dd7->vtbl->enum_surfaces(dd7, 0x11, NULL, NULL, drop_other_cb));
     ExitProcess(42);
-    return 42;
+    ExitProcess(42);
 }

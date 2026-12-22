@@ -309,7 +309,7 @@ fn register_text(api: &'static str, ctx: &mut Ctx<'_, '_, User>, text: Vec<u8>) 
     if let Some(registered) = ctx.dll().messages.get(&key) {
         return Ok(Reply::Return(u32::from(registered.atom)));
     }
-    if ctx.dll().classes.values().any(|class| class.key == key) {
+    if ctx.dll().local.classes.values().any(|class| class.key == key) {
         return Err(unsupported(api, User32Case::ClassNameSameAsWindow));
     }
     let atom = ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;

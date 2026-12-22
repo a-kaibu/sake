@@ -11,11 +11,12 @@
 //! 進める。
 
 pub mod cases;
+mod accesskeys;
+mod across;
 pub mod api;
 mod class;
 mod defproc;
 mod needs;
-mod filter;
 pub mod frame;
 pub mod input;
 mod layout;
@@ -27,7 +28,9 @@ pub(crate) mod place;
 pub(crate) mod display;
 pub(super) mod desktop;
 pub(crate) mod cursor;
+pub(crate) mod curfile;
 pub(crate) mod icons;
+pub(crate) mod ime;
 pub(crate) mod rescursor;
 pub(super) mod bitmap;
 pub(crate) mod accel;
@@ -42,6 +45,15 @@ pub(crate) mod syscolor;
 mod printf;
 pub mod retrieve;
 pub mod seq;
+mod queue;
+mod changes;
+pub(crate) mod msgwait;
+pub(crate) mod filter;
+pub(crate) mod ghosting;
+mod shown;
+pub(crate) mod shutdown;
+pub use self::queue::{Queue, Queues};
+pub(crate) mod sent;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -53,20 +65,27 @@ pub(in crate::win) mod caption;
 pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
+mod create;
 mod destroy;
 pub(in crate::win) mod clipboard;
+pub(in crate::win) mod screen;
+pub mod child;
+mod form;
+mod canvas;
+mod shared;
+mod usage;
+mod message;
 mod postable;
 mod richedit;
-pub use class::class_key;
-pub use filter::{Filter, Target};
+mod timers;
+pub use self::timers::Timer;
+mod uncover;
+pub use self::class::{ClassEncoding, class_key};
+pub use self::message::{Filter, Message, Target, TickCount};
 
-use std::cmp::Reverse;
-use std::collections::{BTreeMap, VecDeque};
-use std::num::NonZeroU64;
+use std::collections::BTreeMap;
 
-use kome::{Instant, ObjectId, ThreadId};
-
-use crate::win::winmm::timer::interrupt_at_or_after;
+use kome::{Instant, ThreadId};
 
 /// WM_QUIT。
 pub const WM_QUIT: u32 = 0x0012;
@@ -87,120 +106,8 @@ const FIRST_THREAD_TIMER: u32 = 0x7FFF;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Hwnd(pub u32);
 
-/// MSG の time と TIMERPROC の dwTime (GetTickCount の時計のミリ秒の下位 32 ビット)。
-///
-/// 時計の割り込みの格子で 15 か 16 ずつ進む。Windows のメッセージの時刻は GetTickCount の値で、取り出した直後の
-/// GetTickCount より先にならない (guest/msgtime.golden)。timeGetTime の 1 ミリ秒の時計とは型で分ける。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TickCount(u32);
-
-impl TickCount {
-    /// 時刻 `now` の GetTickCount の値。
-    ///
-    /// # 契約
-    /// - 後: 時刻 `now` の GetTickCount の値 (32 ビットで回る) @test(sake::guests msgtime::the_default_host_matches_windows) @test(tick_counts_never_run_ahead_and_step_with_the_clock)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (時計の格子へ切り捨てるだけ)
-    #[must_use]
-    #[flux_rs::spec(fn(Instant) -> TickCount)]
-    pub const fn at(now: Instant) -> TickCount {
-        let [b0, b1, b2, b3, ..] = crate::win::winmm::timer::tick_count_millis(now).to_le_bytes();
-        TickCount(u32::from_le_bytes([b0, b1, b2, b3]))
-    }
-
-    /// ゲストが渡した MSG の time の語 (DispatchMessage などに渡された構造の値)。
-    ///
-    /// # 契約
-    /// - 後: 語 `word` をそのまま持つ時刻 @test(messages_round_trip_their_bytes)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストが書く)
-    #[must_use]
-    #[flux_rs::spec(fn(u32) -> TickCount)]
-    pub const fn from_guest(word: u32) -> TickCount {
-        TickCount(word)
-    }
-
-    /// ミリ秒の語。
-    ///
-    /// # 契約
-    /// - 後: 持つミリ秒の語 @test(messages_round_trip_their_bytes)
-    ///
-    /// 篩型で絞らない: 語はどの値でも
-    #[must_use]
-    #[flux_rs::spec(fn(TickCount) -> u32)]
-    pub const fn get(self) -> u32 {
-        self.0
-    }
-}
-
-
 /// 画面の座標の点。
 pub type Point = crate::win::geom::Point<i32>;
-
-/// 一つのメッセージ (MSG の全て)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Message {
-    /// 宛先のウィンドウ。0 ならスレッドへのメッセージ。
-    pub hwnd: u32,
-    /// 番号。
-    pub message: u32,
-    /// 引数。
-    pub wparam: u32,
-    /// 引数。
-    pub lparam: u32,
-    /// 投函した時刻 (GetTickCount の値)。
-    pub time: TickCount,
-    /// 投函したときのカーソルの位置 (画面の座標)。
-    pub pt: Point,
-}
-
-impl Message {
-    /// ゲストの MSG の大きさ (7 語)。
-    pub const LEN: usize = 28;
-
-    /// ゲストの MSG の形 (hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語)。
-    ///
-    /// # 契約
-    /// - 後: hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語を小さい端で並べた 28 バイト @test(messages_round_trip_their_bytes)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(Self) -> [u8; _])]
-    pub fn to_bytes(self) -> [u8; Message::LEN] {
-        let mut out = [0u8; Message::LEN];
-        let words = [self.hwnd, self.message, self.wparam, self.lparam, self.time.get(), self.pt.x.cast_unsigned(), self.pt.y.cast_unsigned()];
-        for (slot, value) in out.as_chunks_mut::<4>().0.iter_mut().zip(words) {
-            slot.copy_from_slice(&value.to_le_bytes());
-        }
-        out
-    }
-
-    /// ゲストの MSG を読む ([`Message::to_bytes`] の逆)。
-    ///
-    /// # 契約
-    /// - 後: [`Message::to_bytes`] の逆 @test(messages_round_trip_their_bytes)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&[u8; _]) -> Message)]
-    pub fn from_bytes(bytes: &[u8; Message::LEN]) -> Message {
-        let mut words = [0u32; 7];
-        for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
-            *word = u32::from_le_bytes(*chunk);
-        }
-        let [hwnd, message, wparam, lparam, time, x, y] = words;
-        Message { hwnd, message, wparam, lparam, time: TickCount::from_guest(time), pt: Point { x: x.cast_signed(), y: y.cast_signed() } }
-    }
-}
-
-/// クラスを登録した手続きの文字種。呼び出す側の API の文字種とは限らない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClassEncoding {
-    /// WNDCLASSA。
-    Ansi,
-    /// WNDCLASSEXW。
-    Wide,
-}
 
 /// ウィンドウクラス。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -234,11 +141,12 @@ pub struct Class {
     /// クラスのメニューの資源の名前 (lpszMenuName。番号か大文字にした名前)。メニューを渡さずに作るウィンドウは、
     /// クラスのモジュールのこの資源のメニューを持つ (guest/classmenu.golden)。
     pub menu_name: Option<rescursor::MenuName>,
-    /// このクラスの生きているウィンドウの数。
-    pub windows: u32,
+    /// このクラスのウィンドウの数と、一度でも作ったか。
+    pub windows: usage::Usage,
 }
 
-pub use family::{Family, Role};
+pub use self::family::{Family, Role};
+pub use self::input::pointer::Travel;
 
 /// ウィンドウの寿命の段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -249,6 +157,8 @@ pub enum Life {
     Alive,
     /// DestroyWindow の途中。
     Destroying,
+    /// 持ち主の DestroyWindow が続けて壊している途中 (壊し終えたら持ち主の破棄に戻る)。
+    DestroyingWithOwner,
 }
 
 
@@ -290,17 +200,28 @@ pub struct Window {
     pub erase: bool,
     /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
     pub unerased: bool,
-    /// クライアントの面の画素 (32 ビット、上から下への行)。最初に描くまでは空。
-    pub surface: Vec<u8>,
+    /// 面。書くのは [`User::draw`] だけ。
+    pub canvas: canvas::Canvas,
     /// 前にホストへ見せてから面へ描いたか。
-    pub drawn: bool,
+    pub drawn: canvas::Drawn,
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
+    /// 見せてから WM_NCPAINT をまだ送っていない (最初の WM_PAINT の処理が送る。見える親の中で見せた子)。
+    pub unframed: bool,
     /// 題名の欄のアイコンを WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) で尋ねたか。Windows 実機 guest/dragaccept.golden:
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
     pub caption_icons_asked: bool,
+    /// 最後に入力の焦点を得たとき見えていて、入力文脈の状態の窓を開いたか (開いていなければ、WM_IME_SETCONTEXT の既定の処理は
+    /// 得たときも失ったときも知らせない。ウィンドウが自分で処理して既定の処理に渡さなくても開く、guest/input.golden)。
+    pub ime_status_open: bool,
+    /// WM_ACTIVATE (WA_INACTIVE) が届いた回数。前面に結び付いた資源 (DirectInput の DISCL_FOREGROUND の取得) は、覚えた数と
+    /// 比べて前面を失ったことを知る。Windows 実機 guest/dinputfg.golden: 前面が別のスレッドのウィンドウへ移っても、この
+    /// メッセージが届くまでは失わない。
+    pub deactivations: u64,
+    /// 終了を止める理由を持つか (ShutdownBlockReasonCreate)。
+    pub shutdown_reason: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
@@ -332,94 +253,29 @@ impl Window {
     }
 }
 
-/// タイマ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Timer {
-    /// 持ち主のスレッド。
-    pub thread: ThreadId,
-    /// ウィンドウ (0 ならスレッドのタイマ)。
-    pub hwnd: u32,
-    /// 番号。
-    pub id: u32,
-    /// 周期 (ナノ秒)。
-    pub period: NonZeroU64,
-    /// 次の期限。
-    pub due: Instant,
-    /// TIMERPROC (0 なら無し)。
-    pub proc_addr: u32,
-    /// 作った順。同じ時計の割り込みで出せる状態になったタイマは後に作ったものから出る (置き直しても変わらない。
-    /// Windows 実機の guest/timerorder.golden)。
-    pub order: u64,
-}
 
-impl Timer {
-    /// 期限を、`now` より後になるまで周期の倍数だけ進める。
-    ///
-    /// # 契約
-    /// - 後: 期限を周期の倍数だけ進め、`now` より後の最も近い期限にする (何周期過ぎても一つだけ) @test(taking_follows_the_windows_order)
-    /// - 変える: self.due
-    pub fn restart(&mut self, now: Instant) {
-        let late = now.nanos().saturating_sub(self.due.nanos());
-        let periods = (late / self.period).saturating_add(1);
-        self.due = Instant::from_nanos(self.due.nanos().saturating_add(periods.saturating_mul(self.period.get())));
-    }
-}
-
-/// スレッドのメッセージの列。
-#[derive(Debug)]
-pub struct Queue {
-    /// 投函したメッセージ。
-    pub posted: VecDeque<Message>,
-    /// PostQuitMessage の終了コード。
-    pub quit: Option<u32>,
-    /// 列に何か入ったことを、待っている GetMessageA へ知らせる資源。
-    pub wake: ObjectId,
-    /// 入力のメッセージ (届いた順)。
-    pub input: VecDeque<input::Queued>,
-    /// 他から送られた、まだ手続きへ渡していない処理 (活性化の変化)。取り出すときに先に処理する。
-    pub incoming: VecDeque<seq::Step>,
-    /// 同期のキーの状態。
-    pub keys: input::keys::Keys,
-    /// キーボードのフォーカス。
-    pub focus: Option<Hwnd>,
-    /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
-    pub packet: u16,
-    /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
-    pub click: Option<input::Click>,
-}
-
-impl Queue {
-    /// 空の列。
-    ///
-    /// # 契約
-    /// - 後: 投函も入力も段もフォーカスも無い、`wake` で起こす列 @test(taking_follows_the_windows_order)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(ObjectId) -> Queue)]
-    pub fn new(wake: ObjectId) -> Queue {
-        Queue {
-            posted: VecDeque::new(),
-            quit: None,
-            wake,
-            input: VecDeque::new(),
-            incoming: VecDeque::new(),
-            keys: input::keys::Keys::default(),
-            focus: None,
-            packet: 0,
-            click: None,
-        }
-    }
+/// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときにまとめて入れ替える
+/// ([`crate::win::Windows::exchange`])。
+#[derive(Debug, Default)]
+pub struct Local {
+    /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
+    /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
+    pub caption_icons_loaded: bool,
+    /// プロセスで、作成の中で子を持ったウィンドウを一度でも作り終えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
+    /// guest/createend.golden)。
+    pub parent_created: bool,
+    /// 登録したクラス (システムのクラスも、手続きの入口がプロセスの境界にあるのでプロセスごと)。アトムから
+    /// (guest/childclass.golden)。
+    pub classes: BTreeMap<u16, Class>,
+    /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
+    pub metrics: frame::MetricsOnce,
 }
 
 /// user32 の状態。
 #[derive(Debug, Default)]
 pub struct User {
-    /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
-    /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
-    pub caption_icons_loaded: bool,
-    /// 登録したクラス。アトムから。
-    pub classes: BTreeMap<u16, Class>,
+    /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は休んでいるプロセスの状態にしまう)。
+    pub local: Local,
     /// RegisterWindowMessageA・RegisterClipboardFormatA の名前 ([`class_key`] の形) から番号と名前へ。
     pub messages: BTreeMap<Vec<u8>, atoms::Registered>,
     /// クリップボード。
@@ -427,7 +283,11 @@ pub struct User {
     /// ウィンドウ。
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
-    pub queues: BTreeMap<ThreadId, Queue>,
+    pub queues: Queues,
+    /// MsgWaitForMultipleObjects か WaitMessage で待っているスレッドの続き ([`msgwait`])。
+    pub msgwaits: BTreeMap<ThreadId, msgwait::MsgWait>,
+    /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
+    pub sending: BTreeMap<ThreadId, sent::Sending>,
     /// タイマ。
     pub timers: Vec<Timer>,
     /// 作成の途中のウィンドウの CreateWindowExA の引数 (WM_CREATE にも同じ CREATESTRUCTA を渡す)。
@@ -442,8 +302,8 @@ pub struct User {
     pub sequences: BTreeMap<ThreadId, Vec<seq::Sequence>>,
     /// 渡したウィンドウの DC (GetDC・BeginPaint)。
     pub dcs: paint::Dcs,
-    /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
-    pub metrics: frame::MetricsOnce,
+    /// キー操作の補助の設定。
+    pub access: accesskeys::AccessKeys,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,
@@ -451,6 +311,8 @@ pub struct User {
     pub cursors: cursor::Cursors,
     /// 資源から読んだアクセラレータの表。
     pub accels: accel::Accels,
+    /// スレッドごとの IME の入り切り。
+    pub ime: ime::Switches,
     /// メニュー。
     pub menus: menu::Menus,
     /// スレッドごとの、途中の EnumWindows (入れ子の順)。
@@ -488,17 +350,33 @@ pub(in crate::win) const fn next_window_handle(next: u32) -> Option<(u32, u32)> 
 }
 
 impl User {
-    /// 名前とモジュールでクラスを探す。
+    /// 子のウィンドウ `hwnd` の親。
     ///
     /// # 契約
-    /// - 拒む: その名前とモジュールのクラスが無ければ `None`
-    /// - 後: そのクラスのアトム @test(the_gui_scenario_matches_windows)
+    /// - 拒む: ウィンドウが無いか、子でなければ `None`
+    /// - 後: 親 @test(sake::guests dxmenu::the_default_host_matches_windows)
     #[must_use]
+    pub(in crate::win) fn parent_of(&self, hwnd: Hwnd) -> Option<Hwnd> {
+        match self.windows.get(&hwnd)?.family {
+            Family::Child { parent, .. } => Some(parent),
+            Family::Top | Family::Owned { .. } => None,
+        }
+    }
+
+    /// ウィンドウ `hwnd` を、覚えた移す先の長方形 ([`User::placing`]) の左上へ、子孫と一緒に動かす (大きさは変えない)。
     ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self, &[u8], u32) -> Option<u16>)]
-    pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
-        self.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
+    /// # 契約
+    /// - 拒む: 移す先かウィンドウが無ければ内部の不変条件の違反
+    /// - 後: 移す先を忘れ、ウィンドウと子孫の二つの長方形を同じだけ動かした @test(sake::guests dxmenu::the_default_host_matches_windows)
+    /// - 変える: self.windows, self.placing
+    /// - 失敗: 変えうる self.placing — 移す先を忘れた後でウィンドウが無い
+    pub(in crate::win) fn place_tree(&mut self, hwnd: Hwnd) -> Result<(), crate::end::End> {
+        let target = self.placing.remove(&hwnd).ok_or(crate::win::state("移す先の長方形が無い"))?;
+        let entry = self.windows.get(&hwnd).ok_or(crate::win::state("動かすウィンドウが無い"))?;
+        let (current, client) = (entry.window, entry.client);
+        let (dx, dy) = (target.left.wrapping_sub(current.left), target.top.wrapping_sub(current.top));
+        let moved = |rect: Rect| Rect { left: rect.left.wrapping_add(dx), top: rect.top.wrapping_add(dy), right: rect.right.wrapping_add(dx), bottom: rect.bottom.wrapping_add(dy) };
+        self.place(hwnd, moved(current), moved(client)).ok_or(crate::win::state("動かす先が 32 ビットを超えた"))
     }
 
     /// 次のアトム。尽きたら `None`。
@@ -543,71 +421,6 @@ impl User {
         self.windows.get(&Hwnd(hwnd))
     }
 
-    /// タイマを置く。同じ持ち主・ウィンドウ・番号のタイマがあれば置き換える。スレッドのタイマで
-    /// 番号が既存のどれでもなければ、新しい番号を作る。置いた番号を返す。尽きたら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドのタイマの番号が尽きれば `None`
-    /// - 後: 周期を 10 ms から 2^31 - 1 ms に収め、同じ持ち主・ウィンドウ・番号のタイマは作った順を保って周期・期限・TIMERPROC を置き換え、他は新しい作った順の番号で新しく置いて (スレッドのタイマは新しい番号で) その番号を返す。期限は `now` から一周期後 @test(taking_follows_the_windows_order)
-    /// - 変える: self.next_order, self.next_thread_timer, self.timers
-    /// - 失敗: 変えうる self.next_order — 作った順の番号を取った後で尽きる @test(taking_follows_the_windows_order)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, ThreadId, u32, u32, u32, u32, Instant) -> Option<u32>)]
-    pub fn set_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32, millis: u32, proc_addr: u32, now: Instant) -> Option<u32> {
-        let millis = millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM);
-        let period = NonZeroU64::new(u64::from(millis).saturating_mul(1_000_000))?;
-        let due = Instant::from_nanos(now.nanos().saturating_add(period.get()));
-        let existing = self.timers.iter_mut().find(|timer| timer.thread == thread && timer.hwnd == hwnd && timer.id == id && (hwnd != 0 || id != 0));
-        if let Some(timer) = existing {
-            // 置き直したタイマは列の位置 (作った順) を保つ (Windows 実機の msgq2 の t3)。
-            *timer = Timer { period, due, proc_addr, ..*timer };
-            return Some(id);
-        }
-        let order = self.next_order;
-        self.next_order = order.saturating_add(1);
-        let id = if hwnd == 0 {
-            let fresh = if self.next_thread_timer == 0 { FIRST_THREAD_TIMER } else { self.next_thread_timer };
-            self.next_thread_timer = fresh.checked_sub(1).filter(|next| *next > 0)?;
-            fresh
-        } else {
-            id
-        };
-        self.timers.push(Timer { thread, hwnd, id, period, due, proc_addr, order });
-        Some(id)
-    }
-
-    /// タイマを外す。あったか。
-    ///
-    /// # 契約
-    /// - 後: その持ち主・ウィンドウ・番号のタイマを外し、あったかを返す @test(taking_follows_the_windows_order)
-    /// - 変える: self.timers
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, ThreadId, u32, u32) -> bool)]
-    pub fn kill_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32) -> bool {
-        let before = self.timers.len();
-        self.timers.retain(|timer| !(timer.thread == thread && timer.hwnd == hwnd && timer.id == id));
-        self.timers.len() != before
-    }
-
-    /// `thread` のタイマのうち `filter` が選ぶもので最も近い期限。
-    ///
-    /// # 契約
-    /// - 拒む: 選び方に合うタイマが無ければ `None`
-    /// - 後: そのスレッドの選び方に合うタイマの最も近い期限 @test(taking_follows_the_windows_order)
-    #[must_use]
-    pub fn next_due(&self, thread: ThreadId, filter: Filter) -> Option<Instant> {
-        // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で比べる。
-        let mut next: Option<Instant> = None;
-        for timer in &self.timers {
-            if timer.thread == thread && filter.accepts(timer.hwnd, WM_TIMER) && next.is_none_or(|next| timer.due < next) {
-                next = Some(timer.due);
-            }
-        }
-        next
-    }
-
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
     ///
     /// # 契約
@@ -617,51 +430,22 @@ impl User {
     pub fn take_posted(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
         let queue = self.queues.get_mut(&thread)?;
-        if let Some(at) = queue.posted.iter().position(|message| filter.accepts(message.hwnd, message.message)) {
+        if let Some(at) = queue.posted().iter().position(|message| filter.accepts(message.hwnd, message.message)) {
             if remove {
-                return queue.posted.remove(at);
+                return queue.remove_posted(at);
             }
-            return queue.posted.get(at).copied();
+            return queue.posted().get(at).copied();
         }
         // WM_QUIT は列に投函が一つも残っていないときだけ出る (選び方に合わない投函が残っても出ない。
         // Windows 実機の guest/quitqueue.golden)。
-        if !queue.posted.is_empty() {
+        if !queue.posted().is_empty() {
             return None;
         }
-        let code = queue.quit?;
+        let code = queue.quit()?;
         if remove {
-            queue.quit = None;
+            queue.clear_quit();
         }
         Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: TickCount::at(now), pt })
-    }
-
-    /// `thread` の期限を過ぎた `filter` に合うタイマのうち、期限の後の時計の割り込みが最も早く、同じなら最も後に
-    /// 作ったものの WM_TIMER (Windows 実機の guest/timerorder.golden)。`remove` なら次の期限へ進める。
-    ///
-    /// # 契約
-    /// - 拒む: 期限を過ぎた合うタイマが無ければ `None` で何も変えない
-    /// - 後: 期限を過ぎた合うタイマのうち、期限の後の割り込みが最も早く、同じなら最も後に作ったものの WM_TIMER。`remove` なら期限を進める @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)
-    /// - 変える: self.timers
-    pub fn take_timer(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
-        let pt = self.desktop.cursor;
-        // 閉包で選ぶ繰り返し (`filter`・`min_by_key`) は Flux が扱えないので、`for` で最初のものの位置を探す。
-        // 作った順は一つずつ違うので鍵も一つずつ違い、最も小さい鍵のタイマは一つに決まる。
-        let mut first: Option<((u64, Reverse<u64>), usize)> = None;
-        for (at, timer) in self.timers.iter().enumerate() {
-            if timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER) {
-                let candidate = ((interrupt_at_or_after(timer.due), Reverse(timer.order)), at);
-                first = Some(match first {
-                    Some(best) => best.min(candidate),
-                    None => candidate,
-                });
-            }
-        }
-        let due = self.timers.get_mut(first?.1)?;
-        let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: TickCount::at(now), pt };
-        if remove {
-            due.restart(now);
-        }
-        Some(message)
     }
 
     /// 入力と描き直しの無い列の取り出し: 投函したメッセージ、WM_QUIT、タイマの順。
@@ -680,7 +464,7 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
+    /// - 変える: self.local, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         if let Family::Child { parent, .. } = window.family
@@ -689,16 +473,7 @@ impl User {
             entry.children.retain(|child| *child != hwnd);
         }
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
-        for queue in self.queues.values_mut() {
-            queue.posted.retain(|message| message.hwnd != hwnd.0);
-            queue.input.retain(|queued| queued.message.hwnd != hwnd.0);
-            if queue.focus == Some(hwnd) {
-                queue.focus = None;
-            }
-            if queue.click.is_some_and(|click| click.hwnd == hwnd) {
-                queue.click = None;
-            }
-        }
+        self.queues.forget_window(hwnd);
         self.desktop.forget(hwnd);
         self.dcs.forget(hwnd);
         if let Some(menu) = &window.menu {
@@ -707,8 +482,8 @@ impl User {
         if let Some(menu) = window.system_menu {
             self.menus.destroy(menu);
         }
-        if let Some(class) = self.classes.get_mut(&window.atom) {
-            class.windows = class.windows.saturating_sub(1);
+        if let Some(class) = self.local.classes.get_mut(&window.atom) {
+            class.windows = class.windows.closed();
         }
         Some(window)
     }
@@ -719,8 +494,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.openings, self.queues, self.timers, self.windows
-    /// - 失敗: 変えうる self.classes, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.windows
+    /// - 失敗: 変えうる self.local, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -739,6 +514,7 @@ impl User {
         }
         self.openings.remove(&thread);
         self.timers.retain(|timer| timer.thread != thread);
+        self.msgwaits.remove(&thread);
         (self.queues.remove(&thread), props)
     }
 }
@@ -754,8 +530,13 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 34] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 43] = [
     &accel::APIS,
+    &filter::APIS,
+    &ghosting::APIS,
+    &shutdown::APIS,
+    &sent::APIS,
+    &msgwait::APIS,
     &api::APIS,
     &atoms::APIS,
     &bytemap::APIS,
@@ -763,19 +544,23 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 34] = [
     &clipboard::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
+    &dialog::message::APIS,
     &family::APIS,
     &cursor::APIS,
+    &curfile::APIS,
     &desktop::APIS,
     &display::APIS,
     &enumerate::APIS,
     &frame::APIS,
     &icons::APIS,
+    &ime::APIS,
     &input::buttons::APIS,
     &input::capture::APIS,
     &input::keyboard::APIS,
     &input::track::APIS,
     &menu::APIS,
     &menu::insert::APIS,
+    &menu::edit::APIS,
     &menu::rect::APIS,
     &menu::set::APIS,
     &menu::state::APIS,

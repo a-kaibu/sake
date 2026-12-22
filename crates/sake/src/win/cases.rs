@@ -22,10 +22,19 @@ pub use super::crt::cases::CrtCase;
 pub use super::version::cases::VersionCase;
 pub use super::shell32::cases::Shell32Case;
 pub use super::mpr::cases::MprCase;
+pub use super::msvfw32::cases::Msvfw32Case;
 pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
+pub use super::wtsapi32::cases::Wtsapi32Case;
+pub use super::uxtheme::cases::UxthemeCase;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::comctl32::cases::Comctl32Case;
+pub use super::d3d9::cases::D3d9Case;
+pub use super::msacm32::cases::Msacm32Case;
+pub use super::usp10::cases::Usp10Case;
+pub use super::d3dx9::cases::D3dx9Case;
+pub use super::dinput8::cases::Dinput8Case;
+pub use super::quartz::cases::QuartzCase;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
 macro_rules! cases {
@@ -115,12 +124,30 @@ pub enum Case {
     Shell32(Shell32Case),
     /// mpr の使い方。
     Mpr(MprCase),
+    /// msvfw32 の使い方。
+    Msvfw32(Msvfw32Case),
     /// comctl32 の使い方。
     Comctl32(Comctl32Case),
     /// ws2_32 の使い方。
     Ws2_32(Ws2_32Case),
     /// imm32 の使い方。
     Imm32(Imm32Case),
+    /// wtsapi32 の使い方。
+    Wtsapi32(Wtsapi32Case),
+    /// d3dx9 の使い方。
+    D3dx9(D3dx9Case),
+    /// dinput8 の使い方。
+    Dinput8(Dinput8Case),
+    /// quartz の使い方。
+    Quartz(QuartzCase),
     /// shlwapi の使い方。
     Shlwapi(ShlwapiCase),
+    /// usp10 の使い方。
+    Usp10(Usp10Case),
+    /// d3d9 の使い方。
+    D3d9(D3d9Case),
+    /// msacm32 の使い方。
+    Msacm32(Msacm32Case),
+    /// uxtheme の使い方。
+    Uxtheme(UxthemeCase),
 }

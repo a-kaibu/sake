@@ -9,14 +9,15 @@ mod ddraw {
     use proptest::prelude::*;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
-    use sake::win::ddraw::blit::{Format, Plane, Rect, Transfer, copy, fill, has_high_bits, scale_index};
+    use sake::run::Options;
+    use sake::win::ddraw::blit::{Format, Plane, Rect, Transfer, clear_high_bits, copy, fill, has_high_bits, scale_index, stretch};
+    use sake::win::geom::Point;
     use sake_testkit::{DDRAW, DDRAW_EXIT, DDRAW_GOLDEN};
 
     #[test]
     fn the_ddraw_scenario_matches_windows() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, DDRAW, Options::default());
+        let outcome = host.run(DDRAW, Options::default());
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         assert_eq!(outcome.end, End::Exited { code: DDRAW_EXIT, exception: None }, "{stdout}");
         assert_eq!(stdout, String::from_utf8_lossy(DDRAW_GOLDEN));
@@ -123,6 +124,55 @@ mod ddraw {
             }
         }
 
+        /// 面に入る部分だけの転送は、矩形の全体へ写した画の同じ部分。画面よりずっと大きい矩形でも、面の外は計算しない。
+        #[test]
+        fn a_part_of_a_transfer_matches_the_whole(
+            (src_plane, from, source) in (1u32..9, 1u32..7, format()).prop_flat_map(|(w, h, f)| {
+                let plane = Plane::surface(w, h, f).unwrap();
+                (Just(plane), rect_in(w, h), contents(plane))
+            }),
+            (tw, th) in (1u32..24, 1u32..24),
+            (left, top) in (-12i32..12, -12i32..12),
+            (cx, cy) in (-20i32..20, -20i32..20),
+            keyed: bool,
+            seed: u64,
+        ) {
+            let whole = Plane::surface(tw, th, src_plane.format()).unwrap();
+            let key = keyed.then(|| src_plane.get(&source, u32::try_from(from.left).unwrap(), u32::try_from(from.top).unwrap()).unwrap());
+            let mut drawn = vec![0u8; usize::try_from(whole.bytes()).unwrap()];
+            copy(&mut drawn, whole, &source, src_plane, Transfer { from, to: whole.bounds(), key: None }, None).unwrap();
+            let face = Plane::surface(7, 5, src_plane.format()).unwrap();
+            let before: Vec<u8> = (0..face.bytes()).map(|at| seed.rotate_left(at).to_le_bytes()[0] ^ at.to_le_bytes()[0]).collect();
+            let to = whole.bounds().moved(left, top).unwrap();
+            let mut after = before.clone();
+            stretch(&mut after, face, Point { x: cx, y: cy }, &source, src_plane, Transfer { from, to, key }, None).unwrap();
+            for y in 0..face.height() {
+                for x in 0..face.width() {
+                    let old = face.get(&before, x, y).unwrap();
+                    let (wx, wy) = (i64::from(x).wrapping_add(i64::from(cx)).wrapping_sub(i64::from(left)), i64::from(y).wrapping_add(i64::from(cy)).wrapping_sub(i64::from(top)));
+                    let found = u32::try_from(wx).ok().zip(u32::try_from(wy).ok()).and_then(|(wx, wy)| whole.get(&drawn, wx, wy));
+                    let expected = found.filter(|value| key != Some(*value)).unwrap_or(old);
+                    prop_assert_eq!(face.get(&after, x, y).unwrap(), expected);
+                }
+            }
+            // 32 ビットの全ての座標を覆う矩形: 面の全ての画素が、転送元のどれかの画素になる。
+            let vast = Rect { left: i32::MIN, top: i32::MIN, right: i32::MAX, bottom: i32::MAX };
+            stretch(&mut after, face, Point { x: cx, y: cy }, &source, src_plane, Transfer { from, to: vast, key: None }, None).unwrap();
+            let across = scale_index(from.width().unwrap(), u32::MAX, 0x8000_0000u32.wrapping_add_signed(cx)).unwrap();
+            let down = scale_index(from.height().unwrap(), u32::MAX, 0x8000_0000u32.wrapping_add_signed(cy)).unwrap();
+            let middle = src_plane.get(&source, u32::try_from(from.left).unwrap().wrapping_add(across), u32::try_from(from.top).unwrap().wrapping_add(down)).unwrap();
+            prop_assert_eq!(face.get(&after, 0, 0).unwrap(), middle);
+            // 転送元の外と空の転送先は何も書かない。
+            let kept = after.clone();
+            let past = Rect { right: from.right.wrapping_add(100), ..from };
+            let empty = Rect { right: to.left, ..to };
+            for refused in [Transfer { from: past, to, key }, Transfer { from, to: empty, key }] {
+                let done = stretch(&mut after, face, Point { x: cx, y: cy }, &source, src_plane, refused, None);
+                prop_assert_eq!(done, None);
+            }
+            prop_assert_eq!(after, kept);
+        }
+
         /// 矩形は RECT の 4 語の並びで、幅と高さは正の差だけ、共通部分は両方に入る画素だけ、
         /// 平行移動は四辺を同じだけ動かす。
         #[test]
@@ -212,6 +262,18 @@ mod ddraw {
             prop_assert_eq!(has_high_bits(&bytes, plane, rect), expected);
             let negative = Rect { left: -1, top: 0, right: 1, bottom: 1 };
             prop_assert!(has_high_bits(&bytes, plane, negative));
+            if plane.format() == Format::Rgb32 {
+                let mut cleared = bytes.clone();
+                clear_high_bits(&mut cleared, plane, rect).unwrap();
+                for y in 0..plane.height() {
+                    for x in 0..plane.width() {
+                        let old = plane.get(&bytes, x, y).unwrap();
+                        let new = if inside(rect, x, y) { old & 0x00FF_FFFF } else { old };
+                        prop_assert_eq!(plane.get(&cleared, x, y).unwrap(), new);
+                    }
+                }
+                prop_assert!(clear_high_bits(&mut cleared, plane, negative).is_none());
+            }
         }
 
         /// 形式の違う面、面の外の矩形は転送しない。大きさの 0 は写像を決めない。

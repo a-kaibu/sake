@@ -10,7 +10,7 @@ impl Namespace for FakeHost {
     /// - 失敗: 何も変えない @test(the_fake_host_follows_the_model)
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         let original = path;
-        let path = path.folded();
+        let path = path.folded().into_path();
         if path.parts().is_empty() || self.is_directory(&path) {
             return Err(StorageError::IsDirectory);
         }
@@ -43,21 +43,31 @@ impl Namespace for FakeHost {
     }
 
     /// # 契約
-    /// - 拒む: 名前の無い道筋は AccessDenied、親がディレクトリでなければ PathNotFound。作るものが既にあれば AlreadyExists。消すものが無ければ NotFound、ファイルを消す先がディレクトリなら IsDirectory、ディレクトリを消す先がファイルなら NotDirectory、空でなければ NotEmpty @test(directory_changes_agree_between_the_native_and_fake_hosts)
-    /// - 後: ディレクトリを作るか、ファイルか空のディレクトリを消す。ファイルを消したら、その上のディレクトリは残す @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 拒む: 名前の無い道筋は AccessDenied、親がディレクトリでなければ (`CreateTree` は途中にファイルがあれば) PathNotFound。作るものが既にあれば AlreadyExists。消すものが無ければ NotFound、ファイルを消す先がディレクトリなら IsDirectory、ディレクトリを消す先がファイルなら NotDirectory、空でなければ NotEmpty @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 後: ディレクトリを (`CreateTree` なら上の無いディレクトリごと) 作るか、ファイルか空のディレクトリを消す。ファイルを消したら、その上のディレクトリは残す @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 変える: self.files, self.directories, self.spelled
     /// - 失敗: 何も変えない @test(directory_changes_agree_between_the_native_and_fake_hosts)
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         let original = path;
-        let path = path.folded();
+        let path = path.folded().into_path();
         let Some((_, parent)) = path.parts().split_last() else { return Err(StorageError::AccessDenied) };
         let parent = HostPath::new(parent.to_vec());
-        if !self.is_directory(&parent) {
+        let reachable = if change == Change::CreateTree { !self.passes_file(&parent) } else { self.is_directory(&parent) };
+        if !reachable {
             return Err(StorageError::PathNotFound);
         }
         let (file, directory) = (self.files.contains_key(&path), self.is_directory(&path));
         match change {
-            Change::CreateDirectory if file || directory => Err(StorageError::AlreadyExists),
+            Change::CreateDirectory | Change::CreateTree if file || directory => Err(StorageError::AlreadyExists),
+            Change::CreateTree => {
+                let mut above = Vec::new();
+                for part in path.parts() {
+                    above.push(part.clone());
+                    self.directories.insert(HostPath::new(above.clone()));
+                }
+                self.spell(original);
+                Ok(())
+            }
             Change::CreateDirectory => {
                 self.directories.insert(path);
                 self.spell(original);
@@ -93,7 +103,7 @@ impl Namespace for FakeHost {
     /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
-        let (spelled_to, from, to) = (to, from.folded(), to.folded());
+        let (spelled_to, from, to) = (to, from.folded().into_path(), to.folded().into_path());
         let (Some((_, from_parent)), Some((_, to_parent))) = (from.parts().split_last(), to.parts().split_last()) else { return Err(StorageError::AccessDenied) };
         let (from_parent, to_parent) = (HostPath::new(from_parent.to_vec()), HostPath::new(to_parent.to_vec()));
         if !self.is_directory(&from_parent) {
@@ -167,7 +177,7 @@ impl Namespace for FakeHost {
     /// - 変える: なし
     /// - 失敗: 何も変えない
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
-        let path = path.folded();
+        let path = path.folded().into_path();
         if self.files.contains_key(&path) {
             return Err(StorageError::NotDirectory);
         }

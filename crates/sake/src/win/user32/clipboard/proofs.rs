@@ -1,6 +1,6 @@
 //! クリップボードの形式の選び方と終わりの 0 の性質。変換の中身と順は guest/clipboard.c・clipboard2.c の縦断試験。
 
-use super::board::{Board, Data, Format, may_open, missing_texts};
+use super::board::{PlacedBlock, Board, Data, Format, may_open, missing_texts};
 use super::text::{TextFormat, source, terminate};
 use crate::win::user32::Hwnd;
 
@@ -11,6 +11,19 @@ fn any_text() -> TextFormat {
         1 => TextFormat::Oem,
         _ => TextFormat::Wide,
     }
+}
+
+/// 任意のプロセスの任意の手。
+fn any_block() -> PlacedBlock {
+    PlacedBlock::new(kani::any(), kani::any())
+}
+
+/// 手は置いたプロセスの中でだけ取り出せる。任意のプロセスと手。
+#[kani::proof]
+#[kani::unwind(1)]
+fn clipboard_handles_stay_in_their_process() {
+    let (pid, handle, other): (u32, u32, u32) = kani::any();
+    assert!(PlacedBlock::new(pid, handle).within(other) == if other == pid { Some(handle) } else { None });
 }
 
 /// 形式の番号と文字の形式は互いに逆。任意の番号。
@@ -91,7 +104,7 @@ fn clipboard_opens_for_one_window() {
 #[kani::unwind(4)]
 fn clipboard_places_in_order() {
     let (first, second, other): (u32, u32, u32) = kani::any();
-    let (left, right): (u32, u32) = kani::any();
+    let (left, right) = (any_block(), any_block());
     kani::assume(first != 0 && second != 0 && first != second);
     let mut board = Board::default();
     assert!(board.place(Format(first), Data::Placed(left)).is_none());
@@ -107,7 +120,8 @@ fn clipboard_places_in_order() {
 #[kani::proof]
 #[kani::unwind(3)]
 fn clipboard_replaces_the_same_format() {
-    let (format, left, right): (u32, u32, u32) = kani::any();
+    let format: u32 = kani::any();
+    let (left, right) = (any_block(), any_block());
     let mut board = Board::default();
     assert!(board.place(Format(format), Data::Placed(left)).is_none());
     assert!(board.place(Format(format), Data::Placed(right)) == if left == right { None } else { Some(left) });
@@ -119,7 +133,8 @@ fn clipboard_replaces_the_same_format() {
 #[kani::proof]
 #[kani::unwind(3)]
 fn clipboard_empties() {
-    let (format, handle): (u32, u32) = kani::any();
+    let format: u32 = kani::any();
+    let handle = any_block();
     let mut board = Board::default();
     assert!(board.place(Format(format), Data::Placed(handle)).is_none());
     let freed = board.empty();

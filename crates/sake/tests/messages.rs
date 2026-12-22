@@ -12,13 +12,18 @@
 //! - 何も出ないとき、選び方に合うタイマの次の期限は今より後 (待ちが空回りしない)。
 
 #[cfg(test)]
+#[path = "common/kernel.rs"]
+mod kernel;
+
+#[cfg(test)]
 mod messages {
+    use super::kernel::a_thread_and;
     use std::collections::VecDeque;
 
     use kome::{AddrWidth, Instant, InstanceId, Kernel, Limits, PageSize, SignalMode, SignalSpec, Start, ThreadId};
     use proptest::prelude::*;
     use sake::win::winmm::timer::interrupt_at_or_after;
-    use sake::win::user32::{Filter, Hwnd, Message, Point, Queue, Target, TickCount, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
+    use sake::win::user32::{Filter, Hwnd, Message, Point, Queue, Queues, Target, TickCount, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
 
     const WINDOWS: [u32; 2] = [0x0001_0002, 0x0001_0004];
 
@@ -47,14 +52,6 @@ mod messages {
             (0u8..4, prop_oneof![Just(0u32), 0x400u32..0x408, Just(WM_TIMER)], 0u32..8, any::<bool>())
                 .prop_map(|(target, first, span, remove)| Op::Take { target, first, last: first.saturating_add(span), remove }),
         ]
-    }
-
-    fn kernel() -> (Kernel, ThreadId, kome::ObjectId) {
-        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0;
-        let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap();
-        let (thread, _) = kernel.create_thread(process, Start::Ready).unwrap();
-        let wake = kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1)).unwrap();
-        (kernel, thread, wake)
     }
 
     fn filter(target: u8, first: u32, last: u32) -> Filter {
@@ -102,12 +99,70 @@ mod messages {
         proc_addr: u32,
     }
 
+    /// 列の表の操作 (どのスレッドか、入れる起こす合図の番号)。
+    #[derive(Clone, Copy, Debug)]
+    enum TableOp {
+        Insert(usize, usize),
+        Remove(usize),
+        Get(usize),
+    }
+
+    fn table_op() -> impl Strategy<Value = TableOp> {
+        prop_oneof![
+            (0usize..5, 0usize..5).prop_map(|(thread, wake)| TableOp::Insert(thread, wake)),
+            (0usize..5).prop_map(TableOp::Remove),
+            (0usize..5).prop_map(TableOp::Get),
+        ]
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 300, ..ProptestConfig::default() })]
+
+        /// スレッドごとの列の表は、スレッドの番号で引く整列した写像 (BTreeMap) と同じ答えと並びになる。
+        #[test]
+        fn queues_follow_a_sorted_map(ops in prop::collection::vec(table_op(), 1..40)) {
+            let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0;
+            let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap();
+            let mut threads = Vec::new();
+            let mut wakes = Vec::new();
+            for _ in 0..5 {
+                threads.push(kernel.create_thread(process, Start::Ready).unwrap().0);
+                wakes.push(kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1)).unwrap());
+            }
+            // 作った順と番号の順が違っても並びを確かめられるよう、逆の順に使う。
+            threads.reverse();
+            let mut queues = Queues::new();
+            let mut model: std::collections::BTreeMap<ThreadId, kome::ObjectId> = std::collections::BTreeMap::new();
+            for op in ops {
+                match op {
+                    TableOp::Insert(thread, wake) => {
+                        let old = queues.insert(threads[thread], Queue::new(wakes[wake])).map(|queue| queue.wake);
+                        prop_assert_eq!(old, model.insert(threads[thread], wakes[wake]));
+                    }
+                    TableOp::Remove(thread) => {
+                        let old = queues.remove(&threads[thread]).map(|queue| queue.wake);
+                        prop_assert_eq!(old, model.remove(&threads[thread]));
+                    }
+                    TableOp::Get(thread) => {
+                        prop_assert_eq!(queues.get(&threads[thread]).map(|queue| queue.wake), model.get(&threads[thread]).copied());
+                        prop_assert_eq!(queues.contains(&threads[thread]), model.contains_key(&threads[thread]));
+                        let got = queues.get_mut(&threads[thread]).map(|queue| queue.wake);
+                        prop_assert_eq!(got, model.get(&threads[thread]).copied());
+                    }
+                }
+                let listed: Vec<(ThreadId, kome::ObjectId)> = queues.slots().iter().map(|(thread, queue)| (*thread, queue.wake)).collect();
+                let expected: Vec<(ThreadId, kome::ObjectId)> = model.iter().map(|(thread, wake)| (*thread, *wake)).collect();
+                prop_assert_eq!(listed, expected);
+            }
+        }
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig { cases: 400, ..ProptestConfig::default() })]
 
         #[test]
         fn taking_follows_the_windows_order(ops in prop::collection::vec(op(), 1..60)) {
-            let (_kernel, thread, wake) = kernel();
+            let (_kernel, thread, [wake]) = a_thread_and();
             let mut user = User::default();
             user.queues.insert(thread, Queue::new(wake));
             let mut posted: VecDeque<(u32, u32)> = VecDeque::new();
@@ -117,11 +172,11 @@ mod messages {
             for op in ops {
                 match op {
                     Op::Post { hwnd, message } => {
-                        user.queues.get_mut(&thread).unwrap().posted.push_back(Message { hwnd, message, wparam: 0, lparam: 0, time: TickCount::from_guest(0), pt: Point::default() });
+                        user.queues.get_mut(&thread).unwrap().post(Message { hwnd, message, wparam: 0, lparam: 0, time: TickCount::from_guest(0), pt: Point::default() });
                         posted.push_back((hwnd, message));
                     }
                     Op::Quit(code) => {
-                        user.queues.get_mut(&thread).unwrap().quit = Some(code);
+                        user.queues.get_mut(&thread).unwrap().post_quit(code);
                         quit = Some(code);
                     }
                     Op::SetTimer { hwnd, id, millis, proc_addr } => {

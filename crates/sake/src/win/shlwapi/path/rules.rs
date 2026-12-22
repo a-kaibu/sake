@@ -11,7 +11,7 @@ use crate::run::CodePage;
 use crate::win::kernel32::codepage::cp932;
 
 mod root;
-use root::{VOLUME_END, after_root, drive_at, plain_unc, prefixed_disk, prefixed_unc, prefixed_volume, question, root_drive_at, root_only, starts};
+use self::root::{VOLUME_END, after_root, drive_at, plain_unc, prefixed_disk, prefixed_unc, prefixed_volume, question, root_drive_at, root_only, starts};
 
 /// `\`。
 const BACKSLASH: u16 = 0x5C;
@@ -93,7 +93,8 @@ impl Buffer {
     /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&[u16]) -> Self)]
     pub(crate) fn new(text: &[u16]) -> Self {
-        let mut units = text.to_vec();
+        let mut units = Vec::with_capacity(text.len().saturating_add(1));
+        units.extend_from_slice(text);
         units.push(NUL);
         Buffer { units }
     }

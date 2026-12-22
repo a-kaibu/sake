@@ -263,7 +263,7 @@ impl Windows {
         block.stage = stage;
         block.current = number;
         let args = [Self::exception_return_gate(), at.wrapping_add(BLOCK_POINTERS)];
-        self.enter_guest(env, thread, at, &block, handler, &args)
+        self.enter_guest(env, thread, at, &block, handler, (&args, &[]))
     }
 }
 

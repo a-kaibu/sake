@@ -7,15 +7,24 @@ extern crate flux_core;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ffi::OsString;
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Pending, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::{host_len, len64};
 use sake::text::Wtf8;
+
+mod device;
+mod errors;
+mod program;
+
+use self::device::Device;
+use self::errors::storage_error;
+pub use self::program::ProgramFiles;
+use self::program::storage_root;
 
 /// OS の機能を使うホスト。
 #[derive(Debug)]
@@ -26,8 +35,8 @@ pub struct NativeHost {
     next_token: u64,
     finished: VecDeque<Finished>,
     runs: Runs,
-    /// ベンチの台本の駆動 (`sake run --bench`)。無ければ入力の機器が無い。
-    bench: Option<sake::host::bench::Driver>,
+    /// 入力の機器。
+    device: Device,
 }
 
 /// 時刻の源。
@@ -44,24 +53,6 @@ enum Time {
 /// (NScripter の体験版で約 1 億) に合わせ、時刻で待つ繰り返し (フェード・ウェイト) の命令の数を実時間の実行と
 /// 同じ程度にする。
 pub const VIRTUAL_STEP: Duration = Duration::from_nanos(10);
-
-/// ゲストの結果へ対応づける OS の失敗。`io::ErrorKind` は種類が増えうるので、表に無いものは
-/// 全て [`StorageError::Failed`] (実行を止める) にする。
-const KNOWN_ERRORS: [(io::ErrorKind, StorageError); 6] = [
-    (io::ErrorKind::NotFound, StorageError::NotFound),
-    (io::ErrorKind::DirectoryNotEmpty, StorageError::NotEmpty),
-    (io::ErrorKind::PermissionDenied, StorageError::AccessDenied),
-    (io::ErrorKind::AlreadyExists, StorageError::AlreadyExists),
-    (io::ErrorKind::IsADirectory, StorageError::IsDirectory),
-    (io::ErrorKind::NotADirectory, StorageError::PathNotFound),
-];
-
-/// # 契約
-/// - 後: 知っている入出力の失敗の種類なら対応する記憶域の失敗、他は `Failed`
-fn storage_error(error: &io::Error) -> StorageError {
-    let kind = error.kind();
-    KNOWN_ERRORS.iter().find(|(known, _)| *known == kind).map_or(StorageError::Failed, |(_, mapped)| *mapped)
-}
 
 /// 記憶域の名前 (WTF-8) の OS の名前。バイトの名前の OS (Unix) は WTF-8 のバイトそのまま、Windows は UTF-16 の
 /// 単位の並び (対になっていないサロゲートも損なわない)。
@@ -128,15 +119,6 @@ fn find(dir: &Path, name: &Wtf8) -> Result<Option<PathBuf>, StorageError> {
     Ok(None)
 }
 
-/// 記憶域の根。`Path::parent` は名前だけの実行ファイルに空の道筋を返し、空の道筋のディレクトリは読めないので、
-/// 空の道筋は現在のディレクトリ `.` にする。
-///
-/// # 契約
-/// - 後: `root` が空なら `.`、そうでなければ `root` @test(an_empty_root_is_the_current_directory)
-fn storage_root(root: PathBuf) -> PathBuf {
-    if root.as_os_str().is_empty() { PathBuf::from(".") } else { root }
-}
-
 impl NativeHost {
     /// 今の時刻。
     ///
@@ -162,7 +144,7 @@ impl NativeHost {
             next_token: 1,
             finished: VecDeque::new(),
             runs: Runs::default(),
-            bench: None,
+            device: Device::Absent,
         }
     }
 
@@ -173,7 +155,18 @@ impl NativeHost {
     /// - 変える: なし
     #[must_use]
     pub fn with_bench(mut self) -> NativeHost {
-        self.bench = Some(sake::host::bench::Driver::default());
+        self.device = Device::Bench(sake::host::bench::Driver::default());
+        self
+    }
+
+    /// 時刻を決めた入力の台本 ([`sake::trace::text::inputs`]) を入力の機器にする。
+    ///
+    /// # 契約
+    /// - 後: `script` の入力をその時刻に届けるホスト @test(a_script_delivers_its_inputs_at_their_times)
+    /// - 変える: なし
+    #[must_use]
+    pub fn with_script(mut self, script: Pending) -> NativeHost {
+        self.device = Device::Script(script);
         self
     }
 
@@ -189,22 +182,44 @@ impl NativeHost {
         self
     }
 
+    /// 道筋を在る所までたどり、残りの名前をつなぐ。
+    ///
+    /// # 契約
+    /// - 拒む: 名前の無い道筋は `IsDirectory`、途中にファイルがあれば `PathNotFound`、読めなければその失敗
+    /// - 後: 在る所まで大文字と小文字を区別せずにたどった道筋に、無い名前をつないだものと、無かった名前の数 @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 名前の数は道筋の長さまで (数えるだけ)
+    #[flux_rs::spec(fn(&Self, &HostPath) -> Result<(PathBuf, usize), StorageError>)]
+    fn walk(&self, path: &HostPath) -> Result<(PathBuf, usize), StorageError> {
+        let count = path.parts().len();
+        if count == 0 {
+            return Err(StorageError::IsDirectory);
+        }
+        let mut dir = self.root.clone();
+        for (at, part) in path.parts().iter().enumerate() {
+            if at > 0 && !dir.is_dir() {
+                return Err(StorageError::PathNotFound);
+            }
+            let Some(found) = find(&dir, part)? else {
+                let missing = path.parts().get(at..).unwrap_or_default();
+                dir.extend(missing.iter().map(os_name));
+                return Ok((dir, missing.len()));
+            };
+            dir = found;
+        }
+        Ok((dir, 0))
+    }
+
     /// 道筋をたどる。最後の名前が無ければ、置かれるはずの場所と `false` を返す。
     ///
     /// # 契約
-    /// - 拒む: 名前の無い道筋は `IsDirectory`、途中のディレクトリが無ければ `PathNotFound`、読めなければその失敗
-    /// - 後: 途中を大文字と小文字を区別せずにたどり、最後の名前があればその道筋と `true`、無ければ置かれるはずの道筋と `false`
+    /// - 拒む: [`NativeHost::walk`] の拒むもの、途中のディレクトリが無ければ `PathNotFound`
+    /// - 後: 最後の名前があればその道筋と `true`、無ければ置かれるはずの道筋と `false`
     /// - 失敗: 何も変えない
     fn resolve(&self, path: &HostPath) -> Result<(PathBuf, bool), StorageError> {
-        let Some((last, parents)) = path.parts().split_last() else { return Err(StorageError::IsDirectory) };
-        let mut dir = self.root.clone();
-        for part in parents {
-            dir = find(&dir, part)?.filter(|found| found.is_dir()).ok_or(StorageError::PathNotFound)?;
-        }
-        Ok(match find(&dir, last)? {
-            Some(found) => (found, true),
-            None => (dir.join(os_name(last)), false),
-        })
+        let (target, missing) = self.walk(path)?;
+        if missing > 1 { Err(StorageError::PathNotFound) } else { Ok((target, missing == 0)) }
     }
 
     /// # 契約
@@ -270,18 +285,20 @@ impl Namespace for NativeHost {
 
     /// # 契約
     /// - 拒む: 道筋をたどれなければその失敗。作るものが既にあれば `AlreadyExists`、消すものが無ければ `NotFound`、ファイルを消す先がディレクトリなら `IsDirectory`、ディレクトリを消す先がファイルなら `NotDirectory`、空でないディレクトリは `NotEmpty`、ホストの失敗はその失敗 @test(directory_changes_agree_between_the_native_and_fake_hosts)
-    /// - 後: ディレクトリを作るか、ファイルか空のディレクトリを消した @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 後: ディレクトリを (`CreateTree` なら上の無いディレクトリごと) 作るか、ファイルか空のディレクトリを消した @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 変える: 外のファイル
-    /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (create_dir・remove_file・remove_dir) が返すもので、その操作の後に sake の失敗の経路は無い。OS の操作が失敗したときに何を残すかは OS の約束に依る @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (create_dir・create_dir_all・remove_file・remove_dir) が返すもので、その操作の後に sake の失敗の経路は無い。OS の操作が失敗したときに何を残すかは OS の約束に依る @test(directory_changes_agree_between_the_native_and_fake_hosts)
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
-        let (target, existed) = match self.resolve(path) {
+        let found = if change == Change::CreateTree { self.walk(path).map(|(target, missing)| (target, missing == 0)) } else { self.resolve(path) };
+        let (target, existed) = match found {
             Err(StorageError::IsDirectory) => return Err(StorageError::AccessDenied),
             other => other?,
         };
         let result = match (change, existed) {
-            (Change::CreateDirectory, true) => return Err(StorageError::AlreadyExists),
+            (Change::CreateDirectory | Change::CreateTree, true) => return Err(StorageError::AlreadyExists),
             (Change::RemoveDirectory | Change::RemoveFile, false) => return Err(StorageError::NotFound),
             (Change::CreateDirectory, false) => fs::create_dir(&target),
+            (Change::CreateTree, false) => fs::create_dir_all(&target),
             (Change::RemoveFile, true) if target.is_dir() => return Err(StorageError::IsDirectory),
             (Change::RemoveFile, true) => fs::remove_file(&target),
             (Change::RemoveDirectory, true) if !target.is_dir() => return Err(StorageError::NotDirectory),
@@ -497,9 +514,9 @@ impl Screen for NativeHost {
     // 振る舞いは変わらない (画面を受け取るのは公開の接続 sake::session::Session の出力)。
     /// # 契約
     /// - 後: ベンチの駆動があればクライアントの左上を伝え、画素は捨てる (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: self.bench
+    /// - 変える: self.device
     fn frame(&mut self, frame: Frame) {
-        if let Some(bench) = &mut self.bench {
+        if let Some(bench) = self.device.bench() {
             bench.frame(&frame);
         }
     }
@@ -515,21 +532,29 @@ impl Speaker for NativeHost {
 }
 
 impl Input for NativeHost {
-    // コマンドの実ホストの入力の機器はベンチの駆動だけ (他の入力は公開の接続 sake::session::Session::input で渡す)。
+    // コマンドの実ホストの入力の機器はベンチの駆動と時刻を決めた台本だけ (他の入力は公開の接続 sake::session::Session::input で渡す)。
     /// # 契約
-    /// - 拒む: ベンチの駆動が無いか、時刻 `now` までに届くクリックが無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 後: ベンチの駆動の、時刻 `now` までに届く一番早い出来事 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
-    /// - 変える: self.bench
+    /// - 拒む: 入力の機器が無いか、時刻 `now` までに届く入力が無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 入力の機器の、時刻 `now` までに届く一番早い出来事 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host) @test(a_script_delivers_its_inputs_at_their_times)
+    /// - 変える: self.device
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
-        self.bench.as_mut().and_then(|bench| bench.input(now))
+        match &mut self.device {
+            Device::Absent => None,
+            Device::Bench(driver) => driver.input(now),
+            Device::Script(script) => script.take(now),
+        }
     }
 
     /// # 契約
-    /// - 拒む: ベンチの駆動が無いか、積んだクリックが無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 後: ベンチの駆動の次の出来事の時刻 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
+    /// - 拒む: 入力の機器が無いか、これから届く入力が無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 入力の機器の次の出来事の時刻 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host) @test(a_script_delivers_its_inputs_at_their_times)
     /// - 変える: なし
     fn next_input(&mut self) -> Option<Instant> {
-        self.bench.as_ref().and_then(sake::host::bench::Driver::next_input)
+        match &self.device {
+            Device::Absent => None,
+            Device::Bench(driver) => driver.next_input(),
+            Device::Script(script) => script.next_due(),
+        }
     }
 }
 
@@ -537,15 +562,15 @@ impl Console for NativeHost {
     /// # 契約
     /// - 拒む: 標準出力か標準エラーへ書けなければその失敗 @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: 全て書いて流し出し、ベンチの駆動があれば標準出力の文字を読ませた @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: self.bench
-    /// - 失敗: 変えうる self.bench — ベンチの駆動に標準出力の文字を読ませた後で書き込みが失敗しうる。標準出力か標準エラーには一部が出ていることがある @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: self.device
+    /// - 失敗: 変えうる self.device — ベンチの駆動に標準出力の文字を読ませた後で書き込みが失敗しうる。標準出力か標準エラーには一部が出ていることがある @test(the_command_records_replays_and_minimizes_a_native_run)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         let now = self.elapsed();
         if matches!(stream, Stream::Out)
-            && let Some(bench) = self.bench.as_mut()
+            && let Some(bench) = self.device.bench()
         {
             bench.write(now, bytes);
         }
@@ -575,7 +600,10 @@ impl Control for NativeHost {
     /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
     /// - 変える: なし
     fn halted(&mut self) -> bool {
-        self.bench.as_ref().is_some_and(sake::host::bench::Driver::ended)
+        match &self.device {
+            Device::Bench(driver) => driver.ended(),
+            Device::Absent | Device::Script(_) => false,
+        }
     }
 }
 
@@ -619,20 +647,6 @@ impl sake_meter::recorder::Clock for MeterClock {
     fn now_ns(&mut self) -> u64 {
         u64::try_from(self.0.elapsed().as_nanos()).unwrap_or(u64::MAX)
     }
-}
-
-/// 実行ファイルと、同じディレクトリの DLL ([`read_program`])。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ProgramFiles {
-    /// 実行ファイルの中身。
-    pub image: Vec<u8>,
-    /// 同じディレクトリの DLL (拡張子 .dll、大文字と小文字は区別しない) の名前と中身 (名前の順)。中身は実行するもの
-    /// ([`ProgramFiles::with`]) と写さずに分け持つ。
-    pub libraries: Vec<(String, std::rc::Rc<[u8]>)>,
-    /// 実行ファイルのファイルの名前。
-    pub file: String,
-    /// 機械のフォントのファイル ([`read_fonts`]) の名前と中身 (名前の順)。既定は無し。
-    pub fonts: Vec<(String, Vec<u8>)>,
 }
 
 /// 実行ファイル `exe` と、同じディレクトリの DLL を読む。
@@ -692,24 +706,6 @@ pub fn read_fonts(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     }
     fonts.sort();
     Ok(fonts)
-}
-
-impl ProgramFiles {
-    /// 実行するもの ([`sake::run::Program`]: 実行ファイル、DLL、名前) として `use_it` へ渡す。
-    ///
-    /// # Errors
-    ///
-    /// 実行ファイルの名前が使えない (空か、制御文字かパスに使えない文字を含む)。
-    ///
-    /// # 契約
-    /// - 拒む: 実行ファイルの名前が空か、制御文字か \ / : * ? " < > | を含めば、その理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
-    /// - 後: DLL と機械のフォントを添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it) @test(machine_fonts_are_read_from_their_directory)
-    pub fn with<R>(&self, use_it: impl FnOnce(sake::run::Program<'_>) -> R) -> Result<R, String> {
-        let shelf: Vec<sake::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| sake::run::Library { name, bytes: std::rc::Rc::clone(bytes) }).collect();
-        let fonts: Vec<sake::run::MachineFont<'_>> = self.fonts.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
-        let name = sake::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は空でなく、制御文字と \\ / : * ? \" < > | を含まない", self.file))?;
-        Ok(use_it(sake::run::Program::exe(&self.image).with_libraries(&shelf).with_fonts(&fonts).named(name)))
-    }
 }
 
 #[cfg(test)]

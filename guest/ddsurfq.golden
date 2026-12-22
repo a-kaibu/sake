@@ -40,6 +40,7 @@ tex-getpri2=0x80070057
 tex-getpri2-v=0xdeadbeef
 ddiface=0x00000000
 ddiface-dd=0x00000001
+ddiface-lent=0x00000001
 pd-set=0x00000000
 pd-get=0x00000000
 pd-v=0xabcd1234

@@ -21,18 +21,19 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::text_calls;
 use crate::win::api::{FALSE, TRUE};
-use installed::{ALTERNATE_SORTS, INSTALLED, Installed, Name};
+use self::installed::{ALTERNATE_SORTS, INSTALLED, Installed, Name};
 
 mod installed;
 
 /// 地域の情報の関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
     api!(Kernel32, "GetLocaleInfoA", get_locale_info_a),
     api!(Kernel32, "EnumSystemLocalesA", enum_system_locales_a),
     api!(Kernel32, "GetThreadLocale", default_lcid),
     api!(Kernel32, "GetUserDefaultLCID", default_lcid),
     api!(Kernel32, "GetSystemDefaultLCID", default_lcid),
     api!(Kernel32, "GetSystemDefaultLangID", get_system_default_lang_id),
+    api!(Kernel32, "GetUserDefaultLangID", get_system_default_lang_id),
     api!(Kernel32, "GetUserDefaultUILanguage", get_system_default_lang_id),
     api!(Kernel32, "GetSystemDefaultUILanguage", get_system_default_lang_id),
 ];
@@ -87,12 +88,12 @@ const fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, 
     Ok(Reply::Return(default_locale(ctx)))
 }
 
-/// `GetSystemDefaultLangID`・`GetUserDefaultUILanguage`・`GetSystemDefaultUILanguage` (画面の言語は地域の言語と同じ設定の
+/// `GetSystemDefaultLangID`・`GetUserDefaultLangID`・`GetUserDefaultUILanguage`・`GetSystemDefaultUILanguage` (画面の言語は地域の言語と同じ設定の
 /// 機械を真似る。日本語版 Windows 実機 guest/uilang.ja-golden は三つとも 0x0411)。
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 既定の地域の言語 (最後のエラーは変えない) @test(sake::guests lcdump::the_default_host_matches_windows) @test(sake::guests uilang_matches_japanese_windows)
+/// - 後: 既定の地域の言語 (最後のエラーは変えない) @test(sake::guests lcdump::the_default_host_matches_windows) @test(sake::guests uilang_matches_japanese_windows) @test(sake::guests idealproc::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///

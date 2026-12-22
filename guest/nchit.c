@@ -265,5 +265,6 @@ void entry(void) {
     line("under.mouse", (DWORD)under_mouse);
     line("under.activates", (DWORD)under_activates);
     put("nchit: exit\r\n");
+    leave_keyboard_last();
     ExitProcess(42);
 }

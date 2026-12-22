@@ -99,7 +99,9 @@ impl Backing for Ram {
         None
     }
 
-    fn missed(&mut self, _: u32, _: bool) {}
+    fn missed(&mut self, _: u32, _: bool) -> sake_guestmem::backing::Filled {
+        sake_guestmem::backing::Filled::Any
+    }
 
     /// 表が無いので、どの頁も速い経路で書かれない。
     fn protect_code(&mut self, _: sake_guestmem::Page) -> bool {
@@ -201,6 +203,11 @@ pub(super) fn x87_case(seed: u64, count: usize) -> Case {
 /// 種 `seed` の、x87 と MMX の命令を混ぜた列 (先頭へ戻って何周もする) の場合 ([`sake_harness::mmx_program`]・[`sake_harness::x87_entry`])。
 pub(super) fn mmx_case(seed: u64, count: usize) -> Case {
     looping_case(seed, count, sake_harness::mmx_program, sake_harness::x87_entry)
+}
+
+/// 種 `seed` の、MMX の命令だけの列 (先頭へ戻って何周もする) の場合 ([`sake_harness::mmx_run`]・[`sake_harness::mmx_entry`])。
+pub(super) fn mmx_only_case(seed: u64, count: usize) -> Case {
+    looping_case(seed, count, sake_harness::mmx_run, sake_harness::mmx_entry)
 }
 
 /// 種 `seed` で `program` の `count` 個の命令の列に先頭へ戻る分岐を足し、`entry` の入口の状態にした場合。

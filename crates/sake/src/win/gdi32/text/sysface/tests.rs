@@ -1,10 +1,11 @@
 //! 機械のフォント (msgothic.ttc) の面の読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
-use super::{CharRange, FontFile, Panose, ScanControl};
+use super::{CharRange, FontFile, OutlineUnits, Panose, ScanControl};
+use crate::win::gdi32::text::bytecode::Ppem;
 use crate::win::gdi32::text::cleartype::Dropout;
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
-fn gothic() -> FontFile {
+pub(in crate::win::gdi32::text) fn gothic() -> FontFile {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let (_, bytes) = fonts.into_iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
     FontFile::parse(&bytes).unwrap()
@@ -18,13 +19,13 @@ fn units(text: &str) -> Vec<u16> {
 #[test]
 fn the_collection_faces_are_named_in_every_language() {
     let file = gothic();
-    let names: Vec<(Vec<Vec<u16>>, Vec<u16>)> = file.faces.iter().map(|face| (face.names.clone(), face.english.clone())).collect();
+    let names: Vec<(Vec<Vec<u16>>, Vec<u16>, Vec<u16>)> = file.faces.iter().map(|face| (face.names.clone(), face.english.clone(), face.japanese.clone())).collect();
     assert_eq!(
         names,
         [
-            (vec![units("MS Gothic"), units("ＭＳ ゴシック")], units("MS Gothic")),
-            (vec![units("MS UI Gothic")], units("MS UI Gothic")),
-            (vec![units("MS PGothic"), units("ＭＳ Ｐゴシック")], units("MS PGothic")),
+            (vec![units("MS Gothic"), units("ＭＳ ゴシック")], units("MS Gothic"), units("ＭＳ ゴシック")),
+            (vec![units("MS UI Gothic")], units("MS UI Gothic"), units("MS UI Gothic")),
+            (vec![units("MS PGothic"), units("ＭＳ Ｐゴシック")], units("MS PGothic"), units("ＭＳ Ｐゴシック")),
         ]
     );
 }
@@ -58,6 +59,39 @@ fn the_pgothic_advances_follow_hmtx() {
     assert_eq!(gothic_letters, 6656);
 }
 
+/// GetOutlineTextMetricsA の寸法の欄 (三つの面で同じ、PANOSE の等幅の印だけ違う) と、日本語の名前。
+#[test]
+fn the_pgothic_outline_units_are_read() {
+    let file = gothic();
+    let units_of = |panose: [u8; 10]| OutlineUnits {
+        panose,
+        embedding: 8,
+        selection: 0x40,
+        slope: [1, 0],
+        italic_angle: 0,
+        typo: [220, -36, 0],
+        bounds: [-250, -35, 255, 220],
+        mac: [220, -36, 0],
+        lowest_ppem: 25,
+        subscript: [128, 128, 0, 92],
+        superscript: [128, 128, 0, 220],
+        strikeout: [13, 66],
+        underline: [-17, 19],
+    };
+    assert_eq!(file.faces[0].outline, units_of([2, 11, 6, 9, 7, 2, 5, 8, 2, 4]));
+    assert_eq!(file.faces[1].outline, units_of([2, 11, 6, 0, 7, 2, 5, 8, 2, 4]));
+    assert_eq!(file.faces[2].outline, units_of([2, 11, 6, 0, 7, 2, 5, 8, 2, 4]));
+    let japanese: Vec<(u16, Vec<u16>)> = file.faces[2].spellings.iter().filter(|spelling| spelling.language == 0x411).map(|spelling| (spelling.id, spelling.units.clone())).collect();
+    assert_eq!(japanese, [(1, units("ＭＳ Ｐゴシック")), (2, units("標準")), (3, units("Microsoft:ＭＳ Ｐゴシック")), (4, units("ＭＳ Ｐゴシック"))]);
+}
+
+#[test]
+fn the_faces_share_one_copy_of_the_strikes() {
+    let file = gothic();
+    assert_eq!(file.strikes.len(), 1);
+    assert_eq!(file.faces.iter().map(|face| face.bitmaps).collect::<Vec<_>>(), [Some(0); 3]);
+}
+
 #[test]
 fn the_outlines_keep_their_control_points() {
     let file = gothic();
@@ -78,6 +112,8 @@ fn the_small_sizes_use_bitmaps_and_instructions() {
         assert_eq!(face.strikes, (7..=22).collect::<Vec<u8>>());
         assert!((1..23).all(|ppem| !face.draws_plain_outlines(ppem)));
         assert!((23..300).all(|ppem| face.draws_plain_outlines(ppem)));
+        assert!((1..21).all(|ppem| face.grays(ppem) == Some(false)));
+        assert!((21..300).all(|ppem| face.grays(ppem) == Some(true)));
     }
 }
 
@@ -86,6 +122,11 @@ fn the_scan_control_comes_from_the_prep_program() {
     for face in &gothic().faces {
         assert_eq!(face.scan_control, Some(ScanControl { filled: 64, stubs: 17 }));
         assert_eq!([17, 18, 64, 65].map(|ppem| face.dropout(ppem)), [None, Some(Dropout::WithoutStubs), Some(Dropout::WithoutStubs), Some(Dropout::Off)]);
+    }
+    // 命令を実行した大きさごとの補い方とも同じ。
+    let file = gothic();
+    for (face, ppem) in file.faces.iter().flat_map(|face| (18..=255).map(move |ppem| (face, ppem))) {
+        assert_eq!(file.hinted(face, 1, Ppem { wide: ppem, tall: ppem }).map(|glyph| glyph.dropout), face.dropout(ppem), "{ppem}");
     }
     let program = ScanControl { filled: 0x1234, stubs: 0x56 }.program();
     assert_eq!(ScanControl::read(&program), Some(ScanControl { filled: 0x1234, stubs: 0x56 }));
@@ -96,4 +137,28 @@ fn the_scan_control_comes_from_the_prep_program() {
         assert_eq!(ScanControl::read(&other), None, "{at}");
     }
     assert_eq!(ScanControl::read(&program[..33]), None);
+}
+
+/// LTSH の yPels を fontTools 4.69 で読んだ値と比べること: 等幅の面は表が無く、MS UI Gothic のかなは全て 1、MS PGothic のかなは字ごと。
+#[test]
+fn the_linear_sizes_are_read() {
+    let file = gothic();
+    let of = |face: usize, ch| file.linear_from(&file.faces[face], glyph(&file, face, ch));
+    let letters = ['A', 'ｱ', 'ｩ', 'ﾀ', 'ぐ', 'ち', 'ァ', 'ー', '漢'];
+    assert_eq!(letters.map(|ch| of(0, ch)), [None; 9]);
+    assert_eq!(letters.map(|ch| of(1, ch)), [Some(1); 9]);
+    assert_eq!(letters.map(|ch| of(2, ch)), [1, 18, 27, 19, 31, 12, 32, 14, 1].map(Some));
+    assert_eq!(file.linear_from(&file.faces[2], u16::MAX), None);
+}
+
+/// 送り幅の両端が、箱の左の端から fontTools 4.69 で読んだ左の余白だけ左と、そこから送り幅だけ右であること。hmtx の外のグリフは断ること。
+#[test]
+fn the_advance_starts_at_the_left_bearing() {
+    let file = gothic();
+    let of = |face: usize, ch, left| file.sides(&file.faces[face], glyph(&file, face, ch), left);
+    assert_eq!([of(0, 'A', 4), of(0, '漢', 14), of(2, 'ｱ', 11), of(2, 'ｱ', 8), of(2, ' ', 0)], [[0, 128], [0, 256], [0, 158], [-3, 155], [0, 78]].map(Some));
+    // numberOfHMetrics (22289) から後ろのグリフは、最後の送り幅と、左の余白だけの並び。
+    let last = file.faces[0].advances[22288];
+    assert_eq!([22289, 22290].map(|glyph| file.sides(&file.faces[0], glyph, 0).map(|[start, end]| end - start)), [Some(i64::from(last)); 2]);
+    assert_eq!(file.sides(&file.faces[2], u16::MAX, 0), None);
 }

@@ -1,5 +1,5 @@
 //! キーボードの配列の関数 (GetKeyboardLayout・GetKeyboardLayoutNameA・LoadKeyboardLayoutA・
-//! GetKeyboardState・MapVirtualKeyExA・ToAsciiEx・ToUnicode・GetKeyboardType)。
+//! GetKeyboardState・SetKeyboardState・MapVirtualKeyExA・ToAsciiEx・ToUnicode・GetKeyboardType)。
 //!
 //! 配列は米国の配列 (kbdus、HKL 0x04090409、名前 "00000409") の一つだけで、全てのスレッドが使う。
 //! 文字は [`crate::win::user32::input::keys::us_char`]、走査コードは [`crate::win::user32::layout`] (guest/keyboard.golden)。
@@ -18,11 +18,12 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// キーボードの配列の関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
     api!(User32, "GetKeyboardLayout", get_keyboard_layout, crate::win::api::FirstUse::SIZED),
     api!(User32, "GetKeyboardLayoutNameA", get_keyboard_layout_name_a),
     api!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a),
     api!(User32, "GetKeyboardState", get_keyboard_state),
+    api!(User32, "SetKeyboardState", set_keyboard_state),
     api!(User32, "MapVirtualKeyExA", map_virtual_key_ex_a),
     api!(User32, "ToAsciiEx", to_ascii_ex),
     api!(User32, "ToUnicode", to_unicode),
@@ -115,6 +116,23 @@ fn get_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Result<Rep
     let at = ctx.at();
     let bytes = ctx.dll().queues.get(&at.thread).map_or_else(queueless, |queue| queue.keys.bytes());
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported("GetKeyboardState", User32Case::UnwritablePlace))?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: 256 バイトを読めなければ `Unsupported`。待ち行列を作る kome の失敗なら `End`
+/// - 後: 呼んだスレッドだけの同期のキーの状態を [`Keys::set_from`] の形にして TRUE (最後のエラーは変えない)。待ち行列の無いスレッドには待ち行列を作る @test(sake::guests kbstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 待ち行列を作る途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn set_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (state,): (u32,)) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    let mut bytes = [0u8; 256];
+    abi::read_into(ctx.core().process, ctx.env(), Va::new(state), &mut bytes).or_fault()?.map_err(|_| unsupported("SetKeyboardState", User32Case::UnreadableKeyState))?;
+    crate::win::user32::msg::ensure_queue_in(ctx, thread)?;
+    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.keys = Keys::set_from(bytes);
     Ok(Reply::Return(TRUE))
 }
 

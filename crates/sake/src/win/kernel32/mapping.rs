@@ -17,7 +17,7 @@ use kome::{BackingId, ProcessId, Prot};
 
 use crate::end::End;
 use crate::guest::{PAGE, align_up};
-use crate::host::HostPath;
+use crate::host::FoldedPath;
 use crate::win::{Answered, Reply};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
@@ -71,6 +71,14 @@ const VIEW_ALIGN: u32 = 0x1_0000;
 /// 写像の鍵 (プロセスの中で写像を一つに決める番号)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SectionKey(u32);
+
+#[cfg(kani)]
+impl SectionKey {
+    /// 証明で使う番号 `number` の写像の鍵。
+    pub(in crate::win) const fn proof(number: u32) -> SectionKey {
+        SectionKey(number)
+    }
+}
 
 /// 写像の権限 (CreateFileMappingA の保護の指定の PAGE_*)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -343,7 +351,7 @@ pub(in crate::win) struct Section {
     /// ハンドルがまだ開いている。
     handles_open: bool,
     /// 裏のファイルの道筋 (ページファイルの写像は None)。
-    file: Option<HostPath>,
+    file: Option<FoldedPath>,
 }
 
 /// プロセスの写像の表。
@@ -382,8 +390,8 @@ impl Mappings {
     /// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(&Self, &HostPath) -> Option<u32>)]
-    pub(in crate::win) fn largest_on(&self, path: &HostPath) -> Option<u32> {
+    #[flux_rs::spec(fn(&Self, &FoldedPath) -> Option<u32>)]
+    pub(in crate::win) fn largest_on(&self, path: &FoldedPath) -> Option<u32> {
         let mut largest = None;
         for section in self.sections.values() {
             if section.file.as_ref() == Some(path) {
@@ -402,8 +410,8 @@ impl Mappings {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 大きさはどの値でも (写像の大きさを覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, BackingId, ProcessId, u32, SectionProtect, bool, Option<HostPath>) -> Result<SectionKey, End>)]
-    fn insert(&mut self, backing: BackingId, holder: ProcessId, len: u32, protect: SectionProtect, reserve: bool, file: Option<HostPath>) -> Result<SectionKey, End> {
+    #[flux_rs::spec(fn(&mut Self, BackingId, ProcessId, u32, SectionProtect, bool, Option<FoldedPath>) -> Result<SectionKey, End>)]
+    fn insert(&mut self, backing: BackingId, holder: ProcessId, len: u32, protect: SectionProtect, reserve: bool, file: Option<FoldedPath>) -> Result<SectionKey, End> {
         let key = SectionKey(self.next);
         self.next = self.next.checked_add(1).ok_or(state("写像の鍵の番号"))?;
         self.sections.insert(key, Section { backing, holder, len, protect, reserve, committed: BTreeSet::new(), views: 0, handles_open: true, file });
@@ -555,8 +563,8 @@ fn existing_name(ctx: &mut Ctx<'_, '_, Kernel32>, shared: Shared) -> Result<Answ
 /// - 失敗: 変えうる ctx — 写像を入れた後でハンドルが尽きれば止まる
 ///
 /// 篩型で絞らない: 大きさはどの値でも (写像の大きさを覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, BackingId, u32, (SectionProtect, bool), Option<ObjectName>, Option<HostPath>) -> Result<Handle, End>)]
-fn publish(ctx: &mut Ctx<'_, '_, Kernel32>, backing: BackingId, len: u32, (protect, reserve): (SectionProtect, bool), name: Option<ObjectName>, file: Option<HostPath>) -> Result<Handle, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, BackingId, u32, (SectionProtect, bool), Option<ObjectName>, Option<FoldedPath>) -> Result<Handle, End>)]
+fn publish(ctx: &mut Ctx<'_, '_, Kernel32>, backing: BackingId, len: u32, (protect, reserve): (SectionProtect, bool), name: Option<ObjectName>, file: Option<FoldedPath>) -> Result<Handle, End> {
     let process = ctx.process();
     let key = ctx.dll_mut().mappings.insert(backing, process, len, protect, reserve, file)?;
     let handle = ctx.parts().1.handles.insert(Object::Section(key, SectionRights::All)).ok_or(End::Limit(kome::Resource::HostMemory))?;
@@ -644,7 +652,7 @@ fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (mapping, access
     }
     let (key, rights) = match ctx.core().handles.get(Handle(mapping)) {
         Some(Object::Section(key, rights)) => (key, rights),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_) | Object::Process(_) | Object::Timer(_) | Object::Snapshot(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_) | Object::Process(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Snapshot(_) | Object::Change(_)) | None => {
             return Err(unsupported(api, Kernel32Case::MapViewOfOtherHandle));
         }
     };
@@ -725,9 +733,9 @@ pub(in crate::win) fn release(env: &mut crate::win::Env<'_>, backing: BackingId,
 mod proofs;
 
 mod backed;
-pub(in crate::win) use backed::{SectionReads, settled, written};
-pub(in crate::win::kernel32) use backed::{Cut, USER_MAPPED_FILE, cut, follow_move, held, held_below};
-use backed::create_backed;
+pub(in crate::win) use self::backed::{SectionReads, settled, written};
+pub(in crate::win::kernel32) use self::backed::{Cut, USER_MAPPED_FILE, cut, follow_move, held, held_below};
+use self::backed::create_backed;
 
 #[cfg(test)]
 mod tests {

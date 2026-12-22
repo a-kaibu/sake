@@ -33,8 +33,8 @@ mod text;
 #[cfg(kani)]
 mod proofs;
 
-use board::{CF_LOCALE, Data, Format, Notice};
-use text::TextFormat;
+use self::board::{PlacedBlock, CF_LOCALE, Data, Format, Notice};
+use self::text::TextFormat;
 
 /// クリップボードの関数。
 pub static APIS: [Api; 18] = [
@@ -167,7 +167,7 @@ fn window_number(hwnd: Option<Hwnd>) -> u32 {
 fn send_here(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Then) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("クリップボードの窓が無い"))?;
     if window.thread != ctx.thread() {
-        return Err(unsupported(api, User32Case::SendToOtherThreadWindow));
+        return Err(unsupported(api, User32Case::MessageToOtherThreadWindow));
     }
     send(ctx, hwnd, message, Arg::Value(wparam), Arg::Value(lparam), then)
 }
@@ -246,8 +246,8 @@ fn post_updates(ctx: &mut Ctx<'_, '_, User>, notice: &Notice, after: Announced) 
         let Some(thread) = ctx.dll().window(listener.0).map(|window| window.thread) else { continue };
         let time = TickCount::at(ctx.now());
         let pt = ctx.dll().desktop.cursor;
-        let (user, core, env) = ctx.parts();
-        super::msg::post(user, core.process, env, thread, super::Message { hwnd: listener.0, message: WM_CLIPBOARDUPDATE, wparam: notice.count, lparam: 0, time, pt })?;
+        let (user, _, env) = ctx.parts();
+        super::msg::post(user, env, thread, super::Message { hwnd: listener.0, message: WM_CLIPBOARDUPDATE, wparam: notice.count, lparam: 0, time, pt })?;
     }
     match after {
         Announced::Value(value) => Ok(Reply::Return(value)),
@@ -260,7 +260,7 @@ fn post_updates(ctx: &mut Ctx<'_, '_, User>, notice: &Notice, after: Announced) 
 }
 
 /// # 契約
-/// - 拒む: 別のスレッドの持ち主は `Unsupported`
+/// - 拒む: 別のスレッドの持ち主と、別のプロセスの置いた中身は `Unsupported`
 /// - 後: 開いていなければ ERROR_CLIPBOARD_NOT_OPEN で FALSE。持ち主がいれば WM_DESTROYCLIPBOARD を送り、戻れば (いなければすぐに) 空にして TRUE @test(sake::guests clipboard::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 空にする途中で止まる
@@ -278,15 +278,30 @@ fn empty_clipboard(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     }
 }
 
+/// 呼んだスレッドのプロセスのブロック `block` の手。
+///
+/// # 契約
+/// - 拒む: 別のプロセスのブロックは `Unsupported` (Windows は中身を写す)
+/// - 後: 置いたときの手 @test(sake::guests clipboard::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 手はどの値でも (返すだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &str, PlacedBlock) -> Result<u32, End>)]
+fn own_block(ctx: &Ctx<'_, '_, User>, api: &'static str, block: PlacedBlock) -> Result<u32, End> {
+    block.within(ctx.core().pid).ok_or(unsupported(api, User32Case::ClipboardOtherProcess))
+}
+
 /// 空にする。
 ///
 /// # 契約
-/// - 拒む: 置いた手をゲストが解放していれば `Unsupported`
+/// - 拒む: 別のプロセスの手か、置いた手をゲストが解放していれば `Unsupported`
 /// - 後: 形式を無くし、開いた窓を持ち主にし、置いた手と作った手を解放して TRUE @test(sake::guests clipboard::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 空にした後で手を解放する途中で止まる
 fn emptied(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
     for handle in ctx.dll_mut().clipboard.empty() {
+        let handle = own_block(ctx, "EmptyClipboard", handle)?;
         super::needs::free_global(ctx, "EmptyClipboard", handle)?;
     }
     Ok(Reply::Return(TRUE))
@@ -326,7 +341,7 @@ const fn drawn_format(format: u32) -> bool {
 }
 
 /// # 契約
-/// - 拒む: 画像と表示用の形式、持ち主のいない遅い描画、Global のメモリの手でない中身、捨てたブロック、2 バイトより短い CF_UNICODETEXT は `Unsupported`
+/// - 拒む: 画像と表示用の形式、別のプロセスの置いた前の中身、持ち主のいない遅い描画、Global のメモリの手でない中身、捨てたブロック、2 バイトより短い CF_UNICODETEXT は `Unsupported`
 /// - 後: 開いていないか形式 0 なら ERROR_CLIPBOARD_NOT_OPEN で 0。NULL は遅い描画の形式にして 0 (最後のエラーは変えない)。他は手を置いて (文字の形式は最後の字を 0 にし、替えた前の手は解放する) 同じ手を返す。最後のエラーは、動かせるブロックなら 0、固定のブロックなら変えない @test(sake::guests clipboard::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 中身の終わりを書くか、前の手を解放する途中で止まる
@@ -359,9 +374,10 @@ fn set_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format, handle): (u32, u32))
         if super::needs::global_moveable(ctx, API, handle)? {
             ctx.set_last_error(WinError::SUCCESS)?;
         }
-        Data::Placed(handle)
+        Data::Placed(PlacedBlock::new(ctx.core().pid, handle))
     };
     if let Some(old) = ctx.dll_mut().clipboard.place(format, data) {
+        let old = own_block(ctx, API, old)?;
         super::needs::free_global(ctx, API, old)?;
     }
     Ok(Reply::Return(handle))
@@ -399,7 +415,7 @@ fn get_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format,): (u32,)) -> Result<
 /// `wanted` の中身の手を返す。
 ///
 /// # 契約
-/// - 拒む: 別のスレッドの持ち主の遅い描画、測っていない地域の CF_LOCALE、測っていない字の変換は `Unsupported`
+/// - 拒む: 別のスレッドの持ち主の遅い描画、別のプロセスの置いた中身、測っていない地域の CF_LOCALE、測っていない字の変換は `Unsupported`
 /// - 後: 無い形式は ERROR_NOT_FOUND で NULL。遅い描画の形式 (か、作る元が遅い描画) なら持ち主へ WM_RENDERFORMAT を送って続ける。置いた形式は置いた手、足した形式は作った新しい手を返して最後のエラーは 0。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::guests clipboard2::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを作る途中で止まる
@@ -407,13 +423,17 @@ fn get(ctx: &mut Ctx<'_, '_, User>, wanted: Format) -> Result<Reply, End> {
     const API: &str = "GetClipboardData";
     let contents = match ctx.dll().clipboard.data(wanted) {
         None => return ctx.fail(NOT_FOUND, 0),
-        Some(Data::Placed(handle)) => return ctx.fail(WinError::SUCCESS, handle),
+        Some(Data::Placed(block)) => {
+            let handle = own_block(ctx, API, block)?;
+            return ctx.fail(WinError::SUCCESS, handle);
+        }
         Some(Data::Delayed) => return render(ctx, wanted, wanted),
         Some(Data::Made) if wanted == CF_LOCALE => super::input::keyboard::language().to_le_bytes().to_vec(),
         Some(Data::Made) => {
             let source = TextFormat::of(wanted).and_then(|text| ctx.dll().clipboard.source(text)).ok_or(state("足した文字の形式の元が無い"))?;
             let from = source.from.format();
-            let Some(Data::Placed(handle)) = ctx.dll().clipboard.data(from) else { return render(ctx, from, wanted) };
+            let Some(Data::Placed(block)) = ctx.dll().clipboard.data(from) else { return render(ctx, from, wanted) };
+            let handle = own_block(ctx, API, block)?;
             let (_, bytes) = super::needs::global_bytes(ctx, API, handle)?;
             let locale = locale(ctx)?;
             let page = text::locale_page(locale).ok_or(unsupported(API, User32Case::ClipboardLocale))?;
@@ -422,7 +442,8 @@ fn get(ctx: &mut Ctx<'_, '_, User>, wanted: Format) -> Result<Reply, End> {
     };
     let Some((handle, at)) = super::needs::alloc_global(ctx, API, contents.len())? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
     write(ctx, at, &contents)?;
-    ctx.dll_mut().clipboard.keep(wanted, handle);
+    let block = PlacedBlock::new(ctx.core().pid, handle);
+    ctx.dll_mut().clipboard.keep(wanted, block);
     ctx.fail(WinError::SUCCESS, handle)
 }
 
@@ -452,7 +473,8 @@ fn render(ctx: &mut Ctx<'_, '_, User>, source: Format, wanted: Format) -> Result
 fn locale(ctx: &mut Ctx<'_, '_, User>) -> Result<u32, End> {
     const API: &str = "GetClipboardData";
     match ctx.dll().clipboard.data(CF_LOCALE) {
-        Some(Data::Placed(handle)) => {
+        Some(Data::Placed(block)) => {
+            let handle = own_block(ctx, API, block)?;
             let (_, bytes) = super::needs::global_bytes(ctx, API, handle)?;
             let word = bytes.first_chunk::<4>().ok_or(unsupported(API, User32Case::ClipboardLocale))?;
             Ok(u32::from_le_bytes(*word))

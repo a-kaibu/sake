@@ -1,7 +1,7 @@
 // 性能のゲート: node node/bench.mjs <sake_node.wasm> <ゲストのディレクトリ> [--against <変更前のリポジトリ>] [--update]
 //
 // 試験のゲストを Node のホストで、翻訳したブロック (V8) と参照実行器で何度か動かし、
-// 時間は中央値を、数 (命令・翻訳・呼び返し・記憶) はそのままを、docs/bench.json の基準と比べる。
+// 数 (命令・翻訳・呼び返し・記憶) を docs/bench.json の基準と比べる。
 // - 数は決まった入力から決まるので、基準と違えば落ちる (増えたら退行、減ったら基準を書き直す)。
 // - 時間は記録した機械の時間と比べない: CI のランナーは CPU の種類も混み具合も毎回違い、記録した機械の時間との
 //   比は 1.5 倍以上揺れる (同じコードで 436〜733 ms)。基準の時間は書き直すときの参考として残す。
@@ -12,11 +12,19 @@
 //   - 壁時計ではなく、このプロセスの CPU 時間 (process.cpuUsage) を測る (待たされた時間を数えない)。
 //   - `--single-threaded` の子プロセスで測る (V8 の背景のコンパイル・GC の CPU 時間と、それが終わる時機の
 //     揺れを、測る実行の中へ決まった順で入れる)。
+//   - 各側の sake_node.wasm の module は比べ終わるまで持ち続ける (`Side`)。Sake を毎回作り直すと、GC が module を片付けた
+//     側だけ V8 が次の実行の中で訳し直し、変えていない側と比べて 2 倍の CPU 時間が何十組も続いた (GC の時機は
+//     割り当てたバイト数で決まるので、測り直しても同じ側が遅いまま)。
+//   - 組を測る前に各側を `ab.warm` 回ずつ動かす。初めの 20 回ほどは V8 が sake_node.wasm の関数を最適化し直す時間が、
+//     関数ごとに違う回に入り、同じ速さでも比が 1.4 まで揺れる。温める回が 12 回だった頃は、420 組の中央値が 1.00 の
+//     変更でも初めの 3 組の中央値が 1.15 になり、CI が二度とも上限を超えた。`SETTLED` 回より少なくしない。
 //   - 組ごとに各側を `ab.runs` 回ずつ交互に動かし、各側の最小を取る (割り込まれた回を捨てる)。
 //   - 中央値が上限を超えたら組を測り直し、二度とも超えたときだけ落ちる (本当の退行は二度とも超える)。
 //   CPU 時間は実行の全体 (翻訳したブロックの Module・Instance・初回呼び出しを含む) を数える。翻訳した Wasm の
 //   バイト数と命令の並びは数のゲート (wasm_bytes・engine_bytes・sake bench の生成物の一覧) が決まった値で確かめる。速度の比 (`speedups`) は翻訳したブロックが
-//   参照実行器より何倍速いかで、前後の比較とは別に確かめる (両方が同じだけ遅くなると比は変わらない)。
+//   参照実行器より何倍速いかで、前後の比較とは別に確かめる (両方が同じだけ遅くなると比は変わらない)。隣の仕事は
+//   時間を延ばすだけなので、比には各側の回の最小の実行時間 (`run_ms`) を使い、シナリオは一回ずつ交互に動かす
+//   (一つのシナリオの全ての回が混んだ間に入ると、中央値の比はコードを変えなくても 4 から 2.64 まで落ちた)。
 // - 記憶は docs/memory-budget.json の内訳ごとの上限を超えたら落ちる。内訳はどれも測る (測らない内訳を予算に
 //   書かない)。process はシナリオごとに別の Node のプロセスで一度動かしたときの最大の RSS (V8 が作った機械語、
 //   Module・Instance、JavaScript のオブジェクト、GC 待ちを含む実際のプロセスの記憶)。記憶の値は繰り返した回の最大。
@@ -25,7 +33,10 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import v8 from "node:v8";
+import vm from "node:vm";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
@@ -36,9 +47,14 @@ const median = (values) => {
   return sorted[Math.floor(sorted.length / 2)];
 };
 
+// 回の最小: 割り込まれて延びた回を捨てる。
+const least = (values) => Math.min(...values);
+
+// 全てのシナリオを `repeat` 回ずつ、一回ごとに交互に動かす順 (混んだ間を一つのシナリオに偏らせない)。
+const interleaved = (names, repeat) => Array.from({ length: repeat }, () => names).flat();
+
 // 前後の比較の一組: 各側の回の CPU 時間 (マイクロ秒) の最小の比 (後 / 前)。どちらも 0 なら 1。
 function pairRatio(after, before) {
-  const least = (values) => Math.min(...values);
   const [a, b] = [least(after), least(before)];
   return b === 0 ? (a === 0 ? 1 : Infinity) : a / b;
 }
@@ -51,7 +67,57 @@ async function verdict(firstRatios, again, maxRatio) {
   return { medians, slower: medians.every((value) => value > maxRatio) };
 }
 
+// 前後の比較の片側。動かす口は `run` だけで、`open` が compile した module をこの値が持つ間、V8 は同じバイト列を読み込む
+// どの Sake にも同じ機械語を使う。`execute(SakeClass, wasmPath)` が一回を動かす。
+class Side {
+  #module;
+  #SakeClass;
+  #wasmPath;
+  #execute;
+
+  constructor(module, SakeClass, wasmPath, execute) {
+    this.#module = module;
+    this.#SakeClass = SakeClass;
+    this.#wasmPath = wasmPath;
+    this.#execute = execute;
+  }
+
+  static async open(SakeClass, wasmPath, execute) {
+    return new Side(await WebAssembly.compile(fs.readFileSync(wasmPath)), SakeClass, wasmPath, execute);
+  }
+
+  async run() {
+    if (!(this.#module instanceof WebAssembly.Module)) throw new Error(`${this.#wasmPath} の module を持っていない`);
+    return this.#execute(this.#SakeClass, this.#wasmPath);
+  }
+}
+
+// V8 が sake_node.wasm の関数を最適化し終えるまでに各側を動かす回数。
+const SETTLED = 40;
+
+// 比べる前に温める回数が足りているか。
+function settled({ warm }) {
+  return warm >= SETTLED;
+}
+
+// 前後の比較: 各側を `warm` 回ずつ動かしてから、`pairs` 組の CPU 時間の比 (後 / 前) を測る。順は回ごとに入れ替える。
+async function compare(sides, { warm, pairs, runs }) {
+  const order = (at) => (at % 2 === 0 ? ["after", "before"] : ["before", "after"]);
+  for (let run = 0; run < warm; run++) for (const side of order(run)) await sides[side].run();
+  const ratios = [];
+  for (let pair = 0; pair < pairs; pair++) {
+    const got = { after: [], before: [] };
+    for (let run = 0; run < runs; run++) for (const side of order(pair + run)) got[side].push((await sides[side].run()).cpuMicros);
+    ratios.push(pairRatio(got.after, got.before));
+  }
+  return ratios;
+}
+
 if (process.argv[2] === "--test-ab") {
+  // V8 が落ち着く前の回を比べない。
+  assert.ok(settled({ warm: SETTLED }));
+  assert.ok(!settled({ warm: SETTLED - 1 }));
+  assert.ok(settled(JSON.parse(fs.readFileSync(new URL("../docs/bench.json", import.meta.url), "utf8")).ab));
   // 割り込まれた回 (大きい値) は最小で捨てる。
   assert.equal(pairRatio([100, 300, 100], [100, 100, 400]), 1);
   assert.equal(pairRatio([150, 160], [100, 120]), 1.5);
@@ -65,6 +131,38 @@ if (process.argv[2] === "--test-ab") {
   assert.deepEqual(await verdict([1.3, 1.4, 1.2], again([1.0, 1.05, 0.98]), 1.15), { medians: [1.3, 1.0], slower: false });
   assert.deepEqual(await verdict([1.5, 1.5, 1.5], again([1.5, 1.4, 1.6]), 1.15), { medians: [1.5, 1.5], slower: true });
   assert.equal(measuredAgain, 2);
+  // 回の半分より多くが割り込まれても、最小は割り込まれない回の時間のまま。
+  assert.equal(least([48, 47, 20, 49, 50]), 20);
+  assert.deepEqual(interleaved(["a", "b"], 3), ["a", "b", "a", "b", "a", "b"]);
+  // 側が生きている間は、実行と実行の間に GC が走っても module が残る (側を捨てれば片付くことも確かめ、試験が GC を起こせて
+  // いることを示す)。温める回は比に入らない (遅い初めの 2 回を比べない)。
+  const empty = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sake-ab-")), "empty.wasm");
+  fs.writeFileSync(empty, Uint8Array.of(0, 0x61, 0x73, 0x6d, 1, 0, 0, 0));
+  v8.setFlagsFromString("--expose-gc");
+  const collect = vm.runInNewContext("gc");
+  const compile = WebAssembly.compile;
+  const modules = [];
+  WebAssembly.compile = async (bytes) => {
+    const module = await compile(bytes);
+    modules.push(new WeakRef(module));
+    return module;
+  };
+  // WeakRef の指す値は、作ったか読んだ job の間は片付かないので、次の job まで待ってから集める。
+  const alive = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    collect();
+    return modules.map((module) => module.deref() !== undefined);
+  };
+  const calls = { after: 0, before: 0 };
+  const fake = (name) => async () => ({ cpuMicros: ++calls[name] <= 2 ? 1000 : { after: 150, before: 100 }[name] });
+  let sides = { after: await Side.open(undefined, empty, fake("after")), before: await Side.open(undefined, empty, fake("before")) };
+  assert.deepEqual(await alive(), [true, true]);
+  assert.deepEqual(await compare(sides, { warm: 2, pairs: 2, runs: 1 }), [1.5, 1.5]);
+  assert.deepEqual(calls, { after: 4, before: 4 });
+  sides = undefined;
+  assert.deepEqual(await alive(), [false, false]);
+  WebAssembly.compile = compile;
+  fs.rmSync(path.dirname(empty), { recursive: true });
   process.exit(0);
 }
 
@@ -148,19 +246,13 @@ if (process.argv[2] === "--ab") {
   const { Sake: Before } = await import(pathToFileURL(path.join(against, "node/sake.mjs")).href);
   const beforeWasm = path.join(against, "target/wasm32-unknown-unknown/release/sake_node.wasm");
   const scenario = bench.scenarios[name];
-  const ratios = [];
-  for (let pair = 0; pair < Number(pairs); pair++) {
-    const got = { after: [], before: [] };
-    for (let run = 0; run < bench.ab.runs; run++) {
-      // 順は回ごとに入れ替える。
-      for (const side of (pair + run) % 2 === 0 ? ["after", "before"] : ["before", "after"]) {
-        const result = side === "after" ? await once(Sake, abWasm, scenario, slowdown) : await once(Before, beforeWasm, scenario, 1);
-        if (!result.report.end.startsWith("Exited")) throw new Error(`${name} (${side}): ${result.report.end}`);
-        got[side].push(result.cpuMicros);
-      }
-    }
-    ratios.push(pairRatio(got.after, got.before));
-  }
+  const execute = (factor) => async (SakeClass, wasmPath) => {
+    const result = await once(SakeClass, wasmPath, scenario, factor);
+    if (!result.report.end.startsWith("Exited")) throw new Error(`${name} (${wasmPath}): ${result.report.end}`);
+    return result;
+  };
+  const sides = { after: await Side.open(Sake, abWasm, execute(slowdown)), before: await Side.open(Before, beforeWasm, execute(1)) };
+  const ratios = await compare(sides, { warm: bench.ab.warm, pairs: Number(pairs), runs: bench.ab.runs });
   process.stdout.write(`${JSON.stringify(ratios)}\n`);
   process.exit(0);
 }
@@ -175,9 +267,11 @@ const measured = measuredPath === undefined ? {} : JSON.parse(fs.readFileSync(me
 for (const name of Object.keys(bench.scenarios)) {
   if (measuredPath !== undefined && measured[name] === undefined) throw new Error(`${measuredPath} に ${name} の値が無い`);
 }
-for (const [name, scenario] of measuredPath === undefined ? Object.entries(bench.scenarios) : []) {
-  const results = [];
-  for (let at = 0; at < bench.repeat; at++) results.push(await once(Sake, wasm, scenario, slowdown));
+const names = measuredPath === undefined ? Object.keys(bench.scenarios) : [];
+const runs = new Map(names.map((name) => [name, []]));
+for (const name of interleaved(names, bench.repeat)) runs.get(name).push(await once(Sake, wasm, bench.scenarios[name], slowdown));
+for (const [name, results] of runs) {
+  const scenario = bench.scenarios[name];
   for (const result of results) {
     if (!result.report.end.startsWith("Exited")) throw new Error(`${name}: ${result.report.end}`);
   }
@@ -201,7 +295,7 @@ for (const [name, scenario] of measuredPath === undefined ? Object.entries(bench
     process_rss_bytes: memory.rss,
     v8_heap_bytes: memory.heap,
     load_ms: median(results.map((result) => ms(result.loadNanos))),
-    run_ms: median(results.map((result) => ms(result.runNanos))),
+    run_ms: least(results.map((result) => ms(result.runNanos))),
     instantiate_ms: median(results.map((result) => ms(result.instantiateNanos))),
     first_call_ms: median(results.map((result) => ms(result.firstCallNanos))),
   };

@@ -27,8 +27,5 @@ pub static APIS: [Api; 1] = [
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (code,): (u32,)) -> Result<Reply, End> {
-    if ctx.core().threads.len() <= 1 {
-        return needs::exit_process(ctx, ctx.thread(), code);
-    }
     needs::end_thread(ctx, ctx.thread(), code)
 }

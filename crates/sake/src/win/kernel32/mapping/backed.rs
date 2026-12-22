@@ -10,7 +10,7 @@ use kome::{IoId, IoOutcome};
 use super::{SectionProtect, align_up, existing_name, publish};
 use crate::end::End;
 use crate::guest::{PAGE, host_len, len64};
-use crate::host::{HostPath, Payload, Transfer};
+use crate::host::{FoldedPath, Payload, Transfer};
 use crate::svc::files::FileKey;
 use crate::win::api::{pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
@@ -36,7 +36,7 @@ pub(in crate::win) type SectionReads = BTreeMap<IoId, SectionRead>;
 pub(in crate::win) struct SectionRead {
     api: &'static str,
     /// 裏のファイルの道筋 (読む間に消えるか置き換わったら None)。
-    path: Option<HostPath>,
+    path: Option<FoldedPath>,
     /// 写像の大きさ。
     len: u32,
     /// 読むバイト数。
@@ -92,7 +92,7 @@ pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
     let key = match ctx.core().handles.get(Handle(file)) {
         Some(Object::File(key)) => key,
         None | Some(Object::Event(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_) | Object::Process(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_)) => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Change(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_) | Object::Process(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_)) => {
             return Err(unsupported(api, Kernel32Case::MappingOfOtherHandle));
         }
     };
@@ -228,8 +228,8 @@ pub(in crate::win) fn written(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileKey, of
 /// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &HostPath) -> Option<u32>)]
-pub(in crate::win::kernel32) fn held(ctx: &Ctx<'_, '_, Kernel32>, path: &HostPath) -> Option<u32> {
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &FoldedPath) -> Option<u32>)]
+pub(in crate::win::kernel32) fn held(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> Option<u32> {
     let dll = ctx.dll();
     let mut largest = dll.mappings.largest_on(path);
     for read in dll.section_reads.values() {
@@ -244,7 +244,7 @@ pub(in crate::win::kernel32) fn held(ctx: &Ctx<'_, '_, Kernel32>, path: &HostPat
 ///
 /// # 契約
 /// - 後: 裏のファイルの道筋が `path` の下 (`path` そのものは除く) の写像があれば真 @test(sake::guests filemapro::the_default_host_matches_windows)
-pub(in crate::win::kernel32) fn held_below(ctx: &Ctx<'_, '_, Kernel32>, path: &HostPath) -> bool {
+pub(in crate::win::kernel32) fn held_below(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> bool {
     let dll = ctx.dll();
     let backed = dll.mappings.sections.values().filter_map(|section| section.file.as_ref());
     backed.chain(dll.section_reads.values().filter_map(|read| read.path.as_ref())).any(|file| {
@@ -257,7 +257,7 @@ pub(in crate::win::kernel32) fn held_below(ctx: &Ctx<'_, '_, Kernel32>, path: &H
 /// # 契約
 /// - 後: `from` を裏にする写像の裏の道筋は `to`。前に `to` を裏にしていた写像 (`from` と違うとき) は中身を保ってファイルから離れる (guest/filemapro.golden の move・replace・delete の still) @test(sake::guests filemapro::the_default_host_matches_windows)
 /// - 変える: ctx
-pub(in crate::win::kernel32) fn follow_move(ctx: &mut Ctx<'_, '_, Kernel32>, from: &HostPath, to: Option<&HostPath>) {
+pub(in crate::win::kernel32) fn follow_move(ctx: &mut Ctx<'_, '_, Kernel32>, from: &FoldedPath, to: Option<&FoldedPath>) {
     let dll = ctx.dll_mut();
     for section in dll.mappings.sections.values_mut() {
         relink(&mut section.file, from, to);
@@ -272,7 +272,7 @@ pub(in crate::win::kernel32) fn follow_move(ctx: &mut Ctx<'_, '_, Kernel32>, fro
 /// # 契約
 /// - 後: `from` は `to` に、`from` と違う `to` は `None` (置き換わった) になり、他は変わらない @test(sake::guests filemapro::the_default_host_matches_windows)
 /// - 変える: file
-fn relink(file: &mut Option<HostPath>, from: &HostPath, to: Option<&HostPath>) {
+fn relink(file: &mut Option<FoldedPath>, from: &FoldedPath, to: Option<&FoldedPath>) {
     if file.as_ref() == Some(from) {
         *file = to.cloned();
     } else if file.as_ref() == to {

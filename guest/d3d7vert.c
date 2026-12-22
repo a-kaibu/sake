@@ -182,7 +182,7 @@ static void draw_line_case(DEV *dev, SURFACE *rt, const char *tag, XV *verts, DW
     put("\r\n");
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -389,5 +389,5 @@ int WINAPI entry(void) {
         put("\r\n");
     }
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }

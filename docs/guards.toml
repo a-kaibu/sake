@@ -95,7 +95,7 @@ tests = [
     "sake-host-native::native_host native_host::an_empty_root_is_the_current_directory",
 ]
 functions = [
-    "crates/sake-host-native/src/lib.rs storage_root",
+    "crates/sake-host-native/src/program.rs storage_root",
 ]
 
 [[guard]]
@@ -255,10 +255,11 @@ tests = [
     "sake::guests tickcount::any_working_host_matches_windows",
     "sake::guests tickcount::the_default_host_matches_windows",
     "sake::tickcount64 native_clock_invariants_match_windows",
+    "sake::clockspin every_thread_reads_the_clock_of_its_own_slice",
     "sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap",
 ]
 functions = [
-    "crates/sake/src/win/kernel32/clock.rs get_tick_count",
+    "crates/sake/src/win/userland.rs show_clock",
     "crates/sake/src/win/kernel32/clock.rs get_tick_count64",
 ]
 
@@ -861,9 +862,9 @@ tests = [
 functions = [
     "crates/sake/src/mem.rs Backings::insert",
     "crates/sake/src/mem.rs Backings::remove",
-    "crates/sake/src/run.rs Runtime::drain",
+    "crates/sake/src/run/drain.rs Runtime::drain",
     "crates/sake/src/run.rs Runtime::finish",
-    "crates/sake/src/run.rs Runtime::reclaimed",
+    "crates/sake/src/run/drain.rs Runtime::reclaimed",
 ]
 
 [[guard]]
@@ -930,15 +931,21 @@ functions = [
 
 [[guard]]
 replaces = "menu-measured"
-keeps = "メニューの行は guest/menu.golden から build.rs が作った表だけで並べ、表に無い文字のある名前は測っていない幅で並べずに拒む。ウィンドウを忘れるときはメニューも壊す (guest/menu.golden の .destroy)"
+keeps = "メニューの行は guest/menu.golden (1252) と guest/menu.ja-golden・guest/menuchars.ja-golden (932) から build.rs が作った書体の表だけで並べ、書体は既定の ANSI コードページから MenuFont::of だけが選ぶ (幅の表は外から見えない)。名前の幅は続く文字の組の字詰めも含み、組を計った出力 (guest/menupairs.golden・menupairs.ja-golden・menukanji.txt) が無いか途中で終わっているか計れなかった項目があれば、表を作らない。表に無い文字のある名前は、測っていない幅で並べずに拒む。ウィンドウを忘れるときはメニューも壊す (guest/menu.golden の .destroy)"
 tests = [
-    "sake win::user32::menu::tests::a_name_with_an_unmeasured_char_is_refused",
+    "sake win::user32::menu::font::tests::a_name_with_an_unmeasured_char_is_refused",
+    "sake win::user32::menu::font::tests::a_mark_does_not_separate_a_pair",
+    "sake::tables tables::the_menu_table_refuses_missing_or_conflicting_widths",
+    "sake::guests menu_matches_japanese_windows",
+    "sake::guests menuchars_matches_japanese_windows",
+    "sake::guests menupairs_matches_japanese_windows",
+    "sake::guests menupairs::the_default_host_matches_windows",
     "sake::guests menu::any_working_host_matches_windows",
     "sake::guests menu::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_menu_scenario_translated_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/menu/mod.rs text_width",
+    "crates/sake/src/win/user32/menu/font.rs MenuFont::text_width",
     "crates/sake/src/win/user32/mod.rs User::forget",
 ]
 
@@ -959,6 +966,33 @@ functions = [
     "crates/sake-wasm/src/abi.rs fills",
     "crates/sake-wasm/src/fast.rs open",
     "crates/sake-wasmi/src/lib.rs Wasmi::missed",
+]
+
+[[guard]]
+replaces = "fast-path-entry"
+keeps = "速い経路で外れた頁を表に載せたとき、実行器は写しの変わった項目だけを書き直す (体験版 a3fd は外れるたびに表の全てを写し、6 億命令に 59 秒かかっていた)。表が別の所も変えたときは全てを写す"
+tests = [
+    "sake-wasm::differential fast::a_missed_page_rewrites_only_its_entry",
+    "sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same",
+    "sake::memory memory::a_table_copied_entry_by_entry_equals_the_whole_copy",
+]
+functions = [
+    "crates/sake-wasmi/src/lib.rs Wasmi::missed",
+    "crates/sake/src/mem/table.rs Table::fill",
+]
+
+[[guard]]
+replaces = "repeated-moves-at-once"
+keeps = "REP MOVS・REP STOS は、頁の中の続く回を memory.copy・memory.fill で一度に進め、メモリ・レジスタ・命令の数は一回ずつの参照実行器と同じ (体験版 113f は命令の 1 割を超える)"
+tests = [
+    "sake-wasm::differential fast::repeated_moves_and_stores_are_done_at_once",
+    "sake-wasm::differential fast::repeated_moves_and_stores_run_the_same",
+]
+functions = [
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs bulk",
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs copy",
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs each",
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs fill",
 ]
 
 [[guard]]

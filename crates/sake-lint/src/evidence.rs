@@ -14,7 +14,7 @@ pub(crate) const PROOFS_TSV: &str = "docs/proofs.tsv";
 pub(crate) const PROOFS_RULE: Rule = Rule {
     id: "proofs-listed",
     kind: crate::Kind::Ledger,
-    about: "Kani の証明とゲストの C の証明 (CBMC) が docs/proofs.tsv (検証条件と範囲) と一致し、Rust の証明の #[kani::unwind] が表の展開の上限と同じ",
+    about: "Kani の証明とゲストの C の証明 (CBMC) が docs/proofs.tsv (検証条件と範囲) と一致し、Rust の証明の #[kani::unwind] が表の展開の上限と同じで、証明のモジュールの宣言が一つ",
     check: proofs_listed,
     breaks: &[
         |repo| repo.append("crates/sake/src/win/gdi32/proofs.rs", "#[kani::proof]\nfn unlisted_gdi_proof() {}"),
@@ -29,6 +29,8 @@ pub(crate) const PROOFS_RULE: Rule = Rule {
         }),
         |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).flat_map(|line| [line, "
 "]).collect()),
+        // マージで両方の宣言を残したもの (Kani のときだけコンパイルが通らない)。
+        |repo| repo.append("crates/sake/src/win/user32/place.rs", "#[cfg(kani)]\nmod proofs;"),
     ],
 };
 
@@ -54,6 +56,12 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
                 unwinds.push((path, at.saturating_add(1), name.to_owned(), unwind.take()));
                 marked = false;
             }
+        }
+    }
+    // 証明のモジュールは cfg(kani) の中なので、二重の宣言はふつうのビルドでは見えない。
+    for (path, text) in repo.under("crates/", ".rs") {
+        for (at, _) in text.lines().enumerate().filter(|(_, line)| *line == "mod proofs;").skip(1) {
+            report.add(path, at.saturating_add(1), "`mod proofs;` が二つある (Kani のビルドが通らない)");
         }
     }
     // ゲストの C の証明 (CBMC、scripts/ci/kani.py が動かす): `/* cbmc::proof */` の次の行の `void 名前(void) {`。
@@ -123,6 +131,9 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !repo.text(WINDOWS_SH).contains(TIMER_CALL) {
         report.add(WINDOWS_SH, 1, "sleepgrid と tickcount の前に、時計の割り込みが既定の間隔であることを確かめていない (他のプロセスが細かくしている間は既定の分解能を測れない)");
     }
+    if !SEPARATE.iter().all(|step| repo.text(WINDOWS_SH).contains(step)) {
+        report.add(WINDOWS_SH, 1, format!("並べて動かす sake の組が自分の写し (C:\\) を持たないか、実機の比較がビルドの終わりを待たない: {SEPARATE:?}"));
+    }
     let guests = crate::guests::listed(repo, report);
     let goldens: Vec<&str> = repo.under("guest/", ".golden").map(|(path, _)| path).collect();
     if goldens.is_empty() {
@@ -169,6 +180,8 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
 const LIST_CALL: &str = "--bin sake-guest -- --list";
 /// 既定の分解能を測るゲストの前に時計の割り込みの間隔を確かめる呼び出し。
 const TIMER_CALL: &str = "if [[ \"$name\" =~ ^(sleepgrid|tickcount)$ ]] && ! python -B scripts/ci/timer_resolution.py; then";
+/// 並べて動かすものが互いに乱さないための手順: ビルドの終わりを待ってから実機の時刻を測り、sake の組は自分の写しで動かす。
+const SEPARATE: [&str; 3] = ["\nwait \"$release\" || released=$?\n", "local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts"];
 /// sake-guest が全てのゲストを書き出す所。
 const GUEST_BIN_WRITES: &str = "sake_testkit::GUESTS.iter().try_for_each(|guest| std::fs::write(dir.join(format!(\"{}.exe\", guest.name)), guest.exe))";
 
