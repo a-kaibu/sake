@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, user32, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msvfw32, ole32, oleaut32, state, uxtheme, winmm, ws2_32};
+use super::{Core, Windows, comctl32, user32, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msvfw32, ole32, oleaut32, quartz, state, uxtheme, winmm, ws2_32};
 use crate::end::End;
 use super::cases::Kernel32Case;
 use super::handles::Object;
@@ -61,6 +61,7 @@ pub(super) struct Parked {
     pub(super) msvfw32: msvfw32::Msvfw32,
     pub(super) d3dx9: d3dx9::D3dx9,
     pub(super) dinput8: dinput8::Dinput8,
+    pub(super) quartz: quartz::Quartz,
     pub(super) ws2_32: ws2_32::Ws2_32,
     pub(super) comctl32: comctl32::Comctl32,
     pub(super) uxtheme: uxtheme::Uxtheme,
@@ -86,6 +87,7 @@ impl Parked {
             msvfw32: msvfw32::Msvfw32::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
+            quartz: quartz::Quartz::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             comctl32: comctl32::Comctl32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
@@ -105,7 +107,7 @@ impl Windows {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msvfw32: _, d3dx9: _, dinput8: _, ws2_32: _, comctl32: _, uxtheme: _, user32: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msvfw32: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, uxtheme: _, user32: _,
             // システム全体のものと、状態の無いもの。
             gdi32: _, advapi32: _, appcore: _, mpr: _, imm32: _, wtsapi32: _, shlwapi: _, shell32: _, version: _, crt: _, procs: _,
         } = &*self;
@@ -124,6 +126,7 @@ impl Windows {
         core::mem::swap(&mut self.msvfw32, &mut parked.msvfw32);
         core::mem::swap(&mut self.d3dx9, &mut parked.d3dx9);
         core::mem::swap(&mut self.dinput8, &mut parked.dinput8);
+        core::mem::swap(&mut self.quartz, &mut parked.quartz);
         core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);

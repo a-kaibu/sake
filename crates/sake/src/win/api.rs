@@ -51,6 +51,8 @@ pub enum Dll {
     Ddraw,
     /// D3DX 9 の 35 版。
     D3dx9,
+    /// DirectInput の 7 までの版。
+    Dinput,
     /// DirectInput 8。
     Dinput8,
     /// DirectSound。
@@ -69,6 +71,8 @@ pub enum Dll {
     Ole32,
     /// OLE の画像。
     Oleaut32,
+    /// DirectShow のフィルタグラフ。
+    Quartz,
     /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
     Sake,
     /// 特別なフォルダ。
@@ -93,7 +97,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 24] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
+    pub const ALL: [Dll; 26] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -107,6 +111,7 @@ impl Dll {
             Dll::Comctl32 => "comctl32",
             Dll::D3dx9 => "d3dx9_35",
             Dll::Ddraw => "ddraw",
+            Dll::Dinput => "dinput",
             Dll::Dinput8 => "dinput8",
             Dll::Dsound => "dsound",
             Dll::Gdi32 => "gdi32",
@@ -116,6 +121,7 @@ impl Dll {
             Dll::Msvfw32 => "msvfw32",
             Dll::Ole32 => "ole32",
             Dll::Oleaut32 => "oleaut32",
+            Dll::Quartz => "quartz",
             Dll::Sake => "sake",
             Dll::Shell32 => "shell32",
             Dll::User32 => "user32",
@@ -144,6 +150,7 @@ impl Dll {
             Dll::Comctl32 => &super::comctl32::TABLES,
             Dll::D3dx9 => &super::d3dx9::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
+            Dll::Dinput => &super::dinput::TABLES,
             Dll::Dinput8 => &super::dinput8::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
@@ -153,6 +160,7 @@ impl Dll {
             Dll::Msvfw32 => &super::msvfw32::TABLES,
             Dll::Ole32 => &super::ole32::TABLES,
             Dll::Oleaut32 => &super::oleaut32::TABLES,
+            Dll::Quartz => &super::quartz::TABLES,
             Dll::Sake => &super::crt::TABLES,
             Dll::Shell32 => &super::shell32::TABLES,
             Dll::User32 => &super::user32::TABLES,
@@ -175,8 +183,8 @@ impl Dll {
     pub const fn error_after_load(self) -> WinError {
         match self {
             Dll::Wtsapi32 => WinError::FILE_NOT_FOUND,
-            Dll::Advapi32 | Dll::Appcore | Dll::Comctl32 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Gdiplus | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msvfw32 | Dll::Ole32
-            | Dll::Oleaut32 | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => WinError::SUCCESS,
+            Dll::Advapi32 | Dll::Appcore | Dll::Comctl32 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Gdiplus | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msvfw32 | Dll::Ole32
+            | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => WinError::SUCCESS,
         }
     }
 
@@ -457,7 +465,8 @@ mod tests {
             for spelled in [name.to_owned(), name.to_ascii_uppercase(), format!("{name}.dll"), format!("{}.DLL", name.to_ascii_uppercase())] {
                 assert_eq!(Dll::named(&spelled), Some(dll), "{spelled}");
             }
-            assert!(!module(dll).is_empty(), "{name} の関数が表に無い");
+            let interfaces = crate::win::ole32::com::INTERFACES.iter().any(|interface| interface.module == dll);
+            assert!(!module(dll).is_empty() || interfaces, "{name} の関数もインターフェイスも表に無い");
         }
         for other in ["", ".dll", "msvcrt", "kernel32.ocx", "kernel32.dl", "kernel32.dll.dll"] {
             assert_eq!(Dll::named(other), None, "{other}");
