@@ -41,7 +41,7 @@ pub(in crate::win) enum Memory {
 ///
 /// 篩型で絞らない: 値はどの値でも (割って掛けるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
-fn round(value: u32, step: u32) -> Option<u32> {
+pub(super) fn round(value: u32, step: u32) -> Option<u32> {
     value.checked_next_multiple_of(step)
 }
 

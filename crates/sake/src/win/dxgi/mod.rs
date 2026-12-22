@@ -22,7 +22,7 @@ pub struct Dxgi {
     objects: object::Objects,
 }
 
-pub(in crate::win) use adapter::SOFTWARE as SOFTWARE_ADAPTER;
+pub(in crate::win) use self::adapter::SOFTWARE as SOFTWARE_ADAPTER;
 
 /// S_FALSE。
 pub(in crate::win) const S_FALSE: u32 = 1;

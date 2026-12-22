@@ -82,6 +82,8 @@ pub(in crate::win) struct Resource {
     pub(in crate::win) format: u32,
     /// 画素の単位 (バッファは 1 バイト)。
     pub(in crate::win) unit: Unit,
+    /// 段の数 (`levels` の長さ)。
+    pub(in crate::win) mips: u32,
     /// 枚の数。
     pub(in crate::win) array: u32,
     /// 画素ごとの標本の数。
@@ -110,6 +112,17 @@ pub(in crate::win) struct Part {
 }
 
 impl Resource {
+    /// 番の数。
+    ///
+    /// # 契約
+    /// - 後: 段の数と枚の数の積 (どちらも作るときに上限を確かめた) @test(sake::guests d3d11use::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(in crate::win) const fn subs(&self) -> u32 {
+        self.mips.saturating_mul(self.array)
+    }
+
     /// 番 `sub` (D3D11CalcSubresource の番号) の段と先頭。
     ///
     /// # 契約
@@ -119,8 +132,7 @@ impl Resource {
     /// 篩型で絞らない: 番号はどの値でも (外は拒む)
     #[flux_rs::spec(fn(&Self, u32) -> Option<Part>)]
     pub(in crate::win) fn part(&self, sub: u32) -> Option<Part> {
-        let mips = u32::try_from(self.levels.len()).ok()?;
-        let (slice, level) = (sub.checked_div(mips)?, sub.checked_rem(mips)?);
+        let (slice, level) = (sub.checked_div(self.mips)?, sub.checked_rem(self.mips)?);
         self.at(level, slice)
     }
 

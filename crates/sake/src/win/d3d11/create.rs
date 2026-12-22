@@ -130,7 +130,7 @@ fn buffer(desc: [u32; 6]) -> Result<Resource, Refused> {
     let unit = Unit { bytes: 1, block: Block::Texel };
     let level = super::store::Level { offset: 0, row: size, slice: size, size: [size, 1, 1] };
     Ok(Resource {
-        shape: Shape::Buffer, desc: vec![size, desc[1], bind, cpu, misc, stride], format: 0, unit, array: 1, samples: 1,
+        shape: Shape::Buffer, desc: vec![size, desc[1], bind, cpu, misc, stride], format: 0, unit, mips: 1, array: 1, samples: 1,
         usage, bind, cpu, misc, levels: vec![level], memory: Memory::Host(Vec::new()),
     })
 }
@@ -143,7 +143,7 @@ fn buffer(desc: [u32; 6]) -> Result<Resource, Refused> {
 ///
 /// 篩型で絞らない: 寸法と数はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn([u32; _], u32) -> Option<u32>)]
-fn mips(size: [u32; 3], asked: u32) -> Option<u32> {
+pub(super) fn mips(size: [u32; 3], asked: u32) -> Option<u32> {
     let [width, height, depth] = size;
     let whole = 32u32.saturating_sub((width | height | depth).leading_zeros());
     match asked {
@@ -224,7 +224,7 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused>
         return Err(BAD);
     }
     let (levels, _) = layout(unit, size, count, array).ok_or(Refused::Answer(E_OUTOFMEMORY))?;
-    Ok(Resource { shape, desc: Vec::new(), format, unit, array, samples, usage, bind, cpu, misc, levels, memory: Memory::Host(Vec::new()) })
+    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, levels, memory: Memory::Host(Vec::new()) })
 }
 
 /// D3D11_TEXTURE2D_DESC から資源を組む。
@@ -247,8 +247,7 @@ fn plane(desc: [u32; 11]) -> Result<Resource, Refused> {
     }
     let texels = Texels { size: [width, height, 1], mips: asked, array, format, samples, access: Access { usage, bind, cpu }, misc };
     let made = texture(Shape::Plane, texels, TEXTURE_2D)?;
-    let count = u32::try_from(made.levels.len()).unwrap_or(asked);
-    Ok(Resource { desc: vec![width, height, count, array, format, samples, grade, usage, bind, cpu, misc], ..made })
+    Ok(Resource { desc: vec![width, height, made.mips, array, format, samples, grade, usage, bind, cpu, misc], ..made })
 }
 
 /// 画面へ出す鎖の裏の面 (2D のテクスチャ) の、中身が 0 の資源。
@@ -281,8 +280,7 @@ fn volume(desc: [u32; 9]) -> Result<Resource, Refused> {
     }
     let texels = Texels { size: [width, height, depth], mips: asked, array: 1, format, samples: 1, access: Access { usage, bind, cpu }, misc };
     let made = texture(Shape::Volume, texels, TEXTURE_3D)?;
-    let count = u32::try_from(made.levels.len()).unwrap_or(asked);
-    Ok(Resource { desc: vec![width, height, depth, count, format, usage, bind, cpu, misc], ..made })
+    Ok(Resource { desc: vec![width, height, depth, made.mips, format, usage, bind, cpu, misc], ..made })
 }
 
 /// 資源の中身のバイト数。
@@ -298,7 +296,7 @@ fn total(resource: &Resource) -> Option<u32> {
         return resource.levels.first().map(|level| level.slice);
     }
     let first = resource.levels.first()?.size;
-    layout(resource.unit, first, u32::try_from(resource.levels.len()).ok()?, resource.array).map(|(_, len)| len)
+    layout(resource.unit, first, resource.mips, resource.array).map(|(_, len)| len)
 }
 
 /// `resource` の中身を 0 で確保し、装置 `device` の子として作る。
@@ -338,10 +336,9 @@ fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, device: Id, mut resource: Resource) -> Re
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &Resource, u32) -> Result<Option<Vec<Vec<u8>>>, End>)]
 fn initial(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, resource: &Resource, data: u32) -> Result<Option<Vec<Vec<u8>>>, End> {
-    let mips = u32::try_from(resource.levels.len()).unwrap_or(0);
     let bad = || unsupported(api, D3d11Case::BadPointer);
     let mut parts = Vec::new();
-    for sub in 0..mips.saturating_mul(resource.array) {
+    for sub in 0..resource.subs() {
         let entry = sub.checked_mul(12).and_then(|at| data.checked_add(at)).ok_or_else(bad)?;
         let [memory, row, slice]: [u32; 3] = abi::read_value(ctx.process(), ctx.env(), Va::new(entry)).or_unsupported(api, D3d11Case::BadPointer)?;
         if memory == 0 {

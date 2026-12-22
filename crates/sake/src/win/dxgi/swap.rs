@@ -5,7 +5,7 @@
 
 mod show;
 
-pub(super) use show::{get_containing_output, get_frame_statistics, get_fullscreen_state, present, resize_buffers, resize_target, set_fullscreen_state};
+pub(super) use self::show::{get_containing_output, get_frame_statistics, get_fullscreen_state, present, resize_buffers, resize_target, set_fullscreen_state};
 
 use super::needs;
 use super::object::{Face, Id, Kind, face, hand_out, place, put};
@@ -49,7 +49,7 @@ pub(in crate::win) struct Chain {
 /// 裏の面の画素の並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-enum Order {
+pub(super) enum Order {
     /// 赤・緑・青・透け。
     Rgba,
     /// 青・緑・赤・透け。
@@ -58,7 +58,7 @@ enum Order {
 
 /// 鎖の説明の誤り。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Flaw {
+pub(super) enum Flaw {
     /// 作り始める前に拒む (最後のエラーは変えない)。
     Early(u32),
     /// 作りかけて拒む (最後のエラーは ERROR_FILE_NOT_FOUND)。
@@ -75,7 +75,7 @@ enum Flaw {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32) -> Result<Order, Flaw>)]
-fn order(format: u32) -> Result<Order, Flaw> {
+pub(super) fn order(format: u32) -> Result<Order, Flaw> {
     if support(format) & DISPLAY == 0 {
         return Err(Flaw::Late(E_INVALIDARG));
     }
@@ -94,7 +94,7 @@ fn order(format: u32) -> Result<Order, Flaw> {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 #[flux_rs::spec(fn([u32; _]) -> Result<(), Flaw>)]
-fn check(desc: [u32; 12]) -> Result<(), Flaw> {
+pub(super) fn check(desc: [u32; 12]) -> Result<(), Flaw> {
     let [width, height, format, stereo, samples, quality, usage, buffers, scaling, effect, alpha, flags] = desc;
     match (effect, scaling) {
         (0, 0) => {}

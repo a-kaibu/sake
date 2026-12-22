@@ -72,7 +72,7 @@ impl Role {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, Dimension) -> Option<u32>)]
-    const fn number(self, dimension: Dimension) -> Option<u32> {
+    pub(super) const fn number(self, dimension: Dimension) -> Option<u32> {
         match (self, dimension) {
             (Role::Depth, Dimension::Plane) => Some(3),
             (Role::Depth, Dimension::Planes) => Some(4),
@@ -95,7 +95,7 @@ impl Role {
     ///
     /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
     #[flux_rs::spec(fn(Self, u32) -> Option<Dimension>)]
-    fn dimension(self, number: u32) -> Option<Dimension> {
+    pub(super) fn dimension(self, number: u32) -> Option<Dimension> {
         [Dimension::Plane, Dimension::Planes, Dimension::Sampled, Dimension::Volume, Dimension::Cube, Dimension::Cubes]
             .into_iter()
             .find(|dimension| self.number(*dimension) == Some(number))
@@ -137,7 +137,7 @@ pub(in crate::win) struct View {
 ///
 /// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32, u32, u32) -> Option<(u32, u32)>)]
-const fn part(all: u32, first: u32, count: u32) -> Option<(u32, u32)> {
+pub(super) const fn part(all: u32, first: u32, count: u32) -> Option<(u32, u32)> {
     let Some(rest) = all.checked_sub(first) else {
         return None;
     };
@@ -184,10 +184,9 @@ fn natural(role: Role, resource: &Resource) -> Option<Dimension> {
 /// 篩型で絞らない: 語はどの値でも (外は拒む)
 #[flux_rs::spec(fn(Role, &Resource, Dimension, [u32; _]) -> Option<Range>)]
 fn range(role: Role, resource: &Resource, dimension: Dimension, asked: [u32; 4]) -> Option<Range> {
-    let all = u32::try_from(resource.levels.len()).ok()?;
     let [a, b, c, d] = asked;
     let shader = role == Role::Shader;
-    let mips = if dimension == Dimension::Sampled { (0, 1) } else { part(all, a, if shader { b } else { 1 })? };
+    let mips = if dimension == Dimension::Sampled { (0, 1) } else { part(resource.mips, a, if shader { b } else { 1 })? };
     let volume = resource.shape == Shape::Volume;
     if volume != (dimension == Dimension::Volume) || (resource.samples > 1) != (dimension == Dimension::Sampled) {
         return None;

@@ -273,7 +273,7 @@ pub(super) struct Objects {
 /// 見せる参照を一つ手放した後の数と、することの組。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-enum Lowered {
+pub(super) enum Lowered {
     /// 残る参照の数 (0 でない)。
     Left(u32),
     /// 見せる参照が無くなったが、内の参照が残る。
@@ -289,7 +289,7 @@ enum Lowered {
 ///
 /// 篩型で絞らない: 数はどの値でも (引くだけ)
 #[flux_rs::spec(fn(u32, u32) -> Lowered)]
-const fn lower(refs: u32, holds: u32) -> Lowered {
+pub(super) const fn lower(refs: u32, holds: u32) -> Lowered {
     match (refs.saturating_sub(1), holds) {
         (0, 0) => Lowered::Gone,
         (0, _) => Lowered::Hidden,

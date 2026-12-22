@@ -91,7 +91,7 @@ pub(super) fn clear_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view,
 ///
 /// # 契約
 /// - 拒む: 文脈と深さの見え方でない、書くのを止めた見え方なら `End`
-/// - 後: 旗の選んだ深さとステンシルだけが渡した値。0 から 1 の外の深さは何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 後: 旗の選んだ深さとステンシルだけが渡した値。0 から 1 の外の深さは、旗がステンシルだけでも何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -105,7 +105,7 @@ pub(super) fn clear_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view,
         return Err(unsupported(API, D3d11Case::ReadOnlyDepth));
     }
     let (resource, format, planes) = (found.resource, found.format, planes(ctx.dll(), found)?);
-    if (flags & 1 != 0 && !depth_range(value)) || flags & 3 == 0 {
+    if !depth_range(value) || flags & 3 == 0 {
         return Ok(Reply::Return(0));
     }
     let (pixel, mask) = depth(format, flags, value, stencil).ok_or(unsupported(API, D3d11Case::ClearFormat))?;

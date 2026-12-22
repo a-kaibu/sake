@@ -53,7 +53,7 @@ static ANSWERS: [&[u32]; 21] = [
 ///
 /// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32, u32) -> Option<Vec<u32>>)]
-fn answer(feature: u32, size: u32) -> Option<Vec<u32>> {
+pub(super) fn answer(feature: u32, size: u32) -> Option<Vec<u32>> {
     let words = ANSWERS.get(usize::try_from(feature).ok()?)?;
     let plain = u32::try_from(words.len()).ok()?.checked_mul(4)?;
     let longer = feature == OPTIONS2 && plain.checked_add(4) == Some(size);

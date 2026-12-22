@@ -9,6 +9,8 @@ const ONE: u32 = 0x3F80_0000;
 const INFINITY: u32 = 0x7F80_0000;
 /// 符号のビット。
 const SIGN: u32 = 0x8000_0000;
+/// 半精度の無限大の語 (5 ビットの指数が全て 1)。
+const HALF_INFINITY: u32 = 0x1F << 10;
 
 /// sRGB の値 1 から 255 の、その値になる最小の線形の値の語 (IEC 61966-2-1 の曲線を 255 倍して最も近い整数に丸める)。
 static SRGB: [u32; 255] = [
@@ -61,27 +63,43 @@ const fn parts(bits: u32) -> (u64, u32) {
     if power == 0 { (fraction, 149) } else { (fraction | 0x80_0000, 150u32.wrapping_sub(power)) }
 }
 
-/// 0 から 1 の値の語を 0 から `most` の最も近い整数にする。
+/// `value` の下の `drop` ビットを落とし、最も近い整数 (真ん中なら偶数) にする。
 ///
 /// # 契約
-/// - 後: 数でない値と負の値は 0、1 以上は `most`、他は `most` 倍した値に最も近い整数 @test(sake::guests d3d11use::the_default_host_matches_windows) @kani(d3d11_unorm_is_nearest)
+/// - 前: `drop` は 64 未満 @caller
+/// - 後: 2^`drop` で割った値に最も近い整数、真ん中なら偶数 @kani(d3d11_unorm_is_nearest)
+///
+/// 篩型で絞らない: 値はどの値でも (桁を落とすだけ)
+#[flux_rs::spec(fn(u64, u32) -> u64)]
+const fn even(value: u64, drop: u32) -> u64 {
+    let (whole, low) = (value >> drop, value & (1u64 << drop).wrapping_sub(1));
+    let half = (1u64 << drop) >> 1;
+    let up = low > half || (low == half && half != 0 && whole & 1 == 1);
+    if up { whole.wrapping_add(1) } else { whole }
+}
+
+/// 0 から 1 の値の語を 0 から `most` の整数にする。実機の描画器は単精度で掛けてから整数へ丸める。
+///
+/// # 契約
+/// - 後: 数でない値と負の値は 0、1 以上は `most`、他は `most` 倍を単精度に丸めた値の最も近い整数 (どちらも真ん中なら偶数) @test(sake::guests d3d11use::the_default_host_matches_windows) @kani(d3d11_unorm_is_nearest)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32, u32) -> u32)]
-const fn unorm(bits: u32, most: u32) -> u32 {
+pub(super) const fn unorm(bits: u32, most: u32) -> u32 {
     if bits & SIGN != 0 || bits > INFINITY {
         return 0;
     }
     if bits >= ONE {
         return most;
     }
-    // 1 より小さい値の冪は 24 以上。
+    // 1 より小さい値の冪は 24 以上で、積の 24 桁より下は 24 桁まで。
     let (fraction, power) = parts(bits);
     if power >= 63 {
         return 0;
     }
-    let half = 1u64 << power.wrapping_sub(1);
-    let [n0, n1, n2, n3, ..] = (fraction.wrapping_mul(widened(most)).wrapping_add(half) >> power).to_le_bytes();
+    let product = fraction.wrapping_mul(widened(most));
+    let extra = 40u32.saturating_sub(product.leading_zeros());
+    let [n0, n1, n2, n3, ..] = even(even(product, extra), power.wrapping_sub(extra)).to_le_bytes();
     u32::from_le_bytes([n0, n1, n2, n3])
 }
 
@@ -100,7 +118,7 @@ const fn widened(value: u32) -> u64 {
 /// -1 から 1 の値の語を 8 ビットの符号つきの値 (127 倍) にする。
 ///
 /// # 契約
-/// - 後: 数でない値は 0、他は 127 倍した値に最も近い整数 (2 の補数) @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 後: 数でない値は 0、他は [`unorm`] の丸め方で 127 倍した値 (2 の補数) @test(sake::guests d3d11use::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32) -> u32)]
@@ -116,7 +134,7 @@ const fn snorm8(bits: u32) -> u32 {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32) -> u32)]
-const fn uint8(bits: u32) -> u32 {
+pub(super) const fn uint8(bits: u32) -> u32 {
     /// 255.0 の語。
     const MOST: u32 = 0x437F_0000;
     if bits & SIGN != 0 || bits > INFINITY {
@@ -144,7 +162,7 @@ fn srgb(bits: u32) -> u32 {
     if bits & SIGN != 0 || bits > INFINITY {
         return 0;
     }
-    u32::try_from(SRGB.partition_point(|least| *least <= bits)).unwrap_or(0xFF)
+    SRGB.iter().map(|least| u32::from(*least <= bits)).sum()
 }
 
 /// 値の語を半精度の語にする。
@@ -154,21 +172,21 @@ fn srgb(bits: u32) -> u32 {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32) -> u32)]
-const fn half(bits: u32) -> u32 {
+pub(super) const fn half(bits: u32) -> u32 {
     let sign = (bits & SIGN) >> 16;
     let size = bits & !SIGN;
     if size > INFINITY {
-        return sign | 0x7E00;
+        return sign | HALF_INFINITY | 0x200;
     }
     if size == INFINITY {
-        return sign | 0x7C00;
+        return sign | HALF_INFINITY;
     }
     /// 65536.0 の語 (半精度の有限の値より大きい最小の 2 の冪)。
     const LARGE: u32 = 0x4780_0000;
     /// 2^-14 の語 (半精度の最小の正規の値)。
     const NORMAL: u32 = 0x3880_0000;
     if size >= LARGE {
-        return sign | 0x7BFF;
+        return sign | (HALF_INFINITY - 1);
     }
     if size >= NORMAL {
         return sign | (size.wrapping_sub(0x3800_0000) >> 13);

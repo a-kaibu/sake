@@ -27,12 +27,12 @@ mod unit;
 pub(in crate::win) mod view;
 pub mod vtables;
 
-use bind::Pipeline;
-use dxbc::Stage;
-use query::Query;
-use resource::Resource;
-use states::{Class, State};
-use view::{Role, View};
+use self::bind::Pipeline;
+use self::dxbc::Stage;
+use self::query::Query;
+use self::resource::Resource;
+use self::states::{Class, State};
+use self::view::{Role, View};
 
 use crate::win::dxgi::object::{Id, Shape};
 use crate::win::ole32::com::Interface;
@@ -66,7 +66,7 @@ impl Kind {
             Kind::Context(_) => Shape::Context,
             Kind::Resource(resource) => match resource.shape {
                 resource::Shape::Buffer => Shape::Buffer,
-                resource::Shape::Plane if resource.levels.len() == 1 && resource.array == 1 => Shape::Plane,
+                resource::Shape::Plane if resource.mips == 1 && resource.array == 1 => Shape::Plane,
                 resource::Shape::Plane => Shape::Planes,
                 resource::Shape::Volume => Shape::Volume,
             },

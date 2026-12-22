@@ -37,7 +37,7 @@ const MODE_SWITCH: u32 = 2;
 ///
 /// 篩型で絞らない: 画素はどの値でも (並べ替えるだけ)
 #[flux_rs::spec(fn(Order, [u8; _]) -> [u8; _])]
-const fn shown(order: Order, [first, green, third, _]: [u8; 4]) -> [u8; 4] {
+pub(in crate::win::dxgi) const fn shown(order: Order, [first, green, third, _]: [u8; 4]) -> [u8; 4] {
     match order {
         Order::Rgba => [third, green, first, 0],
         Order::Bgra => [first, green, third, 0],
@@ -210,6 +210,21 @@ pub(in crate::win::dxgi) fn get_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (t
     answer(ctx, API, output, &[0])
 }
 
+/// 面 `this` の鎖の装置のアダプタ。
+///
+/// # 契約
+/// - 拒む: 鎖でなければ `End`
+/// - 後: 出力のあるアダプタだけ。無ければ `None` @test(sake::guests d3d11output::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Dxgi, &str, u32) -> Result<Option<Id>, End>)]
+fn screen(dxgi: &Dxgi, api: &'static str, this: u32) -> Result<Option<Id>, End> {
+    let (id, _) = dxgi.chain(api, this)?;
+    let owner = dxgi.parent(dxgi.device_of(id)?)?;
+    Ok(if adapter::shows(dxgi, owner)? { Some(owner) } else { None })
+}
+
 /// IDXGISwapChain::GetContainingOutput。
 ///
 /// # 契約
@@ -222,13 +237,10 @@ pub(in crate::win::dxgi) fn get_fullscreen_state(ctx: &mut Ctx<'_, '_, Dxgi>, (t
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::dxgi) fn get_containing_output(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetContainingOutput";
-    let (id, _) = ctx.dll().chain(API, this)?;
-    let device = ctx.dll().device_of(id)?;
-    let owner = ctx.dll().parent(device)?;
-    if !adapter::shows(ctx.dll(), owner)? {
+    let Some(owner) = screen(ctx.dll(), API, this)? else {
         put(ctx, API, out, &0u32.to_le_bytes())?;
         return Ok(Reply::Return(UNSUPPORTED));
-    }
+    };
     let made = make(ctx, Kind::Output, vec![owner], Vec::new())?;
     put(ctx, API, out, &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
@@ -246,8 +258,5 @@ pub(in crate::win::dxgi) fn get_containing_output(ctx: &mut Ctx<'_, '_, Dxgi>, (
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::dxgi) fn get_frame_statistics(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetFrameStatistics";
-    let (id, _) = ctx.dll().chain(API, this)?;
-    let device = ctx.dll().device_of(id)?;
-    let owner = ctx.dll().parent(device)?;
-    if adapter::shows(ctx.dll(), owner)? { Err(unsupported(API, DxgiCase::FrameStatistics)) } else { Ok(Reply::Return(UNSUPPORTED)) }
+    if screen(ctx.dll(), API, this)?.is_some() { Err(unsupported(API, DxgiCase::FrameStatistics)) } else { Ok(Reply::Return(UNSUPPORTED)) }
 }

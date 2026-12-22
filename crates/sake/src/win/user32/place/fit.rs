@@ -37,7 +37,7 @@ pub(super) enum Fit {
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn((u32, u32), (u32, u32)) -> Option<Fit>)]
-pub(super) const fn fit(old: (u32, u32), new: (u32, u32)) -> Option<Fit> {
+pub(in crate::win::user32) const fn fit(old: (u32, u32), new: (u32, u32)) -> Option<Fit> {
     if new.0 > old.0 || new.1 > old.1 {
         None
     } else if new.0 == old.0 && new.1 == old.1 {

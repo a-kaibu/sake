@@ -44,7 +44,7 @@ const FREQUENCY: u64 = 10_000_000;
 ///
 /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32) -> Option<u32>)]
-const fn size(kind: u32) -> Option<u32> {
+pub(super) const fn size(kind: u32) -> Option<u32> {
     match kind {
         0 | 5 | 7 | 9 | 11 | 13 | 15 => Some(4),
         1 | 2 => Some(8),

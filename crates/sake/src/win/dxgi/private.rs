@@ -21,7 +21,7 @@ pub(super) struct Private(BTreeMap<[u8; 16], Vec<u8>>);
 
 /// GetPrivateData の答えと、写すか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Fetch {
+pub(super) enum Fetch {
     /// データが無い。大きさは 0。
     Missing,
     /// 大きさだけを答える。
@@ -39,7 +39,7 @@ enum Fetch {
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Option<usize>, Option<usize>) -> Fetch)]
-const fn fetch(stored: Option<usize>, room: Option<usize>) -> Fetch {
+pub(super) const fn fetch(stored: Option<usize>, room: Option<usize>) -> Fetch {
     match (stored, room) {
         (None, _) => Fetch::Missing,
         (Some(_), None) => Fetch::Size,

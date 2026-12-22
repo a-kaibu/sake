@@ -50,7 +50,7 @@ const NOOP: u32 = 4;
 ///
 /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32, bool) -> bool)]
-const fn factor(value: u32, alpha: bool) -> bool {
+pub(super) const fn factor(value: u32, alpha: bool) -> bool {
     matches!(value, 1..=11 | 14..=19) && !(alpha && matches!(value, 3 | 4 | 9 | 10 | 16 | 17))
 }
 
@@ -99,7 +99,7 @@ fn blend(coverage: u32, independent: u32, targets: &[Target; 8]) -> Result<Vec<u
 ///
 /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32) -> bool)]
-const fn comparison(value: u32) -> bool {
+pub(super) const fn comparison(value: u32) -> bool {
     matches!(value, 1..=8)
 }
 
@@ -157,7 +157,7 @@ fn raster(desc: [u32; 11]) -> Result<Vec<u32>, Refused> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32) -> bool)]
-const fn filter(value: u32) -> bool {
+pub(super) const fn filter(value: u32) -> bool {
     value < 0x200 && matches!(value & 0x7F, 0 | 1 | 4 | 5 | 0x10 | 0x11 | 0x14 | 0x15 | 0x55)
 }
 
@@ -391,7 +391,12 @@ pub(super) fn create_sampler_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out
 fn describe<F: Fn(usize) -> bool>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, class: Class, (this, out): (u32, u32), pick: F) -> Result<Reply, End> {
     let id = ctx.dll().id(api, this)?;
     let state = ctx.dll().state_of(id, class).ok_or(unsupported(api, D3d11Case::NotState))?;
-    let bytes: Vec<u8> = state.desc.iter().enumerate().filter(|(at, _)| pick(*at)).flat_map(|(_, word)| word.to_le_bytes()).collect();
+    let mut bytes = Vec::new();
+    for (at, word) in state.desc.iter().enumerate() {
+        if pick(at) {
+            bytes.extend(word.to_le_bytes());
+        }
+    }
     put(ctx, api, out, &bytes)?;
     Ok(Reply::Return(S_OK))
 }

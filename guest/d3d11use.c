@@ -500,7 +500,6 @@ void entry(void) {
     query("disjoint", 3, 16);
     query("statistics", 4, 88);
     query("predicate", 5, 4);
-    line("error", GetLastError());
     put_value("context.release", SLOT(COUNT, context, RELEASE)(context));
     put_value("device.release", SLOT(COUNT, device, RELEASE)(device));
     put("\r\nd3d11use: end\r\n");

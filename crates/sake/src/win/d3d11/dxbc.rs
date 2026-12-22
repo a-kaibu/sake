@@ -43,7 +43,7 @@ pub(in crate::win) enum Stage {
 }
 
 /// 入力の並びの一つ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct Input {
     /// 意味の名前。
     pub(super) name: Vec<u8>,
@@ -54,7 +54,7 @@ pub(super) struct Input {
 }
 
 /// 読んだシェーダ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct Program {
     /// 段。
     pub(super) stage: Stage,
@@ -132,11 +132,12 @@ fn block(bytes: &[u8]) -> [u32; 16] {
 /// 入れ物の検査和 (先頭 20 バイトの後ろの `body` について)。
 ///
 /// # 契約
+/// - 拒む: 長さが 32 ビットに収まらなければ `None`
 /// - 後: DXBC の検査和 @test(sake::guests d3d11shader::the_default_host_matches_windows) @test(the_checksum_is_md5_with_another_tail)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> [u32; _])]
-fn checksum(body: &[u8]) -> [u32; 4] {
+#[flux_rs::spec(fn(&[u8]) -> Option<[u32; _]>)]
+fn checksum(body: &[u8]) -> Option<[u32; 4]> {
     let mut blocks = body.chunks_exact(BLOCK);
     let mut state = START;
     for whole in &mut blocks {
@@ -144,18 +145,19 @@ fn checksum(body: &[u8]) -> [u32; 4] {
     }
     let mut rest = blocks.remainder().to_vec();
     rest.push(0x80);
-    let bits = u32::try_from(body.len()).unwrap_or(u32::MAX).wrapping_mul(8);
+    let bits = u32::try_from(body.len()).ok()?.wrapping_mul(8);
     let mut last = [0u32; 16];
     if rest.len() > 56 {
         state = mix(state, &block(&rest));
     } else {
         // 長さが区画の頭に入り、残りのバイトはその後ろへずれる。
-        let [_, shifted @ .., _] = &mut last;
-        shifted.copy_from_slice(&block(&rest)[..14]);
+        for (into, word) in last.iter_mut().skip(1).zip(block(&rest)) {
+            *into = word;
+        }
     }
     last[0] = bits;
     last[15] = (bits >> 2) | 1;
-    mix(state, &last)
+    Some(mix(state, &last))
 }
 
 /// 段の番号 (プログラムの版の語の上の 16 ビット)。
@@ -208,7 +210,7 @@ fn inputs(chunk: &[u8]) -> Option<Vec<Input>> {
 pub(super) fn parse(bytes: &[u8]) -> Option<Program> {
     let body = bytes.get(20..)?;
     let known: [u32; 4] = [word(bytes, 4)?, word(bytes, 8)?, word(bytes, 12)?, word(bytes, 16)?];
-    if bytes.get(..4)? != b"DXBC" || place(bytes, 24)? != bytes.len() || checksum(body) != known {
+    if bytes.get(..4)? != b"DXBC" || place(bytes, 24)? != bytes.len() || checksum(body)? != known {
         return None;
     }
     let mut version = None;
@@ -243,7 +245,7 @@ mod tests {
         tail[0] = 24;
         tail[4..8].copy_from_slice(b"abc\x80");
         tail[60] = 7;
-        assert_eq!(checksum(b"abc"), mix(START, &block(&tail)));
+        assert_eq!(checksum(b"abc"), Some(mix(START, &block(&tail))));
     }
 
     /// 印だけの入れ物は、どの長さでも読まない。

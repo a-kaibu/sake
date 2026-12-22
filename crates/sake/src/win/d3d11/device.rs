@@ -8,6 +8,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::dxgi::object::{Face, Kind, face, place, put};
 use crate::win::dxgi::{Dxgi, E_INVALIDARG, SDK_COMPONENT_MISSING, SOFTWARE_ADAPTER, UNSUPPORTED};
 use crate::win::ole32::com::S_OK;
@@ -44,7 +45,7 @@ pub(in crate::win) struct Device {
 
 /// 装置の旗の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Accepted {
+pub(super) enum Accepted {
     /// 作る。
     Made,
     /// 拒む (HRESULT)。
@@ -59,7 +60,7 @@ enum Accepted {
 ///
 /// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32) -> Option<Accepted>)]
-const fn accepted(flags: u32) -> Option<Accepted> {
+pub(super) const fn accepted(flags: u32) -> Option<Accepted> {
     match flags {
         0x2 | 0x4 | 0x10 | 0x40 | 0x200 | 0x400 => Some(Accepted::Refused(SDK_COMPONENT_MISSING)),
         0x800 => Some(Accepted::Refused(UNSUPPORTED)),
@@ -76,7 +77,7 @@ const fn accepted(flags: u32) -> Option<Accepted> {
 ///
 /// 篩型で絞らない: 段はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(u32) -> bool)]
-const fn known_level(level: u32) -> bool {
+pub(super) const fn known_level(level: u32) -> bool {
     matches!(level, 0x9100 | 0x9200 | 0x9300 | 0xA000 | 0xA100 | 0xB000 | 0xB100)
 }
 
@@ -116,7 +117,7 @@ fn requested_level(ctx: &mut Ctx<'_, '_, Dxgi>, (levels, count): (u32, u32)) -> 
 ///
 /// # 契約
 /// - 拒む: 測っていない種類・旗・段、アダプタでないポインタ、NULL の出力先、書けない番地なら `End`
-/// - 後: 受ければ参照 1 の装置 (文脈の分を合わせて 2) と参照 1 の文脈と段を書いて S_OK。拒めば装置と文脈は NULL、段は 0 で HRESULT @test(sake::guests d3d11device::the_default_host_matches_windows)
+/// - 後: 受ければ参照 1 の装置 (文脈の分を合わせて 2) と参照 1 の文脈と段を書いて S_OK で、最後のエラーは 0。拒めば装置と文脈は NULL、段は 0 で HRESULT @test(sake::guests d3d11device::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
@@ -158,6 +159,7 @@ fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, l
     for (out, word) in addresses {
         put(ctx, API, out, &word.to_le_bytes())?;
     }
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
 }
 

@@ -217,6 +217,21 @@ fn alike(to: &Resource, from: &Resource) -> bool {
     to.shape == from.shape && family(to.format) == family(from.format)
 }
 
+/// 文脈 `this` の写す命令の、写し先と写し元。
+///
+/// # 契約
+/// - 拒む: 文脈と資源でないか、IMMUTABLE の写し先なら `End`
+/// - 後: 写し先と写し元の順の資源
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn<'a>(&Dxgi, &str, (u32, u32, u32)) -> Result<[(Id, &Resource); _], End>)]
+fn ends<'a>(dxgi: &'a Dxgi, api: &'static str, (this, to, from): (u32, u32, u32)) -> Result<[(Id, &'a Resource); 2], End> {
+    dxgi.context(api, this)?;
+    let (target, source) = (dxgi.resource(api, to)?, dxgi.resource(api, from)?);
+    if target.1.usage == Usage::Immutable { Err(unsupported(api, D3d11Case::CopyTarget)) } else { Ok([target, source]) }
+}
+
 /// ID3D11DeviceContext::CopySubresourceRegion。
 ///
 /// # 契約
@@ -229,10 +244,8 @@ fn alike(to: &Resource, from: &Resource) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn copy_subresource_region(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to_sub, x, y, z, from, from_sub, corners): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::CopySubresourceRegion";
-    ctx.dll().context(API, this)?;
-    let (to, target) = ctx.dll().resource(API, to)?;
-    let (from, source) = ctx.dll().resource(API, from)?;
-    if target.usage == Usage::Immutable || target.samples != 1 || source.samples != 1 {
+    let [(to, target), (from, source)] = ends(ctx.dll(), API, (this, to, from))?;
+    if target.samples != 1 || source.samples != 1 {
         return Err(unsupported(API, D3d11Case::CopyTarget));
     }
     let block = target.unit.block;
@@ -264,19 +277,13 @@ pub(super) fn copy_subresource_region(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn copy_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, from): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::CopyResource";
-    ctx.dll().context(API, this)?;
-    let (to, target) = ctx.dll().resource(API, to)?;
-    let (from, source) = ctx.dll().resource(API, from)?;
-    if target.usage == Usage::Immutable {
-        return Err(unsupported(API, D3d11Case::CopyTarget));
-    }
+    let [(to, target), (from, source)] = ends(ctx.dll(), API, (this, to, from))?;
     let sizes = |resource: &Resource| resource.levels.iter().map(|level| level.size).collect::<Vec<_>>();
     let same = alike(target, source) && target.array == source.array && target.samples == source.samples && sizes(target) == sizes(source);
     if !same || to == from {
         return Ok(Reply::Return(0));
     }
-    let subs = u32::try_from(target.levels.len()).unwrap_or(0).saturating_mul(target.array);
-    for sub in 0..subs {
+    for sub in 0..target.subs() {
         let parts = ctx.dll().resource_of(to)?.part(sub).zip(ctx.dll().resource_of(from)?.part(sub));
         let (into, part) = parts.ok_or(state("資源の番が無い"))?;
         let whole = ([0; 3], part.level.size);

@@ -1,7 +1,7 @@
 //! 機械のアダプタと出力の表。
 //!
-//! 実機 (guest/dxgifirst.golden、CI の Windows): 0 番は画面の出力を持つ表示のアダプタ、1 番は出力の無い
-//! 「Microsoft Basic Render Driver」。どちらも Direct3D 11 の装置はソフトウェアの描画器が受け持つ。
+//! 実機 (guest/dxgifirst.golden、CI の Windows): 0 番は画面の出力を持ち、1 番は出力の無い
+//! ソフトウェアのアダプタ。名前は二つとも「Microsoft Basic Render Driver」。どちらも Direct3D 11 の装置はソフトウェアの描画器が受け持つ。
 
 use super::object::{Id, Kind, make, put};
 use super::{Dxgi, INVALID_CALL, NOT_FOUND};
@@ -32,7 +32,7 @@ struct Adapter {
 
 /// 機械のアダプタ (列挙の順)。
 static ADAPTERS: [Adapter; 2] = [
-    Adapter { description: "Microsoft Basic Display Adapter", vendor: 0x1414, device: 0x8C, flags: 0, luid: 0xA100, output: true },
+    Adapter { description: "Microsoft Basic Render Driver", vendor: 0x1414, device: 0x8C, flags: 0, luid: 0xA100, output: true },
     Adapter { description: "Microsoft Basic Render Driver", vendor: 0x1414, device: 0x8C, flags: 2, luid: 0xA200, output: false },
 ];
 

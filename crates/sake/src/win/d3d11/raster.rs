@@ -11,6 +11,7 @@ use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
 use crate::win::dxgi::Dxgi;
 use crate::win::dxgi::object::{Id, put};
+use crate::win::state;
 
 /// 描く範囲の数の上限 (D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE)。
 const MOST: u32 = 16;
@@ -27,7 +28,7 @@ const FARTHEST: f32 = 32769.0;
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn([u32; _]) -> Option<bool>)]
-fn viewport(words: [u32; 6]) -> Option<bool> {
+pub(super) fn viewport(words: [u32; 6]) -> Option<bool> {
     let [left, top, width, height, near, far] = words.map(f32::from_bits);
     if words.iter().any(|word| f32::from_bits(*word).is_nan()) {
         return Some(false);
@@ -45,7 +46,7 @@ fn viewport(words: [u32; 6]) -> Option<bool> {
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn([u32; _]) -> bool)]
-const fn scissor([left, top, right, bottom]: [u32; 4]) -> bool {
+pub(super) const fn scissor([left, top, right, bottom]: [u32; 4]) -> bool {
     left.cast_signed() <= right.cast_signed() && top.cast_signed() <= bottom.cast_signed()
 }
 
@@ -84,7 +85,7 @@ fn list<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, count: u
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn<const N>(&mut Ctx<Dxgi>, &str, &[[u32; _]], (u32, u32)) -> Result<Reply, End>)]
 fn report<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, known: &[[u32; N]], (many, out): (u32, u32)) -> Result<Reply, End> {
-    let count = u32::try_from(known.len()).unwrap_or(MOST);
+    let count = u32::try_from(known.len()).map_err(|_| state("描く範囲の数"))?;
     if out == 0 {
         put(ctx, api, many, &count.to_le_bytes())?;
         return Ok(Reply::Return(0));
