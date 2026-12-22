@@ -39,10 +39,10 @@ pub(super) fn own_edit(ctx: &Ctx<'_, '_, Shlwapi>, hwnd: Hwnd, thread: ThreadId)
 ///
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 並べ方が準備済みになる。準備していなかったなら最後のエラーは 0 @test(sake::guests strgrid::the_default_host_matches_windows)
+/// - 後: 並べ方が準備済みになる。準備していなかったなら最後のエラーは 0 で、答えは真 @test(sake::guests strgrid::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 準備済みにした後、最後のエラーを書く途中で止まる
-pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Shlwapi>) -> Result<(), End> {
+pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Shlwapi>) -> Result<bool, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     compare::first_compare(&mut Ctx::new(win, env, at))

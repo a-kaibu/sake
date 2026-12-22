@@ -147,6 +147,10 @@ sake win::pixels::tests::masks_from_words_take_contiguous_fields
 sake win::pixels::tests::masks_pack_and_unpack_each_channel
 sake win::pixels::tests::pixels_read_and_write_their_bytes
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
+sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters
+sake win::shlwapi::find::tests::the_kinds_are_the_measured_ones
+sake win::shlwapi::find::tests::the_rules_match_the_windows_grids
+sake win::shlwapi::find::tests::the_tables_hold_the_measured_classes
 sake win::shlwapi::path::rules::tests::the_guest_spelling_is_one_to_one
 sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids
 sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay
@@ -1706,6 +1710,16 @@ sake::guests stdio::any_working_host_matches_windows
 sake::guests stdio::the_default_host_matches_windows
 sake::guests stock::any_working_host_matches_windows
 sake::guests stock::the_default_host_matches_windows
+sake::guests strfirst::any_working_host_matches_windows
+sake::guests strfirst::the_default_host_matches_windows
+sake::guests strfirsta::any_working_host_matches_windows
+sake::guests strfirsta::the_default_host_matches_windows
+sake::guests strfirstw::any_working_host_matches_windows
+sake::guests strfirstw::the_default_host_matches_windows
+sake::guests strgrid::any_working_host_matches_windows
+sake::guests strgrid::the_default_host_matches_windows
+sake::guests strgridw::any_working_host_matches_windows
+sake::guests strgridw::the_default_host_matches_windows
 sake::guests strikes::the_default_host_matches_windows
 sake::guests suspended::any_working_host_matches_windows
 sake::guests suspended::the_default_host_matches_windows
@@ -1947,6 +1961,7 @@ sake::sjispath sjispath::measured_cases_fold_together
 sake::sjispath sjispath::shift_jis_names_decode_like_windows
 sake::sjispath sjispath::the_japanese_host_matches_japanese_windows
 sake::sjispath sjispath::western_names_follow_the_1252_table
+sake::strfold tables::every_mark_is_measured_once_after_each_previous_letter
 sake::tables tables::the_device_caps_table_refuses_selected_bitmaps_that_differ
 sake::tables tables::the_menu_table_refuses_missing_or_conflicting_widths
 sake::tables tables::the_mixer_table_refuses_names_windows_wrote_past_the_nul

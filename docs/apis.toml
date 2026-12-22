@@ -8345,6 +8345,48 @@ unsupported = ["ShlwapiCase::UnmeasuredAutoCompleteFlags", "ShlwapiCase::Unmeasu
 verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.text, cb.add, cb.add2, cb.count, pb.set, pb.get, enable.off, enable.on", "dialog.golden: (init の child の font・code の値)", "dialog.golden: image.loaded, image", "comboedit.golden: autocomplete, autocomplete.dialog, autocomplete.proc_same"]
 
 [[api]]
+module = "shlwapi"
+name = "StrRStrIA"
+contract = "終わりの引数 (NULL は文字列の終わり) より前から始まり、大小を区別しない並べ方で探す側と同じ最後の列のアドレス。見つかった列は終わりの引数を越えてよい。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 932 は 2 バイトの字を一字として歩く。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::BrokenText", "ShlwapiCase::LastOutsideText", "ShlwapiCase::UnmeasuredWeights", "ShlwapiCase::UnreadableText"]
+verified = ["strgrid.golden: (sa0 から sc340 の、4 字の長さ 0 から 4 の全ての列の行の rN と r0 から r4 の欄)", "strgrid.golden: null", "strgrid.ja-golden: (全ての行の rN と r0 から r4 の欄)", "strfirsta.golden: StrRStrIA", "strfirstw.golden: StrRStrIA"]
+
+[[api]]
+module = "shlwapi"
+name = "StrRStrIW"
+contract = "終わりの引数 (NULL は文字列の終わり) より前から始まり、大小を区別しない並べ方で探す側と同じ最後の列のアドレス。見つかった列は終わりの引数を越えてよい。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::LastOutsideText", "ShlwapiCase::UnmeasuredWeights", "ShlwapiCase::UnreadableText"]
+verified = ["strgridw.golden: (sa0 から sf340 の、4 字の長さ 0 から 4 の全ての列の行の rN と r0 から r4 の欄)", "strgridw.golden: null", "strgridw.ja-golden: (全ての行の rN と r0 から r4 の欄)", "strfirst.golden: text.empty, last.start, wanted.empty, different, different.again"]
+
+[[api]]
+module = "shlwapi"
+name = "StrStrA"
+contract = "探す側と初めの字が同じ単位で、続く字も一字ずつ単独で大小を区別する並べ方で同じ、初めの所のアドレス。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 932 は 2 バイトの字を一字として歩く。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::BrokenText", "ShlwapiCase::UnreadableText"]
+verified = ["strgrid.golden: (sa0 から sc340 の、4 字の長さ 0 から 4 の全ての列の行の ss の欄)", "strgrid.golden: null", "strgrid.ja-golden: (全ての行の ss の欄)", "strfirsta.golden: StrStrA, StrStrA.missing", "strfirstw.golden: StrStrA, StrStrA.missing"]
+
+[[api]]
+module = "shlwapi"
+name = "StrStrIA"
+contract = "大小を区別しない並べ方で探す側と同じ初めの列のアドレス。空の探す側は、無視される字 (U+00AD など) の初めの所。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 932 は 2 バイトの字を一字として歩く。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::BrokenText", "ShlwapiCase::UnmeasuredWeights", "ShlwapiCase::UnreadableText"]
+verified = ["strgrid.golden: (sa0 から sc340 の、4 字の長さ 0 から 4 の全ての列の行の si の欄)", "strgrid.golden: null", "strgrid.ja-golden: (全ての行の si の欄)", "strfirsta.golden: StrStrIA", "strfirstw.golden: StrStrIA"]
+
+[[api]]
+module = "shlwapi"
+name = "StrStrIW"
+contract = "大小を区別しない並べ方で探す側と同じ初めの列のアドレス。空の探す側は、無視される字 (U+00AD など) の初めの所。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::UnmeasuredWeights", "ShlwapiCase::UnreadableText"]
+verified = ["strgridw.golden: (sa0 から sf340 の、4 字の長さ 0 から 4 の全ての列の行の si の欄)", "strgridw.golden: null", "strgridw.ja-golden: (全ての行の si の欄)", "strkind.golden: (働きの全ての行)", "strmark.golden: (前の字ごとの印の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "StrStrW"
+contract = "探す側と初めの字が同じ単位で、続く字も大小を区別する並べ方で同じ列の、初めのアドレス。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::UnmeasuredWeights", "ShlwapiCase::UnreadableText"]
+verified = ["strgridw.golden: (sa0 から sf340 の、4 字の長さ 0 から 4 の全ての列の行の ss の欄)", "strgridw.golden: null", "strgridw.ja-golden: (全ての行の ss の欄)", "strsame.golden: (仲間の全ての行)", "strmarkc.golden: (前の字ごとの印の全ての行)"]
+
+[[api]]
 module = "user32"
 name = "AdjustWindowRect"
 contract = "拡張の様式を 0 にした AdjustWindowRectEx と同じ。"

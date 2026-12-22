@@ -2313,6 +2313,36 @@ kani = "autocomplete_refusals"
 domain = "SHAutoComplete の旗・Edit・COM の確かめと答え"
 
 [[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW", "shlwapi!StrStrA", "shlwapi!StrStrIA", "shlwapi!StrStrIW", "shlwapi!StrStrW"]
+clauses = []
+kani = "find_equal_one"
+domain = "長さ 1 の任意の字の列と長さ 1 と 2 の任意の探す側の、三つの比べ方"
+
+[[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW", "shlwapi!StrStrA", "shlwapi!StrStrIA", "shlwapi!StrStrIW", "shlwapi!StrStrW"]
+clauses = []
+kani = "find_equal_two"
+domain = "長さ 2 の任意の字の列と長さ 1 と 2 の任意の探す側の、三つの比べ方"
+
+[[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW", "shlwapi!StrStrA", "shlwapi!StrStrIA", "shlwapi!StrStrIW", "shlwapi!StrStrW"]
+clauses = []
+kani = "find_mark_groups"
+domain = "任意の単位の、長音と繰り返しの印の組と、印の前の字の種類"
+
+[[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW", "shlwapi!StrStrA", "shlwapi!StrStrIA", "shlwapi!StrStrIW", "shlwapi!StrStrW"]
+clauses = []
+kani = "find_same_weight"
+domain = "任意の二つの字と前の様子の、重みの比べ方と次の様子"
+
+[[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW"]
+clauses = []
+kani = "find_last_offsets"
+domain = "任意の文字列と終わりの番地と長さの、終わりの引数の位置"
+
+[[check]]
 apis = ["user32!AdjustWindowRect", "user32!AdjustWindowRectEx"]
 clauses = []
 kani = "user_window_edges"

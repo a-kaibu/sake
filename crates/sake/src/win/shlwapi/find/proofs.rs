@@ -2,7 +2,7 @@
 //! strfold7.c・strsame.c・strkind.c・strmark.c) の試験 (find/tests.rs)。
 
 use super::offset;
-use super::rules::{Before, First, Letter, MarkGroup, Previous, Weight, after, before, begins, mark_group, same};
+use super::rules::{Before, First, Letter, MarkGroup, Previous, Weight, after, before, begins, mark_group, same, same_alone};
 
 /// 任意の組。
 fn group() -> MarkGroup {
@@ -77,6 +77,10 @@ fn find_same_weight() {
     } else if a.weight == Weight::Plain && b.weight == Weight::Plain {
         assert!(answer == Some(a.class == b.class));
     }
+    assert!(same_alone(a, b) == same_alone(b, a));
+    if a.unit == b.unit || a.class == b.class && !matches!(a.weight, Weight::Mark(_)) && !matches!(b.weight, Weight::Mark(_)) {
+        assert!(same_alone(a, b));
+    }
 }
 
 /// 長さ `len` と `sought` の任意の列どうしで止まらない。初めの字が選び方で違えば他の字が何でも偽。平らな字だけの列は、探す側が
@@ -84,10 +88,14 @@ fn find_same_weight() {
 fn equal(len: usize, sought: usize) {
     let text = [letter(), letter()];
     let wanted = [letter(), letter()];
-    let first = if kani::any() { First::Unit } else { First::Class };
+    let first = match kani::any::<u8>() % 3 {
+        0 => First::Alone,
+        1 => First::Unit,
+        _ => First::Class,
+    };
     let answer = begins(&text[..len], &wanted[..sought], first);
     let candidate = match first {
-        First::Unit => text[0].unit == wanted[0].unit,
+        First::Alone | First::Unit => text[0].unit == wanted[0].unit,
         First::Class => text[0].class == wanted[0].class,
     };
     let mut plain = true;
@@ -95,6 +103,9 @@ fn equal(len: usize, sought: usize) {
     for at in 0..2 {
         plain = plain && (at >= len || text[at].weight == Weight::Plain) && (at >= sought || wanted[at].weight == Weight::Plain);
         same = same && (at >= sought || text[at].unit == wanted[at].unit || text[at].class == wanted[at].class);
+    }
+    if first == First::Alone {
+        assert!(answer.is_some());
     }
     if !candidate {
         assert!(answer == Some(false));

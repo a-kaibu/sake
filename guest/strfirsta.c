@@ -1,6 +1,6 @@
 /*
- * プロセスで初めて字を比べるのが StrStrA のとき、最後のエラーがどの呼び出しで変わるかを問うゲスト (英語版は 14007、日本語版は 0 に
- * なる、guest/strgrid.golden と strgrid.ja-golden の sa1 の行)。
+ * プロセスで初めて字を比べるのが StrStrA のとき、最後のエラーがどの呼び出しで変わるかを問うゲスト (日本語版は StrStrA が 14007、続く
+ * StrStrIA が 0 にする)。
  */
 #include "out.h"
 

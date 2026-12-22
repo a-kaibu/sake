@@ -2503,6 +2503,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "strfirsti"
+about = "StrStrIA が初めて字を比べた後の StrStrA と PathRemoveFileSpecA の最後のエラーを問うゲスト (`guest/strfirsti.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstp"
+about = "PathRemoveFileSpecA が最後のエラーを変えた後の StrStrA と StrStrIA の最後のエラーを問うゲスト (`guest/strfirstp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "strgrid"
 about = "shlwapi の部分文字列を探す関数 (A) 3 種を、4 字の列の長さ 0 から 4 の全てに通す格子のゲスト (`guest/strgrid.c`、中身は `guest/strgrid.h`)。"
 golden = true
