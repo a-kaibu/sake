@@ -4,7 +4,7 @@ use sake_arm64::exec::{Exit, fetch_decode, run};
 use sake_arm64::{Cpu, Gpr, Index, Size};
 use sake_harness::Rng;
 use sake_harness::arm64::word;
-use sake_harness::wide::{CODE, DATA};
+use sake_harness::wide::{CODE, DATA, Guest};
 use sake_isa::{Addr64, Bus, Gate};
 use sake_ssa::arm64::Arm64;
 use sake_ssa::arm64::lift::reach;
@@ -15,6 +15,18 @@ use super::wide_pair::{Pair, Subject, jit, memory, runs_match};
 use super::wide_ram::WINDOW;
 
 impl Subject for Arm64 {
+    /// 上の 8 ビットの札は、番地の選び方に使われない。生成したコードは札のある番地へのアクセスを参照実行器へ任せるので、ブロックだけの
+    /// 試験には入れず、統括の試験に入れる。
+    fn entry(rng: &mut Rng) -> Cpu {
+        let mut cpu = <Cpu as Guest>::entry(rng);
+        for number in 0..31 {
+            if rng.below(8) == 0 {
+                cpu.set(x(number), Size::X, cpu.get(x(number)) | rng.next() << 56);
+            }
+        }
+        cpu
+    }
+
     fn run<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate<Addr64>>, budget: u64) -> (Exit, u64) {
         let ran = run(cpu, bus, gate, budget);
         (ran.exit, ran.steps)

@@ -15,6 +15,10 @@ use super::wide_ram::{PAGES, Paged};
 
 /// 参照実行器の `run` と照合できる CPU。
 pub(super) trait Subject: Arch<Word = u64, Cpu: Guest, Exit: Debug + PartialEq> {
+    /// 命令の領域の先頭から始める、無作為な状態。ブロックが参照実行器へ任せるだけの違いを、ここで足せる。
+    fn entry(rng: &mut Rng) -> Self::Cpu {
+        <Self::Cpu as Guest>::entry(rng)
+    }
     /// 参照実行器で、境界 `gate` か実行量 `budget` か止まる命令まで動かし、止まった理由と完了した命令の数を返す。
     fn run<B: Bus<Addr64>>(cpu: &mut Self::Cpu, bus: &mut B, gate: Option<Gate<Addr64>>, budget: u64) -> (Self::Exit, u64);
 }
@@ -89,7 +93,7 @@ pub(super) fn runs_match<I: Subject>(blocks: impl Fn(&mut Rng) -> Vec<u8>, unit:
         let mut rng = Rng::new(seed);
         let code = blocks(&mut rng);
         let bytes = memory::<I>(&mut rng, &code);
-        let cpu = I::Cpu::entry(&mut rng);
+        let cpu = I::entry(&mut rng);
         let (rewrite, fast) = (rng.chance(), rng.chance());
         let first = CODE.strict_add(rng.below(u64::try_from(code.len()).unwrap()).strict_div(unit).strict_mul(unit));
         let gate = (rng.below(3) == 0).then(|| Gate { first: Addr64::new(first), last: Addr64::new(first.strict_add(3)) });
@@ -101,7 +105,7 @@ pub(super) fn runs_match<I: Subject>(blocks: impl Fn(&mut Rng) -> Vec<u8>, unit:
             let ran = pair.run(&format!("種 {seed} の {round} 回目 (実行量 {budget}, 数え {after}, 書き換え {rewrite}, 表 {fast})"), gate, budget);
             long = long.strict_add(u64::from(ran.steps > 30));
             if ran.exit != I::BUDGET {
-                pair.cpu = I::Cpu::entry(&mut rng);
+                pair.cpu = I::entry(&mut rng);
             }
         }
         let stats = pair.jit.stats();
