@@ -348,7 +348,7 @@ impl Output {
         }
         let ([red, green, blue, alpha], [r, g, b, own]) = (made, input.specular());
         let made = if self.specular { [(red + r).min(1.0), (green + g).min(1.0), (blue + b).min(1.0), alpha] } else { made };
-        self.fog.map_or(made, |fog| fog.over(made, if fog.far { input.distance() } else { input.depth() }, own))
+        self.fog.map_or(made, |fog| fog.over(made.map(|value| value.clamp(0.0, 1.0)), if fog.far { input.distance() } else { input.depth() }, own))
     }
 
     /// 描く先 `target` の画素 (`x`, `y`) に、段の手順 `chain` の色を描く。

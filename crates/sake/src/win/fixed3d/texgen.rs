@@ -2,6 +2,8 @@
 //!
 //! 節: D3D9.STAGE.TCI (段ごとに D3DTSS_TEXCOORDINDEX の組。頂点に無い組は 0)、D3D9.STAGE.TCIGEN、D3D9.STAGE.TEXXFORM (変換した頂点には掛けない)。
 
+use crate::win::single::narrow;
+
 /// 行ごとの 4 × 4 の行列。
 pub(in crate::win) type Matrix = [f32; 16];
 
@@ -176,26 +178,32 @@ fn row(sets: &[&[u32]], index: u32) -> [f32; 4] {
     }
 }
 
+/// 列 `[a, b, c, d]` の行列式。
+///
+/// # 契約
+/// - 後: 初めの二列と残りの二列の小行列式の積の和 @test(sake::guests d3d8rules::the_default_host_matches_windows) @kani(fixed3d_volumes)
+///
+/// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn([[f64; _]; _]) -> f64)]
+pub(super) const fn volume([[a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]]: [[f64; 4]; 4]) -> f64 {
+    (a0 * b1 - a1 * b0) * (c2 * d3 - c3 * d2) - (a0 * b2 - a2 * b0) * (c1 * d3 - c3 * d1) + (a0 * b3 - a3 * b0) * (c1 * d2 - c2 * d1)
+        + (a1 * b2 - a2 * b1) * (c0 * d3 - c3 * d0) - (a1 * b3 - a3 * b1) * (c0 * d2 - c2 * d0) + (a2 * b3 - a3 * b2) * (c0 * d1 - c1 * d0)
+}
+
 /// 法線 `normal` の、行列 `world`・`view` でのカメラの空間の向き。`unit` なら長さを 1 にする。
 ///
 /// # 契約
-/// - 後: 二つの積の左上の 3 × 3 の逆行列の転置を掛けた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 二つの積の逆行列の転置を (法線、0) に掛けた初めの三つ。行列の最後の列も効く (D3D8.STAGE.NORMAL) @test(sake::guests d3d8rules::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
 #[flux_rs::spec(fn([f32; _], (&[f32; _], &[f32; _]), bool) -> [f32; _])]
 pub(super) fn turned([nx, ny, nz]: [f32; 3], (world, view): (&Matrix, &Matrix), unit: bool) -> [f32; 3] {
-    let [a, b, c, _, d, e, f, _, g, h, i, _, _, _, _, _] = *world;
-    let [p, q, r, _, s, t, u, _, v, w, x, _, _, _, _, _] = *view;
-    let line = |[a, b, c]: [f32; 3]| [0.0 + a * p + b * s + c * v, 0.0 + a * q + b * t + c * w, 0.0 + a * r + b * u + c * x];
-    let [m0, m1, m2] = [line([a, b, c]), line([d, e, f]), line([g, h, i])];
-    let cross = |[a, b, c]: [f32; 3], [x, y, z]: [f32; 3]| [b * z - c * y, c * x - a * z, a * y - b * x];
-    let [k0, k1, k2] = [cross(m1, m2), cross(m2, m0), cross(m0, m1)];
-    let whole = {
-        let ([a, b, c], [x, y, z]) = (m0, k0);
-        a * x + b * y + c * z
-    };
-    let ([ax, ay, az], [bx, by, bz], [cx, cy, cz]) = (k0, k1, k2);
-    let made = [0.0 + nx * ax + ny * bx + nz * cx, 0.0 + nx * ay + ny * by + nz * cy, 0.0 + nx * az + ny * bz + nz * cz].map(|value| value / whole);
+    let [a0, b0, c0, d0, a1, b1, c1, d1, a2, b2, c2, d2, a3, b3, c3, d3] = product(world, view).map(f64::from);
+    let (a, b, c, d) = ([a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]);
+    // 積を掛けると (法線、0) になる列を、クラメルの式で解く。
+    let normal = [f64::from(nx), f64::from(ny), f64::from(nz), 0.0];
+    let whole = volume([a, b, c, d]);
+    let made = [[normal, b, c, d], [a, normal, c, d], [a, b, normal, d]].map(|columns| narrow(volume(columns) / whole));
     if !unit {
         return made;
     }

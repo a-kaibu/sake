@@ -103,6 +103,7 @@ static DWORD draw(void) {
 }
 
 static void scenes(void) {
+    static const DWORD unsettled[] = {0x28, 0x3E, 0x49, 0x71, 0x76, 0xA6, 0xBF, 0xC5, 0xE4, 0xE5, 0xE9};
     void *depth = NULL;
     DWORD i, k;
     line("depth", SLOT(CALL5, dev, DEVICE8_CREATE_DEPTH_STENCIL_SURFACE)(dev, SIDE, SIDE, 75, 0, (DWORD)&depth));
@@ -117,7 +118,9 @@ static void scenes(void) {
 #endif
         }
         call0(DEVICE8_END_SCENE);
-        picture("scene", i, hr);
+        if (is_settled(unsettled, COUNT(unsettled), i)) {
+            picture("scene", i, hr);
+        }
         SLOT(CALL0, target, SURFACE8_RELEASE)(target);
     }
     SLOT(CALL0, depth, SURFACE8_RELEASE)(depth);

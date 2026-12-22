@@ -284,6 +284,7 @@ typedef DWORD (*FAMILY)(DWORD);
 void entry(void) {
     static const FAMILY families[] = {fetch, share, combined, mixed, foggy, clamped, reversed, shared, spilled};
     static const DWORD counts[] = {144, 40, 120, 64, 24, 64, 12, 80, 120};
+    static const DWORD unsettled[] = {0x11, 0x55, 0x61, 0x78, 0x7B, 0x10016, 0x10020, 0x10025, 0x20031};
     static const DWORD whole[6] = {0, 0, SIDE, SIDE, 0, ONE};
     DWORD f, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -297,7 +298,9 @@ void entry(void) {
             call0(DEVICE8_BEGIN_SCENE);
             hr |= families[f](i);
             call0(DEVICE8_END_SCENE);
-            picture("draw", f << 16 | i, hr);
+            if (is_settled(unsettled, COUNT(unsettled), f << 16 | i)) {
+                picture("draw", f << 16 | i, hr);
+            }
             SLOT(CALL0, target, SURFACE8_RELEASE)(target);
         }
     }

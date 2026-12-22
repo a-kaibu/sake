@@ -2,11 +2,12 @@
 
 use super::blend::product;
 use super::block::{mixed, mixed_alpha, texel, widened};
-use super::clip::strip;
+use super::clip::{fan, strip};
 use super::color::{bounded, byte, bytes, color, quantized, share};
 use super::draw::Shape;
 use super::pixel::Grain;
 use super::texture::Address;
+use super::triangle::turned;
 use super::vertex::{Layout, Values};
 
 /// 8 ビットの値は割合にして戻しても、少ない桁へ丸めても、一番近い整数。色の語は段に分かれる。
@@ -133,18 +134,20 @@ fn fixed3d_layouts() {
     }
 }
 
-/// 帯は多角形の頂点より二つ少ない三角形で、五角形は 1・2・0・3・4 の順に並ぶ。
+/// 帯も扇も多角形の頂点より二つ少ない三角形で、五角形の帯は 1・2・0・3・4 の順に並び、扇は一つ目の頂点を分け合う。
 #[kani::proof]
 #[kani::unwind(40)]
 fn fixed3d_strips() {
     assert_eq!(strip(&[0, 1, 2, 3, 4]), [[1, 2, 0], [2, 0, 3], [0, 3, 4]]);
     assert_eq!(strip(&[0, 1, 2]), [[1, 2, 0]]);
     assert!(strip(&[0, 1]).is_empty());
+    assert_eq!(fan(&[0, 1, 2, 3, 4]), [[0, 1, 2], [0, 2, 3], [0, 3, 4]]);
+    assert!(fan(&[0, 1]).is_empty());
 }
 
 /// 回しても並びの向きは同じで、初めの頂点より小さい頂点は無く、同じ値なら回さない。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(4)]
 fn fixed3d_turns() {
     let keys: [i16; 3] = kani::any();
     let [a, b, c] = [0usize, 1, 2];

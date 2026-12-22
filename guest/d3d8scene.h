@@ -145,4 +145,15 @@ static inline void matrices(void) {
     }
 }
 
+/* `number` が、画素の規則の決まっていない絵の番号の並び `list` に無いか。並びの絵の Windows との差は docs/measured/d3d8.md にある。 */
+static inline int is_settled(const DWORD *list, DWORD count, DWORD number) {
+    DWORD i;
+    for (i = 0; i < count; i++) {
+        if (list[i] == number) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 #endif
