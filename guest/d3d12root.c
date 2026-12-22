@@ -312,7 +312,7 @@ static void sampler_field(const char *name, DWORD at, DWORD index, DWORD filter,
 }
 
 static void static_samplers(void) {
-    static const DWORD biases[] = {0xC1800000u, 0xC1800001u, 0x417FD70Au, 0x417FD70Bu, 0x41800000u, NAN_BITS, 0xFFC00000u, 0x7F800000u, 0x80000000u, 0xC2280000u, 0x7F7FFFFFu, 0x00000001u, 0xC1801000u, 0x418C1000u, 0xFF800000u, 0x7F800001u, 0xFFC00001u};
+    static const DWORD biases[] = {0xC1800000u, 0xC1800001u, 0x417FD70Au, 0x417FD70Bu, 0x41800000u, NAN_BITS, 0xFFC00000u, 0x7F800000u, 0x80000000u, 0xC2280000u, 0x7F7FFFFFu, 0x00000001u, 0xC1801000u, 0x418C1000u, 0xFF800000u, 0x7F800001u, 0xFFC00001u, 0xC1803000u};
     static const DWORD lods[] = {NAN_BITS, 0x7F800000u, 0xFF800000u, 0xBF800000u, 0xFFFFFFFFu};
     DWORD i, k, bits;
     for (k = 0; k < 4; k++) {
@@ -338,7 +338,7 @@ static void static_samplers(void) {
             sampler_field("sampler.address", i, (i << 8) | k, 0, k);
         }
     }
-    for (i = 0; i < 17; i++) {
+    for (i = 0; i < 18; i++) {
         sampler_field("sampler.bias", 4, i, 0, biases[i]);
     }
     for (i = 0; i < 3; i++) {
