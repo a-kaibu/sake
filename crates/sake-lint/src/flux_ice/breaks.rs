@@ -178,6 +178,7 @@ fn collected_default(repo: &mut Repo) {
 pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
     borrowed_loop,
+    chains::bound,
     chains::coloured,
     chains::deep,
     chains::filtered_flat_map,

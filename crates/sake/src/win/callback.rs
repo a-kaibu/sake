@@ -72,7 +72,7 @@ pub enum Then {
         /// 呼び返しに渡すデータ。
         instance: u32,
         /// 次に呼ぶ駆動部の番号。
-        next: usize,
+        next: u32,
     },
     /// DirectSoundEnumerateA の続き。
     DsoundEnum {

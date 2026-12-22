@@ -3380,6 +3380,31 @@ about = "IMA と Microsoft の ADPCM の復号と、開ける形式を測るゲ�
 golden = true
 
 [[guest]]
+name = "acmadmin"
+about = "音の圧縮の駆動部の管理 (acmDriverID・acmDriverDetailsW・acmFormatTagDetailsA/W・駆動部を決めた流れと勧め) を測るゲスト (`guest/acmadmin.c`)。"
+golden = true
+
+[[guest]]
+name = "acmedge"
+about = "音の圧縮の駆動部の管理 (acmDriverID・acmDriverDetailsW・acmFormatTagDetailsA/W・駆動部を決めた流れと勧め) を測るゲスト (`guest/acmedge.c`)。"
+golden = true
+
+[[guest]]
+name = "acmmode"
+about = "音の圧縮の流れを、頭を用意したまま閉じる答えと、実時間でない変換を許す印で開いた答えを測るゲスト (`guest/acmmode.c`)。"
+golden = true
+
+[[guest]]
+name = "acmpack"
+about = "IMA と Microsoft の ADPCM への圧縮と、8 ビットへの復号を測るゲスト (`guest/acmpack.c`)。"
+golden = true
+
+[[guest]]
 name = "acmstream"
 about = "音の圧縮の流れの引数ごとの答え、頭の印の移り変わり、形式の勧め (acmFormatSuggest) と管理の数 (acmMetrics) を測るゲスト (`guest/acmstream.c`)。"
+golden = true
+
+[[guest]]
+name = "acmleft"
+about = "音の形式の勧め (`acmFormatSuggest`) が、駆動部・元の形式・求めの組ごとに答えるものと、断るまでに書く欄を測るゲスト (`guest/acmleft.c`)。"
 golden = true

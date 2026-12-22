@@ -2,19 +2,25 @@
 
 mod adpcm;
 pub mod cases;
+pub mod details;
 pub mod driver;
 mod format;
+pub mod metrics;
 mod needs;
 mod pcm;
 pub mod stream;
+pub mod suggest;
+pub mod tags;
 
 use std::collections::BTreeMap;
 
 /// msacm32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Default)]
 pub struct Msacm32 {
-    /// 開いている HACMDRIVER から、駆動部の表の番号へ。
-    open: BTreeMap<u32, usize>,
+    /// 駆動部の一覧を使ったか。
+    loaded: bool,
+    /// 開いている HACMDRIVER から、その駆動部へ。
+    open: BTreeMap<u32, driver::Place>,
     /// 今までに作った HACMDRIVER の数。
     made: u32,
     /// 開いている HACMSTREAM から、その流れへ。
@@ -34,9 +40,13 @@ impl crate::win::ctx::DllState for Msacm32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Msacm32`] の [`crate::win::api::Dll::tables`])。win/msacm32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 6] = [
+    &details::APIS,
     &driver::APIS,
+    &metrics::APIS,
     &stream::APIS,
+    &suggest::APIS,
+    &tags::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Msacm32 {}

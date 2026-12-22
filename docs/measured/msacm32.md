@@ -10,6 +10,13 @@
 - IMA の nAvgBytesPerSec はどの値でも開ける。cbSize・wBitsPerSample・フレームの数・係数が標準と違えば ACMERR_NOTPOSSIBLE
 - acmStreamPrepareHeader と acmStreamConvert は最後のエラーを 0 にする (PCM どうしの変換は変えない)
 
+## Microsoft ADPCM の圧縮 (guest/acmpack.golden・guest/acmmode.golden)
+
+- ACM_STREAMOPENF_NONREALTIME の無い流れは、いつも係数の番号 1 と始めの歩幅 128 を使う。IMA ADPCM は旗で変わらない
+- ACM_STREAMOPENF_NONREALTIME の流れは、チャンネルごとに全ての係数でブロックを圧縮し、標本との差の二乗の和が最も小さいもの (同じなら番号の
+  小さいもの) を使う。始めの歩幅は、三つ目から五つ目の標本と見込みの差の大きさの和の 1/12 (16 より小さければ 16)。無い標本は 0 として見る
+- ブロックの残りが一フレームだけなら、二つ目のフレームを 0 にして頭だけを書く。ACM_STREAMCONVERTF_BLOCKALIGN で一ブロックに満たなければ何も使わない
+
 ## PCM どうしの変換 (guest/acmpcm.golden)
 
 - 標本は 16 ビットの高さで扱う。8 ビットは (値 - 128) の 256 倍で、戻すときは上の 8 ビット。端数を丸めない
@@ -18,12 +25,33 @@
 - 使うのは一フレームの単位だけ。出力先が足りなければ、出力先のフレームの数 × 元の周波数 ÷ 先の周波数 (切り捨て) のフレームだけを使う
 - acmStreamSize はどちらの向きもフレームの数を切り上げる。0 バイトは MMSYSERR_INVALPARAM、一フレームに満たなければ ACMERR_NOTPOSSIBLE
 
-## 流れの答え (guest/acmstream.golden)
+## 形式の勧め (guest/acmedge.golden・guest/acmadmin.golden・guest/acmleft.golden)
+
+- 駆動部を決めなければ、PCM の変換が初めに答え、それが勧めなければ、写す先に形式の最も大きいもの (50 バイト) が入るときだけ全ての駆動部に列挙の順に
+  (終わりの PCM の変換にももう一度) 聞く
+- 駆動部は、種類・チャンネル・周波数・ビット数の順に、決めた欄を比べ、決めていない欄を写す先へ書く。違う欄で断っても、それまでに書いた欄は残る。
+  駆動部を決めなければ、断った駆動部の書いた欄が重なる (guest/acmleft.golden)
+- msadp32.acm は、圧縮を断るときは何も書かず、伸張は、チャンネルと周波数が合ってから書く
+- l3codeca.acm は PCM の元をいつも断り、種類とビット数 (0) だけを書く。msg711.acm は 8 ビットの元を、msgsm32.acm は二つのチャンネルの元を、何も書かずに断る
+- 種類を決めれば、元と求めた形式の両方を扱う駆動部だけに聞く。無ければ MMSYSERR_NODRIVER
+- G.711 は A-law を、GSM 6.10 は一つのチャンネルだけを勧める。周波数はどれも元と同じ
+- 決まりの無い旗 (0x00100000) は、msadp32.acm の他の全ての駆動部が MMSYSERR_NOTSUPPORTED で断る。msadp32.acm は見ない
+
+## 形式の種類 (guest/acmadmin.golden・guest/acmedge.golden)
+
+- 駆動部を決めずに PCM を聞くと PCM の変換が答えるが、最も大きいもの (ACM_FORMATTAGDETAILSF_LARGESTSIZE) は、同じ大きさなので初めの IMA の駆動部が答える
+- 扱う駆動部の無い形式の最も大きいものは、fdwSupport が 0 の PCM
+
+## 流れの答え (guest/acmstream.golden・guest/acmedge.golden・guest/acmmode.golden)
+
+- 開いていないか閉じた HACMSTREAM は、旗が何でも MMSYSERR_INVALHANDLE
+- 用意したままの頭があると acmStreamClose は MMSYSERR_INVALPARAM で、流れは開いたまま
+- 大きさが 0 の出力先も用意でき、そのまま変換すると何も書かずに成功する。用意した後で 0 にすると MMSYSERR_INVALPARAM
+- 同期の流れに知らせの受け手か値を渡すと MMSYSERR_INVALPARAM。どの駆動部も非同期には変換できず、ACMERR_NOTPOSSIBLE
 
 - acmStreamOpen は出力先を始めに NULL にする。旗・NULL の形式・無い駆動部の答えでは最後のエラーを変えず、駆動部を探せば 0 にする
 - 用意した頭は、元の大きさを減らしても変換できる。増やすか番地を変えるか出力先を 0 にすると MMSYSERR_INVALPARAM
 - 大きさを変えたまま acmStreamUnprepareHeader を呼ぶと MMSYSERR_INVALPARAM だが、PREPARED の印は下りる
-- 用意したままの頭があっても acmStreamClose は成功する
 - acmFormatSuggest が勧める ADPCM のブロックは、一つのチャンネルにつき 11025 Hz まで 256、22050 Hz まで 512、その上は 1024 バイト
 - ADPCM から周波数だけが違う PCM を求めると ACMERR_NOTPOSSIBLE で、nChannels だけが元の数になる
 
@@ -33,3 +61,5 @@
 - 形式の番号 0x11 (IMA ADPCM) を持つ駆動部は一つ。説明 (ACMDRIVERDETAILSA) と形式の種類 (ACMFORMATTAGDETAILSA) は golden の表
 - 最後のエラー: msacm32.dll の中にある PCM の変換は変えない。別のファイルにある他の五つは、説明を聞く・開く・形式を聞く・閉じる度に
   0 にする。列挙が終わると 0 になる
+- 初めて駆動部の一覧を使う関数は、最後のエラーを 0 にする (acmMetrics の形式の大きさの問いでも)
+- acmDriverDetailsA は開いた HACMDRIVER も受け取る。acmDriverDetailsW は 28 バイト (fdwSupport まで) に満たない大きさだと、写した上で MMSYSERR_ERROR を答える (guest/acmleft.golden)
