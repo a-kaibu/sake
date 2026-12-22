@@ -17,3 +17,10 @@
   増えなければ動かない
 - SafeArrayDestroyData は、FADF_STATIC ならデータを 0 で埋めて残し、FADF_AUTO・FADF_EMBEDDED なら触れない
 - FADF_RECORD の立った配列は、放すときに記述の前の IRecordInfo を呼ぶ (無ければ落ちる)
+
+## スレッドのエラーの情報 (errinfo.golden・errgive.golden・errtouch.golden・errorder.golden、windows-2025)
+
+- 情報はスレッドごとに一つ。SetErrorInfo は前の情報を Release してから新しい情報を AddRef する (同じ情報でも)。GetErrorInfo は IErrorInfo を QueryInterface で頼み、断られればその答えと NULL で情報は残り、受け取れば情報を Release して手放す。
+- 予約の引数が 0 でなければ E_INVALIDARG。GetErrorInfo は NULL を書く。最後のエラーは変えない。
+- スレッドで初めての呼び出しは最後のエラーを 0 にする。CoInitialize・OleInitialize を先に呼んでいれば (終わらせた後でも) 変えない。CoUninitialize だけ・CoGetMalloc・CoCreateGuid・CoTaskMemAlloc・予約の引数の誤りは数えない。
+- 最後の CoUninitialize・OleUninitialize は情報を Release して手放す。COM を初期化したまま終わるスレッドも、FLS の後始末の後に Release する。COM を初期化していないスレッドは Release しない。

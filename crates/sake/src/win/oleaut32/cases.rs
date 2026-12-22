@@ -4,8 +4,8 @@ cases! {
     /// oleaut32 の、扱わない使い方。
     Oleaut32Case, Oleaut32 {
         AcPositionOver63 = "63 を超える AC の位置",
-        ArrayNotAllocated = "割り当て器のブロックでない SAFEARRAY を放す",
         ArithmeticTable = "算術符号の表 (DAC)",
+        ArrayNotAllocated = "割り当て器のブロックでない SAFEARRAY を放す",
         ChromaNot1x1 = "色差の倍率が 1x1 でない JPEG",
         ChromaWidthAtMost2 = "色差の縮めた幅が 2 以下の JPEG (libjpeg-turbo は滑らかに拡大しない)",
         ComponentCountOther = "成分の数が 1・3 以外の JPEG",
@@ -60,6 +60,7 @@ cases! {
         TruncatedQuantTable = "途中で切れた量子化の表",
         TruncatedSof = "途中で切れた SOF",
         TruncatedSos = "途中で切れた SOS",
+        UnreadableHeldInfo = "スレッドの終わりに関数の表を読めないエラーの情報",
         UnreadableIid = "読めない IID",
         ValueOutsideHuffmanTable = "Huffman の表の外の値",
         ZeroAfterMarker = "印の後の 0",

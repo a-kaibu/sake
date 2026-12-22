@@ -36,6 +36,9 @@ calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類�
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列
 calendar_text_encoding	3	全ての文字
 change_filter	1	任意の 32 ビットのフィルタ、ファイルとディレクトリ
+checksum_headers_stay_inside	6	見出しの位置の任意の 32 ビットの値と任意の版
+checksum_ignores_its_field	50	欄の任意の 4 バイトと前後の任意のバイト、偶数と奇数の見出しの位置
+checksum_order	3	任意の二つの語
 child_measured_arguments	1	任意の 7 つの引数
 child_name_ends_at	6	4 バイトまでのコマンド行と位置
 child_quoted_end	6	4 バイトまでの引用符で始まるコマンド行
@@ -167,6 +170,9 @@ dinput_wanted_faces	17	GUID の全ての 16 バイトと四つの種類
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト
 division_brackets_the_quotient	1	床と天井への除算 (win/division.rs)。0 でない全ての i8 の除数と全ての i8 の値 (最小値 ÷ -1 を除く)。i32・i64・i128 は同じマクロの本体 (試験 floor_and_ceil_bracket_the_quotient が確かめる)
+dmo_copied_format	1	任意の書式の大きさと番地
+dns_compare_rules	5	長さ 2 までの任意の ASCII の名前の組
+dns_unit_rules	1	任意の 16 ビットの単位
 drive_names	5	3 バイトまでの全ての名前
 drive_root_forms	5	drive_root の長さ 0..4 の全バイト列。空・根・他のドライブ・C: の下・未測定の分け方。
 drive_strings_answers	1	任意の 32 ビットの大きさ
@@ -387,6 +393,7 @@ ole32_resizing	1	全ての番地と全ての大きさ
 ole32_task_free	1	全ての番地と解放できたか
 ole_clsid_braced	12	任意の 38 単位の波括弧の文字列での、書く長さ・全体の正しさ・最後のバイト。38 でない長さと ProgID を除く
 ole_clsid_hex_digit	1	任意の 16 ビットの単位
+ole_error_slot	1	任意の三つの番地
 ole_guid_equality	17	任意の二つの 16 バイトの GUID
 ole_guid_text_capacity	1	大きさの全ての 32 ビットの値
 ole_guid_text_reads_back	41	任意の 16 バイトの GUID

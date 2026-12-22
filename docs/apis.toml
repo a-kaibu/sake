@@ -5660,6 +5660,27 @@ unsupported = [
 verified = ["dinput8.golden: fresh.unacquire, nocoop.unacquire, trial.unacquire, background.unacquire, background.unacquire.again", "dinputfg.golden: held.unacquire, fourth.unacquire"]
 
 [[api]]
+module = "dnsapi"
+name = "DnsNameCompare_A"
+contract = "大文字と小文字を区別せず同じなら 1、違えば 0。長さが一つ違えば長い方の終わりの . を一つ除いて比べる。両方が NULL なら 1、片方だけなら 0。最後のエラーは変えない。触れられない番地は access violation。"
+unsupported = ["DnsapiCase::LongName", "DnsapiCase::NonAsciiName"]
+verified = ["dnsname.golden: pair.a, pair.a., pair.A.., foldA.41, null.A"]
+
+[[api]]
+module = "dnsapi"
+name = "DnsNameCompare_W"
+contract = "DnsNameCompare_A と同じ規則で、大文字の写しが同じ字は ASCII の外でも同じ。写しで同じにならず ASCII の外の字を持つ名前は止める。"
+unsupported = ["DnsapiCase::LongName", "DnsapiCase::NonAsciiName"]
+verified = ["dnsname.golden: pair.a, pair.a., foldW.041, foldW.0c0", "dnslike.golden: like.caret, like.kelvin"]
+
+[[api]]
+module = "dnsapi"
+name = "DnsValidateName_W"
+contract = "書式 0 から 6 で名前の長さ・名札・字を確かめ、0・ERROR_INVALID_NAME・DNS_ERROR_INVALID_NAME_CHAR・DNS_ERROR_NUMERIC_NAME・DNS_ERROR_NON_RFC_NAME のどれかを返す。最後のエラーは変えない。"
+unsupported = ["DnsapiCase::LongName", "DnsapiCase::UnknownFormat"]
+verified = ["dnsname.golden: long.3f.1.0, long.40.1.0, name.192.168.0.1, unit.05f-05f", "dnsmore.golden: far.0180-ffff, srv._a, error.a.b"]
+
+[[api]]
 module = "dsound"
 name = "DirectSoundCreate"
 contract = "規定の装置の IDirectSound を作る。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別のオブジェクト。 装置の GUID は NULL・全て 0・DSDEVID_DefaultPlayback・DSDEVID_DefaultVoicePlayback・列挙した装置のものが音を出す装置を指し、他は出力先に触れずに DSERR_NODRIVER と最後のエラー 0。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
@@ -8460,6 +8481,13 @@ unsupported = ["GdiplusCase::DebugCallback", "GdiplusCase::NullToken", "GdiplusC
 verified = ["gdipstart.golden: null_input, null_input.error, null_input.token, version0 status, version2 status, version3 status, version4 status, version_most status, suppress_no_output status, first status, second status, differs, no_codecs status, restart status, restart.hook, restart.unhook, no_codecs_first status"]
 
 [[api]]
+module = "imagehlp"
+name = "CheckSumMappedFile"
+contract = "像の 16 ビットの語の和の桁上がりを足し戻して長さを足す。見出しがあれば検査和の欄を除き、欄の値も書いて見出しの番地を返す。見出しが無ければ NULL。長さ 0 か NULL の像は何も書かず ERROR_INVALID_PARAMETER。"
+unsupported = ["ImagehlpCase::HeaderCutShort", "ImagehlpCase::OddHeaderAndLength"]
+verified = ["checksum.golden: count.0, count.1, odd.1, head.32, head.32.odd, head.64, head.rom, head.dos"]
+
+[[api]]
 module = "imm32"
 name = "ImmAssociateContext"
 contract = "自分のスレッドのウィンドウに NULL かスレッドの既定の入力文脈を付け、前の入力文脈を返す。付ける入力文脈が前と違うときだけ最後のエラーを 0 にし、同じなら変えない。ImmAssociateContext(NULL, NULL) は NULL で最後のエラーを変えない。"
@@ -10642,6 +10670,48 @@ unsupported = ["Msacm32Case::CallFlags", "Msacm32Case::UnknownStream", "Msacm32C
 verified = ["acmstream.golden: unprepare.unprepared, unprepare.less, unprepare.other, unprepare"]
 
 [[api]]
+module = "msdmo"
+name = "MoCopyMediaType"
+contract = "前の 15 語と書式の中身を写し、pUnk を NULL にして S_OK。NULL は E_POINTER、取れなければ E_OUTOFMEMORY と ERROR_NOT_ENOUGH_MEMORY。"
+unsupported = []
+verified = ["mediatype.golden: copy.null.from, copy.whole, copy.owner, copy.huge"]
+
+[[api]]
+module = "msdmo"
+name = "MoCreateMediaType"
+contract = "型のブロックと書式のブロックを取って番地を書き S_OK。NULL の出力先は E_POINTER、取れなければ NULL を書いて E_OUTOFMEMORY。"
+unsupported = ["MsdmoCase::FormatNotAllocated"]
+verified = ["mediatype.golden: create.null, create.0, create.5, create.huge"]
+
+[[api]]
+module = "msdmo"
+name = "MoDeleteMediaType"
+contract = "書式と型のブロックを放して S_OK。NULL は E_POINTER。"
+unsupported = ["MsdmoCase::FormatNotAllocated"]
+verified = ["mediatype.golden: delete.0, delete.5, delete.null"]
+
+[[api]]
+module = "msdmo"
+name = "MoDuplicateMediaType"
+contract = "新しい型のブロックへ写して番地を書き S_OK。NULL の引数は E_POINTER で出力先を変えず、取れなければ NULL を書いて E_OUTOFMEMORY。"
+unsupported = ["MsdmoCase::FormatNotAllocated"]
+verified = ["mediatype.golden: duplicate.null.from, duplicate.whole, duplicate.huge"]
+
+[[api]]
+module = "msdmo"
+name = "MoFreeMediaType"
+contract = "書式のブロックを放し、pUnk と書式の番地を NULL にして S_OK。書式の大きさは変えない。NULL は E_POINTER。"
+unsupported = ["MsdmoCase::FormatNotAllocated"]
+verified = ["mediatype.golden: free.null, free.empty, free.whole, free.block"]
+
+[[api]]
+module = "msdmo"
+name = "MoInitMediaType"
+contract = "書式のブロックを取り、書式の大きさと番地を書いて pUnk を NULL にし S_OK。他の語は変えない。NULL は E_POINTER、取れなければ E_OUTOFMEMORY。"
+unsupported = []
+verified = ["mediatype.golden: init.null, init.0, init.28, init.huge"]
+
+[[api]]
 module = "msvfw32"
 name = "DrawDibClose"
 contract = "開いた HDRAWDIB を閉じて TRUE。NULL なら FALSE。どちらも最後のエラーは変えない。"
@@ -10863,6 +10933,13 @@ name = "StringFromIID"
 contract = "GUID の {8-4-4-4-12} の大文字の十六進と終わりの 0 を、CoTaskMemFree で返せる 78 バイトの新しいブロックに書いて、その番地を出力先に書き S_OK。最後のエラーは変えない。"
 unsupported = ["Ole32Case::UnreadableGuid", "Ole32Case::HeapExhausted", "Ole32Case::UnwritableOut", "Ole32Case::NullOrUnwritableOut"]
 verified = ["guidtext.golden: iid"]
+
+[[api]]
+module = "oleaut32"
+name = "GetErrorInfo"
+contract = "スレッドの情報に IErrorInfo を頼んで渡し、情報を手放して S_OK。無ければ NULL を書いて S_FALSE、断られれば NULL を書いてその答え、予約の引数が 0 でなければ NULL を書いて E_INVALIDARG。"
+unsupported = []
+verified = ["errinfo.golden: get.none, get.a, get.reserved, thread.get", "errgive.golden: get.first, nest.get, ole.get"]
 
 [[api]]
 module = "oleaut32"
@@ -11156,6 +11233,13 @@ name = "SafeArrayUnlock"
 contract = "錠を一つ外す。NULL は E_INVALIDARG、錠が無ければ E_UNEXPECTED。"
 unsupported = []
 verified = ["sause.golden: l.0, l.1, l.null"]
+
+[[api]]
+module = "oleaut32"
+name = "SetErrorInfo"
+contract = "スレッドの前の情報を Release し、新しい情報を AddRef して持ち S_OK。予約の引数が 0 でなければ E_INVALIDARG。スレッドで COM の初期化も含めて初めてなら最後のエラーを 0 にする。"
+unsupported = ["Oleaut32Case::UnreadableHeldInfo"]
+verified = ["errinfo.golden: set.none, set.a, set.b, set.reserved", "errtouch.golden: nothing, init, set.init", "errorder.golden: alloc.first"]
 
 [[api]]
 module = "quartz"

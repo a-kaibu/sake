@@ -47,6 +47,9 @@ pub mod shell32;
 pub mod version;
 pub mod comctl32;
 pub mod crypt32;
+pub mod dnsapi;
+pub mod imagehlp;
+pub mod msdmo;
 pub mod rpcrt4;
 pub mod oleaut32;
 pub mod ole32;
@@ -305,6 +308,12 @@ pub struct Windows {
     comctl32: comctl32::Comctl32,
     /// crypt32 の状態。
     crypt32: crypt32::Crypt32,
+    /// dnsapi の状態。
+    dnsapi: dnsapi::Dnsapi,
+    /// imagehlp の状態。
+    imagehlp: imagehlp::Imagehlp,
+    /// msdmo の状態。
+    msdmo: msdmo::Msdmo,
     /// rpcrt4 の状態。
     rpcrt4: rpcrt4::Rpcrt4,
     /// sake の C のランタイムの口の状態 (無い)。
@@ -522,6 +531,9 @@ impl Windows {
             version: version::Version::default(),
             comctl32: comctl32::Comctl32::default(),
             crypt32: crypt32::Crypt32,
+            dnsapi: dnsapi::Dnsapi,
+            imagehlp: imagehlp::Imagehlp,
+            msdmo: msdmo::Msdmo,
             rpcrt4: rpcrt4::Rpcrt4::default(),
             crt: crt::Crt,
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
