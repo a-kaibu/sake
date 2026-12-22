@@ -6,7 +6,7 @@ use super::arc::{Arc, raised_quadratic};
 use super::cover::{Edges, moved, raised};
 use super::flat::{Mark, flattened};
 use super::matrix::{IDENTITY, Matrix, product};
-use super::strip::{diagonal, held, polygon};
+use super::strip::{diagonal, held, polygon, turned};
 use crate::win::cases::D2d1Case;
 use crate::win::real::{Double, Real};
 
@@ -440,16 +440,23 @@ impl Figure {
     /// 塗る先の画素の座標にある、線の縁の輪郭 `contours` を格子に置いた多角形。`smooth` なら滑らかに塗り、`seen` は塗る先の画素の幅と高さ。
     ///
     /// # 契約
-    /// - 拒む: 有限でないか、[`REACH`] より遠い点があれば `WideDrawing`
-    /// - 後: 輪郭ごとの、曲線を線に分けた多角形 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    /// - 拒む: 有限でないか、切る計算があふれるほど遠い点があれば `WideDrawing`
+    /// - 後: 輪郭ごとの、曲線を線に分けた多角形。横も縦も [`GUARD`] を超える輪郭は先に線に分けて切る @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (遠ければ断る)
     #[flux_rs::spec(fn(Vec<Contour>, bool, [u32; 2]) -> Result<Vec<Vec<[i32; 2]>>, D2d1Case>)]
     pub(super) fn traced(contours: Vec<Contour>, smooth: bool, seen: [u32; 2]) -> Result<Vec<Vec<Mark>>, D2d1Case> {
         let outline = Outline { contours, ..Outline::empty() };
         let stages = (&[][..], IDENTITY);
-        let far = beyond(&outline.points(), REACH);
-        let made = if far && !outline.curved() { straight(&outline, stages, smooth)? } else { bent(&outline, stages, smooth, seen) };
+        let points = outline.points();
+        let far = |down: bool| points.iter().any(|point| {
+            let [along, _] = turned(*point, down);
+            GUARD.below(along.abs())
+        });
+        if finite(&points) && far(false) && far(true) {
+            return fenced(&outline.contours, if smooth { Grid::SmoothCut } else { Grid::Whole });
+        }
+        let made = if beyond(&points, REACH) && !outline.curved() { straight(&outline, stages, smooth)? } else { bent(&outline, stages, smooth, seen) };
         made.ok_or(D2d1Case::WideDrawing)
     }
 
@@ -544,6 +551,18 @@ fn straight(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool
     Ok(Some(own.iter().map(|points| marks(through(points, last), grid)).collect()))
 }
 
+/// 塗る先の画素の座標の輪郭 `contours` を、曲線を先に線に分けてから [`GUARD`] で切り、決まり `grid` の格子に置いた多角形。
+///
+/// # 契約
+/// - 拒む: [`guarded`] の断る線は `WideDrawing`
+/// - 後: 塗る輪郭ごとの、縦、横の順に切った多角形 @test(sake::guests d2dedge::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&[Contour], Grid) -> Result<Vec<Vec<[i32; 2]>>, D2d1Case>)]
+fn fenced(contours: &[Contour], grid: Grid) -> Result<Vec<Vec<Mark>>, D2d1Case> {
+    contours.iter().filter(|contour| contour.filled).map(|contour| {
+        Ok(guarded(&guarded(&polygon(contour), true)?, false)?.into_iter().map(|point| grid.mark(point)).collect())
+    }).collect()
+}
+
 /// 曲線のある輪郭 `outline` を、変換 (内側から順の行列と、最後の行列) の後の格子に置く。
 ///
 /// # 契約
@@ -564,10 +583,7 @@ fn bent(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool, se
     let wide = beyond(&points, REACH);
     let cut = if smooth { Grid::SmoothCut } else { Grid::Whole };
     if wide && diagonal(&points, REACH) {
-        let polygons = placed.contours.iter().filter(|contour| contour.filled).map(|contour| {
-            Ok(guarded(&guarded(&polygon(contour), true)?, false)?.into_iter().map(|point| cut.mark(point)).collect())
-        });
-        return polygons.collect::<Result<Vec<Vec<Mark>>, D2d1Case>>().ok();
+        return fenced(&placed.contours, cut).ok();
     }
     if wide {
         placed.contours = held(placed.contours, REACH);
