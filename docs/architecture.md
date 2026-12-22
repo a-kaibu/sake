@@ -28,7 +28,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`md-5`、`sake-cpu`、`sake-crt`、`sake-guestmem`、`sake-isa`、`sake-meter`、`sake-mpeg1`、`sha2` |
 | `sake-host-fake` | 制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す | `flux-rs`、`kome`、`sake` |
 | `sake-host-native` | OS の機能を使うホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。地方時は jiff で読む | `flux-rs`、`jiff`、`kome`、`sake`、`sake-meter` |
-| `sake-cli` | sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える | `flux-rs`、`sake`、`sake-bench`、`sake-files`、`sake-guestmem`、`sake-host-native`、`sake-linux`、`sake-mac`、`sake-prof` |
+| `sake-cli` | sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える | `flux-rs`、`getrandom`、`sake`、`sake-bench`、`sake-files`、`sake-guestmem`、`sake-host-native`、`sake-linux`、`sake-mac`、`sake-prof` |
 | `sake-linux` | Linux Personality: 静的リンクの i386 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-process` |
 | `sake-jit` | 翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する | `flux-rs`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-meter`、`sake-wasm` |
 | `sake-runner` | 試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る | `sake`、`sake-host-fake`、`sake-jit`、`sake-wasmi` |
@@ -44,7 +44,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-bench` | 性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす | `kome`、`sake`、`sake-harness`、`sake-host-fake`、`sake-jit`、`sake-meter`、`sake-census`、`sake-prof`、`sake-ssa`、`sake-testkit`、`sake-wasm`、`sake-wasmi` |
 | `sake-wasm` | コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト | `flux-rs`、`sake-arm64`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-meter`、`sake-ssa`、`sake-x64`、`wasm-encoder` |
 | `sake-wasmi` | 翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える | `flux-rs`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-wasm`、`wasmi` |
-| `sake-node` | Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器 | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-jit`、`sake-meter`、`sake-wasm` |
+| `sake-node` | Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器 | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-guestmem`、`sake-isa`、`sake-jit`、`sake-mac`、`sake-meter`、`sake-ssa`、`sake-wasm` |
 
 <!-- 生成ここまで -->
 

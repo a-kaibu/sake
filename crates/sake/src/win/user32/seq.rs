@@ -19,7 +19,7 @@ mod outgoing;
 mod step;
 
 pub(super) use self::focus::refocus;
-pub use self::effect::Effect;
+pub use self::effect::{Effect, Hold};
 pub use self::focus::Focus;
 pub use self::step::{Done, Step};
 use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
@@ -169,6 +169,8 @@ const _: () = assert!(size_of::<Param>() <= 32);
 pub enum Check {
     /// 結果を使わない。
     Nothing,
+    /// 結果を使わず、スレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で手続きの後で 0 になるもの)。
+    Succeed,
     /// WM_ERASEBKGND の結果: 消去の求めを済ませ、0 なら「背景を消していない」を立てる
     /// (次の BeginPaint の fErase。Windows 実機 guest/gui.golden)。
     Erase(Hwnd),
@@ -192,6 +194,8 @@ pub enum Check {
         /// 描く部分。
         part: super::control::paint::Part,
     },
+    /// 答えを、次の [`Step::Dialog`] へ渡す。
+    Answer,
     /// WM_CTLCOLORDLG の答えのブラシで、ウィンドウのクライアントの全体を DC `dc` に塗る (自分のクラスのダイアログの WM_ERASEBKGND)。
     Fill {
         /// ウィンドウ。
@@ -335,6 +339,12 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
         Check::Nothing => {}
+        Check::Succeed => ctx.set_last_error(crate::win::error::WinError::SUCCESS)?,
+        Check::Answer => {
+            if let Some(Step::Dialog { answer, .. }) = sequence.steps.front_mut() {
+                *answer = result;
+            }
+        }
         Check::FramePainted(hwnd) => settle(ctx, hwnd)?,
         Check::Fill { hwnd, dc } => {
             if ctx.dll().window(hwnd.0).is_some() {
@@ -474,6 +484,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 }
                 Vec::new()
             }
+            Step::Dialog { act, answer } => super::dialog::navigate::act(ctx, act, answer)?,
             Step::Focus(hwnd) => {
                 let steps = focus(ctx, thread, hwnd)?;
                 settled(ctx, hwnd, steps)
@@ -533,7 +544,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::MenuInit(_) => {}
+        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::Answer | Check::MenuInit(_) => {}
         Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::IconFound | Check::Control { .. } | Check::Fill { .. } => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
@@ -575,7 +586,7 @@ pub(super) fn needs_paint(user: &User, hwnd: Hwnd) -> bool {
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<Reply, End> {
     match done {
         Done::Value(value) => Ok(Reply::Return(value)),
-        Done::Retrieve(retrieve) => super::retrieve::retrieve_with(ctx, thread, retrieve),
+        Done::Retrieve(retrieve) => super::retrieve::resumed(ctx, thread, retrieve),
         Done::Destroy { hwnd, done } => super::destroy::destroy_hidden(ctx, hwnd, done),
         Done::Descendants { hwnd, index, done } => super::destroy::destroy_child(ctx, hwnd, index, done),
         Done::Refocus(hwnd) => refocus(ctx, thread, hwnd),

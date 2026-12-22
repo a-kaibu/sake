@@ -332,6 +332,18 @@ pub(super) fn trap(e: &mut Emit, eip: u32, next: u32, trap: Trap) {
     }
 }
 
+/// セグメントレジスタの MOV。セレクタは参照実行器の状態にあるので、命令の前で抜ける。
+///
+/// # 契約
+/// - 後: 参照実行器に `eip` の命令から任せて抜けるコードが出力の後ろに付いた @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+/// - 変える: e
+///
+/// 篩型で絞らない: 番地はどの値でも
+#[flux_rs::spec(fn(&mut Emit, u32) -> ())]
+pub(super) fn segment(e: &mut Emit, eip: u32) {
+    e.exit(Code::Interpret, eip);
+}
+
 /// # 契約
 /// - 後: INTO の作用を書く: OF が立っていれば #OF のトラップで `next` を EIP として抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow

@@ -3,7 +3,6 @@
 use kome::ThreadId;
 
 use crate::end::End;
-use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
@@ -48,7 +47,7 @@ impl Focus {
 ///
 /// # 契約
 /// - 拒む: 入力文脈を外したウィンドウへの別のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。別のウィンドウにあれば、前のウィンドウへ WM_KILLFOCUS と WM_IME_SETCONTEXT (最後のエラーは、日本語の Windows では WM_KILLFOCUS の前、他では後に 0 にする。guest/childnest.ja-golden・childnest.golden)、次のウィンドウへ WM_IME_SETCONTEXT と WM_SETFOCUS を送る段 (Windows 実機 guest/childnest.golden の focus.inner)。無ければ焦点を移し、見えていれば入力文脈の状態の窓を開いたことにし ([`crate::win::user32::Window::ime_status_open`])、最初のダイアログの準備を済ませ ([`crate::win::user32::frame::MetricsOnce::focused`])、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`crate::win::user32::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
+/// - 後: 既にそのウィンドウなら何もしない。別のウィンドウにあれば、前のウィンドウへ WM_KILLFOCUS と WM_IME_SETCONTEXT (最後のエラーは、このアプリが前面なら WM_KILLFOCUS の前、他のアプリが前面なら後に 0 にする。guest/childnest.ja-golden・dlgspy.golden と childnest.golden・ctlpaint.golden)、次のウィンドウへ WM_IME_SETCONTEXT と WM_SETFOCUS を送る段 (Windows 実機 guest/childnest.golden の focus.inner)。無ければ焦点を移し、見えていれば入力文脈の状態の窓を開いたことにし ([`crate::win::user32::Window::ime_status_open`])、最初のダイアログの準備を済ませ ([`crate::win::user32::frame::MetricsOnce::focused`])、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`crate::win::user32::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
@@ -66,11 +65,8 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
                 window.ime_status_open = false;
             }
             let left = Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0));
-            // 最後のエラーは、日本語の IME のある Windows では WM_KILLFOCUS の前に、IME の無い Windows では後に 0 になる。
-            let [first, second] = match ctx.core().code_page {
-                CodePage::Japanese => [Step::Succeed, left],
-                CodePage::Western => [left, Step::Succeed],
-            };
+            // 最後のエラーは、このアプリが前面なら WM_KILLFOCUS の前に、他のアプリが前面なら後に 0 になる。
+            let [first, second] = if ctx.dll().desktop.activation.behind() { [left, Step::Succeed] } else { [Step::Succeed, left] };
             Ok(vec![
                 first,
                 second,
@@ -80,7 +76,9 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
             ])
         }
         None => {
-            super::super::msg::queue(ctx.dll_mut(), thread)?.focus = Focus(Some(hwnd));
+            let queue = super::super::msg::queue(ctx.dll_mut(), thread)?;
+            queue.focus = Focus(Some(hwnd));
+            queue.ime_started = true;
             ctx.dll_mut().local.metrics.focused();
             if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
                 window.ime_status_open = window.visible;

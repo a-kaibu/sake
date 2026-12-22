@@ -94,8 +94,8 @@ pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, 
     match step_inst(&mut cpu, &mut bus, inst) {
         Ok(_) => {}
         Err(Exit::Trap(trap)) => return Ok(Err(trap)),
-        // 小さなメモリは失敗せず、x87 の命令は境界・実行量・扱わない命令で止まらない。
-        Err(Exit::Fault(_) | Exit::Budget | Exit::Gate(_) | Exit::Unsupported(_) | Exit::TimeStamp) => return Err(()),
+        // 小さなメモリは失敗せず、x87 の命令は境界・実行量・扱わない命令・セグメントの読み込みで止まらない。
+        Err(Exit::Fault(_) | Exit::Budget | Exit::Gate(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_)) => return Err(()),
     }
     let value = match step.op {
         Unit::X87(op) if matches!(op.get(), X87::CompareFlags { .. }) => cpu.flags.bits() & Flags::STATUS,
