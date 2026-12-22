@@ -222,6 +222,21 @@ static void creations(void) {
         line("device.unknown", (DWORD)hr);
         line("device.unknown.same", unknown == first);
         if (shown(unknown) == 1) {
+            /* IUnknown と装置の設定のポインタの関係と、そこからの照会 */
+            void *config = UNSET, *again = UNSET, *back = UNSET;
+            line("device.config", (DWORD)SLOT(CALL2, first, 0)(first, (DWORD)&OPENED[16], (DWORD)&config));
+            line("device.config.unknown", config == unknown);
+            line("device.config.again", (DWORD)SLOT(CALL2, first, 0)(first, (DWORD)&OPENED[16], (DWORD)&again));
+            line("device.config.again.same", again == config);
+            line("device.config.back", (DWORD)SLOT(CALL2, config, 0)(config, (DWORD)&DEVICE[0], (DWORD)&back));
+            line("device.config.back.same", back == first);
+            back = UNSET;
+            line("device.config.nobody", (DWORD)SLOT(CALL2, config, 0)(config, (DWORD)&NOBODY, (DWORD)&back));
+            line("device.config.nobody.out", shown(back));
+            line("device.config.null", (DWORD)SLOT(CALL2, config, 0)(config, (DWORD)&DEVICE[0], 0));
+            release(config);
+            release(again);
+            line("device.config.refs", release(first));
             release(unknown);
         }
         for (i = 0; i < 13; i++) {
@@ -331,6 +346,13 @@ static void others(void) {
         field(" nobody=", (DWORD)hr);
         field(" out=", shown(made));
         put("\r\n");
+    }
+    {
+        static const GUID twice[] = {
+            {0xC9C4725F, 0xA81A, 0x4F56, {0x8C, 0x5B, 0xC5, 0x10, 0x39, 0xD6, 0x94, 0xFB}},
+            {0xC9C4725F, 0xA81A, 0x4F56, {0x8C, 0x5B, 0xC5, 0x10, 0x39, 0xD6, 0x94, 0xFB}},
+        };
+        line("experimental.twice", (DWORD)D3D12EnableExperimentalFeatures(2, twice, NULL, NULL));
     }
     line("experimental.none", (DWORD)D3D12EnableExperimentalFeatures(0, NULL, NULL, NULL));
     line("experimental.models", (DWORD)D3D12EnableExperimentalFeatures(1, &EXPERIMENTAL, NULL, NULL));
