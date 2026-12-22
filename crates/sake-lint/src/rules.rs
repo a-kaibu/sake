@@ -456,6 +456,8 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replace("name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 1252\n", "name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 932\n")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("! python -B scripts/ci/timer_resolution.py", "false")),
+            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace(" || python -B scripts/ci/timer_resolution.py --after", "")),
+            |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("then run_native_timed", "then run_native")),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("export PYTHONUTF8=1\n", "")),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("wait \"$release\" || released=$?\n", "")),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("local root=\"target/sake-guest-$worker\"", "local root=\"$out\"")),
