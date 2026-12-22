@@ -764,7 +764,7 @@ impl Band {
     /// - 拒む: 空の範囲、帯の外の画素、バイト列が足りなければ `None` @test(rows_are_their_pixels)
     /// - 後: `out` は列ごとの `get` の値の並び @test(rows_are_their_pixels)
     /// - 変える: out
-    /// - 失敗: 変えうる out — 前の中身は捨て、読めた画素まで入る
+    /// - 失敗: 変えうる out — 前の中身は捨て、読めた画素まで入る @test(rows_are_their_pixels)
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
@@ -797,7 +797,7 @@ impl Band {
     /// - 拒む: `raws` が空、帯の外の画素、バイト列が足りなければ `None` @test(rows_are_their_pixels)
     /// - 後: 列ごとに `put` したのと同じバイト @test(rows_are_their_pixels)
     /// - 変える: bytes
-    /// - 失敗: 変えうる bytes — バイトの境に揃わない形式は書けた画素まで書く。他の形式は何も書かない
+    /// - 失敗: 変えうる bytes — バイトの境に揃わない形式は書けた画素まで書く。他の形式は何も書かない @test(rows_are_their_pixels)
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)

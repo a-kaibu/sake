@@ -229,6 +229,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 欄 0 から 3 の読み出しの作用を足し、その値を下位から返す
     /// - 変える: self.b
+    #[flux_rs::sig(fn(&mut Self, RegBits) -> [Value; 4])]
     fn whole(&mut self, dst: RegBits) -> [Value; 4] {
         [0, 1, 2, 3].map(|lane| self.xmm_load(dst, lane))
     }
@@ -257,7 +258,7 @@ impl Exec<'_> {
     #[flux_rs::spec(fn(&mut Self, bool, &[Value], u32) -> Vec<Value>)]
     fn shifted(&mut self, left: bool, lanes: &[Value], by: u32) -> Vec<Value> {
         let zero = self.b.c(0);
-        let whole = usize::try_from(by >> 5).unwrap_or(usize::MAX);
+        let whole = (0..by >> 5).count();
         let bits = by & 31;
         // 欄 `at` から、ずらす元の向きへ `away` だけ離れた欄。
         let source = |at: usize, away: usize| {

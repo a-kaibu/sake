@@ -109,30 +109,7 @@ impl Exec<'_> {
                 let value = self.xmm_lanes(src, Span::Sixteen, aligned);
                 self.put(dst, &value, aligned);
             }
-            Sse::MoveScalar { size, way, xmm, other } => {
-                let count = lanes_of(size);
-                match (way, other) {
-                    // レジスタの間: 下の欄だけを移す。
-                    (_, Xmm::Reg(reg)) => {
-                        let (dst, src) = match way {
-                            Way::Load => (xmm, reg),
-                            Way::Store => (reg, xmm),
-                        };
-                        let lanes: [Value; 2] = [self.xmm_load(src, 0), self.xmm_load(src, 1)];
-                        self.xmm_write(dst, lanes.get(..count).unwrap_or(&[]));
-                    }
-                    // メモリから: 上の欄は 0。
-                    (Way::Load, Xmm::Mem(mem)) => {
-                        let [low, high] = self.scalar_operand(size, Xmm::Mem(mem));
-                        let zero = self.b.c(0);
-                        self.xmm_write(xmm, &[low, high, zero, zero]);
-                    }
-                    (Way::Store, Xmm::Mem(mem)) => {
-                        let lanes = [self.xmm_load(xmm, 0), self.xmm_load(xmm, 1)];
-                        self.put_mem(mem, lanes.get(..count).unwrap_or(&[]), false);
-                    }
-                }
-            }
+            Sse::MoveScalar { size, way, xmm, other } => self.move_scalar(size, way, xmm, other),
             Sse::MoveToXmm { xmm, src } => {
                 let value = self.read(Width::W32, src);
                 let zero = self.b.c(0);
@@ -232,6 +209,36 @@ impl Exec<'_> {
             | Sse::Flush(_) => return false,
         }
         true
+    }
+
+    /// MOVSS・MOVSD: 下の欄 (32 か 64 ビット) の移動。
+    ///
+    /// # 契約
+    /// - 後: レジスタの間は下の欄だけを移し、メモリから読めば上の欄を 0 にする @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.b, self.store
+    fn move_scalar(&mut self, size: Size, way: Way, xmm: RegBits, other: Xmm) {
+        let count = lanes_of(size);
+        match (way, other) {
+            // レジスタの間: 下の欄だけを移す。
+            (_, Xmm::Reg(reg)) => {
+                let (dst, src) = match way {
+                    Way::Load => (xmm, reg),
+                    Way::Store => (reg, xmm),
+                };
+                let lanes: [Value; 2] = [self.xmm_load(src, 0), self.xmm_load(src, 1)];
+                self.xmm_write(dst, lanes.get(..count).unwrap_or(&[]));
+            }
+            // メモリから: 上の欄は 0。
+            (Way::Load, Xmm::Mem(mem)) => {
+                let [low, high] = self.scalar_operand(size, Xmm::Mem(mem));
+                let zero = self.b.c(0);
+                self.xmm_write(xmm, &[low, high, zero, zero]);
+            }
+            (Way::Store, Xmm::Mem(mem)) => {
+                let lanes = [self.xmm_load(xmm, 0), self.xmm_load(xmm, 1)];
+                self.put_mem(mem, lanes.get(..count).unwrap_or(&[]), false);
+            }
+        }
     }
 
     /// 128 ビットのビットの演算の一つの欄。

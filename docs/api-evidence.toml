@@ -1481,6 +1481,11 @@ clauses = []
 kani = "kernelbase_thread_ids"
 
 [[check]]
+apis = ["kernelbase!GetTickCount", "kernelbase!timeGetTime"]
+clauses = []
+kani = "kernelbase_clock"
+
+[[check]]
 apis = ["kernelbase!GetLastError", "kernelbase!SetLastError"]
 clauses = []
 kani = "kernelbase_last_error"

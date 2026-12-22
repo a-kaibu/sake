@@ -441,6 +441,8 @@ pub struct Core {
     pub(in crate::win) modules: Vec<modules::Module>,
     /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
     pub(in crate::win) periods: winmm::timer::Periods,
+    /// スレッド環境に時計の値を最後に置いたスレッドと、その時刻 ([`Windows::show_clock`])。
+    pub(in crate::win) clock_shown: Option<(ThreadId, kome::Instant)>,
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。

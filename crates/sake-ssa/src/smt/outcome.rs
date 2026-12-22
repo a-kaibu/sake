@@ -380,10 +380,8 @@ fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&str, &str),
         // CVTDQ2PD: 必ず成功し、MXCSR に依らず変えない。半分ごとの値は整数だけの関数。
         Float::FromInts { dst: _, values: [low, high] } => {
             writeln!(out, "(define-fun {p}fok{k} () Bool true)\n(define-fun {p}fmx{k} () (_ BitVec 32) {mx})")?;
-            for (half, value) in [("", low), ("u", high)] {
-                for name in ["flo", "fhi"] {
-                    writeln!(out, "(define-fun {p}{name}{half}{k} () (_ BitVec 32) ({name} #x{code:02x} {zero} {zero} {} {zero} {zero}))", v(value))?;
-                }
+            for (name, half, value) in [("flo", "", low), ("fhi", "", low), ("flo", "u", high), ("fhi", "u", high)] {
+                writeln!(out, "(define-fun {p}{name}{half}{k} () (_ BitVec 32) ({name} #x{code:02x} {zero} {zero} {} {zero} {zero}))", v(value))?;
             }
             None
         }

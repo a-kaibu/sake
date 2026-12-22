@@ -53,6 +53,7 @@ impl Core {
             libraries,
             modules: Vec::new(),
             periods: winmm::timer::Periods::default(),
+            clock_shown: None,
             message_filter: user32::filter::MessageFilter::default(),
             start,
         }
