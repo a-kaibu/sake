@@ -48,7 +48,7 @@ fn wic_blocks_are_refused() {
 #[kani::proof]
 #[kani::unwind(2)]
 fn wic_faults_are_failures() {
-    const FAULTS: [Fault; 8] = [Fault::Unknown, Fault::Header, Fault::Empty, Fault::Short, Fault::Pixels, Fault::Argument, Fault::Overflow, Fault::Memory];
+    const FAULTS: [Fault; 9] = [Fault::Unknown, Fault::Header, Fault::Empty, Fault::Short, Fault::Pixels, Fault::Argument, Fault::Overflow, Fault::Memory, Fault::Nothing];
     let (a, b): (usize, usize) = (kani::any(), kani::any());
     kani::assume(a < FAULTS.len() && b < FAULTS.len());
     let (one, other) = (faulted(FAULTS[a]).code(), faulted(FAULTS[b]).code());

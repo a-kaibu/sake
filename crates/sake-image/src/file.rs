@@ -20,7 +20,7 @@ use crate::{Format, Palette, Size};
 
 pub use self::jpeg::{Groups, Reading, Shrink};
 pub use self::meta::{Answer, Block, Entry, Found, Item, Kind, Meta, Miss, Name, Place, Value};
-pub use self::reach::{Extras, Reads};
+pub use self::reach::{Extras, Reads, Scan};
 
 /// 絵のファイルの入れ物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,6 +159,8 @@ pub struct File {
     pub palette: Option<Palette>,
     /// 見出しを読み終えたときの、ファイルの初めからの位置。決まらない作りなら `None`。
     pub rest: Option<u64>,
+    /// GIF の、絵を一つずつ読み進めた位置。
+    pub scan: Scan,
     /// 画素の他に持つ物。
     pub extras: Extras,
 }
@@ -187,19 +189,18 @@ impl File {
     pub fn read(data: &[u8]) -> Result<File, Unread> {
         if data.starts_with(b"BM") {
             let (picture, rest) = bmp::read(data)?;
-            Ok(File { container: Container::Bmp, pictures: vec![picture], palette: None, rest, extras: Extras::default() })
+            Ok(File { container: Container::Bmp, pictures: vec![picture], palette: None, rest, scan: Scan::default(), extras: Extras::default() })
         } else if data.starts_with(png::SIGNATURE) {
             let (picture, rest) = png::read(data)?;
-            Ok(File { container: Container::Png, pictures: vec![picture], palette: None, rest: Some(rest), extras: Extras::of_png(data) })
+            Ok(File { container: Container::Png, pictures: vec![picture], palette: None, rest: Some(rest), scan: Scan::default(), extras: Extras::of_png(data) })
         } else if data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a") {
             let (pictures, palette) = gif::read(data)?;
-            let rest = reach::first_block(data.len(), pictures.len() == 1);
-            Ok(File { container: Container::Gif, pictures, palette, rest, extras: Extras::default() })
+            let scan = Scan::of_gif(data, pictures.len());
+            Ok(File { container: Container::Gif, pictures, palette, rest: scan.shots.first().copied(), scan, extras: Extras::default() })
         } else if data.starts_with(jpeg::SIGNATURE) {
             let pictures = vec![jpeg::read(data, Shrink::Whole)?];
-            let (extras, scan) = Extras::of_jpeg(data);
-            let rest = reach::first_block(data.len(), scan <= reach::BLOCK);
-            Ok(File { container: Container::Jpeg, pictures, palette: None, rest, extras })
+            let (extras, head) = Extras::of_jpeg(data);
+            Ok(File { container: Container::Jpeg, pictures, palette: None, rest: Some(reach::blocks(data.len(), head)), scan: Scan::default(), extras })
         } else if other_container(data) {
             Err(Unread::Unmeasured)
         } else {

@@ -16,6 +16,7 @@ use super::cases::WindowscodecsCase;
 use super::flow::{self, Flow, Tap};
 use super::frame::Progress;
 use super::objects::{Face, Halt, Object, add_ref, given, made, object, query_interface, release, retain, set_palette_at, settled, write};
+use super::reader::{self, Asked};
 use super::rules::Refusal;
 use super::{Listed, Windowscodecs};
 use crate::end::End;
@@ -56,7 +57,7 @@ pub(super) struct Sought {
     /// 流れからデコーダーを探した。
     any: bool,
     /// GIF のデコーダーを作った。
-    gif: bool,
+    pub(super) gif: bool,
 }
 
 /// PNG の画素を広げる置き場の数。
@@ -122,6 +123,14 @@ pub(in crate::win) struct Decoding {
     pub(super) shrunk: Vec<(Shrink, Rc<Picture>)>,
     /// JPEG の色のプロファイルを探したか。
     pub(super) profiled: bool,
+    /// 絵の番目 (ファイルの全体は `None`) ごとの、メタデータを読んだところ。
+    pub(super) asked: BTreeMap<Option<u32>, Asked>,
+    /// メタデータの塊を探したことがあるか。
+    pub(super) handled: bool,
+    /// GIF の、読み進めた絵の数。終わりまで読めば絵の数より一つ多い。
+    pub(super) scanned: usize,
+    /// 絵の数を数えたことがあるか。
+    pub(super) counted: bool,
 }
 
 impl Decoding {
@@ -180,6 +189,7 @@ pub(super) const fn faulted(fault: Fault) -> Refusal {
         Fault::Argument => Refusal::InvalidArgument,
         Fault::Overflow => Refusal::ValueOverflow,
         Fault::Memory => Refusal::OutOfMemory,
+        Fault::Nothing => Refusal::FrameMissing,
     }
 }
 
@@ -243,7 +253,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> 
         None => flow::cast_off(ctx, api, tap, reader)?,
     }
     let left = flow::spot(ctx, api, tap)?;
-    Ok(Decoding { tap, base, data: Rc::from(data), file: Rc::new(file), left, reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false })
+    Ok(Decoding { tap, base, data: Rc::from(data), file: Rc::new(file), left, reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false, asked: BTreeMap::new(), handled: false, scanned: 1, counted: false })
 }
 
 /// IWICImagingFactory::CreateDecoderFromStream の中身。
@@ -350,7 +360,7 @@ pub(super) fn decoding<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static st
 ///
 /// 篩型で絞らない: 列挙の値だけ
 #[flux_rs::spec(fn(Container) -> [u8; 16])]
-const fn container_guid(container: Container) -> [u8; 16] {
+pub(super) const fn container_guid(container: Container) -> [u8; 16] {
     match container {
         Container::Bmp => guid(0x0AF1_D87E, 0xFCFE, 0x4188, [0xBD, 0xEB, 0xA7, 0x90, 0x64, 0x71, 0xCB, 0xE3]),
         Container::Png => guid(0x1B7C_FAF4, 0x713F, 0x473C, [0xBB, 0xCD, 0x61, 0x37, 0x42, 0x5F, 0xAE, 0xAF]),
@@ -440,15 +450,19 @@ fn get_file_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (u32, Va)
 ///
 /// # 契約
 /// - 拒む: デコーダーでない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。他は絵の数を書いて S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows)
+/// - 後: 出力先の NULL は E_INVALIDARG。他は絵の数を書いて S_OK。GIF は終わりまで流れを読み進める @test(sake::guests wicdecoder::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
 fn get_frame_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let count = u32::try_from(decoding(ctx, "IWICBitmapDecoder::GetFrameCount", this)?.file.pictures.len()).map_err(|_| state("絵の数"))?;
-    settled(given(out).and_then(|()| write(ctx, out, &count.to_le_bytes())))
+    const API: &str = "IWICBitmapDecoder::GetFrameCount";
+    let count = u32::try_from(decoding(ctx, API, this)?.file.pictures.len()).map_err(|_| state("絵の数"))?;
+    settled(given(out).and_then(|()| {
+        super::frame::scanned(ctx, API, this, usize::MAX, true)?;
+        write(ctx, out, &count.to_le_bytes())
+    }))
 }
 
 /// IWICBitmapDecoder::GetFrame。
@@ -465,6 +479,7 @@ fn get_frame(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, out): (u32, u3
     const API: &str = "IWICBitmapDecoder::GetFrame";
     let known = super::frame::picture(decoding(ctx, API, this)?, number).is_some();
     settled(given(out).and_then(|()| {
+        super::frame::scanned(ctx, API, this, usize::try_from(number).unwrap_or(usize::MAX).saturating_add(1), false)?;
         if !known {
             return Err(Refusal::FrameMissing.into());
         }
@@ -489,7 +504,7 @@ fn get_file_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va
     const API: &str = "IWICBitmapDecoder::GetMetadataQueryReader";
     let container = decoding(ctx, API, this)?.file.container;
     settled(given(out).and_then(|()| match container {
-        Container::Gif => Err(unsupported(API, WindowscodecsCase::Metadata).into()),
+        Container::Gif => reader::from_picture(ctx, API, this, None, out),
         Container::Bmp | Container::Jpeg | Container::Png => Err(Refusal::UnsupportedOperation.into()),
     }))
 }

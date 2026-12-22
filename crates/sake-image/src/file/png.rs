@@ -59,6 +59,8 @@ impl Color {
 struct Chunks<'a> {
     header: Option<[u8; 13]>,
     palette: Option<&'a [u8]>,
+    /// パレットの塊の、ファイルの中の始まり。塊が無ければ 0。
+    colors: usize,
     /// 画素より前の透明色。
     clear: Option<&'a [u8]>,
     /// 画素より前の解像度。
@@ -100,7 +102,10 @@ impl<'a> Chunks<'a> {
             };
             match &name {
                 b"IHDR" => found.header = found.header.or_else(|| body.first_chunk().copied()),
-                b"PLTE" => found.palette = found.palette.or(Some(body)),
+                b"PLTE" if found.palette.is_none() => {
+                    found.palette = Some(body);
+                    found.colors = start;
+                }
                 b"tRNS" if !started => found.clear = Some(body),
                 b"pHYs" if !started => found.density = body.try_into().ok().or(found.density),
                 b"IDAT" => {
@@ -117,6 +122,21 @@ impl<'a> Chunks<'a> {
             rest = after.get(length.saturating_add(4)..).unwrap_or(&[]);
         }
         if found.header.is_none() || found.pixels.is_empty() { Err(Fault::Header) } else { Ok(found) }
+    }
+
+    /// 絵を作り終えたときの、流れの位置。
+    ///
+    /// # 契約
+    /// - 後: 索引の絵 (`colored`) は、終わりに初めのパレットの塊を読み直すので、その検査の数の後 (塊が無ければ 12)。ほかは初めの画素の塊の名前の後 @test(files_tell_where_they_are_read)
+    ///
+    /// 篩型で絞らない: 塊はどこにあっても
+    #[flux_rs::spec(fn(&Self, bool) -> usize)]
+    fn rest(&self, colored: bool) -> usize {
+        if colored {
+            self.colors.saturating_add(NAMED).saturating_add(self.palette.map_or(0, <[u8]>::len)).saturating_add(4)
+        } else {
+            self.start.saturating_add(NAMED)
+        }
     }
 
     /// 画素を写すときに読む所。
@@ -189,7 +209,7 @@ pub(super) fn read(data: &[u8]) -> Result<(Picture, u64), Unread> {
     for (y, row) in raw.held {
         rows.put(y, layout.row(&row));
     }
-    let rest = u64::try_from(found.start.saturating_add(NAMED)).map_err(|_| Fault::Header)?;
+    let rest = u64::try_from(found.rest(palette.is_some())).map_err(|_| Fault::Header)?;
     Ok((Picture { size, format: layout.format, resolution: resolution(found.density), palette, pixels: Ok(rows), reads: found.reads() }, rest))
 }
 

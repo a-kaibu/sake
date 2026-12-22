@@ -2,14 +2,18 @@
 //!
 //! 書き方と答えは全て Windows 実機 (guest/wicnames.golden・guest/wicnumbers.golden) で測った。
 //! - 名前は `/` ごとの区切りの並びで、初めの区切りから一つずつ読んで探す。後の区切りの誤りは、前の区切りが見つかるまで答えにならない。
-//! - 区切りは、番目 `[n]` (前か後ろに一つ)・言葉か `{型=値}`・空の `{}` (幾つでも)・使わない余り。`\` は次の文字をそのままにする。
+//! - 区切りは、番目 `[n]` か `[*]` (前か後ろに一つ)・言葉か `{型=値}`・空の `{}` (幾つでも)・使わない余り。`\` は次の文字をそのままにする。
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use super::number::{self, Numeric};
 use super::{Block, Entry, Kind, Meta, Name, Value};
 use crate::Container;
 use crate::file::Fault;
+
+/// 名前を ANSI のコードページに変換する関数。
+type Ansi = fn(&[u16]) -> Option<Vec<u8>>;
 
 /// 名前から見つからない訳。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +34,8 @@ pub enum Miss {
     Argument,
     /// 塊でない値の中。
     Within,
+    /// 塊の中の `[*]`。
+    Star,
     /// 数でない。
     Mismatch,
     /// 型に収まらない数。
@@ -70,7 +76,7 @@ pub struct Answer {
     /// 全体の並びから塊を探したなら、読んだ塊の数。
     pub reached: Option<usize>,
     /// 中を初めて開いた塊。
-    pub opened: Option<Place>,
+    pub opened: Vec<Place>,
 }
 
 /// 区切りの名前。
@@ -93,6 +99,8 @@ enum Word {
 struct Step<'p> {
     /// 番目。
     index: Option<u16>,
+    /// 番目の代わりの `[*]` があるか。
+    star: bool,
     /// 名前。
     word: Word,
     /// 使わない余りが付いているか。
@@ -158,7 +166,7 @@ impl Meta {
         block.items.iter().find_map(|item| if let Value::Block(inner) = &item.value { Some(inner) } else { None })
     }
 
-    /// `place` から名前 `path` を探す。`opened` は、もう中を開いた塊か。
+    /// `place` から名前 `path` を探す。`opened` は、もう中を開いた塊。`ansi` は既定の ANSI のコードページへの、似た文字への置き換えもする変換 (測っていない文字は `None`)。
     ///
     /// # 契約
     /// - 前: `place` は全体か、読めた塊 @caller
@@ -166,10 +174,13 @@ impl Meta {
     ///
     /// 篩型で絞らない: 名前はどの文字列でも
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Place, &[u16], &BTreeSet<Place>) -> Answer)]
-    pub fn find(&self, place: Place, path: &[u16], opened: &std::collections::BTreeSet<Place>) -> Answer {
-        let mut answer = Answer { result: Err(Miss::Slash), cleared: false, reached: None, opened: None };
-        answer.result = self.found(place, path, opened, &mut answer);
+    #[flux_rs::spec(fn(&Self, Place, &[u16], &BTreeSet<Place>, fn(&[u16]) -> Option<Vec<u8>>) -> Answer)]
+    pub fn find(&self, place: Place, path: &[u16], opened: &BTreeSet<Place>, ansi: Ansi) -> Answer {
+        let mut answer = Answer { result: Err(Miss::Slash), cleared: false, reached: None, opened: Vec::new() };
+        answer.result = match path.split_first() {
+            Some((&SLASH, path)) => self.found(place, path, (opened, ansi), &mut answer),
+            _ => Err(self.unslashed(place, path)),
+        };
         answer
     }
 
@@ -182,19 +193,19 @@ impl Meta {
     /// - 失敗: 変えうる answer — 見つからない所までにしたこと
     ///
     /// 篩型で絞らない: 名前はどの文字列でも (拒む)
-    #[flux_rs::spec(fn(&Self, Place, &[u16], &BTreeSet<Place>, &mut Answer) -> Result<Found, Miss>)]
-    fn found(&self, place: Place, path: &[u16], opened: &std::collections::BTreeSet<Place>, answer: &mut Answer) -> Result<Found, Miss> {
-        let Some((&SLASH, path)) = path.split_first() else { return Err(self.unslashed(place, path)) };
+    #[flux_rs::spec(fn(&Self, Place, &[u16], (&BTreeSet<Place>, fn(&[u16]) -> Option<Vec<u8>>), &mut Answer) -> Result<Found, Miss>)]
+    fn found(&self, place: Place, path: &[u16], (opened, ansi): (&BTreeSet<Place>, Ansi), answer: &mut Answer) -> Result<Found, Miss> {
         let mut place = place;
         let mut path = path;
         loop {
-            let (step, cleared) = step(path);
+            let (step, cleared) = step(path, place == Place::Whole);
             answer.cleared |= cleared;
             let step = step?;
             let block = if place == Place::Whole { None } else { self.block(place) };
             let found = match block {
+                None if step.star => return self.starred(&step, (opened, ansi), answer),
                 None => {
-                    let (at, reached) = self.entry(&step);
+                    let (at, reached) = self.entry(&step, step.index.unwrap_or(0));
                     answer.reached = reached.or(answer.reached);
                     let at = at?;
                     if step.junk {
@@ -203,14 +214,11 @@ impl Meta {
                     Found::Block(Place::Entry(at))
                 }
                 Some(block) => {
-                    if step.index.is_none() && !opened.contains(&place) {
-                        answer.opened = Some(place);
-                        if block.broken {
-                            return Err(Miss::Argument);
-                        }
+                    if step.index.is_none() {
+                        opening(place, block, opened, answer)?;
                     }
                     answer.cleared |= step.converts(block.kind);
-                    block.item(&step, place)?
+                    block.item(&step, place, ansi)?
                 }
             };
             match (found, step.next) {
@@ -222,6 +230,46 @@ impl Meta {
                 }
             }
         }
+    }
+
+    /// 番目の代わりに `[*]` のある区切り `step` から探す: その種類の塊の一つずつに残りの名前を尋ね、初めに見つかったものを答える。
+    ///
+    /// # 契約
+    /// - 拒む: 塊が無ければ `Absent`、どの塊からも見つからなければその訳 (塊ごとに違えば `Unmeasured`) @test(stars_ask_every_block)
+    /// - 後: 名前の指すもの @test(stars_ask_every_block)
+    /// - 変える: answer
+    /// - 失敗: 変えうる answer — 見つからない所までにしたこと
+    ///
+    /// 篩型で絞らない: 名前はどの文字列でも (拒む)
+    #[flux_rs::spec(fn(&Self, &Step, (&BTreeSet<Place>, fn(&[u16]) -> Option<Vec<u8>>), &mut Answer) -> Result<Found, Miss>)]
+    fn starred(&self, step: &Step<'_>, (opened, ansi): (&BTreeSet<Place>, Ansi), answer: &mut Answer) -> Result<Found, Miss> {
+        if step.junk {
+            return Err(Miss::Word);
+        }
+        let mut missed = None;
+        for index in 0..=u16::MAX {
+            let (at, reached) = self.entry(step, index);
+            answer.reached = reached.or(answer.reached);
+            let place = match at {
+                Ok(at) => Place::Entry(at),
+                Err(Miss::Absent) => break,
+                Err(miss) => return Err(miss),
+            };
+            let result = match (step.next, self.block(place)) {
+                (Some(next), _) => self.found(place, next, (opened, ansi), answer),
+                (None, Some(block)) => opening(place, block, opened, answer).and(Err(if matches!(block.kind, Kind::Text | Kind::App0) { Miss::Absent } else { Miss::Argument })),
+                (None, None) => Err(Miss::Absent),
+            };
+            let miss = match result {
+                Ok(found) => return Ok(found),
+                Err(miss) => miss,
+            };
+            if missed.is_some_and(|missed| missed != miss) {
+                return Err(Miss::Unmeasured);
+            }
+            missed = Some(miss);
+        }
+        Err(missed.unwrap_or(Miss::Absent))
     }
 
     /// `/` で始まらない名前の答え。
@@ -243,8 +291,8 @@ impl Meta {
     /// - 後: 塊の番目と、探したなら読んだ塊の数 @test(names_are_read_as_windows)
     ///
     /// 篩型で絞らない: 名前はどれでも (拒む)
-    #[flux_rs::spec(fn(&Self, &Step) -> (Result<usize, Miss>, Option<usize>))]
-    fn entry(&self, step: &Step<'_>) -> (Result<usize, Miss>, Option<usize>) {
+    #[flux_rs::spec(fn(&Self, &Step, u16) -> (Result<usize, Miss>, Option<usize>))]
+    fn entry(&self, step: &Step<'_>, index: u16) -> (Result<usize, Miss>, Option<usize>) {
         let wanted = match &step.word {
             Word::Wide(word) => match handler(word) {
                 Some(kind) => kind,
@@ -253,7 +301,7 @@ impl Meta {
             Word::Guid(guid) => Kind::ALL.into_iter().find(|kind| kind.guid() == *guid),
             Word::Nothing | Word::Ansi(_) | Word::Number(_) => return (Err(Miss::Word), None),
         };
-        let mut left = step.index.unwrap_or(0);
+        let mut left = index;
         for (at, entry) in self.entries.iter().enumerate() {
             let reached = Some(at.saturating_add(1));
             match entry {
@@ -270,6 +318,24 @@ impl Meta {
     }
 }
 
+/// 塊 `block` の中を開く。
+///
+/// # 契約
+/// - 拒む: 初めて開く、終わりの 0 の無い tEXt は `Argument` @test(names_are_read_as_windows)
+/// - 後: 初めてなら `answer` に残す @test(names_are_read_as_windows)
+/// - 変える: answer
+/// - 失敗: 変えうる answer — 拒んでも開いた
+///
+/// 篩型で絞らない: 塊はどれでも
+#[flux_rs::spec(fn(Place, &Block, &BTreeSet<Place>, &mut Answer) -> Result<(), Miss>)]
+fn opening(place: Place, block: &Block, opened: &BTreeSet<Place>, answer: &mut Answer) -> Result<(), Miss> {
+    if opened.contains(&place) || answer.opened.contains(&place) {
+        return Ok(());
+    }
+    answer.opened.push(place);
+    if block.broken { Err(Miss::Argument) } else { Ok(()) }
+}
+
 /// `/`。
 const SLASH: u16 = 0x2f;
 /// `\`。
@@ -278,6 +344,8 @@ const ESCAPE: u16 = 0x5c;
 const OPEN: u16 = 0x5b;
 /// `]`。
 const CLOSE: u16 = 0x5d;
+/// `*`。
+const STAR: u16 = 0x2a;
 /// `{`。
 const LEFT: u16 = 0x7b;
 /// `}`。
@@ -292,10 +360,10 @@ const EQUAL: u16 = 0x3d;
 /// - 後: 区切りと、数を十進として読んだか (誤りでも) @test(names_are_read_as_windows)
 ///
 /// 篩型で絞らない: 名前はどの文字列でも (拒む)
-#[flux_rs::spec(fn(&[u16]) -> (Result<Step, Miss>, bool))]
-fn step(path: &[u16]) -> (Result<Step<'_>, Miss>, bool) {
+#[flux_rs::spec(fn(&[u16], bool) -> (Result<Step, Miss>, bool))]
+fn step(path: &[u16], whole: bool) -> (Result<Step<'_>, Miss>, bool) {
     let mut cleared = false;
-    (step_of(path, &mut cleared), cleared)
+    (step_of(path, whole, &mut cleared), cleared)
 }
 
 /// [`step`] の中身。十進の数を読めば `cleared` を真にする。
@@ -307,9 +375,9 @@ fn step(path: &[u16]) -> (Result<Step<'_>, Miss>, bool) {
 /// - 失敗: 変えうる cleared — 誤りより前の数を読んだ
 ///
 /// 篩型で絞らない: 名前はどの文字列でも (拒む)
-#[flux_rs::spec(fn(&[u16], &mut bool) -> Result<Step, Miss>)]
-fn step_of<'p>(path: &'p [u16], cleared: &mut bool) -> Result<Step<'p>, Miss> {
-    let mut read = Step { index: None, word: Word::Nothing, junk: false, next: None };
+#[flux_rs::spec(fn(&[u16], bool, &mut bool) -> Result<Step, Miss>)]
+fn step_of<'p>(path: &'p [u16], whole: bool, cleared: &mut bool) -> Result<Step<'p>, Miss> {
+    let mut read = Step { index: None, star: false, word: Word::Nothing, junk: false, next: None };
     let mut path = path;
     while let Some((&unit, rest)) = path.split_first() {
         match unit {
@@ -318,6 +386,17 @@ fn step_of<'p>(path: &'p [u16], cleared: &mut bool) -> Result<Step<'p>, Miss> {
                 break;
             }
             OPEN if read.index.is_some() => return Err(Miss::Word),
+            OPEN if rest.first() == Some(&STAR) => {
+                if !whole {
+                    return Err(Miss::Star);
+                }
+                let Some((&CLOSE, after)) = rest.split_first().and_then(|(_, rest)| rest.split_first()) else { return Err(Miss::Kind) };
+                if read.star {
+                    return Err(Miss::Unmeasured);
+                }
+                read.star = true;
+                path = after;
+            }
             OPEN => {
                 let (index, after) = index(rest)?;
                 read.index = Some(index);
@@ -560,8 +639,8 @@ impl Block {
     /// - 後: iTXt の中の XMP か、値 @test(names_are_read_as_windows)
     ///
     /// 篩型で絞らない: 名前はどれでも (拒む)
-    #[flux_rs::spec(fn(&Self, &Step, Place) -> Result<Found, Miss>)]
-    fn item(&self, step: &Step<'_>, place: Place) -> Result<Found, Miss> {
+    #[flux_rs::spec(fn(&Self, &Step, Place, fn(&[u16]) -> Option<Vec<u8>>) -> Result<Found, Miss>)]
+    fn item(&self, step: &Step<'_>, place: Place, ansi: Ansi) -> Result<Found, Miss> {
         let inner = match &step.word {
             Word::Wide(word) => handler(word),
             Word::Guid(guid) => Some(Kind::ALL.into_iter().find(|kind| kind.guid() == *guid)),
@@ -577,7 +656,7 @@ impl Block {
         if step.index.is_some() {
             return Err(Miss::Argument);
         }
-        let value = self.value(&step.word)?;
+        let value = self.value(&step.word, ansi)?;
         match (value, place) {
             (Value::Block(_), Place::Entry(at)) => Ok(Found::Block(Place::Xmp(at))),
             _ => Ok(Found::Value(value.clone())),
@@ -587,12 +666,12 @@ impl Block {
     /// 名前 `word` の値。
     ///
     /// # 契約
-    /// - 拒む: 無い名前は、種類ごとに `Absent` か `Argument`。ASCII でない tEXt の名前どうしは `Unmeasured` @test(names_are_read_as_windows)
+    /// - 拒む: 無い名前は、種類ごとに `Absent` か `Argument`。tEXt の名前と比べる、ANSI への変換を測っていない名前は `Unmeasured` @test(names_are_read_as_windows)
     /// - 後: 値 @test(names_are_read_as_windows)
     ///
     /// 篩型で絞らない: 名前はどれでも (拒む)
-    #[flux_rs::spec(fn(&Self, &Word) -> Result<&Value, Miss>)]
-    fn value(&self, word: &Word) -> Result<&Value, Miss> {
+    #[flux_rs::spec(fn(&Self, &Word, fn(&[u16]) -> Option<Vec<u8>>) -> Result<&Value, Miss>)]
+    fn value(&self, word: &Word, ansi: Ansi) -> Result<&Value, Miss> {
         let text = match word {
             Word::Nothing => {
                 return match self.kind {
@@ -615,8 +694,7 @@ impl Block {
         for item in &self.items {
             let found = match &item.name {
                 Name::Word(name) => same(name, text),
-                Name::Text(key) if !key.is_ascii() && text.iter().any(|unit| *unit >= 0x80) => return Err(Miss::Unmeasured),
-                Name::Text(key) => key.iter().map(|&byte| u16::from(byte)).eq(text.iter().copied()),
+                Name::Text(key) => ansi(text).ok_or(Miss::Unmeasured)? == *key,
                 Name::Number(_) | Name::Nothing => false,
             };
             if found {

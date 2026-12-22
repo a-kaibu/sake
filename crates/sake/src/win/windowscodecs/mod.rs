@@ -13,9 +13,11 @@ pub(in crate::win) mod file;
 mod flow;
 mod format;
 pub mod frame;
+pub mod names;
 pub mod palette;
 mod needs;
 pub(in crate::win) mod objects;
+pub mod reader;
 mod rules;
 pub mod scaler;
 mod source;
@@ -46,6 +48,8 @@ pub struct Windowscodecs {
     pub(in crate::win) reads: BTreeMap<IoId, file::Reading>,
     /// これまでに探したデコーダー。
     sought: decoder::Sought,
+    /// メタデータの塊について初めてのことをしたか。
+    firsts: reader::Firsts,
     /// 次のデコーダーの、読み終えた所を表す番号。
     next_reader: u32,
     /// PNG の画素を広げる置き場の数。

@@ -1,12 +1,12 @@
 //! 面と IID の対応の性質。Windows 実機との照合は guest/wicfactory.c と guest/wicwrap.c。
 
-use super::{Face, IID_BITMAP, IID_CLIPPER, IID_COMPONENTS, IID_CONVERTER, IID_DECODER, IID_FACTORY, IID_FACTORY2, IID_FRAME, IID_LOCK, IID_PALETTE, IID_SCALER, IID_SOURCE, IID_TURNER, Object, wanted};
+use super::{Face, IID_BITMAP, IID_CLIPPER, IID_COMPONENTS, IID_CONVERTER, IID_DECODER, IID_FACTORY, IID_FACTORY2, IID_FRAME, IID_LOCK, IID_PALETTE, IID_READER, IID_SCALER, IID_SOURCE, IID_STRINGS, IID_TURNER, Object, wanted};
 use crate::win::ole32::com::IID_IUNKNOWN;
 use crate::win::windowscodecs::scaler::State;
 use crate::win::windowscodecs::transform::Turning;
 
 /// 作ったときの面と、その IID。
-const MAIN: [(Face, [u8; 16]); 9] = [
+const MAIN: [(Face, [u8; 16]); 11] = [
     (Face::Factory, IID_FACTORY),
     (Face::Palette, IID_PALETTE),
     (Face::Bitmap, IID_BITMAP),
@@ -16,6 +16,8 @@ const MAIN: [(Face, [u8; 16]); 9] = [
     (Face::Turner, IID_TURNER),
     (Face::Scaler, IID_SCALER),
     (Face::Decoder, IID_DECODER),
+    (Face::Reader, IID_READER),
+    (Face::Names, IID_STRINGS),
 ];
 
 /// 全ての面で: 自分の IID には自分が、IUnknown には必ず何かが答え、他の物の IID には答えない。
@@ -28,7 +30,7 @@ fn wic_faces_answer_themselves() {
     let (_, iid) = MAIN[b];
     assert_eq!(wanted(face, iid).ok(), Some((a == b).then_some(face)));
     let factory = face == Face::Factory;
-    assert_eq!(wanted(face, IID_IUNKNOWN).ok(), Some(Some(if factory { Face::Factory } else { Face::Unknown })));
+    assert_eq!(wanted(face, IID_IUNKNOWN).ok(), Some(Some(if factory || face == Face::Names { face } else { Face::Unknown })));
     assert_eq!(wanted(face, IID_COMPONENTS).ok(), Some(factory.then_some(Face::Factory)));
     assert_eq!(wanted(face, IID_FACTORY2).ok(), Some(factory.then_some(Face::Factory2)));
     let picture = matches!(face, Face::Bitmap | Face::Converter | Face::Clipper | Face::Turner | Face::Scaler);

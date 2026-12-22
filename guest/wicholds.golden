@@ -1,0 +1,577 @@
+bmp
+  decoder=0x00000000 error=0x00000000
+    start decoder=0x00000002 frame=0x00000002
+    whole decoder=0x00000002 frame=0x00000002
+bmp8
+  decoder=0x00000000
+    start decoder=0x00000002 frame=0x00000002
+    whole decoder=0x00000002 frame=0x00000002
+gif
+  decoder=0x00000000 error=0x000000cb
+    start decoder=0x00000003 frame=0x00000003 second=0x00000003
+    whole decoder=0x00000004 frame=0x00000004 second=0x00000004
+    whole released decoder=0x00000003 frame=0x00000003 second=0x00000003
+    reader decoder=0x00000004 frame=0x00000004 second=0x00000004
+    again decoder=0x00000005 frame=0x00000005 second=0x00000005
+    again released=0x00000000
+    again released decoder=0x00000004 frame=0x00000004 second=0x00000004
+    names decoder=0x00000005 frame=0x00000005 second=0x00000005
+    names released decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /logscrdesc=0x88982f40
+    /logscrdesc decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /logscrdesc=0x88982f40
+    /logscrdesc decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /imgdesc=0x00000000
+    /imgdesc decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /imgdesc=0x00000000
+    /imgdesc decoder=0x00000005 frame=0x00000005 second=0x00000005
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /grctlext=0x00000000
+    /grctlext decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /grctlext=0x00000000
+    /grctlext decoder=0x00000005 frame=0x00000005 second=0x00000005
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /sRGB=0x88982f40
+    /sRGB decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /sRGB=0x88982f40
+    /sRGB decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /gAMA=0x88982f40
+    /gAMA decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /gAMA=0x88982f40
+    /gAMA decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /tEXt=0x88982f40
+    /tEXt decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /tEXt=0x88982f40
+    /tEXt decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /[1]tEXt=0x88982f40
+    /[1]tEXt decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /[1]tEXt=0x88982f40
+    /[1]tEXt decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /iTXt=0x88982f40
+    /iTXt decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /iTXt=0x88982f40
+    /iTXt decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /iTXt/xmp=0x88982f40
+    /iTXt/xmp decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /iTXt/xmp=0x88982f40
+    /iTXt/xmp decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /iTXt/Keyword=0x88982f40
+    /iTXt/Keyword decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /iTXt/Keyword=0x88982f40
+    /iTXt/Keyword decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /tEXt/Software=0x88982f40
+    /tEXt/Software decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /tEXt/Software=0x88982f40
+    /tEXt/Software decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /app0=0x88982f40
+    /app0 decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /app0=0x88982f40
+    /app0 decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /com=0x88982f40
+    /com decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /com=0x88982f40
+    /com decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /com/TextEntry=0x88982f40
+    /com/TextEntry decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /com/TextEntry=0x88982f40
+    /com/TextEntry decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /luminance=0x88982f40
+    /luminance decoder=0x00000004 frame=0x00000004 second=0x00000004
+   /luminance=0x88982f40
+    /luminance decoder=0x00000004 frame=0x00000004 second=0x00000004
+    second reader decoder=0x00000005 frame=0x00000005 second=0x00000005
+    second released decoder=0x00000004 frame=0x00000004 second=0x00000004
+    reader released=0x00000000
+    reader released decoder=0x00000003 frame=0x00000003 second=0x00000003
+    reader once more decoder=0x00000004 frame=0x00000004 second=0x00000004
+    frame released=0x00000003
+    second released=0x00000002
+    decoder references=0x00000002
+    decoder released=0x00000001
+    container=0x00000000 01568a1f4d7dbd4c9c821bc8d4eeb9a5 location=0x00000000 0x00000002 /
+    names=0x00000000
+    /imgdesc=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 86b02bbd524ddd489677db483e85ae8f location=0x00000000 0x00000009 /imgdesc
+      names=0x00000000
+      /Left=0x00000000 vt=0x00000012 0x00000000:0x00000000
+      /Top=0x00000000 vt=0x00000012 0x00000000:0x00000000
+      /Width=0x00000000 vt=0x00000012 0x00000000:0x00000007
+      /Height=0x00000000 vt=0x00000012 0x00000000:0x00000006
+      /LocalColorTableFlag=0x00000000 vt=0x0000000b 0x00000000:0x00000000
+      /InterlaceFlag=0x00000000 vt=0x0000000b 0x00000000:0x00000000
+      /SortFlag=0x00000000 vt=0x0000000b 0x00000000:0x00000000
+      /LocalColorTableSize=0x00000000 vt=0x00000011 0x00000000:0x00000000
+    /grctlext=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 d8ca252aebde694ca7880ec2266dcafd location=0x00000000 0x0000000a /grctlext
+      names=0x00000000
+      /Disposal=0x00000000 vt=0x00000011 0x00000000:0x00000002
+      /UserInputFlag=0x00000000 vt=0x0000000b 0x00000000:0x00000000
+      /TransparencyFlag=0x00000000 vt=0x0000000b 0x00000000:0x00000001
+      /Delay=0x00000000 vt=0x00000012 0x00000000:0x00000019
+      /TransparentColorIndex=0x00000000 vt=0x00000011 0x00000000:0x00000003
+    reader released=0x00000000
+png
+  decoder=0x00000000
+    start decoder=0x00000002 frame=0x00000002
+    whole decoder=0x00000002 frame=0x00000002
+    reader decoder=0x00000003 frame=0x00000003
+    again decoder=0x00000004 frame=0x00000004
+    again released=0x00000000
+    again released decoder=0x00000003 frame=0x00000003
+    names decoder=0x00000004 frame=0x00000004
+    names released decoder=0x00000003 frame=0x00000003
+   /logscrdesc=0x88982f40
+    /logscrdesc decoder=0x00000003 frame=0x00000003
+   /logscrdesc=0x88982f40
+    /logscrdesc decoder=0x00000003 frame=0x00000003
+   /imgdesc=0x88982f40
+    /imgdesc decoder=0x00000003 frame=0x00000003
+   /imgdesc=0x88982f40
+    /imgdesc decoder=0x00000003 frame=0x00000003
+   /grctlext=0x88982f40
+    /grctlext decoder=0x00000003 frame=0x00000003
+   /grctlext=0x88982f40
+    /grctlext decoder=0x00000003 frame=0x00000003
+   /sRGB=0x00000000
+    /sRGB decoder=0x00000003 frame=0x00000003
+   /sRGB=0x00000000
+    /sRGB decoder=0x00000004 frame=0x00000004
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000003 frame=0x00000003
+   /gAMA=0x00000000
+    /gAMA decoder=0x00000003 frame=0x00000003
+   /gAMA=0x00000000
+    /gAMA decoder=0x00000004 frame=0x00000004
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000003 frame=0x00000003
+   /tEXt=0x00000000
+    /tEXt decoder=0x00000003 frame=0x00000003
+   /tEXt=0x00000000
+    /tEXt decoder=0x00000004 frame=0x00000004
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000003 frame=0x00000003
+   /[1]tEXt=0x00000000
+    /[1]tEXt decoder=0x00000003 frame=0x00000003
+   /[1]tEXt=0x00000000
+    /[1]tEXt decoder=0x00000004 frame=0x00000004
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000003 frame=0x00000003
+   /iTXt=0x00000000
+    /iTXt decoder=0x00000003 frame=0x00000003
+   /iTXt=0x00000000
+    /iTXt decoder=0x00000004 frame=0x00000004
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000003 frame=0x00000003
+   /iTXt/xmp=0x00000000
+    /iTXt/xmp decoder=0x00000003 frame=0x00000003
+   /iTXt/xmp=0x00000000
+    /iTXt/xmp decoder=0x00000004 frame=0x00000004
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000003 frame=0x00000003
+   /iTXt/Keyword=0x00000000
+    /iTXt/Keyword decoder=0x00000003 frame=0x00000003
+   /iTXt/Keyword=0x00000000
+    /iTXt/Keyword decoder=0x00000003 frame=0x00000003
+   /tEXt/Software=0x00000000
+    /tEXt/Software decoder=0x00000003 frame=0x00000003
+   /tEXt/Software=0x00000000
+    /tEXt/Software decoder=0x00000003 frame=0x00000003
+   /app0=0x88982f40
+    /app0 decoder=0x00000003 frame=0x00000003
+   /app0=0x88982f40
+    /app0 decoder=0x00000003 frame=0x00000003
+   /com=0x88982f40
+    /com decoder=0x00000003 frame=0x00000003
+   /com=0x88982f40
+    /com decoder=0x00000003 frame=0x00000003
+   /com/TextEntry=0x88982f40
+    /com/TextEntry decoder=0x00000003 frame=0x00000003
+   /com/TextEntry=0x88982f40
+    /com/TextEntry decoder=0x00000003 frame=0x00000003
+   /luminance=0x88982f40
+    /luminance decoder=0x00000003 frame=0x00000003
+   /luminance=0x88982f40
+    /luminance decoder=0x00000003 frame=0x00000003
+    reader released=0x00000000
+    reader released decoder=0x00000002 frame=0x00000002
+    reader once more decoder=0x00000003 frame=0x00000003
+    frame released=0x00000002
+    decoder references=0x00000002
+    decoder released=0x00000001
+    container=0x00000000 f4fa7c1b3f713c47bbcd6137425faeaf location=0x00000000 0x00000002 /
+    names=0x00000000
+    /sRGB=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 36fd15c16fcc3f4e8363524b87c6b0d9 location=0x00000000 0x00000006 /sRGB
+      names=0x00000000
+      /RenderingIntent=0x00000000 vt=0x00000011 0x00000000:0x00000001
+    /gAMA=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 a53509f05d1dd14c81b29324d7eca781 location=0x00000000 0x00000006 /gAMA
+      names=0x00000000
+      /ImageGamma=0x00000000 vt=0x00000013 0x00000000:0x0000b18f
+    /cHRM=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 5b65b39d4228b344806712e9b375556a location=0x00000000 0x00000006 /cHRM
+      names=0x00000000
+      /WhitePointX=0x00000000 vt=0x00000013 0x00000000:0x00007a26
+      /WhitePointY=0x00000000 vt=0x00000013 0x00000000:0x00008084
+      /RedX=0x00000000 vt=0x00000013 0x00000000:0x0000fa00
+      /RedY=0x00000000 vt=0x00000013 0x00000000:0x000080e8
+      /GreenX=0x00000000 vt=0x00000013 0x00000000:0x00007530
+      /GreenY=0x00000000 vt=0x00000013 0x00000000:0x0000ea60
+      /BlueX=0x00000000 vt=0x00000013 0x00000000:0x00003a98
+      /BlueY=0x00000000 vt=0x00000013 0x00000000:0x00001770
+    /tEXt=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 36898d56a9c02349905ddf2b38238fbc location=0x00000000 0x00000006 /tEXt
+      names=0x00000000
+      /{str=Software}=0x00000000 vt=0x0000001e 7061696e74
+    /[1]tEXt=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 36898d56a9c02349905ddf2b38238fbc location=0x00000000 0x00000009 /[1]tEXt
+      names=0x00000000
+      /{str=Title}=0x00000000 vt=0x0000001e 6f6e65
+    /bKGD=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 71354de1476bea4db60a87ce0a78dfb7 location=0x00000000 0x00000006 /bKGD
+      names=0x00000000
+      /BackgroundColor=0x00000000 vt=0x00001012 0x00000003 010002000300
+    /tIME=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 2dae006b4be20a4698b6878bd03072fd location=0x00000000 0x00000006 /tIME
+      names=0x00000000
+      /Year=0x00000000 vt=0x00000012 0x00000000:0x000007e4
+      /Month=0x00000000 vt=0x00000011 0x00000000:0x00000003
+      /Day=0x00000000 vt=0x00000011 0x00000000:0x00000004
+      /Hour=0x00000000 vt=0x00000011 0x00000000:0x00000005
+      /Minute=0x00000000 vt=0x00000011 0x00000000:0x00000006
+      /Second=0x00000000 vt=0x00000011 0x00000000:0x00000007
+    /iTXt=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 29c7bec2680b774baa0e6295a6ac1814 location=0x00000000 0x00000006 /iTXt
+      names=0x00000000
+      /Keyword=0x00000000 vt=0x0000001e 417574686f72
+      /CompressionFlag=0x00000000 vt=0x00000011 0x00000000:0x00000000
+      /LanguageTag=0x00000000 vt=0x0000001e 6a61
+      /TranslatedKeyword=0x00000000 vt=0x0000001f Sakusha
+      /TextEntry=0x00000000 vt=0x0000001f <0x00004f5c><0x00008005>
+      /xmp=0x00000000 vt=0x0000000d reader=0x00000000
+        container=0x00000000 38cc5abb16f2ec4ca6c55f6e739763a9 location=0x00000000 0x0000000a /iTXt/xmp
+        names=0x00000000
+    /unknown=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 2f595ea478907c4aadb54edc4fd61b1f location=0x00000000 0x00000009 /unknown
+      names=0x00000000
+      /{}=0x00000000 vt=0x00000041 0x0000001f 000000177a545874436f6d6d656e740000789c2b484cce4e4d010008860269
+    /[2]tEXt=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 36898d56a9c02349905ddf2b38238fbc location=0x00000000 0x00000009 /[2]tEXt
+      names=0x00000000
+      /{str=After}=0x00000000 vt=0x0000001e 6c617465
+    /[3]tEXt=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 36898d56a9c02349905ddf2b38238fbc location=0x00000000 0x00000009 /[3]tEXt
+      names=0x00000000
+      /{str=Title}=0x00000000 vt=0x0000001e 74776f
+    reader released=0x00000000
+png-plain
+  decoder=0x00000000
+    start decoder=0x00000002 frame=0x00000002
+    whole decoder=0x00000002 frame=0x00000002
+    reader decoder=0x00000003 frame=0x00000003
+    again decoder=0x00000004 frame=0x00000004
+    again released=0x00000000
+    again released decoder=0x00000003 frame=0x00000003
+    names decoder=0x00000004 frame=0x00000004
+    names released decoder=0x00000003 frame=0x00000003
+   /logscrdesc=0x88982f40
+    /logscrdesc decoder=0x00000003 frame=0x00000003
+   /logscrdesc=0x88982f40
+    /logscrdesc decoder=0x00000003 frame=0x00000003
+   /imgdesc=0x88982f40
+    /imgdesc decoder=0x00000003 frame=0x00000003
+   /imgdesc=0x88982f40
+    /imgdesc decoder=0x00000003 frame=0x00000003
+   /grctlext=0x88982f40
+    /grctlext decoder=0x00000003 frame=0x00000003
+   /grctlext=0x88982f40
+    /grctlext decoder=0x00000003 frame=0x00000003
+   /sRGB=0x88982f40
+    /sRGB decoder=0x00000003 frame=0x00000003
+   /sRGB=0x88982f40
+    /sRGB decoder=0x00000003 frame=0x00000003
+   /gAMA=0x88982f40
+    /gAMA decoder=0x00000003 frame=0x00000003
+   /gAMA=0x88982f40
+    /gAMA decoder=0x00000003 frame=0x00000003
+   /tEXt=0x88982f40
+    /tEXt decoder=0x00000003 frame=0x00000003
+   /tEXt=0x88982f40
+    /tEXt decoder=0x00000003 frame=0x00000003
+   /[1]tEXt=0x88982f40
+    /[1]tEXt decoder=0x00000003 frame=0x00000003
+   /[1]tEXt=0x88982f40
+    /[1]tEXt decoder=0x00000003 frame=0x00000003
+   /iTXt=0x88982f40
+    /iTXt decoder=0x00000003 frame=0x00000003
+   /iTXt=0x88982f40
+    /iTXt decoder=0x00000003 frame=0x00000003
+   /iTXt/xmp=0x88982f40
+    /iTXt/xmp decoder=0x00000003 frame=0x00000003
+   /iTXt/xmp=0x88982f40
+    /iTXt/xmp decoder=0x00000003 frame=0x00000003
+   /iTXt/Keyword=0x88982f40
+    /iTXt/Keyword decoder=0x00000003 frame=0x00000003
+   /iTXt/Keyword=0x88982f40
+    /iTXt/Keyword decoder=0x00000003 frame=0x00000003
+   /tEXt/Software=0x88982f40
+    /tEXt/Software decoder=0x00000003 frame=0x00000003
+   /tEXt/Software=0x88982f40
+    /tEXt/Software decoder=0x00000003 frame=0x00000003
+   /app0=0x88982f40
+    /app0 decoder=0x00000003 frame=0x00000003
+   /app0=0x88982f40
+    /app0 decoder=0x00000003 frame=0x00000003
+   /com=0x88982f40
+    /com decoder=0x00000003 frame=0x00000003
+   /com=0x88982f40
+    /com decoder=0x00000003 frame=0x00000003
+   /com/TextEntry=0x88982f40
+    /com/TextEntry decoder=0x00000003 frame=0x00000003
+   /com/TextEntry=0x88982f40
+    /com/TextEntry decoder=0x00000003 frame=0x00000003
+   /luminance=0x88982f40
+    /luminance decoder=0x00000003 frame=0x00000003
+   /luminance=0x88982f40
+    /luminance decoder=0x00000003 frame=0x00000003
+    reader released=0x00000000
+    reader released decoder=0x00000002 frame=0x00000002
+    reader once more decoder=0x00000003 frame=0x00000003
+    frame released=0x00000002
+    decoder references=0x00000002
+    decoder released=0x00000001
+    container=0x00000000 f4fa7c1b3f713c47bbcd6137425faeaf location=0x00000000 0x00000002 /
+    names=0x00000000
+    reader released=0x00000000
+jpeg
+  decoder=0x00000000
+    start decoder=0x00000002 frame=0x00000002
+    whole decoder=0x00000002 frame=0x00000002
+    reader decoder=0x00000003 frame=0x00000003
+    again decoder=0x00000004 frame=0x00000004
+    again released=0x00000000
+    again released decoder=0x00000003 frame=0x00000003
+    names decoder=0x00000004 frame=0x00000004
+    names released decoder=0x00000003 frame=0x00000003
+   /logscrdesc=0x88982f40
+    /logscrdesc decoder=0x00000003 frame=0x00000003
+   /logscrdesc=0x88982f40
+    /logscrdesc decoder=0x00000003 frame=0x00000003
+   /imgdesc=0x88982f40
+    /imgdesc decoder=0x00000003 frame=0x00000003
+   /imgdesc=0x88982f40
+    /imgdesc decoder=0x00000003 frame=0x00000003
+   /grctlext=0x88982f40
+    /grctlext decoder=0x00000003 frame=0x00000003
+   /grctlext=0x88982f40
+    /grctlext decoder=0x00000003 frame=0x00000003
+   /sRGB=0x88982f40
+    /sRGB decoder=0x00000003 frame=0x00000003
+   /sRGB=0x88982f40
+    /sRGB decoder=0x00000003 frame=0x00000003
+   /gAMA=0x88982f40
+    /gAMA decoder=0x00000003 frame=0x00000003
+   /gAMA=0x88982f40
+    /gAMA decoder=0x00000003 frame=0x00000003
+   /tEXt=0x88982f40
+    /tEXt decoder=0x00000003 frame=0x00000003
+   /tEXt=0x88982f40
+    /tEXt decoder=0x00000003 frame=0x00000003
+   /[1]tEXt=0x88982f40
+    /[1]tEXt decoder=0x00000003 frame=0x00000003
+   /[1]tEXt=0x88982f40
+    /[1]tEXt decoder=0x00000003 frame=0x00000003
+   /iTXt=0x88982f40
+    /iTXt decoder=0x00000003 frame=0x00000003
+   /iTXt=0x88982f40
+    /iTXt decoder=0x00000003 frame=0x00000003
+   /iTXt/xmp=0x88982f40
+    /iTXt/xmp decoder=0x00000003 frame=0x00000003
+   /iTXt/xmp=0x88982f40
+    /iTXt/xmp decoder=0x00000003 frame=0x00000003
+   /iTXt/Keyword=0x88982f40
+    /iTXt/Keyword decoder=0x00000003 frame=0x00000003
+   /iTXt/Keyword=0x88982f40
+    /iTXt/Keyword decoder=0x00000003 frame=0x00000003
+   /tEXt/Software=0x88982f40
+    /tEXt/Software decoder=0x00000003 frame=0x00000003
+   /tEXt/Software=0x88982f40
+    /tEXt/Software decoder=0x00000003 frame=0x00000003
+   /app0=0x00000000
+    /app0 decoder=0x00000003 frame=0x00000003
+   /app0=0x00000000
+    /app0 decoder=0x00000004 frame=0x00000004
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000003 frame=0x00000003
+   /com=0x00000000
+    /com decoder=0x00000003 frame=0x00000003
+   /com=0x00000000
+    /com decoder=0x00000004 frame=0x00000004
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000003 frame=0x00000003
+   /com/TextEntry=0x00000000
+    /com/TextEntry decoder=0x00000003 frame=0x00000003
+   /com/TextEntry=0x00000000
+    /com/TextEntry decoder=0x00000003 frame=0x00000003
+   /luminance=0x00000000
+    /luminance decoder=0x00000003 frame=0x00000003
+   /luminance=0x00000000
+    /luminance decoder=0x00000004 frame=0x00000004
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000003 frame=0x00000003
+    reader released=0x00000000
+    reader released decoder=0x00000002 frame=0x00000002
+    reader once more decoder=0x00000003 frame=0x00000003
+    frame released=0x00000002
+    decoder references=0x00000002
+    decoder released=0x00000001
+    container=0x00000000 aaa5e4196256c54fa0c01758028e1057 location=0x00000000 0x00000002 /
+    names=0x00000000
+    /app0=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 287000798d26d645a3c2354e6a504bc9 location=0x00000000 0x00000006 /app0
+      names=0x00000000
+      /{ushort=0}=0x00000000 error=0x00000000 vt=0x00000012 0x00000000:0x00000101
+      /{ushort=1}=0x00000000 error=0x00000000 vt=0x00000011 0x00000000:0x00000001
+      /{ushort=2}=0x00000000 error=0x00000000 vt=0x00000012 0x00000000:0x00000048
+      /{ushort=3}=0x00000000 error=0x00000000 vt=0x00000012 0x00000000:0x00000090
+      /{ushort=4}=0x00000000 error=0x00000000 vt=0x00000011 0x00000000:0x00000000
+      /{ushort=5}=0x00000000 error=0x00000000 vt=0x00000011 0x00000000:0x00000000
+      /{ushort=6}=0x00000000 error=0x00000000 vt=0x00000041 0x00000000 
+    /com=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 335f0e22d3af4e479d317d4fe730f557 location=0x00000000 0x00000005 /com
+      names=0x00000000
+      /TextEntry=0x00000000 vt=0x0000001e 6d616465
+    /chrominance=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 cf0d3df7c6ce854f9b0e1c3956b1bef7 location=0x00000000 0x0000000d /chrominance
+      names=0x00000000
+      /TableEntry=0x00000000 error=0x00000000 vt=0x00001012 0x00000040 070007000a0013002800280028002800070008000a001a0028002800280028000a000a0016002800280028002800280013001a0028002800280028002800280028002800280028002800280028002800
+    /luminance=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 07809086fced60488d4b4ee6e83e6058 location=0x00000000 0x0000000b /luminance
+      names=0x00000000
+      /TableEntry=0x00000000 error=0x00000000 vt=0x00001012 0x00000040 06000400040006000a0010001400180005000500060008000a001700180016000600050006000a00100017001c0016000600070009000c001400230020001900070009000f0016001b002c0029001f00
+    reader released=0x00000000
+jpeg-gray
+  decoder=0x00000000
+    start decoder=0x00000002 frame=0x00000002
+    whole decoder=0x00000002 frame=0x00000002
+    reader decoder=0x00000003 frame=0x00000003
+    again decoder=0x00000004 frame=0x00000004
+    again released=0x00000000
+    again released decoder=0x00000003 frame=0x00000003
+    names decoder=0x00000004 frame=0x00000004
+    names released decoder=0x00000003 frame=0x00000003
+   /logscrdesc=0x88982f40
+    /logscrdesc decoder=0x00000003 frame=0x00000003
+   /logscrdesc=0x88982f40
+    /logscrdesc decoder=0x00000003 frame=0x00000003
+   /imgdesc=0x88982f40
+    /imgdesc decoder=0x00000003 frame=0x00000003
+   /imgdesc=0x88982f40
+    /imgdesc decoder=0x00000003 frame=0x00000003
+   /grctlext=0x88982f40
+    /grctlext decoder=0x00000003 frame=0x00000003
+   /grctlext=0x88982f40
+    /grctlext decoder=0x00000003 frame=0x00000003
+   /sRGB=0x88982f40
+    /sRGB decoder=0x00000003 frame=0x00000003
+   /sRGB=0x88982f40
+    /sRGB decoder=0x00000003 frame=0x00000003
+   /gAMA=0x88982f40
+    /gAMA decoder=0x00000003 frame=0x00000003
+   /gAMA=0x88982f40
+    /gAMA decoder=0x00000003 frame=0x00000003
+   /tEXt=0x88982f40
+    /tEXt decoder=0x00000003 frame=0x00000003
+   /tEXt=0x88982f40
+    /tEXt decoder=0x00000003 frame=0x00000003
+   /[1]tEXt=0x88982f40
+    /[1]tEXt decoder=0x00000003 frame=0x00000003
+   /[1]tEXt=0x88982f40
+    /[1]tEXt decoder=0x00000003 frame=0x00000003
+   /iTXt=0x88982f40
+    /iTXt decoder=0x00000003 frame=0x00000003
+   /iTXt=0x88982f40
+    /iTXt decoder=0x00000003 frame=0x00000003
+   /iTXt/xmp=0x88982f40
+    /iTXt/xmp decoder=0x00000003 frame=0x00000003
+   /iTXt/xmp=0x88982f40
+    /iTXt/xmp decoder=0x00000003 frame=0x00000003
+   /iTXt/Keyword=0x88982f40
+    /iTXt/Keyword decoder=0x00000003 frame=0x00000003
+   /iTXt/Keyword=0x88982f40
+    /iTXt/Keyword decoder=0x00000003 frame=0x00000003
+   /tEXt/Software=0x88982f40
+    /tEXt/Software decoder=0x00000003 frame=0x00000003
+   /tEXt/Software=0x88982f40
+    /tEXt/Software decoder=0x00000003 frame=0x00000003
+   /app0=0x00000000
+    /app0 decoder=0x00000003 frame=0x00000003
+   /app0=0x00000000
+    /app0 decoder=0x00000004 frame=0x00000004
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000003 frame=0x00000003
+   /com=0x88982f40
+    /com decoder=0x00000003 frame=0x00000003
+   /com=0x88982f40
+    /com decoder=0x00000003 frame=0x00000003
+   /com/TextEntry=0x88982f40
+    /com/TextEntry decoder=0x00000003 frame=0x00000003
+   /com/TextEntry=0x88982f40
+    /com/TextEntry decoder=0x00000003 frame=0x00000003
+   /luminance=0x00000000
+    /luminance decoder=0x00000003 frame=0x00000003
+   /luminance=0x00000000
+    /luminance decoder=0x00000004 frame=0x00000004
+    inner references=0x00000001
+    reader references=0x00000001
+    inner released=0x00000000
+    inner released decoder=0x00000003 frame=0x00000003
+    reader released=0x00000000
+    reader released decoder=0x00000002 frame=0x00000002
+    reader once more decoder=0x00000003 frame=0x00000003
+    frame released=0x00000002
+    decoder references=0x00000002
+    decoder released=0x00000001
+    container=0x00000000 aaa5e4196256c54fa0c01758028e1057 location=0x00000000 0x00000002 /
+    names=0x00000000
+    /app0=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 287000798d26d645a3c2354e6a504bc9 location=0x00000000 0x00000006 /app0
+      names=0x00000000
+      /{ushort=0}=0x00000000 error=0x00000000 vt=0x00000012 0x00000000:0x00000101
+      /{ushort=1}=0x00000000 error=0x00000000 vt=0x00000011 0x00000000:0x00000000
+      /{ushort=2}=0x00000000 error=0x00000000 vt=0x00000012 0x00000000:0x00000001
+      /{ushort=3}=0x00000000 error=0x00000000 vt=0x00000012 0x00000000:0x00000001
+      /{ushort=4}=0x00000000 error=0x00000000 vt=0x00000011 0x00000000:0x00000000
+      /{ushort=5}=0x00000000 error=0x00000000 vt=0x00000011 0x00000000:0x00000000
+      /{ushort=6}=0x00000000 error=0x00000000 vt=0x00000041 0x00000000 
+    /luminance=0x00000000 vt=0x0000000d reader=0x00000000
+      container=0x00000000 07809086fced60488d4b4ee6e83e6058 location=0x00000000 0x0000000b /luminance
+      names=0x00000000
+      /TableEntry=0x00000000 error=0x00000000 vt=0x00001012 0x00000040 06000400040006000a0010001400180005000500060008000a001700180016000600050006000a00100017001c0016000600070009000c001400230020001900070009000f0016001b002c0029001f00
+    reader released=0x00000000

@@ -15,7 +15,9 @@ use super::decoder::{self, Decoding, IID_FRAME};
 use super::factory;
 use super::frame;
 use super::flow::{self, Tap};
+use super::names::{self, IID_STRINGS, Listing};
 use super::palette;
+use super::reader::{self, IID_READER, Reader};
 use super::rules::{Kind, Refusal};
 use super::scaler::{self, State};
 use super::stream;
@@ -92,6 +94,10 @@ pub(in crate::win) enum Face {
     Frame(u32),
     /// デコーダーの、番目の絵の IUnknown。
     FrameUnknown(u32),
+    /// IWICMetadataQueryReader。
+    Reader,
+    /// メタデータの名前の IEnumString。
+    Names,
 }
 
 /// WIC の物の種類と状態。
@@ -117,6 +123,10 @@ pub(in crate::win) enum Object {
     Stream(u32),
     /// 絵のファイルのデコーダーと、その絵。
     Decoder(Box<Decoding>),
+    /// メタデータの読み手。
+    Reader(Reader),
+    /// メタデータの名前の並び。
+    Names(Listing),
 }
 
 impl Object {
@@ -139,6 +149,8 @@ impl Object {
             Object::Scaler(_) => Face::Scaler,
             Object::Stream(_) => Face::Stream,
             Object::Decoder(_) => Face::Decoder,
+            Object::Reader(_) => Face::Reader,
+            Object::Names(_) => Face::Names,
         }
     }
 
@@ -160,7 +172,7 @@ impl Object {
                     Kind::Clipper
                 }
             }
-            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) => Kind::Filter,
+            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) => Kind::Filter,
         }
     }
 
@@ -180,6 +192,8 @@ impl Object {
             Object::Clipper(Some(clipper)) => vec![clipper.source],
             Object::Turner(turning) => turning.holds(),
             Object::Scaler(State::Ready(scaling)) => scaling.holds(),
+            Object::Reader(reader) => vec![reader.source.owner],
+            Object::Names(listing) => vec![listing.source.owner],
         }
     }
 }
@@ -348,6 +362,8 @@ const fn interface(face: Face) -> &'static Interface {
         Face::Decoder => &decoder::IWICBITMAPDECODER,
         Face::Frame(_) => &frame::IWICBITMAPFRAMEDECODE,
         Face::FrameUnknown(_) => &factory::WIC_UNKNOWN,
+        Face::Reader => &reader::IWICMETADATAQUERYREADER,
+        Face::Names => &names::IENUMSTRING,
     }
 }
 
@@ -364,6 +380,8 @@ fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> 
         IID_IUNKNOWN => {
             return Ok(Some(match main {
                 Face::Factory => Face::Factory,
+                // 名前の並びは IUnknown も同じポインタ。
+                Face::Names => Face::Names,
                 Face::Frame(number) => Face::FrameUnknown(number),
                 _ => Face::Unknown,
             }));
@@ -373,7 +391,7 @@ fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> 
         IID_SOURCE => {
             return Ok(match main {
                 Face::Bitmap | Face::Converter | Face::Clipper | Face::Turner | Face::Scaler | Face::Frame(_) => Some(main),
-                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock | Face::Stream | Face::Decoder | Face::FrameUnknown(_) => None,
+                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock | Face::Stream | Face::Decoder | Face::FrameUnknown(_) | Face::Reader | Face::Names => None,
             });
         }
         IID_PALETTE => Face::Palette,
@@ -384,6 +402,8 @@ fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> 
         IID_CLIPPER => Face::Clipper,
         IID_TURNER => Face::Turner,
         IID_DECODER => Face::Decoder,
+        IID_READER => Face::Reader,
+        IID_STRINGS => Face::Names,
         IID_FRAME => return Ok(if matches!(main, Face::Frame(_)) { Some(main) } else { None }),
         IID_WICSTREAM | IID_ISTREAM | IID_ISEQUENTIAL_STREAM => Face::Stream,
         _ => return Err(WindowscodecsCase::UnmeasuredInterface),
@@ -500,7 +520,7 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
                 Object::Lock(lock) => bitmap::unlock(ctx, api, &lock)?,
                 Object::Stream(number) => dropping.extend(flow::loosen(ctx, api, Tap::Inner(number))?),
                 Object::Decoder(decoding) => dropping.extend(decoder::discard(ctx, api, &decoding)?),
-                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => {}
+                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) => {}
             }
         }
     }

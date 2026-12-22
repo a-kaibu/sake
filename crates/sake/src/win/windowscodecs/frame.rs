@@ -17,6 +17,7 @@ use super::decoder::{Decoding, faulted};
 use super::flow;
 use super::needs;
 use super::objects::{Face, Facts, Halt, Object, add_ref, given, object, object_mut, query_interface, release, settled, write};
+use super::reader;
 use super::rules::Refusal;
 use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use crate::end::End;
@@ -334,8 +335,60 @@ fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32,
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<&mut Decoding, End>)]
-fn settle<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c mut Decoding, End> {
+pub(super) fn settle<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c mut Decoding, End> {
     if let Object::Decoder(decoding) = object_mut(ctx, api, this)? { Ok(decoding) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
+}
+
+/// GIF の `upto` 番目 (1 から) の絵の見出しまで、絵の数より多ければ終わりの印まで、流れを読み進める。`counts` は絵の数を数えるためか。
+///
+/// # 契約
+/// - 拒む: 流れの位置か中身が、前に読んだときと違えば `ChangedFile` で止まる
+/// - 後: 前に読んだ所より先のときだけ流れが進む。無い絵を探した後に数えると、流れの位置は読み手だけが知る所になる @test(sake::guests wicreach::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 流れを読んだ後で止まる
+///
+/// 篩型で絞らない: 番目はどの値でも (終わりの印に収める)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, usize, bool) -> Result<(), Halt>)]
+pub(super) fn scanned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, upto: usize, counts: bool) -> Result<(), Halt> {
+    let decoding = settle(ctx, api, this)?;
+    if decoding.file.container != Container::Gif {
+        return Ok(());
+    }
+    let (tap, reader, scan) = (decoding.tap, decoding.reader, &decoding.file.scan);
+    let len = u64::try_from(decoding.data.len()).unwrap_or(u64::MAX);
+    let last = scan.shots.len().saturating_add(1);
+    let (upto, before) = (upto.min(last), decoding.scanned);
+    let place = |at: usize| if at == last { scan.end } else { at.checked_sub(1).and_then(|at| scan.shots.get(at)).copied() };
+    let (from, to) = (place(before), place(upto));
+    let recounts = counts && before == last && !decoding.counted && to != Some(len);
+    decoding.scanned = before.max(upto);
+    decoding.counted |= counts;
+    if recounts {
+        return flow::cast_off(ctx, api, tap, reader);
+    }
+    if upto <= before || from == to {
+        return Ok(());
+    }
+    unmoved(ctx, api, this)?;
+    match (from, to) {
+        (Some(from), Some(to)) => again(ctx, api, this, from, to)?,
+        _ => flow::cast_off(ctx, api, tap, reader)?,
+    }
+    let left = flow::spot(ctx, api, tap)?;
+    settle(ctx, api, this)?.left = left;
+    Ok(())
+}
+
+/// `this` のデコーダーの状態。`this` はデコーダーか、その絵のポインタ。
+///
+/// # 契約
+/// - 拒む: デコーダーの物でなければ `NotWicObject` で止まる
+/// - 後: デコーダーの状態を貸す @test(sake::guests wicreach::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<&Decoding, End>)]
+fn held<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Decoding, End> {
+    if let Object::Decoder(decoding) = object(ctx, api, this)? { Ok(decoding) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
 
 /// ファイルの `start` から `end` までを流れから読み直す。
@@ -348,8 +401,8 @@ fn settle<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: 
 ///
 /// 篩型で絞らない: 範囲はどの値でも (ファイルに収める)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u64, u64) -> Result<(), Halt>)]
-fn again(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, start: u64, end: u64) -> Result<(), Halt> {
-    let decoding = framed(ctx, api, this)?.0;
+pub(super) fn again(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, start: u64, end: u64) -> Result<(), Halt> {
+    let decoding = held(ctx, api, this)?;
     let (tap, base, data) = (decoding.tap, decoding.base, Rc::clone(&decoding.data));
     let within = |at: u64| usize::try_from(at).unwrap_or(usize::MAX).min(data.len());
     let known = data.get(within(start)..within(end)).unwrap_or(&[]);
@@ -382,7 +435,7 @@ fn adrift(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, re
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<(), Halt>)]
 fn unmoved(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
-    let decoding = framed(ctx, api, this)?.0;
+    let decoding = held(ctx, api, this)?;
     let spot: Spot<u64> = flow::spot(ctx, api, decoding.tap)?;
     if spot == decoding.left { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::ChangedFile).into()) }
 }
@@ -434,10 +487,11 @@ fn went_on(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, a
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
 fn get_picture_metadata(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapFrameDecode::GetMetadataQueryReader";
-    let container = framed(ctx, API, this)?.0.file.container;
+    let (decoding, number) = framed(ctx, API, this)?;
+    let container = decoding.file.container;
     settled(given(out).and_then(|()| match container {
         Container::Bmp => Err(Refusal::UnsupportedOperation.into()),
-        Container::Gif | Container::Jpeg | Container::Png => Err(unsupported(API, WindowscodecsCase::Metadata).into()),
+        Container::Gif | Container::Jpeg | Container::Png => reader::from_picture(ctx, API, this, Some(number), out),
     }))
 }
 

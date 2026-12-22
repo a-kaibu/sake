@@ -2,6 +2,9 @@
 //!
 //! 読む所は Windows の読み手がゲストの作った IStream に出した要求の順 (docs/measured/windowscodecs.md)。
 
+#[cfg(test)]
+mod tests;
+
 use super::jpeg::Groups;
 
 /// GIF と JPEG を一度に読むバイト数。
@@ -55,16 +58,163 @@ impl Reads {
     }
 }
 
-/// `len` バイトのファイルの、見出しを読んだ後の位置。
+/// `len` バイトの JPEG の、`head` バイトの見出しを読んだ後の位置。
 ///
 /// # 契約
-/// - 拒む: 二つ目の塊まで見出しが続く (`fits` が偽の) 長いファイルは `None` @test(files_tell_where_they_are_read)
-/// - 後: 初めの [`BLOCK`] バイトの終わりか、ファイルの終わり @test(files_tell_where_they_are_read)
+/// - 後: 見出しの終わりまでの [`BLOCK`] バイトずつの塊の終わりか、ファイルの終わり @test(headers_are_read_as_windows)
 ///
-/// 篩型で絞らない: 長さはどの値でも (拒む)
-#[flux_rs::spec(fn(usize, bool) -> Option<u64>)]
-pub(super) fn first_block(len: usize, fits: bool) -> Option<u64> {
-    if len <= BLOCK || fits { u64::try_from(len.min(BLOCK)).ok() } else { None }
+/// 篩型で絞らない: 長さはどの値でも
+#[flux_rs::spec(fn(usize, usize) -> u64)]
+pub(super) fn blocks(len: usize, head: usize) -> u64 {
+    u64::try_from(len.min(head.max(1).div_ceil(BLOCK).saturating_mul(BLOCK))).unwrap_or(u64::MAX)
+}
+
+/// GIF を読み進めた位置。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Scan {
+    /// 番目の絵の見出しまでを読んだ後の位置。
+    pub shots: Vec<u64>,
+    /// 終わりの印までを読んだ後の位置。印で終わらず、位置を測っていない作りなら `None`。
+    pub end: Option<u64>,
+}
+
+/// GIF を読む [`BLOCK`] バイトの置き場。
+struct Window {
+    /// ファイルの長さ。
+    len: usize,
+    /// 次に使うバイト。
+    at: usize,
+    /// 置き場にあるバイトの終わり (流れの位置)。
+    end: usize,
+}
+
+impl Window {
+    /// `count` バイトを使う。置き場に足りなければ、使っていないバイトを前へ詰めて置き場を満たす。
+    ///
+    /// # 契約
+    /// - 後: 使ったバイトの初め。置き場の終わりはそこから [`BLOCK`] バイト以内 @test(headers_are_read_as_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 数はどの値でも
+    #[flux_rs::spec(fn(&mut Self, usize) -> usize)]
+    fn used(&mut self, count: usize) -> usize {
+        let start = self.at;
+        self.at = start.saturating_add(count);
+        if self.at > self.end {
+            self.end = self.len.min(start.saturating_add(BLOCK));
+        }
+        start
+    }
+
+    /// `count` バイトを読まずに飛ばす。置き場を越えれば、次は飛んだ先から読む。
+    ///
+    /// # 契約
+    /// - 後: 次に使うのは飛んだ先のバイト @test(headers_are_read_as_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 数はどの値でも
+    #[flux_rs::spec(fn(&mut Self, usize))]
+    fn jump(&mut self, count: usize) {
+        self.at = self.at.saturating_add(count);
+        self.end = self.end.max(self.at.min(self.len));
+    }
+
+    /// 小さい塊の並びを、長さ 0 の塊まで飛ばす。`peeks` なら初めの塊の一バイト目は読む。
+    ///
+    /// # 契約
+    /// - 後: 次に使うのは長さ 0 の塊の後のバイト @test(headers_are_read_as_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(&mut Self, &[u8], bool))]
+    fn pass(&mut self, data: &[u8], peeks: bool) {
+        let mut peeks = peeks;
+        while let Some(&count) = data.get(self.used(1)) {
+            if count == 0 {
+                return;
+            }
+            let peeked = usize::from(peeks);
+            self.used(peeked);
+            self.jump(usize::from(count).saturating_sub(peeked));
+            peeks = false;
+        }
+    }
+
+    /// 旗の下の 3 ビットの大きさの色の表を使う。
+    ///
+    /// # 契約
+    /// - 後: 旗の上のビットがあれば、次に使うのは表の後のバイト @test(headers_are_read_as_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 旗はどの値でも
+    #[flux_rs::spec(fn(&mut Self, u8))]
+    fn table(&mut self, flags: u8) {
+        if flags & 0x80 != 0 {
+            self.used(6_usize.wrapping_shl(u32::from(flags & 7)));
+        }
+    }
+
+    /// 流れの位置。
+    ///
+    /// # 契約
+    /// - 後: 置き場にあるバイトの終わり @test(headers_are_read_as_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(&Self) -> u64)]
+    fn place(&self) -> u64 {
+        u64::try_from(self.end).unwrap_or(u64::MAX)
+    }
+}
+
+impl Scan {
+    /// 絵が `count` 枚の GIF を読み進める。
+    ///
+    /// # 契約
+    /// - 前: `count` は読めた絵の数 @caller
+    /// - 後: 絵ごとの位置と、終わりの位置 @test(headers_are_read_as_windows)
+    ///
+    /// 篩型で絞らない: ファイルはどのバイト列でも
+    #[flux_rs::spec(fn(&[u8], usize) -> Self)]
+    pub(super) fn of_gif(data: &[u8], count: usize) -> Scan {
+        let byte = |at: usize| data.get(at).copied();
+        let mut window = Window { len: data.len(), at: 0, end: 0 };
+        let mut scan = Scan::default();
+        window.used(13);
+        window.table(byte(10).unwrap_or(0));
+        let ended = loop {
+            let mark = window.used(1);
+            match byte(mark) {
+                Some(0) => {}
+                Some(0x21) => {
+                    let label = byte(window.used(1));
+                    if label == Some(0xf9) {
+                        window.jump(5);
+                    } else {
+                        let body = data.get(window.at..).unwrap_or(&[]);
+                        let repeats = label.is_some_and(|label| super::gif::loops(label, body).is_some());
+                        if label == Some(0xff) && body.first() == Some(&11) {
+                            // 名前の長さが 11 の応用は、名前を読む。
+                            window.used(1);
+                            window.used(11);
+                        }
+                        window.pass(data, repeats);
+                    }
+                }
+                Some(0x2c) if scan.shots.len() < count => {
+                    let head = window.used(9);
+                    window.table(byte(head.saturating_add(8)).unwrap_or(0));
+                    window.used(1);
+                    scan.shots.push(window.place());
+                    window.pass(data, false);
+                }
+                mark => break mark == Some(0x3b),
+            }
+        };
+        if ended || window.end == window.len {
+            scan.end = Some(window.place());
+        }
+        scan
+    }
 }
 
 /// 画素の他に持つ物。

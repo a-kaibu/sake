@@ -1,7 +1,7 @@
 /*
  * 既定の変換 (旗 0 の WideCharToMultiByte) で、1252 の表に無いのに `?` 以外の一バイトになる UTF-16 の単位の全てと、そのバイト。
  *
- * 行は連続する単位の並び (初めの単位と、並んだバイト)。0x100 以上の全ての単位を試す。
+ * 行は連続する単位の並び (初めの単位と、並んだバイト)。0x80 から 0x9f と、0x100 以上の全ての単位を試す。
  */
 #include "out.h"
 
@@ -13,7 +13,7 @@ void entry(void) {
     DWORD count = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("bestfit: start\r\n");
-    for (unit = 0x100; unit < 0x10000; unit++) {
+    for (unit = 0x80; unit < 0x10000; unit = unit == 0x9f ? 0x100 : unit + 1) {
         unsigned short text = (unsigned short)unit;
         unsigned char bytes[4] = {0, 0, 0, 0};
         int length = WideCharToMultiByte(1252, 0, &text, 1, (char *)bytes, sizeof bytes, NULL, NULL);

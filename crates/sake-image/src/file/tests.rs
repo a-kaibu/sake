@@ -296,7 +296,7 @@ fn broken_streams_tell_where_they_break() {
 }
 
 /// guest/wicfiles.h の名前のファイル。
-fn guest_file(name: &str) -> Vec<u8> {
+pub(super) fn guest_file(name: &str) -> Vec<u8> {
     files(include_str!("../../../../guest/wicfiles.h")).into_iter().find(|(found, _)| *found == name).unwrap().1
 }
 
@@ -318,8 +318,8 @@ fn files_tell_where_they_are_read() {
         let (rest, reads) = of(&data);
         assert!(rest == Some(len) && matches!(reads, Reads::Blocks { .. }), "{name}");
         data.resize(9000, 0);
-        // 絵が一つなら、見出しは初めの塊に収まる。GIF の三つの絵は収まるか分からない。
-        assert_eq!(of(&data).0, if name == "gif" { None } else { Some(4096) }, "{name}");
+        // 見出しは初めの塊に収まる。
+        assert_eq!(of(&data).0, Some(4096), "{name}");
     }
     // 画素の塊が一度に読める数を超えるか、途中で終わる。
     let mut long = guest_file("png-plain");

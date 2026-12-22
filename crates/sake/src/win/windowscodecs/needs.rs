@@ -5,9 +5,12 @@ use kome::IoOutcome;
 
 use crate::end::End;
 use crate::guest::Va;
+use crate::run::CodePage;
 use crate::svc::files::FileKey;
 use crate::win::Reply;
+use crate::win::abi::{self, Guest as _};
 use crate::win::ctx::Ctx;
+use crate::win::kernel32::codepage::{ansi, western_fit};
 use crate::win::kernel32::file::{self, Started, Unstarted, Writers};
 use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::heap;
@@ -15,6 +18,7 @@ use crate::win::ole32::flow::{self, Spot};
 use crate::win::state;
 
 use super::Windowscodecs;
+use super::objects::Halt;
 
 /// プロセスのヒープから、0 で埋めた `size` バイトのブロックを取る (画素の置き場)。
 ///
@@ -250,4 +254,34 @@ pub(super) fn file_bytes(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey, ou
 pub(super) fn close_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey) {
     let (_, core, env) = ctx.parts();
     core.files.finish_reading(file, 0, env.host);
+}
+
+/// 番地 `name` の、0 で終わる UTF-16 の文字列 (終わりの 0 を含めない)。
+///
+/// # 契約
+/// - 拒む: 読めなければ access violation の答え、kome の失敗は `End`
+/// - 後: 名前の単位 @test(sake::guests wicnames::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va) -> Result<Vec<u16>, Halt>)]
+pub(super) fn units(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va) -> Result<Vec<u16>, Halt> {
+    let (process, at) = (ctx.process(), ctx.at());
+    let text = abi::read_wide(process, ctx.env(), name, usize::MAX).or_raise(at)?.map_err(Halt::Answer)?;
+    Ok(text.ok_or(state("終わりの無い名前"))?.units().to_vec())
+}
+
+/// 名前を、既定の ANSI のコードページへ似た文字に置き換えて変換する関数。
+///
+/// # 契約
+/// - 後: 1252 は [`western_fit`] を一文字ずつ、932 は [`ansi`] @test(sake::guests wicwide::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: コードページはどれでも
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>) -> fn(&[u16]) -> Option<Vec<u8>>)]
+pub(super) fn narrowing(ctx: &Ctx<'_, '_, Windowscodecs>) -> fn(&[u16]) -> Option<Vec<u8>> {
+    match ctx.view().core.code_page {
+        CodePage::Western => |units| units.iter().map(|unit| western_fit(*unit)).collect(),
+        CodePage::Japanese => |units| ansi(units, CodePage::Japanese),
+    }
 }

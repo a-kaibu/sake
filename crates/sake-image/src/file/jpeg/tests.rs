@@ -99,3 +99,25 @@ fn skipped_rows_match_windows() {
     }
     assert_eq!((checked, stale), (2791, 96));
 }
+
+#[test]
+fn shrunk_jpegs_match_windows() {
+    let files = files(include_str!("../../../../../guest/wicshrink.h"));
+    let golden = include_str!("../../../../../guest/wicshrink.golden");
+    let sections = blocks(golden, &files.iter().map(|(name, _)| *name).collect::<Vec<_>>());
+    assert_eq!(files.len(), sections.len());
+    let mut count = 0;
+    for ((name, data), lines) in files.iter().zip(sections) {
+        for shrink in [Shrink::Half, Shrink::Quarter, Shrink::Eighth] {
+            let picture = crate::file::shrunk(data, shrink).unwrap();
+            // 縮めた大きさちょうどの、色を混ぜない大きさの変換は、縮めて読んだ画素をそのまま答える。
+            let wanted = format!("  scale=0x{:08x},0x{:08x} 0x00000000 0x00000000 ", picture.size.width, picture.size.height);
+            for line in lines.iter().take_while(|line| !line.starts_with(" through")).filter_map(|line| line.trim_end().strip_prefix(&wanted)) {
+                let last = line.rsplit(' ').next().map(number);
+                assert_eq!(last, Some(hashed(&picture, &(0..picture.size.height).collect::<Vec<_>>())), "{name} {shrink:?} {line}");
+                count += 1;
+            }
+        }
+    }
+    assert_eq!(count, 20);
+}

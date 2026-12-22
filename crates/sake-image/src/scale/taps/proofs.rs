@@ -1,6 +1,6 @@
 //! 読む画素と整数の重さの Kani の証明。
 
-use super::{Side, curve_taps, fraction, line_taps};
+use super::{Side, areas, curve_taps, fraction, line_taps};
 
 /// 線形と三次は、どの位置でも絵の中の画素だけを読み、重さの和が 1 になる。
 #[kani::proof]
@@ -17,4 +17,16 @@ fn taps_stay_inside_the_picture() {
     for tap in line.into_iter().chain(curve) {
         assert!(tap.at < from);
     }
+}
+
+/// 一辺が 63 までの全ての辺で: 出力の画素に写る範囲の初めと終わりは、出力の画素の左右の端を含む画素で、絵の中にある。
+#[kani::proof]
+#[kani::unwind(2)]
+fn areas_cover_the_output_pixel() {
+    let (from, to, at): (u32, u32, u32) = kani::any();
+    kani::assume(from > 0 && from < 64 && at < to && to < 64);
+    let (first, last) = areas(Side { from, to, start: 0, count: to }, at);
+    assert!(first <= last && last < from);
+    assert!(first * to <= at * from && at * from < (first + 1) * to);
+    assert!(last * to < (at + 1) * from && (at + 1) * from <= (last + 1) * to);
 }

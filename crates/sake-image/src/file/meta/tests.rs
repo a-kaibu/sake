@@ -190,6 +190,7 @@ fn missed(miss: Miss, nested: bool) -> u32 {
     match miss {
         Miss::Slash => if nested { 0x8898_2f92 } else { 0x8898_2f41 },
         Miss::Kind => 0x8898_2f04,
+        Miss::Star => 0x8898_2f92,
         Miss::Word => 0x8898_2f90,
         Miss::Index => 0x8898_2f93,
         Miss::Far => 0x8007_0216,
@@ -201,6 +202,11 @@ fn missed(miss: Miss, nested: bool) -> u32 {
         Miss::Broken(fault) => code(fault),
         Miss::Unmeasured => panic!("測っていない名前"),
     }
+}
+
+/// ANSI のコードページの代わりの、同じ値の一バイトへの変換。
+fn latin(units: &[u16]) -> Option<Vec<u8>> {
+    units.iter().map(|&unit| u8::try_from(unit).ok()).collect()
 }
 
 /// 一行の記録の、名前と答えと残り。
@@ -233,7 +239,7 @@ fn asked(golden: &str) -> usize {
             if !nested {
                 place = Place::Whole;
             }
-            let ours = meta.find(place, &unshown(name), &BTreeSet::new());
+            let ours = meta.find(place, &unshown(name), &BTreeSet::new(), latin);
             assert_eq!(ours.result.as_ref().map_or_else(|miss| missed(*miss, nested), |_| 0), answer, "{name} {ours:?}");
             assert!(!ours.cleared || rest.contains("error=0x00000000") || rest.contains("error=0x000000cb"), "{name} {rest}");
             match ours.result {
@@ -268,13 +274,43 @@ fn asked(golden: &str) -> usize {
 #[test]
 fn names_are_read_as_windows() {
     assert_eq!(asked(include_str!("../../../../../guest/wicnames.golden")), 2214);
-    assert_eq!(asked(include_str!("../../../../../guest/wicnumbers.golden")), 0);
+    assert_eq!(asked(include_str!("../../../../../guest/wicnumbers.golden")), 645);
+}
+
+#[test]
+fn stars_ask_every_block() {
+    let files = files(include_str!("../../../../../guest/wicstepfiles.h"));
+    let golden = include_str!("../../../../../guest/wicwide.golden");
+    let mut metas = Vec::new();
+    let mut count = 0;
+    for line in golden.lines().map(|line| line.trim_end_matches('\r')).skip_while(|line| *line != "png") {
+        if let Some((name, answer, _)) = answered(line) {
+            let meta: &Option<Meta> = &metas[0];
+            let ours = meta.as_ref().unwrap().find(Place::Whole, &unshown(name.trim_start()), &BTreeSet::new(), latin);
+            assert_eq!(ours.result.as_ref().map_or_else(|miss| missed(*miss, false), |_| 0), answer, "{name} {ours:?}");
+            count += 1;
+        } else {
+            let (name, picture) = line.strip_suffix(" whole").map_or((line, Some(0)), |name| (name, None));
+            let (_, data) = files.iter().find(|(file, _)| *file == name).unwrap();
+            metas = vec![Meta::read(data, File::read(data).unwrap().container, picture)];
+        }
+    }
+    assert_eq!(count, 4 * 18 * 8);
+    // 初めの三つの tEXt のうち、名前を持つものを答える。塊ごとに訳が違えば測っていない。
+    let text = |key: &[u8], broken| Entry::Block(std::rc::Rc::new(Block { kind: Kind::Text, items: vec![super::Item { name: Name::Text(key.to_vec()), value: Value::Text(key.to_vec()) }], broken }));
+    let meta = |broken| Meta { container: Container::Png, entries: vec![text(b"a", false), text(b"b", broken)], end: None };
+    let find = |meta: Meta, name: &str| meta.find(Place::Whole, &name.encode_utf16().collect::<Vec<_>>(), &BTreeSet::new(), latin);
+    let found = find(meta(false), "/[*]tEXt/b");
+    assert_eq!((found.result, found.reached, found.opened), (Ok(Found::Value(Value::Text(b"b".to_vec()))), Some(2), vec![Place::Entry(0), Place::Entry(1)]));
+    assert_eq!(find(meta(false), "/[*]tEXt/c").result, Err(Miss::Absent));
+    assert_eq!(find(meta(true), "/[*]tEXt/c").result, Err(Miss::Unmeasured));
+    assert_eq!(find(meta(false), "/[*][*]tEXt").result, Err(Miss::Unmeasured));
 }
 
 #[test]
 fn policies_are_unmeasured() {
     let empty = |container| Meta { container, entries: Vec::new(), end: None };
-    let miss = |container, place, name: &str| empty(container).find(place, &name.encode_utf16().collect::<Vec<_>>(), &BTreeSet::new()).result;
+    let miss = |container, place, name: &str| empty(container).find(place, &name.encode_utf16().collect::<Vec<_>>(), &BTreeSet::new(), latin).result;
     assert_eq!(miss(Container::Png, Place::Whole, "System.Title"), Err(Miss::Unmeasured));
     assert_eq!(miss(Container::Jpeg, Place::Whole, "system."), Err(Miss::Unmeasured));
     assert_eq!(miss(Container::Gif, Place::Whole, "System.Title"), Err(Miss::Slash));

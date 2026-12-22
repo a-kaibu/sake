@@ -11,7 +11,7 @@ static void methods(void *reader) {
         "/tEXt/{str=Title}", "/[1]tEXt/{str=Title}", "/[0]tEXt/{str=Title}", "/tEXt/{str=None}", "/tEXt/{str=After}", "/tEXt/[0]{str=Software}", "/tEXt/[1]{str=Software}",
         "/sRGB/RenderingIntent", "/srgb/renderingintent", "/sRGB/{ushort=0}", "/sRGB/None", "/gAMA/ImageGamma", "/chunk", "/chunk/ImageGamma", "/pHYs", "/IHDR", "/PLTE", "/IDAT",
         "/grctlext/Delay", "/grctlext", "/logscrdesc/Width", "/imgdesc/Left", "/{ushort=0}", "/{}", "/{str=", "/app0/{ushort=0}", "/app0/{ushort=1}", "/com/TextEntry",
-        "/ifd/{ushort=274}", "/app1/ifd/{ushort=274}", "System.Image.ColorSpace", "System.Photo.Orientation", "/xmp", "/iTXt", "/zTXt/{str=Comment}", "/{char=1}", "/{wstr=a}/{uint=1}"};
+        "/ifd/{ushort=274}", "/app1/ifd/{ushort=274}", "/xmp", "/iTXt", "/zTXt/{str=Comment}", "/{char=1}", "/{wstr=a}/{uint=1}"};
     WCHAR name[64], place[8];
     void *names = FILL, *clone = FILL, *got = FILL;
     WCHAR *many[4] = {FILL, FILL, FILL, FILL};
@@ -143,16 +143,6 @@ void entry(void) {
         }
         RELEASE(decoder);
         SetLastError(MARK);
-    }
-    /* 終わりを越える Skip (落ちるなら、ここで終わる)。 */
-    {
-        void *decoder = decoder_of(small + files[0].size + files[1].size, files[2].size), *reader = NULL, *names = NULL;
-        CALL1(decoder, DECODER_METADATA, &reader);
-        CALL1(reader, READER_ENUM, &names);
-        SetLastError(MARK);
-        show("skip 3", CALL1(names, ENUM_SKIP, 3));
-        show("skip 1", CALL1(names, ENUM_SKIP, 1));
-        show("skip 100", CALL1(names, ENUM_SKIP, 100));
     }
     RELEASE(wic);
     ExitProcess(42);

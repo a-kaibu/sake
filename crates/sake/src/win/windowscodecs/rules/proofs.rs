@@ -40,6 +40,21 @@ fn wic_refusals_are_failures() {
         Refusal::NegativeSeek,
         Refusal::SeekError,
         Refusal::MediumFull,
+        Refusal::UnknownImage,
+        Refusal::BadHeader,
+        Refusal::StreamRead,
+        Refusal::BadImage,
+        Refusal::FrameMissing,
+        Refusal::UnsupportedOperation,
+        Refusal::NoThumbnail,
+        Refusal::PropertyNotFound,
+        Refusal::PropertyNotSupported,
+        Refusal::InvalidQuery,
+        Refusal::UnexpectedMetadata,
+        Refusal::RootOnly,
+        Refusal::InvalidQueryCharacter,
+        Refusal::TypeMismatch,
+        Refusal::TypeOverflow,
     ];
     let (a, b): (usize, usize) = (kani::any(), kani::any());
     kani::assume(a < all.len() && b < all.len());

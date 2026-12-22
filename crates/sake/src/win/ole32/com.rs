@@ -55,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 60] = [
+pub static INTERFACES: [&Interface; 62] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -116,6 +116,8 @@ pub static INTERFACES: [&Interface; 60] = [
     &crate::win::windowscodecs::stream::IWICSTREAM,
     &crate::win::windowscodecs::decoder::IWICBITMAPDECODER,
     &crate::win::windowscodecs::frame::IWICBITMAPFRAMEDECODE,
+    &crate::win::windowscodecs::reader::IWICMETADATAQUERYREADER,
+    &crate::win::windowscodecs::names::IENUMSTRING,
 ];
 
 /// インターフェイスの番号。
@@ -293,6 +295,8 @@ impl Windows {
 
 /// S_OK。
 pub(in crate::win) const S_OK: u32 = 0;
+/// S_FALSE。
+pub(in crate::win) const S_FALSE: u32 = 1;
 
 /// 参照の数を数える COM のオブジェクトの表 (区画の番地から、参照の数と値へ)。区画を作る・空けるのは caller。
 #[derive(Debug)]

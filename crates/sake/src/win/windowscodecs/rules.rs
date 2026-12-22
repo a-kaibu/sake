@@ -56,6 +56,22 @@ pub(super) enum Refusal {
     SeekError,
     /// STG_E_MEDIUMFULL。
     MediumFull,
+    /// WINCODEC_ERR_PROPERTYNOTFOUND。
+    PropertyNotFound,
+    /// WINCODEC_ERR_PROPERTYNOTSUPPORTED。
+    PropertyNotSupported,
+    /// WINCODEC_ERR_INVALIDQUERYREQUEST。
+    InvalidQuery,
+    /// WINCODEC_ERR_UNEXPECTEDMETADATATYPE。
+    UnexpectedMetadata,
+    /// WINCODEC_ERR_REQUESTONLYVALIDATMETADATAROOT。
+    RootOnly,
+    /// WINCODEC_ERR_INVALIDQUERYCHARACTER。
+    InvalidQueryCharacter,
+    /// DISP_E_TYPEMISMATCH。
+    TypeMismatch,
+    /// DISP_E_OVERFLOW。
+    TypeOverflow,
 }
 
 /// Windows のエラー `error` の HRESULT (HRESULT_FROM_WIN32 の、0 でない 16 ビットのエラー)。
@@ -104,6 +120,14 @@ impl Refusal {
             Refusal::NegativeSeek => of_windows(131),
             Refusal::SeekError => 0x8003_0019,
             Refusal::MediumFull => 0x8003_0070,
+            Refusal::PropertyNotFound => 0x8898_2F40,
+            Refusal::PropertyNotSupported => 0x8898_2F41,
+            Refusal::InvalidQuery => 0x8898_2F90,
+            Refusal::UnexpectedMetadata => 0x8898_2F91,
+            Refusal::RootOnly => 0x8898_2F92,
+            Refusal::InvalidQueryCharacter => 0x8898_2F93,
+            Refusal::TypeMismatch => 0x8002_0005,
+            Refusal::TypeOverflow => 0x8002_000A,
         }
     }
 }

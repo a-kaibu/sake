@@ -63,7 +63,7 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
             Ok(Facts { size: scaling.scaler.size(), format: scaling.scaler.format(), ..facts(ctx, api, scaling.source)? })
         }
         Object::Decoder(_) => Ok(frame::facts_of(frame::shot(ctx, api, this)?)),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
 
@@ -132,7 +132,7 @@ pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
         Object::Turner(turner) => turner.ready()?.source,
         Object::Decoder(_) => return frame::shot(ctx, api, this)?.palette.clone().ok_or(Refusal::PaletteUnavailable.into()),
         Object::Scaler(_) => return Err(Refusal::PaletteUnavailable.into()),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) => return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) => return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     };
     palette(ctx, api, next)
 }
@@ -243,7 +243,7 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
             Ok(Rows { bytes: part.pixels(&mut scaling.held, read), whole: false })
         }
         Object::Decoder(_) => frame::rows(ctx, api, this, rect, Shrink::Whole),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
 
@@ -309,7 +309,7 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
             Ok(rules::clipped(words, scaling.scaler.size())?)
         }
         Object::Decoder(_) => Ok(rules::clipped(words, frame::shot(ctx, api, this)?.size)?),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
 
@@ -365,7 +365,7 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
             }
             Ok(Some(rect))
         }
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
 
