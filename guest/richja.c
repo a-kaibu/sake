@@ -63,6 +63,11 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         SendMessageA(rich, 0x0030u, (WPARAM)font, 0);
         SendMessageA(rich, EM_EXLIMITTEXT, 0, 0x400000);
         ShowWindow(rich, 0);
+        logging = 0;
+        line("input", take_last_input());
+        SetFocus(GetDlgItem(hwnd, 1));
+        line("front", (DWORD)SetForegroundWindow(hwnd));
+        logging = 1;
         SetTimer(hwnd, 1, 200, NULL);
         put("init.end\r\n");
         return 1;
