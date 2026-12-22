@@ -229,7 +229,7 @@ pub(super) fn announce(ctx: &mut Ctx<'_, '_, User>, notice: Notice, after: Annou
     match notice.viewer {
         Some(viewer) => {
             let owner = window_number(notice.owner);
-            send_here(ctx, "CloseClipboard", viewer, WM_DRAWCLIPBOARD, owner, 0, Then::Clipboard(ClipStep::Drawn { notice, after }))
+            send_here(ctx, "CloseClipboard", viewer, WM_DRAWCLIPBOARD, owner, 0, Then::Clipboard(Box::new(ClipStep::Drawn { notice, after })))
         }
         None => post_updates(ctx, &notice, after),
     }
@@ -274,7 +274,7 @@ fn empty_clipboard(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
         return ctx.fail(NOT_OPEN, FALSE);
     }
     match ctx.dll().clipboard.owner() {
-        Some(owner) => send_here(ctx, "EmptyClipboard", owner, WM_DESTROYCLIPBOARD, 0, 0, Then::Clipboard(ClipStep::Emptied)),
+        Some(owner) => send_here(ctx, "EmptyClipboard", owner, WM_DESTROYCLIPBOARD, 0, 0, Then::Clipboard(Box::new(ClipStep::Emptied))),
         None => emptied(ctx),
     }
 }
@@ -458,7 +458,7 @@ fn get(ctx: &mut Ctx<'_, '_, User>, wanted: Format) -> Result<Reply, End> {
 fn render(ctx: &mut Ctx<'_, '_, User>, source: Format, wanted: Format) -> Result<Reply, End> {
     let owner = ctx.dll().clipboard.owner().ok_or(state("遅い描画の形式の持ち主がいない"))?;
     ctx.dll_mut().clipboard.render(Some(source));
-    send_here(ctx, "GetClipboardData", owner, WM_RENDERFORMAT, source.0, 0, Then::Clipboard(ClipStep::Rendered { source, wanted }))
+    send_here(ctx, "GetClipboardData", owner, WM_RENDERFORMAT, source.0, 0, Then::Clipboard(Box::new(ClipStep::Rendered { source, wanted })))
 }
 
 /// CF_LOCALE の地域。
