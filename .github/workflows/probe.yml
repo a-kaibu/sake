@@ -16,9 +16,9 @@ jobs:
         run: scripts/ci/audio-device.ps1
       - run: |
           export PATH="/c/Program Files/LLVM/bin:$PATH"
-          bash scripts/ci/probe.sh . out $(cat scripts/ci/probe.txt)
+          bash scripts/ci/probe.sh . out $(tr -d '\r' < scripts/ci/probe.txt)
           cd out
-          for g in $(cat ../scripts/ci/probe.txt); do
+          for g in $(tr -d '\r' < ../scripts/ci/probe.txt); do
             code=0; timeout 60 ./$g.exe | head -c 3000000 > $g.txt || code=$?
             echo "@@BEGIN $g exit=$code"; gzip -9 -c $g.txt | base64 -w 1000; echo "@@END $g $(sha256sum < $g.txt)"
           done
