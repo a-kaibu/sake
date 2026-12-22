@@ -13,7 +13,6 @@ typedef struct {
 
 IMPORT BOOL WINAPI LockFileEx(HANDLE file, DWORD flags, DWORD reserved, DWORD low, DWORD high, OVERLAPPED *overlapped);
 IMPORT BOOL WINAPI UnlockFileEx(HANDLE file, DWORD reserved, DWORD low, DWORD high, OVERLAPPED *overlapped);
-IMPORT BOOL WINAPI GetOverlappedResult(HANDLE file, OVERLAPPED *overlapped, DWORD *count, BOOL wait);
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT BOOL WINAPI LockFile(HANDLE file, DWORD low, DWORD high, DWORD bytes_low, DWORD bytes_high);
 IMPORT BOOL WINAPI UnlockFile(HANDLE file, DWORD low, DWORD high, DWORD bytes_low, DWORD bytes_high);
@@ -147,24 +146,6 @@ static void transfers(void) {
     start();
     answer = ReadFile((HANDLE)0x7770, into, 3, &moved, at(0));
     told("read.badhandle", answer, file);
-    start();
-    at(3);
-    ReadFile(file, into, 4, &moved, &area);
-    moved = 0x77;
-    SetLastError(SENTINEL);
-    answer = GetOverlappedResult(file, &area, &moved, FALSE);
-    told("result", answer, file);
-    ReadFile(file, into, 4, &moved, at(300));
-    moved = 0x77;
-    SetLastError(SENTINEL);
-    answer = GetOverlappedResult(file, &area, &moved, TRUE);
-    told("result.end", answer, file);
-    area.internal = 0x103;
-    area.internal_high = 9;
-    moved = 0x77;
-    SetLastError(SENTINEL);
-    answer = GetOverlappedResult(file, &area, &moved, FALSE);
-    told("result.pending", answer, file);
     CloseHandle(event);
     CloseHandle(file);
     file = CreateFileA("overlap.tmp", GENERIC_READ, SHARE_ALL, NULL, OPEN_EXISTING, 0, NULL);

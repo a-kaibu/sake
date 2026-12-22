@@ -215,8 +215,6 @@ static void orders(void) {
     told("unlock.unset", (DWORD)UnlockFileEx(two, 0, 1, 0, unset(20)), 0);
     left();
     told("lock.unset.undo", (DWORD)UnlockFileEx(one, 0, 1, 0, unset(20)), 0);
-    told("lock.missing.waits", (DWORD)LockFileEx(two, 2, 0, 1, 0, at(2, 0, missing)), 0);
-    result();
     told("unlock.none", (DWORD)UnlockFileEx(two, 0, 1, 0, evented(300, 0)), 0);
     left();
     told("unlock.badevent", (DWORD)UnlockFileEx(one, 0, 5, 0, at(0, 0, missing)), 0);

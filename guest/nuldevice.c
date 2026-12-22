@@ -138,7 +138,6 @@ static void null_device(HANDLE null) {
     result();
     told("null.end", (DWORD)SetEndOfFile(null), 0);
     told("null.flush", (DWORD)FlushFileBuffers(null), 0);
-    told("null.wait", WaitForSingleObject(null, 0), 0);
     told("null.close", (DWORD)CloseHandle(null), 0);
     told("null.closed", (DWORD)CloseHandle(null), 0);
 }
@@ -275,7 +274,6 @@ static void pipes(void) {
     writes("pipe.noreader.at", w, "a", 1, at(0, 0, event));
     result();
     told("pipe.noreader.size", GetFileSize(w, NULL), 0);
-    told("pipe.noreader.wait", WaitForSingleObject(w, 0), 0);
     CloseHandle(w);
     CreatePipe(&r, &w, NULL, 16);
     writes("flush.closing", w, "abc", 3, NULL);

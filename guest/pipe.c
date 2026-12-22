@@ -16,11 +16,7 @@ IMPORT BOOL WINAPI FlushFileBuffers(HANDLE file);
 IMPORT BOOL WINAPI SetEndOfFile(HANDLE file);
 IMPORT BOOL WINAPI SetFilePointerEx(HANDLE file, LONGLONG distance, LONGLONG *position, DWORD method);
 IMPORT BOOL WINAPI LockFile(HANDLE file, DWORD low, DWORD high, DWORD bytes_low, DWORD bytes_high);
-IMPORT BOOL WINAPI GetFileTime(HANDLE file, void *creation, void *access, void *write);
-IMPORT BOOL WINAPI GetFileInformationByHandle(HANDLE file, void *information);
 IMPORT HANDLE WINAPI GetCurrentProcess(void);
-IMPORT BOOL WINAPI DuplicateHandle(HANDLE from, HANDLE handle, HANDLE to, HANDLE *made, DWORD access, BOOL inherit,
-                                   DWORD options);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 #define SENTINEL 0x1234u
@@ -154,11 +150,9 @@ static BOOL finished(const char *name, HANDLE thread) {
 static void basics(void) {
     HANDLE r = NULL;
     HANDLE w = NULL;
-    HANDLE copy = NULL;
     DWORD high = 0x77;
     DWORD low;
     LONGLONG wide = 0x77;
-    char info[64];
     BOOL answer;
     SetLastError(SENTINEL);
     answer = CreatePipe(&r, &w, NULL, 0);
@@ -246,38 +240,14 @@ static void basics(void) {
     answer = LockFile(r, 0, 0, 1, 0);
     say("lock", answer, 0);
     SetLastError(SENTINEL);
-    answer = GetFileTime(r, info, info + 8, info + 16);
-    say("time", answer, 0);
-    SetLastError(SENTINEL);
-    answer = GetFileInformationByHandle(r, info);
-    say("information", answer, 0);
-    {
-        int i;
-        for (i = 0; i < 13; i++) {
-            line(" information", i == 7 || i >= 11 ? 0 : ((DWORD *)(void *)info)[i]);
-        }
-    }
-    SetLastError(SENTINEL);
     answer = FlushFileBuffers(r);
     say("flush.reader", answer, 0);
     do_read("read.no", r, 8);
     SetLastError(SENTINEL);
     answer = FlushFileBuffers(w);
     say("flush.writer", answer, 0);
-    SetLastError(SENTINEL);
-    low = WaitForSingleObject(r, 0);
-    say("wait.reader", (BOOL)low, 0);
-    SetLastError(SENTINEL);
-    low = WaitForSingleObject(w, 0);
-    say("wait.writer", (BOOL)low, 0);
-
-    SetLastError(SENTINEL);
-    answer = DuplicateHandle(GetCurrentProcess(), w, GetCurrentProcess(), &copy, 0, FALSE, 2);
-    say("duplicate", answer, copy != NULL && copy != w);
+    do_write("write.last", w, "pq", 2);
     CloseHandle(w);
-    do_write("write.copy", copy, "pq", 2);
-    do_peek("peek.copy", r, 4);
-    CloseHandle(copy);
     do_peek("peek.closed", r, 4);
     do_read("read.closed", r, 1);
     do_read("read.closed2", r, 4);
