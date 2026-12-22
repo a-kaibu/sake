@@ -18,6 +18,8 @@ IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI SetCursorPos(int x, int y);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT HWND WINAPI GetForegroundWindow(void);
+IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
+IMPORT void WINAPI keybd_event(BYTE key, BYTE scan, DWORD flags, DWORD_PTR extra);
 
 #define WS_POPUP 0x80000000u
 #define WS_APPLICATION 0x84CA0000u
@@ -82,7 +84,7 @@ static BOOL CALLBACK visit(HWND hwnd, LPARAM data) {
 
 static void order(const char *name) {
     put(name);
-    put(":");
+    put(windows[0] != NULL && GetForegroundWindow() == windows[0] ? " F:" : " b:");
     EnumThreadWindows(GetCurrentThreadId(), visit, 0);
     put("\r\n");
 }
@@ -147,18 +149,47 @@ void entry(void) {
     ShowWindow(windows[0], 1);
     drain();
     order("form.shown");
-    rounds("group", SWP_REFRAME);
-    rounds("alone", SWP_REFRAME_ALONE);
-    reframe("form", 0, SWP_REFRAME);
-    reframe("low.after.form", 1, SWP_REFRAME);
-    reframe("form.alone", 0, SWP_REFRAME_ALONE);
+    reframe("form.1", 0, SWP_REFRAME);
+    reframe("low.1", 1, SWP_REFRAME);
+    reframe("middle.1", 2, SWP_REFRAME);
+    reframe("form.2", 0, SWP_REFRAME);
+    reframe("owned.2", 4, SWP_REFRAME);
+    reframe("form.alone.2", 0, SWP_REFRAME_ALONE);
+    reframe("still.2", 5, SWP_REFRAME);
+    reframe("low.2", 1, SWP_REFRAME);
+    reframe("form.alone.3", 0, SWP_REFRAME_ALONE);
+    reframe("still.alone.3", 5, SWP_REFRAME_ALONE);
+    reframe("form.3", 0, SWP_REFRAME);
     make(7, "late", 0, WS_POPUP, 10, NULL);
     order("late.made");
-    reframe("late", 7, SWP_REFRAME);
+    reframe("form.4", 0, SWP_REFRAME);
+    reframe("late.4", 7, SWP_REFRAME);
+    make(8, "last", 0, WS_POPUP, 10, NULL);
+    order("last.made");
+    keybd_event(0x87, 0, 0, 0);
+    keybd_event(0x87, 0, 2, 0);
+    SetForegroundWindow(windows[0]);
+    drain();
+    Sleep(300);
+    drain();
+    order("front");
+    reframe("middle.5", 2, SWP_REFRAME);
+    reframe("form.5", 0, SWP_REFRAME);
+    reframe("low.5", 1, SWP_REFRAME);
+    reframe("owner.5", 3, SWP_REFRAME);
+    reframe("form.alone.5", 0, SWP_REFRAME_ALONE);
+    reframe("still.5", 5, SWP_REFRAME);
+    reframe("low.6", 1, SWP_REFRAME);
+    reframe("low.alone.6", 1, SWP_REFRAME_ALONE);
+    reframe("form.6", 0, SWP_REFRAME);
+    make(9, "newest", 0, WS_POPUP, 10, NULL);
+    order("newest.made");
+    reframe("late.6", 7, SWP_REFRAME);
     ShowWindow(windows[0], 0);
     drain();
     order("form.hidden");
-    reframe("low.after.hide", 1, SWP_REFRAME);
+    reframe("low.7", 1, SWP_REFRAME);
+    reframe("form.7", 0, SWP_REFRAME);
     put("raiseback: end\r\n");
     ExitProcess(42);
 }
