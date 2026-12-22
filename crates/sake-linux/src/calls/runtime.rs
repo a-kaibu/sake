@@ -1,11 +1,11 @@
 //! C のランタイム (glibc) が始めに使うシステムコール: 乱数、資源の上限、名前、やり直せる区間、パイプの間の sendfile。
 
-use sake::guest::host_len;
+use sake::guest::len64;
 use sake::host::{Clock, Console, Control};
 use sake_guestmem::region::Region;
 
-use crate::calls::{Outcome, Service, TRANSFER_LIMIT, direction, output};
-use crate::end::{Case, End, Signal, state};
+use crate::calls::{Outcome, Service, TRANSFER_LIMIT, direction, output, transfer};
+use crate::end::{Case, End, Signal};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::{Direction, Failure};
@@ -24,9 +24,9 @@ const PROCESS_LIMIT: u32 = 4 * 1024 * 1024;
 /// 届けを取り消す旗 (RSEQ_FLAG_UNREGISTER)。
 const UNREGISTER: u32 = 1;
 /// 届ける並びの中の、CPU の番号 (cpu_id_start・cpu_id)、区間の番地 (rseq_cs)、まとまりの番号 (node_id・mm_cid) の場所。
-const CPU_AT: u32 = 0;
-const SECTION_AT: u32 = 8;
-const NODE_AT: u32 = 20;
+const CPU_AT: u64 = 0;
+const SECTION_AT: u64 = 8;
+const NODE_AT: u64 = 20;
 
 /// 資源 `resource` の、今の上限と上げられる上限。
 ///
@@ -58,19 +58,6 @@ const fn limit(resource: u32) -> Option<(u64, u64)> {
     }
 }
 
-/// 32 ビットの欄に収めた上限の並び。
-///
-/// # 契約
-/// - 後: 今の上限と上げられる上限。`most` より大きければ `most` @test(runtime_calls_match_linux)
-///
-/// 篩型で絞らない: 上限はどの値でも (小さい方を取るだけ)
-#[flux_rs::spec(fn((u64, u64), u32) -> [u8; 8])]
-fn narrowed((now, highest): (u64, u64), most: u32) -> [u8; 8] {
-    let [a, b, c, d, ..] = now.min(u64::from(most)).to_le_bytes();
-    let [e, f, g, h, ..] = highest.min(u64::from(most)).to_le_bytes();
-    [a, b, c, d, e, f, g, h]
-}
-
 impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// getrandom(2)。
     ///
@@ -81,23 +68,22 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// - 失敗: 変えうる self.input, self.memory — 乱数を受け取った後で止まる
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u32, Failure>)]
-    pub(super) fn random(&mut self, at: u32, len: u32, flags: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u64, u64, u32) -> Result<u64, Failure>)]
+    pub(super) fn random(&mut self, at: u64, len: u64, flags: u32) -> Result<u64, Failure> {
         if flags & !RANDOM_FLAGS != 0 || flags & (RANDOM | INSECURE) == RANDOM | INSECURE {
             return Err(Errno::Invalid.into());
         }
-        let wanted = host_len(len.min(TRANSFER_LIMIT));
+        let len = len.min(u64::from(TRANSFER_LIMIT));
+        if !self.abi.reaches(at, len) {
+            return Err(Errno::BadAddress.into());
+        }
+        let wanted = transfer(len);
         let mut done = 0usize;
         while done < wanted {
             let mut piece = [0; RANDOM_PIECE];
             let piece = piece.get_mut(..wanted.saturating_sub(done).min(RANDOM_PIECE)).unwrap_or(&mut []);
             self.input.random(piece).map_err(|error| Failure::End(End::Host(error)))?;
-            let step = u32::try_from(done).map_err(|_| state("上限を超えた乱数"))?;
-            // 32 ビットの番地の終わりを越えた所には書けない。
-            let copied = match at.checked_add(step) {
-                Some(at) => self.memory.copy_out(at, piece)?,
-                None => 0,
-            };
+            let copied = self.memory.copy_out(at.saturating_add(len64(done)), piece)?;
             done = done.saturating_add(copied);
             if copied < piece.len() {
                 break;
@@ -106,22 +92,23 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
         if done == 0 && wanted > 0 {
             return Err(Errno::BadAddress.into());
         }
-        u32::try_from(done).map_err(|_| state("上限を超えた乱数").into())
+        Ok(len64(done))
     }
 
-    /// getrlimit(2)。`most` は 32 ビットの欄で表す最大。
+    /// getrlimit(2)。`most` は `long` の欄で表す最大。
     ///
     /// # 契約
     /// - 拒む: 無い資源なら EINVAL、書けない番地なら EFAULT
-    /// - 後: `at` に、今の上限と上げられる上限 @test(runtime_calls_match_linux)
+    /// - 後: `at` に、今の上限と上げられる上限。`most` より大きければ `most` @test(runtime_calls_match_linux)
     /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u32, Failure>)]
-    pub(super) fn limit(&mut self, resource: u32, at: u32, most: u32) -> Result<u32, Failure> {
-        let limit = limit(resource).ok_or(Errno::Invalid)?;
-        if self.memory.copy_out(at, &narrowed(limit, most))? < 8 { Err(Errno::BadAddress.into()) } else { Ok(0) }
+    #[flux_rs::spec(fn(&mut Self, u32, u64, u64) -> Result<u64, Failure>)]
+    pub(super) fn limit(&mut self, resource: u32, at: u64, most: u64) -> Result<u64, Failure> {
+        let (now, highest) = limit(resource).ok_or(Errno::Invalid)?;
+        let bytes = self.abi.encode(&[now.min(most), highest.min(most)]);
+        if self.memory.copy_out(at, &bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }
 
     /// prlimit64(2)。
@@ -133,9 +120,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// - 失敗: 変えうる self.memory — スタックを伸ばすか前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, u32, u32) -> Result<u32, Failure>)]
-    pub(super) fn limits(&mut self, process: u32, resource: u32, new: u32, old: u32) -> Result<u32, Failure> {
-        let new = self.given::<16>(new)?;
+    #[flux_rs::spec(fn(&mut Self, u32, u32, u64, u64) -> Result<u64, Failure>)]
+    pub(super) fn limits(&mut self, process: u32, resource: u32, new: u64, old: u64) -> Result<u64, Failure> {
+        let new = self.given(new, 16)?;
         if process > PROCESS_LIMIT {
             return Err(Errno::NoProcess.into());
         }
@@ -158,8 +145,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// - 失敗: 変えうる self.memory — スタックを伸ばすか前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<u32, Failure>)]
-    pub(super) fn process_control(&mut self, command: u32, at: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, u64) -> Result<u64, Failure>)]
+    pub(super) fn process_control(&mut self, command: u32, at: u64) -> Result<u64, Failure> {
         match command {
             // PR_SET_NAME。
             15 => {
@@ -189,15 +176,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// - 失敗: 変えうる self.memory, self.thread — 届けた後で止まる
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, u32, u32) -> Result<Outcome, Failure>)]
-    pub(super) fn restartable(&mut self, at: u32, len: u32, flags: u32, signature: u32) -> Result<Outcome, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u64, u32, u32, u32) -> Result<Outcome, Failure>)]
+    pub(super) fn restartable(&mut self, at: u64, len: u32, flags: u32, signature: u32) -> Result<Outcome, Failure> {
         if flags == UNREGISTER {
             self.thread.registered(at, len, signature)?;
             if !self.number(at, u32::MAX)? {
                 return Err(Errno::BadAddress.into());
             }
             self.thread.unregister();
-            return Ok(Outcome::Continue);
+            return Ok(Outcome::Answer(0));
         }
         self.thread.register(at, len, flags, signature)?;
         let mut section = [0; 8];
@@ -207,7 +194,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
         if section != [0; 8] {
             return Err(Failure::Unsupported(Case::ActiveSection));
         }
-        Ok(if self.number(at, 0)? { Outcome::Continue } else { Outcome::Killed(Signal::Segmentation) })
+        Ok(if self.number(at, 0)? { Outcome::Answer(0) } else { Outcome::Killed(Signal::Segmentation) })
     }
 
     /// `at` の届けた並びに、CPU の番号 `cpu` とまとまりの番号 0 を書き、書けたかを返す。
@@ -219,8 +206,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で止まる
     ///
     /// 篩型で絞らない: 引数はどの値でも (届けた並びの番地)
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<bool, Failure>)]
-    fn number(&mut self, at: u32, cpu: u32) -> Result<bool, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u64, u32) -> Result<bool, Failure>)]
+    fn number(&mut self, at: u64, cpu: u32) -> Result<bool, Failure> {
         let cpus = u64::from(cpu).wrapping_shl(32).to_le_bytes();
         Ok(self.memory.copy_out(at.wrapping_add(CPU_AT), &cpus)? == 8 && self.memory.copy_out(at.wrapping_add(NODE_AT), &[0; 8])? == 8)
     }
@@ -234,13 +221,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, u32, bool) -> Result<u32, Failure>)]
-    pub(super) fn send_file(&mut self, to: u32, from: u32, offset: u32, wide: bool) -> Result<u32, Failure> {
-        if wide {
-            self.given::<8>(offset)?;
-        } else {
-            self.given::<4>(offset)?;
-        }
+    #[flux_rs::spec(fn(&mut Self, u32, u32, u64, bool) -> Result<u64, Failure>)]
+    pub(super) fn send_file(&mut self, to: u32, from: u32, offset: u64, wide: bool) -> Result<u64, Failure> {
+        self.given(offset, if wide { 8 } else { self.abi.word() })?;
         if !matches!(direction(from), Some(Direction::Read)) {
             return Err(Errno::BadDescriptor.into());
         }

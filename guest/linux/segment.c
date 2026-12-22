@@ -15,7 +15,7 @@ static void registers(void) {
     hex("fs-gs", fs << 16 | gs);
 }
 
-int start(u32 *stack) {
+int start(word *stack) {
     (void)stack;
     static struct op ops[64];
     u32 len = 0;

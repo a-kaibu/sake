@@ -22,6 +22,8 @@ pub struct Block {
     pub bytes: u32,
     /// module。
     pub wasm: Vec<u8>,
+    /// 領域にまとめたブロックの先頭 (入口を除く)。まとめていなければ空。
+    pub joined: Vec<u32>,
     /// 呼び出しの前後に写す状態の範囲 ([`crate::abi::Sync::of`]: 最適化の段の SSE・x87 の作用がある)。baseline のブロックは
     /// SSE と x87 の命令を参照実行器に任せるので整数の部分だけ。
     pub sync: crate::abi::Sync,
@@ -130,5 +132,5 @@ pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: Tar
     if insts.is_empty() {
         return None;
     }
-    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(head, &insts, at), sync: crate::abi::Sync::INTEGER })
+    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(head, &insts, at), joined: Vec::new(), sync: crate::abi::Sync::INTEGER })
 }

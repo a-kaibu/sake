@@ -129,8 +129,7 @@ fn clone_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out): (u32, Va)) -
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, u32, Va)) -> Result<Reply, End>)]
 fn create_font_family_from_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (name, collection, out): (Va, u32, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateFontFamilyFromName";
-    let refused = objects::refused_output(ctx, out).or(if name.get() == 0 { Some(Status::InvalidParameter) } else { None });
-    if let Some(status) = refused {
+    if let Some(status) = objects::refused_pointers(ctx, &[out, name]) {
         return Ok(status.reply());
     }
     let read = abi::read_wide(ctx.process(), ctx.env(), name, MOST_NAME).or_fault()?;

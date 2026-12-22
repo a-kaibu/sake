@@ -232,13 +232,19 @@ class Tests(Case):
     def test_the_arguments_name_each_selected_test(self):
         out = self.root / "chosen"
         affected.write_tests(self.change({MENU: SOURCE + "/// ```\n"}), {DRAWS, PICKS}, out)
-        read = {name: (out / name).read_text(encoding="utf-8").splitlines() for name in ("tests.txt", "packages", "filters", "documented")}
-        self.assertEqual(read, {"tests.txt": [DRAWS, PICKS], "packages": ["--lib", "--package=sake", "--package=sake-mpeg1", "--test=menu"], "documented": ["--package=sake"], "filters": [
-            "--filterset=binary_id(=sake) and (test(=win::menu::tests::draws))", "--filterset=binary_id(=sake::menu) and (test(=menu::picks))"]})
-        affected.write_tests(affected.Change("HEAD", self.root), {"sake-cli::bin/sake linux::input::tests::waits"}, out)
-        self.assertEqual((out / "packages").read_text(encoding="utf-8"), "--bin=sake\n--package=sake-cli\n--package=sake-mpeg1\n")
+        read = lambda: {path.name: path.read_text(encoding="utf-8").splitlines() for path in out.iterdir()}
+        shared = ["--features=sake-unit/linked", "--package=sake-mpeg1", "--package=sake-unit"]
+        # sake の単体試験は sake-unit が走らせ、sake の `--lib` は作らない。
+        self.assertEqual(read(), {"tests.txt": [DRAWS, PICKS], "documented": ["--package=sake", "--features=sake/unit"], "lib.packages": [], "lib.filters": [],
+                                  "test.packages": sorted([*shared, "--package=sake", "--test=menu", "--test=unit"]), "test.filters": [
+            "--filterset=binary_id(=sake-unit::unit) and (test(=win::menu::tests::draws))", "--filterset=binary_id(=sake::menu) and (test(=menu::picks))"]})
+        affected.write_tests(affected.Change("HEAD", self.root), {"sake-cli::bin/sake linux::input::tests::waits", "sake-cpu alu::tests::adds"}, out)
+        self.assertEqual(read()["test.packages"], sorted([*shared, "--bin=sake", "--package=sake-cli"]))
+        self.assertEqual(read()["lib.packages"], sorted([*shared, "--lib", "--package=sake-cpu"]))
+        self.assertEqual(read()["lib.filters"], ["--filterset=binary_id(=sake-cpu) and (test(=alu::tests::adds))"])
         affected.write_tests(affected.Change("HEAD", self.root), None, out)
-        self.assertEqual((out / "packages").read_text(encoding="utf-8") + (out / "filters").read_text(encoding="utf-8"), "--exclude=sake-lint\n--workspace\n")
+        self.assertEqual({name: lines for name, lines in read().items() if "." in name and name != "tests.txt"},
+                         {"lib.packages": [], "lib.filters": [], "test.packages": ["--exclude=sake-lint", "--workspace"], "test.filters": []})
         self.assertEqual((out / "tests.txt").read_text(encoding="utf-8"), "".join(sorted(TESTS.splitlines(True))))
 
 
@@ -303,6 +309,7 @@ class Others(Case):
         for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux"}),
                               ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "kani", "flux"}),
                               ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/a/plan.txt": "x"}, {"trials", "stages"}), ({"docs/trial-stages.tsv": "x"}, {"trials", "stages"}), ({"docs/bench.json": "x"}, {"bench"}),
+                              ({"crates/sake-linux/tests/arm64.rs": "x"}, {"arm64"}), ({"guest/linux/cat.c": "x"}, {"arm64"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"})):
             with self.subTest(files):
                 change = self.change(files)

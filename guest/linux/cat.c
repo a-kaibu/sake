@@ -3,12 +3,12 @@
 
 static char buffer[8192];
 
-int start(u32 *stack) {
+int start(word *stack) {
     (void)stack;
     for (;;) {
-        int got = call3(SYS_read, 0, (u32)buffer, sizeof buffer);
+        sword got = call3(SYS_read, 0, (word)buffer, sizeof buffer);
         if (got < 0) return 1;
         if (got == 0) return 0;
-        put(buffer, (u32)got);
+        put(buffer, (word)got);
     }
 }
