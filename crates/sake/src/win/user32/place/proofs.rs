@@ -46,14 +46,19 @@ fn user_client_grows() {
     assert_eq!(crate::win::user32::place::visible::client_grows(old, new), expected);
 }
 
-/// SetWindowLongA の GWL_STYLE は、同じ様式か、見えるメニューつきの重なるウィンドウの WS_POPUP だけの変化を受ける。任意の様式。
+/// SetWindowLongA の GWL_STYLE は、同じ様式か、見えるメニューつきの重なるウィンドウの WS_POPUP だけの変化か、隠れたメニューつきのポップアップの
+/// 枠を全て除く変化だけを受ける。題名の欄が無くなれば WS_EX_WINDOWEDGE だけが落ちる。任意の様式。
 #[kani::proof]
 #[kani::unwind(5)]
 fn user_style_rewrite() {
     let [old, new]: [u32; 2] = kani::any();
     let [visible, menu]: [bool; 2] = kani::any();
+    let bared = !visible && menu && old & 0xC0CB_0000 == 0x80CB_0000 && new == old - 0x00CB_0000;
     let popup = old ^ new == 0x8000_0000 && visible && menu && old & 0x00C0_0000 == 0x00C0_0000 && old & 0x4000_0000 == 0;
-    assert_eq!(crate::win::user32::place::style::style_rewrite_case(old, new, visible, menu).is_ok(), old == new || popup);
+    assert_eq!(crate::win::user32::place::style::style_rewrite_case(old, new, visible, menu).is_ok(), old == new || popup || bared);
+    let ex_style: u32 = kani::any();
+    let kept = crate::win::user32::place::style::edge_kept(new, ex_style);
+    assert_eq!(ex_style ^ kept, if new & 0x00C0_0000 == 0x00C0_0000 { 0 } else { ex_style & 0x100 });
 }
 
 /// SetWindowLongA の GWL_EXSTYLE は今と同じ値か WS_EX_TOPMOST だけを足す値を受け、拡張様式を変えない。任意の様式。

@@ -242,6 +242,19 @@ impl User {
         Some(Shared { root, offset, size: child.size(), root_size: parent.size() })
     }
 
+    /// 領域 `region` (ウィンドウ `hwnd` のクライアントの座標) の、画面に入る所。ウィンドウの DC も BeginPaint の更新の矩形も画面から
+    /// はみ出さない (Windows 実機 guest/fulldraw.golden の dc・paint)。
+    ///
+    /// # 契約
+    /// - 後: `region` と、画面をクライアントの座標にしたものの重なり。無いウィンドウは `region` のまま @test(sake::guests fulldraw::the_default_host_matches_windows)
+    #[must_use]
+    pub(super) fn on_screen(&self, hwnd: Hwnd, region: &Region) -> Region {
+        let Some(window) = self.windows.get(&hwnd) else { return region.clone() };
+        let (width, height) = self.desktop.screen.size();
+        let origin = (0i64.saturating_sub(i64::from(window.client.left)), 0i64.saturating_sub(i64::from(window.client.top)));
+        region.intersect(Area::at(origin.0, origin.1, i64::from(width), i64::from(height)))
+    }
+
     /// 子のウィンドウ `hwnd` のクライアントのうち描ける所 (子のクライアントの座標): 全ての先祖のクライアントの中。隠れた子は空。
     ///
     /// # 契約

@@ -337,8 +337,8 @@ pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<M
 }
 
 /// # 契約
-/// - 拒む: 登録していない TIMERPROC の WM_TIMER、または別のスレッドのウィンドウなら `End`
-/// - 後: TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で)。MSG を読めなければ access violation
+/// - 拒む: 登録していない TIMERPROC の WM_TIMER、別のスレッドのウィンドウ、または [`super::menu::set::rendering_lost`] の拒む WM_DWMNCRENDERINGCHANGED (0) なら `End`
+/// - 後: TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で、WM_DWMNCRENDERINGCHANGED (0) は枠を変えてから)。MSG を読めなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -365,7 +365,7 @@ impl Dispatcher {
     ///
     /// # 契約
     /// - 後: DispatchMessageA は手続きの結果を返し、ダイアログの輪は次のメッセージへ進む @test(sake::guests dxmenu::the_default_host_matches_windows)
-    const fn then(self) -> Then {
+    pub(super) const fn then(self) -> Then {
         match self {
             Dispatcher::Guest => Then::Result,
             Dispatcher::Dialog(hwnd) => Then::Dialog { hwnd, step: DialogStep::Dispatched },
@@ -402,6 +402,9 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wpa
     };
     if window.thread != at.thread {
         return Err(unsupported(API, User32Case::MessageToOtherThreadWindow));
+    }
+    if (message, wparam) == (super::defproc::WM_DWMNCRENDERINGCHANGED, 0) {
+        return super::menu::set::rendering_lost(ctx, Hwnd(hwnd), caller);
     }
     let then = if message == super::retrieve::WM_PAINT { Then::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) } } else { caller.then() };
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), then)

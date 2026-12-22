@@ -3,6 +3,7 @@
 cases! {
     /// gdi32 の、扱わない使い方。
     Gdi32Case, Gdi32 {
+        AdvancedGraphics = "世界の変換のある描画の形 (GM_ADVANCED)",
         BitmapBrushToMono = "白黒のビットマップへのビットマップのブラシ",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
         BitmapSelectedInDc = "DC に選んであるビットマップ",

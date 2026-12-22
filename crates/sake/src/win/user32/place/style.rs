@@ -8,7 +8,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::frame::WS_CLIPSIBLINGS;
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step};
-use crate::win::user32::{Hwnd, User, caption, frame};
+use crate::win::user32::{Hwnd, User, Window, caption, create, frame};
 
 /// WM_STYLECHANGING・WM_STYLECHANGED。
 const WM_STYLECHANGING: u32 = 0x007C;
@@ -27,7 +27,9 @@ pub(in crate::win::user32) const fn kept_style(value: u32, child: bool) -> u32 {
 }
 
 /// SetWindowLongA の GWL_STYLE で書けると測った様式か: 今と同じ様式か、見える (`visible`)、題名の欄とメニュー (`menu`) の
-/// あるウィンドウの WS_POPUP だけを替えた様式 (guest/sdlwindow.golden の setstyle、guest/fullwin.golden の style・plain)。
+/// あるウィンドウの WS_POPUP だけを替えた様式 (guest/sdlwindow.golden の setstyle、guest/fullwin.golden の style・plain) か、
+/// 隠れた、題名の欄とメニューのあるポップアップから枠 ([`frame::CAPTIONED_POPUP_BODY`] と最大化のボタン) を全て除いた
+/// 様式 (体験版 4025。guest/fullpop.golden の style)。
 ///
 /// # 契約
 /// - 拒む: 他の変化は `ChangeStyle` @kani(user_style_rewrite)
@@ -37,18 +39,24 @@ pub(in crate::win::user32) const fn kept_style(value: u32, child: bool) -> u32 {
 #[flux_rs::spec(fn(u32, u32, bool, bool) -> Result<(), User32Case>)]
 pub(in crate::win::user32) const fn style_rewrite_case(old: u32, new: u32, visible: bool, menu: bool) -> Result<(), User32Case> {
     let captioned = old & frame::WS_CAPTION == frame::WS_CAPTION && old & WS_CHILD == 0;
-    if old == new || (old ^ new == frame::WS_POPUP && visible && captioned && menu) {
+    let bared = !visible && old & frame::WS_POPUP != 0 && old & !new == POPUP_FRAME && new & !old == 0;
+    if old == new || (captioned && menu && (bared || (visible && old ^ new == frame::WS_POPUP))) {
         Ok(())
     } else {
         Err(User32Case::ChangeStyle)
     }
 }
 
+/// 題名の欄のあるポップアップの枠の様式の全て (題名の欄・システムメニュー・最小化と最大化のボタン)。
+const POPUP_FRAME: u32 = frame::CAPTIONED_POPUP_BODY | frame::WS_MAXIMIZEBOX;
+
 /// SetWindowLongA の GWL_STYLE: WM_STYLECHANGING を送り、様式 ([`kept_style`]) を替え、WM_STYLECHANGED を送る (同じ様式でも送る。Windows 実機)。
+/// 題名の欄を除けば、最後のエラーを 0 にし、DWM が枠を描かなくなった知らせの WM_DWMNCRENDERINGCHANGED (0) も投函する
+/// (guest/fullpop.golden の style と、その後に取り出したもの)。
 ///
 /// # 契約
 /// - 拒む: 後の様式 ([`kept_style`]) が [`style_rewrite_case`] の拒む様式なら `End`
-/// - 後: WM_STYLECHANGING (前と渡した様式) と WM_STYLECHANGED (前と後の様式) の間に様式を替える列を始め、前の様式を返す。最後のエラーは変えない @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 後: WM_STYLECHANGING (前と渡した様式) と WM_STYLECHANGED (前と後の様式) の間に様式を替える列を始め、前の様式を返す。最後のエラーは、題名の欄を除けば 0 で、他は変えない @test(sake::guests fullpop::the_default_host_matches_windows) @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -60,7 +68,36 @@ pub(in crate::win::user32) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd,
     let kept = kept_style(value, old & WS_CHILD != 0);
     style_rewrite_case(old, kept, visible, menu).map_err(|case| unsupported("SetWindowLongA", case))?;
     let send = |message, new| Step::Send(Send { hwnd, message, wparam: Param::Value(caption::GWL_STYLE), lparam: Param::Style([old, new]), check: Check::Nothing });
-    seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::Style { hwnd, value: kept }), send(WM_STYLECHANGED, kept)], Done::Value(old))
+    let mut steps = vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::Style { hwnd, value: kept }), send(WM_STYLECHANGED, kept)];
+    if old != kept && kept & frame::WS_CAPTION != frame::WS_CAPTION {
+        steps.push(Step::Succeed);
+        create::post_rendering(ctx, at.thread, hwnd, false)?;
+    }
+    seq::run(ctx, at.thread, steps, Done::Value(old))
+}
+
+/// ウィンドウの様式を `value` に替え、拡張の様式を合わせる ([`edge_kept`])。
+///
+/// # 契約
+/// - 後: 様式は `value`、拡張の様式は [`edge_kept`] @test(sake::guests fullpop::the_default_host_matches_windows)
+/// - 変える: window
+///
+/// 篩型で絞らない: 様式はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Window, u32))]
+pub(in crate::win::user32) const fn restyle(window: &mut Window, value: u32) {
+    window.style = value;
+    window.ex_style = edge_kept(value, window.ex_style);
+}
+
+/// 様式を `style` に替えた後の拡張の様式: 題名の欄が無くなれば WS_EX_WINDOWEDGE も無くなる。
+///
+/// # 契約
+/// - 後: 題名の欄があればそのまま、無ければ WS_EX_WINDOWEDGE だけを除いたもの @kani(user_style_rewrite) @test(sake::guests fullpop::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 様式はどのビットでも (比べて 1 ビットを除くだけ)
+#[flux_rs::spec(fn(u32, u32) -> u32)]
+pub(in crate::win::user32) const fn edge_kept(style: u32, ex_style: u32) -> u32 {
+    if style & frame::WS_CAPTION == frame::WS_CAPTION { ex_style } else { ex_style & !frame::WS_EX_WINDOWEDGE }
 }
 
 /// SetWindowLongA の GWL_EXSTYLE に渡した拡張様式 `value` で変わった後の拡張様式。WS_EX_TOPMOST は SetWindowPos でしか

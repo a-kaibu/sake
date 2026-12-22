@@ -8,12 +8,12 @@ fn user_display_request() {
     use crate::run::Screen;
     use crate::win::user32::display::switch::{Request, request};
     let size: (u32, u32) = kani::any();
-    let now = if kani::any() { Screen::Xga } else { Screen::Hd };
+    let now: Screen = kani::any();
     let is = |screen: Screen| (screen.size().0.cast_unsigned(), screen.size().1.cast_unsigned()) == size;
     match request(now, size) {
         Ok(Request::Same) => assert!(is(now)),
         Ok(Request::Switch(screen)) => assert!(screen != now && is(screen)),
-        Ok(Request::Missing) => assert!(!is(Screen::Xga) && !is(Screen::Hd) && size != (640, 480) && size != (1920, 1080)),
-        Err(case) => assert!(case == crate::win::cases::User32Case::UnmeasuredDisplaySize && !is(Screen::Xga) && !is(Screen::Hd)),
+        Ok(Request::Missing) => assert!(Screen::ALL.into_iter().all(|screen| !is(screen)) && size != (640, 480) && size != (1920, 1080)),
+        Err(case) => assert!(case == crate::win::cases::User32Case::UnmeasuredDisplaySize && Screen::ALL.into_iter().all(|screen| !is(screen))),
     }
 }

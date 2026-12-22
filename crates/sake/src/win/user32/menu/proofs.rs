@@ -2,6 +2,7 @@
 
 use super::{Target, linked, minted, replaced};
 
+
 fn any_target() -> Target {
     match kani::any::<u8>() % 4 {
         0 => Target::Command(kani::any()),
@@ -57,6 +58,17 @@ fn menu_handles_never_repeat() {
     if let Some((following, _)) = minted(next) {
         assert!(following > handle);
     }
+}
+
+/// WM_UAHINITMENU の既定の処理の答えは、題名の欄 (WS_CAPTION の両方のビット) があってメニューが生きていれば 1、他は 0。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_menu_init_answer() {
+    use crate::win::user32::menu::init::answer;
+    let style: u32 = kani::any();
+    let captioned = style & 0x0080_0000 != 0 && style & 0x0040_0000 != 0;
+    let alive: bool = kani::any();
+    assert_eq!(answer(style, alive), u32::from(captioned && alive));
 }
 
 /// 全ての欄で足す項目の形: 任意の種類・状態で、測った種類と状態だけを受け、印は状態のビットのまま。

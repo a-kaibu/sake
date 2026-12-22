@@ -423,6 +423,7 @@
 
 ### マウスとキー (CI の Windows で SendInput から動かして測った。2026-12-21)
 
+- WM_SETCURSOR の既定の処理は、lParam の上の 16 ビット (メッセージ) が 0 なら HTCLIENT でもクラスのカーソルを使わず IDC_ARROW にして 0。WM_MOUSEMOVE と WM_LBUTTONDOWN ならクラスのカーソル、無ければ今のまま。最後のエラーは変えない (classcur.golden)。
 - STATIC は透けている: WM_NCHITTEST と WM_SETCURSOR と WM_MOUSEMOVE は親へ行く。ボタンの上では WM_SETCURSOR (wParam は子、0x02000001) だけが親へ行き、WM_MOUSEMOVE は子へ行く。
 - 前面の後ろの活性の窓のボタンを押すと、WM_NCACTIVATE (1)、WM_WINDOWPOSCHANGING (旗 3)、WM_PARENTNOTIFY (WM_LBUTTONDOWN、親の座標)、WM_MOUSEACTIVATE (0x02010001)、WM_SETCURSOR (0x02010001) の順に親へ届き、窓が前面になる。
 - WM_LBUTTONDOWN を IsDialogMessageA に渡すと、前のフォーカスが押しボタンで新しい方がそうでなければ DM_GETDEFID を送り、最後のエラーを 0 にして、フォーカスを移して押す。
@@ -451,6 +452,12 @@
 - WS_VISIBLE で作った大きさ 0 の題名つきポップアップ (0x94CA0000) に SW_RESTORE を 1 回呼んだ後の SW_SHOW: 2 回とも何も送らず、取り出すメッセージも無く、最後のエラーを変えず 0x18。
 - 808 の出力 (sha256 424FE81E…、3982 バイト) を CI の形 (WM_IME_NOTIFY の行・WM_SETFOCUS の入りのエラー 0) に直したものが golden。windows-2025 の差分は showrestore と同じ形。
 
+## 見えるメニューつきのポップアップの DrawMenuBar (guest/drawbar.golden、CI の Windows、2026-12-22、体験版 4025)
+
+- WM_WINDOWPOSCHANGING (0x37)・WM_NCCALCSIZE (旗 0x1837)・WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED (0x1837)・WM_UAHINITMENU の順で、TRUE。最後のエラーは WM_NCPAINT の初めの WM_UAHDRAWMENUITEM が 0 にする。
+- WM_NCPAINT の wParam は、クライアントの全体がまだ描き直しを待っていれば 1、描き終えていれば枠だけの領域 (クライアントの点は入らない)。
+- クライアントは描き直さない。WM_ERASEBKGND の DC は何も描けず、画素は残り、後の WM_PAINT も来ない。
+
 ## 見える親の中の子を見せる・隠す・壊す順 (guest/childshow・mcivideo.golden、2026-12-21)
 
 最後のエラーは他のプロセスに書き換えられることがあるので golden では書かない。
@@ -471,6 +478,15 @@
 - 始めの EM_GETSEL は 0、EM_GETLIMITTEXT は 30000。WM_SETFONT は 1 を返し、最後のエラーを変えない (CI の Windows Server 2025 では 0 になる。scripts/ci/windows-2025/editchild.diff)。
 - 手続きを差し替えた入力欄の EnableWindow (FALSE) は、その手続きへ WM_CANCELMODE、WM_ENABLE の順に送る。
 - 子を壊す順は、子の WM_UAHDESTROYWINDOW、親の WM_PARENTNOTIFY、子の WM_DESTROY、子の WM_NCDESTROY で、最後のエラーは変わらない。
+
+## 隠れたメニューつきのポップアップを 800x600 の全画面にする (guest/fullpop.golden・fulldraw.golden、CI の Windows、2026-12-22、体験版 4025)
+
+- 様式から題名の欄を除くと、WM_UAHINITMENU の既定の答えは 1 から 0 になり、旗の並べた印は消える (0xa10 から 0x210)。WM_UAHMEASUREMENUITEM は送らない。
+- 隠れたまま SetWindowPos(HWND_TOPMOST、旗 0) で動かすと、WM_WINDOWPOSCHANGED の旗は 8 (SWP_NOZORDER は付かない)、WS_EX_TOPMOST が立ち、終わりの WM_UAHINITMENU は送らない。
+- SetMenu(NULL) の枠の変化は WM_MOVE と WM_SIZE を送り、題名の欄が無いのでアイコンは尋ねず、最後のエラーも変えない。
+- 題名の欄を除いたウィンドウには WM_DWMNCRENDERINGCHANGED (0) が溜まる。DispatchMessageA はそれを手続きへ渡す前に、枠を変える列 (WM_WINDOWPOSCHANGING 0x37・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED) を送る。
+- 見える、枠もメニューも無いウィンドウの DrawMenuBar は WM_WINDOWPOSCHANGED の旗が 0x1837 (SWP_NOREDRAW が付かない) の同じ列だけを送り、TRUE。最後のエラーは変えない。
+- 画面 (800x600) からはみ出す 806x606 のウィンドウの GetDC の描ける所と、BeginPaint の rcPaint は画面の中だけ。外の画素の GetPixel は CLR_INVALID。
 
 ## 隠れた枠つきのウィンドウの枠を変える SetWindowPos (guest/swpnoz.golden、808、2026-12-21、体験版 e155)
 

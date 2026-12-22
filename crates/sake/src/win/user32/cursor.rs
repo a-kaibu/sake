@@ -155,20 +155,24 @@ pub enum Pointed {
     Keep,
 }
 
-/// クラスのカーソル `class` (無ければ 0) のウィンドウの、当たった場所 `hit` の WM_SETCURSOR の既定の処理が選ぶもの。
+/// クラスのカーソル `class` (無ければ 0) のウィンドウの、当たった場所 `hit` でのメッセージ `message` の WM_SETCURSOR の既定の処理が選ぶもの。
 ///
 /// Windows 実機 (guest/classcursor.golden) では、クラスのカーソルを使うのはクライアントだけで、カーソルの無いクラスは今のまま。
 /// 大きさを変える枠 (HTLEFT から HTBOTTOMRIGHT) は、枠の無いウィンドウでも、向きのカーソルにして TRUE を返す。
+/// メッセージが 0 (メニューに入ったとき) なら、クライアントでもクラスのカーソルを使わず IDC_ARROW にする
+/// (guest/classcur.golden)。
 ///
 /// # 契約
-/// - 拒む: HTSIZE・HTHSCROLL・HTOBJECT か、HTCLOSE より大きく HTERROR より小さい場所 (Windows で測っていない) か、下の 16 ビットに収まらない場所なら `None`
-/// - 後: クライアントはクラスのカーソル (無ければ今のまま)、大きさを変える枠は向きのカーソル、他の場所は IDC_ARROW @test(sake::guests classcursor::the_default_host_matches_windows) @kani(user_pointed_cursor)
+/// - 拒む: HTSIZE・HTHSCROLL・HTOBJECT か、HTCLOSE より大きく HTERROR より小さい場所 (Windows で測っていない) か、下の 16 ビットに収まらない場所か、メッセージが 0 の大きさを変える枠なら `None`
+/// - 後: メッセージが 0 でなければ、クライアントはクラスのカーソル (無ければ今のまま)、大きさを変える枠は向きのカーソル。他の場所と、メッセージが 0 のクライアントは IDC_ARROW @test(sake::guests classcursor::the_default_host_matches_windows) @test(sake::guests classcur::the_default_host_matches_windows) @kani(user_pointed_cursor)
 ///
-/// 篩型で絞らない: ハンドルと場所はどの値でも (比べるだけ)
+/// 篩型で絞らない: ハンドルと場所とメッセージはどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, u32) -> Option<Pointed>)]
-pub const fn pointed(class: u32, hit: u32) -> Option<Pointed> {
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<Pointed>)]
+pub const fn pointed(class: u32, hit: u32, message: u32) -> Option<Pointed> {
     match (class, hit) {
+        (_, HTCLIENT) if message == 0 => Some(Pointed::Arrow),
+        (_, 10..=17) if message == 0 => None,
         (0, HTCLIENT) => Some(Pointed::Keep),
         (_, HTCLIENT) => Some(Pointed::Class(Hcursor(class))),
         // HTLEFT・HTRIGHT。

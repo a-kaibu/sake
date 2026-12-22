@@ -8,7 +8,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
-use crate::win::user32::menu::WM_UAHINITMENU;
+use crate::win::user32::menu::init::init_step;
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, Point, User};
 use crate::win::{Reply, state};
@@ -18,15 +18,15 @@ const SWP_SHOWN_ACTIVE: u32 = 0x1000_1847;
 /// 前面のウィンドウなら [`SWP_SHOWN_ACTIVE`] に足す旗 (日本語版 Windows の 808 で、前面を取れたときの guest/swpmenu.c の出力)。
 const SWP_SHOWN_FOREGROUND: u32 = 0x4000_0000;
 
-/// もう活性の、隠れた枠つきのウィンドウを SW_SHOW で見せる (体験版 4025 は隠れたままの SetWindowPos が、2037 は子への SetFocus が
+/// もう活性の、隠れたウィンドウを SW_SHOW で見せる (体験版 4025 は隠れたままの SetWindowPos が、2037 は子への SetFocus が
 /// 活性にした)。Windows 実機 (guest/swpmenu.golden・guest/bootdlg.golden) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、
 /// WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、メニューの行があれば
-/// WM_UAHINITMENU、無ければまだ送っていない WM_SIZE と WM_MOVE。活性化は済んでいるので送らず、前面も変えない。
+/// WM_UAHINITMENU、無ければまだ送っていない WM_SIZE と WM_MOVE (送ってあれば無い。体験版 4025 の全画面のポップアップ。guest/fullpop.golden)。活性化は済んでいるので送らず、前面も変えない。
 ///
 /// # 契約
-/// - 前: `handle` は呼んだスレッドの、隠れた活性の枠つきのウィンドウ @caller
-/// - 拒む: メニューの行があって WM_SIZE と WM_MOVE をまだ送っていないウィンドウと、メニューの行が無くて送った後のウィンドウなら `End`
-/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 前: `handle` は呼んだスレッドの、隠れた活性のウィンドウ @caller
+/// - 拒む: メニューの行があって WM_SIZE と WM_MOVE をまだ送っていないウィンドウなら `End`
+/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 ///
@@ -37,7 +37,7 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("見せるウィンドウが無い"))?;
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let last = match (window.menu.is_some(), window.size_pending) {
-        (true, false) => vec![send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::MenuInit(handle)), Step::Effect(Effect::Arranged)],
+        (true, false) => vec![init_step(handle), Step::Effect(Effect::Arranged)],
         (false, true) => {
             let client = window.client;
             let (width, height) = client.size();
@@ -47,7 +47,9 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
                 Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))),
             ]
         }
-        (true, true) | (false, false) => return Err(unsupported("ShowWindow", User32Case::ShowActiveOtherForm)),
+        // 隠れたまま動かして WM_SIZE と WM_MOVE を送ってあれば、何も続けない (guest/fullpop.golden の show)。
+        (false, false) => vec![Step::Effect(Effect::Arranged)],
+        (true, true) => return Err(unsupported("ShowWindow", User32Case::ShowActiveOtherForm)),
     };
     let shown = SWP_SHOWN_ACTIVE | if ctx.dll().desktop.activation.behind() { 0 } else { SWP_SHOWN_FOREGROUND };
     let mut steps = vec![

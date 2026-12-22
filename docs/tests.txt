@@ -793,6 +793,8 @@ sake::guests atoms::any_working_host_matches_windows
 sake::guests atoms::the_default_host_matches_windows
 sake::guests audio::any_working_host_matches_windows
 sake::guests audio::the_default_host_matches_windows
+sake::guests bltedge::any_working_host_matches_windows
+sake::guests bltedge::the_default_host_matches_windows
 sake::guests bootdlg::any_working_host_matches_windows
 sake::guests bootdlg::the_default_host_matches_windows
 sake::guests bytealign::any_working_host_matches_windows
@@ -844,6 +846,8 @@ sake::guests childsnap::any_working_host_matches_windows
 sake::guests childsnap::the_default_host_matches_windows
 sake::guests childwin::any_working_host_matches_windows
 sake::guests childwin::the_default_host_matches_windows
+sake::guests classcur::any_working_host_matches_windows
+sake::guests classcur::the_default_host_matches_windows
 sake::guests classcursor::any_working_host_matches_windows
 sake::guests classcursor::the_default_host_matches_windows
 sake::guests classexa::any_working_host_matches_windows
@@ -1073,12 +1077,16 @@ sake::guests dibpal::any_working_host_matches_windows
 sake::guests dibpal::the_default_host_matches_windows
 sake::guests dinput5::any_working_host_matches_windows
 sake::guests dinput5::the_default_host_matches_windows
+sake::guests dinput7::any_working_host_matches_windows
+sake::guests dinput7::the_default_host_matches_windows
 sake::guests dinput8::any_working_host_matches_windows
 sake::guests dinput8::the_default_host_matches_windows
 sake::guests dinputfg::any_working_host_matches_windows
 sake::guests dinputfg::the_default_host_matches_windows
 sake::guests dinputfirst::any_working_host_matches_windows
 sake::guests dinputfirst::the_default_host_matches_windows
+sake::guests dinputlevel::any_working_host_matches_windows
+sake::guests dinputlevel::the_default_host_matches_windows
 sake::guests dinputscan::any_working_host_matches_windows
 sake::guests dinputscan::the_default_host_matches_windows
 sake::guests dinputwheel::any_working_host_matches_windows
@@ -1095,6 +1103,8 @@ sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
 sake::guests dragaccept::any_working_host_matches_windows
 sake::guests dragaccept::the_default_host_matches_windows
+sake::guests drawbar::any_working_host_matches_windows
+sake::guests drawbar::the_default_host_matches_windows
 sake::guests drawdib::any_working_host_matches_windows
 sake::guests drawdib::the_default_host_matches_windows
 sake::guests drivestr::any_working_host_matches_windows
@@ -1218,6 +1228,10 @@ sake::guests formsys::any_working_host_matches_windows
 sake::guests formsys::the_default_host_matches_windows
 sake::guests frame::any_working_host_matches_windows
 sake::guests frame::the_default_host_matches_windows
+sake::guests fulldraw::any_working_host_matches_windows
+sake::guests fulldraw::the_default_host_matches_windows
+sake::guests fullpop::any_working_host_matches_windows
+sake::guests fullpop::the_default_host_matches_windows
 sake::guests fullwin::any_working_host_matches_windows
 sake::guests fullwin::the_default_host_matches_windows
 sake::guests gdi::any_working_host_matches_windows
@@ -1282,6 +1296,8 @@ sake::guests gditodev::any_working_host_matches_windows
 sake::guests gditodev::the_default_host_matches_windows
 sake::guests gditrans::any_working_host_matches_windows
 sake::guests gditrans::the_default_host_matches_windows
+sake::guests gfxmode::any_working_host_matches_windows
+sake::guests gfxmode::the_default_host_matches_windows
 sake::guests globalmem::any_working_host_matches_windows
 sake::guests globalmem::the_default_host_matches_windows
 sake::guests glyphadvance::the_default_host_matches_windows
@@ -1629,6 +1645,8 @@ sake::guests runas::any_working_host_matches_windows
 sake::guests runas::the_default_host_matches_windows
 sake::guests savebits::any_working_host_matches_windows
 sake::guests savebits::the_default_host_matches_windows
+sake::guests screen800::any_working_host_matches_windows
+sake::guests screen800::the_default_host_matches_windows
 sake::guests screen::any_working_host_matches_windows
 sake::guests screen::the_default_host_matches_windows
 sake::guests screenhd::any_working_host_matches_windows

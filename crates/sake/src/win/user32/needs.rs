@@ -13,11 +13,12 @@ use crate::win::gdi32::surface::Region;
 
 use super::{Hwnd, User};
 
-/// ウィンドウ `hwnd` の DC の描ける範囲: 子は `system` のうち見えている所 ([`User::child_area`])、他は `system` のまま。
+/// ウィンドウ `hwnd` の DC の描ける範囲: `system` のうち画面に入る所 ([`User::on_screen`])。子はさらに見えている所 ([`User::child_area`])。
 ///
 /// # 契約
-/// - 後: 子なら `system` と見えている所の重なり、他は `system` @test(sake::guests ctlpaint::the_default_host_matches_windows)
-fn drawable(user: &User, hwnd: Hwnd, system: Region) -> Region {
+/// - 後: `system` と画面の重なり。子なら見えている所とも重ねる @test(sake::guests fulldraw::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
+fn drawable(user: &User, hwnd: Hwnd, system: &Region) -> Region {
+    let system = user.on_screen(hwnd, system);
     match user.child_area(hwnd) {
         Some(area) => system.intersect(area),
         None => system,
@@ -32,7 +33,7 @@ fn drawable(user: &User, hwnd: Hwnd, system: Region) -> Region {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Hgdi, End> {
-    let system = drawable(ctx.dll(), hwnd, system);
+    let system = drawable(ctx.dll(), hwnd, &system);
     let (win, _) = ctx.whole();
     win.gdi32.window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
 }
@@ -152,7 +153,7 @@ pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, system: Region) -> Result<(), End> {
-    let system = drawable(ctx.dll(), hwnd, system);
+    let system = drawable(ctx.dll(), hwnd, &system);
     let (win, _) = ctx.whole();
     win.gdi32.dc_state_mut(dc).ok_or(crate::win::state("ウィンドウの DC が無い"))?.system = Some(system);
     Ok(())

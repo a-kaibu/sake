@@ -12,6 +12,7 @@ pub mod display;
 pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
+mod graphics;
 pub(crate) mod control;
 pub(in crate::win) mod draw;
 pub(crate) use self::draw::{ClassBrush, erase_background};
@@ -886,11 +887,12 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 16] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 17] = [
     &api::APIS,
     &attrs::APIS,
     &device::APIS,
     &display::APIS,
+    &graphics::APIS,
     &object::APIS,
     &palette::APIS,
     &pen::APIS,

@@ -104,8 +104,8 @@ const WM_ERASEBKGND: u32 = 0x0014;
 #[flux_rs::spec(fn(u32, u32) -> Option<Reframe>)]
 pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32) -> Option<Reframe> {
     match (after, flags) {
-        (HWND_NOTOPMOST | HWND_TOP, REFRAME_KEEP_OWNER) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_NOTOPMOST, placed: flags | SWP_NOZORDER | SWP_NOREDRAW, cleared: false }),
-        (HWND_TOP, REFRAME) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_TOP, placed: flags | SWP_NOREDRAW, cleared: true }),
+        (HWND_NOTOPMOST | HWND_TOP, REFRAME_KEEP_OWNER) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_NOTOPMOST, placed: flags | SWP_NOZORDER | SWP_NOREDRAW, cleared: false, redrawn: false }),
+        (HWND_TOP, REFRAME) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_TOP, placed: flags | SWP_NOREDRAW, cleared: true, redrawn: false }),
         (HWND_TOP | HWND_BOTTOM | HWND_TOPMOST | HWND_NOTOPMOST, SWP_FRAME) => Some(Reframe::unordered(after)),
         _ => None,
     }
@@ -145,8 +145,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         return move_dialog(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed), flags);
     }
     // 題名の欄とメニューの行のあるポップアップ (体験版 4025) と、重なるウィンドウ (DXUT) は、送る列が違う。
-    if (after, flags) == (HWND_NOTOPMOST, 0) && ctx.dll().window(hwnd).is_some_and(|window| window.style & super::frame::WS_POPUP != 0) {
-        return hidden::replace(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed));
+    let popup = flags == 0 && ctx.dll().window(hwnd).is_some_and(|window| window.style & super::frame::WS_POPUP != 0);
+    if let Some(order) = hidden::Order::of(after).filter(|_| popup) {
+        return hidden::replace(ctx, Hwnd(hwnd), order, [x, y, cx, cy].map(u32::cast_signed));
     }
     if flags == SWP_NOZORDER {
         return move_shown(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed));

@@ -19,19 +19,28 @@ pub struct Options {
     pub screen: Screen,
 }
 
-/// ゲストから見える画面の、始めの大きさ。Windows 実機で測った大きさだけがある (guest/screenhd.golden ほか)。
+/// ゲストから見える画面の、始めの大きさ。Windows 実機で測った大きさだけがある (guest/screenhd.golden・screen800.golden)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Screen {
     /// 1024x768 (CI の Windows 実機と同じ)。
     #[default]
     Xga,
+    /// 800x600。始めに全画面にする古い作品 (体験版 4025 など) が替える大きさ。
+    Svga,
     /// 1280x720。横に長い画面を要る作品のため。
     Hd,
 }
 
+#[cfg(kani)]
+impl kani::Arbitrary for Screen {
+    fn any() -> Screen {
+        Screen::ALL[kani::any_where(|at: &usize| *at < Screen::ALL.len())]
+    }
+}
+
 impl Screen {
     /// 測った全ての大きさ。
-    pub const ALL: [Screen; 2] = [Screen::Xga, Screen::Hd];
+    pub const ALL: [Screen; 3] = [Screen::Xga, Screen::Svga, Screen::Hd];
 
     /// 幅と高さ (画素)。
     ///
@@ -44,6 +53,7 @@ impl Screen {
     pub const fn size(self) -> (i32, i32) {
         match self {
             Screen::Xga => (1024, 768),
+            Screen::Svga => (800, 600),
             Screen::Hd => (1280, 720),
         }
     }
@@ -56,6 +66,7 @@ impl Screen {
     pub const fn name(self) -> &'static str {
         match self {
             Screen::Xga => "1024x768",
+            Screen::Svga => "800x600",
             Screen::Hd => "1280x720",
         }
     }

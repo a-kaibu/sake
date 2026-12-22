@@ -26,6 +26,7 @@ use std::collections::VecDeque;
 
 use kome::ThreadId;
 
+use super::grow::Repaint;
 use super::sent::Sender;
 use super::{Hwnd, input};
 use super::control::OwnControl;
@@ -89,7 +90,9 @@ pub enum Param {
     Pos(WindowPos),
     /// 送る間だけのウィンドウの DC (描ける範囲は更新の領域、無ければクライアントの全体)。
     Dc,
-    /// 送る間だけの、ウィンドウの描き直す領域 (画面の座標。[`super::grow::repaint`]) の領域のハンドル (WM_NCPAINT の wParam)。
+    /// 送る間だけのウィンドウの DC (描ける範囲は更新の領域だけ。無ければ何も描けない。guest/drawbar.golden の bar.again の後の画素)。
+    UpdateDc,
+    /// WM_NCPAINT の wParam: ウィンドウの描き直す領域 ([`super::grow::repaint`]) が全体なら 1、他は送る間だけの領域のハンドル。
     Repaint(Hwnd),
     /// WM_GETMINMAXINFO の MINMAXINFO (送るときのウィンドウの枠から)。
     MinMax(Hwnd),
@@ -559,10 +562,14 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
             }
             Param::Repaint(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let repaint = super::grow::repaint(window, ctx.dll().desktop.screen);
-                let handle = super::needs::region_object(ctx, repaint)?;
-                lent = Some(Lent::Region(handle));
-                Arg::Value(handle.0)
+                match super::grow::repaint(window, ctx.dll().desktop.screen) {
+                    Repaint::Whole => Arg::Value(1),
+                    Repaint::Part(region) => {
+                        let handle = super::needs::region_object(ctx, region)?;
+                        lent = Some(Lent::Region(handle));
+                        Arg::Value(handle.0)
+                    }
+                }
             }
             Param::MinMax(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
@@ -613,6 +620,12 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                     fixed = Some((after, Fixed::Measure));
                 }
                 Arg::Block(bytes)
+            }
+            Param::UpdateDc => {
+                let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| window.update.clone());
+                let handle = super::needs::window_dc(ctx, send.hwnd, update)?;
+                lent = Some(Lent::Dc(handle));
+                Arg::Value(handle.0)
             }
             Param::Dc => {
                 let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| window.update.clone());
@@ -673,6 +686,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::ModalBegin(hwnd) => super::dialog::modal::begin(ctx, thread, hwnd),
         Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),
+        Done::RenderingLost { hwnd, caller } => super::api::send(ctx, hwnd, super::defproc::WM_DWMNCRENDERINGCHANGED, Arg::Value(0), Arg::Value(0), caller.then()),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),
     }
 }
