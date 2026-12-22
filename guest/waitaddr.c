@@ -16,7 +16,9 @@ IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
 IMPORT void *WINAPI GetProcAddress(HANDLE module, const char *name);
 IMPORT LONG WINAPI InterlockedIncrement(volatile LONG *value);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
+IMPORT BOOL WINAPI VirtualProtect(LPVOID address, DWORD size, DWORD protect, DWORD *old);
 
+#define PAGE_READONLY 0x02u
 #define MARK 0x1234u
 #define GAP 60u
 #define SHORT 100u
@@ -115,6 +117,8 @@ static DWORD raised_code;
 static DWORD raised_params;
 static DWORD raised_kind;
 static DWORD raised_address;
+/* 書く例外の番地から引く、確保したページの先頭。 */
+static DWORD raised_base;
 
 static int __cdecl on_raise(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
     (void)ctx;
@@ -122,7 +126,7 @@ static int __cdecl on_raise(ExceptionRecord *record, Registration *frame, Contex
     raised_code = record->code;
     raised_params = record->params;
     raised_kind = record->info[0];
-    raised_address = record->info[1];
+    raised_address = record->info[1] - raised_base;
     unwind_to(frame, record, 0);
     resume_at(frame);
 }
@@ -157,11 +161,33 @@ static void null_compare(void) {
     wait_on(watched, NULL, 4, 0);
 }
 
+static unsigned char *fixed;
+
+static void read_only8(void) {
+    wait_on(fixed, compare, 8, 0);
+}
+
 /*
  * Windows は待つスレッドの列に加わってから値を読むので、読めずに抜けると、消えたスタックの記録が番地の列に残る。
  * 同じ列 (番地 32 バイトごと) を後で使う呼び出しは終わらないことがあるので、列の違う番地で一度ずつ、最後に呼ぶ。
  */
 static void faults(void) {
+    DWORD old;
+    clear();
+    /* 読むだけのページの、`watched` とも先頭とも列の違う番地 (中身は 0)。 */
+    fixed = (unsigned char *)VirtualAlloc(NULL, 0x1000, MEM_COMMIT, PAGE_READWRITE);
+    raised_base = (DWORD)fixed;
+    fixed += ((DWORD)watched >> 5 & 0x7Fu) == 10u ? 0x240 : 0x140;
+    fixed[0] = compare[0];
+    fixed[1] = compare[1];
+    fixed[2] = compare[2];
+    fixed[3] = compare[3];
+    line("fixed.protect", (DWORD)VirtualProtect((LPVOID)raised_base, 0x1000, PAGE_READONLY, &old));
+    SetLastError(MARK);
+    say("fixed.size4", wait_on(fixed, compare, 4, 0));
+    raised_base = (DWORD)fixed;
+    raised("fixed.size8", read_only8);
+    raised_base = 0;
     raised("fault.address", null_address);
     raised("fault.compare", null_compare);
 }

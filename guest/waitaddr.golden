@@ -67,6 +67,9 @@ near.c waited=0x00000000 code=0x00000001 error=0x00001234
 late.a waited=0x00000000 code=0x00000000 error=0x000005b4
 late.b waited=0x00000000 code=0x00000001 error=0x00001234
 late.order=ab
-fault.address escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
+fixed.protect=0x00000001
+fixed.size4 returned=0x00000000 error=0x000005b4
+fixed.size8 escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000001 address=0x00000000
+fault.address escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000001 address=0x00000000
 fault.compare escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
 waitaddr: end

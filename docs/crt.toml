@@ -893,8 +893,8 @@ verified = ["srwlock.golden: once.sync.complete, once.sync.complete.again, once.
 [[function]]
 module = "kernelbase"
 name = "WaitOnAddress"
-contract = "address からの size バイト (1・2・4・8) が compare と同じなら、同じ番地で起こされるまで milliseconds (INFINITE なら無し) 待つ。起こされれば値が同じでも TRUE、時間切れなら FALSE と ERROR_TIMEOUT。違えば待たずに TRUE。他の大きさは番地に触れずに FALSE と ERROR_INVALID_PARAMETER。TRUE なら最後のエラーは変えない。"
-verified = ["waitaddr.golden: same.timeout0, same.timeout30, outside.differs, last.differs, first.differs, size0, size3, size5, size16, size3.null, unaligned4, changed.woken, same.woken, late.a"]
+contract = "address からの size バイト (1・2・4・8) が compare と同じなら、同じ番地で起こされるまで milliseconds (INFINITE なら無し) 待つ。起こされれば値が同じでも TRUE、時間切れなら FALSE と ERROR_TIMEOUT。違えば待たずに TRUE。他の大きさは番地に触れずに FALSE と ERROR_INVALID_PARAMETER。8 バイトの値は、書けない番地なら書くアクセス違反。TRUE なら最後のエラーは変えない。"
+verified = ["waitaddr.golden: same.timeout0, same.timeout30, outside.differs, last.differs, first.differs, size0, size3, size5, size16, size3.null, unaligned4, changed.woken, same.woken, late.a, fixed.size4, fixed.size8, fault.address, fault.compare"]
 
 [[function]]
 module = "kernelbase"
