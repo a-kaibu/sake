@@ -120,10 +120,8 @@ fn parts_inner_field(pat: &Pat) -> bool {
     two_step(&outer.path)
         && outer.elems.iter().any(|elem| {
             let Pat::Struct(inner) = elem else { return false };
-            inner.fields.iter().any(|field| match &*field.pat {
-                Pat::Struct(variant) => two_step(&variant.path),
-                Pat::TupleStruct(variant) => two_step(&variant.path),
-                _ => false,
+            inner.fields.iter().any(|field| {
+                matches!(&*field.pat, Pat::Struct(variant) if two_step(&variant.path)) || matches!(&*field.pat, Pat::TupleStruct(variant) if two_step(&variant.path))
             })
         })
 }

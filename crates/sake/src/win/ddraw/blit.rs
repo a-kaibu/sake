@@ -663,10 +663,11 @@ pub fn stretch(dst: &mut [u8], plane: Plane, corner: Point<i32>, source: Source<
     let (sw, dw) = (from.width()?, to.width()?);
     to.height()?;
     let bounds = plane.bounds().moved(corner.x, corner.y)?;
-    let Some(part) = to.overlap(bounds) else { return Some(()) };
+    // 転送先の矩形が面の外でも、左の余分な画素は面に入りうる。
+    let part = to.overlap(bounds).unwrap_or(Rect { right: to.left, ..to });
     let left = u32::try_from(from.left).ok()?;
     let (across, _) = transfer.scales(plane.format);
-    let mut columns = Vec::with_capacity(usize::try_from(part.width()?).ok()?);
+    let mut columns = Vec::with_capacity(usize::try_from(distance(part.left, part.right)?).ok()?);
     for x in part.left..part.right {
         let index = distance(to.left, x)?;
         let index = if mirror.across { dw.checked_sub(1)?.checked_sub(index)? } else { index };
