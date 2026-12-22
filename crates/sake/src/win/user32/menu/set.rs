@@ -60,7 +60,7 @@ const SWP_CALC: u32 = SWP_FRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SW
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, At, u32) -> Result<(), End>)]
-fn framable(ctx: &Ctx<'_, '_, User>, api: &'static str, at: At, hwnd: u32) -> Result<(), End> {
+pub(in crate::win::user32) fn framable(ctx: &Ctx<'_, '_, User>, api: &'static str, at: At, hwnd: u32) -> Result<(), End> {
     let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {
         return Err(unsupported(api, User32Case::OtherThreadsWindow));
@@ -91,7 +91,32 @@ pub(in crate::win::user32) struct Reframe {
 
 /// SetMenu・DrawMenuBar の枠を変える形 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED。
 /// guest/setmenu.golden)。
-const MENU_REFRAME: Reframe = Reframe { requested: SWP_FRAME, after: 0, calc: SWP_CALC, placed: SWP_FRAME | SWP_NOREDRAW, cleared: false };
+pub(in crate::win::user32) const MENU_REFRAME: Reframe = Reframe { requested: SWP_FRAME, after: 0, calc: SWP_CALC, placed: SWP_FRAME | SWP_NOREDRAW, cleared: false };
+
+/// 枠を変える列の始めの段 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED) を作り、移す先を今の長方形にする。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: `reframe` の旗と後ろの窓の三つの段 (`reframe.cleared` なら初めに最後のエラーを 0 にする段) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests scrollbars::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Reframe) -> Result<Vec<Step>, End>)]
+pub(in crate::win::user32) fn frame_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe) -> Result<Vec<Step>, End> {
+    let window = ctx.dll().window(hwnd.0).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
+    let (rect, client) = (window.window, window.client);
+    ctx.dll_mut().placing.insert(hwnd, rect);
+    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
+    let Reframe { requested, after, calc, placed, cleared } = reframe;
+    let mut steps = if cleared { vec![Step::Succeed] } else { Vec::new() };
+    steps.extend([
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after, rect: [0; 4], flags: requested }), Check::Nothing),
+        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after, flags: calc }, Check::Framed(hwnd)),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, after, flags: placed }, Check::Nothing),
+    ]);
+    Ok(steps)
+}
 
 /// 枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU、
 /// ウィンドウで最初なら WM_GETICON) を始める。
@@ -110,19 +135,9 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
     let process_first = !core::mem::replace(&mut ctx.dll_mut().local.caption_icons_loaded, true);
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
     let window_first = !core::mem::replace(&mut window.caption_icons_asked, true);
-    let (rect, client, menu) = (window.window, window.client, window.menu.is_some());
-    ctx.dll_mut().placing.insert(hwnd, rect);
+    let menu = window.menu.is_some();
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
-    let Reframe { requested, after, calc, placed, cleared } = reframe;
-    let mut steps = Vec::new();
-    if cleared {
-        steps.push(Step::Succeed);
-    }
-    steps.extend([
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after, rect: [0; 4], flags: requested }), Check::Nothing),
-        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after, flags: calc }, Check::Framed(hwnd)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, after, flags: placed }, Check::Nothing),
-    ]);
+    let mut steps = frame_steps(ctx, hwnd, reframe)?;
     if process_first {
         steps.push(Step::Succeed);
     }

@@ -249,17 +249,19 @@ fn user_frame_request() {
     match crate::win::user32::place::frame_request(after, flags) {
         Some(request) => {
             assert_eq!(request.requested, flags);
-            assert_eq!(request.after, crate::win::user32::input::api::OTHER_APP_WINDOW);
+            assert_eq!(request.after, if flags == 0x37 { 0 } else { crate::win::user32::input::api::OTHER_APP_WINDOW });
             assert_eq!(request.calc, request.placed | 0x1800);
             if after == (-2i32).cast_unsigned() {
                 assert_eq!(flags, 0x233);
                 assert_eq!((request.placed, request.cleared), (0x23F, false));
+            } else if flags == 0x37 {
+                assert_eq!((after, request.placed, request.cleared), (0, 0x3F, false));
             } else {
                 assert_eq!((after, flags), (0, 0x33));
                 assert_eq!((request.placed, request.cleared), (0x3B, true));
             }
         }
-        None => assert!(!((after == (-2i32).cast_unsigned() && flags == 0x233) || (after == 0 && flags == 0x33))),
+        None => assert!(!((after == (-2i32).cast_unsigned() && flags == 0x233) || (after == 0 && (flags == 0x33 || flags == 0x37)))),
     }
 }
 
@@ -549,4 +551,25 @@ fn user_class_fields() {
     assert_eq!(field == Some(ClassField::Style), index == -26);
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
+}
+
+/// スクロールバーを除いたクライアントは、任意の様式と長方形で、左上を変えず、WS_VSCROLL (0x200000) と WS_HSCROLL (0x100000) の
+/// ある側だけを 17 縮め、縮めた後も幅と高さが残る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_frame_without_bars() {
+    let client = Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
+    let style: u32 = kani::any();
+    let (vertical, horizontal) = (style & 0x0020_0000 != 0, style & 0x0010_0000 != 0);
+    let wide = i64::from(client.right) - 17 > i64::from(client.left) && client.right.checked_sub(17).is_some();
+    let tall = i64::from(client.bottom) - 17 > i64::from(client.top) && client.bottom.checked_sub(17).is_some();
+    let fits = (!vertical || wide) && (!horizontal || tall);
+    match super::frame::without_bars(client, style) {
+        Some(inner) => {
+            assert!(fits && (inner.left, inner.top) == (client.left, client.top));
+            assert!(client.right.checked_sub(inner.right) == Some(if vertical { 17 } else { 0 }));
+            assert!(client.bottom.checked_sub(inner.bottom) == Some(if horizontal { 17 } else { 0 }));
+        }
+        None => assert!(!fits),
+    }
 }

@@ -63,6 +63,7 @@ pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
 mod owned;
+pub(crate) mod scroll;
 mod richedit;
 pub use self::class::class_key;
 
@@ -376,6 +377,8 @@ pub struct Window {
     pub big_icon: u32,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<u32>,
+    /// スクロールバーの範囲の覚え。
+    pub scroll: scroll::Scroll,
     /// 家族の中の位置 (親と子の番号)。
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
@@ -775,7 +778,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 38] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -809,6 +812,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 38] = [
     &place::APIS,
     &printf::APIS,
     &rects::APIS,
+    &scroll::APIS,
     &resource::APIS,
     &bitmap::APIS,
     &spi::APIS,

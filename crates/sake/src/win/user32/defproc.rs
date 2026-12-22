@@ -434,8 +434,8 @@ fn icon_message(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, message: u32, [wparam
 /// 並べてから、メニューの行も除いて縮める ([`super::menu::calc_size`])。
 ///
 /// # 契約
-/// - 拒む: wParam が 0 と 1 でないか、メニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていなければ `End`
-/// - 後: 無いウィンドウには 0。題名の欄のあるウィンドウの wParam 0 は最後のエラーを 0 にする。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠の幅だけ縮め、枠がなくても逆転した辺を補正して書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: wParam が 0 と 1 でないか、メニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていないか、枠の内側がスクロールバーより大きくなければ `End`
+/// - 後: 無いウィンドウには 0。題名の欄のあるウィンドウの wParam 0 は最後のエラーを 0 にする。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠とスクロールバーの幅だけ縮め、枠がなくても逆転した辺を補正して書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後、書く途中か、計る DC を作った後で止まる
 ///
@@ -448,7 +448,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(Reply::Return(0)) };
     let insets = super::frame::window_insets(API, window)?;
     let menu = window.menu.as_ref().map(|menu| menu.handle);
-    let current = window.window;
+    let (current, style) = (window.window, window.style);
     // 題名の欄のあるウィンドウの wParam 0 の既定の処理は、初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden の
     // second・menuicon.golden の w2〜w5: スレッドに他のウィンドウがあるときの作成)。
     if wparam == 0 && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION {
@@ -467,5 +467,6 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
         return super::menu::calc_size(ctx, hwnd, menu, lparam, rect);
     }
     let at = ctx.at();
-    super::frame::write_rect(ctx, at, lparam, insets.client(rect), 0)
+    let client = super::frame::without_bars(insets.client(rect), style).ok_or(unsupported(API, User32Case::ScrollBarWiderThanClient))?;
+    super::frame::write_rect(ctx, at, lparam, client, 0)
 }

@@ -8122,7 +8122,6 @@ unsupported = [
     "User32Case::MoveVisibleWindow",
     "User32Case::MoveOtherStyle",
     "User32Case::MoveWithoutRepaint",
-    "User32Case::MoveTracked",
     "User32Case::WindowPosRewritten",
 ]
 verified = ["movewin.golden: move, move.again, move.other, rects"]

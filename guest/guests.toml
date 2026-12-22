@@ -2455,3 +2455,9 @@ name = "ownedwin"
 about = "持ち主のある重なるウィンドウを隠したまま作って壊すゲスト (`guest/ownedwin.c`、体験版 c02c の Inno Setup の子): 作る間と壊す間のメッセージ、GetParent・GetWindow・GetWindowLongA・IsIconic の答え、持ち主を壊すと持たれたウィンドウも壊れることを確かめる。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "scrollbars"
+about = "縦横のスクロールバーの覚えの一生のゲスト (`guest/scrollbars.c`、体験版 c02c の Inno Setup の子): 隠れた重なるウィンドウに 69 通りの順で SetScrollInfo・GetScrollInfo・SetWindowPos を呼び、答え・最後のエラー・様式・届くメッセージを確かめる。"
+golden = true
+exit = 42

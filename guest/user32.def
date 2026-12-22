@@ -76,6 +76,7 @@ GetMessageA@16
 GetMonitorInfoA@8
 GetParent@4
 GetPropA@8
+GetScrollInfo@12
 GetSubMenu@8
 GetSysColor@4
 GetSystemMenu@8
@@ -149,6 +150,7 @@ SetMenuItemInfoA@16
 SetPropA@12
 SetRect@20
 SetRectEmpty@4
+SetScrollInfo@16
 SetTimer@16
 SetWindowLongA@12
 SetWindowPos@28

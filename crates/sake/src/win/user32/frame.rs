@@ -54,6 +54,10 @@ pub const WS_MINIMIZEBOX: u32 = 0x0002_0000;
 const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
 /// 枠の幅を決める様式と、枠に関わらない様式 (これら以外の様式の枠は測っていない)。
 const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+/// WS_VSCROLL。
+pub(in crate::win::user32) const WS_VSCROLL: u32 = 0x0020_0000;
+/// WS_HSCROLL。
+pub(in crate::win::user32) const WS_HSCROLL: u32 = 0x0010_0000;
 /// WS_EX_WINDOWEDGE。
 pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
@@ -389,11 +393,38 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
 /// ウィンドウ `window` の枠 (メニューは無い)。
 ///
 /// # 契約
-/// - 拒む: [`insets`] の拒む様式は `api` の `End`
-/// - 後: その様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: スクロールバーの様式を除いて [`insets`] の拒む様式は `api` の `End`
+/// - 後: スクロールバーの様式を除いた様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn window_insets(api: &'static str, window: &Window) -> Result<Insets, End> {
-    insets(api, window.style, window.ex_style, false)
+    insets(api, window.style & !(WS_VSCROLL | WS_HSCROLL), window.ex_style, false)
+}
+
+/// 枠の内側 `client` の右と下から、様式 `style` のスクロールバーを除いたクライアントの長方形。
+///
+/// # 契約
+/// - 拒む: 枠の内側がバーより大きくなければ `None`
+/// - 後: WS_VSCROLL なら右から SM_CXVSCROLL、WS_HSCROLL なら下から SM_CYHSCROLL を除いた長方形 @kani(user_frame_without_bars) @test(sake::guests wizform::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長方形と様式はどの値でも (桁あふれは拒む)
+#[flux_rs::spec(fn(Rect, u32) -> Option<Rect>)]
+pub(super) const fn without_bars(client: Rect, style: u32) -> Option<Rect> {
+    let mut inner = client;
+    if style & WS_VSCROLL != 0 {
+        let Some(right) = client.right.checked_sub(SM_CXVSCROLL) else { return None };
+        if right <= client.left {
+            return None;
+        }
+        inner.right = right;
+    }
+    if style & WS_HSCROLL != 0 {
+        let Some(bottom) = client.bottom.checked_sub(SM_CYHSCROLL) else { return None };
+        if bottom <= client.top {
+            return None;
+        }
+        inner.bottom = bottom;
+    }
+    Some(inner)
 }
 
 /// WM_GETMINMAXINFO に入れて渡す初めの値 (MINMAXINFO の 40 バイト)。

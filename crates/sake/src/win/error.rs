@@ -72,6 +72,8 @@ impl WinError {
     pub const ACCESS_DENIED: WinError = WinError(5);
     /// ERROR_INVALID_HANDLE
     pub const INVALID_HANDLE: WinError = WinError(6);
+    /// ERROR_NO_SCROLLBARS (範囲の無いウィンドウの SetScrollInfo・GetScrollInfo、guest/scrollbars.golden)
+    pub const NO_SCROLLBARS: WinError = WinError(1447);
     /// ERROR_INVALID_FUNCTION (標準のパレットを SelectObject で選ぶ)。
     pub const INVALID_FUNCTION: WinError = WinError(1);
     /// ERROR_NOT_ENOUGH_MEMORY

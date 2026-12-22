@@ -120,8 +120,8 @@ pub enum Param {
         position: u32,
     },
     /// 枠を変えた (SWP_FRAMECHANGED) 後の WM_WINDOWPOSCHANGED の WINDOWPOS: 送るときのウィンドウの位置と大きさと、
-    /// `flags` に、`client` (枠を変える前のクライアントの長方形) から位置も大きさも変わらなければ SWP_NOCLIENTSIZE と
-    /// SWP_NOCLIENTMOVE を足したもの。片方だけ変われば扱わない。手続きが中身を変えたら扱わない。
+    /// `flags` に、`client` (枠を変える前のクライアントの長方形) から大きさが変わらなければ SWP_NOCLIENTSIZE、位置が
+    /// 変わらなければ SWP_NOCLIENTMOVE を足したもの。位置だけ変われば扱わない。手続きが中身を変えたら扱わない。
     Framed {
         /// ウィンドウ。
         hwnd: Hwnd,
@@ -265,6 +265,8 @@ pub enum Step {
     /// そのスレッドのフォーカスを、WM_KILLFOCUS を送らずに外す (WM_IME_SETCONTEXT (0) だけを送る。Windows 実機
     /// guest/showframed.golden: 前面でない活性のウィンドウを壊すとき)。
     DropFocus,
+    /// 隠れたウィンドウを動かす列の、WM_WINDOWPOSCHANGING の後の段 ([`super::place::moved_steps`])。
+    MoveHidden(Hwnd),
     /// 状態を変える。
     Effect(Effect),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
@@ -468,6 +470,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
                 if active && none { focus(ctx, thread, hwnd)? } else { Vec::new() }
             }
+            Step::MoveHidden(hwnd) => super::place::moved_steps(ctx.dll_mut(), hwnd)?,
             Step::Unfocus => unfocus(ctx, thread),
             Step::DropFocus => drop_focus(ctx, thread),
             Step::Effect(effect) => {
@@ -580,7 +583,8 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 let flags = match (moved, sized) {
                     (false, false) => flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE,
                     (true, true) => flags,
-                    (true, false) | (false, true) => return Err(unsupported(API, User32Case::ClientMoveOrSizeOnly)),
+                    (false, true) => flags | SWP_NOCLIENTMOVE,
+                    (true, false) => return Err(unsupported(API, User32Case::ClientMoveOrSizeOnly)),
                 };
                 let value = WindowPos { hwnd, after, rect: position(window.window), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
