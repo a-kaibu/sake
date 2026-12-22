@@ -17,7 +17,7 @@ use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::input::pointer::absolute_pixel;
 use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, point_lparam};
-use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU};
+use crate::win::user32::menu::WM_UAHINITMENU;
 use crate::win::user32::input::show::show_active;
 use crate::win::user32::input::keys::{VK_PACKET, us_char};
 use crate::win::user32::msg::{post, read_msg};
@@ -135,12 +135,9 @@ pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: 
 pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "ShowWindow";
-    // 見えないダイアログの中の WS_VISIBLE のコントロールを隠す (Windows 実機 guest/richedit.golden の hide.edit)。
     own_window(ctx, API, hwnd)?;
-    if command == SW_HIDE && let Some(control) = crate::win::user32::control::own_control(ctx, Hwnd(hwnd))?
-        && crate::win::user32::control::hide::hideable(ctx.dll(), control)
-    {
-        return Ok(Reply::Return(crate::win::user32::control::hide::hide(ctx, control, WAS_VISIBLE)?));
+    if matches!(command, SW_HIDE | SW_SHOW) && let Some((was, steps)) = crate::win::user32::control::hide::change(ctx.dll(), Hwnd(hwnd), command == SW_SHOW) {
+        return seq::run(ctx, at.thread, steps, Done::Value(if was { WAS_VISIBLE } else { FALSE }));
     }
     let window = own_window(ctx, API, hwnd)?;
     // 隠れたウィンドウを隠しても何も送らず、前は隠れていたと返す (SDL 1.2 は作った直後に隠す)。
@@ -312,7 +309,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     };
     // メニューの行があれば WM_WINDOWPOSCHANGED の後に WM_UAHINITMENU を送る (guest/showframed.golden)。無ければ送らない
     // (guest/showplain.golden)。
-    let menu = Send { hwnd: handle, message: WM_UAHINITMENU, wparam: Param::Value(0), lparam: Param::MenuInit(handle), check: Check::Equals(INIT_RESULT) };
+    let menu = Send { hwnd: handle, message: WM_UAHINITMENU, wparam: Param::Value(0), lparam: Param::MenuInit(handle), check: Check::MenuInit(handle) };
     steps.extend(menu_bar.then_some(Step::Send(menu)));
     // ポップアップの WM_SIZE と WM_MOVE は作ったときに送ってある。重なるウィンドウは、隠れている間に動かして送っていても、
     // 初めて見せるときにもう一度送る (guest/showmoved.golden)。

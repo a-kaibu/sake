@@ -98,6 +98,28 @@ pub struct Dib {
     pub palette: Vec<Quad>,
 }
 
+/// 他の DLL の面の画素を描く先にする、貸したメモリ DC ([`Gdi::lend`])。写せないので、返せるのは一度だけ。
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Lent {
+    /// DC。
+    dc: Hgdi,
+    /// 初めに選んだ、面の画素のビットマップ。
+    bitmap: Hgdi,
+}
+
+impl Lent {
+    /// ゲストへ渡すハンドル。
+    ///
+    /// # 契約
+    /// - 後: 貸した DC のハンドル @test(sake::guests dddc::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(crate) const fn handle(&self) -> u32 {
+        self.dc.0
+    }
+}
+
 /// ビットマップ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Bitmap {
@@ -656,6 +678,35 @@ impl Gdi {
     #[must_use]
     pub const fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
         Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
+    }
+
+    /// 面の画素 `dib` を描く先にするメモリ DC を貸す (IDirectDrawSurface7 と IDirect3DSurface9 の GetDC)。
+    ///
+    /// # 契約
+    /// - 拒む: 番号が尽きたら `None`
+    /// - 後: `dib` のビットマップを選んだ新しい DC @test(sake::guests dddc::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — ビットマップを入れた後で DC を入れられなければ、ビットマップを外してから返る
+    /// - 順序: ビットマップを入れてから DC を入れる
+    #[flux_rs::spec(fn(&mut Self, Dib) -> Option<Lent>)]
+    pub(crate) fn lend(&mut self, dib: Dib) -> Option<Lent> {
+        let bitmap = self.insert(Object::Bitmap(Bitmap::Dib(dib), None))?;
+        let dc = self.new_dc(Surface::Bitmap(bitmap), None);
+        let Some(dc) = self.insert(Object::Dc(dc)) else {
+            self.remove(bitmap);
+            return None;
+        };
+        Some(Lent { dc, bitmap })
+    }
+
+    /// 貸した DC とその面のビットマップを消す (ReleaseDC)。画素のメモリは面のものなので返さない。
+    ///
+    /// # 契約
+    /// - 後: 貸した DC と面のビットマップが無い。ゲストが DC に選び直した他のビットマップは残る @test(sake::guests dddc::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(crate) fn take_back(&mut self, lent: &Lent) {
+        self.retire_dc(lent.dc);
+        self.remove(lent.bitmap);
     }
 
     /// 画面の DC か。

@@ -1,4 +1,25 @@
 LIBRARY gdiplus.dll
 EXPORTS
-GdiplusStartup@12
+GdipCloneMatrix@8
+GdipCreateMatrix2@28
+GdipCreateMatrix3@12
+GdipCreateMatrix3I@12
+GdipCreateMatrix@4
+GdipDeleteMatrix@4
+GdipGetMatrixElements@8
+GdipInvertMatrix@4
+GdipIsMatrixEqual@12
+GdipIsMatrixIdentity@8
+GdipIsMatrixInvertible@8
+GdipMultiplyMatrix@12
+GdipRotateMatrix@12
+GdipScaleMatrix@16
+GdipSetMatrixElements@28
+GdipShearMatrix@16
+GdipTransformMatrixPoints@12
+GdipTransformMatrixPointsI@12
+GdipTranslateMatrix@16
+GdipVectorTransformMatrixPoints@12
+GdipVectorTransformMatrixPointsI@12
 GdiplusShutdown@4
+GdiplusStartup@12

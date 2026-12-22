@@ -161,6 +161,23 @@ pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
     }
 }
 
+/// 他の DLL の面 (DirectDraw の主面、Direct3D 9 の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
+/// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows)
+/// - 変える: user, env
+/// - 失敗: 変えうる user — `draw` が書く途中で止まる
+/// - 順序: 書いてから描いた印を付け、最後にホストへ見せる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn<F>(&mut User, &mut Env, Hwnd, F) -> Result<(), End>)]
+pub(in crate::win) fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, draw: F) -> Result<(), End> {
+    user.draw(hwnd, draw).ok_or(state("面を写すウィンドウが無い"))??;
+    present(user, env, hwnd);
+    Ok(())
+}
+
 /// 面の画素 `pixels` のウィンドウの画面。大きさが無ければ `None`。
 ///
 /// # 契約
@@ -331,7 +348,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     // 矩形の間は描かれない)。
     let update = core::mem::take(&mut window.update);
     let erase = window.erase;
-    let unframed = core::mem::take(&mut window.unframed);
+    let unframed = window.border.painted();
     let rect = update.bounds().map_or(Rect::default(), |area| {
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
@@ -482,10 +499,10 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
     let children_shown = super::family::descendants(ctx.dll(), Hwnd(hwnd)).into_iter().any(|child| super::family::shown(ctx.dll(), child));
     let shown = super::family::shown(ctx.dll(), Hwnd(hwnd));
     let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
-    let child = !super::family::listed(window.family);
     if !shown {
-        // 見えない子は更新の領域を持たない (Windows 実機 guest/ownedtool.golden の invalidate: TRUE を返し、WM_PAINT は来ない)。
-        return if child { Ok(Reply::Return(TRUE)) } else { Err(unsupported(API, User32Case::HiddenWindow)) };
+        // 見えないウィンドウは、子も親の無いものも更新の領域を持たない (Windows 実機 guest/ownedtool.golden・vclform.golden の invalidate: TRUE を
+        // 返し、WM_PAINT は来ない)。
+        return Ok(Reply::Return(TRUE));
     }
     if children_shown {
         return Err(unsupported(API, User32Case::InvalidateParentOfChildren));

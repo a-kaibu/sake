@@ -315,6 +315,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Texts { target, rest } => Ok(crate::win::kernel32::text_calls::returned(target, rest, result)),
         Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.gdi32, win.core.code_page, thread, result),
         Then::ImageListRead(reading) => crate::win::comctl32::imagelist::read_returned(&mut Ctx::new(win, env, at), *reading, result, contents),
+        Then::Mmio(job) => crate::win::winmm::mmio::run::returned(&mut Ctx::new(win, env, at), *job, result, contents),
         Then::Retrieve(retrieve) => super::retrieve::returned(&mut Ctx::new(win, env, at), thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),
         Then::Library => crate::win::kernel32::dynamic::returned(&mut Ctx::new(win, env, at), result),
@@ -376,7 +377,7 @@ fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> 
         Err(reply) => return Ok(reply),
     };
     let value = match index {
-        GWL_WNDPROC => window.proc_addr,
+        GWL_WNDPROC => return Ok(Reply::Return(super::control::edit::shown_proc(ctx, Hwnd(hwnd))?)),
         GWL_HINSTANCE => window.instance,
         GWL_HWNDPARENT => super::family::parent_word(window.family),
         GWL_ID => super::family::id_word(window.family),

@@ -35,7 +35,8 @@ struct Guest {
     exit: Option<u32>,
     #[serde(default)]
     stderr: bool,
-    codepage: Option<u16>,
+    #[serde(default = "codepage_default")]
+    codepage: u16,
     file: Option<String>,
     #[serde(default = "safeseh_default")]
     safeseh: bool,
@@ -60,6 +61,11 @@ struct Guest {
 /// 全て拒む (SafeSEH の表と NO_SEH は sehsafe と sehnoseh で確かめる)。
 const fn safeseh_default() -> bool {
     true
+}
+
+/// 既定では、CI の Windows のコードページで比べる。
+const fn codepage_default() -> u16 {
+    1252
 }
 
 /// 既定では、偽のホストの様々な振る舞いでも比べる。
@@ -137,12 +143,12 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
             writeln!(out, "pub const {upper}_FILE: &str = {};", literal(&file))?;
         }
         writeln!(out)?;
-        let codepage = entry.codepage.map_or_else(|| String::from("None"), |page| format!("Some({page})"));
         writeln!(
             table,
-            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {codepage}, sake: {} }},",
+            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {}, sake: {} }},",
             literal(name),
             literal(&file),
+            entry.codepage,
             !entry.measured_only,
         )?;
     }
@@ -171,7 +177,7 @@ const RUNTIMES: [&str; 1] = ["msvcrt"];
 const DLLS: [&str; 25] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35", "msimg32"];
 
 fn build() -> Result<(), String> {
-    let (out, guest) = sake_guestbuild::dirs()?;
+    let (out, guest) = sake_guestbuild::dirs(&[""])?;
     let mut libs = Vec::new();
     for dll in DLLS {
         let lib = out.join(format!("{dll}.lib"));
