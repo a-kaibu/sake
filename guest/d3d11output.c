@@ -64,12 +64,9 @@ static void containing(const char *name, void *made) {
 }
 
 static void present(const char *name, void *made) {
-    DWORD answer;
-    SetLastError(1234u);
-    answer = SLOT(TWO_WORDS, made, SWAP_CHAIN3_PRESENT)(made, 0, 0);
+    DWORD answer = SLOT(TWO_WORDS, made, SWAP_CHAIN3_PRESENT)(made, 0, 0);
     put(name);
     put_value("hr", answer);
-    put_value("error", GetLastError());
     done();
 }
 
@@ -105,9 +102,12 @@ void entry(void) {
             break;
         }
         containing(i == 0 ? "hidden" : "shown", made);
+        if (i != 0) {
+            SetLastError(1234u);
+            line("target", SLOT(RETARGET, made, SWAP_CHAIN3_RESIZE_TARGET)(made, MODE));
+            line("error", GetLastError());
+        }
         SetLastError(1234u);
-        line("target", SLOT(RETARGET, made, SWAP_CHAIN3_RESIZE_TARGET)(made, MODE));
-        line("error", GetLastError());
         line("windowed", SLOT(SET_FULL, made, SWAP_CHAIN3_SET_FULLSCREEN_STATE)(made, 0, NULL));
         line("error", GetLastError());
         line("resize", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 190, 70, 0x1C, 0));

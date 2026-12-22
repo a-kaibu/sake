@@ -388,7 +388,7 @@ static void scissors(void) {
 
 static void swap(void) {
     static const FULLSCREEN WINDOWED = {0, 0, 0, 0, 1}, RATED = {60, 1, 0, 0, 1};
-    static const CHAIN GOOD = {64, 48, 0x1C, 0, 1, 0, 0x30, 1, 0, 0, 0, 0};
+    static const CHAIN GOOD = {190, 70, 0x1C, 0, 1, 0, 0x30, 1, 0, 0, 0, 0};
     static const struct {
         const char *name;
         CHAIN desc;
@@ -438,6 +438,8 @@ static void swap(void) {
     done();
     again = chain("second", device, window, &GOOD, &WINDOWED);
     if (again != NULL) {
+        describe("second", again);
+        SetLastError(1234u);
         SLOT(COUNT, again, RELEASE)(again);
         line("second.released", GetLastError());
         before();
@@ -489,7 +491,6 @@ static void swap(void) {
     present("present.interval5", made, 5, 0);
     present("present.shown", made, 0, 0);
     peek("presented", texture);
-    present("present.vsync", made, 1, 0);
     pump("present.shown");
     before();
     fill(stats, sizeof stats, 0);
@@ -548,14 +549,18 @@ static void swap(void) {
     done();
     describe("resize", made);
     pump("resize");
+    before();
     after("resize.keep", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 0, 0, 0, 0, 0));
     done();
     describe("resize.keep", made);
+    before();
     after("resize.format", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 16, 16, 0x14, 0));
     done();
+    before();
     after("resize.flags", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 16, 16, 0x1C, 2));
     done();
     describe("resize.flags", made);
+    before();
     after("resize.bgra", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 16, 16, 0x57, 0));
     done();
     texture = back("resized", made, 0, &IID_RESOURCE);

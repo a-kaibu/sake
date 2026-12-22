@@ -12,8 +12,6 @@
 IMPORT DWORD WINAPI CreateDXGIFactory(const IID *iid, void **out);
 IMPORT DWORD WINAPI CreateDXGIFactory1(const IID *iid, void **out);
 IMPORT int WINAPI GetSystemMetrics(int index);
-IMPORT BOOL WINAPI GlobalMemoryStatusEx(DWORD *status);
-IMPORT HANDLE WINAPI MonitorFromWindow(HANDLE window, DWORD flags);
 
 typedef struct {
     unsigned short description[128];
@@ -73,8 +71,6 @@ static void describe(void *adapter, DWORD slot, const char *name) {
     put_value("video", desc.video);
     put_value("system", desc.system);
     put_value("shared_any", desc.shared != 0);
-    put_value("shared_raw", desc.shared);
-    put_value("luid_raw", desc.luid_low);
     put_value("luid", (desc.luid_low | desc.luid_high) != 0);
     put_value("flags", desc.flags);
     put_value("beyond", desc.beyond);
@@ -106,9 +102,6 @@ static void outputs(void *adapter) {
         put_value("attached", (DWORD)desc.attached);
         put_value("rotation", desc.rotation);
         put_value("monitor", desc.monitor != NULL);
-        put_value("monitor_raw", (DWORD)desc.monitor);
-        put_value("right_raw", (DWORD)desc.right);
-        put_value("bottom_raw", (DWORD)desc.bottom);
         put_value("beyond", desc.beyond);
         put_value("release", SLOT(COUNT, output, RELEASE)(output));
         put("\r\n");
@@ -187,15 +180,6 @@ static void factory(const char *name, DWORD(WINAPI *create)(const IID *, void **
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("dxgifirst: start\r\n");
-    {
-        static DWORD status[16];
-        status[0] = 64;
-        GlobalMemoryStatusEx(status);
-        put_value("total_low", status[2]);
-        put_value("total_high", status[3]);
-        put_value("primary", (DWORD)MonitorFromWindow(NULL, 1));
-        put("\r\n");
-    }
     factory("create1.factory", CreateDXGIFactory1, &IID_DXGI_FACTORY, FACTORY2_ENUM_ADAPTERS);
     factory("create.factory", CreateDXGIFactory, &IID_DXGI_FACTORY, FACTORY2_ENUM_ADAPTERS);
     factory("create1.factory1", CreateDXGIFactory1, &IID_DXGI_FACTORY1, FACTORY2_ENUM_ADAPTERS1);
