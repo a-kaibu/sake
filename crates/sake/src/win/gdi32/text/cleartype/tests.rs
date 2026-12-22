@@ -17,7 +17,7 @@ fn the_coordinates_round_halves_up() {
 fn picture(bold: bool) -> Vec<String> {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let (_, bytes) = fonts.into_iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    let file = FontFile::parse("msgothic.ttc", &bytes).unwrap();
+    let file = FontFile::parse(&bytes).unwrap();
     let face = &file.faces[0];
     let (_, glyph) = face.cmap.iter().find(|(code, _)| *code == u32::from('あ')).unwrap();
     let image = image(&file.contours(face, *glyph).unwrap(), face.upm, |size| face.dropout(size), 24, bold).unwrap();

@@ -43,7 +43,7 @@ pub(super) fn is_installed_locale(key: &[u16]) -> bool {
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str) -> Option<&FontFile>)]
 fn machine_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, path: &str) -> Option<&'a FontFile> {
     let name = path.rsplit('\\').next()?;
-    ctx.view().gdi32.system.iter().find(|file| file.name.eq_ignore_ascii_case(name))
+    ctx.view().gdi32.system.iter().find(|file| file.machine.as_deref().is_some_and(|known| known.eq_ignore_ascii_case(name)))
 }
 
 /// 書体 `look` の、機械のフォントのファイルと、その中の面の番号。

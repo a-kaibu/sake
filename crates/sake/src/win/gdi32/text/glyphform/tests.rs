@@ -16,7 +16,7 @@ const GLYPH_SCREEN: u16 = 12348;
 fn letter(glyph: u16, shade: Shade, bold: bool) -> Option<Form> {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let (_, bytes) = fonts.iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    let file = FontFile::parse("msgothic.ttc", bytes).unwrap();
+    let file = FontFile::parse(bytes).unwrap();
     form(&file.hinted(&file.faces[2], glyph, Ppem { wide: 24, tall: 24 }).unwrap(), shade, bold, (-3, 21))
 }
 

@@ -326,8 +326,8 @@ struct Written<'a> {
 /// 一つのフォントのファイル: 中身と面。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FontFile {
-    /// ファイルの名前 (C:\Windows\Fonts の下の名前)。
-    pub name: String,
+    /// 機械のフォントなら、ファイルの名前。ゲストが渡した中身なら無い。
+    pub machine: Option<String>,
     /// 面 (TTC の目録の順)。
     pub faces: Vec<Face>,
     /// 埋め込みビットマップの表 (同じ表を指す面は一つを分け合う)。
@@ -512,15 +512,15 @@ fn shared_strikes(tables: &Tables<'_>, strikes: &mut Vec<Strikes>) -> Option<usi
 }
 
 impl FontFile {
-    /// 名前 `name` のファイルの中身から面を読む。
+    /// ファイルの中身から面を読む。
     ///
     /// # 契約
     /// - 拒む: 目録・名前表・cmap・head・OS/2・post・hhea・hmtx を読めない面があれば `None`
     /// - 後: 目録の順の面 (名前・文字の対応・寸法の欄・送り幅・埋め込みビットマップ) @test(the_collection_faces_are_named_in_every_language)
     ///
     /// 篩型で絞らない: 中身はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&str, &[u8]) -> Option<FontFile>)]
-    pub fn parse(name: &str, bytes: &[u8]) -> Option<FontFile> {
+    #[flux_rs::spec(fn(&[u8]) -> Option<FontFile>)]
+    pub fn parse(bytes: &[u8]) -> Option<FontFile> {
         let mut faces = Vec::new();
         let mut bitmaps = Vec::new();
         for dir in directories(bytes)? {
@@ -546,7 +546,7 @@ impl FontFile {
             let left_bearing = tables.get(*b"hhea")?.i16(12)?;
             faces.push(Face { names, left_bearing, english, japanese, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, outline, spellings, directory: dir, long_offsets, behaviors, strikes, linear, scan_control, bitmaps: shared_strikes(&tables, &mut bitmaps) });
         }
-        Some(FontFile { name: name.to_owned(), faces, strikes: bitmaps, bytes: bytes.into() })
+        Some(FontFile { machine: None, faces, strikes: bitmaps, bytes: bytes.into() })
     }
 
     /// 面 `face` のグリフ `glyph` の送り幅が大きさに比例し始める em の画素の数 (LTSH の yPels)。
