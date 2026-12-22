@@ -2630,6 +2630,8 @@ sake::guests spikeys::any_working_host_matches_windows
 sake::guests spikeys::the_default_host_matches_windows
 sake::guests spikrkr::any_working_host_matches_windows
 sake::guests spikrkr::the_default_host_matches_windows
+sake::guests spimods::any_working_host_matches_windows
+sake::guests spimods::the_default_host_matches_windows
 sake::guests spincount::any_working_host_matches_windows
 sake::guests spincount::the_default_host_matches_windows
 sake::guests spinzero::any_working_host_matches_windows

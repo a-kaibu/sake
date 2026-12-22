@@ -4846,6 +4846,11 @@ about = "ImageList_Read・InitCommonControls・OleInitialize・CreateStreamOnHGl
 golden = true
 
 [[guest]]
+name = "spimods"
+about = "SystemParametersInfoA と WNetGetUniversalNameA を呼んだ後に読み込まれている DLL のゲスト (`guest/spimods.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
 name = "loadd2d"
 about = "d2d1.dll と dwrite.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd2d.c`)。"
 golden = true
