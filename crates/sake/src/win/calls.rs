@@ -208,7 +208,7 @@ impl Windows {
         match loaded {
             Ok(()) => self.resume(env, thread, frame, eax),
             Err(sake_cpu::exec::Exit::Trap(trap)) => self.raise(env, thread, crate::run::exception(eip, trap, mxcsr)?),
-            Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp) => Err(state("戻り値を積めない")),
+            Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp | sake_cpu::exec::Exit::LoadSegment(_)) => Err(state("戻り値を積めない")),
         }
     }
 

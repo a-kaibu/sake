@@ -13,6 +13,7 @@ mod apply;
 pub(crate) mod cases;
 pub(crate) mod keyboard;
 pub mod keys;
+pub(super) mod late;
 /// カーソルの位置と囲い。
 pub(in crate::win::user32) mod cursor;
 #[cfg(kani)]
@@ -27,6 +28,7 @@ pub(in crate::win::user32) mod focus;
 pub(in crate::win::user32) mod foreground;
 mod show;
 mod steps;
+mod target;
 pub(crate) mod track;
 mod under;
 
@@ -36,12 +38,13 @@ use kome::ThreadId;
 
 use self::activation::Activation;
 use self::raw::{Origin, Raw};
+pub(in crate::win::user32) use self::target::mouse_target;
 pub use self::apply::apply;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
 pub(super) use self::steps::{Focused, Place, activated_steps};
 use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::Step;
-use super::{Hwnd, Message, Point, TickCount};
+use super::{Family, Hwnd, Message, Point, Role, TickCount, Window};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::unsupported;
@@ -81,6 +84,8 @@ pub const SWP_ZORDER: u32 = 0x0003;
 /// Z 順だけを変えた後の WM_WINDOWPOSCHANGED の組 (Windows 実機)。
 pub const SWP_ZORDER_CHANGED: u32 = 0x0000_1803;
 
+/// WS_EX_NOPARENTNOTIFY。
+pub(super) const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// MK_* の組。
 const MK_LBUTTON: u32 = 0x0001;
 const MK_RBUTTON: u32 = 0x0002;
@@ -182,6 +187,8 @@ pub struct Desktop {
     /// 活性化とフォーカスのやりとりをしている相手の、別のスレッドのウィンドウ。やりとりの間の WM_SETFOCUS と
     /// WM_KILLFOCUS の wParam になる (Windows 実機 guest/mcivideo.golden: 動画の装置を閉じるとき)。
     pub partner: Option<Hwnd>,
+    /// まだ積んでいないマウスの動き ([`late`])。
+    pub(super) moved: Option<late::Moved>,
     serial: u64,
 }
 
@@ -230,6 +237,7 @@ impl Desktop {
             capture: None,
             leaving: None,
             partner: None,
+            moved: None,
             serial: 0,
         }
     }
@@ -353,6 +361,20 @@ fn client_lparam(user: &User, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
     Ok(point_lparam(client.to_client(pt)))
 }
 
+/// スレッド `thread` のウィンドウがマウスを捕まえていれば、まだ取り出していないボタンの入力をそこへ向ける ([`super::Queue::aim_buttons`])。
+///
+/// # 契約
+/// - 拒む: 待ち行列が無ければ内部の不変条件の違反
+/// - 後: 捕まえたウィンドウがそのスレッドのものなら、列のボタンの入力の宛先がそのウィンドウ。他は何もしない @test(sake::guests dlgspy::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない
+pub(super) fn aim_buttons(user: &mut User, thread: ThreadId) -> Result<(), End> {
+    let Some(capture) = user.desktop.capture else { return Ok(()) };
+    let Some(client) = user.window(capture.0).filter(|window| window.thread == thread).map(|window| window.client) else { return Ok(()) };
+    super::msg::queue(user, thread)?.aim_buttons(capture, client);
+    Ok(())
+}
+
 /// 点の lParam (下位 16 ビットが横、上位が縦)。
 ///
 /// # 契約
@@ -405,25 +427,11 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
 pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>, extra: u32) -> Result<(), End> {
     track::moved_out(user, env)?;
     let pt = user.desktop.cursor;
-    let Some((hwnd, captured)) = mouse_target(user, pt, false) else { return Ok(()) };
+    let Some((hwnd, captured)) = mouse_target(user, pt, false)? else { return Ok(()) };
     track::deliver_leaving(user, env)?;
     let lparam = client_lparam(user, hwnd, pt)?;
     let mk = user.desktop.mk();
     queue_input(user, env, hwnd, (WM_MOUSEMOVE, mk, lparam), Kind::Mouse { button: None, captured }, extra)
-}
-
-/// マウスのボタン。
-const BUTTONS: u32 = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON;
-
-/// マウスのメッセージの宛先: 点の下にこのアプリのウィンドウがあるか、ボタンの出来事 (`button`) かボタンを押している
-/// 間は SetCapture のウィンドウ (捕まえた印つき)。捕まえていなければ点の下の見えるウィンドウ。Windows 実機: ボタンを
-/// 押していなければ、他のアプリの上の動きは捕まえたウィンドウへ届かない (guest/capture.golden)。
-///
-/// # 契約
-/// - 拒む: 宛先が無ければ `None`
-/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows) @test(a_point_over_a_shown_child_finds_its_window)
-pub(super) fn mouse_target(user: &User, pt: Point, button: bool) -> Option<(Hwnd, bool)> {
-    under::aim(user.desktop.capture, user.window_at(pt), button || user.desktop.mk() & BUTTONS != 0)
 }
 
 /// ボタンのメッセージの番号 (押したか離したか)。
@@ -468,16 +476,15 @@ const fn button_vk(button: Button) -> Vk {
 fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32, origin: Origin) -> Result<(), End> {
     let from = user.desktop.cursor;
     let moved = Raw::Mouse { origin, buttons: 0, dx: x.wrapping_sub(from.x), dy: y.wrapping_sub(from.y) };
-    let pt = on_screen(user.desktop.screen, x, y);
     if moved == (Raw::Mouse { origin, buttons: 0, dx: 0, dy: 0 }) {
         return Ok(());
     }
     let legacy = raw::sent(user, env, raw::USAGE_MOUSE, moved)?;
-    if pt == from {
+    if !late::put(user, x, y) || !legacy {
         return Ok(());
     }
-    user.desktop.cursor = pt;
-    if legacy { mouse_move(user, env, origin.extra()) } else { Ok(()) }
+    user.desktop.moved = None;
+    mouse_move(user, env, origin.extra())
 }
 
 /// 画面の内へ収めた点。
@@ -490,22 +497,6 @@ fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32, origin: Origi
 fn on_screen(screen: Screen, x: i32, y: i32) -> Point {
     let (width, height) = screen.size();
     Point { x: x.clamp(0, width.saturating_sub(1)), y: y.clamp(0, height.saturating_sub(1)) }
-}
-
-/// SetCursorPos の動き: カーソルを置いて、位置が変わらなくても下のウィンドウへ WM_MOUSEMOVE を積む (guest/rawmsg.golden の
-/// cursor.set.same)。生の入力にはならない (cursor.set)。
-///
-/// # 契約
-/// - 拒む: `queue_input` の拒むもの
-/// - 後: 画面の内へ収めた位置にカーソルがあり、下にウィンドウがあれば WM_MOUSEMOVE が列にある @test(sake::guests rawmsg::the_default_host_matches_windows)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — カーソルを動かした後で積む途中で止まる
-///
-/// 篩型で絞らない: 座標はどの値でも (収めて写すだけ)
-#[flux_rs::spec(fn(&mut User, &mut Env, i32, i32) -> Result<(), End>)]
-pub(super) fn place_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
-    user.desktop.cursor = on_screen(user.desktop.screen, x, y);
-    mouse_move(user, env, 0)
 }
 
 /// ホストからの入力の機器の出来事一つを処理する ([`inject_event`])。
@@ -529,6 +520,9 @@ pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEven
 /// - 失敗: 変えうる env, user — 非同期のキーの状態を変えた後で拒むか、積む途中で止まる @test(the_input_scenario_matches_windows)
 /// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
 pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent, origin: Origin) -> Result<(), End> {
+    if !matches!(event, InputEvent::Move { .. }) {
+        late::overdue(user, env)?;
+    }
     match event {
         InputEvent::Move { x, y } => {
             user.desktop.pointer.host_moved(Point { x, y });
@@ -541,16 +535,20 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
                 return Ok(());
             }
             let pt = user.desktop.cursor;
-            let Some((hwnd, captured)) = mouse_target(user, pt, true) else { return Ok(()) };
+            let Some((hwnd, captured)) = mouse_target(user, pt, true)? else { return Ok(()) };
             track::deliver_leaving(user, env)?;
             if down {
                 let root = user.root(hwnd).ok_or(state("押したウィンドウの一番上の親が無い"))?;
                 if !user.desktop.activation.focused() || user.desktop.activation.active() != Some(root) {
                     return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));
                 }
+                if !notifies_measured(user, hwnd, root, button) {
+                    return Err(unsupported(INPUT, User32Case::MouseOverChild));
+                }
                 // 他のアプリが前面なら、押した時に前面になる (Windows 実機 guest/dxclick.golden)。
                 if user.desktop.activation.behind() {
-                    let steps = foreground::foreground_steps(user, root);
+                    let mut steps = vec![Step::Succeed];
+                    steps.extend(foreground::foreground_steps(user, root));
                     deliver(user, env, root, steps)?;
                 }
             }
@@ -579,6 +577,20 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
         }
         InputEvent::Focus { focused } => host_focus(user, env, focused),
         InputEvent::Ime(_) => Err(unsupported(INPUT, InputCase::ImeInput)),
+    }
+}
+
+/// 子 `hwnd` を押したときの親への知らせ (WM_PARENTNOTIFY) を測った形か: WS_EX_NOPARENTNOTIFY の子と一番上のウィンドウは知らせず、他は
+/// 一番上の親 `root` の直の子のコントロールを左のボタンで押したときを測った (Windows 実機 guest/ctlinput.golden の check.down)。
+///
+/// # 契約
+/// - 後: 知らせないか、測った形なら真 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
+fn notifies_measured(user: &User, hwnd: Hwnd, root: Hwnd, button: Button) -> bool {
+    match user.window(hwnd.0) {
+        Some(Window { family: Family::Child { parent, .. }, role, ex_style, .. }) => {
+            ex_style & WS_EX_NOPARENTNOTIFY != 0 || (*parent == root && matches!(role, Role::Control(_)) && button == Button::Left)
+        }
+        Some(_) | None => true,
     }
 }
 

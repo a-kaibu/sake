@@ -49,6 +49,9 @@ BUILD = r"^Cargo\.(?:toml|lock)$"
 RUNNER = r"^(?:\.config/nextest\.toml|scripts/ci/test\.sh)$"
 # 変えたら、全てのゲストの試験に関わるもの。
 GUEST_TOOLS = re.compile(r"^crates/sake-(?:guestbuild/|testkit/build\.rs$)")
+# 変えたら、Linux のゲストを動かす試験の全て (LINUX_TESTS の binary) に関わるもの。
+LINUX_GUESTS = re.compile(r"^guest/linux/")
+LINUX_TESTS = ("sake-linux::native", "sake-linux::run", "sake-cli::linux")
 # 製品かゲストの、試験と証明の結果を変えうるもの。
 PRODUCT = re.compile(r"^(?:crates/(?!sake-lint/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)|guest/)")
 # 一つの変更を通る試験・証明のうち、走らせる数の上限。
@@ -600,6 +603,8 @@ def select_tests(change, table):
     # 試験の補助・表・データを変えたら、それを使う binary の試験を一つの組にする。
     wide = []
     for path in change.files:
+        if LINUX_GUESTS.match(path):
+            chosen |= set().union(*(tests_of(listed, binary, None) for binary in LINUX_TESTS))
         if NODE.match(path):
             chosen |= tests_of(listed, NODE_TESTS, None)
         if re.match(r"crates/[^/]+/tests/", path) and not path.startswith("crates/sake-lint/"):
@@ -765,7 +770,9 @@ def write_tests(change, tests, folder):
     packages, filters = {f"--package={UNIFIER}"}, []
     for binary in sorted({row.partition(" ")[0] for row in tests}):
         name = binary.partition("::")[2]
-        packages |= {f"--package={binary.partition('::')[0]}", f"--test={name}" if name else "--lib"}
+        # (nextest は、コマンドの中の試験を `crate::bin/名前` と書く)
+        target = f"--bin={name.removeprefix('bin/')}" if name.startswith("bin/") else f"--test={name}" if name else "--lib"
+        packages |= {f"--package={binary.partition('::')[0]}", target}
         names = sorted(row.partition(" ")[2] for row in tests if row.partition(" ")[0] == binary)
         filters.append(f"--filterset=binary_id(={binary}) and ({' or '.join(f'test(={name})' for name in names)})")
     if everything:

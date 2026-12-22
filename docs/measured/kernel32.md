@@ -389,6 +389,11 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - 値そのものはヒープの見出しと区画の並びで決まり、実行のたびに変わる。大きさを決めたヒープ (初め 0x1000、最大 0x10000) の作ったばかりの
   答えは 0xF000。
 
+## ファイルでない番号への ReadFile・WriteFile・SetEndOfFile (guest/filepseudo.golden、CI の Windows、2026-12-22、体験版 2037)
+
+- 疑似ハンドル (現在のプロセスの 0xFFFFFFFF・現在のスレッドの 0xFFFFFFFE) と NULL は、どれも FALSE で ERROR_INVALID_HANDLE。
+- ReadFile と WriteFile は、大きさが 0 でもバッファが NULL でも同じ答えで、数えた大きさへ 0 を書き、バッファには触れない。
+
 ## ファイルの時刻と番号 (guest/filetimes.golden・fileinfo.golden・attrex.golden、808)
 
 - 消すか移して空いた名前を 15 秒の中に作り直すと、作った時刻を引き継ぐ (番号は新しい)。ディレクトリも別に引き継ぐ。時刻を比べる計測を 15 秒の中に

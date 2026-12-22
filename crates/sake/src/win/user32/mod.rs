@@ -357,7 +357,7 @@ pub struct User {
     pub accels: accel::Accels,
     /// スレッドごとの文字の挿入点。
     pub carets: caret::Carets,
-    /// スレッドごとの IME の入り切り。
+    /// スレッドごとの IME の状態。
     pub ime: ime::Switches,
     /// メニュー。
     pub menus: menu::Menus,
@@ -499,14 +499,17 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
-    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.cursors, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.touches, self.windows
+    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し ([`ime::Switches::windowless`])、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.carets, self.cursors, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.timers, self.touches, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         if let Family::Child { parent, .. } = window.family
             && let Some(entry) = self.windows.get_mut(&parent)
         {
             entry.children.retain(|child| *child != hwnd);
+        }
+        if !self.windows.values().any(|other| other.thread == window.thread) {
+            self.ime_windows.windowless(window.thread);
         }
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
         self.queues.forget_window(hwnd);
@@ -535,9 +538,9 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
-    /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.touches, self.windows
-    /// - 失敗: 変えうる self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime_windows, self.menus, self.msgwaits, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.touches, self.windows
+    /// - 失敗: 変えうる self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -546,7 +549,6 @@ impl User {
                 owned.push(*hwnd);
             }
         }
-        self.ime_windows.forget(thread);
         let mut props = Vec::new();
         for hwnd in owned {
             self.creating.remove(&hwnd);
@@ -556,6 +558,7 @@ impl User {
             }
         }
         self.openings.remove(&thread);
+        self.ime.exited(thread);
         self.timers.retain(|timer| timer.thread != thread);
         self.msgwaits.remove(&thread);
         self.carets.remove(&thread);

@@ -4,7 +4,7 @@ use super::{Align, Color, Label, Look, Mnemonic, Paints, check_text, edge, mnemo
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::{Op, TextSize};
 use crate::win::gdi32::surface::Area;
-use crate::win::user32::control::button::Shown;
+use crate::win::user32::control::look::Shown;
 
 #[test]
 fn the_edge_gives_the_corners_to_the_lower_right() {

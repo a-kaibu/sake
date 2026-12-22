@@ -264,6 +264,7 @@ pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
         Op::Ret { pop } => flow::ret(e, eip, pop),
         Op::Leave => flow::leave(e, eip),
         Op::Str { op, width, rep, seg, addr } => string::string(e, eip, next, string::Str { op, width, rep, seg, addr }),
+        Op::StoreSegment { .. } | Op::LoadSegment { .. } => flow::segment(e, eip),
         Op::Nop => e.commit(),
         Op::Trap(trap) => flow::trap(e, eip, next, trap),
         Op::Into => flow::into_overflow(e, next),

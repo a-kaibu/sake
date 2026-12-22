@@ -2,6 +2,7 @@
 
 use crate::alu::{self, Update};
 use crate::inst::{Alu, FlagOp, MulDiv, Op, Place, Trap, Unary};
+use crate::segment::SegmentLoad;
 use crate::state::{Flags, Reg, RegRef, Width};
 
 use super::{Bus, Ctx, Done, Exit, Store, address_of, offset_of, segment_base};
@@ -285,6 +286,18 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             Op::Rdtsc => return Err(Exit::TimeStamp),
+            Op::StoreSegment { width, dst, src } => {
+                let value = u32::from(self.old.selectors.get(src));
+                let width = match dst {
+                    Place::Reg(_) => width,
+                    Place::Mem(_) => Width::W16,
+                };
+                Done::store(self.write(width, dst, value))
+            }
+            Op::LoadSegment { dst, src } => {
+                let [low, high, ..] = self.read(Width::W16, src)?.to_le_bytes();
+                return Err(Exit::LoadSegment(SegmentLoad { dst, selector: u16::from_le_bytes([low, high]), next: self.next.eip }));
+            }
             Op::Trap(trap) => match trap {
                 Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) | Trap::SimdError(_) | Trap::Protection => return Err(Exit::Trap(trap)),
                 Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep => {

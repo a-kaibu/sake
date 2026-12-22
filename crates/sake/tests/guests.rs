@@ -144,6 +144,12 @@ fn menupairs_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("menupairs"), Ok(()));
 }
 
+/// `guest/imewnd.c` (既定の IME のウィンドウと入力文脈の状態) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn imewnd_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("imewnd"), Ok(()));
+}
+
 /// `guest/winnls.c` (IME の入り切り) は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn winnls_matches_japanese_windows() {
