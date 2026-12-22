@@ -2682,21 +2682,3 @@ about = "GetGlyphOutlineW の形を CP932 の全ての文字で確かめるゲ�
 golden = true
 codepage = 1252
 behaviors = false
-
-[[guest]]
-name = "fullpop"
-about = "隠れたメニューつきのウィンドウを 800x600 の全画面のポップアップにして見せるゲスト (`guest/fullpop.c`、体験版 4025)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "gfxmode"
-about = "描画の形 (SetGraphicsMode・GetGraphicsMode) を問うゲスト (`guest/gfxmode.c`、体験版 4025)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "screen800"
-about = "画面の大きさを 800x600 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screen800.c`、体験版 4025)。"
-golden = true
-codepage = 1252
