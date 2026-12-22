@@ -9,6 +9,7 @@
  * - ansi.*: 0x80 以上の文字を、W で作った表に A と W の関数で渡す。
  * - to.*: ウィンドウの種類ごとに受けたメッセージ (無効・最小化・マウスを捕まえたとき・ウィンドウでない値)。
  * - sys.*: システムメニューの番号。システムメニューのあるウィンドウとないウィンドウ、メニューの行にも同じ番号があるとき。
+ * - fresh.*: GetSystemMenu を一度も呼んでいないウィンドウの、知らせのメニューと後の GetSystemMenu のハンドル、二つ目のウィンドウの知らせのメニューと同じか。
  * - item.*: メニューの灰色と無効の項目、灰色のポップアップの中の項目。
  * メッセージのメニューのハンドルは名前 (bar・sub の番号・sys・それを持つ sysbar) で書く。各呼び出しの前に最後のエラーを 1234 にする。
  */
@@ -32,6 +33,7 @@ IMPORT HANDLE WINAPI LoadMenuA(HINSTANCE instance, LPCSTR name);
 IMPORT HANDLE WINAPI GetMenu(HWND hwnd);
 IMPORT HANDLE WINAPI GetSubMenu(HANDLE menu, int position);
 IMPORT HANDLE WINAPI GetSystemMenu(HWND hwnd, BOOL revert);
+IMPORT int WINAPI GetMenuItemCount(HANDLE menu);
 IMPORT BOOL WINAPI SetMenu(HWND hwnd, HANDLE menu);
 IMPORT BOOL WINAPI EnableMenuItem(HANDLE menu, UINT item, UINT how);
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
@@ -48,6 +50,7 @@ IMPORT BOOL WINAPI ReleaseCapture(void);
 static int recording;
 static DWORD received;
 static HANDLE system_menu;
+static HANDLE told[2];
 
 static void put_menu(HWND hwnd, HANDLE value) {
     HANDLE bar = GetMenu(hwnd);
@@ -85,6 +88,12 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     received++;
+    if (msg == 0x0116u) {
+        told[0] = (HANDLE)wparam;
+    }
+    if (msg == 0x0117u) {
+        told[1] = (HANDLE)wparam;
+    }
     if (recording == 2) {
         put("  got msg=");
         put_hex(msg);
@@ -262,6 +271,28 @@ static void items(const char *kind, HWND hwnd) {
     }
 }
 
+static void fresh(HINSTANCE instance) {
+    HWND first = window(instance, OVERLAPPED, NULL);
+    HWND second = window(instance, OVERLAPPED, NULL);
+    HANDLE bar;
+    HANDLE popup;
+    system_menu = NULL;
+    shown("fresh.first", TranslateAcceleratorA, first, 0xF060, 0x41);
+    bar = told[0];
+    popup = told[1];
+    line("fresh.bar.null", bar == NULL);
+    line("fresh.popup.of.bar", GetSubMenu(bar, 0) == popup);
+    line("fresh.popup.count", (DWORD)GetMenuItemCount(popup));
+    line("fresh.popup.kept", GetSystemMenu(first, 0) == popup);
+    system_menu = GetSystemMenu(first, 0);
+    shown("fresh.after", TranslateAcceleratorA, first, 0xF060, 0x41);
+    line("fresh.bar.kept", told[0] == bar);
+    system_menu = NULL;
+    shown("fresh.second", TranslateAcceleratorA, second, 0xF060, 0x41);
+    line("fresh.shared.bar", told[0] == bar);
+    line("fresh.shared.popup", told[1] == popup);
+}
+
 void entry(void) {
     static WNDCLASSA wc;
     HINSTANCE instance;
@@ -324,6 +355,7 @@ void entry(void) {
     EnableWindow(plain, 0);
     shown("sys.disabled.close", TranslateAcceleratorA, plain, 0xF060, 0x41);
     EnableWindow(plain, 1);
+    fresh(instance);
     gone = window(instance, OVERLAPPED, NULL);
     DestroyWindow(gone);
     shown("to.gone", TranslateAcceleratorA, gone, 5, 0x41);
