@@ -1,13 +1,13 @@
 LIBRARY ole32.dll
 EXPORTS
-CoInitialize@4
-CoUninitialize@0
-StringFromGUID2@12
 CoCreateGuid@4
-CreateStreamOnHGlobal@12
-CoGetMalloc@8
-OleInitialize@4
-OleUninitialize@0
 CoCreateInstance@20
+CoGetMalloc@8
+CoInitialize@4
 CoTaskMemAlloc@4
 CoTaskMemFree@4
+CoUninitialize@0
+CreateStreamOnHGlobal@12
+OleInitialize@4
+OleUninitialize@0
+StringFromGUID2@12
