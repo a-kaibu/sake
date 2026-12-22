@@ -155,7 +155,7 @@ fn ddraw_mode_words() {
 }
 
 use super::api::ClipperRefusal;
-use super::blit::Rect;
+use super::plane::Rect;
 /// 貸した DC の有無とハンドルの全ての組。記録と同じ数値で照合する (DDERR_NODC・DDERR_INVALIDPARAMS)。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -502,6 +502,4 @@ fn ddraw_surface_plans_are_consistent() {
     }
 }
 
-use super::api::ClipperRefusal;
 use super::plane::Format;
-use super::plane::Rect;
