@@ -30,7 +30,7 @@ static void add(char unit) {
     row[filled++] = unit;
 }
 
-static void add_text(const char *text) {
+static inline void add_text(const char *text) {
     while (*text != 0) {
         add(*text++);
     }
@@ -44,7 +44,7 @@ static void add_hex(DWORD value, int digits) {
 }
 
 /* 十六進の、先頭の 0 を省いた数。 */
-static void add_number(DWORD value) {
+static inline void add_number(DWORD value) {
     int digits = 1;
     while (digits < 8 && (value >> (4 * digits)) != 0) {
         digits++;
@@ -53,7 +53,7 @@ static void add_number(DWORD value) {
 }
 
 /* 字の一つ。CR は `<`、LF は `>`、タブは `^`、空白は `_`、0 は `~`、他の見えない字と印に使う字は `%<16 進 2 桁>`。 */
-static void add_unit(unsigned char unit) {
+static inline void add_unit(unsigned char unit) {
     switch (unit) {
     case '\r': add('<'); return;
     case '\n': add('>'); return;
@@ -71,14 +71,14 @@ static void add_unit(unsigned char unit) {
 }
 
 /* 直前の呼び出しの最後のエラー。1234 のままなら書かない。 */
-static void add_error(DWORD error) {
+static inline void add_error(DWORD error) {
     if (error != MARK) {
         add('!');
         add_number(error);
     }
 }
 
-static void finish(void) {
+static inline void finish(void) {
     add_text("\r\n");
     flush();
 }
@@ -86,7 +86,7 @@ static void finish(void) {
 /* 決まった中身のバイト: 0x00 から 0x07 刻みで、見えない字も見える字も入る。 */
 static unsigned char data[64];
 
-static void fill_data(void) {
+static inline void fill_data(void) {
     DWORD i;
     for (i = 0; i < sizeof(data); i++) {
         data[i] = (unsigned char)(i * 7u + 1u);

@@ -6,8 +6,7 @@
  *
  * - s<番号>.<書式>=: 手で選んだ文字列を書式 0 から e で読む。`S` は CRYPT_STRING_STRICT を足した答え。W の答えが A と違えば ` W` と
  *   W の答えを足す。
- * - e<書いた書式>.<長さ>.<読む書式>=: CryptBinaryToStringA の文字列を読み戻す。
- * - b・h<番号>=: 7 つの字を長さ 1 から 4 まで並べた全ての文字列を、BASE64 と HEX で読む格子。
+ * - e<書いた書式>.<長さ>.<読む書式>=: CryptBinaryToStringA の文字列を読み戻す (長さごとに改行は順に CR LF・LF・なし)。
  * - c.*: 字の一覧 (0x01 から 0xFF を一つ挟んで、読めた字とその答え)。
  * - r<書式>.<入れ物の大きさ>: `##` で埋めた入れ物の大きさを変えた答えと、入れ物の中身。
  * - x.*: 引数の NULL と長さ。
@@ -31,6 +30,7 @@ typedef struct {
 } RESULT;
 
 static RESULT narrow, wide;
+static char place[LONG_TEXT];
 static WCHAR units[LONG_TEXT];
 
 static void read_a(const char *text, DWORD count, DWORD flags, DWORD capacity, int ask) {
@@ -96,20 +96,35 @@ static int alike(void) {
     return 1;
 }
 
-static void widen(const char *text) {
-    DWORD i = 0;
-    do {
-        units[i] = (unsigned char)text[i];
-    } while (text[i++] != 0);
+/* 文字列を 0 で埋めた置き場へ写す (BINARY は文字列の後ろまで入れ物の大きさだけ写すので、後ろを決めておく)。 */
+static void lay(const char *text) {
+    DWORD i;
+    DWORD size = length(text);
+    for (i = 0; i < LONG_TEXT; i++) {
+        place[i] = i < size ? text[i] : 0;
+        units[i] = (unsigned char)place[i];
+    }
+}
+
+/* BINARY の写した中身は、後ろの 0 を省く。 */
+static void trim(RESULT *got) {
+    DWORD i;
+    if (got->used == 2) {
+        for (i = ROOM; i-- > 0 && got->bytes[i] == 0;) {
+            got->bytes[i] = '#';
+        }
+    }
 }
 
 /* 入れ物の無い呼び出しと在る呼び出しの答え。 */
 static void both(const char *text, DWORD count, DWORD flags) {
     int ask;
-    widen(text);
+    lay(text);
     for (ask = 1; ask >= 0; ask--) {
-        read_a(text, count, flags, ask ? 0x5555u : ROOM, ask);
+        read_a(place, count, flags, ask ? 0x5555u : ROOM, ask);
         read_w(units, count, flags, ask ? 0x5555u : ROOM, ask);
+        trim(&narrow);
+        trim(&wide);
         add_answer(&narrow);
         if (!alike()) {
             add_text(" W ");
@@ -184,34 +199,48 @@ static const char *const TEXTS[] = {
     "-----BEGIN X-----\nAQgP\n-----END X-----\n-----BEGIN X-----\nFh0k\n-----END X-----\n",
     "xyz",
     "\x82\xa0",
+    "AQgP-",
+    "AQgP=-",
+    "AQgP-=",
+    "AQgP.-",
+    "AQgP.+-",
+    "AQ-_====",
+    "AQ-_.",
+    "AQgP.",
+    "AQgP.Fh0k",
+    "AQgP Fg!",
+    "AQgPFg=.",
+    "AQgPFg==.",
+    "AQgPFg= =",
+    "AQgPF===",
+    "AQgPFh0k=",
+    "AQgPFh0%3D",
+    "AQgPFh0%3d",
+    "%41QgP",
+    "-----BEGIN X-----AQgP====-----END X-----",
+    "-----BEGIN X-----AQgP.-----END X-----",
+    "-----BEGIN X-----AQgPFg-----END X-----",
+    "-----BEGIN X-----AQgPFg=-----END X-----",
+    "-----BEGIN X-----AQgP-----BEGIN Y-----Fh0k-----END X-----",
+    "-----END X----------BEGIN X-----AQgP-----END X-----",
+    "------BEGIN X-----AQgP-----END X-----",
+    "-----BEGIN X------AQgP-----END X-----",
+    "-----BEGIN X\nY-----AQgP-----END X-----",
+    "01 08 0f 16 1d 24 2b 32  39 40 47 4e 55 5c 63 6a   ........9@GNU.cj\r\n",
+    "01 08 0f 16 1d 24 2b 32  39 40 47 4e 55 5c 63 6a 71 78\r\n",
+    "0000 01 08",
+    "00000 01 08",
+    "0000: 01 08",
+    "00000000 01 08",
+    "0000\t01 08\r\n0010\t0f\r\n",
+    "0000\t01 08\n0002\t0f\n",
+    "0010\t01 08\r\n",
+    "01 08\r\n0f 16\r\n",
+    "01 08  0f",
+    "01 08   0f",
+    "01 08    0f",
 };
 #define TEXT_COUNT (sizeof(TEXTS) / sizeof(TEXTS[0]))
-
-static void grid(char mark, const char *alphabet, DWORD format) {
-    DWORD size, total = 7, number = 0, i, j;
-    for (size = 1; size <= 4; size++) {
-        for (i = 0; i < total; i++) {
-            char text[5];
-            DWORD rest = i;
-            for (j = size; j-- > 0;) {
-                text[j] = alphabet[rest % 7u];
-                rest /= 7u;
-            }
-            text[size] = 0;
-            read_a(text, 0, format, ROOM, 0);
-            add(mark);
-            add_number(number++);
-            add_text("=");
-            for (j = 0; j < size; j++) {
-                add_unit((unsigned char)text[j]);
-            }
-            add_text(" ");
-            add_answer(&narrow);
-            finish();
-        }
-        total *= 7u;
-    }
-}
 
 /* 字 0x01 から 0xFF を `head` と `tail` の間に置き、読めた字と、その答え。続く同じ答えは一つにまとめる。 */
 static void every(const char *label, const char *head, const char *tail, DWORD format) {
@@ -246,9 +275,9 @@ static void every(const char *label, const char *head, const char *tail, DWORD f
 
 static void rooms(const char *text, DWORD format, DWORD most) {
     DWORD capacity;
-    widen(text);
+    lay(text);
     for (capacity = 0; capacity <= most; capacity++) {
-        read_a(text, 0, format, capacity, 0);
+        read_a(place, 0, format, capacity, 0);
         read_w(units, 0, format, capacity, 0);
         add_text("r");
         add_number(format);
@@ -282,6 +311,9 @@ static void wide_units(void) {
     DWORD i, format;
     for (i = 0; i < 4; i++) {
         for (format = 1; format < 14; format++) {
+            if (format == 2) {
+                continue;
+            }
             read_w(ALL[i], 0, format, ROOM, 0);
             add_text("w");
             add_number(i);
@@ -312,11 +344,6 @@ static void nulls(void) {
     line("n.text4", (DWORD)CryptStringToBinaryA(NULL, 4, 1, NULL, &size, NULL, NULL));
     line("n.text4.error", GetLastError());
     SetLastError(MARK);
-    line("n.size", (DWORD)CryptStringToBinaryA("AQgP", 0, 1, NULL, NULL, &skip, &used));
-    line("n.size.error", GetLastError());
-    line("n.size.skip", skip);
-    line("n.size.used", used);
-    SetLastError(MARK);
     line("n.rest", (DWORD)CryptStringToBinaryA("AQgP", 0, 1, NULL, &size, NULL, NULL));
     line("n.rest.error", GetLastError());
     line("n.rest.size", size);
@@ -325,10 +352,11 @@ static void nulls(void) {
 void entry(void) {
     static const DWORD FORMATS[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xA, 0xB, 0xC, 0xD, 0xE};
     static const DWORD MADE[] = {0, 1, 4, 5, 0xA, 0xB, 0xC, 0xD};
-    static const DWORD STRICTED[] = {0, 1, 4, 6, 7, 0xC};
+    static const DWORD STRICTED[] = {0, 1, 2, 4, 5, 6, 7, 8, 0xA, 0xB, 0xC, 0xD, 0xE};
     static const DWORD FLAGGED[] = {NOCR | 1u, NOCRLF | 1u, 0x10001u, 0x101u, 0x08000001u, 0x10000001u, NOCR | 4u};
+    static const DWORD SIZES[] = {3, 17, 15, 16, 8, 9, 33, 1};
     static char text[LONG_TEXT];
-    DWORD i, j, size;
+    DWORD i, j, k, size;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("cryptdec: start\r\n");
     fill_data();
@@ -350,11 +378,12 @@ void entry(void) {
             both(TEXTS[i], 0, STRICTED[j] | STRICT);
         }
     }
-    for (size = 3; size <= 17; size += 14) {
+    for (k = 0; k < sizeof(SIZES) / sizeof(SIZES[0]); k++) {
+        size = SIZES[k];
         for (i = 0; i < sizeof(MADE) / sizeof(MADE[0]); i++) {
             for (j = 0; j < sizeof(FORMATS) / sizeof(FORMATS[0]); j++) {
-                DWORD count = LONG_TEXT;
-                CryptBinaryToStringA(data, size, MADE[i], text, &count);
+                DWORD count = sizeof(text);
+                CryptBinaryToStringA(data, size, MADE[i] | (k % 3 == 1 ? NOCR : k % 3 == 2 ? NOCRLF : 0), text, &count);
                 add_text("e");
                 add_number(MADE[i]);
                 add_text(".");
@@ -366,8 +395,6 @@ void entry(void) {
             }
         }
     }
-    grid('b', "A/=-\n!g", 1);
-    grid('h', "0a g-,\r", 4);
     every("base64", "AA", "A", 1);
     every("base64.last", "AAA", "", 1);
     every("hex", "01", "02", 4);
@@ -380,6 +407,10 @@ void entry(void) {
     rooms("01080f", 0xC, 4);
     rooms("-----BEGIN X-----\nAQgP\n-----END X-----", 0, 4);
     rooms("junk", 7, 5);
+    rooms("ju!k", 7, 6);
+    rooms("01 08 0f", 5, 4);
+    rooms("0000\t01 08 0f", 0xA, 4);
+    rooms("0000\t01 08 0f", 0xB, 4);
     for (i = 0; i < sizeof(FORMATS) / sizeof(FORMATS[0]); i++) {
         counted("cut", "AQgPFh0k", 4, FORMATS[i]);
         counted("cut.hex", "01080f16", 4, FORMATS[i]);

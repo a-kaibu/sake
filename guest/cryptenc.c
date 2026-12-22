@@ -5,13 +5,18 @@
  *   データの長さの組。先に NULL の入れ物で長さを聞き、足りる入れ物へ書く。W の答え・長さ・最後のエラー・文字列が A と
  *   違えば行の終わりに ` W` と W の答えを足す。
  * - r<書式><A か W>.<長さ>.<入れ物の大きさ>: `#` で埋めた入れ物の大きさを変えた答えと長さと、入れ物の中身。
- * - x.*: 引数の NULL と 0、知らない旗。
+ * - p・h の付いた旗: CRYPT_STRING_PERCENTESCAPE・CRYPT_STRING_HASHDATA。データは `////` と `++++` になるバイトの繰り返し。
+ * - x.*: 引数の NULL と 0。u*: 知らない書式と旗。
  *
  * 文字列の書き方は cryptrow.h の add_unit。各呼び出しの前に最後のエラーを 1234 にし、変わっていれば `!<16 進>` を足す。
  */
 #include "cryptrow.h"
 
 #define ROOM 600u
+#define PERCENT 0x08000000u
+#define HASHED 0x10000000u
+
+static const unsigned char ESCAPED[3] = {0xFB, 0xEF, 0xBE};
 
 static char narrow[ROOM];
 static WCHAR wide[ROOM];
@@ -139,9 +144,11 @@ static void room(DWORD format, DWORD size, DWORD capacity) {
 
 static void rooms(DWORD format, DWORD size) {
     DWORD length = call_a(data, size, format, NULL, 0).count;
+    /* 見出しと字の列は、途中のどの大きさでも書く分が変わりうる。 */
+    int all = size == 3 && (format == 0 || format == 5 || format == 9 || format == 0xB);
     DWORD capacity;
     for (capacity = 0; capacity <= length + 1; capacity++) {
-        if (capacity < 14 || capacity + 5 > length) {
+        if (all || capacity < 14 || capacity + 5 > length) {
             room(format, size, capacity);
         }
     }
@@ -201,14 +208,18 @@ void entry(void) {
         add_text(" ");
         form(UNKNOWN[i], 0, "", 5);
     }
-    SetLastError(MARK);
-    add_text("x.count.null=");
-    add((char)('0' + CryptBinaryToStringA(data, 3, 1, NULL, NULL)));
-    add_error(GetLastError());
-    SetLastError(MARK);
-    add((char)('0' + CryptBinaryToStringW(data, 3, 1, NULL, NULL)));
-    add_error(GetLastError());
-    finish();
+    for (i = 0; i < sizeof(data); i++) {
+        data[i] = i % 6 < 3 ? 0xFFu : ESCAPED[i % 6 - 3];
+    }
+    for (format = 0; format < 14; format++) {
+        form(format, PERCENT, "p", 4);
+        form(format, PERCENT, "p", 7);
+        form(format, PERCENT | NOCRLF, "pn", 13);
+        form(format, HASHED, "h", 3);
+        form(format, HASHED | NOCRLF, "hn", 64);
+        form(format, HASHED | PERCENT, "hp", 7);
+    }
+    form(1, 0x01000000u | 0x40000000u, "y", 3);
     put("cryptenc: end\r\n");
     ExitProcess(42);
 }
