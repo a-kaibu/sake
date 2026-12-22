@@ -350,8 +350,11 @@ static void show_descriptor(const char *label, DWORD result) {
     put_target(" acl", sid);
     put_value(" defaulted", (DWORD)defaulted);
     put("\r\n");
-    SetLastError(MARK);
-    plain("  length", GetSecurityDescriptorLength(descriptor_room));
+    /* 版を見ずに持ち主と組の SID を辿るので、作られていない記述子では問わない。 */
+    if (descriptor_room[0] != UNSET) {
+        SetLastError(MARK);
+        plain("  length", GetSecurityDescriptorLength(descriptor_room));
+    }
     SetLastError(MARK);
     plain("  valid", (DWORD)IsValidSecurityDescriptor(descriptor_room));
 }

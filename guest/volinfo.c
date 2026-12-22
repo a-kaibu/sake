@@ -202,10 +202,6 @@ static void drive_strings(void) {
         other_error += GetLastError() != MARK;
         other_result += got != got_a;
         other_length += touched_w(text_w) != touched_a(text_a);
-        put_value("strings.size_minus_length", size - chars);
-        put_value(" result_minus_length", got - chars);
-        put_value(" touched_minus_a", touched_w(text_w) - touched_a(text_a));
-        put("\r\n");
     }
     line("strings.sizes.other_error", other_error);
     line("strings.sizes.other_result", other_result);
@@ -392,6 +388,27 @@ static void sizes(void) {
 }
 
 /* NULL の出力先と、触れない出力先。 */
+/* 答えない名前と、使えない・足りない入れ物を一緒に渡したときの、どちらのエラーが先か。 */
+static void both_wrong(void) {
+    static const char *const NAMED[] = {"Q:\\", "C:\\Windows", "vol.dir\\", "vol.tmp\\", "C:\\nothing-here-sake\\", "C:\\a|b\\", "", "C:\\"};
+    static const DWORD LABEL_SIZES[] = {0, 4, 300};
+    DWORD i;
+    DWORD j;
+    DWORD k;
+    for (i = 0; i < sizeof NAMED / sizeof NAMED[0]; i++) {
+        put("both_wrong");
+        put_name(NAMED[i]);
+        for (j = 0; j < 3; j++) {
+            for (k = 0; k < 3; k++) {
+                SetLastError(MARK);
+                put_value(" result", (DWORD)GetVolumeInformationA(NAMED[i], text_a, LABEL_SIZES[j], NULL, NULL, NULL, system_a, k == 2 ? 300 : 2 * k));
+                put_value(" error", GetLastError());
+            }
+        }
+        put("\r\n");
+    }
+}
+
 static void outputs(void) {
     DWORD serial = 0x55555555u;
     SetLastError(MARK);
@@ -423,6 +440,7 @@ void entry(void) {
     drive_strings();
     names();
     sizes();
+    both_wrong();
     outputs();
     RemoveDirectoryA("vol.dir");
     DeleteFileA("vol.tmp");

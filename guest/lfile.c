@@ -19,6 +19,7 @@
 typedef int HFILE;
 typedef unsigned int UINT;
 
+IMPORT BOOL WINAPI VirtualProtect(LPVOID address, DWORD size, DWORD protect, DWORD *old);
 IMPORT HFILE WINAPI _lopen(LPCSTR name, int mode);
 IMPORT HFILE WINAPI _lcreat(LPCSTR name, int attributes);
 IMPORT HFILE WINAPI _lclose(HFILE file);
@@ -31,6 +32,7 @@ IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 IMPORT DWORD WINAPI GetFileSize(HANDLE file, DWORD *high);
 
+#define PAGE_GUARD 0x100u
 #define MARK 1234u
 #define BAD (-1)
 #define UNTOUCHABLE ((char *)0x10u)
@@ -251,7 +253,7 @@ static void reads(void) {
     answer("llseek.closed", (DWORD)_llseek(file, 0, 0));
 }
 
-/* 触れないバッファと、最後の 2 バイトだけが触れるバッファの WriteFile。 */
+/* 触れないバッファと、最初の 2 バイトだけが触れるバッファと、見張りのページのバッファ (二回目は見張りの外れた後) の WriteFile。 */
 static void untouchable(const char *label, HANDLE file) {
     char *page = VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     DWORD done = MARK;
@@ -272,6 +274,21 @@ static void untouchable(const char *label, HANDLE file) {
     put(label);
     put_value(".across result", result);
     put_value(" error", error);
+    put_value(" done", done);
+    put("\r\n");
+    VirtualProtect(page, 4096, PAGE_READWRITE | PAGE_GUARD, &done);
+    done = MARK;
+    SetLastError(MARK);
+    result = (DWORD)WriteFile(file, page, 4, &done, NULL);
+    error = GetLastError();
+    put(label);
+    put_value(".guarded result", result);
+    put_value(" error", error);
+    put_value(" done", done);
+    SetLastError(MARK);
+    result = (DWORD)WriteFile(file, page, 0, &done, NULL);
+    put_value(" again", result);
+    put_value(" error", GetLastError());
     put_value(" done", done);
     put("\r\n");
     VirtualFree(page, 0, MEM_RELEASE);

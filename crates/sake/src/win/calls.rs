@@ -1,5 +1,6 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
+use crate::win::error::Side;
 use crate::win::report::Report;
 use crate::win::abi::{self, Guest};
 use super::*;
@@ -368,7 +369,7 @@ impl Windows {
             && let Some(bytes) = completed_read_prefix(data, done, failure.is_some())?
             && let Err(fault) = abi::write_bytes(process, env, buffer, bytes).or_fault()?
         {
-            error = Some(WinError::of_buffer(fault));
+            error = Some(WinError::of_buffer(fault, Side::Out));
         }
         if error.is_some() {
             done = 0;

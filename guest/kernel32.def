@@ -1,5 +1,7 @@
 LIBRARY kernel32.dll
 EXPORTS
+AddAtomA@4
+AddAtomW@4
 AreFileApisANSI@0
 CancelWaitableTimer@4
 CloseHandle@4
@@ -21,6 +23,7 @@ CreateThread@24
 CreateToolhelp32Snapshot@8
 CreateWaitableTimerA@12
 DecodePointer@4
+DeleteAtom@4
 DeleteCriticalSection@4
 DeleteFileA@4
 DeleteFileW@4
@@ -37,6 +40,8 @@ ExpandEnvironmentStringsA@12
 FileTimeToDosDateTime@12
 FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
+FindAtomA@4
+FindAtomW@4
 FindClose@4
 FindCloseChangeNotification@4
 FindFirstChangeNotificationA@12
@@ -60,6 +65,8 @@ FreeEnvironmentStringsW@4
 FreeLibrary@4
 FreeResource@4
 GetACP@0
+GetAtomNameA@12
+GetAtomNameW@12
 GetCPInfo@8
 GetCommandLineA@0
 GetCommandLineW@0
@@ -140,12 +147,15 @@ GetVolumeInformationW@32
 GetWindowsDirectoryA@8
 GetWindowsDirectoryW@8
 GlobalAddAtomA@4
+GlobalAddAtomW@4
 GlobalAlloc@8
 GlobalDeleteAtom@4
 GlobalFindAtomA@4
+GlobalFindAtomW@4
 GlobalFlags@4
 GlobalFree@4
 GlobalGetAtomNameA@12
+GlobalGetAtomNameW@12
 GlobalHandle@4
 GlobalLock@4
 GlobalMemoryStatus@4
@@ -159,6 +169,7 @@ HeapFree@12
 HeapReAlloc@16
 HeapSetInformation@16
 HeapSize@12
+InitAtomTable@4
 InitializeConditionVariable@4
 InitializeCriticalSection@4
 InitializeCriticalSectionAndSpinCount@8
@@ -168,6 +179,10 @@ InterlockedCompareExchange@12
 InterlockedDecrement@4
 InterlockedExchange@8
 InterlockedIncrement@4
+IsBadCodePtr@4
+IsBadReadPtr@8
+IsBadStringPtrA@8
+IsBadStringPtrW@8
 IsDBCSLeadByte@4
 IsDBCSLeadByteEx@8
 IsDebuggerPresent@0

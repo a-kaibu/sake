@@ -6,13 +6,10 @@
 //! (空き ≤ 全体、セクタとクラスタは 2 の冪、Ex の全体と空き = A のクラスタの数 × クラスタの大きさ、使える分 ≤ 空き。
 //! guest/fileattr.golden の disk.*)。
 
-use crate::win::cases::Kernel32Case;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;
-use crate::win::kernel32::folders::{Chars, Kind, kind_of, read_text};
-use crate::win::kernel32::path::{BACKSLASH, COLON, PathError, drive_letter, encode_units, ending_of, resolve_wide, separator, terminated, verbatim};
-use crate::host::{Create, OpenHow, StorageError};
-use crate::text::Wide;
+use crate::win::kernel32::folders::Chars;
+use crate::win::kernel32::path::{BACKSLASH, COLON, encode_units, terminated};
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
@@ -20,14 +17,18 @@ use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
 use crate::win::state;
 
+pub(super) mod drivetype;
+pub(super) mod information;
+mod place;
+
+use self::place::{Place, Target, look};
+
 /// ディスクの空きとドライブの並びの関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 7] = [
     api!(Kernel32, "GetDiskFreeSpaceA", get_disk_free_space_a),
     api!(Kernel32, "GetDiskFreeSpaceExA", get_disk_free_space_ex_a),
     api!(Kernel32, "GetDiskFreeSpaceExW", get_disk_free_space_ex_w),
     api!(Kernel32, "GetDiskFreeSpaceW", get_disk_free_space_w),
-    api!(Kernel32, "GetDriveTypeA", get_drive_type_a),
-    api!(Kernel32, "GetDriveTypeW", get_drive_type_w),
     api!(Kernel32, "GetLogicalDrives", get_logical_drives),
     api!(Kernel32, "GetLogicalDriveStringsA", get_logical_drive_strings_a),
     api!(Kernel32, "GetLogicalDriveStringsW", get_logical_drive_strings_w),
@@ -71,77 +72,35 @@ enum Form {
     Bytes,
 }
 
-/// 名前 `root` (NULL なら現在のドライブ) の指すドライブが C: かを確かめる。
+/// 名前の指すもの `place` のドライブの空きを答えない理由。
 ///
 /// # 契約
-/// - 拒む: `\\?\` に C: の根の他が続く名前、`resolve_wide` の扱わない名前は `api` の `Unsupported`。記憶域の失敗は `End`
-/// - 後: NULL、C: の根 (`\`・`C:`・`C:\`・`C:/`・`\\?\C:\`)、在るディレクトリ (区切りで終わってもよい) は `Ok`。空の名前と C: でないドライブは ERROR_PATH_NOT_FOUND、ファイルは ERROR_DIRECTORY、無いディレクトリは `form` が `Clusters` なら ERROR_FILE_NOT_FOUND で `Bytes` なら ERROR_PATH_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラー (disk.*)。読めなければ access violation の返事 @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Chars, Form) -> Result<Result<Result<(), WinError>, Reply>, End>)]
-fn drive_of(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, root: Va, chars: Chars, form: Form) -> Result<Result<Result<(), WinError>, Reply>, End> {
-    if root.get() == 0 {
-        return Ok(Ok(Ok(())));
-    }
-    let text = match read_text(ctx, api, root.get(), chars)? {
-        Ok(text) => text,
-        Err(reply) => return Ok(Err(reply)),
-    };
-    if let Some(rest) = verbatim(text.units()) {
-        return if c_root(rest) { Ok(Ok(Ok(()))) } else { Err(unsupported(api, Kernel32Case::DiskFreeUnmeasuredName)) };
-    }
-    if other_drive(text.units()) {
-        return Ok(Ok(Err(WinError::PATH_NOT_FOUND)));
-    }
-    let path = match resolve_wide(&text, &ctx.dll().current_dir) {
-        Ok(path) => path,
-        Err(PathError::Guest(error)) => return Ok(Ok(Err(error))),
-        Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),
-    };
-    if path.parts().is_empty() {
-        return Ok(Ok(Ok(())));
-    }
-    Ok(Ok(match kind_of(ctx, &path, ending_of(text.units()))? {
-        Ok(Kind::Directory) => Ok(()),
-        Ok(Kind::File) => Err(WinError::DIRECTORY),
-        Err(WinError::FILE_NOT_FOUND) => Err(missing_directory(form)),
-        Err(error) => Err(error),
-    }))
-}
-
-/// 無いディレクトリの最後のエラー。
-///
-/// # 契約
-/// - 後: `Clusters` は ERROR_FILE_NOT_FOUND、`Bytes` は ERROR_PATH_NOT_FOUND (disk.missing_dir) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(volume_values_are_consistent)
-const fn missing_directory(form: Form) -> WinError {
-    match form {
-        Form::Clusters => WinError::FILE_NOT_FOUND,
-        Form::Bytes => WinError::PATH_NOT_FOUND,
+/// - 拒む: なし
+/// - 後: ドライブの根と在るディレクトリ (区切りで終わらなくてもよい) は `None`。空の名前・C: でないドライブ・途中の無い名前は ERROR_PATH_NOT_FOUND、`\\?\C:` は ERROR_INVALID_FUNCTION、使えない名前は ERROR_INVALID_NAME、ファイルは ERROR_DIRECTORY、無いディレクトリは `form` が `Clusters` なら ERROR_FILE_NOT_FOUND で `Bytes` なら ERROR_PATH_NOT_FOUND @kani(volume_names_answer) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+#[flux_rs::spec(fn(Place, Form) -> Option<WinError>)]
+const fn free_refusal(place: Place, form: Form) -> Option<WinError> {
+    match (place.target, form) {
+        (Target::Root | Target::Directory, _) => None,
+        (Target::Empty | Target::OtherDrive | Target::NoPath, _) | (Target::NoFile, Form::Bytes) => Some(WinError::PATH_NOT_FOUND),
+        (Target::NoFile, Form::Clusters) => Some(WinError::FILE_NOT_FOUND),
+        (Target::Device, _) => Some(WinError::INVALID_FUNCTION),
+        (Target::Invalid, _) => Some(WinError::INVALID_NAME),
+        (Target::File, _) => Some(WinError::DIRECTORY),
     }
 }
 
-/// 名前の単位 `text` が C: の根 (`C:\`・`c:\`・`C:/`) か。
+/// 答えられない名前の指すもの `place` で、GetDiskFreeSpace がセクタあたりのバイトの出し先を 0 にするか。Windows 実機は名前を
+/// 開く前に 0 を書き、名前にならない空の名前と、開けるドライブの装置だけは書かない。
 ///
 /// # 契約
-/// - 後: 3 単位で、C か c、`:`、区切り @test(sake::guests fileattr::the_default_host_matches_windows) @kani(drive_names)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(&[u16]) -> bool)]
-fn c_root(text: &[u16]) -> bool {
-    text.len() == 3 && drive_letter(text).is_some_and(|letter| letter.eq_ignore_ascii_case(&b'C')) && text.last().copied().is_some_and(separator)
-}
-
-/// 名前の単位 `text` が C: でないドライブで始まるか。
-///
-/// # 契約
-/// - 後: 英字と `:` で始まり、英字が C か c でない @test(sake::guests fileattr::the_default_host_matches_windows) @kani(drive_names)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(&[u16]) -> bool)]
-fn other_drive(text: &[u16]) -> bool {
-    drive_letter(text).is_some_and(|letter| !letter.eq_ignore_ascii_case(&b'C'))
+/// - 拒む: なし
+/// - 後: 空の名前と `\\?\C:` は偽、他は真 @kani(volume_names_answer) @test(sake::guests volinfo::the_default_host_matches_windows)
+#[flux_rs::spec(fn(Place) -> bool)]
+const fn clears_bytes(place: Place) -> bool {
+    match place.target {
+        Target::Empty | Target::Device => false,
+        Target::Root | Target::OtherDrive | Target::Invalid | Target::File | Target::Directory | Target::NoFile | Target::NoPath => true,
+    }
 }
 
 /// 番地 `out` (NULL なら書かない) へ `bytes` を書く。
@@ -164,17 +123,25 @@ fn put(ctx: &mut Ctx<'_, '_, Kernel32>, out: Va, bytes: &[u8]) -> Result<Result<
 /// A 版か W 版の GetDiskFreeSpace。
 ///
 /// # 契約
-/// - 拒む: `drive_of` の拒むもの。書けない出力先はアクセス違反の返事
-/// - 後: ドライブが C: なら、NULL でない出力先へクラスタあたりのセクタ・セクタあたりのバイト・空いているクラスタ・全てのクラスタを書いて TRUE (最後のエラーは変えない)。他は `drive_of` のエラーで FALSE (disk.*) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 拒む: [`look`] の拒むもの。書けない出力先はアクセス違反の返事
+/// - 後: ドライブが C: なら、NULL でない出力先へクラスタあたりのセクタ・セクタあたりのバイト・空いているクラスタ・全てのクラスタを書いて TRUE (最後のエラーは変えない)。他は [`clears_bytes`] ならセクタあたりのバイトだけを 0 にして、[`free_refusal`] のエラーで FALSE (disk.*) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_disk_free_space(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (root, sectors, bytes, free, total): (Va, Va, Va, Va, Va)) -> Result<Reply, End> {
-    match drive_of(ctx, api, root, chars, Form::Clusters)? {
-        Ok(Ok(())) => {}
-        Ok(Err(error)) => return ctx.fail(error, FALSE),
+    match look(ctx, api, root, chars)? {
+        Ok(place) => {
+            if let Some(error) = free_refusal(place, Form::Clusters) {
+                if clears_bytes(place)
+                    && let Err(reply) = put(ctx, bytes, &0u32.to_le_bytes())?
+                {
+                    return Ok(reply);
+                }
+                return ctx.fail(error, FALSE);
+            }
+        }
         Err(reply) => return Ok(reply),
     }
     for (out, value) in [(sectors, VOLUME.sectors_per_cluster), (bytes, VOLUME.bytes_per_sector), (free, VOLUME.free_clusters), (total, VOLUME.clusters)] {
@@ -212,17 +179,20 @@ fn get_disk_free_space_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va, Va,
 /// A 版か W 版の GetDiskFreeSpaceEx。
 ///
 /// # 契約
-/// - 拒む: `drive_of` の拒むもの。書けない出力先はアクセス違反の返事
-/// - 後: ドライブが C: なら、NULL でない出力先へ使える空きのバイト (空きと同じ)・全体のバイト・空きのバイトを書いて TRUE (最後のエラーは変えない)。他は `drive_of` のエラーで FALSE (disk.*) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 拒む: [`look`] の拒むもの。書けない出力先はアクセス違反の返事
+/// - 後: ドライブが C: なら、NULL でない出力先へ使える空きのバイト (空きと同じ)・全体のバイト・空きのバイトを書いて TRUE (最後のエラーは変えない)。他は [`free_refusal`] のエラーで FALSE (disk.*) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn get_disk_free_space_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (root, available, total, free): (Va, Va, Va, Va)) -> Result<Reply, End> {
-    match drive_of(ctx, api, root, chars, Form::Bytes)? {
-        Ok(Ok(())) => {}
-        Ok(Err(error)) => return ctx.fail(error, FALSE),
+    match look(ctx, api, root, chars)? {
+        Ok(place) => {
+            if let Some(error) = free_refusal(place, Form::Bytes) {
+                return ctx.fail(error, FALSE);
+            }
+        }
         Err(reply) => return Ok(reply),
     }
     let free_bytes = VOLUME.bytes(VOLUME.free_clusters);
@@ -298,7 +268,9 @@ const fn drive_mask(mut letters: &[u8]) -> u32 {
 /// 機械のドライブのビットの並び。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: [`DRIVES`] の [`drive_mask`]。最後のエラーは変えない @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 変える: なし
 fn get_logical_drives(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(drive_mask(&DRIVES)))
 }
@@ -359,115 +331,6 @@ fn get_logical_drive_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (Capacity(size),
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Capacity, Va)) -> Result<Reply, End>)]
 fn get_logical_drive_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (Capacity(size), buffer): (Capacity, Va)) -> Result<Reply, End> {
     logical_drive_strings(ctx, Chars::Wide, size, buffer)
-}
-
-/// DRIVE_NO_ROOT_DIR (根でない、または無いドライブ)。
-const DRIVE_NO_ROOT_DIR: u32 = 1;
-/// DRIVE_FIXED (sake の C: は固定のドライブ)。
-const DRIVE_FIXED: u32 = 3;
-
-/// ドライブの種類を答える。sake の機械のドライブは C: だけで、固定のドライブ。Windows 実機で測った答え
-/// (guest/trialmisc.golden の drive.*): NULL・`\`・`C:`・`C:\`・`C:/`・`\\?\C:\` は DRIVE_FIXED、空の名前と
-/// 無いドライブの根は DRIVE_NO_ROOT_DIR。区切りで終わる在るディレクトリは DRIVE_FIXED で最後のエラーを
-/// ERROR_NOT_A_REPARSE_POINT にし、区切りで終わらない在るディレクトリは DRIVE_NO_ROOT_DIR。
-///
-/// # 契約
-/// - 拒む: 名前が読めなければ例外。無いドライブの根でないパス、在るディレクトリでも根でもないパス、他の形 (相対・UNC) は `Unsupported`
-/// - 後: 上の答え。ERROR_NOT_A_REPARSE_POINT の他は最後のエラーを変えない @test(sake::guests trialmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Va) -> Result<Reply, End>)]
-fn get_drive_type(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, root: Va) -> Result<Reply, End> {
-    if root.get() == 0 {
-        return Ok(Reply::Return(DRIVE_FIXED));
-    }
-    let text = match read_text(ctx, api, root.get(), chars)? {
-        Ok(text) => text,
-        Err(reply) => return Ok(reply),
-    };
-    let text = verbatim(text.units()).map_or(text.clone(), |rest| Wide::new(rest.to_vec()));
-    match drive_root(text.units()) {
-        Root::Empty | Root::OtherDrive => Ok(Reply::Return(DRIVE_NO_ROOT_DIR)),
-        Root::Fixed => Ok(Reply::Return(DRIVE_FIXED)),
-        Root::Unmeasured => Err(unsupported(api, Kernel32Case::DriveTypeUnmeasuredPath)),
-        Root::UnderC => {
-            let path = match resolve_wide(&text, &ctx.dll().current_dir) {
-                Ok(path) => path,
-                Err(PathError::Guest(_) | PathError::Unsupported(_)) => return Err(unsupported(api, Kernel32Case::DriveTypeUnmeasuredPath)),
-            };
-            match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
-                Err(StorageError::IsDirectory) if text.units().last().copied().is_some_and(separator) => ctx.fail(WinError::NOT_A_REPARSE_POINT, DRIVE_FIXED),
-                Err(StorageError::IsDirectory) => Ok(Reply::Return(DRIVE_NO_ROOT_DIR)),
-                Ok(opened) => {
-                    ctx.env().host.close(opened.file);
-                    Err(unsupported(api, Kernel32Case::DriveTypeUnmeasuredPath))
-                }
-                Err(StorageError::NotFound | StorageError::PathNotFound) => Err(unsupported(api, Kernel32Case::DriveTypeUnmeasuredPath)),
-                Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
-            }
-        }
-    }
-}
-
-/// GetDriveType の名前 (`\\?\` を外したもの) の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Root {
-    /// 空の名前 (DRIVE_NO_ROOT_DIR)。
-    Empty,
-    /// `\`・`C:`・`C:\`・`C:/` (DRIVE_FIXED)。
-    Fixed,
-    /// C: でないドライブの根 (DRIVE_NO_ROOT_DIR)。
-    OtherDrive,
-    /// C: の根の下のパス (在るディレクトリかを調べる)。
-    UnderC,
-    /// Windows で測っていない形。
-    Unmeasured,
-}
-
-/// 名前の形を決める。
-///
-/// # 契約
-/// - 後: 空は `Empty`、区切り一つは `Fixed`、ドライブの根は C: なら `Fixed` で他は `OtherDrive`、C: と区切りで始まる長い名前は `UnderC`、他は `Unmeasured` @test(sake::guests trialmisc::the_default_host_matches_windows) @kani(drive_root_forms)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&[u16]) -> Root)]
-fn drive_root(text: &[u16]) -> Root {
-    let tail = text.get(2..).unwrap_or_default();
-    match (text, drive_letter(text)) {
-        ([], _) => Root::Empty,
-        ([only], None) if separator(*only) => Root::Fixed,
-        (_, Some(letter)) if tail.is_empty() || (tail.len() == 1 && tail.first().copied().is_some_and(separator)) => {
-            if letter.eq_ignore_ascii_case(&b'C') { Root::Fixed } else { Root::OtherDrive }
-        }
-        (_, Some(letter)) if letter.eq_ignore_ascii_case(&b'C') && tail.first().copied().is_some_and(separator) => Root::UnderC,
-        _ => Root::Unmeasured,
-    }
-}
-
-/// # 契約
-/// - 拒む: `get_drive_type` の拒むもの
-/// - 後: `get_drive_type` の答え (名前は既定の ANSI コードページ) @test(sake::guests trialmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_drive_type` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn get_drive_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (root,): (Va,)) -> Result<Reply, End> {
-    get_drive_type(ctx, "GetDriveTypeA", Chars::Ansi, root)
-}
-
-/// # 契約
-/// - 拒む: `get_drive_type` の拒むもの
-/// - 後: `get_drive_type` の答え (名前は UTF-16) @test(sake::guests volinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `get_drive_type` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn get_drive_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (root,): (Va,)) -> Result<Reply, End> {
-    get_drive_type(ctx, "GetDriveTypeW", Chars::Wide, root)
 }
 
 #[cfg(kani)]

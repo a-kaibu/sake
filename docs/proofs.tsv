@@ -91,8 +91,8 @@ dinput_wanted_faces	17	GUID の全ての 16 バイトと四つの種類
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト
 division_brackets_the_quotient	1	床と天井への除算 (win/division.rs)。0 でない全ての i8 の除数と全ての i8 の値 (最小値 ÷ -1 を除く)。i32・i64・i128 は同じマクロの本体 (試験 floor_and_ceil_bracket_the_quotient が確かめる)
-drive_names	5	3 バイトまでの全ての名前
-drive_root_forms	5	drive_root の長さ 0..4 の全バイト列。空・根・他のドライブ・C: の下・未測定の分け方。
+drive_masks	4	任意の英大文字のドライブ
+drive_spellings	9	7 単位までの全ての UTF-16 の名前
 drive_strings_answers	1	任意の 32 ビットの大きさ
 dsound_algorithm_verdicts	1	verdict: 二つの版、DSBCAPS_CTRL3D の有無、算法の四種類の全ての組
 dsound_buffer8	1	版 2 通り・一次か否か 2 通り
@@ -200,6 +200,7 @@ gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォント
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
+hfile_open_modes	1	任意の 32 ビットの開き方
 high_products_are_floors	1	全ての 16 ビットの二つの値
 host_resize_has_no_continuation	1	u64 の全てのファイル・長さ・済んだ量
 imagelist_cell	1	16 ビットの番号と 8 ビットの大きさ。枠が画像の大きさを持ち、違う番号の枠が重ならないこと。ゲストへの書き込みを除く
@@ -324,6 +325,7 @@ registry_open_answers	1	u32 の全てのハンドルと全ての値の数
 registry_query_delivery	1	u32 の全ての番地と大きさ
 reorder_index	1	order::reinsert_at: 長さ 4 までの並びの全ての from と at
 replaced_file_kinds	1	任意の 64 ビットの長さ
+report_values	1	任意の転送量と、結果の伝え方の全て
 resource_wide_ascii_units	1	全ての UTF-16 の語
 rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加のバイト・名前。11 の欄
 section_init_and_delete	33	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
@@ -514,6 +516,9 @@ view_accesses_follow_the_measured_table	2	MapViewOfFile のアクセスの全て
 view_frees_follow_the_measured_table	1	見え方の中の VirtualFree の種類・先頭か・SEC_RESERVE かの全ての組
 view_reprotects_follow_the_measured_table	8	見え方のページの VirtualProtect・VirtualAlloc の権限の全ての 32 ビットの値と見え方の全ての権限
 view_spans_follow_the_measured_table	2	写像の大きさ・位置・大きさの全ての 32 ビットの値
+volume_information_rooms	1	入れ物の有無と任意の 32 ビットの大きさと長さ
+volume_information_writes	1	ラベルとファイルシステムの入れ物の 3 通りずつと、A 版と W 版
+volume_names_answer	1	名前の指すもの 9 通りと終わり方と、空きの問い合わせの 2 つの形
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 wait_alertable_without_apcs	1	全ての BOOL
 wait_counts_one_to_sixty_four	1	countable: 全ての 32 ビットの数

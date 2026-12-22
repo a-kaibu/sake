@@ -1,7 +1,7 @@
 //! 仮想メモリ (kernel32 の VirtualAlloc・VirtualFree・VirtualQuery・VirtualProtect) と命令のキャッシュ (FlushInstructionCache)。
 
 
-use crate::win::error::WinError;
+use crate::win::error::{Side, WinError};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::Reply;
@@ -95,7 +95,7 @@ fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u3
     };
     // NULL の受け取り先は、何も書かずに成功する (guest/vquery.golden の buffer.null)。
     if info != 0 && let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(info), &answer.bytes()).or_fault()? {
-        return ctx.fail(WinError::of_buffer(fault), 0);
+        return ctx.fail(WinError::of_buffer(fault, Side::Out), 0);
     }
     Ok(Reply::Return(crate::win::kernel32::vm::BasicInfo::LEN))
 }
@@ -110,7 +110,7 @@ fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u3
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
 fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (u32, u32, u32, Va)) -> Result<Reply, End> {
     if let Err(fault) = abi::probe(ctx.process(), ctx.env(), old, 4, Access::Write).or_fault()? {
-        return ctx.fail(WinError::of_buffer(fault), FALSE);
+        return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE);
     }
     match needs::virtual_protect(ctx, addr, size, protect)? {
         Ok(before) => {

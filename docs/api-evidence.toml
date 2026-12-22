@@ -1169,22 +1169,22 @@ kani = "wide_append_layout"
 domain = "GetCommandLineW の UTF-16 のコマンド行を作る append_wide の短い列。指し先が変わらないことと中身は guest/process.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA"]
+apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA", "kernel32!GetDiskFreeSpaceExW", "kernel32!GetDiskFreeSpaceW", "kernel32!GetDriveTypeA", "kernel32!GetDriveTypeW", "kernel32!GetVolumeInformationA", "kernel32!GetVolumeInformationW"]
 clauses = []
-kani = "drive_names"
-domain = "3 バイトまでの全ての名前"
+kani = "drive_spellings"
+domain = "7 単位までの全ての UTF-16 の名前"
 
 [[check]]
-apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA"]
+apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA", "kernel32!GetDiskFreeSpaceExW", "kernel32!GetDiskFreeSpaceW", "kernel32!GetDriveTypeA", "kernel32!GetDriveTypeW", "kernel32!GetVolumeInformationA", "kernel32!GetVolumeInformationW"]
+clauses = []
+kani = "volume_names_answer"
+domain = "名前の指すもの 9 通りと終わり方"
+
+[[check]]
+apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA", "kernel32!GetDiskFreeSpaceExW", "kernel32!GetDiskFreeSpaceW"]
 clauses = []
 kani = "volume_values_are_consistent"
 domain = "任意の 32 ビットのクラスタの数"
-
-[[check]]
-apis = ["kernel32!GetDriveTypeA"]
-clauses = []
-kani = "drive_root_forms"
-domain = "GetDriveTypeA の名前の形の分け方 drive_root の長さ 0..4 の全バイト列。C: の下のパスが在るディレクトリかの問い合わせと長いパスの前置きの除去は guest/trialmisc.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!GetEnvironmentStringsW", "kernel32!GetFullPathNameA", "kernel32!SetCurrentDirectoryA"]
@@ -1236,10 +1236,16 @@ kani = "locale_id_names"
 domain = "GetLocaleInfoW の全ての地域の番号"
 
 [[check]]
-apis = ["kernel32!GetLogicalDriveStringsA"]
+apis = ["kernel32!GetLogicalDriveStringsA", "kernel32!GetLogicalDriveStringsW"]
 clauses = []
 kani = "drive_strings_answers"
 domain = "任意の 32 ビットの大きさ"
+
+[[check]]
+apis = ["kernel32!GetLogicalDrives"]
+clauses = []
+kani = "drive_masks"
+domain = "任意の英大文字のドライブ"
 
 [[check]]
 apis = ["kernel32!GetModuleFileNameA", "kernel32!GetModuleHandleA", "kernel32!GetModuleHandleW"]
@@ -1406,6 +1412,18 @@ apis = ["kernel32!GetVersionExA"]
 clauses = []
 kani = "version_ex_tail"
 domain = "OSVERSIONINFOEXA の後ろの欄"
+
+[[check]]
+apis = ["kernel32!GetVolumeInformationA", "kernel32!GetVolumeInformationW"]
+clauses = []
+kani = "volume_information_rooms"
+domain = "入れ物の有無と任意の 32 ビットの大きさと長さ"
+
+[[check]]
+apis = ["kernel32!GetVolumeInformationA", "kernel32!GetVolumeInformationW"]
+clauses = []
+kani = "volume_information_writes"
+domain = "ラベルとファイルシステムの入れ物の 3 通りずつと、A 版と W 版"
 
 [[check]]
 apis = ["kernel32!HeapAlloc", "kernel32!HeapReAlloc", "ole32!CoTaskMemAlloc"]
@@ -1599,6 +1617,12 @@ kani = "seh_block_round_trip"
 domain = "配送の状態の全ての欄と、置く番地の全ての 32 ビットの値"
 
 [[check]]
+apis = ["kernel32!ReadFile", "kernel32!SetEndOfFile", "kernel32!WriteFile", "kernel32!_hread", "kernel32!_hwrite", "kernel32!_lread", "kernel32!_lwrite"]
+clauses = []
+kani = "report_values"
+domain = "任意の転送量と、結果の伝え方の全て"
+
+[[check]]
 apis = ["kernel32!ResetEvent", "kernel32!SetEvent"]
 clauses = []
 kani = "event_mark_counts"
@@ -1744,6 +1768,12 @@ apis = ["kernel32!WideCharToMultiByte"]
 clauses = []
 kani = "codepage_utf8_encode_is_measured"
 domain = "UTF-8 の書き方"
+
+[[check]]
+apis = ["kernel32!_lopen"]
+clauses = []
+kani = "hfile_open_modes"
+domain = "任意の 32 ビットの開き方"
 
 [[check]]
 apis = ["kernel32!lstrcatA"]

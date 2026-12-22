@@ -1,9 +1,18 @@
 //! Win32 のエラーコードと、例外・待機の番号。
 
+/// カーネルがゲストのバッファをどちらへ使ったか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// カーネルが書く受け取り先 (ReadFile・VirtualQuery)。
+    Out,
+    /// カーネルが読む渡し元 (WriteFile)。
+    In,
+}
+
 /// Win32 のエラーコード (`GetLastError` の値)。
 ///
-/// 数から作るのは [`WinError::code`] だけで、ERROR_NOACCESS と STATUS_GUARD_PAGE_VIOLATION はコンパイルできない:
-/// 触れられなかったバッファの値は、見張りのページかどうかで変わる ([`WinError::of_buffer`]、guest/guard.golden の
+/// 数から作るのは [`WinError::code`] だけで、ERROR_NOACCESS・ERROR_INVALID_USER_BUFFER・STATUS_GUARD_PAGE_VIOLATION は
+/// コンパイルできない: 触れられなかったバッファの値は、向きと、見張りのページかどうかで変わる ([`WinError::of_buffer`]、guest/guard.golden の
 /// api_out.error)。
 ///
 /// ```
@@ -13,6 +22,10 @@
 ///
 /// ```compile_fail,E0080
 /// let _ = sake::win::error::WinError::code::<998>();
+/// ```
+///
+/// ```compile_fail,E0080
+/// let _ = sake::win::error::WinError::code::<1784>();
 /// ```
 ///
 /// ```compile_fail,E0080
@@ -29,13 +42,13 @@ impl WinError {
     /// 番号 `CODE` のエラー。
     ///
     /// # 契約
-    /// - 後: 番号が `CODE`。ERROR_NOACCESS と STATUS_GUARD_PAGE_VIOLATION はコンパイルできない @test(codes_keep_their_number)
+    /// - 後: 番号が `CODE`。ERROR_NOACCESS・ERROR_INVALID_USER_BUFFER・STATUS_GUARD_PAGE_VIOLATION はコンパイルできない @test(codes_keep_their_number)
     ///
     /// 篩型で絞らない: 許さない番号はコンパイル時の assert が拒む
     #[flux_rs::sig(fn() -> WinError)]
     #[must_use]
     pub const fn code<const CODE: u32>() -> WinError {
-        const { assert!(CODE != WinError::NOACCESS.0 && CODE != WinError::GUARD_PAGE_VIOLATION.0) };
+        const { assert!(CODE != WinError::NOACCESS.0 && CODE != WinError::INVALID_USER_BUFFER.0 && CODE != WinError::GUARD_PAGE_VIOLATION.0) };
         WinError(CODE)
     }
 
@@ -78,6 +91,8 @@ impl WinError {
     pub const NOT_ENOUGH_MEMORY: WinError = WinError(8);
     /// ERROR_NO_MORE_FILES (FindNextFileA の終わり)
     pub const NO_MORE_FILES: WinError = WinError(18);
+    /// ERROR_DIR_NOT_ROOT (根でないディレクトリの GetVolumeInformationA、guest/volinfo.golden)
+    pub const DIR_NOT_ROOT: WinError = WinError(144);
     /// ERROR_BAD_LENGTH
     pub const BAD_LENGTH: WinError = WinError(24);
     /// ERROR_SHARING_VIOLATION
@@ -148,16 +163,20 @@ impl WinError {
     /// 触れた関数。guest/guard.golden の api_out.error)
     const GUARD_PAGE_VIOLATION: WinError = WinError(0x8000_0001);
 
-    /// ゲストのバッファに触れられなかった関数の最後のエラー: 見張りのページなら
-    /// [`WinError::GUARD_PAGE_VIOLATION`]、他は [`WinError::NOACCESS`]。
+    /// ERROR_INVALID_USER_BUFFER (カーネルが中身を読めなかったバッファ)
+    const INVALID_USER_BUFFER: WinError = WinError(1784);
+
+    /// ゲストのバッファに触れられなかった関数の最後のエラー。向き `side` で値が違う (guest/lfile.golden の lread.untouchable と
+    /// writefile) ので、呼び手は必ず向きを言う。
     ///
     /// # 契約
-    /// - 後: 見張りに触れたなら GUARD_PAGE_VIOLATION、他は NOACCESS @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows)
+    /// - 後: 見張りに触れたなら GUARD_PAGE_VIOLATION。他は、カーネルが書く受け取り先なら NOACCESS、読む渡し元なら INVALID_USER_BUFFER @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests lfile::the_default_host_matches_windows)
     #[must_use]
-    pub const fn of_buffer(fault: sake_cpu::exec::MemFault) -> WinError {
-        match fault.cause {
-            sake_cpu::exec::Cause::Guard => WinError::GUARD_PAGE_VIOLATION,
-            sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => WinError::NOACCESS,
+    pub const fn of_buffer(fault: sake_cpu::exec::MemFault, side: Side) -> WinError {
+        match (fault.cause, side) {
+            (sake_cpu::exec::Cause::Guard, Side::Out | Side::In) => WinError::GUARD_PAGE_VIOLATION,
+            (sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::Out) => WinError::NOACCESS,
+            (sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::In) => WinError::INVALID_USER_BUFFER,
         }
     }
     /// ERROR_NOT_A_REPARSE_POINT

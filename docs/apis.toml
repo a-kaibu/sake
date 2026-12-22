@@ -5544,6 +5544,13 @@ verified = ["movecopy.golden: copy.absent, copy.exists_fail, copy.exists_overwri
 
 [[api]]
 module = "kernel32"
+name = "CopyFileW"
+contract = "CopyFileA の W 版。名前は UTF-16 で、他は同じ。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["movecopyw.golden: (出力の全て)"]
+
+[[api]]
+module = "kernel32"
 name = "CreateDirectoryA"
 contract = "C:\\ を記憶域の根とする ASCII の名前のディレクトリを作って TRUE を返す (成功は最後のエラーを変えない)。既にあれば (ファイルでも、大文字と小文字だけ違っても) ERROR_ALREADY_EXISTS、途中のディレクトリが無いかファイルなら ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME で FALSE。名前を読めなければアクセス違反の例外。記述子の無いセキュリティ属性は長さと継ぐ旗に依らず NULL と同じ。根 (C:\\、根が今のディレクトリなら C:) は ERROR_ALREADY_EXISTS で FALSE。"
 unsupported = [
@@ -5986,9 +5993,9 @@ verified = ["semaphore.golden: thread.pseudo"]
 [[api]]
 module = "kernel32"
 name = "GetDiskFreeSpaceA"
-contract = "sake の機械の C: (512 バイトのセクタ 8 つのクラスタ、全て 16M 個、空き 8M 個) を NULL でない出し先へ書いて TRUE (最後のエラーは変えない)。NULL・C: の根 (\\・C:・C:\\・c:\\・C:/・\\\\?\\C:\\)・在るディレクトリ (相対でも、区切りで終わらなくても) は C:。空の名前と C: でないドライブは ERROR_PATH_NOT_FOUND、ファイルは ERROR_DIRECTORY、無いディレクトリは ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で FALSE。"
+contract = "sake の機械の C: (512 バイトのセクタ 8 つのクラスタ、全て 16M 個、空き 8M 個) を NULL でない出し先へ書いて TRUE (最後のエラーは変えない)。NULL・C: の根 (\\・C:・C:\\・c:\\・C:/・\\\\?\\C:\\)・在るディレクトリ (相対でも、区切りで終わらなくても) は C:。空の名前と C: でないドライブ (英字でない 1 文字と : も) は ERROR_PATH_NOT_FOUND、`\\\\?\\C:` と `\\\\.\\C:` は ERROR_INVALID_FUNCTION、使えない名前は ERROR_INVALID_NAME、ファイルは ERROR_DIRECTORY、無いディレクトリは ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で FALSE。FALSE でも、空の名前と `\\\\?\\C:` の他はセクタあたりのバイトの出し先を 0 にする。"
 unsupported = [
-    "Kernel32Case::DiskFreeUnmeasuredName",
+    "Kernel32Case::DriveNameUnmeasured",
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::UncOrDeviceNamespace",
@@ -6003,7 +6010,7 @@ module = "kernel32"
 name = "GetDiskFreeSpaceExA"
 contract = "GetDiskFreeSpaceA と同じ C: の使える空き・全体・空きのバイト (使える空きは空きと同じ、クラスタの数 × クラスタの大きさ) を NULL でない出し先へ書いて TRUE。名前の答えは GetDiskFreeSpaceA と同じで、無いディレクトリだけ ERROR_PATH_NOT_FOUND。"
 unsupported = [
-    "Kernel32Case::DiskFreeUnmeasuredName",
+    "Kernel32Case::DriveNameUnmeasured",
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::UncOrDeviceNamespace",
@@ -6015,10 +6022,31 @@ verified = ["fileattr.golden: disk.null.ex, disk.root.ex, disk.lower.ex, disk.no
 
 [[api]]
 module = "kernel32"
+name = "GetDiskFreeSpaceExW"
+contract = "GetDiskFreeSpaceExA の W 版。名前は UTF-16 で、他は同じ。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["volinfo.golden: free_ex_w"]
+
+[[api]]
+module = "kernel32"
+name = "GetDiskFreeSpaceW"
+contract = "GetDiskFreeSpaceA の W 版。名前は UTF-16 で、他は同じ。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["volinfo.golden: free_w, free_a"]
+
+[[api]]
+module = "kernel32"
 name = "GetDriveTypeA"
-contract = "NULL・\\・C: の根 (C:\\、c:\\、C:、C:/、\\\\?\\C:\\) は DRIVE_FIXED (3)、空の名前と C: 以外のドライブの根は DRIVE_NO_ROOT_DIR (1)。在るディレクトリは区切りで終われば 3 (最後のエラーを ERROR_NOT_A_REPARSE_POINT にする)、終わらなければ 1。"
-unsupported = ["Kernel32Case::DriveTypeUnmeasuredPath"]
+contract = "NULL・\\・C: の根 (C:\\、c:\\、C:、C:/、\\\\?\\C:\\) は DRIVE_FIXED (3)、空の名前と C: 以外のドライブの根は DRIVE_NO_ROOT_DIR (1)。在るディレクトリは区切りで終われば 3 (最後のエラーを ERROR_NOT_A_REPARSE_POINT にする)、終わらなければ 1。在るファイルは区切りで終われば 3 (最後のエラーは変えない)、無い名前と使えない名前と `\\\\?\\C:` は 1。"
+unsupported = ["Kernel32Case::DriveNameUnmeasured"]
 verified = ["trialmisc.golden: drive.root, drive.lower, drive.no_slash, drive.forward, drive.dir, drive.dir_no_slash, drive.null, drive.empty, drive.backslash, drive.absent, drive.absent_lower, drive.absent_no_slash, drive.device"]
+
+[[api]]
+module = "kernel32"
+name = "GetDriveTypeW"
+contract = "GetDriveTypeA の W 版。名前は UTF-16 で、他は同じ。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["volinfo.golden: type_w"]
 
 [[api]]
 module = "kernel32"
@@ -6150,6 +6178,20 @@ name = "GetLogicalDriveStringsA"
 contract = "ドライブの根 (C:\\ と 0) のうち、並びの終わりの 0 まで入るものだけを並べて終わりの 0 を書く (一つも入らなければ何も書かない)。全て書けば終わりの 0 を除いた長さを、他は含めた長さを返す。最後のエラーは変えない。 @test(sake::guests drivestr::the_default_host_matches_windows)"
 unsupported = []
 verified = ["drivestr.golden: ordered, has_c, some, length_is_four_each, ends_after_one_nul, exact.result, exact.error, exact.touched, sizes.other_error, sizes.other_result, sizes.other_length, sizes.other_root"]
+
+[[api]]
+module = "kernel32"
+name = "GetLogicalDriveStringsW"
+contract = "GetLogicalDriveStringsA の W 版。大きさと長さは UTF-16 の単位で数える。"
+unsupported = []
+verified = ["volinfo.golden: strings"]
+
+[[api]]
+module = "kernel32"
+name = "GetLogicalDrives"
+contract = "機械のドライブ (C:) のビット (A が一番下) を返す。最後のエラーは変えない。"
+unsupported = []
+verified = ["volinfo.golden: drives.same_as_strings, drives.error, drives.has_c"]
 
 [[api]]
 module = "kernel32"
@@ -6378,6 +6420,13 @@ verified = ["windir.golden: sys.full, sys.full.length_matches, sys.full.text, sy
 
 [[api]]
 module = "kernel32"
+name = "GetSystemDirectoryW"
+contract = "GetSystemDirectoryA の W 版。大きさと長さは UTF-16 の単位で数える。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["volinfo.golden: system, system.null"]
+
+[[api]]
+module = "kernel32"
 name = "GetSystemInfo"
 contract = "x86 のシステムの情報 (頁 0x1000、範囲 0x10000 から 0x7FFEFFFF、確保の単位 0x10000、型 586、系列とリビジョンは CPUID から) を書く。書けなければアクセス違反の例外。最後のエラーは変えない。"
 unsupported = []
@@ -6399,10 +6448,31 @@ verified = ["clock.golden: wall.error, wall.forward, time.between"]
 
 [[api]]
 module = "kernel32"
+name = "GetSystemWindowsDirectoryA"
+contract = "GetWindowsDirectoryA と同じ名前と入れ物の決まり。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["volinfo.golden: syswindows_a, syswindows_a.null"]
+
+[[api]]
+module = "kernel32"
+name = "GetSystemWindowsDirectoryW"
+contract = "GetWindowsDirectoryW と同じ名前と入れ物の決まり。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["volinfo.golden: syswindows, syswindows.null"]
+
+[[api]]
+module = "kernel32"
 name = "GetSystemWow64DirectoryA"
 contract = "C:\\Windows\\SysWOW64 を GetSystemDirectoryA と同じ入れ物の決まりで書く。足りなければ終わりの 0 を含む長さを返して何も書かない。最後のエラーは変えない。"
 unsupported = []
 verified = ["wow64dir.golden: full, full.length_matches, full.text, query, zero, one, short, exact, attr"]
+
+[[api]]
+module = "kernel32"
+name = "GetSystemWow64DirectoryW"
+contract = "C:\\Windows\\SysWOW64 を GetSystemDirectoryW と同じ入れ物の決まりで書く。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["volinfo.golden: wow64, wow64.null"]
 
 [[api]]
 module = "kernel32"
@@ -6490,10 +6560,31 @@ verified = ["version.golden: ok, size, major, minor, build, platform, csd.nonzer
 
 [[api]]
 module = "kernel32"
+name = "GetVolumeInformationA"
+contract = "C: のラベル (Windows)・通し番号・部分の名前の最も長い長さ (255)・旗 (0x03E72EFF)・ファイルシステム (NTFS) を NULL でない出し先へ書いて TRUE (最後のエラーは変えない)。名前は NULL か根の形 (C:・C:\\・C:/・\\・\\\\?\\C:\\ など) だけで、空の名前・C: でないドライブ・途中の無い名前は ERROR_PATH_NOT_FOUND、区切りで終わらない名前と使えない名前は ERROR_INVALID_NAME、根でないディレクトリは ERROR_DIR_NOT_ROOT、ファイルは ERROR_DIRECTORY、無い名前は ERROR_FILE_NOT_FOUND で FALSE。入れ物の大きさがラベルは 3、ファイルシステムは 1 までなら何も書かずに ERROR_MORE_DATA、ラベルが入らなければ何も書かずに ERROR_BAD_LENGTH、ファイルシステムの名前が入らなければ通し番号だけを書いて ERROR_BAD_LENGTH。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["volinfo.golden: volume_a, label_size_a, system_size_a, nothing_a"]
+
+[[api]]
+module = "kernel32"
+name = "GetVolumeInformationW"
+contract = "GetVolumeInformationA の W 版。大きさは UTF-16 の単位で数え、ファイルシステムの名前が入らないときもラベルは書く。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["volinfo.golden: volume_w, label_size_w, system_size_w, nothing_w"]
+
+[[api]]
+module = "kernel32"
 name = "GetWindowsDirectoryA"
 contract = "C:\\Windows (CI の Windows 実機と同じ、終わりに区切りを付けない) を書く。名前と終わりの 0 が入れ物に収まれば書いて名前の長さを返し、収まらなければ (大きさ 0 と NULL も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。C:\\Windows と C:\\Windows\\Temp は起動のときから記憶域にある (無ければ作る)。"
 unsupported = ["Kernel32Case::NullBufferNonzeroSize"]
 verified = ["windir.golden: full, full.length_matches, full.text, query, short, short.untouched, one, one.untouched, exact, exact.text, attr.windir, attr.temp, attr.temp.slash"]
+
+[[api]]
+module = "kernel32"
+name = "GetWindowsDirectoryW"
+contract = "GetWindowsDirectoryA の W 版。大きさと長さは UTF-16 の単位で数える。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["volinfo.golden: windows, windows.null"]
 
 [[api]]
 module = "kernel32"
@@ -6906,6 +6997,20 @@ unsupported = [
     "Kernel32Case::ReplaceClosedAwaitingRequests",
 ]
 verified = ["movecopy.golden: ex.zero_exists, ex.unknown_flag, ex.copy_allowed, ex.replace_onto_dir, ex.replace, ex.replace_open_target, ex.replace_missing_target, ex.dir_onto_dir_replace, ex.dir_replace_missing, ex.dir_onto_file_replace, ex.replace_open_target_shared_delete, ex.flags_three, ex.copy_allowed_ok, ex.write_through, ex.replace_temporary"]
+
+[[api]]
+module = "kernel32"
+name = "MoveFileExW"
+contract = "MoveFileExA の W 版。名前は UTF-16 で、他は同じ。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["movecopyw.golden: (出力の全て)"]
+
+[[api]]
+module = "kernel32"
+name = "MoveFileW"
+contract = "MoveFileA の W 版。名前は UTF-16 で、他は同じ。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["movecopyw.golden: (出力の全て)"]
 
 [[api]]
 module = "kernel32"
@@ -7383,7 +7488,7 @@ verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc
 [[api]]
 module = "kernel32"
 name = "WriteFile"
-contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。読めないバッファは ERROR_NOACCESS。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。"
+contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。読めないバッファは ERROR_INVALID_USER_BUFFER。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。"
 unsupported = [
     "Kernel32Case::OverlappedGiven",
     "Kernel32Case::NoOverlappedNoCountOut",
@@ -7392,6 +7497,88 @@ unsupported = [
     "Kernel32Case::ConcurrentSyncReadWrite",
 ]
 verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text"]
+
+[[api]]
+module = "kernel32"
+name = "_hread"
+contract = "_lread と同じ。"
+unsupported = [
+    "CoreCase::PseudoHandle",
+    "Kernel32Case::ConsoleInput",
+    "Kernel32Case::RegistryKeyHandle",
+    "Kernel32Case::ConcurrentSyncReadWrite",
+    "Kernel32Case::ReadConsoleOutput",
+]
+verified = ["lfile.golden: hread.rest, hread.rest.first, hread.untouchable"]
+
+[[api]]
+module = "kernel32"
+name = "_hwrite"
+contract = "_lwrite と同じ。"
+unsupported = [
+    "CoreCase::PseudoHandle",
+    "Kernel32Case::ConsoleInput",
+    "Kernel32Case::RegistryKeyHandle",
+    "Kernel32Case::ConcurrentSyncReadWrite",
+    "Kernel32Case::ResizeConsole",
+    "Kernel32Case::ResizeKernelObject",
+]
+verified = ["lfile.golden: hwrite.on_reader, hwrite.five, hwrite.zero_grows, hwrite.zero_grows.content, hwrite.untouchable"]
+
+[[api]]
+module = "kernel32"
+name = "_lclose"
+contract = "CloseHandle で閉じて 0 を返す。断られれば HFILE_ERROR。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["lfile.golden: lclose.open, lclose.closed"]
+
+[[api]]
+module = "kernel32"
+name = "_lcreat"
+contract = "CreateFileA の CREATE_ALWAYS と同じに、読み書きの権利と共有で作って開く。属性 8 (ボリュームのラベル) は読み捨てる。作れなければ HFILE_ERROR。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["lfile.golden: lcreat.attributes, lcreat.over, lcreat.over.content, lcreat.over_readonly, lcreat.over_hidden, lcreat.over_hidden_as_hidden, lcreat.dir, lcreat.missing_dir, lcreat.empty"]
+
+[[api]]
+module = "kernel32"
+name = "_llseek"
+contract = "上の半分の指し先の無い SetFilePointer と同じに位置を動かす。起点が 0 から 2 でなければ最後のエラーを変えずに HFILE_ERROR。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["lfile.golden: llseek.closed, llseek.start, llseek.beyond, llseek.current, llseek.negative, llseek.negative_current, llseek.origin_three, llseek.origin_minus, llseek.where"]
+
+[[api]]
+module = "kernel32"
+name = "_lopen"
+contract = "在るファイルを開いてハンドルを返す (最後のエラーは 0)。ビット 1 があれば読み書き、無くてビット 0 があれば書くだけ、他は読むだけ。共有は 0x70 のビットで、0x10 は無し、0x20 は読み、0x30 は書き、他は読み書き (消す共有は許さない)。開けなければ CreateFileA の OPEN_EXISTING と同じエラーで HFILE_ERROR。"
+unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+verified = ["lfile.golden: lopen.mode, lopen.missing, lopen.missing_dir, lopen.dir, lopen.dir_write, lopen.empty, lopen.invalid, lopen.case, lopen.readonly_read, lopen.readonly_write, lopen.readonly_both"]
+
+[[api]]
+module = "kernel32"
+name = "_lread"
+contract = "ファイルの今の位置から読み、読めた数を返す (0 は終わり、最後のエラーは変えない)。失敗は HFILE_ERROR: 無いハンドルは ERROR_INVALID_HANDLE、読めないハンドルは ERROR_ACCESS_DENIED、書けない入れ物は ERROR_NOACCESS。"
+unsupported = [
+    "CoreCase::PseudoHandle",
+    "Kernel32Case::ConsoleInput",
+    "Kernel32Case::RegistryKeyHandle",
+    "Kernel32Case::ConcurrentSyncReadWrite",
+    "Kernel32Case::ReadConsoleOutput",
+]
+verified = ["lfile.golden: lread.part, lread.end, lread.zero, lread.null_zero, lread.untouchable, lread.after_untouchable, lread.closed, lread.closed_zero, lread.on_writer, lread.zero_on_writer"]
+
+[[api]]
+module = "kernel32"
+name = "_lwrite"
+contract = "ファイルの今の位置へ書き、書いた数を返す (最後のエラーは変えない)。長さ 0 はファイルの長さを今の位置にして 0。失敗は HFILE_ERROR: 無いハンドルは ERROR_INVALID_HANDLE、書けないハンドルは ERROR_ACCESS_DENIED、読めない入れ物は ERROR_INVALID_USER_BUFFER。"
+unsupported = [
+    "CoreCase::PseudoHandle",
+    "Kernel32Case::ConsoleInput",
+    "Kernel32Case::RegistryKeyHandle",
+    "Kernel32Case::ConcurrentSyncReadWrite",
+    "Kernel32Case::ResizeConsole",
+    "Kernel32Case::ResizeKernelObject",
+]
+verified = ["lfile.golden: lwrite.on_reader, lwrite.zero_on_reader, lwrite.closed, lwrite.closed_zero, lwrite.five, lwrite.zero_cuts, lwrite.zero_cuts.content, lwrite.untouchable"]
 
 [[api]]
 module = "kernel32"

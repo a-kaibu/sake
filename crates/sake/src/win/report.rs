@@ -37,7 +37,7 @@ impl Report {
     ///
     /// # 契約
     /// - 後: 転送量を返す形は HFILE_ERROR、他は FALSE @kani(report_values) @test(sake::guests lfile::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> u32)]
+    #[flux_rs::spec(fn(Self) -> u32{v: v == 0 || v == 0xFFFF_FFFF})]
     pub(in crate::win) const fn failed(self) -> u32 {
         match self {
             Self::Flag | Self::Counted(_) => FALSE,
@@ -47,28 +47,4 @@ impl Report {
 }
 
 #[cfg(kani)]
-mod proofs {
-    use super::{HFILE_ERROR, Report};
-    use crate::guest::Va;
-
-    /// 真偽の形は転送量に依らず 1 と 0、転送量の形は転送量と -1 で、済んだ転送は 4 GiB - 1 バイトでない限り失敗と見分けられる。
-    #[kani::proof]
-    #[kani::unwind(1)]
-    fn report_values() {
-        let done: u32 = kani::any();
-        for_flag(Report::Flag, done);
-        for_flag(Report::Counted(Va::new(kani::any())), done);
-        assert_eq!(Report::Returned.finished(done), done);
-        assert_eq!(Report::Returned.failed(), HFILE_ERROR);
-        assert_eq!(Report::Returned.finished(done) == Report::Returned.failed(), done == u32::MAX);
-    }
-
-    /// 真偽を返す形 `report` の値。
-    ///
-    /// # 契約
-    /// - 後: 済めば 1、失敗は 0
-    fn for_flag(report: Report, done: u32) {
-        assert_eq!(report.finished(done), 1);
-        assert_eq!(report.failed(), 0);
-    }
-}
+mod proofs;

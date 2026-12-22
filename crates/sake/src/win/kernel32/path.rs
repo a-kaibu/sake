@@ -42,13 +42,13 @@ const fn forbidden(unit: u16) -> bool {
 pub(super) const BACKSLASH: u16 = 0x5C;
 const SLASH: u16 = 0x2F;
 pub(super) const COLON: u16 = 0x3A;
-const DOT: u16 = 0x2E;
-const SPACE: u16 = 0x20;
+pub(super) const DOT: u16 = 0x2E;
+pub(super) const SPACE: u16 = 0x20;
 const LESS: u16 = 0x3C;
 const GREATER: u16 = 0x3E;
 const QUOTE: u16 = 0x22;
 const BAR: u16 = 0x7C;
-const QUESTION: u16 = 0x3F;
+pub(super) const QUESTION: u16 = 0x3F;
 const STAR: u16 = 0x2A;
 
 /// 区切り (`\` か `/`) の単位か。
@@ -368,29 +368,6 @@ pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result
 #[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]
 pub(super) fn terminated(units: &[u16]) -> Vec<u8> {
     units.iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes()).collect()
-}
-
-/// 名前の始まりのドライブの文字 (`x:` の `x`)。
-///
-/// # 契約
-/// - 後: 英字と `:` で始まればその英字 (大文字と小文字はそのまま)、他は `None` @kani(drive_names) @kani(drive_root_forms)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(&[u16]) -> Option<u8>)]
-pub(super) fn drive_letter(name: &[u16]) -> Option<u8> {
-    let (Some(first), Some(&COLON)) = (name.first(), name.get(1)) else { return None };
-    u8::try_from(*first).ok().filter(u8::is_ascii_alphabetic)
-}
-
-/// `\\?\` の後の名前 (付いていなければ `None`)。
-///
-/// # 契約
-/// - 後: 始まりの 4 単位が `\\?\` ならその後、他は `None` @test(sake::guests volinfo::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-#[flux_rs::spec(fn(&[u16]) -> Option<&[u16]>)]
-pub(super) fn verbatim(name: &[u16]) -> Option<&[u16]> {
-    name.strip_prefix(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH])
 }
 
 /// 現在のディレクトリ `current` の名前の UTF-16 の単位。

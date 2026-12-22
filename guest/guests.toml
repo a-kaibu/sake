@@ -3166,3 +3166,21 @@ name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "sidtext"
+about = "SID の文字の縁と、決まった SID の当てはめのゲスト (`guest/sidtext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "atomsw"
+about = "プロセスのアトムとグローバルのアトムの A 版と W 版のゲスト (`guest/atomsw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "badptr"
+about = "番地に触れるかを問う IsBad 系のゲスト (`guest/badptr.c`)。"
+golden = true
+codepage = 1252

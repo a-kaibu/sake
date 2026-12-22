@@ -786,8 +786,12 @@ sake::guests atof::any_working_host_matches_windows
 sake::guests atof::the_default_host_matches_windows
 sake::guests atoms::any_working_host_matches_windows
 sake::guests atoms::the_default_host_matches_windows
+sake::guests atomsw::any_working_host_matches_windows
+sake::guests atomsw::the_default_host_matches_windows
 sake::guests audio::any_working_host_matches_windows
 sake::guests audio::the_default_host_matches_windows
+sake::guests badptr::any_working_host_matches_windows
+sake::guests badptr::the_default_host_matches_windows
 sake::guests bootdlg::any_working_host_matches_windows
 sake::guests bootdlg::the_default_host_matches_windows
 sake::guests bytealign::any_working_host_matches_windows
@@ -1675,6 +1679,8 @@ sake::guests sidcheck::any_working_host_matches_windows
 sake::guests sidcheck::the_default_host_matches_windows
 sake::guests sids::any_working_host_matches_windows
 sake::guests sids::the_default_host_matches_windows
+sake::guests sidtext::any_working_host_matches_windows
+sake::guests sidtext::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows
 sake::guests signal::the_default_host_matches_windows
 sake::guests sleepgrid::any_working_host_matches_windows
