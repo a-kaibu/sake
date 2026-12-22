@@ -146,12 +146,12 @@ void entry(void) {
         sweep("numbers", i, last, 0, NULL, LITERAL, COUNT_OF(LITERAL));
     }
     for (i = 0; i < COUNT_OF(CONTROLS); i++) {
-        sweep("controls", 0, 0x58, CONTROLS[i], NULL, PLAIN, 8);
-        sweep("controls", 0x6b, 0xec, CONTROLS[i], NULL, PLAIN, 8);
+        sweep("controls", 0, 0x58, CONTROLS[i], NULL, PLAIN, COUNT_OF(PLAIN));
+        sweep("controls", 0x6b, 0xec, CONTROLS[i], NULL, PLAIN, COUNT_OF(PLAIN));
     }
     for (i = 0; i < COUNT_OF(EXTRAS); i++) {
-        sweep("extras", 0x2d, 0x4a, 1u << 11, EXTRAS[i], PLAIN, 10);
-        sweep("extras", 0x6b, 0x82, 0, EXTRAS[i], PLAIN, 10);
+        sweep("extras", 0x2d, 0x4a, 1u << 11, EXTRAS[i], PLAIN, COUNT_OF(PLAIN));
+        sweep("extras", 0x6b, 0x82, 0, EXTRAS[i], PLAIN, COUNT_OF(PLAIN));
     }
     operands(0x50);
     operands(0x51);

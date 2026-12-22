@@ -321,14 +321,15 @@ void entry(void) {
     while (*t == ' ') t++;
     for (; *t >= '0' && *t <= '9'; t++) n = n * 10 + (DWORD)(*t - '0');
     code_ = 0x50;
-    for (i = n; i < 1000; i++) {
+    for (i = n < 900 ? 900 : n; i < 1000; i++) {
         char d[6];
         for (k = 0; k < 8; k++) sizes[k] = NORMAL[k];
         v = i < 300 ? 0x500 : i < 600 ? 0x501 : 0x400;
         k = i % 300;
+        if (v == 0x501) sizes[3] = 40;
         if (i >= 900) {
             k = i - 900; if (k >= 72) break;
-            v = k % 3 == 0 ? 0x400 : k % 3 == 1 ? 0x500 : 0x501; flag_ = k / 3 % 2; last_ = k / 6 % 6 + 1; held_ = k < 36 ? 13 : 3;
+            v = k % 3 == 0 ? 0x400 : k % 3 == 1 ? 0x500 : 0x501; if (v == 0x501) sizes[3] = 40; flag_ = k / 3 % 2; last_ = k / 6 % 6 + 1; held_ = k < 36 ? 13 : 3;
         } else if (k == 0) {
         } else if (k < 100) { if (k % 10 >= 7) continue; if (k / 10 > 7) continue; { static const int BY[] = {4, 8, 16, 100, -4, -8, 1000}; sizes[k / 10] += (DWORD)BY[k % 10]; }
         } else if (k == 100) { sizes[3] = 40; code_ = 0x51; } else continue;
