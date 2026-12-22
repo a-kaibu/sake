@@ -14,7 +14,7 @@ use crate::win::Reply;
 
 /// # 契約
 /// - 拒む: アプリのウィンドウの上で位置の変わらない呼び出しなら `End`
-/// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かして WM_MOUSEMOVE を積み、TRUE を返す
+/// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かし、後で WM_MOUSEMOVE を積むことにして ([`super::late`])、TRUE を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
 ///
@@ -30,7 +30,7 @@ pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y)
         return Err(unsupported("SetCursorPos", User32Case::SetCursorPosSameSpot));
     }
     let (user, _, env) = ctx.parts();
-    super::move_cursor(user, env, x, y)?;
+    super::late::place(user, env, x, y)?;
     Ok(Reply::Return(TRUE))
 }
 

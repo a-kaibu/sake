@@ -264,10 +264,11 @@ pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
         Op::Ret { pop } => flow::ret(e, eip, pop),
         Op::Leave => flow::leave(e, eip),
         Op::Str { op, width, rep, seg, addr } => string::string(e, eip, next, string::Str { op, width, rep, seg, addr }),
+        Op::StoreSegment { .. } | Op::LoadSegment { .. } => flow::segment(e, eip),
         Op::Nop => e.commit(),
         Op::Trap(trap) => flow::trap(e, eip, next, trap),
         Op::Into => flow::into_overflow(e, next),
         // x87 の状態はブロックの外 (参照実行器) にある。命令の前で抜けて、参照実行器が実行する。
-        Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::Cpuid | Op::Rdtsc => e.exit(Code::Interpret, eip),
+        Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::Cmpxchg8b { .. } | Op::Cpuid | Op::Rdtsc => e.exit(Code::Interpret, eip),
         }
 }

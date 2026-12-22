@@ -2,6 +2,7 @@
 //! 翻訳、参照実行器での実行。どれも計測器の枠 ([`Phase`]) の中で行う。
 
 use sake_cpu::Cpu;
+use sake_cpu::segment::Empty;
 use sake_cpu::f80::{Precision, Rounding};
 use sake_cpu::ieee::Size;
 use sake_cpu::exec::{BlockLimit, Bus, Decoded, Gate, Ran, completed, decode_at, step_decoded};
@@ -13,7 +14,7 @@ use crate::compiler::{Compiler, Error, Shape};
 use crate::emit::TargetProfile;
 use crate::head::{Head, Imports};
 use crate::tier::Prepared;
-use crate::translate::{Block, translate};
+use crate::translate::{Block, touches_empty, translate};
 
 /// ブロックの module の頭: baseline のブロック (全ての演算の import) と、x87 の値を f64 で持つ最適化の段のブロック (メモリの
 /// 読み書きの import だけ。どの精度でも同じ頭)、80 ビットのまま持つ最適化の段のブロック (メモリの読み書きと `env.float` の import)。
@@ -69,15 +70,15 @@ pub(super) const fn fitting(cpu: &Cpu) -> Shape {
 /// `eip` から baseline の段で翻訳する (計測器の枠 [`Phase::Translate`] の中で)。
 ///
 /// # 契約
-/// - 拒む: 翻訳できなければ `None`
-/// - 後: translate と同じく `eip` から段の選び方 `profile` で切り出して訳したブロック。翻訳できなければ `None`。その間は計測器の翻訳の枠に入る
+/// - 拒む: 翻訳できないか、空のセグメント `empty` に触れうる命令があれば `None` (参照実行器が #GP を起こす)
+/// - 後: translate と同じく `eip` から段の選び方 `profile` で切り出して訳したブロック。その間は計測器の翻訳の枠に入る
 /// - 変える: bus, meter
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, TargetProfile, &Head, &mut R) -> Option<Block>)]
-pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: TargetProfile, head: &Head, meter: &mut R) -> Option<Block> {
+#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, Empty, TargetProfile, &Head, &mut R) -> Option<Block>)]
+pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, profile: TargetProfile, head: &Head, meter: &mut R) -> Option<Block> {
     let open = meter.enter(Frame::Phase(Phase::Translate));
-    let block = translate(bus, eip, gate, profile, head);
+    let block = if touches_empty(bus, eip, gate, empty, profile.block_limit) { None } else { translate(bus, eip, gate, profile, head) };
     meter.leave(open);
     block
 }
