@@ -6,7 +6,9 @@
 static void *const SOUND_TABLE[] = {(void *)in_absent, (void *)part_add, (void *)part_release};
 
 static MOVIE *open_movie(GRAPH *graph) {
-    static void *const *const TABLES[PARTS] = {IN_TABLE, SPLIT_TABLE, OUT_TABLE, OUT_SEEKING_TABLE, QUALITY_TABLE, DECODER_TABLE, SOUND_TABLE};
+    static void *const *const TABLES[PARTS] = {
+        IN_TABLE, IN_ABSENT_TABLE, IN_ABSENT_TABLE, SPLITTER_TABLE, SPLIT_TABLE, OUT_TABLE, OUT_SEEKING_TABLE, QUALITY_TABLE, DECODER_TABLE, SOUND_TABLE,
+    };
     MOVIE *movie = take(sizeof *movie);
     int i;
     if (movie == NULL) { return NULL; }

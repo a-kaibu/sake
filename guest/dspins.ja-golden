@@ -1,0 +1,92 @@
+main:
+---- before
+splitter.QueryPinInfo hr=0
+ name=Input dir=0
+splitter.QueryDirection hr=0
+ dir=0
+splitter.QueryId hr=0
+ id=Input
+splitter.ConnectedTo hr=80040209
+ me=0
+splitter.ConnectionMediaType hr=80040209
+ type=0.0.0.0/0.0.0.0 fixed=1 temporal=0 size=1 format=0.0.0.0 length=0 data=
+splitter.QueryAccept hr=0
+splitter.EnumMediaTypes hr=0
+ type=e436eb83.11ce524f.2000539f.70a70baf/e436eb84.11ce524f.2000539f.70a70baf fixed=1 temporal=1 size=1 format=0.0.0.0 length=0 data=
+ type=e436eb83.11ce524f.2000539f.70a70baf/e436eb85.11ce524f.2000539f.70a70baf fixed=1 temporal=1 size=1 format=0.0.0.0 length=0 data=
+ type=e436eb83.11ce524f.2000539f.70a70baf/e436eb86.11ce524f.2000539f.70a70baf fixed=1 temporal=1 size=1 format=0.0.0.0 length=0 data=
+ type=e436eb83.11ce524f.2000539f.70a70baf/e436eb87.11ce524f.2000539f.70a70baf fixed=1 temporal=1 size=1 format=0.0.0.0 length=0 data=
+splitter IQualityControl hr=0
+splitter IMemInputPin hr=0
+splitter filter hr=0
+ name=MPEG-I Stream Splitter graph=1
+splitter filter class hr=0
+336475d0.11ce942a.aa0070a8.b5ea2f00
+ system hr=0
+ video CD hr=0
+ video hr=0
+ audio hr=0
+ no subtype hr=1
+ other hr=1
+ no major hr=1
+EnumMediaTypes hr=0
+ Next 8 hr=1
+ got=4
+ Reset hr=0
+ Skip 1 hr=0
+ Clone hr=0
+ copy Next 1 hr=0
+ got=1  type=e436eb83.11ce524f.2000539f.70a70baf/e436eb85.11ce524f.2000539f.70a70baf fixed=1 temporal=1 size=1 format=0.0.0.0 length=0 data=
+ copy Release hr=0
+ Skip 100 hr=1
+ Release hr=0
+source.RequestAllocator preferred=1 count=3 bytes=10000 align=0 prefix=0
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:8000 size=8000
+source.SyncRead at=0:10000 size=1000
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,28,a0,78,180001,0,e100,7d0,7d0,0,0, accepted=1
+ CoCreateInstance(MemoryAllocator) hr=0
+video.NotifyAllocator own=1 readonly=0 hr=0 count=1 bytes=e100 align=1 prefix=0
+Render hr=0
+---- after
+splitter.QueryPinInfo hr=0
+ name=Input dir=0
+splitter.QueryDirection hr=0
+ dir=0
+splitter.QueryId hr=0
+ id=Input
+splitter.ConnectedTo hr=0
+ me=1
+splitter.ConnectionMediaType hr=0
+ type=e436eb83.11ce524f.2000539f.70a70baf/e436eb84.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=1 format=0.0.0.0 length=0 data=
+splitter.QueryAccept hr=0
+splitter.EnumMediaTypes hr=0
+ type=e436eb83.11ce524f.2000539f.70a70baf/e436eb84.11ce524f.2000539f.70a70baf fixed=1 temporal=1 size=1 format=0.0.0.0 length=0 data=
+ type=e436eb83.11ce524f.2000539f.70a70baf/e436eb85.11ce524f.2000539f.70a70baf fixed=1 temporal=1 size=1 format=0.0.0.0 length=0 data=
+ type=e436eb83.11ce524f.2000539f.70a70baf/e436eb86.11ce524f.2000539f.70a70baf fixed=1 temporal=1 size=1 format=0.0.0.0 length=0 data=
+ type=e436eb83.11ce524f.2000539f.70a70baf/e436eb87.11ce524f.2000539f.70a70baf fixed=1 temporal=1 size=1 format=0.0.0.0 length=0 data=
+splitter IQualityControl hr=0
+splitter IMemInputPin hr=0
+splitter filter hr=0
+ name=MPEG-I Stream Splitter graph=1
+splitter filter class hr=0
+336475d0.11ce942a.aa0070a8.b5ea2f00
+ system hr=0
+ video CD hr=0
+ video hr=0
+ audio hr=0
+ no subtype hr=1
+ other hr=1
+ no major hr=1
+EnumMediaTypes hr=0
+ Next 8 hr=1
+ got=4
+ Reset hr=0
+ Skip 1 hr=0
+ Clone hr=0
+ copy Next 1 hr=0
+ got=1  type=e436eb83.11ce524f.2000539f.70a70baf/e436eb85.11ce524f.2000539f.70a70baf fixed=1 temporal=1 size=1 format=0.0.0.0 length=0 data=
+ copy Release hr=0
+ Skip 100 hr=1
+ Release hr=0

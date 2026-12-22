@@ -66,7 +66,7 @@ fn played(stream: &mut Stream, data: &[u8], part: usize) -> Result<Played, Unpla
 }
 
 /// 種類 `id` の組の、書かれた時刻 (PTS だけ) を `by` だけ遅らせた流れ。
-fn later(data: &[u8], id: u8, by: u64) -> Vec<u8> {
+fn later(data: &[u8], id: u8, by: u32) -> Vec<u8> {
     let mut out = data.to_vec();
     let mut at = 0;
     while let Some([0, 0, 1, kind, high, low, rest @ ..]) = out.get_mut(at..) {
@@ -81,15 +81,10 @@ fn later(data: &[u8], id: u8, by: u64) -> Vec<u8> {
             if let Some([a, b, c, d, e, ..]) = rest.get_mut(stuffing + sized..)
                 && matches!(*a >> 4, 2 | 3)
             {
-                let old = u64::from(*a >> 1 & 7) << 30 | u64::from(*b) << 22 | u64::from(*c >> 1) << 15 | u64::from(*d) << 7 | u64::from(*e >> 1);
-                let [.., v3, v2, v1, v0] = ((old + by) << 1).to_be_bytes();
-                // 33 ビットの時刻を 3・15・15 に分け、それぞれの後に印の 1 を置く。
-                let shifted = u32::from_be_bytes([v3, v2, v1, v0]) >> 1;
-                *a = *a & 0xf0 | u8::try_from(shifted >> 30 << 1).unwrap_or(0) | 1;
-                *b = shifted.to_be_bytes()[1] << 2 | shifted.to_be_bytes()[2] >> 6;
-                *c = u8::try_from(shifted >> 15 & 0x7f).unwrap_or(0) << 1 | 1;
-                *d = u8::try_from(shifted >> 7 & 0xff).unwrap_or(0);
-                *e = u8::try_from(shifted & 0x7f).unwrap_or(0) << 1 | 1;
+                let old = u32::from(*a >> 1 & 3) << 30 | u32::from(*b) << 22 | u32::from(*c >> 1) << 15 | u32::from(*d) << 7 | u32::from(*e >> 1);
+                // 32 ビットまでの時刻を 2・8・7・8・7 に分け、2・7・7 の後に印の 1 を置く。
+                let bits = |shift: u32, width: u32| u8::try_from((old + by) >> shift & ((1 << width) - 1)).unwrap_or(0);
+                (*a, *b, *c, *d, *e) = (*a & 0xf0 | bits(30, 2) << 1 | 1, bits(22, 8), bits(15, 7) << 1 | 1, bits(7, 8), bits(0, 7) << 1 | 1);
             }
         }
         at += 6 + size;

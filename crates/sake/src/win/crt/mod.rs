@@ -31,7 +31,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 61] = [
+static CASES: [Case; 64] = [
     Case {
         api: "LeaveCriticalSection",
         case: CrtCase::LeaveByNonOwner,
@@ -166,11 +166,15 @@ static CASES: [Case; 61] = [
     },
     Case {
         api: "IBaseFilter",
-        case: CrtCase::DecoderFilterUse,
+        case: CrtCase::FilterPartUse,
     },
     Case {
         api: "IBasicAudio",
         case: CrtCase::UnmeasuredMovieAudio,
+    },
+    Case {
+        api: "IEnumMediaTypes",
+        case: CrtCase::UnmeasuredMethodOrUse,
     },
     Case {
         api: "IFilterGraph::AddFilter",
@@ -191,6 +195,10 @@ static CASES: [Case; 61] = [
     Case {
         api: "IGraphBuilder",
         case: CrtCase::UnmeasuredMethod,
+    },
+    Case {
+        api: "IGraphBuilder::Render",
+        case: CrtCase::TooLongSingle,
     },
     Case {
         api: "IGraphBuilder::Render",
@@ -223,6 +231,10 @@ static CASES: [Case; 61] = [
     Case {
         api: "IGraphBuilder::RenderFile",
         case: CrtCase::RenderFileWithFilters,
+    },
+    Case {
+        api: "IMediaControl",
+        case: CrtCase::ReplayAfterStop,
     },
     Case {
         api: "IMediaControl",

@@ -7,10 +7,6 @@
 /* 終わりの後に残る絵を復号器が渡せない。 */
 #define VFW_E_LEFT_PICTURES HR(0x80040264u)
 
-static const GUID IID_IPersist = {0x0000010C, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
-static const GUID IID_IBaseFilter = STREAM_IID(0x56A86895);
-static const GUID IID_IMemInputPin = STREAM_IID(0x56A8689D);
-static const GUID IID_IQualityControl = STREAM_IID(0x56A868A5);
 /* MPEG Video Decoder。 */
 static const GUID CLSID_CMpegVideoCodec = {0xFEB50740, 0x7BEF, 0x11CE, {0x9B, 0xD9, 0x00, 0x00, 0xE2, 0x02, 0x59, 0x9C}};
 
@@ -47,29 +43,12 @@ static HRESULT WINAPI out_connected(void *self, void **to) {
     return S_OK;
 }
 static HRESULT WINAPI out_type(void *self, MEDIA *type) {
-    if (MOVIE_OF(self)->target == NULL) { clear_media(type); return VFW_E_NOT_CONNECTED; }
+    if (MOVIE_OF(self)->target == NULL) { unconnected_media(type); return VFW_E_NOT_CONNECTED; }
     return copy_media(type, &MOVIE_OF(self)->type) ? S_OK : E_OUTOFMEMORY;
 }
-/* 名前 `name` を `size` 字の所へ写す。 */
-static void put_name(WCHAR *to, const WCHAR *name) {
-    do { *to++ = *name; } while (*name++ != 0);
-}
-static HRESULT WINAPI out_info(void *self, void *info) {
-    *(void **)info = &MOVIE_OF(self)->part[PART_DECODER];
-    part_add(self);
-    ((DWORD *)info)[1] = 1;
-    put_name((WCHAR *)info + 4, L"Output");
-    return S_OK;
-}
+static HRESULT WINAPI out_info(void *self, void *info) { return tell_pin(self, info, PART_DECODER, 1, L"Output"); }
 static HRESULT WINAPI out_direction(void *self, DWORD *way) { (void)self; *way = 1; return S_OK; }
-static HRESULT WINAPI out_id(void *self, WCHAR **id) {
-    static const WCHAR NAME[] = L"Out";
-    (void)self;
-    *id = CoTaskMemAlloc(sizeof NAME);
-    if (*id == NULL) { return E_OUTOFMEMORY; }
-    copy_bytes(*id, NAME, sizeof NAME);
-    return S_OK;
-}
+static HRESULT WINAPI out_id(void *self, WCHAR **id) { (void)self; return give_name(id, L"Out"); }
 /* つないだ形だけを測ってある。 */
 static HRESULT WINAPI out_accepts(void *self, const MEDIA *type) {
     const MEDIA *mine = &MOVIE_OF(self)->type;
@@ -79,47 +58,7 @@ static HRESULT WINAPI out_accepts(void *self, const MEDIA *type) {
     if (!equal) { CrtUnsupported("IPin", "復号器の出口のピンへの、測っていない方法"); }
     return S_OK;
 }
-/* 復号器の出せる形を数え上げるもの (IEnumMediaTypes)。 */
-typedef struct { void *const *table; LONG refs; MOVIE *movie; DWORD next; } TYPES;
-static HRESULT WINAPI types_absent(void) {
-    CrtUnsupported("IEnumMediaTypes", "測っていない方法か使い方");
-    return E_NOTIMPL;
-}
-static DWORD WINAPI types_add(void *self) { return (DWORD)InterlockedIncrement(&((TYPES *)self)->refs); }
-static DWORD WINAPI types_release(void *self) {
-    TYPES *types = self;
-    LONG left = InterlockedDecrement(&types->refs);
-    if (left == 0) {
-        part_release(&types->movie->part[PART_OUT]);
-        give(types);
-    }
-    return (DWORD)left;
-}
-static HRESULT WINAPI types_next(void *self, DWORD count, MEDIA **out, DWORD *got) {
-    TYPES *types = self;
-    MEDIA type;
-    if (count != 1) { return types_absent(); }
-    if (got != NULL) { *got = 0; }
-    if (types->next == OFFERS) { return S_FALSE; }
-    if (!make_offer(&types->movie->facts, types->next, &type)) { return E_OUTOFMEMORY; }
-    *out = new_media(&type);
-    free_media(&type);
-    if (*out == NULL) { return E_OUTOFMEMORY; }
-    types->next++;
-    if (got != NULL) { *got = 1; }
-    return S_OK;
-}
-static HRESULT WINAPI out_types(void *self, void **out) {
-    static void *const TABLE[] = {(void *)types_absent, (void *)types_add, (void *)types_release, (void *)types_next, (void *)types_absent, (void *)types_absent, (void *)types_absent};
-    TYPES *types = take(sizeof *types);
-    *out = types;
-    if (types == NULL) { return E_OUTOFMEMORY; }
-    types->table = TABLE;
-    types->refs = 1;
-    types->movie = MOVIE_OF(self);
-    part_add(self);
-    return S_OK;
-}
+static HRESULT WINAPI out_types(void *self, void **out) { return walk_types(self, make_offer, OFFERS, out); }
 static HRESULT WINAPI out_absent(void) {
     CrtUnsupported("IPin", "復号器の出口のピンへの、測っていない方法");
     return E_NOTIMPL;
@@ -129,24 +68,6 @@ static void *const OUT_TABLE[] = {
     (void *)out_query, (void *)part_add, (void *)part_release, (void *)out_absent, (void *)out_absent, (void *)out_disconnect, (void *)out_connected,
     (void *)out_type, (void *)out_info, (void *)out_direction, (void *)out_id, (void *)out_accepts, (void *)out_types, (void *)out_absent,
     (void *)out_absent, (void *)out_absent, (void *)out_absent, (void *)out_absent,
-};
-
-/* ---- 分け手の映像の出口のピン ---- */
-static HRESULT WINAPI split_query(void *self, const GUID *iid, void **out) {
-    *out = NULL;
-    if (!same(iid, &IID_IUnknown) && !same(iid, &IID_IPin)) { CrtUnsupported("IPin", "分け手の出口のピンへの、測っていない方法か IID"); }
-    part_add(self);
-    *out = self;
-    return S_OK;
-}
-static HRESULT WINAPI split_absent(void) {
-    CrtUnsupported("IPin", "分け手の出口のピンへの、測っていない方法か IID");
-    return E_NOTIMPL;
-}
-static void *const SPLIT_TABLE[] = {
-    (void *)split_query, (void *)part_add, (void *)part_release, (void *)split_absent, (void *)split_absent, (void *)split_absent, (void *)split_absent,
-    (void *)split_absent, (void *)split_absent, (void *)out_direction, (void *)split_absent, (void *)split_absent, (void *)split_absent, (void *)split_absent,
-    (void *)split_absent, (void *)split_absent, (void *)split_absent, (void *)split_absent,
 };
 
 /* ---- IQualityControl ---- */
@@ -161,32 +82,9 @@ static HRESULT WINAPI quality_absent(void) {
 static void *const QUALITY_TABLE[] = {(void *)out_query, (void *)part_add, (void *)part_release, (void *)quality_notify, (void *)quality_absent};
 
 /* ---- 復号器のフィルタ (IBaseFilter) ---- */
-static HRESULT WINAPI decoder_query(void *self, const GUID *iid, void **out) {
-    *out = NULL;
-    if (!same(iid, &IID_IUnknown) && !same(iid, &IID_IPersist) && !same(iid, &IID_IMediaFilter) && !same(iid, &IID_IBaseFilter)) {
-        CrtUnsupported("IBaseFilter", "復号器のフィルタへの、測っていない方法か IID");
-    }
-    part_add(self);
-    *out = self;
-    return S_OK;
-}
 static HRESULT WINAPI decoder_class(void *self, GUID *id) { (void)self; *id = CLSID_CMpegVideoCodec; return S_OK; }
-static HRESULT WINAPI decoder_info(void *self, void *info) {
-    void *graph = &MOVIE_OF(self)->graph->face[FACE_BUILDER];
-    put_name(info, L"MPEG Video Decoder");
-    *(void **)((BYTE *)info + 256) = graph;
-    ADDREF(graph);
-    return S_OK;
-}
-static HRESULT WINAPI decoder_absent(void) {
-    CrtUnsupported("IBaseFilter", "復号器のフィルタへの、測っていない方法か IID");
-    return E_NOTIMPL;
-}
-static void *const DECODER_TABLE[] = {
-    (void *)decoder_query, (void *)part_add, (void *)part_release, (void *)decoder_class, (void *)decoder_absent, (void *)decoder_absent, (void *)decoder_absent,
-    (void *)decoder_absent, (void *)decoder_absent, (void *)decoder_absent, (void *)decoder_absent, (void *)decoder_absent, (void *)decoder_info,
-    (void *)decoder_absent, (void *)decoder_absent,
-};
+static HRESULT WINAPI decoder_info(void *self, void *info) { return tell_filter(self, info, L"MPEG Video Decoder"); }
+static void *const DECODER_TABLE[] = FILTER_METHODS(decoder_class, decoder_info);
 
 /* ---- 描き手とつなぐこと ---- */
 /* 描き手の入れ物 (無ければ自分の入れ物) を、一枚の絵の大きさで決めて伝える。 */

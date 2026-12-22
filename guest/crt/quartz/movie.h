@@ -43,7 +43,7 @@ IMPORT void WINAPI MpegDraw(DWORD stream, DWORD bits, BYTE *out);
 IMPORT PROGRESS WINAPI MpegSound(DWORD stream, BYTE *out, DWORD size, DWORD *written);
 
 /* 動画の部品の面。 */
-typedef enum { PART_IN, PART_SPLIT, PART_OUT, PART_OUT_SEEKING, PART_OUT_QUALITY, PART_DECODER, PART_SOUND, PARTS } PART_KIND;
+typedef enum { PART_IN, PART_IN_QUALITY, PART_IN_SAMPLES, PART_SPLITTER, PART_SPLIT, PART_OUT, PART_OUT_SEEKING, PART_OUT_QUALITY, PART_DECODER, PART_SOUND, PARTS } PART_KIND;
 typedef struct { void *const *table; MOVIE *movie; } PART;
 #define MOVIE_OF(self) (((PART *)(self))->movie)
 
@@ -66,6 +66,7 @@ struct MOVIE {
     DWORD stream;
     FACTS facts;
 
+    MEDIA given;              /* 源が渡した型。 */
     void *source, *reader, *reading; /* つないだ源のピン、その IAsyncReader、読む入れ物。 */
     TIME size;                /* 源の大きさ (バイト)。 */
     HANDLE read_thread, drained;
