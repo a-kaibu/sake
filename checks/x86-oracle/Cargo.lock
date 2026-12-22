@@ -175,6 +175,7 @@ name = "sake-cpu"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-isa",
 ]
 
 [[package]]
@@ -191,6 +192,13 @@ version = "0.1.0"
 dependencies = [
  "sake-cpu",
  "sake-guestmem",
+]
+
+[[package]]
+name = "sake-isa"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
 ]
 
 [[package]]

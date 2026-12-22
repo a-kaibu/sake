@@ -4,6 +4,7 @@
 
 use crate::alu::{Cond, Shift};
 use crate::state::{Reg, RegRef, Width};
+use sake_isa::{Access, MemFault};
 
 pub mod mmx;
 pub mod sse;
@@ -306,6 +307,19 @@ impl StrOp {
 }
 
 impl Op {
+    /// この命令の実行で起きたメモリアクセスの失敗 `fault` を報せる形。読んで書き戻す命令の読み出しの失敗は、実機と
+    /// 同じく書き込みの失敗にする (参照実行器と翻訳した実行の両方がこれを通す)。
+    ///
+    /// # 契約
+    /// - 後: 読んで書き戻す命令で読み出しの失敗なら書き込みの失敗、他はそのまま @test(sake::guests addr16::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn reported(self, fault: MemFault) -> MemFault {
+        match fault.access {
+            Access::Read if self.writes_back_memory() => MemFault { access: Access::Write, ..fault },
+            Access::Read | Access::Write | Access::Execute => fault,
+        }
+    }
+
     /// メモリのオペランドを読んで同じ場所へ書き戻す命令 (読み・変え・書く) か。実機はこの命令の読み出しの
     /// 失敗も書き込みの失敗として報せる (guest/addr16.golden の bts.far)。
     ///

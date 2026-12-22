@@ -439,6 +439,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-isa",
 ]
 
 [[package]]
@@ -492,6 +493,7 @@ dependencies = [
  "iced-x86",
  "libm",
  "proptest",
+ "sake-isa",
 ]
 
 [[package]]
@@ -542,6 +544,13 @@ dependencies = [
  "sake-harness",
  "sake-host-fake",
  "sake-meter",
+]
+
+[[package]]
+name = "sake-isa"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
 ]
 
 [[package]]

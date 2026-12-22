@@ -351,6 +351,8 @@ sake-host-native::native_host native_host::names_are_matched_with_the_measured_u
 sake-host-native::native_host native_host::opening_follows_the_create_rules
 sake-host-native::native_host native_host::relocations_agree_between_the_native_and_fake_hosts
 sake-host-native::native_host native_host::the_virtual_clock_moves_only_with_steps_and_sleeps
+sake-isa tests::a_gate_holds_its_ends
+sake-isa tests::an_address_wraps_at_the_end_of_the_space
 sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run
 sake-lint child_uses::tests::modules_and_roots_are_read
 sake-lint compat::tests::only_named_executables_are_flagged
