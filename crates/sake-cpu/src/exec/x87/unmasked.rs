@@ -93,14 +93,11 @@ impl<B: Bus> Ctx<'_, B> {
     /// FOP の値: 命令の x87 の番号 (D8 から DF) の下位 3 ビットと ModRM の 11 ビット。
     ///
     /// # 契約
-    /// - 後: 命令の先頭から前置きを飛ばした x87 の番号の下位 3 ビット × 256 + 次のバイト (11 ビット)。読めなければ 0 @test(x87_unmasked_exceptions_match_the_real_cpu)
+    /// - 後: 命令の先頭から前置きを飛ばした x87 の番号の下位 3 ビット × 256 + 次のバイト (11 ビット) @test(x87_unmasked_exceptions_match_the_real_cpu)
     /// - 変える: self.bus
     #[flux_rs::spec(fn(&mut Self) -> u16{v: v < 2048})]
     fn opcode(&mut self) -> u16 {
-        let mut bytes = [0u8; 15];
-        if self.bus.fetch(self.old.eip, &mut bytes).is_err() {
-            return 0;
-        }
+        let (bytes, _, _) = super::super::fetch(self.bus, self.old.eip);
         let mut rest = bytes.iter().skip_while(|&&byte| !(0xD8..=0xDF).contains(&byte));
         match (rest.next(), rest.next()) {
             // `& 7` は `% 8`、`<< 8` は `× 256`、下位 8 ビットが 0 の数との `|` は `+` と同じ
