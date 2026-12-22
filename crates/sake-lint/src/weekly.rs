@@ -74,7 +74,7 @@ pub fn weekly_checks(repo: &Repo, report: &mut Report) {
     for prefix in crate::contract::SCOPE {
         let product = format!("{prefix}**/*.rs");
         let examined = mutants.lines().any(|line| line.starts_with("examine_globs = ") && line.contains(&format!("\"{product}\"")));
-        let wasm_only = WASM_ONLY.contains(&prefix);
+        let wasm_only = WASM_ONLY.contains(prefix);
         if examined == wasm_only {
             let why = if wasm_only { "wasm32 でだけ作る crate を変異させる (変異が試験に届かず、全て生き残る)" } else { "変異させない" };
             report.add(MUTANTS, 1, format!("変異試験が {product} を{why} (examine_globs)"));
