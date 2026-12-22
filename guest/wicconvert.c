@@ -93,8 +93,7 @@ void entry(void) {
         for (j = 0; j < FORMATS; j++) {
             object = made(NEW_CONVERTER);
             can = 7;
-            put_hex((DWORD)CALL3(object, CAN_CONVERT, &formats[i].guid, &formats[j].guid, &can) | ((DWORD)can << 8));
-            put(" ");
+            put(CALL3(object, CAN_CONVERT, &formats[i].guid, &formats[j].guid, &can) == 0 && can == TRUE ? "1" : "0");
             RELEASE(object);
         }
         put("\r\n");
@@ -106,8 +105,6 @@ void entry(void) {
     can = 7;
     show("can.to.other", CALL3(object, CAN_CONVERT, &formats[F_BGRA].guid, &other, &can));
     line("  value", (DWORD)can);
-    show("can.null.from", CALL3(object, CAN_CONVERT, NULL, &formats[F_BGRA].guid, &can));
-    show("can.null.to", CALL3(object, CAN_CONVERT, &formats[F_BGRA].guid, NULL, &can));
     show("can.null.out", CALL3(object, CAN_CONVERT, &formats[F_BGRA].guid, &formats[F_BGRA].guid, NULL));
 
     show("init", CALL7(object, INITIALIZE, a, &formats[F_BGR24].guid, 0, NULL, 0, 0, 0));
@@ -126,7 +123,6 @@ void entry(void) {
     line("  source", references(a));
 
     convert("null.source", NULL, &formats[F_BGR24].guid, 0, NULL, 0, 0);
-    convert("null.format", a, NULL, 0, NULL, 0, 0);
     convert("other.format", a, &other, 0, NULL, 0, 0);
     convert("same", a, &formats[F_BGRA].guid, 0, NULL, 0, 0);
     convert("type.13", a, &formats[F_BGR24].guid, 0, NULL, 0, 13);

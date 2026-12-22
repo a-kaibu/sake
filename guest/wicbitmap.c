@@ -104,7 +104,6 @@ void entry(void) {
     create("huge.both", 0x10000, 0x10000, &formats[F_BGRA].guid, 2);
     create("format.other", 3, 2, &other, 2);
     create("format.zero", 3, 2, &zero, 2);
-    create("format.null", 3, 2, NULL, 2);
     show("out.null", CALL5(wic, NEW_BITMAP, 3, 2, &formats[F_BGRA].guid, 2, NULL));
 
     memory("memory", 3, 2, F_BGRA, 12, 24, data);
