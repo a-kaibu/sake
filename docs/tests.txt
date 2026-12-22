@@ -569,6 +569,7 @@ sake-lint flux_ice::lending::tests::only_a_read_in_a_lending_call_before_a_write
 sake-lint flux_ice::opaque::tests::only_an_inferred_opaque_output_of_a_borrow_is_found
 sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
 sake-lint flux_views::tests::each_stopping_shape_is_found_and_its_rewrite_is_not
+sake-lint once_position::tests::the_last_argument_of_play_is_its_flags
 sake-lint proof_vtables::tests::only_a_path_through_the_vtables_is_found
 sake-lint tests::a_one_line_function_ends_on_its_own_line
 sake-lint tests::every_rule_detects_each_of_its_breakages
