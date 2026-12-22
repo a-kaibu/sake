@@ -309,6 +309,22 @@ static void said(const char *name, UINT got) {
     SetLastError(MARK);
 }
 
+/* acmDriverRemove が駆動部を外したときと、NULL のウィンドウを足したときの最後のエラーは、Windows の答えが実行ごとに変わる (0・手続きが
+ * 残した 0x777・0x36B7)。その値のときは unsettled と書く。 */
+static void unsettled(const char *name, UINT got) {
+    DWORD error = GetLastError();
+    put(name);
+    put("=");
+    put_hex(got);
+    if (error == 0 || error == 0x777 || error == 0x36B7) {
+        put(" error=unsettled");
+    } else {
+        put_value(" error", error);
+    }
+    end();
+    SetLastError(MARK);
+}
+
 static void header_of(const ACMSTREAMHEADER *header) {
     put_value("   status", header->status);
     put_value(" used", header->source_used);
@@ -535,13 +551,17 @@ static void added(const char *name, HACMDRIVERID *id, HANDLE instance, LPARAM pa
         *id = (HACMDRIVERID)0x55555555;
     }
     SetLastError(MARK);
-    said(name, acmDriverAddA(id, instance, param, priority, flags));
+    if (flags == 4) {
+        unsettled(name, acmDriverAddA(id, instance, param, priority, flags));
+    } else {
+        said(name, acmDriverAddA(id, instance, param, priority, flags));
+    }
     if (id != NULL) {
         put_value("   flags", flags);
         put(*id == NULL ? " null" : *id == (HACMDRIVERID)0x55555555 ? " kept" : " made");
         end();
         if (*id != NULL && *id != (HACMDRIVERID)0x55555555) {
-            said("   remove", acmDriverRemove(*id, 0));
+            unsettled("   remove", acmDriverRemove(*id, 0));
         }
     }
 }
@@ -630,7 +650,7 @@ static void whole(int wide, DWORD flags) {
     said("remove.open", acmDriverRemove(id, 0));
     said("driver.close", acmDriverClose(again, 0));
     said("driver.close", acmDriverClose(driver, 0));
-    said("remove.flag", acmDriverRemove(id, 1));
+    unsettled("remove.flag", acmDriverRemove(id, 1));
     said("remove", acmDriverRemove(id, 0));
     count = 0;
     said("enum.after", acmDriverEnum(collect, 0, 0));
@@ -682,7 +702,7 @@ static void refusals(void) {
         put_value("  size", details[0]);
         end();
     }
-    said("remove", acmDriverRemove(id, 0));
+    unsettled("remove", acmDriverRemove(id, 0));
 }
 
 static void several(void) {
@@ -727,7 +747,7 @@ static void several(void) {
     suggested("suggest.pcm.tag", NULL, 1, 0x10000, 50);
     flow("any", NULL, 0, 0);
     /* 全てのプロセスの駆動部が二つあるときにそれを外すと、呼び手のプロセスが異常終了する。残りはプロセスの終わりに片付く。 */
-    said("remove", acmDriverRemove(mine[0], 0));
+    unsettled("remove", acmDriverRemove(mine[0], 0));
 }
 
 /* 元と先の種類の組ごとの、開く相手。`support` は駆動部の説明の fdwSupport。 */
@@ -758,7 +778,7 @@ static void openings(DWORD support) {
         }
     }
     said("close", acmDriverClose(driver, 0));
-    said("remove", acmDriverRemove(id, 0));
+    unsettled("remove", acmDriverRemove(id, 0));
     own_support = 1;
 }
 

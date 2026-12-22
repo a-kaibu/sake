@@ -18,7 +18,7 @@ mod mciwave {
         "[stop se notify] result=0x0000012c error=0x000004d2 answer=",
         "[play se repeat] result=0x00000107 error=0x000004d2 answer=",
         "[play] result=0x00000124 error=0x000004d2 answer=",
-        "W[open mciwave2.wav type waveaudio alias second] result=0x00000146 error=0x00000000 answer=",
+        "W[open mciwave2.wav type waveaudio alias second] result=0x00000146 error=0x00000000 answer= ends=0...................",
         "id.first=0x00000000 error=0x000004d2",
         "id.all=0xffffffff error=0x000004d2",
         "play.null=0x00000101 error=0x000004d2",

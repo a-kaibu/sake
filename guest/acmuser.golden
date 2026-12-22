@@ -277,7 +277,7 @@ driver.close=0x00000000 error=0x00000777
   message=0x00000004 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000005 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000006 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
-remove.flag=0x00000000 error=0x00000777
+remove.flag=0x00000000 error=unsettled
 remove=0x00000005 error=0x000004d2
   enumerated=0x00000000 support=0x00000001
   enumerated=0x00000001 support=0x00000001
@@ -482,7 +482,7 @@ driver.close=0x00000000 error=0x00000777
   message=0x00000004 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000005 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000006 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
-remove.flag=0x00000000 error=0x00000777
+remove.flag=0x00000000 error=unsettled
 remove=0x00000005 error=0x000004d2
   enumerated=0x00000000 support=0x00000001
   enumerated=0x00000001 support=0x00000001
@@ -692,7 +692,7 @@ driver.close=0x00000000 error=0x00000777
   message=0x00000004 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000005 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000006 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
-remove.flag=0x00000000 error=0x00000000
+remove.flag=0x00000000 error=unsettled
 remove=0x00000005 error=0x000004d2
   enumerated=0x00000000 support=0x00000001
   enumerated=0x00000001 support=0x00000001
@@ -722,7 +722,7 @@ add.kind=0x00000000 error=0x00000777
   message=0x00000004 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000005 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000006 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
-   remove=0x00000000 error=0x00000777
+   remove=0x00000000 error=unsettled
 add.kind=0x0000000b error=0x00000000
    flags=0x00000005 null
 add.kind=0x0000000b error=0x00000000
@@ -739,7 +739,7 @@ add.null=0x0000000b error=0x00000000
    flags=0x00000003 null
 add.null.name=0x00000006 error=0x00000000
    flags=0x00000001 null
-add.null.window=0x00000005 error=0x00000000
+add.null.window=0x00000005 error=unsettled
    flags=0x00000004 null
 add.noid=0x0000000b error=0x000004d2
 add.noinstance=0x0000000b error=0x00000000
@@ -771,7 +771,7 @@ add.refused=0x00000000 error=0x00000777
   message=0x00000004 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000005 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000006 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
-   remove=0x00000000 error=0x00000777
+   remove=0x00000000 error=unsettled
   message=0x00000001 depth=0x00000001 id=0x00000000 driver=loaded one=null two=null answer=0x00000001
   message=0x00000002 depth=0x00000001 id=0x00000000 driver=same one=null two=null answer=0x00000001
   message=0x00000003 depth=0x00000001 id=0x00000000 driver=same one=null answer=0x00001234
@@ -856,7 +856,7 @@ details.a.small=0x00000000 error=0x00000777
   message=0x00000004 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000005 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000006 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
-remove=0x00000000 error=0x00000777
+remove=0x00000000 error=unsettled
 -- openings=0x00000001
   message=0x00000001 depth=0x00000001 id=0x00000000 driver=loaded one=null two=null answer=0x00000001
   message=0x00000002 depth=0x00000001 id=0x00000000 driver=same one=null two=null answer=0x00000001
@@ -961,7 +961,7 @@ close=0x00000000 error=0x00000777
   message=0x00000004 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000005 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000006 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
-remove=0x00000000 error=0x00000777
+remove=0x00000000 error=unsettled
 -- openings=0x00000002
   message=0x00000001 depth=0x00000001 id=0x00000000 driver=loaded one=null two=null answer=0x00000001
   message=0x00000002 depth=0x00000001 id=0x00000000 driver=same one=null two=null answer=0x00000001
@@ -1040,7 +1040,7 @@ close=0x00000000 error=0x00000777
   message=0x00000004 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000005 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000006 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
-remove=0x00000000 error=0x00000777
+remove=0x00000000 error=unsettled
 -- openings=0x00000003
   message=0x00000001 depth=0x00000001 id=0x00000000 driver=loaded one=null two=null answer=0x00000001
   message=0x00000002 depth=0x00000001 id=0x00000000 driver=same one=null two=null answer=0x00000001
@@ -1150,7 +1150,7 @@ close=0x00000000 error=0x00000777
   message=0x00000004 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000005 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
   message=0x00000006 depth=0x00000001 id=0x00001234 driver=same one=null two=null answer=0x00000001
-remove=0x00000000 error=0x00000777
+remove=0x00000000 error=unsettled
 -- built in=0x00000008
 open=0x00000000 error=0x00000000
 prepare=0x00000000 error=0x000004d2
@@ -1372,7 +1372,7 @@ close=0x00000000 error=0x00000777
   message=0x00000004 depth=0x00000001 id=0x00001001 driver=new one=null two=null answer=0x00000001
   message=0x00000005 depth=0x00000001 id=0x00001001 driver=same one=null two=null answer=0x00000001
   message=0x00000006 depth=0x00000001 id=0x00001001 driver=same one=null two=null answer=0x00000001
-remove=0x00000000 error=0x00000777
+remove=0x00000000 error=unsettled
 acmuser: end
   twin  message=0x00000004 depth=0x00000001 id=0x00001003 driver=new one=null two=null answer=0x00000001
   twin  message=0x00000005 depth=0x00000001 id=0x00001003 driver=same one=null two=null answer=0x00000001

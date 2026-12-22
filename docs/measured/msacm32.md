@@ -33,6 +33,7 @@
 - 説明した数の形式の種類を答えない駆動部を足すと、Windows では呼び手のプロセスが異常終了する
 - 15 より大きい旗は、出力先を変えずに MMSYSERR_INVALFLAG。同じ手続きを同じ範囲へ二度足すと MMSYSERR_ERROR
 - 開いたままの駆動部を外すと MMSYSERR_ALLOCATED。外すと DRV_CLOSE、DRV_DISABLE、DRV_FREE が届く
+- 駆動部を外せたときの最後のエラーは、Windows でも実行ごとに変わる (手続きの残した値のままか 0。同じゲストを同じ機械で六回測って、三つ目の駆動部は 0 が四回)。NULL のウィンドウへの知らせを足すときも 0 か 0x36B7。guest/acmuser.c はこの二つの値を書かない
 - 駆動部を決めない acmFormatTagDetails は、その種類を扱う並びの終わりの駆動部に聞く。最も大きいものは、大きさの同じ中の初め
 - 駆動部を決めない acmFormatSuggest は、求めた種類の大きさを並びの終わりの駆動部に聞いてから、並びの順に ACMDM_FORMAT_SUGGEST を送る
 - 流れの知らせは、開いた駆動部の dwDriverId を渡す。頭の dwReservedDriver の後ろに、流れのハンドルと、用意したときの元と先を覚える
