@@ -3981,3 +3981,50 @@ codepage = 1252
 name = "imestatus"
 about = "IME の開閉・変換の状態・変換中の文字のフォントの答えと WM_IME_NOTIFY を書くゲスト (`guest/imestatus.c`、体験版 4025)。日本語版 Windows 実機 (808) の出力は guest/imestatus.ja-golden (CI の Windows は IME の無い 1252)。"
 exit = 42
+
+[[guest]]
+name = "childwarm"
+about = "一度だけの準備がプロセスごとであることを、自分を子として起こして確かめるゲスト (`guest/childwarm.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "trackcc"
+about = "comctl32 の _TrackMouseEvent を、user32 の TrackMouseEvent と同じ筋書きで問うゲスト (`guest/trackcc.c`、中身は `guest/track.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "pathjoin"
+about = "shlwapi のパスをつなぐ関数と調べる関数 (PathCanonicalize・PathCombine・PathAppend・PathIsDirectory・PathFileExists の A) を、短い文字列の全てと手で選んだ組に通す格子のゲスト (`guest/pathjoin.c`、中身は `guest/pathjoin.h`)。一度の実行が 5 千万命令で重いので振る舞いの性質試験は作らず、記憶域を見る所は attrlong と fileattr が振る舞いを替えて確かめる。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "pathjoinw"
+about = "shlwapi のパスをつなぐ関数と調べる関数の W を、短い文字列の全てと手で選んだ組に通す格子のゲスト (`guest/pathjoinw.c`、中身は `guest/pathjoin.h`)。一度の実行が 5 千万命令で重いので振る舞いの性質試験は作らず、記憶域を見る所は attrlong と fileattr が振る舞いを替えて確かめる。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "pathpfx"
+about = "shlwapi のパスをつなぐ関数の A に、`\\\\?\\` などの接頭辞とドライブの文字の行を通すゲスト (`guest/pathpfx.c`、中身は `guest/pathpfx.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "pathpfxw"
+about = "shlwapi のパスをつなぐ関数の W に、`\\\\?\\` などの接頭辞とドライブの文字の行を通すゲスト (`guest/pathpfxw.c`、中身は `guest/pathpfx.h`)。"
+golden = true
+
+[[guest]]
+name = "pathwarm"
+about = "shlwapi のパスの A の関数の、プロセスで初めの呼び出しが変える最後のエラーを、関数ごとに子を起こして問うゲスト (`guest/pathwarm.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "attrlong"
+about = "MAX_PATH と 255 字の部分の前後の長さの無い名前を、GetFileAttributes・PathFileExistsA・FindFirstFileA に渡すゲスト (`guest/attrlong.c`)。"
+golden = true

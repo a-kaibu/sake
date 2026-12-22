@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, user32, d3d8, d3d9, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msacm32, msvfw32, ole32, oleaut32, quartz, state, usp10, uxtheme, winmm, ws2_32, xinput1_4};
+use super::{Core, Windows, appcore, comctl32, crt, mpr, shell32, shlwapi, user32, d3d8, d3d9, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msacm32, msvfw32, ole32, oleaut32, quartz, state, usp10, uxtheme, winmm, ws2_32, xinput1_4};
 use crate::end::End;
 use super::cases::Kernel32Case;
 use super::handles::Object;
@@ -70,6 +70,7 @@ pub(super) struct Parked {
     pub(super) usp10: usp10::Usp10,
     pub(super) uxtheme: uxtheme::Uxtheme,
     pub(super) xinput1_4: xinput1_4::Xinput,
+    pub(super) shlwapi: shlwapi::Shlwapi,
     /// user32 のうちプロセスごとのもの (user32 のウィンドウとメッセージの列はプロセスをまたいで一つ)。
     pub(super) user32: user32::Local,
 }
@@ -101,6 +102,7 @@ impl Parked {
             usp10: usp10::Usp10::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             xinput1_4: xinput1_4::Xinput::default(),
+            shlwapi: shlwapi::Shlwapi::default(),
             user32: user32::Local::default(),
         }
     }
@@ -117,9 +119,11 @@ impl Windows {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msacm32: _, msvfw32: _, d3d8: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, xinput1_4: _, user32: _,
-            // システム全体のものと、状態の無いもの。
-            gdi32: _, advapi32: _, appcore: _, mpr: _, imm32: _, wtsapi32: _, shlwapi: _, shell32: _, version: _, crt: _, procs: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msacm32: _, msvfw32: _, d3d8: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, xinput1_4: _, shlwapi: _, user32: _,
+            // システム全体のもの。
+            gdi32: _, advapi32: _, imm32: _, wtsapi32: _, version: _, procs: _,
+            // 状態の無いもの。空の型の値で並べるので、状態 (欄) を足すとコンパイルが通らず、上のどちらかへ移すことになる。
+            appcore: appcore::Appcore, mpr: mpr::Mpr, shell32: shell32::Shell32, crt: crt::Crt,
         } = &*self;
         core::mem::swap(&mut self.core, &mut parked.core);
         core::mem::swap(&mut self.core.watches, &mut parked.core.watches);
@@ -146,6 +150,7 @@ impl Windows {
         core::mem::swap(&mut self.usp10, &mut parked.usp10);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
         core::mem::swap(&mut self.xinput1_4, &mut parked.xinput1_4);
+        core::mem::swap(&mut self.shlwapi, &mut parked.shlwapi);
         core::mem::swap(&mut self.user32.local, &mut parked.user32);
     }
 

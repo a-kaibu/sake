@@ -1151,7 +1151,7 @@ tests = [
     "sake::guests widefiles::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/kernel32/folders.rs file_attributes",
+    "crates/sake/src/win/kernel32/folders/look.rs file_attributes",
 ]
 
 [[guard]]

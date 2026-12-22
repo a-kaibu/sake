@@ -3,6 +3,7 @@
 pub mod cases;
 pub(super) mod imagelist;
 pub(super) mod init;
+mod mouse;
 mod needs;
 
 /// comctl32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
@@ -27,9 +28,10 @@ impl crate::win::ctx::DllState for Comctl32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Comctl32`] の [`crate::win::api::Dll::tables`])。win/comctl32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [
     &imagelist::APIS,
     &init::APIS,
+    &mouse::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Comctl32 {}

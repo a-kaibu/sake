@@ -124,6 +124,8 @@ impl WinError {
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
     /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
     pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
+    /// ERROR_FILENAME_EXCED_RANGE (PathCanonicalize の収まらない道筋、guest/pathjoin.golden)
+    pub const FILENAME_EXCED_RANGE: WinError = WinError(206);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)

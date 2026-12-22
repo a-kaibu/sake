@@ -46,7 +46,9 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
     let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).ok_or("一覧に無いゲスト")?;
     let (_, golden) = sake_testkit::JAPANESE_GOLDENS.iter().find(|(guest, _)| *guest == name).ok_or("ja-golden が無い")?;
     let file = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    with_machine_fonts(|fonts| scenario::matches_windows(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest.exit, sake_host_fake::Behavior::default()))
+    // 実行ファイルは記憶域の根にもある (guest/pathwarm.c は自分を子として起こす)。
+    let beside = [(guest.file, guest.exe)];
+    with_machine_fonts(|fonts| scenario::matches_windows_with_files(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, b"", guest.exit, sake_host_fake::Behavior::default(), &beside))
 }
 
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
@@ -176,6 +178,24 @@ fn pathgrid_matches_japanese_windows() {
 #[test]
 fn strgrid_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("strgrid"), Ok(()));
+}
+
+/// `guest/pathjoin.c` (shlwapi のパスをつなぐ関数の A の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn pathjoin_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("pathjoin"), Ok(()));
+}
+
+/// `guest/pathpfx.c` (パスをつなぐ関数の A の接頭辞の行) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn pathpfx_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("pathpfx"), Ok(()));
+}
+
+/// `guest/pathwarm.c` (パスの A の関数の初めの呼び出し) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn pathwarm_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("pathwarm"), Ok(()));
 }
 
 /// `guest/shlmisc.c` (shlwapi の小さい関数) は日本語版 Windows 実機 (932、808 の PC) と同じ。

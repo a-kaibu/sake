@@ -6,6 +6,7 @@
 //! ([`crate::host::Storage::change`]) に任せる。記憶域の失敗を Windows のエラーへ写す表は関数ごとに違う
 //! (guest/folders.golden)。
 
+pub(in crate::win) mod look;
 pub(super) mod security;
 
 use crate::win::cases::Kernel32Case;
@@ -26,15 +27,13 @@ use crate::win::kernel32::mapping::follow_move;
 use crate::svc::attributes::{self, Attributes, Marks};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 15] = [
     api!(Kernel32, "CreateDirectoryA", create_directory_a),
     api!(Kernel32, "CreateDirectoryW", create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
     api!(Kernel32, "RemoveDirectoryW", remove_directory_w),
     api!(Kernel32, "DeleteFileA", delete_file_a),
     api!(Kernel32, "DeleteFileW", delete_file_w),
-    api!(Kernel32, "GetFileAttributesA", get_file_attributes_a),
-    api!(Kernel32, "GetFileAttributesW", get_file_attributes_w),
     api!(Kernel32, "GetFullPathNameA", get_full_path_name_a),
     api!(Kernel32, "GetCurrentDirectoryA", get_current_directory_a),
     api!(Kernel32, "SetCurrentDirectoryA", set_current_directory_a),
@@ -181,6 +180,27 @@ pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
     Ok(read_path_ending(ctx, api, name, chars)?.0)
 }
 
+/// 読んだ名前の道筋と終わり方。扱えない名前はその理由。
+type Resolved = Result<(HostPath, Ending), PathError>;
+
+/// A 版か W 版のファイルの関数 `api` の名前の引数 `name` を読み、道筋と終わり方か、扱えない理由にする。
+///
+/// # 契約
+/// - 拒む: NULL の名前、MAX_PATH を超える長さの引数なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: `resolve_ending` か `resolve_wide` の答え。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests widefiles::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Result<Resolved, Reply>, End>)]
+fn read_resolved(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Result<Resolved, Reply>, End> {
+    let at = ctx.at();
+    Ok(match chars {
+        Chars::Ansi => read_name(ctx.process(), ctx.env(), at, api, name)?.map(|text| resolve_ending(&text, ctx.core().code_page, &ctx.dll().current_dir)),
+        Chars::Wide => read_name_units(ctx, api, name)?.map(|text| resolve_wide(&text, &ctx.dll().current_dir).map(|path| (path, ending_of(text.units())))),
+    })
+}
+
 /// A 版か W 版のファイルの関数 `api` の名前の引数 `name` を読み、記憶域の道筋と名前の終わり方にする。
 ///
 /// # 契約
@@ -192,22 +212,9 @@ pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<(Named, Ending), End>)]
 pub(crate) fn read_path_ending(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<(Named, Ending), End> {
-    let at = ctx.at();
-    let resolved = match chars {
-        Chars::Ansi => {
-            let text = match read_name(ctx.process(), ctx.env(), at, api, name)? {
-                Ok(text) => text,
-                Err(reply) => return Ok((Named::Raise(reply), Ending::Name)),
-            };
-            resolve_ending(&text, ctx.core().code_page, &ctx.dll().current_dir)
-        }
-        Chars::Wide => {
-            let text = match read_name_units(ctx, api, name)? {
-                Ok(text) => text,
-                Err(reply) => return Ok((Named::Raise(reply), Ending::Name)),
-            };
-            resolve_wide(&text, &ctx.dll().current_dir).map(|path| (path, ending_of(text.units())))
-        }
+    let resolved = match read_resolved(ctx, api, name, chars)? {
+        Ok(resolved) => resolved,
+        Err(reply) => return Ok((Named::Raise(reply), Ending::Name)),
     };
     match resolved {
         Ok((path, ending)) => {
@@ -408,58 +415,6 @@ fn delete_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Rep
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn delete_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
     change(ctx, "DeleteFileW", name, Chars::Wide, Change::RemoveFile)
-}
-
-/// 記憶域で開いて、ファイルかディレクトリかを調べる (開いたものはすぐ閉じる)。
-///
-/// # 契約
-/// - 拒む: `read_path` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES (日本語版 Windows 実機、guest/sjispath.ja-golden の attr.*) @test(the_japanese_host_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    file_attributes(ctx, "GetFileAttributesA", name, Chars::Ansi)
-}
-
-/// # 契約
-/// - 拒む: `read_path_in` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: GetFileAttributesA と同じ (名前は UTF-16) @test(sake::guests widefiles::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    file_attributes(ctx, "GetFileAttributesW", name, Chars::Wide)
-}
-
-/// A 版か W 版の GetFileAttributes。
-///
-/// # 契約
-/// - 拒む: `read_path_in` の拒むもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: 根は隠し・システム・ディレクトリ、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは [`file_attribute_bits`] で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラー @test(the_japanese_host_matches_japanese_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Reply, End>)]
-fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Reply, End> {
-    let (path, ending) = match read_path_ending(ctx, api, name, chars)? {
-        (Named::Path(path), ending) => (path, ending),
-        (Named::Fail(error), _) => return ctx.fail(error, INVALID_FILE_ATTRIBUTES),
-        (Named::Raise(reply), _) => return Ok(reply),
-    };
-    if path.parts().is_empty() {
-        return Ok(Reply::Return(ROOT_ATTRIBUTES));
-    }
-    match kind_of(ctx, &path, ending)? {
-        Ok(Kind::File) => Ok(Reply::Return(file_bits(ctx.core().files.marks(&path.folded())))),
-        Ok(Kind::Directory) => Ok(Reply::Return(directory_bits(ctx.core().files.marks(&path.folded())))),
-        Err(error) => ctx.fail(error, INVALID_FILE_ATTRIBUTES),
-    }
 }
 
 /// 名前の種類。

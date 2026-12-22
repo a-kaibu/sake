@@ -8,3 +8,4 @@ ImageList_GetImageInfo@12
 ImageList_Read@4
 InitCommonControls@0
 InitCommonControlsEx@4
+_TrackMouseEvent@4

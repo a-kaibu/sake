@@ -2086,6 +2086,12 @@ kani = "file_attribute_bits_of_files"
 domain = "ファイルの属性のビット"
 
 [[check]]
+apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "shlwapi!PathIsDirectoryA", "shlwapi!PathIsDirectoryW", "shlwapi!PathFileExistsA", "shlwapi!PathFileExistsW"]
+clauses = []
+kani = "path_joined_fits"
+domain = "現在のディレクトリとつないだ名前が MAX_PATH に収まるか: 全ての長さの組"
+
+[[check]]
 apis = ["kernel32!GetLocaleInfoA"]
 clauses = []
 kani = "installed_region_values"
@@ -3135,6 +3141,36 @@ kani = "path_add_extension_never_panics"
 domain = "PathAddExtension の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
 
 [[check]]
+apis = ["shlwapi!PathAppendA", "shlwapi!PathAppendW"]
+clauses = []
+kani = "path_append_names"
+domain = "足す道筋から外す初めの `\\`: 3 単位の任意の文字列"
+
+[[check]]
+apis = ["shlwapi!PathCanonicalizeA", "shlwapi!PathCanonicalizeW", "shlwapi!PathCombineA", "shlwapi!PathCombineW", "shlwapi!PathAppendA", "shlwapi!PathAppendW"]
+clauses = []
+kani = "path_bare_root_forms"
+domain = "`..` で戻らない根の形: 長さ 0 から 3 の任意の書いた道筋"
+
+[[check]]
+apis = ["shlwapi!PathCanonicalizeA", "shlwapi!PathCanonicalizeW", "shlwapi!PathCombineA", "shlwapi!PathCombineW", "shlwapi!PathAppendA", "shlwapi!PathAppendW"]
+clauses = []
+kani = "path_part_bounds"
+domain = "畳むときの部分の終わりと種類: 4 単位の任意の文字列と任意の始めの位置、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathCanonicalizeA", "shlwapi!PathCanonicalizeW", "shlwapi!PathCombineA", "shlwapi!PathCombineW", "shlwapi!PathAppendA", "shlwapi!PathAppendW"]
+clauses = []
+kani = "path_step_back_bounds"
+domain = "`.` と `..` で戻る位置: 4 単位の任意の書いた道筋と任意の長さ"
+
+[[check]]
+apis = ["shlwapi!PathCombineA", "shlwapi!PathCombineW", "shlwapi!PathAppendA", "shlwapi!PathAppendW"]
+clauses = []
+kani = "path_combine_joins"
+domain = "二つの道筋のつなぎ方と相対の道筋の見分け: 2 単位ずつの任意の二つの道筋"
+
+[[check]]
 apis = ["shlwapi!PathFindExtensionA", "shlwapi!PathFindExtensionW"]
 clauses = []
 kani = "path_find_extension_never_panics"
@@ -3163,6 +3199,12 @@ apis = ["shlwapi!PathGetDriveNumberA", "shlwapi!PathGetDriveNumberW"]
 clauses = []
 kani = "path_get_drive_number_never_panics"
 domain = "PathGetDriveNumber の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathIsDirectoryA", "shlwapi!PathIsDirectoryW", "shlwapi!PathFileExistsA", "shlwapi!PathFileExistsW"]
+clauses = []
+kani = "path_look_answers"
+domain = "属性からの答え: 全ての 32 ビットの属性"
 
 [[check]]
 apis = ["shlwapi!PathIsFileSpecA", "shlwapi!PathIsFileSpecW"]
@@ -4405,6 +4447,12 @@ apis = ["user32!SystemParametersInfoA"]
 clauses = []
 kani = "user_animation_shape"
 domain = "SystemParametersInfoA の SPI_GETANIMATION"
+
+[[check]]
+apis = ["user32!TrackMouseEvent", "comctl32!_TrackMouseEvent"]
+clauses = []
+kani = "track_mouse_asked"
+domain = "頼みの読み方と TME_QUERY の答え: 任意の 16 バイトと任意の追跡"
 
 [[check]]
 apis = ["user32!TranslateAcceleratorA"]

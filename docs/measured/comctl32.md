@@ -8,3 +8,7 @@
 - 帯は横に 4 枚ずつ並ぶ。印 0x10FF の色の帯は画面と互換のビットマップ (GetObjectA で 32 ビット)、マスクは白黒のビットマップになる。
 - ImageList_GetImageInfo は IMAGEINFO の Unused1・Unused2 に触れない。番号が数の外なら何も書かずに FALSE。
 - NULL の並び: ImageList_GetIconSize・ImageList_Destroy は FALSE、ImageList_GetImageCount・ImageList_GetBkColor は 0 で、最後のエラーは変えない。
+
+## _TrackMouseEvent (guest/trackcc.golden、808、2026-12-22)
+
+- user32 の TrackMouseEvent と同じ筋書き (guest/track.c) の出力が一字も違わない。返り値・最後のエラー・WM_MOUSELEAVE の届き方のどれも同じで、sake は user32 の同じ関数へ渡す。

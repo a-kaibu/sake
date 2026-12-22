@@ -249,6 +249,13 @@ unsupported = ["Comctl32Case::RepeatedLaterClasses"]
 verified = ["commctl.golden: ex.ok, ex.all, ex.unknown_bits, ex.zero_kinds, ex.small, ex.big, ex.bit00, ex.bit07, ex.bit08, ex.bit13, ex.bit14, ex.bit30, ex.bit31, ex.win95, ex.standard"]
 
 [[api]]
+module = "comctl32"
+name = "_TrackMouseEvent"
+contract = "user32 の TrackMouseEvent と同じ答え。"
+unsupported = ["User32Case::OtherTrackFlags", "User32Case::TrackLeaveMissingOrForeign"]
+verified = ["trackcc.golden: query.idle, track.outside, query.outside, track.inside, query.inside, query.left, track.small, track.big"]
+
+[[api]]
 module = "d3d8"
 name = "Direct3DCreate8"
 contract = "受ける版なら参照 1 の新しい IDirect3D8、他は NULL。最後のエラーはプロセスの初めの呼び出しで 0 になり、後は変わらない。"
@@ -9838,7 +9845,7 @@ module = "kernel32"
 name = "FindFirstFileA"
 contract = "名前の最後の部分を DOS の型紙 (`*.*` は `*`、`?` は DOS_QM、`?`・`*` の前の `.` は DOS_DOT、`.` の前の `*` は DOS_STAR) で、根でないディレクトリは `.`・`..` を先に、後は NTFS の名前の順 (大文字にして比べる) で探す。見つかれば WIN32_FIND_DATAA (ファイルは FILE_ATTRIBUTE_ARCHIVE、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、時刻は三つとも今、長さ、0 の予約、置かれた綴りの名前、空の 8.3 の名前) を書いて検索のハンドルを返し、最後のエラーは変えない。合うものが無ければ ERROR_FILE_NOT_FOUND、無いディレクトリと空の名前は ERROR_PATH_NOT_FOUND、区切りで終わる名前は ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE、何も書かない。"
 unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::NameNotAnsi", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
-verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry, five.entry, dotted.entry, none", "rootfind.golden: dot_star.dots, star.dots, drive_star.dots, slash_star.dots, windows_star.dots"]
+verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry, five.entry, dotted.entry, none", "rootfind.golden: dot_star.dots, star.dots, drive_star.dots, slash_star.dots, windows_star.dots", "attrlong.golden: (全ての行の find の欄)"]
 
 [[api]]
 module = "kernel32"
@@ -10113,14 +10120,14 @@ unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
 ]
-verified = ["widefiles.golden: attr.root_a", "sjispath.ja-golden: attr.soft, attr.soft_lead, attr.soft_table, attr.soft_table_lead, attr.small_a, attr.lone_lead, attr.bad_pair_other, attr.bad_pair_replaced, attr.low_trail_kept, attr.soft.gone", "tmpattr.golden: temporary.create, temporary.open_attrs, temporary.closed_attrs, temporary.again, temporary_normal.open_attrs, temporary_archive.open_attrs"]
+verified = ["widefiles.golden: attr.root_a", "sjispath.ja-golden: attr.soft, attr.soft_lead, attr.soft_table, attr.soft_table_lead, attr.small_a, attr.lone_lead, attr.bad_pair_other, attr.bad_pair_replaced, attr.low_trail_kept, attr.soft.gone", "tmpattr.golden: temporary.create, temporary.open_attrs, temporary.closed_attrs, temporary.again, temporary_normal.open_attrs, temporary_archive.open_attrs", "attrlong.golden: (全ての行の attributes の欄)"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileAttributesW"
 contract = "GetFileAttributesA と同じ (名前は UTF-16): ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES。"
 unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
-verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.missing, attr.missing_dir, attr.empty, attr.invalid, attr.root"]
+verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.missing, attr.missing_dir, attr.empty, attr.invalid, attr.root", "attrlong.golden: (全ての行の wide の欄)"]
 
 [[api]]
 module = "kernel32"
@@ -12191,7 +12198,7 @@ verified = ["shlmisc.golden: isos", "shlmisc.ja-golden: isos"]
 module = "shlwapi"
 name = "PathAddBackslashA"
 contract = "最後の字が `\\` でなければ `\\` を足し、新しい終わりの 0 のアドレスを返す。長さが 259 単位以上なら NULL で変えない。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathAddBackslashA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathAddBackslashA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12205,7 +12212,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathAddExtensionA"
 contract = "拡張子が無く長さと拡張子 (NULL は `.exe`) の和が MAX_PATH より短ければ終わりに足して TRUE、他は FALSE で変えない。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathAddExtensionA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathAddExtensionA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12217,9 +12224,65 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 
 [[api]]
 module = "shlwapi"
+name = "PathAppendA"
+contract = "足す道筋の初めの `\\` を外して (UNC と、W の `\\\\?\\` で始まる名前はそのまま) PathCombine と同じにつなぎ、その場で書き換えて TRUE、つなげなければ空にして FALSE。 A は、プロセスで初めて字を歩く呼び出しが最後のエラーを変えることがある (guest/pathwarm.golden)。 A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
+unsupported = ["ShlwapiCase::UnreadablePath", "ShlwapiCase::UnwritablePath"]
+verified = ["pathjoin.golden: (j と p の番号の全ての行と null の行の PathAppendA の欄)", "pathpfx.golden: (j と p の番号の全ての行の PathAppendA の欄)", "pathjoin.ja-golden: (932 の PathAppendA の欄)"]
+
+[[api]]
+module = "shlwapi"
+name = "PathAppendW"
+contract = "足す道筋の初めの `\\` を外して (UNC と、W の `\\\\?\\` で始まる名前はそのまま) PathCombine と同じにつなぎ、その場で書き換えて TRUE、つなげなければ空にして FALSE。"
+unsupported = ["ShlwapiCase::UnreadablePath", "ShlwapiCase::UnwritablePath"]
+verified = ["pathjoinw.golden: (j と p の番号の全ての行と null の行の PathAppendW の欄)", "pathpfxw.golden: (j と p の番号の全ての行の PathAppendW の欄)"]
+
+[[api]]
+module = "shlwapi"
+name = "PathCanonicalizeA"
+contract = "道筋の `.` と `..` を畳み (`.` は前の `\\` を、`..` は前の部分も外し、根より上へは戻らない)、終わりの `.` を落として、出力に書く。空なら `\\`、`X:` だけなら `X:\\`。畳めれば TRUE。256 単位より長い部分か MAX_PATH に収まらない道筋は、出力を空にして ERROR_FILENAME_EXCED_RANGE で FALSE。出力か道筋が NULL なら ERROR_INVALID_PARAMETER で FALSE (出力があれば空にする)。W は `\\\\?\\X:` と `\\\\?\\UNC\\` の接頭辞を外す。 A は、プロセスで初めて字を歩く呼び出しが最後のエラーを変えることがある (guest/pathwarm.golden)。 A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
+unsupported = ["ShlwapiCase::UnreadablePath", "ShlwapiCase::UnwritablePath"]
+verified = ["pathjoin.golden: (c の番号の全ての行と null の行の PathCanonicalizeA の欄)", "pathpfx.golden: (c の番号の全ての行の PathCanonicalizeA の欄)", "pathjoin.ja-golden: (932 の PathCanonicalizeA の欄)"]
+
+[[api]]
+module = "shlwapi"
+name = "PathCanonicalizeW"
+contract = "道筋の `.` と `..` を畳み (`.` は前の `\\` を、`..` は前の部分も外し、根より上へは戻らない)、終わりの `.` を落として、出力に書く。空なら `\\`、`X:` だけなら `X:\\`。畳めれば TRUE。256 単位より長い部分か MAX_PATH に収まらない道筋は、出力を空にして ERROR_FILENAME_EXCED_RANGE で FALSE。出力か道筋が NULL なら ERROR_INVALID_PARAMETER で FALSE (出力があれば空にする)。W は `\\\\?\\X:` と `\\\\?\\UNC\\` の接頭辞を外す。"
+unsupported = ["ShlwapiCase::UnreadablePath", "ShlwapiCase::UnwritablePath"]
+verified = ["pathjoinw.golden: (c の番号の全ての行と null の行の PathCanonicalizeW の欄)", "pathpfxw.golden: (c の番号の全ての行の PathCanonicalizeW の欄)"]
+
+[[api]]
+module = "shlwapi"
+name = "PathCombineA"
+contract = "二つの道筋を `\\` でつないで PathCanonicalize と同じに畳み、出力に書いて出力のアドレスを返す。右が相対なら左の下に、`\\` 一つで始まれば左の根に置き、他は右だけにする。片方が空か NULL なら他方だけ。畳めないか根が無ければ出力を空にして NULL。 A は、プロセスで初めて字を歩く呼び出しが最後のエラーを変えることがある (guest/pathwarm.golden)。 A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
+unsupported = ["ShlwapiCase::UnreadablePath", "ShlwapiCase::UnwritablePath"]
+verified = ["pathjoin.golden: (j と p の番号の全ての行と null の行の PathCombineA の欄)", "pathpfx.golden: (j と p の番号の全ての行の PathCombineA の欄)", "pathjoin.ja-golden: (932 の PathCombineA の欄)"]
+
+[[api]]
+module = "shlwapi"
+name = "PathCombineW"
+contract = "二つの道筋を `\\` でつないで PathCanonicalize と同じに畳み、出力に書いて出力のアドレスを返す。右が相対なら左の下に、`\\` 一つで始まれば左の根に置き、他は右だけにする。片方が空か NULL なら他方だけ。畳めないか根が無ければ出力を空にして NULL。"
+unsupported = ["ShlwapiCase::UnreadablePath", "ShlwapiCase::UnwritablePath"]
+verified = ["pathjoinw.golden: (j と p の番号の全ての行と null の行の PathCombineW の欄)", "pathpfxw.golden: (j と p の番号の全ての行の PathCombineW の欄)"]
+
+[[api]]
+module = "shlwapi"
+name = "PathFileExistsA"
+contract = "GetFileAttributes と同じに属性を調べ、あれば TRUE、無いか名前の誤りは GetFileAttributes と同じ最後のエラーで FALSE。NULL は FALSE で最後のエラーを変えない。 A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
+unsupported = []
+verified = ["pathjoin.golden: (d の番号の全ての行と null の行の PathFileExistsA の欄)", "pathjoin.ja-golden: (932 の PathFileExistsA の欄)", "attrlong.golden: (全ての行の exists の欄)"]
+
+[[api]]
+module = "shlwapi"
+name = "PathFileExistsW"
+contract = "GetFileAttributes と同じに属性を調べ、あれば TRUE、無いか名前の誤りは GetFileAttributes と同じ最後のエラーで FALSE。NULL は FALSE で最後のエラーを変えない。"
+unsupported = []
+verified = ["pathjoinw.golden: (d の番号の全ての行と null の行の PathFileExistsW の欄)"]
+
+[[api]]
+module = "shlwapi"
 name = "PathFindExtensionA"
 contract = "最後の `\\` か空白より後ろの最後の `.` のアドレス、無ければ終わりの 0 のアドレス。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathFindExtensionA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathFindExtensionA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12233,7 +12296,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathFindFileNameA"
 contract = "ファイルの名前の初めのアドレス: 区切り (`\\`・`/`、区切りで分けた部分に一つだけの `:`) のうち、次の字が区切りでも終わりでもない最後のものの次。無ければ文字列の初め。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathFindFileNameA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathFindFileNameA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12247,7 +12310,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathFindNextComponentA"
 contract = "初めの `\\` (続けば二つ目) の後ろのアドレス、`\\` が無ければ終わりの 0、空なら NULL。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathFindNextComponentA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathFindNextComponentA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12261,7 +12324,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathGetArgsA"
 contract = "`\"` の外の初めの空白の後ろの空白を越えたアドレス、無ければ終わりの 0。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathGetArgsA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathGetArgsA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12275,7 +12338,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathGetDriveNumberA"
 contract = "(W は `\\\\?\\` の後ろの) `X:` の X の番号 (A=0 から Z=25)、無ければ -1。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathGetDriveNumberA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathGetDriveNumberA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12287,9 +12350,23 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 
 [[api]]
 module = "shlwapi"
+name = "PathIsDirectoryA"
+contract = "GetFileAttributes と同じに属性を調べ、ディレクトリなら FILE_ATTRIBUTE_DIRECTORY (0x10)、他は 0。無いか名前の誤りは GetFileAttributes と同じ最後のエラー。NULL は 0 で最後のエラーを変えない。 A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
+unsupported = []
+verified = ["pathjoin.golden: (d の番号の全ての行と null の行の PathIsDirectoryA の欄)", "pathjoin.ja-golden: (932 の PathIsDirectoryA の欄)"]
+
+[[api]]
+module = "shlwapi"
+name = "PathIsDirectoryW"
+contract = "GetFileAttributes と同じに属性を調べ、ディレクトリなら FILE_ATTRIBUTE_DIRECTORY (0x10)、他は 0。無いか名前の誤りは GetFileAttributes と同じ最後のエラー。NULL は 0 で最後のエラーを変えない。"
+unsupported = []
+verified = ["pathjoinw.golden: (d の番号の全ての行と null の行の PathIsDirectoryW の欄)"]
+
+[[api]]
+module = "shlwapi"
 name = "PathIsFileSpecA"
 contract = "`\\` も `:` も無ければ TRUE。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathIsFileSpecA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathIsFileSpecA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12303,7 +12380,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathIsRelativeA"
 contract = "`\\` か `X:` (X は ASCII の英字) で始まれば FALSE、他は TRUE。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathIsRelativeA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathIsRelativeA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12317,7 +12394,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathIsRootA"
 contract = "根だけ (`\\`・`X:\\`・`\\\\server`・`\\\\server\\share`、W は `\\\\?\\` の根も) なら TRUE。A は `\\\\?` で始まれば FALSE。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathIsRootA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathIsRootA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12331,21 +12408,21 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathIsUNCA"
 contract = "`\\\\` で始まり 3 単位目が `?` でなければ (W は `\\\\?\\UNC\\` も) TRUE。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathIsUNCA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathIsUNCA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
 module = "shlwapi"
 name = "PathIsUNCServerA"
 contract = "`\\\\` で始まり (`\\\\?` は除く) 後ろに `\\` が無ければ TRUE。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathIsUNCServerA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathIsUNCServerA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
 module = "shlwapi"
 name = "PathIsUNCServerShareA"
 contract = "`\\\\` (W は `\\\\?\\UNC\\`) の後ろに `\\` がちょうど一つなら TRUE。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathIsUNCServerShareA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathIsUNCServerShareA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12373,7 +12450,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathQuoteSpacesA"
 contract = "空白があり長さ + 3 が MAX_PATH より短ければ `\"` で囲んで TRUE、他は FALSE で変えない。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathQuoteSpacesA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathQuoteSpacesA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12387,7 +12464,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathRemoveArgsA"
 contract = "`\"` の外の初めの空白を 0 にし、引数があれば引数の前までの空白を全て 0 にする。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathRemoveArgsA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathRemoveArgsA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12401,7 +12478,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathRemoveBackslashA"
 contract = "最後の字が `\\` で根だけでなければ 0 にし、最後の字のアドレス (空なら初め) を返す。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathRemoveBackslashA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathRemoveBackslashA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12415,7 +12492,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathRemoveBlanksA"
 contract = "前の空白を除いた残りを初めへ写し、後ろの空白を 0 にする。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathRemoveBlanksA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathRemoveBlanksA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12429,7 +12506,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathRemoveExtensionA"
 contract = "拡張子 (PathFindExtension) の `.` を 0 にする。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathRemoveExtensionA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathRemoveExtensionA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12443,7 +12520,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathRemoveFileSpecA"
 contract = "最後の部分を消す: 根 (W は \\\\?\\X:・\\\\?\\UNC\\ も) の後ろの最後の字の頭の `\\` を 0 にし (前の字も `\\` ならそれも、UNC の根の最後なら次の単位も)、無ければ根の後ろを 0 にする。消せば TRUE、空か根だけなら FALSE で変えない。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathRemoveFileSpecA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathRemoveFileSpecA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12457,7 +12534,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathRenameExtensionA"
 contract = "拡張子の位置 (無ければ終わり) と新しい拡張子の長さの和が MAX_PATH より短ければ、そこから新しい拡張子を書いて TRUE、他は FALSE で変えない。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathRenameExtensionA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathRenameExtensionA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12471,7 +12548,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathSkipRootA"
 contract = "根の後ろのアドレス、`\\` の続かない `X:` や根が無ければ NULL。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathSkipRootA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathSkipRootA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12485,7 +12562,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathStripPathA"
 contract = "ファイルの名前 (PathFindFileName) が初めでなければ、名前と終わりの 0 を初めへ写す。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathStripPathA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathStripPathA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12499,7 +12576,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathStripToRootA"
 contract = "根の後ろを 0 にして根だけを残し TRUE。根が無ければ初めを 0 にして FALSE、空なら FALSE で変えない。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathStripToRootA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathStripToRootA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]
@@ -12513,7 +12590,7 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 module = "shlwapi"
 name = "PathUnquoteSpacesA"
 contract = "初めと最後が `\"` なら間を初めへ写して TRUE、他は FALSE で変えない。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
-unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
+unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath"]
 verified = ["pathgrid.golden: (p0 から p1555 の 6 字の長さ 0 から 4 の全ての文字列の行と、手で選んだ文字列の行の PathUnquoteSpacesA の欄)", "pathgrid.golden: warm", "pathgrid.ja-golden: (全ての行の PathUnquoteSpacesA の欄)", "pathgrid.ja-golden: warm"]
 
 [[api]]

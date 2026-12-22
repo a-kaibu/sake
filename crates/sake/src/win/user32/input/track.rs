@@ -4,6 +4,9 @@
 //! (guest/track.golden)。追跡するのはデスクトップに一つのウィンドウで、ポインタがそのウィンドウを
 //! 出れば WM_MOUSELEAVE を積んで追跡を終える ([`crate::win::user32::input::leave`])。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -26,6 +29,56 @@ const SIZE: u32 = 16;
 const TME_LEAVE: u32 = 0x0000_0002;
 const TME_QUERY: u32 = 0x4000_0000;
 
+/// TRACKMOUSEEVENT の頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asked {
+    /// 大きさが違う。
+    BadSize,
+    /// 今の追跡を問う (TME_QUERY)。
+    Query,
+    /// ウィンドウの離れを追跡する (TME_LEAVE)。
+    Leave(u32),
+    /// 他の旗。
+    Other,
+}
+
+impl Asked {
+    /// TRACKMOUSEEVENT の 16 バイト `bytes` の頼み。
+    ///
+    /// # 契約
+    /// - 後: 大きさが 16 でなければ旗によらず `BadSize`、他は旗がちょうど TME_QUERY か TME_LEAVE のときだけその頼み @kani(track_mouse_asked) @test(sake::guests track::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どのバイトの並びでも (分けるだけ)
+    #[flux_rs::spec(fn([u8; 16]) -> Self)]
+    const fn of(bytes: [u8; 16]) -> Self {
+        let [s0, s1, s2, s3, f0, f1, f2, f3, h0, h1, h2, h3, _, _, _, _] = bytes;
+        if u32::from_le_bytes([s0, s1, s2, s3]) != SIZE {
+            return Asked::BadSize;
+        }
+        match u32::from_le_bytes([f0, f1, f2, f3]) {
+            TME_QUERY => Asked::Query,
+            TME_LEAVE => Asked::Leave(u32::from_le_bytes([h0, h1, h2, h3])),
+            _ => Asked::Other,
+        }
+    }
+}
+
+/// 追跡しているウィンドウ `tracked` を TME_QUERY に答える四つの語。
+///
+/// # 契約
+/// - 後: 大きさ 16、追跡していれば TME_LEAVE とそのウィンドウ (していなければ 0 と NULL)、hover 0 @kani(track_mouse_asked) @test(sake::guests track::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ウィンドウはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Option<Hwnd>) -> [u32; 4])]
+const fn told(tracked: Option<Hwnd>) -> [u32; 4] {
+    match tracked {
+        Some(hwnd) => [SIZE, TME_LEAVE, hwnd.0, 0],
+        None => [SIZE, 0, 0, 0],
+    }
+}
+
+/// `TrackMouseEvent(event)`。comctl32 の `_TrackMouseEvent` も同じ (guest/trackcc.golden)。
+///
 /// # 契約
 /// - 拒む: TME_LEAVE と TME_QUERY 以外の旗、無いか別のスレッドのウィンドウの TME_LEAVE、kome の失敗なら `End`
 /// - 後: 大きさが 16 でなければ ERROR_INVALID_PARAMETER で FALSE。TME_QUERY は大きさ 16、追跡していれば TME_LEAVE とそのウィンドウ (していなければ 0 と NULL)、hover 0 を書いて TRUE。TME_LEAVE はウィンドウを追跡し、ポインタがそのウィンドウの上に無ければ直ぐに WM_MOUSELEAVE を積んで追跡を終え、TRUE (最後のエラーは変えない)。読み書きできなければ access violation
@@ -34,7 +87,7 @@ const TME_QUERY: u32 = 0x4000_0000;
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Reply, End> {
+pub(in crate::win) fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "TrackMouseEvent";
     let base = Va::new(event);
@@ -42,22 +95,16 @@ fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Re
     if let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), base, &mut bytes).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
-    let [s0, s1, s2, s3, f0, f1, f2, f3, h0, h1, h2, h3, _, _, _, _] = bytes;
-    let (size, flags, hwnd) = (u32::from_le_bytes([s0, s1, s2, s3]), u32::from_le_bytes([f0, f1, f2, f3]), u32::from_le_bytes([h0, h1, h2, h3]));
-    if size != SIZE {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    match flags {
-        TME_QUERY => {
-            let tracked = ctx.dll().desktop.tracking;
-            let words = [SIZE, if tracked.is_some() { TME_LEAVE } else { 0 }, tracked.map_or(0, |hwnd| hwnd.0), 0];
-            let bytes: Vec<u8> = crate::guest::le_bytes(&words);
+    match Asked::of(bytes) {
+        Asked::BadSize => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
+        Asked::Query => {
+            let bytes: Vec<u8> = crate::guest::le_bytes(&told(ctx.dll().desktop.tracking));
             if let Err(reply) = ctx.write_or_raise(base, &bytes)? {
                 return Ok(reply);
             }
             Ok(Reply::Return(TRUE))
         }
-        TME_LEAVE => {
+        Asked::Leave(hwnd) => {
             if ctx.dll().window(hwnd).is_none_or(|window| window.thread != at.thread) {
                 return Err(unsupported(API, User32Case::TrackLeaveMissingOrForeign));
             }
@@ -66,6 +113,6 @@ fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Re
             crate::win::user32::input::leave(user, env)?;
             Ok(Reply::Return(TRUE))
         }
-        _ => Err(unsupported(API, User32Case::OtherTrackFlags)),
+        Asked::Other => Err(unsupported(API, User32Case::OtherTrackFlags)),
     }
 }
