@@ -4,8 +4,6 @@ cases! {
     /// d3dx9 の、扱わない使い方。
     D3dx9Case, D3dx9 {
         DefinesOrInclude = "NULL でない定義の列か取り込みの口",
-        NotBuffer = "ID3DXBuffer でないポインタ",
-        NullInterfaceOut = "照会の出力先か IID が NULL",
         OtherFlags = "0 と D3DXSHADER_SKIPVALIDATION の他の旗 (デバッグの情報など)",
         SkippedErrors = "D3DXSHADER_SKIPVALIDATION を付けた、誤りのあるシェーダー",
         UnmeasuredErrors = "誤りの組み合わせ (続けて何を知らせるかを測っていない)",

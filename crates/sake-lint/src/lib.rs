@@ -66,6 +66,7 @@ mod names;
 mod gdi_rows;
 mod geom_types;
 mod oracle_tests;
+mod one_blob;
 mod path_grid;
 mod rounding;
 mod absent_dll;
