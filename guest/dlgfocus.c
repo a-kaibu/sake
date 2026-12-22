@@ -32,6 +32,9 @@ IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *re
 #define MARK 1234u
 
 #define WM_SETFOCUS 0x0007u
+#define WM_SETTEXT 0x000Cu
+#define CB_ADDSTRING 0x0143u
+#define CB_SETCURSEL 0x014Eu
 #define EM_GETSEL 0x00B0u
 #define EM_SETSEL 0x00B1u
 #define EM_GETPASSWORDCHAR 0x00D2u
@@ -70,7 +73,7 @@ static void heard(int who, UINT msg, WPARAM wparam, LPARAM lparam) {
     put(" ");
     word(wparam);
     put(" ");
-    if (msg == WM_ACTIVATEAPP || msg == WM_WINDOWPOSCHANGING) {
+    if (msg == WM_ACTIVATEAPP || msg == WM_WINDOWPOSCHANGING || msg == WM_SETTEXT) {
         put("-");
     } else {
         word((DWORD)lparam);
@@ -105,15 +108,21 @@ static LRESULT CALLBACK plain_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
 
 /* Edit の選択: EM_GETSEL の答えと、書き込む二つの値。 */
 static void selection(int who) {
-    DWORD from = MARK, to = MARK;
+    DWORD from = MARK, to = MARK, error;
+    LRESULT result;
+    SetLastError(MARK);
+    result = SendMessageA(windows[who], EM_GETSEL, (WPARAM)&from, (LPARAM)&to);
+    error = GetLastError();
     put(" ");
     word((DWORD)windows[who]);
     put("=");
-    put_hex((DWORD)SendMessageA(windows[who], EM_GETSEL, (WPARAM)&from, (LPARAM)&to));
+    put_hex((DWORD)result);
     put(",");
     put_hex(from);
     put(",");
     put_hex(to);
+    put(",");
+    put_hex(error);
 }
 
 static void select(int who, WPARAM from, LPARAM to) {
@@ -147,6 +156,24 @@ static void text(int who, LPCSTR value) {
     put_hex((DWORD)done);
     put(" error=");
     put_hex(error);
+    put("\r\n");
+}
+
+/* 一覧の項目を選ぶと替わる、中の Edit の文字と選択。 */
+static void pick(WPARAM index) {
+    LRESULT result;
+    put("pick ");
+    put_hex(index);
+    put("\r\n");
+    SetLastError(MARK);
+    logging = 1;
+    result = SendMessageA(windows[COMBO], CB_SETCURSEL, index, 0);
+    logging = 0;
+    put("  result=");
+    put_hex((DWORD)result);
+    put(" error=");
+    put_hex(GetLastError());
+    selection(EDIT);
     put("\r\n");
 }
 
@@ -206,13 +233,20 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         focus("dialog", DIALOG);
         focus("held.again", HELD);
         focus("combo", COMBO);
+        select(EDIT, 1, 3);
+        select(EDIT, 0xFFFFFFFFu, 0);
         focus("combo.again", COMBO);
         focus("dialog.again", DIALOG);
         focus("plain", PLAIN);
+        select(PLAIN, 2, 5);
         focus("combo.from.plain", COMBO);
         focus("plain.again", PLAIN);
         focus("held.last", HELD);
         selects(EDIT);
+        line("add", (DWORD)SendMessageA(windows[COMBO], CB_ADDSTRING, 0, (LPARAM) "first"));
+        select(EDIT, 1, 2);
+        pick(0);
+        pick(5);
         selects(PLAIN);
         put("end\r\n");
         logging = 1;
