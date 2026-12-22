@@ -8,7 +8,7 @@ permissions:
 jobs:
   probe:
     runs-on: windows-2025
-    timeout-minutes: 10
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
@@ -18,7 +18,7 @@ jobs:
           names=$(cat scripts/probe/names)
           SAKE_LLVM_BIN='C:\Program Files\LLVM\bin' bash scripts/probe/build.sh out $names
           for n in $names; do
-            code=0; timeout 60 "out/$n.exe" > "out/$n.txt" || code=$?
+            code=0; timeout 500 "out/$n.exe" > "out/$n.txt" || code=$?
             echo "@@BEGIN $n exit=$code sha=$(sha256sum < out/$n.txt | cut -c1-64)"
             gzip -9 -c "out/$n.txt" | base64 -w 200
             echo "@@END $n"
