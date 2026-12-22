@@ -11,6 +11,7 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::folders::read_name;
 use crate::win::kernel32::look::{Kind, kind_of};
+use crate::win::kernel32::names::name_page;
 use crate::win::kernel32::path::{PathError, resolve_ending};
 use crate::win::Reply;
 use crate::end::End;
@@ -90,7 +91,7 @@ fn drive_of(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, root: Va, form: 
     if other_drive(&text) {
         return Ok(Ok(Err(WinError::PATH_NOT_FOUND)));
     }
-    let (path, ending) = match resolve_ending(&text, ctx.core().code_page, &ctx.dll().current_dir) {
+    let (path, ending) = match resolve_ending(&text, name_page(ctx), &ctx.dll().current_dir) {
         Ok(resolved) => resolved,
         Err(PathError::Guest(error)) => return Ok(Ok(Err(error))),
         Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),

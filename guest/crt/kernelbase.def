@@ -8,6 +8,7 @@ SetLastError
 GetCurrentThreadId
 GetCurrentProcessId
 IsDebuggerPresent
+DebugBreak
 TlsGetValue
 TlsSetValue
 PeekMessageA

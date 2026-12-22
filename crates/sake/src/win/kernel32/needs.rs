@@ -528,6 +528,18 @@ pub(super) fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, view:
     win.map_view(env, api, view, len, base)
 }
 
+/// `addr` から `size` バイトを見え方として書き出せるか ([`crate::win::Windows::view_flushes`])。
+///
+/// # 契約
+/// - 後: [`crate::win::Windows::view_flushes`] の答え @test(sake::guests flushview::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> bool)]
+pub(super) fn view_flushes(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32) -> bool {
+    ctx.whole().0.view_flushes(addr, size)
+}
+
 /// `addr` を含む見え方を外す ([`crate::win::Windows::unmap_view`])。
 ///
 /// # 契約

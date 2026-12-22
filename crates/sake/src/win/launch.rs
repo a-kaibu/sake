@@ -165,7 +165,7 @@ impl Windows {
         self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         self.core.image_handlers = core::mem::take(&mut image.handlers);
         self.core.image_size = image.size();
-        self.kernel32.console.begin(image.subsystem);
+        self.kernel32.console.begin(image.subsystem, &mut self.kernel32.consoles, self.core.code_page);
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
         let needed = self.beside_exe_imports(&image.imports);
@@ -204,7 +204,7 @@ impl Windows {
     /// - 前: 動いているプロセスは `CreateProcessA` か `ShellExecuteExA` を呼んだ親 @caller
     /// - 拒む: 覚えていない要求、表に無いファイルは `End`。失敗か取消の終端、読む途中で変わったファイル、読めないイメージ (Windows で
     ///   測っていない) は呼んだ関数の `Unsupported`。[`Windows::load_process`] の拒むもの、資源が尽きるか kome の失敗なら `End`
-    /// - 後: 親の現在のディレクトリと環境を受け継ぐ子のプロセスを作り、親の新しいプロセスとスレッドのハンドル (終了の知らせをそれぞれ保持する) と
+    /// - 後: 親の現在のディレクトリと環境とコンソールを受け継ぐ子のプロセスを作り、親の新しいプロセスとスレッドのハンドル (終了の知らせをそれぞれ保持する) と
     ///   二つの ID を PROCESS_INFORMATION へ書いて、TRUE と最後のエラー 0 (guest/childproc.golden の create.*)。ShellExecuteExA は
     ///   プロセスのハンドルと hInstApp 0x2A を SHELLEXECUTEINFOA へ書いて TRUE と最後のエラー 0 (guest/runas.golden の plain)。
     ///   管理者に上げる起動 (runas) の子は昇格したプロセス @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
@@ -229,12 +229,13 @@ impl Windows {
         let pid = self.procs.next_pid;
         self.procs.next_pid = pid.checked_add(super::PROCESS_ID_STRIDE).ok_or(End::Limit(kome::Resource::HostMemory))?;
         let core = Core::fresh(process, [pid, self.core.pid], image.stack, self.core.code_page, modules::libraries(&[]), super::Rights { elevated: launch.elevated });
-        let (current_dir, environment) = (self.kernel32.current_dir.clone(), self.kernel32.environment.inherited());
+        let (current_dir, environment, console) = (self.kernel32.current_dir.clone(), self.kernel32.environment.inherited(), self.kernel32.console.inherited());
 
         let mut parked = super::procs::Parked::fresh(core, self.procs.speakers);
         self.exchange(&mut parked);
         self.kernel32.current_dir = current_dir;
         self.kernel32.environment = environment;
+        self.kernel32.console = console;
         let loaded = self.load_process(env, image, launch.exe_path, &launch.command, Object::Null);
         let thread_id = super::main_thread_id(pid);
         let thread_exit = self.core.records.exit(thread_id);

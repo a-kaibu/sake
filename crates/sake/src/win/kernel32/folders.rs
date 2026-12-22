@@ -12,6 +12,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
+use crate::win::kernel32::names::{NamePage, name_page};
 use crate::win::kernel32::path::{BACKSLASH, Ending, MAX_PATH_CHARS, PathError, current_name, current_units, decode, encode_units, ending_of, resolve, resolve_ending, resolve_wide};
 use crate::win::{Env, Reply, access_violation, state};
 use crate::end::End;
@@ -220,7 +221,7 @@ pub(super) fn spelled(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: 
     let at = ctx.at();
     Ok(match chars {
         Chars::Ansi => match read_name(ctx.process(), ctx.env(), at, api, name)? {
-            Ok(text) => Spelled::Name(resolve_ending(&text, ctx.core().code_page, &ctx.dll().current_dir)),
+            Ok(text) => Spelled::Name(resolve_ending(&text, name_page(ctx), &ctx.dll().current_dir)),
             Err(reply) => Spelled::Raise(reply),
         },
         Chars::Wide => match read_name_units(ctx, api, name)? {
@@ -565,7 +566,7 @@ fn temp_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<TempName,
     match TEMP_VARIABLES.into_iter().find_map(|name| environment.value(name)) {
         Some([]) => Err(unsupported(api, Kernel32Case::TempPathEmptyValue)),
         Some(value) => {
-            let raw = decode(value, ctx.core().code_page).map_err(|error| name_error(api, error))?;
+            let raw = decode(value, NamePage::ansi(ctx.core().code_page)).map_err(|error| name_error(api, error))?;
             let full = full_units(&raw, &ctx.dll().current_dir).ok_or(unsupported(api, Kernel32Case::TempPathInvalidName))?.bytes;
             Ok(TempName { raw, full })
         }
@@ -628,7 +629,7 @@ fn get_drive_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (root,): (Va,)) -> Result<R
         Root::Unmeasured => Err(unsupported(API, Kernel32Case::DriveTypeUnmeasuredPath)),
         Root::UnderC => {
             let separator = |byte: &u8| *byte == b'\\' || *byte == b'/';
-            let path = match resolve(&text, ctx.core().code_page, &ctx.dll().current_dir) {
+            let path = match resolve(&text, name_page(ctx), &ctx.dll().current_dir) {
                 Ok(path) => path,
                 Err(PathError::Guest(_) | PathError::Unsupported(_)) => return Err(unsupported(API, Kernel32Case::DriveTypeUnmeasuredPath)),
             };
@@ -751,7 +752,7 @@ fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> 
     if text.is_empty() {
         return ctx.fail(WinError::INVALID_NAME, FALSE);
     }
-    let path = match resolve(&text, ctx.core().code_page, &ctx.dll().current_dir) {
+    let path = match resolve(&text, name_page(ctx), &ctx.dll().current_dir) {
         Ok(path) => path,
         Err(PathError::Guest(WinError::PATH_NOT_FOUND)) => return Err(unsupported(API, Kernel32Case::NameEmptyAsText)),
         Err(PathError::Guest(error)) => return ctx.fail(error, FALSE),

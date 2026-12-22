@@ -22,6 +22,7 @@ use super::ole32::com::Interface;
 use super::user32::Hwnd;
 use super::{Core, Env, Reply, Windows};
 use crate::end::{Broken, End};
+use super::kernel32::affinity::Mask;
 use super::kernel32::vm::Origin;
 use crate::guest::{PageLen, Va};
 
@@ -171,6 +172,28 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     #[flux_rs::spec(fn(&Self, kome::ProcessId) -> Result<Option<u32>, End>)]
     pub(crate) fn process_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
         self.win.process_exit_code(process)
+    }
+
+    /// プロセス `process` を走らせてよい CPU。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::process_affinity`] の拒むもの
+    /// - 後: [`Windows::process_affinity`] の答え
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn process_affinity(&self, process: kome::ProcessId) -> Result<Mask, End> {
+        self.win.process_affinity(process)
+    }
+
+    /// プロセス `process` を走らせてよい CPU を `mask` にする。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::confine_process`] の拒むもの
+    /// - 後: [`Windows::confine_process`] に従う
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn confine_process(&mut self, process: kome::ProcessId, mask: Mask) -> Result<(), End> {
+        self.win.confine_process(process, mask)
     }
 
     /// 子のプロセス `process` の最初のスレッドの終了コード (動いていれば `None`)。

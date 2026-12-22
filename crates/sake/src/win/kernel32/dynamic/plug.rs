@@ -31,6 +31,7 @@ use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_
 use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::library::{Counting, module_stem, served, with_extension};
 use crate::win::kernel32::needs;
+use crate::win::kernel32::names::NamePage;
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::win::modules::{Plug, runtime};
 use super::leave::{Leaving, leaving};
@@ -431,12 +432,12 @@ fn place(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search: &Se
         tries.push(inside(&HostPath::new(dir.iter().map(|part| Wtf8::from(*part)).collect()), name));
     }
     tries.push(inside(&ctx.dll().current_dir, name));
-    let code_page = ctx.core().code_page;
+    let page = NamePage::ansi(ctx.core().code_page);
     for dir in ctx.dll().environment.value(b"PATH").unwrap_or_default().split(|byte| *byte == b';') {
         if dir.is_empty() {
             continue;
         }
-        match resolve(dir, code_page, &root) {
+        match resolve(dir, page, &root) {
             Ok(dir) => tries.push(inside(&dir, name)),
             Err(PathError::Guest(_)) => {}
             Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),

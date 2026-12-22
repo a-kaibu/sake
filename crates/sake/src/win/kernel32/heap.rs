@@ -1,5 +1,5 @@
 //! ヒープ (kernel32 の `GetProcessHeap`・`HeapAlloc`・`HeapReAlloc`・`HeapSize`・`HeapFree`・`HeapCreate`・
-//! `HeapDestroy`・`HeapSetInformation`・`HeapCompact`)。
+//! `HeapDestroy`・`HeapSetInformation`・`HeapCompact`・`HeapValidate`)。
 //!
 //! ブロックの覚えはホストに置き、ゲストのメモリには中身だけを置く。領域は 1 MiB ずつ (それより
 //! 大きい要求はその大きさで) 取り、ブロックは 8 バイトの境に揃える (Windows 実機の 32 ビットの
@@ -33,7 +33,7 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 /// ヒープの関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 10] = [
     api!(Kernel32, "HeapSetInformation", heap_set_information),
     api!(Kernel32, "GetProcessHeap", get_process_heap),
     api!(Kernel32, "HeapAlloc", heap_alloc),
@@ -43,6 +43,7 @@ pub static APIS: [Api; 9] = [
     api!(Kernel32, "HeapCreate", heap_create),
     api!(Kernel32, "HeapDestroy", heap_destroy),
     api!(Kernel32, "HeapCompact", heap_compact),
+    api!(Kernel32, "HeapValidate", heap_validate),
 ];
 
 /// プロセスのヒープのハンドル (Windows 実機と同じく、ゲストが値を比べる以外に使わない数)。
@@ -661,6 +662,20 @@ fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u
     }
     free_in(ctx, which, block)?;
     Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: [`check`] の拒むヒープと旗なら `End`
+/// - 後: NULL (ヒープの全体) かヒープの使っているブロックの先頭なら TRUE、ブロックの途中・他のヒープのブロック・解放したブロックは FALSE。最後のエラーは変えない (guest/kernmisc.golden の heap.*) @test(sake::guests kernmisc::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn heap_validate(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u32)) -> Result<Reply, End> {
+    let which = check(ctx, "HeapValidate", heap, flags)?;
+    let sound = block == 0 || size_in(ctx, which, block).is_some();
+    Ok(Reply::Return(if sound { TRUE } else { FALSE }))
 }
 
 /// 確保に失敗したヒープが HEAP_GENERATE_EXCEPTIONS で作ったものなら、その例外 (記録の中身を Windows で

@@ -63,6 +63,8 @@ impl WinError {
 
     /// ERROR_SUCCESS
     pub const SUCCESS: WinError = WinError(0);
+    /// 187 (指定したシステムのセマフォの名前が無い)
+    pub const SEM_NOT_FOUND: WinError = WinError(187);
     /// ERROR_SXS_KEY_NOT_FOUND (user32.dll を完全な名前で初めて読み込む、guest/loadfull.golden)
     pub const SXS_KEY_NOT_FOUND: WinError = WinError(14007);
     /// ERROR_FILE_NOT_FOUND

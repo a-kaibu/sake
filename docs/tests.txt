@@ -1536,6 +1536,12 @@ sake::guests compute::any_working_host_matches_windows
 sake::guests compute::the_default_host_matches_windows
 sake::guests concode::any_working_host_matches_windows
 sake::guests concode::the_default_host_matches_windows
+sake::guests conhandle::any_working_host_matches_windows
+sake::guests conhandle::the_default_host_matches_windows
+sake::guests conpages::any_working_host_matches_windows
+sake::guests conpages::the_default_host_matches_windows
+sake::guests conshare::any_working_host_matches_windows
+sake::guests conshare::the_default_host_matches_windows
 sake::guests cp932::the_default_host_matches_windows
 sake::guests cpufeature::any_working_host_matches_windows
 sake::guests cpufeature::the_default_host_matches_windows
@@ -2175,6 +2181,8 @@ sake::guests flsorder::any_working_host_matches_windows
 sake::guests flsorder::the_default_host_matches_windows
 sake::guests flushic::any_working_host_matches_windows
 sake::guests flushic::the_default_host_matches_windows
+sake::guests flushview::any_working_host_matches_windows
+sake::guests flushview::the_default_host_matches_windows
 sake::guests fmtnoins::any_working_host_matches_windows
 sake::guests fmtnoins::the_default_host_matches_windows
 sake::guests folders::any_working_host_matches_windows
@@ -2478,6 +2486,8 @@ sake::guests jump::the_default_host_matches_windows
 sake::guests kanawidth_matches_japanese_windows
 sake::guests kbstate::any_working_host_matches_windows
 sake::guests kbstate::the_default_host_matches_windows
+sake::guests kernmisc::any_working_host_matches_windows
+sake::guests kernmisc::the_default_host_matches_windows
 sake::guests keyboard::any_working_host_matches_windows
 sake::guests keyboard::the_default_host_matches_windows
 sake::guests keynames::the_default_host_matches_windows
@@ -2744,6 +2754,8 @@ sake::guests nls::the_default_host_matches_windows
 sake::guests nls_matches_japanese_windows
 sake::guests nocon::any_working_host_matches_windows
 sake::guests nocon::the_default_host_matches_windows
+sake::guests noconset::any_working_host_matches_windows
+sake::guests noconset::the_default_host_matches_windows
 sake::guests noghost::any_working_host_matches_windows
 sake::guests noghost::the_default_host_matches_windows
 sake::guests notify::any_working_host_matches_windows
@@ -2753,6 +2765,10 @@ sake::guests nuldevice::the_default_host_matches_windows
 sake::guests oemchar::any_working_host_matches_windows
 sake::guests oemchar::the_default_host_matches_windows
 sake::guests oemchar_matches_japanese_windows
+sake::guests oemmore::any_working_host_matches_windows
+sake::guests oemmore::the_default_host_matches_windows
+sake::guests oemnames::any_working_host_matches_windows
+sake::guests oemnames::the_default_host_matches_windows
 sake::guests olebmp::any_working_host_matches_windows
 sake::guests olebmp::the_default_host_matches_windows
 sake::guests oleinit::any_working_host_matches_windows
@@ -3214,6 +3230,8 @@ sake::guests temppath::any_working_host_matches_windows
 sake::guests temppath::the_default_host_matches_windows
 sake::guests temppathw::any_working_host_matches_windows
 sake::guests temppathw::the_default_host_matches_windows
+sake::guests termproc::any_working_host_matches_windows
+sake::guests termproc::the_default_host_matches_windows
 sake::guests textstrike::the_default_host_matches_windows
 sake::guests textsys::the_default_host_matches_windows
 sake::guests the_supplied_fonts_are_the_installed_families

@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::win::kernel32::affinity::Placement;
+use crate::win::kernel32::affinity::{Mask, Placement};
 use crate::win::kernel32::priority::Priority;
 
 /// 一つのスレッドの記録。スレッドが終わっても、ハンドルが残る間は終了コードを答える。
@@ -49,18 +49,20 @@ pub(super) struct Records<T, O> {
     by_id: BTreeMap<u32, Record<T, O>>,
     next_id: u32,
     discarded: BTreeSet<T>,
+    /// 新しいスレッドの割り当て (マスクはプロセスのマスク)。
+    fresh: Placement,
 }
 
 impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// 記録が無く、`first` から ID を渡す。
     ///
     /// # 契約
-    /// - 後: 記録も取りやめたスレッドも無く、次に渡す ID は `first`
+    /// - 後: 記録も取りやめたスレッドも無く、次に渡す ID は `first`、割り当ては [`Placement::START`]
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(u32) -> Records<T, O>)]
     pub(super) const fn new(first: u32) -> Records<T, O> {
-        Records { by_id: BTreeMap::new(), next_id: first, discarded: BTreeSet::new() }
+        Records { by_id: BTreeMap::new(), next_id: first, discarded: BTreeSet::new(), fresh: Placement::START }
     }
 
     /// 次のスレッド ID を渡す (4 ずつ増える)。
@@ -81,13 +83,13 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 前: `id` は [`Records::mint`] が渡した ID @caller
-    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、走らせる CPU は [`Placement::START`]、優先度 0 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、走らせる CPU は [`Records::confine`] の置いた割り当て (無ければ [`Placement::START`])、優先度 0 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, T, O))]
     pub(super) fn open(&mut self, id: u32, thread: T, exit: O) {
-        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, placement: Placement::START, priority: Priority::Normal, lent: None });
+        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, placement: self.fresh, priority: Priority::Normal, lent: None });
     }
 
     /// 作りかけで取りやめた (記録を置く前に終わらせた) スレッドを覚える。その終了の知らせは捨てる。
@@ -155,6 +157,26 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut Placement>)]
     pub(super) fn placement(&mut self, id: u32) -> Option<&mut Placement> {
         self.by_id.get_mut(&id).map(|record| &mut record.placement)
+    }
+
+    /// 新しいスレッドの割り当て (マスクはプロセスのマスク)。
+    ///
+    /// # 契約
+    /// - 後: 最後に [`Records::confine`] で置いた割り当て (置いていなければ [`Placement::START`]) @test(sake::guests kernmisc::the_default_host_matches_windows)
+    pub(super) const fn fresh(&self) -> Placement {
+        self.fresh
+    }
+
+    /// プロセスのマスクを `mask` にし、記録のある全てのスレッドを同じマスクへ移す。
+    ///
+    /// # 契約
+    /// - 後: 新しいスレッドと、記録のある全てのスレッドの割り当てのマスクを `mask` にする (望みの CPU は外れたものだけ [`Placement::confine`] の決めた CPU へ移る) @test(sake::guests kernmisc::the_default_host_matches_windows)
+    /// - 変える: self.fresh, self.by_id
+    pub(super) fn confine(&mut self, mask: Mask) {
+        self.fresh.confine(mask);
+        for record in self.by_id.values_mut() {
+            record.placement.confine(mask);
+        }
     }
 
     /// `id` の優先度。

@@ -34,7 +34,7 @@ const TEB_TICK_COUNT: u32 = 0xB4;
 const TEB_TIME_MILLIS: u32 = 0xB8;
 
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
-pub(super) const IN_GUEST: [(Dll, &str); 41] = [
+pub(super) const IN_GUEST: [(Dll, &str); 42] = [
     (Dll::Kernel32, "EnterCriticalSection"),
     (Dll::Kernel32, "TryEnterCriticalSection"),
     (Dll::Kernel32, "LeaveCriticalSection"),
@@ -43,6 +43,7 @@ pub(super) const IN_GUEST: [(Dll, &str); 41] = [
     (Dll::Kernel32, "GetCurrentThreadId"),
     (Dll::Kernel32, "GetCurrentProcessId"),
     (Dll::Kernel32, "IsDebuggerPresent"),
+    (Dll::Kernel32, "DebugBreak"),
     (Dll::Kernel32, "TlsGetValue"),
     (Dll::Kernel32, "TlsSetValue"),
     (Dll::Kernel32, "GetTickCount"),

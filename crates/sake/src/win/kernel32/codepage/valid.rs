@@ -1,4 +1,4 @@
-//! コードページと地域が使えるか (kernel32 の `IsValidCodePage`・`IsValidLocale`) と、ファイルの関数が名前を読むコードページ (`AreFileApisANSI`)。
+//! コードページと地域が使えるか (kernel32 の `IsValidCodePage`・`IsValidLocale`)。
 //!
 //! Windows 実機 (guest/sysmisc.golden の codepage.*) で測った番号の答えを表にする。既定の名前 (CP_ACP 0・CP_OEMCP 1・
 //! CP_MACCP 2・CP_THREAD_ACP 3) は FALSE、入れてあるコードページは TRUE、入れていない番号 (1200・1201・51932・
@@ -20,8 +20,7 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// コードページが使えるかの関数。
-pub static APIS: [Api; 3] = [
-    api!(Kernel32, "AreFileApisANSI", are_file_apis_ansi),
+pub static APIS: [Api; 2] = [
     api!(Kernel32, "IsValidCodePage", is_valid_code_page),
     api!(Kernel32, "IsValidLocale", is_valid_locale),
 ];
@@ -149,26 +148,4 @@ fn is_valid_locale(_ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags): (u32, u32)
         Some(false) => Ok(Reply::Return(FALSE)),
         None => Err(unsupported("IsValidLocale", Kernel32Case::UnmeasuredLocaleValidity)),
     }
-}
-
-/// `AreFileApisANSI()`: ファイルの関数の A 版が ANSI コードページで名前を読むか。sake は SetFileApisToOEM を持たないので
-/// いつも ANSI。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: TRUE。最後のエラーは変えない (guest/sysmisc.golden の fileapis.ansi) @test(sake::guests sysmisc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-const fn are_file_apis_ansi(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(file_names_are_ansi()))
-}
-
-/// AreFileApisANSI の答え。
-///
-/// # 契約
-/// - 後: いつも TRUE @kani(file_names_stay_ansi) @test(sake::guests sysmisc::the_default_host_matches_windows)
-#[flux_rs::sig(fn() -> u32{v: v == 1})]
-const fn file_names_are_ansi() -> u32 {
-    TRUE
 }

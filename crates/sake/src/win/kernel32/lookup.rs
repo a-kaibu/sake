@@ -11,6 +11,7 @@ use crate::win::error::WinError;
 use super::Kernel32;
 use super::child::standard_dirs;
 use super::look::kind_of;
+use super::names::NamePage;
 use super::path::{PathError, current_name, resolve_ending};
 
 /// 名前 `name` が、探すディレクトリの並びを使わずに所を決めているか。
@@ -43,7 +44,7 @@ pub(in crate::win) fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
     let code_page = ctx.core().code_page;
     let dirs = if placed(name) { vec![ctx.dll().current_dir.clone()] } else { standard_dirs(ctx, api)? };
     for dir in dirs {
-        let (path, ending) = match resolve_ending(name, code_page, &dir) {
+        let (path, ending) = match resolve_ending(name, NamePage::ansi(code_page), &dir) {
             Ok(found) => found,
             Err(PathError::Guest(error)) => return Ok(Err(error)),
             Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),

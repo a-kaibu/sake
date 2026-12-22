@@ -16,6 +16,7 @@ mod proofs;
 pub mod cp932;
 pub(crate) mod utf8;
 mod flags;
+mod oem437;
 mod western;
 pub mod valid;
 
@@ -29,6 +30,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
 use self::cp932::{Encoded, Invalid};
+pub(crate) use self::oem437::oem437_unit;
 pub(crate) use self::western::{western, western_fit, western_unit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;

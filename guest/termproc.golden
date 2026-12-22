@@ -1,0 +1,34 @@
+child.affinity=0x00000001 error=0x000004d2
+ mask=0x0000000f
+ system=0x0000000f
+child.confine=0x00000001 error=0x000004d2
+child.confined=0x00000001 error=0x000004d2
+ mask=0x00000003
+ system=0x0000000f
+child.confine.outside=0x00000000 error=0x00000057
+child.kept=0x00000001 error=0x000004d2
+ mask=0x00000003
+ system=0x0000000f
+child.thread=0x00000000 error=0x00000006
+child=0x00000001 error=0x000004d2
+child.wait=0x00000000 error=0x000004d2
+child.code=0x00000009
+child.thread.code=0x00000009
+child.detach=0x00000102
+child.again=0x00000000 error=0x00000005
+child.again.code=0x00000009
+child.ended.affinity=0x00000001 error=0x000004d2
+ mask=0x00000003
+ system=0x0000000f
+child.ended.confine=0x00000000 error=0x00000005
+child.ended.confine.outside=0x00000000 error=0x00000057
+child.ended.confine.zero=0x00000000 error=0x00000057
+child.ended.kept=0x00000001 error=0x000004d2
+ mask=0x00000003
+ system=0x0000000f
+self=0x00000005
+self.detach=0x00000102
+leave=0x00000006
+leave.detach=0x00000000
+right.query=0x00000000 error=0x00000005
+termproc: end

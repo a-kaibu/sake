@@ -1051,3 +1051,9 @@ module = "kernelbase"
 name = "UnregisterWait"
 contract = "completion が NULL の UnregisterWaitEx と同じ。"
 verified = ["pool.golden: wait.idle.unregister, wait.null, wait.held.unregister"]
+
+[[function]]
+module = "kernelbase"
+name = "DebugBreak"
+contract = "ブレークポイントの例外 (0x80000003、旗 0、引数 1 つの 0) を、関数の中の int3 の番地で起こす。ハンドラが Eip を int3 の次へ進めれば、呼び出し元へ戻る。最後のエラーは変えない。"
+verified = ["kernmisc.golden: debugger, break, break.flags, break.count, break.word, break.at"]

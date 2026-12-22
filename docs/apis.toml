@@ -16866,9 +16866,9 @@ verified = ["vectored.golden: order.trail, order.nonzero, twice.trail, answer.va
 [[api]]
 module = "kernel32"
 name = "AreFileApisANSI"
-contract = "TRUE (sake は SetFileApisToOEM を持たない)。最後のエラーは変えない。"
+contract = "ファイルの関数の A 版が受け取る名前を ANSI コードページで読むなら TRUE (始めの状態)、SetFileApisToOEM の後は FALSE。最後のエラーは変えない。"
 unsupported = []
-verified = ["sysmisc.golden: fileapis.ansi"]
+verified = ["sysmisc.golden: fileapis.ansi", "kernmisc.golden: ansi.first, ansi.oem, ansi.back", "oemnames.golden: twice"]
 
 [[api]]
 module = "kernel32"
@@ -17364,6 +17364,13 @@ verified = ["fls.golden: set.first, set.freed, set.outside, thread.cleanup, exit
 
 [[api]]
 module = "kernel32"
+name = "FlushConsoleInputBuffer"
+contract = "標準の入出力はホストの受け渡すパイプか NUL なので、どのハンドルもコンソールの画面と入力の入れ物でない。FALSE と ERROR_INVALID_HANDLE で、受け取り先に触れない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["conhandle.golden: FlushConsoleInputBuffer"]
+
+[[api]]
+module = "kernel32"
 name = "FlushFileBuffers"
 contract = "書けるファイルなら TRUE (書いた中身は WriteFile が終わる前に記憶域へ渡っている)、最後のエラーは変えない。パイプの書く端は中身が読まれるまで待ち、待つ間に読む端が閉じれば ERROR_BROKEN_PIPE、始めから無ければ TRUE。標準出力と標準エラーは TRUE、NUL は ERROR_INVALID_FUNCTION。書けないハンドルは ERROR_ACCESS_DENIED、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::SocketHandle"]
@@ -17375,6 +17382,13 @@ name = "FlushInstructionCache"
 contract = "どのプロセスのハンドル (NULL・でたらめな値・スレッドの擬似ハンドルも) と範囲 (割り当てていない番地・大きな長さも) でも TRUE。最後のエラーは変えない。翻訳した命令は書き込みの見張りが捨てる。"
 unsupported = []
 verified = ["flushic.golden: flush.self_null, flush.self_null_size, flush.self_code, flush.self_unmapped, flush.self_kernel, flush.self_huge, flush.null_handle, flush.bogus_handle, flush.thread_pseudo"]
+
+[[api]]
+module = "kernel32"
+name = "FlushViewOfFile"
+contract = "番地が写像の見え方かイメージの中で、番地からの長さ (0 も) がその確保の終わりを越えなければ TRUE で、最後のエラーは変えない。他 (スタック・ヒープ・VirtualAlloc の領域・空き・NULL・越える長さ) は FALSE と ERROR_INVALID_ADDRESS。見え方への書き込みは初めからファイルの中身なので、書き出すものは残っていない。"
+unsupported = []
+verified = ["flushview.golden: (全ての行)", "kernmisc.golden: flush.all, flush.part, flush.over, flush.read, flush.stack, flush.null, flush.last, flush.past, flush.wrap, flush.image, flush.image.over, flush.private, flush.private.reserved, flush.private.last, flush.free, flush.kernel, flush.unmapped"]
 
 [[api]]
 module = "kernel32"
@@ -17474,16 +17488,30 @@ verified = ["wideenv.golden: computer.full, computer.length, computer.counts, co
 [[api]]
 module = "kernel32"
 name = "GetConsoleCP"
-contract = "コンソールのサブシステムのプログラムは、コンソールの入力のコードページ (地域の設定の OEM コードページ)。最後のエラーは変えない。GUI のプログラムはコンソールが無いので 0 と ERROR_INVALID_HANDLE。"
+contract = "コンソールのサブシステムのプログラムは、コンソールの入力のコードページ (始めは地域の設定の OEM コードページで、SetConsoleCP で変わる)。最後のエラーは変えない。GUI のプログラムはコンソールが無いので 0 と ERROR_INVALID_HANDLE。"
 unsupported = []
-verified = ["concode.golden: in.same_as_oem", "nocon.golden: in"]
+verified = ["concode.golden: in.same_as_oem", "nocon.golden: in", "conpages.golden: (全ての行)", "conshare.golden: (全ての行)"]
+
+[[api]]
+module = "kernel32"
+name = "GetConsoleMode"
+contract = "標準の入出力はホストの受け渡すパイプか NUL なので、どのハンドルもコンソールの画面と入力の入れ物でない。FALSE と ERROR_INVALID_HANDLE で、受け取り先に触れない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["conhandle.golden: GetConsoleMode"]
 
 [[api]]
 module = "kernel32"
 name = "GetConsoleOutputCP"
-contract = "コンソールのサブシステムのプログラムは、コンソールの出力のコードページ (地域の設定の OEM コードページ)。最後のエラーは変えない。GUI のプログラムはコンソールが無いので 0 と ERROR_INVALID_HANDLE。"
+contract = "コンソールのサブシステムのプログラムは、コンソールの出力のコードページ (始めは地域の設定の OEM コードページで、SetConsoleOutputCP で変わる)。最後のエラーは変えない。GUI のプログラムはコンソールが無いので 0 と ERROR_INVALID_HANDLE。"
 unsupported = []
-verified = ["concode.golden: out.same_as_oem", "nocon.golden: out"]
+verified = ["concode.golden: out.same_as_oem", "nocon.golden: out", "conpages.golden: (全ての行)", "conshare.golden: (全ての行)"]
+
+[[api]]
+module = "kernel32"
+name = "GetConsoleScreenBufferInfo"
+contract = "標準の入出力はホストの受け渡すパイプか NUL なので、どのハンドルもコンソールの画面と入力の入れ物でない。FALSE と ERROR_INVALID_HANDLE で、受け取り先に触れない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["conhandle.golden: GetConsoleScreenBufferInfo"]
 
 [[api]]
 module = "kernel32"
@@ -17772,6 +17800,13 @@ verified = ["nativeinfo.golden: native.error, native.architecture, native.reserv
 
 [[api]]
 module = "kernel32"
+name = "GetNumberOfConsoleInputEvents"
+contract = "標準の入出力はホストの受け渡すパイプか NUL なので、どのハンドルもコンソールの画面と入力の入れ物でない。FALSE と ERROR_INVALID_HANDLE で、受け取り先に触れない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["conhandle.golden: GetNumberOfConsoleInputEvents"]
+
+[[api]]
+module = "kernel32"
 name = "GetOEMCP"
 contract = "実行の設定の地域の OEM コードページ (932 なら 932、1252 なら 437)。最後のエラーは変えない。"
 unsupported = []
@@ -17886,9 +17921,9 @@ verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc
 [[api]]
 module = "kernel32"
 name = "GetProcessAffinityMask"
-contract = "現在のプロセスの疑似ハンドルか、PROCESS_QUERY_INFORMATION で開いた自分のプロセスのハンドルなら、プロセスとシステムのマスク (ともに 0xF、4 つの CPU) を書いて TRUE で、最後のエラーを変えない。スレッドの疑似ハンドル・閉じたハンドル・無いハンドルは FALSE と ERROR_INVALID_HANDLE で、出力先を書かない。"
+contract = "現在のプロセスの疑似ハンドルか、PROCESS_QUERY_INFORMATION で開いた自分のプロセスか、子のプロセス (終わったものも) のハンドルなら、プロセスのマスク (始めは 0xF、SetProcessAffinityMask で変わる) とシステムのマスク (0xF、4 つの CPU) を書いて TRUE で、最後のエラーを変えない。スレッドの疑似ハンドル・閉じたハンドル・無いハンドルは FALSE と ERROR_INVALID_HANDLE で、出力先を書かない。"
 unsupported = ["Kernel32Case::WithoutQueryInformation", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::UnwritableOut"]
-verified = ["affinity.golden: ask.opened, ask.pseudo, ask.thread, ask.invalid, ask.closed"]
+verified = ["affinity.golden: ask.opened, ask.pseudo, ask.thread, ask.invalid, ask.closed", "kernmisc.golden: affinity.now, affinity.six.now, affinity.six.system, affinity.kept", "termproc.golden: child.affinity, child.confined, child.kept, child.ended.affinity, child.ended.kept"]
 
 [[api]]
 module = "kernel32"
@@ -18267,6 +18302,13 @@ name = "HeapSize"
 contract = "ブロックに最後に頼まれた大きさを返す (8 バイトに揃えた内部の容量ではない)。"
 unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags", "Kernel32Case::NotThisHeapBlock"]
 verified = ["heap.golden: regrow.shrunk.size, regrow.size, regrow.far.size, wander.mismatch", "heapcreate.golden: alloc.size, grow.size"]
+
+[[api]]
+module = "kernel32"
+name = "HeapValidate"
+contract = "ブロックが NULL ならヒープの全体、他はそのブロックを調べる。NULL とヒープの使っているブロックの先頭は TRUE、ブロックの途中・他のヒープのブロック・解放したブロックは FALSE。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags"]
+verified = ["kernmisc.golden: heap.whole, heap.block, heap.serialize, heap.inside, heap.other, heap.freed, heap.process"]
 
 [[api]]
 module = "kernel32"
@@ -18729,6 +18771,20 @@ verified = ["seh.golden: raise.returned, raise:, raise.many:, raise.null:, neste
 
 [[api]]
 module = "kernel32"
+name = "ReadConsoleA"
+contract = "標準の入出力はホストの受け渡すパイプか NUL なので、どのハンドルもコンソールの入力でない。FALSE で、パイプの端・NUL・標準出力と標準エラーは ERROR_INVALID_FUNCTION、ファイルは ERROR_INVALID_PARAMETER、他は ERROR_INVALID_HANDLE。読む数が 0 でも、読んだ数の受け取り先が NULL でも同じで、受け取り先に触れない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["conhandle.golden: ReadConsoleA"]
+
+[[api]]
+module = "kernel32"
+name = "ReadConsoleW"
+contract = "標準の入出力はホストの受け渡すパイプか NUL なので、どのハンドルもコンソールの入力でない。FALSE で、パイプの端・NUL・標準出力と標準エラーは ERROR_INVALID_FUNCTION、ファイルは ERROR_INVALID_PARAMETER、他は ERROR_INVALID_HANDLE。読む数が 0 でも、読んだ数の受け取り先が NULL でも同じで、受け取り先に触れない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["conhandle.golden: ReadConsoleW, ReadConsoleW.none, ReadConsoleW.uncounted"]
+
+[[api]]
+module = "kernel32"
 name = "ReadFile"
 contract = "*read を (NULL でなければ) 先に 0 にする。無効なハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS、同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない。バッファを先に確かめる)。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。パイプの読む端は中身があるだけ読み、空なら待つ (書く端が閉じていれば ERROR_BROKEN_PIPE)。NUL は 0 バイト (OVERLAPPED を渡せば ERROR_HANDLE_EOF)。OVERLAPPED を渡せば *count を 0、Internal を STATUS_PENDING にしてから、ハンドル・向き・受け取り先 (ERROR_NOACCESS)・hEvent (イベントでなければ ERROR_INVALID_HANDLE) の順に確かめ、イベントを下ろし、位置を確かめる (負なら ERROR_INVALID_PARAMETER。FILE_FLAG_OVERLAPPED でないファイルの -2 は今の位置。終わりが符号つきの 64 ビットに収まらない範囲は、Internal を STATUS_INVALID_PARAMETER にしてイベントを立ててから ERROR_INVALID_PARAMETER)。済めば Internal と InternalHigh を書いてイベント (無ければファイルの合図) を立て、結んだ完了ポートに知らせる (hEvent の最下位のビットが立てば知らせない)。FILE_FLAG_OVERLAPPED のファイルでは、中身が記憶にあっても、結果がファイルの終わり (ERROR_HANDLE_EOF) や錠でも FALSE と ERROR_IO_PENDING で、位置は動かない。他のファイルでは結果で答え、終わりからの読み込みは FALSE と ERROR_HANDLE_EOF、位置は読んだ範囲の終わりになる。FILE_FLAG_OVERLAPPED のファイルに OVERLAPPED を渡さなければ ERROR_INVALID_PARAMETER。"
 unsupported = ["Kernel32Case::AsyncRangeOverflow", "Kernel32Case::OverlappedConsole", "Kernel32Case::OverlappedLost", "Kernel32Case::ReadConsoleOutput", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::SocketHandle"]
@@ -18814,10 +18870,45 @@ verified = ["seh.golden: unwind.value, unwind.calls, unwind.code0, unwind.flags0
 
 [[api]]
 module = "kernel32"
+name = "SetConsoleCP"
+contract = "コンソールの入力のコードページだけを変えて TRUE で、最後のエラーは変えない。使えない番号は FALSE と ERROR_INVALID_PARAMETER で変えない。コンソールの無いプロセスは番号に依らず FALSE と ERROR_INVALID_HANDLE。コンソールは親と子のプロセスで一つなので、変えた番号は互いに見える。"
+unsupported = ["Kernel32Case::UnmeasuredCodePage"]
+verified = ["conpages.golden: (全ての行)", "conshare.golden: (全ての行)", "noconset.golden: input.oem, input.zero, input.utf16"]
+
+[[api]]
+module = "kernel32"
 name = "SetConsoleCtrlHandler"
 contract = "関数を TRUE で登録し (重ねてよい)、FALSE で後から登録したものを一つ外す。登録していない関数を外せば FALSE と ERROR_INVALID_PARAMETER。NULL は Ctrl+C を無視する印を立てるか下ろして TRUE。成功は最後のエラーを変えない。sake はコンソールの出来事を起こさないので、登録した関数は呼ばれない。"
 unsupported = []
 verified = ["signal.golden: ctrl.add, ctrl.add_again, ctrl.add_b, ctrl.remove, ctrl.remove_again, ctrl.remove_missing, ctrl.remove_b, ctrl.ignore, ctrl.unignore"]
+
+[[api]]
+module = "kernel32"
+name = "SetConsoleCursorPosition"
+contract = "標準の入出力はホストの受け渡すパイプか NUL なので、どのハンドルもコンソールの画面と入力の入れ物でない。FALSE と ERROR_INVALID_HANDLE で、受け取り先に触れない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["conhandle.golden: SetConsoleCursorPosition"]
+
+[[api]]
+module = "kernel32"
+name = "SetConsoleMode"
+contract = "標準の入出力はホストの受け渡すパイプか NUL なので、どのハンドルもコンソールの画面と入力の入れ物でない。FALSE と ERROR_INVALID_HANDLE で、受け取り先に触れない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["conhandle.golden: SetConsoleMode, SetConsoleMode.all"]
+
+[[api]]
+module = "kernel32"
+name = "SetConsoleOutputCP"
+contract = "コンソールの出力のコードページだけを変えて TRUE で、最後のエラーは ERROR_SEM_NOT_FOUND になる。使えない番号は FALSE と ERROR_INVALID_PARAMETER で変えない。コンソールの無いプロセスは番号に依らず FALSE と ERROR_INVALID_HANDLE。コンソールは親と子のプロセスで一つなので、変えた番号は互いに見える。"
+unsupported = ["Kernel32Case::UnmeasuredCodePage"]
+verified = ["conpages.golden: (全ての行)", "conshare.golden: (全ての行)", "noconset.golden: output.oem, output.zero, output.utf16"]
+
+[[api]]
+module = "kernel32"
+name = "SetConsoleTextAttribute"
+contract = "標準の入出力はホストの受け渡すパイプか NUL なので、どのハンドルもコンソールの画面と入力の入れ物でない。FALSE と ERROR_INVALID_HANDLE で、受け取り先に触れない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["conhandle.golden: SetConsoleTextAttribute, SetConsoleTextAttribute.all"]
 
 [[api]]
 module = "kernel32"
@@ -18882,6 +18973,20 @@ verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex", "res
 
 [[api]]
 module = "kernel32"
+name = "SetFileApisToANSI"
+contract = "これからファイルの関数の A 版が受け取る名前を、既定の ANSI コードページで読む (始めの状態)。最後のエラーは変えない。"
+unsupported = []
+verified = ["oemnames.golden: ansi ansi, ansi", "oemmore.golden: made.erase", "kernmisc.golden: ansi.back"]
+
+[[api]]
+module = "kernel32"
+name = "SetFileApisToOEM"
+contract = "これからファイルの関数の A 版が受け取る名前を、既定の OEM コードページ (932 の地域は 932、1252 の地域は 437) で読む。返す名前・環境変数・コマンド行は ANSI のまま。プロセスごと。最後のエラーは変えない。"
+unsupported = []
+verified = ["oemnames.golden: (全ての行)", "oemmore.golden: (全ての行)", "kernmisc.golden: ansi.oem, oem.create, oem.wide, oem.ansi"]
+
+[[api]]
+module = "kernel32"
 name = "SetFileAttributesA"
 contract = "名前の属性を変えて TRUE (最後のエラーは変えない)。READONLY・HIDDEN・SYSTEM・ARCHIVE・TEMPORARY・OFFLINE・NOT_CONTENT_INDEXED・NO_SCRUB_DATA・PINNED・UNPINNED を残し、他 (NORMAL・DIRECTORY・COMPRESSED・知らない立つ所) は捨てる (残るものが無いファイルは NORMAL)。ディレクトリへ TEMPORARY を渡せば ERROR_INVALID_PARAMETER、区切りで終わるファイルの名前は ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND で FALSE。開いているファイルにも変える (開いたハンドルはそのまま書ける)。sake の記憶域は属性を持たないので実行の間だけ覚える。"
 unsupported = [
@@ -18942,6 +19047,13 @@ verified = ["process.golden: handles.0, handles.1, handles.20, handles.255, hand
 
 [[api]]
 module = "kernel32"
+name = "SetProcessAffinityMask"
+contract = "システムの CPU (0xF) の中の 0 でないマスクなら、プロセスと、その今のスレッドとこれから作るスレッドのマスクにして TRUE で、最後のエラーは変えない。FALSE で何も変えないのは、調べる順に、0 のマスク (ERROR_INVALID_PARAMETER)、プロセスでないハンドル (ERROR_INVALID_HANDLE)、PROCESS_SET_INFORMATION の無いハンドル (ERROR_ACCESS_DENIED)、システムの外の CPU (ERROR_INVALID_PARAMETER)、終わった子 (ERROR_ACCESS_DENIED)。sake のスレッドの進め方はマスクで変わらない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle"]
+verified = ["kernmisc.golden: affinity.one, affinity.now, affinity.thread, affinity.six, affinity.six.now, affinity.six.system, affinity.wide, affinity.wide.thread, affinity.narrow, affinity.narrow.thread, affinity.new.thread, affinity.query, affinity.set, affinity.set.zero, affinity.null.zero, affinity.zero, affinity.outside, affinity.more, affinity.null, affinity.kept, affinity.back", "termproc.golden: child.confine, child.confine.outside, child.ended.confine, child.ended.confine.outside, child.ended.confine.zero"]
+
+[[api]]
+module = "kernel32"
 name = "SetStdHandle"
 contract = "標準の入力・出力・エラーのハンドルを、確かめずに渡された値に替えて TRUE (最後のエラーは変えない)。他の番号は ERROR_INVALID_HANDLE で FALSE。"
 unsupported = []
@@ -18950,9 +19062,9 @@ verified = ["pipe.golden: std.set, std.garbage, std.null, std.unknown, std.unkno
 [[api]]
 module = "kernel32"
 name = "SetThreadAffinityMask"
-contract = "動いているスレッド (止めて作ったもの・自分の疑似ハンドルを含む) に、プロセスのマスク 0xF の中の 0 でないマスクを与えると、前のマスク (始めは 0xF) を返して覚え、最後のエラーを変えない。0 か外のビットを含むマスクは 0 と ERROR_INVALID_PARAMETER で、マスクを変えない。無いハンドルは 0 と ERROR_INVALID_HANDLE。望みの CPU がマスクから外れれば、測った順でマスクの中の CPU へ移す。sake のスレッドの進め方はマスクで変わらない。"
+contract = "動いているスレッド (止めて作ったもの・自分の疑似ハンドルを含む) に、システムの CPU (0xF) の中でプロセスのマスクと重なるマスクを与えると、前のマスク (始めはプロセスのマスク) を返して重なる部分を覚え、最後のエラーを変えない。0・外のビットを含むマスク・プロセスのマスクと重ならないマスクは 0 と ERROR_INVALID_PARAMETER で、マスクを変えない。無いハンドルは 0 と ERROR_INVALID_HANDLE。望みの CPU がマスクから外れれば、測った順でマスクの中の CPU へ移す。sake のスレッドの進め方はマスクで変わらない。"
 unsupported = ["Kernel32Case::EndedThread", "Kernel32Case::MaskForNonThread", "Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryKeyHandle"]
-verified = ["affinity.golden: pin.first, pin.again, pin.zero, pin.outside, pin.after_refused, pin.pseudo, pin.pseudo.again, pin.invalid, worker.wait", "idealproc.golden: affinity.0, affinity.8, affinity.6", "idealmove.golden: (全ての行)"]
+verified = ["affinity.golden: pin.first, pin.again, pin.zero, pin.outside, pin.after_refused, pin.pseudo, pin.pseudo.again, pin.invalid, worker.wait", "kernmisc.golden: affinity.thread, affinity.thread.outside, affinity.thread.more, affinity.six.thread, affinity.wide.thread, affinity.narrow.thread, affinity.new.thread, affinity.new.outside", "idealproc.golden: affinity.0, affinity.8, affinity.6", "idealmove.golden: (全ての行)"]
 
 [[api]]
 module = "kernel32"
@@ -19023,6 +19135,13 @@ name = "SystemTimeToFileTime"
 contract = "SYSTEMTIME (1601 から 30827 年、月 1-12、その月の日、時 0-23、分 0-59、秒 0-59、ミリ秒 0-999、曜日は見ない) を 1601 年からの 100ns の数にして書く。範囲の外は FALSE と ERROR_INVALID_PARAMETER で何も書かない。"
 unsupported = []
 verified = ["trialmisc.golden: time.plain, time.plain.high, time.full, time.full.high, time.epoch, time.epoch.high, time.leap, time.leap.high, time.not_leap, time.not_leap.high, time.month_zero, time.month_zero.high, time.month_13, time.month_13.high, time.day_zero, time.day_zero.high, time.day_32, time.day_32.high, time.hour_24, time.hour_24.high, time.minute_60, time.minute_60.high, time.second_60, time.second_60.high, time.ms_1000, time.ms_1000.high, time.year_1600, time.year_1600.high, time.year_30827, time.year_30827.high, time.year_30828, time.year_30828.high"]
+
+[[api]]
+module = "kernel32"
+name = "TerminateProcess"
+contract = "プロセスを終了コードで終わらせ、DLL の初期化の関数にも TLS の関数にも知らせない。自分なら戻らない。動いている子なら TRUE で、最後のエラーは変えない。終わった子と、PROCESS_TERMINATE の無いハンドルは FALSE と ERROR_ACCESS_DENIED (終了コードは変わらない)。プロセスでないハンドルと無いハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::RegistryKeyHandle"]
+verified = ["termproc.golden: child, child.wait, child.code, child.thread.code, child.detach, child.again, child.again.code, child.thread, self, self.detach, leave.detach, right.query", "kernmisc.golden: terminate.null, terminate.event, terminate.closed"]
 
 [[api]]
 module = "kernel32"
@@ -19150,6 +19269,20 @@ unsupported = [
     "Kernel32Case::CompositeCheckCombining",
 ]
 verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc.short, api.wc.odd, api.wc.odd_default, api.wc.odd_no_best_fit, api.wc.surrogate_pair, api.wc.zero_length, api.wc.null_wide, api.wc.bad_flags, api.wc.bad_code_page, api.wc.null_out, api.wc.flags_and_page, api.wc.flags_and_zero, api.wc.size_used, api.wc.short_used, api.wc.short_before_default, api.wc.short_at_default, api.wc.default_long, api.wc.surrogate_size, api.wc.flags.00000200, api.wc.flags.00000400", "compcheck.golden: flags.200, flags.220, flags.2a0, nonspacing.0300", "utf8conv.golden: w.kana.out, w.pair.out, w.high.out, w.high.strict, w.swapped.out, w.pair_half.out, wflag.0x00000001, wflag.0x00000400, wflag2.0x00000040, wflag2.0x00000480, wdef.high, wdef.high_strict, wdef.used, wshort.4, wshort.8"]
+
+[[api]]
+module = "kernel32"
+name = "WriteConsoleA"
+contract = "標準の入出力はホストの受け渡すパイプか NUL なので、どのハンドルもコンソールの画面でない。FALSE で、パイプの端・NUL・標準出力と標準エラーは ERROR_INVALID_FUNCTION、他は ERROR_INVALID_HANDLE。書く数が 0 でも、書いた数の受け取り先が NULL でも同じで、受け取り先に触れない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["conhandle.golden: WriteConsoleA"]
+
+[[api]]
+module = "kernel32"
+name = "WriteConsoleW"
+contract = "標準の入出力はホストの受け渡すパイプか NUL なので、どのハンドルもコンソールの画面でない。FALSE で、パイプの端・NUL・標準出力と標準エラーは ERROR_INVALID_FUNCTION、他は ERROR_INVALID_HANDLE。書く数が 0 でも、書いた数の受け取り先が NULL でも同じで、受け取り先に触れない。"
+unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["conhandle.golden: WriteConsoleW, WriteConsoleW.none, WriteConsoleW.uncounted"]
 
 [[api]]
 module = "kernel32"

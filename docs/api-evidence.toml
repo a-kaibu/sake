@@ -3843,14 +3843,15 @@ kani = "only_minus_one_continues"
 domain = "任意の 32 ビットの答え"
 
 [[check]]
+apis = ["kernel32!AreFileApisANSI", "kernel32!SetFileApisToANSI", "kernel32!SetFileApisToOEM"]
+clauses = []
+kani = "file_names_stay_ansi"
+domain = "二つの地域の設定と、ANSI と OEM の全ての組"
+
+[[check]]
 apis = ["kernel32!AreFileApisANSI", "kernelbase!InitializeConditionVariable", "kernelbase!InitializeSRWLock", "kernelbase!InitOnceInitialize"]
 clauses = []
 kani = "condition_variable_init"
-
-[[check]]
-apis = ["kernel32!AreFileApisANSI"]
-clauses = []
-kani = "file_names_stay_ansi"
 
 [[check]]
 apis = ["kernel32!CancelIo", "kernel32!CancelIoEx"]
@@ -4191,6 +4192,12 @@ kani = "flush_instruction_cache_true"
 domain = "FlushInstructionCache の答え (どの引数でも TRUE)"
 
 [[check]]
+apis = ["kernel32!FlushViewOfFile"]
+clauses = []
+kani = "flushed_ranges"
+domain = "確保の全ての種類と、任意の長さ・位置・大きさ"
+
+[[check]]
 apis = ["kernel32!FormatMessageA", "kernel32!FormatMessageW"]
 clauses = []
 kani = "message_language_rules"
@@ -4241,10 +4248,16 @@ kani = "computer_name_answer"
 domain = "入れ物の大きさの答え。書き込みは guest/wideenv.c の縦断試験"
 
 [[check]]
-apis = ["kernel32!GetConsoleCP", "kernel32!GetConsoleOutputCP", "kernel32!GetOEMCP"]
+apis = ["kernel32!GetConsoleCP", "kernel32!GetConsoleOutputCP", "kernel32!GetOEMCP", "kernel32!SetConsoleCP", "kernel32!SetConsoleOutputCP"]
 clauses = []
 kani = "console_pages"
-domain = "任意の 16 ビットのサブシステムと地域の設定のすべて"
+domain = "地域の設定のすべてと、任意の二つの番号"
+
+[[check]]
+apis = ["kernel32!GetConsoleMode", "kernel32!SetConsoleMode", "kernel32!GetConsoleScreenBufferInfo", "kernel32!SetConsoleTextAttribute", "kernel32!SetConsoleCursorPosition", "kernel32!GetNumberOfConsoleInputEvents", "kernel32!FlushConsoleInputBuffer", "kernel32!WriteConsoleA", "kernel32!WriteConsoleW", "kernel32!ReadConsoleA", "kernel32!ReadConsoleW"]
+clauses = []
+kani = "console_refusals"
+domain = "全ての求め方と、番号が任意のスレッド・プロセスと、NUL・コンソール・デスクトップ・ウィンドウステーション・無いハンドル"
 
 [[check]]
 apis = ["kernel32!GetCurrentDirectoryW", "kernel32!GetSystemDirectoryA", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetTempPathA"]
@@ -4473,10 +4486,10 @@ kani = "proc_lookup_decision"
 domain = "GetProcAddress の表の DLL の結果の決め方 (export の 3 通り × 関数の有無)。export の表そのものと序数、入口の番地は guest/exports.c・guest/dynamic.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!GetProcessAffinityMask"]
+apis = ["kernel32!GetProcessAffinityMask", "kernel32!SetProcessAffinityMask"]
 clauses = []
 kani = "queried_processes"
-domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。"
+domain = "任意の番号のスレッド・プロセスと、NUL・コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。"
 
 [[check]]
 apis = ["kernel32!GetStartupInfoW"]
@@ -4613,7 +4626,7 @@ kani = "memory_status_clamps"
 domain = "量の切り詰めと量の関係。書き込みは guest/machinfo.c・guest/krkrboot.c の縦断試験"
 
 [[check]]
-apis = ["kernel32!HeapAlloc", "kernel32!HeapReAlloc", "ole32!CoTaskMemAlloc"]
+apis = ["kernel32!HeapAlloc", "kernel32!HeapReAlloc", "kernel32!HeapValidate", "ole32!CoTaskMemAlloc"]
 clauses = []
 kani = "heap_block_rules"
 domain = "HeapAlloc・HeapReAlloc の容量の決め方 (全 u32) と受け付ける旗 (全 u32)。ブロックの置き場所、伸縮、写し、0 埋め、HEAP_GENERATE_EXCEPTIONS のヒープの失敗の扱いは heapcreate・heap の縦断試験。"
@@ -4892,6 +4905,12 @@ kani = "event_mark_counts"
 domain = "SetEvent と ResetEvent の置く数 (2 つの変え方)。ハンドルの見分けと待ちは guest/resetevent.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!SetConsoleCP", "kernel32!SetConsoleOutputCP"]
+clauses = []
+kani = "console_page_validity"
+domain = "全ての u32 の番号"
+
+[[check]]
 apis = ["kernel32!SetCurrentDirectoryW", "kernel32!RemoveDirectoryW"]
 clauses = []
 kani = "folders_wide_errors"
@@ -4908,6 +4927,12 @@ apis = ["kernel32!SetEndOfFile"]
 clauses = []
 kani = "mapped_files_are_not_cut"
 domain = "任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ"
+
+[[check]]
+apis = ["kernel32!SetFileApisToOEM"]
+clauses = []
+kani = "oem437_letters"
+domain = "任意の二つのバイト"
 
 [[check]]
 apis = ["kernel32!SetFileAttributesA", "kernel32!SetFileAttributesW", "kernel32!GetFileAttributesA"]
@@ -4933,7 +4958,7 @@ kani = "seek_moves_within_signed_positions"
 domain = "動かした後の位置"
 
 [[check]]
-apis = ["kernel32!SetThreadIdealProcessor", "kernel32!SetThreadAffinityMask"]
+apis = ["kernel32!SetThreadIdealProcessor", "kernel32!SetThreadAffinityMask", "kernel32!SetProcessAffinityMask"]
 clauses = []
 kani = "affinity_placement"
 
@@ -4990,6 +5015,12 @@ apis = ["kernel32!SystemTimeToFileTime"]
 clauses = []
 kani = "system_time_fields"
 domain = "SystemTimeToFileTime の欄の確かめ方 (全 u64 の欄) と決まった日時の値。全ての日付の日の数と書き込みは guest/trialmisc.c・guest/dostime.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!TerminateProcess"]
+clauses = []
+kani = "terminated_processes"
+domain = "全ての u32 の権利のプロセスと、任意の番号のスレッド・NUL・コンソール・デスクトップ・ウィンドウステーション・無いハンドル"
 
 [[check]]
 apis = ["kernel32!UnhandledExceptionFilter"]
@@ -5143,6 +5174,11 @@ kani = "pool_queue_delete"
 apis = ["kernelbase!CreateTimerQueueTimer", "kernelbase!ChangeTimerQueueTimer", "kernelbase!DeleteTimerQueueTimer"]
 clauses = []
 kani = "pool_timer_life"
+
+[[check]]
+apis = ["kernelbase!DebugBreak"]
+clauses = []
+kani = "kernelbase_debug_break"
 
 [[check]]
 apis = ["kernelbase!EnterCriticalSection"]

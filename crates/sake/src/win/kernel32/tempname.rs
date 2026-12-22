@@ -15,12 +15,13 @@ use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::folders::read_name;
-use crate::win::kernel32::path::{PathError, resolve};
+use crate::win::kernel32::fullpath::name_error;
+use crate::win::kernel32::names::{NamePage, name_page};
+use crate::win::kernel32::path::{PathError, answer_units, decode, resolve};
 use crate::win::winmm::timer::tick_count_millis;
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
-use crate::run::CodePage;
 use crate::host::{Create, OpenHow, StorageError};
 use crate::svc::stamps::Entry;
 use crate::win::ctx::Ctx;
@@ -100,10 +101,10 @@ const fn usable_number(number: u16) -> u16 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 名前はどのバイト列でも (道にするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage, &crate::host::HostPath) -> Result<crate::host::HostPath, End>)]
-fn temp_path(name: &[u8], code_page: CodePage, current: &crate::host::HostPath) -> Result<crate::host::HostPath, End> {
+#[flux_rs::spec(fn(&[u8], NamePage, &crate::host::HostPath) -> Result<crate::host::HostPath, End>)]
+fn temp_path(name: &[u8], page: NamePage, current: &crate::host::HostPath) -> Result<crate::host::HostPath, End> {
     const API: &str = "GetTempFileNameA";
-    match resolve(name, code_page, current) {
+    match resolve(name, page, current) {
         Ok(path) => Ok(path),
         Err(PathError::Guest(_)) => Err(unsupported(API, Kernel32Case::UnmeasuredTempDirectoryName)),
         Err(PathError::Unsupported(case)) => Err(unsupported(API, case)),
@@ -134,8 +135,8 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (dir, prefix, unique, b
     if !prefix.is_ascii() {
         return Err(unsupported(API, Kernel32Case::NonAsciiTempPrefix));
     }
-    let code_page = ctx.core().code_page;
-    let path = temp_path(&dir, code_page, &ctx.dll().current_dir)?;
+    let page = name_page(ctx);
+    let path = temp_path(&dir, page, &ctx.dll().current_dir)?;
     match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Err(StorageError::IsDirectory) => {}
         Err(StorageError::NotFound | StorageError::PathNotFound) => return ctx.fail(WinError::DIRECTORY, 0),
@@ -145,13 +146,12 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (dir, prefix, unique, b
         }
         Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
     }
-    let (number, name) = if unique == 0 {
+    let number = if unique == 0 {
         let mut number = first_number(tick_count_millis(ctx.now()));
         let mut found = None;
         for _ in 0..u16::MAX {
             number = usable_number(number);
-            let name = temp_name(&dir, &prefix, number);
-            let file = temp_path(&name, code_page, &ctx.dll().current_dir)?;
+            let file = temp_path(&temp_name(&dir, &prefix, number), page, &ctx.dll().current_dir)?;
             match ctx.env().host.open(&file, OpenHow { read: false, write: true, create: Create::New, truncate: false }) {
                 Ok(opened) => {
                     ctx.env().host.close(opened.file);
@@ -159,7 +159,7 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (dir, prefix, unique, b
                     let (_, core, env) = ctx.parts();
                     core.files.stamps().born(file.folded(), Entry::File, now);
                     notify::created(core, env, &file.folded(), Kinds::FILE_NAME, Kinds::NONE)?;
-                    found = Some((number, name));
+                    found = Some(number);
                     break;
                 }
                 Err(StorageError::AlreadyExists) => number = number.wrapping_add(1),
@@ -174,9 +174,11 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (dir, prefix, unique, b
         if number == 0 {
             return Err(unsupported(API, Kernel32Case::TempNumberLowZero));
         }
-        (number, temp_name(&dir, &prefix, number))
+        number
     };
-    let mut bytes = name;
+    // 受け取った名前を OEM で読んでも、返す名前は ANSI。
+    let shown = decode(&dir, page).and_then(|units| answer_units(&units, page.answers())).map_err(|error| name_error(API, error))?;
+    let mut bytes = temp_name(&shown, &prefix, number);
     bytes.push(0);
     if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)? {
         return Ok(reply);
