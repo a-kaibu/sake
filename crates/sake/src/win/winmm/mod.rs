@@ -10,6 +10,7 @@ pub mod cases;
 pub mod api;
 pub mod device;
 pub mod errortext;
+mod mcitext;
 pub mod joystick;
 pub mod mci;
 pub mod mixer;

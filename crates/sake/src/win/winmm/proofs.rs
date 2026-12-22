@@ -12,6 +12,7 @@
 
 use kome::Instant;
 
+use super::errortext::mci_code;
 use super::timer::{EIGHT_TICKS_MILLIS, TICK_NANOS, TICK_PHASE_NANOS, tick_count_millis};
 use crate::win::calls::return_words_64;
 
@@ -93,4 +94,14 @@ fn tick_clock_grid_boundaries() {
     assert_eq!(tick_count_millis(Instant::from_nanos(30_250_000)), 31);
     assert_eq!(tick_count_millis(Instant::from_nanos(u64::MAX - NANOS_PER_MILLI)), 18_446_744_073_703);
     assert_eq!(tick_count_millis(Instant::from_nanos(u64::MAX)), 18_446_744_073_703);
+}
+
+/// 文を引く番号はいつも 16 ビットに収まる。装置の番号の付いた番号は、下の 16 ビットに依らず同じ駆動の誤りになる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn mci_error_codes_stay_in_the_table() {
+    let error: u32 = kani::any();
+    let code = mci_code(error);
+    assert!(code <= 0xFFFF);
+    assert_eq!(code, if error <= 0xFFFF { error } else { 0x116 });
 }

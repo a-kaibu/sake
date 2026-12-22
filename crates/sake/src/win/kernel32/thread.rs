@@ -33,9 +33,7 @@ fn create_thread(
     [security, stack, start, parameter, flags, id_out]: [u32; 6],
 ) -> Result<Reply, End> {
     const API: &str = "CreateThread";
-    if security != 0 {
-        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
-    }
+    super::folders::plain_security(ctx, API, security)?;
     let begin = match flags {
         0 => kome::Start::Ready,
         CREATE_SUSPENDED => kome::Start::Suspended,

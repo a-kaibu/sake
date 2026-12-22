@@ -43,7 +43,7 @@ verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 
 [[unlifted]]
 kind = "PushPopFlags"
-ops = "PUSHFD・POPFD"
+ops = "PUSHFD・POPFD (16 ビットの PUSHFW・POPFW も)"
 why = "POPFD は TF・DF・IF などフラグの全体を変え、TF が立つと次の命令の後で単一ステップの例外になる。ブロックの実行は TF が立っていると断る (Refused::SingleStep) ので、TF を変えうる命令をブロックの途中に置かない"
 lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]

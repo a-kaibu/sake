@@ -1,19 +1,21 @@
-//! waveOut のエラーの文: waveOutGetErrorTextA。
+//! waveOut と MCI のエラーの文: waveOutGetErrorTextA・mciGetErrorStringA。
 //!
 //! 文は Windows 実機 (英語の版) の winmm が返すもの (guest/wavetext.golden)。SDL 1.2 は waveOutOpen などが
 //! 失敗すると、この文を SDL_SetError に渡す。
 
-use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, api};
+use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::ctx::Ctx;
-use crate::win::{Reply, access_violation};
+use crate::win::Reply;
+use crate::win::error::WinError;
 
 use super::Winmm;
+use super::mcitext::MCI_TEXTS;
 
 /// エラーの文の関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
+    api!(Winmm, "mciGetErrorStringA", mci_get_error_string_a),
     api!(Winmm, "waveOutGetErrorTextA", wave_out_get_error_text_a),
 ];
 
@@ -63,6 +65,20 @@ fn text_of(error: u32) -> Option<&'static str> {
     TEXTS.iter().find(|(code, _)| *code == error).map(|(_, text)| *text)
 }
 
+/// 文 `message` の `room` バイトまでと終わりの 0。
+///
+/// # 契約
+/// - 後: 文の先頭の `room` バイトまでと 0 @test(sake::guests wavetext::the_default_host_matches_windows) @test(sake::guests mcierror::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (短い方を取るだけ)
+#[flux_rs::spec(fn(&str, u32) -> Vec<u8>)]
+fn clipped(message: &str, room: u32) -> Vec<u8> {
+    let keep = usize::try_from(room).unwrap_or(usize::MAX).min(message.len());
+    let mut bytes = message.as_bytes().get(..keep).unwrap_or_default().to_vec();
+    bytes.push(0);
+    bytes
+}
+
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号は空の文 (0 だけ) を書いて MMSYSERR_BADERRNUM。他は文を大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR。書けなければ access violation @test(sake::guests wavetext::the_default_host_matches_windows)
@@ -82,13 +98,90 @@ fn wave_out_get_error_text_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): 
         Some(message) => (message, MMSYSERR_NOERROR),
         None => ("", MMSYSERR_BADERRNUM),
     };
-    let keep = usize::try_from(size.saturating_sub(1)).unwrap_or(usize::MAX).min(message.len());
-    let mut bytes = message.as_bytes().get(..keep).unwrap_or_default().to_vec();
-    bytes.push(0);
-    let eip = ctx.at().eip;
-    let (_, core, env) = ctx.parts();
-    if let Err(fault) = abi::write_bytes(core.process, env, text, &bytes).or_fault()? {
-        return Ok(Reply::Raise(access_violation(eip, fault)));
+    let bytes = clipped(message, size.saturating_sub(1));
+    if let Err(reply) = ctx.write_or_raise(text, &bytes)? {
+        return Ok(reply);
     }
     Ok(Reply::Return(result))
+}
+
+/// 開いている MCI の装置の番号 (上の 16 ビット) が付いた番号の文 (MCIERR_DRIVER_INTERNAL の 0x116)。sake に開いた MCI の装置は無いので、
+/// 番号の装置の駆動の側は文を答えない (guest/mcierror.golden の device)。
+const DRIVER_CLOSED: u32 = 0x116;
+
+/// 番号 `error` の文を引く番号。
+///
+/// # 契約
+/// - 後: 上の 16 ビットが 0 なら番号そのもの、他は [`DRIVER_CLOSED`] @kani(mci_error_codes_stay_in_the_table)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) const fn mci_code(error: u32) -> u32 {
+    if error >> 16 == 0 { error } else { DRIVER_CLOSED }
+}
+
+/// mciGetErrorStringA の番号 `error` の文。
+///
+/// # 契約
+/// - 拒む: 文の無い番号なら `None`
+/// - 後: 上の 16 ビットが 0 なら番号の文 (waveOutGetErrorTextA の文と [`MCI_TEXTS`])、他は駆動の側の閉じた装置の文 @test(sake::guests mcierror::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> Option<&str>)]
+fn mci_text_of(error: u32) -> Option<&'static str> {
+    let code = mci_code(error);
+    text_of(code).or_else(|| MCI_TEXTS.iter().find(|(known, _)| *known == code).map(|(_, text)| *text))
+}
+
+/// 文の無い番号 `error` の後の最後のエラー。Windows は文を 16 個ずつの束の資源に置くので、束が無ければ資源が見つからない。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 同じ束 (下の 4 ビットの他が同じ番号) に文のある番号が無ければ ERROR_RESOURCE_NAME_NOT_FOUND、あれば `None` (最後のエラーを変えない) @test(sake::guests mcierror::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> Option<WinError>)]
+fn missing_error(error: u32) -> Option<WinError> {
+    let bundle = error >> 4;
+    if TEXTS.iter().chain(&MCI_TEXTS).any(|(code, _)| *code >> 4 == bundle) { None } else { Some(WinError::RESOURCE_NAME_NOT_FOUND) }
+}
+
+/// 文 `message` を大きさ `size` の入れ物へ写すバイトの列。
+///
+/// # 契約
+/// - 後: 大きさ 0 なら終わりの 0 の無い文の全体 (Windows は入れ物の大きさを調べない)、他は大きさ - 1 バイトまでの文と 0 @test(sake::guests mcierror::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (短い方を取るだけ)
+#[flux_rs::spec(fn(&str, u32) -> Vec<u8>)]
+fn mci_bytes(message: &str, size: u32) -> Vec<u8> {
+    match size.checked_sub(1) {
+        None => message.as_bytes().to_vec(),
+        Some(room) => clipped(message, room),
+    }
+}
+
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: NULL の入れ物は (最後のエラーを変えずに) FALSE。文のある番号は [`mci_bytes`] を書いて TRUE (最後のエラーは変えない) で、大きさ 1 なら 0 だけを書いて FALSE。文の無い番号は大きさに依らず 0 だけを書いて FALSE、最後のエラーは [`missing_error`]。書けなければ access violation @test(sake::guests mcierror::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
+fn mci_get_error_string_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u32, Va, u32)) -> Result<Reply, End> {
+    if text.get() == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let found = mci_text_of(error);
+    let bytes = found.map_or_else(|| vec![0], |message| mci_bytes(message, size));
+    if let Err(reply) = ctx.write_or_raise(text, &bytes)? {
+        return Ok(reply);
+    }
+    match found {
+        Some(_) => Ok(Reply::Return(if size == 1 { FALSE } else { TRUE })),
+        None => match missing_error(error) {
+            Some(missing) => ctx.fail(missing, FALSE),
+            None => Ok(Reply::Return(FALSE)),
+        },
+    }
 }
