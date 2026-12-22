@@ -86,14 +86,14 @@ pub(super) fn fresh(user: &User, thread: ThreadId, now: Instant) -> Result<u32, 
 ///
 /// # 契約
 /// - 後: 見えるウィンドウの更新の領域が新しくない。領域は変えない @test(sake::guests inputstate::the_default_host_matches_windows)
-/// - 変える: user
+/// - 変える: user.windows
 ///
 /// 篩型で絞らない: スレッドはどれでも
 #[flux_rs::spec(fn(&mut User, ThreadId))]
 pub(super) fn painted_noticed(user: &mut User, thread: ThreadId) {
+    // 見つけたウィンドウは表にあり、印が降りて次は見つからないので、繰り返しは終わる。
     while let Some(hwnd) = freshly_painted(user, thread) {
-        let Some(window) = user.windows.get_mut(&hwnd) else { return };
-        window.update.noticed();
+        user.windows.entry(hwnd).and_modify(|window| window.update.noticed());
     }
 }
 
