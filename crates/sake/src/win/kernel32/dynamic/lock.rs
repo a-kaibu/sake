@@ -75,7 +75,7 @@ impl Windows {
     /// - 拒む: 合図を作れなければ `Limit`、kome の失敗は `End`
     /// - 後: 覚えている合図。次からは同じものを返す @test(sake::guests loaderlock::the_default_host_matches_windows)
     /// - 変える: env, self
-    /// - 失敗: 何も変えない
+    /// - 失敗: 変えうる env, self — 合図を作れないと分かった所で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<ObjectId, End>)]
     fn loader_wake(&mut self, env: &mut Env<'_>) -> Result<ObjectId, End> {
         let known = self.kernel32.loader.lock.wake;

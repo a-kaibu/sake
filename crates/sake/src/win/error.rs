@@ -162,6 +162,10 @@ impl WinError {
     pub const NO_UNICODE_TRANSLATION: WinError = WinError(1113);
     /// ERROR_TOO_MANY_POSTS
     pub const TOO_MANY_POSTS: WinError = WinError(298);
+    /// ERROR_INVALID_MESSAGE
+    pub const INVALID_MESSAGE: WinError = WinError(1002);
+    /// ERROR_MESSAGE_SYNC_ONLY
+    pub const MESSAGE_SYNC_ONLY: WinError = WinError(1159);
     /// ERROR_INVALID_MONITOR_HANDLE
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
     /// ERROR_INVALID_WINDOW_HANDLE

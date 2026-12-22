@@ -1699,6 +1699,12 @@ test = "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay"
 domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA の進み。文字列の写しとゲストの読み書きを除く"
 
 [[check]]
+apis = ["user32!PostMessageA"]
+clauses = []
+kani = "user_posting"
+domain = "PostMessageA の番号ごとの答えと積む wParam"
+
+[[check]]
 apis = ["user32!PtInRect", "user32!GetClientRect", "user32!DefWindowProcA"]
 clauses = []
 kani = "user_rect_geometry"
