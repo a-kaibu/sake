@@ -1,0 +1,712 @@
+"""PR の変更から、走らせる検査を選ぶ (こた 2026-12-22「リンター、テスト、win も変更したとこだけでいい」)。
+
+全ての検査は毎朝 (.github/workflows/nightly.yml) main で走る。PR と main の push は、変えた所に関わる検査だけを走らせる。
+
+- どの試験 (nextest) とどの証明 (Kani) がどの関数を通るかの表は、毎朝の run が実際に走らせて作る (test_map.py と kani.py --map)。
+  ここでは、変えた行を囲む関数を挙げ、その関数を通るものを選ぶ。
+- 関数の外の変更は、足しただけなら今ある試験の通る道を変えないので選ばない。消した・書き換えたなら、そのファイルの関数を通る
+  ものを全て選ぶ。ファイルの関数を通るものが無い (定数の表など) なら、同じディレクトリに広げる。
+- 一つの変更を通る試験が SAMPLE 件より多ければ、通る関数の少ないものから多いものまで等間隔に SAMPLE 件を選ぶ。どの試験も通る関数
+  (実行ファイルの読み込みなど) を壊せば多くの試験が落ちるので、標本で分かる。残りは毎朝の全件が確かめる。証明は全て解く。
+- 表を作った後に足した試験・証明は表に無いので、いつも走らせる。
+- 表が無いか、全ての試験に効くもの (Cargo.toml・道具・試験の仕掛け) を変えたら、全てを走らせる。
+"""
+
+import gzip
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[2]
+TESTS = "docs/tests.txt"
+# 毎朝の run が作る表。
+TEST_MAP = "target/maps/tests.json.gz"
+KANI_MAP = "target/maps/proofs.json.gz"
+GUESTS = "guest/guests.toml"
+CI = ".github/workflows/ci.yml"
+
+FN = re.compile(r'^(\s*)(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?(?:extern\s+"[^"]*"\s+)?fn\s+(\w+)')
+# 一行で閉じる match の腕。足しただけなら、他の腕を通る試験の道は変わらない。
+ARM = re.compile(r"^\s*[^=]+ => .*,$")
+# 変えても動きの変わらない行。
+IDLE = re.compile(r"^\s*(?://.*|#!?\[.*\]|(?:pub(?:\([^)]*\))?\s+)?mod \w+;|[\s{}()\[\],;]*)$")
+
+# 変えたら全ての試験を走らせるもの (ビルドの設定、ゲストの道具、試験を走らせる仕掛け)。
+EVERYTHING = re.compile(
+    r"^(?:Cargo\.(?:toml|lock)|rust-toolchain\.toml|\.config/nextest\.toml|scripts/ci/(?:test\.sh|affected\.py))$")
+# 変えたら、全てのゲストの試験に関わるもの。
+GUEST_TOOLS = re.compile(r"^crates/sake-(?:guestbuild/|testkit/build\.rs$)")
+# 一つの変更を通る試験のうち、走らせる数の上限。
+SAMPLE = 32
+# 翻訳した実行の crate。Node のホストの試験は Wasm にした同じコードを動かすので、表に関数が載らない。
+ENGINE = re.compile(r"^(?:crates/sake-(?:cpu|ssa|wasm|jit|guestmem|node)/|node/)")
+NODE_TESTS = "sake-node::node"
+
+
+def git(*args, root=ROOT):
+    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+
+
+# ---- 関数の名前 (Rust の v0 の名前の飾り) ----
+
+BASE62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def require(condition, text):
+    if not condition:
+        raise ValueError(f"{text}: 名前の飾りが読めない")
+
+
+class Mangled:
+    """v0 の飾りの名前から、crate・モジュール・関数の名前を読む (https://doc.rust-lang.org/rustc/symbol-mangling/v0.html)。"""
+
+    def __init__(self, text):
+        self.text, self.at = text, 0
+
+    def peek(self):
+        return self.text[self.at]
+
+    def take(self, wanted=None):
+        char = self.text[self.at]
+        if wanted is not None and char != wanted:
+            raise ValueError(f"{self.text}: {self.at} 文字目が {wanted} でない")
+        self.at += 1
+        return char
+
+    def base62(self):
+        end = self.text.index("_", self.at)
+        digits, self.at = self.text[self.at:end], end + 1
+        value = 0
+        for digit in digits:
+            value = value * 62 + BASE62.index(digit)
+        return value + 1 if digits else 0
+
+    def disambiguator(self):
+        if self.peek() == "s":
+            self.at += 1
+            self.base62()
+
+    def identifier(self):
+        self.disambiguator()
+        if self.peek() == "u":
+            self.at += 1
+        digits = re.match(r"0|[1-9][0-9]*", self.text[self.at:])
+        if not digits:
+            raise ValueError(f"{self.text}: 名前の長さが無い")
+        self.at += len(digits[0])
+        if self.text[self.at:self.at + 1] == "_":
+            self.at += 1
+        start, self.at = self.at, self.at + int(digits[0])
+        return self.text[start:self.at]
+
+    def path(self):
+        """道筋の部品 (種類, 名前) の一覧。"""
+        kind = self.take()
+        if kind == "C":
+            return [("C", self.identifier())]
+        if kind == "N":
+            space = self.take()
+            inner = self.path()
+            return [*inner, (space, self.identifier())]
+        if kind in "MX":
+            self.disambiguator()
+            owner = self.path()
+            self.type()
+            if kind == "X":
+                self.path()
+            return owner
+        if kind == "Y":
+            self.type()
+            return self.path()
+        if kind == "I":
+            inner = self.path()
+            while self.peek() != "E":
+                self.generic()
+            self.at += 1
+            return inner
+        if kind == "B":
+            # 前に書いた道筋への戻り参照。
+            target, back = self.base62(), self.at
+            require(target < back, self.text)
+            self.at = target
+            found = self.path() if self.peek() in "CNMXYIB" else []
+            self.at = back
+            return found
+        raise ValueError(f"{self.text}: 知らない道筋 {kind}")
+
+    def generic(self):
+        if self.peek() == "L":
+            self.at += 1
+            self.base62()
+        elif self.peek() == "K":
+            self.at += 1
+            self.constant()
+        else:
+            self.type()
+
+    def constant(self):
+        kind = self.take()
+        if kind == "B":
+            self.base62()
+        elif kind != "p":
+            self.base62()
+
+    def type(self):
+        kind = self.peek()
+        if kind.islower():
+            self.at += 1
+        elif kind in "CNMXYIB":
+            self.path()
+        elif kind in "RQ":
+            self.at += 1
+            if self.peek() == "L":
+                self.at += 1
+                self.base62()
+            self.type()
+        elif kind in "POS":
+            self.at += 1
+            self.type()
+        elif kind == "A":
+            self.at += 1
+            self.type()
+            self.constant()
+        elif kind == "T":
+            self.at += 1
+            while self.peek() != "E":
+                self.type()
+            self.at += 1
+        elif kind == "F":
+            self.at += 1
+            self.binder()
+            if self.peek() == "U":
+                self.at += 1
+            if self.peek() == "K":
+                self.at += 1
+                if self.peek() == "C":
+                    self.at += 1
+                else:
+                    self.identifier()
+            while self.peek() != "E":
+                self.type()
+            self.at += 1
+            self.type()
+        elif kind == "D":
+            self.at += 1
+            self.binder()
+            while self.peek() != "E":
+                self.path()
+                while self.peek() == "p":
+                    self.at += 1
+                    self.identifier()
+                    self.type()
+            self.at += 1
+            self.take("L")
+            self.base62()
+        else:
+            raise ValueError(f"{self.text}: 知らない型 {kind}")
+
+    def binder(self):
+        if self.peek() == "G":
+            self.at += 1
+            self.base62()
+
+
+def function_of(mangled):
+    """飾りの名前から (crate, モジュールの並び, 関数)。関数でないか読めなければ None。"""
+    if not mangled.startswith("_R"):
+        return None
+    try:
+        parts = Mangled(mangled[2:]).path()
+    except (ValueError, IndexError):
+        return None
+    if not parts or parts[0][0] != "C":
+        return None
+    modules, function = [], None
+    for space, name in parts[1:]:
+        if space == "v" and name:
+            function = name
+        elif space == "t" and function is None:
+            modules.append(name)
+    return (parts[0][1], tuple(modules), function) if function else None
+
+
+class Sources:
+    """crate とモジュールの並びから、リポジトリのファイルを引く。"""
+
+    def __init__(self, root=ROOT):
+        self.root = root
+        self.crates = {path.parent.parent.name.replace("-", "_"): path.parent for path in sorted(root.glob("crates/*/src/lib.rs"))}
+        self.known = {}
+
+    def file(self, crate, modules):
+        key = (crate, modules)
+        if key not in self.known:
+            self.known[key] = self.find(crate, modules)
+        return self.known[key]
+
+    def find(self, crate, modules):
+        src = self.crates.get(crate)
+        if src is None:
+            return None
+        for count in range(len(modules), 0, -1):
+            base = src.joinpath(*modules[:count])
+            for path in (base.with_name(base.name + ".rs"), base / "mod.rs"):
+                if path.is_file():
+                    return path.relative_to(self.root).as_posix()
+        return (src / "lib.rs").relative_to(self.root).as_posix()
+
+    def key(self, mangled):
+        """表の関数の名前 (`ファイル|関数`)。このリポジトリの crate の関数でなければ None。"""
+        found = function_of(mangled)
+        file = self.file(found[0], found[1]) if found else None
+        return f"{file}|{found[2]}" if file else None
+
+
+# ---- 表 ----
+
+def write_map(path, reached, commit):
+    """名前 -> 通った関数の集まり の表を書く。"""
+    functions = sorted(set().union(*reached.values())) if reached else []
+    index = {name: at for at, name in enumerate(functions)}
+    table = {"commit": commit, "functions": functions, "reached": {name: sorted(index[key] for key in keys) for name, keys in sorted(reached.items())}}
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(path, "wt", encoding="utf-8") as out:
+        json.dump(table, out, separators=(",", ":"))
+
+
+def read_map(path):
+    """名前 -> 通った関数の集まり。無ければ None。"""
+    if not Path(path).is_file():
+        return None
+    with gzip.open(path, "rt", encoding="utf-8") as text:
+        table = json.load(text)
+    return {name: {table["functions"][at] for at in keys} for name, keys in table["reached"].items()}
+
+
+# ---- 変更 ----
+
+def functions(text):
+    """関数の (名前, 始まりの行, 終わりの行)。行は 1 から。"""
+    lines = text.splitlines()
+    found = []
+    for at, line in enumerate(lines):
+        match = FN.match(line)
+        if not match:
+            continue
+        indent, end = match[1], at
+        if not (line.count("{") == line.count("}") and line.rstrip().endswith(("}", ";"))):
+            while end + 1 < len(lines) and lines[end] != indent + "}" and lines[end] != indent + ");":
+                end += 1
+        found.append((match[2], at + 1, end + 1))
+    return found
+
+
+def enclosing(found, line):
+    """`line` を囲む一番内側の関数の名前。"""
+    inside = [row for row in found if row[1] <= line <= row[2]]
+    return max(inside, key=lambda row: row[1])[0] if inside else None
+
+
+def imports(text):
+    """`use` の文の行の番号 (複数行の文も)。"""
+    found, inside = set(), False
+    for at, line in enumerate(text.splitlines(), 1):
+        if inside or re.match(r"\s*(?:pub(?:\([^)]*\))?\s+)?use ", line):
+            found.add(at)
+            inside = not line.rstrip().endswith(";")
+    return found
+
+
+def rust_change(old, new, hunks):
+    """(変えた関数の名前, 関数の外を消したか書き換えたか)。hunks は (前の始まり, 前の行数, 後の始まり, 後の行数)。"""
+    names, outside = set(), False
+    sides = [(text.splitlines(), functions(text), imports(text)) for text in (old, new)]
+    for old_at, old_count, new_at, new_count in hunks:
+        added = [line for line in sides[1][0][new_at - 1:new_at - 1 + new_count] if not IDLE.match(line)] if new_count else []
+        if not old_count and added and all(ARM.match(line) for line in added):
+            continue
+        for (lines, found, used), start, count, removed in ((sides[0], old_at, old_count, True), (sides[1], new_at, new_count, False)):
+            for line in range(start, start + count):
+                if line in used or IDLE.match(lines[line - 1]):
+                    continue
+                name = enclosing(found, line)
+                if name:
+                    names.add(name)
+                elif removed:
+                    outside = True
+    return names, outside
+
+
+class Change:
+    """BASE との分かれ目から HEAD までの変更。"""
+
+    def __init__(self, base, root=ROOT):
+        self.root = root
+        self.base = git("merge-base", base, "HEAD", root=root).strip()
+        self.files = [name for name in git("diff", "--name-only", "--no-renames", "-z", self.base, "HEAD", root=root).split("\0") if name]
+        self.hunks = {}
+        path = None
+        for line in git("-c", "core.quotePath=false", "diff", "-U0", "--no-renames", "--no-color", "--no-prefix", self.base, "HEAD", root=root).splitlines():
+            if line.startswith("diff --git "):
+                # `diff --git 名前 名前`: 名前を変えたとは見なさないので、二つは同じ。
+                both = line.removeprefix("diff --git ")
+                path = both[:len(both) // 2]
+            elif match := re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line):
+                self.hunks.setdefault(path, []).append(tuple(int(part) if part else 1 for part in match.groups()))
+        self.before = self.contents()
+
+    def contents(self):
+        """変えたファイルの、変える前の中身 (無かったファイルは無い)。"""
+        asked = "".join(f"{self.base}:{path}\n" for path in self.files)
+        shown = subprocess.run(["git", "cat-file", "--batch"], cwd=self.root, input=asked.encode(), check=True, capture_output=True).stdout
+        found, at = {}, 0
+        for path in self.files:
+            end = shown.index(b"\n", at)
+            head = shown[at:end].decode()
+            at = end + 1
+            if head.endswith(" missing"):
+                continue
+            size = int(head.rsplit(" ", 1)[1])
+            found[path] = shown[at:at + size].decode("utf-8", "replace")
+            at += size + 1
+        return found
+
+    def old(self, path):
+        return self.before.get(path, "") if path in self.files else self.new(path)
+
+    def new(self, path):
+        file = self.root / path
+        return file.read_text(encoding="utf-8", errors="replace") if file.is_file() else ""
+
+    def rust(self, path):
+        return rust_change(self.old(path), self.new(path), self.hunks.get(path, []))
+
+    def added(self, path):
+        """足した行 (並び替えは数えない)。"""
+        return set(self.new(path).splitlines()) - set(self.old(path).splitlines())
+
+
+def reaching(table, change):
+    """変えた Rust のソースごとの、変えた関数を通る名前の集まりの一覧。"""
+    groups = []
+    by_function = {}
+    for name, keys in table.items():
+        for key in keys:
+            by_function.setdefault(key, set()).add(name)
+
+    def under(prefix):
+        return set().union(*(names for key, names in by_function.items() if key.startswith(prefix)))
+
+    for path in change.files:
+        match = re.match(r"(crates/[^/]+/)(?:(src)/|build(?:/|\.rs$)|Cargo\.toml$)", path)
+        if not match or path.startswith("crates/sake-lint/"):
+            continue
+        if not match[2]:
+            # ビルドが作る表と、依存の設定は crate のどこにも効く。
+            groups.append(under(match[1]))
+            continue
+        outside = True
+        if path.endswith(".rs"):
+            names, outside = change.rust(path)
+            groups += [by_function.get(f"{path}|{name}", set()) for name in sorted(names)]
+        if outside:
+            groups.append(under(f"{path}|") or under(path.rpartition("/")[0] + "/"))
+    return groups
+
+
+def sample(groups, table, limit=SAMPLE):
+    """どの組も、全てか `limit` 件以上を含む集まり。通る試験の少ない組から選び、既に選んだものを数えに入れる。"""
+    chosen = set()
+    for group in sorted(groups, key=len):
+        left = sorted(group - chosen, key=lambda name: (len(table[name]), name))
+        wanted = min(limit - len(group & chosen), len(left))
+        if wanted > 0:
+            chosen |= {left[at * len(left) // wanted] for at in range(wanted)}
+    return chosen
+
+
+# ---- 試験 ----
+
+def changed_guests(change):
+    """(変えたゲストの名前, 変えたヘッダを読み込むゲストの名前)。"""
+    names, headers = set(), set()
+    if matches(change, r"^guest/crt/(?!proofs/)"):
+        headers.add("crt.h")
+    for path in change.files:
+        if path == GUESTS:
+            old, new = ({row["name"]: row for row in tomllib.loads(text or "guest = []")["guest"]} for text in (change.old(path), change.new(path)))
+            names |= {name for name in new if new[name] != old.get(name)}
+        elif match := re.match(r"(?:guest|scripts/ci/windows-2025)/([^/]+)$", path):
+            if path.endswith(".h"):
+                headers.add(match[1])
+            elif not path.endswith(".def"):
+                names.add(match[1].split(".")[0])
+    folder = change.root / "guest"
+    includes = {path: set(re.findall(r'#include "([^"]+)"', path.read_text(encoding="utf-8", errors="replace"))) for kind in ("*.c", "*.h", "*.rc") for path in folder.glob(kind)}
+    while grown := {path.name for path, used in includes.items() if path.suffix != ".c" and used & headers} - headers:
+        headers |= grown
+    known = {row["name"] for row in tomllib.loads(change.new(GUESTS))["guest"]}
+    return names & known, {path.stem for path, used in includes.items() if used & headers} & known
+
+
+def binary_of(path):
+    """試験のソース -> nextest の binary の名前。"""
+    match = re.match(r"crates/([^/]+)/tests/([^/]+?)(?:\.rs|/.*)$", path)
+    return f"{match[1]}::{match[2]}" if match else None
+
+
+def mentions(root, pattern, listed):
+    """試験のソースで `pattern` に合った (文字列, binary) -> それを書いた試験の集まり。試験でない所に書いたなら binary の全て。"""
+    chosen = {}
+    for source in root.glob("crates/*/tests/**/*.rs"):
+        path = source.relative_to(root).as_posix()
+        text = source.read_text(encoding="utf-8")
+        if path.startswith("crates/sake-lint/") or not pattern.search(text):
+            continue
+        found = functions(text)
+        rows = {(match[0], enclosing(found, at)) for at, line in enumerate(text.splitlines(), 1) if not IDLE.match(line) for match in pattern.finditer(line)}
+        for binary in binaries_using(root, path):
+            for word, name in rows:
+                chosen.setdefault((word, binary), set()).update(tests_of(listed, binary, name))
+    return chosen
+
+
+def guest_tests(change, names, listed):
+    """ゲストの名前 -> それを動かす試験。"""
+    if not names:
+        return {}
+    either = "|".join(map(re.escape, sorted(names, key=len, reverse=True)))
+    found = {name: set() for name in names}
+    in_name = re.compile(rf"(?:^|::|_)({either})(?=::|_|$)")
+    for row in listed:
+        binary, _, test = row.partition(" ")
+        for name in {binary.partition("::")[2], *in_name.findall(test)} & names:
+            found[name].add(row)
+    for (word, binary), tests in mentions(change.root, re.compile(rf'\b(?:{either.upper()})(?:_[A-Z]+)?\b|"(?:{either})"'), listed).items():
+        word = word.strip('"').lower()
+        # GUEST_GOLDEN のような定数は、ゲストの名前に欄の名前を付けたもの。
+        name = word if word in names else word.rpartition("_")[0]
+        # ゲストの名前の付いた試験がある binary では、試験でない所 (一覧の定数など) に書いた名前から binary の全てには広げない。
+        if name in names and not (tests == tests_of(listed, binary, None) and any(row.startswith(f"{binary} ") for row in found[name])):
+            found[name] |= tests
+    return found
+
+
+def binaries_using(root, path):
+    """試験のソースの binary。common/ の下は、それを読み込む binary の全て。"""
+    if "/tests/common/" not in path:
+        return {binary_of(path)}
+    stem = Path(path).stem
+    crate = path.split("/tests/")[0]
+    return {binary_of(file.relative_to(root).as_posix()) for file in (root / crate / "tests").rglob("*.rs")
+            if "common" not in file.parent.name and re.search(rf"common/{stem}|mod common|mod {stem};", file.read_text(encoding="utf-8"))}
+
+
+def tests_of(listed, binary, function):
+    """binary の試験のうち `function` という関数のもの。無ければ (試験でない関数・関数の外) binary の全て。"""
+    inside = {row for row in listed if row.partition(" ")[0] == binary}
+    named = {row for row in inside if function and row.partition(" ")[2].split("::")[-1] == function}
+    return named or inside
+
+
+def select_tests(change, table):
+    """走らせる試験 (docs/tests.txt の行)。None は全て。"""
+    listed = {line for line in change.new(TESTS).splitlines() if line.strip() and not line.startswith(("sake-lint ", "sake-lint::"))}
+    if table is None or any(EVERYTHING.match(path) for path in change.files):
+        return None
+    groups = reaching(table, change)
+    if any(GUEST_TOOLS.match(path) for path in change.files):
+        groups.append({row for row in listed & set(table) if row.startswith("sake::")})
+    own, through = changed_guests(change)
+    groups.append(set().union(*guest_tests(change, through, listed).values()) & set(table))
+    unmeasured = listed - set(table) - tests_of(listed, NODE_TESTS, None)
+    chosen = sample(groups, table) | unmeasured | (change.added(TESTS) & listed)
+    chosen |= set().union(*guest_tests(change, own, listed).values())
+    for path in change.files:
+        if ENGINE.match(path):
+            chosen |= tests_of(listed, NODE_TESTS, None)
+        if re.match(r"crates/[^/]+/tests/", path) and not path.startswith("crates/sake-lint/"):
+            for binary in binaries_using(change.root, path):
+                if not path.endswith(".rs"):
+                    chosen |= tests_of(listed, binary, None)
+                    continue
+                names, outside = change.rust(path)
+                for name in names | ({None} if outside else set()):
+                    chosen |= tests_of(listed, binary, name)
+    documents = [re.escape(path) for path in change.files if path.startswith("docs/") and path != TESTS]
+    if documents:
+        chosen |= set().union(*mentions(change.root, re.compile("|".join(documents)), listed).values())
+    return chosen & listed
+
+
+# ---- Windows の実機 ----
+
+# 変えたら全てのゲストを実機で確かめ直すもの (実機を動かす台本)。
+NATIVE = r"^(?:scripts/ci/windows\.sh$|rust-toolchain\.toml$)"
+# 製品の Windows でだけ作られる部分と、その土台 (sake-lint の windows-host が、他の crate の cfg(windows) を拒む)。
+HOST = r"^(?:crates/sake-(?:host-native|cli|rawread-ci)/|Cargo\.(?:toml|lock)$|rust-toolchain\.toml$|scripts/ci/(?:windows\.sh|rawread))"
+# 実機の環境を作る台本。
+MACHINE = r"^scripts/ci/(?:audio-device|system-fonts|d3dx9|timer_resolution|windows_profile|fonts)"
+
+
+def native_guests(change):
+    """(実機で確かめるゲストの名前。None は全て, sake の実ホストも動かすか)。"""
+    host = matches(change, HOST)
+    if host or matches(change, NATIVE):
+        return None, host
+    own, through = changed_guests(change)
+    golden = [row["name"] for row in tomllib.loads(change.new(GUESTS))["guest"] if row.get("golden")]
+    shared = golden if any(GUEST_TOOLS.match(path) for path in change.files) or matches(change, MACHINE) else [name for name in golden if name in through]
+    count = min(SAMPLE, len(shared))
+    return {name for name in golden if name in own} | {shared[at * len(shared) // count] for at in range(count)}, False
+
+
+# ---- 他の検査 ----
+
+def matches(change, pattern):
+    return any(re.match(pattern, path) for path in change.files)
+
+
+RUST = r"^(?:crates/(?!sake-lint/).*\.(?:rs|toml|txt)|Cargo\.(?:toml|lock)|rust-toolchain\.toml)$"
+BUILD = r"^(?:Cargo\.(?:toml|lock)|rust-toolchain\.toml)$"
+
+
+def flux_dependencies(root, crates):
+    """`crates` が依存するリポジトリの crate の名前 (間接の依存まで。試験とビルドだけの依存は除く)。"""
+    found, left = set(), set(crates)
+    while left:
+        manifest = tomllib.loads((root / "crates" / left.pop() / "Cargo.toml").read_text(encoding="utf-8"))
+        names = {name for name in manifest.get("dependencies", {}) if (root / "crates" / name / "Cargo.toml").is_file()} - found
+        found |= names
+        left |= names
+    return found
+
+
+def flux_files(change):
+    """Flux で検査するソース。None は全て。変えたソースと、変えた crate が依存する crate の全てのソース。
+
+    Flux は、検査に含めないソースで定めた型を他の crate から使うと拒む (E0999)。
+    """
+    if matches(change, BUILD) or matches(change, r"^scripts/ci/flux\.sh$"):
+        return None
+    changed = {path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file()}
+    used = flux_dependencies(change.root, {path.split("/")[1] for path in changed})
+    return sorted(changed | {file.relative_to(change.root).as_posix() for name in used for file in (change.root / "crates" / name / "src").rglob("*.rs") if file.name != "proofs.rs"})
+
+
+def select_proofs(change, table, proofs):
+    """解く証明の名前。None は全て。`proofs` は今のソースの全ての証明。"""
+    if table is None or matches(change, BUILD) or matches(change, r"^scripts/ci/(?:kani|affected)\.py$"):
+        return None
+    return (set().union(*reaching(table, change)) | (set(proofs) - set(table))) & set(proofs)
+
+
+def job_bodies(text):
+    """ci.yml のジョブの名前 -> 本文。"""
+    parts = re.split(r"^  ([\w-]+):\n", text.partition("\njobs:\n")[2], flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2]))
+
+
+def edited_jobs(change):
+    """本文か、本文が直に呼ぶ台本を変えたジョブ。中身の選び方によらず一度走らせ、変えた段が動くことをその PR で確かめる。"""
+    old, new = job_bodies(change.old(CI)), job_bodies(change.new(CI))
+    return {name for name, body in new.items() if body != old.get(name) or any(path in change.files for path in re.findall(r"scripts/ci/[\w.-]+", body))}
+
+
+def jobs(change, tests, proofs):
+    """ジョブの名前 -> この変更で要るか。`change` が None なら全て。"""
+    if change is None:
+        return dict.fromkeys(("test", "windows", "trials", "cross", "oracle", "bench", "kani", "flux"), True)
+    engine = matches(change, r"^(?:crates/sake-(?:cpu|ssa|wasm|wasmi|jit|guestmem|runner)/|crates/sake/src/(?:run|mem|trace)(?:/|\.rs)|Cargo\.(?:toml|lock)$)")
+    benched = "".join(path.read_text(encoding="utf-8") for path in sorted((change.root / "crates/sake-bench/src").rglob("*.rs"))).lower()
+    product = matches(change, r"^(?:crates/(?!sake-lint/)[^/]+/(?:src|build)(?:/|\.rs)|Cargo\.(?:toml|lock)$)")
+    flux = flux_files(change)
+    wanted = {
+        "test": tests is None or bool(tests),
+        "windows": native_guests(change)[0] != set(),
+        "trials": product or matches(change, r"^(?:docs/(?:trial|kikizake|api-evidence)|scripts/ci/(?:trial|kikizake|sokoban|api_evidence|test_(?:trial|kikizake|sokoban)))"),
+        "cross": engine or matches(change, r"^(?:docs/trials\.tsv|scripts/ci/trials\.sh)$"),
+        "oracle": matches(change, r"^(?:crates/sake-(?:cpu|harness)/|checks/|scripts/ci/oracle\.sh|docs/oracle-tests\.toml|rust-toolchain\.toml)"),
+        "bench": engine or any(re.search(rf"\b{re.escape(name)}\b", benched) for name in changed_guests(change)[0]) or matches(change, r"^(?:node/|crates/sake-(?:node|bench|census|meter)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
+        "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
+        "flux": flux is None or bool(flux),
+    }
+    edited = edited_jobs(change)
+    return {name: on or name in edited for name, on in wanted.items()}
+
+
+def documented(change):
+    """変えた crate のうち、文書に試験 (doctest) を書いたもの。"""
+    crates = sorted({match[1] for path in change.files if (match := re.match(r"crates/([^/]+)/src/.*\.rs$", path)) and match[1] != "sake-lint"})
+    return [name for name in crates if any("```" in path.read_text(encoding="utf-8") for path in (change.root / "crates" / name / "src").rglob("*.rs"))]
+
+
+def write_tests(change, tests, folder):
+    """scripts/ci/test.sh へ、走らせる試験の行 (tests.txt) と、cargo の引数 (targets・filters・documented、一行に一つ) を渡す。"""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    everything = tests is None
+    if everything:
+        tests = {line for line in change.new(TESTS).splitlines() if line}
+    targets, filters = set(), []
+    for binary in sorted({row.partition(" ")[0] for row in tests}):
+        name = binary.partition("::")[2]
+        targets.add(f"--test={name}" if name else "--lib")
+        names = sorted(row.partition(" ")[2] for row in tests if row.partition(" ")[0] == binary)
+        filters.append(f"--filterset=binary_id(={binary}) and ({' or '.join(f'test(={name})' for name in names)})")
+    if everything:
+        targets, filters, docs = set(), [], ["--workspace", "--exclude=sake-lint"]
+    else:
+        docs = [f"--package={name}" for name in documented(change)]
+    for name, lines in (("tests.txt", sorted(tests)), ("targets", sorted(targets)), ("filters", filters), ("documented", docs)):
+        (folder / name).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+
+
+# リンターの、規則の中身でない行 (規則の一覧への登録・取り込み)。
+LISTING = re.compile(r"^\s*(?:[\w:]+,|(?:pub(?:\([^)]*\))? )?use .*;)$")
+
+
+def lint_changed(change):
+    """リンターの自己試験が確かめ直す、変えたファイル。リンターのソースは、規則の中身か共通の道具を変えたものだけ。"""
+    def matters(path):
+        if not (path.startswith("crates/sake-lint/src/") and path.endswith(".rs")):
+            return True
+        texts = (change.old(path).splitlines(), change.new(path).splitlines())
+        rows = [line for a, b, c, d in change.hunks.get(path, []) for lines, at, count in ((texts[0], a, b), (texts[1], c, d)) if count for line in lines[at - 1:at - 1 + count]]
+        return any(not IDLE.match(line) and not LISTING.match(line) for line in rows)
+    return [path for path in change.files if matters(path)]
+
+
+def main(argv):
+    match argv:
+        case ["tests", base, folder]:
+            change = Change(base)
+            tests = select_tests(change, read_map(ROOT / TEST_MAP))
+            write_tests(change, tests, folder)
+        case ["lint", base, out]:
+            Path(out).parent.mkdir(parents=True, exist_ok=True)
+            Path(out).write_text("".join(f"{path}\n" for path in lint_changed(Change(base))), encoding="utf-8")
+        case ["windows", base, out]:
+            guests, host = native_guests(Change(base))
+            Path(out).write_text(f"host {'yes' if host else 'no'}\nguests {'ALL' if guests is None else ' '.join(sorted(guests))}\n", encoding="utf-8", newline="\n")
+        case ["flux", base]:
+            files = flux_files(Change(base))
+            print("ALL" if files is None else " ".join(files))
+        case ["jobs", base]:
+            import kani
+            change = Change(base) if base else None
+            tests = select_tests(change, read_map(ROOT / TEST_MAP)) if change else None
+            proofs = select_proofs(change, read_map(ROOT / KANI_MAP), kani.harnesses(ROOT)) if change else None
+            for name, wanted in jobs(change, tests, proofs).items():
+                print(f"{name}={'true' if wanted else 'false'}")
+            shown = {"試験": tests, "証明": proofs}
+            print("、".join(f"{what} {'全て' if some is None else f'{len(some)} 件'}" for what, some in shown.items()), file=sys.stderr)
+        case _:
+            sys.exit("使い方: affected.py jobs BASE (BASE が空なら全て) | tests BASE DIR | lint BASE FILE | windows BASE FILE | flux BASE")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

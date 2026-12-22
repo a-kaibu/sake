@@ -21,6 +21,7 @@ use sake_cpu::fpu::Fpu;
 use sake_cpu::inst::Op;
 use sake_cpu::inst::x87::{Layout, X87};
 use sake_cpu::{Flags, Reg};
+use x86_oracle::x87::{comparable_status, differs_between_cpus, transcendental, within_an_ulp};
 use x86_oracle::{Native, PAGE, State, in_child};
 
 use super::{CODE, IMAGE, Rng, around_image, reference, scratch_memory, state_regs};
@@ -32,7 +33,7 @@ const IMAGE_BYTES: usize = 108;
 fn value(rng: &mut Rng) -> F80 {
     let sign = if rng.chance() { 0x8000u16 } else { 0 };
     let random = rng.next();
-    let (exponent, significand) = match rng.below(14) {
+    let (exponent, significand) = match rng.below(16) {
         0 => (0, 0),
         1 => (0, random >> 1 >> rng.below(63)),
         2 => (0, (1 << 63) | (random >> 1)),
@@ -46,6 +47,9 @@ fn value(rng: &mut Rng) -> F80 {
         10 => (1 + rng.below(80) as u16, (1 << 63) | random),
         11 => (0x7FFE - rng.below(80) as u16, (1 << 63) | random),
         12 => (0x3FFF - rng.below(80) as u16, (1 << 63) | (random & 0xFFFF_FF00_0000_0000)),
+        // F64 と F32 の非正規化数でちょうど表せる値。
+        13 => (0x3C00 - rng.below(48) as u16, (1 << 63) | (random & 0x7000_0000_0000_0000)),
+        14 => (0x3F80 - rng.below(20) as u16, (1 << 63) | (random & 0x7000_0000_0000_0000)),
         _ => (rng.below(0x8000) as u16, (1 << 63) | random),
     };
     F80 { significand, sign_exponent: sign | (exponent & 0x7FFF) }
@@ -112,46 +116,6 @@ fn d9_instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
             Err(DecodeError::Unsupported | DecodeError::Invalid) => {}
             Err(other) => panic!("{bytes:02x?}: {other:?}"),
         }
-    }
-}
-
-/// 実機の値が正しく丸めた値と最後のビットの一つ分ずれうる命令 (三角関数と超越関数)。差を許すのはこれだけで、
-/// 剰余・指数・算術などの厳密な命令は全てのビットを比べる。全ての命令を一つずつ挙げる (命令を足すと、
-/// どちらかに決めるまでビルドが通らない)。
-fn transcendental(op: X87) -> bool {
-    match op {
-        X87::Trig(_) | X87::Math(_) => true,
-        X87::Load(_)
-        | X87::Constant(_)
-        | X87::Store { .. }
-        | X87::StorePopQuiet(_)
-        | X87::Arith { .. }
-        | X87::ArithTo { .. }
-        | X87::Compare { .. }
-        | X87::CompareFlags { .. }
-        | X87::Test
-        | X87::Examine
-        | X87::Unary(_)
-        | X87::Scale
-        | X87::Extract
-        | X87::Remainder { .. }
-        | X87::Exchange(_)
-        | X87::Free { .. }
-        | X87::IncrementTop
-        | X87::DecrementTop
-        | X87::MoveIf { .. }
-        | X87::StoreStatus(_)
-        | X87::StoreControl(_)
-        | X87::LoadControl(_)
-        | X87::StoreEnv(..)
-        | X87::LoadEnv(..)
-        | X87::Save(..)
-        | X87::Restore(..)
-        | X87::Init
-        | X87::ClearExceptions
-        | X87::Wait
-        | X87::Nop
-        | X87::Legacy => false,
     }
 }
 
@@ -260,21 +224,6 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     Ok(())
 }
 
-/// 非正規化数を値はそのままに返す二つの場合 (∞ で割る FPREM・FPREM1 の余り、±0 でずらす FSCALE) で下位桁
-/// あふれを隠していないときは CPU で違う: Xeon (Intel、参照実行器が倣う形) は下位桁あふれにせず、CI の機械の
-/// CPU は下位桁あふれにして指数をずらした値を書く。この場合だけは比べない。
-fn differs_between_cpus(op: X87, fpu: &Fpu) -> bool {
-    let denormal = |x: F80| x.sign_exponent.trailing_zeros() >= 15 && x.significand != 0 && x.significand >> 63 == 0;
-    let infinite = |y: F80| y.sign_exponent & 0x7FFF == 0x7FFF && y.significand == 1 << 63;
-    let zero = |y: F80| y.sign_exponent.trailing_zeros() >= 15 && y.significand == 0;
-    let by = match op {
-        X87::Remainder { .. } => fpu.st(1).is_some_and(infinite),
-        X87::Scale => fpu.st(1).is_some_and(zero),
-        _ => false,
-    };
-    by && fpu.control() & 0x10 == 0 && fpu.st(0).is_some_and(denormal)
-}
-
 /// 二つの像でタグ語を比べるビット。値が一つ分ずれたレジスタ (超越関数だけ) は、タグも違いうる (非正規化数の
 /// 最小の値が 0 になるなど) ので、そのレジスタの 2 ビットは比べない。タグ語は物理的なレジスタの順、像は ST(i) の順。
 fn same_registers(got: &[u8], saved: &[u8]) -> u16 {
@@ -289,11 +238,6 @@ fn same_registers(got: &[u8], saved: &[u8]) -> u16 {
     mask
 }
 
-/// 実機の最後のビットの一つ分の差が C1 に出ることがあるのは超越関数だけ。
-fn comparable_status(op: X87, status: u16) -> u16 {
-    if transcendental(op) { status & !0x0200 } else { status }
-}
-
 /// 超越関数以外のレジスタ像は全てのバイトを比べる。
 fn register_images_agree(op: X87, ours: &[u8], theirs: &[u8]) -> bool {
     if !transcendental(op) {
@@ -301,21 +245,6 @@ fn register_images_agree(op: X87, ours: &[u8], theirs: &[u8]) -> bool {
     }
     ours.len() == theirs.len() && ours.len().is_multiple_of(10)
         && ours.as_chunks::<10>().0.iter().zip(theirs.as_chunks::<10>().0).all(|(a, b)| within_an_ulp(a, b))
-}
-
-/// 二つの 80 ビットの値 (10 バイト) が等しいか、同じ符号で隣り合う (正規化した数か非正規化数で最後のビットの一つ分)。
-/// 非正規化数の三角関数は CPU で違う: Xeon (Intel) は丸めの方向によらず x と 1 を返し、CI の機械は丸めの方向に
-/// 従って最後のビットを一つ動かす (sin は 0 の側、cos は 1 の下)。sake は前者に合わせる。
-fn within_an_ulp(a: &[u8], b: &[u8]) -> bool {
-    let key = |bytes: &[u8]| {
-        let significand = u64::from_le_bytes(bytes[..8].try_into().unwrap());
-        let sign_exponent = u16::from_le_bytes([bytes[8], bytes[9]]);
-        // 正規化した数 (整数のビットが立つ) と非正規化数 (指数 0) は、指数と仮数の小数部をつないだ値で並ぶ。
-        let ordered = significand >> 63 == 1 || sign_exponent.trailing_zeros() >= 15;
-        (sign_exponent >> 15, (i128::from(sign_exponent & 0x7FFF) << 63) + i128::from(significand & !(1 << 63)), ordered)
-    };
-    let ((sign_a, order_a, ordered_a), (sign_b, order_b, ordered_b)) = (key(a), key(b));
-    a == b || (sign_a == sign_b && ordered_a && ordered_b && (order_a - order_b).abs() == 1)
 }
 
 /// 実 CPU が FOP を x87 の命令のたびに書くか (一度だけ調べる)。
@@ -426,6 +355,7 @@ fn the_picks_cover_both_environment_layouts() {
         let index = match layout {
             Layout::Bits32 => 0,
             Layout::Bits16 => 1,
+            Layout::Real32 | Layout::Real16 => panic!("平らな読み取りが実モードの形を返した: {op:?}: {bytes:02x?}"),
         };
         layouts[form][index] = true;
     }

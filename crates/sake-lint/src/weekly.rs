@@ -74,7 +74,7 @@ pub fn weekly_checks(repo: &Repo, report: &mut Report) {
     for prefix in crate::contract::SCOPE {
         let product = format!("{prefix}**/*.rs");
         let examined = mutants.lines().any(|line| line.starts_with("examine_globs = ") && line.contains(&format!("\"{product}\"")));
-        let wasm_only = WASM_ONLY.contains(&prefix);
+        let wasm_only = WASM_ONLY.contains(prefix);
         if examined == wasm_only {
             let why = if wasm_only { "wasm32 でだけ作る crate を変異させる (変異が試験に届かず、全て生き残る)" } else { "変異させない" };
             report.add(MUTANTS, 1, format!("変異試験が {product} を{why} (examine_globs)"));
@@ -115,7 +115,7 @@ fn shard_manifest(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 週次のジョブの対象・報告・予定・変異試験の範囲を一つずつ崩す。
 pub(crate) const BREAKS: [fn(&mut Repo); 8] = [
-    |repo| repo.edit(WEEKLY, |text| text.replace("target: [decode, pe, gate]", "target: [decode, gate]")),
+    |repo| repo.edit(WEEKLY, |text| text.replace("target: [decode, pe, ", "target: [decode, ")),
     |repo| repo.append(FUZZ_MANIFEST, "[[bin]]\nname = \"extra\"\npath = \"fuzz_targets/extra.rs\""),
     |repo| repo.edit(WEEKLY, |text| text.replace("run: scripts/ci/weekly-report.sh", "run: true")),
     |repo| repo.edit(WEEKLY, |text| text.replace("  schedule:\n", "  push:\n")),

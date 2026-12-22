@@ -7,12 +7,24 @@
 #
 # 先に全てのゲストを実機で確かめてから sake を動かす (実機の出力が golden と違えば、その差を
 # 先に全て出す)。
+#
+# CHECK_BASE に変更前のコミットがあれば、変えたゲストだけを実機で確かめ、sake の実ホストは製品の Windows の部分 (実ホストと
+# コマンド) を変えたときだけ動かす (scripts/ci/affected.py windows)。毎朝の run は空のまま全てを確かめる。
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 # 既定の Windows の Python は標準出力を 1252 で書き、日本語の行で落ちる。
 export PYTHONUTF8=1
 
+# この変更で確かめるゲスト (ALL は全て) と、sake の実ホストも動かすか。
+chosen=ALL
+host=yes
+if [ -n "${CHECK_BASE:-}" ]; then
+    mkdir -p target
+    python -B scripts/ci/affected.py windows "$CHECK_BASE" target/chosen-guests.txt
+    host="$(sed -n 's/^host //p' target/chosen-guests.txt)"
+    chosen="$(sed -n 's/^guests //p' target/chosen-guests.txt)"
+fi
 # 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
 scripts/ci/fonts.sh
 # Quiet Cargo output hides where the time between comparison loops goes.
@@ -28,6 +40,7 @@ out="target/guest"
 # sake と rawread の実ホスト (rawread は製品と同じ依存でビルドし、sake を試験用の依存で作り直さない) は、ゲストの
 # ビルドと並べて作る。実機の比較は時刻を測るので、比べ始める前に終わるのを待つ。
 build_release() {
+    if [ "$host" != yes ]; then return 0; fi
     build_timed sake-release-build cargo build -q --locked --release -p sake-cli
     build_timed rawread-release-build cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
 }
@@ -38,8 +51,9 @@ build_timed guest-build cargo run -q --locked -p sake-testkit --bin sake-guest -
 # 一覧の順に、名前・実行ファイルの名前・終了コード・sake のコードページ・標準エラーを比べるかの表で出す)。
 # CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは sake も 1252 で
 # 動かす (cargo test の翻訳した実行も同じ設定。sake-lint の golden-on-windows)。順は意味を持つ (前のゲストの
-# 入力が後のゲストの前面の判定に効く)。
+# 入力が後のゲストの前面の判定に効く)。窓のゲストを選んだときは、sake-guest がその前の窓のゲストも一覧に入れる。
 guests=()
+read -ra names <<< "$chosen"
 declare -A files=() exits=() options=() on_sake=()
 while IFS=$'\t' read -r name file exit codepage _stderr sake; do
     guests+=("$name")
@@ -47,9 +61,9 @@ while IFS=$'\t' read -r name file exit codepage _stderr sake; do
     files[$name]="$file"
     exits[$name]="$exit"
     options[$name]="--codepage $codepage"
-done < <(cargo run -q --locked -p sake-testkit --bin sake-guest -- --list)
-if [ "${#guests[@]}" -eq 0 ]; then
-    echo "guest/guests.toml に実機と比べるゲストが無い" >&2
+done < <(cargo run -q --locked -p sake-testkit --bin sake-guest -- --list "${names[@]}")
+if [ -n "$chosen" ] && [ "${#guests[@]}" -eq 0 ]; then
+    echo "guest/guests.toml に実機と比べるゲスト ($chosen) が無い" >&2
     exit 1
 fi
 # 実機の終了コードは 32 ビットで読む (bash の $? は下位 8 ビットだけ)。
@@ -174,6 +188,10 @@ done
 if [ "$released" != 0 ]; then
     echo "sake の実ホストをビルドできない" >&2
     exit 1
+fi
+if [ "$host" != yes ]; then
+    echo "sake の実ホストは変えていないので動かさない"
+    exit "$failed"
 fi
 if [[ " ${guests[*]} " == *" rawread "* ]] && ! python -B scripts/ci/rawread_replay.py "$(exe_of rawread "$out")" --host target/release/examples/rawread-host.exe; then failed=1; fi
 

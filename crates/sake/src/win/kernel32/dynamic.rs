@@ -567,8 +567,8 @@ fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
 /// 関数のアドレスを返す。
 ///
 /// # 契約
-/// - 拒む: 表の DLL の序数と、コモンコントロール版 6 を求める実行ファイルの、版 5.82 が export しない comctl32 の名前は `Unsupported`
-/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)。回送の DLL ([`FORWARDING`]) の最初に引き当てた名前は、回送先の要る DLL を読み込んでいなければ最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする @test(sake::guests loadusp::the_default_host_matches_windows)
+/// - 拒む: 序数を測っていない表の DLL の、互換層に無い序数と、コモンコントロール版 6 を求める実行ファイルの、版 5.82 が export しない comctl32 の名前と序数は `Unsupported`
+/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口 (Windows の export に無い名前と序数は実行ファイルと同じく NULL)、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)。回送の DLL ([`FORWARDING`]) の最初に引き当てた名前は、回送先の要る DLL を読み込んでいなければ最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする @test(sake::guests loadusp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -614,23 +614,18 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
     if let Some(addr) = needs::guest_entry(ctx, &stem, &symbol)? {
         return Ok(Reply::Return(addr));
     }
-    let text = match symbol {
-        Symbol::Name(text) => text,
-        ordinal @ Symbol::Ordinal(_) => match crate::win::api::Dll::named(&stem).and_then(|dll| crate::win::api::find_symbol(dll, &ordinal)) {
-            Some(spec) => {
-                let addr = needs::gate_address(ctx, GateTarget::Api(spec)).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
-                return Ok(Reply::Return(addr));
-            }
-            None => return Err(unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
-        },
+    let symbol = named_ordinal(&stem, symbol);
+    let (found, text, unmeasured) = match &symbol {
+        Symbol::Name(text) => (table_symbol(&stem, text), text.clone(), unsupported(API, Kernel32Case::ExportsUnmeasured)),
+        Symbol::Ordinal(ordinal) => (nameless_symbol(&stem, *ordinal), format!("#{ordinal}"), unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
     };
-    let target = match table_symbol(&stem, &text) {
+    let target = match found {
         Lookup::Api(spec) => GateTarget::Api(spec),
         Lookup::Missing => GateTarget::Missing { module: module_file(&stem), symbol: text },
         // コモンコントロール版 6 は 5.82 に無い関数 (TaskDialogIndirect など) も export する。その表は測っていない。
-        Lookup::Absent if stem == "comctl32" && needs::common_controls_6(ctx)? => return Err(unsupported(API, Kernel32Case::ExportsUnmeasured)),
-        Lookup::Absent => return ctx.fail(PROC_NOT_FOUND, 0),
-        Lookup::Unmeasured => return Err(unsupported(API, Kernel32Case::ExportsUnmeasured)),
+        Lookup::Absent if stem == "comctl32" && needs::common_controls_6(ctx)? => return Err(unmeasured),
+        Lookup::Absent => return ctx.fail(not_found(&symbol), 0),
+        Lookup::Unmeasured => return Err(unmeasured),
     };
     let first = ctx.dll_mut().table_modules.get_mut(&stem).is_some_and(|module| !core::mem::replace(&mut module.resolved, true));
     if first && FORWARDING.iter().any(|&(dll, needed)| dll == stem && !loaded_table(ctx, needed)) {
@@ -647,7 +642,7 @@ enum Lookup<S> {
     Api(S),
     /// Windows の DLL が export するが、互換層が持たない関数 (呼ばれたら止まる入口)。
     Missing,
-    /// Windows の DLL が export しない名前 (NULL と ERROR_PROC_NOT_FOUND)。
+    /// Windows の DLL が export しない名前か序数 (NULL と [`not_found`])。
     Absent,
     /// export の名前を Windows で測っていない DLL。
     Unmeasured,
@@ -758,6 +753,7 @@ pub(super) use self::counts::{count_found, release};
 use self::counts::release_table;
 mod leave;
 mod lock;
+mod ordinal;
 mod plug;
 pub(in crate::win) use self::plug::{Loader, resumed, returned, settled};
 mod paths;
@@ -770,6 +766,7 @@ use self::paths::Release;
 use self::fullname::load_full_name;
 mod absent;
 mod routes;
+use self::ordinal::{named_ordinal, nameless_symbol};
 use self::routes::{After, route_of, search_system32};
 mod fullname;
 

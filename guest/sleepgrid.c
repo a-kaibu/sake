@@ -9,8 +9,10 @@
  *   の 1 回が進めた数)。
  * - timeBeginPeriod(1) の間は 1 ミリ秒の格子で解ける (高分解能の時計で測ったミリ秒の四捨五入を書く)。
  *
- * 実機は実行ごとに揺れるので、5 回 (sleep1.run は 101 回) 測った中央の値を書く。待ち始めは割り込みの直後でも少し遅れるので、
+ * 実機は実行ごとに揺れるので、5 回 (sleep1.run と period1.sleep*.millis は 101 回) 測った中央の値を書く。待ち始めは割り込みの直後でも少し遅れるので、
  * 格子の境目 (15.625 ミリ秒の倍数) の直前 1 ミリ秒以内の長さは測らない (実ホストでは遅れが境目を越える)。
+ * 1 ミリ秒の格子では、揃える Sleep から起きるのが半ミリ秒遅れただけで値が一つ小さくなる。windows-2025 で 101 回ずつ
+ * 測ると 0〜17% がそうなり、5 回の中央の値は 20 組に 0〜3 組が外れた (101 回の中央の値は一度も外れない)。
  * timeBeginPeriod(1) の間の続けた Sleep の 1 回あたりは Windows の実行ごとに 2 と 3 に揺れるので書かない
  * (1 回の待ちのミリ秒は period1.sleep*.millis が書く)。
  * 行: <場合>=<値>。
@@ -77,14 +79,15 @@ typedef struct {
     DWORD value;
 } Sample;
 
-/* `measure(millis)` を `count` 回 (RUN 回まで) 続けて測った中央の値。 */
-static DWORD middle_of(Sample (*measure)(DWORD), DWORD millis, DWORD count) {
-    DWORD values[RUN];
+/* 1 ミリ秒の格子の一回の測りの値。揺れが値の一つ分に近いので、`middle` (5 回) には渡せない (型が違い、コンパイルできない)。 */
+typedef struct {
+    DWORD millis;
+} FineSample;
+
+/* `values` の先頭の `count` 個の中央の値 (並べ替える)。 */
+static DWORD middle_value(DWORD *values, DWORD count) {
     DWORD i;
     DWORD j;
-    for (i = 0; i < count; i++) {
-        values[i] = measure(millis).value;
-    }
     for (i = 0; i < count; i++) {
         for (j = i + 1u; j < count; j++) {
             if (values[j] < values[i]) {
@@ -97,9 +100,29 @@ static DWORD middle_of(Sample (*measure)(DWORD), DWORD millis, DWORD count) {
     return values[count / 2u];
 }
 
+/* `measure(millis)` を `count` 回 (RUN 回まで) 続けて測った中央の値。 */
+static DWORD middle_of(Sample (*measure)(DWORD), DWORD millis, DWORD count) {
+    DWORD values[RUN];
+    DWORD i;
+    for (i = 0; i < count; i++) {
+        values[i] = measure(millis).value;
+    }
+    return middle_value(values, count);
+}
+
 /* `measure(millis)` を 5 回測った中央の値。 */
 static DWORD middle(Sample (*measure)(DWORD), DWORD millis) {
     return middle_of(measure, millis, REPEATS);
+}
+
+/* 1 ミリ秒の格子の `measure(millis)` を 101 回測った中央の値。 */
+static DWORD middle_fine(FineSample (*measure)(DWORD), DWORD millis) {
+    DWORD values[RUN];
+    DWORD i;
+    for (i = 0; i < RUN; i++) {
+        values[i] = measure(millis).millis;
+    }
+    return middle_value(values, RUN);
 }
 
 /* 割り込みの直後に Sleep(`millis`) し、解けるまでの割り込みの数。 */
@@ -125,13 +148,13 @@ static Sample wait_interrupts(DWORD millis) {
 }
 
 /* 割り込みの直後に Sleep(`millis`) し、解けるまでのミリ秒 (四捨五入)。 */
-static Sample sleep_millis(DWORD millis) {
-    Sample sample;
+static FineSample sleep_millis(DWORD millis) {
+    FineSample sample;
     DWORD start;
     align();
     start = counter();
     Sleep(millis);
-    sample.value = ((counter() - start) * 10u / ticks_per_milli + 5u) / 10u;
+    sample.millis = ((counter() - start) * 10u / ticks_per_milli + 5u) / 10u;
     return sample;
 }
 
@@ -183,9 +206,9 @@ void entry(void) {
     CloseHandle(event);
 
     line("period1.begin", timeBeginPeriod(1));
-    line("period1.sleep1.millis", middle(sleep_millis, 1));
-    line("period1.sleep2.millis", middle(sleep_millis, 2));
-    line("period1.sleep5.millis", middle(sleep_millis, 5));
+    line("period1.sleep1.millis", middle_fine(sleep_millis, 1));
+    line("period1.sleep2.millis", middle_fine(sleep_millis, 2));
+    line("period1.sleep5.millis", middle_fine(sleep_millis, 5));
     line("period1.sleep1.interrupts", middle(sleep_interrupts, 1));
     line("period1.end", timeEndPeriod(1));
     line("ended.sleep1.interrupts", middle(sleep_interrupts, 1));

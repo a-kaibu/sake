@@ -121,6 +121,17 @@
 - NULL と壊したウィンドウ: どちらも FALSE と ERROR_INVALID_WINDOW_HANDLE (1400)。TRUE の時は最後のエラーを変えない。3 回とも同じ (sha256 D3978FF7…、520 バイト)。
 - 測っていない: NULL・空・256 語以上の理由、別のスレッドのウィンドウ (sake は `Unsupported`)。
 
+## W 版のウィンドウ・CS_CLASSDC の DC・WindowFromDC・隠れたウィンドウの SetWindowPos (guest/widewin・classdc・loadiconw.golden、CI の Windows と 808、2026-12-21、体験版 9e38)
+
+- LoadIconW・LoadCursorW は名前の読み方だけが LoadIconA・LoadCursorA と違う。番号・無い番号・無い名前の答えと最後のエラーは同じ。
+- W で登録したクラスのウィンドウは IsWindowUnicode が 1。題名は UTF-16 のまま覚える。GetWindowTextW の負の大きさは符号の無い数として全て写し、GetWindowTextA の負の大きさは終わりの 0 だけを書く。
+- 親の無いウィンドウの様式は、作るときも SetWindowLong(GWL_STYLE) でも WS_CLIPSIBLINGS が付く。
+- CS_CLASSDC の DC はクラスに一つで、GetDC の度に描く先がそのウィンドウへ変わる。ReleaseDC は 1 を返すが DC も選んだ物も残る。描く先のウィンドウを壊しても DC は残り、描ける範囲は空になる。
+- ウィンドウの DC の描ける範囲は、呼ぶ時のクライアントの範囲。隠れたウィンドウと大きさ 0 のウィンドウは空。
+- WindowFromDC はウィンドウの DC なら描く先のウィンドウ、GetDC(NULL) の DC ならデスクトップのウィンドウ、メモリの DC と NULL なら 0。最後のエラーは変えない。
+- 隠れた、クライアントの空の、題名のある重なるウィンドウへの SetWindowPos (SWP_FRAMECHANGED|SWP_NOZORDER) は、WM_WINDOWPOSCHANGING 0x24、WM_NCCALCSIZE 0x182C、WM_WINDOWPOSCHANGED 0x2C を送る。
+- 他のプロセスが前面にあるときの ShowWindow は WM_NCACTIVATE が 0 で、前面のウィンドウは変わらない (CI の Windows)。808 では 1 になり、前面になる。
+
 ## WINNLSEnableIME (guest/winnls.golden・winnls.ja-golden、CI と 808、2026-12-21、体験版 4025)
 
 - 1252 の Windows (CI) は、どの引数でも FALSE と ERROR_CALL_NOT_IMPLEMENTED (120) で何も送らない。
@@ -145,6 +156,11 @@
   続けて呼んでも戻り (post.again)、取り除かない PeekMessageA の後は次の投函まで待つ (post.peeked)。
 - 別のスレッドから送られたメッセージで戻るが、手続きは呼ばない。次の PeekMessageA の中で呼ばれる (sent)。PostQuitMessage でも戻る (quit.new)。
 - タイマの期限で戻る (timer.fire)。その後の KillTimer は、まだ取り出していない WM_TIMER も消す。
+
+## wsprintfW (guest/wsprintfw.golden、808、2026-12-21、体験版 9e38)
+
+- 幅・精度・符号・0 埋め・16 進・知らない書式の文字の扱いは wsprintfA と同じで、数えるのは UTF-16 の単位。%c は 16 ビットの一単位、%s は UTF-16 の列。
+- 最後のエラーを変えず、書いた列の終わりの 0 より後ろに触れない。プロセスで最初の user32 の呼び出しでも GetSystemMetrics の一度だけの準備を済ませない (後の GetSystemMetrics が最後のエラーを 0 にする)。
 
 ## wvsprintfA (guest/wvsprintf.golden、808、2026-12-21、体験版 0b71)
 
@@ -180,6 +196,19 @@
 - 子が作る親の無い STATIC の手続きを SetWindowLongA(GWL_WNDPROC) で差し替えると前の手続きは 0 でなく、WM_SETTEXT は差し替えた手続きを通って TRUE、WM_GETTEXTLENGTH は 3。
 - GetClassInfoA の答えはクラスのアトムで、登録のたびに違う (golden は 0 でないかだけ)。
 - OemToCharA と CharLowerA は最後のエラーを変えず、プロセスで最初の GetSystemMetrics の準備を済ませない (後の AdjustWindowRectEx が最後のエラーを 0 にする)。
+
+## クリップボード (guest/clipboard.golden・clipboard2.golden、CI の windows-2025、2026-12-21)
+
+- 開いたスレッドだけが閉じる・空にする・置く・取る・数え上げる (他は 1418)。同じスレッドでも別の窓では開けない (5)。開いた窓を壊すか、開いたスレッドが終わると閉じる。
+- 閉じるときに中身が変わっていて文字の形式 (CF_TEXT・CF_OEMTEXT・CF_UNICODETEXT) が在れば、CF_LOCALE (無ければ)・無い文字の形式を番号の順に足す。閉じるまでは足した形式は見えない。通し番号は、空にする 1、置く 1、足した形式ごとに 1 進む。
+- CF_LOCALE は入力の言語 (0x409)。CF_TEXT と CF_UNICODETEXT の間は CF_LOCALE のコードページ (0x411 なら 932、似た字への置き換えあり) で途中の 0 の後も変換する。CF_TEXT と CF_OEMTEXT の間は CF_LOCALE に依らず CharToOemA・OemToCharA と同じ写しで、最初の 0 で止まり残りは 0。CF_OEMTEXT から CF_UNICODETEXT は CF_TEXT を経る (U+2500 が '-' になる)。
+- 作る元は、CF_UNICODETEXT を置いてあればそれが先 (CF_UNICODETEXT を作るときは CF_TEXT が先)。後から別の窓が足した形式を置き換えると、残りの足した形式も新しい元から作る。
+- 置いた文字の最後の 1 バイト (CF_UNICODETEXT は 2 バイト) は 0 になる。5 バイトの CF_UNICODETEXT も最後の 2 バイトが 0。
+- 置いた手は、閉じて開き直しても同じ手で返り、中身も生きている。空にするか同じ形式を置き直すと解放される (GlobalFlags は 0x8000 を返した。解放した手は使い回されるので golden には入れない)。足した文字の形式は取るたびに違う手、足した CF_LOCALE は一度取れば同じ手。
+- 遅い描画: 取ると持ち主へ WM_RENDERFORMAT (足した形式なら元の形式の番号)。その中の SetClipboardData は通し番号を進めない。描かなければ NULL で最後のエラーは 0 (形式は残る)。持ち主を壊すと WM_DESTROY の前に WM_RENDERALLFORMATS (描いていない形式が無くても) を送り、描かれなかった形式と、元の無くなった足した文字の形式を外して (CF_LOCALE は残る) 通し番号を一つ進める。外したか、開いて変えていれば、開いたままで WM_DESTROY の前に見る窓と知らせる窓へ知らせ、開いていればその後で無い文字の形式を足す (知らせの形式の数は足す前)。閉じていれば、CF_TEXT を外して CF_UNICODETEXT が残っても足さない。持ち主でない窓が開いて変えたまま壊れると、知らせも形式も足さずに閉じる。
+- 見る窓: SetClipboardViewer はすぐに WM_DRAWCLIPBOARD (wParam は持ち主) を送り、知らせる窓にも WM_CLIPBOARDUPDATE を投函する (NULL を渡しても投函する)。開いて変えた後に替えると、その後の CloseClipboard は知らせず、文字の形式も足さない。ChangeClipboardChain は頭でない窓なら頭へ WM_CHANGECBCHAIN を送り、その答え (DefWindowProcA は 0) を返す。壊した窓は鎖から外れる。
+- 知らせる窓: WM_CLIPBOARDUPDATE の wParam は形式の数 (空にして閉じただけなら 0)。後に足した窓から投函する。
+- GetClipboardFormatNameA の大きさ 0 と 1 は 122 で何も書かない。5 なら 4 字と 0。
 
 ## ゲストのクラスの子のウィンドウ (guest/childwin・childdlg・childlate・ownedtool.golden、808、2026-12-21)
 
@@ -430,6 +459,12 @@
 
 - 題名の欄のある親の無いウィンドウは、WS_SYSMENU があれば、WS_POPUP・WS_CLIPCHILDREN・太い枠・最小化と最大化のボタンによらず同じ 7 つの項目 (0xF120・0xF010・0xF000・0xF020・0xF030・区切り・0xF060)。無ければ NULL。どちらも最後のエラーは変えない。
 - GetMenuState は区切りが 0x803、Windows の絵のある 0xF120・0xF020・0xF030・0xF060 が 0x20000000 を含む。EnableMenuItem (MF_GRAYED) は前の状態 0 を返し、絵の印はそのまま残る。
+
+## 様式ごとのシステムメニュー・GetMonitorInfoW・大きさを変えた後の ShowWindow (guest/sysmenustyle・monitorw・showsized.golden、808、2026-12-21、体験版 9e38)
+
+- GetSystemMenu(FALSE) は WS_SYSMENU の有無だけで決まる: 題名の欄のある重なるウィンドウとポップアップの、WS_THICKFRAME・WS_MINIMIZEBOX・WS_MAXIMIZEBOX の 8 通りのどれでも同じ 7 つの項目と状態。WS_SYSMENU が無ければ NULL。最後のエラーは変えない。
+- GetMonitorInfoW は cbSize 40 と 104 だけを受ける。A 版の 72 は ERROR_INVALID_PARAMETER。104 の装置名は NUL まで書き、後ろは変えない。
+- SetWindowPos で活性になった隠れたウィンドウの ShowWindow(SW_SHOWDEFAULT) は SW_SHOW と同じ列で、活性化のメッセージは来ない。
 
 ## 画面いっぱいに広げる (guest/fullwin.golden、CI の Windows、2026-12-22、体験版 2199)
 

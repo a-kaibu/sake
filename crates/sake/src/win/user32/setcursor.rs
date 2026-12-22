@@ -1,4 +1,4 @@
-//! WM_SETCURSOR の既定の処理 (DefWindowProcA)。
+//! WM_SETCURSOR の既定の処理 (DefWindowProcA・DefWindowProcW)。
 //!
 //! 子のウィンドウは、先に親へ同じメッセージを送る (Windows 実機 guest/classcursor.golden)。
 //!
@@ -23,9 +23,6 @@ use super::frame::{WS_CAPTION, WS_THICKFRAME};
 use super::retrieve::{HTCLIENT, WM_SETCURSOR};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, User};
-
-/// 関数の名前 (止まるときの)。
-const API: &str = "DefWindowProcA";
 
 /// IDC_ARROW と、向きの矢印 (IDC_SIZENWSE・IDC_SIZENESW・IDC_SIZEWE・IDC_SIZENS)。
 const IDC_ARROW: u32 = 32512;
@@ -94,8 +91,8 @@ const fn choice(style: u32, lparam: u32) -> Result<Choice, User32Case> {
 /// - 順序: 親の手続きが戻ってから今のカーソルを替える
 ///
 /// 篩型で絞らない: ハンドルも引数もどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
-pub(super) fn default_set_cursor(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, over: u32, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32, u32) -> Result<Reply, End>)]
+pub(super) fn default_set_cursor(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, over: u32, lparam: u32) -> Result<Reply, End> {
     if over == 0 {
         return Ok(Reply::Return(0));
     }
@@ -105,9 +102,9 @@ pub(super) fn default_set_cursor(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, over: 
     };
     let inside = matches!(ctx.dll().window(over).map(|window| window.family), Some(Family::Child { parent, .. }) if parent == hwnd);
     if over != hwnd.0 && !inside {
-        return Err(unsupported(API, User32Case::SetCursorAcrossFamily));
+        return Err(unsupported(api, User32Case::SetCursorAcrossFamily));
     }
-    let (cursor, answer) = match choice(style, lparam).map_err(|case| unsupported(API, case))? {
+    let (cursor, answer) = match choice(style, lparam).map_err(|case| unsupported(api, case))? {
         Choice::Class => (ctx.dll().local.classes.get(&atom).map_or(0, |class| class.cursor), 0),
         Choice::Arrow => (super::icons::system_cursor(IDC_ARROW), 0),
         Choice::Sizing(arrow) => (super::icons::system_cursor(arrow), 1),

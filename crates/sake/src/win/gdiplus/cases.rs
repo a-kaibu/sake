@@ -11,5 +11,15 @@ cases! {
         NullToken = "NULL の印の出力先への起動",
         UnknownToken = "起動で渡していないか、もう終えた印の終了",
         TokensRunOut = "印の番号が尽きた",
+        UnknownObject = "その種類の物として渡していないか、もう消したポインタ",
+        ObjectsRunOut = "渡す物のポインタの番号が尽きた",
+        ManyPoints = "写しを確保できるかが空きで決まるほど多い点",
+        AnotherBrush = "その種類の筆の関数でない筆 (Windows は筆の外を読み書きする)",
+        PresetFactors = "色の並びを持つ筆の係数の読み出し (Windows は NULL の並びを読んで落ちる)",
+        NullFormat = "NULL を確かめない関数への NULL の文字の並べ方 (Windows は NULL を読み書きして落ちる)",
+        StoppedGeneric = "起きていないときの、共有の文字の並べ方の要求 (Windows は落ちる)",
+        NegativeStops = "負の数のタブの位置の読み出し (Windows は出力先の外まで書く)",
+        UnknownBlock = "GdipAlloc が渡していないか、もう返したブロックの GdipFree",
+        NotAnArrow = "矢じりでない線の端への、矢じりの関数 (Windows は別の物の欄を読み書きする)",
     }
 }

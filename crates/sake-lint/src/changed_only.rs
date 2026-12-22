@@ -1,0 +1,178 @@
+//! PR と main の push は変えた所に関わる検査だけを走らせ、main の全ての検査は毎朝走らせる (こた 2026-12-22「リンター、テスト、
+//! win も変更したとこだけでいいやろ」「朝のほうが良いわ 6時とか」)。
+//!
+//! 選んで走らせる検査は、選び方が壊れると何も調べずに緑になる。次の繋がりが切れることを止める。
+//!
+//! - ci.yml のジョブは、scope (scripts/ci/affected.py jobs) がその名前で要ると答えたときに走る。scope が失敗すれば run も失敗
+//!   する (出力を `| tee` に通すと、失敗しても空の答えで成功し、後のジョブが黙って飛ぶ)。
+//! - 変更の起点 (`CHECK_BASE`) を読む検査のジョブは、その前に scripts/ci/check-base.sh で起点を決める。PR と push の他の run
+//!   では空で、検査は空なら全てを走らせる。
+//! - 途中結果を引き継ぐジョブは、戻した後に `build_cache.py fresh` で時刻を直し、全てを走らせる run だけが一から作って残す。
+//! - Windows のジョブの Python は、どの段でも UTF-8 で書く (既定の 1252 では、選んだ数を日本語で出す行で落ちる)。
+//! - 毎朝の run (nightly.yml) は ci.yml を全件で走らせ、試験と証明の表を作り直し、どれが落ちても Issue にする。変異試験は
+//!   その後に、枠の半分より少ない数ずつ走らせる (同時に全てを出すと、PR の検査と表が何十分も待つ)。
+//! - 選び方の自己試験 (test_affected.py・test_build_cache.py) を CI が走らせる。
+//! - Windows でだけ作られる製品のコードは sake-host-native にだけ置く: sake の実ホストを Windows で動かすのは、この crate
+//!   (affected.py の `HOST`) を変えたときと毎朝だけ。
+
+use crate::{Repo, Report, Rule};
+
+const CI: &str = ".github/workflows/ci.yml";
+const NIGHTLY: &str = ".github/workflows/nightly.yml";
+const AFFECTED: &str = "scripts/ci/affected.py";
+const CHECK_BASE: &str = "scripts/ci/check-base.sh";
+/// scope の答えで走るジョブ。
+const CHOSEN: [&str; 6] = ["windows", "trials", "oracle", "bench", "kani", "flux"];
+/// ジョブの中で変えた所だけを選ぶ検査: (ジョブ, 走らせる段, 選ぶ台本, 選ぶ呼び出し)。
+const SELECTING: [(&str, &str, &str, &str); 5] = [
+    ("lint", "run: scripts/ci/test.sh lint", "scripts/ci/test.sh", "affected.py lint \"$CHECK_BASE\""),
+    ("test", "run: scripts/ci/test.sh product", "scripts/ci/test.sh", "affected.py tests \"$CHECK_BASE\""),
+    ("windows", "run: scripts/ci/windows.sh", "scripts/ci/windows.sh", "affected.py windows \"$CHECK_BASE\""),
+    ("flux", "run: scripts/ci/flux.sh", "scripts/ci/flux.sh", "affected.py flux \"$CHECK_BASE\""),
+    ("kani", "run: python3 -B scripts/ci/kani.py \"$CHECK_BASE\"", "scripts/ci/kani.py", "affected.select_proofs("),
+];
+/// 途中結果を引き継ぐジョブ。
+const KEPT: [&str; 3] = ["lint", "test", "windows"];
+/// scope の答えを出す段。失敗をそのまま段の失敗にする。
+const ANSWER: &str = "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" > jobs.txt\n";
+/// 選び方の自己試験の段。
+const SELF_TESTS: &str = "        run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py\n";
+/// 毎朝 5:43 JST (日曜は週次)。
+const MORNING: &str = "    - cron: \"43 20 * * 0-5\"\n";
+/// 変異試験は表と全件の検査の後 (どれが落ちても走る)。
+const AFTER_MAPS: &str = "    needs: [plan, checks, maps]\n    if: \"!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'\"\n";
+/// 毎朝の run の繋がり: (行, 切れると起きること)。
+const NIGHTLY_LINES: [(&str, &str); 8] = [
+    (MORNING, "毎朝 5:43 JST に走らない"),
+    ("    uses: ./.github/workflows/ci.yml\n", "ci.yml の全てのジョブを走らせない"),
+    ("        run: python3 -B scripts/ci/test_map.py run \"$PART\" target/reached", "試験ごとに通った関数を記録しない"),
+    ("          python3 -B scripts/ci/test_map.py join target/maps/tests.json.gz reached\n", "試験の表を作らない"),
+    ("        run: python3 -B scripts/ci/kani.py map target/maps/proofs.json.gz\n", "証明の表を作らない"),
+    (AFTER_MAPS, "変異試験を表と全件の検査より先に出す (枠を塞ぎ、表が待つ)"),
+    ("      fail-fast: false\n      max-parallel: 8\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "変異試験の全ての shard を同時に出す (20 個の枠を塞ぎ、PR の検査が待つ)"),
+    ("    needs: [checks, map, maps, plan, mutants_diff, records]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
+];
+/// PR と push の他の run の起点は空。
+const EVERYTHING: &str = "    *) base=\"\" ;;\n";
+/// Windows でだけ作られる製品のコードを置ける所。
+const WINDOWS_HOME: &str = "crates/sake-host-native/";
+
+/// Windows のジョブの全ての段の Python の文字コード。
+const UTF8: &str = "      PYTHONUTF8: \"1\"\n";
+
+/// ジョブの本文 (`  名前:` から次のジョブまで)。
+fn job<'a>(text: &'a str, name: &str) -> &'a str {
+    let Some((_, rest)) = text.split_once(&format!("\n  {name}:\n")) else { return "" };
+    let mut end = 0_usize;
+    for line in rest.split_inclusive('\n') {
+        if line.starts_with("  ") && !line.starts_with("   ") && line.trim_end().ends_with(':') {
+            break;
+        }
+        end = end.saturating_add(line.len());
+    }
+    rest.get(..end).unwrap_or(rest)
+}
+
+/// `steps` がこの順に本文に出る。
+fn in_order(body: &str, steps: &[&str]) -> bool {
+    let mut rest = body;
+    steps.iter().all(|step| rest.split_once(step).is_some_and(|(_, after)| {
+        rest = after;
+        true
+    }))
+}
+
+/// 変えた所だけを走らせる CI と、毎朝の全件の約束。
+pub fn changed_only(repo: &Repo, report: &mut Report) {
+    let ci = repo.text(CI);
+    if !job(ci, "scope").contains(ANSWER) {
+        report.add(CI, 1, "scope が affected.py の失敗を段の失敗にしない (答えが空のまま成功すると、後のジョブが黙って飛ぶ)");
+    }
+    for name in CHOSEN {
+        let answer = format!("needs.scope.outputs.{name} == 'true'");
+        let output = format!("      {name}: ${{{{ steps.jobs.outputs.{name} }}}}\n");
+        if !job(ci, name).lines().any(|line| line.starts_with("    if: ") && line.contains(&answer)) || !job(ci, "scope").contains(&output) {
+            report.add(CI, 1, format!("ジョブ {name} が scope の答え ({answer}) で走らない"));
+        }
+        if !repo.text(AFFECTED).contains(&format!("        \"{name}\": ")) {
+            report.add(AFFECTED, 1, format!("ジョブ {name} が要るかを答えない (答えが無いと、ジョブが黙って飛ぶ)"));
+        }
+    }
+    for (name, step, script, choice) in SELECTING {
+        if !in_order(job(ci, name), &["fetch-depth: 0\n", "run: scripts/ci/check-base.sh\n", step]) {
+            report.add(CI, 1, format!("ジョブ {name} が、変更の起点を決めてから (check-base.sh) `{step}` を走らせない"));
+        }
+        if !repo.text(script).contains(choice) {
+            report.add(script, 1, format!("変えた所だけを選ぶ呼び出し `{choice}` が無い"));
+        }
+    }
+    for name in KEPT {
+        let restore = "        if: env.CHECK_BASE != ''\n        uses: actions/cache/restore@";
+        let key = format!("          restore-keys: built-{name}-\n");
+        let save = format!("          key: built-{name}-${{{{ github.run_id }}}}\n");
+        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, " -B scripts/ci/build_cache.py fresh\n", "if: \"!cancelled() && env.CHECK_BASE == ''\"\n", " -B scripts/ci/build_cache.py keep\n", "if: \"!cancelled() && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@", &save];
+        if !in_order(job(ci, name), &steps) {
+            report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・残す (keep、全てを走らせる run だけ) の順でない"));
+        }
+    }
+    if !job(ci, "windows").split_once("    steps:\n").is_some_and(|(settings, _)| settings.contains(UTF8)) {
+        report.add(CI, 1, "Windows のジョブの全ての段の Python を UTF-8 にしない (PYTHONUTF8、既定の 1252 は日本語の行で落ちる)");
+    }
+    if !ci.contains(SELF_TESTS) {
+        report.add(CI, 1, "CI が検査の選び方の自己試験を走らせていない");
+    }
+    if !repo.text(CHECK_BASE).contains(EVERYTHING) {
+        report.add(CHECK_BASE, 1, "PR と push の他の run で起点を空にしない (毎朝の run が全てを走らせない)");
+    }
+    let nightly = repo.text(NIGHTLY);
+    for (line, why) in NIGHTLY_LINES {
+        if !nightly.contains(line) {
+            report.add(NIGHTLY, 1, format!("毎朝の run が{why}"));
+        }
+    }
+    for (path, line, code) in repo.code_lines("crates/", &[]) {
+        let windows = code.contains("cfg(windows)") || code.contains("cfg(target_os = \"windows\")") || code.contains("cfg!(windows)");
+        if windows && !path.starts_with(WINDOWS_HOME) && !path.starts_with("crates/sake-lint/") {
+            report.add(path, line, format!("Windows でだけ作られるコードは {WINDOWS_HOME} に置く (PR の Windows の検査は、この crate を変えたときだけ sake を Windows で動かす)"));
+        }
+    }
+}
+
+/// ジョブ `name` の中の `from` を `to` にする。
+fn in_job(repo: &mut Repo, name: &str, from: &str, to: &str) {
+    repo.edit(CI, |text| {
+        let body = job(text, name);
+        text.replacen(body, &body.replacen(from, to, 1), 1)
+    });
+}
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "changed-only",
+    kind: crate::Kind::Structure,
+    about: "PR と main の push は変えた所に関わる検査だけを走らせ (scripts/ci/affected.py)、main の全ての検査は毎朝走らせる: ジョブは scope の答えで走って scope の失敗は run の失敗になり、選ぶ検査は変更の起点を決めてから走り、途中結果は時刻を直してから使って全てを走らせる run だけが残し、毎朝の run は全件を走らせて選ぶための表を作り直し、落ちれば Issue にする。選び方の自己試験を CI が走らせ、Windows のジョブの Python は UTF-8 で書き、Windows でだけ作られる製品のコードは sake-host-native にだけ置く",
+    check: changed_only,
+    breaks: &[
+        |repo| repo.edit(CI, |text| text.replace(ANSWER, "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" | tee jobs.txt\n")),
+        |repo| repo.edit(CI, |text| text.replace(" && needs.scope.outputs.windows == 'true'", "")),
+        |repo| repo.edit(CI, |text| text.replace("      flux: ${{ steps.jobs.outputs.flux }}\n", "")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("        \"kani\": ", "        \"proofs\": ")),
+        |repo| in_job(repo, "test", "run: scripts/ci/check-base.sh", "run: true"),
+        |repo| in_job(repo, "flux", "          fetch-depth: 0\n", ""),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("affected.py windows", "affected.py jobs")),
+        |repo| repo.edit("scripts/ci/kani.py", |text| text.replace("affected.select_proofs(", "all_proofs(")),
+        |repo| in_job(repo, "lint", " -B scripts/ci/build_cache.py fresh", " --version"),
+        |repo| in_job(repo, "windows", "        if: env.CHECK_BASE != ''\n", ""),
+        |repo| in_job(repo, "test", "\"!cancelled() && env.CHECK_BASE == ''\"", "\"!cancelled()\""),
+        |repo| in_job(repo, "windows", UTF8, ""),
+        |repo| repo.edit(CI, |text| text.replace(SELF_TESTS, "        run: true\n")),
+        |repo| repo.edit(CHECK_BASE, |text| text.replace(EVERYTHING, "    *) base=\"HEAD^\" ;;\n")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace(MORNING, "    - cron: \"0 18 * * 1-6\"\n")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("    uses: ./.github/workflows/ci.yml\n", "    uses: ./.github/workflows/weekly.yml\n")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("      max-parallel: 8\n", "")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [plan, checks, maps]\n", "    needs: plan\n")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("kani.py map ", "kani.py ")),
+        |repo| repo.edit(NIGHTLY, |text| text.replace("    needs: [checks, map, maps,", "    needs: [map, maps,")),
+        |repo| repo.append("crates/sake/src/lib.rs", "#[cfg(windows)]\nfn only_there() {}"),
+    ],
+};

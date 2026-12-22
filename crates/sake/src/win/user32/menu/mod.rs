@@ -48,7 +48,6 @@ use crate::guest::Va;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
-use crate::win::gdi32::surface::Region;
 use crate::win::{Reply, access_violation};
 
 /// メニューの関数。
@@ -731,10 +730,9 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let at = ctx.at();
     let widths = widths(ctx, handle)?;
     let height_before = MenuFont::of(ctx.core().code_page).height_before();
-    let bounds = seq::window_bounds(ctx, hwnd)?;
     // 題名の欄の無いウィンドウには WM_UAHMEASUREMENUITEM を送らない (Windows 実機 guest/popmenu.golden の plain)。
     let captioned = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
-    let dc = super::needs::window_dc(ctx, hwnd, Region::rect(bounds))?;
+    let dc = super::needs::window_dc(ctx, hwnd, None)?;
     let menu = ctx.dll_mut().menus.bar_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     // 計った後で灰色にした項目は、他と同じに並べる (Windows 実機 guest/formmenu.golden の draw.enabled)。
     if menu.items.iter().any(|item| (item.grayed || item.disabled) && !item.measured || matches!(item.target, Target::Separator(_))) {

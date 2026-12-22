@@ -11,19 +11,30 @@ pub mod cases;
 mod clear;
 mod declaration;
 mod device;
+mod draw;
 mod factory;
 mod image;
 mod needs;
 mod object;
 mod perf;
+mod present;
 #[cfg(kani)]
 mod proofs;
+mod raster;
+mod rendertarget;
+mod sample;
+mod shader;
+mod state;
+mod stretch;
 mod surface;
 mod texture;
+mod update;
 mod validator;
 pub mod vtables;
 
 use std::collections::BTreeMap;
+
+use super::d3d::{D3D_OK, INVALIDCALL, NOTFOUND};
 
 /// d3d9.dll の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Default)]
@@ -39,19 +50,6 @@ pub struct D3d9 {
     /// CreateDevice が装置を作ったことがあるか。
     device_made: bool,
 }
-
-/// S_OK。
-const D3D_OK: u32 = 0;
-/// D3DERR_INVALIDCALL。
-const INVALIDCALL: u32 = 0x8876_086C;
-/// D3DERR_INVALIDDEVICE。
-const INVALIDDEVICE: u32 = 0x8876_086B;
-/// D3DERR_NOTAVAILABLE。
-const NOTAVAILABLE: u32 = 0x8876_086A;
-/// D3DERR_NOTFOUND。
-const NOTFOUND: u32 = 0x8876_0866;
-/// D3DOK_NOAUTOGEN。
-const NOAUTOGEN: u32 = 0x0876_086F;
 
 impl crate::win::ctx::DllState for D3d9 {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {

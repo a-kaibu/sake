@@ -5,7 +5,6 @@ use super::{Relocation, quiet_show_case, relocation};
 use crate::win::cases::User32Case;
 use crate::win::user32::Rect;
 
-
 /// ウィンドウの動かし方の旗 (隠れていれば 0x1C、見えていれば 0x14 に足す): 変わらない位置と大きさに SWP_NOMOVE・SWP_NOSIZE とクライアントの印を足し、大きさが変わる
 /// ときだけ WM_NCCALCSIZE を送る。全ての組。
 #[kani::proof]
@@ -174,4 +173,24 @@ fn user_ex_style_rewrite() {
         Ok(new) => assert!(new == old && (value == old || (old ^ value == 8 && value & 8 == 8))),
         Err(_) => assert!(value != old && (old & 8 == 8 || value != old + 8)),
     }
+}
+
+/// クライアントの大きさが 0 の形だけを通す。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_hidden_place_case() {
+    let style: u32 = kani::any();
+    let (visible, menu, empty): (bool, bool, bool) = kani::any();
+    let got = super::framed::hidden_place_case(visible, style, menu, empty);
+    let overlapped = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0;
+    let expected = if visible {
+        Err(User32Case::PosFrameVisible)
+    } else if !overlapped || menu {
+        Err(User32Case::PosFrameOtherStyle)
+    } else if !empty {
+        Err(User32Case::PosFrameSizedClient)
+    } else {
+        Ok(())
+    };
+    assert_eq!(got, expected);
 }

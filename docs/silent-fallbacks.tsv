@@ -6,8 +6,6 @@ crates/sake-bench/src/tally.rs	2
 crates/sake-census/src/lib.rs	2
 crates/sake-cpu/src/exec.rs	2
 crates/sake-cpu/src/exec/sse.rs	2
-crates/sake-cpu/src/exec/sse/arith.rs	1
-crates/sake-cpu/src/exec/sse/lanes.rs	3
 crates/sake-cpu/src/exec/x87/env.rs	1
 crates/sake-cpu/src/f80.rs	1
 crates/sake-cpu/src/f80/bcd.rs	2
@@ -17,9 +15,9 @@ crates/sake-cpu/src/f80/scale.rs	8
 crates/sake-cpu/src/f80/trig.rs	1
 crates/sake-cpu/src/f80/wide.rs	1
 crates/sake-cpu/src/fpu.rs	1
-crates/sake-cpu/src/ieee.rs	14
+crates/sake-cpu/src/ieee.rs	12
 crates/sake-cpu/src/ieee/approx.rs	4
-crates/sake-cpu/src/sse.rs	4
+crates/sake-cpu/src/sse/lanes.rs	3
 crates/sake-guestmem/src/region.rs	1
 crates/sake-harness/src/lib.rs	11
 crates/sake-host-fake/src/lib.rs	2
@@ -70,7 +68,7 @@ crates/sake/src/win/dsound/buffer.rs	1
 crates/sake/src/win/dsound/gain.rs	2
 crates/sake/src/win/dsound/mod.rs	2
 crates/sake/src/win/dsound/notify.rs	1
-crates/sake/src/win/gdi32/arc.rs	6
+crates/sake/src/win/gdi32/arc.rs	4
 crates/sake/src/win/gdi32/dc.rs	1
 crates/sake/src/win/gdi32/device.rs	6
 crates/sake/src/win/gdi32/device/dibits.rs	1

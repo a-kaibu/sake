@@ -4,17 +4,17 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
-use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_ansi};
+use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_encoding};
 use super::richedit::get_class_info_ex_a;
-use super::create::create_window_ex_a;
-use super::defproc::def_window_proc_a;
+use super::create::{create_window_ex_a, create_window_ex_w};
+use super::defproc::{def_window_proc_a, def_window_proc_w};
 use super::input::api::{get_async_key_state, get_active_window, get_focus, get_key_state, send_input, show_window, translate_message};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_pos, set_cursor_pos};
 use super::input::focus::set_focus;
-use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, redraw_window, release_dc, update_window};
-use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer, set_window_text_a};
-use super::{Hwnd, Window, class_key};
+use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc};
+use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer};
+use super::{Encoding, Hwnd, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -32,15 +32,14 @@ pub static APIS: [Api; 46] = [
     api!(User32, "UnregisterClassA", unregister_class_a),
     api!(User32, "GetClassInfoA", get_class_info_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "CreateWindowExA", create_window_ex_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CreateWindowExW", create_window_ex_w, crate::win::api::FirstUse::CALLED),
     api!(User32, "DestroyWindow", destroy_window),
     api!(User32, "IsWindow", is_window),
     api!(User32, "DefWindowProcA", def_window_proc_a),
-    api!(User32, "GetWindowLongA", get_window_long_a),
-    api!(User32, "SetWindowLongA", set_window_long_a),
+    api!(User32, "DefWindowProcW", def_window_proc_w),
     api!(User32, "SendMessageA", send_message_a),
     api!(User32, "SendNotifyMessageA", send_notify_message_a),
     api!(User32, "CallWindowProcA", call_window_proc_a),
-    api!(User32, "SetWindowTextA", set_window_text_a),
     api!(User32, "PostMessageA", post_message_a),
     api!(User32, "GetMessageA", get_message_a),
     api!(User32, "DispatchMessageA", dispatch_message_a),
@@ -63,6 +62,7 @@ pub static APIS: [Api; 46] = [
     api!(User32, "GetKeyState", get_key_state),
     api!(User32, "GetAsyncKeyState", get_async_key_state),
     api!(User32, "TranslateMessage", translate_message),
+    api!(User32, "WindowFromDC", window_from_dc),
     api!(User32, "GetDC", get_dc, crate::win::api::FirstUse::BOTH),
     api!(User32, "ReleaseDC", release_dc, crate::win::api::FirstUse::BOTH),
     api!(User32, "BeginPaint", begin_paint),
@@ -70,7 +70,7 @@ pub static APIS: [Api; 46] = [
     api!(User32, "InvalidateRect", invalidate_rect),
     api!(User32, "RedrawWindow", redraw_window),
     api!(User32, "UpdateWindow", update_window),
-    api!(User32, "RegisterClassExW", register_class_ex_w),
+    api!(User32, "RegisterClassExW", register_class_ex_w, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetClassInfoExA", get_class_info_ex_a),
     api!(User32, "GetClassInfoExW", get_class_info_ex_w),
 ];
@@ -106,14 +106,6 @@ pub const WS_VISIBLE: u32 = 0x1000_0000;
 pub(super) const SIZE_RESTORED: u32 = 0;
 /// 名前の長さの上限 (クラスの名前と題名)。
 pub(super) const NAME_LIMIT: usize = 256;
-/// GWL_* の番号。
-const GWL_WNDPROC: u32 = (-4i32).cast_unsigned();
-const GWL_HINSTANCE: u32 = (-6i32).cast_unsigned();
-const GWL_HWNDPARENT: u32 = (-8i32).cast_unsigned();
-const GWL_ID: u32 = (-12i32).cast_unsigned();
-pub(super) const GWL_STYLE: u32 = (-16i32).cast_unsigned();
-const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
-const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
 /// システムのウィンドウクラスの名前 (大文字)。
 pub(super) const SYSTEM_CLASSES: [&[u8]; 9] =
     [b"BUTTON", b"EDIT", b"STATIC", b"LISTBOX", b"COMBOBOX", b"SCROLLBAR", b"MDICLIENT", b"COMBOLBOX", b"#32770"];
@@ -211,15 +203,18 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32, u32)) -> Result<Reply, End> {
     let found = match name(ctx, "UnregisterClassA", class_name)? {
-        Ok(Ok(text)) => ctx.dll().find_class(&class_key(&text), instance),
+        Ok(Ok(text)) => ctx.dll().find_class(&class_key(text), instance),
         Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
     let Some(atom) = found else { return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, FALSE) };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("消すクラスが無い"))?;
-    require_ansi("UnregisterClassA", class.encoding)?;
+    require_encoding("UnregisterClassA", Encoding::Ansi, class.encoding)?;
     if class.windows.alive() {
         return ctx.fail(WinError::CLASS_HAS_WINDOWS, FALSE);
+    }
+    if ctx.dll().dcs.shares(atom) {
+        return Err(unsupported("UnregisterClassA", User32Case::ClassDcUnregister));
     }
     ctx.dll_mut().local.classes.remove(&atom);
     Ok(Reply::Return(TRUE))
@@ -255,7 +250,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     const API: &str = "GetClassInfoA";
     let found = match name(ctx, API, class_name)? {
         Ok(Ok(text)) => {
-            let key = class_key(&text);
+            let key = class_key(text);
             let own = module_class(ctx, API, &key, instance)?;
             if own.is_none() && let Some((atom, fields)) = super::sysclass::fields(ctx, API, &key, instance, class_name)? {
                 return write_class_info(ctx, wc, atom, fields);
@@ -269,7 +264,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     let Some(class) = found.and_then(|atom| ctx.dll().local.classes.get(&atom)) else {
         return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
     };
-    require_ansi(API, class.encoding)?;
+    require_encoding(API, Encoding::Ansi, class.encoding)?;
     if class.icon_replaced {
         return Err(unsupported(API, User32Case::ClassIconReplaced));
     }
@@ -319,6 +314,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Wave => crate::win::winmm::api::service(win, env, thread),
         Then::Timer => crate::win::winmm::timer::service(win, env, thread),
         Then::Create { hwnd, step } => super::create::create_step(&mut Ctx::new(win, env, at), thread, hwnd, step, result, contents),
+        Then::Clipboard(step) => super::clipboard::returned(&mut Ctx::new(win, env, at), *step),
         Then::Destroy { hwnd, step, done } => super::destroy::destroy_step(&mut Ctx::new(win, env, at), thread, hwnd, step, done),
         Then::FromPoint { hwnd, pt } => super::frompoint::answered(&Ctx::new(win, env, at), hwnd, pt, result),
         Then::Dialog { hwnd, step } => super::dialog::step(&mut Ctx::new(win, env, at), thread, hwnd, step, result),
@@ -334,6 +330,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Texts { target, rest } => Ok(crate::win::kernel32::text_calls::returned(target, rest, result)),
         Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.gdi32, win.core.code_page, thread, result),
         Then::ImageListRead(reading) => crate::win::comctl32::imagelist::read_returned(&mut Ctx::new(win, env, at), *reading, result, contents),
+        Then::Mmio(job) => crate::win::winmm::mmio::run::returned(&mut Ctx::new(win, env, at), *job, result, contents),
         Then::Retrieve(retrieve) => super::retrieve::returned(&mut Ctx::new(win, env, at), thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),
         Then::Library => crate::win::kernel32::dynamic::returned(&mut Ctx::new(win, env, at), result),
@@ -363,101 +360,4 @@ fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply,
 fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     super::derived::refuse_list(ctx.dll(), Hwnd(hwnd))?;
     Ok(Reply::Return(u32::from(hwnd == desktop::DESKTOP || ctx.dll().window(hwnd).is_some())))
-}
-
-/// GetWindowLongA・SetWindowLongA の番号 `index` が、システムのコントロール (`control`) の追加のバイト (測っていない
-/// Windows の内部の欄) を指すか。
-///
-/// # 契約
-/// - 後: コントロールで、GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT・GWL_ID・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA の
-///   どれでもない番号なら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_extra_bytes)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[must_use]
-#[flux_rs::spec(fn(u32, bool) -> bool)]
-pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
-    control && !matches!(index, GWL_WNDPROC | GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_STYLE | GWL_EXSTYLE | GWL_USERDATA)
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けないか、コントロールの追加のバイトなら `End`。デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号 (Windows で測っていない) は `Unsupported`
-/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親と番号 (親の無いウィンドウは 0)、0 以上の位置は追加のバイトの語。デスクトップは [`desktop::desktop_long`] @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
-    if hwnd == desktop::DESKTOP {
-        return desktop::desktop_long(index).map(Reply::Return).ok_or(unsupported("GetWindowLongA", User32Case::UnmeasuredDesktopLong));
-    }
-    let window = match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
-    let value = match index {
-        GWL_WNDPROC => return Ok(Reply::Return(super::control::edit::shown_proc(ctx, Hwnd(hwnd))?)),
-        GWL_HINSTANCE => window.instance,
-        GWL_HWNDPARENT => super::family::parent_word(window.family),
-        GWL_ID => super::family::id_word(window.family),
-        GWL_STYLE => window.style,
-        GWL_EXSTYLE => window.ex_style,
-        GWL_USERDATA => window.user_data,
-        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported("GetWindowLongA", User32Case::ControlExtraBytes)),
-        offset => match extra_word(&window.extra, offset) {
-            Some(value) => value,
-            None => return ctx.fail(WinError::INVALID_INDEX, 0),
-        },
-    };
-    Ok(Reply::Return(value))
-}
-
-/// # 契約
-/// - 拒む: `offset` から 4 バイトが追加のバイトの外なら `None`
-/// - 後: その位置の小さい端の語
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], u32) -> Option<u32>)]
-fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
-    let start = usize::try_from(offset).ok()?;
-    let bytes: [u8; 4] = extra.get(start..start.checked_add(4)?)?.try_into().ok()?;
-    Some(u32::from_le_bytes(bytes))
-}
-
-/// # 契約
-/// - 拒む: 測っていない様式 ([`super::place::style::style_rewrite_case`]) と拡張の様式 ([`super::place::style::ex_style_rewrite`]) の変化、モジュール・親・ゲストのクラスの子でないウィンドウの番号・コントロールの追加のバイトの書き換えなら `End`
-/// - 後: 手続き・利用者の値・ゲストのクラスの子の番号 (guest/ownedtool.golden の id)・追加のバイトの語を `value` に替え、前の値を返す。様式と拡張の様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書くか様式の列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "SetWindowLongA";
-    if let Err(reply) = window_or_fail(ctx, hwnd, 0)? {
-        return Ok(reply);
-    }
-    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
-    let old = match index {
-        GWL_WNDPROC => core::mem::replace(&mut window.proc_addr, value),
-        GWL_USERDATA => core::mem::replace(&mut window.user_data, value),
-        GWL_STYLE => return super::place::style::set_style(ctx, Hwnd(hwnd), value),
-        GWL_EXSTYLE => return super::place::style::set_ex_style(ctx, Hwnd(hwnd), value),
-        GWL_ID if window.role == super::Role::Guest && let super::Family::Child { id, .. } = &mut window.family => core::mem::replace(id, value),
-        GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID => {
-            return Err(unsupported(API, User32Case::RewriteModuleParentId));
-        }
-        _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported(API, User32Case::ControlExtraBytes)),
-        offset => {
-            let Some(old) = extra_word(&window.extra, offset) else {
-                return ctx.fail(WinError::INVALID_INDEX, 0);
-            };
-            let start = usize::try_from(offset).map_err(|_| state("追加のバイトの位置"))?;
-            if let Some(slot) = window.extra.get_mut(start..start.saturating_add(4)) {
-                slot.copy_from_slice(&value.to_le_bytes());
-            }
-            old
-        }
-    };
-    Ok(Reply::Return(old))
 }

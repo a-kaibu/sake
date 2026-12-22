@@ -4,8 +4,8 @@ name: weekly
 # (scripts/ci/weekly-report.sh)。sake-lint の weekly-checks が対象と段の揃いを確かめる。
 on:
   schedule:
-    # 毎週日曜 18:00 UTC (月曜 03:00 JST)。
-    - cron: "0 18 * * 0"
+    # 毎週日曜 5:43 JST (他の日の同じ時刻は nightly.yml)。
+    - cron: "43 20 * * 6"
   workflow_dispatch:
 
 permissions:
@@ -28,13 +28,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [decode, pe, gate]
+        target: [decode, pe, gate, ne]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
       - name: fuzz の道具
         run: |
-          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           (cd fuzz && rustup show active-toolchain || rustup toolchain install)
           cargo fuzz --version 2>/dev/null | grep -q '0\.13\.2' || cargo install --locked cargo-fuzz --version 0.13.2
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
@@ -66,7 +66,7 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - name: 変異試験の道具
         run: |
-          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           scripts/ci/z3.sh
           scripts/ci/nextest.sh
           scripts/ci/cargo-mutants.sh
@@ -99,7 +99,7 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - name: 変異試験の道具
         run: |
-          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           scripts/ci/z3.sh
           scripts/ci/nextest.sh
           scripts/ci/cargo-mutants.sh

@@ -137,7 +137,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4])
         Step::Effect(Effect::Move(handle))
     });
     if activates {
-        steps.extend(super::activation_behind(handle));
+        steps.extend(super::super::input::activated_steps(handle, super::super::input::Place::Behind, super::super::input::Focused::Settled));
     }
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags }, Check::Nothing));
     steps.push(send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::MenuInit(handle)));

@@ -218,7 +218,8 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
             let chosen = list(ctx.dll_mut(), hwnd)?.select(wparam);
             let answer = if chosen.is_some() { wparam } else { CB_ERR };
             let edit = ctx.dll().window(hwnd.0).and_then(|window| window.children.first().copied()).ok_or(state("コンボボックスの中の Edit が無い"))?;
-            ctx.dll_mut().windows.get_mut(&edit).ok_or(state("コンボボックスの中の Edit が無い"))?.text = chosen.unwrap_or_default();
+            let title = super::super::wintext::title(ctx, &chosen.unwrap_or_default())?;
+            ctx.dll_mut().windows.get_mut(&edit).ok_or(state("コンボボックスの中の Edit が無い"))?.text = title;
             ctx.set_last_error(if answer == CB_ERR { WinError::INVALID_INDEX } else { WinError::SUCCESS })?;
             Ok(Reply::Return(answer))
         }
