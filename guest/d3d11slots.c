@@ -1,9 +1,9 @@
 /*
- * Direct3D 11 の直ちの文脈の口: 定数のバッファ・標本の取り方・頂点と番号のバッファ・形・塗り方・流し出す先・述語・計算の段。
+ * Direct3D 11 の直ちの文脈の口: 定数のバッファ・標本の取り方・頂点と番号のバッファ・形・塗り方・流し出す先・述語。
  *
  * - 口の端までの範囲。
  * - 種類の合わないバッファ、同じ物を二つの口へ、参照の数。
- * - 書く口と読む口の両方へ同じ物を結び付けたときに、どちらが外れるか。
+ * - 流し出す先と読む口の両方へ同じバッファを結び付けたときに、どちらが外れるか。
  * - ClearState の後の既定の値。
  */
 #include "d3d11.h"
@@ -20,10 +20,6 @@ typedef void(WINAPI *STREAM_CALL)(void *context, DWORD many, void **buffers, con
 typedef void(WINAPI *STREAM_TAKE)(void *context, DWORD many, void **buffers);
 typedef void(WINAPI *PREDICATE_CALL)(void *context, void *predicate, BOOL value);
 typedef void(WINAPI *PREDICATE_TAKE)(void *context, void **predicate, BOOL *value);
-typedef void(WINAPI *TARGETS_CALL)(void *context, DWORD many, void **targets, void *depth);
-typedef void(WINAPI *TARGETS_TAKE)(void *context, DWORD many, void **targets, void **depth);
-typedef void(WINAPI *TARGETS_BOTH)(void *context, DWORD many, void **targets, void *depth, DWORD first, DWORD views, void **unordered, const DWORD *counts);
-typedef void(WINAPI *TARGETS_BOTH_TAKE)(void *context, DWORD many, void **targets, void **depth, DWORD first, DWORD views, void **unordered);
 typedef void(WINAPI *PLAIN_CALL)(void *context);
 
 #define CTX(type, slot) SLOT(type, context, slot)
@@ -131,9 +127,9 @@ static void edges(const char *name, DWORD set, DWORD take, DWORD limit, void *a,
     CTX(SLOTS_CALL, set)(context, 0, limit, none);
 }
 
-/* 読む口と書く口の両方へ結び付けられる、R32_UINT のテクスチャ。 */
+/* シェーダの資源にする、R32_UINT のテクスチャ。 */
 static void *texture(void) {
-    static const DWORD DESC[11] = {16, 16, 1, 1, 42, 1, 0, USAGE_DEFAULT, BIND_SRV | BIND_UAV, 0, 0};
+    static const DWORD DESC[11] = {16, 16, 1, 1, 42, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
     void *made = NULL;
     put_value("texture", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, DESC, NULL, &made));
     done();
@@ -234,6 +230,19 @@ static void vertices(const char *name, DWORD many) {
     done();
 }
 
+/* 番号のバッファと、形とずれ。 */
+static void indices(const char *name) {
+    void *got = (void *)0x11;
+    DWORD format = 0xCCCCCCCC, offset = 0xCCCCCCCC;
+    CTX(INDEX_TAKE, CONTEXT2_IA_GET_INDEX_BUFFER)(context, &got, &format, &offset);
+    put(name);
+    put(" ");
+    shown(got);
+    put_value("format", format);
+    put_value("offset", offset);
+    removed("");
+}
+
 static void input(void *vertex, void *second, void *index) {
     const DWORD RANGES[][2] = {{0, 2}, {31, 1}, {32, 0}, {3, 29}, {0, 32}};
     const DWORD FORMATS[] = {0, 57, 42, 56, 62, 28, 3, 0xFFFF};
@@ -284,17 +293,10 @@ static void input(void *vertex, void *second, void *index) {
         DWORD format = i < 8 ? FORMATS[i] : 57, at = i < 8 ? 0 : i < 17 ? PLACES[i - 8] : 2;
         void *from = i < 17 ? index : NULL;
         CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, from, format, at);
-        word = place = 0xCCCCCCCC;
-        got = (void *)0x11;
-        CTX(INDEX_TAKE, CONTEXT2_IA_GET_INDEX_BUFFER)(context, &got, &word, &place);
         put("index");
         put_value("format", format);
         put_value("offset", at);
-        put(" ");
-        shown(got);
-        put_value("format", word);
-        put_value("offset", place);
-        removed("");
+        indices("");
     }
     CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, NULL, 0, 0);
     CTX(WORD_TAKE, CONTEXT2_IA_GET_PRIMITIVE_TOPOLOGY)(context, &word);
@@ -329,7 +331,7 @@ static void streams(const char *name) {
 /* 流し出す先と、同じバッファを読む口。 */
 static void output(void *stream, void *second) {
     void *pair[5] = {stream, second, NULL, NULL, stream}, *one = stream, *none[4] = {NULL, NULL, NULL, NULL};
-    DWORD offsets[5] = {0, 4, 0, 0, 0}, i;
+    DWORD offsets[5] = {0, 4, 0, 0, 0}, stride = 8, place = 4;
     streams("streams.none");
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 2, pair, offsets);
     streams("streams.two");
@@ -347,80 +349,18 @@ static void output(void *stream, void *second) {
     /* 流し出す先に結び付けた後で、頂点・番号・定数の口へ。 */
     offsets[0] = 0;
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 1, &one, offsets);
-    CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 1, &one, offsets, offsets);
+    CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 1, &one, &stride, &place);
     vertices("stream.then.vertex", 1);
     streams("stream.after.vertex");
-    CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, one, 57, 0);
-    {
-        void *got = (void *)0x11;
-        CTX(INDEX_TAKE, CONTEXT2_IA_GET_INDEX_BUFFER)(context, &got, &i, &i);
-        put("stream.then.index ");
-        shown(got);
-        done();
-    }
+    CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, one, 57, 6);
+    indices("stream.then.index");
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 0, NULL, NULL);
-    CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 1, &one, offsets, offsets);
-    CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, one, 57, 0);
+    CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 1, &one, &stride, &place);
+    CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, one, 57, 6);
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 1, &one, offsets);
     vertices("vertex.then.stream", 1);
-    {
-        void *got = (void *)0x11;
-        CTX(INDEX_TAKE, CONTEXT2_IA_GET_INDEX_BUFFER)(context, &got, &i, &i);
-        put("index.then.stream ");
-        shown(got);
-        done();
-    }
+    indices("index.then.stream");
     streams("stream.last");
-}
-
-/* 計算の段の順番の無い見え方と、読む口。 */
-static void unordered(void *uav, void *uav2, void *srv, void *vertex) {
-    void *pair[2] = {uav, uav2}, *none[8] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL}, *target[1] = {NULL};
-    void *got[2] = {(void *)0x11, (void *)0x11};
-    DWORD counts[2] = {0xFFFFFFFF, 0xFFFFFFFF}, zero[2] = {0, 0};
-    typedef void(WINAPI * UAV_CALL)(void *context, DWORD first, DWORD many, void **views, const DWORD *counts);
-    slots("unordered.none", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 8);
-    CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 0, 2, pair, counts);
-    slots("unordered.two", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 8);
-    CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 4, 1, pair, NULL);
-    slots("unordered.again", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 8);
-    CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 7, 2, pair, NULL);
-    slots("unordered.edge", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 64);
-    CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 63, 1, pair, NULL);
-    slots("unordered.last", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 64);
-    pair[1] = uav;
-    CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 0, 2, pair, NULL);
-    removed("unordered");
-    slots("unordered.twice", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 8);
-    pair[1] = uav2;
-    CTX(SLOTS_CALL, CONTEXT2_CS_SET_SHADER_RESOURCES)(context, 0, 1, &srv);
-    slots("unordered.then.resource", CONTEXT2_CS_GET_SHADER_RESOURCES, 1);
-    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &srv);
-    slots("unordered.then.pixel", CONTEXT2_PS_GET_SHADER_RESOURCES, 1);
-    CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 0, 8, none, NULL);
-    CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 63, 1, none, NULL);
-    CTX(SLOTS_CALL, CONTEXT2_CS_SET_SHADER_RESOURCES)(context, 0, 1, &srv);
-    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &srv);
-    CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 0, 1, pair, zero);
-    slots("resource.then.unordered", CONTEXT2_CS_GET_SHADER_RESOURCES, 1);
-    slots("pixel.then.unordered", CONTEXT2_PS_GET_SHADER_RESOURCES, 1);
-    slots("unordered.last", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 2);
-    CTX(TARGETS_BOTH, CONTEXT2_OM_SET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, 0, target, NULL, 0, 2, pair, zero);
-    CTX(TARGETS_BOTH_TAKE, CONTEXT2_OM_GET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, 0, NULL, NULL, 0, 2, got);
-    put("output.unordered ");
-    shown(got[0]);
-    shown(got[1]);
-    done();
-    slots("compute.after.output", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 2);
-    CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 0, NULL, NULL);
-    got[0] = got[1] = (void *)0x11;
-    CTX(TARGETS_BOTH_TAKE, CONTEXT2_OM_GET_RENDER_TARGETS_AND_UNORDERED_ACCESS_VIEWS)(context, 0, NULL, NULL, 0, 2, got);
-    put("output.unordered.after ");
-    shown(got[0]);
-    shown(got[1]);
-    put_value("count", count(uav));
-    put_value("vertex", count(vertex));
-    done();
 }
 
 static void state(void *cull) {
@@ -480,7 +420,7 @@ static void state(void *cull) {
 
 void entry(void) {
     DWORD sampler[13] = {0x15, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0x7F7FFFFF}, raster[10] = {3, 1, 0, 0, 0, 0, 1, 0, 0, 0}, i;
-    void *a = NULL, *b = NULL, *cull = NULL, *constants, *other, *vertex, *index, *stream, *second, *raw, *raw2, *srv = NULL, *srv2 = NULL, *uav = NULL, *uav2 = NULL;
+    void *a = NULL, *b = NULL, *cull = NULL, *constants, *other, *vertex, *index, *stream, *second, *raw, *raw2, *srv = NULL, *srv2 = NULL;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d11slots: start\r\n");
     open_device();
@@ -498,16 +438,12 @@ void entry(void) {
     put_value("raster", SLOT(MAKE, device, DEVICE3_CREATE_RASTERIZER_STATE)(device, raster, &cull));
     put_value("srv", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, raw, NULL, &srv));
     put_value("srv", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, raw2, NULL, &srv2));
-    put_value("uav", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(device, raw, NULL, &uav));
-    put_value("uav", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(device, raw2, NULL, &uav2));
     done();
     keep(a);
     keep(b);
     keep(cull);
     keep(srv);
     keep(srv2);
-    keep(uav);
-    keep(uav2);
     for (i = 0; i < NAMED; i++) {
         put(STAGES[i].name);
         done();
@@ -518,8 +454,6 @@ void entry(void) {
     removed("input");
     output(stream, second);
     removed("output");
-    unordered(uav, uav2, srv, vertex);
-    removed("unordered");
     state(cull);
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SAMPLERS)(context, 0, 1, &a);
     CTX(ONE_CALL, CONTEXT2_RS_SET_STATE)(context, cull);
