@@ -5,7 +5,9 @@ import re
 import subprocess
 import tempfile
 from types import SimpleNamespace
+import tomllib
 import unittest
+from unittest import mock
 
 import affected
 
@@ -262,6 +264,14 @@ class Others(Case):
         self.assertEqual(affected.native_guests(self.change({"crates/sake-cli/src/main.rs": "x"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"Cargo.toml": "x = 1"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"rust-toolchain.toml": "x"})), (None, None))
+        with mock.patch.object(affected, "SLOW", frozenset({"alpha"})):
+            # 時間のかかるゲストは標本に入れず、変えたときは動かす。
+            self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "slow"})), ({"beta"}, set()))
+            self.assertEqual(affected.native_guests(self.change({"guest/alpha.c": "slow"})), ({"alpha"}, set()))
+
+    def test_every_slow_guest_is_still_listed(self):
+        listed = tomllib.loads((affected.ROOT / affected.GUESTS).read_text(encoding="utf-8"))["guest"]
+        self.assertLessEqual(affected.SLOW, {row["name"] for row in listed})
 
     def test_a_long_list_is_picked_evenly(self):
         self.assertEqual(affected.spread(["a", "b", "c", "d"], 2), {"a", "c"})

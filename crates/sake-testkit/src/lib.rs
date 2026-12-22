@@ -150,12 +150,12 @@ include!(concat!(env!("OUT_DIR"), "/guests.rs"));
 
 #[cfg(test)]
 mod tests {
-    use sake_guestbuild::native::{FIRST_INPUT, uses_the_desktop};
+    use sake_guestbuild::native::{FIRST_INPUTS, uses_the_desktop};
 
     use super::GUESTS;
 
     #[test]
-    fn the_first_input_is_a_compared_window_guest() {
-        assert!(GUESTS.iter().any(|guest| guest.name == FIRST_INPUT && guest.golden.is_some() && uses_the_desktop(guest.exe)));
+    fn the_first_inputs_are_compared_window_guests() {
+        assert!(FIRST_INPUTS.iter().all(|name| GUESTS.iter().any(|guest| guest.name == *name && guest.golden.is_some() && uses_the_desktop(guest.exe))));
     }
 }
