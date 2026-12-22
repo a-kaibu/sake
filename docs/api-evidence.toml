@@ -1315,6 +1315,12 @@ kani = "imm_status_notices"
 domain = "開閉・変換の状態・文の状態の前と後の全ての組"
 
 [[check]]
+apis = ["kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
+clauses = []
+kani = "only_minus_one_continues"
+domain = "任意の 32 ビットの答え"
+
+[[check]]
 apis = ["kernel32!CancelWaitableTimer"]
 clauses = []
 kani = "waitable_cancel_reply"
@@ -1403,6 +1409,12 @@ apis = ["kernel32!CreateFileA"]
 clauses = []
 kani = "create_file_refuses_marked_files"
 domain = "任意の 32 ビットの属性・開き方・旗と書くかどうか"
+
+[[check]]
+apis = ["kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW"]
+clauses = []
+kani = "backed_extents_stay_inside_the_file"
+domain = "任意の 64 ビットのファイルの大きさと指定した大きさ"
 
 [[check]]
 apis = ["kernel32!CreateFileMappingA"]
@@ -2061,6 +2073,12 @@ kani = "seh_block_round_trip"
 domain = "配送の状態の全ての欄と、置く番地の全ての 32 ビットの値"
 
 [[check]]
+apis = ["kernel32!RemoveVectoredExceptionHandler", "kernel32!RemoveVectoredContinueHandler", "kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
+clauses = []
+kani = "vectored_numbers_are_fresh"
+domain = "任意の使った範囲 (0 を含まない) と先頭・末尾"
+
+[[check]]
 apis = ["kernel32!ResetEvent", "kernel32!SetEvent"]
 clauses = []
 kani = "event_mark_counts"
@@ -2077,6 +2095,12 @@ apis = ["kernel32!SetEndOfFile"]
 clauses = []
 kani = "host_resize_has_no_continuation"
 domain = "SetEndOfFile の長さを変える要求"
+
+[[check]]
+apis = ["kernel32!SetEndOfFile"]
+clauses = []
+kani = "mapped_files_are_not_cut"
+domain = "任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ"
 
 [[check]]
 apis = ["kernel32!SetFileAttributesA", "kernel32!GetFileAttributesA"]
@@ -2220,6 +2244,12 @@ apis = ["kernel32!WideCharToMultiByte"]
 clauses = []
 kani = "codepage_utf8_encode_is_measured"
 domain = "UTF-8 の書き方"
+
+[[check]]
+apis = ["kernel32!WriteFile", "kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW"]
+clauses = []
+kani = "mapped_writes_stay_inside_the_backing"
+domain = "任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身"
 
 [[check]]
 apis = ["kernel32!lstrcatA"]
@@ -2750,6 +2780,12 @@ kani = "autocomplete_refusals"
 domain = "SHAutoComplete の旗・Edit・COM の確かめと答え"
 
 [[check]]
+apis = ["user32!AddClipboardFormatListener", "user32!RemoveClipboardFormatListener"]
+clauses = []
+kani = "clipboard_listeners_are_a_set"
+domain = "任意の二つの窓"
+
+[[check]]
 apis = ["user32!AdjustWindowRect", "user32!AdjustWindowRectEx"]
 clauses = []
 kani = "user_window_edges"
@@ -2810,6 +2846,12 @@ apis = ["user32!ClipCursor"]
 clauses = []
 kani = "user_clip_release"
 domain = "囲いを解く呼び出しの答え"
+
+[[check]]
+apis = ["user32!CloseClipboard"]
+clauses = []
+kani = "clipboard_adds_the_missing_text_formats"
+domain = "文字の形式の有無の全ての組"
 
 [[check]]
 apis = ["user32!CreateCaret", "user32!SetCaretPos", "user32!GetCaretPos", "user32!DestroyCaret"]
@@ -2991,6 +3033,12 @@ kani = "user_frame_outside"
 domain = "見えるウィンドウの枠が画面の外にあるかの判定。±4096 の全ての長方形の組。メッセージの列を除く"
 
 [[check]]
+apis = ["user32!EmptyClipboard", "user32!GetClipboardOwner", "user32!GetClipboardSequenceNumber"]
+clauses = []
+kani = "clipboard_empties"
+domain = "任意の形式と手"
+
+[[check]]
 apis = ["user32!EndDialog", "user32!GetDialogBaseUnits"]
 clauses = []
 kani = "user_dialog_end_value"
@@ -3080,6 +3128,24 @@ kani = "user_class_name_clipped"
 apis = ["user32!GetClassNameA"]
 clauses = []
 kani = "user_system_class_atoms_differ"
+
+[[check]]
+apis = ["user32!GetClipboardData", "user32!SetClipboardData"]
+clauses = []
+kani = "clipboard_text_formats_round_trip"
+domain = "任意の番号"
+
+[[check]]
+apis = ["user32!GetClipboardData"]
+clauses = []
+kani = "clipboard_sources_are_placed"
+domain = "文字の形式の有無の全ての組と作る形式"
+
+[[check]]
+apis = ["user32!GetClipboardFormatNameA"]
+clauses = []
+kani = "clipboard_names_fit_the_buffer"
+domain = "4 バイトまでの任意の名前と任意の大きさ"
 
 [[check]]
 apis = ["user32!GetDC", "user32!ReleaseDC"]
@@ -3333,6 +3399,12 @@ test = "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay"
 domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA の進み。文字列の写しとゲストの読み書きを除く"
 
 [[check]]
+apis = ["user32!OpenClipboard", "user32!CloseClipboard", "user32!GetOpenClipboardWindow"]
+clauses = []
+kani = "clipboard_opens_for_one_window"
+domain = "任意の二つの窓 (NULL を含む) とスレッドの同じかどうか"
+
+[[check]]
 apis = ["user32!PostMessageA"]
 clauses = []
 kani = "user_posting"
@@ -3363,6 +3435,12 @@ domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重�
 # 登録の五行だけの SHA-256 (CRLF): f1446008e07c0d0b4c60fe2886728a342f62bd5b667fbb89732f905c44804331
 # 元の w/s/a は別プロセス。classexw は 2 種の W 照会の成功も含めた別の PE で、三手順と引数なしの通しを比較。
 # A の照会の所有者、短い宣言の後の W 照会の失敗も観測したが、いずれも実装の照会範囲・golden には含めない。
+
+[[check]]
+apis = ["user32!RegisterClipboardFormatW"]
+clauses = []
+kani = "clipboard_wide_names_are_ascii"
+domain = "任意の 2 語の名前"
 
 [[check]]
 apis = ["user32!RemoveMenu"]
@@ -3399,6 +3477,30 @@ apis = ["user32!SendMessageA"]
 clauses = []
 kani = "user_control_dialog_codes"
 domain = "コントロールへ送った WM_GETDLGCODE の答え。他のメッセージの答えは guest/dxclick.c・dxmenu.c の縦断試験"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!CountClipboardFormats", "user32!EnumClipboardFormats", "user32!IsClipboardFormatAvailable", "user32!GetPriorityClipboardFormat", "user32!GetClipboardSequenceNumber"]
+clauses = []
+kani = "clipboard_places_in_order"
+domain = "任意の違う二つの形式と任意の問い"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!CountClipboardFormats"]
+clauses = []
+kani = "clipboard_replaces_the_same_format"
+domain = "任意の形式と二つの手"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!GetClipboardData"]
+clauses = []
+kani = "clipboard_text_is_terminated"
+domain = "5 バイトまでの任意の中身と形式"
+
+[[check]]
+apis = ["user32!SetClipboardViewer", "user32!GetClipboardViewer", "user32!ChangeClipboardChain"]
+clauses = []
+kani = "clipboard_viewer_is_the_last_set"
+domain = "任意の窓 (NULL を含む)"
 
 [[check]]
 apis = ["user32!SetForegroundWindow"]
@@ -3533,6 +3635,12 @@ apis = ["user32!SystemParametersInfoA"]
 clauses = []
 kani = "user_animation_shape"
 domain = "SystemParametersInfoA の SPI_GETANIMATION"
+
+[[check]]
+apis = ["user32!TranslateAcceleratorA"]
+clauses = []
+kani = "user_accelerator_first_match"
+domain = "任意の二行の表と任意の値の仮想キーか文字。合う行と、止まる組。メッセージの送る順は guest/translateaccel.c の縦断試験"
 
 [[check]]
 apis = ["user32!TranslateMessage", "user32!ToAsciiEx", "user32!ToUnicode"]

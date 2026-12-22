@@ -573,11 +573,27 @@ RUST = r"^(?:crates/(?!sake-lint/).*\.(?:rs|toml|txt)|Cargo\.(?:toml|lock)|rust-
 BUILD = r"^(?:Cargo\.(?:toml|lock)|rust-toolchain\.toml)$"
 
 
+def flux_dependencies(root, crates):
+    """`crates` が依存するリポジトリの crate の名前 (間接の依存まで。試験とビルドだけの依存は除く)。"""
+    found, left = set(), set(crates)
+    while left:
+        manifest = tomllib.loads((root / "crates" / left.pop() / "Cargo.toml").read_text(encoding="utf-8"))
+        names = {name for name in manifest.get("dependencies", {}) if (root / "crates" / name / "Cargo.toml").is_file()} - found
+        found |= names
+        left |= names
+    return found
+
+
 def flux_files(change):
-    """Flux で検査する変えたソース。None は全て。"""
+    """Flux で検査するソース。None は全て。変えたソースと、変えた crate が依存する crate の全てのソース。
+
+    Flux は、検査に含めないソースで定めた型を他の crate から使うと拒む (E0999)。
+    """
     if matches(change, BUILD) or matches(change, r"^scripts/ci/flux\.sh$"):
         return None
-    return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
+    changed = {path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file()}
+    used = flux_dependencies(change.root, {path.split("/")[1] for path in changed})
+    return sorted(changed | {file.relative_to(change.root).as_posix() for name in used for file in (change.root / "crates" / name / "src").rglob("*.rs") if file.name != "proofs.rs"})
 
 
 def select_proofs(change, table, proofs):

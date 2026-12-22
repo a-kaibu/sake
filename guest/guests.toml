@@ -3408,3 +3408,27 @@ golden = true
 name = "acmstream"
 about = "音の圧縮の流れの引数ごとの答え、頭の印の移り変わり、形式の勧め (acmFormatSuggest) と管理の数 (acmMetrics) を測るゲスト (`guest/acmstream.c`)。"
 golden = true
+
+[[guest]]
+name = "vectored"
+about = "ベクタ化された例外のハンドラと続ける時のハンドラ (AddVectoredExceptionHandler・AddVectoredContinueHandler) の順・答え・取り外しのゲスト (`guest/vectored.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "filemapro"
+about = "ファイルを裏に持つ読むだけと書くまで共有の写像 (CreateFileMappingA・W) の中身・WriteFile との一貫性・残る間に変えるときの答えのゲスト (`guest/filemapro.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "clipboard"
+about = "クリップボードの縦断シナリオのゲスト (`guest/clipboard.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clipboard2"
+about = "クリップボードの作られた文字の形式の中身・手・見る窓の鎖のゲスト (`guest/clipboard2.c`)。"
+golden = true
+codepage = 1252
