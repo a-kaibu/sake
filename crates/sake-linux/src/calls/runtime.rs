@@ -1,14 +1,15 @@
-//! C のランタイム (glibc) が始めに使うシステムコール: 乱数、資源の上限、名前、やり直せる区間、パイプの間の sendfile。
+//! C のランタイム (glibc) が始めに使うシステムコール: 乱数、資源の上限、名前、やり直せる区間。
 
 use sake::guest::host_len;
 use sake::host::{Clock, Console, Control};
+use sake_files::store::Store;
 use sake_guestmem::region::Region;
 
-use crate::calls::{Outcome, Service, TRANSFER_LIMIT, direction, output};
+use crate::calls::{Outcome, Service, TRANSFER_LIMIT};
 use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::{Direction, Failure};
+use crate::mman::Failure;
 use crate::thread::NAME;
 
 /// 一度に作る乱数の長さ。
@@ -71,7 +72,7 @@ fn narrowed((now, highest): (u64, u64), most: u32) -> [u8; 8] {
     [a, b, c, d, e, f, g, h]
 }
 
-impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
+impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// getrandom(2)。
     ///
     /// # 契約
@@ -223,31 +224,5 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     fn number(&mut self, at: u32, cpu: u32) -> Result<bool, Failure> {
         let cpus = u64::from(cpu).wrapping_shl(32).to_le_bytes();
         Ok(self.memory.copy_out(at.wrapping_add(CPU_AT), &cpus)? == 8 && self.memory.copy_out(at.wrapping_add(NODE_AT), &[0; 8])? == 8)
-    }
-
-    /// sendfile(2)・sendfile64(2)。`offset` は読み始める位置の番地で、`wide` ならその欄は 64 ビット。
-    ///
-    /// # 契約
-    /// - 拒む: 位置を読めなければ EFAULT、読めない記述子から・書けない記述子へなら EBADF、位置があれば ESPIPE (パイプに位置は無い)、パイプからなら EINVAL
-    /// - 後: 標準入力はパイプなので、いつも断る @test(runtime_calls_match_linux)
-    /// - 変える: self.memory
-    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, u32, bool) -> Result<u32, Failure>)]
-    pub(super) fn send_file(&mut self, to: u32, from: u32, offset: u32, wide: bool) -> Result<u32, Failure> {
-        if wide {
-            self.given::<8>(offset)?;
-        } else {
-            self.given::<4>(offset)?;
-        }
-        if !matches!(direction(from), Some(Direction::Read)) {
-            return Err(Errno::BadDescriptor.into());
-        }
-        if offset != 0 {
-            return Err(Errno::NotSeekable.into());
-        }
-        output(to)?;
-        Err(Errno::Invalid.into())
     }
 }

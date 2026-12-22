@@ -5,8 +5,11 @@ use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use sake::host::Clock as _;
 use sake::run::Reference;
+use sake_files::store::InMemory;
 use sake_host_native::NativeHost;
+use sake_linux::disk::Disk;
 use sake_linux::end::{End, Signal};
 use sake_linux::run::{Options, Outcome, run};
 use sake_linux::stack::{Contents, Identity};
@@ -17,6 +20,9 @@ use self::input::StandardInput;
 
 /// コマンドの名前。
 pub(crate) const COMMAND: &str = "linux";
+
+/// 根のディレクトリの権限。木はこの実行だけのもので、使う人が持つ。
+const ROOT_MODE: u16 = 0o755;
 
 /// 動かすもの。
 #[derive(Debug, PartialEq, Eq)]
@@ -71,6 +77,7 @@ fn finish(outcome: &Outcome) -> ExitCode {
                 Signal::Trap => 133,
                 Signal::FloatingPoint => 136,
                 Signal::Segmentation => 139,
+                Signal::Pipe => 141,
             })
         }
         end @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) => {
@@ -108,5 +115,12 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     if let Some(steps) = invocation.steps {
         options.step_limit = steps;
     }
-    finish(&run(&mut host, &mut StandardInput::new(io::stdin()), &mut Reference, &exe, contents, options))
+    let mut disk = match Disk::new(identity, ROOT_MODE, InMemory::new(crate::FILES_MAX), host.wall()) {
+        Ok(disk) => disk,
+        Err(failure) => {
+            eprintln!("sake: ファイルの木を作れない: {failure:?}");
+            return ExitCode::from(crate::NOT_EXITED);
+        }
+    };
+    finish(&run(&mut host, &mut StandardInput::new(io::stdin()), &mut disk, &mut Reference, &exe, contents, options))
 }

@@ -1,3 +1,4 @@
+a_position_is_a_page_and_a_place_in_it	9	全ての 64 ビットの位置
 a_right_needs_both_masks_and_reading	1	頼む権限と上限の全ての 32 ビットの値
 a_sought_place_is_never_negative	1	今の位置・大きさ・動かす量の全ての 64 ビットの値、五つの数え始め (大きさと隙間は 0 以上)。答えが整数の足し算と同じで、断るのは負か桁あふれか探す所に無いときだけ
 absent_device_names	16	9 バイトまでの全てのバイト列の名前

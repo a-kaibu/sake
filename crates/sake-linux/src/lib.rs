@@ -25,6 +25,7 @@
 extern crate flux_core;
 
 pub mod calls;
+pub mod disk;
 pub mod elf;
 pub mod end;
 pub mod errno;

@@ -11,9 +11,13 @@ use std::process::{Command, Stdio};
 use std::os::unix::fs::MetadataExt as _;
 
 use proptest::prelude::*;
+use kome::Duration;
+use sake::host::Clock as _;
 use sake::run::{Executor, Reference};
 use sake_harness::Scratch;
 use sake_host_fake::{Behavior, FakeHost};
+use sake_files::store::InMemory;
+use sake_linux::disk::Disk;
 use sake_linux::end::{End, Signal};
 use sake_linux::input::Whole;
 use sake_linux::run::{Options, run};
@@ -21,6 +25,12 @@ use sake_linux::stack::{Contents, Identity};
 use sake_testkit::linux;
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};
 use sake_wasmi::Wasmi;
+
+#[cfg(test)]
+mod files;
+/// 乱数の場面。
+#[cfg(test)]
+mod scenes;
 
 /// 試験の道具の結果 (失敗は試験が見せる)。
 type Tried<T> = Result<T, Box<dyn std::error::Error>>;
@@ -98,16 +108,22 @@ fn compile(name: &str) -> Tried<Placed> {
 impl Placed {
     /// この機械の Linux で動かした結果と、そのときの識別。
     fn native(&self, arguments: &[&str], input: &[u8]) -> Tried<(Seen, Identity)> {
-        let mut child = fixed(&self.path)
-            .args(arguments)
+        let mut command = fixed(&self.path);
+        command.args(arguments);
+        let own = std::fs::metadata("/proc/self")?;
+        Placed::watch(command, (own.uid(), own.gid()), input)
+    }
+
+    /// 使う人とグループ `owner` で走る命令 `command` の結果と、そのときの識別。
+    fn watch(mut command: Command, owner: (u32, u32), input: &[u8]) -> Tried<(Seen, Identity)> {
+        let mut child = command
             .env_clear()
             .envs(ENVIRONMENT)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()?;
-        let own = std::fs::metadata("/proc/self")?;
-        let identity = Identity { user: own.uid(), group: own.gid(), process: child.id(), parent: std::process::id() };
+        let identity = Identity { user: owner.0, group: owner.1, process: child.id(), parent: std::process::id() };
         let mut stdin = child.stdin.take().ok_or("標準入力が無い")?;
         let output = std::thread::scope(|scope| {
             // 読まずに終わるゲストもあるので、書けなくてもよい。
@@ -123,7 +139,12 @@ impl Placed {
     }
 
     /// sake で動かした結果。
-    fn sake<X: Executor>(&self, mut executor: X, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
+    fn sake<X: Executor>(&self, executor: X, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
+        self.bounded(executor, identity, arguments, input, STEPS)
+    }
+
+    /// sake で、`step_limit` 個までの命令で動かした結果。
+    fn bounded<X: Executor>(&self, mut executor: X, identity: Identity, arguments: &[&str], input: &[u8], step_limit: u64) -> Tried<Seen> {
         let path = CString::new(self.path.as_str())?;
         let arguments: Vec<CString> = arguments.iter().map(|text| CString::new(*text)).collect::<Result<_, _>>()?;
         let mut words: Vec<&CStr> = vec![&path];
@@ -133,8 +154,9 @@ impl Placed {
         let contents = Contents { path: &path, arguments: &words, environment: &environment, identity };
         // この機械の、置ける最も低い番地。
         let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse()?;
-        let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, &mut Whole(input), &mut executor, &self.exe, contents, Options { lowest, step_limit: STEPS, ..Options::default() });
+        let mut host = FakeHost::new(Behavior { step_cost: Duration::from_nanos(10), ..Behavior::default() });
+        let mut disk = Disk::new(identity, 0o700, InMemory::new(1 << 28), host.wall()).map_err(|failure| format!("{failure:?}"))?;
+        let outcome = run(&mut host, &mut Whole(input), &mut disk, &mut executor, &self.exe, contents, Options { lowest, step_limit, ..Options::default() });
         let end = match outcome.end {
             End::Exited(code) => Finish::Exited(i32::from(code)),
             End::Signaled(signal) => Finish::Signaled(number(signal)),
@@ -165,6 +187,7 @@ const fn number(signal: Signal) -> i32 {
         Signal::Trap => 5,
         Signal::FloatingPoint => 8,
         Signal::Segmentation => 11,
+        Signal::Pipe => 13,
     }
 }
 

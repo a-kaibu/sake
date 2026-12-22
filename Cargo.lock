@@ -528,6 +528,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-guestmem",
 ]
 
 [[package]]
@@ -624,6 +625,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-cpu",
+ "sake-files",
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",

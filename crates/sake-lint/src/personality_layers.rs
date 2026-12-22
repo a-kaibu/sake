@@ -26,8 +26,9 @@ const PERSONALITIES: [(&str, &Layers); 3] = [
             ("thread", &["errno", "stack"]),
             ("segments", &["errno"]),
             ("signals", &["end", "errno"]),
-            ("calls", &["end", "errno", "input", "mman", "segments", "signals", "thread"]),
-            ("run", &["calls", "elf", "end", "input", "mman", "segments", "signals", "stack", "thread"]),
+            ("disk", &["stack"]),
+            ("calls", &["disk", "end", "errno", "input", "mman", "segments", "signals", "thread"]),
+            ("run", &["calls", "disk", "elf", "end", "input", "mman", "segments", "signals", "stack", "thread"]),
         ],
     ),
 ];

@@ -2,16 +2,18 @@
 
 use sake::host::{Clock, Console, Control, WallClock};
 use sake_cpu::alu::low32;
+use sake_files::store::Store;
 use sake_guestmem::region::Region;
 
 use crate::calls::Service;
+use crate::disk::stamp;
 use crate::end::{Case, state};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
 
 /// 1 秒のナノ秒。
-const SECOND: u64 = 1_000_000_000;
+pub(super) const SECOND: u64 = 1_000_000_000;
 
 /// 時刻の欄の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,9 +26,34 @@ pub(super) enum Shape {
 
 /// 秒と、その中のナノ秒。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Moment {
-    seconds: u64,
-    nanos: u64,
+pub(super) struct Moment {
+    pub(super) seconds: u64,
+    pub(super) nanos: u64,
+}
+
+/// ゲストの渡す、秒とナノ秒 (かマイクロ秒) の組。
+pub(super) type Pair = (i64, u32);
+
+/// 32 ビットずつの組。
+///
+/// # 契約
+/// - 後: 小さい端からの、符号つきの秒と、残り
+///
+/// 篩型で絞らない: 並びはどれでも (ゲストが決める)
+#[flux_rs::spec(fn([u8; 8]) -> Pair)]
+pub(super) fn narrow_pair([a, b, c, d, e, f, g, h]: [u8; 8]) -> Pair {
+    (i64::from(i32::from_le_bytes([a, b, c, d])), u32::from_le_bytes([e, f, g, h]))
+}
+
+/// 64 ビットずつの組。32 ビットのプロセスのナノ秒の、上の半分は見ない。
+///
+/// # 契約
+/// - 後: 小さい端からの、符号つきの秒と、残りの下の 32 ビット
+///
+/// 篩型で絞らない: 並びはどれでも (ゲストが決める)
+#[flux_rs::spec(fn([u8; 16]) -> Pair)]
+pub(super) const fn wide_pair([a, b, c, d, e, f, g, h, i, j, k, l, _, _, _, _]: [u8; 16]) -> Pair {
+    (i64::from_le_bytes([a, b, c, d, e, f, g, h]), u32::from_le_bytes([i, j, k, l]))
 }
 
 /// 始まりからのナノ秒の数の時刻。
@@ -44,9 +71,9 @@ const fn moment(nanos: u64) -> Moment {
 ///
 /// # 契約
 /// - 後: 1970 年 1 月 1 日 0 時 (UTC) からの秒とナノ秒。それより前なら 0 @test(sake-linux calls::time::tests::the_wall_clock_counts_from_1970)
-const fn since_1970(wall: WallClock) -> Moment {
-    let ticks = wall.utc.saturating_sub(WallClock::EPOCH_1970);
-    Moment { seconds: ticks / 10_000_000, nanos: (ticks % 10_000_000).wrapping_mul(100) }
+pub(super) fn since_1970(wall: WallClock) -> Moment {
+    let now = stamp(wall);
+    Moment { seconds: now.seconds.cast_unsigned(), nanos: u64::from(now.nanos) }
 }
 
 /// 32 ビットの欄を二つ並べる。
@@ -62,7 +89,7 @@ const fn pair(first: u32, second: u32) -> [u8; 8] {
     [a, b, c, d, e, f, g, h]
 }
 
-impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
+impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// clock_gettime(2)。
     ///
     /// # 契約

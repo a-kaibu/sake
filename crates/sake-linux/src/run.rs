@@ -11,10 +11,12 @@ use sake_cpu::{Cpu, Reg};
 use sake_cpu::exec::{Exit, cpuid};
 use sake_cpu::inst::Trap;
 use sake_cpu::segment::Selectors;
+use sake_files::store::Store;
 use sake_process::abort::{Abort, remaining};
 use sake_process::space::{Ran, Space, Why};
 
 use crate::calls::{self, Service};
+use crate::disk::Disk;
 use crate::elf::{self, ElfError};
 use crate::end::{End, Signal, Unsupported, state};
 use crate::input::Input;
@@ -73,18 +75,18 @@ struct Process<R> {
 ///
 /// # 契約
 /// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・入力なら、出力と終わり方は Linux と同じ @test(sort_orders_like_linux)
-/// - 変える: executor, host, input
+/// - 変える: disk, executor, host, input
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn<H, I, X>(&mut H, &mut I, &mut X, &[u8], Contents, Options) -> Outcome)]
-pub fn run<H: Clock + Console + Control, I: Input, X: Executor>(host: &mut H, input: &mut I, executor: &mut X, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
+#[flux_rs::spec(fn<H, I, S, X>(&mut H, &mut I, &mut Disk<S>, &mut X, &[u8], Contents, Options) -> Outcome)]
+pub fn run<H: Clock + Console + Control, I: Input, S: Store, X: Executor>(host: &mut H, input: &mut I, disk: &mut Disk<S>, executor: &mut X, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
     let region = executor.begin();
     let mut process = match load(host, input, region, exe, contents, options) {
         Ok(process) => process,
         Err(end) => return Outcome { end, steps: 0, peak_guest_bytes: 0 },
     };
     let end = loop {
-        match process.advance(host, input, executor, options) {
+        match process.advance(host, input, disk, executor, options) {
             Ok(None) => {}
             Ok(Some(end)) | Err(end) => break end,
         }
@@ -155,13 +157,13 @@ impl<R: sake_guestmem::region::Region> Process<R> {
     /// - 後: プロセスが終わっていればその終わり方、続くなら `None`
     /// - 変える: executor, host, self
     /// - 失敗: 変えうる executor, host, self — 進める途中で止まる
-    fn advance<H: Clock + Console + Control, I: Input, X: Executor<Region = R>>(&mut self, host: &mut H, input: &mut I, executor: &mut X, options: Options) -> Result<Option<End>, End> {
+    fn advance<H: Clock + Console + Control, I: Input, S: Store, X: Executor<Region = R>>(&mut self, host: &mut H, input: &mut I, disk: &mut Disk<S>, executor: &mut X, options: Options) -> Result<Option<End>, End> {
         let left = remaining(host, self.steps, options.step_limit)?;
         let exit = self.execute(host, executor, left)?;
         let end = match exit {
             Exit::Budget => return Ok(None),
             Exit::Trap(Trap::Interrupt(calls::VECTOR)) => {
-                let mut service = Service { memory: &mut self.memory, host, input, thread: &mut self.own, segments: &mut self.segments, signals: &mut self.signals };
+                let mut service = Service { memory: &mut self.memory, host, input, disk, thread: &mut self.own, segments: &mut self.segments, signals: &mut self.signals };
                 match service.call(&mut self.cpu)? {
                     calls::Outcome::Continue => {
                         self.cpu.selectors = self.cpu.selectors.returned();

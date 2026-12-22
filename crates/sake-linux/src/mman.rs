@@ -11,7 +11,7 @@ use sake_process::areas::{Area, Areas, Kind, highest_gap, lowest_gap};
 use sake_process::space::{PAGE_BYTES, Space, is_accessible, page_down, page_up, within_page};
 
 use crate::elf::{Image, Malformed, Segment, StackMark};
-use crate::end::{Case, End, state};
+use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::stack::Stack;
 
@@ -65,13 +65,15 @@ const MAP_LOCKED: u32 = 0x2000;
 const MAP_HUGETLB: u32 = 0x4_0000;
 const MAP_FIXED_NOREPLACE: u32 = 0x10_0000;
 
-/// 標準の入出力の向き。
+/// 対応づけを頼まれた記述子の指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
     /// 読める端 (標準入力)。
     Read,
     /// 書ける端 (標準出力と標準エラー)。
     Write,
+    /// 中身のあるファイルかディレクトリか、ゲストの作ったパイプ。
+    File,
 }
 
 /// ゲストへ返る失敗か、実行を止める理由。
@@ -83,6 +85,8 @@ pub enum Failure {
     Unsupported(Case),
     /// 実行を止める。
     End(End),
+    /// システムコールの送ったシグナルで終わる。
+    Killed(Signal),
 }
 
 impl From<Errno> for Failure {
@@ -537,7 +541,7 @@ impl<R: Region> ProcessMemory<R> {
                 Ok(()) => {}
                 Err(Failure::Errno(_)) => return Ok(now),
                 Err(Failure::End(end)) => return Err(end),
-                Err(Failure::Unsupported(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
+                Err(Failure::Unsupported(_) | Failure::Killed(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
             }
         } else if new > old {
             let reach = new.saturating_add(PAGE_BYTES);
@@ -582,12 +586,14 @@ const fn fixed(start: u64, bytes: u64, lowest: u64) -> Result<u64, Failure> {
 #[flux_rs::spec(fn(Direction, u32, u32) -> Failure)]
 const fn refused_pipe(direction: Direction, kind: u32, bits: u32) -> Failure {
     match kind {
+        MAP_SHARED | MAP_PRIVATE | MAP_SHARED_VALIDATE if matches!(direction, Direction::File) => Failure::Unsupported(Case::FileMapping),
         MAP_SHARED | MAP_PRIVATE if bits & PROT_EXEC != 0 => Failure::Unsupported(Case::PipeMapping),
         MAP_SHARED_VALIDATE => Failure::Unsupported(Case::PipeMapping),
         MAP_SHARED | MAP_PRIVATE => match direction {
             Direction::Write => Failure::Errno(Errno::Access),
             Direction::Read if kind == MAP_SHARED && bits & PROT_WRITE != 0 => Failure::Errno(Errno::Access),
             Direction::Read => Failure::Errno(Errno::NoDevice),
+            Direction::File => Failure::Unsupported(Case::FileMapping),
         },
         _ => Failure::Errno(Errno::Invalid),
     }
