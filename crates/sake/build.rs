@@ -229,12 +229,13 @@ fn spi_table(guest: &Path, out: &Path, parameters: &Path) -> Result<(), Box<dyn 
     Ok(())
 }
 
-/// Direct3D 9 の状態の最初の値と、状態のブロックの覚える番号の表。読んだ golden を返す。
-fn d3d9_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
-    let (states, blocks) = (guest.join("d3d9state.golden"), guest.join("d3d9block.golden"));
-    emit(out, &states, "d3d9_state.rs", d3d9::states)?;
+/// Direct3D 9 の能力の表と、状態のブロックの覚える番号の表。読んだ golden を返す
+fn d3d9_tables(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let blocks = guest.join("d3d9block.golden");
     emit(out, &blocks, "d3d9_blocks.rs", d3d9::state_blocks)?;
-    Ok([states, blocks])
+    let mut files = vec![blocks];
+    files.extend(direct3d_tables(guest, out, "d3d9", "d3d9_table.rs", d3d9::generate)?);
+    Ok(files)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -303,18 +304,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dxfont = dxfont_tables(&guest, &out)?;
     let d3d8state = guest.join("d3d8state.golden");
     emit(&out, &d3d8state, "d3d8_state.rs", d3d8::generate_state)?;
-    let [d3d9state, d3d9block] = d3d9_tables(&guest, &out)?;
+    let d3d9state = guest.join("d3d9state.golden");
+    emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
     let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localealt, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
     files.extend(menu_files);
-    files.push(d3d9block);
     files.extend(exports_goldens);
     files.extend(dwfonts);
     files.extend(dxfont);
     files.extend(fold_tables(&guest, &out)?);
     files.extend(direct3d_tables(&guest, &out, "d3d8", "d3d8_table.rs", d3d8::generate)?);
-    files.extend(direct3d_tables(&guest, &out, "d3d9", "d3d9_table.rs", d3d9::generate)?);
+    files.extend(d3d9_tables(&guest, &out)?);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     files.extend(gdiplus_tables(&guest, &out)?);
     walk(&guest.join("crt"), &mut files)?;
