@@ -478,19 +478,6 @@ pub(in crate::win) const fn next_window_handle(next: u32) -> Option<(u32, u32)> 
 }
 
 impl User {
-    /// 名前とモジュールでクラスを探す。
-    ///
-    /// # 契約
-    /// - 拒む: その名前とモジュールのクラスが無ければ `None`
-    /// - 後: そのクラスのアトム @test(the_gui_scenario_matches_windows)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&Self, &[u8], u32) -> Option<u16>)]
-    pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
-        self.local.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
-    }
-
     /// 次のアトム。尽きたら `None`。
     ///
     /// # 契約
@@ -763,6 +750,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
     &input::track::APIS,
     &menu::APIS,
     &menu::insert::APIS,
+    &menu::edit::APIS,
     &menu::rect::APIS,
     &menu::set::APIS,
     &menu::state::APIS,

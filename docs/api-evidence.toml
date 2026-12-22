@@ -63,6 +63,30 @@ kani = "comctl_init_decision"
 domain = "InitCommonControlsEx の決め方 decide の全 u32 入力。InitCommonControls は decide を呼ばず登録を変えないことはコードの形で、Windows との照合は guest/commctl.c の縦断試験。窓のクラスの登録自体を除く。"
 
 [[check]]
+apis = ["ddraw!DirectDrawCreateClipper"]
+clauses = []
+kani = "ddraw_clipper_refusals"
+domain = "受けない引数の答えと出力先を書くかどうか"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirectDrawSurface7::GetClipper", "ddraw!IDirectDrawSurface7::GetDDInterface", "ddraw!IDirectDrawSurface::GetClipper"]
+clauses = []
+kani = "ddraw_lending_adds_one_reference"
+domain = "渡したオブジェクトの参照の数"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::Blt"]
+clauses = []
+kani = "ddraw_distances_cover_every_coordinate"
+domain = "転送先の矩形の中の画素の位置"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::Blt"]
+clauses = []
+kani = "ddraw_empty_rects_hold_no_pixel"
+domain = "一次面へ転送できる矩形"
+
+[[check]]
 apis = ["ddraw!IDirectDrawSurface7::BltFast"]
 clauses = []
 test = "sake::translated translated::the_ddclip_scenario_translated_matches_windows"
@@ -79,6 +103,12 @@ apis = ["dsound!DirectSoundCreate8", "dsound!IDirectSound::CreateSoundBuffer"]
 clauses = []
 kani = "dsound_desc_shape"
 domain = "DSBUFFERDESC の全ての大きさの形"
+
+[[check]]
+apis = ["dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_algorithm_verdicts"
+domain = "DSBUFFERDESC の 3D の算法の扱い"
 
 [[check]]
 apis = ["dsound!IDirectSound::CreateSoundBuffer"]
@@ -370,10 +400,10 @@ kani = "copy_errors"
 domain = "写すときの全ての記憶域の失敗"
 
 [[check]]
-apis = ["kernel32!CreateDirectoryA", "kernel32!CreateDirectoryW"]
+apis = ["kernel32!CreateDirectoryA", "kernel32!CreateDirectoryW", "kernel32!CreateThread"]
 clauses = []
 kani = "directory_security_fields"
-domain = "CreateDirectory のセキュリティ属性の記述子の欄"
+domain = "CreateDirectory と CreateThread のセキュリティ属性の記述子の欄"
 
 [[check]]
 apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA", "kernel32!OpenEventA"]
@@ -735,6 +765,12 @@ kani = "temp_name_shape"
 domain = "GetTempFileNameA の名前の形"
 
 [[check]]
+apis = ["kernel32!GetThreadPriority", "kernel32!SetThreadPriority"]
+clauses = []
+kani = "thread_priorities_round_trip"
+domain = "優先度の語の対応"
+
+[[check]]
 apis = ["kernel32!GetTickCount64"]
 clauses = []
 kani = "tick_clock_euclidean_order"
@@ -988,6 +1024,12 @@ kani = "set_attributes_by_kind"
 domain = "任意の 32 ビットの属性の値とファイル・ディレクトリ"
 
 [[check]]
+apis = ["kernel32!SetFilePointerEx", "kernel32!SetFilePointer"]
+clauses = []
+kani = "seek_moves_within_signed_positions"
+domain = "動かした後の位置"
+
+[[check]]
 apis = ["kernel32!SetWaitableTimer"]
 clauses = []
 kani = "waitable_due_nanos"
@@ -1056,6 +1098,18 @@ apis = ["kernel32!VirtualQuery"]
 clauses = []
 kani = "load_touch_marks_writable_pages"
 domain = "VirtualQuery が断る再配置で書き換えたページ"
+
+[[check]]
+apis = ["kernel32!WaitForMultipleObjects"]
+clauses = []
+kani = "wait_counts_one_to_sixty_four"
+domain = "待てる対象の数"
+
+[[check]]
+apis = ["kernel32!WaitForMultipleObjects"]
+clauses = []
+kani = "wait_values_keep_the_place"
+domain = "済んだ待ちの値と位置"
 
 [[check]]
 apis = ["kernel32!WaitForSingleObject"]
@@ -1511,6 +1565,12 @@ test = "sake win::user32::geometry_tests::exhaustive_client_coordinates"
 domain = "原点と点の各軸が i32 の両端・-1・0・1 の全 625 組。画面とクライアント間の 32 ビット変換と往復"
 
 [[check]]
+apis = ["user32!CreateMenu", "user32!CreatePopupMenu"]
+clauses = []
+kani = "menu_handles_never_repeat"
+domain = "新しいメニューのハンドル"
+
+[[check]]
 apis = ["user32!CreateWindowExA"]
 clauses = []
 kani = "user32_shown"
@@ -1783,6 +1843,12 @@ test = "sake win::user32::geometry_tests::exhaustive_rect_displacements"
 domain = "矩形の四辺と変位の各軸が i32 の両端・-1・0・1 の全 15625 組。平行移動・拡張の折り返しと逆転を検査。ゲストメモリは除く"
 
 [[check]]
+apis = ["user32!InsertMenuA", "user32!AppendMenuA"]
+clauses = []
+kani = "null_names_become_separators"
+domain = "項目の旗と名前の番地が決める種類"
+
+[[check]]
 apis = ["user32!InsertMenuItemA"]
 clauses = []
 kani = "user_insert_menu_item_shape"
@@ -1839,6 +1905,12 @@ domain = "Sake の同じ i686 ゲストの Windows 実測 11 行と、固定版 
 apis = ["user32!MapWindowPoints"]
 clauses = []
 kani = "user_family_points_moved"
+
+[[check]]
+apis = ["user32!ModifyMenuA"]
+clauses = []
+kani = "modified_menu_targets"
+domain = "取り替えた項目の行き先と壊すサブメニュー"
 
 [[check]]
 apis = ["user32!MonitorFromPoint", "user32!MonitorFromRect", "user32!MonitorFromWindow", "user32!EnumDisplayMonitors"]
@@ -2051,6 +2123,12 @@ apis = ["version!GetFileVersionInfoSizeA", "version!GetFileVersionInfoSizeW", "v
 clauses = []
 kani = "version_full_size"
 domain = "GetFileVersionInfoSizeA の大きさ"
+
+[[check]]
+apis = ["winmm!mciGetErrorStringA"]
+clauses = []
+kani = "mci_error_codes_stay_in_the_table"
+domain = "文を引く番号"
 
 [[check]]
 apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]

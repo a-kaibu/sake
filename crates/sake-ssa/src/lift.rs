@@ -635,8 +635,8 @@ impl Exec<'_> {
             | Op::Bit { .. }
             | Op::Pushad
             | Op::Popad
-            | Op::Pushfd
-            | Op::Popfd
+            | Op::Pushf { .. }
+            | Op::Popf { .. }
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into

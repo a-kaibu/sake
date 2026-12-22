@@ -1,7 +1,7 @@
 // 性能のゲート: node node/bench.mjs <sake_node.wasm> <ゲストのディレクトリ> [--against <変更前のリポジトリ>] [--update]
 //
 // 試験のゲストを Node のホストで、翻訳したブロック (V8) と参照実行器で何度か動かし、
-// 時間は中央値を、数 (命令・翻訳・呼び返し・記憶) はそのままを、docs/bench.json の基準と比べる。
+// 数 (命令・翻訳・呼び返し・記憶) を docs/bench.json の基準と比べる。
 // - 数は決まった入力から決まるので、基準と違えば落ちる (増えたら退行、減ったら基準を書き直す)。
 // - 時間は記録した機械の時間と比べない: CI のランナーは CPU の種類も混み具合も毎回違い、記録した機械の時間との
 //   比は 1.5 倍以上揺れる (同じコードで 436〜733 ms)。基準の時間は書き直すときの参考として残す。
@@ -16,7 +16,9 @@
 //   - 中央値が上限を超えたら組を測り直し、二度とも超えたときだけ落ちる (本当の退行は二度とも超える)。
 //   CPU 時間は実行の全体 (翻訳したブロックの Module・Instance・初回呼び出しを含む) を数える。翻訳した Wasm の
 //   バイト数と命令の並びは数のゲート (wasm_bytes・engine_bytes・sake bench の生成物の一覧) が決まった値で確かめる。速度の比 (`speedups`) は翻訳したブロックが
-//   参照実行器より何倍速いかで、前後の比較とは別に確かめる (両方が同じだけ遅くなると比は変わらない)。
+//   参照実行器より何倍速いかで、前後の比較とは別に確かめる (両方が同じだけ遅くなると比は変わらない)。隣の仕事は
+//   時間を延ばすだけなので、比には各側の回の最小の実行時間 (`run_ms`) を使い、シナリオは一回ずつ交互に動かす
+//   (一つのシナリオの全ての回が混んだ間に入ると、中央値の比はコードを変えなくても 4 から 2.64 まで落ちた)。
 // - 記憶は docs/memory-budget.json の内訳ごとの上限を超えたら落ちる。内訳はどれも測る (測らない内訳を予算に
 //   書かない)。process はシナリオごとに別の Node のプロセスで一度動かしたときの最大の RSS (V8 が作った機械語、
 //   Module・Instance、JavaScript のオブジェクト、GC 待ちを含む実際のプロセスの記憶)。記憶の値は繰り返した回の最大。
@@ -36,9 +38,14 @@ const median = (values) => {
   return sorted[Math.floor(sorted.length / 2)];
 };
 
+// 回の最小: 割り込まれて延びた回を捨てる。
+const least = (values) => Math.min(...values);
+
+// 全てのシナリオを `repeat` 回ずつ、一回ごとに交互に動かす順 (混んだ間を一つのシナリオに偏らせない)。
+const interleaved = (names, repeat) => Array.from({ length: repeat }, () => names).flat();
+
 // 前後の比較の一組: 各側の回の CPU 時間 (マイクロ秒) の最小の比 (後 / 前)。どちらも 0 なら 1。
 function pairRatio(after, before) {
-  const least = (values) => Math.min(...values);
   const [a, b] = [least(after), least(before)];
   return b === 0 ? (a === 0 ? 1 : Infinity) : a / b;
 }
@@ -65,6 +72,9 @@ if (process.argv[2] === "--test-ab") {
   assert.deepEqual(await verdict([1.3, 1.4, 1.2], again([1.0, 1.05, 0.98]), 1.15), { medians: [1.3, 1.0], slower: false });
   assert.deepEqual(await verdict([1.5, 1.5, 1.5], again([1.5, 1.4, 1.6]), 1.15), { medians: [1.5, 1.5], slower: true });
   assert.equal(measuredAgain, 2);
+  // 回の半分より多くが割り込まれても、最小は割り込まれない回の時間のまま。
+  assert.equal(least([48, 47, 20, 49, 50]), 20);
+  assert.deepEqual(interleaved(["a", "b"], 3), ["a", "b", "a", "b", "a", "b"]);
   process.exit(0);
 }
 
@@ -175,9 +185,11 @@ const measured = measuredPath === undefined ? {} : JSON.parse(fs.readFileSync(me
 for (const name of Object.keys(bench.scenarios)) {
   if (measuredPath !== undefined && measured[name] === undefined) throw new Error(`${measuredPath} に ${name} の値が無い`);
 }
-for (const [name, scenario] of measuredPath === undefined ? Object.entries(bench.scenarios) : []) {
-  const results = [];
-  for (let at = 0; at < bench.repeat; at++) results.push(await once(Sake, wasm, scenario, slowdown));
+const names = measuredPath === undefined ? Object.keys(bench.scenarios) : [];
+const runs = new Map(names.map((name) => [name, []]));
+for (const name of interleaved(names, bench.repeat)) runs.get(name).push(await once(Sake, wasm, bench.scenarios[name], slowdown));
+for (const [name, results] of runs) {
+  const scenario = bench.scenarios[name];
   for (const result of results) {
     if (!result.report.end.startsWith("Exited")) throw new Error(`${name}: ${result.report.end}`);
   }
@@ -201,7 +213,7 @@ for (const [name, scenario] of measuredPath === undefined ? Object.entries(bench
     process_rss_bytes: memory.rss,
     v8_heap_bytes: memory.heap,
     load_ms: median(results.map((result) => ms(result.loadNanos))),
-    run_ms: median(results.map((result) => ms(result.runNanos))),
+    run_ms: least(results.map((result) => ms(result.runNanos))),
     instantiate_ms: median(results.map((result) => ms(result.instantiateNanos))),
     first_call_ms: median(results.map((result) => ms(result.firstCallNanos))),
   };
