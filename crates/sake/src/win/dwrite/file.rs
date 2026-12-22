@@ -27,6 +27,8 @@ const TIME_BYTES: usize = 8;
 const BAD_KEY: u32 = 0x8898_5007;
 /// DWRITE_FONT_FILE_TYPE_OPENTYPE_COLLECTION。
 const COLLECTION_FILE: u32 = 3;
+/// DWRITE_FONT_FACE_TYPE_OPENTYPE_COLLECTION。
+const COLLECTION_FACE: u32 = 2;
 
 /// 書き込みの時刻が `time` で、道筋が `path` のファイルの鍵。
 ///
@@ -192,7 +194,7 @@ pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) 
 ///
 /// # 契約
 /// - 拒む: ファイルでないポインタか、機械に無いか、集まりでない書体のファイルなら `End`。書けない出力先なら access violation
-/// - 後: 受けるかに 1、ファイルの種類に 3 (書体の集まり)、実体の種類に表の種類、実体の数を書いて S_OK。初めての書体の実体の準備なら最後のエラーが 0 @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwfirstfile::the_default_host_matches_windows)
+/// - 後: 受けるかに 1、ファイルの種類に 3 (書体の集まり)、実体の種類に 2 (書体の集まり)、実体の数を書いて S_OK。初めての書体の実体の準備なら最後のエラーが 0 @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwfirstfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -201,10 +203,9 @@ pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) 
 pub(super) fn analyze(ctx: &mut Ctx<'_, '_, Dwrite>, (this, supported, kind_out, face, faces): (u32, Va, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFile::Analyze";
     let (_, path) = file_of(ctx, API, this)?;
-    let (file, kind) = needs::collection_file(ctx, API, path)?;
-    let count = measured(file.faces.len())?;
+    let count = measured(needs::collection_faces(ctx, API, path)?)?;
     works(ctx, Work::Table)?;
-    for (out, word) in [(supported, 1), (kind_out, COLLECTION_FILE), (face, kind), (faces, count)] {
+    for (out, word) in [(supported, 1), (kind_out, COLLECTION_FILE), (face, COLLECTION_FACE), (faces, count)] {
         if let Err(reply) = ctx.write_or_raise(out, &word.to_le_bytes())? {
             return Ok(reply);
         }

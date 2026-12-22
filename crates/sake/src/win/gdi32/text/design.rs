@@ -162,6 +162,20 @@ impl FontFile {
         Some(face.cmap.binary_search_by_key(&point, |&(known, _)| known).ok().and_then(|at| face.cmap.get(at)).map_or(0, |&(_, glyph)| glyph))
     }
 
+    /// 初めの面の head の表の変更の時刻 (FILETIME)。
+    ///
+    /// # 契約
+    /// - 拒む: 面が無いか、head を読めないか、FILETIME に収まらなければ `None`
+    /// - 後: 1904 年からの秒を、1601 年からの 100 ナノ秒にした数 @test(sake::guests dwobj::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> Option<u64>)]
+    pub(in crate::win) fn modified(&self) -> Option<u64> {
+        /// 1601 年から 1904 年までの秒。
+        const EPOCHS: u64 = 9_561_628_800;
+        let head = self.face_tables(0)?.1.get(*b"head")?;
+        let seconds = (u64::from(head.u32(28)?) << 32) | u64::from(head.u32(32)?);
+        seconds.checked_add(EPOCHS)?.checked_mul(10_000_000)
+    }
+
     /// `face` 番目の面の meta の表の、`tag` の並び (コンマで区切った字句)。
     ///
     /// # 契約

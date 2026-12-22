@@ -7,8 +7,9 @@ use super::held::kind;
 use super::object::Kind;
 use super::{Dwrite, real};
 use crate::end::End;
-use crate::guest::{Va, le_bytes};
+use crate::guest::{Va, host_len, le_bytes};
 use crate::win::Reply;
+use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
@@ -96,6 +97,21 @@ pub(super) fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Re
         Ok(()) => Reply::Return(S_OK),
         Err(reply) => reply,
     })
+}
+
+/// ゲストの `at` から `size` バイトを読む。
+///
+/// # 契約
+/// - 拒む: 読む途中で実行が止まれば `End`
+/// - 後: バイト列。読めなければ access violation の答え @test(sake::guests dwface::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地と大きさはどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
+pub(super) fn read_bytes(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, size: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    let (process, place) = (ctx.process(), ctx.at());
+    abi::read_vec(process, ctx.env(), at, host_len(size)).or_raise(place)
 }
 
 /// 名前の単位の数を、ゲストの 32 ビットの数で。

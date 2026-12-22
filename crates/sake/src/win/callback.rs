@@ -52,6 +52,8 @@ pub enum Then {
         /// 送った者。
         sender: crate::win::user32::paint::PaintSender,
     },
+    /// IDWriteFontFace::GetGlyphRunOutline の受け手の方法の続き ([`crate::win::dwrite::outline`])。
+    Sink(Box<crate::win::dwrite::outline::Sink>),
     /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
     Wave,
     /// マルチメディアの時計のスレッドの続き (次の手続きか待ち)。
