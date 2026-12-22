@@ -36,6 +36,23 @@ pub(super) fn long_metric(table: Reader<'_>, whole: usize, index: usize) -> Opti
     Some((advance, table.i16(bearing)?))
 }
 
+/// cmap の (3, 10) の対応の表。
+///
+/// # 契約
+/// - 拒む: その対応が無いか、読めなければ `None`
+/// - 後: 初めの (3, 10) の行の指す所からの表 @test(the_groups_map_characters)
+#[flux_rs::spec(fn(Reader) -> Option<Reader>)]
+fn full_repertoire(cmap: Reader<'_>) -> Option<Reader<'_>> {
+    for index in 0..usize::from(cmap.u16(2)?) {
+        let at = index.checked_mul(8)?.checked_add(4)?;
+        if (cmap.u16(at)?, cmap.u16(at.checked_add(2)?)?) == (3, 10) {
+            let start = usize::try_from(cmap.u32(at.checked_add(4)?)?).ok()?;
+            return Some(Reader { bytes: cmap.bytes.get(start..)? });
+        }
+    }
+    None
+}
+
 /// cmap の (3, 10) の形式 12 の対応の、符号位置 `point` のグリフの番号。
 ///
 /// # 契約
@@ -45,14 +62,7 @@ pub(super) fn long_metric(table: Reader<'_>, whole: usize, index: usize) -> Opti
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(Reader, u32) -> Option<u16>)]
 fn grouped(cmap: Reader<'_>, point: u32) -> Option<u16> {
-    let mut table = None;
-    for index in 0..usize::from(cmap.u16(2)?) {
-        let at = index.checked_mul(8)?.checked_add(4)?;
-        if (cmap.u16(at)?, cmap.u16(at.checked_add(2)?)?) == (3, 10) {
-            table = Some(Reader { bytes: cmap.bytes.get(usize::try_from(cmap.u32(at.checked_add(4)?)?).ok()?..)? });
-        }
-    }
-    let table = table?;
+    let table = full_repertoire(cmap)?;
     if table.u16(0)? != 12 {
         return None;
     }
