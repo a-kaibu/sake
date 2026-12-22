@@ -13,8 +13,7 @@ flux-rs.workspace = true
 sake-guestmem.workspace = true
 
 [dev-dependencies]
-# (unaligned: macOS は 8 の倍数でない長さのコマンドも読む)
-object = { workspace = true, features = ["macho", "unaligned"] }
+object.workspace = true
 proptest.workspace = true
 
 [lints]

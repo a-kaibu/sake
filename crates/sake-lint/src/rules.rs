@@ -416,6 +416,7 @@ pub const RULES: &[Rule] = &[
     crate::agents::RULE,
     crate::parked_swapped::RULE,
     crate::windows_fields::RULE,
+    crate::workspace_features::RULE,
     crate::ctx_needs::RULE,
     com::VTABLES_RULE,
     Rule {

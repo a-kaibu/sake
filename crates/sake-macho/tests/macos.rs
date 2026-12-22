@@ -170,17 +170,23 @@ fn every_file_starts_as_on_macos() {
     }
 }
 
-/// 別に書かれた解析 (object) の読むセグメントの始まり・大きさ・内容と、置いた範囲が合うことを確かめる。
-fn segments_agree(file: &[u8]) {
+/// 別に書かれた解析 (object) の読むセグメントの始まり・大きさ・内容と、置いた範囲が合うことを確かめる。object が最後まで読めれば真
+/// (macOS が受け付ける、8 の倍数でない長さのコマンドを object は読まない)。
+fn segments_agree(file: &[u8]) -> bool {
     use object::macho::{MachHeader64, SegmentCommand64};
     use object::read::macho::{MachHeader as _, Segment as _};
     use object::Endianness;
 
-    let Ok(image) = load(file, 0) else { return };
+    let Ok(image) = load(file, 0) else { return true };
     // (幾つもの CPU のものは、表の無いファイルの試験が一つずつ見る)
-    let Ok(head) = MachHeader64::<Endianness>::parse(file, 0) else { return };
+    let Ok(head) = MachHeader64::<Endianness>::parse(file, 0) else { return true };
     let mut commands = head.load_commands(Endianness::Little, file, 0).unwrap();
-    while let Some(command) = commands.next().unwrap() {
+    loop {
+        let command = match commands.next() {
+            Ok(Some(command)) => command,
+            Ok(None) => return true,
+            Err(_) => return false,
+        };
         let Some((segment, _)) = SegmentCommand64::<Endianness>::from_command(command).unwrap() else { continue };
         let (address, size) = (segment.vmaddr(Endianness::Little), segment.vmsize(Endianness::Little));
         let bytes = segment.data(Endianness::Little, file).unwrap();
@@ -197,12 +203,11 @@ fn segments_agree(file: &[u8]) {
     }
 }
 
-/// 記録したファイルの全てで、object の読むものと合う (macOS が受け付ける、8 の倍数でない長さのコマンドも在る)。
+/// 記録したファイルの全てで、object の読むものと合う。
 #[test]
 fn recorded_segments_read_the_same_as_object() {
-    for (_, file) in files() {
-        segments_agree(&file);
-    }
+    let unread: Vec<&str> = files().into_iter().filter(|(_, file)| !segments_agree(file)).map(|(name, _)| name).collect();
+    assert_eq!(unread, ["sections-one-more"]);
 }
 
 /// 記録したファイルの頭とコマンドを、幾つかのバイトだけ変えたもの。
