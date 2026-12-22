@@ -24,6 +24,7 @@ static const WCHAR S_CONTROL[] = {'\n', 'a', '\t', 0x200B, 0xAD, 0x0E01, '\n', '
 static const WCHAR S_PRIVATE[] = {0xE000, 'a', 0xE001, 0xFFFF};
 
 static void *fallback;
+static DWORD wanted_style = 0, wanted_stretch = 5;
 static void mapped(const WCHAR *string, DWORD total, DWORD start, DWORD length, void *from, const WCHAR *family, DWORD weight) {
     DWORD covered = MARK, scale = MARK;
     void *font = (void *)MARK;
@@ -31,7 +32,7 @@ static void mapped(const WCHAR *string, DWORD total, DWORD start, DWORD length, 
     source_text = string;
     source_length = total;
     SetLastError(MARK);
-    hr = SLOT(fallback, 3, MAPFN)(fallback, (void *)&source, start, length, from, family, weight, 0, 5, &covered, &font, &scale);
+    hr = SLOT(fallback, 3, MAPFN)(fallback, (void *)&source, start, length, from, family, weight, wanted_style, wanted_stretch, &covered, &font, &scale);
     add("map \"");
     if (family != NULL) {
         add_wide(family);
@@ -97,6 +98,27 @@ static void maps(void) {
     guarded("null source", null_source);
     guarded("null locale", null_locale);
 }
+/* 太さ・幅・傾きを変えて、もとの家族と代わりの家族のどの書体になるか。0x2758 は太さ 400 の Segoe UI に無い。 */
+static void shapes(void) {
+    static const WCHAR S_BAR[] = {0x2758, 'a', 0x2758};
+    static const DWORD SHAPES[][3] = {{400, 2, 5}, {700, 1, 5}, {300, 0, 5}, {550, 0, 3}, {900, 2, 9}, {1, 0, 1}, {999, 0, 5}, {350, 0, 5}, {600, 0, 5}, {400, 3, 5}, {400, 0, 10}, {400, 0, 0}};
+    DWORD i;
+    for (i = 0; i < COUNT(SHAPES); i++) {
+        wanted_style = SHAPES[i][1];
+        wanted_stretch = SHAPES[i][2];
+        add_field("shape ", SHAPES[i][0]);
+        add_field(",", wanted_style);
+        add_field(",", wanted_stretch);
+        flush();
+        mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, GOTHIC, SHAPES[i][0]);
+        mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, ABSENT, SHAPES[i][0]);
+        mapped(S_PLAIN, COUNT(S_PLAIN), 3, 3, collection, ABSENT, SHAPES[i][0]);
+        mapped(S_THAI, COUNT(S_THAI), 1, 3, collection, ABSENT, SHAPES[i][0]);
+        mapped(S_BAR, COUNT(S_BAR), 0, 3, collection, ABSENT, SHAPES[i][0]);
+    }
+    wanted_style = 0;
+    wanted_stretch = 5;
+}
 static void colors(void) {
     static const unsigned short GLYPHS[] = {36, 2102};
     static const DWORD ADVANCES[] = {0x41000000u, 0x41800000u};
@@ -157,6 +179,7 @@ void entry(void) {
     source_locale = JAPANESE;
     walked(S_PLAIN, COUNT(S_PLAIN), ABSENT);
     walked(S_THAI, COUNT(S_THAI), ABSENT);
+    shapes();
     colors();
     line(" release", release(fallback));
     put("dwfall: done\r\n");
