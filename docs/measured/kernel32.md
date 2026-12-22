@@ -443,7 +443,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
 
 - EnumSystemLocalesEx(LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL): 913 の地域を列挙の順に、中立なら 0x11、特定なら 0x21 の
-  旗で呼ぶ。NULL の呼び戻しは ERROR_INVALID_PARAMETER。
+  旗で呼ぶ。LOCALE_ALTERNATE_SORTS は並べ方だけが違う 15 の地域を旗 4 で呼ぶ (guest/localealt.golden)。NULL の呼び戻しは ERROR_INVALID_PARAMETER。
 - GetLocaleInfoEx: 名前は大文字と小文字を区別しない。NULL と !x-sys-default-locale は利用者の既定。大きさ 0 は要る
   単位の数、足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、知らない種類は ERROR_INVALID_FLAGS。
 - GetLocaleInfoEx の中立の名前 "ja"・"en" (guest/localedef.golden の def.ja.*・def.en.*): ja-JP・en-US と違うのは六つの種類
@@ -520,6 +520,15 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## 画面の言語 (guest/uilang.ja-golden、808 日本語版、2026-12-20)
 
 - GetUserDefaultUILanguage・GetSystemDefaultUILanguage・GetSystemDefaultLangID は三つとも 0x0411 を返し、最後のエラーを変えない。英語版の CI の値は guest/uilang.golden (CI の Windows で取る)。
+
+## 番地の値の待ち (guest/waitaddr.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- WaitOnAddress・WakeByAddressSingle・WakeByAddressAll は kernelbase (api-ms-win-core-synch-l1-2-0) だけが書き出す。kernel32 からの GetProcAddress は NULL と 127。
+- 大きさは 1・2・4・8 だけで、他は番地に触れずに FALSE と 87。境界に合わない番地も待てる。値が違えば待たずに TRUE、時間切れは FALSE と 1460。TRUE は最後のエラーを変えない。
+- 起こされれば値が変わっていなくても TRUE。値が変わっただけでは起きない。起こす側は番地に触れず (NULL でもよい)、待つスレッドの無いときに起こした分は残らない。WakeByAddressSingle は先に待ったスレッドから起こす。
+- 起きるのは同じ番地を待つスレッドだけで、待つ大きさは関わらない (隣のバイトを待つスレッドは起きない)。
+- 8 バイトの値は LOCK CMPXCHG8B で読むので、書けない番地では書くアクセス違反 (4 バイトは読むだけのページで待てる)。
+- 読めない番地で抜けると、ntdll の待つスレッドの列に消えたスタックの記録が残り、同じ列 (番地 32 バイトごと) の後の呼び出しは終わらないことがある。sake は列に加える前に値を読むので残らない。
 
 ## 空の名前・根を消す・探す順 (guest/mmiowide.golden・mmioname.golden・bestfit.golden、CI の Windows、2026-12-22)
 

@@ -4,7 +4,7 @@
 use kome::Access;
 use kome::ProcessId;
 
-use super::table::Table;
+use super::table::{Table, Word};
 use super::{Backings, Memory, MemoryBroken, PAGE, PAGE_LAST, Transfer};
 use crate::guest::len64;
 use sake_cpu::exec;
@@ -18,9 +18,9 @@ const TABLE_PAGES: usize = 2;
 /// # 契約
 /// - 拒む: 表がまだ無ければ `None`
 /// - 後: そのプロセスの表
-#[flux_rs::sig(fn(&Backings, process: ProcessId) -> Option<&Table>)]
-fn table_for_access(backings: &Backings, process: ProcessId) -> Option<&Table> {
-    backings.tlbs.0.get(&process)
+#[flux_rs::sig(fn(&Backings, process: ProcessId) -> Option<&Table<W>>)]
+fn table_for_access<W: Word>(backings: &Backings, process: ProcessId) -> Option<&Table<W>> {
+    W::table(&backings.tlbs, process)
 }
 
 /// CPU のアクセスの種類を kome のアクセスの種類にする。
@@ -45,12 +45,12 @@ impl Memory<'_> {
     /// - 後: 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)。答えは Table::fill と同じで、表が無ければ Any
     /// - 変える: self.backings
     #[flux_rs::sig(fn(&mut Self, addr: u64, access: Access) -> Filled)]
-    pub(super) fn fill_table(&mut self, addr: u64, access: Access) -> Filled {
+    pub(super) fn fill_table<W: Word>(&mut self, addr: u64, access: Access) -> Filled {
         let Backings { tlbs, layout, code, .. } = &mut *self.backings;
-        if !tlbs.make(self.process) {
+        if !tlbs.make::<W>(self.process) {
             return Filled::Any;
         }
-        let Some(tlb) = tlbs.table(self.process) else { return Filled::Any };
+        let Some(tlb) = W::table_mut(tlbs, self.process) else { return Filled::Any };
         tlb.fill(self.kernel, layout, code, kome::GuestAddr::new(addr), access)
     }
 
@@ -61,19 +61,19 @@ impl Memory<'_> {
     /// にしか当たらない (kome の SoftTlb::fill)。翻訳したコードの書き込みと同じく、書き込みの数を数えなくてよい。
     ///
     /// # 契約
-    /// - 拒む: 長さ 0、表が無い、実行のためのアクセス、範囲が TABLE_PAGES 頁を越える、範囲のどこかが当たらない、または 32 ビットを越えれば偽 (何も変えない) @test(accesses_are_whole_or_change_nothing)
+    /// - 拒む: 長さ 0、表が無い、実行のためのアクセス、範囲が TABLE_PAGES 頁を越える、範囲のどこかが当たらない、または番地の幅を越えれば偽 (何も変えない) @test(accesses_are_whole_or_change_nothing)
     /// - 後: 範囲の全ての頁が当たれば、各頁の部分を表が指す線形領域の位置で確かめるか読むか書いて真。領域がその位置を読み書きできなければ障害を覚えて真 @test(accesses_are_whole_or_change_nothing)
     /// - 変える: self.broken, self.region, transfer
     ///
     /// 篩型で絞らない: どのアドレスと長さでも呼べる (表で済まない範囲は偽を返して基準の経路に回す)。
     /// - 失敗: 何も変えない
     /// - 順序: 全ての頁が当たるのを確かめてから読み書きする
-    #[flux_rs::sig(fn(&mut Self, addr: u32, len: usize, access: Access, transfer: &mut Transfer) -> bool)]
-    pub(super) fn through_table(&mut self, addr: u32, len: usize, access: Access, transfer: &mut Transfer<'_>) -> bool {
-        if len == 0 || u64::from(addr).saturating_add(len64(len)) > 1u64 << 32 {
+    #[flux_rs::sig(fn(&mut Self, addr: u64, len: usize, access: Access, transfer: &mut Transfer) -> bool)]
+    pub(super) fn through_table<W: Word>(&mut self, addr: u64, len: usize, access: Access, transfer: &mut Transfer<'_>) -> bool {
+        if len == 0 || addr.checked_add(len64(len).saturating_sub(1)).is_none_or(|last| last > W::LAST) {
             return false;
         }
-        let Some(table) = table_for_access(self.backings, self.process) else { return false };
+        let Some(table) = table_for_access::<W>(self.backings, self.process) else { return false };
         // 頁ごとの (線形領域の位置、範囲の中の位置、バイト数)。初めに全ての頁を引いてから読み書きする。
         let mut pieces = [(0u64, 0usize, 0usize); TABLE_PAGES];
         let mut done = 0usize;
@@ -81,8 +81,8 @@ impl Memory<'_> {
             if done >= len {
                 break;
             }
-            // 範囲は 32 ビットに収まると確かめたので、`at` も収まる。
-            let at = u64::from(addr).saturating_add(len64(done));
+            // 範囲は番地の幅に収まると確かめたので、`at` も収まる。
+            let at = addr.saturating_add(len64(done));
             let Ok(room) = usize::try_from(PAGE.bytes().saturating_sub(at & PAGE_LAST)) else { return false };
             let Some(position) = table.lookup(kome::GuestAddr::new(at), access) else { return false };
             let bytes = room.min(len.saturating_sub(done));
@@ -112,17 +112,17 @@ impl Memory<'_> {
     /// - 変える: self.backings
     ///
     /// 篩型で絞らない: どのアドレスと長さでも呼べる (載せられない頁は遅い経路のまま)。
-    #[flux_rs::sig(fn(&mut Self, addr: u32, len: usize, write: bool))]
-    pub(super) fn remember(&mut self, addr: u32, len: usize, write: bool) {
+    #[flux_rs::sig(fn(&mut Self, addr: u64, len: usize, write: bool))]
+    pub(super) fn remember<W: Word>(&mut self, addr: u64, len: usize, write: bool) {
         if len == 0 {
             return;
         }
         let access = if write { Access::Write } else { Access::Read };
-        self.fill_table(u64::from(addr), access);
-        // 32 ビットを越えた先には何も無い (基準の経路が拒んでいる) ので、終わりの頁は 32 ビットの中でだけ載せる。
-        let last = u64::from(addr).saturating_add(len64(len)).saturating_sub(1);
-        if (last & !PAGE_LAST) != (u64::from(addr) & !PAGE_LAST) && last < 1u64 << 32 {
-            self.fill_table(last, access);
+        self.fill_table::<W>(addr, access);
+        // 番地の幅を越えた先には何も無い (基準の経路が拒んでいる) ので、終わりの頁は幅の中でだけ載せる。
+        let last = addr.saturating_add(len64(len)).saturating_sub(1);
+        if (last & !PAGE_LAST) != (addr & !PAGE_LAST) && last <= W::LAST {
+            self.fill_table::<W>(last, access);
         }
     }
 

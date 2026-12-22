@@ -157,6 +157,17 @@
 - 別のスレッドから送られたメッセージで戻るが、手続きは呼ばない。次の PeekMessageA の中で呼ばれる (sent)。PostQuitMessage でも戻る (quit.new)。
 - タイマの期限で戻る (timer.fire)。その後の KillTimer は、まだ取り出していない WM_TIMER も消す。
 
+## wsprintfA・wsprintfW・wvsprintfA の書式の全体 (guest/printfint.golden・printfend.golden・printfset.ja-golden、808、2026-12-22、体験版 0b71)
+
+- 順は `%`、`-` と `#` (順は問わない)、`0`、幅、`.` 精度、大きさ、種類。`0` の後の `-` や `#`、`+`・空白・`*` は書式でない文字で、読んだ印と幅を捨ててその文字だけを書く。
+- 幅と精度は 32 ビットで回り込む。`.` だけなら精度 0、`.4294967295` (-1) は精度なしと同じ。整数の精度は足りない桁を 0 で埋め、精度があると印の `0` は効かない。
+- `#` の `0x`・`0X` は幅に数えない (`%#7x` は 9 文字)。値 0 にも付き、`%d` と `%u` では効かない。`-` と `0` を並べると右に 0 を足す。
+- `%hd` は下の 16 ビットを符号付きで読むが、`%hu`・`%hx` は 32 ビットのまま。`t` は A 版の `%d` では `h` と同じ。`l`・`w`・`I`・`I32` は 32 ビット。
+- `%I64d`・`%I64i`・`%I64u`・`%I64x`・`%I64X` だけが引数を二つ読む。`%p` は 32 ビットの大文字の 16 進で、精度が無ければ 8 桁。
+- `%c`・`%s` は関数の文字種、`%C`・`%S` は違う方、`h` はバイト、`l`・`w`・`I` は UTF-16、`%tC`・`%tS` は UTF-16。違う文字種は ANSI のコードページで変え、無い文字は `?`。932 の先行バイト一つだけの `%hc` を W 版で書くと 0。
+- 文字列の精度は書く単位の数 (A 版ではバイトの数で、二バイトの文字を途中で切る)。文字列は精度があっても終わりの 0 まで読む (終わりの 0 の無い列は 0xC0000005)。
+- 出力は 1024 文字まで。整数が入りきらないと、逆順に作りかけた数字が残る。文字種を変える文字列は、残りに入りきらないと一文字も書かず、その前までの数を返す。
+
 ## wsprintfW (guest/wsprintfw.golden、808、2026-12-21、体験版 9e38)
 
 - 幅・精度・符号・0 埋め・16 進・知らない書式の文字の扱いは wsprintfA と同じで、数えるのは UTF-16 の単位。%c は 16 ビットの一単位、%s は UTF-16 の列。
@@ -416,6 +427,13 @@
 - 見えて前にいるウィンドウへもう一度 SW_SHOW すると、何も送らず、答えは 0 でない値、最後のエラーは変わらない。
 - CI の実機 (Windows Server 2025) は、前のゲストのウィンドウが前面を持ったまま終わるので、このゲストのプロセスは前面を取れない: WM_NCACTIVATE は 0 で、壊すときの WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS が来ない (順を変えた二度の実行で同じ。scripts/ci/windows-2025/showpoparea.diff)。
 
+## 大きさを変えられる枠つきのウィンドウの MoveWindow (guest/movequiet.golden、CI の windows-2025、2026-12-22、体験版 113f)
+
+- 負の幅と高さは WM_WINDOWPOSCHANGING の前に 0 になる。描き直しを求めなければ WM_WINDOWPOSCHANGING の旗に SWP_NOREDRAW が付くだけで、隠れたウィンドウの後の列は同じ。
+- 今の長方形と同じかは、WM_GETMINMAXINFO の答えに収めた長方形で決まる。手続きが SM_CXMINTRACK (136)・SM_CYMINTRACK (39) より小さい ptMinTrackSize を書いても、その大きさより小さくはならない。
+- WM_SIZE の中で同じウィンドウを動かすと、内側の MoveWindow が全部の列を送り、外側はそのまま終わる。
+- 見えて活性のウィンドウを同じ長方形へ動かすと WM_WINDOWPOSCHANGING (と WM_GETMINMAXINFO) だけ。
+
 ## 太い枠の重なるウィンドウのシステムメニューと枠を変える SetWindowPos (guest/sysmenuthick.golden、808、2026-12-20)
 
 - WS_OVERLAPPEDWINDOW (WS_CLIPCHILDREN つき) の隠れた重なるウィンドウの GetSystemMenu(FALSE) は、題名の欄のあるポップアップと同じ 7 つの項目 (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE) で、何度呼んでも同じハンドル。最後のエラーは変えない。
@@ -496,6 +514,12 @@
 - 見えるウィンドウの MoveWindow で広げると WM_WINDOWPOSCHANGING (0x14)・WM_NCCALCSIZE・WM_NCPAINT (領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED (0x14)・WM_UAHINITMENU。前のクライアントの画素は残る。同じ長方形なら WM_WINDOWPOSCHANGING だけ。
 - 枠が画面の外にあるウィンドウの DrawMenuBar は WM_NCPAINT も WM_ERASEBKGND も送らず、WM_WINDOWPOSCHANGED の旗は 0x1837。
 
+## 画面のカーソルの様子 GetCursorInfo (guest/cursorinfo.ja-golden、マウスの無い 808、2026-12-22、体験版 47d8)
+
+- cbSize が 20 でなければ (0・19・21・24) FALSE と ERROR_INVALID_PARAMETER で、構造体に触れない。NULL は FALSE と ERROR_NOACCESS で、例外にならない。
+- 成功は TRUE で、最後のエラーを変えない。cbSize は 0 に書き換わる。位置は GetCursorPos と同じ。
+- カーソルの下が自分の見えるウィンドウで、スレッドの表示の数 (ShowCursor) が 0 以上のときだけ flags が 1 で hCursor が今のカーソル。数が負か、下に自分のウィンドウが無ければ (数が 0 以上でも) flags は 0 で hCursor は NULL。CURSOR_SUPPRESSED (2) は出なかった。
+
 ## 画面の外で準備してから見せるポップアップ (guest/bgiwin.golden、808、2026-12-21、体験版 47d8)
 
 - 様式 0x80CA0000・拡張の様式 WS_EX_APPWINDOW のポップアップの枠は WS_EX_APPWINDOW の無いものと同じ。覚える拡張の様式は 0x40100。
@@ -514,6 +538,13 @@
 
 - ウィンドウの無いプロセスの ChangeDisplaySettingsA は最後のエラーを変えない。一覧に無い大きさは -2。大きさが変わるとカーソルは新しい画面の中央へ動く。
 - GetSystemMetrics・GetDeviceCaps・SPI_GETWORKAREA・画面の長方形は大きさの差だけ動く。他の番号は 1024x768 と同じ。
+
+## 画面の装置の列挙 (guest/enumdev.golden、CI の windows-2025、2026-12-22、体験版 113f)
+
+- EnumDisplayDevicesA・W は cb を読み (読めなければそこの access violation)、cb の後から cb バイト目までを前から 0 にし (書けない番地に当たればそこの access violation。その前までは 0)、装置の名を読み、見つかれば欄を埋める。cb と最後のエラーは変えない。cb が 4 以下なら何も書かずに答えだけを返す。
+- A 版は cb に全部が収まる欄だけを埋め (欄の終わりは 36・164・168・296・424)、残りは 0。W 版は 840 バイトの構造体を cb で切って写す。
+- W 版は cb が 844 を超えて成功すると、844 バイト目から後ろに初期化していないスタックの中身を写す (走らせるたびに違う) ので、sake は断る。失敗すれば 0 のまま。
+- 画面の装置もモニターも番号 0 の一つだけ。モニターの名 (`\\.\DISPLAY1\Monitor0`)・空の名・知らない名は FALSE。{…} の中の番号は機械ごとに違うので golden では `*`。
 
 ## 画面の設定 (guest/screen.golden、CI の Windows、体験版 4907)
 
@@ -539,6 +570,13 @@
 - WM_LBUTTONDOWN を IsDialogMessageA に渡すと、前のフォーカスが押しボタンで新しい方がそうでなければ DM_GETDEFID を送り、最後のエラーを 0 にして、フォーカスを移して押す。
 - BM_GETSTATE は印 (1)・押している (4)・フォーカス (8)・捕まえている間の 0x60 の和。捕まえている間に外へ出ると放した形、戻ると押した形に描き直す。放すと WM_COMMAND を送り、カーソルの位置の WM_SETCURSOR と WM_MOUSEMOVE が続く。
 - Tab はフォーカスを移し (最後のエラー 0)、押しボタンから他へ移るときは後で DM_GETDEFID を送る。Space は押すと押した形、放すと WM_COMMAND。押しボタンの上の Enter は WM_COMMAND (番号、ボタン)、Escape は WM_COMMAND (2、NULL)。どれも IsDialogMessageA は TRUE。
+
+## 見えるウィンドウの枠を変える SetWindowPos と重なりの先頭 (guest/reframeshown.golden、CI の windows-2025、2026-12-22、体験版 113f)
+
+- 見えて活性のウィンドウの 0x233 は、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の間に WM_NCPAINT (画面に見える枠と、描き直しを待つ領域) と WM_ERASEBKGND (DC は待つ領域だけに描ける。待つ領域が無くても送る) を送る。InvalidateRect が消去を求めていなくても、待つ領域は背景で消える。クライアントの他の画素は残り、WM_PAINT は後で来る。最後のエラーは変えない。
+- HWND_TOP は、もう先頭にあるウィンドウには SWP_NOZORDER が付く。既定の IME のウィンドウは、スレッドで最初の最上位のウィンドウを持ち主にして、そのすぐ上にある。SWP_NOOWNERZORDER なら、ウィンドウだけがその上へ出る。付けなければ組ごと動くので、持ち主は IME のウィンドウの下になり、もう一度呼んでも SWP_NOZORDER は付かない。作る・見せる・活性にするときも組ごと動く。二つ目のウィンドウは組にならない。
+- 0x33 が最後のエラーを 0 にするのは、組のあるウィンドウだけ。
+- golden は前面を取れた実行の記録。初めに input が前面を取った後の CI の実機では、見せても前面にならず (WM_NCACTIVATE は 0)、その間の HWND_TOP などに SWP_NOZORDER が付く (scripts/ci/windows-2025/movequiet.diff・reframeshown.diff)。
 
 ## 見えるフォームの移動と大きさの変更・WindowFromPoint (guest/formmove・qlieform.golden、808、2026-12-22、体験版 b502)
 

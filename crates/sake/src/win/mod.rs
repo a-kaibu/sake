@@ -18,6 +18,7 @@ pub mod dinput;
 pub mod dinput8;
 pub mod quartz;
 pub mod dsound;
+pub mod dwrite;
 pub mod encoding;
 mod env;
 pub mod error;
@@ -32,6 +33,7 @@ mod fault;
 mod gates;
 pub mod drawing;
 pub mod pixels;
+mod fixed3d;
 mod gdiplus;
 mod mpr;
 mod msvfw32;
@@ -268,7 +270,7 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
-    /// Direct2D の状態 (無い)。
+    /// Direct2D のオブジェクト。
     d2d1: d2d1::D2d1,
     /// D3DX 9 のバッファ。
     d3dx9: d3dx9::D3dx9,
@@ -277,6 +279,8 @@ pub struct Windows {
     /// DirectShow のフィルタグラフ。
     quartz: quartz::Quartz,
     dsound: dsound::Dsound,
+    /// DirectWrite のオブジェクト。
+    dwrite: dwrite::Dwrite,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
     /// ole32 の状態。
@@ -439,11 +443,12 @@ impl Windows {
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
-            d2d1: d2d1::D2d1,
+            d2d1: d2d1::D2d1::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
+            dwrite: dwrite::Dwrite::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),

@@ -1,0 +1,215 @@
+//! 場面の台本の駆動 (`sake_host_native::scenes`): 記録と同じ画面が動かずに見えたら着いたとし、着いた画面のウィンドウの
+//! 位置へ操作を入れ、期限を過ぎれば止まる。升の色と台本の形は記録する側 (scripts/ci/trial_scenes.py) と同じ
+//! (tests/scenes/program.txt を両方が読む・書く)。
+
+#[cfg(test)]
+mod scenes {
+    use kome::Instant;
+    use proptest::prelude::*;
+    use sake::host::{Button, Control, Frame, Input, InputEvent, Scan, Screen, Shown, Vk};
+    use sake_host_native::NativeHost;
+    use sake_host_native::scenes::{Scenes, Stand};
+
+    fn at(ms: u64) -> Instant {
+        Instant::from_nanos(ms.saturating_mul(1_000_000))
+    }
+
+    /// 一色の画面。
+    fn plain(window: u32, (left, top): (i32, i32), color: u8, ms: u64) -> Frame {
+        Frame { window, left, top, width: 64, height: 48, at: at(ms), shown: Shown::Pixels(vec![color; 64 * 48 * 4]) }
+    }
+
+    fn arrive(name: &str, color: u8, still: u64, within: u64) -> String {
+        format!("{name} 64x48 {still} {within} {}", format!("{color:02x}").repeat(2304))
+    }
+
+    fn click(x: i32, y: i32) -> [Option<InputEvent>; 3] {
+        [Some(InputEvent::Move { x, y }), Some(InputEvent::Button { button: Button::Left, down: true }), None]
+    }
+
+    fn take3(scenes: &mut Scenes, ms: u64) -> [Option<InputEvent>; 3] {
+        [scenes.input(at(ms)), scenes.input(at(ms)), scenes.input(at(ms))]
+    }
+
+    const UP: Option<InputEvent> = Some(InputEvent::Button { button: Button::Left, down: false });
+
+    #[test]
+    fn a_program_plays_to_its_end() {
+        let program = format!("same 24 30 13824\nwait 10\nuntil {} 100 click 1 2\ndo key 13 28\narrive {}\n", arrive("title", 9, 20, 500), arrive("story", 200, 20, 500));
+        let mut scenes = Scenes::read(&program).unwrap();
+        assert_eq!((scenes.next_input(), scenes.input(at(0)), scenes.next_input()), (Some(at(0)), None, Some(at(10))));
+        // 着く前の操作は画面の左上から、間隔ごとに繰り返す。
+        assert_eq!(take3(&mut scenes, 10), click(1, 2));
+        assert_eq!((scenes.next_input(), scenes.input(at(90)), scenes.next_input()), (Some(at(90)), UP, Some(at(110))));
+        assert_eq!(take3(&mut scenes, 110), click(1, 2));
+        assert_eq!(scenes.input(at(190)), UP);
+        // 記録と同じ画面が見えている間は操作を入れず、動かない間が過ぎたら着く。
+        scenes.frame(plain(5, (100, 50), 9, 200));
+        assert_eq!((scenes.next_input(), scenes.input(at(219)), scenes.arrivals().len()), (Some(at(220)), None, 0));
+        let key = |down| Some(InputEvent::Key { vk: Vk(13), scan: Scan { code: 28, extended: false }, down });
+        assert_eq!([scenes.input(at(220)), scenes.input(at(220)), scenes.input(at(300))], [key(true), None, key(false)]);
+        assert_eq!(scenes.arrivals().iter().map(|arrival| (arrival.name.as_str(), arrival.at)).collect::<Vec<_>>(), [("title", at(220))]);
+        assert!(matches!(scenes.stand(), Stand::Waiting(about) if about.starts_with("arrive story 違う升 768 ")));
+        scenes.frame(plain(5, (100, 50), 200, 400));
+        assert_eq!((scenes.input(at(420)), scenes.next_input(), scenes.ended(), scenes.stand()), (None, None, true, Stand::Done));
+        assert_eq!(scenes.arrivals().len(), 2);
+    }
+
+    #[test]
+    fn clicks_count_from_the_window_that_arrived() {
+        let program = format!("same 0 0 0\narrive {}\ndo click 7 8\nwait 50\n", arrive("title", 9, 5, 500));
+        let mut scenes = Scenes::read(&program).unwrap();
+        assert_eq!(scenes.input(at(0)), None);
+        scenes.frame(plain(5, (100, -50), 9, 1));
+        assert_eq!(take3(&mut scenes, 6), click(107, -42));
+        assert_eq!((scenes.input(at(86)), scenes.stand(), scenes.ended()), (UP, Stand::Waiting("wait".to_owned()), false));
+        assert_eq!((scenes.input(at(136)), scenes.ended()), (None, true));
+        assert_eq!(scenes.stand(), Stand::Done);
+    }
+
+    #[test]
+    fn a_screen_that_does_not_hold_still_is_not_an_arrival() {
+        let mut scenes = Scenes::read(&format!("same 0 0 0\narrive {}\n", arrive("title", 9, 20, 500))).unwrap();
+        assert_eq!(scenes.input(at(0)), None);
+        scenes.frame(plain(5, (0, 0), 9, 10));
+        // 同じ画面の描き直しと、他のウィンドウの画面では数え直さない。
+        scenes.frame(plain(5, (0, 0), 9, 20));
+        scenes.frame(plain(6, (0, 0), 1, 21));
+        assert_eq!(scenes.next_input(), Some(at(30)));
+        // 違う画面で数え直す。
+        scenes.frame(plain(5, (0, 0), 10, 25));
+        assert_eq!((scenes.input(at(30)), scenes.next_input()), (None, Some(at(500))));
+        scenes.frame(plain(5, (0, 0), 9, 40));
+        assert_eq!((scenes.input(at(59)), scenes.ended()), (None, false));
+        assert_eq!((scenes.input(at(60)), scenes.ended()), (None, true));
+    }
+
+    #[test]
+    fn a_screen_already_shown_counts() {
+        let mut scenes = Scenes::read(&format!("same 0 0 0\nwait 100\narrive {}\n", arrive("title", 9, 20, 500))).unwrap();
+        assert_eq!(scenes.input(at(0)), None);
+        scenes.frame(plain(5, (0, 0), 9, 10));
+        assert_eq!((scenes.input(at(100)), scenes.next_input()), (None, Some(at(120))));
+        assert_eq!((scenes.input(at(120)), scenes.stand()), (None, Stand::Done));
+    }
+
+    #[test]
+    fn a_late_screen_stops_the_run() {
+        let mut scenes = Scenes::read(&format!("same 0 0 0\nuntil {} 30 key 13 28\n", arrive("title", 9, 20, 50))).unwrap();
+        while let Some(next) = scenes.next_input() {
+            let _ = scenes.input(next);
+        }
+        assert!(scenes.ended() && scenes.last().is_none());
+        assert_eq!(scenes.stand(), Stand::Late("arrive title 画面が出ていない".to_owned()));
+        scenes.frame(Frame { width: 32, shown: Shown::Pixels(vec![0; 32 * 48 * 4]), ..plain(1, (0, 0), 0, 60) });
+        assert_eq!(scenes.stand(), Stand::Late("arrive title 大きさが違う 32x48".to_owned()));
+        assert!(scenes.arrivals().is_empty() && scenes.last().is_some());
+    }
+
+    #[test]
+    fn a_screen_is_the_same_within_the_limits() {
+        // 記録より違う升を 2 つ (差 11 と 10)、全ての差の和を 3 色 x (11 + 10) = 63 にする。
+        let mut pixels = vec![9; 64 * 48 * 4];
+        for (pixel, value) in [(0, 20), (1, 20), (64, 20), (65, 20), (2, 19), (3, 19), (66, 19), (67, 19)] {
+            for byte in pixels.iter_mut().skip(pixel * 4).take(4) {
+                *byte = value;
+            }
+        }
+        let frame = Frame { shown: Shown::Pixels(pixels), ..plain(1, (0, 0), 9, 0) };
+        for (same, arrived) in [("10 1 63", true), ("10 0 63", false), ("9 1 63", false), ("9 2 63", true), ("10 1 62", false), ("11 0 63", true)] {
+            let mut scenes = Scenes::read(&format!("same {same}\narrive {}\n", arrive("title", 9, 5, 500))).unwrap();
+            let _ = scenes.input(at(0));
+            scenes.frame(frame.clone());
+            let _ = scenes.input(at(5));
+            assert_eq!(scenes.ended(), arrived, "{same}");
+        }
+    }
+
+    /// 式で決めた画面 (大きさが升で割り切れない)。scripts/ci/test_trial_scenes.py が同じ画面から program.txt を作る。
+    fn pattern() -> Frame {
+        let pixels = (0_u32..50).flat_map(|y| (0_u32..70).flat_map(move |x| [x.saturating_mul(3).saturating_add(y), x.saturating_mul(y), y.saturating_mul(5).saturating_add(7), 0].map(|value| u8::try_from(value % 256).unwrap_or_default()))).collect();
+        Frame { width: 70, height: 50, shown: Shown::Pixels(pixels), ..plain(1, (0, 0), 0, 0) }
+    }
+
+    #[test]
+    fn cells_agree_with_the_recorder() {
+        let mut scenes = Scenes::read(include_str!("scenes/program.txt")).unwrap();
+        let _ = scenes.input(at(0));
+        scenes.frame(pattern());
+        let _ = scenes.input(at(2000));
+        assert_eq!(scenes.arrivals().first().map(|arrival| arrival.name.as_str()), Some("title"), "{:?}", scenes.stand());
+        // 升に分けられない画面は着いた画面にならない。
+        let mut scenes = Scenes::read(include_str!("scenes/program.txt")).unwrap();
+        let _ = scenes.input(at(0));
+        scenes.frame(Frame { shown: Shown::Pixels(Vec::new()), ..pattern() });
+        assert_eq!(scenes.stand(), Stand::Waiting("arrive title 大きさが違う 70x50".to_owned()));
+    }
+
+    #[test]
+    fn a_program_that_is_not_one_is_refused() {
+        let short = "title 64x48 1 2 0909".to_owned();
+        let not_hex = arrive("title", 9, 1, 2).replace("0909", "zz09");
+        let good = arrive("title", 9, 1, 2);
+        for (line, why) in [
+            ("walk 3".to_owned(), "知らない手: walk"),
+            ("wait".to_owned(), "語が足りない"),
+            ("wait x".to_owned(), "読めない値: x"),
+            ("wait 3 4".to_owned(), "余分な語: 4"),
+            ("do push 1 2".to_owned(), "操作でない: push"),
+            ("do key 300 1".to_owned(), "読めない値: 300"),
+            (format!("arrive {short}"), "升の色の数が違う: 2"),
+            (format!("arrive {not_hex}"), "16 進でない"),
+            (format!("arrive {}", good.replace("64x48", "64")), "大きさでない"),
+            (format!("until {good}"), "語が足りない"),
+            (format!("until {good} 0 click 1 2"), "読めない値: 0"),
+        ] {
+            let refused = Scenes::read(&format!("wait 1\n{line}\n")).unwrap_err();
+            assert!(refused.starts_with("2 行: ") && refused.contains(why), "{line:.40}: {refused}");
+        }
+    }
+
+    #[test]
+    fn the_native_host_plays_a_program_until_it_ends() {
+        let dir = sake_harness::Scratch::new("scenes-host").unwrap();
+        let host = || NativeHost::new(dir.path().to_path_buf()).with_virtual_clock();
+        assert!(host().scenes().is_none());
+        let program = format!("same 0 0 0\narrive {}\n", arrive("title", 9, 5, 500));
+        let mut host = host().with_scenes(Scenes::read(&program).unwrap());
+        assert_eq!((host.next_input(), host.input(at(0)), host.next_input(), host.halted()), (Some(at(0)), None, Some(at(500)), false));
+        host.frame(plain(1, (0, 0), 9, 3));
+        assert_eq!((host.input(at(8)), host.halted()), (None, true));
+        assert_eq!(host.scenes().map(|scenes| scenes.arrivals().len()), Some(1));
+    }
+
+    proptest! {
+        /// 次に動く時刻へ進め続ければ、どんな画面が見えても必ず終わり、押したものは全て離す。
+        #[test]
+        fn any_run_ends_with_every_press_released(shown in proptest::collection::vec((0u64..300, 0u8..3), 0..12), every in 1u64..60) {
+            let mut scenes = Scenes::read(&format!("same 0 0 0\nuntil {} {every} click 1 1\ndo click 2 2\nwait 90\n", arrive("title", 1, 20, 200))).unwrap();
+            let mut shown = shown;
+            shown.sort_unstable();
+            let mut frames = shown.into_iter().peekable();
+            let (mut now, mut downs, mut ups) = (0_u64, 0_u32, 0_u32);
+            for _ in 0..1000 {
+                while let Some(event) = scenes.input(at(now)) {
+                    if let InputEvent::Button { down, .. } = event {
+                        let count = if down { &mut downs } else { &mut ups };
+                        *count = count.saturating_add(1);
+                    }
+                }
+                let Some(next) = scenes.next_input() else { break };
+                let next = next.nanos() / 1_000_000;
+                prop_assert!(next > now);
+                match frames.next_if(|(ms, _)| *ms <= next) {
+                    Some((ms, color)) => {
+                        now = now.max(ms);
+                        scenes.frame(plain(1, (0, 0), color, now));
+                    }
+                    None => now = next,
+                }
+            }
+            prop_assert!(scenes.ended() && scenes.next_input().is_none());
+            prop_assert_eq!(downs, ups);
+        }
+    }
+}

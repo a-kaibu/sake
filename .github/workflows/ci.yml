@@ -48,6 +48,7 @@ jobs:
       windows: ${{ steps.jobs.outputs.windows }}
       trials: ${{ steps.jobs.outputs.trials }}
       cross: ${{ steps.jobs.outputs.cross }}
+      stages: ${{ steps.jobs.outputs.stages }}
       oracle: ${{ steps.jobs.outputs.oracle }}
       bench: ${{ steps.jobs.outputs.bench }}
       kani: ${{ steps.jobs.outputs.kani }}
@@ -117,13 +118,16 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: built-lint-${{ github.run_id }}
-          restore-keys: built-lint-
+          key: target-lint-${{ github.run_id }}
+          restore-keys: target-lint-
       - run: python3 -B scripts/ci/build_cache.py fresh
       - name: nextest を入れる
         run: scripts/ci/nextest.sh
       - name: sake-lint (リポジトリに違反が無いことと、全ての規則が自分の壊し方を検出すること)
         run: scripts/ci/test.sh lint
+      - name: 残さない試験の実行ファイルを消す
+        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        run: python3 -B scripts/ci/build_cache.py trim
       - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -133,7 +137,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: built-lint-${{ github.run_id }}
+          key: target-lint-${{ github.run_id }}
 
   clippy:
     # リンターとは作るものが重ならない (検査だけの .rmeta) ので、並べて走らせる。
@@ -166,13 +170,16 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: built-clippy-${{ github.run_id }}
-          restore-keys: built-clippy-
+          key: target-clippy-${{ github.run_id }}
+          restore-keys: target-clippy-
       - run: python3 -B scripts/ci/build_cache.py fresh
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: clippy (Node のホストの wasm32 と、ワークスペースの外の検査と fuzz。clippy.toml の禁止を全ての Rust に当てる)
         run: scripts/ci/clippy-outside.sh
+      - name: 残さない試験の実行ファイルを消す
+        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        run: python3 -B scripts/ci/build_cache.py trim
       - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -182,7 +189,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: built-clippy-${{ github.run_id }}
+          key: target-clippy-${{ github.run_id }}
 
   test:
     # リンター以外の全ての試験。一つのジョブで一度だけビルドする: 四つに分けていたときは、どの分割も同じ crate を作り直して
@@ -216,8 +223,8 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: built-test-${{ github.run_id }}
-          restore-keys: built-test-
+          key: target-test-${{ github.run_id }}
+          restore-keys: target-test-
       - run: python3 -B scripts/ci/build_cache.py fresh
       - name: どの試験と証明がどの関数を通るかの表 (毎朝の run が作る)
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -231,6 +238,9 @@ jobs:
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: ビルドと試験
         run: scripts/ci/test.sh product
+      - name: 残さない試験の実行ファイルを消す
+        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        run: python3 -B scripts/ci/build_cache.py trim
       - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -240,7 +250,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: built-test-${{ github.run_id }}
+          key: target-test-${{ github.run_id }}
 
   bench:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。
@@ -341,6 +351,13 @@ jobs:
           # PR と main の push は頭の 4 分の 1、毎朝と手で起動した run は全て。
           TRIALS_CROSS_SHARE: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 4 || 1 }}
         run: scripts/ci/trials.sh
+      - name: 題名の画面
+        # 体験版ごとに Windows の記録と同じ題名の画面が出るかを、台帳 docs/trial-stages.tsv と照らす (毎朝と、台本か台帳を変えたとき)。
+        if: "!cancelled() && needs.scope.outputs.stages == 'true'"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRIALS_STAGES: "true"
+        run: scripts/ci/trials.sh
       - name: 体験版のプロファイルと数
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -427,6 +444,38 @@ jobs:
       - name: kani
         run: python3 -B scripts/ci/kani.py "$CHECK_BASE"
 
+  flux-tool:
+    # Flux をソースから作るのは約 3 分半かかる。消されたキャッシュを次の main の run で作り直し、PR の flux に作らせない。
+    name: flux-tool
+    if: github.event.action != 'closed' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: tool
+        run: scripts/ci/flux-tool.sh key >> "$GITHUB_OUTPUT"
+      - id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.flux
+            ~/.rustup/toolchains/1.*
+            ~/.rustup/toolchains/nightly-*
+          key: ${{ steps.tool.outputs.key }}
+          lookup-only: true
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: rustup show active-toolchain || rustup toolchain install
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: scripts/ci/flux-tool.sh
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.flux
+            ~/.rustup/toolchains/1.*
+            ~/.rustup/toolchains/nightly-*
+          key: ${{ steps.tool.outputs.key }}
+
   flux:
     name: flux
     needs: scope
@@ -445,16 +494,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
+      - id: tool
+        run: scripts/ci/flux-tool.sh key >> "$GITHUB_OUTPUT"
+      - name: Flux (main の run の flux-tool が残す)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.flux
+            ~/.rustup/toolchains/1.*
+            ~/.rustup/toolchains/nightly-*
+          key: ${{ steps.tool.outputs.key }}
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           # 鍵を変えると、ツールチェインのキャッシュを作り直す (wasm32 の標準ライブラリを足したとき)。
-          key: flux-wasm32
+          key: flux-deps
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
-          cache-directories: |
-            ~/.flux
-            ~/.rustup/toolchains
       - name: flux
         # 検査器自身が停止したときにも、検査中の関数名をログに残す。遅い関数も crate ごとに 5 つ残る。
         env:
@@ -517,8 +573,8 @@ jobs:
             ${{ runner.temp }}/cargo/registry/index
             ${{ runner.temp }}/cargo/registry/cache
             ${{ runner.temp }}/cargo/git/db
-          key: built-windows-${{ github.run_id }}
-          restore-keys: built-windows-
+          key: target-windows-${{ github.run_id }}
+          restore-keys: target-windows-
       - run: python -B scripts/ci/build_cache.py fresh
       - name: 仮想の音声装置 (guest/audio.golden のため)
         shell: pwsh
@@ -554,6 +610,9 @@ jobs:
         env:
           SAKE_WINDOWS_PROFILE: windows-2025
         run: scripts/ci/windows.sh
+      - name: 残さない試験の実行ファイルを消す
+        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        run: python -B scripts/ci/build_cache.py trim
       - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -563,4 +622,4 @@ jobs:
             ${{ runner.temp }}/cargo/registry/index
             ${{ runner.temp }}/cargo/registry/cache
             ${{ runner.temp }}/cargo/git/db
-          key: built-windows-${{ github.run_id }}
+          key: target-windows-${{ github.run_id }}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 篩型 (Flux) の検査。
 #
-# 1. Cargo.toml で固定した revision の Flux を入れる (無ければソースから作る。CI はキャッシュする)。
+# 1. Cargo.toml で固定した revision の Flux を入れる (scripts/ci/flux-tool.sh)。
 # 2. [package.metadata.flux] enabled = true の crate を cargo flux で検査し、全て通ることを確かめる。
 # 3. 検査器が誤りを検出できることを確かめる: 実際に桁あふれする変更を一つ入れた写しで、
 #    cargo flux が失敗しなければならない。
@@ -12,24 +12,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-rev="$(sed -n 's/^flux-rs = { git = "https:\/\/github.com\/flux-rs\/flux", rev = "\([0-9a-f]*\)" }$/\1/p' Cargo.toml)"
-if [ -z "$rev" ]; then
-    echo "Cargo.toml に flux-rs の固定した revision が無い" >&2
-    exit 1
-fi
-
+scripts/ci/flux-tool.sh
 sysroot="${FLUX_HOME:-$HOME/.flux}/sysroot"
-installed="$(sed -n 's/^sha_full = "\([0-9a-f]*\)"$/\1/p' "$sysroot/sysroot.toml" 2>/dev/null || true)"
-# ソルバー (z3・fixpoint) は Flux に同梱したものだけを使う。無いまま残ったキャッシュは PATH の別の版を使い、同じ検査が
-# 何十倍も遅くなりうる。
-if [ "$installed" != "$rev" ] || [ ! -x "$sysroot/bin/z3" ] || [ ! -x "$sysroot/bin/fixpoint" ]; then
-    src="$(mktemp -d)"
-    git clone --quiet https://github.com/flux-rs/flux "$src/flux"
-    git -C "$src/flux" checkout --quiet "$rev"
-    (cd "$src/flux" && cargo xtask install --bundle-solvers)
-fi
-
-echo "Flux ${rev:0:12}、$("$sysroot/bin/z3" --version)"
+# cargo flux の実行ファイルは、flux-tool の残したキャッシュ (~/.flux) の中のものを使う。インストールが ~/.cargo/bin にも置く写しは、
+# キャッシュを戻した CI には無い。
+export PATH="$sysroot/bin:$PATH"
 
 crates=()
 for manifest in crates/*/Cargo.toml; do

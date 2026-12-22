@@ -7,7 +7,7 @@
 //! - 切ってできた多角形は、一番左 (同じなら一番上) の点から扇に分ける。
 
 use super::{Channels, Corner, GRID, edge, shares};
-use crate::win::single::{narrow_f32, nearest_f32, trunc_i32};
+use crate::win::single::{narrow, nearest_f32, trunc_i32};
 
 /// 頂点の持つ値 (青・緑・赤・アルファ、テクスチャの横と縦の座標) の数。
 const CARRIED: usize = 6;
@@ -158,7 +158,7 @@ impl Point {
     fn cut(&self, outer: &Self, side: Side) -> Self {
         let inside = side.of(&self.depths);
         let (share, whole) = (f64::from(inside), f64::from(inside - side.of(&outer.depths)));
-        let between = |from: f32, to: f32| narrow_f32(f64::from(from) + share * f64::from(to - from) / whole);
+        let between = |from: f32, to: f32| narrow(f64::from(from) + share * f64::from(to - from) / whole);
         let mut made = Point { given: None, ..*self };
         let pairs = made.at.iter_mut().zip(&outer.at).chain(made.depths.iter_mut().zip(&outer.depths)).chain(made.carried.iter_mut().zip(&outer.carried));
         for (made, outer) in pairs {
