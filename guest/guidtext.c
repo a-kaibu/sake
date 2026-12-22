@@ -7,7 +7,8 @@
  * - from.*: IIDFromString の答えと書いた 16 バイト (先に 0xAA で埋める)。形は guest/clsidprog.c と同じ並びに、波括弧の
  *   無い GUID・ProgID・長い文字列を足す。
  * - equal.*: IsEqualGUID を、同じ GUID と、16 バイトの一つだけが違う GUID に呼ぶ。
- * - realloc.*: CoTaskMemRealloc の NULL・伸ばす・縮める・大きさ 0・大きすぎる大きさ。
+ * - realloc.*・malloc.realloc.*: CoTaskMemRealloc と IMalloc::Realloc の NULL・伸ばす・縮める・大きさ 0・大きすぎる大きさ。
+ * - alloc.huge・malloc.alloc.huge: CoTaskMemAlloc と IMalloc::Alloc の大きすぎる大きさ。
  *
  * 各呼び出しの前に最後のエラーを 1234 にし、その後の値を error= に書く。
  */
@@ -184,43 +185,69 @@ static void block(const char *label, unsigned char *bytes, int kept) {
     put("\r\n");
 }
 
-static void reallocs(void) {
+typedef void *(*REALLOC)(void *block, SIZE_T size);
+typedef void *(*ALLOC)(SIZE_T size);
+
+static void *task_realloc(void *block, SIZE_T size) {
+    return CoTaskMemRealloc(block, size);
+}
+
+static void *malloc_realloc(void *block, SIZE_T size) {
+    return heap->lpVtbl->Realloc(heap, block, size);
+}
+
+static void *task_alloc(SIZE_T size) {
+    return CoTaskMemAlloc(size);
+}
+
+static void *malloc_alloc(SIZE_T size) {
+    return heap->lpVtbl->Alloc(heap, size);
+}
+
+static void name(const char *family, const char *what) {
+    put(family);
+    put(what);
+    SetLastError(MARK);
+}
+
+static void reallocs(const char *family, REALLOC resize) {
     unsigned char *bytes;
     unsigned char *next;
     int i;
-    put("realloc.null");
-    SetLastError(MARK);
-    bytes = CoTaskMemRealloc(NULL, 10);
+    name(family, ".null");
+    bytes = resize(NULL, 10);
     block("block", bytes, 0);
     for (i = 0; i < 10; i++) {
         bytes[i] = (unsigned char)(i + 1);
     }
-    put("realloc.grow");
-    SetLastError(MARK);
-    bytes = CoTaskMemRealloc(bytes, 1000);
+    name(family, ".grow");
+    bytes = resize(bytes, 1000);
     block("block", bytes, 10);
-    put("realloc.shrink");
-    SetLastError(MARK);
-    bytes = CoTaskMemRealloc(bytes, 4);
+    name(family, ".shrink");
+    bytes = resize(bytes, 4);
     block("block", bytes, 4);
-    put("realloc.huge");
-    SetLastError(MARK);
-    next = CoTaskMemRealloc(bytes, 0x7FFF0000u);
+    name(family, ".huge");
+    next = resize(bytes, 0x7FFF0000u);
     block("block", next, 0);
-    put("realloc.after_huge");
-    SetLastError(MARK);
+    name(family, ".after_huge");
     block("block", bytes, 4);
-    put("realloc.zero");
-    SetLastError(MARK);
-    next = CoTaskMemRealloc(bytes, 0);
+    name(family, ".zero");
+    next = resize(bytes, 0);
     block("block", next, 0);
-    put("realloc.null_zero");
-    SetLastError(MARK);
-    next = CoTaskMemRealloc(NULL, 0);
+    name(family, ".null_huge");
+    next = resize(NULL, 0x7FFF0000u);
+    block("block", next, 0);
+    name(family, ".null_zero");
+    next = resize(NULL, 0);
     block("block", next, 0);
     if (next != NULL) {
         CoTaskMemFree(next);
     }
+}
+
+static void huge(const char *family, ALLOC allocate) {
+    name(family, ".huge");
+    block("block", allocate(0x7FFF0000u), 0);
 }
 
 void entry(void) {
@@ -268,7 +295,10 @@ void entry(void) {
     from("progid38", L"Shell.Explorer.Shell.Explorer.Shell.Ex");
     from("space_only", L" ");
     equal();
-    reallocs();
+    reallocs("realloc", task_realloc);
+    reallocs("malloc.realloc", malloc_realloc);
+    huge("alloc", task_alloc);
+    huge("malloc.alloc", malloc_alloc);
     put("guidtext: end\r\n");
     ExitProcess(42);
 }
