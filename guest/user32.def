@@ -35,6 +35,7 @@ DialogBoxParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DrawMenuBar@4
+DrawIconEx@36
 DrawTextW@20
 EnableMenuItem@12
 EnableWindow@8

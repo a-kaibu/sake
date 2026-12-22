@@ -1,6 +1,7 @@
 LIBRARY shell32.dll
 EXPORTS
 DragAcceptFiles@8
+ExtractIconA@12
 SHGetFileInfoA@20
 SHGetFolderPathW@20
 SHGetMalloc@4
