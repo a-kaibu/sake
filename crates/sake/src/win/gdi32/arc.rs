@@ -2,6 +2,7 @@
 //!
 //! ここでは画素を書かず、弧の制御点と平坦化した点を返す。描画は `draw` が行う。
 use crate::win::division::floor_div;
+use crate::win::single::trunc_i32;
 
 use super::draw::{bezier_flatten_hfd, flatten_polybezier};
 use crate::end::End;
@@ -149,43 +150,6 @@ fn f32_from_i32_exact(value: i32) -> f32 {
 /// - 後: 値が負なら真。-0 は偽
 fn negative(value: f32) -> bool {
     value.is_sign_negative() && value != 0.0
-}
-
-/// 表の番号を取る整数への切り捨て。win32k の EFLOAT の変換と同じく 0 へ向かって切る。
-///
-/// # 契約
-/// - 後: `value` の小数部を除いた整数。範囲外なら 0
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(f32) -> i32)]
-fn trunc_i32(value: f32) -> i32 {
-    trunc_f32_exact(value)
-}
-
-/// 単精度の小数部を除いた整数。ビット列から仮数をずらして求める。
-///
-/// # 契約
-/// - 前: `value` は有限で、角度表の番号の範囲
-/// - 後: 0 へ向かって切り捨てた整数。31 ビットを超えるなら飽和する
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(f32) -> i32)]
-fn trunc_f32_exact(value: f32) -> i32 {
-    let bits = value.to_bits();
-    let exponent = bits.checked_shr(23).unwrap_or(0) & 0xff;
-    if exponent < 127 {
-        return 0;
-    }
-    let power = exponent.saturating_sub(127);
-    let mantissa = (bits & 0x007f_ffff) | 0x0080_0000;
-    let magnitude = if power >= 31 {
-        i32::MAX
-    } else if power <= 23 {
-        i32::try_from(mantissa.checked_shr(23u32.saturating_sub(power)).unwrap_or(0)).unwrap_or(i32::MAX)
-    } else {
-        i32::try_from(mantissa.checked_shl(power.saturating_sub(23)).unwrap_or(0)).unwrap_or(i32::MAX)
-    };
-    if value.is_sign_negative() { magnitude.saturating_neg() } else { magnitude }
 }
 
 /// `value` から切り捨てた整数を引いた小数部。引き算は単精度。
@@ -408,7 +372,7 @@ fn radial_angle(l: i64, t: i64, r: i64, b: i64, point: (i64, i64)) -> (f32, Quad
 #[flux_rs::spec(fn(f32) -> i64)]
 fn round_fixed(value: f32) -> i64 {
     let magnitude = value.abs();
-    let whole = trunc_f32_exact(magnitude);
+    let whole = trunc_i32(magnitude);
     let frac = magnitude - f32_from_i32_exact(whole);
     let rounded = if frac >= 0.5 { whole.saturating_add(1) } else { whole };
     let rounded = i64::from(rounded);
