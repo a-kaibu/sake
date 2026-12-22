@@ -9,7 +9,6 @@ fragment	crates/sake/src/win/gdi32/regions/scanline.rs#polygon_rows crates/sake/
 fragment	crates/sake/src/win/gdi32/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi32/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
 fragment	crates/sake/src/win/gdi32/draw/polygon.rs#poly_polygon crates/sake/src/win/gdi32/draw/polygon.rs#polygon	入り口 (NULL の検査と DC とペンとブラシの用意) と scan_fill・draw_loop への委譲は描くものの個数が違うだけで並行する。走査と辺の描画は scan_fill と draw_loop に抽出済みで、残りは小さい骨格。意図した写し
 fragment	crates/sake/src/win/gdi32/draw/line.rs#polyline crates/sake/src/win/gdi32/draw/line.rs#polyline_to	入り口 (NULL の検査と DC とペンの色の用意と点の列の読み出し) は線の引き方が同じで並行するだけで、始点と位置の扱いが違う。小さい断片なので共通にすると読めない。意図した写し
-fragment	crates/sake/src/win/ddraw/d3d/draw.rs#draw_tl_primitive crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive	TLVERTEX と XYZRHW の入口は頂点を読み索引で並べ替えて render へ渡す骨格が並行するだけで、頂点の形式と変換の有無が違う。意図した写し
 fragment	crates/sake/src/win/ddraw/api.rs#create_surface_inner crates/sake/src/win/ddraw/api.rs#create_surface_inner	通常面と深度面の構築は同じ代入の並びになるが、形式と印の意味が違う。小さい断片なので意図した写し
 fragment	crates/sake/src/win/ddraw/legacy.rs#create_surface2 crates/sake/src/win/ddraw/legacy.rs#create_surface_legacy	v1 と v2 の記述変換は同じ手順 — 版の違いは外の大きさの検査だけ
 fragment	crates/sake/src/win/ddraw/surface.rs#get_surface_desc crates/sake/src/win/ddraw/surface.rs#lock	大きさを確かめて入力に合わせて切り詰めて書く形は同じだが、片方は面の記述を写し片方はロックの結果を書く。小さい断片なので意図した写し
