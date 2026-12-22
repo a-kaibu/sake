@@ -38,6 +38,11 @@ is() {
     [ -f "$1" ] && echo "$2  $1" | sha256sum -c --status
 }
 
+# 日本語の補助フォントだけでよい時 (Windows 実機のジョブ。点の文字のフォントは Windows が元から持つ) は `scripts/ci/fonts.sh outlines`。
+if [ "${1-}" = outlines ]; then
+    dots=()
+fi
+
 # 一覧 $2... のファイルが全て $1 に揃っているか。
 complete() {
     local at="$1" name sum
