@@ -461,6 +461,7 @@ gl_context_ends	1	文脈の使われ方の全ての組。wglDeleteContext・wglC
 gl_context_links	1	描く先の全ての種類とハンドルと大きさ、二つの形式の番号の全ての 32 ビットの値。wglMakeCurrent のつなぎ方
 gl_context_starts	1	描く先の全ての様子。wglCreateContext の作れる条件と文脈の形式
 gl_copy_args	4	矩形と面の全ての 32 ビットの値。glCopyPixels の受け付け方と誤りの順
+gl_dither_halves	1	0x8000 までの全ての範囲と列。右の画素と次の左の画素は同じ列で、始めの左の画素だけが表を使わない
 gl_first_error	33	五つの誤りの全ての二つの組と、glBegin と glEnd の間か否か。glGetError の答え
 gl_format_answers	42	描く先の全ての種類、番号と大きさの全ての 32 ビットの値。DescribePixelFormat の答え
 gl_format_choice	1	求めの欄と形式の番号の全ての 32 ビットの値。離れ方が 17 以下で、奥行きの足りない形式は同じ残りの欄の足りる形式より遠い

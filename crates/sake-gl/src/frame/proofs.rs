@@ -2,7 +2,7 @@
 
 use super::accum::{Channel, Operation};
 use super::cells::Cells;
-use super::clear::Buffers;
+use super::clear::{Buffers, Span};
 use super::copy::Copy;
 use super::read::Overlap;
 use crate::error::GlError;
@@ -82,4 +82,22 @@ fn gl_cell_colors() {
         (Color::Bits4, _) if raw & 8 != 0 && raw & 7 != 0 => raw & 15,
         (Color::Bits4, _) => 0,
     });
+}
+
+/// 4 ビットの面のディザの表の列は、範囲の始めからのバイトの数だけ進み、右の画素と次の左の画素で同じになる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gl_dither_halves() {
+    let (left, right, x): (u32, u32, u32) = kani::any();
+    kani::assume(left <= x && x < right && right <= 0x8000);
+    let span = Span { left, right, shared: true };
+    assert!(Span { left, right, shared: false }.column(x) == Some(x));
+    let passed = (x >> 1) - (left >> 1);
+    match span.column(x) {
+        None => assert!(x == left && x & 1 == 0 && x + 1 < right),
+        Some(column) => assert!(column == left + passed || column + 1 == left + passed && x & 1 == 0 && x + 1 < right),
+    }
+    if x & 1 == 1 && x + 2 < right {
+        assert!(span.column(x) == span.column(x + 1));
+    }
 }

@@ -77,17 +77,27 @@ static void masked(const char *name, int bits, BOOL is_565, int index) {
     indexed = format.pixel_type == PFD_TYPE_COLORINDEX;
     line("", (DWORD)SetPixelFormat(dc, index, &format));
     line("made", (DWORD)wglMakeCurrent(dc, wglCreateContext(dc)));
+    glDisable(GL_DITHER);
+    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glEnable(GL_DITHER);
     for (i = 0; i < (indexed ? 5 : 2); i++) {
         for (j = 0; j < 6; j++) {
             DWORD mask = masks[j];
             wash(pixels, pitch * HEIGHT);
-            glColorMask((BYTE)(mask & 1), (BYTE)(mask >> 1 & 1), (BYTE)(mask >> 2 & 1), 1);
+            glColorMask((BYTE)(mask & 1), (BYTE)(mask >> 1 & 1), (BYTE)(mask >> 2 & 1), (BYTE)((i & 1) ^ 1));
             glIndexMask(mask);
             glClearIndex(values[i]);
-            glClearColor(colors[i & 1][0], colors[i & 1][1], colors[i & 1][2], 0.0f);
+            glClearColor(colors[i & 1][0], colors[i & 1][1], colors[i & 1][2], 0.3f);
             glClear(GL_COLOR_BUFFER_BIT);
             glFinish();
             dump("masked", pixels, pitch, HEIGHT);
+            if (format.alpha_bits > 0) {
+                BYTE read[9 * HEIGHT];
+                glPixelStorei(0xD05, 1);
+                glReadPixels(0, 0, 9, HEIGHT, 0x1906u, GL_UNSIGNED_BYTE, read);
+                dump("alpha", read, 9, HEIGHT);
+            }
         }
     }
     glEnable(GL_SCISSOR_TEST);
@@ -153,6 +163,10 @@ void entry(void) {
     masked("masked8", 8, FALSE, 29);
     masked("masked16", 16, FALSE, 23);
     masked("plain4", 4, FALSE, 31);
+    masked("alpha4", 4, FALSE, 33);
+    masked("alpha8", 8, FALSE, 27);
+    masked("alpha16", 16, FALSE, 21);
+    masked("alpha32", 32, FALSE, 5);
     masked("plain8", 8, FALSE, 25);
     masked("plain16", 16, FALSE, 19);
     masked("plain565", 16, TRUE, 19);

@@ -14061,7 +14061,7 @@ module = "opengl32"
 name = "glGetFloatv"
 contract = "状態の値を単精度で書く。ラスタの位置の縦は、面の高さが変わっても面の上からの所を保つ。知らない名前は GL_INVALID_ENUM で書かない。書けない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
-verified = ["glstate.golden: get.0x00000b00, get.0x00000b01, get.0x00000b02, get.0x00000b03, get.0x00000b04, get.0x00000b05", "glshare.golden: raster.before, raster.after, rebind.moved, rebind.shrunk"]
+verified = ["glstate.golden: get.0x00000b00, get.0x00000b01, get.0x00000b02, get.0x00000b03, get.0x00000b04, get.0x00000b05", "glshare.golden: raster.before.raster, raster.after.raster, rebind.moved, rebind.shrunk"]
 
 [[api]]
 module = "opengl32"
