@@ -676,7 +676,7 @@ impl Registers {
     /// 混ぜる割合 `share` のアルファ。
     ///
     /// # 契約
-    /// - 後: 選んだ色のアルファ。無いテクスチャは 1 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 選んだ色のアルファ。無いテクスチャは 0 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, Share) -> f32)]
     fn share(&self, share: Share) -> f32 {
         let [_, _, _, alpha] = match share {

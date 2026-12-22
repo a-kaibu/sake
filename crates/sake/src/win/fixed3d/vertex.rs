@@ -250,16 +250,20 @@ impl Vertex {
         }
     }
 
-    /// 点の頂点が、ビューポート `view` の端で切られるなら、切り取りの空間を通した頂点。
+    /// ビューポート `view` に描く点の頂点。
     ///
     /// # 契約
-    /// - 後: 変換した頂点の点の四角がビューポートの外へ出れば、同次の座標の逆数を作り直して掛けて戻した値 (D3D8.CLIP.POINT) @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 中心が切り取りの空間の左右と上下の中にある変換する頂点か、四角がビューポートの外へ出る変換した頂点なら、値に同次の座標の逆数を掛けて戻し、他は同じ頂点 (D3D8.CLIP.POINT) @test(sake::guests d3d8rules::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &View) -> Self)]
     pub(super) fn cropped(&self, view: &View) -> Self {
         let half = self.size.drawn / 2.0;
         let is_in = |at: f32, size: u16| at - half >= 0.0 && at + half <= f32::from(size);
         let [x, y] = self.place;
-        if self.clip.is_some() || (is_in(x, view.width) && is_in(y, view.height)) {
+        let is_kept = match self.clip {
+            Some(place) => SIDES.iter().any(|side| side.beyond(place) < 0.0),
+            None => is_in(x, view.width) && is_in(y, view.height),
+        };
+        if is_kept {
             return *self;
         }
         let rhw = 1.0 / (1.0 / self.values.rhw());
@@ -505,7 +509,8 @@ impl<'a> Placer<'a> {
         }
         if let Some(place) = place.first_chunk::<4>() {
             let [x, y, z, rhw] = place.map(f32::from_bits);
-            let sets = self.stages.each_ref().map(|stage| stage.coordinates.passed(&sets));
+            let mut own = sets.iter();
+            let sets = self.stages.each_ref().map(|stage| stage.coordinates.placed(own.next().is_some(), &sets));
             let (left, top) = (f32::from(self.view.x), f32::from(self.view.y));
             return Some(Vertex { place: [x - left, y - top], values: Values::new(z, rhw, diffuse, specular, sets), clip: None, size: self.points.size(size, None), cut: false });
         }
