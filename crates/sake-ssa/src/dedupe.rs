@@ -77,7 +77,7 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
                 Effect::X87(step) if step.writes() => known.clear(),
                 // 例外と XMM の作用と書かない x87 の作用はメモリを変えない。
                 // 広い読み出しは除かない (欄の読み出しが続く)。
-                Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => {}
+                Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => {}
             }
         }
     }
@@ -94,7 +94,7 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
         // 欄の読み出しは、番号を付け直した広い読み出しを指す (広い読み出しは除かないので必ず残る)。
         effects.push(match *effect {
             Effect::LoadLane { of, lane } => Effect::LoadLane { of: renumber.renumbered(of)?, lane },
-            other @ (Effect::Load { .. } | Effect::Store { .. } | Effect::Trap { .. } | Effect::LoadWide { .. } | Effect::StoreWide { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_)) => other,
+            other @ (Effect::Load { .. } | Effect::Store { .. } | Effect::Trap { .. } | Effect::LoadWide { .. } | Effect::StoreWide { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_)) => other,
         });
     }
     let mut steps = Vec::with_capacity(block.steps.len());

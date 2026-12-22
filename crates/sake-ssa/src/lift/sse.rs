@@ -6,12 +6,14 @@
 //! (XMM の欄の書き込み・メモリへの書き込み) が後 ([`crate::ir::Block::well_formed`])。
 
 use sake_cpu::ieee::Size;
-use sake_cpu::inst::sse::{Bits, Float as FloatOp, Lanes, Sse, Way, Xmm};
+use sake_cpu::inst::sse::{Bits, Convert, Count, Float as FloatOp, Half, Int, Lane, Lanes, Mix, Shift, Sse, Way, Xmm};
 use sake_cpu::inst::{MemRef, Place, Trap};
 use sake_cpu::{RegBits, Width};
 
 use super::Exec;
 use crate::ir::{Arith, Bin, Chunk, Effect, Float, Span, Value};
+
+mod lanes;
 
 /// 欄の大きさ `size` の 32 ビットの欄の数。
 ///
@@ -46,7 +48,7 @@ const fn arith(op: FloatOp) -> Option<Arith> {
 /// 持ち上げる SSE の命令か ([`crate::support::support`] と [`Exec::sse`] が同じ表を使う)。
 ///
 /// # 契約
-/// - 後: 128 ビット・スカラー・32 ビット・64 ビットの移動、MOVNTI、ビットの演算、スカラーとパックの ADD・SUB・MUL・DIV・SQRT・MIN・MAX、CVTSI2SS・CVTSI2SD・CVT(T)SS2SI・CVT(T)SD2SI なら真 @test(support_matches_what_the_lifter_does)
+/// - 後: 128 ビット・スカラー・32 ビット・64 ビットの移動、MOVNTI、ビットの演算、スカラーとパックの ADD・SUB・MUL・DIV・SQRT・MIN・MAX、CVTSI2SS・CVTSI2SD・CVT(T)SS2SI・CVT(T)SD2SI、CVTDQ2PD、半分の移動、UNPCK・PUNPCK、並べ替え (SHUF・PSHUF)、即値のシフト、32・64 ビットの欄の足し引きと 32 ビットの欄の比較、MOVMSK・PMOVMSKB・PEXTRW・PINSRW、STMXCSR、PREFETCH なら真 @test(support_matches_what_the_lifter_does)
 #[must_use]
 pub const fn lifted(op: Sse) -> bool {
     match op {
@@ -58,7 +60,22 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::StoreInt { .. }
         | Sse::Bits { .. }
         | Sse::ConvertFromInt { .. }
-        | Sse::ConvertToInt { .. } => true,
+        | Sse::ConvertToInt { .. }
+        | Sse::Convert { kind: Convert::IntsToDoubles, .. }
+        | Sse::MoveHalf { half: Half::LoadLow | Half::LoadHigh, .. }
+        | Sse::MoveHalf { half: Half::StoreLow | Half::StoreHigh, other: Xmm::Mem(_), .. }
+        | Sse::Int { op: Int::Add | Int::Sub, lane: Lane::D | Lane::Q, .. }
+        | Sse::Int { op: Int::Equal | Int::Greater, lane: Lane::D, .. }
+        | Sse::Mix { op: Mix::UnpackLow(_) | Mix::UnpackHigh(_), .. }
+        | Sse::Shift { op: Shift::Left | Shift::Right, count: Count::Imm(_), .. }
+        | Sse::Shift { op: Shift::Arithmetic, lane: Lane::W | Lane::D, count: Count::Imm(_), .. }
+        | Sse::ShiftBytes { .. }
+        | Sse::Shuffle { .. }
+        | Sse::MoveMask { lane: Lane::B | Lane::D | Lane::Q, .. }
+        | Sse::ExtractWord { .. }
+        | Sse::InsertWord { .. }
+        | Sse::StoreControl(_)
+        | Sse::Hint => true,
         Sse::Float { op, lanes: Lanes::Ss | Lanes::Sd | Lanes::Ps | Lanes::Pd, .. } => arith(op).is_some(),
         Sse::MoveHalf { .. }
         | Sse::Compare { .. }
@@ -67,17 +84,11 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::Int { .. }
         | Sse::Mix { .. }
         | Sse::Shift { .. }
-        | Sse::ShiftBytes { .. }
-        | Sse::Shuffle { .. }
         | Sse::MoveMask { .. }
-        | Sse::ExtractWord { .. }
-        | Sse::InsertWord { .. }
         | Sse::MaskedStore { .. }
         | Sse::LoadControl(_)
-        | Sse::StoreControl(_)
         | Sse::SaveAll(_)
         | Sse::RestoreAll(_)
-        | Sse::Hint
         | Sse::Flush(_) => false,
     }
 }
@@ -178,24 +189,46 @@ impl Exec<'_> {
                 let value = self.b.yielding(Effect::Float(Float::ToInt { size, truncate, low, high }));
                 self.set_part(dst, value);
             }
-            Sse::MoveHalf { .. }
-            | Sse::Compare { .. }
+            Sse::Convert { kind: Convert::IntsToDoubles, dst, src } => {
+                let source = self.sse_source(src, Span::Eight, false);
+                let values = [self.source_lane(source, 0), self.source_lane(source, 1)];
+                self.b.effects.push(Effect::Float(Float::FromInts { dst, values }));
+            }
+            Sse::MoveHalf { half, xmm, other } => return self.move_half(half, xmm, other),
+            Sse::Int { op, lane, dst, src } => return self.int_lanes(op, lane, dst, src),
+            Sse::Mix { op: Mix::UnpackLow(lane), dst, src } => self.unpack(lane, 0, dst, src),
+            Sse::Mix { op: Mix::UnpackHigh(lane), dst, src } => self.unpack(lane, 2, dst, src),
+            Sse::Shift { op, lane, dst, count: Count::Imm(count) } => return self.shift_lanes(op, lane, dst, count),
+            Sse::ShiftBytes { left, dst, count } => self.shift_bytes(left, dst, count),
+            Sse::Shuffle { kind, order, dst, src } => self.shuffle(kind, order, dst, src),
+            Sse::MoveMask { lane, dst, src } => {
+                let value = self.move_mask(lane, src);
+                self.set_part(dst, value);
+            }
+            Sse::ExtractWord { dst, src, index } => {
+                let value = self.xmm_load(src, (index & 7) >> 1);
+                let word = if index & 1 == 0 { self.b.bin_c(Bin::And, value, 0xFFFF) } else { self.b.bin_c(Bin::Shr, value, 16) };
+                self.set_part(dst, word);
+            }
+            Sse::InsertWord { dst, src, index } => {
+                let word = self.read(Width::W16, src);
+                self.insert_word(dst, index & 7, word);
+            }
+            Sse::StoreControl(mem) => {
+                let value = self.b.yielding(Effect::Mxcsr);
+                self.write(Width::W32, Place::Mem(mem), value);
+            }
+            // PREFETCH は何も読まず、何も変えない (番地が読めなくても失敗しない)。
+            Sse::Hint => {}
+            Sse::Compare { .. }
             | Sse::CompareFlags { .. }
             | Sse::Convert { .. }
-            | Sse::Int { .. }
             | Sse::Mix { .. }
             | Sse::Shift { .. }
-            | Sse::ShiftBytes { .. }
-            | Sse::Shuffle { .. }
-            | Sse::MoveMask { .. }
-            | Sse::ExtractWord { .. }
-            | Sse::InsertWord { .. }
             | Sse::MaskedStore { .. }
             | Sse::LoadControl(_)
-            | Sse::StoreControl(_)
             | Sse::SaveAll(_)
             | Sse::RestoreAll(_)
-            | Sse::Hint
             | Sse::Flush(_) => return false,
         }
         true
@@ -240,7 +273,20 @@ impl Exec<'_> {
     /// 篩型で絞らない: 欄の並びはどの長さも受け付ける (zip が短い方に合わせる)
     #[flux_rs::spec(fn(&mut Self, xmm: RegBits, &[Value]))]
     fn xmm_write(&mut self, xmm: RegBits, lanes: &[Value]) {
-        for (lane, value) in (0u8..4).zip(lanes) {
+        self.xmm_write_from(xmm, 0, lanes);
+    }
+
+    /// XMM `xmm` の欄 `first` から順に `lanes` を書く (残りの欄はそのまま。欄 3 の先は書かない)。
+    ///
+    /// # 契約
+    /// - 前: `first` と `lanes` の数の和は 4 まで @caller
+    /// - 後: 欄ごとの XMM の書き込みの作用を足す
+    /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 欄の並びはどの長さも受け付ける (zip が短い方に合わせる)
+    #[flux_rs::spec(fn(&mut Self, xmm: RegBits, u8, &[Value]))]
+    fn xmm_write_from(&mut self, xmm: RegBits, first: u8, lanes: &[Value]) {
+        for (lane, value) in (first..4).zip(lanes) {
             self.b.effects.push(Effect::XmmStore { xmm, lane, value: *value });
         }
     }

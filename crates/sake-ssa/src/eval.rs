@@ -248,6 +248,11 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
             Ok(0)
         }
         Effect::Float(Float::Scalar { op, size, dst, low, high }) => sse.scalar(op.op(), size, dst, quad(machine.value(low)?, machine.value(high)?)).map(|()| 0).map_err(simd),
+        Effect::Mxcsr => Ok(sse.mxcsr()),
+        Effect::Float(Float::FromInts { dst, values: [low, high] }) => {
+            sse.from_ints(dst, [machine.value(low)?, machine.value(high)?]);
+            Ok(0)
+        }
         Effect::Float(Float::FromInt { size, dst, value }) => sse.from_int(size, dst, machine.value(value)?).map(|()| 0).map_err(simd),
         Effect::Float(Float::ToInt { size, truncate, low, high }) => sse.to_int(size, truncate, quad(machine.value(low)?, machine.value(high)?)).map_err(simd),
         Effect::Float(Float::Packed { op, size, dst, src: [a, b, c, d] }) => {
@@ -354,7 +359,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
             let written = match effect {
                 Effect::Store { width, addr, value: _ } => Some((addr, bytes(width))),
                 Effect::StoreWide { addr, chunk } => Some((addr, usize::try_from(chunk.span().bytes()).map_err(|_| BROKEN)?)),
-                Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
+                Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
             };
             if let Some((addr, len)) = written {
                 changed = changed || overlaps(block, machine.value(addr)?, len) || rewritten(bus);
