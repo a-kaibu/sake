@@ -6,18 +6,17 @@
 //! MXCSR のフラグだけが立つ。
 
 mod arith;
-mod lanes;
 mod mmx;
 mod moves;
 
 use crate::ieee::Ieee;
-use crate::inst::sse::{Lane, Sse as Op, Xmm};
+use crate::inst::sse::{Binary, Count, Lane, Sse as Op, Xmm};
 use crate::inst::{MemRef, Place, Trap};
 use crate::sse::Sse;
 use crate::state::{RegBits, Width};
 
 use super::{Bus, Ctx, Done, Exit, Saved, Store, address_of};
-use self::lanes::{Span, bits, lane, lanewise, mix, move_mask, shift_bytes, shuffle, with_lane};
+use crate::sse::lanes::{lane, move_mask, shift_bytes, with_lane};
 
 /// 隠していない SSE の例外 `raised` の #XM。
 ///
@@ -86,7 +85,7 @@ impl<B: Bus> Ctx<'_, B> {
         Ok(Store::bytes(addr, data.get(..usize::from(bytes)).unwrap_or(&data)))
     }
 
-    /// 欄ごとの結果の例外を決め、MXCSR のフラグを立てる ([`Sse::settle`])。
+    /// 欄ごとの結果の例外を決め、MXCSR のフラグを立てる ([`crate::sse::Mxcsr::settle`])。
     ///
     /// # 契約
     /// - 拒む: 隠していない例外があれば #XM (計算の前の例外を隠していなければ、計算の後の例外は調べない)
@@ -97,22 +96,36 @@ impl<B: Bus> Ctx<'_, B> {
     /// 篩型で絞らない: 欄ごとの結果の切れ端は長さに関わらず先頭から読み、要素の値は篩型に載らない
     #[flux_rs::spec(fn(&mut Self, &[Ieee]) -> Result<(), Exit>)]
     fn settle(&mut self, results: &[Ieee]) -> Result<(), Exit> {
-        self.simd().settle(results).map_err(simd_error)
+        let sse = self.simd();
+        sse.mxcsr.settle(results).map_err(simd_error)
     }
 
-    /// 二つのオペランド (一つ目は XMM、二つ目は 16 バイトに揃った XMM かメモリ) の値。
+    /// 二つのオペランドの演算 `op` の値を `dst` へ書く。
     ///
     /// # 契約
-    /// - 拒む: メモリの番地が 16 の倍数でなければ #GP、読めなければ `Fault`
-    /// - 後: 命令の前の状態での (`dst` の値、`src` の値)
-    /// - 変える: self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
+    /// - 拒む: 16 バイトのメモリのオペランドの番地が 16 の倍数でなければ #GP、読めなければ `Fault`、隠していない例外は #XM
+    /// - 後: `dst` の値と `src` の値 (短いオペランドの上は 0) の演算の結果を写しの XMM `dst` へ書いた
+    /// - 変える: self.sse, self.bus
+    /// - 失敗: 変えうる self.sse, self.bus — #XM でも MXCSR のフラグは立つ。Bus の実装は失敗の理由を控えてよい
+    fn binary(&mut self, op: Binary, dst: RegBits, src: Xmm) -> Result<Done, Exit> {
+        let b = self.xmm(src, op.bytes(), op.bytes() == 16)?;
+        self.binary_with(op, dst, b)
+    }
+
+    /// 二つ目のオペランドの値が `b` の演算 `op` の値を `dst` へ書く。
+    ///
+    /// # 契約
+    /// - 拒む: 隠していない例外は #XM
+    /// - 後: `dst` の値と `b` の演算の結果を写しの XMM `dst` へ書いた
+    /// - 変える: self.sse
+    /// - 失敗: 変えうる self.sse — #XM でも MXCSR のフラグは立つ
     ///
     /// 篩型で絞らない: XMM の値は生のビットの並びで、添字・長さには使わない
-    #[flux_rs::spec(fn(&mut Self, RegBits, Xmm) -> Result<(u128, u128), Exit>)]
-    fn pair(&mut self, dst: RegBits, src: Xmm) -> Result<(u128, u128), Exit> {
-        let b = self.xmm(src, 16, true)?;
-        Ok((self.old.sse.reg(dst), b))
+    #[flux_rs::spec(fn(&mut Self, Binary, RegBits, u128) -> Result<Done, Exit>)]
+    fn binary_with(&mut self, op: Binary, dst: RegBits, b: u128) -> Result<Done, Exit> {
+        let a = self.old.sse.reg(dst);
+        let value = self.simd().mxcsr.binary(op, a, b).map_err(simd_error)?;
+        Ok(self.write_xmm(dst, value))
     }
 
     /// 写しの XMM `dst` を `value` にする。
@@ -178,33 +191,22 @@ impl<B: Bus> Ctx<'_, B> {
                 let value = self.old.part(src);
                 Ok(Done::store(self.write(Width::W32, Place::Mem(dst), value)))
             }
-            Op::Float { op, lanes, dst, src } => self.float_lanes(op, lanes, dst, src),
-            Op::Bits { op, dst, src } => {
-                let (a, b) = self.pair(dst, src)?;
-                Ok(self.write_xmm(dst, bits(op, a, b)))
-            }
-            Op::Compare { predicate, lanes, dst, src } => self.simd_compare(predicate, lanes, dst, src),
+            Op::Float { op, lanes, dst, src } => self.binary(Binary::Float(op, lanes), dst, src),
+            Op::Bits { op, dst, src } => self.binary(Binary::Bits(op), dst, src),
             Op::CompareFlags { size, signaling, a, b } => self.simd_compare_flags(size, signaling, a, b),
-            Op::Convert { kind, dst, src } => self.convert(kind, dst, src),
+            Op::Resize { from, dst, src } => self.binary(Binary::Resize(from), dst, src),
+            Op::Convert { kind, dst, src } => self.binary(Binary::Convert(kind), dst, src),
             Op::ConvertFromInt { size, dst, src } => self.convert_from_int(size, dst, src),
             Op::ConvertToInt { size, truncate, dst, src } => self.convert_to_int(size, truncate, dst, src),
-            Op::Int { op, lane: width, dst, src } => {
-                let (a, b) = self.pair(dst, src)?;
-                Ok(self.write_xmm(dst, lanewise(width, a, b, |x, y| lanes::int(op, width, x, y))))
-            }
-            Op::Mix { op, dst, src } => {
-                let (a, b) = self.pair(dst, src)?;
-                Ok(self.write_xmm(dst, mix(op, Span::Xmm, a, b)))
-            }
-            Op::Shift { op, lane: width, dst, count } => self.shift_lanes(op, width, dst, count),
+            Op::Int { op, lane, dst, src } => self.binary(Binary::Int(op, lane), dst, src),
+            Op::Mix { op, dst, src } => self.binary(Binary::Mix(op), dst, src),
+            Op::Shift { op, lane, dst, count: Count::Imm(count) } => self.binary_with(Binary::Shift(op, lane), dst, u128::from(count)),
+            Op::Shift { op, lane, dst, count: Count::Xmm(src) } => self.binary(Binary::Shift(op, lane), dst, src),
             Op::ShiftBytes { left, dst, count } => {
                 let value = shift_bytes(left, self.old.sse.reg(dst), count);
                 Ok(self.write_xmm(dst, value))
             }
-            Op::Shuffle { kind, order, dst, src } => {
-                let (a, b) = self.pair(dst, src)?;
-                Ok(self.write_xmm(dst, shuffle(kind, order, a, b)))
-            }
+            Op::Shuffle { kind, order, dst, src } => self.binary(Binary::Shuffle(kind, order), dst, src),
             Op::MoveMask { lane: width, dst, src } => {
                 self.next.set_part(dst, move_mask(width, self.old.sse.reg(src)));
                 Ok(Done::NOTHING)

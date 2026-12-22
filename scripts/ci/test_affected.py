@@ -174,12 +174,16 @@ class Others(Case):
         self.assertIsNone(affected.select_proofs(change, None, ["sake a"]))
         self.assertIsNone(affected.select_proofs(self.change({"Cargo.lock": "x"}), table, ["sake a"]))
 
-    def test_flux_checks_the_changed_sources_and_the_crates_they_use(self):
-        used = ["crates/sake-cpu/src/lib.rs", "crates/sake-guestmem/src/page/size.rs"]
-        self.assertEqual(affected.flux_files(self.change({MENU: "x", "crates/sake/tests/menu.rs": "y", "crates/sake/src/proofs.rs": "z"})), [*used, MENU])
-        self.assertEqual(affected.flux_files(self.change({used[0]: "x"})), used[:1])
+    def test_flux_checks_the_changed_sources(self):
+        self.assertEqual(affected.flux_files(self.change({MENU: "x", "crates/sake/tests/menu.rs": "y", "crates/sake/src/proofs.rs": "z"})), [MENU])
         self.assertEqual(affected.flux_files(self.change({"README.md": "x"})), [])
         self.assertIsNone(affected.flux_files(self.change({"scripts/ci/flux.sh": "x"})))
+
+    def test_flux_trusts_exactly_the_sources_it_does_not_check(self):
+        change = self.change({MENU: "x"})
+        flags = affected.flux_flags(change, affected.flux_files(change))
+        self.assertEqual(flags, [f"-Finclude=glob:{MENU}", "-Finclude-trusted=glob:crates/sake/src/lib.rs", "-Finclude-trusted=glob:crates/sake/tests/**",
+                                 "-Finclude-trusted=glob:crates/sake-bench/**", "-Finclude-trusted=glob:crates/sake-cpu/**", "-Finclude-trusted=glob:crates/sake-guestmem/**", "-Finclude-trusted=glob:target/**"])
 
     def test_every_job_has_an_answer(self):
         names = set(affected.jobs(None, None, None))
