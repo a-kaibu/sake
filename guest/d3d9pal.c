@@ -73,6 +73,35 @@ static void frame(const char *name, const float place[4], const float tex[4], DW
     digest_in(back, copy, 800, 600, 0xFFFFFFFFu);
 }
 
+/* 段の左上の 256x256 を `color` で塗る。 */
+static void fill(BYTE *bits, DWORD pitch, DWORD color) {
+    DWORD x, y;
+    for (y = 0; y < 256; y++) {
+        for (x = 0; x < 256; x++) {
+            *(DWORD *)(bits + y * pitch + 4 * x) = color;
+        }
+    }
+}
+
+/* MANAGED のテクスチャを一度描いた後の、書き方ごとに次の描画に出る色。 */
+static void writes(void *texture, const float whole[4], const float tex[4]) {
+    static const DWORD flags[] = {0, 0x10, 0x8000, 0x10, 0};
+    DWORD pitch, i;
+    BYTE *bits = 0;
+    for (i = 0; i < sizeof flags / sizeof flags[0]; i++) {
+        DWORD locked[2] = {0, 0};
+        line("lock.flags", flags[i]);
+        line("lock", SLOT(CALL4, texture, TEXTURE9_LOCK_RECT)(texture, 0, (DWORD)locked, 0, flags[i]));
+        pitch = locked[0];
+        bits = (BYTE *)locked[1];
+        fill(bits, pitch, 0xFF102030u + i * 0x202020u);
+        unlock_level(texture);
+        frame("write.locked", whole, tex, 0xFFFFFFFFu);
+        fill(bits, pitch, 0xFF203010u + i * 0x202020u);
+        frame("write.unlocked", whole, tex, 0xFFFFFFFFu);
+    }
+}
+
 static void draws(void) {
     static const DWORD colors[] = {
         0xFFFFFFFFu, 0x80FFFFFFu, 0x7FFFFFFFu, 0x10FFFFFFu, 0x03FFFFFFu, 0x02FFFFFFu, 0x01FFFFFFu, 0x00FFFFFFu, 0xFF000000u, 0xFF804020u, 0x40C0A0E0u,
@@ -128,6 +157,7 @@ static void draws(void) {
     frame("draw.least", whole, whole_tex, 0x01FFFFFFu);
     render_state(0x0F, 0);
     frame("draw.untested", whole, whole_tex, 0x01FFFFFFu);
+    writes(texture, whole, whole_tex);
     SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, 0);
     d3d_release("picture", texture);
 }
