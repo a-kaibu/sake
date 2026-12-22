@@ -1,53 +1,34 @@
-aa_b_c
-aa_b aa_b_c
-aa aa_b_c
-aa-b aa_b_c aa aa_b_c
-aa_b_c aa aa_b_c
-g:aa_b_c aa_b_c
-aa_b_b aa_b_b
-a_b
-a_b_c
-x-b x-b
-en_b_c en_b_c
-en en_b_c
-ja_b_c
-aa-BB aa-BB
-aa_bb
-aa_bb_c
-aa-bb-c aa-bb-c
-aa-bb-cc
-aa-bbbb-cc aa-bbbb-cc
-aa-bbbb aa-bbbb
-de-DE_phoneb
-de_DE_phoneb
-de-DE-1996 de-DE-1996
-en-b en-b en-c
-aa-b aa-b
-xx-b xx-b
-en-bb en-bb
-en-b g:en-b
-g:en-b g:en-b en-b
-ja-JP-b ja-JP-b
-ja-JP-bbbbbbbbb ja-JP-bbbbbbbbb
-en-US-bbbbbbbbb EN-us-bbbbbbbbb
-zz_b_c zz zz_b_c
-aaa_b_c
-aa-b-c aa-b-c
-aa aa-b-c
-aa_b-c
-aa-b_c
-a-b-c
-aa_x_c aa_x_c
-aa_b_b
-aa_b_cc
-aa_c_b
-aa-1-b aa-1-b
-ja_JP ja-JP ja
-xx xxx zz-ZZ qps-ploc
-not a
-zh-Hans-CN zh-CHS zh-TW_radstr zh-CN_stroke
-en-029 es-419 en-001
-es-ES_tradnl
-ja-JP_radstr
-sr-Latn-RS sr_Latn_RS sr_Latn-RS
+*
+aa-bb_c
+aa-111_c
+aa-bbbb_bb
+aa-bbbb_bb_c
+aa-bbbb-bb_c
+aa-x_c
+aa-x_c_d
+aa-x-c_d
+aa-x-c-d aa_x_c-d
+a_b-c
+a-b_c
+a-b-c_d
+aa-bb-bbbbbbbbb aa_bb
+aa-b aa_bb aa-bb aa_bb AA_BB
+aa_bb-bbbbbbbbb
+aa_bb_bbbbbbbbb
+aa-bb-c-ddddddddd aa-bb_c aa_bb_c
+g:aa-bb aa_bb
+aa-bb g:aa_bb
+aa-bb-c aa-bb aa_bb
+1:en-b1 1:en-b1 0:en-b1
+1:aa-b1 0:aa-b1
+1:aa_bb 1:aa-bb 1:aa_bb
+aa_bbbb aa_bbbb_cc
+aa_b aa-b aa_b
+2:aa-bb aa_bb
+zh-Hant-TW-b1 zh-Hant-TW_b1
+en_US_b1 en-US_b1 en_US_b1
+en_US-b1
+en_US-b1bbbbbbb
+en-US_b1bbbbbbb
+aa-bb_b1bbbbbbb-c
 
