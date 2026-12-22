@@ -7,7 +7,9 @@
 
 use std::ptr::NonNull;
 
+pub mod sail;
 pub mod traced;
+pub mod x64;
 
 /// 命令の前後のレジスタとフラグ。レジスタは命令の中の番号の順で、ESP の欄は使わない。
 #[repr(C)]
