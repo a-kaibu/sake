@@ -540,11 +540,10 @@ struct Work<'a> {
     corner: Point<i32>,
     /// 転送先の矩形のうち面に入る部分。
     part: Rect,
-    /// `part` の各列の、転送元の行の中のバイトの位置。
-    columns: Vec<usize>,
-    /// 横が等倍で鏡映も無い。
-    straight: bool,
 }
+
+/// 一度に位置を求めておく列の数。
+const BLOCK: usize = 64;
 
 impl Work<'_> {
     /// `part` のうち `cut` に入る画素を書く。
@@ -560,34 +559,110 @@ impl Work<'_> {
     fn region(&self, dst: &mut [u8], plane: Plane, cut: Rect) -> Option<()> {
         let Some(area) = self.part.overlap(cut) else { return Some(()) };
         let Transfer { from, to, key, mirror, within: _ } = self.transfer;
-        let (_, down) = self.transfer.scales(plane.format);
-        let (sh, dh) = (from.height()?, to.height()?);
-        let pixel = plane.format.bytes();
-        let first = usize::try_from(distance(self.part.left, area.left)?).ok()?;
-        let count = usize::try_from(area.width()?).ok()?;
-        let columns = self.columns.get(first..first.checked_add(count)?)?;
-        let length = count.checked_mul(usize::try_from(pixel).ok()?)?;
-        let left = distance(self.corner.x, area.left)?;
-        for y in area.top..area.bottom {
-            let index = distance(to.top, y)?;
-            let index = if mirror.down { dh.checked_sub(1)?.checked_sub(index)? } else { index };
-            let row = u32::try_from(from.top).ok()?.checked_add(scale_index(down, sh, dh, index)?)?;
-            let line = self.source.bytes.get(usize::try_from(row.checked_mul(self.source.plane.pitch)?).ok()?..)?;
-            let at = usize::try_from(plane.offset(left, distance(self.corner.y, y)?)?).ok()?;
-            let out = dst.get_mut(at..at.checked_add(length)?)?;
-            if self.straight && key.is_none() {
-                let start = *columns.first()?;
-                out.copy_from_slice(line.get(start..start.checked_add(length)?)?);
-                continue;
+        if from.width()? == to.width()? && !mirror.across {
+            // 横が等倍で鏡映も無ければ、列は転送元の行に続けて並ぶ。
+            return self.straight(dst, plane, area);
+        }
+        let mut columns = [0; BLOCK];
+        let mut left = area.left;
+        while left < area.right {
+            let count = usize::try_from(distance(left, area.right)?).ok()?.min(BLOCK);
+            let columns = columns.get_mut(..count)?;
+            for (column, x) in columns.iter_mut().zip(left..) {
+                *column = self.column(plane, x)?;
             }
-            match pixel {
-                1 => pick::<1>(out.as_chunks_mut().0, line, columns, key)?,
-                2 => pick::<2>(out.as_chunks_mut().0, line, columns, key)?,
-                3 => pick::<3>(out.as_chunks_mut().0, line, columns, key)?,
-                _ => pick::<4>(out.as_chunks_mut().0, line, columns, key)?,
+            for y in area.top..area.bottom {
+                let line = self.line(plane, y)?;
+                let out = self.span(dst, plane, Point { x: left, y }, count)?;
+                match plane.format.bytes() {
+                    1 => pick::<1>(out.as_chunks_mut().0, line, columns, key)?,
+                    2 => pick::<2>(out.as_chunks_mut().0, line, columns, key)?,
+                    3 => pick::<3>(out.as_chunks_mut().0, line, columns, key)?,
+                    _ => pick::<4>(out.as_chunks_mut().0, line, columns, key)?,
+                }
+            }
+            left = left.checked_add(i32::try_from(count).ok()?)?;
+        }
+        Some(())
+    }
+
+    /// 横が等倍で鏡映の無い転送の、`area` の画素を書く。
+    ///
+    /// # 契約
+    /// - 前: `area` は `part` に入り、横は等倍で鏡映も無い
+    /// - 拒む: バイト列が面より短ければ、書けたところまで書いて `None`
+    /// - 後: `area` の画素を、続いて並ぶ転送元の画素にする。キーと同じ画素は変えない @test(transfers_follow_the_pixel_model)
+    /// - 変える: dst
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self, &mut [u8], Plane, Rect) -> Option<()>)]
+    fn straight(&self, dst: &mut [u8], plane: Plane, area: Rect) -> Option<()> {
+        let count = usize::try_from(area.width()?).ok()?;
+        let start = self.column(plane, area.left)?;
+        for y in area.top..area.bottom {
+            let out = self.span(dst, plane, Point { x: area.left, y }, count)?;
+            let line = self.line(plane, y)?.get(start..start.checked_add(out.len())?)?;
+            match (self.transfer.key, plane.format.bytes()) {
+                (None, _) => out.copy_from_slice(line),
+                (Some(key), 1) => sift::<1>(out.as_chunks_mut().0, line.as_chunks().0, key)?,
+                (Some(key), 2) => sift::<2>(out.as_chunks_mut().0, line.as_chunks().0, key)?,
+                (Some(key), 3) => sift::<3>(out.as_chunks_mut().0, line.as_chunks().0, key)?,
+                (Some(key), _) => sift::<4>(out.as_chunks_mut().0, line.as_chunks().0, key)?,
             }
         }
         Some(())
+    }
+
+    /// 転送先の列 `x` の、転送元の行の中のバイトの位置。
+    ///
+    /// # 契約
+    /// - 拒む: 列が転送先の矩形に入らなければ `None`
+    /// - 後: [`Transfer::scales`] の横の写像の列の位置 @test(transfers_follow_the_pixel_model)
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (全関数)
+    #[flux_rs::spec(fn(&Self, Plane, i32) -> Option<usize>)]
+    fn column(&self, plane: Plane, x: i32) -> Option<usize> {
+        let Transfer { from, to, mirror, .. } = self.transfer;
+        let (across, _) = self.transfer.scales(plane.format);
+        let wide = to.width()?;
+        let index = distance(to.left, x)?;
+        let index = if mirror.across { wide.checked_sub(1)?.checked_sub(index)? } else { index };
+        let column = u32::try_from(from.left).ok()?.checked_add(scale_index(across, from.width()?, wide, index)?)?;
+        usize::try_from(column.checked_mul(plane.format.bytes())?).ok()
+    }
+
+    /// 転送先の行 `y` へ写す転送元の行から後のバイト列。
+    ///
+    /// # 契約
+    /// - 拒む: 行が転送先の矩形に入らないか、バイト列が足りなければ `None`
+    /// - 後: [`Transfer::scales`] の縦の写像の行から後 @test(transfers_follow_the_pixel_model)
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (全関数)
+    #[flux_rs::spec(fn(&Self, Plane, i32) -> Option<&[u8]>)]
+    fn line(&self, plane: Plane, y: i32) -> Option<&[u8]> {
+        let Transfer { from, to, mirror, .. } = self.transfer;
+        let (_, down) = self.transfer.scales(plane.format);
+        let high = to.height()?;
+        let index = distance(to.top, y)?;
+        let index = if mirror.down { high.checked_sub(1)?.checked_sub(index)? } else { index };
+        let row = u32::try_from(from.top).ok()?.checked_add(scale_index(down, from.height()?, high, index)?)?;
+        self.source.bytes.get(usize::try_from(row.checked_mul(self.source.plane.pitch)?).ok()?..)
+    }
+
+    /// 転送先の座標 `at` から右へ `count` 個の画素のバイト列。
+    ///
+    /// # 契約
+    /// - 拒む: 面の外か、バイト列が足りなければ `None`
+    /// - 後: 面 `plane` の画素 `at` から `count` 個のバイト列を書き換えられる形で返す (自らは変えない)
+    /// - 変える: dst
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self, &mut [u8], Plane, Point<i32>, usize) -> Option<&mut [u8]>)]
+    fn span<'d>(&self, dst: &'d mut [u8], plane: Plane, at: Point<i32>, count: usize) -> Option<&'d mut [u8]> {
+        let first = plane.offset(distance(self.corner.x, at.x)?, distance(self.corner.y, at.y)?)?;
+        let first = usize::try_from(first).ok()?;
+        let length = count.checked_mul(usize::try_from(plane.format.bytes()).ok()?)?;
+        dst.get_mut(first..first.checked_add(length)?)
     }
 
     /// 転送先の矩形の左の余分な画素のうち `cut` に入るものを書く。
@@ -624,6 +699,26 @@ impl Work<'_> {
     }
 }
 
+/// 続いて並ぶ転送元の画素 `line` を、キーと同じ画素を除いて `out` へ写す。
+///
+/// # 契約
+/// - 拒む: 画素が 4 バイトより長ければ、書かずに `None`
+/// - 後: キーと同じ画素を除いて、同じ番号の画素を写した @test(transfers_follow_the_pixel_model)
+/// - 変える: out
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut [[u8; N]], &[[u8; N]], u32) -> Option<()>)]
+fn sift<const N: usize>(out: &mut [[u8; N]], line: &[[u8; N]], key: u32) -> Option<()> {
+    let word = key.to_le_bytes();
+    let key = word.first_chunk::<N>()?;
+    for (cell, texel) in out.iter_mut().zip(line) {
+        if key != texel {
+            *cell = *texel;
+        }
+    }
+    Some(())
+}
+
 /// 転送元の行 `line` の `columns` の位置の画素を、順に `out` へ写す。
 ///
 /// # 契約
@@ -656,25 +751,16 @@ fn pick<const N: usize>(out: &mut [[u8; N]], line: &[u8], columns: &[usize], key
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut [u8], Plane, Point<i32>, Source, Transfer, Option<&[Rect]>) -> Option<()>)]
 pub fn stretch(dst: &mut [u8], plane: Plane, corner: Point<i32>, source: Source<'_>, transfer: Transfer, clip: Option<&[Rect]>) -> Option<()> {
-    let Transfer { from, to, key: _, mirror, within: _ } = transfer;
+    let Transfer { from, to, key: _, mirror: _, within: _ } = transfer;
     if plane.format.bytes() != source.plane.format.bytes() || !source.plane.contains(from) {
         return None;
     }
-    let (sw, dw) = (from.width()?, to.width()?);
+    to.width()?;
     to.height()?;
     let bounds = plane.bounds().moved(corner.x, corner.y)?;
     // 転送先の矩形が面の外でも、左の余分な画素は面に入りうる。
     let part = to.overlap(bounds).unwrap_or(Rect { right: to.left, ..to });
-    let left = u32::try_from(from.left).ok()?;
-    let (across, _) = transfer.scales(plane.format);
-    let mut columns = Vec::with_capacity(usize::try_from(distance(part.left, part.right)?).ok()?);
-    for x in part.left..part.right {
-        let index = distance(to.left, x)?;
-        let index = if mirror.across { dw.checked_sub(1)?.checked_sub(index)? } else { index };
-        let column = left.checked_add(scale_index(across, sw, dw, index)?)?;
-        columns.push(usize::try_from(column.checked_mul(plane.format.bytes())?).ok()?);
-    }
-    let work = Work { source, transfer, corner, part, columns, straight: sw == dw && !mirror.across };
+    let work = Work { source, transfer, corner, part };
     match clip {
         None => {
             work.region(dst, plane, bounds)?;
