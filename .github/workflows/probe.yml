@@ -18,12 +18,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: |
           mkdir -p out; touch out/d3dshaders.h
-          for name in d3dargs; do
+          for name in d3dasm d3dasmdcl d3dasmflags d3dasmhead d3dasmargs; do
             SAKE_LLVM_BIN='/c/Program Files/LLVM/bin' probe/mk.sh "$name" out
             k=0; : > out/$name.txt
             for try in $(seq 1 400); do
               code=0; timeout 100 out/$name.exe $k >> out/$name.txt 2>/dev/null || code=$?
-              if [ $code = 42 ]; then break; fi
+              if [ $code = 42 ] || [ $code = 0 ]; then break; fi
               echo "CRASH $code" >> out/$name.txt
               k=$(( $(grep -a '^#[0-9]' out/$name.txt | tail -1 | sed 's/^#\([0-9]*\).*/\1/') + 1 ))
             done

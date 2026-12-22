@@ -60,7 +60,7 @@ static void put_bytes(const void *bytes, DWORD size) {
 
 /* `data` を逆アセンブルした答えと文を書く。 */
 static void show(const char *name, const void *data, DWORD size, DWORD flags, const char *comments) {
-    void *blob = NULL;
+    void *blob = (void *)1;
     DWORD result;
     put("== ");
     put(name);
@@ -72,8 +72,8 @@ static void show(const char *name, const void *data, DWORD size, DWORD flags, co
     put_hex(result);
     put(" ");
     put_hex(GetLastError());
-    put("\n");
-    if (blob != NULL) {
+    put(blob == NULL ? " null\n" : blob == (void *)1 ? " kept\n" : "\n");
+    if (blob > (void *)1) {
         put_bytes(SLOT(POINTER, blob, 3)(blob), SLOT(COUNT, blob, 4)(blob));
         SLOT(COUNT, blob, 2)(blob);
         put("|\n");
