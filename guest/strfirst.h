@@ -21,6 +21,8 @@ static char ansi_path[8] = "a\\b";
 static U wide_path[8] = {'a', '\\', 'b', 0};
 static const U WIDE[] = {'a', 'b', 0};
 static const U WIDE_B[] = {'b', 0};
+static const U WIDE_C[] = {'c', 0};
+static const U WIDE_NOTHING[] = {0};
 
 static void answer(const char *name, BOOL found) {
     DWORD error = GetLastError();

@@ -2551,6 +2551,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "strfirstl"
+about = "終わりが初めを指す StrRStrIA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstl.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstm"
+about = "初めの字の無い StrStrW が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstm.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "strgrid"
 about = "shlwapi の部分文字列を探す関数 (A) 3 種を、4 字の列の長さ 0 から 4 の全てに通す格子のゲスト (`guest/strgrid.c`、中身は `guest/strgrid.h`)。"
 golden = true
