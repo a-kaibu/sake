@@ -819,6 +819,22 @@ ok.double:
   draw ok same
   draw quit same
   draw more same
+over.quit:
+  msg=0x00000084 to=quit error=0x000004d2 wparam=0x00000000 lparam=0x00a1009e
+  ret=0x00000084 result=0x00000001 error=0x000004d2
+  msg=0x00000020 to=quit error=0x000004d2 wparam=quit lparam=0x02000001
+    msg=0x00000020 to=win error=0x000004d2 wparam=quit lparam=0x02000001
+    ret=0x00000020 result=0x00000000 error=0x000004d2
+  ret=0x00000020 result=0x00000000 error=0x000004d2
+  peek=0x00000200 to=quit wparam=0x00000000 lparam=0x000a0009
+    msg=0x00000200 to=quit error=0x000004d2 wparam=0x00000000 lparam=0x000a0009
+    ret=0x00000200 result=0x00000000 error=0x000004d2
+  now check_state=0x00000001 ok_state=0x00000008 quit_state=0x00000000 more_state=0x00000000 focus=ok active=win foreground=win capture=null
+  style check=0x50030003 ok=0x50010001 quit=0x50010000
+  draw check same
+  draw ok same
+  draw quit same
+  draw more same
 quit.down:
   msg=0x00000084 to=quit error=0x000004d2 wparam=0x00000000 lparam=0x00a1009e
   ret=0x00000084 result=0x00000001 error=0x000004d2
@@ -879,12 +895,6 @@ quit.down:
       msg=0x00000135 to=win error=0x000004d2 lparam=quit
     ret=0x0000000f result=0x00000000 error=0x00000000
   isdialog=0x00000001 error=0x00000000
-  peek=0x00000200 to=quit wparam=0x00000001 lparam=0x000a0009
-    msg=0x00000200 to=quit error=0x000004d2 wparam=0x00000001 lparam=0x000a0009
-      msg=0x000000f3 to=quit error=0x000004d2 wparam=0x00000001 lparam=0x00000000
-        msg=0x00000135 to=win error=0x000004d2 lparam=quit
-      ret=0x000000f3 result=0x00000000 error=0x000004d2
-    ret=0x00000200 result=0x00000000 error=0x000004d2
   now check_state=0x00000001 ok_state=0x00000000 quit_state=0x0000006c more_state=0x00000000 focus=quit active=win foreground=win capture=quit
   style check=0x50030003 ok=0x50010000 quit=0x50010001
   draw check same
@@ -2832,6 +2842,22 @@ W1 l1 .2 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1
 W1 l1 .57 s1 d1 
 W1 s59 d1 
 d61 
+  draw more same
+order 0x00000201 0x0000000f 0x00000200
+order.up:
+  msg=0x00000084 to=win error=0x000004d2 wparam=0x00000000 lparam=0x00bf0035
+  ret=0x00000084 result=0x00000001 error=0x000004d2
+  msg=0x00000020 to=win error=0x00000000 wparam=win lparam=0x02020001
+  ret=0x00000020 result=0x00000000 error=0x00000000
+  peek=0x00000202 to=win wparam=0x00000000 lparam=0x00780005
+    msg=0x00000202 to=win error=0x000004d2 wparam=0x00000000 lparam=0x00780005
+    ret=0x00000202 result=0x00000000 error=0x000004d2
+  isdialog=0x00000001 error=0x000004d2
+  now check_state=0x00000000 ok_state=0x00000000 quit_state=0x00000008 more_state=0x00000001 focus=quit active=win foreground=win capture=null
+  style check=0x50030003 ok=0x50010000 quit=0x50010000
+  draw check same
+  draw ok same
+  draw quit same
   draw more same
 msg=0x00000090 to=win error=0x00000000 wparam=0x00000000 lparam=0x00000000
 ret=0x00000090 result=0x00000000 error=0x00000000

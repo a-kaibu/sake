@@ -5,8 +5,10 @@
  *
  * - msg・ret: 窓かコントロールの手続きが受けたメッセージと答え (字下げは入れ子)。
  * - peek・isdialog: 取り出したメッセージと、IsDialogMessageA の答え。
+ * - order: 書かずに取り出したメッセージの番号の順。SetCursorPos の動きは、直ぐ後のボタンと描き直しより遅れて届く。
  * - draw: 子の長方形の画素。行ごとに色と続く数、前の行と同じなら = だけ。前に書いた絵と同じなら same。
  */
+#define OUT_HELD 0x40000u
 #include "out.h"
 #include "input.h"
 
@@ -45,6 +47,7 @@ typedef struct {
 IMPORT LRESULT WINAPI DefDlgProcA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT BOOL WINAPI IsDialogMessageA(HWND hwnd, MSG *msg);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
+IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetCapture(void);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
@@ -78,6 +81,8 @@ static HWND ok;
 static HWND quit;
 static HWND more;
 static int depth;
+/* 受けたメッセージを書かない間。 */
+static int quiet;
 
 static void put_value(const char *name, DWORD value) {
     put(name);
@@ -91,9 +96,36 @@ static void put_window(const char *name, HWND hwnd) {
     put(hwnd == NULL ? "null" : hwnd == window ? "win" : hwnd == text ? "text" : hwnd == check ? "check" : hwnd == ok ? "ok" : hwnd == quit ? "quit" : hwnd == more ? "more" : "other");
 }
 
-static void indent(void) {
+/* 書く前の出来事。書く時間で動きと描き直しの順が変わるので、列が空になるまで溜める。 */
+typedef enum { SENT, RETURNED, PEEKED, HANDLED } KIND;
+
+typedef struct {
+    KIND kind;
+    int depth;
+    UINT msg;
+    HWND hwnd;
+    DWORD error;
+    WPARAM wparam;
+    LPARAM lparam;
+} EVENT;
+
+static EVENT events[0x200];
+static int event_count;
+
+static void note(KIND kind, UINT msg, HWND hwnd, DWORD error, WPARAM wparam, LPARAM lparam) {
+    EVENT *event = &events[event_count++];
+    event->kind = kind;
+    event->depth = depth;
+    event->msg = msg;
+    event->hwnd = hwnd;
+    event->error = error;
+    event->wparam = wparam;
+    event->lparam = lparam;
+}
+
+static void indent(int count) {
     int i;
-    for (i = 0; i < depth; i++) {
+    for (i = 0; i < count; i++) {
         put("  ");
     }
 }
@@ -127,12 +159,10 @@ static void put_args(UINT msg, WPARAM wparam, LPARAM lparam) {
         put_window(" lparam", (HWND)lparam);
         break;
     case 0x0046u: /* WM_WINDOWPOSCHANGING */
-    case 0x0047u: { /* WM_WINDOWPOSCHANGED */
-        const WINDOWPOS *pos = (const WINDOWPOS *)lparam;
-        put_value(" flags", pos->flags);
-        put_value(" after", pos->insert_after == NULL ? 0u : pos->insert_after == window ? 1u : 2u);
+    case 0x0047u: /* WM_WINDOWPOSCHANGED */
+        put_value(" flags", wparam);
+        put_value(" after", (DWORD)lparam);
         break;
-    }
     case 0x001Cu: /* WM_ACTIVATEAPP */
     case 0x0085u: /* WM_NCPAINT */
         put_value(" wparam_low", wparam <= 1 ? wparam : 2u);
@@ -155,6 +185,40 @@ static void put_args(UINT msg, WPARAM wparam, LPARAM lparam) {
     }
 }
 
+/* 溜めた出来事を書く。 */
+static void put_events(void) {
+    int i;
+    for (i = 0; i < event_count; i++) {
+        const EVENT *event = &events[i];
+        indent(event->depth);
+        switch (event->kind) {
+        case SENT:
+            put_value("msg", event->msg);
+            put_window(" to", event->hwnd);
+            put_value(" error", event->error);
+            put_args(event->msg, event->wparam, event->lparam);
+            break;
+        case RETURNED:
+            put_value("ret", event->msg);
+            put_value(" result", (DWORD)event->lparam);
+            put_value(" error", event->error);
+            break;
+        case PEEKED:
+            put_value("peek", event->msg);
+            put_window(" to", event->hwnd);
+            put_value(" wparam", event->wparam);
+            put_value(" lparam", (DWORD)event->lparam);
+            break;
+        case HANDLED:
+            put_value("isdialog", (DWORD)event->lparam);
+            put_value(" error", event->error);
+            break;
+        }
+        put("\r\n");
+    }
+    event_count = 0;
+}
+
 /* 差し替える前のボタンと Static の手続き。 */
 static WNDPROC old_button;
 static WNDPROC old_static;
@@ -172,26 +236,23 @@ static LRESULT pass(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
     DWORD error = GetLastError();
-    if (window == NULL || msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == 0x003Du) {
+    if (window == NULL || quiet || msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == 0x003Du) {
         return pass(hwnd, msg, wparam, lparam);
     }
-    indent();
-    put_value("msg", msg);
-    put_window(" to", hwnd);
-    put_value(" error", error);
-    put_args(msg, wparam, lparam);
-    put("\r\n");
+    if (msg == 0x0046u || msg == 0x0047u) {
+        /* WINDOWPOS は戻ると消えるので、書く値を先に写す。 */
+        const WINDOWPOS *pos = (const WINDOWPOS *)lparam;
+        note(SENT, msg, hwnd, error, pos->flags, pos->insert_after == NULL ? 0 : pos->insert_after == window ? 1 : 2);
+    } else {
+        note(SENT, msg, hwnd, error, wparam, lparam);
+    }
     SetLastError(error);
     depth++;
     result = msg == 0x0111u && hwnd == window ? 0 : pass(hwnd, msg, wparam, lparam);
     depth--;
     error = GetLastError();
     if (msg < 0x0132u || msg > 0x0138u) {
-        indent();
-        put_value("ret", msg);
-        put_value(" result", (DWORD)result);
-        put_value(" error", error);
-        put("\r\n");
+        note(RETURNED, msg, hwnd, error, 0, result);
     }
     SetLastError(error);
     return result;
@@ -241,17 +302,23 @@ static void put_color(DWORD color) {
 /* クライアントの画素の写しと、子ごとの前に書いた絵。 */
 static DWORD *bits;
 static DWORD drawn[4][WIDTH * HEIGHT];
+static int seen[4];
 
 /* 子 index の長方形 (x, y, cx, cy) の画素を書く。 */
 static void draw(int index, const char *name, int x0, int y0, int cx, int cy) {
     int x;
     int y;
-    int same = 1;
+    int same = seen[index];
+    seen[index] = 1;
     for (y = 0; y < cy; y++) {
-        for (x = 0; x < cx; x++) {
-            DWORD color = bits[(y0 + y) * WIDTH + x0 + x] & 0xFFFFFFu;
-            same = same && drawn[index][y * cx + x] == color + 1u;
-            drawn[index][y * cx + x] = color + 1u;
+        const DWORD *from = &bits[(y0 + y) * WIDTH + x0];
+        DWORD *to = &drawn[index][y * cx];
+        const DWORD *end = from + cx;
+        for (; from != end; from++, to++) {
+            if (((*from ^ *to) & 0xFFFFFFu) != 0) {
+                same = 0;
+                *to = *from & 0xFFFFFFu;
+            }
         }
     }
     put("  draw ");
@@ -274,7 +341,7 @@ static void draw(int index, const char *name, int x0, int y0, int cx, int cy) {
                 x++;
                 run++;
             }
-            put_color(color - 1u);
+            put_color(color);
             put_dec(run);
             put(" ");
         }
@@ -322,6 +389,7 @@ static void pump(const char *name) {
     static MSG last;
     MSG msg;
     int idle = 0;
+    put_events();
     put(name);
     put(":\r\n");
     depth = 1;
@@ -339,12 +407,7 @@ static void pump(const char *name) {
             continue;
         }
         if (msg.message != 0x0200u || last.message != 0x0200u || last.hwnd != msg.hwnd || last.lparam != msg.lparam) {
-            indent();
-            put_value("peek", msg.message);
-            put_window(" to", msg.hwnd);
-            put_value(" wparam", msg.wparam);
-            put_value(" lparam", (DWORD)msg.lparam);
-            put("\r\n");
+            note(PEEKED, msg.message, msg.hwnd, 0, msg.wparam, msg.lparam);
         }
         last = msg;
         SetLastError(MARK);
@@ -352,10 +415,7 @@ static void pump(const char *name) {
         done = IsDialogMessageA(window, &msg);
         depth--;
         if (msg.message != 0x0200u) {
-            indent();
-            put_value("isdialog", (DWORD)done);
-            put_value(" error", GetLastError());
-            put("\r\n");
+            note(HANDLED, msg.message, msg.hwnd, GetLastError(), 0, done);
         }
         if (!done) {
             TranslateMessage(&msg);
@@ -363,8 +423,47 @@ static void pump(const char *name) {
         }
     }
     depth = 0;
+    put_events();
     state("  now");
     look();
+}
+
+static void at(int x, int y);
+static void mouse(DWORD flags);
+
+/* カーソルを移した直ぐ後にボタンを押し、描き直しを求めて、取り出す順を書く。取り出す間は何も書かない。 */
+static void order(void) {
+    UINT seen_messages[8];
+    int count = 0;
+    int idle = 0;
+    int i;
+    MSG msg;
+    quiet = 1;
+    at(5, 120);
+    mouse(MOUSEEVENTF_LEFTDOWN);
+    InvalidateRect(check, NULL, FALSE);
+    while (idle < 3) {
+        if (!PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            idle++;
+            Sleep(40);
+            continue;
+        }
+        if ((msg.hwnd == window || msg.hwnd == check) && msg.message < 0xC000u && count < 8) {
+            seen_messages[count++] = msg.message;
+        }
+        if (msg.message == 0x000Fu || msg.message >= 0xC000u) {
+            DispatchMessageA(&msg);
+        }
+    }
+    quiet = 0;
+    put("order");
+    for (i = 0; i < count; i++) {
+        put(" ");
+        put_hex(seen_messages[i]);
+    }
+    put("\r\n");
+    mouse(MOUSEEVENTF_LEFTUP);
+    pump("order.up");
 }
 
 static void mouse(DWORD flags) {
@@ -479,6 +578,7 @@ void entry(void) {
     mouse(MOUSEEVENTF_LEFTUP);
     pump("ok.double");
     at(110, 90);
+    pump("over.quit");
     mouse(MOUSEEVENTF_LEFTDOWN);
     pump("quit.down");
     mouse(MOUSEEVENTF_LEFTUP);
@@ -558,8 +658,14 @@ void entry(void) {
     mouse(MOUSEEVENTF_LEFTDOWN);
     mouse(MOUSEEVENTF_LEFTUP);
     pump("default.click");
-    put_value("destroy", (DWORD)DestroyWindow(made));
+    order();
+    {
+        BOOL destroyed = DestroyWindow(made);
+        put_events();
+        put_value("destroy", (DWORD)destroyed);
+    }
     leave_keyboard_last();
     put("\r\ndlgspy: exit\r\n");
+    put_held();
     ExitProcess(42);
 }
