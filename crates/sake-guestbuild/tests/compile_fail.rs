@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use sake_guestbuild::compile;
+use sake_guestbuild::{Language, compile};
 use sake_harness::Scratch;
 
 /// `buffer` のバイト数の置き場に長さ `size` で設定を読むゲスト。
@@ -19,7 +19,7 @@ fn an_option_longer_than_its_buffer_does_not_compile() -> Result<(), Box<dyn std
     let scratch = Scratch::new("option-size")?;
     for (name, buffer, size, compiles) in [("equal", 4, 4, true), ("shorter", 4, 3, true), ("longer", 4, 5, false), ("double", 4, 8, false)] {
         fs::write(scratch.path().join(format!("{name}.c")), asking(buffer, size))?;
-        assert_eq!(compile(scratch.path(), scratch.path(), name).is_ok(), compiles, "{name}");
+        assert_eq!(compile(scratch.path(), scratch.path(), name, Language::C).is_ok(), compiles, "{name}");
     }
     Ok(())
 }
