@@ -68,3 +68,13 @@ fn job_body(workflow: &str, job: &str) -> String {
 
 /// z3 への問い。
 pub(crate) const SMT_RS: &str = "crates/sake-ssa/src/smt.rs";
+
+/// 規則 ssa-validated の壊し方。
+pub(crate) const VALIDATED_BREAKS: [fn(&mut Repo); 6] = [
+    |repo| repo.append("crates/sake-ssa/src/simplify.rs", "/// 二度の簡約。\npub fn twice(block: &Block) -> Block { simplify(&simplify(block)) }"),
+    |repo| repo.append("crates/sake-ssa/src/dedupe.rs", "/// 二度の削減。\npub fn twice<M: Isa>(block: &Block<M>) -> Block<M> { dedupe_loads(&dedupe_loads(block)) }"),
+    |repo| repo.edit(SMT_TESTS, |text| text.replace("fn simplify_is_equivalent_", "fn simplify_runs_")),
+    |repo| repo.edit(SMT_TESTS, |text| text.replace("assert_eq!(answer, \"unsat\"", "assert_ne!(answer, \"unknown\"")),
+    |repo| repo.edit(crate::rules::CI, |text| text.replace("scripts/ci/nextest.sh && scripts/ci/z3.sh", "scripts/ci/nextest.sh")),
+    |repo| repo.edit(crate::weekly::WEEKLY, |text| text.replace("          scripts/ci/z3.sh\n", "")),
+];

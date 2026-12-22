@@ -518,6 +518,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-files"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+]
+
+[[package]]
 name = "sake-guestbuild"
 version = "0.1.0"
 dependencies = [
