@@ -520,6 +520,16 @@
 - 見えているウィンドウにもう一度呼ぶと WM_WINDOWPOSCHANGING だけで、最後のエラーは前のまま。
 - 見えるポップアップを壊すと WM_UAHDESTROYWINDOW、WM_WINDOWPOSCHANGING (0x97)、WM_WINDOWPOSCHANGED (0x20001897)、WM_DESTROY、WM_NCDESTROY。活性のウィンドウを壊した後の GetActiveWindow は NULL。
 
+## 隠れたウィンドウの上の一行の入力欄 (guest/editchild.golden、808 実機、2026-12-22、体験版 4025)
+
+- WS_CLIPCHILDREN の隠れたポップアップへの CreateWindowExA("edit") は、WS_VISIBLE を渡さなければ親へ WM_PARENTNOTIFY だけを送る。
+- GetWindowLongA (GWL_WNDPROC) の答える番地は user32.dll の中、SetWindowLongA が最初に返す前の手続きは ntdll.dll の中で、違う値。
+  user32 の番地を据え直した後は、どちらも user32 の番地を答える。
+- 文字を替えると親へ WM_COMMAND の EN_UPDATE (0x400)、EN_CHANGE (0x300) を送る (同じ文字でも空でも)。空でない文字だけ最後のエラーを 0 にする。
+- 始めの EM_GETSEL は 0、EM_GETLIMITTEXT は 30000。WM_SETFONT は 1 を返し、最後のエラーを変えない (CI の Windows Server 2025 では 0 になる。scripts/ci/windows-2025/editchild.diff)。
+- 手続きを差し替えた入力欄の EnableWindow (FALSE) は、その手続きへ WM_CANCELMODE、WM_ENABLE の順に送る。
+- 子を壊す順は、子の WM_UAHDESTROYWINDOW、親の WM_PARENTNOTIFY、子の WM_DESTROY、子の WM_NCDESTROY で、最後のエラーは変わらない。
+
 ## 隠れたフォームの RedrawWindow・WM_SETFONT・大きさと位置の変更 (guest/flatsb.golden、808、2026-12-21、体験版 b502)
 
 - 隠れたウィンドウへの RedrawWindow (0x485、RDW_UPDATENOW 付き) は何も送らず TRUE、最後のエラーは変えない。

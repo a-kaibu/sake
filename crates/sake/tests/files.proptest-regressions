@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 6b979189e8828b979d5ac23bf2c4b8c34cfb39c99ce8a8c29ac8713bca073b33 # shrinks to ops = [Insert { path: 0, read: false, write: false, share: (false, false, false), len: 0 }, Lock(0, (3, 3)), CloseAll, Unlock(0, (3, 3))]
+cc 2d42096c071757b2d05943bdfdddede9f61942661d71f5210a5d36c78408de80 # shrinks to ops = [Insert { path: 4, read: false, write: false, share: (false, false, false), len: 0 }, CloseAll, Insert { path: 2, read: false, write: false, share: (false, false, false), len: 1 }, Moved(Err((1, 0)))]

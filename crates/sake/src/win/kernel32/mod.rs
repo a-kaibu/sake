@@ -28,6 +28,7 @@ pub(super) mod heap;
 pub(super) mod interlocked;
 pub(super) mod library;
 pub(super) mod localename;
+mod lock;
 pub(super) mod lstr;
 pub(in crate::win) mod mapping;
 mod relocate;
@@ -185,7 +186,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 60] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 61] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -214,6 +215,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 60] = [
     &interlocked::APIS,
     &library::APIS,
     &localename::APIS,
+    &lock::APIS,
     &lstr::APIS,
     &mapping::APIS,
     &memory::APIS,

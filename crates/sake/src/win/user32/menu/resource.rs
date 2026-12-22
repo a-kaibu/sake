@@ -115,7 +115,7 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
             break;
         }
     }
-    menus.insert(menu).ok_or(unsupported(API, User32Case::MenuHandlesExhausted))
+    menus.insert(menu).map(core::num::NonZeroU32::get).ok_or(unsupported(API, User32Case::MenuHandlesExhausted))
 }
 
 /// 資源のメニューを読む。

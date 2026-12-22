@@ -88,14 +88,14 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
         SystemMenu::Unmeasured => return Err(unsupported(API, User32Case::SystemMenuUnmeasuredStyle)),
     }
     if let Some(menu) = window.system_menu {
-        return Ok(Reply::Return(menu));
+        return Ok(Reply::Return(menu.get()));
     }
     let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
     let menu = ctx.dll_mut().menus.insert(Menu { items, bar: Bar::default() }).ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.system_menu = Some(menu);
     }
-    Ok(Reply::Return(menu))
+    Ok(Reply::Return(menu.get()))
 }
 
 /// # 契約

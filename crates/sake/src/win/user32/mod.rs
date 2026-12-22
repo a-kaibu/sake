@@ -233,8 +233,8 @@ pub struct Window {
     pub menu: Option<menu::WindowMenu>,
     /// WM_SETICON の ICON_BIG のアイコン (無ければ 0)。
     pub big_icon: u32,
-    /// GetSystemMenu で作ったシステムメニュー。
-    pub system_menu: Option<u32>,
+    /// GetSystemMenu で作ったシステムメニュー (ハンドルは 0 にならない)。
+    pub system_menu: Option<core::num::NonZeroU32>,
     /// 標準のスクロールバーの範囲の入れ物 (一度も置いていないか、両方が空になったら無い)。
     pub scroll: Option<scroll::Bars>,
     /// 家族の中の位置 (親と子の番号)。
@@ -244,6 +244,11 @@ pub struct Window {
     /// 手続きの持ち主。
     pub role: Role,
 }
+
+// どのウィンドウもこの大きさを持ち、ウィンドウの表の節は十一個分をまとめて取るので、欄を足して大きくすると、ウィンドウを作る全ての実行の
+// 確保が増える (bench の alloc_bytes)。足す欄は詰め物に収めるか、持つウィンドウが少なければ [`User`] の表に置く。
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(core::mem::size_of::<Window>() <= 336, "Window が大きくなった (ウィンドウを作る実行の確保が増える)");
 
 impl Window {
     /// クライアントの面の並び (32 ビット、上から下への行)。大きさが 0 なら `None`。
@@ -499,7 +504,7 @@ impl User {
             caret.forget(hwnd);
         }
         if let Some(menu) = window.system_menu {
-            self.menus.destroy(menu);
+            self.menus.destroy(menu.get());
         }
         if let Some(class) = self.local.classes.get_mut(&window.atom) {
             class.windows = class.windows.closed();
