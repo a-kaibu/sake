@@ -1,5 +1,5 @@
 /*
- * Direct3D 12 の入口 (d3d12.dll の export と序数)、装置の作成、根の署名の読み戻しの測定。
+ * Direct3D 12 の入口 (d3d12.dll の export と序数)、装置の作成の測定。
  *
  * 装置の答えは、GPU の無い Windows の WARP のもの。番地は書かず、同じかだけを書く。
  */
@@ -26,8 +26,6 @@ static const GUID DEVICE[] = {
 };
 static const GUID DEBUG = {0x344488B7, 0x6846, 0x474B, {0xB9, 0x89, 0xF0, 0x27, 0x44, 0x82, 0x45, 0xE0}};
 static const GUID EXPERIMENTAL = {0x76F5573E, 0xF13A, 0x40F5, {0xB2, 0x97, 0x81, 0xCE, 0x9E, 0x18, 0x93, 0x3F}};
-static const GUID DESERIALIZER = {0x34AB647B, 0x3CC8, 0x46AC, {0x84, 0x1B, 0xC0, 0x96, 0x56, 0x45, 0xC0, 0x46}};
-static const GUID VERSIONED_DESERIALIZER = {0x7F91CE67, 0x090C, 0x4BB7, {0xB7, 0x8E, 0xED, 0x8F, 0xF2, 0xE3, 0x1D, 0xA0}};
 /* D3D12GetInterface のクラス: Debug, Tools, DeviceRemovedExtendedData, SDKConfiguration, DeviceFactory */
 static const GUID CLASSES[] = {
     {0xF2352AEB, 0xDD84, 0x49FE, {0xB9, 0x7B, 0xA9, 0xDC, 0xFD, 0xCC, 0x1B, 0x4F}},
@@ -162,170 +160,9 @@ static void others(void) {
     line("experimental.nobody", (DWORD)D3D12EnableExperimentalFeatures(1, &NOBODY, NULL, NULL));
 }
 
-static unsigned char bytes[512];
-
-static void deserialize(const char *name, const void *data, DWORD size) {
-    DWORD i;
-    for (i = 0; i < 6; i++) {
-        void *made = UNSET;
-        const GUID *iid = i % 3 == 0 ? (i < 3 ? &DESERIALIZER : &VERSIONED_DESERIALIZER) : (i % 3 == 1 ? &IUNKNOWN : &NOBODY);
-        HRESULT hr = i < 3 ? D3D12CreateRootSignatureDeserializer(data, size, iid, &made) : D3D12CreateVersionedRootSignatureDeserializer(data, size, iid, &made);
-        put(name);
-        put(".");
-        put_hex(i);
-        field("=", (DWORD)hr);
-        field(" out=", seen(made));
-        put("\r\n");
-        if (seen(made) == 1) {
-            line(" refs", release(made));
-        }
-    }
-}
-
-static void root_words(const char *name, const ROOT *root, DWORD version) {
-    const PARAMETER *p = root->parameter;
-    DWORD i;
-    put(name);
-    field("=", root->parameters);
-    field(" samplers=", root->samplers);
-    field(" flags=", root->flags);
-    put("\r\n");
-    for (i = 0; i < root->parameters; i++) {
-        DWORD words[4];
-        words[0] = p[i].type;
-        words[1] = p[i].body[0];
-        words[2] = p[i].type == 0 ? seen((const void *)p[i].body[1]) : p[i].body[1];
-        words[3] = p[i].visibility;
-        put_words(words, 4);
-        if (p[i].type == 1 || (p[i].type > 1 && version > 1)) {
-            line("  third", p[i].body[2]);
-        }
-        if (p[i].type == 0 && p[i].body[1] != 0) {
-            put_words((const DWORD *)p[i].body[1], p[i].body[0] * (version == 1 ? 5 : 6));
-        }
-    }
-    if (root->samplers != 0) {
-        put_words(root->sampler, root->samplers * (version == 3 ? 14 : 13));
-    }
-}
-
-static void read_back(void) {
-    static const RANGE11 in[3] = {{0, 3, 1, 2, 4, 0xFFFFFFFFu}, {1, 0xFFFFFFFFu, 7, 0, 1, 9}, {3, 2, 5, 6, 1, 0}};
-    static const RANGE10 old[3] = {{0, 3, 1, 2, 0xFFFFFFFFu}, {1, 0xFFFFFFFFu, 7, 0, 9}, {3, 2, 5, 6, 0}};
-    static SAMPLER12 samplers[1] = {{{0x15, 1, 2, 3, 0x3F800000, 4, 1, 2, 0, 0x7F7FFFFF, 60, 7, 5}, 1}};
-    PARAMETER p[5] = {{1, {9, 8, 4}, 5}, {0, {2, 0, 0}, 0}, {3, {40, 1, 8}, 1}, {0, {1, 0, 0}, 5}, {0, {0, 0, 0}, 4}};
-    DWORD version, asked, i;
-    for (version = 1; version <= 3; version++) {
-        VERSIONED desc;
-        void *blob = NULL, *made = NULL;
-        HRESULT hr;
-        p[1].body[1] = version == 1 ? (DWORD)&old[0] : (DWORD)&in[0];
-        p[3].body[1] = version == 1 ? (DWORD)&old[2] : (DWORD)&in[2];
-        desc.version = version;
-        desc.root.parameters = 5;
-        desc.root.parameter = p;
-        desc.root.samplers = 1;
-        desc.root.sampler = samplers;
-        desc.root.flags = 0x1D;
-        samplers[0].old.border = version == 3 ? 3 : 2;
-        hr = D3D12SerializeVersionedRootSignature(&desc, &blob, NULL);
-        put("back.v");
-        put_hex(version);
-        field("=", (DWORD)hr);
-        put("\r\n");
-        if (hr != 0) {
-            continue;
-        }
-        hr = D3D12CreateRootSignatureDeserializer(blob_bytes(blob), blob_size(blob), &DESERIALIZER, &made);
-        line("back.old", (DWORD)hr);
-        if (hr == 0) {
-            const ROOT *root = (const ROOT *)SLOT(CALL0, made, 3)(made);
-            root_words("back.old.desc", root, 1);
-            line("back.old.same", (const ROOT *)SLOT(CALL0, made, 3)(made) == root);
-            release(made);
-        }
-        made = NULL;
-        hr = D3D12CreateVersionedRootSignatureDeserializer(blob_bytes(blob), blob_size(blob), &VERSIONED_DESERIALIZER, &made);
-        line("back.new", (DWORD)hr);
-        if (hr == 0) {
-            const VERSIONED *own = (const VERSIONED *)SLOT(CALL0, made, 4)(made);
-            line("back.new.version", own->version);
-            root_words("back.new.desc", &own->root, own->version);
-            for (asked = 0; asked < 5; asked++) {
-                const VERSIONED *got = UNSET;
-                hr = SLOT(CALL2, made, 3)(made, asked, (DWORD)&got);
-                put("back.new.as.");
-                put_hex(asked);
-                field("=", (DWORD)hr);
-                field(" out=", seen(got));
-                field(" own=", got == own);
-                put("\r\n");
-                if (seen(got) == 1) {
-                    line(" version", got->version);
-                    root_words(" desc", &got->root, got->version);
-                }
-            }
-            release(made);
-        }
-        release(blob);
-    }
-    /* 壊した入れ物 */
-    {
-        VERSIONED desc = {2, {1, p, 0, NULL, 1}};
-        void *blob = NULL;
-        DWORD size;
-        D3D12SerializeVersionedRootSignature(&desc, &blob, NULL);
-        size = blob_size(blob);
-        for (i = 0; i < size; i++) {
-            bytes[i] = ((const unsigned char *)blob_bytes(blob))[i];
-        }
-        release(blob);
-        deserialize("good", bytes, size);
-        deserialize("short", bytes, size - 1);
-        deserialize("long", bytes, size + 4);
-        deserialize("none", bytes, 0);
-        bytes[4] ^= 1;
-        deserialize("sum.wrong", bytes, size);
-        for (asked = 0; asked < 4; asked++) {
-            for (i = 4; i < 20; i++) {
-                bytes[i] = (unsigned char)asked;
-            }
-            put("sum.");
-            put_hex(asked);
-            put("\r\n");
-            deserialize(" filled", bytes, size);
-        }
-        for (i = 4; i < 20; i++) {
-            bytes[i] = 0;
-        }
-        for (i = 0; i < size; i++) {
-            void *made = NULL;
-            unsigned char kept = bytes[i];
-            HRESULT hr;
-            if (i >= 4 && i < 20) {
-                continue;
-            }
-            bytes[i] = kept ^ 0x10;
-            hr = D3D12CreateVersionedRootSignatureDeserializer(bytes, size, &VERSIONED_DESERIALIZER, &made);
-            put("flip.");
-            put_hex(i);
-            field("=", (DWORD)hr);
-            put("\r\n");
-            if (hr == 0) {
-                release(made);
-            }
-            bytes[i] = kept;
-        }
-        line("null.old", (DWORD)D3D12CreateRootSignatureDeserializer(bytes, size, &DESERIALIZER, NULL));
-        line("null.new", (DWORD)D3D12CreateVersionedRootSignatureDeserializer(bytes, size, &VERSIONED_DESERIALIZER, NULL));
-        deserialize("null.data", NULL, 0);
-    }
-}
-
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     exports();
-    read_back();
     others();
     creations();
     ExitProcess(42);

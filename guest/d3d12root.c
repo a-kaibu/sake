@@ -312,7 +312,7 @@ static void sampler_field(const char *name, DWORD at, DWORD index, DWORD filter,
 }
 
 static void static_samplers(void) {
-    static const DWORD biases[] = {0xC1800000u, 0xC1800001u, 0x417FD70Au, 0x417FD70Bu, 0x41800000u, NAN_BITS, 0xFFC00000u, 0x7F800000u, 0x80000000u, 0xC2280000u, 0x7F7FFFFFu, 0x00000001u};
+    static const DWORD biases[] = {0xC1800000u, 0xC1800001u, 0x417FD70Au, 0x417FD70Bu, 0x41800000u, NAN_BITS, 0xFFC00000u, 0x7F800000u, 0x80000000u, 0xC2280000u, 0x7F7FFFFFu, 0x00000001u, 0xC1801000u, 0x418C1000u, 0xFF800000u, 0x7F800001u, 0xFFC00001u};
     static const DWORD lods[] = {NAN_BITS, 0x7F800000u, 0xFF800000u, 0xBF800000u, 0xFFFFFFFFu};
     DWORD i, k, bits;
     for (k = 0; k < 4; k++) {
@@ -338,7 +338,7 @@ static void static_samplers(void) {
             sampler_field("sampler.address", i, (i << 8) | k, 0, k);
         }
     }
-    for (i = 0; i < 12; i++) {
+    for (i = 0; i < 17; i++) {
         sampler_field("sampler.bias", 4, i, 0, biases[i]);
     }
     for (i = 0; i < 3; i++) {
@@ -476,10 +476,45 @@ static void overlaps(void) {
     bind(0, 0, 2, 0, 0);
     bind(0, 0, 16, 0, 5);
     one("overlap.first", 2, 2);
+    /* 全ての段の範囲が、段の決まった範囲の二つ (足す順と段の順を変えて) とぶつかるとき */
+    for (a = 1; a < 8; a++) {
+        for (b = 1; b < 8; b++) {
+            reset();
+            bind(0, 0, 2, 0, a);
+            bind(0, 8, 2, 0, b);
+            bind(0, 0, 16, 0, 0);
+            one("overlap.which", (a << 8) | b, 2);
+        }
+    }
+    /* 同じ段の三つとぶつかるとき: 足す順の全て */
+    for (a = 0; a < 6; a++) {
+        static const DWORD turns[6][3] = {{0, 4, 8}, {0, 8, 4}, {4, 0, 8}, {4, 8, 0}, {8, 0, 4}, {8, 4, 0}};
+        for (b = 0; b < 2; b++) {
+            DWORD k;
+            reset();
+            for (k = 0; k < 3; k++) {
+                bind(0, turns[a][k], 2, 0, b == 0 ? 0 : 5);
+            }
+            bind(0, 0, 16, 0, 5);
+            one("overlap.turn", (a << 8) | b, 2);
+        }
+    }
     reset();
     sampler(0, 0, 0, 0);
     sampler(0, 0, 0, 2);
     one("overlap.samplers", 0, 2);
+    reset();
+    add(1, 0, 0, 0, 0);
+    add(9, 0, 0, 0, 9);
+    one("warned.type", 0, 3);
+    reset();
+    add(1, 0, 0, 0, 0);
+    sampler(0x54, 0, 0, 0);
+    one("warned.sampler", 0, 3);
+    reset();
+    flags = 0x1000;
+    add(1, 0, 0, 0, 0);
+    one("warned.flags", 0, 3);
 }
 
 /* 検査の順: 二つの誤りのどちらを知らせるか。 */
@@ -587,6 +622,14 @@ static void versions(void) {
     hr = D3D12SerializeRootSignature(&root, 1, NULL, &error);
     put("null.old.blob=");
     report(hr, blob, error);
+    for (i = 0; i < 4; i++) {
+        blob = error = UNSET;
+        hr = D3D12SerializeRootSignature(i == 0 ? NULL : &root, 2, i == 1 ? NULL : &blob, i == 2 ? NULL : &error);
+        put("null.old.version.");
+        put_hex(i);
+        put("=");
+        report(hr, blob, error);
+    }
     desc.root = root;
     desc.root.parameters = 0;
     desc.root.parameter = (const void *)16;
