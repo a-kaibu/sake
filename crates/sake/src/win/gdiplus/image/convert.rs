@@ -6,8 +6,6 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_cpu::alu::low16;
-
 use crate::win::gdiplus::image::format::PixelFormat;
 use crate::win::gdiplus::image::palette::Palette;
 
@@ -196,7 +194,7 @@ pub(in crate::win::gdiplus) fn narrowed(word: u16) -> u8 {
 /// 篩型で絞らない: 掛けて割るだけ
 #[flux_rs::spec(fn(u8) -> u16)]
 pub(in crate::win::gdiplus) fn widened_alpha(alpha: u8) -> u16 {
-    low16(u32::from(alpha).wrapping_mul(8192) / 255)
+    crate::guest::low_half(u32::from(alpha).wrapping_mul(8192) / 255)
 }
 
 /// 16 ビットの不透明度を 8 ビットにする。
@@ -221,7 +219,7 @@ fn unmultiplied_wide(word: u16, alpha: u16) -> u16 {
     match alpha {
         1..=8193 => {
             let scaled = i32::from(word.cast_signed()).wrapping_mul(i32::from(FULL));
-            scaled.checked_div(i32::from(alpha)).map_or(word, |value| low16(value.cast_unsigned()))
+            scaled.checked_div(i32::from(alpha)).map_or(word, |value| crate::guest::low_half(value.cast_unsigned()))
         }
         0 | 8194.. => word,
     }
@@ -236,7 +234,7 @@ fn unmultiplied_wide(word: u16, alpha: u16) -> u16 {
 #[flux_rs::spec(fn(u16, u16) -> u16)]
 fn premultiplied_wide(word: u16, alpha: u16) -> u16 {
     let product = i32::from(word.cast_signed()).wrapping_mul(i32::from(alpha.cast_signed()));
-    low16((product >> 13).cast_unsigned())
+    crate::guest::low_half((product >> 13).cast_unsigned())
 }
 
 /// 16 ビットの色の並び `format` の画素を、不透明度を掛けない 16 ビットずつの色にする。

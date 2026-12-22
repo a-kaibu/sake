@@ -1,8 +1,8 @@
 //! 名前と記述子への操作。意味は [`sake_files`] が持ち、ここは番号・引数の並び・旗のビットを読む。
 
-use sake::guest::{host_len, len64};
+use sake::guest::{host_len, len64, low_half};
 use sake::host::{Clock, Console, Control};
-use sake_cpu::alu::{low16, low32};
+use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Status, Whence};
 use sake_guestmem::region::Region;
@@ -208,7 +208,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::EnterOpen => done(self.disk.files.enter_open(fd)),
             FileCall::Mode => self.set_mode(AT_CURRENT, first, second32),
             FileCall::ModeAt => self.set_mode(first32, second, third32),
-            FileCall::ModeOpen => done(self.disk.files.set_mode_open(fd, low16(second32))),
+            FileCall::ModeOpen => done(self.disk.files.set_mode_open(fd, low_half(second32))),
             FileCall::Seek => self.seek(fd, signed(second32), third32).map(i64::cast_unsigned),
             FileCall::SeekWide => {
                 let to = self.seek(fd, joined(third32, second32), fifth32)?;
@@ -235,7 +235,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::Pipe => self.pipe(first, 0),
             FileCall::PipeWith => self.pipe(first, second32),
             FileCall::DescriptorControl => self.descriptor_control(fd, second32, third32),
-            FileCall::Mask => Ok(self.disk.files.umask(low16(first32)).into()),
+            FileCall::Mask => Ok(self.disk.files.umask(low_half(first32)).into()),
             FileCall::MakeLink => self.make_link(first, AT_CURRENT, second),
             FileCall::MakeLinkAt => self.make_link(first, second32, third),
             FileCall::ReadLink => self.link_target(AT_CURRENT, first, second, third32),
@@ -336,8 +336,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let create = match (creates, flags & EXCLUSIVE != 0) {
             (false, _) => Create::No,
-            (true, false) => Create::Missing(low16(permissions)),
-            (true, true) => Create::New(low16(permissions)),
+            (true, false) => Create::Missing(low_half(permissions)),
+            (true, true) => Create::New(low_half(permissions)),
         };
         let how = Open {
             access,
@@ -445,7 +445,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u64, Failure>)]
     fn set_mode(&mut self, from: u32, name: Address, permissions: u32) -> Result<u64, Failure> {
         let name = self.name_at(name)?;
-        done(self.disk.files.set_mode(Path { from: start(from), name: &name }, low16(permissions)))
+        done(self.disk.files.set_mode(Path { from: start(from), name: &name }, low_half(permissions)))
     }
 
     /// lseek(2)。
@@ -495,7 +495,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if flags & NO_FOLLOW != 0 && self.disk.files.stat(path, false).map_err(failure)?.kind == Kind::Link {
             return Ok(0);
         }
-        done(self.disk.files.may(path, low16(want)))
+        done(self.disk.files.may(path, low_half(want)))
     }
 
     /// renameat2(2)。
@@ -538,7 +538,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u64, Failure>)]
     fn make_directory(&mut self, from: u32, name: Address, permissions: u32) -> Result<u64, Failure> {
         let name = self.name_at(name)?;
-        done(self.disk.files.make_directory(Path { from: start(from), name: &name }, low16(permissions)))
+        done(self.disk.files.make_directory(Path { from: start(from), name: &name }, low_half(permissions)))
     }
 
     /// pipe2(2)。

@@ -130,19 +130,6 @@ pub const fn low32(value: u64) -> u32 {
     u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }
 
-/// 32 ビットの下位 16 ビット。
-///
-/// # 契約
-/// - 後: `value` の下位 16 ビット @test(files_match_linux)
-///
-/// 篩型で絞らない: バイト列からの再構成はビット演算で、値の関係は篩型に載らない
-#[flux_rs::spec(fn(u32) -> u16)]
-#[must_use]
-pub const fn low16(value: u32) -> u16 {
-    let [low, high, ..] = value.to_le_bytes();
-    u16::from_le_bytes([low, high])
-}
-
 /// 32 ビットを 0 拡張する (`u64::from` は const fn で使えない)。
 ///
 /// # 契約
