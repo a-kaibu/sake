@@ -42,56 +42,18 @@ IMPORT DWORD WINAPI GdipRotateLineTransform(GPOBJ brush, REAL degrees, int order
 
 #define RED 0xffff0000u
 #define BLUE 0x800000ffu
-#define NOT_A_NUMBER 0x7fc00000u
-#define INFINITY_BITS 0x7f800000u
-#define MOST 520u
 
-static REAL factors[MOST];
-static REAL places[MOST];
-
-static void clear(void) {
-    DWORD i;
-    for (i = 0; i < MOST; i++) {
-        factors[i] = UNSET;
-        places[i] = UNSET;
-    }
-}
-
-/* 混ぜ方: 数と、書けるだけの係数と位置。色の並びを持つ筆の係数を GdipGetLineBlend で読むと Windows は落ちるので、読まない。 */
-static void say_blends(GPOBJ brush) {
-    int count = 0;
-    int colors = 0;
-    DWORD status;
-    GdipGetLinePresetBlendCount(brush, &colors);
-    count = (int)UNSET;
-    status = GdipGetLineBlendCount(brush, &count);
-    say(" b");
-    say_dec(status);
-    say(":");
-    say_hex((DWORD)count);
-    if (status == 0 && colors <= 0 && count > 0 && count <= (int)MOST) {
-        clear();
-        say(" ");
-        say_dec(GdipGetLineBlend(brush, factors, places, count));
-        say_words(factors, (DWORD)count);
-        say(" /");
-        say_words(places, (DWORD)count);
-    }
-    count = (int)UNSET;
-    status = GdipGetLinePresetBlendCount(brush, &count);
-    say(" c");
-    say_dec(status);
-    say(":");
-    say_hex((DWORD)count);
-    if (status == 0 && count > 0 && count <= (int)MOST) {
-        clear();
-        say(" ");
-        say_dec(GdipGetLinePresetBlend(brush, factors, places, count));
-        say_words(factors, (DWORD)count);
-        say(" /");
-        say_words(places, (DWORD)count);
-    }
-}
+/* gdipblend.h が呼ぶ、混ぜ方の関数。 */
+#define GET_COUNT GdipGetLineBlendCount
+#define GET_BLEND GdipGetLineBlend
+#define SET_BLEND GdipSetLineBlend
+#define GET_PRESET_COUNT GdipGetLinePresetBlendCount
+#define GET_PRESET GdipGetLinePresetBlend
+#define SET_PRESET GdipSetLinePresetBlend
+#define SET_LINEAR GdipSetLineLinearBlend
+#define SET_SIGMA GdipSetLineSigmaBlend
+#define PRESET_AT_END 0
+#include "gdipblend.h"
 
 static GPOBJ plain(void) {
     static const REAL RECT_AT[4] = {0x41200000, 0x41a00000, 0x41f00000, 0x42200000};

@@ -34,7 +34,7 @@
 - 頂の場所が NaN なら 0 と同じ。範囲の外 (−2^-24 や 1 の次の数) は InvalidParameter。
 - GdipMultiplyLineTransform は、行列が NULL なら筆が NULL でも Ok、順は 0 の他の全ての値で後。移動・拡大・回転は、順が 0 でも 1 でもなければ InvalidParameter。
   逆の無い行列を渡す GdipSetLineTransform と GdipMultiplyLineTransform は InvalidParameter だが、0 倍の拡大は通る。
-- 色の並びを持つ筆に GdipGetLineBlend を呼ぶと NULL の並びを読んで落ちる。GdipGetLinePresetBlend は、色の並びを持たない筆でも、並びより長い出力先でも、
+- 色の並びを持つ筆に GdipGetLineBlend を呼ぶと、出力先が並びより短ければ InsufficientBuffer、他は NULL の並びを読んで落ちる。GdipGetLinePresetBlend は、色の並びを持たない筆でも、並びより長い出力先でも、
   確保したままの値を出力先へ写す (実行ごとに変わる)。
 - 線のグラデーションの関数に他の種類の筆を渡すと、筆の外を読み書きする (値は決まらず、落ちた)。
 
@@ -77,3 +77,22 @@ x86 の gdiplus.dll を、選んだ行列と疑似乱数の行列 36 個の格�
 - GdipAddPathPolygon は、四点以上で終わりの点が始めの点と数として等しい (-0 と 0 も) とき、終わりを一つだけ落とす。NaN は等しくない。
 - GdipAddPathRectangle は、幅か高さが 2^-23 以下なら何も足さない (NaN は足す)。位置が大きく、足した角が始めの角に丸まる長方形は、多角形の規則で三点になる。
 - GdipAddPathEllipse の腕の長さは単精度で ((√2 - 1) × 4) / 3 (0x3f0d6288)。倍精度で計算した値 (0x3f0d6289) では下の桁が違う。
+
+## 道のグラデーションの筆 (gdippgrad.golden・gdippgblend.golden、CI の windows-2025、2026-12-22)
+
+500 通りの点の並びで、長方形と中心の全てのビットが `win/gdiplus/brush/path_gradient/rules.rs` の式と一致する (NaN の内容も)。
+
+- 点を囲む長方形の最小と最大は SSE の MINSS と MAXSS。横の最小だけは比べる順が他と逆で、等しい値 (0 と -0) と NaN では後の点が残る。
+  幅か高さが 0 なら NULL を書いて OutOfMemory。線のグラデーションと違って近さの幅は無く、2^-149 でも作れる。NaN も作れる。
+- 中心は、点を前から順に単精度で足して数で割った平均。道から作るときは曲線の制御点もそのまま点に数える。
+- 中心の色の始めの値は、点から作れば不透明な黒、道から作れば不透明な白。囲む色は全て不透明な白。道から作った筆の塗り方は 4 (WrapModeClamp)。
+- 作る関数の塗り方は 0 から 4 (線では拒まれる 4 も通る) で、5 からは OutOfMemory。GdipSetPathGradientWrapMode の 5 からの番号は Ok を返して変わらない。
+- 点が NULL か数が負のとき、GdipCreatePathGradient は NULL を書いて OutOfMemory、GdipCreatePathGradientI は出力先に触れずに InvalidParameter (点が NULL) か
+  OutOfMemory (数が負)。
+- GdipSetPathGradientSurroundColorsWithCount は、足りない点を渡された終わりの色で埋める。読む関数の答える数は、終わりに続く同じ色を一つに数えた数。
+- 混ぜ方は、位置と係数を 1 から引いて逆の順に持ち、読むときに戻すので、1 - (1 - x) で読まれる (2^-25 は 0 になる)。係数が一つならそのまま。
+- 並びを裏返して持つので、GdipGetPathGradientPresetBlend は並びより短い出力先に終わりの方を Ok で書き、長い出力先では始めに確保したままの値を書く。
+  数が 1 なら、並びを持つ筆でも InvalidParameter で、色の出力先に確保したままの値を書く。
+- GdipSetPathGradientPresetBlend は位置の NULL を確かめずに読んで落ちる (線では InvalidParameter)。
+- GdipGetPathGradientPath は、どの引数でも NotImplemented。
+- 関数の中で落ちた呼び出しは筆の錠を持ったままになり、ハンドラで続けると、同じ筆への後の呼び出しは ObjectBusy になる。

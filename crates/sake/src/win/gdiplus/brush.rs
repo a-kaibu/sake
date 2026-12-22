@@ -1,9 +1,13 @@
 //! GDI+ の塗りの筆 (GpBrush) の 10 個の関数。
 //!
 //! Windows は筆の種類を確かめず、一色の筆にも網かけの関数が (逆も) 答える。その値も実機 (guest/gdipbrush.golden) で測り、
-//! 筆の欄 ([`Brush`]) として持つ。線のグラデーションの筆 ([`line`]) との取り違えは、筆の外を読み書きするので止める。どの関数も最後のエラーを変えない。
+//! 筆の欄 ([`Brush`]) として持つ。グラデーションの筆 ([`line`]・[`path_gradient`]) との取り違えは、筆の外を読み書きするので止める。どの関数も最後のエラーを変えない。
 
+mod blend;
+mod kind;
 pub(super) mod line;
+pub(super) mod path_gradient;
+mod turning;
 #[cfg(kani)]
 mod proofs;
 
@@ -18,6 +22,7 @@ use crate::win::gdiplus::objects;
 use crate::win::gdiplus::status::Status;
 
 use self::line::Line;
+use self::path_gradient::PathGradient;
 
 /// 筆の関数。
 pub static APIS: [Api; 10] = [
@@ -57,6 +62,8 @@ pub(in crate::win) enum Brush {
     },
     /// 線のグラデーション (BrushTypeLinearGradient)。
     Line(Line),
+    /// 道のグラデーション (BrushTypePathGradient)。
+    PathGradient(PathGradient),
 }
 
 /// 網かけ。
@@ -88,12 +95,13 @@ impl Brush {
     /// 種類の番号 (`GpBrushType`)。
     ///
     /// # 契約
-    /// - 後: 一色は 0、網かけは 1、線のグラデーションは 4 @test(sake::guests gdipbrush::the_default_host_matches_windows) @test(sake::guests gdipline::the_default_host_matches_windows)
+    /// - 後: 一色は 0、網かけは 1、道のグラデーションは 3、線のグラデーションは 4 @test(sake::guests gdipbrush::the_default_host_matches_windows) @test(sake::guests gdippgrad::the_default_host_matches_windows) @test(sake::guests gdipline::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self) -> u32{v: v <= 4})]
     const fn kind(&self) -> u32 {
         match self {
             Brush::Solid { .. } => 0,
             Brush::Hatch { .. } => 1,
+            Brush::PathGradient(_) => 3,
             Brush::Line(_) => 4,
         }
     }
@@ -101,20 +109,20 @@ impl Brush {
     /// 網かけの関数に答える値。
     ///
     /// # 契約
-    /// - 拒む: 線のグラデーションなら `None`
+    /// - 拒む: グラデーションの筆なら `None`
     /// - 後: 網かけの筆はその網かけ、一色の筆は形 0 と不透明な黒 @test(sake::guests gdipbrush::the_default_host_matches_windows)
     const fn hatch(&self) -> Option<Hatch> {
         match self {
             Brush::Solid { .. } => Some(NO_HATCH),
             Brush::Hatch { hatch, .. } => Some(*hatch),
-            Brush::Line(_) => None,
+            Brush::Line(_) | Brush::PathGradient(_) => None,
         }
     }
 
     /// 一色の筆の色の欄。
     ///
     /// # 契約
-    /// - 拒む: 線のグラデーションなら `None`
+    /// - 拒む: グラデーションの筆なら `None`
     /// - 後: 一色の筆はその色、網かけの筆は同じ場所の欄 @test(sake::guests gdipbrush::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色はゲストの値でどの値でも
@@ -122,7 +130,7 @@ impl Brush {
     const fn color(&self) -> Option<u32> {
         match self {
             Brush::Solid { color } | Brush::Hatch { color, .. } => Some(*color),
-            Brush::Line(_) => None,
+            Brush::Line(_) | Brush::PathGradient(_) => None,
         }
     }
 
@@ -132,7 +140,7 @@ impl Brush {
     /// - 後: 同じ筆。網かけの筆だけは、色の欄が作ったときの 1 に戻る @test(sake::guests gdipbrush::the_default_host_matches_windows) @test(sake::guests gdipline::the_default_host_matches_windows)
     fn copied(self) -> Brush {
         match self {
-            Brush::Solid { .. } | Brush::Line(_) => self,
+            Brush::Solid { .. } | Brush::Line(_) | Brush::PathGradient(_) => self,
             Brush::Hatch { hatch, .. } => Brush::Hatch { color: HATCH_COLOR, hatch },
         }
     }
@@ -235,7 +243,7 @@ fn set_solid_fill_color(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, color): (u32, u3
             *held = color;
             Ok(Status::Ok.reply())
         }
-        Ok(Brush::Line(_)) => Err(unsupported(API, GdiplusCase::AnotherBrush)),
+        Ok(Brush::Line(_) | Brush::PathGradient(_)) => Err(unsupported(API, GdiplusCase::AnotherBrush)),
         Err(status) => Ok(status.reply()),
     }
 }

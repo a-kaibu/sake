@@ -96,6 +96,14 @@ impl Real {
         if self.below(other) { self } else { other }
     }
 
+    /// `other` との大きい方 (MAXSS)。
+    ///
+    /// # 契約
+    /// - 後: `other` が `self` より小さければ `self`、他 (等しいか、どちらかが NaN) は `other` @test(sake::guests gdippgrad::the_default_host_matches_windows)
+    pub(super) const fn larger(self, other: Real) -> Real {
+        if other.below(self) { self } else { other }
+    }
+
     /// 絶対値。
     ///
     /// # 契約

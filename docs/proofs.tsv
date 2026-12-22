@@ -233,6 +233,8 @@ gdiplus_matrix_handles_differ	1	行列・道・筆・線の端のポインタの
 gdiplus_matrix_order	1	GpMatrixOrder の全 u32 (Order::of)。
 gdiplus_nan_operands	1	単精度の四則の NaN の答え (settle) の、オペランドと答えの全てのビット列。NaN でない答えの値は除く (IEEE で決まる)
 gdiplus_path_figures	6	四点の全てのビット列の多角形 (Path::add_polygon) の点の数と種類。五点からを除く
+gdiplus_path_gradient_colors	6	四つの点の筆に渡す一つから四つの全ての色 (PathGradient::surround_with・told_colors)。
+gdiplus_path_gradient_wraps	1	塗り方の番号の全 u32 (PathGradient::rewrap。他の欄は変わらない)。
 gdiplus_path_types	6	4 点までの点の種類の全ての並び (admits)。5 点からの並びを除く (gdippath.golden の 7 点までの並びが照らす)
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。

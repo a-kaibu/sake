@@ -5778,7 +5778,7 @@ module = "gdiplus"
 name = "GdipCloneBrush"
 contract = "筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ新しい筆 のポインタを書いて Ok。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
-verified = ["gdipbrush.golden: solid.clone, hatch.clone, hatch.other, clone.null", "gdipline.golden: copy.blend, copy.blend.other, copy.preset.other"]
+verified = ["gdipbrush.golden: solid.clone, hatch.clone, hatch.other, clone.null", "gdipline.golden: copy.blend, copy.blend.other, copy.preset.other", "gdippgrad.golden: clone, clone.other, copy.blend, copy.preset.other"]
 
 [[api]]
 module = "gdiplus"
@@ -5915,6 +5915,27 @@ verified = ["gdippath.golden: whole, create2i.negative, create2i.zero"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipCreatePathGradient"
+contract = "起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter。点が NULL か、点が二つより少ないか、塗り方が 0 から 4 でないか、点を囲む長方形の幅か高さが 0 ならNULL を書いて OutOfMemory、他は筆のポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ManyPoints", "GdiplusCase::ObjectsRunOut"]
+verified = ["gdippgrad.golden: points, make.points.null_from, make.points.null_none, make.points.null_out, stopped.points"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreatePathGradientFromPath"
+contract = "起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter。道が NULL か、道の点 (曲線の制御点も) が二つより少ないか、囲む長方形の幅か高さが 0 ならNULL を書いて OutOfMemory、他は筆のポインタを書いて Ok。塗り方は 4 (WrapModeClamp)、中心の色は不透明な白。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: path, make.path.null_from, make.path.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreatePathGradientI"
+contract = "起きていなければ GdiplusNotInitialized、点か出力先が NULL なら InvalidParameter、数が負なら出力先に触れずに OutOfMemory。点が二つより少ないか、塗り方が 0 から 4 でないか、点を囲む長方形の幅か高さが 0 ならNULL を書いて OutOfMemory、他は筆のポインタを書いて Ok。整数は最も近い REAL に直す。"
+unsupported = ["GdiplusCase::ManyPoints", "GdiplusCase::ObjectsRunOut"]
+verified = ["gdippgrad.golden: points_i, make.points_i.null_from, make.points_i.null_none, make.points_i.null_out, stopped.points_i"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipCreateSolidFill"
 contract = "起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は色 (ARGB) をそのまま持つ一色の筆のポインタを書いて Ok。"
 unsupported = ["GdiplusCase::ObjectsRunOut"]
@@ -5979,9 +6000,9 @@ verified = ["gdipcap.golden: arrow, width.null"]
 [[api]]
 module = "gdiplus"
 name = "GdipGetBrushType"
-contract = "筆か出力先が NULL なら InvalidParameter、他は種類の番号 (一色は 0、網かけは 1、線のグラデーションは 4) を書いて Ok。"
+contract = "筆か出力先が NULL なら InvalidParameter、他は種類の番号 (一色は 0、網かけは 1、道のグラデーションは 3、線のグラデーションは 4) を書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
-verified = ["gdipbrush.golden: solid, hatch, type.null", "gdipline.golden: line, mode"]
+verified = ["gdipbrush.golden: solid, hatch, type.null", "gdipline.golden: line, mode", "gdippgrad.golden: points, clone"]
 
 [[api]]
 module = "gdiplus"
@@ -6051,7 +6072,7 @@ module = "gdiplus"
 name = "GdipGetLineBlend"
 contract = "どれかが NULL か数が 0 以下なら InvalidParameter、並びより短ければ InsufficientBuffer で、どちらも出力先に触れない。他は係数と位置を書いて Ok。係数が一つなら位置に触れない。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::PresetFactors", "GdiplusCase::UnknownObject"]
-verified = ["gdipblend.golden: blend, get.none, get.blend, get.one", "gdipline.golden: blend.get, blend.null_factors, blend.null_places"]
+verified = ["gdipblend.golden: blend, get.none, get.blend, get.one, get.short", "gdipline.golden: blend.get, blend.null_factors, blend.null_places"]
 
 [[api]]
 module = "gdiplus"
@@ -6132,6 +6153,125 @@ verified = ["gdippath.golden: fill, fill.null, fill.null_out"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetPathGradientBlend"
+contract = "どれかが NULL か数が 0 以下なら InvalidParameter、並びより短ければ InsufficientBuffer で、どちらも出力先に触れない。他は係数と位置を書いて Ok。係数が一つなら位置に触れない。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::PresetFactors", "GdiplusCase::UnknownObject"]
+verified = ["gdippgblend.golden: blend, get.none, get.blend, get.one, get.short", "gdippgrad.golden: blend.get, blend.null_factors, blend.null_places"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientBlendCount"
+contract = "筆か出力先が NULL なら InvalidParameter、他は係数の並びの数 (色の並びを持てばその数) を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdippgblend.golden: blend, preset", "gdippgrad.golden: count.get, count.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientCenterColor"
+contract = "筆か出力先が NULL なら InvalidParameter、他は中心の色を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: color.set, color.get, color.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientCenterPoint"
+contract = "筆か出力先が NULL なら InvalidParameter、他は中心の点を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: points, center.get, center.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientCenterPointI"
+contract = "筆か出力先が NULL なら InvalidParameter、他は中心の点に 0.5 を足して負の無限大の方向へ丸めた整数を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: center_i.set, center_i.get, center_i.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientFocusScales"
+contract = "筆か出力先が NULL なら InvalidParameter、他は渡された倍率のまま書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: focus.set, focus.get, focus.null_x, focus.null_y"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientGammaCorrection"
+contract = "筆か出力先が NULL なら InvalidParameter、他は渡された BOOL のまま書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: gamma.set, gamma.get, gamma.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientPath"
+contract = "どの引数でも、起きていなくても、何もせずに NotImplemented (Windows の答え)。"
+unsupported = []
+verified = ["gdippgrad.golden: path.get, path.null_out, path.of_brush, path.points"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientPointCount"
+contract = "筆か出力先が NULL なら InvalidParameter、他は点の数を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: points, points.get, points.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientPresetBlend"
+contract = "筆か色が NULL なら InvalidParameter、数が負なら OutOfMemory、位置が NULL か数が 0 なら InvalidParameter で、どれも出力先に触れない。数が 1 か、色の並びを持たなければ、色の出力先だけを書いて、数が 1 なら InvalidParameter、他は GenericError。他は並びの終わりの数だけの色と位置を書いて Ok で、並びより長ければ始めに余りを書く。余りの値は Windows では決まらず、sake は 0 を書く。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdippgblend.golden: preset, get.none, get.blend, get.preset", "gdippgrad.golden: preset.get, preset.few, preset.null_colors, preset.null_places, preset.null_places_few, preset.null_places_none, preset.nulls"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientPresetBlendCount"
+contract = "筆か出力先が NULL なら InvalidParameter、他は色の並びの数 (持たなければ 0) を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdippgblend.golden: blend, preset", "gdippgrad.golden: preset_count.get, preset_count.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientRect"
+contract = "筆か出力先が NULL なら InvalidParameter、他は点を囲む長方形を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: points, rect.get, rect.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientRectI"
+contract = "筆か出力先が NULL なら InvalidParameter、他は点を囲む長方形の値に 0.5 を足して負の無限大の方向へ丸めた整数を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: points, rect_i.get, rect_i.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientSurroundColorCount"
+contract = "筆か出力先が NULL なら InvalidParameter、他は点の数を書いて Ok (渡した色の数ではない)。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: points, surrounds.get, surrounds.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientSurroundColorsWithCount"
+contract = "筆か色の出力先が NULL か、数が点の数より少なければ InvalidParameter で出力先に触れない。他は点の数だけ色を書き、数を、終わりに続く同じ色を一つに数えた数に替えて Ok。数が NULL なら access violation。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: surround, surround.room, surround.get, surround.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientTransform"
+contract = "筆か行列が NULL なら InvalidParameter、他は行列を筆の行列に替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: transform.get, transform.null_out, transform.nulls"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPathGradientWrapMode"
+contract = "筆か出力先が NULL なら InvalidParameter、他は塗り方の番号を書いて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: wrap.set, wrap.get, wrap.null_out"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipGetPathPoints"
 contract = "道か出力先が NULL か数が 0 以下なら InvalidParameter、点の数より少なければ InsufficientBuffer で、どちらも出力先に触れない。他は全ての点を書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -6202,6 +6342,13 @@ verified = ["gdipmat.golden: m4 prepend, m4 append, multiply.null, multiply.null
 
 [[api]]
 module = "gdiplus"
+name = "GdipMultiplyPathGradientTransform"
+contract = "行列が NULL なら筆によらず何もせずに Ok、筆が NULL か行列に逆が無ければ InvalidParameter で何も変えない。他は行列を掛けて Ok。順は 0 が前、他は全て後。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: multiply, multiply.null, multiply.null_order, multiply.flat, transform.multiply, transform.multiply_null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipResetLineTransform"
 contract = "筆が NULL なら InvalidParameter、他は行列を恒等にして Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -6213,6 +6360,13 @@ name = "GdipResetPath"
 contract = "道が NULL なら InvalidParameter、他は点を全て消し、塗りの決まりを 0 (FillModeAlternate) に戻して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdippath.golden: reset, open.reset, reset.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipResetPathGradientTransform"
+contract = "筆が NULL なら InvalidParameter、他は行列を恒等にして Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: reset, reset.after, transform.reset"]
 
 [[api]]
 module = "gdiplus"
@@ -6230,6 +6384,13 @@ verified = ["gdipmat.golden: m4 rotate, angle, rotate.null, rotate.order2"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipRotatePathGradientTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に回転を掛けて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: translate, transform.rotate"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipScaleLineTransform"
 contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に倍率を掛けて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -6241,6 +6402,13 @@ name = "GdipScaleMatrix"
 contract = "拡大を前か後に掛けて Ok。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipmat.golden: m4 scale, scale.null, scale.order2, after_orders"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipScalePathGradientTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に倍率を掛けて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: translate, scale.zero, scale.zero.after, transform.scale"]
 
 [[api]]
 module = "gdiplus"
@@ -6377,6 +6545,90 @@ verified = ["gdippath.golden: set_fill, open.fill, set_fill.null"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipSetPathGradientBlend"
+contract = "どれかが NULL か数が 0 以下か、二つ以上で端の位置の 0 と 1 からの差が 2^-23 より大きければ InvalidParameter で何も変えない。他は係数と位置に替えて Ok。一つなら位置を持たない。並びを裏返して持つので、二つ以上の並びの係数と位置は 1 から二度引いた値で読まれる。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdippgblend.golden: blend", "gdippgrad.golden: blend.set, blend.null_from, blend.null_at"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPathGradientCenterColor"
+contract = "筆が NULL なら InvalidParameter、他は中心の色を替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: color, color.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPathGradientCenterPoint"
+contract = "筆か点が NULL なら InvalidParameter、他は中心の点を確かめずに替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: center, center.set, center.null_from"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPathGradientCenterPointI"
+contract = "筆か点が NULL なら InvalidParameter、他は最も近い REAL に直した中心の点に替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: center_i, center_i.set, center_i.null_from"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPathGradientFocusScales"
+contract = "筆が NULL なら InvalidParameter、他は倍率を確かめずに替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: focus, focus.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPathGradientGammaCorrection"
+contract = "筆が NULL なら InvalidParameter、他はBOOL をそのまま持って Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: gamma, gamma.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPathGradientLinearBlend"
+contract = "筆が NULL か、頂の場所か高さが 0 より小さいか 1 より大きければ InvalidParameter、他は三角の二つか三つの並びに替えて Ok。並びを裏返して持つので、二つ以上の並びの係数と位置は 1 から二度引いた値で読まれる。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgblend.golden: linear", "gdippgrad.golden: linear.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPathGradientPresetBlend"
+contract = "筆か色が NULL か数が 2 より小さいか、端の位置の 0 と 1 からの差が 2^-23 より大きければ InvalidParameter で何も変えない。他は色と位置に替えて Ok。並びを裏返して持つので、二つ以上の並びの位置は 1 から二度引いた値で読まれる。数が正で位置が NULL なら access violation。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdippgblend.golden: preset", "gdippgrad.golden: preset.set, preset.set_few, preset.null_from, preset.set_null_at_few"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPathGradientSigmaBlend"
+contract = "筆が NULL か、頂の場所か高さが 0 より小さいか 1 より大きければ InvalidParameter、他は釣鐘の 256 か 511 の並びに替えて Ok。並びを裏返して持つので、二つ以上の並びの係数と位置は 1 から二度引いた値で読まれる。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgblend.golden: sigma, sigma.set", "gdippgrad.golden: sigma.set, sigma.outside"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPathGradientSurroundColorsWithCount"
+contract = "起きていなければ GdiplusNotInitialized、筆か色が NULL か、数が 0 以下か点の数より多ければ InvalidParameter で何も変えない。他は色を替えて Ok。足りない点は渡された終わりの色になる。数が NULL なら access violation。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: surround, surround.after, surround.set, surround.null_from, surround.set_nulls"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPathGradientTransform"
+contract = "筆か行列が NULL か、行列に逆が無ければ InvalidParameter で何も変えない。他は筆の行列を替えて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: set.null, set.flat, set.flat.after, transform.set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPathGradientWrapMode"
+contract = "筆が NULL なら InvalidParameter、他はOk。4 までの番号には替わり、5 からの番号では変わらない。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: wrap, wrap.set"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipSetSolidFillColor"
 contract = "筆が NULL なら InvalidParameter、他は筆の色の欄を替えて Ok。網かけの筆でも欄は変わるが、線の色と地の色は変わらない。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -6416,6 +6668,13 @@ name = "GdipTranslateMatrix"
 contract = "移動を前か後に掛けて Ok。後なら移動の要素に足すだけ。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipmat.golden: m4 translate, translate.null, translate.order2, translate.order_negative"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipTranslatePathGradientTransform"
+contract = "筆が NULL か順が 0 でも 1 でもなければ InvalidParameter、他は行列に移動を掛けて Ok。"
+unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
+verified = ["gdippgrad.golden: translate, transform.translate"]
 
 [[api]]
 module = "gdiplus"

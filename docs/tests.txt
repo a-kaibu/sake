@@ -104,6 +104,7 @@ sake win::gdi32::wide::tests::width5_square_miter_has_the_measured_outer_points
 sake win::gdi32::wide::tests::zero_length_round_pen_is_pulled_in_on_a_pixel
 sake win::gdiplus::brush::line::tests::the_line_shapes_match_the_windows_grid
 sake win::gdiplus::brush::line::tests::the_line_sigmas_match_the_windows_grid
+sake win::gdiplus::brush::path_gradient::tests::the_path_gradient_shapes_match_the_windows_grid
 sake win::gdiplus::cap::tests::the_arrow_copies_match_the_windows_grid
 sake win::gdiplus::matrix::tests::the_rules_match_the_windows_grid
 sake win::gdiplus::path::tests::the_shapes_match_the_windows_grid
@@ -1319,6 +1320,10 @@ sake::guests gdipoly::any_working_host_matches_windows
 sake::guests gdipoly::the_default_host_matches_windows
 sake::guests gdippath::any_working_host_matches_windows
 sake::guests gdippath::the_default_host_matches_windows
+sake::guests gdippgblend::any_working_host_matches_windows
+sake::guests gdippgblend::the_default_host_matches_windows
+sake::guests gdippgrad::any_working_host_matches_windows
+sake::guests gdippgrad::the_default_host_matches_windows
 sake::guests gdipstart::any_working_host_matches_windows
 sake::guests gdipstart::the_default_host_matches_windows
 sake::guests gdirect::any_working_host_matches_windows

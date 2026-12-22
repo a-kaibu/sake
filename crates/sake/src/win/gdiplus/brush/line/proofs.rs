@@ -1,6 +1,7 @@
 //! 線のグラデーションの番号・頂の場所・短い並びの、全ての値についての性質。
 
-use super::rules::{Blend, Focus, Line, mode_angle, wraps};
+use super::rules::{Line, mode_angle, wraps};
+use crate::win::gdiplus::brush::blend::{Blend, Focus};
 use crate::win::gdiplus::matrix::Matrix;
 use crate::win::gdiplus::real::Real;
 use crate::win::gdiplus::status::Status;

@@ -1112,6 +1112,13 @@ test = "sake::guests gdippath::the_default_host_matches_windows"
 domain = "4 点までの点の種類の全ての並び"
 
 [[check]]
+apis = ["gdiplus!GdipCreatePathGradient", "gdiplus!GdipCreatePathGradientI", "gdiplus!GdipCreatePathGradientFromPath", "gdiplus!GdipGetPathGradientRect", "gdiplus!GdipGetPathGradientRectI"]
+clauses = []
+kani = "gdiplus_nan_operands"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
+domain = "単精度の四則の答えとオペランドの全てのビット列について、NaN の内容"
+
+[[check]]
 apis = ["gdiplus!GdipCreateSolidFill", "gdiplus!GdipCloneBrush", "gdiplus!GdipDeleteBrush"]
 clauses = []
 kani = "gdiplus_matrix_handles_differ"
@@ -1175,10 +1182,59 @@ test = "sake::guests gdipmat::the_default_host_matches_windows"
 domain = "六つの要素の全てのビット列"
 
 [[check]]
+apis = ["gdiplus!GdipSetPathGradientBlend", "gdiplus!GdipSetPathGradientPresetBlend", "gdiplus!GdipGetPathGradientBlend", "gdiplus!GdipGetPathGradientBlendCount", "gdiplus!GdipGetPathGradientPresetBlend", "gdiplus!GdipGetPathGradientPresetBlendCount"]
+clauses = []
+kani = "gdiplus_line_short_blends"
+test = "sake::guests gdippgblend::the_default_host_matches_windows"
+domain = "空と一つの並びの、値と位置の全てのビット列"
+
+[[check]]
+apis = ["gdiplus!GdipSetPathGradientCenterColor", "gdiplus!GdipGetPathGradientCenterColor", "gdiplus!GdipSetPathGradientCenterPoint", "gdiplus!GdipGetPathGradientCenterPoint", "gdiplus!GdipSetPathGradientCenterPointI", "gdiplus!GdipGetPathGradientCenterPointI", "gdiplus!GdipSetPathGradientGammaCorrection", "gdiplus!GdipGetPathGradientGammaCorrection", "gdiplus!GdipSetPathGradientFocusScales", "gdiplus!GdipGetPathGradientFocusScales", "gdiplus!GdipGetPathGradientPath"]
+clauses = []
+kani = "gdiplus_path_gradient_wraps"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
+domain = "塗り方を替えても他の欄が変わらないこと"
+
+[[check]]
+apis = ["gdiplus!GdipSetPathGradientLinearBlend", "gdiplus!GdipSetPathGradientSigmaBlend"]
+clauses = []
+kani = "gdiplus_line_focus"
+test = "sake::guests gdippgblend::the_default_host_matches_windows"
+domain = "頂の場所と高さの全てのビット列"
+
+[[check]]
+apis = ["gdiplus!GdipSetPathGradientSurroundColorsWithCount", "gdiplus!GdipGetPathGradientSurroundColorsWithCount", "gdiplus!GdipGetPathGradientSurroundColorCount", "gdiplus!GdipGetPathGradientPointCount"]
+clauses = []
+kani = "gdiplus_path_gradient_colors"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
+domain = "四つの点の筆に渡す、一つから四つの全ての色"
+
+[[check]]
+apis = ["gdiplus!GdipSetPathGradientTransform", "gdiplus!GdipMultiplyPathGradientTransform", "gdiplus!GdipResetPathGradientTransform", "gdiplus!GdipGetPathGradientTransform"]
+clauses = []
+kani = "gdiplus_matrix_elements"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
+domain = "行列の六つの要素の全てのビット列の並べ方"
+
+[[check]]
+apis = ["gdiplus!GdipSetPathGradientWrapMode", "gdiplus!GdipGetPathGradientWrapMode"]
+clauses = []
+kani = "gdiplus_path_gradient_wraps"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
+domain = "塗り方の番号の全 u32"
+
+[[check]]
 apis = ["gdiplus!GdipTranslateLineTransform", "gdiplus!GdipScaleLineTransform", "gdiplus!GdipRotateLineTransform"]
 clauses = []
 kani = "gdiplus_matrix_order"
 test = "sake::guests gdipline::the_default_host_matches_windows"
+domain = "順の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipTranslatePathGradientTransform", "gdiplus!GdipScalePathGradientTransform", "gdiplus!GdipRotatePathGradientTransform"]
+clauses = []
+kani = "gdiplus_matrix_order"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
 domain = "順の番号の全 u32"
 
 [[check]]

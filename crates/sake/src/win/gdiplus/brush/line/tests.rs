@@ -1,6 +1,7 @@
 //! 線のグラデーションの長方形・行列・釣鐘の規則を Windows 実機の格子 (guest/gdipline.golden・gdipblend.golden) と照らす。
 
-use super::rules::{Blend, Line, mode_angle, wraps};
+use super::rules::{Line, mode_angle, wraps};
+use crate::win::gdiplus::brush::blend::Blend;
 use crate::win::gdiplus::objects::{Point, whole};
 use crate::win::gdiplus::real::Real;
 
