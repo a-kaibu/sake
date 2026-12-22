@@ -2,7 +2,7 @@
 //! 中断して答えるメモリの import。32 ビットの実行器 ([`crate::Wasmi`]) と 64 ビットの実行器 ([`crate::wide::Wasmi`]) が
 //! 共に使う。幅ごとに違うのは、linker に定義する import と、表の一項目の形 ([`Setup`]) だけである。
 
-use core::cell::RefCell;
+use core::cell::{Cell, RefCell};
 use core::fmt;
 use std::rc::Rc;
 
@@ -108,18 +108,23 @@ pub struct WasmiRegion {
     shared: Rc<RefCell<Shared>>,
     /// 領域の始まり ([`Setup::region_at`])。
     base: u32,
+    /// 領域の長さ。`env.guest` には前の実行の領域が残りうるので、記憶の長さとは別に持つ。
+    len: Rc<Cell<u64>>,
 }
 
 impl WasmiRegion {
-    /// 始まりが `base` の領域の `at` から `len` バイトの、`env.guest` の中の範囲。
+    /// 始まりが `base` で長さが `whole` の領域の `at` から `len` バイトの、`env.guest` の中の範囲。
     ///
     /// # 契約
-    /// - 拒む: `base + at` から `len` バイトが `env.guest` の外へ出る (番地があふれるのも含む) なら `None`
+    /// - 拒む: `at` から `len` バイトが領域か `env.guest` の外へ出る (番地があふれるのも含む) なら `None`
     /// - 後: `env.guest` の中の `base + at` から `len` バイトの範囲
     ///
     /// 篩型で絞らない: 番地と長さはどの値でも (外へ出れば拒む)
-    #[flux_rs::spec(fn(&Shared, u32, u64, usize) -> Option<core::ops::Range<usize>>)]
-    fn span(shared: &Shared, base: u32, at: u64, len: usize) -> Option<core::ops::Range<usize>> {
+    #[flux_rs::spec(fn(&Shared, u32, u64, u64, usize) -> Option<core::ops::Range<usize>>)]
+    fn span(shared: &Shared, base: u32, whole: u64, at: u64, len: usize) -> Option<core::ops::Range<usize>> {
+        if at.checked_add(u64::try_from(len).ok()?)? > whole {
+            return None;
+        }
         let start = usize::try_from(u64::from(base).checked_add(at)?).ok()?;
         let end = start.checked_add(len)?;
         (end <= shared.guest.data(&shared.store).len()).then_some(start..end)
@@ -139,6 +144,15 @@ impl Region for WasmiRegion {
             let pages = want.saturating_sub(have).div_ceil(WASM_PAGE);
             guest.grow(&mut *store, pages).map_err(|_| RegionFull)?;
         }
+        // 前の実行の領域が使った所には、その内容が残っている。
+        if len > self.len.get() {
+            let start = u64::from(self.base).saturating_add(self.len.get());
+            let old = usize::try_from(start).ok().zip(usize::try_from(want.min(have)).ok()).and_then(|(start, end)| guest.data_mut(&mut *store).get_mut(start..end));
+            if let Some(old) = old {
+                old.fill(0);
+            }
+            self.len.set(len);
+        }
         Ok(())
     }
 
@@ -147,7 +161,7 @@ impl Region for WasmiRegion {
     #[flux_rs::spec(fn(&Self, u64, &mut [u8]) -> bool)]
     fn read(&self, at: u64, out: &mut [u8]) -> bool {
         let Ok(shared) = self.shared.try_borrow() else { return false };
-        let Some(range) = Self::span(&shared, self.base, at, out.len()) else { return false };
+        let Some(range) = Self::span(&shared, self.base, self.len.get(), at, out.len()) else { return false };
         shared.guest.data(&shared.store).get(range).is_some_and(|bytes| {
             out.copy_from_slice(bytes);
             true
@@ -159,7 +173,7 @@ impl Region for WasmiRegion {
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> bool)]
     fn write(&mut self, at: u64, data: &[u8]) -> bool {
         let Ok(mut shared) = self.shared.try_borrow_mut() else { return false };
-        let Some(range) = Self::span(&shared, self.base, at, data.len()) else { return false };
+        let Some(range) = Self::span(&shared, self.base, self.len.get(), at, data.len()) else { return false };
         let Shared { store, guest } = &mut *shared;
         guest.data_mut(store).get_mut(range).is_some_and(|bytes| {
             bytes.copy_from_slice(data);
@@ -172,7 +186,7 @@ impl Region for WasmiRegion {
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> bool)]
     fn zero(&mut self, at: u64, len: u64) -> bool {
         let Ok(mut shared) = self.shared.try_borrow_mut() else { return false };
-        let Some(range) = usize::try_from(len).ok().and_then(|len| Self::span(&shared, self.base, at, len)) else { return false };
+        let Some(range) = usize::try_from(len).ok().and_then(|len| Self::span(&shared, self.base, self.len.get(), at, len)) else { return false };
         let Shared { store, guest } = &mut *shared;
         guest.data_mut(store).get_mut(range).is_some_and(|bytes| {
             bytes.fill(0);
@@ -355,6 +369,8 @@ pub(crate) struct Machine {
     live: usize,
     /// 作り直してから読み込んだ module の Wasm のバイト数。
     held: usize,
+    /// 今の領域 (最後に渡したもの) の長さ。
+    region: Rc<Cell<u64>>,
     /// `env.guest` の先頭に今ある速い経路の表の写し。同じなら写し直さない。
     copied: Copied,
 }
@@ -366,21 +382,23 @@ impl Machine {
     /// - 失敗: 何も変えない @test(baseline_blocks_with_the_fast_path_run_the_same)
     pub(crate) fn new(setup: Setup) -> Result<Machine, Failure> {
         let Parts { engine, linker, memory, links, shared } = build(&[], setup)?;
-        Ok(Machine { setup, engine, linker, shared: Rc::new(RefCell::new(shared)), memory, links, linked: Vec::new(), broken: false, live: 0, held: 0, copied: Copied::Nothing })
+        Ok(Machine { setup, engine, linker, shared: Rc::new(RefCell::new(shared)), memory, links, linked: Vec::new(), broken: false, live: 0, held: 0, region: Rc::default(), copied: Copied::Nothing })
     }
 
-    /// Store を作り直す (読み込んだ module を全て解放する)。ゲストのメモリの領域の内容は写して残し、
+    /// Store を作り直す (読み込んだ module を全て解放する)。今の領域の内容は写して残し、
     /// 領域 ([`Machine::region`]) は新しい Store を見る。
     ///
     /// # 契約
     /// - 拒む: Store を借りられない、または新しい Store を作れなければ失敗
-    /// - 後: 新しい Store の上に作り直し、ゲストのメモリの領域の内容を写して残す。読み込んだ数・持つバイト数・つなぎは 0。間に並ぶのは前と新しいゲストのメモリだけ @test(sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more)
+    /// - 後: 新しい Store の上に作り直し、今の領域の内容を写して残す。読み込んだ数・持つバイト数・つなぎは 0。間に並ぶのは前と新しいゲストのメモリだけ @test(sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more)
     /// - 変える: self.engine, self.linker, self.memory, self.links, self.linked, self.broken, self.live, self.held, self.copied, self.shared
     /// - 失敗: 何も変えない
     fn rebuild(&mut self) -> Result<(), Failure> {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| Failure::State)?;
         // 前の Store のゲストのメモリから直に写す (別の Vec へ一度写すと、作り直しの間にゲストのメモリが三つ並ぶ)。
-        let Parts { engine, linker, memory, links, shared: fresh } = build(shared.guest.data(&shared.store), self.setup)?;
+        let whole = shared.guest.data(&shared.store);
+        let used = usize::try_from(u64::from(self.setup.region_at).saturating_add(self.region.get())).map_err(|_| Failure::State)?;
+        let Parts { engine, linker, memory, links, shared: fresh } = build(whole.get(..used).unwrap_or(whole), self.setup)?;
         *shared = fresh;
         drop(shared);
         (self.engine, self.linker, self.memory, self.links) = (engine, linker, memory, links);
@@ -429,9 +447,11 @@ impl Machine {
     }
 
     /// # 契約
-    /// - 後: ゲストのメモリの領域 (作り直しても同じ内容を見る)
-    pub(crate) fn region(&self) -> WasmiRegion {
-        WasmiRegion { shared: Rc::clone(&self.shared), base: self.setup.region_at }
+    /// - 後: ゲストのメモリの空の領域。伸ばした所は、前の領域の内容が残っていても 0 (Store を作り直しても同じ内容を見る)。前に渡した領域の内容は、次に作り直すときに捨てる @test(the_next_region_starts_with_zeros)
+    /// - 変える: self.region
+    pub(crate) fn region(&mut self) -> WasmiRegion {
+        self.region = Rc::default();
+        WasmiRegion { shared: Rc::clone(&self.shared), base: self.setup.region_at, len: Rc::clone(&self.region) }
     }
 
     /// ブロック `module` をつなぎの表の欄 `slot` に置き、欄の印を `tag` (先頭の番地のバイト列) にする。
