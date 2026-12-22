@@ -5386,6 +5386,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "raiseback"
+about = "前面にいないときといるときに、隠れたウィンドウと活性でないウィンドウを先頭へ動かすゲスト (`guest/raiseback.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "iconinfo"
 about = "カーソルの熱点と面を GetIconInfo で写し取るゲスト (`guest/iconinfo.c`、体験版 9ecf)。"
 golden = true
