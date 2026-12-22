@@ -4,7 +4,7 @@ B = pathlib.Path(r"C:\Program Files\LLVM\bin")
 O = pathlib.Path("target/probe"); O.mkdir(parents=True, exist_ok=True)
 run = lambda *a: subprocess.run([str(x) for x in a], check=True)
 libs = []
-for d in ("kernel32", "user32"):
+for d in ("kernel32", "user32", "gdi32"):
     run(B / "llvm-dlltool", "-m", "i386", "-k", "-d", f"guest/{d}.def", "-l", O / f"{d}.lib"); libs.append(O / f"{d}.lib")
 for name in pathlib.Path("scripts/ci/probe_window.txt").read_text().split():
     run(B / "clang", "--target=i686-pc-windows-msvc", "-march=i686", "-mno-sse", "-Os", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-mno-stack-arg-probe", "-c", f"guest/{name}.c", "-o", O / f"{name}.obj")

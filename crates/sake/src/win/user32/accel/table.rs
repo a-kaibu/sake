@@ -241,7 +241,7 @@ pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> u16 {
 ///
 /// 篩型で絞らない: バイトはどの値でも (写すだけ)
 #[flux_rs::spec(fn(Encoded, u8) -> u16)]
-pub(super) fn ansi_key(encoded: Encoded, high: u8) -> u16 {
+pub(super) const fn ansi_key(encoded: Encoded, high: u8) -> u16 {
     u16::from_le_bytes(match encoded {
         Encoded::One(byte) => [byte, high],
         Encoded::Two(lead, trail) => [lead, trail],

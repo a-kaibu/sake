@@ -554,21 +554,21 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
     } else {
         None
     };
-    // コントロールには控えの手続きを通さずに送る。
-    let send = |message: u32, wparam: u32| Step::Send(own.map_or_else(|| Send::values(handle, message, wparam, 0), |own| Send::control(own, message, wparam, 0)));
+    // コントロールには控えの手続きを通さずに、他のウィンドウには手続きへ送る (sake-lint は、この形の番号を ControlProc と DefWindowProcA の両方が扱うかを見る)。
+    let send_either = |message: u32, wparam: u32| Step::Send(own.map_or_else(|| Send::values(handle, message, wparam, 0), |own| Send::control(own, message, wparam, 0)));
     let steps = if enable != 0 {
         if !was_disabled {
             return Ok(Reply::Return(FALSE));
         }
-        vec![Step::Effect(Effect::Disabled { hwnd: handle, disabled: false }), send(WM_ENABLE, TRUE)]
+        vec![Step::Effect(Effect::Disabled { hwnd: handle, disabled: false }), send_either(WM_ENABLE, TRUE)]
     } else {
         if !was_disabled && ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
             return Err(unsupported(API, User32Case::DisableFocusedControl));
         }
         // WM_CANCELMODE は止まっているウィンドウにも、様式を替える前に送る (Windows 実機 guest/enabletop.golden)。
-        let mut steps = vec![send(WM_CANCELMODE, 0)];
+        let mut steps = vec![send_either(WM_CANCELMODE, 0)];
         if !was_disabled {
-            steps.extend([Step::Effect(Effect::Disabled { hwnd: handle, disabled: true }), send(WM_ENABLE, FALSE)]);
+            steps.extend([Step::Effect(Effect::Disabled { hwnd: handle, disabled: true }), send_either(WM_ENABLE, FALSE)]);
         }
         steps
     };

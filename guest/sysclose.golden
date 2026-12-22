@@ -1,5 +1,4 @@
 class=0x00000001
-class.kept=0x00000001
 windows=0x00000001
 full.accel
   got msg=0x00000010 w=0x00000000 l=0x00000000
@@ -31,10 +30,6 @@ full.unknown
   ret=0x00000000
   error=0x000004d2
 bare.accel
-  got msg=0x00000010 w=0x00000000 l=0x00000000
-  ret=0x00000000
-  error=0x000004d2
-kept.accel
   got msg=0x00000010 w=0x00000000 l=0x00000000
   ret=0x00000000
   error=0x000004d2

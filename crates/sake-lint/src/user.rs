@@ -9,8 +9,10 @@ const DEFPROC_RS: &str = "crates/sake/src/win/user32/defproc.rs";
 /// sake が手続きへメッセージを送る所。
 const USER_DIR: &str = "crates/sake/src/win/user32/";
 
-/// 手続きへ送る形 (`send(`・`Send::values(`・`Send {`・取り出しの `call(win,`)。
-const SENDS: [&str; 4] = ["send(", "Send::values(", "Send {", "call(win,"];
+/// コントロールにも他のウィンドウにも送る形 (EnableWindow)。ControlProc と DefWindowProcA の両方が扱う。
+const EITHER: &str = "send_either(";
+/// 手続きへ送る形 (`send(`・`Send::values(`・`Send {`・取り出しの `call(win,`・[`EITHER`])。
+const SENDS: [&str; 5] = ["send(", "Send::values(", "Send {", "call(win,", EITHER];
 
 /// 送る形のある行の WM_X と行。
 fn sent(text: &str) -> Vec<(String, usize)> {
@@ -89,7 +91,7 @@ fn sent_by(text: &str, forms: &[&str]) -> Vec<(String, usize)> {
 /// sake の手続きのままのダイアログ (`send_dialog(`) へ送るメッセージは DefDlgProcA の既定の処理が扱う。
 pub fn own_procedures_handle_sent(repo: &Repo, report: &mut Report) {
     let targets: [(&str, &str, &str, &[&str]); 2] = [
-        (CONTROL_RS, "control_proc", "ControlProc", &["send_control(", "Send::control("]),
+        (CONTROL_RS, "control_proc", "ControlProc", &["send_control(", "Send::control(", EITHER]),
         (DIALOG_RS, "default", "DefDlgProcA の既定の処理", &["send_dialog("]),
     ];
     for (file, function, title, forms) in targets {

@@ -107,11 +107,11 @@ enum Input {
 ///
 /// 篩型で絞らない: キーはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Row, Input, u8) -> bool)]
-const fn matches(row: Row, input: Input, held: u8) -> bool {
+fn matches(row: Row, input: Input, held: u8) -> bool {
     let differing = row.flags ^ held;
     match input {
-        Input::Virtual(vk) => row.flags & FVIRTKEY != 0 && row.key as u32 == vk && differing & (FSHIFT | FCONTROL | FALT) == 0,
-        Input::Char(unit) => row.flags & FVIRTKEY == 0 && row.key as u32 == unit && differing & FALT == 0,
+        Input::Virtual(vk) => row.flags & FVIRTKEY != 0 && u32::from(row.key) == vk && differing & (FSHIFT | FCONTROL | FALT) == 0,
+        Input::Char(unit) => row.flags & FVIRTKEY == 0 && u32::from(row.key) == unit && differing & FALT == 0,
     }
 }
 
@@ -138,7 +138,7 @@ fn japanese_units([first, second]: [u8; 2]) -> [u16; 2] {
 ///
 /// 篩型で絞らない: 値はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(CodePage, u32, bool) -> Option<[u8; 2]>)]
-fn typed_bytes(pages: CodePage, wparam: u32, system: bool) -> Option<[u8; 2]> {
+const fn typed_bytes(pages: CodePage, wparam: u32, system: bool) -> Option<[u8; 2]> {
     let [low, high, _, _] = wparam.to_le_bytes();
     match pages {
         CodePage::Japanese if !system && wparam & NEVER_TYPED != 0 => None,

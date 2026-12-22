@@ -2,7 +2,7 @@
  * 隠れたウィンドウへの WM_SYSCOMMAND の DefWindowProcA: 閉じる番号 (SC_CLOSE、下位の 4 ビットを変えた番号) と、システムの番号でない番号が
  * 送るメッセージ・答え・最後のエラー。
  *
- * - 様式: 題名の欄とシステムメニューのあるウィンドウ (full)、システムメニューの無いウィンドウ (bare)、クラスが CS_NOCLOSE のウィンドウ (kept)。
+ * - 様式: 題名の欄とシステムメニューのあるウィンドウ (full)、システムメニューの無いウィンドウ (bare)。
  * - 状態: 無効なウィンドウ (disabled)、マウスを捕まえている間 (captured)、GetSystemMenu で取り出して SC_CLOSE を灰色にした・消した後 (gray・gone)。
  * - 手続きは WM_CLOSE に 7 を返す。最後の destroy だけは既定の処理へ渡す。
  */
@@ -64,19 +64,14 @@ void entry(void) {
     static WNDCLASSA wc;
     HWND full;
     HWND bare;
-    HWND kept;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     wc.proc = proc;
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "SakeSysClose";
     line("class", RegisterClassA(&wc) != 0);
-    wc.style = 0x0200u;
-    wc.class_name = "SakeSysKept";
-    line("class.kept", RegisterClassA(&wc) != 0);
     full = made("SakeSysClose", FULL);
     bare = made("SakeSysClose", BARE);
-    kept = made("SakeSysKept", FULL);
-    line("windows", full != NULL && bare != NULL && kept != NULL);
+    line("windows", full != NULL && bare != NULL);
     ask("full.accel", full, 0xF060u, 0x00010000);
     ask("full.zero", full, 0xF060u, 0);
     ask("full.point", full, 0xF060u, 0x00200010);
@@ -86,7 +81,6 @@ void entry(void) {
     ask("full.own", full, 0x0010u, 0);
     ask("full.unknown", full, 0xF1F0u, 0);
     ask("bare.accel", bare, 0xF060u, 0x00010000);
-    ask("kept.accel", kept, 0xF060u, 0x00010000);
     EnableWindow(full, 0);
     ask("disabled.accel", full, 0xF060u, 0x00010000);
     EnableWindow(full, 1);

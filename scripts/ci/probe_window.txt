@@ -1,4 +1,3 @@
-menuwide
-menuquery
-menuradio
+menufields
 menuload
+sysclose

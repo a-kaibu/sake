@@ -4,6 +4,7 @@
  *
  * - load: 古い形と拡張の形を、名前 (大文字と小文字を変えて)・番号・"#7"・無い名前で。
  * - indirect: 資源の内容の番地をそのまま渡したものと、知らない版・見出しの後を飛ばす雛形。
+ * - find: サブメニューの項目と 16 ビットを超える番号を、番号で GetMenuState。
  */
 #include "out.h"
 #include "user.h"
@@ -130,6 +131,12 @@ void entry(void) {
     loaded("indirect.unknown", LoadMenuIndirectW(unknown));
     SetLastError(MARK);
     loaded("indirect.skipped", LoadMenuIndirectW(skipped));
+    SetLastError(MARK);
+    line("find.old.popup", GetMenuState(LoadMenuA(instance, "OLDMENU"), 0xFFFFFFFFu, 0));
+    line("find.new.popup", GetMenuState(LoadMenuA(instance, "NEWMENU"), 106, 0));
+    line("find.new.deep", GetMenuState(LoadMenuA(instance, "NEWMENU"), 201, 0));
+    line("find.new.wide", GetMenuState(LoadMenuA(instance, "NEWMENU"), 0x12345u, 0));
+    line("find.new.low", GetMenuState(LoadMenuA(instance, "NEWMENU"), 0x2345u, 0));
     put("menuload: exit\r\n");
     ExitProcess(42);
 }
