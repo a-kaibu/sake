@@ -119,10 +119,10 @@ const MONO: [Quad; 2] = [Quad { blue: 0, green: 0, red: 0, reserved: 0 }, Quad {
 /// 論理パレットの項目が `entries` の DC の、COLORREF `color` に最も近い、画素の形式 `depths` で表せる色。
 ///
 /// # 契約
-/// - 後: 直の色は、色表の形式なら最も近い色表の色、他はそのまま。PALETTEINDEX の色は 16 ビットの形式なら 5 か 6 ビットへ丸めて戻した色、他は直の色と同じ。DIBINDEX は色表の色 (無い番号は黒)、色表の無い形式では下の 24 ビットの色。他の種類は黒の直の色と同じ @test(sake::guests palsys::the_default_host_matches_windows)
+/// - 後: 直の色は、色表の形式なら最も近い色表の色、他はそのまま。PALETTEINDEX の色は 16 ビットの形式なら 5 か 6 ビットへ丸めて戻した色、他は直の色と同じ。DIBINDEX は色表の色 (無い番号は色表の最初の色)、色表の無い形式では下の 24 ビットの色 @test(sake::guests palsys::the_default_host_matches_windows)
 /// - 変える: なし
 ///
-/// 篩型で絞らない: 色はどの値でも (他の種類は黒)
+/// 篩型で絞らない: 色はどの値でも (種類は `named` が全ての値を分ける)
 #[flux_rs::spec(fn(u32, &[u32], Depths) -> Rgb)]
 fn nearest_color(color: u32, entries: &[u32], depths: Depths<'_>) -> Rgb {
     let kind = named(color);
@@ -130,10 +130,9 @@ fn nearest_color(color: u32, entries: &[u32], depths: Depths<'_>) -> Rgb {
         Named::Direct(color) => color,
         Named::Entry(index) => entry(entries, index),
         Named::Table(index, color) => return match depths {
-            Depths::Table(table) => table.get(usize::from(index)).map_or(BLACK, |quad| quad.rgb()),
+            Depths::Table(table) => table.get(usize::from(index)).or(table.first()).map_or(BLACK, |quad| quad.rgb()),
             Depths::True | Depths::High(_) => color,
         },
-        Named::Other => BLACK,
     };
     match depths {
         Depths::Table(table) => wanted.nearest(table).and_then(|index| table.get(crate::guest::host_len(index))).map_or(BLACK, |quad| quad.rgb()),
@@ -212,7 +211,10 @@ fn get_nearest_palette_index(ctx: &mut Ctx<'_, '_, Gdi>, (palette, color): (u32,
     let Some(entries) = gdi.palette(Hgdi(palette)) else {
         return Ok(Reply::Return(CLR_INVALID));
     };
-    let wanted = super::colorref::drawn(color, entries);
+    let wanted = match named(color) {
+        Named::Direct(color) | Named::Table(_, color) => color,
+        Named::Entry(index) => entry(entries, index),
+    };
     let standard = Hgdi(palette) == gdi.default_palette();
     Ok(Reply::Return(nearest_entry(entries, wanted, standard).unwrap_or(CLR_INVALID)))
 }

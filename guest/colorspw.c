@@ -15,8 +15,25 @@ IMPORT HANDLE WINAPI CreateColorSpaceW(const void *space);
 IMPORT BOOL WINAPI GetLogColorSpaceA(HANDLE space, void *out, DWORD size);
 IMPORT BOOL WINAPI GetLogColorSpaceW(HANDLE space, void *out, DWORD size);
 
+IMPORT int WINAPI SetICMMode(HDC dc, int mode);
+IMPORT HANDLE WINAPI SetColorSpace(HDC dc, HANDLE space);
+
 static DWORD space[LENGTH_W / 4];
 static DWORD got[LENGTH_W / 4];
+
+/* 32 ビットの DIB セクションを選んだメモリ DC。 */
+static HDC section_dc(void) {
+    static BITMAPINFO256 info;
+    LPVOID bits;
+    HDC memory = CreateCompatibleDC(NULL);
+    info.header.size = 40;
+    info.header.width = 2;
+    info.header.height = 2;
+    info.header.planes = 1;
+    info.header.bit_count = 32;
+    SelectObject(memory, CreateDIBSection(NULL, &info, 0, &bits, NULL, 0));
+    return memory;
+}
 
 void entry(void) {
     HANDLE plain;
@@ -39,5 +56,20 @@ void entry(void) {
     words(" name", got + HEAD, 40);
     ANSWER("srgb.get.w.again", GetLogColorSpaceW(named, got, LENGTH_W));
     ANSWER("srgb.get.a", GetLogColorSpaceA(named, got, LENGTH_A));
+    /* sRGB の名前を求めた後の、DIB の DC での色の管理。 */
+    ANSWER("icm.section", SetICMMode(section_dc(), 2));
+    {
+        HDC memory = CreateCompatibleDC(NULL);
+        SetColorSpace(memory, plain);
+        ANSWER("icm.plain", SetICMMode(memory, 2));
+        ANSWER("icm.plain.off", SetICMMode(memory, 1));
+        ANSWER("icm.plain.again", SetICMMode(memory, 2));
+        ANSWER("icm.plain.off.again", SetICMMode(memory, 1));
+        SetColorSpace(memory, named);
+        ANSWER("icm.named", SetICMMode(memory, 2));
+        ANSWER("icm.named.off", SetICMMode(memory, 1));
+        SetColorSpace(memory, plain);
+        ANSWER("icm.plain.back", SetICMMode(memory, 2));
+    }
     ExitProcess(42);
 }

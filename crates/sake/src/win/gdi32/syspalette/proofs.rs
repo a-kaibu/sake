@@ -37,39 +37,38 @@ fn gdi_nearest_entry() {
     }
 }
 
-/// COLORREF の種類: 任意の値で、上の 8 ビットと 16 ビットだけで決まる。
+/// COLORREF の種類: 任意の値で、上の 16 ビットだけで決まり、番号と色は下のビットそのまま。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_colorref_kinds() {
     let color: u32 = kani::any();
     match named(color) {
         Named::Direct(rgb) => {
-            assert!(color >> 24 == 0 || color >> 24 == 2);
+            assert!(color >> 24 & 1 == 0 && !(color >> 28 & 1 == 1 && color >> 16 & 0xFF == 0xFF));
             assert_eq!(rgb.colorref(), color & 0x00FF_FFFF);
         }
         Named::Entry(index) => {
-            assert_eq!(color >> 24, 1);
+            assert_eq!(color >> 24 & 1, 1);
             assert_eq!(u32::from(index), color & 0xFFFF);
         }
         Named::Table(index, rgb) => {
-            assert_eq!(color >> 16, 0x10FF);
+            assert!(color >> 24 & 1 == 0 && color >> 28 & 1 == 1 && color >> 16 & 0xFF == 0xFF);
             assert_eq!(u32::from(index), color & 0xFFFF);
             assert_eq!(rgb.colorref(), color & 0x00FF_FFFF);
         }
-        Named::Other => assert!(color >> 24 > 2 && color >> 16 != 0x10FF),
     }
 }
 
-/// DC のブラシとペンの色: 直の色でもパレットの項目でもなければ黒で、パレットの外の番号も黒。
+/// DC のブラシとペンの色: 直の色は下の 24 ビット、パレットの外の番号と色表の番号は黒。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_colorref_drawn() {
     let entries: [u32; 2] = kani::any();
     let color: u32 = kani::any();
     let got = drawn(color, &entries);
-    match color >> 24 {
-        0 | 2 => assert_eq!(got.colorref(), color & 0x00FF_FFFF),
-        1 if color & 0xFFFF < 2 => assert_eq!(got.colorref(), entries[(color & 0xFFFF) as usize] & 0x00FF_FFFF),
+    match (color >> 24 & 1, color & 0x10FF_0000 == 0x10FF_0000) {
+        (1, _) if color & 0xFFFF < 2 => assert_eq!(got.colorref(), entries[(color & 0xFFFF) as usize] & 0x00FF_FFFF),
+        (0, false) => assert_eq!(got.colorref(), color & 0x00FF_FFFF),
         _ => assert_eq!(got, BLACK),
     }
 }

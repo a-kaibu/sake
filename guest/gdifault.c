@@ -26,6 +26,8 @@ IMPORT BOOL WINAPI GradientFill(HDC dc, const VERTEX *vertices, DWORD count, con
 IMPORT BOOL WINAPI AnimatePalette(HANDLE palette, UINT start, UINT count, const void *entries);
 IMPORT HANDLE WINAPI CreateHalftonePalette(HDC dc);
 
+IMPORT int WINAPI SetICMMode(HDC dc, int mode);
+
 static HDC dc;
 static HDC screen;
 static HBITMAP bitmap;
@@ -75,6 +77,20 @@ static void body(void) {
     }
 }
 
+/* 32 ビットの DIB セクションを選んだメモリ DC。 */
+static HDC section_dc(void) {
+    static BITMAPINFO256 info;
+    LPVOID bits;
+    HDC memory = CreateCompatibleDC(NULL);
+    info.header.size = 40;
+    info.header.width = 2;
+    info.header.height = 2;
+    info.header.planes = 1;
+    info.header.bit_count = 32;
+    SelectObject(memory, CreateDIBSection(NULL, &info, 0, &bits, NULL, 0));
+    return memory;
+}
+
 void entry(void) {
     static const char *const names[] = {
         "bitmapindirect.null", "dibitmap.header", "dibitmap.header.info", "dibitmap.bits", "dibitmap.info", "polypolyline.points", "polypolyline.counts", "dcorg.out",
@@ -108,5 +124,10 @@ void entry(void) {
         }
     }
     words("dimension", room, 2);
+    /* 色の管理が初めに働く DC と、その後の DIB の DC。 */
+    ANSWER("icm.first", SetICMMode(dc, 2));
+    ANSWER("icm.section", SetICMMode(section_dc(), 2));
+    ANSWER("icm.section.again", SetICMMode(section_dc(), 2));
+    ANSWER("icm.second", SetICMMode(CreateCompatibleDC(NULL), 2));
     ExitProcess(42);
 }
