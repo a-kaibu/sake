@@ -176,6 +176,13 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - CreateDIBSection の DIB_PAL_COLORS は 16・24・32 ビット (色表は無い) なら DIB_RGB_COLORS と同じに作る。使い方 2 は *ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で NULL。
 - GetObjectA(DIB, 84): DIBSECTION を書いて 84。BITMAPINFOHEADER は大きさ 40・幅・正の高さ・planes 1・ビット数・圧縮・行の幅と高さの積・色の数 0。作るときの解像度 (0x111・0x222) と重要な色の数 (0x33) は写さず 0。16 ビットは BI_RGB で作っても BI_BITFIELDS (3) と 5-5-5 のマスク。dshSection は NULL、dsOffset は 0。
 
+## 大きい「ＭＳ ゴシック」と「メイリオ」 (guest/bigfont.ja-golden・meiryow.ja-golden、808、2026-12-22、体験版 47d8)
+
+- 「メイリオ」の EnumFontFamiliesExW は「ＭＳ ゴシック」と同じ文字集合の並びで呼び戻す (0x80・0x88・0x86・0 は一回ずつ、DEFAULT_CHARSET は七回)。
+- OS/2 の usLastCharIndex が 0xFFFF の「メイリオ」の tmLastChar は、文字の対応 (cmap) にある BMP の最後の文字 (0xFFEE)。0xFFFF のままにはならない。
+- 高さ 120 と 140 の「ＭＳ ゴシック」も、8 ビットの DIB では命令で升目へ合わせた輪郭を平滑化せずに描く。半角の文字列の GetTextExtentPoint32W の後の最後のエラーは走るたびに 0 か元の値のどちらかになるので、golden に入れない。
+- 808 の meiryo.ttc は 6.52 で、scripts/ci/fonts.sh の取り寄せる 6.51 と、寸法・輪郭・命令の表は同じ (違うのは head・name・cmap・DSIG)。
+
 ## 大きさと幅を変えた字の形 (guest/glyphsizes.golden・glyphlarge.golden・glyphwidths.golden・glyphwhole.golden・glyphdense.golden・guest/glyphbold.ja-golden、808、2026-12-21、体験版 e155)
 
 - em の単位の座標は、大きさを掛けて 1/64 画素にするとき、半端を上へ丸める (負の座標も。0 から遠い方へ丸める FreeType と違う)。

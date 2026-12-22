@@ -225,6 +225,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfam"
+about = "GDI+ の書体の族と族の集まりの関数を、自分の持つ書体の寸法・名前・並び・借りの数・ファイルの格子に通すゲスト (`guest/gdipfam.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfont"
+about = "GDI+ のフォントの関数を、MS ゴシックの大きさ・単位・描く先・LOGFONT の格子に通すゲスト (`guest/gdipfont.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiplist"
+about = "機械の書体の族の名前と寸法、別名、LOGFONT の選ぶ書体を列挙するゲスト (`guest/gdiplist.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdith"
 about = "16 ビットの色の絵への塗りで、誤差を散らす位相と透明な画素の扱いを、不透明さの並びごとに測るゲスト (`guest/gdipdith.c`)。"
 golden = true
@@ -2412,6 +2430,21 @@ about = "W の書体の関数 (EnumFontFamiliesExW・CreateFontW・GetOutlineTex
 exit = 42
 
 [[guest]]
+name = "bigfont"
+about = "8 ビットの DIB に大きい「ＭＳ ゴシック」 (高さ 120 と 140) で書いたＷの文字列を日本語版 Windows (932) と比べるゲスト (`guest/bigfont.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
+name = "meiryow"
+about = "「メイリオ」をＷの書体の関数で数え上げ、大きい文字の寸法と名前を日本語版 Windows (932) と比べるゲスト (`guest/meiryow.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
+name = "cursorinfo"
+about = "画面のカーソルの様子を問う GetCursorInfo を、カーソルの下に自分のウィンドウがある間と無い間で日本語版 Windows (932) と比べるゲスト (`guest/cursorinfo.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
 name = "swpmenu"
 about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
 golden = true
@@ -4292,6 +4325,21 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d2derriid"
+about = "D2D1CreateFactory の後の最後のエラーのゲスト (`guest/d2derriid.c`)。プロセスで最初の失敗がIIDの誤りのとき。"
+golden = true
+
+[[guest]]
+name = "d2derrlevel"
+about = "D2D1CreateFactory の後の最後のエラーのゲスト (`guest/d2derrlevel.c`)。プロセスで最初の失敗が調べる度合いの誤りのとき。"
+golden = true
+
+[[guest]]
+name = "d2dfact"
+about = "Direct2D の工場 (ID2D1Factory) と、図形・線の書式・描画の状態の作り方、照会、参照の数、値を読む方法、口の順の誤りのゲスト (`guest/d2dfact.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dload"
 about = "d2d1.dll を名前だけで読み込み、放し、読み込み直したときの最後のエラーと、名前で引く関数のゲスト (`guest/d2dload.c`)。"
 golden = true
@@ -4398,3 +4446,25 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "movequiet"
+about = "大きさを変えられる枠つきのウィンドウの MoveWindow (描き直しを求めない・追える大きさを超える・WM_SIZE の中で呼ぶ) のゲスト (`guest/movequiet.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "reframeshown"
+about = "見えるウィンドウの枠を変える SetWindowPos の描き直しと重なりの先頭のゲスト (`guest/reframeshown.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "enumdev"
+about = "画面の装置の列挙 (EnumDisplayDevicesA・W) のゲスト (`guest/enumdev.c`、体験版 113f)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "waitaddr"
+about = "番地の値を待つ関数 (WaitOnAddress・WakeByAddressSingle・WakeByAddressAll) の縦断シナリオのゲスト (`guest/waitaddr.c`)。"
+golden = true
+safeseh = false
