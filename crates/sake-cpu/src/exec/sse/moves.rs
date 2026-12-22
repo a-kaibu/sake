@@ -5,7 +5,7 @@ use crate::inst::sse::{Half, Lane, Xmm};
 use crate::inst::{MemRef, Trap};
 use crate::state::RegBits;
 
-use super::lanes::{lane, width, with_lane};
+use crate::sse::lanes::{lane, width, with_lane};
 use crate::exec::{Bus, Ctx, Done, Exit, Store, address_of};
 
 /// MASKMOVDQU・MASKMOVQ の書き込み: `selector` の各バイトの最上位のビットが立つ位置の `data` のバイトだけを `addr` から書く。

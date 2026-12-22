@@ -23,7 +23,7 @@ use self::shape::{lengths, same_lengths, unqualified};
 /// 注釈の無い関数の台帳。
 pub(crate) const PENDING: &str = "docs/flux-pending.txt";
 /// 契約の範囲の外で Flux が確かめる製品の crate。
-const EXTRA: [&str; 1] = ["crates/sake-meter/src/"];
+pub(crate) const EXTRA: [&str; 1] = ["crates/sake-meter/src/"];
 
 /// 篩型の注釈の属性か。
 fn is_flux_sig(attr: &syn::Attribute) -> bool {

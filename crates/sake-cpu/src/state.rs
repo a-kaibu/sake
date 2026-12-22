@@ -284,14 +284,18 @@ impl Flags {
     pub const DF: u32 = 1 << 10;
     /// オーバーフロー。
     pub const OF: u32 = 1 << 11;
+    /// 入出力の特権の段 (IOPL、2 ビット)。
+    pub const IOPL: u32 = 3 << 12;
+    /// 入れ子のタスク (NT)。
+    pub const NT: u32 = 1 << 14;
     /// 演算の結果を表す 6 つのフラグ。
     pub const STATUS: u32 = Flags::CF | Flags::PF | Flags::AF | Flags::ZF | Flags::SF | Flags::OF;
     /// LAHF・SAHF が AH と移すフラグ。
     pub const LAHF: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags::PF | Flags::CF;
     /// 常に 1 のビット。
     const FIXED: u32 = 1 << 1;
-    /// `POPFD` が利用者のコードから変えられるビット (状態、TF、DF、AC、ID)。
-    const POPF: u32 = Flags::STATUS | Flags::TF | Flags::DF | (1 << 18) | (1 << 21);
+    /// `POPFD` が利用者のコードから変えられるビット (状態、TF、DF、NT、AC、ID)。
+    const POPF: u32 = Flags::STATUS | Flags::TF | Flags::DF | (1 << 14) | (1 << 18) | (1 << 21);
     /// `PUSHFD` が見せないビット (RF、VM)。
     const HIDDEN: u32 = (1 << 16) | (1 << 17);
 
@@ -349,7 +353,7 @@ impl Flags {
     /// `POPFD` が読んだ値を反映したもの。利用者のコードから変えられないビットは保つ。
     ///
     /// # 契約
-    /// - 後: POPFD が変えられるビット (状態、TF、DF、AC、ID) を `value` のものにし、他は保ったフラグ @test(registers_parts_and_flags_read_back_what_was_written)
+    /// - 後: POPFD が変えられるビット (状態、TF、DF、NT、AC、ID) を `value` のものにし、他は保ったフラグ @test(registers_parts_and_flags_read_back_what_was_written)
     ///
     /// 篩型で絞らない: スタックから戻すビット列は任意
     #[must_use]

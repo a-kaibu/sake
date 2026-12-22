@@ -118,7 +118,7 @@ fn restore_read(repo: &mut Repo) {
 
 /// 自己試験: 符号付きで詰める演算を、組の配列の for 文の中の for 文で書く。
 fn nested_tuples(repo: &mut Repo) {
-    repo.edit("crates/sake-cpu/src/exec/sse/lanes.rs", |text| {
+    repo.edit("crates/sake-cpu/src/sse/lanes.rs", |text| {
         format!("{text}\nfn broken(op: Mix, a: u128, b: u128, per: u32) -> u128 {{\n    let mut value = 0u128;\n    match op {{\n        Mix::PackUnsigned => {{\n            for (offset, source) in [(0, a), (per, b)] {{\n                for index in 0..per {{\n                    value = with_lane(value, Lane::B, offset + index, lane(source, Lane::B, index));\n                }}\n            }}\n        }}\n        _ => {{}}\n    }}\n    value\n}}\n")
     });
 }
@@ -144,7 +144,7 @@ fn named_length(repo: &mut Repo) {
 
 /// 自己試験: 欄ごとの演算の注釈に impl Trait を書く。
 fn impl_in_spec(repo: &mut Repo) {
-    repo.edit("crates/sake-cpu/src/exec/sse/lanes.rs", |text| {
+    repo.edit("crates/sake-cpu/src/sse/lanes.rs", |text| {
         text.replacen("#[flux_rs::spec(fn(Lane, u128, u128, F) -> u128)]", "#[flux_rs::spec(fn(Lane, u128, u128, impl Fn(u64, u64) -> u64) -> u128)]", 1)
     });
 }
@@ -227,6 +227,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     named_length,
     nested_tuples,
     optional_array,
+    matched_field,
     ranged_filter,
     reassigned,
     rest_arm,
@@ -316,6 +317,13 @@ fn variant_write(repo: &mut Repo) {
             &["if let Time::Virtual(now) = ", "&mut self.time {\n            *now = (*now).max(at);\n"].concat(),
             1,
         )
+    });
+}
+
+/// 自己試験: ModRM の基底がスタックのレジスタかを、直に欄へ書く (PR #254 の flux の失敗)。
+fn matched_field(repo: &mut Repo) {
+    repo.edit("crates/sake-cpu/src/decode.rs", |text| {
+        text.replacen("cur.stack_based = on_the_stack(base);", &["cur.stack_based = ", "matches!(base, Some(Reg::Esp | Reg::Ebp));"].concat(), 1)
     });
 }
 

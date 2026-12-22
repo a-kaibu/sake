@@ -1,6 +1,6 @@
 # 篩型 (Flux)
 
-製品の crate (sake、sake-cli、sake-cpu、sake-crt、sake-guestmem、sake-host-fake、sake-host-native、sake-jit、sake-linux、sake-meter、sake-macho、sake-files、sake-mpeg1、sake-node、sake-ssa、sake-wasm、sake-wasmi、sake-win16) は全て
+製品の crate (sake、sake-cli、sake-cpu、sake-crt、sake-guestmem、sake-host-fake、sake-host-native、sake-isa、sake-jit、sake-linux、sake-meter、sake-macho、sake-files、sake-mpeg1、sake-node、sake-ssa、sake-wasm、sake-wasmi、sake-win16、sake-x64) は全て
 `[package.metadata.flux] enabled = true` を持ち、`scripts/ci/flux.sh` が CI で `cargo flux` を走らせる。
 sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、検査を外す属性が
 `docs/exceptions.toml` の例外だけなこと、Flux が確かめられない trait object の持ち主
@@ -86,6 +86,8 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 欄の名前で分ける列挙子を条件付きの腕で分け、後の条件なしの腕で欄の型の違う他の列挙子と `\|` でまとめる (`Effect::XmmLoad { xmm, lane } if lane == want => ..` の後の `Effect::XmmLoad { .. } \| Effect::LoadLane { .. } => ..`、`(Kind::Key { .. } \| Kind::Mouse { .. }, true) if .. =>` の後の同じ組; incompatible base types) | 列挙子を一度だけ分け、腕の中で `if` を判定する (lint flux-ice) |
 | `Some` の中身を型紙で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`Some(WindowDc { kind: DcKind::Own, .. }) => ..`・`Some((true, kind)) => ..` と `None if released => ..`; place_ty.rs の index out of bounds) | `let Some(window) = .. else { .. };` で `None` を先に片付け、条件はその中の `if` で判定する (lint flux-ice) |
 | 自分を可変で借りる方法の引数で自分の欄を読み、同じ並びの後で自分の欄へ直に書く (`self.moved(self.at.x); self.at = to;`; place_ty.rs の cannot unfold in `NoUnfold` mode か invalid field projection。書き込みが無いか、欄の中の欄へ書くなら止まらない) | 欄を先に変数へ読む (`let from = self.at; self.at = to; self.moved(from.x);`) |
+| `Some` の中身を型紙で選んだ真偽値を直に欄へ書く (`cur.stack_based = matches!(base, Some(Reg::Esp \| Reg::Ebp));`)。前の分かれ道の全ての組を場合分けし、一つの関数に 10 GB と 7 分を使う | 名前のある関数の戻り値を書く (`on_the_stack(base)`) |
+| 自分を可変で借りる方法の引数の中で、自分の欄の先の欄を読む (`self.push(width, self.old.cpu.flags.pushed())`)。腕の多い `match` の合流で type_env.rs の unexpected types: `Run` - `Run { .. }` | 引数の値を先に変数へ読む (`let flags = self.old.cpu.flags.pushed(); self.push(width, flags)`) |
 | 写せる値の待ちを `&mut` で型紙に分けて、枝を進めた後で書く | 写して書き換えた全体を置き直す |
 | `self.f(.., self.g, ..)` (受け手を借りたまま引数で同じ値の欄を読む) | 先に `let stack = win.default_stack;` |
 | 同じ関数の中で、`self` の欄を腕の条件 (`Lazy(lazy) if !self.loop_full`) で読み、後で `self.op(.. local(self.block, v) ..)` | 欄を先に写し (`let block = self.block;`)、積む局所変数を集めてから `self.op` を呼ぶ |

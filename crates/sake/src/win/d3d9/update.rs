@@ -18,47 +18,6 @@ use crate::win::ctx::Ctx;
 use crate::win::geom::Rect;
 use crate::win::state;
 
-/// 別々に覚える矩形の数の限り。
-const PARTS: usize = 6;
-
-/// 書き換えた所。
-#[derive(Debug, Default)]
-pub(super) struct Dirty {
-    /// 足した矩形。全体を書き換えたときも、面の全体の矩形を一つ持つ。
-    parts: Vec<Rect<u32>>,
-}
-
-impl Dirty {
-    /// 矩形 `part` だけを書き換えた記録。
-    ///
-    /// # 契約
-    /// - 後: `part` だけを持つ記録
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(Rect<u32>) -> Self)]
-    pub(super) fn all(part: Rect<u32>) -> Self {
-        Dirty { parts: vec![part] }
-    }
-
-    /// 大きさ `bounds` の面の矩形 `part` を足す。
-    ///
-    /// # 契約
-    /// - 前: `part` は空でなく `bounds` の中 @caller
-    /// - 後: 足した矩形が [`PARTS`] までなら、記録の表す画素は前の画素と `part` の画素。越えれば `bounds` の全て @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(added_rectangles_cover_their_union_until_there_are_too_many)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, Rect<u32>, Rect<u32>))]
-    pub(super) fn add(&mut self, bounds: Rect<u32>, part: Rect<u32>) {
-        if self.parts.len() < PARTS {
-            self.parts.push(part);
-        } else {
-            self.parts.clear();
-            self.parts.push(bounds);
-        }
-    }
-}
-
 /// IDirect3DTexture9::AddDirtyRect。
 ///
 /// # 契約
@@ -115,8 +74,8 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to): (u32
         return Err(unsupported(API, D3d9Case::UpdateHeld));
     }
     let base = source.memory().ok_or(state("SYSTEMMEM のテクスチャの画素がゲストのメモリに無い"))?;
-    let dirty = std::mem::take(&mut ctx.dll_mut().texture_mut(API, from)?.dirty);
-    for part in dirty.parts {
+    let dirty = ctx.dll_mut().texture_mut(API, from)?.dirty.take();
+    for part in dirty {
         copy_part(ctx, API, shape, base, to, part)?;
     }
     Ok(Reply::Return(D3D_OK))
@@ -159,27 +118,4 @@ fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, shape: Shape, base:
         }
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Dirty, PARTS, Rect};
-
-    /// 六つまでは足した矩形の画素の和、七つ目からは全体。
-    #[test]
-    fn added_rectangles_cover_their_union_until_there_are_too_many() {
-        const SIDE: u32 = 8;
-        let bounds = Rect { left: 0, top: 0, right: SIDE, bottom: SIDE };
-        let given = [(0, 0, 2, 2), (1, 1, 4, 3), (0, 0, 2, 2), (5, 0, 6, 8), (7, 7, 8, 8), (0, 6, 3, 7), (2, 2, 3, 3), (4, 4, 5, 5)].map(|(left, top, right, bottom)| Rect { left, top, right, bottom });
-        let mut dirty = Dirty::default();
-        for (index, part) in given.iter().enumerate() {
-            dirty.add(bounds, *part);
-            for y in 0..SIDE {
-                for x in 0..SIDE {
-                    let union = given.iter().take(index + 1).any(|part| part.contains(x, y));
-                    assert_eq!(dirty.parts.iter().any(|part| part.contains(x, y)), union || index >= PARTS, "{index} ({x},{y})");
-                }
-            }
-        }
-    }
 }
