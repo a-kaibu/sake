@@ -100,16 +100,26 @@ d3dx_register_words	1	全ての登録と印
 d3dx_written_registers	4	任意の登録と印への三つの書き込み
 ddraw_callback_depth	1	記述の二つの形
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
+ddraw_copies_hold_nothing	1	任意の本体の番地
+ddraw_device_holds	1	描く仕組みの三つ
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
 ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩形と点
 ddraw_faces_join	1	渡した面の版の全ての組
 ddraw_fast_key	1	BltFast の WAIT・転送元・宛先の指定 8 通りと任意の転送元のキー (未設定を含む)。キーの選択とエラーだけ。矩形・クリッパ・転送を除く
+ddraw_hal_edges_are_half_a_pixel_early	1	16 ビットの整数の境の全て、戻りは f32 の全てのビット
+ddraw_hal_texels_come_back	1	大きさ 800・600・40・32 の全ての境、戻りは f32 の全てのビット
 ddraw_hardware_transform	1	236 バイトの全ての値
 ddraw_lending_adds_one_reference	1	lent: 全ての 32 ビットの参照の数。オブジェクトの表とゲストへの書き込みを除く
+ddraw_lending_adds_the_references	1	lent: 全ての 32 ビットの参照の数と増やす数。オブジェクトの表とゲストへの書き込みを除く
 ddraw_mode_flags	1	旗 u32 全域
 ddraw_mode_words	13	縦横と周波数の u32 全域・記述の二つの形 (深さは 32)
 ddraw_named_memory	1	面の性質の全ての 32 ビットの値
+ddraw_older_faces_are_apart	1	版の全ての組と任意の番地
 ddraw_returnable_dc	1	貸した DC の有無と、任意の 32 ビットのハンドルの組。DC を消すことを除く
+ddraw_scenes_open_and_close	1	シーンの中と外、入ると出るの四つの組
+ddraw_stage_defaults	1	段とステートの u32 全域
+ddraw_stage_writes	1	ステートの番号の u32 全域
+ddraw_state_defaults	1	ステートの全ての番号とハードウェアの装置の二つ
 ddraw_surface_kind	1	種類の旗の全ての 32 ビットの値
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
 default_locale_names	7	利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)
