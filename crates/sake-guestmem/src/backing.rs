@@ -126,12 +126,12 @@ pub trait Backing: Bus {
     /// 速い経路で当たる)。載せられない頁 (翻訳したコードの頁への書き込みなど) は載せない。
     ///
     /// # 契約
-    /// - 後: 速い経路で外れて遅い経路で答えた `addr` の頁を、載せられれば表に載せる (翻訳したコードの頁への書き込みは載せない) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
+    /// - 後: 速い経路で外れて遅い経路で答えた `addr` の頁を、載せられれば表に載せる (翻訳したコードの頁への書き込みは載せない)。答えは [`Filled`] @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
     /// - 変える: self
     ///
     /// 篩型で絞らない: どの 32 ビットの番地も外れうる
-    #[flux_rs::sig(fn(&mut Self, addr: u32, write: bool))]
-    fn missed(&mut self, addr: u32, write: bool);
+    #[flux_rs::sig(fn(&mut Self, addr: u32, write: bool) -> Filled)]
+    fn missed(&mut self, addr: u32, write: bool) -> Filled;
     /// 頁 `page` に見えている実体の頁を、翻訳したコードの頁にする。以後その実体の頁への書き込みは
     /// (どの別名・どのプロセスからでも) 速い経路を通らない。できなければ `false` (その頁の上の
     /// ブロックは置かない)。翻訳した直後、ブロックを置く前に呼ぶ。
@@ -150,13 +150,22 @@ pub trait Backing: Bus {
     fn release_code(&mut self);
 }
 
+/// [`Backing::missed`] が表のどこを変えたか。表の写しを持つ実行器は、変わった所だけを写し直す。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Filled {
+    /// この番号の項目のほかは何も変えていない (この項目も変えていないことがある)。
+    Only(u32),
+    /// どの項目も変わったかもしれない (表を今のアドレス空間に合わせ直した、表が無い)。
+    Any,
+}
+
 /// 速い経路の表 ([`crate::tlb::TLB_SLOTS`] 項目、一項目は読み出しの頁・書き込みの頁・位置の差の三語)。
 pub trait FastTable {
     /// 項目の数。
     ///
     /// # 契約
     /// - 後: 表の項目の数 @test(a_loop_over_data_takes_the_fast_path)
-    #[flux_rs::sig(fn(&Self) -> u32{v: v <= 1024})]
+    #[flux_rs::sig(fn(&Self) -> u32{v: v <= 4096})]
     fn slots(&self) -> u32;
     /// 最初の項目の、ホスト (sake) のメモリの中の番地。表はこの番地から動かない。
     ///
@@ -173,6 +182,15 @@ pub trait FastTable {
     /// - 変える: out
     #[flux_rs::sig(fn(&Self, out: &mut [u8]) -> bool)]
     fn copy_to(&self, out: &mut [u8]) -> bool;
+    /// 番号 `slot` の項目だけを `out` へ書く ([`FastTable::copy_to`] の、その項目の部分)。無い項目なら `false`。
+    ///
+    /// # 契約
+    /// - 後: `slot` の項目があれば、[`FastTable::copy_to`] がその項目に書くバイトを `out` へ書いて `true`。無ければ何も書かずに `false` @test(a_table_copied_entry_by_entry_equals_the_whole_copy)
+    /// - 変える: out
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (無い項目は `false`)
+    #[flux_rs::sig(fn(&Self, slot: u32, out: &mut [u8; 12]) -> bool)]
+    fn copy_entry(&self, slot: u32, out: &mut [u8; 12]) -> bool;
     /// 変更の番号。項目が変わりうるたびに違う値になる (同じ値なら、前に [`FastTable::copy_to`] で写した
     /// 内容が今も同じ)。実行器は写しを持つとき、番号が同じなら写し直さない。
     ///

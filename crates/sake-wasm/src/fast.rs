@@ -33,7 +33,7 @@ use crate::emit::at;
 use sake_guestmem::PAGE;
 const _: () = assert!(PAGE == 4096, "表の一項目は 4 KiB の頁");
 /// 頁の中の位置のビット。
-const IN_PAGE: u32 = PAGE - 1;
+pub(crate) const IN_PAGE: u32 = PAGE - 1;
 /// 項目の番号のビット (頁の番号の下位)。
 const SLOT_MASK: u32 = sake_guestmem::tlb::TLB_SLOTS - 1;
 
@@ -44,7 +44,7 @@ const SLOT_MASK: u32 = sake_guestmem::tlb::TLB_SLOTS - 1;
 ///
 /// 篩型で絞らない: 番地と揃えはどの値でも (即値へ写すだけ)
 #[flux_rs::spec(fn(u32, u32) -> MemArg)]
-fn guest(offset: u32, align: u32) -> MemArg {
+pub(crate) fn guest(offset: u32, align: u32) -> MemArg {
     MemArg { offset: u64::from(offset), align, target: MemArgTarget::Memory(1), ordering: None }
 }
 
@@ -88,8 +88,8 @@ impl Access {
     #[flux_rs::spec(fn(Self) -> u32{v: v == 0 || v == 4})]
     const fn tag(self) -> u32 {
         match self {
-            Access::Load(_) | Access::LoadWide(_) => 0,
-            Access::Store(..) | Access::StoreWide(..) => 4,
+            Access::Load(_) | Access::LoadWide(_) => READ_TAG,
+            Access::Store(..) | Access::StoreWide(..) => WRITE_TAG,
         }
     }
 }
@@ -143,8 +143,47 @@ fn base(code: &mut Body, bases: Bases, offset: u32) {
     }
 }
 
+/// 項目の中の、読み出しの頁の印の位置。
+pub(crate) const READ_TAG: u32 = 0;
+/// 項目の中の、書き込みの頁の印の位置。
+pub(crate) const WRITE_TAG: u32 = 4;
 /// 項目の中の、位置の差の語の位置。
 const ADDEND: u32 = 8;
+
+/// 番地 `addr` の頁の表の項目を選び、印 (項目の中の位置 `tag`) が頁と合わなければ `br 0`、合えば領域の中の番地を積む。
+/// `entry` は項目の番地を置く作業用の局所変数。
+///
+/// # 契約
+/// - 前: `addr` と `entry` は i32 の局所変数の番号で、`tag` は [`READ_TAG`] か [`WRITE_TAG`]。すぐ外のブロックは結果を持たない @caller
+/// - 後: 印が合わなければすぐ外のブロックを抜け、合えば `addr` の領域の中の番地を積む命令を足す @test(a_loop_over_data_takes_the_fast_path)
+/// - 変える: code.bytes, code.depth
+///
+/// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任 (前の契約は caller)
+#[flux_rs::spec(fn(&mut Body, u32, u32, u32, Bases) -> ())]
+pub(crate) fn locate(code: &mut Body, tag: u32, addr: u32, entry: u32, bases: Bases) {
+    base(code, bases, abi::TLB_BASE);
+    code.push(Instruction::LocalGet(addr));
+    code.push(Instruction::I32Const(sake_guestmem::PAGE_BITS.cast_signed()));
+    code.push(Instruction::I32ShrU);
+    code.push(Instruction::I32Const(SLOT_MASK.cast_signed()));
+    code.push(Instruction::I32And);
+    code.push(Instruction::I32Const(sake_guestmem::tlb::TLB_ENTRY_BYTES.cast_signed()));
+    code.push(Instruction::I32Mul);
+    code.push(Instruction::I32Add);
+    code.push(Instruction::LocalTee(entry));
+    code.push(Instruction::I32Load(guest(tag, 2)));
+    code.push(Instruction::LocalGet(addr));
+    code.push(Instruction::I32Const((!IN_PAGE).cast_signed()));
+    code.push(Instruction::I32And);
+    code.push(Instruction::I32Ne);
+    code.push(Instruction::BrIf(0));
+    base(code, bases, abi::REGION_BASE);
+    code.push(Instruction::LocalGet(addr));
+    code.push(Instruction::I32Add);
+    code.push(Instruction::LocalGet(entry));
+    code.push(Instruction::I32Load(guest(ADDEND, 2)));
+    code.push(Instruction::I32Add);
+}
 
 /// 速い経路を書き、遅い経路の前 (`$done` の中、`$slow` の後) で止める。呼び手は遅い経路を書いてから
 /// [`close`] を呼ぶ。遅い経路の中の分岐から見ると、外のブロックが一つ増えている。
@@ -171,28 +210,7 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
         code.push(Instruction::I32GtU);
         code.push(Instruction::BrIf(0));
     }
-    base(code, bases, abi::TLB_BASE);
-    code.push(Instruction::LocalGet(addr));
-    code.push(Instruction::I32Const(sake_guestmem::PAGE_BITS.cast_signed()));
-    code.push(Instruction::I32ShrU);
-    code.push(Instruction::I32Const(SLOT_MASK.cast_signed()));
-    code.push(Instruction::I32And);
-    code.push(Instruction::I32Const(sake_guestmem::tlb::TLB_ENTRY_BYTES.cast_signed()));
-    code.push(Instruction::I32Mul);
-    code.push(Instruction::I32Add);
-    code.push(Instruction::LocalTee(entry));
-    code.push(Instruction::I32Load(guest(access.tag(), 2)));
-    code.push(Instruction::LocalGet(addr));
-    code.push(Instruction::I32Const((!IN_PAGE).cast_signed()));
-    code.push(Instruction::I32And);
-    code.push(Instruction::I32Ne);
-    code.push(Instruction::BrIf(0));
-    base(code, bases, abi::REGION_BASE);
-    code.push(Instruction::LocalGet(addr));
-    code.push(Instruction::I32Add);
-    code.push(Instruction::LocalGet(entry));
-    code.push(Instruction::I32Load(guest(ADDEND, 2)));
-    code.push(Instruction::I32Add);
+    locate(code, access.tag(), addr, entry, bases);
     match access {
         Access::Load(Width::W8) => code.push(Instruction::I32Load8U(guest(0, 0))),
         Access::Load(Width::W16) => code.push(Instruction::I32Load16U(guest(0, 0))),

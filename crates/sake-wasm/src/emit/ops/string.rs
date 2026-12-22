@@ -7,6 +7,8 @@ use wasm_encoder::{BlockType, Instruction};
 use crate::abi::{Code, Import};
 use crate::emit::Emit;
 
+mod bulk;
+
 /// 文字列命令の欄 (`Op::Str` と同じ)。
 pub(super) struct Str {
     /// 種類。
@@ -21,12 +23,13 @@ pub(super) struct Str {
     pub(super) addr: AddrSize,
 }
 
-/// 文字列命令。繰り返しの一回が命令一つで、回ごとに実行量を確かめる。
+/// 文字列命令。繰り返しの一回が命令一つで、回ごとに実行量を確かめる。REP MOVS・REP STOS は、まとめて進められる回
+/// ([`bulk::bulk`]) を先に進め、残りの一回から同じ形で続ける。
 ///
 /// # 契約
 /// - 前: `next` は文字列命令の次の命令のアドレス @caller
 /// - 後: 文字列命令 `op` の作用を書く。繰り返しの一回が命令一つで、回ごとに実行量と書き換えを確かめ、REP で ECX (16 ビットの番地なら CX、ESI・EDI も SI・DI) が 0 なら何もしない @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+/// - 変える: e
 ///
 /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, u32, Str) -> ())]
@@ -47,6 +50,9 @@ pub(super) fn string(e: &mut Emit, eip: u32, next: u32, inst: Str) {
         e.commit();
         e.exit(Code::Next, next);
         e.close();
+        if addr == AddrSize::A32 && matches!(op, StrOp::Movs | StrOp::Stos) {
+            bulk::bulk(e, op, width, seg);
+        }
     }
     // 向き: DF が立っていれば下向き。
     e.konst(width.bytes().wrapping_neg());

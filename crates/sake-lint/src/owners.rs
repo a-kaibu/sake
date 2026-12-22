@@ -25,7 +25,7 @@ const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
 const ENV: &str = "crates/sake/src/win/env/mod.rs";
 
 /// 持ち主の表。
-const OWNERS: [Owner; 5] = [
+const OWNERS: [Owner; 6] = [
     // 書き込みの内容は要求の時点の写しで、短い転送の続きとホストへの写しはバッファを共有する (レビュー ada52fb7 §2)。
     // 写した量そのものは試験 sake::copies が確保のバイト数で確かめる。
     Owner {
@@ -71,6 +71,14 @@ const OWNERS: [Owner; 5] = [
         ],
         why: "実行時の中でホストの境界を実装している: OS のホストは sake-host-native、試験の偽のホストは sake-host-fake に置く",
     },
+    // 同じ範囲を GDI・整列の鍵・変換の三か所に書いていた。実機の表と同じことは、build.rs の作る const の assert が cp932.rs の
+    // is_lead についてだけ確かめる。証明は比べる相手として自分で書く。
+    Owner {
+        scopes: &["crates/sake/src/"],
+        homes: &["crates/sake/src/win/kernel32/codepage/cp932.rs", "crates/sake/src/win/kernel32/sortkey/proofs.rs"],
+        names: &["0x81..=0x9F | 0xE0..=0xFC"],
+        why: "932 の先頭のバイトの範囲を書き直している (実機の表と照らした kernel32::codepage::cp932::is_lead を使う)",
+    },
 ];
 
 /// 行 `code` に `name` が、識別子の続きでない所から現れるか。
@@ -100,7 +108,7 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・実行時の中のホストの実装) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・実行時の中のホストの実装・932 の先頭のバイトの範囲) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
         // 続きを作るときに残りを新しいバッファへ写す。
@@ -118,6 +126,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
         |repo| repo.append("crates/sake/src/run.rs", "impl<'a> crate::host::Storage for Disk<'a> {\n}"),
         |repo| repo.append("crates/sake/src/session.rs", "    impl super::host::Input for Keys {}"),
+        |repo| repo.append("crates/sake/src/win/gdi32/text/encoding.rs", "const fn lead(byte: u8) -> bool { matches!(byte, 0x81..=0x9F | 0xE0..=0xFC) }"),
         // 持ち主のファイルを移して表を直さない。
         |repo| repo.remove("crates/sake/src/mem/privatize.rs"),
     ],

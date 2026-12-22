@@ -5,10 +5,11 @@ use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::Dinput8Case;
 use crate::win::ctx::Ctx;
-use crate::win::user32::{Family, Hwnd};
+use crate::win::user32::{Family, Hwnd, Travel};
 
 use super::Dinput8;
 use super::device::Front;
+use super::object::Gear;
 
 /// 今の前面のウィンドウと、`window` が活性でなくなった回数 (user32 の活性とウィンドウ)。
 ///
@@ -24,16 +25,41 @@ pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>, window: Option<Hwnd>) -> Front {
     Front { hwnd: user.desktop.activation.foreground(), losses }
 }
 
-/// 今までに届いたキーの出来事の数 (user32 の走査コードの表)。
+/// 今までに届いた、装置 `gear` のキーの出来事の数 (user32 の走査コードの表)。マウスの状態は取得の前の出来事も含むので 0。
 ///
 /// # 契約
-/// - 後: 届いたキーの出来事の数
+/// - 後: キーボードなら届いたキーの出来事の数、マウスなら 0
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 数はどの値でも (読むだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>) -> u64)]
-pub(super) const fn key_events(ctx: &Ctx<'_, '_, Dinput8>) -> u64 {
-    ctx.view().user32.desktop.scans.events()
+#[flux_rs::spec(fn(&Ctx<Dinput8>, Gear) -> u64)]
+pub(super) const fn events(ctx: &Ctx<'_, '_, Dinput8>, gear: Gear) -> u64 {
+    let desktop = &ctx.view().user32.desktop;
+    match gear {
+        Gear::Keyboard => desktop.scans.events(),
+        Gear::Mouse(_) => 0,
+    }
+}
+
+/// 今までのマウスの動きの合計。
+///
+/// # 契約
+/// - 後: 動きの合計
+/// - 失敗: 何も変えない
+pub(super) const fn travel(ctx: &Ctx<'_, '_, Dinput8>) -> Travel {
+    ctx.view().user32.desktop.pointer.travel()
+}
+
+/// 左・右・中のボタンの状態。
+///
+/// # 契約
+/// - 後: 押しているボタンのバイトが 0x80、他は 0 @test(sake::guests dinput5::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: どのボタンの組でも (読むだけ)
+#[flux_rs::spec(fn(&Ctx<Dinput8>) -> [u8; 3])]
+pub(super) fn buttons(ctx: &Ctx<'_, '_, Dinput8>) -> [u8; 3] {
+    ctx.view().user32.desktop.pointer.buttons()
 }
 
 /// `since` 個目の後のキーの出来事だけを見た、番号 (DIK_*) ごとのキーの状態。
