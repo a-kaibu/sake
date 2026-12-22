@@ -6,6 +6,7 @@
  * - g<番号>=<文字列> <答え>: inet_addr を、7 つの字 (`0` `1` `9` `x` `.` `a` 空白) を長さ 0 から 4 まで並べた全ての文字列
  *   (2801 個) に通す格子。続く e<番号> は手で選んだ文字列 (桁あふれ、部品ごとの上限、終わりの字)。
  * - space.<字>: "1.2.3.4" の後と前に 0x01 から 0xFF までの一字を置いた inet_addr の、答えが 1.2.3.4 になる字の一覧。
+ * - ordinal.<名前>: ORDINALS の序数の GetProcAddress が名前の GetProcAddress と同じ番地か。
  * - ntoa.*: inet_ntoa の文字列と、二度目の呼び出しが同じ入れ物を返すか、別のスレッドが別の入れ物を返すか。
  *
  * 文字列の空白は `_`、0x21-0x7e でない字と `_`・`%` は `%<16 進>` で書く。各呼び出しの前に最後のエラーを 1234 にし、変わっていれば
@@ -28,6 +29,8 @@ IMPORT DWORD WINAPI htons(DWORD value);
 IMPORT DWORD WINAPI ntohs(DWORD value);
 IMPORT DWORD WINAPI inet_addr(const char *text);
 IMPORT char *WINAPI inet_ntoa(DWORD address);
+IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
+IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 
 #define MARK 1234u
 #define SYMBOLS 7u
@@ -302,6 +305,33 @@ static void texts(const char *when) {
     }
 }
 
+typedef struct {
+    DWORD ordinal;
+    const char *name;
+} EXPORTED;
+
+static const EXPORTED ORDINALS[] = {
+    {8, "htonl"},
+    {9, "htons"},
+    {11, "inet_addr"},
+    {12, "inet_ntoa"},
+    {14, "ntohl"},
+    {15, "ntohs"},
+    {111, "WSAGetLastError"},
+    {112, "WSASetLastError"},
+    {115, "WSAStartup"},
+    {116, "WSACleanup"},
+};
+
+static void ordinals(void) {
+    HANDLE module = GetModuleHandleA("ws2_32.dll");
+    DWORD i;
+    for (i = 0; i < sizeof(ORDINALS) / sizeof(ORDINALS[0]); i++) {
+        put("ordinal.");
+        line(ORDINALS[i].name, GetProcAddress(module, (LPCSTR)ORDINALS[i].ordinal) == GetProcAddress(module, ORDINALS[i].name));
+    }
+}
+
 static char *other_text;
 
 static DWORD WINAPI other(LPVOID parameter) {
@@ -332,6 +362,7 @@ void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("netaddr: start\r\n");
+    ordinals();
     orders("before");
     texts("before");
     address('b', 0, "1.2.3.4");
