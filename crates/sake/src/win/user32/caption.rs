@@ -64,15 +64,18 @@ pub(super) fn ask_icons_once(user: &mut User, handle: Hwnd) -> IconsAsked {
     IconsAsked { first_in_process, first_in_window }
 }
 
-/// 題名の欄のアイコンを尋ねる WM_GETICON の段。
+/// 題名の欄のアイコンを探す段: WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送り、ICON_SMALL2 に 0 でない答えが返れば
+/// 後の二つを送らない。
 ///
 /// # 契約
-/// - 後: `handle` への WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る段 @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 拒む: なし。ICON_SMALL にだけ 0 でない答えの返る手続きは、送った後で列が断る (Windows で測っていない)
+/// - 後: 上の順の三つの段 @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd) -> [Step; 3])]
 pub(super) fn icon_steps(handle: Hwnd) -> [Step; 3] {
-    [ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send::values(handle, WM_GETICON, kind, 0)))
+    let ask = |kind, check| Step::Send(Send { hwnd: handle, message: WM_GETICON, wparam: Param::Value(kind), lparam: Param::Value(0), check });
+    [ask(ICON_SMALL2, Check::IconFound), ask(ICON_SMALL, Check::Equals(0)), ask(ICON_BIG, Check::Nothing)]
 }
 
 /// WM_STYLECHANGED の既定の処理が送るもの。
