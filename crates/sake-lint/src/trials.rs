@@ -27,7 +27,7 @@ const STEP: &str = "run: scripts/ci/trials.sh";
 /// 比べる段。
 const ENGINES: &str = "for engine in baseline optimizing; do";
 /// 参照実行器で記録する選択肢。
-const RECORD: &str = "--engine reference --codepage \"$codepage\" --steps \"$cross\" --virtual-clock --no-guest \"${input[@]}\" --record \"$record\"";
+const RECORD: &str = "--engine reference --codepage \"$codepage\" --screen \"$screen\" --steps \"$cross\" --virtual-clock --no-guest \"${input[@]}\" --record \"$record\"";
 /// 継続ベンチも同じ入力の台本を届ける。
 const BENCH: &str = "--steps \"$steps\" --virtual-clock \"${input[@]}\"";
 /// 入力の台本の置き場。
@@ -96,7 +96,7 @@ pub(crate) fn not_crossed(repo: &mut Repo) {
 
 /// 自己試験: 比べる行を一覧から取らない (台本に書いた一本だけを比べる)。
 pub(crate) fn own_rows(repo: &mut Repo) {
-    repo.edit(SCRIPT, |text| text.replacen(ROWS, "rows=\"$(printf 'one\\t932\\t1\\tgame.exe' #", 1));
+    repo.edit(SCRIPT, |text| text.replacen(ROWS, "rows=\"$(printf 'one\\t932\\t1\\t1024x768\\tgame.exe' #", 1));
 }
 
 /// 自己試験: 最適化の段だけを比べる。

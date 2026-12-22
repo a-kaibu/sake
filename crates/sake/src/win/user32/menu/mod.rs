@@ -720,6 +720,15 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Re
     super::frame::write_rect(ctx, placing.at, placing.lparam, bar.client(placing.rect), 0)
 }
 
+/// ウィンドウ `hwnd` のメニューの行の WM_UAHINITMENU を送る段。
+///
+/// # 契約
+/// - 後: 送るときのメニューと DC の WM_UAHINITMENU で、答えが 1 でなければ拒む段 @test(sake::guests setmenu::the_default_host_matches_windows)
+#[must_use]
+pub(super) const fn init_menu(hwnd: Hwnd) -> Step {
+    Step::Send(Send { hwnd, message: WM_UAHINITMENU, wparam: Param::Value(0), lparam: Param::MenuInit(hwnd), check: Check::Equals(INIT_RESULT) })
+}
+
 /// 描くウィンドウのメニューの行と、そのメニュー。
 ///
 /// # 契約
@@ -751,9 +760,9 @@ pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) ->
     }
     let send = |message, lparam, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check });
     let mut steps = vec![
-        send(WM_UAHINITMENU, Param::MenuInit(hwnd), Check::Equals(INIT_RESULT)),
+        init_menu(hwnd),
         Step::Effect(Effect::BarDrawn { menu: placed.handle, inactive }),
-        send(WM_UAHINITMENU, Param::MenuInit(hwnd), Check::Equals(INIT_RESULT)),
+        init_menu(hwnd),
         send(WM_UAHDRAWMENU, Param::MenuDraw(hwnd), Check::Nothing),
     ];
     for position in 0..menu.items.len() {

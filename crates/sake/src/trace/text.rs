@@ -55,13 +55,13 @@ use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
 use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Pending, Ready, Scan, StorageError, Stream, Transfer, Vk};
-use crate::run::{CodePage, Speakers};
+use crate::run::{CodePage, Screen, Speakers};
 use crate::text::Wtf8;
 
 /// 記録をテキストにする。
 ///
 /// # 契約
-/// - 後: 形式の行、見出し (runtime, image, executor, step-limit, limits, speakers, codepage)、やり取り一つに一行、end、steps の順のテキスト。`parse` で読むと同じ記録に戻る @test(any_recorded_run_replays_the_same)
+/// - 後: 形式の行、見出し (runtime, image, executor, step-limit, limits, speakers, codepage, screen)、やり取り一つに一行、end、steps の順のテキスト。`parse` で読むと同じ記録に戻る @test(any_recorded_run_replays_the_same)
 #[must_use]
 pub fn write(trace: &Trace) -> String {
     let mut out = String::new();
@@ -74,6 +74,7 @@ pub fn write(trace: &Trace) -> String {
     out.push_str(&format!("limits {}\n", header.limits));
     out.push_str(&format!("speakers {}\n", header.speakers.name()));
     out.push_str(&format!("codepage {}\n", header.code_page.name()));
+    out.push_str(&format!("screen {}\n", header.screen.name()));
     for event in &trace.events {
         out.push_str(&line(event));
         out.push('\n');
@@ -689,7 +690,7 @@ fn field<'a, I: Iterator<Item = (usize, &'a str)>>(lines: &mut I, key: &str) -> 
 /// テキストから記録を読む。
 ///
 /// # 契約
-/// - 拒む: 形式の行が違えば `Version`、見出し (runtime, image, executor, step-limit, limits, speakers, codepage) の順や形、やり取りの行、end と steps の行が違うか後に行があれば `Format` @test(the_text_format_is_refused_line_by_line)
+/// - 拒む: 形式の行が違えば `Version`、見出し (runtime, image, executor, step-limit, limits, speakers, codepage, screen) の順や形、やり取りの行、end と steps の行が違うか後に行があれば `Format` @test(the_text_format_is_refused_line_by_line)
 /// - 後: `write` の書いたテキストを読んだ記録 @test(any_recorded_run_replays_the_same)
 /// - 失敗: 何も変えない @test(the_text_format_is_refused_line_by_line)
 pub fn parse(text: &str) -> Result<Trace, ReplayError> {
@@ -710,6 +711,8 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
     let speakers = Speakers::from_name(speakers).ok_or(ReplayError::Format { line, reason: "音の出力装置の名前でない" })?;
     let (line, code_page) = field(&mut lines, "codepage")?;
     let code_page = CodePage::from_name(code_page).ok_or(ReplayError::Format { line, reason: "コードページの番号でない" })?;
+    let (line, screen) = field(&mut lines, "screen")?;
+    let screen = Screen::from_name(screen).ok_or(ReplayError::Format { line, reason: "画面の大きさでない" })?;
     let mut events = Vec::new();
     let end = loop {
         let (at, text) = lines.next().ok_or(ReplayError::Format { line: 0, reason: "終わり方の行が無い" })?;
@@ -723,5 +726,5 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
     if let Some((at, _)) = lines.next() {
         return Err(ReplayError::Format { line: at.saturating_add(1), reason: "命令の数の後に行がある" });
     }
-    Ok(Trace { header: Header { runtime, image, executor, step_limit, limits, speakers, code_page }, events, end, steps })
+    Ok(Trace { header: Header { runtime, image, executor, step_limit, limits, speakers, code_page, screen }, events, end, steps })
 }

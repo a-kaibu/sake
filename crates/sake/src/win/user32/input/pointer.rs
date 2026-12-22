@@ -3,7 +3,7 @@
 //! 動きは合計で覚えるので、装置は最後に読んだときの合計を持つだけで、読んでからの動きを差で作れる (走査コードの
 //! [`super::scans::Scans`] と同じ作り)。SetCursorPos はカーソルだけを動かし、ここには載らない (guest/dinput5.golden の cursor_pos)。
 
-use super::{Point, SCREEN};
+use super::Point;
 use crate::host::Button;
 
 /// 動きの合計 (32 ビットで回る)。
@@ -62,12 +62,6 @@ pub struct Pointer {
     buttons: [bool; 3],
 }
 
-impl Default for Pointer {
-    fn default() -> Pointer {
-        Pointer { travel: Travel::default(), at: Point { x: SCREEN.x / 2, y: SCREEN.y / 2 }, buttons: [false; 3] }
-    }
-}
-
 /// DIMOUSESTATE の中のボタンの番号。
 ///
 /// # 契約
@@ -83,6 +77,15 @@ pub const fn slot(button: Button) -> usize {
 }
 
 impl Pointer {
+    /// `at` にあるホストのポインタの、動きもボタンの出来事も無い状態。
+    ///
+    /// # 契約
+    /// - 後: 合計は 0、どのボタンも押していない。始めのホストの動きは `at` からの差 @kani(user_pointer_travel) @kani(user_pointer_buttons)
+    #[must_use]
+    pub const fn new(at: Point) -> Pointer {
+        Pointer { travel: Travel { x: 0, y: 0, wheel: 0 }, at, buttons: [false; 3] }
+    }
+
     /// 今までの動きの合計。
     ///
     /// # 契約
