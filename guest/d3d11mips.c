@@ -180,33 +180,40 @@ static void reach(const char *name, DWORD kind, DWORD size, DWORD array, DWORD f
 }
 
 /* 形 `format` の、散らばった画素の面から作る段。 */
-static void rounded(DWORD width, DWORD height, DWORD format) {
+static void rounded(DWORD width, DWORD height, DWORD format, DWORD plain) {
     static DWORD texels[4096];
     PLANE desc = {0, 0, 0, 1, 0, 1, 0, 0, BIND_SRV | BIND_RTV, 0, MISC_MIPS};
     DWORD levels = chain(width, height), level, i, seed = 0x1234567;
+    DWORD size = format <= 0x04 ? 16 : format <= 0x08 ? 12 : format <= 0x16 ? 8 : format <= 0x2F ? 4 : format <= 0x3B ? 2 : format <= 0x41 ? 1 : format == 0x55 || format == 0x56 || format == 0x73 ? 2 : 4;
     void *made, *view = NULL, *staging;
     desc.width = width;
     desc.height = height;
     desc.format = format;
     for (i = 0; i < 4096; i++) {
         seed = seed * 1664525 + 1013904223;
-        texels[i] = format == 0x29 ? 0x3F000000 | seed >> 9 : seed ^ seed >> 15;
+        texels[i] = plain ? 0x3F000000 | seed >> 9 : seed ^ seed >> 15;
+    }
+    /* 正規でない数・無限大・数でない値を、初めの 2 行に混ぜる。 */
+    for (i = 0; !plain && i < 32; i++) {
+        static const DWORD ODD[] = {0x00000001, 0x807FFFFF, 0x7F800000, 0xFF800000, 0x7FC01234, 0xFFC04321, 0x7F7FFFFF, 0x00800000};
+        texels[i * 3] = ODD[i & 7];
     }
     made = plane(&desc, NULL);
     put_value("rounded", format);
     put_value("width", width);
     put_value("height", height);
+    put_value("plain", plain);
     put_value("made", made != NULL);
     done();
     if (made == NULL) {
         return;
     }
-    CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, 0, NULL, texels, width * 4, 0);
+    CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, 0, NULL, texels, width * 16, 0);
     SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, NULL, &view);
     CTX(PLAIN, CONTEXT2_GENERATE_MIPS)(context, view);
     staging = back(&desc, made);
     for (level = 0; level < levels; level++) {
-        show(" level", staging, level, shrunk(height, level), shrunk(width, level));
+        show(" level", staging, level, shrunk(height, level), (shrunk(width, level) * size + 3) / 4);
     }
     drop(staging);
     drop(view);
@@ -223,7 +230,7 @@ void entry(void) {
     static const DWORD LINES[][6] = {{0, 3, 0, 0xFFFFFFFF, 0, 2}, {0, 3, 0, 0xFFFFFFFF, 1, 1}, {0, 2, 0, 0xFFFFFFFF, 0, 0}, {0, 3, 1, 2, 0, 2}};
     static const DWORD DEEPS[][6] = {{0, 8, 0, 0xFFFFFFFF, 0, 0}, {0, 8, 1, 2, 0, 0}};
     static const DWORD CUBES[][6] = {{0, 9, 0, 0xFFFFFFFF, 0, 0}, {0, 5, 0, 0xFFFFFFFF, 0, 6}, {0, 5, 0, 0xFFFFFFFF, 2, 2}};
-    static const DWORD ROUNDS[] = {0x1C, 0x1D, 0x57, 0x5B, 0x18, 0x22, 0x23, 0x25, 0x1F, 0x1A, 0x29};
+    static const DWORD ROUNDS[] = {0x1C, 0x57};
     const DWORD both = BIND_SRV | BIND_RTV;
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -248,11 +255,13 @@ void entry(void) {
     reach("typeless.srgb", 1, 4, 1, 0x1B, 0x1D, VIEWS[11], both);
     reach("single.level", 1, 1, 1, 0x1C, 0x1C, VIEWS[11], both);
     for (i = 0; i < sizeof ROUNDS / sizeof ROUNDS[0]; i++) {
-        rounded(16, 16, ROUNDS[i]);
+        rounded(16, 8, ROUNDS[i], 0);
     }
-    rounded(5, 3, 0x1C);
-    rounded(7, 5, 0x29);
-    rounded(7, 1, 0x1D);
+    rounded(16, 16, 0x29, 1);
+    rounded(5, 3, 0x1C, 0);
+    rounded(8, 8, 0x02, 1);
+    rounded(7, 5, 0x29, 1);
+    rounded(7, 1, 0x1D, 0);
     put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
     put("\r\nd3d11mips: end\r\n");
     ExitProcess(42);

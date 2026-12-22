@@ -168,6 +168,41 @@ static void parts(void) {
     }
 }
 
+/* R8G8B8A8_UNORM_SRGB の、値 1 から 255 になる最小の語。赤・緑・青を同時に、塗りつぶして二つに分けながら探す。 */
+static void curve(void) {
+    static const PLANE FULL = {1, 1, 1, 1, 0x1D, 1, 0, 0, BIND_RTV, 0, 0}, BACK = {1, 1, 1, 1, 0x1D, 1, 0, 3, 0, CPU_READ, 0};
+    void *full = plane(&FULL, NULL), *staging = plane(&BACK, NULL), *view = NULL;
+    DWORD first, turn, k;
+    SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, full, NULL, &view);
+    put("curve");
+    for (first = 1; first < 256; first += 3) {
+        DWORD low[3] = {0x38000000, 0x38000000, 0x38000000}, high[3] = {0x3F800000, 0x3F800000, 0x3F800000}, mid[4] = {0, 0, 0, 0};
+        for (turn = 0; turn < 27; turn++) {
+            DWORD got[3] = {0, 0, 0}, seen;
+            for (k = 0; k < 3; k++) {
+                mid[k] = low[k] + (high[k] - low[k]) / 2;
+            }
+            CTX(CLEAR, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, view, mid);
+            CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, staging, full);
+            CTX(MAP, CONTEXT2_MAP)(context, staging, 0, 1, 0, got);
+            seen = *(const DWORD *)got[0];
+            CTX(UNMAP, CONTEXT2_UNMAP)(context, staging, 0);
+            for (k = 0; k < 3; k++) {
+                if ((seen >> (8 * k) & 255) >= first + k) {
+                    high[k] = mid[k];
+                } else {
+                    low[k] = mid[k];
+                }
+            }
+        }
+        put_words(high, 3);
+    }
+    done();
+    drop(view);
+    drop(staging);
+    drop(full);
+}
+
 void entry(void) {
     static const DWORD TYPED[5] = {0x1C, 1, 2, 5, 0}, RAW[5] = {0x27, 1, 4, 8, 1}, THIN[5] = {0x3D, 1, 3, 7, 0}, WHOLE[5] = {0, 1, 1, 2, 0}, WIDE[5] = {2, 1, 1, 2, 0};
     DWORD format;
@@ -187,6 +222,7 @@ void entry(void) {
     buffers("structured.short", 0x40, 8, WHOLE);
     buffers("structured.long", 0x40, 20, WHOLE);
     parts();
+    curve();
     put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
     put("\r\nd3d11clears: end\r\n");
     ExitProcess(42);
