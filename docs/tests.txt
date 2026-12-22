@@ -532,6 +532,11 @@ sake-files::macos macos::contents_are_kept_as_written
 sake-files::macos macos::every_case_answers_as_macos_did
 sake-files::macos macos::nothing_is_left_behind
 sake-files::macos macos::the_tables_agree_after_any_operations
+sake-guestbuild native::tests::a_guest_without_windows_runs_alone
+sake-guestbuild native::tests::a_window_guest_first_runs_after_the_first_input_alone
+sake-guestbuild native::tests::a_window_guest_runs_after_every_earlier_window_guest
+sake-guestbuild native::tests::on_sake_only_the_chosen_guests_run
+sake-guestbuild native::tests::the_desktop_is_found_by_the_name_of_its_dll
 sake-guestbuild::compile_fail an_option_longer_than_its_buffer_does_not_compile
 sake-guestbuild::kept an_object_is_made_again_only_when_a_file_it_takes_in_changes
 sake-guestmem region::tests::a_length_that_cannot_be_held_changes_nothing
@@ -875,9 +880,6 @@ sake-ssa::ssa x87::an_x87_store_writes_only_its_own_bytes
 sake-ssa::ssa x87::outcome_finds_a_wrong_x87_transformation
 sake-ssa::ssa x87::simplify_and_dedupe_are_equivalent_on_x87_blocks
 sake-ssa::ssa x87::x87_moves_match_the_reference
-sake-testkit tests::a_guest_without_windows_runs_alone
-sake-testkit tests::a_window_guest_first_runs_after_the_first_input_alone
-sake-testkit tests::a_window_guest_runs_after_every_earlier_window_guest
 sake-testkit tests::the_first_input_is_a_compared_window_guest
 sake-wasm::adapter adapter::answer_refuses_other_arities
 sake-wasm::adapter adapter::arith_lists_every_operation_in_order
