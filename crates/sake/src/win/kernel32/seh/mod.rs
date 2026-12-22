@@ -17,6 +17,8 @@
 mod bottom;
 mod context;
 mod dispatch;
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;
 pub(in crate::win) mod unwind;
@@ -31,7 +33,7 @@ const RECORD_BYTES: u32 = 80;
 /// 例外の記録の引数の数の上限 (EXCEPTION_MAXIMUM_PARAMETERS)。
 const MAX_PARAMS: u32 = 15;
 /// 配送の状態のバイト数。
-const BLOCK_BYTES: u32 = 60;
+const BLOCK_BYTES: u32 = 88;
 /// 配送の状態の印 (置いたアドレスと排他的論理和を取って書く)。
 const BLOCK_MAGIC: u32 = 0x4845_5344;
 
@@ -239,12 +241,16 @@ struct Block {
     frame: [u32; 3],
     /// 底のハンドラの巻き戻しの元の例外の記録のアドレス、底のハンドラを呼んだ呼び出し元の ESP (他は 0)。
     origin: u32,
+    /// ハンドラを呼ぶ ntdll の関数の枠 (保った EBP、戻り先、ハンドラの四つの引数、ハンドラ)。ハンドラが呼ばれたときの EBP が
+    /// ここを指し、枠を作らないハンドラは EBP から引数を読む (guest/sehframe.golden)。ハンドラを呼ぶ前は全て 0。
+    call: [u32; 7],
 }
 
 /// 配送の状態の欄の位置。
-const BLOCK_DISPATCHER: u32 = 28;
-const BLOCK_POINTERS: u32 = 36;
-const BLOCK_FRAME: u32 = 44;
+const BLOCK_FRAME: u32 = 0;
+const BLOCK_CALL: u32 = 12;
+const BLOCK_DISPATCHER: u32 = 68;
+const BLOCK_POINTERS: u32 = 76;
 
 impl Block {
     /// 種類 `kind` の、記録 `record` と CONTEXT `context` の配送の始め。
@@ -255,17 +261,32 @@ impl Block {
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(Kind, u32, u32, u32) -> Block)]
     const fn new(kind: Kind, record: u32, context: u32, target: u32) -> Block {
-        Block { kind, stage: Stage::Handler, record, context, current: NO_HANDLER, nested: 0, dispatcher: 0, target, pointers: [record, context], frame: [0; 3], origin: 0 }
+        Block { kind, stage: Stage::Handler, record, context, current: NO_HANDLER, nested: 0, dispatcher: 0, target, pointers: [record, context], frame: [0; 3], origin: 0, call: [0; 7] }
+    }
+
+    /// ハンドラを呼ぶ枠が保つ、配送の関数の EBP。Windows では配送は CONTEXT の下の RtlDispatchException、巻き戻しは CONTEXT を
+    /// 局所に持つ RtlUnwind の枠 (guest/sehframe.golden の saved.inside)。
+    ///
+    /// # 契約
+    /// - 後: 巻き戻しなら CONTEXT のすぐ上、他は記録の番地 (CONTEXT の下) @test(sake::guests sehframe::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    const fn saved_ebp(&self) -> u32 {
+        match self.kind {
+            Kind::Unwind | Kind::Final => self.context.wrapping_add(context::CONTEXT_BYTES),
+            Kind::Exception | Kind::Called => self.record,
+        }
     }
 
     /// `at` に置くときのゲストのメモリの形。
     ///
     /// # 契約
-    /// - 後: 印 (BLOCK_MAGIC と `at` の排他的論理和)、種類、段、各欄の順の 60 バイト @test(a_record_and_a_block_round_trip_through_their_bytes)
+    /// - 後: 印 (BLOCK_MAGIC と `at` の排他的論理和)、種類、段、各欄の順の 88 バイト (先頭は入れ子の登録と [`Block::call`]) @kani(seh_block_round_trip) @test(a_record_and_a_block_round_trip_through_their_bytes)
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> [u8; 60])]
-    fn bytes(&self, at: u32) -> [u8; 60] {
+    #[flux_rs::spec(fn(&Self, u32) -> [u8; 88])]
+    fn bytes(&self, at: u32) -> [u8; 88] {
         let kind = match self.kind {
             Kind::Exception => 1,
             Kind::Unwind => 2,
@@ -278,8 +299,10 @@ impl Block {
         };
         let [first, second] = self.pointers;
         let [next, handler, establisher] = self.frame;
-        let words = [BLOCK_MAGIC ^ at, kind, stage, self.record, self.context, self.current, self.nested, self.dispatcher, self.target, first, second, next, handler, establisher, self.origin];
-        words_bytes(words.iter())
+        let [saved, back, first_arg, second_arg, third_arg, fourth_arg, called] = self.call;
+        let state = [BLOCK_MAGIC ^ at, kind, stage, self.record, self.context, self.current, self.nested, self.dispatcher, self.target, first, second, self.origin];
+        let frame = [next, handler, establisher, saved, back, first_arg, second_arg, third_arg, fourth_arg, called];
+        words_bytes(frame.iter().chain(&state))
     }
 
     /// `at` に置いた形から読む。印が合わないか種類・段が無い値なら `None`。
@@ -289,10 +312,10 @@ impl Block {
     /// - 後: [`Block::bytes`] の逆 @test(a_record_and_a_block_round_trip_through_their_bytes)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&[u8; 60], u32) -> Option<Block>)]
-    fn from_bytes(bytes: &[u8; 60], at: u32) -> Option<Block> {
-        let words: [u32; 15] = bytes_words(bytes);
-        let [magic, kind, stage, record, context, current, nested, dispatcher, target, first, second, next, handler, establisher, origin] = words;
+    #[flux_rs::spec(fn(&[u8; 88], u32) -> Option<Block>)]
+    fn from_bytes(bytes: &[u8; 88], at: u32) -> Option<Block> {
+        let words: [u32; 22] = bytes_words(bytes);
+        let [next, handler, establisher, saved, back, first_arg, second_arg, third_arg, fourth_arg, called, magic, kind, stage, record, context, current, nested, dispatcher, target, first, second, origin] = words;
         if magic != BLOCK_MAGIC ^ at {
             return None;
         }
@@ -308,7 +331,7 @@ impl Block {
             2 => Stage::Filter,
             _ => return None,
         };
-        Some(Block { kind, stage, record, context, current, nested, dispatcher, target, pointers: [first, second], frame: [next, handler, establisher], origin })
+        Some(Block { kind, stage, record, context, current, nested, dispatcher, target, pointers: [first, second], frame: [next, handler, establisher], origin, call: [saved, back, first_arg, second_arg, third_arg, fourth_arg, called] })
     }
 }
 

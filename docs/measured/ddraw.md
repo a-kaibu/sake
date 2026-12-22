@@ -72,6 +72,14 @@
 - 交わりの判定は二乗の比較 (d² < r²) と読める — 負の半径 -1 で前・奥が交わり扱いになる実機の癖を再現
 - 数 0・フラグ非零も DD_OK。中心は 12 バイト、半径は 4 バイトの配列
 
+## Direct3D 7 — HAL の装置 (guest/d3d7hal.golden、808、2026-12-21、体験版 9ecf)
+
+- HAL・T&L HAL の CreateDevice は、描画先がビデオメモリ (LOCALVIDMEM・NONLOCALVIDMEM のどちらも) なら DD_OK、システムメモリなら DDERR_NO3D。
+  DDSCAPS_3DDEVICE の無い面の DDERR_INVALIDSURFACETYPE と DDERR_NO3D は、出力先に NULL を書く。
+- HAL の装置の GetCaps は列挙 (EnumDevices) の HAL の値に D3DDEVCAPS_HWTRANSFORMANDLIGHT (0x10000) を足したもので、残りの 232 バイトは同じ。
+- 値は画面の装置に依るので、CI の Windows Server 2025 (WARP) との差は scripts/ci/windows-2025/d3d7hal.diff に置く。
+- T&L HAL の GetCaps と、HAL・T&L HAL の装置での描画は測っていない (DdrawCase::HardwareDevice で止める)。
+
 ## Direct3D 7 — ProcessVerticesStrided (2025-12-10 測定、d3d7pvs.golden)
 
 - 第5引数は**源の FVF** — D3DDRAWPRIMITIVESTRIDEDDATA (position・normal・diffuse・specular・texture[8] の {指し先, ストライド} の 96 バイト) のどの配列を読むかを決める
@@ -125,8 +133,8 @@
 - **実装済み**: EnumDevices (`086c478`)、CreateDevice+レンダーステート (`b3e54fa`)、
   BeginScene・EndScene・GetRenderTarget・Clear (`3d771d7`)。全て三者一致
   (d3d7enum・d3d7dev・d3d7draw)
-- **装置作成の要点**: RGB Emulation のみ成功、HAL・T&L は測定マシンで DDERR_NO3D。
-  面には DDSCAPS_3DDEVICE が要る (無ければ DDERR_INVALIDSURFACETYPE)。装置を解放しても
+- **装置作成の要点**: 面には DDSCAPS_3DDEVICE が要る (無ければ DDERR_INVALIDSURFACETYPE)。RGB Emulation はどのメモリの面でも、
+  HAL・T&L HAL はビデオメモリの面でだけ作れ、システムメモリの面では DDERR_NO3D (下の「HAL の装置」)。装置を解放しても
   IDirect3D7 の参照は減らない (実機のリーク的挙動)
 - **Clear の色変換**: 565 では桁の上のビットを取る**切り捨て** (四捨五入ではない —
   d3d7blend で決定的に判明。赤 240 は 29 ではなく 30)。32 ビットは桁そのまま
@@ -187,6 +195,16 @@
   0 まで手放すと、その面は飛ばして**列挙を続ける (内部の失敗にしない)。sake は並べた面を番地と作った順の番号
   (`ddraw::query::Listed`) で持ち、渡す直前に照らし直す
 - GetFourCCCodes は DD_OK を返すだけで個数を変えない
+
+## DirectDraw 7 — 面のメモリの場所と GetCaps (guest/ddvidmem.golden・ddtexmem.golden、808、2026-12-21、体験版 9ecf)
+
+- 場所を名指さない面と VIDEOMEMORY、VIDEOMEMORY | LOCALVIDMEM は 0x10004000、VIDEOMEMORY | NONLOCALVIDMEM は 0x20004000、SYSTEMMEMORY は 0x800。
+  OFFSCREENPLAIN・TEXTURE・種類の旗の無い面で同じ。
+- VIDEOMEMORY の無い LOCALVIDMEM か NONLOCALVIDMEM、VIDEOMEMORY と両方、SYSTEMMEMORY | VIDEOMEMORY、OFFSCREENPLAIN | TEXTURE は
+  DDERR_INVALIDCAPS で、出力先に NULL を書く。
+- 40×24 のように 2 のべき乗でないテクスチャも、どの場所でも作れる。
+- GetCaps の値は GetSurfaceDesc の dwCaps と同じ。IDirectDrawSurface7 は DDSCAPS2 の 16 バイト (後ろの三語は 0) を、IDirectDraw2 の作った面は
+  DDSCAPS の 4 バイトだけを書く。
 
 ## DirectDraw の COM の同一性 (2025-12 測定 — ddver プローブで計測。実装は全 QI に同じオブジェクトを返す)
 
