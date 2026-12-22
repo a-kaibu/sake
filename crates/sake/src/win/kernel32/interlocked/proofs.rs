@@ -12,18 +12,26 @@ fn slist_empty_header() {
     assert_eq!(u16::from_le_bytes([c0, c1]), 0);
 }
 
-/// 全ての値で: 足すのは 32 ビットで回る和で、増減は互いに逆になり、置き換えは書く値、比べる交換は同じときだけ書く値になる。
+/// 全ての値で: 足すのは 32 ビットで回る和で、増減は互いに逆になり、置き換えは書く値になる。
 #[kani::proof]
 #[kani::unwind(1)]
 fn interlocked_values() {
     let old: u32 = kani::any();
     let value: u32 = kani::any();
-    let comparand: u32 = kani::any();
     let up = Change::Add(1).after(old);
     assert_eq!(up, if old == u32::MAX { 0 } else { old + 1 });
     assert_eq!(Change::Add(1u32.wrapping_neg()).after(up), old);
     assert_eq!(Change::Add(value).after(old), ((u64::from(old) + u64::from(value)) & 0xFFFF_FFFF) as u32);
     assert_eq!(Change::Set(value).after(old), value);
+}
+
+/// 比べる交換は、前の値と同じ値なら新しい値、違えば前の値のまま。
+#[kani::proof]
+#[kani::unwind(1)]
+fn interlocked_compared() {
+    let old: u32 = kani::any();
+    let value: u32 = kani::any();
+    let comparand: u32 = kani::any();
     let after = Change::Compare { value, comparand }.after(old);
     assert_eq!(after, if old == comparand { value } else { old });
     kani::cover!(old == comparand && value != old, "書き換わる");
