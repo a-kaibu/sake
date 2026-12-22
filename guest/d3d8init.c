@@ -223,6 +223,19 @@ static void present_words(DWORD *words) {
     words[7] = 1;
 }
 
+/* 装置の D3DCAPS8 の、アダプターの HAL のものと違う語。 */
+static void caps_differ(void *made) {
+    static DWORD adapter[CAPS8_WORDS], own[CAPS8_WORDS];
+    DWORD i;
+    SLOT(CALL3, d3d, D3D8_GET_DEVICE_CAPS)(d3d, 0, 1, (DWORD)adapter);
+    SLOT(CALL1, made, DEVICE8_GET_DEVICE_CAPS)(made, (DWORD)own);
+    for (i = 0; i < CAPS8_WORDS; i++) {
+        if (adapter[i] != own[i]) {
+            d3d_words(" caps.differ", i, &own[i], 1);
+        }
+    }
+}
+
 /* 語 `at` を `value` に変えた D3DPRESENT_PARAMETERS で装置を作り、すぐ消す。 */
 static void device_with(DWORD at, DWORD value, DWORD at2, DWORD value2, DWORD behavior) {
     DWORD words[PRESENT8_WORDS];
@@ -252,6 +265,7 @@ static void device_with(DWORD at, DWORD value, DWORD at2, DWORD value2, DWORD be
     if (hr == 0) {
         void *depth = UNTOUCHED;
         DWORD creation[4];
+        caps_differ(made);
         hr = SLOT(CALL1, made, DEVICE8_GET_CREATION_PARAMETERS)(made, (DWORD)creation);
         creation[2] = (HWND)creation[2] == window;
         d3d_words(" creation", hr, creation, 4);
