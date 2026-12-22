@@ -4163,3 +4163,9 @@ name = "sharemap"
 about = "名前の付いた写像を二つのプロセスで使うゲスト (`guest/sharemap.c`): 読み書き・書くまで共有・SEC_RESERVE の確定が互いに見えることと、持ったまま終わったプロセスの後の写像。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "waitaddr"
+about = "番地の値を待つ関数 (WaitOnAddress・WakeByAddressSingle・WakeByAddressAll) の縦断シナリオのゲスト (`guest/waitaddr.c`)。"
+golden = true
+safeseh = false
