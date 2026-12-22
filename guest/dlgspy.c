@@ -1,5 +1,5 @@
 /*
- * 自分のクラスのダイアログの上のコントロールへ届くメッセージ・様式・画素を、コントロールの手続きを差し替えて書く。
+ * 自分のクラスのダイアログの上のコントロールへ届くメッセージ・様式・画素を、ボタンの手続きを差し替えて書く。
  * guest/ctlinput.c は窓の手続きだけを見るので、IsDialogMessageA がコントロールへ問うもの (WM_GETDLGCODE・BM_SETSTYLE) と、
  * フォーカスで既定に替わった押しボタンの絵は、ここで確かめる。
  *
@@ -153,14 +153,10 @@ static void put_args(UINT msg, WPARAM wparam, LPARAM lparam) {
     }
 }
 
-/* 差し替える前のコントロールの手続き。 */
-static WNDPROC old_static;
+/* 差し替える前のボタンの手続き。 */
 static WNDPROC old_button;
 
 static LRESULT pass(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (hwnd == text) {
-        return CallWindowProcA(old_static, hwnd, msg, wparam, lparam);
-    }
     if (window != NULL && hwnd != window) {
         return CallWindowProcA(old_button, hwnd, msg, wparam, lparam);
     }
@@ -428,7 +424,6 @@ void entry(void) {
     SetFocus(ok);
     ShowWindow(made, 5);
     UpdateWindow(made);
-    old_static = (WNDPROC)SetWindowLongA(text, GWL_WNDPROC, (LONG)proc);
     old_button = (WNDPROC)SetWindowLongA(check, GWL_WNDPROC, (LONG)proc);
     SetWindowLongA(ok, GWL_WNDPROC, (LONG)proc);
     SetWindowLongA(quit, GWL_WNDPROC, (LONG)proc);
