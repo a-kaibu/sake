@@ -225,6 +225,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfam"
+about = "GDI+ の書体の族と族の集まりの関数を、自分の持つ書体の寸法・名前・並び・借りの数・ファイルの格子に通すゲスト (`guest/gdipfam.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfont"
+about = "GDI+ のフォントの関数を、MS ゴシックの大きさ・単位・描く先・LOGFONT の格子に通すゲスト (`guest/gdipfont.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiplist"
+about = "機械の書体の族の名前と寸法、別名、LOGFONT の選ぶ書体を列挙するゲスト (`guest/gdiplist.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdith"
 about = "16 ビットの色の絵への塗りで、誤差を散らす位相と透明な画素の扱いを、不透明さの並びごとに測るゲスト (`guest/gdipdith.c`)。"
 golden = true

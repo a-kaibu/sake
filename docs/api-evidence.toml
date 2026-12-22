@@ -1778,6 +1778,20 @@ test = "sake::guests gdipbrush::the_default_host_matches_windows"
 domain = "一色と網かけの筆の、全ての色と形の答えと写し"
 
 [[check]]
+apis = ["gdiplus!GdipCloneFont", "gdiplus!GdipDeleteFont", "gdiplus!GdipGetFamily", "gdiplus!GdipGetFontSize", "gdiplus!GdipGetFontStyle", "gdiplus!GdipGetFontUnit"]
+clauses = []
+kani = "gdiplus_font_sizes"
+test = "sake::guests gdipfont::the_default_host_matches_windows"
+domain = "全ての大きさの bit・形・単位の u32 (持つ値が渡した値のまま)"
+
+[[check]]
+apis = ["gdiplus!GdipCloneFontFamily", "gdiplus!GdipCreateFontFamilyFromName", "gdiplus!GdipDeleteFontFamily", "gdiplus!GdipDeletePrivateFontCollection", "gdiplus!GdipGetFamilyName", "gdiplus!GdipGetFontCollectionFamilyCount", "gdiplus!GdipGetFontCollectionFamilyList", "gdiplus!GdipNewPrivateFontCollection", "gdiplus!GdipPrivateAddFontFile", "gdiplus!GdipPrivateAddMemoryFont"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipfam::the_default_host_matches_windows"
+domain = "渡した数の全ての組について、族と集まりのポインタが 0 でない 8 の倍数で違うこと"
+
+[[check]]
 apis = ["gdiplus!GdipCloneImage", "gdiplus!GdipDisposeImage", "gdiplus!GdipGetImageDimension", "gdiplus!GdipGetImageWidth", "gdiplus!GdipGetImageHeight", "gdiplus!GdipGetImageType", "gdiplus!GdipGetImagePaletteSize", "gdiplus!GdipGetImagePalette", "gdiplus!GdipSetImagePalette"]
 clauses = []
 kani = "gdiplus_matrix_handles_differ"
@@ -1825,6 +1839,27 @@ clauses = []
 kani = "gdiplus_cap_defaults"
 test = "sake::guests gdipcap::the_default_host_matches_windows"
 domain = "底の端の番号と引っ込みの全てのビット列から作った端の、始めの値"
+
+[[check]]
+apis = ["gdiplus!GdipCreateFont"]
+clauses = []
+kani = "gdiplus_font_sizes"
+test = "sake::guests gdipfont::the_default_host_matches_windows"
+domain = "全ての大きさの bit・形・単位の u32 (Font::of)"
+
+[[check]]
+apis = ["gdiplus!GdipCreateFontFromLogfontA", "gdiplus!GdipCreateFontFromLogfontW"]
+clauses = []
+kani = "gdiplus_logfont_heights"
+test = "sake::guests gdipfont::the_default_host_matches_windows"
+domain = "全ての i32 の高さ (em_of)"
+
+[[check]]
+apis = ["gdiplus!GdipCreateFontFromLogfontA", "gdiplus!GdipCreateFontFromLogfontW"]
+clauses = []
+kani = "gdiplus_logfont_weights"
+test = "sake::guests gdiplist::the_default_host_matches_windows"
+domain = "全ての i32 の太さ (is_bold)"
 
 [[check]]
 apis = ["gdiplus!GdipCreateHBITMAPFromBitmap"]
@@ -2042,6 +2077,27 @@ clauses = []
 kani = "gdiplus_tiled_places"
 test = "sake::guests gdiptile::the_default_host_matches_windows"
 domain = "-128 から 127 の位置と、7 画素までの絵 (laid_at)"
+
+[[check]]
+apis = ["gdiplus!GdipGetCellAscent", "gdiplus!GdipGetCellDescent", "gdiplus!GdipGetEmHeight", "gdiplus!GdipGetLineSpacing", "gdiplus!GdipIsStyleAvailable", "gdiplus!GdipGetFontHeight", "gdiplus!GdipGetFontHeightGivenDPI"]
+clauses = []
+kani = "gdiplus_font_cells"
+test = "sake::guests gdipfam::the_default_host_matches_windows"
+domain = "表の寸法の全ての値 (Cells::of)"
+
+[[check]]
+apis = ["gdiplus!GdipGetGenericFontFamilyMonospace", "gdiplus!GdipGetGenericFontFamilySansSerif", "gdiplus!GdipGetGenericFontFamilySerif", "gdiplus!GdipNewInstalledFontCollection"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdiplist::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
+
+[[check]]
+apis = ["gdiplus!GdipGetLogFontA", "gdiplus!GdipGetLogFontW"]
+clauses = []
+kani = "gdiplus_font_sizes"
+test = "sake::guests gdipfont::the_default_host_matches_windows"
+domain = "全ての大きさの bit・形・単位の u32 (LOGFONT に直す値)"
 
 [[check]]
 apis = ["gdiplus!GdipGetPageUnit", "gdiplus!GdipSetPageUnit"]
