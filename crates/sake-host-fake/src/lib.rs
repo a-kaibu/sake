@@ -239,7 +239,7 @@ impl FakeHost {
     #[flux_rs::spec(fn(&mut Self, &str, &[u8]) -> ())]
     pub fn add_file(&mut self, path: &str, contents: &[u8]) {
         self.spell(&spelled_path(path));
-        self.files.insert(spelled_path(path).folded(), contents.to_vec());
+        self.files.insert(spelled_path(path).folded().into_path(), contents.to_vec());
     }
 
     /// 道筋 `path` の各々の段の綴りを、まだ覚えていなければ覚える。
@@ -251,7 +251,7 @@ impl FakeHost {
         let mut prefix = Vec::with_capacity(path.parts().len());
         for part in path.parts() {
             prefix.push(part.clone());
-            self.spelled.entry(HostPath::new(prefix.clone()).folded()).or_insert_with(|| part.clone());
+            self.spelled.entry(HostPath::new(prefix.clone()).folded().into_path()).or_insert_with(|| part.clone());
         }
     }
 
@@ -265,7 +265,7 @@ impl FakeHost {
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     #[flux_rs::spec(fn(&Self, &str) -> Option<&[u8]>)]
     pub fn file(&self, path: &str) -> Option<&[u8]> {
-        self.files.get(&spelled_path(path).folded()).map(Vec::as_slice)
+        self.files.get(&spelled_path(path).folded().into_path()).map(Vec::as_slice)
     }
 
     /// 振る舞いを変える。受け付け済みの要求には及ばない。

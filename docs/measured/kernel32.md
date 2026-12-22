@@ -28,6 +28,17 @@
   (932 でも `C\xf4te d\x92Ivoire`)。地域にコードページが無い (LOCALE_IDEFAULTANSICODEPAGE が 0) Māori は既定の ANSI
   コードページで最も近い文字になる (1252 は `Maori`、932 は `M?ori`)。
 
+## FindFirstChangeNotificationA と、ファイルの操作の起こす変化 (chgnotif.golden・chgkinds.golden、2026-12-21、日本語版 Windows 808)
+
+- 無い名前は ERROR_FILE_NOT_FOUND、ファイルは ERROR_DIRECTORY、フィルタが空か知らないビットは ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE。成功は最後のエラーを変えない。FindCloseChangeNotification(INVALID_HANDLE_VALUE) は TRUE。FindClose(INVALID_HANDLE_VALUE) は FALSE と ERROR_INVALID_HANDLE。
+- 合図は待っても消えず、FindNextChangeNotification が消す。前の合図の後に変化があれば、消さずに TRUE。待っている要求が複数あれば、変化は一つずつ終える。
+- 書き込みは閉じるまで伝わらない (閉じると書いた時刻、伸びていれば大きさ)。0 バイトの書き込みと、書かずに閉じたときは何も起きない。SetEndOfFile は同じ長さでもすぐ書いた時刻の変化になる。
+- CREATE_ALWAYS は属性と書いた時刻 (中身があれば大きさも)、TRUNCATE_EXISTING は中身があるときだけ大きさと書いた時刻。
+- CopyFileA は、作る (名前と親の書いた時刻) か空にする変化、中身を書く変化、書いた時刻を合わせる変化の順。MoveFileA は同じディレクトリなら名前の変化が一つ (ARCHIVE が新しく付けば属性も)、違うディレクトリなら元と先に一つずつ。
+- 名前が増えたディレクトリ自身は、上のディレクトリから見て書いた時刻が変わる。減ったときは伝わらない。
+- 見張るディレクトリの名前を変えても見張り続ける。消すと、どのフィルタの通知も合図され、FindNextChangeNotification は ERROR_ACCESS_DENIED で FALSE。
+- 触れた時刻 (0x20) と作った時刻 (0x40) の変化は、同じ操作でも実行ごとに変わったので正解データに入れない。sake はこの二つとセキュリティのフィルタを受けない。
+
 ## FindResourceW (guest/findresw.golden、808、2026-12-20)
 
 - UTF-16 の名前と種類で、FindResourceA と全く同じ答えと最後のエラーを返す (名前・小文字・番号・"#10" の種類・"#7" の名前・文字列の種類と番号の名前・NULL のモジュール・無い名前 0x716・無い種類 0x715)。見つかれば最後のエラーは変えない。
@@ -273,6 +284,13 @@
 - WaitForSingleObject は WAIT_FAILED と ERROR_ACCESS_DENIED。CloseHandle は TRUE、二度目は ERROR_INVALID_HANDLE。
 - 失敗した Process32Next の後の項目の中身は、実行ごとに変わる (スタックの残り) ので golden に入れていない。
 
+## ローダの錠 (guest/loaderlock.golden)
+
+- 他のスレッドの DllMain の途中でも、GetModuleHandleA・GetModuleFileNameA・GetProcAddress・読み込んである OS の DLL の LoadLibraryA と
+  FreeLibrary は待たない。
+- ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
+  終わるスレッドの FLS の後始末の関数は、錠を待たずに先に呼ばれる (held.fls_cleaned が 0)。
+
 ## 例外のハンドラが呼ばれたときのレジスタとスタック (guest/sehframe.golden、808 と CI の Windows、2026-12-21、体験版 9ecf)
 
 - ESP から戻り先と四つの引数 (記録・登録・CONTEXT・配送の登録) が並ぶ。EBP は入れ子の登録の 12 バイト上の枠を指し、[EBP] に保った EBP、[EBP+4] に戻り先、
@@ -355,6 +373,19 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 他のスレッドが動いている間に入口から戻ると、最初のスレッドだけが終わる。TLS の関数は DLL_THREAD_DETACH で呼ばれ、持っていた mutex は WAIT_ABANDONED で解ける。プロセスは続く。
 - 最後のスレッドが開始関数から戻ると、そのスレッドで TLS の関数を DLL_PROCESS_DETACH で呼び、その戻り値でプロセスが終わる。
 - CI の Windows で d3d7dev・d3d7draw が入口から戻ると、約 2,000 回に 1 回、スレッドプールのスレッドが残ってプロセスが終わらなかった (cdb で見ると最初のスレッドは無く、残りは NtWaitForWorkViaWorkerFactory で待つ)。ゲストは ExitProcess で終わる。
+
+## 実行中のゲストの DLL の読み込み (guest/loadplug.golden)
+
+- 完全な名前・相対の名前・`/` の区切りはどれも同じファイル。拡張子の無い名前は `.DLL` を補い、GetModuleFileNameA も `.DLL` を返す。
+- import する DLL を先に初期化する (DLL_PROCESS_ATTACH、三つ目の引数 NULL)。成功した読み込みは最後のエラーを変えず、最後の DllMain の
+  残した値が見える。読み込み済みなら DllMain は呼ばず、最後のエラーも変えない。
+- 旗 0 は読み込む DLL のディレクトリを探さないので、隣の DLL を import していれば ERROR_MOD_NOT_FOUND。LOAD_WITH_ALTERED_SEARCH_PATH は探す。
+- DLL_THREAD_ATTACH は置いた順 (読み込んだ DLL から import を辿る順。並べて読む DLL どうし、four の plugbase と plugside の順は
+  動かすたびに変わったので、sake は幅優先にし、plugside の知らせは書かない)、DLL_THREAD_DETACH は初期化と逆の順。
+- FreeLibrary で外す順は初期化の逆ではなく、放した DLL から import を並びの順に深さ優先に辿る順 (plugwide、plugtop、plugbase、plugside)。
+  import された DLL は、読み込んだ数が残っていれば外れない。
+- DllMain が FALSE なら、その DLL にも DLL_PROCESS_DETACH を送って外し、ERROR_DLL_INIT_FAILED。
+- 無いファイル・無いディレクトリは ERROR_MOD_NOT_FOUND、イメージでないファイルと空のファイルは ERROR_BAD_EXE_FORMAT。
 
 ## 待機可能タイマ (guest/waittimer.c、808 で測定)
 

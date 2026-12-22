@@ -46,7 +46,7 @@ pub(in crate::win::user32) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, pla
     let window = super::super::frame::track(placement.rect, &super::super::frame::min_max(insets)).ok_or(state("MINMAXINFO の大きさ"))?;
     let shape = super::super::dialog::Shape {
         class: SystemClass::Static, style: placement.style, ex_style: placement.ex_style, window, client: insets.client(window), text,
-        family: super::super::Family::Top, role: Role::Control(Control { kind: Kind::TextStatic, font: 0 }),
+        family: super::super::Family::Top, role: Role::Control(Control::new(Kind::TextStatic, 0)),
     };
     let hwnd = super::super::dialog::insert(ctx, instance, shape)?;
     ctx.set_last_error(crate::win::error::WinError::SUCCESS)?;

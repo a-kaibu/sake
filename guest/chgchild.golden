@@ -1,0 +1,12 @@
+first=0x00000001 error=0x000004d2
+quiet=0x00000102 error=0x000004d2
+create=0x00000001
+ready=0x00000000
+child.create=0x00000000 error=0x000004d2
+parent.create=0x00000000 error=0x000004d2
+exit=0x00000000
+child.exit=0x00102000
+after.quiet=0x00000102 error=0x000004d2
+after.create=0x00000000 error=0x000004d2
+close=0x00000001
+chgchild: end

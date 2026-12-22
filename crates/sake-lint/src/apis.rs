@@ -64,9 +64,8 @@ pub(crate) fn api_rows(code: &str) -> Vec<(String, &str)> {
 pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
     let mut table = BTreeSet::new();
     let sources: Vec<(&str, &str)> = repo.under(WIN_DIR, ".rs").collect();
-    // 関数の表の行 (`api!(...)`)、一行の表 (`static APIS: [Api; 1] = [api!(...)];`)、COM の仮想関数の表の実装した方法の行
-    // (`Slot::Api(api!(...))`)。行の初めだけを見ると、一行の表の関数が台帳から漏れても気づかない。
-    let rows = sources.iter().flat_map(|(_, text)| text.lines()).filter(|line| line.contains("api!(") && !line.trim_start().starts_with("//"));
+    // 関数の表の `api!(...)` と、COM の仮想関数の表の実装した方法の行 (`Slot::Api(api!(...))`)。表を一行で書いても (`= [api!(..)];`) 読む。
+    let rows = sources.iter().flat_map(|(_, text)| text.lines()).map(crate::code);
     for line in rows {
         for (module, name) in api_rows(line) {
             // 継承した COM のメソッドは複数の仮想関数表に載る。通常の import は一意。

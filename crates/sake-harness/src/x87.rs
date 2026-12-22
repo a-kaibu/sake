@@ -139,17 +139,30 @@ pub fn x87_program(rng: &mut Rng, count: usize) -> Vec<u8> {
 }
 
 /// x87 と MMX の命令を混ぜた列 (MM レジスタが x87 のレジスタに重なることと、TOP・空きの印の移りを、最適化の段の x87 の
-/// 値の持ち方と行き来させる)。半分は [`x87_program`] の命令一つ、残りは接頭辞の無い MMX の番号と CVTPI2PS・CVTPS2PI の命令
-/// (EMMS を多めに、メモリの相手は `[EBX + disp8]`)。
+/// 値の持ち方と行き来させる)。半分は [`x87_program`] の命令一つ、残りは [`mmx_run`] の命令一つか EMMS。
 pub fn mmx_program(rng: &mut Rng, count: usize) -> Vec<u8> {
     let mut bytes = Vec::new();
     while bytes.len() < count.saturating_mul(4) && count > 0 {
         if rng.chance() {
             bytes.extend(x87_program(rng, 1));
-            continue;
-        }
-        if rng.below(6) == 0 {
+        } else if rng.below(6) == 0 {
             bytes.extend([0x0F, 0x77]);
+        } else {
+            bytes.extend(mmx_run(rng, 1));
+        }
+    }
+    bytes
+}
+
+/// MMX の命令だけが `count` 個続く列: 接頭辞の無い MMX の番号と CVTPI2PS・CVTPS2PI の命令、ときどき EMMS (メモリの相手は
+/// `[EBX + disp8]`)。
+pub fn mmx_run(rng: &mut Rng, count: usize) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let mut made = 0usize;
+    while made < count {
+        if rng.below(32) == 0 {
+            bytes.extend([0x0F, 0x77]);
+            made = made.saturating_add(1);
             continue;
         }
         let opcode = match rng.below(4) {
@@ -172,6 +185,7 @@ pub fn mmx_program(rng: &mut Rng, count: usize) -> Vec<u8> {
         {
             one.truncate(usize::from(inst.len));
             bytes.extend(one);
+            made = made.saturating_add(1);
         }
     }
     bytes
@@ -234,5 +248,22 @@ pub fn x87_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
     let mut fpu = Fpu::INIT;
     fpu.set_parts(Parts { regs, empty, top, status, control, last_ip: rng.word() });
     cpu.fpu = fpu;
+    cpu
+}
+
+/// MMX の試験の入口の状態: [`x87_entry`] の状態を、4 回に 3 回は MM レジスタが飽和・符号・シフトの量の境の値を持つ MMX の状態
+/// (そのうち 4 回に 1 回は EMMS の後) にする。
+pub fn mmx_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
+    let mut cpu = x87_entry(rng, ram, code);
+    if rng.below(4) == 0 {
+        return cpu;
+    }
+    for reg in 0..8 {
+        let edges = [rng.next(), rng.next(), 0, u64::MAX, 0x8000_7FFF_0001_FFFF, 0x80FF_7F01_0080_00FF, u64::from(rng.byte() & 0x3F), u64::from(rng.byte())];
+        cpu.fpu.enter_mmx().set(reg, rng.pick(&edges).unwrap_or(0));
+    }
+    if rng.below(4) == 0 {
+        cpu.fpu.leave_mmx();
+    }
     cpu
 }

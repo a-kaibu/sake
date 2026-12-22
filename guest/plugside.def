@@ -1,0 +1,3 @@
+LIBRARY plugside.dll
+EXPORTS
+plug_side

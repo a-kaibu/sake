@@ -8,7 +8,7 @@ use sake_cpu::inst::x87::{StatusTo, X87};
 use sake_cpu::inst::{Atomicity, Inst, Op, Trap};
 use sake_cpu::{Cpu, Flags, Reg};
 
-use crate::ir::X87Step;
+use crate::ir::{Unit, X87Step};
 
 /// 読んだ値を渡し、書く値を受け取る、番地を見ないメモリ (命令のバイトは `code` から読む)。
 struct Operand<'a, B> {
@@ -57,7 +57,7 @@ impl<B: Bus> Bus for Operand<'_, B> {
 pub(super) struct Computed {
     /// 命令の後の x87 の状態。
     pub(super) fpu: Fpu,
-    /// 作用の値 (FCOMI の形は EFLAGS の STATUS のビット、FNSTSW AX は状態語。他は 0)。
+    /// 作用の値 (FCOMI の形は EFLAGS の STATUS のビット、FNSTSW AX は状態語、レジスタへ書く MMX の命令はその値。他は 0)。
     pub(super) value: u32,
     /// 書く値 (下位から)。
     pub(super) written: [u8; 10],
@@ -86,19 +86,22 @@ pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, 
     // TF は見ない (ブロックは TF = 0 のときだけ実行する)。
     cpu.flags = Flags::from_bits(flags & !Flags::TF);
         // 実効アドレスを平らな番地として持つ相手にする (参照実行器の FDP は実効アドレス。読み書きは番地を見ないメモリが受ける)。
-    let inst = Inst::new(step.len, Op::X87(step.op.get().at_address(offset)), Atomicity::Plain).ok_or(())?;
+    let op = match step.op {
+        Unit::X87(op) => Op::X87(op.get().at_address(offset)),
+        Unit::Mmx(op) => Op::Mmx(op.get().at_address(offset)),
+    };
+    let inst = Inst::new(step.len, op, Atomicity::Plain).ok_or(())?;
     match step_inst(&mut cpu, &mut bus, inst) {
         Ok(_) => {}
         Err(Exit::Trap(trap)) => return Ok(Err(trap)),
         // 小さなメモリは失敗せず、x87 の命令は境界・実行量・扱わない命令で止まらない。
         Err(Exit::Fault(_) | Exit::Budget | Exit::Gate(_) | Exit::Unsupported(_) | Exit::TimeStamp) => return Err(()),
     }
-    let value = if matches!(step.op.get(), X87::CompareFlags { .. }) {
-        cpu.flags.bits() & Flags::STATUS
-    } else if matches!(step.op.get(), X87::StoreStatus(StatusTo::Ax)) {
-        cpu.reg(Reg::Eax) & 0xFFFF
-    } else {
-        0
+    let value = match step.op {
+        Unit::X87(op) if matches!(op.get(), X87::CompareFlags { .. }) => cpu.flags.bits() & Flags::STATUS,
+        Unit::X87(op) if matches!(op.get(), X87::StoreStatus(StatusTo::Ax)) => cpu.reg(Reg::Eax) & 0xFFFF,
+        Unit::X87(_) => 0,
+        Unit::Mmx(op) => op.target().map_or(0, |target| cpu.reg(target.reg)),
     };
     Ok(Ok(Computed { fpu: cpu.fpu, value, written: bus.written, len: bus.len }))
 }
