@@ -54,7 +54,7 @@ impl Probe for X64 {
         let mut cpu = sake_x64::Cpu::new(u64::from(CODE));
         cpu.set_reg(sake_x64::Reg::Rax, first);
         let mut nowhere = sake_harness::Flat { base: 0, read_only: 0, bytes: Vec::new() };
-        sake_ssa::x64::eval::eval_watched(block, &cpu, &mut nowhere, |_| false).unwrap().cpu.reg(sake_x64::Reg::Rax)
+        sake_ssa::eval::wide::eval_watched(block, &cpu, &mut nowhere, |_| false).unwrap().cpu.reg(sake_x64::Reg::Rax)
     }
 }
 

@@ -5,6 +5,7 @@
 //! (一度目はビット数 0 で見出しを、二度目はその見出しで色の欄を書かせる)。
 
 mod dibits;
+pub(in crate::win::gdi32) mod create;
 
 #[cfg(kani)]
 mod proofs;

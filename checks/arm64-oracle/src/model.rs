@@ -6,7 +6,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use sake_arm64::exec::{Exit, Trap};
 use sake_arm64::fp::{Control, Status};
-use sake_arm64::{Nzcv, Size, Vreg};
+use sake_arm64::{Nzcv, Size, Vreg, untagged};
 use sake_isa::{Access, Addr64, Cause, MemFault};
 
 use crate::cases::{DATA_BYTES, Machine, reg_or_sp};
@@ -121,7 +121,8 @@ fn read(start: &Machine, answer: &[u8]) -> Result<(Machine, Result<(), Exit>), S
 /// 例外の理由 (ESR_EL1) と番地 (FAR_EL1) を、参照実行器の止まる理由にする。
 fn exception(word: u32, esr: u64, far: u64) -> Exit {
     let number = u16::try_from(esr & 0xFFFF).unwrap();
-    let at = Addr64::new(far);
+    // FAR_EL1 には札が残る。参照実行器は、札を除いた番地を報告する。
+    let (raw, at) = (Addr64::new(far), Addr64::new(untagged(far)));
     match esr >> 26 {
         // 未定義、EL0 に許していないシステムレジスタ、SVE と SME の群。
         0x00 | 0x18 | 0x19 | 0x1D => Exit::Trap(Trap::Undefined(word)),
@@ -141,7 +142,7 @@ fn exception(word: u32, esr: u64, far: u64) -> Exit {
             match esr & 0x3F {
                 0b00_0100..=0b00_0111 => Exit::Fault(MemFault { addr: at, access, cause: Cause::NotPresent }),
                 0b00_1100..=0b00_1111 => Exit::Fault(MemFault { addr: at, access, cause: Cause::Protection }),
-                0b10_0001 => Exit::Trap(Trap::DataAlignment(at)),
+                0b10_0001 => Exit::Trap(Trap::DataAlignment(raw)),
                 other => panic!("{word:08x}: 知らない失敗の番号 {other:#x}"),
             }
         }
