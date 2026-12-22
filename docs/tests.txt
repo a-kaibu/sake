@@ -236,6 +236,7 @@ sake win::user32::menu::resource::tests::a_cut_template_is_refused
 sake win::user32::menu::tests::a_destroyed_bar_keeps_its_row_until_released
 sake win::user32::menu::tests::a_menu_reaches_itself_and_its_submenus
 sake win::user32::menu::tests::a_submenu_never_holds_itself
+sake win::user32::menu::tests::a_window_takes_its_system_menu_with_it
 sake win::user32::menu::tests::destroying_a_system_menu_or_a_submenu_is_refused
 sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid
 sake win::user32::menu::tests::only_system_items_have_unknown_names
@@ -1718,8 +1719,14 @@ sake::guests formatmsg::any_working_host_matches_windows
 sake::guests formatmsg::the_default_host_matches_windows
 sake::guests formbar::any_working_host_matches_windows
 sake::guests formbar::the_default_host_matches_windows
+sake::guests formedge400::any_working_host_matches_windows
+sake::guests formedge400::the_default_host_matches_windows
+sake::guests formedge::any_working_host_matches_windows
+sake::guests formedge::the_default_host_matches_windows
 sake::guests formmenu::any_working_host_matches_windows
 sake::guests formmenu::the_default_host_matches_windows
+sake::guests formmove400::any_working_host_matches_windows
+sake::guests formmove400::the_default_host_matches_windows
 sake::guests formmove::any_working_host_matches_windows
 sake::guests formmove::the_default_host_matches_windows
 sake::guests formsys::any_working_host_matches_windows
@@ -1927,6 +1934,8 @@ sake::guests immctx::any_working_host_matches_windows
 sake::guests immctx::the_default_host_matches_windows
 sake::guests immwnd::any_working_host_matches_windows
 sake::guests immwnd::the_default_host_matches_windows
+sake::guests infostyle400::any_working_host_matches_windows
+sake::guests infostyle400::the_default_host_matches_windows
 sake::guests infostyle::any_working_host_matches_windows
 sake::guests infostyle::the_default_host_matches_windows
 sake::guests input::any_working_host_matches_windows

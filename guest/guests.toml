@@ -3783,6 +3783,23 @@ about = "見えるフォームの移動・大きさの変更の描き直しと W
 golden = true
 
 [[guest]]
+name = "formmove400"
+about = "フォームの移動と WindowFromPoint を、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/formmove400.c`)。"
+golden = true
+windows = "4.0"
+
+[[guest]]
+name = "formedge"
+about = "見えるフォームの枠の境の点の WindowFromPoint と WM_NCHITTEST の既定の答えのゲスト (`guest/formedge.c`)。"
+golden = true
+
+[[guest]]
+name = "formedge400"
+about = "枠の境の点の WindowFromPoint と WM_NCHITTEST の答えを、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/formedge400.c`)。"
+golden = true
+windows = "4.0"
+
+[[guest]]
 name = "setcurdef"
 about = "WM_SETCURSOR の既定の処理のゲスト (`guest/setcurdef.c`、体験版 b502)。"
 golden = true
@@ -4732,6 +4749,13 @@ codepage = 1252
 name = "infostyle"
 about = "様式ごとの GetWindowInfo の枠の幅と印のゲスト (`guest/infostyle.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "infostyle400"
+about = "様式ごとの GetWindowInfo を、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/infostyle400.c`)。"
+golden = true
+windows = "4.0"
 codepage = 1252
 
 [[guest]]

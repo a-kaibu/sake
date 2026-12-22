@@ -3,8 +3,10 @@
 //! Windows 実機 (guest/formmove.golden。題名の欄がある大きさを変えられないウィンドウ) の決まり:
 //! - 点の下の見えるウィンドウの手続きに WM_NCHITTEST (wParam 0、lParam は画面の点) を送り、HTTRANSPARENT でなければ (HTNOWHERE の他の
 //!   知らない答えでも) そのウィンドウ。HTTRANSPARENT なら下のウィンドウ。最後のエラーは変えない。
-//! - 題名の欄の内側 (左右から 8、上から 8 より内) では手続きに尋ねずにそのウィンドウ。上の縁の残りは、アイコンとボタンと題名の
+//! - 題名の欄の内側 (左右と上から縁の幅より内) では手続きに尋ねずにそのウィンドウ。上の縁の残りは、アイコンとボタンと題名の
 //!   並びで変わる ([`asks`])。
+//! - 縁の幅と題名の欄までの高さは実行ファイルの求める Windows の版で変わる (版 6.0 からは 8 と 31、前は 3 と 26。guest/formedge.golden・
+//!   formedge400.golden)。境の決まりは同じ。
 
 #[cfg(kani)]
 mod proofs;
@@ -16,6 +18,7 @@ use crate::win::callback::{Arg, Then};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 
+use super::frame::{FrameEra, Insets};
 use super::hit::Hit;
 use super::input::point_lparam;
 use super::retrieve::WM_NCHITTEST;
@@ -26,10 +29,6 @@ pub static APIS: [Api; 1] = [
     api!(User32, "WindowFromPoint", window_from_point),
 ];
 
-/// 測った枠 (96 dpi、大きさを変えられない題名の欄のあるウィンドウ) の、左右と下の縁の幅。
-const EDGE: i32 = 8;
-/// 測った枠の、上の縁と題名の欄の高さ。
-const CAPTION: i32 = 31;
 /// HTCAPTION・HTBORDER。
 const HTCAPTION: u32 = 2;
 const HTBORDER: u32 = 18;
@@ -45,38 +44,38 @@ const fn measured_frame(style: u32) -> bool {
     frame::captioned(style) && style & (frame::WS_THICKFRAME | frame::WS_POPUP | super::family::WS_CHILD) == 0
 }
 
-/// 幅が `width` の測った枠のウィンドウの左上から (`x`, `y`) の点で、WindowFromPoint が手続きに尋ねるか。
+/// 枠が `frame`、幅が `width` の測った枠のウィンドウの左上から (`x`, `y`) の点で、WindowFromPoint が手続きに尋ねるか。
 ///
 /// # 契約
 /// - 拒む: 上の縁の、一番上の行と題名の欄の内側の間 (アイコンとボタンと題名の並びで変わる) なら `None`
-/// - 後: 題名の欄の内側では偽、一番上の行と題名の欄より下では真 @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_from_point_frame)
+/// - 後: 題名の欄の内側では偽、一番上の行と題名の欄より下では真 @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @kani(user_from_point_frame)
 ///
 /// 篩型で絞らない: 点と幅はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(i32, i32, i32) -> Option<bool>)]
-const fn asks(width: i32, x: i32, y: i32) -> Option<bool> {
-    if y == 0 || y >= CAPTION {
+#[flux_rs::spec(fn(Insets, i32, i32, i32) -> Option<bool>)]
+const fn asks(frame: Insets, width: i32, x: i32, y: i32) -> Option<bool> {
+    if y == 0 || y >= frame.top {
         return Some(true);
     }
-    if y >= EDGE && x >= EDGE && x < width.saturating_sub(EDGE) {
+    if y >= frame.border && x >= frame.border && x < width.saturating_sub(frame.border) {
         return Some(false);
     }
     None
 }
 
-/// 大きさが `size` の測った枠のウィンドウの左上から (`x`, `y`) の、クライアントの外の点の WM_NCHITTEST の既定の答え。
+/// 枠が `frame`、大きさが `size` の測った枠のウィンドウの左上から (`x`, `y`) の、クライアントの外の点の WM_NCHITTEST の既定の答え。
 ///
 /// # 契約
 /// - 拒む: 一番上の行と、題名の欄より下の外側から 2 画素の他は `None` (縁の内側の答えは一様でない)
-/// - 後: 一番上の行は HTCAPTION、題名の欄より下の外側から 2 画素は HTBORDER @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_from_point_frame)
+/// - 後: 一番上の行は HTCAPTION、題名の欄より下の外側から 2 画素は HTBORDER @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @kani(user_from_point_frame)
 ///
 /// 篩型で絞らない: 点と大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn((i32, i32), i32, i32) -> Option<u32>)]
-const fn frame_hit(size: (i32, i32), x: i32, y: i32) -> Option<u32> {
+#[flux_rs::spec(fn(Insets, (i32, i32), i32, i32) -> Option<u32>)]
+const fn frame_hit(frame: Insets, size: (i32, i32), x: i32, y: i32) -> Option<u32> {
     if y == 0 {
         return Some(HTCAPTION);
     }
     let outer = x < 2 || x >= size.0.saturating_sub(2) || y >= size.1.saturating_sub(2);
-    if y >= CAPTION && outer { Some(HTBORDER) } else { None }
+    if y >= frame.top && outer { Some(HTBORDER) } else { None }
 }
 
 /// ウィンドウの左上から見た点と、ウィンドウの大きさ。
@@ -98,13 +97,13 @@ const fn inside(window: &Window, pt: Point) -> ((i32, i32), i32, i32) {
 /// - 後: [`frame_hit`] @test(sake::guests formmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 点はどの値でも (引くだけ)
-#[flux_rs::spec(fn(&Window, Point) -> Option<u32>)]
-pub(super) const fn default_hit(window: &Window, pt: Point) -> Option<u32> {
+#[flux_rs::spec(fn(&Window, FrameEra, Point) -> Option<u32>)]
+pub(super) const fn default_hit(window: &Window, era: FrameEra, pt: Point) -> Option<u32> {
     if window.menu.is_some() || !measured_frame(window.style) {
         return None;
     }
     let (size, x, y) = inside(window, pt);
-    frame_hit(size, x, y)
+    frame_hit(frame::captioned_insets(era), size, x, y)
 }
 
 /// # 契約
@@ -133,7 +132,7 @@ fn window_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<
         true
     } else if window.menu.is_none() && measured_frame(window.style) {
         let ((width, _), x, y) = inside(window, pt);
-        asks(width, x, y).ok_or(unsupported(API, User32Case::NcHitTestOnFrame))?
+        asks(frame::captioned_insets(frame::era(API, ctx.core())?), width, x, y).ok_or(unsupported(API, User32Case::NcHitTestOnFrame))?
     } else {
         return Err(unsupported(API, User32Case::NcHitTestOnFrame));
     };

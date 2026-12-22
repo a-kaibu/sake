@@ -369,7 +369,8 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
                 return Ok(Reply::Return(HTCLIENT));
             }
             if frame.contains(pt.x, pt.y) {
-                let hit = ctx.dll().window(hwnd).and_then(|window| super::frompoint::default_hit(window, pt));
+                let era = super::frame::era(api, ctx.core())?;
+                let hit = ctx.dll().window(hwnd).and_then(|window| super::frompoint::default_hit(window, era, pt));
                 return hit.map(Reply::Return).ok_or(unsupported(api, User32Case::NcHitTestOnFrame));
             }
             Ok(Reply::Return(HTNOWHERE))

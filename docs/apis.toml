@@ -14807,6 +14807,8 @@ verified = [
     "classcursor.golden: (全ての行)",
     "framever.golden: window",
     "framever400.golden: window",
+    "formedge.golden: (hit.* の全ての行)",
+    "formedge400.golden: (hit.* の全ての行)",
 ]
 
 [[api]]
@@ -15608,9 +15610,9 @@ verified = ["dialog.golden: owner", "ownedpop.golden: popup parent, owner parent
 [[api]]
 module = "user32"
 name = "GetWindowInfo"
-contract = "ウィンドウとクライアントの長方形、様式、拡張の様式 (WS_VISIBLE なら 0x800、子でなければさらに 0x20000000 を足す)、活性の印、枠の幅、クラスのアトム、版 0x0500 を cbSize の後ろへ書いて TRUE。cbSize が 60 でなくても書き、最後のエラーだけを ERROR_INVALID_PARAMETER にする。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。デスクトップは画面の全体の長方形と枠の幅 0、アトム 0x8001。"
+contract = "ウィンドウとクライアントの長方形、様式、拡張の様式 (WS_VISIBLE なら 0x800、子でなければさらに 0x20000000 を足す)、活性の印、枠の幅 (太い枠の無い題名の欄のウィンドウは、実行ファイルの求める Windows の版が 6.0 より古ければ 3、6.0 からは 8)、クラスのアトム、版 0x0500 を cbSize の後ろへ書いて TRUE。cbSize が 60 でなくても書き、最後のエラーだけを ERROR_INVALID_PARAMETER にする。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。デスクトップは画面の全体の長方形と枠の幅 0、アトム 0x8001。"
 unsupported = []
-verified = ["deskinfo.golden: info", "wininfo.golden: info, info.size", "infostyle.golden: veiled.before, veiled.shown, inner.under_hidden", "guiinfo.golden: (style・ex・status の列)"]
+verified = ["deskinfo.golden: info", "wininfo.golden: info, info.size", "infostyle.golden: veiled.before, veiled.shown, inner.under_hidden", "guiinfo.golden: (style・ex・status の列)", "infostyle400.golden: (様式の全ての行)"]
 
 [[api]]
 module = "user32"
@@ -16912,9 +16914,9 @@ verified = ["widewin.golden: owner", "classdc.golden: get0, get1, first_after_ge
 [[api]]
 module = "user32"
 name = "WindowFromPoint"
-contract = "点の下のこのプロセスの見えるウィンドウの手続きに WM_NCHITTEST (wParam 0、lParam は画面の点) を送り、HTTRANSPARENT でなければ (HTNOWHERE の他の知らない答えでも) そのウィンドウ、HTTRANSPARENT なら下のウィンドウ。題名の欄の内側では手続きに尋ねずにそのウィンドウ。無ければデスクトップ。最後のエラーは変えない。"
+contract = "点の下のこのプロセスの見えるウィンドウの手続きに WM_NCHITTEST (wParam 0、lParam は画面の点) を送り、HTTRANSPARENT でなければ (HTNOWHERE の他の知らない答えでも) そのウィンドウ、HTTRANSPARENT なら下のウィンドウ。題名の欄の内側 (縁の幅は実行ファイルの求める Windows の版で変わる) では手続きに尋ねずにそのウィンドウ。無ければデスクトップ。最後のエラーは変えない。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::DisabledOrMinimized", "User32Case::FromPointWithChildren", "User32Case::NcHitTestOnFrame"]
-verified = ["formmove.golden: (from.* の全ての行)"]
+verified = ["formmove.golden: (from.* の全ての行)", "formmove400.golden: (from.* の全ての行)", "formedge.golden: (ask.* の全ての行)", "formedge400.golden: (ask.* の全ての行)"]
 
 [[api]]
 module = "user32"

@@ -2,7 +2,9 @@
 //!
 //! Windows は、サブシステムの版が 6.0 より古い実行ファイルに細い枠を見せる。sake は版を見ずに 6.0 の太さだけを使い、体験版 0e23 の
 //! クライアントが 10 ドット狭くなった (照合用のゲストは全て版 6.0 で作られていて、気付けなかった)。枠の太さの値
-//! (SM_CXFRAME・SM_CXFIXEDFRAME・SM_CXPADDEDBORDER) は user32/frame/era.rs の `FrameEra` だけが読む。版の違うゲストは、
+//! (SM_CXFRAME・SM_CXFIXEDFRAME・SM_CXPADDEDBORDER) は user32/frame/era.rs の `FrameEra` だけが読む。題名の欄までの高さと縁の幅を
+//! 自分の定数 (WindowFromPoint が持っていた CAPTION と EDGE) で書くのも同じ誤りなので、user32/frame.rs の外では名付けさせず、
+//! `captioned_insets` を通させる。版の違うゲストは、
 //! `<元の名前>400.c` が元の .c を取り込み、guest/guests.toml の `windows` が 4.0 である。片方だけでは同じ版を二度確かめるだけになる。
 
 use crate::{Repo, Report, Rule};
@@ -13,6 +15,10 @@ const ERA: &str = "crates/sake/src/win/user32/frame/era.rs";
 const PROOFS: &str = "crates/sake/src/win/user32/frame/proofs.rs";
 /// 枠の太さの値の名前。
 const VALUES: [&str; 3] = ["SM_CXFRAME", "SM_CXFIXEDFRAME", "SM_CXPADDEDBORDER"];
+/// 枠の幅を渡す所。
+const FRAME: &str = "crates/sake/src/win/user32/frame.rs";
+/// 枠の幅を自分で決める定数の宣言。
+const OWN_WIDTHS: [&str; 2] = ["const CAPTION: i32", "const EDGE: i32 = 8;"];
 /// 古い版で作るゲストの名前の終わり。
 const OLD: &str = "400";
 /// 古い版で作るゲストの欄。
@@ -36,6 +42,9 @@ fn frame_era(repo: &Repo, report: &mut Report) {
     for value in VALUES {
         repo.forbid(report, "crates/sake/src/", &[ERA, PROOFS], value, "枠の太さの値を直に読んでいる: 実行ファイルの求める Windows の版で変わるので、frame::FrameEra を通す");
     }
+    for width in OWN_WIDTHS {
+        repo.forbid(report, "crates/sake/src/win/user32/", &[FRAME], width, "枠の幅を自分の定数で決めている: 実行ファイルの求める Windows の版で変わるので、frame::captioned_insets か frame::insets を通す");
+    }
     let mut old = 0usize;
     for (line, name, version) in guests(repo.text(crate::guests::GUESTS_TOML)) {
         let taken = name.strip_suffix(OLD).is_some_and(|base| repo.text(&format!("guest/{name}.c")).contains(&format!("#include \"{base}.c\"")));
@@ -54,6 +63,11 @@ fn thickness_without_the_version(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/frame.rs", |text| text.replacen("FrameEra::dialog()", "SM_CXFIXEDFRAME", 1));
 }
 
+/// 自己試験: WindowFromPoint が題名の欄までの高さを自分の定数で持つ。
+fn own_caption_height(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/user32/frompoint.rs", "/// 上の縁と題名の欄の高さ。\nconst CAPTION: i32 = 31;");
+}
+
 /// 自己試験: 古い版で作るはずのゲストの欄を落とす。
 fn old_guest_without_its_version(repo: &mut Repo) {
     repo.edit(crate::guests::GUESTS_TOML, |text| text.replacen("windows = \"4.0\"\n", "", 1));
@@ -68,7 +82,7 @@ fn no_old_guests(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "frame-era",
     kind: crate::Kind::Structure,
-    about: "枠の太さの値 (SM_CXFRAME・SM_CXFIXEDFRAME・SM_CXPADDEDBORDER) は、実行ファイルの求める Windows の版で変わるので user32/frame/era.rs の FrameEra だけが読み、<元の名前>400 のゲストは同じ中身を版 4.0 で作る",
+    about: "枠の太さの値 (SM_CXFRAME・SM_CXFIXEDFRAME・SM_CXPADDEDBORDER) は、実行ファイルの求める Windows の版で変わるので user32/frame/era.rs の FrameEra だけが読み、縁の幅と題名の欄までの高さを他の所の定数で持たず、<元の名前>400 のゲストは同じ中身を版 4.0 で作る",
     check: frame_era,
-    breaks: &[thickness_without_the_version, old_guest_without_its_version, no_old_guests],
+    breaks: &[thickness_without_the_version, own_caption_height, old_guest_without_its_version, no_old_guests],
 };

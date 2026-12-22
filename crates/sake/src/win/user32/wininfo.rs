@@ -25,7 +25,7 @@ use crate::win::{Reply, state};
 
 use super::control::WS_EX_STATICEDGE;
 use super::dialog::WS_EX_DLGMODALFRAME;
-use super::frame::{WS_CAPTION, WS_EX_WINDOWEDGE, WS_THICKFRAME};
+use super::frame::{FrameEra, WS_CAPTION, WS_EX_WINDOWEDGE, WS_THICKFRAME};
 use super::{desktop, Encoding, Family, Hwnd, Rect};
 
 /// 欄の関数。
@@ -46,14 +46,14 @@ const CREATOR_VERSION: u32 = 0x0500_0000;
 /// WS_ACTIVECAPTION。
 const ACTIVE_CAPTION: u32 = 1;
 
-/// GetWindowInfo の枠の幅 (cxWindowBorders と cyWindowBorders)。
+/// 枠の太さの決まり方 `era` での GetWindowInfo の枠の幅 (cxWindowBorders と cyWindowBorders)。
 ///
 /// # 契約
-/// - 後: 盛り上がる縁 (WS_EX_WINDOWEDGE) は 2、無くて WS_EX_STATICEDGE なら 1。WS_BORDER か WS_DLGFRAME か WS_EX_DLGMODALFRAME なら 1、太い枠か題名の欄なら 5 を足す @kani(user_info_borders) @test(sake::guests infostyle::the_default_host_matches_windows)
+/// - 後: 盛り上がる縁 (WS_EX_WINDOWEDGE) は 2、無くて WS_EX_STATICEDGE なら 1。WS_BORDER か WS_DLGFRAME か WS_EX_DLGMODALFRAME なら 1、太い枠か、版 6.0 からの (`era` が `Padded` の) 題名の欄なら 5 を足す @kani(user_info_borders) @test(sake::guests infostyle400::the_default_host_matches_windows) @test(sake::guests infostyle::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> u32)]
-const fn borders(style: u32, ex_style: u32) -> u32 {
+#[flux_rs::spec(fn(FrameEra, u32, u32) -> u32)]
+const fn borders(era: FrameEra, style: u32, ex_style: u32) -> u32 {
     let edge = if ex_style & WS_EX_WINDOWEDGE != 0 {
         2u32
     } else if ex_style & WS_EX_STATICEDGE != 0 {
@@ -62,7 +62,7 @@ const fn borders(style: u32, ex_style: u32) -> u32 {
         0
     };
     let line = if style & WS_CAPTION != 0 || ex_style & WS_EX_DLGMODALFRAME != 0 { 1 } else { 0 };
-    let thick = if style & WS_THICKFRAME != 0 || style & WS_CAPTION == WS_CAPTION { 5 } else { 0 };
+    let thick = if style & WS_THICKFRAME != 0 || matches!(era, FrameEra::Padded) && style & WS_CAPTION == WS_CAPTION { 5 } else { 0 };
     edge.saturating_add(line).saturating_add(thick)
 }
 
@@ -102,6 +102,7 @@ fn get_window_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, info): (u32, u32)) -> Res
         let screen = desktop::desktop_rect(ctx.dll().desktop.screen);
         fields((screen, screen), (desktop::DESKTOP_STYLE, desktop::DESKTOP_INFO_EX_STYLE), (0, 0), desktop::DESKTOP_ATOM)
     } else {
+        let era = super::frame::era("GetWindowInfo", ctx.core())?;
         let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
             Ok(window) => window,
             Err(reply) => return Ok(reply),
@@ -112,7 +113,7 @@ fn get_window_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, info): (u32, u32)) -> Res
             (true, Family::Top | Family::Owned { .. }) => SHOWN | COMPOSED,
         };
         let (rects, atom) = ((window.window, window.client), u32::from(window.atom));
-        let (styles, border) = ((window.style, window.ex_style | shown), borders(window.style, window.ex_style));
+        let (styles, border) = ((window.style, window.ex_style | shown), borders(era, window.style, window.ex_style));
         let status = if ctx.dll().desktop.activation.active() == Some(Hwnd(hwnd)) { ACTIVE_CAPTION } else { 0 };
         fields(rects, styles, (status, border), atom)
     };
