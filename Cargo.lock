@@ -494,6 +494,9 @@ dependencies = [
 [[package]]
 name = "sake-guestbuild"
 version = "0.1.0"
+dependencies = [
+ "sake-harness",
+]
 
 [[package]]
 name = "sake-guestmem"

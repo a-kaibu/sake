@@ -260,6 +260,7 @@ sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz
 sake-cpu::ieee square_roots_of_squares_are_exact
 sake-cpu::ieee tininess_is_decided_after_rounding_next_to_the_smallest_normal
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
+sake-guestbuild::compile_fail an_option_longer_than_its_buffer_does_not_compile
 sake-harness::scratch a_missing_parent_is_an_error
 sake-harness::scratch concurrent_scratches_never_share_a_directory
 sake-harness::scratch leftover_names_are_skipped_and_kept

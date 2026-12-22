@@ -355,6 +355,7 @@ pub const RULES: &[Rule] = &[
     typed::RULE,
     codepage::RULE,
     crate::guest_text::RULE,
+    crate::option_size::RULE,
     names::RULE,
     crate::geom_types::RULE,
     crate::oracle_tests::RULE,

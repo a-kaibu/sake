@@ -6,8 +6,8 @@
  * ハンドルの値は書かない (使える値かと、4 の倍数かだけ)。各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
+#include "sock.h"
 
-typedef DWORD SOCKET;
 #define INVALID_SOCKET 0xFFFFFFFFu
 
 IMPORT int WINAPI WSAStartup(unsigned short version, void *data);
@@ -18,7 +18,6 @@ IMPORT SOCKET WINAPI socket(int family, int kind, int protocol);
 IMPORT int WINAPI closesocket(SOCKET socket);
 IMPORT int WINAPI ioctlsocket(SOCKET socket, long command, DWORD *argument);
 IMPORT int WINAPI setsockopt(SOCKET socket, int level, int option, const void *value, int length);
-IMPORT int WINAPI getsockopt(SOCKET socket, int level, int option, void *value, int *length);
 IMPORT int WINAPI getsockname(SOCKET socket, void *address, int *length);
 IMPORT int WINAPI getpeername(SOCKET socket, void *address, int *length);
 IMPORT unsigned short WINAPI htons(unsigned short value);
@@ -51,9 +50,9 @@ static void shut(const char *name, SOCKET made) {
 
 static void option(const char *name, SOCKET made, int level, int which) {
     DWORD value[4] = {0xCCCCCCCCu, 0xCCCCCCCCu, 0xCCCCCCCCu, 0xCCCCCCCCu};
-    int length = 4;
+    int length;
     SetLastError(MARK);
-    result(name, (DWORD)getsockopt(made, level, which, value, &length));
+    result(name, (DWORD)ask_option(made, level, which, value, 4, &length));
     line("  value", value[0]);
     line("  length", (DWORD)length);
 }

@@ -61,6 +61,7 @@ mod nls_table;
 mod meter;
 mod codepage;
 mod guest_text;
+mod option_size;
 mod names;
 mod geom_types;
 mod oracle_tests;
