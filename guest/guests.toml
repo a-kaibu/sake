@@ -2642,3 +2642,42 @@ about = "GetGlyphOutlineW の形を CP932 の全ての文字で確かめるゲ�
 golden = true
 codepage = 1252
 behaviors = false
+
+[[guest]]
+name = "ddvidmem"
+about = "メモリの場所を名指した DirectDraw の面 (IDirectDraw7 と IDirectDraw2) のゲスト (`guest/ddvidmem.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "ddtexmem"
+about = "メモリの場所を名指したテクスチャと種類の旗の無い面、二つの世代の GetCaps のゲスト (`guest/ddtexmem.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "d3d7hal"
+about = "Direct3D 7 の HAL・T&L HAL の装置を作れる描画先の場所と、HAL の GetCaps のゲスト (`guest/d3d7hal.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "sehframe"
+about = "例外の処理の関数に入ったときのレジスタとスタックの並びのゲスト (`guest/sehframe.c`、体験版 9ecf の Borland の処理の関数)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "drawdib"
+about = "msvfw32 の DrawDibOpen・DrawDibDraw・DrawDibClose のゲスト (`guest/drawdib.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "exportsvfw"
+about = "msvfw32.dll が export する名前を全て書くゲスト (`guest/exportsvfw.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "hollowfill"
+about = "中空のブラシでの矩形・領域・転送の塗りのゲスト (`guest/hollowfill.c`、体験版 9ecf)。"
+golden = true

@@ -4,7 +4,7 @@
 
 use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, drop_ref, lend, retain, write_out};
-use super::d3d::{device7, device7_mut};
+use super::d3d::{any_device7, any_device7_mut, device7, device7_mut};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
@@ -42,15 +42,15 @@ pub(super) fn get_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, out): (u32
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, texture): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetTexture";
-    let _ = device7(ctx.dll(), API, this)?;
+    let _ = any_device7(ctx.dll(), API, this)?;
     let known = texture != 0 && ctx.dll().objects.contains_key(&texture);
     if known {
         retain(ctx, API, texture)?;
     }
-    let dev = device7_mut(ctx.dll_mut(), API, this)?;
+    let dev = any_device7_mut(ctx.dll_mut(), API, this)?;
     let old = dev.textures.iter().position(|(at, _)| *at == stage).map(|at| dev.textures.remove(at).1);
     if texture != 0 {
-        device7_mut(ctx.dll_mut(), API, this)?.textures.push((stage, texture));
+        any_device7_mut(ctx.dll_mut(), API, this)?.textures.push((stage, texture));
     }
     if let Some(old) = old
         && ctx.dll().objects.contains_key(&old)

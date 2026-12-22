@@ -264,6 +264,13 @@
 - WaitForSingleObject は WAIT_FAILED と ERROR_ACCESS_DENIED。CloseHandle は TRUE、二度目は ERROR_INVALID_HANDLE。
 - 失敗した Process32Next の後の項目の中身は、実行ごとに変わる (スタックの残り) ので golden に入れていない。
 
+## 例外のハンドラが呼ばれたときのレジスタとスタック (guest/sehframe.golden、808 と CI の Windows、2026-12-21、体験版 9ecf)
+
+- ESP から戻り先と四つの引数 (記録・登録・CONTEXT・配送の登録) が並ぶ。EBP は入れ子の登録の 12 バイト上の枠を指し、[EBP] に保った EBP、[EBP+4] に戻り先、
+  [EBP+8] から同じ四つの引数、[EBP+0x18] にハンドラがある。枠を作らずに EBP から引数を読むハンドラ (Borland のランタイム) が動く。
+- EBP - ESP は 0x20。ECX はハンドラ、EDX は入れ子の登録のハンドラ、EAX・EBX・ESI・EDI は 0、方向のフラグは消えている。
+- 保った EBP は、配送なら CONTEXT より下、巻き戻しなら CONTEXT より上の番地。
+
 ## 写像 (CreateFileMappingA・MapViewOfFile)
 
 guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
