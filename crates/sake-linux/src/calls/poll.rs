@@ -110,8 +110,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     fn wait_for(&mut self, watched: &[Watched], timeout: u32) -> Result<Arrival, Failure> {
         let ready = watched.iter().any(|each| each.returned(Arrival::Nothing) != 0);
         let limit = if ready { Some(NOW) } else { u64::try_from(timeout.cast_signed()).ok().map(|millis| Span::from_nanos(millis.saturating_mul(MILLISECOND))) };
-        let input = watched.iter().filter(|each| matches!(direction(each.descriptor), Some(Direction::Read)));
-        if input.clone().next().is_none() {
+        let mut watches = false;
+        let mut wanted = false;
+        for each in watched {
+            if matches!(direction(each.descriptor), Some(Direction::Read)) {
+                watches = true;
+                wanted |= each.events & READABLE != 0;
+            }
+        }
+        if !watches {
             let Some(limit) = limit else { return Err(Failure::Unsupported(Case::EndlessPoll)) };
             if limit != NOW {
                 let until = self.host.now().checked_add(limit).ok_or(state("時計の終わりを越えて待つ"))?;
@@ -120,7 +127,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
             return Ok(Arrival::Nothing);
         }
         let arrival = self.input.wait(limit).map_err(|error| Failure::End(End::Host(error)))?;
-        let unread = arrival == Arrival::Bytes && limit != Some(NOW) && input.clone().all(|each| each.returned(arrival) == 0);
+        let unread = arrival == Arrival::Bytes && limit != Some(NOW) && !wanted;
         if unread { Err(Failure::Unsupported(Case::EndlessPoll)) } else { Ok(arrival) }
     }
 }
