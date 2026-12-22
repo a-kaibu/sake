@@ -1,13 +1,17 @@
 //! gdiplus (GDI+) の関数と、その状態。
 
+mod block;
 mod brush;
 mod cap;
 pub mod cases;
+mod format;
 mod matrix;
 mod needs;
 mod objects;
 mod path;
+mod pen;
 mod real;
+mod region;
 pub(super) mod startup;
 mod status;
 
@@ -22,6 +26,8 @@ pub struct Gdiplus {
     pub(in crate::win) tokens: BTreeSet<u32>,
     /// これまでに渡した印の数。
     pub(in crate::win) made: u32,
+    /// GdipAlloc が渡して、まだ GdipFree に渡されていないブロック。
+    blocks: BTreeSet<u32>,
     /// ゲストに渡した物。
     objects: objects::Objects,
 }
@@ -37,13 +43,17 @@ impl crate::win::ctx::DllState for Gdiplus {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdiplus`] の [`crate::win::api::Dll::tables`])。win/gdiplus/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
+    &block::APIS,
     &brush::APIS,
     &brush::line::APIS,
     &brush::path_gradient::APIS,
     &cap::APIS,
+    &format::APIS,
     &matrix::APIS,
     &path::APIS,
+    &pen::APIS,
+    &region::APIS,
     &startup::APIS,
 ];
 

@@ -1310,6 +1310,8 @@ sake::guests gdipbrush::any_working_host_matches_windows
 sake::guests gdipbrush::the_default_host_matches_windows
 sake::guests gdipcap::any_working_host_matches_windows
 sake::guests gdipcap::the_default_host_matches_windows
+sake::guests gdipfmt::any_working_host_matches_windows
+sake::guests gdipfmt::the_default_host_matches_windows
 sake::guests gdiplg::any_working_host_matches_windows
 sake::guests gdiplg::the_default_host_matches_windows
 sake::guests gdipline::any_working_host_matches_windows
@@ -1320,6 +1322,8 @@ sake::guests gdipoly::any_working_host_matches_windows
 sake::guests gdipoly::the_default_host_matches_windows
 sake::guests gdippath::any_working_host_matches_windows
 sake::guests gdippath::the_default_host_matches_windows
+sake::guests gdippen::any_working_host_matches_windows
+sake::guests gdippen::the_default_host_matches_windows
 sake::guests gdippgblend::any_working_host_matches_windows
 sake::guests gdippgblend::the_default_host_matches_windows
 sake::guests gdippgrad::any_working_host_matches_windows

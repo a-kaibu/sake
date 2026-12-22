@@ -10,11 +10,29 @@
 - 裏のスレッドを抑えない起動は出力の構造 (NotificationHook・NotificationUnhook) を書かない。
 - GdiplusShutdown は最後のエラーを変えない。
 
+## ペンと領域とメモリの確保 (gdippen.golden、CI の windows-2025、2026-12-22)
+
+- GdipCreatePen1 の単位は 0 と 2 から 6。太さは負の数も NaN も無限大も通る。
+- 長方形の領域は、幅や高さが負でも NaN でも作れる。
+- GdipAlloc は起きていなければ NULL で、最後のエラーに触れない。大きすぎれば NULL で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY。大きさ 0 でも NULL でない。
+  ブロックはプロセスのヒープの物ではなく (HeapSize が違う大きさを返す)、GDI+ が終わった後の GdipFree は落ちる。
+
 ## 一色と網かけの筆 (gdipbrush.golden、CI の windows-2025、2026-12-22)
 
 - 筆の関数は筆の種類を確かめない。一色の筆は網かけの形に 0、線と地の色に 0xff000000 を答え、網かけの筆は一色の色に 1 を答える。
 - 網かけの筆への GdipSetSolidFillColor は Ok で、読み返す一色の色だけが変わる。写しではその色が 1 に戻る。
 - GdipCreateHatchBrush は形の番号 0 から 52 だけを受け取り、他は出力先に触れずに InvalidParameter。
+
+## 文字の並べ方 (gdipfmt.golden、CI の windows-2025、2026-12-22)
+
+- GdipCreateStringFormat は旗のどのビットも残し、言語は読み返せない (数字の置き換えの言語にもならない)。始めの値は、削り方が 1 で他は 0。
+- 位置の番号は 2、& の扱いは 2、削り方は 5 まで。旗・数字の置き換え・測る範囲の値は確かめない。
+- タブの位置は、始めの幅か位置のどれかが 0 より小さければ NotImplemented。-0 と NaN は通る。数が 0 以下なら、始めの幅も変えずに Ok。
+  読む関数は、持つ数より長い出力先でも Ok で、後ろに触れない。負の数では出力先の外まで書いて落ちる。
+- 測る範囲は 32 個まで (33 からは ValueOverflow)。負の数は 0 と同じ。
+- 共有の並べ方 (GenericDefault と GenericTypographic) はいつも同じポインタで、変えた値が残り、GdipDeleteStringFormat は何もせずに Ok を返す。
+  GDI+ が終わって始め直すと元の値に戻る。起きていないときに求めると落ちる。
+- NULL の並べ方は、番号や出力先の確かめで先に拒まれなければ落ちる (測る範囲の二つの関数だけは InvalidParameter)。
 
 ## 線のグラデーションの筆 (gdipline.golden・gdipblend.golden、CI の windows-2025、2026-12-22)
 

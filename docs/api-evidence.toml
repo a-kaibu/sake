@@ -1035,6 +1035,13 @@ test = "sake::guests gdippath::the_default_host_matches_windows"
 domain = "単精度の四則の答えとオペランドの全てのビット列について、NaN の内容"
 
 [[check]]
+apis = ["gdiplus!GdipAlloc", "gdiplus!GdipFree"]
+clauses = []
+kani = "heap_block_rules"
+test = "sake::guests gdippen::the_default_host_matches_windows"
+domain = "要求の大きさの全 u32"
+
+[[check]]
 apis = ["gdiplus!GdipCloneBrush", "gdiplus!GdipSetSolidFillColor", "gdiplus!GdipGetBrushType", "gdiplus!GdipGetSolidFillColor", "gdiplus!GdipGetHatchStyle", "gdiplus!GdipGetHatchForegroundColor", "gdiplus!GdipGetHatchBackgroundColor"]
 clauses = []
 kani = "gdiplus_brush_answers"
@@ -1119,11 +1126,32 @@ test = "sake::guests gdippgrad::the_default_host_matches_windows"
 domain = "単精度の四則の答えとオペランドの全てのビット列について、NaN の内容"
 
 [[check]]
+apis = ["gdiplus!GdipCreatePen1", "gdiplus!GdipDeletePen", "gdiplus!GdipCreateRegion", "gdiplus!GdipCreateRegionRect", "gdiplus!GdipCreateRegionRectI", "gdiplus!GdipDeleteRegion"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdippen::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
+
+[[check]]
+apis = ["gdiplus!GdipCreatePen1"]
+clauses = []
+kani = "gdiplus_pen_units"
+test = "sake::guests gdippen::the_default_host_matches_windows"
+domain = "色・太さ・単位の全てのビット列"
+
+[[check]]
 apis = ["gdiplus!GdipCreateSolidFill", "gdiplus!GdipCloneBrush", "gdiplus!GdipDeleteBrush"]
 clauses = []
 kani = "gdiplus_matrix_handles_differ"
 test = "sake::guests gdipbrush::the_default_host_matches_windows"
 domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
+
+[[check]]
+apis = ["gdiplus!GdipCreateStringFormat", "gdiplus!GdipCloneStringFormat", "gdiplus!GdipDeleteStringFormat", "gdiplus!GdipStringFormatGetGenericDefault", "gdiplus!GdipStringFormatGetGenericTypographic"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipfmt::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
 
 [[check]]
 apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix", "gdiplus!GdipInvertMatrix", "gdiplus!GdipTransformMatrixPoints", "gdiplus!GdipTransformMatrixPointsI", "gdiplus!GdipVectorTransformMatrixPoints", "gdiplus!GdipVectorTransformMatrixPointsI", "gdiplus!GdipIsMatrixInvertible", "gdiplus!GdipIsMatrixIdentity", "gdiplus!GdipIsMatrixEqual"]
@@ -1222,6 +1250,20 @@ clauses = []
 kani = "gdiplus_path_gradient_wraps"
 test = "sake::guests gdippgrad::the_default_host_matches_windows"
 domain = "塗り方の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipSetStringFormatFlags", "gdiplus!GdipGetStringFormatFlags", "gdiplus!GdipSetStringFormatAlign", "gdiplus!GdipGetStringFormatAlign", "gdiplus!GdipSetStringFormatLineAlign", "gdiplus!GdipGetStringFormatLineAlign", "gdiplus!GdipSetStringFormatHotkeyPrefix", "gdiplus!GdipGetStringFormatHotkeyPrefix", "gdiplus!GdipSetStringFormatTrimming", "gdiplus!GdipGetStringFormatTrimming", "gdiplus!GdipSetStringFormatDigitSubstitution", "gdiplus!GdipGetStringFormatDigitSubstitution"]
+clauses = []
+kani = "gdiplus_format_numbers"
+test = "sake::guests gdipfmt::the_default_host_matches_windows"
+domain = "番号とその最大の全 u32 の組"
+
+[[check]]
+apis = ["gdiplus!GdipSetStringFormatTabStops", "gdiplus!GdipGetStringFormatTabStops", "gdiplus!GdipGetStringFormatTabStopCount", "gdiplus!GdipSetStringFormatMeasurableCharacterRanges", "gdiplus!GdipGetStringFormatMeasurableCharacterRangeCount"]
+clauses = []
+kani = "gdiplus_format_stops"
+test = "sake::guests gdipfmt::the_default_host_matches_windows"
+domain = "始めの幅と二つの位置の全てのビット列"
 
 [[check]]
 apis = ["gdiplus!GdipTranslateLineTransform", "gdiplus!GdipScaleLineTransform", "gdiplus!GdipRotateLineTransform"]

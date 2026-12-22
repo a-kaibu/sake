@@ -5775,6 +5775,13 @@ verified = ["gdippath.golden: rectangle_i, rectangle_i.null"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipAlloc"
+contract = "起きていなければ NULL で、最後のエラーは変えない。確保できなければ NULL で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY。他は 8 の倍数の番地で、大きさは 0 でもよい。GDI+ が終わるとブロックも消える。"
+unsupported = []
+verified = ["gdippen.golden: alloc"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipCloneBrush"
 contract = "筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ新しい筆 のポインタを書いて Ok。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
@@ -5800,6 +5807,13 @@ name = "GdipClonePath"
 contract = "道か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ塗りの決まりと点の新しい道のポインタを書いて Ok。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
 verified = ["gdippath.golden: open.clone, open.other, clone.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCloneStringFormat"
+contract = "出力先が NULL なら InvalidParameter、他は同じ値の新しい並べ方のポインタを書いて Ok。共有の並べ方の写しは共有でない。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: copy, copy.other, clone.null_out, clone.nulls, generic.copy, generic.copy.same"]
 
 [[api]]
 module = "gdiplus"
@@ -5936,10 +5950,45 @@ verified = ["gdippgrad.golden: points_i, make.points_i.null_from, make.points_i.
 
 [[api]]
 module = "gdiplus"
+name = "GdipCreatePen1"
+contract = "起きていなければ GdiplusNotInitialized、出力先が NULL か、単位が 1 (UnitDisplay) か 6 より大きければ InvalidParameter で出力先に触れない。他は太さを確かめずに持つペンのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdippen.golden: pen, pen.wrong, pen.null_out, pen.wrong_null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateRegion"
+contract = "起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は限りの無い領域のポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdippen.golden: region, region.whole, region.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateRegionRect"
+contract = "起きていなければ GdiplusNotInitialized、長方形か出力先が NULL なら InvalidParameter、他は値を確かめずに持つ長方形の領域のポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdippen.golden: region, region_rect, region_rect.null_from, region_rect.null_out, region_rect.nulls"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateRegionRectI"
+contract = "起きていなければ GdiplusNotInitialized、長方形か出力先が NULL なら InvalidParameter、他は最も近い REAL に直した長方形の領域のポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdippen.golden: region_i, region_rect_i, region_rect_i.null_from, region_rect_i.null_out, region_rect_i.nulls"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipCreateSolidFill"
 contract = "起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は色 (ARGB) をそのまま持つ一色の筆のポインタを書いて Ok。"
 unsupported = ["GdiplusCase::ObjectsRunOut"]
 verified = ["gdipbrush.golden: solid, solid.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateStringFormat"
+contract = "起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は旗をそのまま持ち、削り方が 1 (Character)、他の値が 0 の並べ方のポインタを書いて Ok。言語はどの値も読み返せない。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipfmt.golden: make, made, make.null_out"]
 
 [[api]]
 module = "gdiplus"
@@ -5968,6 +6017,34 @@ name = "GdipDeletePath"
 contract = "道が NULL なら InvalidParameter、他は道を消して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdippath.golden: delete, delete.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDeletePen"
+contract = "ペンが NULL なら InvalidParameter、他は消して Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdippen.golden: pen.delete, pen.delete_null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDeleteRegion"
+contract = "領域が NULL なら InvalidParameter、他は消して Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdippen.golden: region.delete, region.delete_null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDeleteStringFormat"
+contract = "並べ方が NULL なら InvalidParameter、共有の並べ方なら何もせずに Ok、他は消して Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: copy.delete, delete.null, generic.delete, typographic.delete"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipFree"
+contract = "NULL なら何もしない。他は GdipAlloc のブロックを返し、最後のエラーは変えない。"
+unsupported = ["GdiplusCase::UnknownBlock"]
+verified = ["gdippen.golden: alloc"]
 
 [[api]]
 module = "gdiplus"
@@ -6297,6 +6374,69 @@ name = "GdipGetSolidFillColor"
 contract = "筆か出力先が NULL なら InvalidParameter、他は筆の色の欄 (網かけの筆では、替えるまで 1)を書いて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdipbrush.golden: solid, hatch.set, color.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetStringFormatAlign"
+contract = "出力先が NULL なら InvalidParameter、他は行の向きの位置の番号を書いて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: made, set, align.null_out, align.nulls"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetStringFormatDigitSubstitution"
+contract = "NULL でない出力先へ、言語 (16 ビット) と置き換え方を書いて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: digits, made, digits.null_language, digits.null_substitute, digits.nulls, digits.values"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetStringFormatFlags"
+contract = "出力先が NULL なら InvalidParameter、他は旗を書いて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: made, set, flags.null_out, flags.nulls"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetStringFormatHotkeyPrefix"
+contract = "出力先が NULL なら InvalidParameter、他は& の扱いの番号を書いて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: made, set, hotkey.null_out, hotkey.nulls"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetStringFormatLineAlign"
+contract = "出力先が NULL なら InvalidParameter、他は行の並ぶ向きの位置の番号を書いて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: made, set, line.null_out, line.nulls"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetStringFormatMeasurableCharacterRangeCount"
+contract = "並べ方か出力先が NULL なら InvalidParameter、他は範囲の数を書いて Ok。"
+unsupported = ["GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: ranges, ranges.null, ranges.nulls, ranges.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetStringFormatTabStopCount"
+contract = "出力先が NULL なら InvalidParameter、他は位置の数を書いて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::ManyPoints", "GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: tabs.set, tabs.null_out, tabs.nulls"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetStringFormatTabStops"
+contract = "どちらかの出力先が NULL なら InvalidParameter、他は始めの幅と、数を超えない前の方の位置を書いて Ok。持つ数より後には触れない。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NegativeStops", "GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: tabs.room, tabs.null_first, tabs.null_out, tabs.null_out_none, tabs.get_null_first, tabs.get_null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetStringFormatTrimming"
+contract = "出力先が NULL なら InvalidParameter、他は削り方の番号を書いて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: made, set, trim.null_out, trim.nulls"]
 
 [[api]]
 module = "gdiplus"
@@ -6636,10 +6776,80 @@ verified = ["gdipbrush.golden: solid.set, hatch.set, set.null"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipSetStringFormatAlign"
+contract = "番号が 2 より大きければ InvalidParameter で何も変えない。他は替えて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: set.align, set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetStringFormatDigitSubstitution"
+contract = "言語 (下の 16 ビット) と置き換え方を確かめずに替えて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: digits"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetStringFormatFlags"
+contract = "旗を確かめずに替えて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: set.flags, set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetStringFormatHotkeyPrefix"
+contract = "番号が 2 より大きければ、並べ方が NULL でも InvalidParameter で何も変えない。他は替えて Ok。番号が正しくて並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: set.hotkey, set, hotkey.set_null_wrong"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetStringFormatLineAlign"
+contract = "番号が 2 より大きければ InvalidParameter で何も変えない。他は替えて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: set.line, set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetStringFormatMeasurableCharacterRanges"
+contract = "並べ方か並びが NULL なら InvalidParameter、数が 32 より多ければ ValueOverflow で何も変えない。他は範囲の値を確かめずに替えて Ok で、負の数は 0 と同じ。"
+unsupported = ["GdiplusCase::ManyPoints", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: ranges, range, ranges.null_list, ranges.null_list_many, ranges.set_null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetStringFormatTabStops"
+contract = "位置の並びが NULL なら InvalidParameter、数が 0 以下なら始めの幅も変えずに Ok、始めの幅か位置のどれかが 0 より小さければ NotImplemented で何も変えない (-0 と NaN は通る)。他は両方を替えて Ok。並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::ManyPoints", "GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: tabs, tabs.set, tabs.null_stops, tabs.null_stops_none, tabs.set_nulls"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetStringFormatTrimming"
+contract = "番号が 5 より大きければ、並べ方が NULL でも InvalidParameter で何も変えない。他は替えて Ok。番号が正しくて並べ方が NULL なら扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
+verified = ["gdipfmt.golden: set.trim, set, trim.set_null_wrong"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipShearMatrix"
 contract = "せん断を前か後に掛けて Ok。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipmat.golden: m4 shear, shear.null, shear.order2"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipStringFormatGetGenericDefault"
+contract = "出力先が NULL なら InvalidParameter、他は既定の共有の並べ方のポインタを書いて Ok。いつも同じポインタで、変えた値は GDI+ が終わるまで残る。起きていなければ扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::StoppedGeneric"]
+verified = ["gdipfmt.golden: generic, generic.again, generic.same, generic.set, generic.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipStringFormatGetGenericTypographic"
+contract = "出力先が NULL なら InvalidParameter、他は活字の (旗は 0x6004、削り方は 0)共有の並べ方のポインタを書いて Ok。いつも同じポインタで、変えた値は GDI+ が終わるまで残る。起きていなければ扱わない (Windows は落ちる)。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::StoppedGeneric"]
+verified = ["gdipfmt.golden: typographic, typographic.again, typographic.same, typographic.set, typographic.null_out"]
 
 [[api]]
 module = "gdiplus"

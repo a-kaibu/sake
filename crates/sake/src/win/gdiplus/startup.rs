@@ -17,6 +17,7 @@ use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdiplus::Gdiplus;
+use crate::win::gdiplus::block;
 use crate::win::gdiplus::status::Status;
 
 /// 起動と終わりの関数。
@@ -118,10 +119,10 @@ fn gdiplus_startup(ctx: &mut Ctx<'_, '_, Gdiplus>, (token, input, output): (Va, 
 /// `GdiplusShutdown(印)`。
 ///
 /// # 契約
-/// - 拒む: 起動していないか、起動で渡していない (もう終えた) 0 でない印なら `End`
-/// - 後: 起動の数を一つ減らし (印が 0 でも)、0 になれば渡した物を全て消す。最後のエラーは変えない @test(sake::guests gdipstart::the_default_host_matches_windows)
+/// - 拒む: 起動していないか、起動で渡していない (もう終えた) 0 でない印なら `End`、[`block::free_all`] の拒むもの
+/// - 後: 起動の数を一つ減らし (印が 0 でも)、0 になれば渡した物とブロックを全て消す。最後のエラーは変えない @test(sake::guests gdipstart::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (u32,)) -> Result<Reply, End>)]
@@ -130,6 +131,9 @@ fn gdiplus_shutdown(ctx: &mut Ctx<'_, '_, Gdiplus>, (token,): (u32,)) -> Result<
     let Some(fewer) = ctx.dll().running.checked_sub(1) else { return Err(unsupported(API, GdiplusCase::NotRunning)) };
     if token != 0 && !ctx.dll().tokens.contains(&token) {
         return Err(unsupported(API, GdiplusCase::UnknownToken));
+    }
+    if fewer == 0 {
+        block::free_all(ctx)?;
     }
     let state = ctx.dll_mut();
     state.tokens.remove(&token);

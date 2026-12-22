@@ -1,4 +1,4 @@
-//! GDI+ がゲストにポインタで渡す物 (行列・道・筆・線の端) の表と、その受け渡し。
+//! GDI+ がゲストにポインタで渡す物 (行列・道・筆・線の端・ペン・領域・文字の並べ方) の表と、その受け渡し。
 //!
 //! 渡した物は種類ごとの表に持ち、ポインタの番号は種類をまたいで一つの数えから作る。だから、種類の違うポインタを渡しても別の物とは
 //! 取り違えず、[`GdiplusCase::UnknownObject`] で止まる。消した物の番号は二度と渡さない。
@@ -18,9 +18,12 @@ use crate::win::env::abi;
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::brush::Brush;
 use crate::win::gdiplus::cap::Cap;
+use crate::win::gdiplus::format::{Format, Generic};
 use crate::win::gdiplus::matrix::Matrix;
 use crate::win::gdiplus::path::Path;
+use crate::win::gdiplus::pen::Pen;
 use crate::win::gdiplus::real::Real;
+use crate::win::gdiplus::region::Region;
 use crate::win::gdiplus::status::Status;
 use crate::win::geom;
 
@@ -56,6 +59,14 @@ pub(super) struct Objects {
     brushes: BTreeMap<u32, Brush>,
     /// 線の端。
     caps: BTreeMap<u32, Cap>,
+    /// 線を引くペン。
+    pens: BTreeMap<u32, Pen>,
+    /// 領域。
+    regions: BTreeMap<u32, Region>,
+    /// 文字の並べ方。
+    formats: BTreeMap<u32, Format>,
+    /// 渡した共有の並べ方のポインタ。
+    generics: BTreeMap<Generic, u32>,
     /// これまでに渡した物の数。
     made: u32,
 }
@@ -112,6 +123,9 @@ objects! {
     Path => paths,
     Brush => brushes,
     Cap => caps,
+    Pen => pens,
+    Region => regions,
+    Format => formats,
 }
 
 /// `made` 個の物を渡した後で、次に渡すポインタ。
@@ -189,16 +203,33 @@ pub(super) fn held_for_output<T: Object>(ctx: &Ctx<'_, '_, Gdiplus>, api: &'stat
     if out.get() == 0 { Ok(Err(Status::InvalidParameter)) } else { held_object(ctx, api, handle) }
 }
 
-/// 新しい物 `object` を表に加え、ポインタを `out` へ書く。
+/// 次に渡すポインタと、それを渡した後の数。
 ///
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut` の `End`
+/// - 後: まだ渡していないポインタ @kani(gdiplus_matrix_handles_differ)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号の作り方は [`next_handle`] が決める
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str) -> Result<(u32, u32), End>)]
+fn upcoming(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str) -> Result<(u32, u32), End> {
+    let made = ctx.dll().objects.made;
+    match (next_handle(made), made.checked_add(1)) {
+        (Some(handle), Some(next)) => Ok((handle, next)),
+        (None, _) | (_, None) => Err(unsupported(api, GdiplusCase::ObjectsRunOut)),
+    }
+}
+
+/// 新しい物 `object` を表に加え、ポインタを `out` へ書く。
+///
+/// # 契約
+/// - 拒む: [`upcoming`] の拒むもの
 /// - 後: ポインタを書いて Ok。書けなければ access violation で、物は作らない @test(sake::guests gdipmat::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
 pub(super) fn give_object<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, object: T, out: Va) -> Result<Reply, End> {
-    let made = ctx.dll().objects.made;
-    let (Some(handle), Some(next)) = (next_handle(made), made.checked_add(1)) else { return Err(unsupported(api, GdiplusCase::ObjectsRunOut)) };
+    let (handle, next) = upcoming(ctx, api)?;
     if let Err(reply) = ctx.write_or_raise(out, &handle.to_le_bytes())? {
         return Ok(reply);
     }
@@ -206,6 +237,50 @@ pub(super) fn give_object<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'stat
     objects.made = next;
     T::table_mut(objects).insert(handle, object);
     Ok(Status::Ok.reply())
+}
+
+/// 渡した共有の並べ方のポインタ。
+///
+/// # 契約
+/// - 拒む: まだ渡していなければ `None`
+/// - 後: 前に渡したポインタ @test(sake::guests gdipfmt::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 番号の作り方は [`next_handle`] が決める
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, Generic) -> Option<u32>)]
+pub(super) fn held_generic(ctx: &Ctx<'_, '_, Gdiplus>, which: Generic) -> Option<u32> {
+    ctx.dll().objects.generics.get(&which).copied()
+}
+
+/// ポインタ `handle` は共有の並べ方か。
+///
+/// # 契約
+/// - 後: 渡した共有の並べ方のポインタなら真 @test(sake::guests gdipfmt::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ポインタはゲストの値でどの値でも
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, u32) -> bool)]
+pub(super) fn is_generic(ctx: &Ctx<'_, '_, Gdiplus>, handle: u32) -> bool {
+    ctx.dll().objects.generics.values().any(|generic| *generic == handle)
+}
+
+/// 共有の並べ方を表に加える。
+///
+/// # 契約
+/// - 拒む: [`upcoming`] の拒むもの
+/// - 後: 作ったときの値の共有の並べ方のポインタ @test(sake::guests gdipfmt::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号の作り方は [`next_handle`] が決める
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Generic) -> Result<u32, End>)]
+pub(super) fn adopt_generic(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: Generic) -> Result<u32, End> {
+    let (handle, next) = upcoming(ctx, api)?;
+    let objects = &mut ctx.dll_mut().objects;
+    objects.made = next;
+    objects.formats.insert(handle, Format::shared(which));
+    objects.generics.insert(which, handle);
+    Ok(handle)
 }
 
 /// 物を作れなかった関数の答え: NULL を `out` へ書いて `status`。
@@ -276,30 +351,47 @@ pub(super) fn discard_object<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'s
     Ok(Status::Ok.reply())
 }
 
+/// ゲストの `rows` から `count` 個の、32 ビットの値 `N` 個の組を読む。
+///
+/// # 契約
+/// - 拒む: 組が [`MOST_POINTS`] より多ければ `ManyPoints`、kome の失敗なら `End`
+/// - 後: 触れられない値があれば access violation の答え、他は組の並び @test(sake::guests gdippath::the_default_host_matches_windows) @test(sake::guests gdipfmt::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地と数はゲストの値でどの値でも
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, usize)) -> Result<Result<Vec<[u32; _]>, Reply>, End>)]
+pub(super) fn read_rows<const N: usize>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rows, count): (Va, usize)) -> Result<Result<Vec<[u32; N]>, Reply>, End> {
+    if count > MOST_POINTS {
+        return Err(unsupported(api, GdiplusCase::ManyPoints));
+    }
+    let read = abi::batch(ctx.process(), ctx.env(), |memory| {
+        let mut copy = Vec::new();
+        let mut at = rows;
+        for _ in 0..count {
+            let mut row = [0; N];
+            for word in &mut row {
+                *word = memory.read_u32(at)?;
+                at = at.wrapping_add(4);
+            }
+            copy.push(row);
+        }
+        Ok(copy)
+    })?;
+    Ok(ctx.or_raise(read))
+}
+
 /// ゲストの `points` から `count` 個の点を読む。数は `real` で REAL に直す。
 ///
 /// # 契約
-/// - 拒む: 点が [`MOST_POINTS`] より多ければ `ManyPoints`、kome の失敗なら `End`
+/// - 拒む: [`read_rows`] の拒むもの
 /// - 後: 触れられない点があれば access violation の答え、他は点の並び @test(sake::guests gdippath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地と数はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, usize), fn(u32) -> Real) -> Result<Result<Vec<Point>, Reply>, End>)]
-pub(super) fn read_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (points, count): (Va, usize), real: fn(u32) -> Real) -> Result<Result<Vec<Point>, Reply>, End> {
-    if count > MOST_POINTS {
-        return Err(unsupported(api, GdiplusCase::ManyPoints));
-    }
-    let read = abi::batch(ctx.process(), ctx.env(), |memory| {
-        let mut copy = Vec::new();
-        let mut at = points;
-        for _ in 0..count {
-            let x = memory.read_u32(at)?;
-            let y = memory.read_u32(at.wrapping_add(4))?;
-            copy.push(Point { x: real(x), y: real(y) });
-            at = at.wrapping_add(8);
-        }
-        Ok(copy)
-    })?;
-    Ok(ctx.or_raise(read))
+pub(super) fn read_points(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, points: (Va, usize), real: fn(u32) -> Real) -> Result<Result<Vec<Point>, Reply>, End> {
+    let rows = read_rows(ctx, api, points)?;
+    Ok(rows.map(|rows| rows.into_iter().map(|[x, y]| Point { x: real(x), y: real(y) }).collect()))
 }

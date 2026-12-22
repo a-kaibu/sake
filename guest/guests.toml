@@ -2914,6 +2914,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfmt"
+about = "GDI+ の文字の並べ方 (GpStringFormat) の 22 個の関数を、番号の境・タブの位置・測る範囲の数の格子に通すゲスト (`guest/gdipfmt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipline"
 about = "GDI+ の線のグラデーションの筆 (GpLineGradient) の、作る関数・値を読み書きする関数・行列を変える関数を、点・長方形・角の格子に通すゲスト (`guest/gdipline.c`)。"
 golden = true
@@ -2928,6 +2934,12 @@ codepage = 1252
 [[guest]]
 name = "gdippath"
 about = "GDI+ の道 (GpPath) の 17 個の関数を、点の種類・長方形・楕円・多角形の格子に通すゲスト (`guest/gdippath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippen"
+about = "GDI+ のペン (GpPen)・領域 (GpRegion) を作る関数と消す関数と、GdipAlloc・GdipFree を、単位の番号・長方形・大きさの格子に通すゲスト (`guest/gdippen.c`)。"
 golden = true
 codepage = 1252
 
