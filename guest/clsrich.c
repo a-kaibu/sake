@@ -14,7 +14,7 @@
 #endif
 
 IMPORT BOOL WINAPI GetClassInfoA(HINSTANCE instance, LPCSTR name, WNDCLASSA *info);
-IMPORT HMODULE WINAPI LoadLibraryA(LPCSTR name);
+IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
 
 #define MARK 1234u
 
