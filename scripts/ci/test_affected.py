@@ -355,6 +355,25 @@ fn main() {
                 self.assertEqual({flag for flag in flags if "target/" in flag}, {f"-Finclude=glob:target/**/{name}" for name in tables})
             self.commit({path: before.get(path) for path in files})
 
+    def test_flux_shared_generator_value_selects_each_output(self):
+        script = "crates/sake/build.rs"
+        source = ('fn main() {\n    let shared = parse(1);\n'
+                  '    write(out.join("first_table.rs"), &shared);\n'
+                  '    write(out.join("second_table.rs"), &shared);\n}\n')
+        self.commit({script: source})
+        change = self.change({script: source.replace("parse(1)", "parse(2)")})
+        self.assertEqual(affected.generated(change), {"first_table.rs", "second_table.rs"})
+
+    def test_flux_follows_dependencies_in_each_nested_module(self):
+        script = "crates/sake/build.rs"
+        emit = "crates/sake/build/emit.rs"
+        self.commit({script: 'fn main() {\n    let shared = fold::generate();\n'
+                             '    write(out.join("first_table.rs"), &shared);\n}\n',
+                     "crates/sake/build/fold/a.rs": "fn make() { emit::write(); }\n",
+                     "crates/sake/build/fold/z.rs": "fn other() {}\n",
+                     emit: "fn write() {}\n"})
+        self.assertEqual(affected.generated(self.change({emit: "fn write() { update(); }\n"})), {"first_table.rs"})
+
     def test_flux_always_gets_a_set_of_sources(self):
         # -Finclude が一つも無いと、Flux は全てを検査する。
         change = self.change({"README.md": "x"})
@@ -385,6 +404,14 @@ fn main() {
                 found = affected.jobs(change, affected.select_tests(change, TABLE), affected.select_proofs(change, table, list(table)))
                 self.assertEqual(set(found), names)
                 self.assertEqual({name for name, on in found.items() if on}, wanted)
+
+    def test_wasm_build_includes_linux_personality(self):
+        for path in ("crates/sake-linux/src/lib.rs", "crates/sake-linux/Cargo.toml"):
+            with self.subTest(path):
+                change = self.change({path: "x"})
+                found = affected.jobs(change, set(), set())
+                self.assertTrue(found["wasm"])
+                self.assertTrue(found["arm64"])
 
     def test_a_job_whose_steps_or_scripts_changed_runs(self):
         steps = "jobs:\n  bench:\n    steps:\n      - run: scripts/ci/apt.sh valgrind\n\n  flux:\n    steps:\n      - run: scripts/ci/flux.sh\n"

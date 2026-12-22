@@ -73,7 +73,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 132] = [
+pub static INTERFACES: [&Interface; 141] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -166,6 +166,15 @@ pub static INTERFACES: [&Interface; 132] = [
     &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,
     &crate::win::d2d1::vtables::ID2D1STROKESTYLE1,
     &crate::win::d2d1::vtables::ID2D1DRAWINGSTATEBLOCK1,
+    &crate::win::d2d1::vtables::ID2D1HWNDRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1BITMAPRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1BITMAP,
+    &crate::win::d2d1::vtables::ID2D1SOLIDCOLORBRUSH,
+    &crate::win::d2d1::vtables::ID2D1LINEARGRADIENTBRUSH,
+    &crate::win::d2d1::vtables::ID2D1GRADIENTSTOPCOLLECTION,
+    &crate::win::d2d1::vtables::ID2D1DEVICECONTEXT,
+    &crate::win::d2d1::vtables::ID2D1GDIINTEROPRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1DEVICE,
     &crate::win::dinput8::vtables::IDIRECTINPUT8A,
     &crate::win::dinput8::vtables::IDIRECTINPUT8W,
     &crate::win::dinput8::vtables::IDIRECTINPUT8_UNKNOWN,

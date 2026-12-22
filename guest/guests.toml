@@ -5077,6 +5077,21 @@ about = "Direct2D の工場 (ID2D1Factory) と、図形・線の書式・描画�
 golden = true
 
 [[guest]]
+name = "d2dbegin"
+about = "Direct2D の BeginDraw と EndDraw の間の順の誤り、切り抜きの数、印、描画の状態の写しと戻しのゲスト (`guest/d2dbegin.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dbitmap"
+about = "Direct2D のビットマップの作り方、値を読む方法、写す方法の答えのゲスト (`guest/d2dbitmap.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dbrush"
+about = "Direct2D の単色と線形グラデーションのブラシと色の並びの作り方、照会、参照の数、値の変え方のゲスト (`guest/d2dbrush.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dload"
 about = "d2d1.dll を名前だけで読み込み、放し、読み込み直したときの最後のエラーと、名前で引く関数のゲスト (`guest/d2dload.c`)。"
 golden = true
@@ -5094,6 +5109,21 @@ about = "d2d1.dll の行列・三角関数・色空間の関数へ NULL の番�
 golden = true
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "d2dorder"
+about = "Direct2D の描く命令が画素になる順番 (残った切り抜き・途中の描画先・書き換えたビットマップ) のゲスト (`guest/d2dorder.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dpaint"
+about = "Direct2D のウィンドウの描画先へ描いた長方形・ビットマップ・グラデーション・切り抜きの画素のゲスト (`guest/d2dpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dtarget"
+about = "Direct2D のウィンドウの描画先と、それに合わせた描画先の作り方、照会、参照の数、状態と大きさの変え方のゲスト (`guest/d2dtarget.c`)。"
+golden = true
 
 [[guest]]
 name = "localealt"
