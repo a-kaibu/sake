@@ -3,7 +3,7 @@
 //! Direct3D の実行系が CI の Windows の描画装置 (Microsoft Basic Render Driver) で出す画素とビットまで同じ。規則は kikizake の
 //! spec/d3d9draw.txt (節 D3D9.*) が測り、scripts/ci/kikizake.py の d3d8draw の組が、記録した全ての場合をここと照らす。
 //!
-//! 流れ: [`vertex`] が頂点を画面に置き、[`draw`] が形に組み、[`clip`] が切り、[`cover`]・[`line`] が画素を選び、[`plane`] が値を補間し、
+//! 流れ: [`vertex`] が頂点を画面に置き、[`draw`] が形に組み、[`triangle`]・[`segment`] が ([`clip`] で) 切り、[`cover`]・[`line`] が画素を選び、[`plane`] が値を補間し、
 //! [`stage`] がテクスチャ ([`texture`]) と混ぜ、[`pixel`] が試して描く先へ書く。
 
 mod aniso;
@@ -17,16 +17,18 @@ mod format;
 mod line;
 mod pixel;
 mod plane;
+mod segment;
 mod stage;
 mod texgen;
 mod texture;
+mod triangle;
 mod vertex;
 
 #[cfg(kani)]
 mod proofs;
 
 pub(in crate::win) use self::blend::Blend;
-pub(in crate::win) use self::draw::{Cull, Pipeline, Refusal, Shape};
+pub(in crate::win) use self::draw::{Cull, Pipeline, Shape};
 pub(in crate::win) use self::format::Format;
 pub(in crate::win) use self::pixel::{AlphaTest, Compare, Depth, Depths, Fog, FogMode, Grain, Output, Stencil, StencilOp, Target};
 pub(in crate::win) use self::stage::Stage;

@@ -187,6 +187,15 @@ impl Format {
         matches!(self.shape, Shape::Bytes(channels) if channels.iter().all(|channel| channel.lane != Lane::Luminance))
     }
 
+    /// 線形の標本が整数の計算になる形式か。
+    ///
+    /// # 契約
+    /// - 後: パレットと塊の形式と、[`Self::mixes_whole`] の形式なら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self) -> bool)]
+    pub(super) fn sums_whole(self) -> bool {
+        self.is_indexed() || self.side() == 4 || self.mixes_whole()
+    }
+
     /// 使わない (X の) 桁があるか。
     ///
     /// # 契約

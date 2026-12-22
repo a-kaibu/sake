@@ -193,26 +193,21 @@ impl Blend {
         Some(Blend { source: Factor::of(source)?, target: Factor::of(target)?, mix: Mix::of(mix)? })
     }
 
-    /// 8 ビットの描く先の、元 `source` と先 `target` を混ぜた色。`padded` ならアルファの無い描く先。
+    /// 8 ビットの描く先の、元 `source` と先 `target` を混ぜた色。
     ///
     /// # 契約
     /// - 後: 段ごとの、8 ビットへ丸めた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれも 8 ビット
-    #[flux_rs::spec(fn(Self, [u8; _], [u8; _], bool) -> [u8; _])]
-    pub(super) fn whole(self, source: Rgba<u8>, target: Rgba<u8>, padded: bool) -> Rgba<u8> {
-        let nearest = padded || [self.source, self.target].iter().any(|factor| factor.term == Term::Saturated);
+    #[flux_rs::spec(fn(Self, [u8; _], [u8; _]) -> [u8; _])]
+    pub(super) fn whole(self, source: Rgba<u8>, target: Rgba<u8>) -> Rgba<u8> {
         lanes(source, target, |value| !value).map(|lane| {
             let of = |factor: Factor| {
                 let value = factor.term.value(&lane, 0, u8::MAX);
                 if factor.inverted { !value } else { value }
             };
             let (from, to) = (of(self.source), of(self.target));
-            let (one, two) = if nearest {
-                (i32::from(lane.source).wrapping_mul(i32::from(from)), i32::from(lane.target).wrapping_mul(i32::from(to)))
-            } else {
-                (product(lane.source, from, self.source == ONE), product(lane.target, to, self.target == ONE))
-            };
+            let (one, two) = (product(lane.source, from, self.source == ONE), product(lane.target, to, self.target == ONE));
             let sum = match self.mix {
                 Mix::Add => one.wrapping_add(two),
                 Mix::Subtract => one.wrapping_sub(two),
@@ -221,8 +216,7 @@ impl Blend {
                 Mix::Most => return lane.source.max(lane.target),
             }
             .max(0);
-            let made = if nearest { sum.wrapping_mul(2).wrapping_add(255) / 510 } else { sum.wrapping_add(128) >> 8 };
-            let [made, ..] = made.min(255).to_le_bytes();
+            let [made, ..] = (sum.wrapping_add(128) >> 8).min(255).to_le_bytes();
             made
         })
     }
@@ -254,12 +248,12 @@ impl Blend {
     /// 色 `source` を、先の画素の色 `target` に混ぜた色。`whole` は描く先の段がどれも 8 ビットか、`padded` は X の桁があるか。
     ///
     /// # 契約
-    /// - 後: 8 ビットの描く先なら [`Self::whole`]、他は [`Self::real`] @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: X の桁の無い 8 ビットの描く先で、割合に SRCALPHASAT が無ければ [`Self::whole`]、他は [`Self::real`] @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(Self, [f32; _], [f32; _], (bool, bool)) -> [f32; _])]
     pub(super) fn mixed(self, source: Rgba, target: Rgba, (whole, padded): (bool, bool)) -> Rgba {
-        if crate::k(150) && (padded || [self.source, self.target].iter().any(|f| f.term == Term::Saturated)) { return self.real(source, target); }
-        if whole { self.whole(source.map(byte), target.map(byte), padded).map(share) } else { self.real(source, target) }
+        let is_real = padded || [self.source, self.target].iter().any(|factor| factor.term == Term::Saturated);
+        if whole && !is_real { self.whole(source.map(byte), target.map(byte)).map(share) } else { self.real(source, target) }
     }
 }

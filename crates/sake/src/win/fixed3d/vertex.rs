@@ -3,7 +3,8 @@
 //! 節: D3D9.DRAW.XYZ (WORLD・VIEW・PROJECTION の積を先に作り、行のベクトルに掛け、w の逆数を掛けてビューポートへ置く。どれも単精度)、
 //! D3D9.DRAW.POINTSIZE、D3D9.DRAW.STRIDE (形の後ろのバイトは読まない)。
 
-use super::color::{Rgba, color};
+use super::clip::{Corner, DEPTHS, SIDES};
+use super::color::{Rgba, byte, color, share};
 use super::stage::{STAGES, Stage};
 use super::texgen::{Matrix, Seen, product, through, turned};
 
@@ -19,12 +20,6 @@ const SETS: usize = 10;
 pub(super) struct Values<T = f32>([T; COUNT]);
 
 impl Values {
-    pub(super) fn colour(&self) -> Vec<f32> { self.0[2..10].iter().map(|v| v * 255.0).collect() }
-    pub(super) fn quant(mut self) -> Self {
-        let mode = (100..104).find(|m| crate::k(*m));
-        if let Some(m) = mode { for v in &mut self.0[2..10] { let x = *v * 255.0; *v = (match m { 100 => x.floor(), 101 => x.round(), 102 => x.ceil(), _ => (x * 256.0).floor() / 256.0 }) / 255.0; } }
-        self
-    }
     /// 奥行 `z`、同次の座標の逆数 `rhw`、色、反射の色、段ごとの座標の一揃い。
     ///
     /// # 契約
@@ -55,7 +50,32 @@ impl Values {
         self
     }
 
-    pub(super) fn shared(mut self, rhw: f32) -> Self { for value in self.0.iter_mut().skip(NEAR) { *value /= rhw; } self }
+    /// 遠近で割る値だけを `rhw` で割った一揃い。
+    ///
+    /// # 契約
+    /// - 後: 奥行と同次の座標の逆数は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(Self, f32) -> Self)]
+    pub(super) fn divided(mut self, rhw: f32) -> Self {
+        for value in self.0.iter_mut().skip(NEAR) {
+            *value /= rhw;
+        }
+        self
+    }
+
+    /// 色と反射の色を 8 ビットへ丸めた一揃い。
+    ///
+    /// # 契約
+    /// - 後: 他の値は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self) -> Self)]
+    pub(super) fn rounded(mut self) -> Self {
+        for value in self.0.iter_mut().skip(NEAR).take(SETS.saturating_sub(NEAR)) {
+            *value = share(byte(*value));
+        }
+        self
+    }
+
     /// 同次の座標の逆数を `rhw` に替えた一揃い。
     ///
     /// # 契約
@@ -198,6 +218,50 @@ pub(super) struct Vertex {
     pub(super) clip: Option<[f32; 4]>,
     /// 点の大きさ。
     pub(super) size: PointSize,
+    /// 同じ描画の前の形で切ったか。
+    pub(super) cut: bool,
+}
+
+impl Vertex {
+    /// 切り取りの空間の頂点 `corner` を、画面 `view` に置いた頂点。`shift` は左上の端に足す値。
+    ///
+    /// # 契約
+    /// - 後: 同次の座標の逆数も作り直した頂点 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(Corner<[f32; _]>, &View, f32) -> Self)]
+    pub(super) fn cornered(Corner { place, values }: Corner<[f32; 4]>, view: &View, shift: f32) -> Self {
+        let [_, _, _, w] = place;
+        let rhw = 1.0 / w;
+        Vertex { place: view.screen(place, rhw, shift), values: values.with_rhw(rhw), clip: Some(place), size: PointSize { raw: 1.0, drawn: 1.0 }, cut: false }
+    }
+
+    /// ビューポート `view` の外か。
+    ///
+    /// # 契約
+    /// - 後: 変換する頂点なら切り取りの空間のどれかの面の外、変換した頂点なら端の外 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &View) -> bool)]
+    pub(super) fn leaves(&self, view: &View) -> bool {
+        let [x, y] = self.place;
+        match self.clip {
+            Some(place) => SIDES.iter().chain(&DEPTHS).any(|side| side.beyond(place) < 0.0),
+            None => x < 0.0 || y < 0.0 || x > f32::from(view.width) || y > f32::from(view.height),
+        }
+    }
+
+    /// 切り始める頂点を選ぶ、左からの順の値。
+    ///
+    /// # 契約
+    /// - 後: 画面の横と縦の位置。前の形で切った頂点は、切り取りの空間の (同次の座標を掛けた) 横の位置 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &View) -> [f32; _])]
+    pub(super) fn left(&self, view: &View) -> [f32; 2] {
+        let [x, y] = self.place;
+        match self.clip {
+            _ if !self.cut => [x, y],
+            Some([x, _, _, _]) => [x, y],
+            None => [(x / (f32::from(view.width) / 2.0) - 1.0) / self.values.rhw(), y],
+        }
+    }
 }
 
 /// 頂点の形 (D3DFVF)。
@@ -406,7 +470,7 @@ impl<'a> Placer<'a> {
             let [x, y, z, rhw] = place.map(f32::from_bits);
             let sets = self.stages.each_ref().map(|stage| stage.coordinates.passed(&sets));
             let (left, top) = (f32::from(self.view.x), f32::from(self.view.y));
-            return Some(Vertex { place: [x - left, y - top], values: Values::new(z, rhw, diffuse, specular, sets), clip: None, size: self.points.size(size, None) });
+            return Some(Vertex { place: [x - left, y - top], values: Values::new(z, rhw, diffuse, specular, sets), clip: None, size: self.points.size(size, None), cut: false });
         }
         let [x, y, z] = place.first_chunk::<3>()?.map(f32::from_bits);
         let camera = through(through([x, y, z, 1.0], &self.space.world), &self.space.view);
@@ -423,6 +487,7 @@ impl<'a> Placer<'a> {
             values: Values::new(self.view.near + (depth * rhw) * (self.view.far - self.view.near), rhw, diffuse, specular, sets),
             clip: Some(clip),
             size: self.points.size(size, Some((far, f32::from(self.view.height)))),
+            cut: false,
         })
     }
 }

@@ -7,7 +7,7 @@
 use super::aniso::Footprint;
 use super::color::Rgba;
 use super::texgen::Coordinates;
-use super::texture::Texture;
+use super::texture::{Sums, Texture};
 use crate::win::single::narrow;
 
 /// テクスチャの段の数。
@@ -282,7 +282,6 @@ pub(in crate::win) struct Stage<'a> {
     bump: [f32; 4],
     /// 明るさに掛ける値と足す値 (D3DTSS_BUMPENVLSCALE・BUMPENVLOFFSET)。
     luminance: [f32; 2],
-    codes: [u32; 2],
 }
 
 /// 段の演算の番号と引数の語: 演算、零番目・一つ目・二つ目の引数。
@@ -298,7 +297,7 @@ impl<'a> Stage<'a> {
     /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(Words, Words, Option<Texture>, Coordinates, ([f32; _], [f32; _])) -> Option<Self>)]
     pub(in crate::win) fn new(color: Words, alpha: Words, texture: Option<Texture<'a>>, coordinates: Coordinates, (bump, luminance): ([f32; 4], [f32; 2])) -> Option<Self> {
-        Some(Stage { color: Combine::of(color.0, color.1)?, alpha: Combine::of(alpha.0, alpha.1)?, texture, coordinates, bump, luminance, codes: [color.0, alpha.0] })
+        Some(Stage { color: Combine::of(color.0, color.1)?, alpha: Combine::of(alpha.0, alpha.1)?, texture, coordinates, bump, luminance })
     }
 
     /// 次の段のテクスチャを掛けるか (PREMODULATE)。
@@ -424,6 +423,8 @@ pub(super) trait Varied {
 pub(super) struct Chain<'a> {
     /// 働く段。
     steps: Vec<Step<'a>>,
+    /// 標本の整数の和の、端数の扱い。
+    sums: Sums,
     /// 頂点が反射の色を持つか。
     shines: bool,
     /// D3DRS_TEXTUREFACTOR の色。
@@ -441,7 +442,6 @@ struct Registers {
     shines: bool,
     /// 前の段の答え。
     current: Rgba,
-    open: Rgba,
     /// 段の標本。
     texel: Option<Rgba>,
     /// D3DRS_TEXTUREFACTOR。
@@ -484,8 +484,9 @@ impl<'a> Chain<'a> {
                 break;
             }
         }
-        crate::PLAIN.store(steps.iter().all(|s| matches!(s.stage.color.operation, Operation::First { ahead: false } | Operation::Second) && matches!(s.stage.alpha.operation, Operation::First { ahead: false } | Operation::Second)), std::sync::atomic::Ordering::Relaxed);
-        Chain { steps, shines, factor }
+        let picks = |combine: &Combine| matches!(combine.operation, Operation::First { ahead: false } | Operation::Second);
+        let sums = if steps.iter().all(|step| picks(&step.stage.color) && picks(&step.stage.alpha)) { Sums::Floored } else { Sums::Kept };
+        Chain { steps, sums, shines, factor }
     }
 
     /// 値 `input` の画素の色。
@@ -495,17 +496,20 @@ impl<'a> Chain<'a> {
     #[flux_rs::spec(fn(&Self, &V) -> [f32; _])]
     pub(super) fn color<V: Varied>(&self, input: &V) -> Rgba {
         let diffuse = input.diffuse();
-        let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, open: diffuse, texel: None, factor: self.factor };
-        let (mut lc, mut la) = (0u32, 0u32);
+        let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, texel: None, factor: self.factor };
+        let mut settled: Option<&Stage<'_>> = None;
         for step in &self.steps {
             let before = registers.texel;
-            if step.sampled { let made = step.sample(input, before.unwrap_or_default()); if made.is_some() || !crate::k(122) { registers.texel = made; } }
-            if crate::k(1000) { eprintln!(" S{} all {:?} cur {:?}", step.index, step.sample(input, before.unwrap_or_default()).map(|v| v.map(|x| x*255.0)), registers.current.map(|x| x*255.0)); }
+            if step.sampled {
+                registers.texel = step.sample(input, before.unwrap_or_default(), self.sums);
+            }
             match step.work {
                 Work::Combine { opacity, ahead } => {
-                    registers.open = registers.current; { let [r, g, b, a] = registers.current; let c = |v: f32, base: u32, code: u32| if crate::k(base + code) || (base == 200 && crate::k(500 + la)) || (base == 300 && (crate::k(124) && matches!(lc, 2 | 3) || crate::k(400 + lc))) || (code > 100) { v } else { v.clamp(0.0, 1.0) }; registers.current = [c(r, 200, lc), c(g, 200, lc), c(b, 200, lc), c(a, 300, la)]; lc = step.stage.codes[0]; la = step.stage.codes[1]; } registers.current = step.combined(&registers, opacity);
+                    registers.current = settled.map_or(registers.current, |stage| stage.settled(registers.current));
+                    settled = Some(step.stage);
+                    registers.current = step.combined(&registers, opacity);
                     if let Some((index, texture)) = ahead {
-                        let next = texture.sample(input.coordinates(index), || input.footprint(index));
+                        let next = texture.sample(input.coordinates(index), || input.footprint(index), self.sums);
                         registers.current = step.stage.premodulated(registers.current, next);
                     }
                 }
@@ -537,6 +541,19 @@ impl Stage<'_> {
         }
     }
 
+    /// この段の答え `made` を、次の段が読む値。
+    ///
+    /// # 契約
+    /// - 後: 0 から 1 で止めた値。アルファの演算が ADDSMOOTH なら色を、色の演算が引数を選ぶだけならアルファを、止めない (D3D8.STAGE.CLAMP) @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(&Self, [f32; _]) -> [f32; _])]
+    fn settled(&self, made: Rgba) -> Rgba {
+        let ([red, green, blue, alpha], [r, g, b, a]) = (made.map(|value| value.clamp(0.0, 1.0)), made);
+        let [red, green, blue] = if self.alpha.operation == Operation::SmoothSum { [r, g, b] } else { [red, green, blue] };
+        [red, green, blue, if matches!(self.color.operation, Operation::First { ahead: false } | Operation::Second) { a } else { alpha }]
+    }
+
     /// 答え `made` に、次の段の標本 `next` を掛けた色。
     ///
     /// # 契約
@@ -557,17 +574,17 @@ impl Step<'_> {
     /// # 契約
     /// - 拒む: テクスチャが無ければ `None`
     /// - 後: 前が凹凸の段なら、`before` の赤と緑で動かした座標の標本に明るさを掛けた色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &V, [f32; _]) -> Option<[f32; _]>)]
-    fn sample<V: Varied>(&self, input: &V, before: Rgba) -> Option<Rgba> {
+    #[flux_rs::spec(fn(&Self, &V, [f32; _], Sums) -> Option<[f32; _]>)]
+    fn sample<V: Varied>(&self, input: &V, before: Rgba, sums: Sums) -> Option<Rgba> {
         let texture = self.stage.texture.as_ref()?;
         let [u, v] = input.coordinates(self.index);
         let footprint = || input.footprint(self.index);
         let Some(bump) = self.moved else {
-            return Some(texture.sample([u, v], footprint));
+            return Some(texture.sample([u, v], footprint, sums));
         };
         let [du, dv, light, _] = before.map(f64::from);
         let [m00, m01, m10, m11] = bump.bump.map(f64::from);
-        let [red, green, blue, alpha] = texture.sample([u + (m00 * du + m10 * dv), v + (m01 * du + m11 * dv)], footprint);
+        let [red, green, blue, alpha] = texture.sample([u + (m00 * du + m10 * dv), v + (m01 * du + m11 * dv)], footprint, sums);
         if bump.color.operation != (Operation::Bump { bright: true }) {
             return Some([red, green, blue, alpha]);
         }
@@ -638,7 +655,7 @@ impl Registers {
         let Some(Argument { source, replicate, complement }) = argument else { return [0.0; 4] };
         let mut color = match source {
             Source::Diffuse => self.diffuse,
-            Source::Current => if replicate && !crate::k(120) && !(crate::k(121) && part == Part::Alpha) { self.open } else { self.current },
+            Source::Current => self.current,
             Source::Texture => self.texel.unwrap_or_default(),
             Source::Factor => self.factor,
             Source::Specular => match (self.shines, part) {
@@ -664,7 +681,7 @@ impl Registers {
             Share::Diffuse => self.diffuse,
             Share::Texture => self.texel.unwrap_or_default(),
             Share::Factor => self.factor,
-            Share::Current => self.current.map(|v| v.clamp(0.0, 1.0)),
+            Share::Current => self.current.map(|value| value.clamp(0.0, 1.0)),
         };
         alpha
     }

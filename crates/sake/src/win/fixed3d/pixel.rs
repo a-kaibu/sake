@@ -382,7 +382,6 @@ impl Output {
             }
             self.finished(chain.color(input), input)
         };
-        if crate::k(1000) { eprintln!("P {x},{y} z {} src {:?} dif {:?} spec {:?} t0 {:?}", input.depth(), made.map(|v| v * 255.0), input.diffuse().map(|v| v * 255.0), input.specular().map(|v| v * 255.0), input.coordinates(0)); }
         let all = self.lanes & 0xF == 0xF;
         if self.blend.is_none() && all {
             target.format.write(made, pixel);

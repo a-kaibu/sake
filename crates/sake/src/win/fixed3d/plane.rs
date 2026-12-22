@@ -59,7 +59,7 @@ impl Places {
         let ([x1, y1], [x2, y2], area) = self.edges();
         let (one, two) = (b - a, c - a);
         let Places([origin, _, _]) = *self;
-        Plane { constant: a, slope: if crate::k(5) { let s = 1.0 / area; [(one * y2 - two * y1) * s, (two * x1 - one * x2) * s] } else { [(one * y2 - two * y1) / area, (two * x1 - one * x2) / area] }, origin }
+        Plane { constant: a, slope: [(one * y2 - two * y1) / area, (two * x1 - one * x2) / area], origin }
     }
 
     /// 位置 0 の値に変化を足す平面。
@@ -89,7 +89,7 @@ impl Plane {
     #[flux_rs::spec(fn(&Self, [f32; _]) -> f32)]
     fn at(&self, [x, y]: [f32; 2]) -> f32 {
         let ([across, down], [left, top]) = (self.slope, self.origin);
-        if crate::k(2) { self.constant + across * (x - left) + down * (y - top) } else if crate::k(3) { down.mul_add(y - top, across.mul_add(x - left, self.constant)) } else if crate::k(4) { across.mul_add(x - left, down.mul_add(y - top, self.constant)) } else { self.constant + down * (y - top) + across * (x - left) }
+        self.constant + down * (y - top) + across * (x - left)
     }
 }
 
@@ -168,11 +168,23 @@ impl Near {
     /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(Self, f32, f32) -> f32)]
     fn restored(self, value: f32, weight: f32) -> f32 {
-        let value = value * (if crate::k(20) { 1.0000005 } else if crate::k(21) { 0.9999995 } else if crate::k(22) { 1.00001 } else if crate::k(23) { 0.99999 } else { 1.0 });
         match self {
             Near::Even => value,
-            Near::Divided => if crate::k(1) { value * (1.0 / weight) } else { value / weight },
+            Near::Divided => value / weight,
             Near::Scaled => value * weight,
+        }
+    }
+
+    /// 補間した一揃い `values` の、遠近の値を戻した一揃い。
+    ///
+    /// # 契約
+    /// - 後: 割るか、逆数を掛けた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self, Values) -> Values)]
+    pub(super) fn whole(self, values: Values) -> Values {
+        match self {
+            Near::Even => values,
+            Near::Divided => values.divided(values.rhw()),
+            Near::Scaled => values.weighed(1.0 / values.rhw()),
         }
     }
 }
@@ -241,7 +253,7 @@ impl Varied for Spot<'_> {
     }
 }
 
-/// 点と線の画素の値。
+/// 点の画素の値。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Even(pub(super) Values);
 
@@ -278,11 +290,18 @@ impl Varied for Even {
     }
 }
 
-/// 点と線の画素の値。
+/// 線の画素の値。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Along { pub(super) values: Values, pub(super) quad: [Values; 2], pub(super) tall: bool }
+pub(super) struct Run {
+    /// 画素の中心の値。
+    pub(super) values: Values,
+    /// 長い向きの、画素を含む偶数番目からの 2 画素の値。
+    pub(super) pair: [Values; 2],
+    /// 縦に長いか。
+    pub(super) tall: bool,
+}
 
-impl Varied for Along {
+impl Varied for Run {
     #[flux_rs::spec(fn(&Self) -> f32)]
     fn depth(&self) -> f32 {
         self.values.depth()
@@ -311,9 +330,8 @@ impl Varied for Along {
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     #[flux_rs::spec(fn(&Self, usize) -> Footprint)]
     fn footprint(&self, stage: usize) -> Footprint {
-        let [one, two] = self.quad.map(|v| divided(v.coordinates_of(stage)));
-        let ([u, v], [ru, rv]) = (one, two);
-        let along = [narrow(ru - u), narrow(rv - v)];
+        let [[u, v], [next_u, next_v]] = self.pair.map(|values| divided(values.coordinates_of(stage)));
+        let along = [narrow(next_u - u), narrow(next_v - v)];
         if self.tall { Footprint { across: [0.0; 2], down: along } } else { Footprint { across: along, down: [0.0; 2] } }
     }
 }

@@ -159,7 +159,7 @@ impl Coordinates {
 /// 頂点の組 `sets` の `index` 番目の、行のベクトル。
 ///
 /// # 契約
-/// - 後: 組の数、1、残りは 0。無い組は (0, 0, 1, 0)、数が一つの組は 0 に続く残り @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 組の数、1、残りは 0。無い組はどれも 0 (Direct3D 8)、数が一つの組は 0 に続く残り @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (無ければ 0)
 #[flux_rs::spec(fn(&[&[u32]], u32) -> [f32; _])]
@@ -170,7 +170,7 @@ fn row(sets: &[&[u32]], index: u32) -> [f32; 4] {
         *value = word;
     }
     match (words.len(), made) {
-        (0, _) => if crate::k(190) { [0.0, 0.0, 0.0, 1.0] } else if crate::k(191) { [0.0, 0.0, 1.0, 1.0] } else if crate::k(192) { [0.0; 4] } else { [0.0, 0.0, 1.0, 0.0] },
+        (0, _) => [0.0; 4],
         (1, [_, _, z, q]) => [0.0, 0.0, z, q],
         (_, made) => made,
     }

@@ -1,11 +1,12 @@
 //! テクスチャの標本: 座標の外の扱い、点と線形の混ぜ。細長い足跡の混ぜは [`super::aniso`]。
 //!
 //! 節: D3D9.TEX.ADDRESS、D3D9.TEX.POINT (座標を 1/64 テクセルへ丸めてから切り捨てる)、D3D9.TEX.LINEAR (0.5 を引いた座標の端数を 1/32 へ切り捨てた
-//! 重み。8 ビットの形式の和は 255 分の一へ切り捨てる)、D3D9.TEX.MAGONLY (段が一つのテクスチャは縮めても MAGFILTER で読む)、
+//! 重み。整数の和は [`Sums`])、D3D9.TEX.MAGONLY (段が一つのテクスチャは縮めても MAGFILTER で読む)、
 //! D3D9.TEX.FILTEROTHER。
 
 use super::aniso::{Footprint, spread};
-use super::color::{Rgba, share};
+use super::clip::along;
+use super::color::{Rgba, byte, share};
 use super::format::Format;
 use crate::guest::host_len;
 use crate::win::single::floor_i32;
@@ -139,6 +140,32 @@ pub(super) enum Weighted {
     Real(Rgba),
 }
 
+/// 整数の重みの和を割合にするときの、255 分の一に足りない端数の扱い (D3D8.TEX.SUMS)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Sums {
+    /// 切り捨てる。どの段も引数を選ぶだけのとき。
+    Floored,
+    /// 残す。
+    Kept,
+}
+
+impl Sums {
+    /// 重みの和 `sum` の割合。`whole` は全ての重み。
+    ///
+    /// # 契約
+    /// - 後: 255 が全ての値で、端数は切り捨てるか残す @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 重みは 1024 以下、値は 255 以下で、和は単精度の仮数に収まる
+    #[flux_rs::spec(fn(Self, u32, u32) -> f32)]
+    pub(super) fn share(self, sum: u32, whole: u32) -> f32 {
+        let over = |value: u32| crate::win::single::narrow(f64::from(value));
+        match self {
+            Sums::Floored => over(sum.checked_div(whole).unwrap_or(0)) / 255.0,
+            Sums::Kept => over(sum) / over(whole) / 255.0,
+        }
+    }
+}
+
 /// 線形の標本の座標 `at` (テクセルの単位) の、前のテクセルの番号と、次のテクセルの重み ([`STEPS`] が全て)。
 ///
 /// # 契約
@@ -147,8 +174,6 @@ pub(super) enum Weighted {
 /// 篩型で絞らない: 座標はどの値でも (収まらなければ端で止まる)
 #[flux_rs::spec(fn(f64) -> (i32, i32))]
 fn step(at: f64) -> (i32, i32) {
-    if crate::k(34) { let a = at as f32 - 0.5; let w = a.floor(); return (w as i32, ((a - w) * STEPS as f32) as i32); }
-    if crate::k(35) { let a = (at * f64::from(STEPS)).round() as i32 - STEPS / 2; return (a.div_euclid(STEPS), a.rem_euclid(STEPS)); }
     let at = at - 0.5;
     let whole = at.floor();
     (floor_i32(whole), floor_i32((at - whole) * f64::from(STEPS)))
@@ -178,13 +203,13 @@ impl Texture<'_> {
     /// 番号 (`column`, `row`) のテクセルの、8 ビットの値。
     ///
     /// # 契約
-    /// - 前: [`Format::is_whole`] の形式 @caller
-    /// - 後: 縁の外なら縁の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 縁の外なら縁の色。8 ビットでない形式は最も近い値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (内へ写す)
     #[flux_rs::spec(fn(&Self, i32, i32) -> [u8; _])]
     fn whole(&self, column: i32, row: i32) -> Rgba<u8> {
-        self.raw(column, row).map_or_else(|| super::color::bytes(self.border), |(raw, _)| self.format.whole(raw, self.palette))
+        let read = |(raw, at)| if self.format.is_whole() { self.format.whole(raw, self.palette) } else { self.format.real(raw, at, self.palette).map(byte) };
+        self.raw(column, row).map_or_else(|| super::color::bytes(self.border), read)
     }
 
     /// 番号 (`column`, `row`) のテクセルの割合。
@@ -215,7 +240,7 @@ impl Texture<'_> {
             (left, bottom, near.saturating_mul(below)),
             (right, bottom, far.saturating_mul(below)),
         ];
-        if self.format.is_whole() && !(crate::k(133) && (self.address.contains(&Address::Border) || !(self.format.mixes_whole() || self.format.is_indexed()))) {
+        if self.format.sums_whole() && !self.address.contains(&Address::Border) {
             let mut sums = [0u32; 4];
             for (column, row, weight) in parts {
                 if weight != 0 {
@@ -226,35 +251,14 @@ impl Texture<'_> {
             }
             return Weighted::Whole(sums);
         }
-        if crate::k(134) && self.format.side() == 4 && !self.address.contains(&Address::Border) {
-            let mut sums = [0u32; 4];
-            for (column, row, weight) in parts {
-                if weight != 0 {
-                    for (sum, value) in sums.iter_mut().zip(self.real(column, row)) {
-                        *sum = sum.saturating_add(weight.saturating_mul((value * 255.0).round_ties_even() as u32));
-                    }
-                }
-            }
-            return Weighted::Whole(sums);
-        }
-        if let Some(m) = (140..152).find(|m| crate::k(*m)) {
-            let t = [far, below].map(|w| small(w) / STEPS as f32);
-            let [a, b, c, d] = parts.map(|(x, y, _)| self.real(x, y));
-            let l = |a: f32, b: f32, t: f32| match (m - 140) % 4 { 0 => a + (b - a) * t, 1 => a * (1.0 - t) + b * t, 2 => (b - a).mul_add(t, a), _ => b * t + a * (1.0 - t) };
-            let mut out = [0.0; 4];
-            for i in 0..4 { out[i] = if m < 144 { l(l(a[i], b[i], t[0]), l(c[i], d[i], t[0]), t[1]) } else if m < 148 { l(l(a[i], c[i], t[1]), l(b[i], d[i], t[1]), t[0]) } else {
-                let w = parts.map(|(_, _, w)| small(w) / small(WHOLE));
-                match m { 148 => (a[i] * w[0] + b[i] * w[1]) + (c[i] * w[2] + d[i] * w[3]), 149 => (a[i] * w[0] + c[i] * w[2]) + (b[i] * w[1] + d[i] * w[3]), 150 => d[i] * w[3] + (c[i] * w[2] + (b[i] * w[1] + a[i] * w[0])), _ => ((d[i] * w[3] + c[i] * w[2]) + b[i] * w[1]) + a[i] * w[0] } } }
-            return Weighted::Real(out);
-        }
-        let mut sums = [0.0; 4];
-        for (column, row, weight) in parts {
-            let weight = small(weight) / small(WHOLE);
-            for (sum, value) in sums.iter_mut().zip(self.real(column, row)) {
-                *sum += value * weight;
-            }
-        }
-        Weighted::Real(sums)
+        // 縦に二組を混ぜてから、横に混ぜる。
+        let [across, down] = [far, below].map(|weight| small(weight) / small(STEPS.unsigned_abs()));
+        let [near, next, under, last] = parts.map(|(column, row, _)| self.real(column, row));
+        let mix = |a: Rgba, b: Rgba, t: f32| {
+            let ([ar, ag, ab, aa], [br, bg, bb, ba]) = (a, b);
+            [along(ar, br, t), along(ag, bg, t), along(ab, bb, t), along(aa, ba, t)]
+        };
+        Weighted::Real(mix(mix(near, under, down), mix(next, last, down), across))
     }
 
     /// 座標 (`u`, `v`) (1 が幅と高さ) の標本。`footprint` は画素の足跡。
@@ -263,9 +267,8 @@ impl Texture<'_> {
     /// - 後: 冒頭の規則の割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 座標はどの値でも
-    #[flux_rs::spec(fn(&Self, [f64; _], F) -> [f32; _])]
-    pub(super) fn sample<F: Fn() -> Footprint>(&self, [u, v]: [f64; 2], footprint: F) -> Rgba {
-        let [u, v] = [u, v].map(|a| if crate::k(31) { a + 1e-7 } else if crate::k(32) { a - 1e-7 } else if crate::k(33) { f64::from(a as f32) } else if crate::k(36) { a + 1e-5 } else if crate::k(37) { a - 1e-5 } else { a });
+    #[flux_rs::spec(fn(&Self, [f64; _], F, Sums) -> [f32; _])]
+    pub(super) fn sample<F: Fn() -> Footprint>(&self, [u, v]: [f64; 2], footprint: F, sums: Sums) -> Rgba {
         let (width, height) = (f64::from(self.width), f64::from(self.height));
         match self.filter {
             Filter::Point => {
@@ -274,18 +277,12 @@ impl Texture<'_> {
                 if self.format.is_whole() { self.whole(column, row).map(share) } else { self.real(column, row) }
             }
             Filter::Linear => match self.weighted(u * width, v * height) {
-                Weighted::Whole(sums) => {
-                    let [a, b] = footprint().squares(f32::from(self.width), f32::from(self.height));
-                    if crate::k(1000) { eprintln!("L {a} {b} {:?} at {:.4} {:.4}", sums.map(|s| s as f32 / WHOLE as f32), u*width*256.0, v*height*256.0); }
-                    let add = if crate::k(130) && a.max(b) > 1.0 { WHOLE / 2 } else if crate::k(131) && a.max(b) > 1.0 { WHOLE - 1 } else if crate::k(132) { WHOLE / 2 } else { 0 };
-                    if crate::k(160) && !crate::plain() { return sums.map(|sum| sum as f32 / WHOLE as f32 / 255.0) }
-                    sums.map(|sum| small((sum + add).checked_div(WHOLE).unwrap_or(0)) / 255.0)
-                }
-                Weighted::Real(sums) => { if crate::k(1000) { eprintln!("R {:?} at {:.6} {:.6}", sums.map(|s| s * 255.0), u * width * 256.0, v * height * 256.0); } sums }
+                Weighted::Whole(parts) => parts.map(|sum| sums.share(sum, WHOLE)),
+                Weighted::Real(made) => made,
             },
-            Filter::Anisotropic(most) => match spread(self, [u, v], footprint(), most) {
+            Filter::Anisotropic(most) => match spread(self, [u, v], (footprint(), most), sums) {
                 Some(color) => color,
-                None => Texture { filter: Filter::Linear, ..*self }.sample([u, v], footprint),
+                None => Texture { filter: Filter::Linear, ..*self }.sample([u, v], footprint, sums),
             },
         }
     }

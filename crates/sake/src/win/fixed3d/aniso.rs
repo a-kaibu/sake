@@ -4,7 +4,7 @@
 //! D3DTSS_MAXANISOTROPY を 2 の冪へ切り下げた数の標本を等しい間に並べる)。比が 1 以下なら線形の標本。
 
 use super::color::Rgba;
-use super::texture::{Texture, WHOLE, Weighted, small};
+use super::texture::{Sums, Texture, WHOLE, Weighted};
 use crate::win::single::narrow;
 
 /// 画素の足跡: 右と下へ 1 画素の、座標 (1 が幅と高さ) の変化。
@@ -39,9 +39,6 @@ const fn number(value: f32) -> f32 {
 }
 
 impl Footprint {
-    pub(super) fn squares(self, width: f32, height: f32) -> [f32; 2] {
-        [self.across, self.down].map(|[u, v]| (u * width).powi(2) + (v * height).powi(2))
-    }
     /// 大きさ `size` のテクスチャの上の、長い軸。`most` は D3DTSS_MAXANISOTROPY。
     ///
     /// # 契約
@@ -83,15 +80,15 @@ impl Footprint {
     }
 }
 
-/// 座標 `at` の、足跡 `footprint` に沿った標本の平均。
+/// 座標 `at` の、足跡 `footprint` に沿った標本の平均。`most` は D3DTSS_MAXANISOTROPY。
 ///
 /// # 契約
 /// - 拒む: 軸の比が 1 以下 (線形の標本になる) なら `None`
-/// - 後: 隣どうしの標本の平均を、一つになるまで繰り返した値。8 ビットの形式は標本を 255 の 1/64 へ、平均も切り捨てる @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 隣どうしの標本の平均を、一つになるまで繰り返した値。8 ビットの形式は標本を 255 の 1/64 へ切り捨て、平均の端数は `sums` で決まる @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 座標はどの値でも
-#[flux_rs::spec(fn(&Texture, [f64; _], Footprint, u32) -> Option<[f32; _]>)]
-pub(super) fn spread(texture: &Texture<'_>, at: [f64; 2], footprint: Footprint, most: u32) -> Option<Rgba> {
+#[flux_rs::spec(fn(&Texture, [f64; _], (Footprint, u32), Sums) -> Option<[f32; _]>)]
+pub(super) fn spread(texture: &Texture<'_>, at: [f64; 2], (footprint, most): (Footprint, u32), sums: Sums) -> Option<Rgba> {
     let size = [f32::from(texture.width), f32::from(texture.height)];
     let Axis { ratio, along, taps } = footprint.axis(size, most);
     if ratio <= 1.0 {
@@ -123,7 +120,7 @@ pub(super) fn spread(texture: &Texture<'_>, at: [f64; 2], footprint: Footprint, 
             Weighted::Real(sums) => reals.push(sums),
         }
     }
-    let whole = averaged(wholes, |a: u32, b: u32| a.midpoint(b)).map(|sums| sums.map(|sum| if crate::k(161) && !crate::plain() { sum as f32 / 64.0 / 255.0 } else { small(sum / 64) / 255.0 }));
+    let whole = averaged(wholes, |a: u32, b: u32| a.midpoint(b)).map(|parts| parts.map(|sum| sums.share(sum, 64)));
     whole.or_else(|| averaged(reals, f32::midpoint))
 }
 
