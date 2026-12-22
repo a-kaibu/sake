@@ -6,10 +6,10 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use kome::{ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId};
 
-use super::api::{WM_CLOSE, WM_NULL, WM_USER, own_window_or_fail, send, window_or_fail};
-use super::input::{WM_KEYDOWN, WM_KEYUP};
+use super::api::{own_window_or_fail, send, window_or_fail};
+use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Retrieve, retrieve_with};
-use super::{Filter, Hwnd, Message, Queue, Target, TickCount, WM_QUIT, WM_TIMER};
+use super::{Filter, Hwnd, Message, Queue, Target, TickCount, WM_TIMER};
 use crate::end::{End, or_limit};
 
 use crate::guest::Va;
@@ -171,8 +171,8 @@ pub(super) fn set_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, text): (u32,
 }
 
 /// # 契約
-/// - 拒む: HWND_BROADCAST、または投函できないメッセージなら `End`
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ積んで TRUE
+/// - 拒む: HWND_BROADCAST、または [`posting`] の拒むメッセージなら `End`
+/// - 後: [`LAST_MESSAGE`] を超える番号は INVALID_PARAMETER で FALSE。無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。[`posting`] が投函できないとしたメッセージはその最後のエラーで FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ [`posting`] の wParam で積んで TRUE @test(sake::guests postsys::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
 ///
@@ -184,10 +184,9 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
     if hwnd == HWND_BROADCAST {
         return Err(unsupported(API, User32Case::Broadcast));
     }
-    // 投函されたキーは機器入力と違い、キーの状態を変えず、繰り返しをまとめない。
-    let postable = matches!(message, WM_NULL | WM_CLOSE | WM_QUIT | WM_KEYDOWN | WM_KEYUP) || (WM_USER..0x1_0000).contains(&message);
-    if !postable {
-        return Err(unsupported(API, User32Case::OtherSystemRangeMessage));
+    // 番号の範囲はウィンドウより先に、番号ごとの投函の可否は後に見る (guest/postsys.golden の gone)。
+    if message > LAST_MESSAGE {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let owner = if hwnd == 0 {
         at.thread
@@ -196,6 +195,13 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
             Ok(window) => window.thread,
             Err(reply) => return Ok(reply),
         }
+    };
+    // 投函されたキーは機器入力と違い、キーの状態を変えず、繰り返しをまとめない。
+    let to = if hwnd == 0 { PostTo::Thread } else { PostTo::Window };
+    let wparam = match posting(ctx.core().code_page, to, message, wparam, lparam).map_err(|case| unsupported(API, case))? {
+        Posting::Queued { wparam } => wparam,
+        Posting::Dropped => return ctx.fail(WinError::INVALID_WINDOW_HANDLE, TRUE),
+        Posting::Failed(error) => return ctx.fail(error, FALSE),
     };
     let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
@@ -286,7 +292,7 @@ pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<M
 
 /// # 契約
 /// - 拒む: 登録していない TIMERPROC の WM_TIMER、または別のスレッドのウィンドウなら `End`
-/// - 後: TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す。MSG を読めなければ access violation
+/// - 後: TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で)。MSG を読めなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -319,7 +325,8 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) ->
     if window.thread != at.thread {
         return Err(unsupported(API, User32Case::MessageToOtherThreadWindow));
     }
-    send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
+    let then = if message == super::retrieve::WM_PAINT { Then::Painted { hwnd: Hwnd(hwnd), answer: super::paint::PaintAnswer::Dispatched } } else { Then::Result };
+    send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), then)
 }
 
 /// 置いたタイマに SetTimer が返す値。
