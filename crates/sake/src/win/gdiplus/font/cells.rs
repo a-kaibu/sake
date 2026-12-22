@@ -24,15 +24,15 @@ pub(super) struct Measured {
 
 /// 書体の寸法 (em の単位)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Cells {
+pub(in crate::win::gdiplus) struct Cells {
     /// em。0 でない。
-    pub(super) em: u16,
+    pub(in crate::win::gdiplus) em: u16,
     /// 上の高さ。
-    pub(super) ascent: u16,
+    pub(in crate::win::gdiplus) ascent: u16,
     /// 下の深さ。
-    pub(super) descent: u16,
+    pub(in crate::win::gdiplus) descent: u16,
     /// 行の高さ。
-    pub(super) line: u16,
+    pub(in crate::win::gdiplus) line: u16,
 }
 
 /// fsSelection の USE_TYPO_METRICS。

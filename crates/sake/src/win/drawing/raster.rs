@@ -77,10 +77,10 @@ impl Dye {
         [lit(blue, tint_blue, glow_blue), lit(green, tint_green, glow_green), lit(red, tint_red, glow_red), self.opacity(alpha)]
     }
 
-    /// 標本のアルファ `alpha` に掛けたアルファ (1 が全て)。
+    /// 標本のアルファ `alpha` (1 が全て) に掛けたアルファ。
     ///
     /// # 契約
-    /// - 後: 替えるアルファがあればその [`share`]、無ければ掛ける色のアルファとの積 @test(sake::guests d3d9shade::the_default_host_matches_windows) @test(sake::guests d3d9pal::the_default_host_matches_windows)
+    /// - 後: 替えるアルファが在ればその [`share`]、無ければ掛ける色のアルファとの積 @test(tested_texels_match_the_single_precision_alphas) @test(sake::guests d3d9pal::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (掛けるだけ)
     #[flux_rs::spec(fn(&Self, f32) -> f32)]

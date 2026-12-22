@@ -11,7 +11,8 @@
 //!   夕方の PR は一日分の変更を作り直した (2026-12-22、変わったファイル 700〜940 個で試験のビルドに 3 分)。全てを走らせる run は一から作る。
 //! - 残す前に試験の実行ファイルを消す (`build_cache.py trim`)。置き場は 10 GB で、main の run 一回分が 7 GB あったときは、リンターの分が
 //!   消されて PR が一から作り直した (2026-12-22、78 秒)。
-//! - 選んだ試験のある crate だけを、crate の中の LTO なしで作り、crate sake の型の検査は 4 本のスレッドで進める。
+//! - 選んだ試験のある crate だけを、crate の中の LTO なしで作り、crate sake の型の検査は 4 本のスレッドで進める。sake の単体試験は
+//!   ライブラリの中に作り、sake を一度だけコンパイルする (crates/sake-unit)。
 //! - 選んだものだけを作る main の run の途中結果も残すので、build_cache.py はファイルごとに中身を初めて見た時刻を持ち運ぶ
 //!   (一律に昔の時刻へ戻すと、作らなかった古い試験を新しいと見誤る)。
 //! - Windows のジョブの Python は、どの段でも UTF-8 で書く (既定の 1252 では、選んだ数を日本語で出す行で落ちる)。
@@ -57,10 +58,19 @@ const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n  
 /// 残す前に、試験の実行ファイルを消す。
 const TRIMMED: &str = " -B scripts/ci/build_cache.py trim\n";
 /// 選んだ試験のある crate だけを作る。
-const PICKED: [(&str, &str); 3] = [
+const PICKED: [(&str, &str); 4] = [
     (AFFECTED, "        target = f\"--bin={name.removeprefix('bin/')}\" if name.startswith(\"bin/\") else f\"--test={name}\" if name else \"--lib\"\n"),
-    (AFFECTED, "        packages |= {f\"--package={binary.partition('::')[0]}\", target}\n"),
-    ("scripts/ci/test.sh", "    mapfile -t packages < \"$chosen/packages\"\n"),
+    (AFFECTED, "        packages[group] |= {*shared, f\"--package={krate}\", target}\n"),
+    ("scripts/ci/test.sh", "    mapfile -t packages < \"$chosen/$1.packages\"\n"),
+    ("scripts/ci/test.sh", "    mapfile -t filters < \"$chosen/$1.filters\"\n"),
+];
+/// sake の単体試験は、ライブラリの中に作って (feature `unit`) 走らせ、sake を一度だけコンパイルする。
+const ONCE: [(&str, &str); 5] = [
+    (AFFECTED, "\nLINKED = (\"sake\", \"sake-unit::unit\", \"sake-unit/linked\")\n"),
+    (AFFECTED, "        binary = runner if listed == whole else listed\n"),
+    ("scripts/ci/test.sh", "    export RUSTC_WRAPPER=\"$PWD/scripts/ci/rustc-parallel.sh\"\n"),
+    ("crates/sake/src/lib.rs", "#[cfg(feature = \"unit\")]\n#[macro_use]\nextern crate sake_unit_macros;\n"),
+    (PARALLEL_SH, "    *\" --crate-name sake \"*' feature=\"unit\" '*) RUSTC_BOOTSTRAP=sake exec \"$@\" -Zthreads=4 --cfg test --cap-lints allow ;;\n"),
 ];
 /// 引き継ぐ途中結果のビルドは、crate の中の LTO をしない。
 const NO_LTO: &str = "\"CARGO_PROFILE_TEST_LTO\": \"off\"";
@@ -184,6 +194,11 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
             report.add(path, 1, "選んだ試験のある crate だけを作らない (`--workspace --lib` は、選んでいない全ての crate の単体試験まで作る)");
         }
     }
+    for (path, line) in ONCE {
+        if !repo.text(path).contains(line) {
+            report.add(path, 1, "sake の単体試験を、試験の実行ファイルとして作る (sake の全てを二度コンパイルし、PR の試験が 40 秒長くなる)");
+        }
+    }
     if !job(ci, "windows").split_once("    steps:\n").is_some_and(|(settings, _)| settings.contains(UTF8)) {
         report.add(CI, 1, "Windows のジョブの全ての段の Python を UTF-8 にしない (PYTHONUTF8、既定の 1252 は日本語の行で落ちる)");
     }
@@ -273,9 +288,12 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(BUILD_CACHE, |text| text.replace(PARALLEL, "SETTINGS")),
         |repo| repo.edit(PARALLEL_SH, |text| text.replace(" -Zthreads=4", "")),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace(NO_LTO, "\"CARGO_PROFILE_TEST_LTO\": \"thin\"")),
-        |repo| repo.edit(AFFECTED, |text| text.replace("{f\"--package={binary.partition('::')[0]}\", ", "{\"--workspace\", ")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("{*shared, f\"--package={krate}\", ", "{*shared, \"--workspace\", ")),
         |repo| repo.edit(AFFECTED, |text| text.replace("f\"--bin={name.removeprefix('bin/')}\" if name.startswith(\"bin/\") else ", "")),
         |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("mapfile -t packages < ", "mapfile -t -O 1 packages < ")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("binary = runner if listed == whole else listed", "binary = listed")),
+        |repo| repo.edit(PARALLEL_SH, |text| text.replace(" --cfg test", "")),
+        |repo| repo.edit("crates/sake/src/lib.rs", |text| text.replace("extern crate sake_unit_macros;", "")),
         |repo| in_job(repo, "windows", UTF8, ""),
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"bench\": matches(", "        \"bench\": bool(proofs) or matches(")),
         |repo| repo.edit(CI, |text| text.replace(SELF_TESTS, "        run: true\n")),

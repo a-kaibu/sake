@@ -198,10 +198,20 @@ pub(super) fn stopped(ctx: &Ctx<'_, '_, Gdiplus>) -> Option<Status> {
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&Ctx<Gdiplus>, Va) -> Option<Status>)]
 pub(super) fn refused_output(ctx: &Ctx<'_, '_, Gdiplus>, out: Va) -> Option<Status> {
-    match stopped(ctx) {
-        None if out.get() == 0 => Some(Status::InvalidParameter),
-        state => state,
-    }
+    refused_pointers(ctx, &[out])
+}
+
+/// NULL を受け取らないポインタ `pointers` の確かめ。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 起きていなければ GdiplusNotInitialized、起きていてどれかが NULL なら InvalidParameter、他は `None` @test(sake::guests gdipmat::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ポインタはゲストの値でどの値でも
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, &[Va]) -> Option<Status>)]
+pub(super) fn refused_pointers(ctx: &Ctx<'_, '_, Gdiplus>, pointers: &[Va]) -> Option<Status> {
+    stopped(ctx).or(if pointers.iter().any(|pointer| pointer.get() == 0) { Some(Status::InvalidParameter) } else { None })
 }
 
 /// ポインタ `handle` の物。
