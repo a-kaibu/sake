@@ -11,5 +11,8 @@ cases! {
         NullToken = "NULL の印の出力先への起動",
         UnknownToken = "起動で渡していないか、もう終えた印の終了",
         TokensRunOut = "印の番号が尽きた",
+        UnknownMatrix = "渡していないか、もう消した行列のポインタ",
+        MatricesRunOut = "行列のポインタの番号が尽きた",
+        ManyPoints = "写しを確保できるかが空きで決まるほど多い INT の点の変換",
     }
 }
