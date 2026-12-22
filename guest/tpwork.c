@@ -262,22 +262,115 @@ static void sizing(void) {
     say("least.2", SetThreadpoolThreadMinimum(pool, 2));
     SetLastError(MARK);
     say("least.5", SetThreadpoolThreadMinimum(pool, 5));
-    SetLastError(MARK);
-    say("least.0", SetThreadpoolThreadMinimum(pool, 0));
-    /* 閉じた置き場に残る仕事は動く。 */
+    CloseThreadpoolWork(work);
+}
+
+/* 自分の置き場 `pool` に四つ頼み、同時に動く数を書く。 */
+static void together(const char *name) {
+    Environ given = in_pool();
+    HANDLE work = CreateThreadpoolWork(blocks, NULL, &given);
+    DWORD i;
+    DWORD ran = 0;
     ResetEvent(gate);
     count = 0;
+    for (i = 0; i < 4; i++) {
+        SubmitThreadpoolWork(work);
+    }
+    while (WaitForSingleObject(entered, ran < 1 ? SOON : QUIET) == 0) {
+        ran++;
+    }
+    line(name, ran);
+    SetEvent(gate);
+    WaitForThreadpoolWorkCallbacks(work, FALSE);
+    while (WaitForSingleObject(entered, 0) == 0) {
+    }
+    CloseThreadpoolWork(work);
+}
+
+/* 下限と上限が食い違うとき。 */
+static void bounding(void) {
+    pool = CreateThreadpool(NULL);
+    SetThreadpoolThreadMaximum(pool, 1);
+    together("bound.most1");
+    SetLastError(MARK);
+    say("bound.least3", SetThreadpoolThreadMinimum(pool, 3));
+    together("bound.least3.after_most1");
+    SetThreadpoolThreadMaximum(pool, 2);
+    together("bound.most2.after_least3");
+    SetLastError(MARK);
+    say("bound.least0", SetThreadpoolThreadMinimum(pool, 0));
+    together("bound.least0");
+    CloseThreadpool(pool);
+}
+
+/* 止まっている一つの後に頼んだ順。同じ仕事を続けて頼むと、一つずつ並ぶか、まとまるか。 */
+static void interleaving(void) {
+    Environ given;
+    HANDLE plug;
+    HANDLE first;
+    HANDLE second;
+    pool = CreateThreadpool(NULL);
+    SetThreadpoolThreadMaximum(pool, 1);
+    given = in_pool();
+    plug = CreateThreadpoolWork(blocks, NULL, &given);
+    first = CreateThreadpoolWork(writes, (LPVOID)'a', &given);
+    second = CreateThreadpoolWork(writes, (LPVOID)'b', &given);
+    ResetEvent(gate);
+    SubmitThreadpoolWork(plug);
+    waited("mixed.plugged", entered, SOON);
+    goal = 7;
+    SubmitThreadpoolWork(first);
+    SubmitThreadpoolWork(first);
+    SubmitThreadpoolWork(second);
+    SubmitThreadpoolWork(first);
+    SubmitThreadpoolWork(second);
+    SubmitThreadpoolWork(second);
+    count = 0;
+    SetEvent(gate);
+    waited("mixed.done", done, SOON);
+    order[7] = 0;
+    put("mixed=");
+    put(order);
+    put("\r\n");
+    CloseThreadpoolWork(plug);
+    CloseThreadpoolWork(first);
+    CloseThreadpoolWork(second);
+    CloseThreadpool(pool);
+}
+
+/* 置き場を閉じた後: 動いているもの、閉じる前に頼んで始まっていないもの、閉じた後に頼むもの。 */
+static void closing(void) {
+    Environ given;
+    HANDLE work;
+    HANDLE queued;
+    pool = CreateThreadpool(NULL);
+    SetThreadpoolThreadMaximum(pool, 1);
+    given = in_pool();
+    work = CreateThreadpoolWork(blocks, NULL, &given);
+    queued = CreateThreadpoolWork(notes, NULL, &given);
+    ResetEvent(gate);
+    count = 0;
+    goal = 2;
     SubmitThreadpoolWork(work);
     waited("closed.entered", entered, SOON);
+    SubmitThreadpoolWork(queued);
     SetLastError(MARK);
     CloseThreadpool(pool);
     line("closed.error", GetLastError());
-    SubmitThreadpoolWork(work);
-    waited("closed.again", entered, SOON);
     SetEvent(gate);
-    WaitForThreadpoolWorkCallbacks(work, FALSE);
+    waited("closed.queued", done, SOON);
     line("closed.count", (DWORD)count);
-    CloseThreadpoolWork(work);
+    goal = 3;
+    SubmitThreadpoolWork(queued);
+    waited("closed.later", done, QUIET);
+    pool = CreateThreadpool(NULL);
+    given = in_pool();
+    work = CreateThreadpoolWork(notes, NULL, &given);
+    CloseThreadpool(pool);
+    count = 0;
+    goal = 1;
+    SubmitThreadpoolWork(work);
+    waited("closed.fresh", done, QUIET);
 }
 
 static void refused_pool(void) {
@@ -322,6 +415,9 @@ __declspec(noreturn) void entry(void) {
     cancelling();
     ordering();
     sizing();
+    bounding();
+    interleaving();
+    closing();
     flags = 3u;
     raising("work.flags3", flagged);
     flags = 4u;

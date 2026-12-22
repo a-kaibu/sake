@@ -19,6 +19,11 @@ static volatile LONG finalized;
 static volatile LONG cancelled;
 static LPVOID cancel_context[4];
 static LPVOID cancel_cleanup[4];
+static DWORD cancel_count[4];
+static LPVOID final_context[8];
+static BOOL final_instance[8];
+static BOOL final_here[8];
+static DWORD main_thread;
 
 static void WINAPI simple(HANDLE instance, LPVOID parameter) {
     kept[0] = (DWORD)parameter;
@@ -42,6 +47,11 @@ static void WINAPI blocks(HANDLE instance, LPVOID parameter, HANDLE work) {
 static void WINAPI finalizes(HANDLE instance, LPVOID parameter) {
     kept[2] = (DWORD)parameter;
     kept[3] = instance != NULL;
+    if (finalized < 8) {
+        final_context[finalized] = parameter;
+        final_instance[finalized] = instance != NULL;
+        final_here[finalized] = GetCurrentThreadId() == main_thread;
+    }
     finalized++;
     SetEvent(done);
 }
@@ -50,6 +60,7 @@ static void WINAPI cancels(LPVOID parameter, LPVOID cleanup) {
     if (cancelled < 4) {
         cancel_context[cancelled] = parameter;
         cancel_cleanup[cancelled] = cleanup;
+        cancel_count[cancelled] = (DWORD)count + ((DWORD)finalized << 8);
     }
     cancelled++;
 }
@@ -174,6 +185,10 @@ static void cancelling(BOOL with_function) {
     for (i = 0; i < 4; i++) {
         line("cancel.context", (DWORD)cancel_context[i]);
         line("cancel.cleanup", (DWORD)cancel_cleanup[i]);
+        line("cancel.before", cancel_count[i]);
+        line("cancel.final", (DWORD)final_context[i]);
+        line("cancel.final.instance", (DWORD)final_instance[i]);
+        line("cancel.final.here", (DWORD)final_here[i]);
     }
     WaitForSingleObject(thread, SOON);
     CloseHandle(thread);
@@ -182,17 +197,33 @@ static void cancelling(BOOL with_function) {
     CloseThreadpoolCleanupGroup(group);
 }
 
+static HANDLE at;
+
+static void runs_long(void) {
+    say("  long", CallbackMayRunLong(at));
+}
+
+static void twice_event(void) {
+    SetEventWhenCallbackReturns(at, done);
+    SetEventWhenCallbackReturns(at, done);
+}
+
+static void twice_apart(void) {
+    DisassociateCurrentThreadFromCallback(at);
+    DisassociateCurrentThreadFromCallback(at);
+}
+
 static void WINAPI inside(HANDLE instance, LPVOID parameter, HANDLE work) {
     (void)parameter;
     (void)work;
     SetLastError(MARK);
     switch (mode) {
     case 0:
-        kept[0] = (DWORD)CallbackMayRunLong(instance);
-        kept[1] = GetLastError();
-        SetLastError(MARK);
-        kept[2] = (DWORD)CallbackMayRunLong(instance);
-        kept[3] = GetLastError();
+        at = instance;
+        raising("long.first", runs_long);
+        raising("long.second", runs_long);
+        raising("event.twice", twice_event);
+        raising("apart.twice", twice_apart);
         return;
     case 1:
         SetEventWhenCallbackReturns(instance, done);
@@ -223,19 +254,12 @@ static void instances(void) {
     mode = 0;
     SubmitThreadpoolWork(work);
     WaitForThreadpoolWorkCallbacks(work, FALSE);
-    line("long.first", kept[0]);
-    line("long.first.error", kept[1]);
-    line("long.second", kept[2]);
-    line("long.second.error", kept[3]);
     given.pool = pool;
     narrow = CreateThreadpoolWork(inside, NULL, &given);
     SubmitThreadpoolWork(narrow);
     WaitForThreadpoolWorkCallbacks(narrow, FALSE);
-    line("long.narrow", kept[0]);
-    line("long.narrow.error", kept[1]);
-    line("long.narrow.second", kept[2]);
-    line("long.narrow.second.error", kept[3]);
     CloseThreadpoolWork(narrow);
+    WaitForSingleObject(done, 0);
 
     mode = 1;
     semaphore = CreateSemaphoreA(NULL, 0, 5, NULL);
@@ -274,6 +298,50 @@ static void instances(void) {
     CloseThreadpoolWork(work);
 }
 
+/* 組に入れない仕事の、終わりに呼ばれる関数。 */
+static void finalizing(void) {
+    Environ given = environ();
+    HANDLE work;
+    given.finalize = finalizes;
+    finalized = 0;
+    work = CreateThreadpoolWork(blocks, (LPVOID)0xF1u, &given);
+    CloseThreadpoolWork(work);
+    line("final.idle", (DWORD)finalized);
+    line("final.idle.instance", (DWORD)final_instance[0]);
+    line("final.idle.here", (DWORD)final_here[0]);
+    WaitForSingleObject(done, 0);
+    ResetEvent(gate);
+    work = CreateThreadpoolWork(blocks, (LPVOID)0xF2u, &given);
+    SubmitThreadpoolWork(work);
+    waited("final.busy", entered, SOON);
+    CloseThreadpoolWork(work);
+    line("final.busy.before", (DWORD)finalized);
+    SetEvent(gate);
+    waited("final.busy", done, SOON);
+    line("final.busy.after", (DWORD)finalized);
+    line("final.busy.instance", (DWORD)final_instance[1]);
+    line("final.busy.here", (DWORD)final_here[1]);
+}
+
+/* 組に残ったまま、仕事を先に閉じる。組を先に閉じる。 */
+static void leaving(void) {
+    Environ given = environ();
+    HANDLE group = CreateThreadpoolCleanupGroup();
+    HANDLE work;
+    given.group = group;
+    given.cancel = cancels;
+    cancelled = 0;
+    work = CreateThreadpoolWork(blocks, (LPVOID)0xE1u, &given);
+    CloseThreadpoolWork(work);
+    CloseThreadpoolCleanupGroupMembers(group, FALSE, NULL);
+    line("left.cancelled", (DWORD)cancelled);
+    /* 片付けた組はもう一度使える。 */
+    work = CreateThreadpoolWork(blocks, (LPVOID)0xE2u, &given);
+    CloseThreadpoolCleanupGroupMembers(group, FALSE, NULL);
+    line("again.cancelled", (DWORD)cancelled);
+    CloseThreadpoolCleanupGroup(group);
+}
+
 static void null_group(void) {
     CloseThreadpoolCleanupGroup(NULL);
 }
@@ -296,6 +364,7 @@ static void null_apart(void) {
 
 __declspec(noreturn) void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    main_thread = GetCurrentThreadId();
     start();
     trying();
     pool = CreateThreadpool(NULL);
@@ -306,6 +375,8 @@ __declspec(noreturn) void entry(void) {
     cancelling(TRUE);
     put("cancel.quiet\r\n");
     cancelling(FALSE);
+    finalizing();
+    leaving();
     instances();
     raising("try.no_function", no_function);
     raising("null.group", null_group);

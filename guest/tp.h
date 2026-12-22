@@ -116,6 +116,9 @@ static inline Environ environ(void) {
     return made;
 }
 
+/* 最後に見た例外の引数。 */
+static DWORD raised_info[5];
+
 static inline int __cdecl on_raise(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
     (void)ctx;
     (void)dispatcher;
@@ -125,8 +128,11 @@ static inline int __cdecl on_raise(ExceptionRecord *record, Registration *frame,
     line("  raised", record->code);
     line("  flags", record->flags);
     line("  params", record->params);
-    for (DWORD i = 0; i < record->params; i++) {
-        line("  info", record->info[i]);
+    for (DWORD i = 0; i < 5; i++) {
+        raised_info[i] = record->info[i];
+    }
+    if (record->params) {
+        line("  info", record->info[0]);
     }
     unwind_to(frame, record, 0);
     resume_at(frame);

@@ -309,9 +309,11 @@ static void grouped(BOOL cancel) {
 }
 
 static void no_function(void) {
-    say("  timer.no_function", CreateThreadpoolTimer(NULL, NULL, NULL) != NULL);
-    SetLastError(MARK);
-    say("  wait.no_function", CreateThreadpoolWait(NULL, NULL, NULL) != NULL);
+    CreateThreadpoolTimer(NULL, NULL, NULL);
+}
+
+static void no_wait_function(void) {
+    CreateThreadpoolWait(NULL, NULL, NULL);
 }
 
 static void null_timer(void) {
@@ -336,15 +338,14 @@ static void null_await_close(void) {
 
 static void mutex_wait(void) {
     HANDLE mutex = CreateMutexA(NULL, FALSE, NULL);
-    wait = CreateThreadpoolWait(woke, NULL, NULL);
+    SetLastError(MARK);
+    wait = CreateThreadpoolWait(woke, (LPVOID)0x7171u, NULL);
     SetThreadpoolWait(wait, mutex, NULL);
-    waited("  mutex", done, QUIET);
 }
 
 static void bad_wait(void) {
     wait = CreateThreadpoolWait(woke, NULL, NULL);
     SetThreadpoolWait(wait, (HANDLE)0x7FF0u, NULL);
-    waited("  bad", done, QUIET);
 }
 
 __declspec(noreturn) void entry(void) {
@@ -359,14 +360,16 @@ __declspec(noreturn) void entry(void) {
     put("group.cancel\r\n");
     grouped(TRUE);
     raising("no_function", no_function);
+    raising("no_wait_function", no_wait_function);
     raising("null.timer", null_timer);
     raising("null.timer.set", null_timer_set);
     raising("null.timer.close", null_timer_close);
     raising("null.wait", null_await);
     raising("null.wait.close", null_await_close);
-    count = 0;
-    goal = 1;
     raising("wait.bad", bad_wait);
     raising("wait.mutex", mutex_wait);
+    line("wait.mutex.self", raised_info[2] == (DWORD)wait);
+    line("wait.mutex.function", raised_info[4] == (DWORD)woke);
+    line("wait.mutex.context", raised_info[3]);
     ExitProcess(0);
 }
