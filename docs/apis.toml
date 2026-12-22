@@ -669,6 +669,66 @@ unsupported = ["D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: decl.release"]
 
 [[api]]
+module = "d3dx9"
+name = "D3DXAssembleShader"
+contract = "ps_1_0 (ps.1.0・ps_1_0) の文の def・tex・mov・add・sub・mul・dp3 を版 1.1 の語に組み立て、語と知らせの文 (終わりの 0 まで) の ID3DXBuffer を書いて S_OK。失敗は語の出力先に NULL を書き、文法の誤りと命令の誤りは D3DXERR_INVALIDDATA、文の終わりの誤りは E_FAIL。NULL の文は空の文と同じ、NULL の出力先には書かない。最後のエラーはプロセスで初めての呼び出しだけが 0 にする。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::DefinesOrInclude",
+    "D3dx9Case::OtherFlags",
+    "D3dx9Case::SkippedErrors",
+    "D3dx9Case::UnmeasuredErrors",
+    "D3dx9Case::UnmeasuredSource",
+    "D3dx9Case::UnreadableSource",
+]
+verified = ["asmps10.golden: gray, tint, invert, mask.xyz, underscore, upper, comment, numbers, all_ops, mask.a, mask.rgba, bad.name, bad.register, bad.count, no_version, version_only, empty, two_constants, unread, end.tab, end.partial, end.partial_alpha, read.partial, read.masked, read.alpha, read.dp3, read.two, read.twice, read.texture, write.temp2, write.constant, write.texture, read.constant7, read.constant8, read.color2, tex.texture4, tex.late, tex.twice, tex.order, dp3.alpha, eight, nine, def.late, def.twice, def.short, no_comma, extra, mask.rb, swizzle.rgb, swizzle.b, version.late, no_version.late, number.many, number.small, number.dot, simple.with_nul, simple.short, simple.no_messages, simple.no_shader, simple.skip_validation, bad.no_messages, null"]
+
+[[api]]
+module = "d3dx9"
+name = "ID3DXBuffer::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::NotBuffer",
+]
+verified = ["asmps10.golden: buffer"]
+
+[[api]]
+module = "d3dx9"
+name = "ID3DXBuffer::GetBufferPointer"
+contract = "中身の先頭の番地を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::NotBuffer",
+]
+verified = ["asmps10.golden: gray, tint"]
+
+[[api]]
+module = "d3dx9"
+name = "ID3DXBuffer::GetBufferSize"
+contract = "中身のバイト数 (知らせの文は終わりの 0 を含む) を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::NotBuffer",
+]
+verified = ["asmps10.golden: gray, tint"]
+
+[[api]]
+module = "d3dx9"
+name = "ID3DXBuffer::QueryInterface"
+contract = "IUnknown と ID3DXBuffer は参照を増やし同じポインタを書いて S_OK。他の IID は NULL を書いて E_NOINTERFACE。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::NotBuffer",
+    "D3dx9Case::NullInterfaceOut",
+]
+verified = ["asmps10.golden: buffer"]
+
+[[api]]
+module = "d3dx9"
+name = "ID3DXBuffer::Release"
+contract = "参照を一つ減らした残りを返す。0 なら中身と区画を空ける。 @test(sake::guests asmps10::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::NotBuffer",
+]
+verified = ["asmps10.golden: buffer"]
+
+[[api]]
 module = "ddraw"
 name = "DirectDrawCreate"
 contract = "新しい DirectDraw 本体と古い (v1) インターフェイスを作り、古い方の番地を書いて DD_OK。v7 のインターフェイスは QueryInterface で初めて外に出る (実機: ddlegacy.golden)。"
@@ -3526,6 +3586,142 @@ unsupported = [
 verified = ["ddrest.golden: uoz, uoz-null"]
 
 [[api]]
+module = "dinput8"
+name = "DirectInput8Create"
+contract = "0x0800 の版で IDirectInput8A・W・IUnknown を作り、参照の数 1 で書いて DI_OK。NULL のモジュールは E_INVALIDARG で最後のエラーは 0。版 0 は DIERR_NOTINITIALIZED、古い版は DIERR_BETADIRECTINPUTVERSION、新しい版は DIERR_OLDDIRECTINPUTVERSION。成功と版の失敗は最後のエラーを ERROR_INSUFFICIENT_BUFFER にする。他の IID は E_NOINTERFACE、NULL の出力先は E_POINTER で、どちらも最後のエラーを変えない。失敗は出力先に NULL を書く。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::Aggregated",
+    "Dinput8Case::OtherInstance",
+]
+verified = ["dinput8.golden: create, create.again, create.wide, create.unknown, create.other_iid, create.version_0700, create.version_07ff, create.version_1, create.version_0500, create.version_0900, create.version_max, create.no_instance_old, create.version_0801, create.version_0, create.no_instance, create.no_out"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInput8::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+]
+verified = ["dinput8.golden: input.addref"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInput8::CreateDevice"
+contract = "GUID_SysKeyboard の装置を、呼ばれた面と同じ A か W のポインタで、呼ぶたびに新しく作って DI_OK。成功は最後のエラーを ERROR_INSUFFICIENT_BUFFER にする。知らない GUID は NULL を書いて DIERR_DEVICENOTREG で最後のエラーは 0。NULL の GUID か出力先は E_POINTER。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotInput",
+    "Dinput8Case::Aggregated",
+    "Dinput8Case::OtherDevice",
+]
+verified = ["dinput8.golden: device, device.second, device.bad_guid, device.no_guid, device.no_out"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInput8::EnumDevices"
+contract = "つながったゲームコントローラーは無いので、呼び返しを呼ばずに DI_OK で最後のエラーは ERROR_INSUFFICIENT_BUFFER。呼び返しが NULL か知らない旗は DIERR_INVALIDPARAM で最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotInput",
+    "Dinput8Case::OtherEnumeration",
+]
+verified = ["dinput8.golden: enum.gamectrl, enum.no_proc, enum.bad_flags"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInput8::QueryInterface"
+contract = "自分の A・W・IUnknown の照会は面ごとに決まったポインタを書いて参照を増やし S_OK。A と W と IUnknown は互いに別のポインタで、参照の数は一つ。他の IID は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+    "Dinput8Case::NullInterfaceOut",
+]
+verified = ["dinput8.golden: input.query.a, input.query.w, input.query.unknown, input.query.other"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInput8::Release"
+contract = "参照を一つ減らし、減らした後の数を返す。0 なら全てのポインタを空ける。作った装置は残って動き続ける。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+]
+verified = ["dinput8.golden: input.release, orphan.state"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInputDevice8::Acquire"
+contract = "形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE、DISCL_FOREGROUND のウィンドウが前面でなければ E_ACCESSDENIED。他は取得して DI_OK で、DISCL_FOREGROUND の取得と、プロセスで初めての取得だけが最後のエラーを 0 にする。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotDevice",
+]
+verified = ["dinput8.golden: fresh.acquire, nocoop.acquire, nocoop.acquire.second, trial.acquire, trial.acquire.again, background.acquire, background.acquire.again, last.acquire", "dinputfg.golden: hidden.acquire, acquire, acquire.again, held.acquire, back.acquire, plain.acquire, lost.acquire, return.acquire, again.acquire, third.acquire, third.acquire.back", "dinputfirst.golden: back.first, plain.second, back.again, plain.alone"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInputDevice8::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+]
+verified = ["dinput8.golden: device.addref"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInputDevice8::GetDeviceState"
+contract = "取得してから届いたキーの出来事だけで、押しているキーの番号 (DIK_*) のバイトを 0x80 にした 256 バイトを書いて DI_OK。取得の前から押しているキーは出ない。取得していなければ DIERR_NOTACQUIRED、DISCL_FOREGROUND のウィンドウに WM_ACTIVATE (WA_INACTIVE) が届いて前面を失った後は次の取得か解放まで DIERR_INPUTLOST、256 でない大きさは DIERR_INVALIDPARAM で、どれも何も書かない。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotDevice",
+]
+verified = ["dinput8.golden: fresh.state, nocoop.state, trial.state, trial.state.again, trial.state.255, background.state.before, background.state, background.state.255, background.state.257, background.state.0, background.state.after", "dinputfg.golden: before.state, idle.state, escape, one, a, return, left_control, left_shift, right_shift, right_control, space, f5, f24, numpad_8, numpad_enter, up, left, right, down, delete, num_lock, pause, caps_lock, vk_without_scan, released.state, two.state, held.state.unacquired, held.state, held.state.later, lost.state.unpumped, lost.state.ncactivate, lost.state.activate, lost.state, lost.state.again, lost.state.later, return.state, return.state.acquired, fourth.state", "dinputscan.golden: same.plain, same.extended"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInputDevice8::QueryInterface"
+contract = "自分の A・W・IUnknown の照会は面ごとに決まったポインタを書いて参照を増やし S_OK。A と W と IUnknown は互いに別のポインタで、参照の数は一つ。他の IID は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+    "Dinput8Case::NullInterfaceOut",
+]
+verified = ["dinput8.golden: device.query.a, device.query.w, device.query.unknown, device.query.other"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInputDevice8::Release"
+contract = "参照を一つ減らし、減らした後の数を返す。0 なら全てのポインタを空ける。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotObject",
+]
+verified = ["dinput8.golden: device.release"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInputDevice8::SetCooperativeLevel"
+contract = "DISCL_NONEXCLUSIVE と、DISCL_FOREGROUND か DISCL_BACKGROUND の組を据えて DI_OK。それぞれの二つの旗のちょうど一つでなければ DIERR_INVALIDPARAM、DISCL_EXCLUSIVE | DISCL_BACKGROUND は E_NOTIMPL、DISCL_FOREGROUND の NULL のウィンドウは E_HANDLE。取得している間は、旗とウィンドウに依らず DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotDevice",
+    "Dinput8Case::OtherCooperativeFlags",
+    "Dinput8Case::MissingWindow",
+    "Dinput8Case::WindowNotTop",
+]
+verified = ["dinput8.golden: coop.0, coop.nonexclusive, coop.foreground, coop.both_exclusive, coop.both_ground, coop.exclusive_background, coop.no_window, coop.no_window_background, coop.trial, coop.background, background.coop, background.coop.bad, background.coop.no_window"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInputDevice8::SetDataFormat"
+contract = "c_dfDIKeyboard を据えて DI_OK。構造体の大きさが 24 でないかデータの大きさが 4 の倍数でなければ DIERR_INVALIDPARAM、NULL は E_POINTER、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotDevice",
+    "Dinput8Case::OtherDataFormat",
+]
+verified = ["dinput8.golden: format, format.again, format.bad_size, format.bad_data_size, format.null, background.format, background.format.bad, background.format.null"]
+
+[[api]]
+module = "dinput8"
+name = "IDirectInputDevice8::Unacquire"
+contract = "取得をやめて DI_OK。取得していないか、前面を失った後は S_FALSE。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotDevice",
+]
+verified = ["dinput8.golden: fresh.unacquire, nocoop.unacquire, trial.unacquire, background.unacquire, background.unacquire.again", "dinputfg.golden: held.unacquire, fourth.unacquire"]
+
+[[api]]
 module = "dsound"
 name = "DirectSoundCreate"
 contract = "GUID が NULL か列挙する装置なら IDirectSound を作り、他の GUID は出力先に触れず DSERR_NODRIVER。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別のオブジェクト。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
@@ -3777,14 +3973,15 @@ verified = ["dsound.golden: buf-init-null, buf-init-valid, buf-init-nods, buf-in
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::Lock"
-contract = "範囲を確かめ、終端を跨ぐときは二つの部分の番地と長さを書いて DS_OK。範囲の外・あふれ・0 は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "一つめの番地が NULL なら何も書かず、一つめの長さが NULL なら一つめの番地だけに 0 を書いて、E_INVALIDARG。他は NULL でない出力先に 0 を書き、二つめの出力先の片方だけが NULL、旗 1・2・4 (止まったバッファ)、範囲の外・あふれ・長さ 0 は E_INVALIDARG (旗 1 だけ最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする)。範囲が正しければ、終端を跨ぐときは二つの部分の番地と長さを書いて DS_OK。二つめの出力先が両方 NULL なら一つめの部分だけを書く。"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
     "DsoundCase::UnwritableOut",
     "DsoundCase::LockPrimaryBuffer",
+    "DsoundCase::OtherLockFlags",
 ]
-verified = ["dsound.golden: lock-hr, lock-b1, lock-b2, lock-p2null, lockw-hr, lockw-b1, lockw-b2, lockw-p2null, lock-outside, lock-overrun, lock-zero"]
+verified = ["dsound.golden: lock-hr, lock-b1, lock-b2, lock-p2null, lockw-hr, lockw-b1, lockw-b2, lockw-p2null, lock-outside, lock-overrun, lock-zero", "dslock.golden: all, all.no_second, part.no_second, wrap, wrap.no_second, wrap.no_second_length, wrap.no_second_pointer, all.no_second_length, all.no_second_pointer, no_first_pointer, no_first_length, none, entire, entire.no_second, entire.offset, from_cursor, bad_flag, bad.no_second, zero.no_second"]
 
 [[api]]
 module = "dsound"
@@ -5716,6 +5913,13 @@ name = "GetLocaleInfoW"
 contract = "地域の番号の名前 (0x411 は ja-JP、0x409 は en-US、LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・0 は既定の地域) の GetLocaleInfoEx と同じ答え。足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。"
 unsupported = ["Kernel32Case::UnmeasuredLocaleId", "Kernel32Case::UnmeasuredLocaleInfoType", "Kernel32Case::NegativeLocaleNameSize", "Kernel32Case::NullBufferAnySize"]
 verified = ["localedef.golden: wsame.0411, wsame.0409, wsame.0400, wsame.0800, wsame.0000, wshort.0411, wshort.0409"]
+
+[[api]]
+module = "kernel32"
+name = "GetLogicalDriveStringsA"
+contract = "ドライブの根 (C:\\ と 0) のうち、並びの終わりの 0 まで入るものだけを並べて終わりの 0 を書く (一つも入らなければ何も書かない)。全て書けば終わりの 0 を除いた長さを、他は含めた長さを返す。最後のエラーは変えない。 @test(sake::guests drivestr::the_default_host_matches_windows)"
+unsupported = []
+verified = ["drivestr.golden: ordered, has_c, some, length_is_four_each, ends_after_one_nul, exact.result, exact.error, exact.touched, sizes.other_error, sizes.other_result, sizes.other_length, sizes.other_root"]
 
 [[api]]
 module = "kernel32"
@@ -8992,9 +9196,25 @@ verified = ["window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin �
 [[api]]
 module = "user32"
 name = "SetWindowPos"
-contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (HWND_NOTOPMOST は SWP_NOZORDER も) を足したもの。HWND_TOP は初めに最後のエラーを 0 にする。ウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。 @test(sake::guests swpmove::the_default_host_matches_windows) 見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。"
-unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::VisibleWindow", "User32Case::FirstFrameChangeInProcess", "User32Case::OtherZOrder", "User32Case::OtherSetWindowPosFlags", "User32Case::VisibleOrFrameless", "User32Case::ForegroundOrActiveElsewhere", "User32Case::PosMoveHidden", "User32Case::PosMoveOtherStyle", "User32Case::PosMoveDrawnClient", "User32Case::PosMoveInactive", "User32Case::PosSameEmptyClient", "User32Case::HiddenPlaceMoves", "User32Case::HideUnmeasured"]
-verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3", "swphide.golden: hide.call, hide, state"]
+contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (HWND_NOTOPMOST は SWP_NOZORDER も) を足したもの。HWND_TOP は初めに最後のエラーを 0 にする。ウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。 @test(sake::guests swpmove::the_default_host_matches_windows) 隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。 @test(sake::guests swpnoz::the_default_host_matches_windows) 見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。"
+unsupported = [
+    "User32Case::MissingWindow",
+    "User32Case::OtherThreadsWindow",
+    "User32Case::VisibleWindow",
+    "User32Case::FirstFrameChangeInProcess",
+    "User32Case::OtherZOrder",
+    "User32Case::OtherSetWindowPosFlags",
+    "User32Case::VisibleOrFrameless",
+    "User32Case::ForegroundOrActiveElsewhere",
+    "User32Case::PosMoveHidden",
+    "User32Case::PosMoveOtherStyle",
+    "User32Case::PosMoveDrawnClient",
+    "User32Case::PosMoveInactive",
+    "User32Case::PosSameEmptyClient",
+    "User32Case::HiddenPlaceMoves",
+    "User32Case::HideUnmeasured",
+]
+verified = ["swphide.golden: hide.call, hide, state", "sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top"]
 
 [[api]]
 module = "user32"
@@ -9013,7 +9233,7 @@ verified = ["showcursor.golden: hide, hide.again, show, show.again, show.more, h
 [[api]]
 module = "user32"
 name = "ShowWindow"
-contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。 見えないダイアログの中の WS_VISIBLE のコントロールを SW_HIDE で隠すと 0x18 を返し、何も送らない。そのポップアップへの SW_SHOW も同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。"
+contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。 見えないダイアログの中の WS_VISIBLE のコントロールを SW_HIDE で隠すと 0x18 を返し、何も送らない。そのポップアップへの SW_SHOW も同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。"
 unsupported = [
     "User32Case::MissingWindow",
     "User32Case::OtherThreadsWindow",
@@ -9033,7 +9253,7 @@ unsupported = [
     "User32Case::NcActivateRefused",
     "User32Case::FocusFromOtherWindow",
 ]
-verified = ["createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible"]
+verified = ["createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "showmoved.golden: show, show.again"]
 
 [[api]]
 module = "user32"

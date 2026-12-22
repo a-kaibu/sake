@@ -291,7 +291,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
                     }
                     let hwnd = Hwnd(entry.message.hwnd);
                     // 活性のウィンドウの子の上で押すと、活性化を問う (活性のウィンドウそのものでは問わない: guest/nchit.golden)。
-                    if matches!(entry.kind, Kind::Mouse { button: Some((_, true)), .. }) && ctx.dll().desktop.active != Some(hwnd) {
+                    if matches!(entry.kind, Kind::Mouse { button: Some((_, true)), .. }) && ctx.dll().desktop.activation.active() != Some(hwnd) {
                         let root = ctx.dll().root_of(hwnd);
                         return call(ctx, hwnd, WM_MOUSEACTIVATE, root.0, pointed(&entry, hit), retrieve.at(Stage::Activating { serial, hit }));
                     }

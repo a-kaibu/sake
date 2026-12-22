@@ -18,6 +18,7 @@ cases! {
         NotifyTargetNotBuffer = "バッファでない通知対象",
         NullCertificationOut = "VerifyCertification の出力先 NULL",
         OtherDeviceGuid = "系の既定の装置を指す GUID (DSDEVID_DefaultPlayback など)",
+        OtherLockFlags = "測っていない Lock の旗 (再生中のバッファの旗、二つ以上の旗)",
         OtherPlayFlags = "DSBPLAY_LOOPING 以外のフラグ",
         PrimaryBuffer8Query = "IDirectSound8 の一次バッファへの IDirectSoundBuffer8 の照会",
         PrimaryBufferFlags = "測っていない一次バッファの旗",
