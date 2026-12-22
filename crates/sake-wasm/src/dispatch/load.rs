@@ -7,7 +7,6 @@ use sake_meter::Meter;
 
 use super::stages::{Heads, lift};
 use super::{Broken, Content, Engine, Tier, Translator};
-use crate::translate::Block;
 
 /// 一つの module にまとめて読み込むブロックの数の上限。V8 の module ごとの固定費は 16 個ほどまとめるとほぼ
 /// 分け合いきる (docs/measurements.md「ブロックをまとめて読み込む」)。
@@ -22,17 +21,17 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 後: warm の入口を番地の順に、batch が BATCH_MOST 個になるまで最適化の段で翻訳し、バイト数の合計が limits.bytes 以下に収まるものを batch に足して cold と warm から外す。翻訳できない入口は warm から外す (cold には残る) @test(warm_entries_are_loaded_in_one_module) @test(a_batch_holds_at_most_batch_most_blocks) @test(random_programs_run_the_same_when_batched)
     /// - 変える: bus, meter, self.heads, self.shelf, batch
-    pub(super) fn add_warm<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, gate: Option<Gate>, batch: &mut Vec<(Block, Tier)>, meter: &mut R) {
+    pub(super) fn add_warm<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, gate: Option<Gate>, batch: &mut Vec<Content>, meter: &mut R) {
         let limit = self.profile.block_limit;
         let heads = self.heads.get_or_insert_with(|| Heads::new(limit));
-        let mut bytes: usize = batch.iter().map(|(block, _)| block.wasm.len()).sum();
+        let mut bytes: usize = batch.iter().map(|content| content.block.wasm.len()).sum();
         while batch.len() < BATCH_MOST {
             let Some(next) = self.shelf.cold.pop_warm() else { break };
             let Ok(block) = lift(bus, next, gate, &heads.optimized, &mut self.shelf.stats, meter) else { continue };
             let Some(total) = bytes.checked_add(block.wasm.len()).filter(|total| *total <= self.shelf.blocks.limits().bytes) else { continue };
             bytes = total;
             self.shelf.cold.forget(next);
-            batch.push((block, Tier::Optimized));
+            batch.push(Content { block, tier: Tier::Optimized });
         }
     }
 
@@ -44,15 +43,27 @@ impl<E, M> Translator<E, M> {
     /// - 後: 上限に届くなら先に空にし、`batch` を一つの module にまとめて一度だけ読み込み、それぞれのブロックを置く。先頭を置けなければ `false`。どれかが XMM を触るなら、以後の呼び出しは XMM と MXCSR も写す。x87 を触るなら、以後の呼び出しは x87 の状態も写す @test(warm_entries_are_loaded_in_one_module)
     /// - 変える: bus, meter, self.shelf, self.sync
     /// - 失敗: 変えうる bus, meter, self.shelf, self.sync — 上限で空にした置き場と実行器の失敗の理由
-    pub(super) fn load<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, batch: impl IntoIterator<Item = (Block, Tier)>, gate: Option<Gate>, meter: &mut R) -> Result<bool, Broken<E::Error>>
+    pub(super) fn load<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, batch: Vec<Content>, gate: Option<Gate>, meter: &mut R) -> Result<bool, Broken<E::Error>>
     where
         E: Engine<Module = M>,
     {
-        let batch: Vec<(Block, Tier)> = batch.into_iter().collect();
-        for (block, _) in &batch {
-            self.sync = self.sync.with(block.sync);
+        for content in &batch {
+            self.sync = self.sync.with(content.block.sync);
         }
-        let batch = batch.into_iter().map(|(block, tier)| Content { block, tier, called: false }).collect();
         self.shelf.load(bus, batch, gate, meter).map_err(Broken::Engine)
+    }
+
+    /// 一つのブロックを読み込んで置く ([`Translator::load`])。
+    ///
+    /// # 契約
+    /// - 拒む: 実行器が読み込めなければ `Engine`
+    /// - 後: `content` だけの module を読み込んで置く。置けなければ `false` @test(every_run_matches_the_reference_from_cold_to_optimized)
+    /// - 変える: bus, meter, self.shelf, self.sync
+    /// - 失敗: 変えうる bus, meter, self.shelf, self.sync — 上限で空にした置き場と実行器の失敗の理由
+    pub(super) fn load_one<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, content: Content, gate: Option<Gate>, meter: &mut R) -> Result<bool, Broken<E::Error>>
+    where
+        E: Engine<Module = M>,
+    {
+        self.load(bus, vec![content], gate, meter)
     }
 }

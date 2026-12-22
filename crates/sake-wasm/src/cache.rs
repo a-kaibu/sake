@@ -33,16 +33,36 @@ pub(crate) struct Entry<A, P, M, T> {
     pub(crate) module: M,
     /// 統括ごとの中身。
     pub(crate) content: T,
-    /// 命令が占めるバイトと頁、翻訳したときの頁の世代。
-    pub(crate) running: Running<A, P>,
+    /// 命令が占める頁と、翻訳したときのその世代。
+    watch: Watch<P>,
     /// 翻訳したときの境界。
     gate: Option<Gate<A>>,
-    /// Wasm のバイト数。
-    size: usize,
     /// 頁の世代が翻訳したときと同じだと最後に確かめた時の、メモリの印。印が同じ間は確かめ直さない。
     checked: Option<Stamp>,
     /// 追い出しの時計 ([`Cache::evict`]) が前に通ってから、入口から呼んだか、つないだ。
-    pub(crate) used: bool,
+    used: bool,
+    /// 一度でも入口から呼んだ (初めての呼び出しは、実行器の遅延コンパイルを含むので別に測る)。
+    called: bool,
+}
+
+impl<A, P: Copy, M, T: Placed<A>> Entry<A, P, M, T> {
+    /// 命令が占めるバイトと頁、翻訳したときの頁の世代。
+    ///
+    /// # 契約
+    /// - 後: 中身の占めるバイトと、置いたときの頁と世代 @test(a_write_through_an_alias_rewrites_the_running_block)
+    pub(crate) fn running(&self) -> Running<A, P> {
+        Running { span: self.content.span(), watch: self.watch }
+    }
+
+    /// 入口から呼ぶ印を付け、初めての呼び出しなら `true`。
+    ///
+    /// # 契約
+    /// - 後: 使った印と呼んだ印を持つ。前に呼んだ印が無ければ `true` @test(a_full_cache_keeps_the_blocks_in_use)
+    /// - 変える: self.called, self.used
+    pub(crate) const fn entered(&mut self) -> bool {
+        self.used = true;
+        !core::mem::replace(&mut self.called, true)
+    }
 }
 
 /// `span` の命令が占める頁と、今の世代。
@@ -85,7 +105,7 @@ pub(crate) struct Cache<A, P, M, T> {
     hand: Option<A>,
 }
 
-impl<A: Address, P: PageOf<A>, M, T> Cache<A, P, M, T> {
+impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// # 契約
     /// - 後: 上限が `limits` の、何も置いていない置き場 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub(crate) const fn new(limits: Limits) -> Cache<A, P, M, T> {
@@ -146,7 +166,7 @@ impl<A: Address, P: PageOf<A>, M, T> Cache<A, P, M, T> {
         if stamp.is_some() && entry.checked == stamp {
             return true;
         }
-        let current = !entry.running.watch.changed(bus);
+        let current = !entry.watch.changed(bus);
         entry.checked = if current { stamp } else { None };
         current
     }
@@ -157,14 +177,10 @@ impl<A: Address, P: PageOf<A>, M, T> Cache<A, P, M, T> {
     /// - 拒む: 同じ先頭のブロックを置いていなければ `None` (新しいブロックは置く)
     /// - 後: `running` のブロックを、まだ世代を確かめず使ってもいないものとして置く。同じ先頭の古いブロックは外し、その module @test(retranslating_many_times_keeps_the_held_code_within_the_limit)
     /// - 変える: self.entries, self.bytes
-    pub(crate) fn insert(&mut self, running: Running<A, P>, module: M, gate: Option<Gate<A>>, content: T) -> Option<M>
-    where
-        T: Placed<A>,
-    {
-        let size = content.wasm().len();
+    pub(crate) fn insert(&mut self, running: Running<A, P>, module: M, gate: Option<Gate<A>>, content: T) -> Option<M> {
         let old = self.remove(running.span.start);
-        self.bytes = self.bytes.saturating_add(size);
-        self.entries.insert(running.span.start, Entry { module, content, running, gate, size, checked: None, used: false });
+        self.bytes = self.bytes.saturating_add(content.wasm().len());
+        self.entries.insert(running.span.start, Entry { module, content, watch: running.watch, gate, checked: None, used: false, called: false });
         old
     }
 
@@ -176,7 +192,7 @@ impl<A: Address, P: PageOf<A>, M, T> Cache<A, P, M, T> {
     /// - 変える: self.entries, self.bytes
     pub(crate) fn remove(&mut self, start: A) -> Option<M> {
         let entry = self.entries.remove(&start)?;
-        self.bytes = self.bytes.saturating_sub(entry.size);
+        self.bytes = self.bytes.saturating_sub(entry.content.wasm().len());
         Some(entry.module)
     }
 

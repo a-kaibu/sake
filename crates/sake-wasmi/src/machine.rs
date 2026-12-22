@@ -9,7 +9,7 @@ use std::rc::Rc;
 use sake_guestmem::PageOf;
 use sake_guestmem::backing::{Backing, Fast, Filled, Space};
 use sake_guestmem::region::{BlockRegion, Region, RegionFull};
-use sake_guestmem::tlb::{TLB_ENTRY_BYTES, TLB_SLOTS, WIDE_ENTRY_BYTES};
+use sake_guestmem::tlb::TLB_SLOTS;
 use sake_isa::{Address, MemFault};
 use sake_wasm::abi::{LINK_SLOTS, LINK_TAGS, Linked, Running, Slot, Stored};
 use sake_wasm::batch::{Batch, export_name};
@@ -78,12 +78,15 @@ enum Copied {
     Table { space: Space, addr: usize, epoch: u64 },
 }
 
-/// `bus` の速い経路の表 (写せるものだけ) と、その全てを写した後の覚え。
+/// `bus` の速い経路の表 (領域が `region_at` から始まる、写せるものだけ) と、その全てを写した後の覚え。
 ///
 /// # 契約
 /// - 後: `bus` の表が項目の数と領域の先頭の合うものならそれと、その今の内容の覚え。違えば `None` と、何も載っていない表の覚え
-fn shown<A, P, B: Backing<A, P>>(bus: &B) -> (Option<Fast<'_>>, Copied) {
-    let ours = bus.fast().filter(|fast| fast.table.slots() == TLB_SLOTS && u64::from(fast.region) == REGION_AT);
+///
+/// 篩型で絞らない: 領域の始まりはどの値でも (比べるだけ)
+#[flux_rs::spec(fn<A, P, B>(&B, u32) -> (Option<Fast>, Copied))]
+fn shown<A, P, B: Backing<A, P>>(bus: &B, region_at: u32) -> (Option<Fast<'_>>, Copied) {
+    let ours = bus.fast().filter(|fast| fast.table.slots() == TLB_SLOTS && fast.region == region_at);
     let copied = ours.map_or(Copied::Never, |fast| Copied::Table { space: bus.space(), addr: fast.table.host_addr(), epoch: fast.table.epoch() });
     (ours, copied)
 }
@@ -91,13 +94,10 @@ fn shown<A, P, B: Backing<A, P>>(bus: &B) -> (Option<Fast<'_>>, Copied) {
 /// wasmi の Store と、その中のゲストのメモリの領域の記憶。
 struct Shared {
     store: Store<()>,
-    /// `env.guest`: 先頭の [`REGION_AT`] バイトは速い経路の表の写し、その後が領域。
+    /// `env.guest`: 先頭の [`Setup::region_at`] バイトは速い経路の表の写し、その後が領域。
     guest: Memory,
 }
 
-/// `env.guest` の中の領域の始まり (その前に速い経路の表の写しを置く)。
-pub(crate) const REGION_AT: u64 = 1 << 17;
-const _: () = assert!(TLB_SLOTS * WIDE_ENTRY_BYTES <= 1 << 17 && TLB_ENTRY_BYTES <= WIDE_ENTRY_BYTES, "表の写しは領域の前に収める (REGION_AT)");
 /// Wasm の記憶の頁の大きさ。
 const WASM_PAGE: u64 = 1 << 16;
 /// 受け渡しの領域のバイト数の上限 ([`Scratch::bytes`])。メモリの import の一度のアクセスはこれを超えない。
@@ -106,19 +106,21 @@ const SCRATCH_LEN: usize = 32;
 /// wasmi の実行器の Store の中の領域 ([`Region`])。
 pub struct WasmiRegion {
     shared: Rc<RefCell<Shared>>,
+    /// 領域の始まり ([`Setup::region_at`])。
+    base: u32,
 }
 
 impl WasmiRegion {
-    /// 領域の `at` から `len` バイトの、`env.guest` の中の範囲。
+    /// 始まりが `base` の領域の `at` から `len` バイトの、`env.guest` の中の範囲。
     ///
     /// # 契約
-    /// - 拒む: `REGION_AT + at` から `len` バイトが `env.guest` の外へ出る (番地があふれるのも含む) なら `None`
-    /// - 後: `env.guest` の中の `REGION_AT + at` から `len` バイトの範囲
+    /// - 拒む: `base + at` から `len` バイトが `env.guest` の外へ出る (番地があふれるのも含む) なら `None`
+    /// - 後: `env.guest` の中の `base + at` から `len` バイトの範囲
     ///
     /// 篩型で絞らない: 番地と長さはどの値でも (外へ出れば拒む)
-    #[flux_rs::spec(fn(&Shared, u64, usize) -> Option<core::ops::Range<usize>>)]
-    fn span(shared: &Shared, at: u64, len: usize) -> Option<core::ops::Range<usize>> {
-        let start = usize::try_from(REGION_AT.checked_add(at)?).ok()?;
+    #[flux_rs::spec(fn(&Shared, u32, u64, usize) -> Option<core::ops::Range<usize>>)]
+    fn span(shared: &Shared, base: u32, at: u64, len: usize) -> Option<core::ops::Range<usize>> {
+        let start = usize::try_from(u64::from(base).checked_add(at)?).ok()?;
         let end = start.checked_add(len)?;
         (end <= shared.guest.data(&shared.store).len()).then_some(start..end)
     }
@@ -132,7 +134,7 @@ impl Region for WasmiRegion {
         let mut shared = self.shared.try_borrow_mut().map_err(|_| RegionFull)?;
         let Shared { store, guest } = &mut *shared;
         let have = u64::try_from(guest.data(&*store).len()).map_err(|_| RegionFull)?;
-        let want = REGION_AT.checked_add(len).ok_or(RegionFull)?;
+        let want = u64::from(self.base).checked_add(len).ok_or(RegionFull)?;
         if want > have {
             let pages = want.saturating_sub(have).div_ceil(WASM_PAGE);
             guest.grow(&mut *store, pages).map_err(|_| RegionFull)?;
@@ -145,7 +147,7 @@ impl Region for WasmiRegion {
     #[flux_rs::spec(fn(&Self, u64, &mut [u8]) -> bool)]
     fn read(&self, at: u64, out: &mut [u8]) -> bool {
         let Ok(shared) = self.shared.try_borrow() else { return false };
-        let Some(range) = Self::span(&shared, at, out.len()) else { return false };
+        let Some(range) = Self::span(&shared, self.base, at, out.len()) else { return false };
         shared.guest.data(&shared.store).get(range).is_some_and(|bytes| {
             out.copy_from_slice(bytes);
             true
@@ -157,7 +159,7 @@ impl Region for WasmiRegion {
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> bool)]
     fn write(&mut self, at: u64, data: &[u8]) -> bool {
         let Ok(mut shared) = self.shared.try_borrow_mut() else { return false };
-        let Some(range) = Self::span(&shared, at, data.len()) else { return false };
+        let Some(range) = Self::span(&shared, self.base, at, data.len()) else { return false };
         let Shared { store, guest } = &mut *shared;
         guest.data_mut(store).get_mut(range).is_some_and(|bytes| {
             bytes.copy_from_slice(data);
@@ -170,7 +172,7 @@ impl Region for WasmiRegion {
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> bool)]
     fn zero(&mut self, at: u64, len: u64) -> bool {
         let Ok(mut shared) = self.shared.try_borrow_mut() else { return false };
-        let Some(range) = usize::try_from(len).ok().and_then(|len| Self::span(&shared, at, len)) else { return false };
+        let Some(range) = usize::try_from(len).ok().and_then(|len| Self::span(&shared, self.base, at, len)) else { return false };
         let Shared { store, guest } = &mut *shared;
         guest.data_mut(store).get_mut(range).is_some_and(|bytes| {
             bytes.fill(0);
@@ -181,10 +183,10 @@ impl Region for WasmiRegion {
 
 impl BlockRegion for WasmiRegion {
     ///
-    /// 篩型で絞らない: 定数を返すだけ (REGION_AT はどの値でもよい)
+    /// 篩型で絞らない: 欄を返すだけ (始まりはどの値でもよい)
     #[flux_rs::spec(fn(&Self) -> u32)]
     fn base(&self) -> u32 {
-        u32::try_from(REGION_AT).unwrap_or(0)
+        self.base
     }
 }
 
@@ -205,6 +207,8 @@ pub(crate) fn suspend<A: fmt::Debug + Send + Sync + 'static>(load: bool, addr: A
 pub(crate) struct Setup {
     /// どの頁とも一致しない、表の一項目のバイト列 (長さは一項目の長さ)。
     pub(crate) never: &'static [u8],
+    /// `env.guest` の中の領域の始まり (その前に速い経路の表の写しを置く。Wasm の頁の境)。
+    pub(crate) region_at: u32,
     /// つなぎの module を作る ([`sake_wasm::chain`])。
     pub(crate) chain: fn() -> Vec<u8>,
     /// ブロックが import する、つなぎの module の関数の名前。
@@ -227,7 +231,7 @@ struct Parts {
 ///
 /// # 契約
 /// - 拒む: wasmi が記憶・表・つなぎの module・import を作れない、または `guest_bytes` の頁の数が u32 に収まらなければ失敗
-/// - 後: 新しい Store、内容が `guest_bytes` の `env.guest` (少なくとも `REGION_AT` バイト)、空のつなぎの表、全ての import を定義した linker
+/// - 後: 新しい Store、内容が `guest_bytes` の `env.guest` (少なくとも `setup.region_at` バイト)、空のつなぎの表、全ての import を定義した linker
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (記憶の初めの内容)
@@ -236,7 +240,7 @@ fn build(guest_bytes: &[u8], setup: Setup) -> Result<Parts, Failure> {
     let engine = wasmi::Engine::default();
     let mut store = Store::new(&engine, ());
     let memory = Memory::new(&mut store, MemoryType::new(1, None))?;
-    let pages = u64::try_from(guest_bytes.len()).map_err(|_| Failure::State)?.div_ceil(WASM_PAGE).max(REGION_AT / WASM_PAGE);
+    let pages = u64::try_from(guest_bytes.len()).map_err(|_| Failure::State)?.div_ceil(WASM_PAGE).max(u64::from(setup.region_at).div_ceil(WASM_PAGE));
     let guest = Memory::new(&mut store, MemoryType::new(u32::try_from(pages).map_err(|_| Failure::State)?, None))?;
     guest.data_mut(&mut store).get_mut(..guest_bytes.len()).ok_or(Failure::State)?.copy_from_slice(guest_bytes);
     let mut linker = Linker::new(&engine);
@@ -427,7 +431,7 @@ impl Machine {
     /// # 契約
     /// - 後: ゲストのメモリの領域 (作り直しても同じ内容を見る)
     pub(crate) fn region(&self) -> WasmiRegion {
-        WasmiRegion { shared: Rc::clone(&self.shared) }
+        WasmiRegion { shared: Rc::clone(&self.shared), base: self.setup.region_at }
     }
 
     /// ブロック `module` をつなぎの表の欄 `slot` に置き、欄の印を `tag` (先頭の番地のバイト列) にする。
@@ -679,7 +683,7 @@ impl Machine {
     /// - 変える: self.copied, self.shared
     /// - 失敗: 変えうる self.copied, self.shared — 借りるだけで、表の写しの範囲が無ければ書く前に失敗する (wasmi の `data_mut` は貸すだけ)。覚えは写す前に消す
     fn copy_table<A, P, B: Backing<A, P>>(&mut self, bus: &B) -> Result<(), Failure> {
-        let (ours, wanted) = shown(bus);
+        let (ours, wanted) = shown(bus, self.setup.region_at);
         if wanted == self.copied {
             return Ok(());
         }
@@ -712,9 +716,9 @@ impl Machine {
     /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
     #[flux_rs::spec(fn<A, P, B>(&mut Self, &mut B, A, bool) -> Result<(), Failure>)]
     fn missed<A, P, B: Backing<A, P>>(&mut self, bus: &mut B, addr: A, write: bool) -> Result<(), Failure> {
-        let current = shown(bus).1 == self.copied;
+        let current = shown(bus, self.setup.region_at).1 == self.copied;
         let Filled::Only(slot) = bus.missed(addr, write) else { return self.copy_table(bus) };
-        let (Some(fast), wanted) = shown(bus) else { return self.copy_table(bus) };
+        let (Some(fast), wanted) = shown(bus, self.setup.region_at) else { return self.copy_table(bus) };
         if !current {
             return self.copy_table(bus);
         }

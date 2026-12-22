@@ -52,8 +52,6 @@ struct Content {
     block: Block,
     /// 段。
     tier: Tier,
-    /// 一度でも呼んだ (初めての呼び出しは、実行器の遅延コンパイルを含むので別に測る)。
-    called: bool,
 }
 
 impl Placed<u32> for Content {
@@ -294,13 +292,13 @@ impl<E, M> Translator<E, M> {
         if block.wasm.len() > self.shelf.blocks.limits().bytes {
             return Ok(false);
         }
-        let mut batch = vec![(block, tier)];
+        let mut batch = vec![Content { block, tier }];
         if tier == Tier::Optimized {
             self.add_warm(bus, gate, &mut batch, meter);
         }
-        for (_, tier) in &batch {
+        for content in &batch {
             self.shelf.stats.translated = self.shelf.stats.translated.saturating_add(1);
-            if *tier == Tier::Optimized {
+            if content.tier == Tier::Optimized {
                 self.shelf.stats.optimized = self.shelf.stats.optimized.saturating_add(1);
             }
         }
@@ -348,7 +346,7 @@ impl<E, M> Translator<E, M> {
         }
         self.shelf.discard(eip);
         self.shelf.stats.optimized = self.shelf.stats.optimized.saturating_add(1);
-        self.load(bus, core::iter::once((block, Tier::Optimized)), gate, meter)?;
+        self.load_one(bus, Content { block, tier: Tier::Optimized }, gate, meter)?;
         Ok(())
     }
 }
@@ -418,14 +416,13 @@ impl<E, M> Translator<E, M> {
                 self.shelf.link(bus, eip, meter).map_err(Broken::Engine)?;
             }
             let Some(entry) = self.shelf.blocks.get_mut(eip) else { continue };
-            let first = !core::mem::replace(&mut entry.content.called, true);
-            entry.used = true;
+            let first = entry.entered();
             let (stage, tier) = match entry.content.tier {
                 Tier::Baseline(_) | Tier::Settled => (Stage::Baseline, sake_meter::Tier::Baseline),
                 Tier::Optimized => (Stage::Optimized, sake_meter::Tier::Optimized),
             };
             let module = &entry.module;
-            let code = entry.running;
+            let code = entry.running();
             let left = budget.saturating_sub(steps);
             // 初めての呼び出しだけ枠に入る (よく走るブロックの呼び出しごとに時計を読まない)。
             let open = first.then(|| meter.enter(Frame::Phase(Phase::FirstCall)));

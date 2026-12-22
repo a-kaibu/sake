@@ -6,7 +6,7 @@ use sake_guestmem::backing::Backing;
 use sake_meter::Meter;
 
 use super::stages::{Heads, baseline};
-use super::{Broken, Engine, Tier, Translator};
+use super::{Broken, Content, Engine, Tier, Translator};
 use crate::emit::TargetProfile;
 
 impl<E, M> Translator<E, M> {
@@ -33,7 +33,7 @@ impl<E, M> Translator<E, M> {
         let Some(block) = baseline(bus, eip, gate, single, &self.heads.get_or_insert_with(|| Heads::new(limit)).baseline, meter) else { return Ok(()) };
         self.shelf.discard(eip);
         self.shelf.stats.translated = self.shelf.stats.translated.saturating_add(1);
-        self.load(bus, core::iter::once((block, Tier::Settled)), gate, meter)?;
+        self.load_one(bus, Content { block, tier: Tier::Settled }, gate, meter)?;
         Ok(())
     }
 }

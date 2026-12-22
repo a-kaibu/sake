@@ -27,14 +27,14 @@ use core::fmt;
 use sake_cpu::Cpu;
 use sake_guestmem::backing::Backing;
 use sake_guestmem::region::RegionSource;
-use sake_guestmem::tlb::{TLB_ENTRY_BYTES, TLB_NEVER};
+use sake_guestmem::tlb::{TLB_ENTRY_BYTES, TLB_NEVER, TLB_SLOTS};
 use sake_wasm::abi::{self, Import, RUNNING, Running};
 use sake_wasm::batch::Batch;
 use sake_wasm::dispatch::{Called, Chain, Engine, Loader};
 use sake_wasm::helpers;
 use wasmi::{Caller, Error, Linker};
 
-use self::machine::{Machine, Outcome, Placed, REGION_AT, Scratch, Setup, suspend};
+use self::machine::{Machine, Outcome, Placed, Scratch, Setup, suspend};
 
 /// helpers が受け付けなかった演算の呼び出し (wasmi の誤りに包んで止める)。
 #[derive(Debug)]
@@ -53,6 +53,9 @@ impl wasmi::errors::HostError for Refused {}
 /// 一つの欄も当たらない、速い経路の表の一項目 (どの語も [`TLB_NEVER`])。
 const NEVER: [u8; 12] = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
 const _: () = assert!(TLB_ENTRY_BYTES == 12 && TLB_NEVER == 1, "NEVER は表の一項目");
+/// `env.guest` の中の領域の始まり。
+const REGION_AT: u32 = 1 << 16;
+const _: () = assert!(TLB_SLOTS * TLB_ENTRY_BYTES <= REGION_AT, "表の写しは領域の前に収める");
 
 impl Placed for u32 {
     const SCRATCH: Scratch = Scratch { at: abi::SCRATCH, bytes: abi::SCRATCH_BYTES };
@@ -136,7 +139,7 @@ impl Wasmi {
     /// - 後: 何も読み込んでいない、つないでいない実行器 @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 失敗: 何も変えない @test(baseline_blocks_with_the_fast_path_run_the_same)
     pub fn new() -> Result<Wasmi, Failure> {
-        Ok(Wasmi { machine: Machine::new(Setup { never: &NEVER, chain: sake_wasm::chain::module, exports: &[sake_wasm::chain::EXPORT, sake_wasm::chain::FLAGS_EXPORT], define: define_all })? })
+        Ok(Wasmi { machine: Machine::new(Setup { never: &NEVER, region_at: REGION_AT, chain: sake_wasm::chain::module, exports: &[sake_wasm::chain::EXPORT, sake_wasm::chain::FLAGS_EXPORT], define: define_all })? })
     }
 
     /// 状態の記憶の SIMD の部分へ `cpu` の MXCSR と XMM を書く (SSE を使わない呼び出しの経路を小さく保つため、別の関数にする)。
@@ -236,7 +239,7 @@ impl Loader<u32> for Wasmi {
 
 impl Engine for Wasmi {
     fn call<B: Backing>(&mut self, module: &Block, cpu: &mut Cpu, bus: &mut B, run: abi::Run, code: Running, chain: &Chain) -> Result<Called, Failure> {
-        let bases = abi::Bases { tlb: 0, region: u32::try_from(REGION_AT).map_err(|_| Failure::State)? };
+        let bases = abi::Bases { tlb: 0, region: REGION_AT };
         self.machine.state_write(0, &abi::encode(cpu, bases))?;
         if run.sync.simd {
             self.write_simd(cpu)?;

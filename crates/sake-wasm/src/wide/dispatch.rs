@@ -164,8 +164,6 @@ impl Profile {
 struct Content {
     span: Span<Addr64>,
     wasm: Vec<u8>,
-    /// 一度でも呼んだ (初めての呼び出しは、実行器の遅延コンパイルを含むので別に測る)。
-    called: bool,
 }
 
 impl Placed<Addr64> for Content {
@@ -222,7 +220,7 @@ fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr6
     let open = meter.enter(Frame::Phase(Phase::Emit));
     let wasm = super::module(head, &prepared.block);
     meter.leave(open);
-    Some(Content { span: Span { start, bytes }, wasm: wasm?, called: false })
+    Some(Content { span: Span { start, bytes }, wasm: wasm? })
 }
 
 /// 参照実行器で `first` (今の番地の命令) から、ブロックと同じ区切り ([`Arch::reach`]、境界の手前、`bounds` の命令の数) まで
@@ -438,11 +436,10 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut I::Cpu, &mut B, Addr64, u64, &mut R) -> Result<(Code, u64), Broken<E::Error>>)]
     fn enter_block<B: Backing<Addr64, WidePage>, R: Meter + ?Sized>(&mut self, cpu: &mut I::Cpu, bus: &mut B, at: Addr64, left: u64, meter: &mut R) -> Result<(Code, u64), Broken<E::Error>> {
         let Some(entry) = self.shelf.blocks.get_mut(at) else { return Ok((Code::Next, 0)) };
-        let first = !core::mem::replace(&mut entry.content.called, true);
-        entry.used = true;
+        let first = entry.entered();
         // 初めての呼び出しだけ枠に入る (よく走るブロックの呼び出しごとに時計を読まない)。
         let open = first.then(|| meter.enter(Frame::Phase(Phase::FirstCall)));
-        let called = self.shelf.engine.call(&entry.module, cpu, bus, left, entry.running, &self.shelf.chain);
+        let called = self.shelf.engine.call(&entry.module, cpu, bus, left, entry.running(), &self.shelf.chain);
         if let Some(open) = open {
             meter.leave(open);
         }

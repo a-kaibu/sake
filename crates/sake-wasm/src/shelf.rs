@@ -166,10 +166,10 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
         meter.leave(open);
         linked?;
         self.stats.links = self.stats.links.saturating_add(1);
-        for page in entry.running.watch.pages() {
+        for page in entry.running().watch.pages() {
             bus.watch(page);
         }
-        self.chain.insert(slot, start, entry.running);
+        self.chain.insert(slot, start, entry.running());
         Ok(())
     }
 

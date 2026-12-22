@@ -5,7 +5,7 @@ use core::marker::PhantomData;
 use sake_guestmem::WidePage;
 use sake_guestmem::backing::Backing;
 use sake_guestmem::region::RegionSource;
-use sake_guestmem::tlb::WIDE_ENTRY_BYTES;
+use sake_guestmem::tlb::{TLB_SLOTS, WIDE_ENTRY_BYTES};
 use sake_isa::Addr64;
 use sake_wasm::abi::{Bases, Running, Slot};
 use sake_wasm::batch::Batch;
@@ -14,11 +14,14 @@ use sake_wasm::wide::dispatch::{Arch, Called, Engine};
 use sake_wasm::wide::{abi, answer};
 use wasmi::{Caller, Error, Linker};
 
-use crate::machine::{Block, Failure, Machine, Outcome, Placed, REGION_AT, Scratch, Setup, WasmiRegion, suspend};
+use crate::machine::{Block, Failure, Machine, Outcome, Placed, Scratch, Setup, WasmiRegion, suspend};
 
 /// 一つの欄も当たらない、速い経路の表の一項目 (印 1 はどの頁の先頭とも等しくない)。
 const NEVER: [u8; 24] = [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
 const _: () = assert!(WIDE_ENTRY_BYTES == 24, "NEVER は表の一項目");
+/// `env.guest` の中の領域の始まり。
+const REGION_AT: u32 = 1 << 17;
+const _: () = assert!(TLB_SLOTS * WIDE_ENTRY_BYTES <= REGION_AT, "表の写しは領域の前に収める");
 
 impl Placed for Addr64 {
     const SCRATCH: Scratch = Scratch { at: abi::SCRATCH, bytes: abi::SCRATCH_BYTES };
@@ -74,7 +77,7 @@ impl<I: Arch> Wasmi<I> {
     /// - 拒む: wasmi が記憶・表・import を作れなければ失敗
     /// - 後: 何も読み込んでいない実行器 @test(x64_runs_match_the_reference_at_every_budget)
     pub fn new() -> Result<Wasmi<I>, Failure> {
-        let machine = Machine::new(Setup { never: &NEVER, chain: sake_wasm::chain::wide_module, exports: &[sake_wasm::chain::EXPORT], define: define::<I> })?;
+        let machine = Machine::new(Setup { never: &NEVER, region_at: REGION_AT, chain: sake_wasm::chain::wide_module, exports: &[sake_wasm::chain::EXPORT], define: define::<I> })?;
         Ok(Wasmi { machine, isa: PhantomData })
     }
 }
@@ -120,7 +123,7 @@ impl<I: Arch> Engine<I> for Wasmi<I> {
     /// 篩型で絞らない: 実行量はどの値でも
     #[flux_rs::spec(fn<B>(&mut Self, &Block, &mut I::Cpu, &mut B, u64, Running<Addr64, WidePage>, &Chain<Addr64, WidePage>) -> Result<Called, Failure>)]
     fn call<B: Backing<Addr64, WidePage>>(&mut self, module: &Block, cpu: &mut I::Cpu, bus: &mut B, budget: u64, code: Running<Addr64, WidePage>, chain: &Chain<Addr64, WidePage>) -> Result<Called, Failure> {
-        let bases = Bases { tlb: 0, region: u32::try_from(REGION_AT).map_err(|_| Failure::State)? };
+        let bases = Bases { tlb: 0, region: REGION_AT };
         self.machine.state_write(0, I::encode(cpu, bases).as_ref())?;
         let Outcome { code, unlinked, .. } = self.machine.run(*module, budget, bus, code, chain)?;
         let mut state = I::BLANK;

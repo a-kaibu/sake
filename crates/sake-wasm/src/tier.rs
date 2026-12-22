@@ -502,6 +502,15 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     module_with_exits(head, block, true)
 }
 
+/// 作用が局所変数の番号で受け取る値。XMM の欄の書き込みの値は使う所で積むので無い。
+///
+/// # 契約
+/// - 後: XMM の欄の書き込みなら無し、他は作用の受け取る値 @test(optimized_blocks_run_the_same_as_the_reference)
+fn placed(effect: &sake_ssa::ir::Effect) -> impl Iterator<Item = Value> {
+    let stacked = matches!(effect, sake_ssa::ir::Effect::XmmStore { .. });
+    (!stacked).then(|| effect.operands()).into_iter().flatten()
+}
+
 /// # 契約
 /// - 拒む: module と同じ
 /// - 後: module と同じ境界の Wasm を作る。compact_exits は出口の命令の書き方だけを選ぶ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission)
@@ -547,13 +556,8 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
         crate::fast::Bases::State
     };
     // XMM の欄の書き込みの値は使う所で積む (局所変数を受け取らない)。
-    let mut placed = last_roots.clone();
-    for effect in &block.effects {
-        if !matches!(effect, sake_ssa::ir::Effect::XmmStore { .. }) {
-            placed.extend(effect.operands());
-        }
-    }
-    let inline = inlined(block, &main, placed.into_iter());
+    let placed = block.effects.iter().flat_map(placed);
+    let inline = inlined(block, &main, last_roots.iter().copied().chain(placed));
     let order = order(&main, &times);
     let code = Body::with_capacity(block.nodes.len().saturating_mul(16));
     let Layout { has_floats, i32_locals, floats, fast_mxcsr, xmm: plan, x87: x87_locals, mmx: mmx_plan, vectors, x87_wides, x87_reals } = Layout::new(block, values, &x87_plan, mmx_plan);
