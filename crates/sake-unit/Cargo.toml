@@ -1,0 +1,22 @@
+[package]
+name = "sake-unit"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "crate sake の単体試験を、一度だけ作った sake のライブラリから走らせる"
+
+# 試験の実行ファイルの main を自分で持つ。
+[[test]]
+name = "unit"
+harness = false
+
+[features]
+linked = ["sake/unit"]
+
+[dependencies]
+sake.workspace = true
+
+[lints]
+workspace = true
