@@ -1495,6 +1495,8 @@ sake::guests colorspw::any_working_host_matches_windows
 sake::guests colorspw::the_default_host_matches_windows
 sake::guests comboedit::any_working_host_matches_windows
 sake::guests comboedit::the_default_host_matches_windows
+sake::guests comboface::any_working_host_matches_windows
+sake::guests comboface::the_default_host_matches_windows
 sake::guests comdsound::any_working_host_matches_windows
 sake::guests comdsound::the_default_host_matches_windows
 sake::guests comgraph::any_working_host_matches_windows
@@ -2056,6 +2058,8 @@ sake::guests dxmenu::any_working_host_matches_windows
 sake::guests dxmenu::the_default_host_matches_windows
 sake::guests dxmenuja::any_working_host_matches_windows
 sake::guests dxmenuja::the_default_host_matches_windows
+sake::guests dxmenutall::any_working_host_matches_windows
+sake::guests dxmenutall::the_default_host_matches_windows
 sake::guests dxnear::any_working_host_matches_windows
 sake::guests dxnear::the_default_host_matches_windows
 sake::guests dxsound::any_working_host_matches_windows
@@ -3289,6 +3293,8 @@ sake::guests wideenv::the_default_host_matches_windows
 sake::guests widefiles::any_working_host_matches_windows
 sake::guests widefiles::the_default_host_matches_windows
 sake::guests widefont_matches_japanese_windows
+sake::guests widewin400::any_working_host_matches_windows
+sake::guests widewin400::the_default_host_matches_windows
 sake::guests widewin::any_working_host_matches_windows
 sake::guests widewin::the_default_host_matches_windows
 sake::guests wincurver::any_working_host_matches_windows

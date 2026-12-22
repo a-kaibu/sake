@@ -340,7 +340,8 @@ fn word(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (u32, u32
             Field::Extra(_) if class.instance == 0 => return Err(unsupported(api, User32Case::OtherClassIndex)),
             Field::Extra(offset) => extra.and_then(|extra| extra.word(offset, new)).ok_or(WinError::INVALID_INDEX),
             _ if reads_atom => Ok(u32::from(class.atom)),
-            _ => Err(WinError::INVALID_INDEX),
+            Field::MenuName | Field::Background | Field::Cursor | Field::Icon | Field::SmallIcon | Field::Module | Field::WindowExtra | Field::ClassExtra
+            | Field::Proc | Field::Style | Field::Atom | Field::Unnamed | Field::Internal | Field::Outside => Err(WinError::INVALID_INDEX),
         }
     };
     reply(ctx, answer)

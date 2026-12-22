@@ -337,7 +337,6 @@ cases! {
         PointOnDesktop = "他のアプリのウィンドウで決まる、デスクトップの画面の中の点の下のウィンドウ",
         PopupDefaultPosition = "ポップアップの CW_USEDEFAULT の位置",
         PosFrameOtherStyle = "SetWindowPos の SWP_NOZORDER と SWP_FRAMECHANGED での、題名の欄が無いか重なるウィンドウでないかメニューのあるウィンドウの移動",
-        PosFrameSizedClient = "SetWindowPos の SWP_NOZORDER と SWP_FRAMECHANGED での、大きさのあるクライアントのウィンドウの移動",
         PosFrameVisible = "SetWindowPos の SWP_NOZORDER と SWP_FRAMECHANGED での、見えるウィンドウの移動",
         PosMoveDrawnClient = "クライアントの大きさが 0 でないウィンドウを SWP_NOZORDER で動かす",
         ReplaceVisible = "見えるウィンドウへの HWND_NOTOPMOST と旗 0 の SetWindowPos",

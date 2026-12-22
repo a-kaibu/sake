@@ -23289,7 +23289,6 @@ unsupported = [
     "User32Case::AcrossOtherStyle",
     "User32Case::AcrossOtherForeground",
     "User32Case::SendToSendingThread",
-    "User32Case::PosFrameSizedClient",
     "User32Case::PosFrameOtherStyle",
     "User32Case::PosFrameVisible",
     "User32Case::OffscreenOtherStage",

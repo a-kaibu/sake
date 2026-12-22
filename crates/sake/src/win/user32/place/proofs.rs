@@ -286,27 +286,18 @@ fn user_kept_by_procedure() {
     }
 }
 
-/// クライアントの大きさが 0 か、もう活性の形だけを通す。任意の様式。
+/// 隠れた、題名の欄のあるメニューの無い重なるウィンドウだけを通す。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_hidden_place_case() {
-    use super::framed::Before;
     let style: u32 = kani::any();
-    let (visible, menu, empty): (bool, bool, bool) = kani::any();
-    let active: bool = kani::any();
-    let before = match (empty, active) {
-        (true, _) => Before::Unplaced,
-        (false, true) => Before::Active,
-        (false, false) => Before::Inactive,
-    };
-    let got = super::framed::hidden_place_case(visible, style, menu, before);
+    let (visible, menu): (bool, bool) = kani::any();
+    let got = super::framed::hidden_place_case(visible, style, menu);
     let overlapped = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0;
     let expected = if visible {
         Err(User32Case::PosFrameVisible)
     } else if !overlapped || menu {
         Err(User32Case::PosFrameOtherStyle)
-    } else if !empty && !active {
-        Err(User32Case::PosFrameSizedClient)
     } else {
         Ok(())
     };
