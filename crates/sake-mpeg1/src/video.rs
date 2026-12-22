@@ -144,13 +144,13 @@ impl Video {
     /// 要素ストリーム `stream` の復号器。
     ///
     /// # 契約
-    /// - 拒む: シーケンスヘッダで始まらないか、ヘッダが壊れていれば [`Broken`]
+    /// - 拒む: シーケンスヘッダで始まらないか、ヘッダが壊れていれば [`Broken`]。ヘッダの終わりまでがまだ無ければ [`Broken::Cut`]
     /// - 後: まだ一つも絵を出していない復号器 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
     #[flux_rs::spec(fn(Vec<u8>) -> Result<Video, Broken>)]
     pub fn open(stream: Vec<u8>) -> Result<Video, Broken> {
-        let (start, at) = next_start(&stream, 0).ok_or(Broken::Header)?;
+        let (start, at) = next_start(&stream, 0).ok_or(Broken::Cut)?;
         if start != Start::Sequence {
             return Err(Broken::Header);
         }
@@ -167,7 +167,27 @@ impl Video {
         &self.sequence
     }
 
-    /// 次に見せる絵。終わりなら `None`。
+    /// 要素ストリームの続きを渡す。使い終えた中身は捨てる。
+    ///
+    /// # 契約
+    /// - 後: [`Video::next_frame`] が続きを読む @test(pieces_decode_to_the_same_pictures)
+    /// - 変える: self
+    pub fn feed(&mut self, data: &[u8]) {
+        self.stream.drain(..self.at.min(self.stream.len()));
+        self.at = 0;
+        self.stream.extend_from_slice(data);
+    }
+
+    /// 渡されて、まだ読んでいないバイト数。
+    ///
+    /// # 契約
+    /// - 後: 次に見る開始符号の位置の後の長さ @test(pieces_decode_to_the_same_pictures)
+    #[must_use]
+    pub fn unread(&self) -> usize {
+        self.stream.len().saturating_sub(self.at)
+    }
+
+    /// 次に見せる絵。渡された分に終わりまで揃った絵が無ければ `None` で、続きを渡せば続ける。
     ///
     /// 見せる番が次の参照の絵を待つ絵は、並びの終わりの符号で見せる。その符号の無いまま終わるストリームでは、Windows の
     /// 復号器 (quartz の MPEG Video Decoder) は、待っている絵も最後の絵 (次の開始符号が無いので終わりが決まらない) も
@@ -181,17 +201,21 @@ impl Video {
     pub fn next_frame(&mut self) -> Result<Option<Rc<Frame>>, Broken> {
         loop {
             let Some((start, at)) = next_start(&self.stream, self.at) else { return Ok(None) };
-            self.at = at;
             match start {
                 Start::Picture => {
-                    let Some(end) = self.picture_end() else { return Ok(None) };
+                    let Some(end) = self.picture_end(at) else { return Ok(None) };
                     let shown = self.picture(at, end)?;
                     self.at = end;
                     if shown.is_some() {
                         return Ok(shown);
                     }
+                    continue;
                 }
                 Start::Sequence => {
+                    // ヘッダの終わりは次の開始符号で分かる。
+                    if next_start(&self.stream, at).is_none() {
+                        return Ok(None);
+                    }
                     let next = Sequence::read(self.stream.get(at..).ok_or(Broken::Cut)?)?;
                     if next.size != self.sequence.size {
                         return Err(Broken::Header);
@@ -200,25 +224,27 @@ impl Video {
                 }
                 Start::Slice(_) => return Err(Broken::Order),
                 Start::End => {
+                    self.at = at;
                     if let Some(last) = std::mem::take(&mut self.references).future {
                         return Ok(Some(last));
                     }
                 }
                 Start::Group | Start::Other => {}
             }
+            self.at = at;
         }
     }
 
-    /// 今の絵の終わり (スライスでも絵の中の部分でもない次の開始符号の頭)。
+    /// `from` からの絵の終わり (スライスでも絵の中の部分でもない次の開始符号の頭)。
     ///
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: 次の絵・並び・組・終わりの開始符号の頭 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と番地はどの値でも (切れ端の長さと絵の大きさに比べる)
-    #[flux_rs::spec(fn(&Self) -> Option<usize>)]
-    fn picture_end(&self) -> Option<usize> {
-        let mut from = self.at;
+    #[flux_rs::spec(fn(&Self, usize) -> Option<usize>)]
+    fn picture_end(&self, from: usize) -> Option<usize> {
+        let mut from = from;
         loop {
             let (start, at) = next_start(&self.stream, from)?;
             match start {

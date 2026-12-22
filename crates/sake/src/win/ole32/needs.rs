@@ -5,7 +5,6 @@ use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::dsound::{Version, api as dsound};
 use crate::win::kernel32::{global, heap};
-use crate::win::quartz::graph;
 
 use super::Ole32;
 
@@ -122,18 +121,17 @@ pub(super) fn make_sound_device(ctx: &mut Ctx<'_, '_, Ole32>, eight: bool, iid: 
     dsound::activate(&mut Ctx::new(win, env, at), version, iid)
 }
 
-/// フィルタグラフを作り、`iid` のポインタを引く (CoCreateInstance の作り手)。
+/// ゲストの中で動く quartz.dll の export `name` の番地。読み込んでいなければ先に置く。
 ///
 /// # 契約
-/// - 拒む: フィルタグラフが答えない IID なら `None` (何も作らない)。測っていない IID と、作れない COM の区画なら `End`
-/// - 後: 参照 1 の新しいフィルタグラフの `iid` のポインタ @test(sake::guests comgraph::the_default_host_matches_windows)
+/// - 拒む: quartz.dll を置けないか、export が無ければ `End`
+/// - 後: quartz.dll は読み込んである @test(sake::guests comgraph::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+/// - 失敗: 変えうる ctx — 置く途中で止まる
 ///
-/// 篩型で絞らない: IID はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
-pub(super) fn make_filter_graph(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
-    let at = ctx.at();
+/// 篩型で絞らない: 返す番地はどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str) -> Result<u32, End>)]
+pub(super) fn quartz_export(ctx: &mut Ctx<'_, '_, Ole32>, name: &str) -> Result<u32, End> {
     let (win, env) = ctx.whole();
-    graph::activate(&mut Ctx::new(win, env, at), api, iid)
+    win.runtime_export(env, "quartz.dll", name)
 }

@@ -1,4 +1,4 @@
-use super::{Elementary, Streams, Ticks};
+use super::{Elementary, Splitter, Streams, Ticks};
 use crate::Broken;
 
 /// 番号 `id`、中身 `body` の組。
@@ -10,10 +10,9 @@ fn packet(id: u8, body: &[u8]) -> Vec<u8> {
 /// 時刻の無いパックの頭。
 const PACK: [u8; 12] = [0, 0, 1, 0xba, 0x21, 0, 1, 0, 1, 0x80, 0, 1];
 
-#[test]
-fn packets_split_by_their_stream() {
-    let video = |data: &[u8], start| Some(Elementary { data: data.to_vec(), start });
-    let stream = [
+/// 二つの映像と一つの音と、読み飛ばす部分のあるストリーム。
+fn sample() -> Vec<u8> {
+    [
         PACK.to_vec(),
         // システムヘッダと詰め物は中身を見ない。
         packet(0xbb, &[0, 0, 1, 0xe0, 0, 1, 0x0f]),
@@ -29,7 +28,13 @@ fn packets_split_by_their_stream() {
         packet(0xc3, &[0x21, 0x00, 0x01, 0x00, 0x0b, b'y']),
         vec![0, 0, 1, 0xb9],
     ]
-    .concat();
+    .concat()
+}
+
+#[test]
+fn packets_split_by_their_stream() {
+    let video = |data: &[u8], start| Some(Elementary { data: data.to_vec(), start });
+    let stream = sample();
     let ticks = |high: u64, middle: u64, low: u64| Some(Ticks(high << 30 | middle << 15 | low));
     let split = Streams::of(&stream);
     assert_eq!(split, Ok(Streams { video: video(b"abc", ticks(1, 2, 3)), audio: video(b"xy", ticks(0, 0, 4)) }));
@@ -41,4 +46,25 @@ fn packets_split_by_their_stream() {
     let broken = [PACK.to_vec(), packet(0xe0, &[0x80, 1])].concat();
     assert_eq!(Streams::of(&broken), Err(Broken::Header));
     assert_eq!(Streams::of(&[PACK.to_vec(), packet(0xe0, &[0xff])].concat()), Err(Broken::Cut));
+}
+
+/// どの大きさに区切って渡しても、分けた中身は同じ。
+#[test]
+fn any_cut_of_the_stream_splits_the_same() {
+    let stream = sample();
+    for size in 1..=stream.len() {
+        let mut splitter = Splitter::default();
+        let (mut video, mut audio) = (Vec::new(), Vec::new());
+        for piece in stream.chunks(size) {
+            assert_eq!(splitter.feed(piece), Ok(()), "{size}");
+            video.extend(splitter.take_video());
+            audio.extend(splitter.take_audio());
+        }
+        assert_eq!(splitter.finish(), Ok(()), "{size}");
+        assert_eq!((video.as_slice(), audio.as_slice()), (b"abc".as_slice(), b"xy".as_slice()), "{size}");
+    }
+    let mut wrong = Splitter::default();
+    assert_eq!(wrong.feed(&[0, 0, 1]), Ok(()));
+    assert_eq!(wrong.feed(&[0xb3]), Err(Broken::Header));
+    assert_eq!(Splitter::default().finish(), Err(Broken::Header));
 }

@@ -10,13 +10,14 @@
 //! - 進程内のサーバ (CLSCTX_INPROC_SERVER) を含まない文脈は REGDB_E_CLASSNOTREG、集約は CLASS_E_NOAGGREGATION、装置が
 //!   答えない IID は E_NOINTERFACE で、どれも出力先を NULL にする。
 //! - 出力先を書く答えの最後のエラーは、成功でも ERROR_SXS_KEY_NOT_FOUND (クラスを探す途中の名残)。
-//!   CLSCTX_LOCAL_SERVER だけの文脈は ERROR_INVALID_PARAMETER。
+//!   quartz.dll のクラスは 0。CLSCTX_LOCAL_SERVER だけの文脈は ERROR_INVALID_PARAMETER。
 
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Ole32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -49,8 +50,18 @@ pub(in crate::win) enum Class {
     DirectSound,
     /// CLSID_DirectSound8 {3901CC3F-84B5-4FA4-BA35-AA8172B8A09B}。
     DirectSound8,
+    /// quartz.dll のクラス。
+    Quartz(QuartzClass),
+}
+
+/// ゲストの中で動く quartz.dll (guest/crt/quartz.c) が作るクラス。値は CreateObject の `kind`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub(in crate::win) enum QuartzClass {
     /// CLSID_FilterGraph {E436EBB3-524F-11CE-9F53-0020AF0BA770}。
-    FilterGraph,
+    FilterGraph = 0,
+    /// CLSID_MemoryAllocator {1E651CC0-B199-11D0-8212-00C04FC32C45}。
+    MemoryAllocator = 1,
 }
 
 /// CLSID_DirectSound の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
@@ -59,6 +70,8 @@ const CLSID_DIRECT_SOUND: [u8; 16] = [0x46, 0xD9, 0xD4, 0x47, 0xE8, 0x62, 0xCF, 
 const CLSID_DIRECT_SOUND8: [u8; 16] = [0x3F, 0xCC, 0x01, 0x39, 0xB5, 0x84, 0xA4, 0x4F, 0xBA, 0x35, 0xAA, 0x81, 0x72, 0xB8, 0xA0, 0x9B];
 /// CLSID_FilterGraph の 16 バイト。
 const CLSID_FILTER_GRAPH: [u8; 16] = [0xB3, 0xEB, 0x36, 0xE4, 0x4F, 0x52, 0xCE, 0x11, 0x9F, 0x53, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70];
+/// CLSID_MemoryAllocator の 16 バイト。
+const CLSID_MEMORY_ALLOCATOR: [u8; 16] = [0xC0, 0x1C, 0x65, 0x1E, 0x99, 0xB1, 0xD0, 0x11, 0x82, 0x12, 0x00, 0xC0, 0x4F, 0xC3, 0x2C, 0x45];
 
 impl Class {
     /// CLSID のクラス。
@@ -73,30 +86,20 @@ impl Class {
         match *clsid {
             CLSID_DIRECT_SOUND => Some(Class::DirectSound),
             CLSID_DIRECT_SOUND8 => Some(Class::DirectSound8),
-            CLSID_FILTER_GRAPH => Some(Class::FilterGraph),
+            CLSID_FILTER_GRAPH => Some(Class::Quartz(QuartzClass::FilterGraph)),
+            CLSID_MEMORY_ALLOCATOR => Some(Class::Quartz(QuartzClass::MemoryAllocator)),
             _ => None,
-        }
-    }
-
-    /// 作り手を呼んだ後の最後のエラー。
-    ///
-    /// # 契約
-    /// - 後: DirectSound は、クラスを探す途中の名残の ERROR_SXS_KEY_NOT_FOUND。フィルタグラフは 0 @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests comgraph::the_default_host_matches_windows) @kani(ole32_class_rules)
-    const fn error_after(self) -> WinError {
-        match self {
-            Class::DirectSound | Class::DirectSound8 => WinError::SXS_KEY_NOT_FOUND,
-            Class::FilterGraph => WinError::SUCCESS,
         }
     }
 
     /// 進程内のサーバの集約を断るクラスか。
     ///
     /// # 契約
-    /// - 後: DirectSound は真。フィルタグラフは集約の答えを測っていないので偽 @test(sake::guests comdsound::the_default_host_matches_windows) @kani(ole32_class_rules)
+    /// - 後: DirectSound は真。quartz.dll のクラスは集約の答えを測っていないので偽 @test(sake::guests comdsound::the_default_host_matches_windows) @kani(ole32_class_rules)
     const fn refuses_aggregation(self) -> bool {
         match self {
             Class::DirectSound | Class::DirectSound8 => true,
-            Class::FilterGraph => false,
+            Class::Quartz(_) => false,
         }
     }
 }
@@ -203,7 +206,7 @@ fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, addr: u32) -> Resu
 
 /// # 契約
 /// - 拒む: 測っていない引数の組合せ、読めない GUID、sake が作り手を持たないクラス、書けない出力先なら `End`
-/// - 後: 作る前に決まる拒みはその答えで、出力先があれば NULL を書く。他はクラスの作り手がオブジェクトを作り、IID を答えなければ E_NOINTERFACE と NULL、答えれば S_OK とそのポインタ @test(sake::guests comdsound::the_default_host_matches_windows)
+/// - 後: 作る前に決まる拒みはその答えで、出力先があれば NULL を書く。他はクラスの作り手 (quartz.dll のクラスはゲストの中で動くその関数) がオブジェクトを作り、IID を答えなければ E_NOINTERFACE と NULL、答えれば S_OK とそのポインタ @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests comgraph::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
 ///
@@ -229,13 +232,18 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
         None => {
             let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
             let wanted = read_guid(ctx, API, iid)?;
+            ctx.dll_mut().co_init.loaded_server();
             let made = match class {
                 Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
                 Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
-                Class::FilterGraph => super::needs::make_filter_graph(ctx, API, wanted)?,
+                // 答えも出力先も最後のエラーも、quartz.dll が書く。
+                Class::Quartz(class) => {
+                    let target = super::needs::quartz_export(ctx, "CreateObject")?;
+                    let args = [class as u32, iid, out].map(Arg::Value).to_vec();
+                    return Ok(Reply::Call(Callback { target, args, then: Then::Result }));
+                }
             };
-            ctx.dll_mut().co_init.loaded_server();
-            (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(class.error_after()))
+            (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(WinError::SXS_KEY_NOT_FOUND))
         }
     };
     com_out(ctx.process(), ctx.env(), API, out, &object.to_le_bytes())?;

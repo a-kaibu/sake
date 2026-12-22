@@ -397,6 +397,23 @@ impl Windows {
         Ok(placed)
     }
 
+    /// sake の C のランタイムの DLL `module` の export `symbol` の番地。読み込んでいなければ先に置く。
+    ///
+    /// # 契約
+    /// - 拒む: 置けないか、export が無ければ `End`
+    /// - 後: `module` は読み込んである。初期化の関数を持たない DLL だけに使う @test(sake::guests comgraph::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 置いた後で止まる
+    pub(super) fn runtime_export(&mut self, env: &mut Env<'_>, module: &str, symbol: &str) -> Result<u32, End> {
+        if !self.core.modules.iter().any(|loaded| loaded.name == module) {
+            let placed = self.place_plugs(env, module, BTreeMap::new(), false)?;
+            if self.core.modules.iter().any(|loaded| placed.contains(&loaded.name) && loaded.entry.is_some()) {
+                return Err(state("読み込みの知らせの要るランタイム"));
+            }
+        }
+        self.export(module, &Symbol::Name(symbol.to_owned()))
+    }
+
     /// 実行中に置いたゲストの DLL `name` を外す。
     ///
     /// # 契約

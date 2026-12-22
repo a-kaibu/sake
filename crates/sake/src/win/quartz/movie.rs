@@ -1,0 +1,328 @@
+//! ゲストの quartz.dll (guest/crt/quartz/movie.h) が呼ぶ、動画の復号の口。
+//!
+//! 復号の途中は [`Stream`] が持ち、ここはゲストのメモリとの受け渡しだけをする。呼ぶのは sake の quartz.dll だけなので、知らない番号は
+//! 互換層の状態の誤りになる。
+
+use std::collections::BTreeMap;
+
+use sake_mpeg1::{Broken, Frame};
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::api::unsupported;
+use crate::win::cases::QuartzCase;
+use crate::win::ctx::Ctx;
+use crate::win::{Reply, state};
+
+use super::Quartz;
+use super::stream::{Progress, Stream};
+
+/// 開いている動画。番号は 1 から。
+#[derive(Debug, Default)]
+pub(super) struct Movies {
+    streams: BTreeMap<u32, Stream>,
+    last: u32,
+}
+
+/// 復号の続きが要る ([`Progress::Wants`])。
+const WANTS_MORE: u32 = 0;
+/// 一つ出せた ([`Progress::Made`])。
+const MADE_ONE: u32 = 1;
+/// 流れの終わり ([`Progress::Over`])。
+const AT_END: u32 = 2;
+
+/// 番号 `id` の動画。
+///
+/// # 契約
+/// - 拒む: 開いていない番号は互換層の状態の誤り
+/// - 後: 開いている動画
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, u32) -> Result<&mut Stream, End>)]
+fn stream<'a>(ctx: &'a mut Ctx<'_, '_, Quartz>, id: u32) -> Result<&'a mut Stream, End> {
+    ctx.dll_mut().movies.streams.get_mut(&id).ok_or(state("開いていない動画の番号"))
+}
+
+/// 復号できない動画で止まる。
+///
+/// # 契約
+/// - 後: 壊れた動画の `Unsupported`
+fn broken(_: Broken) -> End {
+    unsupported("IGraphBuilder::Render", QuartzCase::BrokenMovie)
+}
+
+/// `MusicGraph()`: MIDI の音楽だけを鳴らす、互換層のフィルタグラフの IGraphBuilder。
+///
+/// # 契約
+/// - 拒む: COM の区画を作れなければ `End`
+/// - 後: 参照 1 の新しいグラフ @test(sake::guests graphmidi::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+pub(in crate::win) fn music_graph(ctx: &mut Ctx<'_, '_, Quartz>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(super::graph::music_builder(ctx)?))
+}
+
+/// `MpegOpen()`: 新しい動画の番号。
+///
+/// # 契約
+/// - 拒む: 番号が 32 ビットを越えれば互換層の状態の誤り
+/// - 後: 0 でない、開いているどの動画とも違う番号 @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 番号を進めた後では止まらない
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, ()) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_open(ctx: &mut Ctx<'_, '_, Quartz>, (): ()) -> Result<Reply, End> {
+    let movies = &mut ctx.dll_mut().movies;
+    movies.last = movies.last.checked_add(1).ok_or(state("動画の番号があふれた"))?;
+    movies.streams.insert(movies.last, Stream::default());
+    Ok(Reply::Return(movies.last))
+}
+
+/// `MpegClose(stream)`: 動画を捨てる。
+///
+/// # 契約
+/// - 拒む: 開いていない番号は互換層の状態の誤り
+/// - 後: 番号 `id` の動画は無い @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 何も変えない
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_close(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) -> Result<Reply, End> {
+    ctx.dll_mut().movies.streams.remove(&id).ok_or(state("開いていない動画の番号"))?;
+    Ok(Reply::Return(0))
+}
+
+/// `MpegFeed(stream, data, size)`: ストリームの続きを渡す。
+///
+/// # 契約
+/// - 拒む: 壊れた動画は `Unsupported`
+/// - 後: 続きを復号器へ渡す。読めない番地は access violation @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 渡す途中で壊れた組に当たる
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va, u32)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_feed(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size): (u32, Va, u32)) -> Result<Reply, End> {
+    let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("動画の塊の大きさ"))?];
+    match crate::win::abi::Guest::or_raise(crate::win::abi::read_into(ctx.process(), ctx.env(), data, &mut bytes), ctx.at())? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
+    stream(ctx, id)?.feed(&bytes).map_err(broken)?;
+    Ok(Reply::Return(0))
+}
+
+/// `MpegEnd(stream)`: 全てを渡し終えた。
+///
+/// # 契約
+/// - 拒む: 壊れた動画は `Unsupported`
+/// - 後: 足りない復号は終わりになる @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後の組が壊れている
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_end(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) -> Result<Reply, End> {
+    stream(ctx, id)?.end().map_err(broken)?;
+    Ok(Reply::Return(0))
+}
+
+/// `MpegTail(stream, data, size)`: ファイルの終わりの塊を渡す。
+///
+/// # 契約
+/// - 拒む: 壊れた動画は `Unsupported`
+/// - 後: 長さが決まる。読めない番地は access violation @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 壊れた組に当たる
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va, u32)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_tail(ctx: &mut Ctx<'_, '_, Quartz>, (id, data, size): (u32, Va, u32)) -> Result<Reply, End> {
+    let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("動画の塊の大きさ"))?];
+    match crate::win::abi::Guest::or_raise(crate::win::abi::read_into(ctx.process(), ctx.env(), data, &mut bytes), ctx.at())? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
+    stream(ctx, id)?.tail(&bytes).map_err(broken)?;
+    Ok(Reply::Return(0))
+}
+
+/// `MpegRewind(stream)`: 流れの初めへ戻す。
+///
+/// # 契約
+/// - 拒む: 開いていない番号は互換層の状態の誤り
+/// - 後: 何も渡していない動画と同じで、長さだけが残る @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 何も変えない
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_rewind(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) -> Result<Reply, End> {
+    stream(ctx, id)?.rewind();
+    Ok(Reply::Return(0))
+}
+
+/// `MpegFacts(stream, facts)`: 頭から分かることを書く。
+///
+/// # 契約
+/// - 拒む: 開いていない番号は互換層の状態の誤り
+/// - 後: guest/crt/quartz/movie.h の FACTS の 48 バイト。書けない番地は access violation @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_facts(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (u32, Va)) -> Result<Reply, End> {
+    let facts = stream(ctx, id)?.facts();
+    let (pictures, sounds) = (facts.pictures, facts.sounds);
+    let mut bytes = Vec::with_capacity(48);
+    let words = [
+        u32::from(facts.ready),
+        u32::from(pictures.is_some()),
+        pictures.map_or(0, |pictures| u32::from(pictures.width)),
+        pictures.map_or(0, |pictures| u32::from(pictures.height)),
+        pictures.map_or(0, |pictures| pictures.speed),
+        u32::from(sounds.is_some()),
+        sounds.map_or(0, |sounds| sounds.rate),
+        sounds.map_or(0, |sounds| u32::from(sounds.channels)),
+    ];
+    bytes.extend(words.into_iter().flat_map(u32::to_le_bytes));
+    bytes.extend([facts.period, facts.length].into_iter().flat_map(|moment| moment.0.to_le_bytes()));
+    Ok(match ctx.write_or_raise(out, &bytes)? {
+        Ok(()) => Reply::Return(0),
+        Err(reply) => reply,
+    })
+}
+
+/// `MpegFull(stream)`: 続きを読まずに待ってよいか。
+///
+/// # 契約
+/// - 拒む: 開いていない番号は互換層の状態の誤り
+/// - 後: 復号器の溜まりが足りていれば 1、他は 0 @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 何も変えない
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_full(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) -> Result<Reply, End> {
+    Ok(Reply::Return(u32::from(stream(ctx, id)?.full())))
+}
+
+/// `MpegDecode(stream, from)`: 次の絵を復号し、見せる流れの時刻を書く。
+///
+/// # 契約
+/// - 拒む: 壊れた動画は `Unsupported`
+/// - 後: 復号できれば時刻を書いて 1、続きが要れば 0、終わりなら 2。書けない番地は access violation @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 復号した後で書けない
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_decode(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (u32, Va)) -> Result<Reply, End> {
+    let from = match stream(ctx, id)?.picture().map_err(broken)? {
+        Progress::Made(from) => from,
+        Progress::Wants => return Ok(Reply::Return(WANTS_MORE)),
+        Progress::Over => return Ok(Reply::Return(AT_END)),
+    };
+    Ok(match ctx.write_or_raise(out, &from.0.to_le_bytes())? {
+        Ok(()) => Reply::Return(MADE_ONE),
+        Err(reply) => reply,
+    })
+}
+
+/// `MpegDraw(stream, bits, out)`: 最後に復号した絵の画素を書く。
+///
+/// # 契約
+/// - 拒む: 復号した絵が無いか、描けない画素の形なら互換層の状態の誤り
+/// - 後: RGB24 と RGB32 は下の行から 4 バイトの境へ、YUY2 は上の行から並べた画素。書けない番地は access violation @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, u32, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_draw(ctx: &mut Ctx<'_, '_, Quartz>, (id, bits, out): (u32, u32, Va)) -> Result<Reply, End> {
+    let frame = stream(ctx, id)?.frame().ok_or(state("復号した絵の無い動画"))?;
+    let pixels = pixels(frame, bits).ok_or(state("描けない画素の形"))?;
+    Ok(match ctx.write_or_raise(out, &pixels)? {
+        Ok(()) => Reply::Return(0),
+        Err(reply) => reply,
+    })
+}
+
+/// `MpegSound(stream, out, size, written)`: 次の PCM を多くて `size` バイト書く。
+///
+/// # 契約
+/// - 拒む: 壊れた動画は `Unsupported`
+/// - 後: 書けば書いたバイト数と 1、続きが要れば 0、終わりなら 2。書けない番地は access violation @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 復号した後で書けない
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_sound(ctx: &mut Ctx<'_, '_, Quartz>, (id, out, size, written): (u32, Va, u32, Va)) -> Result<Reply, End> {
+    let most = usize::try_from(size).map_err(|_| state("音の塊の大きさ"))?;
+    let bytes = match stream(ctx, id)?.sound(most).map_err(broken)? {
+        Progress::Made(bytes) => bytes,
+        Progress::Wants => return Ok(Reply::Return(WANTS_MORE)),
+        Progress::Over => return Ok(Reply::Return(AT_END)),
+    };
+    let count = u32::try_from(bytes.len()).map_err(|_| state("音の塊の大きさ"))?;
+    if let Err(reply) = ctx.write_or_raise(out, &bytes)? {
+        return Ok(reply);
+    }
+    Ok(match ctx.write_or_raise(written, &count.to_le_bytes())? {
+        Ok(()) => Reply::Return(MADE_ONE),
+        Err(reply) => reply,
+    })
+}
+
+/// `MpegBitRate(bytes, speed)`: 一枚 `bytes` バイトの絵の、一秒のビット数。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: [`super::stream::bit_rate`] の答え @test(sake::guests dsmovie::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 何も変えない
+///
+/// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, u32)) -> Result<Reply, End>)]
+pub(in crate::win) fn mpeg_bit_rate(ctx: &mut Ctx<'_, '_, Quartz>, (bytes, speed): (u32, u32)) -> Result<Reply, End> {
+    let _ = &ctx;
+    Ok(Reply::Return(super::stream::bit_rate(bytes, speed)))
+}
+
+/// 絵の、一画素 `bits` ビットの形の画素。
+///
+/// # 契約
+/// - 拒む: 16・24・32 のどれでもなければ `None`
+/// - 後: 16 は YUY2 (上の行から)、24 は B・G・R (下の行から、行は 4 バイトの境)、32 は B・G・R・0 (下の行から) @test(sake::guests dsmovie::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ビット数はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Frame, u32) -> Option<Vec<u8>>)]
+fn pixels(frame: &Frame, bits: u32) -> Option<Vec<u8>> {
+    let kept = match bits {
+        16 => return Some(frame.yuy2()),
+        24 => 3,
+        32 => 4,
+        _ => return None,
+    };
+    let width = usize::from(frame.size().width());
+    let mut whole = Vec::new();
+    frame.bgrx(&mut whole);
+    let stride = width.saturating_mul(kept).next_multiple_of(4);
+    let mut out = Vec::with_capacity(stride.saturating_mul(usize::from(frame.size().height())));
+    for row in whole.chunks_exact(width.saturating_mul(4)).rev() {
+        let end = out.len().saturating_add(stride);
+        if kept == 4 {
+            out.extend_from_slice(row);
+        } else {
+            out.extend(row.as_chunks::<4>().0.iter().flat_map(|[blue, green, red, _]| [*blue, *green, *red]));
+        }
+        out.resize(end, 0);
+    }
+    Some(out)
+}

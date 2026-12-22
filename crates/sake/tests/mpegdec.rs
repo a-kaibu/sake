@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use proptest::prelude::{ProptestConfig, any, prop};
 use proptest::proptest;
-use sake_mpeg1::{Audio, Broken, Frame, Streams, Video};
+use sake_mpeg1::{Audio, Broken, Frame, Splitter, Streams, Video};
 use sake_testkit::MPEGDEC_GOLDEN;
 
 const CLIP: &[u8] = include_bytes!("../../../guest/mpegdec/clip.mpg");
@@ -86,6 +86,78 @@ fn frames_decode_to_the_measured_samples() -> Result<(), String> {
     }
     assert!(rest.is_empty(), "標本が {} バイト余る", rest.len());
     Ok(())
+}
+
+/// 復号する前に溜めた要素ストリームから開く。ヘッダの終わりまでがまだ無ければ、溜めたまま `None`。
+fn opened<T>(waiting: &mut Vec<u8>, open: fn(Vec<u8>) -> Result<T, Broken>) -> Result<Option<T>, Broken> {
+    match open(waiting.clone()) {
+        Err(Broken::Cut) => Ok(None),
+        decoder => {
+            waiting.clear();
+            decoder.map(Some)
+        }
+    }
+}
+
+/// `CLIP` を `size` バイトずつ渡して復号した、全ての絵と標本。
+fn in_pieces(size: usize) -> Result<(Vec<Rc<Frame>>, Vec<i16>), Broken> {
+    let mut splitter = Splitter::default();
+    let (mut early_video, mut early_audio) = (Vec::new(), Vec::new());
+    let (mut video, mut audio) = (None, None);
+    let (mut frames, mut samples) = (Vec::new(), Vec::new());
+    for piece in CLIP.chunks(size) {
+        splitter.feed(piece)?;
+        early_video.extend(splitter.take_video());
+        early_audio.extend(splitter.take_audio());
+        if video.is_none() {
+            video = opened(&mut early_video, Video::open)?;
+        }
+        if audio.is_none() {
+            audio = opened(&mut early_audio, Audio::open)?;
+        }
+        if let Some(video) = &mut video {
+            video.feed(&std::mem::take(&mut early_video));
+            while let Some(frame) = video.next_frame()? {
+                frames.push(frame);
+            }
+            // 終わりの決まらない絵が残る。
+            assert!(video.unread() > 0);
+        }
+        if let Some(audio) = &mut audio {
+            audio.feed(&std::mem::take(&mut early_audio));
+            while let Some(frame) = audio.next_frame()? {
+                samples.extend(frame);
+            }
+            // 音のフレームは続けて並ぶので、読んでいないのは一つのフレームに足りない分だけ。
+            assert!(audio.unread() < 1_728, "{}", audio.unread());
+        }
+    }
+    Ok((frames, samples))
+}
+
+/// 続けて渡して復号した絵は、全体を渡して復号した絵と同じ。
+#[test]
+fn pieces_decode_to_the_same_pictures() {
+    let whole = pictures(CLIP);
+    for size in [977, 0x8000] {
+        assert_eq!(in_pieces(size).map(|(frames, _)| frames), whole, "{size}");
+    }
+}
+
+/// 続けて渡して復号した音は、全体を渡して復号した音と同じ。
+#[test]
+fn pieces_decode_to_the_same_samples() {
+    let whole = || {
+        let mut audio = Audio::open(Streams::of(CLIP)?.audio.ok_or(Broken::Header)?.data)?;
+        let mut samples = Vec::new();
+        while let Some(frame) = audio.next_frame()? {
+            samples.extend(frame);
+        }
+        Ok(samples)
+    };
+    for size in [977, 0x8000] {
+        assert_eq!(in_pieces(size).map(|(_, samples)| samples), whole(), "{size}");
+    }
 }
 
 proptest! {

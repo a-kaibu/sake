@@ -18,7 +18,7 @@ mod video;
 pub use self::audio::{Audio, Channels, FRAME_SAMPLES, Header};
 pub use self::block::ZIGZAG;
 pub use self::frame::{Frame, Size};
-pub use self::system::{Elementary, Streams, Ticks};
+pub use self::system::{Elementary, Splitter, Streams, Ticks};
 pub use self::video::{Rate, Sequence, Video};
 
 /// 復号できないストリームの理由。

@@ -245,7 +245,27 @@ impl Audio {
         &self.header
     }
 
-    /// 次のフレームの標本 (二つのチャンネルなら左・右の順に並べる)。終わりか、残りがフレームに足りなければ `None`。
+    /// 要素ストリームの続きを渡す。使い終えた中身は捨てる。
+    ///
+    /// # 契約
+    /// - 後: [`Audio::next_frame`] が続きを読む @test(pieces_decode_to_the_same_samples)
+    /// - 変える: self
+    pub fn feed(&mut self, data: &[u8]) {
+        self.stream.drain(..self.at.min(self.stream.len()));
+        self.at = 0;
+        self.stream.extend_from_slice(data);
+    }
+
+    /// 渡されて、まだ読んでいないバイト数。
+    ///
+    /// # 契約
+    /// - 後: 次のフレームの位置の後の長さ @test(pieces_decode_to_the_same_samples)
+    #[must_use]
+    pub fn unread(&self) -> usize {
+        self.stream.len().saturating_sub(self.at)
+    }
+
+    /// 次のフレームの標本 (二つのチャンネルなら左・右の順に並べる)。残りがフレームに足りなければ `None` で、続きを渡せば続ける。
     ///
     /// # 契約
     /// - 拒む: フレームが仕様の外か、速さやチャンネルが途中で変われば [`Broken`]
@@ -257,7 +277,8 @@ impl Audio {
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<Vec<i16>>, Broken>)]
     pub fn next_frame(&mut self) -> Result<Option<Vec<i16>>, Broken> {
         let rest = self.stream.get(self.at..).ok_or(Broken::Cut)?;
-        if rest.len() < 4 {
+        // 誤り検査のあるヘッダは 6 バイト。
+        if rest.len() < 6 {
             return Ok(None);
         }
         let header = Header::read(&mut Bits::new(rest))?;

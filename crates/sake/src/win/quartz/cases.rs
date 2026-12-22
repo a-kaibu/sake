@@ -14,6 +14,7 @@ cases! {
         EmptyGraph = "音楽を読み込んでいないフィルタグラフの再生と一時停止",
         SentWhileWaiting = "WaitForCompletion の間に別のスレッドから SendMessage で送られたメッセージ",
         ChangedWhileWaiting = "WaitForCompletion の間に別のスレッドが止めるか解放したフィルタグラフ",
+        BrokenMovie = "壊れた MPEG-1 の動画",
         UnmeasuredInterface = "フィルタグラフが答えるか測っていない IID",
     }
 }

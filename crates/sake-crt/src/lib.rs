@@ -13,5 +13,8 @@ pub const MSVCRT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/msvcrt.dll")
 /// kernelbase.dll (`guest/crt/kernelbase.c`): ユーザーモードだけで済む kernel32 の関数。
 pub const KERNELBASE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kernelbase.dll"));
 
+/// quartz.dll (`guest/crt/quartz.c`): DirectShow のフィルタグラフと標本の入れ物。
+pub const QUARTZ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/quartz.dll"));
+
 /// 読み込める DLL (ファイルの名前は小文字、拡張子つき)。
-pub const RUNTIMES: [(&str, &[u8]); 2] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE)];
+pub const RUNTIMES: [(&str, &[u8]); 3] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE), ("quartz.dll", QUARTZ)];

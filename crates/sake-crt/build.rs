@@ -4,24 +4,30 @@
 use sake_guestbuild::{compile, import_library, link_dll, DllEntry};
 
 /// ビルドする DLL と望む基底 (空いていなければ再配置される)。guest/crt/<名前>.def が export を決める。
-/// kernelbase は互換層の口 (sake) だけを import する (kernel32 の関数を結びつける先なので、kernel32 を import できない)。
-/// kernelbase は初期化する状態を持たないので、初期化の関数を置かない (読み込みで何も呼ばない)。
-const RUNTIMES: [(&str, &str, bool, DllEntry); 2] = [("msvcrt", "/base:0x77000000", true, DllEntry::DllMain), ("kernelbase", "/base:0x76F00000", false, DllEntry::Absent)];
+/// どれも互換層の口 (sake) を import し、他に import する DLL を並べる。kernelbase は kernel32 の関数を結びつける先なので、kernel32 を import できない。
+/// kernelbase と quartz は初期化する状態を持たないので、初期化の関数を置かない (読み込みで何も呼ばない)。
+const RUNTIMES: [(&str, &str, &[&str], DllEntry); 3] = [
+    ("msvcrt", "/base:0x77000000", &["kernel32"], DllEntry::DllMain),
+    ("kernelbase", "/base:0x76F00000", &[], DllEntry::Absent),
+    ("quartz", "/base:0x6F000000", &["kernel32", "user32", "ole32", "dsound"], DllEntry::Absent),
+];
+/// どれかが import する DLL の、import の一覧 (guest/<名前>.def)。sake は、sake だけが持つ関数 (扱わない使い方で止める CrtUnsupported など)。
+const IMPORTED: [&str; 5] = ["sake", "kernel32", "user32", "ole32", "dsound"];
 
 fn build() -> Result<(), String> {
     // 縦断シナリオのゲストを変えただけで、sake と全ての試験を作り直さない。
-    let (out, guest) = sake_guestbuild::dirs(&["crt", "kernel32.def", "sake.def"])?;
+    let (out, guest) = sake_guestbuild::dirs(&["crt", "kernel32.def", "user32.def", "ole32.def", "dsound.def", "sake.def"])?;
     let crt = guest.join("crt");
-    let kernel32 = out.join("kernel32.lib");
-    import_library(&guest.join("kernel32.def"), &kernel32)?;
-    // sake だけが持つ関数 (扱わない使い方で止める CrtUnsupported)。
-    let sake = out.join("sake.lib");
-    import_library(&guest.join("sake.def"), &sake)?;
-    for (name, base, imports_kernel32, entry) in RUNTIMES {
+    let library = |name: &str| out.join(format!("{name}.lib"));
+    for name in IMPORTED {
+        import_library(&guest.join(format!("{name}.def")), &library(name))?;
+    }
+    for (name, base, imports, entry) in RUNTIMES {
         let obj = compile(&crt, &out, name)?;
         let dll = out.join(format!("{name}.dll"));
-        let implib = out.join(format!("{name}.lib"));
-        let libs = if imports_kernel32 { vec![kernel32.clone(), sake.clone()] } else { vec![sake.clone()] };
+        // import の一覧の名前が、上で作った DLL の一覧と重ならないようにする。
+        let implib = out.join(format!("{name}-own.lib"));
+        let libs: Vec<_> = imports.iter().chain(&["sake"]).map(|import| library(import)).collect();
         link_dll(&[obj], &libs, &crt.join(format!("{name}.def")), &dll, &implib, entry, &[base])?;
     }
     Ok(())
