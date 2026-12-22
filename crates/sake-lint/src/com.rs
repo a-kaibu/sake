@@ -188,8 +188,10 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
         |repo| repo.edit(DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
         |repo| repo.edit(VTABLES_RS, |text| text.replacen("        Slot::Api(api!(Ddraw, \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
+        // 行の種類 (実装したか) に依らず、隣り合う二つの名前を入れ替える。
         |repo| repo.edit(D3D9_VTABLES_RS, |text| {
-            text.replacen("        Slot::Missing(\"IDirect3DDevice9::SetDialogBoxMode\"),\n        Slot::Missing(\"IDirect3DDevice9::SetGammaRamp\"),\n", "        Slot::Missing(\"IDirect3DDevice9::SetGammaRamp\"),\n        Slot::Missing(\"IDirect3DDevice9::SetDialogBoxMode\"),\n", 1)
+            let [set, get] = ["\"IDirect3DDevice9::SetGammaRamp\"", "\"IDirect3DDevice9::GetGammaRamp\""];
+            text.split(set).map(|part| part.replace(get, set)).collect::<Vec<_>>().join(get)
         }),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,\n", "", 1)),
         |repo| repo.edit(D3D9_H, |text| text.replacen("    TEXTURE9_LOCK_RECT,\n", "", 1)),

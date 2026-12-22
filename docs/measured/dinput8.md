@@ -2,10 +2,6 @@
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。
 
-## 書き出す名前 (guest/exportsdi.golden、体験版 2037)
-
-- 関数は六つで、名前の順に DirectInput8Create・DllCanUnloadNow・DllGetClassObject・DllRegisterServer・DllUnregisterServer・GetdfDIJoystick。
-
 ## キーボードの取得と状態 (guest/dinputfg.golden、guest/dinputscan.golden)
 
 - 状態には、Acquire の後に届いたキーの出来事だけが出る。取得の前から押しているキーは、離して押し直すまで出ない。
@@ -25,3 +21,7 @@
 - SetDataFormat は構造体の大きさ 24 とデータの大きさ (4 の倍数) を確かめる。NULL は E_POINTER。取得している間は、正しい引数なら 0x800700AA。
 - SetCooperativeLevel は DISCL_EXCLUSIVE・NONEXCLUSIVE のちょうど一つと FOREGROUND・BACKGROUND のちょうど一つを求める。EXCLUSIVE | BACKGROUND は E_NOTIMPL、FOREGROUND の NULL のウィンドウは E_HANDLE、BACKGROUND の NULL は通る。取得している間は、旗やウィンドウが誤っていても 0x800700AA。
 - 形式を据えない Acquire は E_INVALIDARG。協調レベルを据えなくても、形式があれば取得できる。
+
+## 書き出す名前 (guest/exportsdi.golden、体験版 2037)
+
+- 関数は六つで、名前の順に DirectInput8Create・DllCanUnloadNow・DllGetClassObject・DllRegisterServer・DllUnregisterServer・GetdfDIJoystick。
