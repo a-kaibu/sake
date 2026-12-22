@@ -310,7 +310,8 @@ void entry(void) {
         }
         as = same_as(i);
         add_wide(LOCALES[i]);
-        line(" as", as);
+        add_field(" as ", as);
+        flush();
         if (as == i) {
             shown(LOCALES[i]);
         }
