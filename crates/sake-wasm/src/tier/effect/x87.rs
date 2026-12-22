@@ -2,6 +2,7 @@
 //! ([`crate::tier::x87`])。速い経路の条件 (モジュールの説明) が外れれば、命令の前の状態で参照実行器へ抜ける。
 
 mod calc;
+mod extended;
 
 use sake_cpu::Width;
 use sake_cpu::f80::Integer;
@@ -217,6 +218,10 @@ impl Tier<'_> {
                 let value = self.x87_operand(&old, src, x.src, before, step);
                 put(&mut next, 0, value);
             }
+            X87::Constant(which) if self.x87.plan.form.extended() => {
+                let value = self.x87_extended_constant(which);
+                put(&mut next, 0, value);
+            }
             X87::Constant(which) => {
                 let value = self.x87_fresh();
                 self.op(Instruction::F64Const(if which == Constant::One { 1.0 } else { 0.0 }.into()));
@@ -229,7 +234,13 @@ impl Tier<'_> {
                     Operand::St(i) => put(&mut next, i, value),
                     Operand::Real(..) | Operand::Int(..) | Operand::Bcd(_) => {
                         let bytes = self.x87_stored(dst, truncate, value, &mut next, before, step);
-                        self.unit_store(x.addr, bytes, before, step, after, |tier| tier.x87.track = next);
+                        let extended = self.x87.plan.form.extended();
+                        self.unit_store(x.addr, bytes, before, step, after, |tier| {
+                            if extended {
+                                tier.x87_inexact();
+                            }
+                            tier.x87.track = next;
+                        });
                         return;
                     }
                 }
@@ -249,14 +260,22 @@ impl Tier<'_> {
                 let value = self.x87_arith(op, a, b, &mut next, before, step);
                 put(&mut next, 0, value);
             }
-            X87::Compare { src, pops: _, unordered: _ } => {
+            X87::Compare { src, pops: _, unordered } => {
                 let a = self.x87_st(&old, 0);
                 let b = Some(self.x87_operand(&old, src, x.src, before, step));
-                self.x87_condition(a, b);
+                self.x87_condition(a, b, unordered, before, step);
             }
             X87::Test => {
                 let a = self.x87_st(&old, 0);
-                self.x87_condition(a, None);
+                self.x87_condition(a, None, false, before, step);
+            }
+            X87::CompareFlags { src, pop: _, unordered } if self.x87.plan.form.extended() => {
+                let (a, b) = (self.x87_st(&old, 0), self.x87_st(&old, src));
+                self.x87_extended_compare(a, Some(b), unordered, before, step);
+                // C0・C2・C3 は、8 ビット下げると CF・PF・ZF の位置に来る。
+                self.konst(8);
+                self.op(Instruction::I32ShrU);
+                self.yielded(k);
             }
             X87::CompareFlags { src, pop: _, unordered: _ } => {
                 let (a, b) = (self.x87_st(&old, 0), self.x87_st(&old, src));
@@ -283,11 +302,15 @@ impl Tier<'_> {
             X87::MoveIf { cond, src } => {
                 let (a, b) = (self.x87_st(&old, 0), self.x87_st(&old, src));
                 let value = self.x87_fresh();
-                self.op(Instruction::LocalGet(b));
-                self.op(Instruction::LocalGet(a));
-                self.x87_holds(cond, x.flags);
-                self.op(Instruction::Select);
-                self.op(Instruction::LocalSet(value));
+                let l = self.x87.locals;
+                let exponents = self.x87.plan.form.extended().then(|| (l.exponent(b), l.exponent(a), l.exponent(value)));
+                for (b, a, value) in core::iter::once((b, a, value)).chain(exponents) {
+                    self.op(Instruction::LocalGet(b));
+                    self.op(Instruction::LocalGet(a));
+                    self.x87_holds(cond, x.flags);
+                    self.op(Instruction::Select);
+                    self.op(Instruction::LocalSet(value));
+                }
                 put(&mut next, 0, value);
             }
             X87::StoreStatus(to) => {
@@ -385,6 +408,10 @@ impl Tier<'_> {
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Operand, bool, u32, &mut Track, Option<Step>, u32) -> Bytes)]
     fn x87_stored(&mut self, dst: Operand, truncate: bool, value: u32, next: &mut Track, before: Option<Step>, step: u32) -> Bytes {
+        if self.x87.plan.form.extended() {
+            Self::x87_known_c1(next);
+            return self.x87_extended_stored(dst, truncate, value, before, step);
+        }
         let l = self.x87.locals;
         let (word, wide) = (l.tmp[1], l.wide[0]);
         match dst {

@@ -22,6 +22,9 @@ impl Tier<'_> {
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Operand, [Value; 2], Option<Step>, u32) -> u32)]
     pub(super) fn x87_memory(&mut self, operand: Operand, src: [Value; 2], before: Option<Step>, step: u32) -> u32 {
+        if self.x87.plan.form.extended() {
+            return self.x87_extended_memory(operand, src, before, step);
+        }
         let l = self.x87.locals;
         let (word, wide) = (l.tmp[1], l.wide[0]);
         let value = self.x87_fresh();
@@ -167,6 +170,10 @@ impl Tier<'_> {
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Arith, u32, u32, &mut Track, Option<Step>, u32) -> u32)]
     pub(super) fn x87_arith(&mut self, op: Arith, a: u32, b: u32, next: &mut Track, before: Option<Step>, step: u32) -> u32 {
+        if self.x87.plan.form.extended() {
+            Self::x87_known_c1(next);
+            return self.x87_extended_arith(op, a, b, before, step);
+        }
         self.x87_mode(Mode::Arith, before, step);
         let (lazy, first, second) = ordered(op, a, b);
         let value = self.x87_fresh();
@@ -194,6 +201,12 @@ impl Tier<'_> {
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Unary, u32, &mut Track, Option<Step>, u32) -> u32)]
     pub(super) fn x87_unary(&mut self, unary: Unary, a: u32, next: &mut Track, before: Option<Step>, step: u32) -> u32 {
+        if self.x87.plan.form.extended() {
+            if matches!(unary, Unary::Sqrt | Unary::Round) {
+                Self::x87_known_c1(next);
+            }
+            return self.x87_extended_unary(unary, a, before, step);
+        }
         let value = self.x87_fresh();
         match unary {
             Unary::Negate | Unary::Abs => {
@@ -239,12 +252,16 @@ impl Tier<'_> {
     /// FCOM・FTST の形: `a` と `b` (`None` なら 0) を比べた C3・C0 を状態語へ入れる (C2 = 0)。
     ///
     /// # 契約
-    /// - 後: sw の C3・C2・C0 を、小さいなら C0、等しいなら C3、大きいなら 0 にする命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self.code
+    /// - 後: sw の C3・C2・C0 を、小さいなら C0、等しいなら C3、大きいなら 0 (80 ビットの形で順序が無いなら三つとも) にする命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, Option<u32>) -> ())]
-    pub(super) fn x87_condition(&mut self, a: u32, b: Option<u32>) {
+    #[flux_rs::spec(fn(&mut Self, u32, Option<u32>, bool, Option<Step>, u32) -> ())]
+    pub(super) fn x87_condition(&mut self, a: u32, b: Option<u32>, unordered: bool, before: Option<Step>, step: u32) {
+        if self.x87.plan.form.extended() {
+            self.x87_extended_compare(a, b, unordered, before, step);
+            return self.x87_extended_condition();
+        }
         let sw = self.x87.locals.sw;
         self.op(Instruction::LocalGet(sw));
         self.konst(!u32::from(CONDITION));
@@ -303,6 +320,8 @@ impl Tier<'_> {
                 self.x87.track.dead = true;
                 return false;
             }
+            // 80 ビットの形の C1 はいつも状態語のビット。
+            C1::Entry if self.x87.plan.form.extended() => {}
             C1::Entry => {
                 self.op(Instruction::LocalGet(l.kind));
                 self.exit_if(before, step, Code::Interpret);
@@ -357,7 +376,9 @@ impl Tier<'_> {
         self.exit_if(before, step, Code::Interpret);
         self.op(Instruction::LocalGet(word));
         self.op(Instruction::LocalSet(l.cw));
-        self.x87_modes();
+        if !self.x87.plan.form.extended() {
+            self.x87_modes();
+        }
         self.x87.arith_checked = false;
         self.x87.single_checked = false;
     }

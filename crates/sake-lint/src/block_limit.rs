@@ -21,8 +21,8 @@ fn block_limit(repo: &Repo, report: &mut Report) {
             if code.contains("BlockLimit::MAX") && !DEFAULTS.iter().any(|(file, part)| path == *file && code.contains(part)) {
                 report.add(path, line_no, "既定の上限 BlockLimit::MAX を使っている (翻訳の形の block_limit を受け取る)");
             }
-            let compiler = code.contains("Compiler::default()") || code.contains("Compiler::new(");
-            if path.starts_with(DISPATCH) && compiler && !code.contains(".with_limit(") {
+            let made: usize = ["Compiler::default()", "Compiler::extended()", "Compiler::new("].iter().map(|made| code.matches(made).count()).sum();
+            if path.starts_with(DISPATCH) && made > code.matches(".with_limit(").count() {
                 report.add(path, line_no, "実行の統括が上限を渡さずにコンパイラを作る (.with_limit(翻訳の形の block_limit))");
             }
         }
@@ -37,6 +37,7 @@ pub(crate) const RULE: Rule = Rule {
     check: block_limit,
     breaks: &[
         |repo| repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("Compiler::default().with_limit(limit)", "Compiler::default()", 1)),
+        |repo| repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("Compiler::extended().with_limit(limit)", "Compiler::extended()", 1)),
         |repo| repo.edit("crates/sake-wasm/src/compiler.rs", |text| text.replacen("lift_bytes(start, bytes, gate, self.limit)", "lift_bytes(start, bytes, gate, BlockLimit::MAX)", 1)),
         |repo| repo.edit("crates/sake-bench/src/codegen.rs", |text| text.replacen("sake_wasm::TargetProfile::OPTIMIZING.block_limit", "sake_wasm::compiler::BlockLimit::MAX", 1)),
         |repo| repo.edit("crates/sake-wasm/src/tier.rs", |text| text.replacen("sake_ssa::lift::lift(bus, eip, gate, limit)", "sake_ssa::lift::lift(bus, eip, gate, sake_cpu::exec::BlockLimit::MAX)", 1)),

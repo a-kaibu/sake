@@ -2,6 +2,7 @@
 //! 翻訳、参照実行器での実行。どれも計測器の枠 ([`Phase`]) の中で行う。
 
 use sake_cpu::Cpu;
+use sake_cpu::f80::Precision;
 use sake_cpu::exec::{BlockLimit, Bus, Decoded, Gate, Ran, completed, decode_at, step_decoded};
 use sake_meter::{Frame, Meter, Phase};
 use sake_ssa::lift::{Extent, Reach};
@@ -13,18 +14,35 @@ use crate::head::{Head, Imports};
 use crate::translate::{Block, translate};
 
 /// ブロックの module の頭: baseline のブロック (全ての演算の import) と最適化の段のブロック (メモリの
-/// 読み書きの import だけ)。
+/// 読み書きの import だけ)、x87 の値を 80 ビットのまま持つ最適化の段のブロック (メモリの読み書きと `env.float` の import)。
 pub(super) struct Heads {
     pub(super) baseline: Head,
-    pub(super) optimized: Compiler,
+    optimized: Compiler,
+    extended: Compiler,
 }
 
 impl Heads {
     /// # 契約
-    /// - 後: baseline のブロック (全ての演算の import) と、命令 `limit` 個までの最適化の段のブロック (メモリの import だけ) の module の頭 @test(every_block_limit_holds_in_every_tier)
+    /// - 後: baseline のブロック (全ての演算の import) と、命令 `limit` 個までの最適化の段の二つの形のブロックの module の頭 @test(every_block_limit_holds_in_every_tier)
     pub(super) fn new(limit: BlockLimit) -> Heads {
-        Heads { baseline: Head::new(Imports::All), optimized: Compiler::default().with_limit(limit) }
+        Heads { baseline: Head::new(Imports::All), optimized: Compiler::default().with_limit(limit), extended: Compiler::extended().with_limit(limit) }
     }
+
+    /// 最適化の段の翻訳器。
+    ///
+    /// # 契約
+    /// - 後: `extended` なら x87 の値を 80 ビットのまま持つ形、でなければ倍精度の形の翻訳器 @test(a_block_leaving_for_its_precision_is_rebuilt_in_the_extended_form)
+    pub(super) const fn compiler(&self, extended: bool) -> &Compiler {
+        if extended { &self.extended } else { &self.optimized }
+    }
+}
+
+/// 最適化の段の x87 を 80 ビットの形で作る精度で走っているか (倍精度の形は 53 ビットの精度でだけ計算する)。
+///
+/// # 契約
+/// - 後: 制御語の精度が 53 ビットでなければ真 @test(a_block_leaving_for_its_precision_is_rebuilt_in_the_extended_form)
+pub(super) fn extended(cpu: &Cpu) -> bool {
+    Precision::from_control(cpu.fpu.control()) != Precision::Double
 }
 
 /// `eip` から baseline の段で翻訳する (計測器の枠 [`Phase::Translate`] の中で)。

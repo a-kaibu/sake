@@ -85,6 +85,15 @@ impl Compiler {
         Self { head: Head::new(Imports::Memory), passes, limit: BlockLimit::MAX, compact_exits: true }
     }
 
+    /// x87 の値を 80 ビットのまま持つ形の翻訳器 (他は [`Compiler::default`] と同じ)。
+    ///
+    /// # 契約
+    /// - 後: x87 の計算を `env.float` ([`crate::float`]) に任せ、制御語の精度で抜けないブロックを作る。x87 の無いブロックの命令は default と同じ @test(extended_blocks_run_the_same_as_the_reference)
+    #[must_use]
+    pub fn extended() -> Self {
+        Self { head: Head::new(Imports::Float), ..Self::default() }
+    }
+
     /// 一つのブロックに入れる命令の数の上限を選ぶ。
     ///
     /// # 契約

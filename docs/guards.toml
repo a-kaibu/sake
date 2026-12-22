@@ -1415,3 +1415,25 @@ functions = [
     "crates/sake-wasm/src/chain.rs store_state_word",
     "crates/sake-wasm/src/chain.rs warm_body",
 ]
+
+[[guard]]
+replaces = "x87-extended"
+keeps = "精度が 53 ビットでない制御語で走る x87 のブロックは、値を 80 ビットのまま (仮数の i64 と、符号と指数の i32) 持つ形で訳し、丸めの要る計算は import `env.float` から参照実行器と同じ関数で行う。値・PE・C1 は参照実行器と同じで、PE の他の例外の要る計算だけが命令の前の状態で抜ける。制御語の精度で抜けた f64 の形のブロックは 80 ビットの形に作り直す"
+tests = [
+    "sake-wasm::adapter adapter::float_through_the_adapter_matches",
+    "sake-wasm::differential float::a_block_leaving_for_its_precision_is_rebuilt_in_the_extended_form",
+    "sake-wasm::differential float::extended_blocks_run_the_same_as_the_reference",
+    "sake-wasm::differential float::extended_blocks_stay_in_the_module_at_every_precision_and_rounding",
+    "sake-wasm::differential float::float_answers_match_the_reference_instructions",
+    "sake-wasm::differential float::float_numbers_round_trip",
+]
+functions = [
+    "crates/sake-wasm/src/dispatch/split.rs Translator::extend",
+    "crates/sake-wasm/src/dispatch/stages.rs extended",
+    "crates/sake-wasm/src/float.rs Answer::new",
+    "crates/sake-wasm/src/float.rs Op::from_number",
+    "crates/sake-wasm/src/float.rs answer",
+    "crates/sake-wasm/src/float.rs compute",
+    "crates/sake-wasm/src/tier/effect/x87/extended.rs Tier::x87_float",
+    "crates/sake-wasm/src/tier/effect/x87/extended.rs Tier::x87_inexact",
+]

@@ -15,12 +15,41 @@
 //!   局所変数 (home) に写す。
 
 mod flush;
+mod locals;
 
-pub(super) use self::flush::{I32_LOCALS, I64_LOCALS, Locals, State};
+pub(super) use self::flush::State;
+pub(super) use self::locals::{I32_LOCALS, I64_LOCALS, Locals};
 
 use sake_cpu::fpu::LazyC1;
 use sake_cpu::inst::x87::{Operand, Real, Unary, X87};
 use sake_ssa::ir::{Block, Effect, Moves, Unit};
+
+/// レジスタの値の持ち方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Form {
+    /// f64 の局所変数 (53 ビットの精度のときだけ計算する)。
+    Double,
+    /// 80 ビットの値: 仮数の i64 と、符号・指数の i32 の局所変数の組 ([`Locals::exponent`])。丸めの要る計算は `env.float`
+    /// (この番号の関数) に任せる。
+    Extended(u32),
+}
+
+impl Form {
+    /// # 契約
+    /// - 後: 頭 `head` が `env.float` を import するなら Extended、しなければ Double
+    pub(super) const fn of(head: &crate::head::Head) -> Form {
+        match head.float() {
+            Some(float) => Form::Extended(float),
+            None => Form::Double,
+        }
+    }
+
+    /// # 契約
+    /// - 後: 80 ビットの形か
+    pub(super) const fn extended(self) -> bool {
+        matches!(self, Form::Extended(_))
+    }
+}
 
 /// 相対の欄の埋まり方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -300,9 +329,22 @@ pub(super) const fn fresh(op: X87) -> (u32, u32) {
     }
 }
 
+/// 80 ビットの形で、命令が作る新しい値の組の数。
+///
+/// # 契約
+/// - 後: 命令 `op` が使う新しい値の組の数: [`fresh`] と同じで、整数へ書く命令 (整数は作業用の局所変数で受ける) だけ 0
+///
+/// 篩型で絞らない: 局所変数の数は形ごとの定数
+#[flux_rs::spec(fn(X87) -> u32)]
+const fn fresh_extended(op: X87) -> u32 {
+    if matches!(op, X87::Store { .. }) { 0 } else { fresh(op).0 }
+}
+
 /// ブロックの x87 の見通し (翻訳の前に一度、作用を順に見て作る)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Plan {
+    /// 値の持ち方。
+    pub(super) form: Form,
     /// x87 の作用があるか (無ければ何も作らない)。
     pub(super) any: bool,
     /// 入口の形の前提と触れる欄。
@@ -327,8 +369,8 @@ pub(super) struct Plan {
 ///
 /// # 契約
 /// - 後: 作用を順に Track::apply で追った入口の形の前提・書く欄・周の終わりの状態・局所変数の数。スタックの誤りか遅延した C1 の FNSTSW で必ず抜ける命令の後は見ない。周を繰り返せるのは、loops で、必ず抜けず、終わりの off が 0 のとき @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-pub(super) fn plan(block: &Block, loops: bool, mmx: bool) -> Plan {
-    let mut plan = Plan { any: false, needs: Needs::default(), loopable: true, end: Track::START, values: 0, rcs: 0, status: false, ip: false, control: false };
+pub(super) fn plan(block: &Block, loops: bool, mmx: bool, form: Form) -> Plan {
+    let mut plan = Plan { form, any: false, needs: Needs::default(), loopable: true, end: Track::START, values: 0, rcs: 0, status: false, ip: false, control: false };
     // C1 が丸めた命令に遅延しているか (周の入口では状態の記憶の番号で、FNSTSW は番号を見て抜ける)。
     let mut lazy_c1 = false;
     for effect in &block.effects {
@@ -349,7 +391,7 @@ pub(super) fn plan(block: &Block, loops: bool, mmx: bool) -> Plan {
             plan.loopable = false;
             continue;
         }
-        let (values, rcs) = fresh(op);
+        let (values, rcs) = if form.extended() { (fresh_extended(op), 0) } else { fresh(op) };
         plan.values = plan.values.saturating_add(values);
         plan.rcs = plan.rcs.saturating_add(rcs);
         match sets_c1(op) {
@@ -360,7 +402,7 @@ pub(super) fn plan(block: &Block, loops: bool, mmx: bool) -> Plan {
             }
             SetsC1::Rounded => {
                 plan.status = true;
-                lazy_c1 = true;
+                lazy_c1 = !form.extended();
             }
         }
         plan.status |= matches!(op, X87::Compare { .. } | X87::Test);

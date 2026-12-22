@@ -74,6 +74,15 @@ impl Exceptions {
         Exceptions(bits & 0x3F)
     }
 
+    /// DE を除いた例外。FST・FIST は非正規化数を知らせない (Intel SDM の例外の表に #D が無い。実機で確かめた)。
+    ///
+    /// # 契約
+    /// - 後: DE だけを除いた並び @test(exception_bits_and_fields_read_back_what_was_written)
+    #[must_use]
+    pub const fn without_denormal(self) -> Exceptions {
+        Exceptions(self.0 & !Exceptions::DENORMAL.0)
+    }
+
     /// 両方の例外。
     ///
     /// # 契約

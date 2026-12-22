@@ -1,0 +1,239 @@
+//! 80 ビットの値のままの x87 の計算 ([`EXPORT`]): 翻訳したブロックが、参照実行器と同じ関数 (sake-cpu の [`F80`]) を呼ぶ口。
+//!
+//! 最適化の段の x87 は二つの形を持つ ([`crate::tier`])。倍精度の形は、制御語が 53 ビットの精度のときだけ Wasm の f64 の命令で
+//! 計算する。64 ビットと 24 ビットの精度のプログラムは 80 ビットの形で走り、レジスタの値を (仮数 i64、符号と指数 i32) の
+//! 局所変数の組で持って、丸めの要る計算だけをこの口に任せる。積む・入れ替える・符号を変える命令は呼び出しを作らない。
+//!
+//! 計算の結果は値と [`Answer::meta`] の二つ。起きた例外が不正確 (PE) だけなら結果をそのまま使い、他の例外が起きるなら
+//! [`REFUSED`] を立てる (ブロックは命令の前の状態で参照実行器へ抜け、隠し方と待たせ方は参照実行器が決める)。
+
+use sake_cpu::Width;
+use sake_cpu::alu::low32;
+use sake_cpu::f80::{Exceptions, F80, Integer, Precision, Rounded, Rounding};
+use sake_cpu::fpu::{C1, condition};
+use wasm_encoder::ValType;
+
+/// ブロックが import する名前 (`env` の中)。
+pub const EXPORT: &str = "float";
+/// 引数: 演算の番号 ([`Op::number`])、制御語、一つ目の値 (仮数、符号と指数)、二つ目の値。
+pub const PARAMS: [ValType; 6] = [ValType::I32, ValType::I32, ValType::I64, ValType::I32, ValType::I64, ValType::I32];
+/// 結果: 値 (80 ビットの値なら仮数、変換なら整数か IEEE のビット、比べる演算なら状態語の条件の符号) と [`Answer::meta`]。
+pub const RESULTS: [ValType; 2] = [ValType::I64, ValType::I32];
+
+/// 不正確の他の例外が起きる ([`Answer::meta`] のビット)。
+pub const REFUSED: u32 = 1 << 31;
+/// 状態語のビットを置く位置 ([`Answer::meta`] の中)。
+pub const STATUS_SHIFT: u32 = 16;
+/// [`Answer::meta`] が持つ状態語のビット: PE と C1 (切り上げたか)。
+pub const STATUS: u16 = 0x20 | C1;
+const _: () = assert!(STATUS == 0x0220 && Exceptions::PRECISION.bits() == 0x20, "PE は状態語と同じ位置");
+
+/// 計算の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Op {
+    /// 足し算 (制御語の精度と丸め)。
+    Add,
+    /// 引き算。
+    Sub,
+    /// 掛け算。
+    Mul,
+    /// 割り算。
+    Div,
+    /// 平方根。
+    Sqrt,
+    /// 整数への丸め (FRNDINT)。
+    Round,
+    /// 比べる (FCOM。静かな NaN も無効な演算)。
+    Compare,
+    /// 比べる (FUCOM。静かな NaN は無効な演算でない)。
+    CompareQuiet,
+    /// 単精度のビット (一つ目の値の仮数の下位 32 ビット) から。
+    FromSingle,
+    /// 倍精度のビット (一つ目の値の仮数) から。
+    FromDouble,
+    /// 符号つき 16 ビットの整数 (一つ目の値の仮数の下位 16 ビット) から。
+    FromShort,
+    /// 符号つき 32 ビットの整数 (下位 32 ビット) から。
+    FromWord,
+    /// 符号つき 64 ビットの整数 (一つ目の値の仮数) から。
+    FromInteger,
+    /// 単精度のビットへ。
+    ToSingle,
+    /// 倍精度のビットへ。
+    ToDouble,
+    /// 整数へ (制御語の丸め)。
+    ToInteger(Integer),
+    /// 整数へ (0 への切り捨て、FISTTP)。
+    Truncate(Integer),
+}
+
+impl Op {
+    /// 全ての演算。
+    pub const ALL: [Op; 21] = [
+        Op::Add,
+        Op::Sub,
+        Op::Mul,
+        Op::Div,
+        Op::Sqrt,
+        Op::Round,
+        Op::Compare,
+        Op::CompareQuiet,
+        Op::FromSingle,
+        Op::FromDouble,
+        Op::FromShort,
+        Op::FromWord,
+        Op::FromInteger,
+        Op::ToSingle,
+        Op::ToDouble,
+        Op::ToInteger(Integer::I16),
+        Op::ToInteger(Integer::I32),
+        Op::ToInteger(Integer::I64),
+        Op::Truncate(Integer::I16),
+        Op::Truncate(Integer::I32),
+        Op::Truncate(Integer::I64),
+    ];
+
+    /// 口に渡す番号。
+    ///
+    /// # 契約
+    /// - 後: [`Op::ALL`] の中の位置 @test(float_numbers_round_trip)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32{v: v < 21})]
+    pub const fn number(self) -> u32 {
+        match self {
+            Op::Add => 0,
+            Op::Sub => 1,
+            Op::Mul => 2,
+            Op::Div => 3,
+            Op::Sqrt => 4,
+            Op::Round => 5,
+            Op::Compare => 6,
+            Op::CompareQuiet => 7,
+            Op::FromSingle => 8,
+            Op::FromDouble => 9,
+            Op::FromShort => 10,
+            Op::FromWord => 11,
+            Op::FromInteger => 12,
+            Op::ToSingle => 13,
+            Op::ToDouble => 14,
+            Op::ToInteger(Integer::I16) => 15,
+            Op::ToInteger(Integer::I32) => 16,
+            Op::ToInteger(Integer::I64) => 17,
+            Op::Truncate(Integer::I16) => 18,
+            Op::Truncate(Integer::I32) => 19,
+            Op::Truncate(Integer::I64) => 20,
+        }
+    }
+
+    /// 番号から戻す。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない番号なら `None`
+    /// - 後: 番号 `number` の演算 ([`Op::number`] の逆) @test(float_numbers_round_trip)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (知らなければ None)
+    #[must_use]
+    #[flux_rs::spec(fn(u32) -> Option<Op>)]
+    pub fn from_number(number: u32) -> Option<Op> {
+        Op::ALL.get(usize::try_from(number).ok()?).copied()
+    }
+}
+
+/// 計算の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Answer {
+    /// 値 (80 ビットの値なら仮数)。
+    pub value: u64,
+    /// 下位 16 ビットが符号と指数 (80 ビットの値のとき。他は 0)、[`STATUS_SHIFT`] から状態語の PE と C1、[`REFUSED`]。
+    pub meta: u32,
+}
+
+impl Answer {
+    /// # 契約
+    /// - 後: 値 `value` と符号・指数 `sign_exponent`、例外 `raised` が不正確だけなら PE と切り上げたか `up`、他の例外もあれば REFUSED だけの答え
+    ///
+    /// 篩型で絞らない: 値と指数はどの値でも (詰めるだけ)
+    #[flux_rs::spec(fn(u64, u16, Exceptions, bool) -> Answer)]
+    fn new(value: u64, sign_exponent: u16, raised: Exceptions, up: bool) -> Answer {
+        if !Exceptions::PRECISION.contains(raised) {
+            return Answer { value: 0, meta: REFUSED };
+        }
+        let status = raised.bits() | if up { C1 } else { 0 };
+        Answer { value, meta: u32::from(sign_exponent) | u32::from(status) << STATUS_SHIFT }
+    }
+
+    /// # 契約
+    /// - 後: 丸めた 80 ビットの値 `rounded` の答え
+    fn rounded(rounded: Rounded) -> Answer {
+        Answer::new(rounded.value.significand, rounded.value.sign_exponent, rounded.raised, rounded.up)
+    }
+}
+
+/// 演算 `op` を、制御語 `control` の精度と丸めで `a` と `b` に施す。
+///
+/// # 契約
+/// - 後: 参照実行器の x87 の命令と同じ計算の値と、不正確だけが起きたなら PE と切り上げたか。無効な演算・非正規化数・0 での割り算・上位桁あふれ・下位桁あふれが起きるなら REFUSED @test(float_answers_match_the_reference_instructions)
+///
+/// 篩型で絞らない: 値と制御語はどの値でも (計算するだけ)
+#[must_use]
+#[flux_rs::spec(fn(Op, u16, F80, F80) -> Answer)]
+pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
+    let (precision, rounding) = (Precision::from_control(control), Rounding::from_control(control));
+    let compare = |signaling| {
+        let (order, raised) = a.compare(b, signaling);
+        Answer::new(u64::from(condition(order)), 0, raised, false)
+    };
+    let integer = |integer, rounding| {
+        let (value, raised, up) = a.to_int(integer, rounding);
+        Answer::new(value.cast_unsigned(), 0, raised.without_denormal(), up)
+    };
+    let whole = |value: i64| {
+        let value = F80::from_i64(value);
+        Answer::new(value.significand, value.sign_exponent, Exceptions::NONE, false)
+    };
+    match op {
+        Op::Add => Answer::rounded(a.add(b, precision, rounding)),
+        Op::Sub => Answer::rounded(a.sub(b, precision, rounding)),
+        Op::Mul => Answer::rounded(a.mul(b, precision, rounding)),
+        Op::Div => Answer::rounded(a.div(b, precision, rounding)),
+        Op::Sqrt => Answer::rounded(a.sqrt(precision, rounding)),
+        Op::Round => Answer::rounded(a.round_int(rounding)),
+        Op::Compare => compare(true),
+        Op::CompareQuiet => compare(false),
+        Op::FromSingle => Answer::rounded(F80::from_f32_bits(low32(a.significand))),
+        Op::FromDouble => Answer::rounded(F80::from_f64_bits(a.significand)),
+        Op::FromShort => whole(i64::from(Width::W16.sign_extend(low32(a.significand)).cast_signed())),
+        Op::FromWord => whole(i64::from(low32(a.significand).cast_signed())),
+        Op::FromInteger => whole(a.significand.cast_signed()),
+        Op::ToSingle => {
+            let (bits, raised, up) = a.to_f32_bits(rounding);
+            Answer::new(u64::from(bits), 0, raised.without_denormal(), up)
+        }
+        Op::ToDouble => {
+            let (bits, raised, up) = a.to_f64_bits(rounding);
+            Answer::new(bits, 0, raised.without_denormal(), up)
+        }
+        Op::ToInteger(width) => integer(width, rounding),
+        Op::Truncate(width) => integer(width, Rounding::Zero),
+    }
+}
+
+/// 口の呼び出し ([`PARAMS`] の並び) の答え。
+///
+/// # 契約
+/// - 後: 番号 `op` の演算を制御語 `control` で二つの値 (仮数、符号と指数) に施した [`compute`] の答え。知らない番号なら REFUSED @test(float_answers_match_the_reference_instructions)
+///
+/// 篩型で絞らない: 引数はどの値でも (下位 16 ビットだけを読む語と、知らなければ断る番号)
+#[must_use]
+#[flux_rs::spec(fn([i32; 2], [(i64, i32); 2]) -> Answer)]
+pub fn answer([op, control]: [i32; 2], values: [(i64, i32); 2]) -> Answer {
+    let low = |value: i32| {
+        let bytes = value.to_le_bytes();
+        u16::from_le_bytes([bytes[0], bytes[1]])
+    };
+    let [a, b] = values.map(|(significand, sign_exponent)| F80 { significand: significand.cast_unsigned(), sign_exponent: low(sign_exponent) });
+    match Op::from_number(op.cast_unsigned()) {
+        Some(op) => compute(op, low(control), a, b),
+        None => Answer { value: 0, meta: REFUSED },
+    }
+}

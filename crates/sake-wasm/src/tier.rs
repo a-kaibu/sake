@@ -629,7 +629,7 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
     };
     // x87 は、周の終わりのスタックの形が入口と同じときだけ周を繰り返す。
     let mmx_plan = mmx::Plan::new(block);
-    let x87_plan = x87::plan(block, loops, mmx_plan.any);
+    let x87_plan = x87::plan(block, loops, mmx_plan.any, x87::Form::of(head));
     let loops = x87_plan.loopable;
     // 読み書きが二つ以上か、読み書きのある周を繰り返しうるなら、表の先頭と領域の先頭を入口で一度だけ読む
     // (繰り返さない一つの読み書きなら読む回数は同じ)。

@@ -13,7 +13,7 @@ mod unmasked;
 pub(super) use self::env::image;
 
 use crate::f80::{Class, Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
-use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT};
+use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT, condition};
 use crate::inst::MemRef;
 use crate::inst::x87::{Arith, Constant, MoveIf, Operand, PopCount, Real, StatusTo, Unary, X87};
 use crate::state::{Flags, Reg, RegBits, RegRef, Width};
@@ -60,6 +60,16 @@ impl Raised {
         value
     }
 
+    /// メモリへ書く変換の例外 (非正規化数は知らせない) と C1 を足す。
+    ///
+    /// # 契約
+    /// - 後: `exceptions` から DE を除いて足し、C1 を切り上げたか `up` (空きの値を書くなら 0) にする @test(x87_instructions_match_the_real_cpu)
+    /// - 変える: self.c1, self.flags
+    const fn stored(&mut self, exceptions: Exceptions, up: bool) {
+        self.add(exceptions.without_denormal());
+        self.c1 = Some(up && self.flags & STACK_FAULT == 0);
+    }
+
     /// 丸めた結果の例外と C1 を足し、値を返す。
     ///
     /// # 契約
@@ -74,22 +84,6 @@ impl Raised {
         self.add(rounded.raised);
         self.c1 = Some(rounded.up);
         rounded.value
-    }
-}
-
-/// 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111)。
-///
-/// # 契約
-/// - 後: 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111) @test(x87_instructions_match_the_real_cpu)
-///
-/// 篩型で絞らない: 状態語のフラグの並びはビットの位置で決まり、添字・長さには使わない
-#[flux_rs::spec(fn(Option<Ordering>) -> u16)]
-const fn condition(order: Option<Ordering>) -> u16 {
-    match order {
-        Some(Ordering::Greater) => 0,
-        Some(Ordering::Less) => C0,
-        Some(Ordering::Equal) => C3,
-        None => C3 | C2 | C0,
     }
 }
 
@@ -171,16 +165,7 @@ fn operand_exceptions(exceptions: Exceptions, op: Option<Arith>, a: F80, b: F80)
         Some(Arith::DivR) => a.class() == Class::Zero,
         Some(Arith::Add | Arith::Mul | Arith::Sub | Arith::SubR) | None => false,
     };
-    if nan(a) || nan(b) || zero_divide { without_denormal(exceptions) } else { exceptions }
-}
-
-/// DE を除いた例外。FST・FIST は非正規化数を知らせない (Intel SDM の例外の表に #D が無い。実機で
-/// 確かめた)。
-///
-/// # 契約
-/// - 後: `exceptions` から DE だけを除いた並び
-const fn without_denormal(exceptions: Exceptions) -> Exceptions {
-    Exceptions::from_bits(exceptions.bits() & !Exceptions::DENORMAL.bits())
+    if nan(a) || nan(b) || zero_divide { exceptions.without_denormal() } else { exceptions }
 }
 
 /// 整数の幅のバイト数。
@@ -604,14 +589,12 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Operand::Real(mem, Real::F32) => {
                 let (bits, exceptions, up) = value.to_f32_bits(rounding);
-                raised.add(without_denormal(exceptions));
-                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                raised.stored(exceptions, up);
                 Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }
             Operand::Real(mem, Real::F64) => {
                 let (bits, exceptions, up) = value.to_f64_bits(rounding);
-                raised.add(without_denormal(exceptions));
-                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                raised.stored(exceptions, up);
                 Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }
             Operand::Real(mem, Real::F80) => {
@@ -620,14 +603,12 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Operand::Bcd(mem) => {
                 let (bytes, exceptions, up) = value.to_bcd(rounding);
-                raised.add(without_denormal(exceptions));
-                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                raised.stored(exceptions, up);
                 Some(Store::bytes(at(mem), &bytes))
             }
             Operand::Int(mem, integer) => {
                 let (int, exceptions, up) = value.to_int(integer, rounding);
-                raised.add(without_denormal(exceptions));
-                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                raised.stored(exceptions, up);
                 let bytes = int.to_le_bytes();
                 Some(Store::bytes(at(mem), bytes.get(..int_bytes(integer)).unwrap_or(&bytes)))
             }
