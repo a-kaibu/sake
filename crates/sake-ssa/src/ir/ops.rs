@@ -105,9 +105,12 @@ impl Un {
 }
 
 listed! {
-/// 二語を一語で割る演算 (`hi:lo` を `divisor` で割る。x86 の DIV・IDIV の一語の形)。0 で割るか商が一語に収まらない
+/// 二語を一語で割る演算 (`hi:lo` を `divisor` で割る。x86 の DIV・IDIV の一語の形)。
+///
+/// 0 で割るか商が一語に収まらない
 /// 入力 (x86 では #DE) では商と余りは 0、溢れの判定は
-/// 0 で割るときは 0 (0 で割ることは `divisor == 0` で別に問う)。
+/// 0 で割るときは 0 (0 で割ることは `divisor == 0` で別に問う)。商の無い入力の商と余りは、生成した Wasm では別の値になりうるので、
+/// 持ち上げはその値を状態に出さない (先に抜けるか、[`Node::Select`](super::Node::Select) で別の値を選ぶ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Wide {
     /// 符号なしの商。

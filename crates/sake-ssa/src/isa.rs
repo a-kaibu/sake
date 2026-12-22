@@ -372,16 +372,19 @@ pub trait Action: Copy + Debug + Eq {
     /// - 後: 前の同じ読み出しの値で置き換えてよい読み出しなら、その番地と幅 @test(simplify_is_equivalent_on_random_blocks)
     fn read(self) -> Option<Read>;
     /// 命令 `effects` (作用の列) と、ブロックの全ての作用の並びの約束 (書く作用の後に置けるもの、欄の読み出しが指す
-    /// 広い読み出し、混ぜられない作用) が成り立つか。
+    /// 広い読み出し、混ぜられない作用) が成り立つか。実装が決めなければ、書く作用が命令の最後の一つだけという約束。
     ///
     /// # 契約
     /// - 後: 命令 `effects` (作用の列) と、ブロックの全ての作用の並びの約束 (書く作用の後に置けるもの、欄の読み出しが指す 広い読み出し、混ぜられない作用) が成り立つか @test(simplify_is_equivalent_on_random_blocks)
     ///
     /// 篩型で絞らない: 作用の並びの約束は列の全体の性質で、篩型に書けない
     #[flux_rs::spec(fn<I>(&[Self], I) -> bool)]
-    fn ordered<'a, I: Iterator<Item = &'a [Self]>>(all: &'a [Self], instructions: I) -> bool
+    fn ordered<'a, I: Iterator<Item = &'a [Self]>>(_all: &'a [Self], instructions: I) -> bool
     where
-        Self: 'a;
+        Self: 'a,
+    {
+        stores_end_instructions(instructions)
+    }
     /// 使う値を除いて `other` と同じ作用か (種類・幅・番号)。
     ///
     /// # 契約
@@ -403,6 +406,17 @@ pub trait Action: Copy + Debug + Eq {
     /// 篩型で絞らない: ビットの並びはどの値でも意味を持つ
     #[flux_rs::spec(fn(Self, usize) -> Seen)]
     fn seen(self, at: usize) -> Seen;
+}
+
+/// メモリへ書く作用が、どの命令でも最後の作用だけか (書いた後に命令が止まらない)。
+///
+/// # 契約
+/// - 後: 全ての命令で、最後でない作用がメモリへ書かないか @test(x64_blocks_and_their_rewrites_match_the_reference) @test(arm64_blocks_and_their_rewrites_match_the_reference)
+///
+/// 篩型で絞らない: 作用の並びの約束は列の全体の性質で、篩型に書けない
+#[flux_rs::spec(fn<A, I>(I) -> bool)]
+pub(crate) fn stores_end_instructions<'a, A: Action + 'a, I: Iterator<Item = &'a [A]>>(mut instructions: I) -> bool {
+    instructions.all(|effects| !effects.iter().rev().skip(1).any(|effect| effect.writes_memory()))
 }
 
 /// 命令の後の状態 (statepoint)。

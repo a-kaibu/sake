@@ -587,6 +587,7 @@ sums_with_carry_agree_with_the_model_of_arm	5	ADC・ADCS・SBC・SBCS の W と 
 sums_with_flags_agree_with_the_model_of_arm	5	ADDS・SUBS (CMP・CMN) の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
+tags_are_not_part_of_an_address	1	全ての 64 ビットの番地と全てのビットの位置
 teb_last_error_field	9	任意の番地のスレッド環境
 temp_name_shape	8	u16 の全ての番号と区切りの有無
 the_first_class_that_fits_decides	1	全ての 16 ビットの権限と、全ての持ち主・グループの組
