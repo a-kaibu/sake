@@ -316,7 +316,7 @@ module = "d3d9"
 name = "IDirect3D9::CreateDevice"
 contract = "決めた D3DPRESENT_PARAMETERS を書き戻し、参照 1 の新しい装置。IDirect3D9 の参照は一つ増え、最後のエラーはプロセスで最初の装置か、間隔が D3DPRESENT_INTERVAL_ONE の装置なら 0、他は ERROR_ACCESS_DENIED、D3DCREATE_FPU_PRESERVE が無ければ x87 の計算は単精度。"
 unsupported = ["D3d9Case::DeviceBehavior", "D3d9Case::DeviceType", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotFactory", "D3d9Case::PresentParameters", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut", "D3d9Case::WindowMissing"]
-verified = ["d3d9init.golden: device, device.error, float.device, d3d.refs, dev.refs, window.style, behavior.0x00000040, behavior.0x00000042, behavior.0x00000024, behavior.0x00000044, behavior.0x00000050, behavior.0x00000052, behavior.0x00000054, behavior.0x00000080, behavior.error", "d3d9pure.golden: setup, error, device, creation"]
+verified = ["d3d9init.golden: device, device.error, float.device, d3d.refs, dev.refs, window.style, behavior.0x00000040, behavior.0x00000042, behavior.0x00000024, behavior.0x00000044, behavior.0x00000050, behavior.0x00000052, behavior.0x00000054, behavior.0x00000080, behavior.error", "d3d9pure.golden: setup, error, device, creation", "d3d9pal.golden: device, back.desc"]
 
 [[api]]
 module = "d3d9"
@@ -454,9 +454,9 @@ verified = ["d3d9draw.golden: cover.half, cover.whole, cover.near, cover.fine, c
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::DrawPrimitiveUP"
-contract = "ゲストのメモリの頂点を、画面の座標と一つか二つの色と座標一組 (FVF 0x144 と 0x1C4) として DrawPrimitive と同じ規則で描いて D3D_OK。鏡面の状態が効いていれば、テクスチャに頂点の色を掛けた後で二つ目の色を足し、255 で止めてから混ぜる。描いた後の頂点の流れの 0 番は無い。個数 0 は何も描かない。"
+contract = "ゲストのメモリの頂点を、画面の座標と一つか二つの色と座標一組 (FVF 0x144 と 0x1C4) として DrawPrimitive と同じ規則で描いて D3D_OK。並びは三角形・帯・扇。アルファの試験 (GREATEREQUAL) が効いていれば、8 ビットにした元のアルファが参照の値より小さい画素は描かない。鏡面の状態が効いていれば、テクスチャに頂点の色を掛けた後で二つ目の色を足し、255 で止めてから混ぜる。描いた後の頂点の流れの 0 番は無い。個数 0 は何も描かない。"
 unsupported = ["D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs"]
-verified = ["d3d9frame.golden: draw.trial, draw.gray, draw.specular, draw.specular.off, draw.add, stream, stream.null, stream.offset, stream.stride, up.zero, up.outside"]
+verified = ["d3d9frame.golden: draw.trial, draw.gray, draw.specular, draw.specular.off, draw.add, stream, stream.null, stream.offset, stream.stride, up.zero, up.outside", "d3d9pal.golden: draw.whole, draw.part, draw.past, draw.larger, draw.opaque, draw.half, draw.half.faded, draw.least, draw.untested"]
 
 [[api]]
 module = "d3d9"
@@ -611,6 +611,13 @@ name = "IDirect3DDevice9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる (裏の面と深度の面も消え、IDirect3D9 の参照が一つ減る。x87 の精度は戻さない)。"
 unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: dev.refs, dev.release, float.released"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetDialogBoxMode"
+contract = "裏の面を Lock できる旗で作った装置なら D3D_OK、他は D3DERR_INVALIDCALL。窓の装置の画面には GDI のダイアログがいつも出るので、画素は変わらない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9pal.golden: dialog.on, dialog.off, dialog.on.again, dialog.any, dialog.scene"]
 
 [[api]]
 module = "d3d9"

@@ -293,6 +293,8 @@ impl Canvas<'_> {
     /// - 前: `floor` が在るのはアルファのある面だけ @caller
     /// - 後: 覆う画素のうち `clip` の中でアルファの足りるものだけが、元の色と前の画素を混ぜた値になる。アルファの無い面の X のバイトは 0、アルファのある面は [`whole::layered`] の値 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9coord::the_default_host_matches_windows)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 下限のアルファはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, &Triangle, &Shade, Blend, Option<u8>))]
     pub(super) fn paint(&mut self, triangle: &Triangle, shade: &Shade<'_>, blend: Blend, floor: Option<u8>) {
         let source = Source::of(shade, triangle, self.width);
