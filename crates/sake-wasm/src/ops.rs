@@ -10,8 +10,8 @@ use wasm_encoder::Instruction;
 /// - 後: 値 `node` が使う値 (二項演算は二つ、単項演算は一つ、選ぶ値と割り算は三つ、他は無し)
 ///
 /// 篩型で絞らない: 値はどれでも (使う値を並べるだけ)
-#[flux_rs::spec(fn(Node) -> [Option<Value>; 3])]
-pub(crate) const fn operands(node: Node) -> [Option<Value>; 3] {
+#[flux_rs::spec(fn<W, I>(Node<W, I>) -> [Option<Value>; 3])]
+pub(crate) const fn operands<W: Copy, I: Copy>(node: Node<W, I>) -> [Option<Value>; 3] {
     match node {
         Node::Bin(_, a, b) => [Some(a), Some(b), None],
         Node::Un(_, a) => [Some(a), None, None],

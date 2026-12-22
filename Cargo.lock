@@ -537,7 +537,7 @@ name = "sake-guestmem"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
- "sake-cpu",
+ "sake-isa",
 ]
 
 [[package]]
@@ -546,6 +546,8 @@ version = "0.1.0"
 dependencies = [
  "sake-cpu",
  "sake-guestmem",
+ "sake-isa",
+ "sake-x64",
 ]
 
 [[package]]
@@ -710,7 +712,9 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-harness",
+ "sake-isa",
  "sake-testkit",
+ "sake-x64",
 ]
 
 [[package]]
@@ -732,9 +736,11 @@ dependencies = [
  "sake-cpu",
  "sake-guestmem",
  "sake-harness",
+ "sake-isa",
  "sake-meter",
  "sake-ssa",
  "sake-wasmi",
+ "sake-x64",
  "wasm-encoder",
  "wasmi",
  "wasmparser 0.263.0",
@@ -747,6 +753,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-guestmem",
+ "sake-isa",
  "sake-wasm",
  "wasmi",
 ]
