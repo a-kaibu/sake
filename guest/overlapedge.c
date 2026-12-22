@@ -11,6 +11,7 @@ typedef struct {
     HANDLE event;
 } OVERLAPPED;
 
+IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT BOOL WINAPI CreatePipe(HANDLE *read, HANDLE *write, void *attributes, DWORD size);
 IMPORT BOOL WINAPI LockFile(HANDLE file, DWORD low, DWORD high, DWORD bytes_low, DWORD bytes_high);
 IMPORT BOOL WINAPI UnlockFile(HANDLE file, DWORD low, DWORD high, DWORD bytes_low, DWORD bytes_high);
@@ -155,6 +156,12 @@ static OVERLAPPED *evented(DWORD offset, DWORD high) {
     return at(offset, high, signaled);
 }
 
+/* 初めにシグナルでないイベント。 */
+static OVERLAPPED *unset(DWORD offset) {
+    ResetEvent(signaled);
+    return at(offset, 0, signaled);
+}
+
 static void left(void) {
     result();
     told(" event", WaitForSingleObject(signaled, 0), 0);
@@ -196,6 +203,19 @@ static void orders(void) {
     told("lock.wrongevent", (DWORD)LockFileEx(two, 1, 0, 1, 0, at(20, 0, one)), 0);
     result();
     told("lock.wrongevent.undo", (DWORD)UnlockFileEx(two, 0, 1, 0, at(20, 0, NULL)), 0);
+    result();
+    told("lock.unset", (DWORD)LockFileEx(two, 1, 0, 1, 0, unset(20)), 0);
+    left();
+    told("lock.unset.shared", (DWORD)LockFileEx(one, 0, 0, 1, 0, unset(20)), 0);
+    left();
+    told("lock.unset.refused", (DWORD)LockFileEx(one, 3, 0, 1, 0, unset(20)), 0);
+    left();
+    told("lock.unset.range", (DWORD)LockFileEx(one, 1, 0, 0xFFFFFFFFu, 0xFFFFFFFFu, unset(300)), 0);
+    left();
+    told("unlock.unset", (DWORD)UnlockFileEx(two, 0, 1, 0, unset(20)), 0);
+    left();
+    told("lock.unset.undo", (DWORD)UnlockFileEx(one, 0, 1, 0, unset(20)), 0);
+    told("lock.missing.waits", (DWORD)LockFileEx(two, 2, 0, 1, 0, at(2, 0, missing)), 0);
     result();
     told("unlock.none", (DWORD)UnlockFileEx(two, 0, 1, 0, evented(300, 0)), 0);
     left();
