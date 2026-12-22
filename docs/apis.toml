@@ -4711,16 +4711,16 @@ verified = ["dxfont.golden: arial14, arial15b, gothic"]
 [[api]]
 module = "gdi32"
 name = "GetGlyphOutlineA"
-contract = "GGO_BITMAP では、黒い箱 (上がりと下がりの範囲の行) の寸法と原点 (x0, 範囲の最後の行+1) と進みを GLYPHMETRICS に、上から下で DWORD に揃えた行のビットマップをバッファに書き、必要なバイト数を返す。最後のエラーは変えない。"
-unsupported = ["Gdi32Case::OtherGlyphFormat", "Gdi32Case::NotMemoryFont", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnwritableGlyphMetrics", "Gdi32Case::UnwritableBitmap"]
-verified = ["gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, a16.bits, a16b.need, a16b.bits"]
+contract = "GGO_BITMAP では、黒い箱 (上がりと下がりの範囲の行) の寸法と原点 (x0, 範囲の最後の行+1) と進みを GLYPHMETRICS に、上から下で DWORD に揃えた行のビットマップをバッファに書き、必要なバイト数を返す。最後のエラーは変えない。 機械のフォント (msgothic.ttc の面) では、文字をコードページで Unicode にした GetGlyphOutlineW の答えと同じ。"
+unsupported = ["Gdi32Case::OtherGlyphFormat", "Gdi32Case::NotDc", "Gdi32Case::OtherGlyphMatrix", "Gdi32Case::BlankGlyphBuffer", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnwritableGlyphMetrics", "Gdi32Case::UnwritableBitmap"]
+verified = ["glyphbold.ja-golden: glyph", "gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, a16.bits, a16b.need, a16b.bits"]
 
 [[api]]
 module = "gdi32"
 name = "GetGlyphOutlineW"
 contract = "MS PGothic・MS UI Gothic・MS Gothic (msgothic.ttc) の、単位行列の GGO_BITMAP・GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP・GGO_GRAY8_BITMAP。TrueType の命令を白黒の描画の向きで実行した輪郭を縦横 1・2・4・8 倍の標本で走査変換し (細い所は輪郭の先端を除いて標本を補い、列は上から順に見る)、画素の濃さは灯った標本の数。太さ 700 は右へ 1 画素ずらして足して上限で止める。GLYPHMETRICS の高さと原点は行の箱の外を切った値で、必要な大きさと書く行は切らない。NULL の DC と既定のフォントと足りないバッファは何も書かずに GDI_ERROR。バッファ NULL か大きさ 0 は GLYPHMETRICS だけ、大きいバッファは後ろを 0 で埋める。輪郭の無い字は必要な大きさ 0 で 1 × 1 の箱。最後のエラーは変えない。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherGlyphFormat", "Gdi32Case::OtherGlyphMatrix", "Gdi32Case::BlankGlyphBuffer", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableGlyphMetrics", "Gdi32Case::UnwritableBitmap", "Gdi32Case::TooWide"]
-verified = ["fonttrial.golden: null.dc, stock, glyph, short", "glyphhash.golden: (CP932 の全ての字の GRAY8 の 24 画素)", "glyphsizes.golden: (CP932 の 16 字ごとの GRAY8・GRAY4・GRAY2 の 20・24・36・48・64 画素と太さ 700)", "glyphbits.golden: (CP932 の全ての字の BITMAP の 24 画素)"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherGlyphFormat", "Gdi32Case::OtherGlyphMatrix", "Gdi32Case::BlankGlyphBuffer", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableGlyphMetrics", "Gdi32Case::UnwritableBitmap", "Gdi32Case::TooWide"]
+verified = ["glyphadvance.golden: (全て)", "glyphsizes.ja-golden: height", "glyphdense.ja-golden: height", "glyphsizes.golden: height", "glyphlarge.golden: height", "glyphwidths.golden: height", "glyphwhole.golden: height", "glyphdense.golden: height", "fonttrial.golden: null.dc, stock, glyph, short", "glyphhash.golden: (CP932 の全ての字の GRAY8 の 24 画素)", "glyphforms.golden: (CP932 の 16 字ごとの GRAY8・GRAY4・GRAY2 の 20・24・36・48・64 画素と太さ 700)", "glyphbits.golden: (CP932 の全ての字の BITMAP の 24 画素)"]
 
 [[api]]
 module = "gdi32"

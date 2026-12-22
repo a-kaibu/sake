@@ -1,6 +1,7 @@
 //! 機械のフォント (msgothic.ttc) の面の読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
 use super::{CharRange, FontFile, OutlineUnits, Panose, ScanControl};
+use crate::win::gdi32::text::bytecode::Ppem;
 use crate::win::gdi32::text::cleartype::Dropout;
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
@@ -122,6 +123,11 @@ fn the_scan_control_comes_from_the_prep_program() {
         assert_eq!(face.scan_control, Some(ScanControl { filled: 64, stubs: 17 }));
         assert_eq!([17, 18, 64, 65].map(|ppem| face.dropout(ppem)), [None, Some(Dropout::WithoutStubs), Some(Dropout::WithoutStubs), Some(Dropout::Off)]);
     }
+    // 命令を実行した大きさごとの補い方とも同じ。
+    let file = gothic();
+    for (face, ppem) in file.faces.iter().flat_map(|face| (18..=255).map(move |ppem| (face, ppem))) {
+        assert_eq!(file.hinted(face, 1, Ppem { wide: ppem, tall: ppem }).map(|glyph| glyph.dropout), face.dropout(ppem), "{ppem}");
+    }
     let program = ScanControl { filled: 0x1234, stubs: 0x56 }.program();
     assert_eq!(ScanControl::read(&program), Some(ScanControl { filled: 0x1234, stubs: 0x56 }));
     // 一つでも違う命令や短い prep は断る。
@@ -143,4 +149,16 @@ fn the_linear_sizes_are_read() {
     assert_eq!(letters.map(|ch| of(1, ch)), [Some(1); 9]);
     assert_eq!(letters.map(|ch| of(2, ch)), [1, 18, 27, 19, 31, 12, 32, 14, 1].map(Some));
     assert_eq!(file.linear_from(&file.faces[2], u16::MAX), None);
+}
+
+/// 送り幅の両端が、箱の左の端から fontTools 4.69 で読んだ左の余白だけ左と、そこから送り幅だけ右であること。hmtx の外のグリフは断ること。
+#[test]
+fn the_advance_starts_at_the_left_bearing() {
+    let file = gothic();
+    let of = |face: usize, ch, left| file.sides(&file.faces[face], glyph(&file, face, ch), left);
+    assert_eq!([of(0, 'A', 4), of(0, '漢', 14), of(2, 'ｱ', 11), of(2, 'ｱ', 8), of(2, ' ', 0)], [[0, 128], [0, 256], [0, 158], [-3, 155], [0, 78]].map(Some));
+    // numberOfHMetrics (22289) から後ろのグリフは、最後の送り幅と、左の余白だけの並び。
+    let last = file.faces[0].advances[22288];
+    assert_eq!([22289, 22290].map(|glyph| file.sides(&file.faces[0], glyph, 0).map(|[start, end]| end - start)), [Some(i64::from(last)); 2]);
+    assert_eq!(file.sides(&file.faces[2], u16::MAX, 0), None);
 }

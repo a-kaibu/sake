@@ -16,7 +16,7 @@ mod strike;
 pub mod sysface;
 pub mod system;
 mod cleartype;
-mod hinted;
+mod bytecode;
 pub(crate) mod glyphform;
 
 use crate::win::cases::Gdi32Case;
@@ -132,6 +132,7 @@ pub(super) fn system_error(api: &'static str, error: system::SystemError) -> End
         system::SystemError::Strike(strike::StrikeError::NoStrike) => unsupported(api, Gdi32Case::GlyphWithoutStrike),
         system::SystemError::Strike(strike::StrikeError::NoGlyph) => unsupported(api, Gdi32Case::MissingStrikeGlyph),
         system::SystemError::Strike(strike::StrikeError::Unreadable) => unsupported(api, Gdi32Case::UnreadableStrike),
+        system::SystemError::Linked => unsupported(api, Gdi32Case::LinkedFontGlyph),
         system::SystemError::Styled | system::SystemError::Unmeasured => unsupported(api, Gdi32Case::UnmeasuredSystemFont),
     }
 }
@@ -688,14 +689,15 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, buf, _mat): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, buf, matrix): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetGlyphOutlineA";
+    let Some((font, logical)) = memfont_of(ctx.dll(), dc) else {
+        let code = system::code_of(ch, ctx.core().code_page).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharacter))?;
+        return glyphform::answered(ctx, API, code, glyphform::Asked { dc, format, metrics: gm, size, buffer: buf, matrix });
+    };
     if format != 1 {
         return Err(unsupported(API, Gdi32Case::OtherGlyphFormat));
     }
-    let Some((font, logical)) = memfont_of(ctx.dll(), dc) else {
-        return Err(unsupported(API, Gdi32Case::NotMemoryFont));
-    };
     if ch > 0xFF {
         return Err(unsupported(API, Gdi32Case::NonAsciiCharacter));
     }

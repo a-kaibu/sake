@@ -4,9 +4,10 @@
 //! 面ごとに名前 1 (ファミリ) の全ての言語の綴り・文字の対応 (cmap)・寸法の欄 (head・OS/2・post)・送り幅 (hhea と hmtx)
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
-use super::cleartype::Dropout;
+use super::bytecode::{Machine, Ppem, Program};
+use super::cleartype::{Dropout, Point};
 use super::strike::Strikes;
-use super::ttf::{OutlinePoint, Reader, Tables, character_map, glyph_offset, outline, tables_at};
+use super::ttf::{OutlinePoint, Reader, Tables, character_map, glyph_offset, instructions, outline, tables_at};
 use std::rc::Rc;
 
 /// OS/2 の PANOSE の初めの二つ。
@@ -299,6 +300,27 @@ fn strikes(eblc: Reader<'_>) -> Option<Vec<u8>> {
     (0..count).map(|index| eblc.bytes.get(index.checked_mul(48)?.checked_add(53)?).copied()).collect()
 }
 
+/// 命令を実行したグリフ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Hinted {
+    /// 輪郭ごとの点 (1/64 画素、y は上向き)。
+    pub(super) contours: Vec<Vec<Point>>,
+    /// 細い所の標本の補い方。
+    pub(super) dropout: Dropout,
+    /// 命令の決めた送り幅の画素の数。
+    pub(super) advance: i32,
+}
+
+/// グリフの、命令を実行する前の輪郭。
+struct Written<'a> {
+    /// 輪郭の箱の左の端 (em の単位)。
+    left: i16,
+    /// 輪郭ごとの点 (制御点も)。
+    contours: Vec<Vec<OutlinePoint>>,
+    /// 命令のバイト。
+    code: &'a [u8],
+}
+
 /// 一つのフォントのファイル: 中身と面。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FontFile {
@@ -523,22 +545,77 @@ impl FontFile {
         self.bytes.get(table.checked_add(4)?.checked_add(usize::from(glyph))?).copied()
     }
 
-    /// 面 `face` のグリフ `glyph` の輪郭 (制御点も)。
+    /// 面 `face` のグリフ `glyph` の字のファイルの中身。
     ///
     /// # 契約
     /// - 拒む: loca か glyf を読めないか、複合のグリフなら `None`
-    /// - 後: 輪郭ごとの点。長さ 0 のグリフは輪郭なし @test(the_outlines_keep_their_control_points)
+    /// - 後: 箱の左の端と、輪郭ごとの点と命令のバイト。長さ 0 のグリフは左の端が 0 で、輪郭も命令もなし @test(the_outlines_keep_their_control_points)
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Vec<Vec<OutlinePoint>>>)]
-    pub(super) fn contours(&self, face: &Face, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Written>)]
+    fn program(&self, face: &Face, glyph: u16) -> Option<Written<'_>> {
         let tables = tables_at(&self.bytes, face.directory)?;
         let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
         let index = usize::from(glyph);
         let start = glyph_offset(&loca, index, face.long_offsets)?;
         let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
         let bytes = glyf.bytes.get(start..end)?;
-        if bytes.is_empty() { Some(Vec::new()) } else { outline(bytes).map(|(_, contours)| contours) }
+        if bytes.is_empty() {
+            return Some(Written { left: 0, contours: Vec::new(), code: &[] });
+        }
+        let ((left, ..), contours) = outline(bytes)?;
+        Some(Written { left, contours, code: instructions(bytes)? })
+    }
+
+    /// 面 `face` のグリフ `glyph` の送り幅の両端の横の座標 (em の単位)。`left` は輪郭の箱の左の端。
+    ///
+    /// # 契約
+    /// - 拒む: hmtx に無いグリフなら `None`
+    /// - 後: 左の端から hmtx の左の余白だけ左と、そこから送り幅だけ右 @test(the_advance_starts_at_the_left_bearing)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16, i16) -> Option<[i64; 2]>)]
+    fn sides(&self, face: &Face, glyph: u16, left: i16) -> Option<[i64; 2]> {
+        let metrics = tables_at(&self.bytes, face.directory)?.get(*b"hmtx")?;
+        let (index, whole) = (usize::from(glyph), face.advances.len());
+        // 送り幅の数より後ろのグリフは、最後の送り幅と、左の余白だけの並び。
+        let bearing = match index.checked_sub(whole) {
+            None => index.checked_mul(4)?.checked_add(2)?,
+            Some(after) => whole.checked_mul(4)?.checked_add(after.checked_mul(2)?)?,
+        };
+        let start = i64::from(left).checked_sub(i64::from(metrics.i16(bearing)?))?;
+        let advance = face.advances.get(index).or(face.advances.last())?;
+        Some([start, start.checked_add(i64::from(*advance))?])
+    }
+
+    /// 面 `face` のグリフ `glyph` の輪郭 (制御点も)。
+    ///
+    /// # 契約
+    /// - 拒む: [`FontFile::program`] の拒むものなら `None`
+    /// - 後: 輪郭ごとの点。長さ 0 のグリフは輪郭なし @test(the_outlines_keep_their_control_points)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Vec<Vec<OutlinePoint>>>)]
+    pub(super) fn contours(&self, face: &Face, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
+        self.program(face, glyph).map(|written| written.contours)
+    }
+
+    /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの命令を実行した輪郭と、細い所の標本の補い方。
+    ///
+    /// # 契約
+    /// - 拒む: 命令・CVT の表を読めないか、[`FontFile::program`] か [`FontFile::sides`] の拒むグリフか、[`Machine`] の拒む命令なら `None`
+    /// - 後: 輪郭ごとの点と、命令の決めた送り幅。長さ 0 のグリフは輪郭なし @test(the_hinted_outline_is_that_of_freetype) @test(sake::guests kanawidth_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16, Ppem) -> Option<Hinted>)]
+    pub(super) fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
+        let tables = tables_at(&self.bytes, face.directory)?;
+        let (fpgm, prep, cvt) = (tables.get(*b"fpgm")?, tables.get(*b"prep")?, tables.get(*b"cvt ")?);
+        let Written { left, contours, code } = self.program(face, glyph)?;
+        let sides = self.sides(face, glyph, left)?;
+        let mut machine = Machine::prepared(Program { functions: fpgm.bytes, prepare: prep.bytes, controls: cvt.bytes }, face.upm, size)?;
+        let contours = machine.fit(&contours, sides, code)?;
+        Some(Hinted { contours, dropout: machine.dropout()?, advance: machine.advance()? })
     }
 }
 
