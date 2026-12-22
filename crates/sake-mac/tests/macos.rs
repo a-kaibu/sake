@@ -1,62 +1,32 @@
-//! 本物の macOS 26 の答えとの照合。
+//! 本物の macOS 26 の、実行ファイルの始め方と終わり方との照合。
 //!
 //! 実行ファイル 488 個 (sake-macho の tests/macos) は、読み込みから終わりまでをこの crate で動かし、出力と終わり方を比べる。
-//! ファイルの操作の列 14,509 件 (sake-files の tests/macos) は、番号・旗・errno・ゲストのメモリの受け渡しまで通して比べる。
+
+#[cfg(test)]
+mod common;
 
 #[cfg(test)]
 mod macos {
-    use std::fmt::Write as _;
-
-    use kome::{AddrWidth, Duration, InstanceId, Kernel, Limits, Prot};
+    use kome::{Duration, Limits};
     use proptest::prelude::*;
-    use sake_cpu::Flags;
-    use sake_files::store::InMemory;
-    use sake_files::{Access, Files, Identity, Rules, Start};
-    use sake_guestmem::region::VecRegion;
+    use sake::run::{Reference, WideExecutor};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_mac::calls::{ERROR, INPUT, OUTPUT, Service};
-    use sake_mac::end::{Case, End, Signal, Unsupported};
-    use sake::run::WideExecutor;
     use sake_jit::WideJit;
-    use sake::run::Reference;
+    use sake_mac::end::{Case, End, Signal, Unsupported};
     use sake_mac::run::{self, Options, Outcome};
-    use sake_process::abort::Abort;
-    use sake_process::space::Space;
     use sake_mac::stack::{Contents, Stack, Taken, initial};
     use sake_macho::Refusal;
+    use sake_process::abort::Abort;
     use sake_ssa::x64::X64;
     use sake_wasm::dispatch::Limits as Blocks;
     use sake_wasm::wide::dispatch::{Profile, WideTranslator};
     use sake_wasmi::wide::Wasmi;
+    use sake_x64::Cpu;
     use sake_x64::exec::Exit;
-    use sake_x64::{Cpu, Reg};
 
-    const SUITES: [&str; 5] = [
-        include_str!("../../sake-files/tests/macos/open.txt"),
-        include_str!("../../sake-files/tests/macos/names.txt"),
-        include_str!("../../sake-files/tests/macos/descriptors.txt"),
-        include_str!("../../sake-files/tests/macos/rights.txt"),
-        include_str!("../../sake-files/tests/macos/programs.txt"),
-    ];
+    use crate::common::{files, hex};
 
     const CONTENTS: Contents<'static> = Contents { path: b"/private/tmp/a", arguments: &[b"/private/tmp/a"], environment: &[] };
-
-    /// 権限 0700 の空のディレクトリに居る普通の利用者。記述子 0・1・2 は端の開いた外の口。
-    fn files() -> Files<InMemory> {
-        let start = Start { identity: Identity { user: 501, group: 20 }, root: Identity { user: 501, group: 0 }, mode: 0o700, mask: 0o022, descriptors: 64 };
-        let mut files = Files::new(Rules::MACOS, start, InMemory::new(1 << 24));
-        for (fd, outside, access) in [(0, INPUT, Access::Read), (1, OUTPUT, Access::Write), (2, ERROR, Access::Write)] {
-            files.attach(fd, outside, access).unwrap();
-        }
-        files
-    }
-
-    fn hex(bytes: &[u8]) -> String {
-        bytes.iter().fold(String::new(), |mut text, byte| {
-            write!(text, "{byte:02x}").unwrap();
-            text
-        })
-    }
 
     type Jit = WideJit<X64, Wasmi<X64>>;
 
@@ -142,220 +112,8 @@ mod macos {
         assert!(wrong.is_empty(), "{} 件: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)]);
     }
 
-    /// 操作の名前・番号・引数の種類 (i 数、s 名前、b 書くバイト列、o 読む場所)。
-    const CALLS: [(&str, u32, &str); 25] = [
-        ("read", 3, "io"),
-        ("write", 4, "ib"),
-        ("open", 5, "sii"),
-        ("close", 6, "i"),
-        ("link", 9, "ss"),
-        ("unlink", 10, "s"),
-        ("chdir", 12, "s"),
-        ("chmod", 15, "si"),
-        ("access", 33, "si"),
-        ("dup", 41, "i"),
-        ("pipe", 42, ""),
-        ("symlink", 57, "ss"),
-        ("readlink", 58, "so"),
-        ("umask", 60, "i"),
-        ("dup2", 90, "ii"),
-        ("fcntl", 92, "iii"),
-        ("rename", 128, "ss"),
-        ("mkdir", 136, "si"),
-        ("rmdir", 137, "s"),
-        ("pread", 153, "ioi"),
-        ("pwrite", 154, "ibi"),
-        ("lseek", 199, "iii"),
-        ("truncate", 200, "si"),
-        ("ftruncate", 201, "ii"),
-        ("fchdir", 13, "i"),
-    ];
-
-    const DATA: u64 = 0x1_0000_0000;
-    const SIZE: u64 = 0x1_0000;
-    /// 読む場所の始まり。
-    const OUT: u64 = DATA + 0x8000;
-
-    struct Guest {
-        space: Space<VecRegion>,
-        files: Files<InMemory>,
-        host: FakeHost,
-    }
-
-    impl Guest {
-        fn new() -> Guest {
-            let mut space = Space::new(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, AddrWidth::Bits64, VecRegion::default()).unwrap();
-            space.place(DATA, DATA + SIZE, Prot::READ_WRITE, &[]).unwrap().unwrap();
-            Guest { space, files: files(), host: FakeHost::new(Behavior::default()) }
-        }
-
-        fn call(&mut self, number: u32, arguments: &[u64]) -> Result<Result<(u64, u64), u64>, End> {
-            let mut cpu = Cpu::new(0x1000);
-            cpu.set_reg(Reg::Rax, u64::from((2_u32 << 24).checked_add(number).unwrap()));
-            cpu.set_reg(Reg::Rdx, 0x5555);
-            for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8].into_iter().zip(arguments) {
-                cpu.set_reg(reg, *value);
-            }
-            let outcome = Service { space: &mut self.space, files: &mut self.files, host: &mut self.host }.call(&mut cpu)?;
-            assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
-            let (first, second) = (cpu.reg(Reg::Rax), cpu.reg(Reg::Rdx));
-            Ok(if cpu.flags.any(Flags::CF) { Err(first) } else { Ok((first, second)) })
-        }
-
-        /// 列の一行を行い、macOS の答えの書き方にする。
-        fn line(&mut self, words: &[&str]) -> String {
-            let (name, number, kinds) = CALLS.into_iter().find(|(name, ..)| *name == words[0]).unwrap();
-            let (mut arguments, mut at, mut words) = (Vec::new(), DATA, words[1..].iter());
-            for kind in kinds.bytes() {
-                let word = *words.next().unwrap();
-                match kind {
-                    b'i' => arguments.push(number_of(word)),
-                    b'o' => arguments.extend([OUT, number_of(word)]),
-                    _ => {
-                        let text = if word == "''" { "" } else { word };
-                        assert!(self.space.write(at, format!("{text}\0").as_bytes()).unwrap());
-                        arguments.push(at);
-                        at = at.checked_add(0x1000).unwrap();
-                        if kind == b'b' {
-                            arguments.push(text.len().try_into().unwrap());
-                        }
-                    }
-                }
-            }
-            match self.call(number, &arguments) {
-                Err(end) => format!("{end:?}"),
-                Ok(Err(errno)) => format!("errno {errno}"),
-                Ok(Ok((first, second))) if name == "pipe" => format!("{first} {second}"),
-                Ok(Ok((first, 0))) if kinds.contains('o') => {
-                    let mut out = vec![0; first.try_into().unwrap()];
-                    assert!(self.space.read(OUT, &mut out).unwrap());
-                    format!("{first} {}", hex(&out))
-                }
-                Ok(Ok((first, 0))) => first.cast_signed().to_string(),
-                Ok(Ok(other)) => format!("RDX が 0 でない {other:x?}"),
-            }
-        }
-    }
-
-    fn number_of(word: &str) -> u64 {
-        let (digits, negative) = word.strip_prefix('-').map_or((word, false), |digits| (digits, true));
-        let (digits, base) = match digits.strip_prefix("0x") {
-            Some(digits) => (digits, 16),
-            None if digits.len() > 1 && digits.starts_with('0') => (digits, 8),
-            None => (digits, 10),
-        };
-        let size = u64::from_str_radix(digits, base).unwrap();
-        if negative { size.wrapping_neg() } else { size }
-    }
-
-    #[test]
-    fn every_call_answers_as_macos_did() {
-        let (mut cases, mut wrong) = (0, Vec::new());
-        for suite in SUITES {
-            let (mut guest, mut case) = (Guest::new(), "");
-            for line in suite.lines() {
-                if let Some(name) = line.strip_prefix("case ") {
-                    // (アドレス空間は使い回し、ファイルと記述子だけを新しくする)
-                    guest.files = files();
-                    case = name;
-                    cases += 1;
-                    continue;
-                }
-                let (operation, expected) = line.split_once(" = ").unwrap();
-                let words: Vec<&str> = operation.split_ascii_whitespace().collect();
-                // (stat の答えの形は、時刻を持つファイルの層で確かめる)
-                if words[0].ends_with("stat") {
-                    continue;
-                }
-                let answer = guest.line(&words);
-                if answer != expected {
-                    wrong.push(format!("{case}: {operation}: {answer} (macOS は {expected})"));
-                }
-            }
-        }
-        assert_eq!(cases, 14_509);
-        assert!(wrong.is_empty(), "{} 件: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)]);
-    }
-
-    #[test]
-    fn unknown_calls_stop_with_their_number() {
-        let mut guest = Guest::new();
-        assert_eq!(guest.call(999, &[]), Err(End::Unsupported(Unsupported::Call(0x200_03E7))));
-        assert_eq!(guest.call(1 << 24, &[]), Err(End::Unsupported(Unsupported::Call(3 << 24))));
-        // 引数で番号を渡す形でも同じ番号
-        assert_eq!(guest.call(0, &[999]), Err(End::Unsupported(Unsupported::Call(0x200_03E7))));
-        assert_eq!(guest.call(0, &[60, 0o77]), Ok(Ok((0o22, 0))));
-        assert_eq!(guest.call(3, &[0, OUT, 1]), Err(End::Unsupported(Unsupported::Use(3, Case::StandardInput))));
-        assert_eq!(guest.call(5, &[DATA, 0x10]), Err(End::Unsupported(Unsupported::Use(5, Case::Flags))));
-        assert_eq!(guest.call(12, &[0]), Err(End::Unsupported(Unsupported::Use(12, Case::Address))));
-        // 種類の違う呼び出し (Mach)
-        let mut cpu = Cpu::new(0);
-        cpu.set_reg(Reg::Rax, 0x100_001A);
-        let end = Service { space: &mut guest.space, files: &mut guest.files, host: &mut guest.host }.call(&mut cpu);
-        assert_eq!(end, Err(End::Unsupported(Unsupported::Call(0x100_001A))));
-    }
-
     fn program(code: &[u8], registers: &[(usize, u64)]) -> Vec<u8> {
         sake_testkit::mac::program(code, registers).unwrap()
-    }
-
-    #[test]
-    fn answers_reach_the_right_registers_and_outlets() {
-        let mut guest = Guest::new();
-        assert!(guest.space.write(DATA, b".\0abc").unwrap());
-        // ディレクトリを開き、その記述子で入る (O_DIRECTORY)
-        assert_eq!(guest.call(5, &[DATA, 0x10_0000]), Ok(Ok((3, 0))));
-        assert_eq!(guest.call(13, &[3]), Ok(Ok((0, 0))));
-        assert_eq!(guest.call(13, &[4]), Ok(Err(9)));
-        // 向きの合わない標準の記述子
-        assert_eq!(guest.call(4, &[0, DATA, 5]), Ok(Err(9)));
-        assert_eq!(guest.call(3, &[1, OUT, 5]), Ok(Err(9)));
-        assert_eq!(guest.call(4, &[1, DATA, 1]), Ok(Ok((1, 0))));
-        assert_eq!(guest.call(4, &[2, DATA + 2, 3]), Ok(Ok((3, 0))));
-        assert_eq!((guest.host.stdout(), guest.host.stderr()), (b".".as_slice(), b"abc".as_slice()));
-        // どの版にも無い命令 (201 から) は断り、他の知らない命令は止まる
-        for (fd, error) in [(3, 25), (5, 9)] {
-            assert_eq!(guest.call(92, &[fd, 201, 0]), Ok(Err(error)));
-            assert_eq!(guest.call(92, &[fd, 200, 0]), Err(End::Unsupported(Unsupported::Use(92, Case::Command))));
-            let pipe = guest.call(42, &[]);
-            assert!(pipe == Ok(Ok((4, 5))) || fd == 5, "{pipe:?}");
-        }
-        // 答えは CF だけを変える
-        for (number, carry) in [(0x200_0006, Flags::CF), (0x200_003C, 0)] {
-            let mut cpu = Cpu::new(0);
-            cpu.set_reg(Reg::Rax, number);
-            cpu.set_reg(Reg::Rdi, 60);
-            cpu.flags = Flags::from_bits(Flags::DF | Flags::ZF | Flags::CF);
-            Service { space: &mut guest.space, files: &mut guest.files, host: &mut guest.host }.call(&mut cpu).unwrap();
-            assert_eq!(cpu.flags, Flags::from_bits(Flags::DF | Flags::ZF | carry));
-        }
-    }
-
-    #[test]
-    fn a_transfer_takes_only_what_is_there() {
-        let mut guest = Guest::new();
-        let data: Vec<u8> = (0..=250).cycle().take(0x7000 * 2 + 5).collect();
-        let length = u64::try_from(data.len()).unwrap();
-        assert!(guest.space.write(DATA + 0x10, &data).unwrap());
-        assert!(guest.space.write(DATA, b"f\0").unwrap());
-        assert_eq!(guest.call(5, &[DATA, 0x202, 0o600]), Ok(Ok((3, 0))));
-        // 長さの上限。無い番地へ届く長さは、ある所までしか用意せずに断る
-        assert_eq!(guest.call(4, &[1, DATA, 0x8000_0000]), Ok(Err(22)));
-        assert_eq!(guest.call(4, &[1, DATA, 0x7FFF_FFFF]), Ok(Err(14)));
-        assert_eq!(guest.call(4, &[3, DATA + 0x10, length]), Ok(Ok((length, 0))));
-        assert_eq!(guest.call(3, &[3, DATA, 0x8000_0000]), Ok(Err(22)));
-        assert!(guest.space.write(DATA + 0x10, &vec![0; data.len()]).unwrap());
-        assert_eq!(guest.call(153, &[3, DATA + 0x10, 0x7FFF_FFFF, 0]), Ok(Ok((length, 0))));
-        let mut out = vec![0; data.len()];
-        assert!(guest.space.read(DATA + 0x10, &mut out).unwrap());
-        assert_eq!(out, data);
-        // 終わりでは 0
-        assert_eq!(guest.call(3, &[3, DATA, 0x7FFF_FFFF]), Ok(Ok((0, 0))));
-        // 一切れ (64 KiB) より長い書き込み
-        guest.space.place(DATA + SIZE, DATA + 3 * SIZE, Prot::READ_WRITE, &[9; 100]).unwrap().unwrap();
-        assert_eq!(guest.call(4, &[1, DATA, 2 * SIZE + 3]), Ok(Ok((2 * SIZE + 3, 0))));
-        let written = guest.host.stdout();
-        assert_eq!((written.len(), &written[0x10..][..data.len()], &written[0x1_0000..][..101]), (0x2_0003, data.as_slice(), [&[9; 100][..], &[0]].concat().as_slice()));
     }
 
     /// `edi` の値で終わる: mov eax, 0x2000001; syscall。
@@ -428,6 +186,34 @@ mod macos {
             assert_eq!(execute(&program(code, &[])).0, End::Signaled(signal), "{code:x?}");
         }
         assert_eq!(execute(&program(&[0xCD, 0x80], &[])).0, End::Unsupported(Unsupported::Interrupt(0x80)));
+    }
+
+    /// 置いたメモリは 0 で始まり、書け、実行でき、外せる。許されないか何も無い番地に触れれば macOS のシグナルで終わる。
+    #[test]
+    fn a_program_uses_the_memory_it_asks_for() {
+        // どれも mmap(0, 0x2000, 権限, MAP_PRIVATE | MAP_ANON, -1, 0) から始まり、置いた番地は RAX
+        let cases: [(&[u8], u64, End); 6] = [
+            // [rax+0x1FFF] = 5; edi = [rax+0x1FFF] + [rax]; exit
+            (&[0x0F, 5, 0xC6, 0x80, 0xFF, 0x1F, 0, 0, 5, 0x0F, 0xB6, 0xB8, 0xFF, 0x1F, 0, 0, 0x40, 2, 0x38, 0xB8, 1, 0, 0, 2, 0x0F, 5], 3, End::Exited(5)),
+            // [rax+0x2000] = 5
+            (&[0x0F, 5, 0xC6, 0x80, 0, 0x20, 0, 0, 5], 3, End::Signaled(Signal::Segmentation)),
+            // [rax] = 5; mprotect(rax, 0x2000, PROT_READ); al = [rbx]; [rbx] = 5
+            (&[0x0F, 5, 0x48, 0x89, 0xC3, 0xC6, 3, 5, 0x48, 0x89, 0xC7, 0xBA, 1, 0, 0, 0, 0xB8, 0x4A, 0, 0, 2, 0x0F, 5, 0x8A, 3, 0xC6, 3, 5], 3, End::Signaled(Signal::Bus)),
+            // [rax] = 5; munmap(rax, 0x2000); al = [rbx]
+            (&[0x0F, 5, 0x48, 0x89, 0xC3, 0xC6, 3, 5, 0x48, 0x89, 0xC7, 0xB8, 0x49, 0, 0, 2, 0x0F, 5, 0x8A, 3], 3, End::Signaled(Signal::Segmentation)),
+            // [rax] = ret; call rax; exit(7)
+            (&RUN, 7, End::Exited(7)),
+            (&RUN, 3, End::Signaled(Signal::Bus)),
+        ];
+        const RUN: [u8; 19] = [0x0F, 5, 0xC6, 0, 0xC3, 0xFF, 0xD0, 0xBF, 7, 0, 0, 0, 0xB8, 1, 0, 0, 2, 0x0F, 5];
+        for (code, protection, end) in cases {
+            let file = program(code, &[(0, 0x200_00C5), (4, 0), (5, 0x2000), (3, protection), (10, 0x1002), (8, u64::MAX), (9, 0)]);
+            assert_eq!(execute(&file).0, end, "{code:x?}");
+            assert_eq!(execute_with(&mut translated(0), &file, 100_000).0.end, end, "{code:x?}");
+        }
+        // スタックに実行の権限を足す: mprotect(rsp のページ, 0x1000, 7) (mov rdi, rsp; and rdi, -0x1000; syscall)
+        let file = program(&[0x48, 0x89, 0xE7, 0x48, 0x81, 0xE7, 0, 0xF0, 0xFF, 0xFF, 0x0F, 5], &[(0, 0x200_004A), (5, 0x1000), (3, 7)]);
+        assert_eq!(execute(&file).0, End::Unsupported(Unsupported::Use(74, Case::MaximumProtection)));
     }
 
     #[test]

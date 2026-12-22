@@ -1,0 +1,160 @@
+//! 触れるまで内容を置かないメモリを、初めから全てのページを持つ表と比べる。
+
+#[cfg(test)]
+mod demand {
+    use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, Prot, Resource};
+    use proptest::prelude::*;
+    use sake_guestmem::region::VecRegion;
+    use sake_process::areas::{Area, Areas, Kind};
+    use sake_process::abort::Abort;
+    use sake_process::demand::{Demand, Growth};
+    use sake_process::space::{PAGE_BYTES, Space};
+
+    const PAGES: usize = 160;
+    /// ページのバイト数。
+    const PAGE: usize = 1 << sake_guestmem::PAGE_BITS;
+    const BASE: u64 = 0x7000_0000_0000;
+    /// スタックが下へ伸びられるページの数。
+    const GROWTH: usize = 2;
+
+    /// `GROWTH` ページまで伸びるスタック。
+    #[derive(Clone, Copy)]
+    struct Pages;
+
+    impl Growth for Pages {
+        fn grow(&self, areas: &mut Areas, area: Area, to: u64) -> bool {
+            let grows = area.kind == Kind::Stack && area.start - to <= u64::try_from(GROWTH).unwrap() * PAGE_BYTES;
+            if grows {
+                areas.extend_down(area.start, to);
+            }
+            grows
+        }
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum Step {
+        Read(usize, usize),
+        Write(usize, usize, u8),
+        Touch(usize, Access),
+    }
+
+    fn space(limits: Limits) -> Space<VecRegion> {
+        Space::new(Kernel::new(InstanceId::new(1), limits).unwrap().0, AddrWidth::Bits64, VecRegion::default()).unwrap()
+    }
+
+    /// 1 TiB の書ける範囲だけの表。
+    fn large() -> Areas {
+        let mut areas = Areas::default();
+        areas.insert(Area { start: BASE, end: BASE + (1 << 40), prot: Prot::READ_WRITE, kind: Kind::Private });
+        areas
+    }
+
+    fn address(at: usize) -> u64 {
+        BASE + u64::try_from(at).unwrap()
+    }
+
+    fn step() -> impl Strategy<Value = Step> {
+        let place = || (0..PAGES * PAGE, 0..PAGE * 4);
+        prop_oneof![
+            place().prop_map(|(at, len)| Step::Read(at, len)),
+            (place(), any::<u8>()).prop_map(|((at, len), value)| Step::Write(at, len, value)),
+            (0..PAGES * PAGE, prop::sample::select(vec![Access::Read, Access::Write, Access::Execute])).prop_map(|(at, access)| Step::Touch(at, access)),
+        ]
+    }
+
+    /// 並んだ範囲: 空きのページ数、範囲のページ数、権限、出どころ。
+    fn layout() -> impl Strategy<Value = Vec<(usize, usize, Prot, Kind)>> {
+        let prot = prop::sample::select(vec![Prot::NONE, Prot::READ, Prot::READ_WRITE, Prot::READ_EXECUTE]);
+        let kind = prop::sample::select(vec![Kind::Private, Kind::Stack, Kind::Object(1), Kind::Absent(0)]);
+        prop::collection::vec((0..6_usize, prop_oneof![1..4_usize, 60..80_usize], prot, kind), 0..12)
+    }
+
+    proptest! {
+        /// 写せた長さは、許されないか何も無いか内容を持てない最初のページの前までで、内容は初めから全て置いたのと同じ。
+        #[test]
+        fn copies_touch_what_is_used(layout in layout(), steps in prop::collection::vec(step(), 0..24)) {
+            let mut space = space(Limits::DEFAULT);
+            let (mut areas, mut model, mut bytes, mut next) = (Areas::default(), vec![None; PAGES], vec![0_u8; PAGES * PAGE], 0);
+            for (gap, count, prot, kind) in layout {
+                let (start, end) = (next + gap, next + gap + count);
+                if end > PAGES {
+                    break;
+                }
+                areas.insert(Area { start: address(start * PAGE), end: address(end * PAGE), prot, kind });
+                model[start..end].fill(Some((prot, kind)));
+                next = end;
+            }
+            // ページに触れたときの答えで、伸びるスタックは表も伸ばす
+            let reach = |model: &mut Vec<Option<(Prot, Kind)>>, page: usize, access: Access| {
+                if model[page].is_none()
+                    && let Some(above) = (page..PAGES).find(|above| model[*above].is_some())
+                    && model[above].is_some_and(|(_, kind)| kind == Kind::Stack)
+                    && above - page <= GROWTH
+                {
+                    let stack = model[above];
+                    model[page..above].fill(stack);
+                }
+                model[page].is_some_and(|(prot, kind)| prot.allows(access) && !matches!(kind, Kind::Absent(_)))
+            };
+            let copied = |model: &mut Vec<Option<(Prot, Kind)>>, at: usize, len: usize, access: Access| {
+                let mut done = 0;
+                while done < len && reach(model, (at + done) / PAGE, access) {
+                    done += (PAGE - (at + done) % PAGE).min(len - done);
+                }
+                done
+            };
+            for step in steps {
+                let mut demand = Demand { space: &mut space, areas: &mut areas, grow: Pages };
+                match step {
+                    Step::Read(at, len) => {
+                        let len = len.min(PAGES * PAGE - at);
+                        let mut out = vec![0xEE; len];
+                        let done = copied(&mut model, at, len, Access::Read);
+                        prop_assert_eq!(demand.copy_in(address(at), &mut out), Ok(done));
+                        prop_assert_eq!(&out[..done], &bytes[at..at + done]);
+                    }
+                    Step::Write(at, len, value) => {
+                        let len = len.min(PAGES * PAGE - at);
+                        let done = copied(&mut model, at, len, Access::Write);
+                        prop_assert_eq!(demand.copy_out(address(at), &vec![value; len]), Ok(done));
+                        bytes[at..at + done].fill(value);
+                    }
+                    Step::Touch(at, access) => {
+                        // 今できないアクセスだけが触れる
+                        let placed = demand.space.read(address(at), &mut [0]).unwrap();
+                        let expected = reach(&mut model, at / PAGE, access);
+                        if !placed && model[at / PAGE].is_none_or(|(prot, _)| prot.allows(Access::Read)) {
+                            prop_assert_eq!(demand.touch(address(at), access), Ok(expected));
+                        }
+                    }
+                }
+            }
+            prop_assert_eq!(space.finish(), Ok(()));
+        }
+    }
+
+    /// 触れた所の周りだけに、区切りごとに内容を置く。大きな範囲を使っても、使ったホストのメモリは触れた分だけ。
+    #[test]
+    fn only_the_touched_window_is_placed() {
+        let (mut space, mut areas) = (space(Limits::DEFAULT), large());
+        let mut demand = Demand { space: &mut space, areas: &mut areas, grow: Pages };
+        assert_eq!(demand.copy_out(BASE + (1 << 39) + 0x4_0FFF, b"ab"), Ok(2));
+        assert_eq!(space.peak_bytes(), 64 * PAGE_BYTES);
+        assert_eq!(space.finish(), Ok(()));
+    }
+
+    /// 内容を置く資源が尽きれば、短い写しにはせずに止まる。前の部分は写っている。
+    #[test]
+    fn a_copy_out_of_resources_stops() {
+        let (mut space, mut areas) = (space(Limits::DEFAULT.with_mappings(1)), large());
+        let mut demand = Demand { space: &mut space, areas: &mut areas, grow: Pages };
+        let (edge, stopped) = (BASE + 0x3_FFFF, Err(Abort::Limit(Resource::Mappings)));
+        assert_eq!(demand.copy_out(edge, b"ab"), stopped);
+        let mut out = [0; 2];
+        assert_eq!(demand.copy_in(edge, &mut out), stopped);
+        assert_eq!(&out, b"a\0");
+        assert_eq!(demand.touch(BASE - PAGE_BYTES, Access::Read), Ok(false));
+        assert_eq!(demand.touch(edge + 1, Access::Read), Err(Abort::Limit(Resource::Mappings)));
+        assert_eq!(space.finish(), Ok(()));
+    }
+}

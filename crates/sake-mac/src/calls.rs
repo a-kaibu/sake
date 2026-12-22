@@ -8,10 +8,10 @@ use sake_files::store::Store;
 use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Shown, Status, Whence};
 use sake_guestmem::region::Region;
 use sake_process::abort::Abort;
-use sake_process::space::Space;
 use sake_x64::{Cpu, Reg};
 
 use crate::end::{Case, End, Unsupported, state};
+use crate::mman::{self, ProcessMemory, Request};
 
 /// BSD のシステムコールの種類。
 const BSD: u32 = 2 << 24;
@@ -19,6 +19,8 @@ const BSD: u32 = 2 << 24;
 const NUMBER: u32 = 0xFF_FFFF;
 /// 引数で番号を渡すシステムコール (syscall)。
 const INDIRECT: u32 = 0;
+/// mmap の番号。引数が六つあるのはこれだけ。
+const MAP: u32 = 197;
 /// 一度に読み書きできる長さの上限。超えれば EINVAL。
 const TRANSFER_MAX: u64 = 0x7FFF_FFFF;
 /// ゲストのメモリを一度に写す長さ (バイト)。大きな長さを言われても、無い番地に当たるまでにしか用意しない。
@@ -27,6 +29,8 @@ const PIECE: usize = 0x1_0000;
 const PATH_MAX: u64 = 1024;
 /// 触れられない番地の errno (EFAULT)。
 const BAD_ADDRESS: u8 = 14;
+/// 番地に何も無いか、置けない errno (ENOMEM)。
+const NO_MEMORY: u8 = 12;
 /// 端末でない、または知らない命令の errno (ENOTTY)。
 const NOT_TERMINAL: u8 = 25;
 /// fcntl の命令のありうる番号。これより大きい番号は、どの版にも無い。
@@ -107,6 +111,17 @@ impl From<Failure> for Stop {
             Failure::Refused(refusal) => refusal.into(),
             Failure::Unmeasured(case) => Stop::Unmeasured(Case::Files(case)),
             Failure::Broken(what) => Stop::End(state(what)),
+        }
+    }
+}
+
+impl From<mman::Failure> for Stop {
+    fn from(failure: mman::Failure) -> Stop {
+        match failure {
+            mman::Failure::Refused(refusal) => refusal.into(),
+            mman::Failure::NoMemory => Stop::Errno(NO_MEMORY),
+            mman::Failure::Unmeasured(case) => Stop::Unmeasured(case),
+            mman::Failure::End(end) => Stop::End(end),
         }
     }
 }
@@ -224,7 +239,7 @@ const fn signed(value: i64) -> (u64, u64) {
 /// システムコールが使うもの。
 pub struct Service<'a, R, S, H> {
     /// ゲストのメモリ。
-    pub space: &'a mut Space<R>,
+    pub memory: &'a mut ProcessMemory<R>,
     /// ファイル。
     pub files: &'a mut Files<S>,
     /// ホスト。
@@ -235,26 +250,33 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     /// `cpu` の求めるシステムコールを処理し、答えを書く。
     ///
     /// # 契約
-    /// - 拒む: 実装していない番号と、確かめていない使い方は `Unsupported`、ホストか kome の失敗なら `End` @test(sake-mac::macos macos::unknown_calls_stop_with_their_number)
+    /// - 拒む: 実装していない番号と、確かめていない使い方は `Unsupported`、ホストか kome の失敗なら `End` @test(sake-mac::calls calls::unknown_calls_stop_with_their_number)
     /// - 後: 終わるシステムコールなら終了コード、他は RAX・RDX・CF に答えを書いて続ける @test(every_call_answers_as_macos_did)
     /// - 変える: cpu, self
-    /// - 失敗: 変えうる cpu, self — 処理の途中で止まる @test(sake-mac::macos macos::unknown_calls_stop_with_their_number)
+    /// - 失敗: 変えうる cpu, self — 処理の途中で止まる @test(sake-mac::calls calls::unknown_calls_stop_with_their_number)
     pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
-        let [mut a, mut b, mut c, mut d, e] = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8].map(|reg| cpu.reg(reg));
+        let mut arguments = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg));
         let asked = low32(cpu.reg(Reg::Rax));
         let mut number = asked & NUMBER;
         if asked.saturating_sub(number) != BSD {
             return Err(End::Unsupported(Unsupported::Call(asked)));
         }
         if number == INDIRECT {
-            number = low32(a);
-            [a, b, c, d] = [b, c, d, e];
+            let [first, a, b, c, d, e] = arguments;
+            number = low32(first);
+            if number == MAP {
+                return Err(End::Unsupported(Unsupported::Use(number, Case::SixthArgument)));
+            }
+            arguments = [a, b, c, d, e, 0];
         }
         if number == 1 {
-            let [code, ..] = a.to_le_bytes();
+            let [code, ..] = arguments[0].to_le_bytes();
             return Ok(Outcome::Exit(code));
         }
-        let (carry, first, second) = match self.answer(number, [a, b, c, d]) {
+        let answer = self.answer(number, arguments);
+        // (断られても、途中まで書いたことがある)
+        let answer = self.memory.follow(self.files).map_err(Stop::from).and(answer);
+        let (carry, first, second) = match answer {
             Ok((first, second)) => (0, first, second),
             // (失敗は RDX を変えない)
             Err(Stop::Errno(error)) => (Flags::CF, u64::from(error), cpu.reg(Reg::Rdx)),
@@ -276,8 +298,8 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     /// - 失敗: 変えうる self — 処理の途中で止まる
     ///
     /// 篩型で絞らない: 番号と引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, [u64; 4]) -> Result<(u64, u64), Stop>)]
-    fn answer(&mut self, number: u32, [a, b, c, d]: [u64; 4]) -> Answer {
+    #[flux_rs::spec(fn(&mut Self, u32, [u64; 6]) -> Result<(u64, u64), Stop>)]
+    fn answer(&mut self, number: u32, [a, b, c, d, e, f]: [u64; 6]) -> Answer {
         match number {
             3 => self.read(int(a), b, c, None),
             4 => self.write(int(a), b, c, None),
@@ -308,6 +330,9 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
                 self.give(b, &shown)
             }
             60 => Ok((self.files.umask(mode(a)).into(), 0)),
+            65 => Ok(self.memory.sync(a, b, low32(c)).map(|()| DONE)?),
+            73 => Ok(self.memory.unmap(a, b).map(|()| DONE)?),
+            74 => Ok(self.memory.protect(a, b, low32(c)).map(|()| DONE)?),
             90 => Ok(self.files.duplicate_to(int(a), int(b)).map(|()| signed(int(b).into()))?),
             92 => self.fcntl(int(a), int(b), c),
             128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to))),
@@ -315,6 +340,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             137 => self.named(a, Files::remove_directory),
             153 => self.read(int(a), b, c, Some(d.cast_signed())),
             154 => self.write(int(a), b, c, Some(d.cast_signed())),
+            MAP => Ok((self.memory.map(self.files, Request { at: a, size: b, protection: low32(c), flags: low32(d), fd: int(e), offset: f })?, 0)),
             199 => self.seek(int(a), b.cast_signed(), int(c)),
             200 => self.named(a, |files, path| files.resize(path, b.cast_signed())),
             201 => Ok(self.files.resize_open(int(a), b.cast_signed()).map(|()| DONE)?),
@@ -327,8 +353,8 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     /// # 契約
     /// - 拒む: 触れられない番地か、長すぎる名前なら確かめていない使い方
     /// - 後: 名前のバイト列
-    /// - 変える: self.space
-    /// - 失敗: 変えうる self.space — 読む途中で経路が壊れる
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — 読む途中で経路が壊れる
     ///
     /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<Vec<u8>, Stop>)]
@@ -336,7 +362,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         let mut text = Vec::new();
         for step in 0..PATH_MAX {
             let mut byte = [0];
-            if !self.space.read(at.wrapping_add(step), &mut byte)? {
+            if self.memory.copy_in(at.wrapping_add(step), &mut byte)? == 0 {
                 return Err(Stop::Unmeasured(Case::Address));
             }
             if byte == [0] {
@@ -384,39 +410,42 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     /// # 契約
     /// - 拒む: 触れられない番地なら確かめていない使い方
     /// - 後: 答えは書いた長さ
-    /// - 変える: self.space
-    /// - 失敗: 変えうる self.space — 書く途中で経路が壊れる
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — 書く途中で経路が壊れる
     ///
     /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<(u64, u64), Stop>)]
     fn give(&mut self, at: u64, data: &[u8]) -> Answer {
-        if !self.space.write(at, data)? {
+        if self.memory.copy_out(at, data)? < data.len() {
             return Err(Stop::Unmeasured(Case::Address));
         }
         Ok((sake::guest::len64(data.len()), 0))
     }
 
-    /// ゲストの `at` から `size` バイト。触れられない番地があれば `None`。
+    /// ゲストの `at` から `size` バイト。触れられない番地に当たれば、その前まで。
     ///
     /// # 契約
     /// - 拒む: メモリの経路の障害か、ホストのメモリに置けなければ `Stop`
     /// - 後: 内容。用意するホストのメモリは、ゲストに本当にある長さと一切れまで
-    /// - 変える: self.space
-    /// - 失敗: 変えうる self.space — 読む途中で経路が壊れる
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — 読む途中で経路が壊れる
     ///
-    /// 篩型で絞らない: 番地と長さはどの値でも (無ければ None)
-    #[flux_rs::spec(fn(&mut Self, u64, usize) -> Result<Option<Vec<u8>>, Stop>)]
-    fn take(&mut self, at: u64, size: usize) -> Result<Option<Vec<u8>>, Stop> {
+    /// 篩型で絞らない: 番地と長さはどの値でも (無ければ短い)
+    #[flux_rs::spec(fn(&mut Self, u64, usize) -> Result<Vec<u8>, Stop>)]
+    fn take(&mut self, at: u64, size: usize) -> Result<Vec<u8>, Stop> {
         let mut data = Vec::new();
         while data.len() < size {
             let done = data.len();
             room(&mut data, size.min(done.saturating_add(PIECE)))?;
             let piece = data.get_mut(done..).unwrap_or_default();
-            if !self.space.read(at.wrapping_add(sake::guest::len64(done)), piece)? {
-                return Ok(None);
+            let asked = piece.len();
+            let copied = self.memory.copy_in(at.wrapping_add(sake::guest::len64(done)), piece)?;
+            if copied < asked {
+                data.truncate(done.saturating_add(copied));
+                break;
             }
         }
-        Ok(Some(data))
+        Ok(data)
     }
 
     /// 記述子が指す外の口。
@@ -437,7 +466,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     /// 読む (`read`・`pread`)。
     ///
     /// # 契約
-    /// - 拒む: 長すぎるか、記述子から読めなければ errno、標準入力か触れられない番地なら確かめていない使い方
+    /// - 拒む: 長すぎるか、記述子から読めなければ errno。触れられない番地なら、`pread` はその前まで写して EFAULT、`read` は確かめていない使い方。標準入力も確かめていない使い方
     /// - 後: 答えは読んだ長さで、内容はゲストの `at` から
     /// - 変える: self
     /// - 失敗: 変えうる self — 読んだ後でゲストへ書けずに止まる
@@ -462,13 +491,16 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             Some(offset) => self.files.read_at(fd, &mut out, offset)?,
         };
         out.truncate(got);
-        self.give(at, &out)
+        match (self.give(at, &out), offset) {
+            (Err(Stop::Unmeasured(Case::Address)), Some(_)) => Err(Stop::Errno(BAD_ADDRESS)),
+            (answer, _) => answer,
+        }
     }
 
     /// 書く (`write`・`pwrite`)。
     ///
     /// # 契約
-    /// - 拒む: 長すぎるか、記述子へ書けなければ errno、外の口への触れられない番地なら EFAULT、他への触れられない番地なら確かめていない使い方
+    /// - 拒む: 長すぎるか、記述子へ書けなければ errno、外の口への触れられない番地なら EFAULT、`pwrite` はその前まで書いて EFAULT、`write` のファイルとパイプへは確かめていない使い方
     /// - 後: 答えは `count` で、ゲストの `at` からの内容を全て書いた
     /// - 変える: self
     /// - 失敗: 変えうる self — ホストかファイルの層が途中で止まる
@@ -484,16 +516,19 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         let outside = if offset.is_none() { self.outside(fd)? } else { None };
         let writes = self.files.opened(fd)?.access.writes();
         // (書けない記述子は、番地より先に断る)
-        let data = if writes { self.take(at, size)? } else { Some(Vec::new()) };
-        let Some(data) = data else {
-            return Err(if outside.is_some() { Stop::Errno(BAD_ADDRESS) } else { Stop::Unmeasured(Case::Address) });
-        };
+        let data = if writes { self.take(at, size)? } else { Vec::new() };
+        let cut = writes && data.len() < size;
         match (outside, offset) {
             (Some(_), _) if !writes => return Err(Refusal::BadDescriptor.into()),
+            (Some(_), _) if cut => return Err(Stop::Errno(BAD_ADDRESS)),
+            (None, None) if cut => return Err(Stop::Unmeasured(Case::Address)),
             (Some(ERROR), _) => self.host.write(Stream::Err, &data).map_err(End::Host)?,
             (Some(_), _) => self.host.write(Stream::Out, &data).map_err(End::Host)?,
             (None, None) => self.files.write(fd, &data)?,
             (None, Some(offset)) => self.files.write_at(fd, &data, offset)?,
+        }
+        if cut {
+            return Err(Stop::Errno(BAD_ADDRESS));
         }
         Ok((count, 0))
     }
