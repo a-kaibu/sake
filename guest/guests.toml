@@ -3435,3 +3435,43 @@ golden = true
 name = "d3dreflectedge"
 about = "組み立てた入れ物への D3DReflect の答えのゲスト (`guest/d3dreflectedge.c`)。"
 golden = true
+
+[[guest]]
+name = "d3dpretok"
+about = "D3DPreprocess の字句・空白・行の印・#line・#errorの答えのゲスト (`guest/d3dpretok.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpremac"
+about = "D3DPreprocess のマクロの定義と展開の答えのゲスト (`guest/d3dpremac.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpreif"
+about = "D3DPreprocess の条件の式と入れ子の答えのゲスト (`guest/d3dpreif.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpreprag"
+about = "D3DPreprocess の #pragmaの答えのゲスト (`guest/d3dpreprag.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpreinc"
+about = "D3DPreprocess の、呼び手の ID3DInclude による取り込みの答えのゲスト (`guest/d3dpreinc.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dprelong"
+about = "D3DPreprocess の、長い語と文と深い入れ子の境目の答えのゲスト (`guest/d3dprelong.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpremix"
+about = "D3DPreprocess の引数と、標準の取り込みの答えのゲスト (`guest/d3dpremix.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dfiles"
+about = "D3DReadFileToBlob と D3DWriteBlobToFileの答えのゲスト (`guest/d3dfiles.c`)。"
+golden = true
