@@ -113,7 +113,7 @@ pub(super) fn ending_of(user: &User, menu: u32) -> Result<Ending, User32Case> {
     let mut system = false;
     let mut bar = false;
     for window in user.windows.values() {
-        system |= window.system_menu.is_some_and(|placed| placed.menu == menu);
+        system |= window.system_menu.is_some_and(|placed| placed.menu.get() == menu);
         bar |= window.menu.as_ref().is_some_and(|placed| placed.handle == menu);
     }
     ending(system, user.menus.is_submenu(menu), bar)

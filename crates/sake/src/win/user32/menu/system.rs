@@ -19,6 +19,8 @@
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、区切りの ID、MF_BYCOMMAND の無いメニュー、
 //! GCL_HICON と GCL_STYLE の他の番号、[`MEASURED_STYLES`] の他の印のある様式、NULL のアイコン、無いウィンドウやメニュー) は `Unsupported`。
 
+use std::num::NonZeroU32;
+
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -109,23 +111,26 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
         return Err(unsupported(API, User32Case::SystemMenuUnmeasuredStyle));
     }
     if let Some(menu) = window.system_menu {
-        return Ok(Reply::Return(menu.menu));
+        return Ok(Reply::Return(menu.menu.get()));
     }
     let made = insert_system_menu(&mut ctx.dll_mut().menus).ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.system_menu = Some(made);
     }
-    Ok(Reply::Return(made.menu))
+    Ok(Reply::Return(made.menu.get()))
 }
 
 /// システムメニューと、それを位置 0 のポップアップに持つメニュー (アクセラレータの WM_INITMENU が伝える)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SystemMenu {
     /// 7 つの項目のメニュー (GetSystemMenu の答え)。
-    pub menu: u32,
+    pub menu: NonZeroU32,
     /// `menu` だけを項目に持つメニュー。
     pub bar: u32,
 }
+
+/// 全てのウィンドウが持つ欄なので、無いことを別の語で覚えない (ウィンドウの表の一つの節は 11 個のウィンドウの場所を取る)。
+const _: () = assert!(size_of::<Option<SystemMenu>>() == size_of::<[u32; 2]>());
 
 /// 実機の 7 つの項目のシステムメニューを作る。
 ///
@@ -140,9 +145,10 @@ pub struct SystemMenu {
 fn insert_system_menu(menus: &mut Menus) -> Option<SystemMenu> {
     let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
     let menu = menus.insert(Menu { items, bar: Bar::default() })?;
+    let handle = NonZeroU32::new(menu)?;
     let popup = Item { id: menu, sub: Some(menu), ..Item::default() };
     let bar = menus.insert(Menu { items: vec![popup], bar: Bar::default() })?;
-    Some(SystemMenu { menu, bar })
+    Some(SystemMenu { menu: handle, bar })
 }
 
 /// ウィンドウ `hwnd` のシステムメニューを持つメニュー。GetSystemMenu をまだ呼んでいないウィンドウは、どれも同じ初めのシステムメニューを使う
