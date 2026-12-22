@@ -5,10 +5,13 @@
 //! | [`elf`] | 実行ファイルの解析 | ELF の形式だけ |
 //! | [`run`] | 実行統括 | 持たない |
 //! | [`end`] | 実行の終わり方 | 持たない |
-//! | [`input`] | 標準入力の口 | 持たない |
+//! | [`input`] | 外から届くもの (標準入力と乱数) の口 | 持たない |
 //! | [`stack`] | 最初のスタックの内容 | auxv の番号 |
 //! | [`mman`] | mmap・munmap・mprotect・brk とスタックの伸び | 旗と置き場所 |
 //! | [`calls`] | システムコールの番号・引数・戻し方 | 番号 |
+//! | [`segments`] | set_thread_area の記述子とセレクタ | 記述子の番号と旗 |
+//! | [`signals`] | シグナルごとの動作・止めているシグナル・別のスタック | シグナルの番号と旗 |
+//! | `thread` | スレッドが自分について持つもの (使う人・名前・やり直せる区間) | 欄の長さ |
 //! | [`errno`] | エラー番号 | errno |
 //!
 //! 数値を持たないモジュールは、他の OS の Personality と分け合えるように保つ (sake-lint の `personality-layers`)。使われている範囲の表と、
@@ -28,4 +31,7 @@ pub mod errno;
 pub mod input;
 pub mod mman;
 pub mod run;
+pub mod segments;
+pub mod signals;
 pub mod stack;
+mod thread;

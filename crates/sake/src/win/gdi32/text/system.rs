@@ -5,11 +5,12 @@
 //! 太字の合成の寸法と画素は CI の Windows (guest/textsys.golden) で測った。斜体の合成と、測っていない形の面は `SystemError` で断る。
 
 use super::bytecode::Ppem;
+pub(in crate::win::gdi32) use self::chars::{Chars, wide_chars};
 use self::shell::ShellFont;
 use super::cleartype::{self, Image};
 use super::font::Font;
 use super::strike::{Dots, StrikeError};
-use super::sysface::{CharRange, Face, FontFile, Panose};
+use super::sysface::{Face, FontFile, Panose};
 use crate::end::{End, Unsupported};
 use crate::run::{CodePage, MachineFont};
 use crate::win::kernel32::codepage::cp932::{Encoded, encode, is_lead};
@@ -126,22 +127,51 @@ fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
 pub(super) fn find(files: &[FontFile], face: &[u8], asked: Asked, code_page: CodePage) -> Option<SystemFace> {
     let name = face.split(|&byte| byte == 0).next().unwrap_or_default();
     let want: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
-    let of = |(file, face): (usize, usize), choice| SystemFace { file, face, code_page, choice };
-    let target = |name: &str| named(files, &name.encode_utf16().collect::<Vec<u16>>());
+    if let Some(face) = held(files, &want, code_page) {
+        return Some(face);
+    }
     match code_page {
-        CodePage::Western => named(files, &want).map(|at| of(at, Choice::Named)),
+        CodePage::Western => None,
         CodePage::Japanese => {
-            if let Some((_, to, choice)) = SUBSTITUTES_JAPANESE.iter().find(|(alias, _, _)| want.iter().copied().eq(alias.encode_utf16())) {
-                return target(to).map(|at| of(at, *choice));
-            }
-            if let Some(at) = named(files, &want) {
-                return Some(of(at, Choice::Named));
-            }
             if charset(asked.charset, code_page) != Some(SHIFTJIS_CHARSET) || super::substitute::installed(&want) {
                 return None;
             }
-            target(super::substitute::stand_in(asked.pitch_and_family)?.name()).map(|at| of(at, Choice::Mapped))
+            let (file, face) = named(files, &units(super::substitute::stand_in(asked.pitch_and_family)?.name()))?;
+            Some(SystemFace { file, face, code_page, choice: Choice::Mapped })
         }
+    }
+}
+
+/// 名前の UTF-16。
+///
+/// # 契約
+/// - 後: `name` の UTF-16 @test(faces_are_found_by_every_spelling_of_their_name)
+///
+/// 篩型で絞らない: 名前はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&str) -> Vec<u16>)]
+fn units(name: &str) -> Vec<u16> {
+    name.encode_utf16().collect()
+}
+
+/// 大文字の UTF-16 の名前 `want` で選べる、受け取ったファイルの面 (機械に無い名前の代わりの面を除く)。
+///
+/// [`find`] が名前で面を選ぶのも、書体の列挙が一覧に出すかを決めるのも、この一つの答えによる (一覧に出した書体を選べば必ず面が有る)。
+///
+/// # 契約
+/// - 拒む: 932 の別名 ([`SUBSTITUTES_JAPANESE`]) でも、ファイルの面の綴り ([`named`]) でもなければ `None`
+/// - 後: 932 の別名は指す面、他は一致する面 @test(faces_are_found_by_every_spelling_of_their_name) @test(every_listed_face_is_found_by_its_name)
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[FontFile], &[u16], CodePage) -> Option<SystemFace>)]
+pub(super) fn held(files: &[FontFile], want: &[u16], code_page: CodePage) -> Option<SystemFace> {
+    let of = |(file, face): (usize, usize), choice| SystemFace { file, face, code_page, choice };
+    let alias = match code_page {
+        CodePage::Western => None,
+        CodePage::Japanese => SUBSTITUTES_JAPANESE.iter().find(|(alias, _, _)| want.iter().copied().eq(alias.encode_utf16())),
+    };
+    match alias {
+        Some((_, to, choice)) => named(files, &units(to)).map(|at| of(at, *choice)),
+        None => named(files, want).map(|at| of(at, Choice::Named)),
     }
 }
 
@@ -276,90 +306,6 @@ pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool,
         (2, 0, true, _) => Some(OUTLINE),
         _ => None,
     }
-}
-
-/// 文字の寸法の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar の出所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Chars {
-    /// 面の OS/2 の文字の範囲。
-    Range(CharRange),
-    /// 実機の TEXTMETRICA で測った四つ (面のファイルの無い MS Shell Dlg 2)。
-    Measured([u8; 4]),
-}
-
-impl Chars {
-    /// TEXTMETRICA の四つ。
-    ///
-    /// # 契約
-    /// - 拒む: [`chars`] の拒む範囲は `None`
-    /// - 後: 範囲なら [`chars`]、測ったものはそのまま @kani(gdi_chars_of_a_measured_face)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self, CodePage) -> Option<[u8; 4]>)]
-    pub(super) const fn ansi(self, code_page: CodePage) -> Option<[u8; 4]> {
-        match self {
-            Chars::Range(range) => chars(range, code_page),
-            Chars::Measured(measured) => Some(measured),
-        }
-    }
-
-    /// TEXTMETRICW の四つ。
-    ///
-    /// # 契約
-    /// - 拒む: [`wide_chars`] の拒む範囲と、TEXTMETRICA だけを測ったものは `None`
-    /// - 後: 範囲なら [`wide_chars`] @kani(gdi_chars_of_a_measured_face)
-    ///
-    /// 篩型で絞らない: 整数は比べるだけ
-    #[flux_rs::spec(fn(Self, u8, CodePage) -> Option<[u16; 4]>)]
-    pub(super) const fn wide(self, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
-        match self {
-            Chars::Range(range) => wide_chars(range, charset, code_page),
-            Chars::Measured(_) => None,
-        }
-    }
-}
-
-/// TEXTMETRICA の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と既定の ANSI コードページから。
-///
-/// # 契約
-/// - 拒む: usFirstCharIndex が 0 でないか usLastCharIndex が 0xFF より小さい面は測っていないので `None`
-/// - 後: 0・0xFF・既定の文字・2。既定の文字は 1252 なら 1 (Windows 実機 guest/sysfont.golden)、932 なら 0xA5 (U+FF65。guest/fontsubst.ja-golden) @kani(gdi_system_chars) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontsubst_matches_japanese_windows)
-///
-/// 篩型で絞らない: 整数は比べるだけ
-#[flux_rs::spec(fn(CharRange, CodePage) -> Option<[u8; 4]>)]
-pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 4]> {
-    if range.first != 0 || range.last < 0xFF {
-        return None;
-    }
-    let default = match code_page {
-        CodePage::Japanese => 0xA5,
-        CodePage::Western => 1,
-    };
-    Some([0, 0xFF, default, 2])
-}
-
-/// TEXTMETRICW の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex)・頼んだ文字集合・既定のコードページから。
-///
-/// Windows 実機 (guest/meiryow.ja-golden のメイリオ、guest/fontfilew.ja-golden の SHIFTJIS_CHARSET を頼んだ ＭＳ ゴシック と kz、guest/outlinetm.ja-golden の ANSI_CHARSET も頼んだ三つの面): 最初と最後は OS/2 のまま、
-/// 既定の文字は 932 なら U+FF65、区切りの文字は最初が 0 なら 2、0x20 なら 0x20。コードページ 1252 の Windows で測った最初が 0 の面の既定の文字は 1。
-///
-/// # 契約
-/// - 拒む: ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合、最初が 0 と (932 の) 0x20 でない面は測っていないので `None`
-/// - 後: (最初, 最後, 既定, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows)
-///
-/// 篩型で絞らない: 整数は比べるだけ
-#[flux_rs::spec(fn(CharRange, u8, CodePage) -> Option<[u16; 4]>)]
-pub(in crate::win::gdi32) const fn wide_chars(range: CharRange, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
-    if !matches!(charset, ANSI_CHARSET | SHIFTJIS_CHARSET) {
-        return None;
-    }
-    let (default, brk) = match (range.first, code_page) {
-        (0, CodePage::Japanese) => (0xFF65, 2),
-        (0x20, CodePage::Japanese) => (0xFF65, 0x20),
-        (0, CodePage::Western) => (1, 2),
-        _ => return None,
-    };
-    Some([range.first, range.last, default, brk])
 }
 
 /// 面 `face`。
@@ -950,6 +896,7 @@ pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, fixed: boo
 }
 
 pub(super) mod bilevel;
+mod chars;
 mod shell;
 
 #[cfg(test)]

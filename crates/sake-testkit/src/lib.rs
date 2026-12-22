@@ -57,6 +57,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("glyphdense", JapaneseGolden(include_bytes!("../../../guest/glyphdense.ja-golden"))),
     ("glyphsizes", JapaneseGolden(include_bytes!("../../../guest/glyphsizes.ja-golden"))),
     ("imestatus", JapaneseGolden(include_bytes!("../../../guest/imestatus.ja-golden"))),
+    ("imewnd", JapaneseGolden(include_bytes!("../../../guest/imewnd.ja-golden"))),
     ("kanawidth", JapaneseGolden(include_bytes!("../../../guest/kanawidth.ja-golden"))),
     ("loadstr", JapaneseGolden(include_bytes!("../../../guest/loadstr.ja-golden"))),
     ("mbcs", JapaneseGolden(include_bytes!("../../../guest/mbcs.ja-golden"))),
@@ -167,27 +168,6 @@ pub fn native_run<'a>(guests: &'a [Guest], chosen: &[&str], before: Before) -> V
 }
 
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));
-
-/// 一つの DLL の export の名前の golden (guest/exports.c の書き方) の、DLL の行と名前の数。
-///
-/// # Errors
-/// UTF-8 でないか、DLL の行がちょうど一つでなければ、その理由。
-pub fn listed_names(golden: &[u8]) -> Result<(&str, usize), String> {
-    let text = std::str::from_utf8(golden).map_err(|error| format!("golden が UTF-8 でない: {error}"))?;
-    let mut dlls = Vec::new();
-    let mut names = 0usize;
-    for line in text.split("\r\n") {
-        if line.starts_with(' ') {
-            names = names.saturating_add(1);
-        } else if line.contains(".dll ") {
-            dlls.push(line);
-        }
-    }
-    match *dlls.as_slice() {
-        [dll] => Ok((dll, names)),
-        _ => Err(format!("DLL の行が一つでない: {dlls:?}")),
-    }
-}
 
 #[cfg(test)]
 mod tests {

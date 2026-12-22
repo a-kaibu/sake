@@ -74,10 +74,10 @@
 - 「新しい入力」は、最後に選び方の無い (hwnd が NULL で番号の範囲が無い) PeekMessageA をした後に入ったもの。取り除かない PeekMessageA でも消える (post.peeked)。MsgWaitForMultipleObjects 自身は消さない (post.again)。QS_KEY だけを待つと投函は数えない (post.keyonly)。
 - 新しい入力は、シグナルの対象より先に WAIT_OBJECT_0 + nCount になる (event.both)。入力が無ければシグナルの対象の位置 (event.only)。
 - fWaitAll が TRUE なら、全ての対象がシグナルで、かつ新しい入力があるときだけ WAIT_OBJECT_0 (all.both)。片方だけなら期限切れ (all.signal・all.message)。
-- 別のスレッドから送られて手続きへまだ渡していないメッセージは、待つ種類に関わらず (QS_POSTMESSAGE だけでも) WAIT_OBJECT_0 + nCount で、PeekMessageA が手続きへ渡すまで続く (sent.first・sent.again・sent.postonly・sent.peek)。
+- 別のスレッドから送られて手続きへまだ渡していないメッセージは、待つ種類が QS_SENDMESSAGE を含めば WAIT_OBJECT_0 + nCount で、PeekMessageA が手続きへ渡すまで続く (sent.first・sent.again・sent.peek)。QS_POSTMESSAGE だけの sent.postonly も同じ答えなのは、前の all.message の残した合図のため (「全てを待つ MsgWaitForMultipleObjects」の節)。
 - Inno Setup の起動役の待つ種類 0xFF (QS_ALLINPUT から QS_ALLPOSTMESSAGE と QS_RAWINPUT を除く) でも、投函・覗いた後・タイマは QS_ALLINPUT と同じ (ff.*)。KillTimer はまだ取り出していない WM_TIMER も消す (ff.timer の後の drain に WM_TIMER が無い)。
 - タイマの期限が来ると WAIT_OBJECT_0 + nCount (timer.fire)。NULL のハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。
-- 測っていないもの (sake は断る): 待ちの要る fWaitAll、mutex。他の待つ種類・選び方のある取り出しの後の印・描き直しの印は「列の状態の印」(guest/queuestat・inputstate・inputscan.golden)。
+- 測っていないもの (sake は断る): mutex。他の待つ種類・選び方のある取り出しの後の印・描き直しの印は「列の状態の印」(guest/queuestat・inputstate・inputscan.golden)。
 - 1 回目の版 (送り手のスレッドの準備を待たずに 5 秒待つ) は、スレッドを作った直後に新しい入力の無いまま 1 で解けた。golden は、送り手が準備の合図を立ててから 200 ミリ秒置いて待つ。
 
 ## RichEdit 1.0 (riched32) のコントロール (guest/richedit.golden、808、2026-12-20)
@@ -136,6 +136,7 @@
 
 - 1252 の Windows (CI) は、どの引数でも FALSE と ERROR_CALL_NOT_IMPLEMENTED (120) で何も送らない。
 - 932 の Windows (808) は前の状態 (スレッドの初めは TRUE) を返す。状態が変わらなければ何も送らず最後のエラーも変えない。変わるなら、フォーカスのあるウィンドウ (指すか NULL) へ WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーは 0。ウィンドウの無いスレッドの NULL は何も送らず、最後のエラーも変えない。
+- フォーカスの無いウィンドウを指しても、そのウィンドウへ同じ 0・1 が届く (他のウィンドウにフォーカスがあっても)。無いウィンドウと、フォーカスの無いスレッドの NULL は、状態だけが変わって最後のエラーは 0。フォーカスを得る前にプロセスで初めて送ったときだけ、最後のエラーは 6 (guest/imewnd.ja-golden、808)。
 - 切ったままでも、ウィンドウの破棄と次のウィンドウのフォーカスは、入っているときと同じ WM_IME_SETCONTEXT を送る。
 
 ## WM_SETCURSOR の既定の処理 (guest/setcurdef・classcursor.golden、808、2026-12-22、体験版 b502)
@@ -449,6 +450,13 @@
 - A のウィンドウは何も受けず、見えるまま、フォーカスも持ったまま。
 - WM_IME_NOTIFY は利用者の IME の設定で来るかどうかが違うので、ゲストは書かない。
 
+## 全てを待つ MsgWaitForMultipleObjects (guest/msgwaitall.golden、CI の Windows、2026-12-22、体験版 2037)
+
+- 全ての対象がシグナルで新しい入力もあるときに解ける。どちらが先に揃っても、対象の後の投函・投函の後の対象・タイマの期限でも解ける (block.*)。対象が無ければ入力だけを待つ (now.none.*)。
+- 期限が切れれば自動のイベントを取らない (two.one.kept)。解ければ取る (taken.left・two.both.left)。
+- 新しい入力があって対象の揃わないまま期限が切れると、列の合図が立ったまま残る。PeekMessageA で列を空にしても消えず、後の fWaitAll の待ちを、入力の無いまま対象だけで一度解く (late.signal)。一つを待つ待ちも一度だけ WAIT_OBJECT_0 + nCount で解き (stale.any)、シグナルの対象が先に選ばれれば合図は残る (stale.object)。新しい入力でその場で答える待ちは合図を使わない (stale.post・stale.ready)。
+- 0x4BF (QS_ALLINPUT から QS_SENDMESSAGE を除いたもの) は、別のスレッドの SendMessageA を数えない (sent.all・sent.any)。
+
 ## 列の状態の印: GetQueueStatus・GetInputState・MsgWaitForMultipleObjects (guest/queuestat・inputstate・inputscan・msgstate.golden、CI の Windows、2026-12-22)
 
 - GetQueueStatus は上位の語に列にある種類、下位の語に最後に尋ねてから入った種類を、尋ねた種類だけ答え、尋ねた種類の新しい印を降ろす (posted・posted.more)。知らない種類の旗は ERROR_INVALID_FLAGS で 0、何も降ろさない (bad・bad.high)。GetInputState は QS_KEY と QS_MOUSEBUTTON だけを見て降ろす。
@@ -596,6 +604,11 @@
 - ReplyMessage は送り手をすぐに起こし、手続きの戻り値は使われない。二度目と、送られた手続きの外では FALSE (sent・outside.reply)。InSendMessageEx は ISMEX_SEND (1)、答えた後は ISMEX_REPLIED (8) も立つ。
 - PostThreadMessageA と PostThreadMessageW (threadw) は、列をまだ持たないスレッドと終わったスレッドに ERROR_INVALID_THREAD_ID (thread.without・thread.ended)。番地を持つメッセージは ERROR_MESSAGE_SYNC_ONLY。捨てる番号はスレッドを確かめる前に ERROR_INVALID_WINDOW_HANDLE で TRUE (thread.listbox)。
 
+## 枠のあるウィンドウの SW_SHOWNORMAL (guest/shownormal.golden、体験版 2037)
+
+- 隠れたメニューの行の無い枠のあるウィンドウへの SW_SHOWNORMAL は、SW_SHOW と同じ列を送って前面に出す。見えるウィンドウへの SW_SHOWNORMAL は WM_SHOWWINDOW を送らない。
+- CI の実機 (Windows Server 2025) は前面を取れない: 見せる前に Shift を送って最後の入力を受けても同じで、WM_NCACTIVATE は 0、GetForegroundWindow は自分のウィンドウでなく、壊すときの非活性化の四つのメッセージが来ない。他の行は同じ (scripts/ci/windows-2025/shownormal.diff)。808 (Windows 11 26300) の前面を取れた回は golden と同じで、カーソルがウィンドウの中にあった分の WM_NCHITTEST・WM_SETCURSOR・WM_MOUSEMOVE だけが多く、前面を取れない回は CI と同じ列。
+
 ## 枠の太さと実行ファイルの版 (guest/framever・framever400・spi400・delphiapp400・movewin400・infostyle400・formmove400・formedge・formedge400.golden、CI と 808、2026-12-22、体験版 0e23・2037)
 
 - 枠の太さは、プロセスの実行ファイルのサブシステムの版で決まる (ウィンドウのクラスの hInstance の版は使わない)。4.0・4.10・5.0・5.01・5.02・
@@ -706,6 +719,12 @@
 - WM_LBUTTONDOWN を IsDialogMessageA に渡すと、前のフォーカスが押しボタンで新しい方がそうでなければ DM_GETDEFID を送り、最後のエラーを 0 にして、フォーカスを移して押す。
 - BM_GETSTATE は印 (1)・押している (4)・フォーカス (8)・捕まえている間の 0x60 の和。捕まえている間に外へ出ると放した形、戻ると押した形に描き直す。放すと WM_COMMAND を送り、カーソルの位置の WM_SETCURSOR と WM_MOUSEMOVE が続く。
 - Tab はフォーカスを移し (最後のエラー 0)、押しボタンから他へ移るときは後で DM_GETDEFID を送る。Space は押すと押した形、放すと WM_COMMAND。押しボタンの上の Enter は WM_COMMAND (番号、ボタン)、Escape は WM_COMMAND (2、NULL)。どれも IsDialogMessageA は TRUE。
+- 順を手続きを替えて全て記録したもの (guest/dlgspy.golden、CI の Windows、2026-12-22):
+  - 放すと、押した形なら BM_SETSTATE (0)、自動のチェックボックスなら BM_SETCHECK (逆の印)、捕まえをやめて WM_CAPTURECHANGED (0)、親へ WM_COMMAND の順。二度押し (WM_LBUTTONDBLCLK) も押すのと同じ。点が外でも、動きが届く前に放せば押した形のままなので WM_COMMAND を送る。
+  - SetCursorPos の動きは刻み一つだけ遅れて積まれる。直ぐ後に押すか放したボタンと WM_PAINT は動きより先に取り出される。動きの宛先と MK_* は積むときの状態で決まる。
+  - 押したコントロールへ既定の押しボタンを移してから WM_LBUTTONDOWN を配る。移し方は、移す先と元の WM_GETDLGCODE を聞き、どちらかが押しボタンなら、移す先から子を一周して既定のものを BM_SETSTYLE で既定でなくする。移す先が既定でない押しボタンなら BM_SETSTYLE で既定にし、他は DM_GETDEFID を送る。
+  - キーは、フォーカスのコントロールへ WM_GETDLGCODE に仮想キーと MSG を渡して聞く。Tab と Shift + Tab は WS_TABSTOP のコントロールへ、並びの端で折り返す。矢印は WS_GROUP で区切った組の中を回り (並びの端も越える)、移す間だけ押しボタンに BM_SETDONTCLICK を立てる。移す先の候補が静的なコントロールなら移さない。
+  - Enter は、フォーカスが既定の押しボタンならその WM_COMMAND、他は DM_GETDEFID の番号 (無ければ IDOK) の WM_COMMAND。
 
 ## 見えるウィンドウの枠を変える SetWindowPos と重なりの先頭 (guest/reframeshown.golden、CI の windows-2025、2026-12-22、体験版 113f)
 

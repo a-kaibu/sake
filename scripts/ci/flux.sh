@@ -14,6 +14,9 @@ cd "$(dirname "$0")/../.."
 
 scripts/ci/flux-tool.sh
 sysroot="${FLUX_HOME:-$HOME/.flux}/sysroot"
+# cargo flux の実行ファイルは、flux-tool の残したキャッシュ (~/.flux) の中のものを使う。インストールが ~/.cargo/bin にも置く写しは、
+# キャッシュを戻した CI には無い。
+export PATH="$sysroot/bin:$PATH"
 
 crates=()
 for manifest in crates/*/Cargo.toml; do

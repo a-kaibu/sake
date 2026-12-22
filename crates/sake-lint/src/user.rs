@@ -75,7 +75,7 @@ pub fn default_handles_sent(repo: &Repo, report: &mut Report) {
 /// システムのコントロールの手続き (ControlProc)。
 const CONTROL_RS: &str = "crates/sake/src/win/user32/control/mod.rs";
 /// DefDlgProcA の既定の処理。
-const DIALOG_RS: &str = "crates/sake/src/win/user32/dialog/mod.rs";
+const DIALOG_RS: &str = "crates/sake/src/win/user32/dialog/defdlg.rs";
 
 /// 関数 `name` の本体 (`fn name(` から次の行頭の `fn ` か `pub` の関数まで)。
 fn fn_body<'a>(text: &'a str, name: &str) -> &'a str {
