@@ -8,10 +8,10 @@ mod bench {
     use proptest::prelude::*;
     use sake::host::bench::Driver;
     use sake_host_native::{NativeHost, millis};
-    use sake::host::{Button, Clock, Console, Control, Frame, Input, InputEvent, Screen, Stream};
+    use sake::host::{Button, Clock, Console, Control, Frame, Input, InputEvent, Screen, Shown, Stream};
 
     fn frame(left: i32, top: i32) -> Frame {
-        Frame { window: 1, left, top, width: 1280, height: 720, at: Instant::from_nanos(0), pixels: Vec::new() }
+        Frame { window: 1, left, top, width: 1280, height: 720, at: Instant::from_nanos(0), shown: Shown::Pixels(Vec::new()) }
     }
 
     fn at(ms: u64) -> Instant {
