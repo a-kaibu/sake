@@ -18,6 +18,7 @@ CharToOemA@8
 CharToOemBuffA@12
 CharUpperA@4
 CharUpperBuffA@8
+CharUpperBuffW@8
 CharUpperW@4
 CheckMenuItem@12
 ClientToScreen@8

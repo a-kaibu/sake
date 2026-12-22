@@ -172,6 +172,108 @@ fn pathgrid_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("pathgrid"), Ok(()));
 }
 
+/// `guest/strgrid.c` (部分文字列を探す関数の A の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strgrid_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strgrid"), Ok(()));
+}
+
+/// `guest/shlmisc.c` (shlwapi の小さい関数) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn shlmisc_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("shlmisc"), Ok(()));
+}
+
+/// `guest/urlchars.c` (URL の関数の A の文字の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn urlchars_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("urlchars"), Ok(()));
+}
+
+/// `guest/urlgrid.c` (URL の関数の A の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn urlgrid_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("urlgrid"), Ok(()));
+}
+
+/// `guest/strgridw.c` (部分文字列を探す関数の W の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strgridw_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strgridw"), Ok(()));
+}
+
+/// `guest/strfirsta.c` (shlwapi の初めての準備、StrStrA が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirsta_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirsta"), Ok(()));
+}
+
+/// `guest/strfirste.c` (shlwapi の初めての準備、空の探す側の StrStrIA が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirste_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirste"), Ok(()));
+}
+
+/// `guest/strfirsti.c` (shlwapi の初めての準備、StrStrIA が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirsti_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirsti"), Ok(()));
+}
+
+/// `guest/strfirstl.c` (shlwapi の初めての準備、終わりが初めを指す StrRStrIA が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirstl_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirstl"), Ok(()));
+}
+
+/// `guest/strfirstm.c` (shlwapi の初めての準備、初めの字の無い StrStrW が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirstm_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirstm"), Ok(()));
+}
+
+/// `guest/strfirstp.c` (shlwapi の初めての準備、PathRemoveFileSpecA が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirstp_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirstp"), Ok(()));
+}
+
+/// `guest/strfirstr.c` (shlwapi の初めての準備、StrRStrIA が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirstr_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirstr"), Ok(()));
+}
+
+/// `guest/strfirsts.c` (shlwapi の初めての準備、続きの字の違う StrStrA が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirsts_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirsts"), Ok(()));
+}
+
+/// `guest/strfirstt.c` (shlwapi の初めての準備、続きの字も同じ StrStrA が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirstt_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirstt"), Ok(()));
+}
+
+/// `guest/strfirstv.c` (shlwapi の初めての準備、PathRemoveFileSpecW が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirstv_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirstv"), Ok(()));
+}
+
+/// `guest/strfirstw.c` (shlwapi の初めての準備、StrStrW が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirstw_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirstw"), Ok(()));
+}
+
+/// `guest/strfirstx.c` (shlwapi の初めての準備、空の文字列と空の探す側が初め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strfirstx_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strfirstx"), Ok(()));
+}
+
 /// `guest/charupper.c` は日本語版 Windows 実機 (932) と同じ。
 #[test]
 fn charupper_matches_japanese_windows() {
