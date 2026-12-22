@@ -25,6 +25,7 @@ mod division;
 mod exports;
 pub mod pixels;
 mod mpr;
+mod msvfw32;
 mod ws2_32;
 mod imm32;
 mod uxtheme;
@@ -387,6 +388,8 @@ pub struct Windows {
     shcore: shcore::Shcore,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
+    /// msvfw32 の状態 (開いている HDRAWDIB)。
+    msvfw32: msvfw32::Msvfw32,
     /// ws2_32 の状態 (始めた数)。
     ws2_32: ws2_32::Ws2_32,
     /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
@@ -609,6 +612,7 @@ impl Windows {
             combase: combase::Combase,
             shcore: shcore::Shcore,
             mpr: mpr::Mpr,
+            msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
