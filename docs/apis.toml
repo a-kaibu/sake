@@ -1003,13 +1003,13 @@ verified = ["ddver.golden: dd2-dup, dd2-dup-out"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC (0x6c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd2-edm, dd2-edm-n"]
+verified = ["ddver.golden: dd2-edm, dd2-edm-n", "ddrate.golden: old.0x00000002.0x00000001, old.0x00000002.first"]
 
 [[api]]
 module = "ddraw"
@@ -1044,12 +1044,12 @@ verified = ["ddver.golden: dd2-getcaps"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::GetDisplayMode"
-contract = "表示モードを小さい記述 (0x6c) に書いて DD_OK — 縦横は同じ位置、形式は 0x48 から (実機: ddlegacy.golden)。"
+contract = "今の表示モード (初めは参照機の 2560×1440・32 ビット RGB) を DDSURFACEDESC (0x6c) に書いて DD_OK。dwFlags は 0x4100e で、縦横・行のバイト数・リフレッシュレート (60)・色のマスクのある画素の形式 (0x48 から) が入る。"
 unsupported = [
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd2-getmode, dd2-mode-h, dd2-mode-w"]
+verified = ["ddver.golden: dd2-getmode, dd2-mode-h, dd2-mode-w", "ddrate.golden: now.0x00000002, now.0x00000002.tight, now.0x00000002.words"]
 
 [[api]]
 module = "ddraw"
@@ -1242,13 +1242,13 @@ verified = ["ddver.golden: dd4-dup, dd4-dup-out"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC2 (0x7c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd4-edm, dd4-edm-n"]
+verified = ["ddver.golden: dd4-edm, dd4-edm-n", "ddrate.golden: old.0x00000004.0x00000001, old.0x00000004.first"]
 
 [[api]]
 module = "ddraw"
@@ -1283,12 +1283,12 @@ verified = ["ddver.golden: dd4-getcaps"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::GetDisplayMode"
-contract = "表示モードを小さい記述 (0x6c) に書いて DD_OK — 縦横は同じ位置、形式は 0x48 から (実機: ddlegacy.golden)。"
+contract = "今の表示モード (初めは参照機の 2560×1440・32 ビット RGB) を DDSURFACEDESC2 (0x7c) に書いて DD_OK。dwFlags は 0x4100e で、縦横・行のバイト数・リフレッシュレート (60)・色のマスクのある画素の形式 (0x48 から) が入る。"
 unsupported = [
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd4-getmode, dd4-mode-h, dd4-mode-w"]
+verified = ["ddver.golden: dd4-getmode, dd4-mode-h, dd4-mode-w", "ddrate.golden: now.0x00000004, now.0x00000004.tight, now.0x00000004.words"]
 
 [[api]]
 module = "ddraw"
@@ -1493,13 +1493,13 @@ verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC2 (0x7c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null"]
+verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null", "ddrate.golden: rate.0x00000000, rate.0x00000001, rate.0x00000002, rate.0x00000003"]
 
 [[api]]
 module = "ddraw"
@@ -1571,13 +1571,13 @@ verified = ["ddquery.golden: did, did-null, did-scan-done"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::GetDisplayMode"
-contract = "参照機の表示 (2560×1440・32 ビット RGB) を構造に書いて DD_OK。dwFlags は 0x4100e。"
+contract = "今の表示モード (初めは参照機の 2560×1440・32 ビット RGB) を DDSURFACEDESC2 (0x7c) に書いて DD_OK。dwFlags は 0x4100e で、縦横・行のバイト数・リフレッシュレート (60)・色のマスクのある画素の形式 (0x48 から) が入る。"
 unsupported = [
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddcaps.golden: mode"]
+verified = ["ddcaps.golden: mode", "ddrate.golden: now.0x00000007, now.0x00000007.tight, now.0x00000007.words"]
 
 [[api]]
 module = "ddraw"
@@ -1820,13 +1820,13 @@ verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC (0x6c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null"]
+verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null", "ddrate.golden: old.0x00000001.0x00000001, old.0x00000001.first"]
 
 [[api]]
 module = "ddraw"
@@ -1863,12 +1863,12 @@ verified = ["ddcaps.golden: caps-ok-size=0x0000013c, caps-ok-size=0x0000016c, ca
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::GetDisplayMode"
-contract = "表示モードを小さい記述 (0x6c) に書いて DD_OK — 縦横は同じ位置、形式は 0x48 から (実機: ddlegacy.golden)。"
+contract = "今の表示モード (初めは参照機の 2560×1440・32 ビット RGB) を DDSURFACEDESC (0x6c) に書いて DD_OK。dwFlags は 0x4100e で、縦横・行のバイト数・リフレッシュレート (60)・色のマスクのある画素の形式 (0x48 から) が入る。"
 unsupported = [
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddlegacy.golden: mode, mode-wh"]
+verified = ["ddlegacy.golden: mode, mode-wh", "ddrate.golden: now.0x00000001, now.0x00000001.tight, now.0x00000001.words"]
 
 [[api]]
 module = "ddraw"
@@ -7581,6 +7581,13 @@ verified = ["ovlstatic.golden: proc"]
 
 [[api]]
 module = "user32"
+name = "ChangeDisplaySettingsA"
+contract = "CDS_TEST (と CDS_FULLSCREEN) の試しだけを受け、画面は変えない。DEVMODEA が NULL なら 0。求めた設定が EnumDisplaySettingsA の番号の順の設定にあれば DISP_CHANGE_SUCCESSFUL (0)、無ければ DISP_CHANGE_BADMODE (-2)。dmFields に無い縦横は今の設定、無い深さと周波数はどれでもよく、24 ビットは 32 ビットの設定を、周波数の 1 は今の周波数を指す。dmSize が 0x26 までなら欄を読まないので 0、0x27 から 0x7B までの縦横の試しは -2。dmDriverExtra は答えを変えない。8・16 ビットを求めた試しは最後のエラーを ERROR_NO_MORE_FILES (18) にし、他は変えない。DEVMODEA を読めなければ access violation。"
+unsupported = ["User32Case::DisplayChangeFlags", "User32Case::DevModeOverMeasured", "User32Case::DevModeCutShort", "User32Case::OtherDevModeFields"]
+verified = ["cdstest.golden: size.0x00000000, size.0x00000027, size.0x0000007c, extra.0x00000000, wh.0x00000320x0x00000258, wh.0x00000321x0x00000258, bits.0x00000008, bits.0x00000018, gone.0x00000010, hz.0x00000001, hz.0x00000040, hz.0x0000003c, fields.0x00080000, flags.0x00000006, null"]
+
+[[api]]
+module = "user32"
 name = "ChangeWindowMessageFilter"
 contract = "プロセスの濾過の表に、16 ビットのメッセージを足す (MSGFLT_ADD、何度でも TRUE) か、足したものを除く (MSGFLT_REMOVE、TRUE)。TRUE の時は最後のエラーを変えない。除いた後にもう一度除く・0x10000 以上を足す・指定 0 か 3 は FALSE と ERROR_INVALID_PARAMETER。sake のプロセスはどれも同じ整合性なので、表はメッセージの届き方を変えない。"
 unsupported = ["User32Case::MessageFilterFlagUnmeasured", "User32Case::MessageFilterWideNotAdd", "User32Case::MessageFilterNeverAdded"]
@@ -7765,7 +7772,7 @@ verified = ["dialog.golden: defid, font.present, font.object, font.height, font.
 [[api]]
 module = "user32"
 name = "DefWindowProcA"
-contract = "WM_WINDOWPOSCHANGING は SWP_NOSIZE が無ければ重なるウィンドウに WM_GETMINMAXINFO を送り、答えの範囲に移す先の大きさを収めて 0。WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシ (システムの色の番号 + 1 ならその色) で塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_CANCELMODE (マウスを捕まえていないとき)・WM_ENABLE・WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。メニューの行の無い題名の欄のあるウィンドウの WM_NCACTIVATE は、見えるかどうかによらずウィンドウで最初の一度だけ WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (プロセスで最初の一度は最後のエラーを 0 に)、二度目からは何も送らずに TRUE。WM_STYLECHANGED は様式が変わらなければ 0。拡張様式が変わった題名の欄のあるメニューの無いウィンドウで、まだ WM_GETICON を送っていなければ (枠の変化・WM_NCACTIVATE・WM_STYLECHANGED で共通の一度)、ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って 0 (プロセスで最初の一度は最後のエラーを 0 に)。ImmAssociateContext で入力文脈を外したウィンドウの WM_IME_SETCONTEXT は WM_IME_NOTIFY を送らずに 0。 WM_SYNCPAINT (4) は WM_NCPAINT (1) と WM_ERASEBKGND を送って 0。"
+contract = "WM_WINDOWPOSCHANGING は SWP_NOSIZE が無ければ重なるウィンドウに WM_GETMINMAXINFO を送り、答えの範囲に移す先の大きさを収めて 0。WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和と続く組の字詰め + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシ (システムの色の番号 + 1 ならその色) で塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの位置が変われば (SWP_NOCLIENTMOVE が無ければ) WM_MOVE、大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0。WM_CANCELMODE (マウスを捕まえていないとき)・WM_ENABLE・WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。メニューの行の無い題名の欄のあるウィンドウの WM_NCACTIVATE は、見えるかどうかによらずウィンドウで最初の一度だけ WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (プロセスで最初の一度は最後のエラーを 0 に)、二度目からは何も送らずに TRUE。WM_STYLECHANGED は様式が変わらなければ 0。拡張様式が変わった題名の欄のあるメニューの無いウィンドウで、まだ WM_GETICON を送っていなければ (枠の変化・WM_NCACTIVATE・WM_STYLECHANGED で共通の一度)、ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って 0 (プロセスで最初の一度は最後のエラーを 0 に)。ImmAssociateContext で入力文脈を外したウィンドウの WM_IME_SETCONTEXT は WM_IME_NOTIFY を送らずに 0。 WM_SYNCPAINT (4) は WM_NCPAINT (1) と WM_ERASEBKGND を送って 0。"
 unsupported = [
     "User32Case::TruncateDoubleByteTitle",
     "User32Case::CancelModeWithCapture",
@@ -7779,10 +7786,8 @@ unsupported = [
     "User32Case::ResourceIdTitle",
     "User32Case::NameOver256Bytes",
     "User32Case::DestroyDyingWindow",
-    "User32Case::ClientMoveOnly",
     "User32Case::ActivateInactiveWindow",
     "Gdi32Case::ClassBrushNotBrush",
-    "User32Case::NcActivateHiddenWithMenu",
     "User32Case::PartialNcPaintWithMenu",
     "User32Case::NcPaintInactiveWithMenu",
     "User32Case::DrawWithoutMenuBar",
@@ -7811,7 +7816,7 @@ unsupported = [
     "User32Case::UahMeasureChanged",
     "User32Case::OtherSyncPaint",
 ]
-verified = ["movewin.golden: move, move.again, move.other", "dragaccept.golden: on, framed.drawmenubar, activated.ncactivate, styled.on, styled.ncactivate", "translateaccel.golden: defproc.command, defproc.initmenu, defproc.initmenupopup, defproc.uninitmenupopup", "menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small", "ncactcap.golden: hidden_empty.off, hidden_empty.on, hidden_sized.off, hidden_sized.on, shown_empty.on, shown_empty.off", "otherwin.golden: show"]
+verified = ["movewin.golden: move, move.again, move.other", "dragaccept.golden: on, framed.drawmenubar, activated.ncactivate, styled.on, styled.ncactivate", "translateaccel.golden: defproc.command, defproc.initmenu, defproc.initmenupopup, defproc.uninitmenupopup", "menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "menu.ja-golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "menuchars.ja-golden: (text・single・row の全ての行)", "menupairs.golden: (ascii・pair・text の全ての行)", "menupairs.ja-golden: (ascii・pair・long・wide・text の全ての行)", "swpmenu.golden: (手続きが DefWindowProcA へ渡す全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small", "ncactcap.golden: hidden_empty.off, hidden_empty.on, hidden_sized.off, hidden_sized.on, shown_empty.on, shown_empty.off", "otherwin.golden: show"]
 
 [[api]]
 module = "user32"
@@ -8835,7 +8840,7 @@ verified = ["window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin �
 [[api]]
 module = "user32"
 name = "SetWindowPos"
-contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (0x233 は SWP_NOZORDER も) を足したもの。0x33 は初めに最後のエラーを 0 にする。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。 @test(sake::guests swpmove::the_default_host_matches_windows) 見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。 見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。 隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。 @test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。 同じプロセスの別のスレッドの、題名の欄のあるメニューの無い隠れた重なるウィンドウを HWND_NOTOPMOST と 0x43 で見せると、WM_WINDOWPOSCHANGING・WM_SYNCPAINT (4。既定の処理が WM_NCPAINT と WM_ERASEBKGND を送る)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主のスレッドへ一つずつ送り、全ての答えの後に TRUE。活性にも前面にもしない。見えて前面なら WM_WINDOWPOSCHANGING だけ。最後のエラーは変えない。"
+contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (0x233 は SWP_NOZORDER も) を足したもの。0x33 は初めに最後のエラーを 0 にする。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。 @test(sake::guests swpmove::the_default_host_matches_windows) 見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。 見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。 隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。 @test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。 メニューの行と題名の欄のある隠れたポップアップへの HWND_NOTOPMOST と旗 0 は、最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (渡した値) と、大きさが変われば WM_NCCALCSIZE (1) を送り、活性でなければ Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化を送り、長方形が変われば WM_WINDOWPOSCHANGED (変わらないものの旗と SWP_NOREDRAW、活性のままなら SWP_NOZORDER) と WM_UAHINITMENU を送って TRUE。 @test(sake::guests swpmenu::the_default_host_matches_windows) 同じプロセスの別のスレッドの、題名の欄のあるメニューの無い隠れた重なるウィンドウを HWND_NOTOPMOST と 0x43 で見せると、WM_WINDOWPOSCHANGING・WM_SYNCPAINT (4。既定の処理が WM_NCPAINT と WM_ERASEBKGND を送る)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主のスレッドへ一つずつ送り、全ての答えの後に TRUE。活性にも前面にもしない。見えて前面なら WM_WINDOWPOSCHANGING だけ。最後のエラーは変えない。"
 unsupported = [
     "User32Case::MissingWindow",
     "User32Case::VisibleWindow",
@@ -8845,6 +8850,9 @@ unsupported = [
     "User32Case::VisibleOrFrameless",
     "User32Case::ForegroundOrActiveElsewhere",
     "User32Case::PosMoveHidden",
+    "User32Case::ReplaceVisible",
+    "User32Case::ReplaceOtherStyle",
+    "User32Case::ActivateHiddenInPlace",
     "User32Case::PosMoveOtherStyle",
     "User32Case::PosMoveDrawnClient",
     "User32Case::PosMoveInactive",
@@ -8858,7 +8866,7 @@ unsupported = [
     "User32Case::AcrossOtherForeground",
     "User32Case::SendToSendingThread",
 ]
-verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3", "ownedtool.golden: second.top result, second.bottom result", "childlate.golden: second.top result, second.top.again result, second.bottom result", "swphide.golden: hide.call, hide, state", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top", "otherwin.golden: show, show.again, visible.after, foreground.after_show"]
+verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3", "ownedtool.golden: second.top result, second.bottom result", "childlate.golden: second.top result, second.top.again result, second.bottom result", "swphide.golden: hide.call, hide, state", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top", "swpmenu.golden: pos, same, move, size, back", "otherwin.golden: show, show.again, visible.after, foreground.after_show"]
 
 [[api]]
 module = "user32"
@@ -8877,13 +8885,14 @@ verified = ["showcursor.golden: hide, hide.again, show, show.again, show.more, h
 [[api]]
 module = "user32"
 name = "ShowWindow"
-contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えないダイアログの中の WS_VISIBLE のコントロールを SW_HIDE で隠すと 0x18 を返し、何も送らない。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。"
+contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えないダイアログの中の WS_VISIBLE のコントロールを SW_HIDE で隠すと 0x18 を返し、何も送らない。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。 もう活性の、メニューの行のある隠れたポップアップへの SW_SHOW は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847。前面なら 0x50001847)、WM_UAHINITMENU の順に送って 0。"
 unsupported = [
     "User32Case::MissingWindow",
     "User32Case::OtherThreadsWindow",
     "User32Case::OtherShowForFramed",
     "User32Case::ShowVisibleFramed",
     "User32Case::ShowFramedPopupWithArea",
+    "User32Case::ShowActiveOtherForm",
     "User32Case::ShowFramedAfterSizeMove",
     "User32Case::ShowFramedForegroundElsewhere",
     "User32Case::ShowNormalVisible",
@@ -8902,7 +8911,7 @@ unsupported = [
     "User32Case::RestoreHiddenFramed",
     "User32Case::RestoreOtherFramed",
 ]
-verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "bootdlg.golden: show, shown", "createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "childdlg.golden: show result, show.again result", "ownedform.golden: show result", "showmoved.golden: show, show.again"]
+verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "bootdlg.golden: show, shown", "createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "childdlg.golden: show result, show.again result", "ownedform.golden: show result", "showmoved.golden: show, show.again", "swpmenu.golden: show"]
 
 [[api]]
 module = "user32"
@@ -8994,6 +9003,13 @@ name = "UpdateWindow"
 contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。手続きが描き直しを済ませずに戻って消去が残っていれば、続けて WM_ERASEBKGND を一度送る (更新の領域は残る)。無ければ何も送らずに TRUE。見える子孫も、親の WM_PAINT と消去の後に Z 順で同じように受ける。コントロールは親へ WM_CTLCOLORSTATIC か WM_CTLCOLORBTN を送って描く。子なら先に、親の更新の領域から子の下を除く。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::TopLevelControlPaint", "User32Case::DisabledControlPaint", "User32Case::ControlColorBrush", "User32Case::ControlColorChanged", "User32Case::ControlTextMarks", "User32Case::ControlTextLargerThanControl", "User32Case::DefaultButtonState", "User32Case::UnmeasuredControlFace", "User32Case::UpdateChildOverParent"]
 verified = ["gui.golden: update, update.again, apart.update", "bootdlg.golden: update", "ctlpaint.golden: update", "enddisp.golden: update", "endstray.golden: first, second, rest", "paintkids.golden: update, rest, after"]
+
+[[api]]
+module = "user32"
+name = "WINNLSEnableIME"
+contract = "1252 の Windows は FALSE と ERROR_CALL_NOT_IMPLEMENTED で何もしない。932 の Windows は、呼んだスレッドの IME を入れるか切り、前の状態 (初めは TRUE) を返す。状態が変わらなければ何も送らず、最後のエラーも変えない。変わるなら、フォーカスのあるウィンドウ (引数で指すか NULL) へ WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーを 0 にする。ウィンドウの無いスレッドの NULL は何も送らず、最後のエラーも変えない。"
+unsupported = ["User32Case::ImeUnfocusedThread", "User32Case::ImeUnfocusedWindow"]
+verified = ["winnls.golden: first.null.off, first.null.on, window.off, window.off.again, window.on, window.on.again, window.off.later, null.off, null.on, null.on.again, window.off.last, next.off, next.on", "winnls.ja-golden: first.null.off, first.null.on, window.off, window.off.again, window.on, window.on.again, window.off.later, null.off, null.on, null.on.again, window.off.last, next.off, next.on"]
 
 [[api]]
 module = "user32"
