@@ -383,5 +383,6 @@ void entry(void) {
     line("quit", msg.wparam);
     line("unregister", (DWORD)UnregisterClassA("SakeInput", wc.instance));
     put("input: done\r\n");
+    leave_keyboard_last();
     ExitProcess(42);
 }

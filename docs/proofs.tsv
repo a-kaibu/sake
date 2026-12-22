@@ -299,6 +299,7 @@ user_overlapped_style	1	u32 の全ての様式
 user_paint_erase_left	1	WM_PAINT の手続きの後の見え方・消去・更新の領域の全ての組
 user_pointer_buttons	4	任意の二つのボタンの出来事
 user_pointer_travel	1	ホストの任意の二つの位置と任意の相対の動き
+user_pointer_unaccelerated	1	i32 の全ての動き
 user_popup_default_placement	5	全ての位置と大きさの 4 語
 user_popup_frame	1	u32 の全ての様式
 user_posting	1	任意の番号・wParam・lParam・宛先と二つの設定

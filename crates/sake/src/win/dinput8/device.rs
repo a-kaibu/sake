@@ -111,16 +111,15 @@ pub(crate) enum Company {
 ///
 /// # 契約
 /// - 拒む: 無し
-/// - 後: dinput.dll で他の装置を取得していれば ERROR_INVALID_HANDLE、他は `clears` なら 0、どちらでもなければ変えない @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_last_errors)
+/// - 後: dinput.dll は、他の装置を取得していなくて `clears` なら 0、他は ERROR_INVALID_HANDLE。dinput8.dll は、`clears` なら 0、他は変えない @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_last_errors)
 ///
 /// 篩型で絞らない: どの組でも (場合を分けるだけ)
 #[flux_rs::spec(fn(Edition, Company, bool) -> Option<WinError>)]
 pub(crate) const fn error_after_acquire(edition: Edition, company: Company, clears: bool) -> Option<WinError> {
     match (edition, company) {
         (Edition::Classic, Company::Others) => Some(WinError::INVALID_HANDLE),
-        (Edition::Classic, Company::Alone) | (Edition::Eight, Company::Alone | Company::Others) => {
-            if clears { Some(WinError::SUCCESS) } else { None }
-        }
+        (Edition::Classic, Company::Alone) => Some(if clears { WinError::SUCCESS } else { WinError::INVALID_HANDLE }),
+        (Edition::Eight, Company::Alone | Company::Others) => if clears { Some(WinError::SUCCESS) } else { None },
     }
 }
 

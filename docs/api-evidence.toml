@@ -87,6 +87,12 @@ kani = "user_pointer_travel"
 domain = "ホストの任意の二つの位置と任意の相対の動き"
 
 [[check]]
+apis = ["dinput!IDirectInputDevice::GetDeviceState", "user32!SendInput"]
+clauses = []
+kani = "user_pointer_unaccelerated"
+domain = "i32 の全ての動き"
+
+[[check]]
 apis = ["dinput!IDirectInputDevice::GetDeviceState"]
 clauses = []
 kani = "dinput_mouse_state"

@@ -238,6 +238,45 @@ static void go(LONG x, LONG y) {
     send(x * 64 + 32, (y * 65536 + 32768) / 768, 0, 0x8001u);
 }
 
+/* 動きを一行で書く。 */
+static void moved(const char *name, DWORD by, void *device) {
+    LONG state[4];
+    HRESULT hr = SLOT(device, 9, GETSTATE)(device, 16u, state);
+    put(name);
+    put(" by=");
+    put_hex(by);
+    put(" hr=");
+    put_hex((DWORD)hr);
+    put(" x=");
+    put_hex((DWORD)state[0]);
+    put(" y=");
+    put_hex((DWORD)state[1]);
+    put("\r\n");
+}
+
+/* 軸ごとに 1 から 24 画素の動きと戻り: 装置が大きな動きを半分にする境目。もう一方の軸は 1 画素だけ動かす。
+ * 続けて、読まずに二度動かしたときの端数。 */
+static void steps(void *device) {
+    LONG by;
+    go(300, 300);
+    moved("step.start", 0, device);
+    for (by = 1; by <= 24; by++) {
+        go(300 + by, 301);
+        moved("step.right", (DWORD)by, device);
+        go(300, 300);
+        moved("step.left", (DWORD)by, device);
+        go(301, 300 + by);
+        moved("step.down", (DWORD)by, device);
+        go(300, 300);
+        moved("step.up", (DWORD)by, device);
+    }
+    go(321, 325);
+    go(342, 350);
+    moved("step.twice", 21, device);
+    go(300, 300);
+    moved("step.back", 42, device);
+}
+
 /* 0 から 65535 の座標の、カーソルの画素への対応。 */
 static void corner(void *device, LONG x, LONG y) {
     send(x, y, 0, 0x8001u);
@@ -349,6 +388,9 @@ void entry(void) {
     format("mouse.format.null", mouse, NULL);
     format("mouse.format", mouse, &mouse_format);
     format("keyboard.format", keyboard, &keyboard_format);
+    cooperate("early.mouse.coop", mouse, window, 10u);
+    simple("early.mouse.acquire", mouse, 7);
+    simple("early.mouse.unacquire", mouse, 8);
     cooperate("mouse.coop", mouse, window, 6u);
     cooperate("keyboard.coop", keyboard, window, 6u);
 
@@ -462,11 +504,13 @@ void entry(void) {
     corner(mouse, 65535, 65535);
     go(200, 170);
     mouse_state("absolute.back", mouse, 16u);
+    steps(mouse);
 
     line("keyboard.release", SLOT(keyboard, 2, REFFN)(keyboard));
     line("input.release.first", SLOT(input, 2, REFFN)(input));
     mouse_state("mouse.after_input", mouse, 16u);
     line("mouse.release", SLOT(mouse, 2, REFFN)(mouse));
     DestroyWindow(window);
+    leave_keyboard_last();
     ExitProcess(42);
 }

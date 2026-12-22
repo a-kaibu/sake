@@ -37,6 +37,22 @@ impl Travel {
     }
 }
 
+/// SPI_GETMOUSE の既定の一つ目の境目: 越えた動きをポインタの加速が倍にする。
+const DOUBLED_ABOVE: u32 = 6;
+
+/// dinput.dll の装置が読む、`moved` 画素の動き (加速が倍にした動きを元に戻す)。
+///
+/// # 契約
+/// - 拒む: 無し
+/// - 後: 大きさが 6 までの動きはそのまま、越えれば半分 (0 へ切り捨てる) @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_unaccelerated)
+///
+/// 篩型で絞らない: 動きはどの値でも (比べて割るだけ)
+#[flux_rs::spec(fn(i32) -> i32)]
+#[must_use]
+pub const fn unaccelerated(moved: i32) -> i32 {
+    if moved.unsigned_abs() > DOUBLED_ABOVE { moved / 2 } else { moved }
+}
+
 /// マウスの動きの合計と、左・右・中のボタンを押しているか。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pointer {
@@ -88,12 +104,21 @@ impl Pointer {
     /// ホストのポインタが `to` へ動いた。
     ///
     /// # 契約
-    /// - 後: 前の位置からの差を合計に足し、`to` を覚える @kani(user_pointer_travel)
+    /// - 後: 前の位置からの動き ([`Pointer::carried`]) を合計に足し、`to` を覚える @kani(user_pointer_travel)
     /// - 変える: self
     pub const fn host_moved(&mut self, to: Point) {
         let from = self.at;
         self.at = to;
-        self.moved(Travel { x: to.x.wrapping_sub(from.x), y: to.y.wrapping_sub(from.y), wheel: 0 });
+        self.carried(from, to);
+    }
+
+    /// ポインタが `from` から `to` へ動いた。
+    ///
+    /// # 契約
+    /// - 後: 軸ごとに、差の [`unaccelerated`] を合計に足す @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_travel)
+    /// - 変える: self
+    pub const fn carried(&mut self, from: Point, to: Point) {
+        self.moved(Travel { x: unaccelerated(to.x.wrapping_sub(from.x)), y: unaccelerated(to.y.wrapping_sub(from.y)), wheel: 0 });
     }
 
     /// ボタンの出来事を一つ覚える。

@@ -122,4 +122,12 @@ static inline UINT take_last_input(void) {
     return SendInput(2, inputs, sizeof(INPUT));
 }
 
+/* 最後の入力をキーボードに戻して終わる (Shift の切り替えの状態を変えないように二度)。Windows 実機は、最後の入力が
+ * マウスだとダイアログの下線とフォーカスの枠を隠し、WM_UPDATEUISTATE を送る。マウスの入力を送ったまま終わると、
+ * 後に動く測定 (guest/dlgowner.c) の答えが変わる。 */
+static inline void leave_keyboard_last(void) {
+    take_last_input();
+    take_last_input();
+}
+
 #endif

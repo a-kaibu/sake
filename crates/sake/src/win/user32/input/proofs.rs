@@ -77,11 +77,11 @@ fn user_scan_events() {
     assert_eq!(scans.since(since).get(usize::from(index)), Some(&expected));
 }
 
-/// 任意の二つの動き: ホストの位置の差と相対の動きは同じ合計に足され、読んだ合計からの差は、読んだ後の動きだけになる。
+/// 任意の二つの動き: ホストの位置の差 (dinput.dll の読む動き) と相対の動きは同じ合計に足され、読んだ合計からの差は、読んだ後の動きだけになる。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_pointer_travel() {
-    use super::pointer::{Pointer, Travel};
+    use super::pointer::{Pointer, Travel, unaccelerated};
     let mut pointer = Pointer::default();
     let to = Point { x: kani::any(), y: kani::any() };
     let more = Travel { x: kani::any(), y: kani::any(), wheel: kani::any() };
@@ -92,7 +92,22 @@ fn user_pointer_travel() {
     let next = Point { x: kani::any(), y: kani::any() };
     pointer.host_moved(next);
     let left = pointer.travel().since(read.and(more));
-    assert_eq!((to.x.wrapping_add(left.x), to.y.wrapping_add(left.y), left.wheel), (next.x, next.y, 0));
+    let expected = Travel { x: unaccelerated(next.x.wrapping_sub(to.x)), y: unaccelerated(next.y.wrapping_sub(to.y)), wheel: 0 };
+    assert_eq!(left, expected);
+}
+
+/// 全ての動き: 6 画素までは変わらず、越えれば向きを保って大きさが半分 (切り捨て) になる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_pointer_unaccelerated() {
+    let moved: i32 = kani::any();
+    let read = super::pointer::unaccelerated(moved);
+    if moved >= -6 && moved <= 6 {
+        assert_eq!(read, moved);
+    } else {
+        assert_eq!(read.unsigned_abs(), moved.unsigned_abs() >> 1);
+        assert_eq!(read < 0, moved < 0);
+    }
 }
 
 /// 任意の二つのボタンの出来事: 最後の出来事が押したものであるボタンだけが 0x80。

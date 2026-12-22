@@ -275,9 +275,10 @@ fn dinput_last_errors() {
     let edition = if classic { Edition::Classic } else { Edition::Eight };
     let company = if others { Company::Others } else { Company::Alone };
     let acquired = error_after_acquire(edition, company, clears);
-    let expected = match (classic && others, clears) {
-        (true, _) => Some(WinError::INVALID_HANDLE),
-        (false, true) => Some(WinError::SUCCESS),
+    let expected = match (classic, clears) {
+        (true, _) if others => Some(WinError::INVALID_HANDLE),
+        (_, true) => Some(WinError::SUCCESS),
+        (true, false) => Some(WinError::INVALID_HANDLE),
         (false, false) => None,
     };
     assert_eq!(acquired, expected);

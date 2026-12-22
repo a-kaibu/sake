@@ -552,7 +552,7 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
 #[flux_rs::spec(fn(&mut User, ProcessId, &mut Env, Point) -> Result<(), End>)]
 pub(super) fn move_to(user: &mut User, process: ProcessId, env: &mut Env<'_>, to: Point) -> Result<(), End> {
     let from = user.desktop.cursor;
-    user.desktop.pointer.moved(pointer::Travel { x: to.x.wrapping_sub(from.x), y: to.y.wrapping_sub(from.y), wheel: 0 });
+    user.desktop.pointer.carried(from, to);
     move_cursor(user, process, env, to.x, to.y)
 }
 

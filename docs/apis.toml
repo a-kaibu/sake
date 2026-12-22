@@ -3071,7 +3071,7 @@ verified = ["dinput5.golden: input.release, input.release.first, mouse.after_inp
 [[api]]
 module = "dinput"
 name = "IDirectInputDevice::Acquire"
-contract = "形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE、DISCL_FOREGROUND のウィンドウが前面でなければ E_ACCESSDENIED。他は取得して DI_OK で、最後のエラーは、dinput.dll の他の装置を取得していれば ERROR_INVALID_HANDLE、無ければ DISCL_BACKGROUND の他は 0。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+contract = "形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE、DISCL_FOREGROUND のウィンドウが前面でなければ E_ACCESSDENIED。他は取得して DI_OK で、最後のエラーは、dinput.dll の他の装置を取得していなくて DISCL_FOREGROUND なら 0、他は ERROR_INVALID_HANDLE。 @test(sake::guests dinput5::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
 ]
