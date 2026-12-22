@@ -142,7 +142,11 @@ static HRESULT lined(const char *name, void *context, DWORD x, DWORD y, const DW
     add(" ");
     add_words(words, numbers + 2);
     add(" locale=\"");
-    add_wide((const WCHAR *)words[numbers + 2]);
+    if (words[numbers + 2] > 0xFFFFu) {
+        add_wide((const WCHAR *)words[numbers + 2]);
+    } else {
+        add_hex(words[numbers + 2], 8);
+    }
     add_field("\" measuring=", words[numbers + 3]);
     add_field(" effect=", (DWORD)effect);
     return replied();
