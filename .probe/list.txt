@@ -1,0 +1,2 @@
+sehframe kernel32
+d3d7hal ddraw kernel32 user32 gdi32
