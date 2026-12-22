@@ -72,8 +72,8 @@ typedef int(__cdecl *_onexit_t)(void);
 IMPORT void _initterm(_PVFV *begin, _PVFV *end);
 IMPORT _onexit_t _onexit(_onexit_t function);
 IMPORT int atexit(_PVFV function);
-IMPORT void exit(int code);
-IMPORT void _exit(int code);
+IMPORT __declspec(noreturn) void exit(int code);
+IMPORT __declspec(noreturn) void _exit(int code);
 IMPORT void _cexit(void);
 IMPORT char *getenv(const char *name);
 

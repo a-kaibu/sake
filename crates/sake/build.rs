@@ -71,6 +71,17 @@ fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<Stri
     Ok(())
 }
 
+/// export の名前の表を guest/exports.golden と後から測った DLL の guest/exportsux.golden から書き、二つの golden のパスを返す。
+fn exports_table(guest: &Path, out: &Path) -> Result<(PathBuf, PathBuf), Box<dyn Error>> {
+    let first = guest.join("exports.golden");
+    let later = guest.join("exportsux.golden");
+    println!("cargo:rerun-if-changed={}", later.display());
+    let text = fs::read_to_string(&first)? + &fs::read_to_string(&later)?;
+    let table = exports::generate(&text).map_err(|error| format!("{}: {error}", first.display()))?;
+    fs::write(out.join("exports_table.rs"), literal::readable(&table))?;
+    Ok((first, later))
+}
+
 /// 並べ方の重みの表を guest/sortkey.golden (ASCII) と guest/sortkeyja.ja-golden (日本語の 2 バイトの文字) から書き、二つの golden のパスを返す。
 fn sortkey_tables(guest: &Path, out: &Path) -> Result<(PathBuf, PathBuf), Box<dyn Error>> {
     let ascii = guest.join("sortkey.golden");
@@ -140,8 +151,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let casemap = guest.join("casemap.golden");
     let table = ctype::generate(&fs::read_to_string(&ctype)?, &fs::read_to_string(&casemap)?).map_err(|error| format!("{}: {error}", ctype.display()))?;
     fs::write(out.join("ctype_table.rs"), literal::readable(&table))?;
-    let exports_golden = guest.join("exports.golden");
-    emit(&out, &exports_golden, "exports_table.rs", exports::generate)?;
+    let (exports_golden, exports_later) = exports_table(&guest, &out)?;
     let (sortkey_golden, sortkey_japanese) = sortkey_tables(&guest, &out)?;
     let sortkey_932 = guest.join("sortkey932.txt");
     emit(&out, &sortkey_932, "sortkey932_table.rs", sortkey::generate_932)?;
@@ -161,7 +171,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, exports_golden, sortkey_golden, sortkey_932, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, exports_golden, exports_later, sortkey_golden, sortkey_932, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {

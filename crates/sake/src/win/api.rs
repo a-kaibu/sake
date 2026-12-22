@@ -82,11 +82,13 @@ pub enum Dll {
     Imm32,
     /// シェルの軽い道具 (自動補完)。
     Shlwapi,
+    /// 視覚のテーマ。
+    Uxtheme,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 21] = [Dll::Advapi32, Dll::Comctl32, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 22] = [Dll::Advapi32, Dll::Comctl32, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -116,6 +118,7 @@ impl Dll {
             Dll::Ws2_32 => "ws2_32",
             Dll::Imm32 => "imm32",
             Dll::Shlwapi => "shlwapi",
+            Dll::Uxtheme => "uxtheme",
         }
     }
 
@@ -150,6 +153,7 @@ impl Dll {
             Dll::Ws2_32 => &super::ws2_32::TABLES,
             Dll::Imm32 => &super::imm32::TABLES,
             Dll::Shlwapi => &super::shlwapi::TABLES,
+            Dll::Uxtheme => &super::uxtheme::TABLES,
         }
     }
 

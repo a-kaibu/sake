@@ -1,0 +1,5 @@
+entryret: main returns
+main.mutex=0x00000080
+main.detach=0x00000003
+entryret: worker returns
+process.detach.on_main=0x00000000

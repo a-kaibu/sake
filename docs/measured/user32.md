@@ -21,15 +21,38 @@
   最初の SM_CXSIZE は最後のエラーを 0 にする (guest/dlgfirst.golden)。最初の GetSystemMetrics の準備はどのダイアログも済ませる
 - Edit への EM_EXLIMITTEXT・EM_SETBKGNDCOLOR (RICHEDIT だけのメッセージ) は 0 を返し、最後のエラーを変えない
 
+## ChangeWindowMessageFilter (guest/msgfilter.golden、808、2026-12-21、体験版 c02c)
+
+- MSGFLT_ADD (1): WM_COPYDATA・登録したメッセージ・0x400・0 は TRUE。同じメッセージを二度足しても二度とも TRUE。
+- MSGFLT_REMOVE (2): 足したメッセージは TRUE。除いた後にもう一度除くと FALSE と ERROR_INVALID_PARAMETER (87)。
+- 0x10000 を足す、指定 0・3: FALSE と 87。
+- TRUE の時は最後のエラーを変えない。3 回とも同じ (sha256 E9888742…、642 バイト)。
+- 測っていない: 一度も足していないメッセージを除く、4 以上の指定、0x10000 以上を除く (sake は `Unsupported`)。
+
 ## ComboBox の中の Edit と FindWindowExA (guest/comboedit.golden、808、2026-12-20)
 
 - FindWindowExA は親の直の子だけを Z 順に見る。ComboBox (CBS_DROPDOWN) の中の "EDIT" は見つかるが、ダイアログから "EDIT" を探しても ComboBox の中の Edit は当たらない。after に最後の子を渡すと 0。クラス NULL・題 "" (空の題の子) でも見つかる。見つかっても見つからなくても最後のエラーは変えず、何も送らない。
 - 中の Edit は番号 0x3E9、クラス Edit、様式 0x50000380、拡張の様式 0、題は空、ComboBox の中の (3, 3) から右に SM_CXVSCROLL と 3、下に 3 を残す。
 - ダイアログを開くと msctf.dll と uxtheme.dll が読み込まれる (開く前は読み込まれていない)。
 
+## DisableProcessWindowsGhosting (guest/noghost.golden、808、2026-12-21、体験版 c02c)
+
+- 二度続けて呼んでも、どちらも最後のエラーを変えない (呼ぶ前の 1234 のまま)。3 回とも同じ (sha256 2B219D1D…、78 バイト)。
+
 ## InvalidateRect の hWnd が NULL (guest/invalall.golden、808、2026-12-21、体験版 0b71)
 
 - TRUE を返して最後のエラーを変えない。呼んでいる間も、後の UpdateWindow でも、200 ミリ秒の間メッセージを取り出しても、呼んだプロセスの見えるウィンドウに WM_PAINT・WM_ERASEBKGND は来ない (文書の「全てのウィンドウを無効にする」とは違う)。
+
+## MsgWaitForMultipleObjects (guest/msgwait.golden、808、2026-12-21、3 回同じ、体験版 c02c)
+
+- 「新しい入力」は、最後に選び方の無い (hwnd が NULL で番号の範囲が無い) PeekMessageA をした後に入ったもの。取り除かない PeekMessageA でも消える (post.peeked)。MsgWaitForMultipleObjects 自身は消さない (post.again)。QS_KEY だけを待つと投函は数えない (post.keyonly)。
+- 新しい入力は、シグナルの対象より先に WAIT_OBJECT_0 + nCount になる (event.both)。入力が無ければシグナルの対象の位置 (event.only)。
+- fWaitAll が TRUE なら、全ての対象がシグナルで、かつ新しい入力があるときだけ WAIT_OBJECT_0 (all.both)。片方だけなら期限切れ (all.signal・all.message)。
+- 別のスレッドから送られて手続きへまだ渡していないメッセージは、待つ種類に関わらず (QS_POSTMESSAGE だけでも) WAIT_OBJECT_0 + nCount で、PeekMessageA が手続きへ渡すまで続く (sent.first・sent.again・sent.postonly・sent.peek)。
+- Inno Setup の起動役の待つ種類 0xFF (QS_ALLINPUT から QS_ALLPOSTMESSAGE と QS_RAWINPUT を除く) でも、投函・覗いた後・タイマは QS_ALLINPUT と同じ (ff.*)。KillTimer はまだ取り出していない WM_TIMER も消す (ff.timer の後の drain に WM_TIMER が無い)。
+- タイマの期限が来ると WAIT_OBJECT_0 + nCount (timer.fire)。NULL のハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。
+- 測っていないもの (sake は断る): 他の待つ種類、選び方のある PeekMessageA・GetMessageA の後に残る入力、描き直しの要るウィンドウのある QS_PAINT、待ちの要る fWaitAll、mutex。
+- 1 回目の版 (送り手のスレッドの準備を待たずに 5 秒待つ) は、スレッドを作った直後に新しい入力の無いまま 1 で解けた。golden は、送り手が準備の合図を立ててから 200 ミリ秒置いて待つ。
 
 ## RichEdit 1.0 (riched32) のコントロール (guest/richedit.golden、808、2026-12-20)
 
@@ -37,6 +60,35 @@
 - 見えないダイアログの WM_INITDIALOG の中で CreateWindowExA("RichEdit", "", 0x50a10844, ...) は作れるが、最後のエラーを ERROR_ACCESS_DENIED にし、ダイアログへ WM_PARENTNOTIFY を一つ送る。様式は WS_VSCROLL を外した 0x50810844、拡張の様式は WS_EX_CLIENTEDGE、長方形はダイアログの縁の分だけ内に入る。WM_GETFONT は 0、EM_GETLIMITTEXT は 0x7FFF。
 - RICHEDIT への WM_SETFONT は 1 を返して最後のエラーを ERROR_INVALID_HANDLE にし、後の WM_GETFONT は 0 のまま。EM_EXLIMITTEXT(0, 0x400000) は 0 を返し、上限を替える。
 - 見えないダイアログの中の WS_VISIBLE のコントロールの ShowWindow(SW_HIDE) は 0x18、SetWindowPos(..., SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER) で同じ親の子の次へ移すのは TRUE、テンプレートから作った Edit の DestroyWindow は TRUE。どれも最後のエラーを変えず、ダイアログには何も送らない。
+
+## SPI_GETANIMATION の uiParam と cbSize (guest/spianim.golden、808、2026-12-21、体験版 c02c)
+
+- cbSize 8 と uiParam 8 だけ ANIMATIONINFO を書いて TRUE (iMinAnimate は PC の視覚効果の設定で違う: 808 は 1、CI は 0。ゲストは書いたかだけを書く)。
+- cbSize 8 で uiParam が 0・1・4・16 (Delphi の VCL は 0) なら iMinAnimate を 0 にして FALSE。cbSize 0・4・16 と出力先 NULL は何も書かずに FALSE。どれも最後のエラーを変えない (先に GetSystemMetrics を呼んで一度だけの準備を済ませた後。準備がまだなら最初の呼び出しは 0 にする)。
+
+## SendNotifyMessageA・InSendMessageEx (guest/notify.golden、808、2026-12-21、体験版 c02c)
+
+- 同じスレッドのウィンドウへ: SendNotifyMessageA の中で手続きをその場で呼ぶ (InSendMessage 0、InSendMessageEx 0、入りの最後のエラーは呼ぶ前のまま)。答えは手続きの値 (77) でなく TRUE、最後のエラーを変えない。
+- 別のスレッドから: 待たずに TRUE、最後のエラーを変えない。受け手の次の PeekMessageA の中で、後から投函したメッセージより先に手続きへ渡る (InSendMessage 1、InSendMessageEx 2 = ISMEX_NOTIFY、入りの最後のエラー 0)。投函したメッセージを DispatchMessageA で渡すと両方 0。
+- 3 回とも同じ (sha256 F44B9536…、618 バイト)。
+
+## SetWindowPos の SWP_HIDEWINDOW で見えるポップアップを隠す (guest/swphide.golden、808、2026-12-21、3 回同じ、体験版 c02c)
+
+- showagain と同じに見せた前面でない活性のポップアップへ SetWindowPos(NULL, 0, 0, 0, 0, 0x97): WM_WINDOWPOSCHANGING (旗 0x97、after NULL)・WM_WINDOWPOSCHANGED (今の位置、大きさ 0、旗 0x20001897) だけ。TRUE、最後のエラーは変えない (手続きに入るときも 1234)。隠れた後もフォーカスはそのまま、前面にはならない。
+- 隠れた後の 2 度目は WM_WINDOWPOSCHANGING だけで TRUE。隠れた活性のウィンドウを壊すと WM_UAHDESTROYWINDOW・WM_IME_SETCONTEXT(0)・WM_DESTROY・WM_NCDESTROY だけ (隠す段は無い)。
+- 808 の出力 (sha256 E95D48C9…、4411 バイト) を CI の形 (WM_IME_NOTIFY の行・WM_SETFOCUS の入りのエラー 0) に直したものが golden。windows-2025 の差分は showagain と同じ形。
+
+## ShutdownBlockReasonCreate・Destroy (guest/shutblock.golden、808、2026-12-21、体験版 c02c)
+
+- 隠れた親の無い STATIC で: Create は理由を持っていても TRUE。Destroy は理由があれば TRUE、無ければ FALSE と ERROR_INVALID_PARAMETER (87)。
+- NULL と壊したウィンドウ: どちらも FALSE と ERROR_INVALID_WINDOW_HANDLE (1400)。TRUE の時は最後のエラーを変えない。3 回とも同じ (sha256 D3978FF7…、520 バイト)。
+- 測っていない: NULL・空・256 語以上の理由、別のスレッドのウィンドウ (sake は `Unsupported`)。
+
+## WS_VISIBLE で作るポップアップ (guest/createvis.golden、808 と CI の Windows、2026-12-21、体験版 c02c)
+
+- Delphi の TApplication と同じ様式 0x94CA0000 (WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX)、位置 (512, 384)、大きさ 0: 作る列 (WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE) の後に、隠れて作ってから ShowWindow(SW_SHOW) を呼ぶのと同じ列 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで。大きさの無いポップアップの SW_SHOWDEFAULT とも同じ) を CreateWindowExA の中で送る。最後のエラーは 0 のまま返る。
+- 作った後は見え、入力の焦点を持つが前面のウィンドウではない (前面のアプリの後ろに出る)。WM_DWMNCRENDERINGCHANGED (1) が一つ投函されている。
+- 808 (日本語の IME) は WM_IME_SETCONTEXT の中で WM_IME_NOTIFY を送らず、WM_SETFOCUS に入るときの最後のエラーが 2。golden は CI の形 (WM_IME_NOTIFY があり、エラー 0)、windows-2025 は WM_IME_NOTIFY が無い (scripts/ci/windows-2025/createvis.diff)。
 
 ## wvsprintfA (guest/wvsprintf.golden、808、2026-12-21、体験版 0b71)
 
@@ -65,6 +117,13 @@
 ## クラスの様式の読み書き (guest/classstyle.golden、808、2026-12-21、体験版 0b71)
 
 - GetClassLongA(GCL_STYLE) は登録した様式。SetClassLongA(GCL_STYLE) は前の様式を返し、同じクラスの他のウィンドウと GetClassInfoA にすぐ見える。どちらも最後のエラーを変えない。CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の組だけを測った。
+
+## クラスはプロセスごと・OemToCharA と CharLowerA の最初の準備 (guest/childclass・oncecharlower・onceoemtochar.golden、808、2026-12-21)
+
+- 親が RegisterClassA で登録したクラスを、子のプロセスの GetClassInfoA (同じ実行ファイル、同じ hInstance 0x400000) は見つけず、FALSE と ERROR_CLASS_DOES_NOT_EXIST (1411)。sake はクラスの表 (システムのクラスの手続きの入口も) をプロセスごとに持つ (体験版 c02c の起こし直した trial.exe が親の無い STATIC の手続きを差し替える)。
+- 子が作る親の無い STATIC の手続きを SetWindowLongA(GWL_WNDPROC) で差し替えると前の手続きは 0 でなく、WM_SETTEXT は差し替えた手続きを通って TRUE、WM_GETTEXTLENGTH は 3。
+- GetClassInfoA の答えはクラスのアトムで、登録のたびに違う (golden は 0 でないかだけ)。
+- OemToCharA と CharLowerA は最後のエラーを変えず、プロセスで最初の GetSystemMetrics の準備を済ませない (後の AdjustWindowRectEx が最後のエラーを 0 にする)。
 
 ## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
 
@@ -113,6 +172,17 @@
 - SetCursor・CharUpperA・SwapMouseButton は、プロセスで最初の GetSystemMetrics の準備を済ませない (guest/oncesetcursor・oncecharupper・swapbutton.golden: 後の最初の AdjustWindowRect(Ex) が最後のエラーを 0 にする)。三つとも最後のエラーを変えない。
 - SwapMouseButton(FALSE) は入れ替えていない機械で 0 を返す (TRUE はシステムの設定を変えるので測っていない)。
 - WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW は AdjustWindowRectEx の長方形を変えず、重なるウィンドウの長方形も拡張の様式 0 と同じ。GetWindowLongA(GWL_EXSTYLE) は渡した値に WS_EX_WINDOWEDGE を足したもの (guest/exbits.golden)。
+
+## 他のプロセスの見えるウィンドウがあるときに作る見えるポップアップ (guest/fgchain.golden、CI の Windows、2026-12-21、3 回同じ、体験版 c02c)
+
+- 前面でない活性の見えるポップアップを持つプロセス A が runas で B を起こし、B が CreateProcessA で起こした C が同じ見えるポップアップを作る。C の受ける列は、活性のウィンドウが無いときに作る列 (guest/createvis.golden) と同じ (WM_NCACTIVATE (0)、前面にはならずフォーカスだけを持つ)。
+- C を壊すときは、非活性化のメッセージは WM_IME_SETCONTEXT (0) だけ。
+- A のウィンドウは何も受けず、見えるまま、フォーカスも持ったまま。
+- WM_IME_NOTIFY は利用者の IME の設定で来るかどうかが違うので、ゲストは書かない。
+
+## 別のプロセスのウィンドウへの SendMessageA・PostMessageA と InSendMessage (guest/childproc.golden、808、2026-12-21、3 回同じ)
+
+- 子のプロセスが親のウィンドウへ SendMessageA(WM_APP+1) で送ってから PostMessageA(WM_APP) で投函すると、親の PeekMessageA の繰り返しでは送ったものが先に手続きへ渡り (InSendMessage は TRUE)、手続きの戻り値 (0x55) が子の SendMessageA の答え。投函したものはその後で DispatchMessageA から手続きへ渡り、InSendMessage は FALSE。
 
 ## 動かした隠れたウィンドウの ShowWindow(SW_SHOW) (guest/showmoved.golden、808、2026-12-21、体験版 e155)
 
@@ -170,6 +240,21 @@
 - 送る間の最後のエラーは呼ぶ前の値のまま。返すのは TRUE で、返った後の最後のエラーは 0。後に WM_PAINT が一つ来る (消去は済んでいるので WM_ERASEBKGND は来ない)。
 - WM_PAINT を取り出した後に同じ引数でもう一度 (pos2・pos3。今の長方形と同じ) 呼ぶと WM_WINDOWPOSCHANGING (同じ値、旗 4) だけを送って TRUE。最後のエラーは呼ぶ前の値のまま (0 にしない)。
 - 808 では WM_SETFOCUS の入口のエラーが 2 (IME の違い)。golden は CI の形 (6) に置き換えた。
+
+## 見えるポップアップのシステムメニュー (guest/sysmenuvis.golden、808、2026-12-21、体験版 c02c)
+
+- WS_VISIBLE で作った題名の欄のあるポップアップ (様式 0x94CA0000) でも、GetSystemMenu(FALSE) と DeleteMenu(MF_BYCOMMAND) は隠れたポップアップ (guest/delphiapp.golden) と同じ。2 回とも同じハンドル、7 項目 (F120・F010・F000・F020・F030・区切り・F060、状態 0x20000000・0・0・0x20000000・0x20000000・0x803・0x20000000)、SC_MAXIMIZE・SC_SIZE・SC_MOVE を消すとどれも TRUE で 4 項目。メッセージは来ず、最後のエラーは変えない。
+- 3 回とも同じ (sha256 4E524A66…、4620 バイト)。golden は CI の形で、808 の出力は WM_IME_NOTIFY の 4 行を除き WM_SETFOCUS のエラーを 2 にしたものとバイトまで一致する。
+
+## 見えるポップアップへの SW_RESTORE (guest/showrestore.golden、808、2026-12-21、体験版 c02c)
+
+- WS_VISIBLE で作った題名の欄・システムメニュー・最小化のボタンのある大きさ 0 のポップアップ (様式 0x94CA0000) への ShowWindow(SW_RESTORE) は、2 回とも手続きへメッセージを 1 つも送らず 0x18 を返し、最後のエラーを変えない (1234 のまま)。後に投函されるメッセージも無い。見える・前面でない・フォーカスはそのウィンドウのまま、長方形も変わらない。
+- 3 回とも同じ (sha256 108A43CF…、3947 バイト)。golden は createvis と同じく CI の形で、808 の出力は golden から WM_IME_NOTIFY の 4 行を除き WM_SETFOCUS のエラーを 2 にしたものとバイトまで一致する。
+
+## 見えるポップアップへの ShowWindow(SW_SHOW) (guest/showagain.golden、808、2026-12-21、体験版 c02c)
+
+- WS_VISIBLE で作った大きさ 0 の題名つきポップアップ (0x94CA0000) に SW_RESTORE を 1 回呼んだ後の SW_SHOW: 2 回とも何も送らず、取り出すメッセージも無く、最後のエラーを変えず 0x18。
+- 808 の出力 (sha256 424FE81E…、3982 バイト) を CI の形 (WM_IME_NOTIFY の行・WM_SETFOCUS の入りのエラー 0) に直したものが golden。windows-2025 の差分は showrestore と同じ形。
 
 ## 隠れた枠つきのウィンドウの枠を変える SetWindowPos (guest/swpnoz.golden、808、2026-12-21、体験版 e155)
 

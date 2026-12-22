@@ -1,0 +1,4 @@
+oncecharlower: start
+lower.error=0x000004d2 same=0x00000001 text=c:\sake\trial.exe
+adjustex=0x00000001 error=0x00000000
+oncecharlower: end

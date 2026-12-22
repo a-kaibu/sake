@@ -21,7 +21,7 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::text_calls;
 use crate::win::api::{FALSE, TRUE};
-use installed::{ALTERNATE_SORTS, INSTALLED, Installed, Name};
+use self::installed::{ALTERNATE_SORTS, INSTALLED, Installed, Name};
 
 mod installed;
 

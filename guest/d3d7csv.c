@@ -132,7 +132,7 @@ static void csv_case(DEV *dev, const char *tag, DWORD cx, DWORD cy, DWORD cz, DW
     put("\r\n");
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -280,5 +280,5 @@ int WINAPI entry(void) {
     dev->vtbl->set_transform(dev, 3, ident);
 
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }

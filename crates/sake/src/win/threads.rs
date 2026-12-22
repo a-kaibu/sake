@@ -98,7 +98,7 @@ impl Windows {
             (TEB_STACK_BASE, top.get()),
             (TEB_STACK_LIMIT, stack_base.get()),
             (TEB_SELF, teb.get()),
-            (TEB_PROCESS_ID, PROCESS_ID),
+            (TEB_PROCESS_ID, self.core.pid),
             (TEB_THREAD_ID, id),
             (TEB_PEB, self.core.peb.get()),
             (TEB_LAST_ERROR, 0),
@@ -255,19 +255,22 @@ impl Windows {
         self.notify(env, thread, reason, next, after)
     }
 
-    /// スレッドを `code` で終える。FLS の後始末の関数を番号の順に呼び、知らせる関数があれば DLL_THREAD_DETACH で
+    /// スレッドを `code` で終える。プロセスの最後のスレッドなら [`Windows::exit_process`]。FLS の後始末の関数を番号の順に呼び、知らせる関数があれば DLL_THREAD_DETACH で
     /// 呼んでから終わる (Windows 実機の順、guest/flsexit.golden)。
     ///
     /// # 契約
     /// - 前: `thread` は動いているスレッド @caller
     /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
-    /// - 後: スレッドの FLS の欄を外す。後始末があれば最初を呼ぶ `Reply::Call`。無ければ [`Windows::detach`] @test(sake::guests flsexit::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
+    /// - 後: 他にスレッドが無ければプロセスを `code` で終える @test(sake::guests entryret::the_default_host_matches_windows)。あればスレッドの FLS の欄を外す。後始末があれば最初を呼ぶ `Reply::Call`。無ければ [`Windows::detach`] @test(sake::guests flsexit::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — FLS の欄を外した後で止まる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn end_thread(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+        if self.core.threads.len() <= 1 {
+            return self.exit_process(env, thread, code);
+        }
         let pending = self.kernel32.fls.thread_ends(thread);
         match super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Thread(code))) {
             Some(reply) => Ok(reply),

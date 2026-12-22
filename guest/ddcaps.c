@@ -35,7 +35,7 @@ static HRESULT WINAPI surfaces_cb(SURFACE *surface, DDSURFACEDESC2 *desc, void *
     return 1;
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -167,5 +167,5 @@ int WINAPI entry(void) {
     (void)s1;
     (void)s2;
     ExitProcess(42);
-    return 42;
+    ExitProcess(42);
 }
