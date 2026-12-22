@@ -69,6 +69,28 @@ impl Environment {
     pub(in crate::win::kernel32) fn value(&self, name: &[u8]) -> Option<&[u8]> {
         self.vars.get(&key(name)).map(|(_, value)| value.as_slice())
     }
+
+    /// 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた ANSI のバイト。
+    ///
+    /// # 契約
+    /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(sake::guests environ::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 変数の数と長さはどれでも (並べるだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
+    pub(in crate::win) fn block(&self) -> Vec<u8> {
+        let mut block = Vec::new();
+        for (name, value) in self.vars.values() {
+            block.extend_from_slice(name);
+            block.push(b'=');
+            block.extend_from_slice(value);
+            block.push(0);
+        }
+        if block.is_empty() {
+            block.push(0);
+        }
+        block.push(0);
+        block
+    }
 }
 
 /// 写しの文字の幅。
@@ -179,28 +201,6 @@ fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (u
     Ok(Reply::Return(TRUE))
 }
 
-/// 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた ANSI のバイト。
-///
-/// # 契約
-/// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(sake::guests environ::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>) -> Vec<u8>)]
-fn narrow_block(ctx: &Ctx<'_, '_, Kernel32>) -> Vec<u8> {
-    let mut block = Vec::new();
-    for (name, value) in ctx.dll().environment.vars.values() {
-        block.extend_from_slice(name);
-        block.push(b'=');
-        block.extend_from_slice(value);
-        block.push(0);
-    }
-    if block.is_empty() {
-        block.push(0);
-    }
-    block.push(0);
-    block
-}
-
 /// ANSI の並びを既定の ANSI コードページから UTF-16 (リトルエンディアンのバイト) にする。
 ///
 /// # 契約
@@ -225,7 +225,7 @@ fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> 
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を確定した後で書けずに止まる
 fn copy_out(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width) -> Result<Reply, End> {
-    let narrow = narrow_block(ctx);
+    let narrow = ctx.dll().environment.block();
     let block = match width {
         Width::Narrow => narrow,
         Width::Wide => widen(&narrow, ctx.core().code_page)?,

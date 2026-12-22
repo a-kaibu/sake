@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ワークスペースの普段の clippy が見ない Rust を clippy にかける: sake-node の wasm32 の部分と、ワークスペースの外の検査
-# (checks/) と fuzz。CHECK_BASE に変更前のコミットがあれば、変えたものだけ。ワークスペースの Cargo.toml・Cargo.lock の変更は見ない: 外の
+# (checks/) と fuzz。CHECK_BASE に変更前のコミットがあれば、変えたものだけ。ワークスペースの Cargo.toml・Cargo.lock の変更も、外の
+# Cargo.lock だけの変更も見ない (sake に依存を一つ足しただけの PR が、fuzz のために sake の全てを一から検査して 45〜66 秒かけていた): 外の
 # Cargo.lock とのずれは sake-lint の outside-locks が見つけ、残りは毎朝の run が確かめる。
 set -euo pipefail
 
@@ -17,7 +18,7 @@ if changed "^crates/sake-node/|$shared"; then
     cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
 fi
 for dir in checks/arm64-oracle checks/x86-oracle checks/testfloat checks/sst fuzz; do
-    if changed "^$dir/|$shared"; then
+    if changed "^$dir/.*\.(rs|toml)$|$shared"; then
         (cd "$dir" && cargo clippy --all-targets --locked -- -D warnings)
     fi
 done
