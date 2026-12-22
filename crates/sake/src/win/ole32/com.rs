@@ -55,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 56] = [
+pub static INTERFACES: [&Interface; 60] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -104,6 +104,10 @@ pub static INTERFACES: [&Interface; 56] = [
     &crate::win::d3d11::vtables::ID3D10BUFFER,
     &crate::win::ole32::stream::ISTREAM,
     &crate::win::ole32::malloc::IMALLOC,
+    &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,
+    &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
+    &crate::win::ole32::wmi::vtables::IENUMWBEMCLASSOBJECT,
+    &crate::win::ole32::wmi::vtables::IWBEMCLASSOBJECT,
     &crate::win::oleaut32::picture::IPICTURE,
     &crate::win::dinput8::vtables::IDIRECTINPUT8A,
     &crate::win::dinput8::vtables::IDIRECTINPUT8W,
@@ -330,6 +334,30 @@ impl<T: Copy> Counted<T> {
     #[flux_rs::spec(fn(&mut Self, u32, T))]
     pub(in crate::win) fn counted_insert(&mut self, addr: u32, value: T) {
         self.objects.insert(addr, (1, value));
+    }
+
+    /// オブジェクトが一つも無いか。
+    ///
+    /// # 契約
+    /// - 後: 参照の残るオブジェクトが無ければ真 @test(sake::guests wmimods::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub(in crate::win) fn counted_none(&self) -> bool {
+        self.objects.is_empty()
+    }
+
+    /// `addr` のオブジェクトの値を `value` にする。
+    ///
+    /// # 契約
+    /// - 拒む: 表に無ければ何も変えない
+    /// - 後: 値は `value` で、参照の数は前のまま @test(sake::guests wmi::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, T))]
+    pub(in crate::win) fn counted_set(&mut self, addr: u32, value: T) {
+        if let Some((_, kept)) = self.objects.get_mut(&addr) {
+            *kept = value;
+        }
     }
 
     /// 参照を一つ増やす。

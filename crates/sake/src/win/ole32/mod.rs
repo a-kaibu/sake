@@ -8,6 +8,7 @@ pub mod com;
 pub(in crate::win) mod malloc;
 pub(super) mod stream;
 mod needs;
+pub mod wmi;
 
 #[cfg(kani)]
 mod proofs;
@@ -23,6 +24,8 @@ pub struct Ole32 {
     pub(in crate::win) com: com::Com,
     /// プロセスにただ一つの IMalloc (CoGetMalloc・SHGetMalloc が最初に作る)。
     pub(in crate::win) malloc: Option<u32>,
+    /// WMI のオブジェクト。
+    wmi: wmi::Wmi,
     /// ProgID を一度でも引いたか (最初の一度だけが最後のエラーを変える)。
     classes_opened: bool,
 }

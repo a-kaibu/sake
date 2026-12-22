@@ -1,7 +1,7 @@
 //! COM の仮想関数の表 (crates/sake/src/win/{ddraw,dxgi,d3d11}/vtables.rs とその下) の約束:
 //!
-//! - 方法の並びは、SDK の宣言の順を写したゲストのヘッダ (guest/ddraw.h の関数の表、guest/dxgi.h・guest/d3d11.h の番号の
-//!   列挙。どちらも後の注記がインターフェイスの名前) と同じ。並びがずれると、ゲストの呼んだ方法と違う方法が動く。
+//! - 方法の並びは、SDK の宣言の順を写したゲストのヘッダ (guest/ddraw.h の関数の表、guest/dxgi.h・guest/d3d11.h・
+//!   guest/wmi.h の番号の列挙。どちらも後の注記がインターフェイスの名前) と同じ。並びがずれると、ゲストの呼んだ方法と違う方法が動く。
 //! - 表の各行の名前の前半 (`インターフェイス::`) は、その表のインターフェイスの名前。
 //! - 表はどれも crates/sake/src/win/ole32/com.rs の INTERFACES にある (無ければ境界の入口を作れない)。
 
@@ -23,11 +23,16 @@ const D3D11_VTABLES_RS: &str = "crates/sake/src/win/d3d11/vtables.rs";
 const D3D11_CONTEXT_RS: &str = "crates/sake/src/win/d3d11/vtables/context.rs";
 /// Direct3D 11 のゲストのヘッダ。
 const D3D11_H: &str = "guest/d3d11.h";
+/// WMI の仮想関数の表。
+const WMI_VTABLES_RS: &str = "crates/sake/src/win/ole32/wmi/vtables.rs";
+/// WMI のゲストのヘッダ。
+const WMI_H: &str = "guest/wmi.h";
 /// 表とヘッダの組: (表のファイル、一覧での表の道、ヘッダ)。
-const PAIRS: [(&[&str], &str, &str); 3] = [
+const PAIRS: [(&[&str], &str, &str); 4] = [
     (&[VTABLES_RS], "&crate::win::ddraw::vtables::", DDRAW_H),
     (&[DXGI_VTABLES_RS], "&crate::win::dxgi::vtables::", DXGI_H),
     (&[D3D11_VTABLES_RS, D3D11_CONTEXT_RS], "&crate::win::d3d11::vtables::", D3D11_H),
+    (&[WMI_VTABLES_RS], "&crate::win::ole32::wmi::vtables::", WMI_H),
 ];
 /// 番号の列挙の最初の名前の終わり (前が、その列挙の名前の頭)。
 const FIRST: &str = "QUERY_INTERFACE,";
@@ -194,7 +199,7 @@ pub(crate) fn offset_reader(repo: &mut Repo) {
 /// 規則 com-vtables と、それが検出しなければならない壊し方。
 pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
     id: "com-vtables", kind: crate::Kind::Ledger,
-    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/dxgi.h・guest/d3d11.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
+    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/dxgi.h・guest/d3d11.h・guest/wmi.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
     check: com_vtables,
     breaks: &[
         swapped,
@@ -210,5 +215,7 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         |repo| repo.edit(D3D11_CONTEXT_RS, |text| text.replacen("        Slot::Missing(\"ID3D11DeviceContext2::Draw\"),\n", "", 1)),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d11::vtables::ID3D11QUERY,\n", "", 1)),
         |repo| repo.edit(D3D11_H, |text| text.replacen("    CONTEXT2_DRAW,\n", "", 1)),
+        |repo| repo.edit(WMI_VTABLES_RS, |text| text.replacen("\"IEnumWbemClassObject::Reset\"", "\"IEnumWbemClassObject::Next\"", 1)),
+        |repo| repo.edit(WMI_H, |text| text.replacen("    ROWS_RESET,\n", "", 1)),
     ],
 };

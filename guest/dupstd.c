@@ -55,7 +55,8 @@ static void shut(const char *name, HANDLE handle) {
 
 void entry(void) {
     HANDLE original, written, plain, error, input;
-    out = original = GetStdHandle(STD_OUTPUT_HANDLE);
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    original = out;
     input = copy("input", GetStdHandle(STD_INPUT), TRUE);
     written = copy("output", original, TRUE);
     plain = copy("output.kept", original, FALSE);

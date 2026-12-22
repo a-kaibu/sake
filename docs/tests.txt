@@ -133,6 +133,8 @@ sake win::modules::tests::system_dlls_are_the_measured_sorted_names
 sake win::msvfw32::drawdib::tests::the_source_is_clipped_to_the_image
 sake win::ole32::coinit::tests::guids_are_version_4_and_differ
 sake win::ole32::com::tests::a_request_fits_only_up_to_the_end_of_the_area
+sake win::ole32::wmi::machine::tests::every_value_is_present_and_ascii
+sake win::ole32::wmi::machine::tests::only_the_measured_names_are_answered
 sake win::oleaut32::picture::jpeg::bits::tests::extend_matches_the_jpeg_rule
 sake win::oleaut32::picture::jpeg::idct::tests::range_limit_wraps_like_libjpeg
 sake win::oleaut32::picture::jpeg::tests::broken_jpegs_are_refused_or_decoded
@@ -775,6 +777,8 @@ sake::guests audio::any_working_host_matches_windows
 sake::guests audio::the_default_host_matches_windows
 sake::guests bootdlg::any_working_host_matches_windows
 sake::guests bootdlg::the_default_host_matches_windows
+sake::guests bstr::any_working_host_matches_windows
+sake::guests bstr::the_default_host_matches_windows
 sake::guests bytealign::any_working_host_matches_windows
 sake::guests bytealign::the_default_host_matches_windows
 sake::guests calendar::any_working_host_matches_windows
@@ -1823,6 +1827,8 @@ sake::guests uxtheme::any_working_host_matches_windows
 sake::guests uxtheme::the_default_host_matches_windows
 sake::guests uxthemev6::any_working_host_matches_windows
 sake::guests uxthemev6::the_default_host_matches_windows
+sake::guests variant::any_working_host_matches_windows
+sake::guests variant::the_default_host_matches_windows
 sake::guests verinfow::any_working_host_matches_windows
 sake::guests verinfow::the_default_host_matches_windows
 sake::guests verother::any_working_host_matches_windows
@@ -1868,6 +1874,10 @@ sake::guests winrtinit::any_working_host_matches_windows
 sake::guests winrtinit::the_default_host_matches_windows
 sake::guests wintext::any_working_host_matches_windows
 sake::guests wintext::the_default_host_matches_windows
+sake::guests wmi::any_working_host_matches_windows
+sake::guests wmi::the_default_host_matches_windows
+sake::guests wmimods::any_working_host_matches_windows
+sake::guests wmimods::the_default_host_matches_windows
 sake::guests wndthread::any_working_host_matches_windows
 sake::guests wndthread::the_default_host_matches_windows
 sake::guests wow64::any_working_host_matches_windows

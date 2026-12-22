@@ -2165,6 +2165,12 @@ kani = "ole_clsid_braced"
 domain = "波括弧の GUID の任意の 38 単位での、書く長さと全体の正しさと最後のバイトの値。ProgID の表・空・NULL・最後のエラーは guest/clsidprog.c と guest/clsidole.c の縦断試験。"
 
 [[check]]
+apis = ["ole32!CoCreateInstance", "ole32!IWbemLocator::QueryInterface", "ole32!IWbemLocator::AddRef", "ole32!IWbemLocator::Release", "ole32!IWbemServices::QueryInterface", "ole32!IWbemServices::AddRef", "ole32!IWbemServices::Release", "ole32!IEnumWbemClassObject::QueryInterface", "ole32!IEnumWbemClassObject::AddRef", "ole32!IEnumWbemClassObject::Release", "ole32!IWbemClassObject::QueryInterface", "ole32!IWbemClassObject::AddRef", "ole32!IWbemClassObject::Release", "ole32!IWbemLocator::ConnectServer", "ole32!IWbemServices::CreateInstanceEnum", "ole32!IEnumWbemClassObject::Next", "ole32!IWbemClassObject::Get", "ole32!CoSetProxyBlanket"]
+clauses = []
+kani = "ole32_wmi_faces"
+domain = "全ての種類のオブジェクトと 16 バイトの IID"
+
+[[check]]
 apis = ["ole32!CoCreateInstance"]
 clauses = []
 kani = "ole32_activation"
@@ -2210,6 +2216,30 @@ apis = ["ole32!OleUninitialize"]
 clauses = []
 kani = "ole_release_rule"
 domain = "OleUninitialize の OLE と COM の回数の全ての組での決め方。答えと最後のエラーは guest/oleinit.c の縦断試験。"
+
+[[check]]
+apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysAllocString", "oleaut32!VariantChangeType", "ole32!IWbemClassObject::Get"]
+clauses = []
+kani = "oleaut_bstr_room"
+domain = "全ての長さ"
+
+[[check]]
+apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysFreeString"]
+clauses = []
+kani = "oleaut_bstr_block"
+domain = "8 の倍数の全ての番地"
+
+[[check]]
+apis = ["oleaut32!VariantChangeType"]
+clauses = []
+kani = "oleaut_variant_number"
+domain = "全ての型と値の語"
+
+[[check]]
+apis = ["oleaut32!VariantClear", "oleaut32!VariantInit"]
+clauses = []
+kani = "oleaut_variant_clearing"
+domain = "全ての型と値の語"
 
 [[check]]
 apis = ["psapi!EnumProcessModules"]

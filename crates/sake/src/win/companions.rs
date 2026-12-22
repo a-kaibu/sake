@@ -160,23 +160,32 @@ pub(in crate::win) enum Deed {
     WaveDevices,
     /// joyGetPosEx を呼んだ。
     Joystick,
+    /// 登録されたクラスを探した。
+    ClassSearch,
+    /// WMI の場所を探す物を作った (最後の CoUninitialize が降ろす)。
+    WmiLocator,
+    /// WMI の名前の空間へつないだ (最後の CoUninitialize が降ろす)。
+    WmiConnection,
+    /// AMSI を用意した (sake の機械にはマルウェア対策の提供者が登録されていない)。
+    Antimalware,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 19] = [
+    const ALL: [Deed; 23] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
-        Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::Unmeasured,
+        Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
+        Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u32{v: v >= 1 && v <= 0x40000})]
+    #[flux_rs::sig(fn(Deed) -> u32{v: v >= 1 && v <= 0x400000})]
     const fn bit(self) -> u32 {
         match self {
             Deed::Window => 1,
@@ -198,6 +207,10 @@ impl Deed {
             Deed::WaveDevices => 0x10000,
             Deed::Joystick => 0x20000,
             Deed::Unmeasured => 0x40000,
+            Deed::WmiLocator => 0x80000,
+            Deed::WmiConnection => 0x10_0000,
+            Deed::ClassSearch => 0x20_0000,
+            Deed::Antimalware => 0x40_0000,
         }
     }
 
@@ -239,6 +252,10 @@ impl Deed {
                 "gdi32", "gdi32full", "hid", "imm32", "inputhost", "kernel.appcore", "msasn1", "msvcp_win", "msvcrt", "rpcrt4", "sechost",
                 "setupapi", "user32", "uxtheme", "win32u", "wintrust",
             ],
+            Deed::ClassSearch => &["clbcatq", "combase", "msvcrt", "rpcrt4", "ucrtbase"],
+            Deed::WmiLocator => &["msvcrt", "wbemcomn", "wbemprox"],
+            Deed::WmiConnection => &["combase", "fastprox", "msvcrt", "rpcrt4", "ucrtbase", "wbemcomn", "wbemsvc"],
+            Deed::Antimalware => &["amsi", "msvcrt", "rpcrt4"],
             Deed::Unmeasured => &[],
         }
     }
@@ -267,6 +284,21 @@ impl Deeds {
     /// - 後: `deed` だけをしたことになる @kani(companion_deeds)
     pub(in crate::win) const fn of(deed: Deed) -> Deeds {
         Deeds(deed.bit())
+    }
+
+    /// 最後の CoUninitialize がクラスのサーバを降ろした後の印。
+    ///
+    /// # 契約
+    /// - 後: `known` なら WMI の場所を探す物と接続をしていないことになり、他は変わらない。`known` でなければ、どちらかをしていたときだけ
+    ///   [`Deed::Unmeasured`] をしたことになる @kani(companion_deeds) @test(sake::guests wmimods::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(in crate::win) const fn unload_servers(&mut self, known: bool) {
+        let servers = Deed::WmiLocator.bit() | Deed::WmiConnection.bit();
+        if known {
+            self.0 &= !servers;
+        } else if self.0 & servers != 0 {
+            self.mark(Deed::Unmeasured);
+        }
     }
 
     /// `others` の動作を全てしたと覚える。

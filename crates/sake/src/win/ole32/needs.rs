@@ -5,6 +5,7 @@ use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::dsound::{Version, api as dsound};
 use crate::win::kernel32::{global, heap};
+use crate::win::oleaut32::bstr;
 
 use super::Ole32;
 
@@ -119,4 +120,20 @@ pub(super) fn make_sound_device(ctx: &mut Ctx<'_, '_, Ole32>, eight: bool, iid: 
     let (win, env) = ctx.whole();
     let version = if eight { Version::Eight } else { Version::Seven };
     dsound::activate(&mut Ctx::new(win, env, at), version, iid)
+}
+
+/// `text` の新しい BSTR (oleaut32 の SysAllocStringLen と同じ置き方)。
+///
+/// # 契約
+/// - 拒む: ヒープから取れなければ `api` の `End`
+/// - 後: `text` を UTF-16 で持つ BSTR の番地 @test(sake::guests wmi::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
+///
+/// 篩型で絞らない: 番地と文字列はどの値でも (ゲストのメモリへ書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, &str) -> Result<u32, End>)]
+pub(super) fn string(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, text: &str) -> Result<u32, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    bstr::string(&mut Ctx::new(win, env, at), api, &crate::text::Wide::new(text.encode_utf16().collect()))
 }

@@ -7591,7 +7591,7 @@ module = "kernel32"
 name = "DuplicateHandle"
 contract = "現在のプロセスのハンドルの指すものの新しいハンドルを書いて TRUE (最後のエラーは変えない)。疑似ハンドルは本物のハンドルになる。DUPLICATE_CLOSE_SOURCE は元を閉じ、受け取り先が NULL なら元を閉じるだけ。無効な元と無効なプロセスは NULL を書いて FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::DuplicateUnmeasuredKind", "Kernel32Case::UnmeasuredDuplicateOptions", "Kernel32Case::DuplicateOtherProcess", "Kernel32Case::UnmeasuredRights"]
-verified = ["dupself.golden: copy.event, copy.semaphore, copy.mutex, copy.file, copy.thread, copy.worker, copy.process, copy.null, copy.closed, copy.event.close, close_only, no.target, bad.process"]
+verified = ["dupself.golden: copy.event, copy.semaphore, copy.mutex, copy.file, copy.thread, copy.worker, copy.process, copy.null, copy.closed, copy.event.close, close_only, no.target, bad.process", "dupstd.golden: copy.input, copy.output, copy.error, close.original"]
 
 [[api]]
 module = "kernel32"
@@ -9542,14 +9542,15 @@ verified = ["krkrmisc.golden: guid.first, guid.second, guid.differ, guid.null, g
 [[api]]
 module = "ole32"
 name = "CoCreateInstance"
-contract = "sake の表のクラス (CLSID_DirectSound・CLSID_DirectSound8) のオブジェクトを作って IID のポインタを書き、S_OK。COM を初期化していないスレッドは CO_E_NOTINITIALIZED、進程内のサーバを含まない文脈は REGDB_E_CLASSNOTREG、集約は CLASS_E_NOAGGREGATION、答えない IID は E_NOINTERFACE で、どれも出力先は NULL。出力先の NULL は E_INVALIDARG。初期化したスレッドで出力先を書く答えの最後のエラーは ERROR_SXS_KEY_NOT_FOUND (CLSCTX_LOCAL_SERVER だけなら ERROR_INVALID_PARAMETER)。"
+contract = "sake の表のクラス (CLSID_DirectSound・CLSID_DirectSound8・CLSID_WbemLocator) のオブジェクトを作って IID のポインタを書き、S_OK。COM を初期化していないスレッドは CO_E_NOTINITIALIZED、進程内のサーバを含まない文脈は REGDB_E_CLASSNOTREG、集約は CLASS_E_NOAGGREGATION、答えない IID は E_NOINTERFACE で、どれも出力先は NULL。出力先の NULL は E_INVALIDARG。初期化したスレッドで出力先を書く答えの最後のエラーは ERROR_SXS_KEY_NOT_FOUND (CLSCTX_LOCAL_SERVER だけなら ERROR_INVALID_PARAMETER)。"
 unsupported = [
     "Ole32Case::UnknownClass",
+    "Ole32Case::WmiInterface",
     "Ole32Case::UnmeasuredActivation",
     "Ole32Case::UnreadableGuid",
     "Ole32Case::NullOrUnwritableOut",
 ]
-verified = ["comdsound.golden: cold, cold_again, first, second, all, handler, local, context0, outer, unknown, ds8, buffer, eight, eight_ds, null.out, seven, after"]
+verified = ["comdsound.golden: cold, cold_again, first, second, all, handler, local, context0, outer, unknown, ds8, buffer, eight, eight_ds, null.out, seven, after", "wmi.golden: cold, inprocess, all"]
 
 [[api]]
 module = "ole32"
@@ -9571,6 +9572,15 @@ name = "CoInitializeEx"
 contract = "予約の引数が NULL なら、旗の種類 (COINIT_APARTMENTTHREADED があれば一本、無ければ複数) でスレッドの初期化の回数を足す。初めては S_OK、同じ種類の二度目からは S_FALSE、違う種類は RPC_E_CHANGED_MODE で数えない。"
 unsupported = ["Ole32Case::ReservedGivenToEx", "Ole32Case::OtherInitFlags", "Ole32Case::InitCountExhausted"]
 verified = ["winrtinit.golden: sta.first, sta.ole1dde, sta.to_mta, sta.end.1, sta.end.2, mta.first, mta.again, mta.to_sta, mta.end.1, mta.end.2, mta.end.extra"]
+
+[[api]]
+module = "ole32"
+name = "CoSetProxyBlanket"
+contract = "WMI の接続 (IWbemServices) に RPC_C_AUTHN_WINNT・RPC_C_AUTHN_LEVEL_CALL・RPC_C_IMP_LEVEL_IMPERSONATE を置いて S_OK。最後のエラーは何度目でも ERROR_NO_TOKEN。"
+unsupported = [
+    "Ole32Case::OtherBlanket",
+]
+verified = ["wmi.golden: blanket, blanket.again"]
 
 [[api]]
 module = "ole32"
@@ -9607,6 +9617,47 @@ unsupported = [
     "Ole32Case::NullOrUnwritableOut",
 ]
 verified = ["olepicture.golden: stream"]
+
+[[api]]
+module = "ole32"
+name = "IEnumWbemClassObject::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+]
+verified = ["wmi.golden: add"]
+
+[[api]]
+module = "ole32"
+name = "IEnumWbemClassObject::Next"
+contract = "限りなく待って一つ受け取る形で、残っていればインスタンスと数 1 を書いて S_OK (プロセスで最初のインスタンスのときだけ最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする)。終わりなら数 0 だけを書いて WBEM_S_FALSE。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+    "Ole32Case::WmiNextForm",
+    "Ole32Case::NullOrUnwritableOut",
+]
+verified = ["wmi.golden: next, end"]
+
+[[api]]
+module = "ole32"
+name = "IEnumWbemClassObject::QueryInterface"
+contract = "自分の IID と、代理でない物の IUnknown は自分のポインタを書いて参照を増やし S_OK。WMI の他の三つのインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+    "Ole32Case::WmiInterface",
+    "Ole32Case::UnreadableGuid",
+    "Ole32Case::NullOrUnwritableOut",
+]
+verified = ["wmi.golden: rows.faces"]
+
+[[api]]
+module = "ole32"
+name = "IEnumWbemClassObject::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物を忘れる。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+]
+verified = ["wmi.golden: rows.release"]
 
 [[api]]
 module = "ole32"
@@ -9672,6 +9723,135 @@ unsupported = [
     "Ole32Case::NotStream",
 ]
 verified = ["olepicture.golden: picture.release"]
+
+[[api]]
+module = "ole32"
+name = "IWbemClassObject::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+]
+verified = ["wmi.golden: add"]
+
+[[api]]
+module = "ole32"
+name = "IWbemClassObject::Get"
+contract = "項目の値の新しい BSTR を VT_BSTR の VARIANT (他の欄は 0) に書いて S_OK。最後のエラーは 0。項目の名前は大文字と小文字を区別しない。sake の機械が答えを持つのは画面の装置の PNPDeviceID・DriverVersion、基板と BIOS と OS の SerialNumber、機械の Manufacturer・Model。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+    "Ole32Case::WmiGetForm",
+    "Ole32Case::WmiProperty",
+    "Ole32Case::UnreadableText",
+    "Ole32Case::NullOrUnwritableOut",
+]
+verified = ["wmi.golden: first, second"]
+
+[[api]]
+module = "ole32"
+name = "IWbemClassObject::QueryInterface"
+contract = "自分の IID と、代理でない物の IUnknown は自分のポインタを書いて参照を増やし S_OK。WMI の他の三つのインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+    "Ole32Case::WmiInterface",
+    "Ole32Case::UnreadableGuid",
+    "Ole32Case::NullOrUnwritableOut",
+]
+verified = ["wmi.golden: row.faces"]
+
+[[api]]
+module = "ole32"
+name = "IWbemClassObject::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物を忘れる。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+]
+verified = ["wmi.golden: row.release"]
+
+[[api]]
+module = "ole32"
+name = "IWbemLocator::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+]
+verified = ["wmi.golden: add"]
+
+[[api]]
+module = "ole32"
+name = "IWbemLocator::ConnectServer"
+contract = "この機械の root\\cimv2 (前置き \\\\.\\ は有っても無くてもよい。大文字と小文字を区別しない) への新しい接続を書いて S_OK。最後のエラーは 0。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+    "Ole32Case::WmiCredentials",
+    "Ole32Case::WmiNamespace",
+    "Ole32Case::UnreadableText",
+    "Ole32Case::NullOrUnwritableOut",
+]
+verified = ["wmi.golden: connect.dot, connect.plain, connect.upper"]
+
+[[api]]
+module = "ole32"
+name = "IWbemLocator::QueryInterface"
+contract = "自分の IID と、代理でない物の IUnknown は自分のポインタを書いて参照を増やし S_OK。WMI の他の三つのインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+    "Ole32Case::WmiInterface",
+    "Ole32Case::UnreadableGuid",
+    "Ole32Case::NullOrUnwritableOut",
+]
+verified = ["wmi.golden: locator.faces"]
+
+[[api]]
+module = "ole32"
+name = "IWbemLocator::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物を忘れる。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+]
+verified = ["wmi.golden: locator.release"]
+
+[[api]]
+module = "ole32"
+name = "IWbemServices::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+]
+verified = ["wmi.golden: add"]
+
+[[api]]
+module = "ole32"
+name = "IWbemServices::CreateInstanceEnum"
+contract = "クラスのインスタンスの新しい列挙を書いて S_OK。最後のエラーは 0。旗は 0 と WBEM_FLAG_RETURN_IMMEDIATELY|WBEM_FLAG_FORWARD_ONLY。クラスの名前は大文字と小文字を区別しない。sake の機械が答えを持つのは Win32_VideoController・Win32_BaseBoard・Win32_BIOS・Win32_OperatingSystem・Win32_ComputerSystem で、どれもインスタンスは一つ。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+    "Ole32Case::WmiEnumerationForm",
+    "Ole32Case::WmiClass",
+    "Ole32Case::UnreadableText",
+    "Ole32Case::NullOrUnwritableOut",
+]
+verified = ["wmi.golden: create"]
+
+[[api]]
+module = "ole32"
+name = "IWbemServices::QueryInterface"
+contract = "自分の IID と、代理でない物の IUnknown は自分のポインタを書いて参照を増やし S_OK。WMI の他の三つのインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+    "Ole32Case::WmiInterface",
+    "Ole32Case::UnreadableGuid",
+    "Ole32Case::NullOrUnwritableOut",
+]
+verified = ["wmi.golden: services.faces"]
+
+[[api]]
+module = "ole32"
+name = "IWbemServices::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物を忘れる。最後のエラーは変えない。"
+unsupported = [
+    "Ole32Case::WmiNotObject",
+]
+verified = ["wmi.golden: services.release"]
 
 [[api]]
 module = "ole32"
@@ -9825,6 +10005,67 @@ unsupported = [
     "Oleaut32Case::AcPositionOver63",
 ]
 verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY"]
+
+[[api]]
+module = "oleaut32"
+name = "SysAllocString"
+contract = "終わりの 0 の前までを写した新しい BSTR を返し、最後のエラーを 0 にする。NULL なら NULL で最後のエラーを変えない。序数 2 でも import できる。"
+unsupported = [
+    "Oleaut32Case::BstrUnreadable",
+    "Oleaut32Case::BstrLengthUnmeasured",
+]
+verified = ["variant.golden: alloc.null, alloc.empty, alloc.path"]
+
+[[api]]
+module = "oleaut32"
+name = "SysAllocStringLen"
+contract = "8 バイトの境の + 4 の番地に、前の 4 バイトにバイトの数、終わりに 0 を持つ BSTR を取って元の中身を写し (NULL なら書かない)、最後のエラーを 0 にする。長さが 0x80000000 以上なら最後のエラーを変えずに NULL、ヒープに入らなければ ERROR_NOT_ENOUGH_MEMORY で NULL。序数 4 でも import できる。"
+unsupported = ["Oleaut32Case::BstrLengthUnmeasured", "Oleaut32Case::BstrUnreadable"]
+verified = ["bstr.golden: alloc.null.2, alloc.null.0, alloc.text.0, alloc.text.2, alloc.text.8, alloc.null.1000, alloc.null.70000, alloc.7ffffff0, alloc.80000000, alloc.ffffffff, alloc.3fffffff, many"]
+
+[[api]]
+module = "oleaut32"
+name = "SysFreeString"
+contract = "BSTR を解放して最後のエラーを 0 にする。NULL なら何もせず最後のエラーも変えない。序数 6 でも import できる。"
+unsupported = ["Oleaut32Case::BstrNotAllocated"]
+verified = ["bstr.golden: free, free.null, free.error"]
+
+[[api]]
+module = "oleaut32"
+name = "SysReAllocStringLen"
+contract = "BSTR (NULL なら新しく) を取り直して元の中身を写し (NULL なら前の中身の短い方の長さを保つ。元は前の BSTR の中を指せる)、番地を書き、最後のエラーを 0 にして TRUE。長さが 0x80000000 以上なら何も変えずに FALSE。序数 5 でも import できる。"
+unsupported = ["Oleaut32Case::BstrLengthUnmeasured", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrResizeFailed"]
+verified = ["bstr.golden: re.null.text, re.longer, re.grow.null, re.shrink.null, re.inside, re.zero, re.zero.null, re.text, re.huge"]
+
+[[api]]
+module = "oleaut32"
+name = "VariantChangeType"
+contract = "同じ VARIANT の中身を VT_BSTR へ直す: 整数は 10 進の数字、VARIANT_BOOL は -1 か 0、VT_EMPTY と NULL の文字列は空、文字列は同じ中身の新しい BSTR (元は解放する)。最後のエラーを 0 にして S_OK。VT_NULL は何も変えずに DISP_E_TYPEMISMATCH。序数 12 でも import できる。"
+unsupported = [
+    "Oleaut32Case::VariantChange",
+    "Oleaut32Case::VariantType",
+    "Oleaut32Case::BstrUnreadable",
+    "Oleaut32Case::BstrLengthUnmeasured",
+    "Oleaut32Case::BstrNotAllocated",
+]
+verified = ["variant.golden: change.i4, change.i4_negative, change.i4_least, change.ui4, change.i2, change.ui1, change.true, change.false, change.empty, change.null, change.i8, change.text, change.null_text"]
+
+[[api]]
+module = "oleaut32"
+name = "VariantClear"
+contract = "VT_BSTR なら文字列を解放して最後のエラーを 0 にし (NULL なら変えない)、型を VT_EMPTY にして S_OK。他の欄は残す。VARIANT に入らない型は何も変えずに DISP_E_BADVARTYPE。序数 9 でも import できる。"
+unsupported = [
+    "Oleaut32Case::VariantType",
+    "Oleaut32Case::BstrNotAllocated",
+]
+verified = ["variant.golden: clear, clear.text, clear.null_text, clear.null_dispatch, clear.null_unknown"]
+
+[[api]]
+module = "oleaut32"
+name = "VariantInit"
+contract = "VARIANT の 16 バイトを全て 0 にする。最後のエラーは変えない。序数 8 でも import できる。"
+unsupported = []
+verified = ["variant.golden: init"]
 
 [[api]]
 module = "psapi"

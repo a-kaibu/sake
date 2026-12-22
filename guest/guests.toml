@@ -3321,3 +3321,27 @@ golden = true
 name = "dupstd"
 about = "標準のハンドルを写して元を閉じるゲスト (`guest/dupstd.c`、体験版 35b2 の C の実行時)。"
 golden = true
+
+[[guest]]
+name = "bstr"
+about = "oleaut32 の BSTR (SysAllocStringLen・SysReAllocStringLen・SysFreeString) のゲスト (`guest/bstr.c`、体験版 b502 の Delphi の WideString)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "variant"
+about = "oleaut32 の VARIANT と SysAllocString のゲスト (`guest/variant.c`、体験版 35b2 の Unity が WMI の項目を文字列へ直す)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wmi"
+about = "WMI の縦断のゲスト (`guest/wmi.c`、体験版 35b2 の Unity が画面のアダプタと機械の番号を尋ねる順)。値は機械ごとに違うので種類だけを書く。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wmimods"
+about = "WMI を使う間に読み込まれる DLL のゲスト (`guest/wmimods.c`、体験版 35b2)。"
+golden = true
+codepage = 1252
