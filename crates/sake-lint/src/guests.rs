@@ -23,6 +23,8 @@ pub(crate) struct Guest {
     /// guest/<name>.golden があり、CI の Windows 実機と比べる。
     #[serde(default)]
     pub(crate) golden: bool,
+    /// own の golden を比べる試験のファイルの名前 (既定は `name`)。
+    pub(crate) tests: Option<String>,
     /// sake (実ホスト) を動かす ANSI コードページ (無ければ 1252)。
     pub(crate) codepage: Option<u16>,
     /// false なら /SAFESEH:NO で link する。
@@ -31,8 +33,6 @@ pub(crate) struct Guest {
     /// golden を crates/sake/tests/<name>.rs が自分で比べる。
     #[serde(default)]
     pub(crate) own: bool,
-    /// own の golden を比べる試験のファイルの名前 (既定は `name`)。
-    pub(crate) tests: Option<String>,
     /// guests.rs が振る舞いの性質試験も作る。
     #[serde(default = "safeseh_default")]
     pub(crate) behaviors: bool,
