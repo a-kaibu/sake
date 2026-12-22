@@ -1,5 +1,6 @@
 /* D3DCompile・D3DCompile2・D3DCompileFromFile の引数の扱い: 答え・最後のエラー・取り込み・出力先に書いた物を書く。 */
 #include "d3dinc.h"
+#include "sehseen.h"
 
 typedef unsigned short WCHAR;
 
@@ -36,25 +37,22 @@ static const Row ROWS[] = {
     {"plain", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
     {"no source", NULL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
     {"no source, bad target", NULL, NULL, NULL, NULL, "main", "zz", 0, 0, 3},
+    {"unnamed", "\n#error x\n#line 5\nx y;", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
     {"no code", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 2},
-    {"no code, wrong", "x", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 2},
+    {"no code, wrong", "x", "n", NULL, NULL, "main", "ps_4_0", 0, 0, 2},
     {"no errors", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 1},
     {"no errors, wrong", "x", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 1},
     {"no outs", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 0},
-    {"no outs, wrong", "x", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 0},
+    {"no outs, wrong", "x", "n", NULL, NULL, "main", "ps_4_0", 0, 0, 0},
     {"no start", PIXEL, NULL, NULL, NULL, NULL, "ps_4_0", 0, 0, 3},
     {"empty start", PIXEL, NULL, NULL, NULL, "", "ps_4_0", 0, 0, 3},
     {"other start", PIXEL, NULL, NULL, NULL, "other", "ps_4_0", 0, 0, 3},
-    {"no target", PIXEL, NULL, NULL, NULL, "main", NULL, 0, 0, 3},
-    {"no target, wrong", "x", NULL, NULL, NULL, "main", NULL, 0, 0, 3},
-    {"no target, flags", PIXEL, NULL, NULL, NULL, "main", NULL, 0x40, 0, 3},
     {"empty target", PIXEL, NULL, NULL, NULL, "main", "", 0, 0, 3},
     {"unknown target", PIXEL, NULL, NULL, NULL, "main", "ps_9_0", 0, 0, 3},
     {"unknown target, wrong", "x", NULL, NULL, NULL, "main", "ps_9_0", 0, 0, 3},
     {"upper target", PIXEL, NULL, NULL, NULL, "main", "PS_4_0", 0, 0, 3},
     {"space target", PIXEL, NULL, NULL, NULL, "main", "ps_4_0 ", 0, 0, 3},
     {"escaped target", PIXEL, NULL, NULL, NULL, "main", "a\x82\xa0\\\n%s", 0, 0, 3},
-    {"no target, no start", PIXEL, NULL, NULL, NULL, NULL, NULL, 0, 0, 3},
     {"effect 1", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 1, 3},
     {"effect 2", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 2, 3},
     {"effect all", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0xFFFFFFFF, 3},
@@ -90,6 +88,32 @@ static const Row ROWS[] = {
     {"warning, no errors", "float4 main(float4 c : COLOR) : SV_Target { float2 a = c; return a.xyxy; }", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 1},
     {"message", "#pragma message(\"hello\")\n" PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
 };
+
+/* 名前の無いソースの、誤りの文での名前にある番地が、ソースの番地か。番地は実行ごとに違うので、確かめて消す。 */
+static void masked(void *errors, const void *source) {
+    static const char HEAD[] = "Shader@0x";
+    char *text;
+    DWORD i, k, size;
+    if (errors == KEPT || errors == NULL) {
+        return;
+    }
+    text = (char *)CALL0(errors, 3);
+    size = CALL0(errors, 4);
+    for (i = 0; i + sizeof HEAD + 7 < size; i++) {
+        for (k = 0; k < sizeof HEAD - 1 && text[i + k] == HEAD[k]; k++) {
+        }
+        if (k < sizeof HEAD - 1) {
+            continue;
+        }
+        for (k = 0; k < 8 && text[i + sizeof HEAD - 1 + k] == "0123456789ABCDEF"[(DWORD)source >> (28 - 4 * k) & 15]; k++) {
+        }
+        if (k == 8) {
+            for (k = 0; k < 8; k++) {
+                text[i + sizeof HEAD - 1 + k] = 's';
+            }
+        }
+    }
+}
 
 /* 容器の頭の 20 バイトと大きさか、出力先の印を書く。 */
 static void container(void *blob) {
@@ -132,7 +156,81 @@ static void row(const Row *own) {
     say(own->what);
     result = D3DCompile(own->source, own->source == NULL ? 0 : length(own->source), own->name, own->defines, own->include, own->start, own->target, own->flags, own->effect,
                         own->outs & 1 ? &code : NULL, own->outs & 2 ? &errors : NULL);
+    masked(errors, own->source);
     told(result, code, errors);
+}
+
+/* 読めないか書けない番地を渡す。 */
+static DWORD placed;
+
+static void try_place(void) {
+    void *code = KEPT, *errors = KEPT;
+    DWORD result;
+    if (placed < 2) {
+        result = D3DCompile((const void *)(placed * 4), 8, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, &code, &errors);
+    } else if (placed == 2) {
+        result = D3DCompile(PIXEL, sizeof PIXEL - 1, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, (void **)4, &errors);
+    } else {
+        result = D3DCompile(placed == 3 ? PIXEL : "x", placed == 3 ? sizeof PIXEL - 1 : 1, "n", NULL, NULL, "main", "ps_4_0", 0, 0, &code, (void **)4);
+    }
+    told(result, code, errors);
+}
+
+/* 読めない引数。`tried` の行を、例外を見られるようにして呼ぶ。 */
+static const Row *tried;
+
+static void try_row(void) {
+    row(tried);
+}
+
+static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
+    (void)ctx;
+    (void)dispatcher;
+    say(" fault");
+    hex(record->code);
+    hex(record->info[0]);
+    hex(record->info[1]);
+    unwind_to(frame, record, 0);
+    resume_at(frame);
+}
+
+static void faults(void) {
+    static const char *const NAMED[] = {(const char *)4, "0.5", NULL, NULL};
+    static const char *const VALUED[] = {"V", (const char *)4, NULL, NULL};
+    static const Row BAD[] = {
+        {"no target", PIXEL, NULL, NULL, NULL, "main", NULL, 0, 0, 3},
+        {"no target, no start", PIXEL, NULL, NULL, NULL, NULL, NULL, 0, 0, 3},
+        {"no target, wrong", "x", "n", NULL, NULL, "main", NULL, 0, 0, 3},
+        {"no target, flags", PIXEL, NULL, NULL, NULL, "main", NULL, 0x40, 0, 3},
+        {"no start, bad target", PIXEL, NULL, NULL, NULL, NULL, "zz", 0, 0, 3},
+        {"no start, flags", PIXEL, NULL, NULL, NULL, NULL, "ps_4_0", 0x40, 0, 3},
+        {"bad target place", PIXEL, NULL, NULL, NULL, "main", (const char *)4, 0, 0, 3},
+        {"bad start place", PIXEL, NULL, NULL, NULL, (const char *)4, "ps_4_0", 0, 0, 3},
+        {"bad start place, wrong", "x", "n", NULL, NULL, (const char *)4, "ps_4_0", 0, 0, 3},
+        {"bad name place", PIXEL, (const char *)4, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+        {"bad defines place", PIXEL, NULL, (const void *)4, NULL, "main", "ps_4_0", 0, 0, 3},
+        {"bad define place", PIXEL, NULL, NAMED, NULL, "main", "ps_4_0", 0, 0, 3},
+        {"bad value place", PIXEL, NULL, VALUED, NULL, "main", "ps_4_0", 0, 0, 3},
+        {"bad handler place, unused", PIXEL, NULL, NULL, (const void *)4, "main", "ps_4_0", 0, 0, 3},
+    };
+    static const char *const PARTS[] = {"no source, sized", "bad source place", "bad code place", "bad errors place", "bad errors place, wrong"};
+    DWORD i;
+    Registration frame;
+    for (i = 0; i < SOME(BAD); i++) {
+        tried = &BAD[i];
+        if (attempt(&frame, on_fault, try_row) != 0) {
+            say("\r\n");
+            flush();
+        }
+    }
+    for (i = 0; i < SOME(PARTS); i++) {
+        say(PARTS[i]);
+        placed = i;
+        if (attempt(&frame, on_fault, try_place) != 0) {
+            say("\r\n");
+            flush();
+        }
+    }
 }
 
 /* D3DCompile2 の、足した引数。 */
@@ -214,6 +312,7 @@ void entry(void) {
     second(8, NULL, 0, PIXEL, "zz");
     second(0, DATA, 4, "x", "zz");
     files();
+    faults();
     DeleteFileA("good.hlsl");
     DeleteFileA("empty.hlsl");
     DeleteFileA("wrong.hlsl");
