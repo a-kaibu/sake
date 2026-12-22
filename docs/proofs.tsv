@@ -3,6 +3,7 @@ account_name_room	1	入れ物の大きさの全ての 32 ビットの値
 acm_handle_ordinals	1	任意の番号と任意の 32 ビットのハンドル。駆動部の番号と開いた駆動部のハンドルの両方の並び。表の引き方とゲストの読み書きを除く
 acm_version_word	1	値を持たない (版の語は決まっている)
 add_and_sub_stay_in_width	1	全ての幅、全ての 32 ビットの値、全てのキャリー
+additions_and_subtractions_are_exact	1	64 ビットの全ての値の組と全てのキャリー
 address_module_reply_is_bounded_to_no_refcount	1	全ての旗・アドレス・配置済みの基底の有無と値。出力として返す基底と最後のエラー。アドレス範囲の探索とゲストのメモリは別の試験。
 advapi_sid_layout	41	権限 6 バイト・数・部分 8 つの全ての値
 advapi_token_answer	2	任意の権利・種類・大きさ
@@ -306,6 +307,7 @@ performance_count_is_monotonic_and_never_zero	1	任意の順序のある二つ�
 performance_count_tracks_the_clock	1	飽和しない全ての u64 ナノ秒。値 × 100 ns が時刻 + 1 ms を 100 ns に切り捨てた値であること
 performance_frequency_is_one_second_of_ticks	1	定数。周波数 × 1 刻みのナノ秒が 1 秒で、書くバイト列が 10000000 であること
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。
+prefixes_64_never_panic	17	15 バイトの全ての列 (接頭辞と番号の読み取り)
 printf_fill_and_refusal	1	fill_of の任意の書式と長さ、integer_unmeasured の任意の書式と整数の種類と u32 の値。
 proc_lookup_decision	1	lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
 processor_feature_rules	2	present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
@@ -339,6 +341,7 @@ shell_execute_shape	2	15 欄の全ての値
 shell_execute_verb	7	NULL と 5 バイトまでの全ての動詞
 shell_extracts_own_first_icon	1	任意の番号と、実行ファイル自身かの両方。資源の読みを除く
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
+shifts_never_panic	3	64 ビットの全ての値・全ての回数・全てのフラグと、全ての種類のシフト・回転・二重シフト
 shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 shifts_write_carry_and_overflow_when_the_count_is_not_zero	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 signed_division_never_panics	1	全ての幅、全ての被除数と除数

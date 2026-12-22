@@ -41,6 +41,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-x64]
+about = "x86-64 (64 ビットモード) の命令の意味と参照実行器。32 ビットまでの演算は sake-cpu の式を使う"
+dependencies = ["flux-rs", "sake-cpu", "sake-isa"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-guestmem]
 about = "ゲストのメモリの約束: 頁の大きさ、内容を置く領域、頁の世代、速い経路の表の配置。実行時と翻訳器が共に使う"
 dependencies = ["flux-rs", "sake-cpu"]

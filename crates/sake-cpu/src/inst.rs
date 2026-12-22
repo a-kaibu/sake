@@ -4,7 +4,7 @@
 
 use crate::alu::{Cond, Shift};
 use crate::state::{Reg, RegRef, Width};
-use sake_isa::{Access, MemFault};
+use sake_isa::MemFault;
 
 pub mod mmx;
 pub mod sse;
@@ -136,7 +136,7 @@ impl Alu {
     /// 命令の中の 3 ビットの番号から決める。
     ///
     /// # 契約
-    /// - 後: 3 ビットの番号 `bits & 7` の演算 (0 ADD、1 OR、2 ADC、3 SBB、4 AND、5 SUB、6 XOR、7 CMP) @test(any_bytes_agree_with_iced)
+    /// - 後: 3 ビットの番号 `bits & 7` の演算 (0 ADD、1 OR、2 ADC、3 SBB、4 AND、5 SUB、6 XOR、7 CMP) @test(sake-cpu::iced any_bytes_agree_with_iced)
     #[must_use]
     #[flux_rs::spec(fn(bits: u8[@b]) -> Alu[
         if b % 8 == 0 { Alu::Add } else if b % 8 == 1 { Alu::Or } else if b % 8 == 2 { Alu::Adc } else if b % 8 == 3 { Alu::Sbb }
@@ -313,11 +313,8 @@ impl Op {
     /// # 契約
     /// - 後: 読んで書き戻す命令で読み出しの失敗なら書き込みの失敗、他はそのまま @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
-    pub const fn reported(self, fault: MemFault) -> MemFault {
-        match fault.access {
-            Access::Read if self.writes_back_memory() => MemFault { access: Access::Write, ..fault },
-            Access::Read | Access::Write | Access::Execute => fault,
-        }
+    pub fn reported(self, fault: MemFault) -> MemFault {
+        if self.writes_back_memory() { fault.of_update() } else { fault }
     }
 
     /// メモリのオペランドを読んで同じ場所へ書き戻す命令 (読み・変え・書く) か。実機はこの命令の読み出しの

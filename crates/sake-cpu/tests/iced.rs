@@ -11,20 +11,14 @@
 //! iced-x86 は全ての拡張命令 (CPU の機能) を読む。sake-cpu は CPU の機能の表 (CPUID) を
 //! 持たないので、機能で決まる命令は `Unsupported` にする (#UD と決めつけない)。
 
-extern crate alloc;
-
-use alloc::collections::BTreeMap;
-
 use iced_x86::{Decoder, DecoderError, DecoderOptions};
 use proptest::prelude::*;
+use sake_harness::decoder::{LEGACY_PREFIXES, assert_agrees, two_byte_opcodes, two_byte_starts};
 use sake_cpu::decode::{DecodeError, decode};
-
-/// 命令の前に置ける接頭辞。
-const PREFIXES: [u8; 11] = [0x26, 0x2E, 0x36, 0x3E, 0x64, 0x65, 0x66, 0x67, 0xF0, 0xF2, 0xF3];
 
 /// 接頭辞の後の、命令の番号から始まる列。
 fn after_prefixes(bytes: &[u8]) -> &[u8] {
-    let skipped = bytes.iter().take_while(|byte| PREFIXES.contains(byte)).count();
+    let skipped = bytes.iter().take_while(|byte| LEGACY_PREFIXES.contains(byte)).count();
     bytes.get(skipped..).unwrap_or_default()
 }
 
@@ -83,7 +77,7 @@ fn truncated_mmx_immediate_shift_rejects_memory_but_not_register() {
     assert!(decode(&complete_register, 0).is_ok());
     assert!(mismatch(&complete_register, 0).is_none());
     // 前置きのある列も同じ (無作為な列の試験が見つけた 36 0F 71 30)。
-    for prefix in PREFIXES {
+    for prefix in LEGACY_PREFIXES {
         for opcode in 0x71..=0x73 {
             for modrm in 0..0xC0 {
                 let bytes = [prefix, 0x0F, opcode, modrm, 0, 0, 0, 0, 0, 0];
@@ -99,7 +93,7 @@ fn truncated_mmx_immediate_shift_rejects_memory_but_not_register() {
 #[test]
 fn every_prefixed_two_byte_opcode_agrees_with_iced_at_every_length() {
     let mut found = Vec::new();
-    for prefix in PREFIXES {
+    for prefix in LEGACY_PREFIXES {
         for opcode in 0..=u8::MAX {
             for modrm in [0x00u8, 0x10, 0x25, 0x44, 0x84, 0xC0, 0xD0, 0xF8] {
                 let mut bytes = [0u8; 15];
@@ -113,57 +107,16 @@ fn every_prefixed_two_byte_opcode_agrees_with_iced_at_every_length() {
     assert_agrees(&found);
 }
 
-/// 食い違いを、食い違い方 (バイト列を除いた部分) ごとに一つずつ見せる。
-fn assert_agrees(found: &[String]) {
-    let mut kinds = BTreeMap::new();
-    for message in found {
-        let kind = message.split_once("]: ").map_or(message.as_str(), |(_, rest)| rest);
-        kinds.entry(kind.split(" (").next().unwrap_or(kind).to_owned()).or_insert(message.as_str());
-    }
-    let shown: Vec<&str> = kinds.values().take(40).copied().collect();
-    assert!(found.is_empty(), "{} 件の食い違い ({} 通り):\n{}", found.len(), kinds.len(), shown.join("\n"));
-}
-
-/// 先頭 2 バイトの全ての組み合わせに、ModRM・SIB・続きの代表を付ける。列は全ての長さで切る
-/// (途中で終わる列の扱いも確かめる)。
+/// 先頭 2 バイトの全ての組み合わせを、全ての長さで。
 #[test]
 fn every_two_byte_start_agrees_with_iced() {
-    let mut found = Vec::new();
-    for tail in [0x00u8, 0xFF, 0x25] {
-        for third in [0x00u8, 0x05, 0x25, 0x44, 0x84, 0xC0, 0xF8, 0xFF, 0x0F, 0x66] {
-            for first in 0..=u8::MAX {
-                for second in 0..=u8::MAX {
-                    let mut bytes = [tail; 15];
-                    bytes[0] = first;
-                    bytes[1] = second;
-                    bytes[2] = third;
-                    for len in 1..=bytes.len() {
-                        found.extend(mismatch(&bytes[..len], 0x40_1000));
-                    }
-                }
-            }
-        }
-    }
-    assert_agrees(&found);
+    assert_agrees(&two_byte_starts(|bytes| mismatch(bytes, 0x40_1000)));
 }
 
 /// 0F で始まる命令の、2 バイト目と ModRM の全ての組み合わせ。
 #[test]
 fn every_two_byte_opcode_and_modrm_agrees_with_iced() {
-    let mut found = Vec::new();
-    for prefix in [None, Some(0x66u8), Some(0xF3), Some(0xF2)] {
-        for opcode in 0..=u8::MAX {
-            for modrm in 0..=u8::MAX {
-                let mut bytes = vec![0x0F, opcode, modrm];
-                if let Some(prefix) = prefix {
-                    bytes.insert(0, prefix);
-                }
-                bytes.resize(15, 0x11);
-                found.extend(mismatch(&bytes, 0x40_1000));
-            }
-        }
-    }
-    assert_agrees(&found);
+    assert_agrees(&two_byte_opcodes(&[&[], &[0x66], &[0xF3], &[0xF2]], |bytes| mismatch(bytes, 0x40_1000)));
 }
 
 proptest! {

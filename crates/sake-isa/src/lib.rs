@@ -86,6 +86,20 @@ pub struct MemFault<A = u32> {
     pub cause: Cause,
 }
 
+impl<A> MemFault<A> {
+    /// 読んで書き戻す命令が報せる形。CPU はこの命令の読み出しの失敗も、書き込みの失敗として報せる。
+    ///
+    /// # 契約
+    /// - 後: 読み出しの失敗なら書き込みの失敗、他はそのまま @test(an_update_reports_its_reads_as_writes)
+    #[must_use]
+    pub fn of_update(self) -> MemFault<A> {
+        match self.access {
+            Access::Read => MemFault { access: Access::Write, ..self },
+            Access::Write | Access::Execute => self,
+        }
+    }
+}
+
 /// ゲストのメモリへの明示的なアクセス。
 ///
 /// どの操作も、範囲の全部が成功するか、何も変えずに失敗するかのどちらかでなければならない。
@@ -159,12 +173,20 @@ impl<A: Copy + Ord> Gate<A> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Addr64, Gate};
+    use super::{Access, Addr64, Cause, Gate, MemFault};
 
     #[test]
     fn an_address_wraps_at_the_end_of_the_space() {
         assert_eq!(Addr64::new(u64::MAX).wrapping_add(3), Addr64::new(2));
         assert_eq!(Addr64::new(0xFFFF_FFFF).wrapping_add(1).get(), 0x1_0000_0000);
+    }
+
+    #[test]
+    fn an_update_reports_its_reads_as_writes() {
+        for (access, reported) in [(Access::Read, Access::Write), (Access::Write, Access::Write), (Access::Execute, Access::Execute)] {
+            let fault = MemFault { addr: 7_u32, access, cause: Cause::Guard };
+            assert_eq!(fault.of_update(), MemFault { access: reported, ..fault });
+        }
     }
 
     #[test]
