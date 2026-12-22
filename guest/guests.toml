@@ -2698,6 +2698,7 @@ golden = true
 name = "sfxpress"
 about = "見えるダイアログのボタンを押した後に、部品を止め、子を壊し、RichEdit を見せて一行足すときの順と絵のゲスト (`guest/sfxpress.c`、体験版 2061)。"
 golden = true
+codepage = 1252
 
 [[guest]]
 name = "richja"

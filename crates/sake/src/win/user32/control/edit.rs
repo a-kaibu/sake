@@ -22,7 +22,7 @@ use super::focus::{EM_GETPASSWORDCHAR, EM_SETSEL, notice};
 use super::{Control, Kind};
 
 /// EM_GETSEL。
-pub(super) const EM_GETSEL: u32 = 0x00B0;
+pub(in crate::win::user32) const EM_GETSEL: u32 = 0x00B0;
 /// ES_PASSWORD。
 const ES_PASSWORD: u32 = 0x0020;
 /// EN_CHANGE。

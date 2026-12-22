@@ -2,7 +2,7 @@
 //! [`crate::win::gdi32::look`]。
 //!
 //! Windows 実機 (guest/dxmenu.golden の pixels、視覚の様式の無いコントロール) の形:
-//! - 押しボタン: 外の縁は上と左が COLOR_3DHILIGHT・下と右が COLOR_3DDKSHADOW、内の縁は COLOR_3DLIGHT と COLOR_3DSHADOW。既定の
+//! - 押しボタン: 外の縁は上と左が COLOR_3DHILIGHT・下と右が COLOR_3DDKSHADOW、内の縁は COLOR_3DLIGHT と COLOR_3DSHADOW。使えないと文字はチェック ボックスと同じ (guest/sfxpress.golden)。既定の
 //!   押しボタンはその外に COLOR_WINDOWFRAME の枠があり、縁は 1 だけ内になる。フォーカスの点線は 4 だけ内。文字は、下線の 1 行を足した高さの真ん中。
 //! - チェック ボックス: 左の、高さの真ん中に 13 × 13 の沈んだ箱。文字は左から [`check_text`]、フォーカスの点線は文字の左 1 から右 1 まで、
 //!   高さの全体。無効なら箱の内は COLOR_3DFACE、印は COLOR_3DSHADOW、文字は右下に 1 ずれた COLOR_3DHILIGHT の上の COLOR_3DSHADOW。
@@ -31,10 +31,10 @@ pub enum Look {
     Push {
         /// 既定の押しボタンか。
         default: bool,
-        /// 押されて見えるか。
-        pressed: bool,
-        /// フォーカスがあるか。
-        focused: bool,
+        /// 押された見かけ・フォーカス。
+        shown: Shown,
+        /// 使えるか。
+        enabled: bool,
     },
     /// チェック ボックス。
     Check {
@@ -222,8 +222,8 @@ pub const fn middle(room: i64, size: i64) -> i64 {
 /// - 変える: ops
 ///
 /// 篩型で絞らない: 大きさはどの値でも (飽和する)
-#[flux_rs::spec(fn(&mut Vec<Op>, Area, &Label, Paints, bool, bool, bool))]
-fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, default: bool, pressed: bool, focused: bool) {
+#[flux_rs::spec(fn(&mut Vec<Op>, Area, &Label, Paints, bool, Shown, bool))]
+fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, default: bool, Shown { pressed, focused, .. }: Shown, enabled: bool) {
     let body = if default {
         for part in edges(whole) {
             ops.push(Op::Fill(part, rgb(Color::WindowFrame)));
@@ -243,7 +243,11 @@ fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, de
     }
     let shift = i64::from(pressed);
     let at = (middle(whole.right, label.size.width).saturating_add(shift), middle(whole.bottom, label.size.height.saturating_add(UNDERLINE)).saturating_add(shift));
-    write(ops, label, at, rgb(Color::ButtonText), Smoothing::Font);
+    if enabled {
+        write(ops, label, at, rgb(Color::ButtonText), Smoothing::Font);
+    } else {
+        write_disabled(ops, label, at);
+    }
     if focused {
         ops.push(Op::Dots(nested(whole, 4), rgb(Color::Face3d)));
     }
@@ -377,6 +381,18 @@ pub fn static_edge(area: Area) -> Vec<Op> {
     ops
 }
 
+/// 作った様式の RICHEDIT の縁 (矩形 `area` はウィンドウの全体)。
+///
+/// # 契約
+/// - 後: 外から、COLOR_WINDOWFRAME の幅 1 の枠 (WS_BORDER) と、沈んだ幅 2 の縁 (WS_EX_CLIENTEDGE) @test(sake::guests sfxpress::the_default_host_matches_windows)
+#[must_use]
+pub fn rich_frame(area: Area) -> Vec<Op> {
+    let mut ops: Vec<Op> = edges(area).into_iter().map(|part| Op::Fill(part, rgb(Color::WindowFrame))).collect();
+    edge(&mut ops, nested(area, 1), Color::Shadow3d, Color::Hilight3d);
+    edge(&mut ops, nested(area, 2), Color::DarkShadow3d, Color::Light3d);
+    ops
+}
+
 /// 進み具合の棒の長さ: 幅 `room` のうち、範囲 `low` から `high` の中の `pos` までの分 (最も近い画素)。
 ///
 /// # 契約
@@ -423,7 +439,7 @@ pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paint
     let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
     let mut ops = Vec::new();
     match look {
-        Look::Push { default, pressed, focused } => push_button(&mut ops, whole, label, paints, default, pressed, focused),
+        Look::Push { default, shown, enabled } => push_button(&mut ops, whole, label, paints, default, shown, enabled),
         Look::Check { shown, enabled, left } => check_box(&mut ops, whole, label, paints, shown, enabled, left),
         Look::Group => group_box(&mut ops, whole, label, paints),
         Look::Text => {

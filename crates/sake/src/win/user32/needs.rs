@@ -284,6 +284,18 @@ pub(super) fn edit_margin(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<i32, cr
     ctx.view().gdi32.edit_margin(font)
 }
 
+/// フォント `font` (0 なら DC を作ったときのフォント) の LOGFONTA ([`crate::win::gdi32::Gdi::logfont_of`])。
+///
+/// # 契約
+/// - 拒む: 生きたフォントでなければ `None`
+/// - 後: [`crate::win::gdi32::Gdi::logfont_of`] と同じ @test(sake::guests sfxpress::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<[u8; 60]>)]
+pub(super) fn logfont(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Option<[u8; 60]> {
+    ctx.view().gdi32.logfont_of(font)
+}
+
 /// gdi32 のフォント `font` を消す (DeleteObject と同じく、消したフォントの印を残す)。
 ///
 /// # 契約

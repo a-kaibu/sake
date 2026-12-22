@@ -3,7 +3,7 @@
 //! Windows 実機 (guest/dlgfocus.golden):
 //! - ComboBox は得たフォーカスを中の Edit へ渡す。
 //! - 中の Edit は、得ると WM_COMMAND (EN_SETFOCUS) を、失うと [`CB_KILLCOMBOFOCUS`] を ComboBox へ送る。
-//! - コンボボックスの外の Edit は、親へ EN_SETFOCUS と EN_KILLFOCUS を送る。
+//! - コンボボックスの外の Edit と RICHEDIT (guest/sfxpress.golden) は、親へ EN_SETFOCUS と EN_KILLFOCUS を送る。
 //! - ComboBox は、中の Edit が得ると Edit の文字の全体を選んで親へ CBN_SETFOCUS を、失うと一覧を閉じる動き (自分への WM_LBUTTONUP と
 //!   CBN_SELENDCANCEL)、Edit の選択の解除、CBN_KILLFOCUS の順に送る。CBN_KILLFOCUS の間は最後のエラーが
 //!   EM_SETSEL の ERROR_ACCESS_DENIED のままで、終わると 0。
@@ -24,7 +24,7 @@ use super::Kind;
 /// 中の Edit がフォーカスを失ったことを ComboBox へ知らせる、システムの中だけの番号。
 pub(super) const CB_KILLCOMBOFOCUS: u32 = 0x0167;
 /// EM_SETSEL。
-pub(super) const EM_SETSEL: u32 = 0x00B1;
+pub(in crate::win::user32) const EM_SETSEL: u32 = 0x00B1;
 /// EM_GETPASSWORDCHAR。
 pub(super) const EM_GETPASSWORDCHAR: u32 = 0x00D2;
 /// 全体を選ぶ EM_SETSEL の終わり。
@@ -57,17 +57,17 @@ pub(super) fn notice(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
     Ok(Step::Send(Send::values(parent, WM_COMMAND, code << 16 | (id & 0xFFFF), hwnd.0)))
 }
 
-/// 一行の Edit `edit` の、フォーカスのメッセージ。
+/// 一行の Edit か RICHEDIT `edit` の、フォーカスのメッセージ。
 ///
 /// # 契約
-/// - 拒む: 見える Edit なら `VisibleControlRepaint`、親が無ければ内部の不変条件の違反、他のメッセージなら `UnmeasuredControlMessage`
-/// - 後: モジュールの説明の知らせを送って 0 @test(sake::guests dlgfocus::the_default_host_matches_windows)
+/// - 拒む: 得たのが見えるものなら `VisibleControlRepaint`、親が無ければ内部の不変条件の違反、他のメッセージなら `UnmeasuredControlMessage`
+/// - 後: モジュールの説明の知らせを送って 0 @test(sake::guests dlgfocus::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 知らせを送る途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (他は断る)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32) -> Result<Reply, End> {
+pub(in crate::win::user32) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32) -> Result<Reply, End> {
     if message == WM_SETFOCUS && crate::win::user32::family::shown(ctx.dll(), edit) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }

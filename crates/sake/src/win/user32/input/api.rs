@@ -137,6 +137,11 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     {
         return Ok(Reply::Return(crate::win::user32::control::hide::hide(ctx, control, WAS_VISIBLE)?));
     }
+    if command == SW_SHOW && let Some(control) = crate::win::user32::control::own_control(ctx, Hwnd(hwnd))?
+        && let Some(steps) = crate::win::user32::control::hide::show_steps(ctx.dll(), control)
+    {
+        return seq::run(ctx, at.thread, steps, Done::Value(0));
+    }
     let window = own_window(ctx, API, hwnd)?;
     // 隠れたウィンドウを隠しても何も送らず、前は隠れていたと返す (SDL 1.2 は作った直後に隠す)。
     if !window.visible && command == SW_HIDE {

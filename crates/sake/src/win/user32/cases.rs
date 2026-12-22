@@ -312,6 +312,7 @@ cases! {
         RevertSystemMenu = "元に戻す GetSystemMenu(TRUE)",
         RewriteStyleModuleParentId = "様式・モジュール・親・番号の書き換え",
         RichEditOutsideDialog = "ダイアログ (DefDlgProcA の手続きのまま) の子でない RichEdit の作成",
+        RichEditTextFlows = "幅に収まらずに折り返すか、高さに収まらずに巻く RICHEDIT の文字",
         RowCount = "行の数",
         ScanCodeOver8Bits = "8 ビットを超える走査コード",
         SendToSendingThread = "別のスレッドへ送って答えを待っているスレッドのウィンドウへ送る",

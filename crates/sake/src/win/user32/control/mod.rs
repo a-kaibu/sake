@@ -298,6 +298,8 @@ pub enum Kind {
     RichEdit {
         /// 文字の数の上限 (EM_GETLIMITTEXT の答え)。
         limit: u32,
+        /// 空の文字の全体を選んでいるか (他の選択は、いつも文字の終わりの空の選択)。
+        whole: bool,
     },
 }
 
@@ -683,16 +685,13 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             kind.dialog_code().map(Reply::Return).ok_or(unsupported(API, User32Case::UnmeasuredControlMessage))
         }
         WM_ENABLE | WM_CANCELMODE => {
-            if super::family::shown(ctx.dll(), handle) {
-                return Err(unsupported(API, User32Case::VisibleControlRepaint));
+            if message == WM_CANCELMODE {
+                if ctx.dll().desktop.capture == Some(handle) {
+                    return Err(unsupported(API, User32Case::CancelModeWithCapture));
+                }
+                return Ok(Reply::Return(0));
             }
-            // コンボボックスは中の Edit も一緒に止める (Windows 実機 guest/dxmenu.golden: 止めたコンボボックスの Edit は WM_CTLCOLORSTATIC を送る)。
-            if message == WM_ENABLE && matches!(kind, Kind::ComboBox { .. }) {
-                let edit = ctx.dll().window(hwnd).and_then(|window| window.children.first().copied()).ok_or(state("コンボボックスの中の Edit が無い"))?;
-                let edit = ctx.dll_mut().windows.get_mut(&edit).ok_or(state("コンボボックスの中の Edit が無い"))?;
-                edit.style = super::family::disabled_style(edit.style, wparam == 0);
-            }
-            Ok(Reply::Return(0))
+            enable::changed(ctx, handle, &kind, wparam != 0)
         }
         super::seq::WM_IME_SETCONTEXT if matches!(kind, Kind::Edit { .. }) => focus::context(ctx, handle, wparam != 0),
         focus::EM_SETSEL | edit::EM_GETSEL | focus::EM_GETPASSWORDCHAR if matches!(kind, Kind::Edit { .. }) => edit::message(ctx, handle, message, wparam, lparam),
@@ -735,10 +734,12 @@ pub(super) mod caret;
 pub(super) mod combo;
 pub(super) mod button;
 pub(super) mod edit;
-mod focus;
+mod enable;
+pub(super) mod focus;
 pub(super) mod hide;
 pub(super) mod look;
 mod messages;
+pub(super) use self::messages::set_font;
 pub(super) mod repaint;
 pub(super) mod order;
 mod own;

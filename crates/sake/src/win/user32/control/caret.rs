@@ -1,4 +1,4 @@
-//! Edit のキャレット: フォーカスのある Edit の、選択の終わりで点滅する縦の線。
+//! Edit と RICHEDIT のキャレット: フォーカスのあるものの、選択の終わりで点滅する縦の線。
 //!
 //! Windows 実機 (guest/dlgstart.golden の pixels): 幅 1、行の高さの、色の反転。Edit を描き直すと点き、GetCaretBlinkTime の既定の
 //! 530 ミリ秒ごとに反転する。点滅はスレッドがメッセージを取り出すときに進む (Windows ではシステムのタイマー)。
@@ -149,12 +149,15 @@ pub(in crate::win::user32) fn blink(ctx: &mut Ctx<'_, '_, User>, thread: ThreadI
 /// Edit `edit` の選択の終わりのキャレットの矩形。
 ///
 /// # 契約
-/// - 拒む: Edit でないか選択が文字の外なら内部の不変条件の違反、寸法を引けなければ `End`
-/// - 後: 余白と、選択の終わりまでの文字の幅の所の、[`look::caret_area`] @test(sake::guests dlgstart::the_default_host_matches_windows)
+/// - 拒む: Edit でも RICHEDIT でもないか選択が文字の外なら内部の不変条件の違反、寸法を引けなければ `End`
+/// - 後: 余白と、選択の終わりまでの文字の幅の所の、[`look::caret_area`]。RICHEDIT は [`crate::win::user32::richedit::text::caret_area`] @test(sake::guests dlgstart::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
     let (window, control) = repaint::control(ctx.dll(), edit)?;
+    if matches!(control.kind, Kind::RichEdit { .. }) {
+        return crate::win::user32::richedit::text::caret_area(ctx, edit);
+    }
     let Kind::Edit { selection, .. } = control.kind else { return Err(state("キャレットを持つ Edit でない")) };
     let end = crate::guest::host_len(selection.ends().1);
     let before = window.text.get(..end).ok_or(state("Edit の選択の終わりが文字の外"))?.to_vec();

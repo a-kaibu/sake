@@ -580,6 +580,23 @@ impl Gdi {
         self.insert(Object::Font(font, Life::Live))
     }
 
+    /// 論理フォント `font` (0 なら DC を作ったときのフォント SYSTEM_FONT) の LOGFONTA。
+    ///
+    /// # 契約
+    /// - 拒む: 生きたフォントでなければ `None`
+    /// - 後: [`Font::logfont`] のバイト @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests sfxrich_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<[u8; 60]>)]
+    pub(in crate::win) fn logfont_of(&self, font: Hgdi) -> Option<[u8; 60]> {
+        let font = if font.0 == 0 { self.stock(crate::win::gdi32::SYSTEM_FONT)? } else { font };
+        match self.get(font) {
+            Some(Object::Font(logical, Life::Live)) => Some(logical.logfont()),
+            _ => None,
+        }
+    }
+
     /// フォント `font` の基準の単位 (平均の幅, 高さ): 幅は 52 の英字の幅を 26 で割って 1 を足し 2 で割った数、高さは
     /// tmHeight (Windows 実機 guest/dialog.golden: 英字の幅 303・tmHeight 12 の書体で 6 と 12)。
     ///

@@ -1,16 +1,21 @@
-//! 見えないダイアログの中のコントロールを ShowWindow(SW_HIDE) で隠す。
+//! ダイアログの中のコントロールを ShowWindow で隠す・見せる。
 //!
 //! Windows 実機 (808、guest/richedit.golden の hide.edit・hide.rich): WM_INITDIALOG の中 (ダイアログはまだ隠れている) で
 //! WS_VISIBLE のコントロール (Edit・RICHEDIT) を隠すと、前は WS_VISIBLE だったとして 0x18 を返し、最後のエラーを変えず、
 //! ダイアログの手続きには何も送らない。その後の IsWindowVisible は偽。コントロールの手続きはホストのものなので、
 //! コントロール自身への WM_SHOWWINDOW・WM_WINDOWPOS* はゲストからは見えない。
+//!
+//! Windows 実機 (CI の Windows Server 2025、guest/sfxpress.golden の show): 見えるダイアログの中の隠れた RICHEDIT を SW_SHOW で
+//! 見せると、ダイアログがその所をその場で消して 0 を返し、RICHEDIT は後の WM_PAINT で描く。
 
 use crate::end::End;
 use crate::win::state;
 use crate::win::user32::{User, Window};
 use crate::win::ctx::Ctx;
 use super::super::family::{self, Family};
-use super::OwnControl;
+use super::super::seq::{Effect, Step};
+use super::super::{Role, exposure};
+use super::{Control, Kind, OwnControl};
 
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
@@ -55,4 +60,19 @@ pub(in crate::win::user32) fn hide(ctx: &mut Ctx<'_, '_, User>, control: OwnCont
     window.style &= !WS_VISIBLE;
     window.visible = false;
     Ok(was_visible)
+}
+
+/// 隠れたコントロール `control` を、見えるダイアログの中で見せる段。
+///
+/// # 契約
+/// - 拒む: 測った形 (見える親の、隠れた RICHEDIT) でなければ `None`
+/// - 後: 見えるものにし、親がその所を消し、後で WM_PAINT で描く段 @test(sake::guests sfxpress::the_default_host_matches_windows)
+#[must_use]
+pub(in crate::win::user32) fn show_steps(user: &User, control: OwnControl) -> Option<Vec<Step>> {
+    let hwnd = control.hwnd();
+    let window = user.window(hwnd.0)?;
+    let Family::Child { parent, .. } = window.family else { return None };
+    let measured = !window.visible && family::shown(user, parent) && !super::super::child::clips_children(user, parent)
+        && matches!(window.role, Role::Control(Control { kind: Kind::RichEdit { .. }, .. }));
+    measured.then(|| vec![Step::Effect(Effect::ShowChild(hwnd)), Step::Effect(Effect::Covered(hwnd)), exposure::erase_step(parent), Step::Effect(Effect::Present(user.root_of(hwnd)))])
 }

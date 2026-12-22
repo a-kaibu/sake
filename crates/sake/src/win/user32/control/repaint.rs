@@ -2,7 +2,7 @@
 //!
 //! Windows 実機 (guest/dxmenu.golden): 押しボタンは WM_CTLCOLORBTN、チェック ボックス・組の枠・文字の Static は
 //! WM_CTLCOLORSTATIC、コンボボックスと中の Edit は WM_CTLCOLOREDIT を送る。使えない (WS_DISABLED) コンボボックスと Edit は
-//! WM_CTLCOLORSTATIC。中の Edit は背景と文字の二度送る。ダイアログの既定の処理は色を DC に置き、COLOR_WINDOW か COLOR_3DFACE の
+//! WM_CTLCOLORSTATIC。中の Edit は背景と文字の二度送る。使えなくした見える押しボタンは、すぐに二度描く (guest/sfxpress.golden)。ダイアログの既定の処理は色を DC に置き、COLOR_WINDOW か COLOR_3DFACE の
 //! ブラシを返す。
 
 use crate::end::End;
@@ -71,7 +71,7 @@ pub const fn colors(message: u32) -> Option<(Color, Color)> {
 /// - 拒む: コントロールでなければ内部の不変条件の違反
 /// - 後: ウィンドウとコントロールの状態
 /// - 失敗: 何も変えない
-pub(super) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), End> {
+pub(in crate::win::user32) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), End> {
     let window = user.window(hwnd.0).ok_or(state("描くコントロールが無い"))?;
     match &window.role {
         Role::Control(control) => Ok((window, control)),
@@ -100,8 +100,8 @@ const fn asks(window: &Window, kind: &Kind) -> Result<(u32, &'static [Part]), Us
             if *in_combo && !*multiline { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlLook) }
         }
         Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
-        Kind::Progress { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
-        Kind::FrameStatic | Kind::RichEdit { .. } => Err(User32Case::UnmeasuredControlLook),
+        Kind::Progress { .. } | Kind::RichEdit { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
+        Kind::FrameStatic => Err(User32Case::UnmeasuredControlLook),
     }
 }
 
@@ -124,10 +124,11 @@ fn ask(user: &User, hwnd: Hwnd, message: u32, part: Part) -> Result<Step, End> {
 /// - 拒む: 親が無ければ内部の不変条件の違反
 /// - 後: 親への WM_CTLCOLOREDIT 一つと、ホストへ見せる段 @test(sake::guests dlgstart::the_default_host_matches_windows)
 pub(super) fn line_steps(user: &User, edit: Hwnd) -> Result<Vec<Step>, End> {
-    Ok(vec![ask(user, edit, WM_CTLCOLOREDIT, Part::Line)?, Step::Effect(Effect::Present(user.root_of(edit)))])
+    let step = ask(user, edit, WM_CTLCOLOREDIT, Part::Line)?;
+    Ok(vec![step, Step::Effect(Effect::Present(user.root_of(edit)))])
 }
 
-/// 親に色を問わずに描く部分: 縁 (刻んだ線・進み具合の棒) と、進み具合の棒の中 (壊れていれば何もしない)。
+/// 親に色を問わずに描く部分: 縁 (刻んだ線・進み具合の棒・RICHEDIT) と、進み具合の棒と RICHEDIT の中 (壊れていれば何もしない)。
 ///
 /// # 契約
 /// - 拒む: 滑らか (PBS_SMOOTH) でない棒なら `UnmeasuredControlLook`、DC を作れないか描けなければ `End`
@@ -137,24 +138,31 @@ pub(super) fn line_steps(user: &User, edit: Hwnd) -> Result<Vec<Step>, End> {
 pub(in crate::win::user32) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(()) };
     let (rect, size, smooth) = (window.window, window.client.size(), window.style & PBS_SMOOTH != 0);
-    let bar = match control(ctx.dll(), hwnd)?.1.kind {
-        Kind::Progress { low, high, pos } => Some((low, high, pos)),
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::RichEdit { .. } => None,
-    };
-    if bar.is_some() && !smooth {
+    let kind = control(ctx.dll(), hwnd)?.1.kind.clone();
+    if matches!(kind, Kind::Progress { .. }) && !smooth {
         return Err(unsupported(API, User32Case::UnmeasuredControlLook));
     }
+    let edges = if matches!(kind, Kind::RichEdit { .. }) { look::rich_frame } else { look::static_edge };
     let parent = ctx.dll().parent_of(hwnd).ok_or(state("描くコントロールの親が無い"))?;
     let origin = ctx.dll().window(parent.0).ok_or(state("コントロールの親が無い"))?.client;
     let seen = visible_region(ctx, parent)?;
     let dc = crate::win::user32::needs::control_dc(ctx, parent, seen, 0)?;
-    crate::win::user32::needs::draw_look(ctx, dc, &look::static_edge(offset(rect, origin)))?;
+    crate::win::user32::needs::draw_look(ctx, dc, &edges(offset(rect, origin)))?;
     crate::win::user32::needs::discard_lent(ctx, dc);
-    let Some((low, high, pos)) = bar else { return Ok(()) };
-    let dc = canvas(ctx, hwnd)?;
-    let room = size.0.saturating_sub(2);
-    crate::win::user32::needs::draw_look(ctx, dc, &look::progress_ops(size, look::progress_length(room, low, high, pos)))?;
-    crate::win::user32::needs::discard_lent(ctx, dc);
+    match kind {
+        Kind::Progress { low, high, pos } => {
+            let dc = canvas(ctx, hwnd)?;
+            let room = size.0.saturating_sub(2);
+            crate::win::user32::needs::draw_look(ctx, dc, &look::progress_ops(size, look::progress_length(room, low, high, pos)))?;
+            crate::win::user32::needs::discard_lent(ctx, dc);
+        }
+        Kind::RichEdit { .. } => {
+            crate::win::user32::richedit::text::paint(ctx, hwnd)?;
+            super::caret::covered(ctx.dll_mut(), hwnd)?;
+            super::caret::light(ctx, hwnd)?;
+        }
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } => {}
+    }
     Ok(())
 }
 
@@ -201,7 +209,7 @@ pub(super) fn redraw_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     for part in parts {
         steps.push(ask(user, hwnd, message, *part)?);
     }
-    if matches!(control.kind, Kind::EtchedStatic { .. } | Kind::Progress { .. }) {
+    if matches!(control.kind, Kind::EtchedStatic { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) {
         steps.push(Step::Quiet(hwnd));
     }
     steps.push(Step::Effect(Effect::Present(user.root_of(hwnd))));
@@ -215,7 +223,7 @@ pub(super) fn redraw_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
 /// - 後: コントロールを描き直し、更新を済ませて 0 @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-pub(super) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
+pub(in crate::win::user32) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let mut steps = redraw_steps(ctx.dll(), hwnd)?;
     steps.push(Step::Effect(Effect::Validate(hwnd)));
@@ -319,14 +327,14 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, par
     let wide = i64::from(size.0);
     let blank = Label { text: Vec::new(), size: TextSize { width: 0, height: 0, ascent: 0 }, underline: None };
     let measured = match &kind {
-        Kind::PushButton { .. } | Kind::GroupBox | Kind::TextStatic => enabled,
+        Kind::GroupBox | Kind::TextStatic => enabled,
         Kind::ComboBox { .. } => !focused,
         // 選択は、フォーカスのある、使える Edit の全体を選んだものだけを測った。
         Kind::Edit { selection, .. } => match selection.ends() {
             (0, 0) => enabled || !focused,
             (from, to) => enabled && focused && (from == to || (from == 0 && u32::try_from(words.len()) == Ok(to))),
         },
-        Kind::CheckBox { .. } | Kind::EtchedStatic { .. } => true,
+        Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::EtchedStatic { .. } => true,
         Kind::ImageStatic { image } => *image != 0,
         Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => false,
     };
@@ -334,7 +342,7 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, par
         return Err(unsupported(API, User32Case::UnmeasuredControlLook));
     }
     let (look, label) = match kind {
-        Kind::PushButton { default, pressed } => (Look::Push { default, pressed, focused }, label(ctx, dc, &words, true, wide)?),
+        Kind::PushButton { default, pressed } => (Look::Push { default, shown: Shown { checked: None, pressed, focused }, enabled }, label(ctx, dc, &words, true, wide)?),
         Kind::CheckBox { checked, pressed } => {
             let left = look::check_text(crate::win::user32::needs::text_size(ctx, dc, b"0")?.width);
             (Look::Check { shown: Shown { checked: Some(checked), pressed, focused }, enabled, left }, label(ctx, dc, &words, true, wide.saturating_sub(left))?)

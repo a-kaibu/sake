@@ -32,7 +32,7 @@ fn user_control_dialog_codes() {
     assert_eq!(edit & 0x0004 != 0, multiline);
     assert_eq!(Kind::TextStatic.dialog_code(), Some(0x0100));
     assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.dialog_code(), Some(0));
-    assert_eq!(Kind::RichEdit { limit: 0x7FFF }.dialog_code(), None);
+    assert_eq!(Kind::RichEdit { limit: 0x7FFF, whole: false }.dialog_code(), None);
 }
 
 /// 作り方は WS_CHILD の無い項目を断り、WS_CHILD と WS_VISIBLE と WS_DISABLED を残し、WS_BORDER を残さない。
@@ -179,7 +179,7 @@ fn user_control_preparations() {
     let scrolled = if style & 0x0020_0000 == 0 { Prepares::Nothing } else { Prepares::Size };
     assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.prepares(style), Prepares::SizeAndDialog);
     assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any(), selection: super::edit::Selection::default() }.prepares(style), scrolled);
-    assert_eq!(Kind::RichEdit { limit: kani::any() }.prepares(style), scrolled);
+    assert_eq!(Kind::RichEdit { limit: kani::any(), whole: kani::any() }.prepares(style), scrolled);
     assert_eq!(Kind::PushButton { default: kani::any(), pressed: kani::any() }.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::TextStatic.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::FrameStatic.prepares(style), Prepares::Nothing);
