@@ -2723,7 +2723,7 @@ domain = "任意の転送量と、結果の伝え方の全て"
 apis = ["kernel32!ReadProcessMemory"]
 clauses = []
 kani = "copy_steps_and_whole_copies"
-domain = "全ての残りの長さと、100 バイトの重ならない写しの全ての位置と端数"
+domain = "全ての残りの長さと、36 バイトの重ならない写しの全ての内容 (写す先の端数 0 と 5)"
 
 [[check]]
 apis = ["kernel32!RemoveVectoredExceptionHandler", "kernel32!RemoveVectoredContinueHandler", "kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]

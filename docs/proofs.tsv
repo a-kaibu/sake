@@ -81,7 +81,7 @@ conditional_selects_agree_with_the_model_of_arm	5	CSEL・CSINC・CSINV・CSNEG �
 control_removal_rule	1	remove::quiet_removal: 二つの真偽と任意の拡張の様式
 copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 copy_errors	1	写すときの全ての記憶域の失敗
-copy_steps_and_whole_copies	101	step: 全ての残り、smeared: 100 バイトの重ならない写しの全ての位置と端数
+copy_steps_and_whole_copies	37	step: 全ての残り、smeared: 36 バイトの重ならない写しの全ての内容 (写す先の端数 0 と 5)
 create_file_hint_flags	1	u32 の全ての旗
 create_file_refuses_marked_files	1	任意の 32 ビットの属性・開き方・旗と書くかどうか
 create_file_replaces_attributes	1	前にあったかと全ての開き方

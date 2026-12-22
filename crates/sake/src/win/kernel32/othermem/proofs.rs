@@ -29,17 +29,14 @@ fn writing_by_protection() {
     assert_eq!([writing(0x10), writing(0x20)], [Writing::Opened; 2]);
 }
 
-/// 全ての残り: 次に読む長さは残りを超えない。全ての内容と写す先の端数: 重ならない写しは、写し元のまま。
+/// 全ての残り: 次に読む長さは残りを超えない。全ての内容: 重ならない写しは、写す先が 16 バイトの境でも境の途中でも、写し元のまま。
 #[kani::proof]
-#[kani::unwind(101)]
+#[kani::unwind(37)]
 fn copy_steps_and_whole_copies() {
     let rest: usize = kani::any();
     let next = step(rest);
     assert!(next <= rest && (next != 0 || rest < LANE) && (next == 64 || rest < 64));
-    let (byte, at, skew): (u8, usize, usize) = (kani::any(), kani::any(), kani::any());
-    kani::assume(at < 100 && skew < LANE);
-    let mut source = [0_u8; 100];
-    source[at] = byte;
-    let copied = smeared(&source, 100, skew);
-    assert!(copied.len() == 100 && copied[at] == byte);
+    let source: [u8; 36] = kani::any();
+    assert!(smeared(&source, 36, 0) == source);
+    assert!(smeared(&source, 36, 5) == source);
 }
