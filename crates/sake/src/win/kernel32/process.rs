@@ -45,7 +45,7 @@ const STARTUP_INFO_LEN: u32 = 68;
 /// 親が標準のハンドルを渡した印。
 const STARTF_USESTDHANDLES: u32 = 0x100;
 /// 起動の情報のデスクトップの名前。
-const DESKTOP: &[u8] = b"WinSta0\\Default";
+const DESKTOP: [u8; 15] = *b"WinSta0\\Default";
 
 /// プロセスの名前とコマンド行。
 #[derive(Debug, Default)]
@@ -117,7 +117,7 @@ impl Windows {
         let mut text = to_ansi(command)?;
         text.push(0);
         let desktop_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
-        text.extend_from_slice(DESKTOP);
+        text.extend_from_slice(&DESKTOP);
         text.push(0);
         let title_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
         text.extend_from_slice(&exe_ansi);
@@ -126,10 +126,8 @@ impl Windows {
         if text.len() % 2 != 0 {
             text.push(0);
         }
-        let desktop_wide: Vec<u16> = DESKTOP.iter().map(|&byte| u16::from(byte)).collect();
-        let title_wide: Vec<u16> = exe_path.encode_utf16().collect();
-        let desktop_wide_at = append_wide(&mut text, &desktop_wide)?;
-        let title_wide_at = append_wide(&mut text, &title_wide)?;
+        let desktop_wide_at = append_wide(&mut text, &DESKTOP.map(u16::from))?;
+        let title_wide_at = append_wide(&mut text, &exe_units)?;
         let command_wide_at = append_wide(&mut text, command)?;
         let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {

@@ -503,7 +503,11 @@ fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result
             steps.insert(1, Step::AskIcons(handle));
             seq::run(ctx, at.thread, steps, Done::Value(TRUE))
         }
-        Some(false) => seq::run(ctx, at.thread, vec![Step::AskIcons(handle)], Done::Value(TRUE)),
+        Some(false) => {
+            let steps = super::caption::ask_icons(ctx.dll_mut(), handle);
+            // 二度目からは何も送らないので、列を始めない。
+            if steps.is_empty() { Ok(Reply::Return(TRUE)) } else { seq::run(ctx, at.thread, steps, Done::Value(TRUE)) }
+        }
         None => Ok(Reply::Return(TRUE)),
     }
 }
