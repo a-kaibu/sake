@@ -5,7 +5,7 @@
  *
  * - metric: GetSystemMetrics の、枠・題名の欄・アイコン・最小の大きさの番号の値。
  * - adjust: 様式ごとの、メニューの有無と拡張の様式での AdjustWindowRectEx の広げた幅 (左・上・右・下)。
- * - window: 様式ごとの、300x200 の隠れたウィンドウのクライアントの大きさと左上の位置、WM_GETMINMAXINFO の既定の答え。
+ * - window: 様式ごとの、300x200 の隠れたウィンドウのクライアントの大きさと左上の位置、WM_GETMINMAXINFO の既定の答え (送られなければ 0)。
  */
 #include "out.h"
 #include "user.h"
@@ -80,7 +80,11 @@ static void versions(const char *name) {
     for (i = 0; i < (int)(sizeof styles / sizeof styles[0]); i++) {
         RECT rect = {0, 0, 0, 0};
         POINT at = {0, 0};
-        HWND hwnd = CreateWindowExA(0, wc.class_name, "", styles[i], 40, 50, 300, 200, NULL, NULL, wc.instance, NULL);
+        HWND hwnd;
+        for (j = 0; j < 10; j++) {
+            track[j] = 0;
+        }
+        hwnd = CreateWindowExA(0, wc.class_name, "", styles[i], 40, 50, 300, 200, NULL, NULL, wc.instance, NULL);
         GetClientRect(hwnd, &rect);
         ClientToScreen(hwnd, &at);
         put("window");

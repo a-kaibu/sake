@@ -27,10 +27,13 @@ def out(exe):
 def emit(tag, text):
     t = base64.b64encode(zlib.compress(text, 9)).decode(); print(f"PROBE {tag} exit=0 bytes={len(text)}")
     for i in range(0, len(t), 4000): print(f"DATA {tag} {t[i:i+4000]}")
-base = None
-for v in ("3.10", "4.0", "4.10", "5.0", "5.01", "5.02", "5.10", "6.0", "6.1", "6.2", "10.0"):
-    for s in ("console", "windows"):
-        e = build("framever400", v, s); t = out(e) if e else b"nobuild"
-        if v == "4.0" and s == "console": emit("v400", t)
-        if v == "6.0" and s == "console": emit("v600", t)
-        print("HASH", v, s, len(t), zlib.crc32(t))
+
+H = pathlib.Path(__file__).resolve().parent
+for n in ("frameinst.h", "frameinst.c"): (G / n).write_bytes((H / n).read_bytes())
+for v in ("3.10", "4.0", "5.10", "6.0"):
+    for n in ("framever400", "frameinst"):
+        e = build(n, v); emit(f"{n}-{v}", out(e) if e else b"nobuild")
+for v in ("3.10", "4.0"):
+    for n in ("frame", "metrics", "spi", "menu", "dialog", "delphiapp", "fullwin", "movewin", "flatsb", "infoold"):
+        if not (G / f"{n}.c").exists(): continue
+        e = build(n, v); emit(f"{n}-{v}", out(e) if e else b"nobuild")
