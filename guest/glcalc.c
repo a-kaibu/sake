@@ -6,6 +6,7 @@
  * - stale.*: 逆の無い行列のとき、どの行列の逆を使うか。
  * - project: glFrustum と glOrtho。turn: glRotatef。
  * - maps: 評価器の機能 (0xD90 からの 9 個と 0xDB0 からの 9 個) を入れ切りし、積んで戻したときに入っているもの。
+ * - inside: glBegin と glEnd の間の、読む関数の答え。
  * - index・store: 色の番号と、画像の並びの整数への変え方。
  */
 #include "out.h"
@@ -337,6 +338,35 @@ static void stores(void) {
     }
 }
 
+#define INSIDE(call)                        \
+    do {                                    \
+        glBegin(4);                         \
+        put("inside " #call " ");           \
+        put_hex((DWORD)(call));             \
+        glEnd();                            \
+        put(" ");                           \
+        put_hex(glGetError());              \
+        put(" ");                           \
+        put_hex(glGetError());              \
+        put("\r\n");                        \
+    } while (0)
+
+/* glBegin と glEnd の間の、読む関数一つごとの答えと誤り。 */
+static void inside(void) {
+    int value = 0x55;
+    INSIDE(glGetError());
+    INSIDE(glGetString(0x1F00) != NULL);
+    INSIDE(glGetString(0x1F05) != NULL);
+    INSIDE(glIsEnabled(0xBD0));
+    INSIDE(glIsEnabled(1));
+    INSIDE((glGetIntegerv(0xD36, &value), value));
+    INSIDE((glFlush(), 0));
+    glEnable(1);
+    INSIDE(glGetError());
+    glEnable(1);
+    INSIDE(glGetString(0x1F00) != NULL);
+}
+
 static HGLRC start(int bits, int format) {
     PIXELFORMATDESCRIPTOR want;
     HBITMAP bitmap;
@@ -359,6 +389,7 @@ void entry(void) {
     maps(0xDB0);
     indexes("color");
     stores();
+    inside();
     start(32, 9);
     indexes("index32");
     start(8, 29);

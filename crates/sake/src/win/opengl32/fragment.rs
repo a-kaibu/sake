@@ -20,7 +20,7 @@ pub static APIS: [Api; 34] = [
     api!(Opengl32, "glColorMask", Do(|(red, green, blue, alpha): (u8, u8, u8, u8)| Command::ColorMask([red, green, blue, alpha]))),
     api!(Opengl32, "glCullFace", Do(|(face,): (u32,)| Command::CullFace(face))),
     api!(Opengl32, "glDepthFunc", Do(|(compare,): (u32,)| Command::DepthFunc(compare))),
-    api!(Opengl32, "glDepthMask", Do(|(write,): (u8,)| Command::DepthMask(write != 0))),
+    api!(Opengl32, "glDepthMask", Do(|(write,): (u8,)| Command::DepthMask(write))),
     api!(Opengl32, "glDisable", Do(|(cap,): (u32,)| Command::Enable(cap, false))),
     api!(Opengl32, "glDrawBuffer", Do(|(side,): (u32,)| Command::DrawBuffer(side))),
     api!(Opengl32, "glEnable", Do(|(cap,): (u32,)| Command::Enable(cap, true))),

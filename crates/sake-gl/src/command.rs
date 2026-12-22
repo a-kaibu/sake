@@ -7,7 +7,7 @@ use crate::enable::{Cap, Mask};
 use crate::error::GlError;
 use crate::fog::FogScalar;
 use crate::format::STENCIL_BITS;
-use crate::light::{LightScalar, MaterialValue, Scales, Tracked};
+use crate::light::{LightScalar, MaterialValue, Scales, Shininess, Tracked};
 use crate::matrix::{Matrix, Planes, narrow};
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Primitive, Shade, Side, SourceFactor, StencilOp, Winding, gl_enum};
 use crate::pixel::{StoreValue, TransferValue};
@@ -235,7 +235,7 @@ pub enum Command {
     /// glDepthFunc。
     DepthFunc(u32),
     /// glDepthMask。
-    DepthMask(bool),
+    DepthMask(u8),
     /// glStencilFunc。
     StencilFunc(u32, i32, u32),
     /// glStencilOp。
@@ -249,7 +249,7 @@ pub enum Command {
     /// glIndex。
     Index(f32),
     /// glEdgeFlag。
-    Edge(bool),
+    Edge(u8),
     /// glLight (光、名前、値)。
     Light(u32, u32, Given),
     /// glLightModel (名前、値)。
@@ -411,7 +411,7 @@ impl Context {
             Command::BlendFunc(source, dest) => groups.color.blend = (known(SourceFactor::new(source))?, known(DestFactor::new(dest))?),
             Command::LogicOp(logic) => groups.color.logic = known(LogicOp::new(logic))?,
             Command::ColorMask(mask) => groups.color.mask = mask,
-            Command::IndexMask(mask) => groups.color.index_mask = mask,
+            Command::IndexMask(mask) => groups.color.index_mask = mask & self.format.index_mask(),
             Command::ClearColor(color) => groups.color.clear = color.map(unit),
             Command::ClearIndex(index) => groups.color.clear_index = index,
             Command::ClearDepth(depth) => groups.depth.clear = depth.clamp(0.0, 1.0),
@@ -480,6 +480,7 @@ impl Context {
     /// - 失敗: 何も変えない @test(unknown_words_change_nothing)
     fn set_light(&mut self, light: u32, name: u32, value: Given) -> Result<(), GlError> {
         let modelview = self.matrices.modelview.top;
+        let scales = Scales::new(self.format);
         let slot = light.checked_sub(LIGHT0).and_then(|index| self.groups.lighting.lights.get_mut(usize::try_from(index).ok()?));
         let light = known(slot)?;
         let Some(vector) = LightVector::new(name) else {
@@ -488,9 +489,9 @@ impl Context {
         let values = value.many()?;
         let [x, y, z, _] = values;
         match vector {
-            LightVector::Ambient => light.ambient = values,
-            LightVector::Diffuse => light.diffuse = values,
-            LightVector::Specular => light.specular = values,
+            LightVector::Ambient => light.ambient = scales.round_trip(values),
+            LightVector::Diffuse => light.diffuse = scales.round_trip(values),
+            LightVector::Specular => light.specular = scales.round_trip(values),
             LightVector::Position => light.place(values, &modelview),
             LightVector::SpotDirection => light.aim([x, y, z], &modelview),
         }
@@ -505,17 +506,19 @@ impl Context {
     /// - 変える: self
     /// - 失敗: 何も変えない @test(unknown_words_change_nothing)
     fn set_material(&mut self, face: u32, name: u32, value: Given) -> Result<(), GlError> {
-        let face = known(Face::new(face))?;
+        // 値を面の語より先に確かめる (知らない面でも、範囲の外の鋭さは GL_INVALID_VALUE)。
         let value = match name {
-            SHININESS => MaterialValue::Shininess(value.first()),
+            SHININESS => MaterialValue::Shininess(Shininess::new(value.first())?),
             COLOR_INDEXES => {
                 let [ambient, diffuse, specular, _] = value.many()?;
                 MaterialValue::Indexes([ambient, diffuse, specular])
             }
             _ => MaterialValue::Color(known(Tracked::new(name))?, value.many()?),
         };
+        let face = known(Face::new(face))?;
         let tracking = self.groups.enables.has(Cap::ColorMaterial);
-        self.groups.lighting.set_material(face, value, tracking, Scales::new(self.format))
+        self.groups.lighting.set_material(face, value, tracking, Scales::new(self.format));
+        Ok(())
     }
 
     /// GL_COLOR_MATERIAL が入っていれば、今の色を追う材質の色に写す。
@@ -634,10 +637,10 @@ mod tests {
         for command in [Command::Begin(0), Command::Flush, Command::PushMatrix, Command::PushAttrib(0), Command::Light(0x4000, 0x1205, Given::One(1.0))] {
             assert_eq!(now.apply(&command), Err(GlError::InvalidOperation));
         }
-        for command in [Command::Color([0.5; 4]), Command::Normal([0.0; 3]), Command::Index(4.0), Command::Edge(false), Command::Material(0x404, 0x1601, Given::One(3.0)), Command::End] {
+        for command in [Command::Color([0.5; 4]), Command::Normal([0.0; 3]), Command::Index(4.0), Command::Edge(0), Command::Material(0x404, 0x1601, Given::One(3.0)), Command::End] {
             now.apply(&command).unwrap();
         }
-        assert_eq!((now.drawing, now.groups.current.index, now.groups.current.edge), (None, 4.0, false));
+        assert_eq!((now.drawing, now.groups.current.index, now.groups.current.edge), (None, 4.0, 0));
     }
 
     #[test]

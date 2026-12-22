@@ -1,28 +1,12 @@
 //! 光と材質の状態 (glLight・glLightModel・glMaterial・glColorMaterial、kikizake の opengl の light-*、Windows 実機)。
 
 use crate::error::GlError;
-use crate::format::Format;
-use crate::matrix::{Matrix, narrow};
+use crate::format::{Format, Kind};
+use crate::matrix::Matrix;
 use crate::names::{Face, gl_enum};
 
 /// 光の数 (GL_MAX_LIGHTS)。
 pub const LIGHTS: usize = 8;
-/// 赤が 8 ビットの形式の、初めの場面の環境光 (0.2 より 2 ulp 大きい)。
-const AMBIENT_8: f32 = f32::from_bits(0x3e4c_cccf);
-/// 整数の色の成分に掛ける倍率 (2^-32 より 5 ulp 大きい)。
-const INT_SCALE: f32 = f32::from_bits(0x2f80_0005);
-
-/// 整数の色の成分 (glLightiv・glMaterialiv・glLightModeliv)。
-///
-/// # 契約
-/// - 後: `2 value + 1` を単精度に丸めて倍率を掛けた値。最も大きい整数はほぼ 1、最も小さい整数はほぼ -1 @test(integer_colors_follow_the_measured_scale)
-///
-/// 篩型で絞らない: ゲストの渡すどの整数でも
-#[must_use]
-#[flux_rs::spec(fn(i32) -> f32)]
-pub fn color_component(value: i32) -> f32 {
-    narrow(2.0 * f64::from(value) + 1.0) * INT_SCALE
-}
 
 /// 色の成分の倍率: 形式の成分の最も大きい値。無いアルファは 8 ビットとして扱う。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -32,15 +16,18 @@ impl Scales {
     /// 形式 `format` の倍率。
     ///
     /// # 契約
-    /// - 後: 赤・緑・青・アルファの `2^ビット数 - 1` @test(emission_is_kept_in_the_channels_scale)
+    /// - 後: 赤・緑・青・アルファの `2^ビット数 - 1`。色の番号の形式は 1 @test(emission_is_kept_in_the_channels_scale) @test(sake::guests glcalc::the_default_host_matches_windows)
     #[must_use]
     pub fn new(format: Format) -> Scales {
+        if matches!(format.kind, Kind::Index) {
+            return Scales([1.0; 4]);
+        }
         let [(red, _), (green, _), (blue, _)] = format.channels();
         let alpha = if format.alpha_bits() == 0 { 8 } else { format.alpha_bits() };
         Scales([red, green, blue, alpha].map(|bits| f32::from(u8::MAX.checked_shr(u8::BITS.saturating_sub(u32::from(bits))).unwrap_or(0))))
     }
 
-    /// 色を成分の倍率に掛け、逆数を掛けて戻した値 (環境光・放射・霧の色はこの形で覚える)。
+    /// 色を成分の倍率に掛け、逆数を掛けて戻した値 (光の色・場面の環境光・放射・霧の色はこの形で覚える)。
     ///
     /// # 契約
     /// - 後: 成分ごとの `(v * 倍率) * (1 / 倍率)` @test(emission_is_kept_in_the_channels_scale)
@@ -106,13 +93,40 @@ impl MaterialColor {
     const ALL: [MaterialColor; 4] = [MaterialColor::Ambient, MaterialColor::Diffuse, MaterialColor::Specular, MaterialColor::Emission];
 }
 
+/// 鏡面の鋭さ (0 から 128)。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shininess(f32);
+
+impl Shininess {
+    /// 初めの鋭さ。
+    const START: Shininess = Shininess(0.0);
+
+    /// 鋭さ `value`。
+    ///
+    /// # 契約
+    /// - 拒む: 0 から 128 でなければ [`GlError::InvalidValue`] @test(shininess_has_a_range)
+    /// - 後: 渡された値 @test(shininess_has_a_range)
+    pub fn new(value: f32) -> Result<Shininess, GlError> {
+        if (0.0..=128.0).contains(&value) { Ok(Shininess(value)) } else { Err(GlError::InvalidValue) }
+    }
+
+    /// 値。
+    ///
+    /// # 契約
+    /// - 後: 0 から 128 @test(shininess_has_a_range)
+    #[must_use]
+    pub const fn get(self) -> f32 {
+        self.0
+    }
+}
+
 /// glMaterial の引数。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MaterialValue {
     /// 色 (一つか、環境光と拡散光)。
     Color(Tracked, [f32; 4]),
-    /// 鏡面の鋭さ (0 から 128)。
-    Shininess(f32),
+    /// 鏡面の鋭さ。
+    Shininess(Shininess),
     /// 色の番号 (環境光・拡散光・鏡面光)。
     Indexes([f32; 3]),
 }
@@ -129,7 +143,7 @@ pub struct Material {
     /// 放射。
     pub emission: [f32; 4],
     /// 鏡面の鋭さ。
-    pub shininess: f32,
+    pub shininess: Shininess,
     /// 色の番号。
     pub indexes: [f32; 3],
 }
@@ -141,7 +155,7 @@ impl Material {
         diffuse: [0.8, 0.8, 0.8, 1.0],
         specular: [0.0, 0.0, 0.0, 1.0],
         emission: [0.0, 0.0, 0.0, 1.0],
-        shininess: 0.0,
+        shininess: Shininess::START,
         indexes: [0.0, 1.0, 1.0],
     };
 
@@ -318,13 +332,13 @@ impl Lighting {
     /// 初めの状態。
     ///
     /// # 契約
-    /// - 後: 仕様の表 6.8・6.9 の初めの値。場面の環境光は 0.2 で、赤が 8 ビットの形式だけは 2 ulp 大きい @test(lights_start_as_the_specification_says)
+    /// - 後: 仕様の表 6.8・6.9 の初めの値。場面の環境光の 0.2 は、成分の倍率を二度往復させた値 @test(lights_start_as_the_specification_says)
     #[must_use]
-    pub const fn new(format: Format) -> Lighting {
-        let ambient = if matches!(format.channels(), [(8, _), _, _]) { AMBIENT_8 } else { 0.2 };
+    pub fn new(format: Format) -> Lighting {
+        let scales = Scales::new(format);
         let other = Light::start(false);
         Lighting {
-            scene: [ambient, ambient, ambient, 1.0],
+            scene: scales.round_trip(scales.round_trip([0.2, 0.2, 0.2, 1.0])),
             local_viewer: false,
             two_sided: false,
             materials: [Material::START; 2],
@@ -353,16 +367,9 @@ impl Lighting {
     /// 材質を変える (glMaterial)。`tracking` は GL_COLOR_MATERIAL が入っているか。
     ///
     /// # 契約
-    /// - 拒む: 0 から 128 でない鋭さは [`GlError::InvalidValue`] @test(tracked_colors_ignore_material_calls)
     /// - 後: `face` の材質の値。今の色が追っている色は変えない @test(tracked_colors_ignore_material_calls)
     /// - 変える: self
-    /// - 失敗: 何も変えない @test(tracked_colors_ignore_material_calls)
-    pub fn set_material(&mut self, face: Face, value: MaterialValue, tracking: bool, scales: Scales) -> Result<(), GlError> {
-        if let MaterialValue::Shininess(shininess) = value
-            && !(0.0..=128.0).contains(&shininess)
-        {
-            return Err(GlError::InvalidValue);
-        }
+    pub fn set_material(&mut self, face: Face, value: MaterialValue, tracking: bool, scales: Scales) {
         let (tracked_face, tracked) = self.tracking;
         let [front, back] = &mut self.materials;
         for (side, material) in [(Face::Front, front), (Face::Back, back)] {
@@ -380,7 +387,6 @@ impl Lighting {
                 MaterialValue::Indexes(indexes) => material.indexes = indexes,
             }
         }
-        Ok(())
     }
 }
 

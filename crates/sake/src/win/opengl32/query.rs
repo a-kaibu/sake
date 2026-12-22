@@ -34,7 +34,7 @@ pub static APIS: [Api; 12] = [
 /// - 拒む: 今の文脈が無いか、`ask` が拒めば `None`
 /// - 後: `ask` の答え。拒まれた誤りは文脈が覚える @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
-fn ask<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&Context) -> Result<T, GlError>) -> Option<T> {
+fn ask<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut Context) -> Result<T, GlError>) -> Option<T> {
     let thread = ctx.thread();
     let state = ctx.dll_mut().current_state(thread)?;
     match ask(state) {
@@ -189,7 +189,7 @@ fn get_clip_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (plane, at): (u32, Va)) -> Re
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, ()) -> Result<Reply, End>)]
 fn get_error(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let error = ctx.dll_mut().current_state(thread).and_then(Context::ask_error);
+    let error = ctx.dll_mut().current_state(thread).map_or(Some(GlError::InvalidOperation), Context::ask_error);
     Ok(Reply::Return(error.map_or(0, GlError::code)))
 }
 

@@ -158,18 +158,15 @@ impl Matrix {
         Matrix([a.map(|v| v * x), b.map(|v| v * y), c.map(|v| v * z), d])
     }
 
-    /// 軸の周りの `degrees` 度の回転 (glRotate)。軸の長さが 0 なら単位行列。
+    /// 軸の周りの `degrees` 度の回転 (glRotate)。軸の長さが 0 なら軸を縮めない。
     ///
     /// # 契約
     /// - 後: 軸を長さの逆数で縮め、単精度のラジアンの正弦と余弦を倍精度で求めて丸め、残りを単精度で計算した行列。
-    ///   長さが 0 か NaN なら単位行列 @test(steps_match_the_measured_bits)
+    ///   長さが 0 の軸は縮めない (対角の始めの三つが余弦になる) @test(steps_match_the_measured_bits) @test(sake::guests glcalc::the_default_host_matches_windows)
     #[must_use]
     pub fn rotation(degrees: f32, x: f32, y: f32, z: f32) -> Matrix {
         let length = (x * x + y * y + z * z).sqrt();
-        if length.is_nan() || length <= 0.0 {
-            return Matrix::IDENTITY;
-        }
-        let shrink = 1.0 / length;
+        let shrink = if length == 0.0 { 1.0 } else { 1.0 / length };
         let (x, y, z) = (x * shrink, y * shrink, z * shrink);
         let (sine, cosine) = libm::sincos(f64::from(degrees * RADIANS));
         let (s, c) = (narrow(sine), narrow(cosine));
@@ -206,17 +203,18 @@ impl Matrix {
     ///
     /// # 契約
     /// - 拒む: 向かい合う二つの面が同じか、手前か奥の面が正でなければ [`GlError::InvalidValue`]
-    /// - 後: 倍精度で計算して一度だけ単精度に丸めた投影 @test(projections_are_rounded_once)
+    /// - 後: 面の間を単精度に丸め、残りを倍精度で計算して単精度に丸めた投影 @test(projections_are_rounded_once) @test(sake::guests glcalc::the_default_host_matches_windows)
     pub fn frustum(planes: &Planes) -> Result<Matrix, GlError> {
         let Planes { left, right, bottom, top, near, far } = *planes;
         if planes.flat() || near <= 0.0 || far <= 0.0 {
             return Err(GlError::InvalidValue);
         }
+        let [width, height, depth] = [right - left, top - bottom, far - near].map(|size| f64::from(narrow(size)));
         Ok(Matrix([
-            [narrow(2.0 * near / (right - left)), 0.0, 0.0, 0.0],
-            [0.0, narrow(2.0 * near / (top - bottom)), 0.0, 0.0],
-            [narrow((right + left) / (right - left)), narrow((top + bottom) / (top - bottom)), narrow(-(far + near) / (far - near)), -1.0],
-            [0.0, 0.0, narrow(-2.0 * far * near / (far - near)), 0.0],
+            [narrow(2.0 * near / width), 0.0, 0.0, 0.0],
+            [0.0, narrow(2.0 * near / height), 0.0, 0.0],
+            [narrow((right + left) / width), narrow((top + bottom) / height), narrow(-(far + near) / depth), -1.0],
+            [0.0, 0.0, narrow(-2.0 * far * near / depth), 0.0],
         ]))
     }
 }

@@ -302,6 +302,36 @@ impl Format {
         }
     }
 
+    /// 色の番号のビット数 (GL_INDEX_BITS)。
+    ///
+    /// # 契約
+    /// - 後: 色のビット数。8 を超えない (色の形式でも同じ) @test(indexes_have_at_most_eight_bits)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u8)]
+    ///
+    /// 篩型で絞らない: 決まった数の一つを返すだけ
+    pub const fn index_bits(self) -> u8 {
+        match self.color {
+            Color::Bits32 | Color::Bits24 | Color::Bits16 | Color::Bits8 => 8,
+            Color::Bits4 => 4,
+        }
+    }
+
+    /// 色の番号のビット。
+    ///
+    /// # 契約
+    /// - 後: 下から [`Format::index_bits`] 個のビット @test(indexes_have_at_most_eight_bits)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32)]
+    ///
+    /// 篩型で絞らない: 決まった数の一つを返すだけ
+    pub const fn index_mask(self) -> u32 {
+        match self.color {
+            Color::Bits32 | Color::Bits24 | Color::Bits16 | Color::Bits8 => 0xff,
+            Color::Bits4 => 0xf,
+        }
+    }
+
     /// 累積の面。
     ///
     /// # 契約

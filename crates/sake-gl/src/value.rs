@@ -29,20 +29,31 @@ pub const fn truncated(value: f32) -> i32 {
     if value >= -2_147_483_648.0 && value < 2_147_483_648.0 { value as i32 } else { i32::MIN }
 }
 
+/// 浮動小数点数を最も近い整数にする。
+///
+/// # 契約
+/// - 後: 四捨五入 (半分は 0 から遠い方) した整数。範囲の外と NaN は 0x80000000 @test(integers_follow_the_measured_rules)
+///
+/// 篩型で絞らない: どの整数もありうる
+#[must_use]
+#[flux_rs::spec(fn(f32) -> i32)]
+pub fn nearest(value: f32) -> i32 {
+    truncated(value.round())
+}
+
 impl Value {
     /// glGetIntegerv の値。
     ///
     /// # 契約
-    /// - 後: 整数はそのまま、浮動小数点数は四捨五入 (半分は 0 から遠い方、範囲の外は端)、色は 2147482496 倍を切り捨てた整数、真偽は 0 か 1 @test(integers_follow_the_measured_rules)
+    /// - 後: 整数はそのまま、浮動小数点数は [`nearest`]、色は 2147482496 倍を切り捨てた整数、真偽は 0 か 1 @test(integers_follow_the_measured_rules)
     ///
     /// 篩型で絞らない: どの整数もありうる
     #[must_use]
     #[flux_rs::spec(fn(Self) -> i32)]
-    #[expect(clippy::as_conversions, clippy::cast_possible_truncation, reason = "範囲の外を端にする変換は as だけが持つ")]
     pub fn integer(self) -> i32 {
         match self {
             Value::Int(value) => value,
-            Value::Float(value) => value.round() as i32,
+            Value::Float(value) => nearest(value),
             Value::Color(value) => truncated((value * COLOR_SCALE).floor()),
             Value::Bool(value) => i32::from(value),
         }
@@ -94,7 +105,7 @@ mod tests {
     #[test]
     fn integers_follow_the_measured_rules() {
         let ints = [Value::Int(-5), Value::Float(2.5), Value::Float(-2.5), Value::Float(1e20), Value::Bool(true)].map(Value::integer);
-        assert_eq!(ints, [-5, 3, -3, i32::MAX, 1]);
+        assert_eq!(ints, [-5, 3, -3, i32::MIN, 1]);
         assert_eq!([1.0, 0.0, -1.0, 2.0].map(|v| Value::Color(v).integer()), [2_147_482_496, 0, -2_147_482_496, i32::MIN]);
         assert_eq!([1.9, -1.9, f32::NAN, 3e9].map(truncated), [1, -1, i32::MIN, i32::MIN]);
     }

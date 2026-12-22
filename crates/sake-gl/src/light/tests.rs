@@ -1,4 +1,4 @@
-use super::{Light, LightScalar, Lighting, Material, MaterialValue, Scales, Tracked, color_component};
+use super::{Light, LightScalar, Lighting, Material, MaterialValue, Scales, Shininess, Tracked};
 use crate::error::GlError;
 use crate::format::{Format, Number};
 use crate::matrix::Matrix;
@@ -9,18 +9,14 @@ fn format(number: u32) -> Format {
 }
 
 #[test]
-fn integer_colors_follow_the_measured_scale() {
-    assert_eq!([0, i32::MAX, i32::MIN].map(|v| color_component(v).to_bits()), [0x2f80_0005, 0x3f80_0005, 0xbf80_0005]);
-}
-
-#[test]
 fn emission_is_kept_in_the_channels_scale() {
     let kept = |number, value| Scales::new(format(number)).round_trip([value; 4]).map(f32::to_bits);
     // 霧の色の 0.668 は 8 ビットで 0x3f2b020d、0.941 は 5 ビットで 0x3f70e560 に読める (fog-rects-*)。アルファは 8 ビット。
     assert_eq!(kept(1, 0.668), [0x3f2b_020d; 4]);
     assert_eq!(kept(19, 0.941)[..3], [0x3f70_e560; 3]);
+    assert_eq!(kept(9, 0.668), [0.668f32.to_bits(); 4]);
     let mut lighting = Lighting::new(format(1));
-    lighting.set_material(Face::Front, MaterialValue::Color(Tracked::Emission, [0.668; 4]), false, Scales::new(format(1))).unwrap();
+    lighting.set_material(Face::Front, MaterialValue::Color(Tracked::Emission, [0.668; 4]), false, Scales::new(format(1)));
     assert_eq!(lighting.materials, [Material { emission: [f32::from_bits(0x3f2b_020d); 4], ..Material::START }, Material::START]);
 }
 
@@ -34,6 +30,7 @@ fn lights_start_as_the_specification_says() {
     let ambient = |number| Lighting::new(format(number)).scene.map(f32::to_bits);
     assert_eq!(ambient(1), [0x3e4c_cccf, 0x3e4c_cccf, 0x3e4c_cccf, 0x3f80_0000]);
     assert_eq!(ambient(19), [0x3e4c_cccd, 0x3e4c_cccd, 0x3e4c_cccd, 0x3f80_0000]);
+    assert_eq!(ambient(25), [0x3e4c_cccd, 0x3e4c_cccd, 0x3e4c_ccce, 0x3f80_0000]);
     assert_eq!((first.position, first.direction, first.cutoff), ([0.0, 0.0, 1.0, 0.0], [0.0, 0.0, -1.0], 180.0));
 }
 
@@ -83,17 +80,22 @@ fn tracked_colors_ignore_material_calls() {
     let mut lighting = Lighting::new(format(1));
     lighting.tracking = (Face::Front, Tracked::Diffuse);
     lighting.track(red, scales);
-    lighting.set_material(Face::FrontAndBack, MaterialValue::Color(Tracked::AmbientAndDiffuse, blue), true, scales).unwrap();
+    lighting.set_material(Face::FrontAndBack, MaterialValue::Color(Tracked::AmbientAndDiffuse, blue), true, scales);
     assert_eq!(lighting.materials, [Material { ambient: blue, diffuse: red, ..Material::START }, Material { ambient: blue, diffuse: blue, ..Material::START }]);
-    lighting.set_material(Face::FrontAndBack, MaterialValue::Color(Tracked::Diffuse, blue), false, scales).unwrap();
+    lighting.set_material(Face::FrontAndBack, MaterialValue::Color(Tracked::Diffuse, blue), false, scales);
     assert_eq!(lighting.materials.map(|material| material.diffuse), [blue; 2]);
-    assert_eq!(lighting.set_material(Face::Back, MaterialValue::Shininess(128.5), false, scales), Err(GlError::InvalidValue));
-    lighting.set_material(Face::Back, MaterialValue::Shininess(128.0), false, scales).unwrap();
-    lighting.set_material(Face::Front, MaterialValue::Indexes([1.0, 2.0, 3.0]), false, scales).unwrap();
-    assert_eq!(lighting.materials.map(|material| (material.shininess, material.indexes)), [(0.0, [1.0, 2.0, 3.0]), (128.0, [0.0, 1.0, 1.0])]);
+    lighting.set_material(Face::Back, MaterialValue::Shininess(Shininess::new(128.0).unwrap()), false, scales);
+    lighting.set_material(Face::Front, MaterialValue::Indexes([1.0, 2.0, 3.0]), false, scales);
+    assert_eq!(lighting.materials.map(|material| (material.shininess.get(), material.indexes)), [(0.0, [1.0, 2.0, 3.0]), (128.0, [0.0, 1.0, 1.0])]);
     lighting.tracking = (Face::Back, Tracked::Specular);
     lighting.track(red, scales);
     lighting.tracking = (Face::FrontAndBack, Tracked::Emission);
     lighting.track(blue, scales);
     assert_eq!(lighting.materials.map(|material| (material.specular, material.emission)), [([0.0, 0.0, 0.0, 1.0], blue), (red, blue)]);
+}
+
+#[test]
+fn shininess_has_a_range() {
+    assert_eq!([0.0, 9.5, 128.0].map(|value| Shininess::new(value).unwrap().get()), [0.0, 9.5, 128.0]);
+    assert_eq!([-0.5, 128.5, f32::NAN].map(Shininess::new), [Err(GlError::InvalidValue); 3]);
 }

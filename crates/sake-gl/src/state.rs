@@ -18,8 +18,8 @@ pub struct Current {
     pub index: f32,
     /// 法線。
     pub normal: [f32; 3],
-    /// 辺の印。
-    pub edge: bool,
+    /// 辺の印 (glEdgeFlag のバイトのまま。0 でなければ辺)。
+    pub edge: u8,
 }
 
 /// 線 (GL_LINE_BIT)。
@@ -53,8 +53,8 @@ pub struct Polygon {
 pub struct DepthBuffer {
     /// 比べ方。
     pub compare: Compare,
-    /// 書くか。
-    pub write: bool,
+    /// 書くか (glDepthMask のバイトのまま。0 でなければ書く)。
+    pub write: u8,
     /// 消す値 (倍精度のまま覚える)。
     pub clear: f64,
 }
@@ -201,13 +201,13 @@ impl Groups {
     pub fn new(format: Format, width: u32, height: u32) -> Groups {
         let area = Area { x: 0, y: 0, width, height };
         let index_mask = match format.kind {
-            Kind::Index => u32::MAX.checked_shr(u32::BITS.saturating_sub(u32::from(format.color.bits()))).unwrap_or(0),
+            Kind::Index => format.index_mask(),
             Kind::Rgb | Kind::Rgba => 0,
         };
         let stencil = u8::MAX.checked_shr(u8::BITS.saturating_sub(u32::from(STENCIL_BITS))).unwrap_or(0);
         Groups {
             enables: Enables::default(),
-            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], edge: true },
+            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], edge: 1 },
             point_size: 1.0,
             line: Line { width: 1.0, factor: 1, pattern: 0xffff },
             polygon: Polygon { cull: Face::Back, front: Winding::Ccw, modes: [PolygonMode::Fill; 2], offset_factor: 0.0, offset_units: 0.0 },
@@ -215,7 +215,7 @@ impl Groups {
             lighting: Lighting::new(format),
             fog: Fog::START,
             transfer: Transfer::START,
-            depth: DepthBuffer { compare: Compare::Less, write: true, clear: 1.0 },
+            depth: DepthBuffer { compare: Compare::Less, write: 1, clear: 1.0 },
             clear_accum: [0.0; 4],
             stencil: StencilBuffer { compare: Compare::Always, reference: 0, mask: stencil, operations: [StencilOp::Keep; 3], write: stencil, clear: 0 },
             viewport: Viewport { area: area.held(), depth: [0.0, 1.0] },
@@ -292,7 +292,7 @@ mod tests {
 
     #[test]
     fn contexts_start_as_measured() {
-        assert_eq!((groups(1).color.index_mask, groups(9).color.index_mask, groups(29).color.index_mask), (0, u32::MAX, 0xff));
+        assert_eq!((groups(1).color.index_mask, groups(9).color.index_mask, groups(29).color.index_mask), (0, 0xff, 0xff));
         assert_eq!((groups(1).stencil.mask, groups(1).viewport.area.width), (0xff, 16));
     }
 
@@ -315,7 +315,7 @@ mod tests {
         changed.lighting.two_sided = true;
         changed.fog.density = 5.0;
         changed.transfer.map_color = true;
-        changed.depth.write = false;
+        changed.depth.write = 0;
         changed.clear_accum = [1.0; 4];
         changed.stencil.clear = 5;
         changed.viewport.depth = [1.0, 0.0];

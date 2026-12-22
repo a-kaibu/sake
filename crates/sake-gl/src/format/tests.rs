@@ -94,3 +94,9 @@ fn sides_follow_the_buffers() {
     assert_eq!(words(&|side| double.read(side)), [0x400, 0x402, 0x404, 0x405, 0x406]);
     assert_eq!([Side::None, Side::FrontAndBack, Side::Back].map(|side| single.read(side)), [Err(GlError::InvalidEnum), Err(GlError::InvalidEnum), Err(GlError::InvalidOperation)]);
 }
+
+#[test]
+fn indexes_have_at_most_eight_bits() {
+    let formats = [1, 9, 13, 19, 25, 29, 31, 36].map(|number| Number::new(number).unwrap().format());
+    assert_eq!(formats.map(|format| (format.index_bits(), format.index_mask())), [(8, 0xff), (8, 0xff), (8, 0xff), (8, 0xff), (8, 0xff), (8, 0xff), (4, 0xf), (4, 0xf)]);
+}
