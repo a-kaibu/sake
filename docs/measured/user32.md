@@ -427,6 +427,13 @@
 - 見えて前にいるウィンドウへもう一度 SW_SHOW すると、何も送らず、答えは 0 でない値、最後のエラーは変わらない。
 - CI の実機 (Windows Server 2025) は、前のゲストのウィンドウが前面を持ったまま終わるので、このゲストのプロセスは前面を取れない: WM_NCACTIVATE は 0 で、壊すときの WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS が来ない (順を変えた二度の実行で同じ。scripts/ci/windows-2025/showpoparea.diff)。
 
+## 大きさを変えられる枠つきのウィンドウの MoveWindow (guest/movequiet.golden、CI の windows-2025、2026-12-22、体験版 113f)
+
+- 負の幅と高さは WM_WINDOWPOSCHANGING の前に 0 になる。描き直しを求めなければ WM_WINDOWPOSCHANGING の旗に SWP_NOREDRAW が付くだけで、隠れたウィンドウの後の列は同じ。
+- 今の長方形と同じかは、WM_GETMINMAXINFO の答えに収めた長方形で決まる。手続きが SM_CXMINTRACK (136)・SM_CYMINTRACK (39) より小さい ptMinTrackSize を書いても、その大きさより小さくはならない。
+- WM_SIZE の中で同じウィンドウを動かすと、内側の MoveWindow が全部の列を送り、外側はそのまま終わる。
+- 見えて活性のウィンドウを同じ長方形へ動かすと WM_WINDOWPOSCHANGING (と WM_GETMINMAXINFO) だけ。
+
 ## 太い枠の重なるウィンドウのシステムメニューと枠を変える SetWindowPos (guest/sysmenuthick.golden、808、2026-12-20)
 
 - WS_OVERLAPPEDWINDOW (WS_CLIPCHILDREN つき) の隠れた重なるウィンドウの GetSystemMenu(FALSE) は、題名の欄のあるポップアップと同じ 7 つの項目 (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE) で、何度呼んでも同じハンドル。最後のエラーは変えない。
@@ -526,6 +533,13 @@
 - ウィンドウの無いプロセスの ChangeDisplaySettingsA は最後のエラーを変えない。一覧に無い大きさは -2。大きさが変わるとカーソルは新しい画面の中央へ動く。
 - GetSystemMetrics・GetDeviceCaps・SPI_GETWORKAREA・画面の長方形は大きさの差だけ動く。他の番号は 1024x768 と同じ。
 
+## 画面の装置の列挙 (guest/enumdev.golden、CI の windows-2025、2026-12-22、体験版 113f)
+
+- EnumDisplayDevicesA・W は cb を読み (読めなければそこの access violation)、cb の後から cb バイト目までを前から 0 にし (書けない番地に当たればそこの access violation。その前までは 0)、装置の名を読み、見つかれば欄を埋める。cb と最後のエラーは変えない。cb が 4 以下なら何も書かずに答えだけを返す。
+- A 版は cb に全部が収まる欄だけを埋め (欄の終わりは 36・164・168・296・424)、残りは 0。W 版は 840 バイトの構造体を cb で切って写す。
+- W 版は cb が 844 を超えて成功すると、844 バイト目から後ろに初期化していないスタックの中身を写す (走らせるたびに違う) ので、sake は断る。失敗すれば 0 のまま。
+- 画面の装置もモニターも番号 0 の一つだけ。モニターの名 (`\\.\DISPLAY1\Monitor0`)・空の名・知らない名は FALSE。{…} の中の番号は機械ごとに違うので golden では `*`。
+
 ## 画面の設定 (guest/screen.golden、CI の Windows、体験版 4907)
 
 - ENUM_REGISTRY_SETTINGS は ENUM_CURRENT_SETTINGS と同じ値。装置名は `\\.\DISPLAY1` (大文字と小文字は同じ) が NULL と同じ
@@ -550,6 +564,12 @@
 - WM_LBUTTONDOWN を IsDialogMessageA に渡すと、前のフォーカスが押しボタンで新しい方がそうでなければ DM_GETDEFID を送り、最後のエラーを 0 にして、フォーカスを移して押す。
 - BM_GETSTATE は印 (1)・押している (4)・フォーカス (8)・捕まえている間の 0x60 の和。捕まえている間に外へ出ると放した形、戻ると押した形に描き直す。放すと WM_COMMAND を送り、カーソルの位置の WM_SETCURSOR と WM_MOUSEMOVE が続く。
 - Tab はフォーカスを移し (最後のエラー 0)、押しボタンから他へ移るときは後で DM_GETDEFID を送る。Space は押すと押した形、放すと WM_COMMAND。押しボタンの上の Enter は WM_COMMAND (番号、ボタン)、Escape は WM_COMMAND (2、NULL)。どれも IsDialogMessageA は TRUE。
+
+## 見えるウィンドウの枠を変える SetWindowPos と重なりの先頭 (guest/reframeshown.golden、CI の windows-2025、2026-12-22、体験版 113f)
+
+- 見えて活性のウィンドウの 0x233 は、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の間に WM_NCPAINT (画面に見える枠と、描き直しを待つ領域) と WM_ERASEBKGND (DC は待つ領域だけに描ける。待つ領域が無くても送る) を送る。InvalidateRect が消去を求めていなくても、待つ領域は背景で消える。クライアントの他の画素は残り、WM_PAINT は後で来る。最後のエラーは変えない。
+- HWND_TOP は、もう先頭にあるウィンドウには SWP_NOZORDER が付く。既定の IME のウィンドウは、スレッドで最初の最上位のウィンドウを持ち主にして、そのすぐ上にある。SWP_NOOWNERZORDER なら、ウィンドウだけがその上へ出る。付けなければ組ごと動くので、持ち主は IME のウィンドウの下になり、もう一度呼んでも SWP_NOZORDER は付かない。作る・見せる・活性にするときも組ごと動く。二つ目のウィンドウは組にならない。
+- 0x33 が最後のエラーを 0 にするのは、組のあるウィンドウだけ。
 
 ## 見えるフォームの移動と大きさの変更・WindowFromPoint (guest/formmove・qlieform.golden、808、2026-12-22、体験版 b502)
 

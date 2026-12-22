@@ -1572,6 +1572,8 @@ sake::guests endstray::any_working_host_matches_windows
 sake::guests endstray::the_default_host_matches_windows
 sake::guests entryret::any_working_host_matches_windows
 sake::guests entryret::the_default_host_matches_windows
+sake::guests enumdev::any_working_host_matches_windows
+sake::guests enumdev::the_default_host_matches_windows
 sake::guests enumfonts_matches_japanese_windows
 sake::guests environ::any_working_host_matches_windows
 sake::guests environ::the_default_host_matches_windows
@@ -2012,6 +2014,8 @@ sake::guests monitorw::any_working_host_matches_windows
 sake::guests monitorw::the_default_host_matches_windows
 sake::guests movecopy::any_working_host_matches_windows
 sake::guests movecopy::the_default_host_matches_windows
+sake::guests movequiet::any_working_host_matches_windows
+sake::guests movequiet::the_default_host_matches_windows
 sake::guests movewin::any_working_host_matches_windows
 sake::guests movewin::the_default_host_matches_windows
 sake::guests msgfilter::any_working_host_matches_windows
@@ -2170,6 +2174,8 @@ sake::guests quitqueue::any_working_host_matches_windows
 sake::guests quitqueue::the_default_host_matches_windows
 sake::guests rdtsc::any_working_host_matches_windows
 sake::guests rdtsc::the_default_host_matches_windows
+sake::guests reframeshown::any_working_host_matches_windows
+sake::guests reframeshown::the_default_host_matches_windows
 sake::guests registry::any_working_host_matches_windows
 sake::guests registry::the_default_host_matches_windows
 sake::guests regopen::any_working_host_matches_windows
