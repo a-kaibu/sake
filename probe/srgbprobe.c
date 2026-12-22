@@ -13,7 +13,7 @@ typedef void(WINAPI *COPY_ALL)(void *context, void *to, void *from);
 typedef DWORD(WINAPI *MAP)(void *context, void *resource, DWORD sub, DWORD kind, DWORD flags, void *out);
 typedef void(WINAPI *UNMAP)(void *context, void *resource, DWORD sub);
 typedef void(WINAPI *UPDATE)(void *context, void *to, DWORD sub, const DWORD *box, const void *data, DWORD row, DWORD slice);
-static const char VS[] = "float4 main(uint i : SV_VertexID) : SV_Position { return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, 0, 1); }";
+static const char VS[] = "float4 main(uint i : SV_VertexID) : SV_Position { return float4(i == 2 ? 3 : -1, i == 1 ? 3 : -1, 0, 1); }";
 static const char PS[] = "Texture2D<float4> t : register(t0); float4 main(float4 p : SV_Position) : SV_Target { return t.Load(int3(p.xy, 0)); }";
 static void *shader(const char *source, DWORD size, const char *target, DWORD slot) {
     void *code = NULL, *errors = NULL, *made = NULL;
