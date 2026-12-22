@@ -4,6 +4,7 @@
 //! 参照の数を一つの表で数える)。
 
 pub mod cases;
+mod constants;
 pub(in crate::win) mod bind;
 mod clear;
 mod context;
@@ -14,6 +15,7 @@ pub(in crate::win) mod dxbc;
 mod encode;
 mod features;
 pub(in crate::win) mod formats;
+mod input;
 mod map;
 #[cfg(kani)]
 mod proofs;
