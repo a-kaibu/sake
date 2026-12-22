@@ -13,7 +13,7 @@ pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
 pub(crate) mod control;
-mod draw;
+pub(in crate::win) mod draw;
 pub(crate) use self::draw::erase_background;
 pub mod object;
 pub(in crate::win) mod packed;

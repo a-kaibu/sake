@@ -99,6 +99,7 @@ mod replay;
 mod rules;
 mod scope;
 mod shared_libraries;
+mod surface_caps;
 mod session;
 mod size;
 mod ssa;

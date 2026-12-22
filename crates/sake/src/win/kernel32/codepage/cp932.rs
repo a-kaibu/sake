@@ -146,6 +146,12 @@ pub fn is_lead(byte: u8) -> bool {
 /// 篩型で絞らない: 字やバイトはどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u16, bool) -> Encoded)]
 pub fn encode(unit: u16, best_fit: bool) -> Encoded {
+    // ASCII はどちらの変換でも同じバイト (guest/cp932.golden)。ゲームの文字列のほとんどなので表を引かない。
+    if let Ok(byte) = u8::try_from(unit)
+        && byte.is_ascii()
+    {
+        return Encoded::One(byte);
+    }
     let found = ENCODE.binary_search_by_key(&unit, |(key, _, _)| *key).ok().and_then(|at| ENCODE.get(at));
     match found {
         Some((_, best, _)) if best_fit => *best,

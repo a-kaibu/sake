@@ -24,7 +24,8 @@ fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> W
     Window {
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: Vec::new(), user_data: 0,
         extra: Vec::new(), life: Life::Alive, visible: false, update: crate::win::gdi32::surface::Region::default(), erase: false, unerased: false,
-        surface: Vec::new(), drawn: false, size_pending: false, caption_icons_asked: false, unframed: false, deactivations: 0, props: Vec::new(), menu: None, big_icon: 0, system_menu: None,
+        canvas: crate::win::user32::canvas::Canvas::default(),
+        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, unframed: false, deactivations: 0, props: Vec::new(), menu: None, big_icon: 0, system_menu: None,
         shutdown_reason: false, family, children, role: Role::Guest,
     }
 }
@@ -121,4 +122,22 @@ fn rows_outside_either_surface_are_refused() {
     assert_eq!(run((4, 4), (0, -2), (4, 4), 1), None);
     assert_eq!(run((4, 4), (4, 0), (4, 4), 0), None);
     assert_eq!(run((4, 4), (-4, 0), (4, 4), 0), None);
+}
+
+/// 子に描いた画素は、いちばん上の親の面の子の所に入り、親をホストへ見せるときに一度だけ渡る。親の外と拒んだ描き方は残らない。
+#[test]
+fn a_child_draws_on_the_surface_the_host_sees() {
+    let mut user = User::default();
+    user.windows.insert(Hwnd(2), window(rect(10, 20, 3, 2), 0, Family::Top, vec![Hwnd(4)]));
+    user.windows.insert(Hwnd(4), window(rect(12, 20, 2, 1), 0, Family::Child { parent: Hwnd(2), id: 1 }, Vec::new()));
+    assert_eq!(user.take_drawn(Hwnd(2)), None);
+    assert_eq!(user.draw(Hwnd(4), |pixels| { pixels.fill(9); Err::<(), u8>(7) }), Some(Err(7)));
+    assert_eq!(user.take_drawn(Hwnd(2)), None);
+    assert_eq!(user.draw(Hwnd(4), |pixels| { *pixels = vec![5; 8]; Ok::<(), u8>(()) }), Some(Ok(())));
+    assert_eq!(user.pixels(Hwnd(4)).as_deref(), Some(&[5, 5, 5, 5, 0, 0, 0, 0][..]));
+    let mut expected = vec![0; 24];
+    expected[8..12].fill(5);
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(expected));
+    assert_eq!(user.take_drawn(Hwnd(2)), None);
+    assert_eq!(user.draw(Hwnd(6), |_| Ok::<(), u8>(())), None);
 }
