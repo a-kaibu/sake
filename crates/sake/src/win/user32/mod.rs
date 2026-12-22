@@ -16,12 +16,14 @@ mod across;
 pub mod api;
 mod class;
 mod defproc;
+pub mod winicon;
 mod needs;
 pub mod frame;
 pub mod input;
 mod layout;
 mod longs;
 pub mod msg;
+mod msgw;
 pub(crate) mod peek;
 pub mod rects;
 pub mod paint;
@@ -33,6 +35,7 @@ pub(crate) mod cursor;
 pub(crate) mod curfile;
 pub(crate) mod icons;
 pub(crate) mod ime;
+pub(crate) mod imewnd;
 pub(crate) mod rescursor;
 pub(super) mod bitmap;
 pub(crate) mod accel;
@@ -104,8 +107,6 @@ pub const TIMER_MINIMUM: u32 = 0x0A;
 pub const TIMER_MAXIMUM: u32 = 0x7FFF_FFFF;
 /// 最初のクラスのアトム。
 const FIRST_ATOM: u16 = 0xC000;
-/// 最初のウィンドウのハンドル。
-const FIRST_HWND: u32 = 0x0001_0002;
 /// ウィンドウの無いタイマに作る最初の番号。
 const FIRST_THREAD_TIMER: u32 = 0x7FFF;
 
@@ -137,8 +138,8 @@ pub struct Class {
     pub window_extra: u32,
     /// クラスのアイコン (hIcon)。
     pub icon: u32,
-    /// RegisterClassExA で渡した小さいアイコン (hIconSm)。WNDCLASSA の登録と W の登録では 0。
-    pub icon_small: u32,
+    /// 小さいアイコン (hIconSm)。
+    pub icon_small: winicon::SmallIcon,
     /// SetClassLongA (GCL_HICON) でアイコンを替えたか (実機の GetClassInfoA はその後に別のハンドルを書く)。
     pub icon_replaced: bool,
     /// 背景のブラシ。
@@ -235,8 +236,8 @@ pub struct Window {
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
     pub menu: Option<menu::WindowMenu>,
-    /// WM_SETICON の ICON_BIG のアイコン (無ければ 0)。
-    pub big_icon: u32,
+    /// WM_SETICON で替えたアイコン。
+    pub icons: winicon::WindowIcons,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<u32>,
     /// 家族の中の位置 (親と子の番号)。
@@ -300,6 +301,8 @@ pub struct User {
     pub msgwaits: BTreeMap<ThreadId, msgwait::MsgWait>,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
     pub sending: BTreeMap<ThreadId, sent::Sending>,
+    /// スレッドごとの既定の IME のウィンドウ。
+    pub ime_windows: imewnd::ImeWindows,
     /// タイマ。
     pub timers: Vec<Timer>,
     /// 作成の途中のウィンドウの CreateWindowExA の引数 (WM_CREATE にも同じ CREATESTRUCTA を渡す)。
@@ -337,30 +340,6 @@ pub struct User {
     next_hwnd: u32,
     next_thread_timer: u32,
     next_order: u64,
-}
-
-/// 次に作るウィンドウのハンドルの覚え `next` (0 は始め) から、渡すハンドルと次の覚え。
-///
-/// # 契約
-/// - 拒む: 32 ビットを超えれば `None`
-/// - 後: 0x0001_0002 から 2 ずつで、デスクトップ ([`desktop::DESKTOP`]) は飛ばす。次の覚えは渡すハンドルより大きい @kani(user_desktop_longs)
-///
-/// 篩型で絞らない: 覚えはどの値でも (足すだけ)
-#[flux_rs::sig(fn(u32) -> Option<(u32, u32)>)]
-pub(in crate::win) const fn next_window_handle(next: u32) -> Option<(u32, u32)> {
-    let hwnd = if next == 0 { FIRST_HWND } else { next };
-    let hwnd = if hwnd == desktop::DESKTOP {
-        match hwnd.checked_add(2) {
-            Some(skipped) => skipped,
-            None => return None,
-        }
-    } else {
-        hwnd
-    };
-    match hwnd.checked_add(2) {
-        Some(after) => Some((hwnd, after)),
-        None => None,
-    }
 }
 
 impl User {
@@ -404,8 +383,8 @@ impl User {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<u16>)]
     pub fn take_atom(&mut self) -> Option<u16> {
-        let atom = if self.next_atom == 0 { FIRST_ATOM } else { self.next_atom };
-        self.next_atom = atom.checked_add(1)?;
+        let (atom, next) = atoms::next_atom(self.next_atom)?;
+        self.next_atom = next;
         Some(atom)
     }
 
@@ -417,7 +396,7 @@ impl User {
     /// - 変える: self.next_hwnd
     /// - 失敗: 何も変えない @test(atoms_and_handles_are_fresh_until_they_run_out)
     pub fn take_hwnd(&mut self) -> Option<Hwnd> {
-        let (hwnd, next) = next_window_handle(self.next_hwnd)?;
+        let (hwnd, next) = desktop::next_window_handle(self.next_hwnd)?;
         self.next_hwnd = next;
         Some(Hwnd(hwnd))
     }
@@ -521,9 +500,9 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
-    /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.windows
-    /// - 失敗: 変えうる self.local, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.windows
+    /// - 失敗: 変えうる self.local, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime_windows, self.menus, self.msgwaits, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -532,6 +511,7 @@ impl User {
                 owned.push(*hwnd);
             }
         }
+        self.ime_windows.forget(thread);
         let mut props = Vec::new();
         for hwnd in owned {
             self.creating.remove(&hwnd);
@@ -559,7 +539,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 45] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 46] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -597,6 +577,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 45] = [
     &menu::system::APIS,
     &longs::APIS,
     &monitors::APIS,
+    &msgw::APIS,
     &place::APIS,
     &printf::APIS,
     &rects::APIS,
