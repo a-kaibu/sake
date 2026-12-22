@@ -42,6 +42,7 @@ sake win::dsound::gain::tests::mono_preserves_silence_and_ignores_pan
 sake win::dsound::gain::tests::stereo_applies_volume_and_pan
 sake win::env::tests::only_copies_and_entries_are_repaired
 sake win::error::tests::codes_keep_their_number
+sake win::fixed3d::cover::tests::neighbours_share_every_pixel
 sake win::gdi32::control::tests::system_brushes_are_kept
 sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets
 sake win::gdi32::draw::tests::color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band
@@ -420,6 +421,7 @@ sake-lint flux_ice::copies::tests::only_the_shapes_flux_stops_on_are_reported
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
 sake-lint flux_ice::lending::tests::only_a_read_in_a_lending_call_before_a_write_is_found
 sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
+sake-lint flux_views::tests::each_stopping_shape_is_found_and_its_rewrite_is_not
 sake-lint proof_vtables::tests::only_a_path_through_the_vtables_is_found
 sake-lint tests::a_one_line_function_ends_on_its_own_line
 sake-lint tests::every_rule_detects_each_of_its_breakages_in_group_0
@@ -841,6 +843,7 @@ sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
 sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports every_table_function_is_exported_by_windows
+sake::exportsd3d8 only_d3d8_is_listed_with_its_declared_names
 sake::exportsdi both_directinput_dlls_are_listed_with_their_declared_names
 sake::exportsux only_uxtheme_is_listed_with_its_declared_names
 sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
@@ -1110,12 +1113,16 @@ sake::guests d3d7zbuf::any_working_host_matches_windows
 sake::guests d3d7zbuf::the_default_host_matches_windows
 sake::guests d3d8caps::any_working_host_matches_windows
 sake::guests d3d8caps::the_default_host_matches_windows
+sake::guests d3d8draw::any_working_host_matches_windows
+sake::guests d3d8draw::the_default_host_matches_windows
 sake::guests d3d8init::any_working_host_matches_windows
 sake::guests d3d8init::the_default_host_matches_windows
 sake::guests d3d8lock::any_working_host_matches_windows
 sake::guests d3d8lock::the_default_host_matches_windows
 sake::guests d3d8reset::any_working_host_matches_windows
 sake::guests d3d8reset::the_default_host_matches_windows
+sake::guests d3d8scene::any_working_host_matches_windows
+sake::guests d3d8scene::the_default_host_matches_windows
 sake::guests d3d8state::any_working_host_matches_windows
 sake::guests d3d8state::the_default_host_matches_windows
 sake::guests d3d9caps::any_working_host_matches_windows

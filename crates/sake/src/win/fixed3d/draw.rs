@@ -1,0 +1,408 @@
+//! 形の組み立てと、一回の描画。
+//!
+//! 節: D3D9.DRAW.ASSEMBLY (帯の奇数番目は後ろの二つを入れ替え、扇は一つ目の頂点を最後に置く)、D3D9.CULL、D3D9.RASTER.CLIP。
+
+use super::clip::{self, Corner};
+use super::color::{Rgba, color};
+use super::cover::{Cover, places, point, snap};
+use super::line::Line;
+use super::pixel::{Output, Target};
+use crate::win::geom::Point;
+use super::plane::{Even, Near, Places, Slopes};
+use super::stage::{Chain, STAGES, Stage};
+use super::vertex::{Layout, Placer, PointRule, PointSize, Space, Values, Vertex, View};
+
+/// 描く形 (D3DPRIMITIVETYPE)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Shape {
+    /// 点。
+    Points,
+    /// 二つずつの線。
+    Lines,
+    /// 続く線。
+    LineStrip,
+    /// 三つずつの三角形。
+    Triangles,
+    /// 帯。
+    Strip,
+    /// 扇。
+    Fan,
+}
+
+impl Shape {
+    /// 番号 `code` (D3DPRIMITIVETYPE) の形。
+    ///
+    /// # 契約
+    /// - 拒む: 1 から 6 でなければ `None`
+    /// - 後: 番号の形 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(u32) -> Option<Self>)]
+    pub(in crate::win) const fn of(code: u32) -> Option<Self> {
+        Some(match code {
+            1 => Shape::Points,
+            2 => Shape::Lines,
+            3 => Shape::LineStrip,
+            4 => Shape::Triangles,
+            5 => Shape::Strip,
+            6 => Shape::Fan,
+            _ => return None,
+        })
+    }
+
+    /// `count` 個の形の頂点の数。
+    ///
+    /// # 契約
+    /// - 後: 形ごとの数。32 ビットに収まらなければ端 @kani(fixed3d_shapes)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (収まらなければ端で止まる)
+    #[flux_rs::spec(fn(Self, u32) -> u32)]
+    pub(in crate::win) const fn vertices(self, count: u32) -> u32 {
+        match self {
+            Shape::Points => count,
+            Shape::Lines => count.saturating_mul(2),
+            Shape::LineStrip => count.saturating_add(1),
+            Shape::Triangles => count.saturating_mul(3),
+            Shape::Strip | Shape::Fan => count.saturating_add(2),
+        }
+    }
+}
+
+/// 描かない向き (D3DCULL)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Cull {
+    /// 全て描く。
+    Nothing,
+    /// 時計回りを描かない。
+    Clockwise,
+    /// 反時計回りを描かない。
+    Counterclockwise,
+}
+
+impl Cull {
+    /// 番号 `code` (D3DCULL) の向き。
+    ///
+    /// # 契約
+    /// - 後: 番号の向き。列挙に無い番号は、x86 の実行系では反時計回り (D3D9.CULL.BAD) @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
+    #[flux_rs::spec(fn(u32) -> Self)]
+    pub(in crate::win) const fn of(code: u32) -> Self {
+        match code {
+            1 => Cull::Nothing,
+            2 => Cull::Clockwise,
+            _ => Cull::Counterclockwise,
+        }
+    }
+
+    /// 面積 `area` (画面で時計回りが正) の三角形を描くか。
+    ///
+    /// # 契約
+    /// - 後: 面積が無いか、描かない向きなら偽 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 面積はどの値でも
+    #[flux_rs::spec(fn(Self, f64) -> bool)]
+    fn keeps(self, area: f64) -> bool {
+        match self {
+            Cull::Nothing => area != 0.0,
+            Cull::Clockwise => area < 0.0,
+            Cull::Counterclockwise => area > 0.0,
+        }
+    }
+}
+
+/// 描けない理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Refusal {
+    /// 頂点のバイトが足りない。
+    Short,
+    /// 遠近のある線は測っていない。
+    NearLine,
+    /// 手前か奥の面をまたぐ形は測っていない。
+    DepthClip,
+}
+
+/// 一回の描画の状態。
+#[derive(Clone, Debug)]
+pub(in crate::win) struct Pipeline<'a> {
+    /// テクスチャの段。
+    pub(in crate::win) stages: [Stage<'a>; STAGES],
+    /// D3DRS_TEXTUREFACTOR (D3DCOLOR)。
+    pub(in crate::win) factor: u32,
+    /// 平らな塗りか (D3DSHADE_FLAT)。
+    pub(in crate::win) flat: bool,
+    /// 描かない向き。
+    pub(in crate::win) cull: Cull,
+    /// ビューポート。
+    pub(in crate::win) view: View,
+    /// 変換する頂点の空間。
+    pub(in crate::win) space: Space,
+    /// 点の大きさの決め方。
+    pub(in crate::win) points: PointRule,
+    /// 画素の試験と書き込み。
+    pub(in crate::win) output: Output,
+}
+
+/// 一回の描画の、画素へ描くもの。
+struct Brush<'a> {
+    /// 状態。
+    pipeline: &'a Pipeline<'a>,
+    /// 段の手順。
+    chain: Chain<'a>,
+}
+
+impl Pipeline<'_> {
+    /// 形 `layout` の頂点のバイト `vertices` を、番号の並び `order` の順に `shape` へ組んで描く。
+    ///
+    /// # 契約
+    /// - 拒む: 頂点のバイトが足りないか、測っていない形なら何も描かず [`Refusal`]
+    /// - 後: 描く先が、覆った画素だけ変わった @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&Self, &mut Target, Layout, Shape, (&[&[u8]], &[usize])) -> Result<(), Refusal>)]
+    pub(in crate::win) fn draw(&self, target: &mut Target<'_>, layout: Layout, shape: Shape, (vertices, order): (&[&[u8]], &[usize])) -> Result<(), Refusal> {
+        let placer = Placer::new(layout, &self.space, self.view, self.points, &self.stages);
+        let mut placed = Vec::with_capacity(vertices.len());
+        for raw in vertices {
+            placed.push(placer.vertex(raw).ok_or(Refusal::Short)?);
+        }
+        let mut used = Vec::with_capacity(order.len());
+        for index in order {
+            used.push(*placed.get(*index).ok_or(Refusal::Short)?);
+        }
+        if matches!(shape, Shape::Lines | Shape::LineStrip) && used.iter().any(|vertex| vertex.clip.is_some() || vertex.values.rhw() != 1.0) {
+            return Err(Refusal::NearLine);
+        }
+        if used.iter().filter_map(|vertex| vertex.clip).any(|[_, _, z, w]| z < 0.0 || z > w) {
+            return Err(Refusal::DepthClip);
+        }
+        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor)) };
+        match shape {
+            Shape::Points => {
+                for vertex in &used {
+                    brush.point(target, vertex);
+                }
+            }
+            Shape::Lines => {
+                for ends in used.as_chunks::<2>().0 {
+                    brush.line(target, ends);
+                }
+            }
+            Shape::LineStrip => {
+                for ends in used.array_windows::<2>() {
+                    brush.line(target, ends);
+                }
+            }
+            Shape::Triangles => {
+                for corners in used.as_chunks::<3>().0 {
+                    brush.triangle(target, corners);
+                }
+            }
+            Shape::Strip => {
+                for (corners, odd) in used.array_windows::<3>().zip([false, true].into_iter().cycle()) {
+                    let [a, b, c] = *corners;
+                    brush.triangle(target, &if odd { [a, c, b] } else { [a, b, c] });
+                }
+            }
+            Shape::Fan => {
+                if let Some((hub, rim)) = used.split_first() {
+                    for [a, b] in rim.array_windows::<2>() {
+                        brush.triangle(target, &[*a, *b, *hub]);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Brush<'_> {
+    /// 画素 `pixel` に値 `input` の色を描く。
+    ///
+    /// # 契約
+    /// - 後: 描く先の画素が [`Output::draw`] の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    #[flux_rs::spec(fn(&Self, &mut Target, [u16; _], &V))]
+    fn dot<V: super::stage::Varied>(&self, target: &mut Target<'_>, pixel: [u16; 2], input: &V) {
+        self.pipeline.output.draw(target, pixel, &self.chain, input);
+    }
+
+    /// 点を描く。
+    ///
+    /// # 契約
+    /// - 後: 点の四角の中の画素が、頂点の値の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    #[flux_rs::spec(fn(&Self, &mut Target, &Vertex))]
+    fn point(&self, target: &mut Target<'_>, vertex: &Vertex) {
+        let [x, y] = vertex.place;
+        let (columns, rows) = (point(x, vertex.size, target.width), point(y, vertex.size, target.height));
+        for row in rows {
+            for column in columns.clone() {
+                self.dot(target, [column, row], &Even(vertex.values));
+            }
+        }
+    }
+
+    /// 変換した頂点の線を描く。
+    ///
+    /// # 契約
+    /// - 後: 光らせる画素が、長い向きに補間した値の色。平らな塗りなら始まりの色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _]))]
+    fn line(&self, target: &mut Target<'_>, [a, b]: &[Vertex; 2]) {
+        let (width, height) = (target.width, target.height);
+        let Some([from, to]) = clip::line(a.place, b.place, [f32::from(width), f32::from(height)]) else { return };
+        let Some(line) = Line::new(from, to) else { return };
+        let tall = to.y.abs_diff(from.y) > to.x.abs_diff(from.x);
+        let along = |[x, y]: [f32; 2]| if tall { y } else { x };
+        // 切る前の両端で補間する。
+        let [start, end] = [a.place, b.place].map(|place| along(places(snap(place))) + 0.5);
+        let scale = 1.0 / (end - start);
+        let [columns, rows] = line.reach(width, height);
+        for row in rows {
+            for column in columns.clone().filter(|column| line.lights(*column, row)) {
+                let at = f32::from(if tall { row } else { column }) + 0.5;
+                let made = a.values.joined(&b.values, |one, two| {
+                    let slope = (two - one) * scale;
+                    (one - slope * start) + slope * at
+                });
+                self.dot(target, [column, row], &Even(if self.pipeline.flat { made.colored(a.values.diffuse(), a.values.specular()) } else { made }));
+            }
+        }
+    }
+
+    /// 三角形を描く。
+    ///
+    /// # 契約
+    /// - 後: 覆う画素が、補間した値の色。平らな塗りなら一つ目の頂点の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _]))]
+    fn triangle(&self, target: &mut Target<'_>, corners: &[Vertex; 3]) {
+        if !self.pipeline.cull.keeps(area(corners)) {
+            return;
+        }
+        let [first, _, _] = corners;
+        let flat = self.pipeline.flat.then(|| [first.values.diffuse(), first.values.specular()]);
+        let [a, b, c] = corners.map(|vertex| vertex.clip);
+        match a.zip(b).zip(c) {
+            Some(((a, b), c)) => self.spatial(target, corners, [a, b, c], flat),
+            None => self.placed(target, corners, flat),
+        }
+    }
+
+    /// 変換する頂点の三角形を描く。`clips` は切り取りの空間の位置。
+    ///
+    /// # 契約
+    /// - 後: ビューポートの中の画素だけが変わった @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], [[f32; _]; _], Option<[[f32; _]; _]>))]
+    fn spatial(&self, target: &mut Target<'_>, corners: &[Vertex; 3], clips: [[f32; 4]; 3], flat: Option<[Rgba; 2]>) {
+        let [a, b, c] = corners;
+        let [ca, cb, cc] = clips;
+        let polygon = [(a, ca), (b, cb), (c, cc)].map(|(corner, place)| Corner { place, values: corner.values });
+        let Some(polygon) = clip::in_space(&polygon, &self.pipeline.view) else {
+            self.perspective(target, corners, flat);
+            return;
+        };
+        let view = self.pipeline.view;
+        let (width, height) = (f32::from(view.width), f32::from(view.height));
+        let made: Vec<Vertex> = polygon
+            .into_iter()
+            .map(|Corner { place: [x, y, z, w], values }| {
+                let rhw = 1.0 / w;
+                Vertex { place: view.screen([x, y, z, w], rhw, -0.5), values: values.with_rhw(rhw), clip: Some([x - w / width, y + w / height, z, w]), size: PointSize { raw: 1.0, drawn: 1.0 } }
+            })
+            .collect();
+        let Some((hub, rim)) = made.split_first() else { return };
+        for [b, c] in rim.array_windows::<2>() {
+            let piece = [*hub, *b, *c];
+            if self.pipeline.cull.keeps(area(&piece)) {
+                self.perspective(target, &piece, flat);
+            }
+        }
+    }
+
+    /// 切った後の、変換する頂点の三角形を描く。
+    ///
+    /// # 契約
+    /// - 後: 切り取りの空間で一番左の頂点から始めた平面の値で描いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Option<[[f32; _]; _]>))]
+    fn perspective(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<[Rgba; 2]>) {
+        let left = |vertex: &Vertex| vertex.clip.map_or(0.0, |[x, _, _, _]| x);
+        let [a, b, c] = *corners;
+        let turned = if left(&b) < left(&a) && left(&b) <= left(&c) {
+            [b, c, a]
+        } else if left(&c) < left(&a) && left(&c) < left(&b) {
+            [c, a, b]
+        } else {
+            [a, b, c]
+        };
+        let snapped = turned.map(|vertex| snap(vertex.place));
+        let places = Places::new(snapped.map(super::cover::places));
+        let weighed = turned.map(|vertex| vertex.values.weighed(vertex.values.rhw()));
+        let planes = Values::gathered(weighed.each_ref(), |values| places.zeroed(values));
+        let View { x, y, width, height, .. } = self.pipeline.view;
+        let window = [x..x.saturating_add(width).min(target.width), y..y.saturating_add(height).min(target.height)];
+        self.fill(target, snapped, &Slopes { planes, quad: planes, near: Near::Scaled, flat }, window);
+    }
+
+    /// 変換した頂点の三角形を描く。
+    ///
+    /// # 契約
+    /// - 後: 描く先の外へ出ていれば切った部分を描いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Option<[[f32; _]; _]>))]
+    fn placed(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<[Rgba; 2]>) {
+        let near = corners.iter().any(|vertex| vertex.values.rhw() != 1.0);
+        let [a, b, c] = corners.map(|vertex| Corner { place: vertex.place, values: if near { vertex.values.weighed(vertex.values.rhw()) } else { vertex.values } });
+        // 左の、同じなら上の頂点から始める。
+        let before = |one: &Corner<[f32; 2]>, two: &Corner<[f32; 2]>| one.place < two.place;
+        let turned = if before(&b, &a) && !before(&c, &b) {
+            [b, c, a]
+        } else if before(&c, &a) && before(&c, &b) {
+            [c, a, b]
+        } else {
+            [a, b, c]
+        };
+        let size = [target.width, target.height].map(f32::from);
+        let pieces = if clip::fits(&turned.map(|corner| corner.place), size) { vec![turned] } else { clip::on_screen(&turned, size, near) };
+        let window = [0..target.width, 0..target.height];
+        for piece in pieces {
+            let places = Places::new(piece.map(|corner| corner.place));
+            let values = piece.each_ref().map(|corner| &corner.values);
+            let surface = Slopes {
+                planes: Values::gathered(values, |values| places.cornered(values)),
+                quad: Values::gathered(values, |values| places.zeroed(values)),
+                near: if near { Near::Divided } else { Near::Even },
+                flat,
+            };
+            self.fill(target, piece.map(|corner| snap(corner.place)), &surface, window.clone());
+        }
+    }
+
+    /// 頂点 `corners` の三角形の、`window` (横と縦) の中の画素を描く。
+    ///
+    /// # 契約
+    /// - 後: 覆う画素が値の元 `surface` の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    #[flux_rs::spec(fn(&Self, &mut Target, [Point<i32>; _], &Slopes, [std::ops::Range<u16>; _]))]
+    fn fill(&self, target: &mut Target<'_>, corners: [Point<i32>; 3], surface: &Slopes, [columns, rows]: [std::ops::Range<u16>; 2]) {
+        let Some(cover) = Cover::new(corners) else { return };
+        for row in cover.rows(rows) {
+            for column in cover.span(row, columns.clone()) {
+                self.dot(target, [column, row], &surface.spot([column, row]));
+            }
+        }
+    }
+}
+
+/// 画面の三角形 `corners` の、時計回りが正の面積の二倍。
+///
+/// # 契約
+/// - 後: 倍精度の外積 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&[Vertex; _]) -> f64)]
+fn area(corners: &[Vertex; 3]) -> f64 {
+    let [[ax, ay], [bx, by], [cx, cy]] = corners.each_ref().map(|vertex| vertex.place.map(f64::from));
+    (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+}

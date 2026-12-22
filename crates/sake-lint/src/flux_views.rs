@@ -1,0 +1,147 @@
+//! 規則 flux-views: 篩型の検査器 (Flux) が止まる、配列の型紙と動的な閉包の形。列挙子の中の借りた配列を型紙で分ける、配列の要素ごとに
+//! 中身を持つ列挙子を型紙で選ぶ、引数を持つ閉包を `dyn Fn` にする。
+
+use syn::visit::Visit;
+use syn::{Pat, PatReference, PatSlice, PatTupleStruct, TypeParamBound, TypeTraitObject};
+
+use crate::{Report, Repo, Rule};
+
+const BORROWED: &str = "列挙子の中の借りた配列を型紙 (Some(&[a, ..])) で分けると Flux が ICE で止まる (place_ty.rs の index out of bounds。名前で受けて let で分ける)";
+const CHOSEN: &str = "配列の要素の列挙子を配列の型紙 ([T { x: Some(a), .. }, ..]) で選ぶと Flux が ICE で止まる (map で取り出して zip で合わせる)";
+const DYNAMIC: &str = "引数を持つ閉包を dyn Fn にすると Flux が ICE で止まる (infer.rs の assertion left == right。列挙子とメソッドか、型引数で渡す)";
+
+/// 製品のクレートに、Flux が止まる型紙と動的な閉包が無い。
+fn flux_views(repo: &Repo, report: &mut Report) {
+    crate::flux_arms::each_checked(repo, report, check);
+}
+
+fn check(path: &str, text: &str, report: &mut Report) {
+    let Ok(file) = report.parsed(text) else { return };
+    let mut views = Views::default();
+    views.visit_file(&file);
+    for (line, why) in views.0 {
+        report.add(path, line, why);
+    }
+}
+
+/// 型紙の中の、中身を持つ列挙子。
+#[derive(Default)]
+struct Variants(bool);
+
+impl<'ast> Visit<'ast> for Variants {
+    fn visit_pat_tuple_struct(&mut self, _node: &'ast PatTupleStruct) {
+        self.0 = true;
+    }
+}
+
+/// 止まる形の行と理由。
+#[derive(Default)]
+struct Views(Vec<(usize, &'static str)>);
+
+impl<'ast> Visit<'ast> for Views {
+    fn visit_pat_tuple_struct(&mut self, node: &'ast PatTupleStruct) {
+        for inner in &node.elems {
+            if let Pat::Reference(PatReference { and_token, pat, .. }) = inner
+                && matches!(**pat, Pat::Slice(_))
+            {
+                self.0.push((and_token.span.start().line, BORROWED));
+            }
+        }
+        syn::visit::visit_pat_tuple_struct(self, node);
+    }
+
+    fn visit_pat_slice(&mut self, node: &'ast PatSlice) {
+        let mut found = Variants::default();
+        for inner in node.elems.iter().filter(|inner| matches!(inner, Pat::Struct(_))) {
+            found.visit_pat(inner);
+        }
+        if found.0 {
+            self.0.push((node.bracket_token.span.open().start().line, CHOSEN));
+        }
+        syn::visit::visit_pat_slice(self, node);
+    }
+
+    fn visit_type_trait_object(&mut self, node: &'ast TypeTraitObject) {
+        for bound in &node.bounds {
+            if let TypeParamBound::Trait(bound) = bound
+                && let Some(last) = bound.path.segments.last()
+                && last.ident == "Fn"
+                && matches!(&last.arguments, syn::PathArguments::Parenthesized(inputs) if !inputs.inputs.is_empty())
+            {
+                self.0.push((last.ident.span().start().line, DYNAMIC));
+            }
+        }
+        syn::visit::visit_type_trait_object(self, node);
+    }
+}
+
+const BORROWS: &str = "
+fn alpha(alphas: Option<&[u8; 2]>) -> u8 {
+    match alphas {
+        None => 255,
+        Some(&[a, b]) => a.max(b),
+    }
+}
+";
+
+const CHOICE: &str = "
+fn spatial(corners: &[Vertex; 2]) -> bool {
+    if let [Vertex { clip: Some(a), .. }, Vertex { clip: Some(b), .. }] = *corners { a == b } else { false }
+}
+";
+
+const CLOSURE: &str = "
+fn any(places: &[[f32; 2]; 3]) -> bool {
+    let any = |test: &dyn Fn(f32, f32) -> bool| places.iter().any(|[x, y]| test(*x, *y));
+    any(&|x, _| x < 0.0)
+}
+";
+
+/// 自己試験: 塊のアルファのバイトを、列挙子の中の配列の型紙で分ける。
+fn borrowing(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/fixed3d/block.rs", BORROWS);
+}
+
+/// 自己試験: 変換する頂点だけの三角形を、配列の型紙で選ぶ。
+fn choosing(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/fixed3d/draw.rs", CHOICE);
+}
+
+/// 自己試験: 辺の外の頂点を探す閉包を、動的な閉包の引数で受ける。
+fn dynamic(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/fixed3d/clip.rs", CLOSURE);
+}
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "flux-views",
+    kind: crate::Kind::Structure,
+    about: "製品のクレートに、篩型の検査器 (Flux) が止まる配列の型紙と動的な閉包 (列挙子の中の借りた配列の型紙、要素の列挙子を選ぶ配列の型紙、引数を持つ dyn Fn) を書かない",
+    check: flux_views,
+    breaks: &[borrowing, choosing, dynamic],
+};
+
+#[cfg(test)]
+mod tests {
+    use super::{BORROWS, CHOICE, CLOSURE, check};
+    use crate::Report;
+
+    fn count(text: &str) -> usize {
+        let mut report = Report::new("flux-views");
+        check("sample.rs", text, &mut report);
+        report.findings.len()
+    }
+
+    /// 三つの形 (Flux で一つずつ確かめた形) を見つけ、書き換えた形は見つけない。
+    #[test]
+    fn each_stopping_shape_is_found_and_its_rewrite_is_not() {
+        for (text, from, to) in [
+            (BORROWS, "Some(&[a, b]) => a.max(b)", "Some(bytes) => { let [a, b] = *bytes; a.max(b) }"),
+            (CHOICE, "if let [Vertex { clip: Some(a), .. }, Vertex { clip: Some(b), .. }] = *corners { a == b } else { false }", "let [a, b] = corners.map(|vertex| vertex.clip); a.zip(b).is_some_and(|(a, b)| a == b)"),
+            (CLOSURE, "test: &dyn Fn(f32, f32) -> bool", "test: fn(f32, f32) -> bool"),
+        ] {
+            assert_eq!(count(text), 1, "{text}");
+            assert_eq!(count(&text.replace(from, to)), 0, "{to}");
+        }
+    }
+}

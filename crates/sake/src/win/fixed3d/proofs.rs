@@ -1,0 +1,182 @@
+//! 固定の機能の三次元の描画の、頂点・色・形式の計算の Kani の証明。
+
+use super::blend::product;
+use super::block::{mixed, mixed_alpha, texel, widened};
+use super::clip::strip;
+use super::color::{bounded, byte, bytes, color, quantized, share};
+use super::draw::Shape;
+use super::pixel::Grain;
+use super::texture::Address;
+use super::vertex::{Layout, Values};
+
+/// 8 ビットの値は割合にして戻しても、少ない桁へ丸めても、一番近い整数。色の語は段に分かれる。
+#[kani::proof]
+#[kani::unwind(5)]
+fn fixed3d_bytes_return() {
+    let value: u8 = kani::any();
+    let part = share(value);
+    assert!((0.0..=1.0).contains(&part));
+    assert_eq!(byte(part), value);
+    let bits: u32 = kani::any();
+    kani::assume((1..=8).contains(&bits));
+    let most = (1u32 << bits) - 1;
+    assert_eq!(quantized(part, bits), (u32::from(value) * most + 127) / 255);
+    let word: u32 = kani::any();
+    let [red, green, blue, alpha] = bytes(word);
+    assert_eq!(u32::from_be_bytes([alpha, red, green, blue]), word);
+    assert_eq!(color(word), [red, green, blue, alpha].map(share));
+}
+
+/// どの単精度の値も 0 から 1 で止まり、間の値は変わらず、NaN は 0。
+#[kani::proof]
+#[kani::unwind(1)]
+fn fixed3d_bounds() {
+    let value = f32::from_bits(kani::any());
+    let made = bounded(value);
+    assert!((0.0..=1.0).contains(&made));
+    assert!(!(0.0..=1.0).contains(&value) || made == value);
+    assert!(!value.is_nan() || made == 0.0);
+    assert_eq!(u32::from(byte(value)), quantized(value, 8));
+}
+
+/// 塊の色とアルファの間の値は両端の間にあり、番号 0 と 1 は端。塊の画素の番号は並びの順の桁。
+#[kani::proof]
+#[kani::unwind(5)]
+fn fixed3d_blocks() {
+    let word: u16 = kani::any();
+    let [red, green, blue] = widened(word);
+    assert!(red <= 255 && green <= 255 && blue <= 255);
+    assert_eq!((red >> 3 << 11) | (green >> 2 << 5) | (blue >> 3), u32::from(word));
+    let (a, b) = (u32::from(kani::any::<u8>()), u32::from(kani::any::<u8>()));
+    let (index, four) = (kani::any::<u32>() % 4, kani::any());
+    let made = mixed(index, four, a, b);
+    match index {
+        0 => assert_eq!(made, a),
+        1 => assert_eq!(made, b),
+        _ => assert!(made <= a.max(b) && (made + 1 >= a.min(b) || (index == 3 && !four && made == 0))),
+    }
+    let code = kani::any::<u32>() % 8;
+    let alpha = mixed_alpha(code, a, b);
+    if code < 6 || a > b {
+        assert!((a.min(b)..=a.max(b)).contains(&alpha));
+    } else {
+        assert_eq!(alpha, if code == 6 { 0 } else { 255 });
+    }
+}
+
+/// 8 バイトの塊は DXT1 だけで読め、16 バイトの塊はどの種類でも読める。
+#[kani::proof]
+#[kani::unwind(5)]
+fn fixed3d_block_texels() {
+    let raw: [u8; 16] = kani::any();
+    let kind: u32 = kani::any();
+    let at = kani::any::<u8>() % 16;
+    let place = u32::from(at);
+    kani::assume((1..=5).contains(&kind));
+    assert!(texel(kind, &raw, place).is_some());
+    assert_eq!(texel(kind, &raw[..8], place).is_some(), kind == 1);
+    let [_, _, _, alpha] = texel(3, &raw, place).unwrap_or_default();
+    let half = raw[usize::from(at / 2)] >> (at % 2 * 4) & 15;
+    assert_eq!(alpha, half * 17);
+}
+
+/// どの番号も並びの中へ写り、中の番号は変わらない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn fixed3d_addresses() {
+    let len = i32::from(kani::any::<u8>()) + 1;
+    let index = i32::from(kani::any::<i16>());
+    let Some(address) = Address::of(kani::any()) else { return };
+    match address.index(index, len) {
+        Some(made) => {
+            assert!((0..len).contains(&made));
+            assert!(!(0..len).contains(&index) || made == index);
+            assert!(address != Address::Wrap || (made - index) % len == 0);
+        }
+        None => assert!(address == Address::Border && !(0..len).contains(&index)),
+    }
+}
+
+/// 一揃いは渡した値を渡した所に持つ。
+#[kani::proof]
+#[kani::unwind(35)]
+fn fixed3d_values() {
+    let word = || f32::from(kani::any::<i16>());
+    let (z, rhw) = (word(), word());
+    let (diffuse, specular) = ([word(), word(), word(), word()], [word(), word(), word(), word()]);
+    let mut sets = [[0.0; 3]; 8];
+    let stage = usize::from(kani::any::<u8>());
+    let own = [word(), word(), word()];
+    if let Some(set) = sets.get_mut(stage) {
+        *set = own;
+    }
+    let made = Values::new(z, rhw, diffuse, specular, sets);
+    assert_eq!((made.depth(), made.rhw()), (z, rhw));
+    assert_eq!((made.diffuse(), made.specular()), (diffuse, specular));
+    assert_eq!(made.coordinates_of(stage), if stage < 8 { own } else { [0.0; 3] });
+}
+
+/// 頂点のバイト数は、位置と印のある欄と、二つの桁ごとの座標の数の和。
+#[kani::proof]
+#[kani::unwind(10)]
+fn fixed3d_layouts() {
+    let fvf: u32 = kani::any();
+    if let Some(layout) = Layout::of(fvf) {
+        let sets = fvf >> 8 & 15;
+        assert!(sets <= 8 && layout.is_placed() == (fvf & 0xF00F == 4));
+        let mut words = if layout.is_placed() { 4 } else { 3 };
+        words += (fvf >> 4 & 1) * 3 + (fvf >> 5 & 1) + (fvf >> 6 & 1) + (fvf >> 7 & 1);
+        for set in 0..sets {
+            words += (fvf >> (16 + 2 * set) & 3) + 2 - 4 * u32::from(fvf >> (16 + 2 * set) & 3 == 3);
+        }
+        assert_eq!(layout.bytes(), 4 * words);
+    }
+}
+
+/// 帯は多角形の頂点より二つ少ない三角形で、五角形は 1・2・0・3・4 の順に並ぶ。
+#[kani::proof]
+#[kani::unwind(40)]
+fn fixed3d_strips() {
+    assert_eq!(strip(&[0, 1, 2, 3, 4]), [[1, 2, 0], [2, 0, 3], [0, 3, 4]]);
+    assert_eq!(strip(&[0, 1, 2]), [[1, 2, 0]]);
+    assert!(strip(&[0, 1]).is_empty());
+}
+
+/// 8 ビットの値と割合の積は、値の 256 倍を超えず、割合が全部なら値の 256 倍に 1 足りないまで。
+#[kani::proof]
+#[kani::unwind(1)]
+fn fixed3d_products() {
+    let (value, part): (u8, u8) = kani::any();
+    let made = product(value, part, false);
+    let whole = i32::from(value) * 256;
+    assert_eq!(product(value, part, true), whole);
+    assert_eq!(made, i32::from(value) * i32::from(part) * 257 / 256);
+    assert!((0..=whole).contains(&made));
+}
+
+/// 形の頂点の数は、収まる限り形ごとの式。
+#[kani::proof]
+#[kani::unwind(4)]
+fn fixed3d_shapes() {
+    let count = u32::from(kani::any::<u16>());
+    let made = |code| Shape::of(code).map(|shape| shape.vertices(count));
+    assert_eq!([made(1), made(2), made(3)], [Some(count), Some(2 * count), Some(count + 1)]);
+    assert_eq!([made(4), made(5), made(6)], [Some(3 * count), Some(count + 2), Some(count + 2)]);
+    assert_eq!([made(0), made(7)], [None, None]);
+    let shape = Shape::of(kani::any());
+    assert!(shape.is_none_or(|shape| shape.vertices(u32::MAX) == u32::MAX));
+}
+
+/// 奥行の整数は桁に収まり、両端は両端へ行く。
+#[kani::proof]
+#[kani::unwind(1)]
+fn fixed3d_depths() {
+    let z = f32::from_bits(kani::any());
+    assert!(Grain::Sixteen.depth(z) <= 0xFFFF && Grain::TwentyFour.depth(z) <= 0xFF_FFFF);
+    if z >= 1.0 {
+        assert_eq!((Grain::Sixteen.depth(z), Grain::TwentyFour.depth(z)), (0xFFFF, 0xFF_FFFF));
+    }
+    if z.is_nan() || z <= 0.0 {
+        assert_eq!((Grain::Sixteen.depth(z), Grain::TwentyFour.depth(z)), (0, 0));
+    }
+}

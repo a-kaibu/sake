@@ -1,0 +1,205 @@
+//! 段のテクスチャの座標の作り方: 頂点の組か、カメラの空間の位置と法線から作り、テクスチャの行列に通す。
+//!
+//! 節: D3D9.STAGE.TCI (段ごとに D3DTSS_TEXCOORDINDEX の組。頂点に無い組は 0)、D3D9.STAGE.TCIGEN、D3D9.STAGE.TEXXFORM (変換した頂点には掛けない)。
+
+/// 行ごとの 4 × 4 の行列。
+pub(in crate::win) type Matrix = [f32; 16];
+
+/// 行のベクトル `row` と行列 `matrix` の積。
+///
+/// # 契約
+/// - 後: 0 から行の順に足した単精度の和 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn([f32; _], &[f32; _]) -> [f32; _])]
+pub(super) fn through(row: [f32; 4], matrix: &Matrix) -> [f32; 4] {
+    let mut sums = [0.0; 4];
+    for (value, line) in row.iter().zip(matrix.as_chunks::<4>().0) {
+        for (sum, entry) in sums.iter_mut().zip(line) {
+            *sum += value * entry;
+        }
+    }
+    sums
+}
+
+/// 行列 `a` と `b` の積。
+///
+/// # 契約
+/// - 後: 行ごとの [`through`] @test(sake::guests d3d8scene::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(&[f32; _], &[f32; _]) -> [f32; _])]
+pub(super) fn product(a: &Matrix, b: &Matrix) -> Matrix {
+    let mut made = [0.0; 16];
+    for (line, row) in made.as_chunks_mut::<4>().0.iter_mut().zip(a.as_chunks::<4>().0) {
+        *line = through(*row, b);
+    }
+    made
+}
+
+/// 座標の元 (D3DTSS_TCI)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Origin {
+    /// 頂点の組。
+    Set,
+    /// カメラの空間の法線。
+    Normal,
+    /// カメラの空間の位置。
+    Position,
+    /// カメラの空間の反射の向き。
+    Reflection,
+}
+
+/// テクスチャの行列の通し方 (D3DTSS_TEXTURETRANSFORMFLAGS)。
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Transform {
+    /// 使う座標の数 (1 から 4)。
+    count: u32,
+    /// 最後の座標で割るか。
+    projected: bool,
+    /// 行列。
+    matrix: Matrix,
+}
+
+/// 段の座標の作り方。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::win) struct Coordinates {
+    /// 頂点の組の番号。
+    set: u32,
+    /// 元。
+    origin: Origin,
+    /// 行列。
+    transform: Option<Transform>,
+}
+
+/// 頂点の座標の元になる値。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Seen {
+    /// カメラの空間の位置。
+    pub(super) place: [f32; 4],
+    /// カメラの空間の法線 (無ければ 0)。
+    pub(super) normal: [f32; 3],
+    /// D3DRS_LOCALVIEWER か。
+    pub(super) local: bool,
+}
+
+impl Coordinates {
+    /// 番号 `index` (D3DTSS_TEXCOORDINDEX)、旗 `flags` (D3DTSS_TEXTURETRANSFORMFLAGS)、行列 `matrix` の作り方。
+    ///
+    /// # 契約
+    /// - 拒む: 測っていない作り方か旗なら `None`
+    /// - 後: 作り方。旗の 0 は行列を通さない @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(u32, u32, [f32; _]) -> Option<Self>)]
+    pub(in crate::win) const fn of(index: u32, flags: u32, matrix: Matrix) -> Option<Self> {
+        let origin = match index >> 16 {
+            // Direct3D 8 に無い球の写し (4) は、頂点の組になる。
+            0 | 4 => Origin::Set,
+            1 => Origin::Normal,
+            2 => Origin::Position,
+            3 => Origin::Reflection,
+            _ => return None,
+        };
+        let transform = match (flags & 0xFF, flags & !0x1FF) {
+            (0, _) if flags == 0 => None,
+            (count @ 1..=4, 0) => Some(Transform { count, projected: flags & 0x100 != 0, matrix }),
+            _ => return None,
+        };
+        Some(Coordinates { set: index & 0xFFFF, origin, transform })
+    }
+
+    /// 変換した頂点の座標 (横、縦、割る値)。`sets` は頂点の組。
+    ///
+    /// # 契約
+    /// - 後: 組の初めの二つ。行列は通さない @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 組はどれでも (無ければ 0)
+    #[flux_rs::spec(fn(&Self, &[&[u32]]) -> [f32; _])]
+    pub(super) fn passed(&self, sets: &[&[u32]]) -> [f32; 3] {
+        let [u, v, _, _] = row(sets, self.set);
+        [u, v, 1.0]
+    }
+
+    /// 変換する頂点の座標 (横、縦、割る値)。`sets` は頂点の組、`seen` はカメラの空間の値。
+    ///
+    /// # 契約
+    /// - 後: 作った行のベクトルを行列に通した、初めの二つと割る値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 組はどれでも (無ければ 0)
+    #[flux_rs::spec(fn(&Self, &[&[u32]], &Seen) -> [f32; _])]
+    pub(super) fn made(&self, sets: &[&[u32]], seen: &Seen) -> [f32; 3] {
+        let [px, py, pz, _] = seen.place;
+        let [nx, ny, nz] = seen.normal;
+        let made = match self.origin {
+            Origin::Set => row(sets, self.set),
+            Origin::Normal => [nx, ny, nz, 1.0],
+            Origin::Position => [px, py, pz, 1.0],
+            Origin::Reflection => {
+                let far = (px * px + py * py + pz * pz).sqrt();
+                let [ex, ey, ez] = if seen.local { [-px / far, -py / far, -pz / far] } else { [0.0, 0.0, 1.0] };
+                let along = ex * nx + ey * ny + ez * nz;
+                [2.0 * along * nx - ex, 2.0 * along * ny - ey, 2.0 * along * nz - ez, 1.0]
+            }
+        };
+        let Some(Transform { count, projected, matrix }) = &self.transform else {
+            let [u, v, _, _] = made;
+            return [u, v, 1.0];
+        };
+        let [u, v, w, q] = through(made, matrix);
+        match (count, projected) {
+            (1, _) => [u, 0.0, 1.0],
+            (3, true) => [u, v, w],
+            (4, true) => [u, v, q],
+            _ => [u, v, 1.0],
+        }
+    }
+}
+
+/// 頂点の組 `sets` の `index` 番目の、行のベクトル。
+///
+/// # 契約
+/// - 後: 組の数、1、残りは 0。無い組は (0, 0, 1, 0)、数が一つの組は 0 に続く残り @test(sake::guests d3d8scene::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (無ければ 0)
+#[flux_rs::spec(fn(&[&[u32]], u32) -> [f32; _])]
+fn row(sets: &[&[u32]], index: u32) -> [f32; 4] {
+    let words = sets.get(crate::guest::host_len(index)).copied().unwrap_or_default();
+    let mut made = [0.0; 4];
+    for (value, word) in made.iter_mut().zip(words.iter().map(|word| f32::from_bits(*word)).chain([1.0])) {
+        *value = word;
+    }
+    match (words.len(), made) {
+        (0, _) => [0.0, 0.0, 1.0, 0.0],
+        (1, [_, _, z, q]) => [0.0, 0.0, z, q],
+        (_, made) => made,
+    }
+}
+
+/// 法線 `normal` の、行列 `world`・`view` でのカメラの空間の向き。`unit` なら長さを 1 にする。
+///
+/// # 契約
+/// - 後: 二つの積の左上の 3 × 3 の逆行列の転置を掛けた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn([f32; _], (&[f32; _], &[f32; _]), bool) -> [f32; _])]
+pub(super) fn turned([nx, ny, nz]: [f32; 3], (world, view): (&Matrix, &Matrix), unit: bool) -> [f32; 3] {
+    let [a, b, c, _, d, e, f, _, g, h, i, _, _, _, _, _] = *world;
+    let [p, q, r, _, s, t, u, _, v, w, x, _, _, _, _, _] = *view;
+    let line = |[a, b, c]: [f32; 3]| [0.0 + a * p + b * s + c * v, 0.0 + a * q + b * t + c * w, 0.0 + a * r + b * u + c * x];
+    let [m0, m1, m2] = [line([a, b, c]), line([d, e, f]), line([g, h, i])];
+    let cross = |[a, b, c]: [f32; 3], [x, y, z]: [f32; 3]| [b * z - c * y, c * x - a * z, a * y - b * x];
+    let [k0, k1, k2] = [cross(m1, m2), cross(m2, m0), cross(m0, m1)];
+    let whole = {
+        let ([a, b, c], [x, y, z]) = (m0, k0);
+        a * x + b * y + c * z
+    };
+    let ([ax, ay, az], [bx, by, bz], [cx, cy, cz]) = (k0, k1, k2);
+    let made = [0.0 + nx * ax + ny * bx + nz * cx, 0.0 + nx * ay + ny * by + nz * cy, 0.0 + nx * az + ny * bz + nz * cz].map(|value| value / whole);
+    if !unit {
+        return made;
+    }
+    let [x, y, z] = made;
+    let length = (x * x + y * y + z * z).sqrt();
+    made.map(|value| value / length)
+}

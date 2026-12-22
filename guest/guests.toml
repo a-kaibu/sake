@@ -2709,6 +2709,11 @@ about = "Direct3DCreate8 とアダプタ・表示の形・能力・形式の検�
 golden = true
 
 [[guest]]
+name = "d3d8draw"
+about = "Direct3D 8 の描く関数の答え・流れと番号のバッファ・曲面・走査線・表の写し・マウスの印を使うゲスト (`guest/d3d8draw.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true
@@ -2721,6 +2726,11 @@ golden = true
 [[guest]]
 name = "d3d8reset"
 about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8scene"
+about = "Direct3D 8 の状態・テクスチャ・頂点を乱数で選んだ場面を描いて画素を読むゲスト (`guest/d3d8scene.c`)。"
 golden = true
 
 [[guest]]
@@ -3334,6 +3344,14 @@ golden = true
 name = "xinputoff"
 about = "XInputEnable(FALSE) の後の XInput の答えと、NULL の入れ物の答えを確かめるゲスト (`guest/xinputoff.c`)。"
 golden = true
+
+[[guest]]
+name = "exportsd3d8"
+about = "d3d8.dll が export する名前を全て書くゲスト (`guest/exportsd3d8.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
 
 [[guest]]
 name = "exportsxinput"

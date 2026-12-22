@@ -58,6 +58,7 @@ mod reclaim;
 mod x87;
 mod proof_vtables;
 mod flux_arms;
+mod flux_views;
 mod flux_ice;
 mod api_shadow;
 mod measured_indices;

@@ -9,15 +9,19 @@ use crate::{Report, Repo, Rule};
 const LOOPS: &str = "中身を持つ列挙子 (Option・Result の他) の match か if let の二つの腕を for 文だけにすると Flux が ICE で止まる (infer.rs の impossible case reached。腕ごとの繰り返しを関数に分ける)";
 const LENDS: &str = "match の腕で欄の中身を可変で借り、別の腕で同じ値の別の欄を使うと Flux が止まる (error jumping to join point。as_mut().unwrap_or(..) で一つの借りにするか、if let で return する)";
 
-/// 製品のクレートに、Flux が腕の合流で止まる match が無い。
-fn flux_arms(repo: &Repo, report: &mut Report) {
+/// Flux が確かめるファイルごとに `check` を呼ぶ。sake の build script (build.rs と build/ 以下) も Flux が確かめる。
+pub(crate) fn each_checked(repo: &Repo, report: &mut Report, check: fn(&str, &str, &mut Report)) {
     for (path, text) in repo.under("crates/", ".rs") {
-        // sake の build script (build.rs と build/ 以下) も Flux が確かめる。
         let checked = path.contains("/src/") || path.starts_with("crates/sake/build");
         if checked && !path.starts_with("crates/sake-lint/") {
             check(path, text, report);
         }
     }
+}
+
+/// 製品のクレートに、Flux が腕の合流で止まる match が無い。
+fn flux_arms(repo: &Repo, report: &mut Report) {
+    each_checked(repo, report, check);
 }
 
 fn check(path: &str, text: &str, report: &mut Report) {

@@ -139,7 +139,7 @@ apis = [
     "d3d8!IDirect3DDevice8::Clear",
 ]
 clauses = []
-kani = "d3d8_clear_channels"
+kani = "fixed3d_bytes_return"
 domain = "色の段の丸め方。塗る範囲は guest/d3d8lock.c の縦断試験"
 
 [[check]]
@@ -165,6 +165,15 @@ apis = [
 clauses = []
 kani = "d3d8_token_lengths"
 domain = "シェーダーの語の並びの長さ"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::DrawPrimitive", "d3d8!IDirect3DDevice8::DrawIndexedPrimitive", "d3d8!IDirect3DDevice8::DrawPrimitiveUP",
+    "d3d8!IDirect3DDevice8::DrawIndexedPrimitiveUP",
+]
+clauses = []
+kani = "fixed3d_shapes"
+domain = "種類と数から決まる頂点の数。画素は guest/d3d8scene.c と kikizake の d3d8draw の縦断試験"
 
 [[check]]
 apis = [

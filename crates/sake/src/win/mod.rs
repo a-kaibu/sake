@@ -27,6 +27,7 @@ mod division;
 mod exports;
 mod gates;
 pub mod pixels;
+mod fixed3d;
 mod gdiplus;
 mod mpr;
 mod msvfw32;

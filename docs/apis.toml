@@ -489,8 +489,8 @@ verified = ["d3d8state.golden: record.capture, record.captured"]
 [[api]]
 module = "d3d8"
 name = "IDirect3DDevice8::Clear"
-contract = "描く先の矩形を色で塗って D3D_OK。受けない旗は何も塗らず INVALIDCALL。"
-unsupported = ["D3d8Case::ClearFormat", "D3d8Case::CopyShape", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+contract = "描く先の矩形を色で、深度の面の矩形を深度とステンシルの値で塗って D3D_OK。受けない旗は何も塗らず INVALIDCALL。"
+unsupported = ["D3d8Case::ClearFormat", "D3d8Case::CopyShape", "D3d8Case::DrawState", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
 verified = ["d3d8lock.golden: clear.view, clear.view.rect"]
 
 [[api]]
@@ -611,6 +611,34 @@ name = "IDirect3DDevice8::DeleteVertexShader"
 contract = "番号を空けて D3D_OK。据えていれば 0 に戻す。作っていない番号と頂点の形は INVALIDCALL。"
 unsupported = ["D3d8Case::NotDirect3dObject"]
 verified = ["d3d8reset.golden: kept.vertex.delete", "d3d8state.golden: vs.delete.current, vs.delete.again, vs.delete.fvf, vs.delete.zero"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawIndexedPrimitive"
+contract = "番号のバッファの番号に SetIndices の足す番号を足した、流れ 0 の頂点を描いて D3D_OK。描いている間でない、無い種類、0 個、頂点の形か流れか番号のバッファの無い描画は INVALIDCALL。"
+unsupported = ["D3d8Case::CopyShape", "D3d8Case::DrawShader", "D3d8Case::DrawState", "D3d8Case::DrawTexture", "D3d8Case::DrawVertex", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: indexed, base.draw, wide.draw"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawIndexedPrimitiveUP"
+contract = "ゲストのメモリの頂点と番号で描き、流れ 0 と番号のバッファを外して D3D_OK。描いている間でない、無い種類、0 個、頂点の形・頂点・番号の無い描画、番号でない形式は INVALIDCALL。"
+unsupported = ["D3d8Case::CopyShape", "D3d8Case::DrawShader", "D3d8Case::DrawState", "D3d8Case::DrawTexture", "D3d8Case::DrawVertex", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: kind.indexed.up, after.indexed.up", "d3d8scene.golden: scene"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawPrimitive"
+contract = "流れ 0 の頂点を描いて D3D_OK。描いている間でない、無い種類、0 個、頂点の形か流れの無い描画は INVALIDCALL。"
+unsupported = ["D3d8Case::CopyShape", "D3d8Case::DrawShader", "D3d8Case::DrawState", "D3d8Case::DrawTexture", "D3d8Case::DrawVertex", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: draw.1, draw.fan, draw.strip"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawPrimitiveUP"
+contract = "ゲストのメモリの頂点を描き、流れ 0 を外して D3D_OK。描いている間でない、無い種類、0 個、頂点の形か頂点の無い描画は INVALIDCALL。"
+unsupported = ["D3d8Case::CopyShape", "D3d8Case::DrawShader", "D3d8Case::DrawState", "D3d8Case::DrawTexture", "D3d8Case::DrawVertex", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: kind.up, after.up", "d3d8scene.golden: scene"]
 
 [[api]]
 module = "d3d8"
