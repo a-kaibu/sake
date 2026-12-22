@@ -778,6 +778,15 @@ verified = ["d3dparts.golden: out", "d3dbox.golden: out"]
 
 [[api]]
 module = "d3dcompiler"
+name = "D3DReflect"
+contract = "壊れた入れ物と NULL は D3DERR_INVALIDCALL、検査和の違いは E_FAIL、知らない IID と要る区画の無い入れ物は E_INVALIDARG、NULL の出力先は E_FAIL (この順に確かめる) で、出力先は元のまま。他は参照 1 の反映と S_OK。最後のエラーは変えない。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectbad::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::BrokenReflection",
+]
+verified = ["d3dreflect.golden: shader", "d3dreflectbad.golden: null, flipped, ps20, lib50"]
+
+[[api]]
+module = "d3dcompiler"
 name = "D3DSetBlobPart"
 contract = "同じ印の区画を全て除き、自分の情報 (PRIV) かデバッグの名前 (ILDN) を最後に置いた入れ物の ID3DBlob を作る。置けない番号・旗・NULL か 0 バイトの中身・NULL の出力先・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いは E_FAIL。 @test(sake::guests d3dstrip::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
 unsupported = [
@@ -793,6 +802,367 @@ unsupported = [
     "D3dcompilerCase::WrappedChunk",
 ]
 verified = ["d3dstrip.golden: strip", "d3dbox.golden: strip"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::AddRef"
+contract = "参照を一つ増やし、増やした後の数。最後のエラーは変えない。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: refs"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetBitwiseInstructionCount"
+contract = "ビットの命令の数 (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetConstantBufferByIndex"
+contract = "番号の定数バッファ。無ければ、無い定数バッファのオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: buffer", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetConstantBufferByName"
+contract = "名前の定数バッファ。NULL か無い名前なら、無い定数バッファのオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: by", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetConversionInstructionCount"
+contract = "型を変える命令の数 (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetDesc"
+contract = "NULL の出力先は E_FAIL、他は D3D11_SHADER_DESC と S_OK。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: shader", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetGSInputPrimitive"
+contract = "ジオメトリシェーダーの入力の形 (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetInputParameterDesc"
+contract = "入力の [`describe_parameter`] の答え。 @test(sake::guests d3dreflect::the_default_host_matches_windows)を書く。無い要素と NULL の出力先は E_INVALIDARG で何も書かず、他は D3D11_SIGNATURE_PARAMETER_DESC と S_OK @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: input", "d3dreflect.golden: input"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetMinFeatureLevel"
+contract = "NULL の出力先と、知らない版は E_INVALIDARG で何も書かない。機能レベルのある版はそれと S_OK、無い古い版は -1 と S_FALSE。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts", "d3dreflectedge.golden: token"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetMovInstructionCount"
+contract = "値を移す命令の数 (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetMovcInstructionCount"
+contract = "選んで移す命令の数 (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetNumInterfaceSlots"
+contract = "インターフェイスの数 (5.0 より前は 0)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+    "D3dcompilerCase::SlotsWithoutResources",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetOutputParameterDesc"
+contract = "出力の [`describe_parameter`] の答え。 @test(sake::guests d3dreflect::the_default_host_matches_windows)を書く。無い要素と NULL の出力先は E_INVALIDARG で何も書かず、他は D3D11_SIGNATURE_PARAMETER_DESC と S_OK @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: output", "d3dreflect.golden: output"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetPatchConstantParameterDesc"
+contract = "パッチの定数の [`describe_parameter`] の答え。 @test(sake::guests d3dreflect::the_default_host_matches_windows)を書く。無い要素と NULL の出力先は E_INVALIDARG で何も書かず、他は D3D11_SIGNATURE_PARAMETER_DESC と S_OK @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: patch", "d3dreflect.golden: patch"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetRequiresFlags"
+contract = "要る機能の 64 ビットの旗。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts", "d3dreflectedge.golden: opcodes"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetResourceBindingDesc"
+contract = "番号の割り当ての [`describe_binding`] の答え。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)を書く。無い割り当てと NULL の出力先は E_INVALIDARG で何も書かず、他は S_OK @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: resource", "d3dreflectkin.golden: null, none", "d3dreflect.golden: resource", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetResourceBindingDescByName"
+contract = "名前の割り当ての [`describe_binding`] の答え。NULL か無い名前なら E_INVALIDARG。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)を書く。無い割り当てと NULL の出力先は E_INVALIDARG で何も書かず、他は S_OK。NULL か無い名前なら E_INVALIDARG @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: by", "d3dreflectkin.golden: null, none", "d3dreflect.golden: by", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetThreadGroupSize"
+contract = "三つの大きさの積。NULL でない出力先には、それぞれの大きさを書く (宣言の無いシェーダーでは全て 0)。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::GetVariableByName"
+contract = "全ての定数バッファを順に見た、名前の変数。NULL か無い名前なら、無い変数のオブジェクト。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::IsSampleFrequencyShader"
+contract = "標本ごとに走るか (GetDesc の統計と同じ区画の語)。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: counts"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::QueryInterface"
+contract = "NULL の出力先は E_FAIL。IUnknown と 11 と 12 の反映の IID は参照を一つ増やし、同じポインタを書いて S_OK。他は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests d3dreflectbad::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectbad.golden: query", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflection::Release"
+contract = "参照を一つ減らした残り。0 なら入れ物の写しと、定数バッファ・変数・型のオブジェクトも消す。最後のエラーは変えない。 @test(sake::guests d3dreflect::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: refs"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionConstantBuffer::GetDesc"
+contract = "D3D11_SHADER_BUFFER_DESC と S_OK。無い定数バッファと NULL の出力先は E_FAIL。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: buffer", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionConstantBuffer::GetVariableByIndex"
+contract = "番号の変数。無ければ、無い変数のオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: variable", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionConstantBuffer::GetVariableByName"
+contract = "名前の変数。NULL か無い名前なら、無い変数のオブジェクト。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetBaseClass"
+contract = "基のクラスの型。無ければ NULL、無い型なら自分。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetDesc"
+contract = "D3D11_SHADER_TYPE_DESC (5.0 より前は名前が NULL) と S_OK。無い型と NULL の出力先は E_FAIL。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: type", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetInterfaceByIndex"
+contract = "番号の実装するインターフェイスの型。無ければ、無い型のオブジェクト。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetMemberTypeByIndex"
+contract = "番号の持つ変数の型。無ければ、無い型のオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: member", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetMemberTypeByName"
+contract = "名前の持つ変数の型。NULL か無い名前なら、無い型のオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: member", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetMemberTypeName"
+contract = "番号の持つ変数の名前の番地。無い番号なら NULL、無い型なら `$Invalid` の番地。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: member", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetNumInterfaces"
+contract = "実装するインターフェイスの数。無い型なら 0。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::GetSubType"
+contract = "インターフェイスの変数の元の型。無ければ NULL、無い型なら自分。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::ImplementsInterface"
+contract = "自分か基のクラスがそのインターフェイスを実装するなら S_OK、違えば (自分自身のインターフェイスでも) S_FALSE、無い型の方法なら E_FAIL。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: does"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::IsEqual"
+contract = "同じ記録の型なら S_OK、違えば S_FALSE、無い型の方法なら E_FAIL。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: equal"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionType::IsOfType"
+contract = "同じ記録の型か、その派生のクラスなら S_OK、違えば S_FALSE、無い型の方法なら E_FAIL。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: is"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionVariable::GetBuffer"
+contract = "変数の入る定数バッファ。無い変数なら、無い定数バッファのオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: variable", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionVariable::GetDesc"
+contract = "D3D11_SHADER_VARIABLE_DESC と S_OK。無い変数と NULL の出力先は E_FAIL。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: variable", "d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionVariable::GetInterfaceSlot"
+contract = "配列の番号のインターフェイスの番号。インターフェイスの変数でないか、配列の外なら -1。 @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflectkin.golden: null, none"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3D11ShaderReflectionVariable::GetType"
+contract = "変数の型。無い変数なら、無い型のオブジェクト。 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotReflection",
+]
+verified = ["d3dreflect.golden: variable", "d3dreflectkin.golden: null, none"]
 
 [[api]]
 module = "d3dcompiler"

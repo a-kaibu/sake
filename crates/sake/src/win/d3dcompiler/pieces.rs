@@ -304,10 +304,8 @@ fn describe_piece(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, words: Option<Vec
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn buffer_get_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let words = match buffer(ctx, "ID3D11ShaderReflectionConstantBuffer::GetDesc", this)? {
-        Some((held, _, found)) => Some(vec![address(held.block, Some(found.name.place)), found.kind, found.count, found.size, found.flags]),
-        None => None,
-    };
+    let found = buffer(ctx, "ID3D11ShaderReflectionConstantBuffer::GetDesc", this)?;
+    let words = found.map(|(held, _, found)| vec![address(held.block, Some(found.name.place)), found.kind, found.count, found.size, found.flags]);
     describe_piece(ctx, out, words)
 }
 
@@ -316,8 +314,8 @@ pub(super) fn buffer_get_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, out): (
 /// # 契約
 /// - 拒む: 定数バッファのオブジェクトでないポインタなら `End`
 /// - 後: 番号の変数。無ければ、無い変数のオブジェクト @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32)) -> Result<Reply, End>)]
@@ -331,8 +329,8 @@ pub(super) fn buffer_get_variable_by_index(ctx: &mut Ctx<'_, '_, D3dcompiler>, (
 /// # 契約
 /// - 拒む: 定数バッファのオブジェクトでないポインタなら `End`。名前を読めなければ access violation
 /// - 後: 名前の変数。NULL か無い名前なら、無い変数のオブジェクト @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
@@ -373,8 +371,8 @@ pub(super) fn variable_get_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, out):
 /// # 契約
 /// - 拒む: 変数のオブジェクトでないポインタなら `End`
 /// - 後: 変数の型。無い変数なら、無い型のオブジェクト @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32,)) -> Result<Reply, End>)]
@@ -388,8 +386,8 @@ pub(super) fn variable_get_type(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (u3
 /// # 契約
 /// - 拒む: 変数のオブジェクトでないポインタなら `End`
 /// - 後: 変数の入る定数バッファ。無い変数なら、無い定数バッファのオブジェクト @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32,)) -> Result<Reply, End>)]
@@ -437,8 +435,8 @@ pub(super) fn type_get_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, out): (u3
 /// # 契約
 /// - 拒む: 型のオブジェクトでないポインタなら `End`
 /// - 後: 番号の持つ変数の型。無ければ、無い型のオブジェクト @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32)) -> Result<Reply, End>)]
@@ -452,8 +450,8 @@ pub(super) fn type_get_member_type_by_index(ctx: &mut Ctx<'_, '_, D3dcompiler>, 
 /// # 契約
 /// - 拒む: 型のオブジェクトでないポインタなら `End`。名前を読めなければ access violation
 /// - 後: 名前の持つ変数の型。NULL か無い名前なら、無い型のオブジェクト @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
@@ -474,8 +472,8 @@ pub(super) fn type_get_member_type_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (
 /// # 契約
 /// - 拒む: 型のオブジェクトでないポインタなら `End`
 /// - 後: 番号の持つ変数の名前の番地。無い番号なら NULL、無い型なら `$Invalid` の番地 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32)) -> Result<Reply, End>)]
@@ -510,8 +508,8 @@ fn compare(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, (this, other):
 /// # 契約
 /// - 拒む: 型のオブジェクトでないポインタなら `End`
 /// - 後: 同じ記録の型なら S_OK、違えば S_FALSE、無い型の方法なら E_FAIL @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `other` の先頭を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
@@ -583,8 +581,8 @@ pub(super) fn type_get_num_interfaces(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,
 /// # 契約
 /// - 拒む: 型のオブジェクトでないポインタなら `End`
 /// - 後: 番号の実装するインターフェイスの型。無ければ、無い型のオブジェクト @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32)) -> Result<Reply, End>)]
@@ -598,8 +596,8 @@ pub(super) fn type_get_interface_by_index(ctx: &mut Ctx<'_, '_, D3dcompiler>, (t
 /// # 契約
 /// - 拒む: 型のオブジェクトでないポインタなら `End`
 /// - 後: 同じ記録の型か、その派生のクラスなら S_OK、違えば S_FALSE、無い型の方法なら E_FAIL @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `other` の先頭を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
@@ -612,8 +610,8 @@ pub(super) fn type_is_of_type(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (u32, Va
 /// # 契約
 /// - 拒む: 型のオブジェクトでないポインタなら `End`
 /// - 後: 自分か基のクラスがそのインターフェイスを実装するなら S_OK、違えば (自分自身のインターフェイスでも) S_FALSE、無い型の方法なら E_FAIL @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `other` の先頭を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]

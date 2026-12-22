@@ -20,7 +20,7 @@ use super::container::open;
 use super::pieces::{Nothing, Owned, Piece};
 use super::program::Level;
 use super::reflection::{Reflection, Unread, address};
-use super::resources::{Binding, Name};
+use super::resources::{Binding, Name, Resources};
 use super::signature::Parameter;
 use super::{D3dcompiler, needs, vtables};
 
@@ -298,13 +298,37 @@ pub(super) fn named<'n>(mut names: impl Iterator<Item = &'n Name>, label: Option
     names.position(|name| name.text == *label)
 }
 
+/// `this` の反映と、その中で `pick` が選ぶ、名前が `text` のものの番号。
+///
+/// # 契約
+/// - 拒む: 反映でないポインタなら `End`
+/// - 後: 反映の情報が無いか、NULL か無い名前なら `None`。名前を読めなければ access violation の答え @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地も中身もゲストのもの (読んで比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str, (u32, Va), _) -> Result<Result<Option<(&Held, usize)>, Reply>, End>)]
+fn find_named<'c>(
+    ctx: &'c mut Ctx<'_, '_, D3dcompiler>,
+    api: &'static str,
+    (this, text): (u32, Va),
+    pick: impl Fn(&Resources, Option<&Vec<u8>>) -> Option<usize>,
+) -> Result<Result<Option<(&'c Held, usize)>, Reply>, End> {
+    let label = match read_label(ctx, text)? {
+        Ok(label) => label,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let held = held(ctx, api, this)?;
+    Ok(Ok(held.read.resources.as_ref().and_then(|found| pick(found, label.as_ref())).map(|index| (held, index))))
+}
+
 /// ID3D11ShaderReflection::GetConstantBufferByIndex。
 ///
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 番号の定数バッファ。無ければ、無い定数バッファのオブジェクト @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, u32)) -> Result<Reply, End>)]
@@ -318,19 +342,16 @@ pub(super) fn get_constant_buffer_by_index(ctx: &mut Ctx<'_, '_, D3dcompiler>, (
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`。名前を読めなければ access violation
 /// - 後: 名前の定数バッファ。NULL か無い名前なら、無い定数バッファのオブジェクト @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_constant_buffer_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, text): (u32, Va)) -> Result<Reply, End> {
-    let label = match read_label(ctx, text)? {
-        Ok(label) => label,
+    let found = match find_named(ctx, "ID3D11ShaderReflection::GetConstantBufferByName", (this, text), |found, label| named(found.buffers.iter().map(|buffer| &buffer.name), label))? {
+        Ok(found) => found.and_then(|(held, index)| held.owned.buffer(index)),
         Err(reply) => return Ok(reply),
     };
-    let held = held(ctx, "ID3D11ShaderReflection::GetConstantBufferByName", this)?;
-    let buffers = held.read.resources.as_ref().map_or(&[][..], |found| &found.buffers);
-    let found = named(buffers.iter().map(|buffer| &buffer.name), label.as_ref()).and_then(|index| held.owned.buffer(index));
     Nothing::or(ctx, found, |nothing| nothing.buffer)
 }
 
@@ -473,19 +494,16 @@ pub(super) fn get_patch_constant_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompile
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`。名前を読めなければ access violation
 /// - 後: 全ての定数バッファを順に見た、名前の変数。NULL か無い名前なら、無い変数のオブジェクト @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_variable_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, text): (u32, Va)) -> Result<Reply, End> {
-    let label = match read_label(ctx, text)? {
-        Ok(label) => label,
+    let found = match find_named(ctx, "ID3D11ShaderReflection::GetVariableByName", (this, text), |found, label| named(found.variables.iter().map(|variable| &variable.name), label))? {
+        Ok(found) => found.and_then(|(held, index)| held.owned.variable(index)),
         Err(reply) => return Ok(reply),
     };
-    let held = held(ctx, "ID3D11ShaderReflection::GetVariableByName", this)?;
-    let variables = held.read.resources.as_ref().map_or(&[][..], |found| &found.variables);
-    let found = named(variables.iter().map(|variable| &variable.name), label.as_ref()).and_then(|index| held.owned.variable(index));
     Nothing::or(ctx, found, |nothing| nothing.variable)
 }
 

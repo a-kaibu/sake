@@ -76,7 +76,11 @@ pub(super) fn pixel_system(text: &[u8]) -> u32 {
 pub(super) fn read_signature(body: &Body<'_>, tag: Tag, pixel: bool) -> Option<Vec<Parameter>> {
     let [count, table] = body.words(0)?;
     let (streamed, precise) = extended(tag);
-    let stride = 24 + if streamed { 4 } else { 0 } + if precise { 4 } else { 0 };
+    let stride = match (streamed, precise) {
+        (false, false) => 24,
+        (true, false) | (false, true) => 28,
+        (true, true) => 32,
+    };
     let mut parameters = Vec::new();
     for number in 0..count {
         let at = Body::entry(table, stride, number)?;

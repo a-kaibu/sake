@@ -76,14 +76,16 @@ fn d3dcompiler_strip_flags() {
     }
 }
 
+/// IID_IUnknown。
+const UNKNOWN: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46];
+
 /// 全ての IID: ID3DBlob が答えるのは IUnknown と自分の IID だけ。
 #[kani::proof]
 #[kani::unwind(17)]
 fn d3dcompiler_blob_interfaces() {
     let wanted: [u8; 16] = kani::any();
-    let unknown = [0, 0, 0, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46];
     let blob = [0x08, 0xFB, 0xA5, 0x8B, 0x95, 0x51, 0xE2, 0x40, 0xAC, 0x58, 0x0D, 0x98, 0x9C, 0x3A, 0x01, 0x02];
-    assert_eq!(answers(&wanted), wanted == unknown || wanted == blob);
+    assert_eq!(answers(&wanted), wanted == UNKNOWN || wanted == blob);
 }
 
 /// 全ての大きさと出力先: NULL の出力先が先で、頭の 0x1F バイトを足して 32 ビットをあふれる大きさだけを、他に断る。
@@ -116,11 +118,10 @@ fn d3dcompiler_blob_contents() {
 #[kani::unwind(17)]
 fn d3dcompiler_reflection_interfaces() {
     let wanted: [u8; 16] = kani::any();
-    let unknown = [0, 0, 0, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46];
     let eleven = [0xA1, 0x6C, 0x53, 0x8D, 0xCA, 0x0C, 0x56, 0x49, 0xA8, 0x37, 0x78, 0x69, 0x63, 0x75, 0x55, 0x84];
     let twelve = [0x7D, 0x79, 0x58, 0x5A, 0x2C, 0xA7, 0x8D, 0x47, 0x8B, 0xA2, 0xEF, 0xC6, 0xB0, 0xEF, 0xE8, 0x8E];
     assert_eq!(made_by(&wanted), if wanted == eleven { Some(false) } else if wanted == twelve { Some(true) } else { None });
-    assert_eq!(reflects(&wanted), wanted == unknown || wanted == eleven || wanted == twelve);
+    assert_eq!(reflects(&wanted), wanted == UNKNOWN || wanted == eleven || wanted == twelve);
 }
 
 /// 全ての統計: 区画の 37 語は、答えの語と方法のどちらかに一度だけ現れる (24 から 28 語目の並べ替えも含めて、消える語は 26 と 27 だけ)。

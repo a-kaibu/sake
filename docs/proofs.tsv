@@ -59,13 +59,25 @@ d3d9_shader_versions	1	任意の 32 ビットの語
 d3d9_single_control	1	任意の 16 ビットの制御語
 d3d9_transform_states	1	任意の 32 ビットの番号
 d3d9_versions	1	任意の 32 ビットの番号
+d3dcompiler_bindings	29	割り当ての記録の任意の 8 語
 d3dcompiler_blob_contents	2	任意の番地の一つの ID3DBlob と、引く番地
 d3dcompiler_blob_interfaces	17	任意の IID
 d3dcompiler_blob_refusals	1	任意の大きさと出力先
+d3dcompiler_body_entries	7	表の任意の先頭と u16 の全ての番号
+d3dcompiler_body_words	13	12 バイトの任意の中身と、任意の位置
 d3dcompiler_chunk_ends	1	任意の位置と大きさ
+d3dcompiler_global_flags	1	任意の宣言の語
 d3dcompiler_heads	5	任意の頭の 8 語と大きさ
+d3dcompiler_interface_slots	1	任意の始まり・大きさ・番号
+d3dcompiler_levels	1	任意の版の語・9 の代の語・機能の旗
 d3dcompiler_part_numbers	5	任意の番号
+d3dcompiler_pixel_names	21	SV_Target の全ての大文字と小文字の組
+d3dcompiler_programs	21	20 バイトまでの全ての本体
+d3dcompiler_reflection_interfaces	17	任意の IID
+d3dcompiler_reflection_names	4	任意の 2 バイトの名前三つ
+d3dcompiler_statistics_order	38	統計の区画の任意の 37 語
 d3dcompiler_strip_flags	5	任意の旗と印
+d3dcompiler_type_relations	5	三つの型の任意の記録の位置
 d3dx_reads_of_a_source	1	全ての印と選び方
 d3dx_register_words	1	全ての登録と印
 d3dx_written_registers	4	任意の登録と印への三つの書き込み

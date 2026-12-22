@@ -998,6 +998,14 @@ sake::guests d3dload::any_working_host_matches_windows
 sake::guests d3dload::the_default_host_matches_windows
 sake::guests d3dparts::any_working_host_matches_windows
 sake::guests d3dparts::the_default_host_matches_windows
+sake::guests d3dreflect::any_working_host_matches_windows
+sake::guests d3dreflect::the_default_host_matches_windows
+sake::guests d3dreflectbad::any_working_host_matches_windows
+sake::guests d3dreflectbad::the_default_host_matches_windows
+sake::guests d3dreflectedge::any_working_host_matches_windows
+sake::guests d3dreflectedge::the_default_host_matches_windows
+sake::guests d3dreflectkin::any_working_host_matches_windows
+sake::guests d3dreflectkin::the_default_host_matches_windows
 sake::guests d3dstrip::any_working_host_matches_windows
 sake::guests d3dstrip::the_default_host_matches_windows
 sake::guests d3dver::any_working_host_matches_windows

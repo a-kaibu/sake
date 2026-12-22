@@ -104,7 +104,7 @@ pub(super) const fn level(version: u32, nine: Option<u32>, features: u32) -> Lev
     };
     match found {
         Level::Known(_) if features & MANY_VIEWS != 0 => Level::Known(LEVEL_11_1),
-        other => other,
+        Level::Known(_) | Level::Ancient | Level::Unknown => found,
     }
 }
 
@@ -138,10 +138,7 @@ const THREAD_GROUP: u32 = 0x9B;
 #[flux_rs::spec(fn(&Body) -> Option<Program>)]
 pub(super) fn read_program(body: &Body<'_>) -> Option<Program> {
     let mut program = Program { version: body.word(0)? & 0xFFFF_00FF, ..Program::default() };
-    let end = match body.word(4) {
-        Some(words) => words,
-        None => return Some(program),
-    };
+    let Some(end) = body.word(4) else { return Some(program) };
     let mut next = 2;
     while next < end {
         let Some(token) = Body::entry(0, 4, next).and_then(|at| body.word(at)) else { break };

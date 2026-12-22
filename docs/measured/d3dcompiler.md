@@ -36,3 +36,17 @@
 - 番号と区画: 0 入力 (ISG1 > ISGN)、1 出力 (OSG5 > OSG1 > OSGN)、2 入力と出力、3 パッチ (PSG1 > PCSG)、4 三つ全て、5 SDBG、6 Aon9、7 XNAP、8 XNAS、9 SPDB、10 PRIV、11 RTS0、12 ILDN、0x8000 SMID、0x8001 SDTL、0x8002 PERF、0x8003 CRPT。英大文字と数字の 4 文字の印を全て入れた入れ物で、他に部品になる印が無いことを確かめた。
 - 0 から 4 と 11 は新しい入れ物、他は区画の中身のまま。版の新しい印は並びの前後によらず選ばれ、同じ印は最初のもの。2 と 4 は一つでも欠ければ E_FAIL。
 - 引数の確かめ: 出力先の NULL と旗は入れ物より先、知らない番号は検査和より後 (どれも D3DERR_INVALIDCALL)。失敗すると出力先は元のまま。最後のエラーは変えない。
+
+## 反映 (guest/d3dreflect.golden、guest/d3dreflectbad.golden、guest/d3dreflectkin.golden、guest/d3dreflectedge.golden)
+
+- D3DReflect が作れるのは ID3D11ShaderReflection と ID3D12ShaderReflection の二つの IID だけ (IUnknown と 10・10.1 の IID は E_INVALIDARG)。どちらも同じ仮想関数の表で、違いは割り当ての構造体の後ろに空間と番号が付くことだけ。できた反映の QueryInterface は IUnknown と両方の IID に答える。
+- 確かめる順は、入れ物、検査和、IID、要る区画、NULL の出力先。要る区画 (入力の署名・出力の署名・本体) が一つでも無ければ E_INVALIDARG。
+- 同じ役目の区画は、ISGN > ISG1、OSGN > OSG5 > OSG1、PCSG > PSG1、SHEX > SHDR の順に選ぶ。部品を取り出す関数 (新しい印が先) とは署名で逆になる。
+- 統計 (STAT) は無くてもよい (全て 0)。大きさは 112・116・148 バイトだけを受ける。署名の区画は 8 バイト未満なら E_INVALIDARG。
+- D3D11_SHADER_DESC の版は、本体の先頭の語から 8〜15 ビット目を落としたもの。
+- 機能レベルは版の段と番号で決まる。Aon9 があればその先頭の語、SFI0 の 64 個の UAV のビットがあれば 11.1。知らない版は E_INVALIDARG、3.0 までの古い版は S_FALSE と -1。
+- 要る機能は、SFI0 の下の 14 ビット (ビット 1 を除く) と、全体の旗の宣言 (0x6A) の旗の和。宣言は命令の並びの先頭から読み、宣言でない命令で止める。読み進める番号は 0x35 と 0x58〜0x6A・0x71〜0x74・0x8F〜0xA2・0xCE。0xEC 以上は Windows が落ち (0xEC〜0x113 の全てと、0x1FF までの抜き取り)、長さ 0 の宣言では止まらない。
+- 画素シェーダーでは、決まった意味の番号が 0 で書かれた SV_Target などを、名前 (大文字と小文字は問わない) から補う。入力・出力・パッチの定数のどれでも同じ。
+- 無い番号や名前は NULL でなく、プロセスに一つずつの「無いもの」のオブジェクトを返す。その GetDesc は E_FAIL、GetMemberTypeName は `$Invalid`。割り当てと署名の要素は E_INVALIDARG。
+- 型の IsEqual は、RDEF の中の記録の位置が同じかだけを見る。別のシェーダーの型でも、位置が同じなら S_OK。
+- RDEF の無いシェーダーの GetNumInterfaceSlots は、書いていないメモリを返す (実行ごとに違う)。
