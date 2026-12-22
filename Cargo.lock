@@ -694,8 +694,11 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-guestmem",
+ "sake-isa",
  "sake-jit",
+ "sake-mac",
  "sake-meter",
+ "sake-ssa",
  "sake-testkit",
  "sake-wasm",
 ]
