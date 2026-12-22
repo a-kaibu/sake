@@ -94,13 +94,13 @@ fn expr<M: Isa>(prefix: char, block: &Block<M>, ranges: &[Range], node: NodeOf<M
     let range = |value: Value| ranges.get(value.index()).copied().unwrap_or(word);
     let constant = |value: Value| match block.node(value)? {
         Node::Const(k) => Some(k),
-        Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => None,
+        Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => None,
     };
     let signed = |x: &str| alloc::format!("(ite (>= {x} {half}) (- {x} {modulus}) {x})");
     Some(match node {
         Node::Const(k) => (alloc::format!("{}", unsigned(k)), (unsigned(k), unsigned(k))),
         Node::Input(input) => (input.name(), word),
-        Node::Load(_) | Node::Un(..) => return None,
+        Node::Load(_) | Node::Un(..) | Node::Packed(_) => return None,
         Node::Select(c, a, b) => (alloc::format!("(ite (distinct {} 0) {} {})", name(c), name(a), name(b)), (range(a).0.min(range(b).0), range(a).1.max(range(b).1))),
         Node::Bin(op, a, b) => {
             let (ra, rb) = (range(a), range(b));

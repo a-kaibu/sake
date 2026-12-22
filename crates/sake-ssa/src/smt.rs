@@ -9,11 +9,12 @@
 use alloc::string::String;
 use core::fmt::Write;
 
-use crate::ir::{Bin, Block, EffectId, Node, Un, Value, Wide, position};
+use crate::ir::{Bin, Block, EffectId, Kind, Lanes, Node, Un, Value, Wide, position};
 use crate::isa::{Action, Entry, Isa, Seen, Statepoint, Word};
 
 mod integer;
 mod outcome;
+pub(crate) mod vector;
 
 /// 問いの終わり。問いは量化子も配列も無いビット列だけなので、z3 のビット列用の手順 (qfbv: 簡約・等式の
 /// 消去・ビットへの展開・SAT) で解かせる。汎用の手順 (then simplify solve-eqs smt) は、フラグの合成が
@@ -35,6 +36,20 @@ pub enum Shape {
     Effects,
     /// 約束 ([`Block::well_formed`]) が成り立たない。
     Malformed,
+}
+
+/// 種類 `kind` の値のビットの数。
+///
+/// # 契約
+/// - 後: 一語なら一語のビットの数、128 ビットの値なら 128
+///
+/// 篩型で絞らない: 一語のビットの数は CPU の種類ごとの定数
+#[flux_rs::spec(fn(Kind) -> u32)]
+const fn bits<W: Word>(kind: Kind) -> u32 {
+    match kind {
+        Kind::Word => W::BITS,
+        Kind::Vector => u128::BITS,
+    }
 }
 
 /// 定数 `k` の式 (一語のビットの数の 16 進)。
@@ -86,7 +101,7 @@ fn un_expr<W: Word>(op: Un, a: &str) -> String {
 ///
 /// # 契約
 /// - 後: 値 `node` の一語の式 (値の名前は `prefix` + 番号、読み出しの値は `load` の式。シフトの量は一語のビットの数で割った余り、比較は 0 か 1、上位の積は二語へ広げた積の上位) @test(smt_operations_mean_what_eval_computes)
-fn expr<W: Word, I: Entry, L: Fn(EffectId) -> String>(prefix: char, node: Node<W, I>, load: L) -> String {
+fn expr<W: Word, I: Entry, V: Lanes, L: Fn(EffectId) -> String>(prefix: char, node: Node<W, I, V>, load: L) -> String {
     let (zero, one) = (constant(W::from(0)), constant(W::from(1)));
     let high = |extend: &str, a: Value, b: Value| {
         let bits = W::BITS;
@@ -106,6 +121,7 @@ fn expr<W: Word, I: Entry, L: Fn(EffectId) -> String>(prefix: char, node: Node<W
         },
         Node::Un(op, a) => un_expr::<W>(op, &alloc::format!("{prefix}{}", a.0)),
         Node::Select(c, a, b) => alloc::format!("(ite (distinct {prefix}{} {zero}) {prefix}{} {prefix}{})", c.0, a.0, b.0),
+        Node::Packed(op) => op.formula(|value| alloc::format!("{prefix}{}", value.0)),
         Node::Wide(op, hi, lo, divisor) => wide_expr::<W>(op, &alloc::format!("{prefix}{}", hi.0), &alloc::format!("{prefix}{}", lo.0), &alloc::format!("{prefix}{}", divisor.0)),
     }
 }
@@ -158,8 +174,8 @@ fn load_name<M: Isa>(block: &Block<M>, effect: EffectId) -> String {
 /// - 変える: out
 /// - 失敗: 変えうる out — 途中まで書いた問い。equivalence と outcome は失敗のとき問いを捨てる
 fn define<M: Isa>(out: &mut String, prefix: char, block: &Block<M>) -> core::fmt::Result {
-    for (at, node) in block.nodes.iter().enumerate() {
-        writeln!(out, "(define-fun {prefix}{at} () (_ BitVec {}) {})", M::Word::BITS, expr(prefix, *node, |k| load_name(block, k)))?;
+    for (at, (node, kind)) in block.nodes.iter().zip(block.kinds()).enumerate() {
+        writeln!(out, "(define-fun {prefix}{at} () (_ BitVec {}) {})", bits::<M::Word>(kind), expr(prefix, *node, |k| load_name(block, k)))?;
     }
     Ok(())
 }
@@ -213,7 +229,7 @@ pub fn equivalence<M: Isa>(a: &Block<M>, b: &Block<M>) -> Result<String, Shape> 
 /// - 失敗: 変えうる out — 途中まで書いた問い。equivalence は失敗のとき問いを捨てる
 fn query<M: Isa>(out: &mut String, a: &Block<M>, b: &Block<M>) -> core::fmt::Result {
     for input in M::Input::all() {
-        writeln!(out, "(declare-const {} (_ BitVec {}))", input.name(), M::Word::BITS)?;
+        writeln!(out, "(declare-const {} (_ BitVec {}))", input.name(), bits::<M::Word>(input.kind()))?;
     }
     for (k, effect) in a.effects.iter().enumerate() {
         if effect.yields() {
@@ -227,7 +243,7 @@ fn query<M: Isa>(out: &mut String, a: &Block<M>, b: &Block<M>) -> core::fmt::Res
     let differ = |out: &mut String, x: Value, y: Value, seen: Seen| match seen {
         Seen::NonZero => write!(out, "\n  (distinct (= a{} {zero}) (= b{} {zero}))", x.0, y.0),
         Seen::Low(bits) => {
-            let top = bits.min(M::Word::BITS).saturating_sub(1);
+            let top = bits.saturating_sub(1);
             write!(out, "\n  (distinct ((_ extract {top} 0) a{}) ((_ extract {top} 0) b{}))", x.0, y.0)
         }
     };
@@ -238,8 +254,8 @@ fn query<M: Isa>(out: &mut String, a: &Block<M>, b: &Block<M>) -> core::fmt::Res
         }
     }
     for (x, y) in a.steps.iter().zip(&b.steps) {
-        for (xv, yv) in x.after.values().zip(y.after.values()) {
-            differ(out, xv, yv, Seen::Low(M::Word::BITS))?;
+        for (at, (xv, yv)) in x.after.values().zip(y.after.values()).enumerate() {
+            differ(out, xv, yv, Seen::Low(bits::<M::Word>(M::State::operand(at))))?;
         }
     }
     out.push_str("))\n");

@@ -96,7 +96,7 @@ pub fn dedupe_loads_changed<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
                 }
                 None => Node::Load(renumber.renumbered(k)?),
             },
-            Node::Const(_) | Node::Input(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => *node,
+            Node::Const(_) | Node::Input(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => *node,
         });
     }
     Some(Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop })

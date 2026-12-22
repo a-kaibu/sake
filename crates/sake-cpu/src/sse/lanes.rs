@@ -100,8 +100,9 @@ const fn narrower(width: Lane) -> Lane {
 /// - 後: `x` の下位 `width` ビットを 2 の補数として読んだ値
 ///
 /// 篩型で絞らない: バイト列からの再構成はビット演算で、値の範囲は篩型に載らない
+#[must_use]
 #[flux_rs::spec(fn(Lane, u64) -> i64)]
-pub(crate) fn signed(width: Lane, x: u64) -> i64 {
+pub fn signed(width: Lane, x: u64) -> i64 {
     let [b0, b1, b2, b3, ..] = x.to_le_bytes();
     match width {
         Lane::B => i64::from(i8::from_le_bytes([b0])),
@@ -274,8 +275,9 @@ pub(crate) const fn signaling(predicate: u8) -> bool {
 /// - 後: 幅 `width` の欄 `a`・`b` の演算 `op` の値 (欄の幅に切り詰める)
 ///
 /// 篩型で絞らない: 欄の値は生のビットの並びで、切り詰めはビット演算 (結果は欄の幅に収まるが値は篩型に載らない)
+#[must_use]
 #[flux_rs::spec(fn(Int, Lane, u64, u64) -> u64)]
-pub(crate) fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
+pub fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
     let m = mask(width);
     let (a, b) = (a & m, b & m);
     let (min, max) = range(width);
@@ -308,8 +310,9 @@ pub(crate) fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
 /// - 後: 幅 `width` の欄 `a` を `count` だけずらした値 (欄の幅以上は、論理なら 0、算術なら符号で埋める)
 ///
 /// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない
+#[must_use]
 #[flux_rs::spec(fn(Shift, Lane, u64, u64) -> u64)]
-pub(crate) fn shift(op: Shift, width: Lane, a: u64, count: u64) -> u64 {
+pub fn shift(op: Shift, width: Lane, a: u64, count: u64) -> u64 {
     let m = mask(width);
     let within = u32::try_from(count).ok().filter(|by| *by < width.bits());
     match (op, within) {

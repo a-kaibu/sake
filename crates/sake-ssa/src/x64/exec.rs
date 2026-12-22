@@ -8,7 +8,7 @@ use sake_x64::{Bank, ByteHigh, Reg, RegRef, Width, canonical};
 
 use crate::build::Builder;
 use crate::flags::Status;
-use crate::ir::{Bin, Value};
+use crate::ir::{Bin, Value, Vector};
 
 use super::{Effect, X64};
 
@@ -23,6 +23,10 @@ pub(super) struct Exec<'a> {
     pub(super) next: Bank<Value>,
     pub(super) fs: Value,
     pub(super) gs: Value,
+    /// MXCSR。
+    pub(super) mxcsr: Value,
+    /// 命令の後の XMM (書くまでは命令の前の値)。
+    pub(super) xmm: [Vector; 16],
     /// 次の命令の番地。
     pub(super) rip: u64,
     /// 命令の最後に行う書き込み。
@@ -133,7 +137,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 参照実行器の linear と同じ値
     /// - 変える: self.b
-    fn address(&mut self, regs: Bank<Value>, mem: MemRef) -> Value {
+    pub(super) fn address(&mut self, regs: Bank<Value>, mem: MemRef) -> Value {
         let offset = self.offset(regs, mem);
         self.linear(mem.seg, offset)
     }
@@ -302,6 +306,11 @@ impl Exec<'_> {
                 let rbp = self.pop(width);
                 self.set_part(width, RegRef::Low(Reg::Rbp), rbp);
             }
+            Op::Sse(op) => {
+                if !self.sse(op) {
+                    return None;
+                }
+            }
             Op::Nop => {}
             Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } => return self.branch(op),
             Op::DoubleShift { .. }
@@ -310,7 +319,6 @@ impl Exec<'_> {
             | Op::Pushf { .. }
             | Op::Popf { .. }
             | Op::Str { .. }
-            | Op::Sse(_)
             | Op::X87 { .. }
             | Op::Mmx { .. }
             | Op::Trap(_)
@@ -389,7 +397,6 @@ impl Exec<'_> {
             | Op::Leave { .. }
             | Op::Str { .. }
             | Op::Nop
-            | Op::Sse(_)
             | Op::X87 { .. }
             | Op::Mmx { .. }
             | Op::Trap(_)
