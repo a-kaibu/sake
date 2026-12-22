@@ -63,6 +63,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("pathjoin", JapaneseGolden(include_bytes!("../../../guest/pathjoin.ja-golden"))),
     ("pathpfx", JapaneseGolden(include_bytes!("../../../guest/pathpfx.ja-golden"))),
     ("pathwarm", JapaneseGolden(include_bytes!("../../../guest/pathwarm.ja-golden"))),
+    ("printfset", JapaneseGolden(include_bytes!("../../../guest/printfset.ja-golden"))),
     ("shlmisc", JapaneseGolden(include_bytes!("../../../guest/shlmisc.ja-golden"))),
     ("sortkeyja", JapaneseGolden(include_bytes!("../../../guest/sortkeyja.ja-golden"))),
     ("strfirsta", JapaneseGolden(include_bytes!("../../../guest/strfirsta.ja-golden"))),

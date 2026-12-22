@@ -4799,3 +4799,25 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "gdipdraw"
+about = "GDI+ の線 (`GdipDrawLineI`) を、太さと単位・縁の滑らかさ・長さの単位・色の並び・絵より遥かに長い線の格子に通すゲスト (`guest/gdipdraw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "printfint"
+about = "wsprintf の整数の印・幅・精度の全ての組と、知らない文字を確かめるゲスト (`guest/printfint.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "printfend"
+about = "wsprintf の出力の上限の境目・%p・64 ビットの整数・文字種の大きさを確かめるゲスト (`guest/printfend.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "printfset"
+about = "wsprintf の文字種を変えて書く文字と文字列を確かめるゲスト (`guest/printfset.c`、体験版 0b71)。"
+golden = true
+exit = 43
