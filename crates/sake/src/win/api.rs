@@ -347,12 +347,6 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 /// Windows の export に名前の無い序数の関数 (モジュール、序数、互換層での名前)。名前のある序数は、測った表
 /// ([`crate::win::exports::by_ordinal`]、guest/ordinals.golden) の名前で引くので、ここに書かない。
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
-<<<<<<< HEAD
-    (Dll::Comctl32, 17, "InitCommonControls"),
-    (Dll::Dsound, 1, "DirectSoundCreate"),
-    (Dll::Dsound, 2, "DirectSoundEnumerateA"),
-    (Dll::Dsound, 11, "DirectSoundCreate8"),
-    (Dll::Oleaut32, 418, "OleLoadPicture"),
     (Dll::Shlwapi, 7, "SHAllocShared"),
     (Dll::Shlwapi, 8, "SHLockShared"),
     (Dll::Shlwapi, 9, "SHUnlockShared"),
@@ -363,13 +357,8 @@ pub static ORDINALS: &[(Dll, u16, &str)] = &[
     (Dll::Shlwapi, 210, "FDSA_InsertItem"),
     (Dll::Shlwapi, 211, "FDSA_DeleteItem"),
     (Dll::Shlwapi, 437, "IsOS"),
-    (Dll::Ws2_32, 111, "WSAGetLastError"),
-    (Dll::Ws2_32, 115, "WSAStartup"),
-    (Dll::Ws2_32, 116, "WSACleanup"),
-=======
     (Dll::Xinput1_3, 100, "XInputGetStateEx"),
     (Dll::Xinput1_4, 100, "XInputGetStateEx"),
->>>>>>> origin/main
 ];
 
 /// import の記号 (名前か序数) の関数。

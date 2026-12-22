@@ -13,9 +13,9 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Comctl32Case;
 use crate::win::comctl32::Comctl32;
 use crate::win::ctx::Ctx;
-use crate::win::dllversion::{self, DllVersion};
 use crate::win::error::WinError;
 use crate::win::Reply;
+use crate::win::version::dllversion::{self, DllVersion};
 
 /// コモンコントロールの初期化の関数。
 pub static APIS: [Api; 3] = [
