@@ -3176,6 +3176,12 @@ kani = "user_animation_shape"
 domain = "SystemParametersInfoA の SPI_GETANIMATION"
 
 [[check]]
+apis = ["user32!TranslateAcceleratorA"]
+clauses = []
+kani = "user_accelerator_first_match"
+domain = "任意の二行の表と任意の値の仮想キーか文字。合う行と、止まる組。メッセージの送る順は guest/translateaccel.c の縦断試験"
+
+[[check]]
 apis = ["user32!TranslateMessage", "user32!ToAsciiEx", "user32!ToUnicode"]
 clauses = []
 kani = "user_us_letters_and_space"
@@ -3191,12 +3197,6 @@ apis = ["user32!UpdateWindow", "user32!CreateWindowExA"]
 clauses = []
 kani = "user_shared_run"
 domain = "縦横 0 から 15 の子と親の面、-32 から 31 の位置。子の画素が親の面のどこに当たるか"
-
-[[check]]
-apis = ["user32!TranslateAcceleratorA"]
-clauses = []
-kani = "user_accelerator_first_match"
-domain = "任意の二行の表と任意の値の仮想キーか文字。合う行と、止まる組。メッセージの送る順は guest/translateaccel.c の縦断試験"
 
 [[check]]
 apis = ["user32!UpdateWindow", "user32!DispatchMessageA"]
