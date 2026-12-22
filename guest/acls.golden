@@ -111,3 +111,139 @@ descriptor.revision=0x00000000 result=0x00000000 error=0x00000519 head=cdcdcdcd 
   owner result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
   group result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
   dacl result=0x00000000 error=0x00000519 present=0xcdcdcdcd acl=kept defaulted=0xcdcdcdcd
+  valid result=0x00000000 error=0x0000053a
+descriptor.revision=0x00000001 result=0x00000001 error=0x000004d2 head=01000000 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+descriptor.revision=0x00000002 result=0x00000000 error=0x00000519 head=cdcdcdcd owner=kept group=kept sacl=kept dacl=kept after=kept
+  control result=0x00000000 error=0x00000519 control=0x0000cdcd revision=0x000000cd
+  owner result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  group result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  dacl result=0x00000000 error=0x00000519 present=0xcdcdcdcd acl=kept defaulted=0xcdcdcdcd
+  valid result=0x00000000 error=0x0000053a
+descriptor.revision=0x00000003 result=0x00000000 error=0x00000519 head=cdcdcdcd owner=kept group=kept sacl=kept dacl=kept after=kept
+  control result=0x00000000 error=0x00000519 control=0x0000cdcd revision=0x000000cd
+  owner result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  group result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  dacl result=0x00000000 error=0x00000519 present=0xcdcdcdcd acl=kept defaulted=0xcdcdcdcd
+  valid result=0x00000000 error=0x0000053a
+set.dacl result=0x00000001 error=0x000004d2 head=01000400 owner=null group=null sacl=null dacl=acl after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000004 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=acl defaulted=0x00000000
+  length result=0x00000054 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.dacl.defaulted result=0x00000001 error=0x000004d2 head=01000c00 owner=null group=null sacl=null dacl=acl after=kept
+  control result=0x00000001 error=0x000004d2 control=0x0000000c revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=acl defaulted=0x00000001
+  length result=0x00000054 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.dacl.null result=0x00000001 error=0x000004d2 head=01000400 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000004 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=null defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.dacl.absent result=0x00000001 error=0x000004d2 head=01000000 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.owner result=0x00000001 error=0x000004d2 head=01000000 owner=users group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000024 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.owner.defaulted result=0x00000001 error=0x000004d2 head=01000100 owner=users group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000001 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000024 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.owner.broken result=0x00000001 error=0x000004d2 head=01000000 owner=broken group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=broken defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000024 error=0x000004d2
+  valid result=0x00000000 error=0x0000053a
+set.owner.null result=0x00000001 error=0x000004d2 head=01000100 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000001 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.group result=0x00000001 error=0x000004d2 head=01000300 owner=null group=users sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000003 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000001
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000024 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.group.null result=0x00000001 error=0x000004d2 head=01000100 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000001 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.sacl result=0x00000001 error=0x000004d2 head=01003100 owner=null group=null sacl=acl dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000031 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000054 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+set.sacl.absent result=0x00000001 error=0x000004d2 head=01002100 owner=null group=null sacl=acl dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000021 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+broken_dacl.valid result=0x00000000 error=0x0000053a
+broken_dacl.length result=0x00000064 error=0x000004d2
+revision2.set.owner result=0x00000000 error=0x00000519 head=02002400 owner=users group=null sacl=acl dacl=acl after=kept
+  control result=0x00000000 error=0x00000519 control=0x0000cdcd revision=0x00000002
+  owner result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  group result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  dacl result=0x00000000 error=0x00000519 present=0xcdcdcdcd acl=kept defaulted=0xcdcdcdcd
+  length result=0x00000064 error=0x000004d2
+  valid result=0x00000000 error=0x0000053a
+revision2.set.dacl result=0x00000000 error=0x00000519 head=02002400 owner=users group=null sacl=acl dacl=acl after=kept
+  control result=0x00000000 error=0x00000519 control=0x0000cdcd revision=0x00000002
+  owner result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  group result=0x00000000 error=0x00000519 sid=kept defaulted=0xcdcdcdcd
+  dacl result=0x00000000 error=0x00000519 present=0xcdcdcdcd acl=kept defaulted=0xcdcdcdcd
+  length result=0x00000064 error=0x000004d2
+  valid result=0x00000000 error=0x0000053a
+valid.null result=0x00000000 error=0x0000053a
+relative.set.owner result=0x00000000 error=0x0000053a head=01000080 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00008000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+relative.set.dacl result=0x00000000 error=0x0000053a head=01000080 owner=null group=null sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00008000 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+acls: end

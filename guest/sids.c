@@ -7,7 +7,7 @@
  * - 写す: 足りる・ちょうど・一つ足りない・0 の入れ物と、壊れた元。等しさ: 版・数・権限・部分の一つずつの違い。
  * - 文字にする: 権限の上の 16 ビットのあるなし、部分の境の値。文字から: 短い名前 (BA など)、大文字小文字、16 進の権限、
  *   余りの文字、空、区切りだけ、溢れる数。
- * - 決まった SID: 種類 0〜120 の答え・大きさ・文字。領域の SID は NULL と、S-1-5-21-1-2-3。入れ物の足りない大きさ。
+ * - 決まった SID: 種類 0〜130 の答え・大きさ・文字。領域の SID は NULL と、S-1-5-21-1-2-3。入れ物の足りない大きさ。
  *
  * 各呼び出しの前に最後のエラーを 1234 にする。機械の SID は書かない (領域は決めた値を渡す)。
  */
@@ -325,7 +325,7 @@ static void well_known(void) {
     DWORD i;
     unsigned char domain[ROOM];
     build(domain, 0, 5, 4, DOMAIN_PARTS);
-    for (type = 0; type <= 120; type++) {
+    for (type = 0; type <= 130; type++) {
         DWORD size = ROOM;
         DWORD result;
         DWORD error;
@@ -352,7 +352,7 @@ static void well_known(void) {
             SetLastError(MARK);
             put_value(" is", (DWORD)IsWellKnownSid(two, type));
             put_value(" error", GetLastError());
-            for (i = 0; i <= 120; i++) {
+            for (i = 0; i <= 130; i++) {
                 if (i != type && IsWellKnownSid(two, i)) {
                     put_value(" also", i);
                 }

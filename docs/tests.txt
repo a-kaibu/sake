@@ -766,6 +766,8 @@ sake::guests abort::any_working_host_matches_windows
 sake::guests abort::the_default_host_matches_windows
 sake::guests accel::any_working_host_matches_windows
 sake::guests accel::the_default_host_matches_windows
+sake::guests aclforms::any_working_host_matches_windows
+sake::guests aclforms::the_default_host_matches_windows
 sake::guests acls::any_working_host_matches_windows
 sake::guests acls::the_default_host_matches_windows
 sake::guests acp::any_working_host_matches_windows
@@ -990,6 +992,8 @@ sake::guests d3d9pure::any_working_host_matches_windows
 sake::guests d3d9pure::the_default_host_matches_windows
 sake::guests d3dver::any_working_host_matches_windows
 sake::guests d3dver::the_default_host_matches_windows
+sake::guests datefmt::any_working_host_matches_windows
+sake::guests datefmt::the_default_host_matches_windows
 sake::guests dcstate::any_working_host_matches_windows
 sake::guests dcstate::the_default_host_matches_windows
 sake::guests ddcaps::any_working_host_matches_windows
@@ -1589,6 +1593,8 @@ sake::guests process::any_working_host_matches_windows
 sake::guests process::the_default_host_matches_windows
 sake::guests procid::any_working_host_matches_windows
 sake::guests procid::the_default_host_matches_windows
+sake::guests procthr::any_working_host_matches_windows
+sake::guests procthr::the_default_host_matches_windows
 sake::guests profile::any_working_host_matches_windows
 sake::guests profile::the_default_host_matches_windows
 sake::guests quitqueue::any_working_host_matches_windows
@@ -1623,6 +1629,8 @@ sake::guests screenhd::any_working_host_matches_windows
 sake::guests screenhd::the_default_host_matches_windows
 sake::guests sdlwindow::any_working_host_matches_windows
 sake::guests sdlwindow::the_default_host_matches_windows
+sake::guests searchpath::any_working_host_matches_windows
+sake::guests searchpath::the_default_host_matches_windows
 sake::guests secdir::any_working_host_matches_windows
 sake::guests secdir::the_default_host_matches_windows
 sake::guests secmany::any_working_host_matches_windows

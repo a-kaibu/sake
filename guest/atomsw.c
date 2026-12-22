@@ -8,6 +8,7 @@
  * - 名前を読む: 大きさ 0・1・3・ちょうど・十分。
  * - A 版で足したものを W 版で探し、プロセスの表とグローバルの表が分かれているか。
  * - InitAtomTable の大きさ 0・37・1000 と、足した後の呼び出し。
+ * - グローバルのアトムは user32.dll を読み込む前と後 (読み込む前の Windows は、端末につながらないプロセスとして断る)。
  *
  * 番号は実行ごとに違いうるので、0xC000 以上は "string" と書く (プロセスの表の最初の番号は決まっているので書く)。各呼び出しの前に
  * 最後のエラーを 1234 にする。
@@ -25,6 +26,7 @@ IMPORT ATOM WINAPI FindAtomW(const WCHAR *name);
 IMPORT UINT WINAPI GetAtomNameA(ATOM atom, char *buffer, int size);
 IMPORT UINT WINAPI GetAtomNameW(ATOM atom, WCHAR *buffer, int size);
 IMPORT ATOM WINAPI DeleteAtom(ATOM atom);
+IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
 IMPORT BOOL WINAPI InitAtomTable(DWORD size);
 IMPORT ATOM WINAPI GlobalAddAtomA(LPCSTR name);
 IMPORT ATOM WINAPI GlobalAddAtomW(const WCHAR *name);
@@ -270,6 +272,13 @@ void entry(void) {
         put_value(" drop", DeleteAtom(first));
         put("\r\n");
     }
+    put("before user32\r\n");
+    lifetime(&FAMILIES[2]);
+    lifetime(&FAMILIES[3]);
+    forms(&FAMILIES[2]);
+    forms(&FAMILIES[3]);
+    put_value("user32", LoadLibraryA("user32.dll") != NULL);
+    put("\r\n");
     for (i = 0; i < 4; i++) {
         lifetime(&FAMILIES[i]);
         forms(&FAMILIES[i]);

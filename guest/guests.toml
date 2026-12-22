@@ -3225,3 +3225,27 @@ name = "badptr"
 about = "番地に触れるかを問う IsBad 系のゲスト (`guest/badptr.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "aclforms"
+about = "アクセス制御の一覧の項目の種類と、誤りの重なりのゲスト (`guest/aclforms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "searchpath"
+about = "長い名前・短い名前と、名前を探すゲスト (`guest/searchpath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "procthr"
+about = "プロセスとスレッドの番号・優先度・時間・誤りの扱いのゲスト (`guest/procthr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "datefmt"
+about = "日付と時刻を文字にするゲスト (`guest/datefmt.c`)。"
+golden = true
+codepage = 1252

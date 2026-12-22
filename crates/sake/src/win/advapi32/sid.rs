@@ -6,6 +6,7 @@
 //!
 //! SID はプロセスのヒープに置く (8 バイトの頭と部分ごとの 4 バイト。Windows の RtlLengthRequiredSid と同じ大きさ)。
 
+pub(super) mod memory;
 #[cfg(kani)]
 mod proofs;
 
