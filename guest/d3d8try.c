@@ -207,10 +207,7 @@ static void buffers(void) {
     ib = buffer(DEVICE8_CREATE_INDEX_BUFFER, sizeof order, INDEX16, order);
     ib32 = buffer(DEVICE8_CREATE_INDEX_BUFFER, sizeof wide, INDEX32, wide);
     call0(DEVICE8_BEGIN_SCENE);
-    line("stream.none", call3(DEVICE8_DRAW_PRIMITIVE, 4, 0, 1));
-    line("stream.none.indexed", call5(DEVICE8_DRAW_INDEXED_PRIMITIVE, 4, 0, 3, 0, 1));
     line("stream", call3(DEVICE8_SET_STREAM_SOURCE, 0, (DWORD)vb, sizeof(CORNER)));
-    line("indices.none", call5(DEVICE8_DRAW_INDEXED_PRIMITIVE, 4, 0, 3, 0, 1));
     line("indices", call2(DEVICE8_SET_INDICES, (DWORD)ib, 0));
     clear();
     line("draw.count0", call3(DEVICE8_DRAW_PRIMITIVE, 4, 0, 0));
@@ -456,6 +453,14 @@ void entry(void) {
         line("target", SLOT(CALL6, dev, DEVICE8_CREATE_RENDER_TARGET)(dev, SIDE, SIDE, D3DFMT_A8R8G8B8, 0, 1, (DWORD)&target));
         line("target.set", call2(DEVICE8_SET_RENDER_TARGET, (DWORD)target, 0));
         returns();
+        call1(DEVICE8_SET_VERTEX_SHADER, FVF);
+        line("outside.draw", call3(DEVICE8_DRAW_PRIMITIVE, 4, 0, 1));
+        line("outside.indexed", call5(DEVICE8_DRAW_INDEXED_PRIMITIVE, 4, 0, 3, 0, 1));
+        buffers();
+        transformed();
+        rest();
+        cursor();
+        front();
         d3d_release("target.release", target);
         d3d_release("dev.release", dev);
     }

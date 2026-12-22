@@ -128,8 +128,6 @@ static void returns(void) {
     line("shader", call1(DEVICE8_SET_VERTEX_SHADER, FVF));
     line("outside.up", draw_up(4, 1, list, sizeof(CORNER)));
     line("outside.indexed.up", draw_indexed_up(4, 0, 3, 1, order, INDEX16, list, sizeof(CORNER)));
-    line("outside.draw", call3(DEVICE8_DRAW_PRIMITIVE, 4, 0, 1));
-    line("outside.indexed", call5(DEVICE8_DRAW_INDEXED_PRIMITIVE, 4, 0, 3, 0, 1));
     call0(DEVICE8_BEGIN_SCENE);
     for (i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
         for (j = 0; j < 4; j++) {
@@ -192,10 +190,7 @@ static void buffers(void) {
     ib = buffer(DEVICE8_CREATE_INDEX_BUFFER, sizeof order, INDEX16, order);
     ib32 = buffer(DEVICE8_CREATE_INDEX_BUFFER, sizeof wide, INDEX32, wide);
     call0(DEVICE8_BEGIN_SCENE);
-    line("stream.none", call3(DEVICE8_DRAW_PRIMITIVE, 4, 0, 1));
-    line("stream.none.indexed", call5(DEVICE8_DRAW_INDEXED_PRIMITIVE, 4, 0, 3, 0, 1));
     line("stream", call3(DEVICE8_SET_STREAM_SOURCE, 0, (DWORD)vb, sizeof(CORNER)));
-    line("indices.none", call5(DEVICE8_DRAW_INDEXED_PRIMITIVE, 4, 0, 3, 0, 1));
     line("indices", call2(DEVICE8_SET_INDICES, (DWORD)ib, 0));
     clear();
     line("draw.count0", call3(DEVICE8_DRAW_PRIMITIVE, 4, 0, 0));

@@ -787,11 +787,50 @@ static DWORD shared(DWORD i) {
     return SLOT(CALL8, dev, DEVICE8_DRAW_INDEXED_PRIMITIVE_UP)(dev, kinds[kind], 0, MOST, most[kind], (DWORD)order, 101, (DWORD)list2, 4 * form->words);
 }
 
+/* 前の段の溢れた値を、補数か、色の演算 12・15・17 から 21 の後で読む。 */
+static DWORD spilled(DWORD i) {
+    static const DWORD usual[] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 16, 24, 25, 26};
+    static const DWORD over[] = {6, 7, 8, 9, 10, 25};
+    static const DWORD rest[] = {12, 15, 17, 18, 19, 20, 21};
+    DWORD k = i / 2, wide = i & 1, first, second, read;
+    plain();
+    call2(DEVICE8_SET_TEXTURE, 0, (DWORD)textures[i % 3]);
+    if (k < 96) {
+        first = usual[k % 16];
+        second = over[k / 16];
+        read = 0x31;
+    } else {
+        k -= 96;
+        first = rest[k % 7];
+        second = usual[k / 7 % 16];
+        read = wide ? 0x11 : 1;
+    }
+    stage(0, 1, first);
+    stage(0, 4, second);
+    still(0, 1);
+    stage(0, 2, argument() & 0x17);
+    stage(0, 3, argument() & 0x17);
+    stage(0, 26, argument() & 0x17);
+    stage(0, 5, argument() & 0x17);
+    stage(0, 6, argument() & 0x17);
+    stage(0, 27, argument() & 0x17);
+    stage(1, 1, 4);
+    stage(1, 2, read == 0x31 && wide ? 0x11 : read);
+    stage(1, 3, 3);
+    stage(1, 4, 4);
+    stage(1, 5, read);
+    stage(1, 6, 3);
+    still(1, 1);
+    call2(DEVICE8_SET_TEXTURE, 1, 0);
+    end_stage(2);
+    return even(&placed[2]);
+}
+
 typedef DWORD (*FAMILY)(DWORD);
 
 void entry(void) {
-    static const FAMILY families[] = {fetch, share, combined, mixed, foggy, clamped, reversed, shared};
-    static const DWORD counts[] = {640, 256, 640, 240, 60, 512, 48, 400};
+    static const FAMILY families[] = {fetch, share, combined, mixed, foggy, clamped, reversed, shared, spilled};
+    static const DWORD counts[] = {640, 256, 640, 240, 60, 512, 48, 400, 640};
     static const DWORD whole[6] = {0, 0, SIDE, SIDE, 0, ONE};
     DWORD f, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
