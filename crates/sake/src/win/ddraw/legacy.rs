@@ -9,13 +9,10 @@ use super::api::{DD_OK, E_INVALIDARG, device, device_mut, lend, new_object, read
 use super::query::{DescForm, NOW_RATE, enum_modes_as, mode_desc};
 use super::desc::{Layout, SurfaceDesc};
 use super::faces::Faces;
+use super::iid::Asked;
 use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
 use super::{Device, Kind};
 
-/// IDirectDraw4 の IID。
-const IID_V4: [u8; 16] = guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
-/// IDirectDraw2 の IID。
-const IID_V2: [u8; 16] = guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
 /// IDirectDrawSurface (v1) の IID。
 const IID_SURF1: [u8; 16] = guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 use crate::end::End;
@@ -28,10 +25,6 @@ use crate::win::{Reply, state};
 /// v1 の DDSURFACEDESC の大きさ。
 const DESC1_LEN: u32 = 0x6c;
 
-/// IDirectDraw の IID。
-const IID_V1: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
-/// IDirectDraw7 の IID。
-const IID_V7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
 
 /// 古いインターフェイスのオブジェクトから本体の番地を引く。
 ///
@@ -113,17 +106,14 @@ pub(super) fn query_interface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, o
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let wanted = read_in(ctx, API, iid, 16)?;
-    if wanted == IID_V1 {
-        lend(ctx, API, out, this)?;
-        return Ok(Reply::Return(DD_OK));
-    }
-    if wanted == IID_V7 {
+    let answer = match Asked::of(&read_in(ctx, API, iid, 16)?) {
+        Asked::First => this,
         // 実機: v1 のオブジェクトに v7 を問い合わせると通る (ddlegacy.golden の qi-v7)。
-        lend(ctx, API, out, device)?;
-        return Ok(Reply::Return(DD_OK));
-    }
-    Err(unsupported(API, DdrawCase::DirectDrawOtherInterface))
+        Asked::Seventh => device,
+        Asked::Second | Asked::Fourth | Asked::Direct3d | Asked::Unknown => return Err(unsupported(API, DdrawCase::DirectDrawOtherInterface)),
+    };
+    lend(ctx, API, out, answer)?;
+    Ok(Reply::Return(DD_OK))
 }
 
 /// 本体のスロットに委ねる — 古いインターフェイスから本体を引いて、v7 の実装を本体で呼ぶ。
@@ -357,37 +347,29 @@ pub(super) fn query_interface_versioned(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let wanted = read_in(ctx, API, iid, 16)?;
     const E_NOINTERFACE: u32 = 0x8000_4002;
-    // 実機: 版をまたぐ問い合わせは全て通る (ddver.golden — dd4-qi-dd7/dd2/dd4・dd2-qi-dd7)。
-    let addr = if wanted == IID_V7 {
-        retain(ctx, API, device)?;
-        device
-    } else if wanted == IID_V4 {
-        // 実機: 同じ版なら同じポインタを参照を増やして返す (ddver.golden の dd4-same)。
-        if version == 4 {
+    // 実機: 版をまたぐ問い合わせは全て通り、同じ版なら同じポインタを参照を増やして返す (ddver.golden — dd4-qi-dd7/dd2/dd4・dd2-qi-dd7・dd4-same)。
+    let addr = match (Asked::of(&read_in(ctx, API, iid, 16)?), version) {
+        (Asked::Seventh, _) => {
+            retain(ctx, API, device)?;
+            device
+        }
+        (Asked::Fourth, 4) | (Asked::Second, 2) => {
             retain(ctx, API, this)?;
             this
-        } else {
-            new_object(ctx, &super::vtables::IDIRECTDRAW4, Kind::LegacyVersioned { device, version: 4 })?
         }
-    } else if wanted == IID_V2 {
-        if version == 2 {
-            retain(ctx, API, this)?;
-            this
-        } else {
-            new_object(ctx, &super::vtables::IDIRECTDRAW2, Kind::LegacyVersioned { device, version: 2 })?
+        (Asked::Fourth, _) => new_object(ctx, &super::vtables::IDIRECTDRAW4, Kind::LegacyVersioned { device, version: 4 })?,
+        (Asked::Second, _) => new_object(ctx, &super::vtables::IDIRECTDRAW2, Kind::LegacyVersioned { device, version: 2 })?,
+        (Asked::First, _) => {
+            // v1 は本体に一つだけ — 既にあれば二度目は測っていない。
+            if super::api::device(ctx.dll(), API, device)?.legacy.is_some() {
+                return Err(unsupported(API, DdrawCase::OldDirectDrawQueriedTwice));
+            }
+            let addr = new_object(ctx, &super::vtables::IDIRECTDRAW, Kind::Legacy { device })?;
+            device_mut(ctx.dll_mut(), API, device)?.legacy = Some(addr);
+            addr
         }
-    } else if wanted == IID_V1 {
-        // v1 は本体に一つだけ — 既にあれば二度目は測っていない。
-        if super::api::device(ctx.dll(), API, device)?.legacy.is_some() {
-            return Err(unsupported(API, DdrawCase::OldDirectDrawQueriedTwice));
-        }
-        let addr = new_object(ctx, &super::vtables::IDIRECTDRAW, Kind::Legacy { device })?;
-        device_mut(ctx.dll_mut(), API, device)?.legacy = Some(addr);
-        addr
-    } else {
-        return Ok(Reply::Return(E_NOINTERFACE));
+        (Asked::Direct3d | Asked::Unknown, _) => return Ok(Reply::Return(E_NOINTERFACE)),
     };
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))

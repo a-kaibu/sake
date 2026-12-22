@@ -290,6 +290,12 @@ kani = "ddraw_lending_adds_one_reference"
 domain = "渡したオブジェクトの参照の数"
 
 [[check]]
+apis = ["ddraw!IDirectDraw4::QueryInterface", "ddraw!IDirectDraw7::QueryInterface", "ddraw!IDirectDraw::QueryInterface"]
+clauses = []
+kani = "ddraw_asked_interface"
+domain = "16 バイトの全ての IID が指すインターフェイス"
+
+[[check]]
 apis = ["ddraw!IDirectDraw7::CreateSurface"]
 clauses = []
 kani = "ddraw_named_memory"
@@ -572,6 +578,18 @@ kani = "gdi_rect_membership"
 domain = "縁を決める、矩形の領域の内外の判定。任意の対角二点と判定点。塗りを除く"
 
 [[check]]
+apis = ["gdi32!GdiAlphaBlend"]
+clauses = []
+kani = "gdi_blended_pixel"
+domain = "全ての道の値とアルファと定数の混ぜ方"
+
+[[check]]
+apis = ["gdi32!GdiTransparentBlt"]
+clauses = []
+kani = "gdi_transparent_key"
+domain = "全ての 24 ビットの画素と 32 ビットのキー"
+
+[[check]]
 apis = ["gdi32!GetBitmapBits"]
 clauses = []
 kani = "gdi_screen_bits_spare"
@@ -735,6 +753,12 @@ apis = ["gdi32!GetPixel", "gdi32!SetPixel", "oleaut32!IPicture::Render", "user32
 clauses = []
 kani = "gdi_device_pixels_spare"
 domain = "装置のビットマップへ描く前の判定: 上の 8 ビットを残したビットマップ (LoadBitmapA の 32 ビット BI_RGB) は KeptSpareBytes で断る"
+
+[[check]]
+apis = ["gdi32!GetTextExtentExPointA"]
+clauses = []
+kani = "gdi_fitted_count"
+domain = "任意の 3 つの累積の幅と最大の幅"
 
 [[check]]
 apis = ["gdi32!GetTextFaceA"]
@@ -2376,7 +2400,7 @@ kani = "user_control_plan_keeps_the_child_bits"
 [[check]]
 apis = ["user32!DialogBoxParamA"]
 clauses = []
-kani = "user_control_preparations"
+kani = "user_control_prepares"
 
 [[check]]
 apis = ["user32!DialogBoxParamA"]

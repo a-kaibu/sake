@@ -25,7 +25,7 @@ impl Kind {
     /// dlgrich.golden・oncedialog.golden・childdlgerr.golden)。最初の SM_CXSIZE の準備は、縦のスクロールバーを作る子が済ませる。
     ///
     /// # 契約
-    /// - 後: 進み具合の棒は最初の SM_CXSIZE と最初のダイアログの準備、WS_VSCROLL のある Edit・コンボボックス・RICHEDIT は最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows) @test(sake::guests childdlgerr::the_default_host_matches_windows) @kani(user_control_preparations)
+    /// - 後: 進み具合の棒は最初の SM_CXSIZE と最初のダイアログの準備、WS_VSCROLL のある Edit・コンボボックス・RICHEDIT は最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows) @test(sake::guests childdlgerr::the_default_host_matches_windows) @kani(user_control_prepares)
     ///
     /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
     #[must_use]

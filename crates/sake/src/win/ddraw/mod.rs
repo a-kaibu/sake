@@ -8,6 +8,7 @@
 pub mod cases;
 pub mod api;
 pub(crate) mod faces;
+mod iid;
 mod memory;
 mod needs;
 pub mod d3d;

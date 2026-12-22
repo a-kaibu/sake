@@ -31,7 +31,7 @@ use crate::win::kernel32::codepage::drawn_japanese;
 mod wire;
 mod encoding;
 pub(in crate::win) mod measured;
-mod metrics;
+pub(super) mod metrics;
 
 use self::measured::{get_font_language_info, measured_of};
 pub(crate) use self::metrics::memfont_extra;
@@ -600,10 +600,8 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
     };
     let fitted = if fit == 0 {
         u32::try_from(len).unwrap_or(u32::MAX)
-    } else if maxwidth.cast_signed() < 0 {
-        0
     } else {
-        u32::try_from(widths.iter().take_while(|v| **v <= i64::from(maxwidth)).count()).unwrap_or(u32::MAX)
+        metrics::fitted(&widths, maxwidth)
     };
     if fit != 0 && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(fit), &fitted.to_le_bytes()).or_none()?.is_none() {
         return Err(unsupported(API, Gdi32Case::UnwritableOut));

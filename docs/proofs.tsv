@@ -62,6 +62,7 @@ d3dx_blob_answers	1	任意の番地と長さ
 d3dx_reads_of_a_source	1	全ての印と選び方
 d3dx_register_words	1	全ての登録と印
 d3dx_written_registers	4	任意の登録と印への三つの書き込み
+ddraw_asked_interface	1	16 バイトの全ての IID。オブジェクトの表とゲストの読み書きを除く
 ddraw_callback_depth	1	記述の二つの形
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
@@ -126,6 +127,7 @@ folders_delete_file_errors	1	記憶域の失敗
 folders_wide_errors	1	全てのエラーの値と記憶域の失敗
 fpu_words_round_trip	9	全ての制御語・状態語・タグ語、積む値は全ての 80 ビットの値 (積む前の中身は FNINIT の 0)
 full_name_fresh_errors	10	full_name_fresh: version・usp10・user32 と 7 バイトまでの任意の名前
+gdi_blended_pixel	1	全ての道の値とアルファと定数、二つの混ぜ方。位置の計算とゲストの読み書きを除く
 gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別が番号の通りで、他の命令は積まないこと。命令の実行を除く
 gdi_bytecode_scaled	3	任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536。半分を上へ丸めた最も近い整数で、0 の割る数と溢れは断ること
 gdi_bytecode_values	1	任意の 32 ビットの二つの値。比べる・足す・引く・反対・切り捨て・切り上げが仕様の通り
@@ -142,6 +144,7 @@ gdi_display_driver_name	9	7 バイトの全ての名前
 gdi_display_transitions	1	表示の装置の DC の三つの段階の全て
 gdi_emboldening	1	65535 までの全ての em の画素の数
 gdi_face_ascii	5	任意の 3 字の UTF-16 の族の名前。NUL の前の ASCII の字が 1 バイトずつになり、ASCII でない字があれば拒むこと。メモリのフォントの探索とゲストへの書き込みを除く
+gdi_fitted_count	1	任意の 3 つの累積の幅と 32 ビットの最大の幅。字の幅の測り方を除く
 gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
 gdi_font_file_flags	1	u32 の全ての旗と予約
 gdi_font_name_matches	4	2 バイトまでの名前の全組・NULL
@@ -192,6 +195,7 @@ gdi_system_scaled	1	任意の 16 ビットの値・8 ビットの大きさと em
 gdi_system_wide_chars	9	全ての文字の範囲と文字集合
 gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
 gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォントのメモリ DC の長さ 0・描く)。全ての u32 の長さと既定のフォントか否か。DC の状態の読み出しと描画を除く
+gdi_transparent_key	1	全ての 24 ビットの画素と 32 ビットのキー
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
@@ -405,7 +409,7 @@ user_control_etched_size	1	全ての Static の種類と任意の i32 の幅と�
 user_control_extra_bytes	1	u32 の全ての番号とコントロールか否か。名前のある 7 つの番号は断らず、コントロールの他の番号だけを断ること。追加のバイトの読み書きを除く
 user_control_face	1	任意の 32 ビットの大きさ
 user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式、全てのクラス、3D の有無。WS_CHILD・WS_VISIBLE・WS_DISABLED を残し WS_BORDER を落とすこと。ウィンドウの作成を除く
-user_control_preparations	1	任意の様式と、棒・Edit・RICHEDIT・押しボタン・文字と枠の Static
+user_control_prepares	1	任意の様式と、棒・Edit・RICHEDIT・押しボタン・文字と枠の Static
 user_cross_process_message	1	任意の番号
 user_cursor_shown_after	1	i32 の全ての数と真偽
 user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の全ての覚え

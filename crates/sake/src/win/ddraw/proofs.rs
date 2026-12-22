@@ -167,3 +167,20 @@ fn ddraw_mode_words() {
 
 use super::api::ClipperRefusal;
 use super::blit::Rect;
+
+/// 本体の QueryInterface: 任意の 16 バイトで、Windows SDK の ddraw.h・d3d.h の五つの IID (メモリの並び) だけがそのインターフェイスを指す。
+#[kani::proof]
+#[kani::unwind(17)]
+fn ddraw_asked_interface() {
+    use super::iid::Asked;
+    let iid: [u8; 16] = kani::any();
+    let expected = match u128::from_be_bytes(iid) {
+        0x80DB_146C_33A7_CE11_A521_0020_AF0B_E560 => Asked::First,
+        0xE0F3_A6B3_432B_CF11_A2DE_00AA_00B9_3356 => Asked::Second,
+        0x9A50_599C_BD39_D111_8C4A_00C0_4FD9_30C5 => Asked::Fourth,
+        0xC05E_E615_9C3B_D211_B92F_0060_9797_EA5B => Asked::Seventh,
+        0x779E_04F5_6148_D211_A407_00A0_C906_29A8 => Asked::Direct3d,
+        _other => Asked::Unknown,
+    };
+    assert_eq!(Asked::of(&iid), expected);
+}

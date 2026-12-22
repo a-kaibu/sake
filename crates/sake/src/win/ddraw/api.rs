@@ -7,6 +7,7 @@ use kome::Resource;
 
 use super::blit::{Format, Plane, Rect};
 use super::faces::Faces;
+use super::iid::{self, Asked};
 use super::memory::{self, Memory, Named, Shape, Shaped};
 use super::desc::{Caps2, Layout, PixelFormat, SurfaceDesc};
 use super::{Chain, Clipper, Device, Kind, Object, Palette, Role, Surface};
@@ -97,12 +98,7 @@ const DDPCAPS_ALPHA: u32 = 0x400;
 
 pub(super) use super::desc::{DESC_LEN, FORMAT_LEN, FX_LEN};
 
-const IID_IDIRECTDRAW7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
-const IID_IDIRECTDRAW: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
-pub(super) const IID_IDIRECTDRAW4: [u8; 16] = guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
-pub(super) const IID_IDIRECTDRAW2: [u8; 16] = guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
 const E_NOINTERFACE_DD: u32 = 0x8000_4002;
-const IID_IDIRECT3D7: [u8; 16] = guid(0xF504_9E77, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
 const IID_IDIRECT3DDEVICE7: [u8; 16] = guid(0xF504_9E79, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
 const IID_IDIRECT3DVERTEXBUFFER7: [u8; 16] = guid(0xF504_9E7D, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
 
@@ -632,7 +628,7 @@ fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, iid, outer)
     if outer != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
     }
-    if read_in(ctx, API, iid, 16)? != IID_IDIRECTDRAW7 {
+    if read_in(ctx, API, iid, 16)? != iid::DIRECT_DRAW7 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let addr = new_object(ctx, &IDIRECTDRAW7, Kind::Device(Device::default()))?;
@@ -655,7 +651,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
     // (d3d7dev.golden の d7-qi-self・d7-qi-same・d7-qi-release)。
     if matches!(ctx.dll().objects.get(&this).map(|object| &object.kind), Some(Kind::D3d7 { .. })) {
         let wanted = read_in(ctx, API, iid, 16)?;
-        if wanted != IID_IDIRECT3D7 {
+        if Asked::of(&wanted) != Asked::Direct3d {
             return Err(unsupported(API, DdrawCase::D3d7OtherInterface));
         }
         lend(ctx, API, out, this)?;
@@ -684,38 +680,38 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
         return Ok(Reply::Return(DD_OK));
     }
     let legacy = device(ctx.dll(), API, this)?.legacy;
-    let wanted = read_in(ctx, API, iid, 16)?;
-    let addr = if wanted == IID_IDIRECTDRAW7 {
-        retain(ctx, API, this)?;
-        this
-    } else if wanted == IID_IDIRECTDRAW {
-        if legacy.is_some() {
-            return Err(unsupported(API, DdrawCase::OldDirectDrawQueriedTwice));
+    let addr = match Asked::of(&read_in(ctx, API, iid, 16)?) {
+        Asked::Seventh => {
+            retain(ctx, API, this)?;
+            this
         }
-        let addr = new_object(ctx, &IDIRECTDRAW, Kind::Legacy { device: this })?;
-        device_mut(ctx.dll_mut(), API, this)?.legacy = Some(addr);
-        addr
-    } else if wanted == IID_IDIRECT3D7 {
-        if device(ctx.dll(), API, this)?.d3d.is_some() {
-            return Err(unsupported(API, DdrawCase::D3d7QueriedTwice));
+        Asked::First => {
+            if legacy.is_some() {
+                return Err(unsupported(API, DdrawCase::OldDirectDrawQueriedTwice));
+            }
+            let addr = new_object(ctx, &IDIRECTDRAW, Kind::Legacy { device: this })?;
+            device_mut(ctx.dll_mut(), API, this)?.legacy = Some(addr);
+            addr
         }
-        let addr = new_object(ctx, &super::vtables::IDIRECT3D7, Kind::D3d7 { device: this })?;
-        // 実機: 本体は IDirect3D7 の参照を一つ持つ — 利用者の参照が尽きても 1 で残り、
-        // 本体が壊れる時に手放す (d3dver.golden の d3d7-rel=1)。
-        retain(ctx, API, addr)?;
-        let device = device_mut(ctx.dll_mut(), API, this)?;
-        device.d3d = Some(addr);
-        device.children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-        addr
-    } else if wanted == IID_IDIRECTDRAW4 {
+        Asked::Direct3d => {
+            if device(ctx.dll(), API, this)?.d3d.is_some() {
+                return Err(unsupported(API, DdrawCase::D3d7QueriedTwice));
+            }
+            let addr = new_object(ctx, &super::vtables::IDIRECT3D7, Kind::D3d7 { device: this })?;
+            // 実機: 本体は IDirect3D7 の参照を一つ持つ — 利用者の参照が尽きても 1 で残り、
+            // 本体が壊れる時に手放す (d3dver.golden の d3d7-rel=1)。
+            retain(ctx, API, addr)?;
+            let device = device_mut(ctx.dll_mut(), API, this)?;
+            device.d3d = Some(addr);
+            device.children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+            addr
+        }
         // 実機: v7 の本体に v4 を問い合わせると通る (ddver.golden の dd7-qi-dd4)。
-        new_object(ctx, &super::vtables::IDIRECTDRAW4, Kind::LegacyVersioned { device: this, version: 4 })?
-    } else if wanted == IID_IDIRECTDRAW2 {
+        Asked::Fourth => new_object(ctx, &super::vtables::IDIRECTDRAW4, Kind::LegacyVersioned { device: this, version: 4 })?,
         // 実機: v7 の本体に v2 を問い合わせると通る (ddver.golden の dd7-qi-dd2)。
-        new_object(ctx, &super::vtables::IDIRECTDRAW2, Kind::LegacyVersioned { device: this, version: 2 })?
-    } else {
+        Asked::Second => new_object(ctx, &super::vtables::IDIRECTDRAW2, Kind::LegacyVersioned { device: this, version: 2 })?,
         // 実機: 未知の IID は E_NOINTERFACE (ddver.golden の dd7-qi-bogus・dd4-qi-bogus)。
-        return Ok(Reply::Return(E_NOINTERFACE_DD));
+        Asked::Unknown => return Ok(Reply::Return(E_NOINTERFACE_DD)),
     };
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))

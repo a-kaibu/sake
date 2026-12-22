@@ -158,7 +158,7 @@ fn user_colors_are_in_the_table() {
 /// 項目を作ると済む一度だけの準備: 棒は両方、Edit と RICHEDIT は WS_VSCROLL のときだけ SM_CXSIZE、他は無し。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_control_preparations() {
+fn user_control_prepares() {
     use crate::win::user32::frame::dialog::Prepares;
     let style: u32 = kani::any();
     let scrolled = if style & 0x0020_0000 == 0 { Prepares::Nothing } else { Prepares::Size };

@@ -14,16 +14,75 @@ use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
-/// 1 つの画素の 4 つの道を、割合 127/255 の丸めで混ぜる `(a*x + 127) / 255`。
+/// 画素の道 `x` を割合 `scale` / 255 に縮める。
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: `(x*scale + 127) / 255` の整数の商
+/// - 後: `x * scale / 255` に最も近い整数 @kani(gdi_blended_pixel)
 ///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
-fn scale255(x: u32, scale: u32) -> Option<u32> {
-    u32::try_from((u64::from(x).checked_mul(u64::from(scale))?.checked_add(127)?).checked_div(255)?).ok()
+/// 篩型で絞らない: バイトはどの値でも (商は 255 まで)
+#[flux_rs::spec(fn(u8, u8) -> u8)]
+fn scaled(x: u8, scale: u8) -> u8 {
+    weighted(x, scale, 0)
+}
+
+/// 画素の道 `x` と `y` を割合 `scale` / 255 と残りで混ぜる。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: `(x * scale + y * (255 - scale)) / 255` に最も近い整数 @kani(gdi_blended_pixel)
+///
+/// 篩型で絞らない: バイトはどの値でも (和は 255 × 255 + 127 までで、商は 255 まで)
+#[flux_rs::spec(fn(u8, u8, u8) -> u8)]
+fn weighted(x: u8, scale: u8, y: u8) -> u8 {
+    let taken = u16::from(x).wrapping_mul(u16::from(scale));
+    let left = u16::from(y).wrapping_mul(u16::from(!scale));
+    let [low, _] = (taken.wrapping_add(left).wrapping_add(127) / 255).to_le_bytes();
+    low
+}
+
+/// GdiAlphaBlend のアルファの使い方 (BLENDFUNCTION の AlphaFormat)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Alpha {
+    /// 定数だけ。
+    Constant,
+    /// 画素ごとのアルファも (AC_SRC_ALPHA)。
+    PerPixel,
+}
+
+/// GdiAlphaBlend の転送先の画素の新しい値。式は [`gdi_alpha_blend`] の規則。
+///
+/// # 契約
+/// - 拒む: AC_SRC_ALPHA で、定数で縮めたアルファが 0 なら `None` (転送先のまま) @kani(gdi_blended_pixel)
+/// - 後: 四つの道の各々を混ぜた画素 @kani(gdi_blended_pixel) @test(sake::guests gditrans::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 画素はどの値でも
+#[flux_rs::spec(fn([u8; 4], [u8; 4], u8, Alpha) -> Option<[u8; 4]>)]
+pub(super) fn blended(source: [u8; 4], dest: [u8; 4], constant: u8, alpha: Alpha) -> Option<[u8; 4]> {
+    let ([sb, sg, sr, sa], [db, dg, dr, da]) = (source, dest);
+    match alpha {
+        Alpha::Constant => Some([weighted(sb, constant, db), weighted(sg, constant, dg), weighted(sr, constant, dr), weighted(sa, constant, da)]),
+        Alpha::PerPixel => {
+            let (sb, sg, sr, sa) = (scaled(sb, constant), scaled(sg, constant), scaled(sr, constant), scaled(sa, constant));
+            if sa == 0 {
+                return None;
+            }
+            // はみ出た和は回り込む。
+            Some([sb.wrapping_add(scaled(db, !sa)), sg.wrapping_add(scaled(dg, !sa)), sr.wrapping_add(scaled(dr, !sa)), sa.wrapping_add(scaled(da, !sa))])
+        }
+    }
+}
+
+/// GdiTransparentBlt の写さない画素か: 画素 (青・緑・赤) がキーの COLORREF と同じ色。
+///
+/// # 契約
+/// - 後: 三つの道が全て等しければ真 (COLORREF の上の 8 ビットは見ない) @kani(gdi_transparent_key) @test(sake::guests gditrans::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 色はどの値でも (比べるだけ)
+#[flux_rs::spec(fn([u8; 3], u32) -> bool)]
+pub(super) const fn is_key(pixel: [u8; 3], key: u32) -> bool {
+    let ([blue, green, red], [key_red, key_green, key_blue, _]) = (pixel, key.to_le_bytes());
+    blue == key_blue && green == key_green && red == key_red
 }
 
 /// GDI の AlphaBlend (msimg32 の AlphaBlend が呼ぶ gdi32 のもの): 転送元の画素をアルファで転送先に混ぜる。
@@ -57,8 +116,8 @@ pub(crate) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, heig
     if target.layout.depth() != Depth::Rgb32 || source.layout.depth() != Depth::Rgb32 {
         return Err(unsupported(API, Gdi32Case::SurfaceNot32));
     }
-    let constant = (blend >> 16) & 0xFF;
-    let perpixel = blend >> 24 & 1 == 1;
+    let [_, _, constant, format] = blend.to_le_bytes();
+    let alpha = if format & 1 == 1 { Alpha::PerPixel } else { Alpha::Constant };
     let row_bytes = |layout: &Layout| usize::try_from(layout.stride()).map_err(|_| state("行の幅"));
     // 転送先の矩形のうち面の内側だけを塗る。転送元の外は 0 とみなす。
     let dx0 = i64::from(x.cast_signed());
@@ -93,32 +152,7 @@ pub(crate) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, heig
             if let Some(bytes) = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 4).or_none()? {
                 dpx.copy_from_slice(&bytes);
             }
-            let [sb, sg, sr, sa0] = spx;
-            let [db, dg, dr, da] = dpx;
-            let out = if perpixel {
-                // 転送元を定数で縮めてから、ピクセル毎のアルファで混ぜる。
-                let scale_ch = |v: u8| -> Result<u8, End> {
-                    u8::try_from(scale255(u32::from(v), constant).ok_or(state("画素の道"))? & 0xFF).map_err(|_| state("画素の道"))
-                };
-                let (sb, sg, sr, sa) = (scale_ch(sb)?, scale_ch(sg)?, scale_ch(sr)?, scale_ch(sa0)?);
-                if sa == 0 {
-                    continue;
-                }
-                let complement = 255u32.checked_sub(u32::from(sa)).ok_or(state("アルファの補"))?;
-                let blend_ch = |sc: u8, dch: u8| -> Result<u8, End> {
-                    let mixed = u32::from(sc).checked_add(scale255(u32::from(dch), complement).ok_or(state("画素の道"))?).ok_or(state("合成の和"))?;
-                    u8::try_from(mixed & 0xFF).map_err(|_| state("画素の道"))
-                };
-                [blend_ch(sb, db)?, blend_ch(sg, dg)?, blend_ch(sr, dr)?, blend_ch(sa, da)?]
-            } else {
-                let complement = 255u32.checked_sub(constant).ok_or(state("定数の補"))?;
-                let blend_ch = |sc: u8, dch: u8| -> Result<u8, End> {
-                    let weighted = u32::from(sc).checked_mul(constant).ok_or(state("合成の積"))?;
-                    let mixed = u32::from(dch).checked_mul(complement).and_then(|v| v.checked_add(weighted)).and_then(|v| v.checked_add(127)).and_then(|v| v.checked_div(255)).ok_or(state("合成の商"))?;
-                    u8::try_from(mixed & 0xFF).map_err(|_| state("画素の道"))
-                };
-                [blend_ch(sb, db)?, blend_ch(sg, dg)?, blend_ch(sr, dr)?, blend_ch(sa0, da)?]
-            };
+            let Some(out) = blended(spx, dpx, constant, alpha) else { continue };
             abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &out).or_unsupported(API, Gdi32Case::UnwritablePixelMemory)?;
     }
     Ok(Reply::Return(TRUE))
@@ -246,9 +280,6 @@ pub(crate) fn gdi_transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, 
         Depth::Rgb24 => 3usize,
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 | Depth::Rgb555 | Depth::Rgb565 => return Err(unsupported(API, Gdi32Case::SourceNot32Or24)),
     };
-    let kr = key & 0xFF;
-    let kg = key >> 8 & 0xFF;
-    let kb = key >> 16 & 0xFF;
     let stride_t = usize::try_from(target.layout.stride()).map_err(|_| state("行の幅"))?;
     let stride_s = usize::try_from(source.layout.stride()).map_err(|_| state("行の幅"))?;
     let sw = i64::from(source.layout.width());
@@ -277,7 +308,7 @@ pub(crate) fn gdi_transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, 
             sr = bytes.get(2).copied().unwrap_or(0);
         }
         // キーに一致する画素は写さない。
-        if u32::from(sb) == kb && u32::from(sg) == kg && u32::from(sr) == kr {
+        if is_key([sb, sg, sr], key) {
             continue;
         }
         abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &[sb, sg, sr, 0]).or_unsupported(API, Gdi32Case::UnwritablePixelMemory)?;

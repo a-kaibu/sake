@@ -269,3 +269,55 @@ fn gdi_look_edges_do_not_overlap() {
     let border = inside && (x == left || x == right - 1 || y == top || y == bottom - 1);
     assert_eq!(holding, u32::from(border));
 }
+
+/// GdiAlphaBlend の画素: 任意の転送元・転送先・定数で、定数だけの混ぜ方は重みつきの和の最も近い整数、AC_SRC_ALPHA は縮めたアルファが
+/// 0 なら書かない (実機 guest/gditrans.golden の規則を 32 ビットの式で書く)。
+#[kani::proof]
+#[kani::unwind(5)]
+fn gdi_blended_pixel() {
+    use super::blend::{Alpha, blended};
+    let (source, dest): (u8, u8) = kani::any();
+    let (alpha, constant): (u8, u8) = kani::any();
+    let near = |sum: u32| (sum + 127) / 255;
+    let (s, d, a, c) = (u32::from(source), u32::from(dest), u32::from(alpha), u32::from(constant));
+    let flat = blended([source, 0, 255, alpha], [dest; 4], constant, Alpha::Constant);
+    assert_eq!(flat.map(|pixel| u32::from(pixel[0])), Some(near(s * c + d * (255 - c))));
+    let shrunk = near(a * c);
+    let mixed = blended([source, 0, 255, alpha], [dest; 4], constant, Alpha::PerPixel);
+    assert_eq!(mixed.is_none(), shrunk == 0);
+    if let Some(pixel) = mixed {
+        let rest = near(d * (255 - shrunk));
+        assert_eq!(u32::from(pixel[0]), (near(s * c) + rest) % 256);
+        assert_eq!(u32::from(pixel[3]), (shrunk + rest) % 256);
+    }
+}
+
+/// GdiTransparentBlt のキー: 任意の画素 (青・緑・赤) と COLORREF で、COLORREF の下の 24 ビット (赤が下) が一致するときだけ写さない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_transparent_key() {
+    let pixel: [u8; 3] = kani::any();
+    let key: u32 = kani::any();
+    let [blue, green, red] = pixel;
+    let colour = u32::from(blue) << 16 | u32::from(green) << 8 | u32::from(red);
+    assert_eq!(super::blend::is_key(pixel, key), colour == key & 0xFF_FFFF);
+}
+
+/// GetTextExtentExPointA の収まる文字の数: 任意の 3 つの累積の幅と最大の幅で、答えの前は全て収まり、答えの所は収まらない。負の最大の幅は 0。
+#[kani::proof]
+#[kani::unwind(5)]
+fn gdi_fitted_count() {
+    let widths: [i64; 3] = kani::any();
+    let most: u32 = kani::any();
+    let count = super::text::metrics::fitted(&widths, most);
+    let fits = |index: usize| most <= 0x7FFF_FFFF && widths[index] <= i64::from(most);
+    assert!(count <= 3);
+    for index in 0..3 {
+        if (index as u32) < count {
+            assert!(fits(index));
+        }
+    }
+    if count < 3 {
+        assert!(!fits(count as usize));
+    }
+}
