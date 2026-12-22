@@ -150,6 +150,26 @@ static void overlap(DWORD size, DWORD distance) {
     put("\r\n");
 }
 
+/* 写す先が少し後ろに重なる写し: 写す先の端数 (欄) と、重なりの幅と長さ (行) ごと。 */
+static void smear(DWORD size, DWORD distance) {
+    DWORD i;
+    DWORD at;
+    put_value("smear size", size);
+    put_value(" distance", distance);
+    for (at = 0; at < 16; at += 5) {
+        DWORD sum = 0;
+        for (i = 0; i < 0x300; i++) {
+            room[i] = (char)(i ^ (i >> 8));
+        }
+        ReadProcessMemory(SELF, room + at, room + at + distance, size, NULL);
+        for (i = 0; i < 0x300; i++) {
+            sum = sum * 31 + (unsigned char)room[i];
+        }
+        put_value(" sum", sum);
+    }
+    put("\r\n");
+}
+
 static void lock(const char *name, BOOL unlock, char *at, DWORD size) {
     put(name);
     SetLastError(MARK);
@@ -221,6 +241,13 @@ void entry(void) {
             for (distance = 0x40; distance <= 0x400; distance *= 4) {
                 overlap(SIZES[i], distance);
             }
+        }
+        for (distance = 1; distance < 0x60; distance += 7) {
+            smear(0x200, distance);
+            smear(0x237, distance);
+        }
+        for (distance = 0x10; distance < 0x60; distance += 0x10) {
+            smear(0x20F, distance);
         }
     }
     for (i = 0; i < sizeof ACCESS / sizeof ACCESS[0]; i++) {

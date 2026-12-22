@@ -216,7 +216,8 @@ static void machine(void) {
     put_value(" same_zone", (DWORD)same);
     /* 鍵の名前があればその地域の決まりを読め、時差が同じ。名前の無い独自の時差なら読めない。 */
     put_value(" key_agrees", GetTimeZoneInformationForYear(2026, &dynamic, &yearly) ? dynamic.key[0] != 0 && yearly.bias == dynamic.zone.bias : dynamic.key[0] == 0);
-    put_value(" fixed", (DWORD)dynamic.fixed);
+    /* 名前の無い独自の時差でだけ、夏時間を使わない旗が立つ。 */
+    put_value(" fixed_agrees", (DWORD)dynamic.fixed == (dynamic.key[0] == 0));
     SetLastError(MARK);
     answer(" for_year", (DWORD)GetTimeZoneInformationForYear(2026, NULL, &yearly));
     put_value(" same_bias", yearly.bias == dynamic.zone.bias);

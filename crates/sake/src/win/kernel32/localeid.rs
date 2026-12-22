@@ -160,7 +160,7 @@ const fn next_place(place: Place, len: usize, letters: bool, digits: bool) -> Op
 /// 表に無い名前 `name` が、地域の名前の形をしているか。
 ///
 /// # 契約
-/// - 後: [`NAME_LIMIT`] 単位以下で、`-` か `_` で分けた ASCII の英数字の部分を始めから [`next_place`] で全て読め、一文字の部分で終わらず、地域の直後の最後の部分が `_` に続く `posix` でもなければ真 @test(unknown_names_need_the_tag_shape) @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localeform::the_default_host_matches_windows)
+/// - 後: [`NAME_LIMIT`] 単位以下で、`-` か `_` で分けた ASCII の英数字の部分を始めから [`next_place`] で全て読め、一文字の部分で終わらず、`_` だけで分けた `言語_地域_posix` ([`posix`]) でもなければ真 @test(unknown_names_need_the_tag_shape) @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localeform::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
@@ -181,18 +181,26 @@ fn well_formed(name: &[u16]) -> bool {
     place != Place::Single
 }
 
-/// 名前 `name` が、三つの部分の `言語-地域_posix` か。
+/// 名前 `name` が、`_` だけで分けた三つの部分の `言語_地域_posix` か。
 ///
 /// # 契約
-/// - 後: 部分が三つで、最後が `_` に続く `posix` なら真 (`-` に続くものは他の部分と同じ。guest/localeids.golden の qq_AB_posix と qq-AB-POSIX) @test(unknown_names_need_the_tag_shape) @test(sake::guests localeids::the_default_host_matches_windows)
+/// - 後: 区切りが二つとも `_` で、最後の部分が小文字の `posix` なら真 (`-` を含む名前と大文字の `POSIX` は他の部分と同じ。guest/localeids.golden の qq_AB_posix・qq-AB_posix・en_US_POSIX) @test(unknown_names_need_the_tag_shape) @test(sake::guests localeids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
 fn posix(name: &[u16]) -> bool {
-    let start = name.len().saturating_sub("_posix".len());
-    let suffix = name.get(start..).unwrap_or_default();
-    let joints = name.iter().filter(|unit| folded(**unit) == 0x2D).count();
-    joints == 2 && suffix.first() == Some(&0x5F) && same_name(suffix, "_posix")
+    let (mut joints, mut hyphens) = (0_usize, 0_usize);
+    for unit in name {
+        match unit {
+            0x5F => joints = joints.saturating_add(1),
+            0x2D => hyphens = hyphens.saturating_add(1),
+            _ => {}
+        }
+    }
+    let ending = ['_', 'p', 'o', 's', 'i', 'x'].map(u32::from);
+    let mut last = name.iter().rev().map(|unit| u32::from(*unit));
+    let matched = ending.iter().rev().all(|unit| last.next() == Some(*unit));
+    joints == 2 && hyphens == 0 && matched
 }
 
 /// 名前 `name` の地域の番号。
@@ -378,7 +386,7 @@ mod tests {
 
     #[test]
     fn unknown_names_need_the_tag_shape() {
-        for (name, good) in [("xx", true), ("xx-YY", true), ("a-b-c-d", true), ("", false), ("a", false), ("en-", false), ("-US", false), ("abcdefgh", false), ("en-US ", false), ("abcd", false), ("qq-abcd", true), ("qq-abcd-123", true), ("qq-1234", false), ("qq-abc", false), ("qq-1", false), ("qq-u", false), ("qq-u-1", true), ("1-ab", false), ("x-abcdefgh", true), ("x-abcdefghi", false), ("en-US-posix", true), ("en-US_posix", false), ("en-US-posix-a", true)] {
+        for (name, good) in [("xx", true), ("xx-YY", true), ("a-b-c-d", true), ("", false), ("a", false), ("en-", false), ("-US", false), ("abcdefgh", false), ("en-US ", false), ("abcd", false), ("qq-abcd", true), ("qq-abcd-123", true), ("qq-1234", false), ("qq-abc", false), ("qq-1", false), ("qq-u", false), ("qq-u-1", true), ("1-ab", false), ("x-abcdefgh", true), ("x-abcdefghi", false), ("en-US-posix", true), ("en-US_posix", true), ("en_US_POSIX", true), ("en_US_posix", false), ("en-US-posix-a", true)] {
             assert_eq!(well_formed(&units(name)), good, "{name:?}");
         }
         for (count, good) in [(84, true), (85, false)] {

@@ -152,6 +152,7 @@ locale_form [!en] lcid=0x00000000 error=0x00000057
 locale_form [qq-AB_abcdef] lcid=0x00001000 error=0x000004d2
 locale_form [qq-AB_abcdefg] lcid=0x00001000 error=0x000004d2
 locale_form [qq_AB_posix] lcid=0x00000000 error=0x00000057
+locale_form [qq_AB_posix] lcid=0x00000000 error=0x00000057
 locale_form [C] lcid=0x00000000 error=0x00000057
 locale_form [POSIX] lcid=0x00000000 error=0x00000057
 locale_form [x] lcid=0x00000000 error=0x00000057
@@ -199,17 +200,29 @@ locale_form [qq-AB-u-posix] lcid=0x00001000 error=0x000004d2
 locale_form [qq-AB-posixx] lcid=0x00001000 error=0x000004d2
 locale_form [qq-AB-posi] lcid=0x00001000 error=0x000004d2
 locale_form [qq-Abcd-posix] lcid=0x00000000 error=0x00000057
-locale_form [qq-AB_posix] lcid=0x00000000 error=0x00000057
+locale_form [qq-AB_posix] lcid=0x00001000 error=0x000004d2
 locale_form [qq_AB-posix] lcid=0x00001000 error=0x000004d2
-locale_form [en_US_POSIX] lcid=0x00000000 error=0x00000057
-locale_form [qq-123_posix] lcid=0x00000000 error=0x00000057
+locale_form [en_US_POSIX] lcid=0x00001000 error=0x000004d2
+locale_form [qq-123_posix] lcid=0x00001000 error=0x000004d2
 locale_form [qq-AB_posix-abcde] lcid=0x00001000 error=0x000004d2
 locale_form [qq-AB-abcde_posix] lcid=0x00001000 error=0x000004d2
 locale_form [qq-Abcd-AB_posix] lcid=0x00001000 error=0x000004d2
-locale_form [a-b_posix] lcid=0x00000000 error=0x00000057
-locale_form [qq-x_posix] lcid=0x00000000 error=0x00000057
+locale_form [a-b_posix] lcid=0x00001000 error=0x000004d2
+locale_form [qq-x_posix] lcid=0x00001000 error=0x000004d2
 locale_form [x_posix] lcid=0x00001000 error=0x000004d2
 locale_form [qq-AB_posixx] lcid=0x00001000 error=0x000004d2
+posix [qq] -- +++++ +++++ +++++ +++++ +++++ 
+posix [qq] -_ +++++ +++++ +++++ +++++ +++++ 
+posix [qq] _- +++++ +++++ +++++ +++++ +++++ 
+posix [qq] __ .++++ .++++ .++++ .++++ .++++ 
+posix [en] -- +++++ +++++ +++++ +++++ +++++ 
+posix [en] -_ +++++ +++++ +++++ +++++ +++++ 
+posix [en] _- +++++ +++++ +++++ +++++ +++++ 
+posix [en] __ .++++ .++++ .++++ .++++ .++++ 
+posix [QQ] -- +++++ +++++ +++++ +++++ +++++ 
+posix [QQ] -_ +++++ +++++ +++++ +++++ +++++ 
+posix [QQ] _- +++++ +++++ +++++ +++++ +++++ 
+posix [QQ] __ .++++ .++++ .++++ .++++ .++++ 
 ordinal unit=0x00000061 exact=0x00000003 error=0x000004d2 folded=0x00000002 error=0x000004d2 folded2=0x00000000 error=0x00000057
 ordinal unit=0x00000042 exact=0x00000001 error=0x000004d2 folded=0x00000002 error=0x000004d2 folded2=0x00000000 error=0x00000057
 ordinal unit=0x000000e9 exact=0x00000003 error=0x000004d2 folded=0x00000002 error=0x000004d2 folded2=0x00000000 error=0x00000057

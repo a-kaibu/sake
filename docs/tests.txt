@@ -147,6 +147,8 @@ sake win::kernel32::message::tests::the_japanese_texts_match_japanese_windows
 sake win::kernel32::nls::tests::japanese_screen_names_come_first
 sake win::kernel32::nls::tests::the_table_matches_the_golden
 sake win::kernel32::open::tests::every_disposition_has_one_meaning
+sake win::kernel32::othermem::tests::far_overlaps_repeat_the_first_bytes
+sake win::kernel32::othermem::tests::near_overlaps_read_ahead_until_the_tail
 sake win::kernel32::seh::tests::a_context_round_trips_the_thread_state
 sake win::kernel32::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::kernel32::seh::tests::each_disposition_leads_where_windows_goes

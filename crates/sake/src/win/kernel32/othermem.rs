@@ -42,6 +42,8 @@ const QUERY: u32 = 0x1400;
 const CHUNK: u32 = 0xE000;
 /// これより短い一まとまりは、別の置き場へ全て読んでから書く (guest/pagemarks.golden の overlap)。
 const SMALL: u32 = 0x200;
+/// 写しの一塊の長さ (同 smear)。
+const LANE: usize = 16;
 
 /// 権利 `access` のハンドルでページの権限を問えるか。
 ///
@@ -85,25 +87,102 @@ const fn writing(protect: u32) -> Writing {
     }
 }
 
-/// 一まとまりの残り `rest` バイトのうち、`from` から `to` へ一度に写す長さ。
+/// 控えの塊の後に残る `rest` バイトから、次に読む長さ。
 ///
 /// # 契約
-/// - 前: `rest` は 0 でない @caller
-/// - 後: 1 以上 `rest` 以下で、`to` からその長さは一つのページの中。写す先が写し元の後ろに重なるなら、重ならない長さまで @kani(pieces_stay_in_a_page)
+/// - 後: 64 以上なら 64、16 以上なら 16、他は 0 で、`rest` を超えない @kani(copy_steps_and_whole_copies)
 ///
-/// 篩型で絞らない: 収まりは余りの性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32, u32, u32) -> u32)]
-const fn piece(from: u32, to: u32, rest: u32) -> u32 {
-    let room = PAGE.wrapping_sub(to % PAGE);
-    let ahead = to.wrapping_sub(from);
-    let len = if rest < room { rest } else { room };
-    if ahead != 0 && ahead < len { ahead } else { len }
+/// 篩型で絞らない: 残りはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(usize) -> usize)]
+const fn step(rest: usize) -> usize {
+    match rest {
+        64.. => 64,
+        16.. => LANE,
+        _ => 0,
+    }
+}
+
+/// `memory` の `at` から `N` バイト。
+///
+/// # 契約
+/// - 後: 範囲の外なら 0 の並び @kani(copy_steps_and_whole_copies)
+///
+/// 篩型で絞らない: 位置はどの値でも (外なら 0)
+#[flux_rs::spec(fn(&[u8], usize) -> [u8; _])]
+fn load<const N: usize>(memory: &[u8], at: usize) -> [u8; N] {
+    memory.get(at..).and_then(<[u8]>::first_chunk).copied().unwrap_or([0; N])
+}
+
+/// `memory` の `at` へ `bytes` を置く。
+///
+/// # 契約
+/// - 後: 範囲の中の分だけを置く @kani(copy_steps_and_whole_copies)
+/// - 変える: memory
+///
+/// 篩型で絞らない: 位置はどの値でも (外には置かない)
+#[flux_rs::spec(fn(&mut [u8], usize, &[u8]))]
+fn store(memory: &mut [u8], at: usize, bytes: &[u8]) {
+    for (slot, byte) in memory.iter_mut().skip(at).zip(bytes) {
+        *slot = *byte;
+    }
+}
+
+/// `source` を、`ahead` バイト後ろに重なる所へ前から写したときに、写す先に残る並び。`skew` は写す先の番地の 16 で割った余り。
+///
+/// 写す先を [`LANE`] の境に揃え、一塊を控えながら進む (docs/measured/kernel32.md)。
+///
+/// # 契約
+/// - 前: `source` は [`LANE`] バイト以上 @caller
+/// - 後: `source` と同じ長さ。重ならなければ `source` のまま、重なれば書いた後に読む所は写したばかりの内容 @kani(copy_steps_and_whole_copies) @test(far_overlaps_repeat_the_first_bytes) @test(sake::guests pagemarks::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 重なりの幅はどの値でも (外は読み書きしない)
+#[flux_rs::spec(fn(&[u8], usize, usize) -> Vec<u8>)]
+fn smeared(source: &[u8], ahead: usize, skew: usize) -> Vec<u8> {
+    let mut memory = source.to_vec();
+    memory.resize(source.len().saturating_add(ahead), 0);
+    let mut held: [u8; LANE] = load(&memory, 0);
+    // 控えの塊の、写す先の位置 (写し元の位置で数える)。
+    let mut at = 0_usize;
+    if skew != 0 {
+        let aligned = LANE.saturating_sub(skew);
+        let next = load(&memory, aligned);
+        store(&mut memory, ahead, &held);
+        held = next;
+        at = aligned;
+    }
+    loop {
+        let next = at.saturating_add(LANE);
+        let place = at.saturating_add(ahead);
+        match step(source.len().saturating_sub(next)) {
+            64 => {
+                let [one, two, three, four]: [[u8; LANE]; 4] = [0, 16, 32, 48].map(|offset| load(&memory, next.saturating_add(offset)));
+                for (offset, lane) in [(0_usize, held), (16, one), (32, two), (48, three)] {
+                    store(&mut memory, place.saturating_add(offset), &lane);
+                }
+                held = four;
+                at = at.saturating_add(64);
+            }
+            LANE => {
+                store(&mut memory, place, &held);
+                held = load(&memory, next);
+                at = next;
+            }
+            _ => break,
+        }
+    }
+    if source.len() > at.saturating_add(LANE) {
+        let last = source.len().saturating_sub(LANE);
+        let tail: [u8; LANE] = load(&memory, last);
+        store(&mut memory, last.saturating_add(ahead), &tail);
+    }
+    store(&mut memory, at.saturating_add(ahead), &held);
+    memory.split_off(ahead)
 }
 
 /// `from` から `to` へ `size` バイトを写し、写せた数を返す。
 ///
-/// 一まとまりの中は前から順に写すので、写す先が写し元の後ろに重なれば、写したばかりの内容がまた写される
-/// (guest/othermem.golden の large overlap=0x00000000)。[`SMALL`] より短い一まとまりは、全て読んでから書く。
+/// 写す先が写し元の後ろに重なれば、一まとまりの中では写したばかりの内容がまた写される ([`smeared`]、
+/// guest/othermem.golden の large overlap=0x00000000)。[`SMALL`] より短い一まとまりは、全て読んでから書く。
 ///
 /// # 契約
 /// - 拒む: ページの見え方を読めなければ `End`
@@ -121,7 +200,7 @@ fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, size: u32) -> R
         if !needs::readable(ctx, source, chunk)? {
             return Ok(done);
         }
-        let copied = if chunk < SMALL { copy_at_once(ctx, source, target, chunk)? } else { copy_forward(ctx, source, target, chunk)? };
+        let copied = copy(ctx, source, target, chunk)?;
         done = done.wrapping_add(copied);
         if copied != chunk {
             return Ok(done);
@@ -130,30 +209,7 @@ fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, size: u32) -> R
     Ok(done)
 }
 
-/// 読める `from` の `len` バイトを、前から [`piece`] ずつ `to` へ写し、写せた数を返す。
-///
-/// # 契約
-/// - 拒む: メモリの操作の失敗なら `End`
-/// - 後: 書けない所の前までを写した @test(sake::guests othermem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32) -> Result<u32, End>)]
-fn copy_forward(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, len: u32) -> Result<u32, End> {
-    let mut done = 0u32;
-    while done < len {
-        let (Some(source), Some(target)) = (from.checked_add(done), to.checked_add(done)) else { return Ok(done) };
-        let part = piece(source, target, len.wrapping_sub(done));
-        if copy_at_once(ctx, source, target, part)? != part {
-            return Ok(done);
-        }
-        done = done.wrapping_add(part);
-    }
-    Ok(done)
-}
-
-/// 読める `from` の `len` バイトを全て読んでから、ページごとに `to` へ書き、書けた数を返す。
+/// 読める `from` の一まとまりの `len` バイトを、ページごとに `to` へ書き、書けた数を返す。
 ///
 /// # 契約
 /// - 拒む: メモリの操作の失敗なら `End`
@@ -163,8 +219,10 @@ fn copy_forward(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, len: u32) -
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32) -> Result<u32, End>)]
-fn copy_at_once(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, len: u32) -> Result<u32, End> {
+fn copy(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, len: u32) -> Result<u32, End> {
     let Ok(bytes) = abi::read_vec(ctx.process(), ctx.env(), Va::new(from), host_len(len)).or_fault()? else { return Ok(0) };
+    let ahead = to.wrapping_sub(from);
+    let bytes = if len >= SMALL && 0 < ahead && ahead < len { smeared(&bytes, host_len(ahead), host_len(to % 16)) } else { bytes };
     let mut done = 0u32;
     let mut rest = bytes.as_slice();
     while !rest.is_empty() {
@@ -374,3 +432,28 @@ fn virtual_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size): (u32, u32)) -> 
 
 #[cfg(kani)]
 mod proofs;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 読む塊と書く塊の離れる重なり (80 バイト以上) は、写し元の始めの `ahead` バイトを繰り返す。重ならなければそのまま。
+    #[test]
+    fn far_overlaps_repeat_the_first_bytes() {
+        let source: Vec<u8> = (0..=250_u8).cycle().take(0x237).collect();
+        for skew in 0..LANE {
+            for ahead in [80, 81, 100, 0x200, 0x237, 0x300] {
+                let repeated: Vec<u8> = source.iter().copied().take(ahead).cycle().take(source.len()).collect();
+                assert_eq!(smeared(&source, ahead, skew), repeated, "{skew} {ahead}");
+            }
+        }
+    }
+
+    /// 16 バイト後ろへの写しは、終わりの塊より前では次の塊を先に読んでいるので、写し元がそのまま残る (guest/pagemarks.golden の smear)。
+    #[test]
+    fn near_overlaps_read_ahead_until_the_tail() {
+        let source: Vec<u8> = (0..32_u8).flat_map(|lane| [lane; LANE]).collect();
+        let lanes: Vec<u8> = smeared(&source, LANE, 0).chunks(LANE).filter_map(|lane| lane.first().copied()).collect();
+        assert_eq!(lanes, (0..=28).chain([28, 28, 28]).collect::<Vec<u8>>());
+    }
+}

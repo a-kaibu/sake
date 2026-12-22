@@ -318,7 +318,7 @@ fn plain_info(bias: i32) -> [u8; ZONE_INFO_LEN] {
 ///
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の返事
-/// - 後: ホストの時差の決まりと、[`FIXED_ZONES`] の鍵の名前 (表に無い時差は、SetTimeZoneInformation で置いた独自の時差と同じ空の名前) と、夏時間を使う旗 0 を書いて TIME_ZONE_ID_UNKNOWN。最後のエラーは変えない @test(sake::guests zones::the_default_host_matches_windows)
+/// - 後: ホストの時差の決まりと、[`FIXED_ZONES`] の鍵の名前 (表に無い時差は、SetTimeZoneInformation で置いた独自の時差と同じ空の名前) と、夏時間を使わない旗 (名前が空のときだけ 1) を書いて TIME_ZONE_ID_UNKNOWN。最後のエラーは変えない @test(sake::guests zones::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -334,7 +334,8 @@ fn get_dynamic_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u
     }
     let mut info = plain_info(bias).to_vec();
     info.extend(key.encode_utf16().flat_map(u16::to_le_bytes));
-    info.resize(DYNAMIC_LEN, 0);
+    info.resize(DYNAMIC_LEN.saturating_sub(4), 0);
+    info.extend(u32::from(key.is_empty()).to_le_bytes());
     Ok(ctx.write_or_raise(Va::new(out), &info)?.err().unwrap_or(Reply::Return(TIME_ZONE_ID_UNKNOWN)))
 }
 

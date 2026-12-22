@@ -1,6 +1,6 @@
 //! 他のプロセスのメモリの関数の判断の証明。
 
-use super::{PAGE, Writing, can_query, piece, whole, writing};
+use super::{LANE, Writing, can_query, smeared, step, whole, writing};
 use crate::win::error::WinError;
 
 /// 全ての権利: 問う権利のどちらかか、操作と書く権利の両方があるときに限って問える。全て写したときに限って成功。
@@ -29,14 +29,17 @@ fn writing_by_protection() {
     assert_eq!([writing(0x10), writing(0x20)], [Writing::Opened; 2]);
 }
 
-/// 全ての番地と残り: 一度に写す長さは 0 でなく、残りを超えず、ページの境をまたがず、写し元の後ろに重なる先へは届いた所までしか読まない。
+/// 全ての残り: 次に読む長さは残りを超えない。全ての内容と写す先の端数: 重ならない写しは、写し元のまま。
 #[kani::proof]
-#[kani::unwind(1)]
-fn pieces_stay_in_a_page() {
-    let (from, to, rest): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    kani::assume(rest != 0);
-    let len = piece(from, to, rest);
-    assert!(len != 0 && len <= rest);
-    assert!(u64::from(to % PAGE) + u64::from(len) <= u64::from(PAGE));
-    assert!(to <= from || u64::from(from) + u64::from(len) <= u64::from(to));
+#[kani::unwind(101)]
+fn copy_steps_and_whole_copies() {
+    let rest: usize = kani::any();
+    let next = step(rest);
+    assert!(next <= rest && (next != 0 || rest < LANE) && (next == 64 || rest < 64));
+    let (byte, at, skew): (u8, usize, usize) = (kani::any(), kani::any(), kani::any());
+    kani::assume(at < 100 && skew < LANE);
+    let mut source = [0_u8; 100];
+    source[at] = byte;
+    let copied = smeared(&source, 100, skew);
+    assert!(copied.len() == 100 && copied[at] == byte);
 }

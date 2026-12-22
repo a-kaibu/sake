@@ -147,7 +147,7 @@ static void forms(void) {
     static const char *const NAMES[] = {
         "ab", "abc", "abcd", "abcde", "abcdef", "abcdefg", "abcdefgh", "qq-a", "qq-ab", "qq-abc", "qq-abcd", "qq-abcde", "qq-abcdefgh", "qq-abcdefghi", "12", "1a", "a1", "123", "12-AB", "1-AB", "a-AB", "qq-1", "qq-12", "qq-123",
         "qq-1234", "qq-12345", "qq-12345678", "qq-AB-CD", "qq--AB", "qq-AB-", "qq_", "_", "-", "--", "qq-A B", "qq-\xE9", "qq.AB", "qq+AB", "zh-CHT", "zh-chs", "zh_CHS", "qq-CHS", "en-CHS", "zh-ABC", "zh-HANS", "zh-Hans-CN", "sr-SP-Cyrl", "qq-AB-abcdefghi",
-        "qq-AB-abcdefgh", "!x-sys-default-locale2", "!X-SYS-DEFAULT-LOCALE", "!en", "qq-AB_abcdef", "qq-AB_abcdefg", "qq_AB_posix", "C", "POSIX", "x", "x-", "x-a", "i-klingon", "en-u-co-phonebk", "de-DE-u-co-phonebk", "de-DE-phoneb", "de_DE_phoneb",
+        "qq-AB-abcdefgh", "!x-sys-default-locale2", "!X-SYS-DEFAULT-LOCALE", "!en", "qq-AB_abcdef", "qq-AB_abcdefg", "qq_AB_posix", "qq_AB_posix", "C", "POSIX", "x", "x-", "x-a", "i-klingon", "en-u-co-phonebk", "de-DE-u-co-phonebk", "de-DE-phoneb", "de_DE_phoneb",
         "de-DE_PHONEB", "ja_JP", "JA", "en-US_", "en-US-", "a-b", "a-", "-a", "ab-c-", "abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abc",
         "abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcd", "root", "und", "und-JP", "art-x-a", "en-GB-oed", "ab-abc-abc", "ab-Abcd-AB", "ab-AB-1abc", "ab-AB-abcd", "ab-a-ab", "ab-x-a",
         "en-US-posix", "qq-AB-POSIX", "qq-AB-posix-abcde", "qq-AB-abcde-posix", "qq-posix", "qq-Abcd-AB-posix", "qq-123-posix", "qq-AB-x-posix", "x-posix", "a-b-posix", "qq-x-posix", "qq-AB-u-posix", "qq-AB-posixx", "qq-AB-posi", "qq-Abcd-posix", "qq-AB_posix", "qq_AB-posix", "en_US_POSIX", "qq-123_posix", "qq-AB_posix-abcde", "qq-AB-abcde_posix", "qq-Abcd-AB_posix", "a-b_posix", "qq-x_posix", "x_posix", "qq-AB_posixx",
@@ -160,6 +160,45 @@ static void forms(void) {
         SetLastError(MARK);
         answer(" lcid", LocaleNameToLCID(widened(NAMES[i]), 0));
         put("\r\n");
+    }
+}
+
+/* 三つの部分の名前の終わりの posix: 区切りの組ごとに、地域と最後の部分の組を並べる (+ は形が正しい)。 */
+static void posixes(void) {
+    static const char *const LANGUAGES[] = {"qq", "en", "QQ"};
+    static const char *const REGIONS[] = {"AB", "ab", "US", "qq", "123"};
+    static const char *const LASTS[] = {"posix", "POSIX", "posiy", "abcde", "abcdef"};
+    DWORD language;
+    DWORD joins;
+    DWORD region;
+    DWORD last;
+    for (language = 0; language < 3; language++) {
+        for (joins = 0; joins < 4; joins++) {
+            put("posix [");
+            put(LANGUAGES[language]);
+            put(joins & 2 ? "] _" : "] -");
+            put(joins & 1 ? "_ " : "- ");
+            for (region = 0; region < 5; region++) {
+                for (last = 0; last < 5; last++) {
+                    const char *const PIECES[] = {LANGUAGES[language], joins & 2 ? "_" : "-", REGIONS[region], joins & 1 ? "_" : "-", LASTS[last]};
+                    char name[32];
+                    DWORD at = 0;
+                    DWORD i;
+                    DWORD k;
+                    DWORD id;
+                    for (i = 0; i < 5; i++) {
+                        for (k = 0; PIECES[i][k] != 0; k++) {
+                            name[at++] = PIECES[i][k];
+                        }
+                    }
+                    name[at] = 0;
+                    id = LocaleNameToLCID(widened(name), 0);
+                    put(id == 0 ? "." : id == 0x1000 ? "+" : "#");
+                }
+                put(" ");
+            }
+            put("\r\n");
+        }
     }
 }
 
@@ -337,6 +376,7 @@ void entry(void) {
     put("localeids: start\r\n");
     ids();
     forms();
+    posixes();
     compares();
     legal();
     put("localeids: end\r\n");
