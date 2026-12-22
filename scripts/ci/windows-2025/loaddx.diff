@@ -1,0 +1,20 @@
+--- guest/loaddx.golden
++++ windows-2025/loaddx
+@@ -4 +4 @@
+-before d3dx9_35.dll= 0 400004d2 4d2 0 2 2 cb 400004d2 4d2 2 7e 0 0 0 2 0 0 0 400004d2 2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 4d2 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 2
++before d3dx9_35.dll= 0 400004d2 4d2 0 2 2 cb 400004d2 4d2 2 7e 0 0 0 2 0 0 0 400004d2 2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 2 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 2
+@@ -6 +6 @@
+-before d3dx9_43.dll= 0 4d2 400004d2 0 2 2 cb 400004d2 4d2 2 7e 0 0 0 2 0 0 0 400004d2 2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 4d2 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 2
++before d3dx9_43.dll= 0 4d2 400004d2 0 2 2 cb 400004d2 4d2 2 7e 0 0 0 2 0 0 0 400004d2 2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 2 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 2
+@@ -9 +9 @@
+-after ksuser.dll= 2 4d2 2 2 400004d2 400004d2 4d2 4d2 2 2 4d2 2 2 4d2 2 2 2 4d2 2 2 4d2 2 2 2 2 2 2 2 4d2 4d2 2 4d2 2 2 2 2 2 4d2 2 2 2 2 4d2
++after ksuser.dll= 2 4d2 2 2 400004d2 400004d2 4d2 4d2 2 2 4d2 2 2 4d2 2 2 2 4d2 2 2 4d2 2 2 2 2 2 2 4d2 4d2 4d2 2 4d2 2 4d2 2 2 2 4d2 2 2 2 2 4d2
+@@ -11 +11 @@
+-after msdmo.dll= 2 4d2 2 2 4d2 4d2 400004d2 4d2 2 2 4d2 2 2 4d2 2 2 2 400004d2 2 2 4d2 2 2 2 2 2 2 2 4d2 4d2 2 4d2 2 2 2 2 2 4d2 2 2 2 2 4d2
++after msdmo.dll= 2 4d2 2 2 4d2 4d2 400004d2 4d2 2 2 4d2 2 2 4d2 2 2 2 400004d2 2 2 4d2 2 2 2 2 2 2 4d2 4d2 4d2 2 4d2 2 4d2 2 2 2 4d2 2 2 2 2 4d2
+@@ -16 +16 @@
+-modules d3d8.dll= advapi32.dll combase.dll crypt32.dll d3d8.dll d3d8thk.dll dwmapi.dll dxcore.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll win32u.dll count 16
++modules d3d8.dll= advapi32.dll combase.dll d3d8.dll d3d8thk.dll dwmapi.dll dxcore.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll win32u.dll count 15
+@@ -19 +19 @@
+-modules ksproxy.ax= advapi32.dll combase.dll crypt32.dll dwmapi.dll dxcore.dll gdi32.dll gdi32full.dll imm32.dll ksproxy.ax ksuser.dll msvcp_win.dll msvcrt.dll ole32.dll oleaut32.dll psapi.dll rpcrt4.dll sechost.dll setupapi.dll shcore.dll ucrtbase.dll user32.dll win32u.dll count 1c
++modules ksproxy.ax= advapi32.dll combase.dll dwmapi.dll dxcore.dll gdi32.dll gdi32full.dll imm32.dll ksproxy.ax ksuser.dll msvcp_win.dll msvcrt.dll ole32.dll oleaut32.dll psapi.dll rpcrt4.dll sechost.dll setupapi.dll shcore.dll ucrtbase.dll user32.dll win32u.dll count 1b

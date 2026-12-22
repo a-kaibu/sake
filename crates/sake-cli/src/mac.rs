@@ -7,11 +7,10 @@ use std::process::ExitCode;
 
 use sake_files::store::InMemory;
 use sake_files::{Access, Files, Identity, Rules, Start};
-use sake_guestmem::region::VecRegion;
 use sake_host_native::NativeHost;
 use sake_mac::calls::{ERROR, INPUT, OUTPUT};
 use sake_mac::end::End;
-use sake_mac::run::{self, Options};
+use sake_mac::run::{self, Options, Reference};
 use sake_mac::stack::Contents;
 
 use crate::{NOT_EXITED, USAGE, read};
@@ -90,6 +89,6 @@ pub(crate) fn main(args: &[String]) -> Result<ExitCode, ExitCode> {
     }
     let contents = Contents { path: path.as_bytes(), arguments: &arguments, environment: &[] };
     let mut host = NativeHost::new(std::path::PathBuf::new());
-    let outcome = run::run(&mut host, VecRegion::default(), &mut files()?, &exe, contents, options);
+    let outcome = run::run(&mut host, &mut Reference, &mut files()?, &exe, contents, options);
     Ok(finish(outcome.end, outcome.steps))
 }

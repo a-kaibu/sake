@@ -1,0 +1,9 @@
+--- guest/rawinput.golden
++++ windows-2025/rawinput
+@@ -137,3 +137,3 @@
+-from.inside=0x00000001 error=0x000004d2
+-from.corner=0x00000001 error=0x000004d2
+-from.last=0x00000001 error=0x000004d2
++from.inside=0x00000000 error=0x000004d2
++from.corner=0x00000000 error=0x000004d2
++from.last=0x00000000 error=0x000004d2

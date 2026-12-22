@@ -271,13 +271,22 @@ class Others(Case):
         self.assertEqual(affected.flux_files(self.change({MENU: "x", "crates/sake/tests/menu.rs": "y", "crates/sake/src/proofs.rs": "z"})), [MENU])
         self.assertEqual(affected.flux_files(self.change({"crates/sake/build/fold.rs": "x", "crates/sake/build.rs": "y"})), ["crates/sake/build.rs", "crates/sake/build/fold.rs"])
         self.assertEqual(affected.flux_files(self.change({"README.md": "x"})), [])
-        self.assertIsNone(affected.flux_files(self.change({"scripts/ci/flux.sh": "x"})))
+        for script in ("scripts/ci/flux.sh", "scripts/ci/flux-tool.sh"):
+            self.assertIsNone(affected.flux_files(self.change({script: "x"})))
 
     def test_flux_trusts_exactly_the_sources_it_does_not_check(self):
         change = self.change({MENU: "x"})
         flags = affected.flux_flags(change, affected.flux_files(change))
         self.assertEqual(flags, [f"-Finclude=glob:{MENU}", "-Finclude-trusted=glob:crates/sake/src/lib.rs", "-Finclude-trusted=glob:crates/sake/tests/**",
-                                 "-Finclude-trusted=glob:crates/sake-bench/**", "-Finclude-trusted=glob:crates/sake-cpu/**", "-Finclude-trusted=glob:crates/sake-guestmem/**", "-Finclude-trusted=glob:target/**"])
+                                 "-Finclude-trusted=glob:crates/sake-bench/**", "-Finclude-trusted=glob:crates/sake-cpu/**", "-Finclude-trusted=glob:crates/sake-guestmem/**"])
+
+    def test_flux_checks_the_generated_tables_only_when_their_generator_changed(self):
+        for source, checked in ((MENU, False), ("crates/sake/build.rs", True), ("crates/sake/build/fold.rs", True), ("crates/sake/src/build.rs", False)):
+            with self.subTest(source):
+                change = self.change({source: "x"})
+                flags = affected.flux_flags(change, affected.flux_files(change))
+                self.assertEqual("-Finclude=glob:target/**" in flags, checked)
+                self.assertNotIn("-Finclude-trusted=glob:target/**", flags)
 
     def test_every_job_has_an_answer(self):
         names = set(affected.jobs(None, None, None))

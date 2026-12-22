@@ -383,6 +383,13 @@ verified = ["d2dmath.golden: space, alias, error.space", "d2dnull.golden: source
 
 [[api]]
 module = "d2d1"
+name = "D2D1CreateFactory"
+contract = "呼ぶたびに新しい工場を作り、IID に答えるポインタを書いて S_OK。知らない種類と度合いは E_INVALIDARG、工場の答えない IID は E_NOINTERFACE で、どちらも NULL を書く。最後のエラーは、知らない種類と、度合いが 0 の D2D1_FACTORY_TYPE_SINGLE_THREADED は ERROR_FILE_NOT_FOUND、他とプロセスで最初の失敗は 0。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: factory.type, factory.level, factory.iid.unknown, factory.iid.release", "d2derriid.golden: first.iid, next.iid, multi", "d2derrlevel.golden: first.level, next.type"]
+
+[[api]]
+module = "d2d1"
 name = "D2D1InvertMatrix"
 contract = "単精度の行列式の逆数が有限なら、余因子にその逆数を掛けた逆行列へ置き換えて TRUE。でなければ何も書かずに FALSE。最後のエラーは変えない。触れられない番地は access violation。"
 unsupported = []
@@ -429,6 +436,608 @@ name = "D2D1Vec3Length"
 contract = "単精度で計算した x・x + y・y + z・z の平方根を ST(0) で返す。最後のエラーは変えない。"
 unsupported = []
 verified = ["d2dmath.golden: vec3, error.vec3"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: block.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::GetDescription"
+contract = "12 語の記述を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.get, block.set"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::GetTextRenderingParams"
+contract = "文字の描き方を持たないので NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: block.unknown, block.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: block.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::SetDescription"
+contract = "12 語の記述をそのまま持つ (列挙の値も確かめない)。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.set"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: ellipse.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::GetEllipse"
+contract = "中心と、横と縦の半径を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: ellipse.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: ellipse.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: ellipse.unknown, ellipse.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: ellipse.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.member.refs"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateDrawingStateBlock"
+contract = "記述の値 (どの値でも) を持つ描画の状態を作って S_OK。記述が NULL なら、滑らかさと印が 0 で単位行列。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::TextParams"]
+verified = ["d2dfact.golden: block, block.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateEllipseGeometry"
+contract = "楕円を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: ellipse, ellipse.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateGeometryGroup"
+contract = "並びの順に図形の参照を一つずつ持つ集まりを作って S_OK (空でもよい)。知らない塗り方は E_INVALIDARG、他の工場の図形があれば D2DERR_WRONG_FACTORY で、NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: group, group.empty, group.foreign, group.member.refs"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreatePathGeometry"
+contract = "まだ開いていない道を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateRectangleGeometry"
+contract = "長方形を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rectangle, rectangle.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateRoundedRectangleGeometry"
+contract = "角の丸い長方形を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rounded, rounded.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateStrokeStyle"
+contract = "線の書式を作って S_OK。知らない番号か、点線の種類と合わない並び (決まった点線に NULL でない並び、自分で決めた点線に空の並び) は E_INVALIDARG で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: style, style.custom, style.missing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateTransformedGeometry"
+contract = "元の図形の参照と行列 (どの値でも) を持つ図形を作って S_OK。他の工場の図形なら D2DERR_WRONG_FACTORY で、NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed, transformed.foreign, transformed.source.refs"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::GetDesktopDpi"
+contract = "横と縦の 1 インチの点の数 (96) を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: dpi"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: factory.unknown, factory.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: factory.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::ReloadSystemMetrics"
+contract = "S_OK (画面の 1 インチの点の数は変わらない)。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: reload"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: group.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetFillMode"
+contract = "塗り方。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetSourceGeometries"
+contract = "`count` 個の欄に、並びの順に元の図形の参照を一つずつ増やしてポインタを書き、並びの後の欄には NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: group.sources"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetSourceGeometryCount"
+contract = "元の図形の並びの長さ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.count, group.empty.count"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: group.unknown, group.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddArc"
+contract = "弧を一本足す。半径が負 (-0 と NaN は負でない) か、知らない向きか大きさなら口が E_INVALIDARG を覚える。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddBezier"
+contract = "曲線を一本足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddBeziers"
+contract = "`count` 本の曲線を足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddLine"
+contract = "線を一本足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddLines"
+contract = "`count` 本の線を足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddQuadraticBezier"
+contract = "二次の曲線を一本足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddQuadraticBeziers"
+contract = "`count` 本の二次の曲線を足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.unknown"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::BeginFigure"
+contract = "図形を始める。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::Close"
+contract = "開いている口を閉じて S_OK。覚えた初めの誤り、図形の途中なら D2DERR_WRONG_STATE を返し、二度目は D2DERR_WRONG_STATE。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, sink.last.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::EndFigure"
+contract = "図形を終える。閉じれば線が一つ増える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: sink.unknown, sink.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::SetFillMode"
+contract = "知らない塗り方なら口が誤りを覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::SetSegmentFlags"
+contract = "知らない旗があれば口が誤りを覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Multithread::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: factory.multithread"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Multithread::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: factory.multithread"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Multithread::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: factory.multithread"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: path.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::GetFigureCount"
+contract = "口を誤り無く閉じた道なら数を書いて S_OK。他は D2DERR_WRONG_STATE で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.new.segments, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::GetSegmentCount"
+contract = "口を誤り無く閉じた道なら数を書いて S_OK。他は D2DERR_WRONG_STATE で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.new.segments, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::Open"
+contract = "初めてなら、道の参照を一つ持つ口を書いて S_OK。二度目からは (口を放しても閉じても) D2DERR_WRONG_STATE で、NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.open, path.open.again, path.open.dropped, path.reopen"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: path.unknown, path.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: path.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rectangle.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rectangle.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::GetRect"
+contract = "左、上、右、下を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rectangle.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: rectangle.unknown, rectangle.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rectangle.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rounded.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rounded.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::GetRoundedRect"
+contract = "長方形と、横と縦の半径を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rounded.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: rounded.unknown, rounded.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rounded.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetDashCap"
+contract = "点線の端。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetDashOffset"
+contract = "点線のずれを ST(0) で返す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetDashStyle"
+contract = "点線の種類。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetDashes"
+contract = "`count` 個の欄に点と間の長さを書き、足りない分は 0 を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: style.dashes"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetDashesCount"
+contract = "点と間の長さの数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetEndCap"
+contract = "終わりの端。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: style.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetLineJoin"
+contract = "角。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetMiterLimit"
+contract = "尖りの限りを ST(0) で返す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetStartCap"
+contract = "始めの端。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: style.unknown, style.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: transformed.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::GetSourceGeometry"
+contract = "元の図形の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed.source.same, transformed.source.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::GetTransform"
+contract = "行列を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed.matrix"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: transformed.unknown, transformed.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: transformed.release"]
 
 [[api]]
 module = "d3d11"
@@ -11147,6 +11756,20 @@ verified = ["gdipcap.golden: plain.clone, arrow.clone.changed, arrow.clone.refus
 
 [[api]]
 module = "gdiplus"
+name = "GdipCloneFont"
+contract = "フォントか出力先が NULL なら InvalidParameter。他は同じ族・大きさ・形・単位の新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.clone, clone, clone.same, clone.font"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCloneFontFamily"
+contract = "族か出力先が NULL なら InvalidParameter。族の借りを一つ増やし、同じポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.clone, clone, clone.same, clone.null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipCloneImage"
 contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は、画素・パレット・貸し出しを分け合う絵のポインタを書いて Ok。GdipBitmapLockBits・GdipBitmapSetPixel (拒む呼び出しも) と、正しい GdipSetImagePalette で、呼ばれた絵が分かれる。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
@@ -11200,6 +11823,34 @@ name = "GdipCreateCustomLineCap"
 contract = "起きていなければ GdiplusNotInitialized、出力先か両方の道が NULL なら InvalidParameter。塗りの道が一点か二点か、線の道が一点なら InvalidParameter、塗りの道が縦の軸を 2^-23 以上の深さで横切らなければ NotImplemented で、どちらも NULL を書く。他は端を作って Ok。範囲の外の底の端は LineCapFlat になる。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
 verified = ["gdipcap.golden: shape, random, base, both.bad, empty, create.none"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFont"
+contract = "族か出力先が NULL か、大きさが 0 以下か (NaN と無限大は受け取る)、単位が 0 と 2 から 6 の他なら InvalidParameter。形はどの値でもそのまま持つ。ファイルから加えた族を初めて使えば最後のエラーは 0。他は新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.family, null.out, 41400000, 7fc00000", "gdipfam.golden: font"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFontFamilyFromName"
+contract = "始める前なら GdiplusNotInitialized、名前か出力先が NULL なら InvalidParameter。集まり (NULL なら機械の書体) から、どれかの言語の名前が大文字と小文字を区別せずに一致する族を選び、借りを一つ増やしてポインタを書いて Ok。無ければ NULL を書いて FontFamilyNotFound。機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnlistedFont", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfam.golden: early.name, null.name, absent, empty.find, by", "gdiplist.golden: alias, found"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFontFromLogfontA"
+contract = "DC か LOGFONT か出力先が NULL なら InvalidParameter。DC でなければ ERROR_INVALID_HANDLE で出力先に NULL を書いて NotTrueTypeFont。既定のコードページのバイトの名前・太さ・文字の集合から GDI の選ぶ TrueType の書体を選び、無ければ NULL を書いて NotTrueTypeFont。大きさは高さの大きさ (0 は 16、2 より小さければ 2)、単位は World、形は太さ - 400 が 150 を超えれば太字に斜体・下線・打ち消し線の印を足したもので、新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredFaceName", "GdiplusCase::UnmeasuredLogFont", "GdiplusCase::UnmeasuredLogFontDc", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfont.golden: log", "gdiplist.golden: face"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFontFromLogfontW"
+contract = "DC か LOGFONT か出力先が NULL なら InvalidParameter。DC でなければ ERROR_INVALID_HANDLE で出力先に NULL を書いて NotTrueTypeFont。UTF-16の名前・太さ・文字の集合から GDI の選ぶ TrueType の書体を選び、無ければ NULL を書いて NotTrueTypeFont。大きさは高さの大きさ (0 は 16、2 より小さければ 2)、単位は World、形は太さ - 400 が 150 を超えれば太字に斜体・下線・打ち消し線の印を足したもので、新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredLogFont", "GdiplusCase::UnmeasuredLogFontDc", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfont.golden: log", "gdiplist.golden: face"]
 
 [[api]]
 module = "gdiplus"
@@ -11434,6 +12085,20 @@ verified = ["gdipcap.golden: arrow.delete, delete.null"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipDeleteFont"
+contract = "フォントが NULL なら InvalidParameter、他はフォントを消して Ok。族の借りは変わらない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.delete, font.delete, clone.delete"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDeleteFontFamily"
+contract = "族が NULL なら InvalidParameter。他は借りを一つ減らして Ok。渡した書体の族は、借りが 0 になれば無くなる。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.delete, by.delete, family.delete"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipDeleteGraphics"
 contract = "描く先が NULL なら InvalidParameter、他は消して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -11459,6 +12124,13 @@ name = "GdipDeletePen"
 contract = "ペンが NULL なら InvalidParameter、他は消して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdippen.golden: pen.delete, pen.delete_null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDeletePrivateFontCollection"
+contract = "ポインタの番地が NULL なら InvalidParameter。指す集まりを消して族の借りを一つずつ減らし、NULL を書いて Ok。指す値が NULL なら何も消さない。"
+unsupported = ["GdiplusCase::InstalledCollection", "GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.drop, null.drop.held"]
 
 [[api]]
 module = "gdiplus"
@@ -11553,6 +12225,20 @@ verified = ["gdipbrush.golden: solid, hatch, type.null", "gdipline.golden: line,
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetCellAscent"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の単位の上の高さを 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.ascent, ascent.null, cells"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetCellDescent"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の単位の下の深さを 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.descent, descent.null, cells"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipGetCompositingQuality"
 contract = "描く先か出力先が NULL なら InvalidParameter、他は色の混ぜ方の質を書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -11599,6 +12285,97 @@ name = "GdipGetCustomLineCapWidthScale"
 contract = "端か出力先が NULL なら InvalidParameter、他は幅の倍率を書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipcap.golden: set.scale, scale.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetEmHeight"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の大きさを 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.em, em.null, cells"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFamily"
+contract = "フォントか出力先が NULL なら InvalidParameter。フォントを作った族のポインタを書いて Ok。族の借りは増えない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.getfamily, out.family"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFamilyName"
+contract = "族が NULL なら InvalidParameter、出力先が NULL なら Ok。言語の下の 16 ビットの名前、無ければ英語の名前、それも無ければ名前表で初めの名前を、31 語までと終わりの 0 で書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredNameLanguage"]
+verified = ["gdipfam.golden: null.familyname, name, name.null", "gdiplist.golden: named"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontCollectionFamilyCount"
+contract = "集まりか出力先が NULL なら InvalidParameter。族の数を書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfam.golden: null.count, count.null", "gdiplist.golden: count"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontCollectionFamilyList"
+contract = "集まりか並びか数の出力先が NULL なら InvalidParameter。英語の名前を大文字にした順の族のポインタを、求めた数まで (0 以下なら 0 個) 並びに書き、書いた数を書いて Ok。借りは増えない。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfam.golden: null.list, list, list.nofound, list.nolist", "gdiplist.golden: found, family"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontHeight"
+contract = "フォントか出力先が NULL なら InvalidParameter。大きさを、World と Pixel ならそのまま、他の単位なら 96 dpi の画素をグラフィックスの長さの単位で割って直し、行の間隔を掛けて em で割った単精度の値を書いて Ok。"
+unsupported = ["GdiplusCase::NullGraphics", "GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.height, out.height, nowhere.height"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontHeightGivenDPI"
+contract = "フォントか出力先が NULL なら InvalidParameter。大きさを、World と Pixel ならそのまま、他の単位なら渡した解像度の画素に直し、行の間隔を掛けて em で割った単精度の値を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.dpi, out.dpi"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontSize"
+contract = "フォントか出力先が NULL なら InvalidParameter。作ったときの大きさを書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.size, out.size"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontStyle"
+contract = "フォントか出力先が NULL なら InvalidParameter。作ったときの形の値をそのまま書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.style, out.style"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontUnit"
+contract = "フォントか出力先が NULL なら InvalidParameter。作ったときの単位を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.unit, out.unit"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetGenericFontFamilyMonospace"
+contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Courier New のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdiplist.golden: mono"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetGenericFontFamilySansSerif"
+contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Microsoft Sans Serif のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdiplist.golden: sans"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetGenericFontFamilySerif"
+contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Times New Roman のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdiplist.golden: serif"]
 
 [[api]]
 module = "gdiplus"
@@ -11749,6 +12526,13 @@ verified = ["gdipline.golden: mode, rect_i.get, rect_i.null_out"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetLineSpacing"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の単位の行の間隔を 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.line, line.null, cells"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipGetLineTransform"
 contract = "筆か行列が NULL なら InvalidParameter、他は行列を筆の行列に替えて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -11760,6 +12544,20 @@ name = "GdipGetLineWrapMode"
 contract = "筆か出力先が NULL なら InvalidParameter、他は塗り方の番号を書いて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdipline.golden: wrap.set, wrap.get, wrap.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLogFontA"
+contract = "フォント・グラフィックス・出力先のどれかが NULL なら InvalidParameter。高さは、大きさを画素に直して 0.5 を足して切り捨てた値の負 (32 ビットからあふれれば 0x80000000)、太さは太字なら 700 で他は 400、斜体・下線・打ち消し線は形の印、文字の集合は渡した書体なら 1 で機械の書体は測った値。名前は既定のコードページのバイトで、終わりの 0 の後のバイトには触れない。"
+unsupported = ["GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredFaceName"]
+verified = ["gdipfont.golden: null.loga, nowhere.loga"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLogFontW"
+contract = "フォント・グラフィックス・出力先のどれかが NULL なら InvalidParameter。高さは、大きさを画素に直して 0.5 を足して切り捨てた値の負 (32 ビットからあふれれば 0x80000000)、太さは太字なら 700 で他は 400、斜体・下線・打ち消し線は形の印、文字の集合は渡した書体なら 1 で機械の書体は測った値。名前はUTF-16で、終わりの 0 の後のバイトには触れない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.logw, out.logw, nowhere.logw"]
 
 [[api]]
 module = "gdiplus"
@@ -12092,6 +12890,13 @@ verified = ["gdipmat.golden: m4 invertible, m7 invertible, m13 invertible, inver
 
 [[api]]
 module = "gdiplus"
+name = "GdipIsStyleAvailable"
+contract = "族か出力先が NULL なら InvalidParameter。ファイルから加えた族を初めて使えば最後のエラーは 0。どの形の値でも 1 を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.style, style.null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipMultiplyLineTransform"
 contract = "行列が NULL なら筆によらず何もせずに Ok、筆が NULL か行列に逆が無ければ InvalidParameter で何も変えない。他は行列を掛けて Ok。順は 0 が前、他は全て後。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -12117,6 +12922,34 @@ name = "GdipMultiplyTextureTransform"
 contract = "行列が NULL なら筆によらず何もせずに Ok。筆が NULL か、逆の無い行列なら InvalidParameter。他は行列を掛けて Ok で、順は 0 の他の全ての値で後。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdiptex.golden: turn, multiply.flat, multiply.null, multiply.null_order, null.multiply, null.multiply_null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipNewInstalledFontCollection"
+contract = "始める前なら GdiplusNotInitialized、出力先が NULL なら InvalidParameter。機械の書体の集まりのポインタを書いて Ok。いつも同じポインタで、初めてなら最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipfam.golden: null.installed", "gdipfont.golden: nowhere.height"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipNewPrivateFontCollection"
+contract = "始める前なら GdiplusNotInitialized、出力先が NULL なら InvalidParameter。空の集まりのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipfam.golden: early.private, null.private, private, empty"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipPrivateAddFontFile"
+contract = "集まりか名前が NULL なら InvalidParameter。空の名前は ERROR_INVALID_PARAMETER で FileNotFound、無いファイルとディレクトリは ERROR_FILE_NOT_FOUND で FileNotFound、名前がディレクトリなら ERROR_ACCESS_DENIED で GenericError、空のファイルは ERROR_FILE_INVALID で Ok。他は最後のエラーを 0 にし、書体の族を集まりに加えて Ok。書体でない中身は何も加えずに Ok。"
+unsupported = ["GdiplusCase::FontFileReadFailed", "GdiplusCase::ObjectsRunOut", "GdiplusCase::SameFamily", "GdiplusCase::UnknownObject", "GdiplusCase::UnopenableFontFile", "GdiplusCase::UnreadableFont"]
+verified = ["gdipfam.golden: null.file, private, gathered"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipPrivateAddMemoryFont"
+contract = "集まりか中身が NULL か、大きさが 0 以下なら InvalidParameter。他は中身の書体の族を集まりに加えて Ok。書体でない中身と、em の大きさが 0 の書体は何も加えずに Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::SameFamily", "GdiplusCase::UnknownObject", "GdiplusCase::UnreadableFont"]
+verified = ["gdipfam.golden: null.memory, add.null, add.none, add.negative, add.trash, gathered"]
 
 [[api]]
 module = "gdiplus"
