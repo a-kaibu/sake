@@ -1,34 +1,29 @@
-//! 1252 の最も近い文字への置き換えの表 (`OUT_DIR/bestfit_table.rs`) を、Windows 実機の出力 guest/bestfit.golden から作る。
-//!
-//! 行 (書き方は guest/bestfit.c) は `fit.HH=LL:BB ...`: U+HHLL が 1252 のバイト BB になる (書かれない U+0080 からの単位は `?`)。
-//! 行と単位が順でないか、読めない組があれば、ビルドを失敗させる。
+//! ASCII の他の UTF-16 の単位を WideCharToMultiByte の既定の変換のバイト (似た文字のものも) の表を、Windows 実機の出力
+//! guest/bestfit.golden から作る。
 
-use crate::emit::table;
+use crate::indexed::hex;
 
-/// 16 進の数。
-fn hex(text: &str) -> Result<u16, String> {
-    u16::from_str_radix(text, 16).map_err(|error| format!("{text}: {error}"))
-}
-
-/// 表の Rust。
+/// guest/bestfit.golden の `<初めの単位>= <バイト> <バイト> …` の行から `WESTERN_BEST_FIT` (単位の昇順の、単位とバイト) を作る。
+/// 単位が昇順でないか、一バイトにならなかった単位があれば失敗。
 pub fn generate(golden: &str) -> Result<String, String> {
-    let mut found: Vec<(u16, u8)> = Vec::new();
+    let mut entries: Vec<(u16, u8)> = Vec::new();
     for line in golden.lines() {
-        let Some((page, pairs)) = line.strip_prefix("fit.").and_then(|rest| rest.split_once('=')) else { continue };
-        let page = hex(page)? << 8;
-        for pair in pairs.split_whitespace() {
-            let (low, byte) = pair.split_once(':').ok_or_else(|| format!(": の無い組: {pair}"))?;
-            let unit = page | hex(low)?;
-            let byte = u8::try_from(hex(byte)?).map_err(|error| format!("{pair}: {error}"))?;
-            if found.last().is_some_and(|&(last, _)| last >= unit) {
-                return Err(format!("単位の順でない: U+{unit:04X}"));
+        let Some((first, bytes)) = line.split_once('=') else { continue };
+        for (unit, byte) in (hex(first)?..).zip(bytes.split_whitespace()) {
+            let entry = (u16::try_from(unit).map_err(|error| format!("{line}: {error}"))?, u8::try_from(hex(byte)?).map_err(|error| format!("{line}: {error}"))?);
+            if entries.last().is_some_and(|(before, _)| *before >= entry.0) {
+                return Err(format!("単位が昇順でない: {line}"));
             }
-            found.push((unit, byte));
+            entries.push(entry);
         }
     }
-    if found.is_empty() {
-        return Err("fit. の行が無い".to_owned());
+    if entries.is_empty() {
+        return Err("似た文字のバイトになる単位の行が無い".to_owned());
     }
-    let items: Vec<String> = found.iter().map(|(unit, byte)| format!("({unit:#06x}, {byte:#04x})")).collect();
-    Ok(table("U+0080 からの UTF-16 の単位の、最も近い 1252 のバイト (単位の順)。無い単位は `?`。", "static WESTERN_FIT", "(u16, u8)", &items))
+    Ok(crate::emit::debug_table(
+        "Windows 実機で測った、1252 の `WideCharToMultiByte` (旗 0) で `?` の他の一バイトになる 0x80 以上の単位とそのバイト (guest/bestfit.golden から build.rs が作る)。",
+        "const WESTERN_BEST_FIT",
+        "(u16, u8)",
+        &entries,
+    ))
 }

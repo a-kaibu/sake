@@ -20,7 +20,7 @@ use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::kernel32::codepage::best_fit;
+use crate::win::kernel32::codepage::western_fit;
 use crate::win::kernel32::codepage::cp932::{self, Encoded, Invalid};
 use crate::win::kernel32::codepage::western_unit;
 use crate::win::user32::User;
@@ -267,7 +267,7 @@ fn copied_key(text: Text, key: u16) -> u16 {
     let [_, high] = key.to_le_bytes();
     match text {
         Text::Wide => key,
-        Text::Ansi(CodePage::Western) => ansi_key(best_fit::western(key).map_or(Encoded::Default, Encoded::One), high),
+        Text::Ansi(CodePage::Western) => ansi_key(Encoded::One(western_fit(key)), high),
         Text::Ansi(CodePage::Japanese) => ansi_key(cp932::encode(key, true), high),
     }
 }

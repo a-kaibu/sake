@@ -1,0 +1,20 @@
+name: probe-window
+on:
+  push:
+    branches: [claude/project-thread-2fshkf]
+permissions:
+  contents: read
+concurrency:
+  group: probe-window
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: 測る
+        run: python -B scripts/ci/probe_window.py

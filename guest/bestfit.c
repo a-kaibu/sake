@@ -1,81 +1,60 @@
 /*
- * UTF-16 の全ての単位の、ANSI コードページのバイトの測定 (user32 の CreateAcceleratorTableW・CopyAcceleratorTableA)。
+ * 既定の変換 (旗 0 の WideCharToMultiByte) で、1252 の `?` 以外の一バイトになる、ASCII の他の UTF-16 の単位の全てと、そのバイト。
  *
- * W で作った表の文字の行を A で写すと、キーの下位のバイトだけが ANSI のバイトに替わる (guest/accelmake.c)。その規則で、最も近い
- * 文字への置き換えも含む 1252 の表を測る。`?` (0x3F) になる単位と、ASCII は書かない。一行は上位のバイトが同じ単位で、
- * `単位の下位のバイト:ANSI のバイト` を並べる。build.rs がこの出力から表を作る。
+ * 行は連続する単位の並び (初めの単位と、並んだバイト)。0x80 以上の全ての単位を試す (組になっていないサロゲートも)。
+ * 終わりに、組のサロゲートの一文字のバイトの数とバイトを書く。
  */
 #include "out.h"
-#include "user.h"
 
-#define ROWS 0x4000
+IMPORT int WINAPI WideCharToMultiByte(unsigned int page, DWORD flags, const unsigned short *text, int length, char *bytes, int size, const char *fallback, int *used);
 
-typedef struct {
-    unsigned char flags;
-    unsigned short key;
-    unsigned short command;
-} ACCEL;
-
-IMPORT HANDLE WINAPI CreateAcceleratorTableW(const ACCEL *rows, int count);
-IMPORT int WINAPI CopyAcceleratorTableA(HANDLE table, ACCEL *rows, int count);
-IMPORT BOOL WINAPI DestroyAcceleratorTable(HANDLE table);
-
-static ACCEL rows[ROWS];
-static ACCEL copied[ROWS];
-static char text[16 * 0x100];
-
-static DWORD hex(DWORD at, DWORD value, int digits) {
+/* 組のサロゲート。 */
+static void pair(unsigned short high, unsigned short low) {
+    unsigned short text[2];
+    unsigned char bytes[8] = {0};
+    int length;
     int i;
-    for (i = digits - 1; i >= 0; i--) {
-        text[at++] = "0123456789abcdef"[value >> (4 * i) & 15];
+    text[0] = high;
+    text[1] = low;
+    length = WideCharToMultiByte(1252, 0, text, 2, (char *)bytes, sizeof bytes, NULL, NULL);
+    put("pair:");
+    for (i = 0; i < length; i++) {
+        put(" ");
+        put_hex(bytes[i]);
     }
-    return at;
-}
-
-static void page(DWORD first) {
-    DWORD at = 0;
-    DWORD start;
-    DWORD i;
-    for (i = 0; i < 4; i++) {
-        text[at++] = "fit."[i];
-    }
-    at = hex(at, first >> 8, 2);
-    text[at++] = '=';
-    start = at;
-    for (i = 0; i < 0x100; i++) {
-        DWORD byte = copied[(first + i) % ROWS].key & 0xFF;
-        if (byte != '?' && first + i >= 0x80) {
-            at = hex(at, i, 2);
-            text[at++] = ':';
-            at = hex(at, byte, 2);
-            text[at++] = ' ';
-        }
-    }
-    if (at != start) {
-        text[at] = 0;
-        put(text);
-        put("\r\n");
-    }
+    put("\r\n");
 }
 
 void entry(void) {
-    DWORD base;
-    DWORD i;
-    HANDLE table;
+    DWORD unit;
+    DWORD next = 0;
+    DWORD count = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    for (base = 0; base < 0x10000; base += ROWS) {
-        for (i = 0; i < ROWS; i++) {
-            rows[i].key = (unsigned short)(base + i);
+    put("bestfit: start\r\n");
+    for (unit = 0x80; unit < 0x10000; unit++) {
+        unsigned short text = (unsigned short)unit;
+        unsigned char bytes[4] = {0, 0, 0, 0};
+        int length = WideCharToMultiByte(1252, 0, &text, 1, (char *)bytes, sizeof bytes, NULL, NULL);
+        if (length == 1 && bytes[0] == '?') {
+            continue;
         }
-        table = CreateAcceleratorTableW(rows, ROWS);
-        if (CopyAcceleratorTableA(table, copied, ROWS) != ROWS) {
-            ExitProcess(1);
+        if (unit != next || count == 16) {
+            if (next != 0) {
+                put("\r\n");
+            }
+            put_hex(unit);
+            put("=");
+            count = 0;
         }
-        DestroyAcceleratorTable(table);
-        for (i = 0; i < ROWS; i += 0x100) {
-            page(base + i);
-        }
+        put(" ");
+        put_hex(length == 1 ? bytes[0] : 0xFFFFFFFFu);
+        next = unit + 1;
+        count++;
     }
-    put("bestfit: exit\r\n");
+    put("\r\n");
+    pair(0xD800, 0xDC00);
+    pair(0xD83D, 0xDE00);
+    pair(0xDBFF, 0xDFFF);
+    put("bestfit: end\r\n");
     ExitProcess(42);
 }

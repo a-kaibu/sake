@@ -8,7 +8,7 @@ use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::codepage::cp932::{self, Invalid};
-use crate::win::kernel32::codepage::{ansi, best_fit, western_unit};
+use crate::win::kernel32::codepage::{ansi, western_fit, western_unit};
 use crate::win::user32::User;
 
 /// 文字列を読む最も長い単位の数。
@@ -70,7 +70,7 @@ impl Text {
     fn encoded(self, units: &[u16]) -> Vec<u8> {
         match self {
             Text::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
-            Text::Ansi(CodePage::Western) => units.iter().map(|&unit| best_fit::western(unit).unwrap_or(b'?')).collect(),
+            Text::Ansi(CodePage::Western) => units.iter().map(|&unit| western_fit(unit)).collect(),
             Text::Ansi(CodePage::Japanese) => ansi(units, CodePage::Japanese).unwrap_or_default(),
         }
     }

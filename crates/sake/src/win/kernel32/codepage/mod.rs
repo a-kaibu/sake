@@ -13,7 +13,6 @@
 
 #[cfg(kani)]
 mod proofs;
-pub(crate) mod best_fit;
 pub mod cp932;
 pub(crate) mod utf8;
 mod flags;
@@ -723,6 +722,22 @@ pub(crate) fn western(unit: u16) -> Option<u8> {
     }
 }
 
+include!(concat!(env!("OUT_DIR"), "/bestfit_table.rs"));
+
+/// UTF-16 の一文字の、似た文字への置き換えもする 1252 のバイト (WideCharToMultiByte の既定の変換)。サロゲートは、組でも一つでも、単位ごとに `?`。
+///
+/// # 契約
+/// - 後: ASCII はそのまま、他は測ったバイト、測って `?` だったものは `?` (guest/bestfit.golden) @test(western_fit_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows) @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests accelmake::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u16) -> u8)]
+pub(crate) fn western_fit(unit: u16) -> u8 {
+    match u8::try_from(unit) {
+        Ok(byte) if byte.is_ascii() => byte,
+        _ => WESTERN_BEST_FIT.binary_search_by_key(&unit, |(wide, _)| *wide).ok().and_then(|at| WESTERN_BEST_FIT.get(at)).map_or(b'?', |(_, byte)| *byte),
+    }
+}
+
 /// 1252 のバイトの、UTF-16 の一文字 (表の 27 個の他は同じ値。表に文字の無い 0x81・0x8D・0x8F・0x90・0x9D も同じ値)。
 ///
 /// # 契約
@@ -822,6 +837,17 @@ mod tests {
     fn every_unit_has_japanese_ansi_bytes() {
         for unit in 0..=u16::MAX {
             super::japanese_ansi_holds(unit);
+        }
+    }
+
+    /// 1252 の似た文字: 表の文字はそのまま、表に無い文字は測った文字か `?`。
+    #[test]
+    fn western_fit_matches_windows() {
+        for (unit, byte) in [(0x41, b'A'), (0xE9, 0xE9), (0x20AC, 0x80), (0x0100, b'A'), (0xFF41, b'a'), (0x3042, b'?'), (0x80, b'?'), (0x81, 0x81), (0xD800, b'?'), (0xDFFF, b'?')] {
+            assert_eq!(super::western_fit(unit), byte, "{unit:#06x}");
+        }
+        for (unit, byte) in super::WESTERN_HIGH {
+            assert_eq!(super::western_fit(unit), byte);
         }
     }
 }
