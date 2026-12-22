@@ -347,34 +347,23 @@ pub(in crate::win) fn strip_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, w
     Ok((insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?.get(), layout, palette: Vec::new() })?, bits))
 }
 
-/// 下から上の 24 ビットの DIB のビットマップを作り、上から下の行の B G R の画素 `bgr` を書く
-/// (OleLoadPicture の絵。CreateDIBSection と同じ DIB で、行の終わりは 4 バイトへ揃える)。
+/// 並び `layout` の DIB のビットマップを作り、その並びの画素 `bits` を書く (OleLoadPicture の絵。CreateDIBSection と同じ DIB)。
 ///
 /// # 契約
-/// - 前: `bgr` は `width * height * 3` バイト @caller
-/// - 拒む: 幅か高さが 0 か大きすぎる、画素の数が合わない、書けなければ `End`。場所やオブジェクトが尽きれば `Limit`
-/// - 後: 画素を下の行から書いた DIB のビットマップのハンドル @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 前: `bits` は `layout` の全体のバイト数 @caller
+/// - 拒む: 画素の数が合わない、書けなければ `End`。場所やオブジェクトが尽きれば `Limit`
+/// - 後: 画素を書いた DIB のビットマップのハンドル @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olebmp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保した後で書けなければ確保を戻してから止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, &[u8]) -> Result<Hgdi, End>)]
-pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, height: u32, bgr: &[u8]) -> Result<Hgdi, End> {
-    let wide = i32::try_from(width).map_err(|_| unsupported(api, Gdi32Case::PictureTooLarge))?;
-    let high = i32::try_from(height).map_err(|_| unsupported(api, Gdi32Case::PictureTooLarge))?;
-    let layout = Layout::new(wide, high, Depth::Rgb24).ok_or(unsupported(api, Gdi32Case::PictureZeroOrTooLarge))?;
-    let row = host_len(width.checked_mul(3).ok_or(unsupported(api, Gdi32Case::PictureTooLarge))?);
-    let stride = host_len(layout.stride());
-    let mut bytes = vec![0u8; host_len(layout.bytes())];
-    let rows = bgr.chunks_exact(row.max(1));
-    if rows.len() != host_len(height) || !rows.remainder().is_empty() {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Layout, &[u8]) -> Result<Hgdi, End>)]
+pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, layout: Layout, pixels: &[u8]) -> Result<Hgdi, End> {
+    if pixels.len() != host_len(layout.bytes()) {
         return Err(state("絵の画素の数"));
     }
-    for (line, target) in rows.rev().zip(bytes.chunks_exact_mut(stride.max(1))) {
-        target.get_mut(..row).ok_or(state("DIB の行"))?.copy_from_slice(line);
-    }
     let bits = dib_bits(ctx, layout)?;
-    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(bits.get()), &bytes).or_none()?.is_none() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(bits.get()), pixels).or_none()?.is_none() {
         super::needs::release_dib_bits(ctx, bits)?;
         return Err(state("DIB の画素を書けない"));
     }
@@ -384,13 +373,16 @@ pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: 
 /// DC に選んでいない DIB のビットマップを消し、画素のメモリを解放する (IPicture の Release)。
 ///
 /// # 契約
-/// - 拒む: DIB のビットマップでない、または DC に選んであれば `End`
-/// - 後: ビットマップを外し、画素のメモリを解放する @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 拒む: DC に選んであれば `End`
+/// - 後: ビットマップを外し、画素のメモリを解放する。ゲストが先に DeleteObject で消していれば何もしない @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olebmp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 外した後で解放の途中で止まる
 pub(crate) fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<(), End> {
-    let Some(Object::Bitmap(Bitmap::Dib(_), owner)) = ctx.dll().get(bitmap) else {
-        return Err(unsupported(api, Gdi32Case::DeletedPictureBitmap));
+    let Some(object) = ctx.dll().get(bitmap) else {
+        return Ok(());
+    };
+    let Object::Bitmap(Bitmap::Dib(_), owner) = object else {
+        return Err(state("絵のビットマップの番号が DIB でない"));
     };
     if owner.is_some() {
         return Err(unsupported(api, Gdi32Case::PictureBitmapSelectedInDc));
