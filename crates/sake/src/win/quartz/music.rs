@@ -46,9 +46,9 @@ const VFW_E_NOT_FOUND: u32 = 0x8004_0216;
 const VFW_E_WRONG_STATE: u32 = 0x8004_0227;
 /// VFW_E_MONO_AUDIO_HW (左右の釣り合いを変えられない)。
 const VFW_E_MONO_AUDIO_HW: u32 = 0x8004_0253;
-/// VFW_E_CANNOT_LOAD_SOURCE_FILTER (種類の分からないファイル)。
+/// 空のファイルの答え (実機で測った値)。
 const UNKNOWN_FILE: u32 = 0x8004_0265;
-/// 見出しだけが MIDI の、壊れたファイル。
+/// MIDI の見出しで始まる壊れたファイルの答え (Windows 11 で測った値)。
 const BROKEN_FILE: u32 = 0x8004_0266;
 /// EC_COMPLETE。
 const EC_COMPLETE: u32 = 1;

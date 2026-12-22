@@ -12,7 +12,7 @@
 #define MARK 1234u
 #define FILL 0xCCCCCCCCu
 #define INFINITE 0xFFFFFFFFu
-#define E_ABORT 0x80004004u
+#define STATE_INTERMEDIATE 0x00040237u
 
 #define DS(first) {first, 0x0ad4, 0x11ce, {0xb0, 0x3a, 0x00, 0x20, 0xaf, 0x0b, 0xa7, 0x70}}
 static const GUID CLSID_GRAPH = {0xe436ebb3, 0x524f, 0x11ce, {0x9f, 0x53, 0x00, 0x20, 0xaf, 0x0b, 0xa7, 0x70}};
@@ -72,12 +72,21 @@ static void *query(const char *name, void *object, const GUID *iid) {
 
 static DWORD release(void *object) { return (DWORD)((F1)method(object, 2))(object); }
 
-/* 状態の切り替えが済むまで待った状態 (待たないと、実機は切り替えの途中を答えることがある)。 */
+/* 状態の切り替えが済むまで繰り返し問うた状態。再生の始めは、待ち時間を渡しても切り替えの途中の答えがすぐ返る。 */
 static void state(const char *name) {
-    DWORD word = FILL;
+    DWORD word;
+    DWORD tries = 0;
     HRESULT hr;
-    SetLastError(MARK);
-    hr = ((FW)method(control, 10))(control, 5000, &word);
+    for (;;) {
+        word = FILL;
+        SetLastError(MARK);
+        hr = ((FW)method(control, 10))(control, 0, &word);
+        if ((DWORD)hr != STATE_INTERMEDIATE || tries == 200) {
+            break;
+        }
+        tries++;
+        Sleep(5);
+    }
     answer(name, hr);
     line(" state", word);
 }
