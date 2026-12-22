@@ -10,7 +10,7 @@ use super::strike::Bitmap;
 use super::sysface::{CharRange, Face, FontFile, Panose};
 use crate::end::{End, Unsupported};
 use crate::run::{CodePage, MachineFont};
-use crate::win::kernel32::codepage::wide;
+use crate::win::kernel32::codepage::{ansi, wide};
 use crate::win::kernel32::ctype::upper;
 
 /// 機械のフォントの面 (Gdi の system のファイルの添字と、その中の面の添字)。
@@ -22,6 +22,19 @@ pub struct SystemFace {
     pub face: usize,
     /// 面を選んだ機械の既定の ANSI コードページ (文字集合と TEXTMETRIC の文字と形を決める)。
     pub code_page: CodePage,
+    /// 面を選んだ訳。
+    pub choice: Choice,
+}
+
+/// 機械のフォントの面を選んだ訳。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    /// 頼んだ名前が面の名前。
+    Named,
+    /// 頼んだ名前がレジストリの FontSubstitutes の別名。
+    Substituted,
+    /// 頼んだ名前の面が無く、文字集合で選んだ。
+    Mapped,
 }
 
 /// システムのフォントの寸法を引けない理由。
@@ -57,37 +70,64 @@ pub(in crate::win) fn load(fonts: &[MachineFont<'_>]) -> Result<Vec<FontFile>, E
     Ok(files)
 }
 
-/// シェルのダイアログの書体の名前 (大文字) と、日本語版 Windows でそれが指す面の名前 (大文字)。レジストリの FontSubstitutes の値
-/// (guest/fontsubst.ja-golden で測った)。
-const SHELL_FACE: &str = "MS SHELL DLG";
-const SHELL_FACE_JAPANESE: &str = "MS UI GOTHIC";
+/// 日本語版の機械のレジストリの FontSubstitutes: 別名 (大文字) と、それが指す面の名前 (大文字)。
+///
+/// MS Shell Dlg は日本語版 Windows 実機の値 (guest/fontsubst.ja-golden)。MS Shell Dlg 2 は、実機の値の Tahoma が sake の機械のフォントに
+/// 無いので、実機が Tahoma に無い日本語の字を引く先 (FontLink の SystemLink の初め) の MS UI Gothic を指す。
+const SUBSTITUTES_JAPANESE: [(&str, &str); 2] = [("MS SHELL DLG", "MS UI GOTHIC"), ("MS SHELL DLG 2", "MS UI GOTHIC")];
+/// 日本語版 Windows が、無い名前の、日本語の文字集合を頼んだ論理フォントに選ぶ面 (大文字。guest/fontsubst.ja-golden の SakeMissing)。
+const MAPPED_JAPANESE: &str = "MS PGOTHIC";
 
-/// 名前 `face` (既定の ANSI コードページ `code_page` のバイト、最初の NUL まで) の機械のフォントの面。
+/// 大文字の UTF-16 の名前 `want` と名前 1 の綴り (全ての言語) のどれかが LCMAP_UPPERCASE の写しで一致する、最初の面の添字 (ファイルと面)。
 ///
 /// # 契約
-/// - 拒む: 空の名前、コードページで読めない名前、どの面の名前 1 の綴り (全ての言語) とも LCMAP_UPPERCASE の写しで一致しなければ `None`
-/// - 後: ファイルの順・面の順で最初に一致する面。932 の MS Shell Dlg は MS UI Gothic @test(the_pgothic_dialog_font_has_measured_base_units) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 拒む: 一致する面が無ければ `None`
+/// - 後: ファイルの順・面の順で最初に一致する面 @test(faces_are_found_by_every_spelling_of_their_name)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[FontFile], &[u8], CodePage) -> Option<SystemFace>)]
-pub(super) fn find(files: &[FontFile], face: &[u8], code_page: CodePage) -> Option<SystemFace> {
-    let name = face.split(|&byte| byte == 0).next().unwrap_or_default();
-    if name.is_empty() {
-        return None;
-    }
-    let asked: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
-    let want = match code_page {
-        CodePage::Japanese if asked.iter().copied().eq(SHELL_FACE.encode_utf16()) => SHELL_FACE_JAPANESE.encode_utf16().collect(),
-        CodePage::Japanese | CodePage::Western => asked,
-    };
+#[flux_rs::spec(fn(&[FontFile], &[u16]) -> Option<(usize, usize)>)]
+fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
     for (file, font) in files.iter().enumerate() {
         for (index, candidate) in font.faces.iter().enumerate() {
-            if candidate.names.iter().any(|spelled| spelled.len() == want.len() && spelled.iter().zip(&want).all(|(have, want)| upper(*have) == *want)) {
-                return Some(SystemFace { file, face: index, code_page });
+            if candidate.names.iter().any(|spelled| spelled.len() == want.len() && spelled.iter().zip(want).all(|(have, want)| upper(*have) == *want)) {
+                return Some((file, index));
             }
         }
     }
     None
+}
+
+/// 名前 `face` (既定の ANSI コードページ `code_page` のバイト、最初の NUL まで) と頼んだ文字集合 `asked` の機械のフォントの面。
+///
+/// # 契約
+/// - 拒む: 空の名前、コードページで読めない名前、どの面とも一致しない名前 ([`SUBSTITUTES_JAPANESE`] の別名と、932 で [`charset`] が SHIFTJIS_CHARSET の名前を除く) なら `None`
+/// - 後: 一致すれば [`named`] の面、932 の別名は指す面、932 で日本語の文字集合を頼んだ無い名前は [`MAPPED_JAPANESE`] の面 @test(faces_are_found_by_every_spelling_of_their_name) @test(sake::guests fontsubst_matches_japanese_windows)
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[FontFile], &[u8], u8, CodePage) -> Option<SystemFace>)]
+pub(super) fn find(files: &[FontFile], face: &[u8], asked: u8, code_page: CodePage) -> Option<SystemFace> {
+    let name = face.split(|&byte| byte == 0).next().unwrap_or_default();
+    if name.is_empty() {
+        return None;
+    }
+    let want: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
+    let of = |(file, face): (usize, usize), choice| SystemFace { file, face, code_page, choice };
+    let target = |name: &str| named(files, &name.encode_utf16().collect::<Vec<u16>>());
+    match code_page {
+        CodePage::Western => named(files, &want).map(|at| of(at, Choice::Named)),
+        CodePage::Japanese => {
+            if let Some((_, to)) = SUBSTITUTES_JAPANESE.iter().find(|(alias, _)| want.iter().copied().eq(alias.encode_utf16())) {
+                return target(to).map(|at| of(at, Choice::Substituted));
+            }
+            if let Some(at) = named(files, &want) {
+                return Some(of(at, Choice::Named));
+            }
+            if charset(asked, code_page) != Some(SHIFTJIS_CHARSET) {
+                return None;
+            }
+            target(MAPPED_JAPANESE).map(|at| of(at, Choice::Mapped))
+        }
+    }
 }
 
 /// 論理フォントの高さ `height` (lfHeight) の em の画素の数。
@@ -522,22 +562,44 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
     })
 }
 
-/// 名前 `name` (既定の ANSI コードページ `code_page` のバイト、最初の NUL まで) が面の名前 1 の綴り (全ての言語) のどれかと
-/// 大文字と小文字まで同じか (GetTextFaceA が選んだ名前をそのまま返す場合)。
+/// GetTextFaceA が書く、論理フォント `logical` で選んだ面の名前 (既定の ANSI コードページのバイト)。
 ///
-/// Windows 実機: 英語の名前で選んだ面は英語の名前 (guest/sysfont.golden の face)、日本語の名前で選んだ面は日本語の名前の
-/// 932 のバイト (guest/fontw.ja-golden の trial の textface) を返す。
+/// Windows 実機 (guest/sysfont.golden の face、guest/fontw.ja-golden と guest/fontsubst.ja-golden): FontSubstitutes の別名は頼んだ綴りのまま、
+/// 他は面の、機械の言語 (932 は日本語、1252 は英語) の名前 1。
 ///
 /// # 契約
-/// - 拒む: 面が無ければ `NoFace`
-/// - 後: コードページで読めて、面の綴りのどれかと単位まで同じなら `true`、他は `false` @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontw_matches_japanese_windows)
+/// - 拒む: 面が無ければ `NoFace`、名前をコードページのバイトにできなければ `Unmeasured`
+/// - 後: 上の名前 @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontw_matches_japanese_windows) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
-/// 篩型で絞らない: 添字や名前はどの値でも (表を引いて比べるだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &[u8], CodePage) -> Result<bool, SystemError>)]
-pub(super) fn spelled(files: &[FontFile], face: SystemFace, name: &[u8], code_page: CodePage) -> Result<bool, SystemError> {
+/// 篩型で絞らない: 添字や名前はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Vec<u8>, SystemError>)]
+pub(super) fn text_face(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<Vec<u8>, SystemError> {
     let found = files.get(face.file).and_then(|file| file.faces.get(face.face)).ok_or(SystemError::NoFace)?;
-    let name = name.split(|&byte| byte == 0).next().unwrap_or_default();
-    Ok(wide(name, code_page).is_some_and(|units| found.names.contains(&units)))
+    let family = match (face.choice, face.code_page) {
+        (Choice::Substituted, _) => return Ok(logical.name().to_vec()),
+        (Choice::Named | Choice::Mapped, CodePage::Japanese) => &found.japanese,
+        (Choice::Named | Choice::Mapped, CodePage::Western) => &found.english,
+    };
+    ansi(family, face.code_page).ok_or(SystemError::Unmeasured)
+}
+
+/// ダイアログのテンプレートの書体の論理フォントの lfPitchAndFamily: 面の名前 `choice` で選んだ、行の幅が可変の (`fixed` でない) 面。
+///
+/// Windows 実機 (guest/fontsubst.ja-golden の dialog.* の pitch): 932 で面の名前そのもの (MS UI Gothic) なら 0x32 (VARIABLE_PITCH |
+/// FF_MODERN)、別名 (MS Shell Dlg) なら 0。
+///
+/// # 契約
+/// - 拒む: 932 の等幅の面は測っていないので `None`
+/// - 後: 上の値。1252 は 0 (Windows guest/dxmenuja.golden) @kani(gdi_dialog_pitch) @test(sake::guests fontsubst_matches_japanese_windows)
+///
+/// 篩型で絞らない: 選んだ訳と等幅かで分けるだけ
+#[flux_rs::spec(fn(Choice, CodePage, bool) -> Option<u8>)]
+pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, fixed: bool) -> Option<u8> {
+    match (choice, code_page, fixed) {
+        (Choice::Named, CodePage::Japanese, true) => None,
+        (Choice::Named, CodePage::Japanese, false) => Some(0x32),
+        (Choice::Substituted | Choice::Mapped, CodePage::Japanese, _) | (_, CodePage::Western, _) => Some(0),
+    }
 }
 
 #[cfg(test)]

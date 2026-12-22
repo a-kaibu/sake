@@ -6,8 +6,60 @@ use crate::win::geom::Rect;
 pub(super) const A8R8G8B8: u32 = 21;
 /// D3DFMT_X8R8G8B8。
 pub(super) const X8R8G8B8: u32 = 22;
-/// D3DFMT_D16。
-pub(super) const D16: u32 = 80;
+/// 自動の深度の面の形式。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DepthFormat {
+    /// D3DFMT_D16。
+    D16,
+    /// D3DFMT_D24S8。
+    D24S8,
+    /// D3DFMT_D24X8。
+    D24X8,
+}
+
+impl DepthFormat {
+    /// D3DFORMAT の語 `word` の形式。
+    ///
+    /// # 契約
+    /// - 拒む: 測っていない形式なら `None`
+    /// - 後: [`DepthFormat::word`] の逆 @kani(d3d9_depth_formats)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
+    #[flux_rs::spec(fn(u32) -> Option<Self>)]
+    pub(super) const fn from_word(word: u32) -> Option<DepthFormat> {
+        match word {
+            80 => Some(DepthFormat::D16),
+            75 => Some(DepthFormat::D24S8),
+            77 => Some(DepthFormat::D24X8),
+            _ => None,
+        }
+    }
+
+    /// D3DFORMAT の語。
+    ///
+    /// # 契約
+    /// - 後: [`DepthFormat::from_word`] の逆 @kani(d3d9_depth_formats)
+    #[flux_rs::spec(fn(Self) -> u32)]
+    pub(super) const fn word(self) -> u32 {
+        match self {
+            DepthFormat::D16 => 80,
+            DepthFormat::D24S8 => 75,
+            DepthFormat::D24X8 => 77,
+        }
+    }
+
+    /// ステンシルを持つ形式か。
+    ///
+    /// # 契約
+    /// - 後: D24S8 だけ真 @test(sake::guests d3d9pure::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self) -> bool)]
+    pub(super) const fn has_stencil(self) -> bool {
+        match self {
+            DepthFormat::D24S8 => true,
+            DepthFormat::D16 | DepthFormat::D24X8 => false,
+        }
+    }
+}
 
 /// 幅 `width`、高さ `height` のテクスチャの全ての段の数 (どちらも 1 になるまで半分にする)。
 ///
@@ -43,21 +95,25 @@ pub(super) struct ClearFlags {
     pub(super) depth: bool,
 }
 
-/// Clear の旗 `flags` を、深度の面の有無 `has_depth` の装置で読む。
+/// Clear の旗 `flags` を、深度の面 `depth` の装置で読む。
 ///
-/// 実機 (guest/d3d9init.golden、kikizake の d3d9clear): 塗る物の無い旗、深度の面の無い装置の深度、ステンシルの無い形式 (D16) の
+/// 実機 (guest/d3d9init.golden、kikizake の d3d9clear): 塗る物の無い旗、深度の面の無い装置の深度、ステンシルの無い形式の
 /// ステンシルは D3DERR_INVALIDCALL で何も塗らない。
 ///
 /// # 契約
-/// - 拒む: 色も深度も塗らないか、無い深度か、ステンシル (4) を塗るなら `None` @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 拒む: 色も深度も塗らないか、無い深度か、無いステンシル (4) を塗るなら `None` @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9pure::the_default_host_matches_windows)
 /// - 後: 色の旗 (1) と深度の旗 (2) @kani(d3d9_clear_flags)
 ///
 /// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u32, bool) -> Option<ClearFlags>)]
-pub(super) const fn clear_flags(flags: u32, has_depth: bool) -> Option<ClearFlags> {
+#[flux_rs::spec(fn(u32, Option<DepthFormat>) -> Option<ClearFlags>)]
+pub(super) const fn clear_flags(flags: u32, depth: Option<DepthFormat>) -> Option<ClearFlags> {
     let read = ClearFlags { target: flags & 1 != 0, depth: flags & 2 != 0 };
-    let paints = read.target || read.depth;
-    if !paints || flags & 4 != 0 || (read.depth && !has_depth) { None } else { Some(read) }
+    let stencil = flags & 4 != 0;
+    let paintable = match depth {
+        Some(format) => !stencil || format.has_stencil(),
+        None => !stencil && !read.depth,
+    };
+    if paintable && (read.target || read.depth || stencil) { Some(read) } else { None }
 }
 
 /// 面 (幅 `width`、高さ `height`) に収まる、空でない Lock の矩形か。

@@ -177,6 +177,27 @@ const PIXEL: u32 = 8;
 /// 種類の番号: 標本化 s。
 const SAMPLER: u32 = 10;
 
+/// 相対の番地の語 a0.x。
+const ADDRESS_X: u32 = 0xB000_0000;
+
+/// 相対の番地の語 `word` の使う a0 の成分。
+///
+/// # 契約
+/// - 拒む: a0 の一つの成分を並べた語でなければ `None`
+/// - 後: 成分一つの集まり @test(the_address_word_names_one_component) @kani(d3d9_address_component)
+///
+/// 篩型で絞らない: 語はどの値でも (分けるだけ)
+#[flux_rs::spec(fn(u32) -> Option<u32>)]
+const fn address_component(word: u32) -> Option<u32> {
+    match word ^ ADDRESS_X {
+        0x0000_0000 => Some(1),
+        0x0055_0000 => Some(2),
+        0x00AA_0000 => Some(4),
+        0x00FF_0000 => Some(8),
+        _ => None,
+    }
+}
+
 /// 誤り: 番号の範囲の外のレジスタ。
 const BAD_INDEX: u32 = 0xC8;
 /// 誤り: 書いていない成分の読み取り。
@@ -200,8 +221,8 @@ pub(super) struct Program {
     usages: Vec<(u32, u32)>,
     /// 宣言した標本化の番号の集まり。
     samplers: u32,
-    /// a0.x を書いたか。
-    address: bool,
+    /// a0 の、書いた成分。
+    address: u32,
     /// 位置 (oPos) かピクセルの色 (oC0) を書いたか。
     output: bool,
     /// 使った命令の枠。
@@ -237,7 +258,7 @@ impl Program {
     /// 篩型で絞らない: 整数を受け取らない (版だけ)
     #[flux_rs::spec(fn(Model) -> Self)]
     pub(super) const fn new(model: Model) -> Program {
-        Program { model, temps: [0; 12], inputs: [0; 16], usages: Vec::new(), samplers: 0, address: false, output: false, slots: 0, body: false }
+        Program { model, temps: [0; 12], inputs: [0; 16], usages: Vec::new(), samplers: 0, address: 0, output: false, slots: 0, body: false }
     }
 
     /// 版の語と終わりの語でない一つの命令 `words` を検査して覚える。
@@ -364,15 +385,16 @@ impl Program {
                 _ => return None,
             }
             if relative {
-                if !self.address {
-                    return None;
-                }
-                if self.model == Model::Vertex20 {
-                    let (&by, left) = rest.split_first()?;
-                    rest = left;
-                    if by != 0xB000_0000 {
-                        return None;
+                let by = match self.model {
+                    Model::Vertex11 => ADDRESS_X,
+                    Model::Vertex20 | Model::Pixel20 => {
+                        let (&by, left) = rest.split_first()?;
+                        rest = left;
+                        by
                     }
+                };
+                if self.address & address_component(by)? == 0 {
+                    return None;
                 }
             }
         }
@@ -382,8 +404,8 @@ impl Program {
                 opcode != 0x2E
             }
             ADDRESS => {
-                self.address |= mask & 1 != 0;
-                index == 0 && mask == 1 && opcode == if self.model == Model::Vertex11 { 0x01 } else { 0x2E }
+                self.address |= mask;
+                index == 0 && if self.model == Model::Vertex11 { opcode == 0x01 && mask == 1 } else { opcode == 0x2E }
             }
             RASTER => {
                 self.output |= index == 0;

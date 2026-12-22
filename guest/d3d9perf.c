@@ -166,6 +166,27 @@ static const DWORD wide_vs20[] = {
     5, 0x04000004u, 0xE0010007u, 0x80FF0003u, 0x80000002u, 0xA0550071u,
     1, 0x0000FFFFu, 0,
 };
+/* a0 の一つの成分と全ての成分を使う vs_2_0。 */
+static const DWORD indexed_vs20[] = {
+    1, 0xFFFE0200u,
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u,
+    3, 0x0200002Eu, 0xB0080000u, 0x90FF0000u,
+    5, 0x04000009u, 0x80010000u, 0x90E40000u, 0xA0E42000u, 0xB0FF0000u,
+    3, 0x0200002Eu, 0xB0030000u, 0x90E40000u,
+    5, 0x04000009u, 0x80020000u, 0x90E40000u, 0xA0E42001u, 0xB0000000u,
+    5, 0x04000009u, 0x800C0000u, 0x90E40000u, 0xA0E42002u, 0xB0550000u,
+    3, 0x0200002Eu, 0xB00F0000u, 0x90E40000u,
+    5, 0x04000002u, 0xC00F0000u, 0x80E40000u, 0xA0E42003u, 0xB0AA0000u,
+    1, 0x0000FFFFu, 0,
+};
+/* 書いていない a0 の成分を使う vs_2_0。 */
+static const DWORD unwritten_a0_vs20[] = {
+    1, 0xFFFE0200u,
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u,
+    3, 0x0200002Eu, 0xB0010000u, 0x90000000u,
+    4, 0x03000001u, 0xC00F0000u, 0xA0E42000u, 0xB0FF0000u,
+    1, 0x0000FFFFu, 0,
+};
 /* 最も大きい定数の番号。 */
 static const DWORD last_constant_vs[] = {
     1, 0xFFFE0101u,
@@ -278,6 +299,8 @@ void entry(void) {
     validator = ((CREATEVALIDATOR)GetProcAddress(d3d9, "Direct3DShaderValidatorCreate9"))();
     run("wide_vs11", validator, wide_vs11, 1);
     run("wide_vs20", validator, wide_vs20, 1);
+    run("indexed_vs20", validator, indexed_vs20, 1);
+    run("unwritten_a0_vs20", validator, unwritten_a0_vs20, 1);
     run("last_constant_vs", validator, last_constant_vs, 1);
     run("comment_ps", validator, comment_ps, 1);
     run("version_ps", validator, version_ps, 1);

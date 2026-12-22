@@ -111,6 +111,15 @@ impl Cursors {
         }
     }
 
+    /// スレッド `thread` のカーソルをクラスのカーソル `cursor` にする (WM_SETCURSOR の既定の処理)。
+    ///
+    /// # 契約
+    /// - 後: 今のカーソルは `cursor` @test(sake::guests dxutwin::the_default_host_matches_windows)
+    /// - 変える: self.current, self.doomed, self.cursors
+    pub(super) fn show_class(&mut self, thread: ThreadId, cursor: Hcursor) {
+        self.show(thread, Some(cursor));
+    }
+
     /// スレッド `thread` のカーソルを矢印にする (ダイアログのクラスのカーソル)。
     ///
     /// # 契約

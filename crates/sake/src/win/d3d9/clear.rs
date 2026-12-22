@@ -3,7 +3,7 @@
 //! 実機 (guest/d3d9init.golden、kikizake の golden/probes/d3d9clear-32): 矩形の列が無ければ描く先の全て、在れば
 //! それぞれの矩形と描く先の重なりを塗る (数 0 と矩形の列の組は何も塗らない)。色はアルファも含めた語をそのまま書く。
 
-use super::bits::clear_flags;
+use super::bits::{DepthFormat, clear_flags};
 use super::image::{Image, Pixels, get_words};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
@@ -68,13 +68,17 @@ pub(super) fn clipped(rect: Rect<i32>, within: Rect<u32>) -> Option<Rect<u32>> {
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, color, _depth, _stencil): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Clear";
     let device = ctx.dll().device(API, this)?;
-    let Some(read) = clear_flags(flags, device.depth.is_some()) else {
+    let (target, depth) = (device.target, device.depth);
+    let depth = match depth {
+        Some(depth) => Some(DepthFormat::from_word(ctx.dll().image(API, depth)?.shape.format).ok_or(state("自動の深度の面の形式でない深度の面"))?),
+        None => None,
+    };
+    let Some(read) = clear_flags(flags, depth) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
     if !read.target {
         return Ok(Reply::Return(D3D_OK));
     }
-    let target = device.target;
     let shape = ctx.dll().image(API, target)?.shape;
     let all = Rect { left: 0, top: 0, right: shape.width, bottom: shape.height };
     if rects == 0 {

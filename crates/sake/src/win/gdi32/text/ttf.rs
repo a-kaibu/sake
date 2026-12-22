@@ -472,7 +472,7 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
     };
     let glyphs = outlines(&list, num_glyphs, long_loca)?;
     let family = match list.get(*b"name") {
-        Some(name) => super::sysface::family_names(name)?.1,
+        Some(name) => super::sysface::family_names(name)?.english,
         None => Vec::new(),
     };
     let cmap = match list.get(*b"cmap") {

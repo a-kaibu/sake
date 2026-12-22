@@ -423,8 +423,8 @@ void entry(void) {
     d3d_release("dev.release", dev);
     watching = 0;
     float_controls("float.released");
-    for (i = 0; i < 4; i++) {
-        static const DWORD behaviors[] = {0x40, 0x42, 0x24, 0x44};
+    for (i = 0; i < 8; i++) {
+        static const DWORD behaviors[] = {0x40, 0x42, 0x24, 0x44, 0x50, 0x52, 0x54, 0x80};
         DWORD k;
         d3d_fill(words, 14, 0);
         words[6] = 3;

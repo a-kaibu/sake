@@ -58,8 +58,11 @@ static void words(const char *name, const char *text, int length) {
     put_hex(digest(&paper));
 }
 
-/* フォント font を選んだときの名前・寸法・幅・画素。 */
-static void show(HGDIOBJ font) {
+/*
+ * フォント font の論理フォントと、drawn なら選んだときの名前・寸法・幅・画素。文字集合 0 の 0x80 以上のバイトは西欧の字として読むので、
+ * 日本語の文字列は日本語の文字集合のときだけ描く。
+ */
+static void show(HGDIOBJ font, BOOL drawn) {
     /* 起動メニュー */
     static const char MENU[] = "\x8b\x4e\x93\xae\x83\x81\x83\x6a\x83\x85\x81\x5b";
     static const char LATIN[] = "(640x480) W_g@";
@@ -83,6 +86,11 @@ static void show(HGDIOBJ font) {
         field("quality", logical.quality);
         field("pitch", logical.pitch_and_family);
     }
+    if (!drawn) {
+        put("\r\n");
+        SelectObject(paper.dc, old);
+        return;
+    }
     GetTextFaceA(paper.dc, 64, face);
     put("\r\n  face=");
     put(face);
@@ -95,30 +103,42 @@ static void show(HGDIOBJ font) {
     field("pitch", metrics.pitch);
     field("charset", metrics.charset);
     put("\r\n  text:");
-    words("menu", MENU, sizeof MENU - 1);
     words("latin", LATIN, sizeof LATIN - 1);
-    words("half", HALF, sizeof HALF - 1);
+    if (metrics.charset == 0x80) {
+        words("menu", MENU, sizeof MENU - 1);
+        words("half", HALF, sizeof HALF - 1);
+    }
     put("\r\n");
     SelectObject(paper.dc, old);
 }
 
+typedef struct {
+    const char *name;
+    /* 描くか (DS_SHELLFONT の MS Shell Dlg 2 は Windows では Tahoma、CI と sake の機械には無い)。 */
+    BOOL drawn;
+} DIALOG;
+
 static LRESULT WINAPI proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
     RECT rect = {4, 8, 40, 80};
+    const DIALOG *asked;
     (void)wparam;
     if (message != WM_INITDIALOG) {
         return 0;
     }
+    asked = (const DIALOG *)lparam;
     put("dialog.");
-    put((const char *)lparam);
+    put(asked->name);
     put(":");
-    show((HGDIOBJ)SendMessageA(dialog, WM_GETFONT, 0, 0));
-    MapDialogRect(dialog, &rect);
-    put(" ");
-    field("left", (DWORD)rect.left);
-    field("top", (DWORD)rect.top);
-    field("right", (DWORD)rect.right);
-    field("bottom", (DWORD)rect.bottom);
-    put("\r\n");
+    show((HGDIOBJ)SendMessageA(dialog, WM_GETFONT, 0, 0), asked->drawn);
+    if (asked->drawn) {
+        MapDialogRect(dialog, &rect);
+        put(" ");
+        field("left", (DWORD)rect.left);
+        field("top", (DWORD)rect.top);
+        field("right", (DWORD)rect.right);
+        field("bottom", (DWORD)rect.bottom);
+        put("\r\n");
+    }
     EndDialog(dialog, 7);
     return 1;
 }
@@ -127,7 +147,7 @@ int entry(void) {
     static const char *const FACES[] = {"MS Shell Dlg", "MS UI Gothic", "ms shell dlg", "MS PGothic", "SakeMissing"};
     static const DWORD CHARSETS[] = {0, 1, 0x80};
     static const int HEIGHTS[] = {-11, -24};
-    static const char *const DIALOGS[] = {"ANSI", "DEFAULT", "SHIFTJIS", "NOSHELL", "NOSHELLANSI", "NAMED", "NAMEDANSI", "MISSING", "OLDFORM"};
+    static const DIALOG DIALOGS[] = {{"ANSI", FALSE}, {"DEFAULT", FALSE}, {"SHIFTJIS", FALSE}, {"NOSHELL", TRUE}, {"NOSHELLANSI", TRUE}, {"NAMED", TRUE}, {"NAMEDANSI", TRUE}, {"OLDFORM", TRUE}};
     int face;
     int set;
     int height;
@@ -141,16 +161,20 @@ int entry(void) {
     SetBkMode(paper.dc, TRANSPARENT);
     for (face = 0; face < 5; face++) {
         for (set = 0; set < 3; set++) {
+            /* 文字集合 0 の無い書体は Arial になる (CI と sake の機械には無い)。 */
+            if (face == 4 && set == 0) {
+                continue;
+            }
             for (height = 0; height < 2; height++) {
                 HGDIOBJ font = CreateFontA(HEIGHTS[height], 0, 0, 0, 400, 0, 0, 0, CHARSETS[set], 0, 0, 0, 0, FACES[face]);
                 put("font:");
-                show(font);
+                show(font, TRUE);
                 DeleteObject(font);
             }
         }
     }
-    for (set = 0; set < 9; set++) {
-        DWORD ended = (DWORD)DialogBoxParamA(GetModuleHandleA(NULL), DIALOGS[set], NULL, proc, (LPARAM)DIALOGS[set]);
+    for (set = 0; set < 8; set++) {
+        DWORD ended = (DWORD)DialogBoxParamA(GetModuleHandleA(NULL), DIALOGS[set].name, NULL, proc, (LPARAM)&DIALOGS[set]);
         line("ended", ended);
     }
     put("fontsubst: end\r\n");

@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use super::adapter::{DISPLAY_MODE, device_caps};
-use super::bits::{D16, X8R8G8B8};
+use super::bits::{DepthFormat, X8R8G8B8};
 use super::image::{Image, POOL_DEFAULT, Pixels, Shape, get_words, put_words};
 use super::object::{Kind, Surface, new_object, retain};
 use super::{D3D_OK, D3d9, NOTFOUND};
@@ -59,6 +59,48 @@ impl Device {
     }
 }
 
+/// D3DPRESENT_PARAMETERS の自動の深度の面。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum AutoDepth {
+    /// 作らない。形式の語は使われず、そのまま書き戻す。
+    Absent {
+        /// 形式の語。
+        word: u32,
+    },
+    /// 作る。
+    Made(DepthFormat),
+}
+
+impl AutoDepth {
+    /// 自動の深度の面を作るかの語と形式の語から。
+    ///
+    /// # 契約
+    /// - 拒む: 作るかの語が 0 か 1 でないか、作る形式を測っていなければ `None`
+    /// - 後: [`AutoDepth::words`] の逆 @kani(d3d9_present_round_trip)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
+    #[flux_rs::spec(fn(u32, u32) -> Option<Self>)]
+    const fn from_words(enabled: u32, word: u32) -> Option<AutoDepth> {
+        match (enabled, DepthFormat::from_word(word)) {
+            (0, _) => Some(AutoDepth::Absent { word }),
+            (1, Some(format)) => Some(AutoDepth::Made(format)),
+            _ => None,
+        }
+    }
+
+    /// 自動の深度の面を作るかの語と形式の語。
+    ///
+    /// # 契約
+    /// - 後: [`AutoDepth::from_words`] の逆 @kani(d3d9_present_round_trip)
+    #[flux_rs::spec(fn(Self) -> [u32; 2])]
+    const fn words(self) -> [u32; 2] {
+        match self {
+            AutoDepth::Absent { word } => [0, word],
+            AutoDepth::Made(format) => [1, format.word()],
+        }
+    }
+}
+
 /// 窓に描く装置の、測った組の D3DPRESENT_PARAMETERS。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Present {
@@ -74,10 +116,8 @@ pub(super) struct Present {
     swap: u32,
     /// 描く窓。
     window: u32,
-    /// 自動の深度の面を作るか。
-    depth: bool,
-    /// 自動の深度の面の形式。
-    depth_format: u32,
+    /// 自動の深度の面の形式。作らないときは語をそのまま覚える。
+    depth: AutoDepth,
     /// 旗 (D3DPRESENTFLAG_*)。
     flags: u32,
     /// 表への出しの間隔。
@@ -88,16 +128,17 @@ impl Present {
     /// 十四語から。窓でない装置、標本を重ねる面、測っていない値なら `None`。
     ///
     /// # 契約
-    /// - 拒む: 窓に描かない、標本の数か質が 0 でない、形式が 0 か X8R8G8B8 でない、表への出し方が DISCARD か COPY でない、深度の形式が D16 でない、更新の速さが 0 でなければ `None`
+    /// - 拒む: 窓に描かない、標本の数か質が 0 でない、形式が 0 か X8R8G8B8 でない、表への出し方が DISCARD か COPY でない、深度の形式が D16・D24X8・D24S8 でない、更新の速さが 0 でなければ `None`
     /// - 後: 語の並びの順の欄 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_present_round_trip)
     ///
     /// 篩型で絞らない: 語はどの値でも (測っていない値は拒む)
     #[flux_rs::spec(fn([u32; 14]) -> Option<Self>)]
     pub(super) fn from_words(words: [u32; 14]) -> Option<Self> {
         let [width, height, format, count, samples, quality, swap, window, windowed, depth, depth_format, flags, refresh, interval] = words;
-        let known = matches!(format, 0 | X8R8G8B8) && matches!(swap, 1 | 3) && count <= 3 && depth <= 1 && windowed == 1;
-        let plain = (samples, quality, refresh) == (0, 0, 0) && (depth == 0 || depth_format == D16);
-        (known && plain).then_some(Present { width, height, format, count, swap, window, depth: depth == 1, depth_format, flags, interval })
+        let known = matches!(format, 0 | X8R8G8B8) && matches!(swap, 1 | 3) && count <= 3 && windowed == 1;
+        let plain = (samples, quality, refresh) == (0, 0, 0);
+        let depth = AutoDepth::from_words(depth, depth_format)?;
+        (known && plain).then_some(Present { width, height, format, count, swap, window, depth, flags, interval })
     }
 
     /// D3DPRESENT_PARAMETERS の十四語。
@@ -108,7 +149,8 @@ impl Present {
     /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     #[flux_rs::spec(fn(Self) -> [u32; 14])]
     pub(super) fn words(self) -> [u32; 14] {
-        [self.width, self.height, self.format, self.count, 0, 0, self.swap, self.window, 1, u32::from(self.depth), self.depth_format, self.flags, 0, self.interval]
+        let [depth, depth_format] = self.depth.words();
+        [self.width, self.height, self.format, self.count, 0, 0, self.swap, self.window, 1, depth, depth_format, self.flags, 0, self.interval]
     }
 
     /// 0 の欄を決める。
@@ -165,7 +207,10 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
     for _ in 0..settled.count {
         backs.push(implicit(ctx, made, Image::hosted(shape)?)?);
     }
-    let depth = if settled.depth { Some(implicit(ctx, made, Image::new(Shape { format: settled.depth_format, usage: USAGE_DEPTHSTENCIL, ..shape }, Pixels::Depth))?) } else { None };
+    let depth = match settled.depth {
+        AutoDepth::Made(format) => Some(implicit(ctx, made, Image::new(Shape { format: format.word(), usage: USAGE_DEPTHSTENCIL, ..shape }, Pixels::Depth))?),
+        AutoDepth::Absent { .. } => None,
+    };
     let target = *backs.first().ok_or(state("裏の面の無い装置"))?;
     let device = Device { factory: this, creation: [adapter, kind, focus, behavior], backs, depth, target, transforms: BTreeMap::new() };
     ctx.dll_mut().adopt(made, 1, Kind::Device(Box::new(device)));

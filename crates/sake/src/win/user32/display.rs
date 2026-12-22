@@ -21,6 +21,10 @@ pub static APIS: [Api; 1] = [
 
 /// ENUM_CURRENT_SETTINGS。
 const ENUM_CURRENT_SETTINGS: u32 = 0xFFFF_FFFF;
+/// ENUM_REGISTRY_SETTINGS。
+const ENUM_REGISTRY_SETTINGS: u32 = 0xFFFF_FFFE;
+/// ただ一つの画面の装置の名 (GetMonitorInfoA の szDevice、GetAdapterIdentifier の DeviceName)。
+const DEVICE: &[u8] = b"\\\\.\\DISPLAY1";
 /// Windows が書く dmSize (DEVMODEA の dmICMMethod より前の大きさ)。
 const DEVMODE_SIZE: u32 = 124;
 /// DEVMODEA の dmSize・dmPosition・dmBitsPerPel の位置。
@@ -82,9 +86,12 @@ fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode)
     let at = ctx.at();
     const API: &str = "EnumDisplaySettingsA";
     if device != 0 {
-        return Err(unsupported(API, User32Case::DeviceName));
+        let name = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(device), DEVICE.len().saturating_add(1)).or_fault()?.map_err(|_| unsupported(API, User32Case::DeviceName))?;
+        if !name.is_some_and(|name| name.eq_ignore_ascii_case(DEVICE)) {
+            return Err(unsupported(API, User32Case::DeviceName));
+        }
     }
-    let (fields, bits, (width, height)) = if index == ENUM_CURRENT_SETTINGS {
+    let (fields, bits, (width, height)) = if matches!(index, ENUM_CURRENT_SETTINGS | ENUM_REGISTRY_SETTINGS) {
         (CURRENT_FIELDS, BITS, (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned()))
     } else {
         match mode(index) {

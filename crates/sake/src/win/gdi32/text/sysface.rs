@@ -34,6 +34,8 @@ pub struct Face {
     pub names: Vec<Vec<u16>>,
     /// 英語 (0x409) の名前 1。無ければ空。
     pub english: Vec<u16>,
+    /// 日本語 (0x411) の名前 1。無ければ英語と同じ。
+    pub japanese: Vec<u16>,
     /// 文字の対応 (Unicode の符号位置からグリフの番号、符号位置の順)。
     pub cmap: Vec<(u32, u16)>,
     /// em の単位 (head の unitsPerEm)。
@@ -255,19 +257,31 @@ fn directories(bytes: &[u8]) -> Option<Vec<usize>> {
     Some(dirs)
 }
 
-/// 名前表の名前 1 の (3, 1) の綴り: 全ての言語と英語 (0x409)。
+/// 名前表の名前 1 の (3, 1) の綴り。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Families {
+    /// 全ての言語の綴り (名前表の順、重なりは一つ)。
+    pub(super) every: Vec<Vec<u16>>,
+    /// 英語 (0x409)。無ければ空。
+    pub(super) english: Vec<u16>,
+    /// 日本語 (0x411)。無ければ英語と同じ。
+    pub(super) japanese: Vec<u16>,
+}
+
+/// 名前表の名前 1 の (3, 1) の綴り: 全ての言語と英語 (0x409) と日本語 (0x411)。
 ///
 /// # 契約
 /// - 拒む: レコードか綴りを読めなければ `None`
-/// - 後: (全ての言語の綴りを名前表の順に重なりを除いて, 最後の英語の綴り) @test(the_collection_faces_are_named_in_every_language)
+/// - 後: 全ての言語の綴りを名前表の順に重なりを除いたものと、最後の英語と日本語の綴り @test(the_collection_faces_are_named_in_every_language)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(Reader) -> Option<(Vec<Vec<u16>>, Vec<u16>)>)]
-pub(super) fn family_names(name: Reader<'_>) -> Option<(Vec<Vec<u16>>, Vec<u16>)> {
+#[flux_rs::spec(fn(Reader) -> Option<Families>)]
+pub(super) fn family_names(name: Reader<'_>) -> Option<Families> {
     let count = usize::from(name.u16(2)?);
     let storage = usize::from(name.u16(4)?);
-    let mut names: Vec<Vec<u16>> = Vec::new();
+    let mut every: Vec<Vec<u16>> = Vec::new();
     let mut english = Vec::new();
+    let mut japanese = None;
     for index in 0..count {
         let at = index.checked_mul(12)?.checked_add(6)?;
         let key = (name.u16(at)?, name.u16(at.checked_add(2)?)?, name.u16(at.checked_add(6)?)?);
@@ -284,11 +298,15 @@ pub(super) fn family_names(name: Reader<'_>) -> Option<(Vec<Vec<u16>>, Vec<u16>)
         if language == 0x409 {
             english.clone_from(&units);
         }
-        if !names.contains(&units) {
-            names.push(units);
+        if language == 0x411 {
+            japanese = Some(units.clone());
+        }
+        if !every.contains(&units) {
+            every.push(units);
         }
     }
-    Some((names, english))
+    let japanese = japanese.unwrap_or_else(|| english.clone());
+    Some(Families { every, english, japanese })
 }
 
 /// hmtx の送り幅の並び (hhea の numberOfHMetrics の数)。
@@ -320,7 +338,7 @@ impl FontFile {
         let mut faces = Vec::new();
         for dir in directories(bytes)? {
             let tables = tables_at(bytes, dir)?;
-            let (names, english) = family_names(tables.get(*b"name")?)?;
+            let Families { every: names, english, japanese } = family_names(tables.get(*b"name")?)?;
             let cmap = character_map(tables.get(*b"cmap")?)?;
             let upm = tables.get(*b"head")?.u16(18)?;
             let os2 = tables.get(*b"OS/2")?;
@@ -336,7 +354,7 @@ impl FontFile {
             let scan_control = tables.get(*b"prep").and_then(|prep| ScanControl::read(prep.bytes));
             let long_offsets = head.i16(50)? == 1;
             let left_bearing = tables.get(*b"hhea")?.i16(12)?;
-            faces.push(Face { names, left_bearing, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, directory: dir, long_offsets, behaviors, strikes, scan_control });
+            faces.push(Face { names, left_bearing, english, japanese, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, directory: dir, long_offsets, behaviors, strikes, scan_control });
         }
         Some(FontFile { faces, bytes: bytes.into() })
     }

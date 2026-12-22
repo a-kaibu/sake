@@ -11,3 +11,12 @@ fn slist_empty_header() {
     assert_eq!(u16::from_le_bytes([d0, d1]), 0);
     assert_eq!(u16::from_le_bytes([c0, c1]), 0);
 }
+
+/// 任意の三つの値で、前の値が比べる値と同じときだけ新しい値になること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn interlocked_compared() {
+    let (old, value, comparand): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let got = super::compared(old, value, comparand);
+    assert_eq!(got, if old == comparand { value } else { old });
+}

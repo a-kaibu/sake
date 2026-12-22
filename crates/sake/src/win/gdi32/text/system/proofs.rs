@@ -1,6 +1,6 @@
 //! システムのフォントの純な関数の証明。
 
-use super::ppem;
+use super::{Choice, ppem};
 use crate::run::CodePage;
 
 /// 任意の高さと行の形で、負の高さはその大きさ、正の高さは行 = em の面でだけその大きさ、0 は断ること。
@@ -128,4 +128,20 @@ fn gdi_system_bold() {
     let weight: u32 = kani::any();
     let want = if weight <= 550 { Some(false) } else if weight >= 600 { Some(true) } else { None };
     assert_eq!(super::bold(weight), want);
+}
+
+/// 任意の訳とコードページと幅で、932 の名前そのものの可変の面だけが 0x32、等幅は断り、他は 0 であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_dialog_pitch() {
+    let choice = match kani::any::<u8>() % 3 {
+        0 => Choice::Named,
+        1 => Choice::Substituted,
+        _ => Choice::Mapped,
+    };
+    let page = any_code_page();
+    let fixed: bool = kani::any();
+    let named = choice == Choice::Named && matches!(page, CodePage::Japanese);
+    let want = if !named { Some(0) } else if fixed { None } else { Some(0x32) };
+    assert_eq!(super::dialog_pitch(choice, page, fixed), want);
 }

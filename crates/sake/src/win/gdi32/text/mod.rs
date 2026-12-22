@@ -614,8 +614,8 @@ pub fn ascii_face(family: &[u16]) -> Option<Vec<u8>> {
 
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドル、既定でもメモリのフォントでも機械のフォントでもないフォント、ASCII でないメモリのフォントの名前、
-///   面の名前 1 の綴りと同じでない名前で選んだ機械のフォント、0 の大きさ、書けない出力先なら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他はフォントの名前 (既定のフォントは "System"、メモリのフォントはその族の名前、機械のフォントは選んだ綴りの名前) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows)
+///   [`system::text_face`] の拒むもの、0 の大きさ、書けない出力先なら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他はフォントの名前 (既定のフォントは "System"、メモリのフォントはその族の名前、機械のフォントは [`system::text_face`]) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -631,13 +631,7 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
     let face = if let Some((ttf, _)) = memfont_of(ctx.dll(), dc) {
         ascii_face(&ttf.family).ok_or(unsupported(API, Gdi32Case::NonAsciiCharacter))?
     } else if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
-        // 機械のフォントは選んだ名前 1 の綴りのまま (Windows 実機 guest/sysfont.golden の face・guest/fontw.ja-golden の textface)。
-        // 綴りと大文字と小文字の違う名前で選んだときは測っていない。
-        let code_page = ctx.core().code_page;
-        if !system::spelled(&ctx.dll().system, face, logical.name(), code_page).map_err(|error| system_error(API, error))? {
-            return Err(unsupported(API, Gdi32Case::UnmeasuredSystemFont));
-        }
-        logical.name().to_vec()
+        system::text_face(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?
     } else {
         default_font(ctx, API, dc)?;
         SYSTEM.to_vec()

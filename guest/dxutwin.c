@@ -8,6 +8,8 @@
  * CW_USEDEFAULT の置き場所は起動のたびにずれるので、SetWindowPos で置くまでの長方形は左上からの差で書く。他の窓 (IME) への
  * メッセージは書かない。
  *
+ * 起動メニューで選んだ大きさが作ったときと違えば、隠れた窓の大きさを変えて置く (grow)。
+ *
  * カーソルは窓の外 (1020, 764) に置く。
  *
  * 各呼び出しの答えと最後のエラー、その間に窓に届くメッセージを guest/swpmove.c と同じ書き方で全て書く。資源は guest/iconerr.rc。
@@ -30,6 +32,9 @@ IMPORT DWORD WINAPI GetModuleFileNameA(HINSTANCE module, char *path, DWORD size)
 IMPORT BOOL WINAPI AdjustWindowRect(RECT *rect, DWORD style, BOOL menu);
 IMPORT BOOL WINAPI SystemParametersInfoA(UINT action, UINT param, void *out, UINT flags);
 IMPORT BOOL WINAPI SetCursorPos(int x, int y);
+IMPORT HCURSOR WINAPI SetCursor(HCURSOR cursor);
+IMPORT HCURSOR WINAPI GetCursor(void);
+IMPORT void WINAPI Sleep(DWORD ms);
 IMPORT BOOL WINAPI ClipCursor(const RECT *rect);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
@@ -232,6 +237,31 @@ static void place(const char *name, HWND window, int cx, int cy, UINT flags) {
     rects(name, window);
 }
 
+/* クラスのカーソルのある窓の、既定の処理の WM_SETCURSOR: 当たり hit とマウスのメッセージ mouse の答えと、カーソルがどれになるか。 */
+static void cursor_of(HWND window, HCURSOR class_cursor, DWORD hit, DWORD mouse) {
+    LRESULT result;
+    SetCursor(NULL);
+    SetLastError(MARK);
+    result = DefWindowProcA(window, WM_SETCURSOR, (WPARAM)window, (LPARAM)(mouse << 16 | hit));
+    put_value("setcursor hit", hit);
+    put_value(" mouse", mouse);
+    put_value(" result", (DWORD)result);
+    put_value(" error", GetLastError());
+    put_value(" class", GetCursor() == class_cursor);
+    put_value(" null", GetCursor() == NULL);
+    put("\r\n");
+}
+
+static void cursors(HWND window, HCURSOR class_cursor) {
+    static const DWORD HITS[] = {1, 2, 0, 18, 3};
+    DWORD i;
+    for (i = 0; i < 5; i++) {
+        cursor_of(window, class_cursor, HITS[i], 0x200);
+    }
+    cursor_of(window, class_cursor, 1, 0x201);
+    cursor_of(window, class_cursor, 1, 0);
+}
+
 void entry(void) {
     char path[300];
     HINSTANCE module;
@@ -315,6 +345,39 @@ void entry(void) {
     SetLastError(MARK);
     done = DestroyWindow(window);
     put_value("destroy", (DWORD)done);
+    put_value(" error", GetLastError());
+    put("\r\n");
+    /* 体験版 4907 の起動メニューで 800x600 を選んだ形: 640x480 の大きさで作った隠れた窓を、大きさを変えて置いて見せる。 */
+    placed = 0;
+    put("grow.create.call\r\n");
+    SetLastError(MARK);
+    depth++;
+    window = CreateWindowExA(0, "SakeDxutWin", "SakeDxutWin", WS_TRIAL, 0x1a, 0x1a, 656, 519, NULL, NULL, module, NULL);
+    depth--;
+    put_value("grow.window", window != NULL);
+    put_value(" error", GetLastError());
+    put("\r\n");
+    rects("grow.created", window);
+    placed = 1;
+    place("grow", window, 816, 639, 0);
+    place("grow.show", window, 0, 0, 0x41u);
+    pump(window);
+    rects("grow.shown", window);
+    cursors(window, wc.cursor);
+    /* 本物のカーソルを窓の中へ入れる (WM_NCHITTEST・WM_SETCURSOR・WM_MOUSEMOVE が届く)。 */
+    SetCursor(NULL);
+    SetCursorPos(400, 300);
+    Sleep(50);
+    pump(window);
+    put_value("cursor.entered", GetCursor() == wc.cursor);
+    put("\r\n");
+    SetCursorPos(1020, 764);
+    Sleep(50);
+    pump(window);
+    put("grow.destroy.call\r\n");
+    SetLastError(MARK);
+    done = DestroyWindow(window);
+    put_value("grow.destroy", (DWORD)done);
     put_value(" error", GetLastError());
     put("\r\n");
     put("dxutwin: end\r\n");

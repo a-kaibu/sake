@@ -317,7 +317,8 @@ fn place_hidden(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4], shape: H
         HiddenPlace::Activated => Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) },
         HiddenPlace::Shown => Rect { left, top, ..current },
     };
-    if target != current {
+    let grows = target != current;
+    if (left, top) != (current.left, current.top) || grows && shape == HiddenPlace::Shown {
         return Err(unsupported(API, User32Case::HiddenPlaceMoves));
     }
     let desktop = &ctx.dll().desktop;
@@ -333,6 +334,17 @@ fn place_hidden(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4], shape: H
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let changing = |rect, flags| send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags }), Check::Nothing);
     let steps = match shape {
+        HiddenPlace::Activated if grows => vec![
+            changing(rect, 0),
+            send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: 0 }, Check::CalcSize(handle)),
+            changing([0; 4], SWP_ZORDER),
+            Step::Effect(Effect::ActivateBehind(handle)),
+            send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
+            send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
+            send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
+            Step::FocusIfNone(handle),
+            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_NOREDRAW | seq::SWP_NOCLIENTMOVE }, Check::Nothing),
+        ],
         HiddenPlace::Activated => vec![
             changing(rect, 0),
             Step::Effect(Effect::Unplace(handle)),
