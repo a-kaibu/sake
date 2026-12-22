@@ -56,6 +56,7 @@ mod reclaim;
 mod x87;
 mod flux_ice;
 mod api_shadow;
+mod machine_ids;
 mod measured_indices;
 mod query_scan;
 mod nls_table;
