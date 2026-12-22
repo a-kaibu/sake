@@ -34,6 +34,7 @@ cases! {
         QueryData = "大きさ 0 の、NULL でない答えの出力先",
         QueryFlags = "旗のある問い合わせ",
         ReadOnlyDepth = "書くのを止めた深さの見え方",
+        SharedSlots = "測っていない重なり方の、描く先と順番の無い見え方",
         ShaderModel = "頂点と画素でない段か、5.0 より新しい版のシェーダ",
         TargetCount = "8 より多い描く先",
         TargetLayers = "枚か標本の数の違う描く先と深さ",

@@ -118,7 +118,7 @@ static void cases(const char *kind, HWND hwnd, HANDLE table) {
     }
 }
 
-/* sake の試験だけが使う手順。どれも sake では対応範囲の外として止まるので、戻れば 43 で終わる。 */
+/* sake の試験だけが使う手順。d は測っていない描き方で止まり、s は入力の Shift の下で訳してから 43 で終わる。 */
 static void local(char mode, HINSTANCE instance, HWND plain, HWND menu, HANDLE table) {
     MSG msg;
     if (mode == 'd') {

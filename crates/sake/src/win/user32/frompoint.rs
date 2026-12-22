@@ -6,8 +6,10 @@
 //!   ウィンドウへ移り、他の答え (HTNOWHERE・HTERROR も) ならそのウィンドウを返す。別のスレッドのウィンドウには何も送らずに返す。
 //!   透かした子の次は、下に兄弟が無ければ親 (guest/formstay.golden、CI の Windows Server 2025)。
 //! - 子の枠の点も手続きに尋ねる (guest/formstay.golden の point.panel.edge)。
-//! - 題名の欄の内側 (左右から 8、上から 8 より内) では手続きに尋ねずにそのウィンドウ。上の縁の残りは、アイコンとボタンと題名の
+//! - 題名の欄の内側 (左右と上から縁の幅より内) では手続きに尋ねずにそのウィンドウ。上の縁の残りは、アイコンとボタンと題名の
 //!   並びで変わる ([`asks`]、guest/formmove.golden。題名の欄がある大きさを変えられないウィンドウ)。
+//! - 縁の幅と題名の欄までの高さは実行ファイルの求める Windows の版で変わる (版 6.0 からは 8 と 31、前は 3 と 26。guest/formedge.golden・
+//!   formedge400.golden)。境の決まりは同じ。
 //! - 画面の外の点は NULL、画面の上でウィンドウの無い点はデスクトップ。最後のエラーは変えない。
 
 #[cfg(kani)]
@@ -22,6 +24,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::hit::Hit;
 use crate::win::user32::input::point_lparam;
 use crate::win::user32::retrieve::WM_NCHITTEST;
+use crate::win::user32::frame::{FrameEra, Insets};
 use crate::win::user32::{Family, Hwnd, Point, User, Window, desktop, family, frame};
 
 /// 点のウィンドウの関数。
@@ -35,10 +38,6 @@ const API: &str = "WindowFromPoint";
 /// WS_DISABLED。
 const WS_DISABLED: u32 = 0x0800_0000;
 
-/// 測った枠 (96 dpi、大きさを変えられない題名の欄のあるウィンドウ) の、左右と下の縁の幅。
-const EDGE: i32 = 8;
-/// 測った枠の、上の縁と題名の欄の高さ。
-const CAPTION: i32 = 31;
 /// HTCAPTION・HTBORDER。
 const HTCAPTION: u32 = 2;
 const HTBORDER: u32 = 18;
@@ -50,6 +49,22 @@ enum Frame {
     Fixed,
     /// 大きさを変える枠 (guest/formstay.golden)。
     Sizing,
+}
+
+impl Frame {
+    /// 枠の太さの決まり方 `era` での、この種類の枠 (題名の欄までで、メニューの行は含まない)。
+    ///
+    /// # 契約
+    /// - 後: 縁は `Fixed` なら [`FrameEra::captioned`]、`Sizing` なら [`FrameEra::sizing`]。上はそれに題名の欄の高さを足したもの @test(sake::guests formedge400::the_default_host_matches_windows) @test(sake::guests formstay400::the_default_host_matches_windows) @kani(user_from_point_frame)
+    ///
+    /// 篩型で絞らない: 幅はどの値でも (選ぶだけ)
+    #[flux_rs::spec(fn(Frame, FrameEra) -> Insets)]
+    const fn insets(self, era: FrameEra) -> Insets {
+        frame::captioned_insets(match self {
+            Self::Fixed => era.captioned(),
+            Self::Sizing => FrameEra::sizing(),
+        })
+    }
 }
 
 /// 測った枠の様式か: 題名の欄がある、ポップアップでも子でもないウィンドウ。
@@ -67,46 +82,47 @@ const fn measured_frame(style: u32) -> Option<Frame> {
     Some(if style & frame::WS_THICKFRAME != 0 { Frame::Sizing } else { Frame::Fixed })
 }
 
-/// 幅が `width` の測った枠のウィンドウの左上から (`x`, `y`) の点で、WindowFromPoint が手続きに尋ねるか。
+/// 種類が `kind`、枠が `frame`、幅が `width` の測った枠のウィンドウの左上から (`x`, `y`) の点で、WindowFromPoint が手続きに尋ねるか。
 ///
 /// # 契約
 /// - 拒む: 上の縁 (大きさを変えられない枠の一番上の行の他) と、大きさを変えられない枠の題名の欄の左右 (アイコンとボタンと題名の並びで変わる) なら `None`
-/// - 後: 題名の欄の内側 (大きさを変える枠では右へ 1 画素広い) では偽、題名の欄より下と、大きさを変えられない枠の一番上の行と、大きさを変える枠の題名の欄の左右では真 @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @kani(user_from_point_frame)
+/// - 後: 題名の欄の内側 (大きさを変える枠では右へ 1 画素広い) では偽、題名の欄より下と、大きさを変えられない枠の一番上の行と、大きさを変える枠の題名の欄の左右では真 @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests formstay400::the_default_host_matches_windows) @kani(user_from_point_frame)
 ///
 /// 篩型で絞らない: 点と幅はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Frame, i32, i32, i32) -> Option<bool>)]
-const fn asks(kind: Frame, width: i32, x: i32, y: i32) -> Option<bool> {
-    if y >= CAPTION {
+#[flux_rs::spec(fn(Frame, Insets, i32, i32, i32) -> Option<bool>)]
+const fn asks(kind: Frame, frame: Insets, width: i32, x: i32, y: i32) -> Option<bool> {
+    if y >= frame.top {
         return Some(true);
     }
+    let inner = width.saturating_sub(frame.border);
     let right = match kind {
-        Frame::Fixed => width.saturating_sub(EDGE),
-        Frame::Sizing => width.saturating_sub(EDGE).saturating_add(1),
+        Frame::Fixed => inner,
+        Frame::Sizing => inner.saturating_add(1),
     };
-    if y >= EDGE && x >= EDGE && x < right {
+    if y >= frame.border && x >= frame.border && x < right {
         return Some(false);
     }
     match kind {
         Frame::Fixed if y == 0 => Some(true),
-        Frame::Sizing if y >= EDGE => Some(true),
+        Frame::Sizing if y >= frame.border => Some(true),
         Frame::Fixed | Frame::Sizing => None,
     }
 }
 
-/// 大きさが `size` の測った枠のウィンドウの左上から (`x`, `y`) の、クライアントの外の点の WM_NCHITTEST の既定の答え。
+/// 枠が `frame`、大きさが `size` の測った枠のウィンドウの左上から (`x`, `y`) の、クライアントの外の点の WM_NCHITTEST の既定の答え。
 ///
 /// # 契約
 /// - 拒む: 一番上の行と、題名の欄より下の外側から 2 画素の他は `None` (縁の内側の答えは一様でない)
-/// - 後: 一番上の行は HTCAPTION、題名の欄より下の外側から 2 画素は HTBORDER @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_from_point_frame)
+/// - 後: 一番上の行は HTCAPTION、題名の欄より下の外側から 2 画素は HTBORDER @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @kani(user_from_point_frame)
 ///
 /// 篩型で絞らない: 点と大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn((i32, i32), i32, i32) -> Option<u32>)]
-const fn frame_hit(size: (i32, i32), x: i32, y: i32) -> Option<u32> {
+#[flux_rs::spec(fn(Insets, (i32, i32), i32, i32) -> Option<u32>)]
+const fn frame_hit(frame: Insets, size: (i32, i32), x: i32, y: i32) -> Option<u32> {
     if y == 0 {
         return Some(HTCAPTION);
     }
     let outer = x < 2 || x >= size.0.saturating_sub(2) || y >= size.1.saturating_sub(2);
-    if y >= CAPTION && outer { Some(HTBORDER) } else { None }
+    if y >= frame.top && outer { Some(HTBORDER) } else { None }
 }
 
 /// ウィンドウの左上から見た点と、ウィンドウの大きさ。
@@ -128,29 +144,30 @@ const fn inside(window: &Window, pt: Point) -> ((i32, i32), i32, i32) {
 /// - 後: [`frame_hit`] @test(sake::guests formmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 点はどの値でも (引くだけ)
-#[flux_rs::spec(fn(&Window, Point) -> Option<u32>)]
-pub(super) const fn default_hit(window: &Window, pt: Point) -> Option<u32> {
+#[flux_rs::spec(fn(&Window, FrameEra, Point) -> Option<u32>)]
+pub(super) const fn default_hit(window: &Window, era: FrameEra, pt: Point) -> Option<u32> {
     if window.menu.is_some() || !matches!(measured_frame(window.style), Some(Frame::Fixed)) {
         return None;
     }
     let (size, x, y) = inside(window, pt);
-    frame_hit(size, x, y)
+    frame_hit(Frame::Fixed.insets(era), size, x, y)
 }
 
 /// 点 `pt` の下のウィンドウ `window` の手続きに WM_NCHITTEST を尋ねるか。
 ///
 /// # 契約
-/// - 拒む: クライアントの外で、子でも [`measured_frame`] の枠でもないウィンドウか、[`asks`] の拒む点なら `None`
-/// - 後: クライアントと子なら真、枠なら [`asks`] @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests frompt::the_default_host_matches_windows)
+/// - 拒む: クライアントの外で、子でも [`measured_frame`] の枠でもないウィンドウか、[`asks`] の拒む点は `NcHitTestOnFrame`。枠の太さの決まり方を測っていない版の実行ファイルなら `End`
+/// - 後: クライアントと子なら真、枠なら [`asks`] @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests formstay400::the_default_host_matches_windows) @test(sake::guests frompt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 点はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&Window, Point) -> Option<bool>)]
-fn window_asks(window: &Window, pt: Point) -> Option<bool> {
+#[flux_rs::spec(fn(&Ctx<User>, &Window, Point) -> Result<bool, End>)]
+fn window_asks(ctx: &Ctx<'_, '_, User>, window: &Window, pt: Point) -> Result<bool, End> {
     if window.client.contains(pt.x, pt.y) || matches!(window.family, Family::Child { .. }) {
-        return Some(true);
+        return Ok(true);
     }
     let ((width, _), x, y) = inside(window, pt);
-    measured_frame(window.style).and_then(|kind| asks(kind, width, x, y))
+    let era = frame::era(API, ctx.core())?;
+    measured_frame(window.style).and_then(|kind| asks(kind, kind.insets(era), width, x, y)).ok_or(unsupported(API, User32Case::NcHitTestOnFrame))
 }
 
 /// 点 `pt` を含む `hwnd` とその子孫の、見えて使えるものを、当たりを確かめる順に `found` へ足す。
@@ -204,7 +221,7 @@ fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply
     if window.thread != ctx.thread() {
         return Ok(Reply::Return(hwnd.0));
     }
-    if !window_asks(window, pt).ok_or(unsupported(API, User32Case::NcHitTestOnFrame))? {
+    if !window_asks(ctx, window, pt)? {
         return Ok(Reply::Return(hwnd.0));
     }
     let args = [hwnd.0, WM_NCHITTEST, 0, point_lparam(pt)].map(Arg::Value).to_vec();
