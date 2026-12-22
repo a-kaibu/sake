@@ -12,6 +12,7 @@ mod calls;
 mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
+pub mod d2d1;
 pub mod d3dx9;
 pub mod dinput;
 pub mod dinput8;
@@ -62,6 +63,7 @@ mod peb;
 mod pending;
 pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 mod procs;
+mod real;
 mod records;
 mod security;
 mod single;
@@ -267,6 +269,8 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
+    /// Direct2D の状態 (無い)。
+    d2d1: d2d1::D2d1,
     /// D3DX 9 のバッファ。
     d3dx9: d3dx9::D3dx9,
     /// DirectInput のオブジェクト。
@@ -437,6 +441,7 @@ impl Windows {
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
+            d2d1: d2d1::D2d1,
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
