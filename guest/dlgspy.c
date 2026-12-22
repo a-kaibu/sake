@@ -5,9 +5,12 @@
  *
  * - msg・ret: 窓かコントロールの手続きが受けたメッセージと答え (字下げは入れ子)。
  * - peek・isdialog: 取り出したメッセージと、IsDialogMessageA の答え。
- * - order: 書かずに取り出したメッセージの番号の順。SetCursorPos の動きは、直ぐ後のボタンと描き直しより遅れて届く。
+ * - order: 書かずに取り出したメッセージの番号の順。SetCursorPos の動きは、直ぐ後のボタンと描き直しより遅れて届く。実機では
+ *   動きを作る前にスレッドが止められると動きが先に届くので、遅れて届くまで (ORDER_TRIES 回まで) 測り直し、最後に見た順を書く。
+ * - WM_IME_NOTIFY は、IME の補助の窓の都合で実行ごとに届いたり届かなかったりするので書かない。
  * - draw: 子の長方形の画素。行ごとに色と続く数、前の行と同じなら = だけ。前に書いた絵と同じなら same。
  */
+#define WM_IME_NOTIFY 0x0282u
 #define OUT_HELD 0x40000u
 #include "out.h"
 #include "input.h"
@@ -236,7 +239,7 @@ static LRESULT pass(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
     DWORD error = GetLastError();
-    if (window == NULL || quiet || msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == 0x003Du) {
+    if (window == NULL || quiet || msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == 0x003Du || msg == WM_IME_NOTIFY) {
         return pass(hwnd, msg, wparam, lparam);
     }
     if (msg == 0x0046u || msg == 0x0047u) {
@@ -431,14 +434,13 @@ static void pump(const char *name) {
 static void at(int x, int y);
 static void mouse(DWORD flags);
 
-/* カーソルを移した直ぐ後にボタンを押し、描き直しを求めて、取り出す順を書く。取り出す間は何も書かない。 */
-static void order(void) {
-    UINT seen_messages[8];
+#define ORDER_TRIES 16
+
+/* カーソルを移した直ぐ後にボタンを押し、描き直しを求めて取り出し、順を seen_messages に入れて数を返す。ボタンは押したまま戻る。 */
+static int press_order(UINT seen_messages[8]) {
     int count = 0;
     int idle = 0;
-    int i;
     MSG msg;
-    quiet = 1;
     at(5, 120);
     mouse(MOUSEEVENTF_LEFTDOWN);
     InvalidateRect(check, NULL, FALSE);
@@ -454,6 +456,31 @@ static void order(void) {
         if (msg.message == 0x000Fu || msg.message >= 0xC000u) {
             DispatchMessageA(&msg);
         }
+    }
+    return count;
+}
+
+/* 取り出す順を書く。取り出す間は何も書かない。 */
+static void order(void) {
+    UINT seen_messages[8];
+    int count;
+    int tries = 1;
+    int i;
+    quiet = 1;
+    count = press_order(seen_messages);
+    while (count > 0 && seen_messages[count - 1] != 0x0200u && tries < ORDER_TRIES) {
+        MSG msg;
+        mouse(MOUSEEVENTF_LEFTUP);
+        at(110, 90);
+        /* 次の押しが二度押しにならない間を空ける。 */
+        Sleep(600);
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            if (msg.message == 0x000Fu || msg.message >= 0xC000u) {
+                DispatchMessageA(&msg);
+            }
+        }
+        count = press_order(seen_messages);
+        tries++;
     }
     quiet = 0;
     put("order");

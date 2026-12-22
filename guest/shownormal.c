@@ -3,21 +3,19 @@
  *
  * 体験版と同じく、メニューの無い様式 WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPCHILDREN |
  * WS_CLIPSIBLINGS (0x06CB0000) のウィンドウを作り、メッセージを取り出してから見せる。大きさは、カーソルのある画面の中央に掛からない
- * 0x160x0x13F。見せた後に取り出すメッセージと、見えているウィンドウへの二度目の ShowWindow(SW_SHOWNORMAL) も書く。
+ * 0x160x0x13F。体験版は利用者が起動するので前面を取れる。
+ * 前のゲストの入力に依らず同じになるよう、初めに最後の入力を受けたことにする。見せた後に取り出すメッセージと、見えているウィンドウへの二度目の ShowWindow(SW_SHOWNORMAL) も書く。
  */
 #include "out.h"
-#include "user.h"
 #define SHOWLOG_IME_VARIES
 #include "showlog.h"
 
 IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
-IMPORT HWND WINAPI GetFocus(void);
 IMPORT HWND WINAPI GetForegroundWindow(void);
 IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 
 #define WS_TRIAL 0x06CB0000u
-#define SW_SHOWNORMAL 1
 
 static HWND window;
 
@@ -64,6 +62,8 @@ void entry(void) {
     WNDCLASSA wc;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("shownormal: start\r\n");
+    put_value("last_input", take_last_input());
+    put("\r\n");
     wc.style = 0;
     wc.proc = proc;
     wc.class_extra = 0;
