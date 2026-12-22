@@ -218,6 +218,30 @@ static void fogs(void) {
     render(140, 0);
 }
 
+/* 座標の組の大きさ: 一つ目の組が 1 から 4 語の元と行き先の全ての対と、二つの組の対。 */
+static void sets(void) {
+    static const DWORD forms[] = {0x30142, 0x142, 0x10142, 0x20142, 0x242, 0x40242, 0x10242, 0xC0242, 0x342};
+    DWORD i, k;
+    for (i = 0; i < COUNT(forms); i++) {
+        for (k = 0; k < COUNT(forms); k++) {
+            turn("set", forms[i], forms[k] + 2, all, 0);
+        }
+    }
+}
+
+/* 画面の遠くまで外れた頂点と、w が 0 以下の頂点。 */
+static void beyond(void) {
+    DWORD i;
+    for (i = 0; i < 24; i++) {
+        matrix(256, i % 4 < 2 ? 1.0f : 40.0f, 0, 0);
+        matrix(2, i % 3 == 0 ? 1.0f : 20.0f, 0.5f, 0);
+        matrix(3, 1, 0.5f, i % 2 == 0 ? 0.75f : -0.75f);
+        render(136, i % 8 != 7);
+        turn("beyond", 0x42, 0x44, all, 0);
+    }
+    render(136, 1);
+}
+
 static void refusals(void) {
     turn("placed", 0x44, 0x44, all, 0);
     turn("flags", 0x42, 0x44, all, 2);
@@ -236,6 +260,8 @@ void entry(void) {
     fogs();
     views();
     refusals();
+    sets();
+    beyond();
     put("d3d8process: end\r\n");
     ExitProcess(42);
 }

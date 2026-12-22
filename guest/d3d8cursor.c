@@ -204,6 +204,78 @@ static void turns(void) {
     d3d_release("turn.release", b);
 }
 
+/* 透ける度合いの境: 32x32 の絵の 256 個のアルファ。見せた印の色の語が 0 でないか。 */
+static void shades(void) {
+    static DWORD bytes[1024];
+    void *made = image(32, 32, 0);
+    DWORD locked[2] = {0, 0};
+    PARTS parts = {0, 0, 0, NULL, NULL};
+    DWORD i;
+    SLOT(CALL3, made, SURFACE8_LOCK_RECT)(made, (DWORD)locked, 0, 0);
+    for (i = 0; i < 1024; i++) {
+        ((DWORD *)(locked[1] + i / 32 * locked[0]))[i % 32] = (i & 255) << 24 | (i < 512 ? 0x123456u : 0);
+    }
+    SLOT(CALL0, made, SURFACE8_UNLOCK_RECT)(made);
+    line("shades", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)made));
+    call1(DEVICE8_SHOW_CURSOR, 1);
+    GetIconInfo(GetCursor(), &parts);
+    GetBitmapBits(parts.color, sizeof bytes, bytes);
+    for (i = 0; i < 24; i++) {
+        d3d_words("shade", i, bytes + i * 32, 32);
+    }
+    GetBitmapBits(parts.mask, 128, bytes);
+    d3d_words("shade.mask", 0, bytes, 32);
+    call1(DEVICE8_SHOW_CURSOR, 0);
+    d3d_release("shades.release", made);
+}
+
+/* 失敗した SetCursorProperties の後に、前の印が残るか。 */
+static void failures(void) {
+    static const DWORD sizes[][2] = {{32, 32}, {24, 32}, {32, 24}, {1, 1}, {2, 64}, {128, 128}, {256, 256}, {512, 512}, {1024, 32}};
+    static const DWORD spots[][2] = {{32, 0}, {0, 32}, {31, 31}, {0xFFFFFFFFu, 0}, {0, 0xFFFFFFFFu}};
+    static const DWORD formats[] = {21, 22, 25, 26, 23, 20};
+    void *good = image(32, 32, 0xFF400000u);
+    DWORD i;
+    line("fail.null", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, 0));
+    now("fail.null.none", call1(DEVICE8_SHOW_CURSOR, 1));
+    line("fail.good", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)good));
+    now("fail.good", call1(DEVICE8_SHOW_CURSOR, 1));
+    line("fail.null", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, 0));
+    now("fail.null", call1(DEVICE8_SHOW_CURSOR, 1));
+    SetCursor(first);
+    for (i = 0; i < COUNT(spots); i++) {
+        d3d_words("spot.good", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)good), &i, 1);
+        line("spot", call3(DEVICE8_SET_CURSOR_PROPERTIES, spots[i][0], spots[i][1], (DWORD)good));
+        now("spot.show", call1(DEVICE8_SHOW_CURSOR, 1));
+        now("spot.show.again", call1(DEVICE8_SHOW_CURSOR, 1));
+        SetCursor(first);
+    }
+    for (i = 0; i < COUNT(sizes); i++) {
+        void *made = image(sizes[i][0], sizes[i][1], 0xFF400000u);
+        d3d_words("size.good", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)good), sizes[i], 2);
+        line("size", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)made));
+        now("size.show", call1(DEVICE8_SHOW_CURSOR, 1));
+        now("size.show.again", call1(DEVICE8_SHOW_CURSOR, 1));
+        SetCursor(first);
+        d3d_release("size.release", made);
+    }
+    for (i = 0; i < COUNT(formats); i++) {
+        void *made = NULL;
+        DWORD hr = SLOT(CALL4, dev, DEVICE8_CREATE_IMAGE_SURFACE)(dev, 32, 32, formats[i], (DWORD)&made);
+        d3d_words("form", hr, &formats[i], 1);
+        if (made == NULL) {
+            continue;
+        }
+        call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)good);
+        line("form.set", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)made));
+        now("form.show", call1(DEVICE8_SHOW_CURSOR, 1));
+        now("form.show.again", call1(DEVICE8_SHOW_CURSOR, 1));
+        SetCursor(first);
+        d3d_release("form.release", made);
+    }
+    d3d_release("fail.release", good);
+}
+
 /* 裏の面を塗って出し、画面の写しの窓の中と外の画素を書く。 */
 static void front(void) {
     DWORD mode[4] = {0, 0, 0, 0};
@@ -267,6 +339,8 @@ void entry(void) {
     properties();
     turns();
     positions();
+    shades();
+    failures();
     front();
     put("d3d8cursor: end\r\n");
     ExitProcess(42);
