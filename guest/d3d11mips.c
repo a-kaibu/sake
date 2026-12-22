@@ -80,7 +80,7 @@ static DWORD chain(DWORD width, DWORD height) {
 
 /* 枚 `s` の画素 (`s` を幅で割った余り, 商) だけが 1 の R32_FLOAT の面から作る、全ての段。 */
 static void weights(DWORD width, DWORD height) {
-    static float texels[64];
+    static DWORD texels[64];
     PLANE desc = {0, 0, 0, 0, 0x29, 1, 0, 0, BIND_SRV | BIND_RTV, 0, MISC_MIPS};
     DWORD levels = chain(width, height), slice, level;
     void *made, *view = NULL, *staging;
@@ -89,9 +89,9 @@ static void weights(DWORD width, DWORD height) {
     desc.array = width * height;
     made = plane(&desc, NULL);
     for (slice = 0; slice < width * height; slice++) {
-        texels[slice] = 1.0f;
+        texels[slice] = 0x3F800000;
         CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, slice * levels, NULL, texels, width * 4, 0);
-        texels[slice] = 0.0f;
+        texels[slice] = 0;
     }
     SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, NULL, &view);
     CTX(PLAIN, CONTEXT2_GENERATE_MIPS)(context, view);
