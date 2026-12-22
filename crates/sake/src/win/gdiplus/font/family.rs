@@ -3,6 +3,8 @@
 //! 機械の族はいくらでも借りて返せるが、渡した書体の族は借りの数を持つ (集まりが一つ、名前で探すたびと写すたびに一つ)。0 になった族を Windows は
 //! 空けるので、sake は表から外し、後で使えば [`GdiplusCase::UnknownObject`] で止まる。
 
+use std::rc::Rc;
+
 use crate::end::End;
 use crate::run::CodePage;
 use crate::win::api::unsupported;
@@ -13,6 +15,7 @@ use crate::win::gdi32::text::sysface::{Face, FontFile};
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::font::cells::{Cells, Measured};
 use crate::win::gdiplus::font::machine::{Found, Listed, Machine, same_name};
+use crate::win::gdiplus::needs;
 use crate::win::gdiplus::objects;
 use crate::win::gdiplus::status::Status;
 use crate::win::state;
@@ -42,6 +45,10 @@ pub(in crate::win) struct Given {
     cells: Cells,
     /// 借りの数。0 にはならない。
     holds: u32,
+    /// 書体のファイル。
+    font: Rc<FontFile>,
+    /// ファイルの中の面の番号。
+    index: usize,
     /// ファイルから加えて、まだ寸法を使っていない (初めて使う関数が最後のエラーを 0 にする)。
     unread: bool,
 }
@@ -89,12 +96,16 @@ fn parsed(bytes: &[u8]) -> Parsed {
 }
 
 impl Given {
-    /// 面 `face` の族。`unread` はファイルから加えたか。
+    /// ファイル `font` の面 `index` の族。`unread` はファイルから加えたか。
     ///
     /// # 契約
-    /// - 拒む: em が 0 か、族の名前が無ければ `None`
+    /// - 拒む: 面が無いか、em が 0 か、族の名前が無ければ `None`
     /// - 後: 借りが一つの族 @test(sake::guests gdipfam::the_default_host_matches_windows)
-    fn of(face: &Face, unread: bool) -> Option<Given> {
+    ///
+    /// 篩型で絞らない: 面の番号はどの値でも (無い面は断る)
+    #[flux_rs::spec(fn(&Rc<FontFile>, usize, bool) -> Option<Given>)]
+    fn of(font: &Rc<FontFile>, index: usize, unread: bool) -> Option<Given> {
+        let face = font.faces.get(index)?;
         let outline = &face.outline;
         let win_descent = u16::try_from(face.win_line.checked_sub(u32::from(face.win_ascent))?).ok()?;
         let cells = Cells::of(Measured { em: face.upm, selection: outline.selection, win_ascent: face.win_ascent, win_descent, typo: outline.typo, mac: outline.mac })?;
@@ -104,7 +115,7 @@ impl Given {
                 titles.push(Title { language: spelling.language, units: spelling.units.clone() });
             }
         }
-        if titles.is_empty() { None } else { Some(Given { titles, cells, holds: 1, unread }) }
+        if titles.is_empty() { None } else { Some(Given { titles, cells, holds: 1, font: Rc::clone(font), index, unread }) }
     }
 
     /// 言語 `language` の名前。
@@ -341,7 +352,7 @@ pub(super) fn return_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, h
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<Cells, Status>, End>)]
-pub(super) fn use_cells(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<Cells, Status>, End> {
+pub(in crate::win::gdiplus) fn use_cells(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<Cells, Status>, End> {
     let (cells, first) = match objects::held_mut::<Family>(ctx, api, handle)? {
         Ok(Family::Given(given)) => (given.cells, std::mem::replace(&mut given.unread, false)),
         Ok(Family::Machine(listed)) => (listed.cells, false),
@@ -351,6 +362,24 @@ pub(super) fn use_cells(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handl
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(Ok(cells))
+}
+
+/// 族 `handle` の書体のファイルと面。
+///
+/// # 契約
+/// - 拒む: 族が無ければ `UnknownObject`、面を読み込んでいない機械の族なら `UnloadedFace` の `End`
+/// - 後: 渡した書体の族は加えた面、機械の族は機械の書体のファイルの同じ英語の名前の面 @test(sake::guests gdipmeas::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ポインタはゲストの値でどの値でも
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, u32) -> Result<(&FontFile, &Face), End>)]
+pub(in crate::win::gdiplus) fn face_in<'a>(ctx: &'a Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<(&'a FontFile, &'a Face), End> {
+    let found = match ctx.dll().objects.family(handle).ok_or(unsupported(api, GdiplusCase::UnknownObject))? {
+        Family::Given(Given { font, index, .. }) => font.faces.get(*index).map(|face| (&**font, face)),
+        Family::Machine(listed) => needs::system_face(ctx, listed.names.first().map_or(&[], |name| name.units)),
+    };
+    found.ok_or(unsupported(api, GdiplusCase::UnloadedFace))
 }
 
 /// 渡した中身 `bytes` の書体を、集まり `collection` に加える。`file` はファイルの中身か。
@@ -366,12 +395,12 @@ pub(super) fn use_cells(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handl
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32, &[u8], bool) -> Result<(), End>)]
 pub(super) fn add_faces(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, collection: u32, bytes: &[u8], file: bool) -> Result<(), End> {
     let font = match parsed(bytes) {
-        Parsed::Font(font) => font,
+        Parsed::Font(font) => Rc::new(font),
         Parsed::Nothing => return Ok(()),
         Parsed::Unreadable => return Err(unsupported(api, GdiplusCase::UnreadableFont)),
     };
-    for face in &font.faces {
-        let Some(given) = Given::of(face, file) else { continue };
+    for index in 0..font.faces.len() {
+        let Some(given) = Given::of(&font, index, file) else { continue };
         let Ok(held) = objects::held_object::<Collection>(ctx, api, collection)? else { return Ok(()) };
         for title in &given.titles {
             if given_named(ctx, &held, &title.units).is_some() || (held.installed && machine_of(ctx, api)?.find(&title.units) != Found::Absent) {
