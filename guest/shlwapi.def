@@ -4,7 +4,7 @@ FDSA_DeleteItem@8 @211 NONAME
 FDSA_Destroy@4 @209 NONAME
 FDSA_Initialize@20 @208 NONAME
 FDSA_InsertItem@12 @210 NONAME
-IsOS@4 @437 NONAME
+IsOS@4
 PathAddBackslashA@4
 PathAddBackslashW@4
 PathAddExtensionA@8
@@ -53,14 +53,14 @@ PathStripToRootA@4
 PathStripToRootW@4
 PathUnquoteSpacesA@4
 PathUnquoteSpacesW@4
-SHAllocShared@12 @7 NONAME
+SHAllocShared@12
 SHAutoComplete@8
-SHFreeShared@8 @10 NONAME
-SHLockShared@8 @8 NONAME
+SHFreeShared@8
+SHLockShared@8
 SHSearchMapInt@16 @198 NONAME
 SHStrDupA@8
 SHStrDupW@8
-SHUnlockShared@4 @9 NONAME
+SHUnlockShared@4
 StrRStrIA@12
 StrRStrIW@12
 StrStrA@8

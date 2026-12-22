@@ -347,16 +347,11 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 /// Windows の export に名前の無い序数の関数 (モジュール、序数、互換層での名前)。名前のある序数は、測った表
 /// ([`crate::win::exports::by_ordinal`]、guest/ordinals.golden) の名前で引くので、ここに書かない。
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
-    (Dll::Shlwapi, 7, "SHAllocShared"),
-    (Dll::Shlwapi, 8, "SHLockShared"),
-    (Dll::Shlwapi, 9, "SHUnlockShared"),
-    (Dll::Shlwapi, 10, "SHFreeShared"),
     (Dll::Shlwapi, 198, "SHSearchMapInt"),
     (Dll::Shlwapi, 208, "FDSA_Initialize"),
     (Dll::Shlwapi, 209, "FDSA_Destroy"),
     (Dll::Shlwapi, 210, "FDSA_InsertItem"),
     (Dll::Shlwapi, 211, "FDSA_DeleteItem"),
-    (Dll::Shlwapi, 437, "IsOS"),
     (Dll::Xinput1_3, 100, "XInputGetStateEx"),
     (Dll::Xinput1_4, 100, "XInputGetStateEx"),
 ];
