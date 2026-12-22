@@ -2,7 +2,7 @@
 //!
 //! 中身と待ちの規則は [`flow`] にある。仕事を済ませた答えは待っているスレッドの分として覚え、スレッドが起きてから自分の
 //! バッファへ書く。書いたバイトは済んだときに渡っているので、起きるまでの間に他のスレッドが読んでも混ざらない
-//! (Windows 実機 guest/pipe.golden)。
+//! (Windows 実機 guest/pipe.golden と guest/nuldevice.golden)。
 
 use std::collections::BTreeMap;
 
@@ -19,6 +19,7 @@ use crate::win::env::Env;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::overlapped::{self, Area, Notice, Status};
 use crate::win::kernel32::park::signal_of;
 use crate::win::{Core, Pending, Reply, state};
 
@@ -51,7 +52,7 @@ pub struct PipeEnd {
 #[derive(Debug, Default)]
 pub(in crate::win) struct Pipes {
     /// 開いているパイプ。
-    open: BTreeMap<PipeKey, Flow>,
+    open: BTreeMap<PipeKey, Open>,
     /// 次の識別。
     next: u32,
     /// 起こしたスレッドが受け取る答え。
@@ -65,16 +66,27 @@ pub enum Outs {
     Read {
         /// 読み込む先。
         buffer: Va,
-        /// 転送量。
-        count: Va,
+        /// 転送量 (OVERLAPPED があれば無くてよい)。
+        count: Option<Va>,
     },
     /// WriteFile: 転送量。
     Write {
-        /// 転送量。
-        count: Va,
+        /// 転送量 (OVERLAPPED があれば無くてよい)。
+        count: Option<Va>,
     },
+    /// FlushFileBuffers。
+    Flush,
     /// PeekNamedPipe: バッファ・見たバイト数・読める数・残りの数 (0 は書かない)。
     Peek([u32; 4]),
+}
+
+/// 開いているパイプ。
+#[derive(Debug)]
+struct Open {
+    /// 中身と待ち。
+    flow: Flow,
+    /// 読む端と書く端の位置 (SetFilePointer が動かすだけで、読み書きは見ない)。
+    at: [u64; 2],
 }
 
 impl Pipes {
@@ -86,7 +98,7 @@ impl Pipes {
     pub(in crate::win) fn insert(&mut self, flow: Flow) -> PipeKey {
         let key = PipeKey(self.next);
         self.next = self.next.wrapping_add(1);
-        self.open.insert(key, flow);
+        self.open.insert(key, Open { flow, at: [0; 2] });
         key
     }
 
@@ -95,7 +107,36 @@ impl Pipes {
     /// # 契約
     /// - 後: 開いているパイプの [`Flow::busy`] @test(sake::guests pipe::the_default_host_matches_windows)
     pub(in crate::win) fn busy(&self, end: PipeEnd) -> bool {
-        self.open.get(&end.key).is_some_and(|flow| flow.busy(end.side))
+        self.open.get(&end.key).is_some_and(|open| open.flow.busy(end.side))
+    }
+
+    /// `end` の端の位置と、長さに見える数。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `None`
+    /// - 後: 端の位置。長さは、読む端なら読まれていないバイトの数、書く端なら 0 @test(sake::guests nuldevice::the_default_host_matches_windows)
+    pub(super) fn extent(&self, end: PipeEnd) -> Option<(u64, u64)> {
+        let open = self.open.get(&end.key)?;
+        let [read, write] = open.at;
+        Some(match end.side {
+            Side::Read => (read, u64::try_from(open.flow.held()).unwrap_or(u64::MAX)),
+            Side::Write => (write, 0),
+        })
+    }
+
+    /// `end` の端の位置を `position` にする。
+    ///
+    /// # 契約
+    /// - 後: 開いていれば、その端の位置だけが変わる @test(sake::guests nuldevice::the_default_host_matches_windows)
+    /// - 変える: self.open
+    pub(super) fn seek(&mut self, end: PipeEnd, position: u64) {
+        if let Some(open) = self.open.get_mut(&end.key) {
+            let [read, write] = &mut open.at;
+            *match end.side {
+                Side::Read => read,
+                Side::Write => write,
+            } = position;
+        }
     }
 
     /// 終わったスレッドの仕事と答えを捨てる。
@@ -105,8 +146,8 @@ impl Pipes {
     /// - 変える: self.done, self.open
     pub(in crate::win) fn forget(&mut self, thread: ThreadId) {
         self.done.remove(&thread);
-        for flow in self.open.values_mut() {
-            flow.forget(thread);
+        for open in self.open.values_mut() {
+            open.flow.forget(thread);
         }
     }
 }
@@ -119,11 +160,29 @@ impl Pipes {
 /// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — 答えを覚えた後で起こす途中で止まる
 fn advance(dll: &mut Kernel32, core: &Core, env: &mut Env<'_>, key: PipeKey, me: Option<ThreadId>) -> Result<(), End> {
-    let Some(flow) = dll.pipes.open.get_mut(&key) else { return Ok(()) };
-    for (thread, done) in flow.settle() {
+    let Some(open) = dll.pipes.open.get_mut(&key) else { return Ok(()) };
+    for (thread, done) in open.flow.settle() {
         dll.pipes.done.insert(thread, done);
         if Some(thread) != me {
             dll.parking.wake(env, core.process, thread)?;
+        }
+    }
+    Ok(())
+}
+
+/// スレッド `thread` が終わった。`alive` はプロセスが生きているか。
+///
+/// # 契約
+/// - 拒む: 待っているスレッドを起こせなければ `End`
+/// - 後: `thread` の仕事も答えも残らず、プロセスが生きていれば、その仕事の後ろに並んでいた仕事を進める @test(sake::guests pipe::the_default_host_matches_windows)
+/// - 変える: dll, env
+/// - 失敗: 変えうる dll, env — 仕事を捨てた後で起こす途中で止まる
+pub(in crate::win) fn thread_exited(dll: &mut Kernel32, core: &Core, env: &mut Env<'_>, thread: ThreadId, alive: bool) -> Result<(), End> {
+    dll.pipes.forget(thread);
+    if alive {
+        let keys: Vec<PipeKey> = dll.pipes.open.keys().copied().collect();
+        for key in keys {
+            advance(dll, core, env, key, None)?;
         }
     }
     Ok(())
@@ -136,17 +195,22 @@ fn advance(dll: &mut Kernel32, core: &Core, env: &mut Env<'_>, key: PipeKey, me:
 /// - 後: 済めば [`answer`] の返事、済まなければ [`Pending::Pipe`] で待たせる @test(sake::guests pipe::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 仕事を並べた後で止まる
-fn start(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd, work: Work, outs: Outs) -> Result<Reply, End> {
+fn start(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd, work: Work, outs: Outs, notice: Option<Notice>) -> Result<Reply, End> {
     let thread = ctx.thread();
     let (dll, core, env) = ctx.parts();
-    dll.pipes.open.get_mut(&end.key).ok_or(state("ハンドルの指すパイプが無い"))?.queue(thread, work);
+    dll.pipes.open.get_mut(&end.key).ok_or(state("ハンドルの指すパイプが無い"))?.flow.queue(thread, work);
     advance(dll, core, env, end.key, Some(thread))?;
     if let Some(done) = dll.pipes.done.remove(&thread) {
-        return answer(ctx, done, outs);
+        // すぐに断られた読み書きは OVERLAPPED に結果を書かない。
+        let notice = notice.filter(|_| !matches!(done, Done::Failed(_)));
+        return answer(ctx, done, outs, notice);
+    }
+    if let Some(notice) = notice {
+        overlapped::kept(ctx, notice)?;
     }
     let signal = signal_of(ctx, thread)?;
     match or_limit(ctx.env().kernel.wait(thread, &[signal], WaitMode::Any, Deadline::Never, Interruptible::No))? {
-        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Pipe { outs })),
+        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Pipe { outs, notice })),
         Ok(WaitStart::Done(_)) => Err(state("パイプを待つ合図が待つ前に届いている")),
         Err(resource) => Err(End::Limit(resource)),
     }
@@ -159,13 +223,17 @@ fn start(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd, work: Work, outs: Outs) 
 /// - 後: 覚えてある答えの [`answer`] の返事 @test(sake::guests pipe::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`answer`] に従う
-pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, outs: Outs, outcome: WaitOutcome) -> Result<Reply, End> {
+pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, outs: Outs, notice: Option<Notice>, outcome: WaitOutcome) -> Result<Reply, End> {
     if !matches!(outcome, WaitOutcome::Signaled { .. }) {
         return Err(state("パイプの待ちが合図の他で解けた"));
     }
     let thread = ctx.thread();
     let done = ctx.dll_mut().pipes.done.remove(&thread).ok_or(state("起こしたスレッドのパイプの答えが無い"))?;
-    answer(ctx, done, outs)
+    let reply = answer(ctx, done, outs, notice)?;
+    if let Some(notice) = notice {
+        overlapped::left(ctx, notice)?;
+    }
+    Ok(reply)
 }
 
 /// 済んだ仕事の答えをゲストへ書く。
@@ -175,34 +243,63 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, outs: Outs, outcome
 /// - 後: 読んだか見たバイト・数を書いて TRUE (最後のエラーは変えない)。失敗はそのエラーで FALSE。バッファに書けなければその誤り、数を書けなければ access violation @test(sake::guests pipe::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで書いて止まる
-fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, done: Done, outs: Outs) -> Result<Reply, End> {
+fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, done: Done, outs: Outs, notice: Option<Notice>) -> Result<Reply, End> {
     let (bytes, buffer, numbers) = match (done, outs) {
-        (Done::Failed(error), Outs::Read { .. } | Outs::Write { .. } | Outs::Peek(_)) => return ctx.fail(error, FALSE),
+        (Done::Failed(error), Outs::Read { .. } | Outs::Write { .. } | Outs::Peek(_) | Outs::Flush) => {
+            if let Some(notice) = notice
+                && let Err(reply) = overlapped::settled(ctx, notice, Status::PipeBroken, 0)?
+            {
+                return Ok(reply);
+            }
+            return ctx.fail(error, FALSE);
+        }
+        (Done::Flushed, Outs::Flush) => return Ok(Reply::Return(TRUE)),
         (Done::Read(bytes), Outs::Read { buffer, count }) => {
-            let len = bytes.len();
-            (bytes, buffer, [(count.get(), len), (0, 0), (0, 0)])
+            let len = short(bytes.len())?;
+            (bytes, buffer, [(count.map_or(0, Va::get), len), (0, 0), (0, 0)])
         }
-        (Done::Wrote(len), Outs::Write { count }) => (Vec::new(), Va::new(0), [(count.get(), len), (0, 0), (0, 0)]),
+        (Done::Wrote(len), Outs::Write { count }) => {
+            let len = short(len)?;
+            (Vec::new(), Va::new(0), [(count.map_or(0, Va::get), len), (0, 0), (0, 0)])
+        }
         (Done::Peeked(bytes, held), Outs::Peek([buffer, count, available, left])) => {
-            let len = bytes.len();
-            (bytes, Va::new(buffer), [(count, len), (available, held), (left, 0)])
+            let len = short(bytes.len())?;
+            // メッセージの区切りの無いパイプの「メッセージの残り」は、0 から見たバイト数を引いた値になる。
+            (bytes, Va::new(buffer), [(count, len), (available, short(held)?), (left, len.wrapping_neg())])
         }
-        (Done::Read(_) | Done::Wrote(_) | Done::Peeked(..), Outs::Read { .. } | Outs::Write { .. } | Outs::Peek(_)) => return Err(state("パイプの答えと書く所の種類")),
+        (Done::Read(_) | Done::Wrote(_) | Done::Flushed | Done::Peeked(..), Outs::Read { .. } | Outs::Write { .. } | Outs::Peek(_) | Outs::Flush) => return Err(state("パイプの答えと書く所の種類")),
     };
-    if !bytes.is_empty()
-        && let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_fault()?
-    {
-        return ctx.fail(WinError::of_buffer(fault), FALSE);
-    }
+    // 数は、バッファに書けなくても書く (guest/pipe.golden の peek.badbuffer)。バッファの無い覗き見は、数だけを書く。
+    let fault = if bytes.is_empty() || buffer == Va::new(0) { None } else { abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_fault()?.err() };
     for (at, number) in numbers {
-        let number = u32::try_from(number).map_err(|_| state("32 ビットに収まらないパイプの量"))?;
         if at != 0
             && let Err(reply) = ctx.write_or_raise(Va::new(at), &number.to_le_bytes())?
         {
             return Ok(reply);
         }
     }
-    Ok(Reply::Return(TRUE))
+    let [(_, len), ..] = numbers;
+    if let Some(notice) = notice
+        && let Err(reply) = overlapped::settled(ctx, notice, Status::Success, len)?
+    {
+        return Ok(reply);
+    }
+    match fault {
+        Some(fault) => ctx.fail(WinError::of_buffer(fault), FALSE),
+        None => Ok(Reply::Return(TRUE)),
+    }
+}
+
+/// パイプの量を、ゲストに見せる 32 ビットの数にする。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ内部の不変条件の違反
+/// - 後: 同じ数 @test(sake::guests pipe::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 量はどの値でも (収まりを確かめるだけ)
+#[flux_rs::spec(fn(usize) -> Result<u32, End>)]
+fn short(len: usize) -> Result<u32, End> {
+    u32::try_from(len).map_err(|_| state("32 ビットに収まらないパイプの量"))
 }
 
 /// `CreatePipe(hReadPipe, hWritePipe, lpPipeAttributes, nSize)`。
@@ -244,7 +341,7 @@ fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count,
     const API: &str = "PeekNamedPipe";
     let end = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Pipe(end)) => end,
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => return Err(unsupported(API, Kernel32Case::ConsoleHandle)),
+        Some(Object::Null | Object::ConsoleOutput(_)) => return Err(unsupported(API, Kernel32Case::ConsoleHandle)),
         Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
         Some(Object::File(_)) => return ctx.fail(WinError::INVALID_FUNCTION, FALSE),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
@@ -254,35 +351,56 @@ fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count,
     if end.side == Side::Write {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
-    start(ctx, end, Work::Peek(host_len(len)), Outs::Peek([buffer, count, available, left]))
+    start(ctx, end, Work::Peek(host_len(len)), Outs::Peek([buffer, count, available, left]), None)
 }
 
-/// パイプの端 `end` の ReadFile (`reading`) か WriteFile。転送量は呼び出し元が 0 にしてある。
+/// パイプの端 `end` の ReadFile (`reading`) か WriteFile。転送量は呼び出し元が 0 に、`area` の Internal は STATUS_PENDING にしてある。
+///
+/// # 契約
+/// - 拒む: [`start`] と [`overlapped::opened`] の拒むもの
+/// - 後: 違う端は ERROR_ACCESS_DENIED、イベントでないハンドルは ERROR_INVALID_HANDLE、OVERLAPPED の扱えない位置は ERROR_INVALID_PARAMETER、読む端の無い書き込みは ERROR_NO_DATA、触れないバッファはその誤りで FALSE。他は [`start`] の返事 (位置は見ない) @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests overlapedge::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`start`] に従う
+/// - 順序: 端 → 読む先のバッファ → イベント → 位置 → 読む端の有無 → 書く中身
+///
+/// 篩型で絞らない: 番地と長さはゲストが決める
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, PipeEnd, bool, (Va, u32), Option<Va>, Option<Area>) -> Result<Reply, End>)]
+pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd, reading: bool, (buffer, len): (Va, u32), count: Option<Va>, area: Option<Area>) -> Result<Reply, End> {
+    if reading != (end.side == Side::Read) {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    if reading && let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
+        return ctx.fail(WinError::of_buffer(fault), FALSE);
+    }
+    let notice = match overlapped::placed(ctx, if reading { "ReadFile" } else { "WriteFile" }, area, reading)? {
+        Ok(placed) => placed.map(|(notice, _)| notice),
+        Err(error) => return ctx.fail(error, FALSE),
+    };
+    if reading {
+        return start(ctx, end, Work::Read(host_len(len)), Outs::Read { buffer, count }, notice);
+    }
+    if ctx.dll().pipes.open.get(&end.key).is_some_and(|open| open.flow.abandoned()) {
+        return ctx.fail(flow::NO_DATA, FALSE);
+    }
+    let mut bytes = vec![0; host_len(len)];
+    if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut bytes).or_fault()? {
+        return ctx.fail(WinError::of_buffer(fault), FALSE);
+    }
+    start(ctx, end, Work::Write(bytes), Outs::Write { count }, notice)
+}
+
+/// パイプの端 `end` の FlushFileBuffers。
 ///
 /// # 契約
 /// - 拒む: [`start`] の拒むもの
-/// - 後: 違う端は ERROR_ACCESS_DENIED、触れないバッファはその誤りで FALSE。他は [`start`] の返事 @test(sake::guests pipe::the_default_host_matches_windows)
+/// - 後: 書く端なら、書いたものが全て読まれるまで待って TRUE (待つ間に読む端が閉じれば ERROR_BROKEN_PIPE で FALSE)。読む端は ERROR_ACCESS_DENIED で FALSE @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
-///
-/// 篩型で絞らない: 番地と長さはゲストが決める
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, PipeEnd, bool, Va, u32, Va) -> Result<Reply, End>)]
-pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd, reading: bool, buffer: Va, len: u32, count: Va) -> Result<Reply, End> {
-    match (end.side, reading) {
-        (Side::Read, true) => {
-            if let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
-                return ctx.fail(WinError::of_buffer(fault), FALSE);
-            }
-            start(ctx, end, Work::Read(host_len(len)), Outs::Read { buffer, count })
-        }
-        (Side::Write, false) => {
-            let mut bytes = vec![0; host_len(len)];
-            if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut bytes).or_fault()? {
-                return ctx.fail(WinError::of_written(fault), FALSE);
-            }
-            start(ctx, end, Work::Write(bytes), Outs::Write { count })
-        }
-        (Side::Read, false) | (Side::Write, true) => ctx.fail(WinError::ACCESS_DENIED, FALSE),
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, PipeEnd) -> Result<Reply, End>)]
+pub(super) fn flush(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd) -> Result<Reply, End> {
+    match end.side {
+        Side::Read => ctx.fail(WinError::ACCESS_DENIED, FALSE),
+        Side::Write => start(ctx, end, Work::Flush, Outs::Flush, None),
     }
 }
 
@@ -294,7 +412,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd, reading: b
 /// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — 端を閉じた後で起こす途中で止まる
 pub(in crate::win) fn close(dll: &mut Kernel32, core: &Core, env: &mut Env<'_>, end: PipeEnd) -> Result<(), End> {
-    let gone = dll.pipes.open.get_mut(&end.key).ok_or(state("閉じるハンドルの指すパイプが無い"))?.close(end.side);
+    let gone = dll.pipes.open.get_mut(&end.key).ok_or(state("閉じるハンドルの指すパイプが無い"))?.flow.close(end.side);
     advance(dll, core, env, end.key, None)?;
     if gone {
         dll.pipes.open.remove(&end.key);

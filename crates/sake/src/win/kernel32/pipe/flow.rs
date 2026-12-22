@@ -27,6 +27,8 @@ pub enum Work {
     Peek(usize),
     /// 書く (書く端)。
     Write(Vec<u8>),
+    /// 書いたものが全て読まれるのを待つ (書く端)。
+    Flush,
 }
 
 /// 済んだ仕事の答え。
@@ -38,6 +40,8 @@ pub enum Done {
     Peeked(Vec<u8>, usize),
     /// 書いたバイト数。
     Wrote(usize),
+    /// 書いたものが全て読まれた。
+    Flushed,
     /// 失敗。
     Failed(WinError),
 }
@@ -58,6 +62,8 @@ enum Writing {
     Fresh(Vec<u8>),
     /// 全て置いたが、置ける量に収まるまで読まれるのを待つ (書いたバイト数)。
     Placed(usize),
+    /// 全て読まれるのを待つ (真なら、待ち始めた)。
+    Flush(bool),
 }
 
 /// 一つのパイプ。
@@ -114,6 +120,7 @@ impl Flow {
             Work::Read(most) => self.reading.push_back((thread, Reading::Read(most))),
             Work::Peek(most) => self.reading.push_back((thread, Reading::Peek(most))),
             Work::Write(bytes) => self.writing.push_back((thread, Writing::Fresh(bytes))),
+            Work::Flush => self.writing.push_back((thread, Writing::Flush(false))),
         }
     }
 
@@ -137,27 +144,40 @@ impl Flow {
 
     /// 書く端の列の先頭を進める。
     ///
+    /// 読む端が閉じると、置いてあるバイトは書いた順に捨てられる。先頭の書き込みの番が来たときに、残りが置ける量に収まれば、それは
+    /// 済んだ書き込みになる。
+    ///
     /// # 契約
     /// - 拒む: 列が空か、読まれるのを待つなら `None`
-    /// - 後: 先頭のバイトを置き、置ける量に収まれば列から外して書いたバイト数を返す。読む端が無ければ、まだ置いていなければ ERROR_NO_DATA、置いて待っていれば ERROR_BROKEN_PIPE で済む @test(pipes_follow_the_model)
+    /// - 後: 書き込みは、先頭のバイトを置き、置ける量に収まれば列から外して書いたバイト数を返す。流しきる仕事は、置いたバイトが無くなれば済む。読む端が無ければ、待っていない書き込みは ERROR_NO_DATA、待っていた書き込みは前に別の書き込みが残っていて自分が置ける量に収まれば成功、他は ERROR_BROKEN_PIPE、待っていない流しきる仕事は成功、待っていたものは ERROR_BROKEN_PIPE で済み、置いたバイトを捨てる @test(pipes_follow_the_model)
     /// - 変える: self.bytes, self.writing
     fn write_step(&mut self) -> Option<(ThreadId, Done)> {
         let (thread, writing) = self.writing.front_mut()?;
         let thread = *thread;
-        let done = match writing {
-            Writing::Fresh(_) if self.readers == 0 => Done::Failed(NO_DATA),
-            Writing::Placed(_) if self.readers == 0 => Done::Failed(BROKEN_PIPE),
-            Writing::Fresh(fresh) => {
-                let count = fresh.len();
+        let done = if self.readers == 0 {
+            let done = match writing {
+                Writing::Fresh(_) => Done::Failed(NO_DATA),
+                Writing::Placed(count) if self.bytes.len() > *count && *count <= self.room => Done::Wrote(*count),
+                Writing::Flush(false) => Done::Flushed,
+                Writing::Placed(_) | Writing::Flush(true) => Done::Failed(BROKEN_PIPE),
+            };
+            self.bytes.clear();
+            done
+        } else {
+            if let Writing::Fresh(fresh) = writing {
                 self.bytes.extend(fresh.iter());
-                *writing = Writing::Placed(count);
-                Done::Wrote(count)
+                *writing = Writing::Placed(fresh.len());
             }
-            Writing::Placed(count) => Done::Wrote(*count),
+            match writing {
+                Writing::Placed(count) if self.bytes.len() <= self.room => Done::Wrote(*count),
+                Writing::Flush(_) if self.bytes.is_empty() => Done::Flushed,
+                Writing::Flush(waited) => {
+                    *waited = true;
+                    return None;
+                }
+                Writing::Fresh(_) | Writing::Placed(_) => return None,
+            }
         };
-        if matches!(done, Done::Wrote(_)) && self.bytes.len() > self.room {
-            return None;
-        }
         self.writing.pop_front();
         Some((thread, done))
     }
@@ -179,6 +199,24 @@ impl Flow {
         };
         self.reading.pop_front();
         Some((thread, done))
+    }
+
+    /// 読まれていないバイトの数。
+    ///
+    /// # 契約
+    /// - 後: 置いてあるバイトの数 @test(pipes_follow_the_model)
+    #[must_use]
+    pub fn held(&self) -> usize {
+        self.bytes.len()
+    }
+
+    /// 読む端が閉じているか。
+    ///
+    /// # 契約
+    /// - 後: 読む端のハンドルが無いか @test(pipes_follow_the_model)
+    #[must_use]
+    pub const fn abandoned(&self) -> bool {
+        self.readers == 0
     }
 
     /// `side` の端のハンドルを一つ閉じる。

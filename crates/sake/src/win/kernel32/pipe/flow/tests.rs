@@ -12,6 +12,7 @@ enum Op {
     Read(usize),
     Peek(usize),
     Write(usize),
+    Flush,
     Close(Side),
 }
 
@@ -20,6 +21,7 @@ fn op() -> impl Strategy<Value = Op> {
         4 => (0usize..12).prop_map(Op::Read),
         2 => (0usize..12).prop_map(Op::Peek),
         4 => (0usize..12).prop_map(Op::Write),
+        1 => Just(Op::Flush),
         1 => prop_oneof![Just(Side::Read), Just(Side::Write)].prop_map(Op::Close),
     ]
 }
@@ -30,8 +32,8 @@ struct Model {
     stream: Vec<u8>,
     taken: usize,
     reading: Vec<(ThreadId, Op)>,
-    /// 書く仕事: スレッド、置くバイト、置いたなら流れの中の終わり。
-    writing: Vec<(ThreadId, Vec<u8>, Option<usize>)>,
+    /// 書く端の仕事: スレッド、置くバイト (流しきる仕事なら `None`)、待ち始めたなら流れの中の終わり。
+    writing: Vec<(ThreadId, Option<Vec<u8>>, Option<usize>)>,
     closed: [bool; 2],
 }
 
@@ -41,19 +43,30 @@ impl Model {
         let [no_reader, no_writer] = self.closed;
         if let Some((thread, bytes, end)) = self.writing.first_mut() {
             let thread = *thread;
+            let len = bytes.as_ref().map(Vec::len);
             if no_reader {
-                let error = if end.is_some() { BROKEN_PIPE } else { NO_DATA };
+                // 待っている書き込みの始まりより前に読まれていない書き込みがあれば、それを捨てて空いた所に収まるかで決まる。
+                let done = match (len, *end) {
+                    (Some(_), None) => Done::Failed(NO_DATA),
+                    (Some(len), Some(end)) if self.taken < end - len && len <= room => Done::Wrote(len),
+                    (None, None) => Done::Flushed,
+                    (Some(_) | None, Some(_)) => Done::Failed(BROKEN_PIPE),
+                };
                 self.writing.remove(0);
-                return Some((thread, Done::Failed(error)));
+                self.taken = self.stream.len();
+                return Some((thread, done));
             }
             let end = *end.get_or_insert_with(|| {
-                self.stream.extend_from_slice(bytes);
+                self.stream.extend(bytes.iter().flatten());
                 self.stream.len()
             });
-            if end - self.taken <= room {
-                let len = bytes.len();
+            let done = match len {
+                Some(len) => (end - self.taken <= room).then_some(Done::Wrote(len)),
+                None => (end == self.taken).then_some(Done::Flushed),
+            };
+            if let Some(done) = done {
                 self.writing.remove(0);
-                return Some((thread, Done::Wrote(len)));
+                return Some((thread, done));
             }
         }
         let (thread, work) = self.reading.first()?.clone();
@@ -63,7 +76,7 @@ impl Model {
             Op::Read(_) if rest.is_empty() => return None,
             Op::Read(most) => Done::Read(rest.get(..most.min(rest.len())).unwrap().to_vec()),
             Op::Peek(most) => Done::Peeked(rest.get(..most.min(rest.len())).unwrap().to_vec(), rest.len()),
-            Op::Write(_) | Op::Close(_) => unreachable!(),
+            Op::Write(_) | Op::Flush | Op::Close(_) => unreachable!(),
         };
         if let Done::Read(bytes) = &done {
             self.taken += bytes.len();
@@ -101,7 +114,11 @@ proptest! {
                 Op::Write(len) if !no_writer => {
                     let bytes: Vec<u8> = std::iter::repeat_with(|| { next = next.wrapping_add(1); next }).take(len).collect();
                     flow.queue(thread, Work::Write(bytes.clone()));
-                    model.writing.push((thread, bytes, None));
+                    model.writing.push((thread, Some(bytes), None));
+                }
+                Op::Flush if !no_writer => {
+                    flow.queue(thread, Work::Flush);
+                    model.writing.push((thread, None, None));
                 }
                 // 自分の端の仕事が残るハンドルは閉じない (kernel32 が止める)。
                 Op::Close(Side::Read) if !no_reader && model.reading.is_empty() => {
@@ -112,7 +129,7 @@ proptest! {
                     prop_assert_eq!(flow.close(Side::Write), no_reader);
                     model.closed = [no_reader, true];
                 }
-                Op::Read(_) | Op::Peek(_) | Op::Write(_) | Op::Close(_) => {}
+                Op::Read(_) | Op::Peek(_) | Op::Write(_) | Op::Flush | Op::Close(_) => {}
             }
             let mut done = flow.settle();
             done.sort_by_key(|(thread, _)| *thread);

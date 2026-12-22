@@ -128,7 +128,7 @@ pub(in crate::win) enum Waitable {
 #[flux_rs::spec(fn(&Object) -> Option<Kernel32Case>)]
 pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
     match object {
-        Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) => Some(Kernel32Case::WaitFileOrConsole),
+        Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) => Some(Kernel32Case::WaitFileOrConsole),
         Object::Key(_) => Some(Kernel32Case::RegistryKeyHandle),
         Object::Process(_) => Some(Kernel32Case::WaitProcess),
         Object::Token(_) => Some(Kernel32Case::WaitToken),
@@ -153,7 +153,7 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
         Some(Object::ChildProcess(child)) => Waitable::Object(child.exit),
         Some(Object::ChildThread(child)) => Waitable::Object(child.exit),
         Some(Object::Mutex(key)) => Waitable::Mutex(key),
-        Some(object @ (Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Key(_) | Object::Process(_) | Object::Token(_))) => {
+        Some(object @ (Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Key(_) | Object::Process(_) | Object::Token(_))) => {
             Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?)
         }
         Some(Object::Section(..) | Object::Snapshot(_)) => Waitable::Failed(Unwaitable::Section),

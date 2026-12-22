@@ -70,7 +70,7 @@ impl Windows {
     /// - 変える: self
     pub(super) fn standard_input(&mut self, stdin: crate::run::Stdin<'_>) -> Object {
         match stdin {
-            crate::run::Stdin::Nul => Object::ConsoleInput,
+            crate::run::Stdin::Nul => Object::Null,
             crate::run::Stdin::Pipe(bytes) => Object::Pipe(PipeEnd { key: self.kernel32.pipes.insert(Flow::ended(bytes)), side: Side::Read }),
         }
     }
@@ -173,7 +173,7 @@ impl Windows {
         self.exchange(&mut parked);
         self.kernel32.current_dir = current_dir;
         self.kernel32.environment = environment;
-        let loaded = self.load_process(env, image, launch.exe_path, &launch.command, Object::ConsoleInput);
+        let loaded = self.load_process(env, image, launch.exe_path, &launch.command, Object::Null);
         let thread_id = super::main_thread_id(pid);
         let thread_exit = self.core.records.exit(thread_id);
         self.exchange(&mut parked);

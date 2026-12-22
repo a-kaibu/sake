@@ -1,23 +1,22 @@
 //! 共有と排他の、待つこともできる範囲の錠 (kernel32 の LockFileEx・UnlockFileEx)。
 //!
-//! 範囲の始まりは OVERLAPPED の位置で、結果は OVERLAPPED の Internal (NTSTATUS) にも書く。LOCKFILE_FAIL_IMMEDIATELY が無ければ、
+//! 範囲の始まりは OVERLAPPED の位置で、結果は OVERLAPPED の Internal (NTSTATUS) にも書く。イベントでないハンドルは、無いのと同じに扱う
+//! (読み書きは ERROR_INVALID_HANDLE で断る)。UnlockFileEx はイベントを使わない。LOCKFILE_FAIL_IMMEDIATELY が無ければ、
 //! ぶつかる錠が外れるまでスレッドが待つ。待っている錠は、どの錠が外れたときも並んだ順に確かめ、掛けられるものを全て掛ける
-//! (Windows 実機 guest/filelockex.golden と guest/overlap.golden)。
+//! (Windows 実機 guest/overlap.golden と guest/overlapedge.golden)。
 
 use std::collections::VecDeque;
 
-use kome::{Deadline, Interruptible, ObjectId, SignalOp, ThreadId, WaitMode, WaitOutcome, WaitStart};
+use kome::{Deadline, Interruptible, SignalOp, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use crate::end::{End, or_limit};
-use crate::guest::Va;
 use crate::svc::files::{FileKey, Files, Hold, Span};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::cases::Kernel32Case;
+use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::lock::{file_of, unlock, wide};
+use crate::win::kernel32::lock::{Lockable, lockable, wide};
+use crate::win::kernel32::overlapped::{self, Area, Notice, Status, event_of};
 use crate::win::kernel32::park::signal_of;
 use crate::win::env::Env;
 use crate::win::{Core, Pending, Reply, state};
@@ -32,11 +31,6 @@ pub static APIS: [Api; 2] = [
 const LOCKFILE_FAIL_IMMEDIATELY: u32 = 1;
 /// 排他の錠。
 const LOCKFILE_EXCLUSIVE_LOCK: u32 = 2;
-
-/// OVERLAPPED の Internal に書く NTSTATUS。
-const STATUS_SUCCESS: u32 = 0;
-const STATUS_PENDING: u32 = 0x103;
-const STATUS_LOCK_NOT_GRANTED: u32 = 0xC000_0055;
 
 /// 錠が外れるのを待つスレッド。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,7 +90,7 @@ impl LockWaits {
 /// 旗 `flags` の掛け方と、待たずに失敗するか (他のビットは見ない)。
 ///
 /// # 契約
-/// - 後: 排他の旗があれば排他、無ければ共有。待たない旗があれば真 @kani(lock_flags_choose_the_hold) @test(sake::guests filelockex::the_default_host_matches_windows)
+/// - 後: 排他の旗があれば排他、無ければ共有。待たない旗があれば真 @kani(lock_flags_choose_the_hold) @test(sake::guests overlap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットの検査は Flux で追えない (docs/flux.md)
 #[flux_rs::spec(fn(u32) -> (Hold, bool))]
@@ -105,75 +99,11 @@ const fn asked(flags: u32) -> (Hold, bool) {
     (hold, flags & LOCKFILE_FAIL_IMMEDIATELY != 0)
 }
 
-/// `lpOverlapped` の指す OVERLAPPED。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Area {
-    /// 置き場 (先頭は Internal と InternalHigh)。
-    base: Va,
-    /// 位置の下と上の 32 ビット。
-    offset: [u32; 2],
-    /// 済めばシグナルになるイベントのハンドル (0 は無し)。
-    event: u32,
-}
-
-/// OVERLAPPED を読む。
-///
-/// # 契約
-/// - 拒む: 触れられなければ access violation の返事
-/// - 後: 位置とイベント @test(sake::guests overlap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 触れられない理由を覚える
-///
-/// 篩型で絞らない: 番地はゲストが決める
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<Area, Reply>, End>)]
-fn area(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> Result<Result<Area, Reply>, End> {
-    let base = Va::new(at);
-    let read = ctx.read_or_raise::<[u32; 5]>(base)?;
-    Ok(read.map(|[_, _, low, high, event]| Area { base, offset: [low, high], event }))
-}
-
-/// OVERLAPPED の Internal と InternalHigh に結果を書く (錠の転送量は 0)。
-///
-/// # 契約
-/// - 拒む: 触れられなければ access violation の返事
-/// - 後: Internal が `status`、InternalHigh が 0 @test(sake::guests overlap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 触れられない理由を覚える
-///
-/// 篩型で絞らない: 番地と値はどれでも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32) -> Result<Result<(), Reply>, End>)]
-fn report(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va, status: u32) -> Result<Result<(), Reply>, End> {
-    let mut words = [0; 8];
-    if let Some(internal) = words.first_chunk_mut::<4>() {
-        *internal = status.to_le_bytes();
-    }
-    ctx.write_or_raise(base, &words)
-}
-
-/// OVERLAPPED のイベントのハンドルが指すイベント。
-///
-/// # 契約
-/// - 拒む: レジストリのキーのハンドルは止める
-/// - 後: 0 なら `Some(None)`、イベントならその合図、他のハンドルは `None` (ERROR_INVALID_HANDLE) @test(sake::guests overlap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Option<Option<ObjectId>>, End>)]
-fn event_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<Option<ObjectId>>, End> {
-    if handle == 0 {
-        return Ok(Some(None));
-    }
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Event(event)) => Ok(Some(Some(event))),
-        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(None),
-    }
-}
-
 /// `LockFileEx(hFile, dwFlags, dwReserved, nNumberOfBytesToLockLow, nNumberOfBytesToLockHigh, lpOverlapped)`。
 ///
 /// # 契約
-/// - 拒む: [`file_of`] と [`event_of`] の拒むもの、または待ちを始められなければ `End`
-/// - 後: 掛けられれば Internal を 0 にしてイベントをシグナルにし、最後のエラーを変えずに TRUE。ぶつかれば、待たない旗があれば Internal を STATUS_LOCK_NOT_GRANTED にして ERROR_LOCK_VIOLATION で FALSE、無ければ Internal を STATUS_PENDING にして錠が外れるまで待つ。`dwReserved` が 0 でなければ ERROR_INVALID_PARAMETER、ファイルかイベントでないハンドルは ERROR_INVALID_HANDLE、64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE @test(sake::guests filelockex::the_default_host_matches_windows) @test(sake::guests overlap::the_default_host_matches_windows)
+/// - 拒む: [`lockable`] と [`event_of`] の拒むもの、または待ちを始められなければ `End`
+/// - 後: 掛けられれば Internal を 0 にしてイベントをシグナルにし、最後のエラーを変えずに TRUE (NUL は何も掛けずに同じ)。ぶつかれば、待たない旗があれば Internal を STATUS_LOCK_NOT_GRANTED にして ERROR_LOCK_VIOLATION で FALSE、無ければ Internal を STATUS_PENDING にして錠が外れるまで待つ。64 ビットをあふれる範囲は Internal を STATUS_INVALID_LOCK_RANGE にして ERROR_INVALID_LOCK_RANGE。`dwReserved` が 0 でなければ ERROR_INVALID_PARAMETER、パイプは ERROR_INVALID_FUNCTION、ファイルでないハンドルは ERROR_INVALID_HANDLE。イベントでないハンドルは、イベントが無いのと同じ @test(sake::guests overlap::the_default_host_matches_windows) @test(sake::guests overlapedge::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 錠を掛けるか列に加えた後で止まる
 /// - 順序: 予約の語 → OVERLAPPED → ハンドル → 範囲 → 錠
@@ -185,61 +115,57 @@ fn lock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, reserved, len, 
     if reserved != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let area = match area(ctx, overlapped)? {
+    let area = match overlapped::begun(ctx, overlapped)? {
         Ok(area) => area,
         Err(reply) => return Ok(reply),
     };
-    if let Err(reply) = report(ctx, area.base, STATUS_PENDING)? {
-        return Ok(reply);
+    let target = lockable(ctx, API, handle)?;
+    if let Lockable::Refused(error) = target {
+        return ctx.fail(error, FALSE);
     }
-    let Some(key) = file_of(ctx, API, handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
-    let Some(event) = event_of(ctx, API, area.event)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    let notice = Notice { base: area.base, event: event_of(ctx, API, area.event)?.flatten() };
+    let Lockable::File(key) = target else { return finished(ctx, notice, Status::Success) };
     let [low, high] = area.offset;
     let (start, len) = wide([low, high, len, len_high]);
-    let Some(span) = Span::new(start, len) else { return ctx.fail(WinError::INVALID_LOCK_RANGE, FALSE) };
+    let Some(span) = Span::new(start, len) else { return finished(ctx, notice, Status::InvalidLockRange) };
     let (hold, at_once) = asked(flags);
     if ctx.parts().1.files.lock(key, span, hold) {
-        return finished(ctx, area.base, event);
+        return finished(ctx, notice, Status::Success);
     }
     if at_once {
-        if let Err(reply) = report(ctx, area.base, STATUS_LOCK_NOT_GRANTED)? {
-            return Ok(reply);
-        }
-        return ctx.fail(WinError::LOCK_VIOLATION, FALSE);
+        return finished(ctx, notice, Status::LockNotGranted);
     }
     let (process, thread) = (ctx.process(), ctx.thread());
-    if let Some(event) = event {
-        // 待つ間にハンドルが閉じられても、済んだときに同じイベントをシグナルにする。
+    if let Some(event) = notice.event {
         ctx.env().kernel.signal(process, event, SignalOp::Set(0))?;
-        ctx.env().kernel.retain_object(process, event)?;
     }
+    overlapped::kept(ctx, notice)?;
     let signal = signal_of(ctx, thread)?;
     ctx.parts().1.files.begin(key);
     ctx.dll_mut().lock_waits.0.push_back(Waiting { thread, key, span, hold });
     match or_limit(ctx.env().kernel.wait(thread, &[signal], WaitMode::Any, Deadline::Never, Interruptible::No))? {
-        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::FileLock { area: area.base, event })),
+        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::FileLock { notice })),
         Ok(WaitStart::Done(_)) => Err(state("錠を待つ合図が待つ前に届いている")),
         Err(resource) => Err(End::Limit(resource)),
     }
 }
 
-/// 錠が掛かった: 結果を書き、イベントをシグナルにする。
+/// 錠の要求が `status` で済んだ: 結果を書き、イベントをシグナルにして答える。
 ///
 /// # 契約
 /// - 拒む: イベントに合図を送れなければ `End`
-/// - 後: Internal と InternalHigh を 0、イベントをシグナルにして TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests overlap::the_default_host_matches_windows)
+/// - 後: [`overlapped::settled`] の結果を書き、成功なら TRUE (最後のエラーは変えない)、失敗はその最後のエラーで FALSE。書けなければ access violation @test(sake::guests overlap::the_default_host_matches_windows) @test(sake::guests overlapedge::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 結果を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, Option<ObjectId>) -> Result<Reply, End>)]
-fn finished(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va, event: Option<ObjectId>) -> Result<Reply, End> {
-    if let Err(reply) = report(ctx, base, STATUS_SUCCESS)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Notice, Status) -> Result<Reply, End>)]
+fn finished(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, status: Status) -> Result<Reply, End> {
+    if let Err(reply) = overlapped::settled(ctx, notice, status, 0)? {
         return Ok(reply);
     }
-    if let Some(event) = event {
-        let process = ctx.process();
-        ctx.env().kernel.signal(process, event, SignalOp::Set(1))?;
+    match status.error() {
+        Some(error) => ctx.fail(error, FALSE),
+        None => Ok(Reply::Return(TRUE)),
     }
-    Ok(Reply::Return(TRUE))
 }
 
 /// 錠の待ちが解けた (錠は [`freed`] が掛けてある)。
@@ -249,16 +175,13 @@ fn finished(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va, event: Option<ObjectId>) 
 /// - 後: [`finished`] の答えを返し、待つ間保持したイベントを放す @test(sake::guests overlap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 結果を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, Option<ObjectId>, WaitOutcome) -> Result<Reply, End>)]
-pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va, event: Option<ObjectId>, outcome: WaitOutcome) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Notice, WaitOutcome) -> Result<Reply, End>)]
+pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, outcome: WaitOutcome) -> Result<Reply, End> {
     if !matches!(outcome, WaitOutcome::Signaled { .. }) {
         return Err(state("錠の待ちが合図の他で解けた"));
     }
-    let reply = finished(ctx, base, event)?;
-    if let Some(event) = event {
-        let process = ctx.process();
-        ctx.env().kernel.release_object(process, event)?;
-    }
+    let reply = finished(ctx, notice, Status::Success)?;
+    overlapped::left(ctx, notice)?;
     Ok(reply)
 }
 
@@ -281,8 +204,8 @@ pub(in crate::win) fn freed(dll: &mut Kernel32, core: &mut Core, env: &mut Env<'
 /// `UnlockFileEx(hFile, dwReserved, nNumberOfBytesToUnlockLow, nNumberOfBytesToUnlockHigh, lpOverlapped)`。
 ///
 /// # 契約
-/// - 拒む: [`file_of`] の拒むもの、または待つスレッドを起こせなければ `End`
-/// - 後: 同じハンドルで掛けたちょうど同じ範囲の錠を (排他のものから) 一つ外し、掛けられるようになった待ちを掛けて、最後のエラーを変えずに TRUE。`dwReserved` が 0 でなければ ERROR_INVALID_PARAMETER、ファイルでないハンドルは ERROR_INVALID_HANDLE、64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、錠が無ければ ERROR_NOT_LOCKED で FALSE @test(sake::guests filelockex::the_default_host_matches_windows) @test(sake::guests overlap::the_default_host_matches_windows)
+/// - 拒む: [`lockable`] の拒むもの、または待つスレッドを起こせなければ `End`
+/// - 後: 同じハンドルで掛けたちょうど同じ範囲の錠を (排他のものから) 一つ外し、掛けられるようになった待ちを掛け、Internal を 0 にして、最後のエラーを変えずに TRUE (NUL は何も外さずに同じ)。64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、錠が無ければ ERROR_NOT_LOCKED で FALSE、Internal はその NTSTATUS。`dwReserved` が 0 でなければ ERROR_INVALID_PARAMETER、パイプは ERROR_INVALID_FUNCTION、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE、Internal は変えない @test(sake::guests overlap::the_default_host_matches_windows) @test(sake::guests overlapedge::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 錠を外した後で止まる
 /// - 順序: 予約の語 → OVERLAPPED → ハンドル → 範囲 → 錠
@@ -293,10 +216,26 @@ fn unlock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, reserved, len, len_h
     if reserved != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    match area(ctx, overlapped)? {
-        Ok(Area { base: _, offset: [low, high], event: _ }) => unlock(ctx, "UnlockFileEx", handle, [low, high, len, len_high]),
-        Err(reply) => Ok(reply),
-    }
+    let Area { base, offset: [low, high], event: _ } = match overlapped::area(ctx, overlapped)? {
+        Ok(area) => area,
+        Err(reply) => return Ok(reply),
+    };
+    let status = match lockable(ctx, "UnlockFileEx", handle)? {
+        Lockable::Refused(error) => return ctx.fail(error, FALSE),
+        Lockable::Null => Status::Success,
+        Lockable::File(key) => {
+            let (start, len) = wide([low, high, len, len_high]);
+            match Span::new(start, len) {
+                None => Status::InvalidLockRange,
+                Some(span) if ctx.parts().1.files.unlock(key, span) => Status::Success,
+                Some(_) => Status::RangeNotLocked,
+            }
+        }
+    };
+    let (dll, core, env) = ctx.parts();
+    freed(dll, core, env)?;
+    // イベントは使わない (guest/overlapedge.golden の unlock.unset)。
+    finished(ctx, Notice { base, event: None }, status)
 }
 
 #[cfg(kani)]

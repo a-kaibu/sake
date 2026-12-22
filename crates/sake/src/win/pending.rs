@@ -1,8 +1,9 @@
 //! スレッドが止まっている理由と、待ちが解けてから答えるのに要るもの。
 
-use kome::{IoId, ObjectId};
+use kome::IoId;
 
 use super::error::WinError;
+use super::kernel32::overlapped::Notice;
 use super::{kernel32, user32};
 use crate::end::Exception;
 use crate::guest::Va;
@@ -23,6 +24,15 @@ pub enum Direction {
         /// 新しい長さ。
         len: u64,
     },
+}
+
+/// 同期の読み書きに渡された OVERLAPPED。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Overlapped {
+    /// 結果を書く所とイベント (待つ間保持する)。
+    pub notice: Notice,
+    /// 要求を出す前のファイルの位置 (読み書きに失敗すれば戻す)。
+    pub origin: u64,
 }
 
 /// ローダの錠が空いてから続ける所。
@@ -55,13 +65,13 @@ pub enum Pending {
     Pipe {
         /// 答えを書く所。
         outs: kernel32::pipe::Outs,
+        /// 読み書きの OVERLAPPED の結果を書く所 (イベントは待つ間保持する)。
+        notice: Option<Notice>,
     },
     /// ファイルの範囲の錠が外れるのを待つスレッド ([`kernel32::lockex`])。
     FileLock {
-        /// 結果を書く OVERLAPPED。
-        area: Va,
-        /// 済めばシグナルにするイベント (待つ間保持する)。
-        event: Option<ObjectId>,
+        /// OVERLAPPED の結果を書く所 (イベントは待つ間保持する)。
+        notice: Notice,
     },
     /// 番地ごとの列で待つスレッド ([`kernel32::park`])。起こされるか時間切れで解ける。
     Park {
@@ -114,8 +124,10 @@ pub enum Pending {
         direction: Direction,
         /// 対象がファイルなら、そのファイル。
         file: Option<FileKey>,
-        /// 転送したバイト数を書く場所。
-        count: Va,
+        /// 転送したバイト数を書く場所 (OVERLAPPED があれば無くてよい)。
+        count: Option<Va>,
+        /// 位置と結果の場所を決める OVERLAPPED。
+        overlapped: Option<Overlapped>,
         /// 終端したときに決まった、ゲストへ返すエラー。
         error: Option<WinError>,
         /// 終端したときに決まった、ゲストの中で起こす例外。

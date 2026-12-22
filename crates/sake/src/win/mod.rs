@@ -62,7 +62,7 @@ mod modules;
 mod launch;
 mod peb;
 mod pending;
-pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
+pub use self::pending::{Answered, Direction, LoaderResume, Overlapped, Pending, Whole};
 mod procs;
 mod real;
 mod records;

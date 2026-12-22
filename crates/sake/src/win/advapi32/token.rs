@@ -126,7 +126,7 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
     let access = match ctx.core().handles.get(Handle(token)) {
         Some(Object::Token(access)) => access,
         Some(
-            Object::ConsoleInput
+            Object::Null
             | Object::Pipe(_)
             | Object::ConsoleOutput(_)
             | Object::File(_)

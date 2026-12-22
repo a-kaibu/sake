@@ -29,6 +29,7 @@ pub(super) mod interlocked;
 pub(super) mod library;
 pub(super) mod localename;
 mod lock;
+pub(in crate::win) mod overlapped;
 pub(super) mod lstr;
 pub(in crate::win) mod mapping;
 mod relocate;
@@ -100,6 +101,8 @@ pub struct Kernel32 {
     pub(in crate::win) parking: park::Parking,
     /// 名前の無いパイプ。
     pub(in crate::win) pipes: pipe::Pipes,
+    /// NUL の装置を指す標準入力の位置 (SetFilePointer が動かすだけで、読み書きは見ない)。
+    pub(in crate::win) null_position: u64,
     /// ファイルの範囲の錠が外れるのを待つスレッドの列。
     pub(in crate::win) lock_waits: lockex::LockWaits,
     /// イベントと mutex の名前空間とハンドルの数。
@@ -170,6 +173,7 @@ impl Kernel32 {
             section_records: sync::Records::default(),
             parking: park::Parking::default(),
             pipes: pipe::Pipes::default(),
+            null_position: 0,
             lock_waits: lockex::LockWaits::default(),
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
