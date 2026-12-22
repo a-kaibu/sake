@@ -18,7 +18,7 @@ pub use self::flat::Flat;
 pub mod scratch;
 pub use self::scratch::Scratch;
 mod sse;
-pub use self::sse::sse_program;
+pub use self::sse::{SSE_CONVERSIONS, SSE_INTEGER, sse_program};
 pub mod wide;
 pub mod x64;
 mod x87;

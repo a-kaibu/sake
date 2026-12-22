@@ -31,6 +31,7 @@ use sake_guestmem::tlb::{TLB_ENTRY_BYTES, TLB_NEVER, TLB_SLOTS};
 use sake_wasm::abi::{self, Import, RUNNING, Running};
 use sake_wasm::batch::Batch;
 use sake_wasm::dispatch::{Called, Chain, Engine, Loader};
+use sake_wasm::float;
 use sake_wasm::helpers;
 use wasmi::{Caller, Error, Linker};
 
@@ -124,6 +125,10 @@ fn define_all(linker: &mut Linker<()>) -> Result<(), Failure> {
     for import in Import::ALL {
         define(linker, import)?;
     }
+    linker.func_wrap("env", float::EXPORT, |op: i32, control: i32, a: i64, a_exponent: i32, b: i64, b_exponent: i32| {
+        let float::Answer { value, meta } = float::answer([op, control], [(a, a_exponent), (b, b_exponent)]);
+        (value.cast_signed(), meta.cast_signed())
+    })?;
     Ok(())
 }
 
@@ -257,6 +262,6 @@ impl Engine for Wasmi {
         if run.sync.x87 {
             self.read_x87(cpu)?;
         }
-        Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault, unlinked })
+        Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault, unlinked, running: returned.running })
     }
 }

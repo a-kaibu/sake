@@ -193,8 +193,8 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::Float { op, lanes, dst, src } => self.binary(Binary::Float(op, lanes), dst, src),
             Op::Bits { op, dst, src } => self.binary(Binary::Bits(op), dst, src),
-            Op::Compare { predicate, lanes, dst, src } => self.binary(Binary::Compare(predicate, lanes), dst, src),
             Op::CompareFlags { size, signaling, a, b } => self.simd_compare_flags(size, signaling, a, b),
+            Op::Resize { from, dst, src } => self.binary(Binary::Resize(from), dst, src),
             Op::Convert { kind, dst, src } => self.binary(Binary::Convert(kind), dst, src),
             Op::ConvertFromInt { size, dst, src } => self.convert_from_int(size, dst, src),
             Op::ConvertToInt { size, truncate, dst, src } => self.convert_to_int(size, truncate, dst, src),

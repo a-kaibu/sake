@@ -3,7 +3,7 @@
 use sake_isa::{Addr64, Bus};
 
 use crate::ir::vector::Datum;
-use crate::ir::{Block, Value, Vector};
+use crate::ir::{Block, Value, V128};
 use crate::isa::{Isa, LazyFlags};
 
 use super::{BROKEN, Machine, Refused};
@@ -52,8 +52,8 @@ pub trait Values {
     /// - 後: 値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(&Self, Vector) -> Result<u128, Refused>)]
-    fn vector(&self, value: Vector) -> Result<u128, Refused>;
+    #[flux_rs::spec(fn(&Self, V128) -> Result<u128, Refused>)]
+    fn vector(&self, value: V128) -> Result<u128, Refused>;
 }
 
 impl<M: Isa<Word = u64>> Values for Machine<'_, M> {
@@ -66,8 +66,8 @@ impl<M: Isa<Word = u64>> Values for Machine<'_, M> {
 
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(&Self, Vector) -> Result<u128, Refused>)]
-    fn vector(&self, value: Vector) -> Result<u128, Refused> {
+    #[flux_rs::spec(fn(&Self, V128) -> Result<u128, Refused>)]
+    fn vector(&self, value: V128) -> Result<u128, Refused> {
         Machine::vector(self, value)
     }
 }

@@ -337,6 +337,6 @@ impl Engine for JsEngine {
         if run.sync.x87 {
             abi::decode_x87(x87, cpu).ok_or("ブロックの状態の記憶が読めない")?;
         }
-        Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault: FAULT.with(Cell::get), unlinked: UNLINKED.with(Cell::get) })
+        Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault: FAULT.with(Cell::get), unlinked: UNLINKED.with(Cell::get), running: returned.running })
     }
 }

@@ -14,7 +14,7 @@ use sake_x64::{Bank, Reg, Width, XmmReg, canonical};
 use crate::build::Builder;
 use crate::flags::Status;
 use crate::lift::{Reach, walk};
-use crate::ir::{Lazy, LazyOp, Node, Step, Stop, Value, Vector};
+use crate::ir::{Lazy, LazyOp, Node, Step, Stop, Value, V128};
 
 use super::exec::Exec;
 use super::sse::lifted;
@@ -30,7 +30,7 @@ struct Lifter {
     /// MXCSR (ブロックは変えない)。
     mxcsr: Value,
     /// XMM (番号の順)。
-    xmm: [Vector; 16],
+    xmm: [V128; 16],
     steps: Vec<Step<X64>>,
     /// 今の RFLAGS を遅延した形でも表せるなら、その形。
     lazy: Option<Lazy<LazyOp<Width>>>,
@@ -140,7 +140,7 @@ pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>,
     let fs = b.push(Node::Input(Input::FsBase));
     let gs = b.push(Node::Input(Input::GsBase));
     let mxcsr = b.push(Node::Input(Input::Mxcsr));
-    let xmm = XmmReg::ALL.map(|xmm| Vector(b.push(Node::Input(Input::Xmm(xmm)))));
+    let xmm = XmmReg::ALL.map(|xmm| V128(b.push(Node::Input(Input::Xmm(xmm)))));
     let mut lifter = Lifter { b, now: Bank::new(regs), flags, fs, gs, mxcsr, xmm, steps: Vec::new(), lazy: None };
     let (end, stop) = walk(Addr64::new(start), gate, limit, |rip| {
         let inst = fetch_decode(bus, rip.get()).map_err(|_| Stop::Undecodable)?;

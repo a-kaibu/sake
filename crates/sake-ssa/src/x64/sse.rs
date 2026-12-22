@@ -11,7 +11,7 @@ use sake_x64::{RegRef, Width, XmmReg};
 use sake_cpu::inst::sse::{Bits, Int, Mix, Shuffle};
 
 use crate::ir::vector::{Half, Middle, Packed, Short, Sign, Tiny, VectorBin, VectorUn};
-use crate::ir::{Bin, Node, Value, Vector};
+use crate::ir::{Bin, Node, Value, V128};
 
 use super::Effect;
 use super::exec::Exec;
@@ -25,7 +25,7 @@ pub const fn lifted(op: Sse) -> bool {
     match op {
         Sse::Binary { op, .. } => match op {
             Binary::Bits(_) | Binary::Int(..) | Binary::Mix(_) | Binary::Shift(..) | Binary::Shuffle(..) => true,
-            Binary::Float(..) | Binary::Compare(..) | Binary::Convert(_) => false,
+            Binary::Float(..) | Binary::Resize(_) | Binary::Convert(_) => false,
         },
         Sse::Move { .. }
         | Sse::MoveScalar { .. }
@@ -152,14 +152,14 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 128 ビットの値を作る演算 `op` の値
     /// - 変える: self.b
-    fn vector(&mut self, op: Packed) -> Vector {
-        Vector(self.b.push(Node::Packed(op)))
+    fn vector(&mut self, op: Packed) -> V128 {
+        V128(self.b.push(Node::Packed(op)))
     }
 
     /// # 契約
     /// - 後: `a op b` の値
     /// - 変える: self.b
-    fn lanewise(&mut self, op: VectorBin, a: Vector, b: Vector) -> Vector {
+    fn lanewise(&mut self, op: VectorBin, a: V128, b: V128) -> V128 {
         self.vector(Packed::Bin(op, [a, b]))
     }
 
@@ -168,7 +168,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: `value` の `half` の 64 ビット
     /// - 変える: self.b
-    fn half(&mut self, value: Vector, half: Half) -> Value {
+    fn half(&mut self, value: V128, half: Half) -> Value {
         self.b.push(Node::Packed(Packed::Half(value, half)))
     }
 
@@ -177,14 +177,14 @@ impl Exec<'_> {
     /// # 契約
     /// - 前: この命令はまだ XMM を書いていない @caller
     /// - 後: `reg` の値
-    fn xmm(&self, reg: XmmReg) -> Vector {
-        self.xmm.get(usize::from(reg.number())).copied().unwrap_or(Vector(Value(u32::MAX)))
+    fn xmm(&self, reg: XmmReg) -> V128 {
+        self.xmm.get(usize::from(reg.number())).copied().unwrap_or(V128(Value(u32::MAX)))
     }
 
     /// # 契約
     /// - 後: `reg` を `value` にする
     /// - 変える: self.xmm
-    fn set_xmm(&mut self, reg: XmmReg, value: Vector) {
+    fn set_xmm(&mut self, reg: XmmReg, value: V128) {
         if let Some(slot) = self.xmm.get_mut(usize::from(reg.number())) {
             *slot = value;
         }
@@ -209,12 +209,12 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: レジスタかメモリの 16 バイト
     /// - 変える: self.b
-    fn whole(&mut self, src: Xmm, aligned: bool) -> Vector {
+    fn whole(&mut self, src: Xmm, aligned: bool) -> V128 {
         match src {
             Xmm::Reg(reg) => self.xmm(reg),
             Xmm::Mem(mem) => {
                 let addr = self.wide_address(mem, aligned);
-                Vector(self.b.yielding(Effect::LoadVector { addr }))
+                V128(self.b.yielding(Effect::LoadVector { addr }))
             }
         }
     }
@@ -224,7 +224,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 0 で広げた 128 ビットの値
     /// - 変える: self.b
-    fn zero_extended(&mut self, low: Value) -> Vector {
+    fn zero_extended(&mut self, low: Value) -> V128 {
         let zero = self.b.c(0);
         self.vector(Packed::Join([low, zero]))
     }
@@ -414,7 +414,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 参照実行器の欄のシフトと同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b
-    fn shifted(&mut self, op: Shift, lane: Lane, a: Vector, by: Value) -> Vector {
+    fn shifted(&mut self, op: Shift, lane: Lane, a: V128, by: Value) -> V128 {
         let bits = lane.bits();
         let fits = self.b.bin_n(Bin::Ult, by, bits);
         if op == Shift::Arithmetic {
@@ -435,7 +435,7 @@ impl Exec<'_> {
     /// - 拒む: 浮動小数点の演算と、SSE2 に無い幅の組なら `None`
     /// - 後: 参照実行器の演算と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b
-    fn binary(&mut self, op: Binary, a: Vector, b: Vector) -> Option<Vector> {
+    fn binary(&mut self, op: Binary, a: V128, b: V128) -> Option<V128> {
         Some(match op {
             Binary::Bits(Bits::And) => self.lanewise(VectorBin::And, a, b),
             Binary::Bits(Bits::AndNot) => self.lanewise(VectorBin::AndNot, b, a),
@@ -448,7 +448,7 @@ impl Exec<'_> {
                 self.shifted(op, lane, a, by)
             }
             Binary::Shuffle(kind, imm) => self.vector(Packed::Shuffle([a, b], shuffle(kind, imm))),
-            Binary::Float(..) | Binary::Compare(..) | Binary::Convert(_) => return None,
+            Binary::Float(..) | Binary::Resize(_) | Binary::Convert(_) => return None,
         })
     }
 
@@ -458,7 +458,7 @@ impl Exec<'_> {
     /// - 拒む: SSE2 に無い幅の組なら `None`
     /// - 後: 参照実行器の欄の演算と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b
-    fn int(&mut self, op: Int, lane: Lane, a: Vector, b: Vector) -> Option<Vector> {
+    fn int(&mut self, op: Int, lane: Lane, a: V128, b: V128) -> Option<V128> {
         let op = match op {
             Int::Add => VectorBin::Add(lane),
             Int::Sub => VectorBin::Sub(lane),
@@ -486,7 +486,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 欄ごとの 32 ビットの積の上の 16 ビット
     /// - 変える: self.b
-    fn high_words(&mut self, sign: Sign, a: Vector, b: Vector) -> Vector {
+    fn high_words(&mut self, sign: Sign, a: V128, b: V128) -> V128 {
         let low = self.lanewise(VectorBin::MulLong(sign, Half::Low, Short::W), a, b);
         let high = self.lanewise(VectorBin::MulLong(sign, Half::High, Short::W), a, b);
         self.vector(Packed::Shuffle([low, high], lanes(2, |at| at.wrapping_mul(2).wrapping_add(1))))
@@ -498,7 +498,7 @@ impl Exec<'_> {
     /// - 拒む: SSE2 に無い幅の組なら `None`
     /// - 後: 参照実行器の演算と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b
-    fn mix(&mut self, op: Mix, a: Vector, b: Vector) -> Option<Vector> {
+    fn mix(&mut self, op: Mix, a: V128, b: V128) -> Option<V128> {
         Some(match op {
             Mix::UnpackLow(lane) => self.vector(Packed::Shuffle([a, b], unpack(lane, false))),
             Mix::UnpackHigh(lane) => self.vector(Packed::Shuffle([a, b], unpack(lane, true))),

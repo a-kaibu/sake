@@ -235,7 +235,7 @@ impl Reg {
 /// XMM レジスタの番号 (0 から 15)。
 #[flux_rs::refined_by(n: int)]
 #[flux_rs::invariant(0 <= n && n < 16)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct XmmReg(#[flux_rs::field({u8[n] | n < 16})] u8);
 
 impl XmmReg {

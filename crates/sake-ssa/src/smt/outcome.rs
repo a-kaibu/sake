@@ -26,16 +26,17 @@ use sake_cpu::Width;
 use super::{CHECK, Shape, expr};
 use sake_cpu::alu::DivideError;
 use sake_cpu::inst::Trap;
+use sake_cpu::inst::sse::{Convert, Int, Lane, Mix, Shift};
 
-use crate::ir::{Arith, Block, Effect, Float, Node, Value};
+use crate::ir::{Arith, Block, Effect, Float, Node, Value, Vector};
 use crate::isa::{Entry, Isa, Statepoint, X86};
 
-/// 浮動小数点の作用の種類の番号 (違う種類は違う番号、8 ビット)。
+/// 浮動小数点の作用の種類の番号 (違う種類は違う番号、16 ビット)。
 ///
 /// # 契約
-/// - 後: 作用の形 (スカラーの演算・整数からの変換 (一つと二つ)・整数への変換)、演算、大きさ、切り捨てかを区別する 8 ビットの番号 @test(outcome_finds_a_wrong_transformation_in_shard_0)
+/// - 後: 作用の形 (スカラーとパックの演算・整数からの変換 (一つと二つ)・整数への変換・COMIS・シフト)、演算、大きさ、切り捨てか、静かな NaN でも無効か、欄の幅を区別する 16 ビットの番号 @test(outcome_finds_a_wrong_transformation_in_shard_0)
 ///
-/// 篩型で絞らない: 8 ビットに収まることはビットごとの積和の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
+/// 篩型で絞らない: 16 ビットに収まることはビットごとの積和の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
 #[flux_rs::spec(fn(Float) -> u32)]
 pub(crate) fn float_code(float: Float) -> u32 {
     let size = |size: sake_cpu::ieee::Size| match size {
@@ -50,6 +51,13 @@ pub(crate) fn float_code(float: Float) -> u32 {
         Arith::Sqrt => 4,
         Arith::Min => 5,
         Arith::Max => 6,
+        // 二つの大きさの分を空けた 0x80 からの番号 (パックは 0x40 が立つ)。
+        Arith::Compare(predicate) => 0x40 | predicate.number(),
+    };
+    let shift = |op: Shift| match op {
+        Shift::Left => 0,
+        Shift::Right => 1,
+        Shift::Arithmetic => 2,
     };
     match float {
         Float::Scalar { op, size: s, dst: _, low: _, high: _ } => (arith(op) << 1) | size(s),
@@ -57,8 +65,77 @@ pub(crate) fn float_code(float: Float) -> u32 {
         Float::FromInt { size: s, dst: _, value: _ } => 0x10 | size(s),
         Float::FromInts { dst: _, values: _ } => 0x18,
         Float::ToInt { size: s, truncate, low: _, high: _ } => 0x20 | (u32::from(truncate) << 1) | size(s),
+        Float::CompareFlags { size: s, signaling, a: _, low: _, high: _ } => 0x30 | (u32::from(signaling) << 1) | size(s),
+        Float::Resize { from, dst: _, low: _, high: _ } => 0x38 | size(from),
+        Float::Vector { op, dst: _, src: _ } => 0x100 | vector_code(op),
+        Float::Shift { op, lane: width, dst: _, count: _ } => 0xA0 | (shift(op) << 2) | lane_code(width),
     }
 }
+
+/// 欄の幅の番号。
+///
+/// # 契約
+/// - 後: B・W・D・Q の順に 0 から 3 @flux
+#[flux_rs::spec(fn(Lane) -> u32{v: v < 4})]
+const fn lane_code(lane: Lane) -> u32 {
+    match lane {
+        Lane::B => 0,
+        Lane::W => 1,
+        Lane::D => 2,
+        Lane::Q => 3,
+    }
+}
+
+/// 128 ビットの演算の番号 (違う演算は違う番号、8 ビット)。
+///
+/// # 契約
+/// - 後: 整数の演算は演算の番号と欄の幅、並べ替え・詰め込みは 0x40 から、変換は 0x60 から @test(vector_codes_tell_every_operation_apart)
+///
+/// 篩型で絞らない: 8 ビットに収まることはビットごとの積和の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
+#[flux_rs::spec(fn(Vector) -> u32)]
+fn vector_code(op: Vector) -> u32 {
+    let size = |size: sake_cpu::ieee::Size| match size {
+        sake_cpu::ieee::Size::Single => 0,
+        sake_cpu::ieee::Size::Double => 1,
+    };
+    let int = |op: Int| match op {
+        Int::Add => 0,
+        Int::Sub => 1,
+        Int::AddSigned => 2,
+        Int::AddUnsigned => 3,
+        Int::SubSigned => 4,
+        Int::SubUnsigned => 5,
+        Int::Equal => 6,
+        Int::Greater => 7,
+        Int::MulLow => 8,
+        Int::MulHigh => 9,
+        Int::MulHighUnsigned => 10,
+        Int::Average => 11,
+        Int::MinUnsigned => 12,
+        Int::MaxUnsigned => 13,
+        Int::MinSigned => 14,
+        Int::MaxSigned => 15,
+    };
+    match op {
+        Vector::Int(op, lane) => (int(op) << 2) | lane_code(lane),
+        Vector::Mix(Mix::UnpackLow(lane)) => 0x40 | lane_code(lane),
+        Vector::Mix(Mix::UnpackHigh(lane)) => 0x44 | lane_code(lane),
+        Vector::Mix(Mix::PackSigned(lane)) => 0x48 | lane_code(lane),
+        Vector::Mix(Mix::PackUnsigned) => 0x4C,
+        Vector::Mix(Mix::MulWide) => 0x4D,
+        Vector::Mix(Mix::MulAdd) => 0x4E,
+        Vector::Mix(Mix::SumAbsDiff) => 0x4F,
+        Vector::Convert(Convert::Packed(from)) => 0x60 | size(from),
+        Vector::Convert(Convert::IntsToSingles) => 0x62,
+        Vector::Convert(Convert::IntsToDoubles) => 0x63,
+        Vector::Convert(Convert::SinglesToInts(truncate)) => 0x64 | u32::from(truncate),
+        Vector::Convert(Convert::DoublesToInts(truncate)) => 0x66 | u32::from(truncate),
+    }
+}
+
+/// 128 ビットの演算の未解釈の関数 (名前と値の種類): 成否、結果の四つの欄 (下位から)、後の MXCSR。入力は (種類の番号、一つ目の
+/// 四つの欄、二つ目の四つの値、MXCSR)。整数の演算の成否と後の MXCSR は使わず、MXCSR の入力は 0 にする。
+const VECTOR_FUNCTIONS: [(&str, &str); 6] = [("vok", "Bool"), ("vl0", "(_ BitVec 32)"), ("vl1", "(_ BitVec 32)"), ("vl2", "(_ BitVec 32)"), ("vl3", "(_ BitVec 32)"), ("vmx", "(_ BitVec 32)")];
 
 /// 浮動小数点の作用の未解釈の関数 (名前と値の種類): 成否、結果の下位と上位の欄、後の MXCSR。入力は
 /// (種類の番号、一つ目のオペランドの下位二つの欄、二つ目のオペランドの二つの値、MXCSR)。
@@ -144,9 +221,9 @@ const fn fault_addr(effect: Effect) -> Option<Value> {
     }
 }
 
-/// x87 の命令の計算の未解釈の関数 (名前と値の種類): 成否、後の状態、返す値、書くか、書く値の 32 ビットの欄 (下位から二つ)。入力は (命令の
-/// 番地、前の状態、読んだ値の二つの欄、メモリの相手の実効アドレス、EFLAGS)。
-const X87_FUNCTIONS: [(&str, &str); 6] = [("xok", "Bool"), ("xst", "(_ BitVec 32)"), ("xval", "(_ BitVec 32)"), ("xw", "Bool"), ("xl0", "(_ BitVec 32)"), ("xl1", "(_ BitVec 32)")];
+/// x87 の命令の計算の未解釈の関数 (名前と値の種類): 成否、後の状態、返す値、書くか、書く値の 32 ビットの欄 (下位から三つ)。入力は (命令の
+/// 番地、前の状態、読んだ値の三つの欄、メモリの相手の実効アドレス、EFLAGS)。
+const X87_FUNCTIONS: [(&str, &str); 7] = [("xok", "Bool"), ("xst", "(_ BitVec 32)"), ("xval", "(_ BitVec 32)"), ("xw", "Bool"), ("xl0", "(_ BitVec 32)"), ("xl1", "(_ BitVec 32)"), ("xl2", "(_ BitVec 32)")];
 
 /// 例外の番号 (違う例外は違う番号)。
 ///
@@ -257,8 +334,8 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
         let f = alloc::format!("{p}f{k}");
         let v = |value: Value| alloc::format!("{p}{}", value.0);
         if let Effect::X87(step) = *effect {
-            let [low, high] = step.src;
-            let args = alloc::format!("#x{:08x} {f} {} {} {} {}", step.at, v(low), v(high), v(step.offset), v(step.flags));
+            let [low, high, top] = step.src;
+            let args = alloc::format!("#x{:08x} {f} {} {} {} {} {}", step.at, v(low), v(high), v(top), v(step.offset), v(step.flags));
             for (name, sort) in X87_FUNCTIONS {
                 writeln!(out, "(define-fun {p}{name}{k} () {sort} ({name} {args}))").map_err(fmt)?;
             }
@@ -300,30 +377,24 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                 (m, x, mx)
             }
             Effect::XmmStore { xmm, lane, value } => (m, alloc::format!("(store {x} {} {})", xmm_index(xmm, lane), v(value)), mx),
-            Effect::Float(Float::Scalar { dst, size, .. } | Float::FromInt { dst, size, .. }) => {
-                let low = alloc::format!("(store {x} {} {p}flo{k})", xmm_index(dst, 0));
-                let written = match size {
-                    sake_cpu::ieee::Size::Single => low,
-                    sake_cpu::ieee::Size::Double => alloc::format!("(store {low} {} {p}fhi{k})", xmm_index(dst, 1)),
-                };
-                (m, written, alloc::format!("{p}fmx{k}"))
-            }
+            Effect::Float(Float::Scalar { dst, size, .. } | Float::FromInt { dst, size, .. }) => low_written(p, k, (m, &x), dst, size),
+            Effect::Float(Float::Resize { dst, from, .. }) => low_written(p, k, (m, &x), dst, from.other()),
             Effect::Mxcsr => {
                 writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {mx})").map_err(fmt)?;
                 (m, x, mx)
             }
-            Effect::Float(Float::Packed { dst, .. } | Float::FromInts { dst, values: _ }) => {
+            Effect::Float(Float::Packed { dst, .. } | Float::FromInts { dst, values: _ } | Float::Vector { dst, .. } | Float::Shift { dst, .. }) => {
                 let mut written = x;
                 for (at, name) in [(0, "flo"), (1, "fhi"), (2, "flou"), (3, "fhiu")] {
                     written = alloc::format!("(store {written} {} {p}{name}{k})", xmm_index(dst, at));
                 }
                 (m, written, alloc::format!("{p}fmx{k}"))
             }
-            Effect::Float(Float::ToInt { .. }) => {
+            Effect::Float(Float::ToInt { .. } | Float::CompareFlags { .. }) => {
                 writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {p}flo{k})").map_err(fmt)?;
                 (m, x, alloc::format!("{p}fmx{k}"))
             }
-            // 書く x87 の命令は、書くなら書く値の欄を書く (64 ビットは二つの欄、16 ビットは下位)。
+            // 書く x87 の命令は、書くなら書く値の欄を書く (64 ビットは二つの欄、80 ビットは三つ目の下位も、16 ビットは下位)。
             Effect::X87(step) => match step.stored_bits() {
                 Some(bits) => {
                     let addr = v(step.addr);
@@ -331,6 +402,9 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                     let mut stored = if bits == 16 { write(&m, &addr, &low, Width::W16) } else { write(&m, &addr, &low, Width::W32) };
                     if bits >= 64 {
                         stored = write(&stored, &alloc::format!("(bvadd {addr} #x00000004)"), &alloc::format!("{p}xl1{k}"), Width::W32);
+                    }
+                    if bits == 80 {
+                        stored = write(&stored, &alloc::format!("(bvadd {addr} #x00000008)"), &alloc::format!("{p}xl2{k}"), Width::W16);
                     }
                     (alloc::format!("(ite {p}xw{k} {stored} {m})"), x, mx)
                 }
@@ -357,6 +431,22 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
     Ok(())
 }
 
+/// XMM `dst` の最下位の欄 (大きさ `size`) だけを書く作用 `k` の後の (メモリ、XMM、MXCSR) の式 (`m`・`x` は作用の前)。
+///
+/// # 契約
+/// - 後: メモリはそのまま、XMM は単精度なら欄 0、倍精度なら欄 0 と 1 を作用の結果にし、MXCSR は作用の後の値
+///
+/// 篩型で絞らない: 番号はどの値でも (式の文字列に埋めるだけ)
+#[flux_rs::spec(fn(char, usize, (String, &str), u8, sake_cpu::ieee::Size) -> (String, String, String))]
+fn low_written(p: char, k: usize, (m, x): (String, &str), dst: u8, size: sake_cpu::ieee::Size) -> (String, String, String) {
+    let low = alloc::format!("(store {x} {} {p}flo{k})", xmm_index(dst, 0));
+    let written = match size {
+        sake_cpu::ieee::Size::Single => low,
+        sake_cpu::ieee::Size::Double => alloc::format!("(store {low} {} {p}fhi{k})", xmm_index(dst, 1)),
+    };
+    (m, written, alloc::format!("{p}fmx{k}"))
+}
+
 /// 作用 `k` の SSE の浮動小数点の作用 `float` の未解釈の関数の値を、名前の頭 `p` で `out` の末尾へ書く (`x`・`mx` は作用の前の XMM と
 /// MXCSR の名前。値の名前は頭 `p` と番号)。
 ///
@@ -375,22 +465,47 @@ fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&str, &str),
     let zero = String::from("#x00000000");
     let code = float_code(float);
     let operands = match float {
-        Float::Scalar { dst, low, high, op: _, size: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(low), v(high)])),
+        Float::Scalar { dst, low, high, op: _, size: _ } | Float::Resize { dst, low, high, from: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(low), v(high)])),
         Float::FromInt { dst, value, size: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(value), zero])),
         Float::ToInt { low, high, size: _, truncate: _ } => Some(([zero.clone(), zero], [v(low), v(high)])),
+        // 128 ビットの演算: 整数の演算は必ず成功して MXCSR を読まず変えず、変換は一つ目を読まない。
+        Float::Vector { op, dst, src } => {
+            let convert = matches!(op, Vector::Convert(_));
+            let [a0, a1, a2, a3] = [0, 1, 2, 3].map(|at| if convert { zero.clone() } else { lane(dst, at) });
+            let [b0, b1, b2, b3] = src.map(v);
+            let args = alloc::format!("#x{code:04x} {a0} {a1} {a2} {a3} {b0} {b1} {b2} {b3} {}", if convert { mx } else { &zero });
+            if convert {
+                writeln!(out, "(define-fun {p}fok{k} () Bool (vok {args}))\n(define-fun {p}fmx{k} () (_ BitVec 32) (vmx {args}))")?;
+            } else {
+                writeln!(out, "(define-fun {p}fok{k} () Bool true)\n(define-fun {p}fmx{k} () (_ BitVec 32) {mx})")?;
+            }
+            for (name, function) in [("flo", "vl0"), ("fhi", "vl1"), ("flou", "vl2"), ("fhiu", "vl3")] {
+                writeln!(out, "(define-fun {p}{name}{k} () (_ BitVec 32) ({function} {args}))")?;
+            }
+            None
+        }
+        Float::CompareFlags { a, low, high, size: _, signaling: _ } => Some(([lane(a, 0), lane(a, 1)], [v(low), v(high)])),
+        // シフト: 必ず成功し、MXCSR を読まず変えない。半分ごとの値は、その半分と量だけの関数。
+        Float::Shift { dst, count: [low, high], op: _, lane: _ } => {
+            writeln!(out, "(define-fun {p}fok{k} () Bool true)\n(define-fun {p}fmx{k} () (_ BitVec 32) {mx})")?;
+            for (name, half, first) in [("flo", "", 0), ("fhi", "", 0), ("flo", "u", 2), ("fhi", "u", 2)] {
+                writeln!(out, "(define-fun {p}{name}{half}{k} () (_ BitVec 32) ({name} #x{code:04x} {} {} {} {} {zero}))", lane(dst, first), lane(dst, first | 1), v(low), v(high))?;
+            }
+            None
+        }
         // CVTDQ2PD: 必ず成功し、MXCSR に依らず変えない。半分ごとの値は整数だけの関数。
         Float::FromInts { dst: _, values: [low, high] } => {
             writeln!(out, "(define-fun {p}fok{k} () Bool true)\n(define-fun {p}fmx{k} () (_ BitVec 32) {mx})")?;
             for (name, half, value) in [("flo", "", low), ("fhi", "", low), ("flo", "u", high), ("fhi", "u", high)] {
-                writeln!(out, "(define-fun {p}{name}{half}{k} () (_ BitVec 32) ({name} #x{code:02x} {zero} {zero} {} {zero} {zero}))", v(value))?;
+                writeln!(out, "(define-fun {p}{name}{half}{k} () (_ BitVec 32) ({name} #x{code:04x} {zero} {zero} {} {zero} {zero}))", v(value))?;
             }
             None
         }
         // パック: 下位の 64 ビットの組に関数を当てた後の MXCSR で上位の組に当てる。成否は両方、結果は組ごと。
         Float::Packed { dst, src: [s0, s1, s2, s3], op: _, size: _ } => {
-            let low = alloc::format!("#x{code:02x} {} {} {} {} {mx}", lane(dst, 0), lane(dst, 1), v(s0), v(s1));
+            let low = alloc::format!("#x{code:04x} {} {} {} {} {mx}", lane(dst, 0), lane(dst, 1), v(s0), v(s1));
             writeln!(out, "(define-fun {p}fmxa{k} () (_ BitVec 32) (fmx {low}))")?;
-            let high = alloc::format!("#x{code:02x} {} {} {} {} {p}fmxa{k}", lane(dst, 2), lane(dst, 3), v(s2), v(s3));
+            let high = alloc::format!("#x{code:04x} {} {} {} {} {p}fmxa{k}", lane(dst, 2), lane(dst, 3), v(s2), v(s3));
             writeln!(out, "(define-fun {p}fok{k} () Bool (and (fok {low}) (fok {high})))")?;
             for (name, args) in [("flo", &low), ("fhi", &low), ("fmx", &high)] {
                 writeln!(out, "(define-fun {p}{name}{k} () (_ BitVec 32) ({name} {args}))")?;
@@ -402,7 +517,7 @@ fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&str, &str),
         }
     };
     if let Some(([f0, f1], [s0, s1])) = operands {
-        let args = alloc::format!("#x{code:02x} {f0} {f1} {s0} {s1} {mx}");
+        let args = alloc::format!("#x{code:04x} {f0} {f1} {s0} {s1} {mx}");
         for (name, sort) in FLOAT_FUNCTIONS {
             writeln!(out, "(define-fun {p}{name}{k} () {sort} ({name} {args}))")?;
         }
@@ -433,18 +548,21 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     out.push_str("(define-fun phys ((v (_ BitVec 32))) (_ BitVec 32) (concat (frame ((_ extract 31 12) v)) ((_ extract 11 0) v)))\n");
     // メモリの違いは、違う番地 `probe` があることとして問う (配列どうしの等しさより速い)。
     out.push_str("(declare-const probe (_ BitVec 32))\n");
-    for (kind, bits) in [('r', 8), ('r', 16), ('r', 32), ('r', 64), ('r', 128), ('w', 8), ('w', 16), ('w', 32), ('w', 64), ('w', 80), ('w', 128)] {
+    for (kind, bits) in [('r', 8), ('r', 16), ('r', 32), ('r', 64), ('r', 80), ('r', 128), ('w', 8), ('w', 16), ('w', 32), ('w', 64), ('w', 80), ('w', 128)] {
         out.push_str(&alloc::format!("(declare-fun ok{kind}{bits} ((_ BitVec 32)) Bool)\n"));
     }
     // XMM と MXCSR、浮動小数点の作用の入力の組と、その未解釈の関数。XMM の違いは違う欄 `xprobe` があることとして問う。
     out.push_str("(declare-const xmm (Array (_ BitVec 5) (_ BitVec 32)))\n(declare-const mxcsr (_ BitVec 32))\n(declare-const xprobe (_ BitVec 5))\n");
+    for (name, sort) in VECTOR_FUNCTIONS {
+        out.push_str(&alloc::format!("(declare-fun {name} ((_ BitVec 16){} (_ BitVec 32)) {sort})\n", " (_ BitVec 32)".repeat(8)));
+    }
     for (name, sort) in FLOAT_FUNCTIONS {
-        out.push_str(&alloc::format!("(declare-fun {name} ((_ BitVec 8) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32)) {sort})\n"));
+        out.push_str(&alloc::format!("(declare-fun {name} ((_ BitVec 16) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32)) {sort})\n"));
     }
     // x87 の状態の印と、x87 の作用の未解釈の関数。
     out.push_str("(declare-const x87 (_ BitVec 32))\n(declare-fun xwait ((_ BitVec 32)) Bool)\n");
     for (name, sort) in X87_FUNCTIONS {
-        out.push_str(&alloc::format!("(declare-fun {name} ((_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32)) {sort})\n"));
+        out.push_str(&alloc::format!("(declare-fun {name} ((_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32)) {sort})\n"));
     }
     define(&mut out, 'a', a)?;
     define(&mut out, 'b', b)?;

@@ -8,7 +8,7 @@ use sake_x64::{Bank, ByteHigh, Reg, RegRef, Width, canonical};
 
 use crate::build::Builder;
 use crate::flags::Status;
-use crate::ir::{Bin, Value, Vector};
+use crate::ir::{Bin, Value, V128};
 
 use super::{Effect, X64};
 
@@ -26,7 +26,7 @@ pub(super) struct Exec<'a> {
     /// MXCSR。
     pub(super) mxcsr: Value,
     /// 命令の後の XMM (書くまでは命令の前の値)。
-    pub(super) xmm: [Vector; 16],
+    pub(super) xmm: [V128; 16],
     /// 次の命令の番地。
     pub(super) rip: u64,
     /// 命令の最後に行う書き込み。
@@ -399,6 +399,7 @@ impl Exec<'_> {
             | Op::Nop
             | Op::X87 { .. }
             | Op::Mmx { .. }
+            | Op::Sse(_)
             | Op::Trap(_)
             | Op::Syscall
             | Op::Cpuid

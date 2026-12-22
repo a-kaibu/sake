@@ -42,7 +42,7 @@ fn x64_blocks_and_their_rewrites_match_the_reference() {
     assert!(kept.wrapping_mul(5) < lifted.wrapping_mul(3), "値 {lifted} 個が {kept} 個にしか減らない");
     let kinds = [
         "Alu", "Test", "Mov", "MovExtend", "Lea", "Xchg", "Unary", "MulDiv", "Imul", "Shift", "DoubleShift", "Bit", "BitScan", "Bswap", "Xadd", "Cmpxchg", "Setcc", "Cmov", "Push", "Pop", "Leave",
-        "Lahf", "Sahf", "Flag", "Extend", "SignSplit", "Xlat", "Nop", "Jmp", "Jcc", "Call", "Ret", "Loop",
+        "Lahf", "Sahf", "Flag", "Extend", "SignSplit", "Xlat", "Nop", "Jmp", "Jcc", "Call", "Ret", "Loop", "Sse",
     ];
     let missing: Vec<&str> = kinds.into_iter().filter(|kind| !seen.contains(*kind)).collect();
     assert!(missing.is_empty(), "生成が届かない命令: {missing:?}");

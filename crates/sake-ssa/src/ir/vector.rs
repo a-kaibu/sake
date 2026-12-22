@@ -1,7 +1,7 @@
 //! 128 ビットの値 (v128) の演算。
 //!
 //! 一語の値と同じ番号の表に [`Node::Packed`](super::Node::Packed) として置き、番号の種類 ([`Kind`]) を
-//! [`Block::well_formed`](super::Block::well_formed) が確かめる。使う側の型は [`Vector`] で、一語の値と取り違えない。
+//! [`Block::well_formed`](super::Block::well_formed) が確かめる。使う側の型は [`V128`] で、一語の値と取り違えない。
 //! どの演算も Wasm の SIMD の一つか数個の命令で書ける。128 ビットの値を持たない CPU の演算の型は、値の無い [`NoVector`]。
 
 use alloc::string::String;
@@ -24,16 +24,16 @@ pub enum Kind {
 
 /// 128 ビットの値の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Vector(pub Value);
+pub struct V128(pub Value);
 
-impl Vector {
+impl V128 {
     /// 番号を `map` で置き換えたもの。
     ///
     /// # 契約
     /// - 後: `map` が返した番号の 128 ビットの値 @test(vector_nodes_mean_what_the_lane_functions_compute)
     #[must_use]
-    pub fn map(self, map: impl FnOnce(Value) -> Value) -> Vector {
-        Vector(map(self.0))
+    pub fn map(self, map: impl FnOnce(Value) -> Value) -> V128 {
+        V128(map(self.0))
     }
 }
 
@@ -241,19 +241,19 @@ pub enum Packed {
     /// 一語の下位の欄を、全ての欄に並べた値。
     Splat(Lane, Value),
     /// 二項演算。
-    Bin(VectorBin, [Vector; 2]),
+    Bin(VectorBin, [V128; 2]),
     /// 単項演算。
-    Un(VectorUn, Vector),
+    Un(VectorUn, V128),
     /// 全ての欄を、一語の値を欄のビットの数で割った余りだけずらす。
-    Shift(Shift, Lane, Vector, Value),
+    Shift(Shift, Lane, V128, Value),
     /// 覆いのビットが 1 の所は一つ目、0 の所は二つ目のビット。
-    Pick(Vector, [Vector; 2]),
+    Pick(V128, [V128; 2]),
     /// 二つの値を並べた 32 バイトから、番号 (32 で割った余り) のバイトを選ぶ。
-    Shuffle([Vector; 2], [u8; 16]),
+    Shuffle([V128; 2], [u8; 16]),
     /// 64 ビットの半分 (一語)。
-    Half(Vector, Half),
+    Half(V128, Half),
     /// 欄の最上位のビットを、欄の順に集めた一語。
-    Mask(Lane, Vector),
+    Mask(Lane, V128),
 }
 
 /// 簡約の結果。
@@ -314,7 +314,7 @@ pub trait Lanes: Copy + Debug + Eq + Hash {
 }
 
 /// 128 ビットの値を持たない CPU の演算 (値が無い)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NoVector {}
 
 impl Lanes for NoVector {
@@ -429,7 +429,31 @@ const fn within(half: Half, doubled: Lane, index: u32) -> u32 {
     }
 }
 
+/// 全ての幅の欄。
+const WIDTHS: [Lane; 4] = [Lane::B, Lane::W, Lane::D, Lane::Q];
+/// 符号の見方の両方。
+const SIGNS: [Sign; 2] = [Sign::Signed, Sign::Unsigned];
+/// 半分の両方。
+const HALVES: [Half; 2] = [Half::Low, Half::High];
+
 impl VectorBin {
+    /// 全ての演算 (欄の幅・符号・半分の組を一つずつ)。
+    ///
+    /// # 契約
+    /// - 後: 全ての演算を一度ずつ @test(vector_nodes_mean_what_the_lane_functions_compute)
+    pub fn every() -> impl Iterator<Item = VectorBin> {
+        use VectorBin as B;
+        let plain = [B::And, B::AndNot, B::Or, B::Xor, B::MulWord, B::MulDword, B::MulQword, B::MulAdd, B::Swizzle];
+        let lanes = WIDTHS.into_iter().flat_map(|width| [B::Add(width), B::Sub(width), B::Equal(width), B::Greater(width)]);
+        let short = Short::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| [B::Min(sign, width), B::Max(sign, width)])).flatten();
+        let above = Short::ALL.map(B::GreaterUnsigned);
+        let clamped = Tiny::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| [B::AddClamped(sign, width), B::SubClamped(sign, width)])).flatten();
+        let average = Tiny::ALL.map(B::Average);
+        let long = Short::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| HALVES.map(|half| B::MulLong(sign, half, width)))).flatten();
+        let narrow = Middle::ALL.into_iter().flat_map(|from| SIGNS.map(|sign| B::Narrow(sign, from)));
+        plain.into_iter().chain(lanes).chain(short).chain(above).chain(clamped).chain(average).chain(long).chain(narrow)
+    }
+
     /// 値。
     ///
     /// # 契約
@@ -490,6 +514,18 @@ impl VectorBin {
 }
 
 impl VectorUn {
+    /// 全ての演算 (欄の幅・符号・半分の組を一つずつ)。
+    ///
+    /// # 契約
+    /// - 後: 全ての演算を一度ずつ @test(vector_nodes_mean_what_the_lane_functions_compute)
+    pub fn every() -> impl Iterator<Item = VectorUn> {
+        use VectorUn as U;
+        let lanes = WIDTHS.into_iter().flat_map(|width| [U::Abs(width), U::Neg(width)]);
+        let extend = Short::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| HALVES.map(|half| U::Extend(sign, half, width)))).flatten();
+        let pairs = Tiny::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| U::AddPairs(sign, width)));
+        [U::Not, U::CountOnes].into_iter().chain(lanes).chain(extend).chain(pairs)
+    }
+
     /// 値。
     ///
     /// # 契約
@@ -581,7 +617,7 @@ impl Lanes for Packed {
             Datum::Word(word) => Some(word),
             Datum::Vector(_) => None,
         };
-        let vector = |value: Vector| match get(value.0)? {
+        let vector = |value: V128| match get(value.0)? {
             Datum::Vector(vector) => Some(vector),
             Datum::Word(_) => None,
         };
@@ -616,19 +652,19 @@ impl Lanes for Packed {
     }
 
     fn fold(self, packed: impl Fn(Value) -> Option<Packed>, word: impl Fn(Value) -> Option<u64>) -> Folded<Packed> {
-        let constant = |value: Vector| match packed(value.0) {
+        let constant = |value: V128| match packed(value.0) {
             Some(Packed::Const(bits)) => Some(bits),
             Some(_) | None => None,
         };
         // 使う値が全て定数なら畳む。
-        let known = |value: Value| word(value).map(Datum::Word).or_else(|| constant(Vector(value)).map(|bits| Datum::Vector(joined(bits))));
+        let known = |value: Value| word(value).map(Datum::Word).or_else(|| constant(V128(value)).map(|bits| Datum::Vector(joined(bits))));
         match self.apply(known) {
             Some(Datum::Word(value)) => return Folded::Word(value),
             Some(Datum::Vector(value)) => return Folded::New(Packed::Const(halves(value))),
             None => {}
         }
-        let zero = |value: Vector| constant(value) == Some([0, 0]);
-        let ones = |value: Vector| constant(value) == Some([u64::MAX; 2]);
+        let zero = |value: V128| constant(value) == Some([0, 0]);
+        let ones = |value: V128| constant(value) == Some([u64::MAX; 2]);
         match self {
             Packed::Half(a, half) => match (packed(a.0), half) {
                 (Some(Packed::Join([low, _])), Half::Low) => Folded::Same(low),

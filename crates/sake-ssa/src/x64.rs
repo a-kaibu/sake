@@ -17,7 +17,7 @@ use sake_x64::{Reg, Width, XmmReg};
 
 use crate::build::Breadth;
 use crate::ir::vector::Packed;
-use crate::ir::{EffectId, Kind, LazyKind, LazyOp, Value, Vector};
+use crate::ir::{EffectId, Kind, LazyKind, LazyOp, Value, V128};
 use crate::isa::{Action, Entry, Isa, LazyFlags, Operands, Read, Seen, Statepoint};
 
 mod arith;
@@ -100,7 +100,7 @@ pub struct State {
     /// 次の命令の番地。
     pub rip: Value,
     /// XMM レジスタ (番号の順)。
-    pub xmm: [Vector; 16],
+    pub xmm: [V128; 16],
 }
 
 /// [`State`] の値のうち、一語の数 (その後に XMM が並ぶ)。
@@ -162,7 +162,7 @@ pub enum Effect {
         /// 番地。
         addr: Value,
         /// 値。
-        value: Vector,
+        value: V128,
     },
     /// 条件が 0 でなければ、命令は完了しない (割り算の例外、正準でない分岐先、揃っていない番地)。
     Leave {

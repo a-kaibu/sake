@@ -7,7 +7,7 @@
 
 use alloc::vec::Vec;
 
-use crate::ir::{Bin, Block, Lazy, LazyOp, Node, Step, Un, Value};
+use crate::ir::{Lanes, Bin, Block, Lazy, LazyOp, Node, Step, Un, Value};
 use crate::isa::{Entry, Isa, LazyFlags, Statepoint, Word, amount};
 
 /// 全てのビット。

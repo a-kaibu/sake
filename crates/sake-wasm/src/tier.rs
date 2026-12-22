@@ -21,7 +21,7 @@ use sake_cpu::Reg;
 use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
 use sake_ssa::demand::{FlagsWrite, demand, flags_write, state_uses};
-use sake_ssa::ir::{Block, Input, Node, Step, Un, Value};
+use sake_ssa::ir::{Block, Effect, Input, Node, Step, Un, Unit, Value, X87Step};
 use sake_ssa::isa::{Isa, X86};
 use wasm_encoder::Instruction;
 
@@ -435,6 +435,14 @@ pub struct Prepared<M: Isa = X86> {
     pub deduped: bool,
 }
 
+/// 80 ビットの形でしか計算できない x87 の命令 ([`sake_ssa::ir::Lifted::wide`]) を持つブロックか。
+///
+/// # 契約
+/// - 後: そういう命令の作用が一つでもあれば真 @test(blocks_with_wide_instructions_take_the_extended_form)
+pub(crate) fn wide(block: &Block) -> bool {
+    block.effects.iter().any(|effect| matches!(effect, Effect::X87(X87Step { op: Unit::X87(lifted), .. }) if lifted.wide()))
+}
+
 /// `eip` から持ち上げ、簡約と重複ロードの削減をする (段ごとに計測器の枠に入る)。実行の統括と、生成した
 /// 命令を数える sake-bench が同じ道を通る。
 ///
@@ -499,7 +507,7 @@ pub(crate) fn optimize<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Pass
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 #[flux_rs::spec(fn(&Head, &Block) -> Option<Vec<u8>>)]
 pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
-    module_with_exits(head, block, true)
+    module_with_exits(head, block, true, sake_cpu::ieee::Size::Double)
 }
 
 /// 作用が局所変数の番号で受け取る値。XMM の欄の書き込みの値は使う所で積むので無い。
@@ -513,11 +521,11 @@ fn placed(effect: &sake_ssa::ir::Effect) -> impl Iterator<Item = Value> {
 
 /// # 契約
 /// - 拒む: module と同じ
-/// - 後: module と同じ境界の Wasm を作る。compact_exits は出口の命令の書き方だけを選ぶ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission)
+/// - 後: module と同じ境界の Wasm を作る。compact_exits は出口の命令の書き方だけを、native は `env.float` の無い頭のブロックが x87 を計算する精度を選ぶ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn(&Head, &Block, bool) -> Option<Vec<u8>>)]
-pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool) -> Option<Vec<u8>> {
+#[flux_rs::spec(fn(&Head, &Block, bool, sake_cpu::ieee::Size) -> Option<Vec<u8>>)]
+pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
     let times = block.checked_times()?;
     let last = *block.steps.last()?;
     let count = u32::try_from(block.steps.len()).ok()?;
@@ -546,7 +554,7 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
     let loops = repeats(block, last.after().eip);
     // x87 は、周の終わりのスタックの形が入口と同じときだけ周を繰り返す。
     let mmx_plan = mmx::Plan::new(block);
-    let x87_plan = x87::plan(block, loops, mmx_plan.any);
+    let x87_plan = x87::plan(block, loops, mmx_plan.any, x87::Form::of(head, native));
     let loops = x87_plan.loopable;
     // 読み書きが二つ以上か、読み書きのある周を繰り返しうるなら、表の先頭と領域の先頭を入口で一度だけ読む
     // (繰り返さない一つの読み書きなら読む回数は同じ)。

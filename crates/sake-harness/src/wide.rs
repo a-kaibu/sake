@@ -23,7 +23,20 @@ pub fn value(rng: &mut Rng) -> u64 {
         1 => rng.next(),
         2 | 3 => rng.next() & 0xFF,
         4 if rng.below(8) == 0 => CODE.wrapping_add(rng.below(0x40)),
+        5 => DATA.wrapping_add(0x100).wrapping_add(rng.below(0x3E0).wrapping_mul(16)),
         _ => DATA.wrapping_add(0x100).wrapping_add(rng.below(0x3E00)),
+    }
+}
+
+/// 128 ビットの値。8・16・32・64 ビットの欄の境界の値が並びやすい。
+pub fn vector(rng: &mut Rng) -> u128 {
+    const EDGES: [u16; 10] = [0, 1, 0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0x8080, 0xFFFE, 0xFFFF];
+    match rng.below(8) {
+        0 => 0,
+        1 => u128::MAX,
+        2 => u128::from(rng.below(0x100)),
+        3 | 4 => (0..8).fold(0, |value, _| value << 16 | u128::from(rng.pick(&EDGES).unwrap_or(0))),
+        _ => u128::from(rng.next()) << 64 | u128::from(rng.next()),
     }
 }
 
