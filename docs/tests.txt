@@ -30,6 +30,7 @@ sake win::d3dx9::asm::operand::tests::registers_split_into_bank_number_and_suffi
 sake win::d3dx9::asm::tests::messages_match_windows
 sake win::d3dx9::asm::tests::only_measured_mnemonics_answer
 sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_stage_is_ignored
+sake win::ddraw::d3d::hal::tests::only_aligned_quads_are_copies
 sake win::ddraw::desc::tests::any_ddraw_struct_round_trips
 sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_documented_offset
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
@@ -774,7 +775,7 @@ sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
 sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports every_table_function_is_exported_by_windows
-sake::exportsdi only_dinput8_is_listed_with_its_declared_names
+sake::exportsdi both_directinput_dlls_are_listed_with_their_declared_names
 sake::exportsux only_uxtheme_is_listed_with_its_declared_names
 sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
 sake::exportsxinput only_xinput_is_listed_with_its_declared_names
@@ -1003,6 +1004,8 @@ sake::guests d3d7fog::any_working_host_matches_windows
 sake::guests d3d7fog::the_default_host_matches_windows
 sake::guests d3d7hal::any_working_host_matches_windows
 sake::guests d3d7hal::the_default_host_matches_windows
+sake::guests d3d7halcopy::any_working_host_matches_windows
+sake::guests d3d7halcopy::the_default_host_matches_windows
 sake::guests d3d7idx::any_working_host_matches_windows
 sake::guests d3d7idx::the_default_host_matches_windows
 sake::guests d3d7light::any_working_host_matches_windows
@@ -1029,6 +1032,8 @@ sake::guests d3d7tri::any_working_host_matches_windows
 sake::guests d3d7tri::the_default_host_matches_windows
 sake::guests d3d7tss::any_working_host_matches_windows
 sake::guests d3d7tss::the_default_host_matches_windows
+sake::guests d3d7twice::any_working_host_matches_windows
+sake::guests d3d7twice::the_default_host_matches_windows
 sake::guests d3d7vb::any_working_host_matches_windows
 sake::guests d3d7vb::the_default_host_matches_windows
 sake::guests d3d7vert::any_working_host_matches_windows
@@ -1077,6 +1082,8 @@ sake::guests ddenumref::any_working_host_matches_windows
 sake::guests ddenumref::the_default_host_matches_windows
 sake::guests ddflip::any_working_host_matches_windows
 sake::guests ddflip::the_default_host_matches_windows
+sake::guests ddhold::any_working_host_matches_windows
+sake::guests ddhold::the_default_host_matches_windows
 sake::guests ddkey::any_working_host_matches_windows
 sake::guests ddkey::the_default_host_matches_windows
 sake::guests ddlegacy::any_working_host_matches_windows

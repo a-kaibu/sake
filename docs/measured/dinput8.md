@@ -21,7 +21,3 @@
 - SetDataFormat は構造体の大きさ 24 とデータの大きさ (4 の倍数) を確かめる。NULL は E_POINTER。取得している間は、正しい引数なら 0x800700AA。
 - SetCooperativeLevel は DISCL_EXCLUSIVE・NONEXCLUSIVE のちょうど一つと FOREGROUND・BACKGROUND のちょうど一つを求める。EXCLUSIVE | BACKGROUND は E_NOTIMPL、FOREGROUND の NULL のウィンドウは E_HANDLE、BACKGROUND の NULL は通る。取得している間は、旗やウィンドウが誤っていても 0x800700AA。
 - 形式を据えない Acquire は E_INVALIDARG。協調レベルを据えなくても、形式があれば取得できる。
-
-## 書き出す名前 (guest/exportsdi.golden、体験版 2037)
-
-- 関数は六つで、名前の順に DirectInput8Create・DllCanUnloadNow・DllGetClassObject・DllRegisterServer・DllUnregisterServer・GetdfDIJoystick。

@@ -1,9 +1,10 @@
 /*
- * 体験版 2037b2b61478 (Softpal の PAL.dll) が GetProcAddress で探す dinput8.dll の export する名前を書くゲスト。書き方は
- * guest/exports.c と同じ (guest/exports.golden と合わせて GetProcAddress の在る名前の表になる)。
+ * guest/exports.c と同じ書き方で、dinput.dll と dinput8.dll が export する名前を全て書くゲスト (体験版 9ecf は dinput.dll を
+ * 読み込んで DirectInputCreateA を GetProcAddress で引く)。guest/exports.golden と別の時に測ったので別の golden に置く。
  */
 #define EXPORTS_NAME "exportsdi"
 static const char *const dlls[] = {
+    "dinput.dll",
     "dinput8.dll",
 };
 #include "exports.c"

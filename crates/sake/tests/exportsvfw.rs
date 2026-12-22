@@ -9,5 +9,5 @@ use sake_testkit::EXPORTSVFW_GOLDEN;
 /// golden は msvfw32.dll の一つの DLL の行だけを持ち、その names= の数だけ、重なりの無い名前の行が続く。
 #[test]
 fn only_msvfw32_is_listed_with_its_declared_names() -> Result<(), String> {
-    common::listed("exportsvfw", EXPORTSVFW_GOLDEN, "msvfw32.dll", 0x2f)
+    common::listed("exportsvfw", EXPORTSVFW_GOLDEN, &[("msvfw32.dll", 0x2f)])
 }
