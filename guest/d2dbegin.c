@@ -130,6 +130,7 @@ void entry(void) {
         "BTRTE", "BTOTE", "BTOTRTFTE", "BTOTFTE", "TBTPTE", "TRTBTE", "TETE", "BTXTE", "BTXTFTE", "BTXTOTE", "BTOTXTE", "XBE",
         "BSE", "BLE", "SBE", "LBE", "BPSE", "BPLE", "BPSOE", "BPLOE", "BZE", "BPZE", "BPZOE", "BRZE", "ZBE", "BOZE", "BMRE", "BMPOE", "BQE", "BQOE", "BPCOE", "BCE",
         "BRFRE", "BXBE", "BOBE", "BBPE", "BBPOE", "BBFE", "BXFBE", "OEBE", "OFE", "PEBE", "PBOE",
+        "BXPFE", "BXPFOE", "BPXOFE", "BPXOFOE", "BPXFE", "BXPOFE", "BQPFE", "BQPFOE",
     };
     static const DWORD color[4] = {ONE, HALF, ZERO, ONE};
     void *second;
