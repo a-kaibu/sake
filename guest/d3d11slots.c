@@ -106,6 +106,7 @@ static void edges(const char *name, DWORD set, DWORD take, DWORD limit, void *a,
         put_value("set.first", first);
         put_value("many", many);
         slots("", take, limit);
+        removed("");
         CTX(SLOTS_CALL, set)(context, 0, limit, none);
     }
     CTX(SLOTS_CALL, set)(context, 0, limit, list);
@@ -121,6 +122,7 @@ static void edges(const char *name, DWORD set, DWORD take, DWORD limit, void *a,
         for (j = 0; j < limit + 2; j++) {
             shown(got[j]);
         }
+        removed("");
         done();
     }
     put_value("count.a", count(a));
@@ -202,6 +204,7 @@ static void stage(DWORD at, void *constants, void *other, void *vertex, void *sa
     edges("samplers", STAGES[at].set_samplers, STAGES[at].get_samplers, 16, sampler, second);
     CTX(SLOTS_CALL, STAGES[at].set_buffers)(context, 2, 1, &vertex);
     slots("constants.vertex", STAGES[at].get_buffers, 4);
+    removed("");
     ranges(at, constants, other);
     if (at == 5) {
         edges("resources", STAGES[at].set_resources, STAGES[at].get_resources, 128, srv, srv2);
