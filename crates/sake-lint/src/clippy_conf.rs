@@ -31,7 +31,7 @@ const TRANSCENDENTAL: [&str; 26] = [
     "sin", "cos", "tan", "sin_cos", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "exp", "exp2", "exp_m1", "ln", "ln_1p", "log", "log2", "log10", "powf", "powi", "cbrt", "hypot",
 ];
 /// clippy を走らせる、ワークスペースの外の crate。
-const OUTSIDE: [&str; 3] = ["checks/x86-oracle", "checks/testfloat", "fuzz"];
+const OUTSIDE: [&str; 4] = ["checks/x86-oracle", "checks/testfloat", "checks/sst", "fuzz"];
 /// ワークスペースの普段の clippy が見ない Rust に clippy を走らせる台本。
 const OUTSIDE_SH: &str = "scripts/ci/clippy-outside.sh";
 
@@ -119,7 +119,7 @@ fn utf16_to_string_allowed(repo: &mut Repo) {
 
 /// 自己試験: fuzz に clippy を走らせない。
 fn fuzz_unchecked(repo: &mut Repo) {
-    repo.edit(OUTSIDE_SH, |text| text.replace("checks/testfloat fuzz; do", "checks/testfloat; do"));
+    repo.edit(OUTSIDE_SH, |text| text.replace("checks/sst fuzz; do", "checks/sst; do"));
 }
 
 /// 規則。

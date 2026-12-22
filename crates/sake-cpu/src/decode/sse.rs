@@ -31,7 +31,7 @@ impl Mandatory {
         match prefixes.rep {
             Rep::Rep => Mandatory::Rep,
             Rep::Repne => Mandatory::Repne,
-            Rep::None if prefixes.narrow => Mandatory::Op,
+            Rep::None if prefixes.size_prefix => Mandatory::Op,
             Rep::None => Mandatory::None,
         }
     }
@@ -87,8 +87,8 @@ impl Rm {
 /// - 前: `cur` は接頭辞と 0x0F と番号 `opcode` を読み終えた位置 @caller
 /// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない形 (SSE3 以降・接頭辞の合わない形) は `Unsupported`、レジスタとメモリの形が合わなければ `Invalid`、MMX の番号の空きは `Invalid`
 /// - 後: SSE・SSE2 の命令なら `Op::Sse`、MM レジスタを読み書きする命令なら `Op::Mmx` の `Some`、他の 2 バイトの命令の番号なら `None` (何も読まない) @test(sse_instructions_match_the_cpu) @test(any_bytes_agree_with_iced)
-/// - 変える: cur.at
-/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+/// - 変える: cur.at, cur.stack_based
+/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[inline(never)]
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, opcode: u8) -> Result<Option<Op>, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
@@ -134,8 +134,8 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
 /// - 前: `opcode` は [`sse`] が浮動小数点の命令に振り分けた番号 @caller
 /// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない形は `Unsupported`、レジスタとメモリの形が合わなければ `Invalid`
 /// - 後: 番号と接頭辞の命令
-/// - 変える: cur.at
-/// - 失敗: 変えうる cur.at — 読めた分だけ進む
+/// - 変える: cur.at, cur.stack_based
+/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError>[#ok]
     ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError> {
@@ -310,8 +310,8 @@ impl Lanewise {
 /// - 前: `opcode` は [`sse`] が整数の命令に振り分けた番号と接頭辞 @caller
 /// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない形は `Unsupported`、レジスタとメモリの形が合わなければ `Invalid`
 /// - 後: 番号と接頭辞の命令
-/// - 変える: cur.at
-/// - 失敗: 変えうる cur.at — 読めた分だけ進む
+/// - 変える: cur.at, cur.stack_based
+/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError>[#ok]
     ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 fn integer_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError> {
