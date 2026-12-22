@@ -26,6 +26,8 @@ enum Left {
     Gdiplus,
     /// olepro32 の三通り: oleaut32 が先に無ければ oleaut32 の初期化の値、有って ole32 が無ければ 0、どちらも有れば変えない。
     Olepro,
+    /// opengl32 の三通り: combase も shell32 も先に無ければ combase の初期化の値、どちらか有って user32 が無ければ user32 の初期化の値、他は変えない。
+    Opengl,
     /// 測っていない。
     Unmeasured,
 }
@@ -48,6 +50,8 @@ enum Witness {
     Ole32,
     /// OLE の自動化。
     Oleaut32,
+    /// シェル。
+    Shell32,
     /// C の実行時の土台 (初期化が最後のエラーを 0 にする)。
     Ucrtbase,
     /// ウィンドウ。
@@ -70,6 +74,7 @@ impl Witness {
             Witness::Dxgi => "dxgi",
             Witness::Ole32 => "ole32",
             Witness::Oleaut32 => "oleaut32",
+            Witness::Shell32 => "shell32",
             Witness::Ucrtbase => "ucrtbase",
             Witness::User32 => "user32",
             Witness::Winmm => "winmm",
@@ -83,7 +88,7 @@ impl Witness {
 /// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadgl::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
 const fn rule(dll: Dll) -> Left {
     match dll {
-        Dll::Advapi32 | Dll::Appcore | Dll::Avrt | Dll::Hid | Dll::Kernel32 | Dll::Opengl32 | Dll::Psapi | Dll::Usp10 | Dll::Version | Dll::Xinput9_1_0 => Left::Kept,
+        Dll::Advapi32 | Dll::Appcore | Dll::Avrt | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Usp10 | Dll::Version | Dll::Xinput9_1_0 => Left::Kept,
         Dll::Combase | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),
         Dll::Dwrite => Left::Always(WinError::INSUFFICIENT_BUFFER),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
@@ -97,6 +102,7 @@ const fn rule(dll: Dll) -> Left {
         Dll::Shcore | Dll::Shlwapi | Dll::Winhttp | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
         Dll::Shell32 => Left::Shell,
         Dll::Gdiplus => Left::Gdiplus,
+        Dll::Opengl32 => Left::Opengl,
         Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         // sake の表は互換層だけの関数。
         Dll::Sake => Left::Unmeasured,
@@ -142,6 +148,11 @@ fn answer(left: Left, loaded: impl Fn(Witness) -> Option<bool>) -> Result<Option
         Left::Olepro => Ok(match (known(Witness::Oleaut32)?, known(Witness::Ole32)?) {
             (false, _) => Some(WinError::ENVVAR_NOT_FOUND),
             (true, false) => Some(WinError::SUCCESS),
+            (true, true) => None,
+        }),
+        Left::Opengl => Ok(match (known(Witness::Combase)? || known(Witness::Shell32)?, known(Witness::User32)?) {
+            (false, _) => Some(WinError::FILE_NOT_FOUND),
+            (true, false) => Some(WinError::SXS_KEY_NOT_FOUND),
             (true, true) => None,
         }),
         Left::Unmeasured => Err(Kernel32Case::ModuleSetUnmeasured),
