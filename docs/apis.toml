@@ -890,7 +890,7 @@ verified = ["stock.golden: extstyle.0x00000000, extstyle.0x00000005, extstyle.0x
 [[api]]
 module = "gdi32"
 name = "CreatePolygonRgn"
-contract = "多角形の領域を作る。整数の走査線で辺との交差を対にし、整数の x で両端を含まない (描画の Polygon の画素の中心の規則とは違う)。NULL や頂数が 2 より小さいか知らない形なら 0。"
+contract = "多角形の領域を作る。整数の走査線で辺との交差を両端 ceil の画素にしてから対にし、左は含み右は含まない (kikizake region-32 の poly 群で測定。描画の Polygon の画素の中心の規則とは違う)。NULL や頂数が 2 より小さいか知らない形なら 0。"
 unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint", "Gdi32Case::HandlesExhausted"]
 verified = ["gdirgn2.golden: polygon, data.tri, null.poly"]
 
@@ -907,6 +907,20 @@ name = "CreateRectRgnIndirect"
 contract = "RECT の対角の二点を並べ直して矩形の領域を作る。NULL なら 0。"
 unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: createrect"]
+
+[[api]]
+module = "gdi32"
+name = "CreateRoundRectRgn"
+contract = "角の丸い矩形の領域を作る。領域は右と下が 1 画素内側。角が 1 以下ならただの矩形、角が両方の次元で箱以上なら箱の楕円、他は角の走査 (大きい箱で測った roundinsets の表、無い大きさは楕円で近似。小さい箱の幅依存は未測定) (rgprobe3・11・27)。領域は右と下が 1 内側。"
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::HandlesExhausted"]
+verified = ["gdirgn2.golden: roundrectrgn, data.rr"]
+
+[[api]]
+module = "gdi32"
+name = "SetRectRgn"
+contract = "領域のハンドルなら中身を矩形に張り替えて 1。NULL や領域でないハンドルなら 0。対角の二点の順は任意。"
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+verified = ["gdirgn2.golden: setrectrgn, data.setrect, setrect.rev, data.rev, setrect.empty, data.empty, null.setrect"]
 
 [[api]]
 module = "kernel32"

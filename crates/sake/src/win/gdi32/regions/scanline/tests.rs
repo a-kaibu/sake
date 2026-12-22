@@ -3,8 +3,8 @@
 
     use proptest::prelude::*;
     use super::*;
-    use super::polygon::{clamp64, pair_crossings, Crossing};
-    use crate::win::division::{ceil_div, floor_div};
+    use super::polygon::clamp64;
+    use crate::win::division::ceil_div;
 
     fn area() -> impl Strategy<Value = Area> {
         (-8i64..8, -8i64..8, 1i64..6, 1i64..6).prop_map(|(left, top, width, height)| Area { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) })
@@ -33,6 +33,37 @@
 
     fn rows_cover(rows: &[Area], x: i64, y: i64) -> bool {
         rows.iter().any(|row| row.contains(x, y))
+    }
+
+    /// オラクルの交差 (本実装とは独立に向きも持つ)。
+    struct Crossing {
+        num: i128,
+        den: i128,
+        updown: i64,
+    }
+
+    /// 交差を対にする (塗りの形で) — 厳密な有理数の順で組むオラクル。
+    fn pair_crossings(crossings: &[Crossing], winding: bool) -> Vec<(&Crossing, &Crossing)> {
+        let mut spans = Vec::new();
+        if winding {
+            let mut depth: i64 = 0;
+            let mut start: Option<&Crossing> = None;
+            for c in crossings {
+                let was = depth;
+                depth = depth.saturating_add(c.updown);
+                if was == 0 && depth != 0 {
+                    start = Some(c);
+                } else if was != 0 && depth == 0 && let Some(lo) = start.take() {
+                    spans.push((lo, c));
+                }
+            }
+        } else {
+            let mut iter = crossings.iter();
+            while let (Some(lo), Some(hi)) = (iter.next(), iter.next()) {
+                spans.push((lo, hi));
+            }
+        }
+        spans
     }
 
     /// 元の全辺走査による交差。小さい座標では i128 の正確な算術と元の i64 の算術は同じ。
@@ -67,7 +98,8 @@
         while y <= ymax {
             let crossings = naive_crossings_at(verts, y);
             for (lo, hi) in pair_crossings(&crossings, winding) {
-                let left = clamp64(floor_div(lo.num, lo.den).saturating_add(1));
+                // 実機の規則: 両端 ceil で、左は含み右は含まない (kikizake region-32 の poly 群)。
+                let left = clamp64(ceil_div(lo.num, lo.den));
                 let right = clamp64(ceil_div(hi.num, hi.den));
                 if right > left {
                     out.push(Area { left, top: y, right, bottom: y.saturating_add(1) });

@@ -5,6 +5,7 @@
 //! 左から右へ並ぶ。GetRegionData の並びがこの正規の形。
 
 use crate::win::cases::Gdi32Case;
+use sake_cpu::integer::saturating_usize_from_i128;
 use crate::guest::Va;
 use crate::end::End;
 use crate::win::api::{Api, api, read_rect_16, unsupported};
@@ -15,16 +16,19 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 mod elliptic;
+mod roundinsets;
 mod scanline;
 pub(crate) use elliptic::rows as elliptic_rows;
 pub(crate) use scanline::{Mode, combine_scanline, pair_sorted_crossings as pair_sorted_crossings_pub, polygon_rows_integer as polygon_rows_integer_pub, polygon_rows_scaled as polygon_rows_scaled_pub};
 use scanline::polygon_rows;
 
 /// 領域の関数。
-pub static APIS: [Api; 12] = [
+pub static APIS: [Api; 14] = [
     api!(Gdi32, "CreateEllipticRgn", create_elliptic_rgn),
     api!(Gdi32, "CreateRectRgn", create_rect_rgn),
+    api!(Gdi32, "CreateRoundRectRgn", create_round_rect_rgn),
     api!(Gdi32, "CreateRectRgnIndirect", create_rect_rgn_indirect),
+    api!(Gdi32, "SetRectRgn", set_rect_rgn),
     api!(Gdi32, "CombineRgn", combine_rgn),
     api!(Gdi32, "PtInRegion", pt_in_region),
     api!(Gdi32, "RectInRegion", rect_in_region),
@@ -87,6 +91,30 @@ pub(crate) fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, regio
 
 /// 楕円の領域を作る。
 ///
+/// 矩形で領域を張り替える — 実機は領域のハンドルなら中身を矩形に置き換える (rgprobe)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 領域のハンドルなら中身を矩形にして 1。NULL や領域でないハンドルなら 0。対角の二点の順は任意
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn set_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, l, t, r, b): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    if rgn == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let area = ordered_box([l, t, r, b].map(u32::cast_signed));
+    match ctx.dll_mut().get_mut(Hgdi(rgn)) {
+        Some(Object::Region(region)) => {
+            *region = Region::rect(area);
+            Ok(Reply::Return(1))
+        }
+        _ => Ok(Reply::Return(0)),
+    }
+}
+
 /// # 契約
 /// - 拒む: ハンドルの番号が尽きたら `End`
 /// - 後: 楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域 (ハンドルはできる)。幅と高さが 1 から 16 なら実機で測った行ごとの区間 @test(sake::guests gdiellrgn::the_default_host_matches_windows)
@@ -99,24 +127,135 @@ fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32,
     let Area { left, top, right, bottom } = ordered_box([l, t, r, b].map(u32::cast_signed));
     let width = right.saturating_sub(left);
     let height = bottom.saturating_sub(top);
-    let mut areas: Vec<Area> = Vec::new();
-    for (row, x0, x1) in elliptic::rows(width, height) {
-        let area = Area {
-            left: left.saturating_add(x0),
-            top: top.saturating_add(row),
-            right: left.saturating_add(x1),
-            bottom: top.saturating_add(row).saturating_add(1),
+    // 縮退の規則 (rgprobe2): 幅か高さが 0 でもう片方が 2 以上なら細い矩形が残る。
+    // 幅 0 なら左へ 1 ずれた幅 1 の列 (高さ−1 行)、高さ 0 なら上へ 1 ずれた高さ 1 の行 (幅−1 列)。
+    // 両方 0 なら左上へ 1 ずれた 1 画素。幅 1・高さ 1 は空。
+    if width == 0 || height == 0 {
+        let mut areas: Vec<Area> = Vec::new();
+        let degenerate = match (width, height) {
+            (0, 0) => Some(Area { left: left.wrapping_sub(1), top: top.wrapping_sub(1), right: left, bottom: top }),
+            (0, h) if h >= 2 => Some(Area { left: left.wrapping_sub(1), top, right: left, bottom: top.wrapping_add(h).wrapping_sub(1) }),
+            (w, 0) if w >= 2 => Some(Area { left, top: top.wrapping_sub(1), right: left.wrapping_add(w).wrapping_sub(1), bottom: top }),
+            _ => None,
         };
-        if let Some(last) = areas.last_mut()
-            && last.left == area.left && last.right == area.right && last.bottom == area.top
-        {
-            last.bottom = area.bottom;
+        if let Some(area) = degenerate {
+            areas.push(area);
+        }
+        let handle = insert_region(ctx, "CreateEllipticRgn", Region::of_sorted(areas))?;
+        return Ok(Reply::Return(handle));
+    }
+    let handle = insert_region(ctx, "CreateEllipticRgn", Region::of_sorted(elliptic_bands(width, height, left, top)))?;
+    Ok(Reply::Return(handle))
+}
+
+/// # 契約
+/// - 拒む: ハンドルの番号が尽きたら `End`
+/// - 後: 角の丸い矩形の領域を作ってハンドルを返す。領域は右と下が 1 画素内側。角の走査は
+///   大きい箱で測った表 (roundinsets) で、表に無い大きさは楕円の走査で近似する。
+///   小さい箱での幅依存と角の縮小は未測定
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn create_round_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b, cw, ch): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let area = ordered_box([l, t, r, b].map(u32::cast_signed));
+    let width = area.right.saturating_sub(area.left);
+    let height = area.bottom.saturating_sub(area.top);
+    // 角が 1 以下ならただの矩形 (右と下は 1 内側 — rgprobe3 の c0,0 と c1,1)。
+    let (cw, ch) = (i64::from(cw.cast_signed()).abs(), i64::from(ch.cast_signed()).abs());
+    if cw <= 1 || ch <= 1 || width <= 1 || height <= 1 {
+        let plain = Area { left: area.left, top: area.top, right: area.right.wrapping_sub(1), bottom: area.bottom.wrapping_sub(1) };
+        let handle = insert_region(ctx, "CreateRoundRectRgn", Region::rect(plain))?;
+        return Ok(Reply::Return(handle));
+    }
+    // 角が両方の次元で箱以上なら、領域は箱の楕円そのもの (rgprobe27 — c20x18・c30x25 とも
+    // ellipse 20x18 と一致した)。
+    if cw >= width && ch >= height {
+        let handle = insert_region(ctx, "CreateRoundRectRgn", Region::of_sorted(elliptic_bands(width, height, area.left, area.top)))?;
+        return Ok(Reply::Return(handle));
+    }
+    // 角は箱を超えない大きさに縮む (rgprobe11)。走査は roundinsets の表、無ければ楕円で近似。
+    let corner_w = cw.min(width);
+    let corner_h = ch.min(height);
+    let rows = height.wrapping_sub(1).max(0);
+    let mut insets: Vec<i64> = Vec::with_capacity(saturating_usize_from_i128(i128::from(rows)));
+    let ell_rows: Vec<(i64, i64, i64)> = if roundinsets::corner_insets(corner_w, corner_h).is_none() {
+        elliptic::rows(corner_w.saturating_add(2), corner_h.saturating_add(2))
+    } else {
+        Vec::new()
+    };
+    for row in 0..rows {
+        let top_inset = roundinsets::corner_insets(corner_w, corner_h)
+            .and_then(|seq| seq.get(saturating_usize_from_i128(i128::from(row))).copied())
+            .map(i64::from)
+            .or_else(|| {
+                ell_rows.iter().find(|(r, _, _)| *r == row).map(|(_, x0, _)| *x0)
+            })
+            .unwrap_or(0);
+        insets.push(top_inset);
+    }
+    // 上の角は行そのまま、下の角は行を逆に読む。重なるときは大きい方。
+    let scans = (0..rows).map(|row| {
+        let top = insets.get(saturating_usize_from_i128(i128::from(row))).copied().unwrap_or(0);
+        let bottom = insets.get(saturating_usize_from_i128(i128::from(rows.saturating_sub(1).saturating_sub(row)))).copied().unwrap_or(0);
+        let inset = top.max(bottom).max(0);
+        Area {
+            left: area.left.saturating_add(inset),
+            top: area.top.saturating_add(row),
+            right: area.right.saturating_sub(1).saturating_sub(inset),
+            bottom: area.top.saturating_add(row).saturating_add(1),
+        }
+    });
+    let handle = insert_region(ctx, "CreateRoundRectRgn", Region::of_sorted(merge_rows(scans)))?;
+    Ok(Reply::Return(handle))
+}
+
+/// 楕円の走査の行を箱 (left, top) に置いて矩形の帯にする (接した行は縦に繋げる)。
+///
+/// # 契約
+/// - 拒む: 失敗しない
+/// - 後: 幅 `width`・高さ `height` の楕円の走査の行の帯 (空の行は無い)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 座標はどの値でも (算術するだけ)
+#[flux_rs::spec(fn(i64, i64, i64, i64) -> Vec<Area>)]
+fn elliptic_bands(width: i64, height: i64, left: i64, top: i64) -> Vec<Area> {
+    merge_rows(elliptic::rows(width, height).into_iter().map(|(row, x0, x1)| Area {
+        left: left.saturating_add(x0),
+        top: top.saturating_add(row),
+        right: left.saturating_add(x1),
+        bottom: top.saturating_add(row).saturating_add(1),
+    }))
+}
+
+/// 行ごとの走査を矩形の帯に併合する — 空の行を落とし、左右の同じ接した行は縦に繋げる。
+///
+/// # 契約
+/// - 前: `scans` は上の行から順に並ぶ
+/// - 拒む: 失敗しない
+/// - 後: 空でない走査の帯 (接した同じ幅の行は一つの矩形)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn<S>(S) -> Vec<Area>)]
+fn merge_rows<S: Iterator<Item = Area>>(scans: S) -> Vec<Area> {
+    let mut areas: Vec<Area> = Vec::new();
+    for scan in scans {
+        if scan.right <= scan.left {
             continue;
         }
-        areas.push(area);
+        if let Some(last) = areas.last_mut()
+            && last.left == scan.left && last.right == scan.right && last.bottom == scan.top
+        {
+            last.bottom = scan.bottom;
+            continue;
+        }
+        areas.push(scan);
     }
-    let handle = insert_region(ctx, "CreateEllipticRgn", Region::of_sorted(areas))?;
-    Ok(Reply::Return(handle))
+    areas
 }
 
 /// 領域の対角の二点はどの順でもよい (kikizake region の combine 系列)。
