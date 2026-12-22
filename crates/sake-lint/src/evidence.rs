@@ -53,6 +53,8 @@ pub(crate) const GOLDEN_RULE: Rule = Rule {
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("! python -B scripts/ci/timer_resolution.py", "false")),
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace(" || python -B scripts/ci/timer_resolution.py --after", "")),
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("then run_native_timed", "then run_native")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("|waitcycle)", ")")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("run_on_sake 0 1 \"${alone[@]}\" || failed=1\n", "")),
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("export PYTHONUTF8=1\n", "")),
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("wait \"$release\" || released=$?\n", "")),
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("local root=\"target/sake-guest-$worker\"", "local root=\"$out\"")),
@@ -157,7 +159,7 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         report.add(WINDOWS_SH, 1, "Windows の Python が標準出力を UTF-8 で書かない (既定の 1252 では日本語の行で落ちる)");
     }
     if !TIMER_CALLS.iter().all(|call| repo.text(WINDOWS_SH).contains(call)) {
-        report.add(WINDOWS_SH, 1, "sleepgrid と tickcount の測りの前と、記録と違った測りの直後に、時計の割り込みが既定の間隔であることを確かめていない (他のプロセスが細かくしている間は既定の分解能を測れない)");
+        report.add(WINDOWS_SH, 1, "timeBeginPeriod を呼ぶゲストの測りの前と、記録と違った測りの直後に、時計の割り込みが既定の間隔であることを確かめていない (他のプロセスが細かくしている間は既定の分解能を測れない)");
     }
     if !SEPARATE.iter().all(|step| repo.text(WINDOWS_SH).contains(step)) {
         report.add(WINDOWS_SH, 1, format!("並べて動かす sake の組が自分の写し (C:\\) を持たないか、実機の比較がビルドの終わりを待たない: {SEPARATE:?}"));
@@ -202,6 +204,12 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         }
         earlier_input |= text.contains("SendInput(") || text.contains("take_last_input()");
     }
+    let mut timed: Vec<&str> = guests.iter().map(|(_, guest)| guest).filter(|guest| guest.golden && repo.text(&format!("guest/{}.c", guest.name)).contains("timeBeginPeriod(")).map(|guest| guest.name.as_str()).collect();
+    timed.sort_unstable();
+    let timed = format!("\ntimed='^({})$'\n", timed.join("|"));
+    if !repo.text(WINDOWS_SH).contains(&timed) {
+        report.add(WINDOWS_SH, 1, format!("timeBeginPeriod を呼ぶゲストの一覧が、実際に呼ぶものと違う: {timed}"));
+    }
     if !repo.text(GUEST_BIN).contains(GUEST_BIN_WRITES) {
         report.add(GUEST_BIN, 1, format!("{WINDOWS_SH} が実機で動かすゲストを sake_testkit::GUESTS から書き出していない"));
     }
@@ -217,12 +225,12 @@ const LIST_CALLS: [&str; 5] = [
 ];
 /// 既定の分解能を測るゲストの前と、記録と違った測りの直後に、時計の割り込みの間隔を確かめる呼び出し。
 const TIMER_CALLS: [&str; 3] = [
-    "if [[ \"$name\" =~ ^(sleepgrid|tickcount)$ ]]; then run_native_timed \"$name\"; else",
+    "if [[ \"$name\" =~ $timed ]]; then run_native_timed \"$name\"; else",
     "if ! python -B scripts/ci/timer_resolution.py; then",
     "\"target/windows-$name.txt\" || python -B scripts/ci/timer_resolution.py --after; then",
 ];
 /// 並べて動かすものが互いに乱さないための手順: ビルドの終わりを待ってから実機の時刻を測り、sake の組は自分の写しで動かす。
-const SEPARATE: [&str; 3] = ["\nwait \"$release\" || released=$?\n", "local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts"];
+const SEPARATE: [&str; 5] = ["\nwait \"$release\" || released=$?\n", "local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts", "if [[ \"$name\" =~ $timed ]]; then alone+=(\"$name\"); else together+=(\"$name\"); fi\n", "\ndone\nrun_on_sake 0 1 \"${alone[@]}\" || failed=1\n"];
 /// 実機の出力と比べる sake の実ホストは、書体の一覧も実機で測ったものにする (試験の `FontList::Measured` と同じ)。
 const MEASURED_LIST: &str = " run \"$(exe_of \"$name\" \"$root\")\" --fonts target/fonts --measured-font-list ";
 /// sake-guest が全てのゲストを書き出す所。

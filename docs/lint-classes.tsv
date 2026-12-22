@@ -29,6 +29,7 @@ compat-titles	意味
 contracts	方針	全ての関数に契約
 cpu-approximation	番人	d3dx9 の計算の近似は型 Single の reciprocal・reciprocal_root だけが行う。答えの語を golden に書くかはゲストの C のソースの話で、Rust の型では表せない
 crt-extended	意味	
+crt-handlers	意味	
 crt-ledger	意味	
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 d3d9-rows	意味	
@@ -39,6 +40,7 @@ disk-changes-noted	意味
 dll-layout	意味	
 dll-measured	意味	
 doc-paths	体裁	文書の道の古さ (誤りではなく文書の手入れ)
+drawing-deferred	番人	win::drawing::Drawing (欄はモジュールの中だけで、画素は命令を塗ってからしか読めない)。規則は描く・消す・見せる道が塗る口を呼ぶことを止める
 dup	方針	DRY (こた 2026-11-21)
 escape-comments	方針	プロジェクトの指示 (コメントで実装を逃れない)
 exceptions-ledger	方針	例外の台帳
@@ -56,6 +58,7 @@ gdi-rows	番人	面の帯 Band の read_row・write_row。規則は描画が画�
 geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の型を作ることを止める
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
+guest-option-size	番人	ゲストの getsockopt は guest/sock.h の ask_option だけが呼び、置き場より長い長さは clang の diagnose_if が翻訳の誤りにする (試験 an_option_longer_than_its_buffer_does_not_compile)。規則はその口を通らない呼び出しと、検査を外すことを止める
 guest-seh	意味	
 guest-shared-answers	意味	
 guest-stack-depth	意味	
@@ -77,6 +80,7 @@ link-sets	意味
 link-table-owner	意味	
 links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
+machine-ids	方針	公開のリポジトリに、測った人の機械の装置を書かない
 masked-oracles	意味	
 measured-tables	意味	
 merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルと道具の配布物を置かない

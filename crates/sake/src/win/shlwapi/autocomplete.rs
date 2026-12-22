@@ -19,7 +19,7 @@ use super::needs;
 
 /// Edit の自動補完の関数。
 pub static APIS: [Api; 1] = [
-    api!(Shlwapi, "SHAutoComplete", sh_auto_complete),
+    api!(Shlwapi, "SHAutoComplete", sh_auto_complete, loads Unmeasured),
 ];
 
 /// SHACF_FILESYS_ONLY。

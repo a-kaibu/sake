@@ -29,7 +29,7 @@ use crate::win::Reply;
 
 /// 実行ファイルを起こす関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "ShellExecuteExA", shell_execute_ex_a),
+    api!(Shell32, "ShellExecuteExA", shell_execute_ex_a, loads Unmeasured),
 ];
 
 /// SHELLEXECUTEINFOA の大きさ (cbSize の値)。

@@ -4,8 +4,8 @@
 #   flux-tool.sh       入っていなければ入れる
 #   flux-tool.sh key   CI のキャッシュの鍵 (`key=…`) を書く
 #
-# PR の run は道具のキャッシュを残せず、main の push は検査 (flux) を走らせない。main の run のジョブ flux-tool が有無だけを見て、
-# 無いとき (消されたときと revision を変えたとき) に作って残す。
+# PR の run の残すキャッシュは他の PR から見えない。main の run のジョブ flux-main が、無いとき (消されたときと revision を変えたとき) に
+# 作って残す。鍵には、このファイルの注釈を入れない。
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -16,7 +16,7 @@ if [ -z "$rev" ]; then
     exit 1
 fi
 if [ "${1:-}" = key ]; then
-    made="$(cat rust-toolchain.toml scripts/ci/flux-tool.sh | sha256sum | cut -c1-12)"
+    made="$(cat rust-toolchain.toml <(grep -v '^ *#' scripts/ci/flux-tool.sh) | sha256sum | cut -c1-12)"
     echo "key=flux-tool-$rev-$made"
     exit 0
 fi
