@@ -69,9 +69,26 @@
 
 - 序数 1 は DirectSoundCreate、2 は DirectSoundEnumerateA、11 は DirectSoundCreate8。
 
+## 装置の GUID (guest/dsguid.golden、808 実機、2026-12-22、体験版 4025)
+
+- DirectSoundCreate・DirectSoundCreate8・IDirectSound::Initialize は同じ GUID を受ける: NULL、16 バイトとも 0、DSDEVID_DefaultPlayback、
+  DSDEVID_DefaultVoicePlayback、列挙した装置の GUID。どれも GetCaps の旗は 0xF1F。体験版 4025 は 0 の GUID で作る。
+- 録音の既定の GUID (DSDEVID_DefaultCapture・DSDEVID_DefaultVoiceCapture) と知らない GUID は DSERR_NODRIVER (0x88780078)、最後のエラー 0 で、
+  出力先に触れない。
+- 出力先 NULL (E_INVALIDARG)、集約 (CLASS_E_NOAGGREGATION)、GUID の順に確かめ、前の二つは最後のエラーを変えない。
+- 使える装置の Initialize は GUID を見ずに DSERR_ALREADYINITIALIZED。DSERR_NODRIVER になった装置は、正しい GUID でやり直せる。
+
 ## 装置の GUID・一次バッファの旗 (guest/dsdesc.golden、体験版 4907)
 
 - 序数 1 は DirectSoundCreate、序数 2 は DirectSoundEnumerateA。
 - DirectSoundEnumerateA の渡した GUID はどれも DirectSoundCreate で作れる (IDirectSound8 の照会は E_NOINTERFACE のまま)。無い GUID は DSERR_NODRIVER (0x88780078) で出力先に触れない。
 - DirectSoundCreate の装置も 0x24 バイトの DSBUFFERDESC を受ける。協調レベルを据える前でも、一次 (旗 5) と二次 (旗 0) を作れる。
 - 一次バッファは STATIC (0x2)・CTRLFREQUENCY (0x20)・CTRLPOSITIONNOTIFY (0x100)・CTRLFX (0x200)・GLOBALFOCUS (0x8000) のどれかがあると E_INVALIDARG。LOCHARDWARE・LOCSOFTWARE・CTRL3D・CTRLPAN・CTRLVOLUME・STICKYFOCUS・GETCURRENTPOSITION2 は受け、GetCaps の旗は渡した旗と LOCSOFTWARE の論理和。LOCDEFER (0x40000) は 0x24 バイトなら受け、0x14 バイトでは E_INVALIDARG。
+
+## 複製と制御の旗 (guest/dsdup8.golden、体験版 e155)
+
+- DirectSoundCreate8 と DirectSoundCreate の装置の DuplicateSoundBuffer は同じ答え。複製は元の GetCaps の旗・音量・パン・周波数を写し、位置は 0。
+  中身は元と共有し、元を手放した後も残る。後から変えた音量と位置は互いに独立。成功しても最後のエラーは ERROR_SXS_KEY_NOT_FOUND
+- 8 の装置の複製は IDirectSoundBuffer8 の照会に自身を返し、7 の装置の複製は E_NOINTERFACE
+- 音量・パン・周波数の制御の旗 (0x80・0x40・0x20) の無いバッファは、読むのも変えるのも DSERR_CONTROLUNAVAIL で、出力先に触れない。
+  範囲の外の値と NULL の出力先の E_INVALIDARG が先

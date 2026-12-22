@@ -31,6 +31,7 @@ pub(crate) const SCOPE: [&str; 14] = [
     "crates/sake-ssa/src/",
     "crates/sake-wasm/src/",
     "crates/sake-wasmi/src/",
+    "crates/sake-win16/src/",
 ];
 
 /// 範囲の中の、試験と証明でないファイル。

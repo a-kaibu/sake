@@ -2,10 +2,8 @@
 
 - guards SHARD COUNT: docs/guards.toml の約束ごとに、守る関数 (functions) の全ての変異を当て、約束の試験の
   binary (tests の名前の binary の部分) が全て捕まえることを確かめる (週次)。
-- pr BASE: PR ごとの最小の変異試験。BASE からの差分の行の変異が PR_LIMIT 件以下なら一つのジョブで全て当て、超えれば
-  夜間 (nightly.yml) に回す (こた 2026-12-20: PR ごとの変異試験は最低限、残りは夜間バッチ)。
-- plan BASE: BASE からの差分の行の変異の数から、diff の shard の数を決めて GitHub Actions の出力の形で書く (夜間)。
-- diff BASE SHARD COUNT: BASE からの差分の行の変異だけを当てる (夜間の一つの shard)。
+- plan BASE: BASE からの差分の行の変異の数から、diff の shard の数を決めて GitHub Actions の出力の形で書く (毎朝)。
+- diff BASE SHARD COUNT: BASE からの差分の行の変異だけを当てる (毎朝の一つの shard)。
 - rotate SHARD COUNT: ワークスペースの全ての変異を ROTATION 個に分け、週ごとに COUNT 個ずつ回して当てる (週次)。
 
 生き残った変異は、台帳に載るものだけを許す (台帳は減る一方: 新しい生き残りは失敗、台帳にあるのに捕まった
@@ -33,19 +31,17 @@ TESTS = ROOT / "docs/tests.txt"
 # 週次の回転で全ての変異を分ける数。COUNT 個ずつ回すので ROTATION / COUNT 週で一周する。
 ROTATION = 128
 OUT = ROOT / "mutants.out"
-# PR ごとに一つのジョブで当てる差分の変異の上限。超える PR の変異は夜間に回す (PR の CI の枠を一つより多く使わない)。
-PR_LIMIT = 10
 # 差分の変異を一つの shard に何件まで載せるか。増分ビルド (変異ごとに約 30 秒) と変異用の nextest の表
 # (一つ落ちれば止める) で一件は 1 分前後なので、30 件で 30〜45 分。
 DIFF_PER_SHARD = 30
-# 夜間の差分の変異の shard の上限。
+# 毎朝の差分の変異の shard の上限。
 DIFF_MAX_SHARDS = 16
 # 一つの shard に載せてよい件数の上限 (nightly.yml の mutants diff の timeout-minutes に収まる数)。一晩の上限
 # (DIFF_MAX_SHARDS * DIFF_SHARD_CAP 件) を超える差分は、この件数の shard に分け、日ごとに違う DIFF_MAX_SHARDS 個を当てる。
 # 残りは全ての変異を 8 週で一周する週次 (rotate) が当てる。前は走らせる前に落としていて、起点が進まないので差分が増え続け、
 # どの夜も一件も当てられなかった。
 DIFF_SHARD_CAP = 80
-# baseline を省いた (PR は同じ run の test のジョブが、夜間は main の CI が変異の無い木の試験を確かめる) ときの、一つの変異の試験の上限 (秒)。
+# baseline を省いた (同じ朝の run の test のジョブが変異の無い木の試験を確かめる) ときの、一つの変異の試験の上限 (秒)。
 # 一つの試験は .config/nextest.toml の mutants の表が 30 秒で止める。
 DIFF_TEST_TIMEOUT = 480
 # 変異試験の cargo と nextest の環境。Swatinem/rust-cache は CARGO_INCREMENTAL=0 を GITHUB_ENV に書き、ジョブの env の
@@ -176,8 +172,6 @@ NAME_CASES = [
 def check():
     """台帳の形、守る関数の書き方が cargo-mutants の名前に当たること、全ての guard の関数が対象にできることを確かめる。"""
     ledger()
-    for found, want in PR_CASES:
-        require(pr_runs(found) == want, f"差分の変異 {found} 件を PR で当てるかが {want} でない")
     for found, want in SHARD_CASES:
         total, picked = diff_shards(found, 0)
         require((total, len(picked)) == want, f"差分の変異 {found} 件の shard の数と一晩に当てる数が {want} でない")
@@ -257,25 +251,6 @@ def listed(patch):
     return sum(1 for line in names.splitlines() if line.strip())
 
 
-def pr_runs(found):
-    """PR のジョブで差分の変異を当てるか (PR_LIMIT 件以下)。超える分は夜間が当てる。"""
-    return 0 < found <= PR_LIMIT
-
-
-# 変異の数と、PR のジョブで当てるか。
-PR_CASES = [(0, False), (1, True), (PR_LIMIT, True), (PR_LIMIT + 1, False)]
-
-
-def run_pr(base):
-    """PR ごとの最小の変異試験: 差分の変異が PR_LIMIT 件以下なら一つのジョブで全て当てる。"""
-    patch = diff_patch(base)
-    found = listed(patch)
-    if not pr_runs(found):
-        print(f"差分の変異 {found} 件。PR では当てない ({PR_LIMIT} 件を超える分は夜間の nightly.yml が main で当てる)")
-        return True
-    return run_diff(base, 0, 1)
-
-
 def run_plan(base):
     """diff の shard の数を GitHub Actions の出力 (count と shards) の形で標準出力に書く。"""
     found = listed(diff_patch(base))
@@ -291,7 +266,7 @@ def run_diff(base, shard, count):
     if patch is None:
         print("製品のコードの差分が無い")
         return True
-    # 変異の無い木の試験は PR では同じ run の test のジョブが、夜間は main の CI が確かめるので、ここでは省く。
+    # 変異の無い木の試験は、同じ朝の run の test のジョブが確かめるので、ここでは省く。
     args = ["--in-diff", str(patch), "--shard", f"{shard}/{count}", "--baseline", "skip", "--timeout", str(DIFF_TEST_TIMEOUT)]
     missed, caught = mutants(args, OUT / f"diff-{shard}")
     print(f"差分の変異 {sum(missed.values()) + sum(caught.values())} 件")
@@ -320,7 +295,7 @@ def run_rotate(shard, count):
 
 
 def main(argv):
-    usage = "使い方: mutants.py guards SHARD COUNT | pr BASE | plan BASE | diff BASE SHARD COUNT | rotate SHARD COUNT | ledger | check"
+    usage = "使い方: mutants.py guards SHARD COUNT | plan BASE | diff BASE SHARD COUNT | rotate SHARD COUNT | ledger | check"
     require(len(argv) >= 1, usage)
     if argv[0] == "ledger" and len(argv) == 1:
         ledger()
@@ -330,9 +305,7 @@ def main(argv):
         check()
         print("台帳と守る関数の書き方は正しい")
         return
-    if argv[0] == "pr" and len(argv) == 2:
-        ok = run_pr(argv[1])
-    elif argv[0] == "plan" and len(argv) == 2:
+    if argv[0] == "plan" and len(argv) == 2:
         ok = run_plan(argv[1])
     elif argv[0] == "diff" and len(argv) == 4:
         ok = run_diff(argv[1], int(argv[2]), int(argv[3]))

@@ -26,6 +26,7 @@ const PRODUCT: [(&str, &str); 14] = [
     ("crates/sake-ssa/src/", ".rs"),
     ("crates/sake-wasmi/src/", ".rs"),
     ("crates/sake-node/src/", ".rs"),
+    ("crates/sake-win16/src/", ".rs"),
     ("node/", ".mjs"),
 ];
 /// 互換設定を読む所。
