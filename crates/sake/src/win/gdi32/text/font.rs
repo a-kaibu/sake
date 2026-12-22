@@ -75,6 +75,8 @@ pub enum Bound {
     Memory(u32),
     /// 機械のフォントの面 (Gdi の system の添字)。
     System(super::system::SystemFace),
+    /// 日本語版 Windows のビットマップの書体 "MS Sans Serif" ([`super::raster`])。
+    Raster,
 }
 
 impl Font {
@@ -103,7 +105,7 @@ impl Font {
     pub const fn bound_memfont_id(&self) -> Option<u32> {
         match self.bound {
             Bound::Memory(id) => Some(id),
-            Bound::Nothing | Bound::System(_) => None,
+            Bound::Nothing | Bound::Raster | Bound::System(_) => None,
         }
     }
 
@@ -273,10 +275,11 @@ impl Font {
 
 
 /// 名前 `face` (既定の ANSI コードページ `code_page` のバイト) の対応づく実体: 名前 (ASCII の範囲で大文字と小文字を
-/// 区別しない) の一致する登録したメモリのフォント、無ければ名前の一致する機械のフォントの面 ([`super::system::find`])。
+/// 区別しない) の一致する登録したメモリのフォント、無ければ名前の一致する機械のフォントの面 ([`super::system::find`])、
+/// それも無ければビットマップの書体 ([`super::raster::is_named`])。
 ///
 /// # 契約
-/// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、どちらも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
+/// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、無ければ名前の一致するビットマップの書体、どれも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&Gdi, &[u8], CodePage) -> Bound)]
@@ -288,7 +291,11 @@ fn bind(gdi: &Gdi, face: &[u8], code_page: CodePage) -> Bound {
             return Bound::Memory(registered.id);
         }
     }
-    super::system::find(&gdi.system, face, code_page).map_or(Bound::Nothing, Bound::System)
+    match super::system::find(&gdi.system, face, code_page) {
+        Some(found) => Bound::System(found),
+        None if super::raster::is_named(face, code_page) => Bound::Raster,
+        None => Bound::Nothing,
+    }
 }
 
 /// # 契約
@@ -568,7 +575,7 @@ impl Gdi {
     pub(in crate::win) fn base_units(&self, font: Hgdi) -> Result<(i32, i32), BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (width, height) = match logical.bound {
-            Bound::Nothing => return Err(BaseUnitsError::Unbound),
+            Bound::Nothing | Bound::Raster => return Err(BaseUnitsError::Unbound),
             Bound::Memory(id) => {
                 let ttf = self.registered(id).ok_or(BaseUnitsError::Unbound)?;
                 let height = super::truetype::metrics(ttf, logical).and_then(|metrics| metrics.first().copied()).ok_or(BaseUnitsError::Unsized)?;

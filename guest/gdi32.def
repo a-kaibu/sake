@@ -80,6 +80,7 @@ GetTextColor@4
 GetTextExtentExPointA@28
 GetTextExtentPoint32A@16
 GetTextExtentPoint32W@16
+GetTextExtentPointA@16
 GetTextFaceA@12
 GetTextMetricsA@8
 GetTextMetricsW@8

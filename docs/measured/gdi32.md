@@ -138,6 +138,19 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 実機は下ではなく上の画素を灯す (smart dropout control の中点規則に近い挙動) — 高さ 24 の
 特定の幾何でのみ出る。反復用の Python 検証系は target/slantms.py と target/slantfull.py。
 
+## 日本語版 Windows の字の並びの寸法 (guest/wizfont・wiztext・linkdraw・extfirst の .ja-golden、808、2026-12-22、体験版 c02c)
+
+- "MS Sans Serif" はビットマップの書体で、高さ -11 と -12 は同じ 13 画素の像。ANSI の幅は 1252 の一バイトずつの幅の和 (二バイトの文字も分ける。
+  0x81 の幅は 0)。
+- UTF-16 で測ると、"MS Sans Serif" に無い日本語の文字は結んだ書体から借りる: 半角カナと漢字は MS UI Gothic の 10 画素の幅。記号・ギリシャ文字・
+  キリル文字・罫線は文字ごとに違う書体の幅。
+- ＭＳ Ｐゴシック の CP932 の文字は hmtx を大きさにした幅。大きさ 11・12・16 では 12 文字だけ、字の命令が幅を変える。対応の無い組と終わりの
+  第一バイトは U+30FB の幅。文字セット 1 で作ると tmCharSet は 0x80。
+- 最後のエラー: 空でない並びを測ると 0。ただし "MS Sans Serif" の ASCII だけの並びは、Windows が幅を覚えていれば変えない。プロセスの初めに
+  測ると必ず 0 で、後は変えない (extfirst、3 回同じ)。先に他の測り方 (ＭＳ Ｐゴシック・既定のフォント・DrawTextW・ASCII でない並び) をすると、
+  同じ実行ファイルでも実行のたびに 0 になったり変わらなかったりする (4 つの始め方を 3 回ずつ)。sake は「変えない」を選ぶ。
+- 日本語版 Windows の既定のフォントで "a" を測ると 8 × 18 で、最後のエラーは毎回 0 (英語版 Windows は変えない)。
+
 ## 楕円・弧と kikizake の lines の一致
 
 Ellipse は枠とペンつきの塗りがパスの 4 つのベジェ + HFD + GIQ で幅・高さ 1..40 の実機掃引と一致し、PS_NULL の塗りも同じ範囲の実測表で一致する。kikizake lines の細いペンでは line/ROP2/style/rectangle/ellipse/roundrect/arc/pie/chord/arcto/polygon/fillrect/framerect/invertrect の各系列が全件一致する (roundrect/arc 系は win32k の float32 の角度とベジェ + HFD + GIQ の移植)。random 系列を含む lines.txt 673 ケースは全件一致する (太いペンと PS_INSIDEFRAME も実装済み)。6.5 画素以上の幾何ペンは実機と照らしていない。

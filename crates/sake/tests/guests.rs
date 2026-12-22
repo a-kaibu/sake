@@ -58,6 +58,36 @@ fn fontfam_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontfam"), Ok(()));
 }
 
+/// `guest/drawcalc.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn drawcalc_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("drawcalc"), Ok(()));
+}
+
+/// `guest/linkdraw.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn linkdraw_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("linkdraw"), Ok(()));
+}
+
+/// `guest/extfirst.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn extfirst_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("extfirst"), Ok(()));
+}
+
+/// `guest/wizfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn wizfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("wizfont"), Ok(()));
+}
+
+/// `guest/wiztext.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn wiztext_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("wiztext"), Ok(()));
+}
+
 /// `guest/fontsa.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn fontsa_matches_japanese_windows() {

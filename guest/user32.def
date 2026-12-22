@@ -34,6 +34,7 @@ DialogBoxParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DrawMenuBar@4
+DrawTextW@20
 EnableMenuItem@12
 EnableWindow@8
 EndDialog@8
@@ -46,6 +47,7 @@ FillRect@12
 FindWindowA@8
 FindWindowExA@16
 FrameRect@12
+GetActiveWindow@0
 GetAsyncKeyState@4
 GetCapture@0
 GetClassInfoA@12
@@ -80,6 +82,7 @@ GetMonitorInfoA@8
 GetParent@4
 GetPropA@8
 GetScrollInfo@12
+GetScrollPos@8
 GetSubMenu@8
 GetSysColor@4
 GetSystemMenu@8

@@ -2278,6 +2278,31 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawcalc"
+about = "大きさだけを測る DrawTextW が長方形をどう書き換えるかを日本語版 Windows (932) と比べるゲスト (`guest/drawcalc.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "linkdraw"
+about = "日本語の文字の幅を答える DrawTextW を日本語版 Windows (932) と比べるゲスト (`guest/linkdraw.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "extfirst"
+about = "字の並びを測る関数が最後のエラーを 0 にするのはいつかを日本語版 Windows (932) と比べるゲスト (`guest/extfirst.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizfont"
+about = "MS Sans Serif と ＭＳ Ｐゴシック の寸法と、LoadBitmapA の OBM_CHECKBOXES を日本語版 Windows (932) と比べるゲスト (`guest/wizfont.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wiztext"
+about = "字の並びの大きさ (GetTextExtentPointA・GetTextExtentPoint32A・DrawTextW) と CP932 の全ての文字の幅を日本語版 Windows (932) と比べるゲスト (`guest/wiztext.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
 name = "fontsa"
 about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日本語版 Windows (932) で比べるゲスト (`guest/fontsa.c`、体験版 c02c)。"
 exit = 42

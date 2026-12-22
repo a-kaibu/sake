@@ -234,6 +234,16 @@
 - AppendMenuA: MF_STRING と MF_GRAYED | MF_CHECKED は名前の項目、MF_SEPARATOR は灰色で選べない区切り (番号を持つ)、MF_POPUP は
   サブメニュー。どれも TRUE で最後のエラーを変えない。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。
 
+## 大きさだけを測る DrawTextW (guest/drawcalc・wiztext・linkdraw の .ja-golden、808、2026-12-22、体験版 c02c)
+
+- 旗 0x540 (DT_CALCRECT | DT_NOCLIP | DT_EXPANDTABS) と、それに DT_NOPREFIX を足した 0xD40。
+- CR・LF・CR LF・LF CR はどれも一つの行の終わり。終わりの空の行も数える。答えは行の数 × tmHeight。
+- タブは tmAveCharWidth × 8 の倍数のうち、今より右の次の位置。
+- `&` は幅の無い印、`&&` は一つの `&` (DT_NOPREFIX では普通の文字)。
+- 長さ 0 は 1 を返し長方形を変えない。長さ -1 の空の文字列は 1 を返し、右と下を左と上にする。どちらも最後のエラーは変えない。
+- 右と下だけが変わり、左と上は渡したまま。行の終わりの他の文字が一つでもあれば最後のエラーは 0。
+- 制御文字にも幅がある (書体と大きさごとに違い、0x1C-0x1F は 0)。
+
 ## 大きさのある題名つきのポップアップの ShowWindow(SW_SHOW) (guest/showpoparea.golden、808、2026-12-21)
 
 - 前に出る隠れたウィンドウを SW_SHOW で見せる順は、WM_SHOWWINDOW (1, 0)、WM_WINDOWPOSCHANGING (旗 0x43、続けて 0x3)、WM_ACTIVATEAPP、WM_NCACTIVATE (1)、WM_ACTIVATE (1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x10001843)。大きさと位置は作ったときに送ったので WM_SIZE と WM_MOVE は来ない。答えは 0、最後のエラーは 0。

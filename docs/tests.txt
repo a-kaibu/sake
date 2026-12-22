@@ -920,6 +920,7 @@ sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
 sake::guests dragaccept::any_working_host_matches_windows
 sake::guests dragaccept::the_default_host_matches_windows
+sake::guests drawcalc_matches_japanese_windows
 sake::guests drivestr::any_working_host_matches_windows
 sake::guests drivestr::the_default_host_matches_windows
 sake::guests dsdesc7::any_working_host_matches_windows
@@ -953,6 +954,7 @@ sake::guests exename::any_working_host_matches_windows
 sake::guests exename::the_default_host_matches_windows
 sake::guests exename_matches_japanese_windows
 sake::guests expandenv_matches_japanese_windows
+sake::guests extfirst_matches_japanese_windows
 sake::guests fgchain::any_working_host_matches_windows
 sake::guests fgchain::the_default_host_matches_windows
 sake::guests fileattr::any_working_host_matches_windows
@@ -1133,6 +1135,7 @@ sake::guests lcdump::the_default_host_matches_windows
 sake::guests lcmapex::the_default_host_matches_windows
 sake::guests lcmapsize::any_working_host_matches_windows
 sake::guests lcmapsize::the_default_host_matches_windows
+sake::guests linkdraw_matches_japanese_windows
 sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
 sake::guests loadex::any_working_host_matches_windows
@@ -1555,8 +1558,10 @@ sake::guests window::any_working_host_matches_windows
 sake::guests window::the_default_host_matches_windows
 sake::guests wintext::any_working_host_matches_windows
 sake::guests wintext::the_default_host_matches_windows
+sake::guests wizfont_matches_japanese_windows
 sake::guests wizform::any_working_host_matches_windows
 sake::guests wizform::the_default_host_matches_windows
+sake::guests wiztext_matches_japanese_windows
 sake::guests wndthread::any_working_host_matches_windows
 sake::guests wndthread::the_default_host_matches_windows
 sake::guests wow64::any_working_host_matches_windows

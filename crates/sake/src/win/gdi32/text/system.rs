@@ -129,6 +129,8 @@ const BOLD_WEIGHT: u16 = 700;
 const ANSI_CHARSET: u8 = 0;
 /// SHIFTJIS_CHARSET。
 pub(super) const SHIFTJIS_CHARSET: u8 = 0x80;
+/// DEFAULT_CHARSET。
+const DEFAULT_CHARSET: u8 = 1;
 
 /// em の単位の値 `units` を em の画素の数 `ppem` の大きさの画素にする (半分は切り上げ)。
 ///
@@ -342,6 +344,122 @@ impl Sized<'_> {
     }
 }
 
+/// 頼んだ文字集合 `charset` (lfCharSet) の、機械のフォントの面で選ばれる文字集合 (tmCharSet)。
+///
+/// # 契約
+/// - 拒む: ANSI_CHARSET・SHIFTJIS_CHARSET と、932 の DEFAULT_CHARSET の他は測っていないので `None`
+/// - 後: ANSI_CHARSET と SHIFTJIS_CHARSET はそのまま、932 の DEFAULT_CHARSET は SHIFTJIS_CHARSET (日本語版 Windows 実機 guest/wizfont.ja-golden) @kani(gdi_system_charset) @test(sake::guests wizfont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 整数は比べるだけ
+#[flux_rs::spec(fn(u8, CodePage) -> Option<u8>)]
+const fn chosen_charset(charset: u8, code_page: CodePage) -> Option<u8> {
+    match (charset, code_page) {
+        (ANSI_CHARSET | SHIFTJIS_CHARSET, _) => Some(charset),
+        (DEFAULT_CHARSET, CodePage::Japanese) => Some(SHIFTJIS_CHARSET),
+        _ => None,
+    }
+}
+
+/// ＭＳ Ｐゴシック の、送り幅が hmtx を大きさにした値と違う文字 (大きさ、符号位置、幅)。字の命令が送り幅を変える。
+///
+/// 808 の日本語版 Windows で、大きさ 11・12・16 の CP932 の全ての文字 (0x85-0x87 と 0xED 以上の第一バイトを除く) を測った中の全部
+/// (guest/wiztext.ja-golden)。
+const HINTED_ADVANCES: [(u32, u32, i32); 12] = [
+    (11, 0x3061, 10),
+    (11, 0x3088, 10),
+    (11, 0x308B, 10),
+    (11, 0x308E, 10),
+    (11, 0x30C4, 10),
+    (11, 0x30D3, 10),
+    (11, 0x30D4, 10),
+    (11, 0x30ED, 10),
+    (11, 0x30F3, 10),
+    (12, 0xFF79, 8),
+    (16, 0xFF7A, 9),
+    (16, 0xFF80, 9),
+];
+
+/// 大きさ `ppem` の ＭＳ Ｐゴシック で、字の命令が決める文字 `code` の送り幅 (太字を合成しないとき)。
+///
+/// # 契約
+/// - 拒む: [`HINTED_ADVANCES`] に無い大きさと文字の組は `None` (hmtx の幅のまま)
+/// - 後: [`HINTED_ADVANCES`] の幅 @kani(gdi_system_hinted_advance) @test(sake::guests wiztext_matches_japanese_windows)
+///
+/// 篩型で絞らない: 大きさと符号位置はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32, u32) -> Option<i32>)]
+const fn hinted_advance(ppem: u32, code: u32) -> Option<i32> {
+    let mut rest: &[(u32, u32, i32)] = &HINTED_ADVANCES;
+    while let Some(((size, point, width), after)) = rest.split_first() {
+        if *size == ppem && *point == code {
+            return Some(*width);
+        }
+        rest = after;
+    }
+    None
+}
+
+/// ＭＳ Ｐゴシック の CP932 の文字の送り幅を測った大きさと太さか。
+///
+/// # 契約
+/// - 後: 大きさ 11・16 の普通の太さと、大きさ 12 の普通の太さか合成の太字なら真 @kani(gdi_system_japanese_sizes) @test(sake::guests wiztext_matches_japanese_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, bool) -> bool)]
+const fn is_japanese_size(ppem: u32, bold: bool) -> bool {
+    match ppem {
+        11 | 16 => !bold,
+        12 => true,
+        _ => false,
+    }
+}
+
+/// 日本語の文字の幅を測った ＭＳ Ｐゴシック の面と大きさ。
+///
+/// # 契約
+/// - 拒む: [`sized`] の拒むもの、ＭＳ Ｐゴシック でないか [`is_japanese_size`] でない大きさか、[`chosen_charset`] が SHIFTJIS_CHARSET でなければ `Unmeasured`
+/// - 後: [`sized`] の面と大きさ @test(sake::guests wiztext_matches_japanese_windows)
+///
+/// 篩型で絞らない: 論理フォントはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, CodePage) -> Result<Sized, SystemError>)]
+fn japanese_sized<'a>(files: &'a [FontFile], face: SystemFace, logical: &Font, code_page: CodePage) -> Result<Sized<'a>, SystemError> {
+    let found = sized(files, face, logical)?;
+    let named = found.face.english.iter().copied().eq("MS PGothic".encode_utf16());
+    if !named || !is_japanese_size(found.ppem, found.bold) || chosen_charset(logical.charset(), code_page) != Some(SHIFTJIS_CHARSET) {
+        return Err(SystemError::Unmeasured);
+    }
+    Ok(found)
+}
+
+/// 日本語の文字の幅を測った ＭＳ Ｐゴシック の、em の画素の数と合成の太字。
+///
+/// # 契約
+/// - 拒む: [`japanese_sized`] の拒むもの
+/// - 後: 大きさと太字 @test(sake::guests wiztext_matches_japanese_windows)
+///
+/// 篩型で絞らない: 論理フォントはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, CodePage) -> Result<(u32, bool), SystemError>)]
+pub(super) fn japanese_scale(files: &[FontFile], face: SystemFace, logical: &Font, code_page: CodePage) -> Result<(u32, bool), SystemError> {
+    let found = japanese_sized(files, face, logical, code_page)?;
+    Ok((found.ppem, found.bold))
+}
+
+/// CP932 の文字 `code` (ASCII でない Unicode の符号位置) の送り幅 (画素)。
+///
+/// # 契約
+/// - 拒む: [`japanese_sized`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`
+/// - 後: 字の命令が決める幅 ([`hinted_advance`]) か、無ければ hmtx の送り幅を大きさにした値。太字の合成は 1 広い @test(sake::guests wiztext_matches_japanese_windows)
+///
+/// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, u32, CodePage) -> Result<i32, SystemError>)]
+pub(super) fn japanese_advance(files: &[FontFile], face: SystemFace, logical: &Font, code: u32, code_page: CodePage) -> Result<i32, SystemError> {
+    let found = japanese_sized(files, face, logical, code_page)?;
+    let glyph = found.glyph(code)?;
+    match hinted_advance(found.ppem, code) {
+        Some(width) => width.checked_add(i32::from(found.bold)).ok_or(SystemError::Unsized),
+        None => found.advance(glyph),
+    }
+}
+
 /// 文字 `code` (Unicode の符号位置) の送り幅 (画素)。
 ///
 /// # 契約
@@ -416,18 +534,16 @@ pub(super) fn height(files: &[FontFile], face: SystemFace, logical: &Font) -> Re
 /// 太字の合成 (guest/textsys.golden の metrics) は二つの幅が 1 広く、tmWeight は 700。
 ///
 /// # 契約
-/// - 拒む: [`sized`] の拒むもの、下線か打ち消し線か、ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合か、PANOSE か文字の範囲が測っていない形なら
+/// - 拒む: [`sized`] の拒むもの、下線か打ち消し線か、[`chosen_charset`] の拒む文字集合か、PANOSE か文字の範囲が測っていない形なら
 ///   `Unmeasured`、32 ビットに収まらなければ `Unsized`
-/// - 後: 上の寸法と、tmCharSet は頼んだ文字集合 @test(sake::guests sysfont::the_default_host_matches_windows)
+/// - 後: 上の寸法と、tmCharSet は [`chosen_charset`] @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests wizfont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, CodePage) -> Result<Metrics, SystemError>)]
 pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font, code_page: CodePage) -> Result<Metrics, SystemError> {
     let sized = sized(files, face, logical)?;
     let found = sized.face;
-    if logical.is_decorated() || !matches!(logical.charset(), ANSI_CHARSET | SHIFTJIS_CHARSET) {
-        return Err(SystemError::Unmeasured);
-    }
+    let charset = chosen_charset(logical.charset(), code_page).filter(|_| !logical.is_decorated()).ok_or(SystemError::Unmeasured)?;
     let units = |value: i32| u32::try_from(value).map_err(|_| SystemError::Unmeasured);
     let ppem = i32::try_from(sized.ppem).map_err(|_| SystemError::Unsized)?;
     let (ascent, descent) = sized.rows()?;
@@ -444,7 +560,7 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font, code
         weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
         chars: chars(found.char_range, code_page).ok_or(SystemError::Unmeasured)?,
         pitch_and_family: pitch_and_family(found.panose, found.fixed_pitch, code_page).ok_or(SystemError::Unmeasured)?,
-        charset: logical.charset(),
+        charset,
         char_range: found.char_range,
     })
 }

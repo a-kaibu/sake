@@ -616,6 +616,7 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_none,
     guards::guarded_none_fields,
     guards::guarded_none_tuple,
+    guards::literal_pair,
     guards::variants,
     impl_in_spec,
     inclusive_get,

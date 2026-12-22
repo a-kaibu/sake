@@ -102,3 +102,48 @@ fn gdi_system_bold() {
     let want = if weight <= 550 { Some(false) } else if weight >= 600 { Some(true) } else { None };
     assert_eq!(super::bold(weight), want);
 }
+
+/// 字の命令が決める幅は、表の大きさと文字の組だけにある。
+#[kani::proof]
+#[kani::unwind(14)]
+fn gdi_system_hinted_advance() {
+    let (ppem, code): (u32, u32) = kani::any();
+    let found = super::hinted_advance(ppem, code);
+    let mut listed = None;
+    for (size, point, width) in super::HINTED_ADVANCES {
+        if size == ppem && point == code {
+            listed = Some(width);
+        }
+    }
+    assert_eq!(found, listed);
+    kani::cover!(found.is_some());
+    kani::cover!(found.is_none());
+}
+
+/// CP932 の文字を測ったのは、普通の太さの 11・12・16 と太字の 12 だけ。
+#[kani::proof]
+#[kani::unwind(5)]
+fn gdi_system_japanese_sizes() {
+    let (ppem, bold): (u32, bool) = kani::any();
+    let measured = [(11, false), (12, false), (12, true), (16, false)];
+    assert_eq!(super::is_japanese_size(ppem, bold), measured.contains(&(ppem, bold)));
+    kani::cover!(bold && ppem == 12);
+}
+
+/// 任意の頼んだ文字集合とコードページで、0 と 0x80 はそのまま、932 の 1 は 0x80、他は断ること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_charset() {
+    let (charset, japanese): (u8, bool) = (kani::any(), kani::any());
+    let want = match (charset, japanese) {
+        (0, _) => Some(0),
+        (0x80, _) | (1, true) => Some(0x80),
+        _ => None,
+    };
+    assert_eq!(super::chosen_charset(charset, page(japanese)), want);
+}
+
+/// 932 (真) か 1252 の既定の ANSI コードページ。
+fn page(japanese: bool) -> crate::run::CodePage {
+    if japanese { crate::run::CodePage::Japanese } else { crate::run::CodePage::Western }
+}

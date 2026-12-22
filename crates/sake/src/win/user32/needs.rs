@@ -283,3 +283,27 @@ pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
 pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.view().imm32.detached(hwnd)
 }
+
+/// DC に選んだフォントの文字の列の高さと平均の幅 ([`crate::win::gdi32::text::extent::cell`])。
+///
+/// # 契約
+/// - 拒む: gdi32 の拒むもの
+/// - 後: tmHeight と tmAveCharWidth @test(sake::guests drawcalc_matches_japanese_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<(i32, i32), End>)]
+pub(super) fn text_cell(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32) -> Result<(i32, i32), End> {
+    crate::win::gdi32::text::extent::cell(&ctx.view().gdi32, api, dc, ctx.core().code_page)
+}
+
+/// DC に選んだフォントの文字 `unit` の幅 ([`crate::win::gdi32::text::extent::letter`])。
+///
+/// # 契約
+/// - 拒む: gdi32 の拒むもの
+/// - 後: 画素の数 @test(sake::guests drawcalc_matches_japanese_windows)
+///
+/// 篩型で絞らない: ハンドルと文字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &str, u32, u16) -> Result<i32, End>)]
+pub(super) fn text_letter(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, unit: u16) -> Result<i32, End> {
+    crate::win::gdi32::text::extent::letter(&ctx.view().gdi32, api, dc, ctx.core().code_page, unit)
+}

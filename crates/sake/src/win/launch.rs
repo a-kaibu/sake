@@ -54,6 +54,7 @@ impl Core {
             modules: Vec::new(),
             periods: winmm::timer::Periods::default(),
             message_filter: user32::filter::MessageFilter::default(),
+            texts: super::gdi32::text::extent::Measured::default(),
             start,
         }
     }

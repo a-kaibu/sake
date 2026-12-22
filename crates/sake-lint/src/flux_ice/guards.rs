@@ -1,4 +1,4 @@
-//! Flux が match の合流で止まった四つの形。判定は一つの match の中で完結する。
+//! Flux が match の合流で止まった五つの形。判定は一つの match の中で完結する。
 
 use syn::visit::Visit;
 use syn::{Arm, Expr, ExprMatch, Ident, Pat, Path};
@@ -35,6 +35,9 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         if parted_then_guarded_none(node) {
             self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..)) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
         }
+        if guarded_literal_pair(node) {
+            self.report.add(self.path, line, "組の中の Some(値) を条件付きの腕と他の腕で比べると Flux が止まる (place_ty.rs の index out of bounds。Option を先に外し、一つの値の match にする)");
+        }
         syn::visit::visit_expr_match(self, node);
     }
 }
@@ -57,6 +60,17 @@ fn parted_then_guarded_none(node: &ExprMatch) -> bool {
     });
     let guarded_none = node.arms.iter().any(|arm| arm.guard.is_some() && matches!(&arm.pat, Pat::Ident(ident) if ident.ident == "None" && ident.subpat.is_none()));
     parts && guarded_none
+}
+
+// match (first, second) { (0x0D, Some(0x0A)) => .., (0x26, Some(0x26)) if marks => .., (letter, _) => .. }
+// (DrawTextW の並びの区切り、user32/drawtext.rs)
+fn guarded_literal_pair(node: &ExprMatch) -> bool {
+    let literal = |pat: &Pat| matches!(pat, Pat::TupleStruct(some) if some.path.is_ident("Some") && matches!(some.elems.first(), Some(Pat::Lit(_))));
+    let paired = |arm: &&Arm| {
+        let alternatives = if let Pat::Or(any) = &arm.pat { any.cases.iter().collect() } else { vec![&arm.pat] };
+        alternatives.iter().any(|pat| matches!(pat, Pat::Tuple(pair) if pair.elems.iter().any(literal)))
+    };
+    matches!(&*node.expr, Expr::Tuple(_)) && node.arms.iter().filter(paired).count() > 1 && node.arms.iter().filter(paired).any(|arm| arm.guard.is_some())
 }
 
 fn name(expr: &Expr) -> Option<&Ident> {
@@ -230,6 +244,12 @@ pub(super) fn guarded_none(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/kernel32/mapping.rs", GUARDED_NONE);
 }
 
+const LITERAL_PAIR: &str = "fn piece(first: u16, second: Option<u16>, marks: bool) -> u32 { match (first, second) { (0x0D, Some(0x0A)) => 0, (0x26, Some(0x26)) if marks => 1, (_, _) => 2 } }";
+
+pub(super) fn literal_pair(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/user32/drawtext.rs", LITERAL_PAIR);
+}
+
 pub(super) fn field(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/dsound/notify.rs", FIELD);
 }
@@ -244,7 +264,7 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BRACED, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, VARIANTS, check};
+    use super::{BRACED, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, LITERAL_PAIR, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -262,6 +282,10 @@ mod tests {
         assert_eq!(count(&GUARDED_NONE_FIELDS.replace("None if released => 0,", "")), 0);
         assert_eq!(count(GUARDED_NONE_TUPLE), 1);
         assert_eq!(count(&GUARDED_NONE_TUPLE.replace("Some((true, DcKind::Own))", "Some(given)")), 0);
+        assert_eq!(count(LITERAL_PAIR), 1);
+        assert_eq!(count(&LITERAL_PAIR.replace(" if marks", "")), 0);
+        assert_eq!(count(&LITERAL_PAIR.replace("(0x26, Some(0x26))", "(0x26, _)")), 0);
+        assert_eq!(count(&LITERAL_PAIR.replace("(0x0D, Some(0x0A)) => 0, ", "")), 0);
         assert_eq!(count(VARIANTS), 1);
         assert_eq!(count(&FIELD.replace("b.active", "other.active")), 0);
         assert_eq!(count(&FIELD.replace("b.advance", "other.advance")), 0);

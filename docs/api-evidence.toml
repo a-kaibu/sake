@@ -492,9 +492,39 @@ kani = "gdi_device_pixels_spare"
 domain = "装置のビットマップへ描く前の判定: 上の 8 ビットを残したビットマップ (LoadBitmapA の 32 ビット BI_RGB) は KeptSpareBytes で断る"
 
 [[check]]
+apis = ["gdi32!GetTextExtentPointA", "gdi32!GetTextExtentPoint32A", "user32!DrawTextW"]
+clauses = []
+kani = "gdi_extent_first"
+domain = "全ての測り方"
+
+[[check]]
+apis = ["gdi32!GetTextExtentPointA", "gdi32!GetTextExtentPoint32A"]
+clauses = []
+kani = "gdi_extent_measured_pair"
+domain = "全ての値"
+
+[[check]]
+apis = ["gdi32!GetTextExtentPointA"]
+clauses = []
+kani = "gdi_system_hinted_advance"
+domain = "全ての値"
+
+[[check]]
+apis = ["gdi32!GetTextExtentPointA"]
+clauses = []
+kani = "gdi_system_japanese_sizes"
+domain = "全ての値"
+
+[[check]]
 apis = ["gdi32!GetTextFaceA"]
 clauses = []
 kani = "gdi_face_ascii"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA", "gdi32!GetTextFaceA", "gdi32!GetTextExtentPointA"]
+clauses = []
+kani = "gdi_raster_measured"
+domain = "全ての値"
 
 [[check]]
 apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]
@@ -505,6 +535,12 @@ kani = "gdi_system_bold"
 apis = ["gdi32!GetTextMetricsA"]
 clauses = []
 kani = "gdi_system_chars"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA"]
+clauses = []
+kani = "gdi_system_charset"
+domain = "任意の lfCharSet と二つのコードページ"
 
 [[check]]
 apis = ["gdi32!GetTextMetricsA"]
@@ -1959,6 +1995,24 @@ kani = "user_dialog_font_case"
 apis = ["user32!DialogBoxParamA"]
 clauses = []
 kani = "user_dialog_template_names"
+
+[[check]]
+apis = ["user32!DrawTextW"]
+clauses = []
+kani = "gdi_control_slot"
+domain = "全ての文字"
+
+[[check]]
+apis = ["user32!DrawTextW"]
+clauses = []
+kani = "user_draw_text_piece"
+domain = "全ての値"
+
+[[check]]
+apis = ["user32!DrawTextW"]
+clauses = []
+kani = "user_draw_text_tab"
+domain = "全ての位置"
 
 [[check]]
 apis = ["user32!EndDialog", "user32!GetDialogBaseUnits"]

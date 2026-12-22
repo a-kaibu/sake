@@ -20,6 +20,8 @@
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
 //! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC) から作る (build/fontlist.rs)。
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden と guest/menu.rc から作る (build/menu.rs)。
+//! 系のビットマップ OBM_CHECKBOXES の表 (`OUT_DIR/checkboxes_table.rs`) も guest/wizfont.ja-golden から、ビットマップの書体の寸法の表 (`OUT_DIR/raster_table.rs`)
+//! と DrawTextW の制御文字の幅の表 (`OUT_DIR/control_table.rs`) も guest/wiztext.ja-golden から作る (build/wizfont.rs)。
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
 //! 作る (build/localenames.rs)。
@@ -55,6 +57,8 @@ mod oem;
 mod sortkey;
 #[path = "build/spi.rs"]
 mod spi;
+#[path = "build/wizfont.rs"]
+mod wizfont;
 
 use sha2::{Digest, Sha256};
 use std::{
@@ -171,7 +175,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, exports_golden, exports_later, sortkey_golden, sortkey_932, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
+    let wizfont_golden = guest.join("wizfont.ja-golden");
+    emit(&out, &wizfont_golden, "checkboxes_table.rs", wizfont::check_boxes)?;
+    let wiztext_golden = guest.join("wiztext.ja-golden");
+    emit(&out, &wiztext_golden, "raster_table.rs", wizfont::raster)?;
+    emit(&out, &wiztext_golden, "control_table.rs", wizfont::controls)?;
+    let linkdraw_golden = guest.join("linkdraw.ja-golden");
+    println!("cargo:rerun-if-changed={}", linkdraw_golden.display());
+    let linked = wizfont::linked(&fs::read_to_string(&linkdraw_golden)?, &measured).map_err(|error| format!("{}: {error}", linkdraw_golden.display()))?;
+    fs::write(out.join("linked_table.rs"), literal::readable(&linked))?;
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, exports_golden, exports_later, sortkey_golden, sortkey_932, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, wizfont_golden, wiztext_golden, linkdraw_golden];
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {

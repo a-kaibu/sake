@@ -439,6 +439,8 @@ pub struct Core {
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
     pub(in crate::win) start: Rights,
+    /// このプロセスが字の並びを測ったか。
+    pub(in crate::win) texts: gdi32::text::extent::Measured,
 }
 
 /// プロセスが起こされ方で持つ権利。

@@ -1,0 +1,196 @@
+//! 字の並びの大きさを測る DrawTextW (user32)。Delphi のフォームがラベルとボタンの名前の大きさを測る呼び方。
+//!
+//! 808 の日本語版 Windows (guest/drawcalc.ja-golden・guest/wiztext.ja-golden・guest/wizfont.ja-golden) で測った規則
+//! (旗 0x540 = DT_CALCRECT | DT_NOCLIP | DT_EXPANDTABS と、それに DT_NOPREFIX を足した 0xD40):
+//! - 行は CR・LF・CR LF・LF CR で終わる。答えと長方形の高さは行の数 × tmHeight、幅は一番長い行の幅で、左と上は渡した長方形のまま。
+//!   終わりの行の後ろの空の行も数える。
+//! - タブは行の頭から tmAveCharWidth の 8 倍の、今より右の次の位置まで進む。
+//! - DT_NOPREFIX の無い旗では `&` は次の文字の下線の印で幅が無く、`&&` は一つの `&`。
+//! - 長さ 0 は 1 を返して長方形を変えない。長さ -1 の空の文字列は 1 を返して幅と高さを 0 にする。
+//! - 行の終わりの他の文字があれば最後のエラーは 0 になり、無ければ変わらない。
+
+use super::User;
+use super::needs::{text_cell, text_letter};
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::Reply;
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, api, read_rect_16, unsupported};
+use crate::win::cases::User32Case;
+use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
+
+/// 字の並びの関数。
+pub static APIS: [Api; 1] = [api!(User32, "DrawTextW", draw_text_w)];
+
+/// 関数の名前。
+const API: &str = "DrawTextW";
+/// DT_CALCRECT | DT_NOCLIP | DT_EXPANDTABS。
+const MEASURE: u32 = 0x540;
+/// DT_NOPREFIX。
+const NO_PREFIX: u32 = 0x800;
+/// 読む文字の数の上限。
+const TEXT_LIMIT: u32 = 0x1_0000;
+
+/// 並びの頭の一つ分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Piece {
+    /// 行の終わり。
+    Break,
+    /// タブ。
+    Tab,
+    /// 幅の無い下線の印。
+    Mark,
+    /// 文字。
+    Letter(u16),
+}
+
+/// 頭の文字 `first` と次の文字 `second` から始まる並びの初めの一つ分と、その文字の数。
+///
+/// # 契約
+/// - 後: CR と LF は違う方が続けば二文字で一つの行の終わり。`marks` なら `&&` は二文字で一つの `&`、他の `&` は印。タブと他の文字は一文字 @kani(user_draw_text_piece) @test(sake::guests drawcalc_matches_japanese_windows)
+///
+/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u16, Option<u16>, bool) -> (Piece, usize))]
+const fn piece(first: u16, second: Option<u16>, marks: bool) -> (Piece, usize) {
+    let after = if let Some(second) = second { second } else { 0 };
+    match first {
+        0x0D => (Piece::Break, if after == 0x0A { 2 } else { 1 }),
+        0x0A => (Piece::Break, if after == 0x0D { 2 } else { 1 }),
+        0x09 => (Piece::Tab, 1),
+        0x26 if marks && after == 0x26 => (Piece::Letter(0x26), 2),
+        0x26 if marks => (Piece::Mark, 1),
+        letter => (Piece::Letter(letter), 1),
+    }
+}
+
+/// 行の頭から `at` 画素の所のタブの行き先。
+///
+/// # 契約
+/// - 拒む: `at` が負か `step` が正でないか 32 ビットに収まらなければ `None`
+/// - 後: `at` より大きい最小の `step` の倍数 @kani(user_draw_text_tab) @test(sake::guests drawcalc_matches_japanese_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (溢れは断る)
+#[flux_rs::spec(fn(i32, i32) -> Option<i32>)]
+const fn tab_stop(at: i32, step: i32) -> Option<i32> {
+    if at < 0 || step <= 0 {
+        return None;
+    }
+    match at.checked_rem(step) {
+        Some(past) => match step.checked_sub(past) {
+            Some(rest) => at.checked_add(rest),
+            None => None,
+        },
+        None => None,
+    }
+}
+
+/// 測った並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Measured {
+    /// 一番長い行の幅。
+    width: i32,
+    /// 行の数 × 文字の列の高さ。
+    height: i32,
+    /// 行の終わりの他の文字があるか。
+    drawn: bool,
+}
+
+/// 並び `text` を測る。
+///
+/// # 契約
+/// - 拒む: DC でないか測っていない書体、測っていない文字、32 ビットに収まらない大きさ
+/// - 後: 行の数 × tmHeight と一番長い行の幅 @test(sake::guests drawcalc_matches_japanese_windows) @test(sake::guests wiztext_matches_japanese_windows)
+///
+/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
+#[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool) -> Result<Measured, End>)]
+fn measure(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<Measured, End> {
+    let too_wide = || unsupported(API, User32Case::DrawTextTooLong);
+    let (line, average) = text_cell(ctx, API, dc)?;
+    let step = average.checked_mul(8).ok_or_else(too_wide)?;
+    let mut found = Measured { width: 0, height: line, drawn: false };
+    let (mut at, mut across) = (0usize, 0i32);
+    while let Some(&first) = text.get(at) {
+        let (next, taken) = piece(first, text.get(at.wrapping_add(1)).copied(), marks);
+        at = at.checked_add(taken).ok_or_else(too_wide)?;
+        across = match next {
+            Piece::Break => {
+                found.height = found.height.checked_add(line).ok_or_else(too_wide)?;
+                0
+            }
+            Piece::Tab => tab_stop(across, step).ok_or_else(too_wide)?,
+            Piece::Mark => across,
+            Piece::Letter(letter) => across.checked_add(text_letter(ctx, API, dc, letter)?).ok_or_else(too_wide)?,
+        };
+        found.drawn |= next != Piece::Break;
+        found.width = found.width.max(across);
+    }
+    Ok(found)
+}
+
+/// 文字列の引数 `text` と長さ `count` の並び。
+///
+/// # 契約
+/// - 拒む: -1 でない負の長さか [`TEXT_LIMIT`] を超える長さは DrawTextTooLong、読めなければ UnreadableDrawText
+/// - 後: 長さが -1 なら 0 の前まで、他は長さの分の文字 @test(sake::guests drawcalc_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地と長さはどの値でも (上限で断る)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Vec<u16>, End>)]
+fn read_text(ctx: &mut Ctx<'_, '_, User>, text: u32, count: u32) -> Result<Vec<u16>, End> {
+    let process = ctx.core().process;
+    let limit = if count == u32::MAX { TEXT_LIMIT } else { count };
+    if limit > TEXT_LIMIT {
+        return Err(unsupported(API, User32Case::DrawTextTooLong));
+    }
+    let limit = usize::try_from(limit).map_err(|_| unsupported(API, User32Case::DrawTextTooLong))?;
+    if count == u32::MAX {
+        let found = abi::read_wide(process, ctx.env(), Va::new(text), limit).or_unsupported(API, User32Case::UnreadableDrawText)?;
+        return found.map(|text| text.units().to_vec()).ok_or(unsupported(API, User32Case::DrawTextTooLong));
+    }
+    let bytes = abi::read_vec(process, ctx.env(), Va::new(text), limit.saturating_mul(2)).or_unsupported(API, User32Case::UnreadableDrawText)?;
+    let mut units = Vec::with_capacity(limit);
+    for &pair in bytes.as_chunks::<2>().0 {
+        units.push(u16::from_le_bytes(pair));
+    }
+    Ok(units)
+}
+
+/// `DrawTextW(DC, 文字列, 長さ, 長方形, 旗)`。大きさだけを測る旗。
+///
+/// # 契約
+/// - 拒む: 0x540 と 0xD40 の他の旗、[`read_text`] と [`measure`] の拒むもの、読めないか書けない長方形
+/// - 後: 高さ (空なら 1) を返し、長方形の右と下を左と上に大きさを足した所にする。長さ 0 なら長方形は変えない。行の終わりの他の文字があれば最後のエラーは 0 @test(sake::guests drawcalc_matches_japanese_windows) @test(sake::guests wiztext_matches_japanese_windows) @test(sake::guests wizfont_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 長方形を書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn draw_text_w(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    if flags & !NO_PREFIX != MEASURE {
+        return Err(unsupported(API, User32Case::UnmeasuredDrawTextFlags));
+    }
+    if count == 0 {
+        text_cell(ctx, API, dc)?;
+        return Ok(Reply::Return(1));
+    }
+    let units = read_text(ctx, text, count)?;
+    let mut found = measure(ctx, dc, &units, flags & NO_PREFIX == 0)?;
+    let answer = if units.is_empty() { 1 } else { found.height };
+    if units.is_empty() {
+        found.height = 0;
+    }
+    let at = ctx.at();
+    let Ok([left, top, _, _]) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, User32Case::UnreadableRect)) };
+    let (Some(right), Some(bottom)) = (left.checked_add(found.width), top.checked_add(found.height)) else { return Err(unsupported(API, User32Case::DrawTextTooLong)) };
+    let bytes = super::Rect { left, top, right, bottom }.bytes();
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_unsupported(API, User32Case::UnwritableRect)?;
+    if found.drawn && ctx.parts().1.texts.clears_error(false) {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    Ok(Reply::Return(answer.cast_unsigned()))
+}
+
+#[cfg(kani)]
+mod proofs;
