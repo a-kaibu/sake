@@ -3,11 +3,12 @@ account_name_room	1	入れ物の大きさの全ての 32 ビットの値
 acm_handle_ordinals	1	任意の番号と任意の 32 ビットのハンドル。駆動部の番号と開いた駆動部のハンドルの両方の並び。表の引き方とゲストの読み書きを除く
 acm_version_word	1	値を持たない (版の語は決まっている)
 add_and_sub_stay_in_width	1	全ての幅、全ての 32 ビットの値、全てのキャリー
-address_module_reply_is_bounded_to_no_refcount	1	全ての旗・アドレス・配置済みの基底の有無と値。出力として返す基底と最後のエラー。アドレス範囲の探索とゲストのメモリは別の試験。
+address_module_reply_is_bounded_to_no_refcount	1	GetModuleHandleExW の旗 6 と全てのアドレス (ex_request)。NULL の他はアドレスから引き、読み込んだ数を変えないこと
 advapi_sid_layout	41	権限 6 バイト・数・部分 8 つの全ての値
 advapi_token_answer	2	任意の権利・種類・大きさ
 advapi_token_member	1	頭 8 バイトと初めの二つの部分の全ての値
 affinity_placement	2	任意の 32 ビットのマスクと番号を順に与えた後の、任意のマスクと番号。望みの CPU がマスクの中にあること・拒む組・前の値・移る先
+alloc_kinds_keep_every_bit	1	MEM_* の全ての 32 ビットの値 (alloc_kind)。種類と探す向きから元の値へ戻ること、無効と扱わない値の分け方
 ansi_narrowed_fits	28	任意の二つの単位と、無いか 0 から 3 バイトの入れ物の 1252 の変換。932 の表を除く
 ansi_regions	1	全ての 32 ビットの地域と二つの既定のコードページ
 ansi_western_round_trip	28	全ての 256 バイトの 1252 の往復と U+0191
@@ -42,7 +43,7 @@ create_file_replaces_attributes	1	前にあったかと全ての開き方
 critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
-cursor_image_parts	1	白黒と 16 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
 d3d9_address_component	1	任意の 32 ビットの語
 d3d9_address_stays_inside	6	任意の 32 ビットの番号と、2 の冪の長さ 1・2・1024・2048・16384
 d3d9_address_stays_inside_uneven	4	任意の 16 ビットの番号と、2 の冪でない長さ 240・720・1280
@@ -94,6 +95,7 @@ dinput_keyboard_format	1	頭の六つの語・番号・オブジェクトの三�
 dinput_last_errors	1	二つの DLL・取得の前の様子・前面に結び付くかの全ての組と、任意の 32 ビットの答え
 dinput_mouse_format	17	頭の六つの語・番号・GUID (無いものも)・オブジェクトの三つの語の全ての値
 dinput_mouse_state	4	三つの軸の動きと三つのボタンのバイトの全ての値
+dinput_single_axis	17	頭の六つの語・データの大きさ・GUID (無いものも)・オブジェクトの三つの語・三つの軸の動きの全ての値
 dinput_version	1	二つの世代と任意の 32 ビットの版
 dinput_wanted_faces	17	GUID の全ての 16 バイトと四つの種類
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
@@ -142,6 +144,7 @@ full_name_fresh_errors	10	full_name_fresh: version・usp10・user32 と 7 バイ
 gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別が番号の通りで、他の命令は積まないこと。命令の実行を除く
 gdi_bytecode_scaled	3	任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536。半分を上へ丸めた最も近い整数で、0 の割る数と溢れは断ること
 gdi_bytecode_values	1	任意の 32 ビットの二つの値。比べる・足す・引く・反対・切り捨て・切り上げが仕様の通り
+gdi_caps_follow_the_screen	1	caps_on: 全ての番号と値、二つの画面。測った表を除く
 gdi_color_entries	1	任意の始まりと数と色表の長さ。DC の検査とゲストの読み書きを除く
 gdi_coverage_level	1	全ての 32 ビットの重みつきの数
 gdi_deleted_font_object	1	DC に選んだままか否かの両方。消したフォントの GetObjectA の答え (0 か拒む)。オブジェクトの表の探索を除く
@@ -157,6 +160,7 @@ gdi_emboldening	1	65535 までの全ての em の画素の数
 gdi_face_ascii	5	任意の 3 字の UTF-16 の族の名前。NUL の前の ASCII の字が 1 バイトずつになり、ASCII でない字があれば拒むこと。メモリのフォントの探索とゲストへの書き込みを除く
 gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
 gdi_font_file_flags	1	u32 の全ての旗と予約
+gdi_font_header	5	全ての 32 ビットの引数の組
 gdi_font_name_matches	4	2 バイトまでの名前の全組・NULL
 gdi_font_padded	34	GDI のフォントの名前の欄
 gdi_form_clamped	1	任意の 32 ビットの空でない二つの範囲。答えは箱の中の空でない範囲
@@ -167,6 +171,7 @@ gdi_form_shades	1	全ての 32 ビットの GGO の番号。1・4・5・6 だけ
 gdi_form_sizes	1	四つの形と任意の 32 ビットの横と縦の大きさ。確かめた大きさだけに真
 gdi_form_smear	5	任意の濃さの 4 画素と四つの形。元の自分と左の和を上限で止めた値
 gdi_form_stride	1	四つの形と 2^20 までの幅。画素の全てを入れる最も少ない DWORD
+gdi_glyph_edges	1	全ての 32 ビットの輪郭の両端
 gdi_glyphmetrics_bytes	5	任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み。字の形とゲストへの書き込みを除く
 gdi_halftone_flags	1	256 の全ての番号
 gdi_hinted_units	1	任意の 32 ビットの 1/64 画素の座標と四つの形。標本の座標へ端数なく移ること。命令の実行を除く
@@ -176,7 +181,8 @@ gdi_measured_font_row	30	任意の二組の七語と、4 バイトまでの任�
 gdi_mono_stride	1	CreateBitmap・SetBitmapBits の白黒の行のバイト数。あふれない全ての u32 の幅。ゲストのメモリと画素の書き込みを除く
 gdi_outline_fits	1	任意の全体の大きさと出力先の大きさ。書く部分が出力先に収まること。ゲストへの書き込みを除く
 gdi_outline_language	1	二つの既定のコードページ。932 は 0x411、1252 は 0x409
-gdi_outline_scaled	1	任意の符号付き 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。最も近い画素 (半分は上) で、0 の em は断ること。面の表の探索を除く
+gdi_outline_scaled	1	任意の符号付き 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。最も近い画素 (半分は 0 から遠い方) で、0 の em は断ること。面の表の探索を除く
+gdi_pixels_as_float	5	全ての 32 ビットの画素の数
 gdi_rect_membership	6	GDI.RGN.RECT: 任意の i32 の対角二点と判定点。正規化後の半開区間と空判定。ハンドル操作を除く
 gdi_restore_index	1	RestoreDC の添字計算。任意の usize 深さと i32 引数。オブジェクト寿命と状態の書き換えを除く
 gdi_rop2_bit	1	GDI.ROP2.TRUTH / ZERO: rop2 のモード 0..16、任意の 32 ビット P,D と各出力ビット。描画処理を除く
@@ -205,6 +211,9 @@ gdi_system_scaled	1	任意の 16 ビットの値・8 ビットの大きさと em
 gdi_system_wide_chars	9	全ての文字の範囲と文字集合
 gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
 gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォントのメモリ DC の長さ 0・描く)。全ての u32 の長さと既定のフォントか否か。DC の状態の読み出しと描画を除く
+gdi_wide_name_field	6	4 単位の欄と、5 単位までの全ての名前
+gdiplus_admission	1	GdiplusStartup の起動の構造の版・呼び戻し・裏のスレッドの抑えと、出力の構造の有無の全ての組 (admit)。ゲストのメモリの読み書きと裏のスレッドを除く
+gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
@@ -260,6 +269,7 @@ mixer_controls_form	1	任意の三語。制御の表とゲストの読み書き�
 mixer_details_form	1	任意の四語。制御の表とゲストの読み書きを除く
 mixer_open_window	1	任意の三語。ハンドルの付け方とゲストの読み書きを除く
 modified_menu_targets	1	replaced: 全ての種類・番号・ハンドルの組
+module_ex_request_rules	1	GetModuleHandleExW の旗と名前の答え (ex_request)。全ての旗と、名前 (かアドレス) の全ての値。モジュールの探索とゲストのメモリを除く
 module_lookup_decisions	1	全ての真偽と三つのパスの種類
 module_path_written	5	GetModuleFileNameA・W が書くパスの切り詰めと終わりの 0 と文字の幅
 move_errors	1	移すときの全ての記憶域の失敗
@@ -313,7 +323,9 @@ peek_is_the_bits	1	残り 0〜5 バイトの全ての内容、全ての位置、
 performance_count_is_monotonic_and_never_zero	1	任意の順序のある二つの u64 ナノ秒。高分解能の時計の値の単調性と 0 にならないこと (10000 以上)
 performance_count_tracks_the_clock	1	飽和しない全ての u64 ナノ秒。値 × 100 ns が時刻 + 1 ms を 100 ns に切り捨てた値であること
 performance_frequency_is_one_second_of_ticks	1	定数。周波数 × 1 刻みのナノ秒が 1 秒で、書くバイト列が 10000000 であること
+plug_counts	1	全ての 32 ビットの読み込んだ数と印と三つの数え方。錠と、DLL の並びの検索を除く
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。
+policy_answers_by_token	1	AppPolicyGet* のトークンの引数の全ての 32 ビットの値 (token・answer)。ゲストのメモリへ書くことを除く
 printf_fill_and_refusal	1	fill_of の任意の書式と長さ、integer_unmeasured の任意の書式と整数の種類と u32 の値。
 proc_lookup_decision	1	lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
 processor_feature_rules	2	present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
@@ -330,13 +342,14 @@ read_only_refuses_removal	1	任意の 32 ビットの属性の値と全ての変
 registry_name_segments	1	読み方と空かの全ての組
 registry_open_answers	1	u32 の全てのハンドルと全ての値の数
 registry_query_delivery	1	u32 の全ての番地と大きさ
+release_counts_down	1	表の DLL を放した後の読み込んだ数 (after_release)。全ての数と、import の有無
 reorder_index	1	order::reinsert_at: 長さ 4 までの並びの全ての from と at
 replaced_file_kinds	1	任意の 64 ビットの長さ
 resource_wide_ascii_units	1	全ての UTF-16 の語
 rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加のバイト・名前。11 の欄
 section_init_and_delete	33	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
 section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
-section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つ前の SpinCount と記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended_spin・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
+section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つときの SpinCount と記録を付けるかと記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
 seek_moves_within_signed_positions	1	moved: 全ての 64 ビットの位置と符号つきの 64 ビットの距離
 seh_block_round_trip	29	配送の状態の全ての欄と、置く番地の全ての 32 ビットの値
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
@@ -371,6 +384,7 @@ tls_expansion_cells	1	TLS の番号の置き場 (slots.rs の cell、TlsExpand �
 toolhelp_entry_checks	1	dwSize の全ての 32 ビットの値と、写しの有無
 toolhelp_flags	1	CreateToolhelp32Snapshot の旗の全ての 32 ビットの値
 toolhelp_positions	1	写しの項目の数と位置の全ての値
+top_of_gap_is_the_highest_fit	1	空きの全ての先頭と終わり、全ての長さ (top_of_gap)。答えが 64 KiB の倍数で収まり、それより高い先頭が収まらないこと。マッピングの走査を除く
 trailing_weights_trim	5	sortkey::Trailing: 三つまでの任意の重みの列と既定の重み。書いた列は終わりの既定の重みを除いたもの
 unary_operations_stay_in_width	5	全ての幅、全ての 32 ビットの値 (INC・DEC・NEG・論理演算)
 unhandled_filter_answer	1	未処理の例外の関数の答えの全ての 32 ビットの値
@@ -405,6 +419,7 @@ user_class_name_clipped	5	任意の 3 バイトの名前と 0 から 4 の余地
 user_class_usage	1	任意の数
 user_client_coordinates	1	任意の i32 の RECT と点。原点の加減算を 32 ビットで折り返し、二方向の往復と各軸の変位を検査。ウィンドウ検索とゲストの読み書きを除く
 user_client_edges	1	任意の i32 の四辺と枠幅について窓への拡張とクライアントへの縮小の合成が逆転を補正した元の矩形。様式選択・メニュー・ゲストメモリを除く
+user_client_grows	5	client_grows: 画面の座標の全ての長方形の組
 user_clip_release	1	任意の 32 ビットの番地
 user_colors_are_in_the_table	1	user32 が描くのに使う全ての色
 user_control_dialog_codes	1	全てのコントロールの種類と押しボタンの既定の有無。WM_GETDLGCODE の値の DLGC_BUTTON と既定の印。メッセージの送り先を除く
@@ -426,14 +441,17 @@ user_dialog_message_input	1	任意のメッセージの番号
 user_dialog_template_names	6	任意の 8 バイトと 0 から 8 の読み始め。名前 (無い・番号・文字) の読みが止まらずに答え、読んだ分だけ進むこと。見出し・項目の並びの読みと資源の探索を除く
 user_dialog_units_to_pixels	5	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
 user_display_asked	15	DEVMODEA の六つの欄と今の縦横の u32 全域 (設定の表は 13 の大きさ)
+user_display_request	15	request: u32 の全ての大きさの組と二つの画面。DEVMODEA の読み取りとメッセージを除く
 user_display_settings	4	任意の 32 ビットの番号。名前の比較とゲストの書き込みを除く
 user_end_paint	1	EndPaint の DC の全ての 32 ビットの値・出どころ・ウィンドウの一致・返した印
+user_ex_style_rewrite	5	ex_style_rewrite: u32 の全ての拡張様式の組
 user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
 user_family_long_words	1	任意の親の番号と子の番号の子、持ち主のある・無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く
 user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差だけ折り返して動くこと。ゲストのメモリの読み書きを除く
 user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウ (持ち主のある・無い) と任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
 user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
 user_foreground_bring	1	bring_case: 見え方・フォーカス・前面でない印・活性のウィンドウの全ての組と任意のハンドル
+user_frame_outside	5	frame_outside: ±4096 の全ての長方形の組、画面 1280x720、全ての点
 user_frame_request	1	u32 の全ての後ろの窓と旗
 user_framed_call	1	見え方・形の全ての組と全ての表示の指定
 user_framed_show	1	三つの真偽の全ての組
@@ -478,15 +496,18 @@ user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収�
 user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換する順序と逆変換を 128 ビットの値と照合。呼出し側の構造体の配置やゲストメモリを除く
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
+user_relaid_rows	38	relaid: 前の面の全ての 16 バイト、四つの大きさの組。画面への見せ方を除く
 user_replies_nest	5	三回までの積む・降ろすの並び、u8 の送り手
 user_scan_events	257	任意の二つのキーの出来事・任意の境・任意の番号
 user_scan_numbers	1	走査コードの全ての値
+user_screen_metrics_follow_the_screen	1	on_screen と Screen::size: 全ての番号と ±4096 の値、二つの画面。測った表を除く
 user_screen_window	1	u32 の全てのハンドル
 user_set_keyboard_state_bits	258	任意の仮想キーの任意のバイト (他のキーは 0) と、読む任意の仮想キー
 user_shared_run	1	縦横 0 から 15 の子と親の面、-32 から 31 の位置、全ての画素
 user_shell_face	16	任意の 32 ビットの様式と両方のコードページ、二つの書体の名前
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
+user_style_rewrite	5	style_rewrite_case: u32 の全ての様式の組と真偽
 user_swap_mouse_button	1	FALSE だけを受ける全ての引数
 user_system_class_atoms_differ	1	六つのシステムのクラス全ての組。アトムが互いに違い 0xC000 未満であること。クラスの登録とゲストのメモリを除く
 user_system_menu_items	5	u16 の全ての番号
@@ -495,6 +516,7 @@ user_timer_reply	1	user32 のタイマ
 user_tool_window	1	任意の様式と拡張の様式
 user_uncover_local	1	任意の長方形・原点・点
 user_us_letters_and_space	14	米国配列の英字 26 キーと空白。Shift・Ctrl・Alt・Caps Lock の各状態は任意の u8、残りは 0。us_char の ASCII 値か変換なしを検査。キーの解放、列への投函、ゲストメモリを除く
+user_visible_move_case	5	visible_move_case: u32 の全ての様式と真偽
 user_visible_popup_measured	1	WS_VISIBLE で作るポップアップの測った様式と大きさ
 user_wait_message_answer	1	任意の対象の数
 user_wide_class_descriptor_words	1	i386 の WNDCLASSEXW の 12 語と、クラスに記録した全 32 ビット値・照会した名前からの対応。所有者の解決、文字種の境界、ゲストへの書き込みとは別。

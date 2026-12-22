@@ -19,7 +19,7 @@ missing.count 7
 missing.called 1
 """
 
-TRIALS = "# sha256\tcodepage\tsteps\tengine\tyear\texe\tlayer\tcross\tabout\nabc\t932\t100\tTest\t2006\tgame.exe\tsha256:00\t50\tテスト\n"
+TRIALS = "# sha256\tcodepage\tsteps\tengine\tyear\texe\tlayer\tcross\tscreen\tabout\nabc\t932\t100\tTest\t2006\tgame.exe\tsha256:00\t50\t1280x720\tテスト\n"
 
 
 class TrialBenchTest(unittest.TestCase):
@@ -95,7 +95,7 @@ class TrialBenchTest(unittest.TestCase):
             trial_bench.read_trials(self.trials)
 
     def test_every_row_needs_a_cross_prefix_within_its_steps(self):
-        self.assertEqual(trial_bench.cross_rows(trial_bench.read_trials(self.trials), ""), ["abc\t932\t50\tgame.exe"])
+        self.assertEqual(trial_bench.cross_rows(trial_bench.read_trials(self.trials), ""), ["abc\t932\t50\t1280x720\tgame.exe"])
         self.assertEqual(trial_bench.cross_rows(trial_bench.read_trials(self.trials), "other"), [])
         for cross in ["no", "yes", "0", "101", ""]:
             with open(self.trials, "w", encoding="utf-8") as file:

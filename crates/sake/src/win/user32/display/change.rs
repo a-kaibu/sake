@@ -18,8 +18,9 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::user32::display::{DEPTHS, DM_BITS, DM_SIZE, FREQUENCY, SIZES};
-use crate::win::user32::input::SCREEN;
 
+/// CDS_TEST。
+const CDS_TEST: u32 = 2;
 /// 測った試しの旗: CDS_TEST だけ、CDS_FULLSCREEN (4) との組、意味の無い最上位のビットとの組。どれも同じ答え。
 const TESTS: [u32; 3] = [2, 6, 0x8000_0002];
 /// 答え: 成功 (DISP_CHANGE_SUCCESSFUL) と、無い設定 (DISP_CHANGE_BADMODE)。
@@ -92,8 +93,8 @@ pub(in crate::win::user32) fn available(asked: Asked, now: (u32, u32)) -> Result
 /// `ChangeDisplaySettingsA(DEVMODEA, 旗)`。
 ///
 /// # 契約
-/// - 拒む: [`TESTS`] の他の旗、[`available`] の拒む形なら `End`。DEVMODEA を読めなければ access violation
-/// - 後: 画面は変えない。NULL なら成功。[`available`] なら DISP_CHANGE_SUCCESSFUL、無ければ DISP_CHANGE_BADMODE。8・16 ビットを求めたら最後のエラーは ERROR_NO_MORE_FILES、他は変えない @test(sake::guests cdstest::the_default_host_matches_windows)
+/// - 拒む: CDS_TEST の無い旗は [`super::switch::switch`] の拒む形、有る旗は [`TESTS`] の他、[`available`] の拒む形なら `End`。DEVMODEA を読めなければ access violation
+/// - 後: CDS_TEST の無い旗は [`super::switch::switch`]。有る旗は画面を変えない。NULL なら成功。[`available`] なら DISP_CHANGE_SUCCESSFUL、無ければ DISP_CHANGE_BADMODE。8・16 ビットを求めたら最後のエラーは ERROR_NO_MORE_FILES、他は変えない @test(sake::guests cdstest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DEVMODEA を読むために借りる
 ///
@@ -101,6 +102,9 @@ pub(in crate::win::user32) fn available(asked: Asked, now: (u32, u32)) -> Result
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn change_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (devmode, flags): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "ChangeDisplaySettingsA";
+    if flags & CDS_TEST == 0 {
+        return super::switch::switch(ctx, (devmode, flags));
+    }
     if !TESTS.contains(&flags) {
         return Err(unsupported(API, User32Case::DisplayChangeFlags));
     }
@@ -119,7 +123,8 @@ pub(super) fn change_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (devmode, f
         Err(reply) => return Ok(reply),
     };
     let asked = Asked { size: sizes & 0xFFFF, fields, bits, place: (width, height), flags: display, frequency };
-    let now = (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned());
+    let (width, height) = ctx.dll().desktop.screen.size();
+    let now = (width.cast_unsigned(), height.cast_unsigned());
     let there = available(asked, now).map_err(|case| unsupported(API, case))?;
     let result = if there { SUCCESSFUL } else { BAD_MODE };
     if asked.size >= SIZE_WHOLE && fields & FIELD_BITS != 0 && matches!(bits, 8 | 16) {

@@ -25,6 +25,7 @@ pub(crate) mod peek;
 pub mod rects;
 pub mod paint;
 pub(crate) mod place;
+mod grow;
 pub(crate) mod display;
 pub(super) mod desktop;
 pub(crate) mod cursor;
@@ -271,7 +272,7 @@ pub struct Local {
 }
 
 /// user32 の状態。
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct User {
     /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は休んでいるプロセスの状態にしまう)。
     pub local: Local,
