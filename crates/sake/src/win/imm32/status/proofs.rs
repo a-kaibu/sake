@@ -31,7 +31,7 @@ fn imm_held_status() {
         Ok(None) => assert_eq!(context, 0),
         Ok(Some(now)) => {
             assert!(context != 0 && default == Some(context));
-            assert!(now == written.unwrap_or(Status { open: false, conversion: first, sentence: 8 }));
+            assert!(now == written.unwrap_or(Status { open: 0, conversion: first, sentence: 8 }));
         }
         Err(Imm32Case::UnknownContext) => assert!(context != 0 && default != Some(context)),
         Err(_) => unreachable!(),

@@ -65,8 +65,8 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
 /// 最上位のウィンドウ `hwnd` を見えるものにする (メッセージは送らない)。
 ///
 /// # 契約
-/// - 拒む: WS_VISIBLE のゲストのクラスの子があれば `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求め、Z 順の先頭へ置く @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 拒む: WS_VISIBLE のゲストのクラスの子があるか、WS_CLIPCHILDREN で WS_VISIBLE の子があれば `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求め、Z 順の先頭へ置く @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
 ///
@@ -75,6 +75,11 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
 pub(super) fn reveal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     if super::super::family::has_shown_guest_child(user, hwnd) {
         return Err(unsupported("ShowWindow", User32Case::ShowWithShownChild));
+    }
+    let window = user.windows.get(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
+    let clipped = window.style & super::super::frame::WS_CLIPCHILDREN != 0;
+    if clipped && window.children.iter().any(|child| user.window(child.0).is_some_and(|child| child.visible)) {
+        return Err(unsupported("ShowWindow", User32Case::ClippedChildren));
     }
     let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
     window.visible = true;

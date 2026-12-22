@@ -26,7 +26,7 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::user32::seq::{self, Done, ISC_SHOWUIALL, Step, WM_IME_SETCONTEXT};
+use crate::win::user32::seq::{self, Done, ISC_SHOWUIALL, Step, WM_IME_NOTIFY, WM_IME_SETCONTEXT};
 use crate::win::user32::{Hwnd, User};
 
 /// WM_IME_CONTROL。
@@ -275,7 +275,7 @@ pub(in crate::win::user32) fn control(ctx: &mut Ctx<'_, '_, User>, owner: Thread
 ///
 /// # 契約
 /// - 拒む: 列を始められなければ `End`
-/// - 後: `notices` の順に WM_IME_NOTIFY (lParam は 0) を送ってから TRUE。最後のエラーは送る前と終わりに 0 @test(sake::guests imewnd_matches_japanese_windows)
+/// - 後: `notices` の順に WM_IME_NOTIFY (lParam は 0) を送ってから TRUE。最後のエラーは送る度の前と終わりに 0 @test(sake::guests imewnd_matches_japanese_windows) @test(sake::guests imestatus_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -283,9 +283,10 @@ pub(in crate::win::user32) fn control(ctx: &mut Ctx<'_, '_, User>, owner: Thread
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [Option<u32>; 3]) -> Result<Reply, End>)]
 pub(in crate::win) fn notify(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, notices: [Option<u32>; 3]) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let mut steps = vec![Step::Succeed];
+    let mut steps = Vec::new();
     for code in notices.into_iter().flatten() {
-        steps.push(Step::tell(target, super::defproc::WM_IME_NOTIFY, code, 0));
+        steps.push(Step::Succeed);
+        steps.push(Step::tell(target, WM_IME_NOTIFY, code, 0));
     }
     steps.push(Step::Succeed);
     seq::run(ctx, thread, steps, Done::Value(TRUE))

@@ -6,5 +6,6 @@ ImmGetConversionStatus@12
 ImmGetDefaultIMEWnd@4
 ImmGetOpenStatus@4
 ImmReleaseContext@8
+ImmSetCompositionFontA@8
 ImmSetConversionStatus@12
 ImmSetOpenStatus@8
