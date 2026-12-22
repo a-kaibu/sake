@@ -165,6 +165,23 @@ impl Cursors {
         true
     }
 
+    /// 作ったカーソル `handle`。
+    ///
+    /// # 契約
+    /// - 拒む: 作っていないか消えたハンドルなら `None`
+    /// - 後: [`Cursors::insert`] に渡した値 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+    pub(super) fn cursor(&self, handle: Hcursor) -> Option<&Cursor> {
+        self.cursors.get(&handle)
+    }
+
+    /// 中身を表に持たない、系の矢印かアイコンか。
+    ///
+    /// # 契約
+    /// - 後: [`ARROW`] か、資源のアイコンか、そこから作ったアイコンのハンドルなら真 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+    pub(super) fn is_foreign(&self, handle: Hcursor) -> bool {
+        handle == ARROW || self.is_shared_icon(handle) || self.is_extracted(handle) || self.derived.values().any(|icon| *icon == handle)
+    }
+
     /// スレッド `thread` のカーソルを矢印にする (ダイアログのクラスのカーソル)。
     ///
     /// # 契約

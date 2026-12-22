@@ -254,6 +254,22 @@ pub(super) fn packed_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32
     crate::win::gdi32::device::insert_packed(&mut Ctx::new(win, env, at), width, height, pixels)
 }
 
+/// 画素 `colors` の白黒の装置のビットマップを gdi32 に作る (GetIconInfo のマスク)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::device::insert_mono`] の拒むもの
+/// - 後: 新しいビットマップのハンドル @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 大きさはカーソルのもの
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, Vec<crate::win::gdi32::surface::Rgb>) -> Result<u32, End>)]
+pub(super) fn mono_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, colors: Vec<crate::win::gdi32::surface::Rgb>) -> Result<u32, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::device::insert_mono(&mut Ctx::new(win, env, at), width, height, colors)
+}
+
 /// 互換層の関数 `name` (DLL `dll` の表の行) の境界の入口のアドレス (無ければ作る)。
 ///
 /// # 契約

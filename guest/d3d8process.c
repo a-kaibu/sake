@@ -397,8 +397,9 @@ static void blends(void) {
     render(151, 0);
 }
 
-/* 切り取りの面、法線や色の無い頂点の光と霧。 */
+/* 切り取りの面、法線や色の無い頂点の光と霧。反射の色を持たない行き先の霧は、頂点の後ろへも書くので半分だけを変換する。 */
 static void leftovers(void) {
+    static const DWORD half[3] = {0, 0, ROWS / 2};
     static const DWORD forms[] = {0x02, 0x42, 0x82, 0x12, 0x52, 0x92, 0x44, 0xC4};
     static const DWORD facet[4] = {0x3F800000u, 0x3F000000u, 0, 0x3E000000u};
     DWORD i, k;
@@ -416,7 +417,7 @@ static void leftovers(void) {
         render(148, 0);
         for (i = 0; i < COUNT(forms); i++) {
             turn("bare", forms[i], 0xC4, all, 0);
-            turn("bare.dark", forms[i], 0x44, all, 0);
+            turn("bare.dark", forms[i], 0x44, half, 0);
         }
     }
     render(137, 0);

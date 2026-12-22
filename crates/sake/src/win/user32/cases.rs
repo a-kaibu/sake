@@ -446,6 +446,7 @@ cases! {
         UahMeasureChanged = "手続きが既定の処理と違えた UAHMEASUREMENUITEM",
         UahMeasureNotMenu = "メニューでない UAHMEASUREMENUITEM",
         UahMeasureOutOfRange = "範囲の外の UAHMEASUREMENUITEM",
+        UnmeasuredIconParts = "系のカーソルか、資源の色のカーソルかアイコンの中身",
         UncreatedOrDyingCursor = "作っていないか消える印のついたカーソル",
         UnicodeWithVirtualKey = "仮想キーか拡張キーを伴う KEYEVENTF_UNICODE",
         UnmeasuredAction = "測っていない操作",
