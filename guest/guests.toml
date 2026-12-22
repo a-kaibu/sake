@@ -3818,6 +3818,7 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+tests = "exports"
 
 [[guest]]
 name = "exportsdi"
@@ -3989,6 +3990,15 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "d2dfact"
+about = "Direct2D の工場と、図形・線の書式・描画の状態の縦断シナリオのゲスト (`guest/d2dfact.c`)。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+tests = "exports"
 
 [[guest]]
 name = "d2dload"
