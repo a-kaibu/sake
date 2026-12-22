@@ -4310,6 +4310,21 @@ about = "出力のある最初のアダプタの画面へ出す鎖のゲスト (
 golden = true
 
 [[guest]]
+name = "unitywin"
+about = "Unity のプレイヤーがウィンドウを作って前面にするゲスト (`guest/unitywin.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "unityswap"
+about = "Unity のプレイヤーが前面のウィンドウの鎖を毎枚合わせ直すゲスト (`guest/unityswap.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "dxgimodes"
+about = "IDXGIOutput の画面の設定の一覧のゲスト (`guest/dxgimodes.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
 name = "d3d11shader"
 about = "Direct3D 11 のシェーダと頂点の並びを作るゲスト (`guest/d3d11shader.c`、体験版 35b2 の Unity)。"
 golden = true
