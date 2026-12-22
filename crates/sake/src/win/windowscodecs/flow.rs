@@ -279,11 +279,10 @@ pub(super) fn set_flow(dll: &mut Windowscodecs, number: u32, flow: Flow) -> Resu
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Tap, End>)]
 pub(super) fn tap(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<Tap, End> {
-    match ctx.dll().objects.kind_ref(addr) {
-        Some(Object::Stream(number)) => Ok(Tap::Inner(*number)),
-        None if needs::is_outer(ctx, addr) => Ok(Tap::Outer(addr)),
-        Some(_) | None => Err(unsupported(api, WindowscodecsCase::ForeignStream)),
+    if let Some(Object::Stream(number)) = ctx.dll().objects.kind_ref(addr) {
+        return Ok(Tap::Inner(*number));
     }
+    if needs::is_outer(ctx, addr) { Ok(Tap::Outer(addr)) } else { Err(unsupported(api, WindowscodecsCase::ForeignStream)) }
 }
 
 /// 流れ `tap` の参照を一つ増やす。
@@ -430,7 +429,7 @@ pub(super) fn go(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
 /// - 拒む: [`go`] の拒むもの
 /// - 後: 元の流れの前の位置。位置は `to` @test(sake::guests wicstream::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 元の流れを動かす途中で止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap, u64) -> Result<u64, Halt>)]
@@ -446,7 +445,7 @@ fn borrowed(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, t
 /// - 拒む: [`go`] の拒むもの
 /// - 後: 位置は `to` @test(sake::guests wicstream::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 元の流れを動かす途中で止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap, u64) -> Result<(), Halt>)]
@@ -600,6 +599,6 @@ pub(super) fn unset(ctx: &Ctx<'_, '_, Windowscodecs>, number: u32) -> Result<(),
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<u32, End>)]
-pub(super) fn number_of(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<u32, End> {
+pub(super) fn stream_number(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<u32, End> {
     if let Object::Stream(number) = object(ctx, api, this)? { Ok(*number) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }

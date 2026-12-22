@@ -11037,6 +11037,13 @@ verified = ["wicfactory.golden: palette"]
 
 [[api]]
 module = "windowscodecs"
+name = "IWICImagingFactory::CreateStream"
+contract = "出力先の NULL は E_INVALIDARG。他は初期化の前の IWICStream を参照 1 で作って S_OK @test(sake::guests wicstream::the_default_host_matches_windows)"
+unsupported = []
+verified = ["wicstream.golden: again, factory"]
+
+[[api]]
+module = "windowscodecs"
 name = "IWICPalette::GetColorCount"
 contract = "NULL は E_INVALIDARG。他は色の数を書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
 unsupported = [
@@ -11126,6 +11133,147 @@ unsupported = [
     "WindowscodecsCase::NotWicObject",
 ]
 verified = ["wicpalette.golden: gray"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Clone"
+contract = "出力先によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: clone"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Commit"
+contract = "初期化の前は WINCODEC_ERR_NOTINITIALIZED、他は旗によらず S_OK。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: commit"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::CopyTo"
+contract = "引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: copy"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::InitializeFromFilename"
+contract = "名前の NULL は E_INVALIDARG、二度目は WINCODEC_ERR_WRONGSTATE。他は opened の答えで、ファイルを読み終えたらその上の流れにして S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::FileAccess",
+    "WindowscodecsCase::UnopenableFile",
+    "WindowscodecsCase::StreamSetTwice",
+]
+verified = ["wicstream.golden: missing, access, share, second file null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::InitializeFromIStream"
+contract = "二度目は WINCODEC_ERR_WRONGSTATE、流れの NULL は E_INVALIDARG。他は流れに参照を足し、位置を分け合う流れにして S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignStream",
+]
+verified = ["wicstream.golden: stream null, second stream null, under references"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::InitializeFromIStreamRegion"
+contract = "流れの NULL は ERROR_INVALID_HANDLE の HRESULT、二度目は WINCODEC_ERR_WRONGSTATE。他は流れに参照を足し、`start` からの `size` バイト (64 ビット) の、自分の位置を持つ流れにして S_OK。元の流れに在るかは見ない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignStream",
+]
+verified = ["wicstream.golden: region null, second region null, region past, region huge"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::InitializeFromMemory"
+contract = "番地の NULL は大きさが 0 でも E_INVALIDARG、二度目は WINCODEC_ERR_WRONGSTATE。他は番地からの `size` バイトの流れにして S_OK (写さない) @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: memory, memory null, memory null 0, second null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::LockRegion"
+contract = "引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: lock"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Read"
+contract = "置き場の NULL は 0 バイトでも E_INVALIDARG、初期化の前は WINCODEC_ERR_NOTINITIALIZED (読んだ数は書かない)。他は終わりまでの `count` バイトまでを写し、読んだ数を (出力先が NULL でなければ) 書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: read, done, got, read null, read null 0, new read null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Revert"
+contract = "E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: revert"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Seek"
+contract = "初期化の前は WINCODEC_ERR_NOTINITIALIZED、知らない起点は E_INVALIDARG、動けない位置は go の答え (ole32 の流れの上なら、断るときも今の位置を書く)。他は動いた後の位置を (出力先が NULL でなければ) 64 ビットで書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: seek, to, at, new seek 3"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::SetSize"
+contract = "大きさによらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: room"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Stat"
+contract = "出力先の NULL は E_INVALIDARG、断りは extent。他は旗によらず、種類と大きさの他が 0 の STATSTG を書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(ole_stream_status)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::FileStreamTimes",
+]
+verified = ["wicstream.golden: stat, type, size, stat null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::UnlockRegion"
+contract = "引数によらず E_NOTIMPL。何も変えない @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: unlock"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICStream::Write"
+contract = "入れ物の NULL は 0 バイトでも E_INVALIDARG、断りは push (書いた数は書かない)。他は書いた数を (出力先が NULL でなければ) 書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_stream_moves)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicstream.golden: write, count, write null, write null 0, new write null"]
 
 [[api]]
 module = "windowscodecs"

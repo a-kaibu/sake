@@ -632,6 +632,7 @@ wic_faces_answer_themselves	17	作れる物の種類と WIC の IID の全ての
 wic_formats_round_trip	33	23 の形式の全て
 wic_interpolation_modes	1	任意の 32 ビットの補間
 wic_locks_exclude_writers	5	据え付けの全ての状態と任意の 32 ビットの旗
+wic_memory_stream_moves	3	メモリの流れの動いた先: 位置と大きさの全ての u32 と移動量の全ての i64
 wic_palette_types_round_trip	5	任意の 32 ビットの種類
 wic_ranges_are_cut	5	任意の 32 ビットの始まり・長さ・源の長さ
 wic_rectangles_are_checked	5	任意の 32 ビットの矩形と絵の大きさ
@@ -639,6 +640,7 @@ wic_references_are_counted	4	源の種類と変換の有無の全ての組。数
 wic_refusals_are_failures	12	失敗の答えの全ての組。どの拒みでどの答えになるかは guest/wic*.c の縦断試験
 wic_scaled_sizes	1	任意の 32 ビットの幅・16 行までと一番大きい高さと、23 の形式の全てのビット数
 wic_scaler_refusals_stop	1	単精度の答え・大きすぎる辺・CMYK
+wic_stream_moves	9	流れの動いた先と一部の流れの在る分: 位置・大きさ・起点・移動量の全ての 64 ビットの値
 wic_turned_words	5	任意の絵の大きさと向きと、絵に収まる任意の矩形
 wide_append_layout	4	append_wide の 0..2 バイトの前の列と 0..2 単位の UTF-16。位置・LE の並び・終端。
 winmm_beyond_parent	6	全ての 32 ビットの中身の始まりと任意の親の塊

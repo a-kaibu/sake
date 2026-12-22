@@ -3658,10 +3658,34 @@ kani = "wic_ranges_are_cut"
 domain = "任意の 32 ビットの始まり・長さ・源の長さ"
 
 [[check]]
+apis = ["windowscodecs!IWICImagingFactory::CreateStream", "windowscodecs!IWICStream::SetSize", "windowscodecs!IWICStream::CopyTo", "windowscodecs!IWICStream::Commit", "windowscodecs!IWICStream::Revert", "windowscodecs!IWICStream::LockRegion", "windowscodecs!IWICStream::UnlockRegion", "windowscodecs!IWICStream::Clone", "windowscodecs!IWICStream::InitializeFromIStream", "windowscodecs!IWICStream::InitializeFromFilename"]
+clauses = []
+kani = "wic_refusals_are_failures"
+domain = "全ての断り方と、ファイルを開くエラーの全ての u32"
+
+[[check]]
 apis = ["windowscodecs!IWICPalette::InitializePredefined", "windowscodecs!IWICPalette::GetType", "windowscodecs!IWICFormatConverter::Initialize"]
 clauses = []
 kani = "wic_palette_types_round_trip"
 domain = "任意の 32 ビットの種類"
+
+[[check]]
+apis = ["windowscodecs!IWICStream::Read", "windowscodecs!IWICStream::Write", "windowscodecs!IWICStream::Seek", "windowscodecs!IWICStream::InitializeFromIStreamRegion"]
+clauses = []
+kani = "wic_stream_moves"
+domain = "位置・大きさ・起点・移動量の全ての 64 ビットの値"
+
+[[check]]
+apis = ["windowscodecs!IWICStream::Seek", "windowscodecs!IWICStream::InitializeFromMemory"]
+clauses = []
+kani = "wic_memory_stream_moves"
+domain = "位置と大きさの全ての u32 と移動量の全ての i64"
+
+[[check]]
+apis = ["windowscodecs!IWICStream::Stat"]
+clauses = []
+kani = "ole_stream_status"
+domain = "大きさの全ての u32"
 
 [[check]]
 apis = ["windowscodecs!IWICUnknown::QueryInterface", "windowscodecs!IWICUnknown::AddRef", "windowscodecs!IWICUnknown::Release", "windowscodecs!IWICImagingFactory::CreatePalette", "windowscodecs!IWICImagingFactory::CreateFormatConverter", "windowscodecs!IWICImagingFactory::CreateBitmapScaler", "windowscodecs!IWICImagingFactory::CreateBitmapClipper", "windowscodecs!IWICImagingFactory::CreateBitmapFlipRotator", "ole32!CoCreateInstance"]

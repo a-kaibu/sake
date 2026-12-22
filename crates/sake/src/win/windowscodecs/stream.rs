@@ -71,7 +71,7 @@ fn told(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: Va, bytes: &[u8]) -> Result<(
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
 fn stream_read(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done): (u32, Va, u32, Va)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Read";
-    let tap = Tap::Inner(flow::number_of(ctx, API, this)?);
+    let tap = Tap::Inner(flow::stream_number(ctx, API, this)?);
     settled(given(buffer).and_then(|()| {
         let bytes = flow::pull(ctx, API, tap, count)?;
         let len = len32(bytes.len()).ok_or(state("流れから読んだ長さ"))?;
@@ -94,7 +94,7 @@ fn stream_read(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
 fn stream_write(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done): (u32, Va, u32, Va)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Write";
-    let tap = Tap::Inner(flow::number_of(ctx, API, this)?);
+    let tap = Tap::Inner(flow::stream_number(ctx, API, this)?);
     settled(given(buffer).and_then(|()| {
         let len = flow::push(ctx, API, tap, buffer, count)?;
         told(ctx, done, &len.to_le_bytes())
@@ -113,7 +113,7 @@ fn stream_write(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, buffer, count, done
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
 fn stream_seek(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, low, high, origin, out): (u32, u32, u32, u32, Va)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Seek";
-    let number = flow::number_of(ctx, API, this)?;
+    let number = flow::stream_number(ctx, API, this)?;
     if flow::flow(ctx.dll(), number)? == Flow::New {
         return Ok(Reply::Return(Refusal::NotInitialized.code()));
     }
@@ -156,7 +156,7 @@ pub(super) const fn joined(low: u32, high: u32) -> u64 {
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Reply, End>)]
 fn never(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Reply, End> {
-    flow::number_of(ctx, api, this)?;
+    flow::stream_number(ctx, api, this)?;
     Ok(Reply::Return(Refusal::NotImplemented.code()))
 }
 
@@ -199,7 +199,7 @@ fn stream_copy_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, u32, u
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32)) -> Result<Reply, End>)]
 fn stream_commit(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _flags): (u32, u32)) -> Result<Reply, End> {
-    let number = flow::number_of(ctx, "IWICStream::Commit", this)?;
+    let number = flow::stream_number(ctx, "IWICStream::Commit", this)?;
     let unset = flow::flow(ctx.dll(), number)? == Flow::New;
     Ok(Reply::Return(if unset { Refusal::NotInitialized.code() } else { S_OK }))
 }
@@ -272,7 +272,7 @@ fn stream_clone(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _out): (u32, Va)) -
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32)) -> Result<Reply, End>)]
 fn stream_stat(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out, _flags): (u32, Va, u32)) -> Result<Reply, End> {
     const API: &str = "IWICStream::Stat";
-    let tap = Tap::Inner(flow::number_of(ctx, API, this)?);
+    let tap = Tap::Inner(flow::stream_number(ctx, API, this)?);
     settled(given(out).and_then(|()| flow::extent(ctx, API, tap)).and_then(|(size, times)| {
         if times {
             return Err(unsupported(API, WindowscodecsCase::FileStreamTimes).into());
@@ -312,7 +312,7 @@ fn laid_over(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, number: u3
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32)) -> Result<Reply, End>)]
 fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromIStream";
-    let number = flow::number_of(ctx, API, this)?;
+    let number = flow::stream_number(ctx, API, this)?;
     settled(flow::unset(ctx, number).and_then(|()| given(Va::new(under))).and_then(|()| Ok(laid_over(ctx, API, number, under, Flow::Over(under))?)))
 }
 
@@ -322,13 +322,13 @@ fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (u32, u32)) 
 /// - 拒む: IWICStream でない物なら `End`
 /// - 後: 番地の NULL は大きさが 0 でも E_INVALIDARG、二度目は WINCODEC_ERR_WRONGSTATE。他は番地からの `size` バイトの流れにして S_OK (写さない) @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 流れを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32)) -> Result<Reply, End>)]
 fn from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, start, size): (u32, Va, u32)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromMemory";
-    let number = flow::number_of(ctx, API, this)?;
+    let number = flow::stream_number(ctx, API, this)?;
     settled(given(start).and_then(|()| flow::unset(ctx, number)).and_then(|()| Ok(flow::set_flow(ctx.dll_mut(), number, Flow::Memory { start: start.get(), size, at: 0 })?)))
 }
 
@@ -344,7 +344,7 @@ fn from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, start, size): (u32, 
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn from_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, start, start_high, size, size_high): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromIStreamRegion";
-    let number = flow::number_of(ctx, API, this)?;
+    let number = flow::stream_number(ctx, API, this)?;
     if under == 0 {
         return Ok(Reply::Return(Refusal::InvalidHandle.code()));
     }
@@ -364,7 +364,7 @@ fn from_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, start, start_
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32)) -> Result<Reply, End>)]
 fn from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, access): (u32, Va, u32)) -> Result<Reply, End> {
     const API: &str = "IWICStream::InitializeFromFilename";
-    let number = flow::number_of(ctx, API, this)?;
+    let number = flow::stream_number(ctx, API, this)?;
     match given(name).and_then(|()| flow::unset(ctx, number)) {
         Ok(()) => opened(ctx, API, name, access, Purpose::Stream(number)),
         Err(halt) => settled(Err(halt)),

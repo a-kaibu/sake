@@ -3461,3 +3461,9 @@ name = "wicwrap"
 about = "CreateBitmapFromSource の三つの作り方が源を読む時と、参照・据え付け・パレットの持ち方のゲスト (`guest/wicwrap.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wicstream"
+about = "IWICStream の三つの初期化と全ての方法・流れ同士の重なり・ファイルの共有のゲスト (`guest/wicstream.c`)。"
+golden = true
+codepage = 1252
