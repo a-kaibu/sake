@@ -1341,6 +1341,8 @@ sake::guests lcmapshort::any_working_host_matches_windows
 sake::guests lcmapshort::the_default_host_matches_windows
 sake::guests lcmapsize::any_working_host_matches_windows
 sake::guests lcmapsize::the_default_host_matches_windows
+sake::guests lfile::any_working_host_matches_windows
+sake::guests lfile::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
 sake::guests loaderlock::any_working_host_matches_windows
@@ -1444,6 +1446,8 @@ sake::guests monitors::any_working_host_matches_windows
 sake::guests monitors::the_default_host_matches_windows
 sake::guests movecopy::any_working_host_matches_windows
 sake::guests movecopy::the_default_host_matches_windows
+sake::guests movecopyw::any_working_host_matches_windows
+sake::guests movecopyw::the_default_host_matches_windows
 sake::guests movewin::any_working_host_matches_windows
 sake::guests movewin::the_default_host_matches_windows
 sake::guests msgfilter::any_working_host_matches_windows
@@ -1780,6 +1784,8 @@ sake::guests verw::any_working_host_matches_windows
 sake::guests verw::the_default_host_matches_windows
 sake::guests vmfail::any_working_host_matches_windows
 sake::guests vmfail::the_default_host_matches_windows
+sake::guests volinfo::any_working_host_matches_windows
+sake::guests volinfo::the_default_host_matches_windows
 sake::guests vprotimg::any_working_host_matches_windows
 sake::guests vprotimg::the_default_host_matches_windows
 sake::guests vquery::any_working_host_matches_windows

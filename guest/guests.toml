@@ -2440,8 +2440,24 @@ behaviors = false
 
 [[guest]]
 name = "movecopy"
-about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`)。"
+about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`、中身は `guest/movecopy.h`)。"
 golden = true
+
+[[guest]]
+name = "movecopyw"
+about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
+golden = true
+
+[[guest]]
+name = "lfile"
+about = "16 ビットの Windows から残るファイルの関数 (_lopen・_lcreat・_lclose・_lread・_hread・_lwrite・_hwrite・_llseek) の、権利と共有の全ての組・属性・長さ 0・閉じたハンドル・触れないバッファのゲスト (`guest/lfile.c`)。"
+golden = true
+
+[[guest]]
+name = "volinfo"
+about = "ボリュームとドライブと Windows のディレクトリ (GetVolumeInformationA/W・GetDriveTypeW・GetLogicalDrives・GetDiskFreeSpaceW/ExW・GetWindowsDirectoryW など) の、名前の形と入れ物の大きさごとの答えのゲスト (`guest/volinfo.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "shutblock"

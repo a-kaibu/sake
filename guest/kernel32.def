@@ -6,6 +6,7 @@ CloseHandle@4
 CompareFileTime@8
 CompareStringA@24
 CopyFileA@12
+CopyFileW@12
 CreateDirectoryA@8
 CreateDirectoryW@8
 CreateEventA@16
@@ -69,7 +70,10 @@ GetCurrentThread@0
 GetCurrentThreadId@0
 GetDiskFreeSpaceA@20
 GetDiskFreeSpaceExA@16
+GetDiskFreeSpaceExW@16
+GetDiskFreeSpaceW@20
 GetDriveTypeA@4
+GetDriveTypeW@4
 GetEnvironmentStrings@0
 GetEnvironmentStringsA@0
 GetEnvironmentStringsW@0
@@ -88,6 +92,8 @@ GetLocaleInfoA@16
 GetLocaleInfoEx@16
 GetLocaleInfoW@16
 GetLogicalDriveStringsA@8
+GetLogicalDriveStringsW@8
+GetLogicalDrives@0
 GetModuleFileNameA@12
 GetModuleFileNameW@12
 GetModuleHandleA@4
@@ -108,10 +114,14 @@ GetSystemDefaultLCID@0
 GetSystemDefaultLangID@0
 GetSystemDefaultUILanguage@0
 GetSystemDirectoryA@8
+GetSystemDirectoryW@8
 GetSystemInfo@4
 GetSystemTime@4
 GetSystemTimeAsFileTime@4
+GetSystemWindowsDirectoryA@8
+GetSystemWindowsDirectoryW@8
 GetSystemWow64DirectoryA@8
+GetSystemWow64DirectoryW@8
 GetTempFileNameA@16
 GetTempPathA@8
 GetThreadLocale@0
@@ -125,7 +135,10 @@ GetUserDefaultLocaleName@8
 GetUserDefaultUILanguage@0
 GetVersion@0
 GetVersionExA@4
+GetVolumeInformationA@32
+GetVolumeInformationW@32
 GetWindowsDirectoryA@8
+GetWindowsDirectoryW@8
 GlobalAddAtomA@4
 GlobalAlloc@8
 GlobalDeleteAtom@4
@@ -185,6 +198,8 @@ MapViewOfFile@20
 MapViewOfFileEx@24
 MoveFileA@8
 MoveFileExA@12
+MoveFileExW@12
+MoveFileW@8
 MulDiv@12
 MultiByteToWideChar@24
 OpenEventA@12
@@ -246,6 +261,14 @@ WakeAllConditionVariable@4
 WakeConditionVariable@4
 WideCharToMultiByte@32
 WriteFile@20
+_hread@12
+_hwrite@12
+_lclose@4
+_lcreat@8
+_llseek@12
+_lopen@8
+_lread@12
+_lwrite@12
 lstrcatA@8
 lstrcmpA@8
 lstrcmpiA@8
