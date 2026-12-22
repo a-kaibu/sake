@@ -261,3 +261,26 @@ fn dinput_mouse_state() {
     let expected = axis(moved.x) | axis(moved.y) << 32 | axis(moved.wheel) << 64 | left << 96 | right << 104 | middle << 112;
     assert_eq!(u128::from_le_bytes(state(moved, buttons)), expected);
 }
+
+/// 二つの世代・他の装置・答えの全ての組: ERROR_INVALID_HANDLE にするのは dinput.dll だけで、解放と他の装置のある取得。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dinput_last_errors() {
+    use crate::win::error::WinError;
+    use super::device::{Company, error_after_acquire, error_after_unacquire};
+    let classic: bool = kani::any();
+    let others: bool = kani::any();
+    let clears: bool = kani::any();
+    let result: u32 = kani::any();
+    let edition = if classic { Edition::Classic } else { Edition::Eight };
+    let company = if others { Company::Others } else { Company::Alone };
+    let acquired = error_after_acquire(edition, company, clears);
+    let expected = match (classic && others, clears) {
+        (true, _) => Some(WinError::INVALID_HANDLE),
+        (false, true) => Some(WinError::SUCCESS),
+        (false, false) => None,
+    };
+    assert_eq!(acquired, expected);
+    let released = error_after_unacquire(edition, result);
+    assert_eq!(released, if classic && result == 0 { Some(WinError::INVALID_HANDLE) } else { None });
+}

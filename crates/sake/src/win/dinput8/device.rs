@@ -1,6 +1,8 @@
 //! 装置の取得の規則: 協調レベル・取得・失うこと・状態を読めるか。ゲストのメモリにも窓にも触れない純粋な規則で、全ての入力を
 //! Kani で確かめ、Windows 実機 (guest/dinput8.golden・guest/dinputfg.golden) と照合する。
 
+use super::object::Edition;
+use crate::win::error::WinError;
 use crate::win::user32::Hwnd;
 
 /// S_FALSE (取得は既に取得していた、解放は取得していなかった)。
@@ -94,6 +96,47 @@ pub(crate) struct Acquired {
     pub(crate) result: u32,
     /// 最後のエラーを 0 にするか。
     pub(crate) clears_error: bool,
+}
+
+/// 成功した取得の前の、最後のエラーに効く様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Company {
+    /// 取得している dinput.dll の装置が無い。
+    Alone,
+    /// 他の dinput.dll の装置を取得している。
+    Others,
+}
+
+/// 成功した取得の後の最後のエラー (`None` は変えない)。`clears` は [`Acquired::clears_error`]。
+///
+/// # 契約
+/// - 拒む: 無し
+/// - 後: dinput.dll で他の装置を取得していれば ERROR_INVALID_HANDLE、他は `clears` なら 0、どちらでもなければ変えない @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_last_errors)
+///
+/// 篩型で絞らない: どの組でも (場合を分けるだけ)
+#[flux_rs::spec(fn(Edition, Company, bool) -> Option<WinError>)]
+pub(crate) const fn error_after_acquire(edition: Edition, company: Company, clears: bool) -> Option<WinError> {
+    match (edition, company) {
+        (Edition::Classic, Company::Others) => Some(WinError::INVALID_HANDLE),
+        (Edition::Classic, Company::Alone) | (Edition::Eight, Company::Alone | Company::Others) => {
+            if clears { Some(WinError::SUCCESS) } else { None }
+        }
+    }
+}
+
+/// 解放の答え `result` の後の最後のエラー (`None` は変えない)。
+///
+/// # 契約
+/// - 拒む: 無し
+/// - 後: dinput.dll の、取得していた装置の解放だけが ERROR_INVALID_HANDLE にする @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_last_errors)
+///
+/// 篩型で絞らない: 答えはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Edition, u32) -> Option<WinError>)]
+pub(crate) const fn error_after_unacquire(edition: Edition, result: u32) -> Option<WinError> {
+    match edition {
+        Edition::Classic if result == DI_OK => Some(WinError::INVALID_HANDLE),
+        Edition::Classic | Edition::Eight => None,
+    }
 }
 
 /// SetCooperativeLevel の旗とウィンドウの答え。

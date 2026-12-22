@@ -57,6 +57,16 @@ impl Kind {
             Kind::Input(_) => None,
         }
     }
+
+    /// 世代。
+    ///
+    /// # 契約
+    /// - 後: 作った DLL の世代
+    pub(crate) const fn edition(self) -> Edition {
+        match self {
+            Kind::Device(edition, _, _) | Kind::Input(edition) => edition,
+        }
+    }
 }
 
 impl Shared<Face, Kind> {

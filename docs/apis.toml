@@ -3071,11 +3071,11 @@ verified = ["dinput5.golden: input.release, input.release.first, mouse.after_inp
 [[api]]
 module = "dinput"
 name = "IDirectInputDevice::Acquire"
-contract = "形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE、DISCL_FOREGROUND のウィンドウが前面でなければ E_ACCESSDENIED。他は取得して DI_OK で、DISCL_BACKGROUND の他は最後のエラーを 0 にする。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+contract = "形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE、DISCL_FOREGROUND のウィンドウが前面でなければ E_ACCESSDENIED。他は取得して DI_OK で、最後のエラーは、dinput.dll の他の装置を取得していれば ERROR_INVALID_HANDLE、無ければ DISCL_BACKGROUND の他は 0。 @test(sake::guests dinput5::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
 ]
-verified = ["dinput5.golden: mouse.fresh.acquire, hidden.mouse.acquire, hidden.keyboard.acquire, front.mouse.acquire, front.mouse.acquire.again, front.mouse.reacquire, held.acquire, front.keyboard.acquire"]
+verified = ["dinput5.golden: mouse.fresh.acquire, hidden.mouse.acquire, hidden.keyboard.acquire, front.mouse.acquire, front.mouse.acquire.again, front.mouse.reacquire, held.acquire, front.keyboard.acquire, alone.keyboard.acquire, second.mouse.acquire, second.keyboard.acquire, again.mouse.acquire, other.acquire, back.acquire, back.alone.acquire"]
 
 [[api]]
 module = "dinput"
@@ -3139,11 +3139,11 @@ verified = ["dinput5.golden: mouse.format, mouse.format.bad_size, mouse.format.n
 [[api]]
 module = "dinput"
 name = "IDirectInputDevice::Unacquire"
-contract = "取得をやめて DI_OK。取得していないか、前面を失った後は S_FALSE。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+contract = "取得をやめて DI_OK。取得していないか、前面を失った後は S_FALSE。DI_OK は最後のエラーを ERROR_INVALID_HANDLE にし、S_FALSE は変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
 ]
-verified = ["dinput5.golden: hidden.mouse.unacquire, hidden.keyboard.unacquire, front.mouse.unacquire, front.mouse.unacquire.again, held.unacquire"]
+verified = ["dinput5.golden: hidden.mouse.unacquire, hidden.keyboard.unacquire, front.mouse.unacquire, front.mouse.unacquire.again, held.unacquire, both.mouse.unacquire, alone.keyboard.unacquire, second.keyboard.unacquire, first.mouse.unacquire, other.unacquire, back.unacquire, back.alone.unacquire"]
 
 [[api]]
 module = "dinput8"

@@ -14,7 +14,7 @@ use crate::win::user32::Hwnd;
 
 use super::Dinput8;
 use super::create::{Enumeration, enumeration, version_failure};
-use super::device::{DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM, Device, Front, LevelAnswer, Standing, level};
+use super::device::{Company, DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM, Device, Front, LevelAnswer, Standing, error_after_acquire, error_after_unacquire, level};
 use super::ids::{DeviceGuid, KEY, device_of, wanted_face};
 use super::keyboard::{FORMAT_SIZE, Header, OBJECT_SIZE, header, is_key};
 use super::object::{Edition, Face, Gear, Kind};
@@ -334,6 +334,35 @@ fn gear(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Gear
     ctx.dll().objects.kind(this).and_then(Kind::gear).ok_or(unsupported(api, Dinput8Case::NotDevice))
 }
 
+/// 装置を作った DLL の世代。
+///
+/// # 契約
+/// - 拒む: オブジェクトのポインタでなければ `End`
+/// - 後: 世代
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Dinput8>, &str, u32) -> Result<Edition, End>)]
+fn edition(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Edition, End> {
+    ctx.dll().objects.kind(this).map(Kind::edition).ok_or(unsupported(api, Dinput8Case::NotDevice))
+}
+
+/// 取得している dinput.dll の装置があるか。
+///
+/// # 契約
+/// - 後: どれかの dinput.dll の装置を取得していて失っていなければ `Others` @test(sake::guests dinput5::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+fn company(ctx: &Ctx<'_, '_, Dinput8>) -> Company {
+    for kind in ctx.dll().objects.kinds() {
+        if let Kind::Device(Edition::Classic, _, device) = kind
+            && matches!(device.standing(needs::front(ctx, device.window())), Standing::Acquired { .. })
+        {
+            return Company::Others;
+        }
+    }
+    Company::Alone
+}
+
 /// 装置の協調レベルに結び付いた前面の様子。
 ///
 /// # 契約
@@ -456,7 +485,7 @@ pub(crate) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd,
 ///
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
-/// - 後: [`Device::acquire`] の答え。取得したマウスの動きは、取得してからのものだけになる @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows)
+/// - 後: [`Device::acquire`] の答えと、成功すれば [`error_after_acquire`] の最後のエラー。取得したマウスの動きは、取得してからのものだけになる @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 取得した後で最後のエラーを書く途中で止まる
 ///
@@ -466,13 +495,14 @@ pub(crate) fn acquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result
     const API: &str = "IDirectInputDevice8::Acquire";
     let events = needs::events(ctx, gear(ctx, API, this)?);
     let (front, travel, first) = (front(ctx, API, this)?, needs::travel(ctx), !ctx.dll().acquired);
+    let (edition, company) = (edition(ctx, API, this)?, company(ctx));
     let answer = device(ctx, API, this)?.acquire(front, events, first);
     if answer.result == DI_OK {
         ctx.dll_mut().acquired = true;
         ctx.dll_mut().objects.read_to(this, travel);
-    }
-    if answer.clears_error {
-        ctx.set_last_error(WinError::SUCCESS)?;
+        if let Some(error) = error_after_acquire(edition, company, answer.clears_error) {
+            ctx.set_last_error(error)?;
+        }
     }
     Ok(Reply::Return(answer.result))
 }
@@ -481,16 +511,21 @@ pub(crate) fn acquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result
 ///
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
-/// - 後: [`Device::unacquire`] の答え。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows)
+/// - 後: [`Device::unacquire`] の答えと、[`error_after_unacquire`] の最後のエラー @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 放した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32,)) -> Result<Reply, End>)]
 pub(crate) fn unacquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::Unacquire";
     let front = front(ctx, API, this)?;
-    Ok(Reply::Return(device(ctx, API, this)?.unacquire(front)))
+    let edition = edition(ctx, API, this)?;
+    let result = device(ctx, API, this)?.unacquire(front);
+    if let Some(error) = error_after_unacquire(edition, result) {
+        ctx.set_last_error(error)?;
+    }
+    Ok(Reply::Return(result))
 }
 
 /// IDirectInputDevice8::GetDeviceState — 今の状態を読む。

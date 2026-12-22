@@ -81,6 +81,18 @@ impl<F: Copy + Ord, K: Copy> Shared<F, K> {
         self.owners.get(&addr).and_then(|id| self.bodies.get(id)).map(|body| body.kind)
     }
 
+    /// 全てのオブジェクトの種類と状態 (作った順)。
+    ///
+    /// # 契約
+    /// - 後: 生きているオブジェクトごとに一つ @test(faces_share_one_reference_count)
+    ///
+    /// 篩型で絞らない: オブジェクトはいくつでも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<K>)]
+    #[must_use]
+    pub(in crate::win) fn kinds(&self) -> Vec<K> {
+        self.bodies.values().map(|body| body.kind).collect()
+    }
+
     /// ポインタ `addr` のオブジェクトの、既に作った `face` のポインタ。
     ///
     /// # 契約
@@ -182,6 +194,7 @@ mod tests {
         let mut objects: Shared<u8, char> = Shared::default();
         objects.insert(0, 0x100, 'a');
         objects.insert(0, 0x200, 'b');
+        assert_eq!(objects.kinds(), ['a', 'b']);
         assert_eq!(objects.face(0x100, 1), None);
         assert!(objects.add_face(0x100, 1, 0x110).is_ok());
         assert_eq!((objects.face(0x110, 0), objects.face(0x110, 1)), (Some(0x100), Some(0x110)));

@@ -239,9 +239,10 @@ static void go(LONG x, LONG y) {
 }
 
 /* 0 から 65535 の座標の、カーソルの画素への対応。 */
-static void corner(LONG x, LONG y) {
+static void corner(void *device, LONG x, LONG y) {
     send(x, y, 0, 0x8001u);
     cursor("absolute");
+    mouse_state("absolute.state", device, 16u);
 }
 
 static void *device_of(void *input, const char *name, const GUID *guid) {
@@ -437,21 +438,30 @@ void entry(void) {
     mouse_state("other.state", other, 16u);
     mouse_state("other.first.state", mouse, 16u);
     simple("other.unacquire", other, 8);
+    cooperate("back.coop", other, window, 10u);
+    simple("back.acquire", other, 7);
+    simple("back.unacquire", other, 8);
+    simple("back.mouse.unacquire", mouse, 8);
+    simple("back.keyboard.unacquire", keyboard, 8);
+    simple("back.alone.acquire", other, 7);
+    simple("back.alone.unacquire", other, 8);
+    simple("back.keyboard.acquire", keyboard, 7);
+    simple("back.mouse.acquire", mouse, 7);
     line("other.release", SLOT(other, 2, REFFN)(other));
 
-    corner(0, 0);
-    corner(63, 85);
-    corner(64, 86);
-    corner(65, 87);
-    corner(127, 170);
-    corner(128, 171);
-    corner(32767, 32767);
-    corner(32768, 32768);
-    corner(65471, 65450);
-    corner(65472, 65451);
-    corner(65535, 65535);
+    corner(mouse, 0, 0);
+    corner(mouse, 63, 85);
+    corner(mouse, 64, 86);
+    corner(mouse, 65, 87);
+    corner(mouse, 127, 170);
+    corner(mouse, 128, 171);
+    corner(mouse, 32767, 32767);
+    corner(mouse, 32768, 32768);
+    corner(mouse, 65471, 65450);
+    corner(mouse, 65472, 65451);
+    corner(mouse, 65535, 65535);
     go(200, 170);
-    mouse_state("absolute.state", mouse, 16u);
+    mouse_state("absolute.back", mouse, 16u);
 
     line("keyboard.release", SLOT(keyboard, 2, REFFN)(keyboard));
     line("input.release.first", SLOT(input, 2, REFFN)(input));
