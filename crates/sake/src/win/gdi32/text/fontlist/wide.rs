@@ -136,7 +136,8 @@ pub(super) fn enum_font_families_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, pro
     let face = units.get(..end).unwrap_or_default();
     let (list, count) = measured(ctx.core().code_page, charset, face).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharsetAndName))?;
     let (gdi, core, _) = ctx.parts();
-    next(gdi, core.code_page, at.thread, Walk { proc_addr, data, table: Table::Wide(list), rest: (0..count).rev().collect() }, NOTHING)
+    let walk = Walk::begin(gdi, core.code_page, (proc_addr, data), Table::Wide(list), 0..count);
+    next(gdi, core.code_page, at.thread, walk, NOTHING)
 }
 
 #[cfg(kani)]
