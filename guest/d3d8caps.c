@@ -78,18 +78,33 @@ static void identifier(DWORD adapter, DWORD flags) {
     d3d_words(" numbers", hr, words + 257, 13);
 }
 
+/* X8R8G8B8 の表示の形。R5G6B5 の形がその後ろに同じ順で並ぶかは、同じ Windows でも実行によって違うので、続きがその並びか空かだけを書く。 */
 static void modes(void) {
-    DWORD k;
+    static DWORD wide[64][4];
     DWORD count = SLOT(CALL1, d3d, D3D8_GET_ADAPTER_MODE_COUNT)(d3d, 0);
-    line("modes", count);
-    for (k = 0; k <= count && k < 200; k++) {
+    DWORD first = 0;
+    DWORD rest = 1;
+    DWORD k;
+    for (k = 0; k < count && k < 64; k++) {
         DWORD mode[5];
         DWORD hr;
         d3d_fill(mode, 5, 0xCCCCCCCCu);
         hr = SLOT(CALL3, d3d, D3D8_ENUM_ADAPTER_MODES)(d3d, 0, k, (DWORD)mode);
-        /* 失敗したときは初めの値の決まらない語を書くかもしれないので、答えだけを出す。 */
-        d3d_words(" mode", hr, mode, hr == 0 ? 5 : 0);
+        if (mode[3] == 22) {
+            DWORD i;
+            d3d_words(" mode", hr, mode, 5);
+            for (i = 0; i < 4; i++) {
+                wide[k][i] = mode[i];
+            }
+            first++;
+        } else {
+            const DWORD *like = wide[k - first];
+            rest = rest && hr == 0 && mode[3] == 23 && mode[0] == like[0] && mode[1] == like[1] && mode[2] == like[2];
+        }
     }
+    line("modes", first);
+    line("modes.rest", rest && (count == first || count == 2 * first));
+    line("mode.past", SLOT(CALL3, d3d, D3D8_ENUM_ADAPTER_MODES)(d3d, 0, count, (DWORD)wide));
 }
 
 static void types(DWORD device) {
@@ -180,8 +195,11 @@ void entry(void) {
         put_hex(versions[i]);
         put("=");
         put_hex((DWORD)(got != NULL));
-        put(" error=");
-        put_hex(GetLastError());
+        /* 作れたときの最後のエラーは、同じ Windows でも実行によって 0 か ERROR_MOD_NOT_FOUND。 */
+        if (got == NULL) {
+            put(" error=");
+            put_hex(GetLastError());
+        }
         put("\r\n");
         if (got != NULL) {
             d3d_release("release", got);
