@@ -22,7 +22,7 @@ static const struct { const char *name, *target; DWORD flags; const char *source
   float4 main(float4 at : SV_Position, float2 uv : TEXCOORD, float3 n : NORMAL, bool front : SV_IsFrontFace, nointerpolation int k : KIND, out float4 two : SV_Target2, out float depth : SV_Depth) : SV_Target0 {
     float4 c = diffuse.Sample(smp, uv) + diffuse.SampleLevel(smp, uv, 1) + diffuse.SampleGrad(smp, uv, uv, uv.yx) + diffuse.SampleBias(smp, uv, .5);
     c.x += diffuse.SampleCmp(cmp, uv, .5); c += ints.Load(int3(at.xy, 0)).xyxy; c.xyz += cube.Sample(smp, n); c += vol.Sample(smp, n) + line1.Sample(smp, uv).x + ms.Load(int2(at.xy), 2) + list[k] + many[1].Sample(smp, uv) + many[2].Sample(smp, uv);
-    if (c.w < .5) discard; switch (k) { case 0: c += rows[0]; break; case 1: c *= last; break; default: c -= ddx(uv.x); }
+    if (c.w < .5) discard; switch (k) { case 0: c += rows[0]; break; case 1: c *= last; break; default: c -= ddx(uv.x); break; }
     two = front ? c : rows[1]; depth = c.z; float t[4] = { c.x, c.y, uv.x, uv.y }; return c * t[k & 3] + (int4)c / 3; } )},
 {"gs40", "gs_4_0", 0, S(
   struct V { float4 at : SV_Position; float2 uv : TEXCOORD; uint l : SV_RenderTargetArrayIndex; };
@@ -39,14 +39,14 @@ static const struct { const char *name, *target; DWORD flags; const char *source
   Texture2D tex; SamplerState smp;
   float4 main(float4 at : SV_Position, sample float2 uv : TEXCOORD, uint cov : SV_Coverage, out uint covered : SV_Coverage) : SV_Target {
     uint old; InterlockedAdd(img[uint2(at.xy)], 1, old); out1[old].b = items[old].b; app.Append(shape.area(uv)); buf[old] = at; raw.InterlockedMax(4, old); covered = cov & 3;
-    float d = (float)(wide * both.y); return tex.GatherRed(smp, uv) + shapes[old & 1].area(uv) + d + EvaluateAttributeAtSample(uv, 1).xyxy + countbits(old) + mad(d, d, d); } )},
+    float d = (float)(wide * both.y); return tex.GatherRed(smp, uv) + shapes[1].area(uv) + d + EvaluateAttributeAtSample(uv, 1).xyxy + countbits(old) + mad(d, d, d); } )},
 {"cs50", "cs_5_0", 0, S(
-  groupshared uint shared1[16]; struct P { float4 a; int b[2]; }; RWStructuredBuffer<P> ps : register(u1); ConsumeStructuredBuffer<uint> eat; RWTexture3D<float4> vol; cbuffer C { uint n; min16float half1; };
-  [numthreads(2, 3, 5)] void main(uint3 g : SV_GroupID, uint i : SV_GroupIndex, uint3 t : SV_GroupThreadID) { InterlockedAdd(shared1[i & 15], n); GroupMemoryBarrierWithGroupSync(); ps.IncrementCounter(); ps[eat.Consume()].b[1] = shared1[g.x & 15] + (int)half1; vol[t] = 1; } )},
+  groupshared uint shared1[16]; struct P { float4 a; int b[2]; }; RWStructuredBuffer<P> ps : register(u1); ConsumeStructuredBuffer<uint> eat; RWTexture3D<float4> vol; cbuffer C { uint n; min16float part; };
+  [numthreads(2, 3, 5)] void main(uint3 g : SV_GroupID, uint i : SV_GroupIndex, uint3 t : SV_GroupThreadID) { InterlockedAdd(shared1[i & 15], n); GroupMemoryBarrierWithGroupSync(); ps.IncrementCounter(); ps[eat.Consume()].b[1] = shared1[g.x & 15] + (int)part; vol[t] = 1; } )},
 {"hs50", "hs_5_0", 0, S(
   struct C { float e[3] : SV_TessFactor; float i : SV_InsideTessFactor; float3 mid : MIDDLE; }; struct V { float3 p : POSITION; };
   C pat(InputPatch<V, 4> v, uint id : SV_PrimitiveID) { C c; c.e[0] = c.e[1] = v[0].p.x; c.e[2] = id; c.i = 2; c.mid = v[3].p; return c; }
-  [domain("tri")] [partitioning("fractional_odd")] [outputtopology("triangle_ccw")] [outputcontrolpoints(3)] [patchconstantfunc("pat")] [maxtessfactor(9)]
+  [domain("tri")] [partitioning("fractional_odd")] [outputtopology("triangle_ccw")] [outputcontrolpoints(3)] [patchconstantfunc("pat")] [maxtessfactor(9.0)]
   V main(InputPatch<V, 4> v, uint i : SV_OutputControlPointID) { V o; o.p = v[i].p * 2; return o; } )},
 {"ds50", "ds_5_0", 0, S(
   struct C { float e[4] : SV_TessFactor; float i[2] : SV_InsideTessFactor; }; struct V { float3 p : POSITION; };
@@ -67,7 +67,7 @@ void entry(void) {
     DWORD i, k; out = GetStdHandle(STD_OUTPUT_HANDLE);
     for (i = 0; i < sizeof SHADERS / sizeof SHADERS[0]; i++) {
         void *code = NULL, *errors = NULL; char hex[72];
-        DWORD hr = D3DCompile(SHADERS[i].source, length(SHADERS[i].source), NULL, NULL, NULL, SHADERS[i].name[0] == 'l' ? NULL : "main", SHADERS[i].target, SHADERS[i].flags, 0, &code, &errors);
+        DWORD hr = D3DCompile(SHADERS[i].source, length(SHADERS[i].source), "reflect.hlsl", NULL, NULL, SHADERS[i].name[0] == 'l' ? NULL : "main", SHADERS[i].target, SHADERS[i].flags, 0, &code, &errors);
         put("== "); put(SHADERS[i].name); put(" "); put_hex(hr); put("\r\n");
         if (errors) { put("-- "); put(SLOT(POINTER, errors, 3)(errors)); put("\r\n"); }
         if (code) { const unsigned char *p = SLOT(POINTER, code, 3)(code); DWORD n = SLOT(COUNT, code, 4)(code);

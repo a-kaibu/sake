@@ -52,7 +52,7 @@ static void show(const char *what, DWORD result, DWORD words, DWORD strings) {
     hex(result);
     put(" :");
     for (i = 0; i < words; i++) {
-        if (((strings >> i) & 1) != 0 && desc[i] != 0xCCCCCCCC) {
+        if (i < 32 && ((strings >> i) & 1) != 0 && desc[i] != 0xCCCCCCCC) {
             name(desc[i]);
         } else {
             hex(desc[i]);
@@ -120,8 +120,11 @@ static void show_variable(void *variable, void *buffer) {
 static void show_parameters(void *reflection, const char *what, DWORD slot, DWORD count) {
     DWORD i;
     for (i = 0; i <= count; i++) {
+        DWORD result;
         clear();
-        show(what, CALL2(reflection, slot, i, desc), 8, 0x1);
+        result = CALL2(reflection, slot, i, desc);
+        desc[5] &= 0xFFFF; /* Mask と ReadWriteMask の 2 バイトだけを書く (後ろの詰め物は決まらない)。 */
+        show(what, result, 8, 0x1);
     }
 }
 
