@@ -1,6 +1,18 @@
 absent_device_names	16	9 バイトまでの全てのバイト列の名前
 account_name_room	1	入れ物の大きさの全ての 32 ビットの値
+acm_adpcm_blocks	1	二つの圧縮、二つのチャンネルの数、全ての 16 ビットのブロックの大きさ、全ての 0 でない周波数
+acm_adpcm_narrow	1	全ての 32 ビットの値と全てのバイト
 acm_handle_ordinals	1	任意の番号と任意の 32 ビットのハンドル。駆動部の番号と開いた駆動部のハンドルの両方の並び。表の引き方とゲストの読み書きを除く
+acm_ima_steps	1	全ての頭と、差分を渡す全てのバイト
+acm_metric_answers	1	全ての問いと、65535 までの駆動部の数
+acm_ms_steps	1	全ての頭と、差分を渡す全てのバイト。標本の値の式は係数が 0 の組だけで確かめる (他の組は guest/acmadpcm.c の縦断試験)
+acm_pcm_levels	1	全ての 8 ビットの標本と全ての 16 ビットの標本
+acm_pcm_pace	1	255 までの 0 でない周波数の全ての組と、大きい方の周波数より小さい全ての誤差からの一フレーム
+acm_pcm_room	1	255 までの 0 でない周波数の全ての組、全てのチャンネルとビット数、255 バイトまでの出力先
+acm_pcm_shapes	1	全ての 16 ビットのチャンネルの数とビット数
+acm_pcm_sizes	1	31 までの 0 でない周波数の全ての組、全てのチャンネルとビット数、63 バイトまでの大きさ
+acm_prepared_buffers	1	全ての番地と大きさの組
+acm_stream_flags	1	全てのハンドルと旗
 acm_version_word	1	値を持たない (版の語は決まっている)
 add_and_sub_stay_in_width	1	全ての幅、全ての 32 ビットの値、全てのキャリー
 additions_and_subtractions_are_exact	1	64 ビットの全ての値の組と全てのキャリー
@@ -580,9 +592,24 @@ winmm_chunk_end	1	全ての 32 ビットの中身の始まりと大きさ
 winmm_chunk_words	6	任意の 5 語
 winmm_find_accepts	6	全ての 32 ビットの旗、任意の探す塊と見つけた塊の名前と種類
 winmm_fourcc_padding	6	長さ 0 から 5 の任意のバイト列と大文字にするかどうか、任意の位置
+winmm_mmio_disk_moves	2	任意の状態と任意の答え
+winmm_mmio_given_fields	2	二つの任意の状態
 winmm_mmio_handles	1	全ての 32 ビットの次の番号
-winmm_mmio_memory_info	1	全ての 32 ビットの fccIOProc・pIOProc・cchBuffer・pchBuffer
-winmm_mmio_readable	1	全ての 32 ビットの大きさ・その中の位置・求める数
+winmm_mmio_info_words	2	全ての 18 語の MMIOINFO と番号
+winmm_mmio_memory_info	3	全ての 18 語の MMIOINFO と、確保した全ての 32 ビットの番地
+winmm_mmio_memory_write	2	入れ物の欄が正しい全ての状態、全ての 32 ビットの番地と数 (伸ばさない指定)
+winmm_mmio_opening	1	全ての 32 ビットの旗
+winmm_mmio_read_copies	3	入れ物の欄が正しく書いたままの中身の無い全ての状態 (読める中身が残る)、回らない番地の全ての範囲 (長さは 31 ビット)
+winmm_mmio_read_filled	3	入れ物の欄が正しく書いたままの中身の無い全ての状態 (読める中身が尽きた)、入れ物の大きさまでの任意の数の答え、回らない番地の全ての範囲 (長さは 31 ビット)
+winmm_mmio_readable	2	入れ物の欄が正しい全ての状態、全ての 32 ビットの番地と数
+winmm_mmio_replay	21	任意の状態と、任意の値と状態の一つの答え
+winmm_mmio_requests	1	全ての 32 ビットの旗
+winmm_mmio_seek_inside	2	入れ物の欄が正しい全ての状態と全ての 32 ビットの目当て
+winmm_mmio_spans	1	全ての 32 ビットの二つの番地
+winmm_mmio_write_back	3	入れ物の欄が正しい全ての状態と任意の一つの答え
+winmm_mmio_write_copies	3	入れ物の欄が正しく書いたままの中身の無い全ての状態、写す前と一度写した後、回らない番地の全ての範囲 (長さは 31 ビット)
 winmm_movie_motion	1	任意の始まり・動画の時刻・二つの時計の時刻
 ws2_startup_versions	1	u16 の全ての版
 wts_registrations	1	任意の 32 ビットの種類、登録の任意の 32 ビットの数と全ての範囲の組
+xinput_absent_answers	1	全ての 32 ビットの番号と BOOL、他の引数の正しさの両方
+xinput_absent_strokes	1	全ての 32 ビットの番号と BOOL、版と入れ物の有無の全ての組
