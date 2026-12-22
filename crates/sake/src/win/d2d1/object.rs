@@ -1,12 +1,15 @@
 //! Direct2D のオブジェクトの種類と状態、参照の数、IUnknown の方法。
 //!
 //! 工場の作った物は工場の参照を一つ、図形の集まりと変換した図形は元の図形の参照を (同じ図形でも並びの数だけ)、口は道の参照を一つ持ち、
-//! 消えるときに返す (guest/d2dfact.golden の *.refs と *.release)。
+//! 消えるときに返す (guest/d2dfact.golden の *.refs と *.release)。描画先の作った物は、作った描画先でなく、描画先の装置を持つ。
 
 use super::D2d1;
+use super::bitmap::Bitmap;
+use super::brush::{Linear, Solid, Stops};
 use super::ids::{Class, Face, Wanted, wanted};
 use super::path::Path;
 use super::stroke::Stroke;
+use super::target::{Place, Target};
 use super::vtables;
 use crate::end::End;
 use crate::guest::Va;
@@ -60,6 +63,62 @@ pub(super) enum Object {
     Made(u32, Body),
     /// 道 (ポインタ) の口。
     Sink(u32),
+    /// 工場 (ポインタ) の装置。描画先の作る物が同じ装置の物かを決める。
+    Device(u32),
+    /// 装置 (ポインタ) に属する物。
+    Owned(u32, Thing),
+}
+
+/// 描画先と、描画先の作った物の種類と状態。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Thing {
+    /// 描画先。
+    Target(Box<Target>),
+    /// ビットマップ。
+    Bitmap(Bitmap),
+    /// 単色のブラシ。
+    Solid(Solid),
+    /// 線形グラデーションのブラシ。
+    Linear(Linear),
+    /// 色の並び。
+    Stops(Stops),
+}
+
+impl Thing {
+    /// 照会に答える種類。
+    ///
+    /// # 契約
+    /// - 後: 物の種類。描画先は描く先で決まる @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    const fn class(&self) -> Class {
+        match self {
+            Thing::Target(target) => match target.place {
+                Place::Window { .. } => Class::WindowTarget,
+                Place::Bitmap(_) => Class::BitmapTarget,
+            },
+            Thing::Bitmap(_) => Class::Bitmap,
+            Thing::Solid(_) => Class::Solid,
+            Thing::Linear(_) => Class::Linear,
+            Thing::Stops(_) => Class::Stops,
+        }
+    }
+
+    /// 装置の他に、参照を一つずつ持つオブジェクトのポインタ。
+    ///
+    /// # 契約
+    /// - 後: 描画先は工場を二つと、合わせた描画先ならビットマップを二つ。線形グラデーションは色の並び @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
+    fn holds(&self) -> Vec<u32> {
+        match self {
+            Thing::Target(target) => match target.place {
+                Place::Window { .. } => vec![target.factory; 2],
+                Place::Bitmap(bitmap) => vec![target.factory, target.factory, bitmap, bitmap],
+            },
+            Thing::Linear(linear) => vec![linear.stops],
+            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Stops(_) => Vec::new(),
+        }
+    }
 }
 
 impl Group {
@@ -116,20 +175,23 @@ impl Object {
             Object::Factory => Class::Factory,
             Object::Made(_, body) => body.class(),
             Object::Sink(_) => Class::Sink,
+            Object::Device(_) => Class::Device,
+            Object::Owned(_, thing) => thing.class(),
         }
     }
 
     /// 参照を一つずつ持つオブジェクトのポインタ (持つ参照の数だけ並ぶ)。
     ///
     /// # 契約
-    /// - 後: 工場の作った物は工場、続けて元の図形を並びの順に。口は道 @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dfact::the_default_host_matches_windows)
+    /// - 後: 工場の作った物は工場、続けて元の図形を並びの順に。口は道、装置は工場、装置の物は装置と [`Thing::holds`] @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dfact::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn holds(&self) -> Vec<u32> {
         match self {
             Object::Factory => Vec::new(),
-            Object::Sink(path) => vec![*path],
+            Object::Sink(held) | Object::Device(held) => vec![*held],
+            Object::Owned(device, thing) => core::iter::once(*device).chain(thing.holds()).collect(),
             Object::Made(factory, Body::Group(group)) => core::iter::once(*factory).chain(group.sources.iter().copied()).collect(),
             Object::Made(factory, Body::Transformed(source, _)) => vec![*factory, *source],
             Object::Made(factory, Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Path(_) | Body::Stroke(_) | Body::Block(_)) => vec![*factory],
@@ -140,7 +202,7 @@ impl Object {
 /// 種類 `class` のポインタ `face` の仮想関数の表。
 ///
 /// # 契約
-/// - 後: 種類の表。工場の別のポインタは ID2D1Multithread の表 @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 後: 種類の表。工場と描画先の別のポインタは、その面の表 @test(sake::guests d2dfact::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Class, Face) -> &Interface)]
 const fn interface(class: Class, face: Face) -> &'static Interface {
     match (face, class) {
@@ -154,7 +216,16 @@ const fn interface(class: Class, face: Face) -> &'static Interface {
         (Face::Main, Class::Path) => &vtables::ID2D1PATHGEOMETRY1,
         (Face::Main, Class::Sink) => &vtables::ID2D1GEOMETRYSINK,
         (Face::Main, Class::Stroke) => &vtables::ID2D1STROKESTYLE1,
+        (Face::Context, _) => &vtables::ID2D1DEVICECONTEXT,
+        (Face::Interop, _) => &vtables::ID2D1GDIINTEROPRENDERTARGET,
         (Face::Main, Class::Block) => &vtables::ID2D1DRAWINGSTATEBLOCK1,
+        (Face::Main, Class::Device) => &vtables::ID2D1DEVICE,
+        (Face::Main, Class::WindowTarget) => &vtables::ID2D1HWNDRENDERTARGET,
+        (Face::Main, Class::BitmapTarget) => &vtables::ID2D1BITMAPRENDERTARGET,
+        (Face::Main, Class::Bitmap) => &vtables::ID2D1BITMAP,
+        (Face::Main, Class::Solid) => &vtables::ID2D1SOLIDCOLORBRUSH,
+        (Face::Main, Class::Linear) => &vtables::ID2D1LINEARGRADIENTBRUSH,
+        (Face::Main, Class::Stops) => &vtables::ID2D1GRADIENTSTOPCOLLECTION,
     }
 }
 
@@ -187,7 +258,41 @@ pub(super) fn given(api: &'static str, pointers: &[Va]) -> Result<(), End> {
 pub(super) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Body), End> {
     match dll.objects.kind_ref(this) {
         Some(Object::Made(factory, body)) => Ok((*factory, body)),
-        Some(Object::Factory | Object::Sink(_)) | None => Err(stranger(api)),
+        Some(Object::Factory | Object::Sink(_) | Object::Device(_) | Object::Owned(..)) | None => Err(stranger(api)),
+    }
+}
+
+/// 方法 `api` を呼んだ `this` の、属する装置と、装置の物の状態。
+///
+/// # 契約
+/// - 拒む: 装置の物のポインタでなければ `NotObject`
+/// - 後: 装置のポインタと状態
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<(u32, &Thing), End>)]
+pub(super) fn thing<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Thing), End> {
+    match dll.objects.kind_ref(this) {
+        Some(Object::Owned(device, thing)) => Ok((*device, thing)),
+        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_)) | None => Err(stranger(api)),
+    }
+}
+
+/// 方法 `api` を呼んだ `this` を作った工場。
+///
+/// # 契約
+/// - 拒む: 工場の作った物か装置の物のポインタでなければ `NotObject`
+/// - 後: 工場のポインタ。装置の物は装置の工場 @test(sake::guests d2dbrush::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<u32, End>)]
+pub(super) fn maker(dll: &D2d1, api: &'static str, this: u32) -> Result<u32, End> {
+    let owner = match dll.objects.kind_ref(this) {
+        Some(Object::Owned(device, _)) => dll.objects.kind_ref(*device),
+        held => held,
+    };
+    match owner {
+        Some(Object::Made(factory, _) | Object::Device(factory)) => Ok(*factory),
+        Some(Object::Factory | Object::Sink(_) | Object::Owned(..)) | None => Err(stranger(api)),
     }
 }
 
