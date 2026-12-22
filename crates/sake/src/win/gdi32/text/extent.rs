@@ -205,9 +205,7 @@ impl Ruler<'_> {
                 }
             }
             Ruler::System(face, logical, CodePage::Western) => {
-                for unit in strike_draw::units_of(api, logical, bytes)? {
-                    width = width.checked_add(system::advance(&gdi.system, face, logical, u32::from(unit)).map_err(|error| system_error(api, error))?).ok_or_else(too_wide)?;
-                }
+                return western_width(gdi, api, face, logical, bytes);
             }
             Ruler::Raster => {
                 for &byte in bytes {
@@ -217,6 +215,23 @@ impl Ruler<'_> {
         }
         Ok(width)
     }
+}
+
+/// 1252 で動くプロセスの、機械のフォント `logical` での `bytes` の幅。
+///
+/// # 契約
+/// - 拒む: [`strike_draw::units_of`] と [`system::advance`] の拒むもの、溢れは TooWide
+/// - 後: 文字の送り幅の和 @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
+#[flux_rs::spec(fn(&Gdi, &str, SystemFace, &Font, &[u8]) -> Result<i32, End>)]
+fn western_width(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font, bytes: &[u8]) -> Result<i32, End> {
+    let mut width = 0i32;
+    for unit in strike_draw::units_of(api, logical, bytes)? {
+        let advance = system::advance(&gdi.system, face, logical, u32::from(unit)).map_err(|error| system_error(api, error))?;
+        width = width.checked_add(advance).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+    }
+    Ok(width)
 }
 
 /// ビットマップの書体のバイト `byte` の幅。
