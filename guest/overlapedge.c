@@ -187,6 +187,16 @@ static void orders(void) {
     left();
     told("lock.badevent", (DWORD)LockFileEx(two, 1, 0, 0xFFFFFFFFu, 0xFFFFFFFFu, at(300, 0, missing)), 0);
     result();
+    told("lock.missing", (DWORD)LockFileEx(two, 1, 0, 1, 0, at(20, 0, missing)), 0);
+    result();
+    told("lock.missing.again", (DWORD)LockFileEx(one, 1, 0, 1, 0, at(20, 0, missing)), 0);
+    result();
+    told("lock.missing.undo", (DWORD)UnlockFileEx(two, 0, 1, 0, at(20, 0, NULL)), 0);
+    result();
+    told("lock.wrongevent", (DWORD)LockFileEx(two, 1, 0, 1, 0, at(20, 0, one)), 0);
+    result();
+    told("lock.wrongevent.undo", (DWORD)UnlockFileEx(two, 0, 1, 0, at(20, 0, NULL)), 0);
+    result();
     told("unlock.none", (DWORD)UnlockFileEx(two, 0, 1, 0, evented(300, 0)), 0);
     left();
     told("unlock.badevent", (DWORD)UnlockFileEx(one, 0, 5, 0, at(0, 0, missing)), 0);

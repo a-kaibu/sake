@@ -17,6 +17,7 @@ IMPORT BOOL WINAPI PeekNamedPipe(HANDLE pipe, void *buffer, DWORD size, DWORD *r
 IMPORT BOOL WINAPI LockFile(HANDLE file, DWORD low, DWORD high, DWORD bytes_low, DWORD bytes_high);
 IMPORT BOOL WINAPI UnlockFile(HANDLE file, DWORD low, DWORD high, DWORD bytes_low, DWORD bytes_high);
 IMPORT BOOL WINAPI LockFileEx(HANDLE file, DWORD flags, DWORD reserved, DWORD low, DWORD high, OVERLAPPED *overlapped);
+IMPORT BOOL WINAPI UnlockFileEx(HANDLE file, DWORD reserved, DWORD low, DWORD high, OVERLAPPED *overlapped);
 IMPORT BOOL WINAPI SetEndOfFile(HANDLE file);
 IMPORT BOOL WINAPI FlushFileBuffers(HANDLE file);
 IMPORT BOOL WINAPI SetFilePointerEx(HANDLE file, LONGLONG distance, LONGLONG *position, DWORD method);
@@ -131,6 +132,10 @@ static void null_device(HANDLE null) {
     told("null.unlock", (DWORD)UnlockFile(null, 0, 0, 1, 0), 0);
     told("null.lockex", (DWORD)LockFileEx(null, 1, 0, 1, 0, at(0, 0, NULL)), 0);
     result();
+    told("null.lock.over", (DWORD)LockFile(null, 0xFFFFFFFFu, 0xFFFFFFFFu, 2, 0), 0);
+    told("null.unlock.over", (DWORD)UnlockFile(null, 0xFFFFFFFFu, 0xFFFFFFFFu, 2, 0), 0);
+    told("null.unlockex", (DWORD)UnlockFileEx(null, 0, 1, 0, at(0, 0, NULL)), 0);
+    result();
     told("null.end", (DWORD)SetEndOfFile(null), 0);
     told("null.flush", (DWORD)FlushFileBuffers(null), 0);
     told("null.wait", WaitForSingleObject(null, 0), 0);
@@ -233,6 +238,16 @@ static void pipes(void) {
     result();
     writes("pipe.write.badevent", w, "cd", 2, at(0, 0, (HANDLE)0x7770));
     result();
+    told("pipe.lock", (DWORD)LockFile(w, 0, 0, 1, 0), 0);
+    told("pipe.lock.over", (DWORD)LockFile(r, 0xFFFFFFFFu, 0xFFFFFFFFu, 2, 0), 0);
+    told("pipe.unlock", (DWORD)UnlockFile(r, 0, 0, 1, 0), 0);
+    told("pipe.lockex", (DWORD)LockFileEx(r, 0, 0, 1, 0, at(0, 0, event)), 0);
+    result();
+    told("pipe.unlockex", (DWORD)UnlockFileEx(r, 0, 1, 0, at(0, 0, NULL)), 0);
+    result();
+    told("pipe.end.writer", (DWORD)SetEndOfFile(w), 0);
+    told("pipe.end.reader", (DWORD)SetEndOfFile(r), 0);
+    told("pipe.flush.reader", (DWORD)FlushFileBuffers(r), 0);
     begin(1, w, 1, 0);
     ended("pipe.flush", 1);
     begin(0, w, 0, 1);
