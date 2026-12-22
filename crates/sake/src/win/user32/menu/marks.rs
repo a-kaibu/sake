@@ -166,7 +166,9 @@ fn is_menu(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<Reply, End> {
 }
 
 /// # 契約
+/// - 拒む: なし
 /// - 後: 下位に幅、上位に高さの 15 (最後のエラーは変えない) @test(sake::guests menuradio::the_default_host_matches_windows)
+/// - 変える: なし
 ///
 /// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]

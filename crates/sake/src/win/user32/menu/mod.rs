@@ -372,8 +372,8 @@ impl Menus {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, usize) -> Option<Item>)]
     pub fn remove_item(&mut self, handle: u32, index: usize) -> Option<Item> {
-        let items = &mut self.menus.get_mut(&handle)?.items;
-        (index < items.len()).then(|| items.remove(index))
+        let menu = self.menus.get_mut(&handle).filter(|menu| index < menu.items.len())?;
+        Some(menu.items.remove(index))
     }
 
     /// ウィンドウのメニューの行のメニュー。壊されていても、行に残っていればその項目 (Windows 実機 guest/formbar.golden の

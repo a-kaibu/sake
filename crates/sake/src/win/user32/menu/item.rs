@@ -229,6 +229,7 @@ impl Item {
     /// 欄 `fields` を書き換えて整え、外れたサブメニュー (壊すもの) を返す。
     ///
     /// # 契約
+    /// - 拒む: 壊すサブメニューが無ければ `None` (欄は替わる)
     /// - 後: 渡した欄だけが替わり、[`settled`] の種類と状態になる。計っていないことになる。別のサブメニューに替えたか外したら、前のサブメニュー @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
     /// - 変える: self
     ///
@@ -319,7 +320,8 @@ pub const fn settled(kind: Kind, state: State, shown: bool) -> (Kind, State) {
 /// サブメニューを `before` から `after` に替えたとき、壊すサブメニュー。
 ///
 /// # 契約
-/// - 後: 前のサブメニューがあり、後と違えばそれ @kani(replaced_submenus) @test(sake::guests menuchange::the_default_host_matches_windows)
+/// - 拒む: 前のサブメニューが無いか、後と同じなら `None`
+/// - 後: 他は前のサブメニュー @kani(replaced_submenus) @test(sake::guests menuchange::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 #[must_use]

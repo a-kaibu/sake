@@ -23,6 +23,7 @@ IMPORT int WINAPI GetMenuStringW(HMENU menu, UINT item, WCHAR *text, int size, U
 IMPORT BOOL WINAPI IsMenu(HMENU menu);
 IMPORT BOOL WINAPI CheckMenuRadioItem(HMENU menu, UINT first, UINT last, UINT check, UINT flags);
 IMPORT BOOL WINAPI SetMenuItemBitmaps(HMENU menu, UINT item, UINT flags, HANDLE unchecked, HANDLE checked);
+IMPORT HMENU WINAPI LoadMenuW(HANDLE module, const WCHAR *name);
 IMPORT HMENU WINAPI LoadMenuIndirectA(const void *bytes);
 IMPORT HMENU WINAPI LoadMenuIndirectW(const void *bytes);
 IMPORT BOOL WINAPI AdjustWindowRectEx(RECT *rect, DWORD style, BOOL menu, DWORD exstyle);
@@ -54,6 +55,7 @@ void entry(void) {
     sum += (DWORD)SetMenuItemBitmaps(menu, 0, BY_POSITION, NULL, NULL);
     sum += LoadMenuIndirectA(bytes) != NULL;
     sum += LoadMenuIndirectW(bytes) != NULL;
+    sum += LoadMenuW(NULL, (const WCHAR *)1) != NULL;
     line("sum", sum);
     line("before", GetLastError());
     SetLastError(MARK);

@@ -38,7 +38,7 @@ impl Text {
     /// - 拒む: 読めない・長すぎる文字列、932 で CP932 として正しくない文字列、kome の失敗なら `End`
     /// - 後: W はそのままの単位、A はコードページで変換した単位 (1252 はバイトごとの表の文字、932 は MultiByteToWideChar(932, MB_ERR_INVALID_CHARS) と同じ) @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests insertmenu::the_default_host_matches_windows)
     /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 読む途中で止まる
+    /// - 失敗: 変えうる ctx — 読む途中で止まる @test(sake::guests menuwide::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
     #[flux_rs::spec(fn(Self, &mut Ctx<User>, &str, u32) -> Result<Vec<u16>, End>)]
@@ -108,7 +108,8 @@ impl Text {
 /// 長さ `length` の文字列のうち、終わりの 0 と一緒に `capacity` 個の入れ物 (`None` なら限りなし) に入る単位の数。
 ///
 /// # 契約
-/// - 後: 入れ物が 0 個なら `None` (終わりの 0 も書かない)、他は長さと、入れ物より一つ少ない数の小さい方 @kani(user_text_copies) @test(sake::guests menuwide::the_default_host_matches_windows)
+/// - 拒む: 0 個の入れ物は `None` (終わりの 0 も書かない)
+/// - 後: 他は長さと、入れ物より一つ少ない数の小さい方 @kani(user_text_copies) @test(sake::guests menuwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(usize, Option<usize>) -> Option<usize>)]
