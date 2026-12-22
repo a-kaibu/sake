@@ -742,7 +742,7 @@ def jobs(change, tests, proofs):
         "bench": matches(change, r"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
-        "arm64": matches(change, r"^(?:crates/sake-(?:linux|arm64|process)/|crates/sake-testkit/(?:build|src/linux)\.rs$|crates/sake-guestbuild/|guest/linux/)"),
+        "arm64": matches(change, r"^(?:docs/tests-arm64\.txt$|crates/sake-(?:linux|arm64|process)/|crates/sake-testkit/(?:build|src/linux)\.rs$|crates/sake-guestbuild/|guest/linux/)"),
     }
     edited = edited_jobs(change)
     return {name: on or name in edited for name, on in wanted.items()}

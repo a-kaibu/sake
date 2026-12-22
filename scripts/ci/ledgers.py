@@ -121,6 +121,7 @@ LEDGERS = {
     "docs/measured/*.md": Blocks("## ", lambda block: block.split("\n", 1)[0]),
     "docs/proofs.tsv": Lines(lambda line: line.split("\t")[0]),
     "docs/tests.txt": Lines(lambda line: line.strip()),
+    "docs/tests-arm64.txt": Lines(lambda line: line.strip()),
     "crates/**/proofs.rs": Items(),
     "crates/sake-lint/src/rules.rs": Table("pub const RULES: &[Rule] = &[\n", rule_key),
     "guest/guests.toml": Blocks("[[guest]]", value("name"), ordered=False),

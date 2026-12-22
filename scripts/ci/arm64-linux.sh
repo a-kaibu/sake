@@ -11,4 +11,6 @@ if [[ "${1:-}" == record ]]; then
     cp target/tmp/arm64-native.txt crates/sake-linux/tests/arm64/native.txt
     exit
 fi
+# この機械だけの試験は docs/tests-arm64.txt にあるもの。消えても増えても失敗する。
+cargo test --locked -p sake-linux --test arm64 -- --list | sed -n 's/^\(arm64::native::.*\): test$/sake-linux::arm64 \1/p' | LC_ALL=C sort | diff docs/tests-arm64.txt -
 cargo test --locked -p sake-linux --test arm64
