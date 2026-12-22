@@ -21,6 +21,7 @@ use crate::svc::files::{FileKey, Share, Span};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::overlapped;
 use crate::win::kernel32::mapping::{Cut, USER_MAPPED_FILE, cut, held, written};
 
 /// 関数の表。
@@ -71,7 +72,7 @@ fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result
         Object::File(key) => key,
         Object::ConsoleOutput(_) | Object::ConsoleInput => return Err(unsupported(API, Kernel32Case::ResizeConsole)),
         Object::Key(_) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) => {
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) => {
             return Err(unsupported(API, Kernel32Case::ResizeKernelObject));
         }
     };
@@ -140,19 +141,21 @@ fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, over
 fn transfer(
     ctx: &mut Ctx<'_, '_, Kernel32>,
     api: &'static str,
-    [handle, buffer, len, count, overlapped]: [u32; 5],
+    [handle, buffer, len, count, given]: [u32; 5],
     buffer_access: Access,
 ) -> Result<Reply, End> {
     let reading = buffer_access == Access::Write;
-    if overlapped != 0 {
-        return Err(unsupported(api, Kernel32Case::OverlappedGiven));
+    if given != 0 {
+        return overlapped::transfer(ctx, api, [handle, buffer, len, count, given], buffer_access);
     }
-    if count == 0 {
-        return Err(unsupported(api, Kernel32Case::NoOverlappedNoCountOut));
-    }
+    // FILE_FLAG_OVERLAPPED のファイルは今の位置を持たないので、OVERLAPPED の無い読み書きを拒む (guest/asyncio.golden の
+    // leaves.no_overlapped)。転送量の出力先は、あれば先に 0 にする。
+    let placeless = matches!(ctx.core().handles.get(Handle(handle)), Some(Object::File(key)) if ctx.core().asyncs.contains_key(&key));
     // 転送量は、要求を出す前に呼び出し元のスレッドの中で 0 にする。
     let count = Va::new(count);
-    if let Err(reply) = ctx.write_or_raise(count, &0u32.to_le_bytes())? {
+    if count.get() != 0
+        && let Err(reply) = ctx.write_or_raise(count, &0u32.to_le_bytes())?
+    {
         return Ok(reply);
     }
     let Some(object) = ctx.core().handles.get(Handle(handle)) else {
@@ -164,7 +167,7 @@ fn transfer(
         Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),
         Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ConsoleInput)),
         Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
         Some(key) => {
@@ -172,6 +175,9 @@ fn transfer(
             let allowed = if reading { open.readable() } else { open.writable() };
             if !allowed {
                 return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+            }
+            if placeless {
+                return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
             }
             if open.busy() {
                 return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));

@@ -45,6 +45,8 @@ pub enum Object {
     Token(u32),
     /// 写像 (CreateFileMappingA) と、ハンドルが許す見え方。
     Section(super::kernel32::mapping::SectionKey, super::kernel32::mapping::SectionRights),
+    /// 完了ポート (CreateIoCompletionPort)。
+    Port(super::kernel32::ports::PortKey),
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
     Snapshot(super::kernel32::toolhelp::SnapshotKey),
 }

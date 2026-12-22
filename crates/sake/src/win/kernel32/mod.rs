@@ -44,6 +44,8 @@ pub(super) mod nls;
 pub(super) mod nls_table;
 pub(super) mod objects;
 pub(super) mod open;
+pub(in crate::win) mod overlapped;
+pub(in crate::win) mod ports;
 pub(in crate::win) mod lookup;
 pub mod path;
 pub(super) mod pointer;
@@ -102,6 +104,10 @@ pub struct Kernel32 {
     pub(in crate::win) mutexes: mutex::Mutexes,
     /// WaitForMultipleObjects で待っているスレッドの続き。
     pub(in crate::win) many_waits: BTreeMap<kome::ThreadId, waitmany::ManyWait>,
+    /// 完了ポート。
+    pub(in crate::win) ports: ports::Ports,
+    /// 進んでいる位置を渡す読み書き (kome の要求から)。
+    pub(in crate::win) overlaps: BTreeMap<kome::IoId, overlapped::Overlap>,
     /// 写像 (CreateFileMappingA)。
     pub(in crate::win) mappings: mapping::Mappings,
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
@@ -166,6 +172,8 @@ impl Kernel32 {
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
             many_waits: BTreeMap::new(),
+            ports: ports::Ports::default(),
+            overlaps: BTreeMap::new(),
             mappings: mapping::Mappings::default(),
             snapshots: toolhelp::Snapshots::default(),
             table_modules: dynamic::resident_modules(),
@@ -201,7 +209,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 62] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 64] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -242,6 +250,8 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 62] = [
     &nls::APIS,
     &notify::APIS,
     &open::APIS,
+    &overlapped::APIS,
+    &ports::APIS,
     &pointer::APIS,
     &priority::APIS,
     &processor::APIS,

@@ -35,6 +35,7 @@ impl Core {
             gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
             handles: Handles::default(),
             files: Files::default(),
+            asyncs: BTreeMap::new(),
             watches: crate::svc::watches::Watches::default(),
             patched_pages: BTreeSet::new(),
             threads: BTreeMap::new(),

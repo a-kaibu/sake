@@ -203,6 +203,20 @@ static void both(const char *name, DWORD flags) {
     UnlockFile(writer, 100, 0, 10, 0);
     ReadFile(file, bytes, 16, NULL, NULL);
     signalled("leaves.no_overlapped", file, flags);
+    SetFilePointer(file, 8, NULL, 0);
+    SetLastError(MARK);
+    say("nothing.read", ReadFile(file, bytes, 16, NULL, NULL));
+    line("  at", SetFilePointer(file, 0, NULL, 1));
+    SetLastError(MARK);
+    say("nothing.write", WriteFile(file, bytes, 16, NULL, NULL));
+    line("  at", SetFilePointer(file, 0, NULL, 1));
+    SetLastError(MARK);
+    say("nothing.bad_buffer", ReadFile(file, (void *)16, 16, NULL, NULL));
+    SetFilePointer(file, SIZE + 4000, NULL, 0);
+    SetLastError(MARK);
+    say("nothing.end", ReadFile(file, bytes, 16, NULL, NULL));
+    line("  at", SetFilePointer(file, 0, NULL, 1));
+    SetFilePointer(file, 77, NULL, 0);
 
     ResetEvent(event);
     fill(&o, SIZE + 4000, event);
@@ -373,6 +387,8 @@ void entry(void) {
     SetLastError(MARK);
     file = CreateFileA("sake_asyncio.none", ONLY_READ, 1, NULL, 3, ASYNC, NULL);
     say("open.missing", file == INVALID_HANDLE_VALUE);
+    SetLastError(MARK);
+    say("nothing.output", WriteFile(out, "output\r\n", 8, NULL, NULL));
     DeleteFileA(NAME);
     put("asyncio: end\r\n");
     ExitProcess(42);

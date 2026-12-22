@@ -49,7 +49,9 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
             match object {
                 Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) => {}
                 Object::Key(_) => return Err(state("確かめた後で消したハンドルがキーになった")),
+                Object::Port(port) => crate::win::kernel32::ports::close(ctx, port)?,
                 Object::File(key) => {
+                    crate::win::kernel32::overlapped::closed(ctx, key)?;
                     let (_, core, env) = ctx.parts();
                     let written = core.files.close(key, env.host);
                     crate::win::kernel32::notify::written(core, env, written)?;

@@ -1,1 +1,156 @@
 iocp: start
+create returned=0x00000001 error=0x00001234
+create.existing returned=0x00000000 error=0x00000057
+  null=0x00000001
+bind returned=0x00000001 error=0x00001234
+bind.twice returned=0x00000000 error=0x00000057
+bind.sync returned=0x00000000 error=0x00000057
+bind.bad_file returned=0x00000000 error=0x00000006
+bind.null_file returned=0x00000000 error=0x00000006
+bind.event returned=0x00000000 error=0x00000006
+bind.bad_port returned=0x00000000 error=0x00000006
+bind.event_port returned=0x00000000 error=0x00000006
+create.bound returned=0x00000001 error=0x00001234
+  another=0x00000001
+bind.other_port returned=0x00000000 error=0x00000057
+bind.after_close returned=0x00000000 error=0x00000057
+post.bad returned=0x00000000 error=0x00000006
+post.event returned=0x00000000 error=0x00000006
+post.file returned=0x00000000 error=0x00000006
+take.bad returned=0x00000000 error=0x00000006
+  count=0x00005555 key=0x00006666 null=0x00000001 untouched=0x00000000 expected=0x00000001
+take.event returned=0x00000000 error=0x00000006
+  count=0x00005555 key=0x00006666 null=0x00000001 untouched=0x00000000 expected=0x00000001
+many.bad returned=0x00000000 error=0x00000006
+  removed=0x00005555
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+close returned=0x00000001 error=0x00001234
+close.twice returned=0x00000000 error=0x00000006
+empty.zero returned=0x00000000 error=0x00000102
+  count=0x00005555 key=0x00006666 null=0x00000001 untouched=0x00000000 expected=0x00000001
+empty.time returned=0x00000000 error=0x00000102
+  count=0x00005555 key=0x00006666 null=0x00000001 untouched=0x00000000 expected=0x00000001
+wait.empty=0x00000102
+post returned=0x00000001 error=0x00001234
+wait.one=0x00000000
+wait.again=0x00000000
+first returned=0x00000001 error=0x00001234
+  count=0x00000005 key=0x00000006 null=0x00000000 untouched=0x00000000 expected=0x00000001
+second returned=0x00000001 error=0x00001234
+  count=0xffffffff key=0xffffffff null=0x00000000 untouched=0x00000000 expected=0x00000001
+third returned=0x00000001 error=0x00001234
+  count=0x00000000 key=0x00000000 null=0x00000001 untouched=0x00000000 expected=0x00000001
+wait.taken=0x00000102
+many.empty returned=0x00000000 error=0x00000102
+  removed=0x00000000
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+many.time returned=0x00000000 error=0x00000102
+  removed=0x00000000
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+many.no_room returned=0x00000000 error=0x00000057
+  removed=0x00005555
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+many.two returned=0x00000001 error=0x00001234
+  removed=0x00000002
+  key=0x00000002 overlapped=0x00000010 internal=0x00000000 count=0x00000001
+  key=0x00000004 overlapped=0x00000020 internal=0x00000000 count=0x00000003
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+many.rest returned=0x00000001 error=0x00001234
+  removed=0x00000001
+  key=0x00000006 overlapped=0x00000000 internal=0x00000000 count=0x00000005
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+read returned=0x00000000 error=0x000003e5
+read.packet returned=0x00000001 error=0x00001234
+  count=0x00000010 key=0x00000077 null=0x00000000 untouched=0x00000000 expected=0x00000001
+read.file_wait=0x00000000
+write returned=0x00000001 error=0x00001234
+write.event=0x00000000
+write.packet returned=0x00000001 error=0x00001234
+  count=0x00000008 key=0x00000077 null=0x00000000 untouched=0x00000000 expected=0x00000001
+across returned=0x00000000 error=0x000003e5
+across.packet returned=0x00000001 error=0x00001234
+  count=0x00000018 key=0x00000077 null=0x00000000 untouched=0x00000000 expected=0x00000001
+end returned=0x00000000 error=0x000003e5
+end.packet returned=0x00000000 error=0x00000026
+  count=0x00000000 key=0x00000077 null=0x00000000 untouched=0x00000000 expected=0x00000001
+empty returned=0x00000000 error=0x000003e5
+empty.packet returned=0x00000001 error=0x00001234
+  count=0x00000000 key=0x00000077 null=0x00000000 untouched=0x00000000 expected=0x00000001
+bad_buffer returned=0x00000000 error=0x000003e6
+bad_buffer.packet returned=0x00000000 error=0x00000102
+  count=0x00005555 key=0x00006666 null=0x00000001 untouched=0x00000000 expected=0x00000000
+odd returned=0x00000000 error=0x000003e5
+odd.event=0x00000000
+odd.packet returned=0x00000000 error=0x00000102
+  count=0x00005555 key=0x00006666 null=0x00000001 untouched=0x00000000 expected=0x00000000
+read.many returned=0x00000001 error=0x00001234
+  removed=0x00000002
+  key=0x00000077 overlapped=0x00000001 internal=0x00000000 count=0x00000010
+  key=0x00000077 overlapped=0x00000001 internal=0x00000000 count=0x00000004
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+end.many returned=0x00000001 error=0x00001234
+  removed=0x00000001
+  key=0x00000077 overlapped=0x00000001 internal=0xc0000011 count=0x00000000
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+  key=0x00006666 overlapped=0x55555555 internal=0x00006666 count=0x00006666
+closed.packet returned=0x00000001 error=0x00001234
+  count=0x00000010 key=0x00000077 null=0x00000000 untouched=0x00000000 expected=0x00000001
+skip returned=0x00000001 error=0x00001234
+skip.read returned=0x00000000 error=0x000003e5
+skip.event=0x00000000
+skip.packet returned=0x00000001 error=0x00001234
+  count=0x00000010 key=0x00000078 null=0x00000000 untouched=0x00000000 expected=0x00000001
+skip.write returned=0x00000001 error=0x00001234
+skip.write.packet returned=0x00000000 error=0x00000102
+  count=0x00005555 key=0x00006666 null=0x00000001 untouched=0x00000000 expected=0x00000000
+skip.off returned=0x00000001 error=0x00001234
+skip.still returned=0x00000001 error=0x00001234
+  count=0x00000010 key=0x00000078 null=0x00000000 untouched=0x00000000 expected=0x00000001
+skip.still.write returned=0x00000000 error=0x00000102
+  count=0x00005555 key=0x00006666 null=0x00000001 untouched=0x00000000 expected=0x00000000
+woken=0x00000102
+woken=0x00000102
+woken=0x00000000
+woken.second=0x00000102
+woken.second=0x00000000
+woken.second=0x00000000
+close.waited returned=0x00000001 error=0x00001234
+closed=0x00000000
+  returned=0x00000000 error=0x000002df count=0x00005555 key=0x00000000 null=0x00000001
+closed=0x00000000
+  returned=0x00000001 error=0x00001234 count=0x00000000 key=0x0000000b null=0x00000001
+closed=0x00000000
+  returned=0x00000001 error=0x00001234 count=0x00000000 key=0x0000000a null=0x00000001
+many.waited waited=0x00000000 returned=0x00000001 error=0x00001234 removed=0x00000001 key=0x0000000c null=0x00000001
+many.closed waited=0x00000000 returned=0x00000000 error=0x000002df removed=0x00000000 key=0x00006666 null=0x00000000
+limit.two
+  busy returned=0x00000001 error=0x00001234
+  count=0x00000002 key=0x00000000 null=0x00000001 untouched=0x00000000 expected=0x00000001
+  free returned=0x00000000 error=0x00000102
+  count=0x00005555 key=0x00006666 null=0x00000001 untouched=0x00000000 expected=0x00000001
+limit.one
+  busy returned=0x00000000 error=0x00000102
+  count=0x00005555 key=0x00006666 null=0x00000001 untouched=0x00000000 expected=0x00000001
+  free returned=0x00000001 error=0x00001234
+  count=0x00000002 key=0x00000000 null=0x00000001 untouched=0x00000000 expected=0x00000001
+limit.one.waits
+  free returned=0x00000001 error=0x00001234
+  count=0x00000002 key=0x00000000 null=0x00000001 untouched=0x00000000 expected=0x00000001
+iocp: end

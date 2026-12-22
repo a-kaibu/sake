@@ -32,7 +32,6 @@ IMPORT BOOL WINAPI PostQueuedCompletionStatus(HANDLE port, DWORD count, DWORD ke
 IMPORT BOOL WINAPI SetFileCompletionNotificationModes(HANDLE file, unsigned char flags);
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
-IMPORT DWORD WINAPI GetTickCount(void);
 
 #define MARK 0x1234u
 #define NAME "sake_iocp.bin"
@@ -236,6 +235,9 @@ static void files(void) {
     fill(&o, 0, NULL);
     ReadFile(file, bytes, 4, NULL, &o);
     many("read.many", port, 4, 50);
+    fill(&o, 4000, NULL);
+    ReadFile(file, bytes, 16, NULL, &o);
+    many("end.many", port, 4, 50);
     fill(&o, 0, NULL);
     ReadFile(file, bytes, 16, NULL, &o);
     CloseHandle(file);
@@ -373,50 +375,49 @@ static void waiting_many(const char *name, BOOL closes) {
 }
 
 static HANDLE limited;
-static HANDLE arrived[2];
-static volatile LONG arrivals;
-static BOOL sleeps;
+static HANDLE arrived;
+static HANDLE leave;
+static volatile LONG spin;
 
-/* 通知を受けて知らせ、200 ミリ秒の間、眠るか回り続ける。 */
+/* 通知を受けて知らせ、許されるまで、止まらずに回り続けるか、イベントを待つ。 */
 static DWORD WINAPI works(LPVOID parameter) {
-    DWORD count, key, from;
+    DWORD count, key;
     OVERLAPPED *overlapped;
     (void)parameter;
     GetQueuedCompletionStatus(limited, &count, &key, &overlapped, INFINITE);
-    SetEvent(arrived[__atomic_fetch_add(&arrivals, 1, __ATOMIC_SEQ_CST)]);
-    if (sleeps) {
-        Sleep(200);
-    } else {
-        from = GetTickCount();
-        while (GetTickCount() - from < 200u) {
-        }
+    SetEvent(arrived);
+    while (spin) {
     }
+    WaitForSingleObject(leave, INFINITE);
     return 0;
 }
 
-static void limit(const char *name, DWORD threads_at_once, BOOL sleeping) {
-    HANDLE threads[2];
-    DWORD i;
+/*
+ * 同時に動く数の上限 threads_at_once のポートで、一つのスレッドが通知を受けて動く (spins) か待つ間に、もう一つの通知を受けられるか
+ * (free)。回るのをやめて待ち始めたら受けられるか (blocked)。
+ */
+static void limit(const char *name, DWORD threads_at_once, BOOL spins) {
+    HANDLE thread;
     limited = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, threads_at_once);
-    arrivals = 0;
-    sleeps = sleeping;
-    for (i = 0; i < 2; i++) {
-        arrived[i] = CreateEventA(NULL, TRUE, FALSE, NULL);
-        threads[i] = CreateThread(NULL, 0, works, NULL, 0, NULL);
-    }
-    Sleep(50);
-    PostQueuedCompletionStatus(limited, 0, 0, NULL);
-    PostQueuedCompletionStatus(limited, 0, 0, NULL);
+    arrived = CreateEventA(NULL, TRUE, FALSE, NULL);
+    leave = CreateEventA(NULL, TRUE, FALSE, NULL);
+    spin = spins;
+    thread = CreateThread(NULL, 0, works, NULL, 0, NULL);
+    PostQueuedCompletionStatus(limited, 1, 0, NULL);
+    WaitForSingleObject(arrived, INFINITE);
+    PostQueuedCompletionStatus(limited, 2, 0, NULL);
     put(name);
-    field(" first", WaitForSingleObject(arrived[0], 1000));
-    field(" second_soon", WaitForSingleObject(arrived[1], 80));
-    field(" second", WaitForSingleObject(arrived[1], 1000));
     put("\r\n");
-    for (i = 0; i < 2; i++) {
-        WaitForSingleObject(threads[i], INFINITE);
-        CloseHandle(threads[i]);
-        CloseHandle(arrived[i]);
+    if (spins) {
+        take("  busy", limited, NULL, 0);
+        spin = FALSE;
     }
+    take("  free", limited, NULL, 1000);
+    SetEvent(leave);
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+    CloseHandle(arrived);
+    CloseHandle(leave);
     CloseHandle(limited);
 }
 
@@ -434,9 +435,9 @@ void entry(void) {
     waiting();
     waiting_many("many.waited", FALSE);
     waiting_many("many.closed", TRUE);
-    limit("limit.none.spin", 2, FALSE);
-    limit("limit.one.spin", 1, FALSE);
-    limit("limit.one.sleep", 1, TRUE);
+    limit("limit.two", 2, TRUE);
+    limit("limit.one", 1, TRUE);
+    limit("limit.one.waits", 1, FALSE);
     DeleteFileA(NAME);
     put("iocp: end\r\n");
     ExitProcess(42);

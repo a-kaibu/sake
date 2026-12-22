@@ -85,7 +85,7 @@ use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{PAGE, Va, align_up};
-use crate::host::{StorageError, Stream, Transfer};
+use crate::host::{Stream, Transfer};
 use crate::pe::{Image, Import, Symbol};
 use crate::svc::files::Files;
 use self::error::{
@@ -341,6 +341,8 @@ pub struct Core {
     pub(in crate::win) gates: Vec<GateTarget>,
     pub(in crate::win) handles: Handles,
     pub(in crate::win) files: Files,
+    /// FILE_FLAG_OVERLAPPED で開いたファイル。
+    pub(in crate::win) asyncs: BTreeMap<crate::svc::files::FileKey, kernel32::overlapped::AsyncFile>,
     /// ディレクトリの変化の通知。
     pub(in crate::win) watches: crate::svc::watches::Watches,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
