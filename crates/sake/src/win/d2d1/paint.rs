@@ -2,7 +2,8 @@
 
 use super::blend::{laid, over, restored, scaled, softened};
 use super::cover::{Cover, Edges, bounds, raised, upright};
-use super::figure::{Figure, Outline};
+use super::figure::{Contour, Figure, Outline};
+use super::flat::Mark;
 use super::image::{Area, Image, Pixel};
 use super::matrix::Matrix;
 use super::picture::Picture;
@@ -117,14 +118,30 @@ impl Canvas {
     /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dshape::the_default_host_matches_windows) @test(sake::guests d2dgeom::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &Figure) -> Result<Option<Placed>, D2d1Case>)]
     pub(super) fn shape(&self, figure: &Figure) -> Result<Option<Placed>, D2d1Case> {
-        let polygons = figure.polygons(self.matrix, self.smooth, self.pixels)?;
-        let Some(area) = super::scan::reach(&polygons).map(|area| area.intersect(self.area)) else { return Ok(None) };
+        Ok(self.masked(&figure.polygons(self.matrix, self.smooth, self.pixels)?, figure.winding))
+    }
+
+    /// 塗る先の画素の座標にある、線の縁の輪郭 `contours` の置き方。
+    ///
+    /// # 契約
+    /// - 拒む: [`Figure::traced`] の断る遠い輪郭は `WideDrawing`
+    /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    pub(super) fn traced(&self, contours: Vec<Contour>, winding: bool) -> Result<Option<Placed>, D2d1Case> {
+        Ok(self.masked(&Figure::traced(contours, self.smooth, self.pixels)?, winding))
+    }
+
+    /// 格子に置いた多角形 `polygons` の置き方。`winding` は塗り方。
+    ///
+    /// # 契約
+    /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dshape::the_default_host_matches_windows)
+    fn masked(&self, polygons: &[Vec<Mark>], winding: bool) -> Option<Placed> {
+        let area = super::scan::reach(polygons)?.intersect(self.area);
         let [width, height] = area.sides();
         if width == 0 || height == 0 {
-            return Ok(None);
+            return None;
         }
-        let mask = Mask::new(&polygons, figure.winding, self.smooth, area);
-        Ok(Some(Placed { form: Form::Shape(mask), origin: [area.left, area.top], end: [area.right, area.bottom], area }))
+        let mask = Mask::new(polygons, winding, self.smooth, area);
+        Some(Placed { form: Form::Shape(mask), origin: [area.left, area.top], end: [area.right, area.bottom], area })
     }
 }
 

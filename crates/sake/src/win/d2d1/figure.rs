@@ -5,7 +5,7 @@
 use super::arc::{Arc, raised_quadratic};
 use super::cover::{Edges, moved, raised};
 use super::flat::{Mark, flattened};
-use super::matrix::{Matrix, product};
+use super::matrix::{IDENTITY, Matrix, product};
 use super::strip::{diagonal, held, polygon};
 use crate::win::cases::D2d1Case;
 use crate::win::real::{Double, Real};
@@ -38,13 +38,24 @@ pub(super) struct Contour {
     pub(super) filled: bool,
 }
 
+/// 輪郭を作った形。線を引くときの角と、線の縁の作り方が変わる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Kind {
+    /// 口が描いた道。
+    Path,
+    /// 長方形 (縁は渡された順)。
+    Rectangle(Edges),
+    /// 角の丸い長方形か楕円。縁は小さい順で、半径は辺の半分まで。
+    Round(Edges, Point),
+}
+
 /// 図形の輪郭の全て。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Outline {
     /// 巻き数が 0 でない所を塗るか。そうでなければ奇数の所を塗る。
     pub(super) winding: bool,
-    /// 楕円か角の丸い長方形の輪郭か。
-    pub(super) round: bool,
+    /// 作った形。
+    pub(super) kind: Kind,
     /// 線の旗 (D2D1_PATH_SEGMENT)。旗を立てた後に足した線があれば [`Outline::flagged`]。
     pub(super) flags: u32,
     /// 旗のある線を持つか。
@@ -93,17 +104,27 @@ impl Piece {
 /// 角の丸い長方形の、丸い角の曲線が角の点から離れる割合 (1 - 円に近いベジェの定数)。
 const INNER: Double = Double::from_bits(0x3FDC_A75D_DD59_6BBC);
 
-/// 長方形 `rect` (左、上、右、下) と半径 `radii` の、角の丸い輪郭。
+/// 長方形 `rect` に入るように、半径 `radii` を縮めた半径。
+///
+/// # 契約
+/// - 後: 辺の半分より大きい半径は辺の半分 @kani(d2d_ordered_rectangles)
+///
+/// 篩型で絞らない: 数はどの値でも (比べるだけ)
+#[flux_rs::spec(fn([Real; 4], [Real; 2]) -> [Real; 2])]
+pub(super) fn fitting([left, top, right, bottom]: Edges, [across, down]: Point) -> Point {
+    let most = |radius: Real, side: Real| if (Real::HALF * side).below(radius) { Real::HALF * side } else { radius };
+    [most(across, right - left), most(down, bottom - top)]
+}
+
+/// 長方形 `rect` (左、上、右、下) と、辺の半分までの半径 `radii` の、角の丸い輪郭。
 ///
 /// # 契約
 /// - 前: 左と上は右と下より大きくない @caller
-/// - 後: 左の辺の上の端から時計回りに、角ごとの曲線と辺ごとの線。半径は辺の半分まで @test(sake::guests d2dgeom::the_default_host_matches_windows)
+/// - 後: 左の辺の上の端から時計回りに、角ごとの曲線と辺ごとの線 @test(sake::guests d2dgeom::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
 #[flux_rs::spec(fn([Real; 4], [Real; 2]) -> Contour)]
-fn rounded([left, top, right, bottom]: Edges, [across, down]: Point) -> Contour {
-    let most = |radius: Real, side: Real| if (Real::HALF * side).below(radius) { Real::HALF * side } else { radius };
-    let (across, down) = (most(across, right - left), most(down, bottom - top));
+pub(super) fn rounded([left, top, right, bottom]: Edges, [across, down]: Point) -> Contour {
     let [x, y] = [across, down].map(|radius| (Double::of(radius) * INNER).real());
     let corner = |a: Point, b: Point, c: Point| Piece::Curve([a, b, c]);
     let pieces = vec![
@@ -136,7 +157,7 @@ impl Outline {
     /// # 契約
     /// - 後: 奇数の所を塗る、線の無い輪郭
     pub(super) const fn empty() -> Outline {
-        Outline { winding: false, round: false, flags: 0, flagged: false, contours: Vec::new() }
+        Outline { winding: false, kind: Kind::Path, flags: 0, flagged: false, contours: Vec::new() }
     }
 
     /// 点 `start` から一続きの輪郭を始める。
@@ -239,7 +260,7 @@ impl Outline {
     #[flux_rs::spec(fn([Real; 4]) -> Outline)]
     pub(super) fn rectangle([left, top, right, bottom]: Edges) -> Outline {
         let pieces = [[right, top], [right, bottom], [left, bottom]].map(Piece::Line).to_vec();
-        Outline { winding: false, round: false, flags: 0, flagged: false, contours: vec![Contour { start: [left, top], pieces, closed: true, filled: true }] }
+        Outline { winding: false, kind: Kind::Rectangle([left, top, right, bottom]), flags: 0, flagged: false, contours: vec![Contour { start: [left, top], pieces, closed: true, filled: true }] }
     }
 
     /// 角の丸い長方形 (長方形と、横と縦の半径) の輪郭。
@@ -250,8 +271,7 @@ impl Outline {
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn([Real; 6]) -> Outline)]
     pub(super) fn rounded([left, top, right, bottom, across, down]: [Real; 6]) -> Outline {
-        let contour = rounded(ordered([left, top, right, bottom]), [across.abs(), down.abs()]);
-        Outline { winding: false, round: true, flags: 0, flagged: false, contours: vec![contour] }
+        Outline::curled(ordered([left, top, right, bottom]), [across.abs(), down.abs()])
     }
 
     /// 楕円 (中心と、横と縦の半径) の輪郭。
@@ -263,8 +283,19 @@ impl Outline {
     #[flux_rs::spec(fn([Real; 4]) -> Outline)]
     pub(super) fn ellipse([x, y, across, down]: [Real; 4]) -> Outline {
         let (across, down) = (across.abs(), down.abs());
-        let contour = rounded([x - across, y - down, x + across, y + down], [across, down]);
-        Outline { winding: false, round: true, flags: 0, flagged: false, contours: vec![contour] }
+        Outline::curled([x - across, y - down, x + across, y + down], [across, down])
+    }
+
+    /// 小さい順の縁 `rect` の、半径 `radii` の角の丸い輪郭。
+    ///
+    /// # 契約
+    /// - 後: [`fitting`] の半径の [`rounded`] の輪郭 @test(sake::guests d2dgeom::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn([Real; 4], [Real; 2]) -> Outline)]
+    fn curled(rect: Edges, radii: Point) -> Outline {
+        let radii = fitting(rect, radii);
+        Outline { winding: false, kind: Kind::Round(rect, radii), flags: 0, flagged: false, contours: vec![rounded(rect, radii)] }
     }
 
     /// `matrix` で移した輪郭。
@@ -281,7 +312,15 @@ impl Outline {
             closed: contour.closed,
             filled: contour.filled,
         });
-        Outline { winding: self.winding, round: self.round, flags: self.flags, flagged: self.flagged, contours: contours.collect() }
+        Outline { winding: self.winding, kind: self.kind, flags: self.flags, flagged: self.flagged, contours: contours.collect() }
+    }
+
+    /// 塗らない輪郭も含めて、点の全てが有限か。
+    ///
+    /// # 契約
+    /// - 後: 無限大も NaN も無ければ `true` @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    pub(super) fn finite(&self) -> bool {
+        self.contours.iter().all(|contour| finite(&[contour.start]) && contour.pieces.iter().all(|piece| finite(piece.points())))
     }
 
     /// 塗る輪郭の点の全て。
@@ -388,6 +427,22 @@ impl Figure {
     pub(super) fn of(outline: Outline) -> Figure {
         let winding = outline.winding;
         Figure { parts: vec![(outline, Vec::new())], winding }
+    }
+
+    /// 塗る先の画素の座標にある、線の縁の輪郭 `contours` を格子に置いた多角形。`smooth` なら滑らかに塗り、`seen` は塗る先の画素の幅と高さ。
+    ///
+    /// # 契約
+    /// - 拒む: 有限でないか、[`REACH`] より遠い点があれば `WideDrawing`
+    /// - 後: 輪郭ごとの、曲線を線に分けた多角形 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (遠ければ断る)
+    #[flux_rs::spec(fn(Vec<Contour>, bool, [u32; 2]) -> Result<Vec<Vec<[i32; 2]>>, D2d1Case>)]
+    pub(super) fn traced(contours: Vec<Contour>, smooth: bool, seen: [u32; 2]) -> Result<Vec<Vec<Mark>>, D2d1Case> {
+        let outline = Outline { contours, ..Outline::empty() };
+        if outline.points().any(|point| !finite(&[point]) || beyond(&[point], REACH)) {
+            return Err(D2d1Case::WideDrawing);
+        }
+        bent(&outline, (&[], IDENTITY), smooth, seen).ok_or(D2d1Case::WideDrawing)
     }
 
     /// 行列 `matrix` の後の、塗る先の格子に置いた多角形。`smooth` なら滑らかに塗り、`seen` は塗る先の画素の幅と高さ。

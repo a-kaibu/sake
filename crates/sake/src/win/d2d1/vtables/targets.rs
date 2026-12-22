@@ -3,6 +3,7 @@
 use crate::win::d2d1::bitmap::{copy_from_bitmap, copy_from_memory, copy_from_render_target, create_bitmap, get_dpi as bitmap_get_dpi, get_pixel_format as bitmap_get_pixel_format, get_pixel_size as bitmap_get_pixel_size, get_size as bitmap_get_size};
 use crate::win::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush, get_color, get_color_interpolation_gamma, get_end_point, get_extend_mode, get_gradient_stop_collection, get_gradient_stop_count, get_gradient_stops, get_opacity, get_start_point, get_transform as brush_get_transform, set_color, set_end_point, set_opacity, set_start_point, set_transform as brush_set_transform};
 use crate::win::d2d1::draw::{clear, draw_bitmap, fill_ellipse, fill_geometry, fill_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
+use crate::win::d2d1::drawn::{draw_ellipse, draw_geometry, draw_rectangle};
 use crate::win::d2d1::factory::get_factory;
 use crate::win::d2d1::object::{add_ref, query_interface, release};
 use crate::win::d2d1::state::{get_antialias_mode, get_dpi as state_get_dpi, get_maximum_bitmap_size, get_pixel_format as state_get_pixel_format, get_pixel_size as state_get_pixel_size, get_size as state_get_size, get_tags, get_text_antialias_mode, get_text_rendering_params as state_get_text_rendering_params, get_transform as state_get_transform, is_supported, restore_drawing_state, save_drawing_state, set_antialias_mode, set_dpi, set_tags, set_text_antialias_mode, set_transform as state_set_transform};
@@ -31,13 +32,13 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Missing("ID2D1HwndRenderTarget::CreateLayer"),
         Slot::Missing("ID2D1HwndRenderTarget::CreateMesh"),
         Slot::Missing("ID2D1HwndRenderTarget::DrawLine"),
-        Slot::Missing("ID2D1HwndRenderTarget::DrawRectangle"),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawRectangle", draw_rectangle)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillRectangle", fill_rectangle)),
         Slot::Missing("ID2D1HwndRenderTarget::DrawRoundedRectangle"),
         Slot::Missing("ID2D1HwndRenderTarget::FillRoundedRectangle"),
-        Slot::Missing("ID2D1HwndRenderTarget::DrawEllipse"),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawEllipse", draw_ellipse)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillEllipse", fill_ellipse)),
-        Slot::Missing("ID2D1HwndRenderTarget::DrawGeometry"),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawGeometry", draw_geometry)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::FillGeometry", fill_geometry)),
         Slot::Missing("ID2D1HwndRenderTarget::FillMesh"),
         Slot::Missing("ID2D1HwndRenderTarget::FillOpacityMask"),
@@ -99,13 +100,13 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Missing("ID2D1BitmapRenderTarget::CreateLayer"),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateMesh"),
         Slot::Missing("ID2D1BitmapRenderTarget::DrawLine"),
-        Slot::Missing("ID2D1BitmapRenderTarget::DrawRectangle"),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawRectangle", draw_rectangle)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillRectangle", fill_rectangle)),
         Slot::Missing("ID2D1BitmapRenderTarget::DrawRoundedRectangle"),
         Slot::Missing("ID2D1BitmapRenderTarget::FillRoundedRectangle"),
-        Slot::Missing("ID2D1BitmapRenderTarget::DrawEllipse"),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawEllipse", draw_ellipse)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillEllipse", fill_ellipse)),
-        Slot::Missing("ID2D1BitmapRenderTarget::DrawGeometry"),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawGeometry", draw_geometry)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::FillGeometry", fill_geometry)),
         Slot::Missing("ID2D1BitmapRenderTarget::FillMesh"),
         Slot::Missing("ID2D1BitmapRenderTarget::FillOpacityMask"),

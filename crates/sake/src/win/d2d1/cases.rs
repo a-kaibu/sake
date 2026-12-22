@@ -14,7 +14,8 @@ cases! {
         UnmeasuredSupport = "IsSupported の、使い方か機能の度合いの指定と、合わせた描画先",
         UnmeasuredInterface = "オブジェクトが答えるか測っていない IID",
         UnpaintedFormat = "色を 1 バイトずつ持たない形式の描画先とビットマップで描く方法",
-        WideDrawing = "縁の座標が単精度の計算であふれる長方形と切り抜き",
+        FlaggedSegments = "線の旗 (D2D1_PATH_SEGMENT) を立てた線を持つ道の縁",
+        WideDrawing = "縁の座標が単精度の計算であふれる長方形と切り抜きと、塗れる範囲から遠い線の縁",
         WideSampling = "ビットマップか色の表の位置が固定小数点の数に入らない描画",
     }
 }

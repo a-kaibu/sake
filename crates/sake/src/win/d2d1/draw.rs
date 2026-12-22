@@ -42,7 +42,7 @@ const LAST_SAMPLING: u32 = 1;
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Option<u32>) -> Result<bool, End>)]
-fn ready(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, used: Option<u32>) -> Result<bool, End> {
+pub(super) fn ready(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, used: Option<u32>) -> Result<bool, End> {
     let device = thing(ctx.dll(), api, this)?.0;
     let foreign = match used {
         Some(used) => thing(ctx.dll(), api, used)?.0 != device,
@@ -65,7 +65,7 @@ impl Target {
     ///
     /// 篩型で絞らない: 番号はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32))]
-    fn record(&mut self, code: u32) {
+    pub(super) fn record(&mut self, code: u32) {
         self.scene.record(code, self.state.tags);
     }
 
@@ -89,7 +89,7 @@ impl Target {
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<D2d1>, &str, u32, F) -> Result<Reply, End>)]
-fn paint<F: FnOnce(&D2d1, Canvas) -> Result<Option<Step>, End>>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, plan: F) -> Result<Reply, End> {
+pub(super) fn paint<F: FnOnce(&D2d1, Canvas) -> Result<Option<Step>, End>>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, plan: F) -> Result<Reply, End> {
     let held = target(ctx.dll(), api, this)?;
     if held.format.order().is_none() {
         return Err(unsupported(api, D2d1Case::UnpaintedFormat));
@@ -131,7 +131,7 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (u32, Va)) -> Re
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D2d1, &str, u32, (&Canvas, &Placed)) -> Result<Source, End>)]
-fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) -> Result<Source, End> {
+pub(super) fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) -> Result<Source, End> {
     match thing(dll, api, brush)?.1 {
         Thing::Solid(solid) => Ok(Source::Solid(blend::solid(solid.color, solid.look.opacity))),
         Thing::Linear(Linear { look, start, end, stops: held }) => {
@@ -156,7 +156,7 @@ fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) ->
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (u32, Va), Option<u32>) -> Result<Result<Option<[Real; 4]>, Reply>, End>)]
-fn drawn_rect(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, rect): (u32, Va), used: Option<u32>) -> Result<Result<Option<[Real; 4]>, Reply>, End> {
+pub(super) fn drawn_rect(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, rect): (u32, Va), used: Option<u32>) -> Result<Result<Option<[Real; 4]>, Reply>, End> {
     given(api, &[rect])?;
     let rect = match ctx.read_or_raise::<[u32; 4]>(rect)? {
         Ok(rect) => reals(rect),
@@ -271,7 +271,7 @@ fn shape_of(dll: &D2d1, api: &'static str, geometry: u32) -> Result<Option<Figur
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (u32, u32)) -> Result<Option<Figure>, End>)]
-fn drawable_shape(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, geometry): (u32, u32)) -> Result<Option<Figure>, End> {
+pub(super) fn drawable_shape(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, geometry): (u32, u32)) -> Result<Option<Figure>, End> {
     let foreign = made(ctx.dll(), api, geometry)?.0 != target(ctx.dll(), api, this)?.factory;
     let figure = shape_of(ctx.dll(), api, geometry)?;
     if foreign || figure.is_none() {
