@@ -9,7 +9,7 @@ use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
-use crate::win::fixed3d::{Address, AlphaTest, Blend, Compare, Coordinates, Cull, Depth, Fill, Filter, Fog, FogMode, Format, Haze, Layout, Light, Lighting, Matrix, Output, Pipeline, PointRule, Source, Space, Stage, Stencil, StencilOp, Texture, View};
+use crate::win::fixed3d::{Address, AlphaTest, Blend, Compare, Coordinates, Cull, Depth, Fill, Filter, Fog, FogMode, Format, Haze, Layout, Light, Level, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Source, Space, Stage, Stencil, StencilOp, Texture, View};
 
 /// 段の色の演算 D3DTOP_DISABLE。
 const DISABLE: u32 = 1;
@@ -73,6 +73,22 @@ fn matrix(state: &State, index: u32) -> Matrix {
     std::array::from_fn(|at| real(state, Key::Transform(index), at))
 }
 
+/// 段の中身 `image` の、標本の元。
+///
+/// # 契約
+/// - 拒む: 画素が無いか、大きさが 16 ビットに収まらなければ `None`
+/// - 後: 大きさと画素 @test(sake::guests d3d8mip::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&Image) -> Option<Level>)]
+fn level(image: &Image) -> Option<Level<'_>> {
+    let Image { shape, place, seen, .. } = image;
+    let texels = match (place, seen) {
+        (Place::Host(pixels), _) | (Place::Guest(_), Some(pixels)) => pixels.as_slice(),
+        (Place::Guest(_), None) | (Place::Depth(_), _) => return None,
+    };
+    let (pitch, _) = shape.rows().ok()?;
+    Some(Level { width: u16::try_from(shape.width).ok()?, height: u16::try_from(shape.height).ok()?, pitch: host_len(pitch), texels })
+}
+
 /// 段 `stage` に据えたテクスチャ `held` の標本の元。`colors` は今のパレット。
 ///
 /// # 契約
@@ -83,27 +99,32 @@ fn matrix(state: &State, index: u32) -> Matrix {
 #[flux_rs::spec(fn(&State, u32, &Held, &[[u8; _]]) -> Option<Texture>)]
 fn sampled<'a>(state: &State, stage: u32, held: &'a Held, colors: &'a [[u8; 4]]) -> Option<Texture<'a>> {
     let word = |index: u32| state.word(Key::Stage(stage, index), 0);
-    // 小さい段は D3DTSS_MIPFILTER が NONE なら読まない。初めの段を飛ばす印 (SetLOD・D3DTSS_MAXMIPLEVEL) は測っていない。
-    let first = held.levels == 1 || (word(18), word(20), held.lod) == (0, 0, 0);
-    if held.layout != Kind::Flat || !first {
+    if held.layout != Kind::Flat {
         return None;
     }
-    let Image { shape, place, seen, .. } = held.images.first()?;
-    let texels = match (place, seen) {
-        (Place::Host(pixels), _) | (Place::Guest(_), Some(pixels)) => pixels.as_slice(),
-        (Place::Guest(_), None) | (Place::Depth(_), _) => return None,
+    let first = host_len(held.lod).min(held.images.len().saturating_sub(1));
+    let mut levels = held.images.get(first..)?.iter().map(level);
+    let largest = levels.next()??;
+    let filter = Filter::eight(word(16), word(17), word(21));
+    let mips = match word(18) {
+        0 => None,
+        code @ (1 | 2) => Some(Mips {
+            filter: Filter::eight(word(17), word(17), word(21)),
+            blends: code == 2,
+            bias: real(state, Key::Stage(stage, 19), 0),
+            least: u8::try_from(word(20)).unwrap_or(u8::MAX),
+        }),
+        _ => return None,
     };
-    let (pitch, _) = shape.rows().ok()?;
     Some(Texture {
-        width: u16::try_from(shape.width).ok()?,
-        height: u16::try_from(shape.height).ok()?,
-        pitch: host_len(pitch),
-        format: Format::of(shape.format)?,
-        texels,
+        level: largest,
+        smaller: if mips.is_some() { levels.collect::<Option<Vec<_>>>()? } else { Vec::new() },
+        format: Format::of(held.images.first()?.shape.format)?,
         palette: colors,
         address: [Address::of(word(13))?, Address::of(word(14))?],
         border: word(15),
-        filter: Filter::eight(word(16), word(17), word(21)),
+        filter,
+        mips: mips.map(|mips| if matches!(filter, Filter::Anisotropic(_)) { Mips { filter, ..mips } } else { mips }),
     })
 }
 
@@ -289,7 +310,8 @@ pub(super) fn pipeline<'a>(d3d: &'a D3d8, api: &'static str, device: &Device, la
     if !is_measured(state) {
         return Err(unmeasured());
     }
-    let mut stages = [off().ok_or_else(unmeasured)?; 8];
+    let idle = off().ok_or_else(unmeasured)?;
+    let mut stages = std::array::from_fn(|_| idle.clone());
     for (index, place) in (0..stages_on(state)).zip(&mut stages) {
         let texture = match state.word(Key::Texture(index), 0) {
             0 => None,
@@ -311,4 +333,15 @@ pub(super) fn pipeline<'a>(d3d: &'a D3d8, api: &'static str, device: &Device, la
         points: PointRule { sprite: word(156) != 0, size: value(154), range: [value(155), value(166)], scale: (word(157) != 0).then(|| [value(158), value(159), value(160)]) },
         output: output(state, depth.is_some(), depth.is_some_and(|shape| shape.format == super::clear::D24S8)).ok_or_else(unmeasured)?,
     })
+}
+
+/// 状態 `state` の、形 `layout` の頂点を変換するもの。
+///
+/// # 契約
+/// - 拒む: 測っていない番号があれば `None`
+/// - 後: 今の行列・光・霧・ビューポート・点の大きさで変換するもの @test(sake::guests d3d8process::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&State, Layout) -> Option<Process>)]
+pub(super) fn process(state: &State, layout: Layout) -> Option<Process> {
+    let word = |index: u32| state.word(Key::Render(index), 0);
+    Some(Process::new(layout, space(state, layout)?, view(state)?, word(136) != 0, word(154)))
 }

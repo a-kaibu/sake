@@ -279,7 +279,7 @@ impl Combine {
 }
 
 /// 一つの段。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(in crate::win) struct Stage<'a> {
     /// 色の演算。
     color: Combine,

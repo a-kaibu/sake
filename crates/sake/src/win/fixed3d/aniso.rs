@@ -4,7 +4,7 @@
 //! D3DTSS_MAXANISOTROPY を 2 の冪へ切り下げた数の標本を等しい間に並べる)。比が 1 以下なら線形の標本。
 
 use super::color::Rgba;
-use super::texture::{Sums, Texture, WHOLE, Weighted};
+use super::texture::{Level, Texture, WHOLE, Weighted};
 use crate::win::single::narrow;
 
 /// 画素の足跡: 右と下へ 1 画素の、座標 (1 が幅と高さ) の変化。
@@ -18,13 +18,15 @@ pub(super) struct Footprint {
 
 /// 足跡の長い軸。
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Axis {
+pub(super) struct Axis {
     /// 長い軸と短い軸の比。
     ratio: f32,
     /// 長い軸の向き (テクセルの単位の長さ 1)。
     along: [f32; 2],
     /// 標本の数の上限。
     taps: u8,
+    /// 短い軸の長さ (一番大きい段のテクセルの単位で、1 より短くない)。
+    pub(super) minor: f32,
 }
 
 /// 数でなければ 0。
@@ -39,6 +41,18 @@ const fn number(value: f32) -> f32 {
 }
 
 impl Footprint {
+    /// 大きさ `size` のテクスチャの上の、右と下への変化の長い方 (テクセルの単位)。
+    ///
+    /// # 契約
+    /// - 後: 二つの長さの大きい方 @test(sake::guests d3d8mip::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 足跡はどの値でも
+    #[flux_rs::spec(fn(Self, [f32; _]) -> f32)]
+    pub(super) fn longest(self, [width, height]: [f32; 2]) -> f32 {
+        let square = |[u, v]: [f32; 2]| (u * width) * (u * width) + (v * height) * (v * height);
+        square(self.across).max(square(self.down)).sqrt()
+    }
+
     /// 大きさ `size` のテクスチャの上の、長い軸。`most` は D3DTSS_MAXANISOTROPY。
     ///
     /// # 契約
@@ -46,7 +60,7 @@ impl Footprint {
     ///
     /// 篩型で絞らない: 足跡はどの値でも (数でなければ 0)
     #[flux_rs::spec(fn(Self, [f32; _], u32) -> Axis)]
-    fn axis(self, [width, height]: [f32; 2], most: u32) -> Axis {
+    pub(super) fn axis(self, [width, height]: [f32; 2], most: u32) -> Axis {
         let texels = |[u, v]: [f32; 2]| [u * width, v * height];
         let (a, b) = (texels(self.across), texels(self.down));
         let square = |[x, y]: [f32; 2]| x * x + y * y;
@@ -76,25 +90,24 @@ impl Footprint {
         if minor < 1.0 {
             ratio = (ratio * minor).max(1.0);
         }
-        Axis { ratio: number(ratio), along: along.map(|part| number(part * inverse)), taps }
+        Axis { ratio: number(ratio), along: along.map(|part| number(part * inverse)), taps, minor: number(minor).max(1.0) }
     }
 }
 
-/// 座標 `at` の、足跡 `footprint` に沿った標本の平均。`most` は D3DTSS_MAXANISOTROPY。
+/// 段 `level` の座標 `at` の、長い軸 `axis` に沿った標本の平均。
 ///
 /// # 契約
-/// - 拒む: 軸の比が 1 以下 (線形の標本になる) なら `None`
-/// - 後: 隣どうしの標本の平均を、一つになるまで繰り返した値。8 ビットの形式は標本を 255 の 1/64 へ切り捨て、平均の端数は `sums` で決まる @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 隣どうしの標本の平均を、一つになるまで繰り返した値。8 ビットの形式は標本を 255 の 1/64 へ切り捨てる。軸の比が 1 以下なら線形の標本 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 座標はどの値でも
-#[flux_rs::spec(fn(&Texture, [f64; _], (Footprint, u32), Sums) -> Option<[f32; _]>)]
-pub(super) fn spread(texture: &Texture<'_>, at: [f64; 2], (footprint, most): (Footprint, u32), sums: Sums) -> Option<Rgba> {
-    let size = [f32::from(texture.width), f32::from(texture.height)];
-    let Axis { ratio, along, taps } = footprint.axis(size, most);
+#[flux_rs::spec(fn(&Texture, &Level, [f64; _], &Axis) -> Weighted)]
+pub(super) fn spread(texture: &Texture<'_>, level: &Level<'_>, at: [f64; 2], axis: &Axis) -> Weighted {
+    let Axis { ratio, along: [dx, dy], taps, .. } = *axis;
     if ratio <= 1.0 {
-        return None;
+        return texture.weighted(level, at);
     }
-    let ([width, height], [dx, dy]) = (size, along);
+    // 標本の間は、読む段のテクセルで測る。
+    let [width, height] = [level.width, level.height].map(f32::from);
     let [u, v] = at.map(narrow);
     let mut places = Vec::with_capacity(16);
     if ratio <= 2.0 {
@@ -115,13 +128,13 @@ pub(super) fn spread(texture: &Texture<'_>, at: [f64; 2], (footprint, most): (Fo
     let mut wholes = Vec::with_capacity(16);
     let mut reals = Vec::with_capacity(16);
     for [x, y] in places {
-        match texture.weighted(f64::from(x) * f64::from(width), f64::from(y) * f64::from(height)) {
+        match texture.weighted(level, [x, y].map(f64::from)) {
             Weighted::Whole(sums) => wholes.push(sums.map(|sum| sum.checked_div(WHOLE / 64).unwrap_or(0))),
             Weighted::Real(sums) => reals.push(sums),
         }
     }
-    let whole = averaged(wholes, |a: u32, b: u32| a.midpoint(b)).map(|parts| parts.map(|sum| sums.share(sum, 64)));
-    whole.or_else(|| averaged(reals, f32::midpoint))
+    let whole = averaged(wholes, |a: u32, b: u32| a.midpoint(b)).map(|parts| Weighted::Whole(parts.map(|sum| sum.saturating_mul(WHOLE / 64))));
+    whole.or_else(|| averaged(reals, f32::midpoint).map(Weighted::Real)).unwrap_or_else(|| texture.weighted(level, at))
 }
 
 /// 並び `values` を、隣どうしの `mean` で一つになるまで縮めた値。

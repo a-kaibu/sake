@@ -233,6 +233,15 @@ pub(super) struct Brush<'a> {
 }
 
 impl Pipeline<'_> {
+    /// どれかの段の座標を巻くか (D3DRS_WRAP0)。
+    ///
+    /// # 契約
+    /// - 後: 巻く向きの印があれば真 @test(sake::guests d3d8light::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub(super) fn winds(&self) -> bool {
+        self.wraps.iter().any(|wrap| *wrap != 0)
+    }
+
     /// 形 `layout` の頂点のバイト `vertices` を、番号の並び `order` の順に `shape` へ組んで描く。
     ///
     /// # 契約
@@ -245,7 +254,6 @@ impl Pipeline<'_> {
         if !layout.is_placed() && self.space.worlds.len().saturating_sub(1) > host_len(layout.weights()) {
             return Some(false);
         }
-        eprintln!("DBG draw {shape:?} {:?}", self.space.bounds());
         let placer = Placer::new(layout, &self.space, self.view, self.points, &self.stages);
         let mut placed = Vec::with_capacity(vertices.len());
         for raw in vertices {
@@ -270,25 +278,26 @@ impl Pipeline<'_> {
     }
 }
 
-/// 頂点の並び `vertices` の `order` の頂点に、切った形の印を付ける。
-///
-/// # 契約
-/// - 後: `order` のどれかがビューポート `view` の外で、どれもが同じ辺の外ではないなら、どれもが切った形の頂点 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-/// - 変える: vertices
-#[flux_rs::spec(fn(&mut [Vertex], &View, &[usize]))]
-fn mark(vertices: &mut [Vertex], view: &View, order: &[usize]) {
-    let corners = || order.iter().filter_map(|index| vertices.get(*index));
-    let hidden = SIDES.into_iter().any(|side| corners().all(|vertex| vertex.passes(side, view)));
-    if !hidden && corners().any(|vertex| vertex.leaves(view)) {
-        for index in order {
-            if let Some(vertex) = vertices.get_mut(*index) {
-                vertex.cut = true;
+impl Brush<'_> {
+    /// 頂点の並び `placed` の `order` の頂点に、切った形の印を付ける。
+    ///
+    /// # 契約
+    /// - 後: `order` のどれかがビューポートの外で、どれもが同じ辺の外ではないなら、どれもが切った形の頂点。座標を巻くなら、形ごとに写した頂点を切るので印は残らない @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8light::the_default_host_matches_windows)
+    /// - 変える: placed
+    #[flux_rs::spec(fn(&Self, &mut [Vertex], &[usize]))]
+    fn mark(&self, placed: &mut [Vertex], order: &[usize]) {
+        let view = &self.pipeline.view;
+        let corners = || order.iter().filter_map(|index| placed.get(*index));
+        let hidden = SIDES.into_iter().any(|side| corners().all(|vertex| vertex.passes(side, view)));
+        if !self.pipeline.winds() && !hidden && corners().any(|vertex| vertex.leaves(view)) {
+            for index in order {
+                if let Some(vertex) = placed.get_mut(*index) {
+                    vertex.cut = true;
+                }
             }
         }
     }
-}
 
-impl Brush<'_> {
     /// 画素 `pixel` に値 `input` の色を描く。
     ///
     /// # 契約
@@ -311,7 +320,6 @@ impl Brush<'_> {
             return;
         }
         let [x, y] = vertex.place;
-        eprintln!("DBG point {:?} {:?} {:?}", vertex.clip, vertex.place, vertex.size.drawn);
         let [across, down] = self.window.clone();
         let (columns, rows) = (point(x, vertex.size, across), point(y, vertex.size, down));
         let vertex = vertex.cropped(&self.pipeline.view);
@@ -336,8 +344,7 @@ impl Brush<'_> {
             let b = Vertex { values: b.values.wound(&a.values, &self.pipeline.wraps), ..b };
             self.line(target, &a, &b, self.pipeline.flat.then(|| a.values.diffuse()));
         }
-        if std::env::var("NOMARK").is_ok() && self.pipeline.wraps != [0; STAGES] { return; }
-        mark(placed, &self.pipeline.view, &order);
+        self.mark(placed, &order);
     }
 
     /// 頂点の並び `placed` の、番号 `order` の三角形を描く。
@@ -352,7 +359,6 @@ impl Brush<'_> {
             let near = |vertex: Vertex| Vertex { values: vertex.values.wound(&a.values, &self.pipeline.wraps), ..vertex };
             self.triangle(target, &[a, near(b), near(c)]);
         }
-        if std::env::var("NOMARK").is_ok() && self.pipeline.wraps != [0; STAGES] { return; }
-        mark(placed, &self.pipeline.view, &order);
+        self.mark(placed, &order);
     }
 }

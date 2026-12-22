@@ -93,6 +93,37 @@ impl Space {
         Frames { whole: whole.collect() }
     }
 
+    /// 行列ごとに置いた値 `spots` に、重みの語 `weights` を掛けた和。
+    ///
+    /// # 契約
+    /// - 後: 最後の値の重みは 1 から他の重みを引いた値 @test(sake::guests d3d8process::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(&Self, &[u32], I) -> [f32; _])]
+    pub(super) fn blended<I: Iterator<Item = [f32; 4]>>(&self, weights: &[u32], spots: I) -> [f32; 4] {
+        let mut made = [0.0; 4];
+        for (weight, spot) in self.shares(weights).zip(spots) {
+            made.iter_mut().zip(spot).for_each(|(sum, value)| *sum += weight * value);
+        }
+        made
+    }
+
+    /// 行列ごとの重み。
+    ///
+    /// # 契約
+    /// - 後: 頂点の重みの後に、1 から他の重みを引いた値 @test(sake::guests d3d8light::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(&Self, &[u32]) -> _)]
+    fn shares<'s>(&'s self, weights: &'s [u32]) -> impl Iterator<Item = f32> + 's {
+        let last = self.worlds.len().saturating_sub(1);
+        (0..self.worlds.len()).scan(1.0, move |rest, index| {
+            let weight = if index == last { *rest } else { weights.get(index).copied().map_or(0.0, f32::from_bits) };
+            *rest -= weight;
+            Some(weight)
+        })
+    }
+
     /// 位置 `place`、重みの語 `weights`、法線 `normal` の頂点を置いた所。
     ///
     /// # 契約
@@ -102,11 +133,7 @@ impl Space {
     #[flux_rs::spec(fn(&Self, &Frames, [f32; _], &[u32], Option<[f32; _]>) -> Seat)]
     pub(super) fn seat(&self, frames: &Frames, [x, y, z]: [f32; 3], weights: &[u32], normal: Option<[f32; 3]>) -> Seat {
         let mut made = Seat { camera: [0.0; 4], clip: [0.0; 4], normal: [0.0; 3] };
-        let mut rest = 1.0;
-        let last = self.worlds.len().saturating_sub(1);
-        for (index, (world, (_, whole))) in self.worlds.iter().zip(&frames.whole).enumerate() {
-            let weight = if index == last { rest } else { weights.get(index).copied().map_or(0.0, f32::from_bits) };
-            rest -= weight;
+        for (weight, (world, (_, whole))) in self.shares(weights).zip(self.worlds.iter().zip(&frames.whole)) {
             let add = |sums: &mut [f32], values: &[f32]| sums.iter_mut().zip(values).for_each(|(sum, value)| *sum += weight * value);
             add(&mut made.camera, &through(through([x, y, z, 1.0], world), &self.view));
             add(&mut made.clip, &through([x, y, z, 1.0], whole));

@@ -17,6 +17,7 @@ use super::misc::{
     delete_patch, draw_rect_patch, draw_tri_patch, get_available_texture_mem, get_gamma_ramp, get_info, get_raster_status, resource_manager_discard_bytes, set_cursor_properties, set_gamma_ramp, show_cursor, validate_device,
 };
 use super::object::{add_ref, release};
+use super::process::process_vertices;
 use super::render::{get_render_state, get_texture_stage_state, set_render_state, set_texture_stage_state};
 use super::reset::{reset, test_cooperative_level};
 use super::resource::{free_private_data, get_container, get_device, get_priority, get_private_data, get_type, pre_load, query_interface, set_priority, set_private_data};
@@ -131,7 +132,7 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawIndexedPrimitive", draw_indexed_primitive)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawPrimitiveUP", draw_primitive_up)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawIndexedPrimitiveUP", draw_indexed_primitive_up)),
-        Slot::Missing("IDirect3DDevice8::ProcessVertices"),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::ProcessVertices", process_vertices)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::CreateVertexShader", create_vertex_shader)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetVertexShader", set_vertex_shader)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetVertexShader", get_vertex_shader)),

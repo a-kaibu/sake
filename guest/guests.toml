@@ -3101,6 +3101,10 @@ name = "d3d8light"
 about = "Direct3D 8 の光・霧・切り取りの面・座標の巻き・行列の混ぜ・奥行のずらしの画素を読むゲスト (`guest/d3d8light.c`)。"
 
 [[guest]]
+name = "d3d8lod"
+about = "Direct3D 8 の段の位置の対数を二分探索で読むゲスト (`guest/d3d8lod.c`)。"
+
+[[guest]]
 name = "d3d8mip"
 about = "Direct3D 8 の小さい段を持つテクスチャを描いて画素を読むゲスト (`guest/d3d8mip.c`)。"
 

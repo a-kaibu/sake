@@ -167,7 +167,6 @@ impl Brush<'_> {
             Some((from, to)) => Segment::spatial([Corner { place: from, values: a.values, edge: true }, Corner { place: to, values: b.values, edge: true }], [a.cut, b.cut], view, &self.bounds),
             None => Segment::placed(a, b, view),
         };
-        eprintln!("DBG line {:?} {:?} {:?} {:?} {:?}", a.clip, b.clip, a.place, b.place, made.as_ref().map(|m| m.ends.map(places)));
         if let Some(segment) = made {
             self.stroke(target, segment, hue);
         }

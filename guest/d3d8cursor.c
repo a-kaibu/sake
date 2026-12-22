@@ -276,6 +276,50 @@ static void failures(void) {
     d3d_release("fail.release", good);
 }
 
+/* 見せている間に失敗した SetCursorProperties と、GetIconInfo が答える白黒の印と、無い印。 */
+static void rest(void) {
+    static const BYTE and_plane[8] = {0x0F, 0xA0, 0xF0, 0x50, 0x33, 0xF0, 0xCC, 0x30};
+    static const BYTE xor_plane[8] = {0x55, 0x10, 0xAA, 0x20, 0x0F, 0x30, 0xF0, 0x40};
+    void *good = image(32, 32, 0xFF400000u);
+    HCURSOR made = CreateCursor(GetModuleHandleA(NULL), 2, 1, 12, 4, and_plane, xor_plane);
+    POINT got = {0, 0};
+    POINT at = {40, 30};
+    PARTS parts = {7, 7, 7, NULL, NULL};
+    DWORD i;
+    now("rest.good", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)good));
+    now("rest.show", call1(DEVICE8_SHOW_CURSOR, 1));
+    now("rest.bad", call3(DEVICE8_SET_CURSOR_PROPERTIES, 40, 0, (DWORD)good));
+    now("rest.bad.show", call1(DEVICE8_SHOW_CURSOR, 1));
+    now("rest.bad.hide", call1(DEVICE8_SHOW_CURSOR, 0));
+    SetCursor(first);
+    now("rest.bad.again", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)good));
+    now("rest.shown", call1(DEVICE8_SHOW_CURSOR, 1));
+    ClientToScreen(shown, &at);
+    for (i = 0; i < 3; i++) {
+        DWORD words[2];
+        call3(DEVICE8_SET_CURSOR_POSITION, (DWORD)at.x + 10 * i, (DWORD)at.y + 7 * i, i);
+        GetCursorPos(&got);
+        words[0] = (DWORD)(got.x - at.x);
+        words[1] = (DWORD)(got.y - at.y);
+        d3d_words("rest.moved", i, words, 2);
+    }
+    call1(DEVICE8_SHOW_CURSOR, 0);
+    call3(DEVICE8_SET_CURSOR_POSITION, (DWORD)at.x + 70, (DWORD)at.y + 70, 0);
+    GetCursorPos(&got);
+    line("rest.moved.hidden", (DWORD)(got.x - at.x));
+    SetCursor(made);
+    shape("rest.mono");
+    SetCursor(first);
+    SetLastError(77);
+    line("rest.info.null", (DWORD)GetIconInfo(NULL, &parts));
+    line("rest.info.null.error", GetLastError());
+    SetLastError(77);
+    line("rest.info.bad", (DWORD)GetIconInfo((HCURSOR)0x12345, &parts));
+    line("rest.info.bad.error", GetLastError());
+    d3d_words("rest.info.parts", (DWORD)parts.is_icon, &parts.x, 4);
+    d3d_release("rest.release", good);
+}
+
 /* 裏の面を塗って出し、画面の写しの窓の中と外の画素を書く。 */
 static void front(void) {
     DWORD mode[4] = {0, 0, 0, 0};
@@ -341,6 +385,7 @@ void entry(void) {
     positions();
     shades();
     failures();
+    rest();
     front();
     put("d3d8cursor: end\r\n");
     ExitProcess(42);

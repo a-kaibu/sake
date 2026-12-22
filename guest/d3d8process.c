@@ -42,6 +42,10 @@ static void fill(DWORD *to, DWORD fvf) {
         to[1] = bits(real(1.5f));
         to[2] = bits(real(1) + 0.5f);
         to += 3;
+        /* 同次の座標の逆数か、行列を混ぜる重み。 */
+        for (k = width(fvf & 0xE); k > 3; k--) {
+            *to++ = bits((real(1) + 1) / 2);
+        }
         if ((fvf & 0x10) != 0) {
             for (k = 0; k < 3; k++) {
                 *to++ = bits(real(1));
@@ -261,6 +265,83 @@ static void refusals(void) {
     turn("flags", 0x42, 0x44, all, 2);
 }
 
+/* 元の組より小さい行き先の組。書く先がバッファから出ないよう、頂点の半分だけを変換する。 */
+static void overruns(void) {
+    static const DWORD forms[] = {0x30142, 0x142, 0x10142, 0x20142, 0x242, 0x40242, 0x10242, 0xC0242};
+    static const DWORD half[3] = {0, 0, ROWS / 2};
+    DWORD i, k;
+    for (i = 0; i < COUNT(forms); i++) {
+        for (k = 0; k < COUNT(forms); k++) {
+            if (is_short(forms[i], forms[k])) {
+                turn("overrun", forms[i], forms[k] + 2, half, 0);
+            }
+        }
+    }
+}
+
+/* 段の座標の変換と作り方。 */
+static void generators(void) {
+    static const DWORD indices[] = {0, 1, 0x10000, 0x20000, 0x30000};
+    static const DWORD flags[] = {0, 2, 0x103};
+    DWORD i, k;
+    matrix(16, 1, 0.5f, 0.25f);
+    for (i = 0; i < COUNT(indices); i++) {
+        for (k = 0; k < COUNT(flags); k++) {
+            stage(0, 11, indices[i]);
+            stage(0, 24, flags[k]);
+            turn("generator", 0x252, 0x244, all, 0);
+            turn("generator.bare", 0x52, 0x144, all, 0);
+        }
+    }
+    stage(0, 11, 0);
+    stage(0, 24, 0);
+}
+
+/* 行列の混ぜ。重みの足りない頂点も変換する。 */
+static void blends(void) {
+    static const DWORD from[] = {0x146, 0x148, 0x14A, 0x142, 0x1D6, 0x1D8};
+    DWORD i, k;
+    matrix(257, 1, 0.25f, 0);
+    matrix(258, 1, 0, 0);
+    matrix(259, 1, -0.25f, 0);
+    for (i = 0; i < 4; i++) {
+        render(151, i);
+        for (k = 0; k < COUNT(from); k++) {
+            render(137, from[k] >> 4 & 1);
+            turn("blend", from[k], 0x1C4, all, 0);
+        }
+    }
+    render(137, 0);
+    render(151, 0);
+}
+
+/* 切り取りの面、法線や色の無い頂点の光と霧。 */
+static void leftovers(void) {
+    static const DWORD forms[] = {0x02, 0x42, 0x82, 0x12, 0x52, 0x92, 0x44, 0xC4};
+    static const DWORD planes[4] = {0x3F800000u, 0x3F000000u, 0, 0x3E000000u};
+    DWORD i, k;
+    call2(DEVICE8_SET_CLIP_PLANE, 0, (DWORD)planes);
+    render(152, 1);
+    turn("plane", 0x42, 0x44, all, 0);
+    render(152, 0);
+    for (k = 0; k < 4; k++) {
+        render(137, k & 1);
+        render(28, k >> 1);
+        render(140, 3);
+        render(145, 1);
+        render(146, 2);
+        render(147, 2);
+        render(148, 0);
+        for (i = 0; i < COUNT(forms); i++) {
+            turn("bare", forms[i], 0xC4, all, 0);
+            turn("bare.dark", forms[i], 0x44, all, 0);
+        }
+    }
+    render(137, 0);
+    render(28, 0);
+    render(140, 0);
+}
+
 void entry(void) {
     static const DWORD whole[6] = {0, 0, SIDE, SIDE, 0, ONE};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -276,6 +357,10 @@ void entry(void) {
     refusals();
     sets();
     beyond();
+    overruns();
+    generators();
+    blends();
+    leftovers();
     put("d3d8process: end\r\n");
     ExitProcess(42);
 }

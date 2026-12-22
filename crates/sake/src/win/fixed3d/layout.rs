@@ -150,6 +150,49 @@ impl Layout {
     }
 }
 
+impl Layout {
+    /// `source` の頂点を変換して書く先にできるか。
+    ///
+    /// # 契約
+    /// - 後: 変換した位置で、座標の組が `source` の数より少なくなく、組ごとの数の印の桁を全て持てば真 @test(sake::guests d3d8process::the_default_host_matches_windows) @kani(fixed3d_layouts)
+    #[flux_rs::spec(fn(Self, Self) -> bool)]
+    pub(in crate::win) fn takes(self, source: Self) -> bool {
+        let digits = |sets: u32| (0..sets).fold(0u32, |mask, set| mask | 3u32.wrapping_shl(set.wrapping_mul(2)));
+        let asked = source.counts & digits(source.sets);
+        self.placed && self.sets >= source.sets && self.counts & asked == asked
+    }
+
+    /// 値 `raw` を、この形の頂点の語 `words` へ書く。
+    ///
+    /// # 契約
+    /// - 後: `raw` に在る値だけを、この形の所へ書く。この形に無い値は書かない @test(sake::guests d3d8process::the_default_host_matches_windows)
+    /// - 変える: words
+    ///
+    /// 篩型で絞らない: 語はどの値でも (足りない所へは書かない)
+    #[flux_rs::spec(fn(Self, &Raw, &mut [u32]))]
+    pub(super) fn put(self, raw: &Raw<'_>, words: &mut [u32]) {
+        let mut at = 0usize;
+        let mut write = |has: bool, count: u32, values: &[u32]| {
+            if has {
+                for (place, value) in words.iter_mut().skip(at).zip(values) {
+                    *place = *value;
+                }
+                at = at.saturating_add(host_len(count));
+            }
+        };
+        write(true, 3, &raw.place);
+        write(self.placed, 1, raw.rhw.as_slice());
+        write(true, self.weights, raw.weights);
+        write(self.normal, 3, raw.normal.as_ref().map_or(&[], |normal| normal.as_slice()));
+        for (has, value) in [(self.size, raw.size), (self.diffuse, raw.diffuse), (self.specular, raw.specular)] {
+            write(has, 1, value.as_slice());
+        }
+        for (set, values) in (0..self.sets).zip(&raw.sets) {
+            write(true, self.count(set), values);
+        }
+    }
+}
+
 /// 頂点から取り出した値。色の他は単精度の語。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Raw<'a> {

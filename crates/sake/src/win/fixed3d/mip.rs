@@ -1,0 +1,69 @@
+//! 小さい段 (ミップ) の選び方。
+//!
+//! 節: D3D8.TEX.LOD (足跡の長い方の長さの底 2 の対数に D3DTSS_MIPMAPLODBIAS を足し、D3DTSS_MAXMIPLEVEL と一番小さい段で止めた位置。
+//! 位置が 0 以下なら MAGFILTER、他は MINFILTER で読む)、D3D8.TEX.MIPS (位置を 1/32 へ丸め、段の間の割合が 4/32 より小さければ前の段だけ、
+//! 28/32 より大きければ次の段だけを読む)。
+
+use super::texture::Filter;
+use crate::guest::host_len;
+use crate::win::single::floor_i32;
+
+/// 段の間の割合の分け方。
+pub(super) const PARTS: u32 = 32;
+
+/// 小さい段の読み方。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::win) struct Mips {
+    /// 縮める画素の、標本の取り方 (D3DTSS_MINFILTER)。
+    pub(in crate::win) filter: Filter,
+    /// 二つの段を混ぜるか (D3DTEXF_LINEAR)。混ぜなければ一番近い段。
+    pub(in crate::win) blends: bool,
+    /// 位置に足す値 (D3DTSS_MIPMAPLODBIAS)。
+    pub(in crate::win) bias: f32,
+    /// 読む一番大きい段の番号 (D3DTSS_MAXMIPLEVEL)。
+    pub(in crate::win) least: u8,
+}
+
+/// 読む段。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Seat {
+    /// 段の番号。
+    pub(super) level: usize,
+    /// 次の段を混ぜる割合 ([`PARTS`] が全て)。
+    pub(super) part: u32,
+    /// 縮める画素か。
+    pub(super) shrunk: bool,
+}
+
+impl Mips {
+    /// 足跡の長さ `length` (一番大きい段のテクセルの単位) の画素の読む段。`last` は一番小さい段の番号。
+    ///
+    /// # 契約
+    /// - 後: 冒頭の規則の段。番号は `last` 以下で、混ぜるなら次の段も `last` 以下 @test(sake::guests d3d8mip::the_default_host_matches_windows) @kani(fixed3d_seats)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (段の端で止まる)
+    #[flux_rs::spec(fn(Self, f32, usize) -> Seat)]
+    pub(super) fn seat(self, length: f32, last: usize) -> Seat {
+        self.settled(libm::log2(f64::from(length)) + f64::from(self.bias), last)
+    }
+
+    /// 段の間の位置 `place` の画素の読む段。
+    ///
+    /// # 契約
+    /// - 後: 端で止めた位置の段 @kani(fixed3d_seats)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (段の端で止まる)
+    #[flux_rs::spec(fn(Self, f64, usize) -> Seat)]
+    pub(super) fn settled(self, place: f64, last: usize) -> Seat {
+        let deepest = u8::try_from(last).unwrap_or(u8::MAX);
+        let place = place.max(f64::from(self.least)).min(f64::from(deepest));
+        let steps = floor_i32(place * f64::from(PARTS) + 0.5).unsigned_abs();
+        let (whole, part) = (steps / PARTS, steps % PARTS);
+        let (up, part) = match (self.blends, part) {
+            (true, 0..4) | (false, 0..16) => (0, 0),
+            (true, 4..=28) => (0, part),
+            _ => (1, 0),
+        };
+        Seat { level: host_len(whole.saturating_add(up)), part, shrunk: place > 0.0 }
+    }
+}
