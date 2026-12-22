@@ -2333,3 +2333,45 @@ codepage = 1252
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true
+
+[[guest]]
+name = "savebits"
+about = "クラスの様式 CS_SAVEBITS が、作る間と壊す間のメッセージと長方形を変えないかを問うゲスト (`guest/savebits.c`、体験版 206195984562)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clsidprog"
+about = "CLSIDFromString の波括弧の GUID・空・NULL と、プロセスで最初に引く ProgID を問うゲスト (`guest/clsidprog.c`、体験版 206195984562)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clsidole"
+about = "OLE を初期化した後で最初に ProgID を引く CLSIDFromString を問うゲスト (`guest/clsidole.c`、体験版 206195984562)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgcombo"
+about = "最初のダイアログがコンボボックスを持つと最初の GetSystemMetrics(SM_CXSIZE) の準備が済むかを問うゲスト (`guest/dlgcombo.c`、体験版 206195984562 の STARTDLG)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgfirst"
+about = "riched32.dll を読み込んだ後のダイアログの最後のエラーと、最初の GetSystemMetrics(SM_CXSIZE) の準備を済ませない子の種類を問うゲスト (`guest/dlgfirst.c`、体験版 206195984562)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgowner"
+about = "隠れたダイアログを持ち主にするモーダルのダイアログ (DialogBoxParamA の hWndParent) が送るメッセージの順を問うゲスト (`guest/dlgowner.c`、体験版 206195984562 の LICENSEDLG)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgrich"
+about = "riched32.dll を読み込んで最初のダイアログの中で RichEdit を作ると最後のエラーの一度だけの準備が済むかを問うゲスト (`guest/dlgrich.c`、体験版 206195984562)。"
+golden = true
+codepage = 1252

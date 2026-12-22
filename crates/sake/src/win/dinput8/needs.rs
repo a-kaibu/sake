@@ -85,7 +85,7 @@ pub(super) fn keys_since(ctx: &Ctx<'_, '_, Dinput8>, since: u64) -> [u8; 256] {
 #[flux_rs::spec(fn(&Ctx<Dinput8>, &str, Hwnd) -> Result<(), End>)]
 pub(super) fn top_window(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, hwnd: Hwnd) -> Result<(), End> {
     match ctx.view().user32.window(hwnd.0).map(|window| &window.family) {
-        Some(Family::Top) => Ok(()),
+        Some(Family::Top | Family::Owned { .. }) => Ok(()),
         Some(Family::Child { .. }) => Err(unsupported(api, Dinput8Case::WindowNotTop)),
         None => Err(unsupported(api, Dinput8Case::MissingWindow)),
     }
