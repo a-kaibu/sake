@@ -31,6 +31,7 @@
 mod alias;
 #[cfg(test)]
 mod arm64;
+mod arm64_float;
 #[cfg(test)]
 mod atomic;
 #[cfg(test)]
