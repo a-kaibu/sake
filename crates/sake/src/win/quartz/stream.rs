@@ -173,7 +173,7 @@ impl Moment {
     ///
     /// # 契約
     /// - 拒む: 差が 64 ビットの 100 ナノ秒に収まらなければ `None`
-    /// - 後: 差の 1000/9 倍に 500/9 を足して切り捨てた値 @test(times_are_the_measured_ones)
+    /// - 後: 差の 1000/9 倍に 500/9 を足して切り捨てた値 @kani(quartz_movie_moments) @test(times_are_the_measured_ones)
     fn between(origin: Ticks, at: Ticks) -> Option<Moment> {
         let ticks = i64::try_from(at.count()).ok()?.checked_sub(i64::try_from(origin.count()).ok()?)?;
         Some(Moment(floor_div(ticks.checked_mul(1_000)?.checked_add(500)?, 9)))
@@ -359,9 +359,7 @@ impl Stream {
     /// # 契約
     /// - 後: 開いた全ての復号器に、決めた量より多く溜まっている @test(reading_goes_on_while_any_side_is_hungry)
     pub(super) fn full(&self) -> bool {
-        let pictures = self.going.video.opened().map(|video| video.unread() > PICTURES_AHEAD);
-        let sounds = self.going.audio.opened().map(|audio| audio.unread() > SOUNDS_AHEAD);
-        [pictures, sounds].into_iter().flatten().reduce(|one, other| one && other).unwrap_or(false)
+        enough(self.going.video.opened().map(Video::unread), self.going.audio.opened().map(Audio::unread))
     }
 
     /// 決まった、頭と終わりから分かること。
@@ -565,11 +563,22 @@ const fn count_of(channels: Channels) -> u16 {
     }
 }
 
+/// 開いた映像と音の復号器の、まだ読んでいないバイト数 (開いていなければ `None`) が、続きを読まずに待つのに足りるか。
+///
+/// # 契約
+/// - 後: 一つは開いていて、開いた全ての復号器に決めた量より多く溜まっている @kani(quartz_movie_enough)
+///
+/// 篩型で絞らない: 長さはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Option<usize>, Option<usize>) -> bool)]
+fn enough(pictures: Option<usize>, sounds: Option<usize>) -> bool {
+    (pictures.is_some() || sounds.is_some()) && pictures.is_none_or(|unread| unread > PICTURES_AHEAD) && sounds.is_none_or(|unread| unread > SOUNDS_AHEAD)
+}
+
 /// 一枚 `bytes` バイトの絵を `period` ごとに流す、一秒のビット数。
 ///
 /// # 契約
 /// - 拒む: 一枚の時間が正でないか、答えが 32 ビットに収まらなければ `None`
-/// - 後: 四捨五入したビット数 @test(bit_rates_are_the_measured_ones)
+/// - 後: 四捨五入したビット数 @kani(quartz_movie_bit_rate) @test(bit_rates_are_the_measured_ones)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (範囲は答えで分ける)
 #[flux_rs::spec(fn(u32, Moment) -> Option<u32>)]
@@ -578,6 +587,9 @@ pub(super) fn bit_rate(bytes: u32, period: Moment) -> Option<u32> {
     let bits = u64::from(bytes).checked_mul(80_000_000)?;
     u32::try_from(bits.checked_add(period / 2)?.checked_div(period)?).ok()
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests;

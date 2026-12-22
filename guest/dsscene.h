@@ -5,19 +5,20 @@
 
 #define WM_GRAPH 0x8001u
 #define EC_COMPLETE 1
+#define EC_WINDOW_DESTROYED 0x15
 
 static void *graph, *control, *event, *seeking, *audio;
 static HWND window;
 static DWORD notices;  /* グラフの知らせのメッセージの数。 */
 static BOOL finished;  /* EC_COMPLETE を受け取ったか。 */
 
-/* 溜まった知らせを読む。EC_COMPLETE の二つ目の引数は、終わりを告げたフィルタの番地なので 0 かどうかだけを書く。 */
+/* 溜まった知らせを読む。EC_COMPLETE の二つ目と EC_WINDOW_DESTROYED の一つ目の引数は、フィルタの番地なので 0 かどうかだけを書く。 */
 static void drain(void) {
     for (;;) {
         LONG code = 0x55555555, a = 0x55555555, b = 0x55555555;
         HRESULT hr = CALL5(event, 8, &code, &a, &b, 0);
         if (hr < 0) { return; }
-        t(MAIN, "event"); f(MAIN, "code", (DWORD)code); f(MAIN, "a", (DWORD)a); f(MAIN, "b", b != 0); end(MAIN);
+        t(MAIN, "event"); f(MAIN, "code", (DWORD)code); f(MAIN, "a", code == EC_WINDOW_DESTROYED ? a != 0 : (DWORD)a); f(MAIN, "b", b != 0); end(MAIN);
         if (code == EC_COMPLETE) { finished = TRUE; }
         hr = CALL4(event, 12, code, a, b);
         if (hr != S_OK) { res(" FreeEventParams", hr); }

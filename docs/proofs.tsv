@@ -533,7 +533,7 @@ narrow_products_agree_with_the_model_of_arm	5	W の MADD・MSUB の、全ての�
 null_names_become_separators	1	named: 全ての u32 の旗と名前の番地
 object_name_namespaces	16	dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
 ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・集約
-ole32_class_rules	4	表の三つのクラスの全て
+ole32_class_rules	5	表の四つのクラスの全て
 ole32_malloc_answers	1	全ての番地とブロックかどうか
 ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
 ole32_resizing	1	全ての番地と全ての大きさ

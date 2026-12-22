@@ -268,7 +268,7 @@ impl Audio {
     /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
     #[must_use]
     #[flux_rs::spec(fn(&Self) -> usize)]
-    pub fn unread(&self) -> usize {
+    pub const fn unread(&self) -> usize {
         self.stream.len().saturating_sub(self.at)
     }
 

@@ -54,14 +54,26 @@ pub(in crate::win) enum Class {
     Quartz(QuartzClass),
 }
 
-/// ゲストの中で動く quartz.dll (guest/crt/quartz.c) が作るクラス。値は CreateObject の `kind`。
+/// ゲストの中で動く quartz.dll (guest/crt/quartz.c) が作るクラス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u32)]
 pub(in crate::win) enum QuartzClass {
     /// CLSID_FilterGraph {E436EBB3-524F-11CE-9F53-0020AF0BA770}。
-    FilterGraph = 0,
+    FilterGraph,
     /// CLSID_MemoryAllocator {1E651CC0-B199-11D0-8212-00C04FC32C45}。
-    MemoryAllocator = 1,
+    MemoryAllocator,
+}
+
+impl QuartzClass {
+    /// CreateObject の `kind`。
+    ///
+    /// # 契約
+    /// - 後: フィルタグラフは 0、標本の入れ物は 1 (guest/crt/quartz.c の CreateObject が分ける値) @test(sake::guests dsalloc_matches_japanese_windows) @kani(ole32_class_rules)
+    const fn kind(self) -> u32 {
+        match self {
+            QuartzClass::FilterGraph => 0,
+            QuartzClass::MemoryAllocator => 1,
+        }
+    }
 }
 
 /// CLSID_DirectSound の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
@@ -239,7 +251,7 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
                 // 答えも出力先も最後のエラーも、quartz.dll が書く。
                 Class::Quartz(class) => {
                     let target = super::needs::quartz_export(ctx, "CreateObject")?;
-                    let args = [class as u32, iid, out].map(Arg::Value).to_vec();
+                    let args = [class.kind(), iid, out].map(Arg::Value).to_vec();
                     return Ok(Reply::Call(Callback { target, args, then: Then::Result }));
                 }
             };

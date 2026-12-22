@@ -64,6 +64,30 @@ fn refused(why: Unplayable) -> End {
     unsupported("IGraphBuilder::Render", case)
 }
 
+/// 復号の進み `progress` の出せたもの。
+///
+/// # 契約
+/// - 拒む: 出せなかった理由の、ゲストへの答え (続きが要れば 0、終わりなら 2、絵を残したままの終わりなら 3)
+/// - 後: 出せたもの (ゲストへの答えは 1) @kani(quartz_movie_answers)
+fn made<T>(progress: Progress<T>) -> Result<T, u32> {
+    match progress {
+        Progress::Made(value) => Ok(value),
+        Progress::Wants => Err(WANTS_MORE),
+        Progress::Over => Err(AT_END),
+        Progress::Cut => Err(AT_CUT),
+    }
+}
+
+/// 最後に開いた動画の番号 `last` (初めは 0) の次の番号。
+///
+/// # 契約
+/// - 拒む: 32 ビットを越えれば `None`
+/// - 後: 0 でない、`last` より大きい番号 @kani(quartz_movie_numbers)
+#[flux_rs::spec(fn(last: u32) -> Option<u32{next: next > last}>)]
+const fn following(last: u32) -> Option<u32> {
+    last.checked_add(1)
+}
+
 /// ゲストの番地 `data` からの、動画の塊 `size` バイト。
 ///
 /// # 契約
@@ -103,7 +127,7 @@ pub(in crate::win) fn music_graph(ctx: &mut Ctx<'_, '_, Quartz>, (): ()) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, ()) -> Result<Reply, End>)]
 pub(in crate::win) fn mpeg_open(ctx: &mut Ctx<'_, '_, Quartz>, (): ()) -> Result<Reply, End> {
     let movies = &mut ctx.dll_mut().movies;
-    movies.last = movies.last.checked_add(1).ok_or(state("動画の番号があふれた"))?;
+    movies.last = following(movies.last).ok_or(state("動画の番号があふれた"))?;
     movies.streams.insert(movies.last, Stream::default());
     Ok(Reply::Return(movies.last))
 }
@@ -253,11 +277,9 @@ pub(in crate::win) fn mpeg_full(ctx: &mut Ctx<'_, '_, Quartz>, (id,): (u32,)) ->
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va)) -> Result<Reply, End>)]
 pub(in crate::win) fn mpeg_decode(ctx: &mut Ctx<'_, '_, Quartz>, (id, out): (u32, Va)) -> Result<Reply, End> {
-    let from = match stream(ctx, id)?.picture().map_err(refused)? {
-        Progress::Made(from) => from,
-        Progress::Wants => return Ok(Reply::Return(WANTS_MORE)),
-        Progress::Over => return Ok(Reply::Return(AT_END)),
-        Progress::Cut => return Ok(Reply::Return(AT_CUT)),
+    let from = match made(stream(ctx, id)?.picture().map_err(refused)?) {
+        Ok(from) => from,
+        Err(answer) => return Ok(Reply::Return(answer)),
     };
     Ok(match ctx.write_or_raise(out, &from.0.to_le_bytes())? {
         Ok(()) => Reply::Return(MADE_ONE),
@@ -296,10 +318,9 @@ pub(in crate::win) fn mpeg_draw(ctx: &mut Ctx<'_, '_, Quartz>, (id, bits, out): 
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
 pub(in crate::win) fn mpeg_sound(ctx: &mut Ctx<'_, '_, Quartz>, (id, out, size, written): (u32, Va, u32, Va)) -> Result<Reply, End> {
     let most = usize::try_from(size).map_err(|_| state("音の塊の大きさ"))?;
-    let bytes = match stream(ctx, id)?.sound(most).map_err(refused)? {
-        Progress::Made(bytes) => bytes,
-        Progress::Wants => return Ok(Reply::Return(WANTS_MORE)),
-        Progress::Over | Progress::Cut => return Ok(Reply::Return(AT_END)),
+    let bytes = match made(stream(ctx, id)?.sound(most).map_err(refused)?) {
+        Ok(bytes) => bytes,
+        Err(answer) => return Ok(Reply::Return(answer)),
     };
     let count = u32::try_from(bytes.len()).map_err(|_| state("音の塊の大きさ"))?;
     if let Err(reply) = ctx.write_or_raise(out, &bytes)? {
@@ -355,3 +376,6 @@ fn pixels(frame: &Frame, bits: u32) -> Option<Vec<u8>> {
     }
     Some(out)
 }
+
+#[cfg(kani)]
+mod proofs;

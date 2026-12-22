@@ -219,7 +219,7 @@ impl Splitter {
 /// - 後: 取り出した組は残らない @test(any_cut_of_the_stream_splits_the_same)
 /// - 変える: chosen
 fn taken(chosen: &mut Chosen) -> Vec<Payload> {
-    chosen.as_mut().map(|(_, packets)| std::mem::take(packets)).unwrap_or_default()
+    chosen.as_mut().map_or_else(Vec::new, |(_, packets)| std::mem::take(packets))
 }
 
 /// 開始符号で始まる一つの部分。
