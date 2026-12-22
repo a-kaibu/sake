@@ -428,12 +428,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(compat::COMPAT_RS, |text| text.replace("pub fn apply(", "pub fn use_on(")),
         ],
     },
-    Rule {
-        id: "ssa-validated", kind: crate::Kind::Ledger,
-        about: "Guest SSA のブロックを変換する関数は、どれも翻訳の検証の試験 (tests/ssa/smt.rs) が z3 で前後の同値 (unsat) を確かめ、全ての試験を走らせる CI のジョブは z3 を入れる",
-        check: ssa::ssa_validated,
-        breaks: &ssa::VALIDATED_BREAKS,
-    },
+    ssa::RULE,
     evidence::PROOFS_RULE,
     evidence::GOLDEN_RULE,
 ];

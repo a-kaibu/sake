@@ -274,6 +274,10 @@ impl Windows {
                 let reply = self.wave_service(env, thread)?;
                 self.reply(env, thread, frame, reply)
             }
+            Pending::Played => {
+                let reply = winmm::mciwave::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip: frame.ret }))?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::Timer => {
                 let reply = winmm::timer::service(self, env, thread)?;
                 self.reply(env, thread, frame, reply)
@@ -340,6 +344,10 @@ impl Windows {
                     let reply = super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, api::At { thread, eip: frame.ret }))?;
                     return self.reply(env, thread, frame, reply);
                 }
+                if reader == Whole::Wave {
+                    let reply = winmm::mciwave::resumed(&mut ctx::Ctx::new(self, env, api::At { thread, eip: frame.ret }))?;
+                    return self.reply(env, thread, frame, reply);
+                }
                 self.set_last_error(env, thread, answer.error)?;
                 self.resume(env, thread, frame, answer.value)
             }
@@ -375,6 +383,7 @@ impl Windows {
                 Whole::AddedFont => super::gdiplus::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
@@ -463,6 +472,7 @@ impl Windows {
                 self.core.files.end(key, 0, None, env.host);
             }
         }
+        self.winmm.decks.forget(thread);
         if let Some((Pending::Whole { io, file, reader, answer }, _)) = entry.pending {
             // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは、互換層が開いたものなら閉じる。
             self.core.transfers.remove(&io);
@@ -484,7 +494,7 @@ impl Windows {
                     self.kernel32.section_reads.remove(&io);
                     false
                 }
-                Whole::CursorFile | Whole::Library => true,
+                Whole::CursorFile | Whole::Library | Whole::Wave => true,
                 Whole::Movie => {
                     self.winmm.movies.forget_read(io);
                     true
@@ -589,6 +599,7 @@ impl Windows {
         }
         self.winmm.movies.release(env);
         self.winmm.audio.close(env);
+        self.winmm.decks.release(env);
         for (handle, wave) in &mut self.winmm.waves {
             if !wave.closed {
                 wave.closed = true;

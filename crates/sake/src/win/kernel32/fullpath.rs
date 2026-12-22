@@ -173,7 +173,7 @@ fn device(name: &[u16]) -> Result<Option<&[u16]>, Kernel32Case> {
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
 #[flux_rs::spec(fn(&[u16], &HostPath) -> Result<Option<Full<u16>>, Kernel32Case>)]
-pub(super) fn full_units(name: &[u16], current: &HostPath) -> Result<Option<Full<u16>>, Kernel32Case> {
+pub(in crate::win) fn full_units(name: &[u16], current: &HostPath) -> Result<Option<Full<u16>>, Kernel32Case> {
     let kept = name.iter().rposition(|&unit| unit != SPACE).map_or(0, |at| at.saturating_add(1));
     let trimmed = name.get(..kept).unwrap_or_default();
     if trimmed.is_empty() {
