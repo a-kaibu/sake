@@ -52,6 +52,16 @@ class Times(unittest.TestCase):
         times = self.times()
         self.assertEqual((times["a/b/edited.rs"], times["d"], times["c/same.rs"], times["a/same.rs"]), (200, 200, 300, 100))
 
+    def test_only_the_large_crate_gets_the_parallel_compiler(self):
+        root = Path(build_cache.__file__).parents[2]
+        wrapper = build_cache.settings(root, posix=True)["RUSTC_WRAPPER"]
+        self.assertNotIn("RUSTC_WRAPPER", build_cache.settings(root, posix=False))
+        for crate, wanted in (("sake", "-Zthreads=4 sake"), ("sake_cpu", " "), ("serde", " ")):
+            with self.subTest(crate):
+                # rustc の代わりに、渡された旗と RUSTC_BOOTSTRAP を書く。
+                made = subprocess.run([wrapper, "bash", "-c", 'echo "${@:3} ${RUSTC_BOOTSTRAP:-}"', "rustc", "--crate-name", crate], check=True, capture_output=True, text=True)
+                self.assertEqual(made.stdout, f"{wanted}\n")
+
     def test_unchanged_sources_keep_every_time(self):
         build_cache.fresh(self.root, 100)
         self.assertEqual(build_cache.fresh(self.root, 200), [])
