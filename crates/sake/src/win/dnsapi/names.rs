@@ -14,6 +14,7 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::DnsapiCase;
 use crate::win::ctx::Ctx;
 use crate::win::dnsapi::{Dnsapi, needs};
+use crate::win::encoding::Encoding;
 
 #[cfg(kani)]
 mod proofs;
@@ -246,10 +247,10 @@ fn same_name(left: &[u16], right: &[u16]) -> Option<bool> {
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dnsapi>, &str, u32, bool) -> Result<Result<Vec<u16>, Reply>, End>)]
-fn name_at(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, at: u32, wide: bool) -> Result<Result<Vec<u16>, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dnsapi>, &str, u32, Encoding) -> Result<Result<Vec<u16>, Reply>, End>)]
+fn name_at(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, at: u32, encoding: Encoding) -> Result<Result<Vec<u16>, Reply>, End> {
     let call = ctx.at();
-    let units = if wide {
+    let units = if encoding == Encoding::Wide {
         match abi::read_wide(ctx.process(), ctx.env(), Va::new(at), LIMIT).or_raise(call)? {
             Ok(text) => text.map(|text| text.units().to_vec()),
             Err(raised) => return Ok(Err(raised)),
@@ -272,20 +273,20 @@ fn name_at(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, at: u32, wide: bool
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dnsapi>, &str, u32, u32, bool) -> Result<Reply, End>)]
-fn compare(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, left: u32, right: u32, wide: bool) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dnsapi>, &str, u32, u32, Encoding) -> Result<Reply, End>)]
+fn compare(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, left: u32, right: u32, encoding: Encoding) -> Result<Reply, End> {
     if left == 0 || right == 0 {
         return Ok(Reply::Return(u32::from(left == right)));
     }
-    let left = match name_at(ctx, api, left, wide)? {
+    let left = match name_at(ctx, api, left, encoding)? {
         Ok(name) => name,
         Err(raised) => return Ok(raised),
     };
-    let right = match name_at(ctx, api, right, wide)? {
+    let right = match name_at(ctx, api, right, encoding)? {
         Ok(name) => name,
         Err(raised) => return Ok(raised),
     };
-    let bytes = !wide && left.iter().chain(&right).any(|unit| *unit >= 0x80);
+    let bytes = encoding == Encoding::Ansi && left.iter().chain(&right).any(|unit| *unit >= 0x80);
     let same = if left == right {
         Some(true)
     } else if bytes {
@@ -307,7 +308,7 @@ fn compare(ctx: &mut Ctx<'_, '_, Dnsapi>, api: &'static str, left: u32, right: u
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (u32, u32)) -> Result<Reply, End>)]
 fn dns_name_compare_a(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (u32, u32)) -> Result<Reply, End> {
-    compare(ctx, "DnsNameCompare_A", left, right, false)
+    compare(ctx, "DnsNameCompare_A", left, right, Encoding::Ansi)
 }
 
 /// `DnsNameCompare_W(名前, 名前)`。
@@ -321,7 +322,7 @@ fn dns_name_compare_a(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (u32, u32)) 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (u32, u32)) -> Result<Reply, End>)]
 fn dns_name_compare_w(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (u32, u32)) -> Result<Reply, End> {
-    compare(ctx, "DnsNameCompare_W", left, right, true)
+    compare(ctx, "DnsNameCompare_W", left, right, Encoding::Wide)
 }
 
 /// `DnsValidateName_W(名前, 書式)`。
@@ -336,7 +337,7 @@ fn dns_name_compare_w(ctx: &mut Ctx<'_, '_, Dnsapi>, (left, right): (u32, u32)) 
 #[flux_rs::spec(fn(&mut Ctx<Dnsapi>, (u32, u32)) -> Result<Reply, End>)]
 fn dns_validate_name_w(ctx: &mut Ctx<'_, '_, Dnsapi>, (name, format): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "DnsValidateName_W";
-    let name = match name_at(ctx, API, name, true)? {
+    let name = match name_at(ctx, API, name, Encoding::Wide)? {
         Ok(name) => name,
         Err(raised) => return Ok(raised),
     };

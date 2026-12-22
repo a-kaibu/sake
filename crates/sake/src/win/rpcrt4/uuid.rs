@@ -18,6 +18,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Rpcrt4Case;
 use crate::win::ctx::Ctx;
+use crate::win::encoding::Encoding;
 use crate::win::error::WinError;
 use crate::win::rpcrt4::{Rpcrt4, needs};
 
@@ -147,7 +148,7 @@ fn uuid_at(ctx: &mut Ctx<'_, '_, Rpcrt4>, at: u32) -> Result<Result<Uuid, Reply>
     if at == 0 { Ok(Ok(NIL)) } else { ctx.read_or_raise::<Uuid>(Va::new(at)) }
 }
 
-/// 番地 `at` の UUID の文字列を置いた、文字の大きさが `unit` バイトのブロックの番地を `out` へ書く。
+/// 番地 `at` の UUID の文字列を置いた、文字種が `encoding` のブロックの番地を `out` へ書く。
 ///
 /// # 契約
 /// - 拒む: NULL の UUID、取れないブロックは `api` の `Unsupported`、触れられない番地は access violation の答え、kome の失敗なら `End`
@@ -156,8 +157,8 @@ fn uuid_at(ctx: &mut Ctx<'_, '_, Rpcrt4>, at: u32) -> Result<Result<Uuid, Reply>
 /// - 失敗: 変えうる ctx — ブロックを取った後で書けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, &str, u32, u32, bool) -> Result<Reply, End>)]
-fn to_string(ctx: &mut Ctx<'_, '_, Rpcrt4>, api: &'static str, at: u32, out: u32, wide: bool) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, &str, u32, u32, Encoding) -> Result<Reply, End>)]
+fn to_string(ctx: &mut Ctx<'_, '_, Rpcrt4>, api: &'static str, at: u32, out: u32, encoding: Encoding) -> Result<Reply, End> {
     if at == 0 {
         return Err(unsupported(api, Rpcrt4Case::NullUuid));
     }
@@ -167,6 +168,7 @@ fn to_string(ctx: &mut Ctx<'_, '_, Rpcrt4>, api: &'static str, at: u32, out: u32
     };
     start(ctx)?;
     let text = needs::plain_text(&id);
+    let wide = encoding == Encoding::Wide;
     let bytes: Vec<u8> = if wide { text.iter().flat_map(|unit| [*unit, 0]).collect() } else { text.to_vec() };
     let block = needs::heap_alloc(ctx, TEXT_SIZE << u32::from(wide))?.ok_or(unsupported(api, Rpcrt4Case::HeapExhausted))?;
     if let Err(raised) = ctx.write_or_raise(Va::new(block), &bytes)? {
@@ -203,7 +205,7 @@ fn from_units(ctx: &mut Ctx<'_, '_, Rpcrt4>, text: Option<&[u16]>, out: u32) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32, u32)) -> Result<Reply, End>)]
 fn uuid_to_string_a(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, out): (u32, u32)) -> Result<Reply, End> {
-    to_string(ctx, "UuidToStringA", id, out, false)
+    to_string(ctx, "UuidToStringA", id, out, Encoding::Ansi)
 }
 
 /// `UuidToStringW(UUID, 文字列の出力先)`。
@@ -217,7 +219,7 @@ fn uuid_to_string_a(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, out): (u32, u32)) -> Res
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (u32, u32)) -> Result<Reply, End>)]
 fn uuid_to_string_w(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, out): (u32, u32)) -> Result<Reply, End> {
-    to_string(ctx, "UuidToStringW", id, out, true)
+    to_string(ctx, "UuidToStringW", id, out, Encoding::Wide)
 }
 
 /// `UuidFromStringA(文字列, UUID の出力先)`。

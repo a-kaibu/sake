@@ -21,13 +21,6 @@ impl crate::win::ctx::DllState for Crypt32 {
     }
 }
 
-/// 文字列の文字種 (A 版か W 版か)。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Encoding {
-    Ansi,
-    Wide,
-}
-
 /// CRYPT_STRING_STRICT。
 const STRICT: u32 = 0x2000_0000;
 /// CRYPT_STRING_PERCENTESCAPE。

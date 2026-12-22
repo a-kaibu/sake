@@ -286,6 +286,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "md-5"
+version = "0.10.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d89e7ee0cfbedfc4da3340218492196241d89eefb6dab27de5df917a6d2e78cf"
+dependencies = [
+ "cfg-if",
+ "digest",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -416,6 +426,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "libm",
+ "md-5",
  "object",
  "proptest",
  "sake-cpu",
@@ -432,6 +443,16 @@ dependencies = [
  "sake-wasmi",
  "sha1",
  "sha2",
+]
+
+[[package]]
+name = "sake-arm64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-harness",
+ "sake-isa",
 ]
 
 [[package]]
@@ -486,6 +507,8 @@ dependencies = [
  "iced-x86",
  "libm",
  "proptest",
+ "sake-harness",
+ "sake-isa",
 ]
 
 [[package]]
@@ -539,6 +562,13 @@ dependencies = [
  "sake-harness",
  "sake-host-fake",
  "sake-meter",
+]
+
+[[package]]
+name = "sake-isa"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
 ]
 
 [[package]]
@@ -720,6 +750,18 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+]
+
+[[package]]
+name = "sake-x64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "iced-x86",
+ "proptest",
+ "sake-cpu",
+ "sake-harness",
+ "sake-isa",
 ]
 
 [[package]]

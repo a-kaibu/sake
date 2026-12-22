@@ -18,7 +18,8 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::crypt32::base64::{self, Alphabet};
 use crate::win::crypt32::hex::{self, Columns};
-use crate::win::crypt32::{Crypt32, Encoding, PERCENT_ESCAPE, STRICT, needs};
+use crate::win::crypt32::{Crypt32, PERCENT_ESCAPE, STRICT, needs};
+use crate::win::encoding::Encoding;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 

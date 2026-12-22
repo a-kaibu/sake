@@ -18,7 +18,7 @@ use super::{Cursor, DecodeError, Prefixes, Rm, atomicity, modrm, near_target, sh
 ///
 /// # 契約
 /// - 拒む: [`super::decode`] と同じ (バイト列が途中で終われば `Short`、扱わない命令は `Unsupported`、定義されていない命令は `Invalid`、15 バイトを超えれば `TooLong`)
-/// - 後: 先頭の命令の長さ・オペランドのセグメント・意味・不可分か。分岐先は CS の中の位置で、オペランドの幅が 16 ビットなら 2^16 で回る @test(any_bytes_agree_with_iced) @test(every_two_byte_opcode_and_modrm_agrees_with_iced)
+/// - 後: 先頭の命令の長さ・オペランドのセグメント・意味・不可分か。分岐先は CS の中の位置で、オペランドの幅が 16 ビットなら 2^16 で回る @test(sake-cpu::iced any_bytes_agree_with_iced) @test(sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced)
 ///
 /// 篩型で絞らない: 位置はどの値でもよく、命令のバイト数は [`super::MAX_LEN`] の検査が抑える
 #[flux_rs::spec(fn(bytes: &[u8], eip: u32, code: AddrSize) -> Result<SegInst, DecodeError>)]
