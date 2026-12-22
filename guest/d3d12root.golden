@@ -1,0 +1,1287 @@
+version.0x00000000=0x80070057 blob=0x00000000 error=0x00000000
+version.old.0x00000000=0x80070057 blob=0x00000002 "D3DSerializeRootSignature: unsupported root signature version (0)\0a\00"
+version.0x00000001=0x00000000 size=0x00000044 fnv=0x8303cb67 error=0x00000000
+version.old.0x00000001=0x00000000 size=0x00000044 fnv=0x8303cb67 error=0x00000000
+version.0x00000002=0x00000000 size=0x00000044 fnv=0x92c26217 error=0x00000000
+version.old.0x00000002=0x80070057 blob=0x00000002 "D3DSerializeRootSignature: unsupported root signature version (2)\0a\00"
+version.0x00000003=0x00000000 size=0x00000044 fnv=0x9451a9bc error=0x00000000
+version.old.0x00000003=0x80070057 blob=0x00000002 "D3DSerializeRootSignature: unsupported root signature version (3)\0a\00"
+version.0x00000004=0x80070057 blob=0x00000000 error=0x00000000
+version.old.0x00000004=0x80070057 blob=0x00000002 "D3DSerializeRootSignature: unsupported root signature version (4)\0a\00"
+version.0x00000005=0x80070057 blob=0x00000000 error=0x00000000
+version.old.0x00000005=0x80070057 blob=0x00000002 "D3DSerializeRootSignature: unsupported root signature version (4294967295)\0a\00"
+null.0x00000000.last=0x000004d2 0x00000000 size=0x00000044 fnv=0x92c26217 error=0x00000000
+null.0x00000001.last=0x000004d2 0x80070057 blob=0x00000002 error=0x00000002
+null.0x00000002.last=0x000004d2 0x00000000 size=0x00000044 fnv=0x92c26217 error=0x00000002
+null.0x00000003.last=0x000004d2 0x80070057 blob=0x00000002 error=0x00000002
+null.0x00000004.last=0x000004d2 0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 1000).\0a\00"
+null.0x00000005.last=0x000004d2 0x80070057 blob=0x00000002 error=0x00000002
+null.0x00000006.last=0x000004d2 0x80070057 blob=0x00000000 error=0x00000002
+null.0x00000007.last=0x000004d2 0x80070057 blob=0x00000002 error=0x00000002
+null.desc=0x80070057 blob=0x00000002 error=0x00000002
+null.old=0x80070057 blob=0x00000002 error=0x00000002
+null.old.blob=0x80070057 blob=0x00000002 error=0x00000002
+null.old.version.0x00000000=0x80070057 blob=0x00000002 error=0x00000002
+null.old.version.0x00000001=0x80070057 blob=0x00000002 error=0x00000002
+null.old.version.0x00000002=0x80070057 blob=0x00000002 error=0x00000002
+null.old.version.0x00000003=0x80070057 blob=0x00000002 "D3DSerializeRootSignature: unsupported root signature version (2)\0a\00"
+null.unused=0x00000000 size=0x00000044 fnv=0x92c26217 error=0x00000000
+whole.v0x00000000=0x00000000
+  0x43425844 0xf3d3b82b 0xf41e8bd8 0x07644564 0x46de5ec5 0x00000001 0x00000150 0x00000001
+  0x00000024 0x30535452 0x00000124 0x00000001 0x00000005 0x00000018 0x00000002 0x000000bc
+  0x0000001d 0x00000001 0x00000005 0x00000054 0x00000000 0x00000000 0x00000060 0x00000003
+  0x00000001 0x00000090 0x00000000 0x00000005 0x00000098 0x00000000 0x00000004 0x000000b4
+  0x00000009 0x00000008 0x00000004 0x00000002 0x00000068 0x00000000 0x00000003 0x00000001
+  0x00000002 0xffffffff 0x00000001 0xffffffff 0x00000007 0x00000000 0x00000009 0x00000028
+  0x00000001 0x00000001 0x000000a0 0x00000003 0x00000002 0x00000005 0x00000006 0x00000000
+  0x00000000 0x000000bc 0x00000015 0x00000001 0x00000001 0x00000001 0x00000000 0x00000010
+  0x00000001 0x00000000 0x00000000 0x7f7fffff 0x0000003c 0x00000007 0x00000005 0x000000d5
+  0x00000001 0x00000001 0x00000001 0x00000000 0x00000010 0x00000001 0x00000003 0x00000000
+  0x7f7fffff 0x0000003d 0x00000007 0x00000000
+whole.0x00000000.v0x00000000=0x00000000 size=0x00000150 fnv=0x8e35329d error=0x00000000
+whole.v0x00000001=0x00000000
+  0x43425844 0xf3d3b82b 0xf41e8bd8 0x07644564 0x46de5ec5 0x00000001 0x00000150 0x00000001
+  0x00000024 0x30535452 0x00000124 0x00000001 0x00000005 0x00000018 0x00000002 0x000000bc
+  0x0000001d 0x00000001 0x00000005 0x00000054 0x00000000 0x00000000 0x00000060 0x00000003
+  0x00000001 0x00000090 0x00000000 0x00000005 0x00000098 0x00000000 0x00000004 0x000000b4
+  0x00000009 0x00000008 0x00000004 0x00000002 0x00000068 0x00000000 0x00000003 0x00000001
+  0x00000002 0xffffffff 0x00000001 0xffffffff 0x00000007 0x00000000 0x00000009 0x00000028
+  0x00000001 0x00000001 0x000000a0 0x00000003 0x00000002 0x00000005 0x00000006 0x00000000
+  0x00000000 0x000000bc 0x00000015 0x00000001 0x00000001 0x00000001 0x00000000 0x00000010
+  0x00000001 0x00000000 0x00000000 0x7f7fffff 0x0000003c 0x00000007 0x00000005 0x000000d5
+  0x00000001 0x00000001 0x00000001 0x00000000 0x00000010 0x00000001 0x00000003 0x00000000
+  0x7f7fffff 0x0000003d 0x00000007 0x00000000
+whole.0x00000000.v0x00000001=0x00000000 size=0x00000150 fnv=0x8e35329d error=0x00000000
+whole.v0x00000002=0x00000000
+  0x43425844 0x83b13657 0xf7de6b09 0xe7042437 0x501001e6 0x00000001 0x00000160 0x00000001
+  0x00000024 0x30535452 0x00000134 0x00000002 0x00000005 0x00000018 0x00000002 0x000000cc
+  0x0000001d 0x00000001 0x00000005 0x00000054 0x00000000 0x00000000 0x00000060 0x00000003
+  0x00000001 0x00000098 0x00000000 0x00000005 0x000000a4 0x00000000 0x00000004 0x000000c4
+  0x00000009 0x00000008 0x00000004 0x00000002 0x00000068 0x00000000 0x00000003 0x00000001
+  0x00000002 0x00000004 0xffffffff 0x00000001 0xffffffff 0x00000007 0x00000000 0x00000001
+  0x00000009 0x00000028 0x00000001 0x00000008 0x00000001 0x000000ac 0x00000003 0x00000002
+  0x00000005 0x00000006 0x00000001 0x00000000 0x00000000 0x000000cc 0x00000015 0x00000001
+  0x00000001 0x00000001 0x00000000 0x00000010 0x00000001 0x00000000 0x00000000 0x7f7fffff
+  0x0000003c 0x00000007 0x00000005 0x000000d5 0x00000001 0x00000001 0x00000001 0x00000000
+  0x00000010 0x00000001 0x00000003 0x00000000 0x7f7fffff 0x0000003d 0x00000007 0x00000000
+whole.0x00000000.v0x00000002=0x00000000 size=0x00000160 fnv=0x7eed797c error=0x00000000
+whole.v0x00000003=0x00000000
+  0x43425844 0x13758fb9 0xbcecc7c9 0xb52093dc 0x66f27fe0 0x00000001 0x00000168 0x00000001
+  0x00000024 0x30535452 0x0000013c 0x00000003 0x00000005 0x00000018 0x00000002 0x000000cc
+  0x0000001d 0x00000001 0x00000005 0x00000054 0x00000000 0x00000000 0x00000060 0x00000003
+  0x00000001 0x00000098 0x00000000 0x00000005 0x000000a4 0x00000000 0x00000004 0x000000c4
+  0x00000009 0x00000008 0x00000004 0x00000002 0x00000068 0x00000000 0x00000003 0x00000001
+  0x00000002 0x00000004 0xffffffff 0x00000001 0xffffffff 0x00000007 0x00000000 0x00000001
+  0x00000009 0x00000028 0x00000001 0x00000008 0x00000001 0x000000ac 0x00000003 0x00000002
+  0x00000005 0x00000006 0x00000001 0x00000000 0x00000000 0x000000cc 0x00000015 0x00000001
+  0x00000001 0x00000001 0x00000000 0x00000010 0x00000001 0x00000000 0x00000000 0x7f7fffff
+  0x0000003c 0x00000007 0x00000005 0x00000000 0x000000d5 0x00000001 0x00000001 0x00000001
+  0x00000000 0x00000010 0x00000001 0x00000003 0x00000000 0x7f7fffff 0x0000003d 0x00000007
+  0x00000000 0x00000001
+whole.0x00000000.v0x00000003=0x00000000 size=0x00000168 fnv=0xac6a3b6a error=0x00000000
+flags.bit.0x00000000.v0x00000001=0x00000000 size=0x00000044 fnv=0x8303cb67 error=0x00000000
+flags.bit.0x00000000.v0x00000003=0x00000000 size=0x00000044 fnv=0x9451a9bc error=0x00000000
+flags.bit.0x00000001.v0x00000001=0x00000000 size=0x00000044 fnv=0x02c02d35 error=0x00000000
+flags.bit.0x00000001.v0x00000003=0x00000000 size=0x00000044 fnv=0x6d99c56a error=0x00000000
+flags.bit.0x00000002.v0x00000001=0x00000000 size=0x00000044 fnv=0x1a7d834b error=0x00000000
+flags.bit.0x00000002.v0x00000003=0x00000000 size=0x00000044 fnv=0x936fc5f4 error=0x00000000
+flags.bit.0x00000003.v0x00000001=0x00000000 size=0x00000044 fnv=0xd3a3c4a9 error=0x00000000
+flags.bit.0x00000003.v0x00000003=0x00000000 size=0x00000044 fnv=0x61427cd4 error=0x00000000
+flags.bit.0x00000004.v0x00000001=0x00000000 size=0x00000044 fnv=0x6544a0f9 error=0x00000000
+flags.bit.0x00000004.v0x00000003=0x00000000 size=0x00000044 fnv=0xc8b2bb3c error=0x00000000
+flags.bit.0x00000005.v0x00000001=0x00000000 size=0x00000044 fnv=0x1f9354d9 error=0x00000000
+flags.bit.0x00000005.v0x00000003=0x00000000 size=0x00000044 fnv=0xf2c107e5 error=0x00000000
+flags.bit.0x00000006.v0x00000001=0x00000000 size=0x00000044 fnv=0xd802fbf2 error=0x00000000
+flags.bit.0x00000006.v0x00000003=0x00000000 size=0x00000044 fnv=0x8247bf3a error=0x00000000
+flags.bit.0x00000007.v0x00000001=0x00000000 size=0x00000044 fnv=0x4dd0079d error=0x00000000
+flags.bit.0x00000007.v0x00000003=0x00000000 size=0x00000044 fnv=0x517783c9 error=0x00000000
+flags.bit.0x00000008.v0x00000001=0x00000000 size=0x00000044 fnv=0x560afb76 error=0x00000000
+flags.bit.0x00000008.v0x00000003=0x00000000 size=0x00000044 fnv=0x2a025f3e error=0x00000000
+flags.bit.0x00000009.v0x00000001=0x00000000 size=0x00000044 fnv=0x2d51583c error=0x00000000
+flags.bit.0x00000009.v0x00000003=0x00000000 size=0x00000044 fnv=0x431de696 error=0x00000000
+flags.bit.0x0000000a.v0x00000001=0x00000000 size=0x00000044 fnv=0xc3639a6d error=0x00000000
+flags.bit.0x0000000a.v0x00000003=0x00000000 size=0x00000044 fnv=0xb3eb1acd error=0x00000000
+flags.bit.0x0000000b.v0x00000001=0x00000000 size=0x00000044 fnv=0x30a533a7 error=0x00000000
+flags.bit.0x0000000b.v0x00000003=0x00000000 size=0x00000044 fnv=0x924d2711 error=0x00000000
+flags.bit.0x0000000c.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 1000).\0a\00"
+flags.bit.0x0000000c.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 1000).\0a\00"
+flags.bit.0x0000000d.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 2000).\0a\00"
+flags.bit.0x0000000d.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 2000).\0a\00"
+flags.bit.0x0000000e.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 4000).\0a\00"
+flags.bit.0x0000000e.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 4000).\0a\00"
+flags.bit.0x0000000f.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 8000).\0a\00"
+flags.bit.0x0000000f.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 8000).\0a\00"
+flags.bit.0x00000010.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 10000).\0a\00"
+flags.bit.0x00000010.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 10000).\0a\00"
+flags.bit.0x00000011.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 20000).\0a\00"
+flags.bit.0x00000011.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 20000).\0a\00"
+flags.bit.0x00000012.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 40000).\0a\00"
+flags.bit.0x00000012.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 40000).\0a\00"
+flags.bit.0x00000013.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 80000).\0a\00"
+flags.bit.0x00000013.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 80000).\0a\00"
+flags.bit.0x00000014.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 100000).\0a\00"
+flags.bit.0x00000014.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 100000).\0a\00"
+flags.bit.0x00000015.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 200000).\0a\00"
+flags.bit.0x00000015.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 200000).\0a\00"
+flags.bit.0x00000016.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 400000).\0a\00"
+flags.bit.0x00000016.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 400000).\0a\00"
+flags.bit.0x00000017.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 800000).\0a\00"
+flags.bit.0x00000017.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 800000).\0a\00"
+flags.bit.0x00000018.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 1000000).\0a\00"
+flags.bit.0x00000018.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 1000000).\0a\00"
+flags.bit.0x00000019.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 2000000).\0a\00"
+flags.bit.0x00000019.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 2000000).\0a\00"
+flags.bit.0x0000001a.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 4000000).\0a\00"
+flags.bit.0x0000001a.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 4000000).\0a\00"
+flags.bit.0x0000001b.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 8000000).\0a\00"
+flags.bit.0x0000001b.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 8000000).\0a\00"
+flags.bit.0x0000001c.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 10000000).\0a\00"
+flags.bit.0x0000001c.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 10000000).\0a\00"
+flags.bit.0x0000001d.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 20000000).\0a\00"
+flags.bit.0x0000001d.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 20000000).\0a\00"
+flags.bit.0x0000001e.v0x00000001=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 40000000).\0a\00"
+flags.bit.0x0000001e.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 40000000).\0a\00"
+flags.bit.0x0000001f.v0x00000001=0x00000000 size=0x00000044 fnv=0x6401c96e error=0x00000000
+flags.bit.0x0000001f.v0x00000003=0x00000000 size=0x00000044 fnv=0xf91497bd error=0x00000000
+flags.more.0x00000000.v0x00000000=0x00000000 size=0x00000044 fnv=0xcffe4523 error=0x00000000
+flags.more.0x00000000.v0x00000001=0x00000000 size=0x00000044 fnv=0xcffe4523 error=0x00000000
+flags.more.0x00000000.v0x00000002=0x00000000 size=0x00000044 fnv=0x87fd5d33 error=0x00000000
+flags.more.0x00000000.v0x00000003=0x00000000 size=0x00000044 fnv=0x1f29b028 error=0x00000000
+flags.more.0x00000001.v0x00000000=0x80070057 blob=0x00000002 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags fff).\0a\00"
+flags.more.0x00000001.v0x00000001=0x80070057 blob=0x00000000 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags fff).\0a\00"
+flags.more.0x00000001.v0x00000002=0x80070057 blob=0x00000000 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags fff).\0a\00"
+flags.more.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags fff).\0a\00"
+flags.more.0x00000002.v0x00000000=0x80070057 blob=0x00000002 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags 81).\0a\00"
+flags.more.0x00000002.v0x00000001=0x80070057 blob=0x00000000 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags 81).\0a\00"
+flags.more.0x00000002.v0x00000002=0x80070057 blob=0x00000000 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags 81).\0a\00"
+flags.more.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags 81).\0a\00"
+flags.more.0x00000003.v0x00000000=0x80070057 blob=0x00000002 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags 80000080).\0a\00"
+flags.more.0x00000003.v0x00000001=0x80070057 blob=0x00000000 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags 80000080).\0a\00"
+flags.more.0x00000003.v0x00000002=0x80070057 blob=0x00000000 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags 80000080).\0a\00"
+flags.more.0x00000003.v0x00000003=0x80070057 blob=0x00000000 "D3D12_ROOT_SIGNATURE_FLAG_LOCAL_ROOT_SIGNATURE combined with other flag(s) that don't make sense (root signature flags 80000080).\0a\00"
+flags.more.0x00000004.v0x00000000=0x00000000 size=0x00000044 fnv=0xdc17dc7d error=0x00000000
+flags.more.0x00000004.v0x00000001=0x00000000 size=0x00000044 fnv=0xdc17dc7d error=0x00000000
+flags.more.0x00000004.v0x00000002=0x00000000 size=0x00000044 fnv=0x0e6eeefb error=0x00000000
+flags.more.0x00000004.v0x00000003=0x00000000 size=0x00000044 fnv=0x56027ac1 error=0x00000000
+type.0x00000000.v0x00000000=0x00000000 size=0x00000058 fnv=0x768120ef error=0x00000000
+type.0x00000000.v0x00000001=0x00000000 size=0x00000058 fnv=0x768120ef error=0x00000000
+type.0x00000000.v0x00000002=0x00000000 size=0x00000058 fnv=0xae797c8d error=0x00000000
+type.0x00000000.v0x00000003=0x00000000 size=0x00000058 fnv=0xb47df245 error=0x00000000
+type.0x00000001.v0x00000000=0x00000000 size=0x0000005c fnv=0x35ee6ec5 error=0x00000000
+type.0x00000001.v0x00000001=0x00000000 size=0x0000005c fnv=0x35ee6ec5 error=0x00000000
+type.0x00000001.v0x00000002=0x00000000 size=0x0000005c fnv=0xc85ba3b8 error=0x00000000
+type.0x00000001.v0x00000003=0x00000000 size=0x0000005c fnv=0x9afd580b error=0x00000000
+type.0x00000002.v0x00000000=0x00000000 size=0x00000058 fnv=0x1671575b error=0x00000000
+type.0x00000002.v0x00000001=0x00000000 size=0x00000058 fnv=0x1671575b error=0x00000000
+type.0x00000002.v0x00000002=0x00000000 size=0x0000005c fnv=0xcd8916cd error=0x00000000
+type.0x00000002.v0x00000003=0x00000000 size=0x0000005c fnv=0xbde776ea error=0x00000000
+type.0x00000003.v0x00000000=0x00000000 size=0x00000058 fnv=0xfb47a573 error=0x00000000
+type.0x00000003.v0x00000001=0x00000000 size=0x00000058 fnv=0xfb47a573 error=0x00000000
+type.0x00000003.v0x00000002=0x00000000 size=0x0000005c fnv=0x4b7d4e7a error=0x00000000
+type.0x00000003.v0x00000003=0x00000000 size=0x0000005c fnv=0x907c711c error=0x00000000
+type.0x00000004.v0x00000000=0x00000000 size=0x00000058 fnv=0x99d60006 error=0x00000000
+type.0x00000004.v0x00000001=0x00000000 size=0x00000058 fnv=0x99d60006 error=0x00000000
+type.0x00000004.v0x00000002=0x00000000 size=0x0000005c fnv=0xaf887997 error=0x00000000
+type.0x00000004.v0x00000003=0x00000000 size=0x0000005c fnv=0xcc3f4277 error=0x00000000
+type.0x00000005.v0x00000000=0x80070057 blob=0x00000002 error=0x00000000
+type.0x00000005.v0x00000001=0x80070057 blob=0x00000000 error=0x00000000
+type.0x00000005.v0x00000002=0x80070057 blob=0x00000000 error=0x00000000
+type.0x00000005.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ParameterType value 5 (root parameter 0)\0a\00"
+visibility.constant.0x00000000.v0x00000001=0x00000000 size=0x0000005c fnv=0x35ee6ec5 error=0x00000000
+visibility.constant.0x00000000.v0x00000003=0x00000000 size=0x0000005c fnv=0x9afd580b error=0x00000000
+visibility.sampler.0x00000000.v0x00000001=0x00000000 size=0x00000078 fnv=0x570710bf error=0x00000000
+visibility.sampler.0x00000000.v0x00000003=0x00000000 size=0x0000007c fnv=0xa77f9e73 error=0x00000000
+visibility.constant.0x00000001.v0x00000001=0x00000000 size=0x0000005c fnv=0x85242054 error=0x00000000
+visibility.constant.0x00000001.v0x00000003=0x00000000 size=0x0000005c fnv=0x02e00bc8 error=0x00000000
+visibility.sampler.0x00000001.v0x00000001=0x00000000 size=0x00000078 fnv=0xefae8aa4 error=0x00000000
+visibility.sampler.0x00000001.v0x00000003=0x00000000 size=0x0000007c fnv=0x006344ec error=0x00000000
+visibility.constant.0x00000002.v0x00000001=0x00000000 size=0x0000005c fnv=0xc7c92be6 error=0x00000000
+visibility.constant.0x00000002.v0x00000003=0x00000000 size=0x0000005c fnv=0x598ea063 error=0x00000000
+visibility.sampler.0x00000002.v0x00000001=0x00000000 size=0x00000078 fnv=0x11d99d5a error=0x00000000
+visibility.sampler.0x00000002.v0x00000003=0x00000000 size=0x0000007c fnv=0x4dcf0f2a error=0x00000000
+visibility.constant.0x00000003.v0x00000001=0x00000000 size=0x0000005c fnv=0x095d3212 error=0x00000000
+visibility.constant.0x00000003.v0x00000003=0x00000000 size=0x0000005c fnv=0x7e3e3cb2 error=0x00000000
+visibility.sampler.0x00000003.v0x00000001=0x00000000 size=0x00000078 fnv=0x5c6c0f21 error=0x00000000
+visibility.sampler.0x00000003.v0x00000003=0x00000000 size=0x0000007c fnv=0xa8cf9f57 error=0x00000000
+visibility.constant.0x00000004.v0x00000001=0x00000000 size=0x0000005c fnv=0xf9ed5056 error=0x00000000
+visibility.constant.0x00000004.v0x00000003=0x00000000 size=0x0000005c fnv=0x2c17b7c7 error=0x00000000
+visibility.sampler.0x00000004.v0x00000001=0x00000000 size=0x00000078 fnv=0xae76fe64 error=0x00000000
+visibility.sampler.0x00000004.v0x00000003=0x00000000 size=0x0000007c fnv=0x9dc42cb7 error=0x00000000
+visibility.constant.0x00000005.v0x00000001=0x00000000 size=0x0000005c fnv=0x6f6bb2fb error=0x00000000
+visibility.constant.0x00000005.v0x00000003=0x00000000 size=0x0000005c fnv=0x45246e30 error=0x00000000
+visibility.sampler.0x00000005.v0x00000001=0x00000000 size=0x00000078 fnv=0x5bbb414c error=0x00000000
+visibility.sampler.0x00000005.v0x00000003=0x00000000 size=0x0000007c fnv=0x34d495c2 error=0x00000000
+visibility.constant.0x00000006.v0x00000001=0x00000000 size=0x0000005c fnv=0x7757934b error=0x00000000
+visibility.constant.0x00000006.v0x00000003=0x00000000 size=0x0000005c fnv=0x357358dd error=0x00000000
+visibility.sampler.0x00000006.v0x00000001=0x00000000 size=0x00000078 fnv=0x51627515 error=0x00000000
+visibility.sampler.0x00000006.v0x00000003=0x00000000 size=0x0000007c fnv=0xf1a8830f error=0x00000000
+visibility.constant.0x00000007.v0x00000001=0x00000000 size=0x0000005c fnv=0x92fd9918 error=0x00000000
+visibility.constant.0x00000007.v0x00000003=0x00000000 size=0x0000005c fnv=0xbf89f088 error=0x00000000
+visibility.sampler.0x00000007.v0x00000001=0x00000000 size=0x00000078 fnv=0x6878c9f7 error=0x00000000
+visibility.sampler.0x00000007.v0x00000003=0x00000000 size=0x0000007c fnv=0xbc62c08d error=0x00000000
+visibility.constant.0x00000008.v0x00000001=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 8 (root parameter [0]).\0a\00"
+visibility.constant.0x00000008.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 8 (root parameter [0]).\0a\00"
+visibility.sampler.0x00000008.v0x00000001=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 8 (static sampler [0]).\0a\00"
+visibility.sampler.0x00000008.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 8 (static sampler [0]).\0a\00"
+visibility.constant.0x00000009.v0x00000001=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 9 (root parameter [0]).\0a\00"
+visibility.constant.0x00000009.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 9 (root parameter [0]).\0a\00"
+visibility.sampler.0x00000009.v0x00000001=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 9 (static sampler [0]).\0a\00"
+visibility.sampler.0x00000009.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 9 (static sampler [0]).\0a\00"
+local.all.0x00000000.v0x00000000=0x00000000 size=0x0000005c fnv=0x110a1a6e error=0x00000000
+local.all.0x00000000.v0x00000001=0x00000000 size=0x0000005c fnv=0x110a1a6e error=0x00000000
+local.all.0x00000000.v0x00000002=0x00000000 size=0x0000005c fnv=0x6516dd4c error=0x00000000
+local.all.0x00000000.v0x00000003=0x00000000 size=0x0000005c fnv=0xbf53154b error=0x00000000
+local.pixel.0x00000000.v0x00000000=0x80070057 blob=0x00000002 "Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: 5 (root parameter [0]).\0a\00"
+local.pixel.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: 5 (root parameter [0]).\0a\00"
+local.pixel.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: 5 (root parameter [0]).\0a\00"
+local.pixel.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: 5 (root parameter [0]).\0a\00"
+local.sampler.0x00000000.v0x00000000=0x80070057 blob=0x00000002 "Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: 5 (static sampler [0]).\0a\00"
+local.sampler.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: 5 (static sampler [0]).\0a\00"
+local.sampler.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: 5 (static sampler [0]).\0a\00"
+local.sampler.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: 5 (static sampler [0]).\0a\00"
+constants.0x00000000.v0x00000000=0x00000000 size=0x0000005c fnv=0xfd1e3c89 "Root constants Num32BitValues should be > 0.\0a\00"
+constants.0x00000000.v0x00000001=0x00000000 size=0x0000005c fnv=0xfd1e3c89 "Root constants Num32BitValues should be > 0.\0a\00"
+constants.0x00000000.v0x00000002=0x00000000 size=0x0000005c fnv=0x564aad7a "Root constants Num32BitValues should be > 0.\0a\00"
+constants.0x00000000.v0x00000003=0x00000000 size=0x0000005c fnv=0xa1ca0385 "Root constants Num32BitValues should be > 0.\0a\00"
+place.0x00000000.v0x00000000=0x00000000 size=0x0000005c fnv=0x35ee6ec5 error=0x00000000
+place.0x00000000.v0x00000001=0x00000000 size=0x0000005c fnv=0x35ee6ec5 error=0x00000000
+place.0x00000000.v0x00000002=0x00000000 size=0x0000005c fnv=0xc85ba3b8 error=0x00000000
+place.0x00000000.v0x00000003=0x00000000 size=0x0000005c fnv=0x9afd580b error=0x00000000
+constants.0x00000001.v0x00000000=0x00000000 size=0x0000005c fnv=0x35ee6ec5 error=0x00000000
+constants.0x00000001.v0x00000001=0x00000000 size=0x0000005c fnv=0x35ee6ec5 error=0x00000000
+constants.0x00000001.v0x00000002=0x00000000 size=0x0000005c fnv=0xc85ba3b8 error=0x00000000
+constants.0x00000001.v0x00000003=0x00000000 size=0x0000005c fnv=0x9afd580b error=0x00000000
+place.0x00000001.v0x00000000=0x00000000 size=0x0000005c fnv=0xc9394dee error=0x00000000
+place.0x00000001.v0x00000001=0x00000000 size=0x0000005c fnv=0xc9394dee error=0x00000000
+place.0x00000001.v0x00000002=0x00000000 size=0x0000005c fnv=0x65de2f63 error=0x00000000
+place.0x00000001.v0x00000003=0x00000000 size=0x0000005c fnv=0x493bb70d error=0x00000000
+constants.0x00000002.v0x00000000=0x00000000 size=0x0000005c fnv=0x22700531 error=0x00000000
+constants.0x00000002.v0x00000001=0x00000000 size=0x0000005c fnv=0x22700531 error=0x00000000
+constants.0x00000002.v0x00000002=0x00000000 size=0x0000005c fnv=0xcb6f8b11 error=0x00000000
+constants.0x00000002.v0x00000003=0x00000000 size=0x0000005c fnv=0x96f5ff58 error=0x00000000
+place.0x00000002.v0x00000000=0x00000000 size=0x0000005c fnv=0xa05a1f3f error=0x00000000
+place.0x00000002.v0x00000001=0x00000000 size=0x0000005c fnv=0xa05a1f3f error=0x00000000
+place.0x00000002.v0x00000002=0x00000000 size=0x0000005c fnv=0xf449e146 error=0x00000000
+place.0x00000002.v0x00000003=0x00000000 size=0x0000005c fnv=0x3f8de6b0 error=0x00000000
+constants.0x00000003.v0x00000000=0x00000000 size=0x0000005c fnv=0xef1689c4 error=0x00000000
+constants.0x00000003.v0x00000001=0x00000000 size=0x0000005c fnv=0xef1689c4 error=0x00000000
+constants.0x00000003.v0x00000002=0x00000000 size=0x0000005c fnv=0xfc84f329 error=0x00000000
+constants.0x00000003.v0x00000003=0x00000000 size=0x0000005c fnv=0xeb7a792d error=0x00000000
+place.0x00000003.v0x00000000=0x00000000 size=0x0000005c fnv=0xe97064ee error=0x00000000
+place.0x00000003.v0x00000001=0x00000000 size=0x0000005c fnv=0xe97064ee error=0x00000000
+place.0x00000003.v0x00000002=0x00000000 size=0x0000005c fnv=0x68a236b9 error=0x00000000
+place.0x00000003.v0x00000003=0x00000000 size=0x0000005c fnv=0x6c6071de error=0x00000000
+constants.0x00000004.v0x00000000=0x00000000 size=0x0000005c fnv=0x7d929ca8 error=0x00000000
+constants.0x00000004.v0x00000001=0x00000000 size=0x0000005c fnv=0x7d929ca8 error=0x00000000
+constants.0x00000004.v0x00000002=0x00000000 size=0x0000005c fnv=0xa806d2c7 error=0x00000000
+constants.0x00000004.v0x00000003=0x00000000 size=0x0000005c fnv=0x56f0d833 error=0x00000000
+place.0x00000004.v0x00000000=0x00000000 size=0x0000005c fnv=0xa3d86592 error=0x00000000
+place.0x00000004.v0x00000001=0x00000000 size=0x0000005c fnv=0xa3d86592 error=0x00000000
+place.0x00000004.v0x00000002=0x00000000 size=0x0000005c fnv=0x5f76d5d8 error=0x00000000
+place.0x00000004.v0x00000003=0x00000000 size=0x0000005c fnv=0xd1940fc8 error=0x00000000
+descriptor.0x00000200.v0x00000002=0x00000000 size=0x0000005c fnv=0x392f9628 error=0x00000000
+descriptor.0x00000201.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 1).\0a\00"
+descriptor.0x00000202.v0x00000002=0x00000000 size=0x0000005c fnv=0x02a22789 error=0x00000000
+descriptor.0x00000203.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 3).\0a\00"
+descriptor.0x00000204.v0x00000002=0x00000000 size=0x0000005c fnv=0x51919071 error=0x00000000
+descriptor.0x00000205.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 5).\0a\00"
+descriptor.0x00000206.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags 6).\0a\00"
+descriptor.0x00000207.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 7).\0a\00"
+descriptor.0x00000208.v0x00000002=0x00000000 size=0x0000005c fnv=0x2307ac30 error=0x00000000
+descriptor.0x00000209.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 9).\0a\00"
+descriptor.0x0000020a.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags a).\0a\00"
+descriptor.0x0000020b.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags b).\0a\00"
+descriptor.0x0000020c.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags c).\0a\00"
+descriptor.0x0000020d.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags d).\0a\00"
+descriptor.0x0000020e.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags e).\0a\00"
+descriptor.0x0000020f.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags f).\0a\00"
+descriptor.0x00000210.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 10).\0a\00"
+descriptor.0x00000211.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 100).\0a\00"
+descriptor.0x00000212.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 10000).\0a\00"
+descriptor.0x00000213.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 80000000).\0a\00"
+descriptor.old.0x00000002.v0x00000001=0x00000000 size=0x00000058 fnv=0xd40d1058 error=0x00000000
+descriptor.old.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 80000000).\0a\00"
+descriptor.0x00000300.v0x00000002=0x00000000 size=0x0000005c fnv=0x2aabd67a error=0x00000000
+descriptor.0x00000301.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 1).\0a\00"
+descriptor.0x00000302.v0x00000002=0x00000000 size=0x0000005c fnv=0xe227ebfe error=0x00000000
+descriptor.0x00000303.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 3).\0a\00"
+descriptor.0x00000304.v0x00000002=0x00000000 size=0x0000005c fnv=0x14c6fe54 error=0x00000000
+descriptor.0x00000305.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 5).\0a\00"
+descriptor.0x00000306.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags 6).\0a\00"
+descriptor.0x00000307.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 7).\0a\00"
+descriptor.0x00000308.v0x00000002=0x00000000 size=0x0000005c fnv=0xff9bac89 error=0x00000000
+descriptor.0x00000309.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 9).\0a\00"
+descriptor.0x0000030a.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags a).\0a\00"
+descriptor.0x0000030b.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags b).\0a\00"
+descriptor.0x0000030c.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags c).\0a\00"
+descriptor.0x0000030d.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags d).\0a\00"
+descriptor.0x0000030e.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags e).\0a\00"
+descriptor.0x0000030f.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags f).\0a\00"
+descriptor.0x00000310.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 10).\0a\00"
+descriptor.0x00000311.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 100).\0a\00"
+descriptor.0x00000312.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 10000).\0a\00"
+descriptor.0x00000313.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 80000000).\0a\00"
+descriptor.old.0x00000003.v0x00000001=0x00000000 size=0x00000058 fnv=0x9ac53ad5 error=0x00000000
+descriptor.old.0x00000003.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 80000000).\0a\00"
+descriptor.0x00000400.v0x00000002=0x00000000 size=0x0000005c fnv=0xeafcb59c error=0x00000000
+descriptor.0x00000401.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 1).\0a\00"
+descriptor.0x00000402.v0x00000002=0x00000000 size=0x0000005c fnv=0x2dddf97c error=0x00000000
+descriptor.0x00000403.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 3).\0a\00"
+descriptor.0x00000404.v0x00000002=0x00000000 size=0x0000005c fnv=0xfb563304 error=0x00000000
+descriptor.0x00000405.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 5).\0a\00"
+descriptor.0x00000406.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags 6).\0a\00"
+descriptor.0x00000407.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 7).\0a\00"
+descriptor.0x00000408.v0x00000002=0x00000000 size=0x0000005c fnv=0x02822efe error=0x00000000
+descriptor.0x00000409.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 9).\0a\00"
+descriptor.0x0000040a.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags a).\0a\00"
+descriptor.0x0000040b.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags b).\0a\00"
+descriptor.0x0000040c.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags c).\0a\00"
+descriptor.0x0000040d.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags d).\0a\00"
+descriptor.0x0000040e.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags e).\0a\00"
+descriptor.0x0000040f.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags f).\0a\00"
+descriptor.0x00000410.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 10).\0a\00"
+descriptor.0x00000411.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 100).\0a\00"
+descriptor.0x00000412.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 10000).\0a\00"
+descriptor.0x00000413.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 80000000).\0a\00"
+descriptor.old.0x00000004.v0x00000001=0x00000000 size=0x00000058 fnv=0x70f828bf error=0x00000000
+descriptor.old.0x00000004.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root descriptor flags 80000000).\0a\00"
+table.empty.0x00000000.v0x00000000=0x00000000 size=0x00000058 fnv=0x768120ef error=0x00000000
+table.empty.0x00000000.v0x00000001=0x00000000 size=0x00000058 fnv=0x768120ef error=0x00000000
+table.empty.0x00000000.v0x00000002=0x00000000 size=0x00000058 fnv=0xae797c8d error=0x00000000
+table.empty.0x00000000.v0x00000003=0x00000000 size=0x00000058 fnv=0xb47df245 error=0x00000000
+range.type.0x00000000.v0x00000000=0x00000000 size=0x0000006c fnv=0x43e6d105 error=0x00000000
+range.type.0x00000000.v0x00000001=0x00000000 size=0x0000006c fnv=0x43e6d105 error=0x00000000
+range.type.0x00000000.v0x00000002=0x00000000 size=0x00000070 fnv=0x142e393c error=0x00000000
+range.type.0x00000000.v0x00000003=0x00000000 size=0x00000070 fnv=0x5ac5c373 error=0x00000000
+range.flags.0x00000000.v0x00000002=0x00000000 size=0x00000070 fnv=0x142e393c error=0x00000000
+range.flags.0x00000001.v0x00000002=0x00000000 size=0x00000070 fnv=0xcc3925c6 error=0x00000000
+range.flags.0x00000002.v0x00000002=0x00000000 size=0x00000070 fnv=0x7f632514 error=0x00000000
+range.flags.0x00000003.v0x00000002=0x00000000 size=0x00000070 fnv=0x6ef6c344 error=0x00000000
+range.flags.0x00000004.v0x00000002=0x00000000 size=0x00000070 fnv=0x228eebee error=0x00000000
+range.flags.0x00000005.v0x00000002=0x00000000 size=0x00000070 fnv=0x3ff8cc06 error=0x00000000
+range.flags.0x00000006.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags 6).\0a\00"
+range.flags.0x00000007.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags 7).\0a\00"
+range.flags.0x00000008.v0x00000002=0x00000000 size=0x00000070 fnv=0x026eebb1 error=0x00000000
+range.flags.0x00000009.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify DESCRIPTORS_VOLATILE with the DATA_STATIC flag at the same time (descriptor range flags 9). DATA_STATIC_WHILE_SET_AT_EXECUTE is fine to combine with DESCRIPTORS_VOLATILE, since DESCRIPTORS_VOLATILE still requires descriptors don't change during execution. \0a\00"
+range.flags.0x0000000a.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags a).\0a\00"
+range.flags.0x0000000b.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags b).\0a\00"
+range.flags.0x0000000c.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags c).\0a\00"
+range.flags.0x0000000d.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags d).\0a\00"
+range.flags.0x0000000e.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags e).\0a\00"
+range.flags.0x0000000f.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags f).\0a\00"
+range.flags.0x00000010.v0x00000002=0x00000000 size=0x00000070 fnv=0x4b9a9606 error=0x00000000
+range.flags.0x00000011.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DESCRIPTOR_* flag at a time (descriptor range flags 10001).\0a\00"
+range.flags.0x00000012.v0x00000002=0x00000000 size=0x00000070 fnv=0xd872dbf3 error=0x00000000
+range.flags.0x00000013.v0x00000002=0x00000000 size=0x00000070 fnv=0x3f339137 error=0x00000000
+range.flags.0x00000014.v0x00000002=0x00000000 size=0x00000070 fnv=0x424c0546 error=0x00000000
+range.flags.0x00000015.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 10010).\0a\00"
+range.flags.0x00000016.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 10).\0a\00"
+range.flags.0x00000017.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 20000).\0a\00"
+range.flags.0x00000018.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 80000000).\0a\00"
+range.type.0x00000001.v0x00000000=0x00000000 size=0x0000006c fnv=0xf8ec332d error=0x00000000
+range.type.0x00000001.v0x00000001=0x00000000 size=0x0000006c fnv=0xf8ec332d error=0x00000000
+range.type.0x00000001.v0x00000002=0x00000000 size=0x00000070 fnv=0xee899d21 error=0x00000000
+range.type.0x00000001.v0x00000003=0x00000000 size=0x00000070 fnv=0xdf210d53 error=0x00000000
+range.flags.0x00000100.v0x00000002=0x00000000 size=0x00000070 fnv=0xee899d21 error=0x00000000
+range.flags.0x00000101.v0x00000002=0x00000000 size=0x00000070 fnv=0x56f54df2 error=0x00000000
+range.flags.0x00000102.v0x00000002=0x00000000 size=0x00000070 fnv=0x63b9f604 error=0x00000000
+range.flags.0x00000103.v0x00000002=0x00000000 size=0x00000070 fnv=0xfd5ea099 error=0x00000000
+range.flags.0x00000104.v0x00000002=0x00000000 size=0x00000070 fnv=0x27742953 error=0x00000000
+range.flags.0x00000105.v0x00000002=0x00000000 size=0x00000070 fnv=0xda8e38e3 error=0x00000000
+range.flags.0x00000106.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags 6).\0a\00"
+range.flags.0x00000107.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags 7).\0a\00"
+range.flags.0x00000108.v0x00000002=0x00000000 size=0x00000070 fnv=0x1da4133f error=0x00000000
+range.flags.0x00000109.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify DESCRIPTORS_VOLATILE with the DATA_STATIC flag at the same time (descriptor range flags 9). DATA_STATIC_WHILE_SET_AT_EXECUTE is fine to combine with DESCRIPTORS_VOLATILE, since DESCRIPTORS_VOLATILE still requires descriptors don't change during execution. \0a\00"
+range.flags.0x0000010a.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags a).\0a\00"
+range.flags.0x0000010b.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags b).\0a\00"
+range.flags.0x0000010c.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags c).\0a\00"
+range.flags.0x0000010d.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags d).\0a\00"
+range.flags.0x0000010e.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags e).\0a\00"
+range.flags.0x0000010f.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags f).\0a\00"
+range.flags.0x00000110.v0x00000002=0x00000000 size=0x00000070 fnv=0x57c6cf30 error=0x00000000
+range.flags.0x00000111.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DESCRIPTOR_* flag at a time (descriptor range flags 10001).\0a\00"
+range.flags.0x00000112.v0x00000002=0x00000000 size=0x00000070 fnv=0x009d02c3 error=0x00000000
+range.flags.0x00000113.v0x00000002=0x00000000 size=0x00000070 fnv=0xd299d5dd error=0x00000000
+range.flags.0x00000114.v0x00000002=0x00000000 size=0x00000070 fnv=0xf5fa872e error=0x00000000
+range.flags.0x00000115.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 10010).\0a\00"
+range.flags.0x00000116.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 10).\0a\00"
+range.flags.0x00000117.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 20000).\0a\00"
+range.flags.0x00000118.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 80000000).\0a\00"
+range.type.0x00000002.v0x00000000=0x00000000 size=0x0000006c fnv=0xa8ed2c93 error=0x00000000
+range.type.0x00000002.v0x00000001=0x00000000 size=0x0000006c fnv=0xa8ed2c93 error=0x00000000
+range.type.0x00000002.v0x00000002=0x00000000 size=0x00000070 fnv=0x97458128 error=0x00000000
+range.type.0x00000002.v0x00000003=0x00000000 size=0x00000070 fnv=0x16353a9f error=0x00000000
+range.flags.0x00000200.v0x00000002=0x00000000 size=0x00000070 fnv=0x97458128 error=0x00000000
+range.flags.0x00000201.v0x00000002=0x00000000 size=0x00000070 fnv=0xb6e847ec error=0x00000000
+range.flags.0x00000202.v0x00000002=0x00000000 size=0x00000070 fnv=0xbcb3df86 error=0x00000000
+range.flags.0x00000203.v0x00000002=0x00000000 size=0x00000070 fnv=0x5653bb34 error=0x00000000
+range.flags.0x00000204.v0x00000002=0x00000000 size=0x00000070 fnv=0xc25baddb error=0x00000000
+range.flags.0x00000205.v0x00000002=0x00000000 size=0x00000070 fnv=0x2eef8880 error=0x00000000
+range.flags.0x00000206.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags 6).\0a\00"
+range.flags.0x00000207.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags 7).\0a\00"
+range.flags.0x00000208.v0x00000002=0x00000000 size=0x00000070 fnv=0x895cbc15 error=0x00000000
+range.flags.0x00000209.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify DESCRIPTORS_VOLATILE with the DATA_STATIC flag at the same time (descriptor range flags 9). DATA_STATIC_WHILE_SET_AT_EXECUTE is fine to combine with DESCRIPTORS_VOLATILE, since DESCRIPTORS_VOLATILE still requires descriptors don't change during execution. \0a\00"
+range.flags.0x0000020a.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags a).\0a\00"
+range.flags.0x0000020b.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags b).\0a\00"
+range.flags.0x0000020c.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags c).\0a\00"
+range.flags.0x0000020d.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags d).\0a\00"
+range.flags.0x0000020e.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags e).\0a\00"
+range.flags.0x0000020f.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags f).\0a\00"
+range.flags.0x00000210.v0x00000002=0x00000000 size=0x00000070 fnv=0x1e9b16d7 error=0x00000000
+range.flags.0x00000211.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DESCRIPTOR_* flag at a time (descriptor range flags 10001).\0a\00"
+range.flags.0x00000212.v0x00000002=0x00000000 size=0x00000070 fnv=0x3184117e error=0x00000000
+range.flags.0x00000213.v0x00000002=0x00000000 size=0x00000070 fnv=0xf06996df error=0x00000000
+range.flags.0x00000214.v0x00000002=0x00000000 size=0x00000070 fnv=0xc925a10e error=0x00000000
+range.flags.0x00000215.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 10010).\0a\00"
+range.flags.0x00000216.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 10).\0a\00"
+range.flags.0x00000217.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 20000).\0a\00"
+range.flags.0x00000218.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 80000000).\0a\00"
+range.type.0x00000003.v0x00000000=0x00000000 size=0x0000006c fnv=0xb10f604b error=0x00000000
+range.type.0x00000003.v0x00000001=0x00000000 size=0x0000006c fnv=0xb10f604b error=0x00000000
+range.type.0x00000003.v0x00000002=0x00000000 size=0x00000070 fnv=0xac2d5fe5 error=0x00000000
+range.type.0x00000003.v0x00000003=0x00000000 size=0x00000070 fnv=0xfbdc9993 error=0x00000000
+range.flags.0x00000300.v0x00000002=0x00000000 size=0x00000070 fnv=0xac2d5fe5 error=0x00000000
+range.flags.0x00000301.v0x00000002=0x00000000 size=0x00000070 fnv=0xf5c75556 error=0x00000000
+range.flags.0x00000302.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags 2).\0a\00"
+range.flags.0x00000303.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags 3).\0a\00"
+range.flags.0x00000304.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags 4).\0a\00"
+range.flags.0x00000305.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags 5).\0a\00"
+range.flags.0x00000306.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags 6).\0a\00"
+range.flags.0x00000307.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags 7).\0a\00"
+range.flags.0x00000308.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags 8).\0a\00"
+range.flags.0x00000309.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags 9).\0a\00"
+range.flags.0x0000030a.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags a).\0a\00"
+range.flags.0x0000030b.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags b).\0a\00"
+range.flags.0x0000030c.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags c).\0a\00"
+range.flags.0x0000030d.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags d).\0a\00"
+range.flags.0x0000030e.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags e).\0a\00"
+range.flags.0x0000030f.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags f).\0a\00"
+range.flags.0x00000310.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DESCRIPTORS_STATIC_KEEPING_BUFFER_BOUNDS_CHECKS, since there are no bounds to check (descriptor range flags 10000).\0a\00"
+range.flags.0x00000311.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DESCRIPTOR_* flag at a time (descriptor range flags 10001).\0a\00"
+range.flags.0x00000312.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags 10002).\0a\00"
+range.flags.0x00000313.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags 10004).\0a\00"
+range.flags.0x00000314.v0x00000002=0x80070057 blob=0x00000000 "Sampler descriptor ranges can't specify DATA_* flags since there is no data pointed to by samplers (descriptor range flags 10008).\0a\00"
+range.flags.0x00000315.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 10010).\0a\00"
+range.flags.0x00000316.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 10).\0a\00"
+range.flags.0x00000317.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 20000).\0a\00"
+range.flags.0x00000318.v0x00000002=0x80070057 blob=0x00000000 "Unsupported bit-flag set (descriptor range flags 80000000).\0a\00"
+range.type.0x00000004.v0x00000000=0x80070057 blob=0x00000002 "Unsupported RangeType value 4 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.type.0x00000004.v0x00000001=0x80070057 blob=0x00000000 "Unsupported RangeType value 4 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.type.0x00000004.v0x00000002=0x80070057 blob=0x00000000 "Unsupported RangeType value 4 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.type.0x00000004.v0x00000003=0x80070057 blob=0x00000000 "Unsupported RangeType value 4 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.type.0x00000005.v0x00000000=0x80070057 blob=0x00000002 "Unsupported RangeType value 5 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.type.0x00000005.v0x00000001=0x80070057 blob=0x00000000 "Unsupported RangeType value 5 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.type.0x00000005.v0x00000002=0x80070057 blob=0x00000000 "Unsupported RangeType value 5 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.type.0x00000005.v0x00000003=0x80070057 blob=0x00000000 "Unsupported RangeType value 5 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000001.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000002.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000003.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000003.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000004.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000004.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000001.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000002.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000003.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000003.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000004.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000004.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000005.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000005.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000100.v0x00000001=0x00000000 size=0x0000006c fnv=0x43e6d105 error=0x00000000
+range.count.0x00000100.v0x00000003=0x00000000 size=0x00000070 fnv=0x5ac5c373 error=0x00000000
+range.count.0x00000101.v0x00000001=0x00000000 size=0x0000006c fnv=0x88a908c7 error=0x00000000
+range.count.0x00000101.v0x00000003=0x00000000 size=0x00000070 fnv=0xe872e91b error=0x00000000
+range.count.0x00000102.v0x00000001=0x00000000 size=0x0000006c fnv=0x299f93de error=0x00000000
+range.count.0x00000102.v0x00000003=0x00000000 size=0x00000070 fnv=0x2f127c5e error=0x00000000
+range.count.0x00000103.v0x00000001=0x00000000 size=0x0000006c fnv=0x1a37483a error=0x00000000
+range.count.0x00000103.v0x00000003=0x00000000 size=0x00000070 fnv=0x0647b1a0 error=0x00000000
+range.count.0x00000104.v0x00000001=0x00000000 size=0x0000006c fnv=0xe36db7ae error=0x00000000
+range.count.0x00000104.v0x00000003=0x00000000 size=0x00000070 fnv=0x61122847 error=0x00000000
+range.offset.0x00000100.v0x00000001=0x00000000 size=0x0000006c fnv=0x43e6d105 error=0x00000000
+range.offset.0x00000100.v0x00000003=0x00000000 size=0x00000070 fnv=0x5ac5c373 error=0x00000000
+range.offset.0x00000101.v0x00000001=0x00000000 size=0x0000006c fnv=0xc6d0d055 error=0x00000000
+range.offset.0x00000101.v0x00000003=0x00000000 size=0x00000070 fnv=0xbfcdac77 error=0x00000000
+range.offset.0x00000102.v0x00000001=0x00000000 size=0x0000006c fnv=0x2bb69d84 error=0x00000000
+range.offset.0x00000102.v0x00000003=0x00000000 size=0x00000070 fnv=0xf9d47398 error=0x00000000
+range.offset.0x00000103.v0x00000001=0x00000000 size=0x0000006c fnv=0x607f99ba error=0x00000000
+range.offset.0x00000103.v0x00000003=0x00000000 size=0x00000070 fnv=0xd35a83da error=0x00000000
+range.offset.0x00000104.v0x00000001=0x00000000 size=0x0000006c fnv=0x746c2626 error=0x00000000
+range.offset.0x00000104.v0x00000003=0x00000000 size=0x00000070 fnv=0x68e53f2f error=0x00000000
+range.offset.0x00000105.v0x00000001=0x00000000 size=0x0000006c fnv=0x7cbb41d9 error=0x00000000
+range.offset.0x00000105.v0x00000003=0x00000000 size=0x00000070 fnv=0x887d2661 error=0x00000000
+range.count.0x00000200.v0x00000001=0x00000000 size=0x0000006c fnv=0xda3f758f error=0x00000000
+range.count.0x00000200.v0x00000003=0x00000000 size=0x00000070 fnv=0x89deafbb error=0x00000000
+range.count.0x00000201.v0x00000001=0x00000000 size=0x0000006c fnv=0x0808d83f error=0x00000000
+range.count.0x00000201.v0x00000003=0x00000000 size=0x00000070 fnv=0x87151235 error=0x00000000
+range.count.0x00000202.v0x00000001=0x00000000 size=0x0000006c fnv=0xa783a1c7 error=0x00000000
+range.count.0x00000202.v0x00000003=0x00000000 size=0x00000070 fnv=0x9bc3c6a5 error=0x00000000
+range.count.0x00000203.v0x00000001=0x00000000 size=0x0000006c fnv=0x8b3c551d error=0x00000000
+range.count.0x00000203.v0x00000003=0x00000000 size=0x00000070 fnv=0x17637052 error=0x00000000
+range.count.0x00000204.v0x00000001=0x00000000 size=0x0000006c fnv=0x012ab742 error=0x00000000
+range.count.0x00000204.v0x00000003=0x00000000 size=0x00000070 fnv=0x2b2b1c6c error=0x00000000
+range.offset.0x00000200.v0x00000001=0x00000000 size=0x0000006c fnv=0xda3f758f error=0x00000000
+range.offset.0x00000200.v0x00000003=0x00000000 size=0x00000070 fnv=0x89deafbb error=0x00000000
+range.offset.0x00000201.v0x00000001=0x00000000 size=0x0000006c fnv=0x39c1c46f error=0x00000000
+range.offset.0x00000201.v0x00000003=0x00000000 size=0x00000070 fnv=0xdddcef6e error=0x00000000
+range.offset.0x00000202.v0x00000001=0x00000000 size=0x0000006c fnv=0x75397e8c error=0x00000000
+range.offset.0x00000202.v0x00000003=0x00000000 size=0x00000070 fnv=0x6db43ca4 error=0x00000000
+range.offset.0x00000203.v0x00000001=0x00000000 size=0x0000006c fnv=0x02edbb97 error=0x00000000
+range.offset.0x00000203.v0x00000003=0x00000000 size=0x00000070 fnv=0x928d0089 error=0x00000000
+range.offset.0x00000204.v0x00000001=0x00000000 size=0x0000006c fnv=0xd1967777 error=0x00000000
+range.offset.0x00000204.v0x00000003=0x00000000 size=0x00000070 fnv=0x13aca3dc error=0x00000000
+range.offset.0x00000205.v0x00000001=0x00000000 size=0x0000006c fnv=0x6ca49566 error=0x00000000
+range.offset.0x00000205.v0x00000003=0x00000000 size=0x00000070 fnv=0xba48529f error=0x00000000
+range.count.0x00000300.v0x00000001=0x00000000 size=0x0000006c fnv=0x596645ce error=0x00000000
+range.count.0x00000300.v0x00000003=0x00000000 size=0x00000070 fnv=0x520da65e error=0x00000000
+range.count.0x00000301.v0x00000001=0x00000000 size=0x0000006c fnv=0x367d6cc8 error=0x00000000
+range.count.0x00000301.v0x00000003=0x00000000 size=0x00000070 fnv=0x5975f170 error=0x00000000
+range.count.0x00000302.v0x00000001=0x00000000 size=0x0000006c fnv=0xe2e3bb7e error=0x00000000
+range.count.0x00000302.v0x00000003=0x00000000 size=0x00000070 fnv=0xa36a2417 error=0x00000000
+range.count.0x00000303.v0x00000001=0x80070057 blob=0x00000000 "Overflow for shader register range: BaseShaderRegister=3, NumDescriptor=4294967294; (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000303.v0x00000003=0x80070057 blob=0x00000000 "Overflow for shader register range: BaseShaderRegister=3, NumDescriptor=4294967294; (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000304.v0x00000001=0x80070057 blob=0x00000000 "Overflow for shader register range: BaseShaderRegister=4294967295, NumDescriptor=4294967294; (descriptor table slot [0], root parameter [0]).\0a\00"
+range.count.0x00000304.v0x00000003=0x80070057 blob=0x00000000 "Overflow for shader register range: BaseShaderRegister=4294967295, NumDescriptor=4294967294; (descriptor table slot [0], root parameter [0]).\0a\00"
+range.offset.0x00000300.v0x00000001=0x00000000 size=0x0000006c fnv=0x596645ce error=0x00000000
+range.offset.0x00000300.v0x00000003=0x00000000 size=0x00000070 fnv=0x520da65e error=0x00000000
+range.offset.0x00000301.v0x00000001=0x00000000 size=0x0000006c fnv=0x042a76ad error=0x00000000
+range.offset.0x00000301.v0x00000003=0x00000000 size=0x00000070 fnv=0x2cbd16a7 error=0x00000000
+range.offset.0x00000302.v0x00000001=0x00000000 size=0x0000006c fnv=0xc8207fe1 error=0x00000000
+range.offset.0x00000302.v0x00000003=0x00000000 size=0x00000070 fnv=0x698c80f6 error=0x00000000
+range.offset.0x00000303.v0x00000001=0x00000000 size=0x0000006c fnv=0xbc1a9869 error=0x00000000
+range.offset.0x00000303.v0x00000003=0x00000000 size=0x00000070 fnv=0x15c256c5 error=0x00000000
+range.offset.0x00000304.v0x00000001=0x80070057 blob=0x00000000 "Overflow for descriptor range (descriptor table slot [0], root parameter [0])\0a\00"
+range.offset.0x00000304.v0x00000003=0x80070057 blob=0x00000000 "Overflow for descriptor range (descriptor table slot [0], root parameter [0])\0a\00"
+range.offset.0x00000305.v0x00000001=0x80070057 blob=0x00000000 "Overflow for descriptor range (descriptor table slot [0], root parameter [0])\0a\00"
+range.offset.0x00000305.v0x00000003=0x80070057 blob=0x00000000 "Overflow for descriptor range (descriptor table slot [0], root parameter [0])\0a\00"
+range.second.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "Overflow for descriptor range (descriptor table slot [1], root parameter [0])\0a\00"
+range.second.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Overflow for descriptor range (descriptor table slot [1], root parameter [0])\0a\00"
+range.second.0x00000001.v0x00000001=0x00000000 size=0x00000080 fnv=0x0fdb5959 error=0x00000000
+range.second.0x00000001.v0x00000003=0x00000000 size=0x00000088 fnv=0x7109c2e6 error=0x00000000
+range.second.0x00000002.v0x00000001=0x00000000 size=0x00000080 fnv=0xfc3b7867 error=0x00000000
+range.second.0x00000002.v0x00000003=0x00000000 size=0x00000088 fnv=0x0908f7e6 error=0x00000000
+range.second.0x00000003.v0x00000001=0x00000000 size=0x00000080 fnv=0x4cba2b27 error=0x00000000
+range.second.0x00000003.v0x00000003=0x00000000 size=0x00000088 fnv=0xe21d7b5e error=0x00000000
+range.second.0x00000004.v0x00000001=0x00000000 size=0x00000080 fnv=0xb2bb8f94 error=0x00000000
+range.second.0x00000004.v0x00000003=0x00000000 size=0x00000088 fnv=0xb2ac2e61 error=0x00000000
+range.second.0x00000005.v0x00000001=0x00000000 size=0x00000080 fnv=0x810a7a13 error=0x00000000
+range.second.0x00000005.v0x00000003=0x00000000 size=0x00000088 fnv=0x2d8d53c3 error=0x00000000
+range.second.0x00000100.v0x00000001=0x00000000 size=0x00000080 fnv=0xe7e4975c error=0x00000000
+range.second.0x00000100.v0x00000003=0x00000000 size=0x00000088 fnv=0xa5470a66 error=0x00000000
+range.second.0x00000101.v0x00000001=0x00000000 size=0x00000080 fnv=0x5bea898b error=0x00000000
+range.second.0x00000101.v0x00000003=0x00000000 size=0x00000088 fnv=0x384881ef error=0x00000000
+range.second.0x00000102.v0x00000001=0x00000000 size=0x00000080 fnv=0xa87425ab error=0x00000000
+range.second.0x00000102.v0x00000003=0x00000000 size=0x00000088 fnv=0xba42ebee error=0x00000000
+range.second.0x00000103.v0x00000001=0x00000000 size=0x00000080 fnv=0x04426fb7 error=0x00000000
+range.second.0x00000103.v0x00000003=0x00000000 size=0x00000088 fnv=0x78b3c723 error=0x00000000
+range.second.0x00000104.v0x00000001=0x00000000 size=0x00000080 fnv=0x4fca13f6 error=0x00000000
+range.second.0x00000104.v0x00000003=0x00000000 size=0x00000088 fnv=0x59d6f43f error=0x00000000
+range.second.0x00000105.v0x00000001=0x00000000 size=0x00000080 fnv=0xcd37f752 error=0x00000000
+range.second.0x00000105.v0x00000003=0x00000000 size=0x00000088 fnv=0x82b4c147 error=0x00000000
+range.second.0x00000200.v0x00000001=0x80070057 blob=0x00000000 "Cannot append range with implicit lower bound after an unbounded range (descriptor table slot [1], root parameter [0]).\0a\00"
+range.second.0x00000200.v0x00000003=0x80070057 blob=0x00000000 "Cannot append range with implicit lower bound after an unbounded range (descriptor table slot [1], root parameter [0]).\0a\00"
+range.second.0x00000201.v0x00000001=0x00000000 size=0x00000080 fnv=0x803f4a47 error=0x00000000
+range.second.0x00000201.v0x00000003=0x00000000 size=0x00000088 fnv=0x4864b56f error=0x00000000
+range.second.0x00000202.v0x00000001=0x00000000 size=0x00000080 fnv=0xde426b13 error=0x00000000
+range.second.0x00000202.v0x00000003=0x00000000 size=0x00000088 fnv=0x0152732b error=0x00000000
+range.second.0x00000203.v0x00000001=0x00000000 size=0x00000080 fnv=0x023e3190 error=0x00000000
+range.second.0x00000203.v0x00000003=0x00000000 size=0x00000088 fnv=0x44c85146 error=0x00000000
+range.second.0x00000204.v0x00000001=0x00000000 size=0x00000080 fnv=0x6b226855 error=0x00000000
+range.second.0x00000204.v0x00000003=0x00000000 size=0x00000088 fnv=0x2c3e591c error=0x00000000
+range.second.0x00000205.v0x00000001=0x00000000 size=0x00000080 fnv=0x652ddda3 error=0x00000000
+range.second.0x00000205.v0x00000003=0x00000000 size=0x00000088 fnv=0x1fb8b5a9 error=0x00000000
+range.second.0x00000300.v0x00000001=0x00000000 size=0x00000080 fnv=0x10ea8149 error=0x00000000
+range.second.0x00000300.v0x00000003=0x00000000 size=0x00000088 fnv=0xfac1b49d error=0x00000000
+range.second.0x00000301.v0x00000001=0x00000000 size=0x00000080 fnv=0x05c56753 error=0x00000000
+range.second.0x00000301.v0x00000003=0x00000000 size=0x00000088 fnv=0x36ec1810 error=0x00000000
+range.second.0x00000302.v0x00000001=0x00000000 size=0x00000080 fnv=0x97843ed8 error=0x00000000
+range.second.0x00000302.v0x00000003=0x00000000 size=0x00000088 fnv=0x4a099011 error=0x00000000
+range.second.0x00000303.v0x00000001=0x00000000 size=0x00000080 fnv=0xd6e33e4a error=0x00000000
+range.second.0x00000303.v0x00000003=0x00000000 size=0x00000088 fnv=0x2ec44b6f error=0x00000000
+range.second.0x00000304.v0x00000001=0x00000000 size=0x00000080 fnv=0x04d6261f error=0x00000000
+range.second.0x00000304.v0x00000003=0x00000000 size=0x00000088 fnv=0x508d729e error=0x00000000
+range.second.0x00000305.v0x00000001=0x00000000 size=0x00000080 fnv=0xecdc0591 error=0x00000000
+range.second.0x00000305.v0x00000003=0x00000000 size=0x00000088 fnv=0x49aae23d error=0x00000000
+range.mixed.0x00000000.v0x00000002=0x00000000 size=0x00000088 fnv=0xdef02d1c error=0x00000000
+range.mixed.0x00000001.v0x00000002=0x00000000 size=0x00000088 fnv=0xae9830a3 error=0x00000000
+range.mixed.0x00000002.v0x00000002=0x00000000 size=0x00000088 fnv=0xbf5d16e0 error=0x00000000
+range.mixed.0x00000003.v0x00000002=0x80070057 blob=0x00000000 "Samplers cannot be mixed with other resource types in a descriptor table (root parameter [0]).\0a\00"
+range.mixed.0x00000100.v0x00000002=0x00000000 size=0x00000088 fnv=0xf5aa598b error=0x00000000
+range.mixed.0x00000101.v0x00000002=0x00000000 size=0x00000088 fnv=0x23076962 error=0x00000000
+range.mixed.0x00000102.v0x00000002=0x00000000 size=0x00000088 fnv=0x0c9bc46f error=0x00000000
+range.mixed.0x00000103.v0x00000002=0x80070057 blob=0x00000000 "Samplers cannot be mixed with other resource types in a descriptor table (root parameter [0]).\0a\00"
+range.mixed.0x00000200.v0x00000002=0x00000000 size=0x00000088 fnv=0x9dad5947 error=0x00000000
+range.mixed.0x00000201.v0x00000002=0x00000000 size=0x00000088 fnv=0xfdf60f98 error=0x00000000
+range.mixed.0x00000202.v0x00000002=0x00000000 size=0x00000088 fnv=0x6498bfea error=0x00000000
+range.mixed.0x00000203.v0x00000002=0x80070057 blob=0x00000000 "Samplers cannot be mixed with other resource types in a descriptor table (root parameter [0]).\0a\00"
+range.mixed.0x00000300.v0x00000002=0x80070057 blob=0x00000000 "Samplers cannot be mixed with other resource types in a descriptor table (root parameter [0]).\0a\00"
+range.mixed.0x00000301.v0x00000002=0x80070057 blob=0x00000000 "Samplers cannot be mixed with other resource types in a descriptor table (root parameter [0]).\0a\00"
+range.mixed.0x00000302.v0x00000002=0x80070057 blob=0x00000000 "Samplers cannot be mixed with other resource types in a descriptor table (root parameter [0]).\0a\00"
+range.mixed.0x00000303.v0x00000002=0x00000000 size=0x00000088 fnv=0x641330a9 error=0x00000000
+table.second.0x00000000.v0x00000000=0x80070057 blob=0x00000002 "NumDescriptors cannot be 0 (descriptor table slot [1], root parameter [1]).\0a\00"
+table.second.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [1], root parameter [1]).\0a\00"
+table.second.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [1], root parameter [1]).\0a\00"
+table.second.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [1], root parameter [1]).\0a\00"
+filters.v0x00000000.0x00000000=0x00330033
+filters.v0x00000000.0x00000020=0x00000000
+filters.v0x00000000.0x00000040=0x00200000
+filters.v0x00000000.0x00000060=0x00000000
+filters.v0x00000000.0x00000080=0x00330033
+filters.v0x00000000.0x000000a0=0x00000000
+filters.v0x00000000.0x000000c0=0x00200000
+filters.v0x00000000.0x000000e0=0x00000000
+filters.v0x00000000.0x00000100=0x00330033
+filters.v0x00000000.0x00000120=0x00000000
+filters.v0x00000000.0x00000140=0x00200000
+filters.v0x00000000.0x00000160=0x00000000
+filters.v0x00000000.0x00000180=0x00330033
+filters.v0x00000000.0x000001a0=0x00000000
+filters.v0x00000000.0x000001c0=0x00200000
+filters.v0x00000000.0x000001e0=0x00000000
+filters.v0x00000000.0x00000200=0x00000000
+filters.v0x00000001.0x00000000=0x00330033
+filters.v0x00000001.0x00000020=0x00000000
+filters.v0x00000001.0x00000040=0x00200000
+filters.v0x00000001.0x00000060=0x00000000
+filters.v0x00000001.0x00000080=0x00330033
+filters.v0x00000001.0x000000a0=0x00000000
+filters.v0x00000001.0x000000c0=0x00200000
+filters.v0x00000001.0x000000e0=0x00000000
+filters.v0x00000001.0x00000100=0x00330033
+filters.v0x00000001.0x00000120=0x00000000
+filters.v0x00000001.0x00000140=0x00200000
+filters.v0x00000001.0x00000160=0x00000000
+filters.v0x00000001.0x00000180=0x00330033
+filters.v0x00000001.0x000001a0=0x00000000
+filters.v0x00000001.0x000001c0=0x00200000
+filters.v0x00000001.0x000001e0=0x00000000
+filters.v0x00000001.0x00000200=0x00000000
+filters.v0x00000002.0x00000000=0x00330033
+filters.v0x00000002.0x00000020=0x00000000
+filters.v0x00000002.0x00000040=0x00200000
+filters.v0x00000002.0x00000060=0x00000000
+filters.v0x00000002.0x00000080=0x00330033
+filters.v0x00000002.0x000000a0=0x00000000
+filters.v0x00000002.0x000000c0=0x00200000
+filters.v0x00000002.0x000000e0=0x00000000
+filters.v0x00000002.0x00000100=0x00330033
+filters.v0x00000002.0x00000120=0x00000000
+filters.v0x00000002.0x00000140=0x00200000
+filters.v0x00000002.0x00000160=0x00000000
+filters.v0x00000002.0x00000180=0x00330033
+filters.v0x00000002.0x000001a0=0x00000000
+filters.v0x00000002.0x000001c0=0x00200000
+filters.v0x00000002.0x000001e0=0x00000000
+filters.v0x00000002.0x00000200=0x00000000
+filters.v0x00000003.0x00000000=0x00330033
+filters.v0x00000003.0x00000020=0x00000000
+filters.v0x00000003.0x00000040=0x00200000
+filters.v0x00000003.0x00000060=0x00000000
+filters.v0x00000003.0x00000080=0x00330033
+filters.v0x00000003.0x000000a0=0x00000000
+filters.v0x00000003.0x000000c0=0x00200000
+filters.v0x00000003.0x000000e0=0x00000000
+filters.v0x00000003.0x00000100=0x00330033
+filters.v0x00000003.0x00000120=0x00000000
+filters.v0x00000003.0x00000140=0x00200000
+filters.v0x00000003.0x00000160=0x00000000
+filters.v0x00000003.0x00000180=0x00330033
+filters.v0x00000003.0x000001a0=0x00000000
+filters.v0x00000003.0x000001c0=0x00200000
+filters.v0x00000003.0x000001e0=0x00000000
+filters.v0x00000003.0x00000200=0x00000000
+sampler.filter.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: Filter unrecognized.\00"
+sampler.filter.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: Filter unrecognized.\00"
+sampler.filter.0x00000001.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: Filter unrecognized.\00"
+sampler.filter.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: Filter unrecognized.\00"
+sampler.address.0x00000100.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: AddressU unrecognized.\00"
+sampler.address.0x00000100.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressU unrecognized.\00"
+sampler.address.0x00000101.v0x00000001=0x00000000 size=0x00000078 fnv=0x570710bf error=0x00000000
+sampler.address.0x00000101.v0x00000003=0x00000000 size=0x0000007c fnv=0xa77f9e73 error=0x00000000
+sampler.address.0x00000102.v0x00000001=0x00000000 size=0x00000078 fnv=0x6f6f9361 error=0x00000000
+sampler.address.0x00000102.v0x00000003=0x00000000 size=0x0000007c fnv=0x590887c7 error=0x00000000
+sampler.address.0x00000103.v0x00000001=0x00000000 size=0x00000078 fnv=0x6182ae29 error=0x00000000
+sampler.address.0x00000103.v0x00000003=0x00000000 size=0x0000007c fnv=0xfc997929 error=0x00000000
+sampler.address.0x00000104.v0x00000001=0x00000000 size=0x00000078 fnv=0x5ceb301e error=0x00000000
+sampler.address.0x00000104.v0x00000003=0x00000000 size=0x0000007c fnv=0x96952108 error=0x00000000
+sampler.address.0x00000105.v0x00000001=0x00000000 size=0x00000078 fnv=0xb03b09f3 error=0x00000000
+sampler.address.0x00000105.v0x00000003=0x00000000 size=0x0000007c fnv=0xc9e80e96 error=0x00000000
+sampler.address.0x00000106.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: AddressU unrecognized.\00"
+sampler.address.0x00000106.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressU unrecognized.\00"
+sampler.address.0x00000200.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: AddressV unrecognized.\00"
+sampler.address.0x00000200.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressV unrecognized.\00"
+sampler.address.0x00000201.v0x00000001=0x00000000 size=0x00000078 fnv=0x570710bf error=0x00000000
+sampler.address.0x00000201.v0x00000003=0x00000000 size=0x0000007c fnv=0xa77f9e73 error=0x00000000
+sampler.address.0x00000202.v0x00000001=0x00000000 size=0x00000078 fnv=0x0cbef486 error=0x00000000
+sampler.address.0x00000202.v0x00000003=0x00000000 size=0x0000007c fnv=0xc70190ba error=0x00000000
+sampler.address.0x00000203.v0x00000001=0x00000000 size=0x00000078 fnv=0x004d6e41 error=0x00000000
+sampler.address.0x00000203.v0x00000003=0x00000000 size=0x0000007c fnv=0xf12adb6c error=0x00000000
+sampler.address.0x00000204.v0x00000001=0x00000000 size=0x00000078 fnv=0x8e92ec67 error=0x00000000
+sampler.address.0x00000204.v0x00000003=0x00000000 size=0x0000007c fnv=0x71e00749 error=0x00000000
+sampler.address.0x00000205.v0x00000001=0x00000000 size=0x00000078 fnv=0x3c8bce4c error=0x00000000
+sampler.address.0x00000205.v0x00000003=0x00000000 size=0x0000007c fnv=0xcba517b9 error=0x00000000
+sampler.address.0x00000206.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: AddressV unrecognized.\00"
+sampler.address.0x00000206.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressV unrecognized.\00"
+sampler.address.0x00000300.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: AddressW unrecognized.\00"
+sampler.address.0x00000300.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressW unrecognized.\00"
+sampler.address.0x00000301.v0x00000001=0x00000000 size=0x00000078 fnv=0x570710bf error=0x00000000
+sampler.address.0x00000301.v0x00000003=0x00000000 size=0x0000007c fnv=0xa77f9e73 error=0x00000000
+sampler.address.0x00000302.v0x00000001=0x00000000 size=0x00000078 fnv=0x92e4ddd5 error=0x00000000
+sampler.address.0x00000302.v0x00000003=0x00000000 size=0x0000007c fnv=0x206381b8 error=0x00000000
+sampler.address.0x00000303.v0x00000001=0x00000000 size=0x00000078 fnv=0x218a4878 error=0x00000000
+sampler.address.0x00000303.v0x00000003=0x00000000 size=0x0000007c fnv=0x614adcd1 error=0x00000000
+sampler.address.0x00000304.v0x00000001=0x00000000 size=0x00000078 fnv=0x1a4d5a53 error=0x00000000
+sampler.address.0x00000304.v0x00000003=0x00000000 size=0x0000007c fnv=0x39791564 error=0x00000000
+sampler.address.0x00000305.v0x00000001=0x00000000 size=0x00000078 fnv=0x0590d782 error=0x00000000
+sampler.address.0x00000305.v0x00000003=0x00000000 size=0x0000007c fnv=0x476806bc error=0x00000000
+sampler.address.0x00000306.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: AddressW unrecognized.\00"
+sampler.address.0x00000306.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressW unrecognized.\00"
+sampler.bias.0x00000000.v0x00000001=0x00000000 size=0x00000078 fnv=0x4807ce7f error=0x00000000
+sampler.bias.0x00000000.v0x00000003=0x00000000 size=0x0000007c fnv=0x960e4ea3 error=0x00000000
+sampler.bias.0x00000001.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -16.000002 specified.\00"
+sampler.bias.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -16.000002 specified.\00"
+sampler.bias.0x00000002.v0x00000001=0x00000000 size=0x00000078 fnv=0x6038e3ad error=0x00000000
+sampler.bias.0x00000002.v0x00000003=0x00000000 size=0x0000007c fnv=0x581a2421 error=0x00000000
+sampler.bias.0x00000003.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  15.990001 specified.\00"
+sampler.bias.0x00000003.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  15.990001 specified.\00"
+sampler.bias.0x00000004.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  16.000000 specified.\00"
+sampler.bias.0x00000004.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  16.000000 specified.\00"
+sampler.bias.0x00000005.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  1.#QNAN0 specified.\00"
+sampler.bias.0x00000005.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  1.#QNAN0 specified.\00"
+sampler.bias.0x00000006.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -1.#IND00 specified.\00"
+sampler.bias.0x00000006.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -1.#IND00 specified.\00"
+sampler.bias.0x00000007.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  1.#INF00 specified.\00"
+sampler.bias.0x00000007.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  1.#INF00 specified.\00"
+sampler.bias.0x00000008.v0x00000001=0x00000000 size=0x00000078 fnv=0xedad1683 error=0x00000000
+sampler.bias.0x00000008.v0x00000003=0x00000000 size=0x0000007c fnv=0xa9d7a621 error=0x00000000
+sampler.bias.0x00000009.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -42.000000 specified.\00"
+sampler.bias.0x00000009.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -42.000000 specified.\00"
+sampler.bias.0x0000000a.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  340282346638528859811704183484516925440.000000 specified.\00"
+sampler.bias.0x0000000a.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  340282346638528859811704183484516925440.000000 specified.\00"
+sampler.bias.0x0000000b.v0x00000001=0x00000000 size=0x00000078 fnv=0x2428b5ad error=0x00000000
+sampler.bias.0x0000000b.v0x00000003=0x00000000 size=0x0000007c fnv=0x14b87da6 error=0x00000000
+sampler.bias.0x0000000c.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -16.007812 specified.\00"
+sampler.bias.0x0000000c.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -16.007812 specified.\00"
+sampler.bias.0x0000000d.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  17.507812 specified.\00"
+sampler.bias.0x0000000d.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  17.507812 specified.\00"
+sampler.bias.0x0000000e.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -1.#INF00 specified.\00"
+sampler.bias.0x0000000e.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -1.#INF00 specified.\00"
+sampler.bias.0x0000000f.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  1.#QNAN0 specified.\00"
+sampler.bias.0x0000000f.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  1.#QNAN0 specified.\00"
+sampler.bias.0x00000010.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -1.#QNAN0 specified.\00"
+sampler.bias.0x00000010.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -1.#QNAN0 specified.\00"
+sampler.bias.0x00000011.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -16.023438 specified.\00"
+sampler.bias.0x00000011.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MipLODBias must be in the range [-16.000000 to 15.990000].  -16.023438 specified.\00"
+sampler.anisotropy.0x00000000.v0x00000001=0x00000000 size=0x00000078 fnv=0x58acc191 error=0x00000000
+sampler.anisotropy.0x00000000.v0x00000003=0x00000000 size=0x0000007c fnv=0xd9d53618 error=0x00000000
+sampler.anisotropy.0x00000010.v0x00000001=0x00000000 size=0x00000078 fnv=0xa02d72ba error=0x00000000
+sampler.anisotropy.0x00000010.v0x00000003=0x00000000 size=0x0000007c fnv=0x140b498e error=0x00000000
+sampler.anisotropy.0x00000001.v0x00000001=0x00000000 size=0x00000078 fnv=0x570710bf error=0x00000000
+sampler.anisotropy.0x00000001.v0x00000003=0x00000000 size=0x0000007c fnv=0xa77f9e73 error=0x00000000
+sampler.anisotropy.0x00000011.v0x00000001=0x00000000 size=0x00000078 fnv=0x2408f0c2 error=0x00000000
+sampler.anisotropy.0x00000011.v0x00000003=0x00000000 size=0x0000007c fnv=0xdf83c5f7 error=0x00000000
+sampler.anisotropy.0x00000002.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MaxAnisotropy must be in the range [0 to 16].  17 specified.\00"
+sampler.anisotropy.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MaxAnisotropy must be in the range [0 to 16].  17 specified.\00"
+sampler.anisotropy.0x00000012.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MaxAnisotropy must be in the range [0 to 16].  17 specified.\00"
+sampler.anisotropy.0x00000012.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MaxAnisotropy must be in the range [0 to 16].  17 specified.\00"
+sampler.comparison.0x00000000.v0x00000001=0x00000000 size=0x00000078 fnv=0x7b52eaec error=0x00000000
+sampler.comparison.0x00000000.v0x00000003=0x00000000 size=0x0000007c fnv=0x2f238fc7 error=0x00000000
+sampler.comparison.0x00000010.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: ComparisonFunc unrecognized.\00"
+sampler.comparison.0x00000010.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: ComparisonFunc unrecognized.\00"
+sampler.comparison.0x00000001.v0x00000001=0x00000000 size=0x00000078 fnv=0x570710bf error=0x00000000
+sampler.comparison.0x00000001.v0x00000003=0x00000000 size=0x0000007c fnv=0xa77f9e73 error=0x00000000
+sampler.comparison.0x00000011.v0x00000001=0x00000000 size=0x00000078 fnv=0xf814c54d error=0x00000000
+sampler.comparison.0x00000011.v0x00000003=0x00000000 size=0x0000007c fnv=0x4f305bd5 error=0x00000000
+sampler.comparison.0x00000002.v0x00000001=0x00000000 size=0x00000078 fnv=0x898d5f68 error=0x00000000
+sampler.comparison.0x00000002.v0x00000003=0x00000000 size=0x0000007c fnv=0x6f70ef7d error=0x00000000
+sampler.comparison.0x00000012.v0x00000001=0x00000000 size=0x00000078 fnv=0x8f44db02 error=0x00000000
+sampler.comparison.0x00000012.v0x00000003=0x00000000 size=0x0000007c fnv=0x1722fbaf error=0x00000000
+sampler.comparison.0x00000003.v0x00000001=0x00000000 size=0x00000078 fnv=0xddd35d00 error=0x00000000
+sampler.comparison.0x00000003.v0x00000003=0x00000000 size=0x0000007c fnv=0xb8f5bc21 error=0x00000000
+sampler.comparison.0x00000013.v0x00000001=0x00000000 size=0x00000078 fnv=0x6491d1ad error=0x00000000
+sampler.comparison.0x00000013.v0x00000003=0x00000000 size=0x0000007c fnv=0x062ef07b error=0x00000000
+sampler.comparison.0x00000004.v0x00000001=0x00000000 size=0x00000078 fnv=0x91f529ef error=0x00000000
+sampler.comparison.0x00000004.v0x00000003=0x00000000 size=0x0000007c fnv=0xd4c3a9c0 error=0x00000000
+sampler.comparison.0x00000014.v0x00000001=0x00000000 size=0x00000078 fnv=0x96b1e5df error=0x00000000
+sampler.comparison.0x00000014.v0x00000003=0x00000000 size=0x0000007c fnv=0x02aa6b09 error=0x00000000
+sampler.comparison.0x00000005.v0x00000001=0x00000000 size=0x00000078 fnv=0xfd823919 error=0x00000000
+sampler.comparison.0x00000005.v0x00000003=0x00000000 size=0x0000007c fnv=0xffa5da83 error=0x00000000
+sampler.comparison.0x00000015.v0x00000001=0x00000000 size=0x00000078 fnv=0x6a28d39f error=0x00000000
+sampler.comparison.0x00000015.v0x00000003=0x00000000 size=0x0000007c fnv=0x7fb4f585 error=0x00000000
+sampler.comparison.0x00000006.v0x00000001=0x00000000 size=0x00000078 fnv=0xe66bf6da error=0x00000000
+sampler.comparison.0x00000006.v0x00000003=0x00000000 size=0x0000007c fnv=0x15a2c97b error=0x00000000
+sampler.comparison.0x00000016.v0x00000001=0x00000000 size=0x00000078 fnv=0x51453146 error=0x00000000
+sampler.comparison.0x00000016.v0x00000003=0x00000000 size=0x0000007c fnv=0x900aa44f error=0x00000000
+sampler.comparison.0x00000007.v0x00000001=0x00000000 size=0x00000078 fnv=0xe607c707 error=0x00000000
+sampler.comparison.0x00000007.v0x00000003=0x00000000 size=0x0000007c fnv=0x6c73ef74 error=0x00000000
+sampler.comparison.0x00000017.v0x00000001=0x00000000 size=0x00000078 fnv=0x0b12141b error=0x00000000
+sampler.comparison.0x00000017.v0x00000003=0x00000000 size=0x0000007c fnv=0x2afdf09a error=0x00000000
+sampler.comparison.0x00000008.v0x00000001=0x00000000 size=0x00000078 fnv=0xc9998cfb error=0x00000000
+sampler.comparison.0x00000008.v0x00000003=0x00000000 size=0x0000007c fnv=0x928ed11c error=0x00000000
+sampler.comparison.0x00000018.v0x00000001=0x00000000 size=0x00000078 fnv=0x3fdcca16 error=0x00000000
+sampler.comparison.0x00000018.v0x00000003=0x00000000 size=0x0000007c fnv=0x68e8e1fd error=0x00000000
+sampler.comparison.0x00000009.v0x00000001=0x00000000 size=0x00000078 fnv=0x5e277bf8 error=0x00000000
+sampler.comparison.0x00000009.v0x00000003=0x00000000 size=0x0000007c fnv=0xd342d01e error=0x00000000
+sampler.comparison.0x00000019.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: ComparisonFunc unrecognized.\00"
+sampler.comparison.0x00000019.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: ComparisonFunc unrecognized.\00"
+sampler.border.0x00000000.v0x00000001=0x00000000 size=0x00000078 fnv=0x570710bf error=0x00000000
+sampler.border.0x00000000.v0x00000003=0x00000000 size=0x0000007c fnv=0xa77f9e73 error=0x00000000
+sampler.border.0x00000001.v0x00000001=0x00000000 size=0x00000078 fnv=0x7ca3de32 error=0x00000000
+sampler.border.0x00000001.v0x00000003=0x00000000 size=0x0000007c fnv=0xdee6e647 error=0x00000000
+sampler.border.0x00000002.v0x00000001=0x00000000 size=0x00000078 fnv=0xc1ba76c5 error=0x00000000
+sampler.border.0x00000002.v0x00000003=0x00000000 size=0x0000007c fnv=0x61a179ff error=0x00000000
+sampler.border.0x00000003.v0x00000001=0x00000000 size=0x00000078 fnv=0xd9ef745d error=0x00000000
+sampler.border.0x00000003.v0x00000003=0x00000000 size=0x0000007c fnv=0x95ff32a0 error=0x00000000
+sampler.border.0x00000004.v0x00000001=0x00000000 size=0x00000078 fnv=0xa90ed5fa error=0x00000000
+sampler.border.0x00000004.v0x00000003=0x00000000 size=0x0000007c fnv=0xf6d52843 error=0x00000000
+sampler.border.0x00000005.v0x00000001=0x00000000 size=0x00000078 fnv=0x8914b44f error=0x00000000
+sampler.border.0x00000005.v0x00000003=0x00000000 size=0x0000007c fnv=0xdb8537d9 error=0x00000000
+sampler.border.0x00000006.v0x00000001=0x00000000 size=0x00000078 fnv=0xc49e8bb2 error=0x00000000
+sampler.border.0x00000006.v0x00000003=0x00000000 size=0x0000007c fnv=0x20826f30 error=0x00000000
+sampler.min.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MinLOD be in the range [-INF to +INF].  1.#QNAN0 specified.\00"
+sampler.min.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MinLOD be in the range [-INF to +INF].  1.#QNAN0 specified.\00"
+sampler.max.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "MaxLOD be in the range [-INF to +INF].  1.#QNAN0 specified.\00"
+sampler.max.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "MaxLOD be in the range [-INF to +INF].  1.#QNAN0 specified.\00"
+sampler.min.0x00000001.v0x00000001=0x00000000 size=0x00000078 fnv=0x3a6295b8 error=0x00000000
+sampler.min.0x00000001.v0x00000003=0x00000000 size=0x0000007c fnv=0x443ea06d error=0x00000000
+sampler.max.0x00000001.v0x00000001=0x00000000 size=0x00000078 fnv=0x1a2334e4 error=0x00000000
+sampler.max.0x00000001.v0x00000003=0x00000000 size=0x0000007c fnv=0x0a7c8983 error=0x00000000
+sampler.min.0x00000002.v0x00000001=0x00000000 size=0x00000078 fnv=0x6fce69b3 error=0x00000000
+sampler.min.0x00000002.v0x00000003=0x00000000 size=0x0000007c fnv=0xcff5e074 error=0x00000000
+sampler.max.0x00000002.v0x00000001=0x00000000 size=0x00000078 fnv=0x349b4e1c error=0x00000000
+sampler.max.0x00000002.v0x00000003=0x00000000 size=0x0000007c fnv=0x7cbbecd0 error=0x00000000
+sampler.min.0x00000003.v0x00000001=0x00000000 size=0x00000078 fnv=0x78e9df3d error=0x00000000
+sampler.min.0x00000003.v0x00000003=0x00000000 size=0x0000007c fnv=0x6b59d678 error=0x00000000
+sampler.max.0x00000003.v0x00000001=0x00000000 size=0x00000078 fnv=0x4b7fa2bf error=0x00000000
+sampler.max.0x00000003.v0x00000003=0x00000000 size=0x0000007c fnv=0xa6b79bc9 error=0x00000000
+sampler.min.0x00000004.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MinLOD be in the range [-INF to +INF].  -1.#QNAN0 specified.\00"
+sampler.min.0x00000004.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MinLOD be in the range [-INF to +INF].  -1.#QNAN0 specified.\00"
+sampler.max.0x00000004.v0x00000001=0x80070057 blob=0x00000000 "MaxLOD be in the range [-INF to +INF].  -1.#QNAN0 specified.\00"
+sampler.max.0x00000004.v0x00000003=0x80070057 blob=0x00000000 "MaxLOD be in the range [-INF to +INF].  -1.#QNAN0 specified.\00"
+sampler.flags.0x00000000.v0x00000003=0x00000000 size=0x0000007c fnv=0x12b90f1c error=0x00000000
+sampler.flags.0x00000001.v0x00000003=0x00000000 size=0x0000007c fnv=0x34c78af1 error=0x00000000
+sampler.flags.0x00000002.v0x00000003=0x00000000 size=0x0000007c fnv=0xe00c9610 error=0x00000000
+sampler.flags.0x00000003.v0x00000003=0x00000000 size=0x0000007c fnv=0x2ff3ab3a error=0x00000000
+sampler.flags.0x00000004.v0x00000003=0x00000000 size=0x0000007c fnv=0xb749c9fc error=0x00000000
+sampler.flags.0x00000005.v0x00000003=0x00000000 size=0x0000007c fnv=0xa30ec010 error=0x00000000
+sampler.flags.0x00000100.v0x00000003=0x00000000 size=0x0000007c fnv=0xca9e1451 error=0x00000000
+sampler.flags.0x00000101.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+sampler.flags.0x00000102.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+sampler.flags.0x00000103.v0x00000003=0x00000000 size=0x0000007c fnv=0xf01cb409 error=0x00000000
+sampler.flags.0x00000104.v0x00000003=0x00000000 size=0x0000007c fnv=0xfeebf239 error=0x00000000
+sampler.flags.0x00000105.v0x00000003=0x80070057 blob=0x00000000 "Border color is invalid, see D3D12_STATIC_BORDER_COLOR for valid values\00"
+sampler.flags.0x00000200.v0x00000003=0x00000000 size=0x0000007c fnv=0x6a34785d error=0x00000000
+sampler.flags.0x00000201.v0x00000003=0x00000000 size=0x0000007c fnv=0x15dbced9 error=0x00000000
+sampler.flags.0x00000202.v0x00000003=0x00000000 size=0x0000007c fnv=0x2f28fc54 error=0x00000000
+sampler.flags.0x00000203.v0x00000003=0x00000000 size=0x0000007c fnv=0x8fc1690a error=0x00000000
+sampler.flags.0x00000204.v0x00000003=0x00000000 size=0x0000007c fnv=0xd3dfddb6 error=0x00000000
+sampler.flags.0x00000205.v0x00000003=0x80070057 blob=0x00000000 "Border color is invalid, see D3D12_STATIC_BORDER_COLOR for valid values\00"
+sampler.flags.0x00000300.v0x00000003=0x00000000 size=0x0000007c fnv=0x1a7c6786 error=0x00000000
+sampler.flags.0x00000301.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+sampler.flags.0x00000302.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+sampler.flags.0x00000303.v0x00000003=0x00000000 size=0x0000007c fnv=0x3976f5a6 error=0x00000000
+sampler.flags.0x00000304.v0x00000003=0x00000000 size=0x0000007c fnv=0xac8ff3be error=0x00000000
+sampler.flags.0x00000305.v0x00000003=0x80070057 blob=0x00000000 "Border color is invalid, see D3D12_STATIC_BORDER_COLOR for valid values\00"
+sampler.flags.0x00000400.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000401.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000402.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000403.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000404.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000405.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000500.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000501.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000502.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000503.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000504.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000505.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000600.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000601.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000602.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000603.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000604.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000605.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000700.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000701.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000702.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000703.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000704.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+sampler.flags.0x00000705.v0x00000003=0x80070057 blob=0x00000000 "Sampler flags contain invalid value. See D3D12_SAMPLER_FLAGS.\00"
+unnormalized.filter=0x00000000
+unnormalized.filter=0x00000014
+unnormalized.filter=0x00000100
+unnormalized.filter=0x00000114
+unnormalized.filter=0x00000180
+unnormalized.filter=0x00000194
+unnormalized.address.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressU unrecognized.\00"
+unnormalized.address.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressU unrecognized.\00"
+unnormalized.address.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressU unrecognized.\00"
+unnormalized.address.0x00000003.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressU unrecognized.\00"
+unnormalized.address.0x00000004.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressU unrecognized.\00"
+unnormalized.address.0x00000005.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressU unrecognized.\00"
+unnormalized.address.0x00000100.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressV unrecognized.\00"
+unnormalized.address.0x00000101.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000102.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000103.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000104.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000105.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000200.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressV unrecognized.\00"
+unnormalized.address.0x00000201.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000202.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000203.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000204.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000205.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000300.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressV unrecognized.\00"
+unnormalized.address.0x00000301.v0x00000003=0x80070057 blob=0x00000000 "AddressV is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000302.v0x00000003=0x80070057 blob=0x00000000 "AddressV is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000303.v0x00000003=0x00000000 size=0x0000007c fnv=0x6a34785d error=0x00000000
+unnormalized.address.0x00000304.v0x00000003=0x00000000 size=0x0000007c fnv=0xb7903cf3 error=0x00000000
+unnormalized.address.0x00000305.v0x00000003=0x80070057 blob=0x00000000 "AddressV is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000400.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressV unrecognized.\00"
+unnormalized.address.0x00000401.v0x00000003=0x80070057 blob=0x00000000 "AddressV is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000402.v0x00000003=0x80070057 blob=0x00000000 "AddressV is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000403.v0x00000003=0x00000000 size=0x0000007c fnv=0xe50bdeb4 error=0x00000000
+unnormalized.address.0x00000404.v0x00000003=0x00000000 size=0x0000007c fnv=0x2650310d error=0x00000000
+unnormalized.address.0x00000405.v0x00000003=0x80070057 blob=0x00000000 "AddressV is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000500.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: AddressV unrecognized.\00"
+unnormalized.address.0x00000501.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000502.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000503.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000504.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.address.0x00000505.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+unnormalized.lod.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+unnormalized.lod.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+unnormalized.lod.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+unnormalized.lod.0x00000003.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+overlap.kinds.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.kinds.0x00000001.v0x00000002=0x00000000 size=0x0000009c fnv=0x185bf691 error=0x00000000
+overlap.kinds.0x00000002.v0x00000002=0x00000000 size=0x0000009c fnv=0xb7dff3eb error=0x00000000
+overlap.kinds.0x00000003.v0x00000002=0x00000000 size=0x0000009c fnv=0xa26bf422 error=0x00000000
+overlap.kinds.0x00000004.v0x00000002=0x00000000 size=0x00000088 fnv=0xc37ad7e9 error=0x00000000
+overlap.kinds.0x00000005.v0x00000002=0x00000000 size=0x00000088 fnv=0x123e0573 error=0x00000000
+overlap.kinds.0x00000006.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility PIXEL) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.kinds.0x00000007.v0x00000002=0x00000000 size=0x00000088 fnv=0xa95d6288 error=0x00000000
+overlap.kinds.0x00000008.v0x00000002=0x00000000 size=0x000000a4 fnv=0x195ce845 error=0x00000000
+overlap.kinds.0x00000100.v0x00000002=0x00000000 size=0x0000009c fnv=0x7af7244f error=0x00000000
+overlap.kinds.0x00000101.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type UAV (root parameter [1], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.kinds.0x00000102.v0x00000002=0x00000000 size=0x0000009c fnv=0x0182d760 error=0x00000000
+overlap.kinds.0x00000103.v0x00000002=0x00000000 size=0x0000009c fnv=0xd95a196f error=0x00000000
+overlap.kinds.0x00000104.v0x00000002=0x00000000 size=0x00000088 fnv=0x2559c574 error=0x00000000
+overlap.kinds.0x00000105.v0x00000002=0x00000000 size=0x00000088 fnv=0x6d197397 error=0x00000000
+overlap.kinds.0x00000106.v0x00000002=0x00000000 size=0x00000088 fnv=0x4cd7146a error=0x00000000
+overlap.kinds.0x00000107.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type UAV (root parameter [1], visibility PIXEL) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.kinds.0x00000108.v0x00000002=0x00000000 size=0x000000a4 fnv=0xe433550d error=0x00000000
+overlap.kinds.0x00000200.v0x00000002=0x00000000 size=0x0000009c fnv=0x963dc6f0 error=0x00000000
+overlap.kinds.0x00000201.v0x00000002=0x00000000 size=0x0000009c fnv=0x78a30cac error=0x00000000
+overlap.kinds.0x00000202.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.kinds.0x00000203.v0x00000002=0x00000000 size=0x0000009c fnv=0x99b51b06 error=0x00000000
+overlap.kinds.0x00000204.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility PIXEL) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.kinds.0x00000205.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility PIXEL) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.kinds.0x00000206.v0x00000002=0x00000000 size=0x00000088 fnv=0x002e8dd4 error=0x00000000
+overlap.kinds.0x00000207.v0x00000002=0x00000000 size=0x00000088 fnv=0x96e5ae50 error=0x00000000
+overlap.kinds.0x00000208.v0x00000002=0x00000000 size=0x000000a4 fnv=0x22b782a0 error=0x00000000
+overlap.kinds.0x00000300.v0x00000002=0x00000000 size=0x0000009c fnv=0x59696c95 error=0x00000000
+overlap.kinds.0x00000301.v0x00000002=0x00000000 size=0x0000009c fnv=0xf8d4a2eb error=0x00000000
+overlap.kinds.0x00000302.v0x00000002=0x00000000 size=0x0000009c fnv=0xc0c32d99 error=0x00000000
+overlap.kinds.0x00000303.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SAMPLER (root parameter [1], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.kinds.0x00000304.v0x00000002=0x00000000 size=0x00000088 fnv=0x6977193d error=0x00000000
+overlap.kinds.0x00000305.v0x00000002=0x00000000 size=0x00000088 fnv=0xccb21c61 error=0x00000000
+overlap.kinds.0x00000306.v0x00000002=0x00000000 size=0x00000088 fnv=0x8b007aca error=0x00000000
+overlap.kinds.0x00000307.v0x00000002=0x00000000 size=0x00000088 fnv=0x292e55af error=0x00000000
+overlap.kinds.0x00000308.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SAMPLER (static sampler [0], visibility PIXEL) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.kinds.0x00000400.v0x00000002=0x00000000 size=0x00000088 fnv=0x78c272d2 error=0x00000000
+overlap.kinds.0x00000401.v0x00000002=0x00000000 size=0x00000088 fnv=0xa0117364 error=0x00000000
+overlap.kinds.0x00000402.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+overlap.kinds.0x00000403.v0x00000002=0x00000000 size=0x00000088 fnv=0xe6cc03ee error=0x00000000
+overlap.kinds.0x00000404.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility PIXEL) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+overlap.kinds.0x00000405.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility PIXEL) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+overlap.kinds.0x00000406.v0x00000002=0x00000000 size=0x00000074 fnv=0x04609ed1 error=0x00000000
+overlap.kinds.0x00000407.v0x00000002=0x00000000 size=0x00000074 fnv=0x7938d41c error=0x00000000
+overlap.kinds.0x00000408.v0x00000002=0x00000000 size=0x00000090 fnv=0xc3f454bd error=0x00000000
+overlap.kinds.0x00000500.v0x00000002=0x00000000 size=0x00000088 fnv=0xaab40933 error=0x00000000
+overlap.kinds.0x00000501.v0x00000002=0x00000000 size=0x00000088 fnv=0xa1aaf5c4 error=0x00000000
+overlap.kinds.0x00000502.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+overlap.kinds.0x00000503.v0x00000002=0x00000000 size=0x00000088 fnv=0x4a70999a error=0x00000000
+overlap.kinds.0x00000504.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility PIXEL) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+overlap.kinds.0x00000505.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility PIXEL) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+overlap.kinds.0x00000506.v0x00000002=0x00000000 size=0x00000074 fnv=0x1bbdbc62 error=0x00000000
+overlap.kinds.0x00000507.v0x00000002=0x00000000 size=0x00000074 fnv=0xf9107094 error=0x00000000
+overlap.kinds.0x00000508.v0x00000002=0x00000000 size=0x00000090 fnv=0xb9d36ac3 error=0x00000000
+overlap.kinds.0x00000600.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+overlap.kinds.0x00000601.v0x00000002=0x00000000 size=0x00000088 fnv=0x6d0cbe3b error=0x00000000
+overlap.kinds.0x00000602.v0x00000002=0x00000000 size=0x00000088 fnv=0x2ba75db2 error=0x00000000
+overlap.kinds.0x00000603.v0x00000002=0x00000000 size=0x00000088 fnv=0xb15fc72b error=0x00000000
+overlap.kinds.0x00000604.v0x00000002=0x00000000 size=0x00000074 fnv=0x92f51de8 error=0x00000000
+overlap.kinds.0x00000605.v0x00000002=0x00000000 size=0x00000074 fnv=0x19e637c9 error=0x00000000
+overlap.kinds.0x00000606.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility PIXEL) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+overlap.kinds.0x00000607.v0x00000002=0x00000000 size=0x00000074 fnv=0xdb7961fd error=0x00000000
+overlap.kinds.0x00000608.v0x00000002=0x00000000 size=0x00000090 fnv=0x2398ae5c error=0x00000000
+overlap.kinds.0x00000700.v0x00000002=0x00000000 size=0x00000088 fnv=0x9d40b55f error=0x00000000
+overlap.kinds.0x00000701.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type UAV (root parameter [1], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+overlap.kinds.0x00000702.v0x00000002=0x00000000 size=0x00000088 fnv=0x9e0e4ac6 error=0x00000000
+overlap.kinds.0x00000703.v0x00000002=0x00000000 size=0x00000088 fnv=0xe10f547d error=0x00000000
+overlap.kinds.0x00000704.v0x00000002=0x00000000 size=0x00000074 fnv=0x4926928b error=0x00000000
+overlap.kinds.0x00000705.v0x00000002=0x00000000 size=0x00000074 fnv=0xfe1dd0f8 error=0x00000000
+overlap.kinds.0x00000706.v0x00000002=0x00000000 size=0x00000074 fnv=0xb4276ffe error=0x00000000
+overlap.kinds.0x00000707.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type UAV (root parameter [1], visibility PIXEL) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+overlap.kinds.0x00000708.v0x00000002=0x00000000 size=0x00000090 fnv=0x9eae2d0f error=0x00000000
+overlap.kinds.0x00000800.v0x00000002=0x00000000 size=0x000000a4 fnv=0xeee1856d error=0x00000000
+overlap.kinds.0x00000801.v0x00000002=0x00000000 size=0x000000a4 fnv=0xf710e4f9 error=0x00000000
+overlap.kinds.0x00000802.v0x00000002=0x00000000 size=0x000000a4 fnv=0xa1474b3f error=0x00000000
+overlap.kinds.0x00000803.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SAMPLER (static sampler [0], visibility ALL) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.kinds.0x00000804.v0x00000002=0x00000000 size=0x00000090 fnv=0xb18609b3 error=0x00000000
+overlap.kinds.0x00000805.v0x00000002=0x00000000 size=0x00000090 fnv=0xdfb5c6bf error=0x00000000
+overlap.kinds.0x00000806.v0x00000002=0x00000000 size=0x00000090 fnv=0xbc23aabf error=0x00000000
+overlap.kinds.0x00000807.v0x00000002=0x00000000 size=0x00000090 fnv=0x04030aec error=0x00000000
+overlap.kinds.0x00000808.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SAMPLER (static sampler [1], visibility PIXEL) overlaps with another shader register range (static sampler [0], visibility ALL).\0a\00"
+overlap.visibility.0x00000000=0x00000000
+overlap.stage.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility ALL) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+overlap.visibility.0x00000001=0x000000fc
+overlap.stage.0x00000001.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility VERTEX) overlaps with another shader register range (root parameter [0], visibility VERTEX).\0a\00"
+overlap.visibility.0x00000002=0x000000fa
+overlap.stage.0x00000002.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility HULL) overlaps with another shader register range (root parameter [0], visibility HULL).\0a\00"
+overlap.visibility.0x00000003=0x000000f6
+overlap.stage.0x00000003.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility DOMAIN) overlaps with another shader register range (root parameter [0], visibility DOMAIN).\0a\00"
+overlap.visibility.0x00000004=0x000000ee
+overlap.stage.0x00000004.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility GEOMETRY) overlaps with another shader register range (root parameter [0], visibility GEOMETRY).\0a\00"
+overlap.visibility.0x00000005=0x000000de
+overlap.stage.0x00000005.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility PIXEL) overlaps with another shader register range (root parameter [0], visibility PIXEL).\0a\00"
+overlap.visibility.0x00000006=0x000000be
+overlap.stage.0x00000006.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility AMPLIFICATION) overlaps with another shader register range (root parameter [0], visibility AMPLIFICATION).\0a\00"
+overlap.visibility.0x00000007=0x0000007e
+overlap.stage.0x00000007.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility MESH) overlaps with another shader register range (root parameter [0], visibility MESH).\0a\00"
+overlap.spans.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000001.v0x00000002=0x00000000 size=0x0000009c fnv=0x33503ba3 error=0x00000000
+overlap.spans.0x00000002.v0x00000002=0x00000000 size=0x0000009c fnv=0xe4ee4159 error=0x00000000
+overlap.spans.0x00000003.v0x00000002=0x00000000 size=0x0000009c fnv=0x4667f2c8 error=0x00000000
+overlap.spans.0x00000004.v0x00000002=0x00000000 size=0x0000009c fnv=0x022f2f35 error=0x00000000
+overlap.spans.0x00000005.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000100.v0x00000002=0x00000000 size=0x0000009c fnv=0x67c0dac5 error=0x00000000
+overlap.spans.0x00000101.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000102.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000103.v0x00000002=0x00000000 size=0x0000009c fnv=0x9c64f96e error=0x00000000
+overlap.spans.0x00000104.v0x00000002=0x00000000 size=0x0000009c fnv=0x247a8bf5 error=0x00000000
+overlap.spans.0x00000105.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000200.v0x00000002=0x00000000 size=0x0000009c fnv=0xe74f8a10 error=0x00000000
+overlap.spans.0x00000201.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000202.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000203.v0x00000002=0x00000000 size=0x0000009c fnv=0x977edd94 error=0x00000000
+overlap.spans.0x00000204.v0x00000002=0x00000000 size=0x0000009c fnv=0x8694be34 error=0x00000000
+overlap.spans.0x00000205.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000300.v0x00000002=0x00000000 size=0x0000009c fnv=0x58125c4b error=0x00000000
+overlap.spans.0x00000301.v0x00000002=0x00000000 size=0x0000009c fnv=0x53600d56 error=0x00000000
+overlap.spans.0x00000302.v0x00000002=0x00000000 size=0x0000009c fnv=0x1b28cd5b error=0x00000000
+overlap.spans.0x00000303.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000304.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000305.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000400.v0x00000002=0x00000000 size=0x0000009c fnv=0xf471ce10 error=0x00000000
+overlap.spans.0x00000401.v0x00000002=0x00000000 size=0x0000009c fnv=0x9efbc63f error=0x00000000
+overlap.spans.0x00000402.v0x00000002=0x00000000 size=0x0000009c fnv=0x52ef5669 error=0x00000000
+overlap.spans.0x00000403.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000404.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000405.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000500.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000501.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000502.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000503.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000504.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.spans.0x00000505.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [1], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.space.0x00000000.v0x00000002=0x00000000 size=0x0000009c fnv=0x53b960d2 error=0x00000000
+overlap.inside.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [0], visibility VERTEX, descriptor table slot [2]) overlaps with another shader register range (root parameter[0], visibility VERTEX, descriptor table slot [0]).\0a\00"
+overlap.first.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[2], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.first.0x00000001.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility PIXEL, descriptor table slot [0]).\0a\00"
+overlap.first.0x00000002.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility PIXEL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000101.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000102.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000103.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000104.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000105.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000106.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000107.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000201.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000202.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000203.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000204.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000205.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000206.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000207.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000301.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000302.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000303.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000304.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000305.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000306.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000307.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000401.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000402.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000403.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000404.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000405.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000406.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000407.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000501.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000502.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000503.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000504.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000505.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000506.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000507.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000601.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000602.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000603.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000604.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000605.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000606.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000607.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000701.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000702.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000703.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000704.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000705.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000706.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.which.0x00000707.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [2], visibility ALL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000001.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility PIXEL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000100.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000101.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[0], visibility PIXEL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000200.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000201.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility PIXEL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000300.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[2], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000301.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[2], visibility PIXEL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000400.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000401.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[1], visibility PIXEL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000500.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[2], visibility ALL, descriptor table slot [0]).\0a\00"
+overlap.turn.0x00000501.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [3], visibility PIXEL, descriptor table slot [0]) overlaps with another shader register range (root parameter[2], visibility PIXEL, descriptor table slot [0]).\0a\00"
+overlap.samplers.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SAMPLER (static sampler [1], visibility HULL) overlaps with another shader register range (static sampler [0], visibility ALL).\0a\00"
+warned.type.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 9 (root parameter [1]).\0a\00"
+warned.sampler.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: Filter unrecognized.\00"
+warned.flags.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Unsupported bit-flag set (root signature flags 1000).\0a\00"
+order.0x00000000.v0x00000002=0x80070057 blob=0x00000000 error=0x00000000
+order.0x00000001.v0x00000002=0x80070057 blob=0x00000000 error=0x00000000
+order.0x00000002.v0x00000002=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 9 (root parameter [0]).\0a\00"
+order.0x00000003.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility ALL) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+order.0x00000004.v0x00000002=0x80070057 blob=0x00000000 "Root descriptor flags cannot specify more than one DATA_* flag at a time (root descriptor flags 6).\0a\00"
+order.0x00000005.v0x00000002=0x80070057 blob=0x00000000 "Unsupported RangeType value 9 (descriptor table slot [1], root parameter [0]).\0a\00"
+order.0x00000006.v0x00000002=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [0], root parameter [0]).\0a\00"
+order.0x00000007.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DESCRIPTOR_* flag at a time (descriptor range flags 10007).\0a\00"
+order.0x00000008.v0x00000002=0x80070057 blob=0x00000000 "Static sampler: AddressU unrecognized.\00"
+order.0x00000009.v0x00000002=0x80070057 blob=0x00000000 "Static sampler: MaxAnisotropy must be in the range [0 to 16].  17 specified.\00"
+order.0x0000000a.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type CBV (root parameter [1], visibility ALL) overlaps with another shader register range (root parameter [0], visibility ALL).\0a\00"
+order.0x0000000b.v0x00000002=0x00000000 size=0x00000074 fnv=0x3861d7c4 "Root constants Num32BitValues should be > 0.\0a\00"
+order.table.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [0], visibility ALL, descriptor table slot [1]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+order.table.0x00000001.v0x00000002=0x80070057 blob=0x00000000 "Descriptor range flags cannot specify more than one DATA_* flag at a time (descriptor range flags 6).\0a\00"
+order.table.0x00000002.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [0], visibility ALL, descriptor table slot [1]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+order.table.0x00000003.v0x00000002=0x80070057 blob=0x00000000 "Shader register range of type SRV (root parameter [0], visibility ALL, descriptor table slot [1]) overlaps with another shader register range (root parameter[0], visibility ALL, descriptor table slot [0]).\0a\00"
+order.range.0x00000000.v0x00000002=0x80070057 blob=0x00000000 "Samplers cannot be mixed with other resource types in a descriptor table (root parameter [0]).\0a\00"
+order.range.0x00000001.v0x00000002=0x80070057 blob=0x00000000 "Unsupported RangeType value 9 (descriptor table slot [1], root parameter [0]).\0a\00"
+order.range.0x00000002.v0x00000002=0x80070057 blob=0x00000000 "NumDescriptors cannot be 0 (descriptor table slot [1], root parameter [0]).\0a\00"
+order.range.0x00000003.v0x00000002=0x80070057 blob=0x00000000 "Cannot append range with implicit lower bound after an unbounded range (descriptor table slot [1], root parameter [0]).\0a\00"
+order.range.0x00000004.v0x00000002=0x80070057 blob=0x00000000 "Overflow for shader register range: BaseShaderRegister=4294967295, NumDescriptor=2; (descriptor table slot [1], root parameter [0]).\0a\00"
+order.range.0x00000005.v0x00000002=0x80070057 blob=0x00000000 "Unsupported RangeType value 9 (descriptor table slot [1], root parameter [0]).\0a\00"
+order.unnormalized.0x00000000.v0x00000003=0x00000000 size=0x0000007c fnv=0x3976f5a6 error=0x00000000
+order.unnormalized.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+order.unnormalized.0x00000003.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x00000004.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+order.unnormalized.0x00000005.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x00000006.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+order.unnormalized.0x00000007.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x00000008.v0x00000003=0x80070057 blob=0x00000000 "AddressV is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+order.unnormalized.0x00000009.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x0000000a.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+order.unnormalized.0x0000000b.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x0000000c.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+order.unnormalized.0x0000000d.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x0000000e.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+order.unnormalized.0x0000000f.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x00000010.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000011.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000012.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000013.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000014.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000015.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000016.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000017.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000018.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000019.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000001a.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000001b.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000001c.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000001d.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000001e.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000001f.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000020.v0x00000003=0x80070057 blob=0x00000000 "Shader register range of type SAMPLER (static sampler [1], visibility ALL) overlaps with another shader register range (static sampler [0], visibility ALL).\0a\00"
+order.unnormalized.0x00000021.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x00000022.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+order.unnormalized.0x00000023.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x00000024.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+order.unnormalized.0x00000025.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x00000026.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+order.unnormalized.0x00000027.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x00000028.v0x00000003=0x80070057 blob=0x00000000 "AddressV is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+order.unnormalized.0x00000029.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x0000002a.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+order.unnormalized.0x0000002b.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x0000002c.v0x00000003=0x80070057 blob=0x00000000 "AddressU is invalid with non-normalized coordinate sampling. AddressU and AddressV must be either CLAMP or BORDER.\00"
+order.unnormalized.0x0000002d.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x0000002e.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+order.unnormalized.0x0000002f.v0x00000003=0x80070057 blob=0x00000000 "Filter is invalid with non-normalized coordinate sampling. MIN and MAG must be equal, MIP must be point, and Filter cannot be comparison or anisotropy.\00"
+order.unnormalized.0x00000030.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000031.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000032.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000033.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000034.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000035.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000036.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000037.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000038.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x00000039.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000003a.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000003b.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000003c.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000003d.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000003e.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.unnormalized.0x0000003f.v0x00000003=0x80070057 blob=0x00000000 "Floating point border color is invalid when D3D12_SAMPLER_FLAG_UINT_BORDER_COLOR is specified. *_UINT border colors can still be used without this flag in static samplers, but if specified, then a *_UINT color must be set.\00"
+order.local.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: 5 (root parameter [0]).\0a\00"
+order.local.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: 5 (root parameter [0]).\0a\00"
+order.local.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "Local root signatures only support shader visibility flag D3D12_SHADER_VISIBILITY_ALL.  ShaderVisibility value: 5 (root parameter [0]).\0a\00"
+order.local.0x00000003.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 8 (root parameter [0]).\0a\00"
+unnormalized.zero.0x00000000.v0x00000003=0x00000000 size=0x0000007c fnv=0x9576a923 error=0x00000000
+unnormalized.zero.0x00000001.v0x00000003=0x00000000 size=0x0000007c fnv=0xe4c3ef65 error=0x00000000
+unnormalized.zero.0x00000002.v0x00000003=0x00000000 size=0x0000007c fnv=0xcf636f39 error=0x00000000
+unnormalized.zero.0x00000003.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+unnormalized.zero.0x00000004.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+unnormalized.zero.0x00000005.v0x00000003=0x80070057 blob=0x00000000 "MinLOD, MaxLOD, and MipLODBias must be 0 when sampling with non-normalized coordinates.\00"
+large.anisotropy.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MaxAnisotropy must be in the range [0 to 16].  2147483647 specified.\00"
+large.anisotropy.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MaxAnisotropy must be in the range [0 to 16].  2147483647 specified.\00"
+large.type.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ParameterType value 2147483647 (root parameter 0)\0a\00"
+large.visibility.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 2147483647 (root parameter [0]).\0a\00"
+large.visibility.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 2147483647 (root parameter [0]).\0a\00"
+large.range.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "Unsupported RangeType value 2147483647 (descriptor table slot [0], root parameter [0]).\0a\00"
+large.range.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Unsupported RangeType value 2147483647 (descriptor table slot [0], root parameter [0]).\0a\00"
+large.registers.0x00000000.v0x00000001=0x80070057 blob=0x00000000 "Overflow for shader register range: BaseShaderRegister=2415919104, NumDescriptor=2147483647; (descriptor table slot [0], root parameter [0]).\0a\00"
+large.registers.0x00000000.v0x00000003=0x80070057 blob=0x00000000 "Overflow for shader register range: BaseShaderRegister=2415919104, NumDescriptor=2147483647; (descriptor table slot [0], root parameter [0]).\0a\00"
+large.anisotropy.0x00000001.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MaxAnisotropy must be in the range [0 to 16].  -2147483648 specified.\00"
+large.anisotropy.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MaxAnisotropy must be in the range [0 to 16].  -2147483648 specified.\00"
+large.type.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ParameterType value 2147483648 (root parameter 0)\0a\00"
+large.visibility.0x00000001.v0x00000001=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 2147483648 (root parameter [0]).\0a\00"
+large.visibility.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 2147483648 (root parameter [0]).\0a\00"
+large.range.0x00000001.v0x00000001=0x80070057 blob=0x00000000 "Unsupported RangeType value 2147483648 (descriptor table slot [0], root parameter [0]).\0a\00"
+large.range.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "Unsupported RangeType value 2147483648 (descriptor table slot [0], root parameter [0]).\0a\00"
+large.registers.0x00000001.v0x00000001=0x80070057 blob=0x00000000 "Overflow for shader register range: BaseShaderRegister=2415919104, NumDescriptor=2147483648; (descriptor table slot [0], root parameter [0]).\0a\00"
+large.registers.0x00000001.v0x00000003=0x80070057 blob=0x00000000 "Overflow for shader register range: BaseShaderRegister=2415919104, NumDescriptor=2147483648; (descriptor table slot [0], root parameter [0]).\0a\00"
+large.anisotropy.0x00000002.v0x00000001=0x80070057 blob=0x00000000 "Static sampler: MaxAnisotropy must be in the range [0 to 16].  -1 specified.\00"
+large.anisotropy.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "Static sampler: MaxAnisotropy must be in the range [0 to 16].  -1 specified.\00"
+large.type.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ParameterType value 4294967295 (root parameter 0)\0a\00"
+large.visibility.0x00000002.v0x00000001=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 4294967295 (root parameter [0]).\0a\00"
+large.visibility.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "Unsupported ShaderVisibility value 4294967295 (root parameter [0]).\0a\00"
+large.range.0x00000002.v0x00000001=0x80070057 blob=0x00000000 "Unsupported RangeType value 4294967295 (descriptor table slot [0], root parameter [0]).\0a\00"
+large.range.0x00000002.v0x00000003=0x80070057 blob=0x00000000 "Unsupported RangeType value 4294967295 (descriptor table slot [0], root parameter [0]).\0a\00"
+large.registers.0x00000002.v0x00000001=0x00000000 size=0x0000006c fnv=0x515022c7 error=0x00000000
+large.registers.0x00000002.v0x00000003=0x00000000 size=0x00000070 fnv=0x73f3cbc2 error=0x00000000

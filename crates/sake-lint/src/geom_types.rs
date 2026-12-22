@@ -37,7 +37,7 @@ fn geom_types(repo: &Repo, report: &mut Report) {
         if path == GEOM_RS {
             continue;
         }
-        let Ok(file) = syn::parse_file(text) else { continue };
+        let Ok(file) = report.parsed(text) else { continue };
         let mut structs = Structs { found: Vec::new() };
         structs.visit_file(&file);
         for (line, message) in structs.found {
