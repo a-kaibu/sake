@@ -35,6 +35,7 @@ cases! {
         TimeNearEpochOr2038End = "1970 年の 3 日目まで と 2038 年の最後の 3 日の時刻",
         TzVariable = "環境変数 TZ の時間帯",
         UncalledMethod = "測った体験版が呼ばない方法",
+        UnmeasuredClose = "測っていない時点の部品の終わり",
         UnmeasuredRuntimeError = "測っていない実行時のエラーの番号",
         UnmeasuredVerb = "測っていない動詞か、サイトの無い動詞",
         ViewNotCreated = "部品のウィンドウを作れない",

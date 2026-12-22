@@ -2392,3 +2392,23 @@ golden = true
 name = "oncecapstyle"
 about = "システムメニューの無い題名の欄のポップアップに、プロセスで最初に SetWindowLongA で触るゲスト (`guest/oncecapstyle.c`)。"
 golden = true
+
+[[guest]]
+name = "webleft"
+about = "WebBrowser の部品を埋め込んだ隠れた親を動かし、部品を閉じずに終えるゲスト (`guest/webleft.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "webclose"
+about = "WebBrowser の部品を、読み込みの知らせの前と後で閉じて放すゲスト (`guest/webclose.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "stringsort"
+about = "記号を文字と同じに並べる SORT_STRINGSORT の CompareStringA・LCMapStringA を問うゲスト (`guest/stringsort.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "stringtail"
+about = "片方が先に終わり、残りが記号だけの組の SORT_STRINGSORT の CompareStringA を問うゲスト (`guest/stringtail.c`、体験版 2061)。"
+golden = true

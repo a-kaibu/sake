@@ -3,9 +3,11 @@
  * HTML は解釈も描画もせず、部品のウィンドウと文書のバイト列を互換層 (モジュール sake の PageOpen・PageLoad・PageClose) へ
  * 渡す。描くのはランタイムの側 (ブラウザなど、crates/sake/src/host/page.rs) である。
  *
- * サイト (埋め込む側) の呼び出しの順・部品のウィンドウの様式と大きさ・答えは、Windows 実機 (guest/webhost.golden) で測った
+ * サイト (埋め込む側) の呼び出しの順・部品のウィンドウの様式と大きさ・答えは、Windows 実機 (guest/webhost.golden・guest/webclose.golden) で測った
  * とおりにする。部品がサイトに尋ねるインターフェイスを、体験版と同じくサイトが持たないと答えた (E_NOINTERFACE) 道だけを測ったので、
  * 持つと答えたら止まる。同じ問い合わせが続くときは一度だけ尋ねる (続く数は部品の版で変わる)。
+ *
+ * 文書を持った部品は、実機と同じく自分の内側の参照を閉じた後も持ち続けるので、サイトが放しても消えない。
  *
  * 部品と文書は一つのブロックに置き、口ごとの面 (Face) は先頭の語が仮想関数の表、次の語が持ち主を指す。
  */
@@ -67,6 +69,8 @@ IMPORT HWND WINAPI CreateWindowExA(DWORD ex_style, LPCSTR class_name, LPCSTR nam
                                    HWND parent, HANDLE menu, HANDLE instance, void *param);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int cx, int cy, BOOL repaint);
+IMPORT HWND WINAPI GetFocus(void);
+IMPORT HWND WINAPI GetParent(HWND hwnd);
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT BOOL WINAPI PostMessageA(HWND hwnd, UINT msg, DWORD wparam, DWORD lparam);
 IMPORT HRESULT WINAPI DefWindowProcA(HWND hwnd, UINT msg, DWORD wparam, DWORD lparam);
@@ -76,6 +80,7 @@ IMPORT LONG WINAPI SetWindowLongA(HWND hwnd, int index, LONG value);
 #define S_OK 0
 #define S_FALSE 1
 #define E_POINTER ((HRESULT)0x80004003u)
+#define E_INVALIDARG ((HRESULT)0x80070057u)
 #define E_OUTOFMEMORY ((HRESULT)0x8007000Eu)
 #define HEAP_ZERO_MEMORY 8u
 
@@ -96,6 +101,12 @@ IMPORT LONG WINAPI SetWindowLongA(HWND hwnd, int index, LONG value);
 #define OLEIVERB_SHOW (-1)
 #define OLEIVERB_UIACTIVATE (-4)
 #define OLEIVERB_INPLACEACTIVATE (-5)
+
+/* IOleObject::Close の、保存しない閉じ方。 */
+#define OLECLOSE_NOSAVE 1u
+
+/* 文書を持った部品が自分の内側で持ち、閉じても放さない参照の数 (webclose.golden の browser.left)。 */
+#define KEPT_REFERENCES 8
 
 /* 周りの性質の番号 (IDispatch::Invoke)。 */
 #define AMBIENT_OFFLINE (-5501)
@@ -173,6 +184,8 @@ struct Browser {
     int cy;
     BOOL in_place;
     BOOL ui_active;
+    /* IOleObject::Close で閉じた。 */
+    BOOL closed;
     WORD offline;
     Document *document;
 };
@@ -341,10 +354,13 @@ static HRESULT WINAPI view_proc(HWND hwnd, UINT msg, DWORD wparam, DWORD lparam)
                 browser->ui_active = FALSE;
             } else if (hwnd == browser->holder) {
                 browser->holder = NULL;
-                modeless(browser, FALSE);
-                probe(browser, &IID_SERVICE_PROVIDER);
-                status(browser, DONE);
-                modeless(browser, TRUE);
+                /* 閉じる間は、枠を放した後に消えるので知らせない (webclose.golden)。 */
+                if (!browser->closed) {
+                    modeless(browser, FALSE);
+                    probe(browser, &IID_SERVICE_PROVIDER);
+                    status(browser, DONE);
+                    modeless(browser, TRUE);
+                }
             }
             SetWindowLongA(hwnd, GWL_USERDATA, 0);
         }
@@ -394,7 +410,12 @@ static LONG WINAPI document_face_release(Face *self) {
 static HRESULT WINAPI ole_set_client_site(Face *self, COM client) {
     Browser *browser = BROWSER(self);
     HWND parent;
-    if (browser->client != NULL || client == NULL) {
+    if (browser->closed && client == NULL) {
+        drop(&browser->dispatch);
+        drop(&browser->client);
+        return S_OK;
+    }
+    if (browser->closed || browser->client != NULL || client == NULL) {
         CrtUnsupported("Shell.Explorer", "サイトの付け替えか取り外し");
     }
     retain(client);
@@ -420,6 +441,27 @@ static HRESULT WINAPI ole_set_client_site(Face *self, COM client) {
     browser->dispatch = ask(client, &IID_DISPATCH);
     ambient(browser, AMBIENT_OFFLINE);
     ambient(browser, AMBIENT_SILENT);
+    return S_OK;
+}
+
+/* 動いている部品を閉じる。フォーカスを埋め込む側のウィンドウへ返し、部品のウィンドウを壊す (webclose.golden の close)。 */
+static HRESULT WINAPI ole_close(Face *self, DWORD save) {
+    Browser *browser = BROWSER(self);
+    BOOL shown = browser->server != NULL;
+    if (save != OLECLOSE_NOSAVE || browser->document == NULL || browser->view == NULL || GetFocus() != browser->view) {
+        CrtUnsupported("Shell.Explorer", "測っていない時点の部品の終わり");
+    }
+    browser->closed = TRUE;
+    ((CALL2)SLOT(browser->frame, 8))(browser->frame, 0, 0);
+    ((CALL1)SLOT(browser->site, 10))(browser->site, FALSE);
+    SetFocus(GetParent(browser->view));
+    ((CALL0)SLOT(browser->site, 11))(browser->site);
+    if (shown) {
+        probe(browser, &IID_SERVICE_PROVIDER);
+    }
+    drop(&browser->frame);
+    drop(&browser->site);
+    DestroyWindow(browser->view);
     return S_OK;
 }
 
@@ -567,10 +609,30 @@ static HRESULT WINAPI web_navigate(Face *self, const WCHAR *url, const DWORD *fl
     browser->holder = child("Shell DocObject View", VIEW_STYLE, browser->cx, browser->cy, browser->view);
     SetWindowLongA(browser->holder, GWL_USERDATA, (LONG)browser);
     browser->document = document_new(browser);
-    return browser->document == NULL ? E_OUTOFMEMORY : S_OK;
+    if (browser->document == NULL) {
+        return E_OUTOFMEMORY;
+    }
+    browser->refs += KEPT_REFERENCES;
+    return S_OK;
 }
 
 /* IOleInPlaceObject。 */
+
+/* 閉じた部品には止めるものが無い (webclose.golden の ui.deactivate と inplace.deactivate)。 */
+static HRESULT deactivated(const Browser *browser, HRESULT answer) {
+    if (!browser->closed) {
+        CrtUnsupported("Shell.Explorer", "測っていない時点の部品の終わり");
+    }
+    return answer;
+}
+
+static HRESULT WINAPI place_deactivate(Face *self) {
+    return deactivated(BROWSER(self), S_OK);
+}
+
+static HRESULT WINAPI place_ui_deactivate(Face *self) {
+    return deactivated(BROWSER(self), E_INVALIDARG);
+}
 
 static HRESULT WINAPI place_set_rects(Face *self, const RECT *position, const RECT *clip) {
     Browser *browser = BROWSER(self);
@@ -623,16 +685,16 @@ static HRESULT WINAPI document_load(Face *self, void *stream) {
 #define NONE4 NONE, NONE, NONE, NONE
 #define NONE10 NONE4, NONE4, NONE, NONE
 
-/* 0..23: SetClientSite は 3、DoVerb は 11。 */
-static void *const OLE_TABLE[24] = {UNKNOWN(browser), (void *)ole_set_client_site, NONE4, NONE, NONE, NONE, (void *)ole_do_verb, NONE10, NONE, NONE};
+/* 0..23: SetClientSite は 3、Close は 6、DoVerb は 11。 */
+static void *const OLE_TABLE[24] = {UNKNOWN(browser), (void *)ole_set_client_site, NONE, NONE, (void *)ole_close, NONE4, (void *)ole_do_verb, NONE10, NONE, NONE};
 /* 0..8: InitNew は 8、Load は 5。 */
 static void *const PERSIST_TABLE[9] = {UNKNOWN(browser), NONE4, NONE, (void *)persist_init_new};
 static void *const DOCUMENT_PERSIST_TABLE[9] = {UNKNOWN(document), NONE, NONE, (void *)document_load, NONE, NONE, (void *)document_init_new};
 /* 0..69: Navigate は 11、get_Document は 18、put_Offline は 58。 */
 static void *const WEB_TABLE[70] = {UNKNOWN(browser), NONE4, NONE4, (void *)web_navigate, NONE4, NONE, NONE, (void *)web_get_document,
                                     NONE10, NONE10, NONE10, NONE4, NONE4, NONE, (void *)web_put_offline, NONE10, NONE};
-/* 0..8: SetObjectRects は 7。 */
-static void *const PLACE_TABLE[9] = {UNKNOWN(browser), NONE4, (void *)place_set_rects, NONE};
+/* 0..8: InPlaceDeactivate は 5、UIDeactivate は 6、SetObjectRects は 7。 */
+static void *const PLACE_TABLE[9] = {UNKNOWN(browser), NONE, NONE, (void *)place_deactivate, (void *)place_ui_deactivate, (void *)place_set_rects, NONE};
 /* IOleInPlaceActiveObject (0..9)。 */
 static void *const ACTIVE_TABLE[10] = {UNKNOWN(browser), NONE4, NONE, NONE, NONE};
 /* IHTMLDocument2 (0..115)。 */
