@@ -232,6 +232,12 @@
 - **ddraw.h の IID の第二フィールドは 0xA733** (0x87f3 は別系列で誤り) — IID_IDirectDraw/Palette/Clipper/Surface 全部
 - プローブの教訓: stdcall は callee が引数を掃除 — 型より多く積むと呼び出し後にスタックが壊れて後続がクラッシュする
 
+## EnumDisplayModes の呼び返しの下のスタック (guest/ddstack.golden、808 実機、2026-12-22、体験版 4025)
+
+- 呼び返しの入口の ESP の下、0x30 から 0xD4 までの語は 0 になっている (ddraw がモードを読む構造を消してから呼び返す)。体験版 4025 の
+  呼び返しは、そこに置いた DEVMODEA の dmSize を書かずに ChangeDisplaySettingsA へ渡すので、この 0 が成功の条件になる。
+- 同じ実行ファイルの二度目からは -0x90 の語が 0x20 になることがあるが、dmSize として成り立つ大きさ (0x26 以下) のまま。
+
 ## スポット光 (d3d7light の sl- 系列) — 実装済みの規則
 
 - 型は type 2。位置・減衰・range は点光と同じで、cone の係数が掛かる

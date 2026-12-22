@@ -9,7 +9,7 @@ mod files {
     use kome::{Instant, IoId};
     use proptest::prelude::*;
     use sake::host::{Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
-    use sake::svc::files::{FileKey, Files, Share, Written};
+    use sake::svc::files::{FileKey, Files, Share, Span, Written};
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
     #[derive(Default)]
@@ -56,6 +56,8 @@ mod files {
         position: u64,
         held: bool,
         in_flight: u32,
+        /// 掛けた錠の始まりと長さ。
+        locks: Vec<(u64, u64)>,
         /// 前に伝えた後で、このハンドルが 1 バイト以上書いたか。
         wrote: bool,
         /// 前に伝えた後で、このハンドルの書き込みがファイルを伸ばしたか。
@@ -75,6 +77,31 @@ mod files {
         /// 記憶域でファイル (`Ok`) かディレクトリ (`Err`、d と e) を移した。
         Moved(Result<(usize, usize), (usize, usize)>),
         Replaced(usize, u64),
+        /// 錠を掛ける。
+        Lock(usize, (u64, u64)),
+        /// 錠を外す。
+        Unlock(usize, (u64, u64)),
+    }
+
+    /// 小さな範囲 (長さ 0 も、64 ビットの終わりに着くものも)。
+    fn span() -> impl Strategy<Value = (u64, u64)> {
+        (prop_oneof![9 => 0u64..8, 1 => (u64::MAX - 3)..(u64::MAX - 2)], 0u64..4)
+    }
+
+    /// 二つの範囲がぶつかるか: 共有するバイトがあるか、長さ 0 のものが相手の二つのバイトの間にある。
+    fn overlap((a, a_len): (u64, u64), (b, b_len): (u64, u64)) -> bool {
+        let covers = |start: u64, len: u64, at: u64| (0..len).any(|by| start.checked_add(by) == Some(at));
+        match (a_len, b_len) {
+            (0, 0) => false,
+            (0, _) => a > b && covers(b, b_len, a),
+            (_, 0) => b > a && covers(a, a_len, b),
+            _ => (0..a_len).any(|by| a.checked_add(by).is_some_and(|at| covers(b, b_len, at))),
+        }
+    }
+
+    /// 道筋 `at` のファイルの、鍵 `except` の他のゲストが閉じていないハンドルの錠が、範囲 `asked` とぶつかるか。
+    fn barred(model: &BTreeMap<FileKey, Model>, at: usize, except: Option<FileKey>, asked: (u64, u64)) -> bool {
+        model.iter().any(|(key, file)| Some(*key) != except && file.held && file.path == at && file.locks.iter().any(|lock| overlap(*lock, asked)))
     }
 
     fn op() -> impl Strategy<Value = Op> {
@@ -91,6 +118,8 @@ mod files {
             2 => (0usize..PATHS.len(), 0usize..PATHS.len()).prop_map(|pair| Op::Moved(Ok(pair))),
             1 => (0usize..DIRS.len(), 0usize..DIRS.len()).prop_map(|pair| Op::Moved(Err(pair))),
             1 => (0usize..PATHS.len(), 0u64..64).prop_map(|(at, len)| Op::Replaced(at, len)),
+            4 => (0usize..8, span()).prop_map(|(at, span)| Op::Lock(at, span)),
+            2 => (0usize..8, span()).prop_map(|(at, span)| Op::Unlock(at, span)),
         ]
     }
 
@@ -140,6 +169,37 @@ mod files {
         }
     }
 
+    /// 模型の鍵 `key` のハンドルで範囲 `asked` に錠を掛け、掛けたかを返す。
+    fn lock(model: &mut BTreeMap<FileKey, Model>, key: FileKey, asked: (u64, u64)) -> bool {
+        let free = model.get(&key).filter(|file| file.held).is_some_and(|file| !barred(model, file.path, None, asked));
+        if let Some(file) = model.get_mut(&key).filter(|_| free) {
+            file.locks.push(asked);
+        }
+        free
+    }
+
+    /// 模型の鍵 `key` のハンドルの、範囲 `asked` と同じ錠を一つ外し、外したかを返す。
+    fn unlock(model: &mut BTreeMap<FileKey, Model>, key: FileKey, asked: (u64, u64)) -> bool {
+        let Some(file) = model.get_mut(&key).filter(|file| file.held) else { return false };
+        let found = file.locks.iter().position(|lock| *lock == asked);
+        found.map(|at| file.locks.remove(at)).is_some()
+    }
+
+    /// どの道筋とどの鍵についても、いくつかの範囲を錠が拒むかが模型と同じ。
+    fn locks_follow(files: &Files, model: &BTreeMap<FileKey, Model>, keys: &[FileKey]) -> Result<(), TestCaseError> {
+        for asked in [(0, 2), (1, 1), (2, 0), (3, 9), (u64::MAX, 1)] {
+            let span = Span::new(asked.0, asked.1).unwrap();
+            for at in 0..PATHS.len() {
+                prop_assert_eq!(files.locked(&path(at), span), barred(model, at, None, asked));
+            }
+            for &key in keys {
+                let expected = model.get(&key).filter(|file| file.held).is_some_and(|file| barred(model, file.path, Some(key), asked));
+                prop_assert_eq!(files.barred(key, span), expected);
+            }
+        }
+        Ok(())
+    }
+
     /// 移す先を開いたものが無く、同じ名前でもなければ、記憶域でファイル (`Ok`) かディレクトリ (`Err`) を移したことを表と模型へ伝える。
     fn moved(files: &mut Files, model: &mut BTreeMap<FileKey, Model>, lengths: &mut BTreeMap<usize, u64>, pair: Result<(usize, usize), (usize, usize)>) {
         let (from, to) = match pair {
@@ -178,7 +238,7 @@ mod files {
                         token = token.wrapping_add(1);
                         let key = files.insert(FileToken(token), path(at), read, write, share, len);
                         prop_assert!(!model.contains_key(&key), "鍵は開いている間一意");
-                        model.insert(key, Model { token: FileToken(token), path: at, read, write, share, position: 0, held: true, in_flight: 0, wrote: false, grew: false });
+                        model.insert(key, Model { token: FileToken(token), path: at, read, write, share, position: 0, held: true, in_flight: 0, wrote: false, grew: false, locks: Vec::new() });
                         lengths.insert(at, len);
                         keys.push(key);
                     }
@@ -240,17 +300,22 @@ mod files {
                         files.close_all(&mut storage);
                         closes.extend(core::mem::take(&mut model).into_values().map(|file| file.token));
                     }
-                    Op::Moved(pair) => {
-                        moved(&mut files, &mut model, &mut lengths, pair);
-                    }
+                    Op::Moved(pair) => moved(&mut files, &mut model, &mut lengths, pair),
                     Op::Replaced(at, len) => {
                         files.replaced(&path(at), len);
                         if let Some(known) = lengths.get_mut(&at) {
                             *known = len;
                         }
                     }
+                    Op::Lock(at, asked) => if let Some(&key) = keys.get(at) {
+                        prop_assert_eq!(files.lock(key, Span::new(asked.0, asked.1).unwrap()), lock(&mut model, key, asked));
+                    },
+                    Op::Unlock(at, asked) => if let Some(&key) = keys.get(at) {
+                        prop_assert_eq!(files.unlock(key, Span::new(asked.0, asked.1).unwrap()), unlock(&mut model, key, asked));
+                    },
                 }
                 prop_assert_eq!(&storage.0, &closes);
+                locks_follow(&files, &model, &keys)?;
                 prop_assert_eq!(files.len(), model.len());
                 prop_assert_eq!(files.is_empty(), model.is_empty());
                 for (dir, parts) in DIRS.iter().enumerate() {

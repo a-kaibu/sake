@@ -64,6 +64,12 @@ fn fontfam_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontfam"), Ok(()));
 }
 
+/// `guest/imestatus.c` (IME の状態) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn imestatus_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("imestatus"), Ok(()));
+}
+
 /// `guest/menu.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn menu_matches_japanese_windows() {

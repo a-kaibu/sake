@@ -237,72 +237,6 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     Ok((atom, proc_addr))
 }
 
-/// 手続きが ControlProc の入口のままのコントロール。作れるのは [`own_control`] だけなので、これへ送るメッセージは
-/// 必ず [`control_proc`] が受ける (sake-lint user-default が、`send_control(`・`Send::control(` で送る番号を
-/// [`control_proc`] の腕と照らす)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OwnControl(Hwnd);
-
-/// 手続きが DefDlgProcA の入口のままのダイアログ。作れるのは [`own_dialog`] だけなので、これへ送るメッセージは
-/// ダイアログの手続きの後に必ず DefDlgProcA の既定の処理 (`dialog::default`) が受ける (sake-lint user-default が、
-/// `send_dialog(` で送る番号を `dialog::default` の腕と照らす)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OwnDialog(Hwnd);
-
-impl OwnControl {
-    /// ウィンドウの番号。
-    ///
-    /// # 契約
-    /// - 後: [`own_control`] が確かめたウィンドウ @test(sake::guests dialog::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn hwnd(self) -> Hwnd {
-        self.0
-    }
-}
-
-impl OwnDialog {
-    /// ウィンドウの番号。
-    ///
-    /// # 契約
-    /// - 後: [`own_dialog`] が確かめたウィンドウ @test(sake::guests dialog::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn hwnd(self) -> Hwnd {
-        self.0
-    }
-}
-
-/// ウィンドウ `hwnd` がコントロールで、手続きが ControlProc の入口のままなら、その証。
-///
-/// # 契約
-/// - 拒む: [`super::needs::api_gate`] の拒むもの
-/// - 後: 在るコントロールの手続きが ControlProc の入口なら `Some`、他 (ゲストが手続きを差し替えた、コントロールでない、無い) は `None` @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入口を足した後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Option<OwnControl>, End>)]
-pub(super) fn own_control(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<OwnControl>, End> {
-    let gate = super::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?;
-    let own = ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_)) && window.proc_addr == gate);
-    Ok(own.then_some(OwnControl(hwnd)))
-}
-
-/// ウィンドウ `hwnd` がダイアログで、手続きが DefDlgProcA の入口のままなら、その証。
-///
-/// # 契約
-/// - 拒む: [`super::needs::api_gate`] の拒むもの
-/// - 後: 在るダイアログの手続きが DefDlgProcA の入口なら `Some`、他 (ゲストが手続きを差し替えた、ダイアログでない、無い) は `None` @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入口を足した後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Option<OwnDialog>, End>)]
-pub(super) fn own_dialog(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<OwnDialog>, End> {
-    let gate = super::needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?;
-    let own = ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Dialog(_)) && window.proc_addr == gate);
-    Ok(own.then_some(OwnDialog(hwnd)))
-}
-
 /// ダイアログ `dialog` の手続き (DefDlgProcA の入口) を呼ぶ。
 ///
 /// # 契約
@@ -693,6 +627,10 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
     };
     let kind = control.kind.clone();
     let font = control.font;
+    // 見えない親の子だけが受ける ([`hide::change`])。既定の処理は何もしない。
+    if message == hide::WM_SHOWWINDOW {
+        return Ok(Reply::Return(0));
+    }
     if let Kind::RichEdit { .. } = kind {
         return super::richedit::message(ctx, handle, message, wparam, lparam);
     }
@@ -709,9 +647,6 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
     };
     match message {
         WM_SETTEXT => {
-            if matches!(kind, Kind::Edit { in_combo: false, .. }) {
-                return Err(unsupported(API, User32Case::EditSetText));
-            }
             if super::family::shown(ctx.dll(), handle) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
@@ -719,6 +654,9 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
                 Ok(text) => text,
                 Err(reply) => return Ok(reply),
             };
+            if let Kind::Edit { multiline, in_combo: false } = kind {
+                return edit::set_text(ctx, handle, multiline, text);
+            }
             ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = text;
             Ok(Reply::Return(TRUE))
         }
@@ -734,8 +672,9 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             if let Kind::ComboBox { .. } = kind {
                 set_font(ctx, text_owner, wparam)?;
             }
-            Ok(Reply::Return(0))
+            Ok(Reply::Return(u32::from(matches!(kind, Kind::Edit { .. }))))
         }
+        edit::EM_GETSEL | edit::EM_GETLIMITTEXT if matches!(kind, Kind::Edit { in_combo: false, .. }) => edit::query(ctx, handle, message),
         WM_GETFONT => Ok(Reply::Return(if kind.takes_font() { font } else { 0 })),
         WM_GETDLGCODE => {
             if lparam != 0 {
@@ -766,6 +705,8 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED if matches!(kind, Kind::TextStatic) => Ok(Reply::Return(0)),
         // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。
         super::richedit::EM_EXLIMITTEXT | EM_SETBKGNDCOLOR if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
+        // 壊す子 (Windows 実機 guest/editchild.golden の destroy.edit・guest/bootdlg.golden の click: 最後のエラーを変えない)。
+        super::api::WM_UAHDESTROYWINDOW if matches!(kind, Kind::Edit { .. } | Kind::PushButton { .. } | Kind::CheckBox { .. }) => Ok(Reply::Return(0)),
         CB_ADDSTRING | CB_GETCOUNT if matches!(kind, Kind::ComboBox { .. }) => messages::combo_message(ctx, handle, message, lparam),
         PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message, wparam),
         STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message, wparam, lparam),
@@ -775,6 +716,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
 
 mod created;
 mod button;
+pub(super) mod edit;
 pub(super) mod child;
 mod face;
 pub(super) mod hide;
@@ -783,6 +725,9 @@ pub(super) mod paint;
 pub(super) mod order;
 pub(super) mod remove;
 mod owned;
+mod own;
+pub use self::own::{OwnControl, OwnDialog};
+pub(in crate::win::user32) use self::own::{any_control, own_control, own_dialog};
 pub(super) use self::owned::edits_text;
 use self::owned::set_font;
 

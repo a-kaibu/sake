@@ -8,6 +8,9 @@ use std::collections::BTreeMap;
 use crate::host::{FileToken, FoldedPath, Namespace};
 use crate::svc::attributes::Marks;
 
+pub mod span;
+pub use self::span::Span;
+
 /// 開いているファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FileKey(u32);
@@ -50,6 +53,8 @@ pub struct OpenFile {
     in_flight: u32,
     /// このハンドルで書いたか (ゲストが閉じたとき ARCHIVE を足す。guest/fileattr.golden の open.write)。
     wrote: bool,
+    /// このハンドルで掛けた範囲の錠 (掛けた順)。
+    locks: Vec<Span>,
     /// 書いてファイルを伸ばしたか (閉じたときに大きさの変化を伝える。guest/chgkinds.golden の close.written)。
     grew: bool,
 }
@@ -248,8 +253,56 @@ impl Files {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
         self.lengths.insert(path.clone(), len);
-        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, held: true, in_flight: 0, wrote: false, grew: false });
+        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, held: true, in_flight: 0, wrote: false, grew: false, locks: Vec::new() });
         key
+    }
+
+    /// `key` のハンドルの読み書きする範囲 `span` を、同じファイルを開いた他のハンドルの錠が拒むか。
+    ///
+    /// # 契約
+    /// - 後: ゲストが閉じていない `key` 以外の同じ道筋のどれかの錠と `span` がぶつかるか。閉じたか無い鍵なら偽 @test(open_files_follow_the_model)
+    #[must_use]
+    pub fn barred(&self, key: FileKey, span: Span) -> bool {
+        self.get(key).is_some_and(|asker| {
+            self.open.iter().any(|(other, file)| *other != key && file.held && file.path == asker.path && file.locks.iter().any(|lock| lock.collides(span)))
+        })
+    }
+
+    /// 道筋 `path` のファイルの範囲 `span` に、ゲストが閉じていないハンドルの錠があるか。
+    ///
+    /// # 契約
+    /// - 後: ゲストが閉じていない同じ道筋のどれかの錠と `span` がぶつかるか @test(open_files_follow_the_model)
+    #[must_use]
+    pub fn locked(&self, path: &FoldedPath, span: Span) -> bool {
+        self.open.values().any(|file| file.held && file.path == *path && file.locks.iter().any(|lock| lock.collides(span)))
+    }
+
+    /// `key` のハンドルで範囲 `span` に錠を掛ける (錠は `key` を閉じるまで残る)。
+    ///
+    /// # 契約
+    /// - 後: 同じファイルのどの錠 (`key` 自身のものも) ともぶつからなければ掛けて真、ぶつかるか閉じた鍵なら何もせずに偽 @test(open_files_follow_the_model)
+    /// - 変える: self.open
+    pub fn lock(&mut self, key: FileKey, span: Span) -> bool {
+        let Some(path) = self.get(key).map(|file| file.path.clone()) else { return false };
+        if self.locked(&path, span) {
+            return false;
+        }
+        if let Some(file) = self.open.get_mut(&key) {
+            file.locks.push(span);
+        }
+        true
+    }
+
+    /// `key` のハンドルで掛けた、ちょうど範囲 `span` の錠を一つ外す。
+    ///
+    /// # 契約
+    /// - 後: 同じ範囲の錠があれば一つ外して真、無いか閉じた鍵なら偽 @test(open_files_follow_the_model)
+    /// - 変える: self.open
+    pub fn unlock(&mut self, key: FileKey, span: Span) -> bool {
+        let Some(file) = self.open.get_mut(&key).filter(|file| file.held) else { return false };
+        let Some(at) = file.locks.iter().position(|lock| *lock == span) else { return false };
+        file.locks.remove(at);
+        true
     }
 
     /// 開いているファイルの今の長さ。
