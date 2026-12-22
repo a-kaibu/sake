@@ -14,6 +14,6 @@ cases! {
         OtherDevice = "システムのキーボードの他の装置",
         OtherEnumeration = "ゲームコントローラーのつながったものの他の EnumDevices",
         OtherInstance = "読み込んだイメージの基底でないモジュールのハンドル",
-        WindowNotTop = "親のあるウィンドウの協調レベル",
+        WindowNotTop = "親か持ち主のあるウィンドウの協調レベル",
     }
 }
