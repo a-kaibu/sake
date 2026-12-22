@@ -1,5 +1,5 @@
 LIBRARY ddraw.dll
 EXPORTS
 DirectDrawCreate@12
-DirectDrawCreateEx@16
 DirectDrawCreateClipper@12
+DirectDrawCreateEx@16
