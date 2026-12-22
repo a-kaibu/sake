@@ -40,6 +40,7 @@ use crate::win::gdi32::Gdi;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::arc;
+use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::wide;
@@ -103,7 +104,7 @@ pub(super) struct Target {
 /// DC と、その DC が描く画素。
 ///
 /// # 契約
-/// - 拒む: DC でない、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
+/// - 拒む: DC でない、[`undrawable`] の設定の DC、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体をシステムの clip と DC の clip で切った領域
 /// - 失敗: 何も変えない
 ///
@@ -111,6 +112,9 @@ pub(super) struct Target {
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
 pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
     let current = dc_ref_of(ctx.dll(), api, handle)?;
+    if let Some(case) = undrawable(current) {
+        return Err(unsupported(api, case));
+    }
     let pixels = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
             Some(Bitmap::Device(device)) => device_pixels(api, bitmap, device)?,
@@ -187,13 +191,13 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
 /// DC が選んでいる装置のビットマップの、論理の点の画素の位置 (上の行からの番号)。
 ///
 /// # 契約
-/// - 拒む: DC が装置のビットマップを選んでいなければ `None`
+/// - 拒む: DC が装置のビットマップを選んでいないか、[`undrawable`] の設定なら `None`
 /// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::guests devbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, u32, u32, u32) -> Option<(Hgdi, Option<usize>)>)]
 fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
-    let dc = ctx.dll().dc_ref(Hgdi(handle))?;
+    let dc = ctx.dll().dc_ref(Hgdi(handle)).filter(|dc| undrawable(dc).is_none())?;
     let bitmap = dc.bitmap()?;
     let Some(Bitmap::Device(device)) = ctx.dll().bitmap(bitmap) else { return None };
     let bounds = Area::at(0, 0, i64::from(device.width), i64::from(device.height));
@@ -559,7 +563,7 @@ fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, ar
 /// - 後: DC の選んでいるブラシ
 /// - 失敗: 何も変えない
 fn selected_brush(ctx: &Ctx<'_, '_, Gdi>, dc: &DcState) -> Result<Brush, End> {
-    ctx.dll().brush(dc.brush).ok_or(state("DC のブラシが無い"))
+    ctx.dll().brush_on(dc, dc.brush).ok_or(state("DC のブラシが無い"))
 }
 
 /// RECT を読んで 4 つの語にする。

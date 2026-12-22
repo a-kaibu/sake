@@ -136,7 +136,10 @@ static void drawn(void) {
     GdiFlush();
     words("draw.odd0", bits, 8);
     words("draw.odd1", bits + 8, 8);
+    kinds(dc, bits, 0x00FF0003u);
+    kinds(dc, bits, 0x000000FFu);
     ANSWER("draw.icm", SetICMMode(dc, 2));
+    ANSWER("draw.icm.query", SetICMMode(dc, 3));
     SetDCBrushColor(dc, 0x00123456u);
     SetDCPenColor(dc, 0x00FE4080u);
     PatBlt(dc, 0, 0, 3, 1, PATCOPY);
@@ -163,6 +166,73 @@ static void drawn(void) {
     SelectObject(dc, old);
     DeleteObject(dib);
     DeleteDC(dc);
+}
+
+/* 形と深さの違う面の DC で、色の管理の状態を順に替える。 */
+static void managed(const char *kind, HDC dc) {
+    put(kind);
+    put(":\r\n");
+    ANSWER(" query", SetICMMode(dc, 3));
+    ANSWER(" on", SetICMMode(dc, 2));
+    ANSWER(" query.on", SetICMMode(dc, 3));
+    ANSWER(" on.again", SetICMMode(dc, 2));
+    ANSWER(" off", SetICMMode(dc, 1));
+    ANSWER(" on.second", SetICMMode(dc, 2));
+    ANSWER(" outside", SetICMMode(dc, 4));
+    ANSWER(" on.outside", SetICMMode(dc, 2));
+    ANSWER(" query.last", SetICMMode(dc, 3));
+    ANSWER(" off.last", SetICMMode(dc, 1));
+}
+
+static void surfaces(HDC screen) {
+    static BITMAPINFO256 info;
+    static const WORD depths[] = {32, 24, 16, 8, 1};
+    static const char *const names[] = {"managed.dib32", "managed.dib24", "managed.dib16", "managed.dib8", "managed.dib1"};
+    HDC dc = CreateCompatibleDC(NULL);
+    HBITMAP bitmap;
+    HGDIOBJ old;
+    int i;
+    managed("managed.default", dc);
+    managed("managed.screen", screen);
+    for (i = 0; i < 5; i++) {
+        LPVOID bits = NULL;
+        info.header.size = 40;
+        info.header.width = 8;
+        info.header.height = -2;
+        info.header.planes = 1;
+        info.header.bit_count = depths[i];
+        info.colors[1].red = 0xFF;
+        bitmap = CreateDIBSection(dc, &info, 0, &bits, NULL, 0);
+        old = SelectObject(dc, bitmap);
+        managed(names[i], dc);
+        SelectObject(dc, old);
+        DeleteObject(bitmap);
+    }
+    bitmap = CreateCompatibleBitmap(screen, 4, 3);
+    old = SelectObject(dc, bitmap);
+    managed("managed.device", dc);
+    SelectObject(dc, old);
+    DeleteObject(bitmap);
+    managed("managed.default.last", dc);
+    DeleteDC(dc);
+}
+
+/* 上の 8 ビットの全ての値のうち、DC のブラシの色として黒でない画素を描くものを書く。 */
+static void kinds(HDC dc, const DWORD *bits, DWORD low) {
+    DWORD kind;
+    put("draw.kinds:");
+    for (kind = 0; kind < 256; kind++) {
+        SetDCBrushColor(dc, kind << 24 | low);
+        PatBlt(dc, 0, 0, 1, 1, PATCOPY);
+        GdiFlush();
+        if (bits[0] != 0) {
+            put(" ");
+            put_hex(kind);
+            put("=");
+            put_hex(bits[0]);
+        }
+    }
+    put("\r\n");
 }
 
 static void layout(const char *kind, HDC dc) {
@@ -292,6 +362,7 @@ void entry(void) {
     ANSWER("icm.dead.off", SetICMMode(dead, 1));
 
 
+    surfaces(screen);
     class_.proc = proc;
     class_.instance = GetModuleHandleA(NULL);
     class_.class_name = "sake-dcattr";

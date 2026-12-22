@@ -7,7 +7,11 @@
 pub mod cases;
 pub mod api;
 mod arc;
+mod charset;
+mod colorref;
+mod colorspace;
 mod dc;
+mod dcattr;
 pub mod display;
 pub mod blend;
 pub(crate) mod attrs;
@@ -21,6 +25,7 @@ pub mod palette;
 pub mod pen;
 pub mod regions;
 pub mod surface;
+mod syspalette;
 pub(crate) mod text;
 pub(crate) mod wide;
 pub(in crate::win) mod look;
@@ -284,6 +289,16 @@ pub struct Attributes {
     pub extra: i32,
     /// 円弧の向き (SetArcDirection の 1 か 2。作ったときは反時計回りの 1。guest/gditext.golden)。
     pub arc_direction: u32,
+    /// DC_BRUSH の色 (SetDCBrushColor の値そのまま。作ったときは白。guest/dcattr.golden)。
+    pub brush_color: u32,
+    /// DC_PEN の色 (SetDCPenColor の値そのまま。作ったときは黒。guest/dcattr.golden)。
+    pub pen_color: u32,
+    /// 向き (SetLayout の値そのまま。作ったときは 0。guest/dcattr.golden)。
+    pub layout: u32,
+    /// 色の管理の状態 (SetICMMode の 1 か 2 か 4。作ったときは OFF の 1。guest/dcattr.golden)。
+    pub icm: u32,
+    /// 選んでいる色空間 (作ったときは標準の色空間。guest/colorsp.golden)。
+    pub color_space: Hgdi,
 }
 
 /// OPAQUE。
@@ -291,7 +306,7 @@ const OPAQUE: u32 = 2;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1 };
+    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1, brush_color: 0x00FF_FFFF, pen_color: 0, layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
@@ -387,8 +402,8 @@ pub enum Object {
     /// 論理フォント。
     /// 論理フォント。消したフォントも GetObjectType は OBJ_FONT のまま残る (guest/fontselect.golden)。
     Font(Font, Life),
-    /// 既定の色空間 (標準のオブジェクトの番号 20)。
-    ColorSpace,
+    /// 論理的な色空間 (標準のオブジェクトの番号 20 と CreateColorSpaceA・CreateColorSpaceW)。
+    ColorSpace(colorspace::ColorSpace),
     /// 領域。常に正規の形 (走査線の分解) で持つ。
     Region(Region),
 }
@@ -425,6 +440,12 @@ pub struct Gdi {
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     pub(crate) system: Vec<text::sysface::FontFile>,
+    /// スレッドの束ねる数 (GdiSetBatchLimit で替えたスレッドだけ)。
+    batches: BTreeMap<ThreadId, u32>,
+    /// ビットマップの覚え書きの大きさ (SetBitmapDimensionEx で覚えたものだけ)。
+    dimensions: BTreeMap<Hgdi, [i32; 2]>,
+    /// sRGB のプロファイルの名前を求めたことがあるか (初めてのときだけ最後のエラーが変わる)。
+    profile_named: bool,
 }
 
 impl Default for Gdi {
@@ -434,7 +455,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new() }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false }
     }
 }
 
@@ -559,7 +580,7 @@ impl Gdi {
     pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
         match self.objects.get(&handle) {
             Some(Object::Palette(entries)) => Some(entries),
-            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(_) | Object::Region(_)) | None => None,
         }
     }
 
@@ -713,6 +734,7 @@ impl Gdi {
     /// - 変える: self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn remove(&mut self, handle: Hgdi) -> Option<Object> {
+        self.dimensions.remove(&handle);
         self.objects.remove(&handle)
     }
 
@@ -736,7 +758,7 @@ impl Gdi {
     pub fn dc_ref(&self, handle: Hgdi) -> Option<&DcState> {
         match self.objects.get(&handle) {
             Some(Object::Dc(dc)) => Some(&dc.state),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(_) | Object::Region(_)) | None => None,
         }
     }
 
@@ -749,7 +771,7 @@ impl Gdi {
     fn dc_object_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(_) | Object::Region(_)) | None => None,
         }
     }
 
@@ -762,7 +784,7 @@ impl Gdi {
     pub fn dc_state_mut(&mut self, handle: Hgdi) -> Option<&mut DcState> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(&mut dc.state),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(_) | Object::Region(_)) | None => None,
         }
     }
 
@@ -775,7 +797,7 @@ impl Gdi {
     pub fn brush(&self, handle: Hgdi) -> Option<Brush> {
         match self.objects.get(&handle) {
             Some(Object::Brush(brush)) => Some(*brush),
-            Some(Object::Bitmap(..) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(_) | Object::Region(_)) | None => None,
         }
     }
 
@@ -816,7 +838,7 @@ impl Gdi {
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(bitmap, _)) => Some(bitmap),
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(_) | Object::Region(_)) | None => None,
         }
     }
 
@@ -829,7 +851,7 @@ impl Gdi {
     pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Device(device), _)) => Some(device),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(_) | Object::Region(_)) | None => None,
         }
     }
 
@@ -855,7 +877,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(_) | Object::Region(_)) | None => None,
         }
     }
 
@@ -886,15 +908,19 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 16] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 20] = [
     &api::APIS,
     &attrs::APIS,
+    &charset::APIS,
+    &colorspace::APIS,
+    &dcattr::APIS,
     &device::APIS,
     &display::APIS,
     &object::APIS,
     &palette::APIS,
     &pen::APIS,
     &regions::APIS,
+    &syspalette::APIS,
     &text::APIS,
     &text::draw::APIS,
     &text::font::APIS,

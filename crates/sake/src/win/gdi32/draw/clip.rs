@@ -364,7 +364,7 @@ pub(crate) fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: Class
     const API: &str = "DefWindowProcA";
     let target = draw_target(ctx, API, dc)?;
     let brush = match brush {
-        ClassBrush::Handle(brush) => ctx.dll().brush(Hgdi(brush)),
+        ClassBrush::Handle(brush) => ctx.dll().brush_on(&target.dc, Hgdi(brush)),
         ClassBrush::Color(color) => crate::win::gdi32::surface::Rgb::from_colorref(color).map(Brush::Solid),
     }
     .ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;

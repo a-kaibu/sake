@@ -58,7 +58,7 @@ fn fill_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn: u32,
         return Ok(Reply::Return(0));
     };
     let brush = match brush {
-        Some(handle) => ctx.dll().brush(handle).ok_or(unsupported(api, Gdi32Case::NotBrush))?,
+        Some(handle) => ctx.dll().brush_on(&target.dc, handle).ok_or(unsupported(api, Gdi32Case::NotBrush))?,
         None => selected_brush(ctx, &target.dc)?,
     };
     for area in region_device_areas(&target.dc, region)? {
@@ -125,7 +125,7 @@ pub(in crate::win::gdi32) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, bru
     let Some((target, region)) = region_target(ctx, API, dc, rgn)? else {
         return Ok(Reply::Return(0));
     };
-    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
+    let brush = ctx.dll().brush_on(&target.dc, Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
     let (w, h) = (i64::from(w.cast_signed()), i64::from(h.cast_signed()));
     // 縁の判定は領域の座標 (論理) で行い、塗りは装置の座標に直す。原点のずらしだけなので形は変わらない。
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;

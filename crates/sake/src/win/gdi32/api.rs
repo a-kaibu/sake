@@ -443,7 +443,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result
         // 消したフォントは選べず、NULL を返して最後のエラーを変えない (guest/fontselect.golden の deleted.select)。
         Some(Object::Font(_, Life::Deleted)) => return Ok(Reply::Return(0)),
         Some(Object::Palette(_)) => return Err(unsupported(API, Gdi32Case::SelectedPalette)),
-        Some(Object::Dc(_) | Object::ColorSpace | Object::Region(_)) | None => return Err(unsupported(API, Gdi32Case::UnselectableHandle)),
+        Some(Object::Dc(_) | Object::ColorSpace(_) | Object::Region(_)) | None => return Err(unsupported(API, Gdi32Case::UnselectableHandle)),
     };
     let current = ctx.dll_mut().dc_state_mut(dc).ok_or(state("選んだ DC が無い"))?;
     let old = std::mem::replace(field(current), object);
@@ -451,7 +451,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result
 }
 
 /// # 契約
-/// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシかパレット、標準でない色空間なら `End`
+/// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシかパレットか色空間なら `End`
 /// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消したもの (GetObjectType は OBJ_FONT のまま、選べない) にして TRUE、無いハンドル、選んだまま消したペン、消したフォントなら FALSE (最後のエラーは変えない)。DC に選んであるペンは選んだまま消したものにして TRUE。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを消した後でメモリの解放が止まる
@@ -474,7 +474,7 @@ pub(in crate::win) fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,
         Some(Object::Brush(_)) => ctx.dll().brush_in_use(object).then(|| unsupported(API, Gdi32Case::BrushSelectedInDc)),
         Some(Object::Palette(_)) => ctx.dll().palette_in_use(object).then(|| unsupported(API, Gdi32Case::PaletteSelectedInDc)),
         Some(Object::Pen(_, Life::Live) | Object::Font(_, Life::Live) | Object::Region(_)) => None,
-        Some(Object::ColorSpace) => Some(unsupported(API, Gdi32Case::NonStandardColorSpace)),
+        Some(Object::ColorSpace(_)) => ctx.dll().color_space_in_use(object).then(|| unsupported(API, Gdi32Case::SelectedColorSpace)),
     };
     if let Some(end) = refusal {
         return Err(end);

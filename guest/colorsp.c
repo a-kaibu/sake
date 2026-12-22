@@ -27,6 +27,8 @@ IMPORT BOOL WINAPI DeleteColorSpace(HANDLE space);
 IMPORT DWORD WINAPI GetObjectType(HGDIOBJ object);
 IMPORT int WINAPI SetICMMode(HDC dc, int mode);
 IMPORT int WINAPI SaveDC(HDC dc);
+IMPORT int WINAPI GetObjectA(HGDIOBJ object, int size, LPVOID out);
+IMPORT HGDIOBJ WINAPI GetCurrentObject(HDC dc, UINT type);
 IMPORT BOOL WINAPI RestoreDC(HDC dc, int level);
 
 static DWORD space[LENGTH_W / 4 + 1];
@@ -163,6 +165,12 @@ void entry(void) {
     ANSWER("set.brush", (DWORD)SetColorSpace(dc, GetStockObject(0)));
     ANSWER("set.nulldc", (DWORD)SetColorSpace(NULL, first));
     ANSWER("get.nulldc", (DWORD)GetColorSpace(NULL));
+    ANSWER("object.0", GetObjectA(first, 0, got));
+    ANSWER("object.124", GetObjectA(first, 124, got));
+    ANSWER("object.null", GetObjectA(first, 0, NULL));
+    ANSWER("object.type", GetCurrentObject(dc, 14) == first);
+    ANSWER("select", (DWORD)SelectObject(dc, second));
+    ANSWER("delete.selected.object", DeleteObject(first));
     ANSWER("delete.selected", DeleteColorSpace(first));
     ANSWER("delete.selected.type", GetObjectType(first));
     ANSWER("delete.selected.current", GetColorSpace(dc) == first);

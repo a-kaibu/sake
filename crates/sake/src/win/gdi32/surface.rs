@@ -169,7 +169,7 @@ impl Quad {
 
     /// # 契約
     /// - 後: 予約のバイトを除いた赤・緑・青
-    const fn rgb(self) -> Rgb {
+    pub(super) const fn rgb(self) -> Rgb {
         Rgb { red: self.red, green: self.green, blue: self.blue }
     }
 }

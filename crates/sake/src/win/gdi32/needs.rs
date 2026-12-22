@@ -55,6 +55,18 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
     ctx.view().user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))
 }
 
+/// DC のウィンドウ `hwnd` のクライアントの左上の画面の座標 (user32 のウィンドウの表)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
+/// - 後: クライアントの左上の (x, y) @test(sake::guests dcattr::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn client_origin(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<(i32, i32), End> {
+    let window = ctx.view().user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
+    Ok((window.client.left, window.client.top))
+}
+
 /// ウィンドウ `hwnd` の面の `range` のバイト。まだ描いていない面は 0。子のウィンドウの面は一番上の親の面の一部。
 ///
 /// # 契約

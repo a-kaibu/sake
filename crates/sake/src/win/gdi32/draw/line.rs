@@ -53,7 +53,7 @@ pub(super) struct PenDraw {
 /// - 拒む: 太いペン、色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ペンの COLORREF の転送先の画素の値と線の種類
 pub(super) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<PenDraw, End> {
-    let Some(pen) = ctx.dll().pen(dc.pen) else {
+    let Some(pen) = ctx.dll().pen_on(dc) else {
         return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false });
     };
     let byte = |shift: u32| u8::try_from(pen.color.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);

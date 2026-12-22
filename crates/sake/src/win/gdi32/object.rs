@@ -136,7 +136,7 @@ const fn kind_of(object: &Object) -> Option<u32> {
         Object::Palette(_) => Some(OBJ_PAL),
         Object::Font(..) => Some(OBJ_FONT),
         Object::Bitmap(..) => Some(OBJ_BITMAP),
-        Object::ColorSpace => Some(OBJ_COLORSPACE),
+        Object::ColorSpace(_) => Some(OBJ_COLORSPACE),
         Object::Region(_) => Some(OBJ_REGION),
         Object::Dc(dc) => match dc.state.surface {
             Surface::Bitmap(_) => Some(OBJ_MEMDC),
@@ -271,7 +271,7 @@ fn shape_of(object: &Object) -> Shape {
         Object::Font(_, Life::Deleted) => Shape::DeletedFont,
         Object::Palette(entries) => Shape::Palette(entries.clone()),
         Object::Brush(brush) => Shape::Brush(*brush),
-        Object::ColorSpace => Shape::ColorSpace,
+        Object::ColorSpace(_) => Shape::ColorSpace,
         Object::Bitmap(Bitmap::Default, _) => Shape::DefaultBitmap,
         // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。
         Object::Bitmap(Bitmap::Dib(dib), _) => {

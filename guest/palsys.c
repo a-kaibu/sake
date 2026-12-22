@@ -97,6 +97,24 @@ static void nearest(const char *name, HDC dc) {
     }
 }
 
+/* 上の 8 ビットの全ての値のうち、下の 24 ビットが low の色の答えが black と違うものを書く。 */
+static void kinds(const char *name, HDC dc, HPALETTE palette, DWORD low, DWORD black) {
+    DWORD kind;
+    put(name);
+    put(":");
+    for (kind = 0; kind < 256; kind++) {
+        COLORREF color = kind << 24 | low;
+        DWORD answer = dc != NULL ? GetNearestColor(dc, color) : GetNearestPaletteIndex(palette, color);
+        if (answer != black) {
+            put(" ");
+            put_hex(kind);
+            put("=");
+            put_hex(answer);
+        }
+    }
+    put("\r\n");
+}
+
 static void deep(HDC memory, BITMAPINFO256 *info, const char *name, WORD bits) {
     LPVOID pixels = NULL;
     HGDIOBJ previous;
@@ -153,6 +171,8 @@ void entry(void) {
 
     nearest("nearest.screen", screen);
     nearest("nearest.memory", memory);
+    kinds("nearest.kinds", screen, NULL, 0x000000FFu, 0);
+    kinds("nearest.kinds.blue", screen, NULL, 0x00FF0003u, 0);
     nearest("nearest.null", NULL);
     bitmap = CreateBitmap(8, 1, 1, 1, NULL);
     previous = SelectObject(memory, bitmap);
@@ -184,6 +204,8 @@ void entry(void) {
     bitmap = CreateDIBSection(NULL, &info, 0, &bits, NULL, 0);
     SelectObject(memory, bitmap);
     nearest("nearest.dib8", memory);
+    kinds("nearest.dib8.kinds", memory, NULL, 0x00000003u, GetNearestColor(memory, 0));
+    kinds("nearest.dib8.kinds.blue", memory, NULL, 0x00FF0003u, GetNearestColor(memory, 0));
     SelectObject(memory, previous);
     DeleteObject(bitmap);
     deep(memory, &info, "nearest.dib24", 24);
@@ -213,6 +235,8 @@ void entry(void) {
     ANSWER("index.kind3", GetNearestPaletteIndex(palette, 0x030000FFu));
     ANSWER("index.kind10", GetNearestPaletteIndex(palette, 0x100000FFu));
     ANSWER("index.dc", GetNearestPaletteIndex((HPALETTE)memory, 0));
+    kinds("index.kinds", NULL, palette, 0x000000FFu, 0);
+    kinds("index.kinds.blue", NULL, palette, 0x00FF0003u, 0);
     ANSWER("index.null", GetNearestPaletteIndex(NULL, 0));
     ANSWER("index.notpalette", GetNearestPaletteIndex((HPALETTE)GetStockObject(0), 0));
     grid("grid.mixed", palette, 0x33);
