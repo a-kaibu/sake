@@ -2,6 +2,7 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
 use sake_cpu::f80::{Exceptions, F80};
+use sake_cpu::sse::Mxcsr;
 
 use crate::end::End;
 use crate::win::api::unsupported;
@@ -69,11 +70,12 @@ fn cpu<'a>(ctx: &'a mut Ctx<'_, '_, D3dx9>) -> Result<&'a mut sake_cpu::Cpu, End
 /// - 失敗: 何も変えない
 pub(super) fn floats(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str) -> Result<Floats, End> {
     let cpu = cpu(ctx)?;
+    let mxcsr = Mxcsr::from_bits(cpu.sse.mxcsr_bits());
     let every = Exceptions::from_bits(u16::MAX);
-    if cpu.sse.masked() != every || Exceptions::from_bits(cpu.fpu.control()) != every {
+    if mxcsr.masked() != every || Exceptions::from_bits(cpu.fpu.control()) != every {
         return Err(unsupported(api, D3dx9Case::UnmaskedFloats));
     }
-    Ok(Floats::new(cpu.sse.mode(), cpu.fpu.control()))
+    Ok(Floats::new(mxcsr.mode(), cpu.fpu.control()))
 }
 
 /// 呼んだスレッドの xmm5 と xmm6 の上の二つの欄 (単精度のビット)。
@@ -106,7 +108,9 @@ pub(super) fn upper_lanes(ctx: &mut Ctx<'_, '_, D3dx9>) -> Result<[u32; 4], End>
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, D3dx9>, raised: Raised) -> Result<(), End> {
     let cpu = cpu(ctx)?;
     let (sse, x87) = raised.registers();
-    cpu.sse.raise_flags(sse);
+    let mut mxcsr = Mxcsr::from_bits(cpu.sse.mxcsr_bits());
+    mxcsr.raise_flags(sse);
+    cpu.sse.set_mxcsr_bits(mxcsr.bits());
     cpu.fpu.set_status_bits(x87, x87);
     for _ in 0..raised.popped() {
         cpu.fpu.pop();
