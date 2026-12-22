@@ -18,9 +18,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: |
           mkdir -p out; touch out/d3dshaders.h
-          for name in d3dsig d3dpp; do
+          for name in d3dfile d3ddis; do
             SAKE_LLVM_BIN='/c/Program Files/LLVM/bin' probe/mk.sh "$name" out
-            from=0; : > out/$name.txt
-            for t in $(seq 400); do code=0; timeout 8 out/$name.exe $from >> out/$name.txt || code=$?; if [ $code = 42 ]; then break; fi; last=$(tail -c 12 out/$name.txt | tail -n 1 | tr -d " \r"); echo " CRASH $code" >> out/$name.txt; from=$((16#$last + 1)); done
-            echo "$name exit=$code runs=$t"; echo "BEGIN $name"; gzip -9 -c out/$name.txt | base64 -w 200; echo "END $name"
+            code=0; timeout 60 out/$name.exe > out/$name.txt || code=$?
+            echo "$name exit=$code"; echo "BEGIN $name"; gzip -9 -c out/$name.txt | base64 -w 200; echo "END $name"
           done
