@@ -273,7 +273,7 @@ static void version_of(DWORD version) {
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d6draw: start\r\n");
-    open_all(EX);
+    open_all(OLD);
     version_of(0);
     version_of(1);
     end_all();

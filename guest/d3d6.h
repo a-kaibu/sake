@@ -50,7 +50,7 @@ static void *root3d;
 static void *target;
 static void *device;
 
-static DWORD bits_of(float value) {
+__attribute__((unused)) static DWORD bits_of(float value) {
     union {
         float value;
         DWORD bits;
@@ -89,13 +89,13 @@ static void close_version(void) {
     put("\r\n");
 }
 
-static void say(const char *name, HRESULT hr) {
+__attribute__((unused)) static void say(const char *name, HRESULT hr) {
     put("  ");
     put(name);
     word("hr", (DWORD)hr);
 }
 
-static void words(const DWORD *from, DWORD count) {
+__attribute__((unused)) static void words(const DWORD *from, DWORD count) {
     DWORD i;
     for (i = 0; i < count; i++) {
         put(" ");

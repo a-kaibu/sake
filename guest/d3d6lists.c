@@ -86,7 +86,7 @@ void entry(void) {
     DWORD version;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d6lists: start\r\n");
-    open_all(EX);
+    open_all(OLD);
     for (version = 0; version < 3; version++) {
         root_of(version);
     }

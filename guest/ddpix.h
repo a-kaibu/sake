@@ -45,12 +45,12 @@ static inline BYTE *open_pixels(void *surface) {
     return (BYTE *)got[9];
 }
 
-static DWORD close_pixels(void *surface) {
+__attribute__((unused)) static DWORD close_pixels(void *surface) {
     return (DWORD)((CALL2)SLOT(surface, 32))(surface, NULL);
 }
 
 /* 大きさと形式を決めた面。作れなければ NULL。 */
-static void *made(const struct form *form, DWORD caps, DWORD width, DWORD height) {
+__attribute__((unused)) static void *made(const struct form *form, DWORD caps, DWORD width, DWORD height) {
     struct wanted wanted = {HAS_CAPS | HAS_SIZE | HAS_FORMAT, 0, 0, 0, {caps, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
     void *surface;
     DWORD i;
