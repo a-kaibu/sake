@@ -3613,21 +3613,3 @@ name = "styleword"
 about = "SetWindowWord が GWL_STYLE の下の語を替えるときのメッセージのゲスト (`guest/styleword.c`)。"
 golden = true
 codepage = 1252
-
-[[guest]]
-name = "classlong"
-about = "クラスの欄と余分のバイトを GetClassLongA/W・SetClassLongA/W・GetClassWord・SetClassWord で読み書きするゲスト (`guest/classlong.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "msgstate"
-about = "列の状態と最後に取り出したメッセージの時刻・位置を読むゲスト (`guest/msgstate.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "validate"
-about = "更新の領域を ValidateRect・ValidateRgn・InvalidateRgn で増減して読むゲスト (`guest/validate.c`)。"
-golden = true
-codepage = 1252

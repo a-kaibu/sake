@@ -108,6 +108,7 @@ pub fn each<T: Sync>(items: &[T], work: impl Fn(&T) -> Result<(), String> + Sync
 
 /// `dir/<名前>.c` を i686 のオブジェクト `out/<名前>.obj` にする。C のランタイムを使わない
 /// (自前の入口、組み込み関数を呼ばない、スタックの検査を入れない)。関数の型を合わない型へ変えると、clang の版によらず断る。
+/// オブジェクトに作った時刻を書かないので、同じ材料からは同じバイト列ができる。
 ///
 /// # Errors
 ///
@@ -128,6 +129,7 @@ pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
             "-fno-builtin",
             "-fno-stack-protector",
             "-mno-stack-arg-probe",
+            "-mno-incremental-linker-compatible",
             "-Wall",
             "-Wextra",
             "-Wcast-function-type-strict",
