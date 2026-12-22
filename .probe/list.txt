@@ -1,1 +1,0 @@
-formstay kernel32 user32 gdi32
