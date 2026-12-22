@@ -352,7 +352,7 @@ static void front(void) {
     d3d_words("front.pixels", 0, got, 4);
     SLOT(CALL0, made, SURFACE8_UNLOCK_RECT)(made);
     d3d_release("front.release", made);
-    line("front.target", SLOT(CALL7, dev, DEVICE8_CREATE_RENDER_TARGET)(dev, mode[0] + 8, mode[1] + 4, 21, 0, 1, (DWORD)&made));
+    line("front.target", SLOT(CALL6, dev, DEVICE8_CREATE_RENDER_TARGET)(dev, mode[0] + 8, mode[1] + 4, 21, 0, 1, (DWORD)&made));
     line("front.target.got", call1(DEVICE8_GET_FRONT_BUFFER, (DWORD)made));
     d3d_release("front.target.release", made);
 }
@@ -368,7 +368,7 @@ void entry(void) {
     wc.instance = instance;
     wc.cursor = first;
     RegisterClassA(&wc);
-    shown = CreateWindowExA(8, "d3d8cursor", "d3d8cursor", 0x10CA0000u, 26, 26, 336, 279, NULL, NULL, instance, NULL);
+    shown = CreateWindowExA(0, "d3d8cursor", "d3d8cursor", 0x10CF0000u, 26, 26, 336, 279, NULL, NULL, instance, NULL);
     take_last_input();
     line("front", (DWORD)SetForegroundWindow(shown));
     ClientToScreen(shown, &at);
