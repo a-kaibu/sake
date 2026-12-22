@@ -322,11 +322,6 @@ void entry(void) {
     line("send.delete", SendInput(2, inputs, sizeof(INPUT)));
     pump("after.delete");
 
-    key(&inputs[0], 0, 'x', KEYEVENTF_UNICODE);
-    key(&inputs[1], 0, 'x', KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
-    line("send.unicode", SendInput(2, inputs, sizeof(INPUT)));
-    pump("after.unicode");
-
     mouse(&inputs[0], MOUSEEVENTF_LEFTDOWN, 0);
     mouse(&inputs[1], MOUSEEVENTF_LEFTUP, 0);
     mouse(&inputs[2], MOUSEEVENTF_LEFTDOWN, 0);
@@ -343,6 +338,12 @@ void entry(void) {
     mouse(&inputs[0], MOUSEEVENTF_WHEEL, (DWORD)-120);
     line("send.wheel", SendInput(1, inputs, sizeof(INPUT)));
     pump("after.wheel");
+
+    /* 最後の入力をキーボードにして終わる (後に動く測定の答えを変えない)。 */
+    key(&inputs[0], 0, 'x', KEYEVENTF_UNICODE);
+    key(&inputs[1], 0, 'x', KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
+    line("send.unicode", SendInput(2, inputs, sizeof(INPUT)));
+    pump("after.unicode");
 
     wc.style = 0;
     wc.proc = peer_proc;
@@ -389,6 +390,5 @@ void entry(void) {
     line("quit", msg.wparam);
     line("unregister", (DWORD)UnregisterClassA("SakeInput", wc.instance));
     put("input: done\r\n");
-    leave_keyboard_last();
     ExitProcess(42);
 }

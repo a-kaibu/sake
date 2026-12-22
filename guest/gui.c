@@ -385,6 +385,5 @@ void entry(void) {
     line("quit", (DWORD)msg.wparam);
     line("unregister", (DWORD)UnregisterClassA("SakeGui", wc.instance));
     put("gui: done\r\n");
-    leave_keyboard_last();
     ExitProcess(42);
 }

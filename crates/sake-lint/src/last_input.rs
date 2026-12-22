@@ -1,30 +1,67 @@
-//! 規則 `last-input`: マウスの入力を送る測定は、最後の入力をキーボードに戻して終わる。
+//! 規則 `last-input`: マウスの入力を送る測定は、最後の入力をキーボードにして終わる。
 //!
 //! Windows 実機は、最後の入力がマウスだとダイアログの下線とフォーカスの枠を隠し、WM_UPDATEUISTATE を送る。同じ
 //! デスクトップで続けて動く測定の答えが、前の測定の最後の入力で変わる (guest/dinput5.c がマウスの入力のまま終わり、
 //! guest/dlgowner.golden が合わなくなった)。
+//!
+//! `INPUT_MOUSE` を書く関数の呼び出しのうち最後のものより後に、`INPUT_KEYBOARD` を書く関数か、キーボードの入力だけを送る
+//! guest/input.h の `leave_keyboard_last` の呼び出しがあることを、ファイルの行の順で見る。
 
 use crate::{Repo, Report, Rule};
 
 /// マウスの入力を作る値。
 const MOUSE_INPUT: &str = "INPUT_MOUSE";
-/// 測定の終わり。
-const FINISH: &str = "    ExitProcess(42);";
-/// 終わりのすぐ前に要る行。
-const RESTORE: &str = "    leave_keyboard_last();";
+/// キーボードの入力を作る値。
+const KEYBOARD_INPUT: &str = "INPUT_KEYBOARD";
+/// 最後の入力をキーボードに戻す guest/input.h の関数。
+const RESTORE: &str = "leave_keyboard_last";
 
-/// マウスの入力を送るゲストは、どの `ExitProcess(42)` のすぐ前でも最後の入力をキーボードに戻す。
+/// 関数の定義の始まりの行なら、その名前。
+fn defined(line: &str) -> Option<&str> {
+    if line.starts_with([' ', '/', '#', '}', '*', '\t']) || !line.ends_with('{') {
+        return None;
+    }
+    line.split_once('(')?.0.rsplit([' ', '*']).next()
+}
+
+/// `line` が `name` を呼ぶか (定義の行を除く)。
+fn calls(line: &str, name: &str) -> bool {
+    line.starts_with(' ') && line.match_indices(name).any(|(at, _)| {
+        let (before, rest) = line.split_at(at);
+        !before.ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_') && rest.strip_prefix(name).is_some_and(|rest| rest.starts_with('('))
+    })
+}
+
+/// `text` の中で `kind` を書く関数の名前。
+fn senders<'t>(text: &'t str, kind: &str) -> Vec<&'t str> {
+    let mut names = Vec::new();
+    let mut inside = None;
+    for line in text.lines() {
+        inside = defined(line).or(inside);
+        if line.starts_with(' ') && line.contains(kind) {
+            names.extend(inside);
+        }
+    }
+    names
+}
+
+/// `names` のどれかを呼ぶ最後の行 (1 から)。
+fn last_call(text: &str, names: &[&str]) -> Option<usize> {
+    let found = text.lines().enumerate().filter(|(_, line)| names.iter().any(|name| calls(line, name))).last();
+    found.map(|(at, _)| at.saturating_add(1))
+}
+
+/// マウスの入力を送るゲストは、最後のマウスの入力より後にキーボードの入力を送る。
 fn last_input(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("guest/", ".c") {
         if !text.contains(MOUSE_INPUT) {
             continue;
         }
-        let mut before = "";
-        for (at, line) in text.lines().enumerate() {
-            if line == FINISH && before != RESTORE {
-                report.add(path, at.saturating_add(1), "マウスの入力を送ったまま終わる: 後に動く測定の答えが変わるので、すぐ前で leave_keyboard_last() を呼ぶ");
-            }
-            before = line;
+        let mouse = last_call(text, &senders(text, MOUSE_INPUT));
+        let mut keyboards = senders(text, KEYBOARD_INPUT);
+        keyboards.push(RESTORE);
+        if last_call(text, &keyboards) <= mouse {
+            report.add(path, mouse.unwrap_or(1), "最後の入力がマウスのまま終わる: 後に動く測定の答えが変わるので、この後でキーボードの入力を送るか leave_keyboard_last() を呼ぶ");
         }
     }
 }
@@ -33,10 +70,12 @@ fn last_input(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "last-input",
     kind: crate::Kind::Structure,
-    about: "マウスの入力 (INPUT_MOUSE) を送る測定は、leave_keyboard_last() で最後の入力をキーボードに戻してから終わる (後に動く測定の答えを変えない)",
+    about: "マウスの入力 (INPUT_MOUSE) を送る測定は、最後の入力をキーボードにして終わる (キーボードの入力か leave_keyboard_last()。後に動く測定の答えを変えない)",
     check: last_input,
     breaks: &[
         |repo| repo.edit("guest/dinput5.c", |text| text.replacen("    leave_keyboard_last();\n", "", 1)),
-        |repo| repo.edit("guest/nchit.c", |text| text.replacen("    leave_keyboard_last();\n", "    leave_keyboard_last();\n    put(\"end\\r\\n\");\n", 1)),
+        |repo| repo.edit("guest/nchit.c", |text| text.replacen("    leave_keyboard_last();\n", "", 1)),
+        |repo| repo.edit("guest/gui.c", |text| text.replacen("    key('S');\n", "    key('S');\n    press(1, 1);\n", 1)),
+        |repo| repo.edit("guest/input.c", |text| text.replacen("    pump(\"after.unicode\");\n", "    pump(\"after.unicode\");\n    mouse(&inputs[0], MOUSEEVENTF_WHEEL, 120);\n", 1)),
     ],
 };
