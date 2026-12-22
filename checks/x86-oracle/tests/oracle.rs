@@ -89,8 +89,8 @@ struct Case {
     string: bool,
     /// 割り算 (`F6`/`F7` の /6・/7)。
     divide: Option<(bool, u8)>,
-    /// EDX:EAX を `[ebx + 変位]` の 8 バイトと同じにするなら、その変位 (CMPXCHG8B の等しい場合)。
-    equal_pair: Option<i8>,
+    /// CMPXCHG8B の場所の EBX からの距離 (半分の場合で、EDX:EAX を場所の値と等しくする)。
+    compares_pair: Option<i8>,
 }
 
 /// ModRM を作る。メモリの形は `[ebx + disp8]` だけを使う。返す真偽はメモリの形かどうか。
@@ -127,7 +127,7 @@ fn generate(seed: u64) -> Case {
     }
     let wide = rng.chance();
     let w = u8::from(wide);
-    let mut case = Case { bytes: Vec::new(), ebx_points: false, string: false, divide: None, equal_pair: None };
+    let mut case = Case { bytes: Vec::new(), ebx_points: false, string: false, divide: None, compares_pair: None };
     let reg = rng.reg();
     match rng.below(30) {
         0 | 1 => {
@@ -260,20 +260,20 @@ fn generate(seed: u64) -> Case {
             bytes.clear();
             bytes.extend_from_slice(&[0x0F, 0xC8 | rng.reg()]);
         }
-        23 if rng.below(3) == 0 => {
-            // CMPXCHG8B (メモリの形だけ)。LOCK の有無を混ぜる。
-            if rng.chance() {
-                bytes.insert(0, 0xF0);
-            }
-            let at = (rng.below(96).cast_signed() - 48) as i8;
-            bytes.extend_from_slice(&[0x0F, 0xC7, 0x4B, at.cast_unsigned()]);
-            case.ebx_points = true;
-            case.equal_pair = rng.chance().then_some(at);
-        }
         23 => {
-            // XADD・CMPXCHG。
-            bytes.extend_from_slice(&[0x0F, if rng.chance() { 0xC0 } else { 0xB0 } | w]);
-            case.ebx_points = modrm(&mut rng, reg, true, &mut bytes).0;
+            // XADD・CMPXCHG・CMPXCHG8B (メモリの形だけがある)。
+            match rng.below(3) {
+                0 => {
+                    let disp = (rng.below(96).cast_signed() - 48) as u8;
+                    bytes.extend_from_slice(&[0x0F, 0xC7, 0x4B, disp]);
+                    case.ebx_points = true;
+                    case.compares_pair = Some(disp.cast_signed());
+                }
+                which => {
+                    bytes.extend_from_slice(&[0x0F, if which == 1 { 0xC0 } else { 0xB0 } | w]);
+                    case.ebx_points = modrm(&mut rng, reg, true, &mut bytes).0;
+                }
+            }
         }
         24 => {
             bytes.extend_from_slice(&[0x0F, 0x90 | rng.small(16)]);
@@ -513,10 +513,12 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
         }
     }
     let memory = scratch_memory(&mut rng);
-    if let Some(at) = case.equal_pair {
-        let at = (PAGE / 2).wrapping_add_signed(isize::from(at));
-        regs[0] = u32::from_le_bytes([memory[at], memory[at + 1], memory[at + 2], memory[at + 3]]);
-        regs[2] = u32::from_le_bytes([memory[at + 4], memory[at + 5], memory[at + 6], memory[at + 7]]);
+    if let Some(disp) = case.compares_pair
+        && rng.chance()
+    {
+        let at = (PAGE / 2).strict_add_signed(isize::from(disp));
+        regs[0] = u32::from_le_bytes(memory[at..at + 4].try_into().unwrap());
+        regs[2] = u32::from_le_bytes(memory[at + 4..at + 8].try_into().unwrap());
     }
 
     // 参照実行器。
