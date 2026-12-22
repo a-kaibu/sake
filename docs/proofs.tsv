@@ -82,8 +82,11 @@ dinput_device_guids	17	GUID の全ての 16 バイト
 dinput_device_steps	5	装置の任意の四つの操作と任意の前面・版・数・大きさ
 dinput_enumeration	1	任意の 32 ビットの種類と旗
 dinput_keyboard_format	1	頭の六つの語・番号・オブジェクトの三つの語の全ての値
-dinput_version	1	任意の 32 ビットの版
-dinput_wanted_faces	17	GUID の全ての 16 バイトと二つの種類
+dinput_last_errors	1	二つの DLL・取得の前の様子・前面に結び付くかの全ての組と、任意の 32 ビットの答え
+dinput_mouse_format	17	頭の六つの語・番号・GUID (無いものも)・オブジェクトの三つの語の全ての値
+dinput_mouse_state	4	三つの軸の動きと三つのボタンのバイトの全ての値
+dinput_version	1	二つの世代と任意の 32 ビットの版
+dinput_wanted_faces	17	GUID の全ての 16 バイトと四つの種類
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト
 division_brackets_the_quotient	1	床と天井への除算 (win/division.rs)。0 でない全ての i8 の除数と全ての i8 の値 (最小値 ÷ -1 を除く)。i32・i64・i128 は同じマクロの本体 (試験 floor_and_ceil_bracket_the_quotient が確かめる)
@@ -260,6 +263,7 @@ multiplications_never_panic_and_stay_in_width	3	全ての幅、全ての 32 ビ�
 null_names_become_separators	1	named: 全ての u32 の旗と名前の番地
 object_name_namespaces	16	dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
 ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・集約
+ole32_class_rules	4	表の三つのクラスの全て
 ole32_malloc_answers	1	全ての番地とブロックかどうか
 ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
 ole32_task_free	1	全ての番地と解放できたか
@@ -311,6 +315,7 @@ profile_fit_rules	8	三バイトの ASCII の文字列と大きさ 0 から 6
 profile_int_rules	6	三桁の数字・符号・英字・16 進の一桁
 profile_names_match_ascii_case	4	二文字の ASCII の名前の全ての組
 protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome の権限の往復、見張りの組
+quartz_wanted	17	IID の全ての 16 バイト
 read_only_refuses_removal	1	任意の 32 ビットの属性の値と全ての変更の種類
 registry_name_segments	1	読み方と空かの全ての組
 registry_open_answers	1	u32 の全てのハンドルと全ての値の数
@@ -363,6 +368,7 @@ unsigned_division_is_exact_in_8_bits	1	8 ビットの全ての被除数と除数
 unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
 user32_shown	2	user32 visible create shown
 user32_shutdown_reason	2	終了を止める理由の有無と操作の全組
+user_absolute_pixel	1	全ての 32 ビットの座標と画面の長さ
 user_accept_files_style	1	u32 の全ての様式と指定
 user_access_actions	1	任意の 32 ビットの操作の番号と大きさ
 user_across_reveal	1	任意の後ろの窓・旗・様式・メニューの有無・見え方・他のアプリが前面か
@@ -451,6 +457,9 @@ user_ordinary_wide_class_layout	1	全ての 12 語、実行ファイルと手続
 user_overlapped_style	1	u32 の全ての様式
 user_paint_erase_left	1	WM_PAINT の手続きの後の見え方・消去・更新の領域の全ての組
 user_pointed_cursor	1	任意のクラスのカーソル・当たった場所
+user_pointer_buttons	4	任意の二つのボタンの出来事
+user_pointer_travel	1	ホストの任意の二つの位置と任意の相対の動き
+user_pointer_unaccelerated	1	i32 の全ての動き
 user_popup_default_placement	5	全ての位置と大きさの 4 語
 user_popup_frame	1	u32 の全ての様式
 user_posting	1	任意の番号・wParam・lParam・宛先と二つの設定

@@ -27,7 +27,7 @@ sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_sta
 sake win::ddraw::desc::tests::any_ddraw_struct_round_trips
 sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_documented_offset
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
-sake win::dinput8::object::tests::faces_share_one_reference_count
+sake win::dinput8::object::tests::only_a_mouse_remembers_its_travel
 sake win::division::tests::floor_and_ceil_bracket_the_quotient
 sake win::dsound::cursor_tests::exhaustive_notification_ranges
 sake win::dsound::cursor_tests::exhaustive_playback_cursors
@@ -138,6 +138,7 @@ sake win::modules::tests::system_dlls_are_the_measured_sorted_names
 sake win::msvfw32::drawdib::tests::the_source_is_clipped_to_the_image
 sake win::ole32::coinit::tests::guids_are_version_4_and_differ
 sake win::ole32::com::tests::a_request_fits_only_up_to_the_end_of_the_area
+sake win::ole32::shared::tests::faces_share_one_reference_count
 sake win::oleaut32::picture::jpeg::bits::tests::extend_matches_the_jpeg_rule
 sake win::oleaut32::picture::jpeg::idct::tests::range_limit_wraps_like_libjpeg
 sake win::oleaut32::picture::jpeg::tests::broken_jpegs_are_refused_or_decoded
@@ -361,6 +362,7 @@ sake-lint flux_ice::chains::tests::each_shape_is_found_once
 sake-lint flux_ice::chains::tests::shapes_flux_accepts_are_left_alone
 sake-lint flux_ice::copies::tests::only_the_shapes_flux_stops_on_are_reported
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
+sake-lint flux_ice::lending::tests::only_a_read_in_a_lending_call_before_a_write_is_found
 sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
 sake-lint tests::a_one_line_function_ends_on_its_own_line
 sake-lint tests::every_rule_detects_each_of_its_breakages_in_group_0
@@ -855,6 +857,8 @@ sake::guests comboedit::any_working_host_matches_windows
 sake::guests comboedit::the_default_host_matches_windows
 sake::guests comdsound::any_working_host_matches_windows
 sake::guests comdsound::the_default_host_matches_windows
+sake::guests comgraph::any_working_host_matches_windows
+sake::guests comgraph::the_default_host_matches_windows
 sake::guests commctl::any_working_host_matches_windows
 sake::guests commctl::the_default_host_matches_windows
 sake::guests compatbits::any_working_host_matches_windows
@@ -1048,6 +1052,8 @@ sake::guests dibdevice::any_working_host_matches_windows
 sake::guests dibdevice::the_default_host_matches_windows
 sake::guests dibpal::any_working_host_matches_windows
 sake::guests dibpal::the_default_host_matches_windows
+sake::guests dinput5::any_working_host_matches_windows
+sake::guests dinput5::the_default_host_matches_windows
 sake::guests dinput8::any_working_host_matches_windows
 sake::guests dinput8::the_default_host_matches_windows
 sake::guests dinputfg::any_working_host_matches_windows
