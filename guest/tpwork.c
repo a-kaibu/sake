@@ -97,9 +97,18 @@ static void creating(void) {
     once("work.long", &given);
     given.flags = 2u;
     once("work.persistent", &given);
-    given.flags = 4u;
-    once("work.flag4", &given);
-    made("work.no_function", NULL, NULL);
+}
+
+static DWORD flags;
+
+static void flagged(void) {
+    Environ given = environ();
+    given.flags = flags;
+    say("  work.flags", CreateThreadpoolWork(notes, NULL, &given) != NULL);
+}
+
+static void no_function(void) {
+    CreateThreadpoolWork(NULL, NULL, NULL);
 }
 
 /* 同じ仕事を何度も頼む。 */
@@ -313,6 +322,13 @@ __declspec(noreturn) void entry(void) {
     cancelling();
     ordering();
     sizing();
+    flags = 3u;
+    raising("work.flags3", flagged);
+    flags = 4u;
+    raising("work.flags4", flagged);
+    flags = 0x80000000u;
+    raising("work.flags80000000", flagged);
+    raising("work.no_function", no_function);
     raising("reserved.pool", refused_pool);
     raising("null.submit", null_submit);
     raising("null.wait", null_wait);

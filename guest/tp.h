@@ -125,6 +125,9 @@ static inline int __cdecl on_raise(ExceptionRecord *record, Registration *frame,
     line("  raised", record->code);
     line("  flags", record->flags);
     line("  params", record->params);
+    for (DWORD i = 0; i < record->params; i++) {
+        line("  info", record->info[i]);
+    }
     unwind_to(frame, record, 0);
     resume_at(frame);
 }

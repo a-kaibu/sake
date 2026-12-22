@@ -75,8 +75,11 @@ static void trying(void) {
     given.version = 0;
     SetLastError(MARK);
     say("try.v0", TrySubmitThreadpoolCallback(simple, NULL, &given));
-    SetLastError(MARK);
-    say("try.no_function", TrySubmitThreadpoolCallback(NULL, NULL, NULL));
+    waited("try.v0", done, SOON);
+}
+
+static void no_function(void) {
+    TrySubmitThreadpoolCallback(NULL, NULL, NULL);
 }
 
 /* 組の一員を、動いている一つ・始まっていない一つ・頼んでいない一つにして片付ける。 */
@@ -304,6 +307,7 @@ __declspec(noreturn) void entry(void) {
     put("cancel.quiet\r\n");
     cancelling(FALSE);
     instances();
+    raising("try.no_function", no_function);
     raising("null.group", null_group);
     raising("null.members", null_members);
     raising("null.long", null_long);
