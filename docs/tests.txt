@@ -3288,6 +3288,12 @@ sake::guests toolhelp::any_working_host_matches_windows
 sake::guests toolhelp::the_default_host_matches_windows
 sake::guests toolpopup::any_working_host_matches_windows
 sake::guests toolpopup::the_default_host_matches_windows
+sake::guests tpgroup::any_working_host_matches_windows
+sake::guests tpgroup::the_default_host_matches_windows
+sake::guests tptimer::any_working_host_matches_windows
+sake::guests tptimer::the_default_host_matches_windows
+sake::guests tpwork::any_working_host_matches_windows
+sake::guests tpwork::the_default_host_matches_windows
 sake::guests track::any_working_host_matches_windows
 sake::guests track::the_default_host_matches_windows
 sake::guests trackcc::any_working_host_matches_windows

@@ -5235,6 +5235,46 @@ clauses = []
 kani = "kernelbase_srw_acquire"
 
 [[check]]
+apis = ["kernelbase!CallbackMayRunLong", "kernelbase!DisassociateCurrentThreadFromCallback", "kernelbase!SetEventWhenCallbackReturns", "kernelbase!ReleaseSemaphoreWhenCallbackReturns", "kernelbase!ReleaseMutexWhenCallbackReturns", "kernelbase!LeaveCriticalSectionWhenCallbackReturns", "kernelbase!FreeLibraryWhenCallbackReturns"]
+clauses = []
+kani = "threadpool_instance"
+
+[[check]]
+apis = ["kernelbase!CloseThreadpoolCleanupGroupMembers"]
+clauses = []
+kani = "threadpool_group_busy"
+
+[[check]]
+apis = ["kernelbase!CloseThreadpoolWork"]
+clauses = []
+kani = "threadpool_work_close"
+
+[[check]]
+apis = ["kernelbase!CreateThreadpool", "kernelbase!CloseThreadpool", "kernelbase!SetThreadpoolThreadMaximum", "kernelbase!SetThreadpoolThreadMinimum"]
+clauses = []
+kani = "threadpool_pool_life"
+
+[[check]]
+apis = ["kernelbase!CreateThreadpoolCleanupGroup", "kernelbase!CloseThreadpoolCleanupGroup"]
+clauses = []
+kani = "threadpool_group_life"
+
+[[check]]
+apis = ["kernelbase!CreateThreadpoolTimer", "kernelbase!SetThreadpoolTimer", "kernelbase!SetThreadpoolTimerEx", "kernelbase!IsThreadpoolTimerSet", "kernelbase!WaitForThreadpoolTimerCallbacks", "kernelbase!CloseThreadpoolTimer"]
+clauses = []
+kani = "threadpool_timer_life"
+
+[[check]]
+apis = ["kernelbase!CreateThreadpoolWait", "kernelbase!SetThreadpoolWait", "kernelbase!SetThreadpoolWaitEx", "kernelbase!WaitForThreadpoolWaitCallbacks", "kernelbase!CloseThreadpoolWait"]
+clauses = []
+kani = "threadpool_wait_life"
+
+[[check]]
+apis = ["kernelbase!CreateThreadpoolWork"]
+clauses = []
+kani = "threadpool_work_made"
+
+[[check]]
 apis = ["kernelbase!CreateTimerQueue", "kernelbase!DeleteTimerQueue", "kernelbase!DeleteTimerQueueEx"]
 clauses = []
 kani = "pool_queue_delete"
@@ -5320,6 +5360,11 @@ clauses = []
 kani = "kernelbase_condition_sleep"
 
 [[check]]
+apis = ["kernelbase!SubmitThreadpoolWork", "kernelbase!WaitForThreadpoolWorkCallbacks"]
+clauses = []
+kani = "threadpool_work_cancel"
+
+[[check]]
 apis = ["kernelbase!TlsGetValue"]
 clauses = []
 kani = "kernelbase_tls_get_value"
@@ -5338,6 +5383,11 @@ kani = "kernelbase_srw_try"
 apis = ["kernelbase!TryEnterCriticalSection"]
 clauses = []
 kani = "kernelbase_critsec_try_enter"
+
+[[check]]
+apis = ["kernelbase!TrySubmitThreadpoolCallback"]
+clauses = []
+kani = "threadpool_simple"
 
 [[check]]
 apis = ["kernelbase!WaitOnAddress"]
@@ -5905,6 +5955,12 @@ domain = "TCM_GETITEMA の文字の切り方。長さ 3 までの全ての文字
 apis = ["sake!TlsExpand"]
 clauses = []
 kani = "tls_expansion_cells"
+
+[[check]]
+apis = ["sake!WaitRefusal"]
+clauses = []
+kani = "pool_wait_refusals"
+domain = "待てない二つのハンドルの状態と、扱わない使い方の知らせ方。合図と mutex は guest/tptimer.c の縦断試験"
 
 [[check]]
 apis = ["shcore!GetDpiForMonitor"]
