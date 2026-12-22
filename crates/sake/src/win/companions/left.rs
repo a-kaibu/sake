@@ -77,7 +77,7 @@ impl Witness {
 /// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows)
 const fn rule(dll: Dll) -> Left {
     match dll {
-        Dll::Advapi32 | Dll::Appcore | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Usp10 | Dll::Version => Left::Kept,
+        Dll::Advapi32 | Dll::Appcore | Dll::Avrt | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Usp10 | Dll::Version => Left::Kept,
         Dll::Combase | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
         Dll::D3d11 | Dll::D3d9 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Msacm32 | Dll::Quartz | Dll::Uxtheme | Dll::Winmm => Left::Always(WinError::SUCCESS),

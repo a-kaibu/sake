@@ -71,6 +71,8 @@ GetCommandLineA@0
 GetCommandLineW@0
 GetComputerNameA@8
 GetComputerNameW@8
+GetConsoleCP@0
+GetConsoleOutputCP@0
 GetCurrentDirectoryA@8
 GetCurrentDirectoryW@8
 GetCurrentProcess@0
@@ -111,6 +113,7 @@ GetModuleHandleA@4
 GetModuleHandleExW@12
 GetModuleHandleW@4
 GetNativeSystemInfo@4
+GetOEMCP@0
 GetPrivateProfileIntA@16
 GetPrivateProfileStringA@24
 GetProcAddress@8

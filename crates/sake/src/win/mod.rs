@@ -41,6 +41,7 @@ mod d3d9;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
+mod avrt;
 mod uxtheme;
 mod shlwapi;
 pub mod shell32;
@@ -432,6 +433,8 @@ pub struct Windows {
     msacm32: msacm32::Msacm32,
     /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
     usp10: usp10::Usp10,
+    /// avrt の状態 (仕事の組)。
+    avrt: avrt::Avrt,
     /// wtsapi32 の状態 (セッションの通知の登録)。
     wtsapi32: wtsapi32::Wtsapi32,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
@@ -463,6 +466,8 @@ pub struct Core {
     pub(in crate::win) files: Files,
     /// ディレクトリの変化の通知。
     pub(in crate::win) watches: crate::svc::watches::Watches,
+    /// 動いている周期の待機可能タイマ (全てのプロセスの)。
+    pub(in crate::win) cycles: kernel32::cycles::Cycles,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
     pub(in crate::win) patched_pages: BTreeSet<u32>,
     pub(in crate::win) threads: BTreeMap<ThreadId, ThreadState>,
@@ -659,6 +664,7 @@ impl Windows {
             msacm32: msacm32::Msacm32::default(),
             usp10: usp10::Usp10::default(),
             wtsapi32: wtsapi32::Wtsapi32::default(),
+            avrt: avrt::Avrt::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32::default(),

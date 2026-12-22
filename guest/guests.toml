@@ -3573,3 +3573,39 @@ name = "wasapimods"
 about = "音の終端と WASAPI を使う間に読み込まれる DLL のゲスト (`guest/wasapimods.c`、体験版 35b2)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "concode"
+about = "コンソールのプログラムの、コンソールのコードページのゲスト (`guest/concode.c`、体験版 35b2 の mono)。"
+golden = true
+
+[[guest]]
+name = "nocon"
+about = "コンソールを持たないプログラムの、コンソールのコードページのゲスト (`guest/nocon.c`、体験版 35b2 の mono)。"
+golden = true
+gui = true
+
+[[guest]]
+name = "propclear"
+about = "PropVariantClear の型ごとの後始末を確かめるゲスト (`guest/propclear.c`)。"
+golden = true
+
+[[guest]]
+name = "waitcycle"
+about = "周期のある待機可能タイマ (SetWaitableTimer の lPeriod)を確かめるゲスト (`guest/waitcycle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "avrtset"
+about = "時間を守る仕事のスレッドの優先度 (avrt の AvSetMmThreadCharacteristicsA・AvRevertMmThreadCharacteristics)を確かめるゲスト (`guest/avrtset.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exportsav"
+about = "avrt.dll が export する名前を全て書くゲスト (`guest/exportsav.c`、書き方は guest/exports.c、体験版 35b2)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252

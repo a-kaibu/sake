@@ -306,6 +306,12 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - DLL の頭は PAGE_READONLY、関数は PAGE_EXECUTE_READ の MEM_IMAGE で、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
 - DYNAMIC_BASE の実行ファイルの再配置で書き換わるデータのページも、書くまで PAGE_WRITECOPY (再配置の無いページと同じ並び)。読んでも変わらず、書いたページだけが PAGE_READWRITE になる。
 
+## コンソールのコードページ (guest/concode.golden・guest/nocon.golden、808、2026-12-22、体験版 35b2)
+
+- 新しいコンソールの入力と出力のコードページは GetOEMCP と同じ (808 は ACP も OEM も 932)。親のコンソールを受け継ぐと、親が chcp した値になる (65001 のシェルから動かすと 65001) ので、golden は CREATE_NO_WINDOW の新しいコンソールで取る。
+- GUI のプログラムはコンソールが無く、GetConsoleCP・GetConsoleOutputCP は 0 と ERROR_INVALID_HANDLE。二度目も同じ。
+- 三つとも成功は最後のエラーを変えない。
+
 ## スレッドの停止とレジスタ (guest/suspend.golden、808、2026-12-22、3 回同じ、体験版 35b2 の mono.dll)
 
 - SuspendThread は前の停止の数を返す。数 127 の次は 0xFFFFFFFF と ERROR_SIGNAL_REFUSED (0x9C)。終わったスレッドは ERROR_ACCESS_DENIED、NULL とイベントの
@@ -519,6 +525,11 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - CreateWaitableTimerA (名前無し、手動も自動も) は止まって合図の無いタイマを作り、最後のエラーを 0 にする。
 - SetWaitableTimer は成功で最後のエラーを 0 にし、合図を解く (合図したタイマに 10 秒の期限を設定すると、0 ミリ秒の待ちは WAIT_TIMEOUT)。期限 0 (絶対の 1601 年) は過ぎた期限としてすぐ合図する。
 - CancelWaitableTimer は動いているタイマにも止まったタイマにも TRUE を返し、最後のエラーを変えない。合図した状態は解かない。
+- 周期 (waitcycle.golden、2026-12-22、808。下調べは 40 回の待ちの間隔): 期限に周期を足していった名目の期限ごとに、その以後の最初の時計の割り込みで合図が立つ。
+  既定の間隔 (15.625 ミリ秒) では、周期 1〜15 は割り込みごと、20 は 15.6・15.6・15.6・31.2 ミリ秒の繰り返しで平均 20 ミリ秒。
+  timeBeginPeriod(1) の間は、周期の通り。動いているタイマも、timeBeginPeriod と timeEndPeriod の後は新しい間隔に従う。
+- 自動のタイマに溜まる合図は一つ。何周期も遅れて待つと、一度だけすぐ解け、次は次の名目の期限まで待つ。
+- 負の周期は ERROR_INVALID_PARAMETER で FALSE。取り消しは、手動のタイマの立った合図を残す。
 - タイマでないハンドル (イベント)・NULL・閉じたハンドルへの SetWaitableTimer と CancelWaitableTimer は FALSE と ERROR_INVALID_HANDLE。
 - 自動のタイマは待ちが一つ成立すると合図を解く。手動のタイマは合図したまま。
 - WaitForSingleObjectEx は APC が無ければ警告可能でも WaitForSingleObject と同じ答え (NULL は WAIT_FAILED と ERROR_INVALID_HANDLE)。

@@ -30,6 +30,12 @@
 - FindWindowExA(HWND_MESSAGE, ..) は他のプロセスのメッセージだけの窓 (OleMainThreadWndClass・CLIPBRDWNDCLASS) も見つけるので、
   OLE の窓の有る無しはゲストの出力に使えない (初期化の前から found)
 
+## PROPVARIANT の後始末 (guest/propclear.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+- PropVariantClear は型の持つブロック (VT_LPSTR・VT_LPWSTR・VT_CLSID は初めの語、VT_BLOB は二番目の語) を返し、予約の語も値も含む 16 バイトを全て 0 にして S_OK。17 バイト目からは変えない。
+- 何も持たない型 (VT_EMPTY・VT_NULL・数・VT_FILETIME) も、持つブロックが NULL の型も同じ。NULL の PROPVARIANT は S_OK。最後のエラーは変えない。
+- 知らない型 (0x3F・0xFFE) は 16 バイトを 0 にして STG_E_INVALIDPARAMETER (0x80030057)。最後のエラーは初めの一度だけ 0xCB になり、それが型によるのか最初の失敗だけなのかを分けていないので、sake は知らない型を止める。
+
 ## PropVariantClear (guest/wasapidev.golden、808、2026-12-22、体験版 35b2)
 
 - VT_LPWSTR の文字列は CoTaskMemFree と同じく返し、16 バイトを全て 0 にして S_OK。最後のエラーは変えない。

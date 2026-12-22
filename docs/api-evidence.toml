@@ -384,6 +384,18 @@ test = "sake::guests crtthread::the_default_host_matches_windows"
 domain = "トークンの引数の全ての値の答え"
 
 [[check]]
+apis = ["avrt!AvRevertMmThreadCharacteristics"]
+clauses = []
+kani = "avrt_handles"
+domain = "仕事のハンドルの値"
+
+[[check]]
+apis = ["avrt!AvSetMmThreadCharacteristicsA"]
+clauses = []
+kani = "avrt_handles"
+domain = "仕事のハンドルの値"
+
+[[check]]
 apis = ["combase!RoInitialize"]
 clauses = []
 kani = "runtime_kinds"
@@ -1604,6 +1616,12 @@ kani = "computer_name_answer"
 domain = "入れ物の大きさの答え。書き込みは guest/wideenv.c の縦断試験"
 
 [[check]]
+apis = ["kernel32!GetConsoleCP", "kernel32!GetConsoleOutputCP", "kernel32!GetOEMCP"]
+clauses = []
+kani = "console_pages"
+domain = "任意の 16 ビットのサブシステムと地域の設定のすべて"
+
+[[check]]
 apis = ["kernel32!GetCurrentDirectoryW", "kernel32!GetSystemDirectoryA", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetTempPathA"]
 clauses = []
 kani = "directory_name_answer"
@@ -2196,6 +2214,24 @@ clauses = []
 kani = "affinity_placement"
 
 [[check]]
+apis = ["kernel32!SetWaitableTimer", "winmm!timeBeginPeriod", "winmm!timeEndPeriod"]
+clauses = []
+kani = "cycle_next_due"
+domain = "周期の名目の期限"
+
+[[check]]
+apis = ["kernel32!SetWaitableTimer"]
+clauses = []
+kani = "cycle_passed_interrupt"
+domain = "過ぎた最後の割り込み"
+
+[[check]]
+apis = ["kernel32!SetWaitableTimer"]
+clauses = []
+kani = "cycle_renewal"
+domain = "周期のタイマの、過ぎた割り込みの後の次の期限"
+
+[[check]]
 apis = ["kernel32!SetWaitableTimer"]
 clauses = []
 kani = "waitable_due_nanos"
@@ -2206,6 +2242,12 @@ apis = ["kernel32!SetWaitableTimer"]
 clauses = []
 kani = "waitable_expiry_on_the_grid"
 domain = "期限から時計の割り込みへの切り上げ"
+
+[[check]]
+apis = ["kernel32!SetWaitableTimer"]
+clauses = []
+kani = "waitable_periods"
+domain = "周期の引数"
 
 [[check]]
 apis = ["kernel32!SuspendThread"]
@@ -2553,6 +2595,12 @@ apis = ["ole32!OleUninitialize"]
 clauses = []
 kani = "ole_release_rule"
 domain = "OleUninitialize の OLE と COM の回数の全ての組での決め方。答えと最後のエラーは guest/oleinit.c の縦断試験。"
+
+[[check]]
+apis = ["ole32!PropVariantClear"]
+clauses = []
+kani = "prop_variant_owned"
+domain = "全ての 16 ビットの型と値の二語。Windows の値は縦断試験 (guest/propclear.c)。"
 
 [[check]]
 apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysAllocString", "oleaut32!VariantChangeType", "ole32!IWbemClassObject::Get"]
@@ -3854,7 +3902,7 @@ kani = "wasapi_asked"
 domain = "全ての 32 ビットの向きと状態。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
 
 [[check]]
-apis = ["winmm!IMMDevice::OpenPropertyStore", "winmm!IPropertyStore::GetValue", "ole32!PropVariantClear"]
+apis = ["winmm!IMMDevice::OpenPropertyStore", "winmm!IPropertyStore::GetValue"]
 clauses = []
 kani = "wasapi_properties"
 domain = "全ての 16 バイトの束と 32 ビットの番号。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"

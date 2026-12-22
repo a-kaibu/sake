@@ -193,6 +193,20 @@ unsupported = ["AppcoreCase::OpenedToken"]
 verified = ["crtthread.golden: policy.AppPolicyGetThreadInitializationType.found, policy.AppPolicyGetThreadInitializationType.effective, policy.AppPolicyGetThreadInitializationType.process, policy.AppPolicyGetThreadInitializationType.thread, policy.AppPolicyGetThreadInitializationType.null"]
 
 [[api]]
+module = "avrt"
+name = "AvRevertMmThreadCharacteristics"
+contract = "呼んだスレッドのハンドルなら組から抜き、入っている間に置いた優先度によらず、入る前の優先度に戻して TRUE (最後のエラーは変えない)。他の値は ERROR_INVALID_HANDLE で FALSE。入ったまま終わったスレッドの優先度も、入る前のものに戻る。"
+unsupported = ["AvrtCase::OtherThreadsHandle"]
+verified = ["avrtset.golden: revert ok, revert.null ok, thread.same.revert ok, lower.revert ok, audio.revert ok, ranked.revert ok, inside.revert ok, ended"]
+
+[[api]]
+module = "avrt"
+name = "AvSetMmThreadCharacteristicsA"
+contract = "呼んだスレッドを名前の仕事の組に入れて、0 でないハンドルを返す (最後のエラーは変えない)。番号が 0 なら新しい組を作って番号を書き、生きた組の番号ならその組に入れて番号は変えない。入っている間の GetThreadPriority は \"Pro Audio\" が 15、\"Audio\" が 13。既に入っていれば ERROR_THREAD_ALREADY_IN_TASK、登録の無い名前は ERROR_INVALID_TASK_NAME、渡していない番号は ERROR_INVALID_TASK_INDEX で NULL。"
+unsupported = ["AvrtCase::EmptiedGroup", "AvrtCase::GroupOfOtherTask", "AvrtCase::GroupsRunOut", "AvrtCase::RegisteredTask", "AvrtCase::SecondTaskRefused", "AvrtCase::UnreadableIndex", "AvrtCase::UnreadableTask"]
+verified = ["avrtset.golden: first made, twice made, thread.same made, thread.fresh made, lower made, audio made, unknown made, empty made, stranger made, ranked made, inside made, modules.load, modules.set"]
+
+[[api]]
 module = "combase"
 name = "RoInitialize"
 contract = "スレッドの COM の初期化の回数を CoInitializeEx と同じ表で一つ足す。0 (RO_INIT_SINGLETHREADED) は一本、1 (RO_INIT_MULTITHREADED) は複数。初めては S_OK、同じ種類の二度目からは S_FALSE、違う種類は RPC_E_CHANGED_MODE で数えない。他の値は初期化していないスレッドで E_INVALIDARG。"
@@ -8594,6 +8608,20 @@ verified = ["wideenv.golden: computer.full, computer.length, computer.counts, co
 
 [[api]]
 module = "kernel32"
+name = "GetConsoleCP"
+contract = "コンソールのサブシステムのプログラムは、コンソールの入力のコードページ (地域の設定の OEM コードページ)。最後のエラーは変えない。GUI のプログラムはコンソールが無いので 0 と ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["concode.golden: in.same_as_oem", "nocon.golden: in"]
+
+[[api]]
+module = "kernel32"
+name = "GetConsoleOutputCP"
+contract = "コンソールのサブシステムのプログラムは、コンソールの出力のコードページ (地域の設定の OEM コードページ)。最後のエラーは変えない。GUI のプログラムはコンソールが無いので 0 と ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["concode.golden: out.same_as_oem", "nocon.golden: out"]
+
+[[api]]
+module = "kernel32"
 name = "GetCurrentDirectoryA"
 contract = "現在のディレクトリの名前 (始めは C:\\。根は C:\\、他は終わりに区切りを付けない、SetCurrentDirectoryA に渡した綴りのまま) を既定の ANSI コードページのバイトで書く。名前と終わりの 0 が入れ物に収まれば書いて名前の長さを返し、収まらなければ (大きさ 0 と NULL も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。"
 unsupported = ["Kernel32Case::NullBufferNonzeroSize"]
@@ -8869,6 +8897,13 @@ name = "GetNativeSystemInfo"
 contract = "64 ビットの OS そのもののシステムの情報 (AMD64 の 9、範囲 0x10000 から 0xFFFEFFFF、型 8664。頁・確保の単位・プロセッサーのマスクと数・系列とリビジョンは GetSystemInfo と同じ) を書く。書けなければアクセス違反の例外。最後のエラーは変えない。"
 unsupported = []
 verified = ["nativeinfo.golden: native.error, native.architecture, native.reserved, native.page_size, native.minimum, native.maximum, native.processor_type, native.granularity, native.active_mask_is_system_mask, native.processors_are_mask_bits, native.level_is_wow_level, native.revision_is_wow_revision"]
+
+[[api]]
+module = "kernel32"
+name = "GetOEMCP"
+contract = "実行の設定の地域の OEM コードページ (932 なら 932、1252 なら 437)。最後のエラーは変えない。"
+unsupported = []
+verified = ["concode.golden: oem.follows_acp"]
 
 [[api]]
 module = "kernel32"
@@ -9979,9 +10014,9 @@ verified = ["modules.golden: filter.first, filter.second, filter.cleared, filter
 [[api]]
 module = "kernel32"
 name = "SetWaitableTimer"
-contract = "待機可能タイマを期限 (100 ナノ秒単位、負は今からの相対、0 以上は 1601 年からの UTC の絶対で過ぎていれば今) 以後の最初の時計の割り込みに合わせ (前の設定は外す)、合図を解いて TRUE、最後のエラーを 0 にする。期限で手動のタイマは合図したまま、自動のタイマは待ちが一つ成立するまで合図する。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitableTimerPeriod", "Kernel32Case::WaitableTimerResume", "Kernel32Case::WaitableTimerRoutine"]
-verified = ["waittimer.golden: set_1ms, wait_infinite, wait_again, set_10s, reset_wait0, set_zero, zero_wait, set_half, auto_set_1ms, auto_wait0, auto_set_replace, auto_replaced, set_event, set_null, set_closed"]
+contract = "待機可能タイマを期限 (100 ナノ秒単位、負は今からの相対、0 以上は 1601 年からの UTC の絶対で過ぎていれば今) 以後の最初の時計の割り込みに合わせ (前の設定は外す)、合図を解いて TRUE、最後のエラーを 0 にする。期限で手動のタイマは合図したまま、自動のタイマは待ちが一つ成立するまで合図する。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。 周期 (ミリ秒) が正なら、期限に周期を足していった期限ごとに、その以後の最初の割り込みで合図を立てる (溜まる合図は一つ。割り込みの間隔は timeBeginPeriod の要求に従う)。負の周期は ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitableTimerResume", "Kernel32Case::WaitableTimerRoutine"]
+verified = ["waittimer.golden: set_1ms, wait_infinite, wait_again, set_10s, reset_wait0, set_zero, zero_wait, set_half, auto_set_1ms, auto_wait0, auto_set_replace, auto_replaced, set_event, set_null, set_closed", "waitcycle.golden: auto ok, manual ok, zero ok, far ok, once ok, negative ok, negative.none, default.1, default.15, default.20, default.25, default.40, fine.1, fine.10, fine.20, late.first, late.second, late.third, late.soon, regrid.before, regrid.fine, regrid.after"]
 
 [[api]]
 module = "kernel32"
@@ -10628,12 +10663,12 @@ verified = ["oleinit.golden: ole.uninit.first, ole.uninit.second, ole.uninit.ext
 [[api]]
 module = "ole32"
 name = "PropVariantClear"
-contract = "VT_LPWSTR の文字列を CoTaskMemFree と同じく返し、16 バイトを全て 0 にして S_OK。最後のエラーは変えない。読み書きできなければ access violation。"
+contract = "文字列 (VT_LPSTR・VT_LPWSTR)・VT_CLSID・VT_BLOB の持つブロックを CoTaskMemFree と同じく返し、16 バイトを全て 0 にして S_OK (何も持たない VT_EMPTY や数の型も同じ)。NULL は何もせずに S_OK。最後のエラーは変えない。読み書きできなければ access violation。"
 unsupported = [
     "Ole32Case::NotHeapBlock",
     "Ole32Case::PropertyType",
 ]
-verified = ["wasapidev.golden: clear"]
+verified = ["propclear.golden: (全ての行)", "wasapidev.golden: clear"]
 
 [[api]]
 module = "oleaut32"

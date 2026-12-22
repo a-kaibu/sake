@@ -32,9 +32,10 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// コードページの関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 8] = [
     api!(Kernel32, "AreFileApisANSI", are_file_apis_ansi),
     api!(Kernel32, "GetACP", get_acp),
+    api!(Kernel32, "GetOEMCP", get_oem_cp),
     api!(Kernel32, "IsDBCSLeadByte", is_dbcs_lead_byte),
     api!(Kernel32, "MultiByteToWideChar", multi_byte_to_wide_char),
     api!(Kernel32, "WideCharToMultiByte", wide_char_to_multi_byte),
@@ -170,6 +171,20 @@ fn conversion(api: &'static str, code_page: u32, acp: u32) -> Result<Conversion,
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 const fn get_acp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.core().code_page.number()))
+}
+
+/// 既定の OEM コードページ。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 実行の設定の地域の OEM コードページ (932 か 437) @test(sake::guests concode::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
+const fn get_oem_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.core().code_page.oem()))
 }
 
 /// 入力の長さ (`-1` は終わりの 0 まで、終わりの 0 を含む)。

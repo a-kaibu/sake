@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, user32, ddraw, dsound, dxgi, kernel32, ole32, oleaut32, shell32, state, uxtheme, winmm, ws2_32, d3d9, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, usp10};
+use super::{Core, Windows, avrt, comctl32, user32, ddraw, dsound, dxgi, kernel32, ole32, oleaut32, shell32, state, uxtheme, winmm, ws2_32, d3d9, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, usp10};
 use crate::end::End;
 use super::cases::Kernel32Case;
 use super::handles::Object;
@@ -53,6 +53,7 @@ pub(super) struct Parked {
     pub(super) core: Core,
     pub(super) kernel32: kernel32::Kernel32,
     pub(super) winmm: winmm::Winmm,
+    pub(super) avrt: avrt::Avrt,
     pub(super) ddraw: ddraw::Ddraw,
     pub(super) dsound: dsound::Dsound,
     pub(super) dxgi: dxgi::Dxgi,
@@ -84,6 +85,7 @@ impl Parked {
             core,
             kernel32: kernel32::Kernel32::new(),
             winmm: winmm::Winmm::new(speakers),
+            avrt: avrt::Avrt::default(),
             ddraw: ddraw::Ddraw::default(),
             dsound: dsound::Dsound::default(),
             dxgi: dxgi::Dxgi::default(),
@@ -107,27 +109,29 @@ impl Parked {
 }
 
 impl Windows {
-    /// 動いているプロセスの状態 (user32 はプロセスごとの [`user32::Local`] だけ) と `parked` を入れ替える。名前空間と mutex と写像とディレクトリの変化の通知の表は、
+    /// 動いているプロセスの状態 (user32 はプロセスごとの [`user32::Local`] だけ) と `parked` を入れ替える。名前空間と mutex と写像とディレクトリの変化の通知の表と周期のタイマの表は、
     /// 全てのプロセスで一つなので動いている側に残す。
     ///
     /// # 契約
-    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像と、変化の通知の表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
+    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像と、変化の通知と周期のタイマの表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
     /// - 変える: self, parked
     pub(super) const fn exchange(&mut self, parked: &mut Parked) {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, gdiplus: _, msacm32: _, msvfw32: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, user32: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, user32: _,
             // システム全体のものと、状態の無いもの。
             gdi32: _, advapi32: _, appcore: _, combase: _, shcore: _, mpr: _, imm32: _, wtsapi32: _, shlwapi: _, version: _, hid: _, psapi: _, winhttp: _, crt: _, procs: _,
         } = &*self;
         core::mem::swap(&mut self.core, &mut parked.core);
         core::mem::swap(&mut self.core.watches, &mut parked.core.watches);
+        core::mem::swap(&mut self.core.cycles, &mut parked.core.cycles);
         core::mem::swap(&mut self.kernel32, &mut parked.kernel32);
         core::mem::swap(&mut self.kernel32.objects, &mut parked.kernel32.objects);
         core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
         core::mem::swap(&mut self.kernel32.mappings, &mut parked.kernel32.mappings);
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
+        core::mem::swap(&mut self.avrt, &mut parked.avrt);
         core::mem::swap(&mut self.ddraw, &mut parked.ddraw);
         core::mem::swap(&mut self.dsound, &mut parked.dsound);
         core::mem::swap(&mut self.dxgi, &mut parked.dxgi);
@@ -262,16 +266,17 @@ impl Windows {
 
 impl Windows {
     /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex) を閉じたと数え、
-    /// 見張っていたディレクトリの変化の通知を表から消す。保持は kome がプロセスの終わりに放す。
+    /// 見張っていたディレクトリの変化の通知と、動いている周期のタイマを表から消す。保持は kome がプロセスの終わりに放す。
     ///
     /// # 契約
     /// - 拒む: 名前空間に登録の無いハンドルなら内部の不変条件の違反
-    /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。他のプロセスが開いたものは残る。このプロセスの変化の通知は表に無い @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests chgchild::the_default_host_matches_windows)
+    /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。他のプロセスが開いたものは残る。このプロセスの変化の通知と周期のタイマは表に無い @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests chgchild::the_default_host_matches_windows)
     /// - 変える: self.core, self.kernel32
     /// - 失敗: 変えうる self.core, self.kernel32 — 途中まで数えて止まる
     pub(super) fn close_shared_at_exit(&mut self) -> Result<(), End> {
         use super::kernel32::objects::Closed;
         self.core.watches.forget(self.core.process);
+        self.core.cycles.forget(self.core.process);
         for index in 0..self.core.handles.slot_count() {
             let Some(object) = self.core.handles.slot(index) else { continue };
             let counted = exit_count(&object).map_err(|case| super::api::unsupported("ExitProcess", case))?;

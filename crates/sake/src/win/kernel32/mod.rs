@@ -69,6 +69,7 @@ pub(super) mod verify;
 pub(super) mod version;
 pub mod vm;
 pub(in crate::win) mod wait;
+pub(in crate::win) mod cycles;
 pub(in crate::win) mod waitable;
 pub(in crate::win) mod notify;
 pub(in crate::win) mod waitmany;

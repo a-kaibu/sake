@@ -47,6 +47,8 @@ pub(in crate::win) enum Priority {
     AboveNormal,
     /// THREAD_PRIORITY_HIGHEST。
     Highest,
+    /// "Audio" の仕事 (avrt) に入ったスレッドの優先度 13。SetThreadPriority では置けない。
+    AudioTask,
     /// THREAD_PRIORITY_TIME_CRITICAL。
     TimeCritical,
 }
@@ -54,7 +56,7 @@ pub(in crate::win) enum Priority {
 impl Priority {
     /// 全ての優先度。
     #[cfg(test)]
-    pub(in crate::win) const ALL: [Priority; 7] = [Priority::Idle, Priority::Lowest, Priority::BelowNormal, Priority::Normal, Priority::AboveNormal, Priority::Highest, Priority::TimeCritical];
+    pub(in crate::win) const ALL: [Priority; 8] = [Priority::Idle, Priority::Lowest, Priority::BelowNormal, Priority::Normal, Priority::AboveNormal, Priority::Highest, Priority::AudioTask, Priority::TimeCritical];
 
     /// ゲストの語 `word` の優先度。
     ///
@@ -92,6 +94,7 @@ impl Priority {
             Priority::Normal => 0,
             Priority::AboveNormal => 1,
             Priority::Highest => 2,
+            Priority::AudioTask => 13,
             Priority::TimeCritical => 15,
         };
         value.cast_unsigned()

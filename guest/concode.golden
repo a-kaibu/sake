@@ -1,0 +1,3 @@
+oem.follows_acp=0x00000001 error=0x000004d2
+in.same_as_oem=0x00000001 error=0x000004d2
+out.same_as_oem=0x00000001 error=0x000004d2

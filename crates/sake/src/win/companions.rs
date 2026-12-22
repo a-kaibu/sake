@@ -17,7 +17,7 @@ const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-static CLOSURES: [(&str, &[&str]); 63] = [
+static CLOSURES: [(&str, &[&str]); 64] = [
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
     ("amstream", &[
         "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
@@ -27,6 +27,7 @@ static CLOSURES: [(&str, &[&str]); 63] = [
         "advapi32", "combase", "comctl32", "gdi32", "gdi32full", "imm32", "msacm32", "msvcp_win", "msvcrt", "msvfw32", "ole32", "rpcrt4",
         "sechost", "shell32", "ucrtbase", "user32", "win32u", "winmm",
     ]),
+    ("avrt", &["sechost"]),
     ("combase", &["rpcrt4", "ucrtbase"]),
     ("comctl32", &["advapi32", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase", "user32", "win32u"]),
     ("comdlg32", &[
@@ -180,17 +181,19 @@ pub(in crate::win) enum Deed {
     SoundMix,
     /// 音の終端のクライアントを用意した。
     SoundPrepare,
+    /// 暗号のサービスの提供者を取った。
+    CryptProvider,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 27] = [
+    const ALL: [Deed; 28] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
-        Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::Unmeasured,
+        Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
@@ -227,6 +230,7 @@ impl Deed {
             Deed::SoundClient => 0x100_0000,
             Deed::SoundMix => 0x200_0000,
             Deed::SoundPrepare => 0x400_0000,
+            Deed::CryptProvider => 0x800_0000,
         }
     }
 
@@ -276,6 +280,7 @@ impl Deed {
             Deed::SoundClient => &["audioses", "sechost", "shcore"],
             Deed::SoundMix => &["resourcepolicyclient"],
             Deed::SoundPrepare => &["powrprof", "umpdc"],
+            Deed::CryptProvider => &["bcryptprimitives", "cryptbase", "cryptsp", "rsaenh"],
             Deed::Unmeasured => &[],
         }
     }

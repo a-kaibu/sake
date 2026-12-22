@@ -316,7 +316,6 @@ cases! {
         WaitSocket = "ソケットのハンドルを待つ",
         WaitToken = "トークンのハンドルを待つ (Windows で測っていない)",
         WaitableTimerName = "名前つきの待機可能タイマ",
-        WaitableTimerPeriod = "周期のある待機可能タイマ",
         WaitableTimerResume = "省電力から復帰させる待機可能タイマ",
         WaitableTimerRoutine = "完了の手続きのある待機可能タイマ",
         WaitingConditionVariable = "待つスレッドの列を指す (0 でない) 条件変数",

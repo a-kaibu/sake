@@ -520,6 +520,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             let collected = self.collect(win);
             self.leave(open);
             collected?;
+            win.renew_timers(&mut self.kernel)?;
             let open = self.enter(Frame::Phase(Phase::Inputs));
             let delivered = self.inputs(win);
             self.leave(open);

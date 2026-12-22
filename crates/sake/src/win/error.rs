@@ -222,6 +222,12 @@ impl WinError {
     pub const CONTROL_ID_NOT_FOUND: WinError = WinError(1421);
     /// ERROR_INVALID_INDEX
     pub const INVALID_INDEX: WinError = WinError(1413);
+    /// ERROR_INVALID_TASK_NAME: 登録の無い仕事の名前。
+    pub const INVALID_TASK_NAME: WinError = WinError(1550);
+    /// ERROR_INVALID_TASK_INDEX: 渡していない仕事の組の番号。
+    pub const INVALID_TASK_INDEX: WinError = WinError(1551);
+    /// ERROR_THREAD_ALREADY_IN_TASK: スレッドが既に仕事に入っている。
+    pub const THREAD_ALREADY_IN_TASK: WinError = WinError(1552);
     /// ERROR_NO_SYSTEM_RESOURCES
     pub const NO_SYSTEM_RESOURCES: WinError = WinError(1450);
     /// ERROR_NO_TOKEN (SHGetSpecialFolderPathA が成功しても残す。guest/krkrpaths.golden)
