@@ -191,7 +191,7 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 後: 参照実行器の set_narrow と同じ
     /// - 変える: self
-    fn set_narrow(&mut self, shape: Shape, high: bool, rd: Vreg, value: V128) {
+    pub(super) fn set_narrow(&mut self, shape: Shape, high: bool, rd: Vreg, value: V128) {
         if high {
             let old = self.v(rd);
             let value = self.arranged(Lane::D, [old, value], |at| at.wrapping_mul(2));
@@ -206,7 +206,7 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 後: レジスタの値か、一つの要素を並べた値
     /// - 変える: self.b
-    fn second(&mut self, lane: Lane, rm: Second) -> V128 {
+    pub(super) fn second(&mut self, lane: Lane, rm: Second) -> V128 {
         match rm {
             Second::All(rm) => self.v(rm),
             Second::One(rm, index) => {

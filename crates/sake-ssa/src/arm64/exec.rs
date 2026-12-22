@@ -11,6 +11,7 @@ use sake_arm64::inst::{
 use sake_arm64::{Gpr, Index, Size};
 
 use crate::build::{Breadth, Builder};
+use crate::exact::Settled;
 use crate::ir::{Bin, Node, Un, V128, Value, Wide};
 
 use super::flags::Flags;
@@ -60,6 +61,8 @@ pub(super) struct ArmExec<'a> {
     pub(super) pc: u64,
     /// 命令の最後に行う書き込み。
     pub(super) store: Option<Effect>,
+    /// 浮動小数点の計算のために、このブロックで確かめた事。
+    pub(super) settled: &'a mut Settled,
 }
 
 impl ArmExec<'_> {
@@ -163,7 +166,7 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 後: 幅 `size` の値を 64 ビットへ符号で広げた値
     /// - 変える: self.b
-    fn signed(&mut self, size: Size, value: Value) -> Value {
+    pub(super) fn signed(&mut self, size: Size, value: Value) -> Value {
         match size {
             Size::W => self.b.sign_extend(size, value),
             Size::X => value,
@@ -640,7 +643,10 @@ impl ArmExec<'_> {
                 match reg {
                     WritableRegister::Nzcv => self.now.flags.write(self.b, value),
                     WritableRegister::Tpidr => self.now.tpidr = value,
-                    WritableRegister::FloatStatus => self.now.status = self.b.bin_c(Bin::And, value, Status::from_register(u64::MAX).register()),
+                    WritableRegister::FloatStatus => {
+                        self.now.status = self.b.bin_c(Bin::And, value, Status::from_register(u64::MAX).register());
+                        self.settled.steady = false;
+                    }
                     WritableRegister::FloatControl => return None,
                 }
             }

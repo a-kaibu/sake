@@ -278,7 +278,7 @@ impl Exec<'_> {
         let b = self.whole(src, true);
         self.steady();
         let whole = self.vector(Packed::Un(VectorUn::Float(FloatUn::Round(toward(truncate)), size), b));
-        self.require_range(size, Extent::All, whole, 31);
+        self.require_range(size, Extent::All, whole, Sign::Signed, 31);
         self.vector(Packed::Un(VectorUn::Change(Change::ToInts(Sign::Signed, size)), whole))
     }
 
@@ -308,7 +308,7 @@ impl Exec<'_> {
         let b = self.scalar(size, src);
         self.steady();
         let whole = self.vector(Packed::Un(VectorUn::Float(FloatUn::Round(toward(truncate)), size), b));
-        self.require_range(size, Extent::Low, whole, if width == Width::W64 { 63 } else { 31 });
+        self.require_range(size, Extent::Low, whole, Sign::Signed, if width == Width::W64 { 63 } else { 31 });
         let value = self.packed(Packed::ToWord(Sign::Signed, size, whole));
         let value = self.b.bin_c(Bin::And, value, width.mask());
         self.next.set(dst, value);

@@ -12,17 +12,19 @@ use sake_cpu::inst::Atomicity;
 use sake_isa::{Addr64, Bus, Gate};
 
 use crate::build::Builder;
+use crate::exact::Settled;
 use crate::ir::{Node, Step, Stop, V128, Value};
 use crate::lift::{Reach, walk};
 
 use super::exec::{ArmExec, Now};
 use super::flags::Flags;
-use super::{Arm64, Block, Input, State, arrange, lanes, vector_memory};
+use super::{Arm64, Block, Input, State, float, lanes, vector_memory};
 
 /// 作っている途中のブロック。
 struct Lifter {
     b: Builder<Arm64>,
     now: Now,
+    settled: Settled,
     steps: Vec<Step<Arm64>>,
 }
 
@@ -49,7 +51,7 @@ pub const fn reach(inst: Inst) -> Reach {
         | Inst::SupervisorCall(_)
         | Inst::Breakpoint(_) => Reach::Before(Stop::Unlifted),
         Inst::Vector(inst) => inside(lanes::lifted(inst)),
-        Inst::Float(inst) => inside(arrange::lifted(inst)),
+        Inst::Float(inst) => inside(float::lifted(inst)),
         Inst::VectorMemory(inst) => inside(vector_memory::lifted(inst)),
         Inst::System(System::Read { reg, .. }) => match reg {
             SystemRegister::Nzcv | SystemRegister::Tpidr | SystemRegister::TpidrRo | SystemRegister::FloatControl | SystemRegister::FloatStatus => Reach::Inside,
@@ -140,7 +142,7 @@ impl Lifter {
     #[flux_rs::spec(fn(&mut Self, Inst, u64) -> bool)]
     fn instruction(&mut self, inst: Inst, pc: u64) -> bool {
         let mark = self.b.mark();
-        let mut exec = ArmExec { b: &mut self.b, now: self.now, pc, store: None };
+        let mut exec = ArmExec { b: &mut self.b, now: self.now, pc, store: None, settled: &mut self.settled };
         let next = exec.execute(inst);
         let (now, store) = (exec.now, exec.store);
         let Some((next, first, end)) = self.b.close(mark, next, store) else { return false };
@@ -182,7 +184,7 @@ pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>,
         v,
         sp_aligned: false,
     };
-    let mut lifter = Lifter { b, now, steps: Vec::new() };
+    let mut lifter = Lifter { b, now, settled: Settled::default(), steps: Vec::new() };
     let (end, stop) = walk(Addr64::new(start), gate, limit, |pc| {
         let inst = fetch_decode(bus, pc.get()).map_err(|_| Stop::Undecodable)?;
         let last = match reach(inst) {

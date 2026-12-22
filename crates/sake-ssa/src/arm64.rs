@@ -31,6 +31,7 @@ mod arrange;
 mod exec;
 mod eval;
 mod flags;
+mod float;
 mod lanes;
 pub mod lift;
 mod memory;

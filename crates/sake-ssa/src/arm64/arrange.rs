@@ -1,8 +1,7 @@
-//! 要素を動かす命令・即値の命令と、値を計算しない浮動小数点の命令 (移動・絶対値・符号・選択) の持ち上げ。
+//! 要素を動かす命令と即値の命令の持ち上げ。
 
 use sake_arm64::Vreg;
-use sake_arm64::fp::Precision;
-use sake_arm64::inst::{Arrange, Float, FloatUnary, Lane, Permute, Shape};
+use sake_arm64::inst::{Arrange, Lane, Permute};
 use sake_arm64::Size;
 use sake_cpu::inst::sse::Lane as Width;
 
@@ -12,49 +11,6 @@ use crate::ir::{Bin, V128, Value};
 
 use super::exec::ArmExec;
 use super::vector::{full, size, small, width};
-
-/// 値を計算しない (丸めも例外も無い) 浮動小数点の命令か。
-///
-/// # 契約
-/// - 後: [`ArmExec::float`] が拒まない命令なら真 @test(the_arm64_reach_is_where_the_lifter_ends)
-#[must_use]
-pub(super) const fn lifted(inst: Float) -> bool {
-    match inst {
-        Float::Select { .. } => true,
-        Float::Unary { op, .. } => match op {
-            FloatUnary::Move | FloatUnary::Abs | FloatUnary::Neg => true,
-            FloatUnary::Root
-            | FloatUnary::Round { .. }
-            | FloatUnary::Reciprocal
-            | FloatUnary::ReciprocalRoot
-            | FloatUnary::ReciprocalExponent
-            | FloatUnary::Compare(_)
-            | FloatUnary::ToFixed(..)
-            | FloatUnary::FromFixed(_) => false,
-        },
-        Float::Lanes { .. }
-        | Float::Pairs { .. }
-        | Float::Across { .. }
-        | Float::Fused { .. }
-        | Float::Convert { .. }
-        | Float::Compare { .. }
-        | Float::ConditionalCompare { .. }
-        | Float::ToGpr { .. }
-        | Float::FromGpr { .. } => false,
-    }
-}
-
-/// 精度の要素の幅。
-///
-/// # 契約
-/// - 後: 同じビット数の幅
-const fn lane_of(precision: Precision) -> Lane {
-    match precision {
-        Precision::Half => Lane::H,
-        Precision::Single => Lane::S,
-        Precision::Double => Lane::D,
-    }
-}
 
 impl Breadth for Lane {
     ///
@@ -199,54 +155,5 @@ impl ArmExec<'_> {
         let outside = self.over(false, Lane::B, wanted, last);
         let old = self.v(old);
         self.packed(Packed::Pick(outside, [old, found]))
-    }
-
-    /// 値を計算しない浮動小数点の命令。
-    ///
-    /// # 契約
-    /// - 拒む: 持ち上げない命令 ([`lifted`] が偽) なら `None`
-    /// - 後: 参照実行器の float::execute と同じ @test(arm64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
-    pub(super) fn float(&mut self, inst: Float) -> Option<()> {
-        match inst {
-            Float::Unary { op, precision, count, rd, rn } => {
-                let shape = Shape { lane: lane_of(precision), count };
-                let n = self.v(rn);
-                let sign = self.all(shape.lane, 1u64.wrapping_shl(shape.lane.bits().wrapping_sub(1)));
-                let value = match op {
-                    FloatUnary::Move => n,
-                    FloatUnary::Abs => self.both(VectorBin::AndNot, n, sign),
-                    FloatUnary::Neg => self.both(VectorBin::Xor, n, sign),
-                    FloatUnary::Root
-                    | FloatUnary::Round { .. }
-                    | FloatUnary::Reciprocal
-                    | FloatUnary::ReciprocalRoot
-                    | FloatUnary::ReciprocalExponent
-                    | FloatUnary::Compare(_)
-                    | FloatUnary::ToFixed(..)
-                    | FloatUnary::FromFixed(_) => return None,
-                };
-                self.finish(shape, rd, value);
-            }
-            Float::Select { precision, cond, rd, rn, rm } => {
-                let holds = self.now.flags.holds(self.b, cond);
-                let zero = self.b.c(0);
-                let mask = self.b.bin(Bin::Sub, zero, holds);
-                let mask = self.packed(Packed::Splat(Width::Q, mask));
-                let values = [self.v(rn), self.v(rm)];
-                let value = self.packed(Packed::Pick(mask, values));
-                self.finish(Shape { lane: lane_of(precision), count: 1 }, rd, value);
-            }
-            Float::Lanes { .. }
-            | Float::Pairs { .. }
-            | Float::Across { .. }
-            | Float::Fused { .. }
-            | Float::Convert { .. }
-            | Float::Compare { .. }
-            | Float::ConditionalCompare { .. }
-            | Float::ToGpr { .. }
-            | Float::FromGpr { .. } => return None,
-        }
-        Some(())
     }
 }

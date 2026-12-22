@@ -2,14 +2,15 @@
 
 use sake_arm64::exec::{fetch_decode, step};
 use sake_arm64::fp::{Control, Status};
+use sake_arm64::inst::{Float, FloatUnary, Inst};
 use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg};
 use sake_isa::{Addr64, Bus};
 
-use crate::wide::{CODE, DATA, Guest, value, vector};
+use crate::wide::{CODE, DATA, Guest, floats, value, vector};
 use crate::{Flat, Rng};
 
 /// 命令の群の (決まったビット, その値)。残りのビットは無作為に選ぶ。
-const GROUPS: [(u32, u32); 71] = [
+const GROUPS: [(u32, u32); 78] = [
     // PC からの番地、即値の足し算・論理・MOV・ビット欄・EXTR。
     (0x1F00_0000, 0x1000_0000),
     (0x1F80_0000, 0x1100_0000),
@@ -83,6 +84,14 @@ const GROUPS: [(u32, u32); 71] = [
     (0xFF20_7C00, 0x1E20_4000),
     (0xFF20_0C00, 0x1E20_0C00),
     (0x7F36_FC00, 0x1E26_0000),
+    // 浮動小数点: 固定小数点と整数の変換、比較、条件つき比較、二つの元、積和。
+    (0x7F20_0000, 0x1E00_0000),
+    (0x7F20_FC00, 0x1E20_0000),
+    (0xFF20_FC07, 0x1E20_2000),
+    (0xFF20_0C00, 0x1E20_0400),
+    (0xFF20_0C00, 0x1E20_0800),
+    (0xFF00_0000, 0x1F00_0000),
+    (0xDF00_0400, 0x5F00_0000),
     // V レジスタの読み書き: リテラル、即値、番号の無い変位、組、要素の並び (書き戻しの有り無し)、一つの要素。
     (0x3F00_0000, 0x3D00_0000),
     (0x3F20_0000, 0x3C00_0000),
@@ -92,6 +101,9 @@ const GROUPS: [(u32, u32); 71] = [
     (0xBFA0_0000, 0x0C80_0000),
     (0xBF00_0000, 0x0D00_0000),
 ];
+
+/// FPSR の不正確の印 (IXC)。
+pub const INEXACT: u64 = 0x10;
 
 /// `word` の、`low` からの 5 ビット。
 const fn field(word: u32, low: u32) -> u32 {
@@ -148,10 +160,12 @@ impl Guest for Cpu {
         cpu.tpidr = rng.next();
         cpu.tpidrro = rng.next();
         for reg in (0..32).map(Vreg::new) {
-            cpu.set_vector(reg, vector(rng));
+            let value = if rng.chance() { vector(rng) } else { floats(rng) };
+            cpu.set_vector(reg, value);
         }
-        cpu.status = Status::from_register(rng.next());
-        cpu.control = Control::from_register(rng.next());
+        // 計算は、不正確の印が立っていて FPCR が既定のときだけ翻訳されるので、その形に寄せる。
+        cpu.status = Status::from_register(if rng.below(8) == 0 { rng.next() } else { rng.next() | INEXACT });
+        cpu.control = Control::from_register(if rng.below(8) == 0 { rng.next() } else { 0 });
         if rng.chance() {
             let span = rng.pick(&[Span::B1, Span::B2, Span::B4, Span::B8, Span::B16]).unwrap_or(Span::B8);
             let addr = Index::new(rng.byte() & 15).map_or(0, |index| cpu.get(Gpr::X(index)));
@@ -173,8 +187,11 @@ impl Guest for Cpu {
         step(self, bus).is_ok()
     }
 
-    fn declines(&self, _ram: &mut Flat) -> bool {
-        false
+    fn declines(&self, ram: &mut Flat) -> bool {
+        match fetch_decode(ram, self.pc) {
+            Ok(Inst::Float(float)) => !matches!(float, Float::Select { .. } | Float::Unary { op: FloatUnary::Move | FloatUnary::Abs | FloatUnary::Neg, .. }),
+            Ok(_) | Err(_) => false,
+        }
     }
 
     fn pc(&self) -> u64 {
