@@ -4,7 +4,7 @@
  *
  * 高さ 18 の MS Gothic・MS PGothic・MS UI Gothic を、文字集合 SHIFTJIS_CHARSET・ANSI_CHARSET・DEFAULT_CHARSET で選ぶ。値ごとに、
  * 必要な大きさ・GLYPHMETRICS・書かれた全てのバイトの FNV-1a を 1 行で書く (同じ字なら同じ行になる)。最後のエラーは変わったときだけ書く。
- * 0 から 0xFF の 1 バイトの字は全て (つないだ別のフォントから描く 0x02・0x0C・0x7F と、等幅の面の 0xA5 は 0 とだけ書いて除く) 尋ね、同じものを一つにまとめたハッシュを 8 個ずつ 1 行に書く。
+ * 0 から 0xFF の 1 バイトの字は全て (つないだ別のフォントから描く 0x02・0x0C・0x7F と、932 の 0xA5 は 0 とだけ書いて除く) 尋ね、同じものを一つにまとめたハッシュを 8 個ずつ 1 行に書く。
  * MS Gothic の SHIFTJIS_CHARSET と ANSI_CHARSET の他は、値ごとの答えも同じハッシュで書く。
  * 外字 (0xF040 から 0xF9FC) は、機械に登録した外字のフォントから描かれるので尋ねない。
  */
@@ -15,6 +15,7 @@ IMPORT DWORD WINAPI GetGlyphOutlineA(HDC dc, UINT ch, UINT format, GLYPHMETRICS 
                                      const DWORD *matrix);
 
 #define MARK 1234u
+#define ANSI_CHARSET 0u
 
 static const DWORD CHARS[] = {
     /* 先のバイトでない上のバイト */
@@ -87,22 +88,22 @@ static void entry_of(DWORD at, DWORD hash) {
     }
 }
 
-static void singles(HDC dc, int fixed) {
+static void singles(HDC dc, DWORD charset) {
     DWORD ch;
     for (ch = 0; ch <= 0xFF; ch++) {
-        int linked = ch == 0x02 || ch == 0x0C || ch == 0x7F || (fixed && ch == 0xA5);
+        int linked = ch == 0x02 || ch == 0x0C || ch == 0x7F || (charset != ANSI_CHARSET && ch == 0xA5);
         entry_of(ch, linked ? 0 : single(dc, ch));
     }
 }
 
-static void font(HDC dc, const char *face, DWORD charset, int fixed, int listed) {
+static void font(HDC dc, const char *face, DWORD charset, int listed) {
     HGDIOBJ made = CreateFontA(18, 0, 0, 0, 0, 0, 0, 0, charset, 0, 0, 0, 0, face);
     HGDIOBJ old = SelectObject(dc, made);
     UINT i;
     put(face);
     field(" charset=", charset);
     put("\r\n");
-    singles(dc, fixed);
+    singles(dc, charset);
     for (i = 0; i < sizeof(CHARS) / sizeof(CHARS[0]); i++) {
         if (listed) {
             one(dc, CHARS[i]);
@@ -120,13 +121,13 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("glyphchar: start\r\n");
     dc = CreateCompatibleDC(NULL);
-    font(dc, "MS Gothic", 0x80, 1, 1);
-    font(dc, "MS Gothic", 0, 1, 1);
-    font(dc, "MS Gothic", 1, 1, 0);
-    font(dc, "MS PGothic", 0x80, 0, 0);
-    font(dc, "MS PGothic", 0, 0, 0);
-    font(dc, "MS UI Gothic", 0x80, 0, 0);
-    font(dc, "MS UI Gothic", 0, 0, 0);
+    font(dc, "MS Gothic", 0x80, 1);
+    font(dc, "MS Gothic", 0, 1);
+    font(dc, "MS Gothic", 1, 0);
+    font(dc, "MS PGothic", 0x80, 0);
+    font(dc, "MS PGothic", 0, 0);
+    font(dc, "MS UI Gothic", 0x80, 0);
+    font(dc, "MS UI Gothic", 0, 0);
     DeleteDC(dc);
     put("glyphchar: end\r\n");
     ExitProcess(42);
