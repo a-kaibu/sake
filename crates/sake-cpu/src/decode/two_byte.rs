@@ -8,7 +8,7 @@ use super::{Cursor, DecodeError, Prefixes, modrm, near_target};
 
 /// # 契約
 /// - 前: `cur` は接頭辞と 0x0F を読み終えた位置 @caller
-/// - 拒む: 続きを読めなければ `u8` と同じ誤り、F2・F3 つきの形と扱わない命令は `Unsupported`、定義されていない命令は `Invalid`
+/// - 拒む: 続きを読めなければ `u8` と同じ誤り、BSF・BSR でない F2・F3 つきの形と扱わない命令は `Unsupported`、定義されていない命令は `Invalid`
 /// - 後: 0x0F で始まる 2 バイトの番号の命令の意味。分岐先は `eip` と命令の終わりから決める
 /// - 変える: cur.at, cur.stack_based
 /// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
@@ -20,8 +20,9 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
     if let Some(op) = super::sse::sse(cur, prefixes, opcode)? {
         return Ok(op);
     }
-    // F2・F3 つきの他の 2 バイト命令は別の命令 (POPCNT、TZCNT、LZCNT、SSE3 以降) を表す。
-    if prefixes.rep != Rep::None {
+    // F2・F3 つきの他の 2 バイト命令は別の命令 (POPCNT、SSE3 以降) を表す。BSF・BSR の F3 は、CPUID が TZCNT・LZCNT を持つと
+    // 言わない CPU では無視される (コンパイラは、どの CPU でも同じ答えになる所で BSF をこの形で書く)。
+    if prefixes.rep != Rep::None && !matches!(opcode, 0xBC | 0xBD) {
         return Err(DecodeError::Unsupported);
     }
     Ok(match opcode {

@@ -62,6 +62,22 @@ const OWNERS: &[Owner] = &[
         names: &["fetch_decode(", "step("],
         why: "命令を読み直している (decode_at で一度だけ解読し、その結果を step_decoded へ渡す)",
     },
+    // 今の制御語の精度と覚えた入口から x87 の値の形を選ぶのは Translator::build だけ。直に持ち上げると、64 ビットの精度のプログラムの
+    // ブロックが倍精度の形になり、計算のたびに参照実行器へ抜ける (吉里吉里2 の体験版で 3,200 万命令に 400 万回)。
+    Owner {
+        scopes: &["crates/sake-wasm/src/dispatch.rs", "crates/sake-wasm/src/dispatch/"],
+        homes: &["crates/sake-wasm/src/dispatch/split.rs"],
+        names: &["lift(", ".compiler("],
+        why: "最適化の段のブロックを Translator::build を通さずに作っている (x87 の値の形を今の精度から選ばないので、計算のたびに参照実行器へ抜ける)",
+    },
+    // 隠していない下位桁あふれは、正確で小さすぎる結果でも起きる。丸めた結果の例外の欄だけを見ると、参照実行器が指数をずらした値を書いて
+    // 例外を待たせる所で、普通の値を返して走り続ける。
+    Owner {
+        scopes: &["crates/sake-wasm/src/"],
+        homes: &[],
+        names: &["rounded.raised,", "rounded.raised)", "rounded.raised.", "rounded.raised;"],
+        why: "丸めた結果の例外を制御語なしで読んでいる (Rounded::raised_under(制御語) を使う: 隠していない下位桁あふれは正確な小さすぎる結果でも起きる)",
+    },
     // OS のホストは sake-host-native、試験の偽のホストは sake-host-fake。実行時は境界を定めるだけ (構造レビュー 86fb192 の段階 3-3)。
     Owner {
         scopes: &["crates/sake/src/"],
@@ -122,7 +138,7 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
         // 続きを作るときに残りを新しいバッファへ写す。
@@ -138,6 +154,9 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(STAGES, |text| text.replacen("let reach = decoded.inst().map_or(", "let reach = sake_cpu::exec::fetch_decode(bus, cpu.eip).map_or(", 1)),
         |repo| repo.edit(STAGES, |text| text.replacen("extent.take(inst.op)", "if crate::translate::ends_block(inst.op) { Reach::Last } else { Reach::Inside }", 1)),
         |repo| repo.edit(STAGES, |text| text.replacen("match step_decoded(cpu, bus, decoded) {", "match sake_cpu::exec::step(cpu, bus) {", 1)),
+        |repo| repo.edit("crates/sake-wasm/src/dispatch/load.rs", |text| text.replacen("self.build(bus, next, gate, shape, meter)", "super::stages::lift(bus, next, gate, &crate::compiler::Compiler::default(), &mut self.stats, meter)", 1)),
+        |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("|| self.build(bus, eip, gate, remembered, meter)", "|| lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.stats, meter)", 1)),
+        |repo| repo.edit("crates/sake-wasm/src/float.rs", |text| text.replacen("rounded.raised_under(control)", "rounded.raised", 1)),
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
         |repo| repo.append("crates/sake/src/run.rs", "impl<'a> crate::host::Storage for Disk<'a> {\n}"),
         |repo| repo.append("crates/sake/src/session.rs", "    impl super::host::Input for Keys {}"),

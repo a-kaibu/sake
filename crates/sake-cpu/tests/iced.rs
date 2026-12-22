@@ -26,6 +26,9 @@ use sake_cpu::segmented::SegReg;
 use sake_cpu::segmented::inst::{SegInst, SegOp};
 use sake_harness::decoder::{LEGACY_PREFIXES, assert_agrees, two_byte_opcodes, two_byte_starts};
 
+/// BMI1 と LZCNT の無い CPU の読み方 (F3 つきの BSF・BSR は、BSF・BSR のまま)。
+const CPU: u32 = DecoderOptions::NO_MPFX_0FBC | DecoderOptions::NO_MPFX_0FBD;
+
 /// 接頭辞の後の、命令の番号から始まる列。
 fn after_prefixes(bytes: &[u8]) -> &[u8] {
     let skipped = bytes.iter().take_while(|byte| LEGACY_PREFIXES.contains(byte)).count();
@@ -123,7 +126,7 @@ fn mismatch(bytes: &[u8], eip: u32) -> Option<String> {
 }
 
 fn mismatch_in(code: Code, bytes: &[u8], eip: u32) -> Option<String> {
-    let mut decoder = Decoder::with_ip(code.bits(), bytes, u64::from(eip), DecoderOptions::NONE);
+    let mut decoder = Decoder::with_ip(code.bits(), bytes, u64::from(eip), CPU);
     let theirs = decoder.decode();
     let error = decoder.last_error();
     let ours = code.ours(bytes, eip, &theirs);
@@ -156,7 +159,7 @@ fn rejects_completed_mmx_memory_shift(code: Code, bytes: &[u8], eip: u32) -> boo
     let mut completed = [0; 15];
     let Some(prefix) = completed.get_mut(..bytes.len()) else { return false };
     prefix.copy_from_slice(bytes);
-    let mut decoder = Decoder::with_ip(code.bits(), &completed, u64::from(eip), DecoderOptions::NONE);
+    let mut decoder = Decoder::with_ip(code.bits(), &completed, u64::from(eip), CPU);
     let decoded = decoder.decode();
     decoded.code() == iced_x86::Code::INVALID
         && decoder.last_error() == DecoderError::InvalidInstruction
@@ -333,7 +336,7 @@ fn every_x87_encoding_is_decoded_or_invalid() {
     for opcode in 0xD8..=0xDF_u8 {
         for modrm in 0..=u8::MAX {
             let bytes = [opcode, modrm, 0, 0, 0, 0, 0, 0];
-            let mut decoder = Decoder::with_ip(32, &bytes, 0x40_1000, DecoderOptions::NONE);
+            let mut decoder = Decoder::with_ip(32, &bytes, 0x40_1000, CPU);
             let theirs = decoder.decode();
             let agrees = match (decode(&bytes, 0x40_1000), decoder.last_error()) {
                 (Ok(inst), DecoderError::None) => usize::from(inst.len) == theirs.len(),

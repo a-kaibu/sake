@@ -5,11 +5,13 @@
 //! B が ES の写しで、ES は隠していない例外のフラグが立っていること)。タグ語も持たず、空きの印と
 //! レジスタの値から決める (FNSTENV が書くとき、実機もレジスタの値から決め直す)。
 
+use core::cmp::Ordering;
+
 use crate::f80::{Class, Exceptions, F80};
 use crate::state::RegBits;
 
 mod lazy;
-pub use self::lazy::LazyC1;
+pub use self::lazy::{Calc, LazyC1};
 
 /// 待っている隠していない例外 (#MF のときの状態語): 隠していない例外のフラグと SF。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,6 +118,44 @@ pub struct Fpu {
     pub last_opcode: u16,
     /// FDP。
     pub last_data: u32,
+}
+
+/// 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111)。
+///
+/// # 契約
+/// - 後: 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111) @test(x87_instructions_match_the_real_cpu)
+///
+/// 篩型で絞らない: 状態語のフラグの並びはビットの位置で決まり、添字・長さには使わない
+#[must_use]
+#[flux_rs::spec(fn(Option<Ordering>) -> u16)]
+pub const fn condition(order: Option<Ordering>) -> u16 {
+    match order {
+        Some(Ordering::Greater) => 0,
+        Some(Ordering::Less) => C0,
+        Some(Ordering::Equal) => C3,
+        None => C3 | C2 | C0,
+    }
+}
+
+/// FXAM の C3・C2・C0 (値の種類) と C1 (符号)。
+///
+/// # 契約
+/// - 後: FXAM の C3・C2・C0 (種類 `class`。空きは 101) と、`negative` なら C1 @test(x87_instructions_match_the_real_cpu)
+///
+/// 篩型で絞らない: 状態語のフラグの並びはビットの位置で決まり、添字・長さには使わない
+#[flux_rs::spec(fn(Option<Class>, bool) -> u16)]
+#[must_use]
+pub const fn examine(class: Option<Class>, negative: bool) -> u16 {
+    let kind = match class {
+        Some(Class::Unsupported) => 0,
+        Some(Class::Quiet | Class::Signaling) => C0,
+        Some(Class::Normal) => C2,
+        Some(Class::Infinity) => C2 | C0,
+        Some(Class::Zero) => C3,
+        None => C3 | C0,
+        Some(Class::Denormal) => C3 | C2,
+    };
+    if negative { kind | C1 } else { kind }
 }
 
 /// ST(i) から物理的な番号へ。

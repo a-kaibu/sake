@@ -41,7 +41,8 @@ pub fn testfloat_covers(repo: &Repo, report: &mut Report) {
         report.add(F80, 1, "`impl F80` の演算が見つからない (この規則の読み方を直す)");
     }
     for name in names {
-        if !check.contains(&format!(".{name}(")) && !check.contains(&format!("F80::{name}(")) {
+        // 呼び出しか、比べる関数へ渡す関数の名前。
+        if ![format!(".{name}("), format!("F80::{name}("), format!("F80::{name},")].iter().any(|used| check.contains(used)) {
             report.add(F80, 1, format!("`F80::{name}` を {CHECK} が TestFloat と比べていない"));
         }
     }
@@ -51,11 +52,16 @@ pub fn testfloat_covers(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 2] = [unchecked_sqrt, no_job];
+pub(crate) const BREAKS: [fn(&mut Repo); 3] = [unchecked_sqrt, unchecked_store, no_job];
 
 /// 自己試験: 平方根を TestFloat と比べない。
 fn unchecked_sqrt(repo: &mut Repo) {
     repo.edit(CHECK, |text| text.replace(&[".sq", "rt("].concat(), ".root("));
+}
+
+/// 自己試験: 下位桁あふれを隠さない FST m32 を比べない。
+fn unchecked_store(repo: &mut Repo) {
+    repo.edit(CHECK, |text| text.replace("F80::store_f32,", "|a, control| other(a, control),"));
 }
 
 /// 自己試験: CI から外す。

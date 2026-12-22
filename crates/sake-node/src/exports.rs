@@ -16,6 +16,7 @@ use sake_wasm::dispatch::{Limits, Translator};
 use sake_meter::jit::Stats;
 use sake_wasm::abi::Import;
 use sake_wasm::adapter;
+use sake_wasm::float;
 
 use crate::engine::{JsEngine, SCRATCH, load_word, memory, store_word};
 use crate::host::{JsClock, JsHost};
@@ -207,6 +208,21 @@ arith! {
     sake_jit_cond => Cond(a0, a1);
     sake_jit_popped => Popped(a0, a1);
     sake_jit_pushed => Pushed(a0);
+}
+
+/// 受け口の `jit_float`: 80 ビットの値の x87 の計算 ([`sake_wasm::float`]) の値。残りは `jit_high` が返す。
+///
+/// # 契約
+/// - 後: 演算の番号 `op`、制御語 `control`、二つの値 (仮数、符号と指数) の計算の値。二語目を jit_high のために覚え、演算の呼び出しの数を一つ増やす @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 引数はどの値でも (知らない番号なら断る答え)
+#[unsafe(no_mangle)]
+#[flux_rs::spec(fn(i32, i32, i64, i32, i64, i32) -> i64)]
+pub extern "C" fn sake_jit_float(op: i32, control: i32, a: i64, a_exponent: i32, b: i64, b_exponent: i32) -> i64 {
+    HELPER_CALLS.with(count);
+    let float::Answer { value, meta } = float::answer([op, control], [(a, a_exponent), (b, b_exponent)]);
+    HIGH.with(|slot| slot.set(i64::from(meta)));
+    value.cast_signed()
 }
 
 /// 受け口の `jit_high`: 直前の演算の結果の二語目。

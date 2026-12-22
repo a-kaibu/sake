@@ -76,6 +76,6 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake-linux/src/input.rs", "/// 足した関数。\nfn added() -> u32 {\n    crate::errno::Errno::Invalid.number()\n}"),
         |repo| repo.append("crates/sake-linux/src/areas.rs", "use super::mman::TASK_END;"),
         |repo| repo.edit("crates/sake-linux/src/end.rs", |text| text.replacen("use crate::elf;", "use crate::{calls, elf};", 1)),
-        |repo| repo.append("crates/sake-linux/src/signals.rs", "//! 置き場の決まっていないモジュール。"),
+        |repo| repo.append("crates/sake-linux/src/unplaced.rs", "//! 置き場の決まっていないモジュール。"),
     ],
 };

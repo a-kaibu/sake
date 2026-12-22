@@ -5,6 +5,7 @@ mod brush;
 mod cap;
 pub mod cases;
 mod format;
+mod graphics;
 mod image;
 mod matrix;
 mod needs;
@@ -48,7 +49,7 @@ impl crate::win::ctx::DllState for Gdiplus {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdiplus`] の [`crate::win::api::Dll::tables`])。win/gdiplus/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 15] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 17] = [
     &block::APIS,
     &brush::APIS,
     &brush::line::APIS,
@@ -56,9 +57,11 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 15] = [
     &brush::texture::APIS,
     &cap::APIS,
     &format::APIS,
+    &graphics::APIS,
     &image::APIS,
     &image::lock::APIS,
     &image::pixel::APIS,
+    &image::section::APIS,
     &matrix::APIS,
     &path::APIS,
     &pen::APIS,

@@ -9,7 +9,7 @@ use crate::ieee::{self, Ieee, IntWidth, Mode, Size};
 use crate::inst::sse::{Binary, Convert, Lane, Lanes};
 use crate::state::Flags;
 
-use super::lanes::{Span, bits, int, lane, lanewise, mix, predicate, shape, shift, shuffle, signaling, width, with_lane};
+use super::lanes::{Span, bits, int, lane, lanewise, mix, shape, shift, shuffle, width, with_lane};
 use super::{Mxcsr, float};
 
 /// 欄の数 `count` までの結果。
@@ -23,39 +23,31 @@ pub(crate) fn first(results: &[Ieee; 4], count: u32) -> &[Ieee] {
     results.split_at(crate::u32_to_usize(count)).0
 }
 
-/// 変換 `kind` を、一つ目のオペランド `old` と読んだ値 `b` に当てる (MMX の変換の命令も使う)。
+/// 変換 `kind` を MXCSR の制御 `mode` で、読んだ値 `b` に当てる (MMX の変換の命令も使う)。
 ///
 /// # 契約
-/// - 後: (書く値、欄ごとの結果、結果の欄の数)。CVTSS2SD・CVTSD2SS は上の欄を `old` のまま、他は書かない欄を 0 @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
+/// - 後: (書く値、欄ごとの結果、結果の欄の数)。書かない欄は 0 @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
 ///
 /// 篩型で絞らない: 欄の値は生のビットの並びで、添字・長さには使わない
-#[flux_rs::spec(fn(Convert, u128, u128, Mode) -> (u128, [Ieee; 4], u32{v: v <= 4}))]
-pub(crate) fn converted(kind: Convert, old: u128, b: u128, mode: Mode) -> (u128, [Ieee; 4], u32) {
+#[flux_rs::spec(fn(Convert, u128, Mode) -> (u128, [Ieee; 4], u32{v: v <= 4}))]
+pub(crate) fn converted(kind: Convert, b: u128, mode: Mode) -> (u128, [Ieee; 4], u32) {
     let to_int = |size: Size, bits: u64, truncate: bool| {
         let (value, raised) = ieee::to_int(size, bits, mode, truncate, IntWidth::Dword);
         Ieee::exact(value, raised)
     };
     let from_int = |size: Size, bits: u64| ieee::from_int(size, i64::from(i32::from_ne_bytes(low32(bits).to_ne_bytes())), mode);
     let mut results = [Ieee::exact(0, Exceptions::NONE); 4];
-    // (結果の欄の数、読む欄の幅、書く欄の幅、上の欄を残すか)
-    let (count, from_bits, to_bits, keep): (u32, Lane, Lane, bool) = match kind {
-        Convert::Scalar(Size::Single) => (1, Lane::D, Lane::Q, true),
-        Convert::Scalar(Size::Double) => (1, Lane::Q, Lane::D, true),
-        Convert::Packed(Size::Single) | Convert::IntsToDoubles => (2, Lane::D, Lane::Q, false),
-        Convert::Packed(Size::Double) | Convert::DoublesToInts(_) => (2, Lane::Q, Lane::D, false),
-        Convert::IntsToSingles | Convert::SinglesToInts(_) => (4, Lane::D, Lane::D, false),
+    // (結果の欄の数、読む欄の幅、書く欄の幅)
+    let (count, from_bits, to_bits): (u32, Lane, Lane) = match kind {
+        Convert::Packed(Size::Single) | Convert::IntsToDoubles => (2, Lane::D, Lane::Q),
+        Convert::Packed(Size::Double) | Convert::DoublesToInts(_) => (2, Lane::Q, Lane::D),
+        Convert::IntsToSingles | Convert::SinglesToInts(_) => (4, Lane::D, Lane::D),
     };
-    let mut value = if keep { old } else { 0 };
+    let mut value = 0;
     for (index, result) in (0..count).zip(results.iter_mut()) {
         let x = lane(b, from_bits, index);
         *result = match kind {
-            Convert::Scalar(size) | Convert::Packed(size) => {
-                let to = match size {
-                    Size::Single => Size::Double,
-                    Size::Double => Size::Single,
-                };
-                ieee::convert(size, to, x, mode)
-            }
+            Convert::Packed(size) => ieee::convert(size, size.other(), x, mode),
             Convert::IntsToSingles => from_int(Size::Single, x),
             Convert::IntsToDoubles => from_int(Size::Double, x),
             Convert::SinglesToInts(truncate) => to_int(Size::Single, x, truncate),
@@ -67,24 +59,23 @@ pub(crate) fn converted(kind: Convert, old: u128, b: u128, mode: Mode) -> (u128,
 }
 
 impl Mxcsr {
-    /// 浮動小数点の欄ごとに `each` (欄の結果と書く値) を当てる。
+    /// 浮動小数点の欄ごとに `each` (欄の結果) を当てる。
     ///
     /// # 契約
     /// - 拒む: 隠していない例外があれば、その例外 (フラグは立てた後)
-    /// - 後: 計算した欄を `each` の書く値に、他の欄を `a` のままにした値
+    /// - 後: 計算した欄を `each` の結果のビットに、他の欄を `a` のままにした値
     /// - 変える: self
     /// - 失敗: 変えうる self — 起きた例外のフラグは立つ
     ///
     /// 篩型で絞らない: 欄の値は生のビットの並びで、添字・長さには使わない
     #[flux_rs::spec(fn(&mut Self, Lanes, u128, u128, F) -> Result<u128, Exceptions>)]
-    fn each_lane<F: Fn(u64, u64) -> (Ieee, u64)>(&mut self, lanes: Lanes, a: u128, b: u128, each: F) -> Result<u128, Exceptions> {
+    fn each_lane<F: Fn(u64, u64) -> Ieee>(&mut self, lanes: Lanes, a: u128, b: u128, each: F) -> Result<u128, Exceptions> {
         let (count, bits) = shape(lanes);
         let mut value = a;
         let mut results = [Ieee::exact(0, Exceptions::NONE); 4];
         for (index, result) in (0..count).zip(results.iter_mut()) {
-            let (outcome, written) = each(lane(a, bits, index), lane(b, bits, index));
-            *result = outcome;
-            value = with_lane(value, bits, index, written);
+            *result = each(lane(a, bits, index), lane(b, bits, index));
+            value = with_lane(value, bits, index, result.bits);
         }
         self.settle(first(&results, count))?;
         Ok(value)
@@ -104,16 +95,14 @@ impl Mxcsr {
     pub fn binary(&mut self, op: Binary, a: u128, b: u128) -> Result<u128, Exceptions> {
         let mode = self.mode();
         Ok(match op {
-            Binary::Float(op, lanes) => self.each_lane(lanes, a, b, |x, y| {
-                let result = float(op, lanes.size(), x, y, mode);
-                (result, result.bits)
-            })?,
-            Binary::Compare(which, lanes) => self.each_lane(lanes, a, b, |x, y| {
-                let (order, raised) = ieee::compare(lanes.size(), x, y, signaling(which), mode.daz);
-                (Ieee::exact(0, raised), if predicate(which, order) { u64::MAX } else { 0 })
-            })?,
+            Binary::Float(op, lanes) => self.each_lane(lanes, a, b, |x, y| float(op, lanes.size(), x, y, mode))?,
+            Binary::Resize(from) => {
+                let result = ieee::convert(from, from.other(), lane(b, width(from).1, 0), mode);
+                self.settle(&[result])?;
+                with_lane(a, width(from.other()).1, 0, result.bits)
+            }
             Binary::Convert(kind) => {
-                let (value, results, count) = converted(kind, a, b, mode);
+                let (value, results, count) = converted(kind, b, mode);
                 self.settle(first(&results, count))?;
                 value
             }
