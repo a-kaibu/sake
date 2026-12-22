@@ -31,6 +31,7 @@ cpu-approximation	番人	d3dx9 の計算の近似は型 Single の reciprocal・
 crt-extended	意味	
 crt-ledger	意味	
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
+d3d9-rows	意味	
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める
 deadlines-caught-up	番人	Timekeeper の権利の型。規則は Runtime::advance の外で時刻を進めることを止める
 declared-once	体裁	同じファイルで同じ module の宣言と同じ use を二度書かない
@@ -80,6 +81,7 @@ measured-tables	意味
 merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルと道具の配布物を置かない
 meter-frames	意味	
 miss-keeps-links	意味	
+movie-rows	意味	
 mutants-ledger	方針	変異試験
 nested-locks	意味	
 nls-table	意味	
@@ -144,6 +146,7 @@ user-default	意味
 user-queue-writes	番人	列への書き込みは msg::queue。規則はその外で書くことと黙って捨てることを止める
 verified-lines	意味	
 wasm-divisions-guarded	番人	割り算の命令は divide.rs の divide。規則はその外で積むことを止める
+wasm-simd	意味	
 weekly-checks	方針	週次の検査
 window-dc-live	意味	
 windows-fields	番人	Core の欄は pub(in crate::win) で 21 個。規則は Windows や Core に DLL の状態を足すことを止める
