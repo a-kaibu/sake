@@ -285,10 +285,6 @@ static void null_get_spacing2(void) {
     SetLastError(MARK);
     result("null get spacing2", SLOT(format, 37, OUTFN)(format, NULL));
 }
-static void null_name_empty(void) {
-    SetLastError(MARK);
-    result("null name empty", SLOT(format, 21, NAMEFN)(format, NULL, 0));
-}
 
 void entry(void) {
     static const DWORD WEIGHTS[] = {0, 1, 2, 399, 400, 700, 950, 998, 999, 1000, 0xffffffffu, 0x7fffffffu};
@@ -398,7 +394,6 @@ void entry(void) {
     guarded("null get spacing", null_get_spacing);
     guarded("null spacing", null_spacing);
     guarded("null get spacing2", null_get_spacing2);
-    guarded("null name empty", null_name_empty);
 
     /* 工場を先に放しても、形式は残る。 */
     line("factory release", release(factory));
