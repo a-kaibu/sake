@@ -3,6 +3,7 @@
  *
  * - scans.<仮想キー>.<状態>: 走査コードを 0 から 0xFFFF まで変えたときの ToUnicodeEx の答えと最初の文字を、同じ答えの
  *   続く範囲で書く (始め>終わり:答え,最初の文字)。文字が走査コードと同じなら文字の代わりに same。
+ * - bits.<仮想キー>: 8 ビット目から上を一つずつ立てて、文字になるビットの集まり (仮想キー、走査コード)。
  * - high.<仮想キー>.*: 仮想キーの上位の語と 9 ビット目からのビット、走査コードの上位の語があるときの答えと中身。
  *   場所は 0xCCCC で埋めてから渡す。
  */
@@ -74,6 +75,25 @@ static void scans(const char *name, UINT vk) {
     line("scans.error", GetLastError());
 }
 
+/* 上位のビットを一つずつ立てた仮想キーと走査コードの答え (0 でないビットの集まり)。 */
+static void bits(const char *name, UINT vk) {
+    DWORD keys_mask = 0;
+    DWORD scans_mask = 0;
+    UINT bit;
+    for (bit = 8; bit < 32; bit++) {
+        WCHAR wide[2] = {0xCCCC, 0xCCCC};
+        keys_mask |= ToUnicodeEx(vk | 1u << bit, 0, keys, wide, 2, 0, layout) == 1 ? 1u << bit : 0;
+        scans_mask |= ToUnicodeEx(vk, 1u << bit, keys, wide, 2, 0, layout) == 1 ? 1u << bit : 0;
+    }
+    put("bits.");
+    put(name);
+    put("=");
+    put_hex(keys_mask);
+    put(" ");
+    put_hex(scans_mask);
+    put("\r\n");
+}
+
 static void one(const char *name, UINT vk, UINT scan, int len) {
     WCHAR wide[4] = {0xCCCC, 0xCCCC, 0xCCCC, 0xCCCC};
     WORD ascii = 0xCCCC;
@@ -108,6 +128,8 @@ void entry(void) {
     layout = GetKeyboardLayout(0);
     scans("packet", 0xE7u);
     scans("a", 'A');
+    bits("packet", 0xE7u);
+    bits("a", 'A');
     one("packet.zero", 0xE7u, 0, 4);
     one("packet.a", 0x006100E7u, 0, 4);
     one("packet.a.scan", 0x006100E7u, 0x61, 4);
