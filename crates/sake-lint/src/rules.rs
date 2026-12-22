@@ -432,13 +432,7 @@ pub const RULES: &[Rule] = &[
         id: "ssa-validated", kind: crate::Kind::Ledger,
         about: "Guest SSA のブロックを変換する関数は、どれも翻訳の検証の試験 (tests/ssa/smt.rs) が z3 で前後の同値 (unsat) を確かめ、全ての試験を走らせる CI のジョブは z3 を入れる",
         check: ssa::ssa_validated,
-        breaks: &[
-            |repo| repo.append("crates/sake-ssa/src/simplify.rs", "/// 二度の簡約。\npub fn twice(block: &Block) -> Block { simplify(&simplify(block)) }"),
-            |repo| repo.edit(ssa::SMT_TESTS, |text| text.replace("fn simplify_is_equivalent_", "fn simplify_runs_")),
-            |repo| repo.edit(ssa::SMT_TESTS, |text| text.replace("assert_eq!(answer, \"unsat\"", "assert_ne!(answer, \"unknown\"")),
-            |repo| repo.edit(CI, |text| text.replace("scripts/ci/nextest.sh && scripts/ci/z3.sh", "scripts/ci/nextest.sh")),
-            |repo| repo.edit(crate::weekly::WEEKLY, |text| text.replace("          scripts/ci/z3.sh\n", "")),
-        ],
+        breaks: &ssa::VALIDATED_BREAKS,
     },
     evidence::PROOFS_RULE,
     Rule {

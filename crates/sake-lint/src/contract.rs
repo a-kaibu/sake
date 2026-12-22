@@ -160,12 +160,12 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 「変える」に無い場所を書く。
     |repo| repo.edit("crates/sake-guestmem/src/region.rs", |text| text.replacen("    fn read(&self, at: u64, out: &mut [u8]) -> bool {\n", "    fn read(&mut self, at: u64, out: &mut [u8]) -> bool {\n        let _ = self.bytes.get_mut(0..0).is_some_and(|bytes| { bytes.fill(0); true });\n", 1)),
     // `RefCell::try_borrow_mut` で借りて書く関数 (内側の可変性) の「変える」から、借りた入れ物を外す。
-    |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("    /// - 変える: self.shared\n    /// - 失敗: 変えうる self.shared — 借りるだけで、範囲が無ければ", "    /// - 失敗: 何も変えない — 借りるだけで、範囲が無ければ", 1)),
+    |repo| repo.edit("crates/sake-wasmi/src/machine.rs", |text| text.replacen("    /// - 変える: self.shared\n    /// - 失敗: 変えうる self.shared — 借りるだけで、範囲が無ければ", "    /// - 失敗: 何も変えない — 借りるだけで、範囲が無ければ", 1)),
     // 組への代入 `(self.engine, ..) = (..)` で書く欄を「変える」から外す。
-    |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("/// - 変える: self.engine, self.linker, ", "/// - 変える: self.linker, ", 1)),
+    |repo| repo.edit("crates/sake-wasmi/src/machine.rs", |text| text.replacen("/// - 変える: self.engine, self.linker, self.memory, ", "/// - 変える: self.linker, self.memory, ", 1)),
     // 範囲の外の crate から `use` した型 (`wasmi::Memory`) を、範囲の中の同じ名前の型 (`sake::Memory`) と
     // 取り違えると、そのメソッドを呼んでも変えると数えない。
-    |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("        for slot in self.linked.drain(..) {\n", "        let _ = self.memory.ty(&shared.store);\n        for slot in self.linked.drain(..) {\n", 1)),
+    |repo| repo.edit("crates/sake-wasmi/src/machine.rs", |text| text.replacen("        for slot in self.linked.drain(..) {\n", "        let _ = self.memory.ty(&shared.store);\n        for slot in self.linked.drain(..) {\n", 1)),
     // 標準ライブラリの型のメソッド (`Vec::get`) を、範囲の中の同じ名前の `&mut self` のメソッドと取り違えて
     // 書き込みと数えると、読むだけの欄を「変える」に書いても古いと言えない。
     |repo| repo.edit("crates/sake-ssa/src/eval.rs", |text| text.replacen("/// - 変える: self.cursor, self.values\n", "/// - 変える: self.cursor, self.loaded, self.values\n", 1)),
@@ -217,7 +217,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // `&mut` で受け取った引数を返す値の欄へ入れるのは、呼んだ側へ貸すこと (「変える」に要る)。
     |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("    /// - 変える: backings, region\n    pub fn new(kernel", "    /// - 変える: region\n    pub fn new(kernel", 1)),
     // 初めて使うときに `get_or_insert_with` で作る欄も、「変える」に要る。
-    |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("self.engine, self.shapes, self.hand, self.heads, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.engine, self.shapes, self.hand, self.heads, self.stats, self.sync — 上限で空にした置き場", "self.engine, self.shapes, self.hand, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.engine, self.shapes, self.hand, self.stats, self.sync — 上限で空にした置き場", 1)),
+    |repo| repo.edit("crates/sake-wasm/src/dispatch/split.rs", |text| text.replace("bus, meter, self.heads, self.shelf, self.sync", "bus, meter, self.shelf, self.sync")),
     // 範囲の外の trait で縛った型の引数 (`meter: &mut R`、`R: Meter`) の上のメソッドは、その引数を変えうる。
     |repo| repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps\n", "/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, stats.interpreted, steps\n", 1)),
     // 文書を消す。
