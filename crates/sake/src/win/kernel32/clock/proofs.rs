@@ -43,6 +43,7 @@ fn performance_frequency_is_one_second_of_ticks() {
 /// 地方時から UTC へ変えて戻せば元の値 (どのずれでも、64 ビットで回っても)。
 #[kani::proof]
 #[kani::unwind(1)]
+#[kani::solver(kissat)]
 fn local_and_utc_round_trip() {
     let local: u64 = kani::any();
     let bias: i32 = kani::any();

@@ -165,6 +165,9 @@ impl Repo {
                 // UTF-8 でないバイトを置き換えて持つ。
                 let bytes = std::fs::read(entry.path())?;
                 self.files.insert(path, String::from_utf8_lossy(&bytes).into_owned().into());
+            } else if leftovers::packaged(&path) {
+                // 中身は文字でないので読まず、置いてあることだけを規則に見せる。
+                self.files.insert(path, "".into());
             }
         }
         Ok(())

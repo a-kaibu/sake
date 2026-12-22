@@ -99,7 +99,9 @@ impl Backing for Ram {
         None
     }
 
-    fn missed(&mut self, _: u32, _: bool) {}
+    fn missed(&mut self, _: u32, _: bool) -> sake_guestmem::backing::Filled {
+        sake_guestmem::backing::Filled::Any
+    }
 
     /// 表が無いので、どの頁も速い経路で書かれない。
     fn protect_code(&mut self, _: sake_guestmem::Page) -> bool {

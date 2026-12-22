@@ -35,20 +35,23 @@ fn packed_header_rules() {
 
 /// 連長符号は画像の外を書かず、連続は値を、終わりの符号は何も書かない。
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(5)]
 fn packed_rle_rules() {
     let code: [u8; 6] = kani::any();
     let nibbles: bool = kani::any();
     let mut indexes = [None; 6];
     expand_rle(&code, nibbles, 3, 2, &mut indexes);
+    // どの画素かは任意の一つの番号で言う (六つを順に見る繰り返しは、符号の繰り返しの展開まで広げる)。
+    let written = indexes[kani::any_where::<usize, _>(|&at| at < 6)];
     if code[0] == 0 && code[1] == 1 {
-        assert!(indexes.iter().all(Option::is_none));
+        assert!(written.is_none());
     }
     if code[0] > 0 {
         let first = if nibbles { code[1] >> 4 } else { code[1] };
         assert_eq!(indexes[0], Some(first));
     }
     if !nibbles {
-        assert!(indexes.iter().all(|slot| slot.is_none_or(|value| code.contains(&value))));
+        let [a, b, c, d, e, f] = code;
+        assert!(written.is_none_or(|value| value == a || value == b || value == c || value == d || value == e || value == f));
     }
 }
