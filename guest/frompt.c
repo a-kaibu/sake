@@ -5,6 +5,7 @@
  * RegisterDeviceNotificationW の種類と大きさと旗も書く。
  */
 #include "frompt.h"
+#include "ontop.h"
 
 IMPORT HANDLE WINAPI RegisterDeviceNotificationW(HANDLE to, void *filter, DWORD flags);
 
@@ -54,6 +55,9 @@ void entry(void) {
     WaitForSingleObject(up, 5000);
     window = make("window", WS_POPUP, 100, 100, 200, 200, NULL);
     ShowWindow(window, 1);
+    settle();
+    on_top(window, 150, 250);
+    on_top(second, 410, 110);
     settle();
     from("client", 150, 250);
     answer = 2;
