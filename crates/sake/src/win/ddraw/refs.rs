@@ -563,7 +563,8 @@ fn destroy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result
     let removed = ctx.dll_mut().objects.remove(&core).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     ctx.free_com_object(core)?;
     match removed.kind {
-        Kind::Device(Device { d3d, faces, screen_dc, .. }) => {
+        Kind::Device(device) => {
+            let Device { d3d, faces, screen_dc, .. } = *device;
             if let Some(dc) = screen_dc {
                 super::needs::drop_screen_dc(ctx, crate::win::gdi32::Hgdi(dc));
             }

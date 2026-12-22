@@ -40,7 +40,7 @@ fn wide_append_layout() {
     let count: usize = kani::any();
     kani::assume(count <= 2);
     let mut text = before[..kept].to_vec();
-    let Ok(at) = append_wide(&mut text, &units[..count]) else { panic!("短い列は 32 ビットに収まる") };
+    let Ok(at) = append_wide(&mut text, units.into_iter().take(count)) else { panic!("短い列は 32 ビットに収まる") };
     // 足す前の長さを返し、元の列は変えず、各単位を LE で並べて 0 の単位で終える。
     assert_eq!(at as usize, kept);
     assert_eq!(text.len(), kept + count * 2 + 2);

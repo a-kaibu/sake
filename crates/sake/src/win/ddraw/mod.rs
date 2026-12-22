@@ -57,7 +57,7 @@ pub(crate) struct Object {
 #[derive(Debug)]
 pub(crate) enum Kind {
     /// DirectDraw の本体。番地は作った版のインターフェイスである。
-    Device(Device),
+    Device(Box<Device>),
     /// DirectDraw の、作った版でないインターフェイス。
     DrawFace {
         /// 本体。

@@ -37,7 +37,7 @@ fn create(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (driver, out, outer):
     if outer != 0 {
         return Err(unsupported(api, DdrawCase::Aggregation));
     }
-    let addr = new_object(ctx, version.interface(), Kind::Device(Device::new(version, maker)))?;
+    let addr = new_object(ctx, version.interface(), Kind::Device(Box::new(Device::new(version, maker))))?;
     write_out(ctx, api, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
