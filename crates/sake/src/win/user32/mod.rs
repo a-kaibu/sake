@@ -63,13 +63,19 @@ pub(in crate::win) mod caption;
 pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
+mod create;
 mod destroy;
+pub(in crate::win) mod screen;
+pub mod child;
+mod form;
+mod usage;
 mod message;
 mod postable;
 mod richedit;
+mod uncover;
 pub use self::class::class_key;
-pub use self::message::{Filter, Message, Target, TickCount};
 pub use self::timer::Timer;
+pub use self::message::{Filter, Message, Target, TickCount};
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -142,8 +148,8 @@ pub struct Class {
     /// クラスのメニューの資源の名前 (lpszMenuName。番号か大文字にした名前)。メニューを渡さずに作るウィンドウは、
     /// クラスのモジュールのこの資源のメニューを持つ (guest/classmenu.golden)。
     pub menu_name: Option<rescursor::MenuName>,
-    /// このクラスの生きているウィンドウの数。
-    pub windows: u32,
+    /// このクラスのウィンドウの数と、一度でも作ったか。
+    pub windows: usage::Usage,
 }
 
 pub use self::family::{Family, Role};
@@ -157,6 +163,8 @@ pub enum Life {
     Alive,
     /// DestroyWindow の途中。
     Destroying,
+    /// 持ち主の DestroyWindow が続けて壊している途中 (壊し終えたら持ち主の破棄に戻る)。
+    DestroyingWithOwner,
 }
 
 
@@ -205,6 +213,8 @@ pub struct Window {
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
+    /// 見せてから WM_NCPAINT をまだ送っていない (最初の WM_PAINT の処理が送る。見える親の中で見せた子)。
+    pub unframed: bool,
     /// 題名の欄のアイコンを WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) で尋ねたか。Windows 実機 guest/dragaccept.golden:
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
@@ -272,7 +282,7 @@ pub struct User {
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
     pub queues: Queues,
-    /// MsgWaitForMultipleObjects で待っているスレッドの続き ([`msgwait`])。
+    /// MsgWaitForMultipleObjects か WaitMessage で待っているスレッドの続き ([`msgwait`])。
     pub msgwaits: BTreeMap<ThreadId, msgwait::MsgWait>,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
     pub sending: BTreeMap<ThreadId, sent::Sending>,
@@ -534,7 +544,7 @@ impl User {
             self.menus.destroy(menu);
         }
         if let Some(class) = self.local.classes.get_mut(&window.atom) {
-            class.windows = class.windows.saturating_sub(1);
+            class.windows = class.windows.closed();
         }
         Some(window)
     }

@@ -1,0 +1,11 @@
+--- guest/childshow.golden
++++ windows-2025/childshow
+@@ -179,8 +178,0 @@
+-  proc=parent msg=0x00000086 wparam=0x00000000 lparam=0x00000000
+-  ret=parent msg=0x00000086 result=0x00000001
+-  proc=parent msg=0x00000006 wparam=0x00000000 window=0
+-  ret=parent msg=0x00000006 result=0x00000000
+-  proc=parent msg=0x0000001c wparam=0x00000000
+-  ret=parent msg=0x0000001c result=0x00000000
+-  proc=parent msg=0x00000008 window=0 lparam=0x00000000
+-  ret=parent msg=0x00000008 result=0x00000000

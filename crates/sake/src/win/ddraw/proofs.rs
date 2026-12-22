@@ -62,6 +62,68 @@ fn ddraw_distances_cover_every_coordinate() {
     assert_eq!(super::blit::distance(from, to), u32::try_from(i64::from(to) - i64::from(from)).ok());
 }
 
+/// 面のメモリの場所: 任意の性質で、装置の側かシステムかが矛盾する組と作れる組を分け、作った面の性質は名指した場所の旗を含む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_named_memory() {
+    use super::memory::{Memory, Named, named};
+    let caps: u32 = kani::any();
+    let (system, video) = (caps & 0x800 != 0, caps & 0x4000 != 0);
+    let (local, nonlocal) = (caps & 0x1000_0000 != 0, caps & 0x2000_0000 != 0);
+    match named(caps) {
+        Named::At(memory) => {
+            assert_eq!(memory == Memory::System, system);
+            assert_eq!(memory == Memory::NonLocal, nonlocal);
+            assert!(!(system && (video || local || nonlocal)) && !(local && nonlocal) && (video || !(local || nonlocal)));
+            let kept = memory.caps();
+            assert_eq!(kept & caps & 0x3000_4800, caps & 0x3000_4800);
+            assert_eq!((kept & 0x3000_4800, kept & 0x3000_0000 == 0), (kept, kept & 0x4000 == 0));
+        }
+        Named::Invalid => assert!((system && video && !local && !nonlocal) || (!system && ((local && nonlocal && video) || (local != nonlocal && !video)))),
+        Named::Unmeasured => assert!((system && (local || nonlocal)) || (local && nonlocal && !video)),
+    }
+}
+
+/// 面の種類: 任意の旗で、作れるのは旗の無い面とオフスクリーンとテクスチャの一つだけで、作った面は名指した旗を返す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_surface_kind() {
+    use super::memory::Shaped;
+    let kind: u32 = kani::any();
+    let shaped = super::memory::shaped(kind);
+    assert_eq!(matches!(shaped, Shaped::As(_)), kind == 0 || kind == 0x40 || kind == 0x1000);
+    assert_eq!(shaped == Shaped::Invalid, kind == 0x1040);
+    if let Shaped::As(shape) = shaped {
+        assert_eq!(shape.caps(), kind);
+    }
+}
+
+/// 渡した版: 任意の二つの版で、合わせた版は順序に依らず、GetCaps の語の数は両方の版を渡したときだけ決まらない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_faces_join() {
+    use super::faces::Faces;
+    let pick = |which: u8| match which { 0 => Faces::First, 1 => Faces::Seventh, _other => Faces::Both };
+    let (left, right) = (pick(kani::any()), pick(kani::any()));
+    let joined = left.with(right);
+    assert_eq!(joined, right.with(left));
+    assert_eq!(joined.caps_words().is_none(), left != right || left == Faces::Both);
+    if let Some(words) = joined.caps_words() {
+        assert_eq!(words, if left == Faces::First { 1 } else { 4 });
+    }
+}
+
+/// HAL の装置の caps: 任意の列挙の値で、D3DDEVCAPS_HWTRANSFORMANDLIGHT (0x10000) だけを立て、他のビットは変えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_hardware_transform() {
+    let caps: [u8; 236] = kani::any();
+    let out = super::tables::with_transform(&caps);
+    let at: usize = kani::any();
+    kani::assume(at < 236);
+    assert_eq!(out[at], if at == 2 { caps[at] | 1 } else { caps[at] });
+}
+
 /// EnumDisplayModes の旗: 任意の旗で、測った 0 から 3 だけを受け、レートを渡すかは DDEDM_REFRESHRATES (1) だけで決まる。
 #[kani::proof]
 #[kani::unwind(1)]

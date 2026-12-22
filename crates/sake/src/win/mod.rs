@@ -25,6 +25,7 @@ mod division;
 mod exports;
 pub mod pixels;
 mod mpr;
+mod msvfw32;
 mod ws2_32;
 mod imm32;
 mod uxtheme;
@@ -230,7 +231,7 @@ pub enum Pending {
     Timer,
     /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
     Reply,
-    /// MsgWaitForMultipleObjects の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
+    /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
     MsgWait,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
@@ -276,6 +277,8 @@ pub enum Whole {
     Profile,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
+    /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
+    Movie,
     /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
     VersionInfo,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
@@ -311,8 +314,6 @@ struct ThreadState {
     pending: Option<(Pending, Frame)>,
     /// 呼び出し中のゲストの手続き (内側が最後)。
     callbacks: Vec<callback::Saved>,
-    /// 動かしてよい CPU のマスク (`SetThreadAffinityMask`。始めはプロセスのマスク)。
-    affinity: u32,
 }
 
 /// 関数の処理の結果。
@@ -361,6 +362,8 @@ pub struct Windows {
     advapi32: advapi32::Advapi32,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
+    /// msvfw32 の状態 (開いている HDRAWDIB)。
+    msvfw32: msvfw32::Msvfw32,
     /// ws2_32 の状態 (始めた数)。
     ws2_32: ws2_32::Ws2_32,
     /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
@@ -581,6 +584,7 @@ impl Windows {
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
             mpr: mpr::Mpr,
+            msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
             uxtheme: uxtheme::Uxtheme::default(),

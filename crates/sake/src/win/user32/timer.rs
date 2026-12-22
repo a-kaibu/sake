@@ -1,7 +1,6 @@
-//! ウィンドウかスレッドのタイマ。
+//! SetTimer のタイマ一つ。
 
 use core::num::NonZeroU64;
-
 use kome::{Instant, ThreadId};
 
 /// タイマ。

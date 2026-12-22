@@ -8,6 +8,7 @@ use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, E_INVALIDARG, device, device_mut, lend, new_object, read_in, read_word, retain, write_out};
 use super::query::{DescForm, NOW_RATE, enum_modes_as, mode_desc};
 use super::desc::{Layout, SurfaceDesc};
+use super::faces::Faces;
 use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
 use super::{Device, Kind};
 
@@ -225,7 +226,7 @@ pub(super) fn create_surface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, o
     let mut wide = small;
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;
-    super::api::create_surface_inner(ctx, API, device_addr, &parsed, out, &IDIRECTDRAWSURFACE1)
+    super::api::create_surface_inner(ctx, API, device_addr, &parsed, out, (&IDIRECTDRAWSURFACE1, Faces::First))
 }
 
 /// v1 の面かどうか — オブジェクトの kind を確かめるだけで、面の中身は同じ。
@@ -435,6 +436,6 @@ pub(super) fn create_surface2(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, ou
     let mut wide = small;
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;
-    // 実機: v2 経由で作った面は v7 型 — Lock が 0x6c・0x7c の両方を通す (ddver.golden)。
-    super::api::create_surface_inner(ctx, API, device, &parsed, out, &super::vtables::IDIRECTDRAWSURFACE7)
+    // 実機: v2 経由で作った面の Lock は 0x6c・0x7c の両方を通し (ddver.golden)、GetCaps は v1 の 4 バイトだけを書く (ddtexmem.golden の second)。
+    super::api::create_surface_inner(ctx, API, device, &parsed, out, (&super::vtables::IDIRECTDRAWSURFACE7, Faces::First))
 }

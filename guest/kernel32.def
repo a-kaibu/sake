@@ -117,6 +117,7 @@ GetTickCount@0
 GetTickCount64@0
 GetTimeZoneInformation@4
 GetUserDefaultLCID@0
+GetUserDefaultLangID@0
 GetUserDefaultLocaleName@8
 GetUserDefaultUILanguage@0
 GetVersion@0
@@ -214,6 +215,7 @@ SetFilePointerEx@20
 SetHandleCount@4
 SetLastError@4
 SetThreadAffinityMask@8
+SetThreadIdealProcessor@8
 SetThreadPriority@8
 SetUnhandledExceptionFilter@4
 SetWaitableTimer@24

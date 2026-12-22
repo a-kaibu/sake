@@ -33,11 +33,12 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
 
 /// ウィンドウを置く関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(User32, "SetWindowPos", set_window_pos),
     api!(User32, "MoveWindow", move_window),
     api!(User32, "IsWindowVisible", is_window_visible),
     api!(User32, "IsZoomed", is_zoomed),
+    api!(User32, "IsIconic", is_iconic),
     api!(User32, "GetParent", get_parent),
 ];
 
@@ -73,26 +74,25 @@ const SWP_PLACED: u32 = 0x1000_1142;
 const WM_NCCALCSIZE: u32 = 0x0083;
 const WM_NCPAINT: u32 = 0x0085;
 const WM_ERASEBKGND: u32 = 0x0014;
-/// WM_STYLECHANGING・WM_STYLECHANGED と、その wParam (GWL_STYLE)。
+/// WM_STYLECHANGING・WM_STYLECHANGED。
 const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
-const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 
 /// SetWindowPos の後ろの窓 `after` と旗 `flags` が、Windows 実機で測った枠を変える形 (113f の体験版がシステムメニューに
 /// 項目を足した後に呼ぶもの。guest/sysmenuthick.golden) なら、その列の形。
 ///
 /// # 契約
 /// - 拒む: 下の三つの形の他は `None` (測っていない旗か後ろの窓。SetWindowPos の他の形の扱いに回る)
-/// - 後: HWND_NOTOPMOST と SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_NOOWNERZORDER (0x233) は、
+/// - 後: HWND_NOTOPMOST か HWND_TOP と SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_NOOWNERZORDER (0x233) は、
 ///   後ろの窓を他のアプリのウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOZORDER と SWP_NOREDRAW を足す (最後のエラーは
 ///   変えない)。HWND_TOP と SWP_NOOWNERZORDER の無い 0x33 は、初めに最後のエラーを 0 にし、後ろの窓を他のアプリの
-///   ウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOREDRAW を足す。どちらも WM_NCCALCSIZE の WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの。SWP_NOZORDER つきの 0x37 は、HWND_TOP・HWND_BOTTOM・HWND_TOPMOST・HWND_NOTOPMOST のどれでも、後ろの窓を渡した値のままにした SetMenu と同じ形 (最後のエラーも最前面の様式も変えない) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests swpnoz::the_default_host_matches_windows) @kani(user_frame_request)
+///   ウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOREDRAW を足す。どちらも WM_NCCALCSIZE の WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの。SWP_NOZORDER つきの 0x37 は、HWND_TOP・HWND_BOTTOM・HWND_TOPMOST・HWND_NOTOPMOST のどれでも、後ろの窓を渡した値のままにした SetMenu と同じ形 (最後のエラーも最前面の様式も変えない) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests swpnoz::the_default_host_matches_windows) @kani(user_frame_request)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Option<Reframe>)]
 pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32) -> Option<Reframe> {
     match (after, flags) {
-        (HWND_NOTOPMOST, REFRAME_KEEP_OWNER) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_NOTOPMOST, placed: flags | SWP_NOZORDER | SWP_NOREDRAW, cleared: false }),
+        (HWND_NOTOPMOST | HWND_TOP, REFRAME_KEEP_OWNER) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_NOTOPMOST, placed: flags | SWP_NOZORDER | SWP_NOREDRAW, cleared: false }),
         (HWND_TOP, REFRAME) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_TOP, placed: flags | SWP_NOREDRAW, cleared: true }),
         (HWND_TOP | HWND_BOTTOM | HWND_TOPMOST | HWND_NOTOPMOST, SWP_FRAME) => Some(Reframe::unordered(after)),
         _ => None,
@@ -122,6 +122,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     {
         super::control::order::reorder(ctx, parent, control, sibling)?;
         return Ok(Reply::Return(TRUE));
+    }
+    if let super::Family::Child { parent, .. } = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.family {
+        return super::child::reorder(ctx, Hwnd(hwnd), parent, [after, x, y, cx, cy, flags]);
     }
     if let Some(request) = frame_request(after, flags) {
         return super::menu::set::reframe(ctx, API, hwnd, request);
@@ -398,7 +401,34 @@ fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 子はその親、親の無いウィンドウは (持ち主を持つウィンドウは作れないので) NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: [`iconic_answer`] (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests ownedpop::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn is_iconic(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    match super::api::window_or_fail(ctx, hwnd, FALSE)? {
+        Ok(window) => Ok(Reply::Return(iconic_answer(window.style))),
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// IsIconic の答え。
+///
+/// # 契約
+/// - 後: 様式に WS_MINIMIZE が立てば TRUE、無ければ FALSE (Windows 実機 guest/ownedpop.golden の iconic.popup・iconic.owner) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_iconic_style)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) const fn iconic_answer(style: u32) -> u32 {
+    if style & super::accel::WS_MINIMIZE == 0 { FALSE } else { TRUE }
+}
+
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: [`super::family::parent_answer`] (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -406,29 +436,30 @@ fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     match super::api::window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => Ok(Reply::Return(super::family::parent_word(window.family))),
+        Ok(window) => Ok(Reply::Return(super::family::parent_answer(window.family, window.style))),
         Err(reply) => Ok(reply),
     }
 }
 
-/// SetWindowLongA の GWL_STYLE: 今と同じ様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
-/// WM_STYLECHANGED を送る)。
+/// SetWindowLongA の GWL_STYLE・GWL_EXSTYLE (`index`): 今と同じ様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
+/// WM_STYLECHANGED を送る)。題名の欄のあるウィンドウの拡張の様式は、まだ題名の欄のアイコンを尋ねていなければ、WM_STYLECHANGED の
+/// 既定の処理が、同じ値でも尋ねる (guest/ownedform.golden の exstyle)。
 ///
 /// # 契約
 /// - 拒む: 今と違う様式なら `End`
-/// - 後: WM_STYLECHANGING と WM_STYLECHANGED (GWL_STYLE、前と後の様式) を送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 後: WM_STYLECHANGING と WM_STYLECHANGED (`index`、前と後の様式) を送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
+pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    let old = ctx.dll().window(hwnd.0).map_or(0, |window| window.style);
+    let old = ctx.dll().window(hwnd.0).map_or(0, |window| if index == super::caption::GWL_EXSTYLE { window.ex_style } else { window.style });
     if old != value {
         return Err(unsupported("SetWindowLongA", User32Case::ChangeStyle));
     }
-    let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(GWL_STYLE), lparam: Param::Style([old, value]), check: Check::Nothing });
+    let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(index), lparam: Param::Style([old, value]), check: Check::Nothing });
     seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING), send(WM_STYLECHANGED)], Done::Value(old))
 }
 
@@ -471,17 +502,17 @@ pub(in crate::win::user32) enum Hiding {
 fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd.0).ok_or(crate::win::state("確かめたウィンドウが無い"))?;
-    let lone_top = super::family::parent_word(window.family) == 0 && super::family::first_leaf(ctx.dll(), hwnd).is_none() && !super::family::owns(ctx.dll(), hwnd);
+    let lone_top = super::family::parent_word(window.family) == 0 && super::family::first_leaf(ctx.dll(), hwnd).is_none() && super::family::owned(ctx.dll(), hwnd).is_none();
     let desktop = &ctx.dll().desktop;
     let active_behind = desktop.activation.active() == Some(hwnd) && desktop.activation.behind();
     let case = hide_case(lone_top, window.visible, active_behind).map_err(|case| unsupported("SetWindowPos", case))?;
     let steps = match case {
         Hiding::Shown => {
-            let [changing, hidden, changed] = super::destroy::hiding_steps(hwnd, window.window);
+            let [changing, hidden, changed] = super::destroy::hiding_steps(hwnd, window.window, false);
             vec![changing, hidden, changed, Step::Effect(Effect::Arranged)]
         }
         Hiding::Hidden => {
-            let [changing, ..] = super::destroy::hiding_steps(hwnd, window.window);
+            let [changing, ..] = super::destroy::hiding_steps(hwnd, window.window, false);
             vec![changing]
         }
     };
