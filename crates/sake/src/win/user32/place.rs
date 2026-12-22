@@ -21,6 +21,7 @@
 
 #[cfg(kani)]
 mod proofs;
+pub(in crate::win::user32) mod hidden;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -63,7 +64,8 @@ const SWP_NOREDRAW: u32 = 0x0008;
 /// SWP_NOCLIENTMOVE を足したもの (Windows 実機 guest/sysmenuthick.golden の pos_flags)。
 const CALC_NOTOPMOST: u32 = REFRAME_KEEP_OWNER | SWP_NOZORDER | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 const CALC_TOP: u32 = REFRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
-/// SWP_NOMOVE・SWP_SHOWWINDOW・SWP_NOCOPYBITS。
+/// SWP_NOSIZE・SWP_NOMOVE・SWP_SHOWWINDOW・SWP_NOCOPYBITS。
+const SWP_NOSIZE: u32 = 0x0001;
 const SWP_NOMOVE: u32 = 0x0002;
 const SWP_SHOWWINDOW: u32 = 0x0040;
 const SWP_NOCOPYBITS: u32 = 0x0100;
@@ -133,6 +135,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if flags == PLACE_FRAMED {
         return place_hidden(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed));
     }
+    if (after, flags) == (HWND_NOTOPMOST, 0) {
+        return hidden::replace(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed));
+    }
     if flags == SWP_NOZORDER {
         return move_shown(ctx, hwnd, [x, y, cx, cy].map(u32::cast_signed));
     }
@@ -157,10 +162,8 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.cast_signed()), bottom: origin.top.saturating_add(cy.cast_signed()) };
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags });
-    let requested = [x, y, cx, cy].map(u32::cast_signed);
     let mut steps = vec![
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(requested, flags), Check::Nothing),
+        changing(handle, [x, y, cx, cy].map(u32::cast_signed), flags),
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_CALC }, Check::CalcSize(handle)),
         Step::Effect(Effect::Show(handle)),
     ];
@@ -240,6 +243,19 @@ fn place_hidden(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Re
     steps.extend(super::input::activated_steps(handle, super::input::Place::Hidden));
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags: PLACED_FRAMED }, Check::Nothing));
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
+}
+
+/// 後ろの窓を他のアプリのウィンドウにした WM_WINDOWPOSCHANGING (`rect` は左、上、幅、高さ) の段。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: `handle` への段 @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests sdlwindow::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長方形と旗はどの値でも (段に写すだけ)
+#[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> Step)]
+const fn changing(handle: Hwnd, rect: [i32; 4], flags: u32) -> Step {
+    let pos = Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags });
+    Step::Send(Send { hwnd: handle, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing })
 }
 
 /// SetWindowPos の SWP_NOZORDER で動かせると測ったウィンドウか: 見えて活性の (`presence`)、題名の欄がありメニューの

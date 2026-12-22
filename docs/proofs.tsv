@@ -53,6 +53,8 @@ ddraw_faces_join	1	渡した面の版の全ての組
 ddraw_fast_key	1	BltFast の WAIT・転送元・宛先の指定 8 通りと任意の転送元のキー (未設定を含む)。キーの選択とエラーだけ。矩形・クリッパ・転送を除く
 ddraw_hardware_transform	1	236 バイトの全ての値
 ddraw_lending_adds_one_reference	1	lent: 全ての 32 ビットの参照の数。オブジェクトの表とゲストへの書き込みを除く
+ddraw_mode_flags	1	旗 u32 全域
+ddraw_mode_words	13	縦横と周波数の u32 全域・記述の二つの形 (深さは 32)
 ddraw_named_memory	1	面の性質の全ての 32 ビットの値
 ddraw_surface_kind	1	種類の旗の全ての 32 ビットの値
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
@@ -374,6 +376,7 @@ user_dialog_item_lookup	4	三つの子の任意の家族の位置 (親の無い�
 user_dialog_message_input	1	任意のメッセージの番号
 user_dialog_template_names	6	任意の 8 バイトと 0 から 8 の読み始め。名前 (無い・番号・文字) の読みが止まらずに答え、読んだ分だけ進むこと。見出し・項目の並びの読みと資源の探索を除く
 user_dialog_units_to_pixels	5	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
+user_display_asked	15	DEVMODEA の六つの欄と今の縦横の u32 全域 (設定の表は 13 の大きさ)
 user_drawn_window	1	任意のウィンドウの値と、ハンドルの種類の全ての組
 user_encoding_words	3	二つの文字種。関数の名前・終わりの 0 の長さ・IsWindowUnicode の値。文字列の読み書きは試験。
 user_end_paint	1	EndPaint の DC の全ての 32 ビットの値・出どころ・ウィンドウの一致・返した印
@@ -384,12 +387,14 @@ user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無�
 user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
 user_foreground_bring	1	bring_case: 見え方・フォーカス・前面でない印・活性のウィンドウの全ての組と任意のハンドル
 user_frame_request	1	u32 の全ての後ろの窓と旗
-user_framed_call	1	見え方・形・活性のウィンドウの全ての組と全ての表示の指定
+user_framed_call	1	見え方・形の全ての組と全ての表示の指定
 user_framed_show	1	三つの真偽の全ての組
 user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
+user_hidden_move	1	様式 u32 全域・長方形二つの全域・活性 3 通り
 user_hidden_place_case	1	任意の 32 ビットの様式と、見えるか・メニュー・クライアントの大きさの全ての組
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
 user_iconic_style	1	全ての 32 ビットの様式
+user_ime_switch	1	ハンドル・フォーカス u32 全域・真偽 2 つ
 user_in_send_ex	1	一番内側の送り手の三つの形
 user_insert_menu_item_shape	1	u32 の全ての欄・種類・データ
 user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
@@ -399,6 +404,8 @@ user_letter_units	16	任意の ASCII の単位
 user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI のバイト数 (1 か 2) と ASCII のそのままを検査。資源の塊の読み込みと切り詰めを除く
 user_load_string_w_count	1	RT_STRING の任意の u16 長と正の i32 容量。終端の余地、出力単位数の上限と最大性。PE の探索・メモリ・最後のエラーは除く
 user_measured_system_menu_style	1	u32 の全ての様式
+user_menu_joins	1	二文字の全ての u16 の組
+user_menu_mark	6	& の続き 0 から 4・他の全ての u16
 user_message_filter	1	任意の u32 のメッセージ番号、上下限、宛先に対する Filter の判定。全宛先・スレッド・指定窓の 3 種と上限なし・逆順を含む。窓の有効性、終了コード、取り出し順と待機を除く
 user_message_filter_outcome	1	メッセージと指定の全ての値と三つの状態
 user_metric_wide_history_scope	1	二つの準備それぞれの全5状態。LoadStringW の観測の合成、不明の保持、共有APIへの投影と GetSystemMetrics の番号別の範囲。Windows 自体の振る舞いは縦断試験。
@@ -427,6 +434,7 @@ user_scan_numbers	1	走査コードの全ての値
 user_screen_window	1	u32 の全てのハンドル
 user_set_keyboard_state_bits	258	任意の仮想キーの任意のバイト (他のキーは 0) と、読む任意の仮想キー
 user_shared_run	1	縦横 0 から 15 の子と親の面、-32 から 31 の位置、全ての画素
+user_shown_flags	1	Z 順の先頭にいるか・前面でないかの全ての組
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
 user_swap_mouse_button	1	FALSE だけを受ける全ての引数

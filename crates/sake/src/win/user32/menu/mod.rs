@@ -11,9 +11,10 @@
 //! - メニューつきのウィンドウの WM_NCCALCSIZE の既定の処理は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}、
 //!   既定の処理は 1) を一度、最上段の項目ごとに WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM、既定の処理が
 //!   項目の幅と高さと文字の大きさを書く) を位置の順に送り、項目を左から並べる。項目の幅は文字の幅の和 (メニューの文字の
-//!   幅は guest/menu.golden の一文字ずつの項目で測った表) に [`ITEM_PAD`] を足したもの。行の右から [`WRAP_ROOM`] の内に
+//!   幅は [`font`]) に [`ITEM_PAD`] を足したもの。行の右から [`WRAP_ROOM`] の内に
 //!   収まらない項目は次の行の左へ移る。行の高さは [`ITEM_HEIGHT`]、メニューの行の全体は行の数 × [`ITEM_HEIGHT`] + 1。
 
+pub(crate) mod font;
 pub(crate) mod system;
 pub(crate) mod state;
 pub(crate) mod insert;
@@ -29,6 +30,8 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
+use self::font::{MenuFont, TEXT_HEIGHT};
+pub use self::font::{ITEM_HEIGHT, ITEM_PAD};
 use self::resource::load_menu_a;
 pub use self::target::Target;
 use self::target::{linked, replaced};
@@ -40,8 +43,6 @@ use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
 use crate::win::{Reply, access_violation};
-
-include!(concat!(env!("OUT_DIR"), "/menu_table.rs"));
 
 /// メニューの関数。
 pub static APIS: [Api; 4] = [
@@ -511,30 +512,10 @@ fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -
     }
 }
 
-/// 名前の文字の幅の和 (メニューの文字の幅の表から)。
-///
-/// # 契約
-/// - 拒む: 表に無い文字 (幅を測っていない文字) があれば `End`
-/// - 後: 文字ごとの幅の和 @test(sake::guests menu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16]) -> Result<i32, End>)]
-pub fn text_width(text: &[u16]) -> Result<i32, End> {
-    let mut width: i32 = 0;
-    for unit in text {
-        let Ok(found) = MENU_CHARS.binary_search_by_key(unit, |&(code, _)| code) else {
-            return Err(unsupported(LAYOUT, User32Case::UnmeasuredCharWidth));
-        };
-        let (_, advance) = MENU_CHARS.get(found).copied().ok_or(unsupported(LAYOUT, User32Case::UnmeasuredCharWidth))?;
-        width = width.saturating_add(i32::from(advance));
-    }
-    Ok(width)
-}
-
 /// メニュー `handle` の最上段の項目の幅 (文字の幅の和に [`ITEM_PAD`] を足す)。
 ///
 /// # 契約
-/// - 拒む: メニューでない、項目が無い、[`text_width`] の拒む名前なら `End`
+/// - 拒む: メニューでない、項目が無い、[`MenuFont::text_width`] の拒む名前なら `End`
 /// - 後: 位置の順の各項目の (文字の幅の和、項目の幅) @test(sake::guests menu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
@@ -545,8 +526,9 @@ pub(super) fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i
         return Err(unsupported(LAYOUT, User32Case::MenuWithoutItems));
     }
     let mut out = Vec::with_capacity(menu.items.len());
+    let font = MenuFont::of(ctx.core().code_page);
     for item in &menu.items {
-        let text = text_width(&item.text)?;
+        let text = font.text_width(&item.text)?;
         out.push((text, text.saturating_add(ITEM_PAD)));
     }
     Ok(out)
@@ -576,6 +558,8 @@ pub enum Measure {
         item: u32,
         /// 文字の幅の和。
         text: i32,
+        /// 既定の処理の前の高さ ([`MenuFont::height_before`])。
+        height_before: i32,
         /// メニューの旗 ([`Bar::flags`])。
         flags: u32,
     },
@@ -585,7 +569,7 @@ impl Measure {
     /// 送る中身と、既定の処理が書いた後の中身 (WM_UAHINITMENU は `None`)。
     ///
     /// # 契約
-    /// - 後: UAHMENU は {メニュー, DC, 旗}。UAHMEASUREMENUITEM は 23 語 (0: ODT_MENU、2: 項目、4: 高さ 16、6: メニュー、7: DC、8: 旗、9: 位置、他は 0) と、既定の処理の後 (3: 項目の幅、4: ITEM_HEIGHT、12・13: 文字の幅と TEXT_HEIGHT) @test(sake::guests menu::the_default_host_matches_windows)
+    /// - 後: UAHMENU は {メニュー, DC, 旗}。UAHMEASUREMENUITEM は 23 語 (0: ODT_MENU、2: 項目、4: 書体の前の高さ、6: メニュー、7: DC、8: 旗、9: 位置、他は 0) と、既定の処理の後 (3: 項目の幅、4: ITEM_HEIGHT、12・13: 文字の幅と TEXT_HEIGHT) @test(sake::guests menu::the_default_host_matches_windows)
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
@@ -594,11 +578,11 @@ impl Measure {
         let flat = |words: &[u32]| crate::guest::le_bytes(words);
         match self {
             Self::Init { menu, dc, flags } => (flat(&[menu, dc.0, flags]), None),
-            Self::Item { menu, dc, position, item, text, flags } => {
+            Self::Item { menu, dc, position, item, text, height_before, flags } => {
                 let mut words = [0u32; MEASURE_WORDS];
                 words[0] = ODT_MENU;
                 words[2] = item;
-                words[4] = HEIGHT_BEFORE.cast_unsigned();
+                words[4] = height_before.cast_unsigned();
                 words[6] = menu;
                 words[7] = dc.0;
                 words[8] = flags;
@@ -629,7 +613,7 @@ const fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
 /// WM_UAHMEASUREMENUITEM の既定の処理: lParam の UAHMEASUREMENUITEM のメニュー (6 番の語) の位置 (9 番の語) の項目を計って書く。
 ///
 /// # 契約
-/// - 拒む: メニューでない、範囲の外の位置、[`text_width`] の拒む名前なら `End`
+/// - 拒む: メニューでない、範囲の外の位置、[`MenuFont::text_width`] の拒む名前なら `End`
 /// - 後: 項目の幅と高さと文字の大きさを書き、最後のエラーを 0 にして (Windows 実機 guest/menuicon.golden: 次の
 ///   WM_UAHMEASUREMENUITEM に入るときに 0) 0。読み書きできなければ access violation @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -646,7 +630,7 @@ pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<R
     };
     let menu = ctx.dll().menus.get(words[6]).ok_or(unsupported(API, User32Case::UahMeasureNotMenu))?;
     let item = usize::try_from(words[9]).ok().and_then(|index| menu.items.get(index)).ok_or(unsupported(API, User32Case::UahMeasureOutOfRange))?;
-    measured(&mut words, text_width(&item.text)?);
+    measured(&mut words, MenuFont::of(ctx.core().code_page).text_width(&item.text)?);
     let bytes: Vec<u8> = crate::guest::le_bytes(&words);
     match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(lparam), &bytes).or_fault()? {
         Ok(()) => ctx.fail(WinError::SUCCESS, 0),
@@ -683,6 +667,7 @@ pub struct Placing {
 pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lparam: u32, rect: Rect) -> Result<Reply, End> {
     let at = ctx.at();
     let widths = widths(ctx, handle)?;
+    let height_before = MenuFont::of(ctx.core().code_page).height_before();
     // 題名の欄の無いウィンドウには WM_UAHMEASUREMENUITEM を送らない (Windows 実機 guest/popmenu.golden の plain)。
     let captioned = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
     let dc = super::needs::window_dc(ctx, hwnd, None)?;
@@ -707,7 +692,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
             Target::Linked { .. } => return Err(unsupported(LAYOUT, User32Case::LinkedItemInMenuBar)),
         };
         let position = u32::try_from(position).map_err(|_| unsupported(LAYOUT, User32Case::TooManyItems))?;
-        steps.push(Step::Send(Send { hwnd, message: WM_UAHMEASUREMENUITEM, wparam: Param::Value(0), lparam: Param::Measure(Measure::Item { menu: handle, dc, position, item, text, flags }), check: Check::Nothing }));
+        steps.push(Step::Send(Send { hwnd, message: WM_UAHMEASUREMENUITEM, wparam: Param::Value(0), lparam: Param::Measure(Measure::Item { menu: handle, dc, position, item, text, height_before, flags }), check: Check::Nothing }));
     }
     for item in menu.items.iter_mut().filter(|_| captioned) {
         item.measured = true;
@@ -795,7 +780,7 @@ pub(super) fn draw_menu_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> 
 /// 19: 文字の高さ、他は 0)。
 ///
 /// # 契約
-/// - 拒む: ウィンドウかメニューの行が無い、範囲の外の位置、[`text_width`] の拒む名前なら `End`
+/// - 拒む: ウィンドウかメニューの行が無い、範囲の外の位置、[`MenuFont::text_width`] の拒む名前なら `End`
 /// - 後: 上の 29 語 @test(sake::guests showframed::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
@@ -825,7 +810,7 @@ pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32
     words[13] = dc.0;
     words[14] = menu.bar.flags();
     words[15] = position;
-    words[18] = text_width(&item.text)?.cast_unsigned();
+    words[18] = MenuFont::of(ctx.core().code_page).text_width(&item.text)?.cast_unsigned();
     words[19] = TEXT_HEIGHT.cast_unsigned();
     Ok(crate::guest::le_bytes(&words))
 }

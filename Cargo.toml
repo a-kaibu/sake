@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-mpeg1", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census"]
+members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-mpeg1", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -29,6 +29,7 @@ sake-guestmem = { path = "crates/sake-guestmem" }
 sake-jit = { path = "crates/sake-jit" }
 sake-host-native = { path = "crates/sake-host-native" }
 sake-host-fake = { path = "crates/sake-host-fake" }
+sake-runner = { path = "crates/sake-runner" }
 sake-prof = { path = "crates/sake-prof" }
 sake-bench = { path = "crates/sake-bench" }
 sake-census = { path = "crates/sake-census" }
@@ -154,6 +155,11 @@ opt-level = 2
 [profile.test.package.kome]
 opt-level = 2
 [profile.test.package.sake]
+opt-level = 2
+# 試験の実行統括と互換層 (sake の型の引数つきの関数) は、この二つの crate で一度だけ作られる。
+[profile.test.package.sake-host-fake]
+opt-level = 2
+[profile.test.package.sake-runner]
 opt-level = 2
 [profile.test.package.sake-wasm]
 opt-level = 2

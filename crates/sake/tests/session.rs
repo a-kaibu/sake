@@ -3,7 +3,7 @@
 //! - 区切り: どの長さで区切って進めても、待たずに返して呼び出し側が時計を進めても、
 //!   [`run`] と同じ実行になる (終わり方、命令の数、時刻、標準出力、画面と音を混ぜた出力の順)。参照実行器でも
 //!   翻訳した実行 (wasmi) でも同じ。0 命令の区切りは命令を実行せずに返す (完走の試験とは分ける)。
-//! - 開始: [`run_program`] と同じプログラム (DLL・実行名・引数) を渡せる。
+//! - 開始: [`sake::run::run_program`] と同じプログラム (DLL・実行名・引数) を渡せる。
 //! - 背圧: 出力が上限まで溜まると実行は進まず、取り出すと進む。入力は上限と時刻の順を拒む。
 //! - 入力: 接続から渡した入力は、ホストが届けた同じ列と同じ実行になる。
 //! - 停止: 止めると Cancelled で終わり、止めた時点の状態を返す。終わった実行は進められない
@@ -27,7 +27,7 @@ mod session {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost, Timing};
     use sake::host::{Clock, InputEvent, Output, Transfers};
-    use sake::run::{Executor, Options, Outcome, Program, Reference, Speakers, run, run_program};
+    use sake::run::{Executor, Options, Outcome, Program, Reference, Speakers};
     use sake::run::{Pause, Requests, Slice, Wait};
     use sake::session::{Advanced, Ended, Flow, Refused, Session, Started};
     use sake_testkit::{DLL, DLL_EXIT, DLL_GOLDEN, EXIT_DURING_READ, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
@@ -52,7 +52,7 @@ mod session {
 
     /// run の結果と、ホスト (受けた出力を、画面と音を混ぜて受けた順に持つ)。
     fn reference(exe: &[u8], mut host: FakeHost, options: Options) -> (Outcome, FakeHost) {
-        let outcome = run(&mut host, exe, options);
+        let outcome = host.run(exe, options);
         (outcome, host)
     }
 
@@ -320,7 +320,7 @@ mod session {
         let libraries = super::dlls::both();
         let program = Program::exe(DLL).with_libraries(&libraries);
         let mut whole = FakeHost::new(Behavior::default());
-        let outcome = run_program(&mut whole, &mut Reference, program, Options::default());
+        let outcome = whole.run(program, Options::default());
         let (ended, taken) = drive(start_with(Reference, program, FakeHost::new(Behavior::default()), Options::default(), Flow::default()), &Slices::new(vec![3_000]).unwrap(), Wait::Return);
         assert_eq!(ended.outcome, outcome);
         assert_eq!(ended.outcome.end, End::Exited { code: DLL_EXIT, exception: None });
