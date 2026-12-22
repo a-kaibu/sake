@@ -9,6 +9,7 @@ use super::object::settle;
 use super::raster::{Blend, Canvas, Channels, Corner, Dye, Shade, Triangle};
 use super::sample::{Address, Filter, Texture};
 use super::state::{Field, State, Z_ENABLE};
+use super::update::refresh;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -278,11 +279,11 @@ fn sampled(shape: Shape, pixels: &[u8], pipeline: Pipeline) -> Option<Texture<'_
     })
 }
 
-/// 据えたテクスチャの、ゲストのメモリに在る画素の写し (動的なテクスチャと MANAGED のテクスチャ)。
+/// 据えたテクスチャの標本を取れるようにする。返すのは、動的なテクスチャのゲストのメモリに在る画素の写し。
 ///
 /// # 契約
 /// - 拒む: DEFAULT でも MANAGED でもないか段が一つでないか Lock しているテクスチャ、読めない画素なら `api` の `End`
-/// - 後: 画素がホストに在れば空、ゲストのメモリに在ればその全て @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows)
+/// - 後: 動的なテクスチャならその画素の全て、他は空。MANAGED なら装置の写しが今の画素 ([`refresh`]) @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 ///
@@ -293,6 +294,7 @@ fn guest_texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32) ->
     let level = level.filter(|image| image.idle() && matches!(image.shape.pool, POOL_DEFAULT | POOL_MANAGED)).ok_or(unsupported(api, D3d9Case::DrawTexture))?;
     match level.memory() {
         None => Ok(Vec::new()),
+        Some(_) if level.shape.pool == POOL_MANAGED => refresh(ctx, api, texture).map(|()| Vec::new()),
         Some(from) => {
             let len = host_len(level.shape.bytes()?);
             abi::read_vec(ctx.process(), ctx.env(), from, len).or_unsupported(api, D3d9Case::UnreadableArgs)
@@ -438,9 +440,11 @@ fn paint_all(d3d: &D3d9, api: &'static str, bound: Option<(u32, &[u8])>, pipelin
     let texture = match bound {
         None => None,
         Some((bound, copied)) => {
-            let level = d3d.texture(api, bound)?.image(0).ok_or(unsupported(api, D3d9Case::DrawTexture))?;
+            let bound = d3d.texture(api, bound)?;
+            let level = bound.image(0).ok_or(unsupported(api, D3d9Case::DrawTexture))?;
             let pixels = match &level.pixels {
                 Pixels::Host(pixels) => pixels.as_slice(),
+                Pixels::Guest(_) if level.shape.pool == POOL_MANAGED => bound.shown.as_slice(),
                 Pixels::Guest(_) => copied,
                 Pixels::Depth => return Err(state("深度の画素のテクスチャ")),
             };
