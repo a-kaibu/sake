@@ -6,4 +6,4 @@
 static const char *const dlls[] = {
     "d3dcompiler_47.dll",
 };
-#include "../guest/exports.c"
+#include "exports.c"

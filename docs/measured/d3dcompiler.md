@@ -8,6 +8,10 @@
 - 取れない大きさは E_OUTOFMEMORY。0xFFFFFFE0 まではヒープが断って最後のエラーが 8 になり、0xFFFFFFE1 からは頭を足した大きさがあふれ、最後のエラーを変えない。
 - QueryInterface は、先に出力先へ NULL を書き、次に IID を読む。出力先が NULL なら知らない IID でも書き込みの例外、IID が NULL なら読み込みの例外 (出力先は NULL になっている)。d3dx9_35 の ID3DXBuffer も同じ。
 
+## export の名前 (guest/exportsd3dc.golden)
+
+- d3dcompiler_47.dll (10.0.26100.34029、windows-2025) は名前を 29 個 export し、序数だけの export は無い。
+
 ## シェーダーの入れ物 (DXBC) の確かめ方 (guest/d3dbox.golden)
 
 - 入れ物は 8 語の頭 (印 `DXBC`・検査和 4 語・版 1・全体の大きさ・区画の数)、位置の表、区画 (印・中身の大きさ・中身)。検査和は先頭 20 バイトの後ろの MD5 で、最後のブロックの並びだけが違う。

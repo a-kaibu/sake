@@ -3162,3 +3162,11 @@ safeseh = false
 name = "d3dload"
 about = "d3dcompiler_47.dll を LoadLibraryA と GetProcAddress で使うゲスト (`guest/d3dload.c`)。"
 golden = true
+
+[[guest]]
+name = "exportsd3dc"
+about = "d3dcompiler_47.dll が export する名前を全て書くゲスト (`guest/exportsd3dc.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
