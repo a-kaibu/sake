@@ -77,8 +77,19 @@ impl Real {
     /// 篩型で絞らない: 整数はどの値でも (変換するだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) fn to_int(self) -> u32 {
+        (self + Real::HALF).floored().cast_unsigned()
+    }
+
+    /// 負の無限大の方向へ丸めた整数。
+    ///
+    /// # 契約
+    /// - 後: `self` 以下の最大の整数。NaN か 32 ビットに入らなければ -2^31 @test(the_rules_match_the_windows_grid)
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (変換するだけ)
+    #[flux_rs::spec(fn(Self) -> i32)]
+    pub(super) fn floored(self) -> i32 {
         let down = Mode { rounding: Rounding::Down, ..Mode::NEAREST };
-        low32(ieee::to_int(Size::Single, u64::from((self + Real::HALF).0), down, false, IntWidth::Dword).0)
+        low32(ieee::to_int(Size::Single, u64::from(self.0), down, false, IntWidth::Dword).0).cast_signed()
     }
 
     /// 0 の方向へ丸めた整数 (CVTTSS2SI) を、また単精度にした数。
@@ -103,6 +114,14 @@ impl Real {
     /// - 後: `other` が `self` より小さければ `self`、他 (等しいか、どちらかが NaN) は `other` @test(sake::guests gdippgrad::the_default_host_matches_windows)
     pub(super) const fn larger(self, other: Real) -> Real {
         if other.below(self) { self } else { other }
+    }
+
+    /// 平方根 (SQRTSS)。
+    ///
+    /// # 契約
+    /// - 後: 最も近い単精度の数。負の数は不定値、NaN は静かな NaN @test(sake::guests gdipdraw::the_default_host_matches_windows)
+    pub(super) fn root(self) -> Real {
+        single(ieee::sqrt(Size::Single, u64::from(self.0), Mode::NEAREST).bits)
     }
 
     /// 絶対値。

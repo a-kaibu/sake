@@ -1571,6 +1571,8 @@ sake::guests gdipdeep::any_working_host_matches_windows
 sake::guests gdipdeep::the_default_host_matches_windows
 sake::guests gdipdith::any_working_host_matches_windows
 sake::guests gdipdith::the_default_host_matches_windows
+sake::guests gdipdraw::any_working_host_matches_windows
+sake::guests gdipdraw::the_default_host_matches_windows
 sake::guests gdipedge::any_working_host_matches_windows
 sake::guests gdipedge::the_default_host_matches_windows
 sake::guests gdipfill::any_working_host_matches_windows

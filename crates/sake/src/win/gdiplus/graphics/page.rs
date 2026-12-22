@@ -47,7 +47,7 @@ impl Unit {
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(u32) -> Option<Unit>)]
-    pub(super) const fn of(raw: u32) -> Option<Unit> {
+    pub(in crate::win::gdiplus) const fn of(raw: u32) -> Option<Unit> {
         match raw {
             1 => Some(Unit::Display),
             2 => Some(Unit::Pixel),
@@ -80,9 +80,9 @@ impl Unit {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win::gdiplus) struct Page {
     /// 単位。
-    pub(super) unit: Unit,
+    pub(in crate::win::gdiplus) unit: Unit,
     /// 倍率。
-    pub(super) scale: Real,
+    pub(in crate::win::gdiplus) scale: Real,
 }
 
 impl Page {

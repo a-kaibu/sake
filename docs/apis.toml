@@ -8300,6 +8300,13 @@ verified = ["gdipbmp.golden: dispose.null", "gdipshare.golden: turn.dispose_sour
 
 [[api]]
 module = "gdiplus"
+name = "GdipDrawLineI"
+contract = "描く先かペンが NULL なら InvalidParameter。両端は、長さの単位と倍率の画素の数を掛けて画素に直す。負の太さは 1 とする。両端の差が縦も横も約 0.0006 画素以下か、World の他の単位で太さ 0 の縦か横の線は Ok で何もしない。線を囲む長方形を太さだけ (World の単位なら 1 画素以上) 広げ、位置か大きさが 2^30 を超えれば ValueOverflow、絵の外なら Ok で何もしない。絵を貸し出していれば GenericError。1.5 画素までの太さは、縁を滑らかにせず色が不透明なら一画素ずつの線、他は半径半画素の菱形の跡。より太ければ線に垂直に太らせた長方形で、World と画素の他の単位なら塗る画素が無い。色は一色の筆の塗りと同じに重ねて Ok。"
+unsupported = ["GdiplusCase::HugeImage", "GdiplusCase::ObjectsRunOut", "GdiplusCase::PaintedDevice", "GdiplusCase::UnknownObject"]
+verified = ["gdipdraw.golden: thin, wide, page, form, long, touch, null_graphics, null_pen, far, locked"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipFillRectangle"
 contract = "描く先か筆が NULL なら InvalidParameter。長方形は、長さの単位と倍率の画素の数を掛けて画素に直す。幅と高さが正で、縁を滑らかにするときは幅か高さ、しないときは四つの値のどれかの大きさが 2^30 を超えれば ValueOverflow で塗らない。空か負の大きさか NaN か絵の外の長方形は Ok で何もしない。絵に触れて、絵を貸し出していれば GenericError で塗らない。線のグラデーションの筆の行列を裏返せなければ、塗る画素が無いときと同じ書き直しをして GenericError。他は、端を 1/16 画素へ直して塗り、Ok。画素は、色の混ぜ方の質が 2 か 3 なら光の強さに比例する値で、他は 8 ビットの値のまま重ねる。"
 unsupported = ["GdiplusCase::HugeImage", "GdiplusCase::ObjectsRunOut", "GdiplusCase::PaintedDevice", "GdiplusCase::PathGradientFill", "GdiplusCase::TurnedTexture", "GdiplusCase::UnknownObject"]
