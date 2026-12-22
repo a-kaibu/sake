@@ -394,9 +394,9 @@ pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
 }
 
 /// # 契約
-/// - 拒む: 測っていない持ち主 ([`owner::owner_of`])、NULL のモジュール、ダイアログの資源の無いモジュール、壊れたテンプレート、測っていない様式・拡張の様式・メニュー・クラス・書体の無いテンプレート、
+/// - 拒む: 測っていない持ち主 ([`owner::owner_of`])、ダイアログの資源の無いモジュール、壊れたテンプレート、測っていない様式・拡張の様式・メニュー・クラス・書体の無いテンプレート、
 ///   メモリのフォントでない書体、作業の領域より大きいダイアログなら `End`
-/// - 後: 無い名前は ERROR_RESOURCE_NAME_NOT_FOUND で -1。他は持ち主があれば止めて (WM_CANCELMODE → WS_DISABLED → WM_ENABLE)、ダイアログを隠したまま作り、WM_SETFONT を送る (続きは [`step`]) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
+/// - 後: NULL のモジュールは実行ファイルの資源を引く (@test(sake::guests dlgnull::the_default_host_matches_windows))。無い名前は ERROR_RESOURCE_NAME_NOT_FOUND で -1。他は持ち主があれば止めて (WM_CANCELMODE → WS_DISABLED → WM_ENABLE)、ダイアログを隠したまま作り、WM_SETFONT を送る (続きは [`step`]) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
 /// - 順序: 資源を引く → 持ち主を止める → フォント → ダイアログを作る → WM_SETFONT
@@ -405,9 +405,6 @@ pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
-    if instance == 0 {
-        return Err(unsupported(API, User32Case::NullInstanceDialog));
-    }
     let (module, key) = match super::rescursor::resource_key(ctx, API, [instance, name])? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),

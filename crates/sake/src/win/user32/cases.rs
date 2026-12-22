@@ -213,7 +213,6 @@ cases! {
         NullBufferNonzeroCount = "NULL の入れ物と 0 でない数",
         NullBufferNonzeroSize = "NULL の入れ物と 0 でない大きさ",
         NullFocus = "NULL (フォーカスを外す)",
-        NullInstanceDialog = "NULL のモジュールの DialogBoxParamA",
         NullInstanceSystemImage = "hinst が NULL の系の像",
         NullModuleSystemClass = "NULL のモジュール (システムのクラスを問う)",
         NullName = "NULL の名前",

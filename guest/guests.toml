@@ -2412,3 +2412,11 @@ golden = true
 name = "stringtail"
 about = "片方が先に終わり、残りが記号だけの組の SORT_STRINGSORT の CompareStringA を問うゲスト (`guest/stringtail.c`、体験版 2061)。"
 golden = true
+
+[[guest]]
+name = "dlgnull"
+about = "モジュールが NULL の DialogBoxParamA のダイアログの GWL_HINSTANCE と答えを問うゲスト (`guest/dlgnull.c`、体験版 2061)。"
+
+[[guest]]
+name = "dlgheld"
+about = "フォーカスを持つ子のある隠れたダイアログを持ち主にするモーダルのダイアログの、メッセージの順を問うゲスト (`guest/dlgheld.c`、体験版 2061)。"
