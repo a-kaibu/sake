@@ -90,10 +90,10 @@ static void fractions(void *picture) {
     static const DWORD FLAT[4] = {0x80F03C96u, 0x80F03C96u, 0x80F03C96u, 0x80F03C96u};
     static const DWORD SHADED[4] = {0x10FF8000u, 0xF01020F0u, 0x80305070u, 0x40C0FF11u};
     static const DWORD PALE[4] = {0x9AFFFFFFu, 0x9AFFFFFFu, 0x9AFFFFFFu, 0x9AFFFFFFu};
-    static const DWORD *const COLORS[4] = {PALE, PALE, FLAT, SHADED};
-    static const char *const NAMES[4] = {"zoom.over", "zoom.copy", "flat.over", "shaded.copy"};
+    static const DWORD *const COLORS[6] = {PALE, PALE, FLAT, SHADED, SHADED, SHADED};
+    static const char *const NAMES[6] = {"zoom.over", "zoom.copy", "flat.over", "shaded.copy", "shaded.over", "shaded.glow"};
     DWORD i, k;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 6; i++) {
         VERTEX list[4];
         DWORD hr;
         for (k = 0; k < 4; k++) {
@@ -108,14 +108,20 @@ static void fractions(void *picture) {
         }
         SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, i < 2 ? (DWORD)picture : 0);
         render_state(0x1D, i < 2);
-        render_state(0x1B, i == 0 || i == 2);
+        render_state(0x1B, i != 1 && i != 3);
+        render_state(0x14, i == 5 ? 2 : 6);
         SLOT(CALL6, dev, DEVICE9_CLEAR)(dev, 0, 0, 1, 0x60204060u, 0x3F800000u, 0);
         SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
         hr = SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 2, (DWORD)list, sizeof(VERTEX));
         SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
         line(NAMES[i], hr);
-        digest_in(level, readable, 1024, 1024, 0xFFFFFFFFu);
+        if (readable == NULL) {
+            digest_of(frame, 800, 600);
+        } else {
+            digest_in(level, readable, 1024, 1024, 0xFFFFFFFFu);
+        }
     }
+    render_state(0x14, 6);
     SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, (DWORD)picture);
     render_state(0x1D, 1);
     render_state(0x1B, 1);
@@ -156,6 +162,7 @@ void entry(void) {
     SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, (DWORD)picture);
     put("frame\r\n");
     blends();
+    fractions(picture);
     /* 1024x1024 のテクスチャの面へ。 */
     canvas = texture_of(1024, 1024, 1, D3DFMT_A8R8G8B8, DEFAULT);
     SLOT(CALL2, canvas, TEXTURE9_GET_SURFACE_LEVEL)(canvas, 0, (DWORD)&level);
@@ -163,7 +170,6 @@ void entry(void) {
     SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)level);
     put("texture\r\n");
     blends();
-    render_state(0x14, 6);
     fractions(picture);
     stage_state(0, 5, 2);
     show("over.texture", 1024, 0xFFFFFFFFu, 0xFF000000u, 1);
