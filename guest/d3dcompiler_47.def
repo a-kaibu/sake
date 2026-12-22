@@ -1,6 +1,7 @@
 LIBRARY d3dcompiler_47.dll
 EXPORTS
 D3DCreateBlob@8
+D3DDisassemble@20
 D3DGetBlobPart@20
 D3DGetDebugInfo@12
 D3DGetInputAndOutputSignatureBlob@12
