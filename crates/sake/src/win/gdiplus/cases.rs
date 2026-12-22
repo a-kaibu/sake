@@ -28,7 +28,6 @@ cases! {
         PaintedDevice = "GDI の DC かウィンドウを描く先にした塗り",
         PathGradientFill = "道のグラデーションの筆での塗り",
         TurnedTexture = "整数の平行移動の他の行列か、一画素でない長さの単位での、絵の筆の塗り",
-        UnmeasuredMachine = "機械の書体の一覧を測っていないコードページでの、機械の書体の集まり",
         UnlistedFont = "測った機械の書体の一覧からは有無の決まらない、ASCII でない書体の名前",
         UnmeasuredNameLanguage = "英語と日本語の他の言語の名前を持つ渡した書体の、その言語の名前の問い合わせ",
         UnreadableFont = "書体の印はあるが、表を読めない中身の書体",

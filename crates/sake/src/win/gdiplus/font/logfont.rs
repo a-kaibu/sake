@@ -14,7 +14,7 @@ use crate::win::error::WinError;
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::font::Font;
 use crate::win::gdiplus::font::family::{Family, installed_collection, machine_family, machine_of};
-use crate::win::gdiplus::font::machine::{Found, Listed, Machine, Selected};
+use crate::win::gdiplus::font::machine::{Found, Machine, Selected};
 use crate::win::gdiplus::graphics::Graphics;
 use crate::win::gdiplus::graphics::page::DOTS;
 use crate::win::gdiplus::needs;
@@ -38,8 +38,6 @@ const NORMAL_WEIGHT: u32 = 400;
 const BOLD_WEIGHT: u32 = 700;
 /// 太字にする、普通の太さとの差。これより大きければ太字。
 const BOLD_STEP: i32 = 150;
-/// lfHeight が 0 のときの em。
-const DEFAULT_EM: u32 = 16;
 /// 名前の長さの最大 (NUL を除く)。
 const LONGEST_FACE: usize = 31;
 /// UnitWorld。
@@ -187,23 +185,23 @@ const fn is_bold(weight: u32) -> bool {
     weight.wrapping_sub(NORMAL_WEIGHT).cast_signed() > BOLD_STEP
 }
 
-/// 族 `whole` (全ての高さを測ったか) の、lfHeight `height` の em。
+/// lfHeight `height` の em。`default_em` は、全ての高さを測った族なら lfHeight が 0 のときの em。
 ///
 /// # 契約
-/// - 後: 全ての高さを測った族は行の高さが em と同じなので、高さの大きさがそのまま em (0 は 16、2 以下は 2)。32768 と 65536 以上は作れない。
+/// - 後: 全ての高さを測った族は行の高さが em と同じなので、高さの大きさがそのまま em (0 は `default_em`、1 と 2 は 2)。32768 と 65536 以上は作れない。
 ///   他の族は -3 から -32767 だけ @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows) @kani(gdiplus_logfont_heights)
 ///
 /// 篩型で絞らない: 高さはゲストの値でどの値でも
-#[flux_rs::spec(fn(u32, bool) -> Selected<u32>)]
-const fn em_of(height: u32, whole: bool) -> Selected<u32> {
+#[flux_rs::spec(fn(u32, Option<u32>) -> Selected<u32>)]
+const fn em_of(height: u32, default_em: Option<u32>) -> Selected<u32> {
     let signed = height.cast_signed();
-    match signed.unsigned_abs() {
-        size @ 3..=0x7fff if whole || signed < 0 => Selected::Of(size),
-        _ if !whole => Selected::Unmeasured,
-        0 => Selected::Of(DEFAULT_EM),
-        1 | 2 => Selected::Of(2),
-        0x8000 | 0x1_0000.. => Selected::Refused,
-        size => Selected::Of(size),
+    match (signed.unsigned_abs(), default_em) {
+        (size @ 3..=0x7fff, None) if signed < 0 => Selected::Of(size),
+        (_, None) => Selected::Unmeasured,
+        (0, Some(em)) => Selected::Of(em),
+        (1 | 2, Some(_)) => Selected::Of(2),
+        (0x8000 | 0x1_0000.., Some(_)) => Selected::Refused,
+        (size, Some(_)) => Selected::Of(size),
     }
 }
 
@@ -242,15 +240,15 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (dc, log
         Err(reply) => return Ok(reply),
     };
     installed_collection(ctx, api)?;
-    let machine = machine_of(ctx, api)?;
+    let machine = machine_of(ctx);
     let unmeasured = unsupported(api, GdiplusCase::UnmeasuredLogFont);
     let (index, shape) = match log.chosen(machine) {
         Selected::Of(chosen) => chosen,
         Selected::Refused => return objects::give_nothing(ctx, Status::NotTrueTypeFont, out),
         Selected::Unmeasured => return Err(unmeasured),
     };
-    let whole = machine.families.get(index).is_some_and(|listed: &Listed| listed.whole);
-    let em = match em_of(log.height, whole) {
+    let default_em = machine.families.get(index).filter(|listed| listed.whole).map(|_| machine.default_em);
+    let em = match em_of(log.height, default_em) {
         Selected::Of(em) => em,
         Selected::Refused => return objects::give_nothing(ctx, Status::NotTrueTypeFont, out),
         Selected::Unmeasured => return Err(unmeasured),

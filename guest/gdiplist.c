@@ -1,7 +1,7 @@
 /*
  * 機械の書体の族の名前と寸法の列挙 (GdipNewInstalledFontCollection)、別名の指す族、共通の族、LOGFONT の名前と文字集合の選ぶ族。
  *
- * sake は、この出力 (1252 は CI の Windows の gdiplist.golden、932 は日本語版 Windows の gdiplist.932.txt) から機械の族の表を作る
+ * sake は、この出力 (1252 は CI の Windows の gdiplist.golden、932 は日本語版 Windows の gdiplist.ja-golden) から機械の族の表を作る
  * (crates/sake/build/families.rs)。族の寸法の読み出しは、機械の書体の控えの有無で最後のエラーを変えるので、状態だけを書く。
  */
 #include "gdiplus.h"

@@ -91,7 +91,7 @@ fn shared_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: fn([u
         return Ok(status.reply());
     }
     installed_collection(ctx, api)?;
-    let index = which(machine_of(ctx, api)?.shared);
+    let index = which(machine_of(ctx).shared);
     let family = machine_family(ctx, api, index)?;
     give_handle(ctx, family, out)
 }
@@ -265,7 +265,7 @@ fn get_font_collection_family_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection,
         Ok(collection) => collection,
         Err(status) => return Ok(status.reply()),
     };
-    let count = u32::try_from(family_count(ctx, API, &collection)?).map_err(|_| unsupported(API, GdiplusCase::ObjectsRunOut))?;
+    let count = u32::try_from(family_count(ctx, &collection)).map_err(|_| unsupported(API, GdiplusCase::ObjectsRunOut))?;
     give_handle(ctx, count, out)
 }
 

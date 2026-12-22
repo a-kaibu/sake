@@ -164,7 +164,7 @@ impl Family {
     #[flux_rs::spec(fn(&Self, u16) -> Option<&[u16]>)]
     pub(super) fn called(&self, language: u16) -> Option<&[u16]> {
         match self {
-            Family::Machine(listed) => listed.names.iter().find(|name| name.language == language).or(listed.names.first()).map(|name| name.units),
+            Family::Machine(listed) => Some(listed.titled(language)),
             Family::Given(given) => match given.titled(language) {
                 Some(title) if matches!(language, ENGLISH | JAPANESE) => Some(&title.units),
                 Some(_) => None,
@@ -200,22 +200,20 @@ fn raised_name(name: &[u16]) -> Vec<u16> {
 /// この機械の書体の表。
 ///
 /// # 契約
-/// - 拒む: 測っていない機械なら `UnmeasuredMachine` の `End`
-/// - 後: 既定のコードページの Windows で測った表 @test(sake::guests gdiplist::the_default_host_matches_windows)
+/// - 後: 既定のコードページの Windows で測った表 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests gdiplist_matches_japanese_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str) -> Result<&Machine, End>)]
-pub(super) fn machine_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str) -> Result<&'static Machine, End> {
+#[flux_rs::spec(fn(&Ctx<Gdiplus>) -> &Machine)]
+pub(super) const fn machine_of(ctx: &Ctx<'_, '_, Gdiplus>) -> &'static Machine {
     let code_page: CodePage = ctx.core().code_page;
-    Machine::of(code_page).ok_or(unsupported(api, GdiplusCase::UnmeasuredMachine))
+    Machine::of(code_page)
 }
 
-/// 機械の書体の集まりのポインタ。初めて使うなら作って、最後のエラーを 0 にする。
+/// 機械の書体の集まりのポインタ。初めて使うなら作って、最後のエラーをその機械で測った値にする。
 ///
 /// # 契約
-/// - 拒む: [`machine_of`] と [`objects::adopt`] の拒むもの
+/// - 拒む: [`objects::adopt`] の拒むもの
 /// - 後: いつも同じポインタ @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdipfam::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -226,17 +224,16 @@ pub(super) fn installed_collection(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static
     if let Some(handle) = ctx.dll().objects.installed {
         return Ok(handle);
     }
-    machine_of(ctx, api)?;
     let handle = objects::adopt(ctx, api, Collection { given: Vec::new(), installed: true })?;
     ctx.dll_mut().objects.installed = Some(handle);
-    ctx.set_last_error(WinError::SUCCESS)?;
+    ctx.set_last_error(machine_of(ctx).opened)?;
     Ok(handle)
 }
 
 /// 機械の族 `index` のポインタ。
 ///
 /// # 契約
-/// - 拒む: [`machine_of`] と [`objects::adopt`] の拒むもの、表に無い番号なら `UnlistedFont` の `End`
+/// - 拒む: [`objects::adopt`] の拒むもの、表に無い番号なら `UnlistedFont` の `End`
 /// - 後: 同じ族ならいつも同じポインタ @test(sake::guests gdipfont::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`objects::adopt`] と同じ
@@ -248,7 +245,7 @@ pub(super) fn machine_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, 
     if let Some(handle) = known {
         return Ok(handle);
     }
-    let listed = machine_of(ctx, api)?.families.get(index).ok_or(unsupported(api, GdiplusCase::UnlistedFont))?;
+    let listed = machine_of(ctx).families.get(index).ok_or(unsupported(api, GdiplusCase::UnlistedFont))?;
     let handle = objects::adopt(ctx, api, Family::Machine(listed))?;
     ctx.dll_mut().objects.lent.insert(index, handle);
     Ok(handle)
@@ -291,7 +288,7 @@ pub(super) fn find_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, col
     if !collection.installed {
         return Ok(None);
     }
-    match machine_of(ctx, api)?.find(name) {
+    match machine_of(ctx).find(name) {
         Found::Family(index) => machine_family(ctx, api, index).map(Some),
         Found::Absent => Ok(None),
         Found::Unlisted => Err(unsupported(api, GdiplusCase::UnlistedFont)),
@@ -403,7 +400,7 @@ pub(super) fn add_faces(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, colle
         let Some(given) = Given::of(&font, index, file) else { continue };
         let Ok(held) = objects::held_object::<Collection>(ctx, api, collection)? else { return Ok(()) };
         for title in &given.titles {
-            if given_named(ctx, &held, &title.units).is_some() || (held.installed && machine_of(ctx, api)?.find(&title.units) != Found::Absent) {
+            if given_named(ctx, &held, &title.units).is_some() || (held.installed && machine_of(ctx).find(&title.units) != Found::Absent) {
                 return Err(unsupported(api, GdiplusCase::SameFamily));
             }
         }
@@ -415,26 +412,42 @@ pub(super) fn add_faces(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, colle
     Ok(())
 }
 
+/// 機械の集まりが並べる族の番号と、言語を決めない名前。
+///
+/// # 契約
+/// - 後: 測った族のうち、機械の一覧に出す書体 ([`crate::run::FontList::shows`]) の族を、測った順に。GDI の列挙と同じ決め方 @test(sake::guests gdiplist::the_default_host_matches_windows) @test(sake::guests the_supplied_fonts_are_the_installed_families)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&Ctx<Gdiplus>) -> Vec<(usize, &[u16])>)]
+fn shown_families(ctx: &Ctx<'_, '_, Gdiplus>) -> Vec<(usize, &'static [u16])> {
+    let mut shown = Vec::new();
+    for (index, listed) in machine_of(ctx).families.iter().enumerate() {
+        if needs::shows_family(ctx, listed.titled(ENGLISH)) {
+            shown.push((index, listed.titled(0)));
+        }
+    }
+    shown
+}
+
 /// 集まり `collection` の族の数。
 ///
 /// # 契約
-/// - 拒む: [`machine_of`] の拒むもの
-/// - 後: 渡した書体の族と、持っていれば機械の族の数 @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
+/// - 後: 渡した書体の族と、持っていれば [`shown_families`] の数 @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, &Collection) -> Result<usize, End>)]
-pub(super) fn family_count(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, collection: &Collection) -> Result<usize, End> {
-    let machine = if collection.installed { machine_of(ctx, api)?.families.len() } else { 0 };
-    Ok(collection.given.len().saturating_add(machine))
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, &Collection) -> usize)]
+pub(super) fn family_count(ctx: &Ctx<'_, '_, Gdiplus>, collection: &Collection) -> usize {
+    let machine = if collection.installed { shown_families(ctx).len() } else { 0 };
+    collection.given.len().saturating_add(machine)
 }
 
 /// 集まり `collection` の族の並び。
 ///
 /// # 契約
 /// - 拒む: [`machine_family`] の拒むもの
-/// - 後: 大文字にした名前の順の、族のポインタ @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
+/// - 後: 大文字にした、言語を決めない名前の順の、族のポインタ @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の族のポインタを作った後で止まる
 ///
@@ -448,9 +461,9 @@ pub(super) fn listed_families(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str,
         }
     }
     if collection.installed {
-        for (index, listed) in machine_of(ctx, api)?.families.iter().enumerate() {
+        for (index, name) in shown_families(ctx) {
             let handle = machine_family(ctx, api, index)?;
-            named.push((raised_name(listed.names.first().map_or(&[], |name| name.units)), handle));
+            named.push((raised_name(name), handle));
         }
     }
     named.sort();

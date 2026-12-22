@@ -135,6 +135,19 @@ pub(super) fn added_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, name
     }
 }
 
+/// 英語の名前が `name` の族を、機械の書体の一覧に出すか。
+///
+/// # 契約
+/// - 後: 一覧に出す書体の決め方 ([`crate::run::FontList::shows`]) の答え @test(sake::guests gdiplist::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 名前はどの単位の並びでも
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, &[u16]) -> bool)]
+pub(super) fn shows_family(ctx: &Ctx<'_, '_, Gdiplus>, name: &[u16]) -> bool {
+    let gdi = &ctx.view().gdi32;
+    gdi.font_list.shows(gdi.system.iter().any(|file| file.faces.iter().any(|face| face.english == name)))
+}
+
 /// 英語の名前が `name` の、機械の書体のファイルと面。
 ///
 /// # 契約
