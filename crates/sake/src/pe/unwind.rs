@@ -3,11 +3,10 @@
 //! x64 の例外は、スタックに繋いだハンドラの鎖でなく、止まった番地の関数をこの表で引いて配る。表は始まりの順に
 //! 並び、二分探索で引く。表の中身はイメージの中にあるので、ここは場所だけを持つ。
 
-use super::{Defect, PeError, rva_u32};
-use crate::guest::host_len;
+use sake_win64::unwind::Function;
 
-/// 表の一つの項目のバイト数。
-const ENTRY: u32 = 12;
+use super::{Defect, PeError};
+use crate::guest::host_len;
 
 /// 関数の表の場所。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -16,17 +15,6 @@ pub struct Functions {
     rva: u32,
     /// 項目の数。
     count: u32,
-}
-
-/// 表の一つの項目 (`RUNTIME_FUNCTION`)。どれも RVA。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Function {
-    /// 関数の始まり。
-    pub start: u32,
-    /// 関数の終わりの次。
-    pub end: u32,
-    /// 巻き戻しの情報 (`UNWIND_INFO`)。
-    pub unwind: u32,
 }
 
 impl Functions {
@@ -55,8 +43,8 @@ impl Functions {
         if index >= self.count {
             return None;
         }
-        let at = index.checked_mul(ENTRY)?.checked_add(self.rva)?;
-        Some(Function { start: rva_u32(contents, at)?, end: rva_u32(contents, at.checked_add(4)?)?, unwind: rva_u32(contents, at.checked_add(8)?)? })
+        let at = index.checked_mul(Function::BYTES)?.checked_add(self.rva)?;
+        contents.get(host_len(at)..)?.first_chunk().copied().map(Function::from_bytes)
     }
 
     /// イメージ `contents` の、`rva` を含む関数。
@@ -99,5 +87,5 @@ pub(super) fn functions(contents: &[u8], directory: Option<(u32, u32)>) -> Resul
     if rva.checked_add(len).is_none_or(|end| host_len(end) > contents.len()) {
         return Err(PeError::Malformed(Defect::Exceptions));
     }
-    Ok(Functions { rva, count: len / ENTRY })
+    Ok(Functions { rva, count: len / Function::BYTES })
 }

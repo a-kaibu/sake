@@ -13,6 +13,7 @@ flux-rs.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true
 sake-mpeg1.workspace = true
+sake-win64.workspace = true
 kome.workspace = true
 sake-crt.workspace = true
 sake-cpu.workspace = true

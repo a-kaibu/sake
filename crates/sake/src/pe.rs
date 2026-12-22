@@ -20,7 +20,7 @@ mod width;
 pub use self::seh::Handlers;
 pub use self::exports::{Export, Exports};
 pub use self::resources::{Data, Key, Resources};
-pub use self::unwind::{Function, Functions};
+pub use self::unwind::Functions;
 pub use self::width::{Marks, Place, Width};
 
 /// 受け付けるイメージの大きさの上限。

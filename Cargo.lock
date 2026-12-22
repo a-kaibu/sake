@@ -442,6 +442,7 @@ dependencies = [
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
+ "sake-win64",
  "sha2",
 ]
 
@@ -813,6 +814,19 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+]
+
+[[package]]
+name = "sake-win64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "object",
+ "proptest",
+ "sake-harness",
+ "sake-isa",
+ "sake-testkit",
+ "sake-x64",
 ]
 
 [[package]]

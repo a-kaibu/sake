@@ -23,7 +23,8 @@ mod pe_object {
     use object::read::pe::{ExportTarget, ImageNtHeaders, ImageOptionalHeader, ImageThunkData, PeFile, ResourceDirectory, ResourceDirectoryEntryData, ResourceNameOrId};
     use proptest::prelude::*;
     use sake::guest::PAGE;
-    use sake::pe::{Defect, Export, Feature, Function, Image, Key, PeError, Resources, Symbol, Width, parse, parse_dll};
+    use sake::pe::{Defect, Export, Feature, Image, Key, PeError, Resources, Symbol, Width, parse, parse_dll};
+    use sake_win64::unwind::Function;
 
     /// sake の番地の幅と、同じ形の object のヘッダ。
     trait Shape: Width {

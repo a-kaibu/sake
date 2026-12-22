@@ -1047,6 +1047,16 @@ sake-win16 selector::tests::a_full_table_refuses
 sake-win16 selector::tests::blocks_take_the_first_run_that_fits
 sake-win16 selector::tests::releasing_frees_one_block
 sake-win16 selector::tests::replacing_keeps_the_first_selector
+sake-win64::unwind executed::every_point_of_a_function_unwinds_to_its_caller
+sake-win64::unwind made::a_function_may_point_to_another
+sake-win64::unwind made::a_leaf_returns_to_the_top_of_the_stack
+sake-win64::unwind made::a_machine_frame_returns_to_the_interrupted_place
+sake-win64::unwind made::an_ending_at_the_edge_of_memory_is_followed
+sake-win64::unwind made::any_epilogue_unwinds_from_any_step
+sake-win64::unwind made::any_prologue_unwinds_from_any_step
+sake-win64::unwind made::damaged_information_is_refused
+sake-win64::unwind made::only_the_closing_shape_is_followed
+sake-win64::unwind made::the_handler_works_only_in_the_body
 sake-x64 alu::tests::divisions_refuse_quotients_that_do_not_fit
 sake-x64 context::tests::a_saved_context_restores_the_same_state
 sake-x64 exec::cpuid::tests::only_implemented_features_are_named
