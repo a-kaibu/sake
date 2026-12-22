@@ -210,6 +210,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     named_length,
     nested_tuples,
     optional_array,
+    ranged_filter,
     reassigned,
     rest_arm,
     rest_binding,
@@ -298,4 +299,9 @@ fn variant_write(repo: &mut Repo) {
             1,
         )
     });
+}
+
+/// 自己試験: MM の集まりの番号を、範囲の filter の繰り返しで返す。
+fn ranged_filter(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/tier/mmx.rs", |text| format!("{text}\nfn broken(set: u8) -> impl Iterator<Item = u8> {{ (0u8..8){}mm| set & bit(*mm) != 0) }}\n", ".filter(move |"));
 }

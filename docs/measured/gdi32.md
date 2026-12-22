@@ -58,14 +58,14 @@
 - 同じ始点と終点では、箱に内接する楕円全体を箱の中で対称に走査する。偶数幅・偶数高さでは中心が半画素なので、外周は上下左右に対称。
 - 奇数の高さの下端では、Zingl 型の走査が連続する楕円の外側へ 1 画素はみ出すことがあり、実機は径と楕円の交点を丸めた画素を端に使う。
 
-## GetGlyphOutlineW と GetTextExtentPoint32W (guest/fonttrial.golden・guest/fontbold.golden・guest/glyphhash.golden・guest/glyphsizes.golden・guest/glyphbits.golden、CI の Windows (windows-2025)、2026-12-21、体験版 9ecf)
+## GetGlyphOutlineW と GetTextExtentPoint32W (guest/fonttrial.golden・guest/fontbold.golden・guest/glyphhash.golden・guest/glyphforms.golden・guest/glyphbits.golden、CI の Windows (windows-2025)、2026-12-21、体験版 9ecf)
 
-- MS PGothic (msgothic.ttc) の形は、TrueType の命令を白黒の描画の向きで実行した輪郭 (FreeType の FT_LOAD_TARGET_MONO・skrifa の Target::Mono と同じ点) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、BITMAP は 1) の標本の升目で走査変換し、画素ごとに灯った標本を数えたもの。濃さは 0 から k²。
+- MS PGothic (msgothic.ttc) の形は、TrueType の命令を白黒の描画の向きで実行した輪郭 (sake の text/bytecode.rs) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、BITMAP は 1) の標本の升目で走査変換し、画素ごとに灯った標本を数えたもの。濃さは 0 から k²。
 - 細い所は SCANTYPE 1 (先端を除く) で標本を補う。列の隙間は上から順に見て、足した標本も灯りに数える (縦に隣り合う二つの隙間は上だけが埋まる。U+8956 など 13 字の 24 画素の BITMAP で分かった)。補う標本が輪郭の範囲の外になれば端の標本を灯す。
 - 太さ 700 は濃さを右へ 1 画素ずらして足し、k² で止める。黒い箱も 1 画素広がる。
 - GLYPHMETRICS の gmBlackBoxY と原点は行の箱 (上がりと下がり) の外を切った値で、必要な大きさと書かれる行は切らない。行は DWORD に揃える。
 - 空白は必要な大きさ 0、黒い箱 1 × 1、原点 (0, 0)。バッファが NULL か大きさ 0 なら GLYPHMETRICS だけを書く。足りないバッファは何も書かずに GDI_ERROR、大きいバッファは渡した大きさの全体を書く (後ろは 0)。NULL の DC と既定のフォントは何も書かずに GDI_ERROR。最後のエラーは変えない。
-- 20・24・36・48・64 画素の GRAY8 と、24 画素の GRAY2・GRAY4・BITMAP・太さ 700 は CP932 の字で全て一致する。em の単位の座標が 1/64 画素の整数にならない 18・33 画素は輪郭の丸めが skrifa と違い、20 画素の BITMAP は埋め込みのビットマップになるので、どちらも扱わない。
+- 20・24・36・48・64 画素の GRAY8 と、24 画素の GRAY2・GRAY4・BITMAP・太さ 700 は CP932 の字で全て一致する。20 画素の BITMAP は埋め込みのビットマップになるので扱わない。他の大きさと幅は次の節。
 - GetTextExtentPoint32W の NULL の DC は 0 と ERROR_INVALID_PARAMETER (87) で SIZE を書かない。空でない文字列の成功の後の最後のエラーは、かなと漢字では 0、ASCII では同じ CI の Windows でも実行によって元のままか 0 (2 回の実行で分かれた)。sake はいつも 0 にする。空の文字列は変えない。
 
 ## GetOutlineTextMetricsA と EnumFontsA (guest/outlinetm.ja-golden・guest/enumfonts.ja-golden、808、2026-12-21、体験版 9ecf)
@@ -135,6 +135,17 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - CreateHalftonePalette は画面の DC と NULL で同じ 256 項目 (GetObjectA は 2 を返して数 0x100)。0 から 9 と 246 から 255 は旗 0 の既定の 20 色、他は旗 PC_NOCOLLAPSE (4)。最後のエラーは変えない。
 - CreateDIBSection の DIB_PAL_COLORS は 16・24・32 ビット (色表は無い) なら DIB_RGB_COLORS と同じに作る。使い方 2 は *ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で NULL。
 - GetObjectA(DIB, 84): DIBSECTION を書いて 84。BITMAPINFOHEADER は大きさ 40・幅・正の高さ・planes 1・ビット数・圧縮・行の幅と高さの積・色の数 0。作るときの解像度 (0x111・0x222) と重要な色の数 (0x33) は写さず 0。16 ビットは BI_RGB で作っても BI_BITFIELDS (3) と 5-5-5 のマスク。dshSection は NULL、dsOffset は 0。
+
+## 大きさと幅を変えた字の形 (guest/glyphsizes.golden・glyphlarge.golden・glyphwidths.golden・glyphwhole.golden・glyphdense.golden・guest/glyphbold.ja-golden、808、2026-12-21、体験版 e155)
+
+- em の単位の座標は、大きさを掛けて 1/64 画素にするとき、半端を上へ丸める (負の座標も。0 から遠い方へ丸める FreeType と違う)。
+- lfWidth が正なら、横の em の画素の数は幅 × em の単位 / 平均の幅 (MS Gothic は幅の 2 倍)、0 なら縦と同じ。縦横が違うとき、CVT は大きい方の大きさで持ち、小さい方の軸では比 (16.16) を掛けて読む。その積の半端は 0 から遠い方へ丸める (CVT は負の値もあり、比がちょうど 1/2 の大きさで分かる)。
+- SCANTYPE は 17 画素までが 0 (先端も補う)、18 から 64 画素が 1、64 画素を超えると補わない。256 画素以上はグリフの命令を実行しない (どれもフォントの prep の決まり)。
+- 輪郭が裏返しに重なって、行の灯り終えが灯り始めより左に来る組も、二つの間の標本を灯す (高さ 29 の U+7589、8 の U+6B59、17 × 幅 7 の太字の U+8A6E)。
+- 黒い箱を切る下の行は、面の下の行の単位の数に大きさを掛けて半分を上へ丸めた数。tmDescent と同じ (高さ 32 では 4.5 が 5。U+0429・U+254B)。
+- 等幅の面の全角の字の送り幅は、半角の幅を丸めてから 2 倍したもの (17 画素で 18、太字は 19)。どの字を全角とみなすかは既定の ANSI コードページで違う: 932 (808) は CP932 の 2 バイトの字の全て、1252 (CI の Windows、guest/glyphadvance.golden) はそのうち U+0451 まで・U+2160 から U+2312・U+2500 から U+254B・U+3000 を除いたもので、除いた字は em の単位の幅をそのまま丸めた 17 画素。字の形と黒い箱は同じ。
+- MS Gothic の U+FF65 (半角の中点) だけは、面のファイルのグリフ (四角) でなく丸い点が返る。Windows が別のフォントの字を使うので、sake は形を答えずに止める。
+- 太さ 700 と 900 は同じ形で、GetTextMetricsA の太さはどちらも 700。
 
 ## 斜体のドロップアウト
 

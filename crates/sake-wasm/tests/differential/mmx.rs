@@ -113,3 +113,46 @@ fn mmx_entries_that_break_the_assumptions_match_the_reference() {
         }
     }
 }
+
+/// 画素の周 (埋める・混ぜる・広げて足して詰める) は最適化の段の module の中で回り続け、参照実行器と等しい。
+#[test]
+fn mmx_loops_stay_in_the_optimizing_tier() {
+    // movq [edi], mm0; add ecx, 8
+    let fill: &[u8] = &[0x0F, 0x7F, 0x07, 0x83, 0xC1, 0x08];
+    // movq mm1, [esi]; por mm1, mm0; movq [edi], mm1
+    let mix: &[u8] = &[0x0F, 0x6F, 0x0E, 0x0F, 0xEB, 0xC8, 0x0F, 0x7F, 0x0F];
+    // pxor mm7, mm7; movd mm1, [esi]; punpcklbw mm1, mm7; paddw mm1, mm2; psrlw mm1, 1; packuswb mm1, mm1; movd eax, mm1; emms
+    let blend: &[u8] = &[0x0F, 0xEF, 0xFF, 0x0F, 0x6E, 0x0E, 0x0F, 0x60, 0xCF, 0x0F, 0xFD, 0xCA, 0x0F, 0x71, 0xD1, 0x01, 0x0F, 0x67, 0xC9, 0x0F, 0x7E, 0xC8, 0x0F, 0x77];
+    for body in [fill, mix, blend] {
+        let (ram, mut cpu) = entry(body, &[], &[], 0x027F, 0x20);
+        for reg in [sake_cpu::Reg::Esi, sake_cpu::Reg::Edi] {
+            cpu.set_reg(reg, DATA.checked_add(0x800).unwrap());
+        }
+        for reg in 0..8u8 {
+            cpu.fpu.enter_mmx().set(reg, u64::from(reg).wrapping_mul(0x0102_0304_0506_0708));
+        }
+        let stats = ram_matches(&ram, cpu, 300).stats();
+        assert!(stats.optimized_steps > 550 && stats.fallbacks.inside < 10, "{body:02X?}: {stats:?}");
+    }
+}
+
+/// 自分どうしの計算で値の決まる MM (PXOR mm, mm など) は読まない: そのレジスタに最適化の段が倍精度のビットで置いた x87 の値が
+/// 残っていても、最初の一度に抜けない。値を読む POR mm, mm だけが一回多く抜ける。
+#[test]
+fn mmx_registers_cleared_by_themselves_are_not_read() {
+    // TOP を 4 にして fld1 (R3 へ積む) の後に、別のブロックの MMX の周。
+    let exits = |opcode: u8| {
+        let mut code = vec![0xD9, 0xE8];
+        code.extend(sake_harness::looping(vec![0x0F, opcode, 0xDB]));
+        let (mut ram, mut cpu) = entry(&[], &[], &[], 0x027F, 0x20);
+        ram.bytes[..code.len()].copy_from_slice(&code);
+        let mut parts = cpu.fpu.parts();
+        parts.top = 4;
+        cpu.fpu.set_parts(parts);
+        ram_matches(&ram, cpu, 60).stats().fallbacks.inside
+    };
+    // PXOR・PANDN・PSUBB・PSUBSB・PSUBUSB・PCMPGTB・PCMPEQB
+    let fixed = [0xEFu8, 0xDF, 0xF8, 0xE8, 0xD8, 0x64, 0x74].map(exits);
+    let common = fixed[0];
+    assert_eq!((fixed, exits(0xEB)), ([common; 7], common.checked_add(1).unwrap()));
+}

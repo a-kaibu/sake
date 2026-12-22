@@ -1,21 +1,18 @@
 /*
- * GetGlyphOutlineW の灰色の形を、太さ 700・GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP・他の高さで、CP932 の 16 字ごとに 1 字確かめる
- * ゲスト (guest/glyphhash.h)。
+ * 幅 0 の高さ 7 から 52 の字の形 (glyphsweep.h) を、間を空けた字で確かめるゲスト。
  */
-#include "glyphhash.h"
+#include "out.h"
+#include "glyphsweep.h"
 
 void entry(void) {
     HDC dc;
+    int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("glyphsizes: start\r\n");
     dc = CreateCompatibleDC(NULL);
-    sweep(dc, -24, 700, GGO_GRAY8_BITMAP, 16);
-    sweep(dc, -24, 700, GGO_GRAY2_BITMAP, 16);
-    sweep(dc, -24, 400, GGO_GRAY4_BITMAP, 16);
-    sweep(dc, -20, 400, GGO_GRAY8_BITMAP, 16);
-    sweep(dc, -36, 400, GGO_GRAY8_BITMAP, 16);
-    sweep(dc, -48, 700, GGO_GRAY8_BITMAP, 16);
-    sweep(dc, -64, 400, GGO_GRAY8_BITMAP, 16);
+    for (i = 7; i <= 52; i++) {
+        sweep(dc, i, 0, 400, 61);
+    }
     DeleteDC(dc);
     put("glyphsizes: end\r\n");
     ExitProcess(42);

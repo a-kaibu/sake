@@ -71,7 +71,7 @@ impl LiftedMmx {
         self.0
     }
 
-    /// 結果が値による MM レジスタのビット (同じレジスタどうしの PXOR・PSUB・PCMPEQ は値によらないので読まない)。
+    /// 結果が値による MM レジスタのビット (同じレジスタどうしの PXOR・PANDN・PSUB・PSUBS・PSUBUS・PCMPEQ・PCMPGT は値によらないので読まない)。
     ///
     /// # 契約
     /// - 後: 参照実行器が命令を行った結果 (MM レジスタ・レジスタ・メモリ) は、このビットの無い MM レジスタの値を変えても同じ @test(mmx_registers_match_the_reference)
@@ -81,8 +81,8 @@ impl LiftedMmx {
     #[flux_rs::spec(fn(Self) -> u8)]
     pub const fn reads(self) -> u8 {
         match self.0 {
-            Mmx::Int { op, dst, src, .. } => operands(dst, src, matches!(op, Int::Sub | Int::Equal)),
-            Mmx::Bits { op, dst, src } => operands(dst, src, matches!(op, Bits::Xor)),
+            Mmx::Int { op, dst, src, .. } => operands(dst, src, matches!(op, Int::Sub | Int::SubSigned | Int::SubUnsigned | Int::Equal | Int::Greater)),
+            Mmx::Bits { op, dst, src } => operands(dst, src, matches!(op, Bits::Xor | Bits::AndNot)),
             Mmx::Mix { dst, src, .. } => operands(dst, src, false),
             Mmx::Shift { dst, count: MmCount::Mm(count), .. } => bit(dst) | mm(count),
             Mmx::Shift { dst, count: MmCount::Imm(_), .. } | Mmx::InsertWord { dst, .. } => bit(dst),

@@ -273,8 +273,9 @@ pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: u32,
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi) -> Result<(i32, i32), crate::win::gdi32::text::font::BaseUnitsError>)]
 pub(super) fn base_units(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) -> Result<(i32, i32), crate::win::gdi32::text::font::BaseUnitsError> {
+    let code_page = ctx.core().code_page;
     let (win, _) = ctx.whole();
-    win.gdi32.base_units(font)
+    win.gdi32.base_units(font, code_page)
 }
 
 /// gdi32 のフォント `font` を消す (DeleteObject と同じく、消したフォントの印を残す)。
@@ -416,7 +417,7 @@ pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: u32, ba
 pub(super) fn text_line(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, units: &[u16]) -> Result<crate::win::gdi32::text::system::StrikeLine, End> {
     let gdi = &ctx.view().gdi32;
     let font = gdi.dc_ref(dc).ok_or(crate::win::state("コントロールの DC が無い"))?.font;
-    crate::win::gdi32::text::strike_draw::font_line(gdi, api, font, units)
+    crate::win::gdi32::text::strike_draw::font_line(gdi, api, font, ctx.core().code_page, units)
 }
 
 /// DC `dc` の (0, 0) から、行ごとの色 `rows` の絵を置く。
