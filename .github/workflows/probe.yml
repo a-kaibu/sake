@@ -1,0 +1,27 @@
+name: probe
+on:
+  push:
+    branches: [claude/project-thread-c5tv03]
+    paths: [probe/run.txt]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    env:
+      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: |
+          mkdir -p out
+          for name in d3dgen d3drefl; do
+            SAKE_LLVM_BIN='/c/Program Files/LLVM/bin' probe/mk.sh "$name" out
+            for n in 1 2; do code=0; timeout 40 out/$name.exe > out/$name.$n.txt || code=$?; echo "$name $n exit=$code"; done
+            cmp out/$name.1.txt out/$name.2.txt || true
+            if [ $name = d3dgen ]; then python probe/header.py out/d3dgen.1.txt out/d3dshaders.h; fi
+            echo "BEGIN $name"; gzip -9 -c out/$name.1.txt | base64 -w 200; echo "END $name"
+          done
