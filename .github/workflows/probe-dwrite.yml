@@ -24,5 +24,5 @@ jobs:
             echo "@@END $n"
           done
           echo "@@BEGIN args exit=0 sha=0"
-          tr -d '\r' < scripts/probe/args | while read -r line; do out/dwone.exe $line < /dev/null | cat; done | gzip -9 | base64 -w 200
+          tr -d '\r' < scripts/probe/args | while read -r line; do out/dwone.exe $line < /dev/null | cat || true; done | gzip -9 | base64 -w 200
           echo "@@END args"
