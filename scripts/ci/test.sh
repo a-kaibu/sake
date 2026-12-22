@@ -28,7 +28,7 @@ case "$part" in
     product) packages=(--workspace --exclude sake-lint) ;;
     *) echo 'usage: scripts/ci/test.sh [lint|product]' >&2; exit 2 ;;
 esac
-# 走らせる試験の行、作る試験の binary と絞り込みの引数、走らせる doctest の crate。
+# 走らせる試験の行、絞り込みの引数、走らせる doctest の crate。作る crate と試験の binary は packages に入れる。
 listed="docs/tests.txt"
 filters=()
 documented=("${packages[@]}")
@@ -36,10 +36,9 @@ if [[ -n "${CHECK_BASE:-}" && "$part" == product ]]; then
     chosen="target/chosen"
     python3 -B scripts/ci/affected.py tests "$CHECK_BASE" "$chosen"
     listed="$chosen/tests.txt"
-    mapfile -t targets < "$chosen/targets"
+    mapfile -t packages < "$chosen/packages"
     mapfile -t filters < "$chosen/filters"
     mapfile -t documented < "$chosen/documented"
-    packages+=("${targets[@]}")
     if [[ ! -s "$listed" ]]; then
         echo "変えた所に関わる試験は無い"
         exit 0
@@ -56,7 +55,7 @@ fi
 cargo_profile=(--config 'profile.test.package.sake-guestbuild.debug="line-tables-only"')
 
 if [[ "$part" != lint ]]; then
-    # 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+    # 機械のフォント (リポジトリに入れない msgothic.ttc と meiryo.ttc) を target/fonts に置く (システムのフォントの層が読む)。
     scripts/ci/fonts.sh
     # Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
     if grep -q '^sake-node::node ' "$listed"; then
