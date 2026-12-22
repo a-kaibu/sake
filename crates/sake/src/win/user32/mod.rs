@@ -44,6 +44,7 @@ pub(crate) mod enumerate;
 pub(crate) mod wintext;
 pub(crate) mod syscolor;
 mod syscommand;
+pub(crate) mod text;
 mod printf;
 pub mod retrieve;
 pub mod seq;
@@ -544,7 +545,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 45] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 48] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -575,8 +576,11 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 45] = [
     &input::keynames::APIS,
     &input::track::APIS,
     &menu::APIS,
-    &menu::insert::APIS,
     &menu::edit::APIS,
+    &menu::info::APIS,
+    &menu::marks::APIS,
+    &menu::names::APIS,
+    &menu::resource::APIS,
     &menu::rect::APIS,
     &menu::set::APIS,
     &menu::state::APIS,

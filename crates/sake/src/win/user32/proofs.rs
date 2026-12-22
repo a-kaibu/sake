@@ -158,33 +158,13 @@ fn user_measured_system_menu_style() {
 #[kani::proof]
 #[kani::unwind(5)]
 fn user_system_menu_items() {
-    use crate::win::user32::menu::Target;
-    let id: u16 = kani::any();
+    use crate::win::user32::menu::Item;
+    use crate::win::user32::menu::item::{Kind, State};
+    let id: u32 = kani::any();
+    let picture = matches!(id, 0xF120 | 0xF020 | 0xF030 | 0xF060);
     let item = crate::win::user32::menu::system::system_item(id);
-    assert!(!item.checked && !item.measured && item.text.is_empty());
-    assert_eq!((item.grayed, item.disabled), (id == 0, id == 0));
-    assert_eq!(item.target, if id == 0 { Target::Separator(0) } else { Target::Command(id) });
-    assert_eq!(item.picture, matches!(id, 0xF120 | 0xF020 | 0xF030 | 0xF060));
-}
-
-/// InsertMenuItemA の MENUITEMINFOA は、MIIM_ID | MIIM_TYPE (と MIIM_DATA) の MFT_STRING を名前の項目 (データは MIIM_DATA
-/// のときだけ)、MIIM_TYPE の MFT_SEPARATOR を区切りにし、他の欄・種類は拒む。任意の欄・種類・データ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_insert_menu_item_shape() {
-    use crate::win::user32::menu::insert::{Shape, info_shape};
-    let (mask, kind, data): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let text = kind == 0 && (mask == 0x12 || mask == 0x32);
-    let separator = mask == 0x10 && kind == 0x800;
-    match info_shape(mask, kind, data) {
-        Ok(Shape::Text { data: kept }) => {
-            assert!(text);
-            assert_eq!(kept, if mask == 0x32 { data } else { 0 });
-        }
-        Ok(Shape::Separator) => assert!(separator),
-        Ok(Shape::Full(_) | Shape::FullSeparator) => panic!("全ての欄の形"),
-        Err(_) => assert!(!text && !separator),
-    }
+    let (kind, state) = if id == 0 { (Kind::SEPARATOR, State::flagged(3)) } else { (Kind::default(), State::default()) };
+    assert_eq!(item, Item { id, kind, state, picture, ..Item::default() });
 }
 
 /// 戻る文字のバイトの数: 任意の二つの先頭のバイトの範囲と長さ 1 から 5 のバイトで、今の 2 つ前から続く先頭のバイトの数の

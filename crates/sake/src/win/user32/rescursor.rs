@@ -310,13 +310,13 @@ const TABLE_LIMIT: u32 = 0x1_0000;
 ///
 /// # 契約
 /// - 拒む: [`single`] の拒むもの、[`TABLE_LIMIT`] を超えるか読めない内容なら `End`
-/// - 後: 在れば内容のバイト、無ければ `None` @test(sake::guests accel::the_default_host_matches_windows)
+/// - 後: 在れば内容の番地とバイト、無ければ `None` @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Core, &mut Env, &str, u32, u16, &Key) -> Result<Option<Vec<u8>>, End>)]
-pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Vec<u8>>, End> {
+#[flux_rs::spec(fn(&Core, &mut Env, &str, u32, u16, &Key) -> Result<Option<(u32, Vec<u8>)>, End>)]
+pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<(u32, Vec<u8>)>, End> {
     let Some(data) = single(core, api, module, kind, name)? else {
         return Ok(None);
     };
@@ -324,10 +324,11 @@ pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, mod
         return Err(unsupported(api, User32Case::TableResourceTooLarge));
     }
     let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
-    if abi::read_into(core.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
+    let at = module.wrapping_add(data.rva);
+    if abi::read_into(core.process, env, Va::new(at), &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, User32Case::UnreadableTableResource));
     }
-    Ok(Some(bytes))
+    Ok(Some((at, bytes)))
 }
 
 /// モジュールの資源の内容のバイト。

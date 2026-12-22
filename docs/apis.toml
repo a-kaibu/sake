@@ -8901,15 +8901,9 @@ verified = ["menusep.golden: gray.sep, enable.sep, gray.text, disable.text, both
 [[api]]
 module = "user32"
 name = "EnableWindow"
-<<<<<<< ours
 contract = "ウィンドウの状態を替え、前に止まっていれば TRUE、動いていれば FALSE を返す。止めるときは (前に止まっていても) WM_CANCELMODE を送ってから、変われば WS_DISABLED を足して WM_ENABLE (FALSE) を、動かすときは変われば外して WM_ENABLE (TRUE) を送る。最後のエラーは変えない。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::EnableSubclassedControl", "User32Case::DisableFocusedControl"]
-verified = ["dialog.golden: enable.off, enable.off.again, enable.on", "enabletop.golden: keep.on, off, keep.off, on"]
-=======
-contract = "システムのコントロール (手続きをゲストが差し替えたものも) の状態を替え、前に止まっていれば TRUE、動いていれば FALSE を返す。止めるときは WS_DISABLED を足して WM_CANCELMODE と WM_ENABLE (FALSE) を、動かすときは外して WM_ENABLE (TRUE) を送る。状態が変わらなければ何も送らない。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::EnableNonControl", "User32Case::DisableFocusedControl"]
-verified = ["dialog.golden: enable.off, enable.off.again, enable.on", "editchild.golden: disable"]
->>>>>>> theirs
+unsupported = ["User32Case::DisableFocusedControl"]
+verified = ["dialog.golden: enable.off, enable.off.again, enable.on", "enabletop.golden: keep.on, off, keep.off, on", "editchild.golden: disable"]
 
 [[api]]
 module = "user32"

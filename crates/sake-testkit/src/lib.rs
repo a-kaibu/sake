@@ -27,14 +27,10 @@ pub const FORMATMSG_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!(".
 pub const LOCALES_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/locales.ja-golden"));
 /// 日本語版 Windows 実機で測った、golden のあるゲスト (guest/guests.toml の名前) の標準出力。CI の golden と同じ実行ファイルを
 /// 932 で動かして比べる。
-<<<<<<< HEAD
-pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 34] = [
+pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("accelansi", JapaneseGolden(include_bytes!("../../../guest/accelansi.ja-golden"))),
     ("accelkeys", JapaneseGolden(include_bytes!("../../../guest/accelkeys.ja-golden"))),
     ("accelmake", JapaneseGolden(include_bytes!("../../../guest/accelmake.ja-golden"))),
-=======
-pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
->>>>>>> origin/main
     ("charlower", JapaneseGolden(include_bytes!("../../../guest/charlower.ja-golden"))),
     ("charpages", JapaneseGolden(include_bytes!("../../../guest/charpages.ja-golden"))),
     ("charprev", JapaneseGolden(include_bytes!("../../../guest/charprev.ja-golden"))),

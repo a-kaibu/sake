@@ -106,7 +106,7 @@ pub const RULES: &[Rule] = &[
         id: "own-procedures", kind: crate::Kind::Ledger,
         about: "sake の手続きのままのコントロールとダイアログへ送るメッセージは、ControlProc と DefDlgProcA の既定の処理が扱う",
         check: crate::user::own_procedures_handle_sent,
-        breaks: &[crate::user::unhandled_cancel_mode, crate::user::unhandled_any_control, crate::user::unhandled_init_dialog],
+        breaks: &[crate::user::unhandled_cancel_mode, crate::user::unhandled_either, crate::user::unhandled_init_dialog],
     },
     Rule {
         id: "guest-stdout", kind: crate::Kind::Structure,

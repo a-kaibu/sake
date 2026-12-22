@@ -24,6 +24,7 @@ use crate::win::kernel32::codepage::best_fit;
 use crate::win::kernel32::codepage::cp932::{self, Encoded, Invalid};
 use crate::win::kernel32::codepage::western_unit;
 use crate::win::user32::User;
+use crate::win::user32::text::Text;
 use crate::win::user32::rescursor::{resource_key, table_bytes, wide_resource_key};
 use crate::win::{Reply, state};
 
@@ -210,15 +211,6 @@ fn parse(api: &'static str, bytes: &[u8]) -> Result<Vec<Row>, End> {
     Ok(rows)
 }
 
-/// A と W の関数の、文字の行のキーの読み書きの違い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Text {
-    /// UTF-16 のまま。
-    Wide,
-    /// この ANSI コードページ。
-    Ansi(CodePage),
-}
-
 /// CreateAcceleratorTableA が覚える、ANSI の一バイト `byte` の文字の行のキー。
 ///
 /// # 契約
@@ -354,7 +346,7 @@ pub(super) fn create_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, (rows, cou
     let Some(count) = row_count(count) else {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
-    let text = Text::Ansi(ctx.core().code_page);
+    let text = Text::narrow(ctx);
     match abi::read_vec(ctx.process(), ctx.env(), Va::new(rows), count.saturating_mul(ACCEL_ROW)).or_raise(at)? {
         Ok(bytes) => create(ctx, API, text, &bytes),
         Err(reply) => Ok(reply),
@@ -397,7 +389,7 @@ fn load(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: (u32, Key)) -> Res
         return Ok(Reply::Return(handle));
     }
     let (_, core, env) = ctx.parts();
-    let Some(bytes) = table_bytes(core, env, api, name.0, RT_ACCELERATOR, &name.1)? else {
+    let Some((_, bytes)) = table_bytes(core, env, api, name.0, RT_ACCELERATOR, &name.1)? else {
         return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0);
     };
     let rows = parse(api, &bytes)?;
@@ -484,7 +476,7 @@ fn copy(ctx: &mut Ctx<'_, '_, User>, text: Text, [table, entries, count]: [u32; 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
-    let text = Text::Ansi(ctx.core().code_page);
+    let text = Text::narrow(ctx);
     copy(ctx, text, args)
 }
 

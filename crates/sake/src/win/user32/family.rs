@@ -532,13 +532,8 @@ fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-<<<<<<< HEAD
-/// - 拒む: 手続きを替えたコントロール、フォーカスを持つウィンドウを止めるなら `End`
+/// - 拒む: フォーカスを持つウィンドウを止めるなら `End`
 /// - 後: 前に止まっていれば TRUE、動いていれば FALSE を返す。止めるなら (前に止まっていても) WM_CANCELMODE を送り、状態が変われば WS_DISABLED を替えて WM_ENABLE (動くか) を送る。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests enabletop::the_default_host_matches_windows)
-=======
-/// - 拒む: コントロールでないウィンドウか、フォーカスを持つコントロールを止めるなら `End`
-/// - 後: 前に止まっていれば TRUE、動いていれば FALSE を返す。状態が変われば WS_DISABLED を替え、止めるときは WM_CANCELMODE を、どちらも WM_ENABLE (動くか) を送る。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
->>>>>>> origin/main
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列の途中で止まる
 /// - 順序: (止めるなら WM_CANCELMODE →) 様式を替える → WM_ENABLE
@@ -554,14 +549,8 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
     };
     let was_disabled = window.style & WS_DISABLED != 0;
     let handle = Hwnd(hwnd);
-<<<<<<< HEAD
-    let own = if matches!(window.role, Role::Control(_)) {
-        Some(super::control::own_control(ctx, handle)?.ok_or(unsupported(API, User32Case::EnableSubclassedControl))?)
-    } else {
-        None
-    };
-    // コントロールには控えの手続きを通さずに、他のウィンドウには手続きへ送る (sake-lint は、この形の番号を ControlProc と DefWindowProcA の両方が扱うかを見る)。
-    let send_either = |message: u32, wparam: u32| Step::Send(own.map_or_else(|| Send::values(handle, message, wparam, 0), |own| Send::control(own, message, wparam, 0)));
+    // コントロールにも他のウィンドウにも、今の手続きへ送る (sake-lint は、この形の番号を ControlProc と DefWindowProcA の両方が扱うかを見る)。
+    let send_either = |message: u32, wparam: u32| Step::Send(Send::values(handle, message, wparam, 0));
     let steps = if enable != 0 {
         if !was_disabled {
             return Ok(Reply::Return(FALSE));
@@ -570,23 +559,6 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
     } else {
         if !was_disabled && ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
             return Err(unsupported(API, User32Case::DisableFocusedControl));
-=======
-    let Some(control) = super::control::any_control(ctx.dll(), handle) else {
-        return Err(unsupported(API, User32Case::EnableNonControl));
-    };
-    let steps = match (enable != 0, was_disabled) {
-        (true, false) | (false, true) => return Ok(Reply::Return(u32::from(was_disabled))),
-        (true, true) => {
-            set_disabled(ctx, handle, false)?;
-            vec![Step::Send(Send::any_control(control, WM_ENABLE, TRUE, 0))]
-        }
-        (false, false) => {
-            if ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
-                return Err(unsupported(API, User32Case::DisableFocusedControl));
-            }
-            set_disabled(ctx, handle, true)?;
-            vec![Step::Send(Send::any_control(control, WM_CANCELMODE, 0, 0)), Step::Send(Send::any_control(control, WM_ENABLE, FALSE, 0))]
->>>>>>> origin/main
         }
         // WM_CANCELMODE は止まっているウィンドウにも、様式を替える前に送る (Windows 実機 guest/enabletop.golden)。
         let mut steps = vec![send_either(WM_CANCELMODE, 0)];

@@ -22,7 +22,7 @@ mod proofs;
 mod table;
 
 pub use self::table::{Accels, Row};
-use self::table::{Text, copy_accelerator_table_a, copy_accelerator_table_w, create_accelerator_table_a, create_accelerator_table_w, destroy_accelerator_table, load_accelerators_a, load_accelerators_w};
+use self::table::{copy_accelerator_table_a, copy_accelerator_table_w, create_accelerator_table_a, create_accelerator_table_w, destroy_accelerator_table, load_accelerators_a, load_accelerators_w};
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -34,6 +34,8 @@ use super::input::keys::{VK_CONTROL, VK_MENU, VK_SHIFT};
 use super::Hwnd;
 use super::family::WS_DISABLED;
 use super::frame::WS_SYSMENU;
+use super::menu::item::{MFS_DISABLED, MFS_GRAYED};
+use super::text::Text;
 use super::syscommand::WM_SYSCOMMAND;
 use super::seq::{self, Done, Send, Step};
 use crate::end::End;
@@ -200,14 +202,14 @@ pub enum Stage {
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32, u16) -> Result<Option<u32>, End>)]
 fn place(ctx: &Ctx<'_, '_, User>, api: &'static str, menu: u32, cmd: u16) -> Result<Option<u32>, End> {
     let menus = &ctx.dll().menus;
-    let Some(found) = menus.find_command(menu, cmd).or(Err(unsupported(api, User32Case::DestroyedWindowMenu)))? else {
+    let Some(found) = menus.find_command(menu, u32::from(cmd)).or(Err(unsupported(api, User32Case::DestroyedWindowMenu)))? else {
         return Ok(None);
     };
     let top = menus.get(menu).map_or_default(|top| top.items.as_slice());
     let position = if found.0 == menu {
         found.1
     } else {
-        let holds = |item: &super::menu::Item| item.target.submenu().is_some_and(|sub| menus.find_command(sub, cmd).ok().flatten() == Some(found));
+        let holds = |item: &super::menu::Item| item.sub.is_some_and(|sub| menus.find_command(sub, u32::from(cmd)).ok().flatten() == Some(found));
         top.iter().position(holds).ok_or(state("最上段のポップアップに見つからない項目"))?
     };
     u32::try_from(position).map(Some).map_err(|_| unsupported(api, User32Case::TooManyItems))
@@ -226,7 +228,7 @@ fn place(ctx: &Ctx<'_, '_, User>, api: &'static str, menu: u32, cmd: u16) -> Res
 fn route(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, cmd: u16) -> Result<Option<Route>, End> {
     let Some(window) = ctx.dll().window(hwnd.0).filter(|_| cmd != 0) else { return Ok(None) };
     // GetSystemMenu で取り出していないシステムメニューは、初めの項目しか持たない。
-    let searched = window.system_menu.is_some() || (window.style & WS_SYSMENU != 0 && super::menu::system::SYSTEM_ITEMS.contains(&cmd));
+    let searched = window.system_menu.is_some() || (window.style & WS_SYSMENU != 0 && super::menu::system::SYSTEM_ITEMS.contains(&u32::from(cmd)));
     if let Some(menu) = window.menu.as_ref().map(|menu| menu.handle)
         && let Some(position) = place(ctx, api, menu, cmd)?
     {
@@ -247,8 +249,8 @@ fn route(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, cmd: u16) -
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Route) -> bool)]
 fn available(user: &User, route: Route) -> bool {
-    let closed = |menu: u32, index: usize| user.menus.get(menu).and_then(|menu| menu.items.get(index)).is_some_and(|item| item.grayed || item.disabled);
-    let item = user.menus.find_command(route.menu, route.cmd).ok().flatten();
+    let closed = |menu: u32, index: usize| user.menus.get(menu).and_then(|menu| menu.items.get(index)).is_some_and(|item| item.state.has(MFS_GRAYED | MFS_DISABLED));
+    let item = user.menus.find_command(route.menu, u32::from(route.cmd)).ok().flatten();
     let shut = closed(route.menu, crate::guest::host_len(route.position)) || item.is_some_and(|(owner, index)| closed(owner, index));
     !shut && user.desktop.capture.is_none() && user.window(route.hwnd.0).is_some_and(|window| window.style & WS_DISABLED == 0)
 }
@@ -270,7 +272,7 @@ pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>,
     let mut steps = Vec::new();
     match stage {
         Stage::Open => {
-            let sub = menu.items.get(crate::guest::host_len(route.position)).and_then(|item| item.target.submenu());
+            let sub = menu.items.get(crate::guest::host_len(route.position)).and_then(|item| item.sub);
             steps.extend(sub.map(|sub| send(WM_INITMENUPOPUP, sub, route.position)));
             steps.push(Step::Accelerate(route, Stage::Choose(sub)));
         }
@@ -279,7 +281,7 @@ pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>,
             if available(user, route) {
                 steps.push(if route.system { send(WM_SYSCOMMAND, cmd, FROM_ACCELERATOR) } else { send(WM_COMMAND, FROM_ACCELERATOR | cmd, 0) });
             }
-            let kept = user.menus.find_command(route.menu, route.cmd).ok().flatten().is_some();
+            let kept = user.menus.find_command(route.menu, u32::from(route.cmd)).ok().flatten().is_some();
             steps.extend(sub.filter(|_| kept).map(|sub| Step::Accelerate(route, Stage::Close(sub))));
         }
         Stage::Close(sub) => steps.push(send(WM_UNINITMENUPOPUP, sub, 0)),
@@ -298,7 +300,7 @@ pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
-    let text = Text::Ansi(ctx.core().code_page);
+    let text = Text::narrow(ctx);
     translate(ctx, "TranslateAcceleratorA", args, text)
 }
 

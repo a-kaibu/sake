@@ -3335,3 +3335,63 @@ name = "sysclose"
 about = "隠れたウィンドウへの WM_SYSCOMMAND (SC_CLOSE とシステムの番号でない番号) の DefWindowProcA のゲスト (`guest/sysclose.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "menuwide"
+about = "メニューの名前と項目を UTF-16 で足す・替える・読む関数 (AppendMenuW・InsertMenuW・ModifyMenuW・InsertMenuItemW・SetMenuItemInfoW・GetMenuStringW)を確かめるゲスト (`guest/menuwide.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menuquery"
+about = "メニューの項目の欄を読む GetMenuItemInfoA・W の、欄の旗・大きさ・名前の入れ物の組を確かめるゲスト (`guest/menuquery.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menuradio"
+about = "メニューの丸の印と判定 (CheckMenuRadioItem・SetMenuItemBitmaps・IsMenu・GetMenuCheckMarkDimensions)を確かめるゲスト (`guest/menuradio.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menuload"
+about = "資源とメモリの雛形のメニュー (LoadMenuA・W・LoadMenuIndirectA・W)を確かめるゲスト (`guest/menuload.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menufields"
+about = "メニューの項目を足す関数の種類・状態・値の組と、項目の全ての欄を確かめるゲスト (`guest/menufields.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menuchange"
+about = "メニューの項目の欄ごとの書き換え (ModifyMenuA・SetMenuItemInfoA) と、項目の全ての欄を確かめるゲスト (`guest/menuchange.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menuodd"
+about = "メニューの関数の範囲の外・メニューでない値・印の組・変わった雛形を確かめるゲスト (`guest/menuodd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menuflag"
+about = "メニューの関数の旗の一ビットずつを確かめるゲスト (`guest/menuflag.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncemenuitems"
+about = "プロセスで最初の GetSystemMetrics の準備を、メニューの項目の関数が済ませないかを確かめるゲスト (`guest/oncemenuitems.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncemark"
+about = "プロセスで最初の GetSystemMetrics の準備を、GetMenuCheckMarkDimensions が済ませないかを確かめるゲスト (`guest/oncemark.c`)。"
+golden = true
+codepage = 1252

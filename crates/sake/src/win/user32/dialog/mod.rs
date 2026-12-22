@@ -373,7 +373,7 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
         Ok(Some(_) | None) | Err(_) => return Err(unsupported(API, User32Case::ModuleWithoutDialogs)),
     }
     let (_, core, env) = ctx.parts();
-    let Some(bytes) = super::rescursor::table_bytes(core, env, API, module, RT_DIALOG, &key)? else {
+    let Some((_, bytes)) = super::rescursor::table_bytes(core, env, API, module, RT_DIALOG, &key)? else {
         return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, u32::MAX);
     };
     let template = template::parse(&bytes).map_err(|_| unsupported(API, User32Case::MalformedDialogTemplate))?;

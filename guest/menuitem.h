@@ -26,6 +26,9 @@ static HMENU menu;
 static HMENU subs[2];
 static HANDLE bitmaps[2];
 static DWORD info[WORDS];
+/* 読ませた文字列か雛形と、その大きさ。中を指す値は、走るたびに変わる番地ではなく初めからの距離で書く。 */
+static const void *given;
+static DWORD given_size;
 
 static void word(DWORD value) {
     put(" ");
@@ -37,6 +40,9 @@ static void word(DWORD value) {
         put("bmp1");
     } else if (value != 0 && value == (DWORD)bitmaps[1]) {
         put("bmp2");
+    } else if (value - (DWORD)given < given_size) {
+        put("given+");
+        put_hex(value - (DWORD)given);
     } else {
         put_hex(value);
     }

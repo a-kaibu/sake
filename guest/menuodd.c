@@ -79,8 +79,10 @@ static void mixed(const char *name, UINT kind, LPCSTR value) {
     lines();
 }
 
-static void loaded(const char *name, const void *bytes) {
+static void loaded(const char *name, const void *bytes, DWORD size) {
     HMENU kept = menu;
+    given = bytes;
+    given_size = size;
     SetLastError(MARK);
     menu = LoadMenuIndirectW(bytes);
     answer(name, menu != NULL);
@@ -114,6 +116,7 @@ void entry(void) {
         0x0100, 0, 0, 0, 35, 0, 0, 'b', 0, 0,
         0, 0, 0, 0, 36, 0, 0x80, 'c', 0, 0,
     };
+    static const char text[] = "x";
     HMENU gone;
     prepare();
     refill();
@@ -143,10 +146,13 @@ void entry(void) {
     put("\r\n");
     mixed("mixed.bitmap.separator", 0x0804, (LPCSTR)bitmaps[0]);
     mixed("mixed.bitmap.drawn", 0x0104, (LPCSTR)bitmaps[0]);
-    mixed("mixed.separator.drawn", 0x0900, "x");
+    given = text;
+    given_size = sizeof text;
+    mixed("mixed.separator.drawn", 0x0900, text);
+    given_size = 0;
     mixed("mixed.all", 0x0904, (LPCSTR)bitmaps[0]);
-    loaded("template.old", old);
-    loaded("template.extended", extended);
+    loaded("template.old", old, sizeof old);
+    loaded("template.extended", extended, sizeof extended);
     put("menuodd: exit\r\n");
     ExitProcess(42);
 }
