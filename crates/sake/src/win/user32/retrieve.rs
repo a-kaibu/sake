@@ -212,7 +212,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         if let Some(message) = paint(ctx, thread, fresh.filter, now) {
             return deliver(ctx, thread, fresh, message);
         }
-        if let Some(message) = super::control::caret::take(ctx.dll_mut(), thread, fresh.filter, fresh.removes(), now) {
+        if let Some(message) = super::control::caret::take_blink(ctx.dll_mut(), thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message);
         }
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {

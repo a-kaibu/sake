@@ -97,7 +97,7 @@ pub struct Face {
     pub panose: Panose,
     /// 等幅 (post の isFixedPitch が 0 でない) か。
     pub fixed_pitch: bool,
-    /// 文字の範囲 (OS/2 の usFirstCharIndex と usLastCharIndex)。
+    /// 文字の範囲 ([`char_range`])。
     pub char_range: CharRange,
     /// hhea の minLeftSideBearing。
     pub left_bearing: i16,
@@ -454,6 +454,25 @@ fn outline_units(os2: Reader<'_>, head: Reader<'_>, hhea: Reader<'_>, post: Read
     })
 }
 
+/// 寸法の関数の答える、面の文字の範囲: OS/2 の範囲 `written` と、文字の対応 `cmap` (符号位置の順) から。
+///
+/// OpenType の仕様の usLastCharIndex は、BMP の外の文字のある面では 0xFFFF。Windows 実機 (guest/meiryow.ja-golden のメイリオ) は、
+/// そのとき対応にある BMP の最後の文字 (U+FFEE) を答える。
+///
+/// # 契約
+/// - 後: 最後が 0xFFFF なら対応の 0xFFFF より小さい最後の文字 (無ければ 0xFFFF)、他は `written` のまま @test(the_last_character_comes_from_the_map_beyond_the_plane) @test(sake::guests meiryow_matches_japanese_windows)
+///
+/// 篩型で絞らない: 範囲はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(CharRange, &[(u32, u16)]) -> CharRange)]
+fn char_range(written: CharRange, cmap: &[(u32, u16)]) -> CharRange {
+    if written.last != u16::MAX {
+        return written;
+    }
+    let below = cmap.partition_point(|(code, _)| *code < u32::from(u16::MAX));
+    let last = below.checked_sub(1).and_then(|at| cmap.get(at)).and_then(|(code, _)| u16::try_from(*code).ok());
+    CharRange { last: last.unwrap_or(written.last), ..written }
+}
+
 /// hmtx の送り幅の並び (hhea の numberOfHMetrics の数)。
 ///
 /// # 契約
@@ -517,7 +536,7 @@ impl FontFile {
             let advances = advances(tables.get(*b"hhea")?, tables.get(*b"hmtx")?)?;
             let outline = outline_units(os2, tables.get(*b"head")?, tables.get(*b"hhea")?, tables.get(*b"post")?)?;
             let spellings = spellings(tables.get(*b"name")?)?;
-            let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, CharRange { first: os2.u16(64)?, last: os2.u16(66)? });
+            let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, char_range(CharRange { first: os2.u16(64)?, last: os2.u16(66)? }, &cmap));
             let behaviors = tables.get(*b"gasp").map_or(Some(Vec::new()), behaviors)?;
             let strikes = tables.get(*b"EBLC").map_or(Some(Vec::new()), strikes)?;
             let linear = tables.position(*b"LTSH");

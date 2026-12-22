@@ -83,6 +83,24 @@ fn widefont_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("widefont"), Ok(()));
 }
 
+/// `guest/bigfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn bigfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("bigfont"), Ok(()));
+}
+
+/// `guest/meiryow.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn meiryow_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("meiryow"), Ok(()));
+}
+
+/// `guest/cursorinfo.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn cursorinfo_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("cursorinfo"), Ok(()));
+}
+
 /// `guest/dxfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn dxfont_matches_japanese_windows() {

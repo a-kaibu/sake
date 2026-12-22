@@ -772,15 +772,28 @@ def write_tests(change, tests, folder):
 LISTING = re.compile(r"^\s*(?:[\w:]+,(?:\s*[\w:]+,)*|(?:pub(?:\([^)]*\))? )?use .*;)$")
 
 
+def rule_at(lines, at):
+    """`at` 行目 (0 から) を中に持つ規則 (`Rule { id: "名前", .. }`) の名前。規則の外なら None。"""
+    for line in reversed(lines[:at + 1]):
+        if found := re.search(r'\bid: "([^"]+)"', line):
+            return found[1]
+        if re.match(r"(?: {4})?[}\]][,;]?$", line):
+            return None
+    return None
+
+
 def lint_changed(change):
-    """リンターの自己試験が確かめ直す、変えたファイル。リンターのソースは、規則の中身か共通の道具を変えたものだけ。"""
-    def matters(path):
+    """リンターの自己試験が確かめ直す、変えたファイルと、変えた規則 (`rule:名前`)。リンターのソースは、規則の中身か共通の道具を変えたものだけ。"""
+    listed = []
+    for path in change.files:
         if not (path.startswith("crates/sake-lint/src/") and path.endswith(".rs")):
-            return True
+            listed.append(path)
+            continue
         texts = (change.old(path).splitlines(), change.new(path).splitlines())
-        rows = [line for a, b, c, d in change.hunks.get(path, []) for lines, at, count in ((texts[0], a, b), (texts[1], c, d)) if count for line in lines[at - 1:at - 1 + count]]
-        return any(not IDLE.match(line) and not LISTING.match(line) for line in rows)
-    return [path for path in change.files if matters(path)]
+        rows = [(lines, row) for a, b, c, d in change.hunks.get(path, []) for lines, at, count in ((texts[0], a, b), (texts[1], c, d)) for row in range(at - 1, at - 1 + count)]
+        rules = {rule_at(lines, row) for lines, row in rows if not IDLE.match(lines[row]) and not LISTING.match(lines[row])}
+        listed += [path if rule is None else f"rule:{rule}" for rule in sorted(rules, key=str)]
+    return listed
 
 
 def main(argv):

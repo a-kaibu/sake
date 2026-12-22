@@ -26,7 +26,7 @@ if [ -n "${CHECK_BASE:-}" ]; then
     native="$(sed -n 's/^native //p' target/chosen-guests.txt)"
     hosted="$(sed -n 's/^sake //p' target/chosen-guests.txt)"
 fi
-# 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+# 機械のフォント (リポジトリに入れない msgothic.ttc と meiryo.ttc) を target/fonts に置く (システムのフォントの層が読む)。
 scripts/ci/fonts.sh
 # Quiet Cargo output hides where the time between comparison loops goes.
 build_timed() {

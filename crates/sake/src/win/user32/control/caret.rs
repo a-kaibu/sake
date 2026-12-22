@@ -138,7 +138,7 @@ pub(in crate::win::user32) fn due(user: &User, thread: ThreadId, filter: Filter)
 /// - 拒む: `filter` に合う時刻の来た点滅が無ければ `None` で何も変えない
 /// - 後: 点滅のメッセージ。`remove` なら次の点滅は `now` の 530 ミリ秒の後 @test(sake::guests richja::the_default_host_matches_windows)
 /// - 変える: user.blinks
-pub(in crate::win::user32) fn take(user: &mut User, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
+pub(in crate::win::user32) fn take_blink(user: &mut User, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
     let pt = user.desktop.cursor;
     due(user, thread, filter).filter(|due| *due <= now)?;
     let caret = user.blinks.get_mut(&thread)?;
@@ -148,10 +148,10 @@ pub(in crate::win::user32) fn take(user: &mut User, thread: ThreadId, filter: Fi
     Some(Message { hwnd: caret.hwnd.0, message: WM_SYSTIMER, wparam: BLINK_ID, lparam: BLINK_PROC, time: TickCount::at(now), pt })
 }
 
-/// 配られた `message` がキャレットの点滅か ([`take`] の作ったもの)。
+/// 配られた `message` がキャレットの点滅か ([`take_blink`] の作ったもの)。
 ///
 /// # 契約
-/// - 後: 番号・wParam・lParam が [`take`] のものなら真 @kani(user_caret_blink_message)
+/// - 後: 番号・wParam・lParam が [`take_blink`] のものなら真 @kani(user_caret_blink_message)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
