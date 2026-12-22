@@ -78,7 +78,7 @@ mod message;
 mod postable;
 mod richedit;
 mod uncover;
-pub use self::class::class_key;
+pub use self::class::{ClassEncoding, class_key};
 pub use self::timer::Timer;
 pub use self::message::{Filter, Message, Target, TickCount};
 
@@ -111,15 +111,6 @@ pub struct Hwnd(pub u32);
 
 /// 画面の座標の点。
 pub type Point = crate::win::geom::Point<i32>;
-
-/// クラスを登録した手続きの文字種。呼び出す側の API の文字種とは限らない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClassEncoding {
-    /// WNDCLASSA。
-    Ansi,
-    /// WNDCLASSEXW。
-    Wide,
-}
 
 /// ウィンドウクラス。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -158,6 +149,7 @@ pub struct Class {
 }
 
 pub use self::family::{Family, Role};
+pub use self::input::pointer::Travel;
 
 /// ウィンドウの寿命の段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

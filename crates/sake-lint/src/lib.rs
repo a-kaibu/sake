@@ -71,6 +71,7 @@ mod rounding;
 mod absent_dll;
 mod block_limit;
 mod apc_free;
+mod last_input;
 mod lent_objects;
 mod miss_links;
 mod mmx_tier;
