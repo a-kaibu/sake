@@ -63,7 +63,7 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
             let steps = focus_child_steps(ctx.dll(), root, handle).map_err(|case| unsupported(API, case))?;
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
-        None if ctx.dll().desktop.activation.active() == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
+        None if ctx.dll().desktop.activation.active() == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle), Step::FocusSettled(handle)], Done::Value(0)),
         None => Err(unsupported(API, User32Case::InactiveWindow)),
     }
 }

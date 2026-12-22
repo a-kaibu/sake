@@ -247,8 +247,8 @@ wide.other.0x00000011=0x000002d0
 wide.other.0x00000012=0x00000020
 wide.other.0x00000013=0x00000500
 wide.other.0x00000014=0x000002d0
-wide.cursor.x=0x00000200
-wide.cursor.y=0x00000180
+wide.cursor.x=0x00000280
+wide.cursor.y=0x00000168
 again=0x00000000 error=0x000004d2
 restore=0x00000000 error=0x000004d2
 back.same=0x00000001

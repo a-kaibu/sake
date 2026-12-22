@@ -84,6 +84,8 @@ pub enum Param {
     Pos(WindowPos),
     /// 送る間だけのウィンドウの DC (描ける範囲は更新の領域、無ければクライアントの全体)。
     Dc,
+    /// 送る間だけの、ウィンドウの描き直す領域 (画面の座標。[`super::grow::repaint`]) の領域のハンドル (WM_NCPAINT の wParam)。
+    Repaint(Hwnd),
     /// WM_GETMINMAXINFO の MINMAXINFO (送るときのウィンドウの枠から)。
     MinMax(Hwnd),
     /// WM_NCCALCSIZE (wParam 1) の NCCALCSIZE_PARAMS: 移す先の長方形 ([`super::User::placing`])、
@@ -238,6 +240,12 @@ pub enum Step {
     /// `Hwnd` が活性のままで、そのスレッドにフォーカスが無ければ、フォーカスを移す
     /// (WM_ACTIVATE の手続きが移さなかった場合)。
     FocusIfNone(Hwnd),
+    /// [`Step::FocusIfNone`] の、次に WM_NCPAINT で枠を描く列のもの。描き終えたところに [`Step::FocusSettled`] を置く。
+    FocusBeforePaint(Hwnd),
+    /// `Hwnd` が imm32 で入力文脈を外したウィンドウなら、フォーカスを移して ERROR_INVALID_HANDLE になった最後のエラーを 0 に
+    /// 戻す。枠を描かない列ではフォーカスのすぐ後 ([`Step::FocusIfNone`] が共にする。guest/showpopcap.golden・swpmove.golden)、
+    /// 枠を描く列では WM_NCPAINT の後 (guest/fullwin.golden の show: WM_NCPAINT に入ったときは 6)。
+    FocusSettled(Hwnd),
     /// そのスレッドのフォーカスを外す。
     Unfocus,
     /// そのスレッドのフォーカスを、WM_KILLFOCUS を送らずに外す (WM_IME_SETCONTEXT (0) だけを送る。Windows 実機
@@ -290,6 +298,7 @@ struct Sent {
     /// 手続きが変えてはいけない中身と、その種類。
     fixed: Option<(Vec<u8>, Fixed)>,
     dc: Option<Hgdi>,
+    region: Option<Hgdi>,
 }
 
 /// 手続きが変えてはいけない中身の種類。
@@ -344,6 +353,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     }
     if let Some(dc) = sent.dc {
         super::needs::discard_dc(ctx, dc);
+    }
+    if let Some(region) = sent.region {
+        super::needs::discard_region(ctx, region);
     }
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
@@ -465,7 +477,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 Vec::new()
             }
             Step::Focus(hwnd) => focus(ctx, thread, hwnd)?,
-            Step::FocusIfNone(hwnd) => {
+            Step::FocusIfNone(hwnd) => vec![Step::FocusBeforePaint(hwnd), Step::FocusSettled(hwnd)],
+            Step::FocusBeforePaint(hwnd) => {
                 let active = ctx.dll().desktop.activation.active() == Some(hwnd);
                 let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
                 if active && none { focus(ctx, thread, hwnd)? } else { Vec::new() }
@@ -476,6 +489,12 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, super::retrieve::WM_PAINT, 0, 0)), Step::Painted(hwnd)] } else { Vec::new() }
             }
             Step::Painted(hwnd) => super::paint::erase_step(ctx.dll(), hwnd).into_iter().collect(),
+            Step::FocusSettled(hwnd) => {
+                if super::needs::ime_detached(ctx, hwnd) {
+                    ctx.set_last_error(crate::win::error::WinError::SUCCESS)?;
+                }
+                Vec::new()
+            }
             Step::Unfocus => unfocus(ctx, thread),
             Step::DropFocus => drop_focus(ctx, thread),
             Step::Effect(effect) => {
@@ -515,7 +534,7 @@ fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId
     }
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     // 引数の中身と DC は受け手が作って確かめる。
-    sequence.sent = Some(Sent { check: send.check, fixed: None, dc: None });
+    sequence.sent = Some(Sent { check: send.check, fixed: None, dc: None, region: None });
     super::sent::send_step(ctx, API, receiver, send)
 }
 
@@ -553,6 +572,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
     let Some(window) = ctx.dll().window(send.hwnd.0) else { return Ok(None) };
     let target = window.proc_addr;
     let mut dc = None;
+    let mut region = None;
     let mut fixed = None;
     let mut arg = |param: Param, ctx: &mut Ctx<'_, '_, User>| -> Result<Arg, End> {
         Ok(match param {
@@ -572,9 +592,16 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 fixed = Some((bytes.clone(), Fixed::Style));
                 Arg::Block(bytes)
             }
+            Param::Repaint(hwnd) => {
+                let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+                let repaint = super::grow::repaint(window, ctx.dll().desktop.screen);
+                let handle = super::needs::region_object(ctx, repaint)?;
+                region = Some(handle);
+                Arg::Value(handle.0)
+            }
             Param::MinMax(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                Arg::Block(super::frame::min_max(super::frame::window_insets(API, window)?))
+                Arg::Block(super::frame::min_max(ctx.dll().desktop.screen, super::frame::window_insets(API, window)?))
             }
             Param::CalcSize { hwnd, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
@@ -638,7 +665,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
     let wparam = arg(send.wparam, ctx)?;
     let lparam = arg(send.lparam, ctx)?;
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
-    sequence.sent = Some(Sent { check: send.check, fixed, dc });
+    sequence.sent = Some(Sent { check: send.check, fixed, dc, region });
     let args = vec![Arg::Value(send.hwnd.0), Arg::Value(send.message), wparam, lparam];
     Ok(Some(Reply::Call(Callback { target, args, then: Then::Sequence })))
 }
@@ -662,7 +689,7 @@ pub const fn position(rect: super::Rect) -> [i32; 4] {
 ///
 /// # 契約
 /// - 拒む: 別のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`super::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows)
+/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`super::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にする (Windows 実機 guest/showpopcap.golden。0 に戻すのは [`Step::FocusSettled`]) @test(sake::guests showpopcap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
@@ -679,7 +706,7 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
             let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
             let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, partner, 0));
             if super::needs::ime_detached(ctx, hwnd) {
-                return Ok(vec![context, Step::Error(crate::win::error::WinError::INVALID_HANDLE), set_focus, Step::Succeed]);
+                return Ok(vec![context, Step::Error(crate::win::error::WinError::INVALID_HANDLE), set_focus]);
             }
             Ok(vec![context, set_focus])
         }

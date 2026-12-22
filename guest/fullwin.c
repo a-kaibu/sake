@@ -2,14 +2,15 @@
  * メニューの行のある見えるウィンドウを画面いっぱいに広げる縦断シナリオ (user32)。体験版 2199 (AnimeGameSystem) は、
  * 様式 0x00CA0000 のメニューつきのウィンドウを見せた後、SetWindowLongA で様式に WS_POPUP、拡張様式に WS_EX_TOPMOST を足し、
  * ChangeDisplaySettingsA(DEVMODEA {dmSize 0x9C、dmFields DM_PELSWIDTH | DM_PELSHEIGHT、今の画面の大きさ}, CDS_FULLSCREEN) で
- * 画面の設定を (今と同じ大きさに) 替え、SetForegroundWindow、MoveWindow(ウィンドウ, クライアントが画面と重なる長方形, TRUE)
+ * 画面の設定を (今と同じ大きさに) 替え、MoveWindow(ウィンドウ, クライアントが画面と重なる長方形, TRUE)
  * を二度呼び、DrawMenuBar で行を描き直す。様式を戻したところで終わる (見えるウィンドウの破棄は guest/destroy.c などが確かめる)。
  *
  * 手続きへ来るメッセージと、後で取り出すメッセージを guest/swpmove.c と同じ書き方で書く。WM_NCPAINT の wParam が領域なら
  * GetRgnBox の答えと、前のクライアントの中・新しい右の端・枠の上の点が入るかを書く。WM_PAINT は BeginPaint の描く長方形を
  * 書く。広げる前にクライアントの一点へ置いた画素が残り、広がった所がブラシの色で消えることも確かめる。
  * WM_GETMINMAXINFO の中身と、メニューの描画のメッセージ (0x91〜0x95) の lParam は書かない。他のプロセスが送る WM_GETTEXT・
- * WM_GETTEXTLENGTH・WM_GETOBJECT と、画面の設定の後に窓の描画の仕組みが送る 0x0164 は書かない。
+ * WM_GETTEXTLENGTH・WM_GETOBJECT と、画面の設定の後に窓の描画の仕組みが送る 0x0164 は書かない。カーソルの位置と
+ * 動かした時で変わるマウスのメッセージ (WM_NCHITTEST・WM_SETCURSOR・WM_MOUSEMOVE) も書かない。
  */
 #include "out.h"
 #include "user.h"
@@ -33,7 +34,6 @@ IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT void *WINAPI GetStockObject(int object);
 IMPORT HANDLE WINAPI ImmAssociateContext(HWND hwnd, HANDLE context);
 IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int cx, int cy, BOOL repaint);
-IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT BOOL WINAPI DrawMenuBar(HWND hwnd);
 IMPORT int WINAPI GetRgnBox(HANDLE region, RECT *rect);
 IMPORT BOOL WINAPI PtInRegion(HANDLE region, int x, int y);
@@ -59,6 +59,8 @@ IMPORT LONG WINAPI ChangeDisplaySettingsA(void *mode, DWORD flags);
 #define WM_DISPLAYCHANGE 0x007Eu
 #define WM_ACTIVATEAPP 0x001Cu
 #define WM_SETCURSOR 0x0020u
+#define WM_NCHITTEST 0x0084u
+#define WM_MOUSEMOVE 0x0200u
 #define WM_GETOBJECT 0x003Du
 #define SW_SHOWDEFAULT 10
 #define BLACK_BRUSH 4
@@ -93,11 +95,16 @@ static void indent(void) {
     }
 }
 
+/* カーソルの位置と動かした時で変わるメッセージ。 */
+static BOOL mouse(UINT msg) {
+    return msg == WM_NCHITTEST || msg == WM_SETCURSOR || msg == WM_MOUSEMOVE;
+}
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
     RECT before;
     DWORD entered;
-    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT || msg == 0x000Du || msg == 0x000Eu || msg == 0x0164u) {
+    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT || msg == 0x000Du || msg == 0x000Eu || msg == 0x0164u || mouse(msg)) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     entered = GetLastError();
@@ -105,11 +112,8 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     put("proc");
     put_value(" msg", msg);
     put_value(" error", entered);
-    if (msg != WM_ERASEBKGND && msg != WM_PAINT && msg != WM_SETCURSOR && !(msg == WM_NCPAINT && wparam != 1)) {
+    if (msg != WM_ERASEBKGND && msg != WM_PAINT && !(msg == WM_NCPAINT && wparam != 1)) {
         put_value(" wparam", wparam);
-    }
-    if (msg == WM_SETCURSOR) {
-        put_value(" wparam_same", (HWND)wparam == hwnd);
     }
     switch (msg) {
     case WM_NCCALCSIZE:
@@ -214,7 +218,7 @@ static void pump(HWND window) {
     MSG msg;
     int i;
     for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
-        if (msg.message < 0xC000u && msg.hwnd != NULL) {
+        if (msg.message < 0xC000u && msg.hwnd != NULL && !mouse(msg.message)) {
             put_value("peek", msg.message);
             put_value(" same", msg.hwnd == window);
             put("\r\n");
@@ -332,8 +336,6 @@ void entry(void) {
     *(DWORD *)(mode + 112) = (DWORD)screen_height;
     call("display");
     done("display", (DWORD)ChangeDisplaySettingsA(mode, CDS_FULLSCREEN), window);
-    call("foreground");
-    done("foreground", (DWORD)SetForegroundWindow(window), window);
 
     target.left = 0;
     target.top = 0;

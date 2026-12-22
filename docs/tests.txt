@@ -1135,6 +1135,8 @@ sake::guests formsys::any_working_host_matches_windows
 sake::guests formsys::the_default_host_matches_windows
 sake::guests frame::any_working_host_matches_windows
 sake::guests frame::the_default_host_matches_windows
+sake::guests fullwin::any_working_host_matches_windows
+sake::guests fullwin::the_default_host_matches_windows
 sake::guests gdi::any_working_host_matches_windows
 sake::guests gdi::the_default_host_matches_windows
 sake::guests gdiarc::any_working_host_matches_windows
@@ -1538,6 +1540,8 @@ sake::guests savebits::any_working_host_matches_windows
 sake::guests savebits::the_default_host_matches_windows
 sake::guests screen::any_working_host_matches_windows
 sake::guests screen::the_default_host_matches_windows
+sake::guests screenhd::any_working_host_matches_windows
+sake::guests screenhd::the_default_host_matches_windows
 sake::guests sdlwindow::any_working_host_matches_windows
 sake::guests sdlwindow::the_default_host_matches_windows
 sake::guests secdir::any_working_host_matches_windows

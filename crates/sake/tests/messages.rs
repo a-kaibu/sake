@@ -163,7 +163,7 @@ mod messages {
         #[test]
         fn taking_follows_the_windows_order(ops in prop::collection::vec(op(), 1..60)) {
             let (_kernel, thread, [wake]) = a_thread_and();
-            let mut user = User::default();
+            let mut user = User::new(sake::run::Screen::Xga);
             user.queues.insert(thread, Queue::new(wake));
             let mut posted: VecDeque<(u32, u32)> = VecDeque::new();
             let mut quit: Option<u32> = None;

@@ -9,7 +9,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::api::window_or_fail;
-use super::input::SCREEN;
+use crate::run::Screen;
 use super::{Point, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
@@ -310,7 +310,10 @@ const MENU: i32 = SM_CYMENU;
 const EDGE: i32 = SM_CXEDGE;
 /// SM_CXMINTRACK・SM_CYMINTRACK。
 pub const MIN_TRACK: (i32, i32) = (SM_CXMINTRACK, SM_CYMINTRACK);
-/// SM_CXMAXTRACK・SM_CYMAXTRACK。
+/// SM_CXMAXTRACK・SM_CYMAXTRACK の番号。
+const SM_CXMAXTRACK_INDEX: i32 = 59;
+const SM_CYMAXTRACK_INDEX: i32 = 60;
+/// SM_CXMAXTRACK・SM_CYMAXTRACK (既定の画面での値)。
 const MAX_TRACK: (i32, i32) = (SM_CXMAXTRACK, SM_CYMAXTRACK);
 
 /// ウィンドウの長方形からクライアントの長方形への、四辺の幅。
@@ -400,6 +403,23 @@ pub fn window_insets(api: &'static str, window: &Window) -> Result<Insets, End> 
     insets(api, window.style, window.ex_style, false)
 }
 
+/// 既定の画面で測った GetSystemMetrics の番号 `index` の値 `value` の、画面 `screen` での値。画面の幅か高さに付いて動く番号は差だけ動き、
+/// 他は変わらない。
+///
+/// # 契約
+/// - 後: SM_CXSCREEN・SM_CXFULLSCREEN・SM_CXMAXTRACK・SM_CXMAXIMIZED・SM_CXVIRTUALSCREEN は幅の差、SM_CYSCREEN・SM_CYFULLSCREEN・SM_CYMAXTRACK・SM_CYMAXIMIZED・SM_CYVIRTUALSCREEN は高さの差だけ動かした値 @test(sake::guests screenhd::the_default_host_matches_windows) @kani(user_screen_metrics_follow_the_screen)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (足すだけ)
+#[flux_rs::spec(fn(Screen, i32, i32) -> i32)]
+pub(super) const fn on_screen(screen: Screen, index: i32, value: i32) -> i32 {
+    let ((width, height), (measured_width, measured_height)) = (screen.size(), Screen::Xga.size());
+    match index {
+        SM_CXSCREEN | 16 | SM_CXMAXTRACK_INDEX | 61 | 78 => value.saturating_add(width.saturating_sub(measured_width)),
+        1 | 17 | SM_CYMAXTRACK_INDEX | 62 | 79 => value.saturating_add(height.saturating_sub(measured_height)),
+        _ => value,
+    }
+}
+
 /// WM_GETMINMAXINFO に入れて渡す初めの値 (MINMAXINFO の 40 バイト)。
 ///
 /// # 契約
@@ -407,20 +427,21 @@ pub fn window_insets(api: &'static str, window: &Window) -> Result<Insets, End> 
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Insets) -> Vec<u8>)]
-pub fn min_max(insets: Insets) -> Vec<u8> {
+#[flux_rs::spec(fn(Screen, Insets) -> Vec<u8>)]
+pub fn min_max(screen: Screen, insets: Insets) -> Vec<u8> {
     let border = insets.border;
+    let (width, height) = screen.size();
     let words = [
         0,
         0,
-        SCREEN.x.saturating_add(border.saturating_mul(2)),
-        SCREEN.y.saturating_add(border.saturating_mul(2)),
+        width.saturating_add(border.saturating_mul(2)),
+        height.saturating_add(border.saturating_mul(2)),
         border.saturating_neg(),
         border.saturating_neg(),
         MIN_TRACK.0,
         MIN_TRACK.1,
-        MAX_TRACK.0,
-        MAX_TRACK.1,
+        on_screen(screen, SM_CXMAXTRACK_INDEX, MAX_TRACK.0),
+        on_screen(screen, SM_CYMAXTRACK_INDEX, MAX_TRACK.1),
     ];
     crate::guest::le_bytes(&words)
 }
@@ -443,7 +464,7 @@ fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<R
     let Some(metric) = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index) else {
         return Err(unsupported(API, User32Case::IndexOutsideMeasured));
     };
-    let value = metric.value.cast_unsigned();
+    let value = on_screen(ctx.dll().desktop.screen, index, metric.value).cast_unsigned();
     let (called, sized) = metric_preparation(ctx.dll().local.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
@@ -579,7 +600,7 @@ fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style,
 fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window) -> Rect) -> Result<Reply, End> {
     if hwnd == desktop::DESKTOP {
         let at = ctx.at();
-        return write_rect(ctx, at, rect, desktop::desktop_rect(), TRUE);
+        return write_rect(ctx, at, rect, desktop::desktop_rect(ctx.dll().desktop.screen), TRUE);
     }
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,

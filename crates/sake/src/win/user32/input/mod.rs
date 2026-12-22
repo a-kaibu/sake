@@ -23,6 +23,7 @@ mod steps;
 pub(crate) mod track;
 mod under;
 
+use crate::run::Screen;
 use crate::win::cases::User32Case;
 use kome::ThreadId;
 
@@ -38,8 +39,6 @@ use crate::win::gdi32::surface::Region;
 use crate::win::{Env, state};
 use super::User;
 
-/// 画面の大きさ (Windows 実機の CI の画面と同じ 1024×768)。カーソルは中央から始まる。
-pub const SCREEN: Point = Point { x: 1024, y: 768 };
 /// WM_ACTIVATEAPP に渡す、他のアプリのスレッドの番号。このプロセスのどのスレッドの番号とも
 /// 重ならない (スレッドの番号は 0x1004 から 4 ずつ)。
 pub const OTHER_APP_THREAD: u32 = 0x0FFC;
@@ -136,6 +135,10 @@ pub struct Click {
 /// 画面とポインタとキーボードと活性化。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Desktop {
+    /// 今の画面の大きさ (ChangeDisplaySettingsA が替える)。
+    pub screen: Screen,
+    /// 始めの画面の大きさ (ChangeDisplaySettingsA(NULL, 0) が戻す)。
+    pub home: Screen,
     /// カーソルの位置 (画面の座標)。
     pub cursor: Point,
     /// 非同期のキーの状態。
@@ -162,10 +165,40 @@ pub struct Desktop {
     serial: u64,
 }
 
-impl Default for Desktop {
-    fn default() -> Desktop {
+/// 画面 `screen` の中央の点。
+///
+/// # 契約
+/// - 後: 幅と高さの半分 @test(sake::guests screenhd::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
+#[flux_rs::spec(fn(Screen) -> Point)]
+const fn centre(screen: Screen) -> Point {
+    let (width, height) = screen.size();
+    Point { x: width / 2, y: height / 2 }
+}
+
+impl Desktop {
+    /// 画面を `screen` に替える。Windows はカーソルを新しい画面の中央へ置く (Windows 実機 guest/screenhd.golden の
+    /// wide.cursor・back.cursor)。
+    ///
+    /// # 契約
+    /// - 後: 画面は `screen`、カーソルはその中央。始めの画面は変えない @test(sake::guests screenhd::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn switch(&mut self, screen: Screen) {
+        self.screen = screen;
+        self.cursor = centre(screen);
+    }
+
+    /// 画面 `screen` の、ウィンドウの無いデスクトップ。
+    ///
+    /// # 契約
+    /// - 後: カーソルは画面の中央にあり、押したキーも活性のウィンドウも無い @test(the_input_scenario_matches_windows)
+    #[must_use]
+    pub fn new(screen: Screen) -> Desktop {
         Desktop {
-            cursor: Point { x: SCREEN.x / 2, y: SCREEN.y / 2 },
+            screen,
+            home: screen,
+            cursor: centre(screen),
             keys: Keys::default(),
             scans: scans::Scans::default(),
             activation: Activation::default(),
@@ -484,7 +517,8 @@ const fn button_vk(button: Button) -> Vk {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, i32, i32) -> Result<(), End>)]
 pub fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
-    let pt = Point { x: x.clamp(0, SCREEN.x.saturating_sub(1)), y: y.clamp(0, SCREEN.y.saturating_sub(1)) };
+    let (width, height) = user.desktop.screen.size();
+    let pt = Point { x: x.clamp(0, width.saturating_sub(1)), y: y.clamp(0, height.saturating_sub(1)) };
     if pt == user.desktop.cursor {
         return Ok(());
     }
@@ -618,7 +652,7 @@ pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>)
 ///
 /// # 契約
 /// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、大きさを変えずに移す先へ動かす、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える、子の WS_VISIBLE を変える、下のウィンドウの描き直しを求める、枠を描いたことにする、フォーカスのやりとりの相手を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、大きさを変えずに移す先へ動かす、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、広げる ([`super::grow::grown`])、様式を替える、拡張様式を替える、子の WS_VISIBLE を変える、下のウィンドウの描き直しを求める、枠を描いたことにする、フォーカスのやりとりの相手を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
@@ -720,6 +754,14 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Unplace(hwnd) => {
             user.placing.remove(&hwnd);
+        }
+        Effect::Grown { hwnd, before } => {
+            super::grow::grown(user.windows.get_mut(&hwnd).ok_or(state("広げたウィンドウが無い"))?, before);
+        }
+        Effect::Style { hwnd, value } => {
+            if let Some(window) = user.windows.get_mut(&hwnd) {
+                window.style = value;
+            }
         }
         Effect::ExStyle { hwnd, value } => {
             if let Some(window) = user.windows.get_mut(&hwnd) {

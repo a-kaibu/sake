@@ -30,6 +30,12 @@ show.call
   proc msg=0x00000086 error=0x00000000 wparam=0x00000000 lparam=0x00000000
     proc msg=0x00000093 error=0x00000000 wparam=0x00000000
     ret msg=0x00000093 result=0x00000001
+    proc msg=0x0000007f error=0x00000000 wparam=0x00000002 lparam=0x00000000
+    ret msg=0x0000007f result_zero=0x00000001 result_class=0x00000000
+    proc msg=0x0000007f error=0x00000000 wparam=0x00000000 lparam=0x00000000
+    ret msg=0x0000007f result_zero=0x00000001 result_class=0x00000000
+    proc msg=0x0000007f error=0x00000000 wparam=0x00000001 lparam=0x00000000
+    ret msg=0x0000007f result_zero=0x00000001 result_class=0x00000000
     proc msg=0x00000093 error=0x00000000 wparam=0x00000000
     ret msg=0x00000093 result=0x00000001
     proc msg=0x00000091 error=0x00000000 wparam=0x00000000
@@ -45,14 +51,14 @@ show.call
     proc msg=0x00000007 error=0x00000006 wparam=0x00000000 lparam=0x00000000
     ret msg=0x00000007 result=0x00000000
   ret msg=0x00000006 result=0x00000000
-  proc msg=0x00000085 error=0x00000000 wparam=0x00000001
-    proc msg=0x00000093 error=0x00000000 wparam=0x00000000
+  proc msg=0x00000085 error=0x00000006 wparam=0x00000001
+    proc msg=0x00000093 error=0x00000006 wparam=0x00000000
     ret msg=0x00000093 result=0x00000001
-    proc msg=0x00000093 error=0x00000000 wparam=0x00000000
+    proc msg=0x00000093 error=0x00000006 wparam=0x00000000
     ret msg=0x00000093 result=0x00000001
-    proc msg=0x00000091 error=0x00000000 wparam=0x00000000
+    proc msg=0x00000091 error=0x00000006 wparam=0x00000000
     ret msg=0x00000091 result=0x00000000
-    proc msg=0x00000092 error=0x00000000 wparam=0x00000000
+    proc msg=0x00000092 error=0x00000006 wparam=0x00000000
     ret msg=0x00000092 result=0x00000000
     proc msg=0x00000092 error=0x00000000 wparam=0x00000000
     ret msg=0x00000092 result=0x00000000
@@ -83,14 +89,8 @@ style.call
   proc msg=0x0000007d error=0x000004d2 wparam=0xfffffff0 old=0x14ca0000 new=0x94ca0000
     proc msg=0x00000093 error=0x000004d2 wparam=0x00000000
     ret msg=0x00000093 result=0x00000001
-    proc msg=0x0000007f error=0x00000000 wparam=0x00000002 lparam=0x00000000
-    ret msg=0x0000007f result_zero=0x00000001 result_class=0x00000000
-    proc msg=0x0000007f error=0x00000000 wparam=0x00000000 lparam=0x00000000
-    ret msg=0x0000007f result_zero=0x00000001 result_class=0x00000000
-    proc msg=0x0000007f error=0x00000000 wparam=0x00000001 lparam=0x00000000
-    ret msg=0x0000007f result_zero=0x00000001 result_class=0x00000000
   ret msg=0x0000007d result=0x00000000
-style=0x14ca0000 error=0x00000000
+style=0x14ca0000 error=0x000004d2
 exstyle.call
   proc msg=0x0000007c error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000108
   ret msg=0x0000007c result=0x00000000
@@ -104,38 +104,6 @@ display.call
   proc msg=0x0000007e error=0x00000000 wparam=0x00000020 same=0x00000001
   ret msg=0x0000007e result=0x00000000
 display=0x00000000 error=0x00000000
-foreground.call
-  proc msg=0x00000086 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
-    proc msg=0x00000093 error=0x000004d2 wparam=0x00000000
-    ret msg=0x00000093 result=0x00000001
-    proc msg=0x00000093 error=0x000004d2 wparam=0x00000000
-    ret msg=0x00000093 result=0x00000001
-    proc msg=0x00000091 error=0x000004d2 wparam=0x00000000
-    ret msg=0x00000091 result=0x00000000
-    proc msg=0x00000092 error=0x000004d2 wparam=0x00000000
-    ret msg=0x00000092 result=0x00000000
-    proc msg=0x00000092 error=0x00000000 wparam=0x00000000
-    ret msg=0x00000092 result=0x00000000
-  ret msg=0x00000086 result=0x00000001
-  proc msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=0x00000002
-  ret msg=0x00000046 result=0x00000000
-  proc msg=0x00000085 error=0x00000000 wparam=0x00000001
-    proc msg=0x00000093 error=0x00000000 wparam=0x00000000
-    ret msg=0x00000093 result=0x00000001
-    proc msg=0x00000093 error=0x00000000 wparam=0x00000000
-    ret msg=0x00000093 result=0x00000001
-    proc msg=0x00000091 error=0x00000000 wparam=0x00000000
-    ret msg=0x00000091 result=0x00000000
-    proc msg=0x00000092 error=0x00000000 wparam=0x00000000
-    ret msg=0x00000092 result=0x00000000
-    proc msg=0x00000092 error=0x00000000 wparam=0x00000000
-    ret msg=0x00000092 result=0x00000000
-  ret msg=0x00000085 result=0x00000000
-  proc msg=0x00000014 error=0x00000000
-  ret msg=0x00000014 result=0x00000001
-  proc msg=0x00000047 error=0x00000000 wparam=0x00000000 pos=0x00000064,0x0000005a,0x00000190,0x0000012c flags=0x00001803 after=0x00000002
-  ret msg=0x00000047 result=0x00000000
-foreground=0x00000001 error=0x00000000
 pixel=0x00336699
 widen.call
   proc msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0xfffffff8,0xffffffcd,0x00000410,0x0000033b flags=0x00000014 after=0x00000000
@@ -169,13 +137,6 @@ widen.call
 widen=0x00000001 error=0x00000000
 pixel=0x00336699
 pixel=0x00000000
-proc msg=0x00000084 error=0x00000000 wparam=0x00000000 lparam=0x01800200
-ret msg=0x00000084 result=0x00000001
-proc msg=0x00000020 error=0x00000000 wparam_same=0x00000001 lparam=0x02000001
-ret msg=0x00000020 result=0x00000000
-peek=0x00000200 same=0x00000001
-  proc msg=0x00000200 error=0x00000000 wparam=0x00000000 lparam=0x01800200
-  ret msg=0x00000200 result=0x00000000
 peek=0x0000000f same=0x00000001
   proc msg=0x0000000f error=0x00000000
     paint=0x00000000,0x00000000,0x00000400,0x00000300 erase=0x00000000

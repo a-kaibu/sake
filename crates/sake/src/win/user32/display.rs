@@ -1,16 +1,16 @@
-//! 画面の設定: EnumDisplaySettingsA と、試しの ChangeDisplaySettingsA (`change`)。
+//! 画面の設定: EnumDisplaySettingsA と、ChangeDisplaySettingsA (試しは `change`、画面を替えるのは `switch`)。
 //!
-//! 今の設定は 1024x768 の 32 ビット、64 Hz。番号の順の設定は 13 の大きさを 32・16・8 ビットの順に
+//! 今の設定は画面の大きさの 32 ビット、64 Hz。番号の順の設定は 13 の大きさを 32・16・8 ビットの順に
 //! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
 //! 全ての設定を読む。
 
 pub(in crate::win::user32) mod change;
+pub(in crate::win::user32) mod switch;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
-use super::input::SCREEN;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -76,7 +76,7 @@ fn mode(index: u32) -> Option<(u32, (u32, u32))> {
 
 /// # 契約
 /// - 拒む: NULL 以外の装置名なら `End`
-/// - 後: 今の設定 (ENUM_CURRENT_SETTINGS) なら DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields と、dmPosition (0, 0)・dmDisplayOrientation (0)・dmDisplayFixedOutput (0)、dmBitsPerPel から dmDisplayFrequency まで (32 ビット、1024x768、64 Hz) を書いて TRUE。39 個の番号の順の設定は dmSize・dmDriverExtra・dmFields と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。その後の番号は何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation
+/// - 後: 今の設定 (ENUM_CURRENT_SETTINGS) なら DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields と、dmPosition (0, 0)・dmDisplayOrientation (0)・dmDisplayFixedOutput (0)、dmBitsPerPel から dmDisplayFrequency まで (32 ビット、画面の大きさ、64 Hz) を書いて TRUE。39 個の番号の順の設定は dmSize・dmDriverExtra・dmFields と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。その後の番号は何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -88,8 +88,9 @@ fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode)
     if device != 0 {
         return Err(unsupported(API, User32Case::DeviceName));
     }
+    let (across, down) = ctx.dll().desktop.screen.size();
     let (fields, bits, (width, height)) = if index == ENUM_CURRENT_SETTINGS {
-        (CURRENT_FIELDS, BITS, (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned()))
+        (CURRENT_FIELDS, BITS, (across.cast_unsigned(), down.cast_unsigned()))
     } else {
         match mode(index) {
             Some((bits, size)) => (MODE_FIELDS, bits, size),

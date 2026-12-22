@@ -402,8 +402,8 @@ fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
 }
 
 /// # 契約
-/// - 拒む: 今と違う様式と拡張の様式、モジュール・親・ゲストのクラスの子でないウィンドウの番号・コントロールの追加のバイトの書き換えなら `End`
-/// - 後: 手続き・利用者の値・ゲストのクラスの子の番号 (guest/ownedtool.golden の id)・追加のバイトの語を `value` に替え、前の値を返す。今と同じ様式と拡張の様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
+/// - 拒む: 測っていない様式 ([`super::place::style_rewrite_case`]) と拡張の様式 ([`super::place::ex_style_rewrite`]) の変化、モジュール・親・ゲストのクラスの子でないウィンドウの番号・コントロールの追加のバイトの書き換えなら `End`
+/// - 後: 手続き・利用者の値・ゲストのクラスの子の番号 (guest/ownedtool.golden の id)・追加のバイトの語を `value` に替え、前の値を返す。様式と拡張の様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書くか様式の列を始める途中で止まる
 ///
@@ -418,7 +418,8 @@ fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u3
     let old = match index {
         GWL_WNDPROC => core::mem::replace(&mut window.proc_addr, value),
         GWL_USERDATA => core::mem::replace(&mut window.user_data, value),
-        GWL_STYLE | GWL_EXSTYLE => return super::place::set_style(ctx, Hwnd(hwnd), index, value),
+        GWL_STYLE => return super::place::set_style(ctx, Hwnd(hwnd), value),
+        GWL_EXSTYLE => return super::place::set_ex_style(ctx, Hwnd(hwnd), value),
         GWL_ID if window.role == super::Role::Guest && let super::Family::Child { id, .. } = &mut window.family => core::mem::replace(id, value),
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID => {
             return Err(unsupported(API, User32Case::RewriteStyleModuleParentId));

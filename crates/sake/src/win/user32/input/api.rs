@@ -181,8 +181,9 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous)),
         send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
-        Step::FocusIfNone(handle),
+        Step::FocusBeforePaint(handle),
         send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
+        Step::FocusSettled(handle),
         Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), pos(size, SWP_SHOWN)),
         Step::Effect(Effect::Arranged),
@@ -364,14 +365,15 @@ fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
         send(WM_NCACTIVATE, Param::Value(active), Param::Value(0), Check::Nothing),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-        Step::FocusIfNone(handle),
+        Step::FocusBeforePaint(handle),
     ];
     match painted {
         Painted::Frame => steps.extend([
             send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+            Step::FocusSettled(handle),
             send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
         ]),
-        Painted::Nothing => {}
+        Painted::Nothing => steps.push(Step::FocusSettled(handle)),
     }
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing));
     steps
