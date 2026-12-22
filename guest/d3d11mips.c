@@ -195,7 +195,7 @@ static void rounded(DWORD width, DWORD height, DWORD format, DWORD plain) {
     }
     /* 正規でない数・無限大・数でない値を、初めの 2 行に混ぜる。 */
     for (i = 0; !plain && i < 32; i++) {
-        static const DWORD ODD[] = {0x00000001, 0x807FFFFF, 0x7F800000, 0xFF800000, 0x7FC01234, 0xFFC04321, 0x7F7FFFFF, 0x00800000};
+        static const DWORD ODD[] = {0x00000001, 0x807FFFFF, 0x7F800000, 0xFF800000, 0x7FC01234, 0xFFC04321, 0x7F7FFFFF, 0x80008000};
         texels[i * 3] = ODD[i & 7];
     }
     made = plane(&desc, NULL);
@@ -218,6 +218,74 @@ static void rounded(DWORD width, DWORD height, DWORD format, DWORD plain) {
     drop(staging);
     drop(view);
     drop(made);
+}
+
+/* 形 `format` の、散らばった画素の 3D の面から作る段。 */
+static void solid(DWORD width, DWORD height, DWORD depth, DWORD format) {
+    static DWORD texels[4096];
+    DWORD desc[9] = {0, 0, 0, 0, 0, 0, BIND_SRV | BIND_RTV, 0, MISC_MIPS}, levels = chain(width | depth, height), level, i, seed = 0x1234567, z;
+    void *made = NULL, *view = NULL, *staging = NULL;
+    desc[0] = width;
+    desc[1] = height;
+    desc[2] = depth;
+    desc[4] = format;
+    for (i = 0; i < 4096; i++) {
+        seed = seed * 1664525 + 1013904223;
+        texels[i] = format == 0x29 ? 0x3F000000 | seed >> 9 : seed ^ seed >> 15;
+    }
+    put_value("solid", format);
+    put_value("made", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_3D)(device, desc, NULL, &made));
+    put_value("width", width);
+    put_value("height", height);
+    put_value("depth", depth);
+    done();
+    CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, 0, NULL, texels, width * 4, width * height * 4);
+    SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, NULL, &view);
+    CTX(PLAIN, CONTEXT2_GENERATE_MIPS)(context, view);
+    desc[5] = 3;
+    desc[6] = 0;
+    desc[7] = CPU_READ;
+    desc[8] = 0;
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_3D)(device, desc, NULL, &staging);
+    CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, staging, made);
+    for (level = 0; level < levels; level++) {
+        DWORD got[3] = {0, 0, 0}, y;
+        CTX(MAP, CONTEXT2_MAP)(context, staging, level, 1, 0, got);
+        for (z = 0; z < shrunk(depth, level); z++) {
+            put(" slab");
+            for (y = 0; y < shrunk(height, level); y++) {
+                put_words((const DWORD *)(got[0] + z * got[2] + y * got[1]), shrunk(width, level));
+            }
+            done();
+        }
+        CTX(UNMAP, CONTEXT2_UNMAP)(context, staging, level);
+    }
+    drop(staging);
+    drop(view);
+    drop(made);
+}
+
+/* 2x2 の R32_FLOAT の面から作る 1 つの画素: 正規でない答え、無限大の引き算、数でない値だけ。 */
+static void odd(void) {
+    static const DWORD FOURS[][4] = {
+        {0x00000004, 0x00000008, 0, 0}, {0x00800000, 0, 0, 0}, {0x80800000, 0x80000001, 0, 0}, {0x7F800000, 0xFF800000, 0, 0}, {0x7FC00000, 0xFFC00000, 0x7F800001, 0xFFFFFFFF},
+        {0x80000000, 0x80000000, 0x80000000, 0x80000000}, {0x7FC00000, 0x80000000, 0x80000000, 0x80000000}, {0x7F7FFFFF, 0x7F7FFFFF, 0, 0}, {0x3F800000, 0xBF800000, 0, 0},
+        {0x7F7FFFFF, 0x7F7FFFFF, 0xFF7FFFFF, 0xFF7FFFFF},
+    };
+    static const PLANE FULL = {2, 2, 2, 1, 0x29, 1, 0, 0, BIND_SRV | BIND_RTV, 0, MISC_MIPS};
+    DWORD i;
+    for (i = 0; i < sizeof FOURS / sizeof FOURS[0]; i++) {
+        void *made = plane(&FULL, NULL), *view = NULL, *staging;
+        CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, 0, NULL, FOURS[i], 8, 0);
+        SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, NULL, &view);
+        CTX(PLAIN, CONTEXT2_GENERATE_MIPS)(context, view);
+        staging = back(&FULL, made);
+        show("odd", staging, 0, 2, 2);
+        show("odd.small", staging, 1, 1, 1);
+        drop(staging);
+        drop(view);
+        drop(made);
+    }
 }
 
 void entry(void) {
@@ -262,6 +330,15 @@ void entry(void) {
     rounded(8, 8, 0x02, 1);
     rounded(7, 5, 0x29, 1);
     rounded(7, 1, 0x1D, 0);
+    solid(8, 4, 8, 0x29);
+    solid(5, 6, 3, 0x29);
+    solid(4, 4, 1, 0x29);
+    solid(1, 1, 7, 0x29);
+    solid(8, 4, 8, 0x1C);
+    solid(8, 4, 4, 0x1D);
+    solid(8, 4, 4, 0x23);
+    solid(8, 4, 4, 0x1F);
+    odd();
     put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
     put("\r\nd3d11mips: end\r\n");
     ExitProcess(42);
