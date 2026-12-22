@@ -11,7 +11,8 @@
 use std::num::NonZeroU16;
 
 use super::mesh::Triangle;
-use super::{Channels, Corner, GRID, edge, shares};
+use super::{Channels, Corner, GRID, shares};
+use crate::win::geom::edge;
 use crate::win::single::{narrow, nearest_f32, trunc_i32};
 
 /// 頂点の持つ値 (青・緑・赤・アルファ、テクスチャの横と縦の座標) の数。

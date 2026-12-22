@@ -2,9 +2,9 @@
 
 use proptest::prelude::*;
 
-use super::super::{Corner, edge};
+use super::super::Corner;
 use super::Mesh;
-use crate::win::geom::Rect;
+use crate::win::geom::{Rect, edge};
 
 /// 描く範囲。
 const CLIP: Rect<u32> = Rect { left: 0, top: 0, right: 800, bottom: 600 };
@@ -17,7 +17,7 @@ fn corner([x, y]: [i16; 2]) -> Corner {
 
 /// 帯 `places` の三角形の番号。
 fn strip(places: &[[i16; 2]]) -> impl Iterator<Item = [usize; 3]> {
-    (0..places.len().saturating_sub(2)).map(|index| [index, index + 1, index + 2])
+    (0..places.len()).zip(1..).zip(2..places.len()).map(|((one, next), last)| [one, next, last])
 }
 
 /// 帯 `places` の三角形ごとの、平面の元の位置。面積が無ければ `None`。

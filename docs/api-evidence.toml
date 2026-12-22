@@ -925,6 +925,12 @@ kani = "d3d9_layered_values"
 domain = "任意の 8 ビットの元の色と先の色の、アルファ 0 と 255 の A8R8G8B8 の面の混ぜ。間のアルファは raster.rs の試験、元の色の求め方は guest/d3d9shade.c の縦断試験"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawPrimitiveUP"]
+clauses = []
+kani = "d3d9_plane_bases"
+domain = "有限の位置の任意の三つから選ぶ、画素の値の平面の元。比べる位置の決め方は raster/mesh の性質試験と guest/d3d9turn.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::GetAvailableTextureMem"]
 clauses = []
 kani = "d3d9_texture_memory"

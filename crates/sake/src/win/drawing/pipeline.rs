@@ -14,7 +14,7 @@ const TEXTURE: u32 = 2;
 
 /// 描き方を決める状態の語 (番号は D3DRENDERSTATETYPE・D3DTEXTURESTAGESTATETYPE・D3DSAMPLERSTATETYPE)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct Words {
+pub(in crate::win) struct DrawWords {
     /// CULLMODE。
     pub(in crate::win) cull: u32,
     /// ALPHABLENDENABLE・SRCBLEND・DESTBLEND。
@@ -84,8 +84,8 @@ impl Pipeline {
     /// - 後: 語の値の描き方 @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9alpha::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (測っていない組は拒む)
-    #[flux_rs::spec(fn(&Words) -> Option<Self>)]
-    pub(in crate::win) fn of(words: &Words) -> Option<Self> {
+    #[flux_rs::spec(fn(&DrawWords) -> Option<Self>)]
+    pub(in crate::win) fn of(words: &DrawWords) -> Option<Self> {
         let back = match words.cull {
             1 => true,
             3 => false,

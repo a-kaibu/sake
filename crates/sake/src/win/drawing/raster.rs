@@ -12,7 +12,7 @@ use self::pieces::{Piece, Spot};
 use super::sample::{Plane, Sheet, Texture};
 use crate::guest::host_len;
 use crate::win::division::{ceil_div, floor_div};
-use crate::win::geom::Rect;
+use crate::win::geom::{Rect, edge};
 use crate::win::single::nearest_f32;
 
 /// 位置の端数の細かさ (1 画素の分け方)。
@@ -70,8 +70,8 @@ impl Dye {
     /// - 後: 四つの値とも、掛けてから足して 1 で止めた値 @test(sake::guests d3d9alpha::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (掛けて足すだけ)
-    #[flux_rs::spec(fn(&Self, [f32; _]) -> [f32; _])]
-    fn on(&self, [blue, green, red, alpha]: Channels<f32>) -> Channels<f32> {
+    #[flux_rs::spec(fn(Self, [f32; _]) -> [f32; _])]
+    fn on(self, [blue, green, red, alpha]: Channels<f32>) -> Channels<f32> {
         let [tint_blue, tint_green, tint_red, kept] = shares(self.tint);
         let [glow_blue, glow_green, glow_red, own] = shares(self.glow);
         let lit = |value: f32, tint: f32, glow: f32| (value * tint + glow).min(1.0);
@@ -108,8 +108,8 @@ fn enough(alpha: f32, floor: Option<u8>) -> bool {
 /// - 後: 番号の値をアルファに持つテクセルの [`Dye::on`] のアルファの [`enough`] @test(tested_texels_match_the_single_precision_alphas)
 ///
 /// 篩型で絞らない: 色はどの値でも (掛けて比べるだけ)
-#[flux_rs::spec(fn(&Dye, u8) -> [bool; _])]
-fn passing(dye: &Dye, floor: u8) -> [bool; 256] {
+#[flux_rs::spec(fn(Dye, u8) -> [bool; _])]
+fn passing(dye: Dye, floor: u8) -> [bool; 256] {
     let mut table = [false; 256];
     for (value, drawn) in (0..=u8::MAX).zip(&mut table) {
         let [_, _, _, alpha] = dye.on(shares([value; 4]));
@@ -254,7 +254,7 @@ impl<'a> Source<'a> {
     #[flux_rs::spec(fn(&Self, u16) -> Option<Line>)]
     fn line(&self, y: u16) -> Option<Line<'_>> {
         match self {
-            Source::Texture { texture, dye, down, columns, .. } => Some(Line { texture, dye, texels: texture.line(down.row(y)?)?, columns }),
+            Source::Texture { texture, dye, down, columns, .. } => Some(Line { texture, dye: *dye, texels: texture.line(down.row(y)?)?, columns }),
             Source::Diffuse(_) | Source::Flat(_) => None,
         }
     }
@@ -281,7 +281,7 @@ struct Line<'a> {
     /// テクスチャ。
     texture: &'a Texture<'a>,
     /// 掛ける頂点の色。
-    dye: &'a Dye,
+    dye: Dye,
     /// 読む行の全てのテクセル。
     texels: &'a [Channels<u8>],
     /// 列ごとの、読むテクセルの列。
@@ -399,7 +399,7 @@ impl Canvas<'_> {
     fn cover(&mut self, triangle: &Piece, shade: &Shade, blend: Blend, floor: Option<u8>, clip: Rect<u32>) {
         let source = Source::of(shade, triangle, self.width);
         let drawn = match (&source, floor) {
-            (Source::Texture { dye, .. }, Some(floor)) => Some(passing(dye, floor)),
+            (Source::Texture { dye, .. }, Some(floor)) => Some(passing(*dye, floor)),
             (Source::Texture { .. } | Source::Diffuse(_) | Source::Flat(_), _) => None,
         };
         let within = |range: std::ops::Range<i64>, low: u32, high: u32| host_range(range.start.max(i64::from(low))..range.end.min(i64::from(high)));
@@ -449,18 +449,6 @@ fn host_range(range: std::ops::Range<i64>) -> std::ops::Range<usize> {
         usize::from(u16::from_le_bytes([low, high]))
     });
     start..end.max(start)
-}
-
-/// `a` から `b` への辺の、点 `at` での値 (右側が正)。
-///
-/// # 契約
-/// - 後: 辺と点の外積
-///
-/// 篩型で絞らない: 位置は [`crate::win::d3d9`] が 2^24 より小さくしている
-#[flux_rs::spec(fn([i64; _], [i64; _], [i64; _]) -> i64)]
-const fn edge([ax, ay]: [i64; 2], [bx, by]: [i64; 2], [x, y]: [i64; 2]) -> i64 {
-    let across = bx.saturating_sub(ax).saturating_mul(y.saturating_sub(ay));
-    across.saturating_sub(by.saturating_sub(ay).saturating_mul(x.saturating_sub(ax)))
 }
 
 /// 三頂点の位置 `places` (1/[`GRID`] 画素) の間の、`len` 個の画素の中の番号。
@@ -599,11 +587,11 @@ mod tests {
                         let under = [low, low.reverse_bits(), !low, alpha];
                         let [blue, green, red, _] = blended(dye.on(shares(texel)), blend, under);
                         let mut pixels = [under; 2];
-                        whole::row(&dye, blend, false, &[texel], &mut pixels);
+                        whole::row(dye, blend, false, &[texel], &mut pixels);
                         assert_eq!(pixels, [[blue, green, red, 0], under], "{dye:?} {texel:?} {blend:?} {under:?}");
                         // アルファのある面は、先に 8 ビットへ丸めた色を混ぜる。
                         let mut pixels = [under];
-                        whole::row(&dye, blend, true, &[texel; 2], &mut pixels);
+                        whole::row(dye, blend, true, &[texel; 2], &mut pixels);
                         assert_eq!(pixels, [whole::layered(blended(dye.on(shares(texel)), Blend::Replace, under), blend, under)], "{dye:?} {texel:?} {blend:?} {under:?}");
                     }
                 }
@@ -624,8 +612,8 @@ mod tests {
                 let floor = seed.rotate_left(1);
                 let mut all = vec![under; texels.len()];
                 let mut tested = all.clone();
-                whole::row(&dye, Blend::Over, true, &texels, &mut all);
-                whole::tested(&dye, Blend::Over, true, &passing(&dye, floor), &texels, &mut tested);
+                whole::row(dye, Blend::Over, true, &texels, &mut all);
+                whole::tested(dye, Blend::Over, true, &passing(dye, floor), &texels, &mut tested);
                 for ((texel, made), all) in texels.iter().zip(tested).zip(all) {
                     let [_, _, _, own] = dye.on(shares(*texel));
                     assert_eq!(made, if enough(own, Some(floor)) { all } else { under }, "{dye:?} {floor} {texel:?}");

@@ -250,3 +250,15 @@ impl Rect<i64> {
         pieces.into_iter().filter(|piece| !piece.is_empty()).collect()
     }
 }
+
+/// `a` から `b` への辺の、点 `at` での値 (右側が正)。面の上で時計回りの三角形なら、三つ目の頂点で正。
+///
+/// # 契約
+/// - 後: 辺と点の外積 (上限で止める) @test(sake::guests d3d9draw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (上限で止める)
+#[flux_rs::spec(fn([i64; _], [i64; _], [i64; _]) -> i64)]
+pub(in crate::win) const fn edge([ax, ay]: [i64; 2], [bx, by]: [i64; 2], [x, y]: [i64; 2]) -> i64 {
+    let across = bx.saturating_sub(ax).saturating_mul(y.saturating_sub(ay));
+    across.saturating_sub(by.saturating_sub(ay).saturating_mul(x.saturating_sub(ax)))
+}

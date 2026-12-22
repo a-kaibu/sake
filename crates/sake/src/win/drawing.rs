@@ -21,7 +21,7 @@ use self::raster::Canvas;
 use crate::guest::host_len;
 use crate::win::geom::Rect;
 
-pub(in crate::win) use self::pipeline::{Pipeline, Words};
+pub(in crate::win) use self::pipeline::{Pipeline, DrawWords};
 pub(in crate::win) use self::raster::{Blend, Channels, Corner, Dye, Mesh, Shade, Triangle};
 pub(in crate::win) use self::sample::{Address, Filter, Sheet};
 

@@ -45,15 +45,15 @@ fn times(a: u8, b: u8) -> u16 {
 /// - 変える: pixels
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット (短い並びの所で止まる)
-#[flux_rs::spec(fn(&Dye, Blend, bool, &[[u8; _]], &mut [[u8; _]]))]
-pub(super) fn row(dye: &Dye, blend: Blend, alpha: bool, texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
+#[flux_rs::spec(fn(Dye, Blend, bool, &[[u8; _]], &mut [[u8; _]]))]
+pub(super) fn row(dye: Dye, blend: Blend, alpha: bool, texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
     if !matches!(dye.tint, [u8::MAX, u8::MAX, u8::MAX, 0 | u8::MAX]) {
         for (texels, pixels) in texels.chunks(RUN).zip(pixels.chunks_mut(RUN)) {
             if alpha {
                 let mut colors = [[0; 4]; RUN];
                 dyed(dye, Blend::Replace, texels, &mut colors);
                 let plain = Dye { tint: [u8::MAX; 4], glow: [0; 4] };
-                row(&plain, blend, alpha, colors.get(..texels.len()).unwrap_or_default(), pixels);
+                row(plain, blend, alpha, colors.get(..texels.len()).unwrap_or_default(), pixels);
             } else {
                 dyed(dye, blend, texels, pixels);
                 clear(texels.len(), pixels);
@@ -83,8 +83,8 @@ pub(super) fn row(dye: &Dye, blend: Blend, alpha: bool, texels: &[Channels<u8>],
 /// - 変える: pixels
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット (短い並びの所で止まる)
-#[flux_rs::spec(fn(&Dye, Blend, bool, &[bool; _], &[[u8; _]], &mut [[u8; _]]))]
-pub(super) fn tested(dye: &Dye, blend: Blend, alpha: bool, drawn: &[bool; 256], texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
+#[flux_rs::spec(fn(Dye, Blend, bool, &[bool; _], &[[u8; _]], &mut [[u8; _]]))]
+pub(super) fn tested(dye: Dye, blend: Blend, alpha: bool, drawn: &[bool; 256], texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
     for (texels, pixels) in texels.chunks(RUN).zip(pixels.chunks_mut(RUN)) {
         let mut unders = [[0; 4]; RUN];
         for (under, pixel) in unders.iter_mut().zip(pixels.iter()) {
@@ -121,8 +121,8 @@ fn clear(len: usize, pixels: &mut [Channels<u8>]) {
 /// - 変える: pixels
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット (短い並びの所で止まる)
-#[flux_rs::spec(fn(&Dye, Blend, &[[u8; _]], &mut [[u8; _]]))]
-fn dyed(dye: &Dye, blend: Blend, texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
+#[flux_rs::spec(fn(Dye, Blend, &[[u8; _]], &mut [[u8; _]]))]
+fn dyed(dye: Dye, blend: Blend, texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
     match blend {
         Blend::Replace => blent(dye, texels, pixels, |value, alpha, below| blend_share(Blend::Replace, value, alpha, below)),
         Blend::Sum => blent(dye, texels, pixels, |value, alpha, below| blend_share(Blend::Sum, value, alpha, below)),
@@ -139,8 +139,8 @@ fn dyed(dye: &Dye, blend: Blend, texels: &[Channels<u8>], pixels: &mut [Channels
 /// - 変える: pixels
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット (短い並びの所で止まる)
-#[flux_rs::spec(fn<F>(&Dye, &[[u8; _]], &mut [[u8; _]], F))]
-fn blent<F: Fn(f32, f32, f32) -> f32>(dye: &Dye, texels: &[Channels<u8>], pixels: &mut [Channels<u8>], each: F) {
+#[flux_rs::spec(fn<F>(Dye, &[[u8; _]], &mut [[u8; _]], F))]
+fn blent<F: Fn(f32, f32, f32) -> f32>(dye: Dye, texels: &[Channels<u8>], pixels: &mut [Channels<u8>], each: F) {
     let (tints, glows) = ([shares(dye.tint); RUN], [shares(dye.glow); RUN]);
     for (texels, pixels) in texels.chunks(RUN).zip(pixels.chunks_mut(RUN)) {
         let (mut sources, mut alphas, mut unders) = ([[0.0f32; 4]; RUN], [[0.0f32; 4]; RUN], [[0.0f32; 4]; RUN]);
@@ -173,8 +173,8 @@ fn blent<F: Fn(f32, f32, f32) -> f32>(dye: &Dye, texels: &[Channels<u8>], pixels
 /// - 変える: pixels
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット (短い並びの所で止まる)
-#[flux_rs::spec(fn<F>(&Dye, &[[u8; _]], &mut [[u8; _]], F))]
-fn mixed<F: Fn(u8, u8, u8) -> u8>(dye: &Dye, texels: &[Channels<u8>], pixels: &mut [Channels<u8>], each: F) {
+#[flux_rs::spec(fn<F>(Dye, &[[u8; _]], &mut [[u8; _]], F))]
+fn mixed<F: Fn(u8, u8, u8) -> u8>(dye: Dye, texels: &[Channels<u8>], pixels: &mut [Channels<u8>], each: F) {
     let ([.., kept], [glow_blue, glow_green, glow_red, glow]) = (dye.tint, dye.glow);
     for (texels, pixels) in texels.chunks(RUN).zip(pixels.chunks_mut(RUN)) {
         let (mut sources, mut alphas) = ([[0; 4]; RUN], [[0; 4]; RUN]);

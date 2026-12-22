@@ -4,9 +4,9 @@ use std::num::NonZeroU16;
 
 use proptest::prelude::*;
 
-use super::super::{Corner, GRID, Mesh, edge};
+use super::super::{Corner, GRID, Mesh};
 use super::{Axis, Piece, Side, Spot, pieces};
-use crate::win::geom::Rect;
+use crate::win::geom::{Rect, edge};
 
 /// 試す範囲の大きさ。
 const SIZE: [u16; 2] = [16, 12];
@@ -21,7 +21,7 @@ fn corner([x, y]: [i32; 2]) -> Corner {
 fn cut(places: [[i32; 2]; 3]) -> Vec<Piece> {
     let [right, bottom] = SIZE.map(u32::from);
     let mut mesh = Mesh::new(&places.map(corner), Rect { left: 0, top: 0, right, bottom }).unwrap();
-    mesh.triangle([0, 1, 2], true).map(|triangle| pieces(&triangle)).unwrap_or_default()
+    mesh.triangle([0, 1, 2], true).as_ref().map_or_else(Vec::new, pieces)
 }
 
 /// 位置 `at` の塗る三角形の頂点。
@@ -62,12 +62,11 @@ proptest! {
         let [a, b, c] = places.map(spot);
         let whole = Piece::new(a, b, c);
         // 右と下の半画素の帯に頂点があれば、その端では切らず、別の端で切った点を帯の中へ収めるので、形が半画素まで変わる。
-        let banded = places.iter().any(|at| at.iter().zip(SIZE).any(|(at, len)| (i32::from(len) * 256 - 128..=i32::from(len) * 256).contains(at)));
+        let banded = places.iter().flat_map(|at| at.iter().zip([3_968..=4_096, 2_944..=3_072])).any(|(at, band)| band.contains(at));
         for piece in &made {
             prop_assert_eq!(piece.spots[0].at, made[0].spots[0].at);
             for Spot { at: [x, y], uv: [u, v], place: [left, top], .. } in piece.spots {
-                let inside = |at: i64, len: u16| (-GRID / 2..=i64::from(len) * GRID).contains(&at);
-                prop_assert!(inside(x, SIZE[0]) && inside(y, SIZE[1]), "({x}, {y})");
+                prop_assert!((-128..=4_096).contains(&x) && (-128..=3_072).contains(&y), "({x}, {y})");
                 // 座標は位置と同じ平面なので、切った点でも位置に付いてくる。
                 prop_assert!(banded || (u + 0.5 - left).abs() < 0.01 && (v + 0.5 - top).abs() < 0.01, "({u}, {v}) ({left}, {top})");
             }
@@ -76,7 +75,8 @@ proptest! {
             let count = made.iter().filter(|piece| covers(piece, x, y)).count();
             prop_assert!(count <= 1, "({x}, {y}) を {count} 度描く");
             // 切った点の丸めは辺を 1/256 画素より小さくずらす。
-            let near = [(a, b), (b, c), (c, a)].into_iter().any(|(from, to)| edge(from.at, to.at, [x * GRID, y * GRID]).abs() < 24_000);
+            let at = [x, y].map(|at| at.saturating_mul(GRID));
+            let near = [(a, b), (b, c), (c, a)].into_iter().any(|(from, to)| edge(from.at, to.at, at).abs() < 24_000);
             prop_assert!(near || banded || (count == 1) == whole.is_some_and(|piece| covers(&piece, x, y)), "({x}, {y})");
         }
     }

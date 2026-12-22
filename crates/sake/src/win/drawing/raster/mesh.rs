@@ -9,8 +9,8 @@
 use std::num::NonZeroU16;
 
 use super::pieces::{Axis, Side};
-use super::{Corner, edge};
-use crate::win::geom::Rect;
+use super::Corner;
+use crate::win::geom::{Rect, edge};
 
 /// 描く三角形。[`Mesh`] だけが作る。
 #[derive(Clone, Copy, Debug)]
@@ -48,6 +48,24 @@ struct Kept {
     corner: Corner,
     /// 比べる位置。
     rank: [f32; 2],
+}
+
+/// 位置 `ranks` のうち、横が一番小さく、同じなら縦が一番小さいものの番号。
+///
+/// # 契約
+/// - 後: 0 から 2 で、どの位置もその位置より前でなく、同じ位置なら先の番号 @kani(d3d9_plane_bases)
+///
+/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
+#[flux_rs::spec(fn([[f32; _]; _]) -> usize)]
+fn least([a, b, c]: [[f32; 2]; 3]) -> usize {
+    let before = |[x, y]: [f32; 2], [other_x, other_y]: [f32; 2]| x < other_x || (x == other_x && y < other_y);
+    if before(c, a) && before(c, b) {
+        2
+    } else if before(b, a) {
+        1
+    } else {
+        0
+    }
 }
 
 /// 一度の描画の頂点の並び。三角形は描く順に取り出す。
@@ -88,15 +106,9 @@ impl Mesh {
     #[flux_rs::spec(fn(&mut Self, [usize; _], bool) -> Option<Triangle>)]
     pub(in crate::win) fn triangle(&mut self, numbers: [usize; 3], back: bool) -> Option<Triangle> {
         let [a, b, c] = numbers.map(|number| self.kept.get(number).copied());
-        let mut chosen = [a?, b?, c?];
-        let before = |one: &Kept, other: &Kept| {
-            let ([x, y], [other_x, other_y]) = (one.rank, other.rank);
-            x < other_x || (x == other_x && y < other_y)
-        };
-        let [a, b, c] = &chosen;
-        let first = if before(b, a) && !before(c, b) { 1 } else if before(c, a) { 2 } else { 0 };
-        chosen.rotate_left(first);
-        let corners = chosen.map(|kept| kept.corner);
+        let chosen = [a?, b?, c?];
+        let mut corners = chosen.map(|kept| kept.corner);
+        corners.rotate_left(least(chosen.map(|kept| kept.rank)));
         let passed = Side::ALL.map(|side| corners.map(|corner| side.passed(&corner, &self.axes)));
         if passed.iter().flatten().any(|out| *out) && !passed.contains(&[true; 3]) {
             let [across, down] = self.axes;
@@ -111,6 +123,9 @@ impl Mesh {
         (area > 0 || (area < 0 && back)).then_some(Triangle { corners, axes: self.axes })
     }
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests;

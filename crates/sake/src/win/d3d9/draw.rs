@@ -18,7 +18,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
-use crate::win::drawing::{Corner, Filter, Mesh, Pipeline, Shade, Sheet, Stroke, Words};
+use crate::win::drawing::{Corner, Filter, Mesh, Pipeline, Shade, Sheet, Stroke, DrawWords};
 use crate::win::single::trunc_i32;
 use crate::win::state;
 
@@ -106,7 +106,7 @@ fn pipeline_of(state: &State, depth: bool) -> Option<Pipeline> {
     if !(fixed && plain && flat && last) {
         return None;
     }
-    Pipeline::of(&Words {
+    Pipeline::of(&DrawWords {
         cull: render(22)?,
         blend: [render(27)?, render(19)?, render(20)?],
         test: [render(15)?, render(24)?, render(25)?],
