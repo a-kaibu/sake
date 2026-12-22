@@ -498,7 +498,7 @@ fn room(api: &'static str, value: u32) -> Result<Option<usize>, End> {
 /// MultiByteToWideChar の入力のバイト列と、出力の入れ物の UTF-16 の単位の数 (0 で大きさを問うなら `None`)。
 ///
 /// # 契約
-/// - 拒む: `length`・`room` の拒むもの、読めない入力、入力と入れ物が重なれば `Unsupported`
+/// - 拒む: `length`・`room` の拒むもの、読めない入力、入力と入れ物の書かれうる所が重なれば `Unsupported`
 /// - 後: 入力のバイト (-1 なら終わりの 0 を含む) と入れ物の単位の数 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
@@ -509,7 +509,8 @@ fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [text, t
     let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text, length(api, text_len)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
     let capacity = room(api, wide_len)?;
     if let Some(room) = capacity {
-        overlap(api, text, bytes.len(), wide, room.saturating_mul(2))?;
+        // 書くのは多くても入力のバイトの数の単位 (入れ物の長さを大きく偽って渡すゲストがある。guest/sfxfile.golden の convert)。
+        overlap(api, text, bytes.len(), wide, room.min(bytes.len()).saturating_mul(2))?;
     }
     Ok((bytes, capacity))
 }
@@ -517,7 +518,7 @@ fn multi_byte_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [text, t
 /// WideCharToMultiByte の入力の UTF-16 の単位と、出力の入れ物のバイトの数 (0 で大きさを問うなら `None`)。
 ///
 /// # 契約
-/// - 拒む: `length`・`room` の拒むもの、読めない入力、入力と入れ物が重なれば `Unsupported`
+/// - 拒む: `length`・`room` の拒むもの、読めない入力、入力と入れ物の書かれうる所が重なれば `Unsupported`
 /// - 後: 入力の単位 (-1 なら終わりの 0 を含む) と入れ物のバイトの数 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
@@ -528,7 +529,8 @@ fn wide_input(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [wide, wide_le
     let Some(units) = read_units(ctx.process(), ctx.env(), wide, length(api, wide_len)?)? else { return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory)) };
     let capacity = room(api, text_len)?;
     if let Some(room) = capacity {
-        overlap(api, wide, units.len().saturating_mul(2), text, room)?;
+        // 書くのは多くても一つの単位に 3 バイト (UTF-8)。
+        overlap(api, wide, units.len().saturating_mul(2), text, room.min(units.len().saturating_mul(3)))?;
     }
     Ok((units, capacity))
 }

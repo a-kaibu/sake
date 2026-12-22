@@ -1,4 +1,4 @@
-//! 名前の属性を変える (kernel32 の `SetFileAttributesA`)。
+//! 名前の属性を変える (kernel32 の `SetFileAttributesA`・`SetFileAttributesW`)。
 //!
 //! sake の記憶域は属性を持たないので、変えた属性は実行の間だけ道筋ごとに覚え ([`crate::svc::files::Files::mark`])、
 //! GetFileAttributesA・FindFirstFileA が答え、CreateFileA・DeleteFileA・RemoveDirectoryA・CopyFileA・MoveFileExA が
@@ -15,9 +15,34 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 属性を変える関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     api!(Kernel32, "SetFileAttributesA", set_file_attributes_a),
+    api!(Kernel32, "SetFileAttributesW", set_file_attributes_w),
 ];
+
+/// # 契約
+/// - 拒む: [`set_file_attributes`] の拒むもの
+/// - 後: ANSI の名前の [`set_file_attributes`] @test(sake::guests fileattr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`set_file_attributes`] の途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, bits): (u32, u32)) -> Result<Reply, End> {
+    set_file_attributes(ctx, "SetFileAttributesA", (name, Chars::Ansi), bits)
+}
+
+/// # 契約
+/// - 拒む: [`set_file_attributes`] の拒むもの
+/// - 後: UTF-16 の名前の [`set_file_attributes`] @test(sake::guests sfxfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`set_file_attributes`] の途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn set_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, bits): (u32, u32)) -> Result<Reply, End> {
+    set_file_attributes(ctx, "SetFileAttributesW", (name, Chars::Wide), bits)
+}
 
 /// 名前 `name` の属性を `bits` にする。
 ///
@@ -28,16 +53,15 @@ pub static APIS: [Api; 1] = [
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, bits): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "SetFileAttributesA";
-    let (path, ending) = match read_path_ending(ctx, API, name, Chars::Ansi)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, Chars), u32) -> Result<Reply, End>)]
+fn set_file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (name, chars): (u32, Chars), bits: u32) -> Result<Reply, End> {
+    let (path, ending) = match read_path_ending(ctx, api, name, chars)? {
         (Named::Path(path), ending) => (path, ending),
         (Named::Fail(error), _) => return ctx.fail(error, FALSE),
         (Named::Raise(reply), _) => return Ok(reply),
     };
     if path.parts().is_empty() {
-        return Err(unsupported(API, Kernel32Case::PathWithoutName));
+        return Err(unsupported(api, Kernel32Case::PathWithoutName));
     }
     let kind = match kind_of(ctx, &path, ending)? {
         Ok(kind) => kind,

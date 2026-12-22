@@ -207,6 +207,7 @@ SetEnvironmentVariableA@8
 SetErrorMode@4
 SetEvent@4
 SetFileAttributesA@8
+SetFileAttributesW@8
 SetFilePointer@16
 SetFilePointerEx@20
 SetHandleCount@4

@@ -27,7 +27,7 @@ pub const FORMATMSG_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!(".
 pub const LOCALES_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/locales.ja-golden"));
 /// 日本語版 Windows 実機で測った、golden のあるゲスト (guest/guests.toml の名前) の標準出力。CI の golden と同じ実行ファイルを
 /// 932 で動かして比べる。
-pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 20] = [
+pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 22] = [
     ("charlower", JapaneseGolden(include_bytes!("../../../guest/charlower.ja-golden"))),
     ("charprev", JapaneseGolden(include_bytes!("../../../guest/charprev.ja-golden"))),
     ("charupper", JapaneseGolden(include_bytes!("../../../guest/charupper.ja-golden"))),
@@ -40,10 +40,12 @@ pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 20] = [
     ("fontsubst", JapaneseGolden(include_bytes!("../../../guest/fontsubst.ja-golden"))),
     ("fontw", JapaneseGolden(include_bytes!("../../../guest/fontw.ja-golden"))),
     ("loadstr", JapaneseGolden(include_bytes!("../../../guest/loadstr.ja-golden"))),
+    ("lonebyte", JapaneseGolden(include_bytes!("../../../guest/lonebyte.ja-golden"))),
     ("mbcs", JapaneseGolden(include_bytes!("../../../guest/mbcs.ja-golden"))),
     ("nls", JapaneseGolden(include_bytes!("../../../guest/nls.ja-golden"))),
     ("oemchar", JapaneseGolden(include_bytes!("../../../guest/oemchar.ja-golden"))),
     ("pathgrid", JapaneseGolden(include_bytes!("../../../guest/pathgrid.ja-golden"))),
+    ("sfxrich", JapaneseGolden(include_bytes!("../../../guest/sfxrich.ja-golden"))),
     ("sortkeyja", JapaneseGolden(include_bytes!("../../../guest/sortkeyja.ja-golden"))),
     ("stringsort", JapaneseGolden(include_bytes!("../../../guest/stringsort.ja-golden"))),
     ("stringtail", JapaneseGolden(include_bytes!("../../../guest/stringtail.ja-golden"))),

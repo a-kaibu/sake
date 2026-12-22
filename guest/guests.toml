@@ -2690,6 +2690,31 @@ about = "見えるウィンドウの中の隠れた子の作成・並べ替え�
 golden = true
 
 [[guest]]
+name = "sfxpress"
+about = "見えるダイアログのボタンを押した後に、部品を止め、子を壊し、RichEdit を見せて一行足すときの順と絵のゲスト (`guest/sfxpress.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "sfxfile"
+about = "入れ物の長さを大きく偽った文字の変換と SetFileAttributesW を問うゲスト (`guest/sfxfile.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "sfxrich"
+about = "隠れた RichEdit 1.0 に解凍の記録を足すときの答え・知らせ・文字の並びと画素を問うゲスト (`guest/sfxrich.c`、体験版 2061)。"
+codepage = 1252
+
+[[guest]]
+name = "lonebyte"
+about = "932 の一つだけのバイトの並べ方を問うゲスト (`guest/lonebyte.c`、体験版 2061)。"
+codepage = 1252
+
+[[guest]]
+name = "childseen"
+about = "見えるウィンドウの中の見える子の作成・表示・大きさ・破棄のゲスト (`guest/childseen.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
 name = "classcursor"
 about = "クラスのカーソルを使う WM_SETCURSOR の既定の処理のゲスト (`guest/classcursor.c`、体験版 b502)。"
 golden = true
