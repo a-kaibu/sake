@@ -5,7 +5,7 @@
  * 絵を Release する。
  *
  * 形 (ビットの数、上下、幅の端数、余り、ヘッダーの大きさの欄) と、大きさの引数と fRunmode の組ごとに、答え・絵の大きさ・
- * GetObjectA の答え・画素を書く。続けて、消したビットマップの絵の Release を測る。
+ * GetObjectA の答え・ビットマップの記憶の初めの行・画素を書く。続けて、消したビットマップの絵の Release を測る。
  */
 #include "olepicture.h"
 
@@ -22,19 +22,23 @@ typedef struct {
     /* lSize に渡す、塊の大きさからの差。ALL なら 0 を渡す。 */
     LONG size;
     BOOL run_mode;
+    /* ヘッダーに書く画素の大きさ (biSizeImage)。 */
+    DWORD image;
 } CASE;
 #define ALL 0x7FFFFFFF
 
 static const CASE CASES[] = {
-    {"plain", 5, 3, 24, 0, 0, 0, ALL, FALSE},
-    {"run", 5, 3, 24, 0, 0, 0, ALL, TRUE},
-    {"sized", 5, 3, 24, 0, 0, 0, 0, TRUE},
-    {"trailing", 5, 3, 24, 1, 0, 0, 0, TRUE},
-    {"trial", 8, 6, 24, 1, 1, 2834, 0, TRUE},
-    {"density", 8, 6, 24, 0, 0, 11811, 0, TRUE},
-    {"wide", 97, 2, 24, 0, 0, 0, 0, TRUE},
-    {"down", 5, -3, 24, 0, 0, 0, 0, TRUE},
-    {"deep", 5, 3, 32, 0, 0, 0, 0, TRUE},
+    {"plain", 5, 3, 24, 0, 0, 0, ALL, FALSE, 0},
+    {"run", 5, 3, 24, 0, 0, 0, ALL, TRUE, 0},
+    {"sized", 5, 3, 24, 0, 0, 0, 0, TRUE, 0},
+    {"trailing", 5, 3, 24, 1, 0, 0, 0, TRUE, 0},
+    {"trial", 8, 6, 24, 1, 1, 2834, 0, TRUE, 0},
+    {"density", 8, 6, 24, 0, 0, 11811, 0, TRUE, 0},
+    {"wide", 97, 2, 24, 0, 0, 0, 0, TRUE, 0},
+    {"down", 5, -3, 24, 0, 0, 0, 0, TRUE, 0},
+    {"deep", 5, 3, 32, 0, 0, 0, 0, TRUE, 0},
+    {"image", 5, 3, 24, 0, 0, 0, 0, TRUE, 48},
+    {"image.short", 5, 3, 24, 0, 0, 0, 0, TRUE, 7},
 };
 
 static void put16(BYTE *at, DWORD value) {
@@ -69,6 +73,7 @@ static HGLOBAL file_of(const CASE *c, DWORD *size) {
     put32(to + 22, (DWORD)c->height);
     put16(to + 26, 1);
     put16(to + 28, c->bits);
+    put32(to + 34, c->image);
     put32(to + 38, (DWORD)c->density);
     put32(to + 42, (DWORD)c->density);
     GlobalUnlock(memory);
@@ -121,6 +126,7 @@ static void show(const CASE *c, HDC screen) {
     SHORT type = 0;
     DWORD handle = 0;
     BITMAP bitmap;
+    LONG i;
     put(c->name);
     put("\r\n");
     CreateStreamOnHGlobal(memory, TRUE, &stream);
@@ -148,6 +154,11 @@ static void show(const CASE *c, HDC screen) {
         put_value(" bm.planes", bitmap.planes);
         put_value(" bm.bits_pixel", bitmap.bits_pixel);
         put_value(" bm.bits", bitmap.bits != NULL);
+        put("\r\n");
+        put("  bits ");
+        for (i = 0; i < bitmap.width_bytes && i < 24; i++) {
+            put_byte(((const BYTE *)bitmap.bits)[i]);
+        }
         put("\r\n");
         render(picture, screen, hm_width, hm_height, bitmap.width, bitmap.height);
         put_value("  picture.release", picture->vtbl->release(picture));

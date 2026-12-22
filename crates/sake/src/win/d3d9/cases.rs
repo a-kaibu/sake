@@ -29,7 +29,6 @@ cases! {
         NotVertexBuffer = "IDirect3DVertexBuffer9 でないオブジェクト",
         PixelShaderCode = "ps_1_1 の決まりを確かめていない語の列のピクセルシェーダー",
         PlainSurface = "SYSTEMMEM の X8R8G8B8 か A8R8G8B8 でない CreateOffscreenPlainSurface",
-        PresentChain = "裏の面が一つでない装置の Present",
         PresentParameters = "測っていない D3DPRESENT_PARAMETERS",
         PresentPart = "矩形か領域を渡す Present",
         PresentStretch = "裏の面と大きさの違うクライアント領域への Present",

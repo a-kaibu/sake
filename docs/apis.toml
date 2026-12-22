@@ -2274,8 +2274,8 @@ verified = ["d3d9init.golden: viewport", "d3d9frame.golden: view.first, view.sma
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::Present"
-contract = "裏の面をクライアント領域の大きさのまま窓へ写して D3D_OK。最後のエラーを 0 にする。場面の中でも D3D_OK。"
-unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::PresentChain", "D3d9Case::PresentPart", "D3d9Case::PresentStretch", "D3d9Case::WindowMissing"]
+contract = "0 番の裏の面をクライアント領域の大きさのまま窓へ写して D3D_OK。裏の面が二つ以上なら、どの裏の面も一つ後の画素を、最後の裏の面は今まで表に出ていた画素を持つ。最後のエラーを 0 にする。場面の中でも D3D_OK。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::PresentPart", "D3d9Case::PresentStretch", "D3d9Case::WindowMissing"]
 verified = ["d3d9state.golden: present.inside, present, present.error, present.again, present.again.error, window.pixel"]
 
 [[api]]
@@ -12493,7 +12493,7 @@ contract = "参照を一つ減らして残りの数を返す。0 になれば HG
 unsupported = [
     "Ole32Case::NotStream",
 ]
-verified = ["olepicture.golden: picture.release"]
+verified = ["olepicture.golden: picture.release", "olebmp.golden: picture.release"]
 
 [[api]]
 module = "ole32"
@@ -12540,13 +12540,13 @@ verified = ["guidtext.golden: iid"]
 [[api]]
 module = "oleaut32"
 name = "IPicture::Release"
-contract = "参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない。"
+contract = "参照を一つ減らして残りの数を返す。0 になればビットマップを消す (先に DeleteObject で消してあれば何もしない)。最後のエラーは変えない。"
 unsupported = [
     "Oleaut32Case::NotPicture",
-    "Gdi32Case::DeletedPictureBitmap",
+    "Gdi32Case::ReusedPictureBitmap",
     "Gdi32Case::PictureBitmapSelectedInDc",
 ]
-verified = ["olepicture.golden: picture.release"]
+verified = ["olepicture.golden: picture.release", "olebmp.golden: picture.release"]
 
 [[api]]
 module = "oleaut32"
@@ -12610,10 +12610,11 @@ verified = ["olepicture.golden: type.hr"]
 [[api]]
 module = "oleaut32"
 name = "OleLoadPicture"
-contract = "CreateStreamOnHGlobal の流れの HGLOBAL の全てを baseline の JPEG として読み (libjpeg の整数の精密な逆 DCT・滑らかな色差の拡大・YCbCr の表と全ての画素が同じ)、下から上の 24 ビットの DIB のビットマップ (灰色も B=G=R の 24 ビット) の IPicture を参照 1 で作って *ppvObj に書き、S_OK。最後のエラーを 0 にする。流れの参照は増やさない。HIMETRIC の大きさは MulDiv(画素, 2540, 96)。oleaut32 の序数 418 でも import できる。"
+contract = "CreateStreamOnHGlobal の流れの HGLOBAL の全てを baseline の JPEG として読み (libjpeg の整数の精密な逆 DCT・滑らかな色差の拡大・YCbCr の表と全ての画素が同じ)、または 24 ビットか 32 ビットの BI_RGB の BMP として読み (lSize は 0 か流れの大きさ、fRunmode はどちらでもよい)、下から上の DIB のビットマップ (JPEG は灰色も B=G=R の 24 ビット、BMP は元のビットの数) の IPicture を参照 1 で作って *ppvObj に書き、S_OK。最後のエラーを 0 にする。流れの参照は増やさない。HIMETRIC の大きさは MulDiv(画素, 2540, 96)。oleaut32 の序数 418 でも import できる。"
 unsupported = [
     "Oleaut32Case::StreamNotFromHglobal",
-    "Oleaut32Case::NonzeroSizeArg",
+    "Oleaut32Case::BmpShape",
+    "Oleaut32Case::PartialSizeArg",
     "Oleaut32Case::RunMode",
     "Oleaut32Case::UnreadableIid",
     "Oleaut32Case::OtherPictureIid",
@@ -12622,8 +12623,6 @@ unsupported = [
     "Kernel32Case::NotGlobalBlock",
     "Kernel32Case::MoveablePointerAsHandle",
     "Oleaut32Case::PictureTooLarge",
-    "Gdi32Case::PictureTooLarge",
-    "Gdi32Case::PictureZeroOrTooLarge",
     "Ole32Case::NullOrUnwritableOut",
     "Oleaut32Case::HuffmanCodeBeyondLength",
     "Oleaut32Case::HuffmanCountMismatch",
@@ -12674,7 +12673,7 @@ unsupported = [
     "Oleaut32Case::DcDiffOver15Bits",
     "Oleaut32Case::AcPositionOver63",
 ]
-verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY"]
+verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY", "olebmp.golden: load, type.hr, object, bits, row"]
 
 [[api]]
 module = "oleaut32"
