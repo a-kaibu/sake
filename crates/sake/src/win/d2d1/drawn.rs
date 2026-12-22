@@ -70,10 +70,11 @@ impl Canvas {
             if !outline.finite() {
                 return Ok(Vec::new());
             }
-            contours.extend(match dashes.as_ref().filter(|dashes| !dashes.solid(course)) {
-                Some(dashes) => dashed((&outline, course), self.matrix, width, (look, dashes))?,
-                None => widened(&outline, self.matrix, width, look)?,
-            });
+            let edges = match &dashes {
+                Some(dashes) if !dashes.solid(course) => dashed((&outline, course), self.matrix, width, (look, dashes))?,
+                _ => widened(&outline, self.matrix, width, look)?,
+            };
+            contours.extend(edges);
         }
         self.traced(contours, true).map(Vec::from_iter)
     }

@@ -1,9 +1,10 @@
 //! 線の旗の読み方の証明。
 
-use super::{Flags, stretches};
+use super::{Flags, stretch};
 
 /// どの語でも、二つの桁だけが旗になる。
 #[kani::proof]
+#[kani::unwind(1)]
 fn d2d_marks_read_flags() {
     let flags: u32 = kani::any();
     let mark = Flags::of(flags);
@@ -12,19 +13,22 @@ fn d2d_marks_read_flags() {
     assert!((mark == Flags::PLAIN) == (flags & 3 == 0));
 }
 
-/// 四本までの線のどの旗でも、範囲の中は引く線だけで、範囲の外は引かない線だけ。隣り合う範囲の間には引かない線がある。
+/// 四本の線のどの旗と、どの始めの番号でも、範囲の中は引く線だけで、始めの番号から範囲までの間は引かない線だけ。範囲の次は引かない線か並びの端で、範囲が
+/// 無ければ引く線は残っていない。
 #[kani::proof]
 #[kani::unwind(6)]
 fn d2d_marks_split_runs() {
     let hidden: [bool; 4] = kani::any();
     let marks = hidden.map(|hidden| Flags { hidden, round: false });
-    let runs = stretches(&marks);
-    let mut at = 0;
-    for [from, to] in &runs {
-        assert!(from < to && *to <= 4);
-        assert!(*from >= at && (at == 0 || *from > at));
-        at = *to;
-    }
+    let from: usize = kani::any_where(|from| *from <= 4);
     let index: usize = kani::any_where(|index| *index < 4);
-    assert!(hidden[index] != runs.iter().any(|[from, to]| (*from..*to).contains(&index)));
+    match stretch(&marks, from) {
+        Some([start, end]) => {
+            assert!(from <= start && start < end && end <= 4);
+            assert!(!(start..end).contains(&index) || !hidden[index]);
+            assert!(!(from..start).contains(&index) || hidden[index]);
+            assert!(end == 4 || hidden[end]);
+        }
+        None => assert!(index < from || hidden[index]),
+    }
 }

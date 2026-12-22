@@ -1,7 +1,6 @@
 //! 図形の輪郭を線の太さだけ太らせて、縁の輪郭にする計算 (guest/d2dstroke.golden の trace.* と style.* の行)。
 
 use super::figure::{Contour, Kind, Outline, Piece, same};
-use super::marks::Run;
 use super::matrix::Matrix;
 use super::pen::{Cap, LOOSE, Pen, Stretch, Way};
 use super::rail::{Join, Rails, spot};
@@ -166,22 +165,34 @@ pub(super) fn widened(outline: &Outline, matrix: Matrix, width: Real, look: Look
     let Some(pen) = Pen::new(matrix, width)? else { return Ok(Vec::new()) };
     let round = matches!(outline.kind, Kind::Round(..));
     let look = if round { Look { join: Join::Round, ..look } } else { look };
-    Ok(outline.contours.iter().flat_map(Contour::joined).flat_map(|Run { contour, rims }| {
-        let ([start, finish], [begin, end]) = (rims, look.caps);
+    Ok(outline.contours.iter().flat_map(Contour::joined).flat_map(|run| {
+        let still = run.still(look.caps, look.dash);
+        let ([start, finish], [begin, end]) = (run.rims, look.caps);
+        let contour = run.contour;
         let look = Look { caps: [start.cap(begin, look.dash), finish.cap(end, look.dash)], ..look };
         let lines = stretched(&contour, matrix, round);
-        if lines.is_empty() && contour.pieces.is_empty() { Vec::new() } else { traced(&pen, &contour, (lines, matrix), look) }
+        if lines.is_empty() && contour.pieces.is_empty() {
+            return Vec::new();
+        }
+        match traced(&pen, &contour, (lines, matrix), look) {
+            Some(made) => made,
+            None => {
+                let tangent = Way { x: Double::of(matrix[0]), y: Double::of(matrix[1]) };
+                vec![spot(&pen, Way::straight(matrix, contour.start), tangent, still)]
+            }
+        }
     }).collect())
 }
 
 /// 輪郭 `contour` を移した線 `lines` を、ペン `pen` でなぞった縁の輪郭。
 ///
 /// # 契約
+/// - 拒む: どの線も飛ばすほど短ければ `None`
 /// - 後: 線を囲む輪郭と、平らでない始めの端があればその輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn(&Pen, &Contour, (Vec<Line>, [Real; 6]), Look) -> Vec<Contour>)]
-fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Look { caps: [begin, finish], join, .. }: Look) -> Vec<Contour> {
+#[flux_rs::spec(fn(&Pen, &Contour, (Vec<Line>, [Real; 6]), Look) -> Option<Vec<Contour>>)]
+fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Look { caps: [begin, finish], join, .. }: Look) -> Option<Vec<Contour>> {
     let start = Way::straight(matrix, contour.start);
     let mut rails: Option<(Rails, Way, bool)> = None;
     let (mut at, mut heading) = (start, Way::NONE);
@@ -215,10 +226,7 @@ fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Lo
         }
         (heading, at) = (out, line.end());
     }
-    let Some((mut rails, first, round)) = rails else {
-        let tangent = Way { x: Double::of(matrix[0]), y: Double::of(matrix[1]) };
-        return vec![spot(pen, start, tangent, if contour.closed { [Cap::Round; 2] } else { [begin, finish] })];
-    };
+    let (mut rails, first, round) = rails?;
     let [right, left] = rails.starts();
     if contour.closed {
         rails.at = start;
@@ -228,9 +236,9 @@ fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Lo
     let last = if contour.closed { Cap::Flat } else { finish }.lines(at, ends, pen.ahead(rails.aim));
     let body = rails.contour(&[Stretch::Line(left)], &last);
     if contour.closed || begin == Cap::Flat {
-        return vec![body];
+        return Some(vec![body]);
     }
     let cap = begin.lines(start, [right, left], -pen.ahead(pen.aim(first)));
     let pieces = cap.iter().chain(&[Stretch::Line(right)]).map(Stretch::piece).collect();
-    vec![body, Contour { start: right.point(), pieces, marks: Vec::new(), closed: false, filled: true }]
+    Some(vec![body, Contour { start: right.point(), pieces, marks: Vec::new(), closed: false, filled: true }])
 }

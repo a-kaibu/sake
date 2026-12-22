@@ -30,7 +30,7 @@ impl Dashes {
     /// - 後: 点と間の長さとずれ @test(sake::guests d2dstroke::the_default_host_matches_windows)
     pub(super) fn of(stroke: &Stroke) -> Option<Dashes> {
         let lengths: Vec<Real> = stroke.dashes.iter().copied().map(Real::from_bits).collect();
-        (!lengths.is_empty()).then(|| Dashes { lengths, offset: stroke.offset })
+        (!lengths.is_empty()).then_some(Dashes { lengths, offset: stroke.offset })
     }
 
     /// 種類 `course` の輪郭を、点線でなく実線で引くか。
@@ -388,6 +388,9 @@ impl<'a> Seam<'a> {
     ///
     /// # 契約
     /// - 後: 始めの線の並びの始めの点と、最後の線の並びの最後の点から決める @test(sake::guests d2ddash::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 並びはどれでも (端を見るだけ)
+    #[flux_rs::spec(fn(&[Thread]) -> Seam)]
     fn of(threads: &'a [Thread]) -> Seam<'a> {
         let (first, last) = (threads.first(), threads.last());
         Seam {
@@ -424,7 +427,7 @@ impl Thread {
     /// 点を太らせた縁の輪郭。`seam` は輪郭の始めの点のつながり方。
     ///
     /// # 契約
-    /// - 後: 点ごとの輪郭と、始めの端の輪郭。線の無い輪郭は、始めが点なら端の形だけ @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    /// - 後: 点ごとの輪郭と、始めの端の輪郭。線の無い輪郭は、始めが点なら端の形だけ。形は [`Run::still`] @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn(&Self, (&Pen, [Real; 6], Join), Seam, Look) -> Vec<Contour>)]
@@ -438,8 +441,7 @@ impl Thread {
             }
             let [xx, xy, ..] = matrix;
             let tangent = Way { x: Double::of(xx), y: Double::of(xy) };
-            let caps = if contour.closed { [Cap::Round; 2] } else { [start.cap(begin, cap), end.cap(finish, cap)] };
-            return vec![spot(pen, Way::straight(matrix, contour.start), tangent, caps)];
+            return vec![spot(pen, Way::straight(matrix, contour.start), tangent, self.run.still(look.caps, cap))];
         };
         let closed = contour.closed || end == Rim::Seam;
         let tracer = Tracer { pen, edges, join, closed, head: seam.head };

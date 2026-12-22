@@ -167,6 +167,9 @@ impl Slant {
     ///
     /// # 契約
     /// - 後: 切り捨てる向きは 0、最も近い段へ丸める向きは 1/2 @test(sake::guests d2dedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 向きはどれでも (選ぶだけ)
+    #[flux_rs::spec(fn(&Self) -> [Double; 2])]
     const fn rounding(&self) -> [Double; 2] {
         let (zero, half) = (Double::ZERO, Double::exact(0.5));
         match self {

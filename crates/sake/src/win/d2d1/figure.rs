@@ -244,12 +244,15 @@ impl Outline {
     /// 今の輪郭を終える。
     ///
     /// # 契約
-    /// - 後: `closed` なら、今の旗の線で始めの点へつなぐ @test(sake::guests d2dgeom::the_default_host_matches_windows)
+    /// - 後: `closed` なら、今の旗の線で始めの点へつなぎ、始めの点の角を丸めるかも今の旗で決める @test(sake::guests d2dgeom::the_default_host_matches_windows)
     /// - 変える: self
     pub(super) fn end(&mut self, closed: bool) {
         if let Some(contour) = self.contours.last_mut() {
             contour.closed = closed;
             contour.marks.push(self.mark);
+            if closed && let Some(first) = contour.marks.first_mut() {
+                first.round = self.mark.round;
+            }
         }
     }
 }
@@ -329,13 +332,21 @@ impl Outline {
         self.contours.iter().all(|contour| finite(&[contour.start]) && contour.pieces.iter().all(|piece| finite(piece.points())))
     }
 
+    /// 塗る輪郭の並び。
+    ///
+    /// # 契約
+    /// - 後: 塗らない輪郭は無い @test(sake::guests d2dgeom::the_default_host_matches_windows)
+    fn filled(&self) -> impl Iterator<Item = &Contour> {
+        self.contours.iter().filter(|contour| contour.filled)
+    }
+
     /// 塗る輪郭の点の全て。
     ///
     /// # 契約
     /// - 後: 塗らない輪郭の点は無い @test(sake::guests d2dgeom::the_default_host_matches_windows)
     fn points(&self) -> Vec<Point> {
         let mut points = Vec::new();
-        for contour in self.contours.iter().filter(|contour| contour.filled) {
+        for contour in self.filled() {
             points.push(contour.start);
             for piece in &contour.pieces {
                 points.extend(piece.points());
@@ -349,7 +360,7 @@ impl Outline {
     /// # 契約
     /// - 後: 塗る輪郭に曲線が一つでもあれば `true` @test(sake::guests d2dgeom::the_default_host_matches_windows)
     fn curved(&self) -> bool {
-        self.contours.iter().any(|contour| contour.filled && contour.pieces.iter().any(|piece| matches!(piece, Piece::Curve(_))))
+        self.filled().any(|contour| contour.pieces.iter().any(|piece| matches!(piece, Piece::Curve(_))))
     }
 }
 
@@ -457,7 +468,7 @@ impl Figure {
             GUARD.below(along.abs())
         });
         if finite(&points) && far(false) && far(true) {
-            return fenced(&outline.contours, if smooth { Grid::SmoothCut } else { Grid::Whole });
+            return fenced(&outline, if smooth { Grid::SmoothCut } else { Grid::Whole });
         }
         let made = if beyond(&points, REACH) && !outline.curved() { straight(&outline, stages, smooth)? } else { bent(&outline, stages, smooth, seen) };
         made.ok_or(D2d1Case::WideDrawing)
@@ -529,7 +540,7 @@ type Laid = Option<Vec<Vec<Mark>>>;
 fn straight(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool) -> Result<Laid, D2d1Case> {
     let own = stages.iter().copied().reduce(product);
     let whole = own.map_or(last, |own| product(own, last));
-    let shapes: Vec<Vec<Point>> = outline.contours.iter().filter(|contour| contour.filled).map(|contour| {
+    let shapes: Vec<Vec<Point>> = outline.filled().map(|contour| {
         core::iter::once(contour.start).chain(contour.pieces.iter().map(Piece::last)).collect()
     }).collect();
     let through = |points: &[Point], matrix: Matrix| -> Vec<Point> { points.iter().map(|point| moved(matrix, *point)).collect() };
@@ -554,14 +565,14 @@ fn straight(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool
     Ok(Some(own.iter().map(|points| marks(through(points, last), grid)).collect()))
 }
 
-/// 塗る先の画素の座標の輪郭 `contours` を、曲線を先に線に分けてから [`GUARD`] で切り、決まり `grid` の格子に置いた多角形。
+/// 塗る先の画素の座標の輪郭 `outline` を、曲線を先に線に分けてから [`GUARD`] で切り、決まり `grid` の格子に置いた多角形。
 ///
 /// # 契約
 /// - 拒む: [`guarded`] の断る線は `WideDrawing`
 /// - 後: 塗る輪郭ごとの、縦、横の順に切った多角形 @test(sake::guests d2dedge::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Contour], Grid) -> Result<Vec<Vec<[i32; 2]>>, D2d1Case>)]
-fn fenced(contours: &[Contour], grid: Grid) -> Result<Vec<Vec<Mark>>, D2d1Case> {
-    contours.iter().filter(|contour| contour.filled).map(|contour| {
+#[flux_rs::spec(fn(&Outline, Grid) -> Result<Vec<Vec<[i32; 2]>>, D2d1Case>)]
+fn fenced(outline: &Outline, grid: Grid) -> Result<Vec<Vec<Mark>>, D2d1Case> {
+    outline.filled().map(|contour| {
         Ok(guarded(&guarded(&polygon(contour), true)?, false)?.into_iter().map(|point| grid.mark(point)).collect())
     }).collect()
 }
@@ -586,7 +597,7 @@ fn bent(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool, se
     let wide = beyond(&points, REACH);
     let cut = if smooth { Grid::SmoothCut } else { Grid::Whole };
     if wide && diagonal(&points, REACH) {
-        return fenced(&placed.contours, cut).ok();
+        return fenced(&placed, cut).ok();
     }
     if wide {
         placed.contours = held(placed.contours, REACH);
@@ -597,7 +608,7 @@ fn bent(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool, se
     let grid = if smooth && !wide { Grid::Smooth } else { cut };
     let edge = if smooth { 8 } else { 0 };
     let [right, bottom] = seen.map(|side| side.min(i32::MAX.cast_unsigned()).cast_signed().saturating_mul(16).saturating_add(edge));
-    let polygons = placed.contours.iter().filter(|contour| contour.filled).map(|contour| {
+    let polygons = placed.filled().map(|contour| {
         let mut at = grid.mark(contour.start);
         let mut points = vec![at];
         for piece in &contour.pieces {

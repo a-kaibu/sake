@@ -65,28 +65,39 @@ pub(super) struct Run {
     pub(super) rims: [Rim; 2],
 }
 
+impl Run {
+    /// 長さの無い線の並びの、始めと終わりの端の形。`whole` は輪郭の両端、`dash` は点線の端。
+    ///
+    /// # 契約
+    /// - 後: 閉じた輪郭は丸い。引かない線の次から始まる並びの始めは平らで、終わりの側だけを描く @test(sake::guests d2dmark::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 端はどれでも (選ぶだけ)
+    #[flux_rs::spec(fn(&Self, [Cap; 2], Cap) -> [Cap; 2])]
+    pub(super) fn still(&self, [begin, finish]: [Cap; 2], dash: Cap) -> [Cap; 2] {
+        let [start, end] = self.rims;
+        if self.contour.closed { [Cap::Round; 2] } else { [start.cap(begin, Cap::Flat), end.cap(finish, dash)] }
+    }
+}
+
 /// 続けて引く線の番号の範囲 (始めと、終わりの次)。
 type Stretched = [usize; 2];
 
-/// 線の旗の並び `marks` の、続けて引く線の範囲の並び。
+/// 線の旗の並び `marks` の `from` 番目からの、初めの続けて引く線の範囲。
 ///
 /// # 契約
-/// - 後: どの範囲にも縁を引かない線は無く、範囲の前後は端か縁を引かない線 @kani(d2d_marks_split_runs)
-#[flux_rs::spec(fn(&[Flags]) -> Vec<[usize; 2]>)]
-fn stretches(marks: &[Flags]) -> Vec<Stretched> {
-    let mut found: Vec<Stretched> = Vec::new();
-    let mut open = false;
-    for (index, mark) in marks.iter().enumerate() {
-        let next = index.saturating_add(1);
-        if !mark.hidden {
-            match found.last_mut() {
-                Some([_, end]) if open => *end = next,
-                _ => found.push([index, next]),
-            }
+/// - 拒む: 引く線が残っていなければ `None`
+/// - 後: 範囲の中は引く線だけで、範囲の前と次は引かない線か並びの端 @kani(d2d_marks_split_runs)
+#[flux_rs::spec(fn(&[Flags], usize) -> Option<[usize; 2]>)]
+fn stretch(marks: &[Flags], from: usize) -> Option<Stretched> {
+    let mut start = None;
+    for (index, mark) in marks.iter().enumerate().skip(from) {
+        match start {
+            None if !mark.hidden => start = Some(index),
+            Some(first) if mark.hidden => return Some([first, index]),
+            _ => {}
         }
-        open = !mark.hidden;
     }
-    found
+    start.map(|first| [first, marks.len()])
 }
 
 impl Contour {
@@ -106,22 +117,22 @@ impl Contour {
     /// # 契約
     /// - 後: 引かない線が無ければ元の輪郭が一つ。あれば、続けて引く線ごとの開いた輪郭を、輪郭の始めから順に @test(sake::guests d2ddash::the_default_host_matches_windows)
     pub(super) fn runs(&self) -> Vec<Run> {
-        if !self.marks.iter().any(|mark| mark.hidden) {
-            return vec![Run { contour: self.clone(), rims: [Rim::Whole; 2] }];
-        }
         let mut pieces = self.pieces.clone();
         let end = pieces.last().map_or(self.start, Piece::last);
         if self.closed && !same(end, self.start) {
             pieces.push(Piece::Line(self.start));
         }
         let marks: Vec<Flags> = (0..pieces.len()).map(|index| self.mark(index)).collect();
+        if !marks.iter().any(|mark| mark.hidden) {
+            return vec![Run { contour: self.clone(), rims: [Rim::Whole; 2] }];
+        }
         let across = marks.first().zip(marks.last()).is_some_and(|(first, last)| !first.hidden && !last.hidden);
         let edge = match (self.closed, across) {
             (false, _) => Rim::Whole,
             (true, true) => Rim::Seam,
             (true, false) => Rim::Gap,
         };
-        stretches(&marks).into_iter().map(|[from, to]| {
+        core::iter::successors(stretch(&marks, 0), |[_, to]| stretch(&marks, *to)).map(|[from, to]| {
             let start = from.checked_sub(1).and_then(|index| pieces.get(index)).map_or(self.start, Piece::last);
             let contour = Contour {
                 start,
