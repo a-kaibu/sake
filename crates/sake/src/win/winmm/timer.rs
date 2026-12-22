@@ -129,8 +129,8 @@ impl Periods {
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
 #[flux_rs::sig(fn(u64, NonZeroU64) -> u64)]
-pub(in crate::win) const fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
-    (now.saturating_add(TICK_PHASE_NANOS) / interval.get()).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
+pub(in crate::win) fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
+    (now.saturating_add(TICK_PHASE_NANOS) / interval).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
 }
 
 /// [`Periods::expiry`] の計算: 位相を足した `due` を `interval` で切り上げ、位相を戻したナノ秒。

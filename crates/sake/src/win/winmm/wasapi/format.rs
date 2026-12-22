@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn the_mix_format_reads_back_as_an_accepted_float() {
         let bytes = mix();
-        let (plain, extra) = bytes.split_first_chunk::<PLAIN_LEN>().map(|(plain, rest)| (*plain, rest.first_chunk::<22>().copied())).unwrap_or_default();
+        let (plain, extra) = bytes.split_first_chunk::<PLAIN_LEN>().map_or_default(|(plain, rest)| (*plain, rest.first_chunk::<22>().copied()));
         assert_eq!(bytes.len(), 40);
         assert_eq!(Shape::read(&plain, extra.as_ref()).map(Shape::verdict), Some(Ok(Verdict::Accepted(Sample::Float))));
         assert_eq!(Shape::read(&plain, None), None);

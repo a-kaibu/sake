@@ -377,14 +377,13 @@ pub(in crate::win) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, 
     if Thing::Enumerator.face(wanted) != Face::Main {
         return Ok(None);
     }
-    let enumerator = match ctx.dll().audio.enumerator {
-        Some(enumerator) => enumerator,
-        None => {
-            // 初めの参照は Windows が持ち続ける。
-            let enumerator = make(ctx, Thing::Enumerator)?;
-            ctx.dll_mut().audio.enumerator = Some(enumerator);
-            enumerator
-        }
+    let enumerator = if let Some(enumerator) = ctx.dll().audio.enumerator {
+        enumerator
+    } else {
+        // 初めの参照は Windows が持ち続ける。
+        let enumerator = make(ctx, Thing::Enumerator)?;
+        ctx.dll_mut().audio.enumerator = Some(enumerator);
+        enumerator
     };
     ctx.dll_mut().audio.things.counted_add(enumerator)?;
     Ok(Some(enumerator))

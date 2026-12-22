@@ -183,13 +183,13 @@ pub(in crate::win) const fn unloaded(only_measured: bool) -> Unloaded {
     if only_measured { Unloaded::Absent } else { Unloaded::Refused }
 }
 
-/// 互換層が名前 `module` の DLL を作るか (関数の表に関数があるか、読み込みとウィンドウのクラスだけを作る
+/// 互換層が名前 `module` の DLL を作るか ([`crate::win::api::Dll`] にあるか、読み込みとウィンドウのクラスだけを作る
 /// [`super::dynamic::CLASS_DLLS`] の DLL か)。
 ///
 /// # 契約
-/// - 後: どれかの表に `module` の関数があるか、クラスだけの DLL なら true @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
+/// - 後: `module` が関数かインターフェイスを作る DLL か、クラスだけの DLL なら true @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
 pub(in crate::win) fn served(module: &str) -> bool {
-    crate::win::api::Dll::named(module).is_some_and(|dll| dll.tables().iter().any(|apis| !apis.is_empty()))
+    crate::win::api::Dll::named(module).is_some()
         || super::dynamic::CLASS_DLLS.iter().any(|class| class.name == module)
 }
 

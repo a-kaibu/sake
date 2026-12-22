@@ -58,7 +58,7 @@ impl Property {
     ///
     /// 篩型で絞らない: 束と番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&[u8; 16], u32) -> Option<Property>)]
-    fn of(set: &[u8; 16], number: u32) -> Option<Property> {
+    const fn of(set: &[u8; 16], number: u32) -> Option<Property> {
         match (*set, number) {
             (DEVICE_KEYS, 2) => Some(Property::Description),
             (DEVICE_KEYS, 14) => Some(Property::FullName),

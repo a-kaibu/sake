@@ -288,12 +288,11 @@ impl Stream {
     #[flux_rs::spec(fn(&mut Self, u32, Option<&[u8]>))]
     pub(super) fn append(&mut self, frames: u32, bytes: Option<&[u8]>) {
         self.queued = self.queued.saturating_add(frames);
-        match bytes {
-            Some(bytes) => self.queue.extend(self.sample.sixteen(bytes)),
-            None => {
-                let silent = host_len(frames).saturating_mul(KEPT_FRAME);
-                self.queue.extend(core::iter::repeat_n(0u8, silent));
-            }
+        if let Some(bytes) = bytes {
+            self.queue.extend(self.sample.sixteen(bytes));
+        } else {
+            let silent = host_len(frames).saturating_mul(KEPT_FRAME);
+            self.queue.extend(core::iter::repeat_n(0u8, silent));
         }
     }
 }

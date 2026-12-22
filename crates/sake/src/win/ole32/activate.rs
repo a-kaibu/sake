@@ -244,15 +244,14 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
         Some(Refusal::NullOut) => return Ok(Reply::Return(Refusal::NullOut.answer())),
         Some(Refusal::NotInitialized) => (Refusal::NotInitialized.answer(), 0, first.then_some(WinError::SUCCESS)),
         Some(refused @ (Refusal::NotRegistered(_) | Refusal::NoAggregation)) => {
-            let error = match refused {
-                Refusal::NotRegistered(error) => error,
-                _ => {
-                    let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
-                    if !class.refuses_aggregation() {
-                        return Err(unsupported(API, Ole32Case::UnmeasuredActivation));
-                    }
-                    WinError::SXS_KEY_NOT_FOUND
+            let error = if let Refusal::NotRegistered(error) = refused {
+                error
+            } else {
+                let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
+                if !class.refuses_aggregation() {
+                    return Err(unsupported(API, Ole32Case::UnmeasuredActivation));
                 }
+                WinError::SXS_KEY_NOT_FOUND
             };
             // クラスを探すまでに載せる DLL は測っていない。
             ctx.parts().1.deeds.mark(Deed::Unmeasured);

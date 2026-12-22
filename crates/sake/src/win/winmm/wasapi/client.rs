@@ -426,18 +426,15 @@ pub(super) fn get_service(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (u32, 
             return Err(unsupported(API, WinmmCase::AudioInterface));
         }
     }
-    let render = match held {
-        Some(render) => {
-            ctx.dll_mut().audio.things.counted_add(render)?;
-            render
-        }
-        None => {
-            let render = make(ctx, Thing::Render(client))?;
-            let audio = &mut ctx.dll_mut().audio;
-            audio.things.counted_add(client)?;
-            audio.streams.get_mut(&client).ok_or(state("用意した流れが無い"))?.render = Some(render);
-            render
-        }
+    let render = if let Some(render) = held {
+        ctx.dll_mut().audio.things.counted_add(render)?;
+        render
+    } else {
+        let render = make(ctx, Thing::Render(client))?;
+        let audio = &mut ctx.dll_mut().audio;
+        audio.things.counted_add(client)?;
+        audio.streams.get_mut(&client).ok_or(state("用意した流れが無い"))?.render = Some(render);
+        render
     };
     put(ctx, API, out, &render.to_le_bytes())?;
     Ok(Reply::Return(S_OK))

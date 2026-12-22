@@ -52,8 +52,8 @@ pub(in crate::win) struct Cycles {
 ///
 /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
 #[flux_rs::sig(fn(u64, NonZeroU64, u64) -> u64)]
-const fn next_due(due: u64, period: NonZeroU64, after: u64) -> u64 {
-    let periods = (after.saturating_sub(due) / period.get()).saturating_add(1);
+fn next_due(due: u64, period: NonZeroU64, after: u64) -> u64 {
+    let periods = (after.saturating_sub(due) / period).saturating_add(1);
     due.saturating_add(periods.saturating_mul(period.get()))
 }
 
@@ -86,7 +86,7 @@ impl Pace {
     ///
     /// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
     #[flux_rs::spec(fn(&Pace, u64) -> Option<Renewal>)]
-    const fn renewal(&self, now: u64) -> Option<Renewal> {
+    fn renewal(&self, now: u64) -> Option<Renewal> {
         let expiry = self.expiry();
         if expiry > now {
             return None;
