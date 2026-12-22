@@ -663,7 +663,12 @@ sake-mpeg1 frame::tests::rows_are_cut_from_the_whole_picture
 sake-mpeg1 frame::tests::scaling_in_sixteen_bits_is_exact
 sake-mpeg1 frame::tests::sizes_round_up_to_macroblocks
 sake-mpeg1 motion::tests::vectors_wrap_into_their_reach
+sake-mpeg1 system::tests::a_tail_splits_from_its_first_packet
+sake-mpeg1 system::tests::any_cut_of_the_stream_splits_the_same
 sake-mpeg1 system::tests::packets_split_by_their_stream
+sake-mpeg1 system::tests::the_heads_tell_the_speed_and_the_streams
+sake-mpeg1 video::times::tests::a_time_belongs_to_the_first_picture_of_its_packet
+sake-mpeg1 video::times::tests::the_last_picture_is_the_last_shown
 sake-node::mac mac::a_mac_loop_on_node_stays_translated
 sake-node::mac mac::a_wide_product_on_node_is_computed_by_the_host
 sake-node::mac mac::every_mac_program_on_node_ends_as_on_macos

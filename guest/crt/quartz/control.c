@@ -100,6 +100,8 @@ static BOOL wait_ready(GRAPH *graph) {
     }
     return TRUE;
 }
+/* 用意が済んでから、用意を終えた知らせを並べるまでのミリ秒。 */
+#define NOTICE_DELAY 10u
 /* 全てのフィルタを、流れの時刻 `reached` から走らせる。錠の中で呼ぶ。 */
 static void roll(GRAPH *graph) {
     graph->start = clock_now(graph) - graph->reached;
@@ -110,6 +112,8 @@ static void roll(GRAPH *graph) {
 static DWORD WINAPI starter_thread(void *parameter) {
     GRAPH *graph = parameter;
     if (!wait_ready(graph)) { return 0; }
+    /* 一時停止だけなら、GetState は用意の済んだ時に答え、知らせはその後に届く。 */
+    if (graph->state == PAUSED && WaitForSingleObject(graph->cancelled, NOTICE_DELAY) == 0) { return 0; }
     EnterCriticalSection(&graph->lock);
     if (WaitForSingleObject(graph->cancelled, 0) != 0) {
         announce(graph, EC_PAUSED, S_OK, 0);
