@@ -28,6 +28,9 @@
 //!   どちらも走らせず、PR が残していたときは、残したものが他の PR から見えなかった。
 //! - 性能のゲートと体験版は、その基準・台本・測る仕掛けを変えた PR と毎朝だけ走らせる (こた 2026-12-22「もっと！ドラスティックに」。
 //!   どちらも 6〜9 分かかり、製品を変えた全ての PR で走らせていた)。
+//! - Windows の実機のジョブは、変えたゲストと、前に動かすゲストだけを native-guest で作る。道具は main の run が源のハッシュの名前で残し、PR は
+//!   Rust のツールチェーンも入れない (2026-12-22、ツールチェーンと途中結果の用意に 40 秒、全てのゲストを sake-testkit に埋め込むのに 30〜50 秒かけて
+//!   いた)。sake の実ホストは別のジョブ (sake-windows) にする (実機の比較が sake のリリースのビルドを 1〜2 分半待っていた)。
 //! - Windows の sake の実ホストは、main の run が動かさないときも作って途中結果に残す (手元の Linux で、一から 94 秒が変えた所だけの 8 秒になる)。
 //! - 選び方の自己試験 (test_affected.py・test_build_cache.py) を CI が走らせる。
 //! - Windows でだけ作られる製品のコードは sake-host-native にだけ置く: sake の実ホストを Windows で動かすのは、この crate
@@ -41,23 +44,24 @@ const NIGHTLY: &str = ".github/workflows/nightly.yml";
 const AFFECTED: &str = "scripts/ci/affected.py";
 const CHECK_BASE: &str = "scripts/ci/check-base.sh";
 /// scope の答えで走るジョブ。
-const CHOSEN: [&str; 8] = ["windows", "trials", "oracle", "bench", "kani", "flux", "wasm", "arm64"];
+const CHOSEN: [&str; 9] = ["windows", "sake-windows", "trials", "oracle", "bench", "kani", "flux", "wasm", "arm64"];
 /// Chrome で動かす製品は main の push でも作る。
 const WASM_ON_PUSH: &str = "needs.scope.outputs.checked == 'true'";
 /// Chrome で動かす製品を配る設定で作る段。
 const WASM: &str = "        run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked\n";
 /// ジョブの中で変えた所だけを選ぶ検査: (ジョブ, 走らせる段, 選ぶ台本, 選ぶ呼び出し)。
-const SELECTING: [(&str, &str, &str, &str); 5] = [
+const SELECTING: [(&str, &str, &str, &str); 6] = [
     ("lint", "run: scripts/ci/test.sh lint", "scripts/ci/test.sh", "affected.py lint \"$CHECK_BASE\""),
     ("test", "run: scripts/ci/test.sh product", "scripts/ci/test.sh", "affected.py tests \"$CHECK_BASE\""),
-    ("windows", "run: scripts/ci/windows.sh", "scripts/ci/windows.sh", "affected.py windows \"$CHECK_BASE\""),
+    ("windows", "run: scripts/ci/windows.sh", GUESTS_SH, "affected.py windows \"$CHECK_BASE\""),
+    ("sake-windows", "run: scripts/ci/sake-windows.sh", GUESTS_SH, "affected.py windows \"$CHECK_BASE\""),
     ("flux", "run: scripts/ci/flux.sh", "scripts/ci/flux.sh", "affected.py flux \"$CHECK_BASE\""),
     ("kani", "run: python3 -B scripts/ci/kani.py \"$CHECK_BASE\"", "scripts/ci/kani.py", "affected.select_proofs("),
 ];
 /// PR は合流のコミットとその親だけを取り出す (全ての枝の履歴を取ると 7〜9 秒)。main の push は、最後に成功した run のコミットまで辿る。
 const DEPTH: &str = "fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}\n";
 /// 途中結果を引き継ぐジョブ。
-const KEPT: [&str; 4] = ["lint", "clippy", "test", "windows"];
+const KEPT: [&str; 5] = ["lint", "clippy", "test", "windows", "sake-windows"];
 /// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
 const RARE: [&str; 2] = [
     "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|trial-stages\\.tsv|kikizake\\.rev)$|docs/trial-scenes/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
@@ -115,7 +119,16 @@ const KANI_READY: &str = "if [ ! -x \"$home/bin/cbmc\" ] || [ ! -x \"$home/toolc
 const TOOL_PATH: &str = "export CARGO_INCREMENTAL=0\nunset RUSTC_WRAPPER\nscripts/ci/flux-tool.sh\nsysroot=\"${FLUX_HOME:-$HOME/.flux}/sysroot\"\n";
 const TOOL_BIN: &str = "\nexport PATH=\"$sysroot/bin:$PATH\"\n";
 /// Windows の sake の実ホストは main の run がいつも作り、PR はその途中結果から変えた所だけを作り直す。
-const HOSTED: &str = "    if [ -z \"$hosted\" ] && [ \"${GITHUB_REF:-}\" != refs/heads/main ]; then return 0; fi\n    export CARGO_PROFILE_RELEASE_LTO=off\n";
+const HOSTED: [&str; 3] = ["\nexport CARGO_PROFILE_RELEASE_LTO=off\n", "cargo build -q --locked --release -p sake-cli\n", "\nif [ -z \"$hosted\" ]; then\n"];
+const HOSTED_ON_MAIN: &str = "&& (needs.scope.outputs.ready == 'true' && needs.scope.outputs.sake-windows == 'true' || github.ref == 'refs/heads/main')";
+const SAKE_WINDOWS_SH: &str = "scripts/ci/sake-windows.sh";
+/// Windows の二つのジョブが読み込む手順。
+const GUESTS_SH: &str = "scripts/ci/windows-guests.sh";
+/// ゲストを作って動かす道具は、源のハッシュの名前で残したものがあれば作らない。
+const NATIVE_GUEST_SH: &str = "scripts/ci/native-guest.sh";
+const TOOL_READY: [&str; 3] = ["key=\"$(git rev-parse HEAD:crates/sake-guestbuild ", "\nif [ ! -x \"$tool\" ]; then\n", "rustup toolchain install\n"];
+/// 実機のジョブに要らないもの (Rust の用意と、全てのゲストを自分に埋め込む sake-testkit)。
+const HEAVY: [&str; 3] = ["rustup toolchain install", "cargo ", "sake-testkit"];
 const WINDOWS_SH: &str = "scripts/ci/windows.sh";
 /// 選び方の自己試験の段。
 const SELF_TESTS: &str = "        run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py\n";
@@ -223,7 +236,7 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
             report.add(path, 1, "sake の単体試験を、試験の実行ファイルとして作る (sake の全てを二度コンパイルし、PR の試験が 40 秒長くなる)");
         }
     }
-    if !job(ci, "windows").split_once("    steps:\n").is_some_and(|(settings, _)| settings.contains(UTF8)) {
+    if ["windows", "sake-windows"].iter().any(|name| !job(ci, name).split_once("    steps:\n").is_some_and(|(settings, _)| settings.contains(UTF8))) {
         report.add(CI, 1, "Windows のジョブの全ての段の Python を UTF-8 にしない (PYTHONUTF8、既定の 1252 は日本語の行で落ちる)");
     }
     if !repo.text(AFFECTED).contains(TRUSTED) {
@@ -253,8 +266,13 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     if !in_order(repo.text(FLUX_SH), &[TOOL_PATH, TOOL_BIN, "\nRUSTFLAGS=\"-L $lib\" cargo flux "]) {
         report.add(FLUX_SH, 1, "増分ビルドの設定を外してから (検査器は受けない)、cargo flux を、flux-main の残した ~/.flux の中から見つけない (~/.cargo/bin の写しはキャッシュに無く、PR の flux が全て落ちる)");
     }
-    if !repo.text(WINDOWS_SH).contains(HOSTED) {
-        report.add(WINDOWS_SH, 1, "main の run が sake の実ホストの途中結果を残さないか、crate の中の LTO をする (実ホストを変えた PR が 3〜6 分かけて一から作る)");
+    if !in_order(repo.text(SAKE_WINDOWS_SH), &HOSTED) || !job(ci, "sake-windows").contains(HOSTED_ON_MAIN) {
+        report.add(SAKE_WINDOWS_SH, 1, "main の run が sake の実ホストの途中結果を残さないか、crate の中の LTO をする (実ホストを変えた PR が 3〜6 分かけて一から作る)");
+    }
+    let steps = job(ci, "windows").lines().filter(|line| !line.trim_start().starts_with('#'));
+    let heavy = [WINDOWS_SH, GUESTS_SH].into_iter().flat_map(|path| repo.text(path).lines()).filter(|line| !line.starts_with('#')).chain(steps);
+    if !in_order(repo.text(NATIVE_GUEST_SH), &TOOL_READY) || heavy.into_iter().any(|line| HEAVY.iter().any(|tool| line.contains(tool))) {
+        report.add(NATIVE_GUEST_SH, 1, "Windows の実機のジョブが、変えたゲストを作るだけのために Rust のツールチェーンを入れるか、sake-testkit を作る (PR ごとに 1〜2 分)");
     }
     if RARE.iter().any(|line| !repo.text(AFFECTED).contains(line)) {
         report.add(AFFECTED, 1, "性能のゲートと体験版を、その基準・台本・測る仕掛けを変えたときだけに限っていない (製品の変更の影響は毎朝の run が確かめる)");
@@ -321,9 +339,13 @@ pub(crate) const RULE: Rule = Rule {
         |repo| in_job(repo, "test", "run: scripts/ci/check-base.sh", "run: true"),
         |repo| in_job(repo, "flux", DEPTH, "\n"),
         |repo| in_job(repo, "lint", DEPTH, "fetch-depth: 0\n"),
-        |repo| repo.edit(WINDOWS_SH, |text| text.replace("affected.py windows", "affected.py jobs")),
-        |repo| repo.edit(WINDOWS_SH, |text| text.replace(" && [ \"${GITHUB_REF:-}\" != refs/heads/main ]", "")),
-        |repo| repo.edit(WINDOWS_SH, |text| text.replace("    export CARGO_PROFILE_RELEASE_LTO=off\n", "")),
+        |repo| repo.edit(GUESTS_SH, |text| text.replace("affected.py windows", "affected.py jobs")),
+        |repo| in_job(repo, "sake-windows", " || github.ref == 'refs/heads/main')", ")"),
+        |repo| repo.edit(SAKE_WINDOWS_SH, |text| text.replace("export CARGO_PROFILE_RELEASE_LTO=off\n", "")),
+        |repo| repo.edit(NATIVE_GUEST_SH, |text| text.replace("if [ ! -x \"$tool\" ]; then", "if true; then")),
+        |repo| in_job(repo, "windows", "      - run: python -B scripts/ci/build_cache.py fresh\n", "      - run: python -B scripts/ci/build_cache.py fresh\n      - run: rustup toolchain install\n"),
+        |repo| repo.append(GUESTS_SH, "cargo run -p sake-testkit --bin sake-guest -- \"$out\"\n"),
+        |repo| in_job(repo, "sake-windows", UTF8, ""),
         |repo| repo.edit("scripts/ci/kani.py", |text| text.replace("affected.select_proofs(", "all_proofs(")),
         |repo| in_job(repo, "lint", " -B scripts/ci/build_cache.py fresh", " --version"),
         |repo| in_job(repo, "test", TRIMMED, " --version\n"),

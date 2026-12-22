@@ -55,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 125] = [
+pub static INTERFACES: [&Interface; 137] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -181,6 +181,18 @@ pub static INTERFACES: [&Interface; 125] = [
     &crate::win::dwrite::vtables::IDWRITENUMBERSUBSTITUTION,
     &crate::win::dwrite::vtables::IDWRITEFACTORY_UNKNOWN,
     &crate::win::dwrite::vtables::IDWRITETEXTFORMAT_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTCOLLECTION3,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY2,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTLIST2,
+    &crate::win::dwrite::fontvtables::IDWRITEFONT3,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFACE7,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFACEREFERENCE,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFILE,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
 ];
 
 /// インターフェイスの番号。

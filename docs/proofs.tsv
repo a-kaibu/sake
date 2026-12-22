@@ -219,6 +219,7 @@ d3d9_lock_rects	1	任意の 32 ビットの座標と大きさ
 d3d9_marker_answers	1	全ての計測の関数の種類と、道具を探したかの両方。最後のエラーの書き込みを除く
 d3d9_operand_counts	1	任意の 32 ビットの命令の語と四つの版
 d3d9_plain_elements	1	任意の要素の二語
+d3d9_plane_bases	4	least: 有限の単精度の位置の任意の三つ
 d3d9_present_round_trip	58	任意の 14 語
 d3d9_primitive_corners	1	numbers: 任意の種類と、2 の 30 乗より小さい番号
 d3d9_raster_wraps	1	毎秒 64 枚の、一枚の中の任意の二つの時刻
@@ -319,27 +320,52 @@ dsound_stage	1	装置の段 2 通り
 duplicate_options	1	options_of の全ての u32 の旗。
 duplicate_sizes	1	blocks の duplicate_size: 任意の長さ。終わりの 0 まで入る大きさで、32 ビットに収まらなければ拒む
 dwrite_choice_steps	3	九つの性質と任意の 32 ビットの値の、二つの続く設定
+dwrite_design_metrics	5	全ての 16 ビットの箱・送り・高さ
 dwrite_design_ranges	1	四つの値の全ての 32 ビットの語
+dwrite_design_words	11	全ての 16 ビットの 10 語
+dwrite_face_ids	17	全ての 128 ビットの IID
+dwrite_face_keys	4	四つの行と三つの模倣
 dwrite_factory_ids	17	全ての 128 ビットの IID
+dwrite_family_ids	17	全ての 128 ビットの IID
+dwrite_family_models	1	全ての 32 ビットの番号
+dwrite_file_keys	19	12 バイトまでの全ての鍵
+dwrite_file_kinds	1	全ての 32 ビットの種類
 dwrite_first_works	5	任意の五つの仕事の並び
 dwrite_float_ranges	1	全ての 32 ビットの語
 dwrite_format_answers	3	受ける全ての選び方と五つの方法
 dwrite_format_ids	17	全ての 128 ビットの IID
 dwrite_format_words	21	全ての 32 ビットの語の並び
 dwrite_four_times	3	全ての正の単精度の語
+dwrite_information_ids	5	全ての 32 ビットの番号
+dwrite_known_glyphs	1	全ての 16 ビットの番号と 32 ビットの字の数
+dwrite_lent_tables	4	任意の三つの表と名前
 dwrite_locale_shapes	9	5 種の単位の 7 単位までの全ての名前
 dwrite_locale_stages	1	五つの所と、任意の区切りと数え方
 dwrite_locale_tags	9	5 種の単位の 7 単位までの全ての名前
 dwrite_locale_units	1	全ての 16 ビットの単位と、100 未満の数え方
+dwrite_look_answers	1	行の値と足した模倣の全ての 32 ビットの語
+dwrite_match_arrows	13	全ての 32 ビットの太さ・幅・傾きの二組
+dwrite_match_order	4	任意の形・模倣・合い方の三つの書体
+dwrite_match_simulations	1	全ての 32 ビットの太さ・幅・傾きと模倣の印
+dwrite_match_sort	6	四つの要素の全ての大小の並び
+dwrite_match_split	7	五つの要素の全ての大小の並び
 dwrite_name_copy	1	全ての 32 ビットの長さと大きさ
 dwrite_name_lengths	1	全ての usize の長さ
+dwrite_names_alike	4	ASCII の二文字の全ての名前の組
+dwrite_natural_modes	5	0 より大きく 100 より小さい全ての画素の数
 dwrite_params_answers	1	七つの値の全ての 32 ビットの語と八つの方法
 dwrite_params_ids	17	全ての 128 ビットの IID
 dwrite_params_ranges	1	七つの値の全ての 32 ビットの語と二つの並び
+dwrite_recommended_modes	6	全ての 32 ビットの設定・測り方と、分かれ目の両側と数でない値の画素の数
+dwrite_rounding	1	全ての有限の単精度の値
+dwrite_row_index	1	三つの要素と全ての 32 ビットの番号
+dwrite_single_ids	17	五つの種類と全ての 128 ビットの IID
 dwrite_spacing_ranges	1	五つの値の全ての 32 ビットの語
 dwrite_substitution_ids	17	全ての 128 ビットの IID
 dwrite_substitution_methods	1	全ての 32 ビットの番号
+dwrite_table_texts	4	ASCII の二文字の全ての文字列
 dwrite_trimming_ranges	1	三つの値の全ての 32 ビットの語
+dwrite_written_keys	19	全ての時刻と置き場所の外の道筋一つ
 dxgi_chain_descriptions	1	説明の 12 語の全ての値
 dxgi_chain_formats	1	全ての 32 ビットの形の番号
 dxgi_every_object_is_an_unknown	1	オブジェクトの全ての形と、名前のある全ての IID
