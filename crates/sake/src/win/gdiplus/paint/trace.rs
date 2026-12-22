@@ -208,6 +208,23 @@ impl Kept {
     }
 }
 
+/// 続く画素 `row` に、画素 `x` を足した範囲。
+///
+/// # 契約
+/// - 後: 空なら `x` だけ、他は `row` と `x` を含む最も狭い範囲 @test(sake::guests gdipdraw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 画素の位置はどの値でも (始まりが終わりを超えないことは範囲の型が決める)
+#[flux_rs::spec(fn(&Range<u32>, u32) -> Range<u32>)]
+const fn with(row: &Range<u32>, x: u32) -> Range<u32> {
+    let after = if x == u32::MAX { x } else { x + 1 };
+    if row.start == row.end {
+        return x..after;
+    }
+    let start = if row.start < x { row.start } else { x };
+    let end = if row.end > after { row.end } else { after };
+    start..end
+}
+
 /// 大きさ `size` の絵の、線 `from`-`to` の通る画素。行ごとの、続く画素。
 ///
 /// # 契約
@@ -251,8 +268,7 @@ pub(super) fn trace(from: Spot, to: Spot, size: (u32, u32)) -> Option<Vec<Range<
             drawing = true;
             let (x, y) = if steep { (aside, along) } else { (along, aside) };
             if let Some(row) = rows.get_mut(host_len(y)) {
-                let after = x.wrapping_add(1);
-                *row = if row.start == row.end { x..after } else { row.start.min(x)..row.end.max(after) };
+                *row = with(row, x);
             }
         }
         if walk.step() && drawing {
