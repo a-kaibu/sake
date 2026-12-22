@@ -395,7 +395,7 @@ fn main() {
         for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux", "wasm"}),
                               ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "kani", "flux", "wasm"}),
                               ({"crates/sake-new/build.rs": "x"}, {"flux", "wasm"}), ({"crates/sake-lint/src/new.rs": "x"}, set()), ({"crates/sake/tests/menu.rs": "x"}, {"test"}), ({"rust-toolchain.toml": "x"}, {"test", "windows", "sake-windows", "oracle", "kani", "flux", "wasm"}),
-                              ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/a/plan.txt": "x"}, {"trials", "stages"}), ({"docs/trial-stages.tsv": "x"}, {"trials", "stages"}), ({"docs/bench.json": "x"}, {"bench"}),
+                              ({"docs/api-evidence.toml": "y"}, set()), ({"docs/trial-bench/a.tsv": "x"}, {"trials"}), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/a/plan.txt": "x"}, {"trials", "stages"}), ({"docs/trial-stages.tsv": "x"}, {"trials", "stages"}), ({"docs/bench.json": "x"}, {"bench"}),
                               ({"crates/sake-linux/tests/arm64.rs": "x"}, {"arm64"}), ({"guest/linux/cat.c": "x"}, {"arm64"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"}), ({"crates/sake-host-native/src/lib.rs": "x"}, {"sake-windows", "flux"})):
             with self.subTest(files):
@@ -404,6 +404,15 @@ fn main() {
                 found = affected.jobs(change, affected.select_tests(change, TABLE), affected.select_proofs(change, table, list(table)))
                 self.assertEqual(set(found), names)
                 self.assertEqual({name for name, on in found.items() if on}, wanted)
+
+    def test_trial_baseline_and_input_changes_enable_relevant_measurement(self):
+        for path, required in (
+            ("docs/trial-bench/0b719b12ff7d.tsv", {"trials"}),
+            ("docs/trial-input/4907994dedc9.txt", {"trials", "cross"}),
+        ):
+            with self.subTest(path):
+                found = affected.jobs(self.change({path: "x"}), set(), set())
+                self.assertEqual({name for name, on in found.items() if on}, required)
 
     def test_wasm_build_includes_linux_personality(self):
         for path in ("crates/sake-linux/src/lib.rs", "crates/sake-linux/Cargo.toml"):
