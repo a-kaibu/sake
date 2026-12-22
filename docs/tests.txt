@@ -1869,12 +1869,14 @@ sake::guests gdipedge::any_working_host_matches_windows
 sake::guests gdipedge::the_default_host_matches_windows
 sake::guests gdipfam::any_working_host_matches_windows
 sake::guests gdipfam::the_default_host_matches_windows
+sake::guests gdipfam_matches_japanese_windows
 sake::guests gdipfill::any_working_host_matches_windows
 sake::guests gdipfill::the_default_host_matches_windows
 sake::guests gdipfmt::any_working_host_matches_windows
 sake::guests gdipfmt::the_default_host_matches_windows
 sake::guests gdipfont::any_working_host_matches_windows
 sake::guests gdipfont::the_default_host_matches_windows
+sake::guests gdipfont_matches_japanese_windows
 sake::guests gdipgfx::any_working_host_matches_windows
 sake::guests gdipgfx::the_default_host_matches_windows
 sake::guests gdipgrad::any_working_host_matches_windows
@@ -1889,6 +1891,7 @@ sake::guests gdipline::any_working_host_matches_windows
 sake::guests gdipline::the_default_host_matches_windows
 sake::guests gdiplist::any_working_host_matches_windows
 sake::guests gdiplist::the_default_host_matches_windows
+sake::guests gdiplist_matches_japanese_windows
 sake::guests gdiplock::any_working_host_matches_windows
 sake::guests gdiplock::the_default_host_matches_windows
 sake::guests gdipmat::any_working_host_matches_windows
@@ -2559,6 +2562,7 @@ sake::guests temppath::any_working_host_matches_windows
 sake::guests temppath::the_default_host_matches_windows
 sake::guests textstrike::the_default_host_matches_windows
 sake::guests textsys::the_default_host_matches_windows
+sake::guests the_supplied_fonts_are_the_installed_families
 sake::guests thickframe::any_working_host_matches_windows
 sake::guests thickframe::the_default_host_matches_windows
 sake::guests threadexit::any_working_host_matches_windows
