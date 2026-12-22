@@ -131,9 +131,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "guest-seh", kind: crate::Kind::Structure,
-        about: "SEH のハンドラを積むゲストは /SAFESEH:NO で作るか SafeSEH の表か NO_SEH の像を確かめるゲストで、RtlUnwind は EBX・ESI・EDI を保つ unwind_to で、登録のハンドラは ESP を戻す call_handler で呼ぶ",
+        about: "SEH のハンドラを積むゲストは /SAFESEH:NO で作るか SafeSEH の表か NO_SEH の像を確かめるゲストで、RtlUnwind は EBX・ESI・EDI を保つ unwind_to で、登録のハンドラは ESP を戻す call_handler で呼び、登録はスタックに置く",
         check: crate::guest::seh,
-        breaks: &[crate::guest::default_safeseh, crate::guest::direct_unwind, crate::guest::direct_handler],
+        breaks: &[crate::guest::default_safeseh, crate::guest::direct_unwind, crate::guest::direct_handler, crate::guest::static_registration],
     },
     Rule {
         id: "user-queue-writes", kind: crate::Kind::Structure,

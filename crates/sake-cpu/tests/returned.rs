@@ -5,7 +5,7 @@
 mod contract {
 use sake_cpu::exec::{Access, Bus, Cause, MemFault, load_single, step};
 use sake_cpu::f80::F80;
-use sake_cpu::{Cpu, Reg};
+use sake_cpu::{Cpu, Flags, Reg};
 
 /// 命令 FLD DWORD PTR [EAX] の番地。
 const CODE: u32 = 0x1000;
@@ -61,6 +61,8 @@ fn a_returned_float_is_loaded_like_fld() {
                 }
                 loaded.fpu.set_control(control);
                 let mut returned = loaded;
+                // 一命令ごとのトラップの印は、戻り値を積むことでは起きない。
+                returned.flags = returned.flags.with(Flags::TF, if depth % 2 == 0 { Flags::TF } else { 0 });
                 loaded.set_reg(Reg::Eax, VALUE);
                 step(&mut loaded, &mut ram).unwrap();
                 let before = returned;
