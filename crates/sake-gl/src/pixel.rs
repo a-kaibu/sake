@@ -124,6 +124,18 @@ pub struct Store {
 }
 
 impl Store {
+    /// 一画素が一ビットの画像の、行の初めのバイトから数えた画素 `at` の、バイトの中のビット。
+    ///
+    /// # 契約
+    /// - 後: 上のビットからか、GL_*_LSB_FIRST なら下のビットから並べた一つのビット @test(bits_run_from_the_chosen_end)
+    ///
+    /// 篩型で絞らない: どの画素でも (8 で割った余りだけを使う)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, usize) -> u8)]
+    pub const fn bit(&self, at: usize) -> u8 {
+        if self.lsb_first { 1 << (at & 7) } else { 0x80 >> (at & 7) }
+    }
+
     /// 初めの並び。
     pub const START: Store = Store { swap: false, lsb_first: false, row_length: 0, skip_rows: 0, skip_pixels: 0, alignment: Alignment::Four };
 
@@ -265,6 +277,12 @@ mod tests {
         // 2.5 は 3、-0.5 と 0.25 は 0 (other-calls-3)。
         assert_eq!([2.5, -0.5, 0.25, 1e20].map(|value| Amount::single(value).size), [3, -1, 0, i32::MIN]);
         assert_eq!([2.5, -0.5, 0.25, 1.0].map(|value| Amount::single(value).truth), [true, false, false, true]);
+    }
+
+    #[test]
+    fn bits_run_from_the_chosen_end() {
+        assert_eq!([0, 1, 7, 8].map(|at| Store::START.bit(at)), [0x80, 0x40, 1, 0x80]);
+        assert_eq!([0, 9].map(|at| Store { lsb_first: true, ..Store::START }.bit(at)), [1, 2]);
     }
 
     #[test]

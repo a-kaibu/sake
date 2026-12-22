@@ -19,9 +19,11 @@ SUITES = {
     "lines": ("gdiline", r".+", 673),
     "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", 421),
     "stretch": ("", r"scale-[xy]", 2),
-    "opengl": ("opengl", r"(?:pf|choose|ctx|defaults|set|matrix)-.+|errors-queue|begin-string|line-stipple-0|wgl-main-plane-palette"
+    # accum-undefined-* は、書いていない蓄積の面の値 (記録の中でも一つの面ごとに違う) を読む。
+    "opengl": ("opengl", r"(?:pf|choose|ctx|defaults|set|matrix|clear|read|transfer|pixel|bitmap|ci-types)-.+|errors(?:-queue)?|begin-string"
+               r"|draw-(?!index).+|accum-(?!undefined).+|line-stipple-0|wgl-main-plane-palette|scissor-mask-3"
                r"|attrib-(?:\d+|more-(?:line-pushed-li|color|pixel).+)"
-               r"|edge-(?:attrib(?:-overflow)?|begin-query|transfer-map|other-call|pf-range)", 155),
+               r"|edge-(?:attrib(?:-overflow)?|begin-query|transfer-map|other-call|pf-range|accum|buffer|flush|pixels-errors|draw-.+|read-outside|dib-8|bitmap-.+)", 300),
 }
 
 
@@ -99,12 +101,14 @@ def compare(repo, suite, module, pattern, count):
         "-o", "runner.exe",
     ], cwd=work, check=True)
     sake = ROOT / "target/release" / ("sake.exe" if os.name == "nt" else "sake")
-    run = subprocess.run([sake, "run", "runner.exe", "--steps", "2000000000"],
-                         cwd=work, stdout=subprocess.PIPE, timeout=600)
+    # 翻訳した実行 (参照実行器より数倍速く、同じ出力になることは trials.sh が確かめる)。
+    run = subprocess.run([sake, "prof", "run", "runner.exe", "-o", "run.sakeprof", "--engine", "optimizing", "--no-guest", "--steps", "20000000000"],
+                         cwd=work, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
     actual = run.stdout.replace(b"\r\n", b"\n")
     (work / "actual.txt").write_bytes(actual)
     (work / "expected.txt").write_bytes(expected)
     if actual != expected or run.returncode != exit_code:
+        sys.stderr.write(run.stderr.decode(errors="replace")[-4000:])
         for line in islice(difflib.unified_diff(expected.decode().splitlines(), actual.decode().splitlines(), lineterm=""), 36):
             print(line)
         raise SystemExit(f"{suite}: 出力または終了コードが不一致 ({run.returncode} / {exit_code})")

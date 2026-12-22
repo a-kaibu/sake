@@ -10,15 +10,19 @@ mod fragment;
 mod layers;
 mod lighting;
 pub(in crate::win) mod needs;
+mod images;
+mod maps;
+pub(in crate::win) mod paint;
 mod query;
 pub(in crate::win) mod seen;
 mod transform;
 mod vertex;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use kome::ThreadId;
 use sake_gl::format::Number;
+use sake_gl::frame::Frame;
 use sake_gl::query::Text;
 
 use crate::guest::Va;
@@ -35,8 +39,8 @@ pub(in crate::win) const INVALID_PIXEL_FORMAT: WinError = WinError::code::<2000>
 pub(in crate::win) struct Opengl32 {
     /// 描く先ごとに選んだ画素の形式。
     formats: BTreeMap<Target, Number>,
-    /// 文脈を今のものにしたことのある描く先 (二枚の面の形式なら裏の面がある)。
-    surfaces: BTreeSet<Target>,
+    /// 文脈を今のものにしたことのある描く先の面 (前の面の画素は、描く先から読み直す)。
+    surfaces: BTreeMap<Target, Box<Frame>>,
     /// 文脈。
     contexts: BTreeMap<Hglrc, Held>,
     /// スレッドごとの今の文脈。
@@ -65,7 +69,7 @@ impl Opengl32 {
 
 impl Default for Opengl32 {
     fn default() -> Opengl32 {
-        Opengl32 { formats: BTreeMap::new(), surfaces: BTreeSet::new(), contexts: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, texts: Vec::new() }
+        Opengl32 { formats: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, texts: Vec::new() }
     }
 }
 
@@ -80,12 +84,15 @@ impl crate::win::ctx::DllState for Opengl32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Opengl32`] の [`crate::win::api::Dll::tables`])。win/opengl32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 8] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
     &contexts::APIS,
     &formats::APIS,
     &fragment::APIS,
+    &images::APIS,
     &layers::APIS,
     &lighting::APIS,
+    &maps::APIS,
+    &paint::APIS,
     &query::APIS,
     &transform::APIS,
     &vertex::APIS,

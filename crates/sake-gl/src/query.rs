@@ -9,6 +9,7 @@ use crate::enable::Cap;
 use crate::error::GlError;
 use crate::format::{Buffers, Format, Kind, STENCIL_BITS};
 use crate::light::{LIGHTS, LightScalar, MaterialColor, Scales};
+use crate::maps::MapName;
 use crate::matrix::Matrix;
 use crate::names::{Face, HintTarget, gl_enum};
 use crate::number::narrow;
@@ -117,7 +118,7 @@ fn limit(name: u32) -> Option<Vec<Value>> {
     })
 }
 
-/// 文脈を作ったときの値のまま変わらない値: ラスタの位置 (glRasterPos)、リスト、選択と折り返し、画素の表、評価器の格子、
+/// 文脈を作ったときの値のまま変わらない値: ラスタの位置のテクスチャの座標、リスト、選択と折り返し、評価器の格子、
 /// テクスチャの名前、頂点の配列。変える関数を [`crate::command::Command`] に足すときに、文脈の欄に移す。
 ///
 /// # 契約
@@ -129,22 +130,16 @@ fn limit(name: u32) -> Option<Vec<Value>> {
 fn at_start(name: u32) -> Option<Vec<Value>> {
     let origin = [0.0, 0.0, 0.0, 1.0];
     Some(match name {
-        // GL_CURRENT_TEXTURE_COORDS・GL_CURRENT_RASTER_TEXTURE_COORDS・GL_CURRENT_RASTER_POSITION
-        0xb03 | 0xb06 | 0xb07 => each(origin, Value::Float),
-        // GL_CURRENT_RASTER_INDEX
-        0xb05 => vec![Value::Float(1.0)],
-        // GL_CURRENT_RASTER_POSITION_VALID
-        0xb08 => vec![Value::Bool(true)],
-        // GL_CURRENT_RASTER_DISTANCE
-        0xb09 => vec![Value::Float(0.0)],
+        // GL_CURRENT_TEXTURE_COORDS・GL_CURRENT_RASTER_TEXTURE_COORDS
+        0xb03 | 0xb06 => each(origin, Value::Float),
         // GL_LIST_MODE・GL_LIST_BASE・GL_LIST_INDEX・GL_CLIENT_ATTRIB_STACK_DEPTH・GL_NAME_STACK_DEPTH、
         // GL_FEEDBACK_BUFFER_SIZE・GL_FEEDBACK_BUFFER_TYPE・GL_SELECTION_BUFFER_SIZE、GL_TEXTURE_BINDING_1D・GL_TEXTURE_BINDING_2D、
         // 頂点の配列の間
         0xb30 | 0xb32 | 0xb33 | 0xbb1 | 0xd70 | 0xdf1 | 0xdf2 | 0xdf4 | 0x8068 | 0x8069 | 0x807c | 0x807f | 0x8083 | 0x8086 | 0x808a | 0x808c => vec![Value::Int(0)],
         // GL_RENDER_MODE は GL_RENDER。
         0xc40 => vec![Value::Int(0x1c00)],
-        // GL_PIXEL_MAP_*_SIZE・GL_MAP1_GRID_SEGMENTS
-        0xcb0..=0xcb9 | 0xdd1 => vec![Value::Int(1)],
+        // GL_MAP1_GRID_SEGMENTS
+        0xdd1 => vec![Value::Int(1)],
         // GL_MAP1_GRID_DOMAIN・GL_MAP2_GRID_DOMAIN・GL_MAP2_GRID_SEGMENTS
         0xdd0 => each([0.0, 1.0], Value::Float),
         0xdd2 => each([0.0, 1.0, 0.0, 1.0], Value::Float),
@@ -169,10 +164,6 @@ fn at_start(name: u32) -> Option<Vec<Value>> {
 #[flux_rs::spec(fn(Format, u32) -> Option<Vec<Value>>)]
 fn of_format(format: Format, name: u32) -> Option<Vec<Value>> {
     let indexed = matches!(format.kind, Kind::Index);
-    // GL_CURRENT_RASTER_COLOR。色の番号の形式では、整数に広げない 1。
-    if name == 0xb04 {
-        return Some(each([1.0; 4], if indexed { Value::Float } else { Value::Color }));
-    }
     let [(red, _), (green, _), (blue, _)] = format.channels();
     let (_, [accum_red, accum_green, accum_blue, accum_alpha]) = format.accum();
     Some(vec![match name {
@@ -228,9 +219,7 @@ impl Context {
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     #[flux_rs::spec(fn(&Self, u32) -> Result<Vec<Value>, GlError>)]
     pub fn get(&self, name: u32) -> Result<Vec<Value>, GlError> {
-        if self.drawing.is_some() {
-            return Err(GlError::InvalidOperation);
-        }
+        self.outside()?;
         if let Some(cap) = Cap::new(name) {
             return Ok(vec![Value::Bool(self.groups.enables.has(cap))]);
         }
@@ -243,6 +232,7 @@ impl Context {
             .or_else(|| of_store(&self.unpack, name.checked_sub(0xcf0)?))
             .or_else(|| of_store(&self.pack, name.checked_sub(0xd00)?))
             .or_else(|| self.of_vertices(name))
+            .or_else(|| self.of_raster(name))
             .or_else(|| self.of_fragments(name))
             .or_else(|| self.of_transfer(name))
             .ok_or(GlError::InvalidEnum)
@@ -292,6 +282,30 @@ impl Context {
             0x2a00 => one(Value::Float(groups.polygon.offset_units)),
             0x8038 => one(Value::Float(groups.polygon.offset_factor)),
             _ => return None,
+        })
+    }
+
+    /// ラスタの位置の値と、画素の表の大きさ。
+    ///
+    /// # 契約
+    /// - 拒む: この組の名前でなければ `None`
+    /// - 後: 名前の今の値。色は成分の倍率を往復させた値で、色の番号の形式では整数に広げない 1、番号は色の番号の形式でなければ 1 @test(the_first_values_are_the_measured_ones) @test(the_raster_position_is_read_back)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Vec<Value>>)]
+    fn of_raster(&self, name: u32) -> Option<Vec<Value>> {
+        let raster = &self.groups.current.raster;
+        let [index, ..] = raster.color;
+        Some(match (name, self.format.kind) {
+            (0xb04, Kind::Index) => each([1.0; 4], Value::Float),
+            (0xb04, Kind::Rgb | Kind::Rgba) => each(raster.color.map(|value| value * 255.0 * (1.0 / 255.0)), Value::Color),
+            (0xb05, Kind::Index) => vec![Value::Float(index)],
+            (0xb05, Kind::Rgb | Kind::Rgba) => vec![Value::Float(1.0)],
+            (0xb07, _) => each(raster.shown, Value::Float),
+            (0xb08, _) => vec![Value::Bool(raster.valid)],
+            (0xb09, _) => vec![Value::Float(raster.eye)],
+            // GL_PIXEL_MAP_I_TO_I_SIZE から、表の名前と同じ順。
+            _ => vec![count(self.maps.size(MapName::new(name.checked_sub(0x40)?)?))],
         })
     }
 
@@ -386,9 +400,7 @@ impl Context {
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Result<bool, GlError>)]
     pub fn enabled(&self, cap: u32) -> Result<bool, GlError> {
-        if self.drawing.is_some() {
-            return Err(GlError::InvalidOperation);
-        }
+        self.outside()?;
         if CLIENT_ARRAYS.contains(&cap) {
             return Ok(false);
         }
@@ -404,9 +416,7 @@ impl Context {
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     #[flux_rs::spec(fn(&Self, u32, u32) -> Result<Vec<Value>, GlError>)]
     pub fn light(&self, light: u32, name: u32) -> Result<Vec<Value>, GlError> {
-        if self.drawing.is_some() {
-            return Err(GlError::InvalidOperation);
-        }
+        self.outside()?;
         let (_, light) = self.groups.lighting.numbered(light).ok_or(GlError::InvalidEnum)?;
         Ok(match LightVector::new(name) {
             Some(LightVector::Ambient) => each(light.ambient, Value::Color),
@@ -427,9 +437,7 @@ impl Context {
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     #[flux_rs::spec(fn(&Self, u32, u32) -> Result<Vec<Value>, GlError>)]
     pub fn material(&self, face: u32, name: u32) -> Result<Vec<Value>, GlError> {
-        if self.drawing.is_some() {
-            return Err(GlError::InvalidOperation);
-        }
+        self.outside()?;
         let [front, back] = &self.groups.lighting.materials;
         let material = match Face::new(face) {
             Some(Face::Front) => front,
@@ -459,9 +467,7 @@ impl Context {
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     #[flux_rs::spec(fn(&Self, u32) -> Result<Vec<Value>, GlError>)]
     pub fn plane(&self, plane: u32) -> Result<Vec<Value>, GlError> {
-        if self.drawing.is_some() {
-            return Err(GlError::InvalidOperation);
-        }
+        self.outside()?;
         let slot = plane.checked_sub(Cap::ClipPlane0.word()).and_then(|index| self.groups.planes.get(usize::try_from(index).ok()?));
         slot.map(|equation| each(*equation, Value::Float)).ok_or(GlError::InvalidEnum)
     }
@@ -519,7 +525,9 @@ mod tests {
     use crate::context::Context;
     use crate::error::GlError;
     use crate::format::Number;
+    use crate::maps::MapName;
     use crate::pixel::{Amount, StoreValue};
+    use crate::raster::Raster;
     use crate::value::Value;
 
     fn context(format: u32) -> Context {
@@ -528,6 +536,20 @@ mod tests {
 
     fn integers(context: &Context, name: u32) -> Vec<i32> {
         context.get(name).unwrap().into_iter().map(Value::integer).collect()
+    }
+
+    #[test]
+    fn the_raster_position_is_read_back() {
+        for (number, color, index) in [(1, vec![Value::Color(0.5), Value::Color(0.25), Value::Color(1.0), Value::Color(0.0)], 1.0), (9, vec![Value::Float(1.0); 4], 0.5)] {
+            let mut context = Context::new(Number::new(number).unwrap().format(), 4, 4);
+            context.groups.current.raster = Raster { valid: false, window: [1.0; 3], shown: [1.0, 2.0, 3.0, 4.0], color: [0.5, 0.25, 1.0, 0.0], eye: 5.0 };
+            assert_eq!(context.get(0xb04), Ok(color));
+            assert_eq!(context.get(0xb05), Ok(vec![Value::Float(index)]));
+            assert_eq!(context.get(0xb07), Ok([1.0, 2.0, 3.0, 4.0].map(Value::Float).to_vec()));
+            assert_eq!([context.get(0xb08), context.get(0xb09)], [Ok(vec![Value::Bool(false)]), Ok(vec![Value::Float(5.0)])]);
+            context.maps.set(MapName::AlphaToAlpha, &[0.5f32; 3]);
+            assert_eq!([context.get(0xcb0), context.get(0xcb9), context.get(0xcba)], [Ok(vec![Value::Int(1)]), Ok(vec![Value::Int(3)]), Err(GlError::InvalidEnum)]);
+        }
     }
 
     #[test]

@@ -1,8 +1,11 @@
 LIBRARY opengl32.dll
 EXPORTS
+glAccum@8
 glAlphaFunc@8
 glBegin@4
+glBitmap@28
 glBlendFunc@8
+glClear@4
 glClearAccum@16
 glClearColor@16
 glClearDepth@8
@@ -43,12 +46,14 @@ glColor4us@16
 glColor4usv@4
 glColorMask@16
 glColorMaterial@8
+glCopyPixels@20
 glCullFace@4
 glDepthFunc@4
 glDepthMask@4
 glDepthRange@16
 glDisable@4
 glDrawBuffer@4
+glDrawPixels@20
 glEdgeFlag@4
 glEdgeFlagv@4
 glEnable@4
@@ -71,6 +76,9 @@ glGetLightfv@12
 glGetLightiv@12
 glGetMaterialfv@12
 glGetMaterialiv@12
+glGetPixelMapfv@8
+glGetPixelMapuiv@8
+glGetPixelMapusv@8
 glGetString@4
 glHint@8
 glIndexMask@4
@@ -117,6 +125,9 @@ glNormal3iv@4
 glNormal3s@12
 glNormal3sv@4
 glOrtho@48
+glPixelMapfv@12
+glPixelMapuiv@12
+glPixelMapusv@12
 glPixelStoref@8
 glPixelStorei@8
 glPixelTransferf@8
@@ -130,6 +141,7 @@ glPopMatrix@0
 glPushAttrib@4
 glPushMatrix@0
 glReadBuffer@4
+glReadPixels@28
 glRotated@32
 glRotatef@16
 glScaled@24

@@ -34,7 +34,7 @@ pub static APIS: [Api; 12] = [
 /// - 拒む: 今の文脈が無いか、`ask` が拒めば `None`
 /// - 後: `ask` の答え。拒まれた誤りは文脈が覚える @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
-fn ask<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut Context) -> Result<T, GlError>) -> Option<T> {
+pub(super) fn ask<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut Context) -> Result<T, GlError>) -> Option<T> {
     let thread = ctx.thread();
     let state = ctx.dll_mut().current_state(thread)?;
     match ask(state) {

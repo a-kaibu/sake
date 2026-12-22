@@ -8,6 +8,7 @@ use crate::format::{Format, Kind, STENCIL_BITS};
 use crate::light::Lighting;
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Shade, Side, SourceFactor, StencilOp, Winding};
 use crate::pixel::Transfer;
+use crate::raster::Raster;
 
 /// 今の値 (GL_CURRENT_BIT)。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -20,6 +21,8 @@ pub struct Current {
     pub normal: [f32; 3],
     /// 辺の印 (glEdgeFlag のバイトのまま。0 でなければ辺)。
     pub edge: u8,
+    /// ラスタの位置。
+    pub raster: Raster,
 }
 
 /// 線 (GL_LINE_BIT)。
@@ -257,7 +260,7 @@ impl Groups {
         let stencil = u8::MAX.checked_shr(u8::BITS.saturating_sub(u32::from(STENCIL_BITS))).unwrap_or(0);
         Groups {
             enables: Enables::default(),
-            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], edge: 1 },
+            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], edge: 1, raster: Raster::START },
             point_size: 1.0,
             line: Line { width: 1.0, factor: 1, pattern: 0xffff },
             polygon: Polygon { cull: Face::Back, front: Winding::Ccw, modes: [PolygonMode::Fill; 2], offset_factor: 0.0, offset_units: 0.0 },

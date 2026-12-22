@@ -193,7 +193,7 @@ impl Opengl32 {
     /// - 後: 生きている描く先なら、最後に選んだ形式と、文脈を今のものにしたことがあるか @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
     pub(in crate::win) fn seen(&self, aim: Aim) -> Seen {
         match aim {
-            Aim::Live { target, depth, .. } => Seen::Live { target, depth, chosen: self.chosen(target), linked: self.surfaces.contains(&target) },
+            Aim::Live { target, depth, .. } => Seen::Live { target, depth, chosen: self.chosen(target), linked: self.surfaces.contains_key(&target) },
             Aim::Ended => Seen::Ended,
             Aim::NotDc => Seen::NotDc,
         }

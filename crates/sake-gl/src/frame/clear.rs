@@ -1,0 +1,226 @@
+//! 面を消す (glClear、kikizake の opengl の clear-*、Windows 実機)。
+
+use crate::enable::Cap;
+use crate::error::GlError;
+use crate::format::{Color, Format};
+use crate::frame::accum::Channel;
+use crate::frame::blend::{byte, dither};
+use crate::frame::pen::writable;
+use crate::frame::{Channels, Frame, cleared_depth, indexed, largest, planes};
+use crate::number::index_word;
+use crate::state::Groups;
+
+/// 消す面の組 (glClear の引数)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Buffers {
+    /// 色。
+    pub color: bool,
+    /// 奥行き。
+    pub depth: bool,
+    /// ステンシル。
+    pub stencil: bool,
+    /// 累積。
+    pub accum: bool,
+}
+
+/// GL_DEPTH_BUFFER_BIT。
+const DEPTH: u32 = 0x100;
+/// GL_ACCUM_BUFFER_BIT。
+const ACCUM: u32 = 0x200;
+/// GL_STENCIL_BUFFER_BIT。
+const STENCIL: u32 = 0x400;
+/// GL_COLOR_BUFFER_BIT。
+const COLOR: u32 = 0x4000;
+
+impl Buffers {
+    /// ビット `bits` の組。
+    ///
+    /// # 契約
+    /// - 拒む: 四つの他のビットがあれば [`GlError::InvalidValue`] @test(unknown_bits_are_refused)
+    /// - 後: ビットの立った面 @test(unknown_bits_are_refused)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (知らないビットは拒む)
+    #[flux_rs::spec(fn(u32) -> Result<Buffers, GlError>)]
+    pub const fn new(bits: u32) -> Result<Buffers, GlError> {
+        if bits & !(DEPTH | ACCUM | STENCIL | COLOR) != 0 {
+            return Err(GlError::InvalidValue);
+        }
+        Ok(Buffers { color: bits & COLOR != 0, depth: bits & DEPTH != 0, stencil: bits & STENCIL != 0, accum: bits & ACCUM != 0 })
+    }
+}
+
+impl Frame {
+    /// 面 `buffers` を、状態 `groups` の消す値にする。
+    ///
+    /// # 契約
+    /// - 後: はさみの内側の、書いてよいビットだけが消す値になる @test(clears_respect_the_masks) @test(dithered_clears_vary_by_pixel)
+    /// - 変える: self
+    pub fn clear(&mut self, groups: &Groups, buffers: Buffers) {
+        let bounds = writable(self, groups);
+        for y in bounds.bottom..bounds.top {
+            let row = self.row(y, bounds.left, bounds.right);
+            if buffers.color {
+                self.clear_color(groups, y, bounds.left, &row);
+            }
+            if buffers.depth && groups.depth.write != 0 {
+                let value = u64::from(cleared_depth(groups.depth.clear, self.format.depth));
+                self.depth.get_mut(row.clone()).unwrap_or(&mut []).fill(value);
+            }
+            if buffers.stencil {
+                let (value, mask) = (groups.stencil.clear, groups.stencil.write);
+                self.stencil.get_mut(row.clone()).unwrap_or(&mut []).iter_mut().for_each(|held| *held = *held & !mask | value & mask);
+            }
+            if buffers.accum {
+                let (_, bits) = self.format.accum();
+                let value = Channel::each(bits, groups.clear_accum, Channel::cleared);
+                self.accum.get_mut(row).unwrap_or(&mut []).fill(value);
+            }
+        }
+    }
+
+    /// 行 `y` の画素 `row` (左の列は `left`) の色を消す。
+    ///
+    /// # 契約
+    /// - 後: 書く色の面の、書いてよい成分だけが消す色になる @test(clears_respect_the_masks) @test(dithered_clears_vary_by_pixel)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 行は [`Frame::row`] の返したもの
+    #[flux_rs::spec(fn(&mut Self, &Groups, u32, u32, &core::ops::Range<usize>))]
+    fn clear_color(&mut self, groups: &Groups, y: u32, left: u32, row: &core::ops::Range<usize>) {
+        let (format, state) = (self.format, &groups.color);
+        let clearing = Clearing::new(groups, format);
+        for plane in planes(format, state.draw) {
+            let Some(pixels) = self.pixels_mut(*plane).get_mut(row.clone()) else { continue };
+            if indexed(format) {
+                let mask = state.index_mask & format.index_mask();
+                let value = index_word(f64::from(state.clear_index)) & mask;
+                for held in pixels {
+                    *held = *held & !mask | value;
+                }
+                continue;
+            }
+            let channels = Channels::new(format);
+            let [red, green, blue, _] = state.mask.map(|mask| if mask != 0 { u8::MAX } else { 0 });
+            for (held, x) in pixels.iter_mut().zip(left..) {
+                let ([old_red, old_green, old_blue], [new_red, new_green, new_blue]) = (channels.unpack(*held), clearing.colors(x, y));
+                *held = channels.pack([old_red & !red | new_red & red, old_green & !green | new_green & green, old_blue & !blue | new_blue & blue]);
+            }
+        }
+        let [_, _, _, mask] = state.mask;
+        if mask != 0 && !planes(format, state.draw).is_empty() && let Some(pixels) = self.alpha.get_mut(row.clone()) {
+            for (held, x) in pixels.iter_mut().zip(left..) {
+                *held = clearing.alpha(x, y);
+            }
+        }
+    }
+}
+
+/// 消す色の、面の成分への変え方。
+#[derive(Clone, Copy, Debug)]
+struct Clearing {
+    /// 消す色 (0 から 1)。
+    color: [f32; 4],
+    /// 赤・緑・青のビット数。
+    bits: [u8; 3],
+    /// ディザを掛けるか。
+    dithered: bool,
+    /// 足す値 (ディザを掛けないとき)。24 ビットの面だけは切り捨てる。
+    half: f32,
+}
+
+impl Clearing {
+    /// 形式 `format` の面を状態 `groups` で消す変え方。
+    ///
+    /// # 契約
+    /// - 後: 8 ビットより少ない成分の面だけがディザを受ける @test(dithered_clears_vary_by_pixel)
+    fn new(groups: &Groups, format: Format) -> Clearing {
+        let bits = Channels::new(format).bits();
+        let dithered = groups.enables.has(Cap::Dither) && bits.iter().any(|bits| *bits < 8);
+        Clearing { color: groups.color.clear, bits, dithered, half: if format.color == Color::Bits24 { 0.0 } else { 0.5 } }
+    }
+
+    /// 窓の画素 (x, y) の赤・緑・青。
+    ///
+    /// # 契約
+    /// - 後: 最も大きい値を掛け、ディザの値か半分を足して切り捨てた成分 @test(dithered_clears_vary_by_pixel)
+    ///
+    /// 篩型で絞らない: どの画素でも
+    #[flux_rs::spec(fn(&Self, u32, u32) -> [u8; 3])]
+    fn colors(&self, x: u32, y: u32) -> [u8; 3] {
+        let ([red, green, blue, _], [red_bits, green_bits, blue_bits]) = (self.color, self.bits);
+        let add = if self.dithered { dither(x, y) } else { self.half };
+        let one = |value: f32, bits: u8| byte(value * f32::from(largest(bits)) + add);
+        [one(red, red_bits), one(green, green_bits), one(blue, blue_bits)]
+    }
+
+    /// 窓の画素 (x, y) のアルファ。
+    ///
+    /// # 契約
+    /// - 後: 255 倍して、ディザの値があれば足し、切り捨てた値 @test(clears_respect_the_masks)
+    ///
+    /// 篩型で絞らない: どの画素でも
+    #[flux_rs::spec(fn(&Self, u32, u32) -> u8)]
+    fn alpha(&self, x: u32, y: u32) -> u8 {
+        let [_, _, _, alpha] = self.color;
+        byte(alpha * 255.0 + if self.dithered { dither(x, y) } else { 0.0 })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Buffers, COLOR};
+    use crate::enable::Cap;
+    use crate::error::GlError;
+    use crate::format::Number;
+    use crate::frame::{Frame, Plane};
+    use crate::state::{Area, Groups};
+
+    fn start(number: u32) -> (Frame, Groups) {
+        let format = Number::new(number).unwrap().format();
+        (Frame::new(format, 4, 2), Groups::new(format, 4, 2))
+    }
+
+    #[test]
+    fn unknown_bits_are_refused() {
+        assert_eq!(Buffers::new(0x4001), Err(GlError::InvalidValue));
+        assert_eq!(Buffers::new(0x4700), Ok(Buffers { color: true, depth: true, stencil: true, accum: true }));
+        assert_eq!(Buffers::new(0x100), Ok(Buffers { color: false, depth: true, stencil: false, accum: false }));
+    }
+
+    #[test]
+    fn clears_respect_the_masks() {
+        let (mut frame, mut groups) = start(5);
+        groups.color.clear = [1.0, 0.5, 0.0, 0.5];
+        groups.color.mask = [1, 1, 0, 1];
+        groups.stencil.clear = 0xff;
+        groups.stencil.write = 0x0f;
+        groups.enables.switch(Cap::ScissorTest, true);
+        groups.scissor = Area { x: 1, y: 0, width: 2, height: 1 };
+        frame.front.fill(0x0000_0001);
+        frame.clear(&groups, Buffers::new(0x4700).unwrap());
+        assert_eq!(frame.line(Plane::Front, 0), [1, 0x00ff_8001, 0x00ff_8001, 1]);
+        assert_eq!((frame.alpha.get(1), frame.stencil_at(1), frame.depth_at(1), frame.depth_at(0)), (Some(&127), 0x0f, 0xffff_fffe, 0));
+        groups.depth.write = 0;
+        groups.depth.clear = 0.0;
+        frame.clear(&groups, Buffers::new(0x100).unwrap());
+        assert_eq!(frame.depth_at(1), 0xffff_fffe);
+        let (mut index, mut groups) = start(29);
+        groups.color.clear_index = 77.0;
+        groups.color.index_mask = 0xf0;
+        index.front.fill(3);
+        index.clear(&groups, Buffers::new(COLOR).unwrap());
+        assert_eq!(index.line(Plane::Front, 1), [0x43; 4]);
+    }
+
+    #[test]
+    fn dithered_clears_vary_by_pixel() {
+        let (mut frame, mut groups) = start(19);
+        groups.color.clear = [0.5; 4];
+        frame.clear(&groups, Buffers::new(COLOR).unwrap());
+        // 15.5 に (15.5・7.5・13.5・5.5) / 16 を足して切り捨てる。
+        assert_eq!(frame.line(Plane::Front, 0), [0x4210, 0x3def, 0x4210, 0x3def]);
+        groups.enables.switch(Cap::Dither, false);
+        frame.clear(&groups, Buffers::new(COLOR).unwrap());
+        assert_eq!(frame.line(Plane::Front, 0), [0x4210; 4]);
+    }
+}

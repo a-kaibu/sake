@@ -69,9 +69,104 @@ pub const fn nearest(value: f32) -> i32 {
     truncated(value.round())
 }
 
+/// 0 以上の倍精度の値を 64 ビットの整数にする。
+///
+/// # 契約
+/// - 後: 0 へ寄せた整数。負の値と NaN は 0、大きすぎる値は最も大きい整数 @test(doubles_become_wide_integers) @kani(gl_wide)
+///
+/// 篩型で絞らない: どの整数もありうる
+#[must_use]
+#[flux_rs::spec(fn(f64) -> u64)]
+pub const fn wide(value: f64) -> u64 {
+    if value.is_nan() || value.is_sign_negative() {
+        return 0;
+    }
+    let bits = value.to_bits();
+    let exponent = bits >> 52;
+    let whole = bits & (u64::MAX >> 12) | 1 << 52;
+    match exponent {
+        0..1023 => 0,
+        1023..1075 => whole >> 1075u64.saturating_sub(exponent),
+        1075..1087 => whole << exponent.saturating_sub(1075),
+        _ => u64::MAX,
+    }
+}
+
+/// 0 以上の単精度の値を 32 ビットの符号の無い整数にする。
+///
+/// # 契約
+/// - 後: 0 へ寄せた整数。負の値と NaN は 0、大きすぎる値は最も大きい整数 @test(doubles_become_wide_integers)
+///
+/// 篩型で絞らない: どの整数もありうる
+#[must_use]
+#[flux_rs::spec(fn(f32) -> u32)]
+pub fn unsigned(value: f32) -> u32 {
+    word(wide(f64::from(value)))
+}
+
+/// 32 ビットに収めた整数。
+///
+/// # 契約
+/// - 後: 大きすぎる値は最も大きい語 @test(wide_integers_stop_at_the_largest)
+///
+/// 篩型で絞らない: どの整数でも (端で止める)
+#[must_use]
+#[flux_rs::spec(fn(u64) -> u32)]
+pub const fn word(value: u64) -> u32 {
+    let [a, b, c, d, ..] = if value >> 32 == 0 { value } else { u64::MAX }.to_le_bytes();
+    u32::from_le_bytes([a, b, c, d])
+}
+
+/// 一バイトに収めた整数。
+///
+/// # 契約
+/// - 後: 大きすぎる値は 255 @test(wide_integers_stop_at_the_largest)
+///
+/// 篩型で絞らない: どの整数でも (端で止める)
+#[must_use]
+#[flux_rs::spec(fn(u32) -> u8)]
+pub const fn octet(value: u32) -> u8 {
+    let [low, ..] = if value >> 8 == 0 { value } else { u32::MAX }.to_le_bytes();
+    low
+}
+
+const _: () = assert!(usize::BITS >= u32::BITS, "32 ビットの語は添字に収まる");
+
+/// 語 `value` の添字。
+///
+/// # 契約
+/// - 後: 同じ数 (添字は 32 ビット以上) @test(wide_integers_stop_at_the_largest)
+///
+/// 篩型で絞らない: どの語でも
+#[must_use]
+#[flux_rs::spec(fn(u32) -> usize)]
+pub const fn index(value: u32) -> usize {
+    let mut bytes = [0; size_of::<usize>()];
+    if let Some(low) = bytes.first_chunk_mut::<4>() {
+        *low = value.to_le_bytes();
+    }
+    usize::from_le_bytes(bytes)
+}
+
+/// 色やステンシルの番号の値を 32 ビットの語にする。
+///
+/// # 契約
+/// - 後: 0 へ寄せた 32 ビットの整数の語。範囲の外と NaN は 0x80000000 @test(doubles_become_wide_integers) @kani(gl_index_word)
+///
+/// 篩型で絞らない: どの語もありうる
+#[must_use]
+#[flux_rs::spec(fn(f64) -> u32)]
+pub const fn index_word(value: f64) -> u32 {
+    if value.is_nan() {
+        return 0x8000_0000;
+    }
+    let size = word(wide(value.abs()));
+    if size > 0x7fff_ffff { 0x8000_0000 } else if value.is_sign_negative() { size.wrapping_neg() } else { size }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{narrow, nearest, truncated};
+    use super::{index, index_word, narrow, nearest, octet, truncated, unsigned, wide, word};
 
     #[test]
     fn doubles_become_the_nearest_singles() {
@@ -87,5 +182,19 @@ mod tests {
     fn singles_become_integers_as_measured() {
         assert_eq!([1.9, -1.9, f32::NAN, 3e9, -2_147_483_648.0, 16_777_217.0, 2_147_483_520.0, 0.9].map(truncated), [1, -1, i32::MIN, i32::MIN, i32::MIN, 16_777_216, 2_147_483_520, 0]);
         assert_eq!([2.5, -2.5, 0.49, 1e20].map(nearest), [3, -3, 0, i32::MIN]);
+    }
+
+    #[test]
+    fn wide_integers_stop_at_the_largest() {
+        assert_eq!([7, 1 << 31, 1 << 32, u64::MAX].map(word), [7, 1 << 31, u32::MAX, u32::MAX]);
+        assert_eq!([0, 255, 256, u32::MAX].map(octet), [0, 255, 255, 255]);
+        assert_eq!([0, 70000].map(index), [0, 70000]);
+    }
+
+    #[test]
+    fn doubles_become_wide_integers() {
+        assert_eq!([0.999, 1.5, 4_294_967_296.0, 9_007_199_254_740_993.0, 36_028_797_018_963_968.0, -3.0, f64::NAN, 1e300].map(wide), [0, 1, 1 << 32, 9_007_199_254_740_992, 1 << 55, 0, 0, u64::MAX]);
+        assert_eq!([255.9, 4_294_964_992.0, 4_294_967_296.0, -1.0].map(unsigned), [255, 4_294_964_992, u32::MAX, 0]);
+        assert_eq!([7.9, -1.9, 2_147_483_647.5, 2_147_483_648.0, -2_147_483_648.0, f64::NAN].map(index_word), [7, u32::MAX, 0x7fff_ffff, 0x8000_0000, 0x8000_0000, 0x8000_0000]);
     }
 }

@@ -32,19 +32,30 @@ static inline HWND gl_window(LPCSTR name) {
                            GetModuleHandleA(NULL), NULL);
 }
 
-static inline HDC gl_dib(int bits, int width, int height, HBITMAP *bitmap) {
+/* 色の表 (8 ビット以下) か色のマスク (565) を付け、`pixels` に画素の番地を渡す DIB。負の高さは上から並ぶ。 */
+static inline HDC gl_surface(int bits, BOOL is_565, int width, int height, HBITMAP *bitmap, BYTE **pixels) {
     static BITMAPINFO256 info;
-    LPVOID pixels = NULL;
+    static const DWORD masks[] = {0xF800u, 0x07E0u, 0x001Fu};
     HDC dc = CreateCompatibleDC(NULL);
+    int i;
     info.header.size = sizeof(BITMAPINFOHEADER);
     info.header.width = width;
     info.header.height = height;
     info.header.planes = 1;
     info.header.bit_count = (WORD)bits;
-    info.header.compression = BI_RGB;
-    *bitmap = CreateDIBSection(NULL, &info, DIB_RGB_COLORS, &pixels, NULL, 0);
+    info.header.compression = is_565 ? 3u : BI_RGB;
+    for (i = 0; i < 3 && is_565; i++) {
+        ((volatile DWORD *)info.colors)[i] = masks[i];
+    }
+    *pixels = NULL;
+    *bitmap = CreateDIBSection(NULL, &info, DIB_RGB_COLORS, (LPVOID *)pixels, NULL, 0);
     SelectObject(dc, *bitmap);
     return dc;
+}
+
+static inline HDC gl_dib(int bits, int width, int height, HBITMAP *bitmap) {
+    BYTE *pixels;
+    return gl_surface(bits, FALSE, width, height, bitmap, &pixels);
 }
 
 #endif

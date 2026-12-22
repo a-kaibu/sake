@@ -3,6 +3,7 @@
 use crate::enable::Mask;
 use crate::error::GlError;
 use crate::format::Format;
+use crate::maps::Maps;
 use crate::matrix::Matrix;
 use crate::stack::Stack;
 use crate::names::{MatrixMode, Primitive};
@@ -40,6 +41,8 @@ pub struct Context {
     pub unpack: Store,
     /// 受け取る画像の、ゲストのメモリの並び (GL_PACK_*)。
     pub pack: Store,
+    /// 画素の表。
+    pub maps: Maps,
     /// glBegin から glEnd までの間、つなぎ方。
     pub drawing: Option<Primitive>,
     /// 積んだ状態 (glPushAttrib)。
@@ -58,7 +61,17 @@ impl Context {
     #[must_use]
     #[flux_rs::spec(fn(Format, u32, u32) -> Context)]
     pub fn new(format: Format, width: u32, height: u32) -> Context {
-        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, pack: Store::START, drawing: None, saved: Vec::new(), error: None }
+        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, saved: Vec::new(), error: None }
+    }
+
+    /// glBegin と glEnd の外か。
+    ///
+    /// # 契約
+    /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`] @test(only_the_first_error_is_kept)
+    /// - 後: 外なら成功 @test(only_the_first_error_is_kept)
+    /// - 失敗: 何も変えない @test(only_the_first_error_is_kept)
+    pub const fn outside(&self) -> Result<(), GlError> {
+        if self.drawing.is_some() { Err(GlError::InvalidOperation) } else { Ok(()) }
     }
 
     /// 誤り `error` を記録する。
@@ -206,7 +219,9 @@ mod tests {
         assert_eq!((context.ask_error(), context.ask_error()), (Some(GlError::InvalidEnum), None));
         // glBegin と glEnd の間の glGetError は、覚えていた誤りを GL_INVALID_OPERATION に替える。
         context.record(GlError::InvalidEnum);
+        assert_eq!(context.outside(), Ok(()));
         context.drawing = Some(Primitive::Points);
+        assert_eq!(context.outside(), Err(GlError::InvalidOperation));
         assert_eq!(context.ask_error(), Some(GlError::InvalidOperation));
         context.drawing = None;
         assert_eq!((context.ask_error(), context.ask_error()), (Some(GlError::InvalidOperation), None));

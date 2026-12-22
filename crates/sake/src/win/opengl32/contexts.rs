@@ -4,6 +4,7 @@ use kome::{Resource, ThreadId};
 use sake_gl::context::Context;
 use sake_gl::enable::Mask;
 use sake_gl::format::Number;
+use sake_gl::frame::Frame;
 
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
@@ -58,6 +59,8 @@ pub(super) struct Current {
     context: Hglrc,
     /// wglMakeCurrent に渡した DC。
     dc: Hgdi,
+    /// その DC の描く先。
+    target: Target,
 }
 
 /// 呼び出したスレッドから見た、文脈の使われ方。
@@ -165,6 +168,43 @@ impl Opengl32 {
         self.contexts.get_mut(&current.context)?.state.as_deref_mut()
     }
 
+    /// 描く先 `target` の面を、形式 `number` の大きさ (幅と高さ) にする。
+    ///
+    /// # 契約
+    /// - 後: 同じ形式と大きさの面があればそのまま、無ければ全ての値が 0 の新しい面 @test(sake::guests gldib::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 大きさは描く先のもの
+    #[flux_rs::spec(fn(&mut Self, Target, Number, (u32, u32)))]
+    pub(super) fn fit(&mut self, target: Target, number: Number, (width, height): (u32, u32)) {
+        let format = number.format();
+        if self.surfaces.get(&target).is_none_or(|frame| frame.format() != format || frame.size() != (width, height)) {
+            self.surfaces.insert(target, Box::new(Frame::new(format, width, height)));
+        }
+    }
+
+    /// スレッド `thread` の今の文脈の状態と、描く先の面。
+    ///
+    /// # 契約
+    /// - 拒む: 今の文脈が無ければ `None`
+    /// - 後: 最後に今のものにした文脈の状態と、その DC の描く先の面 @test(sake::guests gldib::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) fn stage(&mut self, thread: ThreadId) -> Option<(&mut Context, &mut Frame)> {
+        let current = self.current.get(&thread)?;
+        let context = self.contexts.get_mut(&current.context)?.state.as_deref_mut()?;
+        Some((context, self.surfaces.get_mut(&current.target)?))
+    }
+
+    /// スレッド `thread` の、今の文脈を付けた DC と描く先と、その形式。
+    ///
+    /// # 契約
+    /// - 拒む: 今の文脈が無ければ `None`
+    /// - 後: wglMakeCurrent に渡した DC @test(sake::guests gldib::the_default_host_matches_windows)
+    pub(super) fn aimed(&self, thread: ThreadId) -> Option<(Hgdi, Target, Number)> {
+        let current = self.current.get(&thread)?;
+        Some((current.dc, current.target, self.chosen(current.target)?))
+    }
+
     /// 文脈 `context` を今のものにしているスレッド。
     ///
     /// # 契約
@@ -261,8 +301,10 @@ impl Opengl32 {
             let format = held.format.format();
             held.state.get_or_insert_with(|| Box::new(Context::new(format, width, height)));
         }
-        self.surfaces.insert(target);
-        self.current.insert(thread, Current { context, dc });
+        if let Some(number) = chosen {
+            self.fit(target, number, (width, height));
+        }
+        self.current.insert(thread, Current { context, dc, target });
         Ok(Answer::quiet(1))
     }
 

@@ -914,6 +914,22 @@ about = "描画の文脈の初めの状態と、状態を読む関数のゲス�
 golden = true
 
 [[guest]]
+name = "gldib"
+about = "DIB の面のバイトを、GL の消去・描き込み・読み取りがどう置くかを確かめるゲスト (`guest/gldib.c`)。"
+golden = true
+
+[[guest]]
+name = "glshare"
+about = "GL の面の持ち主と、二枚の面の入れ替えを確かめるゲスト (`guest/glshare.c`)。"
+golden = true
+
+[[guest]]
+name = "glfault"
+about = "触れられない画像と画素の表を渡す GL のゲスト (`guest/glfault.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "wglctx"
 about = "opengl32 の描画の文脈の関数を確かめるゲスト (`guest/wglctx.c`)。"
 golden = true
