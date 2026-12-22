@@ -1,4 +1,5 @@
 a_right_needs_both_masks_and_reading	1	頼む権限と上限の全ての 32 ビットの値
+a_sought_place_is_never_negative	1	今の位置・大きさ・動かす量の全ての 64 ビットの値、五つの数え始め (大きさと隙間は 0 以上)。答えが整数の足し算と同じで、断るのは負か桁あふれか探す所に無いときだけ
 absent_device_names	16	9 バイトまでの全てのバイト列の名前
 account_name_room	1	入れ物の大きさの全ての 32 ビットの値
 acl_inserts	30	8 バイトの項目が二つまでの全ての一覧と場所
@@ -331,6 +332,7 @@ gdiplus_cap_defaults	1	道から作った端の底の端の番号と引っ込み
 gdiplus_format_numbers	1	番号とその最大の全 u32 の組 (numbered)。
 gdiplus_format_stops	4	始めの幅と二つの位置の全てのビット列と、空の並び (Format::set_stops)。
 gdiplus_hatch_styles	1	GpHatchStyle と二つの色の全 u32 (Hatch::of)。
+gdiplus_laid_pixels	5	画素と背景の全ての成分 (over)。
 gdiplus_line_caps	1	底の端と線の端の番号の全 u32 (LineCap::of と number)。
 gdiplus_line_focus	1	頂の場所と高さの全てのビット列 (Focus::of)。
 gdiplus_line_modes	1	LinearGradientMode の全 u32 (mode_angle)。
@@ -341,11 +343,13 @@ gdiplus_matrix_handles_differ	1	行列・道・筆・線の端のポインタの
 gdiplus_matrix_order	1	GpMatrixOrder の全 u32 (Order::of)。
 gdiplus_nan_operands	1	単精度の四則の NaN の答え (settle) の、オペランドと答えの全てのビット列。NaN でない答えの値は除く (IEEE で決まる)
 gdiplus_nearest_color	5	三色のパレットと色の全てのビット列 (Palette::nearest)。
+gdiplus_page_units	1	長さの単位の番号の全 u32 (Unit::of・Unit::number)。
 gdiplus_path_figures	6	四点の全てのビット列の多角形 (Path::add_polygon) の点の数と種類。五点からを除く
 gdiplus_path_gradient_colors	6	四つの点の筆に渡す一つから四つの全ての色 (PathGradient::surround_with・told_colors)。
 gdiplus_path_gradient_wraps	1	塗り方の番号の全 u32 (PathGradient::rewrap。他の欄は変わらない)。
 gdiplus_path_types	6	4 点までの点の種類の全ての並び (admits)。5 点からの並びを除く (gdippath.golden の 7 点までの並びが照らす)
 gdiplus_pen_units	1	色・太さ・単位の全てのビット列 (Pen::of)。
+gdiplus_pixel_edges	1	1/16 画素の位置の全 i32 (raised)。
 gdiplus_pixel_formats	17	16 個の並びと、番号の全 u32 (PixelFormat)。
 gdiplus_pixel_places	1	16 個の並び・行の幅の全 u32・2^25 より小さい位置 (Plane::place・span・packed_size)。
 gdiplus_pixels_stay_apart	9	16 個の並び・16 バイトの行・位置と値の全てのビット列 (pixel・set_pixel)。
@@ -571,6 +575,7 @@ system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
 teb_last_error_field	9	任意の番地のスレッド環境
 temp_name_shape	8	u16 の全ての番号と区切りの有無
+the_first_class_that_fits_decides	1	全ての 16 ビットの権限と、全ての持ち主・グループの組
 thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
 thread_priorities_round_trip	1	Priority: 七つの優先度と全ての 32 ビットの語
 thread_settings	1	Settings::habits: 全ての設定

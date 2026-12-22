@@ -201,6 +201,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     copies::folded,
     copies::nested,
     copies::numbered,
+    copies::ranged,
     copies::skipped,
     dyn_fn_argument,
     dyn_integers,
