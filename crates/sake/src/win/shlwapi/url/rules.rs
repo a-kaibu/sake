@@ -470,13 +470,18 @@ pub(super) fn file_url(name: &[u16]) -> Vec<u16> {
 #[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
 fn without_marked(place: &[u16]) -> Vec<u16> {
     let mut kept = Vec::with_capacity(place.len());
-    for (index, part) in place.split_inclusive(|&unit| is_slash(unit)).enumerate() {
+    let mut start = 0;
+    while start < place.len() {
+        let end = find(place, start, place.len(), is_slash);
+        let next = end.saturating_add(1);
+        let part = place.get(start..next.min(place.len())).unwrap_or_default();
         if !part.starts_with(&MARKED) {
             kept.extend_from_slice(part);
-        } else if index > 0 && !part.last().is_some_and(|&unit| is_slash(unit)) {
+        } else if start > 0 && end == place.len() {
             // 終わりの要素を除くときは、前の区切りも除く。
             kept.pop();
         }
+        start = next;
     }
     kept
 }

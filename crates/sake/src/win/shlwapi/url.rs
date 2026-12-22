@@ -150,7 +150,11 @@ fn applied_text(url: &[u16], flags: u32) -> Option<Vec<u16>> {
     match applied(url, flags) {
         Applied::Kept => None,
         Applied::File { skip } => Some(file_url(url.get(skip..).unwrap_or_default())),
-        Applied::Prefixed { scheme, skip } => Some(scheme.encode_utf16().chain(url.iter().skip(skip).copied()).collect()),
+        Applied::Prefixed { scheme, skip } => {
+            let mut text: Vec<u16> = scheme.encode_utf16().collect();
+            text.extend_from_slice(url.get(skip..).unwrap_or_default());
+            Some(text)
+        }
     }
 }
 
