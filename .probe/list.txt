@@ -1,3 +1,0 @@
-wheela kernel32 user32 dinput
-wheelb kernel32 user32 dinput
-wheelc kernel32 user32 dinput
