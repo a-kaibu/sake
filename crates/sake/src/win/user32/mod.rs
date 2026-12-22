@@ -64,6 +64,7 @@ pub(crate) mod family;
 mod destroy;
 mod owned;
 pub(crate) mod scroll;
+mod postable;
 mod richedit;
 pub use self::class::class_key;
 
