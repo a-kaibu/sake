@@ -1,4 +1,0 @@
-formshow kernel32 user32 gdi32
-fontmissing kernel32 user32 gdi32
-caret kernel32 user32
-ownedform kernel32 user32
