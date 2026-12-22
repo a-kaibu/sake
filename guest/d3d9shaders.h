@@ -528,6 +528,431 @@ static const DWORD instructions_vs20_tail[] = {
     0,
 };
 
+/* vs_1_1 で書いていない成分と宣言の一部の成分。 */
+static const DWORD unread_vs11[] = {
+    1, 0xFFFE0101u, /* vs_1_1 */
+    3, 0x0000001Fu, 0x80000000u, 0x90070000u, /* dcl_position v0.xyz */
+    3, 0x00000001u, 0x80010000u, 0xA0000000u, /* mov r0.x, c0.x */
+    3, 0x00000001u, 0x800F0001u, 0x80E40000u, /* mov r1, r0 */
+    3, 0x00000001u, 0x800F0002u, 0x80E40005u, /* mov r2, r5 */
+    3, 0x00000001u, 0x800F0003u, 0x90E40000u, /* mov r3, v0 */
+    3, 0x00000001u, 0xC00F0000u, 0x80E40001u, /* mov oPos, r1 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 一度も書いていない r5 と、宣言の無い v1 を読む。 */
+static const DWORD unwritten_vs20[] = {
+    1, 0xFFFE0200u, /* vs_2_0 */
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl_position v0 */
+    3, 0x02000001u, 0x800F0002u, 0x80E40005u, /* mov r2, r5 */
+    3, 0x02000001u, 0x800F0000u, 0x90E40001u, /* mov r0, v1 */
+    3, 0x02000001u, 0x80030000u, 0x90E40002u, /* mov r0.xy, v2 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40002u, /* mov oPos, r2 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 書く先が元と同じ命令と、成分の決まった命令。 */
+static const DWORD same_target_vs20[] = {
+    1, 0xFFFE0200u, /* vs_2_0 */
+    3, 0x02000001u, 0x800F0000u, 0xA0E40000u, /* mov r0, c0 */
+    3, 0x02000001u, 0x800F0001u, 0xA0E40001u, /* mov r1, c1 */
+    3, 0x02000001u, 0x800F0002u, 0xA0E40002u, /* mov r2, c2 */
+    4, 0x03000020u, 0x80080001u, 0x80FF0000u, 0x80FF0001u, /* pow r1.w, r0.w, r1.w */
+    4, 0x03000020u, 0x80080001u, 0x80FF0001u, 0x80FF0000u, /* pow r1.w, r1.w, r0.w */
+    3, 0x02000024u, 0x80070000u, 0x80E40000u, /* nrm r0.xyz, r0 */
+    3, 0x02000024u, 0x80010003u, 0x80E40001u, /* nrm r3.x, r1 */
+    4, 0x03000021u, 0x80070001u, 0x80E40001u, 0x80E40002u, /* crs r1.xyz, r1, r2 */
+    4, 0x03000021u, 0x800F0003u, 0x80E40001u, 0x80E40002u, /* crs r3, r1, r2 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* vs_2_0 の一つに並べていない元。 */
+static const DWORD scalar_vs20[] = {
+    1, 0xFFFE0200u, /* vs_2_0 */
+    3, 0x02000001u, 0x800F0001u, 0xA0E40000u, /* mov r1, c0 */
+    3, 0x02000006u, 0x80080000u, 0x80E40001u, /* rcp r0.w, r1 */
+    3, 0x02000007u, 0x80080000u, 0x80E40001u, /* rsq r0.w, r1 */
+    3, 0x0200000Eu, 0x80080000u, 0x80E40001u, /* exp r0.w, r1 */
+    3, 0x0200000Fu, 0x80080000u, 0x80E40001u, /* log r0.w, r1 */
+    4, 0x03000020u, 0x80080000u, 0x80E40001u, 0x80000001u, /* pow r0.w, r1, r1.x */
+    4, 0x03000020u, 0x80080000u, 0x80000001u, 0x80E40001u, /* pow r0.w, r1.x, r1 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40001u, /* mov oPos, r1 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 命令の後の定義と宣言、二度の定義と宣言。 */
+static const DWORD late_ps20[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    6, 0x05000051u, 0xA00F0000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, /* def c0, 0,0,0,0 */
+    6, 0x05000051u, 0xA00F0000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, /* def c0, 0,0,0,0 */
+    3, 0x0200001Fu, 0x80000000u, 0xB00F0000u, /* dcl t0 */
+    3, 0x0200001Fu, 0x80000000u, 0xB00F0000u, /* dcl t0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
+    3, 0x02000001u, 0x800F0000u, 0xA0E40000u, /* mov r0, c0 */
+    6, 0x05000051u, 0xA00F0001u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, /* def c1, 0,0,0,0 */
+    3, 0x0200001Fu, 0x80000000u, 0xB00F0001u, /* dcl t1 */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0801u, /* dcl_2d s1 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 読めない成分が一つと三つのとき。 */
+static const DWORD single_ps20[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    3, 0x0200001Fu, 0x80000000u, 0xB0070000u, /* dcl t0.xyz */
+    3, 0x0200001Fu, 0x80000000u, 0x90070000u, /* dcl v0.xyz */
+    3, 0x02000001u, 0x80070000u, 0xA0E40000u, /* mov r0.xyz, c0 */
+    3, 0x02000001u, 0x800F0001u, 0x80E40000u, /* mov r1, r0 */
+    3, 0x02000001u, 0x800F0001u, 0xB0E40000u, /* mov r1, t0 */
+    3, 0x02000001u, 0x800F0001u, 0x90E40000u, /* mov r1, v0 */
+    3, 0x02000001u, 0x800F0001u, 0x90E40001u, /* mov r1, v1 */
+    3, 0x02000001u, 0x800F0001u, 0x90E40002u, /* mov r1, v2 */
+    3, 0x02000001u, 0x800F0800u, 0xA0E40000u, /* mov oC0, c0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* ps_2_0 の一つに並べていない元。 */
+static const DWORD scalars_ps20[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    3, 0x02000001u, 0x800F0001u, 0xA0E40000u, /* mov r1, c0 */
+    3, 0x02000007u, 0x80080000u, 0x80E40001u, /* rsq r0.w, r1 */
+    3, 0x0200000Eu, 0x80080000u, 0x80E40001u, /* exp r0.w, r1 */
+    3, 0x0200000Fu, 0x80080000u, 0x80E40001u, /* log r0.w, r1 */
+    4, 0x03000020u, 0x80080000u, 0x80E40001u, 0x80000001u, /* pow r0.w, r1, r1.x */
+    4, 0x03000020u, 0x80080000u, 0x80000001u, 0x80E40001u, /* pow r0.w, r1.x, r1 */
+    4, 0x03000020u, 0x80080000u, 0x80E40001u, 0x80E40001u, /* pow r0.w, r1, r1 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40001u, /* mov oC0, r1 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* ps_2_0 に無い命令と終わりの飽和。 */
+static const DWORD opcodes_ps20[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    3, 0x02000001u, 0x800F0000u, 0xA0E40000u, /* mov r0, c0 */
+    4, 0x03000003u, 0x800F0000u, 0x80E40000u, 0x80E40000u, /* sub r0, r0, r0 */
+    3, 0x02000010u, 0x800F0000u, 0x80E40000u, /* lit r0, r0 */
+    4, 0x03000011u, 0x800F0000u, 0x80E40000u, 0x80E40000u, /* dst r0, r0, r0 */
+    4, 0x0300000Cu, 0x800F0000u, 0x80E40000u, 0x80E40000u, /* slt r0, r0, r0 */
+    4, 0x0300000Du, 0x800F0000u, 0x80E40000u, 0x80E40000u, /* sge r0, r0, r0 */
+    3, 0x0200004Eu, 0x800F0000u, 0x80000000u, /* expp r0, r0.x */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 四度の標本の後で、書き直した r0。 */
+static const DWORD rewrite_ps20[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    3, 0x0200001Fu, 0x80000000u, 0xB0030000u, /* dcl t0.xy */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
+    4, 0x03000042u, 0x800F0000u, 0xB0E40000u, 0xA0E40800u, /* texld r0, t0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    3, 0x02000001u, 0x800F0000u, 0xA0E40000u, /* mov r0, c0 */
+    4, 0x03000042u, 0x800F0000u, 0xB0E40000u, 0xA0E40800u, /* texld r0, t0, s0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 四度の標本の後の、書き直した r0 を座標にした標本。 */
+static const DWORD rewrite_other_ps20[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    3, 0x0200001Fu, 0x80000000u, 0xB0030000u, /* dcl t0.xy */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
+    4, 0x03000042u, 0x800F0000u, 0xB0E40000u, 0xA0E40800u, /* texld r0, t0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    3, 0x02000001u, 0x800F0000u, 0xA0E40000u, /* mov r0, c0 */
+    4, 0x03000042u, 0x800F0001u, 0x80E40000u, 0xA0E40800u, /* texld r1, r0, s0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40001u, /* mov oC0, r1 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 四度の標本の後の、一部だけ書き直した r0 を座標にした標本。 */
+static const DWORD partial_chain_ps20[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    3, 0x0200001Fu, 0x80000000u, 0xB0030000u, /* dcl t0.xy */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
+    4, 0x03000042u, 0x800F0000u, 0xB0E40000u, 0xA0E40800u, /* texld r0, t0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    3, 0x02000001u, 0x80030000u, 0xA0E40000u, /* mov r0.xy, c0 */
+    4, 0x03000042u, 0x800F0001u, 0x80E40000u, 0xA0E40800u, /* texld r1, r0, s0 */
+    3, 0x02000001u, 0x80040000u, 0xA0000000u, /* mov r0.z, c0.x */
+    3, 0x02000001u, 0x80030001u, 0xB0E40000u, /* mov r1.xy, t0 */
+    4, 0x03000042u, 0x800F0002u, 0x80E40001u, 0xA0E40800u, /* texld r2, r1, s0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u, /* mov oC0, r2 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 標本した値が座標でない成分にだけある標本。 */
+static const DWORD component_chain_ps20[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    3, 0x0200001Fu, 0x80000000u, 0xB0030000u, /* dcl t0.xy */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
+    4, 0x03000042u, 0x800F0000u, 0xB0E40000u, 0xA0E40800u, /* texld r0, t0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    3, 0x02000001u, 0x80030001u, 0xB0E40000u, /* mov r1.xy, t0 */
+    3, 0x02000001u, 0x80040001u, 0x80000000u, /* mov r1.z, r0.x */
+    4, 0x03000042u, 0x800F0002u, 0x80E40001u, 0xA0E40800u, /* texld r2, r1, s0 */
+    3, 0x02000001u, 0x80080001u, 0x80000000u, /* mov r1.w, r0.x */
+    4, 0x03000042u, 0x800F0003u, 0x80E40001u, 0xA0E40800u, /* texld r3, r1, s0 */
+    3, 0x02000001u, 0x80010001u, 0x80000000u, /* mov r1.x, r0.x */
+    4, 0x03000042u, 0x800F0004u, 0x80E40001u, 0xA0E40800u, /* texld r4, r1, s0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40004u, /* mov oC0, r4 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 別々のレジスタへの五つの標本。 */
+static const DWORD separate_ps20[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    3, 0x0200001Fu, 0x80000000u, 0xB0030000u, /* dcl t0.xy */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
+    4, 0x03000042u, 0x800F0000u, 0xB0E40000u, 0xA0E40800u, /* texld r0, t0, s0 */
+    4, 0x03000042u, 0x800F0001u, 0xB0E40000u, 0xA0E40800u, /* texld r1, t0, s0 */
+    4, 0x03000042u, 0x800F0002u, 0xB0E40000u, 0xA0E40800u, /* texld r2, t0, s0 */
+    4, 0x03000042u, 0x800F0003u, 0xB0E40000u, 0xA0E40800u, /* texld r3, t0, s0 */
+    4, 0x03000042u, 0x800F0004u, 0xB0E40000u, 0xA0E40800u, /* texld r4, t0, s0 */
+    4, 0x03000002u, 0x800F0000u, 0x80E40000u, 0x80E40001u, /* add r0, r0, r1 */
+    4, 0x03000002u, 0x800F0000u, 0x80E40000u, 0x80E40002u, /* add r0, r0, r2 */
+    4, 0x03000002u, 0x800F0000u, 0x80E40000u, 0x80E40003u, /* add r0, r0, r3 */
+    4, 0x03000002u, 0x800F0000u, 0x80E40000u, 0x80E40004u, /* add r0, r0, r4 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 違う深さの元を足した座標。 */
+static const DWORD mixed_ps20[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    3, 0x0200001Fu, 0x80000000u, 0xB0030000u, /* dcl t0.xy */
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
+    4, 0x03000042u, 0x800F0000u, 0xB0E40000u, 0xA0E40800u, /* texld r0, t0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    4, 0x03000042u, 0x800F0000u, 0x80E40000u, 0xA0E40800u, /* texld r0, r0, s0 */
+    4, 0x03000042u, 0x800F0001u, 0xB0E40000u, 0xA0E40800u, /* texld r1, t0, s0 */
+    4, 0x03000002u, 0x800F0002u, 0x80E40001u, 0xA0E40000u, /* add r2, r1, c0 */
+    4, 0x03000002u, 0x800F0002u, 0x80E40002u, 0x80E40000u, /* add r2, r2, r0 */
+    4, 0x03000042u, 0x800F0003u, 0x80E40002u, 0xA0E40800u, /* texld r3, r2, s0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40003u, /* mov oC0, r3 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 命令の数を増やす mov の列 (ps_2_0)。 */
+static const DWORD fill_ps20_head[] = {
+    1, 0xFFFF0200u, /* ps_2_0 */
+    6, 0x05000051u, 0xA00F0000u, 0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u, /* def c0, 1,1,1,1 */
+    0,
+};
+static const DWORD fill_ps20_body[] = {
+    3, 0x02000001u, 0x800F0000u, 0xA0E40000u, /* mov r0, c0 */
+    0,
+};
+static const DWORD cost_pow_ps20[] = {
+    4, 0x03000020u, 0x80080001u, 0x80FF0000u, 0x80FF0000u, /* pow r1.w, r0.w, r0.w */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_nrm_ps20[] = {
+    3, 0x02000024u, 0x80070001u, 0x80E40000u, /* nrm r1.xyz, r0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_crs_ps20[] = {
+    4, 0x03000021u, 0x80070001u, 0x80E40000u, 0xA0E40000u, /* crs r1.xyz, r0, c0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_lrp_ps20[] = {
+    5, 0x04000012u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, 0x80E40000u, /* lrp r1, r0, c0, r0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_abs_ps20[] = {
+    3, 0x02000023u, 0x800F0001u, 0x80E40000u, /* abs r1, r0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_cmp_ps20[] = {
+    5, 0x04000058u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, 0x80E40000u, /* cmp r1, r0, c0, r0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_dp2add_ps20[] = {
+    5, 0x0400005Au, 0x80010001u, 0x80E40000u, 0xA0E40000u, 0x80000000u, /* dp2add r1.x, r0, c0, r0.x */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_frc_ps20[] = {
+    3, 0x02000013u, 0x800F0001u, 0x80E40000u, /* frc r1, r0 */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_plain_ps20[] = {
+    4, 0x03000002u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* add r1, r0, c0 */
+    4, 0x03000005u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* mul r1, r0, c0 */
+    5, 0x04000004u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, 0x80E40000u, /* mad r1, r0, c0, r0 */
+    4, 0x03000008u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* dp3 r1, r0, c0 */
+    4, 0x03000009u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* dp4 r1, r0, c0 */
+    4, 0x0300000Au, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* min r1, r0, c0 */
+    4, 0x0300000Bu, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* max r1, r0, c0 */
+    3, 0x02000006u, 0x80080001u, 0x80000000u, /* rcp r1.w, r0.x */
+    3, 0x02000007u, 0x80080001u, 0x80000000u, /* rsq r1.w, r0.x */
+    3, 0x0200000Eu, 0x80080001u, 0x80000000u, /* exp r1.w, r0.x */
+    3, 0x0200000Fu, 0x80080001u, 0x80000000u, /* log r1.w, r0.x */
+    3, 0x02000001u, 0x800F0800u, 0x80E40000u, /* mov oC0, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 命令の数を増やす mov の列 (vs_2_0)。 */
+static const DWORD fill_vs20_head[] = {
+    1, 0xFFFE0200u, /* vs_2_0 */
+    0,
+};
+static const DWORD fill_vs20_body[] = {
+    3, 0x02000001u, 0x800F0000u, 0xA0E40000u, /* mov r0, c0 */
+    0,
+};
+static const DWORD cost_pow_vs20[] = {
+    4, 0x03000020u, 0x80080001u, 0x80FF0000u, 0x80FF0000u, /* pow r1.w, r0.w, r0.w */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_nrm_vs20[] = {
+    3, 0x02000024u, 0x80070001u, 0x80E40000u, /* nrm r1.xyz, r0 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_crs_vs20[] = {
+    4, 0x03000021u, 0x80070001u, 0x80E40000u, 0xA0E40000u, /* crs r1.xyz, r0, c0 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_lrp_vs20[] = {
+    5, 0x04000012u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, 0x80E40000u, /* lrp r1, r0, c0, r0 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_abs_vs20[] = {
+    3, 0x02000023u, 0x800F0001u, 0x80E40000u, /* abs r1, r0 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_rep_vs20[] = {
+    2, 0x01000026u, 0xF0E40000u, /* rep i0 */
+    3, 0x02000001u, 0x800F0001u, 0xA0E40000u, /* mov r1, c0 */
+    1, 0x00000027u, /* endrep */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_frc_vs20[] = {
+    3, 0x02000013u, 0x80030001u, 0x80E40000u, /* frc r1.xy, r0 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_sub_vs20[] = {
+    4, 0x03000003u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* sub r1, r0, c0 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_slt_vs20[] = {
+    4, 0x0300000Cu, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* slt r1, r0, c0 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_sge_vs20[] = {
+    4, 0x0300000Du, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* sge r1, r0, c0 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_lit_vs20[] = {
+    3, 0x02000010u, 0x800F0001u, 0x80E40000u, /* lit r1, r0 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_dst_vs20[] = {
+    4, 0x03000011u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* dst r1, r0, c0 */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_plain_vs20[] = {
+    4, 0x03000002u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* add r1, r0, c0 */
+    4, 0x03000005u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* mul r1, r0, c0 */
+    5, 0x04000004u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, 0x80E40000u, /* mad r1, r0, c0, r0 */
+    4, 0x03000008u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* dp3 r1, r0, c0 */
+    4, 0x03000009u, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* dp4 r1, r0, c0 */
+    4, 0x0300000Au, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* min r1, r0, c0 */
+    4, 0x0300000Bu, 0x800F0001u, 0x80E40000u, 0xA0E40000u, /* max r1, r0, c0 */
+    3, 0x02000006u, 0x80080001u, 0x80000000u, /* rcp r1.w, r0.x */
+    3, 0x02000007u, 0x80080001u, 0x80000000u, /* rsq r1.w, r0.x */
+    3, 0x0200000Eu, 0x80080001u, 0x80000000u, /* exp r1.w, r0.x */
+    3, 0x0200000Fu, 0x80080001u, 0x80000000u, /* log r1.w, r0.x */
+    3, 0x0200002Eu, 0xB0010000u, 0x80000000u, /* mova a0.x, r0.x */
+    3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+/* 命令の数を増やす mov の列 (vs_1_1)。 */
+static const DWORD fill_vs11_head[] = {
+    1, 0xFFFE0101u, /* vs_1_1 */
+    3, 0x0000001Fu, 0x80000000u, 0x900F0000u, /* dcl_position v0 */
+    0,
+};
+static const DWORD fill_vs11_body[] = {
+    3, 0x00000001u, 0x800F0000u, 0xA0E40000u, /* mov r0, c0 */
+    0,
+};
+static const DWORD cost_exp_vs11[] = {
+    3, 0x0000000Eu, 0x80080001u, 0x80000000u, /* exp r1.w, r0.x */
+    3, 0x00000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_log_vs11[] = {
+    3, 0x0000000Fu, 0x80080001u, 0x80000000u, /* log r1.w, r0.x */
+    3, 0x00000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD cost_rcp_vs11[] = {
+    3, 0x00000006u, 0x80080001u, 0x80000000u, /* rcp r1.w, r0.x */
+    3, 0x00000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
+static const DWORD instructions_vs11[] = {
+    3, 0x00000001u, 0x800F0001u, 0x80E40000u, /* mov r1, r0 */
+    3, 0x00000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
+    1, 0x0000FFFFu, /* end */
+    0,
+};
 /* 名前と命令の列。 */
 typedef struct {
     const char *name;
@@ -578,6 +1003,20 @@ static const SHADER SHADERS[] = {
     {"ports_vs20", ports_vs20},
     {"silent_vs20", silent_vs20},
     {"texcoord_vs20", texcoord_vs20},
+    {"unread_vs11", unread_vs11},
+    {"unwritten_vs20", unwritten_vs20},
+    {"same_target_vs20", same_target_vs20},
+    {"scalar_vs20", scalar_vs20},
+    {"late_ps20", late_ps20},
+    {"single_ps20", single_ps20},
+    {"scalars_ps20", scalars_ps20},
+    {"opcodes_ps20", opcodes_ps20},
+    {"rewrite_ps20", rewrite_ps20},
+    {"rewrite_other_ps20", rewrite_other_ps20},
+    {"partial_chain_ps20", partial_chain_ps20},
+    {"component_chain_ps20", component_chain_ps20},
+    {"separate_ps20", separate_ps20},
+    {"mixed_ps20", mixed_ps20},
 };
 #define SHADER_COUNT (sizeof SHADERS / sizeof SHADERS[0])
 
@@ -595,6 +1034,32 @@ static const LONGSHADER LONG_SHADERS[] = {
     {"sampling_ps20.33", sampling_ps20_head, sampling_ps20_body, sampling_ps20_tail, 33},
     {"instructions_vs20.255", instructions_vs20_head, instructions_vs20_body, instructions_vs20_tail, 255},
     {"instructions_vs20.256", instructions_vs20_head, instructions_vs20_body, instructions_vs20_tail, 256},
+    {"cost_pow_ps20", fill_ps20_head, fill_ps20_body, cost_pow_ps20, 64},
+    {"cost_nrm_ps20", fill_ps20_head, fill_ps20_body, cost_nrm_ps20, 64},
+    {"cost_crs_ps20", fill_ps20_head, fill_ps20_body, cost_crs_ps20, 64},
+    {"cost_lrp_ps20", fill_ps20_head, fill_ps20_body, cost_lrp_ps20, 64},
+    {"cost_abs_ps20", fill_ps20_head, fill_ps20_body, cost_abs_ps20, 64},
+    {"cost_cmp_ps20", fill_ps20_head, fill_ps20_body, cost_cmp_ps20, 64},
+    {"cost_dp2add_ps20", fill_ps20_head, fill_ps20_body, cost_dp2add_ps20, 64},
+    {"cost_frc_ps20", fill_ps20_head, fill_ps20_body, cost_frc_ps20, 64},
+    {"cost_plain_ps20", fill_ps20_head, fill_ps20_body, cost_plain_ps20, 64},
+    {"cost_pow_vs20", fill_vs20_head, fill_vs20_body, cost_pow_vs20, 256},
+    {"cost_nrm_vs20", fill_vs20_head, fill_vs20_body, cost_nrm_vs20, 256},
+    {"cost_crs_vs20", fill_vs20_head, fill_vs20_body, cost_crs_vs20, 256},
+    {"cost_lrp_vs20", fill_vs20_head, fill_vs20_body, cost_lrp_vs20, 256},
+    {"cost_abs_vs20", fill_vs20_head, fill_vs20_body, cost_abs_vs20, 256},
+    {"cost_rep_vs20", fill_vs20_head, fill_vs20_body, cost_rep_vs20, 256},
+    {"cost_frc_vs20", fill_vs20_head, fill_vs20_body, cost_frc_vs20, 256},
+    {"cost_sub_vs20", fill_vs20_head, fill_vs20_body, cost_sub_vs20, 256},
+    {"cost_slt_vs20", fill_vs20_head, fill_vs20_body, cost_slt_vs20, 256},
+    {"cost_sge_vs20", fill_vs20_head, fill_vs20_body, cost_sge_vs20, 256},
+    {"cost_lit_vs20", fill_vs20_head, fill_vs20_body, cost_lit_vs20, 256},
+    {"cost_dst_vs20", fill_vs20_head, fill_vs20_body, cost_dst_vs20, 256},
+    {"cost_plain_vs20", fill_vs20_head, fill_vs20_body, cost_plain_vs20, 256},
+    {"cost_exp_vs11", fill_vs11_head, fill_vs11_body, cost_exp_vs11, 128},
+    {"cost_log_vs11", fill_vs11_head, fill_vs11_body, cost_log_vs11, 128},
+    {"cost_rcp_vs11", fill_vs11_head, fill_vs11_body, cost_rcp_vs11, 128},
+    {"instructions_vs11", fill_vs11_head, fill_vs11_body, instructions_vs11, 126},
 };
 #define LONG_COUNT (sizeof LONG_SHADERS / sizeof LONG_SHADERS[0])
 
