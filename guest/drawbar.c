@@ -38,6 +38,17 @@ void entry(void) {
     put("\r\n");
     ReleaseDC(window, dc);
     pump();
+    /* 体験版 4025 は、得た DC を返さないまま枠を描き直し、その DC で描き続ける。 */
+    dc = GetDC(window);
+    SetPixel(dc, 30, 20, 0x00604020u);
+    call("bar.held");
+    done("bar.held", (DWORD)DrawMenuBar(window));
+    SetPixel(dc, 40, 20, 0x00402060u);
+    put_value("held before", GetPixel(dc, 30, 20));
+    put_value(" after", GetPixel(dc, 40, 20));
+    put("\r\n");
+    ReleaseDC(window, dc);
+    pump();
     put("drawbar: end\r\n");
     ExitProcess(42);
 }
