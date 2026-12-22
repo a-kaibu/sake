@@ -120,6 +120,7 @@ sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::flags_choose_what_to_find_and_how_to_count
 sake win::kernel32::library::tests::settled_paths_name_one_file
 sake win::kernel32::lookup::tests::placed_names_are_not_searched
+sake win::kernel32::mapping::backed::tests::only_the_bytes_inside_the_section_are_written
 sake win::kernel32::mapping::tests::section_specs_match_the_golden
 sake win::kernel32::mapping::tests::view_accesses_match_the_golden
 sake win::kernel32::mapping::tests::view_spans_match_the_golden
@@ -130,6 +131,7 @@ sake win::kernel32::open::tests::every_disposition_has_one_meaning
 sake win::kernel32::seh::tests::a_context_round_trips_the_thread_state
 sake win::kernel32::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::kernel32::seh::tests::each_disposition_leads_where_windows_goes
+sake win::kernel32::seh::vectored::tests::numbers_are_never_reused_and_keep_the_order
 sake win::kernel32::sortkey::primary::tests::the_measured_pairs_order_like_windows
 sake win::kernel32::sortkey::tests::single_byte_keys_match_the_general_encoder
 sake win::kernel32::sortkey::tests::the_japanese_yen_sorts_where_measured
@@ -932,6 +934,10 @@ sake::guests classnomenu::any_working_host_matches_windows
 sake::guests classnomenu::the_default_host_matches_windows
 sake::guests classstyle::any_working_host_matches_windows
 sake::guests classstyle::the_default_host_matches_windows
+sake::guests clipboard2::any_working_host_matches_windows
+sake::guests clipboard2::the_default_host_matches_windows
+sake::guests clipboard::any_working_host_matches_windows
+sake::guests clipboard::the_default_host_matches_windows
 sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
 sake::guests clsidole::any_working_host_matches_windows
@@ -1252,6 +1258,8 @@ sake::guests filemap2::any_working_host_matches_windows
 sake::guests filemap2::the_default_host_matches_windows
 sake::guests filemap::any_working_host_matches_windows
 sake::guests filemap::the_default_host_matches_windows
+sake::guests filemapro::any_working_host_matches_windows
+sake::guests filemapro::the_default_host_matches_windows
 sake::guests filesec::any_working_host_matches_windows
 sake::guests filesec::the_default_host_matches_windows
 sake::guests fileshare::any_working_host_matches_windows
@@ -1907,6 +1915,8 @@ sake::guests valloctop::any_working_host_matches_windows
 sake::guests valloctop::the_default_host_matches_windows
 sake::guests vclform::any_working_host_matches_windows
 sake::guests vclform::the_default_host_matches_windows
+sake::guests vectored::any_working_host_matches_windows
+sake::guests vectored::the_default_host_matches_windows
 sake::guests verinfow::any_working_host_matches_windows
 sake::guests verinfow::the_default_host_matches_windows
 sake::guests verother::any_working_host_matches_windows

@@ -1,0 +1,196 @@
+closed.close=0x00000000 error=0x0000058a
+closed.empty=0x00000000 error=0x0000058a
+closed.set=0x00000000 error=0x0000058a
+closed.get=0x00000000 error=0x0000058a
+closed.enum=0x00000000 error=0x0000058a
+closed.available=0x00000000 error=0x000004d2
+closed.count=0x00000000 error=0x000004d2
+closed.open_window=0x00000000 error=0x000004d2
+null.open=0x00000001 error=0x000004d2
+null.open_window=0x00000000 error=0x000004d2
+null.again=0x00000001 error=0x000004d2
+null.with_window=0x00000000 error=0x00000005
+null.open_window_after=0x00000000 error=0x000004d2
+null.empty=0x00000001 error=0x000004d2
+null.owner=0x00000000 error=0x000004d2
+null.formats: 0x00000000
+  end=0x00000000 error=0x00000000
+  count=0x00000000 error=0x000004d2
+null.set=0x00000001 error=0x00000000
+null.sequence=0x00000001 error=0x000004d2
+null.after_set: 0x00000001 0x00000000
+  end=0x00000000 error=0x00000000
+  count=0x00000001 error=0x000004d2
+null.close=0x00000001 error=0x000004d2
+null.close_again=0x00000000 error=0x0000058a
+null.closed_available=0x00000001 error=0x000004d2
+null.closed_unicode=0x00000001 error=0x000004d2
+null.closed_other=0x00000000 error=0x000004d2
+first.open=0x00000001 error=0x000004d2
+first.open_window=0x00000001 error=0x000004d2
+first.owner_before=0x00000000 error=0x000004d2
+first.other_window=0x00000000 error=0x00000005
+first.empty=0x00000001 error=0x000004d2
+first.empty_sequence=0x00000001 error=0x000004d2
+first.empty_again=0x00000001 error=0x000004d2
+first.owner=0x00000001 error=0x000004d2
+first.get_empty=0x00000000 error=0x00000490
+first.set_is_handle=0x00000001 error=0x00000000
+first.get_is_handle=0x00000001 error=0x00000000
+first.text=0x00000001 error=0x00000000
+  size=0x00000006
+  flags=0x00000000
+  bytes 48 65 6c 6c 6f 00
+first.formats: 0x00000001 0x00000000
+  end=0x00000000 error=0x00000000
+  count=0x00000001 error=0x000004d2
+first.unicode=0x00000000 error=0x00000490
+first.oem=0x00000000 error=0x00000490
+first.locale=0x00000000 error=0x00000490
+first.missing=0x00000000 error=0x00000490
+first.zero=0x00000000 error=0x00000490
+first.formats_after_get: 0x00000001 0x00000000
+  end=0x00000000 error=0x00000000
+  count=0x00000001 error=0x000004d2
+first.replace=0x00000001 error=0x00000000
+first.replace_sequence=0x00000001 error=0x000004d2
+first.replaced=0x00000001 error=0x00000000
+  size=0x00000006
+  flags=0x00000000
+  bytes 41 67 61 69 6e 00
+first.replaced_unicode=0x00000000 error=0x00000490
+first.close=0x00000001 error=0x000004d2
+first.close_sequence=0x00000003 error=0x000004d2
+first.owner_closed=0x00000001 error=0x000004d2
+first.open_window_closed=0x00000000 error=0x000004d2
+gone.open=0x00000000 error=0x00000578
+wide.open=0x00000001 error=0x000004d2
+wide.set=0x00000001 error=0x00000000
+wide.formats: 0x0000000d 0x00000000
+  end=0x00000000 error=0x00000000
+  count=0x00000001 error=0x000004d2
+wide.unicode=0x00000001 error=0x00000000
+  size=0x0000000a
+  flags=0x00000000
+  bytes 57 00 42 30 e9 00 7a 00 00 00
+wide.locale=0x00000000 error=0x00000490
+wide.custom=0x00000001 error=0x00000000
+wide.fixed=0x00000001 error=0x000004d2
+wide.private=0x00000001 error=0x00000000
+wide.custom_get=0x00000001 error=0x00000000
+  size=0x00000005
+  flags=0x00000000
+  bytes 01 02 00 03 04
+wide.fixed_get=0x00000001 error=0x00000000
+  size=0x00000005
+  flags=0x00000000
+  bytes 01 02 00 03 04
+wide.all: 0x0000000d 0x0000c000 0x00000004 0x00000200 0x00000000
+  end=0x00000000 error=0x00000000
+  count=0x00000004 error=0x000004d2
+priority.second=0x00000004 error=0x000004d2
+priority.none=0xffffffff error=0x000004d2
+reopen.open=0x00000001 error=0x000004d2
+reopen.custom=0x00000001 error=0x00000000
+  size=0x00000005
+  flags=0x00000000
+  bytes 01 02 00 03 04
+reopen.fixed=0x00000001 error=0x00000000
+  size=0x00000005
+  flags=0x00000000
+  bytes 01 02 00 03 04
+reopen.unicode=0x00000001 error=0x00000000
+  size=0x0000000a
+  flags=0x00000000
+  bytes 57 00 42 30 e9 00 7a 00 00 00
+reopen.set_not_owner=0x00000001 error=0x00000000
+reopen.owner=0x00000001 error=0x000004d2
+reopen.text=0x00000001 error=0x00000000
+  size=0x00000006
+  flags=0x00000000
+  bytes 6f 74 68 65 72 00
+reopen.formats: 0x0000000d 0x0000c000 0x00000004 0x00000200 0x00000010 0x00000001 0x00000007 0x00000000
+  end=0x00000000 error=0x00000000
+  count=0x00000007 error=0x000004d2
+raw.set=0x00000001 error=0x00000000
+raw.text=0x00000001 error=0x00000000
+  size=0x00000003
+  flags=0x00000000
+  bytes 61 62 00
+raw.unicode=0x00000000 error=0x00000490
+name.wide_same=0x00000001 error=0x000004d2
+name.length=0x00000009 error=0x000004d2
+sake-clip
+name.short=0x00000004 error=0x000004d2
+sake
+name.standard=0x00000000 error=0x00000057
+name.unknown=0x00000000 error=0x00000006
+delayed.open_empty:
+  message window=0x00000002 msg=0x00000307 wparam=0x00000000 lparam=0x00000000 open=0x00000001 owner=0x00000002
+delayed.set=0x00000000 error=0x000004d2
+delayed.set_custom=0x00000000 error=0x000004d2
+delayed.available=0x00000001 error=0x000004d2
+delayed.formats: 0x00000001 0x0000c000 0x00000000
+  end=0x00000000 error=0x00000000
+  count=0x00000002 error=0x000004d2
+delayed.get_unicode=0x00000000 error=0x00000490
+  message window=0x00000001 msg=0x00000305 wparam=0x00000001 lparam=0x00000000 open=0x00000001 owner=0x00000001
+delayed.get=0x00000001 error=0x00000000
+  size=0x00000009
+  flags=0x00000000
+  bytes 72 65 6e 64 65 72 65 64 00
+delayed.get_again=0x00000001 error=0x00000000
+  size=0x00000009
+  flags=0x00000000
+  bytes 72 65 6e 64 65 72 65 64 00
+delayed.closed:
+delayed.other_open=0x00000001 error=0x000004d2
+  message window=0x00000001 msg=0x00000305 wparam=0x0000c000 lparam=0x00000000 open=0x00000002 owner=0x00000001
+delayed.other_custom=0x00000001 error=0x00000000
+  size=0x00000009
+  flags=0x00000000
+  bytes 72 65 6e 64 65 72 65 64 00
+delayed.other_empty:
+  message window=0x00000001 msg=0x00000307 wparam=0x00000000 lparam=0x00000000 open=0x00000002 owner=0x00000001
+  message window=0x00000002 msg=0x00000307 wparam=0x00000000 lparam=0x00000000 open=0x00000003 owner=0x00000002
+delayed.destroy:
+  message window=0x00000003 msg=0x00000306 wparam=0x00000000 lparam=0x00000000 open=0x00000000 owner=0x00000003
+  renderall.open=0x00000001
+  renderall.set=0x00000001
+delayed.destroyed_owner=0x00000000 error=0x00000000
+delayed.after_destroy: 0x00000001 0x00000010 0x00000007 0x0000000d 0x00000000
+  end=0x00000000 error=0x00000000
+  count=0x00000004 error=0x000004d2
+delayed.after_destroy.text=0x00000001 error=0x00000000
+  size=0x00000004
+  flags=0x00000000
+  bytes 61 6c 6c 00
+destroyed_open.window=0x00000000 error=0x00000000
+destroyed_open.other=0x00000001 error=0x000004d2
+viewer.set:
+  message window=0x00000002 msg=0x00000308 wparam=0x00000000 lparam=0x00000000 open=0x00000000 owner=0x00000000
+viewer.previous=0x00000000 error=0x000004d2
+viewer.current=0x00000002 error=0x000004d2
+listener.add=0x00000001 error=0x000004d2
+listener.add_again=0x00000000 error=0x00000057
+watch.nothing:
+watch.change:
+watch.close:
+  message window=0x00000002 msg=0x00000308 wparam=0x00000001 lparam=0x00000000 open=0x00000000 owner=0x00000001
+watch.after:
+  message window=0x00000001 msg=0x0000031d wparam=0x00000005 lparam=0x00000000 open=0x00000000 owner=0x00000001
+watch.unchanged:
+watch.unchanged_after:
+viewer.change=0x00000001 error=0x000004d2
+viewer.after=0x00000000 error=0x000004d2
+listener.remove=0x00000001 error=0x000004d2
+listener.remove_again=0x00000000 error=0x00000057
+thread.opened=0x00000001
+thread.open=0x00000000 error=0x00000005
+thread.open_window=0x00000000 error=0x000004d2
+thread.empty=0x00000000 error=0x0000058a
+thread.get=0x00000000 error=0x0000058a
+thread.close=0x00000000 error=0x0000058a
+thread.available=0x00000001 error=0x000004d2
+thread.after_exit=0x00000001 error=0x000004d2
+thread.after_exit_close=0x00000001 error=0x000004d2
