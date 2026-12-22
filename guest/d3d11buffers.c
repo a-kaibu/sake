@@ -79,6 +79,10 @@ static void formats(const char *name, void *of) {
             for (format = 0; format <= 120; format++) {
                 DWORD desc[6];
                 void *made = NULL;
+                if (format == 67) {
+                    put("-"); /* DXGI_FORMAT_R9G9B9E5_SHAREDEXP は、装置が落ちる */
+                    continue;
+                }
                 desc[0] = format;
                 desc[1] = 1;
                 desc[2] = first;
