@@ -223,6 +223,90 @@ static void no_room(void) {
     }
 }
 
+/* 分と秒を省くときの、引用符と空白の並びの全ての組。 */
+static void separators(void) {
+    static const char *const BETWEEN[] = {"", "'C'", " ", " 'C'", "'C' ", "x", "'C''D'", "'CC'"};
+    static const char *const MARKERS[] = {"t", "tt", "ttt", "h"};
+    static char pattern[64];
+    DWORD count = sizeof BETWEEN / sizeof BETWEEN[0];
+    DWORD i;
+    DWORD k;
+    for (i = 0; i < count * count * 4; i++) {
+        const char *const PARTS[] = {"hmm", BETWEEN[i / 4 / count], "ss", BETWEEN[i / 4 % count], MARKERS[i % 4], "'G'"};
+        DWORD at = 0;
+        DWORD flags;
+        for (k = 0; k < sizeof PARTS / sizeof PARTS[0]; k++) {
+            DWORD j;
+            for (j = 0; PARTS[k][j] != 0; j++) {
+                pattern[at++] = PARTS[k][j];
+            }
+        }
+        pattern[at] = 0;
+        put("between [");
+        put(pattern);
+        put("]");
+        for (flags = 1; flags <= 5; flags += flags == 1 ? 1 : 3) {
+            int result = GetTimeFormatA(0x0409, flags, &MOMENTS[17], pattern, text_a, ROOM);
+            put(" [");
+            put(result > 0 ? text_a : "~");
+            put("]");
+        }
+        put("\r\n");
+    }
+}
+
+/* 元号の最初の年の「元」になる書式と、向きの印の付く引用符と、書式と違う長さの答え。 */
+static void first_years(void) {
+    static const WCHAR WIDE[][8] = {
+        {'y', 0x5E74, 0}, {'y', '\'', 0x5E74, '\'', 0}, {'y', 'y', 0x5E74, 0}, {'y', 'y', 'y', 0x5E74, 0}, {'y', ' ', 0x5E74, 0}, {0x5E74, 'y', 0}, {'y', '\'', 0x5E74, 0x5EA6, '\'', 0}, {'y', '\'', '\'', 0x5E74, 0}, {'y', 'd', 0x5E74, 0}, {'g', 'y', 0x5E74, 0},
+    };
+    static const char *const QUOTES[] = {"''d", "'a''b'd", "'a'd'' M", "d'a''''b'M", "d''M", "'a'  'b'", "d'"};
+    static const DWORD COUNTS[] = {7, 8, 14, 15, 31, 100};
+    static char pattern[256];
+    static char room[2048];
+    static WCHAR wide_pattern[256];
+    static WCHAR wide_room[2048];
+    DWORD i;
+    DWORD k;
+    for (i = 0; i < sizeof WIDE / sizeof WIDE[0]; i++) {
+        int result = GetDateFormatW(0x0411, 4, &MOMENTS[0], WIDE[i], text_w, ROOM);
+        put_value("first", i);
+        put(" units=");
+        put_bytes((const unsigned char *)text_w, result > 0 ? 2 * (DWORD)result : 0);
+        result = GetDateFormatW(0x0411, 0, &MOMENTS[0], WIDE[i], text_w, ROOM);
+        put(" plain=");
+        put_bytes((const unsigned char *)text_w, result > 0 ? 2 * (DWORD)result : 0);
+        put("\r\n");
+    }
+    for (i = 0; i < sizeof QUOTES / sizeof QUOTES[0]; i++) {
+        format(DATE, 0x0409, 0x40, 17, QUOTES[i], ROOM);
+    }
+    format(DATE, 0x0411, 0x40000000u, 17, "ddd", ROOM);
+    format(TIME, 0x0411, 0x40000000u, 17, "tt", ROOM);
+    format(DATE, 0x0409, 0, 17, "\x8D\x8F\x90\x9D", ROOM);
+    /* 答えが書式より長いとき (名前の書式) と短いとき (引用符)。 */
+    for (i = 0; i < sizeof COUNTS / sizeof COUNTS[0]; i++) {
+        DWORD count = COUNTS[i] * 2;
+        for (k = 0; k < count; k++) {
+            pattern[k] = i == 5 ? '\'' : "ddddMMMM"[k % 8];
+            wide_pattern[k] = (unsigned char)pattern[k];
+        }
+        pattern[count] = 0;
+        wide_pattern[count] = 0;
+        put_value("answer", count);
+        SetLastError(MARK);
+        put_value(" a", (DWORD)GetDateFormatA(0x0409, 0, &MOMENTS[17], pattern, room, 2048));
+        put_value(" error", GetLastError());
+        SetLastError(MARK);
+        put_value(" w", (DWORD)GetDateFormatW(0x0409, 0, &MOMENTS[17], wide_pattern, wide_room, 2048));
+        put_value(" error", GetLastError());
+        SetLastError(MARK);
+        put_value(" size", (DWORD)GetDateFormatA(0x0409, 0, &MOMENTS[17], pattern, NULL, 0));
+        put_value(" error", GetLastError());
+        put("\r\n");
+    }
+}
+
 /* 書式の中の ASCII でない文字。A 版は地域のコードページ (1252・932) のバイト、W 版は番号。 */
 static void foreign(void) {
     static const WCHAR WIDE[] = {'y', 0x5E74, 'M', 0x6708, 0xD840, 0xDC0B, 0xD800, 'd', 0x200E, 0xFF59, 0x0130, 0};
@@ -299,6 +383,8 @@ void entry(void) {
     no_room();
     foreign();
     lengths();
+    separators();
+    first_years();
     put("eradate: end\r\n");
     ExitProcess(42);
 }

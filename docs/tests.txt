@@ -123,6 +123,7 @@ sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::flags_choose_what_to_find_and_how_to_count
 sake win::kernel32::library::tests::settled_paths_name_one_file
 sake win::kernel32::lookup::tests::extensions_join_undotted_names
+sake win::kernel32::lookup::tests::listed_places_lose_one_dot
 sake win::kernel32::lookup::tests::placed_names_are_not_searched
 sake win::kernel32::mapping::tests::section_specs_match_the_golden
 sake win::kernel32::mapping::tests::view_accesses_match_the_golden
@@ -1471,6 +1472,8 @@ sake::guests locales::any_working_host_matches_windows
 sake::guests locales::the_default_host_matches_windows
 sake::guests localesex::any_working_host_matches_windows
 sake::guests localesex::the_default_host_matches_windows
+sake::guests localetab::any_working_host_matches_windows
+sake::guests localetab::the_default_host_matches_windows
 sake::guests locks::any_working_host_matches_windows
 sake::guests locks::the_default_host_matches_windows
 sake::guests lonename::any_working_host_matches_windows

@@ -7303,14 +7303,14 @@ verified = ["volinfo.golden: wow64, wow64.null"]
 module = "kernel32"
 name = "GetTempFileNameA"
 contract = "名前はディレクトリ (区切りで終わらなければ \\ を足す)・接頭辞の先頭の 3 文字・番号の 16 進の大文字 (0 を詰めない)・.tmp。0 でない番号は下位 16 ビットの名前を書いてその番号を返し、ファイルは作らず最後のエラーは変えない。番号 0 は GetTickCount の下位 16 ビットから、ファイルの無い最初の番号でファイルを作って閉じ、名前を書いてその番号を返し最後のエラーは 0 (0 は失敗の答えなので番号に使わない)。無いディレクトリは 0 と ERROR_DIRECTORY で名前を書かない。"
-unsupported = ["Kernel32Case::NonAsciiTempPrefix", "Kernel32Case::UnmeasuredTempDirectoryName", "Kernel32Case::TempDirectoryIsFile", "Kernel32Case::EveryTempNameTaken", "Kernel32Case::TempNumberLowZero", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+unsupported = ["Kernel32Case::NonAsciiTempPrefix", "Kernel32Case::UnmeasuredTempDirectoryName", "Kernel32Case::EveryTempNameTaken", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
 verified = ["tmpname.golden: unique.ret, unique.name, unique.file, prefix3.ret, prefix3.name, prefix_upper.name, missing_dir.ret, missing_dir.name, fresh.ret_in_ticks, fresh.name_hex, fresh2.next, fresh_missing.ret_in_ticks, windows.ret_in_ticks, windows.file"]
 
 [[api]]
 module = "kernel32"
 name = "GetTempFileNameW"
 contract = "GetTempFileNameA と同じ名前を UTF-16 で書く。無いディレクトリは 0 と ERROR_DIRECTORY で、渡したディレクトリの名前を書く。"
-unsupported = ["Kernel32Case::EveryTempNameTaken", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NullName", "Kernel32Case::TempDirectoryIsFile", "Kernel32Case::TempNumberLowZero", "Kernel32Case::UnmeasuredTempDirectoryName"]
+unsupported = ["Kernel32Case::EveryTempNameTaken", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NullName", "Kernel32Case::UnmeasuredTempDirectoryName"]
 verified = ["searchpath.golden: temporary"]
 
 [[api]]

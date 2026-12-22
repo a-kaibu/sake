@@ -3,9 +3,10 @@
 //!
 //! Windows 実機 (guest/searchpath.golden の search、guest/mmioname.golden の search.*) で測った:
 //! - 所を書いていない名前は、中にディレクトリを含んでも、渡した所を順に (`;` で分ける) 探す。所を渡さなければ実行ファイルの
-//!   ディレクトリから順に。ドライブか区切りで始まる名前と、`.`・`..` で始まる名前は、現在のディレクトリからだけ。
-//! - 所の並びの中の空の所は現在のディレクトリ。並びが空ならどこも探さない。使えない名前の所は飛ばす。
-//! - 拡張子は、名前の最後の部分に点が無いときだけ足す。名前と所の終わりの点と空白は捨てる。
+//!   ディレクトリから順に。ドライブの根か区切りで始まる名前と、始めの部分が `.`・`..` で後に区切りの続く名前は、現在のディレクトリからだけ。
+//!   `C:ab` のようにドライブだけを書いた名前は見つからない。
+//! - 所の並びの中の空の所は現在のディレクトリ。並びが空ならどこも探さない。使えない名前と DOS のデバイスの名前の所は飛ばす。DOS のデバイスの名前は見つからない。
+//! - 拡張子は、名前の最後の部分に点が無いときだけ足す。名前の終わりの点と空白は捨て、所の終わりは点一つだけを捨てる (空白で終わる所には何も無い)。
 //! - 見つけた名前は、探した所と書いた名前の綴りのまま繋ぐ (記憶域の綴りに直さない)。
 //! - W 版は、見つからないか入れ物が足りなければ名前の部分の番地を NULL にする。足りない入れ物には空の名前を書き、所を渡さずに
 //!   見つからないときも書く。A 版はどちらの出力にも触らない。
@@ -46,13 +47,14 @@ const SEMICOLON: u16 = 0x3B;
 /// 名前 `name` が、探すディレクトリの並びを使わずに所を決めているか。
 ///
 /// # 契約
-/// - 後: ドライブを含むか、区切りで始まるか、始めの部分が `.` か `..` なら真 @test(placed_names_are_not_searched) @kani(searched_name_shapes)
+/// - 後: `:` の次が区切りの名前か、区切りで始まるか、始めの部分が `.` か `..` で後に区切りが続けば真 @test(placed_names_are_not_searched) @kani(searched_name_shapes)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
 fn placed(name: &[u16]) -> bool {
-    let first = name.split(|unit| separator(*unit)).next().unwrap_or_default();
-    name.contains(&COLON) || name.first().is_some_and(|unit| separator(*unit)) || first == [DOT] || first == [DOT, DOT]
+    let cut = |at: usize| name.get(at).is_some_and(|unit| separator(*unit));
+    let dots = name.iter().take_while(|unit| **unit == DOT).count();
+    (name.get(1) == Some(&COLON) && cut(2)) || (dots <= 2 && cut(dots))
 }
 
 /// 名前 `name` の最後の部分に点が無いか (拡張子を足すか)。
@@ -97,11 +99,27 @@ fn dots_only(name: &[u16]) -> bool {
     last == [DOT] || last == [DOT, DOT]
 }
 
+/// 探す所 `place` の、終わりの点を一つ捨てた道筋 (後に区切りと名前が続くので、途中の部分として読む)。
+///
+/// # 契約
+/// - 拒む: 最後の部分が空白で終わるか、点を一つ捨てても点か空白で終われば `None` (その名前のディレクトリは無い)
+/// - 後: 最後の部分が `.` か `..` か、点で終わらなければそのまま、他は終わりの点を一つ除いたもの @test(listed_places_lose_one_dot) @test(sake::guests searchpath::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u16]) -> Option<&[u16]>)]
+fn place_dir(place: &[u16]) -> Option<&[u16]> {
+    if dots_only(place) {
+        return Some(place);
+    }
+    let kept = place.strip_suffix(&[DOT]).unwrap_or(place);
+    (!matches!(kept.last(), Some(&(DOT | SPACE)))).then_some(kept)
+}
+
 /// 所の並び `places` を探すディレクトリにする。
 ///
 /// # 契約
 /// - 拒む: [`resolve_wide`] の扱わない所なら `api` の `Unsupported`
-/// - 後: 並びが空なら空。他は `;` で分けた各々の所 (空の所は現在のディレクトリ、使えない名前は飛ばす) @test(sake::guests searchpath::the_default_host_matches_windows)
+/// - 後: 並びが空なら空。他は `;` で分けた各々の所 (空の所は現在のディレクトリ、使えない名前と [`place_dir`] の断るものは飛ばす) @test(sake::guests searchpath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (道筋を作るだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &str, &[u16]) -> Result<Vec<HostPath>, End>)]
@@ -116,9 +134,12 @@ fn listed_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, places: &[u16]) -
             dirs.push(current.clone());
             continue;
         }
-        match resolve_wide(&Wide::new(trimmed(place).to_vec()), current) {
+        let Some(place) = place_dir(place) else {
+            continue;
+        };
+        match resolve_wide(&Wide::new(place.to_vec()), current) {
             Ok(dir) => dirs.push(dir),
-            Err(PathError::Guest(_) | PathError::Unsupported(Kernel32Case::DriveOtherThanC)) => {}
+            Err(PathError::Guest(_) | PathError::Unsupported(Kernel32Case::DriveOtherThanC | Kernel32Case::DosDeviceName)) => {}
             Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),
         }
     }
@@ -149,7 +170,9 @@ fn locate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, places: Option<&[u
         wanted.extend_from_slice(extension);
     }
     wanted.truncate(trimmed(&wanted).len());
-    let dirs = if placed(&wanted) {
+    let dirs = if wanted.get(1) == Some(&COLON) && !wanted.get(2).is_some_and(|unit| separator(*unit)) {
+        Vec::new()
+    } else if placed(&wanted) {
         vec![ctx.dll().current_dir.clone()]
     } else {
         match places {
@@ -162,7 +185,7 @@ fn locate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, places: Option<&[u
     for dir in dirs {
         let path = match resolve_wide(&wanted, &dir) {
             Ok(path) => path,
-            Err(PathError::Guest(_) | PathError::Unsupported(Kernel32Case::DriveOtherThanC)) => return Ok(None),
+            Err(PathError::Guest(_) | PathError::Unsupported(Kernel32Case::DriveOtherThanC | Kernel32Case::DosDeviceName)) => return Ok(None),
             Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),
         };
         if kind_of(ctx, &path, ending)?.is_err() && !(ending == Ending::Name && is_system_dll(&path)) {
@@ -220,13 +243,12 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, cha
         return Ok(Ok(None));
     }
     let at = ctx.at();
-    let too_long = unsupported(api, Kernel32Case::TextTooLong);
     match chars {
         Chars::Wide => match abi::read_wide(ctx.process(), ctx.env(), Va::new(text), MAX_TEXT).or_raise(at)? {
-            Ok(units) => Ok(Ok(Some(units.ok_or(too_long)?.units().to_vec()))),
+            Ok(units) => Ok(Ok(Some(units.ok_or_else(|| unsupported(api, Kernel32Case::TextTooLong))?.units().to_vec()))),
             Err(reply) => Ok(Err(reply)),
         },
-        Chars::Ansi => match abi::read_name(ctx.process(), ctx.env(), Va::new(text), MAX_TEXT, too_long).or_raise(at)? {
+        Chars::Ansi => match read_name_bytes(ctx, api, text)? {
             Ok(bytes) => match decode(&bytes, code_page) {
                 Ok(units) => Ok(Ok(Some(units))),
                 Err(PathError::Guest(_)) => Err(unsupported(api, Kernel32Case::InvalidName)),
@@ -235,6 +257,21 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, cha
             Err(reply) => Ok(Err(reply)),
         },
     }
+}
+
+/// 関数 `api` の ANSI の文字列の引数 `text` (NULL でない) のバイト。
+///
+/// # 契約
+/// - 拒む: [`MAX_TEXT`] を超える長さなら `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: 終わりの 0 の前のバイトの並び。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchpath::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
+pub(super) fn read_name_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, text: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    let at = ctx.at();
+    abi::read_name(ctx.process(), ctx.env(), Va::new(text), MAX_TEXT, unsupported(api, Kernel32Case::TextTooLong)).or_raise(at)
 }
 
 /// SearchPathA・SearchPathW の引数。
@@ -446,7 +483,7 @@ fn need_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) ->
 
 #[cfg(test)]
 mod tests {
-    use super::{placed, trimmed, undotted};
+    use super::{place_dir, placed, trimmed, undotted};
 
     fn units(text: &str) -> Vec<u16> {
         text.encode_utf16().collect()
@@ -454,11 +491,18 @@ mod tests {
 
     #[test]
     fn placed_names_are_not_searched() {
-        for name in ["C:\\a", "c:a", "\\a", "/a", ".\\a", "..\\a", "../a", "."] {
+        for name in ["C:\\a", "c:/", "\\a", "/a", ".\\a", "..\\a", "../a"] {
             assert!(placed(&units(name)), "{name:?}");
         }
-        for name in ["a", "a\\b", ".a", "..a\\b", ""] {
+        for name in ["a", "a\\b", ".a", "..a\\b", "", ".", "..", "...\\a", "c:a"] {
             assert!(!placed(&units(name)), "{name:?}");
+        }
+    }
+
+    #[test]
+    fn listed_places_lose_one_dot() {
+        for (place, kept) in [("a", Some("a")), ("a.", Some("a")), ("a..", None), ("a ", None), ("a .", None), (". ", None), (".", Some(".")), ("a\\..", Some("a\\..")), ("a\\", Some("a\\"))] {
+            assert_eq!(place_dir(&units(place)).map(<[u16]>::to_vec), kept.map(units), "{place:?}");
         }
     }
 

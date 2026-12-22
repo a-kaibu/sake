@@ -3491,3 +3491,9 @@ about = "触れない番地を渡した kernel32 の関数の縦断シナリオ�
 golden = true
 safeseh = false
 codepage = 1252
+
+[[guest]]
+name = "localetab"
+about = "地域の番号と名前の対応の表の縦断シナリオのゲスト (`guest/localetab.c`)。"
+golden = true
+codepage = 1252

@@ -249,8 +249,6 @@ cases! {
         SortKeyTargetTooSmall = "キーが収まらないか 0 以下の LCMapStringA の先の大きさ",
         SurrogateIn932Table = "932 の表のサロゲート",
         ThreadEndedInDllMain = "DllMain の途中で終わったスレッド (ローダの錠が空かない)",
-        TempDirectoryIsFile = "ファイルを指す GetTempFileNameA のディレクトリの名前",
-        TempNumberLowZero = "下位 16 ビットが 0 の、0 でない GetTempFileNameA の番号",
         TempPathEmptyValue = "GetTempPathA が読む空の環境変数",
         TempPathInvalidName = "GetTempPathA が読む、完全な名前にできない環境変数",
         TemplateFile = "テンプレートのファイル",

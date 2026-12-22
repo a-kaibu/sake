@@ -15,8 +15,9 @@ const SHORT_MONTHS: usize = 34;
 const SHORT_DATE: usize = 5;
 const LONG_DATE: usize = 6;
 const YEAR_MONTH: usize = 0x2F;
-/// グレゴリオ暦と和暦の番号。
+/// グレゴリオ暦・英語のグレゴリオ暦・和暦の番号。
 const GREGORIAN: u32 = 1;
+const GREGORIAN_US: u32 = 2;
 const JAPANESE: u32 = 3;
 /// 元号の始まる月と日 (暦の表の年の順、令和から)。
 const ERA_STARTS: [(u64, u64); 5] = [(5, 1), (1, 8), (12, 25), (7, 30), (1, 1)];
@@ -24,6 +25,9 @@ const ERA_STARTS: [(u64, u64); 5] = [(5, 1), (1, 8), (12, 25), (7, 30), (1, 1)];
 const SPACE: u16 = 0x20;
 /// 引用符。
 const QUOTE: u16 = 0x27;
+/// 「年」と、元号の最初の年に使う「元」。
+const YEAR: u16 = 0x5E74;
+const FIRST: u16 = 0x5143;
 
 /// 書式を作る言葉と、決まった書式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,21 +75,34 @@ impl Language {
         texts(self.region(), calendar, kind).first().copied().unwrap_or_default()
     }
 
-    /// 旗だけで決まる日付の書式 (`eras` なら和暦の書式)。
+    /// 書式を引く暦の番号。`alternate` は地域の別の暦を使うか。
+    ///
+    /// # 契約
+    /// - 後: 別の暦は日本語なら和暦の 3、他は 2。使わなければ 1 @test(sake::guests eradate::the_default_host_matches_windows)
+    #[flux_rs::sig(fn(Language, bool) -> u32{v: 1 <= v && v <= 3})]
+    const fn calendar(self, alternate: bool) -> u32 {
+        match (self, alternate) {
+            (_, false) => GREGORIAN,
+            (Language::Japanese, true) => JAPANESE,
+            (Language::English | Language::Invariant, true) => GREGORIAN_US,
+        }
+    }
+
+    /// 旗だけで決まる日付の書式 (`alternate` なら地域の別の暦の書式)。
     ///
     /// # 契約
     /// - 後: 地域によらない言葉は `MM/dd/yyyy`・`dddd, dd MMMM yyyy`・`yyyy MMMM`、他は暦の表の最初の書式 @test(sake::guests datefmt::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず、返すのは表の書式
     #[flux_rs::spec(fn(Self, DateStyle, bool) -> Vec<u16>)]
-    pub(super) fn date_format(self, style: DateStyle, eras: bool) -> Vec<u16> {
+    pub(super) fn date_format(self, style: DateStyle, alternate: bool) -> Vec<u16> {
         let text = match (self, style) {
             (Language::Invariant, DateStyle::Short) => "MM/dd/yyyy",
             (Language::Invariant, DateStyle::Long) => "dddd, dd MMMM yyyy",
             (Language::Invariant, DateStyle::YearMonth) => "yyyy MMMM",
-            (Language::English | Language::Japanese, DateStyle::Short) => self.text(calendar(eras), SHORT_DATE),
-            (Language::English | Language::Japanese, DateStyle::Long) => self.text(calendar(eras), LONG_DATE),
-            (Language::English | Language::Japanese, DateStyle::YearMonth) => self.text(calendar(eras), YEAR_MONTH),
+            (Language::English | Language::Japanese, DateStyle::Short) => self.text(self.calendar(alternate), SHORT_DATE),
+            (Language::English | Language::Japanese, DateStyle::Long) => self.text(self.calendar(alternate), LONG_DATE),
+            (Language::English | Language::Japanese, DateStyle::YearMonth) => self.text(self.calendar(alternate), YEAR_MONTH),
         };
         text.encode_utf16().collect()
     }
@@ -128,15 +145,6 @@ impl Language {
     }
 }
 
-/// 和暦を使うか (`eras`) で決まる暦の番号。
-///
-/// # 契約
-/// - 後: 使うなら 3、使わなければ 1
-#[flux_rs::sig(fn(bool) -> u32{v: v == 1 || v == 3})]
-const fn calendar(eras: bool) -> u32 {
-    if eras { JAPANESE } else { GREGORIAN }
-}
-
 /// 書式の一つの部分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Piece {
@@ -146,12 +154,14 @@ enum Piece {
     Plain(u16),
     /// 引用符の中の単位。
     Quoted(u16),
+    /// 引用符の始まり。
+    Open,
 }
 
 /// 書式 `format` を、書式の文字 `letters` の続きと他の単位に分ける。
 ///
 /// # 契約
-/// - 後: 引用符の外の `letters` の同じ文字の続きは一つの `Field`、引用符の中 (閉じなければ終わりまで) の単位は `Quoted` (二つ続く引用符は一つの引用符)、他は `Plain` @test(quotes_and_runs_split_the_format) @test(sake::guests datefmt::the_default_host_matches_windows)
+/// - 後: 引用符の外の `letters` の同じ文字の続きは一つの `Field`、引用符の中 (閉じなければ終わりまで) の単位は `Open` の後の `Quoted` (二つ続く引用符は一つの引用符)、他は `Plain` @test(quotes_and_runs_split_the_format) @test(sake::guests datefmt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (分けるだけ)
 #[flux_rs::spec(fn(&[u16], &[u8]) -> Vec<Piece>)]
@@ -167,6 +177,9 @@ fn pieces(format: &[u16], letters: &[u8]) -> Vec<Piece> {
                 out.push(Piece::Quoted(QUOTE));
                 at = next.saturating_add(1);
             } else {
+                if !quoted {
+                    out.push(Piece::Open);
+                }
                 quoted = !quoted;
             }
         } else if quoted {
@@ -180,6 +193,25 @@ fn pieces(format: &[u16], letters: &[u8]) -> Vec<Piece> {
         }
     }
     out
+}
+
+/// 部分 `index` のすぐ後の、書式の文字でない単位 (引用符の始まりは飛ばす)。
+///
+/// # 契約
+/// - 拒む: すぐ後が `Field` か、書式が終われば `None`
+/// - 後: すぐ後の `Plain` か `Quoted` の単位 @test(sake::guests eradate::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (無ければ None)
+#[flux_rs::spec(fn(&[Piece], usize) -> Option<u16>)]
+fn next_unit(pieces: &[Piece], index: usize) -> Option<u16> {
+    for piece in pieces.get(index.saturating_add(1)..).unwrap_or_default() {
+        match *piece {
+            Piece::Open => {}
+            Piece::Plain(unit) | Piece::Quoted(unit) => return Some(unit),
+            Piece::Field(..) => return None,
+        }
+    }
+    None
 }
 
 /// 数 `value` を、少なくとも `width` 桁の 10 進で足す。
@@ -232,31 +264,32 @@ impl Date {
     /// 元号の番号 (令和が 0) と、その元号の年。
     ///
     /// # 契約
-    /// - 拒む: 明治の始まりより前の日付は `None`
-    /// - 後: 始まりがこの日付より後でない最も新しい元号と、始まりの年を 1 年とした年 @test(weekdays_and_eras_follow_the_calendar)
+    /// - 後: 始まりがこの日付より後でない最も新しい元号と、始まりの年を 1 年とした年。明治の始まりより前の日付は、明治と年の無い `None` @test(weekdays_and_eras_follow_the_calendar) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 欄は確かめた日付 (表と比べるだけ)
-    #[flux_rs::spec(fn(Self) -> Option<(usize, u64)>)]
-    fn era(self) -> Option<(usize, u64)> {
+    #[flux_rs::spec(fn(Self) -> (usize, Option<u64>))]
+    fn era(self) -> (usize, Option<u64>) {
         let years = texts(Region::Japanese, JAPANESE, ERA_YEARS);
-        for (index, (month, day)) in ERA_STARTS.iter().enumerate() {
-            let first: u64 = years.get(index)?.parse().ok()?;
-            if (self.year, self.month, self.day) >= (first, *month, *day) {
-                return Some((index, self.year.saturating_sub(first).saturating_add(1)));
+        let mut oldest = 0_usize;
+        for ((index, year), (month, day)) in years.iter().enumerate().zip(ERA_STARTS) {
+            let first: u64 = year.parse().unwrap_or(u64::MAX);
+            if (self.year, self.month, self.day) >= (first, month, day) {
+                return (index, Some(self.year.saturating_sub(first).saturating_add(1)));
             }
+            oldest = index;
         }
-        None
+        (oldest, None)
     }
 
     /// 日付の一つの書式の文字を足す。
     ///
     /// # 契約
-    /// - 後: `d`・`M` は 1 個で数、2 個で 2 桁、3 個で短い名前、4 個からは名前。`y` は 2 個まで年の下 2 桁、3 個からは 4 桁の年 (元号の年ならその年)。`g` は元号 @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
+    /// - 後: `d`・`M` は 1 個で数、2 個で 2 桁、3 個で短い名前、4 個からは名前。`y` は 2 個まで年の下 2 桁、3 個からは年 (元号の年なら 2 桁から、西暦の年なら 4 桁から)。`g` は元号 @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
     /// - 変える: out
     ///
     /// 篩型で絞らない: 文字と数はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(Self, &mut Vec<u16>, Language, Option<(usize, u64)>, u16, usize))]
-    fn field(self, out: &mut Vec<u16>, language: Language, era: Option<(usize, u64)>, letter: u16, count: usize) {
+    #[flux_rs::spec(fn(Self, &mut Vec<u16>, Language, Option<(usize, Option<u64>)>, u16, usize))]
+    fn field(self, out: &mut Vec<u16>, language: Language, era: Option<(usize, Option<u64>)>, letter: u16, count: usize) {
         let named = |kind: usize, index: usize| language.text(GREGORIAN, kind.saturating_add(index));
         match (letter, count) {
             (0x64, 1 | 2) => number(out, self.day, count),
@@ -266,12 +299,11 @@ impl Date {
             (0x4D, 3) => out.extend(named(SHORT_MONTHS, low(self.month.saturating_sub(1))).encode_utf16()),
             (0x4D, _) => out.extend(named(MONTHS, low(self.month.saturating_sub(1))).encode_utf16()),
             (0x79, _) => {
-                if let Some((_, year)) = era {
-                    number(out, year, count.min(2));
-                } else if count <= 2 {
-                    number(out, self.year % 100, count);
+                let (year, digits) = if let Some((_, Some(year))) = era { (year, 2) } else { (self.year, 4) };
+                if count <= 2 {
+                    number(out, year % 100, count);
                 } else {
-                    number(out, self.year, 4);
+                    number(out, year, digits);
                 }
             }
             _ => {
@@ -287,19 +319,26 @@ impl Date {
     /// 書式 `format` の文字。`mark` は読む向きの印。
     ///
     /// # 契約
-    /// - 後: 書式の部分を順に [`Date::field`] とそのままの単位にした並び。印があれば各々の書式の文字の前に置く @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
+    /// - 後: 書式の部分を順に [`Date::field`] とそのままの単位にした並び。印があれば各々の書式の文字と引用符の始まりの前に置く。元号の最初の年の 1 個の `y` は、すぐ後が「年」なら「元」 @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
     #[flux_rs::spec(fn(Self, &[u16], Language, bool, Option<u16>) -> Vec<u16>)]
     pub(super) fn render(self, format: &[u16], language: Language, eras: bool, mark: Option<u16>) -> Vec<u16> {
-        let era = if eras { self.era() } else { None };
+        let era = eras.then(|| self.era());
+        let first_year = matches!(era, Some((_, Some(1))));
         let mut out = Vec::new();
-        for piece in pieces(format, b"dMyg") {
-            match piece {
+        let pieces = pieces(format, b"dMyg");
+        for (index, piece) in pieces.iter().enumerate() {
+            match *piece {
                 Piece::Field(letter, count) => {
                     out.extend(mark);
-                    self.field(&mut out, language, era, letter, count);
+                    if first_year && (letter, count) == (0x79, 1) && next_unit(&pieces, index) == Some(YEAR) {
+                        out.push(FIRST);
+                    } else {
+                        self.field(&mut out, language, era, letter, count);
+                    }
                 }
+                Piece::Open => out.extend(mark),
                 Piece::Plain(unit) | Piece::Quoted(unit) => out.push(unit),
             }
         }
@@ -387,7 +426,7 @@ impl Time {
     /// 書式 `format` の文字。
     ///
     /// # 契約
-    /// - 後: 書式の部分を順に [`Time::field`] とそのままの単位にした並び。省く部分は、分か秒なら直前の部分からそこまでの引用符の外の単位も、印なら引用符の中の単位も除き、次に書く部分までの単位 (分か秒なら引用符の外の空白は残す) と、もう書く部分が無いときの残りも除く @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
+    /// - 後: 書式の部分を順に [`Time::field`] とそのままの単位にした並び。省く部分は、分か秒なら直前の部分からそこまでの引用符の外の単位と引用符そのものも、印なら引用符の中の単位も除き、次に書く部分までの単位 (分か秒なら引用符の外の空白は残す) と、もう書く部分が無いときの残りも除く @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
     #[flux_rs::spec(fn(Self, &[u16], Language, bool, Omit) -> Vec<u16>)]
@@ -415,7 +454,7 @@ impl Time {
                         dropped = Dropped::Marker;
                     } else if dropped == Dropped::Nothing {
                         for (unit, quoted) in &between {
-                            if *quoted {
+                            if *quoted && *unit != QUOTE {
                                 out.push(*unit);
                             }
                         }
@@ -425,7 +464,7 @@ impl Time {
                 }
                 Piece::Plain(unit) if dropped == Dropped::Nothing || (dropped == Dropped::Clock && unit == SPACE) => between.push((unit, false)),
                 Piece::Quoted(unit) if dropped == Dropped::Nothing => between.push((unit, true)),
-                Piece::Plain(_) | Piece::Quoted(_) => {}
+                Piece::Plain(_) | Piece::Quoted(_) | Piece::Open => {}
             }
         }
         if dropped == Dropped::Nothing {
@@ -443,13 +482,13 @@ mod tests {
     fn weekdays_and_eras_follow_the_calendar() {
         let date = |year, month, day| Date { year, month, day };
         for (day, weekday, era) in [
-            (date(2026, 1, 5), 0, Some((0, 8))),
-            (date(2019, 5, 1), 2, Some((0, 1))),
-            (date(2019, 4, 30), 1, Some((1, 31))),
-            (date(1989, 1, 7), 5, Some((2, 64))),
-            (date(1926, 12, 24), 4, Some((3, 15))),
-            (date(1912, 7, 29), 0, Some((4, 45))),
-            (date(1867, 12, 31), 1, None),
+            (date(2026, 1, 5), 0, (0, Some(8))),
+            (date(2019, 5, 1), 2, (0, Some(1))),
+            (date(2019, 4, 30), 1, (1, Some(31))),
+            (date(1989, 1, 7), 5, (2, Some(64))),
+            (date(1926, 12, 24), 4, (3, Some(15))),
+            (date(1912, 7, 29), 0, (4, Some(45))),
+            (date(1867, 12, 31), 1, (4, None)),
         ] {
             assert_eq!((day.weekday(), day.era()), (weekday, era), "{day:?}");
         }
@@ -459,9 +498,9 @@ mod tests {
     fn quotes_and_runs_split_the_format() {
         let split = |text: &str| pieces(&text.encode_utf16().collect::<Vec<u16>>(), b"dM");
         assert_eq!(split("ddM"), [Piece::Field(0x64, 2), Piece::Field(0x4D, 1)]);
-        assert_eq!(split("'d''M' d"), [Piece::Quoted(0x64), Piece::Quoted(0x27), Piece::Quoted(0x4D), Piece::Plain(0x20), Piece::Field(0x64, 1)]);
-        assert_eq!(split("''d''"), [Piece::Field(0x64, 1)]);
-        assert_eq!(split("'d"), [Piece::Quoted(0x64)]);
+        assert_eq!(split("'d''M' d"), [Piece::Open, Piece::Quoted(0x64), Piece::Quoted(0x27), Piece::Quoted(0x4D), Piece::Plain(0x20), Piece::Field(0x64, 1)]);
+        assert_eq!(split("''d''"), [Piece::Open, Piece::Field(0x64, 1), Piece::Open]);
+        assert_eq!(split("'d"), [Piece::Open, Piece::Quoted(0x64)]);
         assert_eq!(split(""), []);
     }
 }

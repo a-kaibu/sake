@@ -6,7 +6,7 @@
 //! - 0 でない番号は下位 16 ビットを使い、ファイルを作らずにその番号を返す。最後のエラーは変えない。
 //! - 番号 0 は GetTickCount の下位 16 ビットから始め (0 は失敗の答えなので 1 にする)、同じ名前のファイルがあれば一つずつ増やして、無い名前のファイルを
 //!   作って閉じ、その番号を返す。最後のエラーは 0。
-//! - 無いディレクトリは 0 と ERROR_DIRECTORY で、A 版は名前を書かず、W 版は渡したディレクトリの名前を書く。
+//! - 無いディレクトリと、ファイルや使えない名前は 0 と ERROR_DIRECTORY で、A 版は名前を書かず、W 版は渡したディレクトリの名前を書く。
 
 #[cfg(kani)]
 mod proofs;
@@ -111,8 +111,8 @@ fn temp_path(api: &'static str, name: &[u16], current: &crate::host::HostPath) -
 /// GetTempFileNameA・GetTempFileNameW の手順。
 ///
 /// # 契約
-/// - 拒む: NULL・読めないディレクトリか接頭辞、A 版の ASCII でない接頭辞、`resolve_wide` の拒む名前、ファイルを指すディレクトリの名前、下位 16 ビットが 0 の 0 でない番号、全ての番号の名前がある、無い・ある以外の記憶域の失敗 (Windows で測っていない) は `End`。書けない入れ物は access violation
-/// - 後: 無いディレクトリは 0 と ERROR_DIRECTORY で、A 版は何も書かず W 版は渡したディレクトリの名前を書く。0 でない番号は [`temp_name`] の名前と 0 を書いて番号の下位 16 ビットを返す (ファイルを作らず、最後のエラーは変えない)。番号 0 は時刻の下位 16 ビットから一つずつ増やし (0 は [`usable_number`] で飛ばす)、名前のファイルが無い最初の番号でファイルを作って閉じ、名前と 0 を書いてその番号を返し、最後のエラーは 0 @test(sake::guests tmpname::the_default_host_matches_windows) @test(sake::guests searchpath::the_default_host_matches_windows)
+/// - 拒む: NULL・読めないディレクトリか接頭辞、A 版の ASCII でない接頭辞、`resolve_wide` の拒む名前、全ての番号の名前がある、無い・ある以外の記憶域の失敗 (Windows で測っていない) は `End`。書けない入れ物は access violation
+/// - 後: 無いディレクトリ・ファイルの名前・使えない名前は 0 と ERROR_DIRECTORY で、A 版は何も書かず W 版は渡したディレクトリの名前を書く。空のディレクトリの名前は現在のドライブの根で、最後のエラーを ERROR_PATH_NOT_FOUND にする。下位 16 ビットが 0 でない番号は [`temp_name`] の名前と 0 を書いて番号の下位 16 ビットを返す (ファイルを作らず、最後のエラーは変えない)。下位 16 ビットが 0 の番号は時刻の下位 16 ビットから一つずつ増やし (0 は [`usable_number`] で飛ばす)、名前のファイルが無い最初の番号でファイルを作って閉じ、名前と 0 を書いてその番号を返し、最後のエラーは 0 @test(sake::guests tmpname::the_default_host_matches_windows) @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを作った後で名前を書く途中で止まる
 ///
@@ -130,22 +130,32 @@ fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
     if chars == Chars::Ansi && prefix.units().iter().any(|unit| *unit >= 0x80) {
         return Err(unsupported(api, Kernel32Case::NonAsciiTempPrefix));
     }
-    let path = temp_path(api, dir.units(), &ctx.dll().current_dir)?;
+    let refuse = |ctx: &mut Ctx<'_, '_, Kernel32>| {
+        if chars == Chars::Wide && let Err(reply) = ctx.write_or_raise(Va::new(buffer), &terminated(dir.units()))? {
+            return Ok(reply);
+        }
+        ctx.fail(WinError::DIRECTORY, 0)
+    };
+    let empty = dir.units().is_empty();
+    let place: &[u16] = if empty { &[BACKSLASH] } else { dir.units() };
+    let path = match resolve_wide(&Wide::new(place.to_vec()), &ctx.dll().current_dir) {
+        Ok(path) => path,
+        Err(PathError::Guest(_)) => return refuse(ctx),
+        Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),
+    };
     match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Err(StorageError::IsDirectory) => {}
-        Err(StorageError::NotFound | StorageError::PathNotFound) => {
-            if chars == Chars::Wide && let Err(reply) = ctx.write_or_raise(Va::new(buffer), &terminated(dir.units()))? {
-                return Ok(reply);
-            }
-            return ctx.fail(WinError::DIRECTORY, 0);
-        }
+        Err(StorageError::NotFound | StorageError::PathNotFound) => return refuse(ctx),
         Ok(opened) => {
             ctx.env().host.close(opened.file);
-            return Err(unsupported(api, Kernel32Case::TempDirectoryIsFile));
+            return refuse(ctx);
         }
         Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
     }
-    let (number, name) = if unique == 0 {
+    let [low, high, ..] = unique.to_le_bytes();
+    let number = u16::from_le_bytes([low, high]);
+    let search = number == 0;
+    let (number, name) = if search {
         let mut number = first_number(tick_count_millis(ctx.now()));
         let mut found = None;
         for _ in 0..u16::MAX {
@@ -167,11 +177,6 @@ fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
         let Some(found) = found else { return Err(unsupported(api, Kernel32Case::EveryTempNameTaken)) };
         found
     } else {
-        let [low, high, ..] = unique.to_le_bytes();
-        let number = u16::from_le_bytes([low, high]);
-        if number == 0 {
-            return Err(unsupported(api, Kernel32Case::TempNumberLowZero));
-        }
         (number, temp_name(dir.units(), prefix.units(), number))
     };
     let bytes = match chars {
@@ -181,8 +186,10 @@ fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
     if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)? {
         return Ok(reply);
     }
-    if unique == 0 {
+    if search {
         ctx.set_last_error(WinError::SUCCESS)?;
+    } else if empty {
+        ctx.set_last_error(WinError::PATH_NOT_FOUND)?;
     }
     Ok(Reply::Return(u32::from(number)))
 }

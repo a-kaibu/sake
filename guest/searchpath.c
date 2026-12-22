@@ -326,6 +326,12 @@ static void searches(void) {
     search(".", "...", NULL, 599);
     search(".", "ab.tmp. .", NULL, 599);
     search("Long Directory\\...", "ab.tmp", NULL, 599);
+    search("Long Directory.", "inner file.text", NULL, 599);
+    search("Long Directory..", "inner file.text", NULL, 599);
+    search("Long Directory ", "inner file.text", NULL, 599);
+    search("Long Directory\\..", "ab.tmp", NULL, 599);
+    search(".", "C:ab.tmp", NULL, 599);
+    search(NULL, "C:ab.tmp", NULL, 599);
     search(".", "NUL", NULL, 599);
     search(".", "nul", ".txt", 599);
     for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) {
@@ -350,7 +356,7 @@ static void temporary(LPCSTR directory, LPCSTR prefix, UINT unique) {
     put(prefix);
     put("]");
     put_value(" unique", unique);
-    if (unique == 0) {
+    if ((unique & 0xFFFF) == 0) {
         put_value(" made", result != 0);
         put_value(" exists", GetFileAttributesA(text_a) != 0xFFFFFFFFu);
         DeleteFileA(text_a);

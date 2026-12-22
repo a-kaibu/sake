@@ -1,10 +1,11 @@
 //! 日付と時刻の文字列 (kernel32 の `GetDateFormatA`・`GetDateFormatW`・`GetTimeFormatA`・`GetTimeFormatW`)。
 //!
 //! 全て Windows 実機 (guest/datefmt.golden・guest/eradate.golden) で測った。地域は英語 (米国)・日本語 (日本) と地域によらない 0x7F。
-//! - 断る順は、大きさと地域の ERROR_INVALID_PARAMETER、旗の ERROR_INVALID_FLAGS、日付か時刻の ERROR_INVALID_PARAMETER。
+//! - 断る順は、大きさと地域の ERROR_INVALID_PARAMETER、A 版の書式の読み、旗の ERROR_INVALID_FLAGS、日付か時刻と 256 単位からの書式の ERROR_INVALID_PARAMETER。
+//! - A 版は 128 バイトからの書式で最後のエラーを 0 にする。
 //! - 日付の関数は日付の欄だけ、時刻の関数は時刻の欄だけを確かめる。曜日の欄は見ずに日付から決める。秒は 60 まで受け付ける。
 //! - 書式を渡すと、書式を選ぶ旗 (短い・長い・年と月・利用者の上書きを使わない) は渡せない。
-//! - 地域の別の暦の旗は、日本語では和暦の書式と元号にする。元号を初めて読むと最後のエラーを 0 にする。他の地域では何も変えない。
+//! - 地域の別の暦の旗は、日本語では和暦の書式と元号に、英語では英語のグレゴリオ暦の書式にする。元号を初めて読むと最後のエラーを 0 にする。
 //! - 読む向きの印は各々の書式の文字の前に置く。A 版は自動の旗だけを受け付け、印は `?` になる。
 //! - 入れ物が足りなければ 0 と ERROR_INSUFFICIENT_BUFFER で、A 版は収まるバイトまで書き、W 版は何も書かない。
 
@@ -24,9 +25,9 @@ use crate::win::error::WinError;
 
 use self::render::{Date, DateStyle, Language, Omit, Time};
 use super::Kernel32;
-use super::codepage::{cp932_bytes, western_fit};
+use super::codepage::{cp932_bytes, drawn_japanese, western_fit, wide};
 use super::folders::Chars;
-use super::lookup::read_units;
+use super::lookup::{read_name_bytes, read_units};
 use super::path::terminated;
 
 /// 日付と時刻の文字列の関数。
@@ -37,6 +38,13 @@ pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetTimeFormatW", get_time_format_w),
 ];
 
+/// LOCALE_USE_CP_ACP (地域のコードページの代わりに既定の ANSI コードページを使う)。
+const USE_DEFAULT_CODE_PAGE: u32 = 0x4000_0000;
+/// 書式の長さの上限と、A 版が最後のエラーを変え始める長さ (終わりの 0 を含まない単位の数)。
+const FORMAT_LIMIT: usize = 256;
+const HEAP_FORMAT: usize = 128;
+/// 地域の番号の予約のビット。
+const RESERVED_LOCALE: u32 = 0xFFF0_0000;
 /// LOCALE_NOUSEROVERRIDE (利用者の上書きを使わない。sake に上書きは無い)。
 const NO_USER_OVERRIDE: u32 = 0x8000_0000;
 /// DATE_SHORTDATE・DATE_LONGDATE・DATE_USE_ALT_CALENDAR・DATE_YEARMONTH。
@@ -95,7 +103,7 @@ const fn date_flags(flags: u32, given: bool, wide: bool) -> Option<DateFlags> {
         YEAR_MONTH => DateStyle::YearMonth,
         _ => return None,
     };
-    let mark = match flags & !(SHORT_DATE | LONG_DATE | YEAR_MONTH | ALTERNATE_CALENDAR | NO_USER_OVERRIDE) {
+    let mark = match flags & !(SHORT_DATE | LONG_DATE | YEAR_MONTH | ALTERNATE_CALENDAR | NO_USER_OVERRIDE | USE_DEFAULT_CODE_PAGE) {
         0 => None,
         LEFT_TO_RIGHT if wide => Some(LEFT_MARK),
         RIGHT_TO_LEFT if wide => Some(RIGHT_MARK),
@@ -115,7 +123,7 @@ const fn date_flags(flags: u32, given: bool, wide: bool) -> Option<DateFlags> {
 #[flux_rs::spec(fn(u32, bool) -> Option<(Omit, bool)>)]
 const fn time_flags(flags: u32, given: bool) -> Option<(Omit, bool)> {
     let own = NO_MINUTES | NO_SECONDS | NO_MARKER | TWENTY_FOUR_HOURS;
-    if flags & !(own | NO_USER_OVERRIDE) != 0 || (given && flags & NO_USER_OVERRIDE != 0) {
+    if flags & !(own | NO_USER_OVERRIDE | USE_DEFAULT_CODE_PAGE) != 0 || (given && flags & NO_USER_OVERRIDE != 0) {
         return None;
     }
     let omit = Omit { minutes: flags & NO_MINUTES != 0, seconds: flags & NO_SECONDS != 0, marker: flags & NO_MARKER != 0 };
@@ -140,6 +148,7 @@ fn language_of(api: &'static str, locale: u32, acp: CodePage) -> Result<Result<(
             CodePage::Japanese => (Language::Japanese, CodePage::Japanese),
         }),
         0xFFFF => Err(WinError::INVALID_PARAMETER),
+        _ if locale & RESERVED_LOCALE != 0 => Err(WinError::INVALID_PARAMETER),
         _ => return Err(unsupported(api, Kernel32Case::DateLocaleUnmeasured)),
     })
 }
@@ -172,7 +181,7 @@ enum Plan {
 ///
 /// # 契約
 /// - 拒む: [`language_of`] と [`read_units`] の拒むもの、932 で読めない A 版の書式は `Unsupported`
-/// - 後: 冒頭の順で断り、書式の文字と終わりの 0 を書いてその長さ (終わりの 0 を含む) を返す。大きさ 0 なら書かずに長さだけを返す。成功は、元号を初めて読んだとき最後のエラーを 0 にする他は変えない @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
+/// - 後: 冒頭の順で断り、書式の文字と終わりの 0 を書いてその長さ (終わりの 0 を含む) を返す。大きさ 0 なら書かずに長さだけを返す。成功は、元号を初めて読んだときと A 版の長い書式で最後のエラーを 0 にする他は変えない @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars: Chars, request: &Request) -> Result<Reply, End> {
@@ -180,8 +189,13 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let (language, code_page) = match language_of(api, request.locale, ctx.core().code_page)? {
-        Ok(found) => found,
+        Ok((language, own)) => (language, if request.flags & USE_DEFAULT_CODE_PAGE == 0 { own } else { ctx.core().code_page }),
         Err(error) => return ctx.fail(error, 0),
+    };
+    let (ansi_at, wide_at) = if chars == Chars::Ansi { (request.format, 0) } else { (0, request.format) };
+    let narrow = match ansi_format(ctx, api, code_page, ansi_at)? {
+        Ok(narrow) => narrow,
+        Err(reply) => return Ok(reply),
     };
     let given = request.format != 0;
     let plan = match what {
@@ -195,10 +209,14 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    let pattern = match read_units(ctx, api, chars, code_page, request.format)? {
-        Ok(pattern) => pattern,
+    let pattern = match read_units(ctx, api, Chars::Wide, code_page, wide_at)? {
+        Ok(pattern) => pattern.or(narrow),
         Err(reply) => return Ok(reply),
     };
+    let length = pattern.as_ref().map_or(0, Vec::len);
+    if length >= FORMAT_LIMIT {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
     let [year, month, _, day, hour, minute, second, milliseconds] = fields;
     let mut eras = false;
     let text = match plan {
@@ -207,7 +225,7 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
                 return ctx.fail(WinError::INVALID_PARAMETER, 0);
             };
             eras = wanted && language == Language::Japanese;
-            date.render(&pattern.unwrap_or_else(|| language.date_format(style, eras)), language, eras, mark)
+            date.render(&pattern.unwrap_or_else(|| language.date_format(style, wanted)), language, eras, mark)
         }
         Plan::Time(omit, twenty_four) => {
             let Some(time) = Time::checked(hour, minute, second, milliseconds) else {
@@ -216,11 +234,37 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
             time.render(&pattern.unwrap_or_else(|| language.time_format()), language, twenty_four, omit)
         }
     };
-    if eras && !ctx.dll().eras_read {
-        ctx.dll_mut().eras_read = true;
+    let first_eras = eras && !ctx.dll().eras_read;
+    ctx.dll_mut().eras_read |= eras;
+    if first_eras || (chars == Chars::Ansi && length >= HEAP_FORMAT) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     write(ctx, api, chars, code_page, &text, request)
+}
+
+/// A 版の書式の番地 `format` の文字列を、コードページ `code_page` から UTF-16 にする。
+///
+/// # 契約
+/// - 拒む: [`read_name_bytes`] の拒むもの、変換できなければ `Unsupported`
+/// - 後: MultiByteToWideChar の置き換えの変換の単位 (932 の終わりの先頭のバイトだけの文字は U+30FB)。NULL は `None`、読めなければアクセス違反の返事 @test(sake::guests eradate::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, CodePage, u32) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
+fn ansi_format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, code_page: CodePage, format: u32) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
+    if format == 0 {
+        return Ok(Ok(None));
+    }
+    let bytes = match read_name_bytes(ctx, api, format)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let units = match code_page {
+        CodePage::Western => wide(&bytes, code_page),
+        CodePage::Japanese => drawn_japanese(&bytes),
+    };
+    Ok(Ok(Some(units.ok_or_else(|| unsupported(api, Kernel32Case::NameUnreadableIn932))?)))
 }
 
 /// 作った文字 `text` を入れ物に書いて答える。

@@ -2,7 +2,7 @@
 //!
 //! Windows 実機 (guest/searchpath.golden の long・short) で測った。短い名前 (8.3 の別名) を作らないディスクなので:
 //! - どちらも、在るファイルかディレクトリの名前だけを答える。書いた区切り・`.`・`..`・ドライブの綴りはそのまま残る。
-//! - 長い形は、8.3 の形をした部分だけを記憶域の綴りに直す。8.3 の形でない部分は、書いた大文字と小文字のまま残る。
+//! - 長い形は、8.3 の形 (点は一つまでで、前が 8 単位、後が 3 単位まで。空白や記号を含んでもよい) をした部分だけを記憶域の綴りに直す。8.3 の形でない部分は、書いた大文字と小文字のまま残る。
 //! - 短い形は、書いた名前のまま。
 
 #[cfg(kani)]
@@ -39,21 +39,10 @@ enum Form {
     Short,
 }
 
-/// 8.3 の名前に使える単位か (点を除く)。
-///
-/// # 契約
-/// - 後: ASCII の印字できる文字のうち、空白と `"*+,./:;<=>?[\]|` でないもの @kani(short_name_shapes)
-///
-/// 篩型で絞らない: 単位はどの値でも (u16 の空間全体)
-#[flux_rs::sig(fn(u16) -> bool)]
-const fn short_unit(unit: u16) -> bool {
-    matches!(unit, 0x21 | 0x23..=0x29 | 0x2D | 0x30..=0x39 | 0x40..=0x5A | 0x5E..=0x7B | 0x7D..=0x7E)
-}
-
 /// 名前の部分 `name` が 8.3 の形か。
 ///
 /// # 契約
-/// - 後: 8 単位までの空でない名前だけか、それに点と 3 単位までの空でない拡張子が続き、点の他は全て [`short_unit`] なら真 @kani(short_name_shapes)
+/// - 後: 8 単位までの空でない名前だけか、それに点と 3 単位までの空でない拡張子が続けば真 (点は一つまで。文字の種類は見ない) @kani(short_name_shapes) @test(sake::guests searchpath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
@@ -61,10 +50,11 @@ fn short_shaped(name: &[u16]) -> bool {
     let mut base = 0_usize;
     let mut extension = None;
     for &unit in name.iter().take(13) {
-        if unit == DOT && extension.is_none() {
+        if unit == DOT {
+            if extension.is_some() {
+                return false;
+            }
             extension = Some(0_usize);
-        } else if !short_unit(unit) {
-            return false;
         } else {
             match extension.as_mut() {
                 Some(count) => *count = count.saturating_add(1),
