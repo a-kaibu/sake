@@ -8,6 +8,9 @@ use std::collections::BTreeMap;
 use crate::host::{FileToken, FoldedPath, Namespace};
 use crate::svc::attributes::Marks;
 
+pub mod span;
+pub use self::span::Span;
+
 /// 開いているファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FileKey(u32);
@@ -134,6 +137,8 @@ pub struct Files {
     lengths: BTreeMap<FoldedPath, u64>,
     /// ゲストが作るか変えた名前の属性 (sake の記憶域は属性を持たないので、実行の間だけ道筋ごとに覚える)。
     marks: BTreeMap<FoldedPath, Marks>,
+    /// 範囲の錠と、掛けたハンドル (掛けた順)。ゲストが閉じたハンドルの錠は無い。掛けるゲストは稀なので、開いたファイルごとの欄にしない。
+    locks: Vec<(FileKey, Span)>,
 }
 
 impl Files {
@@ -261,6 +266,50 @@ impl Files {
         key
     }
 
+    /// `key` のハンドルの読み書きする範囲 `span` を、同じファイルを開いた他のハンドルの錠が拒むか。
+    ///
+    /// # 契約
+    /// - 後: ゲストが閉じていない `key` 以外の同じ道筋のどれかの錠と `span` がぶつかるか。閉じたか無い鍵なら偽 @test(open_files_follow_the_model)
+    #[must_use]
+    pub fn barred(&self, key: FileKey, span: Span) -> bool {
+        self.get(key).is_some_and(|asker| {
+            self.locks.iter().any(|(owner, lock)| *owner != key && lock.collides(span) && self.get(*owner).is_some_and(|file| file.path == asker.path))
+        })
+    }
+
+    /// 道筋 `path` のファイルの範囲 `span` に、ゲストが閉じていないハンドルの錠があるか。
+    ///
+    /// # 契約
+    /// - 後: ゲストが閉じていない同じ道筋のどれかの錠と `span` がぶつかるか @test(open_files_follow_the_model)
+    #[must_use]
+    pub fn locked(&self, path: &FoldedPath, span: Span) -> bool {
+        self.locks.iter().any(|(owner, lock)| lock.collides(span) && self.get(*owner).is_some_and(|file| file.path == *path))
+    }
+
+    /// `key` のハンドルで範囲 `span` に錠を掛ける (錠は `key` を閉じるまで残る)。
+    ///
+    /// # 契約
+    /// - 後: 同じファイルのどの錠 (`key` 自身のものも) ともぶつからなければ掛けて真、ぶつかるか閉じた鍵なら何もせずに偽 @test(open_files_follow_the_model)
+    /// - 変える: self.locks
+    pub fn lock(&mut self, key: FileKey, span: Span) -> bool {
+        let free = self.get(key).is_some_and(|file| !self.locked(&file.path, span));
+        if free {
+            self.locks.push((key, span));
+        }
+        free
+    }
+
+    /// `key` のハンドルで掛けた、ちょうど範囲 `span` の錠を一つ外す。
+    ///
+    /// # 契約
+    /// - 後: 同じ範囲の錠があれば一つ外して真、無いか閉じた鍵なら偽 @test(open_files_follow_the_model)
+    /// - 変える: self.locks
+    pub fn unlock(&mut self, key: FileKey, span: Span) -> bool {
+        let Some(at) = self.locks.iter().position(|lock| *lock == (key, span)) else { return false };
+        self.locks.remove(at);
+        true
+    }
+
     /// 開いているファイルの今の長さ。
     ///
     /// # 契約
@@ -368,19 +417,28 @@ impl Files {
         before != *marks
     }
 
+    /// `key` のハンドルを手放す: 閉じた印を付け、掛けた錠を外す。閉じた印を付けるのはここだけなので、錠が閉じたハンドルに残らない。
+    ///
+    /// # 契約
+    /// - 拒む: 無い鍵なら `None`
+    /// - 後: 閉じた印を付け、掛けた錠を外し、そのファイルを返す @test(open_files_follow_the_model)
+    /// - 変える: self.locks, self.open
+    fn release(&mut self, key: FileKey) -> Option<&OpenFile> {
+        self.locks.retain(|(owner, _)| *owner != key);
+        let file = self.open.get_mut(&key)?;
+        file.held = false;
+        Some(file)
+    }
+
     /// ゲストがファイルを閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。
     ///
     /// # 契約
     /// - 拒む: 無い鍵か、このハンドルで書いていなければ `None` (伝える変化が無い)
-    /// - 後: ゲストが閉じた印を付け、このハンドルで書いていれば道筋の印に ARCHIVE を足して変わったものを返し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows)
-    /// - 変える: self.lengths, self.open, self.marks, storage
+    /// - 後: ゲストが閉じた印を付け、このハンドルで書いていれば道筋の印に ARCHIVE を足して変わったものを返し、掛けた錠を外し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 変える: self, storage
     #[must_use]
     pub fn close<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) -> Option<Written> {
-        let mut written = None;
-        if let Some(file) = self.open.get_mut(&key) {
-            file.held = false;
-            written = file.wrote.then(|| Written { path: file.path.clone(), sized: file.grew, archived: false });
-        }
+        let mut written = self.release(key).and_then(|file| file.wrote.then(|| Written { path: file.path.clone(), sized: file.grew, archived: false }));
         // 書いたファイルは閉じたときに ARCHIVE を持つ (guest/fileattr.golden の open.write、書いた直後はまだ持たない)。
         if let Some(written) = &mut written {
             written.archived = self.archive(&written.path);
@@ -394,26 +452,28 @@ impl Files {
     /// # 契約
     /// - 前: このファイルには書いていない (伝える変化が無い) @caller
     /// - 後: 進んだ位置 `read` で要求を一つ終え、表から外してホストで閉じる @test(sake::guests profile::the_default_host_matches_windows)
-    /// - 変える: self.lengths, self.open, storage
+    /// - 変える: self.lengths, self.locks, self.open, storage
     ///
     /// 篩型で絞らない: 位置はどの値でも (移すだけ)
     #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, &mut N))]
     pub fn finish_reading<N: Namespace + ?Sized>(&mut self, key: FileKey, read: u64, storage: &mut N) {
         self.end(key, read, false, storage);
-        if let Some(file) = self.open.get_mut(&key) {
-            file.held = false;
-        }
+        self.release(key);
         self.sweep(key, storage);
     }
 
     /// 全てのファイルを、未完了の要求があっても閉じる (プロセスの終了)。
     ///
     /// # 契約
-    /// - 後: 鍵の順に全てのファイルをホストで閉じ、表を空にする (未完了の要求があっても) @test(open_files_follow_the_model)
-    /// - 変える: self.open, storage
+    /// - 後: 鍵の順に全てのファイルをホストで閉じ、表と錠と長さを空にする (未完了の要求があっても)。次の鍵と名前の属性は残す @test(open_files_follow_the_model) @test(closing_everything_drops_the_locks)
+    /// - 変える: self.lengths, self.locks, self.open, storage
     /// - 順序: 鍵の順に閉じる @test(open_files_follow_the_model)
     pub fn close_all<N: Namespace + ?Sized>(&mut self, storage: &mut N) {
-        for file in std::mem::take(&mut self.open).into_values() {
+        // 欄を全て挙げる: 欄を足したら、閉じたときに残すかをここで決めないとコンパイルできない。
+        let Self { open, next: _, lengths, marks: _, locks } = self;
+        locks.clear();
+        lengths.clear();
+        for file in std::mem::take(open).into_values() {
             storage.close(file.token);
         }
     }

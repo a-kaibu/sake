@@ -106,7 +106,7 @@ pub const RULES: &[Rule] = &[
         id: "own-procedures", kind: crate::Kind::Ledger,
         about: "sake の手続きのままのコントロールとダイアログへ送るメッセージは、ControlProc と DefDlgProcA の既定の処理が扱う",
         check: crate::user::own_procedures_handle_sent,
-        breaks: &[crate::user::unhandled_cancel_mode, crate::user::unhandled_init_dialog],
+        breaks: &[crate::user::unhandled_cancel_mode, crate::user::unhandled_any_control, crate::user::unhandled_init_dialog],
     },
     Rule {
         id: "guest-stdout", kind: crate::Kind::Structure,
@@ -453,7 +453,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replacen("golden = true\n", "", 1)),
             |repo| repo.append(crate::guests::GUESTS_TOML, "[[guest]]\nname = \"dllbase\"\nabout = \"x\"\ngolden = true"),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("--bin sake-guest -- --list", "--bin sake-guest -- --names")),
-            |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replace("name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 1252\n", "name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\n")),
+            |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replace("name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 1252\n", "name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 932\n")),
             |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("! python -B scripts/ci/timer_resolution.py", "false")),
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("export PYTHONUTF8=1\n", "")),
