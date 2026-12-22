@@ -21,6 +21,7 @@ use sake_arm64::inst::MemSize;
 use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span};
 
 use crate::build::Breadth;
+use crate::ir::vector::Packed;
 use crate::ir::{EffectId, LazyKind, Value};
 use crate::isa::{Action, Entry, Isa, LazyFlags, Operands, Read, Seen, Statepoint};
 
@@ -40,6 +41,7 @@ impl Isa for Arm64 {
     type State = State;
     type Effect = Effect;
     type LazyOp = LazyNzcv;
+    type Lanes = Packed;
 }
 
 /// Arm64 のブロック。

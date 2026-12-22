@@ -291,6 +291,11 @@ impl Windows {
                 let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
+            Pending::Completion { graph, code, peeks } => {
+                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
+                let reply = super::quartz::music::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), (graph, code, peeks))?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::Message { out, filter } => {
                 if matches!(outcome, WaitOutcome::Interrupted) {
                     return Err(state("中断を受け付けない待機が中断された"));
@@ -361,6 +366,7 @@ impl Windows {
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
@@ -466,6 +472,10 @@ impl Windows {
                 Whole::CursorFile | Whole::Library => true,
                 Whole::Movie => {
                     self.winmm.movies.forget_read(io);
+                    true
+                }
+                Whole::Song => {
+                    self.quartz.forget_read(io);
                     true
                 }
                 Whole::VersionInfo => {

@@ -51,6 +51,7 @@ mod build;
 pub mod dedupe;
 pub mod demand;
 pub mod eval;
+mod exact;
 mod flags;
 pub mod ir;
 pub mod isa;

@@ -59,6 +59,7 @@ pub use self::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
 mod queue;
 mod changes;
 pub(crate) mod msgwait;
+pub(crate) mod waited;
 pub(crate) mod filter;
 pub(crate) mod ghosting;
 mod shown;

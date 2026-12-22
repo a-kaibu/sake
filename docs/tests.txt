@@ -173,6 +173,10 @@ sake win::oleaut32::picture::jpeg::tests::every_measured_jpeg_decodes
 sake win::pixels::tests::masks_from_words_take_contiguous_fields
 sake win::pixels::tests::masks_pack_and_unpack_each_channel
 sake win::pixels::tests::pixels_read_and_write_their_bytes
+sake win::quartz::playback::tests::a_playback_follows_the_measured_steps
+sake win::quartz::score::tests::broken_files_are_refused
+sake win::quartz::score::tests::lengths_follow_the_measured_rules
+sake win::quartz::score::tests::tempo_changes_add_up
 sake win::real::tests::double_arithmetic_matches_the_host
 sake win::real::tests::huge_angles_come_into_range
 sake win::real::tests::real_arithmetic_matches_the_cpu
@@ -717,6 +721,10 @@ sake-ssa::ssa support::every_generated_sse_instruction_is_lifted
 sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 sake-ssa::ssa support::support_matches_what_the_lifter_does
 sake-ssa::ssa support::the_extent_ends_where_the_lifter_does
+sake-ssa::ssa vectors::blocks_that_confuse_words_and_vectors_are_refused
+sake-ssa::ssa vectors::vector_folds_keep_the_value
+sake-ssa::ssa vectors::vector_formulas_mean_what_the_lane_functions_compute
+sake-ssa::ssa vectors::vector_nodes_mean_what_the_lane_functions_compute
 sake-ssa::ssa words::a_negated_sign_bit_is_an_arithmetic_shift
 sake-ssa::ssa words::constant_divisions_become_multiplications
 sake-ssa::ssa words::constant_divisions_of_64_bits_become_multiplications
@@ -913,6 +921,8 @@ sake-wasm::differential wide_run::x64_runs_match_the_reference_at_every_budget
 sake-wasm::differential wide_run_arm64::arm64_blocks_chain_without_returning_to_the_host
 sake-wasm::differential wide_run_arm64::arm64_code_rewritten_by_a_linked_block_runs_anew
 sake-wasm::differential wide_run_arm64::arm64_runs_match_the_reference_at_every_budget
+sake-wasm::differential wide_vector::an_x64_loop_carries_vectors_between_rounds
+sake-wasm::differential wide_vector::every_vector_operation_runs_the_same_in_wasm
 sake-wasm::differential x87::x87_carried_c1_reads_the_values_before_the_homes_change
 sake-wasm::differential x87::x87_loops_run_the_same_as_the_reference
 sake-wasm::differential x87::x87_memory_signaling_nan_keeps_the_quiet_operand_payload
@@ -1753,6 +1763,8 @@ sake::guests glyphsizes::the_default_host_matches_windows
 sake::guests glyphsizes_matches_japanese_windows
 sake::guests glyphwhole::the_default_host_matches_windows
 sake::guests glyphwidths::the_default_host_matches_windows
+sake::guests graphmidi::any_working_host_matches_windows
+sake::guests graphmidi::the_default_host_matches_windows
 sake::guests guard::any_working_host_matches_windows
 sake::guests guard::the_default_host_matches_windows
 sake::guests gui::any_working_host_matches_windows
@@ -1767,6 +1779,8 @@ sake::guests heap::any_working_host_matches_windows
 sake::guests heap::the_default_host_matches_windows
 sake::guests heapcommit::any_working_host_matches_windows
 sake::guests heapcommit::the_default_host_matches_windows
+sake::guests heapcompact::any_working_host_matches_windows
+sake::guests heapcompact::the_default_host_matches_windows
 sake::guests heapcreate::any_working_host_matches_windows
 sake::guests heapcreate::the_default_host_matches_windows
 sake::guests hollowfill::any_working_host_matches_windows
@@ -2537,6 +2551,7 @@ sake::profile profile::captured_calls_carry_arguments_and_results
 sake::profile profile::dll_functions_are_named_by_their_exports
 sake::profile profile::missing_imports_are_listed_before_the_first_one_is_called
 sake::profile profile::sampling_keeps_its_interval_across_short_runs
+sake::quartz quartz::a_song_goes_to_the_host
 sake::rawread direct_regular_read_matches_native_modes
 sake::reclaim a_host_failure_and_a_hang_return_every_host_file
 sake::reclaim a_reused_host_does_not_give_an_old_completion_to_a_new_run

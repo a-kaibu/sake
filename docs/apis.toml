@@ -10672,6 +10672,13 @@ verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.
 
 [[api]]
 module = "kernel32"
+name = "HeapCompact"
+contract = "空いた範囲と、初めの区画の確定していない残りの、一番長いもののバイト数 (0 でない)。ブロックは動かさず中身も変えない。測った旗 (1・2・4・8・0x10・0x40000・0x80000000) は答えを変えない。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags", "Kernel32Case::HeapWithoutFreeSpace"]
+verified = ["heapcompact.golden: process, fresh, forty, half, flags.1, flags.80000000, kept, empty, fixed.length"]
+
+[[api]]
+module = "kernel32"
 name = "HeapCreate"
 contract = "64 KiB の境の区画を取り、その先頭をハンドルにして返す (呼ぶたびに別のヒープ、プロセスのヒープとも違う。最後のエラーは変えない)。最大の大きさが 0 なら伸びるヒープ。他は初めの大きさと最大の大きい方だけを使い、最大の大きさが初めの大きさより小さくても作れる。"
 unsupported = ["Kernel32Case::OtherHeapOption", "Kernel32Case::SizeOver32Bits", "Kernel32Case::FixedHeapUnderOnePage", "Kernel32Case::SlotsExhausted"]
@@ -12054,6 +12061,34 @@ verified = ["bstr.golden: re.null.text, re.longer, re.grow.null, re.shrink.null,
 
 [[api]]
 module = "quartz"
+name = "IBasicAudio::get_Balance"
+contract = "何も書かずに、音楽を読み込む前は E_NOTIMPL、後は VFW_E_MONO_AUDIO_HW。最後のエラーは変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: balance"]
+
+[[api]]
+module = "quartz"
+name = "IBasicAudio::get_Volume"
+contract = "音楽を読み込む前は何も書かずに E_NOTIMPL。出力先が NULL なら E_POINTER。他は覚えた音量 (初めは 0) を書いて E_FAIL。最後のエラーは変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: volume, volume.null"]
+
+[[api]]
+module = "quartz"
+name = "IBasicAudio::put_Balance"
+contract = "音楽を読み込む前は E_NOTIMPL、後は VFW_E_MONO_AUDIO_HW。最後のエラーは変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: balance.put, balance.right"]
+
+[[api]]
+module = "quartz"
+name = "IBasicAudio::put_Volume"
+contract = "音楽を読み込む前は E_NOTIMPL、-10000 から 0 の外は E_INVALIDARG。他は値を覚えて E_FAIL (Windows の MIDI の出力は音量を受け付けない)。最後のエラーは変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: volume.put"]
+
+[[api]]
+module = "quartz"
 name = "IFilterGraph::AddRef"
 contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests comgraph::the_default_host_matches_windows)"
 unsupported = [
@@ -12064,22 +12099,64 @@ verified = ["comgraph.golden: addref, addref.object"]
 [[api]]
 module = "quartz"
 name = "IFilterGraph::QueryInterface"
-contract = "IGraphBuilder と IFilterGraph は一つのポインタ、IMediaControl と IUnknown はそれぞれ別のポインタを書いて参照を増やし S_OK。参照の数は一つ。IDirectSound は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests comgraph::the_default_host_matches_windows)"
+contract = "IGraphBuilder と IFilterGraph は一つのポインタ、IMediaEvent と IMediaEventEx も一つのポインタ、IMediaControl・IBasicAudio・IUnknown はそれぞれ別のポインタを書いて参照を増やし S_OK。参照の数は一つ。IDirectSound と IDispatch は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests comgraph::the_default_host_matches_windows)"
 unsupported = [
     "QuartzCase::NotGraph",
     "QuartzCase::NullInterfaceOut",
     "QuartzCase::UnmeasuredInterface",
 ]
-verified = ["comgraph.golden: query, cross.graph, cross.control, cross.unknown, cross.other"]
+verified = ["comgraph.golden: query, cross.graph, cross.control, cross.unknown, cross.other", "graphmidi.golden: event, eventex, event.same, audio, audio.same, audio.is_event, dispatch"]
 
 [[api]]
 module = "quartz"
 name = "IFilterGraph::Release"
-contract = "参照を一つ減らし、減らした後の数を返す。0 なら全てのポインタを空け、最後のエラーを 0 にする。 @test(sake::guests comgraph::the_default_host_matches_windows)"
+contract = "参照を一つ減らし、減らした後の数を返す。0 なら鳴っている音楽を止めて全てのポインタを空け、最後のエラーを 0 にする。 @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::quartz quartz::a_song_goes_to_the_host)"
 unsupported = [
     "QuartzCase::NotGraph",
 ]
-verified = ["comgraph.golden: release, last, last.error, release.got, release.object, cross.last"]
+verified = ["comgraph.golden: release, last, last.error, release.got, release.object, cross.last", "graphmidi.golden: close, event.released, audio.released"]
+
+[[api]]
+module = "quartz"
+name = "IGraphBuilder::RenderFile"
+contract = "標準 MIDI ファイル (RMID も) のファイル全体を読み、初めで止まった音楽にして S_OK (最後のエラー 0)。NULL の名前は E_POINTER (最後のエラーは変えない)、無いファイルは VFW_E_NOT_FOUND と ERROR_FILE_NOT_FOUND、空のファイルは 0x80040265、壊れた MIDI は 0x80040266 (どちらも最後のエラー 0)。音楽の長さは、見出しの数のトラックを同じ頭から並べた、終わりの印を除く最後の出来事の時刻。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph", "QuartzCase::PlayList", "QuartzCase::SecondRender", "QuartzCase::UnopenableFile", "QuartzCase::NotMidi", "QuartzCase::MidiDivision", "QuartzCase::MidiTooLong"]
+verified = ["graphmidi.golden: null, missing, empty, no_end, short_count, bad_tempo, no_status, cut, header, render, rmid, silent"]
+
+[[api]]
+module = "quartz"
+name = "IMediaControl::GetState"
+contract = "状態 (止まっている 0、一時停止 1、再生中 2、終わりに着いても 2) を書いて S_OK。状態の切り替えはいつも済んでいる。出力先が NULL なら E_POINTER。最後のエラーは変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: state, state.null, rendered, running, finished, stopped, paused"]
+
+[[api]]
+module = "quartz"
+name = "IMediaControl::Pause"
+contract = "今の所で一時停止する。止まっていたなら S_FALSE と最後のエラー 0、他は S_OK (最後のエラーは変えない)。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph", "QuartzCase::EmptyGraph"]
+verified = ["graphmidi.golden: pause, pause.again"]
+
+[[api]]
+module = "quartz"
+name = "IMediaControl::Run"
+contract = "今の所から鳴らし、ファイルと始める所をホストへ渡す。止まっていたなら S_FALSE と最後のエラー 0、一時停止中か再生中なら S_OK (最後のエラーは変えない)。途中で止めた後は初めから、終わりに着いた後は終わりから。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph", "QuartzCase::EmptyGraph"]
+verified = ["graphmidi.golden: run, run.again, rerun, resume, restart"]
+
+[[api]]
+module = "quartz"
+name = "IMediaControl::Stop"
+contract = "止めて S_OK。再生中か一時停止中だったなら最後のエラーは 0、止まっていたか音楽が無ければ変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: stop, stop.again, rendered.stop"]
+
+[[api]]
+module = "quartz"
+name = "IMediaEvent::WaitForCompletion"
+contract = "再生中でないか終わりの知らせを受け取り済みなら VFW_E_WRONG_STATE と番号 0。終わりまで待って S_OK と EC_COMPLETE (一度の再生に一度)、先に期限が来れば E_ABORT と番号 0。待つ間に投函されたメッセージは配らず、列に残っていれば登録したメッセージ AMUnblock を一つ投函して最後のエラーを 0 にする。他は最後のエラーを変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph", "QuartzCase::ChangedWhileWaiting", "QuartzCase::SentWhileWaiting"]
+verified = ["graphmidi.golden: wait, running.poll, running.timeout, finish, finished.wait, rerun.finish, resume.finish, whole, nothing, poll, waiting, again, drained"]
 
 [[api]]
 module = "sake"
