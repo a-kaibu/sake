@@ -100,5 +100,5 @@ void entry(void) {
     registers();
     flags();
     linkage();
-    ExitProcess(0);
+    ExitProcess(42);
 }

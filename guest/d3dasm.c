@@ -158,5 +158,5 @@ void entry(void) {
     literals(0x40);
     literals(0xc0);
     calls();
-    ExitProcess(0);
+    ExitProcess(42);
 }

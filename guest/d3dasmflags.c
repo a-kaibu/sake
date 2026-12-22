@@ -77,18 +77,11 @@ void entry(void) {
     show("short", box, size - 1, 0, NULL);
     show("head", box, 31, 0, NULL);
     show("long", box, size + 4, 0, NULL);
-    put("no blob ");
-    put_hex(D3DDisassemble(box, size, 0, NULL, NULL));
-    put(" ");
-    put_hex(D3DDisassemble(box, size, 8, NULL, NULL));
-    put(" ");
-    put_hex(D3DDisassemble(NULL, size, 0, NULL, NULL));
-    put("\n");
     box[1] ^= 1;
     show("checksum", box, size, 0, NULL);
     show("checksum flags", box, size, 8, NULL);
     box[1] ^= 1;
     box[0] ^= 1;
     show("tag", box, size, 0, NULL);
-    ExitProcess(0);
+    ExitProcess(42);
 }

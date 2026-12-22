@@ -1,9 +1,14 @@
 /*
  * D3DDisassemble の、断る引数の順番を確かめる: 旗・NULL・読めない番地・大きさ・検査和・印の 10 の誤りの、2 つまでの全ての組。
  */
-#include "d3dcompiler.h"
+#include "dxbc.h"
+#include "sehseen.h"
 
 IMPORT DWORD WINAPI D3DDisassemble(const void *data, DWORD size, DWORD flags, const char *comments, void **blob);
+
+/* 書かれていないことの印。 */
+#define KEPT ((void *)0xAAAAAAAAu)
+#define BLOB(type, blob, slot) ((type(WINAPI *)(void *))(*(void ***)(blob))[slot])(blob)
 
 enum { FLAG, NULL_DATA, BAD_DATA, EMPTY, SHORT, SUM, BAD_COMMENTS, NULL_BLOB, BAD_BLOB, TAG, FAULTS };
 
@@ -19,25 +24,40 @@ static struct {
     DWORD result;
 } asked;
 
+static void *made;
+
 static void disassemble(void) {
     asked.result = D3DDisassemble(asked.data, asked.size, asked.flags, asked.comments, asked.blob);
 }
 
-static void ask(void) {
+/* DLL の中の例外: 番号と、読んだか書いたかを書いて抜け出す。 */
+static int __cdecl on_raise(ExceptionRecord *record, Registration *frame, Context *context, void *dispatcher) {
+    (void)context;
+    (void)dispatcher;
+    if ((record->flags & 6u) != 0) {
+        return CONTINUE_SEARCH;
+    }
+    line(" raised", record->code);
+    line(" write", record->info[0]);
+    unwind_to(frame, record, 0);
+    resume_at(frame);
+}
+
+static void ask(const char *name, DWORD value) {
     Registration frame;
+    line(name, value);
     made = KEPT;
     SetLastError(1234);
     if (attempt(&frame, on_raise, disassemble) == 0) {
-        field(" ", asked.result);
+        line(" result", asked.result);
     }
-    field(" error=", GetLastError());
+    line(" error", GetLastError());
     if (made == KEPT || made == NULL) {
-        text(made == NULL ? " null" : " kept");
+        put(made == NULL ? " null\r\n" : " kept\r\n");
     } else {
-        field(" size=", SLOT(COUNT, made, BLOB_GET_BUFFER_SIZE)(made));
-        SLOT(COUNT, made, BLOB_RELEASE)(made);
+        line(" size", BLOB(DWORD, made, 4));
+        BLOB(DWORD, made, 2);
     }
-    end_row();
 }
 
 /* 誤りの組 `faults` のある引数での答え。 */
@@ -53,8 +73,7 @@ static void combine(DWORD faults) {
     asked.flags = faults >> FLAG & 1 ? 8 : 0;
     asked.comments = faults >> BAD_COMMENTS & 1 ? (const char *)32 : NULL;
     asked.blob = faults >> NULL_BLOB & 1 ? NULL : faults >> BAD_BLOB & 1 ? (void **)48 : &made;
-    field("faults ", faults);
-    ask();
+    ask("faults", faults);
 }
 
 void entry(void) {
@@ -75,10 +94,9 @@ void entry(void) {
                 combine(0);
                 changed[0] = HEADS[i];
                 asked.size = k;
-                field("size ", k);
-                ask();
+                ask("size", k);
             }
         }
     }
-    ExitProcess(0);
+    ExitProcess(42);
 }

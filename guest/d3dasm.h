@@ -19,7 +19,7 @@ enum { CODE = 21, ROOM = 4096 };
 static DWORD box[ROOM];
 static DWORD used;
 
-static void begin(DWORD version) {
+static inline void begin(DWORD version) {
     static const DWORD HEAD[CODE] = {
         0x43425844, 0, 0, 0, 0, 1, 0, 3, 44, 60, 76, 0x4E475349, 8, 0, 8, 0x4E47534F, 8, 0, 8, 0x58454853, 0,
     };
@@ -31,12 +31,12 @@ static void begin(DWORD version) {
     used = CODE + 2;
 }
 
-static void word(DWORD value) {
+static inline void word(DWORD value) {
     box[used++] = value;
 }
 
 /* 命令 `token` と、引数の `count` 語。長さは語の数から決める。 */
-static void emit(DWORD token, const DWORD *words, DWORD count) {
+static inline void emit(DWORD token, const DWORD *words, DWORD count) {
     DWORD i;
     word(token | (count + 1) << 24);
     for (i = 0; i < count; i++) {
@@ -45,7 +45,7 @@ static void emit(DWORD token, const DWORD *words, DWORD count) {
 }
 
 /* 組み立てた入れ物を閉じて、大きさを返す。 */
-static DWORD finish(void) {
+static inline DWORD finish(void) {
     box[CODE + 1] = used - CODE;
     box[CODE - 1] = (used - CODE) * 4;
     box[6] = used * 4;
@@ -53,13 +53,13 @@ static DWORD finish(void) {
     return box[6];
 }
 
-static void put_bytes(const void *bytes, DWORD size) {
+static inline void put_bytes(const void *bytes, DWORD size) {
     DWORD written = 0;
     WriteFile(out, bytes, size, &written, NULL);
 }
 
 /* `data` を逆アセンブルした答えと文を書く。 */
-static void show(const char *name, const void *data, DWORD size, DWORD flags, const char *comments) {
+static inline void show(const char *name, const void *data, DWORD size, DWORD flags, const char *comments) {
     void *blob = (void *)1;
     DWORD result;
     put("== ");
@@ -81,7 +81,7 @@ static void show(const char *name, const void *data, DWORD size, DWORD flags, co
 }
 
 /* 組み立てた本体だけの文を書く。 */
-static void show_code(const char *name, DWORD flags) {
+static inline void show_code(const char *name, DWORD flags) {
     show(name, box, finish(), flags, NULL);
 }
 

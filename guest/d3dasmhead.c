@@ -300,5 +300,5 @@ void entry(void) {
     buffers(0x400);
     buffers(0x500);
     buffers(0x501);
-    ExitProcess(0);
+    ExitProcess(42);
 }
