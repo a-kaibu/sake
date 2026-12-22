@@ -1,5 +1,7 @@
 LIBRARY kernel32.dll
 EXPORTS
+AcquireSRWLockExclusive@4
+AcquireSRWLockShared@4
 AddAtomA@4
 AddAtomW@4
 AddVectoredContinueHandler@8
@@ -13,11 +15,16 @@ CompareFileTime@8
 CompareStringA@24
 CompareStringOrdinal@20
 ConvertDefaultLocale@4
+ConvertFiberToThread@0
+ConvertThreadToFiber@4
+ConvertThreadToFiberEx@8
 CopyFileA@12
 CopyFileW@12
 CreateDirectoryA@8
 CreateDirectoryW@8
 CreateEventA@16
+CreateFiber@12
+CreateFiberEx@20
 CreateFileA@28
 CreateFileMappingA@24
 CreateFileMappingW@24
@@ -32,6 +39,7 @@ CreateWaitableTimerA@12
 DecodePointer@4
 DeleteAtom@4
 DeleteCriticalSection@4
+DeleteFiber@4
 DeleteFileA@4
 DeleteFileW@4
 DisableThreadLibraryCalls@4
@@ -200,6 +208,7 @@ GlobalReAlloc@12
 GlobalSize@4
 GlobalUnlock@4
 HeapAlloc@12
+HeapCompact@8
 HeapCreate@12
 HeapDestroy@4
 HeapFree@12
@@ -207,11 +216,16 @@ HeapReAlloc@16
 HeapSetInformation@16
 HeapSize@12
 InitAtomTable@4
+InitOnceBeginInitialize@16
+InitOnceComplete@12
+InitOnceExecuteOnce@16
+InitOnceInitialize@4
 InitializeConditionVariable@4
 InitializeCriticalSection@4
 InitializeCriticalSectionAndSpinCount@8
 InitializeCriticalSectionEx@12
 InitializeSListHead@4
+InitializeSRWLock@4
 InterlockedCompareExchange@12
 InterlockedDecrement@4
 InterlockedExchange@8
@@ -224,6 +238,7 @@ IsDBCSLeadByte@4
 IsDBCSLeadByteEx@8
 IsDebuggerPresent@0
 IsProcessorFeaturePresent@4
+IsThreadAFiber@0
 IsValidCodePage@4
 IsValidLocale@8
 IsWow64Process@8
@@ -275,6 +290,8 @@ RaiseException@16
 ReadFile@20
 ReadProcessMemory@20
 ReleaseMutex@4
+ReleaseSRWLockExclusive@4
+ReleaseSRWLockShared@4
 ReleaseSemaphore@12
 RemoveDirectoryA@4
 RemoveDirectoryW@4
@@ -313,6 +330,9 @@ SetUnhandledExceptionFilter@4
 SetWaitableTimer@24
 SizeofResource@8
 Sleep@4
+SleepConditionVariableCS@12
+SleepConditionVariableSRW@16
+SwitchToFiber@4
 SwitchToThread@0
 SystemTimeToFileTime@8
 SystemTimeToTzSpecificLocalTime@12
@@ -320,6 +340,8 @@ TlsAlloc@0
 TlsFree@4
 TlsGetValue@4
 TlsSetValue@8
+TryAcquireSRWLockExclusive@4
+TryAcquireSRWLockShared@4
 TryEnterCriticalSection@4
 TzSpecificLocalTimeToSystemTime@12
 UnhandledExceptionFilter@4

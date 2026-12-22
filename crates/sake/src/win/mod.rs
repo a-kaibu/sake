@@ -12,11 +12,13 @@ mod calls;
 mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
+pub mod d2d1;
 pub mod d3dx9;
 pub mod dinput;
 pub mod dinput8;
 pub mod quartz;
 pub mod dsound;
+pub mod dwrite;
 pub mod encoding;
 mod env;
 pub mod error;
@@ -30,6 +32,7 @@ mod exports;
 mod fault;
 mod gates;
 pub mod pixels;
+mod fixed3d;
 mod gdiplus;
 mod mpr;
 mod msvfw32;
@@ -61,10 +64,12 @@ mod peb;
 mod pending;
 pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 mod procs;
+mod real;
 mod records;
 mod report;
 mod security;
 mod single;
+mod stack;
 mod threads;
 pub mod user32;
 mod userland;
@@ -238,6 +243,8 @@ pub enum Reply {
     Return(u32),
     /// x86 の EDX:EAX で 64 ビットの整数を返す。
     Return64(u64),
+    /// 単精度の値 (ビットの並び) を x87 の ST(0) で返す。
+    ReturnSingle(u32),
     /// スレッドは待機に入った。結果は後で決まる。
     Block(Pending),
     /// スレッドまたはプロセスが終了した。
@@ -248,6 +255,8 @@ pub enum Reply {
     Call(callback::Callback),
     /// 例外を配るか巻き戻す (RaiseException・RtlUnwind)。
     Seh(kernel32::seh::Request),
+    /// この記録のファイバーへ切り替える (SwitchToFiber)。
+    Fiber(u32),
 }
 
 /// 一つの Windows プロセス。
@@ -263,6 +272,8 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
+    /// Direct2D のオブジェクト。
+    d2d1: d2d1::D2d1,
     /// D3DX 9 のバッファ。
     d3dx9: d3dx9::D3dx9,
     /// DirectInput のオブジェクト。
@@ -270,6 +281,8 @@ pub struct Windows {
     /// DirectShow のフィルタグラフ。
     quartz: quartz::Quartz,
     dsound: dsound::Dsound,
+    /// DirectWrite のオブジェクト。
+    dwrite: dwrite::Dwrite,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
     /// ole32 の状態。
@@ -339,7 +352,8 @@ pub struct Core {
     /// 進行中の同期の読み書き: 要求から、待っているスレッドへ。
     pub(in crate::win) transfers: BTreeMap<IoId, ThreadId>,
     pub(in crate::win) peb: Va,
-    pub(in crate::win) default_stack: u32,
+    /// 実行ファイルのヘッダのスタックの大きさ。
+    pub(in crate::win) stack: crate::pe::StackSizes,
     pub(in crate::win) exit: Option<u32>,
     pub(in crate::win) exception: Option<Exception>,
     /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
@@ -426,15 +440,17 @@ impl Windows {
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack_reserve, options.code_page, libraries, Rights::default()),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack, options.code_page, libraries, Rights::default()),
             user32: user32::User::new(options.screen),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
+            d2d1: d2d1::D2d1::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
+            dwrite: dwrite::Dwrite::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
@@ -460,6 +476,7 @@ impl Windows {
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
+        win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
         win.load_process(env, image, format!("C:\\{}", program.name.get()), &command)?;

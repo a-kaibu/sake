@@ -130,7 +130,7 @@ fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (u32, u32)) -> Re
 fn lclose(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32,)) -> Result<Reply, End> {
     Ok(match close_handle(ctx, args)? {
         Reply::Return(value) => Reply::Return(closed(value)),
-        reply @ (Reply::Return64(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => reply,
+        reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Fiber(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => reply,
     })
 }
 

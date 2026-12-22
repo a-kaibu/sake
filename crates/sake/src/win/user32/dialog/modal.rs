@@ -81,7 +81,7 @@ pub(in crate::win::user32) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: Threa
     }
     match crate::win::user32::msg::dispatch(ctx, message, Dispatcher::Dialog(hwnd))? {
         Reply::Return(_) => next(ctx, thread, hwnd),
-        reply @ (Reply::Return64(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => Ok(reply),
+        reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_)) => Ok(reply),
     }
 }
 

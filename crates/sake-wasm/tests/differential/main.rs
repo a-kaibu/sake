@@ -17,6 +17,10 @@
 //! - keep: 実行をまたいで残すつなぎ (API で戻っても残し、ホストの書き込み・対応・境界の変更で外す)。
 //! - x87: x87 の速い経路の範囲の境の値と、全て埋まったスタックへ積む命令。
 //! - mmx: MMX の命令の全ての形を最適化の段が計算することと、前提の外れた入口。
+//! - wide: 64 ビットの CPU のブロックの module (速い経路と import、周の繰り返し、途中の出口)。
+//! - wide_arm64・wide_run_arm64: Arm64 のブロックの module と統括。
+//! - wide_module・wide_pair・wide_ram: 上の試験が共に使う、module の実行・統括と参照実行器の組・メモリ。
+//! - wide_run: 64 ビットの CPU のブロックを選んで動かす統括 (冷たい入口、つなぎ、書き換え、別名、対応の変更、境界、上限、速い経路)。
 //! - metered: 計測器を渡した実行が渡さない実行と同じで、命令を全て一度ずつ数え、段に名前を付ける。
 
 #[cfg(test)]
@@ -61,3 +65,19 @@ mod tier;
 mod vector;
 #[cfg(test)]
 mod x87;
+#[cfg(test)]
+mod wide;
+#[cfg(test)]
+mod wide_arm64;
+#[cfg(test)]
+mod wide_module;
+#[cfg(test)]
+mod wide_pair;
+#[cfg(test)]
+mod wide_ram;
+#[cfg(test)]
+mod wide_run;
+#[cfg(test)]
+mod wide_run_arm64;
+#[cfg(test)]
+mod wide_vector;

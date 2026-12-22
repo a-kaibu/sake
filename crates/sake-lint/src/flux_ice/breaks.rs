@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{chains, copies, guards, lending};
+use super::{carried, chains, copies, guards, lending, opaque};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -194,9 +194,12 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::dotted,
     chains::summed,
     chains::remembered,
+    chains::runs,
+    chains::guarded,
     chains::numbered,
     chains::prefixed,
     chains::selected,
+    chains::twice,
     closure_tuple_filter,
     collected_default,
     copies::cloned,
@@ -218,11 +221,14 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     flattened_copy,
     guarded,
     guarded_fail,
+    carried::rotated,
     guards::braced_variants,
     guards::chained_field,
     guards::field,
     guards::guarded_none,
     guards::guarded_none_fields,
+    guards::guarded_none_literal,
+    guards::guarded_none_held,
     guards::guarded_none_tuple,
     guards::guarded_beside_whole_arm,
     guards::guarded_wild_arm,
@@ -237,6 +243,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     map_then_filter_tuple,
     named_length,
     nested_tuples,
+    opaque::inferred,
     optional_array,
     matched_field,
     ranged_filter,
@@ -247,6 +254,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     rest_while_let,
     restore_read,
     returned_filter,
+    guarded_pair,
+    fallible_lines,
     self_field_call,
     sliced,
     split_filter,
@@ -352,4 +361,14 @@ fn borrowed_closure(repo: &mut Repo) {
 /// 自己試験: ファイルを裏にする写像を、外の道筋を持ち込む閉包の filter で返す (PR #181 の flux の失敗)。
 fn returned_filter(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/mapping.rs", |text| format!("{text}\nfn broken(all: &BTreeMap<u32, u32>, least: u32) -> impl Iterator<Item = &u32> {{\n    all.values(){}value| **value >= least)\n}}\n", ".filter(move |"));
+}
+
+/// 自己試験: 128 ビットの値の簡約で、列挙の中の列挙と配列を一緒に分ける腕に条件を付ける。
+fn guarded_pair(repo: &mut Repo) {
+    repo.edit("crates/sake-ssa/src/ir/vector.rs", |text| text.replacen("Packed::Pick(_, [a, b]) => if a == b { Folded::Same(a.0) } else { Folded::New(self) },", &format!("Packed::Pick(_, [a, b]){}Folded::Same(a.0),", " if a == b => "), 1));
+}
+
+/// 自己試験: 出力の行の繰り返しを Result に入れて返す (PR #237 の後の main の flux の失敗)。
+fn fallible_lines(repo: &mut Repo) {
+    repo.edit("crates/sake/build/fold.rs", |text| format!("{text}\nfn broken(text: &str){}Iterator<Item = &str>, String> {{\n    Ok(text.lines())\n}}\n", " -> Result<impl "));
 }

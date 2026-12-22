@@ -25,7 +25,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32) -> Result<(ThreadId, ObjectId), End>)]
     pub(in crate::win) fn start_service(&mut self, env: &mut Env<'_>, gate: u32, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
         /// 通知のスレッドのスタックの大きさ。
-        const SERVICE_STACK: u32 = 0x1_0000;
+        const SERVICE_STACK: PageLen = PageLen::GRANULE;
         let wake = or_limit(env.kernel.create_object(self.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
         let id = self.spawn(env, Va::new(gate), parameter, SERVICE_STACK, TlsReason::ThreadAttach, Start::Ready)?.map_err(End::Limit)?;
         let thread = self.core.records.thread(id).ok_or(state("通知のスレッドが無い"))?;
@@ -44,9 +44,8 @@ impl Windows {
     /// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32, u32, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
-    pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack: u32, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
-        let Some(stack_len) = PageLen::granules(stack) else { return Ok(Err(Resource::BackingBytes)) };
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32, PageLen, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
+    pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack_len: PageLen, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
         let stack_base = match self.allocate(env, stack_len, super::kernel32::vm::Origin::Stack)? {
             Ok(base) => base,
             Err(resource) => return Ok(Err(resource)),
@@ -101,6 +100,7 @@ impl Windows {
             (TEB_EXCEPTION_LIST, bottom.get()),
             (TEB_STACK_BASE, top.get()),
             (TEB_STACK_LIMIT, stack_base.get()),
+            (super::kernel32::fiber::TEB_FIBER, super::kernel32::fiber::NOT_A_FIBER),
             (TEB_SELF, teb.get()),
             (TEB_PROCESS_ID, self.core.pid),
             (TEB_THREAD_ID, id),

@@ -508,6 +508,7 @@ impl Windows {
             (Kind::Exception | Kind::Called, Stage::Filter) => self.filter_returned(env, thread, at, block, record, cpu.reg(Reg::Eax)),
             (Kind::Unwind | Kind::Final, Stage::Handler) => self.unwind_returned(env, thread, at, block, record, disposition),
             (Kind::Unwind | Kind::Final, Stage::Filter) => Err(state("巻き戻しが未処理の例外の関数を呼んだ")),
+            (Kind::Fatal, Stage::Handler | Stage::Filter) => Err(state("続けられない失敗の知らせが連なりへ進んだ")),
             (Kind::Called, Stage::Handler) => Err(state("底のハンドラの呼び出しがハンドラを呼んだ")),
             (Kind::WideText | Kind::AnsiText, Stage::Handler | Stage::Filter) => Err(state("文字列の例外が連なりのハンドラを呼んだ")),
             (_, Stage::Vectored) => self.vectored_returned(env, thread, at, block, record, cpu.reg(Reg::Eax)),

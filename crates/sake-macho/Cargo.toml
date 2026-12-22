@@ -15,6 +15,7 @@ sake-guestmem.workspace = true
 [dev-dependencies]
 object.workspace = true
 proptest.workspace = true
+sake-testkit.workspace = true
 
 [lints]
 workspace = true

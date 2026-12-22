@@ -26,7 +26,7 @@ if [ -n "${CHECK_BASE:-}" ]; then
     native="$(sed -n 's/^native //p' target/chosen-guests.txt)"
     hosted="$(sed -n 's/^sake //p' target/chosen-guests.txt)"
 fi
-# 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+# 機械のフォント (リポジトリに入れない msgothic.ttc と meiryo.ttc) を target/fonts に置く (システムのフォントの層が読む)。
 scripts/ci/fonts.sh
 # Quiet Cargo output hides where the time between comparison loops goes.
 build_timed() {
@@ -40,8 +40,11 @@ build_timed() {
 out="target/guest"
 # sake と rawread の実ホスト (rawread は製品と同じ依存でビルドし、sake を試験用の依存で作り直さない) は、ゲストの
 # ビルドと並べて作る。実機の比較は時刻を測るので、比べ始める前に終わるのを待つ。
+# main の run は、sake を動かさないときも作って途中結果に残す (PR は変えた所だけを作り直す)。crate の中の LTO は、変えていない所の
+# 機械語まで作り直すので使わない。
 build_release() {
-    if [ -z "$hosted" ]; then return 0; fi
+    if [ -z "$hosted" ] && [ "${GITHUB_REF:-}" != refs/heads/main ]; then return 0; fi
+    export CARGO_PROFILE_RELEASE_LTO=off
     build_timed sake-release-build cargo build -q --locked --release -p sake-cli
     build_timed rawread-release-build cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
 }
@@ -52,9 +55,10 @@ build_timed guest-build cargo run -q --locked -p sake-testkit --bin sake-guest -
 # 一覧の順に、名前・実行ファイルの名前・終了コード・sake のコードページ・標準エラーを比べるかの表で出す)。
 # CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは sake も 1252 で
 # 動かす (cargo test の翻訳した実行も同じ設定。sake-lint の golden-on-windows)。順は意味を持つ (前のゲストの
-# 入力が後のゲストの前面の判定に効く)。窓のゲストを選んだときは、sake-guest がその前の窓のゲストも一覧に入れる。
+# 入力が後のゲストの前面の判定に効く)。
 declare -A files=() exits=() options=() on_sake=()
-# 選んだゲスト $1 の、動かす順の一覧を listed に入れ、その設定を覚える。
+# 選んだゲスト $1 の、動かす順の一覧を listed に入れ、その設定を覚える。窓のゲストの前には、$2 が --list なら一覧でその前にある
+# 窓のゲストの全てを、--near なら初めて入力を送るゲストだけを入れる。
 list_guests() {
     local names name file exit codepage _stderr sake
     listed=()
@@ -65,16 +69,14 @@ list_guests() {
         files[$name]="$file"
         exits[$name]="$exit"
         options[$name]="--codepage $codepage"
-    done < <(cargo run -q --locked -p sake-testkit --bin sake-guest -- --list "${names[@]}")
+    done < <(cargo run -q --locked -p sake-testkit --bin sake-guest -- "$2" "${names[@]}")
     if [ -n "$1" ] && [ "${#listed[@]}" -eq 0 ]; then
         echo "guest/guests.toml に実機と比べるゲスト ($1) が無い" >&2
         exit 1
     fi
 }
-list_guests "$hosted"
+list_guests "$hosted" --list
 sake_guests=("${listed[@]}")
-list_guests "$native"
-guests=("${listed[@]}")
 # 実機の終了コードは 32 ビットで読む (bash の $? は下位 8 ビットだけ)。
 build_timed exit-code-build cargo build -q --locked -p sake-testkit --bin exit-code
 # 失敗しても実機の比較は続け、最後に失敗にする。
@@ -114,6 +116,7 @@ sample_native_sleepgrid() {
     done
 }
 
+# 記録と違えば、その差を出して 1 を返す。
 check() {
     local who="$1" name="$2" got="$3" code="$4" err="$5"
     local golden="guest/$name.golden"
@@ -133,19 +136,16 @@ check() {
             echo "($who の $name の標準エラー:)" >&2
             cat "$err" >&2
         fi
-        failed=1
-        return
+        return 1
     fi
     if [ -f "guest/$name.stderr" ] && ! cmp -s "$err" "guest/$name.stderr"; then
         echo "$who の $name の標準エラーが guest/$name.stderr と違う:" >&2
         diff "guest/$name.stderr" "$err" >&2 || true
-        failed=1
-        return
+        return 1
     fi
     if [ "$code" != "$want" ]; then
         echo "$who の $name の終了コードが $want でない: $code" >&2
-        failed=1
-        return
+        return 1
     fi
     echo "ok        $who $name"
 }
@@ -185,14 +185,49 @@ run_native_timed() {
     done
 }
 
-for name in "${guests[@]}"; do
-    if [ "$name" = rawread ]; then
-        if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name" "$out")"; then failed=1; fi
-        continue
+# listed を順に実機で動かし、$1 (空白区切り。ALL は全て) のうち記録と違ったゲストを differed に入れる。$1 に無いものは、確かめる
+# ゲストの前の状態を作るために動かすだけで、比べない (入力を受けたプロセスが既にある二度目の input は、記録と違って当然)。
+compare_native() {
+    local name
+    differed=()
+    for name in "${listed[@]}"; do
+        if [ "$1" != ALL ] && [[ " $1 " != *" $name "* ]]; then
+            run_native "$name"
+            continue
+        fi
+        if [ "$name" = rawread ]; then
+            python -B scripts/ci/rawread_replay.py "$(exe_of "$name" "$out")" || differed+=("$name")
+            continue
+        fi
+        if [[ "$name" =~ ^(sleepgrid|tickcount)$ ]]; then run_native_timed "$name"; else run_native "$name"; fi
+        check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err" || differed+=("$name")
+    done
+}
+
+# 選んだゲストは、まず初めの入力だけを前に動かして確かめる。記録と違ったゲストのうち、記録を測ったときには他の窓のゲストも
+# 前に動いていたものは、それを全て動かした後で確かめ直す (前のゲストの残した状態が出力に出る)。前に動くゲストが同じなら、
+# 確かめ直さずに失敗にする。
+if [ "$native" = ALL ]; then
+    list_guests ALL --list
+    compare_native ALL
+else
+    list_guests "$native" --near
+    compare_native "$native"
+    ordered=()
+    for name in "${differed[@]}"; do
+        list_guests "$name" --near
+        near=${#listed[@]}
+        list_guests "$name" --list
+        if [ "${#listed[@]}" -gt "$near" ]; then ordered+=("$name"); else failed=1; fi
+    done
+    differed=()
+    if [ "${#ordered[@]}" -gt 0 ]; then
+        echo "記録を測ったときと同じ順で確かめ直す: ${ordered[*]}"
+        list_guests "${ordered[*]}" --list
+        compare_native "${ordered[*]}"
     fi
-    if [[ "$name" =~ ^(sleepgrid|tickcount)$ ]]; then run_native_timed "$name"; else run_native "$name"; fi
-    check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err"
-done
+fi
+if [ "${#differed[@]}" -gt 0 ]; then failed=1; fi
 # 実機の環境差があっても sake 側の退行を同じ回で報告する。終了時に両方の失敗を反映する。
 if [ "$released" != 0 ]; then
     echo "sake の実ホストをビルドできない" >&2
@@ -222,7 +257,7 @@ run_on_sake() {
         timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts ${options[$name]} > "target/sake-$name.txt" 2> "target/sake-$name.err"
         code=$?
         set -e
-        check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err"
+        check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err" || failed=1
     done
     return "$failed"
 }

@@ -4,8 +4,8 @@
 //!
 //! Windows 実機 (guest/delphiapp.golden、題名の欄・システムメニュー・最小化のボタンのある隠れたポップアップ) で測った規則:
 //! - GetSystemMenu(FALSE) は何度呼んでも同じハンドルを返し、項目は SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・
-//!   SC_MAXIMIZE・区切り (ID 0)・SC_CLOSE の 7 つ。最後のエラーは変えない。WS_OVERLAPPEDWINDOW の重なるウィンドウも同じ
-//!   (guest/sysmenuthick.golden)。GetMenuState は区切りが 0x803、Windows の絵のある SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・
+//!   SC_MAXIMIZE・区切り (ID 0)・SC_CLOSE の 7 つ。最後のエラーは変えない。題名の欄と WS_SYSMENU のある重なるウィンドウも、枠とボタンに
+//!   よらず同じで、WS_SYSMENU の無いウィンドウは NULL (guest/sysmenuthick.golden・sysmenusingle.golden)。GetMenuState は区切りが 0x803、Windows の絵のある SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・
 //!   SC_CLOSE が 0x20000000、SC_MOVE・SC_SIZE が 0 (隠れた、最大化していないウィンドウでも SC_RESTORE は灰色にならない)。
 //! - DeleteMenu(MF_BYCOMMAND) は ID の項目を消して TRUE、無ければ FALSE。どちらも最後のエラーは変えない。
 //! - DeleteMenu(MF_BYPOSITION) (guest/killmenu.golden、NScripter の体験版のメニュー) は位置の項目を消して TRUE。ポップアップの
@@ -96,7 +96,7 @@ pub(in crate::win::user32) fn system_item(id: u16) -> Item {
 
 /// # 契約
 /// - 拒む: GetSystemMenu(TRUE)、NULL でない無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル)。NULL は ERROR_INVALID_WINDOW_HANDLE で NULL @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
+/// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル)。WS_SYSMENU の無いウィンドウは NULL で、最後のエラーは変えない。NULL は ERROR_INVALID_WINDOW_HANDLE で NULL @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests sysmenusingle::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -118,14 +118,14 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
         SystemMenu::Standard => {}
     }
     if let Some(menu) = window.system_menu {
-        return Ok(Reply::Return(menu));
+        return Ok(Reply::Return(menu.get()));
     }
     let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
     let menu = ctx.dll_mut().menus.insert(Menu { items, bar: Bar::default() }).ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.system_menu = Some(menu);
     }
-    Ok(Reply::Return(menu))
+    Ok(Reply::Return(menu.get()))
 }
 
 /// # 契約

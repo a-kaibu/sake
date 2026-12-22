@@ -1,0 +1,4 @@
+exportsdw: start
+dwrite.dll functions=0x00000001 names=0x00000001
+ DWriteCreateFactory
+exportsdw: end

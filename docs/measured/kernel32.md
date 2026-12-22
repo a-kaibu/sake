@@ -208,6 +208,14 @@
 - 手動・自動のイベントを非通知にして TRUE。既に非通知でも TRUE。最後のエラーは変えない (SetEvent も同じ)。
 - 閉じたハンドルと mutex のハンドルは FALSE と ERROR_INVALID_HANDLE。
 
+## SRW ロック・条件変数・一度だけの初期化 (guest/srwlock.golden・oncefatal.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- SRWLOCK の語は、空きが 0、排他が 1、共有が持つ数の 16 倍に 1 を足した値。排他を待つスレッドがある間、新しい共有は (TryAcquire も) 入れない。待つスレッドは並んだ順に入る。
+- ReleaseSRWLockExclusive は持ち方を確かめずに 1 を引く (空きは 0xFFFFFFFF、共有 1 つは 0x10)。例外は上がらない。ReleaseSRWLockShared は、空きなら STATUS_RESOURCE_NOT_OWNED (0xC0000264) の続けられない例外、排他の 1 なら 16 を引いて 0xFFFFFFF1。
+- SleepConditionVariableCS・SRW は、起こされれば TRUE で最後のエラーは 0、時間切れなら FALSE と ERROR_TIMEOUT。二度入ったクリティカルセクションは一度だけ抜ける。SRW の旗は 0 と 1 だけで、他は錠に触れずに ERROR_INVALID_PARAMETER。WakeConditionVariable は先に眠ったスレッドから起こす。
+- INIT_ONCE の語の下の 2 ビットは、0 が始めていない、1 が同期の途中、2 が終えた (残りが文脈)、3 が非同期の途中。InitOnceExecuteOnce の文脈の置き場が NULL なら、関数にも NULL が渡り、語の文脈は 0。関数が失敗すれば待っていたスレッドがやり直す。
+- InitOnceExecuteOnce が始められないか終えられないと、プロセスがその番号で終わる: 文脈の下の 2 ビットが立つと 0xC00000F1、語が非同期の途中だと 0xC00000F0、関数が語を途中でなくすと 0xC0000001。ベクタ化された例外のハンドラだけが、続けられない・引数一つ (スタックの中の、語の最後のバイトの番地) の記録を見る。SEH の連なりと処理されない例外のフィルタは呼ばれない。ハンドラが「続ける」を答えると、続ける時のハンドラの後で FALSE が返る。
+
 ## SetEndOfFile (guest/setend.golden、808、2026-12-20)
 
 - 長さを今の位置にする: 縮める (10 バイトを位置 4 で 4 に)、同じ長さ、伸ばす (位置 0x20 で 0x20 に、増えたバイトは 0) のどれも TRUE で、位置は動かさず、最後のエラーは変えない。
@@ -269,6 +277,13 @@
 - 体験版と同じ import でコモンコントロール版 6 の manifest を付けても同じ出力だった (manifest は要求する特権が無いと昇格を求められる、エラー 740)。
 - Windows の更新で 808 の kernel32.dll の export は関数 0x686 個になった (exports.golden を取った時は 0x680)。
 
+## system32 の msdmo・ksuser・ksproxy.ax・olepro32 (guest/loaddmo.golden・guest/exportsdm.golden、808、2026-12-21、体験版 b502)
+
+- どれも名前だけの LoadLibraryA で読め、GetModuleFileNameA は `C:\Windows\SYSTEM32\` に渡した名前の綴りをつないだ道。拡張子を省いた名前は `.dll` を足して探すので `Ksproxy` は ERROR_MOD_NOT_FOUND (在るのは `.ax`)。
+- 最後のエラー: Msdmo を初めて (数が 0 から) 読むと 2、Ksproxy.ax は 0、Ksuser と olepro32 は変えない。読み込み済みなら変えない。
+- FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは scripts/ci/windows-2025/loaddmo.diff に置く。
+- 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。
+
 ## アトム (guest/atoms.golden・atomsw.golden・rawptr.golden、CI の Windows、2026-12-22)
 
 - 名前は UTF-16 の単位で覚え、ASCII の大文字と小文字だけを同じに見る。é と É、а と А (キリル文字)、全角の ａ と Ａ、あ と ア などは別の名前。A 版は既定のコードページで写してから同じ表を使う。
@@ -290,6 +305,32 @@
 ## ドライブの並び (guest/drivestr.golden、体験版 e155)
 
 - GetLogicalDriveStringsA は、それぞれ 0 で終わる根のうち、並びの終わりの 0 まで入るものだけを並べて終わりの 0 を書く (一つも入らなければ何も書かない)。全て書けば終わりの 0 を除いた長さ、他は含めた長さを返し、最後のエラーは変えない (guest/drivestr.golden)。
+
+## ヒープの詰め直し HeapCompact (guest/heapcompact.golden、808、2026-12-22)
+
+- 答えは一番長い空いた範囲か確定していない残りのバイト数で、0 にならない。最後のエラーは変えない。旗 (1・2・4・8・0x10・0x40000・
+  0x80000000) は答えを変えない。ブロックは動かない。
+- 値そのものはヒープの見出しと区画の並びで決まり、実行のたびに変わる。大きさを決めたヒープ (初め 0x1000、最大 0x10000) の作ったばかりの
+  答えは 0xF000。
+
+## ファイバー (guest/fiber.golden・guest/fiberproc.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- スレッド環境の 0x10 は、一度もファイバーにしていないスレッドで 0x1E00、ファイバーなら記録の番地、ConvertFiberToThread の後は 0。記録の先頭は引数 (GetFiberData)。
+- どの関数も成功なら最後のエラーを変えない。もうファイバーなら 1280、ファイバーでなければ 1281、FIBER_FLAG_FLOAT_SWITCH の他のフラグは 87。
+- ファイバーごとなのはレジスタ・スタックの範囲・例外の登録・FLS。最後のエラーと TLS はスレッドのもの。作っただけのファイバーは FLS の欄を持たず、FlsGetValue は 87。
+- 関数が受け取る引数は作ったときの値で、始める前に記録の先頭を書き換えても変わらない (GetFiberData は書き換えた値)。
+- x87 と SSE の制御の値は、フラグの付いたファイバーだけが離れるときに覚え、続けるときに戻す。フラグの無いファイバーは前のファイバーの値のまま続ける。フラグの付いた新しいファイバーは 0x027F と 0x1F80 で始まる。
+- スタックの大きさの決め方は CreateThread と同じ。CreateFiber の大きさは確定する分。
+- ファイバーの関数が戻るとスレッドは終了コード 0、今のファイバーを DeleteFiber で消すと 1 で終わる。
+- DeleteFiber は眠っているファイバーの FLS の後始末を、呼んだスレッドの上で呼ぶ。FlsFree は全てのスレッドとファイバーの値の後始末を、欄を作った順 (最初に FlsSetValue した順) に呼ぶ。
+- 途中まで動いたファイバーは別のスレッドで続けられ、FLS は付いて行き TLS は新しいスレッドのもの。
+- ファイバーでないスレッドの SwitchToFiber は、スレッド環境の 0x10 の値 + 0xB8 への書き込みのアクセス違反 (戻した後は 0xB8、初めからスレッドなら 0x1EB8)。
+- ウィンドウの手続きの途中で切り替えてよく、それぞれの SendMessageA は、先に始めた方が先に終わっても自分の手続きの答えを受け取る。
+
+## ファイルでない番号への ReadFile・WriteFile・SetEndOfFile (guest/filepseudo.golden、CI の Windows、2026-12-22、体験版 2037)
+
+- 疑似ハンドル (現在のプロセスの 0xFFFFFFFF・現在のスレッドの 0xFFFFFFFE) と NULL は、どれも FALSE で ERROR_INVALID_HANDLE。
+- ReadFile と WriteFile は、大きさが 0 でもバッファが NULL でも同じ答えで、数えた大きさへ 0 を書き、バッファには触れない。
 
 ## ファイルの時刻の比べ方・地方時の変換・ディスクの空き・属性 (guest/fileattr.golden、CI の Windows (windows-2025)、2026-12-21)
 
@@ -402,6 +443,13 @@
 - MEM_TOP_DOWN: 最も高い空き (前の上からの確保のすぐ下) に置く。MEM_COMMIT だけでも予約して確定する。放した後の同じ大きさの確保は同じ
   番地。番地を渡せば効かない。MEM_TOP_DOWN だけは 87。
 
+## 作成のフラグとスタックの大きさ CreateThread (guest/threadflags.golden・guest/threadstack.golden、808、2026-12-22、体験版 7766)
+
+- 作成のフラグは 32 ビットのどれを立ててもスレッドができ、最後のエラーを変えない。止まって始まるのは 4 を含むときだけ (体験版 7766 は _beginthreadex に 1 を渡す)。
+- スタックの予約と確定: STACK_SIZE_PARAM_IS_A_RESERVATION (0x10000) があれば引数は予約で、確定は実行ファイルのヘッダの SizeOfStackCommit。無ければ引数は確定で、予約はヘッダの SizeOfStackReserve。0 はどちらもヘッダの値。
+- 確定が予約に届けば (等しいときも)、予約は確定を 1 MiB の倍数へ切り上げたもの。届かなければ予約を 64 KiB の倍数へ切り上げたもの。だから 0x10000 を付けて小さい大きさを頼むと、ヘッダの予約が 0x180000 でも 1 MiB になる。
+- 切り上げた大きさが 0x7FFE0000 までは、場所が無ければ ERROR_NOT_ENOUGH_MEMORY、0x7FFF0000 は ERROR_INVALID_ADDRESS (0x1E7)、それより大きければ ERROR_INVALID_PARAMETER。
+
 ## 例外のハンドラが呼ばれたときのレジスタとスタック (guest/sehframe.golden、808 と CI の Windows、2026-12-21、体験版 9ecf)
 
 - ESP から戻り先と四つの引数 (記録・登録・CONTEXT・配送の登録) が並ぶ。EBP は入れ子の登録の 12 バイト上の枠を指し、[EBP] に保った EBP、[EBP+4] に戻り先、
@@ -421,6 +469,14 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 見え方への VirtualProtect: PAGE_READONLY・PAGE_WRITECOPY は成功、実行できない写像への PAGE_EXECUTE_READWRITE と書くまで共有のまだ写していないページへの PAGE_READWRITE は 87 で、受け取り先は 1。見え方の先頭の VirtualFree(MEM_RELEASE) と SEC_RESERVE の見え方の MEM_DECOMMIT は 87。
 - UnmapViewOfFile は見え方の途中のアドレスでも全てを外し、成功は最後のエラーを変えない。二度目・NULL・VirtualAlloc の領域は 487。写像のハンドルを閉じても見え方は残る。MapViewOfFileEx は空いた 64 KiB の境なら置き、使用中 (VirtualAlloc の予約の中も) は 487、揃っていなければ 1132。
 - SEC_RESERVE の見え方のページは MEM_RESERVE で、書くと例外。見え方の中の VirtualAlloc(MEM_COMMIT) はそのページを写像で確定し、確定した見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY で、PAGE_READWRITE は 87)、他の見え方はそれぞれの見え方の権限で見せる。確定済みのページは求めた権限になる。見え方を越える範囲と MEM_RESERVE は 487。
+
+### 名前の付いた写像を二つのプロセスで使う (guest/sharemap.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- 親が書いた値は子に、子が書いた値は親に見える。書くまで共有の見え方は、写す前は他のプロセスの書いた値を見せ、写した後は自分の値だけを見せる。
+- SEC_RESERVE の写像で一つのプロセスが確定したページは、他のプロセスの見え方でも MEM_COMMIT・PAGE_READWRITE になり、値も見える。確定したプロセスが終わっても確定したまま。
+- 写像は、どれかのプロセスにハンドルか見え方が残る間は生きる。ハンドルを閉じ忘れて終わったプロセスの分は終わりで消える: そのプロセスだけが持っていた写像は、終わった後の OpenFileMappingA で 2。
+- 名前は最後のハンドルで消える。見え方だけが残る写像は、値は読めても OpenFileMappingA は 2。
+- FILE_MAP_WRITE で開いたハンドルは読み書きの見え方だけを許し、読む見え方と書くまで共有の見え方は 5。FILE_MAP_READ | FILE_MAP_WRITE のハンドルは三つとも許す。
 
 ### ファイルを裏にする、読むだけと書くまで共有の写像 (guest/filemapro.golden、CI の Windows (windows-2025)、2026-12-21)
 
@@ -451,7 +507,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
 
 - EnumSystemLocalesEx(LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL): 913 の地域を列挙の順に、中立なら 0x11、特定なら 0x21 の
-  旗で呼ぶ。NULL の呼び戻しは ERROR_INVALID_PARAMETER。
+  旗で呼ぶ。LOCALE_ALTERNATE_SORTS は並べ方だけが違う 15 の地域を旗 4 で呼ぶ (guest/localealt.golden)。NULL の呼び戻しは ERROR_INVALID_PARAMETER。
 - GetLocaleInfoEx: 名前は大文字と小文字を区別しない。NULL と !x-sys-default-locale は利用者の既定。大きさ 0 は要る
   単位の数、足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、知らない種類は ERROR_INVALID_FLAGS。
 - GetLocaleInfoEx の中立の名前 "ja"・"en" (guest/localedef.golden の def.ja.*・def.en.*): ja-JP・en-US と違うのは六つの種類
@@ -550,6 +606,15 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## 画面の言語 (guest/uilang.ja-golden、808 日本語版、2026-12-20)
 
 - GetUserDefaultUILanguage・GetSystemDefaultUILanguage・GetSystemDefaultLangID は三つとも 0x0411 を返し、最後のエラーを変えない。英語版の CI の値は guest/uilang.golden (CI の Windows で取る)。
+
+## 番地の値の待ち (guest/waitaddr.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- WaitOnAddress・WakeByAddressSingle・WakeByAddressAll は kernelbase (api-ms-win-core-synch-l1-2-0) だけが書き出す。kernel32 からの GetProcAddress は NULL と 127。
+- 大きさは 1・2・4・8 だけで、他は番地に触れずに FALSE と 87。境界に合わない番地も待てる。値が違えば待たずに TRUE、時間切れは FALSE と 1460。TRUE は最後のエラーを変えない。
+- 起こされれば値が変わっていなくても TRUE。値が変わっただけでは起きない。起こす側は番地に触れず (NULL でもよい)、待つスレッドの無いときに起こした分は残らない。WakeByAddressSingle は先に待ったスレッドから起こす。
+- 起きるのは同じ番地を待つスレッドだけで、待つ大きさは関わらない (隣のバイトを待つスレッドは起きない)。
+- 8 バイトの値は LOCK CMPXCHG8B で読むので、書けない番地では書くアクセス違反 (4 バイトは読むだけのページで待てる)。
+- 読めない番地で抜けると、ntdll の待つスレッドの列に消えたスタックの記録が残り、同じ列 (番地 32 バイトごと) の後の呼び出しは終わらないことがある。sake は列に加える前に値を読むので残らない。
 
 ## 空の名前・根を消す・探す順 (guest/mmiowide.golden・mmioname.golden・bestfit.golden、CI の Windows、2026-12-22)
 

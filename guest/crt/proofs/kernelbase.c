@@ -325,3 +325,416 @@ void kernelbase_peek_message(void) {
     }
     __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == last_error && thread_env[TEB_PEEK_EMPTY / 4u] == quiet && thread_env[TEB_PEEK_WINDOW / 4u] == window, "最後のエラーと印は変えない");
 }
+
+/*
+ * 待つスレッドの列 (crates/sake/src/win/kernel32/park.rs) の口。ParkEnter は語を比べて変え、ParkWait は待つ間に起きる
+ * こと (錠なら持ち主が手放す、一度だけの初期化なら始めたスレッドが終える) を `park_word` の語に起こす。
+ */
+static int enter_calls;
+static BOOL enter_exclusive;
+static DWORD enter_word;
+static volatile DWORD *enter_address;
+static int park_waits;
+static volatile DWORD *park_word;
+static DWORD park_word_after;
+static BOOL park_result;
+static DWORD park_milliseconds;
+static DWORD park_mark;
+static int park_wakes;
+static volatile DWORD *woken_address;
+static DWORD woken_how;
+static DWORD woken_mark;
+static DWORD raised_status;
+static int raise_calls;
+/* 条件変数で眠るときに見る錠 (眠る前に手放してある)。 */
+static volatile DWORD *watched_lock;
+static DWORD watched_lock_asleep;
+static CRITICAL_SECTION *watched_section;
+static DWORD watched_owner_asleep;
+
+BOOL WINAPI ParkEnter(volatile DWORD *address, DWORD expected, DWORD desired, BOOL exclusive) {
+    __CPROVER_assert(*address == expected, "並行に動くスレッドが無ければ、読んだままの語で列に加わる");
+    enter_calls++;
+    enter_address = address;
+    enter_exclusive = exclusive;
+    enter_word = desired;
+    *address = desired;
+    return TRUE;
+}
+
+static BOOL matching_result;
+
+BOOL WINAPI ParkMatching(const volatile void *address, const volatile void *compare, DWORD size) {
+    __CPROVER_assert(size == 1 || size == 2 || size == 4 || size == 8, "扱う大きさだけを互換層へ渡す");
+    (void)compare;
+    if (!matching_result) {
+        return FALSE;
+    }
+    enter_calls++;
+    enter_address = (volatile DWORD *)address;
+    return TRUE;
+}
+
+BOOL WINAPI ParkWait(volatile DWORD *address, DWORD milliseconds, DWORD mark) {
+    __CPROVER_assert(enter_calls == park_waits + 1 && address == enter_address, "列に加わった番地で、一度だけ待つ");
+    park_waits++;
+    park_milliseconds = milliseconds;
+    park_mark = mark;
+    if (watched_lock) {
+        watched_lock_asleep = *watched_lock;
+    }
+    if (watched_section) {
+        watched_owner_asleep = watched_section->owning_thread;
+    }
+    if (park_word) {
+        *park_word = park_word_after;
+    }
+    return milliseconds == INFINITE ? TRUE : park_result;
+}
+
+void WINAPI ParkWake(volatile DWORD *address, DWORD how, DWORD mark) {
+    park_wakes++;
+    woken_address = address;
+    woken_how = how;
+    woken_mark = mark;
+}
+
+void WINAPI RaiseStatus(DWORD status) {
+    raise_calls++;
+    raised_status = status;
+}
+
+static int failure_calls;
+static DWORD failure_status;
+static DWORD failure_offset;
+
+void WINAPI ReportFailure(DWORD status, const volatile unsigned char *byte) {
+    failure_calls++;
+    failure_status = status;
+    failure_offset = __CPROVER_POINTER_OFFSET(byte);
+}
+
+/* 一貫した錠の語: 空き、排他、共有 (2^20 未満のスレッド) と、待つスレッドの印。 */
+static DWORD consistent_lock(void) {
+    DWORD word = nondet_dword();
+    DWORD share = word / RW_SHARE;
+    __CPROVER_assume((word % RW_SHARE & ~(RW_LOCKED | RW_WAITED)) == 0 && share < (1u << 20));
+    __CPROVER_assume(share == 0 || (word & RW_LOCKED));
+    return word;
+}
+
+/* 待たずに入れるか: 空きか、待つスレッドの無い共有に共有で入る。 */
+static BOOL enterable(DWORD word, BOOL exclusive) {
+    return !(word & RW_LOCKED) || (!exclusive && word >= RW_SHARE && !(word & RW_WAITED)) ? TRUE : FALSE;
+}
+
+static DWORD held(DWORD word, BOOL exclusive) {
+    return exclusive ? word | RW_LOCKED : (word + RW_SHARE) | RW_LOCKED;
+}
+
+/* cbmc::proof */
+void kernelbase_srw_try(void) {
+    volatile DWORD lock = consistent_lock();
+    DWORD before = lock;
+    BOOL exclusive = nondet_int() ? TRUE : FALSE;
+    DWORD error = nondet_dword();
+    BOOL got;
+    set_teb(TEB_LAST_ERROR, error);
+    got = exclusive ? TryAcquireSRWLockExclusive(&lock) : TryAcquireSRWLockShared(&lock);
+    __CPROVER_assert(got == enterable(before, exclusive), "空きか、待つスレッドの無い共有への共有だけが入れる");
+    __CPROVER_assert(lock == (got ? held(before, exclusive) : before), "入れば語を足し、入れなければ変えない");
+    __CPROVER_assert(enter_calls == 0 && park_waits == 0 && raise_calls == 0, "待たない");
+    __CPROVER_assert(teb(TEB_LAST_ERROR) == error, "最後のエラーを変えない");
+}
+
+/* cbmc::proof */
+void kernelbase_srw_acquire(void) {
+    volatile DWORD lock = consistent_lock();
+    DWORD before = lock;
+    BOOL exclusive = nondet_int() ? TRUE : FALSE;
+    /* 待つ間に持ち主が手放す。他に待つスレッドがあれば印は残る。 */
+    park_word = &lock;
+    park_word_after = nondet_int() ? RW_WAITED : 0u;
+    if (exclusive) {
+        AcquireSRWLockExclusive(&lock);
+    } else {
+        AcquireSRWLockShared(&lock);
+    }
+    if (enterable(before, exclusive)) {
+        __CPROVER_assert(park_waits == 0 && lock == held(before, exclusive), "入れるなら待たずに取る");
+    } else {
+        __CPROVER_assert(enter_calls == 1 && park_waits == 1 && park_milliseconds == INFINITE && park_mark == RW_WAITED, "入れなければ一度だけ期限なしで待つ");
+        __CPROVER_assert(enter_address == &lock && enter_exclusive == exclusive && enter_word == (before | RW_WAITED), "待つスレッドの印を立て、錠の列に取り方と共に並ぶ");
+        __CPROVER_assert(lock == held(park_word_after, exclusive), "起きて取り直す");
+    }
+    __CPROVER_assert(park_wakes == 0 && raise_calls == 0, "取るときは起こさない");
+}
+
+/* cbmc::proof */
+void kernelbase_srw_release(void) {
+    volatile DWORD lock = consistent_lock();
+    DWORD before = lock;
+    DWORD share = before / RW_SHARE;
+    BOOL exclusive = nondet_int() ? TRUE : FALSE;
+    if (exclusive) {
+        ReleaseSRWLockExclusive(&lock);
+        __CPROVER_assert(raise_calls == 0 && lock == before - RW_LOCKED, "排他で手放すと、持ち方によらず 1 を引く");
+        __CPROVER_assert(park_wakes == (before & RW_WAITED ? 1 : 0), "待つスレッドがあるときだけ一度起こす");
+    } else {
+        ReleaseSRWLockShared(&lock);
+        if (!(before & RW_LOCKED)) {
+            __CPROVER_assert(raise_calls == 1 && raised_status == STATUS_RESOURCE_NOT_OWNED && lock == before && park_wakes == 0, "誰も持っていなければ例外で、何も変えない");
+        } else if (share > 1 || before == RW_LOCKED) {
+            __CPROVER_assert(lock == before - RW_SHARE && park_wakes == 0 && raise_calls == 0, "他に共有のスレッドが残るか、待つスレッドの無い排他なら数を引くだけ");
+        } else {
+            __CPROVER_assert(lock == (before & RW_WAITED) && raise_calls == 0, "最後の一つが手放せば空く");
+            __CPROVER_assert(park_wakes == (before & RW_WAITED ? 1 : 0), "待つスレッドがあるときだけ一度起こす");
+        }
+    }
+    __CPROVER_assert(park_wakes == 0 || (woken_address == &lock && woken_how == PARK_LOCK && woken_mark == RW_WAITED), "錠の起こし方で起こす");
+}
+
+/* cbmc::proof */
+void kernelbase_condition_sleep(void) {
+    volatile DWORD variable = nondet_int() ? CONDITION_WAITED : 0u;
+    volatile DWORD lock;
+    CRITICAL_SECTION section = consistent_section();
+    DWORD me = caller();
+    DWORD milliseconds = nondet_dword();
+    DWORD flags = nondet_dword();
+    DWORD error = nondet_dword();
+    BOOL use_section = nondet_int() ? TRUE : FALSE;
+    BOOL got;
+    set_teb(TEB_LAST_ERROR, error);
+    park_result = nondet_int() ? TRUE : FALSE;
+    if (use_section) {
+        /* 一度だけ入り、待つスレッドの無いセクション。 */
+        section.lock_count = ~UNLOCKED;
+        section.owning_thread = me;
+        section.recursion_count = 1;
+        watched_section = &section;
+        got = SleepConditionVariableCS(&variable, &section, milliseconds);
+        __CPROVER_assert(watched_owner_asleep == 0, "セクションを抜けてから眠る");
+        __CPROVER_assert(section.owning_thread == me && section.recursion_count == 1, "起きて入り直す");
+    } else {
+        lock = flags ? RW_SHARE | RW_LOCKED : RW_LOCKED;
+        watched_lock = &lock;
+        got = SleepConditionVariableSRW(&variable, &lock, milliseconds, flags);
+        __CPROVER_assert(lock == (flags ? RW_SHARE | RW_LOCKED : RW_LOCKED), "終わりには同じ取り方で持っている");
+        if (flags > 1u) {
+            __CPROVER_assert(!got && enter_calls == 0 && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER, "知らない旗は眠らずに断る");
+            return;
+        }
+        __CPROVER_assert(watched_lock_asleep == 0, "錠を手放してから眠る");
+    }
+    __CPROVER_assert(enter_calls == 1 && park_waits == 1 && enter_address == &variable && enter_word == CONDITION_WAITED && park_milliseconds == milliseconds && park_mark == CONDITION_WAITED, "変数の列に加わり、渡した時間まで一度だけ眠る");
+    __CPROVER_assert(got == (milliseconds == INFINITE ? TRUE : park_result), "起こされれば TRUE、時間切れなら FALSE");
+    __CPROVER_assert(teb(TEB_LAST_ERROR) == (got ? ERROR_SUCCESS : ERROR_TIMEOUT), "最後のエラーは、起こされれば 0、時間切れなら ERROR_TIMEOUT");
+}
+
+/* cbmc::proof */
+void condition_variable_init(void) {
+    DWORD error = nondet_dword();
+    volatile DWORD words[3] = {0x11111111u, nondet_dword(), 0x22222222u};
+    BOOL kind = nondet_int() % 3;
+    set_teb(TEB_LAST_ERROR, error);
+    if (kind == 0) {
+        InitializeConditionVariable(&words[1]);
+    } else if (kind == 1) {
+        InitializeSRWLock(&words[1]);
+    } else {
+        InitOnceInitialize(&words[1]);
+    }
+    __CPROVER_assert(words[0] == 0x11111111u && words[1] == 0 && words[2] == 0x22222222u, "4 バイトを 0 にし、前後は変えない");
+    __CPROVER_assert(teb(TEB_LAST_ERROR) == error, "最後のエラーを変えない");
+}
+
+/* cbmc::proof */
+void kernelbase_condition_wake(void) {
+    volatile DWORD variable = nondet_dword();
+    BOOL all = nondet_int() ? TRUE : FALSE;
+    DWORD before = variable;
+    if (all) {
+        WakeAllConditionVariable(&variable);
+    } else {
+        WakeConditionVariable(&variable);
+    }
+    __CPROVER_assert(park_wakes == (before != 0 ? 1 : 0) && variable == before, "待つスレッドの無い (0 の) 変数では互換層を呼ばない");
+    __CPROVER_assert(before == 0 || (woken_address == &variable && woken_how == (all ? PARK_ALL : PARK_ONE) && woken_mark == CONDITION_WAITED), "一つか全てを起こす");
+}
+
+/* cbmc::proof */
+void kernelbase_address_wait(void) {
+    volatile DWORD seen[2] = {nondet_dword(), nondet_dword()};
+    DWORD compare[2] = {nondet_dword(), nondet_dword()};
+    DWORD before[2] = {seen[0], seen[1]};
+    DWORD size = nondet_dword();
+    DWORD milliseconds = nondet_dword();
+    DWORD error = nondet_dword();
+    /* 8 バイトは互換層だけが比べる。 */
+    DWORD bits = size == 1 ? 0xFFu : size == 2 ? 0xFFFFu : size == 4 ? 0xFFFFFFFFu : 0u;
+    BOOL different = (seen[0] ^ compare[0]) & bits ? TRUE : FALSE;
+    BOOL got;
+    set_teb(TEB_LAST_ERROR, error);
+    park_result = nondet_int() ? TRUE : FALSE;
+    matching_result = nondet_int() ? TRUE : FALSE;
+    got = WaitOnAddress(seen, compare, size, milliseconds);
+    __CPROVER_assert(seen[0] == before[0] && seen[1] == before[1], "待つ値は変えない");
+    if (size != 1 && size != 2 && size != 4 && size != 8) {
+        __CPROVER_assert(!got && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER && enter_calls == 0, "他の大きさは断る");
+        return;
+    }
+    if (different || !matching_result) {
+        __CPROVER_assert(got && park_waits == 0 && teb(TEB_LAST_ERROR) == error, "値が違えば待たずに TRUE");
+        return;
+    }
+    __CPROVER_assert(park_waits == 1 && enter_address == seen && park_milliseconds == milliseconds && park_mark == 0, "同じなら渡した時間だけ一度待ち、値に触れない");
+    __CPROVER_assert(got == (milliseconds == INFINITE || park_result ? TRUE : FALSE), "起こされれば TRUE");
+    __CPROVER_assert(teb(TEB_LAST_ERROR) == (got ? error : ERROR_TIMEOUT), "時間切れだけが最後のエラーを変える");
+}
+
+/* cbmc::proof */
+void kernelbase_address_wake(void) {
+    DWORD address = nondet_dword();
+    DWORD error = nondet_dword();
+    BOOL all = nondet_int() ? TRUE : FALSE;
+    set_teb(TEB_LAST_ERROR, error);
+    if (all) {
+        WakeByAddressAll((void *)address);
+    } else {
+        WakeByAddressSingle((void *)address);
+    }
+    __CPROVER_assert(park_wakes == 1 && woken_address == (volatile DWORD *)address && woken_how == (all ? PARK_ALL : PARK_ONE) && woken_mark == 0, "番地に触れずに一つか全てを起こす");
+    __CPROVER_assert(teb(TEB_LAST_ERROR) == error, "最後のエラーは変えない");
+}
+
+/* 一貫した INIT_ONCE の語: 始めていないなら 0、初期化の途中なら待つスレッドの印だけ、非同期なら 3、終えたなら任意の文脈。 */
+static DWORD consistent_once(void) {
+    DWORD word = nondet_dword();
+    DWORD phase = word & ONCE_STATE;
+    __CPROVER_assume(phase == ONCE_DONE || word == phase || word == (ONCE_RUNNING | ONCE_WAITED));
+    return word;
+}
+
+/* cbmc::proof */
+void kernelbase_once_begin(void) {
+    volatile DWORD once = consistent_once();
+    DWORD before = once;
+    DWORD phase = before & ONCE_STATE;
+    DWORD flags = nondet_dword();
+    DWORD error = nondet_dword();
+    BOOL pending = 0x55;
+    LPVOID context = (LPVOID)0xAAAAAAAAu;
+    BOOL got;
+    set_teb(TEB_LAST_ERROR, error);
+    /* 待つ間に、始めたスレッドが終える (失敗なら 0 に戻る)。 */
+    park_word = &once;
+    park_word_after = nondet_int() ? (nondet_dword() & ~ONCE_STATE) | ONCE_DONE : 0u;
+    got = InitOnceBeginInitialize(&once, flags, &pending, nondet_int() ? &context : 0);
+    if (flags > 2u) {
+        __CPROVER_assert(!got && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER && once == before, "知らない旗と、確かめるだけと非同期の組は断る");
+        return;
+    }
+    if (phase == ONCE_RUNNING && flags == 0) {
+        __CPROVER_assert(park_waits == 1 && park_milliseconds == INFINITE && park_mark == 0 && enter_word == (ONCE_RUNNING | ONCE_WAITED), "待つスレッドの印を立て、他のスレッドの初期化を一度待つ");
+        before = park_word_after;
+        phase = before & ONCE_STATE;
+    } else {
+        __CPROVER_assert(park_waits == 0, "他は待たない");
+    }
+    if (phase == ONCE_DONE) {
+        __CPROVER_assert(got && pending == FALSE && once == before, "終えていれば TRUE で、始めなくてよい");
+        __CPROVER_assert(context == (LPVOID)0xAAAAAAAAu || (DWORD)context == (before & ~ONCE_STATE), "下の 2 ビットを除いた文脈");
+    } else if (flags == INIT_ONCE_CHECK_ONLY) {
+        __CPROVER_assert(!got && teb(TEB_LAST_ERROR) == ERROR_GEN_FAILURE && once == before, "確かめるだけなら、終えていなければ FALSE");
+    } else if (phase == ONCE_FRESH) {
+        __CPROVER_assert(got && pending == TRUE && once == (flags ? ONCE_ASYNC : ONCE_RUNNING), "呼んだスレッドが始める");
+    } else if (phase == ONCE_ASYNC && flags == INIT_ONCE_ASYNC) {
+        __CPROVER_assert(got && pending == TRUE && once == before, "非同期ならどのスレッドも始めてよい");
+    } else {
+        __CPROVER_assert(!got && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER && once == before, "同期と非同期は混ぜられない");
+    }
+    __CPROVER_assert(!got || teb(TEB_LAST_ERROR) == error, "成功なら最後のエラーを変えない");
+    __CPROVER_assert(got || pending == 0x55, "失敗なら答えを書かない");
+}
+
+/* cbmc::proof */
+void kernelbase_once_complete(void) {
+    volatile DWORD once = consistent_once();
+    DWORD before = once;
+    DWORD phase = before & ONCE_STATE;
+    DWORD flags = nondet_dword();
+    DWORD context = nondet_dword();
+    BOOL failed = flags & INIT_ONCE_INIT_FAILED ? TRUE : FALSE;
+    BOOL async = flags & INIT_ONCE_ASYNC ? TRUE : FALSE;
+    BOOL got = InitOnceComplete(&once, flags, (LPVOID)context);
+    if ((flags & ~6u) || flags == 6u || (context & ONCE_STATE) || (failed && context != 0)) {
+        __CPROVER_assert(!got && once == before && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER, "知らない旗、非同期の失敗、下の 2 ビットの立つ文脈、失敗の文脈は断る");
+    } else if (phase == ONCE_FRESH || phase == ONCE_DONE) {
+        __CPROVER_assert(!got && once == before && teb(TEB_LAST_ERROR) == ERROR_GEN_FAILURE, "途中でなければ終えられない");
+    } else if (async != (phase == ONCE_ASYNC ? TRUE : FALSE)) {
+        __CPROVER_assert(!got && once == before && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER, "始めたときと同じ種類で終える");
+    } else {
+        __CPROVER_assert(got && once == (failed ? 0u : context | ONCE_DONE), "失敗なら始めていない所へ戻り、他は文脈を置く");
+        __CPROVER_assert(park_wakes == (before == (ONCE_RUNNING | ONCE_WAITED) ? 1 : 0), "待つスレッドがあれば起こす");
+        __CPROVER_assert(park_wakes == 0 || (woken_address == &once && woken_how == PARK_ALL && woken_mark == 0), "全てを起こし、書いた語を変えない");
+        return;
+    }
+    __CPROVER_assert(park_wakes == 0, "断れば起こさない");
+}
+
+/* 一度だけの初期化で呼ばれる関数。文脈を受け取らない呼び出しでは `context` は NULL。語を他の一貫した語へ変えることもある。 */
+static int once_runs;
+static BOOL once_wanted;
+static BOOL once_answer;
+static DWORD once_context;
+static BOOL once_meddles;
+static DWORD once_meddled;
+
+static BOOL WINAPI initialize_once(volatile DWORD *once, LPVOID parameter, LPVOID *context) {
+    __CPROVER_assert((*once & ONCE_STATE) == ONCE_RUNNING && parameter == (LPVOID)0x77u && (context != 0) == once_wanted, "初期化の途中の語・渡した引数・渡した文脈の置き場で呼ぶ");
+    once_runs++;
+    if (context) {
+        *context = (LPVOID)once_context;
+    }
+    if (once_meddles) {
+        *once = once_meddled;
+    }
+    return once_answer;
+}
+
+/* cbmc::proof */
+void kernelbase_once_execute(void) {
+    volatile DWORD once = consistent_once();
+    DWORD before = once;
+    DWORD word;
+    LPVOID context = 0;
+    BOOL wanted = nondet_int() ? TRUE : FALSE;
+    BOOL got;
+    /* 他のスレッドの途中を待つことは kernelbase_once_begin が確かめる。 */
+    __CPROVER_assume((before & ONCE_STATE) != ONCE_RUNNING);
+    once_wanted = wanted;
+    once_answer = nondet_int();
+    once_context = nondet_dword();
+    once_meddles = nondet_int() ? TRUE : FALSE;
+    once_meddled = consistent_once();
+    got = InitOnceExecuteOnce(&once, initialize_once, (LPVOID)0x77u, wanted ? &context : 0);
+    word = wanted ? once_context : 0u;
+    __CPROVER_assert(once_runs == (before == 0 ? 1 : 0), "始めていなければ一度だけ呼ぶ");
+    __CPROVER_assert(failure_calls == 0 || (failure_offset == 3u && !got), "引数はスタックの語の最後のバイトで、戻れば FALSE");
+    if ((before & ONCE_STATE) == ONCE_ASYNC) {
+        __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_INVALID_PARAMETER_2 && once == before, "非同期で始まっていればプロセスを終える");
+    } else if (before != 0) {
+        __CPROVER_assert(failure_calls == 0 && got && once == before && (!wanted || (DWORD)context == (before & ~ONCE_STATE)), "終えていれば覚えた文脈を渡す");
+    } else if (once_answer && (word & ONCE_STATE)) {
+        __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_INVALID_PARAMETER_3, "文脈の下の 2 ビットが立てばプロセスを終える");
+    } else if (once_meddles && (once_meddled & ONCE_STATE) == ONCE_ASYNC) {
+        __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_INVALID_PARAMETER_2, "関数が語を非同期に変えればプロセスを終える");
+    } else if (once_meddles && (once_meddled & ONCE_STATE) != ONCE_RUNNING) {
+        __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_UNSUCCESSFUL, "関数が語を途中でなくせばプロセスを終える");
+    } else if (once_answer) {
+        __CPROVER_assert(failure_calls == 0 && got && once == (word | ONCE_DONE) && (!wanted || (DWORD)context == once_context), "成功なら文脈を覚える");
+    } else {
+        __CPROVER_assert(failure_calls == 0 && !got && once == 0, "失敗なら始めていない所へ戻る");
+    }
+}

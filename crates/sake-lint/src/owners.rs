@@ -127,6 +127,20 @@ const OWNERS: &[Owner] = &[
         names: &["enum Cause ", "struct MemFault", "trait Bus", "struct Gate"],
         why: "CPU に依らない語彙 (Cause・MemFault・Bus・Gate) を定め直している (sake-isa の型を番地の型の引数つきで使う)",
     },
+    // Arm64 の番地の上の 8 ビットは札で、メモリの経路へは渡さない。
+    Owner {
+        scopes: &["crates/sake-arm64/src/"],
+        homes: &["crates/sake-arm64/src/exec.rs", "crates/sake-arm64/src/exec/tests.rs"],
+        names: &["bus.load(", "bus.store("],
+        why: "番地の札を除かずにメモリに触れている (exec.rs の load_data・store_data を通す)",
+    },
+    // 足跡の 2 × 2 画素は、番号を数え始める所ではなく描く先の偶数番目から始まる (docs/measured/d3d8.md の D3D8.TEX.QUAD)。
+    Owner {
+        scopes: &["crates/sake/src/win/fixed3d/"],
+        homes: &["crates/sake/src/win/fixed3d/plane.rs"],
+        names: &["& !1", "| 1)"],
+        why: "足跡の画素の組を番号の下の桁から作っている (描く先に揃う組の初めは fixed3d/plane.rs の paired だけが作る)",
+    },
 ];
 
 /// 行 `code` に `name` が、識別子の続きでない所から現れるか。
@@ -156,7 +170,7 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙・Arm64 の札を除かないアクセス・足跡の画素の組) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
         // 続きを作るときに残りを新しいバッファへ写す。
@@ -173,7 +187,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(STAGES, |text| text.replacen("extent.take(inst.op)", "if crate::translate::ends_block(inst.op) { Reach::Last } else { Reach::Inside }", 1)),
         |repo| repo.edit(STAGES, |text| text.replacen("match step_decoded(cpu, bus, decoded) {", "match sake_cpu::exec::step(cpu, bus) {", 1)),
         |repo| repo.edit("crates/sake-wasm/src/dispatch/load.rs", |text| text.replacen("self.build(bus, next, gate, shape, meter)", "super::stages::lift(bus, next, gate, &crate::compiler::Compiler::default(), &mut self.stats, meter)", 1)),
-        |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("match self.build(bus, eip, gate, remembered, meter) {", "match lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.stats, meter) {", 1)),
+        |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("|| self.build(bus, eip, gate, remembered, meter)", "|| lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.stats, meter)", 1)),
         |repo| repo.edit("crates/sake-wasm/src/float.rs", |text| text.replacen("rounded.raised_under(control)", "rounded.raised", 1)),
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
         |repo| repo.edit("crates/sake/src/win/user32/msg.rs", |text| text.replacen("return super::imewnd::missing(ctx, hwnd, FALSE)", "return ctx.fail(crate::win::error::WinError::INVALID_WINDOW_HANDLE, FALSE)", 1)),
@@ -184,6 +198,9 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake/src/session.rs", "    impl super::host::Input for Keys {}"),
         |repo| repo.append("crates/sake/src/win/gdi32/text/encoding.rs", "const fn lead(byte: u8) -> bool { matches!(byte, 0x81..=0x9F | 0xE0..=0xFC) }"),
         |repo| repo.append("crates/sake-cpu/src/exec.rs", "pub trait Bus64 { fn load(&mut self, addr: u64, out: &mut [u8]) -> bool; }"),
+        |repo| repo.edit("crates/sake-arm64/src/exec/memory.rs", |text| text.replacen("load_data(bus, at, &mut out)", "bus.load(at, &mut out)", 1)),
+        // 足跡の画素の組を、ビューポートから数えた番号で揃える。
+        |repo| repo.edit("crates/sake/src/win/fixed3d/segment.rs", |text| text.replacen("let first = paired(at, base);", "let first = f32::from(at & !1) + 0.5;", 1)),
         // 持ち主のファイルを移して表を直さない。
         |repo| repo.remove("crates/sake/src/mem/privatize.rs"),
     ],

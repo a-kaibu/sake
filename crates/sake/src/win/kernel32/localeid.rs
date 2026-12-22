@@ -209,8 +209,8 @@ impl Accepted {
     /// 表に無い名前 `name` が正しいか。
     ///
     /// # 契約
-    /// - 後: 形が正しい ([`well_formed`]) か、[`folded`] で同じ名前を前に正しいと答えていれば真 @test(accepted_names_are_remembered) @test(sake::guests localecache::the_default_host_matches_windows)
-    /// - 変える: self — 正しい名前を覚える
+    /// - 後: 形が正しい ([`well_formed`]) か、[`folded`] で同じ名前を前に正しいと答えていれば真で、名前を覚える @test(accepted_names_are_remembered) @test(sake::guests localecache::the_default_host_matches_windows)
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Accepted, &[u16]) -> bool)]
@@ -232,7 +232,7 @@ impl Accepted {
 /// # 契約
 /// - 拒む: 表に無く、[`Accepted::accepts`] でない名前は `None`
 /// - 後: 表の名前 (別の書き方を含む) は、`neutral` ならその番号、でなければ国のある地域の番号。表に無い正しい形の名前は [`UNNUMBERED`] @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localetab::the_default_host_matches_windows)
-/// - 変える: `accepted` — 表に無い正しい名前を覚える
+/// - 変える: accepted
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Accepted, &[u16], bool) -> Option<u32>)]

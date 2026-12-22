@@ -19,21 +19,23 @@
 //!   ComboBox は DLGC_WANTCHARS | DLGC_WANTARROWS、msctls_progress32 は 0。
 //! - CB_ADDSTRING は足した位置 (0 から)、CB_GETCOUNT は数。PBM_SETPOS は前の位置、PBM_GETPOS は今の位置。
 
-use super::usage::Usage;
 use crate::end::End;
-use crate::win::api::{Dll, TRUE, unsupported};
+use crate::win::api::{TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
-use crate::win::callback::{Arg, Then};
+
 use crate::win::{Reply, state};
 use super::dialog::template::ItemClass;
+use crate::win::callback::{Arg, Then};
 use super::input::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
-use super::{Class, Encoding, Hwnd, Role};
+use super::{Encoding, Hwnd, Role};
 use self::combo::List;
 
 /// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
-const CONTROL_PROC: &str = "ControlProc";
+pub(super) const CONTROL_PROC: &str = "ControlProc";
+/// ComboBox の手続きの名前 (引き継いだクラスのウィンドウも受ける。[`super::derived::combo`])。
+pub(super) const COMBO_PROC: &str = "ComboBoxProc";
 
 /// WS_BORDER。
 pub(super) const WS_BORDER: u32 = 0x0080_0000;
@@ -68,6 +70,8 @@ const SS_ETCHEDHORZ: u32 = 0x10;
 const SS_ETCHEDVERT: u32 = 0x11;
 /// SS_ETCHEDFRAME。
 const SS_ETCHEDFRAME: u32 = 0x12;
+/// SS_NOTIFY。
+const SS_NOTIFY: u32 = 0x0100;
 /// SS_SUNKEN。
 const SS_SUNKEN: u32 = 0x1000;
 /// SS_NOPREFIX。
@@ -114,133 +118,6 @@ pub(super) const COMBO_EDIT_MARGIN: i32 = 3;
 pub(super) const SM_CXVSCROLL: i32 = 17;
 /// コンボボックスの高さの、フォントの tmHeight に足す数。
 pub(super) const COMBO_EXTRA_HEIGHT: i32 = 8;
-
-/// 手続きがホストのシステムのクラス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SystemClass {
-    /// #32770。
-    Dialog,
-    /// Button。
-    Button,
-    /// Edit。
-    Edit,
-    /// Static。
-    Static,
-    /// ComboBox。
-    ComboBox,
-    /// msctls_progress32 (comctl32)。
-    Progress,
-    /// RICHEDIT (riched32 の RichEdit 1.0、[`super::richedit`])。
-    RichEdit,
-    /// RichEdit20A (riched32 が一緒に読み込む riched20、[`super::richedit`])。
-    RichEdit20A,
-    /// VideoRenderer (動画を映す quartz のウィンドウ、[`super::screen`])。
-    Screen,
-}
-
-impl SystemClass {
-    /// クラスの名前 (Windows の GetClassNameA の綴り)。
-    ///
-    /// # 契約
-    /// - 後: Windows 実機 (guest/dialog.golden の class) の綴り @test(sake::guests dialog::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
-    #[must_use]
-    #[flux_rs::spec(fn(Self) -> &[u8])]
-    pub const fn name(self) -> &'static [u8] {
-        match self {
-            Self::Dialog => b"#32770",
-            Self::Button => b"Button",
-            Self::Edit => b"Edit",
-            Self::Static => b"Static",
-            Self::ComboBox => b"ComboBox",
-            Self::Progress => b"msctls_progress32",
-            Self::RichEdit => b"RICHEDIT",
-            Self::RichEdit20A => b"RichEdit20A",
-            Self::Screen => b"VideoRenderer",
-        }
-    }
-
-    /// クラスのアトム (ゲストのクラスの 0xC000 からの番号と重ならない。#32770 は名前の通り 32770)。DLL が登録する大域の
-    /// クラス (RICHEDIT・RichEdit20A) はゲストのクラスと同じアトムの表から登録したときに取るので `None`。
-    ///
-    /// # 契約
-    /// - 拒む: DLL のクラスは `None`
-    /// - 後: user32 のクラスは 0xC000 より小さい、クラスごとに違う番号 @kani(user_system_class_atoms_differ)
-    ///
-    /// 篩型で絞らない: アトムは表の定数 (証明 user_system_class_atoms_differ が範囲を確かめる)
-    #[must_use]
-    #[flux_rs::spec(fn(Self) -> Option<u16>)]
-    pub const fn atom(self) -> Option<u16> {
-        match self {
-            Self::Dialog => Some(0x8002),
-            Self::Button => Some(0x8080),
-            Self::Edit => Some(0x8081),
-            Self::Static => Some(0x8082),
-            Self::ComboBox => Some(0x8085),
-            Self::Progress => Some(0x80A0),
-            Self::RichEdit | Self::RichEdit20A | Self::Screen => None,
-        }
-    }
-
-    /// ウィンドウごとの追加のバイト数 (ダイアログは DLGWINDOWEXTRA。user32 のコントロールは読ませない)。
-    ///
-    /// # 契約
-    /// - 後: ダイアログは 30 (DWLP_MSGRESULT・DWLP_DLGPROC・DWLP_USER の 3 語と Windows の内部の欄)、RICHEDIT・RichEdit20A は 4 (guest/richedit.golden の window_extra)、他は 0 @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 表の定数を返すだけ
-    #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
-    pub const fn window_extra(self) -> u32 {
-        match self {
-            Self::Dialog => 30,
-            Self::RichEdit | Self::RichEdit20A => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::Screen => 0,
-        }
-    }
-}
-
-/// クラス `class` を (無ければ) 登録し、(アトム、手続きの番地) を返す。
-///
-/// # 契約
-/// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
-/// - 後: クラスの表にシステムのクラスがあり、そのアトムと手続きの番地 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入口を足した後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<User>, SystemClass) -> Result<(u16, u32), End>)]
-pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> Result<(u16, u32), End> {
-    let key = super::class_key(class.name().to_vec());
-    let found = match class.atom() {
-        Some(atom) => ctx.dll().local.classes.contains_key(&atom).then_some(atom),
-        None => ctx.dll().find_class(&key, 0),
-    };
-    if let Some(atom) = found {
-        let entry = ctx.dll().local.classes.get(&atom).ok_or(state("システムのクラスが無い"))?;
-        return Ok((atom, entry.proc_addr));
-    }
-    let proc_addr = match class {
-        SystemClass::Dialog => super::needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?,
-        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::Screen => {
-            super::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?
-        }
-    };
-    let atom = match class.atom() {
-        Some(atom) => atom,
-        None => ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?,
-    };
-    let (style, background) = match class {
-        SystemClass::RichEdit | SystemClass::RichEdit20A => (super::richedit::CLASS_STYLE, super::richedit::CLASS_BACKGROUND),
-        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
-    };
-    let entry = Class {
-        encoding: Encoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
-        style, window_extra: class.window_extra(), icon: 0, icon_small: super::winicon::SmallIcon::Absent, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
-    };
-    ctx.dll_mut().local.classes.insert(atom, entry);
-    Ok((atom, proc_addr))
-}
 
 /// コントロールの種類ごとの状態。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -312,6 +189,8 @@ pub struct Control {
     pub font: u32,
     /// 押しているか (ボタン)。
     pub pressed: bool,
+    /// ボタンの、マウスの捕まえ方 (捕まえていなければ `None`)。
+    pub hold: Option<super::seq::Hold>,
 }
 
 impl Control {
@@ -324,11 +203,42 @@ impl Control {
     #[must_use]
     #[flux_rs::spec(fn(Kind, u32) -> Self)]
     pub const fn new(kind: Kind, font: u32) -> Self {
-        Control { kind, font, pressed: false }
+        Control { kind, font, pressed: false, hold: None }
     }
 }
 
+/// マウスのメッセージの受け方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum Mouse {
+    /// 自分が受ける (WM_NCHITTEST に HTCLIENT)。
+    Takes,
+    /// 下のウィンドウへ通す (WM_NCHITTEST に HTTRANSPARENT)。
+    Through,
+    /// 測っていない。
+    Unmeasured,
+}
+
 impl Kind {
+    /// 様式 `style` の、見えるコントロールのマウスのメッセージの受け方 (Windows 実機 guest/ctlinput.golden の over.text・over.check)。
+    ///
+    /// # 契約
+    /// - 後: 使えるボタンは受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, u32) -> Mouse)]
+    pub(in crate::win::user32) const fn mouse(&self, style: u32) -> Mouse {
+        if style & super::family::WS_DISABLED != 0 {
+            return Mouse::Unmeasured;
+        }
+        match self {
+            Self::PushButton { .. } | Self::CheckBox { .. } => Mouse::Takes,
+            Self::TextStatic if style & SS_NOTIFY == 0 => Mouse::Through,
+            Self::GroupBox => Mouse::Through,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
+        }
+    }
+
     /// WM_SETFONT を覚えるか (像と刻んだ線と枠の Static は覚えない。Windows 実機 guest/dialog.golden の font。RICHEDIT の
     /// WM_GETFONT は WM_SETFONT の後も 0、guest/richedit.golden の rich.font_is_dialog)。
     ///
@@ -337,15 +247,6 @@ impl Kind {
     #[must_use]
     pub const fn takes_font(&self) -> bool {
         !matches!(self, Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::RichEdit { .. })
-    }
-
-    /// マウスを下のウィンドウへ通すか (WM_NCHITTEST に HTTRANSPARENT を答える文字の Static と組の枠)。
-    ///
-    /// # 契約
-    /// - 後: 文字の Static と組の枠は真、他は偽 @test(a_point_over_a_shown_child_finds_its_window)
-    #[must_use]
-    pub const fn passes_mouse(&self) -> bool {
-        matches!(self, Self::TextStatic | Self::GroupBox)
     }
 
     /// WM_GETDLGCODE の答え (lParam が NULL のとき)。
@@ -592,7 +493,7 @@ pub const fn clamp(pos: i32, low: i32, high: i32) -> i32 {
 /// コントロールの手続き (sake.dll の ControlProc)。
 ///
 /// # 契約
-/// - 拒む: コントロールでないウィンドウ、測っていないメッセージ、NULL でない lParam の WM_GETDLGCODE、見えるコントロールの描き直し、
+/// - 拒む: コントロールでないウィンドウ、測っていないメッセージ、ボタンと文字の Static の他への NULL でない lParam の WM_GETDLGCODE、見えるコントロールの描き直し、
 ///   コンボボックスの外の Edit の WM_SETTEXT、長すぎる文字なら `End`
 /// - 後: 文字を替えて TRUE・文字を写して長さ・長さ・フォントを覚えて 0・覚えたフォント・ダイアログの符号・CB_ADDSTRING の位置と
 ///   CB_GETCOUNT の数・PBM_SETPOS の前の位置と PBM_GETPOS の位置・像の Static の STM_SETIMAGE の前の像と STM_GETIMAGE の像、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、Edit への EM_EXLIMITTEXT・EM_SETBKGNDCOLOR は 0 @test(sake::guests dlgowner::the_default_host_matches_windows)
@@ -614,7 +515,8 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
     if message == hide::WM_SHOWWINDOW {
         return Ok(Reply::Return(0));
     }
-    let button = matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. });
+    let is_button = matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. });
+    let style = ctx.dll().window(hwnd).map_or(0, |window| window.style);
     if let Kind::RichEdit { .. } = kind {
         return super::richedit::message(ctx, handle, message, wparam, lparam);
     }
@@ -662,7 +564,8 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         edit::EM_GETSEL | edit::EM_GETLIMITTEXT if matches!(kind, Kind::Edit { in_combo: false, .. }) => edit::query(ctx, handle, message),
         WM_GETFONT => Ok(Reply::Return(if kind.takes_font() { font } else { 0 })),
         WM_GETDLGCODE => {
-            if lparam != 0 {
+            // ボタンと文字の Static は MSG を見ずに答える (guest/dlgspy.golden の down.last と down.wrap)。
+            if lparam != 0 && !is_button && !matches!(kind, Kind::TextStatic) {
                 return Err(unsupported(API, User32Case::DialogCodeWithMessage));
             }
             kind.dialog_code().map(Reply::Return).ok_or(unsupported(API, User32Case::UnmeasuredControlMessage))
@@ -681,12 +584,18 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         }
         WM_DESTROY | WM_NCDESTROY | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
         super::retrieve::WM_PAINT => paint::paint_message(ctx, handle),
-        // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す。活性化とカーソルの問いは親へ渡る (Windows 実機 guest/dxclick.golden)。
-        super::retrieve::WM_NCHITTEST if button => Ok(Reply::Return(super::retrieve::HTCLIENT)),
-        super::retrieve::WM_NCHITTEST if kind.passes_mouse() => Ok(Reply::Return(super::hit::HTTRANSPARENT)),
-        super::retrieve::WM_MOUSEACTIVATE | super::retrieve::WM_SETCURSOR => super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
-        button::WM_CAPTURECHANGED if button => Ok(Reply::Return(0)),
-        super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS | button::BM_GETCHECK | button::BM_SETCHECK | button::BM_GETSTATE | button::BM_CLICK | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MOUSEMOVE if button => {
+        // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す (Windows 実機 guest/dxclick.golden)。
+        super::retrieve::WM_NCHITTEST if kind.mouse(style) == Mouse::Takes => Ok(Reply::Return(super::retrieve::HTCLIENT)),
+        super::retrieve::WM_NCHITTEST if kind.mouse(style) == Mouse::Through => Ok(Reply::Return(super::hit::HTTRANSPARENT)),
+        // カーソルと活性の問いは既定の処理が親へ渡す (guest/ctlinput.golden・guest/dxclick.golden)。
+        super::retrieve::WM_SETCURSOR | super::retrieve::WM_MOUSEACTIVATE => super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
+        // ボタンの背景は描くときに全て塗るので、消したと答えるだけ (guest/dlgspy.golden の 0x14 の答え 1)。
+        super::defproc::WM_ERASEBKGND if is_button => Ok(Reply::Return(TRUE)),
+        button::WM_CAPTURECHANGED | button::BM_SETDONTCLICK if is_button => Ok(Reply::Return(0)),
+        super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS | button::BM_GETCHECK | button::BM_SETCHECK | button::BM_CLICK | button::BM_GETSTATE | button::BM_SETSTATE | button::BM_SETSTYLE
+        | WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | button::WM_LBUTTONDBLCLK | super::input::WM_KEYDOWN | super::input::WM_KEYUP
+            if is_button =>
+        {
             button::message(ctx, handle, message, (wparam, lparam))
         }
         // 親の無い Static だけが受ける (Windows 実機 guest/ovlstatic.golden: どちらも 0 を返し、最後のエラーを変えない)。
@@ -727,6 +636,9 @@ mod owned;
 pub(super) use self::owned::edits_text;
 use self::owned::set_font;
 
+mod system;
+pub use self::system::SystemClass;
+pub(super) use self::system::ensure_class;
 mod top;
 pub(super) use self::top::create_top_static;
 

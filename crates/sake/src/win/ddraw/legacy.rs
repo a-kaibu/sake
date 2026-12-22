@@ -7,7 +7,8 @@
 use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, E_INVALIDARG, device, lend, read_in, read_word, retain, write_out};
 use super::life::{Version, alone, maker, older_face};
-use super::query::{DescForm, NOW_RATE, enum_modes_as, mode_desc};
+use super::modes::enum_modes_as;
+use super::query::{DescForm, NOW_RATE, mode_desc};
 use super::desc::{Layout, SurfaceDesc};
 use super::faces::Faces;
 use super::vtables::{IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
@@ -53,8 +54,8 @@ fn legacy_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Resu
 }
 
 /// # 契約
-/// - 拒む: 既定以外の表示装置、集約、書けない出力先なら `End`。場所が尽きれば `Limit`
-/// - 後: 新しい DirectDraw 本体と古いインターフェイスを作り、古い方の番地を書いて DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
+/// - 拒む: DDCREATE_HARDWAREONLY・DDCREATE_EMULATIONONLY と読めない GUID、集約、書けない出力先なら `End`。場所が尽きれば `Limit`
+/// - 後: 新しい DirectDraw 本体と古いインターフェイスを作り、古い方の番地を書いて DD_OK。参照機に無い装置の GUID なら番地に NULL を書いて DDERR_INVALIDDIRECTDRAWGUID @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 本体かインターフェイスを作った後で書けずに止まる
 /// - 順序: 本体を作ってからインターフェイスを作り、番地を書く
@@ -63,11 +64,12 @@ fn legacy_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, outer): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreate";
-    if driver != 0 {
-        return Err(unsupported(API, DdrawCase::OtherDisplayDevice));
-    }
     if outer != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
+    }
+    if !super::drivers::is_display(ctx, API, driver)? {
+        write_out(ctx, API, out, &[0; 4])?;
+        return Ok(Reply::Return(super::api::DDERR_INVALIDDIRECTDRAWGUID));
     }
     let device = alone(ctx, &IDIRECTDRAW7, Kind::Device(Device::default()))?;
     let legacy = older_face(ctx, API, device, Version::First)?;
@@ -136,7 +138,7 @@ delegate!(wait_for_vertical_blank_legacy, super::surface::wait_for_vertical_blan
 delegate!(get_display_mode4, super::query::get_display_mode, "IDirectDraw4::GetDisplayMode", (this, a1));
 delegate!(set_display_mode4, super::query::set_display_mode, "IDirectDraw4::SetDisplayMode", (this, a1, a2, a3, a4, a5));
 delegate!(enum_surfaces_legacy, super::query::enum_surfaces, "IDirectDraw::EnumSurfaces", (this, a1, a2, a3, a4));
-delegate!(enum_display_modes4, super::query::enum_display_modes, "IDirectDraw4::EnumDisplayModes", (this, a1, a2, a3, a4));
+delegate!(enum_display_modes4, super::modes::enum_modes_second, "IDirectDraw4::EnumDisplayModes", (this, a1, a2, a3, a4));
 
 /// # 契約
 /// - 拒む: 古いインターフェイスでなければ `End`

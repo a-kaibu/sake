@@ -233,6 +233,8 @@ impl WinError {
     pub const INVALID_THREAD_ID: WinError = WinError(1444);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
+    /// ERROR_NO_SCROLLBARS
+    pub const NO_SCROLLBARS: WinError = WinError(1447);
     /// ERROR_INVALID_MENU_HANDLE
     pub const INVALID_MENU_HANDLE: WinError = WinError(1401);
     /// ERROR_CHILD_WINDOW_MENU
@@ -241,12 +243,18 @@ impl WinError {
     pub const MENU_ITEM_NOT_FOUND: WinError = WinError(1456);
     /// ERROR_INVALID_CURSOR_HANDLE
     pub const INVALID_CURSOR_HANDLE: WinError = WinError(1402);
+    /// ERROR_ALREADY_FIBER
+    pub const ALREADY_FIBER: WinError = WinError(1280);
+    /// ERROR_ALREADY_THREAD
+    pub const ALREADY_THREAD: WinError = WinError(1281);
     /// ERROR_INVALID_ACCEL_HANDLE
     pub const INVALID_ACCEL_HANDLE: WinError = WinError(1403);
     /// ERROR_CANNOT_FIND_WND_CLASS
     pub const CANNOT_FIND_WND_CLASS: WinError = WinError(1407);
     /// ERROR_CLASS_ALREADY_EXISTS
     pub const CLASS_ALREADY_EXISTS: WinError = WinError(1410);
+    /// ERROR_INVALID_COMBOBOX_MESSAGE
+    pub const INVALID_COMBOBOX_MESSAGE: WinError = WinError(1422);
     /// ERROR_CLASS_DOES_NOT_EXIST
     pub const CLASS_DOES_NOT_EXIST: WinError = WinError(1411);
     /// ERROR_CLASS_HAS_WINDOWS

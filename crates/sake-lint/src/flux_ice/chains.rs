@@ -29,10 +29,17 @@
 //! - 後ろからの繰り返しに、閉包の take_while と閉包の any を続ける
 //!   (`name.iter().rev().take_while(|unit| !separator(**unit)).any(|unit| *unit == DOT)`): projections.rs が
 //!   「impossible case reached」で止まった (最後の部分に点があるか、kernel32/lookup.rs)。`rsplit` で最後の部分を取ってから調べる。
+//! - スライスを閉包で続く並びに分けて回す (`for run in colors.chunk_by(|a, b| ..)`): projections.rs が「impossible case reached」で止まった
+//!   (16 ビットの色の散らし方、gdiplus/paint/sixteen.rs、PR #275)。先頭と続く数から、残りのスライスを進める。
+//!   鍵を比べてから map で写す形 (gdi32/draw/scale_copy.rs) は止まらない。
+//! - 欄の `Some` を、次の行の条件と一緒に分けた後に同じ欄へ入れる (`if let Some((key, answer)) = self.last` と `&& key == ..` の後の
+//!   `self.last = ..`): 「error jumping to join point」で止まった (前の画素の答え、gdiplus/paint/mix.rs、PR #275)。欄を変数へ写す。
 //! - スライスを閉包で区切りごとに分ける (`place.split_inclusive(|&unit| is_slash(unit))`): projections.rs が
 //!   「impossible case reached」で止まった (PR #237 の flux の失敗、shlwapi/url/rules.rs)。位置を進める while で切り出す。
 //! - 文字列の単位の後に、スライスの写しを続けて集める (`scheme.encode_utf16().chain(url.iter().skip(skip).copied())`): 同じ所が
 //!   「cannot infer substitution」で止まった (同じ PR、shlwapi/url.rs)。集めた列に extend_from_slice で足す。
+//! - 繰り返しを filter で二度続けて絞る (`w.children.iter().filter(visible).filter(|child| ..)`): projections.rs が
+//!   「impossible case reached」で止まった (フォームと一緒に見える子、user32/form.rs)。for 文と if で書く。
 
 use crate::{Repo, Report};
 
@@ -54,17 +61,44 @@ fn chained(line: &str) -> Option<&'static str> {
     if line.split_once("matches!(").and_then(|(_, rest)| rest.split_once(".get(..")).is_some_and(|(_, rest)| rest.contains("Some(&[")) {
         return Some("切れ端の先頭を固定長の配列の型紙で比べると Flux が ICE で止まる (unexpected type with free vars。starts_with で比べる)");
     }
+    if line.trim_start().starts_with("for ") && line.contains(".chunk_by(|") {
+        return Some("スライスを閉包で続く並びに分けて回すと Flux が ICE で止まる (impossible case reached。先頭と続く数から残りのスライスを進める)");
+    }
     if line.contains(".split_inclusive(|") {
         return Some("スライスを閉包で区切りごとに分けると Flux が ICE で止まる (impossible case reached。位置を進める while で切り出す)");
     }
     if line.split_once(".encode_utf16().chain(").is_some_and(|(_, rest)| rest.contains(".copied()")) {
         return Some("文字列の単位の後にスライスの写しを続けると Flux が止まる (cannot infer substitution。extend_from_slice で足す)");
     }
+    if filtered_twice(line) {
+        return Some("繰り返しを filter で二度続けて絞ると Flux が ICE で止まる (impossible case reached。for 文と if で書く)");
+    }
     let returned = line.split_once(": Fn(i32, i32) -> ").and_then(|(_, rest)| rest.bytes().next());
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {
         return Some("座標から構造体を返す総称の閉包を取ると Flux が制約を解く段で止まる (Cannot unify。値の並びを渡す)");
     }
     None
+}
+
+/// 繰り返しの filter のすぐ後に filter を続ける行か。
+///
+/// # 契約
+/// - 後: 「.iter()」の後にある「.filter(」の、対になる括弧のすぐ後が「.filter(」か
+fn filtered_twice(line: &str) -> bool {
+    let Some((_, chain)) = line.split_once(".iter()") else { return false };
+    chain.match_indices(".filter(").any(|(at, mark)| {
+        let mut open = 1_usize;
+        let rest = chain.get(at.saturating_add(mark.len())..).unwrap_or("");
+        let closing = rest.char_indices().find_map(|(at, letter)| {
+            match letter {
+                '(' => open = open.saturating_add(1),
+                ')' => open = open.saturating_sub(1),
+                _ => {}
+            }
+            (open == 0).then_some(at)
+        });
+        closing.and_then(|at| rest.get(at..)).is_some_and(|after| after.starts_with(").filter("))
+    })
 }
 
 /// 行の字下げの幅。
@@ -155,7 +189,8 @@ fn reassigned_in_arms(lines: &[&str]) -> Vec<usize> {
 /// 欄の `Some` を分けた後、同じ関数の中で同じ欄へ入れる行の番号。
 ///
 /// # 契約
-/// - 後: 「let 名前 = if let Some(..) = 欄 {」か、`self` から三つより深い欄を分ける「if let Some(..) = self.欄 {」の行のうち、
+/// - 後: 「let 名前 = if let Some(..) = 欄 {」か、次の行に条件の続く「if let Some(..) = 欄」か、`self` から三つより深い欄を分ける
+///   「if let Some(..) = self.欄 {」の行のうち、
 ///   関数の終わりまでに「欄 = 」で始まる行があるものの番号 (0 始まり)
 fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
     let mut found = Vec::new();
@@ -163,9 +198,12 @@ fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
         let body = line.trim();
         let bound = body.starts_with("let ") && body.contains(" = if let Some(");
         let Some((_, rest)) = body.split_once("if let Some(") else { continue };
-        let Some(field) = rest.split_once(") = ").and_then(|(_, rest)| rest.strip_suffix(" {")) else { continue };
+        let Some((_, rest)) = rest.split_once(") = ") else { continue };
+        let guarded = lines.get(at.saturating_add(1)).is_some_and(|next| next.trim_start().starts_with("&& "));
+        let ending = if guarded { "" } else { " {" };
+        let Some(field) = rest.strip_suffix(ending) else { continue };
         let steps = field.split('.').count();
-        if steps < 2 || !field.split('.').all(variable) || !(bound || (field.starts_with("self.") && steps > 4)) {
+        if steps < 2 || !field.split('.').all(variable) || !(bound || guarded || (field.starts_with("self.") && steps > 4)) {
             continue;
         }
         let write = format!("{field} = ");
@@ -373,6 +411,40 @@ pub(super) fn dotted(repo: &mut Repo) {
 /// 自己試験: 名前の前置きを、固定長の配列の型紙で比べる (PR #233 の flux の失敗)。
 pub(super) fn headed(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/volume/place.rs", HEADED);
+    }
+const RUNS: &str = "
+fn broken(colors: &[u32]) -> usize {
+    let mut count = 0;
+    for run in colors.chunk_by(|a, b| a == b) {
+        count += run.len();
+    }
+    count
+}
+";
+
+const GUARDED: &str = "
+impl Broken {
+    fn over(&mut self, value: u64) -> u64 {
+        if let Some((key, answer)) = self.last
+            && key == value
+        {
+            return answer;
+        }
+        self.last = Some((value, value));
+        value
+    }
+}
+";
+
+const TWICE: &str = "
+fn broken(window: &Window, visible: impl Fn(&&Hwnd) -> bool) -> usize {
+    window.children.iter().filter(visible).filter(|child| child.0 != 0).count()
+}
+";
+
+/// 自己試験: 見える子を、二度続けて絞る。
+pub(super) fn twice(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/user32/form.rs", TWICE);
 }
 
 /// 自己試験: 根の DLL を、組の形の filter と map で選ぶ。
@@ -432,9 +504,19 @@ pub(super) fn remembered(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdi32/draw/pixel.rs", REMEMBERED);
 }
 
+/// 自己試験: 続く同じ色を、閉包で分ける。
+pub(super) fn runs(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdiplus/paint/sixteen.rs", RUNS);
+}
+
+/// 自己試験: 前の画素の答えを、次の行の条件と分けた後に入れ直す。
+pub(super) fn guarded(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdiplus/paint/mix.rs", GUARDED);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, DIVIDED, DOTTED, FLATTENED, HEADED, JOINED, NUMBERED, PREFIXED, REMEMBERED, SELECTED, SUMMED, check};
+    use super::{COLOURED, DEEP, DIVIDED, DOTTED, FLATTENED, GUARDED, HEADED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, SUMMED, TWICE, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -445,13 +527,16 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, HEADED, SUMMED, DOTTED] {
+        for text in [SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, HEADED, SUMMED, DOTTED, RUNS, GUARDED, TWICE] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
 
     #[test]
     fn shapes_flux_accepts_are_left_alone() {
+        // Option を二つ絞る形、間に別の段を挟む形。
+        assert_eq!(count("(from.width().filter(|wide| *wide > 0)?, from.height().filter(|high| *high > 0)?)"), 0);
+        assert_eq!(count(&TWICE.replace(").filter(|", ").map(|child| child).filter(|")), 0);
         assert_eq!(count("face.cmap.get(at).filter(|(have, _)| *have == code).map(|(_, glyph)| *glyph)"), 0);
         assert_eq!(count(&HEADED.replace("matches!(text.get(..2), Some(&[0x5C, 0x5C | 0x2F]))", "text.starts_with(&[0x5C, 0x5C])")), 0);
         assert_eq!(count(&DOTTED.replace(".any(|unit| *unit == 0x2E)", ".count() > 0")), 0);
@@ -470,6 +555,9 @@ mod tests {
         assert_eq!(count(&SUMMED.replace("    for list in lists {", "}\n\nfn other() {\n    for list in lists {")), 0);
         // 変数へ写してから分ける形、別の欄へ入れる形、浅い欄。
         assert_eq!(count(&DEEP.replace("if let Some(wake) = self.kernel32.loader.lock.wake {", "let known = self.kernel32.loader.lock.wake;\n        if let Some(wake) = known {")), 0);
+        assert_eq!(count("lengths.chunk_by(|a, b| a == b).map(|run| run.len()).collect()"), 0);
+        assert_eq!(count(&GUARDED.replace("= self.last\n", "= before\n")), 0);
+        assert_eq!(count(&GUARDED.replace("self.last = Some", "self.next = Some")), 0);
         assert_eq!(count(&DEEP.replace("lock.wake = Some", "lock.other = Some")), 0);
         assert_eq!(count(&DEEP.replace("kernel32.loader.lock.", "shadow.")), 0);
         assert_eq!(count(&JOINED.replace("        lock.wake = Some(made);\n", "")), 0);

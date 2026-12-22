@@ -15,7 +15,7 @@ use super::{Hwnd, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Frame, Output};
-use crate::win::api::{TRUE, unsupported};
+use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::callback::{Arg, Then};
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::display::Release;
@@ -126,6 +126,14 @@ impl Dcs {
     #[must_use]
     pub fn get(&self, dc: Hgdi) -> Option<WindowDc> {
         self.given.get(&dc).copied()
+    }
+
+    /// ウィンドウ `hwnd` へ渡したままの DC があるか。
+    ///
+    /// # 契約
+    /// - 後: 渡して返していない `hwnd` の DC があれば真 @test(a_resized_form_keeps_its_pixels)
+    pub(super) fn any_of(&self, hwnd: Hwnd) -> bool {
+        self.given.values().any(|dc| dc.hwnd == hwnd)
     }
 
     /// 渡した DC を覚える。
@@ -447,7 +455,7 @@ pub struct Painting {
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<(), End>)]
-fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
+pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {
@@ -458,7 +466,7 @@ fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End>
 
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでなければ `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: 更新の領域を空にしてその領域だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)
+/// - 後: 更新の領域を空にしてその領域 (WS_CLIPCHILDREN なら見える子の下を除く) だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 更新の領域を取り出した後で DC を作れずに止まる
 /// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
@@ -476,6 +484,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     let update = core::mem::take(&mut window.update);
     let erase = window.erase;
     let unframed = window.border.painted();
+    let update = super::needs::uncovered(ctx.dll(), handle, update);
     let rect = update.bounds().map_or(Rect::default(), |area| {
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
@@ -638,9 +647,48 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
     Ok(Reply::Return(TRUE))
 }
 
+/// 更新の領域を囲む `bounds` の RECT の四つの辺。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらない辺があれば `None` @kani(user_update_sides)
+/// - 後: 左・上・右・下。領域が空 (`None`) なら四つとも 0 @kani(user_update_sides)
+///
+/// 篩型で絞らない: 辺はどの値でも (届かなければ None で返す全関数)
+#[flux_rs::spec(fn(Option<Area>) -> Option<[i32; _]>)]
+pub(super) fn update_sides(bounds: Option<Area>) -> Option<[i32; 4]> {
+    let Some(Area { left, top, right, bottom }) = bounds else { return Some([0; 4]) };
+    let side = |value: i64| i32::try_from(value).ok();
+    Some([side(left)?, side(top)?, side(right)?, side(bottom)?])
+}
+
+/// # 契約
+/// - 拒む: 呼んだスレッドのウィンドウでない、消去を送る (`erase` が 0 でない)、書けない長方形なら `End`
+/// - 後: 更新の領域を囲む長方形 (クライアントの座標。空なら 0,0,0,0) を書いて、空でなければ TRUE、空なら FALSE (最後のエラーは変えない)。NULL の長方形には書かない @test(sake::guests formstay::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_update_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "GetUpdateRect";
+    own(ctx, API, hwnd)?;
+    if erase != 0 {
+        return Err(unsupported(API, User32Case::UpdateRectErase));
+    }
+    let bounds = ctx.dll().window(hwnd).ok_or(state("ウィンドウが無い"))?.update.bounds();
+    if rect != 0 {
+        let sides = update_sides(bounds).ok_or(state("更新の領域の座標"))?;
+        let bytes = crate::guest::le_bytes(&sides.map(i32::cast_unsigned));
+        if let Err(reply) = ctx.write_or_raise(Va::new(rect), &bytes)? {
+            return Ok(reply);
+        }
+    }
+    Ok(Reply::Return(if bounds.is_some() { TRUE } else { FALSE }))
+}
+
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでないか、親の更新の領域が子の下の他にもあるゲストのクラスの子なら `End`
-/// - 後: ゲストのクラスの子なら親の更新の領域から子の下を除き ([`Window::release`])、ウィンドウと子孫のうち、見えていて更新の領域があるものへ親から順に WM_PAINT を直に送り、それぞれの [`painted`] の後で TRUE @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows)
+/// - 後: ウィンドウが見えていて更新の領域のあるゲストのクラスの子なら、親の更新の領域から子の下を除く ([`Window::release`])。ウィンドウと子孫のうち、見えていて更新の領域があるものへ親から順に WM_PAINT を直に送り、それぞれの [`painted`] の後で TRUE @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_PAINT を送る列を積んだ後で止まる
 ///
@@ -720,4 +768,37 @@ pub(super) fn painted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sender: PaintSend
 pub(super) fn erase_step(user: &User, hwnd: Hwnd) -> Option<Step> {
     let left = user.window(hwnd.0).is_some_and(|window| erase_left(super::family::shown(user, hwnd), window.erase, window.update.is_empty()));
     left.then_some(Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }))
+}
+
+/// 測った、隠れたウィンドウの全体への RedrawWindow の旗: RDW_INVALIDATE | RDW_ERASE (Windows 実機 guest/qlieconf.golden の redraw) と、
+/// それに RDW_ALLCHILDREN | RDW_FRAME を足したものと、さらに RDW_UPDATENOW を足したもの (guest/flatsb.golden の redraw)。
+const REDRAW_FLAGS: [u32; 3] = [0x0005, 0x0485, 0x0585];
+
+/// RedrawWindow が何もしないと測った形か: 隠れた (`visible` が偽) ウィンドウの全体 (`whole`) への [`REDRAW_FLAGS`]。
+///
+/// # 契約
+/// - 後: 測った形なら真 @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_redraw_hidden)
+///
+/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(bool, bool, u32) -> bool)]
+pub(super) const fn redraws_nothing(visible: bool, whole: bool, flags: u32) -> bool {
+    let [client, plain, now] = REDRAW_FLAGS;
+    !visible && whole && (flags == client || flags == plain || flags == now)
+}
+
+/// # 契約
+/// - 拒む: 呼んだスレッドのウィンドウでない、[`redraws_nothing`] でない形なら `End`
+/// - 後: 隠れたウィンドウには描き直すものが無いので、何も送らず最後のエラーを変えずに TRUE @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn redraw_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, region, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "RedrawWindow";
+    own(ctx, API, hwnd)?;
+    if !redraws_nothing(super::family::shown(ctx.dll(), Hwnd(hwnd)), rect == 0 && region == 0, flags) {
+        return Err(unsupported(API, User32Case::RedrawForm));
+    }
+    Ok(Reply::Return(TRUE))
 }

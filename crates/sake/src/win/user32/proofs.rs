@@ -1,5 +1,10 @@
 //! user32 の座標計算、メッセージの選択と文字変換。ゲストの読み書きとウィンドウの検索は範囲外。
 
+use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, input::keys, monitors, rects};
+use crate::host::Vk;
+use crate::run::Screen;
+use crate::win::cases::User32Case;
+
 /// # 契約
 /// - 後: a と b の正確な差の下位 32 ビットを非負の値で返す
 fn displacement(a: i32, b: i32) -> i64 {
@@ -240,13 +245,15 @@ fn user_char_prev_offset() {
 
 /// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33、特別な四つの値と 0x37 だけが列になる。0x37 の
 /// 後ろの窓は渡した値、他は他のアプリのウィンドウ。WM_NCCALCSIZE の旗は WM_WINDOWPOSCHANGED の旗に 0x1800 を足したもので、
-/// HWND_TOP と 0x33 だけが最後のエラーを 0 にする。任意の後ろの窓と旗。
+/// 組のあるウィンドウの HWND_TOP と 0x33 だけが最後のエラーを 0 にする。SWP_NOZORDER は、動かさない HWND_NOTOPMOST と、動かしても先頭の
+/// ままのとき。見えるウィンドウの形は SWP_NOREDRAW だけが違う。任意の後ろの窓と旗と立場。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_frame_request() {
     let (after, flags): (u32, u32) = (kani::any(), kani::any());
     let special = after <= 1 || after >= (-2i32).cast_unsigned();
-    match crate::win::user32::place::frame_request(after, flags) {
+    let standing = crate::win::user32::stacking::Standing { grouped: kani::any(), front: kani::any() };
+    match crate::win::user32::place::frame_request(after, flags, standing) {
         Some(request) if flags == 0x37 => {
             assert!(special);
             assert_eq!((request.requested, request.after, request.calc, request.placed, request.cleared), (0x37, after, 0x183F, 0x3F, false));
@@ -255,13 +262,19 @@ fn user_frame_request() {
             assert_eq!(request.requested, flags);
             assert_eq!(request.after, crate::win::user32::input::api::OTHER_APP_WINDOW);
             assert_eq!(request.calc, request.placed | 0x1800);
-            if flags == 0x233 {
+            let kept = if flags == 0x233 {
                 assert!(after == (-2i32).cast_unsigned() || after == 0);
-                assert_eq!((request.placed, request.cleared), (0x23F, false));
+                assert!(!request.cleared);
+                after != 0 || standing.front
             } else {
                 assert_eq!((after, flags), (0, 0x33));
-                assert_eq!((request.placed, request.cleared), (0x3B, true));
-            }
+                assert_eq!(request.cleared, standing.grouped);
+                standing.front && !standing.grouped
+            };
+            assert_eq!(request.placed, flags | 8 | if kept { 4 } else { 0 });
+            let shown = request.shown();
+            assert_eq!((shown.requested, shown.after, shown.calc | 8, shown.placed | 8, shown.cleared), (request.requested, request.after, request.calc, request.placed, request.cleared));
+            assert_eq!((shown.calc | shown.placed) & 8, 0);
         }
         None => assert!(!(((after == (-2i32).cast_unsigned() || after == 0) && flags == 0x233) || (after == 0 && flags == 0x33) || (special && flags == 0x37))),
     }
@@ -433,23 +446,39 @@ fn user_changing_sizes() {
         Ok(false)
     } else if style & 0xC000_0000 == 0 {
         Ok(true)
-    } else if style & 0xC000_0000 == 0x8000_0000 {
+    } else if style & 0xC000_0000 != 0xC000_0000 {
         Ok(false)
     } else {
-        Err(crate::win::cases::User32Case::WindowPosSizeOtherStyle)
+        Err(User32Case::WindowPosSizeOtherStyle)
     };
     assert_eq!(crate::win::user32::defproc::changing_sizes(flags, style), expected);
 }
 
-/// MoveWindow の測った形: 隠れた、題名の欄があり WS_POPUP も WS_CHILD も無い、描き直しを求める形だけを通す。任意の様式。
+/// MoveWindow の測った様式: 題名の欄があり WS_POPUP も WS_CHILD も無いものだけを通す。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_move_window_case() {
     let style: u32 = kani::any();
-    let repaint: bool = kani::any();
-    let result = crate::win::user32::place::move_window_case(style, repaint);
-    let measured = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0 && repaint;
+    let result = crate::win::user32::place::moving::move_window_case(style);
+    let measured = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0;
     assert_eq!(result.is_ok(), measured);
+}
+
+/// MoveWindow の WM_WINDOWPOSCHANGING の旗: 描き直しを求めないときだけ SWP_NOREDRAW が付く。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_move_flags() {
+    let repaint: bool = kani::any();
+    assert_eq!(crate::win::user32::place::moving::move_flags(repaint), if repaint { 0x14 } else { 0x1C });
+}
+
+/// RedrawWindow は隠れたウィンドウの全体への三つの旗だけを通す。任意の旗。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_redraw_hidden() {
+    let (visible, whole, flags): (bool, bool, u32) = (kani::any(), kani::any(), kani::any());
+    let measured = crate::win::user32::paint::redraws_nothing(visible, whole, flags);
+    assert_eq!(measured, !visible && whole && (flags == 5 || flags == 0x485 || flags == 0x585));
 }
 
 /// CallWindowProcA は NULL と W のクラスの手続きを受けず、他は渡した番地を呼ぶ。任意の番地と文字種。
@@ -463,8 +492,8 @@ fn user_window_proc_target() {
             assert_eq!(target, proc);
             assert!(proc != 0 && !wide);
         }
-        Err(crate::win::cases::User32Case::NullWindowProc) => assert_eq!(proc, 0),
-        Err(crate::win::cases::User32Case::WideClass) => assert!(proc != 0 && wide),
+        Err(User32Case::NullWindowProc) => assert_eq!(proc, 0),
+        Err(User32Case::WideClass) => assert!(proc != 0 && wide),
         Err(_) => panic!("測っていない理由"),
     }
 }
@@ -481,43 +510,6 @@ fn user_nc_destroy_target() {
         Some(leaf) => assert!(target == leaf && step == crate::win::callback::DestroyStep::ChildNcDestroy && !clears),
         None => assert!(target == hwnd && step == crate::win::callback::DestroyStep::NcDestroy && clears),
     }
-}
-
-/// SetWindowPos の SWP_NOZORDER の測った形: 見えて活性の、題名の欄がありメニューの無いポップアップで、長方形を変えるなら
-/// クライアントの大きさが 0、同じ長方形ならクライアントの大きさが 0 でない形だけを通す。任意の様式。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_shown_move_case() {
-    use crate::win::cases::User32Case;
-    let style: u32 = kani::any();
-    let visible: bool = kani::any();
-    let menu: bool = kani::any();
-    let empty: bool = kani::any();
-    let active: bool = kani::any();
-    let unchanged: bool = kani::any();
-    let presence = match (visible, active) {
-        (false, _) => crate::win::user32::place::Presence::Hidden,
-        (true, false) => crate::win::user32::place::Presence::Inactive,
-        (true, true) => crate::win::user32::place::Presence::Active,
-    };
-    let got = crate::win::user32::place::shown_move_case(presence, style, menu, empty, unchanged);
-    let popup = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0x8000_0000 && !menu;
-    let expected = if !visible {
-        Err(User32Case::PosMoveHidden)
-    } else if !popup {
-        Err(User32Case::PosMoveOtherStyle)
-    } else if !unchanged && !empty {
-        Err(User32Case::PosMoveDrawnClient)
-    } else if unchanged && empty {
-        Err(User32Case::PosSameEmptyClient)
-    } else if !active {
-        Err(User32Case::PosMoveInactive)
-    } else if unchanged {
-        Ok(crate::win::user32::place::ShownMove::Same)
-    } else {
-        Ok(crate::win::user32::place::ShownMove::Placed)
-    };
-    assert_eq!(got, expected);
 }
 
 /// SetTimer の答え: ウィンドウのタイマの番号 0 だけが 1 で、他は番号そのまま。答えは 0 にならない (番号 0 のスレッドのタイマは
@@ -559,10 +551,6 @@ fn user_class_fields() {
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }
-
-use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, input::keys, monitors, rects};
-use crate::host::Vk;
-use crate::run::Screen;
 
 /// 既定の画面の長方形。
 const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);

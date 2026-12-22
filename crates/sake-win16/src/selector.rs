@@ -219,6 +219,37 @@ impl Selectors {
         }
     }
 
+    /// `value` を頭とする塊の先を `block` に替える。頭のセレクターは変わらない。
+    ///
+    /// # 契約
+    /// - 拒む: 塊の頭でなければ [`NotHead`]。増えた分のセレクターを頭の続きに置けなければ `Ok(Err(Full))`
+    /// - 後: 塊のセレクターは `block` の 64 KiB ごとを指し、余ったセレクターは空く @test(replacing_keeps_the_first_selector)
+    /// - 変える: self.slots
+    /// - 失敗: 何も変えない @test(replacing_keeps_the_first_selector)
+    ///
+    /// 篩型で絞らない: 値はプログラムが作ったまま (塊の頭でなければ Err で返す)
+    #[flux_rs::spec(fn(&mut Self, u16, Block) -> Result<Result<(), Full>, NotHead>)]
+    pub fn replace(&mut self, value: u16, block: Block) -> Result<Result<(), Full>, NotHead> {
+        let first = place_of(value).ok_or(NotHead)?;
+        if !matches!(self.slots.get(first), Some(Slot::Head(_))) {
+            return Err(NotHead);
+        }
+        let old = self.slots.iter().skip(first).skip(1).take_while(|slot| matches!(slot, Slot::Rest(_))).count().saturating_add(1);
+        let free = self.slots.iter().skip(first).skip(old).take_while(|slot| matches!(slot, Slot::Free)).count();
+        let Ok(count) = usize::try_from(block.length.get().div_ceil(TILE)) else { return Ok(Err(Full)) };
+        if count > old.saturating_add(free) {
+            return Ok(Err(Full));
+        }
+        for (index, slot) in (0..).zip(self.slots.iter_mut().skip(first).take(old.max(count))) {
+            *slot = match block.tile(index) {
+                Some(descriptor) if index == 0 => Slot::Head(descriptor),
+                Some(descriptor) => Slot::Rest(descriptor),
+                None => Slot::Free,
+            };
+        }
+        Ok(Ok(()))
+    }
+
     /// `value` を頭とする塊のセレクターを全て空きに戻す。
     ///
     /// # 契約

@@ -18,6 +18,8 @@ use crate::win::ddraw::Ddraw;
 use crate::win::dsound::api::CLASS_E_NOAGGREGATION;
 use crate::guest::{PageLen, Va, host_len};
 use crate::win::api::{Api, api, unsupported};
+use crate::run::CodePage;
+use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ole32::com::guid;
 use crate::win::user32::Hwnd;
 use crate::win::{Reply, state};
@@ -27,16 +29,58 @@ use super::vtables::{IDIRECTDRAW7, IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE, IDIRE
 use super::surface::screen;
 
 /// 実装している ddraw の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
+    api!(Ddraw, "DirectDrawEnumerateA", direct_draw_enumerate_a),
     api!(Ddraw, "DirectDrawCreate", direct_draw_create),
     api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper),
     api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex),
 ];
 
+/// 最初の表示の装置の説明 (Windows 実機 guest/ddenuma.golden・ddenuma.ja-golden。日本語は CP932 の「プライマリ ディスプレイ ドライバー」)。
+const PRIMARY_ENGLISH: &[u8] = b"Primary Display Driver\0";
+const PRIMARY_JAPANESE: &[u8] = b"\x83\x76\x83\x89\x83\x43\x83\x7d\x83\x8a \x83\x66\x83\x42\x83\x58\x83\x76\x83\x8c\x83\x43 \x83\x68\x83\x89\x83\x43\x83\x6f\x81\x5b\0";
+/// 最初の表示の装置の名前。
+pub(super) const PRIMARY_NAME: &[u8] = b"display\0";
+
+/// コードページ `page` の Windows の、最初の表示の装置の説明 (終わりの 0 を含む)。
+///
+/// # 契約
+/// - 後: 1252 は英語、932 は日本語 @test(sake::guests ddenuma::the_default_host_matches_windows) @kani(ddraw_primary_description)
+///
+/// 篩型で絞らない: コードページのどちらでも (選ぶだけ)
+#[flux_rs::spec(fn(CodePage) -> &[u8])]
+pub(super) const fn primary_description(page: CodePage) -> &'static [u8] {
+    match page {
+        CodePage::Western => PRIMARY_ENGLISH,
+        CodePage::Japanese => PRIMARY_JAPANESE,
+    }
+}
+
+/// DirectDrawEnumerateA — 最初の表示の装置だけを呼び返しに渡す。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 呼び返しが NULL なら DDERR_INVALIDPARAMS。他は GUID に NULL、プロセスのコードページの言語の説明、名前 display、`context` で一度だけ呼び、その答えに関わらず DD_OK。最後のエラーは変えない @test(sake::guests ddenuma::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
+fn direct_draw_enumerate_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context): (u32, u32)) -> Result<Reply, End> {
+    if callback == 0 {
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
+    }
+    let description = primary_description(ctx.core().code_page);
+    let args = vec![Arg::Value(0), Arg::Block(description.to_vec()), Arg::Block(PRIMARY_NAME.to_vec()), Arg::Value(context)];
+    Ok(Reply::Call(Callback { target: callback, args, then: Then::Value(DD_OK) }))
+}
+
 pub(super) const DD_OK: u32 = 0;
 pub(super) const E_NOTIMPL: u32 = 0x8000_4001;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const DDERR_INVALIDPARAMS: u32 = 0x8007_0057;
+/// 参照機に無い装置の GUID。
+pub(super) const DDERR_INVALIDDIRECTDRAWGUID: u32 = 0x8876_0231;
 pub(super) const DDERR_INVALIDRECT: u32 = 0x8876_0096;
 pub(super) const DDERR_SURFACEBUSY: u32 = 0x8876_01AE;
 const DDERR_NOCOOPERATIVELEVELSET: u32 = 0x8876_00D4;
@@ -550,8 +594,8 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
 }
 
 /// # 契約
-/// - 拒む: 既定以外の表示装置、集約、読めない IID、書けない出力先なら `End`。IDirectDraw7 でない IID は E_INVALIDARG
-/// - 後: 新しい DirectDraw 本体を作り、その番地を書いて DD_OK
+/// - 拒む: DDCREATE_HARDWAREONLY・DDCREATE_EMULATIONONLY と読めない GUID、集約、読めない IID、書けない出力先なら `End`。IDirectDraw7 でない IID は E_INVALIDARG
+/// - 後: 新しい DirectDraw 本体を作り、その番地を書いて DD_OK。参照機に無い装置の GUID なら番地に NULL を書いて DDERR_INVALIDDIRECTDRAWGUID @test(sake::guests ddenumex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 本体を作った後で書けずに止まる
 /// - 順序: 本体を作ってから番地を書く
@@ -560,11 +604,12 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, iid, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreateEx";
-    if driver != 0 {
-        return Err(unsupported(API, DdrawCase::OtherDisplayDevice));
-    }
     if outer != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
+    }
+    if !super::drivers::is_display(ctx, API, driver)? {
+        write_out(ctx, API, out, &[0; 4])?;
+        return Ok(Reply::Return(DDERR_INVALIDDIRECTDRAWGUID));
     }
     if read_in(ctx, API, iid, 16)? != IID_IDIRECTDRAW7 {
         return Ok(Reply::Return(E_INVALIDARG));
@@ -836,7 +881,7 @@ enum Wanted {
     Offscreen { plane: Plane, memory: Memory, shape: Shape, d3d: bool },
     /// Flip の連鎖 (先頭と `backs` 個の裏の面)。主面の連鎖は大きさを持たない。
     Chain { plane: Option<Plane>, backs: u32, primary: bool, video: bool },
-    /// 面の種類の無い連鎖 (実機: DDERR_INVALIDCAPS)。
+    /// 面の種類の無い連鎖か、ビデオメモリとシステムメモリの両方の面 (実機: DDERR_INVALIDCAPS)。
     InvalidCaps,
     /// z の面でない形式の指定 (実機: E_INVALIDARG)。
     InvalidParams,
@@ -848,7 +893,7 @@ enum Wanted {
 ///
 /// # 契約
 /// - 拒む: caps2・caps3・caps4 がある、主面とオフスクリーン面以外のフラグか性質、32 ビットの RGB と 8 ビットの色表以外の形式、0 か大きすぎる大きさなら `End`
-/// - 後: 主面か、大きさと形式の並びとビデオメモリかのオフスクリーン面 (形式を指定しなければ 32 ビット)
+/// - 後: 主面か、大きさと形式の並びとビデオメモリかのオフスクリーン面 (形式を指定しなければ 32 ビット)。オフスクリーンの面の両方のメモリの指定は `InvalidCaps` @test(sake::guests ddvideo::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     const API: &str = "IDirectDraw7::CreateSurface";

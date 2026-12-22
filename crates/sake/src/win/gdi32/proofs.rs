@@ -227,6 +227,43 @@ fn gdi_font_name_matches() {
     assert!(!name_matches(Some(known), None));
 }
 
+/// COLORREF の印の意味は、値の全てで測った規則のとおり。色から作った COLORREF はその色のまま戻る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_colorref_kinds() {
+    use super::colorref::{ColorRef, Kind};
+    let word: u32 = kani::any();
+    let color = ColorRef(word);
+    assert!(color.word() == word);
+    let index = word & 0xFFFF;
+    match color.kind() {
+        Ok(Kind::Table(got)) => assert!(word >> 16 == 0x10FF && u32::from(got) == index),
+        Ok(Kind::Palette(got)) => assert!(matches!(word >> 24, 1 | 3) && u32::from(got) == index),
+        Ok(Kind::Rgb(rgb)) => assert!(word >> 24 & 1 == 0 && word >> 16 != 0x10FF && ColorRef::of(rgb).word() == word & 0x00FF_FFFF),
+        Err(_) => assert!(word >> 24 & 1 == 1 && !matches!(word >> 24, 1 | 3)),
+    }
+}
+
+/// 上から下の DIB の見出しは、高さの符号だけを替えて真、他はそのままで偽。符号を替えられない高さと、高さに届かない見出しは拒む。長さ 13 までの全てのバイト列。
+#[kani::proof]
+#[kani::unwind(15)]
+fn gdi_upright_header() {
+    let before: [u8; 13] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= before.len());
+    let answer = super::device::create::upright(before[..len].to_vec());
+    let height = i32::from_le_bytes([before[8], before[9], before[10], before[11]]);
+    let refused = len < 12 || height == i32::MIN;
+    let Some((head, top_down)) = answer else {
+        assert!(refused);
+        return;
+    };
+    assert!(!refused && top_down == (height < 0) && head.len() == len);
+    let mut want = before;
+    want[8..12].copy_from_slice(&height.wrapping_abs().to_le_bytes());
+    assert!(top_down && head[..] == want[..len] || !top_down && head[..] == before[..len]);
+}
+
 /// 任意の始まりと数と色表の長さで、色表の中に収まる範囲だけを答えること。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -235,6 +272,30 @@ fn gdi_color_entries() {
     match super::api::entries_of(start, count, len) {
         Some((first, end)) => assert!(first == start && end - first == count && end <= len),
         None => assert!(start > len || count > len - start),
+    }
+}
+
+/// ハンドルから読む種類は、登録のときに番号へ入れた種類で、違う登録の番号は種類によらず重ならない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_handle_families() {
+    use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP}};
+    let any = || match kani::any::<u8>() % 6 {
+        0 => Family::Dc,
+        1 => Family::Bitmap,
+        2 => Family::Brush,
+        3 => Family::Palette,
+        4 => Family::Region,
+        _ => Family::Other,
+    };
+    let (left, right) = (any(), any());
+    let (first, second): (u16, u16) = (kani::any(), kani::any());
+    let handle = |at: u16, family: Family| super::Hgdi(FIRST_HANDLE + u32::from(at) * HANDLE_STEP + family.bits());
+    assert_eq!(Family::from_handle(handle(first, left)), Some(left));
+    assert_eq!(handle(first, left) == handle(second, right), first == second && left == right);
+    let word: u32 = kani::any();
+    if let Some(family) = Family::from_handle(super::Hgdi(word)) {
+        assert_eq!(word % HANDLE_STEP, family.bits());
     }
 }
 

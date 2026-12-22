@@ -2,6 +2,17 @@
 
 use super::{Place, folded, is_default, joined, next_place};
 
+/// どれかの所。
+fn any_place() -> Place {
+    match kani::any::<u8>() {
+        0 => Place::Start,
+        1 => Place::Language,
+        2 => Place::Script,
+        3 => Place::Single,
+        _ => Place::Open,
+    }
+}
+
 /// 既定の地域を指す番号は、実機で既定の地域になった 17 個だけ。
 #[kani::proof]
 #[kani::unwind(18)]
@@ -26,13 +37,7 @@ fn folded_name_units() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn locale_name_places() {
-    let place = match kani::any::<u8>() {
-        0 => Place::Start,
-        1 => Place::Language,
-        2 => Place::Script,
-        3 => Place::Single,
-        _ => Place::Open,
-    };
+    let place = any_place();
     let (len, letters, digits): (usize, bool, bool) = (kani::any(), kani::any(), kani::any());
     kani::assume(!(letters && digits) || len == 0);
     let next = next_place(place, len, letters, digits);
@@ -54,13 +59,7 @@ fn locale_name_places() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn locale_name_joiners() {
-    let place = match kani::any::<u8>() {
-        0 => Place::Start,
-        1 => Place::Language,
-        2 => Place::Script,
-        3 => Place::Single,
-        _ => Place::Open,
-    };
+    let place = any_place();
     let joiner: u16 = kani::any();
     let good = joined(place, joiner);
     assert!(!good || folded(joiner) == 0x2D);

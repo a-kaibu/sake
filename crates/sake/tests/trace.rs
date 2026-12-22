@@ -241,6 +241,7 @@ fn a_changed_frame_or_sound_is_found() {
             match changed.events.get_mut(at) {
                 Some(Event::Frame(frame)) => frame.pixels[0] ^= 1,
                 Some(Event::Sound(SoundKey::Play { pcm, .. })) => pcm[0] ^= 1,
+                Some(Event::Sound(SoundKey::Music { file, .. })) => file[0] ^= 1,
                 Some(Event::Sound(SoundKey::Open { format, .. })) => format.rate ^= 1,
                 Some(Event::Sound(SoundKey::Close { stream })) => stream.0 ^= 1,
                 other => panic!("出力でない {other:?}"),
@@ -252,7 +253,7 @@ fn a_changed_frame_or_sound_is_found() {
             let mut moved = trace.clone();
             match moved.events.get_mut(at) {
                 Some(Event::Frame(frame)) => frame.at = kome::Instant::from_nanos(frame.at.nanos().wrapping_add(1)),
-                Some(Event::Sound(SoundKey::Play { at: played, .. })) => *played = kome::Instant::from_nanos(played.nanos().wrapping_add(1)),
+                Some(Event::Sound(SoundKey::Play { at: played, .. } | SoundKey::Music { at: played, .. })) => *played = kome::Instant::from_nanos(played.nanos().wrapping_add(1)),
                 Some(Event::Sound(SoundKey::Open { .. } | SoundKey::Close { .. })) => continue,
                 other => panic!("出力でない {other:?}"),
             }
@@ -265,6 +266,8 @@ fn a_changed_frame_or_sound_is_found() {
 fn another_image_or_setting_or_runtime_is_refused() {
     let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
     assert_eq!(trace::replay(&trace, &mut Reference, EXIT_DURING_READ, Options::default()), Err(ReplayError::Image));
+    let measured = sake::run::Program::exe(HEADLESS).listing(sake::run::FontList::Measured);
+    assert_eq!(trace::replay(&trace, &mut Reference, measured, Options::default()), Err(ReplayError::Image));
     assert_eq!(trace::replay(&trace, &mut Reference, HEADLESS, options(7)), Err(ReplayError::Options));
     let steps = Options { step_limit: 99, ..Options::default() };
     assert_eq!(trace::replay(&trace, &mut Reference, HEADLESS, steps), Err(ReplayError::Options));
