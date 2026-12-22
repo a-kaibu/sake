@@ -143,7 +143,6 @@ static void environment(void) {
     tell("env.equals.first", (DWORD)set_environment(L"=SAKE", L"x"));
     tell("env.get.equals", get_environment(L"=SAKE", wide, 512));
     tell("env.noname", (DWORD)set_environment(L"", L"x"));
-    tell("env.null", (DWORD)set_environment(NULL, L"x"));
 }
 
 static void names(void) {

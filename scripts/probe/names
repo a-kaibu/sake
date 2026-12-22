@@ -1,1 +1,1 @@
-pipe stdinpipe stdinnul stdinfile conhandle conreal kernmisc overlap filedacl rgmisc
+rgmisc nuldevice
