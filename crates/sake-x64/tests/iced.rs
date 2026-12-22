@@ -18,11 +18,11 @@ use proptest::prelude::*;
 use sake_harness::decoder::{assert_agrees, two_byte_opcodes, two_byte_starts};
 use sake_x64::decode::{DecodeError, decode};
 
-/// sake-x64 が扱わない、整数の基本の命令。
-const OUTSIDE: [&str; 38] = [
+/// sake-x64 が扱わない、整数と x87 の基本の命令。
+const OUTSIDE: [&str; 37] = [
     "Bswap", "Call", "Clts", "Enter", "Int1", "Invd", "Invlpg", "Iret", "Iretd", "Iretq", "Jmp", "Lar", "Lfs", "Lgdt", "Lgs", "Lidt", "Lldt", "Lmsw",
     "Lsl", "Lss", "Ltr", "Mov", "Pop", "Push", "Reservednop", "Retf", "Sgdt", "Sidt", "Sldt", "Smsw", "Str", "Swapgs", "Ud0", "Ud1", "Verr", "Verw",
-    "Wait", "Wbinvd",
+    "Wbinvd",
 ];
 
 /// 0F の命令の前に置く、一つか二つの接頭辞 (REX は最後にあるときだけ働く)。
@@ -110,11 +110,12 @@ proptest! {
     }
 }
 
-/// 整数の命令の基本の組 (拡張の機能でないもの) のうち、sake-x64 が扱わないものの全て。OS の核だけが使う命令、セグメントと
-/// 遠い分岐、x87 の待ち (WAIT)、結果の定義されない形 (BSWAP の 16 ビット)、重なる枠を作る ENTER、機能で決まる `0F 0D`。
+/// 整数と x87 の命令の基本の組 (拡張の機能でないもの) のうち、sake-x64 が扱わないものの全て。OS の核だけが使う命令、セグメントと
+/// 遠い分岐、結果の定義されない形 (BSWAP の 16 ビット)、重なる枠を作る ENTER、機能で決まる `0F 0D`。
 #[test]
-fn the_integer_instructions_outside_the_scope_are_these() {
-    const BASE: [&str; 13] = [
+fn the_basic_instructions_outside_the_scope_are_these() {
+    const BASE: [&str; 21] = [
+        "FPU", "FPU287", "FPU387", "MMX", "FXSR", "SSE", "SSE2", "CLFSH",
         "INTEL8086", "INTEL8086_ONLY", "INTEL186", "INTEL286", "INTEL386", "INTEL486", "X64", "CMOV", "CX8", "CMPXCHG16B", "POPCNT", "MULTIBYTENOP", "PAUSE",
     ];
     let mut found = alloc::collections::BTreeSet::new();

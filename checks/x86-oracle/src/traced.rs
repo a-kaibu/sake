@@ -42,7 +42,7 @@ pub const FROZEN: Map = Map { at: 0x6000_4000, len: PAGE, write: false, execute:
 pub const MAPS: [Map; 3] = [CODE, DATA, FROZEN];
 
 /// 命令の前後の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct State {
     /// 命令の中の番号の順の汎用レジスタ。
     pub regs: [u64; 16],
@@ -52,6 +52,21 @@ pub struct State {
     pub gs_base: u64,
     pub xmm: [u128; 16],
     pub mxcsr: u32,
+    pub x87: X87State,
+}
+
+/// x87 の状態 (FXSAVE の 64 ビットの形の欄)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct X87State {
+    pub control: u16,
+    pub status: u16,
+    /// 縮めたタグ (空きでない物理的なレジスタのビットが 1)。
+    pub tags: u8,
+    pub opcode: u16,
+    pub ip: u64,
+    pub data: u64,
+    /// ST(0) から ST(7) の 80 ビットの値。
+    pub stack: [[u8; 10]; 8],
 }
 
 /// 一命令進めた後に止まった理由。
@@ -69,8 +84,8 @@ pub enum Stop {
     Stack,
     /// 割り算の例外 (#DE)。
     Divide,
-    /// SSE の浮動小数点の例外 (#XM)。
-    Simd,
+    /// x87 か SSE の浮動小数点の例外 (#MF・#XM。OS はどちらも同じ信号にする)。
+    Float,
     /// 定義されていない命令 (#UD)。
     Invalid,
 }
@@ -172,7 +187,7 @@ impl Traced {
     pub fn wide(&mut self) -> bool {
         // mov al, [rax]
         self.page(0)[..2].copy_from_slice(&[0x8A, 0x00]);
-        let mut state = State { regs: [1 << 47; 16], rip: CODE.at, flags: 0x202, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: 0x1F80 };
+        let mut state = State { regs: [1 << 47; 16], rip: CODE.at, flags: 0x202, mxcsr: 0x1F80, ..State::default() };
         self.step(&mut state) == Stop::Page(1 << 47)
     }
 
@@ -208,6 +223,15 @@ impl Traced {
             *words = [value, value >> 32, value >> 64, value >> 96].map(|word| (word & 0xFFFF_FFFF) as u32);
         }
         float.mxcsr = state.mxcsr;
+        (float.cwd, float.swd, float.ftw, float.fop) = (state.x87.control, state.x87.status, u16::from(state.x87.tags), state.x87.opcode);
+        (float.rip, float.rdp) = (state.x87.ip, state.x87.data);
+        for (words, value) in float.st_space.as_chunks_mut::<4>().0.iter_mut().zip(state.x87.stack) {
+            let mut slot = [0; 16];
+            slot[..10].copy_from_slice(&value);
+            for (word, bytes) in words.iter_mut().zip(slot.as_chunks::<4>().0) {
+                *word = u32::from_le_bytes(*bytes);
+            }
+        }
         self.request(libc::PTRACE_SETFPREGS, (&raw mut float).cast());
         // システムコールの途中ではない (やり直しをさせない)。
         regs.orig_rax = u64::MAX;
@@ -224,6 +248,10 @@ impl Traced {
             *value = words.iter().rev().fold(0, |value, word| value << 32 | u128::from(*word));
         }
         state.mxcsr = float.mxcsr;
+        state.x87 = X87State { control: float.cwd, status: float.swd, tags: float.ftw as u8, opcode: float.fop, ip: float.rip, data: float.rdp, stack: [[0; 10]; 8] };
+        for (words, value) in float.st_space.as_chunks::<4>().0.iter().zip(&mut state.x87.stack) {
+            value.copy_from_slice(&words.map(u32::to_le_bytes).as_flattened()[..10]);
+        }
         state.regs = [
             regs.rax, regs.rcx, regs.rdx, regs.rbx, regs.rsp, regs.rbp, regs.rsi, regs.rdi, regs.r8, regs.r9, regs.r10, regs.r11, regs.r12, regs.r13, regs.r14,
             regs.r15,
@@ -239,7 +267,7 @@ impl Traced {
             (libc::SIGSEGV, false) => Stop::Page(unsafe { info.si_addr() } as u64),
             (libc::SIGBUS, _) => Stop::Stack,
             (libc::SIGFPE, _) if info.si_code == FPE_INTDIV => Stop::Divide,
-            (libc::SIGFPE, _) => Stop::Simd,
+            (libc::SIGFPE, _) => Stop::Float,
             (libc::SIGILL, _) => Stop::Invalid,
             (signal, _) => panic!("思わぬ信号 {signal} (si_code {})", info.si_code),
         }

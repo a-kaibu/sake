@@ -2,10 +2,13 @@
 
 use sake_cpu::alu::Cond;
 use sake_cpu::decode::Cursor;
+use sake_cpu::decode::mmx::touches_mm;
+use sake_cpu::decode::sse::Mandatory;
 
 use crate::inst::{BitIndex, BitOp, Count, Op, Place, Rep, Trap, Value};
 use crate::state::{Reg, Width};
 
+use super::mmx::mmx;
 use super::sse::sse;
 use super::{DecodeError, Prefixes, Rm, imm32, modrm, relative};
 
@@ -19,6 +22,10 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
     let wide = prefixes.wide();
     let opcode = cur.u8()?;
     let width = prefixes.width(opcode);
+    let prefix = Mandatory::of(prefixes.rep, prefixes.narrow);
+    if touches_mm(prefix, opcode) {
+        return mmx(cur, prefixes, prefix, opcode);
+    }
     Ok(match opcode {
         0x05 => Op::Syscall,
         0x0B => Op::Trap(Trap::InvalidOpcode),
@@ -70,7 +77,7 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
             let count = if opcode & 1 == 0 { Count::Imm(cur.u8()?) } else { Count::Cl };
             Op::DoubleShift { left: opcode < 0xA8, width: wide, dst: modrm.place(prefixes, wide), src: modrm.full(), count }
         }
-        0x10..=0x17 | 0x28..=0x2F | 0x50..=0x76 | 0x78..=0x7F | 0xAE | 0xC2 | 0xC4..=0xC6 | 0xD0..=0xFE => Op::Sse(sse(cur, prefixes, opcode)?),
+        0x10..=0x17 | 0x28..=0x2F | 0x50..=0x76 | 0x78..=0x7F | 0xAE | 0xC2 | 0xC4..=0xC6 | 0xD0..=0xFE => Op::Sse(sse(cur, prefixes, prefix, opcode)?),
         0xAF => {
             let modrm = modrm(cur, prefixes)?;
             Op::Imul { width: wide, dst: modrm.full(), a: modrm.place(prefixes, wide), b: None }

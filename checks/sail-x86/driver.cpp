@@ -45,8 +45,13 @@ struct Record {
   u64 vector;
   // #PF の番地。
   u64 address;
+  // x87 の制御語・状態語・縮めたタグ・FOP・FIP・FDP と、ST(0) からの 80 ビットの値 (FXSAVE の欄と同じ意味)。
+  u64 control, status;
+  u32 tags, opcode;
+  u64 ip, data;
+  u8 stack[8][16];
 };
-static_assert(sizeof(Record) == 440);
+static_assert(sizeof(Record) == 608);
 
 [[noreturn]] void fail(const char *what) {
   perror(what);
@@ -135,6 +140,19 @@ int main(int argc, char **argv) {
       x86::bytes_to_bits(&model.zZMM.data[i], bytes, 64, 512);
     }
 
+    model.zx87_cw = record.control;
+    model.zx87_sw = record.status;
+    model.zx87_fop = record.opcode;
+    model.zx87_fip = record.ip;
+    model.zx87_fdp = record.data;
+    const u64 top = record.status >> 11 & 7;
+    u64 tags = 0;
+    for (u64 i = 0; i < 8; i++) {
+      x86::bytes_to_bits(&model.zx87_ST.data[(top + i) & 7], record.stack[i], 10, 80);
+      if ((record.tags >> i & 1) == 0) tags |= 3ull << (2 * i);
+    }
+    model.zx87_tw = tags;
+
     model.zstep(UNIT);
 
     if (!model.zfault_pending) {
@@ -153,6 +171,16 @@ int main(int argc, char **argv) {
       u8 bytes[64];
       x86::bits_to_bytes(model.zZMM.data[i], bytes, 64);
       memcpy(record.xmm[i], bytes, 16);
+    }
+    record.control = model.zx87_cw;
+    record.status = model.zx87_sw;
+    record.tags = 0;
+    record.opcode = (u32)model.zx87_fop;
+    record.ip = model.zx87_fip;
+    record.data = model.zx87_fdp;
+    for (u64 i = 0; i < 8; i++) {
+      if ((model.zx87_tw >> (2 * i) & 3) != 3) record.tags |= 1u << i;
+      x86::bits_to_bytes(model.zx87_ST.data[((model.zx87_sw >> 11 & 7) + i) & 7], record.stack[i], 10);
     }
     if (fwrite(&record, sizeof record, 1, stdout) != 1 || fflush(stdout) != 0) fail("stdout");
   }

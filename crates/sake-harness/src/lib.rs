@@ -16,7 +16,7 @@ pub use self::scratch::Scratch;
 mod sse;
 pub use self::sse::sse_program;
 mod x87;
-pub use self::x87::{mmx_entry, mmx_program, mmx_run, x87_entry, x87_program};
+pub use self::x87::{mmx_entry, mmx_program, mmx_run, x87_entry, x87_state, x87_program};
 
 use sake_cpu::alu::low32;
 use sake_cpu::exec::{Access, Bus, Cause, MemFault};

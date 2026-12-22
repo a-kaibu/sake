@@ -4,13 +4,15 @@ use sake_cpu::f80::Exceptions;
 use sake_cpu::ieee::{IntWidth, Size};
 use sake_cpu::sse::lanes::{lane, lanewise, move_mask, shift_bytes, width as scalar, with_lane};
 use sake_cpu::sse::{Mxcsr, ReservedMxcsr};
-use sake_isa::{Addr64, Bus};
+use sake_isa::{Access, Addr64, Bus};
 
+use crate::context;
 use crate::inst::sse::{Binary, Half, Lane, Sse, Way, Xmm};
 use crate::inst::{MemRef, Place, Trap};
 use crate::state::{Reg, Width, XmmReg};
 
-use super::{Ctx, Done, Exit, Segment, Store, address_of, linear, reach};
+use super::narrow::Window;
+use super::{Ctx, Done, Exit, Segment, Store, address_of, linear, reach, segment_of, touch};
 
 /// 隠していない SSE の例外 `raised` の #XM。
 ///
@@ -40,7 +42,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     ///
     /// 篩型で絞らない: 番地は全てのビットの並び
     #[flux_rs::spec(fn(&Self, MemRef, u8, bool) -> Result<Addr64, Exit>)]
-    fn simd_address(&self, mem: MemRef, bytes: u8, aligned: bool) -> Result<Addr64, Exit> {
+    pub(super) fn simd_address(&self, mem: MemRef, bytes: u8, aligned: bool) -> Result<Addr64, Exit> {
         // 揃っていない番地の例外は、正準でない番地の例外 (スタックなら #SS) より先。揃った番地の 16 バイトは正準の範囲の境を跨がない。
         if aligned && !linear(self.old, self.next.rip, mem).is_multiple_of(16) {
             return Err(Exit::Trap(Trap::Protection));
@@ -181,6 +183,8 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 Ok(self.set_xmm(dst, with_lane(self.old.xmm(dst), Lane::W, u32::from(index % 8), word)))
             }
             Sse::MaskedStore { src, mask, at } => self.masked_store(src, mask, at),
+            Sse::SaveAll { mem, wide } => self.save_all(mem, wide),
+            Sse::RestoreAll { mem, wide } => self.restore_all(mem, wide),
             Sse::LoadControl(mem) => {
                 let value = sake_cpu::alu::low32(self.load_at(Width::W32, mem)?);
                 self.next.mxcsr = Mxcsr::new(value).map_err(|ReservedMxcsr(_)| Exit::Trap(Trap::Protection))?;
@@ -195,7 +199,58 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         }
     }
 
-    /// MASKMOVDQU。Intel の CPU は、印によらず 16 バイト全ての番地と書けることを、上の 8 バイト、下の 8 バイトの順に調べる。
+    /// FXSAVE・FXRSTOR の 512 バイトの像の番地。Intel の CPU は、始めが正準か、16 の倍数か、終わりが
+    /// 正準かをこの順に調べ、像を読み書きする前に、最後と最初のバイトに触れられるかをこの順に調べる (FXSAVE が最後の欄を書かなくても)。
+    ///
+    /// # 契約
+    /// - 拒む: 始めか終わりが正準でなければ [`address_of`] の例外、16 の倍数でなければ `Trap(Protection)`、始めか終わりに触れられなければ `Fault`
+    /// - 後: 命令の前の状態での番地 @test(random_instructions_match_the_cpu)
+    /// - 変える: self.bus
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
+    fn image_address(&mut self, mem: MemRef, access: Access) -> Result<Addr64, Exit> {
+        let start = linear(self.old, self.next.rip, mem);
+        let addr = reach(start, 1, segment_of(mem))?;
+        if !start.is_multiple_of(16) {
+            return Err(Exit::Trap(Trap::Protection));
+        }
+        reach(start.wrapping_add(511), 1, segment_of(mem))?;
+        let mut window = Window::new(self.bus, self.old, self.next.rip, Some(mem));
+        window.probe(511, 1, access)?;
+        window.probe(0, 1, access)?;
+        Ok(addr)
+    }
+
+    /// FXSAVE。メモリへの書き込みは、この命令の最後の、失敗しうる作用。
+    ///
+    /// # 契約
+    /// - 拒む: 番地が [`Ctx::image_address`] の例外なら同じもの、書けなければ `Fault`
+    /// - 後: x87・MXCSR・XMM の像を書いた @test(random_instructions_match_the_cpu)
+    /// - 変える: self.bus
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
+    fn save_all(&mut self, mem: MemRef, wide: bool) -> Result<Done, Exit> {
+        let addr = self.image_address(mem, Access::Write)?;
+        let image = context::saved(self.old, wide);
+        self.bus.store(addr, image.get(..context::WRITTEN).unwrap_or(&image)).map_err(Exit::Fault)?;
+        Ok(Done::NOTHING)
+    }
+
+    /// FXRSTOR。
+    ///
+    /// # 契約
+    /// - 拒む: 番地が [`Ctx::image_address`] の例外なら同じもの、読めなければ `Fault`、MXCSR の予約のビットが立っていれば `Trap(Protection)`
+    /// - 後: x87・MXCSR・XMM を像の値にした @test(random_instructions_match_the_cpu)
+    /// - 変える: self.next, self.bus
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
+    fn restore_all(&mut self, mem: MemRef, wide: bool) -> Result<Done, Exit> {
+        let addr = self.image_address(mem, Access::Read)?;
+        let mut image = [0; context::FX_BYTES];
+        self.bus.load(addr, &mut image).map_err(Exit::Fault)?;
+        context::restore(&mut self.next, &image, wide).map_err(|ReservedMxcsr(_)| Exit::Trap(Trap::Protection))?;
+        Ok(Done::NOTHING)
+    }
+
+    /// MASKMOVDQU。Intel の CPU は、印によらず 16 バイト全ての番地と書けることを、上の 8 バイト、下の 8 バイトの順に、
+    /// その中ではページごとに調べる。
     ///
     /// # 契約
     /// - 拒む: 番地が正準でなければ `Trap(Protection)`、16 バイトのどれかに書けなければ書き込みの `Fault`
@@ -207,8 +262,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         let mut half = |from: u64| {
             let addr = reach(from, 8, Segment::Data)?;
             let mut bytes = [0; 8];
-            self.bus.load(addr, &mut bytes).map_err(|fault| Exit::Fault(fault.of_update()))?;
-            self.bus.store(addr, &bytes).map_err(Exit::Fault)?;
+            touch(self.bus, addr, &mut bytes, Access::Write)?;
             Ok((addr, u128::from(u64::from_le_bytes(bytes))))
         };
         let (_, high) = half(start.wrapping_add(8))?;

@@ -4,10 +4,11 @@
 //! | --- | --- |
 //! | [`inst`] | 命令の意味定義 (幅、レジスタ、フラグ、メモリ作用) |
 //! | [`alu`] | 演算の値とフラグ。64 ビットの式だけを持ち、32 ビットまでは sake-cpu の式を使う |
+//! | [`context`] | FXSAVE の像 |
 //! | [`decode`] | バイト列から命令への解読 |
 //! | [`exec`] | 明示的なメモリアクセスを通る参照実行器 |
 //!
-//! OS の API、ホスト、kome のどれにも依存しない。対応範囲は整数の命令と、MM レジスタに触れない SSE・SSE2 の命令で、範囲の外の命令は
+//! OS の API、ホスト、kome のどれにも依存しない。対応範囲は整数・x87・MMX・SSE・SSE2 の命令で、範囲の外の命令は
 //! [`exec::Exit::Unsupported`] として止まる (定義されていない命令の例外とは区別する)。
 #![no_std]
 
@@ -16,6 +17,7 @@
 extern crate flux_core;
 
 pub mod alu;
+pub mod context;
 pub mod decode;
 pub mod exec;
 pub mod inst;
@@ -23,4 +25,4 @@ pub mod inst;
 mod proofs;
 mod state;
 
-pub use self::state::{ByteHigh, Cpu, Reg, RegRef, Width, XmmReg, canonical};
+pub use self::state::{ByteHigh, Cpu, High, Reg, RegRef, Width, XmmReg, canonical};

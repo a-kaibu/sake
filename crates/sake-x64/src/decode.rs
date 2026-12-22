@@ -7,6 +7,7 @@ use crate::inst::{AddrSize, Atomicity, Base, Inst, MemRef, Op, Place, Rep, Seg};
 use crate::state::{Reg, RegRef, Width};
 
 mod one_byte;
+mod mmx;
 mod sse;
 mod two_byte;
 
@@ -166,8 +167,10 @@ enum Rm {
 
 /// ModRM を読んだ結果。
 #[derive(Clone, Copy)]
+#[flux_rs::refined_by(field: int)]
 struct ModRm {
     /// reg の欄の 3 ビット (命令の種類を選ぶときに使う)。
+    #[flux_rs::field({u8[field] | field < 8})]
     field: u8,
     /// reg の欄のレジスタの番号 (REX.R を含む)。
     reg: u8,
@@ -211,7 +214,7 @@ impl ModRm {
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes) -> Result<ModRm, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<ModRm, DecodeError> {
     let byte = cur.u8()?;
-    let (mode, field, low) = (byte >> 6, (byte >> 3) & 7, byte & 7);
+    let (mode, field, low) = (byte >> 6, (byte >> 3) % 8, byte % 8);
     let (reg, rex) = (field | prefixes.rex.r, prefixes.rex);
     if mode == 3 {
         return Ok(ModRm { field, reg, rm: Rm::Reg(low | rex.b) });

@@ -176,6 +176,20 @@ pub enum Sse {
         /// 書く先 (基準は RDI)。
         at: MemRef,
     },
+    /// x87・MXCSR・XMM の像をメモリへ書く (FXSAVE)。
+    SaveAll {
+        /// 像の場所。
+        mem: MemRef,
+        /// FIP・FDP を 64 ビットで書くか (REX.W)。
+        wide: bool,
+    },
+    /// メモリの像から x87・MXCSR・XMM を読む (FXRSTOR)。
+    RestoreAll {
+        /// 像の場所。
+        mem: MemRef,
+        /// FIP・FDP を 64 ビットで読むか (REX.W)。
+        wide: bool,
+    },
     /// LDMXCSR: メモリの 32 ビットを MXCSR へ (予約のビットが立っていれば #GP)。
     LoadControl(MemRef),
     /// STMXCSR: MXCSR をメモリへ。
@@ -209,7 +223,7 @@ impl Sse {
                 Place::Mem(mem) => Some(mem),
                 Place::Reg(_) => None,
             },
-            Sse::MaskedStore { at: mem, .. } | Sse::LoadControl(mem) | Sse::StoreControl(mem) | Sse::Flush(mem) => Some(mem),
+            Sse::MaskedStore { at: mem, .. } | Sse::SaveAll { mem, .. } | Sse::RestoreAll { mem, .. } | Sse::LoadControl(mem) | Sse::StoreControl(mem) | Sse::Flush(mem) => Some(mem),
             Sse::Shift { .. } | Sse::ShiftBytes { .. } | Sse::MoveMask { .. } | Sse::ExtractWord { .. } | Sse::Fence => None,
         }
     }

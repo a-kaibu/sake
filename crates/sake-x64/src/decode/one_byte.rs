@@ -1,7 +1,8 @@
 //! 1 バイトの命令の番号 (0x0F 以外) の続き。
 
 use sake_cpu::alu::{Cond, Shift};
-use sake_cpu::decode::Cursor;
+use sake_cpu::decode::{Cursor, x87};
+use sake_cpu::inst::x87::{Layout, X87};
 
 use crate::inst::{AddrSize, Alu, Base, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, Rep, StrOp, Target, Trap, Unary, Value};
 use crate::state::{Reg, RegRef, Width};
@@ -192,6 +193,16 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
         }
         0x6C..=0x6F | 0xEC..=0xEF | 0xF4 | 0xFA | 0xFB => Op::Trap(Trap::Privileged),
         0xF5 => Op::Flag(FlagOp::Cmc),
+        0x9B => Op::X87 { op: X87::Wait, mem: None },
+        0xD8..=0xDF => {
+            let modrm = modrm(cur, prefixes)?;
+            // REX.W は 0x66 に勝つ。
+            let layout = if prefixes.narrow && !prefixes.rex.w { Layout::Bits16 } else { Layout::Bits32 };
+            match modrm.rm {
+                Rm::Mem(mem) => Op::X87 { op: x87::memory(opcode, modrm.field, sake_cpu::inst::MemRef::absolute(0), layout)?, mem: Some(mem) },
+                Rm::Reg(bits) => Op::X87 { op: x87::register(opcode, modrm.field, bits % 8)?, mem: None },
+            }
+        }
         0xF6 | 0xF7 => {
             let modrm = modrm(cur, prefixes)?;
             let place = modrm.place(prefixes, width);
@@ -226,8 +237,8 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
         0x06 | 0x07 | 0x0E | 0x16 | 0x17 | 0x1E | 0x1F | 0x27 | 0x2F | 0x37 | 0x3F | 0x60 | 0x61 | 0x82 | 0x9A | 0xCE | 0xD4 | 0xD5 | 0xD6 | 0xEA => {
             return Err(DecodeError::Invalid);
         }
-        // EVEX・VEX の接頭辞、セグメントレジスタの MOV、x87、ENTER、遠い復帰、IRET、INT1。
-        0x62 | 0x8C | 0x8E | 0x9B | 0xC4 | 0xC5 | 0xC8 | 0xCA | 0xCB | 0xCF | 0xD8..=0xDF | 0xF1 => return Err(DecodeError::Unsupported),
+        // EVEX・VEX の接頭辞、セグメントレジスタの MOV、ENTER、遠い復帰、IRET、INT1。
+        0x62 | 0x8C | 0x8E | 0xC4 | 0xC5 | 0xC8 | 0xCA | 0xCB | 0xCF | 0xF1 => return Err(DecodeError::Unsupported),
         // 接頭辞と 2 バイト命令の先頭は、ここへ来る前に読み終えている。
         0x0F | 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3 => return Err(DecodeError::Invalid),
     })
