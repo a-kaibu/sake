@@ -20,7 +20,7 @@ pub(super) fn simulated(name: &str, simulations: u32) -> String {
     let bold = simulations & BOLD != 0;
     let mut words: Vec<&str> = Vec::new();
     for word in name.split(' ') {
-        if !PLAIN.contains(&word) && !(bold && LIGHTER.contains(&word)) {
+        if !(PLAIN.contains(&word) || bold && LIGHTER.contains(&word)) {
             words.push(word);
         }
     }
