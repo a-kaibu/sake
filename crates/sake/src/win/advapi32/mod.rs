@@ -2,6 +2,7 @@
 
 mod acl;
 pub mod cases;
+mod crypt;
 mod descriptor;
 mod needs;
 pub(super) mod registry;
@@ -14,9 +15,13 @@ mod username;
 pub struct Advapi32 {
     /// レジストリ。
     pub(in crate::win) registry: registry::Registry,
+    /// 暗号のサービスの提供者とハッシュ。
+    crypt: crypt::Crypt,
     /// 利用者。
     account: username::Account,
 }
+
+impl crate::win::ctx::SetsLastError for Advapi32 {}
 
 impl crate::win::ctx::DllState for Advapi32 {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
@@ -29,8 +34,9 @@ impl crate::win::ctx::DllState for Advapi32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Advapi32`] の [`crate::win::api::Dll::tables`])。win/advapi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 9] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
     &acl::APIS,
+    &crypt::APIS,
     &descriptor::APIS,
     &registry::APIS,
     &sid::APIS,
@@ -40,5 +46,3 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 9] = [
     &token::APIS,
     &username::APIS,
 ];
-
-impl crate::win::ctx::SetsLastError for Advapi32 {}

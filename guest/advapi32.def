@@ -13,6 +13,12 @@ ConvertStringSidToSidA@8
 ConvertStringSidToSidW@8
 CopySid@12
 CreateWellKnownSid@16
+CryptAcquireContextW@20
+CryptCreateHash@20
+CryptDestroyHash@4
+CryptGetHashParam@20
+CryptHashData@16
+CryptReleaseContext@8
 EqualSid@8
 FreeSid@4
 GetAce@12
