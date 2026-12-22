@@ -2456,6 +2456,92 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menuedit"
+about = "CreateMenu・CreatePopupMenu で作ったメニューの項目を InsertMenuA・ModifyMenuA で足し替えるゲスト (`guest/menuedit.c`、体験版 2199)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "seekex"
+about = "SetFilePointerEx の始まり・負の位置・64 ビットの位置・扱えないハンドルを確かめるゲスト (`guest/seekex.c`、体験版 2199)。"
+golden = true
+
+[[guest]]
+name = "waitmany"
+about = "WaitForMultipleObjects のどれか・全て、セキュリティ属性つきの CreateThread、GetThreadPriority を確かめるゲスト (`guest/waitmany.c`、体験版 2199)。"
+golden = true
+
+[[guest]]
+name = "dsoundseven"
+about = "DirectSoundCreate の装置の 0x24 バイトの DSBUFFERDESC と guid3DAlgorithm を確かめるゲスト (`guest/dsoundseven.c`、体験版 2199)。"
+golden = true
+
+[[guest]]
+name = "ddclipfree"
+about = "DirectDrawCreateClipper のクリッパと、枠のあるウィンドウへの主面の転送を確かめるゲスト (`guest/ddclipfree.c`、体験版 2199)。"
+golden = true
+
+[[guest]]
+name = "mcierror"
+about = "mciGetErrorStringA の番号ごとの文と短い入れ物を確かめるゲスト (`guest/mcierror.c`、体験版 2199)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "swpnoz"
+about = "隠れた枠つきのウィンドウの枠を変える SetWindowPos (SWP_NOZORDER つきの 0x37) を、四つの特別な後ろの窓で確かめるゲスト (`guest/swpnoz.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "drivestr"
+about = "ドライブの根の並び GetLogicalDriveStringsA の、大きさごとの書くもの・返す値を確かめるゲスト (`guest/drivestr.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinput8"
+about = "DirectInput 8 の作る・照会・装置・データの形式・協調レベル・取得・状態の答えの行列のゲスト (`guest/dinput8.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputfg"
+about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputscan"
+about = "DirectInput 8 のキーボードの、全ての走査コードから番号 (DIK_*) への対応のゲスト (`guest/dinputscan.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputfirst"
+about = "DirectInput 8 の、プロセスで初めての取得が DISCL_BACKGROUND の装置のときの最後のエラーのゲスト (`guest/dinputfirst.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "asmps10"
+about = "D3DXAssembleShader (d3dx9_35.dll) のピクセルシェーダー 1.0 の文・語・誤りの知らせと、結果の ID3DXBuffer のゲスト (`guest/asmps10.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showmoved"
+about = "作った後で MoveWindow で動かした、隠れた枠つきのウィンドウを SW_SHOW で見せる縦断シナリオのゲスト (`guest/showmoved.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dslock"
+about = "IDirectSoundBuffer::Lock の NULL の出力先と旗のゲスト (`guest/dslock.c`、体験版 e155)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true

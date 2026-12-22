@@ -419,8 +419,8 @@ fn lockable(op: &Op) -> bool {
         | Op::Pop { .. }
         | Op::Pushad
         | Op::Popad
-        | Op::Pushfd
-        | Op::Popfd
+        | Op::Pushf { .. }
+        | Op::Popf { .. }
         | Op::Lahf
         | Op::Sahf
         | Op::Flag(_)

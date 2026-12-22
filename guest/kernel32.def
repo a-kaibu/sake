@@ -94,6 +94,7 @@ GetLocalTime@4
 GetLocaleInfoA@16
 GetLocaleInfoEx@16
 GetLocaleInfoW@16
+GetLogicalDriveStringsA@8
 GetLogicalProcessorInformation@8
 GetModuleFileNameA@12
 GetModuleFileNameW@12
@@ -123,6 +124,7 @@ GetTempPathA@8
 GetTempPathW@8
 GetThreadContext@8
 GetThreadLocale@0
+GetThreadPriority@4
 GetTickCount@0
 GetTickCount64@0
 GetTimeZoneInformation@4
@@ -251,6 +253,7 @@ VirtualAlloc@16
 VirtualFree@12
 VirtualProtect@16
 VirtualQuery@12
+WaitForMultipleObjects@16
 WaitForSingleObject@8
 WaitForSingleObjectEx@12
 WakeAllConditionVariable@4

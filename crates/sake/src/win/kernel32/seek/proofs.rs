@@ -1,18 +1,8 @@
-//! 64 ビットの位置の動かし方 (`moved`)、二つの半分 (`split`・`join`)、ハンドルのファイルの種類 (`file_type`) の性質。Windows 実機との
-//! 照合は guest/fileinfo.c・guest/seek.c の縦断試験。
+//! ファイルの位置の移動 ([`moved`])、二つの半分 (`split`・`join`)、ハンドルのファイルの種類 (`file_type`) の性質。Windows 実機との照合は
+//! guest/seek.c・guest/seekex.c・guest/fileinfo.c の縦断試験。
 
 use super::{FILE_TYPE_CHAR, FILE_TYPE_PIPE, Kernel32Case, Object, file_type, join, moved, split};
 use crate::host::Stream;
-
-/// 動かした位置は、数としての和が 0 から 2^63 - 1 までのときだけあり、その和。
-#[kani::proof]
-#[kani::unwind(1)]
-fn seek_position() {
-    let (origin, distance): (u64, i64) = (kani::any(), kani::any());
-    let sum = origin as i128 + distance as i128;
-    let expected = if sum >= 0 && sum <= i64::MAX as i128 { Some(sum as u64) } else { None };
-    assert_eq!(moved(origin, distance), expected);
-}
 
 /// 分けた半分は元の値の下と上で、繋げば元に戻る。
 #[kani::proof]
@@ -39,4 +29,18 @@ fn file_types() {
     for own in [None, Some(Object::Thread(value)), Some(Object::Process(value))] {
         assert_eq!(file_type(own), Ok(None));
     }
+}
+
+/// 64 ビットの全ての位置と動く長さで、答えは数の和で、0 以上で符号つきの 64 ビットに収まるときだけある。
+#[kani::proof]
+#[kani::unwind(1)]
+fn seek_moves_within_signed_positions() {
+    let origin: u64 = kani::any();
+    let distance: i64 = kani::any();
+    let sum = i128::from(origin) + i128::from(distance);
+    match moved(origin, distance) {
+        Some(position) => assert_eq!(i128::from(position), sum),
+        None => assert!(sum < 0 || sum > i128::from(i64::MAX)),
+    }
+    assert_eq!(moved(origin, distance).is_some(), (0..=i128::from(i64::MAX)).contains(&sum));
 }

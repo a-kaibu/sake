@@ -94,7 +94,7 @@ pub const fn support(op: Op) -> Support {
         Op::DoubleShift { .. } => Support::Stops(Unlifted::DoubleShift),
         Op::Bit { .. } => Support::Stops(Unlifted::Bit),
         Op::Pushad | Op::Popad => Support::Stops(Unlifted::PushPopAll),
-        Op::Pushfd | Op::Popfd => Support::Stops(Unlifted::PushPopFlags),
+        Op::Pushf { .. } | Op::Popf { .. } => Support::Stops(Unlifted::PushPopFlags),
         Op::Str { .. } => Support::Stops(Unlifted::Str),
         Op::Trap(_) | Op::Into => Support::Stops(Unlifted::Trap),
         Op::X87(op) => {

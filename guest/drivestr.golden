@@ -1,0 +1,16 @@
+drivestr: start
+error=0x000004d2
+ordered=0x00000001
+has_c=0x00000001
+some=0x00000001
+length_is_four_each=0x00000001
+ends_after_one_nul=0x00000001
+exact.result=0x00000001
+exact.error=0x000004d2
+exact.touched=0x00000001
+sizes.other_error=0x00000000
+sizes.other_result=0x00000000
+sizes.other_length=0x00000000
+sizes.other_root=0x00000000
+zero.null result_minus_expected=0x00000000 error=0x000004d2 first=0x00000055
+drivestr: end
