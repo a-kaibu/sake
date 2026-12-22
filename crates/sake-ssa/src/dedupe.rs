@@ -15,7 +15,7 @@ use alloc::vec::Vec;
 
 use sake_cpu::inst::Atomicity;
 
-use crate::ir::{Bin, Block, EffectId, Node, Step, Value};
+use crate::ir::{Bin, Block, EffectId, Kind, Lanes, Node, Step, Value};
 use crate::isa::{Action, Isa, Read};
 
 /// 重複した読み出しを除いたブロック。約束の成り立たないブロックは、そのまま返す。
@@ -43,15 +43,13 @@ pub fn dedupe_loads_changed<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
     // 作用ごとに、同じ値を返す前の読み出し (除く作用) か、残す作用か。
     let mut same: Vec<Option<usize>> = alloc::vec![None; block.effects.len()];
     let mut known: Vec<(usize, Read)> = Vec::new();
-    // 検査済みの作用範囲は順に並び、重ならない。空の LOCK には作用が無い。
+    // 検査済みの作用範囲は順に並び、重ならない。
     for step in &block.steps {
         let first = usize::try_from(step.first).ok()?;
         let effects = block.effects_of(step)?;
         if step.atomicity == Atomicity::Locked {
-            // バリア: 前の読み出しを忘れ、この命令の読み出しも覚えない。
-            if !effects.is_empty() {
-                known.clear();
-            }
+            // バリア (Arm64 の壁の命令のように、作用が無くても): 前の読み出しを忘れ、この命令の読み出しも覚えない。
+            known.clear();
             continue;
         }
         for (offset, effect) in effects.iter().enumerate() {
@@ -91,14 +89,17 @@ pub fn dedupe_loads_changed<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
     for node in &block.nodes {
         nodes.push(match *node {
             Node::Load(k) => match same.get(k.index()).copied().flatten() {
-                // 前の読み出しの値と同じ: 0 を足した値にする (値の番号を変えずに置き換える)。
+                // 前の読み出しの値と同じ: 自分との和 (OR) にする (値の番号を変えずに置き換える)。
                 Some(j) => {
                     let earlier = Value::at(load_node(j)?)?;
-                    Node::Bin(Bin::Or, earlier, earlier)
+                    match block.effects.get(k.index())?.kind() {
+                        Kind::Word => Node::Bin(Bin::Or, earlier, earlier),
+                        Kind::Vector => Node::Packed(M::Lanes::same(earlier)?),
+                    }
                 }
                 None => Node::Load(renumber.renumbered(k)?),
             },
-            Node::Const(_) | Node::Input(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => *node,
+            Node::Const(_) | Node::Input(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => *node,
         });
     }
     Some(Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop })

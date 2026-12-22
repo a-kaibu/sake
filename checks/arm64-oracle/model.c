@@ -88,8 +88,8 @@ static void configure(void) {
     /* EL1 と EL2 は AArch64 で、EL0 の例外は EL1 が受ける。 */
     zSCR_EL3.zbits = 1 << 10 | 1;
     zHCR_EL2.zbits = UINT64_C(1) << 31;
-    /* 39 ビットの番地、4 KiB の頁、普通のメモリ。 */
-    zTCR_EL1.zbits = 25 | 1 << 8 | 1 << 10 | 3 << 12 | 25 << 16 | 1 << 23;
+    /* 39 ビットの番地、4 KiB の頁、普通のメモリ。利用者の番地の上の 8 ビットは見ない (TBI0。Linux と macOS と同じ)。 */
+    zTCR_EL1.zbits = 25 | 1 << 8 | 1 << 10 | 3 << 12 | 25 << 16 | 1 << 23 | UINT64_C(1) << 37;
     zMAIR_EL1.zbits = 0xFF;
     zTTBR0_NS.zbits = TABLES;
     z__tlb_enabled = false;

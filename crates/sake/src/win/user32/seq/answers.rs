@@ -22,6 +22,7 @@ impl Check {
             | Check::ZeroUnsupported(_)
             | Check::Track(_)
             | Check::CalcSize(_)
+            | Check::Resize(_)
             | Check::Control { .. }
             | Check::Fill { .. }
             | Check::Equals(_)

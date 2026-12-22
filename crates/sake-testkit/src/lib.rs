@@ -5,6 +5,7 @@
 
 pub mod exports;
 pub mod linux;
+pub mod mac;
 pub mod ne;
 pub mod synth;
 mod fonts;
@@ -30,20 +31,23 @@ pub const FORMATMSG_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!(".
 pub const LOCALES_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/locales.ja-golden"));
 /// 日本語版 Windows 実機で測った、golden のあるゲスト (guest/guests.toml の名前) の標準出力。CI の golden と同じ実行ファイルを
 /// 932 で動かして比べる。
-pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 47] = [
+pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("charlower", JapaneseGolden(include_bytes!("../../../guest/charlower.ja-golden"))),
     ("charprev", JapaneseGolden(include_bytes!("../../../guest/charprev.ja-golden"))),
     ("charupper", JapaneseGolden(include_bytes!("../../../guest/charupper.ja-golden"))),
+    ("ddenuma", JapaneseGolden(include_bytes!("../../../guest/ddenuma.ja-golden"))),
     ("dxfont", JapaneseGolden(include_bytes!("../../../guest/dxfont.ja-golden"))),
     ("enumfonts", JapaneseGolden(include_bytes!("../../../guest/enumfonts.ja-golden"))),
     ("exename", JapaneseGolden(include_bytes!("../../../guest/exename.ja-golden"))),
     ("expandenv", JapaneseGolden(include_bytes!("../../../guest/expandenv.ja-golden"))),
+    ("facefall", JapaneseGolden(include_bytes!("../../../guest/facefall.ja-golden"))),
     ("fontfam", JapaneseGolden(include_bytes!("../../../guest/fontfam.ja-golden"))),
     ("fontfilew", JapaneseGolden(include_bytes!("../../../guest/fontfilew.ja-golden"))),
     ("fontsa", JapaneseGolden(include_bytes!("../../../guest/fontsa.ja-golden"))),
     ("fontsubst", JapaneseGolden(include_bytes!("../../../guest/fontsubst.ja-golden"))),
     ("fontw", JapaneseGolden(include_bytes!("../../../guest/fontw.ja-golden"))),
     ("glyphbold", JapaneseGolden(include_bytes!("../../../guest/glyphbold.ja-golden"))),
+    ("glyphchar", JapaneseGolden(include_bytes!("../../../guest/glyphchar.ja-golden"))),
     ("glyphdense", JapaneseGolden(include_bytes!("../../../guest/glyphdense.ja-golden"))),
     ("glyphsizes", JapaneseGolden(include_bytes!("../../../guest/glyphsizes.ja-golden"))),
     ("imestatus", JapaneseGolden(include_bytes!("../../../guest/imestatus.ja-golden"))),

@@ -83,6 +83,7 @@ dependencies = [
 name = "sake-harness"
 version = "0.1.0"
 dependencies = [
+ "sake-arm64",
  "sake-cpu",
  "sake-guestmem",
  "sake-isa",

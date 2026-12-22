@@ -180,7 +180,7 @@ impl Windows {
         self.core.image_resources = crate::win::user32::resource::ModuleResources::hold_resources(Some(table));
         self.core.image_base = base.get();
         let environment = self.place_environment(env, base, exe_path, command)?;
-        let stack = self.core.default_stack;
+        let stack = crate::win::stack::reservation(self.core.stack, crate::win::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
         // DLL の知らせを 32 ビットの形で受けてから、16 ビットへ戻る入口を通ってプログラムの頭へ移る。
         let entry = self.gate_address(GateTarget::Segmented).ok_or(state("16 ビットへ戻る入口"))?;
         let id = self.spawn(env, Va::new(entry), environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;

@@ -58,6 +58,18 @@ fn every_japanese_golden_has_a_test() {
     }
 }
 
+/// `guest/ddenuma.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn ddenuma_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("ddenuma"), Ok(()));
+}
+
+/// `guest/facefall.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn facefall_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("facefall"), Ok(()));
+}
+
 /// `guest/widefont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn widefont_matches_japanese_windows() {
@@ -140,6 +152,12 @@ fn kanawidth_matches_japanese_windows() {
 #[test]
 fn glyphbold_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("glyphbold"), Ok(()));
+}
+
+/// `guest/glyphchar.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn glyphchar_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("glyphchar"), Ok(()));
 }
 
 /// `guest/glyphdense.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。

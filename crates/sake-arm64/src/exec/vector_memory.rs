@@ -3,7 +3,7 @@
 use super::memory::{load, resolve, store};
 use super::vector::build;
 use crate::bits::{low32, low64, wide128};
-use crate::exec::Exit;
+use crate::exec::{Exit, load_data, store_data};
 use crate::inst::{Lane, Layout, Shape, VectorMemory};
 use crate::simd::{get, put};
 use crate::state::{Cpu, Span, Vreg};
@@ -163,7 +163,7 @@ impl Bytes {
     fn load<B: Bus<Addr64>>(bus: &mut B, at: Addr64, len: u32) -> Result<Bytes, Exit> {
         let mut bytes = [0; MOST];
         let used = bytes.get_mut(..small(len)).unwrap_or_default();
-        bus.load(at, used).map_err(Exit::Fault)?;
+        load_data(bus, at, used).map_err(Exit::Fault)?;
         Ok(Bytes(bytes))
     }
 
@@ -180,7 +180,7 @@ impl Bytes {
     #[flux_rs::spec(fn(&Self, &mut B, Addr64, u32) -> Result<(), Exit>)]
     fn store<B: Bus<Addr64>>(&self, bus: &mut B, at: Addr64, len: u32) -> Result<(), Exit> {
         let used = self.0.get(..small(len)).unwrap_or_default();
-        bus.store(at, used).map_err(Exit::Fault)
+        store_data(bus, at, used).map_err(Exit::Fault)
     }
 
     /// 始めから数えて `at` 番目の、幅 `lane` の要素の始めのバイトと、バイト数。

@@ -12,7 +12,7 @@ use crate::alu::{add_with_carry, divide, holds, logical_immediate, shift, unary}
 use crate::decode::decode;
 use crate::exec::data::execute;
 use crate::inst::{Cond, Data, Inst, Shift, Unary};
-use crate::state::{Cpu, Gpr, Index, Nzcv, Size};
+use crate::state::{Cpu, Gpr, Index, Nzcv, Size, untagged};
 
 /// X`n` (X0 から X30)。
 fn reg(n: u8) -> Gpr {
@@ -249,4 +249,14 @@ fn divisions_never_panic_and_stay_in_size() {
     let quotient = divide(size, kani::any(), a, b);
     assert!(size.cut(quotient) == quotient);
     assert!(size.cut(b) != 0 || quotient == 0);
+}
+
+/// 札を除いた番地は、下の 56 ビットが元と同じで、上の 8 ビットは、利用者の番地 (ビット 55 が 0) なら 0、OS の番地なら元と同じ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn tags_are_not_part_of_an_address() {
+    let (at, bit): (u64, u32) = (kani::any(), kani::any());
+    kani::assume(bit < 64);
+    let kept = bit < 56 || at >> 55 & 1 == 1;
+    assert!(untagged(at) >> bit & 1 == if kept { at >> bit & 1 } else { 0 });
 }

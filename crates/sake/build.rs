@@ -39,6 +39,8 @@ mod emit;
 mod exports;
 #[path = "build/fontlist.rs"]
 mod fontlist;
+#[path = "build/fontnames.rs"]
+mod fontnames;
 #[path = "build/literal.rs"]
 mod literal;
 #[path = "build/bestfit.rs"]
@@ -215,6 +217,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::write(out.join("palette_table.rs"), literal::readable(&table))?;
     emit(&out, &guest.join("bestfit.golden"), "bestfit_table.rs", bestfit::generate)?;
     emit(&out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;
+    emit(&out, &guest.join("fontnames.932.txt"), "fontnames_table.rs", fontnames::generate)?;
     let stock = guest.join("stock.golden");
     let table = indexed::stock_objects(&fs::read_to_string(&stock)?).map_err(|error| format!("{}: {error}", stock.display()))?;
     fs::write(out.join("stock_table.rs"), literal::readable(&table))?;
