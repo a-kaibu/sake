@@ -5,6 +5,8 @@
 //! - 台本は題名の画面で終わる (本編へ進む操作を書かない)。
 //! - リポジトリと CI の成果物は公開なので、記録を撮る scripts/ci/trial_windows.py は画面の絵を書かず (最初の版は成人向けの
 //!   画面の PNG を成果物に上げた)、trials.sh は sake の画面の絵を消し、ci.yml は絵を成果物に入れない。
+//! - sake の側は 1 本ごとに実時間の上限で止める。台本の期限は仮想の時刻なので、命令が少なく描画の重い体験版は期限に届かず、
+//!   ジョブごと時間切れになって全ての体験版の結果が消える。
 //! - 記録は窓の中身から撮る。画面から写すと、重なった別の窓や画面の外の端が、題名の画面として残る。
 //!
 //! 台本と記録の中身の形は scripts/ci/trial_scenes.py の check と test_trial_scenes.py が確かめる。
@@ -31,6 +33,9 @@ const UPLOADS: [&str; 2] = [".github/workflows/ci.yml", ".github/workflows/trial
 const PICTURES: [&str; 5] = [".png", ".bmp", ".jpg", "b\"\\x89PNG", "b\"BM"];
 /// sake の画面の絵を消す行。
 const CLEANS: &str = "rm -f \"$place\"/*.bmp";
+
+/// 体験版を実時間の上限の中で動かす所。
+const BOUNDED: &str = "timeout \"$stage_seconds\" \"$sake\" prof run ";
 
 /// 台帳と照らす CI の段。
 const STEP: &str = "          TRIALS_STAGES: \"true\"\n        run: scripts/ci/trials.sh\n";
@@ -82,6 +87,9 @@ fn trial_scenes(repo: &Repo, report: &mut Report) {
     }
     if !repo.text(SCRIPT).contains(CLEANS) {
         report.add(SCRIPT, 1, format!("sake の画面の絵を消していない ({CLEANS})"));
+    }
+    if !repo.text(SCRIPT).contains(BOUNDED) {
+        report.add(SCRIPT, 1, format!("題名の画面までの実行に実時間の上限が無い ({BOUNDED})。1 本の遅い体験版がジョブを時間切れにする"));
     }
 }
 
@@ -135,11 +143,16 @@ fn keeps(repo: &mut Repo) {
     repo.edit(SCRIPT, |text| text.replacen(CLEANS, "true", 1));
 }
 
+/// 自己試験: 実時間の上限を外す (体験版 9ecf の遅い描画で、ジョブが 30 分の上限を超えた)。
+fn unbounded(repo: &mut Repo) {
+    repo.edit(SCRIPT, |text| text.replacen(BOUNDED, "\"$sake\" prof run ", 1));
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "trial-scenes",
     kind: crate::Kind::Ledger,
     about: "docs/trials.tsv の体験版は、題名の画面で終わる台本と Windows の記録と docs/trial-stages.tsv の行を全て持つか、判定しない理由だけを持つ。画面の絵は書かず、公開の成果物に入れない",
     check: trial_scenes,
-    breaks: &[no_row, unknown_row, no_record, plan_for_excluded, past_title, films, covered, uploads, not_checked, keeps],
+    breaks: &[no_row, unknown_row, no_record, plan_for_excluded, past_title, films, covered, uploads, not_checked, keeps, unbounded],
 };
