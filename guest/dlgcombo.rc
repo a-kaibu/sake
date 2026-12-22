@@ -1,0 +1,13 @@
+// guest/dlgcombo.c の資源: 最初の WS_TABSTOP の子がコンボボックスのダイアログ。書体は guest/sakedlg.h の試験の書体。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+
+COMBODLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake combo"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 101, "ComboBox", 0x50210042, 75, 157, 196, 24
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END
