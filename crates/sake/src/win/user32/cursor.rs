@@ -56,6 +56,15 @@ impl Clone for Cursor {
     }
 }
 
+/// CreateIcon の白黒のアイコン。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mono {
+    /// 幅と高さ。
+    pub size: (u32, u32),
+    /// AND の面と XOR の面 (行は 2 バイトの境へ揃える)。
+    pub planes: [Vec<u8>; 2],
+}
+
 /// カーソルの表。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cursors {
@@ -70,6 +79,10 @@ pub struct Cursors {
     /// LoadIconA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前) から。カーソルと同じハンドルの並び。
     /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
     icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
+    /// CreateIcon のアイコン。カーソルと同じハンドルの並び。ハンドルは [`Cursors::create_icon`] だけが振る。
+    pub created: BTreeMap<Hcursor, Mono>,
+    /// WM_SETICON が大きいアイコンから作った小さいアイコン。ハンドルは [`Cursors::make_icon`] だけが振る。
+    made: BTreeSet<Hcursor>,
     next: u32,
     /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
     shown: BTreeMap<ThreadId, i32>,
@@ -142,6 +155,50 @@ impl Cursors {
         Some(handle)
     }
 
+    /// CreateIcon のアイコンを新しいハンドルで置く。
+    ///
+    /// # 契約
+    /// - 拒む: ハンドルが尽きれば `None`
+    /// - 後: 次の奇数のハンドルで置いて返す @test(sake::guests iconown::the_default_host_matches_windows)
+    /// - 変える: self.created, self.next
+    /// - 失敗: 何も変えない
+    pub fn create_icon(&mut self, icon: Mono) -> Option<Hcursor> {
+        let handle = self.take()?;
+        self.created.insert(handle, icon);
+        Some(handle)
+    }
+
+    /// WM_SETICON が大きいアイコンから作る小さいアイコンを新しいハンドルで置く。
+    ///
+    /// # 契約
+    /// - 拒む: ハンドルが尽きれば `None`
+    /// - 後: 次の奇数のハンドルで置いて返す @test(sake::guests seticon::the_default_host_matches_windows)
+    /// - 変える: self.made, self.next
+    /// - 失敗: 何も変えない
+    pub fn make_icon(&mut self) -> Option<Hcursor> {
+        let handle = self.take()?;
+        self.made.insert(handle);
+        Some(handle)
+    }
+
+    /// WM_SETICON が大きいアイコンから作った小さいアイコンのハンドルか。
+    ///
+    /// # 契約
+    /// - 後: [`Cursors::make_icon`] が振ったハンドルなら真 @test(sake::guests iconown::the_default_host_matches_windows)
+    #[must_use]
+    pub fn is_made(&self, handle: Hcursor) -> bool {
+        self.made.contains(&handle)
+    }
+
+    /// CreateCursor か資源から作ったカーソルのハンドルか。
+    ///
+    /// # 契約
+    /// - 後: [`Cursors::insert`] が振って消えていないハンドルなら真 @test(sake::guests iconown::the_default_host_matches_windows)
+    #[must_use]
+    pub fn is_created_cursor(&self, handle: Hcursor) -> bool {
+        self.cursors.contains_key(&handle)
+    }
+
     /// 次のハンドルを取る。
     ///
     /// # 契約
@@ -185,6 +242,28 @@ const fn plane_len(width: u32, height: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2).saturating_mul(height)
 }
 
+/// 白黒の AND の面と XOR の面を `at` の番地から読む。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 二つの面。触れられなければ access violation の答え @test(the_cursor_scenario_translated_matches_windows) @test(sake::guests iconown::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や大きさはどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), [u32; 2]) -> Result<Result<[Vec<u8>; 2], Reply>, End>)]
+pub(super) fn read_planes(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32), [and, xor]: [u32; 2]) -> Result<Result<[Vec<u8>; 2], Reply>, End> {
+    let at = ctx.at();
+    let len = crate::guest::host_len(plane_len(width, height));
+    let mut planes = [vec![0u8; len], vec![0u8; len]];
+    let [and_plane, xor_plane] = &mut planes;
+    let read = abi::read_into(ctx.core().process, ctx.env(), Va::new(and), and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), Va::new(xor), xor_plane));
+    Ok(match read.or_raise(at)? {
+        Ok(()) => Ok(planes),
+        Err(reply) => Err(reply),
+    })
+}
+
 /// # 契約
 /// - 拒む: 正でない大きさ、ハンドルが尽きたなら `End`
 /// - 後: AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation
@@ -194,18 +273,14 @@ const fn plane_len(width: u32, height: u32) -> u32 {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, and, xor): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "CreateCursor";
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
         return Err(unsupported(API, User32Case::NonPositiveSize));
     }
-    let len = crate::guest::host_len(plane_len(width, height));
-    let mut planes = [vec![0u8; len], vec![0u8; len]];
-    let [and_plane, xor_plane] = &mut planes;
-    let read = abi::read_into(ctx.core().process, ctx.env(), Va::new(and), and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), Va::new(xor), xor_plane));
-    if let Err(reply) = read.or_raise(at)? {
-        return Ok(reply);
-    }
+    let planes = match read_planes(ctx, (width, height), [and, xor])? {
+        Ok(planes) => planes,
+        Err(reply) => return Ok(reply),
+    };
     let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), planes };
     let handle = ctx.dll_mut().cursors.insert(cursor).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     Ok(Reply::Return(handle.0))

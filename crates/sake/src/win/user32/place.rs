@@ -361,7 +361,7 @@ pub(in crate::win::user32) fn moved_flags(now: Rect, target: Rect) -> Option<Res
 ///
 /// # 契約
 /// - 拒む: 位置だけが変われば `End`。移す先が無ければ内部の不変条件の違反
-/// - 後: ウィンドウが無くなったか、範囲に収めた移す先が今の長方形と同じなら、移す先を忘れて段は無い。違えば WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、まだならアイコンを尋ねる段 @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests scrollbars::the_default_host_matches_windows)
+/// - 後: ウィンドウが無くなったか、範囲に収めた移す先が今の長方形と同じなら、移す先を忘れて段は無い。違えば WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、アイコンを尋ねる段 @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests scrollbars::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 何も変えない
 ///
@@ -369,21 +369,18 @@ pub(in crate::win::user32) fn moved_flags(now: Rect, target: Rect) -> Option<Res
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Result<Vec<Step>, End>)]
 pub(super) fn moved_steps(user: &mut User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let target = user.placing.get(&hwnd).copied().ok_or(crate::win::state("動かす先の長方形が無い"))?;
-    let kept = user.windows.get(&hwnd).and_then(|window| Some((moved_flags(window.window, target)?, window.caption_icons_asked)));
-    let Some((kept, asked)) = kept else {
+    let kept = user.windows.get(&hwnd).and_then(|window| moved_flags(window.window, target));
+    let Some(kept) = kept else {
         user.placing.remove(&hwnd);
         return Ok(Vec::new());
     };
     let kept = kept.map_err(|case| unsupported("SetWindowPos", case))?;
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
-    let mut steps = vec![
+    Ok(vec![
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: MOVE_CALC | kept }, Check::CalcSize(hwnd)),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: HWND_TOP, flags: MOVED_HIDDEN | kept }, Check::Nothing),
-    ];
-    if !asked {
-        steps.extend(super::caption::ask_icons(user, hwnd));
-    }
-    Ok(steps)
+        Step::AskIcons(hwnd),
+    ])
 }
 
 /// # 契約

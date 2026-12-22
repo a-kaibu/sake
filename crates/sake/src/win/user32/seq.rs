@@ -154,6 +154,13 @@ pub enum Check {
     Framed(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
     Equals(u32),
+    /// 題名の欄のための WM_GETICON: 0 なら次の種類を尋ねる ([`super::caption::answered`])。
+    Icon {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 尋ねた種類。
+        kind: super::caption::Kind,
+    },
     /// 別のスレッドから送られたメッセージ: 手続きの戻り値を送り手へ答える ([`super::sent`])。
     Reply(kome::ThreadId),
     /// 別のスレッドから SendNotifyMessageA で送られたメッセージ: 手続きの間だけ送られた最中にし、答えは返さない ([`super::sent`])。
@@ -265,6 +272,10 @@ pub enum Step {
     /// そのスレッドのフォーカスを、WM_KILLFOCUS を送らずに外す (WM_IME_SETCONTEXT (0) だけを送る。Windows 実機
     /// guest/showframed.golden: 前面でない活性のウィンドウを壊すとき)。
     DropFocus,
+    /// 前の WM_SETICON からまだなら、題名の欄のアイコンを尋ねる ([`super::caption::ask_icons`])。
+    AskIcons(Hwnd),
+    /// プロセスで最初に題名の欄を用意するなら、最後のエラーを 0 にする ([`super::caption::load_caption`])。
+    LoadCaption,
     /// 隠れたウィンドウを動かす列の、WM_WINDOWPOSCHANGING の後の段 ([`super::place::moved_steps`])。
     MoveHidden(Hwnd),
     /// 状態を変える。
@@ -385,6 +396,12 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 return Err(unsupported(API, User32Case::NonDefaultAnswer));
             }
         }
+        Check::Icon { hwnd, kind } => {
+            if let Some(step) = super::caption::answered(hwnd, kind, result) {
+                let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+                sequence.steps.push_front(step);
+            }
+        }
         Check::Reply(sender) => {
             if !super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Waiting(sender)) {
                 return Err(state("返った手続きの送り手が一番内側の送り手でない"));
@@ -444,6 +461,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     | Check::CalcSize(_)
                     | Check::Framed(_)
                     | Check::Equals(_)
+                    | Check::Icon { .. }
                     | Check::SamePlace { .. } => None,
                 };
                 if let Some(sender) = sender {
@@ -470,6 +488,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
                 if active && none { focus(ctx, thread, hwnd)? } else { Vec::new() }
             }
+            Step::AskIcons(hwnd) => super::caption::ask_icons(ctx.dll_mut(), hwnd),
+            Step::LoadCaption => if super::caption::load_caption(ctx.dll_mut()) { vec![Step::Succeed] } else { Vec::new() },
             Step::MoveHidden(hwnd) => super::place::moved_steps(ctx.dll_mut(), hwnd)?,
             Step::Unfocus => unfocus(ctx, thread),
             Step::DropFocus => drop_focus(ctx, thread),

@@ -294,7 +294,7 @@ fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info, redraw): (u32,
     }
     let handle = Hwnd(hwnd);
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let (scroll, style, asked) = (window.scroll, window.style, window.caption_icons_asked);
+    let (scroll, style) = (window.scroll, window.style);
     if mask == SIF_POS {
         let Some((moved, pos)) = scroll.moved(side, pos.cast_signed()) else { return ctx.fail(WinError::NO_SCROLLBARS, 0) };
         remember(ctx, handle, moved, style)?;
@@ -313,9 +313,7 @@ fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info, redraw): (u32,
     if let Some(error) = settled.error {
         steps.push(Step::Error(error));
     }
-    if !asked {
-        steps.extend(super::caption::ask_icons(ctx.dll_mut(), handle));
-    }
+    steps.push(Step::AskIcons(handle));
     seq::run(ctx, at.thread, steps, Done::Value(range.pos.cast_unsigned()))
 }
 

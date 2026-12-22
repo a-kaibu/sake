@@ -340,17 +340,17 @@ fn user_get_menu_field() {
 }
 
 /// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの
-/// 無いウィンドウ) でだけ、まだ尋ねていないウィンドウが尋ねる。任意の番号・様式・ウィンドウの形。
+/// 無いウィンドウ) だけが尋ねる。任意の番号・様式・ウィンドウの形。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_style_change_asks() {
     let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
-    let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu, asked);
+    let (captioned, menu): (bool, bool) = (kani::any(), kani::any());
+    let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu);
     let measured = index == crate::win::user32::caption::GWL_EXSTYLE && captioned && !menu;
     match answer {
-        Ok(true) => assert!(old != new && measured && !asked),
-        Ok(false) => assert!(old == new || (measured && asked)),
+        Ok(true) => assert!(old != new && measured),
+        Ok(false) => assert!(old == new),
         Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && index != crate::win::user32::caption::GWL_EXSTYLE),
         Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(old != new && index == crate::win::user32::caption::GWL_EXSTYLE && (!captioned || menu)),
         Err(_) => panic!("他の拒む形は無い"),

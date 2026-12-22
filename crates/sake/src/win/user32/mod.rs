@@ -364,18 +364,14 @@ pub struct Window {
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
-    /// 題名の欄のアイコンを WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) で尋ねたか。Windows 実機 guest/dragaccept.golden:
-    /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
-    /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
-    pub caption_icons_asked: bool,
+    /// アイコンの覚えと、題名の欄のためにアイコンを尋ねたか。
+    pub icons: caption::Icons,
     /// 終了を止める理由を持つか (ShutdownBlockReasonCreate)。
     pub shutdown_reason: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
     pub menu: Option<menu::WindowMenu>,
-    /// WM_SETICON の ICON_BIG のアイコン (無ければ 0)。
-    pub big_icon: u32,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<u32>,
     /// スクロールバーの範囲の覚え。

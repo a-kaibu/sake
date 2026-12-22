@@ -2468,3 +2468,32 @@ name = "scrollbars"
 about = "縦横のスクロールバーの覚えの一生のゲスト (`guest/scrollbars.c`、体験版 c02c の Inno Setup の子): 隠れた重なるウィンドウに 69 通りの順で SetScrollInfo・GetScrollInfo・SetWindowPos を呼び、答え・最後のエラー・様式・届くメッセージを確かめる。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "iconown"
+about = "大きいアイコンに置くハンドルの種類のゲスト (`guest/iconown.c`、体験版 c02c の Inno Setup の子): 資源・標準・CreateIcon・壊したハンドルごとに、WM_SETICON・WM_GETICON の答えと最後のエラーを確かめる。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "seticon"
+about = "ウィンドウのアイコンの覚えの一生のゲスト (`guest/seticon.c`、体験版 c02c の Inno Setup の子): 大きいアイコンと小さいアイコンを 51 通りの順で置き、答え・最後のエラー・枠の変化の WM_GETICON を確かめる。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "wizform"
+about = "隠れたフォームのウィンドウのゲスト (`guest/wizform.c`、体験版 c02c の Inno Setup の子): WM_SETFONT・WM_SETICON・SetScrollInfo・隠れたまま動かす SetWindowPos の答えと、届くメッセージを確かめる。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "oncecreateicon"
+about = "CreateIcon・DestroyIcon が一度だけの GetSystemMetrics の準備を済ませないかを確かめるゲスト (`guest/oncecreateicon.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "iconclass"
+about = "アイコンの種類ごとの、クラスのアイコンのあるウィンドウを作る間の最後のエラーのゲスト (`guest/iconclass.c`)。"
+exit = 42
