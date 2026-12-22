@@ -13,3 +13,4 @@ if [ "$n" = cxxasync ]; then X+=(-fasync-exceptions); fi
 "$B/lld-link" -nologo -machine:x86 -subsystem:console -entry:entry -nodefaultlib -fixed:no -dynamicbase -Brepro -SAFESEH:NO "-out:$out/$n.exe" "$out/$n.obj" "$out/kernel32.lib" "$out/msvcrt.lib"
 done
 
+# 4

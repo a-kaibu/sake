@@ -108,10 +108,10 @@ struct Catching {
     /* 本体の中の try が書き換える、関数の本体の ESP。 */
     void *esp;
     ExceptionRecord *record;
-    void *context;
     struct Catching *outer;
     ExceptionRecord *before;
-    void *context_before;
+    /* 本体を呼んだときの ESP (call_body)。 */
+    void *called;
 };
 
 IMPORT void WINAPI RaiseException(DWORD code, DWORD flags, DWORD count, const DWORD *arguments);
@@ -269,52 +269,68 @@ static void close_catch(struct Catching *catching) {
     *body_esp(catching->frame) = catching->esp;
     data->catching = catching->outer;
     data->exception = catching->before;
-    data->exception_context = catching->context_before;
 }
 
-/* 二つの記録が同じ物を運ぶか。 */
-static int same_object(const ExceptionRecord *a, const ExceptionRecord *b) {
-    return is_cxx(a) && is_cxx(b) && a->info[1] == b->info[1];
-}
-
-/* catch の本体を抜けた (続ける所へか、例外 leaving で)。投げた物は、抜けていく例外の物でも外側の catch の物でもなければ片付ける。 */
-static void leave_catch(struct Catching *catching, const ExceptionRecord *leaving) {
+/* 投げ直しでなく catch の本体を抜けた (続ける所へか、他の例外で)。投げた物は、外側の catch の物でなければ片付ける。 */
+static void leave_catch(struct Catching *catching) {
     const struct Catching *outer;
     close_catch(catching);
-    if (!is_cxx(catching->record) || (leaving != NULL && same_object(leaving, catching->record))) {
+    if (!is_cxx(catching->record)) {
         return;
     }
     for (outer = catching->outer; outer != NULL; outer = outer->outer) {
-        if (same_object(outer->record, catching->record)) {
+        if (is_cxx(outer->record) && outer->record->info[1] == catching->record->info[1]) {
             return;
         }
     }
     destroy_thrown(catching->record);
 }
 
-static int handle_exception(ExceptionRecord *record, CxxFrame *frame, void *context, const FunctionInfo *info,
-                            const Try *within, Registration *mark);
+/* catch の本体 body を EBP = ebp で呼び、続ける所を返す。呼ぶ前の ESP を called に置く。abandon_body は、その ESP から、
+ * 本体を終えずに NULL を返させる。 */
+void *__cdecl call_body(void *body, void *ebp, void **called);
+__attribute__((noreturn)) void __cdecl abandon_body(void *called);
+__asm__(".text\n"
+        ".globl _call_body\n"
+        "_call_body:\n\t"
+        "pushl %ebp\n\t"
+        "pushl %ebx\n\t"
+        "pushl %esi\n\t"
+        "pushl %edi\n\t"
+        "movl 20(%esp), %eax\n\t"
+        "movl 24(%esp), %ebp\n\t"
+        "movl 28(%esp), %ecx\n\t"
+        "movl %esp, (%ecx)\n\t"
+        "call *%eax\n"
+        "1:\n\t"
+        "popl %edi\n\t"
+        "popl %esi\n\t"
+        "popl %ebx\n\t"
+        "popl %ebp\n\t"
+        "ret\n"
+        ".globl _abandon_body\n"
+        "_abandon_body:\n\t"
+        "movl 4(%esp), %esp\n\t"
+        "xorl %eax, %eax\n\t"
+        "jmp 1b\n");
 
-/* 本体の中で受けなかった投げ直し: 本体の後始末を済ませて catch を抜け、受けている例外をそのまま起こし直す。 */
-static void raise_again(ExceptionRecord *record, struct Catching *catching) {
-    const ExceptionRecord *held = catching->record;
-    unwind_frames(&catching->link, record);
-    unwind_states(catching->frame, catching->info, catching->within->high + 1);
-    close_catch(catching);
-    set_registrations(catching->link.next);
-    RaiseException(held->code, held->flags & EXCEPTION_NONCONTINUABLE, held->params, held->info);
-}
+static int handle_exception(ExceptionRecord *record, CxxFrame *frame, const FunctionInfo *info, const Try *within,
+                            Registration *mark);
 
-/* catch の本体の間の登録のハンドラ。 */
+/* catch の本体の間の登録のハンドラ。本体の中で受けなかった投げ直しは、本体の後始末を済ませて本体を終わらせ、受けている
+ * 例外を外へ探し続けさせる (enter_catch が戻る)。 */
 int __cdecl catching_handler(ExceptionRecord *record, struct Catching *catching, void *context, void *dispatcher) {
+    (void)context;
     (void)dispatcher;
     if ((record->flags & EXCEPTION_UNWIND) != 0) {
-        leave_catch(catching, record);
+        leave_catch(catching);
         return CONTINUE_SEARCH;
     }
-    handle_exception(record, catching->frame, context, catching->info, catching->within, &catching->link);
+    handle_exception(record, catching->frame, catching->info, catching->within, &catching->link);
     if (is_rethrow(record)) {
-        raise_again(record, catching);
+        unwind_frames(&catching->link, record);
+        unwind_states(catching->frame, catching->info, catching->within->high + 1);
+        abandon_body(catching->called);
     }
     return CONTINUE_SEARCH;
 }
@@ -330,10 +346,10 @@ __asm__(".text\n"
         "movl 8(%esp), %esp\n\t"
         "jmpl *%eax\n");
 
-/* 見つけた catch へ入る。mark は巻き戻す行き先の登録 (関数の登録か、外側の catch の本体の間の登録)。 */
-__attribute__((noreturn)) static void enter_catch(ExceptionRecord *record, CxxFrame *frame, void *context, const FunctionInfo *info,
-                                                 const Try *block, const Catch *handler, const CatchableType *type,
-                                                 ExceptionRecord *raised, Registration *mark) {
+/* 見つけた catch へ入る。mark は巻き戻す行き先の登録 (関数の登録か、外側の catch の本体の間の登録)。本体が投げ直したときだけ
+ * 戻り、例外は外へ探し続ける。 */
+static void enter_catch(ExceptionRecord *record, CxxFrame *frame, const FunctionInfo *info, const Try *block,
+                        const Catch *handler, const CatchableType *type, ExceptionRecord *raised, Registration *mark) {
     struct Catching catching;
     ThreadData *data;
     void *next;
@@ -353,17 +369,18 @@ __attribute__((noreturn)) static void enter_catch(ExceptionRecord *record, CxxFr
     catching.within = block;
     catching.esp = *body_esp(frame);
     catching.record = record;
-    catching.context = context;
     catching.outer = data->catching;
     catching.before = data->exception;
-    catching.context_before = data->exception_context;
     data->catching = &catching;
     data->exception = record;
-    data->exception_context = context;
     set_registrations(&catching.link);
-    next = (void *)call_in_frame(handler->body, &frame->ebp);
+    next = call_body(handler->body, &frame->ebp, &catching.called);
     set_registrations(catching.link.next);
-    leave_catch(&catching, NULL);
+    if (next == NULL) {
+        close_catch(&catching);
+        return;
+    }
+    leave_catch(&catching);
     continue_at(next, *body_esp(frame), &frame->ebp);
 }
 
@@ -375,9 +392,9 @@ static int covers(const Try *block, int state, const Try *within) {
     return block->low <= state && state <= block->high;
 }
 
-/* 例外を受ける catch を内側から探し、あれば入る (戻らない)。 */
-static int handle_exception(ExceptionRecord *record, CxxFrame *frame, void *context, const FunctionInfo *info,
-                            const Try *within, Registration *mark) {
+/* 例外を受ける catch を内側から探し、あれば入る。どれも受けないか、受けた catch が投げ直せば戻る。 */
+static int handle_exception(ExceptionRecord *record, CxxFrame *frame, const FunctionInfo *info, const Try *within,
+                            Registration *mark) {
     ExceptionRecord *raised = record;
     DWORD i;
     int cxx;
@@ -387,7 +404,6 @@ static int handle_exception(ExceptionRecord *record, CxxFrame *frame, void *cont
             return CONTINUE_SEARCH;
         }
         record = data->exception;
-        context = data->exception_context;
     }
     cxx = is_cxx(record);
     if (!cxx && record->code == BREAKPOINT_EXCEPTION) {
@@ -406,18 +422,18 @@ static int handle_exception(ExceptionRecord *record, CxxFrame *frame, void *cont
                 int k;
                 for (k = 0; k < thrown->types->count; k++) {
                     if (catches_type(handler, thrown->types->types[k], thrown)) {
-                        enter_catch(record, frame, context, info, block, handler, thrown->types->types[k], raised, mark);
+                        enter_catch(record, frame, info, block, handler, thrown->types->types[k], raised, mark);
                     }
                 }
             } else if (catches_all(handler) && (handler->adjectives & CATCH_ONLY_CXX) == 0) {
-                enter_catch(record, frame, context, info, block, handler, NULL, raised, mark);
+                enter_catch(record, frame, info, block, handler, NULL, raised, mark);
             }
         }
     }
     return CONTINUE_SEARCH;
 }
 
-int __cdecl cxx_frame_handler(const FunctionInfo *info, ExceptionRecord *record, CxxFrame *frame, void *context) {
+int __cdecl cxx_frame_handler(const FunctionInfo *info, ExceptionRecord *record, CxxFrame *frame) {
     DWORD magic = info->magic & 0x1FFFFFFFu;
     if (magic < CXX_MAGIC || magic > CXX_MAGIC_LAST) {
         terminate();
@@ -433,7 +449,7 @@ int __cdecl cxx_frame_handler(const FunctionInfo *info, ExceptionRecord *record,
     if (magic > CXX_MAGIC && info->specification != NULL) {
         CrtUnsupported("__CxxFrameHandler", "例外の指定 (throw(型)) を持つ関数");
     }
-    return handle_exception(record, frame, context, info, NULL, &frame->link);
+    return handle_exception(record, frame, info, NULL, &frame->link);
 }
 
 /* 登録のハンドラは EAX の関数の表と、cdecl の四つの引数 (記録、登録、CONTEXT、配送の文脈) で飛んでくる。 */
@@ -441,12 +457,11 @@ __asm__(".text\n"
         ".globl ___CxxFrameHandler\n"
         "___CxxFrameHandler:\n\t"
         "cld\n\t"
-        "pushl 12(%esp)\n\t"
-        "pushl 12(%esp)\n\t"
-        "pushl 12(%esp)\n\t"
+        "pushl 8(%esp)\n\t"
+        "pushl 8(%esp)\n\t"
         "pushl %eax\n\t"
         "call _cxx_frame_handler\n\t"
-        "addl $16, %esp\n\t"
+        "addl $12, %esp\n\t"
         "ret\n"
         ".safeseh ___CxxFrameHandler\n");
 

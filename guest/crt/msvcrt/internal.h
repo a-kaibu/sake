@@ -80,10 +80,18 @@ typedef struct {
 /* 登録のハンドラの答え (EXCEPTION_DISPOSITION)。 */
 #define CONTINUE_EXECUTION 0
 #define CONTINUE_SEARCH 1
-/* 未処理の例外の関数と __except の式の答え (EXCEPTION_CONTINUE_EXECUTION)。 */
+/* __except の式の答え (EXCEPTION_CONTINUE_SEARCH・EXCEPTION_CONTINUE_EXECUTION)。 */
+#define CONTINUE_SEARCH_FILTER 0
 #define CONTINUE_EXECUTION_FILTER (-1)
 __attribute__((noreturn)) void abort(void);
 void _amsg_exit(int number);
+
+/* ThreadData の actions の番号。SIGILL の関数は、不正な命令と特権命令の例外で別々に置く。 */
+#define ACTION_FPE 0
+#define ACTION_ILL 1
+#define ACTION_PRIVILEGED 2
+#define ACTION_SEGV 3
+#define ACTION_COUNT 4
 
 /* スレッドごとのデータ (thread.c)。 */
 typedef struct {
@@ -96,17 +104,16 @@ typedef struct {
     /* strerror が書く文 (msvcrt の _errmsg と同じ 134 バイト)。 */
     char message[134];
     /* SIGFPE・SIGILL・SIGSEGV の関数。 */
-    Handler actions[3];
+    Handler actions[ACTION_COUNT];
     /* gmtime・localtime が書く struct tm (秒・分・時・日・月・年・曜日・年の中の日・夏時間の 9 欄)。 */
     int calendar[9];
     /* strtok の続きの位置。 */
     char *token;
     /* _XcptFilter が関数を呼ぶ間の EXCEPTION_POINTERS (無ければ NULL)。 */
     void *pointers;
-    /* 動いている catch の本体 (内側から) と、`throw;` が投げ直す例外の記録と CONTEXT (cxx.c)。 */
+    /* 動いている catch の本体 (内側から) と、`throw;` が投げ直す例外の記録 (cxx.c)。 */
     struct Catching *catching;
     ExceptionRecord *exception;
-    void *exception_context;
 } ThreadData;
 ThreadData *thread_data(void);
 void set_errno(int value);

@@ -3,10 +3,12 @@
  * _isatty・_get_osfhandle):
  *
  * - __except の式の三つの答え、内側から外側への順、__finally の順と、正常に抜けたかの印。
- * - __finally の中で起きた例外を、同じ関数と外の関数の __except で受けること。
+ * - __finally の中で起きた例外を、同じ関数と外の関数の __except で受けること。残りの
+ *   __finally も抜けること。
  * - _XcptFilter: 合図の関数が無いとき・SIG_IGN・関数のあるときの答えと、関数が SIG_DFL へ戻ること、浮動小数点数の番号。
+ *   未処理の例外の関数は呼ばない。
  * - __dllonexit は表を一つずつ広げる。
- * - _controlfp の読み書きと、CPU の制御語。
+ * - _controlfp の読み書きと、x87 と SSE の制御語。
  * - 標準の番号と開いたファイルの _isatty・_get_osfhandle と、開いていない番号の errno。
  *
  * sake では sake の msvcrt.dll、Windows 実機では OS の msvcrt.dll を使い、標準出力と終了コードを比べる。
@@ -188,6 +190,15 @@ static int filter_signal(void *pointers) {
             say("filter.left", signal(numbers[n], (void(__cdecl *)(int))0) != 0);
         }
     }
+    /* SIGILL の関数は、不正な命令と特権命令の例外で別々に外れる。raise が外すのは不正な命令の方。 */
+    signal(4, (void(__cdecl *)(int))(void *)on_signal);
+    say("filter.first", _XcptFilter(0xC0000096u, pointers));
+    say("filter.second", _XcptFilter(0xC0000096u, pointers));
+    say("filter.other", _XcptFilter(0xC000001Du, pointers));
+    signal(4, (void(__cdecl *)(int))(void *)on_signal);
+    say("filter.raise", raise(4));
+    say("filter.illegal", _XcptFilter(0xC000001Du, pointers));
+    say("filter.privileged", _XcptFilter(0xC0000096u, pointers));
     return 1;
 }
 

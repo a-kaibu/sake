@@ -65,13 +65,13 @@ static Handler *action_of(int number) {
         return &terminate_action;
     case SIGFPE:
         data = thread_data();
-        return &data->actions[0];
+        return &data->actions[ACTION_FPE];
     case SIGILL:
         data = thread_data();
-        return &data->actions[1];
+        return &data->actions[ACTION_ILL];
     case SIGSEGV:
         data = thread_data();
-        return &data->actions[2];
+        return &data->actions[ACTION_SEGV];
     default:
         return NULL;
     }
@@ -98,6 +98,9 @@ Handler signal(int number, Handler action) {
     }
     old = *slot;
     *slot = action;
+    if (number == SIGILL) {
+        thread_data()->actions[ACTION_PRIVILEGED] = action;
+    }
     return old;
 }
 

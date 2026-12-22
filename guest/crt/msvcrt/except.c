@@ -182,46 +182,46 @@ int __cdecl _except_handler3(ExceptionRecord *record, TryFrame *frame, void *con
 }
 __asm__(".safeseh __except_handler3\n");
 
-/* 起動の部品の __except の式: SEH の例外を signal の合図にする。置いた関数が無ければ未処理の例外の関数へ回す。 */
+/* 起動の部品の __except の式: SEH の例外を signal の合図にする。置いた関数が無ければ 0 で、例外は外へ探し続ける。 */
 
-IMPORT LONG WINAPI UnhandledExceptionFilter(ExceptionPointers *pointers);
-
-/* 例外の番号と、それを受ける合図と、SIGFPE の二つ目の引数 (float.h の _FPE_*)。 */
+/* 例外の番号と、それを受ける合図の関数を置く所 (ThreadData の actions の番号) と、SIGFPE の二つ目の引数 (float.h の _FPE_*)。 */
 static const struct {
     DWORD code;
-    int number;
+    int action;
     int detail;
 } signalled[] = {
-    {0xC0000005u, 11, 0},    {0xC000001Du, 4, 0},     {0xC0000096u, 4, 0},     {0xC000008Du, 8, 0x82},
-    {0xC000008Eu, 8, 0x83},  {0xC000008Fu, 8, 0x86},  {0xC0000090u, 8, 0x81},  {0xC0000091u, 8, 0x84},
-    {0xC0000092u, 8, 0x8A},  {0xC0000093u, 8, 0x85},
+    {0xC0000005u, ACTION_SEGV, 0},      {0xC000001Du, ACTION_ILL, 0},       {0xC0000096u, ACTION_PRIVILEGED, 0},
+    {0xC000008Du, ACTION_FPE, 0x82},    {0xC000008Eu, ACTION_FPE, 0x83},    {0xC000008Fu, ACTION_FPE, 0x86},
+    {0xC0000090u, ACTION_FPE, 0x81},    {0xC0000091u, ACTION_FPE, 0x84},    {0xC0000092u, ACTION_FPE, 0x8A},
+    {0xC0000093u, ACTION_FPE, 0x85},
 };
 
 int _XcptFilter(DWORD code, ExceptionPointers *pointers) {
     ThreadData *data = thread_data();
     size_t i;
     for (i = 0; i < sizeof signalled / sizeof signalled[0]; i++) {
-        if (signalled[i].code == code) {
-            Handler *slot = &data->actions[signalled[i].number == 8 ? 0 : signalled[i].number == 4 ? 1 : 2];
-            Handler action = *slot;
-            void *before;
-            if (action == (Handler)0) {
-                break;
-            }
-            if (action == (Handler)1) {
-                return CONTINUE_EXECUTION_FILTER;
-            }
-            before = data->pointers;
-            data->pointers = pointers;
-            *slot = (Handler)0;
-            if (signalled[i].number == 8) {
-                ((void(__cdecl *)(int, int))(void *)action)(8, signalled[i].detail);
-            } else {
-                action(signalled[i].number);
-            }
-            data->pointers = before;
+        Handler *slot = &data->actions[signalled[i].action];
+        Handler action = *slot;
+        void *before;
+        if (signalled[i].code != code) {
+            continue;
+        }
+        if (action == SIG_DFL) {
+            return CONTINUE_SEARCH_FILTER;
+        }
+        if (action == SIG_IGN) {
             return CONTINUE_EXECUTION_FILTER;
         }
+        before = data->pointers;
+        data->pointers = pointers;
+        *slot = SIG_DFL;
+        if (signalled[i].action == ACTION_FPE) {
+            ((void(__cdecl *)(int, int))(void *)action)(SIGFPE, signalled[i].detail);
+        } else {
+            action(signalled[i].action == ACTION_SEGV ? SIGSEGV : SIGILL);
+        }
+        data->pointers = before;
+        return CONTINUE_EXECUTION_FILTER;
     }
-    return (int)UnhandledExceptionFilter(pointers);
+    return CONTINUE_SEARCH_FILTER;
 }
