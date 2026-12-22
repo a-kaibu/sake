@@ -130,7 +130,7 @@ impl Rasterizer {
     /// 装置が IDirect3D7 の持ち主の DirectDraw のインターフェイスに持つ参照の数。
     ///
     /// # 契約
-    /// - 後: ソフトウェアの装置は 6、HAL の装置は 7 @test(sake::guests ddshare::the_default_host_matches_windows)
+    /// - 後: ソフトウェアの装置は 6、HAL の装置は 7 @kani(ddraw_device_holds) @test(sake::guests ddshare::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
     #[flux_rs::spec(fn(Self) -> u32)]
@@ -204,11 +204,12 @@ pub(crate) struct VertexBuffer7 {
 /// テクスチャのステージのステートの既定 (実機: d3d7tss.golden)。COLOROP (1) は段 0 が
 /// MODULATE (4) で他は DISABLE (1)、ALPHAOP (4) は段 0 が SELECTARG1 (2) で他は DISABLE、
 /// COLORARG1 (2) は TEXTURE (2)、COLORARG2 (3) は CURRENT (1)、ALPHAARG1 (5)・ALPHAARG2 (6) も
-/// 同じ形、アドレッシング (12 から 14) は WRAP (1)、フィルタ (16 から 18) は POINT (1)。
+/// 同じ形、アドレッシング (12 から 14) は WRAP (1)、フィルタ (16 から 18) は POINT (1)。0 は 0xffffffff、
+/// MAXANISOTROPY (21) は 1 (実機: d3d7halcopy.golden の tss)。
 ///
 /// # 契約
 /// - 拒む: 失敗しない
-/// - 後: 段とステートの既定の値
+/// - 後: 段とステートの既定の値 @kani(ddraw_stage_defaults)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -222,8 +223,9 @@ pub(crate) const fn texstate_default(stage: u32, state: u32) -> u32 {
                 1
             }
         }
+        0 => 0xffff_ffff,
         2 | 5 => 2,
-        3 | 6 | 12..=14 | 16..=18 => 1,
+        3 | 6 | 12..=14 | 16..=18 | 21 => 1,
         _ => 0,
     }
 }

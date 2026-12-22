@@ -5,7 +5,7 @@
 use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, write_out};
 use super::refs::{core_of, drop_ref, lend, retain};
-use super::d3d::{any_device7, any_device7_mut, device7, device7_mut};
+use super::d3d::{any_device7, any_device7_mut, device7, measured7};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
@@ -76,13 +76,24 @@ pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage
     if out == 0 {
         return Err(unsupported(API, DdrawCase::NullOut));
     }
-    let dev = device7(ctx.dll(), API, this)?;
+    let dev = measured7(ctx.dll(), API, this)?;
     let value = dev
         .texstates
         .iter()
         .find(|(at, st, _)| *at == stage && *st == index).map_or_else(|| super::texstate_default(stage, index), |(_, _, v)| *v);
     write_out(ctx, API, out, &value.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
+}
+
+/// ステート `index` への書き込みで変わるステート。
+///
+/// # 契約
+/// - 後: ADDRESS (12) は自らと両軸 (13・14)、他は自らだけ (実機: d3d7tss.golden の uvlegacy-u13) @kani(ddraw_stage_writes)
+///
+/// 篩型で絞らない: 番号はどの値でも (選ぶだけ)
+#[flux_rs::spec(fn(u32) -> [Option<u32>; 3])]
+pub(super) const fn written(index: u32) -> [Option<u32>; 3] {
+    if index == 12 { [Some(12), Some(13), Some(14)] } else { [Some(index), None, None] }
 }
 
 /// # 契約
@@ -95,14 +106,13 @@ pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, index, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetTextureStageState";
-    let dev = device7_mut(ctx.dll_mut(), API, this)?;
-    // ADDRESS (12) はレガシーで両軸に効く (実機: d3d7tss.golden の uvlegacy-u13)
-    let indices: &[u32] = if index == 12 { &[12, 13, 14] } else { &[index] };
-    for ix in indices {
-        if let Some(entry) = dev.texstates.iter_mut().find(|(at, st, _)| *at == stage && *st == *ix) {
+    measured7(ctx.dll(), API, this)?;
+    let dev = any_device7_mut(ctx.dll_mut(), API, this)?;
+    for ix in written(index).into_iter().flatten() {
+        if let Some(entry) = dev.texstates.iter_mut().find(|(at, st, _)| *at == stage && *st == ix) {
             entry.2 = value;
         } else {
-            dev.texstates.push((stage, *ix, value));
+            dev.texstates.push((stage, ix, value));
         }
     }
     Ok(Reply::Return(DD_OK))

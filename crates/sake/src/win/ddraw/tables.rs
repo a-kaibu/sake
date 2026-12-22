@@ -4,6 +4,8 @@
 //! RGB Emulation はマシンに依らず、HAL・T&L HAL はハードウェアに依る値で、sake は測定したマシンの
 //! ふるまいを真似る。
 
+use super::Rasterizer;
+
 /// 列挙する一つの装置。
 pub(super) struct Device7 {
     /// 装置の名 (DeviceName)。末尾に 0。
@@ -81,10 +83,26 @@ pub(super) const GUID_REF: [u8; 16] = [0x43, 0x66, 0x93, 0x50, 0xe9, 0x13, 0xd1,
 /// IID_IDirect3DNullDevice — 描かない装置。
 pub(super) const GUID_NULL: [u8; 16] = [0x22, 0xdf, 0x67, 0x87, 0xcc, 0xba, 0xd1, 0x11, 0x89, 0x69, 0x00, 0xa0, 0xc9, 0x06, 0x29, 0xa8];
 
+/// 描く仕組み `rasterizer` の装置を作ったときの、レンダーステート `index` の値。
+///
+/// # 契約
+/// - 拒む: 無効なステートと 256 以上は `None`
+/// - 後: 既定の値。HAL では 2 と 40 が 0xffffffff で、他は RGB Emulation と同じ @test(sake::guests d3d7halcopy::the_default_host_matches_windows) @kani(ddraw_state_defaults)
+///
+/// 篩型で絞らない: 番号はどの値でも (届かなければ None で返す全関数)
+#[flux_rs::spec(fn(Rasterizer, usize) -> Option<u32>)]
+pub(super) fn state_default(rasterizer: Rasterizer, index: usize) -> Option<u32> {
+    let value = STATE_DEFAULTS.get(index).copied().flatten()?;
+    Some(match (rasterizer, index) {
+        (Rasterizer::Hal | Rasterizer::Tnl, 2 | 40) => 0xffff_ffff,
+        _ => value,
+    })
+}
+
 /// レンダーステートの既定値 (d3d7dev.golden の rgb rs* — このマシンの実機測定。
 /// マシン非依存で kikizake の golden と一致)。`None` は無効なステートで、読むのも書くのも E_INVALIDARG。
 #[rustfmt::skip]
-pub(super) const STATE_DEFAULTS: [Option<u32>; 256] = [
+const STATE_DEFAULTS: [Option<u32>; 256] = [
     Some(0xFFFF_FFFF),
     None,
     Some(0x0000_0000),

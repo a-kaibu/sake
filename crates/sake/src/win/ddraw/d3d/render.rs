@@ -157,11 +157,14 @@ fn bind_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, nex
     Ok(())
 }
 
+/// 縦か横が 2 のべきでないテクスチャで描いたときの答え。
+const D3DERR_TEXTURE_SIZE: u32 = 0x8876_02d1;
+
 /// 頂点の列を種類にしたがって帯へ描く。DrawPrimitive と DrawIndexedPrimitive の共有の尾部。
 ///
 /// # 契約
 /// - 拒む: 主面の描画先なら `End`
-/// - 後: 描画先へプリミティブを塗り、直接使った頂点バッファを装置が保持する
+/// - 後: 描画先へプリミティブを塗り、直接使った頂点バッファを装置が保持する。縦か横が 2 のべきでないテクスチャなら何も描かず 0x887602d1
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯の読み書きや前の頂点バッファの解放の途中で止まる
 ///
@@ -206,6 +209,12 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let segments = segments_of(primtype, verts);
     let triangles = triangles_of(primtype, verts);
     let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map_or(0, |(_, h)| *h);
+    if let Ok(texture) = surface(ddraw, api, tex_handle)
+        && !(texture.plane.width().is_power_of_two() && texture.plane.height().is_power_of_two())
+    {
+        // 実機: RGB Emulation は、縦か横が 2 のべきでないテクスチャでは何も描かない (d3d7halcopy.golden の rgb.odd)。
+        return Ok(Reply::Return(D3DERR_TEXTURE_SIZE));
+    }
     let key_enabled = dev.states.get(41).copied().unwrap_or(0) != 0;
     let mut tex_band = None;
     if tex_handle != 0

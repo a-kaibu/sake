@@ -103,10 +103,13 @@ ddraw_blt_plan	1	Blt の plan: 全ての 32 ビットの旗、任意の DDBLTFX�
 ddraw_callback_depth	1	記述の二つの形
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
 ddraw_color_key_flags	1	key_flags: 全ての 32 ビットの旗
+ddraw_device_holds	1	描く仕組みの四つ
 ddraw_device_keys_match_one_color	9	Key::device と drops: 色の全ての形式の組 (番号の面からを除く) と、全ての 32 ビットのキーと画素
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
 ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩形と点
 ddraw_fast_key	1	BltFast の WAIT・転送元・宛先の指定 8 通りと任意の転送元のキー (未設定を含む)。キーの選択とエラーだけ。矩形・クリッパ・転送を除く
+ddraw_hal_edges_are_half_a_pixel_early	1	16 ビットの整数の境の全て、戻りは f32 の全てのビット
+ddraw_hal_texels_come_back	1	大きさ 800・600・40・32 の全ての境、戻りは f32 の全てのビット
 ddraw_hardware_transform	1	236 バイトの全ての値
 ddraw_keys_fit_the_pixel	1	Format::keyed: 全ての 32 ビットの値と全ての形式
 ddraw_lending_then_dropping_keeps_the_count	1	lent と dropped: 全ての 32 ビットの参照の数と、渡す数。オブジェクトの表とゲストへの書き込みを除く
@@ -121,7 +124,11 @@ ddraw_palette_spans_stay_inside	1	Palette::span: 全ての 32 ビットの色数
 ddraw_palettes_fit_indexed_surfaces	1	Palette::fits: 全ての 32 ビットの性質と全ての形式
 ddraw_returnable_dc	1	貸した DC の有無と、任意の 32 ビットのハンドルの組。DC を消すことを除く
 ddraw_scaled_pixels_stay_in_the_source	1	scale_index: 五つの写像と、255 までの全ての大きさの組と番号
+ddraw_scenes_open_and_close	1	シーンの中と外、入ると出るの四つの組
+ddraw_stage_defaults	1	段とステートの u32 全域
+ddraw_stage_writes	1	ステートの番号の u32 全域
 ddraw_standard_colors_keep_their_channels	1	quad_of_rgb: 全ての 32 ビットの色。DC とビットマップの作成を除く
+ddraw_state_defaults	1	ステートの全ての番号とハードウェアの装置の二つ
 ddraw_surface_plans_are_consistent	36	CreateSurface の plan: 全ての版、任意の旗・性質 (caps と caps2)・大きさ・段と裏の面の数、R5G6B5 と 16 ビットの深度の形式。ほかの形式の表と面の作成を除く
 ddraw_tints_keep_each_channel	9	Tint::new と apply: 色の全ての形式の組 (番号の面へを除く) と、全ての 32 ビットの画素
 ddraw_versions_agree_on_their_records	1	form・caps_words・attached・surface・form_of: 面と描画の全ての版と、任意の 32 ビットの記述の大きさ
