@@ -3,7 +3,7 @@
 //! Windows は筆の種類を確かめず、一色の筆にも網かけの関数が (逆も) 答える。その値も実機 (guest/gdipbrush.golden) で測り、
 //! 筆の欄 ([`Brush`]) として持つ。グラデーションの筆 ([`line`]・[`path_gradient`]) と絵の筆 ([`texture`]) との取り違えは、筆の外を読み書きするので止める。どの関数も最後のエラーを変えない。
 
-mod blend;
+pub(super) mod blend;
 mod kind;
 pub(super) mod line;
 pub(super) mod path_gradient;
@@ -75,11 +75,11 @@ pub(in crate::win) enum Brush {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Hatch {
     /// 形の番号 (`GpHatchStyle`)。
-    style: u32,
+    pub(super) style: u32,
     /// 線の色 (ARGB)。
-    fore: u32,
+    pub(super) fore: u32,
     /// 地の色 (ARGB)。
-    back: u32,
+    pub(super) back: u32,
 }
 
 impl Hatch {
