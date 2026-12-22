@@ -138,11 +138,14 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
         let layout = Layout::new(width, -height, Depth::Rgb32).unwrap();
         let mut expected: Vec<_> = (0..layout.width().saturating_mul(layout.height()))
             .map(|_| from_raw(next(), Depth::Rgb32, &[]).unwrap()).collect();
-        let device = Device { width: layout.width(), height: layout.height(), format: Format::Screen, pixels: expected.clone(), spare: None };
+        let device = Device { width: layout.width(), height: layout.height(), format: Format::Screen, pixels: expected.clone(), spare: crate::win::gdi32::Spare::Zero };
         let bitmap = gdi32.insert(Object::Bitmap(Bitmap::Device(device.clone()), None)).unwrap();
         let untouched = gdi32.insert(Object::Bitmap(Bitmap::Device(device.clone()), None)).unwrap();
         let pixels = Pixels::Device { bitmap, layout, format: Format::Screen };
         let coord = |x| i64::from(x % 31).saturating_sub(8);
+        // 塗った後の上の 8 ビット。値の分かる塗りで 0 でない値を書くまでは全て 0 のまま。
+        let mut tops = vec![Some(0u8); expected.len()];
+        let mut painted = false;
 
         for round in 0..160 {
             let rect = if round % 8 == 0 {
@@ -157,32 +160,39 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
             ];
             let raw = next();
             let color = from_raw(raw, Depth::Rgb32, &[]).unwrap();
+            let top = (round % 3 != 0).then(|| raw.to_be_bytes()[0]);
             for part in clip.map(|area| area.intersect(layout.bounds()).intersect(rect)) {
                 if !part.is_empty() {
-                    fill_color_device(&mut gdi32, &pixels, bitmap, part, color).unwrap();
+                    fill_color_device(&mut gdi32, &pixels, bitmap, part, color, top).unwrap();
+                    painted |= top.is_some_and(|top| top != 0);
                 }
             }
 
-            for (at, old) in expected.iter_mut().enumerate() {
+            for (at, (old, old_top)) in expected.iter_mut().zip(&mut tops).enumerate() {
                 let stride = usize::try_from(layout.width()).unwrap();
                 let (x, y) = (i64::try_from(at % stride).unwrap(), i64::try_from(at / stride).unwrap());
                 if rect.contains(x, y) && clip.iter().any(|r| r.contains(x, y)) {
+                    if painted {
+                        *old_top = top;
+                    }
                     let prior = to_raw(*old, Depth::Rgb32, &[]).unwrap();
                     *old = from_raw(rop3(PATCOPY, raw, 0, prior), Depth::Rgb32, &[]).unwrap();
                 }
             }
-            assert_eq!(gdi32.device_mut(bitmap).unwrap().pixels, expected);
+            let now = gdi32.device_mut(bitmap).unwrap();
+            assert_eq!(now.pixels, expected);
+            assert_eq!((0..tops.len()).map(|at| now.spare_of(at)).collect::<Vec<_>>(), tops);
             assert_eq!(gdi32.bitmap(untouched), Some(&Bitmap::Device(device.clone())));
         }
 
         // 不正な行と、正しい範囲でも末尾の画素が無い帯は、前の画素も書き換えない。
         let color = Rgb { red: 0xF1, green: 0x92, blue: 0x63 };
         let outside = Area { left: 0, top: 0, right: 1, bottom: i64::MAX };
-        assert!(fill_color_device(&mut gdi32, &pixels, bitmap, outside, color).is_err());
+        assert!(fill_color_device(&mut gdi32, &pixels, bitmap, outside, color, Some(1)).is_err());
         assert_eq!(gdi32.device_mut(bitmap).unwrap().pixels, expected);
         let _ = expected.pop();
         let _ = gdi32.device_mut(bitmap).unwrap().pixels.pop();
-        assert!(fill_color_device(&mut gdi32, &pixels, bitmap, layout.bounds(), color).is_err());
+        assert!(fill_color_device(&mut gdi32, &pixels, bitmap, layout.bounds(), color, Some(1)).is_err());
         assert_eq!(gdi32.device_mut(bitmap).unwrap().pixels, expected);
     }
 }

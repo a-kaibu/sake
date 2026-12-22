@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 description = "既存のアプリケーションバイナリを別の OS・CPU の上で動かすランタイム: ローダ、OS 互換層、サービス、ホスト接続、実行統括"
 
-# 依存は architecture.toml の表 (篩型の注釈の flux-rs、kome、sake-cpu、C のランタイムの DLL sake-crt、記録の照合のハッシュ sha2) だけ。sake-lint の ARCH001-dependencies が照合する。
+# 依存は architecture.toml の表 (篩型の注釈の flux-rs、kome、sake-cpu、C のランタイムの DLL sake-crt、記録の照合のハッシュ sha2、フォントの命令の skrifa) だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
 flux-rs.workspace = true
 sake-guestmem.workspace = true
@@ -17,6 +17,7 @@ sake-cpu.workspace = true
 sha2.workspace = true
 sake-meter.workspace = true
 libm.workspace = true
+skrifa.workspace = true
 
 # ビルドの識別 (build.rs) のハッシュ。
 [build-dependencies]
