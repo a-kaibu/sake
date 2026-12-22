@@ -2,6 +2,7 @@
 //! guest/seek.c・guest/seekex.c・guest/fileinfo.c の縦断試験。
 
 use super::{FILE_TYPE_CHAR, FILE_TYPE_PIPE, Kernel32Case, Object, file_type, join, moved, split};
+use crate::win::handles::ThreadRef;
 use crate::host::Stream;
 
 /// 分けた半分は元の値の下と上で、繋げば元に戻る。
@@ -26,7 +27,7 @@ fn file_types() {
     for other in [Object::Desktop, Object::Station] {
         assert_eq!(file_type(Some(other)), Err(Kernel32Case::RegistryKeyHandle));
     }
-    for own in [None, Some(Object::Thread(value)), Some(Object::Process(value))] {
+    for own in [None, Some(Object::Thread(ThreadRef { id: value, access: value })), Some(Object::Process(value))] {
         assert_eq!(file_type(own), Ok(None));
     }
 }

@@ -1,4 +1,4 @@
-//! SID とトークンの所属 (advapi32 の `AllocateAndInitializeSid`・`CheckTokenMembership`・`FreeSid`)。
+//! SID とトークンの所属 (advapi32 の `AllocateAndInitializeSid`・`CheckTokenMembership`・`FreeSid`・`GetSidSubAuthority`)。
 //!
 //! sake のプロセスのトークンは、Windows 実機 808 の管理者に上げていない普段の利用者 (UAC の分けたトークン) と同じ所属を見せる
 //! (guest/sidcheck.golden): 組み込みの Users (S-1-5-32-545) には入り、Administrators (S-1-5-32-544、拒むためだけの組) と
@@ -23,10 +23,11 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// SID とトークンの関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Advapi32, "AllocateAndInitializeSid", allocate_and_initialize_sid),
     api!(Advapi32, "CheckTokenMembership", check_token_membership),
     api!(Advapi32, "FreeSid", free_sid),
+    api!(Advapi32, "GetSidSubAuthority", get_sid_sub_authority),
 ];
 
 /// SID の版 (SID_REVISION)。
@@ -170,4 +171,30 @@ fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (u32,)) -> Result<Reply, En
         return Err(unsupported(API, Advapi32Case::NotAllocatedSid));
     }
     Ok(Reply::Return(0))
+}
+
+/// 番地 `sid` の SID の、番号 `index` の部分の番地。
+///
+/// # 契約
+/// - 後: 頭の 8 バイトと番号ごとの 4 バイトだけ先 (部分の数と番号は確かめず、番号 256 も丸めない) @kani(advapi_sub_authority) @test(sake::guests tokenlevel::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 引数はどの値でも (番地は 32 ビットで回す)
+#[flux_rs::spec(fn(u32, u32) -> u32)]
+const fn sub_authority_at(sid: u32, index: u32) -> u32 {
+    sid.wrapping_add(8).wrapping_add(index.wrapping_mul(4))
+}
+
+/// `GetSidSubAuthority(SID, 番号)`。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: [`sub_authority_at`] の番地を返し、最後のエラーを 0 にする (SID は読まない。guest/tokenlevel.golden の part*) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests sids::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32)) -> Result<Reply, End>)]
+fn get_sid_sub_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, index): (u32, u32)) -> Result<Reply, End> {
+    ctx.set_last_error(WinError::SUCCESS)?;
+    Ok(Reply::Return(sub_authority_at(sid, index)))
 }

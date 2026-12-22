@@ -958,6 +958,12 @@ kani = "sid_places"
 domain = "全ての部分の数と番号での、SID の大きさと部分の場所"
 
 [[check]]
+apis = ["advapi32!GetSidSubAuthority"]
+clauses = []
+kani = "advapi_sub_authority"
+domain = "全ての SID の番地と番号"
+
+[[check]]
 apis = ["advapi32!GetTokenInformation", "advapi32!OpenProcessToken"]
 clauses = []
 kani = "advapi_token_answer"
@@ -3280,7 +3286,7 @@ kani = "console_pages"
 domain = "任意の 16 ビットのサブシステムと地域の設定のすべて"
 
 [[check]]
-apis = ["kernel32!GetCurrentDirectoryW", "kernel32!GetSystemDirectoryA", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetTempPathA"]
+apis = ["kernel32!GetCurrentDirectoryW", "kernel32!GetSystemDirectoryA", "kernel32!GetSystemDirectoryW", "kernel32!GetSystemWindowsDirectoryA", "kernel32!GetSystemWindowsDirectoryW", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetSystemWow64DirectoryW", "kernel32!GetTempPathA", "kernel32!GetWindowsDirectoryW"]
 clauses = []
 kani = "directory_name_answer"
 domain = "GetSystemDirectoryA などの書くか・返す値の決め方 directory_answer の全 u32 入力。ゲストのメモリへの書き込みと名前そのものは guest/windir.c の縦断試験。"
@@ -3576,12 +3582,6 @@ apis = ["kernel32!GetSystemDefaultLCID", "kernel32!GetUserDefaultLangID"]
 clauses = []
 kani = "default_locale_of_code_page"
 domain = "GetSystemDefaultLCID と GetUserDefaultLangID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
-
-[[check]]
-apis = ["kernel32!GetSystemDirectoryA", "kernel32!GetSystemDirectoryW", "kernel32!GetSystemWindowsDirectoryA", "kernel32!GetSystemWindowsDirectoryW", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetSystemWow64DirectoryW", "kernel32!GetTempPathA", "kernel32!GetWindowsDirectoryW"]
-clauses = []
-kani = "directory_name_answer"
-domain = "GetSystemDirectoryA などの書くか・返す値の決め方 directory_answer の全 u32 入力。ゲストのメモリへの書き込みと名前そのものは guest/windir.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!GetSystemInfo"]

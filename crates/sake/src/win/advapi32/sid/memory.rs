@@ -18,13 +18,12 @@ use crate::win::error::WinError;
 use super::{REVISION, sid_len};
 
 /// メモリの中の SID の関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 8] = [
     api!(Advapi32, "CopySid", copy_sid),
     api!(Advapi32, "EqualSid", equal_sid),
     api!(Advapi32, "GetLengthSid", get_length_sid),
     api!(Advapi32, "GetSidIdentifierAuthority", get_sid_identifier_authority),
     api!(Advapi32, "GetSidLengthRequired", get_sid_length_required),
-    api!(Advapi32, "GetSidSubAuthority", get_sid_sub_authority),
     api!(Advapi32, "GetSidSubAuthorityCount", get_sid_sub_authority_count),
     api!(Advapi32, "InitializeSid", initialize_sid),
     api!(Advapi32, "IsValidSid", is_valid_sid),
@@ -43,18 +42,6 @@ pub(super) const MOST_SUB_AUTHORITIES: u8 = 15;
 #[flux_rs::spec(fn(u8, u8) -> bool)]
 pub(in crate::win::advapi32) const fn valid(revision: u8, count: u8) -> bool {
     revision & 0xF == REVISION && count <= MOST_SUB_AUTHORITIES
-}
-
-/// 部分の数 `count` の SID の、部分 `index` の場所 (先頭からのバイト)。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 頭の後の 4 バイトずつで、数を超える番号もそのまま数える (32 ビットで回る) @kani(sid_places) @test(sake::guests sids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(u32) -> u32)]
-const fn part_at(index: u32) -> u32 {
-    index.wrapping_mul(4).wrapping_add(8)
 }
 
 /// 番地 `sid` の正しい SID のバイト。確かめてから読む関数が使う。
@@ -265,18 +252,6 @@ fn equal_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (one, two): (Va, Va)) -> Result<Re
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]
 fn get_sid_identifier_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (u32,)) -> Result<Reply, End> {
     ctx.fail(WinError::SUCCESS, sid.wrapping_add(2))
-}
-
-/// # 契約
-/// - 拒む: kome の失敗は `End`
-/// - 後: 部分 `index` の番地 ([`part_at`])。SID を読まず、数を超える番号も断らずに、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests tokenlevel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_sid_sub_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, index): (u32, u32)) -> Result<Reply, End> {
-    ctx.fail(WinError::SUCCESS, sid.wrapping_add(part_at(index)))
 }
 
 /// # 契約

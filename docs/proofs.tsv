@@ -40,6 +40,7 @@ advapi_crypt_algorithms	1	任意の 32 ビットのハッシュの種類の番�
 advapi_crypt_param_answers	1	任意の 32 ビットの受け取り先・大きさ・要る大きさと、任意の開いていないハンドル
 advapi_crypt_verdicts	1	全ての提供者の名前の種類と、任意の 32 ビットの種類と旗
 advapi_sid_layout	41	権限 6 バイト・数・部分 8 つの全ての値
+advapi_sub_authority	1	任意の SID の番地と番号
 advapi_token_answer	2	任意の権利・種類・大きさ
 advapi_token_label	1	任意の置き場と水準
 advapi_token_member	1	頭 8 バイトと初めの二つの部分の全ての値

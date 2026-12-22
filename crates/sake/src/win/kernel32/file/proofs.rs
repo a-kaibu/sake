@@ -3,7 +3,7 @@
 use super::{Channel, FileKey, channel};
 use crate::host::Stream;
 use crate::win::cases::Kernel32Case;
-use crate::win::handles::Object;
+use crate::win::handles::{Object, ThreadRef};
 
 /// ファイルは両方の向き、標準出力と標準エラーは書く向きだけが先になる。他の DLL のものは断り、残りは先が無い。
 #[kani::proof]
@@ -20,7 +20,7 @@ fn transfer_targets() {
     for other in [Object::Desktop, Object::Station] {
         assert_eq!(channel(Some(other), reading), Err(Kernel32Case::RegistryKeyHandle));
     }
-    for own in [None, Some(Object::Thread(value)), Some(Object::Process(value))] {
+    for own in [None, Some(Object::Thread(ThreadRef { id: value, access: value })), Some(Object::Process(value))] {
         assert_eq!(channel(own, reading), Ok(None));
     }
 }
