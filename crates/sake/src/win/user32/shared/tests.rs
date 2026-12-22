@@ -4,6 +4,7 @@ use super::{Shared, run};
 use crate::win::user32::control::{Control, Kind};
 use crate::win::user32::frame::WS_EX_TOPMOST;
 use crate::win::user32::input::mouse_target;
+use crate::win::user32::stacking::Lift;
 use crate::win::user32::{Family, Hwnd, Life, Point, Rect, Role, User, Window};
 
 /// 長方形 (左, 上, 幅, 高さ)。
@@ -44,19 +45,38 @@ fn placing_a_window_carries_its_children() {
     assert_eq!(places(&user), moved);
 }
 
+/// ウィンドウ (番号と拡張の様式と家族) を作り、`lifts` の順に動かした後の、それぞれの重なりの順。
+fn orders(windows: &[(u32, u32, Family)], lifts: &[(u32, Lift)]) -> Vec<Vec<u32>> {
+    let mut user = User::new(crate::run::Screen::Xga);
+    for (hwnd, ex_style, family) in windows {
+        user.windows.insert(Hwnd(*hwnd), window(rect(0, 0, 10, 10), *ex_style, *family, Vec::new()));
+        user.fronted(Hwnd(*hwnd), Lift::Created);
+    }
+    let mut orders = Vec::new();
+    for (hwnd, lift) in lifts {
+        user.fronted(Hwnd(*hwnd), *lift);
+        orders.push(user.desktop.stack.iter().map(|hwnd| hwnd.0).collect());
+    }
+    orders
+}
+
 /// WS_EX_TOPMOST のウィンドウはいつも他の前にあり、同じ組の中では後から上げたものが前。
 #[test]
 fn topmost_windows_stay_in_front() {
-    let mut user = User::new(crate::run::Screen::Xga);
-    for (hwnd, ex_style) in [(2, 0), (4, WS_EX_TOPMOST), (6, 0), (8, WS_EX_TOPMOST)] {
-        user.windows.insert(Hwnd(hwnd), window(rect(0, 0, 10, 10), ex_style, Family::Top, Vec::new()));
-    }
-    let mut raise = |hwnd: u32| {
-        user.raise(Hwnd(hwnd));
-        user.desktop.zorder.iter().map(|hwnd| hwnd.0).collect::<Vec<_>>()
-    };
-    assert_eq!([raise(2), raise(4), raise(6), raise(8)], [vec![2], vec![4, 2], vec![4, 6, 2], vec![8, 4, 6, 2]]);
-    assert_eq!([raise(2), raise(4)], [vec![8, 4, 2, 6], vec![4, 8, 2, 6]]);
+    let windows = [(2, 0, Family::Top), (4, WS_EX_TOPMOST, Family::Top), (6, 0, Family::Top), (8, WS_EX_TOPMOST, Family::Top)];
+    let got = orders(&windows, &[(6, Lift::Group), (2, Lift::Group), (4, Lift::Group), (8, Lift::Alone)]);
+    assert_eq!(got, [vec![8, 4, 6, 2], vec![8, 4, 2, 6], vec![4, 8, 2, 6], vec![8, 4, 2, 6]]);
+}
+
+/// 組ごと動かすと、持ち主と、同じ持ち主のウィンドウも、今の順のまま続く。作ったウィンドウと、組を残して動かすウィンドウは、それだけが動く。
+/// 子は重なりの順に入らない。
+#[test]
+fn a_lifted_window_brings_its_owner_and_siblings() {
+    let owned = |owner| Family::Owned { owner: Hwnd(owner) };
+    let windows = [(2, 0, Family::Top), (4, 0, Family::Top), (6, 0, owned(2)), (8, 0, owned(6)), (10, 0, owned(2)), (12, 0, Family::Child { parent: Hwnd(2), id: 1 })];
+    let got = orders(&windows, &[(12, Lift::Group), (4, Lift::Group), (6, Lift::Group), (4, Lift::Alone), (2, Lift::Group), (2, Lift::Alone)]);
+    let expected = [vec![10, 8, 6, 4, 2], vec![4, 10, 8, 6, 2], vec![8, 6, 10, 2, 4], vec![4, 8, 6, 10, 2], vec![8, 6, 10, 2, 4], vec![2, 8, 6, 10, 4]];
+    assert_eq!(got, expected);
 }
 
 /// 受け方を測っていない見えるコントロール (枠の Static) の上の点は、捕まえていなければ宛先を決めない (親へ届いたことにしない)。文字の Static は

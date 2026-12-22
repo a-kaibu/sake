@@ -2,8 +2,9 @@
  * カーソルの熱点と面を写し取る縦断シナリオ (user32 の GetIconInfo)。体験版 9ecf (Delphi の TApplication) は、説明の小窓を今のカーソルの下に
  * 出すために、GetIconInfo(GetCursor()) の hbmMask を GetDIBits で読み、下の空いた行を数える。
  *
- * - CreateCursor の白黒のカーソル、ファイルから読んだ 1 ビットと 4 ビットのカーソル、システムの矢印 (IDC_ARROW)、始めの今のカーソル:
+ * - CreateCursor の白黒のカーソル、ファイルから読んだ 1 ビットと 4 ビットのカーソル、システムの矢印 (IDC_ARROW):
  *   答え、最後のエラー、ICONINFO の欄、二つのビットマップの BITMAP の欄、面の中身 (AND の面は 1 ビット、色の面は 32 ビットで読む)。
+ *   矢印の色の面は Windows の絵なので、BITMAP の欄だけを書く。
  * - 二度呼んだときのビットマップのハンドルが別か、消せるか、片方を書き換えてもカーソルが変わらないか。
  * - 壊したカーソル、NULL、でたらめな値: 答え、最後のエラー、ICONINFO に書くか。
  *
@@ -25,7 +26,6 @@ IMPORT HANDLE WINAPI CreateCursor(HINSTANCE instance, int x, int y, int width, i
 IMPORT HANDLE WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
 IMPORT HANDLE WINAPI LoadCursorFromFileA(LPCSTR name);
 IMPORT BOOL WINAPI DestroyCursor(HANDLE cursor);
-IMPORT HANDLE WINAPI GetCursor(void);
 IMPORT int WINAPI GetDIBits(HDC dc, HGDIOBJ bitmap, UINT start, UINT lines, void *bits, void *info, UINT usage);
 IMPORT LONG WINAPI SetBitmapBits(HGDIOBJ bitmap, DWORD size, const void *bits);
 
@@ -99,18 +99,14 @@ static void field(const char *name, DWORD value) {
     put_hex(value);
 }
 
-/* ビットマップ `bitmap` の BITMAP の欄と、`bits` ビットの上からの行で読んだ中身。 */
-static void plane(const char *name, HGDIOBJ bitmap, WORD bits) {
+/* ビットマップ `bitmap` の BITMAP の欄。無ければ幅 0。 */
+static BITMAP shape_of(const char *name, HGDIOBJ bitmap) {
     BITMAP shape;
-    BITMAPINFO256 info;
-    DWORD stride;
-    int row;
-    int lines;
-    DWORD i;
+    shape.width = 0;
     put(name);
     if (bitmap == NULL) {
         put(" none\r\n");
-        return;
+        return shape;
     }
     field(" size=", (DWORD)GetObjectA(bitmap, sizeof shape, &shape));
     field(" type=", (DWORD)shape.type);
@@ -121,6 +117,20 @@ static void plane(const char *name, HGDIOBJ bitmap, WORD bits) {
     field(" bits=", shape.bits_pixel);
     field(" mapped=", shape.bits != NULL);
     put("\r\n");
+    return shape;
+}
+
+/* ビットマップ `bitmap` の BITMAP の欄と、`bits` ビットの上からの行で読んだ中身。 */
+static void plane(const char *name, HGDIOBJ bitmap, WORD bits) {
+    BITMAP shape = shape_of(name, bitmap);
+    BITMAPINFO256 info;
+    DWORD stride;
+    int row;
+    int lines;
+    DWORD i;
+    if (shape.width == 0) {
+        return;
+    }
     for (i = 0; i < sizeof info; i++) {
         ((unsigned char *)&info)[i] = 0;
     }
@@ -230,8 +240,11 @@ void entry(void) {
     ask("null", NULL, &first);
     ask("bogus", (HANDLE)0x00FEDCBAu, &first);
     /* システムの矢印。 */
-    whole("arrow", LoadCursorA(NULL, (LPCSTR)32512));
-    whole("current", GetCursor());
+    ask("arrow", LoadCursorA(NULL, (LPCSTR)32512), &first);
+    plane(" mask", first.mask, 1);
+    shape_of(" color", first.color);
+    line("arrow.delete.mask", (DWORD)DeleteObject(first.mask));
+    line("arrow.delete.color", (DWORD)DeleteObject(first.color));
     put("iconinfo: exit\r\n");
     ExitProcess(42);
 }

@@ -9,7 +9,7 @@
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use super::{Bitmap, Brush, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
+use super::{Bitmap, Brush, Format, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
 use super::surface::Depth;
 use crate::win::pixels::Masks;
 use crate::end::End;
@@ -278,7 +278,8 @@ fn shape_of(object: &Object) -> Shape {
             let layout = dib.layout;
             Shape::Bitmap([0, layout.width(), layout.height(), layout.stride(), u32::from(layout.depth().bits()) << 16 | 1, dib.bits.get()], dib_section_rest(layout.depth(), layout.width(), layout.height(), layout.stride()))
         }
-        Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Device(device::object(bitmap)),
+        Object::Bitmap(Bitmap::Device(bitmap), _) => Shape::Device(device::object((bitmap.width, bitmap.height), bitmap.format)),
+        Object::Bitmap(Bitmap::Artwork(artwork), _) => Shape::Device(device::object((artwork.width, artwork.height), Format::Screen)),
         Object::Region(_) => Shape::Region,
     }
 }

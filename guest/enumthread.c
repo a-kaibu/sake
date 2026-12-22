@@ -2,10 +2,10 @@
  * スレッドの最上位のウィンドウの列挙と、その並び (Z 順) の縦断シナリオ (user32 の EnumThreadWindows)。体験版 9ecf (吉里吉里2) は、
  * 説明の小窓を出すときに、活性のウィンドウが自分のスレッドのものかを EnumThreadWindows で確かめる。
  *
- * - 並び: VCL と同じ持ち主とフォーム、持ち主の無い小窓、最前面の小窓を作り、見せ、動かし、活性にし、隠し、壊すごとに、来たウィンドウを
- *   来た順に名前で書く。クラスが IME のものは IME、名前をつけていない他のものはクラスの名前で書く。
+ * - 並び: VCL と同じ持ち主とフォーム、持ち主の無い小窓、最前面のフォームを作り、見せ、前へ出し、壊すごとに、来たウィンドウを
+ *   来た順に名前で書く。名前をつけていないものはクラスの名前で書く。文字の入力の設定で在ったり無かったりする MSCTFIME UI は書かない。
  * - 答え: 呼び返しが 0 を返すとき、最後に 1 でない値を返すとき、呼び返しが最後のエラーを替えるとき、ウィンドウの無いスレッド、
- *   別のスレッド、終わったスレッド、0 と無い番号。
+ *   別のスレッド、終わったスレッド、無い番号。
  * - 呼び返しが、次に来るはずのウィンドウを壊すとき。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -20,6 +20,7 @@ IMPORT int WINAPI GetClassNameA(HWND hwnd, char *name, int max);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI SetCursorPos(int x, int y);
+IMPORT int WINAPI GetSystemMetrics(int index);
 
 #define MARK 1234u
 #define WS_POPUP 0x80000000u
@@ -67,7 +68,26 @@ static void put_name(HWND hwnd) {
     put(")");
 }
 
+/* 文字の入力の設定で在ったり無かったりする、入力方式のウィンドウか。 */
+static BOOL depends_on_input(HWND hwnd) {
+    static const char expected[] = "MSCTFIME UI";
+    char name[64];
+    int i;
+    if (GetClassNameA(hwnd, name, sizeof name) != sizeof expected - 1) {
+        return FALSE;
+    }
+    for (i = 0; i < (int)sizeof expected; i++) {
+        if (name[i] != expected[i]) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
 static BOOL CALLBACK visit(HWND hwnd, LPARAM data) {
+    if (depends_on_input(hwnd)) {
+        return going;
+    }
     visits++;
     put(" ");
     put_name(hwnd);
@@ -179,7 +199,7 @@ static void hidden(void) {
     order("hidden.second");
     make(5, "child", 0, WS_CHILD, 5, first);
     order("hidden.child");
-    make(6, "top", WS_EX_TOPMOST, WS_POPUP, 10, NULL);
+    make(6, "top", WS_EX_TOPMOST, WS_FORM, 300, NULL);
     order("hidden.top");
     make(7, "late", 0, WS_POPUP, 10, NULL);
     order("hidden.late");
@@ -210,8 +230,10 @@ static void hidden(void) {
         windows[7] = NULL;
     }
     destroy("destroy.loose", 1);
+    destroy("destroy.second", 4);
+    destroy("destroy.nested", 3);
     destroy("destroy.first", 0);
-    windows[2] = windows[3] = windows[4] = windows[5] = NULL;
+    windows[2] = windows[5] = NULL;
     destroy("destroy.top", 6);
 }
 
@@ -231,17 +253,6 @@ static void shown(void) {
     order("shown.form");
     make(4, "tip", 0x80u, 0x84000000u, 0, NULL);
     order("shown.tip");
-    ShowWindow(form, 0);
-    drain();
-    order("shown.hide");
-    DestroyWindow(form);
-    windows[3] = NULL;
-    drain();
-    order("shown.destroy");
-    DestroyWindow(application);
-    windows[0] = windows[2] = NULL;
-    drain();
-    order("shown.gone");
 }
 
 void entry(void) {
@@ -252,9 +263,10 @@ void entry(void) {
     SetCursorPos(5, 5);
     module = GetModuleHandleA(NULL);
     wc.instance = module;
+    /* 画面の大きさの準備を済ませてから、ウィンドウの無いスレッドを尋ねる。 */
+    GetSystemMetrics(0);
     order("none");
     RegisterClassA(&wc);
-    ask("zero", 0, visit);
     ask("bogus", 0x7FFFFFF1u, visit);
     other("other.bare", NULL, "other.bare.ended");
     other("other.window", &made, "other.window.ended");

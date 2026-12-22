@@ -18,7 +18,7 @@ use kome::Resource;
 use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, HEADER_LEN, header_word};
 use super::palette::DEFAULT_ENTRIES;
 use super::surface::{Depth, Layout, Quad, Rgb};
-use super::{Bitmap, Device, Format, Hgdi, Object, Spare, Surface};
+use super::{Artwork, Bitmap, Device, Format, Hgdi, Object, Spare, Surface};
 use crate::end::End;
 use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -76,13 +76,13 @@ pub(super) const fn mono_stride(width: u32) -> u32 {
 /// - 後: BITMAP の語の並び (32 ビットは行の幅が幅の 4 倍、白黒は幅を 16 ビットへ揃えたバイト数。あふれは飽和) @test(sake::guests devbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn(&Device) -> [u32; 6])]
-pub(super) const fn object(bitmap: &Device) -> [u32; 6] {
-    let (bits, row) = match bitmap.format {
-        Format::Screen => (SCREEN_BITS, bitmap.width.saturating_mul(4)),
-        Format::Mono => (1, mono_stride(bitmap.width)),
+#[flux_rs::spec(fn((u32, u32), Format) -> [u32; 6])]
+pub(super) const fn object((width, height): (u32, u32), format: Format) -> [u32; 6] {
+    let (bits, row) = match format {
+        Format::Screen => (SCREEN_BITS, width.saturating_mul(4)),
+        Format::Mono => (1, mono_stride(width)),
     };
-    [0, bitmap.width, bitmap.height, row, bits << 16 | 1, 0]
+    [0, width, height, row, bits << 16 | 1, 0]
 }
 
 /// 装置のビットマップの画素の数の上限 (4096 × 4096)。
@@ -244,6 +244,7 @@ fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
                 let image = readable(device, header_word(&wanted, 12) >> 16).map_err(|case| unsupported(API, case))?;
                 dibits::copy(core.process, env, &image, dibits::Direction::Read, args)
             }
+            Some(Bitmap::Artwork(_)) => Err(unsupported(API, Gdi32Case::ArtworkPixels)),
             Some(Bitmap::Default) | None => Err(unsupported(API, Gdi32Case::ReadPixelsNotDibSection)),
         };
     }
@@ -285,7 +286,7 @@ pub(super) const MONO_TABLE: [Quad; 2] = [Quad { blue: 0, green: 0, red: 0, rese
 /// セクションと同じ。
 ///
 /// # 契約
-/// - 拒む: 32 ビットの形式で 32・24・16 ビット、白黒で 32 ビットの他の形は `OtherDeviceBitmap`、32 ビットで読む画素の上の 8 ビットが分からなければ `UnmeasuredSpareBytes`、並びを作れない大きさは `DibBadSize`
+/// - 拒む: 32 ビットの形式で 32・24・16 ビット、白黒で 32・1 ビットの他の形は `OtherDeviceBitmap`、32 ビットで読む画素の上の 8 ビットが分からなければ `UnmeasuredSpareBytes`、並びを作れない大きさは `DibBadSize`
 /// - 後: 下の行から並べた画素と色表 @test(sake::guests compatbits::the_default_host_matches_windows) @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットの数はどの値でも (比べるだけ)
@@ -293,7 +294,7 @@ pub(super) const MONO_TABLE: [Quad; 2] = [Quad { blue: 0, green: 0, red: 0, rese
 fn readable(device: &Device, bits: u32) -> Result<dibits::Image<'static>, Gdi32Case> {
     let (depth, palette): (Depth, &'static [Quad]) = match (device.format, bits) {
         (Format::Screen, 32 | 24 | 16) => (Depth::Rgb32, &[]),
-        (Format::Mono, 32) => (Depth::Indexed1, &MONO_TABLE),
+        (Format::Mono, 32 | 1) => (Depth::Indexed1, &MONO_TABLE),
         _ => return Err(Gdi32Case::OtherDeviceBitmap),
     };
     let layout = Layout::new(device.width.cast_signed(), device.height.cast_signed(), depth).ok_or(Gdi32Case::DibBadSize)?;
@@ -501,6 +502,21 @@ pub(in crate::win) fn insert_mono(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height
     }
     let device = Device { width, height, format: Format::Mono, pixels: colors, spare: Spare::Zero };
     let handle = ctx.dll_mut().insert(Object::Bitmap(Bitmap::Device(device), None)).ok_or(End::Limit(Resource::Objects))?;
+    Ok(handle.0)
+}
+
+/// システムのカーソルの色の面の写しのビットマップを作る (GetIconInfo)。絵は Windows のものなので、画素は持たない。
+///
+/// # 契約
+/// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: 画面と同じ 32 ビットのビットマップのハンドル。選ぶか画素に触れる関数は止まる @test(sake::guests iconinfo::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 大きさは呼ぶ側の表の値 (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32) -> Result<u32, End>)]
+pub(in crate::win) fn insert_artwork(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32) -> Result<u32, End> {
+    let handle = ctx.dll_mut().insert(Object::Bitmap(Bitmap::Artwork(Artwork { width, height }), None)).ok_or(End::Limit(Resource::Objects))?;
     Ok(handle.0)
 }
 

@@ -1,11 +1,14 @@
-//! 最上位のウィンドウの重なりの先頭と、一緒に動くウィンドウの組。
+//! 最上位のウィンドウの重なりの順 (隠れたものも含む) と、一緒に動くウィンドウの組。
 //!
 //! Windows 実機 (guest/reframeshown.golden の order、guest/ownedpop.golden) の決まり:
 //! - 既定の IME のウィンドウ ([`super::imewnd`]) は、スレッドで最初の最上位のウィンドウを持ち主にし、いつも持ち主のすぐ上にある。
 //!   他の最上位のウィンドウは、自分が持ち主になるまで何とも組にならない。
 //! - HWND_TOP の SetWindowPos は、もう先頭にあるウィンドウには SWP_NOZORDER を足す。SWP_NOOWNERZORDER を付ければウィンドウだけが先頭へ
 //!   行き、付けなければ組ごと動くので、組のあるウィンドウは持ち主のものの下になり、もう一度呼んでも SWP_NOZORDER は付かない。
-//! - 作る・見せる・活性にするときも組ごと先頭へ行く。
+//! - 見せる・活性にするときも組ごと先頭へ行く。作ったウィンドウは、それだけが先頭に入り、持ち主は動かない。
+//! - 組ごと先頭へ行くウィンドウは、自分を (直にでも間にはさんででも) 持ち主にするものをすぐ上に連れ、その下に、同じ持ち主を辿る他の
+//!   ウィンドウと持ち主が今の順のまま続く (guest/enumthread.golden の hidden.*・shown.*)。隠しても順は変わらない。
+//! - WS_EX_TOPMOST のウィンドウは、いつもそうでないウィンドウの前にある。
 
 #[cfg(kani)]
 mod proofs;
@@ -41,7 +44,103 @@ const fn top_level(window: &Window) -> bool {
     !matches!(window.family, Family::Child { .. })
 }
 
+/// 重なりの先頭への動かし方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum Lift {
+    /// 作ったウィンドウを入れる。
+    Created,
+    /// 組ごと動かす。
+    Group,
+    /// ウィンドウだけを動かす (SWP_NOOWNERZORDER)。
+    Alone,
+}
+
+/// 先頭へ動かすウィンドウとの間柄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kin {
+    /// 動かすウィンドウ自身か、持ち主を辿るとそれに着くもの。
+    Moved,
+    /// 持ち主を辿った先が同じもの。
+    Relative,
+    /// 他のもの。
+    Stranger,
+}
+
+/// 動かした後の重なりの順の段 (小さいものが前。同じ段の中は今の順のまま)。
+///
+/// # 契約
+/// - 後: 最前面のものは 0 から 2、他は 3 から 5。その中では、動かしたもの・同じ組のもの・他の順 @kani(user_stack_layers) @test(topmost_windows_stay_in_front)
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(bool, Kin) -> u8{v: v < 6})]
+const fn layer(topmost: bool, kin: Kin) -> u8 {
+    match (topmost, kin) {
+        (true, Kin::Moved) => 0,
+        (true, Kin::Relative) => 1,
+        (true, Kin::Stranger) => 2,
+        (false, Kin::Moved) => 3,
+        (false, Kin::Relative) => 4,
+        (false, Kin::Stranger) => 5,
+    }
+}
+
 impl User {
+    /// ウィンドウ `hwnd` の持ち主を辿った先の、持ち主の無いウィンドウ。途中で `through` を通ったかも返す (`hwnd` 自身も数える)。
+    ///
+    /// # 契約
+    /// - 後: 辿った先と、`through` が `hwnd` か途中か辿った先なら真 @test(a_lifted_window_brings_its_owner_and_siblings)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> (Hwnd, bool))]
+    fn eldest_owner(&self, hwnd: Hwnd, through: Hwnd) -> (Hwnd, bool) {
+        let mut at = hwnd;
+        let mut passed = at == through;
+        while let Some(owner) = self.windows.get(&at).and_then(|window| super::family::owner(window.family)) {
+            at = owner;
+            passed |= at == through;
+        }
+        (at, passed)
+    }
+
+    /// ウィンドウ `other` の、先頭へ動かすウィンドウ `hwnd` との間柄。
+    ///
+    /// # 契約
+    /// - 後: 組ごと動かすなら、持ち主を辿って `hwnd` に着けば [`Kin::Moved`]、辿った先が同じなら [`Kin::Relative`]。他の動かし方では `hwnd` だけが [`Kin::Moved`] @test(a_lifted_window_brings_its_owner_and_siblings)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&User, Hwnd, Hwnd, Lift) -> Kin)]
+    fn kin(&self, other: Hwnd, hwnd: Hwnd, lift: Lift) -> Kin {
+        match lift {
+            Lift::Created | Lift::Alone => if other == hwnd { Kin::Moved } else { Kin::Stranger },
+            Lift::Group => match self.eldest_owner(other, hwnd) {
+                (_, true) => Kin::Moved,
+                (eldest, false) => if eldest == self.eldest_owner(hwnd, hwnd).0 { Kin::Relative } else { Kin::Stranger },
+            },
+        }
+    }
+
+    /// 最も前の見えるウィンドウ。
+    ///
+    /// # 契約
+    /// - 拒む: 見えるウィンドウが無ければ `None`
+    /// - 後: 重なりの順で最初の見えるウィンドウ @test(sake::guests otherwin::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win::user32) fn frontmost(&self) -> Option<Hwnd> {
+        self.desktop.stack.iter().copied().find(|hwnd| self.windows.get(hwnd).is_some_and(|window| window.visible))
+    }
+
+    /// ウィンドウ `hwnd` を組ごと重なりの先頭へ動かす。
+    ///
+    /// # 契約
+    /// - 後: [`User::fronted`] の [`Lift::Group`] @test(sake::guests enumthread::the_default_host_matches_windows)
+    /// - 変える: self.desktop
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut User, Hwnd))]
+    pub(in crate::win::user32) fn raise(&mut self, hwnd: Hwnd) {
+        self.fronted(hwnd, Lift::Group);
+    }
+
     /// ウィンドウ `hwnd` の重なりの立場。
     ///
     /// # 契約
@@ -55,23 +154,32 @@ impl User {
         Standing { grouped: eldest == Some(hwnd) || super::family::owned(self, hwnd).is_some(), front: self.desktop.front == Some(hwnd) }
     }
 
-    /// ウィンドウ `hwnd` を重なりの先頭へ動かしたことを覚える (`alone` は SWP_NOOWNERZORDER)。見えるウィンドウの並び
-    /// ([`super::input::Desktop::zorder`]) は変えない。
+    /// ウィンドウ `hwnd` を重なりの先頭へ `lift` の動かし方で動かす (まだ順に無ければ入れる)。
     ///
     /// # 契約
-    /// - 後: [`raised_front`] なら先頭は `hwnd`、他は先頭を持たない (先頭は組の他のウィンドウ)。最前面の様式のウィンドウは別の組の並びなので、何も変えない @test(sake::guests reframeshown::the_default_host_matches_windows)
+    /// - 後: 重なりの順は [`layer`] の段の順で、同じ段の中は今の順のまま。最前面の様式でなければ、[`raised_front`] なら先頭は `hwnd`、他は先頭を持たない (先頭は組の他のウィンドウ)。子なら何も変えない @test(sake::guests enumthread::the_default_host_matches_windows) @test(sake::guests reframeshown::the_default_host_matches_windows)
     /// - 変える: self.desktop
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut User, Hwnd, bool))]
-    pub(in crate::win::user32) fn fronted(&mut self, hwnd: Hwnd, alone: bool) {
-        if self.windows.get(&hwnd).is_some_and(|window| !top_level(window) || window.ex_style & super::frame::WS_EX_TOPMOST != 0) {
+    #[flux_rs::spec(fn(&mut User, Hwnd, Lift))]
+    pub(in crate::win::user32) fn fronted(&mut self, hwnd: Hwnd, lift: Lift) {
+        if self.windows.get(&hwnd).is_some_and(|window| !top_level(window)) {
             return;
         }
-        self.desktop.front = raised_front(self.standing(hwnd), alone).then_some(hwnd);
+        let topmost = |target: Hwnd| self.windows.get(&target).is_some_and(|window| window.ex_style & super::frame::WS_EX_TOPMOST != 0);
+        let mut stack = core::mem::take(&mut self.desktop.stack);
+        if !stack.contains(&hwnd) {
+            stack.insert(0, hwnd);
+        }
+        stack.sort_by_key(|other| layer(topmost(*other), self.kin(*other, hwnd, lift)));
+        let ordinary = !topmost(hwnd);
+        self.desktop.stack = stack;
+        if ordinary {
+            self.desktop.front = raised_front(self.standing(hwnd), lift == Lift::Alone).then_some(hwnd);
+        }
     }
 
-    /// 隠れたウィンドウ `hwnd` を、前面にしないで活性にする。見えるウィンドウの並びには入らないが、重なりの先頭へは組ごと行く。
+    /// 隠れたウィンドウ `hwnd` を、前面にしないで活性にする。見えないままだが、重なりの先頭へは組ごと行く。
     ///
     /// # 契約
     /// - 後: `hwnd` は前面でない活性のウィンドウ、重なりの先頭は [`User::fronted`] の通り @test(sake::guests widewin::the_default_host_matches_windows)
@@ -81,6 +189,6 @@ impl User {
     #[flux_rs::spec(fn(&mut User, Hwnd))]
     pub(in crate::win::user32) fn activate_hidden(&mut self, hwnd: Hwnd) {
         self.desktop.activation.activate_behind(hwnd);
-        self.fronted(hwnd, false);
+        self.raise(hwnd);
     }
 }

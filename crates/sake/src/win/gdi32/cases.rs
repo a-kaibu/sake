@@ -3,6 +3,7 @@
 cases! {
     /// gdi32 の、扱わない使い方。
     Gdi32Case, Gdi32 {
+        ArtworkPixels = "システムのカーソルの絵の画素 (絵は Windows のもので、sake は持たない)",
         BitmapBrushToMono = "白黒のビットマップへのビットマップのブラシ",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
         BitmapSelectedInDc = "DC に選んであるビットマップ",

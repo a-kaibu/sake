@@ -183,7 +183,7 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     } else {
         match ctx.dll().bitmap(Hgdi(mask)) {
             Some(Bitmap::Device(device)) if matches!(device.format, Format::Mono) => Some(device.clone()),
-            Some(_) => return Ok(Reply::Return(FALSE)),
+            Some(Bitmap::Device(_) | Bitmap::Dib(_) | Bitmap::Default | Bitmap::Artwork(_)) => return Ok(Reply::Return(FALSE)),
             None => return Err(unsupported(API, Gdi32Case::MaskNotBitmap)),
         }
     };

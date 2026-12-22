@@ -2601,6 +2601,24 @@ about = "別のスレッドのウィンドウへの SetWindowPos・SetForeground
 golden = true
 
 [[guest]]
+name = "enumthread"
+about = "スレッドのトップレベルのウィンドウの並びを EnumThreadWindows で読むゲスト (`guest/enumthread.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "iconinfo"
+about = "カーソルの熱点と面を GetIconInfo で写し取るゲスト (`guest/iconinfo.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "childback"
+about = "別のスレッドの子ウィンドウを SetWindowPos で並べ替えるゲスト (`guest/childback.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "othertext"
 about = "別のスレッドのウィンドウの題名を GetWindowTextA・GetWindowTextLengthA で読むゲスト (`guest/othertext.c`、体験版 a3fd)。"
 golden = true
