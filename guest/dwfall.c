@@ -21,6 +21,8 @@ static const WCHAR S_PLAIN[] = {'a', 'b', ' ', 0x3042, 0x6F22, 'c'};
 static const WCHAR S_THAI[] = {'a', 0x0E01, 0x0E02, 'b'};
 static const WCHAR S_EMOJI[] = {'a', 0xD83D, 0xDE00, 0x3042, 0xD83D};
 static const WCHAR S_CONTROL[] = {'\n', 'a', '\t', 0x200B, 0xAD, 0x0E01, '\n', ' '};
+/* 同じ組の中で、もとの家族に無い文字と有る文字が混じる。 */
+static const WCHAR S_MIXED[] = {0x0180, 'a', 0x0180, 0x0181, 'a', 'b', 0x0180};
 static const WCHAR S_PRIVATE[] = {0xE000, 'a', 0xE001, 0xFFFF};
 
 static void *fallback;
@@ -117,6 +119,7 @@ static void maps(void) {
         walked(S_EMOJI, COUNT(S_EMOJI), FAMILIES[i]);
         walked(S_CONTROL, COUNT(S_CONTROL), FAMILIES[i]);
         walked(S_PRIVATE, COUNT(S_PRIVATE), FAMILIES[i]);
+        walked(S_MIXED, COUNT(S_MIXED), FAMILIES[i]);
     }
     mapped(S_PLAIN, COUNT(S_PLAIN), 0, 2, NULL, GOTHIC, 700);
     mapped(S_THAI, COUNT(S_THAI), 1, 2, NULL, GOTHIC, 700);

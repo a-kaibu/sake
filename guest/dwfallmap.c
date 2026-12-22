@@ -2,7 +2,8 @@
  * 書体の代わりを探す決まりの表: 地域ごとに、もとの家族を渡さない MapCharacters が U+0000 から U+323AF の一文字ずつに選ぶ書体。
  *
  * - <地域> group: 続けて渡すと一度に覆われる文字の組と、選ばれた書体 (無ければ none)。組の文字の範囲を次の行から並べる。
- * - <地域> differs: 初めの地域 (en-us) と、組の番号か書体の違う文字の数。
+ * - <地域> as: 組も書体も全ての文字で同じ、先に調べた地域。初めてなら自分で、組を並べる。
+ * - family F weight ... lacks: 選ばれた家族ごとに、模倣していない書体と、その家族の選ばれたどれかの文字のうち、その書体に無い文字の範囲。
  * - scales: 倍率が 1 でなかった文字の数。wrong: 失敗を答えたか、一文字を覆わなかった数。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -15,9 +16,11 @@ typedef struct {
     DWORD first;
 } Group;
 static void *fallback;
-static unsigned short groups_of[END], english_of[END];
-static Group groups[1024], english[1024];
+#define LOCALE_COUNT 9u
+static unsigned short all_of[LOCALE_COUNT][END], *groups_of;
+static Group all_groups[LOCALE_COUNT][1024], *groups;
 static DWORD group_count, scales, wrong;
+static unsigned char chosen[END];
 static WCHAR units[4];
 
 static DWORD put_unit(DWORD at, DWORD character) {
@@ -29,21 +32,12 @@ static DWORD put_unit(DWORD at, DWORD character) {
     units[at + 1] = (WCHAR)(0xDC00u + (character & 0x3FFu));
     return at + 2;
 }
-static BOOL alike(void *a, void *b) {
-    static const DWORD SLOTS[] = {4, 5, 6, 10};
+static BOOL same_family(void *a, void *b) {
     static WCHAR names[2][64];
     void *fonts[2];
     DWORD i;
-    if (a == NULL || b == NULL) {
-        return a == b;
-    }
     fonts[0] = a;
     fonts[1] = b;
-    for (i = 0; i < COUNT(SLOTS); i++) {
-        if (SLOT(a, SLOTS[i], GETFN)(a) != SLOT(b, SLOTS[i], GETFN)(b)) {
-            return 0;
-        }
-    }
     for (i = 0; i < 2; i++) {
         void *family = NULL, *strings = NULL;
         SLOT(fonts[i], 3, OUTFN)(fonts[i], &family);
@@ -59,6 +53,19 @@ static BOOL alike(void *a, void *b) {
         }
     }
     return 0;
+}
+static BOOL alike(void *a, void *b) {
+    static const DWORD SLOTS[] = {4, 5, 6, 10};
+    DWORD i;
+    if (a == NULL || b == NULL) {
+        return a == b;
+    }
+    for (i = 0; i < COUNT(SLOTS); i++) {
+        if (SLOT(a, SLOTS[i], GETFN)(a) != SLOT(b, SLOTS[i], GETFN)(b)) {
+            return 0;
+        }
+    }
+    return same_family(a, b);
 }
 static DWORD covered(DWORD length, void **font) {
     DWORD answer = 0, scale = 0;
@@ -99,44 +106,115 @@ static DWORD group_of(DWORD character) {
     }
     return i;
 }
-static void shown(const WCHAR *locale) {
-    DWORD i, k;
-    for (i = 0; i < group_count; i++) {
-        DWORD first = END, on_line = 0;
-        add_wide(locale);
-        add_field(" group ", i);
-        add(" ");
-        add_font(groups[i].font);
-        flush();
-        for (k = 0; k <= END; k++) {
-            BOOL inside = k < END && groups_of[k] == i;
-            if (inside && first == END) {
-                first = k;
-            } else if (!inside && first != END) {
-                add(on_line == 0 ? " " : ",");
-                add_hex(first, 4 + (first > 0xFFFFu));
-                if (first != k - 1) {
-                    add("-");
-                    add_hex(k - 1, 4 + (k - 1 > 0xFFFFu));
-                }
-                first = END;
-                if (++on_line == 16) {
-                    flush();
-                    on_line = 0;
-                }
+static BOOL (*inside)(DWORD character);
+/* 今の条件に合う文字の範囲を、一行に 16 ずつ並べる。 */
+static void ranges(void) {
+    DWORD first = END, on_line = 0, k;
+    for (k = 0; k <= END; k++) {
+        BOOL now = k < END && inside(k);
+        if (now && first == END) {
+            first = k;
+        } else if (!now && first != END) {
+            add(on_line == 0 ? " " : ",");
+            add_hex(first, 4 + (first > 0xFFFFu));
+            if (first != k - 1) {
+                add("-");
+                add_hex(k - 1, 4 + (k - 1 > 0xFFFFu));
+            }
+            first = END;
+            if (++on_line == 16) {
+                flush();
+                on_line = 0;
             }
         }
-        if (on_line != 0) {
-            flush();
-        }
+    }
+    if (on_line != 0) {
+        flush();
     }
 }
-static DWORD differing(void) {
-    DWORD k, count = 0;
-    for (k = 0; k < END; k++) {
-        count += groups_of[k] != english_of[k] || (groups[groups_of[k]].first == k && !alike(groups[groups_of[k]].font, english[english_of[k]].font));
+static DWORD shown_group;
+static void *shown_font;
+static BOOL in_group(DWORD character) { return groups_of[character] == shown_group; }
+static BOOL is_lacking(DWORD character) {
+    BOOL has = 0;
+    if (chosen[character] == 0) {
+        return 0;
     }
-    return count;
+    SLOT(shown_font, 12, HASFN)(shown_font, character, &has);
+    return !has;
+}
+static void shown(const WCHAR *locale) {
+    for (shown_group = 0; shown_group < group_count; shown_group++) {
+        add_wide(locale);
+        add_field(" group ", shown_group);
+        add(" ");
+        add_font(groups[shown_group].font);
+        flush();
+        inside = in_group;
+        ranges();
+    }
+}
+/* 今の地域の表と全ての文字で同じ、先に調べた地域の番号 (無ければ `now`)。 */
+static DWORD same_as(DWORD now) {
+    DWORD i, k;
+    for (i = 0; i < now; i++) {
+        for (k = 0; k < END && all_of[i][k] == all_of[now][k]; k++) {
+        }
+        if (k < END) {
+            continue;
+        }
+        for (k = 0; k < group_count && alike(all_groups[i][k].font, all_groups[now][k].font); k++) {
+        }
+        if (k == group_count) {
+            return i;
+        }
+    }
+    return now;
+}
+/* 選ばれた家族ごとの、書体に無い文字。 */
+static void lacking(void) {
+    static void *families[64];
+    static unsigned char family_of[LOCALE_COUNT][1024];
+    DWORD count = 0, f, i, k;
+    for (i = 0; i < LOCALE_COUNT; i++) {
+        for (k = 0; k < COUNT(all_groups[i]) && (k == 0 || all_groups[i][k].first != 0); k++) {
+            void *font = all_groups[i][k].font;
+            family_of[i][k] = 0xFF;
+            if (font != NULL) {
+                for (f = 0; f < count && !same_family(families[f], font); f++) {
+                }
+                if (f == count) {
+                    families[count++] = font;
+                }
+                family_of[i][k] = (unsigned char)f;
+            }
+        }
+    }
+    for (f = 0; f < count; f++) {
+        void *family = NULL;
+        DWORD fonts;
+        for (k = 0; k < END; k++) {
+            chosen[k] = 0;
+            for (i = 0; i < LOCALE_COUNT; i++) {
+                chosen[k] |= family_of[i][all_of[i][k]] == f;
+            }
+        }
+        SLOT(families[f], 3, OUTFN)(families[f], &family);
+        fonts = SLOT(family, 4, GETFN)(family);
+        for (i = 0; i < fonts; i++) {
+            SLOT(family, 5, ATFN)(family, i, &shown_font);
+            if (SLOT(shown_font, 10, GETFN)(shown_font) == 0) {
+                add_field("lacks ", i);
+                add(" ");
+                add_font(shown_font);
+                flush();
+                inside = is_lacking;
+                ranges();
+            }
+            release(shown_font);
+        }
+        release(family);
+    }
 }
 
 void entry(void) {
@@ -149,33 +227,29 @@ void entry(void) {
     static const WCHAR SIMPLIFIED[] = {'z', 'h', '-', 'C', 'N', 0};
     static const WCHAR TRADITIONAL[] = {'z', 'h', '-', 'T', 'W', 0};
     static const WCHAR KOREAN[] = {'k', 'o', '-', 'K', 'R', 0};
-    static const WCHAR *const LOCALES[] = {ENGLISH, JAPANESE, NEUTRAL, FRENCH, EMPTY, WRONG, SIMPLIFIED, TRADITIONAL, KOREAN};
+    static const WCHAR *const LOCALES[LOCALE_COUNT] = {ENGLISH, JAPANESE, NEUTRAL, FRENCH, EMPTY, WRONG, SIMPLIFIED, TRADITIONAL, KOREAN};
     DWORD i, k;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwfallmap");
     SLOT(factory, 26, OUTFN)(factory, &fallback);
     source_text = units;
-    for (i = 0; i < COUNT(LOCALES); i++) {
+    for (i = 0; i < LOCALE_COUNT; i++) {
+        DWORD as;
         source_locale = LOCALES[i];
         group_count = 0;
+        groups_of = all_of[i];
+        groups = all_groups[i];
         for (k = 0; k < END; k++) {
             groups_of[k] = (unsigned short)group_of(k);
         }
-        if (i < 2) {
+        as = same_as(i);
+        add_wide(LOCALES[i]);
+        line(" as", as);
+        if (as == i) {
             shown(LOCALES[i]);
         }
-        add_wide(LOCALES[i]);
-        if (i == 0) {
-            for (k = 0; k < END; k++) {
-                ((volatile unsigned short *)english_of)[k] = groups_of[k];
-            }
-            for (k = 0; k < group_count; k++) {
-                english[k].font = groups[k].font;
-                english[k].first = groups[k].first;
-            }
-        }
-        line(" differs", differing());
     }
+    lacking();
     line("scales", scales);
     line("wrong", wrong);
     put("dwfallmap: done\r\n");
