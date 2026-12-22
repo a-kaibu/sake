@@ -105,6 +105,24 @@ impl Message {
     }
 }
 
+/// 番号の範囲 `(first, last)` が `message` を選ぶか。
+///
+/// # 契約
+/// - 後: 上限 0 は下限以上。逆順は閉区間の外側、順方向は閉区間の内側 @test(exhaustive_message_ranges)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn((u32, u32), u32) -> bool)]
+pub const fn in_range((first, last): (u32, u32), message: u32) -> bool {
+    if last == 0 {
+        first <= message
+    } else if first > last {
+        message < last || first < message
+    } else {
+        first <= message && message <= last
+    }
+}
+
 /// 取り出すメッセージの選び方 (GetMessageA・PeekMessageA の hwnd・first・last)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Filter {
@@ -154,9 +172,7 @@ impl Filter {
         };
         let range = match self.range {
             None => true,
-            Some((first, 0)) => first <= message,
-            Some((first, last)) if first > last => message < last || first < message,
-            Some((first, last)) => first <= message && message <= last,
+            Some(range) => in_range(range, message),
         };
         target && range
     }

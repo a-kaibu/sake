@@ -1,43 +1,16 @@
-//! 米国の配列 (kbdus) の仮想キーと走査コードの対応 (MapVirtualKeyExA)。
+//! 米国の配列 (kbdus) の仮想キーと走査コードの対応 (MapVirtualKey)、字を打つキー (VkKeyScan)、キーの名前 (GetKeyNameText)。
 //!
-//! 走査コードから仮想キーへは走査コードの表を引き、左右を区別しない答えは左右を区別する仮想キーを
-//! 区別しないものに直す。仮想キーから走査コードへは、走査コードの表で先に現れる走査コードか、無ければ
-//! 他の表の走査コード (guest/keyboard.golden)。
+//! 表は Windows 実機で測った出力 guest/keynames.golden から build.rs が作る (build/keys.rs)。走査コードの表は前置き
+//! (E0・E1) つきの走査コードから左右を区別する仮想キーへ引き、左右を区別しない答えは左右を区別しないものに直す。
+//! テンキーの走査コードは NumLock を切ったときの移動のキー。仮想キーの表は前置きつきの走査コードへ引き、前置きの無い答えは
+//! 下位のバイト (Pause の E1 1D だけは 0)。
 
 use super::input::keys::{sides, us_char, Keys};
 use crate::host::{Scan, Vk};
 
-/// 走査コード (拡張キーでない) と、その左右を区別する仮想キー (kbdus の走査コードの表、テンキーは
-/// NumLock を切ったときの移動のキー)。
-const SCANS: [(u8, u8); 114] = [
-    (0x01, 0x1B), (0x02, 0x31), (0x03, 0x32), (0x04, 0x33), (0x05, 0x34), (0x06, 0x35), (0x07, 0x36), (0x08, 0x37),
-    (0x09, 0x38), (0x0A, 0x39), (0x0B, 0x30), (0x0C, 0xBD), (0x0D, 0xBB), (0x0E, 0x08), (0x0F, 0x09), (0x10, 0x51),
-    (0x11, 0x57), (0x12, 0x45), (0x13, 0x52), (0x14, 0x54), (0x15, 0x59), (0x16, 0x55), (0x17, 0x49), (0x18, 0x4F),
-    (0x19, 0x50), (0x1A, 0xDB), (0x1B, 0xDD), (0x1C, 0x0D), (0x1D, 0xA2), (0x1E, 0x41), (0x1F, 0x53), (0x20, 0x44),
-    (0x21, 0x46), (0x22, 0x47), (0x23, 0x48), (0x24, 0x4A), (0x25, 0x4B), (0x26, 0x4C), (0x27, 0xBA), (0x28, 0xDE),
-    (0x29, 0xC0), (0x2A, 0xA0), (0x2B, 0xDC), (0x2C, 0x5A), (0x2D, 0x58), (0x2E, 0x43), (0x2F, 0x56), (0x30, 0x42),
-    (0x31, 0x4E), (0x32, 0x4D), (0x33, 0xBC), (0x34, 0xBE), (0x35, 0xBF), (0x36, 0xA1), (0x37, 0x6A), (0x38, 0xA4),
-    (0x39, 0x20), (0x3A, 0x14), (0x3B, 0x70), (0x3C, 0x71), (0x3D, 0x72), (0x3E, 0x73), (0x3F, 0x74), (0x40, 0x75),
-    (0x41, 0x76), (0x42, 0x77), (0x43, 0x78), (0x44, 0x79), (0x45, 0x90), (0x46, 0x91), (0x47, 0x24), (0x48, 0x26),
-    (0x49, 0x21), (0x4A, 0x6D), (0x4B, 0x25), (0x4C, 0x0C), (0x4D, 0x27), (0x4E, 0x6B), (0x4F, 0x23), (0x50, 0x28),
-    (0x51, 0x22), (0x52, 0x2D), (0x53, 0x2E), (0x54, 0x2C), (0x56, 0xE2), (0x57, 0x7A), (0x58, 0x7B), (0x59, 0x0C),
-    (0x5A, 0xEE), (0x5B, 0xF1), (0x5C, 0xEA), (0x5D, 0xF9), (0x5E, 0xF5), (0x5F, 0xF3), (0x62, 0xFB), (0x63, 0x2F),
-    (0x64, 0x7C), (0x65, 0x7D), (0x66, 0x7E), (0x67, 0x7F), (0x68, 0x80), (0x69, 0x81), (0x6A, 0x82), (0x6B, 0x83),
-    (0x6C, 0x84), (0x6D, 0x85), (0x6E, 0x86), (0x6F, 0xED), (0x71, 0xE9), (0x73, 0xC1), (0x76, 0x87), (0x7B, 0xEB),
-    (0x7C, 0x09), (0x7E, 0xC2),
-];
+include!(concat!(env!("OUT_DIR"), "/keys_table.rs"));
 
-/// 走査コードの表で仮想キーから走査コードを引けないキー (左右を区別しない修飾キー、テンキーの数字、
-/// 拡張キーなど) の、仮想キーと走査コードの下位の 8 ビット。
-const OTHER_SCANS: [(u8, u8); 40] = [
-    (0x03, 0x46), (0x10, 0x2A), (0x11, 0x1D), (0x12, 0x38), (0x5B, 0x5B), (0x5C, 0x5C), (0x5D, 0x5D), (0x5F, 0x5F),
-    (0x60, 0x52), (0x61, 0x4F), (0x62, 0x50), (0x63, 0x51), (0x64, 0x4B), (0x65, 0x4C), (0x66, 0x4D), (0x67, 0x47),
-    (0x68, 0x48), (0x69, 0x49), (0x6E, 0x53), (0x6F, 0x35), (0xA3, 0x1D), (0xA5, 0x38), (0xA6, 0x6A), (0xA7, 0x69),
-    (0xA8, 0x67), (0xA9, 0x68), (0xAA, 0x65), (0xAB, 0x66), (0xAC, 0x32), (0xAD, 0x20), (0xAE, 0x2E), (0xAF, 0x30),
-    (0xB0, 0x19), (0xB1, 0x10), (0xB2, 0x24), (0xB3, 0x22), (0xB4, 0x6C), (0xB5, 0x6D), (0xB6, 0x6B), (0xB7, 0x21),
-];
-
-/// MapVirtualKeyExA の対応の種類。
+/// MapVirtualKey の対応の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mapping {
     /// 仮想キーから走査コード (MAPVK_VK_TO_VSC)。
@@ -48,13 +21,15 @@ pub enum Mapping {
     VkToChar,
     /// 走査コードから左右を区別する仮想キー (MAPVK_VSC_TO_VK_EX)。
     ScanToVkEx,
+    /// 仮想キーから前置きつきの走査コード (MAPVK_VK_TO_VSC_EX)。
+    VkToScanEx,
 }
 
 impl Mapping {
     /// uMapType の値から。
     ///
     /// # 契約
-    /// - 拒む: 0 から 3 でなければ `None`
+    /// - 拒む: 0 から 4 でなければ `None` (実機は ERROR_INVALID_PARAMETER で失敗する)
     /// - 後: 種類 @test(sake::guests keyboard::the_default_host_matches_windows)
     #[must_use]
     ///
@@ -66,46 +41,153 @@ impl Mapping {
             1 => Some(Mapping::ScanToVk),
             2 => Some(Mapping::VkToChar),
             3 => Some(Mapping::ScanToVkEx),
+            4 => Some(Mapping::VkToScanEx),
             _ => None,
         }
     }
 }
 
-/// VK_CANCEL。
-const VK_CANCEL: u8 = 0x03;
+/// Pause の走査コードの前置き。
+const PAUSE_PREFIX: u8 = 0xE1;
+/// GetKeyNameText の lParam の、拡張キーの印。
+const NAME_EXTENDED: u32 = 1 << 24;
+/// GetKeyNameText の lParam の、左右を区別しない印。
+const NAME_EITHER_SIDE: u32 = 1 << 25;
 
-/// 米国の配列の対応。対応が無ければ 0。
+/// 符号の順の表 `table` で、符号 `code` の値。
 ///
 /// # 契約
-/// - 後: 仮想キーの走査コード、走査コードの仮想キー (左右を区別するか)、仮想キーの Shift の無い文字 (英字は大文字)。対応が無ければ 0 @test(sake::guests keyboard::the_default_host_matches_windows)
+/// - 前: `table` は符号の小さい順 (build/keys.rs が確かめる) @caller
+/// - 拒む: 表に無ければ `None`
+/// - 後: 符号の値 @test(sake::guests keynames::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[(u16, u16)], u32) -> Option<u16>)]
+fn look(table: &[(u16, u16)], code: u32) -> Option<u16> {
+    let code = u16::try_from(code).ok()?;
+    let index = table.binary_search_by_key(&code, |&(key, _)| key).ok()?;
+    table.get(index).map(|&(_, value)| value)
+}
+
+/// 米国の配列の対応。
+///
+/// # 契約
+/// - 拒む: 仮想キーから文字への対応で文字が無ければ `None` (実機は ERROR_INVALID_PARAMETER で失敗する)
+/// - 後: 仮想キーの走査コード (前置きを付けるか)、走査コードの仮想キー (左右を区別するか)、仮想キーの Shift の無い文字 (英字は大文字)。文字の他は、対応が無ければ 0 @test(sake::guests keyboard::the_default_host_matches_windows) @test(sake::guests keynames::the_default_host_matches_windows)
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, Mapping) -> u32)]
-pub fn map(code: u32, mapping: Mapping) -> u32 {
-    let Ok(code) = u8::try_from(code) else { return 0 };
+#[flux_rs::spec(fn(u32, Mapping) -> Option<u32>)]
+pub fn map(code: u32, mapping: Mapping) -> Option<u32> {
     match mapping {
-        Mapping::VkToScan => {
-            let plain = SCANS.iter().find(|(_, vk)| *vk == code).map(|(scan, _)| *scan);
-            let other = || OTHER_SCANS.iter().find(|(vk, _)| *vk == code).map(|(_, scan)| *scan);
-            plain.or_else(other).map_or(0, u32::from)
-        }
-        Mapping::ScanToVkEx => sided(code).map_or(0, |vk| u32::from(vk.0)),
-        Mapping::ScanToVk => sided(code).map_or(0, |vk| u32::from(sides(vk, Scan { code, extended: false }).0.0)),
-        // VK_CANCEL は Ctrl の無いときも 0x03 (Windows 実機)。
-        Mapping::VkToChar if code == VK_CANCEL => u32::from(VK_CANCEL),
-        Mapping::VkToChar => us_char(Vk(code), &Keys::default()).map_or(0, |char| u32::from(char.to_ascii_uppercase())),
+        Mapping::VkToScan => Some(look(&KEY_SCANS, code).map_or(0, unprefixed)),
+        Mapping::VkToScanEx => Some(look(&KEY_SCANS, code).map_or(0, u32::from)),
+        Mapping::ScanToVkEx => Some(look(&SCAN_KEYS, code).map_or(0, u32::from)),
+        Mapping::ScanToVk => Some(look(&SCAN_KEYS, code).map_or(0, either_side)),
+        Mapping::VkToChar => plain_char(code).map(u32::from),
     }
 }
 
-/// 走査コードの、左右を区別する仮想キー。
+/// 前置きつきの走査コードの、前置きの無い走査コード。
 ///
 /// # 契約
-/// - 拒む: 対応の無い走査コードなら `None`
-/// - 後: 走査コードの表の、その走査コードの仮想キー
+/// - 後: 下位のバイト。前置きが E1 (Pause) なら 0 @kani(user_key_scan_prefixes)
 ///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u8) -> Option<Vk>)]
-fn sided(scan: u8) -> Option<Vk> {
-    SCANS.iter().find(|(candidate, _)| *candidate == scan).map(|(_, vk)| Vk(*vk))
+/// 篩型で絞らない: 語はどの値でも (バイトを取り出すだけ)
+#[flux_rs::spec(fn(u16) -> u32)]
+pub(super) fn unprefixed(scan: u16) -> u32 {
+    let [low, prefix] = scan.to_le_bytes();
+    if prefix == PAUSE_PREFIX { 0 } else { u32::from(low) }
+}
+
+/// 左右を区別する仮想キーの、左右を区別しない仮想キー。
+///
+/// # 契約
+/// - 後: 左右の Shift・Ctrl・Alt は区別しない仮想キー、他はそのまま @test(sake::guests keynames::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (写すだけ)
+#[flux_rs::spec(fn(u16) -> u32)]
+fn either_side(vk: u16) -> u32 {
+    let [vk, _] = vk.to_le_bytes();
+    u32::from(sides(Vk(vk), Scan { code: 0, extended: false }).0.0)
+}
+
+/// 仮想キー `code` の Shift の無い文字 (英字は大文字)。
+///
+/// # 契約
+/// - 拒む: 256 以上の仮想キーか、文字の無いキーなら `None`
+/// - 後: 文字 @test(sake::guests keynames::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> Option<u8>)]
+fn plain_char(code: u32) -> Option<u8> {
+    let code = u8::try_from(code).ok()?;
+    Some(us_char(Vk(code), &Keys::default())?.to_ascii_uppercase())
+}
+
+/// 字 `unit` を打つ仮想キー (下位のバイト) と修飾 (上位のバイト。1 Shift・2 Ctrl)。
+///
+/// # 契約
+/// - 拒む: 打てない字なら `None`
+/// - 後: 測った VkKeyScanW の答え。その修飾を押したキーは [`us_char`] でその字になる (0xF000 の他) @test(sake::guests keynames::the_default_host_matches_windows) @test(sake win::user32::layout::tests::every_typed_char_comes_back)
+///
+/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u16) -> Option<u16>)]
+pub(super) fn typed_by(unit: u16) -> Option<u16> {
+    look(&CHAR_KEYS, u32::from(unit))
+}
+
+/// GetKeyNameText の lParam の、名前の表の符号 (拡張キーは 0x100 を足した走査コード)。
+///
+/// # 契約
+/// - 後: 左右を区別しない印があれば、右の Shift・Ctrl・Alt を左のものにする。走査コード・拡張キー・左右の印の他のビットは見ない @kani(user_key_name_index)
+///
+/// 篩型で絞らない: 語はどの値でも (ビットを取り出すだけ)
+#[flux_rs::spec(fn(u32) -> u16)]
+pub(super) const fn name_index(lparam: u32) -> u16 {
+    let [_, _, scan, _] = lparam.to_le_bytes();
+    let extended = lparam & NAME_EXTENDED != 0;
+    let (scan, extended) = match (scan, extended) {
+        (0x36, false) if lparam & NAME_EITHER_SIDE != 0 => (0x2A, false),
+        (0x1D | 0x38, true) if lparam & NAME_EITHER_SIDE != 0 => (scan, false),
+        found => found,
+    };
+    u16::from_le_bytes([scan, if extended { 1 } else { 0 }])
+}
+
+/// GetKeyNameText の lParam のキーの名前 (ASCII)。
+///
+/// # 契約
+/// - 拒む: 名前の無いキーなら `None`
+/// - 後: 測った名前 @test(sake::guests keynames::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> Option<&str>)]
+pub(super) fn key_name(lparam: u32) -> Option<&'static str> {
+    let wanted = name_index(lparam);
+    let index = KEY_NAMES.binary_search_by_key(&wanted, |&(key, _)| key).ok()?;
+    KEY_NAMES.get(index).map(|&(_, name)| name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CHAR_KEYS, Keys, us_char};
+    use crate::host::Vk;
+
+    /// 測った VkKeyScanW の全ての答えは、その修飾を押して打てばその字に戻る (WCH_NONE の 0xF000 の他)。
+    #[test]
+    fn every_typed_char_comes_back() {
+        let mut checked = 0usize;
+        for &(unit, answer) in &CHAR_KEYS {
+            let [vk, state] = answer.to_le_bytes();
+            let mut bytes = [0u8; 256];
+            bytes[0x10] = (state & 1) << 7;
+            bytes[0x11] = (state & 2) << 6;
+            if unit != 0xF000 {
+                assert_eq!(us_char(Vk(vk), &Keys::from_bytes(bytes)).map(u16::from), Some(unit), "{unit:#06x}");
+                checked = checked.saturating_add(1);
+            }
+        }
+        assert_eq!(checked, 128);
+    }
 }
