@@ -1,0 +1,25 @@
+name: probe-gdi
+on:
+  push:
+    branches: [claude/project-thread-jobzfw]
+    paths: ['.github/workflows/probe-gdi.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - name: orgrace
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > orgrace.exe
+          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
+          B64
+          set +e
+          timeout 90 ./orgrace.exe > orgrace.txt
+          echo "exit-orgrace=$?"
+          echo "BEGIN-orgrace"
+          gzip -9c orgrace.txt | base64 -w 4000
+          echo "END-orgrace"
