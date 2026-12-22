@@ -106,6 +106,12 @@ static DWORD stretch(void *from, const RECT *source, void *to, const RECT *place
 static void targets(void) {
     static const RECT part = {4, 5, 34, 25};
     static const RECT moved = {20, 15, 50, 35};
+    static const RECT past = {40, 15, 70, 35};
+    static const RECT turned = {50, 15, 20, 35};
+    static const RECT empty = {20, 15, 20, 35};
+    static const RECT negative = {-10, 15, 20, 35};
+    static const RECT corner_part = {0, 0, 4, 4};
+    static const RECT other_corner = {40, 40, 44, 44};
     void *frame = NULL;
     void *texture = texture_of(64, 48, 1, D3DFMT_X8R8G8B8, DEFAULT);
     void *plain = texture_of(64, 48, 0, D3DFMT_X8R8G8B8, DEFAULT);
@@ -128,6 +134,14 @@ static void targets(void) {
     line("plain.to.back", stretch(plain_level, NULL, back, NULL, 0));
     target = back;
     digest_target("level.digest");
+    line("place.past", stretch(level, &part, back, &past, 1));
+    line("place.turned", stretch(level, &part, back, &turned, 1));
+    line("place.empty", stretch(level, &part, back, &empty, 1));
+    line("place.negative", stretch(level, &part, back, &negative, 1));
+    line("place.filter", stretch(level, &part, back, &moved, 4));
+    line("place.same", stretch(level, &part, level, &part, 1));
+    line("place.apart", stretch(level, &corner_part, level, &other_corner, 1));
+    digest_target("place.digest");
     SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
     line("scene.bind", SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)level));
     line("scene.again", SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)frame));
