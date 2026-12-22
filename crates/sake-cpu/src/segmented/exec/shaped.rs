@@ -26,7 +26,7 @@ impl<W: World> Run<'_, W> {
     const fn port(&self, port: Port) -> u16 {
         match port {
             Port::Imm(port) => u16::from_le_bytes([port, 0]),
-            Port::Dx => crate::u32_to_u16(self.old.cpu.regs.part(RegRef::low(Width::W16, Reg::Edx)) % 65_536),
+            Port::Dx => crate::u32_to_u16(self.old.cpu.regs.part(RegRef::low(Width::W16, Reg::Edx))),
         }
     }
 
@@ -225,7 +225,7 @@ impl<W: World> Run<'_, W> {
             }
             SegOp::LoadSeg { reg, src } => {
                 let selector = self.read(Width::W16, src)?;
-                self.select(reg, crate::u32_to_u16(selector % 65_536))?;
+                self.select(reg, crate::u32_to_u16(selector))?;
                 return Ok(held(reg));
             }
             SegOp::LoadFar { width, reg, dst, mem } => {

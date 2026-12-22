@@ -91,7 +91,7 @@ impl<W: World> Run<'_, W> {
         let at = self.regs.part(sp);
         let selector = self.load(SegReg::Ss, at, Width::W16)?;
         self.regs.set_part(sp, self.moved(at, width.bytes()));
-        Ok(crate::u32_to_u16(selector % 65_536))
+        Ok(crate::u32_to_u16(selector))
     }
 
     /// 引数を捨てる: SP を `bytes` だけ増やす。
@@ -198,7 +198,7 @@ impl<W: World> Run<'_, W> {
         };
         let popped = flags.popped(value);
         self.regs.flags = match self.world.mode() {
-            Mode::Real => popped.with(Flags::IF | Flags::IOPL | Flags::NT, value),
+            Mode::Real => popped.with(Flags::IF, value).with(Flags::IOPL, value).with(Flags::NT, value),
             Mode::User => popped,
         };
     }

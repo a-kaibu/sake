@@ -130,6 +130,6 @@ impl<W: World> Run<'_, W> {
     pub(super) fn return_far(&mut self, width: Width) -> Result<(), Stop> {
         let offset = self.pop(width)?;
         let selector = self.pop(width)?;
-        self.transfer(crate::u32_to_u16(selector % 65_536), offset)
+        self.transfer(crate::u32_to_u16(selector), offset)
     }
 }

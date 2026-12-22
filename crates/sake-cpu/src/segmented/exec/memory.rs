@@ -106,6 +106,6 @@ impl<W: World> Run<'_, W> {
         let offset = self.load(self.segment, at, width)?;
         // 二つ目の位置も番地の幅で回る。
         let selector = self.load(self.segment, at.wrapping_add(width.bytes()) & mem.addr.mask(), Width::W16)?;
-        Ok((crate::u32_to_u16(selector % 65_536), offset))
+        Ok((crate::u32_to_u16(selector), offset))
     }
 }

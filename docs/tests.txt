@@ -352,7 +352,13 @@ sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz
 sake-cpu::ieee square_roots_of_squares_are_exact
 sake-cpu::ieee tininess_is_decided_after_rounding_next_to_the_smallest_normal
 sake-cpu::segmented contract::a_far_call_into_the_gate_stops_before_running_it
+sake-cpu::segmented contract::a_fetch_past_memory_is_a_memory_fault_and_past_the_limit_is_a_protection_fault
+sake-cpu::segmented contract::a_refused_instruction_keeps_holding_interrupts
+sake-cpu::segmented contract::bound_refuses_only_indexes_outside_the_signed_range
+sake-cpu::segmented contract::decimal_adjustments_write_the_accumulator_and_the_flags
 sake-cpu::segmented contract::descriptor_refusals_reach_the_guest_as_exceptions
+sake-cpu::segmented contract::enter_copies_as_many_frames_as_its_level
+sake-cpu::segmented contract::far_pointers_hold_the_offset_then_the_selector
 sake-cpu::segmented contract::flat_instructions_share_the_flat_state
 sake-cpu::segmented contract::flat_segments_behave_like_the_flat_interpreter
 sake-cpu::segmented contract::interrupts_push_the_next_instruction_and_iret_returns
@@ -361,7 +367,10 @@ sake-cpu::segmented contract::ports_receive_the_number_the_width_and_the_value
 sake-cpu::segmented contract::real_mode_x87_remembers_linear_addresses
 sake-cpu::segmented contract::refused_accesses_change_nothing
 sake-cpu::segmented contract::repeated_strings_advance_one_iteration_at_a_time
+sake-cpu::segmented contract::segment_pushes_and_pops_carry_the_selector
+sake-cpu::segmented contract::string_ports_repeat_only_under_rep
 sake-cpu::segmented contract::the_code_segment_picks_the_width_and_the_stack_segment_picks_the_pointer
+sake-cpu::segmented contract::transaction_opcodes_are_invalid
 sake-cpu::segmented contract::user_code_cannot_touch_ports_or_the_interrupt_flag
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
 sake-guestbuild::kept an_object_is_made_again_only_when_a_file_it_takes_in_changes

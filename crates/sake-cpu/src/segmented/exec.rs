@@ -65,7 +65,7 @@ struct Window<'a, W> {
     data: Segment,
     /// 命令を読む CS。
     code: Segment,
-    /// セグメントの上限か権利で拒んだ (線形番地のメモリの失敗と分ける)。
+    /// 最後のアクセスをセグメントの上限か権利で拒んだ (線形番地のメモリの失敗と分ける)。
     refused: bool,
 }
 
@@ -74,7 +74,7 @@ impl<W: World> Window<'_, W> {
     ///
     /// # 契約
     /// - 拒む: セグメントが拒めば、拒んだ印を立てて、位置を番地とする `MemFault`
-    /// - 後: 線形番地
+    /// - 後: 線形番地。拒んだ印を消した
     /// - 変える: self.refused
     /// - 失敗: 変えうる self.refused — 拒んだ印
     ///
@@ -90,7 +90,7 @@ impl<W: World> Window<'_, W> {
             Ok(len) => segment.linear(offset, len, touch),
             Err(_) => None,
         };
-        self.refused |= linear.is_none();
+        self.refused = linear.is_none();
         linear.ok_or(MemFault { addr: offset, access, cause: Cause::Protection })
     }
 }
@@ -163,12 +163,12 @@ pub fn fetch_decode<W: World>(cpu: &SegCpu, world: &mut W) -> Result<SegInst, St
     let eip = cpu.cpu.eip;
     let mut window = Window { world, data: code, code, refused: false };
     let (bytes, len, fault) = fetch(&mut window, eip);
-    // 15 バイトを一度に読めないと一バイトずつ読むので、拒んだ印は最後の失敗のもの。
-    let beyond = fault.is_some_and(|fault| code.linear(fault.addr, 1, Touch::Execute).is_none());
+    // 15 バイトを一度に読めないと一バイトずつ読むので、拒んだ印は最後の一バイトの失敗のもの。
+    let refused = window.refused;
     match decode(bytes.get(..crate::u8_to_usize(len)).unwrap_or(&bytes), eip, code.size) {
         Ok(inst) => Ok(inst),
         Err(DecodeError::Short) => Err(match fault {
-            Some(fault) if !beyond => Stop::Memory(fault),
+            Some(fault) if !refused => Stop::Memory(fault),
             Some(_) | None => Stop::Exception(Exception::Protection(0)),
         }),
         Err(DecodeError::TooLong) => Err(Stop::Exception(Exception::Protection(0))),
@@ -313,7 +313,7 @@ pub fn deliver_real<W: World>(cpu: &mut SegCpu, world: &mut W, vector: u8) -> Re
     run.push(Width::W16, cpu.cpu.eip)?;
     run.transfer(u16::from_le_bytes([b2, b3]), crate::u16_to_u32(u16::from_le_bytes([b0, b1])))?;
     let (mut regs, segments) = (run.regs, run.segments);
-    regs.flags = regs.flags.with(Flags::IF | Flags::TF, 0);
+    regs.flags = regs.flags.with(Flags::IF, 0).with(Flags::TF, 0);
     cpu.cpu.regs = regs;
     cpu.segments = segments;
     cpu.holds_interrupts = false;

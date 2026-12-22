@@ -169,6 +169,113 @@ fn refused_accesses_change_nothing() {
     assert_eq!(cpu, before);
 }
 
+/// 命令の途中で線形番地のメモリが尽きれば、メモリの失敗 (線形番地) で止まる。CS の上限が尽きれば #GP。
+#[test]
+fn a_fetch_past_memory_is_a_memory_fault_and_past_the_limit_is_a_protection_fault() {
+    let mut machine = Machine::new(Mode::Real, &[]);
+    machine.bytes[0x3_FFFF] = 0xB8;
+    let mut cpu = SegCpu::real(0x3FFF, 0xF);
+    let fault = MemFault { addr: 0x4_0000, access: Access::Execute, cause: Cause::NotPresent };
+    assert_eq!(step(&mut cpu, &mut machine).map(|_| ()), Err(Stop::Memory(fault)));
+    let mut machine = Machine::new(Mode::Real, &[]);
+    machine.bytes[0x1_FFFF] = 0xB8;
+    let mut cpu = SegCpu::real(CODE, 0xFFFF);
+    assert_eq!(step(&mut cpu, &mut machine).map(|_| ()), Err(Stop::Exception(Exception::Protection(0))));
+}
+
+/// 完了しなかった命令は、割り込みを待たせる印を消さない。
+#[test]
+fn a_refused_instruction_keeps_holding_interrupts() {
+    for (code, held) in [(&[0x8B, 0x06, 0xFF, 0xFF][..], true), (&[0x90], false)] {
+        assert_eq!(one(code, |cpu| cpu.holds_interrupts = true).0.holds_interrupts, held, "{code:02x?}");
+    }
+}
+
+/// 遠いポインタは、位置の後にセレクターを置く。二つ目の位置も番地の幅で回る。
+#[test]
+fn far_pointers_hold_the_offset_then_the_selector() {
+    // JMP FAR [BX] / LES CX, [BX]。
+    for bx in [0x40u16, 0xFFFE] {
+        let start = |code: &[u8]| {
+            let mut machine = Machine::new(Mode::Real, code);
+            for (at, word) in [(bx, 0x1234u16), (bx.wrapping_add(2), 0x5678)] {
+                let at = 0x2_0000 + usize::from(at);
+                machine.bytes[at..at + 2].copy_from_slice(&word.to_le_bytes());
+            }
+            let mut cpu = real(0x100);
+            cpu.segments.ds = Segment::real(STACK);
+            cpu.cpu.set_reg(Reg::Ebx, u32::from(bx));
+            step(&mut cpu, &mut machine).unwrap();
+            cpu
+        };
+        let jumped = start(&[0xFF, 0x2F]);
+        assert_eq!((jumped.segments.cs.selector, jumped.cpu.eip), (0x5678, 0x1234), "{bx:#x}");
+        let loaded = start(&[0xC4, 0x0F]);
+        assert_eq!((loaded.segments.es.selector, loaded.cpu.reg(Reg::Ecx)), (0x5678, 0x1234), "{bx:#x}");
+    }
+}
+
+/// BOUND は、符号つきの下限と上限を含む範囲の外だけを #BR にする。上限の位置も番地の幅で回る。
+#[test]
+fn bound_refuses_only_indexes_outside_the_signed_range() {
+    let refused = Err(Stop::Exception(Exception::Bound));
+    for bx in [0x40u16, 0xFFFE] {
+        for (index, expected) in [(0xFFFDu32, refused), (0xFFFE, Ok(())), (0, Ok(())), (5, Ok(())), (6, refused), (0x8000, refused)] {
+            // BOUND AX, [BX] の範囲は -2 から 5。
+            let mut machine = Machine::new(Mode::Real, &[0x62, 0x07]);
+            for (at, word) in [(bx, 0xFFFEu16), (bx.wrapping_add(2), 5)] {
+                let at = 0x2_0000 + usize::from(at);
+                machine.bytes[at..at + 2].copy_from_slice(&word.to_le_bytes());
+            }
+            let mut cpu = real(0x100);
+            cpu.segments.ds = Segment::real(STACK);
+            cpu.cpu.set_reg(Reg::Eax, index);
+            cpu.cpu.set_reg(Reg::Ebx, u32::from(bx));
+            assert_eq!(step(&mut cpu, &mut machine).map(|_| ()), expected, "{bx:#x} {index:#x}");
+        }
+    }
+}
+
+/// 10 進の補正は、AX とフラグと、仕様が値を定めていないフラグの印を書く。
+#[test]
+fn decimal_adjustments_write_the_accumulator_and_the_flags() {
+    // AAM (45 = 4 と 5)。
+    let mut machine = Machine::new(Mode::Real, &[0xD4, 0x0A]);
+    let mut cpu = real(0x100);
+    cpu.cpu.set_reg(Reg::Eax, 0x7777_002D);
+    cpu.cpu.flags = Flags::from_bits(Flags::ZF);
+    let done = step(&mut cpu, &mut machine).unwrap();
+    assert_eq!((cpu.cpu.reg(Reg::Eax), done.undefined), (0x7777_0405, Flags::OF | Flags::AF | Flags::CF));
+    assert!(cpu.cpu.flags.any(Flags::PF) && !cpu.cpu.flags.any(Flags::ZF));
+}
+
+/// セグメントの PUSH と POP は、セレクターを運ぶ。
+#[test]
+fn segment_pushes_and_pops_carry_the_selector() {
+    // PUSH CS / POP ES。
+    let mut machine = Machine::new(Mode::Real, &[0x0E, 0x07]);
+    let mut cpu = real(0x100);
+    cpu.segments.es = Segment::real(STACK);
+    assert_eq!(run(&mut cpu, &mut machine, None, 2).stop, Stop::Budget);
+    assert_eq!((cpu.segments.es, cpu.cpu.reg(Reg::Esp)), (Segment::real(CODE), 0x100));
+}
+
+/// ENTER は、深さ 0 なら BP だけを積み、深さ 1 なら新しい枠も、深さ 2 なら外側の枠も積む。
+#[test]
+fn enter_copies_as_many_frames_as_its_level() {
+    for (level, stack) in [(0u8, &[0x200u16][..]), (1, &[0x200, 0xFE]), (2, &[0x200, 0xABCD, 0xFE])] {
+        let mut machine = Machine::new(Mode::Real, &[0xC8, 0x10, 0x00, level]);
+        machine.bytes[0x2_01FE..0x2_0200].copy_from_slice(&0xABCDu16.to_le_bytes());
+        let mut cpu = real(0x100);
+        cpu.cpu.set_reg(Reg::Ebp, 0x200);
+        step(&mut cpu, &mut machine).unwrap();
+        let sp = 0x100 - 2 * stack.len();
+        let pushed: Vec<u16> = (0..stack.len()).map(|at| machine.word(0x2_00FE - 2 * at)).collect();
+        assert_eq!(pushed, stack, "{level}");
+        assert_eq!((cpu.cpu.reg(Reg::Ebp), cpu.cpu.reg(Reg::Esp)), (0xFE, u32::try_from(sp - 0x10).unwrap()), "{level}");
+    }
+}
+
 /// CALL 5000:0123 は戻る番地を積んで移り、境界の中の命令は読まない。
 #[test]
 fn a_far_call_into_the_gate_stops_before_running_it() {
@@ -316,6 +423,29 @@ fn ports_receive_the_number_the_width_and_the_value() {
         cpu.cpu.set_reg(Reg::Edx, 0xFFFF_01A2);
     });
     assert_eq!((done, machine.ports), (Ok(()), vec![(0x1A2, 0x8765_4321, true)]));
+}
+
+/// REP の文字列の入出力は、数えて繰り返す。REP が無ければ一回で、CX を変えない。
+#[test]
+fn string_ports_repeat_only_under_rep() {
+    for (code, count, left, times) in [(&[0x6E, 0xF4][..], 1, 3, 1), (&[0xF3, 0x6E, 0xF4], 3, 0, 3), (&[0x6C, 0xF4], 1, 3, 1), (&[0xF3, 0x6C, 0xF4], 3, 0, 3)] {
+        let mut machine = Machine::new(Mode::Real, code);
+        let mut cpu = real(0x100);
+        cpu.segments.es = Segment::real(STACK);
+        cpu.cpu.set_reg(Reg::Ecx, 3);
+        cpu.cpu.set_reg(Reg::Edx, 0x60);
+        assert_eq!(run(&mut cpu, &mut machine, None, 10), Ran { stop: Stop::Halt, steps: times + 1 }, "{code:02x?}");
+        assert_eq!((machine.ports.len(), cpu.cpu.reg(Reg::Ecx)), (count, left), "{code:02x?}");
+        assert!(machine.ports.iter().all(|port| port.0 == 0x60), "{code:02x?}");
+    }
+}
+
+/// XABORT・XBEGIN の番号は、16 ビットのコードの動く CPU では定義されていない。
+#[test]
+fn transaction_opcodes_are_invalid() {
+    for code in [[0xC6, 0xF8, 0, 0], [0xC7, 0xF8, 0, 0]] {
+        assert_eq!(one(&code, |_| ()).2, Err(Stop::Exception(Exception::InvalidOpcode)));
+    }
 }
 
 /// 実モードの x87 は、命令とデータの番地を線形番地で覚え、FNSTENV の実モードの形で書く。利用者のコードは位置のまま。

@@ -89,13 +89,12 @@ pub(crate) fn u16_to_i32(word: u16) -> i32 {
     i32::from(word)
 }
 
-/// 65536 未満の `u32` を `u16` にする (下位 2 バイトをそのまま読む)。
+/// `u32` の下位 16 ビット。
 ///
 /// # 契約
-/// - 前: `value` は 65536 未満 @flux
-/// - 後: `value` と同じ値 (0 から 65535) @test(widening_helpers_cover_the_whole_input_range)
+/// - 後: `value` の下位 2 バイト (65536 未満なら `value` と同じ値) @test(widening_helpers_cover_the_whole_input_range)
 #[flux_rs::trusted]
-#[flux_rs::spec(fn(value: u32{value < 65536}) -> u16{v: v == value})]
+#[flux_rs::spec(fn(value: u32) -> u16{v: value < 65536 => v == value})]
 pub(crate) const fn u32_to_u16(value: u32) -> u16 {
     let [low, high, _, _] = value.to_le_bytes();
     u16::from_le_bytes([low, high])
@@ -154,6 +153,7 @@ mod tests {
     fn widening_helpers_cover_the_whole_input_range() {
         for word in 0..=u16::MAX {
             assert_eq!(super::u32_to_u16(u32::from(word)), word);
+            assert_eq!(super::u32_to_u16(u32::from(word) | 0xA5A5_0000), word);
         }
         for byte in 0..=u8::MAX {
             assert_eq!(super::u8_to_usize(byte), usize::from(byte));
