@@ -27,7 +27,7 @@ const SHORT_BUFFER: u32 = 0x8007_007A;
 fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Format, End> {
     match ctx.dll().objects.kind_ref(this) {
         Some(Kind::Format(format)) => Ok(format),
-        Some(Kind::Factory | Kind::Params(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
+        Some(Kind::Factory { .. } | Kind::Params(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
     }
 }
 
@@ -44,7 +44,7 @@ fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Res
 fn format_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a mut Format, End> {
     match ctx.dll_mut().objects.kind_mut(this) {
         Some(Kind::Format(format)) => Ok(format),
-        Some(Kind::Factory | Kind::Params(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
+        Some(Kind::Factory { .. } | Kind::Params(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
     }
 }
 

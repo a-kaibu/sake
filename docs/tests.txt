@@ -128,6 +128,8 @@ sake win::kernel32::dynamic::tests::class_dll_release_is_refused_only_where_unme
 sake win::kernel32::dynamic::tests::system32_names_split_like_the_trial
 sake win::kernel32::dynamic::tests::the_loaded_paths_keep_the_measured_spelling
 sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_errors
+sake win::kernel32::dynamic::together::tests::companions_live_as_long_as_their_dll
+sake win::kernel32::dynamic::together::tests::the_table_matches_the_golden
 sake win::kernel32::environ::expand::tests::environment_names_expand_once
 sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::flags_choose_what_to_find_and_how_to_count
@@ -1424,6 +1426,10 @@ sake::guests dwformat::any_working_host_matches_windows
 sake::guests dwformat::the_default_host_matches_windows
 sake::guests dwlocale::any_working_host_matches_windows
 sake::guests dwlocale::the_default_host_matches_windows
+sake::guests dwmods::any_working_host_matches_windows
+sake::guests dwmods::the_default_host_matches_windows
+sake::guests dwowner::any_working_host_matches_windows
+sake::guests dwowner::the_default_host_matches_windows
 sake::guests dwparams::any_working_host_matches_windows
 sake::guests dwparams::the_default_host_matches_windows
 sake::guests dxclick::any_working_host_matches_windows
@@ -1766,6 +1772,8 @@ sake::guests loadusp::any_working_host_matches_windows
 sake::guests loadusp::the_default_host_matches_windows
 sake::guests locale::any_working_host_matches_windows
 sake::guests locale::the_default_host_matches_windows
+sake::guests localealt::any_working_host_matches_windows
+sake::guests localealt::the_default_host_matches_windows
 sake::guests localedef::any_working_host_matches_windows
 sake::guests localedef::the_default_host_matches_windows
 sake::guests locales::any_working_host_matches_windows

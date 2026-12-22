@@ -186,6 +186,8 @@ impl Design {
 /// 一つのテキストの形式。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Format {
+    /// 作った工場のポインタ。
+    pub(super) factory: u32,
     /// フォントのファミリーの名前 (渡されたまま)。
     pub(super) family: Vec<u16>,
     /// 地域の名前 (ASCII の英字は小文字)。
@@ -210,9 +212,10 @@ impl Format {
     /// - 後: タブの幅は大きさの 4 倍、他の性質は既定の値 @test(sake::guests dwformat::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 性質はどの値でも (持つだけ)
-    #[flux_rs::spec(fn(Vec<u16>, Vec<u16>, Design) -> Self)]
-    pub(super) const fn new(family: Vec<u16>, locale: Vec<u16>, design: Design) -> Format {
+    #[flux_rs::spec(fn(u32, Vec<u16>, Vec<u16>, Design) -> Self)]
+    pub(super) const fn new(factory: u32, family: Vec<u16>, locale: Vec<u16>, design: Design) -> Format {
         Format {
+            factory,
             family,
             locale,
             design,

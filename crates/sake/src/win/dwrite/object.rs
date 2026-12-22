@@ -18,7 +18,10 @@ pub(super) enum Face {
 #[derive(Debug)]
 pub(super) enum Kind {
     /// IDWriteFactory。
-    Factory,
+    Factory {
+        /// 作って放していない形式の数。1 以上の間は、形式が合わせて一つ、工場の参照を持つ (guest/dwowner.golden)。
+        formats: u32,
+    },
     /// IDWriteTextFormat。
     Format(Format),
     /// IDWriteRenderingParams。
@@ -33,8 +36,8 @@ pub(super) enum Kind {
 /// - 後: 種類と面ごとの表。別のポインタの IUnknown を持たない種類は、どの面も自分のインターフェイスの表 @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
 pub(super) const fn interface(kind: &Kind, face: Face) -> &'static Interface {
     match (kind, face) {
-        (Kind::Factory, Face::Main) => &vtables::IDWRITEFACTORY7,
-        (Kind::Factory, Face::Unknown) => &vtables::IDWRITEFACTORY_UNKNOWN,
+        (Kind::Factory { .. }, Face::Main) => &vtables::IDWRITEFACTORY7,
+        (Kind::Factory { .. }, Face::Unknown) => &vtables::IDWRITEFACTORY_UNKNOWN,
         (Kind::Format(_), Face::Main) => &vtables::IDWRITETEXTFORMAT3,
         (Kind::Format(_), Face::Unknown) => &vtables::IDWRITETEXTFORMAT_UNKNOWN,
         (Kind::Params(_), Face::Main | Face::Unknown) => &vtables::IDWRITERENDERINGPARAMS3,

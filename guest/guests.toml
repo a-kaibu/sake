@@ -1643,6 +1643,12 @@ codepage = 1252
 behaviors = false
 
 [[guest]]
+name = "localealt"
+about = "並べ方だけが違う地域の名前の列挙 (EnumSystemLocalesEx の LOCALE_ALTERNATE_SORTS) を確かめるゲスト (`guest/localealt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "localesex"
 about = "地域の名前の列挙 (EnumSystemLocalesEx・GetLocaleInfoEx) を確かめるゲスト (`guest/localesex.c`)。"
 golden = true
@@ -3985,6 +3991,20 @@ exit = 42
 [[guest]]
 name = "dwfactory"
 about = "DirectWrite の工場の作り方・照会・参照の数・IIDのゲスト (`guest/dwfactory.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwowner"
+about = "DirectWrite の形式・描画の設定・数字の置き換えと工場の参照のゲスト (`guest/dwowner.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwmods"
+about = "dwrite.dll と一緒に読み込まれる DLL とそのパスのゲスト (`guest/dwmods.c`)。"
 golden = true
 codepage = 1252
 safeseh = false

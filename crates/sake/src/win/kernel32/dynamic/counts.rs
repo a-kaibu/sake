@@ -1,6 +1,6 @@
 //! 読み込んだ後の数え方: GetModuleHandleExW の数え足しと、FreeLibrary・FreeLibraryAndExitThread の手放し。
 
-use super::{class_dll_release_unmeasured, count_load, plug};
+use super::{class_dll_release_unmeasured, count_load, load_state, plug, together};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
@@ -30,7 +30,7 @@ pub(in crate::win::kernel32) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'
 /// 表の DLL `handle` の読み込んだ数を一つ減らす (FreeLibrary と FreeLibraryAndExitThread の共通)。
 ///
 /// # 契約
-/// - 拒む: 測っていないクラスだけの DLL の手放しは `api` の `Unsupported`、表の DLL の状態が無ければ `state` の失敗
+/// - 拒む: 測っていないクラスだけの DLL の手放しと、他の DLL が一緒に読み込んだだけの DLL の手放しは `api` の `Unsupported`、表の DLL の状態が無ければ `state` の失敗
 /// - 後: 読み込んだ表の DLL なら数を一つ減らして真。読み込んでいないハンドルは偽で何も変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests crtthread::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
@@ -42,6 +42,9 @@ pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
         return Ok(false);
     };
     if class_dll_release_unmeasured(&ctx.dll().table_modules, &stem) {
+        return Err(unsupported(api, Kernel32Case::ClassDllRelease));
+    }
+    if together::brought(&ctx.dll().table_modules, &stem).is_some() && load_state(&ctx.dll().table_modules, &stem).0 {
         return Err(unsupported(api, Kernel32Case::ClassDllRelease));
     }
     let module = ctx.dll_mut().table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;

@@ -88,7 +88,7 @@ impl Params {
 fn params(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<Params, End> {
     match ctx.dll().objects.kind_ref(this) {
         Some(Kind::Params(params)) => Ok(*params),
-        Some(Kind::Factory | Kind::Format(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
+        Some(Kind::Factory { .. } | Kind::Format(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
     }
 }
 

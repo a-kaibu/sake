@@ -1,5 +1,7 @@
 //! IDWriteFactory から IDWriteFactory3 の、テキストの形式・描画の設定・数字の置き換えを作る方法。
 
+use kome::Resource;
+
 use super::api::{E_INVALIDARG, made, thrown, works};
 use super::cases::DwriteCase;
 use super::first::Work;
@@ -33,7 +35,7 @@ const BAD_MONITOR: u32 = 0x8007_05B5;
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Va) -> Result<Result<(), Reply>, End>)]
 fn begun(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, out: Va) -> Result<Result<(), Reply>, End> {
     match ctx.dll().objects.kind_ref(this) {
-        Some(Kind::Factory) => ctx.write_or_raise(out, &[0; 4]),
+        Some(Kind::Factory { .. }) => ctx.write_or_raise(out, &[0; 4]),
         Some(Kind::Format(_) | Kind::Params(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
     }
 }
@@ -57,11 +59,32 @@ fn string(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, at: Va) -> Result<Re
     }
 }
 
+/// 工場 `this` の形式を一つ増やす。初めての形式なら工場の参照を一つ持つ。
+///
+/// # 契約
+/// - 拒む: 工場でないポインタなら `End`。数があふれれば `Limit`
+/// - 後: 形式の数が一つ増え、0 だったなら参照も一つ増える @test(sake::guests dwowner::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ポインタはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<(), End>)]
+fn held(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(), End> {
+    let objects = &mut ctx.dll_mut().objects;
+    let Some(Kind::Factory { formats }) = objects.kind_mut(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    let first = *formats == 0;
+    *formats = formats.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+    if first {
+        objects.add_ref(this, unsupported(api, DwriteCase::NotObject))?;
+    }
+    Ok(())
+}
+
 /// IDWriteFactory::CreateTextFormat。
 ///
 /// # 契約
 /// - 拒む: 工場でないポインタ、ゲストの書体の一覧、終わらない文字列なら `End`。文字列を読めないか出力先に書けなければ access violation
-/// - 後: まず出力先を NULL にする。NULL のファミリーか地域、受けない太さ・傾き・幅・大きさ ([`Design::accepted`])、受けない地域の名前 ([`tagged`]) は E_INVALIDARG。成功なら地域の名前の英字を小文字にした新しい形式。値が範囲にある呼び出しは、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)
+/// - 後: まず出力先を NULL にする。NULL のファミリーか地域、受けない太さ・傾き・幅・大きさ ([`Design::accepted`])、受けない地域の名前 ([`tagged`]) は E_INVALIDARG。成功なら地域の名前の英字を小文字にした新しい形式で、工場の生きている形式は合わせて一つ工場の参照を持つ。値が範囲にある呼び出しは、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
@@ -94,7 +117,8 @@ pub(super) fn create_text_format(ctx: &mut Ctx<'_, '_, Dwrite>, (this, family, c
     for unit in &mut locale {
         *unit = lower(*unit);
     }
-    made(ctx, out, Kind::Format(Format::new(family, locale, design)))
+    held(ctx, API, this)?;
+    made(ctx, out, Kind::Format(Format::new(this, family, locale, design)))
 }
 
 /// 機械の既定の値の描画の設定を作る。

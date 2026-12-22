@@ -80,7 +80,7 @@ pub(super) fn factory_face(wanted: [u8; 16]) -> Option<Face> {
 #[flux_rs::spec(fn(&Kind, [u8; 16]) -> Option<Face>)]
 pub(super) fn face_of(kind: &Kind, wanted: [u8; 16]) -> Option<Face> {
     let (ids, unknown): (&[[u8; 16]], Face) = match kind {
-        Kind::Factory => return factory_face(wanted),
+        Kind::Factory { .. } => return factory_face(wanted),
         Kind::Format(_) => (&TEXT_FORMAT, Face::Unknown),
         Kind::Params(_) => (&RENDERING_PARAMS, Face::Main),
         Kind::Substitution => (&NUMBER_SUBSTITUTION, Face::Main),

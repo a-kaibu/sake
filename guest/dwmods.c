@@ -3,7 +3,7 @@
  * 問う。
  *
  * dwrite.dll を LoadLibraryA で読み込む前、読み込んだ後、工場を作って放した後、FreeLibrary で放した後に、KnownDLLs と描画の DLL の名前を
- * GetModuleHandleA で問う。msvcrt は C のランタイムのゲストの DLL で後から読み込めないので問わない。
+ * GetModuleHandleA で問い、読み込まれていればそのパスも書く。msvcrt は C のランタイムのゲストの DLL で後から読み込めないので問わない。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -13,6 +13,7 @@ typedef HRESULT(WINAPI *CREATEFN)(DWORD type, const GUID *iid, void **factory);
 
 IMPORT HANDLE WINAPI LoadLibraryA(const char *name);
 IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
+IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);
 IMPORT BOOL WINAPI FreeLibrary(HANDLE module);
 IMPORT void *WINAPI GetProcAddress(HANDLE module, const char *name);
 
@@ -23,15 +24,21 @@ static void known(const char *tag) {
         "normaliz.dll", "nsi.dll", "ntdll.dll", "ole32.dll", "oleaut32.dll", "psapi.dll", "rpcrt4.dll", "sechost.dll",
         "setupapi.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "ucrtbase.dll", "user32.dll", "win32u.dll", "wldap32.dll",
         "ws2_32.dll", "wow64.dll", "usp10.dll", "comctl32.dll", "uxtheme.dll", "d2d1.dll", "d3d11.dll", "d3d9.dll", "dxgi.dll",
-        "windowscodecs.dll", "winmm.dll", "version.dll",
+        "windowscodecs.dll", "winmm.dll", "version.dll", "bcryptprimitives.dll",
     };
+    char path[260];
     DWORD i;
     for (i = 0; i < sizeof names / sizeof names[0]; i++) {
+        HANDLE module = GetModuleHandleA(names[i]);
         put(tag);
         put(" ");
         put(names[i]);
         put("=");
-        put_hex((DWORD)(GetModuleHandleA(names[i]) != NULL));
+        put_hex((DWORD)(module != NULL));
+        if (module != NULL && GetModuleFileNameA(module, path, sizeof path) != 0) {
+            put(" path=");
+            put(path);
+        }
         put("\r\n");
     }
 }

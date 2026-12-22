@@ -6759,7 +6759,7 @@ verified = ["dwparams.golden: default", "dwfirst.golden: gamma"]
 [[api]]
 module = "dwrite"
 name = "IDWriteFactory::CreateTextFormat"
-contract = "まず出力先を NULL にする。NULL のファミリーか地域、受けない太さ・傾き・幅・大きさ (Design::accepted)、受けない地域の名前 (tagged) は E_INVALIDARG。成功なら地域の名前の英字を小文字にした新しい形式。値が範囲にある呼び出しは、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)"
+contract = "まず出力先を NULL にする。NULL のファミリーか地域、受けない太さ・傾き・幅・大きさ (Design::accepted)、受けない地域の名前 (tagged) は E_INVALIDARG。成功なら地域の名前の英字を小文字にした新しい形式で、工場の生きている形式は合わせて一つ工場の参照を持つ。値が範囲にある呼び出しは、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::GuestCollection",
     "DwriteCase::LongString",
@@ -6778,7 +6778,7 @@ verified = ["dwfactory.golden: query, unknown, other"]
 [[api]]
 module = "dwrite"
 name = "IDWriteFactory::Release"
-contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場を放しても作ったものは残る @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows)"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::NotObject",
 ]
@@ -6804,7 +6804,7 @@ verified = ["dwparams.golden: substitution"]
 [[api]]
 module = "dwrite"
 name = "IDWriteNumberSubstitution::Release"
-contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場を放しても作ったものは残る @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows)"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::NotObject",
 ]
@@ -6902,7 +6902,7 @@ verified = ["dwparams.golden: unknown, params, other"]
 [[api]]
 module = "dwrite"
 name = "IDWriteRenderingParams::Release"
-contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場を放しても作ったものは残る @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows)"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::NotObject",
 ]
@@ -7119,7 +7119,7 @@ verified = ["dwformat.golden: text"]
 [[api]]
 module = "dwrite"
 name = "IDWriteTextFormat::GetTrimming"
-contract = "切り方の三つの語と、NULL の省略記号を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)"
+contract = "切り方の三つの語と、NULL の切った印を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::NotObject",
 ]
@@ -7154,7 +7154,7 @@ verified = ["dwformat.golden: unknown, format, other"]
 [[api]]
 module = "dwrite"
 name = "IDWriteTextFormat::Release"
-contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場を放しても作ったものは残る @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows)"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::NotObject",
 ]
@@ -10369,9 +10369,9 @@ verified = ["locales.golden: enum.installed returned, enum.supported returned, e
 [[api]]
 module = "kernel32"
 name = "EnumSystemLocalesEx"
-contract = "LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL で、実機の 913 の地域を表の順に (名前, 旗, lParam) で呼び戻す。国の無い地域の旗は 0x11、国のある地域と不変の地域 (空の名前) は 0x21。呼び戻しが FALSE なら止めて TRUE。NULL の呼び戻しは 0 と ERROR_INVALID_PARAMETER。最後のエラーは変えない。"
+contract = "LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL で実機の 913 の地域を、LOCALE_ALTERNATE_SORTS で並べ方だけが違う 15 の地域を、表の順に (名前, 旗, lParam) で呼び戻す。国の無い地域の旗は 0x11、国のある地域と不変の地域 (空の名前) は 0x21。呼び戻しが FALSE なら止めて TRUE。NULL の呼び戻しは 0 と ERROR_INVALID_PARAMETER。最後のエラーは変えない。"
 unsupported = ["Kernel32Case::UnmeasuredLocaleFlags", "Kernel32Case::ReservedLocaleArgument"]
-verified = ["localesex.golden: loc.aa, loc.ja-JP, loc.zu-ZA, all, stop, stop.calls, null"]
+verified = ["localesex.golden: loc.aa, loc.ja-JP, loc.zu-ZA, all, stop, stop.calls, null", "localealt.golden: 0x00000004"]
 
 [[api]]
 module = "kernel32"
