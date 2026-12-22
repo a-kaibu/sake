@@ -35,13 +35,13 @@ pub(super) fn simulated(name: &str, simulations: u32) -> String {
 
 #[cfg(test)]
 mod tests {
-    use crate::win::dwrite::fonts::{FAMILIES, FontRow, Look, texts};
+    use crate::win::dwrite::fonts::{FontRow, JAPANESE, Look, WESTERN, texts};
 
     /// 表の全ての模倣した書体の名前と形は、同じファイルの同じ番号の模倣していない書体から作れる。
     #[test]
     fn the_table_names_follow_the_rule() {
         let mut checked = 0;
-        for family in &FAMILIES {
+        for family in WESTERN.shapes.iter().chain(JAPANESE.shapes) {
             for row in family.fonts.iter().filter(|row| row.simulations != 0) {
                 let made = |base: &'static FontRow| {
                     let look = Look { row: base, added: row.simulations };
