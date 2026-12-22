@@ -3,16 +3,24 @@
 //! 計算は [`sake_gl`]、ここはゲストのメモリと DC とスレッドとのつなぎ。測ったことは docs/measured/opengl32.md。
 
 pub mod cases;
+mod commands;
 pub(in crate::win) mod contexts;
 pub(in crate::win) mod formats;
+mod fragment;
 mod layers;
+mod lighting;
 pub(in crate::win) mod needs;
+mod query;
+mod transform;
+mod vertex;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
 use sake_gl::format::Number;
+use sake_gl::query::Text;
 
+use crate::guest::Va;
 use crate::win::error::WinError;
 
 use self::contexts::{Current, FIRST_CONTEXT, Held, Hglrc};
@@ -38,22 +46,25 @@ pub(in crate::win) struct Opengl32 {
     listed: bool,
     /// gdi32 の SetPixelFormat を呼んだか。opengl32 を放しても残る。
     pub(in crate::win) asked: bool,
+    /// glGetString の文字列の番地。まだ置いていなければ空。opengl32 を放しても残る。
+    texts: Vec<(Text, Va)>,
 }
 
 impl Opengl32 {
     /// opengl32 が載っていないときと同じ状態にする (プロセスが放した)。
     ///
     /// # 契約
-    /// - 後: 選んだ形式と文脈は無い。SetPixelFormat を呼んだことだけが残る @test(sake::guests pixopen::the_default_host_matches_windows)
+    /// - 後: 選んだ形式と文脈は無い。SetPixelFormat を呼んだことと、文字列の番地だけが残る @test(sake::guests pixopen::the_default_host_matches_windows)
     /// - 変える: self
     pub(in crate::win) fn unload(&mut self) {
-        *self = Opengl32 { asked: self.asked, ..Opengl32::default() };
+        let texts = core::mem::take(&mut self.texts);
+        *self = Opengl32 { asked: self.asked, texts, ..Opengl32::default() };
     }
 }
 
 impl Default for Opengl32 {
     fn default() -> Opengl32 {
-        Opengl32 { formats: BTreeMap::new(), surfaces: BTreeSet::new(), contexts: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false }
+        Opengl32 { formats: BTreeMap::new(), surfaces: BTreeSet::new(), contexts: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, texts: Vec::new() }
     }
 }
 
@@ -68,10 +79,15 @@ impl crate::win::ctx::DllState for Opengl32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Opengl32`] の [`crate::win::api::Dll::tables`])。win/opengl32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 8] = [
     &contexts::APIS,
     &formats::APIS,
+    &fragment::APIS,
     &layers::APIS,
+    &lighting::APIS,
+    &query::APIS,
+    &transform::APIS,
+    &vertex::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Opengl32 {}

@@ -8,7 +8,7 @@ use crate::error::GlError;
 use crate::format::{Buffers, Format, Kind, STENCIL_BITS};
 use crate::light::{LIGHTS, LightScalar, MaterialColor, Scales};
 use crate::matrix::{Matrix, narrow};
-use crate::names::{Face, HintTarget};
+use crate::names::{Face, HintTarget, gl_enum};
 use crate::pixel::Store;
 use crate::state::{Area, MAX_VIEWPORT};
 use crate::value::Value;
@@ -379,6 +379,79 @@ impl Context {
     }
 }
 
+impl Context {
+    /// 切り取る面の式 (glGetClipPlane)。
+    ///
+    /// # 契約
+    /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、面でない語は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
+    /// - 後: 目の座標の式の四つの係数 @test(planes_are_read_in_eye_space)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<Vec<Value>, GlError>)]
+    pub fn plane(&self, plane: u32) -> Result<Vec<Value>, GlError> {
+        if self.drawing.is_some() {
+            return Err(GlError::InvalidOperation);
+        }
+        let slot = plane.checked_sub(Cap::ClipPlane0.word()).and_then(|index| self.groups.planes.get(usize::try_from(index).ok()?));
+        slot.map(|equation| each(*equation, Value::Float)).ok_or(GlError::InvalidEnum)
+    }
+
+    /// 実装の文字列 (glGetString)。
+    ///
+    /// # 契約
+    /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、知らない名前は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
+    /// - 後: 名前の文字列
+    pub fn text(&self, name: u32) -> Result<Text, GlError> {
+        if self.drawing.is_some() {
+            return Err(GlError::InvalidOperation);
+        }
+        Text::new(name).ok_or(GlError::InvalidEnum)
+    }
+
+    /// 最初の誤りを取り出す (glGetError)。
+    ///
+    /// # 契約
+    /// - 後: 覚えていた最初の誤りで、覚えは消える。glBegin と glEnd の間は `None` で、[`GlError::InvalidOperation`] を覚える @test(reading_fails_as_measured)
+    /// - 変える: self
+    pub fn ask_error(&mut self) -> Option<GlError> {
+        if self.drawing.is_some() {
+            self.record(GlError::InvalidOperation);
+            return None;
+        }
+        self.take_error()
+    }
+}
+
+gl_enum! {
+    /// 実装の文字列の名前 (glGetString)。
+    Text {
+        /// 作り手。
+        Vendor = 0x1f00,
+        /// 実装の名前。
+        Renderer = 0x1f01,
+        /// 版。
+        Version = 0x1f02,
+        /// 拡張。
+        Extensions = 0x1f03,
+    }
+}
+
+impl Text {
+    /// 文字列 (終わりの 0 は含まない)。
+    ///
+    /// # 契約
+    /// - 後: 3D の装置の無い機械の opengl32 の文字列 @test(sake::guests glstate::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn text(self) -> &'static str {
+        match self {
+            Text::Vendor => "Microsoft Corporation",
+            Text::Renderer => "GDI Generic",
+            Text::Version => "1.1.0",
+            Text::Extensions => "GL_WIN_swap_hint GL_EXT_bgra GL_EXT_paletted_texture",
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::command::{Command, Given};
@@ -444,6 +517,14 @@ mod tests {
     }
 
     #[test]
+    fn planes_are_read_in_eye_space() {
+        let mut now = context(1);
+        now.apply(&Command::MultMatrix(crate::matrix::Matrix::translation(1.0, 2.0, 3.0))).unwrap();
+        now.apply(&Command::ClipPlane(0x3001, [1.0, 0.0, 0.0, 5.0])).unwrap();
+        assert_eq!(now.plane(0x3001).unwrap().into_iter().map(Value::double).collect::<Vec<_>>(), [1.0, 0.0, 0.0, 4.0]);
+    }
+
+    #[test]
     fn reading_fails_as_measured() {
         let mut now = context(1);
         assert_eq!([0, 0xaff, 0xe00].map(|name| now.get(name)), [const { Err(GlError::InvalidEnum) }; 3]);
@@ -452,5 +533,8 @@ mod tests {
         now.apply(&Command::Begin(0)).unwrap();
         assert_eq!([now.get(0xb00), now.light(0x4000, 0x1200), now.material(0x404, 0x1200)], [const { Err(GlError::InvalidOperation) }; 3]);
         assert_eq!(now.enabled(0xbd0), Err(GlError::InvalidOperation));
+        assert_eq!((now.plane(0x3000), now.text(0x1f00), now.ask_error()), (Err(GlError::InvalidOperation), Err(GlError::InvalidOperation), None));
+        now.apply(&Command::End).unwrap();
+        assert_eq!((now.plane(0x3006), now.text(0x1f04), now.ask_error(), now.ask_error()), (Err(GlError::InvalidEnum), Err(GlError::InvalidEnum), Some(GlError::InvalidOperation), None));
     }
 }

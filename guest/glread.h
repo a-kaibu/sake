@@ -46,7 +46,7 @@ static DWORD count(const Answer *answer) {
     return n;
 }
 
-static BOOL same(const Answer *a, const Answer *b) {
+static inline BOOL same(const Answer *a, const Answer *b) {
     DWORD i;
     for (i = 0; i < sizeof *a / 4; i++) {
         if (word(a, i) != word(b, i)) {

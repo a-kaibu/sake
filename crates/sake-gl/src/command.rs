@@ -10,7 +10,7 @@ use crate::format::STENCIL_BITS;
 use crate::light::{LightScalar, MaterialValue, Scales, Tracked};
 use crate::matrix::{Matrix, Planes, narrow};
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Primitive, Shade, Side, SourceFactor, StencilOp, Winding, gl_enum};
-use crate::pixel::TransferValue;
+use crate::pixel::{StoreValue, TransferValue};
 use crate::state::{Area, Current};
 
 /// 数の渡し方。値が四つの名前 (色・位置・向き) は、番地で渡す呼び出しだけが受け付ける。
@@ -47,6 +47,87 @@ impl Given {
     }
 }
 
+/// 名前ごとの、番地の先の数の並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// 名前を知らない (何も読まない)。
+    Unknown,
+    /// 一つの数。
+    One,
+    /// 三つの数。
+    Three,
+    /// 四つの数。
+    Four,
+    /// 色の四つの成分 (整数なら倍率を掛ける)。
+    Color,
+}
+
+impl Shape {
+    /// glLight の名前の並び。
+    ///
+    /// # 契約
+    /// - 後: 色は四つの成分、位置は四つ、向きは三つ、他の知っている名前は一つ @test(vectors_have_the_length_of_their_name)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも
+    #[must_use]
+    #[flux_rs::spec(fn(u32) -> Shape)]
+    pub fn of_light(name: u32) -> Shape {
+        match LightVector::new(name) {
+            Some(LightVector::Ambient | LightVector::Diffuse | LightVector::Specular) => Shape::Color,
+            Some(LightVector::Position) => Shape::Four,
+            Some(LightVector::SpotDirection) => Shape::Three,
+            None => LightScalar::new(name).map_or(Shape::Unknown, |_| Shape::One),
+        }
+    }
+
+    /// glMaterial の名前の並び。
+    ///
+    /// # 契約
+    /// - 後: 色は四つの成分、色の番号は三つ、鋭さは一つ @test(vectors_have_the_length_of_their_name)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも
+    #[must_use]
+    #[flux_rs::spec(fn(u32) -> Shape)]
+    pub fn of_material(name: u32) -> Shape {
+        match name {
+            SHININESS => Shape::One,
+            COLOR_INDEXES => Shape::Three,
+            _ => Tracked::new(name).map_or(Shape::Unknown, |_| Shape::Color),
+        }
+    }
+
+    /// glLightModel の名前の並び。
+    ///
+    /// # 契約
+    /// - 後: 環境光は四つの成分、他の知っている名前は一つ @test(vectors_have_the_length_of_their_name)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも
+    #[must_use]
+    #[flux_rs::spec(fn(u32) -> Shape)]
+    pub const fn of_scene(name: u32) -> Shape {
+        match name {
+            LOCAL_VIEWER | TWO_SIDE => Shape::One,
+            SCENE_AMBIENT => Shape::Color,
+            _ => Shape::Unknown,
+        }
+    }
+
+    /// glFog の名前の並び。
+    ///
+    /// # 契約
+    /// - 後: 色は四つの成分、他の知っている名前は一つ @test(vectors_have_the_length_of_their_name)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも
+    #[must_use]
+    #[flux_rs::spec(fn(u32) -> Shape)]
+    pub fn of_fog(name: u32) -> Shape {
+        match name {
+            FOG_COLOR => Shape::Color,
+            _ => FogScalar::new(name).map_or(Shape::Unknown, |_| Shape::One),
+        }
+    }
+}
+
 gl_enum! {
     /// 光の、並びで渡す値 (glLightfv)。
     LightVector {
@@ -63,6 +144,8 @@ gl_enum! {
     }
 }
 
+/// GL_PACK_SWAP_BYTES。
+const PACK_SWAP_BYTES: u32 = 0xd00;
 /// GL_LIGHT0。
 const LIGHT0: u32 = 0x4000;
 /// GL_SHININESS。
@@ -177,6 +260,8 @@ pub enum Command {
     ColorMaterial(u32, u32),
     /// glFog (名前、値)。
     Fog(u32, Given),
+    /// glPixelStore (名前、整数にした値)。
+    PixelStore(u32, i32),
     /// glPixelTransfer (名前、値)。
     PixelTransfer(u32, f32),
     /// glClipPlane (面、式の四つの係数)。
@@ -362,6 +447,14 @@ impl Context {
             }
             Command::Fog(FOG_COLOR, value) => groups.fog.set_color(value.many()?),
             Command::Fog(name, value) => groups.fog.set(known(FogScalar::new(name))?, value.first())?,
+            Command::PixelStore(name, value) => {
+                let which = |base: u32| StoreValue::new(name.checked_sub(base)?.checked_add(StoreValue::SwapBytes.word())?);
+                match (which(StoreValue::SwapBytes.word()), which(PACK_SWAP_BYTES)) {
+                    (Some(which), _) => self.unpack.set(which, value)?,
+                    (None, Some(which)) => self.pack.set(which, value)?,
+                    (None, None) => return Err(GlError::InvalidEnum),
+                }
+            }
             Command::PixelTransfer(name, value) => groups.transfer.set(known(TransferValue::new(name))?, value),
             Command::ClipPlane(plane, equation) => {
                 let slot = plane.checked_sub(Cap::ClipPlane0.word()).and_then(|index| groups.planes.get_mut(usize::try_from(index).ok()?));
@@ -440,7 +533,7 @@ impl Context {
 
 #[cfg(test)]
 mod tests {
-    use super::{Command, Given};
+    use super::{Command, Given, Shape};
     use crate::context::Context;
     use crate::error::GlError;
     use crate::format::Number;
@@ -477,6 +570,15 @@ mod tests {
             now.run(&command);
             assert_eq!(now.take_error(), Some(error));
         }
+    }
+
+    #[test]
+    fn vectors_have_the_length_of_their_name() {
+        let shapes = |of: fn(u32) -> Shape, names: core::ops::RangeInclusive<u32>| names.map(of).collect::<Vec<_>>();
+        assert_eq!(shapes(Shape::of_light, 0x1200..=0x120a), [&[Shape::Color; 3][..], &[Shape::Four, Shape::Three], &[Shape::One; 5], &[Shape::Unknown]].concat());
+        assert_eq!(shapes(Shape::of_material, 0x1600..=0x1604), [Shape::Color, Shape::One, Shape::Color, Shape::Three, Shape::Unknown]);
+        assert_eq!(shapes(Shape::of_scene, 0xb51..=0xb54), [Shape::One, Shape::One, Shape::Color, Shape::Unknown]);
+        assert_eq!(shapes(Shape::of_fog, 0xb61..=0xb67), [&[Shape::One; 5][..], &[Shape::Color, Shape::Unknown]].concat());
     }
 
     #[test]

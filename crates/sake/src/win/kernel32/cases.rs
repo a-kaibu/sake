@@ -8,6 +8,7 @@ cases! {
         AddressInEnvironmentCopy = "環境の写しの中のアドレス",
         AddressInForeignAllocation = "VirtualAlloc で取っていない確保の中のアドレス",
         AddressInSystem = "システムの範囲のアドレス",
+        AddressInGlTexts = "glGetString の文字列の中のアドレス",
         AddressInHeap = "ヒープの区画の中のアドレス",
         AddressInScriptTables = "usp10 の文字の種類の表の中のアドレス",
         AddressInSurfacePixels = "DirectDraw の面の画素の中のアドレス",

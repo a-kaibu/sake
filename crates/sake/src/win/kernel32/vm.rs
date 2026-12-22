@@ -419,6 +419,8 @@ pub enum Origin {
     Surface,
     /// usp10 の文字の種類の表と SCRIPT_CACHE。
     ScriptTables,
+    /// opengl32 の文字列 (glGetString。Windows では DLL のイメージの中)。
+    GlTexts,
     /// DirectSound が所有する二次バッファの PCM。
     SoundBuffer,
     /// 写像の見え方 (MapViewOfFile)。
@@ -443,6 +445,7 @@ impl Origin {
             Origin::Com => Shape::Unsupported(Kernel32Case::AddressInComObject),
             Origin::DibBits => Shape::Unsupported(Kernel32Case::AddressInDibPixels),
             Origin::Surface => Shape::Unsupported(Kernel32Case::AddressInSurfacePixels),
+            Origin::GlTexts => Shape::Unsupported(Kernel32Case::AddressInGlTexts),
             Origin::ScriptTables => Shape::Unsupported(Kernel32Case::AddressInScriptTables),
         }
     }
@@ -639,7 +642,7 @@ impl Windows {
         match self.allocation_of(addr) {
             None => Ok(None),
             Some((base, Allocation { len, protect: _, origin: Origin::Virtual })) => Ok(Some((base, len))),
-            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer | Origin::View(_), .. })) => {
+            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::GlTexts | Origin::SoundBuffer | Origin::View(_), .. })) => {
                 Err(End::Unsupported(Unsupported::Api { api, case: Kernel32Case::AddressInForeignAllocation.into() }))
             }
         }
@@ -658,7 +661,7 @@ impl Windows {
         match self.allocation_of(addr) {
             None => Ok(None),
             Some((base, Allocation { len, protect: _, origin: Origin::Virtual | Origin::Image })) => Ok(Some((base, len))),
-            Some((_, Allocation { origin: Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer | Origin::View(_), .. })) => {
+            Some((_, Allocation { origin: Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::GlTexts | Origin::SoundBuffer | Origin::View(_), .. })) => {
                 Err(End::Unsupported(Unsupported::Api { api, case: Kernel32Case::AddressInForeignAllocation.into() }))
             }
         }
@@ -1271,7 +1274,7 @@ impl Windows {
                         Ok(Ok(()))
                     }
                     Some(&Allocation { origin: Origin::View(view), .. }) => Ok(Err(self.free_view(addr, view, addr, true)?)),
-                    Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer, .. }) => {
+                    Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::GlTexts | Origin::SoundBuffer, .. }) => {
                         Err(End::Unsupported(Unsupported::Api { api: API_FREE, case: Kernel32Case::FreeForeignAllocation.into() }))
                     }
                 }

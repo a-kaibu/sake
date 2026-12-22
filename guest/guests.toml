@@ -851,6 +851,11 @@ about = "opengl32 を載せたプロセスで gdi32 の画素の形式の関数�
 golden = true
 
 [[guest]]
+name = "glcalc"
+about = "描画の文脈の計算と丸めのゲスト (`guest/glcalc.c`)。"
+golden = true
+
+[[guest]]
 name = "glset"
 about = "描画の文脈の状態を変える関数のゲスト (`guest/glset.c`)。"
 golden = true

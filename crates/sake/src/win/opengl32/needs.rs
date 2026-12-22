@@ -1,9 +1,15 @@
 //! opengl32 が他の DLL とプロセス全体に頼むこと。opengl32 の処理の関数が自分の状態 ([`super::Opengl32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
-use crate::win::Windows;
+use sake_gl::query::Text;
+
+use crate::end::End;
+use crate::guest::{PageLen, Va};
+use crate::win::abi::{Guest, write_bytes};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::{Hgdi, Surface};
+use crate::win::kernel32::vm::Origin;
+use crate::win::{Windows, state};
 
 use super::Opengl32;
 use super::formats::{Aim, Target};
@@ -24,17 +30,17 @@ pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: u32) -> Aim {
 /// # 契約
 /// - 後: gdi32 の DC の表と user32 のウィンドウの表から、使える DC か、消した DC か、DC でないか @test(sake::guests pixopen::the_default_host_matches_windows)
 pub(in crate::win) fn aim_of(win: &Windows, dc: Hgdi) -> Aim {
-    let Some(state) = win.gdi32.dc_ref(dc) else {
+    let Some(held) = win.gdi32.dc_ref(dc) else {
         return if win.gdi32.is_dead_dc(dc) { Aim::Ended } else { Aim::NotDc };
     };
-    match state.surface() {
+    match held.surface() {
         Surface::Window(hwnd) => match win.user32.window(hwnd.0) {
             Some(window) => Aim::Live { target: Target::Window(hwnd), depth: 32, size: window.client.size() },
             None => Aim::Ended,
         },
         Surface::Screen => Aim::Live { target: Target::Screen, depth: 32, size: screen_size(win) },
         Surface::Bitmap(bitmap) => {
-            let depth = win.gdi32.dib_of(state).map_or(1, |dib| u32::from(dib.layout.depth().bits()));
+            let depth = win.gdi32.dib_of(held).map_or(1, |dib| u32::from(dib.layout.depth().bits()));
             Aim::Live { target: Target::Memory(dc), depth, size: win.gdi32.bitmap(bitmap).map_or((1, 1), crate::win::gdi32::Bitmap::size) }
         }
     }
@@ -47,4 +53,27 @@ pub(in crate::win) fn aim_of(win: &Windows, dc: Hgdi) -> Aim {
 fn screen_size(win: &Windows) -> (u32, u32) {
     let (width, height) = win.user32.desktop.screen.size();
     (width.unsigned_abs(), height.unsigned_abs())
+}
+
+/// 文字列 `text` の、ゲストから見える番地。初めて求められたときに全ての文字列を一つの領域に置く (kernel32 の仮想メモリ)。
+///
+/// # 契約
+/// - 拒む: 確保できないか書けなければ `End` (尽きれば `Limit`)
+/// - 後: 0 で終わる文字列の番地。同じ文字列は同じ番地 @test(sake::guests glstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確保か書く途中で止まる
+pub(super) fn text_address(ctx: &mut Ctx<'_, '_, Opengl32>, text: Text) -> Result<Va, End> {
+    if ctx.dll().texts.is_empty() {
+        let (win, env) = ctx.whole();
+        let base = win.allocate(env, PageLen::GRANULE, Origin::GlTexts)?.map_err(End::Limit)?;
+        let process = win.core.process;
+        let mut at = base;
+        for text in Text::ALL {
+            let bytes = [text.text().as_bytes(), &[0]].concat();
+            write_bytes(process, env, at, &bytes).or_none()?.ok_or(state("確保したばかりの領域に書けない"))?;
+            win.opengl32.texts.push((*text, at));
+            at = u32::try_from(bytes.len()).ok().and_then(|len| at.checked_add(len)).ok_or(state("文字列の番地が 32 ビットを超える"))?;
+        }
+    }
+    ctx.dll().texts.iter().find(|(known, _)| *known == text).map(|(_, at)| *at).ok_or(state("置いていない文字列"))
 }
