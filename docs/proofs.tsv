@@ -882,12 +882,13 @@ user_foreground_bring	1	bring_case: 見え方・フォーカス・前面でな�
 user_frame_outside	5	frame_outside: ±4096 の全ての長方形の組、画面 1280x720、全ての点
 user_frame_request	1	u32 の全ての後ろの窓と旗、全ての重なりの立場
 user_framed_call	1	見え方・形の全ての組と全ての表示の指定
+user_framed_flags	1	位置と大きさが替わるかの全ての組
 user_framed_show	1	三つの真偽の全ての組
 user_from_point_frame	1	全ての様式・大きさ・点
 user_full_menu_item_shape	1	full_shape: 全ての 32 ビットの種類と状態、サブメニューの有無
 user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
 user_hidden_move	1	位置と大きさが変わるかの全ての組。ゲストのメモリとメッセージの列を除く
-user_hidden_place_case	1	任意の 32 ビットの様式と、見えるか・メニュー・クライアントの大きさの全ての組
+user_hidden_place_case	1	任意の 32 ビットの様式と、見えるか・メニュー・クライアントの大きさ・活性かの全ての組
 user_hidden_shape	1	任意の 32 ビットの旗
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
 user_hit_results	1	全 u32 の WM_NCHITTEST の答え
@@ -971,7 +972,7 @@ user_shared_run	1	縦横 0 から 15 の子と親の面、-32 から 31 の位�
 user_shared_small_icon	1	任意の 32 ビットの種類・大きさ・旗
 user_shell_face	16	任意の 32 ビットの様式と両方のコードページ、二つの書体の名前
 user_show_owned_case	1	全ての様式と、送り残しと他のウィンドウの有無の全ての組
-user_shown_flags	1	Z 順の先頭にいるか・前面でないかの全ての組
+user_shown_flags	1	Z 順の先頭にいるか・前面でないか・様式で隠したかの全ての組
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
 user_style_rewrite	5	style_rewrite_case: u32 の全ての様式の組と真偽

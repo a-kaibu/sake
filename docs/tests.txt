@@ -1759,6 +1759,8 @@ sake::guests environ::any_working_host_matches_windows
 sake::guests environ::the_default_host_matches_windows
 sake::guests envw::any_working_host_matches_windows
 sake::guests envw::the_default_host_matches_windows
+sake::guests eventw::any_working_host_matches_windows
+sake::guests eventw::the_default_host_matches_windows
 sake::guests every_japanese_golden_has_a_test
 sake::guests exbits::any_working_host_matches_windows
 sake::guests exbits::the_default_host_matches_windows
@@ -2483,6 +2485,8 @@ sake::guests resetevent::any_working_host_matches_windows
 sake::guests resetevent::the_default_host_matches_windows
 sake::guests resicon::any_working_host_matches_windows
 sake::guests resicon::the_default_host_matches_windows
+sake::guests restyle::any_working_host_matches_windows
+sake::guests restyle::the_default_host_matches_windows
 sake::guests richctl::any_working_host_matches_windows
 sake::guests richctl::the_default_host_matches_windows
 sake::guests richedit::any_working_host_matches_windows
@@ -2558,6 +2562,8 @@ sake::guests showcursor::any_working_host_matches_windows
 sake::guests showcursor::the_default_host_matches_windows
 sake::guests showframed::any_working_host_matches_windows
 sake::guests showframed::the_default_host_matches_windows
+sake::guests showmissing::any_working_host_matches_windows
+sake::guests showmissing::the_default_host_matches_windows
 sake::guests showmoved::any_working_host_matches_windows
 sake::guests showmoved::the_default_host_matches_windows
 sake::guests shownormal::any_working_host_matches_windows
