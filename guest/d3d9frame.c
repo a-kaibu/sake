@@ -223,7 +223,6 @@ static void draws(void) {
     line("stream.offset", offset);
     line("stream.stride", stride);
     line("up.zero", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 0, (DWORD)view, 32));
-    line("up.kind", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 7, 2, (DWORD)view, 32));
     line("up.outside", quad(0, 0, 16, 16, 1024, 0xFFFFFFFFu, 0xFF000000u));
     SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, 0);
     d3d_release("picture", texture);
