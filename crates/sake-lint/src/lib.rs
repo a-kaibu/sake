@@ -91,6 +91,7 @@ mod absent_dll;
 mod block_limit;
 mod apc_free;
 mod last_input;
+mod once_position;
 mod printf_letters;
 mod masked_oracles;
 mod private_oracles;

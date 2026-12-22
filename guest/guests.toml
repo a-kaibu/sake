@@ -5580,3 +5580,31 @@ golden = true
 exit = 42
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "loadaudio"
+about = "X3DAudio と XAudio2 の DLL (x3daudio1_7・xaudio2_8・xaudio2_9) を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadaudio.c`)。"
+golden = true
+
+[[guest]]
+name = "loadfwd"
+about = "全ての export が回送の xaudio2_8 から名前を引き当てたときに読み込まれる DLL と最後のエラーのゲスト (`guest/loadfwd.c`)。"
+golden = true
+
+[[guest]]
+name = "x3dplace"
+about = "X3DAudio (x3daudio1_7・xaudio2_9) のハンドルと、話者の配置ごとの音の振り分けを確かめるゲスト (`guest/x3dplace.c`)。"
+golden = true
+
+[[guest]]
+name = "exportsxaudio"
+about = "XAudio2 と X3DAudio と XAPOFX の DLL が export する名前を全て書くゲスト (`guest/exportsxaudio.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "x3dscene"
+about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
+golden = true

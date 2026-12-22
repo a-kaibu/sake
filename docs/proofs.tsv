@@ -1209,5 +1209,10 @@ ws2_option_answers	5	ソケットの設定の答え (option_of・got)。全 u32 
 ws2_socket_choices	1	socket の引数の決め方 (choose)。全 u32 の家族・種類・手順
 ws2_startup_versions	1	u16 の全ての版
 wts_registrations	1	任意の 32 ビットの種類、登録の任意の 32 ビットの数と全ての範囲の組
+x3d_cell	1	64 までの行と列の行列の二つの欄と、全ての番地。欄が違えば番地も違う
+x3d_low_channel	5	全ての 32 ビットの配置
+x3d_rows	1	知っている全ての配置と、中央を使わないかと、二つの話者の番号。行は番号の順に増え、低音と使わない中央の行に当たらない
+x3d_speakers	1	全ての 32 ビットの配置と、中央を使わないか。方位の数は低音と使わない中央を除いた話者の数
+x3d_spread_rows	33	全ての 32 ビットの配置と、中央を使わないか。均す行の数が、一行ずつ数えた数と同じ
 xinput_absent_answers	1	全ての 32 ビットの番号と BOOL、他の引数の正しさの両方
 xinput_absent_strokes	1	全ての 32 ビットの番号と BOOL、版と入れ物の有無の全ての組

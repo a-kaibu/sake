@@ -4,7 +4,7 @@
 use sake_cpu::f80::Exceptions;
 use sake_cpu::ieee::Mode;
 
-use super::float::{Floats, Raised};
+use crate::win::float::{Floats, Raised};
 use super::matrix::{self, Matrix};
 use super::target::laid_apart;
 use super::vector::{Route, bulk};
