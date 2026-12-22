@@ -45,6 +45,7 @@ pub use super::dnsapi::cases::DnsapiCase;
 pub use super::imagehlp::cases::ImagehlpCase;
 pub use super::msdmo::cases::MsdmoCase;
 pub use super::rpcrt4::cases::Rpcrt4Case;
+pub use super::d3d12::cases::D3d12Case;
 pub use super::d3d8::cases::D3d8Case;
 pub use super::d3d9::cases::D3d9Case;
 pub use super::msacm32::cases::Msacm32Case;
@@ -212,6 +213,8 @@ pub enum Case {
     D3d8(D3d8Case),
     /// d3d9 の使い方。
     D3d9(D3d9Case),
+    /// d3d12 の使い方。
+    D3d12(D3d12Case),
     /// msacm32 の使い方。
     Msacm32(Msacm32Case),
     /// uxtheme の使い方。
