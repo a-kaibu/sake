@@ -4033,6 +4033,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "loadd3d12"
+about = "loaddx43 を d3d12.dll から先に行うゲスト (`guest/loadd3d12.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadd3d12u"
+about = "loadd3d12 を user32 と gdi32 を import して行うゲスト (`guest/loadd3d12u.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "exportsd3d12"
 about = "d3d12.dll が export する名前を全て書くゲスト (`guest/exportsd3d12.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true

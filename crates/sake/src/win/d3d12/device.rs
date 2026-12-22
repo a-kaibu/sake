@@ -48,12 +48,28 @@ pub(super) const fn level_reached(level: u32) -> Result<(), u32> {
     }
 }
 
+/// 頼まれた IID `iid` を読む。出力先 `out` が NULL なら IID を見ずに S_FALSE の答え。
+///
+/// # 契約
+/// - 拒む: IID を読めなければ access violation
+/// - 後: IID の 16 バイトか、NULL の出力先の S_FALSE @test(sake::guests d3d12dev::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<D3d12>, Va, Va) -> Result<Result<[u8; 16], Reply>, End>)]
+fn wanted(ctx: &mut Ctx<'_, '_, D3d12>, iid: Va, out: Va) -> Result<Result<[u8; 16], Reply>, End> {
+    if out.get() == 0 {
+        return Ok(Err(Reply::Return(S_FALSE)));
+    }
+    ctx.read_or_raise(iid)
+}
+
 /// D3D12CreateDevice — 装置を作るか、生きている装置を返す。
 ///
 /// # 契約
 /// - 拒む: NULL でないアダプターなら `End`。IID を読めないか出力先に書けなければ access violation
-/// - 後: 作れない水準は NULL の出力先でも [`level_reached`] の失敗で、出力先があれば NULL を書く。NULL の出力先は IID を見ずに S_FALSE。装置が生きていれば同じ装置の参照を増やす。答えない IID は NULL と E_NOINTERFACE @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 後: 最後のエラーは、装置が生きているか、作れる水準で呼んだことのある作れない水準なら ERROR_FILE_NOT_FOUND、作った装置がすぐ消えれば ERROR_NOT_LOCKED、他は 0 @test(sake::guests d3d12dev::the_default_host_matches_windows)
+/// - 後: 作れない水準は NULL の出力先でも [`level_reached`] の失敗で、出力先があれば NULL を書く。NULL の出力先は IID を見ずに S_FALSE。装置が生きていれば同じ装置の参照を増やす。答えない IID は NULL と E_NOINTERFACE。最後のエラーは、装置が生きているか、作れる水準で呼んだことのある作れない水準なら ERROR_FILE_NOT_FOUND、作った装置がすぐ消えれば ERROR_NOT_LOCKED、他は 0 @test(sake::guests d3d12dev::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
 ///
@@ -76,10 +92,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d12>, (adapter, level, iid, 
     }
     ctx.dll_mut().warmed = true;
     ctx.set_last_error(if alive.is_some() { WinError::FILE_NOT_FOUND } else { WinError::SUCCESS })?;
-    if out.get() == 0 {
-        return Ok(Reply::Return(S_FALSE));
-    }
-    let wanted = match ctx.read_or_raise::<[u8; 16]>(iid)? {
+    let wanted = match wanted(ctx, iid, out)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
@@ -111,10 +124,7 @@ pub(super) fn get_interface(ctx: &mut Ctx<'_, '_, D3d12>, (class, iid, out): (Va
         Err(reply) => return Ok(reply),
     };
     let Some((_, kind)) = CLASSES.iter().find(|(id, _)| *id == class) else { return Ok(Reply::Return(E_NOINTERFACE)) };
-    if out.get() == 0 {
-        return Ok(Reply::Return(S_FALSE));
-    }
-    match ctx.read_or_raise::<[u8; 16]>(iid)? {
+    match wanted(ctx, iid, out)? {
         Ok(wanted) => fresh(ctx, *kind, None, &wanted, out),
         Err(reply) => Ok(reply),
     }
@@ -131,10 +141,7 @@ pub(super) fn get_interface(ctx: &mut Ctx<'_, '_, D3d12>, (class, iid, out): (Va
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_debug_interface(ctx: &mut Ctx<'_, '_, D3d12>, (iid, out): (Va, Va)) -> Result<Reply, End> {
-    if out.get() == 0 {
-        return Ok(Reply::Return(S_FALSE));
-    }
-    let wanted = match ctx.read_or_raise::<[u8; 16]>(iid)? {
+    let wanted = match wanted(ctx, iid, out)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
@@ -179,6 +186,7 @@ pub(super) fn enable_experimental_features(ctx: &mut Ctx<'_, '_, D3d12>, (count,
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: 1 @test(sake::guests d3d12dev::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -193,6 +201,7 @@ pub(super) fn get_node_count(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (u32,)) -> R
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: [`increment`] @test(sake::guests d3d12dev::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -223,6 +232,7 @@ pub(super) const fn increment(kind: u32) -> u32 {
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`
 /// - 後: 装置は外れないので S_OK @test(sake::guests d3d12dev::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)

@@ -164,7 +164,7 @@ pub(in crate::win::d3d12) fn laid(root: &Root<Body>, version: Version, base: u32
 /// # 契約
 /// - 後: 旗のある版は旗を位置の前に置く @test(sake::guests d3d12root::the_default_host_matches_windows)
 /// - 変える: out
-/// - 失敗: 失敗しない
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 欄はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&Range, Version, &mut Vec<u32>))]

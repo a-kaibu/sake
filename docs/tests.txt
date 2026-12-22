@@ -1730,6 +1730,10 @@ sake::guests lcmapsize::any_working_host_matches_windows
 sake::guests lcmapsize::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
+sake::guests loadd3d12::any_working_host_matches_windows
+sake::guests loadd3d12::the_default_host_matches_windows
+sake::guests loadd3d12u::any_working_host_matches_windows
+sake::guests loadd3d12u::the_default_host_matches_windows
 sake::guests loaddx35::any_working_host_matches_windows
 sake::guests loaddx35::the_default_host_matches_windows
 sake::guests loaddx35u::any_working_host_matches_windows

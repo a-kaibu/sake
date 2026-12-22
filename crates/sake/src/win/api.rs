@@ -342,14 +342,6 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 /// Windows の export に名前の無い序数の関数 (モジュール、序数、互換層での名前)。名前のある序数は、測った表
 /// ([`crate::win::exports::by_ordinal`]、guest/ordinals.golden) の名前で引くので、ここに書かない。
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
-    (Dll::D3d12, 101, "D3D12CreateDevice"),
-    (Dll::D3d12, 102, "D3D12GetDebugInterface"),
-    (Dll::D3d12, 106, "D3D12CreateRootSignatureDeserializer"),
-    (Dll::D3d12, 107, "D3D12CreateVersionedRootSignatureDeserializer"),
-    (Dll::D3d12, 109, "D3D12EnableExperimentalFeatures"),
-    (Dll::D3d12, 110, "D3D12GetInterface"),
-    (Dll::D3d12, 115, "D3D12SerializeRootSignature"),
-    (Dll::D3d12, 116, "D3D12SerializeVersionedRootSignature"),
     (Dll::Shlwapi, 198, "SHSearchMapInt"),
     (Dll::Shlwapi, 208, "FDSA_Initialize"),
     (Dll::Shlwapi, 209, "FDSA_Destroy"),

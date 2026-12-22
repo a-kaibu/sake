@@ -367,6 +367,7 @@ const fn place(described: &Described, version: Version) -> u32 {
 /// # 契約
 /// - 拒む: 読み手でないポインタなら `End`
 /// - 後: 版 1.0 に直した D3D12_ROOT_SIGNATURE_DESC の番地 (呼ぶ度に同じ) @test(sake::guests d3d12back::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -400,6 +401,7 @@ pub(super) fn get_root_signature_desc_at_version(ctx: &mut Ctx<'_, '_, D3d12>, (
 /// # 契約
 /// - 拒む: 読み手でないポインタなら `End`
 /// - 後: 塊の版の D3D12_VERSIONED_ROOT_SIGNATURE_DESC の番地 @test(sake::guests d3d12back::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)

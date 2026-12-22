@@ -9,7 +9,6 @@ use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::d3dcompiler::blob;
 use crate::win::kernel32::heap;
-use crate::win::state;
 
 use super::D3d12;
 
@@ -43,7 +42,7 @@ pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, D3d12>, len: u32) -> Result<u32, 
 pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, D3d12>, start: u32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    if heap::free_bytes(&mut Ctx::new(win, env, at), start) { Ok(()) } else { Err(state("根の署名の記述のブロック")) }
+    heap::return_bytes(&mut Ctx::new(win, env, at), start, "根の署名の記述のブロック")
 }
 
 /// `bytes` を中身にした参照 1 の ID3DBlob を作り、出力先 `out` へ書く。

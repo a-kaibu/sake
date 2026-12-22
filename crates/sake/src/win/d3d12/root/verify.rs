@@ -264,6 +264,7 @@ impl Verified {
     /// 知らせること。
     ///
     /// # 契約
+    /// - 拒む: 知らせることが無ければ `None`
     /// - 後: 検査が残した知らせ @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 欄を写すだけ

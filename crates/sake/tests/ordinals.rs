@@ -23,8 +23,8 @@ fn measured() -> Result<Vec<(String, Vec<(u16, Option<String>)>)>, String> {
 #[test]
 fn every_measured_ordinal_is_answered() -> Result<(), String> {
     let dlls = measured()?;
-    if dlls.len() != 8 {
-        return Err(format!("測った DLL が 8 つでない: {}", dlls.len()));
+    if dlls.len() != 9 {
+        return Err(format!("測った DLL が 9 つでない: {}", dlls.len()));
     }
     for (stem, entries) in dlls {
         let Some(dll) = Dll::ALL.into_iter().find(|dll| dll.name() == stem) else { continue };
