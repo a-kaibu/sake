@@ -348,6 +348,21 @@ pub(super) fn require_ansi(api: &'static str, encoding: ClassEncoding) -> Result
     }
 }
 
+impl User {
+    /// 名前とモジュールでクラスを探す。
+    ///
+    /// # 契約
+    /// - 拒む: その名前とモジュールのクラスが無ければ `None`
+    /// - 後: そのクラスのアトム @test(the_gui_scenario_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self, &[u8], u32) -> Option<u16>)]
+    pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
+        self.local.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
+    }
+}
+
 #[cfg(kani)]
 mod proofs;
 

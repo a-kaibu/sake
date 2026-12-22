@@ -358,6 +358,18 @@ impl Flags {
         self.with(Flags::POPF, value)
     }
 
+    /// `POPFW` が読んだ 16 ビット `value` の上に、今の上の 16 ビットを継いだ値 ([`Flags::popped`] へ渡す)。
+    ///
+    /// # 契約
+    /// - 後: 下の 16 ビットは `value`、上の 16 ビットは今のフラグ @test(registers_parts_and_flags_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: スタックから戻すビット列は任意
+    #[must_use]
+    #[flux_rs::spec(fn(Self, u32) -> u32)]
+    pub const fn word_popped(self, value: u32) -> u32 {
+        (self.0 & 0xFFFF_0000) | (value & 0xFFFF)
+    }
+
     /// `PUSHFD` が積む値。
     ///
     /// # 契約
@@ -643,5 +655,6 @@ mod tests {
         assert_eq!(flags.pushed(), Flags::CF | (1 << 1) | Flags::IF);
         // POPFD は IF を変えない。
         assert_eq!(flags.popped(Flags::DF).bits(), Flags::DF | (1 << 1) | (1 << 16) | Flags::IF);
+        assert_eq!(flags.word_popped(0xFFFF_0040), (1 << 16) | 0x0040);
     }
 }

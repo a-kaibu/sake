@@ -13,6 +13,10 @@ local_appdata.idl items=0x00000006 get_size=0x00000001 did=0x00000001
 local_appdata.path=0x00000001 error=0x00000000 users=0x00000001 suffix=0x00000001
 local_appdata.free=0x00000000 error=0x00001234
 unknown.hr=0x80070057 error=0x00001234 idl=0x00000000
+program_files.hr=0x00000000 error=0x00000000 idl=0x00000002
+program_files.idl items=0x00000003 get_size=0x00000001 did=0x00000001
+program_files.path=0x00000001 error=0x00000000 users=0x00000000 suffix=0x00000001
+program_files.free=0x00000000 error=0x00001234
 null_idl.path=0x00000000 error=0x00001234
 null_idl.first=0x00000000 error=0x00001234
 null_out.hr=0x80070057 error=0x00001234

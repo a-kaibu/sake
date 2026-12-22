@@ -131,11 +131,23 @@ impl Emit {
     /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Local, u32) -> ())]
     fn push(&mut self, value: Local, eip: u32) {
+        self.push_width(Width::W32, value, eip);
+    }
+
+    /// ESP を `width` のバイトの数だけ減らした所へ `value` の下の `width` を積む (ESP は影へ)。
+    ///
+    /// # 契約
+    /// - 後: ESP を減らした所へ `value` を書き、ESP の影を進める命令を足す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Width, Local, u32) -> ())]
+    fn push_width(&mut self, width: Width, value: Local, eip: u32) {
         self.next_reg(Reg::Esp);
-        self.konst(4);
+        self.konst(width.bytes());
         self.op(Instruction::I32Sub);
         let esp = self.keep();
-        self.store(Width::W32, esp, value, eip);
+        self.store(width, esp, value, eip);
         self.set_reg(Reg::Esp, esp);
     }
 
@@ -148,11 +160,23 @@ impl Emit {
     /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Local)]
     fn pop(&mut self, eip: u32) -> Local {
+        self.pop_width(Width::W32, eip)
+    }
+
+    /// 積んだ `width` の値を下ろし (上は 0)、ESP を進める (影へ)。
+    ///
+    /// # 契約
+    /// - 後: ESP から読んだ値の局所変数を返し、ESP の影を `width` のバイトの数だけ進める命令を足す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Width, u32) -> Local)]
+    fn pop_width(&mut self, width: Width, eip: u32) -> Local {
         self.next_reg(Reg::Esp);
         let esp = self.keep();
-        let value = self.load(Width::W32, esp, eip);
+        let value = self.load(width, esp, eip);
         self.get(esp);
-        self.konst(4);
+        self.konst(width.bytes());
         self.op(Instruction::I32Add);
         let after = self.keep();
         self.set_reg(Reg::Esp, after);
@@ -228,8 +252,8 @@ pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
         Op::Pop { dst } => flow::pop(e, eip, dst),
         Op::Pushad => flow::pushad(e, eip),
         Op::Popad => flow::popad(e, eip),
-        Op::Pushfd => flow::pushfd(e, eip),
-        Op::Popfd => flow::popfd(e, eip, next),
+        Op::Pushf { narrow } => flow::pushf(e, narrow, eip),
+        Op::Popf { narrow } => flow::popf(e, narrow, eip, next),
         Op::Lahf => flow::lahf(e),
         Op::Sahf => flow::sahf(e),
         Op::Flag(op) => flow::flag(e, op),
