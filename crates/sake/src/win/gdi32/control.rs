@@ -65,6 +65,7 @@ impl Gdi {
 #[cfg(test)]
 mod tests {
     use super::{Brush, ColorRef, Gdi, Rgb};
+    use crate::win::gdi32::Object;
 
     /// システムの色のブラシは番号ごとに一つで、標準のオブジェクトとして残る。
     #[test]
@@ -75,6 +76,6 @@ mod tests {
         assert_eq!(gdi.system_brush(15, color), brush);
         assert_ne!(gdi.system_brush(5, color), brush);
         assert!(gdi.is_stock(brush));
-        assert_eq!(gdi.brush(brush), Some(Brush::Solid(ColorRef::of(color))));
+        assert!(matches!(gdi.get(brush), Some(Object::Brush(Brush::Solid(kept))) if *kept == ColorRef::of(color)));
     }
 }

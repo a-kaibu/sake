@@ -17,7 +17,7 @@ const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-static CLOSURES: [(&str, &[&str]); 74] = [
+static CLOSURES: [(&str, &[&str]); 78] = [
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
     ("amstream", &[
         "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
@@ -40,6 +40,7 @@ static CLOSURES: [(&str, &[&str]); 74] = [
     ("cryptsp", &[]),
     ("d2d1", &["msvcrt"]),
     ("d3d11", &["dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
+    ("d3d12", &["msvcp_win", "ucrtbase"]),
     ("d3d8", &[
         "advapi32", "combase", "crypt32", "d3d8thk", "dwmapi", "dxcore", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4",
         "sechost", "ucrtbase", "user32", "win32u",
@@ -139,6 +140,9 @@ static CLOSURES: [(&str, &[&str]); 74] = [
     ("ws2_32", &["rpcrt4", "ucrtbase"]),
     ("wsock32", &["msvcrt", "rpcrt4", "ucrtbase", "ws2_32"]),
     ("wtsapi32", &["combase", "crypt32", "msvcrt", "rpcrt4", "sspicli", "ucrtbase"]),
+    ("x3daudio1_7", &["gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "ucrtbase", "user32", "win32u"]),
+    ("xaudio2_8", &[]),
+    ("xaudio2_9", &["avrt", "combase", "mmdevapi", "msvcp_win", "rpcrt4", "sechost", "shcore", "ucrtbase"]),
     ("xinput1_3", &["advapi32", "msvcrt", "rpcrt4", "sechost", "setupapi"]),
     ("xinput1_4", &["cfgmgr32", "combase", "devobj", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "ucrtbase", "user32", "win32u"]),
     ("xinput9_1_0", &["msvcrt"]),
@@ -448,7 +452,7 @@ impl Windows {
         Ok(present)
     }
 
-    /// DLL `stem` が、読み込んだ表の DLL か動作と一緒に読み込まれているか。
+    /// DLL `stem` が、読み込んだ表の DLL か、それか動作と一緒に読み込まれているか。
     ///
     /// # 契約
     /// - 後: 測った集まりのどれかに `stem` があれば真 @test(sake::guests procmods::the_default_host_matches_windows)
@@ -460,7 +464,7 @@ impl Windows {
             }
         }
         for loaded in self.kernel32.loaded_stems() {
-            if closure(loaded).is_some_and(|loads| loads.contains(&stem)) {
+            if loaded == stem || closure(loaded).is_some_and(|loads| loads.contains(&stem)) {
                 return true;
             }
         }

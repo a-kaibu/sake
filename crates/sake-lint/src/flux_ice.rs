@@ -81,6 +81,9 @@
 //!   メニューの字詰めの行、build/menu.rs)。
 //!   `None` の腕の `| None` を分けても止まった。組の中の `Some(定数)` (`(Some(ERROR), _)` と `(None, None) if cut`、write の行き先、
 //!   sake-mac/src/calls.rs) でも止まった。条件を match の前に判定する。
+//! - `Some` の中の複数の列挙子を、同じ条件の腕と条件なしの腕で二度分ける (`Some(Object::Brush(_)) if in_use => .., Some(Object::Palette(_)) if in_use => ..,
+//!   Some(Object::Brush(_) | Object::Palette(_)) => ..`): flux-refineck の place_ty.rs が「index out of bounds: the len is 1」で止まった
+//!   (DeleteObject の答え、gdi32/deletion.rs)。`let Some` で `None` を先に片付け、列挙子を一度だけ分けて腕の中で if を使う。
 //! - 何にも合う条件付きの腕と条件付きの Some の腕を一つの match に並べる (`match length { _ if !existed => .., Some(n) if how == X => .., .. }`):
 //!   flux-refineck の type_env.rs が内部の誤りで止まった (CreateFileA、kernel32/open.rs)。組の中の Some の腕
 //!   (`(Some(axis), place) if ..`、dinput8/mouse.rs) でも止まった。条件を match の前の if で判定する。
@@ -137,11 +140,13 @@ mod copies;
 mod guards;
 mod joins;
 mod loops;
+mod kept;
 mod lending;
 mod picks;
 mod slices;
 mod lines;
 mod opaque;
+mod twice;
 
 use self::lines::{matched_into_field, rest_binding_elsewhere, self_field_argument};
 use crate::{Repo, Report, Rule};
@@ -351,6 +356,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
 /// 一つのファイルを部分の規則へ渡す。`fluxed` は、crate を cargo flux が検査するか。
 fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     guards::check(path, text, report);
+    twice::check(path, text, report);
     // cargo flux が見るのは印のある crate の、試験でない所だけ。
     if fluxed && !path.ends_with("/tests.rs") {
         copies::check(path, text, report);
@@ -373,6 +379,7 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     let lines: Vec<&str> = text.lines().collect();
     calls::check(path, text, report);
     chains::check(path, &lines, report);
+    kept::check(path, &lines, report);
     loops::check(path, &lines, report);
     for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
         report.add(path, at.saturating_add(1), "flat_map の中で別の表を参照の型紙の閉包で写すと Flux が ICE で止まる (ambiguous substitution。番号の商と余りで二つの表を引く)");

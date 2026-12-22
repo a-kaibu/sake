@@ -237,7 +237,7 @@ impl MetricsOnce {
 
 /// # 契約
 /// - 拒む: 測った範囲の外の番号、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
-/// - 後: 測った値を返す。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
+/// - 後: 測った値を返す ([`FrameEra::metric`] の番号は実行ファイルの版で変わる)。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 準備を済ませた後で最後のエラーを書く途中で止まる
 ///
@@ -253,7 +253,7 @@ pub(super) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) 
     let Some(metric) = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index) else {
         return Err(unsupported(API, User32Case::IndexOutsideMeasured));
     };
-    let value = on_screen(ctx.dll().desktop.screen, index, metric.value).cast_unsigned();
+    let value = on_screen(ctx.dll().desktop.screen, index, super::era(API, ctx.core())?.metric(index, metric.value)).cast_unsigned();
     let (called, sized) = metric_preparation(ctx.dll().local.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),

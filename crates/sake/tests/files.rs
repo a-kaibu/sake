@@ -9,7 +9,7 @@ mod files {
     use kome::{Instant, IoId};
     use proptest::prelude::*;
     use sake::host::{Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
-    use sake::svc::files::{FileKey, Files, Share, Span, Written};
+    use sake::svc::files::{FileKey, Files, Hold, Share, Span, Usage, Written};
     use sake::svc::stamps::Entry;
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
@@ -57,8 +57,8 @@ mod files {
         position: u64,
         handles: u32,
         in_flight: u32,
-        /// 掛けた錠の始まりと長さ。
-        locks: Vec<(u64, u64)>,
+        /// 掛けた錠の始まりと長さと、排他か (掛けた順)。
+        locks: Vec<((u64, u64), bool)>,
         /// 前に伝えた後で、このハンドルが 1 バイト以上書いたか。
         wrote: bool,
         /// 前に伝えた後で、このハンドルの書き込みがファイルを伸ばしたか。
@@ -82,8 +82,8 @@ mod files {
         Stamp(usize, StampOp),
         /// 閉じていないファイルの長さを時刻つきで変えた。
         Resize(usize, u64, u64),
-        /// 錠を掛ける。
-        Lock(usize, (u64, u64)),
+        /// 錠を (真なら排他で) 掛ける。
+        Lock(usize, (u64, u64), bool),
         /// 錠を外す。
         Unlock(usize, (u64, u64)),
     }
@@ -190,9 +190,15 @@ mod files {
         }
     }
 
-    /// 道筋 `at` のファイルの、鍵 `except` の他のゲストが閉じていないハンドルの錠が、範囲 `asked` とぶつかるか。
-    fn barred(model: &BTreeMap<FileKey, Model>, at: usize, except: Option<FileKey>, asked: (u64, u64)) -> bool {
-        model.iter().any(|(key, file)| Some(*key) != except && file.handles > 0 && file.path == at && file.locks.iter().any(|lock| overlap(*lock, asked)))
+    /// 道筋 `at` のファイルの範囲 `asked` とぶつかる錠を、掛けたのが鍵 `key` のハンドルかと、排他かで並べる。
+    fn met(model: &BTreeMap<FileKey, Model>, at: usize, key: Option<FileKey>, asked: (u64, u64)) -> Vec<(bool, bool)> {
+        let held = model.iter().filter(|(_, file)| file.handles > 0 && file.path == at);
+        held.flat_map(|(owner, file)| file.locks.iter().filter(|(lock, _)| overlap(*lock, asked)).map(move |(_, exclusive)| (Some(*owner) == key, *exclusive))).collect()
+    }
+
+    /// 錠とぶつかる範囲を鍵 `key` のハンドルで使えないか: 読めるのは他人の排他の錠が無いとき、書けるのは自分の排他の錠だけのとき。
+    fn barred(model: &BTreeMap<FileKey, Model>, at: usize, key: Option<FileKey>, asked: (u64, u64), usage: Usage) -> bool {
+        met(model, at, key, asked).contains(&(false, true)) || (usage == Usage::Write && met(model, at, key, asked).iter().any(|(_, exclusive)| !exclusive))
     }
 
     fn op() -> impl Strategy<Value = Op> {
@@ -218,7 +224,7 @@ mod files {
                 clock().prop_map(StampOp::Removed),
                 clock().prop_map(StampOp::RemovedDirectory),
             ]).prop_map(|(at, op)| Op::Stamp(at, op)),
-            4 => (0usize..8, span()).prop_map(|(at, span)| Op::Lock(at, span)),
+            4 => (0usize..8, span(), any::<bool>()).prop_map(|(at, span, exclusive)| Op::Lock(at, span, exclusive)),
             2 => (0usize..8, span()).prop_map(|(at, span)| Op::Unlock(at, span)),
         ]
     }
@@ -338,19 +344,22 @@ mod files {
         Ok(())
     }
 
-    /// 模型の鍵 `key` のハンドルで範囲 `asked` に錠を掛け、掛けたかを返す。
-    fn lock(model: &mut BTreeMap<FileKey, Model>, key: FileKey, asked: (u64, u64)) -> bool {
-        let free = model.get(&key).filter(|file| file.handles > 0).is_some_and(|file| !barred(model, file.path, None, asked));
+    /// 模型の鍵 `key` のハンドルで範囲 `asked` に錠を掛け、掛けたかを返す。排他は何の錠とも重ならず、共有は読める所に掛かる。
+    fn lock(model: &mut BTreeMap<FileKey, Model>, key: FileKey, asked: (u64, u64), exclusive: bool) -> bool {
+        let free = model.get(&key).filter(|file| file.handles > 0).is_some_and(|file| {
+            if exclusive { met(model, file.path, None, asked).is_empty() } else { !barred(model, file.path, Some(key), asked, Usage::Read) }
+        });
         if let Some(file) = model.get_mut(&key).filter(|_| free) {
-            file.locks.push(asked);
+            file.locks.push((asked, exclusive));
         }
         free
     }
 
-    /// 模型の鍵 `key` のハンドルの、範囲 `asked` と同じ錠を一つ外し、外したかを返す。
+    /// 模型の鍵 `key` のハンドルの、範囲 `asked` と同じ錠を (排他のものから) 一つ外し、外したかを返す。
     fn unlock(model: &mut BTreeMap<FileKey, Model>, key: FileKey, asked: (u64, u64)) -> bool {
         let Some(file) = model.get_mut(&key).filter(|file| file.handles > 0) else { return false };
-        let found = file.locks.iter().position(|lock| *lock == asked);
+        let same = file.locks.iter().enumerate().filter(|(_, (lock, _))| *lock == asked);
+        let found = same.max_by_key(|(at, (_, exclusive))| (*exclusive, std::cmp::Reverse(*at))).map(|(at, _)| at);
         found.map(|at| file.locks.remove(at)).is_some()
     }
 
@@ -364,12 +373,14 @@ mod files {
     fn locks_follow(files: &Files, model: &BTreeMap<FileKey, Model>, keys: &[FileKey]) -> Result<(), TestCaseError> {
         for asked in [(0, 2), (1, 1), (2, 0), (3, 9), (u64::MAX, 1)] {
             let span = Span::new(asked.0, asked.1).unwrap();
-            for at in 0..PATHS.len() {
-                prop_assert_eq!(files.locked(&path(at), span), barred(model, at, None, asked));
-            }
-            for &key in keys {
-                let expected = model.get(&key).filter(|file| file.handles > 0).is_some_and(|file| barred(model, file.path, Some(key), asked));
-                prop_assert_eq!(files.barred(key, span), expected);
+            for usage in [Usage::Read, Usage::Write] {
+                for at in 0..PATHS.len() {
+                    prop_assert_eq!(files.locked(&path(at), span, usage), barred(model, at, None, asked, usage));
+                }
+                for &key in keys {
+                    let expected = model.get(&key).filter(|file| file.handles > 0).is_some_and(|file| barred(model, file.path, Some(key), asked, usage));
+                    prop_assert_eq!(files.barred(key, span, usage), expected);
+                }
             }
         }
         Ok(())
@@ -503,8 +514,9 @@ mod files {
                             *known = len;
                         }
                     }
-                    Op::Lock(at, asked) => if let Some(&key) = keys.get(at) {
-                        prop_assert_eq!(files.lock(key, Span::new(asked.0, asked.1).unwrap()), lock(&mut model, key, asked));
+                    Op::Lock(at, asked, exclusive) => if let Some(&key) = keys.get(at) {
+                        let hold = if exclusive { Hold::Exclusive } else { Hold::Shared };
+                        prop_assert_eq!(files.lock(key, Span::new(asked.0, asked.1).unwrap(), hold), lock(&mut model, key, asked, exclusive));
                     },
                     Op::Unlock(at, asked) => if let Some(&key) = keys.get(at) {
                         prop_assert_eq!(files.unlock(key, Span::new(asked.0, asked.1).unwrap()), unlock(&mut model, key, asked));
@@ -522,11 +534,11 @@ mod files {
             let share = Share { read: true, write: true, delete: false };
             let key = files.insert(FileToken(1), path(0), true, true, share, 0);
             if let Some(span) = Span::new(start, len) {
-                prop_assert!(files.lock(key, span));
+                prop_assert!(files.lock(key, span, Hold::Exclusive));
                 files.close_all(&mut Closes::default());
                 prop_assert!(!files.unlock(key, span));
                 let again = files.insert(FileToken(2), path(0), true, true, share, 0);
-                prop_assert!(files.lock(again, span));
+                prop_assert!(files.lock(again, span, Hold::Exclusive));
             }
         }
 

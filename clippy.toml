@@ -8,8 +8,9 @@ type-complexity-threshold = 400
 # 数の型の四則で、整数の桁あふれを止める規則の対象ではない。GDI+ の Real と Double は IEEE の単精度と倍精度で、あふれは無限大になる。d3dx9 の Single と
 # Wide は SSE と x87 の丸めの規則で計算し、桁あふれも 0 での割り算も値と旗になる。
 arithmetic-side-effects-allowed = [
-    "win::d3dx9::math::float::Single",
-    "win::d3dx9::math::float::Wide",
+    "win::float::Single",
+    "win::float::Wide",
+    "win::float::double::Double",
     "win::real::Real",
     "win::real::double::Double",
 ]
@@ -86,6 +87,13 @@ disallowed-methods = [
     # Windows の名前・文字列の写しは測った表 (sake::host::fold_name、kernel32 ctype) を、ASCII だけの写しは to_ascii_* を使う。
     { path = "str::to_lowercase", reason = "Unicode の小文字の表は Windows と違う。測った表 (sake::host::fold_name・kernel32 ctype) か to_ascii_lowercase を使う" },
     { path = "str::to_uppercase", reason = "Unicode の大文字の表は Windows と違う。測った表 (sake::host::fold_name・kernel32 ctype) か to_ascii_uppercase を使う" },
+    # Unicode の文字の種類は Windows の CT_CTYPE1 と違う (仮名は IsCharAlphaW で英字でない、割り当ての版も違う。
+    # guest/chartype.golden)。Windows の種類は測った表 (kernel32 ctype の ctype1・ctype3) を、ASCII だけなら is_ascii_* を使う。
+    { path = "char::is_alphabetic", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
+    { path = "char::is_alphanumeric", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
+    { path = "char::is_lowercase", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
+    { path = "char::is_uppercase", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
+    { path = "char::is_numeric", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
     { path = "char::to_lowercase", reason = "Unicode の小文字の表は Windows と違う。測った表 (sake::host::fold_code_point・kernel32 ctype) か to_ascii_lowercase を使う" },
     { path = "char::to_uppercase", reason = "Unicode の大文字の表は Windows と違う。測った表 (sake::host::fold_code_point・kernel32 ctype) か to_ascii_uppercase を使う" },
     # ゲストの UTF-16 (W 版の関数の文字列) は対になっていないサロゲートも正しい値。String へ変えると拒むか U+FFFD に

@@ -25,7 +25,7 @@ mod wide;
 
 pub use self::math::Math;
 pub use self::scale::{Extracted, Remainder};
-pub use self::trig::{Function, Trig};
+pub use self::trig::{Function, Pi, Trig};
 
 pub(crate) use self::round::{jam, shift_round};
 use self::round::round_pack;

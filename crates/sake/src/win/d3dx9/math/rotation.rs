@@ -1,6 +1,6 @@
 //! 回転の行列と四元数、二次元の変換。
 
-use super::float::{Angle, Floats, Single, Wide};
+use crate::win::float::{Angle, Floats, Single, Wide};
 use super::matrix::{Matrix, after, identity, multiply, scaling, transpose};
 use super::vector::normalize3;
 
