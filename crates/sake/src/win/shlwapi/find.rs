@@ -26,7 +26,7 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::codepage::cp932::{self, Invalid};
 use crate::win::kernel32::codepage::{Length, read_bytes, read_units, western_unit};
 
-use self::rules::{Before, First, Letter, Weight, before, begins, mark_group};
+use self::rules::{Before, First, Letter, Weight, before, begins, begun, mark_group};
 use super::{Shlwapi, needs};
 
 /// 部分文字列を探す関数。
@@ -88,8 +88,14 @@ enum Family {
 struct Piece {
     /// 初めの位置。
     at: usize,
+    /// 書いた字 ([`Letter::code`])。
+    code: u16,
     /// UTF-16 の単位。
     unit: u16,
+    /// 2 バイトの字の先頭のバイトだけの単位 (他の字は `unit`)。
+    head: u16,
+    /// 2 バイトの字か。
+    pair: bool,
 }
 
 /// 表 `runs` の、単位 `unit` の仲間。
@@ -147,16 +153,16 @@ fn weight(locale: CodePage, unit: u16) -> Weight {
 /// 比べる字にする。
 ///
 /// # 契約
-/// - 後: [`class`]・[`weight`] と、印の前にあるときの種類 [`before`] (日本語の設定だけが漢字を受け継ぐ。値は仲間に直す) @test(sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters)
+/// - 後: 書いた字 `code` の、単位 `unit` の [`class`]・[`weight`] と、印の前にあるときの種類 [`before`] (日本語の設定だけが漢字を受け継ぐ。値は仲間に直す) @test(sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters)
 ///
 /// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(CodePage, First, u16) -> Letter)]
-fn letter(locale: CodePage, first: First, unit: u16) -> Letter {
+#[flux_rs::spec(fn(CodePage, First, u16, u16) -> Letter)]
+fn letter(locale: CodePage, first: First, code: u16, unit: u16) -> Letter {
     let before = match before(unit, locale == CodePage::Japanese) {
         Before::Base(written) => Before::Base(class(locale, first, written)),
         kind @ (Before::Kana | Before::Sign | Before::Unmeasured) => kind,
     };
-    Letter { unit, class: class(locale, first, unit), weight: weight(locale, unit), before }
+    Letter { code, unit, class: class(locale, first, unit), weight: weight(locale, unit), before }
 }
 
 /// バイトの列を既定の ANSI コードページの字に分ける。
@@ -176,16 +182,16 @@ fn pieces_of_bytes(bytes: &[u8], code_page: CodePage) -> Option<Vec<Piece>> {
             CodePage::Japanese if cp932::is_lead(first) => bytes.get(next).copied(),
             CodePage::Japanese | CodePage::Western => None,
         };
-        let (unit, after) = match (code_page, trail) {
-            (CodePage::Western, _) => (western_unit(first), next),
-            (CodePage::Japanese, Some(trail)) if trail < 0x40 => return None,
-            (CodePage::Japanese, Some(trail)) => {
-                let (unit, _) = cp932::decode_one(first, &[trail], Invalid::Replace).ok()?;
-                (unit, next.saturating_add(1))
-            }
-            (CodePage::Japanese, None) => (cp932::decode_one(first, &[], Invalid::Replace).ok()?.0, next),
+        let head = match code_page {
+            CodePage::Western => western_unit(first),
+            CodePage::Japanese => cp932::decode_one(first, &[], Invalid::Replace).ok()?.0,
         };
-        pieces.push(Piece { at, unit });
+        let (code, unit, after) = match trail {
+            None => (u16::from(first), head, next),
+            Some(trail) if trail < 0x40 => return None,
+            Some(trail) => (u16::from_be_bytes([first, trail]), cp932::decode_one(first, &[trail], Invalid::Replace).ok()?.0, next.saturating_add(1)),
+        };
+        pieces.push(Piece { at, code, unit, head, pair: trail.is_some() });
         at = after;
     }
     Some(pieces)
@@ -199,7 +205,7 @@ fn pieces_of_bytes(bytes: &[u8], code_page: CodePage) -> Option<Vec<Piece>> {
 /// 篩型で絞らない: 列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&[u16]) -> Vec<Piece>)]
 fn pieces_of_units(units: &[u16]) -> Vec<Piece> {
-    units.iter().enumerate().map(|(at, &unit)| Piece { at, unit }).collect()
+    units.iter().enumerate().map(|(at, &unit)| Piece { at, code: unit, unit, head: unit, pair: false }).collect()
 }
 
 /// 探した答え。
@@ -213,6 +219,71 @@ enum Found {
     Unmeasured,
 }
 
+/// 字の列を比べる字にする。
+///
+/// # 契約
+/// - 後: 一字ずつの [`letter`] @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
+///
+/// 篩型で絞らない: 列はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&[Piece], CodePage, First) -> Vec<Letter>)]
+fn letters(pieces: &[Piece], locale: CodePage, first: First) -> Vec<Letter> {
+    pieces.iter().map(|piece| letter(locale, first, piece.code, piece.unit)).collect()
+}
+
+/// 字の列の長さ (族の単位の数)。
+///
+/// # 契約
+/// - 後: 終わりの字の初めの位置と幅の和 (2 バイトの字は 2) @kani(find_window_lengths)
+///
+/// 篩型で絞らない: 列はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[Piece]) -> usize)]
+fn units_of(pieces: &[Piece]) -> usize {
+    pieces.last().map_or(0, |piece| piece.at.saturating_add(piece.width()))
+}
+
+impl Piece {
+    /// 字の幅 (族の単位の数)。
+    ///
+    /// # 契約
+    /// - 後: 先頭のバイトを上に置いた 2 バイトの字は 2、他は 1 @kani(find_window_lengths)
+    ///
+    /// 篩型で絞らない: 字はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(Self) -> usize)]
+    const fn width(self) -> usize {
+        if self.pair { 2 } else { 1 }
+    }
+}
+
+/// `text` の `index` 番目の字からの列が `sought` と同じか。`len` があれば、その数の単位で切った列を比べる。
+///
+/// A の StrStrI と StrRStrI は、探す側のバイトの数で切った列を比べるので、2 バイトの字の途中で切れることがある (932 の
+/// `a%83a` の中の `a%83` は 0 で見つかる。guest/strgrid.ja-golden の sa33)。
+///
+/// # 契約
+/// - 拒む: 答えが測っていない重みで決まるなら `None`
+/// - 後: 初めの字が違えば偽。他は、切った列 (途中で切れた字は先頭のバイトだけの字) の [`begins`] @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
+///
+/// 篩型で絞らない: 列と位置はどの値でも (列の外なら空の列)
+#[flux_rs::spec(fn(&[Piece], usize, &[Letter], Option<usize>, First, CodePage) -> Option<bool>)]
+fn begins_at(text: &[Piece], index: usize, sought: &[Letter], len: Option<usize>, first: First, locale: CodePage) -> Option<bool> {
+    let rest = text.get(index..).unwrap_or_default();
+    let (Some(head), Some(wanted)) = (rest.first(), sought.first()) else { return Some(sought.is_empty()) };
+    if !begun(letter(locale, first, head.code, head.unit), *wanted, first) {
+        return Some(false);
+    }
+    let end = len.map(|len| head.at.saturating_add(len));
+    let mut window = Vec::with_capacity(sought.len());
+    for piece in rest {
+        let cut = end.map(|end| end.saturating_sub(piece.at));
+        match cut {
+            Some(0) => break,
+            Some(left) if left < piece.width() => window.push(letter(locale, first, piece.code >> 8, piece.head)),
+            Some(_) | None => window.push(letter(locale, first, piece.code, piece.unit)),
+        }
+    }
+    begins(&window, sought, first)
+}
+
 /// `text` の中の、`wanted` と同じ初めの列の位置 (`first` の [`First::Class`] は StrStrI、他は StrStr)。
 ///
 /// # 契約
@@ -224,11 +295,14 @@ fn find_first(text: &[Piece], wanted: &[Piece], first: First, locale: CodePage) 
     if wanted.is_empty() && first != First::Class {
         return Found::Missing;
     }
-    let units: Vec<Letter> = text.iter().map(|piece| letter(locale, first, piece.unit)).collect();
-    let sought: Vec<Letter> = wanted.iter().map(|piece| letter(locale, first, piece.unit)).collect();
+    let sought = letters(wanted, locale, first);
+    let len = units_of(wanted);
     for (index, piece) in text.iter().enumerate() {
-        let rest = units.get(index..).unwrap_or_default();
-        let hit = if sought.is_empty() { Some(rest.first().is_some_and(|letter| letter.weight == Weight::Ignored)) } else { begins(rest, &sought, first) };
+        let hit = if sought.is_empty() {
+            Some(weight(locale, piece.unit) == Weight::Ignored)
+        } else {
+            begins_at(text, index, &sought, if first == First::Alone { None } else { Some(len) }, first, locale)
+        };
         match hit {
             Some(true) => return Found::At(piece.at),
             Some(false) => {}
@@ -250,13 +324,13 @@ fn find_last(text: &[Piece], last: Option<usize>, wanted: &[Piece], locale: Code
     if wanted.is_empty() {
         return Found::Missing;
     }
-    let units: Vec<Letter> = text.iter().map(|piece| letter(locale, First::Class, piece.unit)).collect();
-    let sought: Vec<Letter> = wanted.iter().map(|piece| letter(locale, First::Class, piece.unit)).collect();
+    let sought = letters(wanted, locale, First::Class);
+    let len = units_of(wanted);
     for (index, piece) in text.iter().enumerate().rev() {
         if last.is_some_and(|last| piece.at >= last) {
             continue;
         }
-        match begins(units.get(index..).unwrap_or_default(), &sought, First::Class) {
+        match begins_at(text, index, &sought, Some(len), First::Class, locale) {
             Some(true) => return Found::At(piece.at),
             Some(false) => {}
             None => return Found::Unmeasured,

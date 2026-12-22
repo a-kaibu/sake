@@ -35,7 +35,7 @@ fn letter() -> Letter {
         2 => Weight::Mark(group()),
         _ => Weight::Loose,
     };
-    Letter { unit: kani::any(), class: kani::any(), weight, before: kind() }
+    Letter { code: kani::any(), unit: kani::any(), class: kani::any(), weight, before: kind() }
 }
 
 /// 印の単位の前の種類は測っていない (印の後の印は [`Previous::Marked`] が見る)。かなと漢字と英字の種類は決まりのとおりで、前の字と

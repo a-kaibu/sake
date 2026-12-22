@@ -32,7 +32,7 @@ fn decode(text: &str, digits: usize) -> Vec<u16> {
             rest = after;
             units.push(u16::from_str_radix(hex, 16).unwrap_or_else(|_| panic!("16 進でない {hex:?}")));
         } else {
-            units.push(u16::try_from(u32::from(c)).unwrap_or_else(|_| panic!("単位でない {c:?}")));
+            units.push(u16::try_from(u32::from(c)).expect("BMP の字"));
         }
     }
     units
@@ -51,7 +51,7 @@ fn wanted(set: [u16; 4], index: usize) -> Vec<u16> {
 /// 格子の一字。
 fn cell(found: Found) -> char {
     match found {
-        Found::At(at) => char::from_digit(u32::try_from(at).unwrap_or(99), 10).unwrap_or('*'),
+        Found::At(at) => u32::try_from(at).ok().and_then(|at| char::from_digit(at, 10)).unwrap_or('*'),
         Found::Missing => '-',
         Found::Unmeasured => '?',
     }
@@ -195,13 +195,18 @@ fn marks_follow_the_measured_previous_letters() {
     let mut candidates: Vec<u16> = (0x3041..=0x3096).chain(0x30A1..=0x30FA).chain(0xFF66..=0xFF9D).chain(0x30..=0x39).chain(0x61..=0x7A).collect();
     candidates.extend((0x2015..=0xFF70).filter(|&at| mark_group(at).is_some()));
     for (locale, first, golden) in goldens {
-        let letter = |unit: u16| letter(locale, first, unit);
+        let letter = |unit: u16| letter(locale, first, unit, unit);
         let mut decided = 0usize;
         for line in golden.lines().filter(|line| !line.starts_with("after different")) {
             let (head, hits) = line.split_once('=').expect("= がある");
             let (previous, marks) = head.split_once(' ').expect("空白がある");
             let previous = unit(previous);
-            let hits: Vec<u16> = hits.split(',').filter(|hit| !hit.is_empty()).map(unit).collect();
+            let mut same_letters: Vec<u16> = Vec::new();
+            for hit in hits.split(',') {
+                if !hit.is_empty() {
+                    same_letters.push(unit(hit));
+                }
+            }
             let measured = matches!(previous, 0x20..=0x7E | 0x3001 | 0x3041..=0x30FB | 0x4E00..=0x9FFF | 0xFF66..=0xFF9D);
             let state = after(Previous::Start, letter(previous), letter(previous));
             for mark in marks.split(',').map(unit) {
@@ -210,7 +215,7 @@ fn marks_follow_the_measured_previous_letters() {
                         assert!(!measured, "{locale:?} {first:?} {previous:04x} の後の {mark:04x} と {candidate:04x} が決まらない");
                         continue;
                     };
-                    assert_eq!(answer, hits.contains(&candidate), "{locale:?} {first:?} {previous:04x} の後の {mark:04x} と {candidate:04x}");
+                    assert_eq!(answer, same_letters.contains(&candidate), "{locale:?} {first:?} {previous:04x} の後の {mark:04x} と {candidate:04x}");
                     decided = decided.saturating_add(1);
                 }
             }

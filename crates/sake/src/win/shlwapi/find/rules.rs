@@ -65,6 +65,8 @@ pub(crate) enum Before {
 /// 比べる字。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Letter {
+    /// 書いた字 (A の関数は 1 バイトか、先頭のバイトを上に置いた 2 バイト。W の関数は UTF-16 の単位)。
+    pub(crate) code: u16,
     /// UTF-16 の単位 (A の関数は既定の ANSI コードページで写した単位)。
     pub(crate) unit: u16,
     /// 同じとみなす仲間のうち最も小さい単位。
@@ -89,9 +91,9 @@ pub(crate) enum Previous {
 /// 初めの字の選び方と、続く字の比べ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum First {
-    /// 単位が同じ所で、続く字を一字ずつ単独で比べる (StrStrA)。
+    /// 書いた字が同じ所で、続く字を一字ずつ単独で比べる (StrStrA)。
     Alone,
-    /// 単位が同じ (StrStrW)。
+    /// 書いた字が同じ (StrStrW)。
     Unit,
     /// 仲間が同じ (StrStrI・StrRStrI)。
     Class,
@@ -263,7 +265,21 @@ fn begins_alone(text: &[Letter], wanted: &[Letter]) -> bool {
     true
 }
 
-/// 列 `text` の初めの `wanted` と同じ数の字が、`wanted` と同じか (`text` が短ければ終わりまで)。
+/// 比べ始める所か: 初めの字 `head` が探す側の初めの字 `sought` と `first` の選び方で同じか。
+///
+/// # 契約
+/// - 後: StrStr は書いた字、StrStrI と StrRStrI は仲間が同じなら真 @kani(find_equal_one)
+///
+/// 篩型で絞らない: 字はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Letter, Letter, First) -> bool)]
+pub(crate) const fn begun(head: Letter, sought: Letter, first: First) -> bool {
+    match first {
+        First::Alone | First::Unit => head.code == sought.code,
+        First::Class => head.class == sought.class,
+    }
+}
+
+/// 列 `text` が `wanted` と同じか (`text` は、[`First::Alone`] なら文字列の終わりまでの残り、他は `wanted` と同じ長さに切った列)。
 ///
 /// # 契約
 /// - 拒む: 答えが測っていない重みで決まるなら `None`
@@ -273,36 +289,31 @@ fn begins_alone(text: &[Letter], wanted: &[Letter]) -> bool {
 #[flux_rs::spec(fn(&[Letter], &[Letter], First) -> Option<bool>)]
 pub(crate) fn begins(text: &[Letter], wanted: &[Letter], first: First) -> Option<bool> {
     let (Some(head), Some(sought)) = (text.first(), wanted.first()) else { return Some(true) };
-    let candidate = match first {
-        First::Alone | First::Unit => head.unit == sought.unit,
-        First::Class => head.class == sought.class,
-    };
-    if !candidate {
+    if !begun(*head, *sought, first) {
         return Some(false);
     }
     if first == First::Alone {
         return Some(begins_alone(text, wanted));
     }
-    let window = text.get(..wanted.len()).unwrap_or(text);
     let (mut at, mut to) = (0usize, 0usize);
     let mut previous = Previous::Start;
     loop {
-        let (left, right) = (next(window, at), next(wanted, to));
+        let (left, right) = (next(text, at), next(wanted, to));
         let (Some(i), Some(j)) = (left, right) else {
             // 片方だけに残った字が結合する字か広がる字なら、前の字と合わせた重みが要る。
             return if left.is_none() && right.is_none() {
                 Some(true)
-            } else if loose_at(window, at) || loose_at(wanted, to) {
+            } else if loose_at(text, at) || loose_at(wanted, to) {
                 None
             } else {
                 Some(false)
             };
         };
-        let (Some(&a), Some(&b)) = (window.get(i), wanted.get(j)) else { return None };
+        let (Some(&a), Some(&b)) = (text.get(i), wanted.get(j)) else { return None };
         (at, to) = (i.saturating_add(1), j.saturating_add(1));
         if !same(previous, a, b)? {
             // 続く結合する字が、違う方の字の重みを同じにしうる。
-            return if loose_at(window, at) || loose_at(wanted, to) { None } else { Some(false) };
+            return if loose_at(text, at) || loose_at(wanted, to) { None } else { Some(false) };
         }
         previous = after(previous, a, b);
     }

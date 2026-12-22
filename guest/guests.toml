@@ -2492,25 +2492,49 @@ golden = true
 
 [[guest]]
 name = "strfirsta"
-about = "プロセスで初めて字を比べるのが StrStrA のときの最後のエラーを問うゲスト (`guest/strfirsta.c`)。"
+about = "StrStrA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirsta.c`、中身は `guest/strfirst.h`)。"
 golden = true
 codepage = 1252
 
 [[guest]]
 name = "strfirstw"
-about = "StrStrW が初めて字を比べた後の A の関数の最後のエラーを問うゲスト (`guest/strfirstw.c`)。"
+about = "StrStrW が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstw.c`、中身は `guest/strfirst.h`)。"
 golden = true
 codepage = 1252
 
 [[guest]]
 name = "strfirsti"
-about = "StrStrIA が初めて字を比べた後の StrStrA と PathRemoveFileSpecA の最後のエラーを問うゲスト (`guest/strfirsti.c`)。"
+about = "StrStrIA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirsti.c`、中身は `guest/strfirst.h`)。"
 golden = true
 codepage = 1252
 
 [[guest]]
 name = "strfirstp"
-about = "PathRemoveFileSpecA が最後のエラーを変えた後の StrStrA と StrStrIA の最後のエラーを問うゲスト (`guest/strfirstp.c`)。"
+about = "PathRemoveFileSpecA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstp.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstx"
+about = "StrStrA が初めの字の後の違う字を比べるとき (と、空の文字列と空の探す側が準備をしないか)の、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstx.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstr"
+about = "StrRStrIA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstr.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirste"
+about = "空の探す側の StrStrIA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirste.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstv"
+about = "PathRemoveFileSpecW が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstv.c`、中身は `guest/strfirst.h`)。"
 golden = true
 codepage = 1252
 
