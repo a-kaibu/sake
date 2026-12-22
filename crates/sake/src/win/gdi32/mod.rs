@@ -436,7 +436,7 @@ pub struct Gdi {
     objects: BTreeMap<Hgdi, Object>,
     next: u32,
     /// スレッドごとの途中の書体の列挙 (EnumFontFamiliesExA、呼び戻しの中の列挙は後ろに積む)。
-    pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::Walk>>,
+    pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::FontWalk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     dead_dcs: BTreeSet<Hgdi>,
     /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
@@ -449,6 +449,8 @@ pub struct Gdi {
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     pub(crate) system: Vec<text::sysface::FontFile>,
+    /// 書体の列挙が一覧に出す書体。
+    pub(crate) font_list: crate::run::FontList,
 }
 
 impl Default for Gdi {
@@ -458,7 +460,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new() }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), font_list: crate::run::FontList::default() }
     }
 }
 

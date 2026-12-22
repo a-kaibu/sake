@@ -4919,3 +4919,8 @@ name = "waitaddr"
 about = "番地の値を待つ関数 (WaitOnAddress・WakeByAddressSingle・WakeByAddressAll) の縦断シナリオのゲスト (`guest/waitaddr.c`)。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "d3d8placed"
+about = "Direct3D 8 の変換済みの頂点の、座標を作る段の座標を読むゲスト (`guest/d3d8placed.c`)。"
+golden = true
