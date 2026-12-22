@@ -1787,6 +1787,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "imewnd"
+about = "既定の IME のウィンドウ (WINNLSEnableIME・ImmGetDefaultIMEWnd・ImmSetOpenStatus・ImmSetConversionStatus)を確かめるゲスト (`guest/imewnd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "imgiat"
 about = "書き込める節に置いた import の表の VirtualQuery を確かめるゲスト (`guest/imgiat.c`)。"
 golden = true
