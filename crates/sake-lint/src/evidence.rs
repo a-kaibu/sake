@@ -128,8 +128,8 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !repo.text(WINDOWS_SH).lines().any(|line| line == "export PYTHONUTF8=1") {
         report.add(WINDOWS_SH, 1, "Windows の Python が標準出力を UTF-8 で書かない (既定の 1252 では日本語の行で落ちる)");
     }
-    if !repo.text(WINDOWS_SH).contains(TIMER_CALL) {
-        report.add(WINDOWS_SH, 1, "sleepgrid と tickcount の前に、時計の割り込みが既定の間隔であることを確かめていない (他のプロセスが細かくしている間は既定の分解能を測れない)");
+    if !TIMER_CALLS.iter().all(|call| repo.text(WINDOWS_SH).contains(call)) {
+        report.add(WINDOWS_SH, 1, "sleepgrid と tickcount の測りの前と、記録と違った測りの直後に、時計の割り込みが既定の間隔であることを確かめていない (他のプロセスが細かくしている間は既定の分解能を測れない)");
     }
     if !SEPARATE.iter().all(|step| repo.text(WINDOWS_SH).contains(step)) {
         report.add(WINDOWS_SH, 1, format!("並べて動かす sake の組が自分の写し (C:\\) を持たないか、実機の比較がビルドの終わりを待たない: {SEPARATE:?}"));
@@ -151,8 +151,8 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         }
     }
     for name in TRANSLATED_RS.iter().flat_map(|path| western_scenarios(repo.text(path))) {
-        if !guests.iter().any(|(_, guest)| guest.name == name && guest.codepage == Some(1252)) {
-            report.add(GUESTS_TOML, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) を codepage = 1252 で動かさない"));
+        if !guests.iter().any(|(_, guest)| guest.name == name && guest.codepage.is_none_or(|page| page == 1252)) {
+            report.add(GUESTS_TOML, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) を他のコードページで動かす"));
         }
     }
     // Windows 実機 (CI) は、前の実行のプロセスが最後の入力を受けていると SetForegroundWindow を拒む (0)。
@@ -178,8 +178,12 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
 
 /// windows.sh が実機で動かすゲストの一覧を得る呼び出し。
 const LIST_CALL: &str = "--bin sake-guest -- --list";
-/// 既定の分解能を測るゲストの前に時計の割り込みの間隔を確かめる呼び出し。
-const TIMER_CALL: &str = "if [[ \"$name\" =~ ^(sleepgrid|tickcount)$ ]] && ! python -B scripts/ci/timer_resolution.py; then";
+/// 既定の分解能を測るゲストの前と、記録と違った測りの直後に、時計の割り込みの間隔を確かめる呼び出し。
+const TIMER_CALLS: [&str; 3] = [
+    "if [[ \"$name\" =~ ^(sleepgrid|tickcount)$ ]]; then run_native_timed \"$name\"; else",
+    "if ! python -B scripts/ci/timer_resolution.py; then",
+    "\"target/windows-$name.txt\" || python -B scripts/ci/timer_resolution.py --after; then",
+];
 /// 並べて動かすものが互いに乱さないための手順: ビルドの終わりを待ってから実機の時刻を測り、sake の組は自分の写しで動かす。
 const SEPARATE: [&str; 3] = ["\nwait \"$release\" || released=$?\n", "local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts"];
 /// sake-guest が全てのゲストを書き出す所。

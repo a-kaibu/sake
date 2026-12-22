@@ -1,7 +1,7 @@
 //! IDirect3DDevice9::Clear。
 //!
-//! 実機 (guest/d3d9init.golden、kikizake の golden/probes/d3d9clear-32): 矩形の列が無ければ描く先の全て、在れば
-//! それぞれの矩形と描く先の重なりを塗る (数 0 と矩形の列の組は何も塗らない)。色はアルファも含めた語をそのまま書く。
+//! 実機 (guest/d3d9init.golden、kikizake の golden/probes/d3d9clear-32): 矩形の列が無ければ視野の全て、在れば
+//! それぞれの矩形と視野の重なりを塗る (数 0 と矩形の列の組は何も塗らない)。色はアルファも含めた語をそのまま書く。
 
 use super::bits::{DepthFormat, clear_flags};
 use super::image::get_words;
@@ -81,7 +81,7 @@ pub(super) fn clipped(rect: Rect<i32>, within: Rect<u32>) -> Option<Rect<u32>> {
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, color, _depth, _stencil): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Clear";
     let device = ctx.dll().device(API, this)?;
-    let (target, depth) = (device.target, device.depth);
+    let (target, viewport, depth) = (device.target, device.viewport, device.depth);
     let depth = match depth {
         Some(depth) => Some(DepthFormat::from_word(ctx.dll().image(API, depth)?.shape.format).ok_or(state("自動の深度の面の形式でない深度の面"))?),
         None => None,
@@ -93,7 +93,7 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, col
         return Ok(Reply::Return(D3D_OK));
     }
     let shape = ctx.dll().image(API, target)?.shape;
-    let all = Rect { left: 0, top: 0, right: shape.width, bottom: shape.height };
+    let all = viewport.area(shape);
     if rects == 0 {
         fill(ctx.dll_mut(), API, target, all, color)?;
         return Ok(Reply::Return(D3D_OK));

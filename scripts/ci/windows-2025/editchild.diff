@@ -1,0 +1,5 @@
+--- guest/editchild.golden
++++ windows-2025/editchild
+@@ -43 +43 @@
+-  result 0x00000001 error=0x000004d2
++  result 0x00000001 error=0x00000000
