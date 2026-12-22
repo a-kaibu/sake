@@ -192,12 +192,24 @@ static void plain(void) {
 }
 
 static int __cdecl caught(ExceptionRecord *record, Registration *frame, Context *context, void *dispatcher) {
-    (void)context;
     (void)dispatcher;
     if (record->flags & 6) {
         return CONTINUE_SEARCH;
     }
     field(" raised=", record->code);
+    {
+        static DWORD many;
+        field(" eip=", context->eip);
+        field(" at=", record->info[1]);
+        field(" esp=", context->esp);
+        field(" ebp=", context->ebp);
+        field(" frame=", (DWORD)frame);
+        field(" next=", (DWORD)frame->next);
+        field(" entry=", (DWORD)caught);
+        if (++many > 4) {
+            ExitProcess(3);
+        }
+    }
     put("\r\n");
     RtlUnwind(frame, NULL, record, 0);
     resume_at(frame);
