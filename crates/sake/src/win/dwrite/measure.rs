@@ -9,6 +9,9 @@ use crate::win::single::trunc_i32;
 /// 輪郭のまま描く大きさ (画素)。これ以上は DWRITE_RENDERING_MODE_OUTLINE。
 const OUTLINED: f32 = 100.0;
 
+/// GDI に合わせる最も小さい大きさ (画素): 2^-16。これより小さければ設計の寸法のまま (guest/dwedge.golden の edge)。
+const SMALLEST: f32 = 1.0 / 65536.0;
+
 /// DWRITE_RENDERING_MODE の古い番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
@@ -66,21 +69,40 @@ pub(super) fn rounded(value: f32) -> f32 {
     (value + 0.5).floor()
 }
 
-/// 大きさ `em`、画素の比 `ratio` の GDI に合わせた寸法 (DWRITE_FONT_METRICS の並び)。
+/// 変換の行列 `matrix` (DWRITE_MATRIX の並び) の、縦の向きの倍率。
+///
+/// # 契約
+/// - 拒む: NaN を含む行列なら `None`
+/// - 後: 点 (0, 1) の移る先の、ずらしを除いた長さ。横の行の無限大は 0 との積で NaN になる @test(sake::guests dwedge::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 小数の語はどの値でも (NaN を確かめる)
+#[flux_rs::spec(fn([u32; 6]) -> Option<f32>)]
+pub(super) fn stretched(matrix: [u32; 6]) -> Option<f32> {
+    let matrix = matrix.map(f32::from_bits);
+    if matrix.iter().any(|value| value.is_nan()) {
+        return None;
+    }
+    let [across_x, across_y, down_x, down_y, ..] = matrix;
+    let (x, y) = (across_x * 0.0 + down_x, across_y * 0.0 + down_y);
+    Some((x * x + y * y).sqrt())
+}
+
+/// 大きさ `em`、画素の比 `ratio`、縦の倍率 `stretch` の GDI に合わせた寸法 (DWRITE_FONT_METRICS の並び)。
 ///
 /// # 契約
 /// - 拒む: 大きさか比が 0 より大きくなければ `None`
-/// - 後: em の単位の数はそのまま、他の九つは画素の整数へ丸めて em の単位へ戻し、また丸めた値 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
+/// - 後: em の単位の数はそのまま、他の九つは画素の整数へ丸めて em の単位へ戻し、また丸めた値。0 に近い大きさ ([`SMALLEST`]) と無限大の大きさは設計の寸法のまま @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の語はどの値でも (範囲を確かめる)
-#[flux_rs::spec(fn([u16; 10], u32, u32) -> Option<[u16; 10]>)]
-pub(super) fn gdi_metrics(metrics: [u16; 10], em: u32, ratio: u32) -> Option<[u16; 10]> {
+#[flux_rs::spec(fn([u16; 10], (u32, u32), f32) -> Option<[u16; 10]>)]
+pub(super) fn gdi_metrics(metrics: [u16; 10], (em, ratio): (u32, u32), stretch: f32) -> Option<[u16; 10]> {
     if !positive(em) || !positive(ratio) {
         return None;
     }
     let [unit, ascent, descent, gap, capital, small, under, under_thick, strike, strike_thick] = metrics;
-    let scale = f32::from(unit) / (f32::from_bits(em) * f32::from_bits(ratio));
-    if scale == 0.0 {
+    let pixels = f32::from_bits(em) * f32::from_bits(ratio) * stretch;
+    let scale = f32::from(unit) / pixels;
+    if pixels < SMALLEST || scale == 0.0 {
         return Some(metrics);
     }
     let snapped = |value: f32| {

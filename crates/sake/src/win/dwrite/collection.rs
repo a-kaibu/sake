@@ -4,9 +4,9 @@ use super::api::{answered, created, made, works};
 use super::cases::DwriteCase;
 use super::factory::{begun, string};
 use super::first::Work;
-use super::fonts::{self, FAMILIES, FamilyRow, Look};
-use super::held::{collection_of, dropped, face_of, factory_mut, referenced, used};
-use super::object::{Face, Home, Kind};
+use super::fonts::{self, FAMILIES, FamilyRow, Look, RENEWED, TYPOGRAPHIC, TYPOGRAPHIC_RENEWED};
+use super::held::{dropped, face_at, factory_mut, kind_at, referenced};
+use super::object::{Asked, Face, Home, Kind, Model};
 use super::text::measured;
 use super::Dwrite;
 use crate::end::End;
@@ -21,57 +21,158 @@ use crate::win::ole32::com::S_OK;
 /// E_FAIL: 並びの外の番号。
 pub(super) const E_FAIL: u32 = 0x8000_4005;
 
-/// 機械の書体の家族の並び。
+/// 集まり `this` の家族の並び。
 ///
 /// # 契約
-/// - 拒む: 書体の並びを測っていないコードページの機械なら `End`
-/// - 後: 1252 の機械の並び @test(sake::guests dwfonts::the_default_host_matches_windows)
+/// - 拒む: 集まりでないポインタか、書体の並びを測っていないコードページの機械なら `End`
+/// - 後: 1252 の機械の、分け方と、更新を確かめた後かで決まる並び @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwfresh::the_default_host_matches_windows) @test(sake::guests dwtypo::the_default_host_matches_windows) @test(sake::guests dwtypofresh::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
-/// 篩型で絞らない: 名前はどの並びでも (止めるときに写すだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str) -> Result<&[FamilyRow], End>)]
-fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str) -> Result<&'static [FamilyRow], End> {
-    match ctx.core().code_page {
-        CodePage::Western => Ok(&FAMILIES),
-        CodePage::Japanese => Err(unsupported(api, DwriteCase::JapaneseFonts)),
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&[FamilyRow], End>)]
+fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'static [FamilyRow], End> {
+    let Kind::Collection { model, renewed, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    match (ctx.core().code_page, model, renewed) {
+        (CodePage::Western, Model::Shapes, false) => Ok(&FAMILIES),
+        (CodePage::Western, Model::Shapes, true) => Ok(&RENEWED),
+        (CodePage::Western, Model::Typographic, false) => Ok(&TYPOGRAPHIC),
+        (CodePage::Western, Model::Typographic, true) => Ok(&TYPOGRAPHIC_RENEWED),
+        (CodePage::Japanese, _, _) => Err(unsupported(api, DwriteCase::JapaneseFonts)),
     }
 }
 
-/// システムの書体の集まりを新しく作り、`out` へ書く。
+/// 工場 `factory` の、求め方 `asked` のシステムの書体の集まりに、参照を一つ足す。
+///
+/// # 契約
+/// - 拒む: 工場でないポインタか、COM の区画を作れなければ `End`
+/// - 後: 同じ求め方の集まりが生きていれば同じポインタ、無ければ工場の参照を一つ持つ、参照 1 の新しい集まり @test(sake::guests dwcollect::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 工場の参照を増やした後で、区画を作る途中で止まる
+///
+/// 篩型で絞らない: ポインタはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Asked) -> Result<u32, End>)]
+pub(super) fn system_collection(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32, asked: Asked) -> Result<u32, End> {
+    let body = factory_mut(ctx, api, factory)?;
+    let renewed = body.checked;
+    if let Some((_, known)) = body.collections.iter().find(|(known, _)| *known == asked).copied() {
+        referenced(ctx, api, known)?;
+        return Ok(known);
+    }
+    referenced(ctx, api, factory)?;
+    let collection = created(ctx, Face::Main, Kind::Collection { factory, model: asked.model, renewed })?;
+    factory_mut(ctx, api, factory)?.collections.push((asked, collection));
+    Ok(collection)
+}
+
+/// システムの書体の集まりを `out` へ書く。
 ///
 /// # 契約
 /// - 拒む: 工場でないポインタか、書体の並びを測っていないコードページの機械なら `End`。書けない出力先なら access violation
-/// - 後: 毎回新しい集まり。プロセスで初めての形式か集まりか、工場ごとに初めての更新を確かめる呼び出し (`check` が 0 でない) なら最後のエラーが 0 @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwfirstlist::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows)
+/// - 後: [`system_collection`] の集まり。プロセスで初めての形式か集まりか、工場ごとに初めての更新を確かめる呼び出し (`check` が 0 でない) なら最後のエラーが 0。初めて更新を確かめた工場は、それまでの集まりを分け合うのをやめる @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwfirstlist::the_default_host_matches_windows) @test(sake::guests dwcollect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 工場の参照を増やした後で、区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, Va, u32)) -> Result<Reply, End>)]
-fn gathered(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, out, check): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, Va, u32), Asked) -> Result<Reply, End>)]
+fn gathered(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, out, check): (u32, Va, u32), asked: Asked) -> Result<Reply, End> {
     if let Err(reply) = begun(ctx, api, this, out)? {
         return Ok(reply);
     }
-    families(ctx, api)?;
     works(ctx, Work::Format)?;
-    if check != 0 && !core::mem::replace(&mut factory_mut(ctx, api, this)?.checked, true) {
+    let body = factory_mut(ctx, api, this)?;
+    if check != 0 && !core::mem::replace(&mut body.checked, true) {
+        body.collections.clear();
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    used(ctx, api, this)?;
-    made(ctx, out, Kind::Collection { factory: this })
+    let collection = system_collection(ctx, api, this, asked)?;
+    families(ctx, api, collection)?;
+    answered(ctx, out, collection)
+}
+
+/// 番号の家族の分け方。
+///
+/// # 契約
+/// - 後: 0 は活字の家族、他は太さ・幅・傾き @kani(dwrite_family_models) @test(sake::guests dwcollect::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (場合を分けるだけ)
+#[flux_rs::spec(fn(u32) -> Model)]
+pub(super) const fn model_of(number: u32) -> Model {
+    if number == 0 { Model::Typographic } else { Model::Shapes }
 }
 
 /// IDWriteFactory::GetSystemFontCollection。
 ///
 /// # 契約
 /// - 拒む: 工場でないポインタか、書体の並びを測っていないコードページの機械なら `End`。書けない出力先なら access violation
-/// - 後: 新しい集まりを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)
+/// - 後: 太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32)) -> Result<Reply, End>)]
 pub(super) fn get_system_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, check): (u32, Va, u32)) -> Result<Reply, End> {
-    gathered(ctx, "IDWriteFactory::GetSystemFontCollection", (this, out, check))
+    gathered(ctx, "IDWriteFactory::GetSystemFontCollection", (this, out, check), Asked::USUAL)
+}
+
+/// IDWriteFactory3::GetSystemFontCollection。
+///
+/// # 契約
+/// - 拒む: 工場でないポインタか、書体の並びを測っていないコードページの機械なら `End`。書けない出力先なら access violation
+/// - 後: 太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, u32)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_collection_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, out, check): (u32, u32, Va, u32)) -> Result<Reply, End> {
+    gathered(ctx, "IDWriteFactory3::GetSystemFontCollection", (this, out, check), Asked { remote: remote != 0, model: Model::Shapes })
+}
+
+/// IDWriteFactory6::GetSystemFontCollection。
+///
+/// # 契約
+/// - 拒む: 工場でないポインタか、書体の並びを測っていないコードページの機械なら `End`。書けない出力先なら access violation
+/// - 後: 頼まれた分け方 ([`model_of`]) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_collection_6(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (u32, u32, u32, Va)) -> Result<Reply, End> {
+    gathered(ctx, "IDWriteFactory6::GetSystemFontCollection", (this, out, 0), Asked { remote: remote != 0, model: model_of(model) })
+}
+
+/// IDWriteFactory7::GetSystemFontCollection。
+///
+/// # 契約
+/// - 拒む: 工場でないポインタか、書体の並びを測っていないコードページの機械なら `End`。書けない出力先なら access violation
+/// - 後: 頼まれた分け方 ([`model_of`]) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
+pub(super) fn get_system_font_collection_7(ctx: &mut Ctx<'_, '_, Dwrite>, (this, remote, model, out): (u32, u32, u32, Va)) -> Result<Reply, End> {
+    gathered(ctx, "IDWriteFactory7::GetSystemFontCollection", (this, out, 0), Asked { remote: remote != 0, model: model_of(model) })
+}
+
+/// IDWriteFontCollection2::GetFontFamilyModel。
+///
+/// # 契約
+/// - 拒む: 集まりでないポインタなら `End`
+/// - 後: 活字の家族なら 0、太さ・幅・傾きなら 1 @test(sake::guests dwcollect::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
+pub(super) fn get_font_family_model(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
+    const API: &str = "IDWriteFontCollection2::GetFontFamilyModel";
+    let Kind::Collection { model, .. } = kind_at(ctx, API, this)? else { return Err(unsupported(API, DwriteCase::NotObject)) };
+    Ok(Reply::Return(match model {
+        Model::Typographic => 0,
+        Model::Shapes => 1,
+    }))
 }
 
 /// IDWriteFontCollection::GetFontFamilyCount。
@@ -86,8 +187,7 @@ pub(super) fn get_system_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, o
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_font_family_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontCollection::GetFontFamilyCount";
-    collection_of(ctx, API, this)?;
-    measured(families(ctx, API)?.len()).map(Reply::Return)
+    measured(families(ctx, API, this)?.len()).map(Reply::Return)
 }
 
 /// 集まり `this` の家族 `row` を新しく作る。
@@ -117,11 +217,11 @@ fn family_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, row:
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_font_family(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (u32, u32, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontCollection::GetFontFamily";
-    collection_of(ctx, API, this)?;
+    let rows = families(ctx, API, this)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    let Some(row) = at(families(ctx, API)?, index) else { return Ok(Reply::Return(E_FAIL)) };
+    let Some(row) = at(rows, index) else { return Ok(Reply::Return(E_FAIL)) };
     let family = family_made(ctx, API, this, row)?;
     answered(ctx, out, family)
 }
@@ -130,7 +230,7 @@ pub(super) fn get_font_family(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out):
 ///
 /// # 契約
 /// - 拒む: 並びの外なら `None`
-/// - 後: その番号の要素 @test(sake::guests dwobj::the_default_host_matches_windows)
+/// - 後: その番号の要素 @kani(dwrite_row_index) @test(sake::guests dwobj::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (範囲を確かめる)
 #[flux_rs::spec(fn(&[T], u32) -> Option<&T>)]
@@ -168,7 +268,7 @@ pub(super) fn found(ctx: &mut Ctx<'_, '_, Dwrite>, (index, exists): (Va, Va), po
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn find_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index, exists): (u32, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontCollection::FindFamilyName";
-    collection_of(ctx, API, this)?;
+    let rows = families(ctx, API, this)?;
     if let Err(reply) = found(ctx, (index, exists), None)? {
         return Ok(reply);
     }
@@ -176,7 +276,7 @@ pub(super) fn find_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
-    let position = fonts::family_named(families(ctx, API)?, &name);
+    let position = fonts::family_named(rows, &name);
     Ok(found(ctx, (index, exists), position)?.err().unwrap_or(Reply::Return(S_OK)))
 }
 
@@ -208,15 +308,15 @@ pub(super) fn font_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, out: V
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_font_from_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, face, out): (u32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontCollection::GetFontFromFontFace";
-    collection_of(ctx, API, this)?;
+    let rows = families(ctx, API, this)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
     if let Err(reply) = ctx.read_or_raise::<u32>(face)? {
         return Ok(reply);
     }
-    let key = face_of(ctx, API, face.get())?.look.key();
-    let (row, look) = fonts::font_of(families(ctx, API)?, key).ok_or(unsupported(API, DwriteCase::StrangeFace))?;
+    let key = face_at(ctx, API, face.get())?.look.key();
+    let (row, look) = fonts::font_of(rows, key).ok_or(unsupported(API, DwriteCase::StrangeFace))?;
     let family = family_made(ctx, API, this, row)?;
     let reply = font_made(ctx, API, out, (Home { collection: this, family }, look))?;
     dropped(ctx, API, family)?;

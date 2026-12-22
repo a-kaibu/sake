@@ -3,7 +3,7 @@
 //! 版の違うインターフェイスは同じポインタで答える (Windows 実機 guest/dwobj.golden の query) ので、表は最も新しい版の一つだけを置く。
 
 use super::api::{add_ref, query_interface, release};
-use super::collection::{find_family_name, get_font_family, get_font_family_count, get_font_from_font_face};
+use super::collection::{find_family_name, get_font_family, get_font_family_count, get_font_family_model, get_font_from_font_face};
 use super::face::{get_design_glyph_metrics, get_face_metrics, get_face_simulations, get_gdi_compatible_metrics, get_glyph_count, get_glyph_indices, get_index, get_recommended_rendering_mode, get_type, is_symbol_face, release_font_table, try_get_font_table};
 use super::family::{get_family_names, get_first_matching_font, get_font, get_font_collection, get_font_count, get_matching_fonts};
 use super::file::{analyze, get_file_path_from_key, get_file_path_length_from_key, get_files, get_last_write_time_from_key, get_loader, get_reference_key};
@@ -29,7 +29,7 @@ pub static IDWRITEFONTCOLLECTION3: Interface = Interface {
         Slot::Missing("IDWriteFontCollection1::GetFontFamily"),
         Slot::Missing("IDWriteFontCollection2::GetFontFamily"),
         Slot::Missing("IDWriteFontCollection2::GetMatchingFonts"),
-        Slot::Missing("IDWriteFontCollection2::GetFontFamilyModel"),
+        Slot::Api(api!(Dwrite, "IDWriteFontCollection2::GetFontFamilyModel", get_font_family_model)),
         Slot::Missing("IDWriteFontCollection2::GetFontSet"),
         Slot::Missing("IDWriteFontCollection3::GetExpirationEvent"),
     ],

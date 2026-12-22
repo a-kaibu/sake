@@ -4465,6 +4465,70 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwfresh"
+about = "DirectWrite の更新を確かめた後の書体の集まりの全ての家族と書体のゲスト (`guest/dwfresh.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwtypo"
+about = "DirectWrite の活字の家族の方式の書体の集まりの全ての家族と書体のゲスト (`guest/dwtypo.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwtypofresh"
+about = "DirectWrite の更新を確かめた後の、活字の家族の方式の書体の集まりの全ての家族と書体のゲスト (`guest/dwtypofresh.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwtypomatch"
+about = "DirectWrite の活字の家族の全てから、太さ・幅・傾きの組に合う書体を選ぶ順のゲスト (`guest/dwtypomatch.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwpick"
+about = "DirectWrite の、同じ形の書体が幾つもある家族から書体を選ぶ順のゲスト (`guest/dwpick.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwcollect"
+about = "DirectWrite の書体の集まりの使い回しと、形式の持つ集まりと、参照の数のゲスト (`guest/dwcollect.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwkey"
+about = "DirectWrite の書体のファイルの鍵の読み方と、全てのファイルの Analyzeのゲスト (`guest/dwkey.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwedge"
+about = "DirectWrite の書体の実体と文字列の、端の値の答えのゲスト (`guest/dwedge.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "exportsdw"
 about = "dwrite.dll が export する名前を全て書くゲスト (`guest/exportsdw.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true

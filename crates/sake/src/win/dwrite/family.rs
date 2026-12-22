@@ -4,7 +4,7 @@ use super::api::{answered, made};
 use super::cases::DwriteCase;
 use super::collection::{E_FAIL, at, font_made};
 use super::fonts::{Look, texts};
-use super::held::{family_of, kind_at, referenced};
+use super::held::{family_at, kind_at, referenced};
 use super::matching::{Shape, ranked};
 use super::object::{Home, Kind};
 use super::text::measured;
@@ -28,7 +28,7 @@ fn listed(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(Ho
     if let Kind::List { home, fonts } = kind_at(ctx, api, this)? {
         return Ok((*home, fonts.clone()));
     }
-    let (row, home) = family_of(ctx, api, this)?;
+    let (row, home) = family_at(ctx, api, this)?;
     Ok((home, row.fonts.iter().map(|row| Look { row, added: 0 }).collect()))
 }
 
@@ -97,7 +97,7 @@ pub(super) fn get_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out): (u32, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_family_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let (row, _) = family_of(ctx, "IDWriteFontFamily::GetFamilyNames", this)?;
+    let (row, _) = family_at(ctx, "IDWriteFontFamily::GetFamilyNames", this)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
@@ -116,11 +116,11 @@ pub(super) fn get_family_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32,
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, i32, i32, i32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_first_matching_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weight, stretch, style, out): (u32, i32, i32, i32, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFamily::GetFirstMatchingFont";
-    let (row, home) = family_of(ctx, API, this)?;
+    let (row, home) = family_at(ctx, API, this)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
-    let look = *ranked(row.fonts, Shape { weight, stretch, style }).first().ok_or(unsupported(API, DwriteCase::EmptyFamily))?;
+    let look = *ranked(row.real, Shape { weight, stretch, style }).first().ok_or(unsupported(API, DwriteCase::EmptyFamily))?;
     font_made(ctx, API, out, (home, look))
 }
 
@@ -136,11 +136,11 @@ pub(super) fn get_first_matching_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weig
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, i32, i32, i32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_matching_fonts(ctx: &mut Ctx<'_, '_, Dwrite>, (this, weight, stretch, style, out): (u32, i32, i32, i32, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFamily::GetMatchingFonts";
-    let (row, home) = family_of(ctx, API, this)?;
+    let (row, home) = family_at(ctx, API, this)?;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
     referenced(ctx, API, home.collection)?;
     referenced(ctx, API, home.family)?;
-    made(ctx, out, Kind::List { home, fonts: ranked(row.fonts, Shape { weight, stretch, style }) })
+    made(ctx, out, Kind::List { home, fonts: ranked(row.real, Shape { weight, stretch, style }) })
 }

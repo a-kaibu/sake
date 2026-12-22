@@ -7,7 +7,7 @@ use super::factory::string;
 use super::fonts::{Texts, alike};
 use super::held::kind_at;
 use super::object::Kind;
-use super::text::{SHORT_BUFFER, given, measured, name};
+use super::text::{SHORT_BUFFER, given, measured, name_written};
 use super::Dwrite;
 use crate::end::End;
 use crate::guest::Va;
@@ -75,8 +75,8 @@ fn length(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, index, out): 
 /// `this` の `index` 番目の `which` を `size` 単位の入れ物 `out` へ写す。
 ///
 /// # 契約
-/// - 拒む: 文字列のポインタでないか、入れ物が NULL なら `End`。書けなければ access violation
-/// - 後: 大きさが 0 なら何も書かずに足りない失敗。並びの外の番号なら 0 だけを書いて E_FAIL。他は [`name`] の写し方。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows)
+/// - 拒む: 文字列のポインタでなければ `End`。書けない入れ物は access violation
+/// - 後: 大きさが 0 なら何も書かずに足りない失敗。並びの外の番号なら 0 だけを書いて E_FAIL。他は [`name_written`] の写し方。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -90,7 +90,7 @@ fn copied(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, index, out, s
     let Some(units) = units else {
         return Ok(ctx.write_or_raise(out, &[0; 2])?.err().unwrap_or(Reply::Return(E_FAIL)));
     };
-    name(ctx, api, units, (out, size))
+    name_written(ctx, units, (out, size))
 }
 
 /// IDWriteLocalizedStrings::GetCount。
@@ -165,7 +165,7 @@ pub(super) fn get_string_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out
 /// IDWriteLocalizedStrings::GetLocaleName。
 ///
 /// # 契約
-/// - 拒む: 文字列でないポインタか、NULL の入れ物なら `End`。書けない入れ物は access violation
+/// - 拒む: 文字列でないポインタなら `End`。書けない入れ物は access violation
 /// - 後: 地域の名前を入れ物へ写す。足りなければ入るだけ写して HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)、並びの外の番号は E_FAIL @test(sake::guests dwfont::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -179,7 +179,7 @@ pub(super) fn get_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, index, out, 
 /// IDWriteLocalizedStrings::GetString。
 ///
 /// # 契約
-/// - 拒む: 文字列でないポインタか、NULL の入れ物なら `End`。書けない入れ物は access violation
+/// - 拒む: 文字列でないポインタなら `End`。書けない入れ物は access violation
 /// - 後: 文字列を入れ物へ写す。足りなければ入るだけ写して HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)、並びの外の番号は E_FAIL @test(sake::guests dwfont::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる

@@ -196,7 +196,7 @@ pub(super) fn face_of(kind: &Kind, wanted: [u8; 16]) -> Result<Face, u32> {
     let (ids, unknown): (&[[u8; 16]], Face) = match kind {
         Kind::Factory(_) => return or_none(factory_face(wanted)),
         Kind::Family { .. } => return or_none(family_face(wanted)),
-        Kind::FontFace(_) => return font_face_face(wanted).ok_or(E_NOTIMPL),
+        Kind::FontFace { .. } => return font_face_face(wanted).ok_or(E_NOTIMPL),
         Kind::Format(_) => (&TEXT_FORMAT, Face::Unknown),
         Kind::Params(_) => (&RENDERING_PARAMS, Face::Main),
         Kind::Substitution => (&NUMBER_SUBSTITUTION, Face::Main),

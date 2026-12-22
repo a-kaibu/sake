@@ -2,10 +2,10 @@
 
 use kome::Resource;
 
-use super::api::E_INVALIDARG;
+use super::api::{E_INVALIDARG, answered};
 use super::cases::DwriteCase;
 use super::format::{Choice, Copy, Format, Shown, Spacing, Trimming, copy};
-use super::held::kind_at;
+use super::held::{kind_at, referenced};
 use super::object::Kind;
 use super::{Dwrite, real};
 use crate::end::End;
@@ -139,10 +139,24 @@ pub(super) fn measured(length: usize) -> Result<u32, End> {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, Vec<u16>, (Va, u32)) -> Result<Reply, End>)]
-pub(super) fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, mut units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
+pub(super) fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
     if out.get() == 0 {
         return Err(unsupported(api, DwriteCase::NullNameBuffer));
     }
+    name_written(ctx, units, (out, size))
+}
+
+/// 名前 `units` を `size` 単位の入れ物 `out` へ写す。NULL の入れ物も書けない番地として扱う。
+///
+/// # 契約
+/// - 拒む: 名前の長さが 32 ビットを超えれば `End`。書けなければ access violation
+/// - 後: 入れば終わりの 0 まで書いて S_OK。足りなければ `size` - 1 単位と 0 を書いて (0 なら何も書かずに) HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)。大きさが 0x7FFFFFFF を超えれば 0 だけを書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Vec<u16>, (Va, u32)) -> Result<Reply, End>)]
+pub(super) fn name_written(ctx: &mut Ctx<'_, '_, Dwrite>, mut units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
     let length = measured(units.len())?;
     let result = match copy(length, size) {
         Copy::Nothing => return Ok(Reply::Return(SHORT_BUFFER)),
@@ -720,6 +734,23 @@ pub(super) fn set_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, fallback):
         return Err(unsupported(API, DwriteCase::GuestFallback));
     }
     Ok(Reply::Return(S_OK))
+}
+
+/// IDWriteTextFormat::GetFontCollection。
+///
+/// # 契約
+/// - 拒む: 形式でないポインタか、ゲストが集まりを多く放して忘れていれば `End`。書けなければ access violation
+/// - 後: 作ったときに持った集まりの参照を一つ増やしてから書いて S_OK (書けなくても参照は増えたまま) @test(sake::guests dwcollect::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
+pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
+    const API: &str = "IDWriteTextFormat::GetFontCollection";
+    let collection = format(ctx, API, this)?.collection;
+    referenced(ctx, API, collection)?;
+    answered(ctx, out, collection)
 }
 
 /// IDWriteTextFormat::GetFontFallback。

@@ -6,9 +6,11 @@
 //! - 近さは、幅の差の 11 倍・傾きの差の 7 倍・太さの差の 100 分の 5 倍を並べた矢の長さの二乗。普通の書体 (太さ 400・幅 5・立体) から見て
 //!   頼まれた向きに近い方、数が大きい方の順で同着を分ける。計算は全て 100 倍した 32 ビットの符号付きの整数で、あふれは折り返す。
 //! - 幅と傾きが同じなら、太さが 550 を超える本物は、太く模倣した書体より、遠くてもよい。この決まりのため順序は推移的でなく、
-//!   並びは比べ方だけでなく並べ替えの手順でも決まる: 書体の順に、先頭より良ければ先頭へ、他は末から良い間だけ前へ差し込む。
+//!   並びは比べ方だけでなく、並べ替えの手順 ([`super::sorting`]) と、並べる前の並びでも決まる。並べる前の並びは、家族の番号の順でなく、
+//!   もとの書体の集まりの順 ([`super::fonts::FamilyRow`] の `real`)。
 
 use super::fonts::{BOLD, FontRow, Look, OBLIQUE};
+use super::sorting::sorted;
 
 /// 太さの模倣をする境: これを超える太さは太字とみなす。
 const BOLDER: i32 = 550;
@@ -104,55 +106,60 @@ pub(super) const fn apart([a, b, c]: [i32; 3], [d, e, f]: [i32; 3]) -> [i32; 3] 
 /// 頼まれた矢 `wanted` に、`a` が `b` より合うか。
 ///
 /// # 契約
-/// - 後: 幅と傾きが同じで片方だけが太い模倣なら、もう片方が 550 を超える太さのとき、その本物が合う。他は差の長さの二乗が小さい方、同じなら `wanted` との内積が大きい方、同じなら幅・傾き・太さの順に大きい方。互いに合うことも、自分より合うことも無い @kani(dwrite_match_order) @test(sake::guests dwmatch::the_default_host_matches_windows)
+/// - 後: 差の長さの二乗と、`wanted` との内積で [`preferred`] を決めた答え @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 矢はどの値でも (折り返して計算する)
 #[flux_rs::spec(fn(Drawn, Drawn, [i32; 3]) -> bool)]
-pub(super) fn better(a: Drawn, b: Drawn, wanted: [i32; 3]) -> bool {
+fn better(a: Drawn, b: Drawn, wanted: [i32; 3]) -> bool {
+    let judged = |arrow: [i32; 3]| {
+        let gap = apart(arrow, wanted);
+        Judged { gap: dot(gap, gap), toward: dot(arrow, wanted) }
+    };
+    preferred((a, judged(a.shape.arrow())), (b, judged(b.shape.arrow())))
+}
+
+/// 頼まれた矢への、書体の矢の合い方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Judged {
+    /// 差の長さの二乗。
+    pub(super) gap: i32,
+    /// 頼まれた矢との内積。
+    pub(super) toward: i32,
+}
+
+/// 合い方の分かった書体 `a` が `b` より合うか。
+///
+/// # 契約
+/// - 後: 幅と傾きが同じで片方だけが太い模倣なら、もう片方が 550 を超える太さのとき、その本物が合う。他は差が小さい方、同じなら内積が大きい方、同じなら幅・傾き・太さの順に大きい方。互いに合うことも、自分より合うことも無い @kani(dwrite_match_order)
+///
+/// 篩型で絞らない: 合い方はどの値でも (比べるだけ)
+#[flux_rs::spec(fn((Drawn, Judged), (Drawn, Judged)) -> bool)]
+pub(super) fn preferred((a, near): (Drawn, Judged), (b, far): (Drawn, Judged)) -> bool {
     let alike = a.shape.stretch == b.shape.stretch && a.shape.style == b.shape.style;
     match (a.simulations & BOLD == 0, b.simulations & BOLD == 0) {
         (true, false) if alike && a.shape.weight > BOLDER => return true,
         (false, true) if alike && b.shape.weight > BOLDER => return false,
         (true | false, true | false) => {}
     }
-    let (left, right) = (a.shape.arrow(), b.shape.arrow());
-    let (near, far) = (apart(left, wanted), apart(right, wanted));
-    let (near, far) = (dot(near, near), dot(far, far));
-    if near != far {
-        return near < far;
+    if near.gap != far.gap {
+        near.gap < far.gap
+    } else if near.toward != far.toward {
+        near.toward > far.toward
+    } else {
+        a.shape.arrow() > b.shape.arrow()
     }
-    let (toward, away) = (dot(left, wanted), dot(right, wanted));
-    if toward != away { toward > away } else { left > right }
 }
 
-/// 家族の書体 `fonts` を、頼まれた形 `wanted` に合う順に並べる。
+/// 家族の模倣していない書体 `real` (もとの並びの順) を、頼まれた形 `wanted` に合う順に並べる。
 ///
 /// # 契約
-/// - 後: 模倣していない書体を一つずつ、足した模倣と共に [`better`] で差し込んだ順 @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows)
+/// - 後: 書体を一つずつ、足した模倣と共に、[`better`] の順に [`sorted`] で並べたもの @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
-#[flux_rs::spec(fn(&[FontRow], Shape) -> Vec<Look>)]
-pub(super) fn ranked(fonts: &'static [FontRow], wanted: Shape) -> Vec<Look> {
+#[flux_rs::spec(fn(&[&FontRow], Shape) -> Vec<Look>)]
+pub(super) fn ranked(real: &[&'static FontRow], wanted: Shape) -> Vec<Look> {
     let arrow = wanted.arrow();
-    let mut order: Vec<(&'static FontRow, Drawn)> = Vec::new();
-    for font in fonts {
-        if font.simulations != 0 {
-            continue;
-        }
-        let drawn = font.shape.drawn(wanted);
-        let at = if order.first().is_some_and(|(_, first)| better(drawn, *first, arrow)) {
-            0
-        } else {
-            let mut at = order.len();
-            for (_, other) in order.iter().rev() {
-                if !better(drawn, *other, arrow) {
-                    break;
-                }
-                at = at.saturating_sub(1);
-            }
-            at
-        };
-        order.insert(at, (font, drawn));
-    }
+    let mut order: Vec<(&'static FontRow, Drawn)> = real.iter().map(|font| (*font, font.shape.drawn(wanted))).collect();
+    sorted(&mut order, &|(_, a): (&'static FontRow, Drawn), (_, b): (&'static FontRow, Drawn)| better(a, b, arrow));
     order.into_iter().map(|(row, drawn)| Look { row, added: drawn.simulations }).collect()
 }

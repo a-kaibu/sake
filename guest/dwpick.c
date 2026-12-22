@@ -1,16 +1,14 @@
 /*
- * 書体の集まりのもとの書体の並び (IDWriteFontSet) と、同じ形の書体が幾つもある家族から書体を選ぶ順。
+ * 同じ形の書体が幾つもある家族から書体を選ぶ順。集まりの、番号の順には出ない、もとの書体の並びで決まる。
  *
- * - set.<集まり>.*: IDWriteFontCollection1::GetFontSet の全ての書体の、太さ・幅・傾きの方式の家族と書体の名前、太さ・幅・傾き。集まりは
- *   0 と 1 が更新を確かめる前、2 と 3 が後の、太さ・幅・傾きの方式と活字の家族の方式。
- * - pick.<集まり>.<家族> 太さ,幅,傾き: 同じ形の書体が幾つもある家族の GetMatchingFonts の書体の名前。
+ * - pick.<集まり>.<家族> 太さ,幅,傾き: GetMatchingFonts の書体の名前。集まりは 0 と 1 が更新を確かめる前、2 と 3 が後の、太さ・幅・傾きの
+ *   方式と活字の家族の方式。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "dwfonts.h"
 
 typedef HRESULT(WINAPI *MODELFN)(void *self, BOOL downloadable, DWORD model, void **collection);
-typedef HRESULT(WINAPI *VALUESFN)(void *self, DWORD index, DWORD property, BOOL *exists, void **values);
 
 /* 文字列の en-us (無ければ初め) の文字列。 */
 static void add_english(void *strings) {
@@ -23,32 +21,6 @@ static void add_english(void *strings) {
     add("\"");
     add_wide(text);
     add("\"");
-}
-static void set(DWORD number, void *from) {
-    static const DWORD PROPERTIES[] = {1, 3, 10, 11, 12};
-    void *fonts = NULL;
-    DWORD count, i, k;
-    add_field("set.", number);
-    add_field(" hr=", (DWORD)SLOT(from, 7, OUTFN)(from, &fonts));
-    count = SLOT(fonts, 3, GETFN)(fonts);
-    add_field(" count=", count);
-    flush();
-    for (i = 0; i < count; i++) {
-        add_field("set.", number);
-        add_field(".", i);
-        for (k = 0; k < COUNT(PROPERTIES); k++) {
-            void *values = NULL;
-            BOOL exists = 0;
-            SLOT(fonts, 9, VALUESFN)(fonts, i, PROPERTIES[k], &exists, &values);
-            add(" ");
-            if (values != NULL) {
-                add_english(values);
-                release(values);
-            }
-        }
-        flush();
-    }
-    release(fonts);
 }
 /* 同じ太さ・幅・傾きの、模倣していない書体が二つあるか。 */
 static BOOL doubled(void *family) {
@@ -105,7 +77,7 @@ static void pick(DWORD number, void *from) {
 void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    begin_fonts("dwset");
+    begin_fonts("dwpick");
     for (i = 0; i < 4; i++) {
         void *got = NULL;
         if (i == 2) {
@@ -114,9 +86,8 @@ void entry(void) {
         }
         SLOT(factory, 51, MODELFN)(factory, 0, i % 2 == 0, &got);
         pick(i, got);
-        set(i, got);
         release(got);
     }
-    put("dwset: done\r\n");
+    put("dwpick: done\r\n");
     ExitProcess(42);
 }

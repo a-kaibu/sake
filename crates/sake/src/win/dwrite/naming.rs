@@ -35,7 +35,7 @@ pub(super) fn simulated(name: &str, simulations: u32) -> String {
 
 #[cfg(test)]
 mod tests {
-    use crate::win::dwrite::fonts::{FAMILIES, Look, texts};
+    use crate::win::dwrite::fonts::{FAMILIES, FontRow, Look, texts};
 
     /// 表の全ての模倣した書体の名前と形は、同じファイルの同じ番号の模倣していない書体から作れる。
     #[test]
@@ -43,11 +43,11 @@ mod tests {
         let mut checked = 0;
         for family in &FAMILIES {
             for row in family.fonts.iter().filter(|row| row.simulations != 0) {
-                let made = |base: &&crate::win::dwrite::fonts::FontRow| {
-                    let look = Look { row: FAMILIES.iter().flat_map(|family| family.fonts).find(|known| core::ptr::eq(*known, *base)).unwrap_or(row), added: row.simulations };
+                let made = |base: &'static FontRow| {
+                    let look = Look { row: base, added: row.simulations };
                     look.names() == texts(row.names) && look.shape() == row.shape
                 };
-                assert!(family.fonts.iter().filter(|base| base.simulations == 0 && (base.path, base.index) == (row.path, row.index)).any(|base| made(&base)), "{row:?}");
+                assert!(family.fonts.iter().any(|base| base.simulations == 0 && base.instance == row.instance && made(base)), "{row:?}");
                 checked += 1;
             }
         }

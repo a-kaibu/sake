@@ -5,8 +5,10 @@ use kome::Resource;
 use super::api::{E_INVALIDARG, works};
 use super::cases::DwriteCase;
 use super::first::Work;
-use super::held::face_of;
-use super::measure::{design_metrics, gdi_metrics, recommended};
+use super::fonts::Word;
+use super::held::{face_at, kind_at};
+use super::measure::{design_metrics, gdi_metrics, recommended, stretched};
+use super::object::{Kind, Lent};
 use super::params::params;
 use super::text::{given, measured, read_items};
 use super::{Dwrite, needs};
@@ -16,6 +18,10 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
+use crate::win::state;
+
+/// 一つの字の設計の寸法 (DWRITE_GLYPH_METRICS) の大きさ。
+const GLYPH_BYTES: u32 = 28;
 
 /// ゲストの `at` から `count` 個のグリフの番号を読む。実体に無い番号は 0 にする。
 ///
@@ -44,8 +50,8 @@ pub(super) fn read_glyphs(ctx: &mut Ctx<'_, '_, Dwrite>, (at, count): (Va, u32),
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let face = face_of(ctx, "IDWriteFontFace::GetType", this)?;
-    Ok(Reply::Return(face.look.row.kind))
+    let face = face_at(ctx, "IDWriteFontFace::GetType", this)?;
+    Ok(Reply::Return(face.look.look_number(Word::Kind)))
 }
 
 /// IDWriteFontFace::GetIndex。
@@ -59,8 +65,8 @@ pub(super) fn get_type(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_index(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let face = face_of(ctx, "IDWriteFontFace::GetIndex", this)?;
-    Ok(Reply::Return(face.look.row.index))
+    let face = face_at(ctx, "IDWriteFontFace::GetIndex", this)?;
+    Ok(Reply::Return(face.look.look_number(Word::Index)))
 }
 
 /// IDWriteFontFace::IsSymbolFont。
@@ -74,8 +80,8 @@ pub(super) fn get_index(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn is_symbol_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let face = face_of(ctx, "IDWriteFontFace::IsSymbolFont", this)?;
-    Ok(Reply::Return(face.look.row.symbol))
+    let face = face_at(ctx, "IDWriteFontFace::IsSymbolFont", this)?;
+    Ok(Reply::Return(face.look.look_number(Word::Symbol)))
 }
 
 /// IDWriteFontFace::GetGlyphCount。
@@ -89,8 +95,8 @@ pub(super) fn is_symbol_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_glyph_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let face = face_of(ctx, "IDWriteFontFace::GetGlyphCount", this)?;
-    Ok(Reply::Return(face.look.row.glyphs))
+    let face = face_at(ctx, "IDWriteFontFace::GetGlyphCount", this)?;
+    Ok(Reply::Return(face.look.look_number(Word::Glyphs)))
 }
 
 /// IDWriteFontFace::GetSimulations。
@@ -104,8 +110,8 @@ pub(super) fn get_glyph_count(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) ->
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_face_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    let face = face_of(ctx, "IDWriteFontFace::GetSimulations", this)?;
-    Ok(Reply::Return(face.look.simulations()))
+    let face = face_at(ctx, "IDWriteFontFace::GetSimulations", this)?;
+    Ok(Reply::Return(face.look.look_number(Word::Simulations)))
 }
 
 /// IDWriteFontFace::GetMetrics。
@@ -119,7 +125,7 @@ pub(super) fn get_face_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_face_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    let look = face_of(ctx, "IDWriteFontFace::GetMetrics", this)?.look;
+    let look = face_at(ctx, "IDWriteFontFace::GetMetrics", this)?.look;
     Ok(ctx.write_or_raise(out, &le_bytes(&look.row.metrics))?.err().unwrap_or(Reply::Return(0)))
 }
 
@@ -127,7 +133,7 @@ pub(super) fn get_face_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32,
 ///
 /// # 契約
 /// - 拒む: 書体の実体でないポインタか、機械に無いか読めない書体のファイルなら `End`。読めない番号と書けない出力先は access violation
-/// - 後: グリフごとの設計の寸法の 7 語を書いて S_OK。実体に無い番号はグリフ 0 の寸法。NULL の番号か、数が 0 の呼び出しは E_INVALIDARG。書体の実体の寸法の準備が初めてなら最後のエラーが 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfirstface::the_default_host_matches_windows) @test(sake::guests dwfirsttable::the_default_host_matches_windows)
+/// - 後: グリフごとの設計の寸法の 7 語を書いて S_OK。実体に無い番号はグリフ 0 の寸法。NULL の番号は寸法を全て 0 にして E_INVALIDARG。書体の実体の寸法の準備が初めてなら最後のエラーが 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfirstface::the_default_host_matches_windows) @test(sake::guests dwfirsttable::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -135,9 +141,10 @@ pub(super) fn get_face_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32,
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, Va, u32)) -> Result<Reply, End>)]
 pub(super) fn get_design_glyph_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, glyphs, count, out, _sideways): (u32, Va, u32, Va, u32)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetDesignGlyphMetrics";
-    let look = face_of(ctx, API, this)?.look;
+    let look = face_at(ctx, API, this)?.look;
     if glyphs.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
+        let zeros = vec![0; host_len(count.checked_mul(GLYPH_BYTES).ok_or(End::Limit(Resource::BackingBytes))?)];
+        return Ok(ctx.write_or_raise(out, &zeros)?.err().unwrap_or(Reply::Return(E_INVALIDARG)));
     }
     let glyphs = match read_glyphs(ctx, (glyphs, count), look.row.glyphs)? {
         Ok(glyphs) => glyphs,
@@ -164,7 +171,7 @@ pub(super) fn get_design_glyph_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gly
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_glyph_indices(ctx: &mut Ctx<'_, '_, Dwrite>, (this, points, count, out): (u32, Va, u32, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetGlyphIndices";
-    let look = face_of(ctx, API, this)?.look;
+    let look = face_at(ctx, API, this)?.look;
     if count == 0 {
         return Ok(Reply::Return(S_OK));
     }
@@ -184,32 +191,60 @@ pub(super) fn get_glyph_indices(ctx: &mut Ctx<'_, '_, Dwrite>, (this, points, co
     Ok(ctx.write_or_raise(out, &le_bytes(&glyphs))?.err().unwrap_or(Reply::Return(S_OK)))
 }
 
+/// 渡した表 `tables` の中の、名前が `tag` の表。
+///
+/// # 契約
+/// - 拒む: まだ渡していなければ `None`
+/// - 後: 名前の同じ表 @kani(dwrite_lent_tables)
+///
+/// 篩型で絞らない: 名前はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&[Lent], u32) -> Option<Lent>)]
+pub(super) fn lent_table(tables: &[Lent], tag: u32) -> Option<Lent> {
+    tables.iter().find(|known| known.tag == tag).copied()
+}
+
+/// 書体の実体 `this` の表 `tag` の、ゲストのメモリの区画。
+///
+/// # 契約
+/// - 拒む: 書体の実体でないポインタか、機械に無い書体のファイルか、メモリが尽きれば `End`
+/// - 後: 書体に無い表なら `None`。初めて渡す表なら中身を写した新しい区画、二度目からは同じ区画 @test(sake::guests dwedge::the_default_host_matches_windows) @test(sake::guests dwface::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を取った後で書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, u32) -> Result<Option<Lent>, End>)]
+fn shared_table(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, tag: u32) -> Result<Option<Lent>, End> {
+    let Kind::FontFace { face, tables } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    if let Some(known) = lent_table(tables, tag) {
+        return Ok(Some(known));
+    }
+    let (file, index) = needs::font_file(ctx, api, face.look)?;
+    let Some(bytes) = file.table(index, tag.to_le_bytes()).map(<[u8]>::to_vec) else { return Ok(None) };
+    let size = measured(bytes.len())?;
+    let base = ctx.surface_memory(size)?;
+    if ctx.write_or_raise(base, &bytes)?.is_err() {
+        return Err(state("書体の表の区画"));
+    }
+    let table = Lent { tag, base: base.get(), size };
+    let Some(Kind::FontFace { tables, .. }) = ctx.dll_mut().objects.kind_mut(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    tables.push(table);
+    Ok(Some(table))
+}
+
 /// IDWriteFontFace::TryGetFontTable。
 ///
 /// # 契約
 /// - 拒む: 書体の実体でないポインタか、機械に無い書体のファイルか、メモリが尽きれば `End`。書けない出力先なら access violation
-/// - 後: 表が在れば、中身を置いた新しい区画と大きさと、放すための印、1 を書く。無ければ NULL・0・NULL・0 を書く。答えはどちらも S_OK。書体の表の準備が初めてなら最後のエラーが 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows) @test(sake::guests dwfirsttable::the_default_host_matches_windows)
+/// - 後: 表が在れば、中身の区画と大きさと、NULL の印、1 を書く。同じ表は何度取っても同じ区画。無ければ NULL・0・NULL・0 を書く。答えはどちらも S_OK。書体の表の準備が初めてなら最後のエラーが 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfirsttable::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を取った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn try_get_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, tag, data, size, context, exists): (u32, u32, Va, Va, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFontFace::TryGetFontTable";
-    let look = face_of(ctx, API, this)?.look;
-    let (file, face) = needs::font_file(ctx, API, look)?;
-    let table = file.table(face, tag.to_le_bytes()).map(<[u8]>::to_vec);
+    let table = shared_table(ctx, "IDWriteFontFace::TryGetFontTable", this, tag)?;
     works(ctx, Work::Table)?;
-    let words = if let Some(table) = table {
-        let length = measured(table.len())?;
-        let base = ctx.surface_memory(length)?;
-        if ctx.write_or_raise(base, &table)?.is_err() {
-            return Err(crate::win::state("書体の表の区画"));
-        }
-        [base.get(), length, base.get(), 1]
-    } else {
-        [0; 4]
-    };
+    let words = table.map_or([0; 4], |table| [table.base, table.size, 0, 1]);
     for (out, word) in [data, size, context, exists].into_iter().zip(words) {
         if let Err(reply) = ctx.write_or_raise(out, &word.to_le_bytes())? {
             return Ok(reply);
@@ -221,18 +256,15 @@ pub(super) fn try_get_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, tag, data
 /// IDWriteFontFace::ReleaseFontTable。
 ///
 /// # 契約
-/// - 拒む: 書体の実体でないポインタか、表の印でない `context` なら `End`
-/// - 後: TryGetFontTable の区画を空ける。NULL の印は何もしない @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を空ける途中で止まる
+/// - 拒む: 書体の実体でないポインタなら `End`
+/// - 後: 何もしない。表の区画は実体が在る間は残る @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn release_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, context): (u32, Va)) -> Result<Reply, End> {
-    face_of(ctx, "IDWriteFontFace::ReleaseFontTable", this)?;
-    if context.get() != 0 {
-        ctx.free_surface_memory(context)?;
-    }
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn release_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, _context): (u32, u32)) -> Result<Reply, End> {
+    face_at(ctx, "IDWriteFontFace::ReleaseFontTable", this)?;
     Ok(Reply::Return(0))
 }
 
@@ -248,7 +280,7 @@ pub(super) fn release_font_table(ctx: &mut Ctx<'_, '_, Dwrite>, (this, context):
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_recommended_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, ratio, measuring, settings, out): (u32, u32, u32, u32, u32, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetRecommendedRenderingMode";
-    let look = face_of(ctx, API, this)?.look;
+    let look = face_at(ctx, API, this)?.look;
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
         return Ok(reply);
     }
@@ -266,20 +298,24 @@ pub(super) fn get_recommended_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
 /// IDWriteFontFace::GetGdiCompatibleMetrics。
 ///
 /// # 契約
-/// - 拒む: 書体の実体でないポインタか、行列を渡せば `End`。書けない出力先なら access violation
-/// - 後: 画素に合わせた寸法 ([`gdi_metrics`]) の 10 語を書いて S_OK。大きさか比が 0 より大きくなければ全て 0 を書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
+/// - 拒む: 書体の実体でないポインタなら `End`。読めない行列と書けない出力先は access violation
+/// - 後: 画素に合わせた寸法 ([`gdi_metrics`]) の 10 語を書いて S_OK。大きさか比が 0 より大きくないか、行列が NaN を含めば全て 0 を書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32, Va)) -> Result<Reply, End>)]
-pub(super) fn get_gdi_compatible_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, ratio, transform, out): (u32, u32, u32, u32, Va)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFontFace::GetGdiCompatibleMetrics";
-    let look = face_of(ctx, API, this)?.look;
-    if transform != 0 {
-        return Err(unsupported(API, DwriteCase::Transform));
-    }
-    let metrics = gdi_metrics(look.row.metrics, em, ratio);
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_gdi_compatible_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, ratio, transform, out): (u32, u32, u32, Va, Va)) -> Result<Reply, End> {
+    let look = face_at(ctx, "IDWriteFontFace::GetGdiCompatibleMetrics", this)?.look;
+    let stretch = if transform.get() == 0 {
+        Some(1.0)
+    } else {
+        match ctx.read_or_raise::<[u32; 6]>(transform)? {
+            Ok(matrix) => stretched(matrix),
+            Err(reply) => return Ok(reply),
+        }
+    };
+    let metrics = stretch.and_then(|stretch| gdi_metrics(look.row.metrics, (em, ratio), stretch));
     let result = if metrics.is_some() { S_OK } else { E_INVALIDARG };
     Ok(ctx.write_or_raise(out, &le_bytes(&metrics.unwrap_or_default()))?.err().unwrap_or(Reply::Return(result)))
 }

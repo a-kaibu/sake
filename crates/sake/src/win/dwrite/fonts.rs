@@ -1,5 +1,5 @@
 //! DirectWrite のシステムの書体の集まり: 家族と書体の表と、名前からの家族の引き方。表は Windows 実機の出力からビルドで作る
-//! (build/dwfonts.rs): 1252 の設定は CI の Windows Server の guest/dwfonts.golden。
+//! (build/dwfonts.rs): 1252 の設定は CI の Windows Server の guest/dwfonts.golden・dwfresh.golden・dwtypo.golden・dwtypofresh.golden。
 
 use super::matching::Shape;
 use super::naming::simulated;
@@ -16,7 +16,7 @@ pub(super) const OBLIQUE: u32 = 2;
 /// 集まりの一つの書体。
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct FontRow {
-    /// 模倣を除いた書体の番号: 模倣していない行は集まりの初めからの自分の番号、模倣した行は元の行の番号。
+    /// 模倣を除いた書体の番号: 同じ書体なら、どの方式の集まりの行も、模倣した行も、同じ番号。
     pub(super) instance: u32,
     /// 太さ・幅・傾き。
     pub(super) shape: Shape,
@@ -32,6 +32,8 @@ pub(super) struct FontRow {
     pub(super) kind: u32,
     /// ファイルの中の実体の番号。
     pub(super) index: u32,
+    /// ファイルの中の実体の数。
+    pub(super) faces: u32,
     /// 字の数。
     pub(super) glyphs: u32,
     /// ファイルの道筋。
@@ -44,7 +46,9 @@ pub(super) struct FamilyRow {
     /// 家族の名前。
     pub(super) names: Strings,
     /// 書体の並び。
-    pub(super) fonts: &'static [FontRow],
+    pub(super) fonts: &'static [&'static FontRow],
+    /// 模倣していない書体の、もとの書体の集まりの中の順 (形の合う順に並べる前の並び。規則は build/dwfonts.rs の `stored`)。
+    pub(super) real: &'static [&'static FontRow],
 }
 
 include!(concat!(env!("OUT_DIR"), "/dwfonts_table.rs"));
@@ -67,7 +71,48 @@ pub(super) struct FaceKey {
     simulations: u32,
 }
 
+/// 書体の、答える番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Word {
+    /// 太さ (DWRITE_FONT_WEIGHT)。
+    Weight,
+    /// 幅 (DWRITE_FONT_STRETCH)。
+    Stretch,
+    /// 傾き (DWRITE_FONT_STYLE)。
+    Style,
+    /// 記号の書体か (BOOL)。
+    Symbol,
+    /// 模倣 (DWRITE_FONT_SIMULATIONS)。
+    Simulations,
+    /// 実体の種類 (DWRITE_FONT_FACE_TYPE)。
+    Kind,
+    /// ファイルの中の実体の番号。
+    Index,
+    /// 字の数。
+    Glyphs,
+}
+
 impl Look {
+    /// 番号 `word`。
+    ///
+    /// # 契約
+    /// - 後: 太さ・幅・傾きと模倣は、足した模倣の後の値。他は表の行の値 @kani(dwrite_look_answers) @test(sake::guests dwsim::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (選ぶだけ)
+    #[flux_rs::spec(fn(Self, Word) -> u32)]
+    pub(super) const fn look_number(self, word: Word) -> u32 {
+        match word {
+            Word::Weight => self.shape().weight.cast_unsigned(),
+            Word::Stretch => self.shape().stretch.cast_unsigned(),
+            Word::Style => self.shape().style.cast_unsigned(),
+            Word::Symbol => self.row.symbol,
+            Word::Simulations => self.simulations(),
+            Word::Kind => self.row.kind,
+            Word::Index => self.row.index,
+            Word::Glyphs => self.row.glyphs,
+        }
+    }
+
     /// 模倣 (DWRITE_FONT_SIMULATIONS)。
     ///
     /// # 契約
@@ -122,7 +167,7 @@ pub(super) type Texts = Vec<(String, Vec<u16>)>;
 /// 表の文字列の並びの写し。
 ///
 /// # 契約
-/// - 後: 同じ順の、地域と UTF-16 の文字列 @test(sake::guests dwfont::the_default_host_matches_windows)
+/// - 後: 同じ順の、地域と UTF-16 の文字列 @kani(dwrite_table_texts) @test(sake::guests dwfont::the_default_host_matches_windows)
 pub(super) fn texts(strings: Strings) -> Texts {
     strings.iter().map(|(locale, text)| ((*locale).to_owned(), text.encode_utf16().collect())).collect()
 }
@@ -131,7 +176,7 @@ pub(super) fn texts(strings: Strings) -> Texts {
 ///
 /// # 契約
 /// - 拒む: 鍵の同じ書体が無ければ `None`
-/// - 後: 並びの順で初めの、鍵の同じ書体。並びに無い模倣を足した書体なら、模倣の前の書体に足したもの @test(sake::guests dwsim::the_default_host_matches_windows)
+/// - 後: 並びの順で初めの、鍵の同じ書体。並びに無い模倣を足した書体なら、模倣の前の書体に足したもの @kani(dwrite_face_keys) @test(sake::guests dwsim::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 鍵はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FamilyRow], FaceKey) -> Option<(&FamilyRow, Look)>)]
@@ -152,7 +197,7 @@ pub(super) fn font_of(families: &'static [FamilyRow], key: FaceKey) -> Option<(&
 /// `name` と `given` が、大文字と小文字を区別せずに同じか。
 ///
 /// # 契約
-/// - 後: 単位ごとの大文字の写しが全て同じなら真 @test(sake::guests dwfont::the_default_host_matches_windows)
+/// - 後: 単位ごとの大文字の写しが全て同じなら真 @kani(dwrite_names_alike) @test(sake::guests dwfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (比べるだけ)
 #[flux_rs::spec(fn(&str, &[u16]) -> bool)]

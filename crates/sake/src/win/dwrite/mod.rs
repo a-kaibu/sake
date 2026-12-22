@@ -30,6 +30,7 @@ mod params;
 #[cfg(kani)]
 mod proofs;
 mod real;
+mod sorting;
 mod strings;
 mod text;
 pub mod vtables;

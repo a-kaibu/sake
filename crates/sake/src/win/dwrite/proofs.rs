@@ -1,15 +1,18 @@
 //! DirectWrite の値の範囲・準備の順・地域の名前の規則。ゲストの読み書きとオブジェクトの表は範囲外。
 
+use super::collection::{at, model_of};
+use super::face::lent_table;
+use super::file::{key_of, read_key};
 use super::factory::{Method, method_of};
 use super::first::{First, Work};
 use super::format::{Choice, Choices, Copy, Design, Format, Shown as FormatShown, Spacing, Trimming, copy};
 use super::font::{Information, information};
-use super::fonts::{BOLD, OBLIQUE};
+use super::fonts::{BOLD, FamilyRow, FontRow, Look, OBLIQUE, Word, alike, font_of, texts};
 use super::ids::{FACTORY, FONT_FACE, FONT_FACE_REFERENCE, FONT_FAMILY, FONT_LIST, NUMBER_SUBSTITUTION, RENDERING_PARAMS, TEXT_FORMAT, face_in, family_face, font_face_face};
 use super::locale::{Part, Stage, folded, lower, shaped, tagged};
-use super::matching::{Drawn, Shape, apart, better, dot};
+use super::matching::{Drawn, Judged, Shape, apart, dot, preferred};
 use super::measure::{design_metrics, recommended, rounded};
-use super::object::Face;
+use super::object::{Face, Lent, Model};
 use super::params::{Modes, Params, Shown as ParamsShown};
 use super::real;
 use super::text::measured;
@@ -494,22 +497,31 @@ fn dwrite_match_simulations() {
     assert_eq!(shape.simulated(made.simulations), made.shape);
 }
 
-/// 任意の頼まれた形に対して、二つの書体が互いに合うことも、自分より合うことも無く、本物の太字は同じ幅と傾きの模倣の太字に勝つ。
+/// 任意の合い方の二つの書体は、互いに合うことも、自分より合うことも無く、形が違えば片方が合い、本物の太字は同じ幅と傾きの模倣の太字に勝つ。
 #[kani::proof]
 #[kani::unwind(4)]
 fn dwrite_match_order() {
     let wanted = any_shape();
-    let (a, b): (Drawn, Drawn) = (listed_shape().drawn(wanted), listed_shape().drawn(wanted));
-    let arrow = wanted.arrow();
-    assert!(!better(a, a, arrow));
-    assert!(!(better(a, b, arrow) && better(b, a, arrow)));
-    if a.shape != b.shape {
-        assert!(better(a, b, arrow) || better(b, a, arrow));
+    let judged = || Judged { gap: kani::any(), toward: kani::any() };
+    let a = (listed_shape().drawn(wanted), judged());
+    let b = (listed_shape().drawn(wanted), judged());
+    assert!(!preferred(a, a));
+    assert!(!(preferred(a, b) && preferred(b, a)));
+    let (left, right) = (a.0, b.0);
+    if left.shape != right.shape {
+        assert!(preferred(a, b) || preferred(b, a));
     }
-    let alike = (a.shape.stretch, a.shape.style) == (b.shape.stretch, b.shape.style);
-    if alike && a.simulations & BOLD == 0 && a.shape.weight > 550 && b.simulations & BOLD != 0 {
-        assert!(better(a, b, arrow));
+    let alike = (left.shape.stretch, left.shape.style) == (right.shape.stretch, right.shape.style);
+    if alike && left.simulations & BOLD == 0 && left.shape.weight > 550 && right.simulations & BOLD != 0 {
+        assert!(preferred(a, b));
     }
+}
+
+/// 家族の分け方の番号は、0 だけが活字の家族。
+#[kani::proof]
+fn dwrite_family_models() {
+    let number: u32 = kani::any();
+    assert_eq!(model_of(number) == Model::Typographic, number == 0);
 }
 
 /// 情報の文字列の番号は、1 から 19 が名前表の番号、20 と 21 が meta の印で、他には無い。
@@ -573,4 +585,114 @@ fn dwrite_recommended_modes() {
         }
     };
     assert_eq!(recommended(chosen, (em, 1.0f32.to_bits()), measuring, &GASP), expected);
+}
+
+/// 名前と形の決まった行。`instance` が書体の番号、`simulations` が模倣。
+const fn drawn_row(instance: u32, simulations: u32) -> FontRow {
+    let shape = Shape { weight: 400, stretch: 5, style: 0 };
+    FontRow { instance, shape, simulations, symbol: 0, metrics: [0; 10], names: &[], kind: 1, index: 0, faces: 1, glyphs: 1, path: "" }
+}
+
+/// 書体の答える番号は行の値で、太さ・幅・傾きと模倣だけが足した模倣で変わる。
+#[kani::proof]
+fn dwrite_look_answers() {
+    let mut row = drawn_row(0, kani::any());
+    row.shape = any_shape();
+    (row.symbol, row.kind, row.index, row.glyphs) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let row: &'static FontRow = Box::leak(Box::new(row));
+    let added: u32 = kani::any();
+    let look = Look { row, added };
+    let signed = |word| look.look_number(word).cast_signed();
+    let shape = Shape { weight: signed(Word::Weight), stretch: signed(Word::Stretch), style: signed(Word::Style) };
+    assert_eq!(shape, row.shape.simulated(added));
+    assert_eq!(look.look_number(Word::Simulations), row.simulations | added);
+    assert_eq!((look.look_number(Word::Symbol), look.look_number(Word::Kind), look.look_number(Word::Index), look.look_number(Word::Glyphs)), (row.symbol, row.kind, row.index, row.glyphs));
+}
+
+/// 模倣の行と模倣していない行を持つ家族から、どの書体の鍵でも、鍵の同じ書体を選ぶ。無い書体は選ばない。
+#[kani::proof]
+#[kani::unwind(4)]
+fn dwrite_face_keys() {
+    static ROWS: [FontRow; 4] = [drawn_row(0, 0), drawn_row(0, OBLIQUE), drawn_row(1, 0), drawn_row(2, 0)];
+    static FAMILIES: [FamilyRow; 2] = [FamilyRow { names: &[], fonts: &[&ROWS[0], &ROWS[1]], real: &[&ROWS[0]] }, FamilyRow { names: &[], fonts: &[&ROWS[2]], real: &[&ROWS[2]] }];
+    let at: usize = kani::any();
+    kani::assume(at < ROWS.len());
+    let added: u32 = kani::any();
+    kani::assume(added <= BOLD | OBLIQUE && (ROWS[at].simulations == 0 || added == 0));
+    let key = Look { row: &ROWS[at], added }.key();
+    match font_of(&FAMILIES, key) {
+        Some((family, look)) => assert!(look.key() == key && family.fonts.iter().any(|row| core::ptr::eq(*row, look.row))),
+        None => assert_eq!(at, 3),
+    }
+}
+
+/// 並びの番号は、中ならその要素、外なら無い。
+#[kani::proof]
+fn dwrite_row_index() {
+    let rows: [u8; 3] = kani::any();
+    let index: u32 = kani::any();
+    let expected = match index {
+        0 => Some(&rows[0]),
+        1 => Some(&rows[1]),
+        2 => Some(&rows[2]),
+        _ => None,
+    };
+    assert_eq!(at(&rows, index), expected);
+}
+
+/// ASCII の名前は、大文字と小文字だけの違いなら同じで、他の違いと長さの違いは別の名前。
+#[kani::proof]
+#[kani::unwind(4)]
+fn dwrite_names_alike() {
+    let bytes: [u8; 2] = kani::any();
+    let given: [u8; 2] = kani::any();
+    kani::assume(bytes.is_ascii() && given.is_ascii());
+    let name = core::str::from_utf8(&bytes).unwrap();
+    let units = given.map(u16::from);
+    assert_eq!(alike(name, &units), bytes.eq_ignore_ascii_case(&given));
+    assert!(!alike(name, &units[..1]));
+}
+
+/// 表の文字列の写しは、地域がそのままで、ASCII の文字列なら単位が文字の番号。
+#[kani::proof]
+#[kani::unwind(4)]
+fn dwrite_table_texts() {
+    let bytes: [u8; 2] = kani::any();
+    kani::assume(bytes.is_ascii());
+    let text: &'static str = Box::leak(String::from_utf8(bytes.to_vec()).unwrap().into_boxed_str());
+    let copied = texts(Box::leak(Box::new([("x", text)])));
+    assert_eq!(copied.len(), 1);
+    assert!(copied[0].0 == "x" && copied[0].1.len() == 2);
+    assert!(copied[0].1[0] == u16::from(bytes[0]) && copied[0].1[1] == u16::from(bytes[1]));
+}
+
+/// 渡した表は名前だけで見つかり、見つかるのは名前の同じ表。
+#[kani::proof]
+#[kani::unwind(4)]
+fn dwrite_lent_tables() {
+    let tables: [Lent; 3] = core::array::from_fn(|_| Lent { tag: kani::any(), base: kani::any(), size: kani::any() });
+    let tag: u32 = kani::any();
+    match lent_table(&tables, tag) {
+        Some(found) => assert!(found.tag == tag && tables.contains(&found)),
+        None => assert!(tables.iter().all(|known| known.tag != tag)),
+    }
+}
+
+/// 鍵は時刻と 0 で終わる並びのときだけ読め、時刻がそのままで、置き場所の外の道筋の鍵は道筋に戻る。
+#[kani::proof]
+#[kani::unwind(19)]
+fn dwrite_file_keys() {
+    let key: [u8; 14] = kani::any();
+    let size: usize = kani::any();
+    kani::assume(size <= key.len());
+    let read = read_key(&key[..size]);
+    let ends = size >= 10 && size % 2 == 0 && key[size - 2] == 0 && key[size - 1] == 0;
+    assert_eq!(read.is_some(), ends);
+    if let Some((time, path)) = read {
+        assert_eq!(time.to_le_bytes(), key[..8]);
+        assert_eq!(path.len() >= 17, key[8] == b'*' && key[9] == 0);
+    }
+    let time: u64 = kani::any();
+    let written = key_of(time, "D:");
+    assert!(read_key(&written).is_some_and(|(back, path)| back == time && path == [0x44, 0x3A]));
 }

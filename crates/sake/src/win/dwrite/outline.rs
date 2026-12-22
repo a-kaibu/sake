@@ -10,7 +10,7 @@ use super::api::{E_INVALIDARG, works};
 use super::cases::DwriteCase;
 use super::face::read_glyphs;
 use super::first::Work;
-use super::held::face_of;
+use super::held::face_at;
 use super::real::positive;
 use super::text::read_items;
 use super::{Dwrite, needs};
@@ -245,7 +245,7 @@ pub(in crate::win) fn next_stroke(ctx: &mut Ctx<'_, '_, Dwrite>, mut sink: Box<S
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, Va, Va, Va, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_glyph_run_outline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, glyphs, advances, offsets, count, sideways, leftward, sink): (u32, u32, Va, Va, Va, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetGlyphRunOutline";
-    let look = face_of(ctx, API, this)?.look;
+    let look = face_at(ctx, API, this)?.look;
     if sink == 0 || !positive(em) || (count != 0 && glyphs.get() == 0) {
         return Ok(Reply::Return(E_INVALIDARG));
     }

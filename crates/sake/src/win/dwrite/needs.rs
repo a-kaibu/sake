@@ -60,20 +60,6 @@ pub(super) fn font_file<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, loo
     Ok((file, crate::guest::host_len(look.row.index)))
 }
 
-/// 道筋 `path` の、書体の集まりのファイルの、面の数。
-///
-/// # 契約
-/// - 拒む: 機械に無いか、一つの面だけのファイルなら `api` の `End`
-/// - 後: 面の数 @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 道筋はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn(&Ctx<Dwrite>, &str, &str) -> Result<usize, End>)]
-pub(super) fn collection_faces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, path: &str) -> Result<usize, End> {
-    let faces = machine_file(ctx, path).ok_or(unsupported(api, DwriteCase::AbsentFontFile))?.faces.len();
-    if faces > 1 { Ok(faces) } else { Err(unsupported(api, DwriteCase::SingleFontFile)) }
-}
-
 /// 道筋 `path` の書体のファイルの書き込みの時刻 (FILETIME)。
 ///
 /// # 契約

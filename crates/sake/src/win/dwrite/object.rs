@@ -1,6 +1,6 @@
 //! DirectWrite のオブジェクトの種類と面。参照の数は [`crate::win::ole32::shared::SharedObjects`] が数える。
 
-use super::fonts::{FaceKey, FamilyRow, Look, Texts};
+use super::fonts::{FaceKey, FamilyRow, FontRow, Look, Texts};
 use super::format::Format;
 use super::params::Params;
 use super::{fontvtables, vtables};
@@ -39,14 +39,48 @@ pub(super) struct FontFace {
     pub(super) file: u32,
 }
 
+/// ゲストへ渡した書体の表。同じ表は同じ区画を渡し、実体が在る間は放しても残る (guest/dwedge.golden の table)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Lent {
+    /// 表の名前。
+    pub(super) tag: u32,
+    /// 中身を置いた区画。
+    pub(super) base: u32,
+    /// 大きさ。
+    pub(super) size: u32,
+}
+
+/// 家族の分け方 (DWRITE_FONT_FAMILY_MODEL)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Model {
+    /// 活字の家族 (TYPOGRAPHIC)。
+    Typographic,
+    /// 太さ・幅・傾き (WEIGHT_STRETCH_STYLE)。
+    Shapes,
+}
+
+/// システムの書体の集まりの求め方: 同じ工場で同じ求め方の集まりは、生きている間は一つを分け合う (guest/dwcollect.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Asked {
+    /// 取り寄せられる書体も含めるか。含めても、機械に取り寄せる書体は無いので中身は変わらない。
+    pub(super) remote: bool,
+    /// 家族の分け方。
+    pub(super) model: Model,
+}
+
+impl Asked {
+    /// 求め方を選ばない集まり: GetSystemFontCollection と、集まりを渡さない CreateTextFormat。
+    pub(super) const USUAL: Asked = Asked { remote: false, model: Model::Shapes };
+}
+
 /// 工場の状態。
 #[derive(Debug, Default)]
 pub(super) struct Factory {
-    /// 作って放していない、形式とシステムの書体の集まりの数。1 以上の間は、合わせて一つ、工場の参照を持つ
-    /// (guest/dwowner.golden・dwhold.golden)。
-    pub(super) users: u32,
-    /// 更新を確かめる印の GetSystemFontCollection を呼んだか (guest/dwfirstchecked.golden)。
+    /// 更新を確かめる印の GetSystemFontCollection を呼んだか (guest/dwfirstchecked.golden)。呼んだ後の集まりは並びが新しい
+    /// (guest/dwfresh.golden)。
     pub(super) checked: bool,
+    /// 分け合う、生きているシステムの書体の集まり: 求め方とポインタ。一つごとに工場の参照を一つ持つ (guest/dwcollect.golden)。
+    pub(super) collections: Vec<(Asked, u32)>,
     /// 生きている書体の実体: 鍵とポインタ。一つごとに工場の参照を一つ持つ (guest/dwhold.golden)。
     pub(super) faces: Vec<(FaceKey, u32)>,
 }
@@ -66,6 +100,10 @@ pub(super) enum Kind {
     Collection {
         /// 工場。
         factory: u32,
+        /// 家族の分け方。
+        model: Model,
+        /// 更新を確かめた後の並びか。
+        renewed: bool,
     },
     /// IDWriteFontFamily。
     Family {
@@ -89,13 +127,18 @@ pub(super) enum Kind {
         look: Look,
     },
     /// IDWriteFontFace。
-    FontFace(FontFace),
-    /// IDWriteFontFile: 鍵の中身を置いたゲストの番地と、ファイルの道筋。
+    FontFace {
+        /// 書体の実体。
+        face: FontFace,
+        /// 渡した表。
+        tables: Vec<Lent>,
+    },
+    /// IDWriteFontFile: 鍵の中身を置いたゲストの番地と、中の書体の一つ。
     File {
         /// 鍵の区画。
         key: u32,
-        /// ファイルの道筋。
-        path: &'static str,
+        /// 中の書体の一つ。
+        row: &'static FontRow,
     },
     /// IDWriteLocalFontFileLoader。
     Loader,
@@ -117,7 +160,7 @@ pub(super) const fn interface(kind: &Kind, face: Face) -> &'static Interface {
         Kind::Family { .. } => (&fontvtables::IDWRITEFONTFAMILY2, &fontvtables::IDWRITEFONTFAMILY_UNKNOWN),
         Kind::List { .. } => (&fontvtables::IDWRITEFONTLIST2, &fontvtables::IDWRITEFONTLIST2),
         Kind::Font { .. } => (&fontvtables::IDWRITEFONT3, &fontvtables::IDWRITEFONT3),
-        Kind::FontFace(_) => (&fontvtables::IDWRITEFONTFACE7, &fontvtables::IDWRITEFONTFACE7),
+        Kind::FontFace { .. } => (&fontvtables::IDWRITEFONTFACE7, &fontvtables::IDWRITEFONTFACE7),
         Kind::File { .. } => (&fontvtables::IDWRITEFONTFILE, &fontvtables::IDWRITEFONTFILE),
         Kind::Loader => (&fontvtables::IDWRITELOCALFONTFILELOADER, &fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN),
         Kind::Strings(_) => (&fontvtables::IDWRITELOCALIZEDSTRINGS, &fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN),

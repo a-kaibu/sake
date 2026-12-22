@@ -3,10 +3,11 @@
 use super::api::{E_INVALIDARG, made, thrown, works};
 use super::cases::DwriteCase;
 use super::first::Work;
-use super::held::{kind_at, used};
+use super::collection::system_collection;
+use super::held::{kind_at, referenced};
 use super::format::{Design, Format};
 use super::locale::{Found, lower, native, tagged};
-use super::object::Kind;
+use super::object::{Asked, Kind};
 use super::params::{MACHINE, Modes, Params};
 use super::{Dwrite, needs, real};
 use crate::end::End;
@@ -60,7 +61,7 @@ pub(super) fn string(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, at: Va) -
 ///
 /// # 契約
 /// - 拒む: 工場でないポインタ、ゲストの書体の一覧、終わらない文字列なら `End`。文字列を読めないか出力先に書けなければ access violation
-/// - 後: まず出力先を NULL にする。NULL のファミリーか地域、受けない太さ・傾き・幅・大きさ ([`Design::accepted`])、受けない地域の名前 ([`tagged`]) は E_INVALIDARG。成功なら地域の名前の英字を小文字にした新しい形式で、工場の生きている形式は合わせて一つ工場の参照を持つ。値が範囲にある呼び出しは、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)
+/// - 後: まず出力先を NULL にする。NULL のファミリーか地域、受けない太さ・傾き・幅・大きさ ([`Design::accepted`])、受けない地域の名前 ([`tagged`]) は E_INVALIDARG。成功なら地域の名前の英字を小文字にした新しい形式で、渡された集まりか、無ければ工場のいつもの集まり ([`Asked::USUAL`]) の参照を一つ持つ。値が範囲にある呼び出しは、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
@@ -75,7 +76,7 @@ pub(super) fn create_text_format(ctx: &mut Ctx<'_, '_, Dwrite>, (this, family, c
     if family.get() == 0 || locale.get() == 0 || !design.accepted() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if collection != 0 {
+    if collection != 0 && !matches!(ctx.dll().objects.kind_ref(collection), Some(Kind::Collection { .. })) {
         return Err(unsupported(API, DwriteCase::GuestCollection));
     }
     let family = match string(ctx, API, family)? {
@@ -93,8 +94,13 @@ pub(super) fn create_text_format(ctx: &mut Ctx<'_, '_, Dwrite>, (this, family, c
     for unit in &mut locale {
         *unit = lower(*unit);
     }
-    used(ctx, API, this)?;
-    made(ctx, out, Kind::Format(Format::new(this, family, locale, design)))
+    let collection = if collection == 0 {
+        system_collection(ctx, API, this, Asked::USUAL)?
+    } else {
+        referenced(ctx, API, collection)?;
+        collection
+    };
+    made(ctx, out, Kind::Format(Format::new(collection, family, locale, design)))
 }
 
 /// 機械の既定の値の描画の設定を作る。
