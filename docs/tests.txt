@@ -87,6 +87,8 @@ sake win::gdi32::text::cleartype::scan::tests::the_upper_of_two_thin_strokes_is_
 sake win::gdi32::text::cleartype::scan::tests::the_worked_pieces_cross_the_measured_columns
 sake win::gdi32::text::cleartype::tests::the_coordinates_round_halves_up
 sake win::gdi32::text::cleartype::tests::the_letters_match_the_measured_pixels
+sake win::gdi32::text::fontlist::walk::tests::every_listed_face_is_found_by_its_name
+sake win::gdi32::text::fontlist::walk::tests::the_supplied_list_shows_only_faces_with_files
 sake win::gdi32::text::glyphform::tests::overlapping_spans_light_a_column_once
 sake win::gdi32::text::glyphform::tests::the_letters_are_the_measured_ones
 sake win::gdi32::text::strike::tests::every_menu_letter_matches_the_other_reader
@@ -1396,6 +1398,8 @@ sake::guests d3d8init::any_working_host_matches_windows
 sake::guests d3d8init::the_default_host_matches_windows
 sake::guests d3d8lock::any_working_host_matches_windows
 sake::guests d3d8lock::the_default_host_matches_windows
+sake::guests d3d8placed::any_working_host_matches_windows
+sake::guests d3d8placed::the_default_host_matches_windows
 sake::guests d3d8reset::any_working_host_matches_windows
 sake::guests d3d8reset::the_default_host_matches_windows
 sake::guests d3d8rules::any_working_host_matches_windows
