@@ -1,0 +1,30 @@
+--- guest/ddenumex.golden
++++ windows-2025/ddenumex
+@@ -23,10 +22,0 @@
+-  guid=0x67685559
+-  guid=0x11d03106
+-  guid=0xaa0071b9
+-  guid=0x9f2f3400
+-  description=NVIDIA GeForce RTX 2080 Ti
+-  guid.null=0x00000000
+-  name=\\.\DISPLAY1
+-  context=0x01234567
+-  monitor.null=0x00000000
+-  error=0x00000077
+@@ -35 +25 @@
+-  calls=0x00000002
++  calls=0x00000001
+@@ -65,10 +54,0 @@
+-  guid=0x67685559
+-  guid=0x11d03106
+-  guid=0xaa0071b9
+-  guid=0x9f2f3400
+-  description=NVIDIA GeForce RTX 2080 Ti
+-  guid.null=0x00000000
+-  name=\\.\DISPLAY1
+-  context=0x00000000
+-  monitor.null=0x00000000
+-  error=0x00000077
+@@ -77 +57 @@
+-  calls=0x00000002
++  calls=0x00000001
