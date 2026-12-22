@@ -229,7 +229,7 @@ fn get_disk_free_space_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va, 
 }
 
 /// 機械のドライブの文字。ドライブは C: だけ。
-const DRIVES: [u8; 1] = [b'C'];
+const DRIVES: [u8; 1] = *b"C";
 
 /// 一つのドライブの根の長さ (`C:\` と終わりの 0) の文字の数。
 const ROOT_LEN: u32 = 4;
@@ -271,7 +271,7 @@ const fn drive_mask(mut letters: &[u8]) -> u32 {
 /// - 拒む: なし
 /// - 後: [`DRIVES`] の [`drive_mask`]。最後のエラーは変えない @test(sake::guests volinfo::the_default_host_matches_windows)
 /// - 変える: なし
-fn get_logical_drives(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_logical_drives(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(drive_mask(&DRIVES)))
 }
 

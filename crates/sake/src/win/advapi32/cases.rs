@@ -3,6 +3,8 @@
 cases! {
     /// advapi32 の、扱わない使い方。
     Advapi32Case, Advapi32 {
+        AceWithData = "SID の後に 0 でない条件か属性のある項目",
+        AclRevisionOver255 = "255 を超える一覧の版",
         ClassName = "クラスの名前",
         DeletedKeyHandle = "消したキーのハンドル",
         EmptyName = "空の名前",
@@ -26,6 +28,7 @@ cases! {
         RegDwordNotFourBytes = "4 バイトでない REG_DWORD",
         Reserved = "reserved",
         ReservedClassOrTimeOut = "reserved・クラス・時刻の受け取り先",
+        ZeroSizedAce = "大きさ 0 の項目のある並び (Windows は戻らない)",
         SecurityAttributes = "セキュリティ属性",
         SidTextOver512 = "512 文字を超える SID の文字",
         SizelessOut = "大きさの無い受け取り先",

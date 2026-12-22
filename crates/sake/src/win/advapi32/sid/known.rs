@@ -193,13 +193,13 @@ const LONGEST_FIXED: usize = 32;
 /// - 後: 版 1・部分の数・権限・部分の並びと、8 + 4 × 部分の数 @kani(known_sids_match_only_themselves) @test(sake::guests sids::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (収まらなければ断る)
-#[flux_rs::spec(fn(u8, &[u32]) -> Option<([u8; 32], usize)>)]
+#[flux_rs::spec(fn(u8, &[u32]) -> Option<([u8; _], usize)>)]
 fn fixed(authority: u8, parts: &[u32]) -> Option<([u8; LONGEST_FIXED], usize)> {
     let len = sid_len(u8::try_from(parts.len()).ok()?);
     let mut bytes = [0u8; LONGEST_FIXED];
     let head = [REVISION, u8::try_from(parts.len()).ok()?, 0, 0, 0, 0, 0, authority];
     bytes.first_chunk_mut::<8>()?.copy_from_slice(&head);
-    for (slot, part) in bytes.get_mut(HEAD..len)?.chunks_exact_mut(4).zip(parts) {
+    for (slot, part) in bytes.get_mut(HEAD..len)?.as_chunks_mut::<4>().0.iter_mut().zip(parts) {
         slot.copy_from_slice(&part.to_le_bytes());
     }
     Some((bytes, len))

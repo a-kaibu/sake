@@ -1,5 +1,8 @@
 absent_device_names	16	9 バイトまでの全てのバイト列の名前
 account_name_room	1	入れ物の大きさの全ての 32 ビットの値
+acl_inserts	30	8 バイトの項目が二つまでの全ての一覧と場所
+acl_shapes	1	全ての版・種類・旗・大きさ
+acl_walks	6	20 バイトの全ての一覧
 acm_handle_ordinals	1	任意の番号と任意の 32 ビットのハンドル。駆動部の番号と開いた駆動部のハンドルの両方の並び。表の引き方とゲストの読み書きを除く
 acm_version_word	1	値を持たない (版の語は決まっている)
 add_and_sub_stay_in_width	1	全ての幅、全ての 32 ビットの値、全てのキャリー
@@ -78,6 +81,8 @@ ddraw_surface_kind	1	種類の旗の全ての 32 ビットの値
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
 default_locale_names	7	利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)
 default_locale_of_code_page	1	locale_of の両方のコードページの設定。
+descriptor_fields	5	全ての頭・番地・旗
+descriptor_heads	21	20 バイトの全ての頭
 dinput_cooperative_level	1	任意の 32 ビットのハンドルと旗
 dinput_device_guids	17	GUID の全ての 16 バイト
 dinput_device_steps	5	装置の任意の四つの操作と任意の前面・版・数・大きさ

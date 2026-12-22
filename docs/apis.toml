@@ -12,6 +12,41 @@
 
 [[api]]
 module = "advapi32"
+name = "AddAccessAllowedAce"
+contract = "許可の項目 (旗 0) を一覧の最後に足して TRUE (最後のエラーは変えない)。正しくない SID は ERROR_INVALID_SID、4 を超える版は ERROR_REVISION_MISMATCH、正しくない一覧は ERROR_INVALID_ACL、入る所が無ければ ERROR_ALLOTTED_SPACE_EXCEEDED で FALSE。触れない番地は access violation。"
+unsupported = ["Advapi32Case::AceWithData"]
+verified = ["acls.golden: add.allowed, add.bad_sid, add.bad_acl, add.full, add.exact, add.revision"]
+
+[[api]]
+module = "advapi32"
+name = "AddAccessAllowedAceEx"
+contract = "旗のある許可の項目を一覧の最後に足して TRUE (最後のエラーは変えない)。知らない旗は ERROR_INVALID_FLAGS で、他の断りは AddAccessAllowedAce と同じ。触れない番地は access violation。"
+unsupported = ["Advapi32Case::AceWithData"]
+verified = ["acls.golden: add.flags"]
+
+[[api]]
+module = "advapi32"
+name = "AddAccessDeniedAce"
+contract = "拒みの項目 (旗 0) を一覧の最後に足して TRUE (最後のエラーは変えない)。断りは AddAccessAllowedAce と同じ。触れない番地は access violation。"
+unsupported = ["Advapi32Case::AceWithData"]
+verified = ["acls.golden: add.denied"]
+
+[[api]]
+module = "advapi32"
+name = "AddAccessDeniedAceEx"
+contract = "旗のある拒みの項目を一覧の最後に足して TRUE (最後のエラーは変えない)。知らない旗は ERROR_INVALID_FLAGS で、他の断りは AddAccessAllowedAce と同じ。触れない番地は access violation。"
+unsupported = ["Advapi32Case::AceWithData"]
+verified = ["acls.golden: add.flags"]
+
+[[api]]
+module = "advapi32"
+name = "AddAce"
+contract = "項目の並びを番号の前 (数を超えれば最後) に入れて TRUE (最後のエラーは変えない)。正しくない一覧と途中で終わる並びは ERROR_INVALID_PARAMETER、入る所が無ければ ERROR_INSUFFICIENT_BUFFER で FALSE。触れない番地は access violation。"
+unsupported = ["Advapi32Case::AceWithData", "Advapi32Case::AclRevisionOver255", "Advapi32Case::ZeroSizedAce"]
+verified = ["acls.golden: list.index, list.no_room, list.cut, list.empty"]
+
+[[api]]
+module = "advapi32"
 name = "AllocateAndInitializeSid"
 contract = "部分の数が 8 以下なら、版 1・数・権限・部分の SID (8 + 4 × 数 バイト) をプロセスのヒープに置き、番地を書いて TRUE (数 0 も)。最後のエラーは変えない。8 を超えれば出力先を書かずに FALSE と ERROR_INVALID_SID。"
 unsupported = ["Advapi32Case::UnreadableArgs", "Advapi32Case::HeapExhausted", "Advapi32Case::UnwritableReceiver"]
@@ -82,10 +117,59 @@ verified = ["sidcheck.golden: admins, users, power", "runas.golden: child type"]
 
 [[api]]
 module = "advapi32"
+name = "GetAce"
+contract = "番号の項目の番地を書いて TRUE (最後のエラーは変えない)。版が 2〜4 でない一覧と、数以上の番号は ERROR_INVALID_PARAMETER で FALSE。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: ace.index"]
+
+[[api]]
+module = "advapi32"
+name = "GetAclInformation"
+contract = "版か、項目の数・使ったバイト・空きのバイトを書いて TRUE (最後のエラーは変えない)。知らない種類と版は ERROR_INVALID_PARAMETER、入れ物が小さければ ERROR_INSUFFICIENT_BUFFER で FALSE。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: information.kind, information.bad_acl"]
+
+[[api]]
+module = "advapi32"
 name = "GetLengthSid"
 contract = "部分の数の言う大きさ (8 + 4 × 数。正しいかは見ない)。最後のエラーを 0 にする。"
 unsupported = []
 verified = ["sids.golden: length"]
+
+[[api]]
+module = "advapi32"
+name = "GetSecurityDescriptorControl"
+contract = "版を書き、版が 1 なら制御の旗も書いて TRUE (最後のエラーは変えない)。1 でなければ ERROR_UNKNOWN_REVISION で FALSE。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: descriptor.revision, revision2.set.dacl"]
+
+[[api]]
+module = "advapi32"
+name = "GetSecurityDescriptorDacl"
+contract = "許可の一覧があるかと既定の旗、あれば一覧の番地を書いて TRUE (最後のエラーは変えない)。版が 1 でなければ何も書かずに ERROR_UNKNOWN_REVISION で FALSE。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: set.dacl, set.dacl.absent, defaulted.absent, relative.full"]
+
+[[api]]
+module = "advapi32"
+name = "GetSecurityDescriptorGroup"
+contract = "組の SID の番地 (無ければ NULL) と既定の旗を書いて TRUE (最後のエラーは変えない)。版が 1 でなければ何も書かずに ERROR_UNKNOWN_REVISION で FALSE。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: set.group, relative.full"]
+
+[[api]]
+module = "advapi32"
+name = "GetSecurityDescriptorLength"
+contract = "頭の 20 バイトと、所有者・組の SID と二つの一覧の大きさ (4 の倍数に切り上げる) の和。版は確かめず、最後のエラーは変えない。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: set.owner, broken_dacl.length, relative.full"]
+
+[[api]]
+module = "advapi32"
+name = "GetSecurityDescriptorOwner"
+contract = "所有者の SID の番地 (無ければ NULL) と既定の旗を書いて TRUE (最後のエラーは変えない)。版が 1 でなければ何も書かずに ERROR_UNKNOWN_REVISION で FALSE。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: set.owner, relative.full"]
 
 [[api]]
 module = "advapi32"
@@ -131,10 +215,38 @@ verified = ["username.golden: first, size, longer_than_one, full, exact, short, 
 
 [[api]]
 module = "advapi32"
+name = "InitializeAcl"
+contract = "空の一覧の頭 (大きさは 4 の倍数に切り下げる) を書いて TRUE (最後のエラーは変えない)。8 バイト未満は ERROR_INSUFFICIENT_BUFFER、版が 2〜4 でないか 0xFFFC バイトを超えれば ERROR_INVALID_PARAMETER で FALSE。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: size"]
+
+[[api]]
+module = "advapi32"
+name = "InitializeSecurityDescriptor"
+contract = "版 1 の空の記述子の 20 バイトを書いて TRUE (最後のエラーは変えない)。版が 1 でなければ何も書かずに ERROR_UNKNOWN_REVISION で FALSE。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: descriptor.revision"]
+
+[[api]]
+module = "advapi32"
 name = "InitializeSid"
 contract = "部分が 15 個までなら、版 1・数・権限の 8 バイトを書いて TRUE (最後のエラーは変えない)。超えれば何も書かずに FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = []
 verified = ["sids.golden: required"]
+
+[[api]]
+module = "advapi32"
+name = "IsValidAcl"
+contract = "版・大きさ・項目の並びと項目の中の SID が正しければ TRUE (最後のエラーは変えない)。他は ERROR_INVALID_ACL で FALSE。"
+unsupported = ["Advapi32Case::AceWithData"]
+verified = ["acls.golden: valid"]
+
+[[api]]
+module = "advapi32"
+name = "IsValidSecurityDescriptor"
+contract = "版が 1 で、所有者・組の SID と二つの一覧が (あれば) 正しければ TRUE (最後のエラーは変えない)。他は NULL も ERROR_INVALID_SECURITY_DESCR で FALSE。"
+unsupported = ["Advapi32Case::AceWithData"]
+verified = ["acls.golden: valid.null, broken_dacl.valid, relative.broken_owner.valid"]
 
 [[api]]
 module = "advapi32"
@@ -233,6 +345,34 @@ name = "RegSetValueExA"
 contract = "値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は size バイトを UTF-16 にして持つ (0 で終わらなくてもそのまま)。最後のエラーは変えない。"
 unsupported = ["Advapi32Case::Reserved", "Advapi32Case::NonAsciiString", "Advapi32Case::RegDwordNotFourBytes", "Advapi32Case::OtherValueType", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnreadableArgs"]
 verified = ["registry.golden: set.sz, set.sz_open, set.dword, set.binary"]
+
+[[api]]
+module = "advapi32"
+name = "SetSecurityDescriptorDacl"
+contract = "許可の一覧の番地と旗を書いて TRUE (最後のエラーは変えない)。一覧が無いとすれば、あるの旗だけを消す。版が 1 でなければ ERROR_UNKNOWN_REVISION、自分に続く形なら ERROR_INVALID_SECURITY_DESCR で FALSE。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: set.dacl"]
+
+[[api]]
+module = "advapi32"
+name = "SetSecurityDescriptorGroup"
+contract = "SID を確かめずに組の番地と既定の旗を書いて TRUE (最後のエラーは変えない)。断りは SetSecurityDescriptorDacl と同じ。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: set.group"]
+
+[[api]]
+module = "advapi32"
+name = "SetSecurityDescriptorOwner"
+contract = "SID を確かめずに所有者の番地と既定の旗を書いて TRUE (最後のエラーは変えない)。断りは SetSecurityDescriptorDacl と同じ。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: set.owner"]
+
+[[api]]
+module = "advapi32"
+name = "SetSecurityDescriptorSacl"
+contract = "システムの一覧の番地と旗を書いて TRUE (最後のエラーは変えない)。一覧が無いとすれば、あるの旗だけを消す。断りは SetSecurityDescriptorDacl と同じ。触れない番地は access violation。"
+unsupported = []
+verified = ["acls.golden: set.sacl"]
 
 [[api]]
 module = "appcore"

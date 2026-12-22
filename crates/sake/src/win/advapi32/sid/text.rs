@@ -210,11 +210,9 @@ fn dashed(units: &[u16], sixteen: bool) -> Option<(u64, &[u16])> {
 ///
 /// 篩型で絞らない: 値はどの値でも (上限で止めるだけ)
 #[flux_rs::spec(fn(u64) -> u32)]
-fn saturated(value: u64) -> u32 {
-    match u32::try_from(value) {
-        Ok(value) => value,
-        Err(_) => u32::MAX,
-    }
+const fn saturated(value: u64) -> u32 {
+    let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
+    if u32::from_le_bytes([e, f, g, h]) == 0 { u32::from_le_bytes([a, b, c, d]) } else { u32::MAX }
 }
 
 /// 短い名前 `first`・`second` の SID のバイト。

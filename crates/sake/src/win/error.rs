@@ -183,6 +183,16 @@ impl WinError {
     pub const NOT_A_REPARSE_POINT: WinError = WinError(4390);
     /// ERROR_FILE_INVALID (空のファイルの LoadCursorFromFileA、guest/curfile.golden の empty)
     pub const FILE_INVALID: WinError = WinError(1006);
+    /// ERROR_UNKNOWN_REVISION
+    pub const UNKNOWN_REVISION: WinError = WinError(1305);
+    /// ERROR_REVISION_MISMATCH
+    pub const REVISION_MISMATCH: WinError = WinError(1306);
+    /// ERROR_INVALID_ACL
+    pub const INVALID_ACL: WinError = WinError(1336);
+    /// ERROR_INVALID_SECURITY_DESCR
+    pub const INVALID_SECURITY_DESCR: WinError = WinError(1338);
+    /// ERROR_ALLOTTED_SPACE_EXCEEDED
+    pub const ALLOTTED_SPACE_EXCEEDED: WinError = WinError(1344);
     /// ERROR_INVALID_FLAGS
     pub const INVALID_FLAGS: WinError = WinError(1004);
     /// ERROR_DC_NOT_FOUND (消した表示の装置の DC の ReleaseDC、guest/createdc.golden の lower.release_after_delete)

@@ -41,7 +41,7 @@ pub(super) const MOST_SUB_AUTHORITIES: u8 = 15;
 ///
 /// 篩型で絞らない: 版と数はゲストの値で、u8 の全ての値をとる
 #[flux_rs::spec(fn(u8, u8) -> bool)]
-const fn valid(revision: u8, count: u8) -> bool {
+pub(in crate::win::advapi32) const fn valid(revision: u8, count: u8) -> bool {
     revision & 0xF == REVISION && count <= MOST_SUB_AUTHORITIES
 }
 
@@ -67,7 +67,7 @@ const fn part_at(index: u32) -> u32 {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Option<Vec<u8>>, End>)]
-pub(super) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Option<Vec<u8>>, End> {
+pub(in crate::win::advapi32) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Option<Vec<u8>>, End> {
     let Ok([revision, count]) = abi::read_value::<[u8; 2]>(ctx.process(), ctx.env(), sid).or_fault()? else { return Ok(None) };
     if !valid(revision, count) {
         return Ok(None);
@@ -135,7 +135,7 @@ fn get_sid_length_required(_ctx: &mut Ctx<'_, '_, Advapi32>, (count,): (u32,)) -
 /// - 拒む: なし
 /// - 後: [`sid_len`] と同じ値 @kani(sid_places)
 #[flux_rs::spec(fn(u8) -> u32{v: v >= 8})]
-fn bytes_needed(count: u8) -> u32 {
+pub(in crate::win::advapi32) fn bytes_needed(count: u8) -> u32 {
     u32::from(count).saturating_mul(4).saturating_add(8)
 }
 

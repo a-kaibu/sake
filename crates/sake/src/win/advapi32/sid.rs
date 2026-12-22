@@ -49,7 +49,7 @@ const HEAD: usize = 8;
 ///
 /// 篩型で絞らない: 数はどの値でも (掛けて足すだけ)
 #[flux_rs::spec(fn(u8) -> usize)]
-fn sid_len(count: u8) -> usize {
+pub(super) fn sid_len(count: u8) -> usize {
     HEAD.saturating_add(usize::from(count).saturating_mul(4))
 }
 

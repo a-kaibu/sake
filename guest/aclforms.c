@@ -201,10 +201,6 @@ static void shapes(void) {
     put("\r\n");
     SetLastError(MARK);
     answer("unreadable", (DWORD)IsValidAcl((const void *)0x1000u));
-    SetLastError(MARK);
-    answer(" add", (DWORD)AddAccessAllowedAce((void *)0x1000u, 2, 1, users));
-    SetLastError(MARK);
-    answer(" insert", (DWORD)AddAce((void *)0x1000u, 2, 0, list, 0));
     put("\r\n");
 }
 
@@ -355,6 +351,49 @@ static void reads(void) {
     }
 }
 
+/* 種類 0x13 の SID の部分の数と権限、組の種類の上の桁、版 5 の一覧へ足す順。 */
+static void late(void) {
+    static const DWORD COMPOUNDS[] = {1, 0x101, 0x10001};
+    DWORD parts;
+    DWORD i;
+    for (parts = 0; parts <= 2; parts++) {
+        for (i = 0; i <= 17; i += i == 1 ? 4 : i == 5 ? 12 : 1) {
+            one_ace(2, 0x13, 40, 16, users, 0);
+            ((BYTE8 *)acl)[17] = (BYTE8)parts;
+            ((BYTE8 *)acl)[23] = (BYTE8)i;
+            put_value("policy parts", parts);
+            put_value(" authority", i);
+            put_value(" valid", valid());
+            put("\r\n");
+        }
+    }
+    one_ace(2, 0x13, 40, 16, users, 0);
+    ((BYTE8 *)acl)[17] = 9;
+    put_value("policy.cut", valid());
+    one_ace(2, 0x13, 26, 16, users, 0);
+    put_value(" size26", valid());
+    for (i = 0; i < 3; i++) {
+        one_ace(3, 4, 44, 20, users, COMPOUNDS[i]);
+        place(36, users);
+        put_value(" compound", valid());
+    }
+    put("\r\n");
+    for (i = 0; i < 8; i++) {
+        broken_list(0);
+        ((BYTE8 *)acl)[0] = 5;
+        put_value("add list5 bits", i);
+        SetLastError(MARK);
+        answer("", (DWORD)AddAccessAllowedAceEx(acl, i & 2 ? 5 : 2, i & 4 ? 0x100 : 0, 1, i & 1 ? broken : users));
+        put("\r\n");
+    }
+    broken_list(0);
+    ((BYTE8 *)acl)[0] = 5;
+    ((WORD16 *)list)[1] = 24;
+    SetLastError(MARK);
+    answer("insert list5", (DWORD)AddAce(acl, 2, 0, list, 24));
+    put("\r\n");
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("aclforms: start\r\n");
@@ -365,6 +404,7 @@ void entry(void) {
     precedence();
     inserts();
     reads();
+    late();
     put("aclforms: end\r\n");
     ExitProcess(42);
 }

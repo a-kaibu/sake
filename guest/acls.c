@@ -420,6 +420,50 @@ static void descriptors(void) {
     show_descriptor("relative.set.dacl", (DWORD)SetSecurityDescriptorDacl(descriptor_room, TRUE, acl_room, FALSE));
 }
 
+/* 記述子の欄 `field` へ、記述子の先頭から `at` までの距離を置く。 */
+static void point(DWORD field, const void *at) {
+    descriptor_room[field] = (DWORD)at - (DWORD)descriptor_room;
+}
+
+/* 自己相対の記述子の欄を辿る関数と、既定の旗を残して無くした DACL、読めない記述子。 */
+static void relative(void) {
+    InitializeAcl(acl_room, 64, 2);
+    InitializeSecurityDescriptor(descriptor_room, 1);
+    SetSecurityDescriptorDacl(descriptor_room, TRUE, acl_room, TRUE);
+    SetLastError(MARK);
+    show_descriptor("defaulted.absent", (DWORD)SetSecurityDescriptorDacl(descriptor_room, FALSE, NULL, FALSE));
+    InitializeSecurityDescriptor(descriptor_room, 1);
+    ((WORD16 *)descriptor_room)[1] = 0x8000u | 4 | 0x10 | 1 | 8;
+    point(1, users);
+    point(2, users);
+    point(3, acl_room);
+    point(4, acl_room);
+    SetLastError(MARK);
+    show_descriptor("relative.full", TRUE);
+    descriptor_room[4] = 0;
+    SetLastError(MARK);
+    show_descriptor("relative.null_dacl", TRUE);
+    point(4, acl_room);
+    point(1, broken);
+    SetLastError(MARK);
+    plain("relative.broken_owner.valid", (DWORD)IsValidSecurityDescriptor(descriptor_room));
+    point(1, users);
+    point(2, broken);
+    SetLastError(MARK);
+    plain("relative.broken_group.valid", (DWORD)IsValidSecurityDescriptor(descriptor_room));
+    point(2, users);
+    ((BYTE8 *)acl_room)[0] = 9;
+    descriptor_room[4] = 0;
+    SetLastError(MARK);
+    plain("relative.broken_sacl.valid", (DWORD)IsValidSecurityDescriptor(descriptor_room));
+    ((BYTE8 *)descriptor_room)[1] = 0x55;
+    descriptor_room[3] = 0;
+    SetLastError(MARK);
+    show_descriptor("extra", TRUE);
+    SetLastError(MARK);
+    plain("unreadable.valid", (DWORD)IsValidSecurityDescriptor((const void *)0x10));
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("acls: start\r\n");
@@ -430,6 +474,7 @@ void entry(void) {
     add_list();
     get();
     descriptors();
+    relative();
     put("acls: end\r\n");
     ExitProcess(42);
 }

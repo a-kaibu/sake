@@ -3249,3 +3249,10 @@ name = "datefmt"
 about = "日付と時刻を文字にするゲスト (`guest/datefmt.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "rawptr"
+about = "触れない番地を渡した advapi32 の関数の縦断シナリオのゲスト (`guest/rawptr.c`)。"
+golden = true
+safeseh = false
+codepage = 1252

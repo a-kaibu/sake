@@ -17,7 +17,7 @@ fn known_sids_match_only_themselves() {
     assert_eq!(bytes[2..7], [0; 5]);
     let at: usize = kani::any();
     kani::assume(at < count);
-    assert_eq!(u32::from_le_bytes([bytes[8 + 4 * at], bytes[9 + 4 * at], bytes[10 + 4 * at], bytes[11 + 4 * at]]), parts[at]);
+    assert_eq!(bytes[8 + 4 * at..][..4], parts[at].to_le_bytes());
 }
 
 /// 領域の種類は、S-1-5-21 の後の三つの部分と最後の部分が合う 28 バイトだけに当てはまる。作れない種類は、ログオンの種類で

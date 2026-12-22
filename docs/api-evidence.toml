@@ -128,6 +128,18 @@ kani = "mixer_details_form"
 domain = "受ける MIXERCONTROLDETAILS の形"
 
 [[check]]
+apis = ["advapi32!AddAccessAllowedAce", "advapi32!AddAccessAllowedAceEx", "advapi32!AddAccessDeniedAce", "advapi32!AddAccessDeniedAceEx", "advapi32!InitializeAcl"]
+clauses = []
+kani = "acl_shapes"
+domain = "項目の種類・版・旗と大きさの全ての値での、SID の場所と、頭と項目に書く大きさ。ゲストのメモリの読み書きと Windows との照合は guest/acls.c の縦断試験。"
+
+[[check]]
+apis = ["advapi32!AddAce"]
+clauses = []
+kani = "acl_inserts"
+domain = "8 バイトの項目が二つまでの全ての一覧と場所での、項目を入れた後の並び。ゲストのメモリの読み書きと Windows との照合は guest/acls.c の縦断試験。"
+
+[[check]]
 apis = ["advapi32!AllocateAndInitializeSid", "advapi32!FreeSid"]
 clauses = []
 kani = "advapi_sid_layout"
@@ -162,6 +174,24 @@ apis = ["advapi32!CreateWellKnownSid"]
 clauses = []
 kani = "known_sids_match_only_themselves"
 domain = "全ての権限と 6 個までの部分での、決まった SID のバイト"
+
+[[check]]
+apis = ["advapi32!GetAce", "advapi32!GetAclInformation", "advapi32!IsValidAcl"]
+clauses = []
+kani = "acl_walks"
+domain = "20 バイトの全ての一覧での、項目の歩きと SID の範囲。ゲストのメモリの読み書きと Windows との照合は guest/acls.c の縦断試験。"
+
+[[check]]
+apis = ["advapi32!GetSecurityDescriptorControl", "advapi32!InitializeSecurityDescriptor"]
+clauses = []
+kani = "descriptor_heads"
+domain = "全ての 20 バイトの頭の読み書き。ゲストのメモリの読み書きと Windows との照合は guest/acls.c の縦断試験。"
+
+[[check]]
+apis = ["advapi32!GetSecurityDescriptorDacl", "advapi32!GetSecurityDescriptorGroup", "advapi32!GetSecurityDescriptorLength", "advapi32!GetSecurityDescriptorOwner", "advapi32!IsValidSecurityDescriptor", "advapi32!SetSecurityDescriptorDacl", "advapi32!SetSecurityDescriptorGroup", "advapi32!SetSecurityDescriptorOwner", "advapi32!SetSecurityDescriptorSacl"]
+clauses = []
+kani = "descriptor_fields"
+domain = "全ての頭・番地・旗での、欄の番地と一覧の置き方と長さの切り上げ。ゲストのメモリの読み書きと Windows との照合は guest/acls.c の縦断試験。"
 
 [[check]]
 apis = ["advapi32!GetSidLengthRequired", "advapi32!GetLengthSid", "advapi32!CopySid", "advapi32!EqualSid", "advapi32!GetSidIdentifierAuthority", "advapi32!GetSidSubAuthority", "advapi32!GetSidSubAuthorityCount"]
