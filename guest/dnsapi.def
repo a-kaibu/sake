@@ -1,0 +1,5 @@
+LIBRARY dnsapi.dll
+EXPORTS
+DnsNameCompare_A@8
+DnsNameCompare_W@8
+DnsValidateName_W@8

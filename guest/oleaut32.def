@@ -23,3 +23,5 @@ SafeArrayPutElement@12
 SafeArrayRedim@8
 SafeArrayUnaccessData@4
 SafeArrayUnlock@4
+GetErrorInfo@8
+SetErrorInfo@8
