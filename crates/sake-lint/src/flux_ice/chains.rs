@@ -313,9 +313,26 @@ pub(super) fn remembered(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdi32/draw/pixel.rs", REMEMBERED);
 }
 
+const SEARCHED: &str = "
+fn broken(ddraw: &Ddraw, all: &[u32]) -> Result<Option<u32>, End> {
+    let mut found = None;
+    for at in all {
+        if found.is_none() && surface(ddraw, API, *at)?.owns_backing {
+            found = Some(*at);
+        }
+    }
+    Ok(found)
+}
+";
+
+/// 自己試験: 繰り返しの中で、まだ無いことと ? で抜ける呼び出しを && でつないで、同じ変数へ入れる (ddraw の付いた面を探す所の flux の失敗)。
+pub(super) fn searched(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/ddraw/surface.rs", SEARCHED);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, REMEMBERED, SELECTED, check};
+    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, REMEMBERED, SEARCHED, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -326,7 +343,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
+        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, SEARCHED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -346,13 +363,8 @@ mod tests {
         // 分けた後に入れる形、別の借りた先へ入れる形。
         assert_eq!(count(&REMEMBERED.replace("            *slot = Some((raw, raw));\n", "").replace("    }\n}\n", "    };\n    *slot = None;\n}\n")), 0);
         assert_eq!(count(&REMEMBERED.replace("*slot = Some", "*other = Some")), 0);
+        // `?` の無い条件、別の変数へ入れる形。
+        assert_eq!(count(&SEARCHED.replace("surface(ddraw, API, *at)?.owns_backing", "*at > 3")), 0);
+        assert_eq!(count(&SEARCHED.replace("found = Some", "other = Some")), 0);
     }
-}
-
-/// 自己試験: 繰り返しの中で、まだ無いことと ? で抜ける呼び出しを && でつないで、同じ変数へ入れる (ddraw の付いた面を探す所の flux の失敗)。
-pub(super) fn searched(repo: &mut Repo) {
-    repo.append(
-        "crates/sake/src/win/ddraw/surface.rs",
-        "\nfn broken(ddraw: &Ddraw, all: &[u32]) -> Result<Option<u32>, End> {\n    let mut found = None;\n    for at in all {\n        if found.is_none() && surface(ddraw, \"\", *at)?.owns_backing {\n            found = Some(*at);\n        }\n    }\n    Ok(found)\n}\n",
-    );
 }

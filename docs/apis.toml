@@ -1929,11 +1929,13 @@ verified = ["ddver.golden: cs0x0000006c", "ddcreate.golden: (全ての行)", "dd
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::DuplicateSurface"
-contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、キー・一意さの数・データの同じ写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
+    "DdrawCase::DuplicateWithAttachments",
+    "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd2-dup, dd2-dup-out"]
+verified = ["ddver.golden: dd2-dup, dd2-dup-out", "ddcopies.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -2185,11 +2187,13 @@ verified = ["ddver.golden: cs0x0000007c", "ddcreate.golden: (全ての行)", "dd
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::DuplicateSurface"
-contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、キー・一意さの数・データの同じ写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
+    "DdrawCase::DuplicateWithAttachments",
+    "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd4-dup, dd4-dup-out"]
+verified = ["ddver.golden: dd4-dup, dd4-dup-out", "ddcopies.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -2486,12 +2490,13 @@ verified = ["ddraw.golden: primary.before_level, primary, primary.second, image,
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::DuplicateSurface"
-contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。写しは本体の参照を持たない。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、キー・一意さの数・データの同じ写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
+    "DdrawCase::DuplicateWithAttachments",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddhold.golden: duplicate, duplicate.release"]
+verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddhold.golden: duplicate, duplicate.release", "ddcopies.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -2817,12 +2822,13 @@ verified = ["ddlegacy.golden: surf-v1, surf-v1-out, surf-bigsize", "ddcreate.gol
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::DuplicateSurface"
-contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、キー・一意さの数・データの同じ写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
+    "DdrawCase::DuplicateWithAttachments",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
+verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddcopies.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -3551,7 +3557,6 @@ module = "ddraw"
 name = "IDirectDrawSurface2::ReleaseDC"
 contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
 unsupported = [
-    "DdrawCase::NotSurfaceDc",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
@@ -3974,7 +3979,6 @@ module = "ddraw"
 name = "IDirectDrawSurface3::ReleaseDC"
 contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
 unsupported = [
-    "DdrawCase::NotSurfaceDc",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
@@ -4453,7 +4457,6 @@ module = "ddraw"
 name = "IDirectDrawSurface4::ReleaseDC"
 contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
 unsupported = [
-    "DdrawCase::NotSurfaceDc",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]

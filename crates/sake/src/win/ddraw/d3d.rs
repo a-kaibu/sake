@@ -8,6 +8,8 @@ pub(super) mod device;
 mod draw;
 mod enumerate;
 pub(super) mod hal;
+#[cfg(kani)]
+mod proofs;
 mod render;
 mod stateblock;
 mod strided;

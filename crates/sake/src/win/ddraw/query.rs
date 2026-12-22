@@ -748,8 +748,8 @@ pub(super) fn compact(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 }
 
 /// # 契約
-/// - 拒む: DirectDraw 本体か面でない、読めない引数か書けない出力先なら `End`
-/// - 後: 面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。面の写し — 同じ画素の番地を見るもう一つの面を、呼んだ版で作って DD_OK @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddrest::the_default_host_matches_windows)
+/// - 拒む: DirectDraw 本体か面でない、読めない引数か書けない出力先、色表・クリッパ・深度の面の付いた面か Flip の連鎖の面か下の段なら `End`
+/// - 後: 面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。面の写し ([`super::Surface::duplicate`]) を、呼んだ版で作って DD_OK @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を作った後や番地を書く途中で止まる @test(sake::guests ddrest::the_default_host_matches_windows)
 ///
@@ -766,7 +766,7 @@ pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out):
     if original.is(DDSCAPS_PRIMARYSURFACE) {
         return Ok(Reply::Return(DDERR_CANTDUPLICATE));
     }
-    if original.palette.is_some() || original.clipper.is_some() || original.zbuf.is_some() || !matches!(original.chain, Chain::None) {
+    if original.palette.is_some() || original.clipper.is_some() || original.zbuf.is_some() || matches!(original.chain, Chain::Front { .. } | Chain::Back { .. } | Chain::Part { .. }) {
         return Err(unsupported(API, DdrawCase::DuplicateWithAttachments));
     }
     let copy = original.duplicate(this, version);

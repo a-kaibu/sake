@@ -17,7 +17,7 @@ cases! {
         DrawVertexBufferOtherFvf = "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画",
         EnumFlagsOrFilter = "旗か絞り込みの記述のある列挙",
         ExclusiveEvaluate = "排他での評価",
-        DuplicateWithAttachments = "色表・クリッパ・深度の面・裏の面・下の段の付いた面の DuplicateSurface",
+        DuplicateWithAttachments = "色表・クリッパ・深度の面の付いた面と、Flip の連鎖の面と、ミップマップの下の段の DuplicateSurface",
         ExclusiveNullWindow = "排他レベルの NULL の hWnd",
         ExclusiveTestMode = "排他でのモードの試験",
         IndexBeyondVertices = "頂点の数を超える索引",
