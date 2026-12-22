@@ -114,8 +114,6 @@ sake win::gdiplus::cap::tests::the_arrow_copies_match_the_windows_grid
 sake win::gdiplus::matrix::tests::the_rules_match_the_windows_grid
 sake win::gdiplus::path::tests::the_shapes_match_the_windows_grid
 sake win::gdiplus::path::tests::the_types_match_the_windows_grid
-sake win::gdiplus::real::tests::double_arithmetic_matches_the_host
-sake win::gdiplus::real::tests::real_arithmetic_matches_the_cpu
 sake win::kernel32::affinity::tests::processors_are_the_measured_mask
 sake win::kernel32::codepage::tests::every_unit_has_japanese_ansi_bytes
 sake win::kernel32::codepage::western::tests::western_fit_matches_windows
@@ -179,6 +177,9 @@ sake win::quartz::playback::tests::a_playback_follows_the_measured_steps
 sake win::quartz::score::tests::broken_files_are_refused
 sake win::quartz::score::tests::lengths_follow_the_measured_rules
 sake win::quartz::score::tests::tempo_changes_add_up
+sake win::real::tests::double_arithmetic_matches_the_host
+sake win::real::tests::huge_angles_come_into_range
+sake win::real::tests::real_arithmetic_matches_the_cpu
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters
 sake win::shlwapi::find::tests::the_kinds_are_the_measured_ones
@@ -437,6 +438,7 @@ sake-cpu::ieee ieee_arithmetic_matches_the_reference_cases
 sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz
 sake-cpu::ieee square_roots_of_squares_are_exact
 sake-cpu::ieee tininess_is_decided_after_rounding_next_to_the_smallest_normal
+sake-cpu::returned contract::a_returned_float_is_loaded_like_fld
 sake-cpu::segmented contract::a_far_call_into_the_gate_stops_before_running_it
 sake-cpu::segmented contract::a_fetch_past_memory_is_a_memory_fault_and_past_the_limit_is_a_protection_fault
 sake-cpu::segmented contract::a_refused_instruction_keeps_holding_interrupts
@@ -1046,6 +1048,7 @@ sake::dll dll::exports_are_read_by_name_ordinal_and_forward
 sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
 sake::dsound dsound::the_dsound_scenario_matches_windows
+sake::exports a_shortened_export_list_is_refused
 sake::exports every_table_function_is_exported_by_windows
 sake::exportsd3dx only_d3dx9_35_is_listed_with_its_declared_names
 sake::exportsdi both_directinput_dlls_are_listed_with_their_declared_names
@@ -1270,6 +1273,11 @@ sake::guests cursor8::any_working_host_matches_windows
 sake::guests cursor8::the_default_host_matches_windows
 sake::guests cursor::any_working_host_matches_windows
 sake::guests cursor::the_default_host_matches_windows
+sake::guests d2dload::any_working_host_matches_windows
+sake::guests d2dload::the_default_host_matches_windows
+sake::guests d2dmath::the_default_host_matches_windows
+sake::guests d2dnull::any_working_host_matches_windows
+sake::guests d2dnull::the_default_host_matches_windows
 sake::guests d3d7atest::any_working_host_matches_windows
 sake::guests d3d7atest::the_default_host_matches_windows
 sake::guests d3d7blend::any_working_host_matches_windows

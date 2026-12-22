@@ -3988,6 +3988,15 @@ about = "Direct3D 7 の HAL と RGB の装置で、同じ大きさのテクス�
 golden = true
 
 [[guest]]
+name = "exportsd2d"
+about = "d2d1.dll が export する名前を全て書くゲスト (`guest/exportsd2d.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+tests = "exports"
+
+[[guest]]
 name = "exportsdi"
 about = "dinput.dll・dinput8.dll が export する名前を全て書くゲスト (`guest/exportsdi.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -4174,4 +4183,23 @@ safeseh = false
 name = "sharemap"
 about = "名前の付いた写像を二つのプロセスで使うゲスト (`guest/sharemap.c`): 読み書き・書くまで共有・SEC_RESERVE の確定が互いに見えることと、持ったまま終わったプロセスの後の写像。"
 golden = true
+safeseh = false
+
+[[guest]]
+name = "d2dload"
+about = "d2d1.dll を名前だけで読み込み、放し、読み込み直したときの最後のエラーと、名前で引く関数のゲスト (`guest/d2dload.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dmath"
+about = "d2d1.dll の行列・三角関数・ベクトルの長さ・色空間の関数の結果のビットのゲスト (`guest/d2dmath.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "d2dnull"
+about = "d2d1.dll の行列・三角関数・色空間の関数へ NULL の番地を渡すゲスト (`guest/d2dnull.c`)。"
+golden = true
+codepage = 1252
 safeseh = false

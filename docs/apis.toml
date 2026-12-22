@@ -277,6 +277,62 @@ unsupported = ["Comctl32Case::FlatWithoutVersion6"]
 verified = ["flatsb.golden: initialize, initialize.again, initialize.null"]
 
 [[api]]
+module = "d2d1"
+name = "D2D1ConvertColorSpace"
+contract = "source と destination が sRGB (1) と scRGB (2) の他なら結果は全て 0。同じなら色をそのまま、違えば赤・緑・青を 0 から 1 に収めて (NaN は 0) IEC 61966-2-1 の曲線で単精度に変換し、不透明度はそのまま。結果を先頭の引数の番地へ書いて、その番地を返す。最後のエラーは変えない。触れられない番地は access violation。"
+unsupported = []
+verified = ["d2dmath.golden: space, alias, error.space", "d2dnull.golden: source.escaped, source.same.escaped, source.other.escaped"]
+
+[[api]]
+module = "d2d1"
+name = "D2D1InvertMatrix"
+contract = "単精度の行列式の逆数が有限なら、余因子にその逆数を掛けた逆行列へ置き換えて TRUE。でなければ何も書かずに FALSE。最後のエラーは変えない。触れられない番地は access violation。"
+unsupported = []
+verified = ["d2dmath.golden: inv, error.invert", "d2dnull.golden: invert.escaped"]
+
+[[api]]
+module = "d2d1"
+name = "D2D1IsMatrixInvertible"
+contract = "単精度の行列式の逆数が有限なら TRUE、でなければ FALSE (無限大の行列式は TRUE)。最後のエラーは変えない。触れられない番地は access violation。"
+unsupported = []
+verified = ["d2dmath.golden: inv, error.invertible", "d2dnull.golden: invertible.escaped"]
+
+[[api]]
+module = "d2d1"
+name = "D2D1MakeRotateMatrix"
+contract = "度の角を単精度で一回りの中に直し、直角の倍数は正確な正弦と余弦、他はラジアンに直した角の x87 の正弦と余弦を丸めて、中心の周りの回転の行列を書く。最後のエラーは変えない。触れられない番地は access violation。"
+unsupported = []
+verified = ["d2dmath.golden: rot, error.rotate", "d2dnull.golden: rotate.escaped, rotate.nan.escaped"]
+
+[[api]]
+module = "d2d1"
+name = "D2D1MakeSkewMatrix"
+contract = "二つの度の角の一回りの余り (符号は角のもの) をラジアンに直した x87 の正接から、中心が原点なら傾けだけ、他は原点へ移す行列・傾け・戻す行列の積を書く。最後のエラーは変えない。触れられない番地は access violation。"
+unsupported = []
+verified = ["d2dmath.golden: skew, error.skew", "d2dnull.golden: skew.escaped"]
+
+[[api]]
+module = "d2d1"
+name = "D2D1SinCos"
+contract = "ラジアンの角の x87 (66 ビットの π、2^63 以上は FPREM1 で 2^62 π の余りにしてから) の正弦と余弦を丸めて書く。二つの番地は書く前に読んで確かめる。NaN は静かにして返し、無限大は不定値 (0xffc00000)。最後のエラーは変えない。触れられない番地は access violation。"
+unsupported = []
+verified = ["d2dmath.golden: trig, error.sincos", "d2dnull.golden: sin.escaped, cos.escaped"]
+
+[[api]]
+module = "d2d1"
+name = "D2D1Tan"
+contract = "ラジアンの角の x87 の正接 (簡約は D2D1SinCos と同じ) を丸めて ST(0) で返す。NaN は静かにして返し、無限大は不定値。最後のエラーは変えない。"
+unsupported = []
+verified = ["d2dmath.golden: trig, error.tan, error.tan.large"]
+
+[[api]]
+module = "d2d1"
+name = "D2D1Vec3Length"
+contract = "単精度で計算した x・x + y・y + z・z の平方根を ST(0) で返す。最後のエラーは変えない。"
+unsupported = []
+verified = ["d2dmath.golden: vec3, error.vec3"]
+
+[[api]]
 module = "d3d8"
 name = "Direct3DCreate8"
 contract = "受ける版なら参照 1 の新しい IDirect3D8、他は NULL。最後のエラーはプロセスの初めの呼び出しで 0 になり、後は変わらない。"

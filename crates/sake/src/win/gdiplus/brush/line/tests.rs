@@ -3,7 +3,7 @@
 use super::rules::{Line, mode_angle, wraps};
 use crate::win::gdiplus::brush::blend::Blend;
 use crate::win::gdiplus::objects::{Point, whole};
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 const SHAPES: &str = include_str!("../../../../../../../guest/gdipline.golden");
 const BLENDS: &str = include_str!("../../../../../../../guest/gdipblend.golden");

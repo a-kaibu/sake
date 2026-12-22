@@ -15,7 +15,7 @@ use crate::win::gdiplus::brush::blend::Blend;
 use crate::win::gdiplus::brush::line::Line;
 use crate::win::gdiplus::image::convert::premultiplied;
 use crate::win::gdiplus::matrix::{Matrix, Order};
-use crate::win::gdiplus::real::{Real, light, raised, shown};
+use crate::win::real::{Real, light, shown};
 
 /// 色の成分: 青・緑・赤・不透明度。
 type Tint = [Real; 4];
@@ -194,7 +194,7 @@ fn shades(line: &Line, half: i32) -> Vec<Entry> {
     for _ in 0..=half {
         let mixed = |share: Real| paired(first, last, |from, to| from * (Real::ONE - share) + to * share);
         let tint = match &line.blend {
-            Blend::One(power) if !power.equals(Real::ONE) && Real::ZERO.below(*power) => mixed(raised(place, *power)),
+            Blend::One(power) if !power.equals(Real::ONE) && Real::ZERO.below(*power) => mixed(place.power(*power)),
             Blend::One(_) => mixed(place),
             Blend::Factors(pairs) => mixed(share(pairs, place)),
             Blend::Colors(pairs) => chosen(pairs, place, gamma),

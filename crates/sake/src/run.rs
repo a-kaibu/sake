@@ -231,7 +231,7 @@ const fn simd_status(unmasked: Exceptions) -> u32 {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, Trap, u32) -> Result<Exception, End>)]
-fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
+pub(crate) fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
     let plain = |code| Ok(Exception { code, eip, detail: Detail::Plain });
     match trap {
         Trap::DivideError(sake_cpu::alu::DivideError::ByZero) => plain(STATUS_INTEGER_DIVIDE_BY_ZERO),
