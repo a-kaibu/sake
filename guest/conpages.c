@@ -22,7 +22,7 @@ static void after(BOOL done) {
 }
 
 void entry(void) {
-    static const DWORD pages[] = {0, 1, 2, 3, 42, 437, 932, 1200, 1201, 1252, 65000, 65001, 99999, 0xFFFFFFFFu, 0x101F4u, 850, 12000, 1251, 936, 949, 950, 20127, 28591};
+    static const DWORD pages[] = {0, 1, 2, 3, 42, 437, 932, 1200, 1201, 1252, 65000, 65001, 99999, 0xFFFFFFFFu, 0x101F4u, 850, 12000, 1251, 936, 949, 950, 20127, 28591, 37, 874, 1250, 1253, 1254, 1255, 1256, 1257, 1258, 1361, 10000, 12345, 20932, 50220, 51932, 54936, 65535};
     DWORD input = GetConsoleCP();
     DWORD output = GetConsoleOutputCP();
     DWORD i;

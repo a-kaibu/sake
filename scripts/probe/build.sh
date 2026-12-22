@@ -1,4 +1,4 @@
-# 11
+# 12
 # build.sh out name...
 set -e
 out=$1; shift; mkdir -p "$out"
@@ -15,3 +15,5 @@ if [ "$n" = cxxasync ]; then X+=(-fasync-exceptions); fi
 done
 
 # 4
+"$B/clang" --target=i686-pc-windows-msvc -march=i686 -mno-sse -Os -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -c guest/dllbase.c -o "$out/dllbase.obj"
+"$B/lld-link" -nologo -machine:x86 -dll -entry:DllMain -nodefaultlib -dynamicbase -Brepro -SAFESEH:NO -def:guest/dllbase.def "-out:$out/dllbase.dll" "$out/dllbase.obj" "$out/kernel32.lib"
