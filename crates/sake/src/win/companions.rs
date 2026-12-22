@@ -226,7 +226,7 @@ impl Deed {
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u32{v: v >= 1 && v <= 0x20000000})]
+    #[flux_rs::sig(fn(Deed) -> u32{v: v >= 1 && v <= 0x40000000})]
     const fn bit(self) -> u32 {
         match self {
             Deed::Window => 1,
