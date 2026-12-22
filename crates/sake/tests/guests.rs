@@ -24,7 +24,7 @@ fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) -> R
     let golden = guest.golden.ok_or("golden が無い")?;
     let name = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
     with_machine_fonts(|fonts| {
-        let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(fonts).listing(sake::run::FontList::Measured);
+        let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(fonts);
         // Windows 実機 (CI) と同じく、実行ファイルは記憶域の根 (sake の C:\) にある (guest/childproc.c は自分を子として起こす)。
         let beside = [(guest.file, guest.exe)];
         scenario::steps_matching_windows(program, golden, guest.stderr.unwrap_or_default(), guest.exit, behavior, &beside)
@@ -46,7 +46,7 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
     let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).ok_or("一覧に無いゲスト")?;
     let (_, golden) = sake_testkit::JAPANESE_GOLDENS.iter().find(|(guest, _)| *guest == name).ok_or("ja-golden が無い")?;
     let file = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    with_machine_fonts(|fonts| scenario::matches_windows(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts).listing(sake::run::FontList::Measured), *golden, guest.exit, sake_host_fake::Behavior::default()))
+    with_machine_fonts(|fonts| scenario::matches_windows(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest.exit, sake_host_fake::Behavior::default()))
 }
 
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
