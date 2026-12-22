@@ -85,14 +85,3 @@ fn d2d_masks_fill_squares() {
     let (at, row): (u32, u32) = (kani::any(), kani::any());
     assert!(mask.level(at, row) == if at == across && row == down { 9 } else { 0 });
 }
-
-/// 一画素を囲む長方形は、どちらの塗り方でもその画素を全て覆う。二重に囲めば、巻き数で塗るときだけ覆う。
-#[kani::proof]
-#[kani::unwind(10)]
-fn d2d_masks_count_turns() {
-    let square = vec![[0, 0], [16, 0], [16, 16], [0, 16]];
-    let area = Area { left: 0, top: 0, right: 1, bottom: 1 };
-    let winding = kani::any();
-    let twice = Mask::new(&[square.clone(), square], winding, Sampling::Whole, area);
-    assert!(twice.level(0, 0) == if winding { 255 } else { 0 });
-}

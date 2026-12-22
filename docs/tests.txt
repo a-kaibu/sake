@@ -14,6 +14,7 @@ sake win::api::tests::every_dll_is_named_back
 sake win::api::tests::every_ordinal_names_an_api
 sake win::api::tests::names_are_unique_within_a_module
 sake win::comctl32::flat::tests::manifests_name_the_common_controls
+sake win::d2d1::scan::tests::masks_match_a_count_of_every_sample
 sake win::d3d9::code::tests::every_broken_rule_is_not_valid
 sake win::d3d9::code::tests::one_instruction_reports_one_rule
 sake win::d3d9::code::tests::only_sound_shaders_are_taken

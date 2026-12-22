@@ -10,6 +10,8 @@ use crate::win::division::ceil_div;
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 点の取り方と、頂点の格子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -205,7 +207,7 @@ impl Mask {
     /// 多角形 `polygons` (終わりの点は始めの点へつながる) を、画素の範囲 `area` の中で塗る表。
     ///
     /// # 契約
-    /// - 後: 縁の間の点を、`winding` なら巻き数が 0 でない所、そうでなければ奇数の所だけ数えた割合 @kani(d2d_masks_count_turns) @test(sake::guests d2dgeom::the_default_host_matches_windows)
+    /// - 後: 縁の間の点を、`winding` なら巻き数が 0 でない所、そうでなければ奇数の所だけ数えた割合 @test(masks_match_a_count_of_every_sample) @test(sake::guests d2dgeom::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 点と範囲はどの値でも
     #[flux_rs::spec(fn(&[Vec<[i32; 2]>], bool, Sampling, Area) -> Mask)]

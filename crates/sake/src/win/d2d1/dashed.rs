@@ -89,7 +89,7 @@ pub(super) fn coursed(outline: &Outline, stages: &[Matrix]) -> (Outline, Course)
         Kind::Path => return (placed, Course::Path),
     };
     let course = folded(rect);
-    if let [matrix] = stages && course == Course::Line && super::cover::upright(*matrix) {
+    if let [matrix] = stages && course != Course::Point && super::cover::upright(*matrix) {
         let rect = bounds(*matrix, rect);
         return (Outline::rectangle(rect), folded(rect));
     }

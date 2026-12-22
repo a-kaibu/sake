@@ -2,7 +2,7 @@
 
 use super::blend::{laid, over, restored, scaled, softened};
 use super::cover::{Cover, Edges, bounds, raised, upright};
-use super::figure::{Contour, Figure, Outline};
+use super::figure::{Contour, Figure, Kind, Outline};
 use super::flat::Mark;
 use super::image::{Area, Image, Pixel};
 use super::matrix::Matrix;
@@ -119,6 +119,12 @@ impl Canvas {
     /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dshape::the_default_host_matches_windows) @test(sake::guests d2dgeom::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &Figure) -> Result<Option<Placed>, D2d1Case>)]
     pub(super) fn shape(&self, figure: &Figure) -> Result<Option<Placed>, D2d1Case> {
+        if let [(Outline { kind: Kind::Rectangle(rect), .. }, stages)] = figure.parts.as_slice()
+            && stages.is_empty()
+            && upright(self.matrix)
+        {
+            return self.place(*rect);
+        }
         Ok(self.masked(&figure.polygons(self.matrix, self.smooth, self.pixels)?, figure.winding, self.sampling()))
     }
 

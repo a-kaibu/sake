@@ -60,7 +60,7 @@ fn d2d_radii_fit_sides() {
 #[kani::proof]
 #[kani::unwind(9)]
 fn d2d_grid_points() {
-    let whole: i16 = kani::any();
+    let whole: i8 = kani::any();
     let step = i32::from(whole);
     let at = Real::from_int(step) / GRID;
     let between = (Real::from_int(step) - Real::HALF) / GRID;

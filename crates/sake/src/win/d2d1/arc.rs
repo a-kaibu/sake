@@ -120,7 +120,7 @@ impl Arc {
     /// 点 `start` からの弧の線。
     ///
     /// # 契約
-    /// - 後: 等分ごとのベジェ。始めと終わりが同じか、どちらかの半径が 0 なら、引く点も終わりの点にあるベジェ。届かない半径は、届くまで両方を同じ割合で伸ばす @test(sake::guests d2dgeom::the_default_host_matches_windows)
+    /// - 後: 等分ごとのベジェ。始めと終わりが同じなら線は無く、どちらかの半径が 0 なら、引く点も終わりの点にあるベジェ。届かない半径は、届くまで両方を同じ割合で伸ばす @test(sake::guests d2dgeom::the_default_host_matches_windows) @test(sake::guests d2dedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn(&Self, [Real; 2]) -> Vec<Piece>)]
@@ -129,7 +129,10 @@ impl Arc {
         let (x, y) = (Real::HALF * (right - left), Real::HALF * (bottom - top));
         let chord = x * x + y * y;
         let short = |radius: Real| !(chord * TINY).below(radius * radius);
-        if chord.below(TINY) || short(across) || short(down) {
+        if chord.below(TINY) {
+            return Vec::new();
+        }
+        if short(across) || short(down) {
             return vec![Piece::Curve([self.end; 3])];
         }
         let (sine, cosine) = if self.angle.abs().below(LEVEL) { (Real::ZERO, Real::ONE) } else { sine_cosine(-self.angle) };
