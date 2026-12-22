@@ -107,17 +107,18 @@ impl Windows {
         }
     }
 
-    /// 基底 `base` に置いた実行ファイルのプロセスに、PEB・実行ファイルのパス・コマンド行・標準のハンドルを置く。
+    /// 基底 `base` に置いた実行ファイルのプロセスに、求める Windows の版 `version`・PEB・実行ファイルのパス・コマンド行・標準のハンドルを置く。
     ///
     /// # 契約
     /// - 拒む: 資源が尽きるか kome の失敗なら `End`
-    /// - 後: 埋めた PEB の番地 @test(sake::guests image::the_default_host_matches_windows)
+    /// - 後: 埋めた PEB の番地。ウィンドウの枠と寸法は `version` で決まる @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests framever400::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 途中まで置いて止まる
     ///
     /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, String, &[u16]) -> Result<Va, End>)]
-    pub(super) fn place_environment(&mut self, env: &mut Env<'_>, base: Va, exe_path: String, command: &[u16]) -> Result<Va, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, crate::pe::SubsystemVersion, Va, String, &[u16]) -> Result<Va, End>)]
+    pub(super) fn place_environment(&mut self, env: &mut Env<'_>, version: crate::pe::SubsystemVersion, base: Va, exe_path: String, command: &[u16]) -> Result<Va, End> {
+        self.core.subsystem_version = version;
         let environment = self.system_page(env)?.map_err(End::Limit)?;
         self.core.peb = environment;
         self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
@@ -146,11 +147,10 @@ impl Windows {
     pub(super) fn load_process(&mut self, env: &mut Env<'_>, mut image: Image, exe_path: String, command: &[u16]) -> Result<(), End> {
         let process = self.core.process;
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
-        let (preferred, tls) = (image.preferred_base, image.tls);
+        let (preferred, tls, version) = (image.preferred_base, image.tls, image.subsystem_version);
         self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         self.core.image_handlers = core::mem::take(&mut image.handlers);
         self.core.image_size = image.size();
-        self.core.subsystem_version = image.subsystem_version;
         self.kernel32.console.begin(image.subsystem);
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
@@ -174,7 +174,7 @@ impl Windows {
             self.core.tls = Some(tls);
         }
 
-        let environment = self.place_environment(env, base, exe_path, command)?;
+        let environment = self.place_environment(env, version, base, exe_path, command)?;
         let start = base.wrapping_add(entry);
         let stack = super::stack::reservation(self.core.stack, super::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
         self.spawn(env, start, environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
