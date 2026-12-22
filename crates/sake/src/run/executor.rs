@@ -3,6 +3,7 @@
 use sake_cpu::Cpu;
 use sake_cpu::exec::{self, Gate, Ran};
 
+use sake_isa::Interpreted;
 use sake_meter::{Meter, Off};
 use sake_guestmem::region::{Region, VecRegion};
 
@@ -192,7 +193,7 @@ pub trait WideExecutor<C> {
     fn advance(&mut self, cpu: &mut C, memory: &mut Memory<'_>, budget: u64) -> Result<(Self::Exit, u64), &'static str>;
 }
 
-/// 参照実行器 ([`exec::run`])。
+/// 参照実行器 ([`exec::run`] と、64 ビットの CPU の [`Interpreted::interpret`])。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Reference;
 
@@ -235,6 +236,30 @@ impl Executor for Reference {
 }
 
 /// 借りた実行器も実行器である ([`super::run_with`] は呼び出し側の実行器を借りる)。
+impl<C: Interpreted> WideExecutor<C> for Reference {
+    type Region = VecRegion;
+    type Exit = C::Exit;
+
+    fn start(&mut self) -> VecRegion {
+        VecRegion::default()
+    }
+
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (無いことを返すだけ)
+    #[flux_rs::spec(fn(&VecRegion) -> Option<u32>)]
+    fn base(_: &VecRegion) -> Option<u32> {
+        None
+    }
+
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut C, &mut Memory, u64) -> Result<(C::Exit, u64), &str>)]
+    fn advance(&mut self, cpu: &mut C, memory: &mut Memory<'_>, budget: u64) -> Result<(C::Exit, u64), &'static str> {
+        let ran = cpu.interpret(memory, budget);
+        Ok((ran.exit, ran.steps))
+    }
+}
+
 impl<E: Executor + ?Sized> Executor for &mut E {
     const METERED: bool = E::METERED;
 

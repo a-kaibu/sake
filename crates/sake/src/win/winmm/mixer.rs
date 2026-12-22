@@ -7,7 +7,8 @@
 //! szPname の 0 の後ろは、Windows 実機では winmm の内側の入れ物の残り (ポインタのような値、実行ごとに変わる) が入る。
 //! sake は 0 を書く。
 //!
-//! 値はミキサーの装置の状態で、開き直しても残る (guest/mixer.golden の keep)。変えられるのは音量のコントロールの値だけ。
+//! 変えられるのは音量のコントロールの値だけで、どの線の音量もプロセスに一つの音の大きさ ([`super::volume`]) と同じもの。
+//! 開き直しても残る (guest/mixer.golden の keep)。
 
 use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
@@ -25,14 +26,15 @@ use crate::win::{Env, Reply};
 
 use super::Winmm;
 use super::api::{read_words, write_word};
+use super::volume::{self, Volume};
 
 #[cfg(kani)]
 mod proofs;
 
 /// 実装しているミキサーの関数。
 pub static APIS: [Api; 8] = [
-    api!(Winmm, "mixerGetNumDevs", mixer_get_num_devs),
-    api!(Winmm, "mixerOpen", mixer_open),
+    api!(Winmm, "mixerGetNumDevs", mixer_get_num_devs, loads WaveDevices),
+    api!(Winmm, "mixerOpen", mixer_open, loads Unmeasured),
     api!(Winmm, "mixerClose", mixer_close),
     api!(Winmm, "mixerGetDevCapsA", mixer_get_dev_caps_a),
     api!(Winmm, "mixerGetLineInfoA", mixer_get_line_info_a),
@@ -244,8 +246,6 @@ pub struct Mixers {
     open: BTreeMap<u32, u32>,
     /// 次の HMIXER (0 なら FIRST_MIXER)。
     next: u32,
-    /// ゲストが変えたコントロールの値 (コントロールの番号から値)。無ければ表の初めの値。
-    values: BTreeMap<u32, u32>,
     /// mixerGetNumDevs を一度でも呼んだ (初めての呼び出しだけが最後のエラーを 0 にする)。
     counted: bool,
     /// mixerOpen が一度でも成功した (初めての成功だけが最後のエラーを 0 にする)。
@@ -253,18 +253,24 @@ pub struct Mixers {
 }
 
 impl Mixers {
-    /// コントロールの今の値。
+    /// 値の変わったことをウィンドウへ知らせるミキサーが開いているか。
     ///
     /// # 契約
-    /// - 拒む: なし
-    /// - 後: ゲストが変えた値、変えていなければ表の初めの値 @test(sake::guests mixer::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &Control) -> u32)]
-    fn value(&self, control: &Control) -> u32 {
-        self.values.get(&control.words[CONTROL_ID_AT]).copied().unwrap_or(control.value)
+    /// - 後: 知らせるウィンドウのある HMIXER が一つでもあれば真 @test(sake::guests mixer::the_default_host_matches_windows)
+    pub(super) fn notifies(&self) -> bool {
+        self.open.values().any(|window| *window != 0)
     }
+}
+
+/// コントロールの今の値。
+///
+/// # 契約
+/// - 後: 音量のコントロールはどの線でもプロセスの音の大きさの左右の大きい方、他は表の値 @test(sake::guests mixer::the_default_host_matches_windows) @test(sake::guests waveinfo::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: コントロールは表のどれでも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Winmm, &Control) -> u32)]
+fn value(winmm: &Winmm, control: &Control) -> u32 {
+    if control.words[CONTROL_TYPE_AT] == CONTROL_VOLUME { u32::from(winmm.loudness.volume().loudest()) } else { control.value }
 }
 
 /// 仮想の音の装置が無ければ拒む。
@@ -525,7 +531,7 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
 /// MIXERCONTROLDETAILS (値を一つ、1 チャンネル) を読み、コントロールの番号と値の在りかを返す。
 ///
 /// # 契約
-/// - 拒む: 開いていない HMIXER、MIXER_GETCONTROLDETAILSF_VALUE と MIXER_OBJECTF_HMIXER 以外の指定、読めないか測っていない形の MIXERCONTROLDETAILS は `Unsupported`
+/// - 拒む: 音の装置の無い機械、装置の番号 0 でも開いている HMIXER でもない番号、MIXER_GETCONTROLDETAILSF_VALUE と MIXER_OBJECTF_HMIXER 以外の指定、読めないか測っていない形の MIXERCONTROLDETAILS は `Unsupported`
 /// - 後: (dwControlID, paDetails)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
@@ -533,7 +539,10 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Winmm, ProcessId, &mut Env, &str, u32, u32, u32) -> Result<(u32, u32), End>)]
 fn details(winmm: &Winmm, process: ProcessId, env: &mut Env<'_>, api: &'static str, mixer: u32, addr: u32, flags: u32) -> Result<(u32, u32), End> {
-    opened(winmm, api, mixer)?;
+    speakers(winmm, api)?;
+    if mixer != 0 || flags != 0 {
+        opened(winmm, api, mixer)?;
+    }
     if flags & !OBJECT_HANDLE != 0 {
         return Err(unsupported(api, WinmmCase::ListTextOrObjectFlags));
     }
@@ -557,7 +566,7 @@ fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags
     let (winmm, core, env) = ctx.parts();
     let (id, values) = details(winmm, core.process, env, API, mixer, addr, flags)?;
     let Some(control) = control(id) else { return Ok(Reply::Return(MIXERR_INVALCONTROL)) };
-    if !write_word(core.process, env, values, winmm.mixers.value(control))? {
+    if !write_word(core.process, env, values, value(winmm, control))? {
         return Err(unsupported(API, WinmmCase::UnwritableControlDetails));
     }
     Ok(Reply::Return(MMSYSERR_NOERROR))
@@ -565,7 +574,7 @@ fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags
 
 /// # 契約
 /// - 拒む: `details` が拒む形、無いか音量でないコントロール、読めない値、ウィンドウへ知らせるミキサーが開いているときの変更は `Unsupported`
-/// - 後: 値が Bounds の範囲なら覚えて MMSYSERR_NOERROR (最後のエラーは変えない)。範囲の外なら覚えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS @test(sake::guests mixer::the_default_host_matches_windows)
+/// - 後: 値が Bounds の範囲ならプロセスの音の大きさを左右ともその値にして MMSYSERR_NOERROR (最後のエラーは変えない)。範囲の外なら変えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -577,13 +586,11 @@ fn mixer_set_control_details(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
     let (id, values) = details(winmm, core.process, env, API, mixer, addr, flags)?;
     let control = control(id).filter(|control| control.words[CONTROL_TYPE_AT] == CONTROL_VOLUME).ok_or(unsupported(API, WinmmCase::SetMissingOrNonVolume))?;
     let [value] = read_words::<1>(core.process, env, values)?.ok_or(unsupported(API, WinmmCase::UnreadableControlDetailsValue))?;
-    if !(control.bounds[MINIMUM_AT]..=control.bounds[MAXIMUM_AT]).contains(&value) {
+    let level = u16::try_from(value).ok().filter(|_| (control.bounds[MINIMUM_AT]..=control.bounds[MAXIMUM_AT]).contains(&value));
+    let Some(level) = level else {
         ctx.set_last_error(WinError::TOO_MANY_POSTS)?;
         return Ok(Reply::Return(MMSYSERR_NOERROR));
-    }
-    if ctx.dll().mixers.open.values().any(|window| *window != 0) {
-        return Err(unsupported(API, WinmmCase::MixerNotice));
-    }
-    ctx.dll_mut().mixers.values.insert(id, value);
+    };
+    volume::change(ctx, API, Volume::even(level))?;
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }

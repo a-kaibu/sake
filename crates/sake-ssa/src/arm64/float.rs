@@ -1,7 +1,8 @@
 //! 浮動小数点の命令の持ち上げ。
 //!
 //! FPSR の印を変えない計算だけを、Wasm の SIMD の演算で行う ([`Floats`])。丸めが最も近い値で非正規化数をそのまま計算する FPCR でないか、
-//! 不正確の印 (IXC) がまだ立っていなければ、命令の前で抜ける ([`ArmExec::plain`]・[`ArmExec::steady`])。NaN は、NaN の答えと無効の印の
+//! 不正確の印 (IXC) が立っているという仮定が外れていれば、命令の前で抜ける ([`ArmExec::plain`]・[`ArmExec::steady`])。立っていない
+//! という仮定 ([`crate::Rounding::Exact`]) では、誤差のある計算の前で抜ける ([`Lossless`])。NaN は、NaN の答えと無効の印の
 //! 決まりが CPU ごとに違うので、入力でも結果でも抜ける。比較・最大・最小と正確な変換は、NaN でなければ印に関わらない。
 //! 半精度の計算と、表で決まる見積もりの命令 (FRECPE・FRSQRTE など)、奇数へ丸める FCVTXN は持ち上げない。
 
@@ -11,7 +12,8 @@ use sake_arm64::{Gpr, Size as Width, Vreg};
 use sake_cpu::ieee::Size;
 
 use crate::exact::fused::Fused;
-use crate::exact::{Extent, Floats, Settled};
+use crate::exact::lossless::{Lossless, magnitude};
+use crate::exact::{self, Extent, Floats, Settled};
 use crate::ir::vector::{Change, FloatBin, FloatUn, Half, Order, Packed, Toward, VectorBin, VectorUn};
 use crate::ir::{Bin, Node, V128, Value};
 
@@ -139,14 +141,14 @@ impl ArmExec<'_> {
         }
     }
 
-    /// 不正確の印が立っていて、FPCR が既定の形 ([`ArmExec::plain`]) でなければ抜ける。FPSR を書くまで一度だけ確かめる。
+    /// 不正確の印が仮定のとおりで、FPCR が既定の形 ([`ArmExec::plain`]) でなければ抜ける。FPSR を書くまで一度だけ確かめる。
     ///
     /// # 契約
-    /// - 後: まだ確かめていなければ、IXC が 0 のときに抜ける作用
+    /// - 後: まだ確かめていなければ、IXC が 0 のときに抜ける作用。誤差の無い計算だけを残す持ち上げでは、IXC は見ない
     /// - 変える: self
     fn steady(&mut self) {
         self.plain();
-        if !self.settled.steady {
+        if self.settled.rounding == exact::Rounding::Rounded && !self.settled.steady {
             self.settled.steady = true;
             let inexact = self.b.bin_c(Bin::And, self.now.status, INEXACT);
             let when = self.b.bin_c(Bin::Xor, inexact, INEXACT);
@@ -249,7 +251,7 @@ impl ArmExec<'_> {
                 let value = self.step(form, 3, [n, m]);
                 let half = self.every(size, power_of_two(size, -1));
                 // 半分にするのは、結果が正規化数である限り正確。
-                self.computed(FloatBin::Mul, form, [value, half])
+                self.arithmetic(FloatBin::Mul, size, extent, [value, half])
             }
             FloatOp::Equal => self.compared(form, Order::Equal, [n, m]),
             FloatOp::Greater => self.compared(form, Order::Less, [m, n]),
@@ -264,14 +266,16 @@ impl ArmExec<'_> {
     /// 和・差・積・商。
     ///
     /// # 契約
-    /// - 後: FPCR と FPSR を確かめてからの [`Floats::arithmetic`]
+    /// - 後: FPCR と FPSR を確かめてからの [`Floats::arithmetic`] と [`Lossless::kept`]
     /// - 変える: self
     ///
     /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, FloatBin, Form, [V128; 2]) -> V128)]
     fn computed(&mut self, op: FloatBin, form: Form, values: [V128; 2]) -> V128 {
         self.steady();
-        self.arithmetic(op, form.size, form.extent, values)
+        let value = self.arithmetic(op, form.size, form.extent, values);
+        self.kept(op, form.size, form.extent, values, value);
+        value
     }
 
     /// 整数 `from` から積を引く、一度だけ丸める計算 (ニュートン法の一段)。
@@ -362,15 +366,16 @@ impl ArmExec<'_> {
     ///
     /// # 契約
     /// - 拒む: 奇数への丸めなら `None`
-    /// - 後: 丸めた値。範囲の外か NaN の欄があれば抜ける作用を足す
+    /// - 後: 丸めた値。範囲の外か NaN の欄があれば抜ける作用と、[`Lossless::kept_whole`] を足す
     /// - 変える: self
     fn fixed(&mut self, form: Form, x: V128, to: Fixed, rounding: Rounding) -> Option<V128> {
         self.steady();
         let x = self.source(form, x);
         let x = self.scaled(form.size, x, to.fraction.cast_signed());
         let whole = self.whole(form.size, rounding, x)?;
-        let bits = to.size.bits();
-        self.require_range(form.size, form.extent, whole, sign(to.signed), if to.signed { bits.wrapping_sub(1) } else { bits });
+        let signed = sign(to.signed);
+        self.require_range(form.size, form.extent, whole, signed, magnitude(signed, to.size.bits()));
+        self.kept_whole(form.size, form.extent, x, whole);
         Some(whole)
     }
 
@@ -404,7 +409,9 @@ impl ArmExec<'_> {
             FloatUnary::Root => {
                 self.steady();
                 let n = self.source(form, n);
-                self.root(size, extent, n)
+                let value = self.root(size, extent, n);
+                self.kept_root(size, extent, n, value);
+                value
             }
             FloatUnary::Round { rounding, exact } => {
                 if exact {
@@ -414,7 +421,11 @@ impl ArmExec<'_> {
                 }
                 let n = self.source(form, n);
                 self.ordered(form, [n, n]);
-                self.whole(size, rounding.unwrap_or(Rounding::Nearest), n)?
+                let value = self.whole(size, rounding.unwrap_or(Rounding::Nearest), n)?;
+                if exact {
+                    self.kept_whole(size, extent, n, value);
+                }
+                value
             }
             FloatUnary::Compare(test) => {
                 let n = self.source(form, n);
@@ -440,11 +451,19 @@ impl ArmExec<'_> {
             }
             FloatUnary::FromFixed(from) => {
                 self.steady();
+                let signed = sign(from.signed);
+                let n = self.source(form, n);
                 let value = match size {
-                    Size::Single => self.each(VectorUn::Change(Change::FromInts(sign(from.signed), size)), n),
+                    Size::Single => {
+                        let value = self.each(VectorUn::Change(Change::FromInts(signed, size)), n);
+                        self.kept_ints(signed, extent, n, value);
+                        value
+                    }
                     Size::Double => self.by_word(form, n, |exec, x| {
-                        let value = exec.half(x, Half::Low);
-                        exec.packed(Packed::FromWord(sign(from.signed), size, value))
+                        let int = exec.half(x, Half::Low);
+                        let value = exec.packed(Packed::FromWord(signed, size, int));
+                        exec.kept_word(signed, size, int, value);
+                        value
                     }),
                 };
                 self.scaled(size, value, from.fraction.cast_signed().wrapping_neg())
@@ -546,6 +565,7 @@ impl ArmExec<'_> {
                     Size::Double => {
                         self.steady();
                         let value = self.demoted(form.extent, n);
+                        self.kept_narrow(form.extent, n, value);
                         self.set_narrow(form.shape, high, rd, value);
                     }
                 }
@@ -616,13 +636,14 @@ impl ArmExec<'_> {
     /// - 後: `rd` を、丸めた値にする
     /// - 変える: self
     fn integer_to_float(&mut self, form: Form, from: Fixed, rd: Vreg, rn: Gpr) {
+        let int = self.part(from.size, rn);
+        let int = if from.signed { self.signed(from.size, int) } else { int };
+        let value = self.packed(Packed::FromWord(sign(from.signed), form.size, int));
         // 32 ビットの整数は、倍精度でいつも正確。
         if (form.size, from.size) != (Size::Double, Width::W) {
             self.steady();
+            self.kept_word(sign(from.signed), form.size, int, value);
         }
-        let value = self.part(from.size, rn);
-        let value = if from.signed { self.signed(from.size, value) } else { value };
-        let value = self.packed(Packed::FromWord(sign(from.signed), form.size, value));
         let value = self.scaled(form.size, value, from.fraction.cast_signed().wrapping_neg());
         self.finish(form.shape, rd, value);
     }

@@ -1,7 +1,7 @@
 # ゲストの一覧: 試験のゲスト (guest/<名前>.c) を足すときに書く唯一の所。
 #
 # sake-testkit の build.rs がここからゲストをビルドし、実行ファイル・golden・終了コードの定数 (名前の大文字) と
-# 一覧 sake_testkit::GUESTS を作る。CI の Windows のジョブ (scripts/ci/windows.sh) は `sake-guest --list` で
+# 一覧 sake_testkit::GUESTS を作る。CI の Windows のジョブ (scripts/ci/windows.sh) は `native-guest --list` で
 # golden のあるゲストを、ここの順に実機で動かす (前のゲストの入力が後のゲストの前面の判定に効くので順は意味を持つ)。
 #
 # 欄:
@@ -13,6 +13,8 @@
 # - codepage: sake (実ホスト) を動かす ANSI コードページ (既定は CI の Windows の 1252。cargo test が golden と比べる実行と同じ)。
 # - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
+# - language: 源の言語。"c" (既定)、"c++" (例外は throw だけが起こすと見る。cl.exe の /EHsc)、"c++-asynchronous" (CPU の例外なども
+#   catch (...) で受ける。/EHa)。
 # - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、
 #   前面の列が実行ごとに変わる)。
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
@@ -239,6 +241,30 @@ codepage = 1252
 [[guest]]
 name = "gdiplist"
 about = "機械の書体の族の名前と寸法、別名、LOGFONT の選ぶ書体を列挙するゲスト (`guest/gdiplist.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipbrk"
+about = "GDI+ の文章の折り返しの、字の種類と、種類の組の間で折り返せるかを測るゲスト (`guest/gdipbrk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiplay"
+about = "GDI+ の文章の割り付け (折り返し・削り方・行の数・タブ・アクセス キーの印) の格子のゲスト (`guest/gdiplay.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmeas"
+about = "GdipMeasureString の引数・旗・書式・長方形の端の値と、MS ゴシックの文章のゲスト (`guest/gdipmeas.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipsize"
+about = "GdipMeasureString の答えの数を、書体の寸法・大きさ・単位・倍率の組で測るゲスト (`guest/gdipsize.c`)。"
 golden = true
 codepage = 1252
 
@@ -711,6 +737,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "waveinfo"
+about = "waveOut の装置の説明・音量・番号・メッセージの縦断シナリオのゲスト (`guest/waveinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wavetext"
 about = "waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。"
 golden = true
@@ -830,8 +862,19 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "cas64"
+about = "CMPXCHG8B の縦断シナリオのゲスト (`guest/cas64.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "vquery"
 about = "メモリの領域を問うゲスト (`guest/vquery.c`)。"
+golden = true
+
+[[guest]]
+name = "vwalk"
+about = "アドレスの全体を VirtualQuery で端から辿り、ヒープ・環境・TLS・DIB・流れ・DLL・再配置されるページの領域の種類を問うゲスト (`guest/vwalk.c`、体験版 35b2)。"
 golden = true
 
 [[guest]]
@@ -2575,6 +2618,76 @@ measured_only = true
 codepage = 1252
 
 [[guest]]
+name = "d3dreflect"
+about = "D3DReflect の、実機のコンパイラの作ったシェーダーの反映の全ての答えの縦断シナリオのゲスト (`guest/d3dreflect.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dreflectbad"
+about = "D3DReflect の断り方と QueryInterface の答えのゲスト (`guest/d3dreflectbad.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dreflectkin"
+about = "反映の型どうしの比較と、無いものと NULL の引数の答えのゲスト (`guest/d3dreflectkin.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dreflectedge"
+about = "組み立てた入れ物への D3DReflect の答えのゲスト (`guest/d3dreflectedge.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpretok"
+about = "D3DPreprocess の字句・空白・行の印・#line・#errorの答えのゲスト (`guest/d3dpretok.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpremac"
+about = "D3DPreprocess のマクロの定義と展開の答えのゲスト (`guest/d3dpremac.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpreif"
+about = "D3DPreprocess の条件の式と入れ子の答えのゲスト (`guest/d3dpreif.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpreprag"
+about = "D3DPreprocess の #pragmaの答えのゲスト (`guest/d3dpreprag.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpreinc"
+about = "D3DPreprocess の、呼び手の ID3DInclude による取り込みの答えのゲスト (`guest/d3dpreinc.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dprelong"
+about = "D3DPreprocess の、長い語と文と深い入れ子の境目の答えのゲスト (`guest/d3dprelong.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpremix"
+about = "D3DPreprocess の引数と、標準の取り込みの答えのゲスト (`guest/d3dpremix.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dpreself"
+about = "D3DPreprocess の、自分自身に戻るマクロのゲスト (`guest/d3dpreself.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dfiles"
+about = "D3DReadFileToBlob と D3DWriteBlobToFileの答えのゲスト (`guest/d3dfiles.c`)。"
+golden = true
+
+[[guest]]
+name = "fullname"
+about = "GetFullPathNameA の、短い名前の全ての並びと、装置・ドライブ・UNC・長い名前のゲスト (`guest/fullname.c`)。"
+golden = true
+
+[[guest]]
 name = "sortkey932"
 about = "932 の ASCII でない文字の並べ方の主の重みを書くゲスト (`guest/sortkey932.c`)。 日本語の Windows 実機 (808) の出力 guest/sortkey932.txt が sake の表になる (CI の Windows は 1252 の英語なので golden を持たない)。"
 
@@ -2646,6 +2759,11 @@ golden = true
 [[guest]]
 name = "otherwin"
 about = "別のスレッドのウィンドウへの SetWindowPos・SetForegroundWindow・SetWindowTextA・GetDC を確かめるゲスト (`guest/otherwin.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "tokenlevel"
+about = "トークンの整合性の水準 (GetTokenInformation の TokenIntegrityLevel) と GetSidSubAuthority のゲスト (`guest/tokenlevel.c`、体験版 35b2)。"
 golden = true
 
 [[guest]]
@@ -3098,6 +3216,91 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "variant"
+about = "oleaut32 の VARIANT と SysAllocString のゲスト (`guest/variant.c`、体験版 35b2 の Unity が WMI の項目を文字列へ直す)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wmi"
+about = "WMI の縦断のゲスト (`guest/wmi.c`、体験版 35b2 の Unity が画面のアダプタと機械の番号を尋ねる順)。値は機械ごとに違うので種類だけを書く。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wmimods"
+about = "WMI を使う間に読み込まれる DLL のゲスト (`guest/wmimods.c`、体験版 35b2)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wasapidev"
+about = "音の終端の列挙・番号・名前の項目・クライアントの起動の答えのゲスト (`guest/wasapidev.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "wasapiclient"
+about = "WASAPI の共有モードのクライアントの形式の受け入れと用意の答えのゲスト (`guest/wasapiclient.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "wasapinone"
+about = "音の入力の終端が無い機械の答えのゲスト (`guest/wasapinone.c`、体験版 35b2 の FMOD)。"
+golden = true
+
+[[guest]]
+name = "wasapirender"
+about = "WASAPI の出力の区画の貸し借りと時計どおりの消費のゲスト (`guest/wasapirender.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "wasapiface"
+about = "音の終端のオブジェクトの参照の持ち方と、返した後の区画の中身のゲスト (`guest/wasapiface.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "wasapimods"
+about = "音の終端と WASAPI を使う間に読み込まれる DLL のゲスト (`guest/wasapimods.c`、体験版 35b2)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "concode"
+about = "コンソールのプログラムの、コンソールのコードページのゲスト (`guest/concode.c`、体験版 35b2 の mono)。"
+golden = true
+
+[[guest]]
+name = "nocon"
+about = "コンソールを持たないプログラムの、コンソールのコードページのゲスト (`guest/nocon.c`、体験版 35b2 の mono)。"
+golden = true
+gui = true
+
+[[guest]]
+name = "propclear"
+about = "PropVariantClear の型ごとの後始末を確かめるゲスト (`guest/propclear.c`)。"
+golden = true
+
+[[guest]]
+name = "waitcycle"
+about = "周期のある待機可能タイマ (SetWaitableTimer の lPeriod)を確かめるゲスト (`guest/waitcycle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "avrtset"
+about = "時間を守る仕事のスレッドの優先度 (avrt の AvSetMmThreadCharacteristicsA・AvRevertMmThreadCharacteristics)を確かめるゲスト (`guest/avrtset.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exportsav"
+about = "avrt.dll が export する名前を全て書くゲスト (`guest/exportsav.c`、書き方は guest/exports.c、体験版 35b2)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
 golden = true
@@ -3223,6 +3426,18 @@ golden = true
 behaviors = false
 
 [[guest]]
+name = "d3d9alpha"
+about = "Direct3D 9 のアルファの段の MODULATE・ADD と、INVSRCALPHA・SRCALPHA の混ぜのゲスト (`guest/d3d9alpha.c`)。読み返した面の全ての画素の要約を取るので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "d3d9turn"
+about = "Direct3D 9 の傾いた三角形の並び・帯・扇の画素の値と、描く先の端での切り方のゲスト (`guest/d3d9turn.c`)。読み返した面の全ての画素の要約を取るので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
 name = "d3d9view"
 about = "Direct3D 9 の視野・視野の中の Clear・段の数 0 の描く先のテクスチャ・参照の無くなった描く先・テクスチャの段との StretchRect のゲスト (`guest/d3d9view.c`、体験版 e155)。"
 golden = true
@@ -3322,6 +3537,96 @@ name = "dlgrich"
 about = "riched32.dll を読み込んで最初のダイアログの中で RichEdit を作ると最後のエラーの一度だけの準備が済むかを問うゲスト (`guest/dlgrich.c`、体験版 206195984562)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "winrtinit"
+about = "combase の COM と WinRT の初期化 (CoInitializeEx・RoInitialize・CoUninitialize・RoUninitialize・OleInitialize) の答えの組み合わせと、combase の関数の番地の引き方のゲスト (`guest/winrtinit.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "fileinfo"
+about = "開いたファイルの情報と 64 ビットの位置 (GetFileInformationByHandle・SetFilePointerEx) のゲスト (`guest/fileinfo.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "dupself"
+about = "ハンドルの写し (DuplicateHandle) が同じものを指すこと、疑似ハンドル、旗、GetHandleInformation のゲスト (`guest/dupself.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "regw"
+about = "UTF-16 の名前のレジストリ (RegOpenKeyExW・RegCreateKeyW・RegCreateKeyExW・RegQueryValueExW・RegSetValueExW・RegDeleteKeyW) のゲスト (`guest/regw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "syncw"
+about = "UTF-16 の名前のイベントとセマフォ (CreateEventW・CreateSemaphoreW) と A 版との共有のゲスト (`guest/syncw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "cmdargv"
+about = "コマンド行を引数に分ける CommandLineToArgvW の、引用符と `\\` と空白の組み合わせのゲスト (`guest/cmdargv.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "pathcanon"
+about = "shlwapi の PathCanonicalizeW と PathFileExistsW のゲスト (`guest/pathcanon.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "pathcanon5"
+about = "PathCanonicalizeW の、五つの字の長さ 5 の全ての並びのゲスト (`guest/pathcanon5.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "fullpathw"
+about = "GetFullPathNameW の、ドライブ・デバイス・UNC・`.` と `..`・終わりの点と空白のゲスト (`guest/fullpathw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "attrex"
+about = "GetFileAttributesExW の、ファイル・ディレクトリ・無い名前・不正な名前のゲスト (`guest/attrex.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "filetimes"
+about = "ファイルの時刻と番号が、作る・書く・置き換える・切り詰める・写す・移す・消して作り直すで動くか、空いた名前の作った時刻を継ぐかのゲスト (`guest/filetimes.c`、体験版 35b2)。15 秒の前後を確かめるので Windows 実機で 20 秒ほど眠る。"
+golden = true
+
+[[guest]]
+name = "deskname"
+about = "画面の装置 (EnumDisplayDevicesA)、デスクトップとウィンドウステーションの名前 (GetThreadDesktop・GetProcessWindowStation・GetUserObjectInformationA・W)、画面の DPI (GetDpiForMonitor) のゲスト (`guest/deskname.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "d3dasm"
+about = "本体の命令を逆アセンブルする d3dcompiler_47.dll の D3DDisassemble のゲスト (`guest/d3dasm.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmargs"
+about = "D3DDisassemble の断る引数の順番を確かめるゲスト (`guest/d3dasmargs.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmdcl"
+about = "本体の宣言を逆アセンブルする D3DDisassemble のゲスト (`guest/d3dasmdcl.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmflags"
+about = "D3DDisassemble の旗と行の形のゲスト (`guest/d3dasmflags.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dasmhead"
+about = "D3DDisassemble の見出しの表のゲスト (`guest/d3dasmhead.c`)。"
+golden = true
+safeseh = false
 
 [[guest]]
 name = "verother"
@@ -3662,6 +3967,14 @@ about = "msvfw32 の DrawDibOpen・DrawDibDraw・DrawDibClose のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "exportsdev"
+about = "hid.dll・psapi.dll が export する名前を全て書くゲスト (`guest/exportsdev.c`、書き方は guest/exports.c、体験版 35b2)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "exportsvfw"
 about = "msvfw32.dll が export する名前を全て書くゲスト (`guest/exportsvfw.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -3680,6 +3993,12 @@ about = "Windows の MPEG-1 の復号器 (quartz) が出す映像の絵 (YUY2・
 golden = true
 own = true
 measured_only = true
+
+[[guest]]
+name = "mciwave"
+about = "MCI で WAVE のファイルを開いて鳴らす文字列と構造体の命令、位置と単位、知らせのゲスト (`guest/mciwave.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "mcistop"
@@ -3968,6 +4287,53 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childwarm"
+about = "一度だけの準備がプロセスごとであることを、自分を子として起こして確かめるゲスト (`guest/childwarm.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "trackcc"
+about = "comctl32 の _TrackMouseEvent を、user32 の TrackMouseEvent と同じ筋書きで問うゲスト (`guest/trackcc.c`、中身は `guest/track.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "pathjoin"
+about = "shlwapi のパスをつなぐ関数と調べる関数 (PathCanonicalize・PathCombine・PathAppend・PathIsDirectory・PathFileExists の A) を、短い文字列の全てと手で選んだ組に通す格子のゲスト (`guest/pathjoin.c`、中身は `guest/pathjoin.h`)。一度の実行が 5 千万命令で重いので振る舞いの性質試験は作らず、記憶域を見る所は attrlong と fileattr が振る舞いを替えて確かめる。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "pathjoinw"
+about = "shlwapi のパスをつなぐ関数と調べる関数の W を、短い文字列の全てと手で選んだ組に通す格子のゲスト (`guest/pathjoinw.c`、中身は `guest/pathjoin.h`)。一度の実行が 5 千万命令で重いので振る舞いの性質試験は作らず、記憶域を見る所は attrlong と fileattr が振る舞いを替えて確かめる。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "pathpfx"
+about = "shlwapi のパスをつなぐ関数の A に、`\\\\?\\` などの接頭辞とドライブの文字の行を通すゲスト (`guest/pathpfx.c`、中身は `guest/pathpfx.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "pathpfxw"
+about = "shlwapi のパスをつなぐ関数の W に、`\\\\?\\` などの接頭辞とドライブの文字の行を通すゲスト (`guest/pathpfxw.c`、中身は `guest/pathpfx.h`)。"
+golden = true
+
+[[guest]]
+name = "pathwarm"
+about = "shlwapi のパスの A の関数の、プロセスで初めの呼び出しが変える最後のエラーを、関数ごとに子を起こして問うゲスト (`guest/pathwarm.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "attrlong"
+about = "MAX_PATH と 255 字の部分の前後の長さの無い名前を、GetFileAttributes・PathFileExistsA・FindFirstFileA に渡すゲスト (`guest/attrlong.c`)。"
+golden = true
+
+[[guest]]
 name = "dinputwheel"
 about = "DINPUT.dll のマウスに軸を一つだけ読む自作の形式を据え、持ち主のあるウィンドウの前面で回転・動きを読むゲスト (`guest/dinputwheel.c`、体験版 9ecf)。"
 golden = true
@@ -3990,6 +4356,237 @@ name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wideenv"
+about = "起動で環境を尋ねる W 版の関数 (GetEnvironmentVariableW・GetVersionExW・GetCurrentDirectoryW・GetTempPathW・GetComputerNameW) のゲスト (`guest/wideenv.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "temppathw"
+about = "GetTempPathW が入れ物に書く範囲を大きさごとに書くゲスト (`guest/temppathw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "slist"
+about = "一方向の不可分のリスト (InterlockedPushEntrySList・InterlockedPopEntrySList・InterlockedFlushSList・QueryDepthSList) のゲスト (`guest/slist.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "sockopen"
+about = "ソケットを作って閉じ、設定と名前を読むゲスト (`guest/sockopen.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "sockend"
+about = "CloseHandle・下位のビットを立てた番号・WSACleanup でのソケットの終わり方のゲスト (`guest/sockend.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "fmtnoins"
+about = "IGNORE_INSERTS の無い FormatMessageA・FormatMessageW のゲスト (`guest/fmtnoins.c`、体験版 35b2 の mono)。"
+golden = true
+
+[[guest]]
+name = "machinfo"
+about = "メモリと CPU の並びを尋ねる関数 (GlobalMemoryStatusEx・GetLogicalProcessorInformation) のゲスト (`guest/machinfo.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "suspend"
+about = "スレッドを止めて状態を読む関数 (SuspendThread・GetThreadContext) のゲスト (`guest/suspend.c`、体験版 35b2 の mono)。"
+golden = true
+
+[[guest]]
+name = "intercmp"
+about = "比べる交換と足す交換 (InterlockedCompareExchange・InterlockedExchangeAdd)、触れない番地での不可分の操作の例外のゲスト (`guest/intercmp.c`、体験版 35b2 の mono)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "spinzero"
+about = "回る回数を使い切ったクリティカルセクションで待つゲスト (`guest/spinzero.c`、体験版 35b2 の mono)。"
+golden = true
+
+[[guest]]
+name = "oncemetricall"
+about = "プロセスで最初の GetSystemMetrics の番号ごとの最後のエラーのゲスト (`guest/oncemetricall.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "screendev"
+about = "装置名を渡す画面の設定と登録の設定 (EnumDisplaySettingsA) のゲスト (`guest/screendev.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "dxgifirst"
+about = "DXGI の工場・アダプタ・出力の縦断シナリオのゲスト (`guest/dxgifirst.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11device"
+about = "Direct3D 11 の装置を作って能力を調べる縦断シナリオのゲスト (`guest/d3d11device.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11formats"
+about = "Direct3D 11 の形の表の外の番号と標本の数を尋ねるゲスト (`guest/d3d11formats.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11make"
+about = "Direct3D 11 の資源・見え方・状態を作るゲスト (`guest/d3d11make.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11use"
+about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11state"
+about = "Direct3D 11.1 の状態の物と、外殻・領域・形のシェーダの口を確かめるゲスト (`guest/d3d11state.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11output"
+about = "出力のある最初のアダプタの画面へ出す鎖のゲスト (`guest/d3d11output.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11shader"
+about = "Direct3D 11 のシェーダと頂点の並びを作るゲスト (`guest/d3d11shader.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11swap"
+about = "ウィンドウの画面へ出す鎖のゲスト (`guest/d3d11swap.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "findex"
+about = "FindFirstFileExA・FindFirstFileExW と SetFileAttributesW を確かめるゲスト (`guest/findex.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "sleepex"
+about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "rawinput"
+about = "生の入力・装置の知らせ・タッチ・更新の領域・WindowFromPoint のゲスト (`guest/rawinput.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "frompt"
+about = "WindowFromPoint の当たりの確かめ方のゲスト (`guest/frompt.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "rawmsg"
+about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "folderw"
+about = "特別なフォルダーの UTF-16 の道筋のゲスト (`guest/folderw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "netmisc"
+about = "HidD_GetHidGuid・CancelIo・waveInGetNumDevs・WinHTTP のプロキシの設定のゲスト (`guest/netmisc.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "procmods"
+about = "EnumProcessModules と、動作ごとに読み込まれる DLL のゲスト (`guest/procmods.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncewavein"
+about = "waveOutGetNumDevs の後の waveInGetNumDevs の最後のエラーのゲスト (`guest/oncewavein.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderw"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (SHGetFolderPathW の文書) の最後のエラーのゲスト (`guest/oncefolderw.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderc"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (作る指定) の最後のエラーのゲスト (`guest/oncefolderc.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefoldera"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (SHGetSpecialFolderPathA) の最後のエラーのゲスト (`guest/oncefoldera.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderk"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (SHGetKnownFolderPath の文書) の最後のエラーのゲスト (`guest/oncefolderk.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderl"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (LocalLow) の最後のエラーのゲスト (`guest/oncefolderl.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderp"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (全員のデータ) の最後のエラーのゲスト (`guest/oncefolderp.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderv"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (無いファイルの版の情報の後) の最後のエラーのゲスト (`guest/oncefolderv.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderm"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (mpr を取り込む実行ファイル) の最後のエラーのゲスト (`guest/oncefolderm.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolders"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (SHGetSpecialFolderPathA の文書) の最後のエラーのゲスト (`guest/oncefolders.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderx"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (版の資源の無い実行ファイルの問い合わせの後) の最後のエラーのゲスト (`guest/oncefolderx.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderb"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (version と mpr を取り込む実行ファイル) の最後のエラーのゲスト (`guest/oncefolderb.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderd"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (利用者のものでないフォルダーの二度の問い合わせ) の最後のエラーのゲスト (`guest/oncefolderd.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefoldere"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (作る指定の後の、利用者のものでないフォルダー) の最後のエラーのゲスト (`guest/oncefoldere.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncefolderq"
+about = "プロセスで初めの特別なフォルダーの問い合わせ (子の無い版の情報の名前の問い合わせの後) の最後のエラーのゲスト (`guest/oncefolderq.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "loadpairs"
+about = "DLL の二つの組を順に名前で読み込んだ後の最後のエラーのゲスト (`guest/loadpairs.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "dupstd"
+about = "標準のハンドルを写して元を閉じるゲスト (`guest/dupstd.c`、体験版 35b2 の C の実行時)。"
+golden = true
 
 [[guest]]
 name = "shlmisc"
@@ -4112,6 +4709,26 @@ golden = true
 [[guest]]
 name = "acmadpcm"
 about = "IMA と Microsoft の ADPCM の復号と、開ける形式を測るゲスト (`guest/acmadpcm.c`)。"
+golden = true
+
+[[guest]]
+name = "acmadmin"
+about = "音の圧縮の駆動部の管理 (acmDriverID・acmDriverDetailsW・acmFormatTagDetailsA/W・駆動部を決めた流れと勧め) を測るゲスト (`guest/acmadmin.c`)。"
+golden = true
+
+[[guest]]
+name = "acmedge"
+about = "音の圧縮の駆動部の管理 (acmDriverID・acmDriverDetailsW・acmFormatTagDetailsA/W・駆動部を決めた流れと勧め) を測るゲスト (`guest/acmedge.c`)。"
+golden = true
+
+[[guest]]
+name = "acmmode"
+about = "音の圧縮の流れを、頭を用意したまま閉じる答えと、実時間でない変換を許す印で開いた答えを測るゲスト (`guest/acmmode.c`)。"
+golden = true
+
+[[guest]]
+name = "acmpack"
+about = "IMA と Microsoft の ADPCM への圧縮と、8 ビットへの復号を測るゲスト (`guest/acmpack.c`)。"
 golden = true
 
 [[guest]]
@@ -4362,6 +4979,16 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "crypta"
+about = "暗号のサービスの SHA-1 と乱数 (CryptAcquireContextA・CryptGenRandom) を確かめるゲスト (`guest/crypta.c`)。"
+golden = true
+
+[[guest]]
+name = "cryptw"
+about = "暗号のサービスの無い提供者と知らない旗の答えを確かめるゲスト (`guest/cryptw.c`)。"
+golden = true
+
+[[guest]]
 name = "dxmath"
 about = "d3dx9_35.dll の計算の関数のうち答えが CPU によらないもの (行列・変換・四元数の積・射影・色) の、答えのビット・戻り値・例外の旗のゲスト (`guest/dxmath.c`)。"
 golden = true
@@ -4380,6 +5007,46 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "commods"
+about = "CoCreateInstance で DirectSound・DirectSound8・FilterGraph を作った後に読み込まれている DLL のゲスト (`guest/commods.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "soundmods"
+about = "DirectSoundCreate・DirectSoundCreate8 で物を作った後に読み込まれている DLL のゲスト (`guest/soundmods.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "deedmods"
+about = "ImageList_Read・InitCommonControls・OleInitialize・CreateStreamOnHGlobal・DragAcceptFiles を呼んだ後に読み込まれている DLL のゲスト (`guest/deedmods.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "spimods"
+about = "SystemParametersInfoA と WNetGetUniversalNameA を呼んだ後に読み込まれている DLL のゲスト (`guest/spimods.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "loadd2d"
+about = "d2d1.dll と dwrite.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd2d.c`)。"
+golden = true
+
+[[guest]]
+name = "loadd3dc"
+about = "d3dcompiler_47.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd3dc.c`)。"
+golden = true
+
+[[guest]]
+name = "loadd12set"
+about = "d3d12.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd12set.c`)。"
+golden = true
+
+[[guest]]
+name = "loaddx"
+about = "d3d8.dll と d3dx9_35.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loaddx.c`、体験版 35b2 の読み込みの規則)。"
+golden = true
 
 [[guest]]
 name = "srwlock"
@@ -4602,6 +5269,269 @@ name = "restyle"
 about = "見えるウィンドウの様式から WS_VISIBLE を外して隠し、置き直して見せ直すゲスト (`guest/restyle.c`、体験版 9e38)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "pool"
+about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.c`): QueueUserWorkItem、タイマーの列、待ちの登録 (RegisterWaitForSingleObject) の、動くスレッド・引数・消し方・最後のエラー。"
+golden = true
+
+[[guest]]
+name = "acmleft"
+about = "音の形式の勧め (`acmFormatSuggest`) が、駆動部・元の形式・求めの組ごとに答えるものと、断るまでに書く欄を測るゲスト (`guest/acmleft.c`)。"
+golden = true
+
+[[guest]]
+name = "acmrates"
+about = "ADPCM の駆動部が受ける周波数とブロックの大きさと 1 秒のバイト数を測るゲスト (`guest/acmrates.c`)。"
+golden = true
+
+[[guest]]
+name = "acmuser"
+about = "アプリが手続きで足した音の圧縮の駆動部 (acmDriverAddA/W・acmDriverRemove) に届くメッセージの順と中身、関数の答えを測るゲスト (`guest/acmuser.c`)。"
+golden = true
+
+[[guest]]
+name = "crtexcept"
+about = "C のランタイムの __try と起動の部品 (_except_handler3・_XcptFilter・__dllonexit・__p___initenv・_controlfp・_isatty・_get_osfhandle) の縦断シナリオのゲスト (`guest/crtexcept.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "cxx"
+about = "C++ の例外の縦断シナリオのゲスト (`guest/cxx.c`)。"
+golden = true
+safeseh = false
+language = "c++"
+
+[[guest]]
+name = "cxxasync"
+about = "CPU の例外も catch (...) で受ける C++ の縦断シナリオのゲスト (`guest/cxxasync.c`)。"
+golden = true
+safeseh = false
+language = "c++-asynchronous"
+
+[[guest]]
+name = "cxxescape"
+about = "後始末から漏れた C++ の例外が terminate で終わる縦断シナリオのゲスト (`guest/cxxescape.c`)。"
+golden = true
+safeseh = false
+language = "c++"
+exit = 3
+stderr = true
+
+[[guest]]
+name = "purecall"
+about = "純粋仮想関数の呼び出しの例外の縦断シナリオのゲスト (`guest/purecall.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "dwfonts"
+about = "DirectWrite のシステムの書体の集まりの全ての家族と書体の名前・形・寸法・ファイルのゲスト (`guest/dwfonts.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfont"
+about = "DirectWrite の家族の探し方・書体の選び方・情報の文字列・地域ごとの文字列のゲスト (`guest/dwfont.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwobj"
+about = "DirectWrite の書体のオブジェクトの照会・同一性・持ち主・ファイル・NULL の出力先のゲスト (`guest/dwobj.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwhold"
+about = "DirectWrite の書体の実体だけを残して、集まりと工場を先に放す縦断シナリオのゲスト (`guest/dwhold.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwmatch"
+about = "DirectWrite の 13 の家族から、太さ・幅・傾きの組に合う書体を選ぶ順のゲスト (`guest/dwmatch.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwbold"
+about = "DirectWrite の太字の模倣と本物の太字の順のゲスト (`guest/dwbold.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwsim"
+about = "DirectWrite の模倣した書体の名前・形・実体と、実体から書体への戻りのゲスト (`guest/dwsim.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwface"
+about = "DirectWrite の書体の実体の字の番号・設計の寸法・GDI に合わせた寸法・表のゲスト (`guest/dwface.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwoutline"
+about = "DirectWrite の字の並びの輪郭を受け手へ渡す呼び出しと点のゲスト (`guest/dwoutline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwmode"
+about = "DirectWrite の書体の実体の、勧める描画の方法のゲスト (`guest/dwmode.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstchecked"
+about = "DirectWrite の更新を確かめる集まりが、工場ごとに初めの一度だけ最後のエラーを 0 にするのゲスト (`guest/dwfirstchecked.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstformat"
+about = "DirectWrite の形式を先に作ってから集まりを作るときの最後のエラーのゲスト (`guest/dwfirstformat.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstlist"
+about = "DirectWrite の集まりを先に作ってから形式を作るときの最後のエラーのゲスト (`guest/dwfirstlist.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstthrow"
+about = "DirectWrite の投げる失敗の後に集まりを作るときの最後のエラーのゲスト (`guest/dwfirstthrow.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstface"
+about = "DirectWrite の書体の方法のうち、最後のエラーを 0 にする呼び出し (寸法・表・輪郭の順)のゲスト (`guest/dwfirstface.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstfile"
+about = "DirectWrite の書体の方法のうち、最後のエラーを 0 にする呼び出し (ファイルから始める順)のゲスト (`guest/dwfirstfile.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstoutline"
+about = "DirectWrite の書体の方法のうち、最後のエラーを 0 にする呼び出し (輪郭から始める順)のゲスト (`guest/dwfirstoutline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirsttable"
+about = "DirectWrite の書体の方法のうち、最後のエラーを 0 にする呼び出し (表から始める順)のゲスト (`guest/dwfirsttable.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfresh"
+about = "DirectWrite の更新を確かめた後の書体の集まりの全ての家族と書体のゲスト (`guest/dwfresh.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwtypo"
+about = "DirectWrite の活字の家族の方式の書体の集まりの全ての家族と書体のゲスト (`guest/dwtypo.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwtypofresh"
+about = "DirectWrite の更新を確かめた後の、活字の家族の方式の書体の集まりの全ての家族と書体のゲスト (`guest/dwtypofresh.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwtypomatch"
+about = "DirectWrite の活字の家族の全てから、太さ・幅・傾きの組に合う書体を選ぶ順のゲスト (`guest/dwtypomatch.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwpick"
+about = "DirectWrite の、同じ形の書体が幾つもある家族から書体を選ぶ順のゲスト (`guest/dwpick.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwcollect"
+about = "DirectWrite の書体の集まりの使い回しと、形式の持つ集まりと、参照の数のゲスト (`guest/dwcollect.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwkey"
+about = "DirectWrite の書体のファイルの鍵の読み方と、全てのファイルの Analyzeのゲスト (`guest/dwkey.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwedge"
+about = "DirectWrite の書体の実体と文字列の、端の値の答えのゲスト (`guest/dwedge.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
 
 [[guest]]
 name = "d3d12root"

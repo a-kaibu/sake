@@ -71,7 +71,8 @@ pub enum SystemError {
 pub(in crate::win) fn load(fonts: &[MachineFont<'_>]) -> Result<Vec<FontFile>, End> {
     let mut files = Vec::new();
     for font in fonts {
-        files.push(FontFile::parse(font.bytes).ok_or_else(|| End::Unsupported(Unsupported::MachineFont(font.name.to_owned())))?);
+        let file = FontFile::parse(font.bytes).ok_or_else(|| End::Unsupported(Unsupported::MachineFont(font.name.to_owned())))?;
+        files.push(FontFile { machine: Some(font.name.to_owned()), ..file });
     }
     Ok(files)
 }
@@ -689,7 +690,7 @@ pub(super) fn hinted(ppem: u32, linear: u8) -> bool {
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Face, u32) -> Option<u16>)]
-fn glyph_of(face: &Face, code: u32) -> Option<u16> {
+pub(in crate::win) fn glyph_of(face: &Face, code: u32) -> Option<u16> {
     let at = face.cmap.partition_point(|(have, _)| *have < code);
     match face.cmap.get(at) {
         Some((have, glyph)) if *have == code => Some(*glyph),

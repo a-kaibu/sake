@@ -15,6 +15,7 @@ use crate::win::dxbc::intact;
 
 use super::D3dcompiler;
 use super::api::{E_FAIL, INVALID_CALL};
+use super::body::Body;
 use super::part::Tag;
 
 /// 頭のバイト数。
@@ -40,6 +41,8 @@ pub(super) struct Container {
     total: u32,
     /// 位置の表の順の区画。
     pub(super) chunks: Vec<Chunk>,
+    /// 全体のバイト列。
+    pub(super) bytes: Vec<u8>,
 }
 
 /// 頭の 8 語 `head` を持つ、`size` バイトと言われた入れ物の区画の数と、位置の表の終わり (32 ビットの計算のまま)。
@@ -129,7 +132,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> R
     if !intact(&bytes) {
         return Ok(Err(Reply::Return(E_FAIL)));
     }
-    Ok(Ok(Container { data, total: size, chunks }))
+    Ok(Ok(Container { data, total: size, chunks, bytes }))
 }
 
 impl Container {
@@ -143,6 +146,29 @@ impl Container {
     #[flux_rs::spec(fn(&Self, &[[u8; _]]) -> Option<Chunk>)]
     pub(super) fn find(&self, wanted: &[Tag]) -> Option<Chunk> {
         wanted.iter().find_map(|tag| self.chunks.iter().find(|chunk| chunk.tag == *tag)).copied()
+    }
+
+    /// 区画 `chunk` の中身のうち、入れ物に収まる所。
+    ///
+    /// # 契約
+    /// - 後: 入れ物の終わりで切った中身 @test(sake::guests d3dreflect::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 区画は確かめた入れ物のもの (はみ出す所は切る)
+    #[flux_rs::spec(fn(&Self, Chunk) -> Body)]
+    pub(super) fn body(&self, chunk: Chunk) -> Body<'_> {
+        let rest = self.bytes.get(host_len(chunk.body)..).unwrap_or_default();
+        Body::new(rest.get(..host_len(chunk.size)).unwrap_or(rest), chunk.body)
+    }
+
+    /// 区画 `chunk` の中身の先頭から、入れ物の終わりまで。
+    ///
+    /// # 契約
+    /// - 後: 後ろの区画も含む残り @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 区画は確かめた入れ物のもの (はみ出す所は切る)
+    #[flux_rs::spec(fn(&Self, Chunk) -> Body)]
+    pub(super) fn onward(&self, chunk: Chunk) -> Body<'_> {
+        Body::new(self.bytes.get(host_len(chunk.body)..).unwrap_or_default(), chunk.body)
     }
 
     /// 区画 `chunk` の中身を、ゲストのメモリから読む。

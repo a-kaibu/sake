@@ -1,50 +1,33 @@
-//! LoadLibraryExW の旗と道の最後のエラー (`search_system32`・`Route::after`。測った名前の表は単体試験)、GetProcAddress の表の DLL の
+//! LoadLibraryExW の旗と初めての読み込みの最後のエラー (`measured_flags`・`first_load`。測った名前の表は単体試験)、GetProcAddress の表の DLL の
 //! 結果の決め方 (`lookup`)、DisableThreadLibraryCalls の答え (`thread_calls_answer`) の性質。ゲストの名前の読み込み、
 //! ハンドルの作り方、export の表そのものと Windows 実機との照合は guest/loadexw.c・guest/exports.c・
 //! guest/dynamic.c・guest/sysmisc.c の縦断試験。
 
-use super::routes::{After, LOAD_LIBRARY_SEARCH_SYSTEM32, Route, search_system32};
+use super::routes::{First, LOAD_LIBRARY_SEARCH_SYSTEM32, first_load, measured_flags};
 use super::{HandleKind, Lookup, ThreadCalls, lookup, thread_calls_answer};
 use crate::win::error::WinError;
 use super::{PathSource, TablePath, path_source};
 use crate::win::kernel32::library::{Unloaded, unloaded};
 
-fn any_after() -> After {
-    match kani::any::<u8>() % 3 {
-        0 => After::Keep,
-        1 => After::Set(WinError::any(kani::any())),
-        _ => After::Unmeasured,
-    }
+/// `bytes` の初めの任意の長さの名前 (UTF-8 でなければ無し)。
+fn short_name(bytes: &[u8; 7]) -> Option<&str> {
+    let len: usize = kani::any();
+    kani::assume(len <= bytes.len());
+    core::str::from_utf8(&bytes[..len]).ok()
 }
 
+/// 旗は 0 と 0x800 だけを受け取り、7 バイトまでの行き先の名前は combase と user32 だけが初めての読み込みで最後のエラーを変える。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(9)]
 fn load_ex_routes() {
     let flags: u32 = kani::any();
-    match search_system32(flags) {
-        Some(system32) => assert_eq!(system32, flags == LOAD_LIBRARY_SEARCH_SYSTEM32),
-        None => assert!(flags != 0 && flags != LOAD_LIBRARY_SEARCH_SYSTEM32),
-    }
-    // 旗ごとの最後のエラーは、その旗の欄。
-    let route = Route { name: "", target: "", system32: any_after(), plain: any_after() };
-    assert_eq!(route.after(true), route.system32);
-    assert_eq!(route.after(false), route.plain);
-}
-
-/// 読み込んだ後の最後のエラー: 変えないものはどちらでも変えず、決まった値はどちらでもその値、他の DLL による DLL は
-/// それがまだのときだけその値。任意の値。
-#[kani::proof]
-#[kani::unwind(1)]
-fn load_error_with_user32() {
-    use crate::win::api::{AfterLoad, Dll};
-    let loaded: bool = kani::any();
-    let value = WinError::any(kani::any());
-    assert!(AfterLoad::Kept.error(loaded).is_none());
-    assert_eq!(AfterLoad::Set(value).error(loaded), Some(value));
-    assert_eq!(AfterLoad::D3DX9.error(loaded), if loaded { None } else { Some(WinError::SXS_KEY_NOT_FOUND) });
-    assert_eq!(AfterLoad::Unless(Dll::D3d12, value).error(loaded), if loaded { None } else { Some(value) });
-    assert_eq!(AfterLoad::Unless(Dll::D3d12, value).companion(), Some(Dll::D3d12));
-    assert!(AfterLoad::Kept.companion().is_none() && AfterLoad::Set(value).companion().is_none());
+    assert_eq!(measured_flags(flags), flags == 0 || flags == LOAD_LIBRARY_SEARCH_SYSTEM32);
+    let bytes: [u8; 7] = kani::any();
+    let Some(target) = short_name(&bytes) else { return };
+    let first = first_load(target);
+    assert_eq!(first == First::Set(WinError::FILE_NOT_FOUND), target == "combase");
+    assert_eq!(first == First::Set(WinError::SXS_KEY_NOT_FOUND), target == "user32");
+    assert!(first == First::Keep || target == "combase" || target == "user32");
 }
 
 #[kani::proof]
@@ -135,9 +118,7 @@ fn full_name_fresh_errors() {
     assert_eq!(full_name_fresh("usp10"), FreshError::Kept);
     assert_eq!(full_name_fresh("user32"), FreshError::Set(WinError::SXS_KEY_NOT_FOUND));
     let bytes: [u8; 7] = kani::any();
-    let len: usize = kani::any();
-    kani::assume(len <= bytes.len());
-    let Ok(stem) = core::str::from_utf8(&bytes[..len]) else { return };
+    let Some(stem) = short_name(&bytes) else { return };
     let got = full_name_fresh(stem);
     if stem != "version" && stem != "usp10" && stem != "user32" {
         assert_eq!(got, FreshError::Unmeasured);

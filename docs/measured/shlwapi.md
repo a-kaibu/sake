@@ -1,5 +1,11 @@
 # shlwapi の測った規則
 
+## PathCanonicalizeW・PathFileExistsW (guest/pathcanon.golden・pathcanon5.golden・attrex.golden、808)
+
+- 結果が空なら `\`、`X:` だけなら `X:\`。終わりの点は `*` の後でなければ落とす。`\\?\X:` の `\\?\` は外す。
+- 260 単位以上の結果は空の文字列と FALSE、ERROR_FILENAME_EXCED_RANGE (0xCE)。どちらかが NULL なら ERROR_INVALID_PARAMETER。
+- PathFileExistsW の NULL は FALSE で最後のエラーを変えない。他は GetFileAttributesW と同じエラー。
+
 ## SHAutoComplete (guest/comboedit.golden、808、2026-12-20)
 
 - COM を初期化していないスレッドで、ダイアログの ComboBox の中の Edit に SHAutoComplete(Edit, SHACF_FILESYS_ONLY) を呼ぶと E_OUTOFMEMORY (0x8007000E) を返し、最後のエラーを 298 (ERROR_TOO_MANY_POSTS) にする (二度の実行で同じ)。
@@ -39,13 +45,27 @@
 
 格子: 6 字 (`a` `\` `/` `:` `.` と A の 0x83 / W の U+30BD) を長さ 0 から 4 まで並べた全ての文字列 1555 個と手で選んだ文字列を、'x' で埋めた 300 単位のバッファに写して各関数に通し、返り値と書き換えたバッファを全て書く。W の出力は CI と 808 でバイトまで同じ。A は 1252 (pathgrid.golden) と 932 (pathgrid.ja-golden、808 の出力の SHA256 で全体を確かめた) で、932 の行は 2 バイトの字の 2 バイト目の 0x5C を区切りとしないところだけ違う。規則の本体は crates/sake/src/win/shlwapi/path/rules.rs (rules/tests.rs が三つの格子と全ての行で照らす)。
 
-- 最後のエラー: W は変えない。A はプロセスで初めて空でない文字列に呼んだときに一度だけ ERROR_SXS_KEY_NOT_FOUND (0x36B7) にする。808 では PathRemoveFileSpecA の初めの呼び出し、CI では PathRemoveFileSpecA の後の PathFindFileNameA で変わる (格子は二つ続けて呼んでから warm の行に書く)。空の文字列では変えない。
+- 最後のエラー: W は変えない。A はプロセスで初めて文字列の字を歩いたときに一度だけ ERROR_SXS_KEY_NOT_FOUND (0x36B7) にする (guest/pathwarm.c: 27 個の関数と 25 個の文字列の組ごとに新しいプロセスで一度呼ぶ、808)。空の文字列では歩かない。PathIsRoot・PathSkipRoot・PathIsUNCServer・PathIsUNCServerShare は `\\名前` のときだけ、PathStripToRoot は根があるときだけ、PathFindNextComponent は初めが `\` でないとき、PathIsFileSpec は初めが `\` でも `:` でもないとき、PathQuoteSpaces は初めが空白でないときに歩く。PathIsRelative・PathIsUNC・PathGetDriveNumber・PathUnquoteSpaces は歩かない。 CI の英語版 Windows Server 2025 (1252) は PathRemoveFileSpecA・PathCanonicalizeA が長い文字列で、PathFindNextComponentA・PathQuoteSpacesA と `\\名前` の四つがいつも変えないなど、変える組が少ない (scripts/ci/windows-2025/pathwarm.diff)。
 - A は `\\?\` の接頭辞を知らない (PathIsUNC・PathIsRoot・PathStripToRoot・PathSkipRoot・PathIsUNCServer・PathIsUNCServerShare は `\\?` で始まる文字列を UNC でも根でもないとする)。W は `\\?\X:`・`\\?\UNC\`・`\\?\Volume{GUID}` (名前の ASCII の大小と GUID の 16 進の字の大小はどの組でも根。GUID は 8-4-4-4-12 で `}` で閉じ、続く `\` までが根。`\\.\Volume{..}` は UNC) を根とする。
 - ドライブの文字: PathIsRelative と PathGetDriveNumber は ASCII の英字だけ。W の根の関数 (PathRemoveFileSpec・PathStripToRoot・PathSkipRoot・PathIsRoot) は U+00C0 から U+00FF も (× と ÷ の他)。ª µ º Ā ı ſ α А Ⅰ K Ⓐ ア 一 Ａ ａ は根でない。
 - PathFindFileName: 区切りは `\` `/` と、区切りで分けた部分に一つだけある `:`。次の字が区切りでも終わりでもない最後の区切りの次。
 - PathAddBackslash は長さ 259 以上で NULL。PathQuoteSpaces は長さ + 3 が 260 以上で FALSE。PathAddExtension の NULL の拡張子は `.exe`。
 - PathRemoveArgs: `"` の外の初めの空白を 0 にし、引数があれば引数の前までの空白を全て 0 にする (`   ` は初めだけ 0)。
 - PathIsUNCServer は `\\?` を偽、W の `\\?\UNC\server` を真とする。
+
+## パスをつなぐ関数と先を調べる関数の A と W (guest/pathjoin.h・pathpfx.h・attrlong.c、808 の日本語版 Windows 11、2026-12-22)
+
+格子: 4 字の長さ 0 から 5 の全ての文字列、5 字の長さ 0 から 2 の文字列の全ての組、手で選んだ組と長さ (pathjoin.h)、`\\?\` などの接頭辞とドライブの文字の行 (pathpfx.h)。出力の先は毎回 'x' で埋めて、終わりの 0 より後ろに残る単位まで書き出す。W と A (932) の出力は 808 と SHA-256 で同じ。規則の本体は crates/sake/src/win/shlwapi/path/rules/join.rs。
+
+- PathCanonicalize は `\` で分けた部分を順に写し、部分ごとに終わりの 0 を書く。`.` は前の `\` を外し、`..` は前の部分も外す。外した単位は消さないので、終わりの 0 より後ろに残る。
+- 根 (`\`・`\\`・`X:\`、W の `\\?\Volume{GUID}\`) では、`.` と `..` を後ろの `\` ごと飛ばす。A の `\\名前\..` は `\\` まで戻る。
+- 終わりの `.` は全て落とす。ただし `*` のすぐ後の `.` は残す。空になれば `\`、`X:` だけになれば `X:\` (A は ASCII の英字だけ、W はどの字でも)。
+- W は `\\?\X:` を `X:` に、`\\?\UNC\` を `\\` にしてから畳む。A は接頭辞を知らない。
+- 部分が 256 単位を越えれば、先頭を 0 にして FALSE。259 単位に収まらない部分は、収まる所まで書いてから先頭を 0 にして FALSE。収まらない `\` は、W は FALSE、A は書かずに続ける。
+- PathCombine: 片方が空なら他方だけを、右が相対なら `\` でつないだものを、右が `\` 一つで始まれば左の根につないだものを、他は右だけを畳む。左に根が無ければ先頭を 0 にして FALSE。
+- PathAppend は、右が UNC (W は `\\?\` で始まる名前も) でなければ初めの `\` を全て外してから PathCombine と同じにつなぐ。
+- PathIsDirectory と PathFileExists は GetFileAttributes と同じ見方をし、無い名前の最後のエラーも同じ。PathIsDirectory の真は 0x10。
+- 長い名前 (GetFileAttributes の A と W、PathFileExistsA): 現在のディレクトリとつないだ長さが 259 を越えれば ERROR_PATH_NOT_FOUND (`.` と `..` は畳む前の長さで数える)。収まっていて、一つの部分が 255 字を越えれば ERROR_INVALID_NAME (123)。
 
 ## 小さい関数 (guest/shlmisc.c、CI の英語版 Windows Server と 808 の日本語版 Windows 11、2026-12-22)
 

@@ -57,7 +57,7 @@ pub(super) enum FreshError {
 }
 
 /// 表の DLL `stem` を完全な名前で初めて読み込んだときの最後のエラー。Windows 実機 (guest/loadfull.golden) は
-/// version.dll と usp10.dll (guest/loadusp.golden) では変えず、user32.dll では ERROR_SXS_KEY_NOT_FOUND にする (名前だけで初めて読み込むと 0 にする)。
+/// version.dll と usp10.dll (guest/loadusp.golden) では変えず、user32.dll では ERROR_SXS_KEY_NOT_FOUND にする。
 ///
 /// # 契約
 /// - 後: version と usp10 は変えない、user32 は ERROR_SXS_KEY_NOT_FOUND、他は測っていない @test(sake::guests loadfull::the_default_host_matches_windows) @test(sake::guests loadusp::the_default_host_matches_windows) @kani(full_name_fresh_errors)

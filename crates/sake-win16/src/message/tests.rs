@@ -35,6 +35,11 @@ fn arguments_move_as_the_headers_say() {
         // WM_CTLCOLOR: 種類は MSGBOX 0、EDIT 1、LISTBOX 2、BTN 3、DLG 4、SCROLLBAR 5、STATIC 6
         ([0x0132, DEVICE, WINDOW], (0x0019, 0x400, 0x0000_0234)),
         ([0x0138, DEVICE, WINDOW], (0x0019, 0x400, 0x0006_0234)),
+        // 3.1 より後のもの: WM_STYLECHANGING (GWL_STYLE、番地はそのまま)、WM_SETICON、WM_CONTEXTMENU、WM_CAPTURECHANGED
+        ([0x007C, 0xFFFF_FFF0, 0x0019_FE00], (0x007C, 0xFFF0, 0x0019_FE00)),
+        ([0x0080, 1, DEVICE], (0x0080, 1, 0x400)),
+        ([0x007B, WINDOW, 0x0011_0022], (0x007B, 0x234, 0x0011_0022)),
+        ([0x0215, 0, WINDOW], (0x0215, 0, 0x234)),
         // 数だけのもの
         ([0x0005, 1, 0x0140_0280], (0x0005, 1, 0x0140_0280)),
         ([0x0201, 1, 0x0140_0280], (0x0201, 1, 0x0140_0280)),
@@ -59,6 +64,8 @@ fn structures_are_named() {
         (0x0046, 0, Shape::Struct(layout::POSITION)),
         (0x0083, 0, Shape::Struct(layout::RECT)),
         (0x0083, 1, Shape::Sizes),
+        (0x0214, 1, Shape::Struct(layout::RECT)),
+        (0x0216, 0, Shape::Struct(layout::RECT)),
     ];
     let mut names = Handles::default();
     for (message, word, expected) in cases {
@@ -72,12 +79,12 @@ fn structures_are_named() {
 #[test]
 fn unlisted_messages_are_refused() {
     let mut names = Handles::default();
-    // 32 ビットに WM_CTLCOLOR は無く、WM_MOUSEWHEEL と 16 ビットを超える番号は 16 ビットの形を持たない。
-    for message in [0x0019, 0x020A, 0x1_0001] {
+    // 32 ビットに WM_CTLCOLOR は無く、WM_COPYDATA (プロセスの間の番地) と 16 ビットを超える番号は 16 ビットの形を持たない。
+    for message in [0x0019, 0x004A, 0x1_0001] {
         assert_eq!(narrow(&mut names, Wide { message, word: 0, long: 0 }), Err(Refused::Unlisted), "{message:#x}");
     }
     // 種類は七つだけで、種類ごとの番号は 16 ビットに無い。
-    for (message, long) in [(0x0019, 0x0007_0000), (0x0132, 0), (0x020A, 0)] {
+    for (message, long) in [(0x0019, 0x0007_0000), (0x0132, 0), (0x004A, 0)] {
         assert_eq!(widen(&names, Thin { message, word: 0, long }), Err(Refused::Unlisted), "{message:#x}");
     }
     assert_eq!((0x9_0000..0xF_0000).step_by(4).take_while(|value| names.narrow(*value).is_some()).count(), 0x3F81);
@@ -87,8 +94,16 @@ fn unlisted_messages_are_refused() {
     assert_eq!(names.wide(0x2000), DEVICE);
 }
 
+/// ホイールの回った量は 16 ビットの wParam に入らず、ボタンの状態だけが届く。
+#[test]
+fn wheel_messages_keep_the_buttons() {
+    let mut names = Handles::default();
+    let wheel = Wide { message: 0x020A, word: 0x0078_0004, long: 0x0011_0022 };
+    assert_eq!(narrow(&mut names, wheel), Ok(Thin { message: 0x020A, word: 4, long: 0x0011_0022 }));
+}
+
 #[test]
 fn some_answers_are_handles() {
     let handles: Vec<u32> = (0..0x1_0000).filter(|message| answers_handle(*message)).collect();
-    assert_eq!(handles, [0x31, 0x37, 0x132, 0x133, 0x134, 0x135, 0x136, 0x137, 0x138]);
+    assert_eq!(handles, [0x31, 0x37, 0x7F, 0x80, 0x132, 0x133, 0x134, 0x135, 0x136, 0x137, 0x138]);
 }

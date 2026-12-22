@@ -86,7 +86,7 @@ pub(in crate::win) struct Mutexes {
 /// - 後: `key` の新しいハンドルで、ハンドルの数が一つ増える @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを入れた後で数えられなければ止まる
-fn another_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Handle, End> {
+pub(super) fn another_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Handle, End> {
     // 合図はハンドルごとに保持する (別のプロセスが開いた mutex は、作ったプロセスが終わっても残る)。
     let process = ctx.process();
     let signal = ctx.dll().mutexes.table.get(&key).ok_or(state("開く mutex の状態が無い"))?.signal;
@@ -128,7 +128,7 @@ fn create_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u3
     if security != 0 {
         return Err(unsupported(api, Kernel32Case::SecurityAttributesGiven));
     }
-    let name = name.given();
+    let name = name.given(api)?;
     match name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
         Some(Shared::Mutex(key)) => {
             let handle = another_handle(ctx, key)?;
@@ -182,6 +182,7 @@ fn open_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, access: u32, i
     let error = match name {
         Name::Null => WinError::INVALID_PARAMETER,
         Name::Empty => WinError::INVALID_HANDLE,
+        Name::MissingDirectory => return Err(unsupported(api, Kernel32Case::NameWithBackslash)),
         Name::Text(text) => match ctx.dll().objects.find(&text) {
             None => WinError::FILE_NOT_FOUND,
             Some(Shared::Event(_) | Shared::Semaphore(_) | Shared::Section(_)) => WinError::INVALID_HANDLE,

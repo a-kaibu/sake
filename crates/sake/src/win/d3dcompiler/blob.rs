@@ -11,7 +11,7 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3dcompilerCase;
 use crate::win::ctx::Ctx;
-use crate::win::ole32::com::{IID_IUNKNOWN, S_OK, guid};
+use crate::win::ole32::com::{IID_IUNKNOWN, S_OK, guid, wanted_iid};
 
 use super::{D3dcompiler, needs, vtables};
 
@@ -101,7 +101,7 @@ pub(super) fn answers(wanted: &[u8; 16]) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
     blob(ctx, "ID3DBlob::QueryInterface", this)?;
-    let wanted = match ctx.wanted_or_raise(iid, out)? {
+    let wanted = match wanted_iid(ctx, iid, out)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };

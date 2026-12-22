@@ -85,7 +85,7 @@ pub trait Arch: Target {
     /// 浮動小数点の不正確の印。印の無いうちは、誤差の無い計算だけをブロックの中で終わらせる持ち上げにする。
     ///
     /// # 契約
-    /// - 後: `cpu` の印が立っているか、持ち上げが印を区別しない CPU なら [`Rounding::Rounded`] @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding)
+    /// - 後: `cpu` の印が立っているなら [`Rounding::Rounded`] @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding) @test(arm64_floats_stay_translated_before_and_after_the_first_rounding)
     fn rounding(cpu: &Self::Cpu) -> Rounding;
     /// ブロックの形が、[`Arch::lift`] へ渡した `rounding` によるか。
     ///

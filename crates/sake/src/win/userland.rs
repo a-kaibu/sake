@@ -34,7 +34,7 @@ const TEB_TICK_COUNT: u32 = 0xB4;
 const TEB_TIME_MILLIS: u32 = 0xB8;
 
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
-pub(super) const IN_GUEST: [(Dll, &str); 29] = [
+pub(super) const IN_GUEST: [(Dll, &str); 39] = [
     (Dll::Kernel32, "EnterCriticalSection"),
     (Dll::Kernel32, "TryEnterCriticalSection"),
     (Dll::Kernel32, "LeaveCriticalSection"),
@@ -62,6 +62,16 @@ pub(super) const IN_GUEST: [(Dll, &str); 29] = [
     (Dll::Kernel32, "InitOnceExecuteOnce"),
     (Dll::Kernel32, "InitOnceBeginInitialize"),
     (Dll::Kernel32, "InitOnceComplete"),
+    (Dll::Kernel32, "QueueUserWorkItem"),
+    (Dll::Kernel32, "CreateTimerQueue"),
+    (Dll::Kernel32, "CreateTimerQueueTimer"),
+    (Dll::Kernel32, "ChangeTimerQueueTimer"),
+    (Dll::Kernel32, "DeleteTimerQueueTimer"),
+    (Dll::Kernel32, "DeleteTimerQueueEx"),
+    (Dll::Kernel32, "DeleteTimerQueue"),
+    (Dll::Kernel32, "RegisterWaitForSingleObject"),
+    (Dll::Kernel32, "UnregisterWait"),
+    (Dll::Kernel32, "UnregisterWaitEx"),
     (Dll::Winmm, "timeGetTime"),
     (Dll::User32, "PeekMessageA"),
 ];
@@ -133,7 +143,7 @@ mod tests {
     #[test]
     fn every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables() {
         let bytes = super::super::modules::runtime(USERLAND).unwrap();
-        let image = crate::pe::parse_dll(bytes).unwrap();
+        let image = crate::pe::parse_dll::<u32>(bytes).unwrap();
         for (dll, name) in IN_GUEST {
             assert!(image.exports.by_name(name).is_some(), "{name} を kernelbase.dll が export しない");
             assert!(in_guest(dll.name(), &Symbol::Name(name.to_owned())));

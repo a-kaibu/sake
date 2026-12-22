@@ -186,7 +186,7 @@ pub fn dependencies(repo: &Repo, report: &mut Report) {
         }
         let sections: Vec<&str> = ["dependencies", "build-dependencies"].into_iter().chain(targets).collect();
         for section in sections {
-            for (line, dep) in crate::rules::entries(text, section) {
+            for (line, dep) in crate::manifest::entries(text, section) {
                 let optional = component.optional.contains(&dep) && text.lines().nth(line.saturating_sub(1)).is_some_and(|entry| entry.contains("optional = true"));
                 if !component.dependencies.contains(&dep) && !optional {
                     report.add(path, line, format!("[{section}] の `{dep}`: architecture.toml が許す依存は {:?} だけ", component.dependencies));
@@ -513,7 +513,7 @@ pub(crate) const HOST_IO_BREAKS: [fn(&mut Repo); 16] = [
     // 外の関数を宣言するモジュールを io_paths から外す。
     |repo| repo.edit(ARCHITECTURE, |text| text.replace("io_paths = [\"crate::imports\"]", "io_paths = []")),
     // host.rs が包み (crate::imports) を使うのは、表が host_io に書いているから。
-    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"src/engine.rs\", \"src/host.rs\", \"src/imports.rs\", \"tests/common/mod.rs\", \"tests/mac.rs\", \"tests/node.rs\"]", "host_io = [\"src/engine.rs\", \"src/imports.rs\", \"tests/common/mod.rs\", \"tests/mac.rs\", \"tests/node.rs\"]")),
+    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"src/engine.rs\", \"src/host.rs\", ", "host_io = [\"src/engine.rs\", ")),
 ];
 
 /// ARCH003 の壊し方。
