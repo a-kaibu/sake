@@ -435,13 +435,6 @@ static void from_rectangles(void) {
     }
 }
 
-static void refused(const char *name, DWORD status) {
-    say(name);
-    say("=");
-    say_status(status);
-    end_line();
-}
-
 static void refusals(void) {
     GPOBJ matrix = NULL;
     GPOBJ none = (GPOBJ)UNSET;

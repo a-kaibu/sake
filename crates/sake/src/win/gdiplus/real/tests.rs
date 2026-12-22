@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_cpu::ieee::{self, Mode, Size};
 
-use super::Real;
+use super::{Double, Real};
 
 /// 数のビット列。0・無限大・NaN・非正規化数・境の数がよく出る。
 fn bits() -> impl Strategy<Value = u32> {
@@ -26,5 +26,17 @@ proptest! {
         let error = |bits: u32| (f64::from(f32::from_bits(bits)) - nearest).abs();
         let got = Real::from_int(whole).bits();
         prop_assert!(error(got) <= error(got.wrapping_add(1)) && error(got) <= error(got.wrapping_sub(1)));
+    }
+
+    #[test]
+    fn double_arithmetic_matches_the_host(a in bits(), b in bits(), c in bits()) {
+        let host = |value: u32| f64::from(f32::from_bits(value));
+        let same = |got: Real, want: f64| {
+            let single = ieee::convert(Size::Double, Size::Single, want.to_bits(), Mode::NEAREST).bits;
+            u64::from(got.bits()) == single || f32::from_bits(got.bits()).is_nan() && want.is_nan()
+        };
+        let [x, y, z] = [a, b, c].map(|value| Double::of(Real::from_bits(value)));
+        prop_assert!(same((x * y + z).real(), host(a) * host(b) + host(c)));
+        prop_assert!(same((x / y + -z).real(), host(a) / host(b) - host(c)));
     }
 }
