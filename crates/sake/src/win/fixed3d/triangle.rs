@@ -143,7 +143,7 @@ impl Brush<'_> {
         let [columns, rows] = self.window.clone();
         for row in cover.rows(rows) {
             for column in cover.span(row, columns.clone()) {
-                self.dot(target, [column, row], &surface.spot([column, row]));
+                self.dot(target, [column, row], &surface.spot([column, row], self.base));
             }
         }
     }
