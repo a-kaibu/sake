@@ -1,7 +1,8 @@
-//! CPU の状態: 16 個の 64 ビットの汎用レジスタ、RIP、フラグ、FS・GS の基底。
+//! CPU の状態: 16 個の 64 ビットの汎用レジスタ、RIP、フラグ、FS・GS の基底、16 個の 128 ビットの XMM レジスタと MXCSR。
 
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
+use sake_cpu::sse::Mxcsr;
 
 /// オペランドの幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -184,6 +185,24 @@ impl Reg {
     }
 }
 
+/// XMM レジスタの番号 (0 から 15)。
+#[flux_rs::refined_by(n: int)]
+#[flux_rs::invariant(0 <= n && n < 16)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct XmmReg(#[flux_rs::field({u8[n] | n < 16})] u8);
+
+impl XmmReg {
+    /// 番号の下 4 ビットのレジスタ。
+    ///
+    /// # 契約
+    /// - 後: 番号が `bits` を 16 で割った余りのレジスタ @flux @test(registers_follow_their_encoding)
+    #[must_use]
+    #[flux_rs::spec(fn(bits: u8) -> XmmReg[bits % 16])]
+    pub const fn from_bits(bits: u8) -> XmmReg {
+        XmmReg(bits % 16)
+    }
+}
+
 /// 上位のバイトを持つレジスタ (REX の無い命令の番号 4 から 7)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ByteHigh {
@@ -269,19 +288,23 @@ pub struct Cpu {
     pub fs_base: u64,
     /// GS の基底。
     pub gs_base: u64,
+    /// 番号の順の XMM レジスタ (小さい順のバイトの 128 ビットの値)。
+    xmm: [u128; 16],
+    /// SSE の制御と状態のレジスタ。
+    pub mxcsr: Mxcsr,
 }
 
 impl Cpu {
     /// 全てのレジスタが 0 で、`rip` から始まる状態。
     ///
     /// # 契約
-    /// - 後: 汎用レジスタと基底が 0、RIP が `rip`、フラグが初期値 @test(registers_follow_their_encoding)
+    /// - 後: 汎用レジスタ・基底・XMM レジスタが 0、RIP が `rip`、フラグと MXCSR が初期値 @test(registers_follow_their_encoding)
     ///
     /// 篩型で絞らない: どの番地からでも始めうる
     #[must_use]
     #[flux_rs::spec(fn(u64) -> Cpu)]
     pub const fn new(rip: u64) -> Cpu {
-        Cpu { regs: [0; 16], rip, flags: Flags::INITIAL, fs_base: 0, gs_base: 0 }
+        Cpu { regs: [0; 16], rip, flags: Flags::INITIAL, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: Mxcsr::INIT }
     }
 
     /// レジスタの 64 ビットの値。
@@ -340,6 +363,32 @@ impl Cpu {
             Reg::R13 => self.regs[13] = value,
             Reg::R14 => self.regs[14] = value,
             Reg::R15 => self.regs[15] = value,
+        }
+    }
+
+    /// XMM レジスタの値。
+    ///
+    /// # 契約
+    /// - 後: `reg` の値 @test(registers_follow_their_encoding)
+    ///
+    /// 篩型で絞らない: XMM の値は全てのビットの並び
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, XmmReg) -> u128)]
+    pub fn xmm(&self, reg: XmmReg) -> u128 {
+        self.xmm.get(usize::from(reg.0)).copied().unwrap_or(0)
+    }
+
+    /// XMM レジスタの値を書く。
+    ///
+    /// # 契約
+    /// - 後: `reg` が `value`、他は同じ @test(registers_follow_their_encoding)
+    /// - 変える: self.xmm
+    ///
+    /// 篩型で絞らない: XMM の値は全てのビットの並び
+    #[flux_rs::spec(fn(&mut Self, XmmReg, u128))]
+    pub fn set_xmm(&mut self, reg: XmmReg, value: u128) {
+        if let Some(slot) = self.xmm.get_mut(usize::from(reg.0)) {
+            *slot = value;
         }
     }
 
@@ -442,6 +491,15 @@ mod tests {
         for (value, reg) in (0x0102_0304_0506_0700..).zip(Reg::ALL) {
             assert_eq!(cpu.reg(reg), value);
         }
+        for bits in 0u8..16 {
+            assert_eq!(XmmReg::from_bits(bits + 16), XmmReg::from_bits(bits));
+            assert_eq!(cpu.xmm(XmmReg::from_bits(bits)), 0);
+            cpu.set_xmm(XmmReg::from_bits(bits), u128::from(bits) << 100 | 7);
+        }
+        for bits in 0u8..16 {
+            assert_eq!(cpu.xmm(XmmReg::from_bits(bits)), u128::from(bits) << 100 | 7);
+        }
+        assert_eq!(cpu.mxcsr, Mxcsr::INIT);
     }
 
     #[test]

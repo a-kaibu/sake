@@ -261,6 +261,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             }
             Op::Str { op, width, rep, seg, addr } => self.string(op, width, rep, seg, addr),
             Op::Nop => Ok(Done::NOTHING),
+            Op::Sse(op) => self.sse(op),
             Op::Cpuid => {
                 let table = super::cpuid::leaf(low32(self.old.reg(Reg::Rax)));
                 for (reg, value) in [Reg::Rax, Reg::Rbx, Reg::Rcx, Reg::Rdx].into_iter().zip(table) {
@@ -276,7 +277,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             }
             Op::Trap(trap) => match trap {
                 Trap::Breakpoint | Trap::Interrupt(_) | Trap::SingleStep => Ok(Done::after(Exit::Trap(trap))),
-                Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Stack => Err(Exit::Trap(trap)),
+                Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Stack | Trap::SimdError(_) => Err(Exit::Trap(trap)),
             },
         }
     }

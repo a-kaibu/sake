@@ -5,7 +5,7 @@ use crate::state::{Reg, RegBits, RegRef, Width};
 
 mod mmx;
 mod one_byte;
-mod sse;
+pub mod sse;
 mod two_byte;
 mod x87;
 

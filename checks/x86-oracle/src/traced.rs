@@ -7,6 +7,9 @@ use std::ptr::NonNull;
 
 use crate::PAGE;
 
+/// 整数の割り算の例外を表す SIGFPE の `si_code` (Linux の asm-generic/siginfo.h)。
+const FPE_INTDIV: libc::c_int = 1;
+
 /// 子の決まった番地に置く頁の並び。
 #[derive(Clone, Copy, Debug)]
 pub struct Map {
@@ -46,6 +49,8 @@ pub struct State {
     pub flags: u64,
     pub fs_base: u64,
     pub gs_base: u64,
+    pub xmm: [u128; 16],
+    pub mxcsr: u32,
 }
 
 /// 一命令進めた後に止まった理由。
@@ -63,6 +68,8 @@ pub enum Stop {
     Stack,
     /// 割り算の例外 (#DE)。
     Divide,
+    /// SSE の浮動小数点の例外 (#XM)。
+    Simd,
     /// 定義されていない命令 (#UD)。
     Invalid,
 }
@@ -74,6 +81,9 @@ pub struct Traced {
     pages: [NonNull<u8>; MAPS.len()],
 }
 
+/// 子に [`MAPS`] の他の頁を残さない番地の範囲の終わり (4 GiB)。
+const LOW: usize = 1 << 32;
+
 /// 共有の頁を作る。
 fn shared(len: usize) -> NonNull<u8> {
     // SAFETY: 新しい無名のマッピングを求めるだけで、既存のメモリには触れない。
@@ -82,15 +92,19 @@ fn shared(len: usize) -> NonNull<u8> {
     NonNull::new(page.cast()).expect("mmap は null を返さない")
 }
 
-/// 子の側: 共有の頁を決まった番地へ移し、親を待って止まる。確保もロックもせず、失敗したら終わる。
+/// 子の側: 親から引き継いだ低い番地の頁を全て外し、共有の頁を決まった番地へ移し、親を待って止まる。親の他の試験は 32 ビットの
+/// 番地に頁を作るので、残すと、無いはずの番地への書き込みが成功する。確保もロックもせず、失敗したら終わる。
 ///
 /// # Safety
 ///
 /// fork した直後の子だけが呼ぶ。
 unsafe fn stand_by(pages: &[NonNull<u8>; MAPS.len()]) -> ! {
-    // SAFETY: 子の番地空間だけを変える。mremap は MAPS の番地に既にあった対応づけを置き換えるが、子はこの後
+    // SAFETY: 子の番地空間だけを変える。実行ファイル・スタック・ヒープ・共有の頁は 4 GiB より上にある (位置独立の実行ファイル)。mremap は MAPS の番地に既にあった対応づけを置き換えるが、子はこの後
     // その番地のほかの内容を使わない。
     unsafe {
+        if libc::munmap(std::ptr::null_mut(), LOW) != 0 {
+            libc::_exit(5);
+        }
         for (map, page) in MAPS.iter().zip(pages) {
             let to = map.at as *mut libc::c_void;
             let moved = libc::mremap(page.as_ptr().cast(), map.len, map.len, libc::MREMAP_MAYMOVE | libc::MREMAP_FIXED, to);
@@ -114,6 +128,7 @@ impl Traced {
     #[must_use]
     pub fn new() -> Traced {
         let pages = MAPS.map(|map| shared(map.len));
+        assert!(pages.iter().all(|page| page.as_ptr() as usize >= LOW) && Traced::new as fn() -> Traced as usize >= LOW, "子が外す範囲に、子の使う頁がある");
         // SAFETY: 子は stand_by だけを呼び、確保もロックもせずに終わる。
         let child = unsafe { crate::start_child(|| stand_by(&pages)) };
         let traced = Traced { child, pages };
@@ -147,6 +162,14 @@ impl Traced {
             regs.r15,
         ] = state.regs;
         (regs.rip, regs.eflags, regs.fs_base, regs.gs_base) = (state.rip, state.flags, state.fs_base, state.gs_base);
+        // SAFETY: 整数だけの構造体で、全て 0 は正しい値。
+        let mut float: libc::user_fpregs_struct = unsafe { std::mem::zeroed() };
+        self.request(libc::PTRACE_GETFPREGS, (&raw mut float).cast());
+        for (words, value) in float.xmm_space.as_chunks_mut::<4>().0.iter_mut().zip(state.xmm) {
+            *words = [value, value >> 32, value >> 64, value >> 96].map(|word| (word & 0xFFFF_FFFF) as u32);
+        }
+        float.mxcsr = state.mxcsr;
+        self.request(libc::PTRACE_SETFPREGS, (&raw mut float).cast());
         // システムコールの途中ではない (やり直しをさせない)。
         regs.orig_rax = u64::MAX;
         self.request(libc::PTRACE_SETREGS, (&raw mut regs).cast());
@@ -157,6 +180,11 @@ impl Traced {
         let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
         self.request(libc::PTRACE_GETSIGINFO, (&raw mut info).cast());
         self.request(libc::PTRACE_GETREGS, (&raw mut regs).cast());
+        self.request(libc::PTRACE_GETFPREGS, (&raw mut float).cast());
+        for (words, value) in float.xmm_space.as_chunks::<4>().0.iter().zip(&mut state.xmm) {
+            *value = words.iter().rev().fold(0, |value, word| value << 32 | u128::from(*word));
+        }
+        state.mxcsr = float.mxcsr;
         state.regs = [
             regs.rax, regs.rcx, regs.rdx, regs.rbx, regs.rsp, regs.rbp, regs.rsi, regs.rdi, regs.r8, regs.r9, regs.r10, regs.r11, regs.r12, regs.r13, regs.r14,
             regs.r15,
@@ -171,7 +199,8 @@ impl Traced {
             // SAFETY: SIGSEGV の siginfo は番地を持つ。
             (libc::SIGSEGV, false) => Stop::Page(unsafe { info.si_addr() } as u64),
             (libc::SIGBUS, _) => Stop::Stack,
-            (libc::SIGFPE, _) => Stop::Divide,
+            (libc::SIGFPE, _) if info.si_code == FPE_INTDIV => Stop::Divide,
+            (libc::SIGFPE, _) => Stop::Simd,
             (libc::SIGILL, _) => Stop::Invalid,
             (signal, _) => panic!("思わぬ信号 {signal} (si_code {})", info.si_code),
         }

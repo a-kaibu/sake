@@ -244,10 +244,6 @@ sake-cpu context::tests::a_saved_context_restores_the_same_fpu
 sake-cpu decode::tests::eight_bit_immediates_are_sign_extended_then_cut_to_the_width
 sake-cpu decode::tests::modrm_and_sib_fields_come_from_their_bit_positions
 sake-cpu decode::x87::tests::compare_fields_pop_only_for_the_odd_number
-sake-cpu exec::sse::lanes::tests::packs_saturate_each_lane_into_half_the_width
-sake-cpu exec::sse::lanes::tests::shuffles_pick_lanes_by_two_bit_fields
-sake-cpu exec::sse::lanes::tests::sums_of_absolute_differences_cover_each_eight_bytes
-sake-cpu exec::sse::lanes::tests::unpacks_interleave_the_low_or_high_halves
 sake-cpu exec::x87::env::tests::images_hold_exactly_eight_registers_after_the_environment
 sake-cpu f80::bcd::tests::bcd_round_trips_and_follows_the_measured_rules
 sake-cpu f80::bcd::tests::bcd_values_round_trip
@@ -281,6 +277,10 @@ sake-cpu fpu::lazy::tests::lazy_c1_is_what_the_reference_writes
 sake-cpu fpu::tests::empty_bits_and_the_top_field_are_per_register
 sake-cpu fpu::tests::fpu_registers_follow_the_stack_top
 sake-cpu fpu::tests::x87_parts_round_trip
+sake-cpu sse::lanes::tests::packs_saturate_each_lane_into_half_the_width
+sake-cpu sse::lanes::tests::shuffles_pick_lanes_by_two_bit_fields
+sake-cpu sse::lanes::tests::sums_of_absolute_differences_cover_each_eight_bytes
+sake-cpu sse::lanes::tests::unpacks_interleave_the_low_or_high_halves
 sake-cpu sse::tests::each_xmm_register_holds_its_own_value
 sake-cpu state::tests::registers_parts_and_flags_read_back_what_was_written
 sake-cpu state::tests::sign_extension_and_parts_match_integer_conversions
