@@ -16,6 +16,8 @@
 //! - 刻んだ線の Static は [`static_edge`] だけ。像の Static は像をそのまま写す。
 //! - 進み具合の棒 (PBS_SMOOTH) は [`static_edge`] の中に [`progress_ops`]。
 
+use core::num::NonZeroU64;
+
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::{Op, Smoothing, TextSize, edges};
 use crate::win::gdi32::surface::{Area, Rgb};
@@ -403,14 +405,11 @@ pub fn rich_frame(area: Area) -> Vec<Op> {
 #[flux_rs::spec(fn(u32, i32, i32, i32) -> i64)]
 #[must_use]
 pub fn progress_length(room: u32, low: i32, high: i32, pos: i32) -> i64 {
-    let whole = i64::from(high).saturating_sub(i64::from(low));
-    if whole <= 0 {
-        return 0;
-    }
-    let done = i64::from(pos.clamp(low, high)).saturating_sub(i64::from(low));
-    let nearest = i64::from(room).saturating_mul(done).saturating_add(whole.wrapping_div(2)).wrapping_div(whole);
-    let most = i64::from(room.saturating_sub(1));
-    if nearest < most { nearest } else { most }
+    let Some(whole) = NonZeroU64::new(u64::from(high.abs_diff(low))).filter(|_| low < high) else { return 0 };
+    let done = u64::from(pos.clamp(low, high).abs_diff(low));
+    let nearest = u64::from(room).saturating_mul(done).saturating_add(whole.get() >> 1) / whole;
+    let most = room.saturating_sub(1);
+    i64::from(u32::try_from(nearest).map_or(most, |nearest| nearest.min(most)))
 }
 
 /// クライアントの大きさ `(width, height)` の、滑らかな進み具合の棒の絵。棒は縁から 1 だけ内にある。

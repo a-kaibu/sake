@@ -360,7 +360,7 @@ user_display_settings	4	任意の 32 ビットの番号。名前の比較とゲ�
 user_edit_selection	1	全ての 32 ビットの長さと、二度の EM_SETSEL の全ての引数
 user_end_paint	1	EndPaint の DC の全ての 32 ビットの値・出どころ・ウィンドウの一致・返した印
 user_ex_style_written	1	全ての 32 ビットの前の様式と値
-user_exposure_within	5	任意の i32 の四辺と原点
+user_exposure_within	7	任意の i32 の四辺と原点
 user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
 user_family_long_words	1	任意の親の番号と子の番号の子、持ち主のある・無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く
 user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差だけ折り返して動くこと。ゲストのメモリの読み書きを除く

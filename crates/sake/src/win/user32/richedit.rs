@@ -254,7 +254,6 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     };
     let limit = *limit;
     match message {
-        control::WM_GETFONT | WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
         WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, hwnd))),
         EM_GETLIMITTEXT => Ok(Reply::Return(limit)),
         control::WM_SETFONT => {
@@ -285,7 +284,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
         EM_POSFROMCHAR => text::position(ctx, hwnd, wparam, lparam),
         super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, hwnd, wparam, lparam),
         // 知らせの印は初めから 0、WM_PRINTCLIENT は何も描かない (guest/sfxrich.ja-golden の events・one)。
-        EM_GETEVENTMASK | WM_PRINTCLIENT | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
+        control::WM_GETFONT | WM_DESTROY | WM_NCDESTROY | EM_GETEVENTMASK | WM_PRINTCLIENT | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
         super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS => control::focus::edit(ctx, hwnd, message),
         super::retrieve::WM_PAINT => control::repaint::paint_message(ctx, hwnd),
         _ => Err(unsupported(API, User32Case::UnmeasuredRichEditMessage)),

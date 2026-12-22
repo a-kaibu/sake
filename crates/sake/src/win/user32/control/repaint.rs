@@ -11,12 +11,12 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::{Op, TextSize};
-use crate::win::gdi32::surface::{Area, Region};
+use crate::win::gdi32::surface::Region;
 use crate::win::user32::exposure::within;
 use crate::win::user32::User;
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::win::user32::syscolor::{Color, rgb};
-use crate::win::user32::{Hwnd, Rect, Role, Window};
+use crate::win::user32::{Hwnd, Role, Window};
 use crate::win::{Reply, state};
 
 use super::button::Shown;
@@ -92,7 +92,7 @@ const fn asks(window: &Window, kind: &Kind) -> Result<(u32, &'static [Part]), Us
     let field = if window.style & crate::win::user32::family::WS_DISABLED != 0 { WM_CTLCOLORSTATIC } else { WM_CTLCOLOREDIT };
     match kind {
         Kind::PushButton { .. } => Ok((WM_CTLCOLORBTN, &[Part::Whole])),
-        Kind::CheckBox { .. } | Kind::GroupBox => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
+        Kind::CheckBox { .. } | Kind::GroupBox | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
         Kind::TextStatic => {
             if window.style & (SS_TYPEMASK | STATIC_FLAGS) & !SS_NOPREFIX == 0 { Ok((WM_CTLCOLORSTATIC, &[Part::Whole])) } else { Err(User32Case::UnmeasuredControlLook) }
         }
@@ -100,7 +100,6 @@ const fn asks(window: &Window, kind: &Kind) -> Result<(u32, &'static [Part]), Us
         Kind::Edit { in_combo, multiline, .. } => {
             if *in_combo && !*multiline { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlLook) }
         }
-        Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
         Kind::Progress { .. } | Kind::RichEdit { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
         Kind::FrameStatic => Err(User32Case::UnmeasuredControlLook),
     }

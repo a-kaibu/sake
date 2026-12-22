@@ -2856,6 +2856,11 @@ about = "WebBrowser の部品を、読み込みの知らせの前と後で閉じ
 golden = true
 
 [[guest]]
+name = "dlgpitch"
+about = "ダイアログのテンプレートの日本語の書体の名前と論理フォントの幅の種類を日本語版 Windows (932) と比べるゲスト (`guest/dlgpitch.c`、体験版 2061)。"
+exit = 42
+
+[[guest]]
 name = "webaway"
 about = "見える親の中の WebBrowser の部品からフォーカスを移し、部品を閉じて放すゲスト (`guest/webaway.c`、体験版 2061)。"
 golden = true

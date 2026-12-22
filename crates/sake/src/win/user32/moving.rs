@@ -231,9 +231,8 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
             resize_shown_case(kept, class_style, repaint != 0, plain).map_err(|case| unsupported(API, case))?;
             Some(parent)
         }
-        Family::Child { .. } => None,
         Family::Top | Family::Owned { .. } if window.visible => return Err(unsupported(API, User32Case::MoveVisibleWindow)),
-        Family::Top | Family::Owned { .. } => None,
+        Family::Child { .. } | Family::Top | Family::Owned { .. } => None,
     };
     let listed = super::family::listed(window.family);
     ctx.dll_mut().placing.insert(handle, target);
