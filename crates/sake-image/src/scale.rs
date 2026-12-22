@@ -1,15 +1,20 @@
 //! 絵の大きさの変換 (WIC の IWICBitmapScaler の五つの補間)。
 //!
-//! 出力の画素は、一つずつ源の画素だけから決まる。だから出力の一部は、源の読む所 ([`Part::reads`]) だけを受け取って作れる。
+//! 出力の画素は、一つずつ源の画素だけから決まる。だから出力の一部は、源の読む行 ([`Part::reads`]) だけを受け取って作れる。
 //! 計算は横、縦の順で、最近傍はそのまま、線形と三次は整数、面積の平均 (Fant) と高品質の三次は単精度で足す。
 //! 規則は Windows の答え (kikizake の wicscale の記録) で決めた。
 
+mod order;
 #[cfg(kani)]
 mod proofs;
 mod taps;
 #[cfg(test)]
 mod tests;
 
+use std::rc::Rc;
+
+pub use self::order::Held;
+use self::order::{Order, Origin, Placed, columns, order};
 use self::taps::{Side, Tap, cubic, fant, high_quality, linear, nearest};
 use crate::convert::{Conversion, Refused};
 use crate::linear::whole;
@@ -72,20 +77,50 @@ pub struct Scaler {
 #[derive(Clone, Debug)]
 enum Plan {
     /// 画素をそのまま取る。
-    Taken(Vec<u32>, Vec<u32>),
+    Taken(Vec<u32>),
     /// 整数の重さ。真なら三次。
     Fixed(Vec<[Tap<i32>; 4]>, Vec<[Tap<i32>; 4]>, bool),
     /// 単精度の重さ。真なら横の和を四つの列に分ける (色が一つの高品質の三次)。
     Float(Vec<Vec<Tap<f32>>>, Vec<Vec<Tap<f32>>>, bool),
 }
 
-/// 出力の一部。源の [`Part::reads`] の画素から作る。
+/// 出力の一部。源の [`Part::reads`] の画素と、前の写しから残る行から作る。
 #[derive(Clone, Debug)]
 pub struct Part<'a> {
     scaler: &'a Scaler,
-    reads: Rect,
-    width: u32,
+    /// 作る出力の矩形。
+    shown: Rect,
+    /// 読む源の、横の初めと終わりの番目。
+    columns: (u32, u32),
+    order: Order,
     plan: Plan,
+}
+
+/// 計算に使う源の行。
+struct Lines<'a> {
+    /// 値の並び。前の写しから残る行の後に、読んだ行。
+    rows: &'a [Vec<u16>],
+    /// 残る行の数。
+    held: usize,
+    /// 初めの列の番目。
+    left: u32,
+}
+
+impl Lines<'_> {
+    /// `placed` の場所 `at` の行の、[`Lines::rows`] の番目。
+    ///
+    /// # 契約
+    /// - 後: その行の番目。場所が無ければ並びの外 @test(kept_rows_show_the_old_pixels)
+    ///
+    /// 篩型で絞らない: 場所はどの値でも (外は無い)
+    #[flux_rs::spec(fn(&Self, &Placed, usize) -> usize)]
+    fn at(&self, placed: &Placed, at: usize) -> usize {
+        match placed.from.get(at) {
+            Some(&Origin::Held(at)) => at,
+            Some(&Origin::Read(at)) => self.held.saturating_add(at),
+            None => usize::MAX,
+        }
+    }
 }
 
 /// 計算する形式と、答える形式。
@@ -347,130 +382,120 @@ impl Scaler {
         self.target
     }
 
-    /// 出力の矩形 `shown` の作り方。
+    /// 幅 `width` の、源と同じ大きさの出力の行 `source` を、答える形式にする。
+    ///
+    /// # 契約
+    /// - 後: 計算する形式を通した、答える形式の行 @test(rows_of_the_same_size_only_change_their_format)
+    ///
+    /// 篩型で絞らない: 並びの長さはどの値でも (足りない所は 0)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, u32, &[u8]) -> Vec<u8>)]
+    pub fn converted(&self, width: u32, source: &[u8]) -> Vec<u8> {
+        let (read, work, answer) = (Row::new(self.into.from(), width), Row::new(self.into.to(), width), Row::new(self.out.to(), width));
+        let mut out = Vec::new();
+        for line in source.chunks(read.bytes) {
+            let (mut middle, mut row) = (vec![0; work.bytes], vec![0; answer.bytes]);
+            self.into.row(width, line, &mut middle);
+            self.out.row(width, &middle, &mut row);
+            out.extend_from_slice(&row);
+        }
+        out
+    }
+
+    /// 出力の矩形 `shown` の、前の写しから `held` が残るときの作り方。
     ///
     /// # 契約
     /// - 拒む: `shown` が空か、出力からはみ出せば `None` @test(parts_are_parts_of_the_whole)
-    /// - 後: 読む源の矩形と、作り方 @test(parts_are_parts_of_the_whole)
+    /// - 後: 読む源の行の順と、作り方 @test(parts_are_parts_of_the_whole) @test(rows_are_read_in_the_order_of_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (拒む)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Rect) -> Option<Part>)]
-    pub fn part(&self, shown: Rect) -> Option<Part<'_>> {
+    #[flux_rs::spec(fn(&Self, Rect, &Held) -> Option<Part>)]
+    pub fn part(&self, shown: Rect, held: &Held) -> Option<Part<'_>> {
         if shown.size.width == 0 || shown.size.height == 0 || !self.target.holds(shown) {
             return None;
         }
         let across = Side { from: self.source.width, to: self.target.width, start: shown.x, count: shown.size.width };
         let down = Side { from: self.source.height, to: self.target.height, start: shown.y, count: shown.size.height };
         let plan = match self.mode {
-            Interpolation::Nearest => Plan::Taken(nearest(across), nearest(down)),
+            Interpolation::Nearest => Plan::Taken(nearest(across)),
             Interpolation::Linear => Plan::Fixed(linear(across), linear(down), false),
             Interpolation::Cubic => Plan::Fixed(cubic(across), cubic(down), true),
             Interpolation::Fant => Plan::Float(fant(across), fant(down), false),
             Interpolation::HighQualityCubic => Plan::Float(high_quality(across), high_quality(down), self.layout.channels == 1),
         };
-        let (left, top) = match &plan {
-            Plan::Taken(across, down) => (Span::of(across), Span::of(down)),
-            Plan::Fixed(across, down, _) => (Span::of(&places(across.as_flattened())), Span::of(&places(down.as_flattened()))),
-            Plan::Float(across, down, _) => (Span::of(&places(&across.concat())), Span::of(&places(&down.concat()))),
-        };
-        let reads = Rect { x: left.first, y: top.first, size: Size { width: left.count(), height: top.count() } };
-        Some(Part { scaler: self, reads, width: shown.size.width, plan })
-    }
-}
-
-/// 重さの付いた番目の、番目だけの並び。
-///
-/// # 契約
-/// - 後: 同じ順の番目 @test(parts_are_parts_of_the_whole)
-///
-/// 篩型で絞らない: 番目はどの値でも
-#[flux_rs::spec(fn(&[Tap<W>]) -> Vec<u32>)]
-fn places<W>(taps: &[Tap<W>]) -> Vec<u32> {
-    let mut places = Vec::with_capacity(taps.len());
-    for tap in taps {
-        places.push(tap.at);
-    }
-    places
-}
-
-/// 読む番目の範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Span {
-    /// 初めの番目。
-    first: u32,
-    /// 終わりの番目。
-    last: u32,
-}
-
-impl Span {
-    /// 番目の並びの範囲。
-    ///
-    /// # 契約
-    /// - 後: 一番小さい番目と一番大きい番目。並びが空なら 0 だけ @test(parts_are_parts_of_the_whole)
-    ///
-    /// 篩型で絞らない: 番目はどの値でも
-    #[flux_rs::spec(fn(&[u32]) -> Self)]
-    fn of(places: &[u32]) -> Span {
-        Span { first: places.iter().copied().min().unwrap_or(0), last: places.iter().copied().max().unwrap_or(0) }
-    }
-
-    /// 範囲の番目の数。
-    ///
-    /// # 契約
-    /// - 後: 終わりから初めを引いて 1 を足した数 @test(parts_are_parts_of_the_whole)
-    ///
-    /// 篩型で絞らない: 番目はどの値でも
-    #[flux_rs::spec(fn(Self) -> u32)]
-    const fn count(self) -> u32 {
-        self.last.wrapping_sub(self.first).wrapping_add(1)
+        let order = order(self.mode, (shown.x, shown.size.width), down, held);
+        Some(Part { scaler: self, shown, columns: columns(self.mode, across), order, plan })
     }
 }
 
 impl Part<'_> {
-    /// 読む源の矩形。
+    /// 読む源の矩形の順。どれも一行。
     ///
     /// # 契約
-    /// - 後: 空でない、源に収まる矩形 @test(parts_are_parts_of_the_whole)
+    /// - 後: 源に収まる、一行ずつの矩形。同じ行を二度読むこともあり、全ての行が残っていれば空 @test(parts_are_parts_of_the_whole) @test(rows_are_read_in_the_order_of_windows)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Rect)]
-    pub const fn reads(&self) -> Rect {
-        self.reads
+    #[flux_rs::spec(fn(&Self) -> Vec<Rect>)]
+    pub fn reads(&self) -> Vec<Rect> {
+        let (first, last) = self.columns;
+        let mut reads = Vec::with_capacity(self.order.reads.len());
+        for &y in &self.order.reads {
+            reads.push(Rect { x: first, y, size: Size { width: last.wrapping_sub(first).wrapping_add(1), height: 1 } });
+        }
+        reads
     }
 
-    /// 源の [`Part::reads`] の、行ごとに詰めた画素 `source` から、出力の画素を作る。
+    /// 源の [`Part::reads`] の順の詰めた行 `read` と、残る行 `held` から、出力の画素を作る。
     ///
     /// # 契約
-    /// - 後: 答える形式で行ごとに詰めた画素。足りない源の画素は 0 とみなす @test(pictures_match_the_measured_rules) @test(parts_are_parts_of_the_whole)
+    /// - 前: `held` は [`Scaler::part`] に渡したもの @caller
+    /// - 後: 答える形式で行ごとに詰めた画素。足りない源の画素は 0 とみなす。`held` は次の写しへ残る行になる @test(pictures_match_the_measured_rules) @test(parts_are_parts_of_the_whole) @test(kept_rows_show_the_old_pixels)
+    /// - 変える: held
     ///
     /// 篩型で絞らない: 並びの長さはどの値でも (足りない所は 0)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, &[u8]) -> Vec<u8>)]
-    pub fn pixels(&self, source: &[u8]) -> Vec<u8> {
+    #[flux_rs::spec(fn(&Self, &mut Held, Vec<Vec<u8>>) -> Vec<u8>)]
+    pub fn pixels(&self, held: &mut Held, read: Vec<Vec<u8>>) -> Vec<u8> {
         let scaler = self.scaler;
-        let read = Row::new(scaler.into.from(), self.reads.size.width);
-        let work = Row::new(scaler.into.to(), self.reads.size.width);
-        let mut rows = Vec::new();
-        for line in source.chunks(read.bytes) {
-            let mut row = vec![0; work.bytes];
-            scaler.into.row(self.reads.size.width, line, &mut row);
-            let mut samples = Vec::new();
-            scaler.layout.read(&row, &mut samples);
-            rows.push(samples);
+        let Rect { x, y, size } = self.shown;
+        let (left, right) = self.columns;
+        let before = held.rows();
+        let read: Vec<Rc<[u8]>> = read.into_iter().map(Rc::from).collect();
+        held.turned(&self.order, (x, size.width), y.wrapping_add(size.height), (&before, &read));
+        let mut rows = Vec::with_capacity(before.len().saturating_add(read.len()));
+        for line in before.iter().chain(&read) {
+            rows.push(self.values(line, right.wrapping_sub(left).wrapping_add(1)));
         }
+        let rows = Lines { rows: &rows, held: before.len(), left };
         let made = match &self.plan {
-            Plan::Taken(across, down) => self.taken(&rows, across, down),
+            Plan::Taken(across) => self.taken(&rows, across),
             Plan::Fixed(across, down, steep) => self.fixed(&rows, across, down, *steep),
             Plan::Float(across, down, lanes) => self.float(&rows, across, down, *lanes),
         };
-        let answer = Row::new(scaler.out.to(), self.width);
+        let answer = Row::new(scaler.out.to(), size.width);
         let mut out = Vec::new();
         for samples in &made {
             let mut row = vec![0; answer.bytes];
-            scaler.out.row(self.width, &scaler.layout.write(samples), &mut row);
+            scaler.out.row(size.width, &scaler.layout.write(samples), &mut row);
             out.extend_from_slice(&row);
         }
         out
+    }
+
+    /// 幅 `width` の源の行 `line` の、計算する形式の値。
+    ///
+    /// # 契約
+    /// - 後: 値の並び @test(pictures_match_the_measured_rules)
+    ///
+    /// 篩型で絞らない: 行はどのバイト列でも (足りない所は 0)
+    #[flux_rs::spec(fn(&Self, &[u8], u32) -> Vec<u16>)]
+    fn values(&self, line: &[u8], width: u32) -> Vec<u16> {
+        let scaler = self.scaler;
+        let mut row = vec![0; Row::new(scaler.into.to(), width).bytes];
+        scaler.into.row(width, line, &mut row);
+        let mut samples = Vec::new();
+        scaler.layout.read(&row, &mut samples);
+        samples
     }
 
     /// 最近傍の行。
@@ -479,16 +504,16 @@ impl Part<'_> {
     /// - 後: 番目の画素をそのまま並べた行 @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 並びの長さはどの値でも (足りない所は 0)
-    #[flux_rs::spec(fn(&Self, &[Vec<u16>], &[u32], &[u32]) -> Vec<Vec<u16>>)]
-    fn taken(&self, rows: &[Vec<u16>], across: &[u32], down: &[u32]) -> Vec<Vec<u16>> {
+    #[flux_rs::spec(fn(&Self, &Lines, &[u32]) -> Vec<Vec<u16>>)]
+    fn taken(&self, rows: &Lines<'_>, across: &[u32]) -> Vec<Vec<u16>> {
         let channels = self.scaler.layout.channels;
-        let mut made = Vec::with_capacity(down.len());
-        for &y in down {
-            let row = line(rows, y.wrapping_sub(self.reads.y));
+        let mut made = Vec::with_capacity(self.order.placed.len());
+        for placed in &self.order.placed {
+            let row = line(rows.rows, rows.at(placed, 0));
             let mut samples = Vec::with_capacity(across.len().wrapping_mul(channels));
             for &x in across {
                 for channel in 0..channels {
-                    samples.push(sample(row, x.wrapping_sub(self.reads.x), channels, channel));
+                    samples.push(sample(row, x.wrapping_sub(rows.left), channels, channel));
                 }
             }
             made.push(samples);
@@ -502,18 +527,18 @@ impl Part<'_> {
     /// - 後: 横は重さの和 (線形は 256、三次は 65536 が 1)。縦は、三次なら半分に切り捨てた重さと値の積を一つずつ 8192 で切り捨てて足し、4 で割る @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 並びの長さはどの値でも (足りない所は 0)
-    #[flux_rs::spec(fn(&Self, &[Vec<u16>], &[[Tap<i32>; _]], &[[Tap<i32>; _]], bool) -> Vec<Vec<u16>>)]
-    fn fixed(&self, rows: &[Vec<u16>], across: &[[Tap<i32>; 4]], down: &[[Tap<i32>; 4]], steep: bool) -> Vec<Vec<u16>> {
+    #[flux_rs::spec(fn(&Self, &Lines, &[[Tap<i32>; _]], &[[Tap<i32>; _]], bool) -> Vec<Vec<u16>>)]
+    fn fixed(&self, rows: &Lines<'_>, across: &[[Tap<i32>; 4]], down: &[[Tap<i32>; 4]], steep: bool) -> Vec<Vec<u16>> {
         let channels = self.scaler.layout.channels;
         let shift = if steep { 16 } else { 8 };
-        let mut middle = Vec::with_capacity(rows.len());
-        for row in rows {
+        let mut middle = Vec::with_capacity(rows.rows.len());
+        for row in rows.rows {
             let mut sums = Vec::with_capacity(across.len().wrapping_mul(channels));
             for taps in across {
                 for channel in 0..channels {
                     let mut sum = 0_i32;
                     for tap in taps {
-                        let value = i32::from(sample(row, tap.at.wrapping_sub(self.reads.x), channels, channel));
+                        let value = i32::from(sample(row, tap.at.wrapping_sub(rows.left), channels, channel));
                         sum = sum.wrapping_add(tap.weight.wrapping_mul(value));
                     }
                     sums.push(byte(held(sum >> shift)));
@@ -522,10 +547,10 @@ impl Part<'_> {
             middle.push(sums);
         }
         let mut made = Vec::with_capacity(down.len());
-        for taps in down {
+        for (taps, placed) in down.iter().zip(&self.order.placed) {
             let mut samples = vec![0_i32; across.len().wrapping_mul(channels)];
-            for tap in taps {
-                let row = line(&middle, tap.at.wrapping_sub(self.reads.y));
+            for (slot, tap) in taps.iter().enumerate() {
+                let row = line(&middle, rows.at(placed, slot));
                 for (sum, &value) in samples.iter_mut().zip(row) {
                     let value = i32::from(value);
                     let part = if steep { (tap.weight >> 1).wrapping_mul(value) >> 13 } else { tap.weight.wrapping_mul(value) };
@@ -547,25 +572,25 @@ impl Part<'_> {
     /// - 後: 横の和を縦の順に足して [`rounded`] で整数にした値 @test(pictures_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 並びの長さはどの値でも (足りない所は 0)
-    #[flux_rs::spec(fn(&Self, &[Vec<u16>], &[Vec<Tap<f32>>], &[Vec<Tap<f32>>], bool) -> Vec<Vec<u16>>)]
-    fn float(&self, rows: &[Vec<u16>], across: &[Vec<Tap<f32>>], down: &[Vec<Tap<f32>>], lanes: bool) -> Vec<Vec<u16>> {
+    #[flux_rs::spec(fn(&Self, &Lines, &[Vec<Tap<f32>>], &[Vec<Tap<f32>>], bool) -> Vec<Vec<u16>>)]
+    fn float(&self, rows: &Lines<'_>, across: &[Vec<Tap<f32>>], down: &[Vec<Tap<f32>>], lanes: bool) -> Vec<Vec<u16>> {
         let Layout { channels, wide, .. } = self.scaler.layout;
         let top = if wide { u16::MAX } else { 255 };
-        let mut middle = Vec::with_capacity(rows.len());
-        for row in rows {
+        let mut middle = Vec::with_capacity(rows.rows.len());
+        for row in rows.rows {
             let mut sums = Vec::with_capacity(across.len().wrapping_mul(channels));
             for taps in across {
                 for channel in 0..channels {
-                    sums.push(summed(taps, self.reads.x, row, channels, channel, lanes));
+                    sums.push(summed(taps, rows.left, row, channels, channel, lanes));
                 }
             }
             middle.push(sums);
         }
         let mut made = Vec::with_capacity(down.len());
-        for taps in down {
+        for (taps, placed) in down.iter().zip(&self.order.placed) {
             let mut samples = vec![0.0_f32; across.len().wrapping_mul(channels)];
             for tap in taps {
-                let row = line(&middle, tap.at.wrapping_sub(self.reads.y));
+                let row = line(&middle, rows.at(placed, index(tap.at.wrapping_sub(placed.first))));
                 for (sum, &value) in samples.iter_mut().zip(row) {
                     *sum += tap.weight * value;
                 }
@@ -607,9 +632,9 @@ impl Row {
 /// - 後: その行。無ければ空 @test(pictures_match_the_measured_rules)
 ///
 /// 篩型で絞らない: 番目はどの値でも (外は空)
-#[flux_rs::spec(fn(&[Vec<T>], u32) -> &[T])]
-fn line<T>(rows: &[Vec<T>], y: u32) -> &[T] {
-    match rows.get(index(y)) {
+#[flux_rs::spec(fn(&[Vec<T>], usize) -> &[T])]
+fn line<T>(rows: &[Vec<T>], y: usize) -> &[T] {
+    match rows.get(y) {
         Some(row) => row,
         None => &[],
     }

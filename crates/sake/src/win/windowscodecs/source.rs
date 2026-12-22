@@ -7,7 +7,7 @@
 
 use std::rc::Rc;
 
-use sake_image::{Format, Palette, Rect, Shrink, Size};
+use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 
 use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Pixels};
@@ -17,7 +17,7 @@ use super::frame;
 use super::format::{DONT_CARE, guid_of};
 use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
 use super::rules::{self, Refusal, Words};
-use super::scaler::{Before, State};
+use super::scaler::State;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -137,17 +137,6 @@ pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
     palette(ctx, api, next)
 }
 
-/// 源をどの順に読むか。画素は同じで、絵のファイルを読み直すかが違う。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Way {
-    /// 矩形の上の行から順に。
-    Straight,
-    /// 上に載る物が決める、測っていない順に。
-    Mixed,
-    /// 縮めて。矩形は元の大きさでの、読む所を覆う行。
-    Shrunk,
-}
-
 /// 詰めた行の画素。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Rows {
@@ -173,25 +162,25 @@ pub(super) fn row_len(format: Format, width: u32) -> Result<usize, Refusal> {
 ///
 /// # 契約
 /// - 前: `rect` は源の大きさに収まる空でない矩形 @caller
-/// - 拒む: 書く据え付けの間のビットマップは ALREADYLOCKED。三次の大きさの変換が前に読んだ源の画素が変わっていれば `ChangedSource` で止まる
-/// - 後: 源をたどって読んだ、詰めた行の画素 @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
+/// - 拒む: 書く据え付けの間のビットマップは ALREADYLOCKED
+/// - 後: 源をたどって読んだ、詰めた行の画素。大きさの変換は源を一行ずつ読み、前の写しの行を使い回す @test(sake::guests wicweave::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 遅れて写す途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect, Way) -> Result<Rows, Halt>)]
-pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect, way: Way) -> Result<Rows, Halt> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect) -> Result<Rows, Halt>)]
+pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect) -> Result<Rows, Halt> {
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => {
             if let Pixels::View(source) = bitmap.pixels {
-                return rows(ctx, api, source, rect, way);
+                return rows(ctx, api, source, rect);
             }
             bitmap::rows(ctx, api, this, rect)
         }
         Object::Converter(converter) => {
             let ready = converter.ready()?;
             let (source, from, to) = (ready.source, ready.conversion.from(), ready.conversion.to());
-            let under = rows(ctx, api, source, rect, way)?;
+            let under = rows(ctx, api, source, rect)?;
             if from == to {
                 return Ok(under);
             }
@@ -211,14 +200,14 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
         Object::Clipper(clipper) => {
             let clipper = clipper.as_ref().ok_or(Refusal::NotInitialized)?;
             let (source, part) = (clipper.source, clipper.rect.part(rect).ok_or(Refusal::InvalidArgument)?);
-            rows(ctx, api, source, part, way)
+            rows(ctx, api, source, part)
         }
         Object::Turner(turner) => {
             let turner = turner.ready()?;
             let (source, turn) = (turner.source, turner.turn);
             let under = facts(ctx, api, source)?;
             let part = turn.source(under.size, rect).ok_or(Refusal::InvalidArgument)?;
-            let read = rows(ctx, api, source, part, if turn.keeps() { way } else { Way::Mixed })?;
+            let read = rows(ctx, api, source, part)?;
             if turn.keeps() {
                 return Ok(read);
             }
@@ -226,24 +215,34 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
         }
         Object::Scaler(scaling) => {
             let scaling = scaling.ready()?;
-            let (source, shrink, scaler, before) = (scaling.source, scaling.shrink, Rc::clone(&scaling.scaler), scaling.before.clone());
-            let part = scaler.part(rect).ok_or(Refusal::InvalidArgument)?;
-            let mut under = |at: Rect| if shrink == Shrink::Whole { rows(ctx, api, source, at, Way::Mixed) } else { frame::shrunk(ctx, api, source, at, shrink) };
-            let read = under(part.reads())?.bytes;
-            if let Before::Read(at, bytes) = before
-                && under(at)?.bytes != *bytes
-            {
-                return Err(unsupported(api, WindowscodecsCase::ChangedSource).into());
+            let (source, shrink, scaler) = (scaling.source, scaling.shrink, Rc::clone(&scaling.scaler));
+            // 絵を読む物が答えと同じ大きさで渡せるなら、計算をせず、矩形を一度に写す。
+            if scaling.direct {
+                let read = frame::rows(ctx, api, source, rect, shrink)?;
+                return Ok(Rows { bytes: scaler.converted(rect.size.width, &read.bytes), whole: false });
             }
-            let pixels = part.pixels(&read);
-            if let Object::Scaler(State::Ready(scaling)) = object_mut(ctx, api, this)?
-                && !matches!(scaling.before, Before::Unused)
-            {
-                scaling.before = Before::Read(part.reads(), Rc::from(read));
+            let part = scaler.part(rect, &scaling.held).ok_or(Refusal::InvalidArgument)?;
+            let mut read = Vec::new();
+            let mut refused = Ok(());
+            for at in part.reads() {
+                let line = if shrink == Shrink::Whole { rows(ctx, api, source, at) } else { frame::rows(ctx, api, source, at, shrink) };
+                match line {
+                    Ok(line) => read.push(line.bytes),
+                    Err(halt) => {
+                        refused = Err(halt);
+                        break;
+                    }
+                }
             }
-            Ok(Rows { bytes: pixels, whole: false })
+            let Object::Scaler(State::Ready(scaling)) = object_mut(ctx, api, this)? else { return Err(state("大きさの変換").into()) };
+            // 源が途中で断った写しの後は、何も使い回さない。
+            if refused.is_err() {
+                scaling.held = Held::default();
+            }
+            refused?;
+            Ok(Rows { bytes: part.pixels(&mut scaling.held, read), whole: false })
         }
-        Object::Decoder(_) => frame::rows(ctx, api, this, rect, way),
+        Object::Decoder(_) => frame::rows(ctx, api, this, rect, Shrink::Whole),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -390,7 +389,7 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buf
     if frame::is_jpeg(ctx, this) && out.get().checked_add(buffer.size).is_none() {
         return Ok(());
     }
-    let rows = rows(ctx, API, this, rect, Way::Straight)?;
+    let rows = rows(ctx, API, this, rect)?;
     let row = row_len(format, rect.size.width)?;
     let kept = !sake_image::last_mask(format, rect.size.width);
     let mut at = out.get();

@@ -4,6 +4,7 @@
 
 mod arithmetic;
 mod blocks;
+mod groups;
 mod huffman;
 mod parser;
 mod samples;
@@ -15,6 +16,7 @@ mod tests;
 
 use self::arithmetic::Arithmetic;
 use self::blocks::Quants;
+pub use self::groups::{Groups, Reading};
 use self::huffman::{Huffman, Table};
 use self::parser::Parser;
 use self::samples::Plane;
@@ -255,6 +257,31 @@ impl Frame {
     }
 }
 
+impl Frame {
+    /// 行を飛ばして読むと前の組が残る絵の、行の組。
+    ///
+    /// # 契約
+    /// - 後: 縦に粗い部品があり、どの部品も前後の行を見ずに広げるなら、一番細かい部品の縦の数の組。前後の行を見る部品 (縦がちょうど二倍で、
+    ///   横が同じか、横もちょうど二倍で 2 より広く、縮めて 1 標本にはしない) があれば `None` @test(skipped_rows_match_windows)
+    ///
+    /// 篩型で絞らない: 部品はどれでも
+    #[flux_rs::spec(fn(&Self) -> Option<Groups>)]
+    fn groups(&self) -> Option<Groups> {
+        let (across, down) = self.finest();
+        let (across, tall) = (across.wrapping_mul(self.unit), down.wrapping_mul(self.unit));
+        for part in &self.parts {
+            let (wide, high) = (part.across.wrapping_mul(part.side), part.down.wrapping_mul(part.side));
+            let width = usize::from(self.width).wrapping_mul(wide).div_ceil(self.finest().0.wrapping_mul(8).max(1));
+            let sharp = wide == across || (wide.wrapping_mul(2) == across && width > 2);
+            if self.unit > 1 && high.wrapping_mul(2) == tall && sharp {
+                return None;
+            }
+        }
+        let tall = u32::try_from(down).ok()?;
+        if tall > 1 { Some(Groups { tall, unit: tall.wrapping_mul(u32::try_from(self.unit).ok()?) }) } else { None }
+    }
+}
+
 /// 走査の見出し。
 #[derive(Clone, Debug)]
 struct Scan {
@@ -295,8 +322,9 @@ pub(super) fn read(data: &[u8], shrink: Shrink) -> Result<Picture, Unread> {
         _ => Format::Bgr24,
     };
     let resolution = resolution(parser.density);
+    let groups = frame.groups();
     let pixels = parser.pixels(frame, scan);
-    Ok(Picture { size, format, resolution, palette: None, pixels, reads: Reads::Blocks })
+    Ok(Picture { size, format, resolution, palette: None, pixels, reads: Reads::Blocks { groups } })
 }
 
 /// JFIF の見出しの、1 インチの画素の数。

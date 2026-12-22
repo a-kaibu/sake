@@ -11,7 +11,6 @@ cases! {
         DitheredConversion = "色の数を減らす変換のディザ",
         AlphaThreshold = "8 ビット以下の形式への変換の透明度のしきい値",
         FloatScaler = "答えが単精度の小数の形式になる大きさの変換 (16 ビットの灰色と 64 ビットの色の Fant)",
-        ChangedSource = "三次の補間の大きさの変換が前に読んだ後で変わった源の画素 (前の行の計算と混ざる)",
         HugeScaler = "一辺が 2^24 画素を超える大きさの変換",
         ForeignStream = "ゲストが自分で作った IStream",
         AdriftStream = "絵の読み手が読み終えた所からの、今の位置を使う方法 (どこまで読むかを測っていない)",

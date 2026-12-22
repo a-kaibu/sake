@@ -2,6 +2,8 @@
 //!
 //! 読む所は Windows の読み手がゲストの作った IStream に出した要求の順 (docs/measured/windowscodecs.md)。
 
+use super::jpeg::Groups;
+
 /// GIF と JPEG を一度に読むバイト数。
 pub(super) const BLOCK: usize = 4096;
 
@@ -29,7 +31,10 @@ pub enum Reads {
         end: Option<u64>,
     },
     /// 前より上の行へ戻るときに画素の初めから。見出しと同じ [`BLOCK`] バイトずつの置き場所を使う。
-    Blocks,
+    Blocks {
+        /// 行を飛ばして読むと前の行の残る絵の、行の組。
+        groups: Option<Groups>,
+    },
 }
 
 impl Reads {

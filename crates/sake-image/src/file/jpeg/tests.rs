@@ -1,7 +1,7 @@
 //! JPEG の読み方の試験。
 
-use super::Shrink;
-use crate::{Rect, Size};
+use super::{Reading, Shrink};
+use crate::file::{Picture, Reads};
 use crate::file::tests::{blocks, code, digest, files, number, opened, part, value};
 
 /// 名前が `wanted` に合う JPEG を、記録の答えと全ての画素の FNV-1a と比べる。比べた数を返す。
@@ -49,24 +49,53 @@ fn broken_jpegs_answer_as_windows() {
     assert_eq!(photographs(|name| name.contains("spoiled")), 18);
 }
 
+/// 記録の写しの、全ての画素の FNV-1a。
+fn hashed(picture: &Picture, rows: &[u32]) -> u32 {
+    let mut bytes = Vec::new();
+    for &y in rows {
+        bytes.extend_from_slice(picture.pixels.as_ref().unwrap().row(y));
+    }
+    bytes.into_iter().fold(0x811c_9dc5, |hash, byte| (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193))
+}
+
+/// 行を飛ばす写しの三つ組ごとに、見える行が Windows と同じ。飛ばしても残らない絵は、いつも求めた行。
 #[test]
-fn tmp_rows() {
-    let header = include_str!("../../../../../guest/wicjpeg.h");
-    let text = std::fs::read_to_string("/tmp/p/wicjrows.txt").unwrap().replace('\r', "");
-    let files = files(header);
-    let mut lines = text.lines().peekable();
-    let (mut good, mut bad) = (0, 0);
-    for (name, data) in files.iter().take(80) {
-        while lines.next().is_some_and(|line| line != *name) {}
-        while let Some(line) = lines.next_if(|line| line.contains('=') || line.contains(',')) {
-            if line.starts_with(' ') { continue; }
-            let words: Vec<u32> = line.split([' ', ',', '=']).filter_map(|w| u32::from_str_radix(w.strip_prefix("0x")?, 16).ok()).collect();
-            let Ok(whole) = super::read(data, Shrink::Whole) else { continue };
-            let [x, y, w, h, copy, want] = words[..] else { panic!("{line}") };
-            if copy != 0 { continue; }
-            let mine = |y| u32::from_str_radix(&part(&whole, [x, y, w, h]), 16).unwrap();
-            if mine(y) == want { good += 1 } else { bad += 1; if bad < 90 { println!("{name} {line} {:?} same {:?}", whole.size, (0..=whole.size.height - h).filter(|&y| mine(y) == want).collect::<Vec<_>>()); } }
+fn skipped_rows_match_windows() {
+    let golden = include_str!("../../../../../guest/wicskip.golden").replace('\r', "");
+    let mut lines = golden.lines().peekable();
+    let (mut checked, mut stale) = (0, 0);
+    for (name, data) in files(include_str!("../../../../../guest/wicjpeg.h")) {
+        if lines.next_if_eq(&name).is_none() {
+            continue;
+        }
+        let picture = super::read(&data, Shrink::Whole).unwrap();
+        let Reads::Blocks { groups } = picture.reads else { panic!("{name}") };
+        let mut reading = Reading::default();
+        while let Some(line) = lines.next_if(|line| line.contains("=0x") || line.contains(',')) {
+            let (kind, words) = line.trim_start().split_once(' ').unwrap_or((line, ""));
+            if !matches!(kind, "new" | "on" | "far") {
+                continue;
+            }
+            if kind == "new" {
+                reading = Reading::default();
+            }
+            let words: Vec<u32> = words.split([' ', ',']).map(number).collect();
+            let [y, height, answer, hash] = words[..] else { panic!("{line}") };
+            // 読めない画素の絵。
+            if answer != 0 {
+                assert!(picture.pixels.is_err());
+                continue;
+            }
+            let mut rows = Vec::new();
+            for y in y..y + height {
+                let (row, next) = groups.map_or((y, Reading::after(y)), |groups| groups.read(reading, y));
+                reading = next;
+                rows.push(row);
+                stale += u32::from(row != y);
+            }
+            assert_eq!(hashed(&picture, &rows), hash, "{name} {line} {rows:?}");
+            checked += 1;
         }
     }
-    println!("{good} {bad}");
+    assert_eq!((checked, stale), (2791, 96));
 }

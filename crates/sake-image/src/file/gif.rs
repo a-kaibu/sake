@@ -190,7 +190,7 @@ fn picture(reader: &mut Reader<'_>, global: &[u32], ground: u8, clear: Option<u8
     if pixels.is_err() && clear.is_some() {
         return Err(Unread::Unmeasured);
     }
-    Ok(Picture { size, format: Format::Index(Depth::Eight), resolution: [96.0; 2], palette: shown(colors, clear), pixels, reads: Reads::Blocks })
+    Ok(Picture { size, format: Format::Index(Depth::Eight), resolution: [96.0; 2], palette: shown(colors, clear), pixels, reads: Reads::Blocks { groups: None } })
 }
 
 /// 絵の画素の行。

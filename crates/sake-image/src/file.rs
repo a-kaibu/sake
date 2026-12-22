@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 
 use crate::{Format, Palette, Size};
 
-pub use self::jpeg::Shrink;
+pub use self::jpeg::{Groups, Reading, Shrink};
 pub use self::reach::{Extras, Reads};
 
 /// 絵のファイルの入れ物。

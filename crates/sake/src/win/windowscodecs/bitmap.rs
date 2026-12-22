@@ -15,7 +15,7 @@ use super::format::guid_of;
 use super::needs;
 use super::objects::{Halt, Object, add_ref, drop_reference, given, made, object, object_mut, palette_at, query_interface, read_many, release, retain, settled, write};
 use super::rules::{self, Access, Locks, Refusal};
-use super::source::{self, Rows, Way, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
+use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -291,7 +291,7 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
 pub(super) fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, rect: Rect) -> Result<Bitmap, Halt> {
     let facts = source::facts(ctx, api, under)?;
     let palette = carried(ctx, api, under)?;
-    let read = source::rows(ctx, api, under, rect, Way::Straight)?;
+    let read = source::rows(ctx, api, under, rect)?;
     let row = source::row_len(facts.format, rect.size.width)?;
     let pixels = Pixels::Held(placed(ctx, facts.format, rect.size)?);
     let bitmap = Bitmap { size: rect.size, format: facts.format, resolution: facts.resolution, palette, locks: Locks::Free, pixels };
@@ -473,7 +473,7 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
             Lock { bitmap: this, size: rect.size, format, stride: held.stride, at: row_at(held, rect.y).wrapping_add(across), bytes, place: Place::Inside }
         }
         Pixels::Held(_) | Pixels::Pending(_) | Pixels::View(_) => {
-            let read = source::rows(ctx, API, this, rect, Way::Straight)?;
+            let read = source::rows(ctx, API, this, rect)?;
             let block = placed(ctx, format, rect.size)?;
             let row = source::row_len(format, rect.size.width)?;
             for (line, y) in read.bytes.chunks(row.max(1)).zip(0..) {

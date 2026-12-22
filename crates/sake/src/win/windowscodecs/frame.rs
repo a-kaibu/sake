@@ -3,12 +3,13 @@
 //! 全て Windows 実機 (guest/wicframe.golden・guest/wicrooms.golden・guest/wicdecoder.golden・guest/wicpng.golden・guest/wicjpeg.golden) で測った。
 //! - 画素は写すたびに読む。BMP は写す行だけ、PNG は初めと上の行へ戻るときに画素の全て、GIF と JPEG は上の行へ戻るときに初めから読み直し、
 //!   流れの位置と最後のエラーに見える ([`caught_up`])。
+//! - 縦に粗い部品を持つ JPEG は、行を飛ばして写すと前の行が見えることがある ([`Progress::seen`]、guest/wicskip.golden)。
 //! - 読み直す所の流れの中身が、作ったときと違えば止まる。
 //! - 4096 バイトを超える GIF と JPEG の途中までの写しは、どこまで読んだかを測っていないので、流れの位置を読み手だけが知る所にする。
 
 use std::rc::Rc;
 
-use sake_image::{Container, Picture, Reads, Rect, Shrink, Size};
+use sake_image::{Container, Picture, Reading, Reads, Rect, Shrink};
 
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
@@ -17,7 +18,7 @@ use super::flow;
 use super::needs;
 use super::objects::{Face, Facts, Halt, Object, add_ref, given, object, object_mut, query_interface, release, settled, write};
 use super::rules::Refusal;
-use super::source::{self, Rows, Way, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
+use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -52,11 +53,38 @@ const BLOCK: usize = 4096;
 
 /// 絵のどこまでを写したか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Progress {
-    /// 値の行の手前まで。
-    Until(u32),
-    /// 源をたどる物が、測っていない順に読んだ。
-    Unsure,
+pub(super) struct Progress {
+    /// 縮めて読んだ割合。
+    shrink: Shrink,
+    /// 読んでいる所。
+    reading: Reading,
+}
+
+impl Progress {
+    /// ここから、`reads` の絵の矩形 `rect` の行を上から順に写すとき、見える行と、写し終えた所。
+    ///
+    /// # 契約
+    /// - 後: 見える行は、前の組の残る所の他は求めた行 @test(sake::guests wicskip::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 矩形はどの値でも (行を数えるだけ)
+    #[flux_rs::spec(fn(Self, Reads, Rect) -> (Vec<u32>, Self))]
+    fn seen(self, reads: Reads, rect: Rect) -> (Vec<u32>, Progress) {
+        let groups = match reads {
+            Reads::Blocks { groups } => groups,
+            Reads::Lines { .. } | Reads::Once | Reads::Ahead { .. } => None,
+        };
+        let mut reading = self.reading;
+        let mut rows = Vec::new();
+        for y in rect.y..rect.y.saturating_add(rect.size.height) {
+            let (row, next) = match groups {
+                Some(groups) => groups.read(reading, y),
+                None => (y, Reading::after(y)),
+            };
+            rows.push(row);
+            reading = next;
+        }
+        (rows, Progress { reading, ..self })
+    }
 }
 
 /// 写しの前の、読み手の居る所。
@@ -66,32 +94,20 @@ enum Turn {
     First,
     /// 前の続きか、より下の行。
     On,
-    /// 前に写した行へ戻る。
+    /// 前に写した行へ戻るか、割合を変える。
     Back,
-    /// 測っていない順に読む。
-    Unsure,
 }
 
-/// 前に `progress` まで写した絵の、`first` 行目からの写し。
+/// 前に `progress` まで写した絵の、`shrink` の割合の `first` 行目からの写し。
 ///
 /// # 契約
-/// - 後: 写し終えた行へ戻るなら `Back`、戻らなければ `On`、測っていない順なら `Unsure`。初めてなら `First` @kani(wic_copies_go_on_or_back)
+/// - 後: 写し終えた行へ戻るか割合が違えば `Back`、他は `On`。初めてなら `First` @kani(wic_copies_go_on_or_back)
 ///
 /// 篩型で絞らない: 行はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<Progress>, u32, bool) -> Turn)]
-const fn turn_of(progress: Option<Progress>, first: u32, mixed: bool) -> Turn {
-    match progress {
-        None => Turn::First,
-        Some(Progress::Unsure) => Turn::Unsure,
-        Some(Progress::Until(_)) if mixed => Turn::Unsure,
-        Some(Progress::Until(next)) => {
-            if first < next {
-                Turn::Back
-            } else {
-                Turn::On
-            }
-        }
-    }
+#[flux_rs::spec(fn(Option<Progress>, Shrink, u32) -> Turn)]
+fn turn_of(progress: Option<Progress>, shrink: Shrink, first: u32) -> Turn {
+    let Some(progress) = progress else { return Turn::First };
+    if progress.shrink != shrink || first < progress.reading.next() { Turn::Back } else { Turn::On }
 }
 
 /// デコーダーの `number` 番目の絵。
@@ -145,6 +161,17 @@ pub(super) fn is_jpeg(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
     matches!(ctx.dll().objects.kind_ref(this), Some(Object::Decoder(decoding)) if decoding.file.container == Container::Jpeg)
 }
 
+/// 番地 `this` が、絵を縮めながら読む物 (IWICBitmapSourceTransform) に答える絵か。
+///
+/// # 契約
+/// - 後: JPEG と PNG の絵なら真。縮めるのは JPEG だけで、PNG は元の大きさだけを渡す @test(sake::guests wicweave::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, u32) -> bool)]
+pub(super) fn transforms(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
+    matches!(ctx.dll().objects.kind_ref(this), Some(Object::Decoder(decoding)) if matches!(decoding.file.container, Container::Jpeg | Container::Png))
+}
+
 /// 絵の大きさ・形式・解像度。
 ///
 /// # 契約
@@ -162,51 +189,47 @@ pub(super) fn facts_of(picture: &Picture) -> Facts {
 /// 絵の矩形の画素を読む。流れの位置と最後のエラーは Windows の読み手と同じに変わる。
 ///
 /// # 契約
-/// - 前: `rect` は絵に収まる空でない矩形 @caller
+/// - 前: `rect` は `shrink` に縮めた絵に収まる空でない矩形。縮めるのは JPEG だけ @caller
 /// - 拒む: 画素の壊れたファイルは [`faulted`]。流れの中身が変わっていれば `ChangedFile` で止まる
-/// - 後: 詰めた行の画素 @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicpng::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを読んだ後で断る
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect, Way) -> Result<Rows, Halt>)]
-pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect, way: Way) -> Result<Rows, Halt> {
-    caught_up(ctx, api, this, rect, way)?;
-    drawn(shot(ctx, api, this)?, rect)
-}
-
-/// 縮めて読んだ JPEG の絵の矩形の画素を読む。
-///
-/// # 契約
-/// - 前: `rect` は縮めた絵に収まる空でない矩形 @caller
-/// - 拒む: [`rows`] と同じ
-/// - 後: 縮めた絵の、詰めた行の画素 @test(sake::guests wicshrink::the_default_host_matches_windows)
+/// - 後: 詰めた行の画素 @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicpng::the_default_host_matches_windows) @test(sake::guests wicshrink::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読んだ後で断る
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect, Shrink) -> Result<Rows, Halt>)]
-pub(super) fn shrunk(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect, shrink: Shrink) -> Result<Rows, Halt> {
-    let decoding = framed(ctx, api, this)?.0;
-    let whole = picture(decoding, 0).ok_or(state("デコーダーの絵"))?.size;
-    let held = decoding.shrunk.iter().find(|(at, _)| *at == shrink).map(|(_, shot)| Rc::clone(shot));
-    let data = Rc::clone(&decoding.data);
-    // 元の大きさの、読む行を覆う行。
-    let small = shrink.size(whole).height;
-    let first = if rect.y == 0 { 0 } else { whole.height.saturating_sub(1).min(1) };
-    let below = if rect.y.saturating_add(rect.size.height) >= small { whole.height } else { whole.height.saturating_sub(1).max(first.saturating_add(1)) };
-    caught_up(ctx, api, this, Rect { x: 0, y: first, size: Size { width: whole.width, height: below.saturating_sub(first) } }, Way::Shrunk)?;
-    let shot = if let Some(shot) = held {
-        shot
-    } else {
-        let shot = Rc::new(sake_image::shrunk(&data, shrink).map_err(|_| state("一度読めた JPEG"))?);
-        settle(ctx, api, this)?.shrunk.push((shrink, Rc::clone(&shot)));
-        shot
-    };
-    drawn(&shot, rect)
+pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect, shrink: Shrink) -> Result<Rows, Halt> {
+    let small = if shrink == Shrink::Whole { None } else { Some(shrunk(ctx, api, this, shrink)?) };
+    let whole = shot(ctx, api, this)?;
+    let shown = small.as_deref().unwrap_or(whole);
+    let (reads, below) = (shown.reads, rect.y.saturating_add(rect.size.height) == shown.size.height);
+    let seen = caught_up(ctx, api, this, (rect, shrink), (reads, below))?;
+    drawn(match &small {
+        Some(small) => small,
+        None => shot(ctx, api, this)?,
+    }, rect, &seen)
 }
 
-/// 絵の矩形の画素。
+/// 縮めて読んだ JPEG の絵。
+///
+/// # 契約
+/// - 拒む: 絵のポインタでなければ `NotWicObject` で止まる
+/// - 後: `shrink` に縮めた絵。初めて使う割合なら読んで覚える @test(sake::guests wicshrink::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Shrink) -> Result<std::rc::Rc<Picture>, Halt>)]
+fn shrunk(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, shrink: Shrink) -> Result<Rc<Picture>, Halt> {
+    let decoding = framed(ctx, api, this)?.0;
+    if let Some((_, shot)) = decoding.shrunk.iter().find(|(at, _)| *at == shrink) {
+        return Ok(Rc::clone(shot));
+    }
+    let shot = Rc::new(sake_image::shrunk(&decoding.data, shrink).map_err(|_| state("一度読めた JPEG"))?);
+    settle(ctx, api, this)?.shrunk.push((shrink, Rc::clone(&shot)));
+    Ok(shot)
+}
+
+/// 絵の矩形の画素。行は `seen` の番目。
 ///
 /// # 契約
 /// - 前: `rect` は絵に収まる空でない矩形 @caller
@@ -214,13 +237,13 @@ pub(super) fn shrunk(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, th
 /// - 後: 詰めた行の画素 @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicpng::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 絵はどれでも (写すだけ)
-#[flux_rs::spec(fn(&Picture, Rect) -> Result<Rows, Halt>)]
-fn drawn(shot: &Picture, rect: Rect) -> Result<Rows, Halt> {
+#[flux_rs::spec(fn(&Picture, Rect, &[u32]) -> Result<Rows, Halt>)]
+fn drawn(shot: &Picture, rect: Rect, seen: &[u32]) -> Result<Rows, Halt> {
     let format = shot.format;
     let held = shot.pixels.as_ref().map_err(|fault| faulted(*fault))?;
     let row = source::row_len(format, rect.size.width)?;
     let mut bytes = Vec::new();
-    for y in rect.y..rect.y.saturating_add(rect.size.height) {
+    for &y in seen {
         let start = bytes.len();
         bytes.resize(start.saturating_add(row), 0);
         bytes.get_mut(start..).and_then(|target| sake_image::copy_row(format, held.row(y), rect.x, rect.size.width, target)).ok_or(state("絵の行"))?;
@@ -232,24 +255,16 @@ fn drawn(shot: &Picture, rect: Rect) -> Result<Rows, Halt> {
 ///
 /// # 契約
 /// - 拒む: 読んだ中身が作ったときと違うか、続きを読むのに流れの位置が動いていれば `ChangedFile`、途中から始まる JPEG の戻りは `EmbeddedJpeg` で止まる
-/// - 後: 流れの位置と最後のエラーは Windows と同じ。測っていない位置は読み手だけが知る所にする @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicrooms::the_default_host_matches_windows)
+/// - 後: 見える行の番目。流れの位置と最後のエラーは Windows と同じ。測っていない位置は読み手だけが知る所にする @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicrooms::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect, Way) -> Result<(), Halt>)]
-fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect, way: Way) -> Result<(), Halt> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, (Rect, Shrink), (Reads, bool)) -> Result<Vec<u32>, Halt>)]
+fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, (rect, shrink): (Rect, Shrink), (reads, all): (Reads, bool)) -> Result<Vec<u32>, Halt> {
     let (decoding, number) = framed(ctx, api, this)?;
-    let shot = picture(decoding, number).ok_or(state("デコーダーの絵"))?;
-    let (reads, height, container) = (shot.reads, shot.size.height, decoding.file.container);
-    let below = rect.y.saturating_add(rect.size.height);
-    let mixed = match way {
-        Way::Straight => false,
-        Way::Mixed => rect.size.height > 1,
-        Way::Shrunk => true,
-    };
-    let turn = turn_of(decoding.copied.get(&number).copied(), rect.y, mixed);
-    let (reader, all) = (decoding.reader, below == height);
+    let before = decoding.copied.get(&number).copied();
+    let (container, reader, turn) = (decoding.file.container, decoding.reader, turn_of(before, shrink, rect.y));
     let len = decoding.data.len();
     if container == Container::Png && !decoding.roomy {
         settle(ctx, api, this)?.roomy = true;
@@ -259,12 +274,9 @@ fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32,
     }
     match reads {
         Reads::Lines { .. } => {
-            for y in rect.y..below {
+            for y in rect.y..rect.y.saturating_add(rect.size.height) {
                 let (start, end) = reads.line(y).ok_or(state("絵の行の場所"))?;
                 again(ctx, api, this, start, end)?;
-            }
-            if mixed {
-                adrift(ctx, api, this, reader)?;
             }
         }
         Reads::Once => {
@@ -280,21 +292,12 @@ fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32,
             }
             (Turn::On, Some(_)) => {}
             (Turn::On, None) => went_on(ctx, api, this, all)?,
-            (Turn::Unsure, _) => {
-                perhaps(ctx, api, this)?;
-                again(ctx, api, this, 0, end.unwrap_or(u64::MAX))?;
-                adrift(ctx, api, this, reader)?;
-            }
         },
-        Reads::Blocks => {
-            if container == Container::Jpeg && matches!(turn, Turn::Back | Turn::Unsure) && framed(ctx, api, this)?.0.base != 0 {
+        Reads::Blocks { .. } => {
+            if container == Container::Jpeg && turn == Turn::Back && framed(ctx, api, this)?.0.base != 0 {
                 return Err(unsupported(api, WindowscodecsCase::EmbeddedJpeg).into());
             }
             match turn {
-                Turn::First if mixed && !(rect.y == 0 && all && len > BLOCK) => {
-                    perhaps(ctx, api, this)?;
-                    adrift(ctx, api, this, reader)?;
-                }
                 Turn::First | Turn::On if len <= BLOCK => {}
                 // 全てを一度に写すなら、二つ目の塊から後を必ず読む。
                 Turn::First if rect.y == 0 && all => {
@@ -309,19 +312,16 @@ fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32,
                         adrift(ctx, api, this, reader)?;
                     }
                 }
-                Turn::Unsure => {
-                    perhaps(ctx, api, this)?;
-                    adrift(ctx, api, this, reader)?;
-                }
             }
         }
     }
-    let progress = if mixed { Progress::Unsure } else { Progress::Until(below) };
+    let before = if turn == Turn::On { before } else { None };
+    let (seen, progress) = before.unwrap_or(Progress { shrink, reading: Reading::default() }).seen(reads, rect);
     let left = flow::spot(ctx, api, framed(ctx, api, this)?.0.tap)?;
     let decoding = settle(ctx, api, this)?;
     decoding.left = left;
     decoding.copied.insert(number, progress);
-    Ok(())
+    Ok(seen)
 }
 
 /// `this` の絵のデコーダーの状態を、書き換えられる形で借りる。

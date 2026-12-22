@@ -314,7 +314,8 @@ fn files_tell_where_they_are_read() {
     assert_eq!(of(&guest_file("png-plain")), (Some(0x29), Reads::Ahead { end: Some(0x7e) }));
     for (name, len) in [("gif", 0xae), ("jpeg", 0x2a2), ("jpeg-gray", 0x15f)] {
         let mut data = guest_file(name);
-        assert_eq!(of(&data), (Some(len), Reads::Blocks), "{name}");
+        let (rest, reads) = of(&data);
+        assert!(rest == Some(len) && matches!(reads, Reads::Blocks { .. }), "{name}");
         data.resize(9000, 0);
         // 絵が一つなら、見出しは初めの塊に収まる。GIF の三つの絵は収まるか分からない。
         assert_eq!(of(&data).0, if name == "gif" { None } else { Some(4096) }, "{name}");

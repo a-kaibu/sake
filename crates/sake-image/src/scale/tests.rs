@@ -1,7 +1,7 @@
 //! 大きさの変換の試験: kikizake の wicscale の Windows の記録の画素と比べる。
 
-use super::taps::{Side, cubic, high_quality, linear};
-use super::{Interpolation, Scaler, ScaleRefused};
+use super::taps::{Side, cubic, high_quality, linear, windows};
+use super::{Held, Interpolation, Scaler, ScaleRefused};
 use crate::convert::Refused;
 use crate::convert::tests::{noise, palette};
 use crate::{Depth, Format, Rect, Size, copy_row};
@@ -22,19 +22,20 @@ fn bytes(format: Format, size: Size) -> usize {
     usize::try_from(format.row_bytes(size.width)).unwrap().checked_mul(usize::try_from(size.height).unwrap()).unwrap()
 }
 
-/// 詰めた絵 `source` の矩形を、変換が読む所だけ渡して作る。
+/// 詰めた絵 `source` の矩形を、変換が読む行だけ渡して作る。
 fn part(scaler: &Scaler, format: Format, from: Size, source: &[u8], shown: Rect) -> Vec<u8> {
-    let part = scaler.part(shown).unwrap();
-    let reads = part.reads();
-    assert!(from.holds(reads) && reads.size.width > 0 && reads.size.height > 0);
+    let mut held = Held::default();
+    let part = scaler.part(shown, &held).unwrap();
     let bytes = |width| usize::try_from(format.row_bytes(width)).unwrap();
     let mut rows = Vec::new();
-    for row in source.chunks(bytes(from.width)).skip(usize::try_from(reads.y).unwrap()).take(usize::try_from(reads.size.height).unwrap()) {
-        let mut line = vec![0; bytes(reads.size.width)];
-        copy_row(format, row, reads.x, reads.size.width, &mut line).unwrap();
-        rows.extend(line);
+    for read in part.reads() {
+        assert!(from.holds(read) && read.size.width > 0 && read.size.height == 1);
+        let row = source.chunks(bytes(from.width)).nth(usize::try_from(read.y).unwrap()).unwrap();
+        let mut line = vec![0; bytes(read.size.width)];
+        copy_row(format, row, read.x, read.size.width, &mut line).unwrap();
+        rows.push(line);
     }
-    part.pixels(&rows)
+    part.pixels(&mut held, rows)
 }
 
 /// 種 `seed` の絵を変えた画素を、FNV-1a へ足す。
@@ -132,8 +133,8 @@ fn parts_are_parts_of_the_whole() {
                     }
                     assert_eq!(part(&scaler, format, from, &source, shown), expected, "{mode:?} {format:?} {shown:?}");
                 }
-                assert!(scaler.part(Rect { x: 1, y: 0, size: to }).is_none());
-                assert!(scaler.part(Rect { x: 0, y: 0, size: size(1, 0) }).is_none());
+                assert!(scaler.part(Rect { x: 1, y: 0, size: to }, &Held::default()).is_none());
+                assert!(scaler.part(Rect { x: 0, y: 0, size: size(1, 0) }, &Held::default()).is_none());
             }
         }
     }
@@ -188,10 +189,25 @@ fn cubic_weights_are_the_curve() {
 #[test]
 fn high_quality_windows_stay_inside() {
     for (from, to) in [(1, 1), (1, 9), (5, 5), (40, 3), (3, 40), (1000, 7)] {
-        for taps in high_quality(Side { from, to, start: 0, count: to }) {
+        let side = Side { from, to, start: 0, count: to };
+        for (taps, at) in high_quality(side).into_iter().zip(0..) {
+            assert!(windows(side, at).eq(taps.iter().map(|tap| tap.at)));
             assert!(taps.iter().all(|tap| tap.at < from) && taps.windows(2).all(|pair| pair[0].at + 1 == pair[1].at));
             let sum: f32 = taps.iter().map(|tap| tap.weight).sum();
             assert!((sum - 1.0).abs() < 1.0e-5, "{from} {to} {sum}");
+        }
+    }
+}
+
+/// 源と同じ大きさなら、行をそのまま変えたものは、大きさの変換の計算と同じ。
+#[test]
+fn rows_of_the_same_size_only_change_their_format() {
+    let from = size(7, 3);
+    for mode in MODES {
+        for format in [Format::Gray8, Format::Bgr24] {
+            let source = noise(5, bytes(format, from));
+            let scaler = Scaler::new(mode, format, None, from, from).unwrap();
+            assert_eq!(scaler.converted(7, &source), part(&scaler, format, from, &source, from.full()), "{mode:?} {format:?}");
         }
     }
 }

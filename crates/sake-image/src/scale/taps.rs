@@ -52,18 +52,75 @@ impl Side {
         let [a, b, c, d, ..] = at.clamp(0, i64::from(self.from.saturating_sub(1))).to_le_bytes();
         u32::from_le_bytes([a, b, c, d])
     }
+}
 
-    /// 出力の画素 `at` の中心の、源での位置 (下 16 ビットが端数)。
-    ///
-    /// # 契約
-    /// - 後: 一画素の幅を切り捨てて求めた中心から半画素を引いた位置 @test(pictures_match_the_measured_rules)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (0 の長さは 1 とみなす)
-    #[flux_rs::spec(fn(Self, u32) -> i64)]
-    fn center(self, at: u32) -> i64 {
-        let step = i64::from(self.from).wrapping_shl(16).checked_div(i64::from(self.to)).unwrap_or(0);
-        (i64::from(at).wrapping_mul(2).wrapping_add(1).wrapping_mul(step) >> 1).wrapping_sub(0x8000)
-    }
+/// 出力の画素 `at` の中心の、源での位置 (下 16 ビットが端数)。
+///
+/// # 契約
+/// - 後: 一画素の幅を切り捨てて求めた中心から半画素を引いた位置 @test(pictures_match_the_measured_rules)
+///
+/// 篩型で絞らない: 長さはどの値でも (0 の長さは 1 とみなす)
+#[flux_rs::spec(fn(Side, u32) -> i64)]
+pub(super) fn center(side: Side, at: u32) -> i64 {
+    let step = i64::from(side.from).wrapping_shl(16).checked_div(i64::from(side.to)).unwrap_or(0);
+    (i64::from(at).wrapping_mul(2).wrapping_add(1).wrapping_mul(step) >> 1).wrapping_sub(0x8000)
+}
+
+/// 位置 `place` の線形の補間が読む、二つの画素。
+///
+/// # 契約
+/// - 後: 位置の左と右の画素。絵の端で止める @kani(taps_stay_inside_the_picture)
+///
+/// 篩型で絞らない: 位置はどの値でも (端で止める)
+#[flux_rs::spec(fn(Side, i64) -> [u32; _])]
+pub(super) fn lines(side: Side, place: i64) -> [u32; 2] {
+    [side.edge(place >> 16), side.edge((place >> 16).wrapping_add(1))]
+}
+
+/// 位置 `place` の三次の補間が読む、四つの画素。
+///
+/// # 契約
+/// - 後: 位置の左の二つと右の二つの画素。絵の端で止める @kani(taps_stay_inside_the_picture)
+///
+/// 篩型で絞らない: 位置はどの値でも (端で止める)
+#[flux_rs::spec(fn(Side, i64) -> [u32; _])]
+pub(super) fn curves(side: Side, place: i64) -> [u32; 4] {
+    let at = place >> 16;
+    [side.edge(at.wrapping_sub(1)), side.edge(at), side.edge(at.wrapping_add(1)), side.edge(at.wrapping_add(2))]
+}
+
+/// 出力の画素 `at` の左 (上) の端の下にある画素。
+///
+/// # 契約
+/// - 後: 番目 × 源 ÷ 出力 を切り捨てた番目 @kani(areas_cover_the_output_pixel)
+///
+/// 篩型で絞らない: 長さはどの値でも (端で止める)
+#[flux_rs::spec(fn(Side, u32) -> u32)]
+pub(super) fn first_row(side: Side, at: u32) -> u32 {
+    side.edge(i64::from(at).wrapping_mul(i64::from(side.from)).checked_div(i64::from(side.to)).unwrap_or(0))
+}
+
+/// 出力の画素 `at` に写る、初めと終わりの画素。
+///
+/// # 契約
+/// - 後: 左の端の下の画素から、右の端を含む画素まで @kani(areas_cover_the_output_pixel)
+///
+/// 篩型で絞らない: 長さはどの値でも (端で止める)
+#[flux_rs::spec(fn(Side, u32) -> (u32, u32))]
+pub(super) fn areas(side: Side, at: u32) -> (u32, u32) {
+    (first_row(side, at), last_row(side, at))
+}
+
+/// 出力の画素 `at` の右 (下) の端を含む画素。
+///
+/// # 契約
+/// - 後: (番目 + 1) × 源 ÷ 出力 を切り上げて 1 を引いた番目 @kani(areas_cover_the_output_pixel)
+///
+/// 篩型で絞らない: 長さはどの値でも (端で止める)
+#[flux_rs::spec(fn(Side, u32) -> u32)]
+fn last_row(side: Side, at: u32) -> u32 {
+    let end = i64::from(at).wrapping_add(1).wrapping_mul(i64::from(side.from)).wrapping_sub(1);
+    side.edge(end.checked_div(i64::from(side.to)).unwrap_or(0))
 }
 
 /// 位置 (下 16 ビットが端数) の端数。
@@ -88,8 +145,7 @@ const fn fraction(place: i64) -> u16 {
 pub(super) fn nearest(side: Side) -> Vec<u32> {
     let mut taps = Vec::new();
     for at in side.made() {
-        let end = i64::from(at).wrapping_add(1).wrapping_mul(i64::from(side.from)).wrapping_sub(1);
-        taps.push(side.edge(end.checked_div(i64::from(side.to)).unwrap_or(0)));
+        taps.push(last_row(side, at));
     }
     taps
 }
@@ -104,7 +160,7 @@ pub(super) fn nearest(side: Side) -> Vec<u32> {
 pub(super) fn linear(side: Side) -> Vec<[Tap<i32>; 4]> {
     let mut made = Vec::new();
     for at in side.made() {
-        made.push(line_taps(side, side.center(at).max(0)));
+        made.push(line_taps(side, center(side, at).max(0)));
     }
     made
 }
@@ -118,7 +174,7 @@ pub(super) fn linear(side: Side) -> Vec<[Tap<i32>; 4]> {
 #[flux_rs::spec(fn(Side, i64) -> [Tap<i32>; _])]
 fn line_taps(side: Side, place: i64) -> [Tap<i32>; 4] {
     let [_, part] = fraction(place).to_le_bytes();
-    let (first, second) = (side.edge(place >> 16), side.edge((place >> 16).wrapping_add(1)));
+    let [first, second] = lines(side, place);
     // 終わりの画素では二つとも同じ画素なので、重さの和だけが残る。
     let (part, idle) = (i32::from(part), Tap { at: first, weight: 0 });
     [Tap { at: first, weight: 256_i32.wrapping_sub(part) }, Tap { at: second, weight: part }, idle, idle]
@@ -134,7 +190,7 @@ fn line_taps(side: Side, place: i64) -> [Tap<i32>; 4] {
 pub(super) fn cubic(side: Side) -> Vec<[Tap<i32>; 4]> {
     let mut made = Vec::new();
     for at in side.made() {
-        made.push(curve_taps(side, side.center(at)));
+        made.push(curve_taps(side, center(side, at)));
     }
     made
 }
@@ -147,14 +203,15 @@ pub(super) fn cubic(side: Side) -> Vec<[Tap<i32>; 4]> {
 /// 篩型で絞らない: 位置はどの値でも (端で止める)
 #[flux_rs::spec(fn(Side, i64) -> [Tap<i32>; _])]
 fn curve_taps(side: Side, place: i64) -> [Tap<i32>; 4] {
-    let (at, part) = (place >> 16, i32::from(fraction(place) >> 10));
+    let part = i32::from(fraction(place) >> 10);
+    let [left, near, next, right] = curves(side, place);
     let (before, first, after) = (curve(part.wrapping_add(64)), curve(part), curve(128_i32.wrapping_sub(part)));
     let second = 0x1_0000_i32.wrapping_sub(before).wrapping_sub(first).wrapping_sub(after);
     [
-        Tap { at: side.edge(at.wrapping_sub(1)), weight: before },
-        Tap { at: side.edge(at), weight: first },
-        Tap { at: side.edge(at.wrapping_add(1)), weight: second },
-        Tap { at: side.edge(at.wrapping_add(2)), weight: after },
+        Tap { at: left, weight: before },
+        Tap { at: near, weight: first },
+        Tap { at: next, weight: second },
+        Tap { at: right, weight: after },
     ]
 }
 
@@ -277,6 +334,63 @@ fn kernel(far: f32, part: f32) -> f32 {
     }
 }
 
+/// 高品質の三次の、一つの辺の計算。
+#[derive(Clone, Copy, Debug)]
+struct Wide {
+    /// 源と出力の長さの比。
+    scale: f32,
+    /// 重さの広がり。
+    radius: f32,
+    /// 重さを求める画素の数。
+    reach: u32,
+    /// 読む画素の数。
+    slots: u32,
+}
+
+impl Wide {
+    /// 辺 `side` の計算。
+    ///
+    /// # 契約
+    /// - 後: 縮めるなら比に合わせて広がり、読む数は源の長さまで @test(pictures_match_the_measured_rules)
+    ///
+    /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
+    #[flux_rs::spec(fn(Side) -> Self)]
+    fn of(side: Side) -> Wide {
+        let scale = real(u64::from(side.from)) / real(u64::from(side.to));
+        let radius = if scale > 1.0 { scale } else { 1.0 };
+        // 比は 2^24 までなので、読む数は 2^26 と 1 まで。
+        let reach = if side.from < side.to { 6 } else { whole(f64::from(((scale + scale) + (scale + scale)).ceil())).wrapping_add(1) };
+        Wide { scale, radius, reach, slots: reach.min(side.from) }
+    }
+
+    /// 出力の画素 `at` の中心と、重さの初めの番目と、読む初めの番目。
+    ///
+    /// # 契約
+    /// - 後: 読む初めの番目は、窓が源の中に収まる所 @test(high_quality_windows_stay_inside)
+    ///
+    /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
+    #[flux_rs::spec(fn(Self, Side, u32) -> (f32, i64, i64))]
+    fn place(self, side: Side, at: u32) -> (f32, i64, i64) {
+        let center = (real(u64::from(at)) + 0.5) * self.scale;
+        // 初めの番目は -(2^25) 以上なので、2^26 を足して切り捨てる。
+        let first = i64::from(whole(f64::from((center - (self.radius + self.radius)).floor()) + 67_108_864.0)).wrapping_sub(0x400_0000);
+        (center, first, first.min(i64::from(side.from).wrapping_sub(i64::from(self.slots))).max(0))
+    }
+}
+
+/// 出力の画素 `at` の高品質の三次が読む画素。
+///
+/// # 契約
+/// - 後: [`high_quality`] の重さの番目の全て @test(high_quality_windows_stay_inside)
+///
+/// 篩型で絞らない: 長さはどの値でも (端で止める)
+#[flux_rs::spec(fn(Side, u32) -> core::ops::RangeInclusive<u32>)]
+pub(super) fn windows(side: Side, at: u32) -> core::ops::RangeInclusive<u32> {
+    let wide = Wide::of(side);
+    let (_, _, start) = wide.place(side, at);
+    side.edge(start)..=side.edge(start.wrapping_add(i64::from(wide.slots)).wrapping_sub(1))
+}
+
 /// 高品質の三次の重さ: 縮めるなら比に合わせて広がり、窓は源の中に収める。
 ///
 /// # 契約
@@ -285,18 +399,12 @@ fn kernel(far: f32, part: f32) -> f32 {
 /// 篩型で絞らない: 長さはどの値でも (端で止める)
 #[flux_rs::spec(fn(Side) -> Vec<Vec<Tap<f32>>>)]
 pub(super) fn high_quality(side: Side) -> Vec<Vec<Tap<f32>>> {
-    let scale = real(u64::from(side.from)) / real(u64::from(side.to));
-    let radius = if scale > 1.0 { scale } else { 1.0 };
+    let wide = Wide::of(side);
+    let Wide { radius, reach, slots, .. } = wide;
     let part = 1.0 / radius;
-    // 比は 2^24 までなので、読む数は 2^26 と 1 まで。
-    let reach = if side.from < side.to { 6 } else { whole(f64::from(((scale + scale) + (scale + scale)).ceil())).wrapping_add(1) };
-    let slots = reach.min(side.from);
     let mut made = Vec::new();
     for at in side.made() {
-        let center = (real(u64::from(at)) + 0.5) * scale;
-        // 初めの番目は -(2^25) 以上なので、2^26 を足して切り捨てる。
-        let first = i64::from(whole(f64::from((center - (radius + radius)).floor()) + 67_108_864.0)).wrapping_sub(0x400_0000);
-        let start = first.min(i64::from(side.from).wrapping_sub(i64::from(slots))).max(0);
+        let (center, first, start) = wide.place(side, at);
         let base = signed(first) + 0.5;
         let mut taps = Vec::new();
         for slot in 0..slots {
