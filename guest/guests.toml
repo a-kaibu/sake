@@ -3146,6 +3146,36 @@ behaviors = false
 codepage = 1252
 
 [[guest]]
+name = "zabove"
+about = "窓の上にあるものを書く測定 (`guest/zabove.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "zabovea"
+about = "窓の上にあるものを書く測定 (`guest/zabovea.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "zaboveb"
+about = "窓の上にあるものを書く測定 (`guest/zaboveb.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "zabovec"
+about = "窓の上にあるものを書く測定 (`guest/zabovec.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "zaboved"
+about = "窓の上にあるものを書く測定 (`guest/zaboved.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "drawbar"
 about = "見えるメニューつきのポップアップの DrawMenuBar を問うゲスト (`guest/drawbar.c`、体験版 4025)。"
 golden = true
