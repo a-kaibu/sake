@@ -6,5 +6,5 @@ use sake_testkit::EXPORTSD3D12_GOLDEN;
 /// golden は d3d12.dll の一つの DLL の行と、names= の数の名前の行だけを持つ (入口の一つは序数だけ)。
 #[test]
 fn only_d3d12_is_listed_with_its_declared_names() -> Result<(), String> {
-    sake_testkit::exports::lists_one_dll("exportsd3d12", EXPORTSD3D12_GOLDEN, "d3d12.dll", (0x13, 0x12))
+    sake_testkit::exports::lists_dlls("exportsd3d12", EXPORTSD3D12_GOLDEN, &[("d3d12.dll", 0x12)])
 }

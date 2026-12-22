@@ -206,6 +206,20 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
         core::mem::take(&mut self.entries).into_values().map(|entry| entry.module).collect()
     }
 
+    /// 中身が `which` を満たすブロックの先頭。
+    ///
+    /// # 契約
+    /// - 後: `which` が真を返す中身のブロックの先頭 @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding)
+    pub(crate) fn starts<F: Fn(&T) -> bool>(&self, which: F) -> Vec<A> {
+        let mut starts = Vec::new();
+        for (start, entry) in &self.entries {
+            if which(&entry.content) {
+                starts.push(*start);
+            }
+        }
+        starts
+    }
+
     /// 実行器が `held` バイトを持っているとき、`size` バイトの module を足すと上限に届くか。
     ///
     /// # 契約
