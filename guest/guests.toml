@@ -3328,6 +3328,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dbgstrv"
+about = "ベクタ化されたハンドラが見る OutputDebugStringW の二つの例外と、続けると答えたときを確かめるゲスト (`guest/dbgstrv.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dbgstrw"
 about = "デバッガの付いていないプロセスの OutputDebugStringW を確かめるゲスト (`guest/dbgstrw.c`)。"
 golden = true
