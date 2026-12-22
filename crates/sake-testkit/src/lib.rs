@@ -9,7 +9,7 @@ pub mod mac;
 pub mod synth;
 mod fonts;
 
-pub use self::fonts::{MACHINE_FONTS, machine_fonts};
+pub use self::fonts::{MACHINE_FONTS, machine_font, machine_fonts};
 
 /// 縦断シナリオのゲストが C:\data.txt として読む内容。
 pub const HEADLESS_DATA: &[u8] = include_bytes!("../../../guest/data.txt");
@@ -47,6 +47,9 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("fontsa", JapaneseGolden(include_bytes!("../../../guest/fontsa.ja-golden"))),
     ("fontsubst", JapaneseGolden(include_bytes!("../../../guest/fontsubst.ja-golden"))),
     ("fontw", JapaneseGolden(include_bytes!("../../../guest/fontw.ja-golden"))),
+    ("gdipfam", JapaneseGolden(include_bytes!("../../../guest/gdipfam.ja-golden"))),
+    ("gdipfont", JapaneseGolden(include_bytes!("../../../guest/gdipfont.ja-golden"))),
+    ("gdiplist", JapaneseGolden(include_bytes!("../../../guest/gdiplist.ja-golden"))),
     ("glyphbold", JapaneseGolden(include_bytes!("../../../guest/glyphbold.ja-golden"))),
     ("glyphchar", JapaneseGolden(include_bytes!("../../../guest/glyphchar.ja-golden"))),
     ("glyphdense", JapaneseGolden(include_bytes!("../../../guest/glyphdense.ja-golden"))),

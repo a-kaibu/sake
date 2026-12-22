@@ -156,15 +156,15 @@ const TEST_SH: &str = "scripts/ci/test.sh";
 /// CI の試験の二つの受け持ちと、その crate。
 const TEST_PARTS: [(&str, &str); 2] = [("lint", "-p sake-lint"), ("product", "--workspace --exclude sake-lint")];
 pub(crate) const TESTS_TXT: &str = "docs/tests.txt";
+/// 本物の Arm の Linux だけにある試験の一覧と、その名前の始まり、照合する台本とその行。
+const TESTS_ARM64: &str = "docs/tests-arm64.txt";
+const ARM64_ONLY: &str = "sake-linux::arm64 arm64::native::";
+const ARM64_SH: &str = "scripts/ci/arm64-linux.sh";
+const ARM64_LISTED: &str = "| LC_ALL=C sort | diff docs/tests-arm64.txt -\n";
 
 /// 試験の一覧 (docs/tests.txt): 空でなく、名前の順に一つずつ並び、どの試験の関数も
 /// リポジトリにある (試験を消したら、走らせる前にここで見つかる)。
 fn listed_tests(repo: &Repo, report: &mut Report) {
-    let text = repo.text(TESTS_TXT);
-    let lines: Vec<&str> = text.lines().collect();
-    if lines.is_empty() {
-        report.add(TESTS_TXT, 1, "試験の一覧が空");
-    }
     // 試験ごとに全てのソースを探すと遅い (試験の数 × ソースの大きさ)。関数の名前を一度だけ集める。
     let mut functions: BTreeSet<&str> = BTreeSet::new();
     for (_, text) in repo.under("crates/", ".rs").chain(repo.under("checks/", ".rs")) {
@@ -174,30 +174,53 @@ fn listed_tests(repo: &Repo, report: &mut Report) {
             }
         }
     }
+    for list in [TESTS_TXT, TESTS_ARM64] {
+        existing_tests(repo, report, list, &functions);
+    }
+    let lines: Vec<&str> = [TESTS_TXT, TESTS_ARM64].into_iter().flat_map(|list| repo.text(list).lines()).collect();
+    scenario_tests_listed(repo, report, &lines);
+    unit_tests_listed(repo, report, &lines);
+    every_test_listed(repo, report, &lines);
+    // 他の機械の試験は、その機械で走った集まりと照合する。普通の試験の一覧に混ぜると、試験のジョブで必ず欠ける。
+    if !repo.text(ARM64_SH).contains(ARM64_LISTED) {
+        report.add(ARM64_SH, 1, format!("Arm の機械だけの試験を {TESTS_ARM64} と照合していない (`{ARM64_LISTED}`)"));
+    }
+    for (list, here) in [(TESTS_TXT, false), (TESTS_ARM64, true)] {
+        for (at, line) in repo.text(list).lines().enumerate() {
+            if line.starts_with(ARM64_ONLY) != here {
+                report.add(list, at.saturating_add(1), format!("Arm の機械だけの試験 (`{ARM64_ONLY}`) は {TESTS_ARM64} に、他の試験は {TESTS_TXT} に置く"));
+            }
+        }
+    }
+}
+
+/// 一覧 `list` は空でなく、名前の順に一つずつ並び、どの試験の関数もその binary にある。`functions` はリポジトリの関数の名前。
+fn existing_tests(repo: &Repo, report: &mut Report, list: &str, functions: &BTreeSet<&str>) {
+    let lines: Vec<&str> = repo.text(list).lines().collect();
+    if lines.is_empty() {
+        report.add(list, 1, "試験の一覧が空");
+    }
     for (at, pair) in lines.windows(2).enumerate() {
         if let [before, after] = pair
             && before >= after
         {
-            report.add(TESTS_TXT, at.saturating_add(2), "試験の一覧が名前の順に一つずつ並んでいない");
+            report.add(list, at.saturating_add(2), "試験の一覧が名前の順に一つずつ並んでいない");
         }
     }
     for (at, line) in lines.iter().enumerate() {
         let Some((_, name)) = line.split_once(' ') else {
-            report.add(TESTS_TXT, at.saturating_add(1), "binary と試験の名前の二つの語でない");
+            report.add(list, at.saturating_add(1), "binary と試験の名前の二つの語でない");
             continue;
         };
         let function = name.rsplit("::").next().unwrap_or(name);
         if !functions.contains(function) {
-            report.add(TESTS_TXT, at.saturating_add(1), format!("一覧の試験 {function} の関数が無い"));
+            report.add(list, at.saturating_add(1), format!("一覧の試験 {function} の関数が無い"));
         } else if let Some(binary) = line.split_once(' ').map(|(binary, _)| binary)
             && !in_test_binary(repo, binary, function)
         {
-            report.add(TESTS_TXT, at.saturating_add(1), format!("一覧の試験 {function} の関数が試験の binary {binary} に無い (試験を別の binary へ移した)"));
+            report.add(list, at.saturating_add(1), format!("一覧の試験 {function} の関数が試験の binary {binary} に無い (試験を別の binary へ移した)"));
         }
     }
-    scenario_tests_listed(repo, report, &lines);
-    unit_tests_listed(repo, report, &lines);
-    every_test_listed(repo, report, &lines);
 }
 
 /// どの crate の `#[test]` の関数も、その crate の binary の試験として docs/tests.txt にある (モジュールまでは見ない。
@@ -399,6 +422,9 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("--exclude sake-lint)", "--exclude sake-lint --exclude sake-wasm)")),
         |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/test.sh lint", "run: true")),
         |repo| repo.edit(TESTS_TXT, |_| String::new()),
+        |repo| repo.edit(TESTS_ARM64, |_| String::new()),
+        |repo| repo.edit(ARM64_SH, |text| text.replace("diff docs/tests-arm64.txt -", "cat")),
+        |repo| repo.append(TESTS_TXT, "sake-linux::arm64 arm64::native::this_machine_answers_like_sake\n"),
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
         |repo| repo.edit(TESTS_TXT, |text| format!("zzz last\n{text}")),
         |repo| repo.edit(TESTS_TXT, |text| text.replace("sake::translated_api translated_api::the_muldiv_scenario", "sake::translated translated_api::the_muldiv_scenario")),
