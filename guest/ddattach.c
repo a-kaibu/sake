@@ -176,6 +176,7 @@ static void several(void) {
     dropped(1);
     lists();
     dropped(0);
+    ours[1] = NULL;
     done();
     put("  then");
     ours[0] = of(COLOR);

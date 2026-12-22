@@ -201,15 +201,10 @@ static void version_of(DWORD version) {
     ROOT(create_material)(root3d, &material, NULL);
     ROOT(create_light)(root3d, &light, NULL);
     DEVICE(add_viewport)(device, view);
-    drawn("not current", version, 4, 0, LIT, 3, 0);
-    say("unset", DEVICE(set_current_viewport)(device, view));
-    put("\r\n");
-    drawn("no box", version, 4, 0, LIT, 3, 0);
     box(1, 0, 0, SIDE, SIDE, -1.0f, 1.0f, 2.0f, 2.0f, 0.0f, 1.0f);
     say("current", DEVICE(set_current_viewport)(device, view));
     put("\r\n");
     clears(version);
-    drawn("no material", version, 4, 0, LIT, 3, 0);
     for (i = 0; i < 20; i++) {
         given[i] = 0;
     }
@@ -239,7 +234,6 @@ static void version_of(DWORD version) {
     put("\r\n");
     shapes(version);
     VIEW(view, add_light)(view, light);
-    drawn("light unset", version, 4, 0, LIT, 3, 0);
     light_kind(version, 1, 76, 0);
     light_kind(version, 1, 80, 3);
     light_kind(version, 1, 80, 1);
@@ -264,12 +258,29 @@ static void version_of(DWORD version) {
     close_version();
 }
 
-/* 視野を一つも据えない装置で描く。 */
-static void without_viewport(DWORD version) {
+/* 材料を据えない描画、中身の無い光での描画、箱の無い視野での描画。Windows が壊れうるので、最後に測る。 */
+static void bare(DWORD version) {
     open_version(version, SIDE);
+    put("bare ");
     put(at->name);
     put("\r\n");
-    drawn("no viewport", version, 4, 0, LIT, 3, 0);
+    DEVICE(set_render_state)(device, 22, 1);
+    ROOT(create_viewport)(root3d, &view, NULL);
+    ROOT(create_light)(root3d, &light, NULL);
+    DEVICE(add_viewport)(device, view);
+    box(1, 0, 0, SIDE, SIDE, -1.0f, 1.0f, 2.0f, 2.0f, 0.0f, 1.0f);
+    DEVICE(set_current_viewport)(device, view);
+    drawn("no material", version, 4, 0, LIT, 3, 0);
+    VIEW(view, add_light)(view, light);
+    drawn("light unset", version, 4, 0, LIT, 3, 0);
+    VIEW(view, delete_light)(view, light);
+    release(view);
+    ROOT(create_viewport)(root3d, &view, NULL);
+    DEVICE(add_viewport)(device, view);
+    say("no box", DEVICE(set_current_viewport)(device, view));
+    drawn("no box", version, 4, 0, LIT, 3, 0);
+    release(view);
+    release(light);
     close_version();
 }
 
@@ -279,8 +290,8 @@ void entry(void) {
     open_all(OLD);
     version_of(0);
     version_of(1);
-    without_viewport(1);
-    without_viewport(0);
+    bare(1);
+    bare(0);
     end_all();
     put("d3d6draw: exit\r\n");
     ExitProcess(42);
