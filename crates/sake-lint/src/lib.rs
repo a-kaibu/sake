@@ -70,6 +70,7 @@ mod query_scan;
 mod nls_table;
 mod meter;
 mod codepage;
+mod guest_reselect;
 mod guest_text;
 mod names;
 mod gdi_rows;

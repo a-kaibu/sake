@@ -6,6 +6,7 @@
  * - DC の始めの色空間、選んだままの色空間を消す、標準の色空間 (GetStockObject の 20) を消す。
  */
 #include "answer.h"
+#include "lowhandle.h"
 #include "paint.h"
 
 #define SIGNATURE 0x50534F43u
@@ -150,7 +151,7 @@ void entry(void) {
     ANSWER("get.brush", GetLogColorSpaceA(GetStockObject(0), got, LENGTH_A));
 
     prepare(LCS_CALIBRATED_RGB, 4, LENGTH_A);
-    second = CreateColorSpaceA(space);
+    LOW_HANDLE(second, CreateColorSpaceA(space));
     SetLastError(MARK);
     old = SetColorSpace(dc, first);
     answered("set.old_is_stock", old == stock);
@@ -207,7 +208,7 @@ void entry(void) {
     /* SelectObject での選択と、選んだままの DeleteObject。 */
     prepare(LCS_CALIBRATED_RGB, 4, LENGTH_A);
     first = CreateColorSpaceA(space);
-    second = CreateColorSpaceA(space);
+    LOW_HANDLE(second, CreateColorSpaceA(space));
     SetLastError(MARK);
     old = SelectObject(dc, first);
     answered("select.old_is_stock", old == stock);

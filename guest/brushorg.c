@@ -3,6 +3,7 @@
  */
 #include "answer.h"
 #include "paint.h"
+#include "lowhandle.h"
 
 IMPORT HBRUSH WINAPI CreatePatternBrush(HBITMAP bitmap);
 IMPORT HBRUSH WINAPI CreateHatchBrush(int style, COLORREF color);
@@ -22,6 +23,7 @@ static HDC target;
 static HBRUSH tile, hatch;
 
 static HBITMAP section(int bits) {
+    HBITMAP made;
     void *at;
     info.header.size = 40;
     info.header.width = SIDE;
@@ -30,7 +32,8 @@ static HBITMAP section(int bits) {
     info.header.bit_count = (WORD)bits;
     *(DWORD *)&info.colors[0] = 0;
     *(DWORD *)&info.colors[1] = 0xFFFFFF;
-    return CreateDIBSection(NULL, &info, 0, &at, NULL, 0);
+    LOW_HANDLE(made, CreateDIBSection(NULL, &info, 0, &at, NULL, 0));
+    return made;
 }
 
 static void drawn(HBRUSH brush) {
