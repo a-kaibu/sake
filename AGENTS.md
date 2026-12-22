@@ -19,6 +19,10 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 注意:
 - 既定 (MSVC ターゲット) は link.exe が無く失敗する (Git Bash の `/usr/bin/link` は coreutils の別物)
+- **sake.exe は `-p sake` では更新されない** — 実行ファイルは sake-cli パッケージのビルドターゲット。
+  ライブラリだけビルドして古い exe で測定する罠がある。測定の前は `cargo build --release -p sake-cli`
+- 同時に走らせた cargo (試験とリリースビルドなど) はロックで直列するが、ライブラリだけ新しく
+  exe が古い中途の状態になりうる — 測定の前に exe の mtime を確かめること
 - gnullvm を Strawberry Perl の mingw gcc でリンクすると起動時に access violation で落ちる (CRT 不整合)。
   llvm-mingw の clang を使うこと
 - ゲスト (i686 PE) のビルドには sake-testkit が要る: `cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest`
