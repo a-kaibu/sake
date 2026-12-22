@@ -23,12 +23,12 @@ fn at(index: usize) -> Value {
 
 /// 幅 `bits` の欄の列 (下から)。
 fn cut(value: u128, bits: u32) -> Vec<i128> {
-    (0..128 / bits).map(|k| (value >> k.strict_mul(bits) & (1u128 << bits).strict_sub(1)).cast_signed()).collect()
+    (0..128u32.strict_div(bits)).map(|k| (value >> k.strict_mul(bits) & (1u128 << bits).strict_sub(1)).cast_signed()).collect()
 }
 
 /// 欄の列を、欄の幅で割った余りにして並べた値。
 fn glue(lanes: &[i128], bits: u32) -> u128 {
-    assert_eq!(lanes.len(), usize::try_from(128 / bits).unwrap());
+    assert_eq!(lanes.len(), usize::try_from(128u32.strict_div(bits)).unwrap());
     lanes.iter().rev().fold(0, |value, lane| value << bits | lane.rem_euclid(1i128 << bits).cast_unsigned())
 }
 
@@ -130,20 +130,9 @@ fn applied(op: Packed, values: &[Datum<u64>]) -> Datum<u64> {
     op.apply(|value| values.get(value.index()).copied()).unwrap()
 }
 
-const LANES: [Lane; 4] = [Lane::B, Lane::W, Lane::D, Lane::Q];
-
-/// 二つの 128 ビットの値 (0・1 番) と一語二つ (2・3 番) を使う、全ての演算を一つずつ。並べ替えの番号は無作為。
+/// 二つの 128 ビットの値 (0・1 番)・一語二つ (2・3 番)・128 ビットの値 (4 番) を使う、全ての演算を一つずつ。並べ替えの番号は無作為。
 fn every(rng: &mut Rng) -> Vec<Packed> {
-    let (a, b) = (V128(Value(0)), V128(Value(1)));
-    let (x, y) = (Value(2), Value(3));
-    let mut all: Vec<Packed> = VectorBin::every().map(|op| Packed::Bin(op, [a, b])).chain(VectorUn::every().map(|op| Packed::Un(op, a))).collect();
-    for lane in LANES {
-        all.extend([Packed::Splat(lane, x), Packed::Mask(lane, a)]);
-        all.extend([Shift::Left, Shift::Right, Shift::Arithmetic].map(|op| Packed::Shift(op, lane, a, y)));
-    }
-    let order: [u8; 16] = core::array::from_fn(|_| rng.byte());
-    all.extend([Packed::Join([x, y]), Packed::Half(a, Half::Low), Packed::Half(a, Half::High), Packed::Pick(b, [a, V128(Value(4))]), Packed::Shuffle([a, b], order)]);
-    all
+    Packed::every([0, 1, 4].map(|at| V128(Value(at))), [Value(2), Value(3)], core::array::from_fn(|_| rng.byte()), [rng.next(), rng.next()])
 }
 
 /// 五つの値: 128 ビット二つ、一語二つ、128 ビット一つ。
@@ -156,11 +145,11 @@ fn inputs(rng: &mut Rng) -> [Datum<u64>; 5] {
 #[test]
 fn vector_nodes_mean_what_the_lane_functions_compute() {
     let mut rng = Rng::new(128);
-    let bins: std::collections::HashSet<VectorBin> = VectorBin::every().collect();
+    let bins: std::collections::BTreeSet<String> = VectorBin::every().map(|op| format!("{op:?}")).collect();
     assert_eq!((bins.len(), VectorBin::every().count(), VectorUn::every().count()), (66, 66, 26));
     for _ in 0..2_000 {
         let values = inputs(&mut rng);
-        let [Datum::Vector(a), Datum::Vector(b), Datum::Word(x), Datum::Word(y), Datum::Vector(c)] = values else { unreachable!() };
+        let [Datum::Vector(a), Datum::Vector(b), Datum::Word(x), Datum::Word(y), Datum::Vector(c)] = values else { panic!("値の種類の並び") };
         for op in every(&mut rng) {
             let vector = Datum::Vector;
             let expected = match op {
@@ -279,7 +268,7 @@ fn random_nodes(rng: &mut Rng) -> (Vec<NodeOf<X64>>, Value, V128) {
         };
         let kind = match node {
             Node::Packed(op) => op.kind(),
-            _ => unreachable!(),
+            Node::Const(_) | Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => panic!("128 ビットの演算だけを作る"),
         };
         match kind {
             sake_ssa::ir::Kind::Word => &mut words,

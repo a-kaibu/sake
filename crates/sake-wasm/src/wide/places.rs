@@ -38,7 +38,10 @@ impl Places {
     /// # 契約
     /// - 拒む: 数が 32 ビットに収まらなければ `None`
     /// - 後: 一語の入口の状態と、`needs` の成り立つ 128 ビットの入口の状態と、`used` の真の値に、種類ごとに続く違う番号。入口の値の番号は、その入口の状態の番号と同じ @test(x64_modules_run_the_same_as_the_reference)
-    pub(super) fn new<M: Target>(block: &Block<M>, used: &[bool], needs: impl Fn(M::Input) -> bool) -> Option<Places> {
+    ///
+    /// 篩型で絞らない: 印の長さはどの値でも (無い値は使わない)
+    #[flux_rs::spec(fn<M, N>(&Block<M>, &[bool], N) -> Option<Places>)]
+    pub(super) fn new<M: Target, N: Fn(M::Input) -> bool>(block: &Block<M>, used: &[bool], needs: N) -> Option<Places> {
         let first = ENTRY.checked_add(M::WORDS)?;
         let closing = [first, first.checked_add(1)?];
         let mut words = first.checked_add(2)?;

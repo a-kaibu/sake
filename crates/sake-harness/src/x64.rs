@@ -24,7 +24,7 @@ pub fn encoding(rng: &mut Rng) -> [u8; 15] {
     }
     if vector {
         let (first, last) = rng.pick(&[(0x10u8, 0x17u8), (0x28, 0x2F), (0x50, 0x57), (0x60, 0x7F), (0x60, 0x7F), (0xC2, 0xC6), (0xD0, 0xFF), (0xD0, 0xFF), (0xD0, 0xFF), (0xAE, 0xAE)]).unwrap_or((0x10, 0x17));
-        let number = rng.below(u64::from(last - first) + 1);
+        let number = rng.below(u64::from(last.abs_diff(first)).strict_add(1));
         head.extend([0x0F, u8::try_from(number).map_or(first, |number| first.wrapping_add(number))]);
     } else if rng.below(3) == 0 {
         head.push(0x0F);

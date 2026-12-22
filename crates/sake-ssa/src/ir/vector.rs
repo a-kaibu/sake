@@ -5,13 +5,19 @@
 //! どの演算も Wasm の SIMD の一つか数個の命令で書ける。128 ビットの値を持たない CPU の演算の型は、値の無い [`NoVector`]。
 
 use alloc::string::String;
+use alloc::vec::Vec;
+use core::convert::Infallible;
 use core::fmt::Debug;
 use core::hash::Hash;
 
-use sake_cpu::inst::sse::{Int, Lane, Shift};
-use sake_cpu::sse::lanes::{int, lane, lanewise, move_mask, shift, signed, with_lane};
+use sake_cpu::inst::sse::{Lane, Shift};
+use sake_cpu::sse::lanes::{lane, lanewise, move_mask, shift};
 
 use super::Value;
+
+mod ops;
+pub use self::ops::{Half, Middle, Short, Sign, Tiny, VectorBin, VectorUn};
+use self::ops::{WIDTHS, build};
 
 /// 値の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,191 +50,6 @@ pub enum Datum<W> {
     Word(W),
     /// 128 ビット。
     Vector(u128),
-}
-
-/// 128 ビットの値の 64 ビットの半分。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Half {
-    /// 下位。
-    Low,
-    /// 上位。
-    High,
-}
-
-listed! {
-/// 8・16 ビットの欄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Tiny {
-    /// 8 ビット。
-    B,
-    /// 16 ビット。
-    W,
-}
-}
-
-listed! {
-/// 8・16・32 ビットの欄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Short {
-    /// 8 ビット。
-    B,
-    /// 16 ビット。
-    W,
-    /// 32 ビット。
-    D,
-}
-}
-
-listed! {
-/// 16・32 ビットの欄 (半分の幅へ詰める元)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Middle {
-    /// 16 ビット。
-    W,
-    /// 32 ビット。
-    D,
-}
-}
-
-impl Tiny {
-    /// # 契約
-    /// - 後: 同じ幅の欄 @test(vector_nodes_mean_what_the_lane_functions_compute)
-    #[must_use]
-    pub const fn lane(self) -> Lane {
-        match self {
-            Tiny::B => Lane::B,
-            Tiny::W => Lane::W,
-        }
-    }
-
-    /// # 契約
-    /// - 後: 倍の幅の欄 @test(vector_nodes_mean_what_the_lane_functions_compute)
-    #[must_use]
-    pub const fn doubled(self) -> Lane {
-        match self {
-            Tiny::B => Lane::W,
-            Tiny::W => Lane::D,
-        }
-    }
-}
-
-impl Short {
-    /// # 契約
-    /// - 後: 同じ幅の欄 @test(vector_nodes_mean_what_the_lane_functions_compute)
-    #[must_use]
-    pub const fn lane(self) -> Lane {
-        match self {
-            Short::B => Lane::B,
-            Short::W => Lane::W,
-            Short::D => Lane::D,
-        }
-    }
-
-    /// # 契約
-    /// - 後: 倍の幅の欄 @test(vector_nodes_mean_what_the_lane_functions_compute)
-    #[must_use]
-    pub const fn doubled(self) -> Lane {
-        match self {
-            Short::B => Lane::W,
-            Short::W => Lane::D,
-            Short::D => Lane::Q,
-        }
-    }
-}
-
-impl Middle {
-    /// # 契約
-    /// - 後: 同じ幅の欄 @test(vector_nodes_mean_what_the_lane_functions_compute)
-    #[must_use]
-    pub const fn lane(self) -> Lane {
-        match self {
-            Middle::W => Lane::W,
-            Middle::D => Lane::D,
-        }
-    }
-
-    /// # 契約
-    /// - 後: 半分の幅の欄 @test(vector_nodes_mean_what_the_lane_functions_compute)
-    #[must_use]
-    pub const fn halved(self) -> Lane {
-        match self {
-            Middle::W => Lane::B,
-            Middle::D => Lane::W,
-        }
-    }
-}
-
-/// 整数を符号つきと見るか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Sign {
-    /// 符号つき。
-    Signed,
-    /// 符号なし。
-    Unsigned,
-}
-
-/// 二つの 128 ビットの値の演算。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum VectorBin {
-    /// ビットごとの積。
-    And,
-    /// `a & !b`。
-    AndNot,
-    /// ビットごとの和。
-    Or,
-    /// ビットごとの排他的和。
-    Xor,
-    /// 欄ごとの和 (桁あふれは捨てる)。
-    Add(Lane),
-    /// 欄ごとの差 (桁あふれは捨てる)。
-    Sub(Lane),
-    /// 16 ビットの欄ごとの積の下位。
-    MulWord,
-    /// 32 ビットの欄ごとの積の下位。
-    MulDword,
-    /// 64 ビットの欄ごとの積の下位。
-    MulQword,
-    /// 欄が等しければ全てのビットが 1、違えば 0。
-    Equal(Lane),
-    /// 符号つきで `a` の欄が大きければ全てのビットが 1、他は 0。
-    Greater(Lane),
-    /// 符号なしで `a` の欄が大きければ全てのビットが 1、他は 0。
-    GreaterUnsigned(Short),
-    /// 小さい方の欄。
-    Min(Sign, Short),
-    /// 大きい方の欄。
-    Max(Sign, Short),
-    /// 欄の範囲に切り詰める和。
-    AddClamped(Sign, Tiny),
-    /// 欄の範囲に切り詰める差。
-    SubClamped(Sign, Tiny),
-    /// 符号なしの平均 (`(a + b + 1) / 2`)。
-    Average(Tiny),
-    /// 半分の欄どうしの、倍の幅の積。
-    MulLong(Sign, Half, Short),
-    /// 符号つきの欄を、半分の幅の (符号つきか符号なしの) 範囲に切り詰めて詰める。`a` が下位、`b` が上位。
-    Narrow(Sign, Middle),
-    /// 符号つきの 16 ビットの欄の積を、隣どうしで足した 32 ビットの欄。
-    MulAdd,
-    /// `a` のバイトのうち、`b` のバイトの値の番号のもの (16 以上なら 0)。
-    Swizzle,
-}
-
-/// 一つの 128 ビットの値の演算。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum VectorUn {
-    /// ビットごとの否定。
-    Not,
-    /// 符号つきの絶対値 (最小値はそのまま)。
-    Abs(Lane),
-    /// 符号を反した値。
-    Neg(Lane),
-    /// バイトごとの、1 のビットの数。
-    CountOnes,
-    /// 半分の欄を倍の幅へ広げる。
-    Extend(Sign, Half, Short),
-    /// 隣どうしの欄を、倍の幅で足す。
-    AddPairs(Sign, Tiny),
 }
 
 /// 128 ビットの値を作るか使う演算。
@@ -275,6 +96,9 @@ pub trait Lanes: Copy + Debug + Eq + Hash {
     ///
     /// # 契約
     /// - 後: 使う値を決まった順に、前へ詰めて並べたもの @test(vector_nodes_mean_what_the_lane_functions_compute)
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも (使う値を並べるだけ)
+    #[flux_rs::spec(fn(Self) -> [Option<Value>; 3])]
     fn operands(self) -> [Option<Value>; 3];
     /// 使う値の `at` 番目の種類。
     ///
@@ -306,12 +130,18 @@ pub trait Lanes: Copy + Debug + Eq + Hash {
     /// # 契約
     /// - 拒む: `get` が `None` を返すか、種類が違えば `None`
     /// - 後: 演算の値 @test(vector_nodes_mean_what_the_lane_functions_compute)
-    fn apply(self, get: impl Fn(Value) -> Option<Datum<u64>>) -> Option<Datum<u64>>;
+    ///
+    /// 篩型で絞らない: ビットの並びはどの値でも
+    #[flux_rs::spec(fn<G>(Self, G) -> Option<Datum<u64>>)]
+    fn apply<G: Fn(Value) -> Option<Datum<u64>>>(self, get: G) -> Option<Datum<u64>>;
     /// 同じ値になる、より簡単な形。`packed` は 128 ビットの演算の定義、`word` は一語の定数。
     ///
     /// # 契約
     /// - 後: 同じ値になる形 @test(simplify_is_equivalent_on_x64_blocks) @test(vector_folds_keep_the_value)
-    fn fold(self, packed: impl Fn(Value) -> Option<Self>, word: impl Fn(Value) -> Option<u64>) -> Folded<Self>;
+    ///
+    /// 篩型で絞らない: ビットの並びはどの値でも
+    #[flux_rs::spec(fn<P, W>(Self, P, W) -> Folded<Self>)]
+    fn fold<P: Fn(Value) -> Option<Self>, W: Fn(Value) -> Option<u64>>(self, packed: P, word: W) -> Folded<Self>;
     /// SMT-LIB2 の式 (一語は 64 ビット)。使う値の名前は `name` が返す。
     ///
     /// # 契約
@@ -321,24 +151,27 @@ pub trait Lanes: Copy + Debug + Eq + Hash {
 
 /// 128 ビットの値を持たない CPU の演算 (値が無い)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum NoVector {}
+pub struct NoVector(pub Infallible);
 
 impl Lanes for NoVector {
     const ANY: bool = false;
 
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも (使う値を並べるだけ)
+    #[flux_rs::spec(fn(Self) -> [Option<Value>; 3])]
     fn operands(self) -> [Option<Value>; 3] {
-        match self {}
+        match self.0 {}
     }
 
     ///
     /// 篩型で絞らない: 値が無いので呼ばれない
     #[flux_rs::spec(fn(Self, usize) -> Kind)]
     fn operand(self, _at: usize) -> Kind {
-        match self {}
+        match self.0 {}
     }
 
     fn kind(self) -> Kind {
-        match self {}
+        match self.0 {}
     }
 
     fn same(_value: Value) -> Option<NoVector> {
@@ -346,19 +179,25 @@ impl Lanes for NoVector {
     }
 
     fn map(self, _map: impl FnMut(Value) -> Value) -> NoVector {
-        match self {}
+        match self.0 {}
     }
 
-    fn apply(self, _get: impl Fn(Value) -> Option<Datum<u64>>) -> Option<Datum<u64>> {
-        match self {}
+    ///
+    /// 篩型で絞らない: ビットの並びはどの値でも
+    #[flux_rs::spec(fn<G>(Self, G) -> Option<Datum<u64>>)]
+    fn apply<G: Fn(Value) -> Option<Datum<u64>>>(self, _get: G) -> Option<Datum<u64>> {
+        match self.0 {}
     }
 
-    fn fold(self, _packed: impl Fn(Value) -> Option<NoVector>, _word: impl Fn(Value) -> Option<u64>) -> Folded<NoVector> {
-        match self {}
+    ///
+    /// 篩型で絞らない: ビットの並びはどの値でも
+    #[flux_rs::spec(fn<P, W>(Self, P, W) -> Folded<Self>)]
+    fn fold<P: Fn(Value) -> Option<NoVector>, W: Fn(Value) -> Option<u64>>(self, _packed: P, _word: W) -> Folded<NoVector> {
+        match self.0 {}
     }
 
     fn formula(self, _name: impl Fn(Value) -> String) -> String {
-        match self {}
+        match self.0 {}
     }
 }
 
@@ -384,178 +223,42 @@ fn joined([low, high]: [u64; 2]) -> u128 {
     u128::from(high).wrapping_shl(64) | u128::from(low)
 }
 
-/// 欄の数。
-///
-/// # 契約
-/// - 後: 128 ビットの中の幅 `width` の欄の数 @flux
-#[flux_rs::spec(fn(Lane) -> u32{v: 2 <= v && v <= 16})]
-const fn count(width: Lane) -> u32 {
-    match width {
-        Lane::B => 16,
-        Lane::W => 8,
-        Lane::D => 4,
-        Lane::Q => 2,
-    }
-}
-
-/// 欄ごとに `each(欄の番号)` を置いた値。
-///
-/// # 契約
-/// - 後: どの欄も `each` の値を欄の幅に切ったもの
-fn build(width: Lane, each: impl Fn(u32) -> u64) -> u128 {
-    let mut value = 0u128;
-    for index in 0..count(width) {
-        value = with_lane(value, width, index, each(index));
-    }
-    value
-}
-
-/// 欄 `index` を 64 ビットへ広げた値。
-///
-/// # 契約
-/// - 後: 符号つきなら符号を広げ、符号なしなら 0 で広げた欄の値
-///
-/// 篩型で絞らない: ビットの並びはどの値でも (外の欄は 0)
-#[flux_rs::spec(fn(Sign, u128, Lane, u32) -> u64)]
-fn widened(sign: Sign, value: u128, width: Lane, index: u32) -> u64 {
-    let bits = lane(value, width, index);
-    match sign {
-        Sign::Signed => signed(width, bits).cast_unsigned(),
-        Sign::Unsigned => bits,
-    }
-}
-
-/// 半分 `half` の、倍の幅の欄 `index` に当たる欄の番号。
-///
-/// # 契約
-/// - 後: 下位なら `index`、上位なら `index` に倍の幅の欄の数を足した番号
-///
-/// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(Half, Lane, u32) -> u32)]
-const fn within(half: Half, doubled: Lane, index: u32) -> u32 {
-    match half {
-        Half::Low => index,
-        Half::High => index.saturating_add(count(doubled)),
-    }
-}
-
-/// 全ての幅の欄。
-const WIDTHS: [Lane; 4] = [Lane::B, Lane::W, Lane::D, Lane::Q];
-/// 符号の見方の両方。
-const SIGNS: [Sign; 2] = [Sign::Signed, Sign::Unsigned];
-/// 半分の両方。
-const HALVES: [Half; 2] = [Half::Low, Half::High];
+/// 全てのビットが 0 の値 (下位、上位)。
+const ZERO: [u64; 2] = [0, 0];
+/// 全てのビットが 1 の値 (下位、上位)。
+const ONES: [u64; 2] = [u64::MAX; 2];
 
 impl VectorBin {
-    /// 全ての演算 (欄の幅・符号・半分の組を一つずつ)。
+    /// 引数 `a`・`b` が同じ値か、片方が 0 か全てのビットが 1 の定数 (`known`) のときの、より簡単な形。
     ///
     /// # 契約
-    /// - 後: 全ての演算を一度ずつ @test(vector_nodes_mean_what_the_lane_functions_compute)
-    pub fn every() -> impl Iterator<Item = VectorBin> {
-        use VectorBin as B;
-        let plain = [B::And, B::AndNot, B::Or, B::Xor, B::MulWord, B::MulDword, B::MulQword, B::MulAdd, B::Swizzle];
-        let lanes = WIDTHS.into_iter().flat_map(|width| [B::Add(width), B::Sub(width), B::Equal(width), B::Greater(width)]);
-        let short = Short::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| [B::Min(sign, width), B::Max(sign, width)])).flatten();
-        let above = Short::ALL.map(B::GreaterUnsigned);
-        let clamped = Tiny::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| [B::AddClamped(sign, width), B::SubClamped(sign, width)])).flatten();
-        let average = Tiny::ALL.map(B::Average);
-        let long = Short::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| HALVES.map(|half| B::MulLong(sign, half, width)))).flatten();
-        let narrow = Middle::ALL.into_iter().flat_map(|from| SIGNS.map(|sign| B::Narrow(sign, from)));
-        plain.into_iter().chain(lanes).chain(short).chain(above).chain(clamped).chain(average).chain(long).chain(narrow)
-    }
-
-    /// 値。
-    ///
-    /// # 契約
-    /// - 後: 演算の値 (欄ごとの計算は参照実行器の欄の関数と同じ) @test(vector_nodes_mean_what_the_lane_functions_compute) @test(sake-wasm::differential wide_vector::every_vector_operation_runs_the_same_in_wasm)
+    /// - 拒む: 簡単な形が無ければ `None`
+    /// - 後: 演算と同じ値になる形 @test(vector_folds_keep_the_value)
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
-    #[must_use]
-    #[flux_rs::spec(fn(Self, u128, u128) -> u128)]
-    pub fn apply(self, a: u128, b: u128) -> u128 {
-        let by = |op: Int, width: Lane| lanewise(width, a, b, |x, y| int(op, width, x, y));
-        match self {
-            VectorBin::And => a & b,
-            VectorBin::AndNot => a & !b,
-            VectorBin::Or => a | b,
-            VectorBin::Xor => a ^ b,
-            VectorBin::Add(width) => by(Int::Add, width),
-            VectorBin::Sub(width) => by(Int::Sub, width),
-            VectorBin::MulWord => by(Int::MulLow, Lane::W),
-            VectorBin::MulDword => by(Int::MulLow, Lane::D),
-            VectorBin::MulQword => by(Int::MulLow, Lane::Q),
-            VectorBin::Equal(width) => by(Int::Equal, width),
-            VectorBin::Greater(width) => by(Int::Greater, width),
-            VectorBin::GreaterUnsigned(width) => lanewise(width.lane(), a, b, |x, y| if x > y { u64::MAX } else { 0 }),
-            VectorBin::Min(Sign::Signed, width) => by(Int::MinSigned, width.lane()),
-            VectorBin::Min(Sign::Unsigned, width) => by(Int::MinUnsigned, width.lane()),
-            VectorBin::Max(Sign::Signed, width) => by(Int::MaxSigned, width.lane()),
-            VectorBin::Max(Sign::Unsigned, width) => by(Int::MaxUnsigned, width.lane()),
-            VectorBin::AddClamped(Sign::Signed, width) => by(Int::AddSigned, width.lane()),
-            VectorBin::AddClamped(Sign::Unsigned, width) => by(Int::AddUnsigned, width.lane()),
-            VectorBin::SubClamped(Sign::Signed, width) => by(Int::SubSigned, width.lane()),
-            VectorBin::SubClamped(Sign::Unsigned, width) => by(Int::SubUnsigned, width.lane()),
-            VectorBin::Average(width) => by(Int::Average, width.lane()),
-            VectorBin::MulLong(sign, half, width) => build(width.doubled(), |index| {
-                let at = within(half, width.doubled(), index);
-                widened(sign, a, width.lane(), at).wrapping_mul(widened(sign, b, width.lane(), at))
-            }),
-            VectorBin::Narrow(sign, from) => build(from.halved(), |index| {
-                let (value, at) = match index.checked_sub(count(from.lane())) {
-                    None => (a, index),
-                    Some(at) => (b, at),
-                };
-                let x = signed(from.lane(), lane(value, from.lane(), at));
-                let top = 1i64.wrapping_shl(from.halved().bits());
-                let (min, max) = match sign {
-                    Sign::Signed => (0i64.wrapping_sub(top >> 1), (top >> 1).wrapping_sub(1)),
-                    Sign::Unsigned => (0, top.wrapping_sub(1)),
-                };
-                x.max(min).min(max).cast_unsigned()
-            }),
-            VectorBin::MulAdd => build(Lane::D, |index| {
-                let product = |at: u32| widened(Sign::Signed, a, Lane::W, at).wrapping_mul(widened(Sign::Signed, b, Lane::W, at));
-                let first = index.wrapping_mul(2);
-                product(first).wrapping_add(product(first.wrapping_add(1)))
-            }),
-            VectorBin::Swizzle => build(Lane::B, |index| u32::try_from(lane(b, Lane::B, index)).map_or(0, |at| lane(a, Lane::B, at))),
+    #[flux_rs::spec(fn(Self, [V128; 2], [Option<[u64; 2]>; 2]) -> Option<Folded<Packed>>)]
+    fn settled(self, [a, b]: [V128; 2], [left, right]: [Option<[u64; 2]>; 2]) -> Option<Folded<Packed>> {
+        let same = a == b;
+        let (keeps_a, keeps_b, constant) = match self {
+            VectorBin::And => (same || right == Some(ONES), left == Some(ONES), None),
+            VectorBin::Or => (same || right == Some(ZERO), left == Some(ZERO), None),
+            VectorBin::Xor => (right == Some(ZERO), left == Some(ZERO), Some(ZERO)),
+            VectorBin::Add(_) => (right == Some(ZERO), left == Some(ZERO), None),
+            VectorBin::Sub(_) | VectorBin::AndNot => (right == Some(ZERO), false, Some(ZERO)),
+            VectorBin::Equal(_) => (false, false, Some(ONES)),
+            VectorBin::MulWord | VectorBin::MulDword | VectorBin::MulQword | VectorBin::Greater(_) | VectorBin::GreaterUnsigned(_) | VectorBin::Min(..) | VectorBin::Max(..) | VectorBin::AddClamped(..) | VectorBin::SubClamped(..)
+            | VectorBin::Average(_) | VectorBin::MulLong(..) | VectorBin::Narrow(..) | VectorBin::MulAdd | VectorBin::Swizzle => (false, false, None),
+        };
+        if same && let Some(bits) = constant {
+            return Some(Folded::New(Packed::Const(bits)));
         }
-    }
-}
-
-impl VectorUn {
-    /// 全ての演算 (欄の幅・符号・半分の組を一つずつ)。
-    ///
-    /// # 契約
-    /// - 後: 全ての演算を一度ずつ @test(vector_nodes_mean_what_the_lane_functions_compute)
-    pub fn every() -> impl Iterator<Item = VectorUn> {
-        use VectorUn as U;
-        let lanes = WIDTHS.into_iter().flat_map(|width| [U::Abs(width), U::Neg(width)]);
-        let extend = Short::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| HALVES.map(|half| U::Extend(sign, half, width)))).flatten();
-        let pairs = Tiny::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| U::AddPairs(sign, width)));
-        [U::Not, U::CountOnes].into_iter().chain(lanes).chain(extend).chain(pairs)
-    }
-
-    /// 値。
-    ///
-    /// # 契約
-    /// - 後: 演算の値 @test(vector_nodes_mean_what_the_lane_functions_compute) @test(sake-wasm::differential wide_vector::every_vector_operation_runs_the_same_in_wasm)
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも
-    #[must_use]
-    #[flux_rs::spec(fn(Self, u128) -> u128)]
-    pub fn apply(self, a: u128) -> u128 {
-        match self {
-            VectorUn::Not => !a,
-            VectorUn::Abs(width) => build(width, |index| signed(width, lane(a, width, index)).unsigned_abs()),
-            VectorUn::Neg(width) => build(width, |index| 0u64.wrapping_sub(lane(a, width, index))),
-            VectorUn::CountOnes => build(Lane::B, |index| u64::from(lane(a, Lane::B, index).count_ones())),
-            VectorUn::Extend(sign, half, width) => build(width.doubled(), |index| widened(sign, a, width.lane(), within(half, width.doubled(), index))),
-            VectorUn::AddPairs(sign, width) => build(width.doubled(), |index| {
-                let first = index.wrapping_mul(2);
-                widened(sign, a, width.lane(), first).wrapping_add(widened(sign, a, width.lane(), first.wrapping_add(1)))
-            }),
+        if keeps_a {
+            return Some(Folded::Same(a.0));
         }
+        if keeps_b {
+            return Some(Folded::Same(b.0));
+        }
+        (self == VectorBin::Xor && right == Some(ONES)).then_some(Folded::New(Packed::Un(VectorUn::Not, a)))
     }
 }
 
@@ -574,9 +277,39 @@ fn shuffled(a: u128, b: u128, order: [u8; 16]) -> u128 {
     u128::from_le_bytes(bytes)
 }
 
+impl Packed {
+    /// 全ての演算 (欄の幅・符号・半分・シフトの組を一つずつ)。128 ビットの `vectors` と一語の `words` を使い、並べ替えの番号は `order`、
+    /// 定数は `bits`。
+    ///
+    /// # 契約
+    /// - 後: 全ての演算を一度ずつ @test(vector_nodes_mean_what_the_lane_functions_compute) @test(sake-wasm::differential wide_vector::every_vector_operation_runs_the_same_in_wasm)
+    ///
+    /// 篩型で絞らない: 番号と定数はどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn([V128; 3], [Value; 2], [u8; 16], [u64; 2]) -> Vec<Packed>)]
+    pub fn every([a, b, c]: [V128; 3], [x, y]: [Value; 2], order: [u8; 16], bits: [u64; 2]) -> Vec<Packed> {
+        let mut all = Vec::new();
+        for op in VectorBin::every() {
+            all.push(Packed::Bin(op, [a, b]));
+        }
+        for op in VectorUn::every() {
+            all.push(Packed::Un(op, a));
+        }
+        for width in WIDTHS {
+            all.extend([Packed::Splat(width, x), Packed::Mask(width, a)]);
+            all.extend([Shift::Left, Shift::Right, Shift::Arithmetic].map(|op| Packed::Shift(op, width, a, y)));
+        }
+        all.extend([Packed::Const(bits), Packed::Join([x, y]), Packed::Half(a, Half::Low), Packed::Half(a, Half::High), Packed::Pick(b, [a, c]), Packed::Shuffle([a, b], order)]);
+        all
+    }
+}
+
 impl Lanes for Packed {
     const ANY: bool = true;
 
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも (使う値を並べるだけ)
+    #[flux_rs::spec(fn(Self) -> [Option<Value>; 3])]
     fn operands(self) -> [Option<Value>; 3] {
         match self {
             Packed::Const(_) => [None; 3],
@@ -626,7 +359,10 @@ impl Lanes for Packed {
         }
     }
 
-    fn apply(self, get: impl Fn(Value) -> Option<Datum<u64>>) -> Option<Datum<u64>> {
+    ///
+    /// 篩型で絞らない: ビットの並びはどの値でも
+    #[flux_rs::spec(fn<G>(Self, G) -> Option<Datum<u64>>)]
+    fn apply<G: Fn(Value) -> Option<Datum<u64>>>(self, get: G) -> Option<Datum<u64>> {
         let word = |value: Value| match get(value)? {
             Datum::Word(word) => Some(word),
             Datum::Vector(_) => None,
@@ -665,7 +401,10 @@ impl Lanes for Packed {
         })
     }
 
-    fn fold(self, packed: impl Fn(Value) -> Option<Packed>, word: impl Fn(Value) -> Option<u64>) -> Folded<Packed> {
+    ///
+    /// 篩型で絞らない: ビットの並びはどの値でも
+    #[flux_rs::spec(fn<P, W>(Self, P, W) -> Folded<Self>)]
+    fn fold<P: Fn(Value) -> Option<Packed>, W: Fn(Value) -> Option<u64>>(self, packed: P, word: W) -> Folded<Packed> {
         let constant = |value: V128| match packed(value.0) {
             Some(Packed::Const(bits)) => Some(bits),
             Some(_) | None => None,
@@ -677,8 +416,6 @@ impl Lanes for Packed {
             Some(Datum::Vector(value)) => return Folded::New(Packed::Const(halves(value))),
             None => {}
         }
-        let zero = |value: V128| constant(value) == Some([0, 0]);
-        let ones = |value: V128| constant(value) == Some([u64::MAX; 2]);
         match self {
             Packed::Half(a, half) => match (packed(a.0), half) {
                 (Some(Packed::Join([low, _])), Half::Low) => Folded::Same(low),
@@ -689,16 +426,12 @@ impl Lanes for Packed {
                 (Some(Packed::Half(a, Half::Low)), Some(Packed::Half(b, Half::High))) if a == b => Folded::Same(a.0),
                 (Some(_) | None, _) => Folded::New(self),
             },
-            Packed::Bin(VectorBin::Xor | VectorBin::Sub(_) | VectorBin::AndNot, [a, b]) if a == b => Folded::New(Packed::Const([0, 0])),
-            Packed::Bin(VectorBin::Equal(_), [a, b]) if a == b => Folded::New(Packed::Const([u64::MAX; 2])),
-            Packed::Bin(VectorBin::And | VectorBin::Or, [a, b]) if a == b => Folded::Same(a.0),
-            Packed::Bin(VectorBin::Xor | VectorBin::Or | VectorBin::Add(_) | VectorBin::Sub(_) | VectorBin::AndNot, [a, b]) if zero(b) => Folded::Same(a.0),
-            Packed::Bin(VectorBin::Xor | VectorBin::Or | VectorBin::Add(_), [a, b]) if zero(a) => Folded::Same(b.0),
-            Packed::Bin(VectorBin::And, [a, b]) if ones(b) => Folded::Same(a.0),
-            Packed::Bin(VectorBin::And, [a, b]) if ones(a) => Folded::Same(b.0),
-            Packed::Bin(VectorBin::Xor, [a, b]) if ones(b) => Folded::New(Packed::Un(VectorUn::Not, a)),
-            Packed::Pick(_, [a, b]) if a == b => Folded::Same(a.0),
-            Packed::Const(_) | Packed::Splat(..) | Packed::Bin(..) | Packed::Un(..) | Packed::Shift(..) | Packed::Pick(..) | Packed::Shuffle(..) | Packed::Mask(..) => Folded::New(self),
+            Packed::Bin(op, [a, b]) => match op.settled([a, b], [constant(a), constant(b)]) {
+                Some(settled) => settled,
+                None => Folded::New(self),
+            },
+            Packed::Pick(_, [a, b]) => if a == b { Folded::Same(a.0) } else { Folded::New(self) },
+            Packed::Const(_) | Packed::Splat(..) | Packed::Un(..) | Packed::Shift(..) | Packed::Shuffle(..) | Packed::Mask(..) => Folded::New(self),
         }
     }
 

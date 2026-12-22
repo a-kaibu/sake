@@ -266,7 +266,7 @@ pub(crate) fn formula(op: Packed, name: impl Fn(Value) -> String) -> String {
             let bytes: Vec<String> = order.iter().rev().map(|at| part(if at & 16 == 0 { &a } else { &b }, 8, u32::from(at & 15))).collect();
             format!("(concat {})", bytes.join(" "))
         }
-        Packed::Half(a, half) => part(&name(a.0), 64, if half == Half::Low { 0 } else { 1 }),
+        Packed::Half(a, half) => part(&name(a.0), 64, u32::from(half == Half::High)),
         Packed::Mask(width, a) => {
             let a = name(a.0);
             let count = u128::BITS.checked_div(width.bits()).unwrap_or(0);

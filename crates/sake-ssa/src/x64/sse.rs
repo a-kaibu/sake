@@ -88,7 +88,10 @@ const fn bytes(size: Size) -> u8 {
 ///
 /// # 契約
 /// - 後: 番号の列
-fn order(each: impl Fn(u8) -> u8) -> [u8; 16] {
+///
+/// 篩型で絞らない: 番号はどの値でも (32 バイトで回り込む)
+#[flux_rs::spec(fn<F>(F) -> [u8; 16])]
+fn order<F: Fn(u8) -> u8>(each: F) -> [u8; 16] {
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(each)
 }
 
@@ -124,6 +127,9 @@ const fn size(lane: Lane) -> u8 {
 ///
 /// # 契約
 /// - 後: 偶数の欄が一つ目、奇数の欄が二つ目の値の、半分の中の同じ番号の欄
+///
+/// 篩型で絞らない: 番号はどの値でも (32 バイトで回り込む)
+#[flux_rs::spec(fn(Lane, bool) -> [u8; 16])]
 fn unpack(lane: Lane, high: bool) -> [u8; 16] {
     let count = 16u8.checked_div(size(lane)).unwrap_or(1);
     let base = if high { count >> 1 } else { 0 };
@@ -197,10 +203,17 @@ impl Exec<'_> {
     /// - 変える: self.b
     fn wide_address(&mut self, mem: MemRef, aligned: bool) -> Value {
         let addr = self.address(self.old, mem);
-        if aligned {
-            let when = self.b.bin_n(Bin::And, addr, 15);
-            self.b.effect(Effect::Leave { when });
-        }
+        if aligned { self.on_sixteen(addr) } else { addr }
+    }
+
+    /// 16 の倍数の番地。
+    ///
+    /// # 契約
+    /// - 後: `addr` のまま。16 の倍数でないとき命令を完了させない作用を足す
+    /// - 変える: self.b
+    fn on_sixteen(&mut self, addr: Value) -> Value {
+        let when = self.b.bin_n(Bin::And, addr, 15);
+        self.b.effect(Effect::Leave { when });
         addr
     }
 
@@ -346,7 +359,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の move_scalar と同じ @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.xmm, self.store
+    /// - 変える: self.b, self.xmm, self.store, self.next
     fn move_scalar(&mut self, size: Size, way: Way, xmm: XmmReg, other: Xmm) {
         let width = match size {
             Size::Single => Width::W32,
@@ -382,7 +395,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の move_half と同じ @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.xmm, self.store
+    /// - 変える: self.b, self.xmm, self.store, self.next
     fn move_half(&mut self, half: Side, xmm: XmmReg, other: Xmm) {
         let old = self.xmm(xmm);
         let value = match (half, other) {

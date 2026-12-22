@@ -211,6 +211,9 @@ impl<M: Target> Writer<'_, M> {
     /// - 前: 値は計算してある @caller
     /// - 後: v128 を二つ積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, [V128; 2]) -> ())]
     fn vectors(&mut self, [V128(a), V128(b)]: [V128; 2]) {
         self.value(a);
         self.value(b);

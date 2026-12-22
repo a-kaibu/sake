@@ -129,11 +129,26 @@ impl<M: Target> Writer<'_, M> {
         });
     }
 
+    /// 入口の状態 `input` の局所変数を、その欄へ書く。
+    ///
+    /// # 契約
+    /// - 後: 欄が局所変数の値になる命令を足す
+    /// - 変える: self
+    fn store_entry_local(&mut self, input: M::Input) {
+        let local = self.entry_local(input);
+        self.op(Instruction::I32Const(0));
+        self.op(Instruction::LocalGet(local));
+        self.store_slot(input);
+    }
+
     /// 入口: 使う入口の状態を局所変数へ読み、フラグを読むブロックなら遅延したフラグを作って記憶へ戻す。
     ///
     /// # 契約
     /// - 後: 表と領域の先頭と、入口の状態 `entries` の局所変数を置く命令を足す。`reads_flags` なら、記憶のフラグは遅延していない形になる
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 入口の状態はどれでも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, &[M::Input], bool) -> ())]
     pub(super) fn begin(&mut self, entries: &[M::Input], reads_flags: bool) {
         if !self.block.effects.is_empty() {
             for (local, offset) in [(TLB, abi::TLB_BASE), (REGION, abi::REGION_BASE)] {
@@ -179,10 +194,7 @@ impl<M: Target> Writer<'_, M> {
     /// - 後: 記憶のフラグの欄が入口のフラグの局所変数の値で、遅延していない形にする命令を足す
     /// - 変える: self
     fn store_flags_local(&mut self) {
-        let local = self.entry_local(M::Input::FLAGS);
-        self.op(Instruction::I32Const(0));
-        self.op(Instruction::LocalGet(local));
-        self.store_slot(M::Input::FLAGS);
+        self.store_entry_local(M::Input::FLAGS);
         self.store_lazy_op(0);
     }
 
@@ -571,10 +583,7 @@ impl<M: Target> Writer<'_, M> {
     fn store_entry(&mut self) {
         for input in M::Input::all() {
             if !keeps::<M>(&self.kept, input) {
-                let local = self.entry_local(input);
-                self.op(Instruction::I32Const(0));
-                self.op(Instruction::LocalGet(local));
-                self.store_slot(input);
+                self.store_entry_local(input);
             }
         }
         self.op(Instruction::I32Const(0));
@@ -640,10 +649,7 @@ impl<M: Target> Writer<'_, M> {
                     self.store_word(flags, lazy.prior);
                 } else if matches!(self.closing, Closing::Value(_)) {
                     // 演算の決めないビットは周の入口と同じだが、記憶の欄は前の周の前の値かもしれない。
-                    let local = self.entry_local(M::Input::FLAGS);
-                    self.op(Instruction::I32Const(0));
-                    self.op(Instruction::LocalGet(local));
-                    self.store_slot(M::Input::FLAGS);
+                    self.store_entry_local(M::Input::FLAGS);
                 }
                 self.store_lazy_op(lazy.op.code());
                 self.store_word(abi::LAZY_A, lazy.a);

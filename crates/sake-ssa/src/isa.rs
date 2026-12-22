@@ -467,6 +467,7 @@ pub trait Statepoint: Copy + Debug + Eq {
     ///
     /// 篩型で絞らない: 位置はどの値でも (外の位置の種類は誰も使わない)
     #[flux_rs::spec(fn(usize) -> Kind)]
+    #[must_use]
     fn operand(_at: usize) -> Kind {
         Kind::Word
     }
