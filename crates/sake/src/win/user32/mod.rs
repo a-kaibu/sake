@@ -230,7 +230,7 @@ pub struct Window {
     /// WM_SETICON の ICON_BIG のアイコン (無ければ 0)。
     pub big_icon: u32,
     /// GetSystemMenu で作ったシステムメニュー。
-    pub system_menu: Option<u32>,
+    pub system_menu: Option<menu::system::SystemMenu>,
     /// 家族の中の位置 (親と子の番号)。
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
@@ -308,7 +308,7 @@ pub struct User {
     pub placing: BTreeMap<Hwnd, Rect>,
     /// CreateCursor のカーソルと、スレッドごとの今のカーソル。
     pub cursors: cursor::Cursors,
-    /// 資源から読んだアクセラレータの表。
+    /// アクセラレータの表。
     pub accels: accel::Accels,
     /// スレッドごとの IME の入り切り。
     pub ime: ime::Switches,
@@ -479,7 +479,7 @@ impl User {
             self.menus.destroy(menu.handle);
         }
         if let Some(menu) = window.system_menu {
-            self.menus.destroy(menu);
+            self.menus.destroy(menu.bar);
         }
         if let Some(class) = self.local.classes.get_mut(&window.atom) {
             class.windows = class.windows.closed();

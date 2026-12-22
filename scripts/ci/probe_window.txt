@@ -1,1 +1,1 @@
-accelmake accelkeys accelansi bestfit onceaccel accelinit
+accelinit

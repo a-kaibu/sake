@@ -189,6 +189,8 @@ pub struct NotMenu;
 pub struct Menus {
     menus: BTreeMap<u32, Menu>,
     next: u32,
+    /// GetSystemMenu をまだ呼んでいないウィンドウがどれも使う、初めのシステムメニュー ([`system::system_bar`])。
+    first_system: Option<system::SystemMenu>,
 }
 
 /// 次に返すハンドルの控え `next` (0 はまだ返していない) から決まる、新しいハンドルと次の控え。

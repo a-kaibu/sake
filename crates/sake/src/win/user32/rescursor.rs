@@ -287,6 +287,22 @@ pub(super) fn resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [modu
     Ok(name_key(ctx, api, name)?.map(|key| (module, key)))
 }
 
+/// [`resource_key`] の、UTF-16 の名前のもの ("#" と十進の数は番号)。
+///
+/// # 契約
+/// - 拒む: [`wide_key_of`] の拒むものなら `End`
+/// - 後: (モジュール、名前) か、名前を読めなかったときの access violation の答え @test(sake::guests accelmake::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, [u32; 2]) -> Result<Result<(u32, Key), Reply>, End>)]
+pub(super) fn wide_resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [module, name]: [u32; 2]) -> Result<Result<(u32, Key), Reply>, End> {
+    let module = if module == 0 { ctx.core().image_base } else { module };
+    let at = ctx.at();
+    Ok(wide_key_of(ctx.process(), ctx.env(), at, api, name, Hash::Number)?.map(|key| (module, key)))
+}
+
 /// 表の資源 (アクセラレータの表・メニュー) の読む最も大きいバイト数。
 const TABLE_LIMIT: u32 = 0x1_0000;
 

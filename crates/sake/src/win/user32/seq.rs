@@ -187,16 +187,6 @@ pub enum Check {
     Reply(kome::ThreadId),
     /// 別のスレッドから SendNotifyMessageA で送られたメッセージ: 手続きの間だけ送られた最中にし、答えは返さない ([`super::sent`])。
     Notify,
-    /// TranslateAcceleratorA のメニューの知らせ (WM_INITMENU・WM_INITMENUPOPUP) の後: ウィンドウのメニューと番号の場所が
-    /// 送る前と違えば扱わない ([`super::accel::same_place`]。知らせの中でメニューを変えた後の振る舞いは測っていない)。
-    SamePlace {
-        /// ウィンドウ。
-        hwnd: Hwnd,
-        /// WM_COMMAND の番号。
-        cmd: u16,
-        /// 送る前のメニューと番号の場所。
-        before: (u32, super::accel::Place),
-    },
 }
 
 /// 送るメッセージ一つ。
@@ -335,7 +325,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 return Err(unsupported(API, case));
             }
         }
-        Check::SamePlace { hwnd, cmd, before } => super::accel::same_place(ctx, hwnd, cmd, before)?,
         Check::Equals(expected) => {
             if result != expected {
                 return Err(unsupported(API, User32Case::NonDefaultAnswer));
@@ -419,8 +408,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     | Check::CalcSize(_)
                     | Check::Control { .. }
                     | Check::Fill { .. }
-                    | Check::Equals(_)
-                    | Check::SamePlace { .. } => None,
+                    | Check::Equals(_) => None,
                 };
                 if let Some(sender) = sender {
                     super::msg::queue(ctx.dll_mut(), thread)?.replying.begin(sender);
@@ -455,6 +443,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, super::retrieve::WM_PAINT, 0, 0)), Step::Painted(hwnd)] } else { Vec::new() }
             }
             Step::Painted(hwnd) => super::paint::erase_step(ctx.dll(), hwnd).into_iter().collect(),
+            Step::Accelerate(route, stage) => super::accel::stage_steps(ctx.dll(), route, stage)?,
             Step::Unfocus => unfocus(ctx, thread),
             Step::DropFocus => drop_focus(ctx, thread),
             Step::Effect(effect) => {
@@ -488,7 +477,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
         Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) => {}
-        Check::Track(_) | Check::CalcSize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Fill { .. } => {
+        Check::Track(_) | Check::CalcSize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Fill { .. } => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
     }

@@ -33,6 +33,8 @@ pub enum Step {
     Paint(Hwnd),
     /// WM_PAINT の手続きが戻ったウィンドウに消去が残っていれば、WM_ERASEBKGND を送る ([`crate::win::user32::paint::erase_step`])。
     Painted(Hwnd),
+    /// アクセラレータの、WM_INITMENU の後の段 ([`crate::win::user32::accel::stage_steps`])。
+    Accelerate(crate::win::user32::accel::Route, crate::win::user32::accel::Stage),
     /// 状態を変える。
     Effect(Effect),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。

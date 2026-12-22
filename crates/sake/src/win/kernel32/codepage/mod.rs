@@ -13,6 +13,7 @@
 
 #[cfg(kani)]
 mod proofs;
+pub(crate) mod best_fit;
 pub mod cp932;
 pub(crate) mod utf8;
 mod flags;

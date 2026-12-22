@@ -24,7 +24,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
 use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
-use crate::win::user32::menu::{Bar, Item, Menu, Target};
+use crate::win::user32::menu::{Bar, Item, Menu, Menus, Target};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -109,14 +109,65 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
         return Err(unsupported(API, User32Case::SystemMenuUnmeasuredStyle));
     }
     if let Some(menu) = window.system_menu {
-        return Ok(Reply::Return(menu));
+        return Ok(Reply::Return(menu.menu));
     }
-    let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
-    let menu = ctx.dll_mut().menus.insert(Menu { items, bar: Bar::default() }).ok_or(End::Limit(kome::Resource::HostMemory))?;
+    let made = insert_system_menu(&mut ctx.dll_mut().menus).ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
-        window.system_menu = Some(menu);
+        window.system_menu = Some(made);
     }
-    Ok(Reply::Return(menu))
+    Ok(Reply::Return(made.menu))
+}
+
+/// システムメニューと、それを位置 0 のポップアップに持つメニュー (アクセラレータの WM_INITMENU が伝える)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SystemMenu {
+    /// 7 つの項目のメニュー (GetSystemMenu の答え)。
+    pub menu: u32,
+    /// `menu` だけを項目に持つメニュー。
+    pub bar: u32,
+}
+
+/// 実機の 7 つの項目のシステムメニューを作る。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば `None`
+/// - 後: 新しいシステムメニューと、それを持つメニュー @test(sake::guests accelkeys::the_default_host_matches_windows)
+/// - 変える: menus
+/// - 失敗: 変えうる menus — 項目のメニューを作った後で止まる
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Menus) -> Option<SystemMenu>)]
+fn insert_system_menu(menus: &mut Menus) -> Option<SystemMenu> {
+    let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
+    let menu = menus.insert(Menu { items, bar: Bar::default() })?;
+    let popup = Item { checked: false, grayed: false, disabled: false, target: Target::Popup(menu), text: Vec::new(), picture: false, data: 0, measured: false };
+    let bar = menus.insert(Menu { items: vec![popup], bar: Bar::default() })?;
+    Some(SystemMenu { menu, bar })
+}
+
+/// ウィンドウ `hwnd` のシステムメニューを持つメニュー。GetSystemMenu をまだ呼んでいないウィンドウは、どれも同じ初めのシステムメニューを使う
+/// (Windows 実機 guest/accelkeys.golden の fresh: 二つ目のウィンドウも同じハンドルで、後の GetSystemMenu は別のメニューを作る)。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
+/// - 後: GetSystemMenu で作ったものがあればそれ、無ければ初めのシステムメニュー (最初に要るときに作る) @test(sake::guests accelkeys::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ハンドルが尽きた途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd) -> Result<u32, End>)]
+pub(in crate::win::user32) fn system_bar(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
+    let window = ctx.dll().windows.get(&hwnd).ok_or(unsupported(api, User32Case::UnmeasuredMissingWindow))?;
+    if !has_measured_system_menu(window.style) {
+        return Err(unsupported(api, User32Case::SystemMenuUnmeasuredStyle));
+    }
+    if let Some(made) = window.system_menu.or(ctx.dll().menus.first_system) {
+        return Ok(made.bar);
+    }
+    let menus = &mut ctx.dll_mut().menus;
+    let made = insert_system_menu(menus).ok_or(End::Limit(kome::Resource::HostMemory))?;
+    menus.first_system = Some(made);
+    Ok(made.bar)
 }
 
 /// # 契約

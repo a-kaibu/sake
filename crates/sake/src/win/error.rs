@@ -147,6 +147,8 @@ impl WinError {
     /// 負の大きさの GetKeyNameText と、数が 0 で入れ物のある GetKeyboardLayoutList の ERROR_NOACCESS (guest/keynames.golden)。
     /// 番地に触れる前に大きさで断るので、見張りのページにならない。
     pub const KEYBOARD_ROOM: WinError = WinError::NOACCESS;
+    /// 負の数の CopyAcceleratorTableA・W の ERROR_NOACCESS (guest/accelmake.golden の copy.minus)。番地に触れる前に数で断る。
+    pub const NEGATIVE_ACCEL_COUNT: WinError = WinError::NOACCESS;
     /// STATUS_GUARD_PAGE_VIOLATION をそのまま最後のエラーにした値 (カーネルが受け取り先を確かめて見張りに
     /// 触れた関数。guest/guard.golden の api_out.error)
     const GUARD_PAGE_VIOLATION: WinError = WinError(0x8000_0001);

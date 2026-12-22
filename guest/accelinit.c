@@ -1,8 +1,8 @@
 /*
- * TranslateAcceleratorA がメニューの知らせ (WM_INITMENU・WM_INITMENUPOPUP) を送った先の手続きが、その場でメニューやウィンドウを変えたとき、
+ * TranslateAcceleratorA がメニューの知らせ (WM_INITMENU・WM_INITMENUPOPUP) と番号 (WM_COMMAND) を送った先の手続きが、その場でメニューやウィンドウを変えたとき、
  * 後に何を送るか。
  *
- * 場面の名前は <変えるところ>.<すること>.<番号> で、変えるところは init (WM_INITMENU) か popup (WM_INITMENUPOPUP)、番号は in (ポップアップの中の
+ * 場面の名前は <変えるところ>.<すること>.<番号> で、変えるところは init (WM_INITMENU)・popup (WM_INITMENUPOPUP)・command (WM_COMMAND)、番号は in (ポップアップの中の
  * 項目 20) か top (最上段の項目 10)。場面ごとに新しいウィンドウを作り、受けたメッセージと答えを書く。すること:
  * - gray・enable: 項目を灰色にする・灰色の項目を選べるようにする。shut: 項目のポップアップを灰色にする。
  * - delete: 項目を消す。replace: ウィンドウのメニューを、同じ番号の項目が別の位置にある別のメニューに替える。strip: ウィンドウのメニューを外す。
@@ -183,6 +183,7 @@ void entry(void) {
         scene("init", 0x0116u, i, "in", 20);
         scene("init", 0x0116u, i, "top", 10);
         scene("popup", 0x0117u, i, "in", 20);
+        scene("command", 0x0111u, i, "in", 20);
     }
     put("accelinit: exit\r\n");
     ExitProcess(42);

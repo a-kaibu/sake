@@ -3217,3 +3217,39 @@ name = "oncekeys"
 about = "プロセスで最初の GetSystemMetrics の準備を文字とキーの関数が済ませないかを確かめるゲスト (`guest/oncekeys.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "accelmake"
+about = "アクセラレータの表を作る・写す・消す関数 (CreateAcceleratorTableA・CopyAcceleratorTableW・DestroyAcceleratorTable・LoadAcceleratorsW など) のゲスト (`guest/accelmake.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "accelkeys"
+about = "アクセラレータのキーの合い方と、ウィンドウの状態・メニュー・システムメニューごとに送るメッセージ (TranslateAcceleratorA・TranslateAcceleratorW) のゲスト (`guest/accelkeys.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "accelansi"
+about = "TranslateAcceleratorA・W が WM_CHAR と WM_SYSCHAR の wParam を読む文字のゲスト (`guest/accelansi.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "accelinit"
+about = "アクセラレータの知らせの手続きがメニューやウィンドウを変えた後に送るメッセージのゲスト (`guest/accelinit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bestfit"
+about = "UTF-16 の全ての単位の、最も近い 1252 のバイトのゲスト (`guest/bestfit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "onceaccel"
+about = "プロセスで最初の GetSystemMetrics の準備をアクセラレータの関数が済ませないかを確かめるゲスト (`guest/onceaccel.c`)。"
+golden = true
+codepage = 1252
