@@ -129,6 +129,18 @@ const fn narrow(id: u32) -> u32 {
     if id <= 0xFFFF { id } else { 65534 }
 }
 
+/// メモリの管理の答えを、32 ビットの答えにする。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ内部の状態の誤り (i386 の番地は全て収まる)
+/// - 後: 同じ値
+///
+/// 篩型で絞らない: 答えはどの値でも (収まるかを確かめる)
+#[flux_rs::spec(fn(u64) -> Result<u32, Failure>)]
+fn narrowed(value: u64) -> Result<u32, Failure> {
+    u32::try_from(value).map_err(|_| state("32 ビットに収まらない番地").into())
+}
+
 /// 標準の入出力の記述子の向き。
 ///
 /// # 契約
@@ -203,10 +215,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
             Call::ReadVector => self.pieces(direction(first).is_some(), second, third).and_then(|pieces| self.read(first, &pieces)),
             Call::Write => self.write(first, &[(second, third)]),
             Call::WriteVector => self.pieces(direction(first).is_some(), second, third).and_then(|pieces| self.write(first, &pieces)),
-            Call::Break => self.memory.set_break(first).map_err(Failure::End),
-            Call::Map => self.memory.map(first, second, third, fourth, direction(fifth)),
-            Call::Unmap => self.memory.unmap(first, second),
-            Call::Protect => self.memory.protect(first, second, third),
+            Call::Break => self.memory.set_break(first.into()).map_err(Failure::End).and_then(narrowed),
+            Call::Map => self.memory.map(first.into(), second.into(), third, fourth, direction(fifth)).and_then(narrowed),
+            Call::Unmap => self.memory.unmap(first.into(), second.into()).and_then(narrowed),
+            Call::Protect => self.memory.protect(first.into(), second.into(), third).and_then(narrowed),
             Call::Name => self.name(first),
             Call::Process => Ok(self.identity.process),
             Call::Parent => Ok(self.identity.parent),
@@ -243,7 +255,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
             return Err(Errno::Invalid.into());
         }
         let mut table = vec![0u8; host_len(count).saturating_mul(8)];
-        if self.memory.copy_in(at, &mut table)? < table.len() {
+        if self.memory.copy_in(at.into(), &mut table)? < table.len() {
             return Err(Errno::BadAddress.into());
         }
         let mut words = table.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word));
@@ -284,7 +296,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
         for &(start, len) in pieces {
             let rest = data.get(done..).unwrap_or(&[]);
             let piece = rest.get(..host_len(len)).unwrap_or(rest);
-            let copied = self.memory.copy_out(start, piece)?;
+            let copied = self.memory.copy_out(start.into(), piece)?;
             done = done.saturating_add(copied);
             if copied < piece.len() {
                 done = whole_pieces(done);
@@ -321,7 +333,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
                 let mut piece = [0u8; PIPE_PIECE];
                 let len = host_len(rest).min(PIPE_PIECE);
                 let room = piece.get_mut(..len).unwrap_or(&mut []);
-                let copied = self.memory.copy_in(at, room)?;
+                let copied = self.memory.copy_in(at.into(), room)?;
                 data.extend(piece.iter().take(copied));
                 if copied < len {
                     whole = false;
@@ -361,7 +373,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
             names.extend_from_slice(name.as_bytes());
             names.resize(end, 0);
         }
-        if self.memory.copy_out(at, &names)? < names.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
+        if self.memory.copy_out(at.into(), &names)? < names.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }
 }
 

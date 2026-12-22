@@ -1,7 +1,8 @@
-//! Linux Personality: 静的リンクの i386 の ELF の実行ファイルを、kome の上で動かす。
+//! Linux Personality: 静的リンクの i386 と Arm64 の ELF の実行ファイルを、kome の上で動かす。
 //!
 //! | モジュール | 中身 | Linux の数値 |
 //! | --- | --- | --- |
+//! | [`abi`] | 実行ファイルの種類ごとの、番地の範囲と CPU の名前 | 番地の範囲 |
 //! | [`elf`] | 実行ファイルの解析 | ELF の形式だけ |
 //! | [`run`] | 実行統括 | 持たない |
 //! | [`end`] | 実行の終わり方 | 持たない |
@@ -21,6 +22,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod abi;
 pub mod calls;
 pub mod elf;
 pub mod end;

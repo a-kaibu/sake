@@ -3,7 +3,7 @@
 //! 一つの実行は、一つの `Kernel` と、スレッドが一つの一つのプロセスを持つ。OS の番号や errno は知らない:
 //! システムコールの割り込みは [`crate::calls`]、伸びるスタックは [`crate::mman`] に渡す。
 
-use kome::{AddrWidth, Kernel, Limits, ThreadId};
+use kome::{Kernel, Limits, ThreadId};
 use sake::end::Broken;
 use sake::host::{Clock, Console, Control};
 use sake::run::Executor;
@@ -13,11 +13,12 @@ use sake_cpu::inst::Trap;
 use sake_process::abort::{Abort, remaining};
 use sake_process::space::{Ran, Space, Why};
 
+use crate::abi::Abi;
 use crate::calls::{self, Service};
 use crate::elf::{self, ElfError};
 use crate::end::{End, Signal, Unsupported, state};
 use crate::input::Input;
-use crate::mman::{LOWEST, ProcessMemory, TASK_END};
+use crate::mman::{LOWEST, ProcessMemory};
 use crate::stack::{self, Contents};
 
 /// 実行の設定。
@@ -28,7 +29,7 @@ pub struct Options {
     /// kome の資源の上限。
     pub limits: Limits,
     /// mmap で置ける最も低い番地 (vm.mmap_min_addr)。
-    pub lowest: u32,
+    pub lowest: u64,
 }
 
 impl Default for Options {
@@ -96,20 +97,32 @@ pub fn run<H: Clock + Console + Control, I: Input, X: Executor>(host: &mut H, in
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn<H, R>(&mut H, R, &[u8], Contents, Options) -> Result<Process<R>, End>)]
 fn load<H: Control, R: sake_guestmem::region::Region>(host: &mut H, region: R, exe: &[u8], contents: Contents<'_>, options: Options) -> Result<Process<R>, End> {
-    let image = elf::parse(exe, TASK_END).map_err(|error| match error {
+    let image = elf::parse(exe, Abi::I386).map_err(|error| match error {
         ElfError::Unsupported(feature) => End::Unsupported(Unsupported::Image(feature)),
         ElfError::Malformed(malformed) => End::BadImage(malformed),
     })?;
     let [.., features] = cpuid::leaf(FEATURE_LEAF);
-    let stack = stack::initial(TASK_END, &image, contents, features).ok_or(End::ArgumentsTooLong)?;
+    let stack = stack::initial(Abi::I386, &image, contents, features.into()).ok_or(End::ArgumentsTooLong)?;
     let (kernel, _) = Kernel::new(host.begin(), options.limits).map_err(Abort::from)?;
     let (mark, entry) = (image.stack, image.entry);
-    let mut memory = ProcessMemory::new(Space::new(kernel, AddrWidth::Bits32, region)?, image, u64::from(options.lowest))?;
+    let mut memory = ProcessMemory::new(Abi::I386, Space::new(kernel, Abi::I386.width(), region)?, image, options.lowest)?;
     memory.place_stack(&stack, mark)?;
     let thread = memory.space.thread()?;
-    let mut cpu = Cpu::new(entry.get());
-    cpu.set_reg(Reg::Esp, stack.pointer.get());
+    let mut cpu = Cpu::new(narrow(entry)?);
+    cpu.set_reg(Reg::Esp, narrow(stack.pointer)?);
     Ok(Process { memory, thread, cpu, steps: 0 })
+}
+
+/// i386 の番地。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ内部の状態の誤り (i386 の実行ファイルの番地は全て収まる)
+/// - 後: 同じ番地
+///
+/// 篩型で絞らない: 番地はどの値でも (収まるかを確かめる)
+#[flux_rs::spec(fn(u64) -> Result<u32, End>)]
+fn narrow(at: u64) -> Result<u32, End> {
+    u32::try_from(at).map_err(|_| state("32 ビットに収まらない番地"))
 }
 
 /// CPU のアクセスの種類の、kome での種類。
@@ -158,7 +171,7 @@ impl<R: sake_guestmem::region::Region> Process<R> {
                 }
             }
             Exit::Fault(at) => {
-                if self.memory.touch(at.addr, access(at.access))? {
+                if self.memory.touch(at.addr.into(), access(at.access))? {
                     return self.resume();
                 }
                 End::Signaled(Signal::Segmentation)
