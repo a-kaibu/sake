@@ -23,7 +23,7 @@ const WIN: &str = "crates/sake/src/win/";
 /// 最後に置いたスレッドで、スレッドの表とともに切り替わる。`cycles` (周期のタイマ) は kernel32 が動かし、winmm の timeBeginPeriod が予約し直し、
 /// プロセスをまたいで一つ。
 const CORE: [&str; 30] = [
-    "process", "pid", "parent_pid", "gates", "handles", "files", "patched_pages", "threads", "records", "transfers", "peb", "default_stack", "exit",
+    "process", "pid", "parent_pid", "gates", "handles", "files", "patched_pages", "threads", "records", "transfers", "peb", "stack", "exit",
     "exception", "image_base", "image_size", "image_exports", "image_resources", "image_handlers", "code_page", "tls", "libraries",
     "modules", "periods", "clock_shown", "watches", "message_filter", "start", "deeds", "cycles",
 ];

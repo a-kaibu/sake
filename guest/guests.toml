@@ -4688,3 +4688,20 @@ about = "d2d1.dll の行列・三角関数・色空間の関数へ NULL の番�
 golden = true
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "threadflags"
+about = "CreateThread の作成のフラグとスタックの大きさのゲスト (`guest/threadflags.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "threadstack"
+about = "CreateThread のスタックの大きさと実行ファイルのヘッダの大きさのゲスト (`guest/threadstack.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "glyphchar"
+about = "GetGlyphOutlineA の文字の引数の読み方 (先のバイトでない上のバイト・上の 16 ビット・CP932 に無い並び・面に無い字) を日本語版 Windows (932) と比べるゲスト (`guest/glyphchar.c`、体験版 7766)。"
+exit = 42

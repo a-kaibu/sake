@@ -4,14 +4,15 @@
 //! 新しいマッピングは [`MMAP_BASE`] から下へ、入る最も高い空きに置き、無ければ [`BOTTOM_UP_BASE`] から上へ探す。
 
 use kome::{Access, Prot, Resource};
-use sake::guest::{Va, len64};
+use sake::guest::len64;
 use sake_guestmem::region::Region;
+use sake_process::abort::Abort;
+use sake_process::areas::{Area, Areas, Kind, highest_gap, lowest_gap};
+use sake_process::space::{PAGE_BYTES, Space, is_accessible, page_down, page_up, within_page};
 
-use crate::areas::{Area, Areas, Kind, highest_gap, lowest_gap};
 use crate::elf::{Image, Malformed, Segment, StackMark};
 use crate::end::{Case, End, state};
 use crate::errno::Errno;
-use crate::space::{PAGE_BYTES, Space, is_accessible, page_down, page_up, within_page};
 use crate::stack::Stack;
 
 #[cfg(kani)]
@@ -87,6 +88,12 @@ pub enum Failure {
 impl From<Errno> for Failure {
     fn from(error: Errno) -> Failure {
         Failure::Errno(error)
+    }
+}
+
+impl From<Abort> for Failure {
+    fn from(abort: Abort) -> Failure {
+        Failure::End(End::from(abort))
     }
 }
 
@@ -173,7 +180,7 @@ impl<R: Region> ProcessMemory<R> {
         let end = middle.saturating_add(u64::from(segment.zeroes));
         let prot = if self.read_executes && segment.prot.allows(Access::Read) { segment.prot.with(Access::Execute) } else { segment.prot };
         if start < middle {
-            self.space.place(start, middle, prot, &segment.contents)?.map_err(End::Limit)?;
+            self.space.place(start, middle, prot, &segment.contents)?.map_err(Abort::Limit)?;
             let kind = self.object();
             self.areas.insert(Area { start, end: middle, prot, kind });
         }
@@ -284,9 +291,9 @@ impl<R: Region> ProcessMemory<R> {
         let mut done = 0usize;
         while done < out.len() {
             let Some(from) = u32::try_from(done).ok().and_then(|done| at.checked_add(done)) else { break };
-            let until = done.saturating_add(within_page(from, out.len().saturating_sub(done)));
+            let until = done.saturating_add(within_page(u64::from(from), out.len().saturating_sub(done)));
             let Some(piece) = out.get_mut(done..until) else { break };
-            let done_piece = self.space.read(Va::new(from), piece)?;
+            let done_piece = self.space.read(u64::from(from), piece)?;
             if done_piece {
                 done = until;
             } else if !self.touch(from, Access::Read)? {
@@ -310,9 +317,9 @@ impl<R: Region> ProcessMemory<R> {
         let mut done = 0usize;
         while done < data.len() {
             let Some(to) = u32::try_from(done).ok().and_then(|done| at.checked_add(done)) else { break };
-            let until = done.saturating_add(within_page(to, data.len().saturating_sub(done)));
+            let until = done.saturating_add(within_page(u64::from(to), data.len().saturating_sub(done)));
             let Some(piece) = data.get(done..until) else { break };
-            let done_piece = self.space.write(Va::new(to), piece)?;
+            let done_piece = self.space.write(u64::from(to), piece)?;
             if done_piece {
                 done = until;
             } else if !self.touch(to, Access::Write)? {
@@ -411,7 +418,7 @@ impl<R: Region> ProcessMemory<R> {
         let prot = self.asked(bits);
         let covered = self.areas.protect(start, end, prot);
         if covered > start {
-            self.space.protect(start, covered, prot)?.map_err(|resource| Failure::End(End::Limit(resource)))?;
+            self.space.protect(start, covered, prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;
         }
         if covered < end { Err(Errno::NoMemory.into()) } else { Ok(0) }
     }

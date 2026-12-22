@@ -149,7 +149,6 @@ cases! {
         OtherAllocFlags = "動かせる・0 で埋める・捨てられる・DDE の共有の印 以外の旗",
         OtherAllocationType = "MEM_RESET、MEM_WRITE_WATCH、MEM_PHYSICAL、MEM_LARGE_PAGES",
         OtherCompareFlags = "0・NORM_IGNORECASE の他の比べ方",
-        OtherCreationFlags = "CREATE_SUSPENDED の他の作成フラグ",
         OtherFileAttributes = "Windows で作って測っていない属性 (ENCRYPTED など) と旗",
         OtherHandleAsChange = "変化の通知でないハンドル",
         OtherHeapFlags = "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗",

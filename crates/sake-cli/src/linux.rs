@@ -90,7 +90,7 @@ fn finish(outcome: &Outcome) -> ExitCode {
                 Signal::Segmentation => 139,
             })
         }
-        end @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::StepLimit | End::Halted | End::Limit(_) | End::Host(_) | End::Broken(_)) => {
+        end @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) => {
             eprintln!("sake: {end:?} ({} 命令)", outcome.steps);
             ExitCode::from(crate::NOT_EXITED)
         }
