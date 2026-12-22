@@ -2434,6 +2434,13 @@ own = true
 measured_only = true
 
 [[guest]]
+name = "strmark"
+about = "長音と繰り返しの印が、前の字ごとにどの字と同じになるかを実機で測るゲスト (`guest/strmark.c`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
 name = "strgrid"
 about = "shlwapi の部分文字列を探す関数 (A) 3 種を、4 字の列の長さ 0 から 4 の全てに通す格子のゲスト (`guest/strgrid.c`、中身は `guest/strgrid.h`)。"
 golden = true
