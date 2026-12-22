@@ -1,6 +1,6 @@
-//! winmm の MCI の構造体の命令 (`mciSendCommandA`) と、動画の装置 (`mpegvideo`)。
+//! winmm の MCI の動画の装置 (`mpegvideo`)。構造体の命令の入口は [`super::mcicommand`]。
 //!
-//! 規則は Windows 実機 (guest/mcistop.golden・mcivideo.golden)。装置は一つで、番号は 1。動画のファイルは開くときに全体を読み、
+//! 規則は Windows 実機 (guest/mcistop.golden・mcivideo.golden)。装置は一つ。動画のファイルは開くときに全体を読み、
 //! 絵と音は映像のスレッドが仮想の時計に沿って進める ([`super::movie`])。そのスレッドは、映すウィンドウ (クラス VideoRenderer) の
 //! 持ち主でもある。待っている知らせは、再生し直す・止める・閉じるときに中断 (MCI_NOTIFY_ABORTED) として届く。
 
@@ -8,14 +8,13 @@ use kome::{Deadline, Duration, Instant, Interruptible, IoId, IoOutcome, ObjectId
 
 use crate::end::{End, or_limit};
 use crate::guest::Va;
-use crate::host::{FoldedPath, Output, Sound, SoundFormat, SoundStream};
+use crate::host::{FoldedPath, Output, Sound, SoundFormat};
 use crate::svc::files::FileKey;
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{At, unsupported};
 use crate::win::cases::WinmmCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::run::Speakers;
-use crate::win::kernel32::folders::read_name;
 use crate::win::kernel32::file::{Started, Unstarted, whole_bytes};
 use crate::win::user32::Hwnd;
 use crate::win::{Answered, Env, Pending, Reply, Whole, Windows, state};
@@ -23,24 +22,18 @@ use crate::win::{Answered, Env, Pending, Reply, Whole, Windows, state};
 use super::movie::{Movie, Step};
 use super::needs::{self, Service};
 use super::Winmm;
-use super::api::{RETRIES, read_words, write_word};
-
-/// 実装している関数。
-pub static APIS: [Api; 1] = [
-    api!(Winmm, "mciSendCommandA", mci_send_command_a, loads Unmeasured),
-];
+use super::api::{RETRIES, write_word};
+use super::mcicode::Code;
+use super::{mci, mcicommand, mciwave};
 
 const API: &str = "mciSendCommandA";
 
-/// 装置の番号 (装置は一つ)。
-const DEVICE: u32 = 1;
-/// 動画の音の流れ (HWAVEOUT は奇数、DirectSound のバッファは 16 の倍数なので重ならない)。
-const STREAM: SoundStream = SoundStream(2);
+/// 動画の装置の種類の名前。
+pub(super) const MPEGVIDEO: &str = "mpegvideo";
 /// MM_MCINOTIFY。
-const MM_MCINOTIFY: u32 = 0x03B9;
+pub(super) const MM_MCINOTIFY: u32 = 0x03B9;
 
-/// MCI_OPEN・MCI_CLOSE・MCI_PLAY・MCI_STOP・MCI_STATUS・MCI_WINDOW・MCI_PUT。
-const MCI_OPEN: u32 = 0x0803;
+/// MCI_CLOSE・MCI_PLAY・MCI_STOP・MCI_STATUS・MCI_WINDOW・MCI_PUT。
 const MCI_CLOSE: u32 = 0x0804;
 const MCI_PLAY: u32 = 0x0806;
 const MCI_STOP: u32 = 0x0808;
@@ -54,8 +47,6 @@ const MCI_NOTIFY: u32 = 1;
 const MCI_WAIT: u32 = 2;
 /// MCI_FROM。
 const MCI_FROM: u32 = 4;
-/// MCI_OPEN_TYPE | MCI_OPEN_ELEMENT。
-const OPEN_FLAGS: u32 = 0x2200;
 /// MCI_STATUS_ITEM。
 const STATUS_ITEM: u32 = 0x0100;
 /// MCI_STATUS_MODE。
@@ -65,14 +56,8 @@ const WINDOW_FLAGS: u32 = 0x0015_0000;
 /// MCI_DGV_RECT | MCI_DGV_PUT_DESTINATION。
 const PUT_FLAGS: u32 = 0x0005_0000;
 
-/// MCIERR_INVALID_DEVICE_ID。
-const INVALID_DEVICE_ID: u32 = 0x0101;
-/// MCIERR_DEVICE_OPEN。
-const DEVICE_OPEN: u32 = 0x0109;
 /// 閉じた装置への MCI_STOP の答え。
 const CLOSED_DEVICE: u32 = 0x0112;
-/// MCIERR_FILE_NOT_FOUND。
-const FILE_NOT_FOUND: u32 = 0x0113;
 
 /// MCI_MODE_STOP。
 const MODE_STOP: u32 = 0x020D;
@@ -81,7 +66,7 @@ const MODE_PLAY: u32 = 0x020E;
 
 /// 知らせの理由 (MM_MCINOTIFY の wParam)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Notice {
+pub(super) enum Notice {
     /// 命令を終えた (MCI_NOTIFY_SUCCESSFUL)。
     Finished,
     /// 途中で止めた (MCI_NOTIFY_ABORTED)。
@@ -96,7 +81,7 @@ impl Notice {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Self) -> u32)]
-    const fn word(self) -> u32 {
+    pub(super) const fn word(self) -> u32 {
         match self {
             Notice::Finished => 1,
             Notice::Aborted => 4,
@@ -146,6 +131,8 @@ struct Stage {
 /// 開いた動画の装置。
 #[derive(Debug)]
 struct Player {
+    /// 装置の番号。
+    id: u32,
     /// 開いたファイル。
     path: FoldedPath,
     /// 頭から再生する動画 (巻き戻すときに写す)。
@@ -163,6 +150,8 @@ struct Player {
 /// 読み込み中の動画のファイル。
 #[derive(Clone, Debug)]
 pub(in crate::win) struct MovieRead {
+    /// 開けたときの装置の番号。
+    id: u32,
     path: FoldedPath,
     /// 装置の番号を書く所。
     answer: Va,
@@ -172,8 +161,8 @@ pub(in crate::win) struct MovieRead {
 #[derive(Debug, Default)]
 pub struct Movies {
     player: Option<Player>,
-    /// 一度でも開いて閉じた。
-    closed: bool,
+    /// 最後に閉じた装置の番号。
+    closed: Option<u32>,
     /// 映像のスレッドと、それを起こす資源。
     service: Option<(ThreadId, ObjectId)>,
     /// 読み込み中のファイル (要求の番号ごと、[`Whole::Movie`])。
@@ -181,6 +170,36 @@ pub struct Movies {
 }
 
 impl Movies {
+    /// 番号 `id` の動画の装置を開いているか、開くために読んでいるか。
+    ///
+    /// # 契約
+    /// - 後: 番号を使っていれば真 @test(sake::guests mcistop::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
+    pub(super) fn open(&self, id: u32) -> bool {
+        self.player.as_ref().is_some_and(|player| player.id == id) || self.reads.values().any(|read| read.id == id)
+    }
+
+    /// 動画の装置を開いているか、開くために読んでいるか。
+    ///
+    /// # 契約
+    /// - 後: 一つでもあれば真 @test(sake::guests mcistop::the_default_host_matches_windows)
+    pub(super) fn any_open(&self) -> bool {
+        self.player.is_some() || !self.reads.is_empty()
+    }
+
+    /// 番号 `id` が、開いているか最後に閉じた動画の装置の番号か。
+    ///
+    /// # 契約
+    /// - 後: そうなら真 @test(sake::guests mcistop::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
+    pub(super) fn knows(&self, id: u32) -> bool {
+        self.closed == Some(id) || self.player.as_ref().is_some_and(|player| player.id == id)
+    }
+
     /// `thread` が映像のスレッドか。
     ///
     /// # 契約
@@ -218,7 +237,7 @@ impl Movies {
 /// - 変える: env, player
 fn silence(player: &mut Player, env: &mut Env<'_>) {
     if std::mem::take(&mut player.sounding) {
-        env.outputs.push(Output::Sound(Sound::Close { stream: STREAM }));
+        env.outputs.push(Output::Sound(Sound::Close { stream: mciwave::stream(player.id) }));
     }
 }
 
@@ -234,32 +253,6 @@ fn succeed(ctx: &mut Ctx<'_, '_, Winmm>, error: WinError) -> Result<Reply, End> 
     Ok(Reply::Return(0))
 }
 
-/// 命令の構造体を読む。
-///
-/// # 契約
-/// - 拒む: 読めなければ `Unsupported`
-/// - 後: 構造体の `N` 個の語 @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中の kome の失敗
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<[u32; _], End>)]
-fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Winmm>, param: u32) -> Result<[u32; N], End> {
-    let (_, core, env) = ctx.parts();
-    read_words::<N>(core.process, env, param)?.ok_or(unsupported(API, WinmmCase::UnreadableMciStruct))
-}
-
-/// ウィンドウへ知らせる。
-///
-/// # 契約
-/// - 拒む: 積めなければ `End`
-/// - 後: ウィンドウの持ち主の列に MM_MCINOTIFY (理由、装置の番号) を積む @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 積む途中で止まる
-fn tell(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, notice: Notice) -> Result<(), End> {
-    needs::post_to_window(ctx, target, MM_MCINOTIFY, notice.word(), DEVICE)
-}
-
 /// 待っている知らせを中断として届ける。
 ///
 /// # 契約
@@ -268,12 +261,14 @@ fn tell(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, notice: Notice) -> Result<()
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 積む途中で止まる
 fn abort(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
-    let waiting = ctx.dll_mut().movies.player.as_mut().and_then(|player| player.notify.take());
-    waiting.map_or(Ok(()), |target| tell(ctx, target, Notice::Aborted))
+    let waiting = ctx.dll_mut().movies.player.as_mut().and_then(|player| Some((player.id, player.notify.take()?)));
+    waiting.map_or(Ok(()), |(id, target)| mciwave::tell(ctx, id, target, Notice::Aborted))
 }
 
 /// 進めた動画の、映して鳴らすもの。
 struct Progress {
+    /// 装置の番号。
+    id: u32,
     /// 進めた先の動画の時刻。
     at: Duration,
     stage: Option<Stage>,
@@ -294,7 +289,7 @@ fn progress(player: &mut Player, now: Instant) -> Result<Option<Progress>, End> 
     }
     let at = player.motion.position(now);
     let step = player.movie.step(at).map_err(|_| unsupported(API, WinmmCase::BrokenMovie))?;
-    Ok(Some(Progress { at, stage: player.stage, sounding: player.sounding, step }))
+    Ok(Some(Progress { id: player.id, at, stage: player.stage, sounding: player.sounding, step }))
 }
 
 /// 動画を今まで進める: 替わった絵を映し、鳴った音をホストへ渡す。終わりなら止めて知らせる。
@@ -307,12 +302,12 @@ fn progress(player: &mut Player, now: Instant) -> Result<Option<Progress>, End> 
 fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
     let now = ctx.now();
     let Some(playing) = ctx.dll_mut().movies.player.as_mut() else { return Ok(None) };
-    let Some(Progress { at, stage, sounding, step }) = progress(playing, now)? else { return Ok(None) };
+    let Some(Progress { id, at, stage, sounding, step }) = progress(playing, now)? else { return Ok(None) };
     if let (Some(picture), Some(stage)) = (&step.picture, stage) {
         needs::show_picture(ctx, stage.screen, picture)?;
     }
     if sounding && !step.sound.is_empty() {
-        ctx.env().outputs.push(Output::Sound(Sound::Play { stream: STREAM, at: now, bytes: step.sound }));
+        ctx.env().outputs.push(Output::Sound(Sound::Play { stream: mciwave::stream(id), at: now, bytes: step.sound }));
     }
     if let Some(next) = step.next {
         let wait = Duration::from_nanos(next.nanos().saturating_sub(at.nanos()));
@@ -323,46 +318,57 @@ fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
     player.motion = Motion::Stopped { at };
     silence(player, env);
     if let Some(target) = player.notify.take() {
-        tell(ctx, target, Notice::Finished)?;
+        mciwave::tell(ctx, id, target, Notice::Finished)?;
     }
     Ok(None)
 }
 
-/// 映像のスレッドを起こす。
+/// 映像と音のスレッド。まだ無ければ作る。
 ///
 /// # 契約
-/// - 拒む: 映像のスレッドが無ければ内部の不変条件の違反、kome の失敗なら `End`
+/// - 拒む: スレッドを作れなければ `Limit`
+/// - 後: プロセスに一つのスレッドと、それを起こす資源 @test(sake::guests mcivideo::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
+fn service_thread(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(ThreadId, ObjectId), End> {
+    if let Some(service) = ctx.dll().movies.service {
+        return Ok(service);
+    }
+    let service = needs::spawn_service(ctx, Service::Movie, 0)?;
+    ctx.dll_mut().movies.service = Some(service);
+    Ok(service)
+}
+
+/// 映像と音のスレッドを (無ければ作って) 起こす。
+///
+/// # 契約
+/// - 拒む: スレッドを作れなければ `Limit`、kome の失敗なら `End`
 /// - 後: 起こす印が立つ @test(sake::guests mcistop::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 印を立てる途中で止まる
-fn wake(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
-    let (winmm, core, env) = ctx.parts();
-    let (_, wake) = winmm.movies.service.ok_or(state("映像のスレッドが無い"))?;
-    env.kernel.signal(core.process, wake, SignalOp::Set(1))?;
+pub(super) fn wake(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
+    let (_, wake) = service_thread(ctx)?;
+    let process = ctx.process();
+    ctx.env().kernel.signal(process, wake, SignalOp::Set(1))?;
     Ok(())
 }
 
-/// `mciSendCommandA(装置, 命令, 旗, 構造体)`。
+/// 開いているか閉じた動画の装置 `id` への構造体の命令 (mciSendCommandA)。
 ///
 /// # 契約
-/// - 拒む: 測っていない命令・旗・装置の番号と、各々の命令の拒むものは `End`
-/// - 後: 開いている装置への命令は各々の答え。番号 0 への MCI_STOP・MCI_CLOSE は MCIERR_INVALID_DEVICE_ID、閉じた装置の番号への MCI_CLOSE も同じで、MCI_STOP は 0x112 (どれも最後のエラーは変えない) @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
+/// - 前: `id` は開いているか最後に閉じた動画の装置の番号 @caller
+/// - 拒む: 測っていない命令・旗と、各々の命令の拒むものは `End`
+/// - 後: 開いている装置への命令は各々の答え。閉じた装置の番号への MCI_CLOSE は MCIERR_INVALID_DEVICE_ID で、MCI_STOP は 0x112 (どれも最後のエラーは変えない) @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 各々の命令の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, (device, command, flags, param): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    if command == MCI_OPEN {
-        return open(ctx, device, flags, param);
-    }
-    let movies = &ctx.dll().movies;
-    if device != DEVICE || movies.player.is_none() {
-        let closed = device == DEVICE && movies.closed;
-        return match (device, command) {
-            (0, MCI_STOP | MCI_CLOSE) => Ok(Reply::Return(INVALID_DEVICE_ID)),
-            (_, MCI_STOP) if closed => Ok(Reply::Return(CLOSED_DEVICE)),
-            (_, MCI_CLOSE) if closed => Ok(Reply::Return(INVALID_DEVICE_ID)),
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32, u32, u32) -> Result<Reply, End>)]
+pub(super) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, command: u32, flags: u32, param: u32) -> Result<Reply, End> {
+    if ctx.dll().movies.player.as_ref().is_none_or(|player| player.id != id) {
+        return match command {
+            MCI_STOP => Ok(Reply::Return(CLOSED_DEVICE)),
+            MCI_CLOSE => Ok(Reply::Return(Code::InvalidDeviceId.word())),
             _ => Err(unsupported(API, WinmmCase::UnmeasuredMciDevice)),
         };
     }
@@ -377,68 +383,38 @@ fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, (device, command, flags, par
     }
 }
 
-/// MCI_OPEN: 種類の名前とファイルの名前から動画を開く。
+/// MCI_OPEN: 名前が番地 `element` にある動画を開く。番号は `answer` に書く。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗、動画でない装置の種類、別の動画を開いたままの二つ目、空か開けないファイル、読めない構造体は `End`
-/// - 後: 知らない種類の名前は MCIERR_INVALID_DEVICE_NAME、無いファイルは装置の番号を書いて MCIERR_FILE_NOT_FOUND (どちらも最後のエラーは 0)。開いている動画のファイルなら MCIERR_DEVICE_OPEN (最後のエラーは変えない)。他はファイルの読み込みを出してスレッドを止め、[`settled`] で答える @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
+/// - 拒む: 別の動画を開いたままの二つ目、空か開けないファイル、読めない名前は `End`
+/// - 後: 無いファイルは装置の番号を書いて MCIERR_FILE_NOT_FOUND (最後のエラーは 0)。開いている動画のファイルなら MCIERR_DEVICE_OPEN (最後のエラーは変えない)。他はファイルの読み込みを出してスレッドを止め、[`settled`] で答える @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むかファイルを開く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32, u32) -> Result<Reply, End>)]
-fn open(ctx: &mut Ctx<'_, '_, Winmm>, device: u32, flags: u32, param: u32) -> Result<Reply, End> {
-    if device != 0 || flags != OPEN_FLAGS {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
-    }
-    let [_, _, kind, element, _] = words::<5>(ctx, param)?;
-    let answer = Va::new(param.wrapping_add(4));
-    let at = ctx.at();
-    let (_, core, env) = ctx.parts();
-    let kind = match read_name(core.process, env, at, API, kind)? {
-        Ok(kind) => kind,
-        Err(reply) => return Ok(reply),
-    };
-    if !kind.eq_ignore_ascii_case(b"mpegvideo") {
-        if super::mci::DEVICE_TYPES.iter().any(|known| kind.eq_ignore_ascii_case(known.as_bytes())) {
-            return Err(unsupported(API, WinmmCase::DeviceTypeOrEmptyName));
-        }
-        ctx.dll_mut().mci.used = true;
-        ctx.set_last_error(WinError::SUCCESS)?;
-        return Ok(Reply::Return(super::mci::MCIERR_INVALID_DEVICE_NAME));
-    }
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Va) -> Result<Reply, End>)]
+pub(super) fn open(ctx: &mut Ctx<'_, '_, Winmm>, element: u32, answer: Va) -> Result<Reply, End> {
     let path = match needs::movie_path(ctx, API, element)? {
         Ok(path) => path,
         Err(reply) => return Ok(reply),
     };
     if let Some(player) = &ctx.dll().movies.player {
-        return if player.path == path.folded() { Ok(Reply::Return(DEVICE_OPEN)) } else { Err(unsupported(API, WinmmCase::SecondMovie)) };
+        return if player.path == path.folded() { Ok(Reply::Return(Code::DeviceOpen.word())) } else { Err(unsupported(API, WinmmCase::SecondMovie)) };
     }
+    let id = mci::lowest_free(ctx.dll());
     match needs::read_movie(ctx, &path)? {
         Ok(Started::Reading(io, file)) => {
-            ctx.dll_mut().movies.reads.insert(io, MovieRead { path: path.folded(), answer });
+            ctx.dll_mut().movies.reads.insert(io, MovieRead { id, path: path.folded(), answer });
             Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Movie, answer: None }))
         }
         Ok(Started::Missing) => {
-            write_device(ctx, answer)?;
+            mci::write_number(ctx, API, answer, id)?;
             ctx.dll_mut().mci.used = true;
             ctx.set_last_error(WinError::SUCCESS)?;
-            Ok(Reply::Return(FILE_NOT_FOUND))
+            Ok(Reply::Return(Code::FileNotFound.word()))
         }
         Ok(Started::Empty) | Err(Unstarted::NoDirectory | Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, WinmmCase::UnopenableMovie)),
     }
-}
-
-/// 装置の番号を MCI_OPEN_PARMS に書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ `Unsupported`
-/// - 後: `answer` に番号がある @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-fn write_device(ctx: &mut Ctx<'_, '_, Winmm>, answer: Va) -> Result<(), End> {
-    let (_, core, env) = ctx.parts();
-    if write_word(core.process, env, answer.get(), DEVICE)? { Ok(()) } else { Err(unsupported(API, WinmmCase::UnwritableMciStruct)) }
 }
 
 /// 動画のファイルの読み込みが終端した。中身を動画として開き、ファイルを閉じて答える。
@@ -456,11 +432,11 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Winmm>, io: IoId, file: File
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる動画のファイルが表に無い"))?;
     let bytes = whole_bytes(outcome, expected, data)?.ok_or(unsupported(API, WinmmCase::UnopenableMovie))?;
     let start = Movie::open(bytes).map_err(|_| unsupported(API, WinmmCase::BrokenMovie))?;
-    write_device(ctx, read.answer)?;
+    mci::write_number(ctx, API, read.answer, read.id)?;
     let (winmm, core, env) = ctx.parts();
     core.files.finish_reading(file, expected, env.host);
     let motion = Motion::Stopped { at: Duration::from_nanos(0) };
-    winmm.movies.player = Some(Player { path: read.path, movie: start.clone(), start, motion, notify: None, stage: None, sounding: false });
+    winmm.movies.player = Some(Player { id: read.id, path: read.path, movie: start.clone(), start, motion, notify: None, stage: None, sounding: false });
     let first = !std::mem::replace(&mut winmm.mci.used, true);
     Ok(Answered { value: 0, error: if first { WinError::MOD_NOT_FOUND } else { WinError::SUCCESS } })
 }
@@ -487,7 +463,7 @@ fn player(movies: &mut Movies) -> Result<&mut Player, End> {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
-    let [_, target, show, _] = words::<4>(ctx, param)?;
+    let [_, target, show, _] = mcicommand::words::<4>(ctx, API, param)?;
     let target = Hwnd(target);
     if flags != WINDOW_FLAGS || show != 0 {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
@@ -500,13 +476,7 @@ fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, En
     if needs::client_size(ctx, target) != Some((u32::from(size.width()), u32::from(size.height()))) {
         return Err(unsupported(API, WinmmCase::ScaledMovie));
     }
-    let (thread, _) = if let Some(service) = ctx.dll().movies.service {
-        service
-    } else {
-        let service = needs::spawn_service(ctx, Service::Movie, 0)?;
-        ctx.dll_mut().movies.service = Some(service);
-        service
-    };
+    let (thread, _) = service_thread(ctx)?;
     let screen = needs::open_screen(ctx, thread, target)?;
     self::player(&mut ctx.dll_mut().movies)?.stage = Some(Stage { target, screen });
     needs::hide_stage(ctx, target)
@@ -523,7 +493,7 @@ fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, En
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 fn put(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
-    let [_, left, top, width, height] = words::<5>(ctx, param)?;
+    let [_, left, top, width, height] = mcicommand::words::<5>(ctx, API, param)?;
     if flags != PUT_FLAGS {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
@@ -546,7 +516,7 @@ fn put(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, En
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
-    let [callback, from, _] = words::<3>(ctx, param)?;
+    let [callback, from, _] = mcicommand::words::<3>(ctx, API, param)?;
     if flags & !(MCI_NOTIFY | MCI_FROM) != 0 || (flags & MCI_FROM != 0 && from != 0) {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
@@ -566,7 +536,7 @@ fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, E
     if let Some(pcm) = player.movie.sound().filter(|_| audible && !player.sounding) {
         player.sounding = true;
         let format = SoundFormat { rate: pcm.rate(), channels: pcm.channels(), bits: pcm.bits() };
-        env.outputs.push(Output::Sound(Sound::Open { stream: STREAM, format }));
+        env.outputs.push(Output::Sound(Sound::Open { stream: mciwave::stream(player.id), format }));
     }
     wake(ctx)?;
     needs::show_stage(ctx, stage.target)
@@ -583,7 +553,7 @@ fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, E
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
-    let [callback] = words::<1>(ctx, param)?;
+    let [callback] = mcicommand::words::<1>(ctx, API, param)?;
     if flags != MCI_NOTIFY && flags != MCI_WAIT {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
@@ -591,12 +561,13 @@ fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, E
     let now = ctx.now();
     let (winmm, _, env) = ctx.parts();
     let player = player(&mut winmm.movies)?;
+    let id = player.id;
     let moving = matches!(player.motion, Motion::Playing { .. });
     player.motion = Motion::Stopped { at: player.motion.position(now) };
     silence(player, env);
     abort(ctx)?;
     if flags == MCI_NOTIFY {
-        tell(ctx, Hwnd(callback), Notice::Finished)?;
+        mciwave::tell(ctx, id, Hwnd(callback), Notice::Finished)?;
     }
     succeed(ctx, if moving { WinError::SXS_KEY_NOT_FOUND } else { WinError::SUCCESS })
 }
@@ -612,7 +583,7 @@ fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, E
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 fn status(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
-    let [_, _, item, _] = words::<4>(ctx, param)?;
+    let [_, _, item, _] = mcicommand::words::<4>(ctx, API, param)?;
     if flags != STATUS_ITEM || item != STATUS_MODE {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
@@ -640,7 +611,7 @@ fn close(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     abort(ctx)?;
     let (winmm, _, env) = ctx.parts();
     let mut player = winmm.movies.player.take().ok_or(state("動画の装置が無い"))?;
-    winmm.movies.closed = true;
+    winmm.movies.closed = Some(player.id);
     silence(&mut player, env);
     match player.stage {
         Some(stage) => needs::close_screen(ctx, stage.target, stage.screen),
@@ -648,7 +619,7 @@ fn close(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     }
 }
 
-/// 映像のスレッドの一回分: 動画を今まで進め、次に進める時刻か、起こされるまで待つ。
+/// 映像と音のスレッドの一回分: 動画と WAVE の装置を今まで進め、次に進める時刻か、起こされるまで待つ。
 ///
 /// # 契約
 /// - 拒む: 動画を進められないか、待ちが何も無いのに解け続ければ `End`
@@ -658,7 +629,11 @@ fn close(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
 fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     let thread = ctx.thread();
     for _ in 0..RETRIES {
-        let deadline = advance(ctx)?.map_or(Deadline::Never, Deadline::At);
+        let deadline = match (advance(ctx)?, mciwave::advance_all(ctx)?) {
+            (Some(movie), Some(wave)) => Deadline::At(movie.min(wave)),
+            (Some(next), None) | (None, Some(next)) => Deadline::At(next),
+            (None, None) => Deadline::Never,
+        };
         let (winmm, _, env) = ctx.parts();
         let (_, wake) = winmm.movies.service.ok_or(state("映像のスレッドが無い"))?;
         match or_limit(env.kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
