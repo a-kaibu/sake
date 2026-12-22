@@ -235,6 +235,8 @@ class Tests(Case):
         read = {name: (out / name).read_text(encoding="utf-8").splitlines() for name in ("tests.txt", "targets", "filters", "documented")}
         self.assertEqual(read, {"tests.txt": [DRAWS, PICKS], "targets": ["--lib", "--test=menu"], "documented": ["--package=sake"], "filters": [
             "--filterset=binary_id(=sake) and (test(=win::menu::tests::draws))", "--filterset=binary_id(=sake::menu) and (test(=menu::picks))"]})
+        affected.write_tests(affected.Change("HEAD", self.root), {"sake-cli::bin/sake linux::input::tests::waits"}, out)
+        self.assertEqual((out / "targets").read_text(encoding="utf-8"), "--bin=sake\n")
         affected.write_tests(affected.Change("HEAD", self.root), None, out)
         self.assertEqual((out / "targets").read_text(encoding="utf-8") + (out / "filters").read_text(encoding="utf-8"), "")
         self.assertEqual((out / "tests.txt").read_text(encoding="utf-8"), "".join(sorted(TESTS.splitlines(True))))

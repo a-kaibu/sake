@@ -751,7 +751,8 @@ def write_tests(change, tests, folder):
     targets, filters = set(), []
     for binary in sorted({row.partition(" ")[0] for row in tests}):
         name = binary.partition("::")[2]
-        targets.add(f"--test={name}" if name else "--lib")
+        # (nextest は、コマンドの中の試験を `crate::bin/名前` と書く)
+        targets.add(f"--bin={name.removeprefix('bin/')}" if name.startswith("bin/") else f"--test={name}" if name else "--lib")
         names = sorted(row.partition(" ")[2] for row in tests if row.partition(" ")[0] == binary)
         filters.append(f"--filterset=binary_id(={binary}) and ({' or '.join(f'test(={name})' for name in names)})")
     if everything:
