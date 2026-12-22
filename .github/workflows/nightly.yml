@@ -50,7 +50,7 @@ jobs:
       - name: 道具
         run: |
           rustup component add llvm-tools
-          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           scripts/ci/nextest.sh
           scripts/ci/z3.sh
           scripts/ci/fonts.sh
@@ -160,7 +160,7 @@ jobs:
           cache-on-failure: true
       - name: 変異試験の道具
         run: |
-          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           scripts/ci/z3.sh
           scripts/ci/nextest.sh
           scripts/ci/cargo-mutants.sh
