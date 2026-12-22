@@ -3,7 +3,7 @@
  * 後の全ての項目の状態と種類 (GetMenuState と GetMenuItemInfoA の fType・fState)。
  *
  * - radio: 位置と番号の範囲、範囲の外の印、初めと終わりの逆、区切りとサブメニューを含む範囲、サブメニューの中の番号、無い番号、灰色の項目、もう一度。
- *   初めの番号や終わりの番号の無い範囲、同じ番号の二つの項目 (twin)。
+ *   初めの番号や終わりの番号の無い範囲、同じ番号の二つの項目 (twin)、二つの段にまたがる範囲 (owner)。
  * - bitmaps: 印のビットマップ (NULL の組だけ、番号と位置、無い項目、メニューでない値)。
  */
 #include "out.h"
@@ -65,6 +65,15 @@ static void radio(const char *name, HMENU to, UINT first, UINT last, UINT check,
     states("  sub", sub, 3);
 }
 
+static void owned(const char *name, HMENU top, HMENU deep, UINT first, UINT last, UINT check) {
+    BOOL got;
+    SetLastError(MARK);
+    got = CheckMenuRadioItem(top, first, last, check, 0);
+    answer(name, (DWORD)got);
+    states("  top", top, 3);
+    states("  deep", deep, 2);
+}
+
 static void asked(const char *name, HMENU value) {
     BOOL got;
     SetLastError(MARK);
@@ -82,6 +91,7 @@ static void bitmaps(const char *name, HMENU to, UINT item, UINT flags) {
 void entry(void) {
     HMENU gone;
     HMENU twin;
+    HMENU deep;
     LONG size;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     menu = CreatePopupMenu();
@@ -124,6 +134,20 @@ void entry(void) {
     SetLastError(MARK);
     answer("radio.twin", (DWORD)CheckMenuRadioItem(twin, 40, 41, 40, 0));
     states("  twin", twin, 4);
+    /* 番号の並びと、持つメニュー: 上の段は 61・サブメニュー (60・62)・63。 */
+    deep = CreatePopupMenu();
+    AppendMenuA(deep, 0, 60, "a");
+    AppendMenuA(deep, 8, 62, "b");
+    twin = CreatePopupMenu();
+    AppendMenuA(twin, 8, 61, "a");
+    AppendMenuA(twin, 0x10u, (UINT_PTR)deep, "sub");
+    AppendMenuA(twin, 8, 63, "c");
+    owned("radio.owner.low", twin, deep, 60, 63, 61);
+    owned("radio.owner.top", twin, deep, 61, 63, 63);
+    owned("radio.owner.deep", twin, deep, 62, 63, 62);
+    owned("radio.owner.last", twin, deep, 62, 62, 62);
+    owned("radio.owner.handle", twin, deep, 63, (UINT)deep, (UINT)deep);
+    owned("radio.owner.only", twin, deep, (UINT)deep, (UINT)deep, (UINT)deep);
     CheckMenuItem(menu, 5, BY_POSITION);
     states("unchecked", menu, 6);
     CheckMenuItem(menu, 5, BY_POSITION | 8);
