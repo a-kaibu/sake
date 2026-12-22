@@ -67,6 +67,15 @@ impl OpenFile {
         self.token
     }
 
+    /// 道筋。
+    ///
+    /// # 契約
+    /// - 後: 開いたときの (移したなら移した後の) 道筋 @test(open_files_follow_the_model)
+    #[must_use]
+    pub const fn path(&self) -> &FoldedPath {
+        &self.path
+    }
+
     /// 読めるか。
     ///
     /// # 契約

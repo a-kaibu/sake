@@ -67,7 +67,7 @@ fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, action: Act
     super::ime::not_ime(ctx.dll(), hwnd)?;
     let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd));
     if window.as_ref().is_some_and(|window| window.thread != thread) {
-        return Err(unsupported(api, User32Case::OtherThreadWindow));
+        return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
     match answer(window.as_ref().map(|window| window.shutdown_reason), action) {
         Ok(held) => {

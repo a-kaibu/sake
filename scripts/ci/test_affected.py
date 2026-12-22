@@ -44,7 +44,12 @@ FILES = {
     MENU: SOURCE,
     "crates/sake/tests/menu.rs": "mod menu {\n    #[test]\n    fn picks() {\n        go();\n    }\n}\n",
     "crates/sake-bench/src/lib.rs": "",
+    "crates/sake/Cargo.toml": '[dependencies]\nkome.workspace = true\nsake-guestmem.workspace = true\n\n[dev-dependencies]\nsake-bench.workspace = true\n',
+    "crates/sake-bench/Cargo.toml": "",
+    "crates/sake-cpu/Cargo.toml": "",
     "crates/sake-cpu/src/lib.rs": "pub fn step() {\n    1;\n}\n",
+    "crates/sake-guestmem/Cargo.toml": "[dependencies]\nsake-cpu.workspace = true\n",
+    "crates/sake-guestmem/src/page/size.rs": "",
     "docs/tests.txt": TESTS,
     "guest/guests.toml": GUESTS,
     "guest/alpha.c": '#include "user.h"\n',
@@ -169,8 +174,11 @@ class Others(Case):
         self.assertIsNone(affected.select_proofs(change, None, ["sake a"]))
         self.assertIsNone(affected.select_proofs(self.change({"Cargo.lock": "x"}), table, ["sake a"]))
 
-    def test_flux_checks_the_changed_sources(self):
-        self.assertEqual(affected.flux_files(self.change({MENU: "x", "crates/sake/tests/menu.rs": "y", "crates/sake/src/proofs.rs": "z"})), [MENU])
+    def test_flux_checks_the_changed_sources_and_the_crates_they_use(self):
+        used = ["crates/sake-cpu/src/lib.rs", "crates/sake-guestmem/src/page/size.rs"]
+        self.assertEqual(affected.flux_files(self.change({MENU: "x", "crates/sake/tests/menu.rs": "y", "crates/sake/src/proofs.rs": "z"})), [*used, MENU])
+        self.assertEqual(affected.flux_files(self.change({used[0]: "x"})), used[:1])
+        self.assertEqual(affected.flux_files(self.change({"README.md": "x"})), [])
         self.assertIsNone(affected.flux_files(self.change({"scripts/ci/flux.sh": "x"})))
 
     def test_every_job_has_an_answer(self):
@@ -184,6 +192,15 @@ class Others(Case):
                 found = affected.jobs(change, affected.select_tests(change, TABLE), affected.select_proofs(change, table, list(table)))
                 self.assertEqual(set(found), names)
                 self.assertEqual({name for name, on in found.items() if on}, wanted)
+
+    def test_a_job_whose_steps_or_scripts_changed_runs(self):
+        steps = "jobs:\n  bench:\n    steps:\n      - run: scripts/ci/apt.sh valgrind\n\n  flux:\n    steps:\n      - run: scripts/ci/flux.sh\n"
+        ci = "on: push\n\n" + steps
+        self.commit({affected.CI: ci, "scripts/ci/apt.sh": "a"})
+        for files, wanted in (({affected.CI: ci.replace("push", "pull")}, set()), ({affected.CI: ci.replace("valgrind", "z3")}, {"bench"}), ({"scripts/ci/apt.sh": "b"}, {"bench"})):
+            with self.subTest(files):
+                change = self.change(files)
+                self.assertEqual({name for name, on in affected.jobs(change, set(), set()).items() if on}, wanted)
 
     def test_the_linter_checks_again_only_what_a_rule_reads(self):
         rules = "crates/sake-lint/src/rules.rs"
