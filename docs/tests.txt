@@ -1508,6 +1508,8 @@ sake::guests ddenum::the_default_host_matches_windows
 sake::guests ddenuma::any_working_host_matches_windows
 sake::guests ddenuma::the_default_host_matches_windows
 sake::guests ddenuma_matches_japanese_windows
+sake::guests ddenumex::any_working_host_matches_windows
+sake::guests ddenumex::the_default_host_matches_windows
 sake::guests ddenumref::any_working_host_matches_windows
 sake::guests ddenumref::the_default_host_matches_windows
 sake::guests ddflip::any_working_host_matches_windows
@@ -1725,6 +1727,8 @@ sake::guests findresw::any_working_host_matches_windows
 sake::guests findresw::the_default_host_matches_windows
 sake::guests findwin::any_working_host_matches_windows
 sake::guests findwin::the_default_host_matches_windows
+sake::guests flatform::any_working_host_matches_windows
+sake::guests flatform::the_default_host_matches_windows
 sake::guests flatsb::any_working_host_matches_windows
 sake::guests flatsb::the_default_host_matches_windows
 sake::guests floatlib::any_working_host_matches_windows
@@ -1762,10 +1766,16 @@ sake::guests formatmsg::any_working_host_matches_windows
 sake::guests formatmsg::the_default_host_matches_windows
 sake::guests formbar::any_working_host_matches_windows
 sake::guests formbar::the_default_host_matches_windows
+sake::guests formbare::any_working_host_matches_windows
+sake::guests formbare::the_default_host_matches_windows
 sake::guests formmenu::any_working_host_matches_windows
 sake::guests formmenu::the_default_host_matches_windows
 sake::guests formmove::any_working_host_matches_windows
 sake::guests formmove::the_default_host_matches_windows
+sake::guests formshow::any_working_host_matches_windows
+sake::guests formshow::the_default_host_matches_windows
+sake::guests formstay::any_working_host_matches_windows
+sake::guests formstay::the_default_host_matches_windows
 sake::guests formsys::any_working_host_matches_windows
 sake::guests formsys::the_default_host_matches_windows
 sake::guests frame::any_working_host_matches_windows
