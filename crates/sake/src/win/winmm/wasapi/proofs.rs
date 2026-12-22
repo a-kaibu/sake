@@ -5,7 +5,7 @@ use super::{Face, Thing, Wanted};
 /// 任意のオブジェクトとインターフェイスで: IUnknown にはいつも答え、違う種類のオブジェクトの両方が答えるのは IUnknown だけ。他の
 /// オブジェクトの参照を持つのは、集まり・終端・出力の面だけ。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(4)]
 fn wasapi_faces() {
     let (thing, other, wanted): (Thing, Thing, Wanted) = (kani::any(), kani::any(), kani::any());
     assert!(thing.face(Wanted::Unknown) != Face::Refused);
