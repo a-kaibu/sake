@@ -2,20 +2,12 @@
  * ウィンドウを見せる測定のゲストに共通の、メッセージを入れ子の深さをつけて全て書く手続き (`proc`) と、値と長方形の書き方。
  * WM_GETMINMAXINFO・WM_NCCREATE・WM_CREATE の lParam (番地)、他のプロセスが送る WM_GETOBJECT は書かない。
  * SHOWLOG_IME_VARIES を定めると、IME の状態で変わる WM_IME_NOTIFY と WM_SETFOCUS のときの最後のエラー、合成器の都合で
- * ときどき届く WM_SYNCPAINT も書かない。out.h と user.h の後に読む。
+ * ときどき届く WM_SYNCPAINT も書かない。out.h の後に読む。
  */
 #ifndef SHOWLOG_H
 #define SHOWLOG_H
 
-typedef struct {
-    HWND hwnd;
-    HWND after;
-    int x;
-    int y;
-    int cx;
-    int cy;
-    UINT flags;
-} WINDOWPOS;
+#include "input.h"
 
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
@@ -108,7 +100,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put(",");
         put_hex((DWORD)pos->cy);
         put_value(" flags", pos->flags);
-        put_value(" after", pos->after == NULL ? 0u : (pos->after == hwnd ? 1u : 2u));
+        put_value(" after", pos->insert_after == NULL ? 0u : (pos->insert_after == hwnd ? 1u : 2u));
         break;
     }
     case WM_ACTIVATEAPP:

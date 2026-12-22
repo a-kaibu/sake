@@ -329,6 +329,34 @@ static void files(void) {
     filed("file, bad flags", L"good.hlsl", NULL, "main", "ps_4_0", 0x40, 3);
 }
 
+/* 効果の旗。まとまりと、残りのビットを一つずつ。 */
+static void effects(void) {
+    static const Row MIXED[] = {
+        {"effect all, wrong", "x", "n", NULL, NULL, "main", "ps_4_0", 0, 0xFFFFFFFF, 3},
+        {"effect all, no start", PIXEL, NULL, NULL, NULL, NULL, "ps_4_0", 0, 0xFFFFFFFF, 3},
+        {"effect all, missing start", PIXEL, "n", NULL, NULL, "none", "ps_4_0", 0, 0xFFFFFFFF, 3},
+        {"effect all, bad target", PIXEL, NULL, NULL, NULL, "main", "zz", 0, 0xFFFFFFFF, 3},
+        {"effect all, library", PIXEL, NULL, NULL, NULL, "main", "lib_4_0", 0, 0xFFFFFFFF, 3},
+        {"effect all, flags", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0x40, 0xFFFFFFFF, 3},
+        {"effect all, vertex", "float4 main(float4 c : COLOR) : SV_Position { return c; }", NULL, NULL, NULL, "main", "vs_4_0", 0, 0xFFFFFFFF, 3},
+        {"effect all, empty", "", "n", NULL, NULL, "main", "ps_4_0", 0, 0xFFFFFFFF, 3},
+        {"effect all, no code", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0xFFFFFFFF, 2},
+        {"effect low", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0xFFFF, 3},
+        {"effect high", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0xFFFF0000, 3},
+        {"effect 1f", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0x1F, 3},
+    };
+    Row one = {"effect bit", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3};
+    DWORD i;
+    for (i = 0; i < SOME(MIXED); i++) {
+        row(&MIXED[i]);
+    }
+    for (i = 5; i < 31; i++) {
+        hex(i);
+        one.effect = 1u << i;
+        row(&one);
+    }
+}
+
 void entry(void) {
     static const char DATA[4];
     DWORD i;
@@ -364,6 +392,7 @@ void entry(void) {
     second(0, DATA, 4, "x", "zz");
     files();
     faults();
+    effects();
     DeleteFileA("good.hlsl");
     DeleteFileA("\351.h");
     DeleteFileA("empty.hlsl");
