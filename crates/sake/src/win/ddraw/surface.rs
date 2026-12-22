@@ -3,8 +3,9 @@
 
 use crate::win::cases::DdrawCase;
 use crate::win::abi::{self, Guest};
-use super::faces::Faces;
 use super::api::*;
+use super::query::{DescForm, Walk, call_surface};
+use super::refs::{core_of, drop_ref, lend, retain, surface_face, surface_version};
 use super::blit::{self, Format, Mirror, Plane, Rect, Source, Transfer, Within};
 use super::desc::{BltFx, Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
 use super::{Chain, ClipList, Clipper, Entries, Kind, Palette, Role, Surface};
@@ -37,22 +38,22 @@ pub(super) fn screen(size: (i32, i32)) -> Result<Plane, End> {
     Plane::surface(width, height, Format::Rgb32).ok_or(state("画面の大きさ"))
 }
 
-/// 面の DDSURFACEDESC2 (実機: フラグは DDSD_CAPS・HEIGHT・WIDTH・PITCH・PIXELFORMAT)。
+/// 面の記述 (実機: フラグは DDSD_CAPS・HEIGHT・WIDTH・PITCH・PIXELFORMAT)。
 ///
 /// # 契約
-/// - 後: 面の大きさ・行の幅・形式・caps と、画素の番地 `pointer` を持つ DDSURFACEDESC2 のバイト列 (フラグは CAPS・HEIGHT・WIDTH・PITCH・PIXELFORMAT)
+/// - 後: 面の大きさ・行の幅・形式・caps と、画素の番地 `pointer` を持つ、`form` の記述のバイト列 (フラグは CAPS・HEIGHT・WIDTH・PITCH・PIXELFORMAT)。DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び @test(sake::guests ddfaces::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&Surface, u32) -> Vec<u8>)]
-pub(super) fn describe(surface: &Surface, pointer: u32) -> Vec<u8> {
+#[flux_rs::spec(fn(&Surface, u32, DescForm) -> Vec<u8>)]
+pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> Vec<u8> {
     let plane = surface.plane;
     // 実機: 連鎖の先頭は DDSD_BACKBUFFERCOUNT を持ち、裏の面の数を報告する (裏の面は持たない)。
     let (chain_flags, back_buffers) = match surface.chain {
         Chain::Front { backs, .. } => (DDSD_BACKBUFFERCOUNT, backs),
         Chain::Back { .. } | Chain::None => (0, 0),
     };
-    SurfaceDesc {
-        size: DESC_LEN,
+    let mut bytes = SurfaceDesc {
+        size: form.size(),
         flags: DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_PIXELFORMAT | chain_flags,
         height: plane.height(),
         width: plane.width(),
@@ -63,12 +64,32 @@ pub(super) fn describe(surface: &Surface, pointer: u32) -> Vec<u8> {
         caps: Caps2 { caps: surface.caps(), ..Caps2::default() },
         ..SurfaceDesc::default()
     }
-    .bytes()
+    .bytes();
+    bytes.truncate(host_len(form.size()));
+    bytes
+}
+
+/// 記述の大きさの欄 `size` が指す形。
+///
+/// # 契約
+/// - 拒む: DDSURFACEDESC2 でも DDSURFACEDESC でもない大きさなら `None`
+/// - 後: 大きさの形 @kani(ddraw_versions_agree_on_their_records)
+///
+/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> Option<DescForm>)]
+pub(super) const fn form_of(size: u32) -> Option<DescForm> {
+    if size == DescForm::Second.size() {
+        Some(DescForm::Second)
+    } else if size == DescForm::First.size() {
+        Some(DescForm::First)
+    } else {
+        None
+    }
 }
 
 /// # 契約
-/// - 拒む: 面でないか、dwSize が DDSURFACEDESC2 でないか、読み書きできない記述なら `End`
-/// - 後: 画素の番地を 0 にした面の記述を書いて DD_OK
+/// - 拒む: 面でないか、読み書きできない記述なら `End`
+/// - 後: dwSize が呼んだ版の記述の大きさでなければ何も書かず E_INVALIDARG。ほかは画素の番地を 0 にした面の記述を書いて DD_OK @test(sake::guests ddfaces::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -76,16 +97,12 @@ pub(super) fn describe(surface: &Surface, pointer: u32) -> Vec<u8> {
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_surface_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetSurfaceDesc";
-    surface(ctx.dll(), API, this)?;
-    // 実機: 記述は 0x6c (v1 型) でも 0x7c でも通る — Lock と同じ (ddver.golden の s-getdesc)。
-    let size = read_word(ctx, API, desc)?;
-    if size != DESC_LEN && size != 0x6c {
-        return Err(unsupported(API, DdrawCase::SurfaceDescEitherWrongSize));
+    let form = surface_version(ctx.dll(), API, this)?.form();
+    if read_word(ctx, API, desc)? != form.size() {
+        return Ok(Reply::Return(E_INVALIDARG));
     }
-    let bytes = describe(surface(ctx.dll(), API, this)?, 0);
-    let len = usize::try_from(size).map_err(|_| state("記述の大きさ"))?;
-    let part = bytes.get(..len).ok_or(state("記述の大きさ"))?;
-    write_out(ctx, API, desc, part)?;
+    let bytes = describe(surface(ctx.dll(), API, this)?, 0, form);
+    write_out(ctx, API, desc, &bytes)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -162,34 +179,22 @@ pub(super) const fn lockable(area: Rect, full: Rect) -> bool {
     full.left <= area.left && area.left <= area.right && area.right <= full.right && full.top <= area.top && area.top <= area.bottom && area.bottom <= full.bottom
 }
 
-/// Lock の結果 — 失敗のエラーか、ロックできた記述 (v2 の並び)。
-pub(super) enum LockResult {
-    /// 検証に失敗したエラーの値。
-    Error(u32),
-    /// ロックできた — v2 の並びの記述。
-    Locked(Vec<u8>),
-}
-
-/// Lock の本体 — 大きさの検査と記述の書き込みは呼び出し側 (v1 は小さい記述)。
+/// 面の矩形を Lock する。
 ///
 /// # 契約
-/// - 拒む: 面でない、読めない矩形なら `End`。DDLOCK_WAIT・READONLY・WRITEONLY・NOSYSLOCK・DONOTWAIT 以外のフラグか hEvent は `End`
-/// - 後: 重なりや開いている DC があれば Error、ロックできれば記述を返し Lock の印を残す
+/// - 拒む: 面でない、主面、読めない矩形なら `End`
+/// - 後: 面の外の矩形は DDERR_INVALIDPARAMS、開いている DC か重なる Lock があれば DDERR_SURFACEBUSY。ほかは面の Lock に矩形を足し、矩形の左上の画素の番地。重ならない矩形は同時に Lock できる @test(sake::guests ddlock::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 矩形を読むために借りる。Lock の印は失敗では残さない
+/// - 失敗: 変えうる ctx — 矩形を読むために借りる。Lock は足さない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, u32, u32) -> Result<LockResult, End>)]
-pub(super) fn lock_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, rect: u32, flags: u32, event: u32) -> Result<LockResult, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<Result<u32, u32>, End>)]
+fn hold(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, rect: u32) -> Result<Result<u32, u32>, End> {
     let current = surface(ctx.dll(), api, this)?;
     let pixels = pixels_of(current, api)?;
-    // 実機: 読むだけ・書くだけ・待つかどうかの指定は、結果を変えない (kikizake ddlock の flags)。
-    if event != 0 || flags & !(DDLOCK_WAIT | DDLOCK_READONLY | DDLOCK_WRITEONLY | DDLOCK_NOSYSLOCK | DDLOCK_DONOTWAIT) != 0 {
-        return Err(unsupported(api, DdrawCase::OtherLockFlagsOrEvent));
-    }
     // 実機: GetDC が開いている面の Lock は DDERR_SURFACEBUSY (dddc.golden の dc-lock)。
     if current.dc.is_some() {
-        return Ok(LockResult::Error(DDERR_SURFACEBUSY));
+        return Ok(Err(DDERR_SURFACEBUSY));
     }
     let area = read_rect(ctx, api, rect)?;
     let current = surface(ctx.dll(), api, this)?;
@@ -198,46 +203,57 @@ pub(super) fn lock_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u
     let held = match area {
         None => full,
         Some(area) if lockable(area, full) => area,
-        Some(_) => return Ok(LockResult::Error(DDERR_INVALIDPARAMS)),
+        Some(_) => return Ok(Err(DDERR_INVALIDPARAMS)),
     };
     // 実機: 重なる Lock があれば DDERR_SURFACEBUSY、重ならなければ同時に Lock できる (tworects)。
     if current.locks.iter().any(|lock| overlaps(*lock, held)) {
-        return Ok(LockResult::Error(DDERR_SURFACEBUSY));
+        return Ok(Err(DDERR_SURFACEBUSY));
     }
     let x = u32::try_from(held.left).map_err(|_| state("矩形の左"))?;
     let y = u32::try_from(held.top).map_err(|_| state("矩形の上"))?;
     let first = current.plane.corner(x, y).ok_or(state("矩形の位置"))?;
-    let bytes = describe(current, pixels.checked_add(first).ok_or(state("画素の番地"))?);
+    let pointer = pixels.checked_add(first).ok_or(state("画素の番地"))?;
     surface_mut(ctx.dll_mut(), api, this)?.locks.push(held);
-    Ok(LockResult::Locked(bytes))
+    Ok(Ok(pointer))
+}
+
+/// Lock の旗を受けるか。
+///
+/// # 契約
+/// - 後: DDLOCK_WAIT・READONLY・WRITEONLY・NOSYSLOCK・NOOVERWRITE・DISCARDCONTENTS・DONOTWAIT・HASVOLUMETEXTUREBOXRECT の組なら真 @kani(ddraw_lock_flags) @test(sake::guests ddflags::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (照らすだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+pub(super) const fn lock_flags(flags: u32) -> bool {
+    const NOOVERWRITE: u32 = 0x1000;
+    const DISCARDCONTENTS: u32 = 0x2000;
+    const HASVOLUMETEXTUREBOXRECT: u32 = 0x1_0000;
+    flags & !(DDLOCK_WAIT | DDLOCK_READONLY | DDLOCK_WRITEONLY | DDLOCK_NOSYSLOCK | NOOVERWRITE | DISCARDCONTENTS | DDLOCK_DONOTWAIT | HASVOLUMETEXTUREBOXRECT) == 0
 }
 
 /// # 契約
-/// - 拒む: 面でない、主面、WAIT・READONLY・WRITEONLY 以外のフラグか hEvent、DDSURFACEDESC2 でない大きさ、読み書きできない引数なら `End`。空か面の外へ出る矩形は DDERR_INVALIDPARAMS。開いている DC か重なる Lock があれば DDERR_SURFACEBUSY
-/// - 後: 矩形 (無ければ全体) の左上の画素の番地を持つ記述を書き、面の Lock に矩形を足して DD_OK。重ならない矩形は同時に Lock できる (ddlock.golden の tworects) @test(sake::guests ddlock::the_default_host_matches_windows)
+/// - 拒む: 面でない、主面、どちらの記述でもない大きさ、読み書きできない引数なら `End`。[`lock_flags`] の受けない旗と、空か面の外へ出る矩形は DDERR_INVALIDPARAMS。開いている DC か重なる Lock があれば DDERR_SURFACEBUSY
+/// - 後: 矩形 (無ければ全体) の左上の画素の番地を持つ、渡された大きさの記述を書き、面の Lock に矩形を足して DD_OK。どの版の面もどちらの大きさの記述も受ける @test(sake::guests ddlock::the_default_host_matches_windows) @test(sake::guests ddver::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる。Lock は足さない
-/// - 順序: 記述を書いてから Lock を足す
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+/// - 順序: Lock を足してから記述を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, event): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(super) fn lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, _event): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Lock";
-    // 実機: 記述は 0x6c (v1 型) でも 0x7c でも通る — どちらの界面から呼んでも同じ
-    // (ddver.golden の s-lock/s-lockother/s1-lock7c/s7-lock6c)。書き戻す大きさは入力に合わせる。
-    let size = read_word(ctx, API, desc)?;
-    if size != DESC_LEN && size != 0x6c {
-        return Err(unsupported(API, DdrawCase::SurfaceDescEitherWrongSize));
+    let form = form_of(read_word(ctx, API, desc)?).ok_or(unsupported(API, DdrawCase::SurfaceDescEitherWrongSize))?;
+    surface(ctx.dll(), API, this)?;
+    if !lock_flags(flags) {
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    match lock_core(ctx, API, this, rect, flags, event)? {
-        LockResult::Error(hr) => Ok(Reply::Return(hr)),
-        LockResult::Locked(bytes) => {
-            let len = usize::try_from(size).map_err(|_| state("記述の大きさ"))?;
-            let part = bytes.get(..len).ok_or(state("記述の大きさ"))?;
-            write_out(ctx, API, desc, part)?;
-            Ok(Reply::Return(DD_OK))
-        }
-    }
+    let pointer = match hold(ctx, API, this, rect)? {
+        Ok(pointer) => pointer,
+        Err(error) => return Ok(Reply::Return(error)),
+    };
+    let bytes = describe(surface(ctx.dll(), API, this)?, pointer, form);
+    write_out(ctx, API, desc, &bytes)?;
+    Ok(Reply::Return(DD_OK))
 }
 
 /// # 契約
@@ -610,7 +626,7 @@ fn clip_of(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Clip, End> {
         return Ok(Clip::Window);
     }
     let Some(clipper) = surface.clipper else { return Ok(Clip::Free) };
-    let Kind::Clipper(Clipper { hwnd: _, device: _, list }) = kind(ddraw, api, clipper)? else { return Err(state("面のクリッパが無い")) };
+    let Kind::Clipper(Clipper { hwnd: _, owner: _, list }) = kind(ddraw, api, clipper)? else { return Err(state("面のクリッパが無い")) };
     Ok(list.as_ref().map_or(Clip::Unlisted, |list| Clip::Listed(list.rects.clone())))
 }
 
@@ -737,7 +753,7 @@ fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Tr
     const API: &str = "IDirectDrawSurface7::Blt";
     let target = surface(ctx.dll(), API, this)?;
     let clipper = target.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
-    let Kind::Clipper(Clipper { hwnd, device: _, list: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
+    let Kind::Clipper(Clipper { hwnd, owner: _, list: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
     let hwnd = hwnd.ok_or(unsupported(API, DdrawCase::ClipperWithoutWindowToPrimary))?;
     let window = super::needs::window_of(ctx, hwnd).ok_or(unsupported(API, DdrawCase::ClipperDestroyedWindowToPrimary))?;
     if !window.visible {
@@ -935,7 +951,7 @@ pub(super) fn set_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, start, cou
         Entries::Indices(_) => 1,
     };
     let bytes = read_in(ctx, API, entries, count.checked_mul(width).ok_or(state("色表の長さ"))?)?;
-    let Palette { device: _, caps, entries } = palette_mut(ctx.dll_mut(), API, this)?;
+    let Palette { owner: _, caps, entries } = palette_mut(ctx.dll_mut(), API, this)?;
     match entries {
         Entries::Colors(table) => {
             let slots = table.get_mut(range).ok_or(state("色表の範囲"))?;
@@ -1196,7 +1212,7 @@ pub(super) fn chain_ring(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, front: u32
 
 /// # 契約
 /// - 拒む: 面でない引数なら `End`
-/// - 後: 深度の面を貼り付けられる面なら貼り付けて DD_OK (実機: d3d7zbuf.golden の attach)。
+/// - 後: 深度の面を貼り付けられる面なら、渡された版の番地を貼り付けてその参照を一つ増やし DD_OK @test(sake::guests ddowner::the_default_host_matches_windows) (実機: d3d7zbuf.golden の attach)。
 ///   深度でない面を貼り付ける引数は拒む
 /// - 変える: ctx
 /// - 失敗: 何も変えない
@@ -1209,17 +1225,17 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
     if !is_z {
         return Err(unsupported(API, DdrawCase::AttachNonDepth));
     }
-    // 深度の面の参照を増やせることと貼り付ける先が面であることを確かめてから、貼り付けて参照を増やす (拒むときは何も変えない)。
-    let refs = retained(ctx.dll(), API, attached)?;
+    // 貼り付ける先が面であることを確かめてから参照を増やす (拒むときは何も変えない)。
+    surface(ctx.dll(), API, this)?;
+    retain(ctx, API, attached)?;
     surface_mut(ctx.dll_mut(), API, this)?.zbuf = Some(attached);
-    set_refs(ctx.dll_mut(), attached, refs);
     Ok(Reply::Return(DD_OK))
 }
 
 /// # 契約
 /// - 拒む: 面でない、読み書きできない引数なら `End`
-/// - 後: 連鎖の面で DDSCAPS_FLIP を指定すれば、連鎖の次の面 (参照を増やす) を書いて DD_OK。
-///   さもなければ 0 を書いて DDERR_NOTFOUND
+/// - 後: DDSCAPS_ZBUFFER なら付けた深度の面、連鎖の面で DDSCAPS_FLIP なら連鎖の次の面を、呼んだ版の
+///   [`super::faces::SurfaceVersion::attached`] の番地で、参照を増やして書いて DD_OK。さもなければ 0 を書いて DDERR_NOTFOUND @test(sake::guests ddrefs::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後や書く途中で止まる
 ///
@@ -1227,25 +1243,20 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetAttachedSurface";
-    let bytes = read_in(ctx, API, caps, 4)?;
-    let wanted = u32::from_le_bytes(*bytes.first_chunk::<4>().ok_or(state("DDSCAPS の読み出し"))?);
-    // 深度の面 — 貼り付けられた zbuffer を返す (d3d7zbuf)
-    const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
-    if wanted == DDSCAPS_ZBUFFER {
-        if let Some(zbuf) = surface(ctx.dll(), API, this)?.zbuf {
-            lend(ctx, API, out, zbuf)?;
-            return Ok(Reply::Return(DD_OK));
-        }
+    let version = surface_version(ctx.dll(), API, this)?.attached();
+    let found = match read_word(ctx, API, caps)? {
+        super::DDSCAPS_ZBUFFER => surface(ctx.dll(), API, this)?.zbuf,
+        // 実機: 連鎖の面は DDSCAPS_FLIP で次の面を返す (先頭は最初の裏の面、最後の裏の面は先頭)。
+        super::DDSCAPS_FLIP => chain_next(ctx, API, this)?,
+        _ => None,
+    };
+    let Some(found) = found else {
         write_out(ctx, API, out, &0u32.to_le_bytes())?;
-        return Ok(Reply::Return(super::api::DDERR_NOTFOUND));
-    }
-    // 実機: 連鎖の面は DDSCAPS_FLIP で次の面を返す (先頭は最初の裏の面、最後の裏の面は先頭)。
-    if wanted == super::DDSCAPS_FLIP && let Some(next) = chain_next(ctx, API, this)? {
-        lend(ctx, API, out, next)?;
-        return Ok(Reply::Return(DD_OK));
-    }
-    write_out(ctx, API, out, &0u32.to_le_bytes())?;
-    Ok(Reply::Return(super::api::DDERR_NOTFOUND))
+        return Ok(Reply::Return(DDERR_NOTFOUND));
+    };
+    let face = surface_face(ctx, API, found, version)?;
+    lend(ctx, API, out, face)?;
+    Ok(Reply::Return(DD_OK))
 }
 
 /// # 契約
@@ -1271,14 +1282,15 @@ pub(super) fn flip(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, flags): (u32, u3
     let (backs, owner, primary) = match surface(ctx.dll(), API, this)?.chain {
         Chain::Front { backs, .. } => {
             let surface = surface(ctx.dll(), API, this)?;
-            (backs, surface.device, surface.caps() & super::DDSCAPS_PRIMARYSURFACE != 0)
+            (backs, surface.owner.face, surface.caps() & super::DDSCAPS_PRIMARYSURFACE != 0)
         }
         Chain::Back { .. } | Chain::None => return Ok(Reply::Return(DDERR_NOTFLIPPABLE)),
     };
     if primary && !device(ctx.dll(), API, owner)?.exclusive {
         return Ok(Reply::Return(DDERR_NOEXCLUSIVEMODE));
     }
-    let ring = chain_ring(ctx, API, this)?;
+    let ring = chain_ring(ctx, API, core_of(ctx.dll(), this))?;
+    let target = core_of(ctx.dll(), target);
     let expected = usize::try_from(backs.checked_add(1).ok_or(state("連鎖の裏の面の数"))?).map_err(|_| state("連鎖の裏の面の数"))?;
     if ring.len() != expected {
         return Err(state("連鎖の輪が壊れている"));
@@ -1417,14 +1429,9 @@ pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc): (u32, u32)) 
     let Some(bitmap) = super::needs::dc_bitmap(ctx, Hgdi(hdc)) else {
         return Err(unsupported(API, DdrawCase::NotSurfaceDc));
     };
-    surface_mut(ctx.dll_mut(), API, this)?;
     // ここから先は失敗しない (面と DC とビットマップは全て確かめた)。
     super::needs::drop_surface_dc(ctx, Hgdi(hdc), bitmap);
-    if let Some(object) = ctx.dll_mut().objects.get_mut(&this)
-        && let Kind::Surface(surface) = &mut object.kind
-    {
-        surface.dc = None;
-    }
+    surface_mut(ctx.dll_mut(), API, this)?.dc = None;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1454,7 +1461,6 @@ const IID_CLIPPER: [u8; 16] = guid(0x6C14_DB85, 0xA733, 0x11CE, [0xA5, 0x21, 0x0
 /// IDirectDrawPalette の IID。
 const IID_PALETTE: [u8; 16] = guid(0x6C14_DB84, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;
-const DDERR_NOTFOUND: u32 = 0x8876_00ff;
 
 /// # 契約
 /// - 拒む: 面でなければ `End`
@@ -1473,8 +1479,8 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, 
 }
 
 /// # 契約
-/// - 拒む: 面でないか、IDirectDrawSurface と IDirectDrawSurface7 の両方をゲストに渡した面なら `End`
-/// - 後: GetSurfaceDesc と同じ性質 (種類・場所・連鎖の位置) を、IDirectDrawSurface7 なら三つの 0 の続く DDSCAPS2 (16 バイト)、IDirectDrawSurface なら DDSCAPS (4 バイト) で書いて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows) @test(sake::guests ddtexmem::the_default_host_matches_windows)
+/// - 拒む: 面でないか、書けない出力先なら `End`
+/// - 後: GetSurfaceDesc と同じ性質 (種類・場所・連鎖の位置) を、呼んだ版の DDSCAPS2 (三つの 0 の続く 16 バイト) か DDSCAPS (4 バイト) で書いて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows) @test(sake::guests ddfaces::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -1482,9 +1488,8 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, 
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn surface_get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetCaps";
-    let surface = surface(ctx.dll(), API, this)?;
-    let words = surface.faces.caps_words().ok_or(unsupported(API, DdrawCase::CapsOfBothVersions))?;
-    let caps = [surface.caps(), 0, 0, 0];
+    let words = surface_version(ctx.dll(), API, this)?.caps_words();
+    let caps = [surface(ctx.dll(), API, this)?.caps(), 0, 0, 0];
     let bytes: Vec<u8> = crate::guest::le_bytes(caps.get(..words).ok_or(state("GetCaps の語の数"))?);
     write_out(ctx, API, out, &bytes)?;
     Ok(Reply::Return(DD_OK))
@@ -1628,7 +1633,7 @@ pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _priority): (u32
 
 /// # 契約
 /// - 拒む: 面でなければ `End`
-/// - 後: 面を作った DirectDraw のオブジェクトを書いて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
+/// - 後: 面を作った DirectDraw のインターフェイスに参照を一つ足して書いて DD_OK @test(sake::guests ddfaces::the_default_host_matches_windows) @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -1636,8 +1641,8 @@ pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _priority): (u32
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_dd_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetDDInterface";
-    let device = surface(ctx.dll(), API, this)?.device;
-    lend(ctx, API, out, device)?;
+    let maker = surface(ctx.dll(), API, this)?.owner.face;
+    lend(ctx, API, out, maker)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1713,65 +1718,46 @@ pub(super) fn free_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key): (u32,
 
 /// # 契約
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機どおり付けた面の無い面 (NULL 指定) でも DD_OK。深度の面があれば外す @test(sake::guests ddsurfq::the_default_host_matches_windows)
+/// - 後: NULL なら付けた深度の面を (無くても) 外して DD_OK。付けたのと同じ番地 (版も同じ) なら外して DD_OK、違えば何もせず DDERR_SURFACENOTATTACHED。外した面の参照を一つ手放す @test(sake::guests ddsurfq::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 外した後で参照を手放せずに止まる
+/// - 順序: 外してから参照を手放す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn delete_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flags, attached): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::DeleteAttachedSurface";
-    surface(ctx.dll(), API, this)?;
-    if attached != 0 && surface(ctx.dll(), API, this)?.zbuf == Some(attached) {
-        surface_mut(ctx.dll_mut(), API, this)?.zbuf = None;
+    const DDERR_SURFACENOTATTACHED: u32 = 0x8876_01CC;
+    let current = surface_mut(ctx.dll_mut(), API, this)?;
+    if attached != 0 && current.zbuf != Some(attached) {
+        return Ok(Reply::Return(DDERR_SURFACENOTATTACHED));
+    }
+    if let Some(removed) = current.zbuf.take() {
+        drop_ref(ctx, removed)?;
     }
     Ok(Reply::Return(DD_OK))
 }
 
 /// # 契約
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機どおり呼び返しが NULL なら E_INVALIDARG。付けた面が無ければ DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 後: 呼び返しが NULL なら E_INVALIDARG。連鎖の次の面と付けた深度の面を、呼んだ版の [`super::faces::SurfaceVersion::attached`] の番地に参照を一つ足して呼び返す @test(sake::guests ddsurfq::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やす途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn enum_attached_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _ctx, target): (u32, u32, u32)) -> Result<Reply, End> {
+pub(super) fn enum_attached_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, context, target): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::EnumAttachedSurfaces";
-    surface(ctx.dll(), API, this)?;
+    let version = surface_version(ctx.dll(), API, this)?.attached();
     if target == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if surface(ctx.dll(), API, this)?.zbuf.is_some() {
-        return Err(unsupported(API, DdrawCase::EnumAttached));
+    let mut attached = Vec::new();
+    for at in [chain_next(ctx, API, this)?, surface(ctx.dll(), API, this)?.zbuf].into_iter().flatten() {
+        attached.push(core_of(ctx.dll(), at));
     }
-    Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: IID_IDirectDrawSurface7 なら自身の参照を増やして返し DD_OK、他は E_NOINTERFACE @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn query_interface_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirectDrawSurface7::QueryInterface";
-    surface(ctx.dll(), API, this)?;
-    // 実機: v7・v1 の面の IID なら自身を返す (ddver.golden の s-qi1/s-qi7 — 版をまたいでも同じ振る舞い)。
-    // v2・v3・v4 の面の IID や未知なら E_NOINTERFACE (ddver.golden の s-qi2/3/4/qibog)。
-    let wanted = read_in(ctx, API, iid, 16)?;
-    const IID_IDIRECTDRAWSURFACE7: [u8; 16] = [0x80, 0x5a, 0x67, 0x06, 0x9b, 0x3b, 0xd2, 0x11, 0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b];
-    const IID_IDIRECTDRAWSURFACE1: [u8; 16] = [0x81, 0xdb, 0x14, 0x6c, 0x33, 0xa7, 0xce, 0x11, 0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60];
-    if wanted != IID_IDIRECTDRAWSURFACE7 && wanted != IID_IDIRECTDRAWSURFACE1 {
-        return Ok(Reply::Return(E_NOINTERFACE));
-    }
-    let asked = if wanted == IID_IDIRECTDRAWSURFACE7 { Faces::Seventh } else { Faces::First };
-    lend(ctx, API, out, this)?;
-    let current = surface_mut(ctx.dll_mut(), API, this)?;
-    current.faces = current.faces.with(asked);
-    Ok(Reply::Return(DD_OK))
+    let walk = Walk::new(ctx.dll(), target, context, version, &attached)?;
+    call_surface(ctx, walk)
 }
 
 /// # 契約

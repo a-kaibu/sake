@@ -99,6 +99,26 @@ pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Hgdi,
     Ok(dc)
 }
 
+/// 画面の DC (gdi32 のオブジェクトの表)。
+///
+/// # 契約
+/// - 拒む: オブジェクトが尽きれば `Limit`
+/// - 後: 新しい画面の DC のハンドル @test(sake::guests ddrefs::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>) -> Result<Hgdi, End> {
+    ctx.whole().0.gdi32.screen_dc().ok_or(End::Limit(Resource::Objects))
+}
+
+/// [`screen_dc`] で作った DC `hdc` を消す。
+///
+/// # 契約
+/// - 後: DC が無い @test(sake::guests ddrefs::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn drop_screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>, hdc: Hgdi) {
+    ctx.whole().0.gdi32.retire_dc(hdc);
+}
+
 /// DC `hdc` に選んだビットマップ。DC でないかビットマップを選んでいなければ `None`。
 ///
 /// # 契約

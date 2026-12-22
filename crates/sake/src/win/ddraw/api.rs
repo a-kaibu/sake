@@ -1,34 +1,35 @@
-//! ddraw の関数の表 (`DirectDrawCreateEx`)、オブジェクトを引くことと参照の数、IDirectDraw7 の方法。
+//! ddraw の関数の表、オブジェクトを引くこと、DirectDraw の作る方法。版と問い合わせは [`super::ask`]、参照の数は [`super::refs`]。
 //! 面・色表・クリッパの方法は [`super::surface`]、仮想関数の表は [`super::vtables`]。
 
 use crate::win::cases::DdrawCase;
 use crate::win::abi::{self, Guest};
-use kome::Resource;
 
 use super::blit::{Format, Plane, Rect};
-use super::faces::Faces;
+use super::ask::{direct_draw_create, direct_draw_create_ex};
+use super::faces::{Maker, SurfaceVersion};
 use super::memory::{self, Memory, Named, Shape, Shaped};
 use super::desc::{Caps2, Layout, SurfaceDesc};
-use super::{Chain, Clipper, Device, Entries, Kind, Object, Palette, Role, Surface};
+use super::refs::{core_of, d3d_face, draw_version, new_object, owned_by, retain};
+use super::{Chain, Clipper, Device, Entries, Kind, Palette, Role, Surface};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::win::dsound::api::CLASS_E_NOAGGREGATION;
 use crate::guest::{PageLen, Va, host_len};
 use crate::win::api::{Api, api, unsupported};
-use crate::win::ole32::com::{Interface, guid};
 use crate::win::user32::Hwnd;
 use crate::win::{Reply, state};
 
-use super::legacy::direct_draw_create;
-use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE, IDIRECTDRAWSURFACE7};
+use super::vtables::{IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE};
+use super::query::surface_from_dc;
 use super::surface::screen;
 
 /// 実装している ddraw の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Ddraw, "DirectDrawCreate", direct_draw_create),
     api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper),
     api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex),
+    api!(Ddraw, "GetSurfaceFromDC", surface_from_dc),
 ];
 
 pub(super) const DD_OK: u32 = 0;
@@ -102,14 +103,6 @@ const DDPCAPS_ALPHA: u32 = 0x400;
 
 pub(super) use super::desc::{DESC_LEN, FX_LEN};
 
-const IID_IDIRECTDRAW7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
-const IID_IDIRECTDRAW: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
-pub(super) const IID_IDIRECTDRAW4: [u8; 16] = guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
-pub(super) const IID_IDIRECTDRAW2: [u8; 16] = guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
-const E_NOINTERFACE_DD: u32 = 0x8000_4002;
-const IID_IDIRECT3D7: [u8; 16] = guid(0xF504_9E77, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
-const IID_IDIRECT3DDEVICE7: [u8; 16] = guid(0xF504_9E79, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
-const IID_IDIRECT3DVERTEXBUFFER7: [u8; 16] = guid(0xF504_9E7D, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
 
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 ///
@@ -232,26 +225,6 @@ pub(super) fn read_rect(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u
     Ok(Some(Rect::from_bytes(sixteen)))
 }
 
-/// 新しい COM の区画を作る。
-///
-/// # 契約
-/// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)
-/// - 後: `interface` の区画を作り、参照 1 の `kind` のオブジェクトとして、作った順の番号を付けて覚え、その番地を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる。オブジェクトは覚えない
-/// - 順序: 区画を作ってからオブジェクトを覚える
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &Interface, Kind) -> Result<u32, End>)]
-pub(super) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'static Interface, kind: Kind) -> Result<u32, End> {
-    let addr = ctx.com_object(interface)?;
-    let ddraw = ctx.dll_mut();
-    let serial = ddraw.made;
-    ddraw.made = serial.saturating_add(1);
-    ddraw.objects.insert(addr, Object { refs: 1, kind, serial });
-    Ok(addr)
-}
-
 /// オブジェクトの状態。DirectDraw のオブジェクトでなければ扱わない使い方。
 ///
 /// # 契約
@@ -278,27 +251,29 @@ pub(super) fn kind_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -
 }
 
 /// # 契約
-/// - 拒む: DirectDraw のオブジェクトでないか、DirectDraw 本体でなければ `End`
-/// - 後: その DirectDraw 本体の状態
+/// - 拒む: DirectDraw のオブジェクトでないか、DirectDraw のインターフェイスでなければ `End`
+/// - 後: その DirectDraw の本体の状態
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device, End>)]
 pub(super) fn device<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device, End> {
-    let Kind::Device(device) = kind(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
+    let core = core_of(ddraw, this);
+    let Kind::Device(device) = kind(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(device)
 }
 
 /// # 契約
-/// - 拒む: DirectDraw のオブジェクトでないか、DirectDraw 本体でなければ `End`
-/// - 後: その DirectDraw 本体の状態を書き換えられる形で返す (自らは変えない)
+/// - 拒む: DirectDraw のオブジェクトでないか、DirectDraw のインターフェイスでなければ `End`
+/// - 後: その DirectDraw の本体の状態を書き換えられる形で返す (自らは変えない)
 /// - 変える: ddraw
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device, End>)]
 pub(super) fn device_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device, End> {
-    let Kind::Device(device) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
+    let core = core_of(ddraw, this);
+    let Kind::Device(device) = kind_mut(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(device)
 }
 
@@ -310,7 +285,8 @@ pub(super) fn device_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32)
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Surface, End>)]
 pub(super) fn surface<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Surface, End> {
-    let Kind::Surface(surface) = kind(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
+    let core = core_of(ddraw, this);
+    let Kind::Surface(surface) = kind(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(surface)
 }
 
@@ -323,7 +299,8 @@ pub(super) fn surface<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Surface, End>)]
 pub(super) fn surface_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Surface, End> {
-    let Kind::Surface(surface) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
+    let core = core_of(ddraw, this);
+    let Kind::Surface(surface) = kind_mut(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(surface)
 }
 
@@ -351,405 +328,6 @@ pub(super) fn palette_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 pub(super) fn clipper_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Clipper, End> {
     let Kind::Clipper(clipper) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(clipper)
-}
-
-/// 作った DirectDraw の子の数を一つ増やす。
-///
-/// # 契約
-/// - 拒む: DirectDraw 本体でなければ `End`。子の数があふれれば `Limit(Objects)`
-/// - 後: DirectDraw 本体の子の数を一つ増やした
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<(), End>)]
-pub(super) fn adopt(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<(), End> {
-    let device = device_mut(ctx.dll_mut(), api, this)?;
-    device.children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-    Ok(())
-}
-
-/// 方法の名前 (扱わない使い方の報告に使う)。
-///
-/// # 契約
-/// - 後: オブジェクトの種類のインターフェイスの AddRef (`add`) か Release の名前
-const fn method_name(kind: &Kind, add: bool) -> &'static str {
-    match (kind, add) {
-        (Kind::Device(_), true) => "IDirectDraw7::AddRef",
-        (Kind::Device(_), false) => "IDirectDraw7::Release",
-        (Kind::Legacy { .. }, true) => "IDirectDraw::AddRef",
-        (Kind::Legacy { .. }, false) => "IDirectDraw::Release",
-        (Kind::LegacyVersioned { version: 4, .. }, true) => "IDirectDraw4::AddRef",
-        (Kind::LegacyVersioned { version: 4, .. }, false) => "IDirectDraw4::Release",
-        (Kind::LegacyVersioned { .. }, true) => "IDirectDraw2::AddRef",
-        (Kind::LegacyVersioned { .. }, false) => "IDirectDraw2::Release",
-        (Kind::Surface(_), true) => "IDirectDrawSurface7::AddRef",
-        (Kind::Surface(_), false) => "IDirectDrawSurface7::Release",
-        (Kind::Palette(_), true) => "IDirectDrawPalette::AddRef",
-        (Kind::Palette(_), false) => "IDirectDrawPalette::Release",
-        (Kind::Clipper(_), true) => "IDirectDrawClipper::AddRef",
-        (Kind::Clipper(_), false) => "IDirectDrawClipper::Release",
-        (Kind::D3d7 { .. }, true) => "IDirect3D7::AddRef",
-        (Kind::D3d7 { .. }, false) => "IDirect3D7::Release",
-        (Kind::Device7(_), true) => "IDirect3DDevice7::AddRef",
-        (Kind::Device7(_), false) => "IDirect3DDevice7::Release",
-        (Kind::VertexBuffer7(_), true) => "IDirect3DVertexBuffer7::AddRef",
-        (Kind::VertexBuffer7(_), false) => "IDirect3DVertexBuffer7::Release",
-    }
-}
-
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 参照を一つ増やし、増やした後の数を返す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
-    let api = add_ref_name(ctx.dll(), this);
-    Ok(Reply::Return(retain(ctx, api, this)?))
-}
-
-/// `this` の AddRef を報告するときの名前。オブジェクトでなければ [`ANY_ADD_REF`]。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: オブジェクトの種類の AddRef の名前
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Ddraw, u32) -> &str)]
-fn add_ref_name(ddraw: &Ddraw, this: u32) -> &'static str {
-    ddraw.objects.get(&this).map_or(ANY_ADD_REF, |object| method_name(&object.kind, true))
-}
-
-/// オブジェクトでないポインタの AddRef・Release を報告するときの名前。
-const ANY_ADD_REF: &str = "IDirectDraw7::AddRef";
-const ANY_RELEASE: &str = "IDirectDraw7::Release";
-
-/// 参照を一つ増やす。増やした後の数を返す。
-///
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 参照を一つ増やし、増やした後の数を返す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
-pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
-    let refs = retained(ctx.dll(), api, this)?;
-    set_refs(ctx.dll_mut(), this, refs);
-    Ok(refs)
-}
-
-/// 既にあるオブジェクト `object` をゲストへ渡す: 参照を一つ増やしてから番地を `out` へ書く (受け取った側が Release する COM の決まり)。
-///
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでないか書けない出力先なら `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 参照が一つ増え、`out` に番地がある @test(sake::guests ddclipfree::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後の書き込みで止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<(), End>)]
-pub(super) fn lend(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, object: u32) -> Result<(), End> {
-    retain(ctx, api, object)?;
-    write_out(ctx, api, out, &object.to_le_bytes())
-}
-
-/// 参照を一つ増やした後の数 (まだ書かない)。
-///
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 今の参照の数に 1 を足した数
-///
-/// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる (あふれは `Limit` で拒む)
-#[flux_rs::sig(fn(&Ddraw, &str, u32) -> Result<u32, End>)]
-pub(super) fn retained(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<u32, End> {
-    let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
-    lent(object.refs).ok_or(End::Limit(Resource::Objects))
-}
-
-/// 参照の数 `refs` のオブジェクトを一度渡した後の参照の数。
-///
-/// # 契約
-/// - 拒む: 数があふれるなら `None`
-/// - 後: 一つ多い数 @kani(ddraw_lending_adds_one_reference)
-///
-/// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる (あふれは拒む)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
-pub(super) const fn lent(refs: u32) -> Option<u32> {
-    refs.checked_add(1)
-}
-
-/// [`retained`] で確かめた参照の数を書く (確かめた後なので失敗しない)。
-///
-/// # 契約
-/// - 後: オブジェクト `this` があれば参照の数が `refs`
-/// - 変える: ddraw
-///
-/// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ddraw, u32, u32))]
-pub(super) fn set_refs(ddraw: &mut Ddraw, this: u32, refs: u32) {
-    if let Some(object) = ddraw.objects.get_mut(&this) {
-        object.refs = refs;
-    }
-}
-
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`。壊すときは `drop_ref` に従う
-/// - 後: 参照を一つ減らし、残りの数を返す。0 になれば壊す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `drop_ref` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
-    if !ctx.dll().objects.contains_key(&this) {
-        return Err(unsupported(ANY_RELEASE, DdrawCase::NotDirectDrawObject));
-    }
-    Ok(Reply::Return(drop_ref(ctx, this)?))
-}
-
-/// 参照が尽きても残るオブジェクトか。
-///
-/// 実機: 古いインターフェイスの残る本体は、v7 の参照が尽きても状態を残す (ddlegacy.golden — qi-v7-rel で 0 を返すが、
-/// 古い方はその後も動く)。連鎖の裏の面は、先頭の面と共に消える (ddflip.golden の release.back2 と kikizake ddflip)。
-///
-/// # 契約
-/// - 後: 子が無く古いインターフェイスの残る本体と、連鎖の裏の面なら真 @test(sake::guests ddflip::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (全関数)
-#[flux_rs::spec(fn(&Kind) -> bool)]
-const fn lingers(kind: &Kind) -> bool {
-    match kind {
-        Kind::Device(device) => device.legacy.is_some() && device.children == 0,
-        Kind::Surface(surface) => matches!(surface.chain, Chain::Back { .. }),
-        Kind::Legacy { .. } | Kind::LegacyVersioned { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => false,
-    }
-}
-
-/// 参照を一つ減らし、0 になったら壊す。残りの数を返す。
-///
-/// # 契約
-/// - 拒む: オブジェクトが無いか参照が 0 なら `End` (内部の不変条件の違反)。子か古いインターフェイスが残る DirectDraw 本体、Lock したままの面を壊すなら `End`
-/// - 後: 参照が残れば数を減らして返す。連鎖の裏の面は 0 になっても残る。ほかは 0 になれば、オブジェクトを外し、古いインターフェイスなら本体の印を外し、面なら付けた色表・クリッパ・深度の面の参照を減らし、連鎖の先頭なら裏の面も壊して主面の印を外すか画素のメモリを解放し、面・色表・クリッパなら本体の子の数を減らして、COM の区画を解放し 0 を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で、付けたものの解放やメモリの解放が止まる
-/// - 順序: オブジェクトを外してから、付けたものの参照を減らし、メモリを解放し、子の数を減らし、最後に区画を解放する
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32) -> Result<u32, End>)]
-pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, End> {
-    // 実機: 本体の参照が尽きる時、本体の持つ IDirect3D7 の参照を先に手放す (d3dver.golden の dd7-rel=0)。
-    // 手放すと子の数も減るので、あとの検査はその結果で進む。
-    if let Some(object) = ctx.dll().objects.get(&this)
-        && object.refs == 1
-        && let Kind::Device(device) = &object.kind
-        && let Some(d3d) = device.d3d
-    {
-        drop_ref(ctx, d3d)?;
-    }
-    let object = ctx.dll_mut().objects.get_mut(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
-    let refs = object.refs.checked_sub(1).ok_or(state("参照の数が 0 のオブジェクト"))?;
-    if refs > 0 {
-        object.refs = refs;
-        return Ok(refs);
-    }
-    let api = method_name(&object.kind, false);
-    if lingers(&object.kind) {
-        object.refs = 0;
-        return Ok(0);
-    }
-    match &object.kind {
-        Kind::Device(device) if device.children > 0 || device.legacy.is_some() => {
-            return Err(unsupported(api, DdrawCase::ReleaseWithLiveChildren));
-        }
-        Kind::Device(_) | Kind::Legacy { .. } | Kind::LegacyVersioned { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => {}
-    }
-    let removed = ctx.dll_mut().objects.remove(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
-    match removed.kind {
-        Kind::Legacy { device } => device_mut(ctx.dll_mut(), api, device)?.legacy = None,
-        // 版のある古いインターフェイスと DirectDrawCreateClipper のクリッパは本体と結ばない — 戻す場所が無い。
-        Kind::Device(_) | Kind::LegacyVersioned { .. } | Kind::Clipper(Clipper { device: None, hwnd: _, list: _ }) => {}
-        Kind::Surface(surface) => {
-            for attached in [surface.palette, surface.clipper, surface.zbuf].into_iter().flatten() {
-                drop_ref(ctx, attached)?;
-            }
-            // 先頭はもう表に無いので、裏の面だけをたどる。
-            if let Chain::Front { next, backs: _ } = surface.chain {
-                let mut back = next;
-                while back != this {
-                    let Chain::Back { next } = std::mem::replace(&mut surface_mut(ctx.dll_mut(), api, back)?.chain, Chain::None) else { return Err(state("連鎖の輪が壊れている")) };
-                    set_refs(ctx.dll_mut(), back, 1);
-                    drop_ref(ctx, back)?;
-                    back = next;
-                }
-            }
-            match surface.role {
-                Role::Primary => device_mut(ctx.dll_mut(), api, surface.device)?.primary = None,
-                Role::PrimaryChain { pixels, reserved: _ } => {
-                    super::needs::release_pixels(ctx, Va::new(pixels))?;
-                    if device(ctx.dll(), api, surface.device)?.primary == Some(this) {
-                        device_mut(ctx.dll_mut(), api, surface.device)?.primary = None;
-                    }
-                }
-                Role::Offscreen { pixels, .. } => {
-                    if surface.owns_backing {
-                        super::needs::release_pixels(ctx, Va::new(pixels))?;
-                    }
-                }
-            }
-            orphan(ctx, api, surface.device)?;
-        }
-        Kind::Palette(Palette { device, caps: _, entries: _ }) | Kind::Clipper(Clipper { device: Some(device), hwnd: _, list: _ }) => orphan(ctx, api, device)?,
-        Kind::D3d7 { device } => {
-            device_mut(ctx.dll_mut(), api, device)?.d3d = None;
-            orphan(ctx, api, device)?;
-        }
-        Kind::Device7(device7) => {
-            // 実機: 装置を解放しても IDirect3D7 の参照は減らない (d3d7dev.golden — 装置を全部解放した後でも
-            // d7-addref は 3 を返す)。装置の作成で増えた参照はそのまま残る。
-            let device = device7.device;
-            let surface = device7.surface;
-            if let Some(vb) = device7.vertex_buffer {
-                drop_ref(ctx, vb)?;
-            }
-            drop_ref(ctx, surface)?;
-            orphan(ctx, api, device)?;
-        }
-        Kind::VertexBuffer7(vb) => {
-            super::needs::release_pixels(ctx, Va::new(vb.memory))?;
-            orphan(ctx, api, vb.device)?;
-        }
-    }
-    ctx.free_com_object(this)?;
-    Ok(0)
-}
-
-/// 作った DirectDraw の子の数を一つ減らす。
-///
-/// # 契約
-/// - 拒む: DirectDraw 本体でないか、子の数が 0 なら `End` (内部の不変条件の違反)
-/// - 後: DirectDraw 本体の子の数を一つ減らした
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<(), End>)]
-fn orphan(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<(), End> {
-    let device = device_mut(ctx.dll_mut(), api, this)?;
-    device.children = device.children.checked_sub(1).ok_or(state("DirectDraw の子の数"))?;
-    Ok(())
-}
-
-/// # 契約
-/// - 拒む: 既定以外の表示装置、集約、読めない IID、書けない出力先なら `End`。IDirectDraw7 でない IID は E_INVALIDARG
-/// - 後: 新しい DirectDraw 本体を作り、その番地を書いて DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 本体を作った後で書けずに止まる
-/// - 順序: 本体を作ってから番地を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, iid, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "DirectDrawCreateEx";
-    if driver != 0 {
-        return Err(unsupported(API, DdrawCase::OtherDisplayDevice));
-    }
-    if outer != 0 {
-        return Err(unsupported(API, DdrawCase::Aggregation));
-    }
-    if read_in(ctx, API, iid, 16)? != IID_IDIRECTDRAW7 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let addr = new_object(ctx, &IDIRECTDRAW7, Kind::Device(Device::default()))?;
-    write_out(ctx, API, out, &addr.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
-}
-
-/// # 契約
-/// - 拒む: DirectDraw 本体でない、IDirectDraw7・IDirectDraw 以外、二度目の IDirectDraw、読めない IID か書けない出力先なら `End`
-/// - 後: IDirectDraw7 なら参照を増やして自らを、IDirectDraw なら古いインターフェイスを作って本体に覚え、その番地を書いて DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やすか作った後で書けずに止まる
-/// - 順序: 参照を増やすか作ってから番地を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirectDraw7::QueryInterface";
-    // 実機: IDirect3D7 に IID_IDirect3D7 を問い合わせると同じオブジェクトの参照を増やして返す
-    // (d3d7dev.golden の d7-qi-self・d7-qi-same・d7-qi-release)。
-    if matches!(ctx.dll().objects.get(&this).map(|object| &object.kind), Some(Kind::D3d7 { .. })) {
-        let wanted = read_in(ctx, API, iid, 16)?;
-        if wanted != IID_IDIRECT3D7 {
-            return Err(unsupported(API, DdrawCase::D3d7OtherInterface));
-        }
-        lend(ctx, API, out, this)?;
-        return Ok(Reply::Return(DD_OK));
-    }
-    // 実機: 装置に IID_IDirect3DDevice7 を問い合わせると同じオブジェクトを返し、
-    // 未知の IID は E_NOINTERFACE (d3d7misc.golden の qidev・qiunk)
-    if matches!(ctx.dll().objects.get(&this).map(|object| &object.kind), Some(Kind::Device7(_))) {
-        const E_NOINTERFACE: u32 = 0x8000_4002;
-        let wanted = read_in(ctx, API, iid, 16)?;
-        if wanted != IID_IDIRECT3DDEVICE7 {
-            return Ok(Reply::Return(E_NOINTERFACE));
-        }
-        lend(ctx, API, out, this)?;
-        return Ok(Reply::Return(DD_OK));
-    }
-    // 実機: 頂点バッファに IID_IDirect3DVertexBuffer7 を問い合わせると同じオブジェクトを返し、
-    // 装置や未知の IID は E_NOINTERFACE (d3d7load.golden の vbqi-self/dev/bogus)
-    if matches!(ctx.dll().objects.get(&this).map(|object| &object.kind), Some(Kind::VertexBuffer7(_))) {
-        const E_NOINTERFACE: u32 = 0x8000_4002;
-        let wanted = read_in(ctx, API, iid, 16)?;
-        if wanted != IID_IDIRECT3DVERTEXBUFFER7 {
-            return Ok(Reply::Return(E_NOINTERFACE));
-        }
-        lend(ctx, API, out, this)?;
-        return Ok(Reply::Return(DD_OK));
-    }
-    let legacy = device(ctx.dll(), API, this)?.legacy;
-    let wanted = read_in(ctx, API, iid, 16)?;
-    let addr = if wanted == IID_IDIRECTDRAW7 {
-        retain(ctx, API, this)?;
-        this
-    } else if wanted == IID_IDIRECTDRAW {
-        if legacy.is_some() {
-            return Err(unsupported(API, DdrawCase::OldDirectDrawQueriedTwice));
-        }
-        let addr = new_object(ctx, &IDIRECTDRAW, Kind::Legacy { device: this })?;
-        device_mut(ctx.dll_mut(), API, this)?.legacy = Some(addr);
-        addr
-    } else if wanted == IID_IDIRECT3D7 {
-        if device(ctx.dll(), API, this)?.d3d.is_some() {
-            return Err(unsupported(API, DdrawCase::D3d7QueriedTwice));
-        }
-        let addr = new_object(ctx, &super::vtables::IDIRECT3D7, Kind::D3d7 { device: this })?;
-        // 実機: 本体は IDirect3D7 の参照を一つ持つ — 利用者の参照が尽きても 1 で残り、
-        // 本体が壊れる時に手放す (d3dver.golden の d3d7-rel=1)。
-        retain(ctx, API, addr)?;
-        let device = device_mut(ctx.dll_mut(), API, this)?;
-        device.d3d = Some(addr);
-        device.children = device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-        addr
-    } else if wanted == IID_IDIRECTDRAW4 {
-        // 実機: v7 の本体に v4 を問い合わせると通る (ddver.golden の dd7-qi-dd4)。
-        new_object(ctx, &super::vtables::IDIRECTDRAW4, Kind::LegacyVersioned { device: this, version: 4 })?
-    } else if wanted == IID_IDIRECTDRAW2 {
-        // 実機: v7 の本体に v2 を問い合わせると通る (ddver.golden の dd7-qi-dd2)。
-        new_object(ctx, &super::vtables::IDIRECTDRAW2, Kind::LegacyVersioned { device: this, version: 2 })?
-    } else {
-        // 実機: 未知の IID は E_NOINTERFACE (ddver.golden の dd7-qi-bogus・dd4-qi-bogus)。
-        return Ok(Reply::Return(E_NOINTERFACE_DD));
-    };
-    write_out(ctx, API, out, &addr.to_le_bytes())?;
-    Ok(Reply::Return(DD_OK))
 }
 
 /// # 契約
@@ -813,10 +391,10 @@ pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32
 
 /// # 契約
 /// - 拒む: DirectDraw 本体でない、0 以外のフラグか集約、書けない出力先なら `End`。区画が尽きれば `Limit`
-/// - 後: ウィンドウを決めていないクリッパを作って本体の子に数え、その番地を書いて DD_OK
+/// - 後: ウィンドウを決めていないクリッパを作ったインターフェイスのものにし ([`owned_by`])、その番地を書いて DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-/// - 順序: 作ってから子に数え、番地を書く
+/// - 順序: 作ったインターフェイスの参照を増やしてから作り、番地を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
@@ -826,8 +404,8 @@ pub(super) fn create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out, ou
     if flags != 0 || outer != 0 {
         return Err(unsupported(API, DdrawCase::OtherFlagsOrAggregation));
     }
-    let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { device: Some(this), hwnd: None, list: None }))?;
-    adopt(ctx, API, this)?;
+    let owner = owned_by(ctx, API, this)?;
+    let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { owner: Some(owner), hwnd: None, list: None }))?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
@@ -877,7 +455,7 @@ fn direct_draw_create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (flags, out, outer):
         }
         None => {}
     }
-    let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { device: None, hwnd: None, list: None }))?;
+    let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { owner: None, hwnd: None, list: None }))?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
@@ -885,7 +463,7 @@ fn direct_draw_create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (flags, out, outer):
 /// # 契約
 /// - 拒む: DirectDraw 本体でない、知らないフラグか集約、読めない色、書けない出力先なら `End`。区画が尽きれば `Limit`。
 ///   深さが 1 つでない、PRIMARY、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS
-/// - 後: 深さに応じた色数を読んだ色表を作って本体の子に数え、その番地を書いて DD_OK。
+/// - 後: 深さに応じた色数を読んだ色表を作ったインターフェイスのものにし ([`owned_by`])、その番地を書いて DD_OK。
 ///   8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 色を読むために借りるか、作った後で書けずに止まる
@@ -931,8 +509,8 @@ pub(super) fn create_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, entries
     };
     // 実機 (ddpal.golden): GetCaps は INITIALIZE と ALPHA を落とす。作るときに落としておく。
     let caps = flags & !(DDPCAPS_INITIALIZE | DDPCAPS_ALPHA);
-    let addr = new_object(ctx, &IDIRECTDRAWPALETTE, Kind::Palette(Palette { device: this, caps, entries }))?;
-    adopt(ctx, API, this)?;
+    let owner = owned_by(ctx, API, this)?;
+    let addr = new_object(ctx, &IDIRECTDRAWPALETTE, Kind::Palette(Palette { owner, caps, entries }))?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
@@ -1064,27 +642,32 @@ fn sized_surface(desc: &SurfaceDesc) -> Result<Wanted, End> {
     Ok(Wanted::Offscreen { plane, memory, shape, d3d })
 }
 
+/// 面を作る。記述は、作る面の版の形 ([`SurfaceVersion::form`])。
+///
 /// # 契約
-/// - 拒む: DirectDraw 本体でない、集約、DDSURFACEDESC2 でない大きさ、`wanted` の拒む記述、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`。協調レベルを決める前の面は DDERR_NOCOOPERATIVELEVELSET、二つ目の主面は DDERR_PRIMARYSURFACEALREADYEXISTS
-/// - 後: 主面なら画面の大きさの面、オフスクリーンならページへ揃えた読み書きできるメモリを確保した面を作り、本体の子に数えて (主面なら本体に覚えて)、その番地を書いて DD_OK
+/// - 拒む: DirectDraw 本体でない、集約、`wanted` の拒む記述、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`。記述の大きさが違えば E_INVALIDARG、協調レベルを決める前の面は DDERR_NOCOOPERATIVELEVELSET、二つ目の主面は DDERR_PRIMARYSURFACEALREADYEXISTS
+/// - 後: 主面なら画面の大きさの面、オフスクリーンならページへ揃えた読み書きできるメモリを確保した面を作り、作ったインターフェイスのものにして (主面なら本体に覚えて)、その番地を書いて DD_OK @test(sake::guests ddver::the_default_host_matches_windows) @test(sake::guests ddfaces::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
-/// - 順序: メモリを確保してから面を作り、子に数えて、主面を覚え、番地を書く
+/// - 順序: メモリを確保してから面を作り、主面を覚え、番地を書く
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
-    device(ctx.dll(), API, this)?;
+    let version = draw_version(ctx.dll(), API, this)?.surface();
     if outer != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
     }
-    if read_word(ctx, API, desc)? != DESC_LEN {
-        return Err(unsupported(API, DdrawCase::SurfaceDesc2WrongSize));
+    let size = version.form().size();
+    if read_word(ctx, API, desc)? != size {
+        return Ok(Reply::Return(E_INVALIDARG));
     }
-    let bytes = read_in(ctx, API, desc, DESC_LEN)?;
+    // DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並びなので、後ろの欄を 0 にして読む。
+    let mut bytes = read_in(ctx, API, desc, size)?;
+    bytes.resize(host_len(DESC_LEN), 0);
     let parsed = SurfaceDesc::read(&bytes)?;
-    create_surface_inner(ctx, API, this, &parsed, out, (&IDIRECTDRAWSURFACE7, Faces::Seventh))
+    create_wanted(ctx, API, this, &parsed, out)
 }
 
 /// 記憶域に合う行の幅で面を作る — ビデオメモリ側なら 128 の倍数、SYSTEMMEMORY なら 8 の倍数
@@ -1100,20 +683,20 @@ fn plane_for(width: u32, height: u32, format: Format, video: bool) -> Option<Pla
     if video { Plane::video(width, height, format) } else { Plane::surface(width, height, format) }
 }
 
-/// 面を作る本体 — DirectDraw の新しさ (v1・v7) で共用。記述は読み終わった形で受け取り、
-/// 作る面の vtable を `vtable`、ゲストに渡す版を `faces` で選ぶ。
+/// 読み終わった記述 `parsed` の面を作る。
 ///
 /// # 契約
 /// - 拒む: DirectDraw 本体でなければ `End`。場所が尽きれば `Limit`
 /// - 後: `wanted` の規則で面を作り、その番地を書いて DD_OK。失敗はそれぞれのエラー
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリを確保した後や面を作った後で止まる
-/// - 順序: メモリを確保してから面を作り、子に数え、主面を覚え、番地を書く
+/// - 順序: メモリを確保してから面を作り、主面を覚え、番地を書く
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &SurfaceDesc, u32, (&crate::win::ole32::com::Interface, Faces)) -> Result<Reply, End>)]
-pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, parsed: &SurfaceDesc, out: u32, (vtable, faces): (&'static crate::win::ole32::com::Interface, Faces)) -> Result<Reply, End> {
-    let Device { level, primary, legacy: _, d3d: _, children: _, exclusive, mode: _ } = *device(ctx.dll(), api, this)?;
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &SurfaceDesc, u32) -> Result<Reply, End>)]
+fn create_wanted(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, parsed: &SurfaceDesc, out: u32) -> Result<Reply, End> {
+    let Device { level, primary, d3d: _, faces: _, maker: _, exclusive, screen_dc: _, mode: _ } = device(ctx.dll(), api, this)?;
+    let (level, primary, exclusive) = (*level, *primary, *exclusive);
     match wanted(parsed)? {
         Wanted::InvalidCaps => {
             write_out(ctx, api, out, &[0; 4])?;
@@ -1132,10 +715,10 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
             if chain_primary && primary.is_some() {
                 return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
             }
-            create_chain(ctx, this, links, backs, faces, out)
+            create_chain(ctx, this, links, backs, out)
         }
         wanted @ (Wanted::Primary | Wanted::Offscreen { .. } | Wanted::Zbuffer { .. }) => {
-            let surface = match wanted {
+            let made = match wanted {
                 Wanted::Primary => {
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
@@ -1144,7 +727,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                         return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
                     }
                     let plane = screen(super::needs::screen_size(ctx))?;
-                    Surface::new(this, Role::Primary, plane, faces)
+                    Made { d3d: false, zbuffer: false, chain: Chain::None, role: Role::Primary, plane }
                 }
                 Wanted::Offscreen { plane, memory, shape, d3d } => {
                     // 実機: 協調レベルを決める前のオフスクリーン面も DDERR_NOCOOPERATIVELEVELSET (d3d7dev.golden の surface-nocoop)。
@@ -1153,7 +736,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     }
                     let reserved = PageLen::covering(plane.bytes()).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
-                    Surface { d3d, ..Surface::new(this, Role::Offscreen { pixels: base.get(), reserved: reserved.get(), memory, shape }, plane, faces) }
+                    Made { d3d, zbuffer: false, chain: Chain::None, role: Role::Offscreen { pixels: base.get(), reserved: reserved.get(), memory, shape }, plane }
                 }
                 Wanted::Zbuffer { plane, video } => {
                     if level.is_none() {
@@ -1161,13 +744,12 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     }
                     let reserved = PageLen::covering(plane.bytes()).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
-                    Surface { zbuffer: true, ..Surface::new(this, Role::Offscreen { pixels: base.get(), reserved: reserved.get(), memory: Memory::of(video), shape: Shape::Plain }, plane, faces) }
+                    Made { d3d: false, zbuffer: true, chain: Chain::None, role: Role::Offscreen { pixels: base.get(), reserved: reserved.get(), memory: Memory::of(video), shape: Shape::Plain }, plane }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps | Wanted::Refused(_) => return Err(state("連鎖は先に捌いた")),
             };
-            let is_primary = surface.role == Role::Primary;
-            let addr = new_object(ctx, vtable, Kind::Surface(surface))?;
-            adopt(ctx, api, this)?;
+            let is_primary = made.role == Role::Primary;
+            let addr = new_surface(ctx, api, this, made)?;
             if is_primary {
                 device_mut(ctx.dll_mut(), api, this)?.primary = Some(addr);
             }
@@ -1177,18 +759,52 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
     }
 }
 
+/// 作る面のうち、面ごとに違うところ。
+struct Made {
+    role: Role,
+    plane: Plane,
+    chain: Chain,
+    d3d: bool,
+    zbuffer: bool,
+}
+
+/// 面 `made` を、作ったインターフェイス `this` の版で作る。
+///
+/// # 契約
+/// - 拒む: DirectDraw でなければ `End`。区画か参照の数が尽きれば `Limit`
+/// - 後: `this` のものになった参照 1 の面の番地。DirectDrawCreateEx の DirectDraw のテクスチャは IDirect3D7 の参照も一つ持つ @test(sake::guests ddowner::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で区画が尽きる
+/// - 順序: 参照を増やしてから面を作る
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Made) -> Result<u32, End>)]
+fn new_surface(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, made: Made) -> Result<u32, End> {
+    let version: SurfaceVersion = draw_version(ctx.dll(), api, this)?.surface();
+    let maker = device(ctx.dll(), api, this)?.maker;
+    let owner = owned_by(ctx, api, this)?;
+    let Made { role, plane, chain, d3d, zbuffer } = made;
+    let mut surface = Surface { chain, d3d, zbuffer, ..Surface::new(owner, role, plane, version) };
+    if maker == Maker::Ex && surface.is_texture() {
+        let face = d3d_face(ctx, api, this)?;
+        retain(ctx, api, face)?;
+        surface.d3d7 = Some(face);
+    }
+    new_object(ctx, version.interface(), Kind::Surface(surface))
+}
+
 /// Flip の連鎖を作る: 先頭と `backs` 個の裏の面を輪につなぎ、それぞれ画素のメモリを持たせる。
 ///
 /// # 契約
 /// - 拒む: メモリを確保できなければ `Limit`。輪の大きさが表せなければ `End` (内部の不変条件の違反)
-/// - 後: 先頭 (主面の連鎖なら連鎖の主面) と裏の面を作り、輪の順につないで本体の子に数え、先頭の番地を書いて DD_OK
+/// - 後: 先頭 (主面の連鎖なら連鎖の主面) と裏の面を作り、輪の順につないで作ったインターフェイスのものにし、先頭の番地を書いて DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリの確保や面を作った後で止まる
 /// - 順序: 面を順に作り、全部つないでから番地を書く
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, Links, u32, Faces, u32) -> Result<Reply, End>)]
-fn create_chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, links: Links, backs: u32, faces: Faces, out: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, Links, u32, u32) -> Result<Reply, End>)]
+fn create_chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, links: Links, backs: u32, out: u32) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
     let (plane, d3d) = match links {
         Links::Primary => (screen(super::needs::screen_size(ctx))?, false),
@@ -1209,10 +825,7 @@ fn create_chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, links: Links, backs: u3
         } else {
             Chain::Back { next: 0 }
         };
-        let surface = Surface { chain, d3d, ..Surface::new(this, role, plane, faces) };
-        let addr = new_object(ctx, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
-        adopt(ctx, API, this)?;
-        addrs.push(addr);
+        addrs.push(new_surface(ctx, API, this, Made { role, plane, chain, d3d, zbuffer: false })?);
     }
     // 輪につなぐ: 先頭は最初の裏の面へ、裏の面は次へ、最後は先頭へ。
     let mut ring: Vec<u32> = addrs.clone();

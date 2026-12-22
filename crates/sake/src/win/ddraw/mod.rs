@@ -7,6 +7,7 @@
 
 pub mod cases;
 pub mod api;
+mod ask;
 pub(crate) mod faces;
 mod memory;
 mod needs;
@@ -14,10 +15,10 @@ pub mod d3d;
 pub mod blit;
 mod desc;
 pub(crate) mod query;
-mod legacy;
 #[cfg(kani)]
 mod proofs;
 mod raster;
+mod refs;
 mod tables;
 mod surface;
 mod tex;
@@ -26,6 +27,7 @@ pub mod vtables;
 use std::collections::BTreeMap;
 
 use self::blit::{Format, Plane, Rect};
+use self::faces::{DrawVersion, Faces, Maker, SurfaceVersion};
 
 use super::user32::Hwnd;
 
@@ -43,35 +45,46 @@ pub(crate) struct Object {
 /// オブジェクトの種類。
 #[derive(Debug)]
 pub(crate) enum Kind {
-    /// IDirectDraw7。
+    /// DirectDraw の本体。番地は作った版のインターフェイスである。
     Device(Device),
-    /// 同じ DirectDraw の古い IDirectDraw。参照の数は別に数える。
-    Legacy {
-        /// IDirectDraw7 のオブジェクト。
-        device: u32,
+    /// DirectDraw の、作った版でないインターフェイス。
+    DrawFace {
+        /// 本体。
+        core: u32,
+        /// 版。
+        version: DrawVersion,
     },
-    /// 同じ DirectDraw の IDirectDraw2・IDirectDraw4。参照の数は別に数え、本体とは結ばない (実機: 個別に解放できる — ddver.golden)。
-    LegacyVersioned {
-        /// IDirectDraw7 のオブジェクト。
-        device: u32,
-        /// インターフェイスの版 — 2 か 4。
-        version: u8,
-    },
-    /// IDirectDrawSurface7。
+    /// 面の本体。番地は作った版のインターフェイスである。
     Surface(Surface),
+    /// 面の、作った版でないインターフェイス。
+    SurfaceFace {
+        /// 本体。
+        core: u32,
+        /// 版。
+        version: SurfaceVersion,
+    },
     /// IDirectDrawPalette。
     Palette(Palette),
     /// IDirectDrawClipper。
     Clipper(Clipper),
-    /// IDirect3D7。
+    /// IDirect3D7。参照は自ら数えず、`owner` の参照として数える (guest/ddhold.golden)。DirectDraw の本体がある間は消えない。
     D3d7 {
-        /// IDirectDraw7 のオブジェクト。
-        device: u32,
+        /// 初めに問い合わせた DirectDraw のインターフェイス。
+        owner: u32,
     },
     /// IDirect3DDevice7。Direct3D の描画の装置。
     Device7(Box<Device7>),
     /// IDirect3DVertexBuffer7。Direct3D の頂点バッファ。
     VertexBuffer7(VertexBuffer7),
+}
+
+/// 作った DirectDraw への参照。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Owner {
+    /// 作った DirectDraw のインターフェイス。
+    pub(crate) face: u32,
+    /// `face` に持つ参照の数。
+    pub(crate) refs: u32,
 }
 
 /// 状態ブロックの中身 — (種類, (ステート, 値) の列)。種類 0 は begin/end の録画。
@@ -83,10 +96,28 @@ pub(crate) struct StateBlock(pub(crate) u32, pub(crate) Vec<(u32, u32)>);
 pub(crate) enum Rasterizer {
     /// RGB Emulation (ソフトウェア)。
     Rgb,
+    /// MMX Emulation (ソフトウェア)。
+    Mmx,
     /// Direct3D HAL。
     Hal,
     /// Direct3D T&L HAL。
     Tnl,
+}
+
+impl Rasterizer {
+    /// 装置が IDirect3D7 の持ち主の DirectDraw のインターフェイスに持つ参照の数。
+    ///
+    /// # 契約
+    /// - 後: ソフトウェアの装置は 6、HAL の装置は 7 @test(sake::guests ddhold::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 列挙子を見るだけ
+    #[flux_rs::spec(fn(Self) -> u32)]
+    pub(crate) const fn holds(self) -> u32 {
+        match self {
+            Self::Rgb | Self::Mmx => 6,
+            Self::Hal | Self::Tnl => 7,
+        }
+    }
 }
 
 /// IDirect3DDevice7 の状態。
@@ -94,8 +125,8 @@ pub(crate) enum Rasterizer {
 pub(crate) struct Device7 {
     /// 描く仕組み (装置を作った GUID)。
     pub(crate) rasterizer: Rasterizer,
-    /// DirectDraw 本体 (子に数える)。
-    pub(crate) device: u32,
+    /// 作った DirectDraw。
+    pub(crate) owner: Owner,
     /// この装置を作った IDirect3D7 のオブジェクト (GetDirect3D が返す)。
     pub(crate) d3d: u32,
     /// 描画先の面 (参照を一つ持つ)。
@@ -110,8 +141,7 @@ pub(crate) struct Device7 {
     pub(crate) viewport: [u32; 6],
     /// 変換の行列 (種類 1 から 6 のそれぞれ 16 個のビット。既定は単位)。
     pub(crate) transforms: [[u32; 16]; 7],
-    /// SetTexture で据えたテクスチャの面 (段, ポインタ)。実機は検査しないので何でも入る
-    /// (d3d7tex.golden — NULL も面でないものも段 99 も DD_OK)。
+    /// SetTexture で据えたテクスチャの面 (段, 面の本体)。装置が段ごとに参照を一つ持つ。
     pub(crate) textures: Vec<(u32, u32)>,
     /// SetTextureStageState で書いた値 (段, ステート, 値)。実機は検査しないので段 99 も
     /// ステート 99 も DD_OK (d3d7tss.golden)。読みは既定に倒す。
@@ -139,8 +169,8 @@ pub(crate) struct Device7 {
 /// IDirect3DVertexBuffer7 の状態。頂点の並びはゲストのメモリにあり、Lock はその番地を返す。
 #[derive(Debug)]
 pub(crate) struct VertexBuffer7 {
-    /// DirectDraw 本体 (子に数える)。
-    pub(crate) device: u32,
+    /// 作った DirectDraw。
+    pub(crate) owner: Owner,
     /// 頂点の形 (FVF)。実機は 0 でも作れる (d3d7vb.golden の cvb-fvf0)。
     pub(crate) fvf: u32,
     /// 頂点の数。
@@ -185,20 +215,28 @@ pub(crate) struct Device {
     pub(crate) exclusive: bool,
     /// 主面。
     pub(crate) primary: Option<u32>,
-    /// 古い IDirectDraw のオブジェクト。
-    pub(crate) legacy: Option<u32>,
     /// IDirect3D7 のオブジェクト。
     pub(crate) d3d: Option<u32>,
-    /// このオブジェクトから作った、生きている面・色表・クリッパの数。
-    pub(crate) children: u32,
+    /// インターフェイス。
+    pub(crate) faces: Faces<DrawVersion>,
+    /// 作った関数。
+    pub(crate) maker: Maker,
+    /// GetSurfaceFromDC の渡す画面の DC。初めて求められたときに作る。
+    pub(crate) screen_dc: Option<u32>,
     /// 表示モード (幅・高さ・深さ)。参照機の既定は 2560×1440・32 (ddcaps.golden)。
     pub(crate) mode: (u32, u32, u32),
 }
 
-impl Default for Device {
-    /// 実機の既定 — 参照機の表示 2560×1440・32 ビット (ddcaps.golden)。
-    fn default() -> Self {
-        Self { level: None, exclusive: false, primary: None, legacy: None, d3d: None, children: 0, mode: (2560, 1440, 32) }
+impl Device {
+    /// 作ったばかりの DirectDraw。
+    ///
+    /// # 契約
+    /// - 後: 協調レベルも面も無く、表示モードは参照機の既定 (2560×1440・32 ビット) @test(sake::guests ddcaps::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 列挙子を置くだけ
+    #[flux_rs::spec(fn(DrawVersion, Maker) -> Device)]
+    pub(crate) const fn new(version: DrawVersion, maker: Maker) -> Self {
+        Self { level: None, exclusive: false, primary: None, d3d: None, faces: Faces::new(version), maker, screen_dc: None, mode: (2560, 1440, 32) }
     }
 }
 
@@ -250,7 +288,7 @@ pub(crate) enum Chain {
 #[derive(Clone, Debug)]
 pub(crate) struct Surface {
     /// 作った DirectDraw。
-    pub(crate) device: u32,
+    pub(crate) owner: Owner,
     /// 一意さの数 (GetUniquenessValue) — 1 から始めて ChangeUniquenessValue で増やす。
     pub(crate) uniqueness: u32,
     /// 貼り付けたユーザーのデータ (SetPrivateData) — GUID のバイト列を鍵に。
@@ -271,6 +309,8 @@ pub(crate) struct Surface {
     pub(crate) chain: Chain,
     /// GetDC が返した DC (開いていれば)。
     pub(crate) dc: Option<u32>,
+    /// 参照を一つ持つ IDirect3D7。DirectDrawCreateEx の DirectDraw から作ったテクスチャの面だけが持つ (guest/ddowner.golden)。
+    pub(crate) d3d7: Option<u32>,
     /// DDSCAPS_3DDEVICE を指定して作った面か。
     pub(crate) d3d: bool,
     /// 深度の面として作られたか (DDSCAPS_ZBUFFER)。
@@ -279,8 +319,8 @@ pub(crate) struct Surface {
     pub(crate) zbuf: Option<u32>,
     /// 画素の確保を持つか。DuplicateSurface の写しは元の面に借りるので外さない。
     pub(crate) owns_backing: bool,
-    /// ゲストに渡した面のインターフェイスの版。
-    pub(crate) faces: faces::Faces,
+    /// インターフェイス。
+    pub(crate) faces: Faces<SurfaceVersion>,
 }
 
 impl Surface {
@@ -290,10 +330,11 @@ impl Surface {
     /// - 後: 役目と並びを持ち、Lock・キー・色表・クリッパ・DC・深度の面の無い面 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
     ///
     /// 篩型で絞らない: 装置の番号と並びはどの値でも (置くだけ)
-    #[flux_rs::spec(fn(u32, Role, Plane, faces::Faces) -> Surface)]
-    pub(crate) const fn new(device: u32, role: Role, plane: Plane, faces: faces::Faces) -> Surface {
+    #[flux_rs::spec(fn(Owner, Role, Plane, SurfaceVersion) -> Surface)]
+    pub(crate) const fn new(owner: Owner, role: Role, plane: Plane, version: SurfaceVersion) -> Surface {
         Surface {
-            device, role, plane, faces,
+            owner, role, plane,
+            faces: Faces::new(version),
             uniqueness: 1,
             private_data: std::collections::BTreeMap::new(),
             locks: Vec::new(),
@@ -302,6 +343,7 @@ impl Surface {
             clipper: None,
             chain: Chain::None,
             dc: None,
+            d3d7: None,
             d3d: false,
             zbuffer: false,
             zbuf: None,
@@ -402,7 +444,7 @@ pub(crate) enum Entries {
 #[derive(Debug)]
 pub(crate) struct Palette {
     /// 作った DirectDraw。
-    pub(crate) device: u32,
+    pub(crate) owner: Owner,
     /// 作ったときの DDPCAPS_* (GetCaps はこれを返す)。
     pub(crate) caps: u32,
     /// 深さに応じた数 (1 ビットなら 2、2 ビットなら 4、4 ビットなら 16、8 ビットなら 256) の項目。
@@ -474,7 +516,7 @@ pub(crate) struct ClipList {
 #[derive(Debug)]
 pub(crate) struct Clipper {
     /// 作った DirectDraw。DirectDrawCreateClipper で作ったものはどの本体の子でもない (`None`)。
-    pub(crate) device: Option<u32>,
+    pub(crate) owner: Option<Owner>,
     /// SetHWnd のウィンドウ。
     pub(crate) hwnd: Option<Hwnd>,
     /// SetClipList のリスト (決めていなければ `None`)。

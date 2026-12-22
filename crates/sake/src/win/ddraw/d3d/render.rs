@@ -1,7 +1,8 @@
 //! 画面の固定小数点の頂点を、線分・三角形として描画先の帯へ走査する。
 
 use crate::win::cases::DdrawCase;
-use super::super::api::{DD_OK, drop_ref, retain, surface};
+use super::super::api::{DD_OK, surface};
+use super::super::refs::{drop_ref, retain};
 use super::super::blit::Format;
 use super::super::raster::{self, Vertex, rasterize, vertex};
 use super::super::surface::{read_band, write_band};

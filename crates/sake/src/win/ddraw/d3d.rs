@@ -30,6 +30,8 @@ use crate::win::api::unsupported;
 
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 
+const E_NOINTERFACE: u32 = 0x8000_4002;
+
 /// 実機: HAL・T&L HAL の装置は、ビデオメモリに無い描画先では作れない (d3d7hal.golden の system、d3d7dev.golden の dev-hal・dev-tnl)。
 pub(super) const DDERR_NO3D: u32 = 0x8876_02EB;
 
@@ -100,19 +102,19 @@ pub(super) fn any_device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this:
     }
 }
 
-/// IDirect3D7 のオブジェクトが持つ DirectDraw の装置の番号。
+/// IDirect3D7 の持ち主の DirectDraw のインターフェイス。
 ///
 /// # 契約
 /// - 拒む: DirectDraw のオブジェクトでない、または IDirect3D7 のオブジェクトでないなら `End`
-/// - 後: DirectDraw の装置の番号
+/// - 後: IDirect3D7 を初めて求めた版のインターフェイスの番地
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
-pub(super) fn d3d7_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
+pub(super) fn d3d7_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::D3d7 { device }) => Ok(*device),
+        Some(Kind::D3d7 { owner }) => Ok(*owner),
         Some(_) => Err(unsupported(api, DdrawCase::NotDirect3d7)),
         None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
