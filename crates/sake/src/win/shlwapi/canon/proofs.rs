@@ -1,5 +1,5 @@
 //! PathCanonicalizeW の根と部分の見分け (`is_root`・`part_of`・`letter`) の性質。畳み方の Windows 実機との照合は
-//! guest/pathcanon.c の縦断試験 (五つの字の長さ 5 までの全ての並び)。
+//! guest/pathcanon.c・guest/pathcanon5.c の縦断試験 (五つの字の長さ 5 までの全ての並び)。
 
 use super::{BACKSLASH, COLON, DOT, Part, is_root, letter, part_of};
 

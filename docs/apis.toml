@@ -7443,7 +7443,7 @@ module = "shlwapi"
 name = "PathCanonicalizeW"
 contract = "`.` と `..` を畳んだ道筋を書いて TRUE。空になれば `\\`、`X:` だけになれば `X:\\` にし、終わりの点を落とす。長さが 260 以上なら結果を空にして FALSE と ERROR_FILENAME_EXCED_RANGE。NULL は FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = ["ShlwapiCase::UnmeasuredVerbatimUnc", "ShlwapiCase::UnreadablePath", "ShlwapiCase::UnwritablePath"]
-verified = ["pathcanon.golden: (6 種の字の長さ 0 から 4 の全ての文字列と手で選んだ文字列の、答え・結果・最後のエラー)", "pathcanon.golden: null.path, null.result"]
+verified = ["pathcanon.golden: (5 種の字の長さ 0 から 4 の全ての文字列と手で選んだ文字列の、答え・結果・最後のエラー)", "pathcanon5.golden: (5 種の字の長さ 5 の全ての文字列の、答えと結果)", "pathcanon.golden: null.path, null.result"]
 
 [[api]]
 module = "shlwapi"

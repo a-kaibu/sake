@@ -1350,6 +1350,8 @@ sake::guests owndc::any_working_host_matches_windows
 sake::guests owndc::the_default_host_matches_windows
 sake::guests palette::any_working_host_matches_windows
 sake::guests palette::the_default_host_matches_windows
+sake::guests pathcanon5::any_working_host_matches_windows
+sake::guests pathcanon5::the_default_host_matches_windows
 sake::guests pathcanon::any_working_host_matches_windows
 sake::guests pathcanon::the_default_host_matches_windows
 sake::guests pathgrid::the_default_host_matches_windows

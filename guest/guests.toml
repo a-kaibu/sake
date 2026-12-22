@@ -2624,6 +2624,11 @@ about = "shlwapi の PathCanonicalizeW と PathFileExistsW のゲスト (`guest/
 golden = true
 
 [[guest]]
+name = "pathcanon5"
+about = "PathCanonicalizeW の、五つの字の長さ 5 の全ての並びのゲスト (`guest/pathcanon5.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
 name = "fullpathw"
 about = "GetFullPathNameW の、ドライブ・デバイス・UNC・`.` と `..`・終わりの点と空白のゲスト (`guest/fullpathw.c`、体験版 35b2)。"
 golden = true
