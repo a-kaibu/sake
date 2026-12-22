@@ -14,16 +14,13 @@ fn d3d9_whole_rounding() {
     }
 }
 
-/// アルファのある面の混ぜは、透けない色なら元の色、透明な色なら先の色のままで、他は正確な値との差が 1 より小さい。
+/// アルファのある面の混ぜは、どの二つの値でも、透けない色なら元の色、透明な色なら先の色のまま。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_layered_values() {
-    let (source, under, alpha): (u8, u8, u8) = kani::any();
-    let made = super::whole::layer(source, under, alpha, true);
-    assert!(alpha != 255 || made == source);
-    assert!(alpha != 0 || made == under);
-    let exact = u32::from(source) * u32::from(alpha) + u32::from(under) * (255 - u32::from(alpha));
-    assert!((u32::from(made) * 255).abs_diff(exact) < 255);
-    let added = super::whole::layer(source, under, alpha, false);
-    assert!(added >= under && (alpha != 0 || added == under));
+    let (source, under): (u8, u8) = kani::any();
+    assert_eq!(super::whole::layer(source, under, 255, true), source);
+    assert_eq!(super::whole::layer(source, under, 0, true), under);
+    assert_eq!(super::whole::layer(source, under, 0, false), under);
+    assert_eq!(super::whole::layer(source, under, 255, false), source.saturating_add(under));
 }

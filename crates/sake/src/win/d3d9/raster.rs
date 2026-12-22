@@ -443,6 +443,22 @@ mod tests {
         }
     }
 
+    /// アルファのある面の混ぜは、正確な値との差が 1 より小さい。
+    #[test]
+    fn layered_values_stay_next_to_the_exact_ones() {
+        for alpha in 0..=u8::MAX {
+            for source in (alpha % 3..=u8::MAX).step_by(3) {
+                for under in (source % 5..=u8::MAX).step_by(5) {
+                    let [value, below, share] = [source, under, alpha].map(u32::from);
+                    let over = value * share + below * (255 - share);
+                    assert!((u32::from(whole::layer(source, under, alpha, true)) * 255).abs_diff(over) < 255, "{source} {under} {alpha}");
+                    let glow = (value * share + below * 255).min(255 * 255);
+                    assert!((u32::from(whole::layer(source, under, alpha, false)) * 255).abs_diff(glow) < 255, "{source} {under} {alpha}");
+                }
+            }
+        }
+    }
+
     /// 位置 (`x`, `y`) (1/256 画素) の頂点。
     fn corner((x, y): (i64, i64)) -> Corner {
         Corner { x, y, place: [0.0; 2], color: [0; 4], glow: [0; 4], uv: [0.0; 2] }

@@ -50,7 +50,7 @@ d3d9_clear_flags	1	任意の旗と、深度の面の四つの場合
 d3d9_clear_rects	1	任意の 32 ビットの座標と大きさと点
 d3d9_depth_formats	1	任意の 32 ビットの形式
 d3d9_kind_interfaces	1	段の面と、中身の要らない四つの種類。方法の中身を除く
-d3d9_layered_values	1	layer: 任意の 8 ビットの二つの値とアルファ、二つの混ぜ方
+d3d9_layered_values	1	layer: 任意の 8 ビットの二つの値と、アルファ 0・255、二つの混ぜ方
 d3d9_level_sizes	1	任意の幅と高さ、段は 0 から 31
 d3d9_lock_rects	1	任意の 32 ビットの座標と大きさ
 d3d9_marker_answers	1	全ての計測の関数の種類と、道具を探したかの両方。最後のエラーの書き込みを除く

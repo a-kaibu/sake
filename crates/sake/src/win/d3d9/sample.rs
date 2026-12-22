@@ -1,6 +1,6 @@
 //! テクスチャの標本: 座標の平面、繰り返しと端の止め方、点と線形の混ぜ。
 //!
-//! CI の Windows の描画装置 (Microsoft Basic Render Driver) の規則 (guest/d3d9coord.golden の全ての画素と、guest/d3d9draw.golden
+//! CI の Windows の描画装置 (Microsoft Basic Render Driver) の規則 (guest/d3d9coord.golden・d3d9point.golden の全ての画素と、guest/d3d9draw.golden
 //! の面の全体のハッシュと一致):
 //! - 座標は頂点でテクセルの単位にしてから、三頂点の平面を単精度で求め、画素の中心の 0.5 を足した位置で読む。計算の順も
 //!   規則の内で、画素の端数の丸めがこの順で決まる。

@@ -52,7 +52,7 @@ pub(super) fn paint(dye: &Dye, texel: Channels<u8>, blend: Blend, under: Channel
 /// 8 ビットの値 `source` と `under` を、アルファ `alpha` の割合で混ぜた A8R8G8B8 の面の値。`fades` なら先の値を残りの割合だけ残す。
 ///
 /// # 契約
-/// - 後: 値を 256 倍、割合を 257 倍した 16 ビットどうしの積の上の 16 ビットの和を、256 分の 1 へ四捨五入して 255 で止めた値。`fades` なら透けない色は `source`、透明な色は `under` で、正確な値との差は 1 より小さい @kani(d3d9_layered_values) @test(sake::guests d3d9shade::the_default_host_matches_windows)
+/// - 後: 値を 256 倍、割合を 257 倍した 16 ビットどうしの積の上の 16 ビットの和を、256 分の 1 へ四捨五入して 255 で止めた値。`fades` なら透けない色は `source`、透明な色は `under` で、正確な値との差は 1 より小さい @kani(d3d9_layered_values) @test(layered_values_stay_next_to_the_exact_ones) @test(sake::guests d3d9shade::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれも 8 ビット
 #[flux_rs::spec(fn(u8, u8, u8, bool) -> u8)]

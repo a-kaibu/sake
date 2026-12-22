@@ -13,6 +13,7 @@ sake win::api::tests::every_api_is_found_where_the_tables_put_it
 sake win::api::tests::every_dll_is_named_back
 sake win::api::tests::every_ordinal_names_an_api
 sake win::api::tests::names_are_unique_within_a_module
+sake win::d3d9::raster::tests::layered_values_stay_next_to_the_exact_ones
 sake win::d3d9::raster::tests::neighbours_share_every_pixel_exactly_once
 sake win::d3d9::raster::tests::whole_texels_match_the_single_precision_colors
 sake win::d3d9::shader::tests::only_sound_shaders_are_taken
@@ -978,15 +979,14 @@ sake::guests d3d9caps::any_working_host_matches_windows
 sake::guests d3d9caps::the_default_host_matches_windows
 sake::guests d3d9coord::the_default_host_matches_windows
 sake::guests d3d9draw::the_default_host_matches_windows
-sake::guests d3d9frame::any_working_host_matches_windows
 sake::guests d3d9frame::the_default_host_matches_windows
 sake::guests d3d9init::any_working_host_matches_windows
 sake::guests d3d9init::the_default_host_matches_windows
 sake::guests d3d9perf::any_working_host_matches_windows
 sake::guests d3d9perf::the_default_host_matches_windows
+sake::guests d3d9point::the_default_host_matches_windows
 sake::guests d3d9pure::any_working_host_matches_windows
 sake::guests d3d9pure::the_default_host_matches_windows
-sake::guests d3d9shade::any_working_host_matches_windows
 sake::guests d3d9shade::the_default_host_matches_windows
 sake::guests d3d9state::any_working_host_matches_windows
 sake::guests d3d9state::the_default_host_matches_windows

@@ -2641,7 +2641,13 @@ golden = true
 
 [[guest]]
 name = "d3d9coord"
-about = "Direct3D 9 のテクスチャ座標の補間の端数のゲスト (`guest/d3d9coord.c`、体験版 47d8)。読み返した面の全ての画素を行と列の両方に走査するので一度の実行が重く (偽のホストの既定で 10 秒、8 通りの振る舞いで 90 秒)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+about = "Direct3D 9 のテクスチャ座標の補間の端数 (2 の冪の大きさの絵の線形の標本) のゲスト (`guest/d3d9coord.c`、体験版 47d8)。読み返した面の全ての画素を行と列の両方に走査するので一度の実行が重く (偽のホストの既定で 8 秒、8 通りの振る舞いで 60 秒)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "d3d9point"
+about = "Direct3D 9 のテクスチャ座標の補間の端数 (2 の冪でない大きさの線形の標本と、点の標本) のゲスト (`guest/d3d9point.c`、体験版 47d8)。読み返した面の全ての画素を行と列の両方に走査するので一度の実行が重く (偽のホストの既定で 8 秒、8 通りの振る舞いで 60 秒)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
 behaviors = false
 
@@ -2678,8 +2684,9 @@ golden = true
 
 [[guest]]
 name = "d3d9frame"
-about = "描く先のテクスチャと CreateRenderTarget の面へ DrawPrimitiveUP で描き、StretchRect で裏の面へ写す Direct3D 9 のゲスト (`guest/d3d9frame.c`、体験版 e155)。"
+about = "描く先のテクスチャと CreateRenderTarget の面へ DrawPrimitiveUP で描き、StretchRect で裏の面へ写す Direct3D 9 のゲスト (`guest/d3d9frame.c`、体験版 e155)。 読み返した面の全ての画素の要約を取るので一度の実行が重く (偽のホストの既定で 4 秒、8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
+behaviors = false
 
 [[guest]]
 name = "dsdup8"
@@ -2688,8 +2695,9 @@ golden = true
 
 [[guest]]
 name = "d3d9shade"
-about = "Direct3D 9 の ps_1_1 の作成と、頂点のアルファの混ぜ、左上だけの視野の A8R8G8B8 のテクスチャへの描画のゲスト (`guest/d3d9shade.c`、体験版 e155)。"
+about = "Direct3D 9 の ps_1_1 の作成と、頂点のアルファの混ぜ、左上だけの視野の A8R8G8B8 のテクスチャへの描画のゲスト (`guest/d3d9shade.c`、体験版 e155)。 読み返した面の全ての画素の要約を取るので一度の実行が重く (偽のホストの既定で 12 秒、8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
+behaviors = false
 
 [[guest]]
 name = "d3d9view"
