@@ -92,6 +92,8 @@ static const char *const PATHS[] = {
     "c:\\a.ht#b", "c:\\.htm#b", "c:.htm#b", "\\\\s\\a.htm#b", "\\\\s\\a#b", "c:/a.htm#b", "file://c:\\a.htm#b", "file:\\\\\\c:\\a", "file:///c:\\a#b",
     "file:c:\\a", "file:/c:\\a", "file://s\\a", "file:////s/a", "FILE://\\\\s\\a", "c:\\a\\..\\b", "c:\\..\\b", "c:\\a\\.\\b", "c:\\a\\b\\..", "\\\\s\\..\\b",
     "c:\\%41", "c:\\%zz", "c:\\a b\\c", "c:\\a?b?c", "c:|\\a", "c|\\a", "c:\\ a", "c:\\a ", "c:\\\\a", "\\\\?\\c:\\a", "\\\\.\\a", "\\\\s", "\\\\s\\", "\\\\\\a",
+    "\\\\\b|", "\\\\\b|b", "\\\\\b|\\c", "\\\\\b|b#c", "\\\\\b|b.htm#c", "\\\\\b|b?c", "\\\\\b||", "\\\\\b\b|b", "\\\\\b\t|b", "\\\\\t\b|b", "\\\\a\b|b", "\\\\s\\\b|b",
+    "\\\\\b:b", "\\\\\b|/..", "\\\\\b|\\.", "c:\\\b|b", "c:\b|b", "c:\\a\b|", "\\\\\\\\\b|b", "\\\\a|b", "\\\\\t||b", "\\\\\a|b", "\\\\ |b", "\\\\s|b\\c",
 };
 static const char *const NAMES[] = {
     "ftp", "http", "gopher", "mailto", "news", "nntp", "telnet", "wais", "file", "mk", "https", "shell", "snews", "local", "javascript", "vbscript",
