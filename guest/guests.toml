@@ -3447,6 +3447,53 @@ about = "音の圧縮の流れの引数ごとの答え、頭の印の移り変�
 golden = true
 
 [[guest]]
+name = "vectored"
+about = "ベクタ化された例外のハンドラと続ける時のハンドラ (AddVectoredExceptionHandler・AddVectoredContinueHandler) の順・答え・取り外しのゲスト (`guest/vectored.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "filemapro"
+about = "ファイルを裏に持つ読むだけと書くまで共有の写像 (CreateFileMappingA・W) の中身・WriteFile との一貫性・残る間に変えるときの答えのゲスト (`guest/filemapro.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "clipboard"
+about = "クリップボードの縦断シナリオのゲスト (`guest/clipboard.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clipboard2"
+about = "クリップボードの作られた文字の形式の中身・手・見る窓の鎖のゲスト (`guest/clipboard2.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d7twice"
+about = "一つの DirectDraw の本体に IDirect3D7 を何度も問い合わせるゲスト (`guest/d3d7twice.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "d3d7halcopy"
+about = "Direct3D 7 の HAL と RGB の装置で、同じ大きさのテクスチャを四角で描画先へ写すゲスト (`guest/d3d7halcopy.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "exportsdi"
+about = "dinput.dll・dinput8.dll が export する名前を全て書くゲスト (`guest/exportsdi.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "ddhold"
+about = "DirectDraw の本体から作った面・クリッパ・色表・装置・頂点バッファが、本体のインターフェイスの参照をいくつ持つかのゲスト (`guest/ddhold.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
 name = "onceaccel"
 about = "プロセスで最初の GetSystemMetrics の準備をアクセラレータの関数が済ませないかを確かめるゲスト (`guest/onceaccel.c`)。"
 golden = true

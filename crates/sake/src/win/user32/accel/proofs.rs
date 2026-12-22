@@ -1,6 +1,6 @@
 //! アクセラレータのキーの合い方と、WM_CHAR の文字の読み方の、任意の値についての性質。
 
-use super::{FALT, FCONTROL, FSHIFT, FVIRTKEY, Input, JAPANESE_DEFAULT, NEVER_TYPED, Row, japanese_units, matches, typed_bytes};
+use super::{FALT, FCONTROL, FSHIFT, FVIRTKEY, Input, JAPANESE_DEFAULT, NEVER_TYPED, Row, first_match, japanese_units, matches, typed_bytes};
 use crate::run::CodePage;
 use crate::win::kernel32::codepage::cp932;
 
@@ -39,7 +39,7 @@ fn user_accel_japanese_pair() {
 /// 任意の wParam: 上位の 16 ビットは読むバイトを変えない。日本語の設定の WM_CHAR だけは、最上位のビットが立てばどの文字でもなく、上位のバイトが
 /// あればそこから読む。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(3)]
 fn user_accel_typed_bytes() {
     let (wparam, system): (u32, bool) = kani::any();
     let japanese: bool = kani::any();
@@ -51,4 +51,16 @@ fn user_accel_typed_bytes() {
     } else {
         assert_eq!(read, Some([low, high]));
     }
+}
+
+/// 任意の二行・キー・修飾: 番号は表の順で最初に合う行のもの。どちらも合わなければ無い。
+#[kani::proof]
+#[kani::unwind(4)]
+fn user_accelerator_first_match() {
+    let any_row = || Row { flags: kani::any(), key: kani::any(), cmd: kani::any() };
+    let rows = [any_row(), any_row()];
+    let (value, held, typed): (u32, u8, bool) = kani::any();
+    let input = if typed { Input::Char(value) } else { Input::Virtual(value) };
+    let expected = if matches(rows[0], input, held) { Some(rows[0].cmd) } else { matches(rows[1], input, held).then_some(rows[1].cmd) };
+    assert_eq!(first_match(&rows, input, held), expected);
 }

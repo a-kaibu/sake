@@ -117,6 +117,23 @@ fn matches(row: Row, input: Input, held: u8) -> bool {
     }
 }
 
+/// 押している修飾のキー `held` の下で、キー `input` に合う最初の行の番号。
+///
+/// # 契約
+/// - 拒む: 合う行が無ければ `None`
+/// - 後: 表の順で最初の、[`matches`] の行の番号 @kani(user_accelerator_first_match) @test(sake::guests translateaccel::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 表はどの長さでも (順に比べるだけ)
+#[flux_rs::spec(fn(&[Row], Input, u8) -> Option<u16>)]
+fn first_match(rows: &[Row], input: Input, held: u8) -> Option<u16> {
+    for row in rows {
+        if matches(*row, input, held) {
+            return Some(row.cmd);
+        }
+    }
+    None
+}
+
 /// 932 の二バイト `bytes` の、UTF-16 の二つの単位 (足りない単位は 0)。
 ///
 /// # 契約
@@ -351,11 +368,11 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg):
     };
     let keys = ctx.dll().queues.get(&at.thread).map(|queue| &queue.keys);
     let held = [(VK_SHIFT, FSHIFT), (VK_CONTROL, FCONTROL), (VK_MENU, FALT)].iter().fold(0, |held, &(vk, flag)| if keys.is_some_and(|keys| keys.down(vk)) { held | flag } else { held });
-    let Some(cmd) = input.and_then(|input| rows.iter().find(|row| matches(**row, input, held))).map(|row| row.cmd) else {
+    let Some(cmd) = input.and_then(|input| first_match(rows, input, held)) else {
         return Ok(Reply::Return(0));
     };
     if window.thread != at.thread {
-        return Err(unsupported(api, User32Case::OtherThreadWindow));
+        return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
     let minimized = window.style & WS_MINIMIZE != 0;
     let target = Hwnd(hwnd);
