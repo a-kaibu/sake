@@ -2856,6 +2856,11 @@ about = "WebBrowser の部品を、読み込みの知らせの前と後で閉じ
 golden = true
 
 [[guest]]
+name = "webaway"
+about = "見える親の中の WebBrowser の部品からフォーカスを移し、部品を閉じて放すゲスト (`guest/webaway.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
 name = "stringsort"
 about = "記号を文字と同じに並べる SORT_STRINGSORT の CompareStringA・LCMapStringA を問うゲスト (`guest/stringsort.c`、体験版 2061)。"
 codepage = 1252
