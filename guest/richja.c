@@ -21,10 +21,13 @@ static void positions(void) {
     DWORD length = (DWORD)SendMessageA(rich, 0x000Eu, 0, 0);
     DWORD i;
     line("length", length);
+    line("selected", (DWORD)SendMessageA(rich, EM_GETSEL, 0, 0));
     for (i = 0; i <= length; i++) {
         POINT at = {-1, -1};
-        SendMessageA(rich, EM_POSFROMCHAR, (WPARAM)&at, (LPARAM)i);
+        DWORD answer = (DWORD)SendMessageA(rich, EM_POSFROMCHAR, (WPARAM)&at, (LPARAM)i);
         put_hex(i);
+        put(" ");
+        put_hex(answer);
         put(" ");
         put_hex((DWORD)at.x);
         put(",");

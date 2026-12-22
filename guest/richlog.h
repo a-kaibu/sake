@@ -83,6 +83,13 @@ static void add_line(const char *text) {
     line("format.pitch", format.pitch);
     put("format.face=");
     put(format.face);
+    put("\r\nformat.rest=");
+    for (i = (DWORD)(format.face - (char *)&format); raw[i] != 0; i++) {
+    }
+    for (; i < sizeof format; i++) {
+        put(" ");
+        put_hex(raw[i]);
+    }
     put("\r\n");
     format.charset = 0;
     format.mask = CFM_BOLD;
