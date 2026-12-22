@@ -5,8 +5,8 @@ use sake_cpu::exec::Gate;
 use sake_guestmem::backing::Backing;
 use sake_meter::{Frame, Meter, Phase};
 
-use super::stages::{Heads, lift};
 use super::{Broken, Engine, Tier, Translator};
+use crate::compiler::Shape;
 use crate::translate::Block;
 
 /// 一つの module にまとめて読み込むブロックの数の上限。V8 の module ごとの固定費は 16 個ほどまとめるとほぼ
@@ -20,19 +20,24 @@ impl<E, M> Translator<E, M> {
     /// 上限まで (翻訳する入口は数えるのをやめた時に warm から外れている)。
     ///
     /// # 契約
-    /// - 後: warm の入口を番地の順に、batch が BATCH_MOST 個になるまで最適化の段で翻訳し、バイト数の合計が limits.bytes 以下に収まるものを batch に足して cold と warm から外す。翻訳できない入口は warm から外す (cold には残る) @test(warm_entries_are_loaded_in_one_module) @test(a_batch_holds_at_most_batch_most_blocks) @test(random_programs_run_the_same_when_batched)
-    /// - 変える: bus, meter, self.cold, self.warm, self.heads, self.stats, batch
-    pub(super) fn add_warm<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, gate: Option<Gate>, batch: &mut Vec<(Block, Tier)>, meter: &mut R) {
-        let limit = self.profile.block_limit;
-        let heads = self.heads.get_or_insert_with(|| Heads::new(limit));
+    /// - 後: warm の入口を番地の順に、batch が BATCH_MOST 個になるまで最適化の段で `shape` の形で翻訳し、バイト数の合計が limits.bytes 以下に収まるものを batch に足して cold と warm から外す。翻訳できない入口と、`shape` でない形になる入口 (覚えているか、作って分かった) は warm から外す (cold には残る) @test(warm_entries_are_loaded_in_one_module) @test(a_batch_holds_at_most_batch_most_blocks) @test(random_programs_run_the_same_when_batched)
+    /// - 変える: bus, meter, self.cold, self.warm, self.shapes, self.heads, self.stats, batch
+    pub(super) fn add_warm<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, gate: Option<Gate>, shape: Shape, batch: &mut Vec<(Block, Tier)>, meter: &mut R) {
         let mut bytes: usize = batch.iter().map(|(block, _)| block.wasm.len()).sum();
         while batch.len() < BATCH_MOST {
             let Some(next) = self.warm.pop_first() else { break };
-            let Ok(block) = lift(bus, next, gate, &heads.optimized, &mut self.stats, meter) else { continue };
+            // 80 ビットの形で作る入口は頭が違い、他の形の module に入らない (自分の回数が届いたときに翻訳する)。
+            if self.remembered(next, shape) != shape {
+                continue;
+            }
+            let Ok((block, made)) = self.build(bus, next, gate, shape, meter) else { continue };
+            if made != shape {
+                continue;
+            }
             let Some(total) = bytes.checked_add(block.wasm.len()).filter(|total| *total <= self.limits.bytes) else { continue };
             bytes = total;
             self.cold.remove(&next);
-            batch.push((block, Tier::Optimized));
+            batch.push((block, Tier::Optimized(shape)));
         }
     }
 

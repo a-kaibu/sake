@@ -21,6 +21,16 @@
 #
 # 新しい crate は、ここへ足してから作る。
 
+[component.sake-arm64]
+about = "Arm64 (AArch64、EL0) の命令の意味と参照実行器。OS・ホスト・kome を知らない"
+dependencies = ["flux-rs", "sake-isa"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-isa]
 about = "CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲"
 dependencies = ["flux-rs"]
@@ -54,6 +64,16 @@ process_globals = []
 [component.sake-guestmem]
 about = "ゲストのメモリの約束: 頁の大きさ、内容を置く領域、頁の世代、速い経路の表の配置。実行時と翻訳器が共に使う"
 dependencies = ["flux-rs", "sake-cpu"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-files]
+about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
+dependencies = ["flux-rs"]
 unsafe = false
 host_io = []
 io_paths = []

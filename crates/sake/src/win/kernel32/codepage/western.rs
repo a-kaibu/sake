@@ -11,15 +11,15 @@ const WESTERN_HIGH: [(u16, u8); 27] = [
 /// UTF-16 の一文字の、1252 のバイト (表のそのままの対応だけ。最も近い文字への置き換えはしない)。
 ///
 /// # 契約
-/// - 拒む: 1252 の表に無い文字 (U+0080 から U+009F の制御文字、表の外の文字) は `None`
-/// - 後: ASCII と U+00A0 から U+00FF はそのままの値、表の 27 文字は 0x80 から 0x9F のバイト @test(sake::guests loadstr::the_default_host_matches_windows)
+/// - 拒む: 1252 の表に無い文字 (U+0080 から U+009F の、下の五つでない制御文字と、表の外の文字) は `None`
+/// - 後: ASCII と U+00A0 から U+00FF と、バイトに文字の無い U+0081・U+008D・U+008F・U+0090・U+009D はそのままの値、表の 27 文字は 0x80 から 0x9F のバイト ([`western_unit`] の逆) @kani(codepage_western_round_trip) @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::guests urlchars::the_default_host_matches_windows)
 #[must_use]
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u16) -> Option<u8>)]
 pub(crate) fn western(unit: u16) -> Option<u8> {
     match unit {
-        0..=0x7F | 0xA0..=0xFF => u8::try_from(unit).ok(),
+        0..=0x7F | 0x81 | 0x8D | 0x8F | 0x90 | 0x9D | 0xA0..=0xFF => u8::try_from(unit).ok(),
         _ => WESTERN_HIGH.iter().find(|(wide, _)| *wide == unit).map(|(_, byte)| *byte),
     }
 }
@@ -29,7 +29,7 @@ include!(concat!(env!("OUT_DIR"), "/bestfit_table.rs"));
 /// UTF-16 の一文字の、似た文字への置き換えもする 1252 のバイト (WideCharToMultiByte の既定の変換)。
 ///
 /// # 契約
-/// - 拒む: U+0080 から U+009F の制御文字と、組になって一文字を表すサロゲート (Windows で測っていない) は `None`
+/// - 拒む: U+0080 から U+009F の、[`western`] に無い制御文字と、組になって一文字を表すサロゲート (Windows で測っていない) は `None`
 /// - 後: 表の文字は [`western`]、似た文字のあるものはそのバイト (guest/bestfit.golden)、他は `?` @test(western_fit_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
@@ -64,7 +64,7 @@ mod tests {
     /// 1252 の似た文字: 表の文字はそのまま、表に無い文字は測った文字か `?`、測っていない単位は拒む。
     #[test]
     fn western_fit_matches_windows() {
-        for (unit, byte) in [(0x41, Some(b'A')), (0xE9, Some(0xE9)), (0x20AC, Some(0x80)), (0x0100, Some(b'A')), (0xFF41, Some(b'a')), (0x3042, Some(b'?')), (0x81, None), (0xD800, None), (0xDFFF, None)] {
+        for (unit, byte) in [(0x41, Some(b'A')), (0xE9, Some(0xE9)), (0x20AC, Some(0x80)), (0x0100, Some(b'A')), (0xFF41, Some(b'a')), (0x3042, Some(b'?')), (0x80, None), (0x81, Some(0x81)), (0x9F, None), (0xD800, None), (0xDFFF, None)] {
             assert_eq!(super::western_fit(unit), byte, "{unit:#06x}");
         }
         for (unit, byte) in super::WESTERN_HIGH {

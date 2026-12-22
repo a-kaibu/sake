@@ -185,3 +185,9 @@ covered_by = [
     "crates/sake-x64/tests/iced.rs#every_two_byte_opcode_and_modrm_agrees_with_iced",
     "checks/x86-oracle/tests/oracle/x64.rs#random_instructions_match_the_cpu",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake-arm64/src/proofs/spec.rs"
+reason = "checks/arm64-oracle/isla.sh が公式の Arm のモデルから書き出す式の一覧で、命令の語ごとの小さな関数が並ぶだけ。手で直さず、製品には入らない"
+covered_by = ["crates/sake-arm64/src/proofs.rs#sums_agree_with_the_model_of_arm"]
