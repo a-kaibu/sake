@@ -7,7 +7,7 @@
 # - Node のホストの試験のため、先に sake_node.wasm を作る (wasm32-unknown-unknown)。
 # - 走った試験の名前 (binary と試験の名前) の集まりは docs/tests.txt と同じでなければならない。
 #   消えた試験があれば失敗し (試験を減らして速くしない。一つ消して別の一つを足しても見つける)、
-#   増えた試験は docs/tests.txt に足す。
+#   増えた試験は docs/tests.txt に足す。本物の Arm の Linux だけにある試験は docs/tests-arm64.txt にあり、arm64-linux.sh が照合する。
 # - 時間で落とすのは、一つの試験の上限 (.config/nextest.toml の terminate-after、止まった試験を見つける)
 #   だけ。全体の時間は遅い試験と一緒に出すが、正しさの試験を全体の時間で落とさない: 走る機械の混み具合で
 #   変わる時間で正しさの判定が揺れ、試験を足せなくなる (レビュー c874c9f §4)。速さの退行は、比べる条件を

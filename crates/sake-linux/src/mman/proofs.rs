@@ -13,3 +13,14 @@ fn linux_page_protection() {
     assert_eq!(prot.allows(Access::Execute), bits & 4 != 0);
     assert_eq!(prot.allows(Access::Read), bits & 7 != 0);
 }
+
+/// 利用者の番地の範囲の任意の先頭について、大きなページの境に揃えた番地は、先頭より上で 2 MiB 以内にある境。
+#[kani::proof]
+#[kani::unwind(1)]
+fn linux_huge_page_boundary() {
+    let start: u64 = kani::any();
+    kani::assume(start <= 1 << 48);
+    let huge = 0x20_0000;
+    let aligned = super::highest_aligned(start, huge);
+    assert!(aligned > start && aligned - start <= huge && aligned & (huge - 1) == 0);
+}
