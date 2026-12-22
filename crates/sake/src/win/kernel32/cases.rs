@@ -75,6 +75,8 @@ cases! {
         AddressInBuiltinDll = "互換層の DLL か境界の入口の中のアドレス",
         PinnedLoadedDll = "import に無い互換層の DLL を GetModuleHandleExW で留める",
         ContendedResourceSection = "旗 RESOURCE_TYPE のクリティカルセクションで待つ",
+        FiberElsewhere = "他のスレッドの上で動いているか、動いていたスレッドの終わったファイバー",
+        FiberUnknown = "作っていないか消したファイバーの番地",
         FlsIndexZero = "FLS の番号 0",
         FlsReuseAfterTop = "FLS の番号が上限に着いた後の、放した小さい番号の再利用",
         ForcedDebugInfo = "InitializeCriticalSectionEx の RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO",

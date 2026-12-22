@@ -72,10 +72,22 @@ impl Dye {
     /// 篩型で絞らない: 値はどの値でも (掛けて足すだけ)
     #[flux_rs::spec(fn(Self, [f32; _]) -> [f32; _])]
     fn on(self, [blue, green, red, alpha]: Channels<f32>) -> Channels<f32> {
-        let [tint_blue, tint_green, tint_red, kept] = shares(self.tint);
-        let [glow_blue, glow_green, glow_red, own] = shares(self.glow);
+        let [tint_blue, tint_green, tint_red, _] = shares(self.tint);
+        let [glow_blue, glow_green, glow_red, _] = shares(self.glow);
         let lit = |value: f32, tint: f32, glow: f32| (value * tint + glow).min(1.0);
-        [lit(blue, tint_blue, glow_blue), lit(green, tint_green, glow_green), lit(red, tint_red, glow_red), lit(alpha, kept, own)]
+        [lit(blue, tint_blue, glow_blue), lit(green, tint_green, glow_green), lit(red, tint_red, glow_red), self.opacity(alpha)]
+    }
+
+    /// 標本のアルファ `alpha` (1 が全て) から求めるアルファ。
+    ///
+    /// # 契約
+    /// - 後: 掛ける値と足す値のアルファを、掛けてから足して 1 で止めた値 @test(tested_texels_match_the_single_precision_alphas) @test(sake::guests d3d9alpha::the_default_host_matches_windows) @test(sake::guests d3d9pal::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (掛けて足すだけ)
+    #[flux_rs::spec(fn(Self, f32) -> f32)]
+    fn opacity(self, alpha: f32) -> f32 {
+        let ([_, _, _, kept], [_, _, _, own]) = (self.tint, self.glow);
+        (alpha * share(kept) + share(own)).min(1.0)
     }
 
     /// 四つ目のバイトを使わないテクセルに掛ける値。
@@ -112,8 +124,7 @@ fn enough(alpha: f32, floor: Option<u8>) -> bool {
 fn passing(dye: Dye, floor: u8) -> [bool; 256] {
     let mut table = [false; 256];
     for (value, drawn) in (0..=u8::MAX).zip(&mut table) {
-        let [_, _, _, alpha] = dye.on(shares([value; 4]));
-        *drawn = enough(alpha, Some(floor));
+        *drawn = enough(dye.opacity(share(value)), Some(floor));
     }
     table
 }

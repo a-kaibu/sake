@@ -1,0 +1,98 @@
+fiber: start
+thread.fiber_data=0x00001e00
+thread.is_fiber returned=0x00000000 error=0x00001234
+thread.to_thread returned=0x00000000 error=0x00000501
+thread.convert.flags2 returned=0x00000000 error=0x00000057
+thread.convert.flags80000000 returned=0x00000000 error=0x00000057
+convert returned=0x00000001 error=0x00001234
+convert.current=0x00000001
+convert.data=0x00005151
+convert.is_fiber returned=0x00000001 error=0x00001234
+convert.again returned=0x00000000 error=0x00000500
+convert.again.data=0x00005151
+convert.back returned=0x00000001 error=0x00001234
+convert.back.fiber_data=0x00000000
+convert.back.is_fiber returned=0x00000000 error=0x00001234
+convert.back.again returned=0x00000000 error=0x00000501
+convert.float returned=0x00000001 error=0x00001234
+home.stack inside=0x00000001 reserved=0x00100000
+create returned=0x00000001 error=0x00001234
+create.data=0x00006161
+create.current=0x00000001
+inside.error=0x00000066
+inside.parameter=0x00006161
+inside.data=0x00006262
+inside.stack inside=0x00000001 reserved=0x00100000
+inside.is_fiber returned=0x00000001 error=0x00001234
+inside.tls=0x00003333
+inside.fls returned=0x00000000 error=0x00000057
+inside.raise.code=0xc0000005
+inside.escaped=0x00000001
+inside.head_after=0x00000001
+home.error=0x00000077
+home.fls=0x00001111
+home.head_same=0x00000001
+home.current=0x00000001
+home.stack.back inside=0x00000001 reserved=0x00100000
+inside.again.error=0x00000088
+inside.again.fls=0x00002222
+self returned=0x00000001 error=0x00001234
+cleanup value=0x00002222 at_home=0x00000001
+delete returned=0x00000001 error=0x00001234
+delete.home_fls=0x00001111
+cleanup value=0x00001111 at_home=0x00000001
+cleanup value=0x000000b2 at_home=0x00000001
+cleanup value=0x000000a1 at_home=0x00000001
+cleanup value=0x000000c3 at_home=0x00000001
+fls.free returned=0x00000001 error=0x00001234
+fls.deleted returned=0x00000000 error=0x00001234
+size.0.0 returned=0x00000001 error=0x00001234
+size.0.0 inside=0x00000001 reserved=0x00100000
+size.1000.20000 returned=0x00000001 error=0x00001234
+size.1000.20000 inside=0x00000001 reserved=0x00020000
+size.0.12345 returned=0x00000001 error=0x00001234
+size.0.12345 inside=0x00000001 reserved=0x00020000
+size.30000.20000 returned=0x00000001 error=0x00001234
+size.30000.20000 inside=0x00000001 reserved=0x00100000
+size.0.200000 returned=0x00000001 error=0x00001234
+size.0.200000 inside=0x00000001 reserved=0x00200000
+size.180000.0 returned=0x00000001 error=0x00001234
+size.180000.0 inside=0x00000001 reserved=0x00200000
+size.0.7fff0000 returned=0x00000000 error=0x000001e7
+size.0.ffffffff returned=0x00000000 error=0x00000057
+flags.2 returned=0x00000000 error=0x00000057
+flags.10000 returned=0x00000000 error=0x00000057
+plain.180000 returned=0x00000001 error=0x00001234
+plain.180000 inside=0x00000001 reserved=0x00200000
+float.none.start x87=0x0000007f sse=0x00003f80
+float.none.home x87=0x00000c7f sse=0x00007f80
+float.none.again x87=0x0000047f sse=0x00005f80
+float.none.home.again x87=0x0000047f sse=0x00005f80
+float.fiber.start x87=0x0000027f sse=0x00001f80
+float.fiber.home x87=0x00000c7f sse=0x00007f80
+float.fiber.again x87=0x00000c7f sse=0x00007f80
+float.fiber.home.again x87=0x00000c7f sse=0x00007f80
+float.home.start x87=0x0000007f sse=0x00003f80
+float.home.home x87=0x0000007f sse=0x00003f80
+float.home.again x87=0x0000047f sse=0x00005f80
+float.home.home.again x87=0x0000047f sse=0x00005f80
+float.both.start x87=0x0000027f sse=0x00001f80
+float.both.home x87=0x0000007f sse=0x00003f80
+float.both.again x87=0x00000c7f sse=0x00007f80
+float.both.home.again x87=0x0000047f sse=0x00005f80
+end.returns waited=0x00000000 code=0x00000000
+end.deletes_itself waited=0x00000000 code=0x00000001
+end.deletes_home waited=0x00000000 code=0x00000001
+end.stays_fiber waited=0x00000000 code=0x00000099
+travel.moved=0x00000001
+travel.fls=0x00004444
+travel.tls=0x00005555
+travel waited=0x00000000 code=0x00000044
+cleanup value=0x00004444 at_home=0x00000001
+thread.switch escaped=0x00000001 code=0xc0000005 kind=0x00000001 address=0x000000b8
+never.switch escaped=0x00000001 code=0xc0000005 kind=0x00000001 address=0x00001eb8
+never waited=0x00000000 code=0x00000055
+cleanup value=0x00007002 at_home=0x00000000
+cleanup value=0x00007001 at_home=0x00000000
+order.free returned=0x00000001 error=0x00001234
+fiber: end

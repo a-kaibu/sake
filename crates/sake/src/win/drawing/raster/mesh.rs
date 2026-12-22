@@ -61,10 +61,8 @@ fn least([a, b, c]: [[f32; 2]; 3]) -> usize {
     let before = |[x, y]: [f32; 2], [other_x, other_y]: [f32; 2]| x < other_x || (x == other_x && y < other_y);
     if before(c, a) && before(c, b) {
         2
-    } else if before(b, a) {
-        1
     } else {
-        0
+        usize::from(before(b, a))
     }
 }
 

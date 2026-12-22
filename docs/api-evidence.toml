@@ -355,7 +355,7 @@ apis = [
     "d3d9!IDirect3DShaderValidator9::AddRef", "d3d9!IDirect3DShaderValidator9::Release", "d3d9!IDirect3DStateBlock9::AddRef", "d3d9!IDirect3DStateBlock9::Release",
     "d3d9!IDirect3DSurface9::AddRef", "d3d9!IDirect3DSurface9::Release", "d3d9!IDirect3DTexture9::AddRef", "d3d9!IDirect3DTexture9::Release",
     "d3d9!IDirect3DVertexBuffer9::AddRef", "d3d9!IDirect3DVertexBuffer9::Release", "d3d9!IDirect3DVertexDeclaration9::AddRef", "d3d9!IDirect3DVertexDeclaration9::Release",
-    "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release",
+    "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release", "d3d9!IDirect3DVertexShader9::AddRef", "d3d9!IDirect3DVertexShader9::Release",
 ]
 clauses = []
 kani = "d3d9_reference_counts"
@@ -381,7 +381,8 @@ apis = [
     "d3d9!IDirect3DTexture9::GetLevelCount", "d3d9!IDirect3DTexture9::GetLevelDesc", "d3d9!IDirect3DTexture9::GetSurfaceLevel", "d3d9!IDirect3DTexture9::GetType",
     "d3d9!IDirect3DTexture9::LockRect", "d3d9!IDirect3DTexture9::UnlockRect", "d3d9!IDirect3DVertexBuffer9::GetDesc", "d3d9!IDirect3DVertexBuffer9::GetType",
     "d3d9!IDirect3DVertexBuffer9::Lock", "d3d9!IDirect3DVertexBuffer9::Unlock", "d3d9!IDirect3DDevice9::CreateRenderTarget", "d3d9!IDirect3DDevice9::GetAvailableTextureMem",
-    "d3d9!IDirect3DDevice9::StretchRect",
+    "d3d9!IDirect3DDevice9::StretchRect", "d3d9!IDirect3DPixelShader9::GetDevice", "d3d9!IDirect3DPixelShader9::GetFunction", "d3d9!IDirect3DVertexShader9::GetDevice",
+    "d3d9!IDirect3DVertexShader9::GetFunction",
 ]
 clauses = []
 kani = "d3d9_kind_interfaces"
@@ -881,6 +882,18 @@ apis = ["d3d9!IDirect3DDevice9::Clear"]
 clauses = []
 kani = "d3d9_clear_rects"
 domain = "矩形と描く先の重なり"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::CreatePixelShader", "d3d9!IDirect3DDevice9::CreateVertexShader", "d3d9!IDirect3DShaderValidator9::Instruction"]
+clauses = []
+kani = "d3d9_operand_counts"
+domain = "任意の命令の語と四つの版の、後に続く語の数。命令ごとの規則は guest/d3d9rule.c と guest/d3d9make.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::CreatePixelShader", "d3d9!IDirect3DDevice9::CreateVertexShader", "d3d9!IDirect3DShaderValidator9::Instruction"]
+clauses = []
+kani = "d3d9_register_words"
+domain = "任意のレジスタの語の分け方"
 
 [[check]]
 apis = ["d3d9!IDirect3DDevice9::CreatePixelShader"]
@@ -1684,6 +1697,12 @@ kani = "gdi_dib_section_rest"
 domain = "全ての DIB"
 
 [[check]]
+apis = ["gdi32!GetObjectA"]
+clauses = []
+kani = "gdi_handle_families"
+domain = "ハンドルの番号に入れた種類と、消したオブジェクトの種類の読み取り。種類ごとの答えは guest/gdigone.c の縦断試験"
+
+[[check]]
 apis = ["gdi32!GetOutlineTextMetricsA"]
 clauses = []
 kani = "gdi_outline_fits"
@@ -2241,6 +2260,27 @@ test = "sake::guests gdipgfx::the_default_host_matches_windows"
 domain = "1/16 画素の位置の全 i32"
 
 [[check]]
+apis = ["gdiplus!GdipMeasureString"]
+clauses = []
+kani = "gdiplus_text_breaks"
+test = "sake::guests gdipbrk::the_default_host_matches_windows"
+domain = "全ての種類の組と、空白の有無 (Kind::splits)"
+
+[[check]]
+apis = ["gdiplus!GdipMeasureString"]
+clauses = []
+kani = "gdiplus_text_rooms"
+test = "sake::guests gdipmeas::the_default_host_matches_windows"
+domain = "幅の全てのビット列と、書体の全ての高さ (Ruler::room)"
+
+[[check]]
+apis = ["gdiplus!GdipMeasureString"]
+clauses = []
+kani = "gdiplus_text_tabs"
+test = "sake::guests gdiplay::the_default_host_matches_windows"
+domain = "二つのタブの位置と最後の間隔と今の位置の、256 までの全ての組 (Tabs::after)"
+
+[[check]]
 apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix", "gdiplus!GdipInvertMatrix", "gdiplus!GdipTransformMatrixPoints", "gdiplus!GdipTransformMatrixPointsI", "gdiplus!GdipVectorTransformMatrixPoints", "gdiplus!GdipVectorTransformMatrixPointsI", "gdiplus!GdipIsMatrixInvertible", "gdiplus!GdipIsMatrixIdentity", "gdiplus!GdipIsMatrixEqual"]
 clauses = []
 kani = "gdiplus_nan_operands"
@@ -2470,6 +2510,18 @@ kani = "sort_order_follows_primary_weights"
 domain = "主の重みだけの一文字がキーに足すものは主の重みだけで違い、大文字は小文字と同じ主の重み。キーの比べ方は guest/sortkey.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!ConvertFiberToThread", "kernel32!ConvertThreadToFiber", "kernel32!ConvertThreadToFiberEx", "kernel32!IsThreadAFiber"]
+clauses = []
+kani = "fiber_conversion"
+domain = "今のファイバーの有無と番地、フラグの全ての値"
+
+[[check]]
+apis = ["kernel32!ConvertThreadToFiber", "kernel32!ConvertThreadToFiberEx", "kernel32!CreateFiberEx"]
+clauses = []
+kani = "fiber_flags"
+domain = "フラグの全ての値"
+
+[[check]]
 apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
@@ -2488,10 +2540,16 @@ kani = "directory_security_fields"
 domain = "CreateDirectory と CreateThread のセキュリティ属性の記述子の欄"
 
 [[check]]
-apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA", "kernel32!OpenEventA"]
+apis = ["kernel32!CreateEventA", "kernel32!CreateEventW", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA", "kernel32!OpenEventA"]
 clauses = []
 kani = "object_name_namespaces"
-domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/semname.c の縦断試験。"
+domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/eventw.c・guest/semname.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CreateFiber", "kernel32!CreateFiberEx"]
+clauses = []
+kani = "fiber_stack_sizes"
+domain = "確定と予約の大きさの全ての値と、ヘッダの全ての値"
 
 [[check]]
 apis = ["kernel32!CreateFileA", "kernel32!CreateFileW"]
@@ -2579,6 +2637,12 @@ apis = ["kernel32!CreateWaitableTimerA"]
 clauses = []
 kani = "waitable_signal_mode"
 domain = "手動か自動かの合図の種類"
+
+[[check]]
+apis = ["kernel32!DeleteFiber", "kernel32!SwitchToFiber"]
+clauses = []
+kani = "fiber_acts"
+domain = "渡されたファイバーの様子の全ての場合"
 
 [[check]]
 apis = ["kernel32!DeleteFileA", "kernel32!RemoveDirectoryA"]
@@ -3272,6 +3336,12 @@ kani = "waitable_expiry_on_the_grid"
 domain = "期限から時計の割り込みへの切り上げ"
 
 [[check]]
+apis = ["kernel32!SwitchToFiber"]
+clauses = []
+kani = "fiber_floats"
+domain = "制御の値を持つかと、x87・SSE の制御の値の全ての値"
+
+[[check]]
 apis = ["kernel32!SystemTimeToFileTime"]
 clauses = []
 kani = "system_time_fields"
@@ -3745,6 +3815,12 @@ apis = ["ole32!StringFromGUID2"]
 clauses = []
 kani = "ole_guid_text_capacity"
 domain = "入れ物の大きさの全ての 32 ビットの値。"
+
+[[check]]
+apis = ["oleaut32!OleLoadPicture"]
+clauses = []
+kani = "packed_header_rules"
+domain = "BMP の見出しの読み方。画素の並べ直しは単体の試験 only_the_measured_shape_is_read と guest/olebmp.c の縦断試験"
 
 [[check]]
 apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysFreeString"]
@@ -5200,16 +5276,16 @@ kani = "user_kept_style"
 domain = "GWL_STYLE で覚える様式。全ての様式と親の有無"
 
 [[check]]
-apis = ["user32!SetWindowLongA"]
+apis = ["user32!SetWindowLongA", "user32!SetWindowLongW"]
 clauses = []
-kani = "user_ex_style_rewrite"
-domain = "GWL_EXSTYLE の WS_EX_TOPMOST を足す形。全ての拡張様式の組。メッセージの列を除く"
+kani = "user_style_rewrite"
+domain = "GWL_STYLE の測った変化。全ての様式の組。メッセージの列を除く"
 
 [[check]]
 apis = ["user32!SetWindowLongA"]
 clauses = []
-kani = "user_style_rewrite"
-domain = "GWL_STYLE の測った変化。全ての様式の組。メッセージの列を除く"
+kani = "user_ex_style_rewrite"
+domain = "GWL_EXSTYLE の WS_EX_TOPMOST を足す形。全ての拡張様式の組。メッセージの列を除く"
 
 [[check]]
 apis = ["user32!SetWindowPos"]
@@ -5242,6 +5318,13 @@ domain = "SetWindowPos の枠を変える形"
 [[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
+kani = "user_framed_flags"
+test = "sake::guests restyle::the_default_host_matches_windows"
+domain = "隠れたウィンドウを置く旗。位置と大きさが替わるかの全ての組"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
 kani = "user_hidden_move"
 domain = "隠れたポップアップを旗 0 で動かす形と WM_WINDOWPOSCHANGED の旗"
 
@@ -5249,7 +5332,7 @@ domain = "隠れたポップアップを旗 0 で動かす形と WM_WINDOWPOSCHA
 apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "user_hidden_place_case"
-domain = "隠れたウィンドウの位置と大きさの変更。全ての様式と、見えるか・メニュー・クライアントの大きさの組"
+domain = "隠れたウィンドウの位置と大きさの変更。全ての様式と、見えるか・メニュー・クライアントの大きさ・活性かの組"
 
 [[check]]
 apis = ["user32!SetWindowPos"]

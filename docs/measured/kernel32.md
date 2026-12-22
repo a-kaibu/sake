@@ -15,6 +15,12 @@
 - 途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND (3)、在る名前は ERROR_ALREADY_EXISTS (183)。
 - 根 (`C:`・`C:\`) を作る答えは環境で分かれる: 利用者の実機 808 (日本語版、昇格無し) は ERROR_ALREADY_EXISTS (183)、CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED (5)。sake はゲームを動かす 808 に合わせ、golden には載せない。
 
+## CreateEventW (guest/eventw.golden、CI の Windows、2026-12-22、体験版 9e38)
+
+- 名前が UTF-16 なことの他は CreateEventA と同じ。A 版と W 版の同じ名前は同じイベントで、後から作るときの手動か自動と初めの状態は見ない。
+- 新しいイベントは最後のエラーを 0 にする。同じ名前があれば ERROR_ALREADY_EXISTS (183)、mutex の名前なら NULL と ERROR_INVALID_HANDLE (6)。空の名前は名前の無いイベントになる。
+- 手動と初めの状態の引数は 0 でなければ真 (2 でも)。
+
 ## CreateFileA の FILE_FLAG_WRITE_THROUGH (writethru.golden、808 実機、2026-12-22、体験版 4025)
 
 - 旗の無い開き方と、作成・書き込み・書き直し・切り詰めの答えも残る中身も同じ (FILE_ATTRIBUTE_NORMAL と共でも旗だけでも)。
@@ -299,6 +305,20 @@
   0x80000000) は答えを変えない。ブロックは動かない。
 - 値そのものはヒープの見出しと区画の並びで決まり、実行のたびに変わる。大きさを決めたヒープ (初め 0x1000、最大 0x10000) の作ったばかりの
   答えは 0xF000。
+
+## ファイバー (guest/fiber.golden・guest/fiberproc.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- スレッド環境の 0x10 は、一度もファイバーにしていないスレッドで 0x1E00、ファイバーなら記録の番地、ConvertFiberToThread の後は 0。記録の先頭は引数 (GetFiberData)。
+- どの関数も成功なら最後のエラーを変えない。もうファイバーなら 1280、ファイバーでなければ 1281、FIBER_FLAG_FLOAT_SWITCH の他のフラグは 87。
+- ファイバーごとなのはレジスタ・スタックの範囲・例外の登録・FLS。最後のエラーと TLS はスレッドのもの。作っただけのファイバーは FLS の欄を持たず、FlsGetValue は 87。
+- 関数が受け取る引数は作ったときの値で、始める前に記録の先頭を書き換えても変わらない (GetFiberData は書き換えた値)。
+- x87 と SSE の制御の値は、フラグの付いたファイバーだけが離れるときに覚え、続けるときに戻す。フラグの無いファイバーは前のファイバーの値のまま続ける。フラグの付いた新しいファイバーは 0x027F と 0x1F80 で始まる。
+- スタックの大きさの決め方は CreateThread と同じ。CreateFiber の大きさは確定する分。
+- ファイバーの関数が戻るとスレッドは終了コード 0、今のファイバーを DeleteFiber で消すと 1 で終わる。
+- DeleteFiber は眠っているファイバーの FLS の後始末を、呼んだスレッドの上で呼ぶ。FlsFree は全てのスレッドとファイバーの値の後始末を、欄を作った順 (最初に FlsSetValue した順) に呼ぶ。
+- 途中まで動いたファイバーは別のスレッドで続けられ、FLS は付いて行き TLS は新しいスレッドのもの。
+- ファイバーでないスレッドの SwitchToFiber は、スレッド環境の 0x10 の値 + 0xB8 への書き込みのアクセス違反 (戻した後は 0xB8、初めからスレッドなら 0x1EB8)。
+- ウィンドウの手続きの途中で切り替えてよく、それぞれの SendMessageA は、先に始めた方が先に終わっても自分の手続きの答えを受け取る。
 
 ## ファイルでない番号への ReadFile・WriteFile・SetEndOfFile (guest/filepseudo.golden、CI の Windows、2026-12-22、体験版 2037)
 
