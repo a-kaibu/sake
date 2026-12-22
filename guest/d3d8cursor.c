@@ -21,6 +21,7 @@ typedef struct {
 
 IMPORT BOOL WINAPI GetCursorInfo(SEEN *seen);
 IMPORT BOOL WINAPI GetIconInfo(HCURSOR cursor, PARTS *parts);
+IMPORT HCURSOR WINAPI CreateCursor(HINSTANCE instance, int x, int y, int w, int h, const void *and_plane, const void *xor_plane);
 IMPORT HCURSOR WINAPI GetCursor(void);
 IMPORT HCURSOR WINAPI SetCursor(HCURSOR cursor);
 IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
