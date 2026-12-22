@@ -1,5 +1,6 @@
 //! シグナルの設定: シグナルごとの動作 (rt_sigaction)、止めているシグナル (rt_sigprocmask)、別のスタック (sigaltstack)。
 
+use kome::AddrWidth;
 use sake_cpu::alu::low32;
 
 use crate::abi::Abi;
@@ -43,7 +44,10 @@ impl Action {
     #[must_use]
     #[flux_rs::spec(fn(Abi) -> usize{v: 12 <= v && v <= 32})]
     pub const fn record(abi: Abi) -> usize {
-        abi.word().wrapping_mul(3).wrapping_add(8)
+        match abi.width() {
+            AddrWidth::Bits32 => 20,
+            AddrWidth::Bits64 => 32,
+        }
     }
 
     /// メモリの並びから読む。
@@ -95,7 +99,10 @@ impl AltStack {
     #[must_use]
     #[flux_rs::spec(fn(Abi) -> usize{v: 12 <= v && v <= 32})]
     pub const fn record(abi: Abi) -> usize {
-        abi.word().wrapping_mul(3)
+        match abi.width() {
+            AddrWidth::Bits32 => 12,
+            AddrWidth::Bits64 => 24,
+        }
     }
 
     /// メモリの並びから読む。

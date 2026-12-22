@@ -304,18 +304,27 @@ mod arm64 {
             assert!(wrong.is_empty(), "{wrong}");
         }
 
+        /// `input` を渡す、無作為な操作の実行。
+        fn random(name: &str, exe: &'static [u8], input: Vec<u8>) -> Case {
+            Case { name: name.to_owned(), path: format!("/tmp/sake-arm64/{name}-random"), exe, arguments: Vec::new(), input }
+        }
+
         #[test]
-        fn random_operations_match_this_machine() {
-            for (name, exe) in [("memory", guests::MEMORY), ("memory-unmarked", guests::MEMORY_UNMARKED), ("signal", guests::SIGNAL)] {
-                place(&format!("/tmp/sake-arm64/{name}-random"), exe).unwrap();
+        fn random_memory_operations_match_this_machine() {
+            let programs = [("memory", guests::MEMORY), ("memory-unmarked", guests::MEMORY_UNMARKED)];
+            for (name, exe) in programs {
+                place(&random(name, exe, Vec::new()).path, exe).unwrap();
             }
-            let random = |name: &str, exe, input| Case { name: name.to_owned(), path: format!("/tmp/sake-arm64/{name}-random"), exe, arguments: Vec::new(), input };
-            proptest!(ProptestConfig::with_cases(400), |(operations in memory_operations(), marked in any::<bool>())| {
-                let (name, exe) = if marked { ("memory", guests::MEMORY) } else { ("memory-unmarked", guests::MEMORY_UNMARKED) };
+            proptest!(ProptestConfig::with_cases(400), |(operations in memory_operations(), (name, exe) in prop::sample::select(programs.to_vec()))| {
                 if let Some((seen, wanted)) = both(&random(name, exe, words(&operations))).unwrap() {
                     prop_assert_eq!(seen, wanted);
                 }
             });
+        }
+
+        #[test]
+        fn random_signal_operations_match_this_machine() {
+            place(&random("signal", guests::SIGNAL, Vec::new()).path, guests::SIGNAL).unwrap();
             proptest!(ProptestConfig::with_cases(400), |(operations in signal_operations())| {
                 let compared = both(&random("signal", guests::SIGNAL, words(&operations))).unwrap();
                 prop_assume!(compared.is_some());

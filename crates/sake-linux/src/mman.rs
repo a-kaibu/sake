@@ -481,8 +481,11 @@ impl<R: Region> ProcessMemory<R> {
         let bytes = page_up(len);
         let replaces = flags & MAP_FIXED_NOREPLACE == 0;
         let chosen = flags & MAP_FIXED != 0 || !replaces;
+        if bytes > self.abi.longest(self.lowest) {
+            return Err(Errno::NoMemory.into());
+        }
         // カーネルの中で失敗を表す値 (-4095 から -1) と同じ番地は、失敗として、そのままゲストへ返る。
-        if chosen && hint > ERRORS && bytes <= self.abi.task_end().saturating_sub(self.lowest) {
+        if chosen && hint > ERRORS {
             return Ok(hint);
         }
         let start = if chosen { self.fixed(hint, bytes)? } else { self.place_for(hint, bytes, flags & MAP_TYPE != MAP_SHARED)? };
@@ -575,9 +578,6 @@ impl<R: Region> ProcessMemory<R> {
     #[flux_rs::spec(fn(&Self, u64, u64, bool) -> Result<u64, Failure>)]
     fn place_for(&self, hint: u64, bytes: u64, private: bool) -> Result<u64, Failure> {
         let limit = self.abi.task_end();
-        if bytes > limit {
-            return Err(Errno::NoMemory.into());
-        }
         let hint = page_down(hint);
         if hint != 0 {
             let start = hint.max(self.raised);

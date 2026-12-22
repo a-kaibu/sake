@@ -133,6 +133,21 @@ impl Abi {
         }
     }
 
+    /// 番地を見る前に断られない、最も長いマッピングのバイト数。`lowest` は置ける最も低い番地。
+    ///
+    /// # 契約
+    /// - 後: i386 は利用者の番地の全て、Arm64 はそのうち `lowest` より上の長さ @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (引くだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, u64) -> u64)]
+    pub const fn longest(self, lowest: u64) -> u64 {
+        match self {
+            Abi::I386 => self.task_end(),
+            Abi::Arm64 => self.task_end().saturating_sub(lowest),
+        }
+    }
+
     /// C の `long` のバイト数。
     ///
     /// # 契約
