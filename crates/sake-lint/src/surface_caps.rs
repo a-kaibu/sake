@@ -35,7 +35,7 @@ impl<'ast> Visit<'ast> for Finds {
 /// 面の性質の値を、面の状態からでなく数で書かない。
 fn surface_caps(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under(DDRAW, ".rs") {
-        let Ok(file) = syn::parse_file(text) else { continue };
+        let Ok(file) = report.parsed(text) else { continue };
         let mut finds = Finds { found: Vec::new() };
         finds.visit_file(&file);
         for line in finds.found {
