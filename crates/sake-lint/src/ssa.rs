@@ -1,7 +1,7 @@
 //! Guest SSA の変換の約束 (docs/plan.md の E1): ブロックを変換する関数 (`&Block` を受け取って
 //! `Block` を返す公開の関数) は、どれも翻訳の検証の試験が z3 で前後の同値を確かめる。
 //!
-//! - 変換 `NAME` ごとに、試験 (tests/ssa/smt.rs) に `fn NAME_is_equivalent...` がある。
+//! - 変換 `NAME` ごとに、試験 (tests/ssa/smt.rs) に `fn NAME_is_equivalent_...` がある。
 //! - その試験の答えの照合は `unsat` (同値) を求める。
 //! - CI のジョブ test は試験の前に、週次の変異試験も、固定した版の z3 を入れる (scripts/ci/z3.sh)。
 
@@ -62,8 +62,8 @@ pub(crate) fn ssa_validated(repo: &Repo, report: &mut Report) {
             if !(line.contains("&Block") && line.contains("-> Block")) {
                 continue;
             }
-            if !tests.contains(&format!("fn {name}_is_equivalent")) {
-                report.add(path, at.saturating_add(1), format!("ブロックを変換する {name} の前後の同値を、{SMT_TESTS} の fn {name}_is_equivalent... が z3 で確かめていない"));
+            if !tests.contains(&format!("fn {name}_is_equivalent_")) {
+                report.add(path, at.saturating_add(1), format!("ブロックを変換する {name} の前後の同値を、{SMT_TESTS} の fn {name}_is_equivalent_... が z3 で確かめていない"));
             }
         }
     }
@@ -82,3 +82,13 @@ fn job_body(workflow: &str, job: &str) -> String {
 
 /// z3 への問い。
 pub(crate) const SMT_RS: &str = "crates/sake-ssa/src/smt.rs";
+
+/// 自己試験: 検証の無い変換を足す・検証の名前や答えの照合を変える・z3 を入れない。
+pub(crate) const VALIDATED_BREAKS: [fn(&mut Repo); 6] = [
+    |repo| repo.append("crates/sake-ssa/src/simplify.rs", "/// 二度の簡約。\npub fn twice(block: &Block) -> Block { simplify(&simplify(block)) }"),
+    |repo| repo.append("crates/sake-ssa/src/dedupe.rs", "/// 二度の削減。\npub fn twice<M: Isa>(block: &Block<M>) -> Block<M> { dedupe_loads(&dedupe_loads(block)) }"),
+    |repo| repo.edit(SMT_TESTS, |text| text.replace("fn simplify_is_equivalent_", "fn simplify_runs_")),
+    |repo| repo.edit(SMT_TESTS, |text| text.replace("assert_eq!(answer, \"unsat\"", "assert_ne!(answer, \"unknown\"")),
+    |repo| repo.edit(crate::rules::CI, |text| text.replace("scripts/ci/nextest.sh && scripts/ci/z3.sh", "scripts/ci/nextest.sh")),
+    |repo| repo.edit(crate::weekly::WEEKLY, |text| text.replace("          scripts/ci/z3.sh\n", "")),
+];

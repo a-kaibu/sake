@@ -1,7 +1,7 @@
 //! Node のホストの約束: Rust (crates/sake-node) と JavaScript (node/sake.mjs) の間の関数の名前と、
 //! 状態の記憶の位置が一致すること。違えば、読み込みの時か、ブロックを呼んだ時に初めて壊れる。
 
-use crate::{Repo, Report};
+use crate::{Repo, Report, Rule};
 
 /// JavaScript が与える関数の宣言。
 pub(crate) const IMPORTS_RS: &str = "crates/sake-node/src/imports.rs";
@@ -263,7 +263,7 @@ pub fn bench_gate(repo: &Repo, report: &mut Report) {
     if !sh.contains(BEFORE_COUNTS) || !sh.contains(AGAINST_BEFORE) {
         report.add(BENCH_SH, 1, "数のゲートが変更前の作業木で測った表と照らしていない (--update --table \"$before_counts\" と --table \"$before_counts\")");
     }
-    bench_time(repo, &ci, sh, report);
+    bench_time(repo, sh, report);
 }
 
 /// sake-bench が Cachegrind の下の実行を CPU の数だけ同時に動かす式 (一つずつ動かすと bench のジョブの大半が待ちになった)。
@@ -272,18 +272,12 @@ const PARALLEL_COUNTS: [&str; 2] = ["fn instructions(names: &[&str]) -> Result<V
 const BENCH_COMMAND: &str = "crates/sake-bench/src/command.rs";
 /// ゲートの効き目を確かめる実行が、測り直さずに上で測った値を使う引数。
 const MEASURED: &str = "--measured \"$result\"";
-/// 変更前の成果物を prepare.yml が残したキャッシュから使う行と、CI のキャッシュの読み書き。
-const BUILT_REUSE: &str = "cp \"$built/$base/sake\" \"$before_sake\"";
-const BUILT_RESTORE: &str = "key: sake-bench-built-${{ steps.base.outputs.sha }}";
-const PREPARE: &str = ".github/workflows/prepare.yml";
-/// main の全てのコミットで (走っている間に続けてマージしても飛ばさずに) 成果物を作り、残す。
-const BUILT_SAVE: [&str; 3] = ["on:\n  push:\n    branches: [main]\n\npermissions:", "        run: scripts/ci/bench-built.sh\n", "          key: sake-bench-built-${{ github.sha }}\n"];
-/// 性能のゲートも同じ台本で作る (作り方が違うと、前後の比較が設定の差を測る)。
-const BUILT_SAME: &str = "\nscripts/ci/bench-built.sh\n";
+/// 変更前と変更後を同じ作り方で作る輪。
+const BUILT_SAME: &str = "for tree in \"$before\" .; do\n    (cd \"$tree\" && CARGO_TARGET_DIR=\"$PWD/target\" cargo build -p sake-node --target wasm32-unknown-unknown --release --locked)\n    (cd \"$tree\" && CARGO_TARGET_DIR=\"$PWD/target\" cargo build -p sake-cli --release --locked)\ndone\n";
 
-/// bench のジョブの時間 (2026-12-20 こた「今後はbenchがネックに」): Cachegrind を同時に動かし、変更前の成果物を main の
-/// コミットごとに先に作った (prepare.yml) キャッシュから使い、ゲートの効き目の確認はシナリオを動かし直さない。
-fn bench_time(repo: &Repo, ci: &str, sh: &str, report: &mut Report) {
+/// bench のジョブの時間 (2026-12-20 こた「今後はbenchがネックに」): Cachegrind を同時に動かし、ゲートの効き目の確認は
+/// シナリオを動かし直さない。
+fn bench_time(repo: &Repo, sh: &str, report: &mut Report) {
     let command = repo.text(BENCH_COMMAND);
     if PARALLEL_COUNTS.iter().any(|needle| !command.contains(needle)) || command.contains("fn instructions(name: &str)") {
         report.add(BENCH_COMMAND, 1, "sake-bench が Cachegrind の下の実行を CPU の数だけ同時に動かしていない (fn instructions(names) と available_parallelism)");
@@ -297,12 +291,8 @@ fn bench_time(repo: &Repo, ci: &str, sh: &str, report: &mut Report) {
             report.add(BENCH_SH, at.saturating_add(1), "前後の比較の効き目の確認が全てのシナリオを測り直している。--ab-only で一つにする");
         }
     }
-    let prepare = repo.text(PREPARE);
-    if !sh.contains(BUILT_REUSE) || !sh.contains(BUILT_SAME) || !ci.contains(BUILT_RESTORE) {
-        report.add(BENCH_SH, 1, "変更前の sake_node.wasm と sake を prepare.yml が残したキャッシュ (sake-bench-built-<sha>) から使っていないか、変更後を同じ台本 (bench-built.sh) で作っていない");
-    }
-    if BUILT_SAVE.iter().any(|needle| !prepare.contains(needle)) || prepare.contains("concurrency:") {
-        report.add(PREPARE, 1, "main の全てのコミットの sake_node.wasm と sake をキャッシュ (sake-bench-built-<sha>) に残していない (無いと、bench のジョブごとに 3 分かけて変更前を作り直す)");
+    if !sh.contains(BUILT_SAME) {
+        report.add(BENCH_SH, 1, "変更前と変更後の sake_node.wasm と sake を同じ作り方で作っていない (作り方が違うと、前後の比較が設定の差を測る)");
     }
 }
 
@@ -321,19 +311,9 @@ pub(crate) fn every_ab_slowed(repo: &mut Repo) {
     repo.edit(BENCH_SH, |text| text.replace(" --ab-only headless_v8", ""));
 }
 
-/// 自己試験: main のコミットの成果物を残さない。
-pub(crate) fn unsaved_built(repo: &mut Repo) {
-    repo.edit(PREPARE, |text| text.replace("key: sake-bench-built-${{ github.sha }}", "key: sake-bench-built-none"));
-}
-
-/// 自己試験: 続けてマージしたコミットの成果物を飛ばす。
-pub(crate) fn skipped_built(repo: &mut Repo) {
-    repo.edit(PREPARE, |text| text.replace("\njobs:\n", "\nconcurrency:\n  group: prepare\n\njobs:\n"));
-}
-
 /// 自己試験: 変更後を、変更前と違う作り方で作る。
 pub(crate) fn built_differently(repo: &mut Repo) {
-    repo.edit(BENCH_SH, |text| text.replace(BUILT_SAME, "\ncargo build --locked -p sake-cli\n"));
+    repo.edit(BENCH_SH, |text| text.replace("for tree in \"$before\" .; do", "for tree in \"$before\"; do"));
 }
 
 /// リポジトリに置かない数の表 (以前の置き場所)。
@@ -436,3 +416,27 @@ pub(crate) fn storage_code(repo: &mut Repo) {
 pub(crate) fn state_size(repo: &mut Repo) {
     repo.edit(SAKE_MJS, |text| text.replace("const STATE_LEN = 444;", "const STATE_LEN = 108;"));
 }
+
+/// 規則。
+pub(crate) const BENCH_RULE: Rule = Rule {
+    id: "bench-gate", kind: crate::Kind::Structure,
+    about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が測る内訳 (プロセスの RSS・V8 のヒープ・線形メモリ・実行器・guest・JIT) の全てに上限を持ち (中にある内訳は合計で二度数えない)、記憶は繰り返した回の最大と比べ、時間は変更前と同じ機械で交互に測った比で確かめ、数の表はリポジトリに置かず変更前の作業木で測った数と照らし、--update は契約を確かめてから基準を書き直す。ジョブの時間のため、Cachegrind は CPU の数だけ同時に動かし、変更前の成果物は main のコミットごとに先に作ったキャッシュから使い、ゲートの効き目の確認はシナリオを動かし直さない",
+    check: bench_gate,
+    breaks: &[
+        no_bench_job,
+        no_jit_budget,
+        |repo| repo.edit(BUDGET, |text| text.replace(&["\"guest\": { \"max_bytes\": 536870912, \"wit", "hin\": \"runtime\""].concat(), "\"guest\": { \"max_bytes\": 536870912")),
+        last_run_memory,
+        no_ab,
+        update_before_contracts,
+        |repo| repo.edit(BENCH, |text| text.replace(&["\"speed", "ups\": ["].concat(), "\"ratios\": [")),
+        absolute_time_gate,
+        no_counts_gate,
+        committed_counts,
+        counts_not_from_before,
+        serial_counts,
+        remeasured_gate_check,
+        every_ab_slowed,
+        built_differently,
+    ],
+};

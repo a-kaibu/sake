@@ -39,6 +39,8 @@ mod emit;
 mod exports;
 #[path = "build/fontlist.rs"]
 mod fontlist;
+#[path = "build/fontnames.rs"]
+mod fontnames;
 #[path = "build/literal.rs"]
 mod literal;
 #[path = "build/bestfit.rs"]
@@ -215,6 +217,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::write(out.join("palette_table.rs"), literal::readable(&table))?;
     emit(&out, &guest.join("bestfit.golden"), "bestfit_table.rs", bestfit::generate)?;
     emit(&out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;
+    emit(&out, &guest.join("fontnames.932.txt"), "fontnames_table.rs", fontnames::generate)?;
     let stock = guest.join("stock.golden");
     let table = indexed::stock_objects(&fs::read_to_string(&stock)?).map_err(|error| format!("{}: {error}", stock.display()))?;
     fs::write(out.join("stock_table.rs"), literal::readable(&table))?;
@@ -240,6 +243,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let menu_files = menu_tables(&guest, &out, &measured)?;
     let localesex = guest.join("localesex.golden");
     emit(&out, &localesex, "locale_names_table.rs", localenames::generate)?;
+    let localealt = guest.join("localealt.golden");
+    emit(&out, &localealt, "locale_alternates_table.rs", localenames::alternates)?;
     let localedef = guest.join("localedef.golden");
     emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
@@ -253,7 +258,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
+    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localealt, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);

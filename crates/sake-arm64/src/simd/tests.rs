@@ -1,5 +1,6 @@
 extern crate std;
 
+use crate::fp::Precision;
 use std::vec;
 
 use super::*;
@@ -67,6 +68,9 @@ proptest! {
         for index in 0..count {
             prop_assert_eq!(get(changed, lane, index), if index == at { one & ones(lane.bits()) } else { get(value, lane, index) });
             prop_assert_eq!(get(splat(lane, one), lane, index), one & ones(lane.bits()));
+        }
+        for precision in [Precision::Half, Precision::Single, Precision::Double] {
+            prop_assert_eq!(Lane::of(precision).bits(), precision.bits());
         }
     }
 

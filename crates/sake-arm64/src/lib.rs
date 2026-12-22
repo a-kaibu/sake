@@ -36,7 +36,7 @@ mod proofs;
 pub mod simd;
 pub mod state;
 
-pub use self::state::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg};
+pub use self::state::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg, untagged};
 
 #[cfg(test)]
 extern crate alloc;

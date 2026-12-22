@@ -3,7 +3,8 @@
 use super::{Reveal, SWP_SHOW, reveal_case};
 use crate::win::cases::User32Case;
 use crate::win::user32::frame::{WS_CAPTION, WS_POPUP};
-use crate::win::user32::place::{HWND_NOTOPMOST, Presence, WS_CHILD};
+use crate::win::user32::family::WS_CHILD;
+use crate::win::user32::place::{HWND_NOTOPMOST, Presence};
 
 /// 測った形 (HWND_NOTOPMOST・0x43・題名の欄のあるメニューの無い重なるウィンドウ) だけを受け、隠れていて他のアプリが前面なら見せ、
 /// 見えて前面なら知らせるだけ。

@@ -10,8 +10,8 @@ type-complexity-threshold = 400
 arithmetic-side-effects-allowed = [
     "win::d3dx9::math::float::Single",
     "win::d3dx9::math::float::Wide",
-    "win::gdiplus::real::Real",
-    "win::gdiplus::real::double::Double",
+    "win::real::Real",
+    "win::real::double::Double",
 ]
 # 型・API の禁止は clippy で書く (lint の文字列の検査ではなく、名前の解決で当てる)。sake-lint の
 # clippy-disallowed が、ここに全ての欄があることを確かめる。
@@ -94,4 +94,6 @@ disallowed-methods = [
     { path = "std::string::String::from_utf16_lossy", reason = "対になっていないサロゲートを U+FFFD にして別の文字列にする。sake::text::Wtf8 を使う" },
     { path = "char::decode_utf16", reason = "対になっていないサロゲートを誤りか U+FFFD にする。sake::text::Wtf8::code_points を使う" },
     { path = "core::char::decode_utf16", reason = "対になっていないサロゲートを誤りか U+FFFD にする。sake::text::Wtf8::code_points を使う" },
+    # 伸ばすたびに全体を写す (ゲストのメモリの領域が、確保のたびに数十 MB を写していた)。
+    { path = "std::vec::Vec::try_reserve_exact", reason = "少しずつ伸ばすと毎回全体を写す。try_reserve を使う" },
 ]

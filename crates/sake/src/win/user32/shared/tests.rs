@@ -23,7 +23,7 @@ pub(in crate::win::user32) fn window(window: Rect, ex_style: u32, family: Family
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: crate::text::Wide::default(), user_data: 0,
         extra: Vec::new(), life: Life::Alive, visible: false, update: crate::win::gdi32::surface::Region::default(), erase: false, unerased: false,
         canvas: crate::win::user32::canvas::Canvas::default(),
-        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, ime_status_open: false, border: crate::win::user32::Border::Raw, deactivations: 0, props: Vec::new(), menu: None, icons: crate::win::user32::winicon::WindowIcons::NONE, system_menu: None,
+        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, ime_status_open: false, border: crate::win::user32::Border::Raw, deactivations: 0, props: Vec::new(), menu: None, scroll: None, icons: crate::win::user32::winicon::WindowIcons::NONE, system_menu: None,
         shutdown_reason: false, family, children, role: Role::Guest,
     }
 }
@@ -110,8 +110,17 @@ fn a_child_row_maps_pixel_by_pixel() {
                         let (cx, cy) = (x - across, y - down);
                         pixel(if inside(cx, cy, size) { cy * size.0 + cx + 1000 } else { y * root_size.0 + x + 1 })
                     }).collect();
+                    let mut covered = surface.clone();
                     shared.lower(&mut surface, &drawn);
                     assert_eq!(surface, expected);
+                    let mut last = None;
+                    shared.rows(&mut covered, |y, left, to| {
+                        assert!(last < Some(y), "行は上から順に一度ずつ");
+                        last = Some(y);
+                        let from = (y * usize::try_from(size.0).unwrap() + left) * 4;
+                        to.copy_from_slice(&drawn[from..from + to.len()]);
+                    });
+                    assert_eq!(covered, expected);
                 }
             }
         }
@@ -144,4 +153,27 @@ fn a_child_draws_on_the_surface_the_host_sees() {
     assert_eq!(user.take_drawn(Hwnd(2)), Some(expected));
     assert_eq!(user.take_drawn(Hwnd(2)), None);
     assert_eq!(user.draw(Hwnd(6), |_| Ok::<(), u8>(())), None);
+    // 全ての画素を直に書く道も、同じ面の同じ所に書いて印を付ける。子の二行目は親の面の外なので呼ばれない。
+    let mut calls = Vec::new();
+    assert_eq!(user.cover(Hwnd(4), |row, left, pixels| { calls.push((row, left, pixels.len())); pixels.fill(6); }), Some(()));
+    let mut expected = vec![0; 24];
+    expected[8..12].fill(6);
+    assert_eq!((user.take_drawn(Hwnd(2)), calls), (Some(expected), vec![(0, 0, 4)]));
+    assert_eq!(user.cover(Hwnd(2), |_, _, pixels| pixels.fill(1)), Some(()));
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(vec![1; 24]));
+    assert_eq!(user.cover(Hwnd(6), |_, _, _| {}), None);
+}
+
+/// 見せた後で場所か大きさの変わった面は、描いてあれば同じ画素をもう一度渡し、描いていなければ渡さない。
+#[test]
+fn a_moved_form_is_shown_again() {
+    let mut user = User::new(crate::run::Screen::Xga);
+    user.windows.insert(Hwnd(2), window(rect(0, 0, 1, 1), 0, Family::Top, Vec::new()));
+    user.redraw_same(Hwnd(2));
+    user.redraw_same(Hwnd(4));
+    assert_eq!(user.take_drawn(Hwnd(2)), None);
+    assert_eq!(user.draw(Hwnd(2), |pixels| { pixels.fill(7); Ok::<(), u8>(()) }), Some(Ok(())));
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(vec![7; 4]));
+    user.redraw_same(Hwnd(2));
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(vec![7; 4]));
 }

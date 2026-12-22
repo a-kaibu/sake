@@ -6,7 +6,7 @@ use core::fmt::Write;
 
 use sake_arm64::exec::{Exit, Trap, step};
 use sake_arm64::fp::{Control, Status};
-use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg};
+use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg, untagged};
 use sake_harness::Rng;
 use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
 
@@ -96,11 +96,13 @@ impl Numbers {
             2 => self.below(0x1000).wrapping_add(READ_ONLY),
             _ => self.below(0x1E00).wrapping_add(DATA + 0x100),
         };
-        match self.below(6) {
+        let at = match self.below(6) {
             0 => at,
             1 => at & !7,
             _ => at & !15,
-        }
+        };
+        // 上の 8 ビットの札は、番地の選び方に使われない。
+        if self.below(8) == 0 { at | self.next() << 56 } else { at }
     }
 }
 
@@ -194,7 +196,7 @@ impl Machine {
             // 半分は、比べる値をメモリと等しくする。
             let mut memory = [0; 16];
             for (offset, byte) in (0u64..).zip(&mut memory) {
-                *byte = self.byte(at.wrapping_add(offset)).unwrap_or(0);
+                *byte = self.byte(untagged(at.wrapping_add(offset))).unwrap_or(0);
             }
             let whole = u128::from_le_bytes(memory);
             let rs = field(word, 16, 5);

@@ -434,6 +434,7 @@ dependencies = [
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
+ "sake-isa",
  "sake-jit",
  "sake-meter",
  "sake-mpeg1",
@@ -489,9 +490,12 @@ dependencies = [
  "flux-rs",
  "sake",
  "sake-bench",
+ "sake-files",
+ "sake-guestmem",
  "sake-harness",
  "sake-host-native",
  "sake-linux",
+ "sake-mac",
  "sake-meter",
  "sake-prof",
  "sake-testkit",
@@ -537,15 +541,18 @@ name = "sake-guestmem"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
- "sake-cpu",
+ "sake-isa",
 ]
 
 [[package]]
 name = "sake-harness"
 version = "0.1.0"
 dependencies = [
+ "sake-arm64",
  "sake-cpu",
  "sake-guestmem",
+ "sake-isa",
+ "sake-x64",
 ]
 
 [[package]]
@@ -619,10 +626,29 @@ dependencies = [
  "sake-harness",
  "sake-host-fake",
  "sake-jit",
+ "sake-process",
  "sake-runner",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
+]
+
+[[package]]
+name = "sake-mac"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake",
+ "sake-cpu",
+ "sake-files",
+ "sake-guestmem",
+ "sake-host-fake",
+ "sake-macho",
+ "sake-process",
+ "sake-testkit",
+ "sake-x64",
 ]
 
 [[package]]
@@ -633,6 +659,7 @@ dependencies = [
  "object",
  "proptest",
  "sake-guestmem",
+ "sake-testkit",
 ]
 
 [[package]]
@@ -665,6 +692,18 @@ dependencies = [
  "sake-meter",
  "sake-testkit",
  "sake-wasm",
+]
+
+[[package]]
+name = "sake-process"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake",
+ "sake-guestmem",
+ "sake-isa",
 ]
 
 [[package]]
@@ -708,9 +747,12 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-arm64",
  "sake-cpu",
  "sake-harness",
+ "sake-isa",
  "sake-testkit",
+ "sake-x64",
 ]
 
 [[package]]
@@ -729,12 +771,15 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-arm64",
  "sake-cpu",
  "sake-guestmem",
  "sake-harness",
+ "sake-isa",
  "sake-meter",
  "sake-ssa",
  "sake-wasmi",
+ "sake-x64",
  "wasm-encoder",
  "wasmi",
  "wasmparser 0.263.0",
@@ -747,6 +792,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-guestmem",
+ "sake-isa",
  "sake-wasm",
  "wasmi",
 ]

@@ -61,6 +61,9 @@ GdipDeletePen@4
 GdipDeleteRegion@4
 GdipDeleteStringFormat@4
 GdipDisposeImage@4
+GdipDrawLineI@24
+GdipFillRectangle@24
+GdipFillRectangleI@24
 GdipFlush@8
 GdipFree@4
 GdipGetAdjustableArrowCapFillState@8

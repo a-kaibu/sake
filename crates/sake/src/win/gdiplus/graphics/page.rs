@@ -4,7 +4,7 @@
 mod proofs;
 
 use crate::win::division::ceil_div;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 /// 受け取る倍率の下の境 (1e-9 に最も近い単精度の数)。この値も拒む。
 const LEAST_SCALE: Real = Real::from_bits(0x3089_705f);
@@ -47,7 +47,7 @@ impl Unit {
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(u32) -> Option<Unit>)]
-    pub(super) const fn of(raw: u32) -> Option<Unit> {
+    pub(in crate::win::gdiplus) const fn of(raw: u32) -> Option<Unit> {
         match raw {
             1 => Some(Unit::Display),
             2 => Some(Unit::Pixel),
@@ -80,9 +80,9 @@ impl Unit {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win::gdiplus) struct Page {
     /// 単位。
-    pub(super) unit: Unit,
+    pub(in crate::win::gdiplus) unit: Unit,
     /// 倍率。
-    pub(super) scale: Real,
+    pub(in crate::win::gdiplus) scale: Real,
 }
 
 impl Page {
@@ -134,7 +134,7 @@ impl Page {
 ///
 /// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn(Real) -> i32)]
-fn first_pixel(at: Real) -> i32 {
+pub(in crate::win::gdiplus) fn first_pixel(at: Real) -> i32 {
     raised((at * FINE).to_int().cast_signed())
 }
 

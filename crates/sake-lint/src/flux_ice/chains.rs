@@ -24,6 +24,11 @@
 //! - 借りた先を分ける match の腕の中で、同じ借りた先へ入れる (`match *slot { Some((seen, value)) if seen == *raw => value,
 //!   Some(_) | None => { .. *slot = Some((*raw, value)); value } }`): 同じく「error jumping to join point」で止まった (画素の行の
 //!   覚えた色、gdi32/draw/pixel.rs)。写した値を if で分け、入れるのは分けた後にする。
+//! - スライスを閉包で続く並びに分けて回す (`for run in colors.chunk_by(|a, b| ..)`): projections.rs が「impossible case reached」で止まった
+//!   (16 ビットの色の散らし方、gdiplus/paint/sixteen.rs、PR #275)。先頭と続く数から、残りのスライスを進める。
+//!   鍵を比べてから map で写す形 (gdi32/draw/scale_copy.rs) は止まらない。
+//! - 欄の `Some` を、次の行の条件と一緒に分けた後に同じ欄へ入れる (`if let Some((key, answer)) = self.last` と `&& key == ..` の後の
+//!   `self.last = ..`): 「error jumping to join point」で止まった (前の画素の答え、gdiplus/paint/mix.rs、PR #275)。欄を変数へ写す。
 //! - スライスを閉包で区切りごとに分ける (`place.split_inclusive(|&unit| is_slash(unit))`): projections.rs が
 //!   「impossible case reached」で止まった (PR #237 の flux の失敗、shlwapi/url/rules.rs)。位置を進める while で切り出す。
 //! - 文字列の単位の後に、スライスの写しを続けて集める (`scheme.encode_utf16().chain(url.iter().skip(skip).copied())`): 同じ所が
@@ -42,6 +47,9 @@ fn chained(line: &str) -> Option<&'static str> {
     }
     if line.contains(".into_iter().flatten().copied()") {
         return Some("Option の並びを平らにして写すと Flux が ICE で止まる (impossible case reached。if let と for 文で積む)");
+    }
+    if line.trim_start().starts_with("for ") && line.contains(".chunk_by(|") {
+        return Some("スライスを閉包で続く並びに分けて回すと Flux が ICE で止まる (impossible case reached。先頭と続く数から残りのスライスを進める)");
     }
     if line.contains(".split_inclusive(|") {
         return Some("スライスを閉包で区切りごとに分けると Flux が ICE で止まる (impossible case reached。位置を進める while で切り出す)");
@@ -107,7 +115,8 @@ fn reassigned_in_nested_loop(lines: &[&str]) -> Vec<usize> {
 /// 欄の `Some` を分けた後、同じ関数の中で同じ欄へ入れる行の番号。
 ///
 /// # 契約
-/// - 後: 「let 名前 = if let Some(..) = 欄 {」か、`self` から三つより深い欄を分ける「if let Some(..) = self.欄 {」の行のうち、
+/// - 後: 「let 名前 = if let Some(..) = 欄 {」か、次の行に条件の続く「if let Some(..) = 欄」か、`self` から三つより深い欄を分ける
+///   「if let Some(..) = self.欄 {」の行のうち、
 ///   関数の終わりまでに「欄 = 」で始まる行があるものの番号 (0 始まり)
 fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
     let mut found = Vec::new();
@@ -115,9 +124,12 @@ fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
         let body = line.trim();
         let bound = body.starts_with("let ") && body.contains(" = if let Some(");
         let Some((_, rest)) = body.split_once("if let Some(") else { continue };
-        let Some(field) = rest.split_once(") = ").and_then(|(_, rest)| rest.strip_suffix(" {")) else { continue };
+        let Some((_, rest)) = rest.split_once(") = ") else { continue };
+        let guarded = lines.get(at.saturating_add(1)).is_some_and(|next| next.trim_start().starts_with("&& "));
+        let ending = if guarded { "" } else { " {" };
+        let Some(field) = rest.strip_suffix(ending) else { continue };
         let steps = field.split('.').count();
-        if steps < 2 || !field.split('.').all(variable) || !(bound || (field.starts_with("self.") && steps > 4)) {
+        if steps < 2 || !field.split('.').all(variable) || !(bound || guarded || (field.starts_with("self.") && steps > 4)) {
             continue;
         }
         let write = format!("{field} = ");
@@ -330,6 +342,30 @@ fn broken(slot: &mut Option<(u32, u32)>, raw: u32) -> u32 {
 }
 ";
 
+const RUNS: &str = "
+fn broken(colors: &[u32]) -> usize {
+    let mut count = 0;
+    for run in colors.chunk_by(|a, b| a == b) {
+        count += run.len();
+    }
+    count
+}
+";
+
+const GUARDED: &str = "
+impl Broken {
+    fn over(&mut self, value: u64) -> u64 {
+        if let Some((key, answer)) = self.last
+            && key == value
+        {
+            return answer;
+        }
+        self.last = Some((value, value));
+        value
+    }
+}
+";
+
 /// 自己試験: 根の DLL を、組の形の filter と map で選ぶ。
 pub(super) fn selected(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/leave.rs", SELECTED);
@@ -392,9 +428,19 @@ pub(super) fn remembered(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdi32/draw/pixel.rs", REMEMBERED);
 }
 
+/// 自己試験: 続く同じ色を、閉包で分ける。
+pub(super) fn runs(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdiplus/paint/sixteen.rs", RUNS);
+}
+
+/// 自己試験: 前の画素の答えを、次の行の条件と分けた後に入れ直す。
+pub(super) fn guarded(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdiplus/paint/mix.rs", GUARDED);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{BOUND, CHOSEN, COLOURED, DEEP, DIVIDED, FLATTENED, JOINED, NUMBERED, PREFIXED, REMEMBERED, SELECTED, check, chosen_then_mapped};
+    use super::{BOUND, CHOSEN, COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, check, chosen_then_mapped};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -407,7 +453,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, CHOSEN, BOUND, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
+        for text in [SELECTED, CHOSEN, BOUND, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -427,6 +473,9 @@ mod tests {
         assert_eq!(count(&format!("{}{}", "fn before() {\n    for a in b {\n    }\n}\n", NUMBERED.replace("for at in row {", "if let Some(at) = row.first() {"))), 0);
         // 変数へ写してから分ける形、別の欄へ入れる形、浅い欄。
         assert_eq!(count(&DEEP.replace("if let Some(wake) = self.kernel32.loader.lock.wake {", "let known = self.kernel32.loader.lock.wake;\n        if let Some(wake) = known {")), 0);
+        assert_eq!(count("lengths.chunk_by(|a, b| a == b).map(|run| run.len()).collect()"), 0);
+        assert_eq!(count(&GUARDED.replace("= self.last\n", "= before\n")), 0);
+        assert_eq!(count(&GUARDED.replace("self.last = Some", "self.next = Some")), 0);
         assert_eq!(count(&DEEP.replace("lock.wake = Some", "lock.other = Some")), 0);
         assert_eq!(count(&DEEP.replace("kernel32.loader.lock.", "shadow.")), 0);
         assert_eq!(count(&JOINED.replace("        lock.wake = Some(made);\n", "")), 0);
