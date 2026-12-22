@@ -56,6 +56,7 @@ pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 29] = [
     ("pathgrid", JapaneseGolden(include_bytes!("../../../guest/pathgrid.ja-golden"))),
     ("sortkeyja", JapaneseGolden(include_bytes!("../../../guest/sortkeyja.ja-golden"))),
     ("uilang", JapaneseGolden(include_bytes!("../../../guest/uilang.ja-golden"))),
+    ("widefont", JapaneseGolden(include_bytes!("../../../guest/widefont.ja-golden"))),
     ("winnls", JapaneseGolden(include_bytes!("../../../guest/winnls.ja-golden"))),
 ];
 

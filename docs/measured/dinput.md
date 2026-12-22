@@ -16,3 +16,16 @@
 - 三つの版の A の IID は一つのポインタで、W と IUnknown はそれぞれ別のポインタ。参照の数は一つ。
 - 最後のエラーは、成功した Unacquire (S_FALSE でないもの) が 6 (ERROR_INVALID_HANDLE)、成功した Acquire は、dinput.dll の他の装置を取得していなくて DISCL_FOREGROUND なら 0、他は 6 (guest/dinput5.golden の alone・second・other の行)。dinput8.dll の Unacquire は変えない。
 - CreateDevice は、成功も知らない GUID の失敗も最後のエラーを 0 にする (dinput8.dll の成功は 0x7A)。
+
+## 軸を一つだけ読む形式・協調レベル・列挙 (guest/dinputwheel.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
+
+- 吉里吉里2 はホイールだけを、GUID_ZAxis・DIDFT_AXIS | DIDFT_ANYINSTANCE のオブジェクトを一つ持つ 4 バイトの形式で読む。X・Y の軸でも同じで、
+  8 バイトの後ろの半分に置けば前の 4 バイトは 0。値は前に読んでから (読んでいなければ取得してから) の動きの合計で、他の軸とボタンは書かれない。
+- 据えられない形式は DIERR_INVALIDPARAM: データの大きさ 0・2、データの外の置き場 (大きさ 4 の 4 バイト目)、GUID_ZAxis のボタンと GUID_Key のボタン
+  (マウスに無い必須のオブジェクト)。GUID_Key でも DIDFT_OPTIONAL があれば DI_OK。
+- 状態の大きさは形式の dwDataSize だけを受け、他 (0・3・8) は DIERR_INVALIDPARAM で動きを消さない。
+- SetCooperativeLevel は持ち主のあるウィンドウを受け、子ウィンドウは DISCL_FOREGROUND でも DISCL_BACKGROUND でも E_HANDLE。
+  据えたウィンドウが前面でない間の Acquire は E_ACCESSDENIED。
+- 新しいマウスの装置の CreateDevice は最後のエラーを 0 にする。
+- EnumDevices(DIDEVTYPE_JOYSTICK, DIEDFL_ATTACHEDONLY) は、つながったものが無ければ呼び返しを呼ばずに DI_OK で最後のエラーは 0
+  (dinput8.dll は ERROR_INSUFFICIENT_BUFFER)。NULL の呼び返しと知らない旗は DIERR_INVALIDPARAM。
