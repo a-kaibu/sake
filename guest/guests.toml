@@ -2468,3 +2468,20 @@ golden = true
 name = "sockend"
 about = "CloseHandle・下位のビットを立てた番号・WSACleanup でのソケットの終わり方のゲスト (`guest/sockend.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "fmtnoins"
+about = "IGNORE_INSERTS の無い FormatMessageA・FormatMessageW のゲスト (`guest/fmtnoins.c`、体験版 35b2 の mono)。"
+golden = true
+
+
+[[guest]]
+name = "machinfo"
+about = "メモリと CPU の並びを尋ねる関数 (GlobalMemoryStatusEx・GetLogicalProcessorInformation) のゲスト (`guest/machinfo.c`、体験版 35b2)。"
+golden = true
+
+
+[[guest]]
+name = "suspend"
+about = "スレッドを止めて状態を読む関数 (SuspendThread・GetThreadContext) のゲスト (`guest/suspend.c`、体験版 35b2 の mono)。"
+golden = true

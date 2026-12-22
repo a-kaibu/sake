@@ -34,6 +34,8 @@ cases! {
         ConsoleInput = "コンソールの入力",
         ContendedSectionRecordsFull = "待たせたクリティカルセクションの記録 1024 個を使い切った",
         ConversionOtherThan932 = "932 以外のコードページの変換",
+        ContextOfRunningThread = "止まっていない他のスレッドの状態",
+        ContextPartUnmeasured = "測っていない CONTEXT の旗",
         ConversionOver4GiB = "4 GiB を超える変換",
         CurrentProcessPseudoHandle = "現在のプロセスの疑似ハンドル",
         DatafileWithoutPath = "パスの無いデータファイルの名前",

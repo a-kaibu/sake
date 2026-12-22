@@ -16,6 +16,8 @@ use sake_cpu::{Cpu, Flags, Reg};
 pub(super) const CONTEXT_BYTES: u32 = 0x2CC;
 /// 例外の配送が書く ContextFlags (CONTEXT_i386 に制御・整数・セグメント・x87・デバッグ・拡張の全て)。
 pub(super) const CONTEXT_FLAGS: u32 = 0x0001_007F;
+/// ContextFlags の CONTEXT_i386 (x86 の CONTEXT の印)。
+pub(in crate::win::kernel32) const CONTEXT_I386: u32 = 0x0001_0000;
 /// ContextFlags の部分。
 const CONTEXT_CONTROL: u32 = 0x0001_0001;
 const CONTEXT_INTEGER: u32 = 0x0001_0002;
@@ -30,10 +32,13 @@ const FLOAT_SAVE: usize = 0x1C;
 /// FloatSave の中で、上位 16 ビットを 0 にする欄 (制御語、状態語、タグ語、データのセレクタ)。
 const FLOAT_WORDS: [usize; 4] = [0, 4, 8, 24];
 const CR0_NPX: usize = 0x88;
+const DEBUG: usize = 4;
 const SEGMENTS: usize = 0x8C;
 const INTEGERS: usize = 0x9C;
 const CONTROL: usize = 0xB4;
 pub(super) const EXTENDED: usize = 0xCC;
+/// GetThreadContext が書く拡張の部分の終わり (XMM7 の後。FXSAVE の形の残りの予約の欄は書かない、guest/suspend.golden)。
+const EXTENDED_WRITTEN: usize = 0x1EC;
 /// ゲストが書ける EFLAGS のビット (Windows の EFLAGS_USER_SANITIZE)。割り込みの許しは常に立てる。
 const USER_FLAGS: u32 = 0x003F_4DD7;
 const INTERRUPTS: u32 = 0x200;
@@ -44,6 +49,26 @@ const _: () = assert!(EXTENDED + FX_BYTES == 0x2CC);
 
 /// 整数のレジスタの CONTEXT の並び (Edi から Eax)。
 const INTEGER_ORDER: [Reg; 6] = [Reg::Edi, Reg::Esi, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax];
+
+/// ContextFlags の一つの部分の旗 `flag` (CONTEXT_i386 を除いたビット) の欄の範囲 (GetThreadContext が書く所)。
+///
+/// # 契約
+/// - 拒む: 制御 1・整数 2・セグメント 4・x87 8・デバッグ 0x10・拡張 0x20 の他は `None`
+/// - 後: その部分の始めと終わりの位置 (guest/suspend.golden の written) @kani(context_part_ranges)
+///
+/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> Option<(usize, usize)>)]
+pub(in crate::win::kernel32) const fn part(flag: u32) -> Option<(usize, usize)> {
+    match flag {
+        1 => Some((CONTROL, EXTENDED)),
+        2 => Some((INTEGERS, CONTROL)),
+        4 => Some((SEGMENTS, INTEGERS)),
+        8 => Some((FLOAT_SAVE, SEGMENTS)),
+        0x10 => Some((DEBUG, FLOAT_SAVE)),
+        0x20 => Some((EXTENDED, EXTENDED_WRITTEN)),
+        _ => None,
+    }
+}
 
 /// `bytes` の `at` バイト目に語を書く。
 ///
@@ -77,7 +102,7 @@ fn word(bytes: &[u8], at: usize) -> u32 {
 ///
 /// 篩型で絞らない: 番地はどの値でも (状態を並べるだけ)
 #[flux_rs::spec(fn(&Cpu, u32) -> [u8; 716])]
-pub(super) fn encode(cpu: &Cpu, eip: u32) -> [u8; 716] {
+pub(in crate::win::kernel32) fn encode(cpu: &Cpu, eip: u32) -> [u8; 716] {
     let mut out = [0u8; 0x2CC];
     put(&mut out, 0, CONTEXT_FLAGS);
     if let Some(slot) = out.get_mut(FLOAT_SAVE..CR0_NPX) {

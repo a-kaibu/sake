@@ -11,13 +11,13 @@ fn message_request_rules() {
     let flags: u32 = kani::any();
     match request_of(flags) {
         Some(request) => {
-            assert!(flags & 0x1200 == 0x1200);
+            assert!(flags & 0x1000 == 0x1000 && flags & 0x2200 != 0x2000);
             assert!(flags & !0x33FF == 0);
             assert_eq!(request.allocate, flags & 0x100 != 0);
             assert_eq!(request.ending == Ending::Space, flags & 0xFF == 0xFF);
             assert!(flags & 0xFF == 0 || flags & 0xFF == 0xFF);
         }
-        None => assert!(flags & 0x1200 != 0x1200 || flags & !0x33FF != 0 || (flags & 0xFF != 0 && flags & 0xFF != 0xFF)),
+        None => assert!(flags & 0x1000 == 0 || flags & 0x2200 == 0x2000 || flags & !0x33FF != 0 || (flags & 0xFF != 0 && flags & 0xFF != 0xFF)),
     }
 }
 

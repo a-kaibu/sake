@@ -311,6 +311,26 @@ struct ThreadState {
     affinity: u32,
 }
 
+impl ThreadState {
+    /// GetThreadContext に見せるレジスタ。
+    ///
+    /// Windows のスレッドはシステムの入口 (EAX が開始関数、EBX が引数、EFLAGS が始めの値) から始まる。sake は知らせる関数の無い
+    /// スレッドを開始関数から直に始めるので、始めの状態のままのスレッドは、同じ役の知らせの入口にいるものとして見せる。
+    ///
+    /// # 契約
+    /// - 後: 開始関数の始めで EAX も開始関数を指し、ESP がスタックの底のままなら、EIP が知らせの入口で EFLAGS が始めの値、他は今のレジスタ @test(sake::guests suspend::the_default_host_matches_windows)
+    fn seen(&self) -> Cpu {
+        let mut cpu = self.cpu;
+        if cpu.eip == self.start && cpu.reg(sake_cpu::Reg::Eax) == self.start && cpu.reg(sake_cpu::Reg::Esp) % GRANULE == GRANULE - threads::FIRST_FRAME {
+            cpu.eip = Windows::attach_gate();
+        }
+        if cpu.eip == Windows::attach_gate() {
+            cpu.flags = sake_cpu::Flags::INITIAL;
+        }
+        cpu
+    }
+}
+
 /// 関数の処理の結果。
 #[derive(Debug)]
 pub enum Reply {

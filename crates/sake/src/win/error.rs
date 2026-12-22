@@ -105,6 +105,8 @@ impl WinError {
     pub const BAD_ARGUMENTS: WinError = WinError(160);
     /// ERROR_GEN_FAILURE
     pub const GEN_FAILURE: WinError = WinError(31);
+    /// ERROR_SIGNAL_REFUSED
+    pub const SIGNAL_REFUSED: WinError = WinError(156);
     /// ERROR_INSUFFICIENT_BUFFER
     pub const INSUFFICIENT_BUFFER: WinError = WinError(122);
     /// ERROR_CALL_NOT_IMPLEMENTED

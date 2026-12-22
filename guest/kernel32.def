@@ -254,3 +254,7 @@ InterlockedPushEntrySList@8
 InterlockedPopEntrySList@4
 InterlockedFlushSList@4
 QueryDepthSList@4
+SuspendThread@4
+GetThreadContext@8
+GlobalMemoryStatusEx@4
+GetLogicalProcessorInformation@8
