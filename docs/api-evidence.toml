@@ -227,19 +227,19 @@ domain = "0 から 1 に収めることと端の値の全てのビットの並�
 [[check]]
 apis = ["d2d1!D2D1ConvertColorSpace"]
 clauses = []
-kani = "d2d_other_spaces_are_zero"
-domain = "全ての色空間の番号と色。曲線の値は guest/d2dmath.c の縦断試験"
+kani = "d2d_color_routes"
+domain = "全ての色空間の番号の組。曲線の値は guest/d2dmath.c の縦断試験"
 
 [[check]]
 apis = ["d2d1!D2D1InvertMatrix", "d2d1!D2D1IsMatrixInvertible"]
 clauses = []
-kani = "d2d_inverse_agrees_with_invertible"
+kani = "d2d_invertible_diagonals"
 domain = "対角の一つが 1 の対角行列の全て。他の行列の値は guest/d2dmath.c の縦断試験"
 
 [[check]]
-apis = ["d2d1!D2D1MakeRotateMatrix", "d2d1!D2D1MakeSkewMatrix", "d2d1!D2D1SinCos", "d2d1!D2D1Tan"]
+apis = ["d2d1!D2D1MakeRotateMatrix", "d2d1!D2D1MakeSkewMatrix"]
 clauses = []
-kani = "d2d_trig_of_non_finite"
+kani = "d2d_remainder_of_non_finite"
 domain = "有限でない角の全て。有限の角の値は guest/d2dmath.c の縦断試験"
 
 [[check]]
@@ -253,6 +253,12 @@ apis = ["d2d1!D2D1MakeRotateMatrix"]
 clauses = []
 kani = "d2d_right_angles"
 domain = "直角の倍数の正弦と余弦。他の角の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1SinCos", "d2d1!D2D1Tan"]
+clauses = []
+kani = "d2d_huge_angles_reduce"
+domain = "絶対値が 2^63 以上の有限の角の全て。三角関数の値は guest/d2dmath.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!Direct3DCreate9"]

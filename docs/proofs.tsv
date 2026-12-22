@@ -45,12 +45,13 @@ crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二�
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
 d2d_channel_is_clamped	1	全ての値
-d2d_inverse_agrees_with_invertible	1	一方の対角が 1 の対角行列の全ての値
+d2d_color_routes	1	全ての番号の組
+d2d_huge_angles_reduce	2	絶対値が 2^63 以上の全ての有限の角
+d2d_invertible_diagonals	1	一方の対角が 1 の対角行列の全ての値
 d2d_order	1	全ての値の組
-d2d_other_spaces_are_zero	1	同じか、一方が sRGB と scRGB の他の番号の全ての組と全ての色
-d2d_right_angles	6	0 度から 360 度の直角の倍数
+d2d_remainder_of_non_finite	1	全ての値
+d2d_right_angles	6	0・90・180・270 度と一回り
 d2d_sign_and_class	1	全ての 32 ビットの並び
-d2d_trig_of_non_finite	1	有限でない角の全てと任意の割る数、三つの関数
 d3d9_address_component	1	任意の 32 ビットの語
 d3d9_clear_flags	1	任意の旗と、深度の面の四つの場合
 d3d9_clear_rects	1	任意の 32 ビットの座標と大きさと点

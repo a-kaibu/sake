@@ -6,6 +6,7 @@
 use core::cmp::Ordering;
 
 use sake_cpu::alu::low32;
+use sake_cpu::f80::{F80, Function, Rounding, Trig};
 use sake_cpu::ieee::{self, Mode, Size};
 
 use crate::win::ctx::FromArg;
@@ -80,6 +81,15 @@ impl Single {
     #[flux_rs::spec(fn(Single) -> bool)]
     pub(super) const fn is_finite(self) -> bool {
         f32::from_bits(self.0).is_finite()
+    }
+
+    /// 0 か (符号によらない)。
+    ///
+    /// # 契約
+    /// - 後: 0 か -0 なら `true` @kani(d2d_sign_and_class)
+    #[flux_rs::spec(fn(Single) -> bool)]
+    pub(super) const fn is_zero(self) -> bool {
+        self.0 & !SIGN == 0
     }
 
     /// 符号を返した値 (XORPS)。
@@ -166,36 +176,43 @@ impl Single {
     /// 単精度の剰余 (fmodf)。
     ///
     /// # 契約
-    /// - 後: 0 へ切り捨てた商の余り (正確な値、符号は `self` のもの)。`self` が NaN なら静かにしたもの、無限大なら不定値 @test(sake::guests d2dmath::the_default_host_matches_windows) @kani(d2d_trig_of_non_finite)
+    /// - 後: 0 へ切り捨てた商の余り (正確な値、符号は `self` のもの)。`self` が NaN なら静かにしたもの、無限大なら不定値 @test(sake::guests d2dmath::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Single, Single) -> Single)]
     pub(super) fn remainder(self, by: Single) -> Single {
-        if self.is_finite() { Single::of(libm::fmodf(f32::from_bits(self.0), f32::from_bits(by.0))) } else { self.unsettled() }
+        self.unsettled().unwrap_or_else(|| Single::of(libm::fmodf(f32::from_bits(self.0), f32::from_bits(by.0))))
     }
 
-    /// 有限でない引数の、三角関数と剰余の結果。
+    /// 有限でない引数の剰余の結果。
     ///
     /// # 契約
-    /// - 後: NaN なら静かにしたもの、他 (無限大) は不定値 @kani(d2d_trig_of_non_finite)
-    #[flux_rs::spec(fn(Single) -> Single)]
-    const fn unsettled(self) -> Single {
-        if self.is_nan() { Single(self.0 | QUIET) } else { Single::INDEFINITE }
-    }
-
-    /// 三角関数 `function` の値。倍精度で計算して丸める。
-    ///
-    /// # 契約
-    /// - 後: ラジアンの角の正弦・余弦・正接。NaN なら静かにしたもの、無限大なら不定値 @test(sake::guests d2dmath::the_default_host_matches_windows) @kani(d2d_trig_of_non_finite)
-    #[flux_rs::spec(fn(Single, Trig) -> Single)]
-    pub(super) fn trig(self, function: Trig) -> Single {
-        if !self.is_finite() {
-            return self.unsettled();
+    /// - 拒む: 有限なら `None` (値は関数が計算する)
+    /// - 後: NaN なら静かにしたもの、無限大なら不定値 @kani(d2d_remainder_of_non_finite)
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(Single) -> Option<Single>)]
+    pub(super) const fn unsettled(self) -> Option<Single> {
+        if self.is_finite() {
+            None
+        } else if self.is_nan() {
+            Some(Single(self.0 | QUIET))
+        } else {
+            Some(Single::INDEFINITE)
         }
-        let angle = self.widened();
-        Single::rounded(match function {
-            Trig::Sin => libm::sin(angle),
-            Trig::Cos => libm::cos(angle),
-            Trig::Tan => libm::tan(angle),
-        })
+    }
+
+    /// 三角関数 `function` の値。Windows の d2d1.dll は x87 の命令 (FSIN・FCOS・FPTAN) で求めるので、66 ビットの π で
+    /// 簡約した値になり、大きい角では正しい値からずれる。絶対値が 2^63 以上の角は先に FPREM1 で [`REDUCTION`] の余りにする。
+    ///
+    /// # 契約
+    /// - 後: ラジアンの角の、x87 の正弦・余弦・正接を丸めた値。NaN なら静かにしたもの、無限大なら不定値 @test(sake::guests d2dmath::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Single, Function) -> Single)]
+    pub(super) fn trig(self, function: Function) -> Single {
+        let mut angle = F80::from_f32_bits(self.0).value;
+        loop {
+            match angle.trig(function, Rounding::Nearest) {
+                Trig::Values(value, _) => return Single(value.value.to_f32_bits(Rounding::Nearest).0),
+                Trig::OutOfRange => angle = angle.remainder(REDUCTION, true).value.value,
+            }
+        }
     }
 
     /// `exponent` 乗。倍精度で計算して丸める。
@@ -211,13 +228,5 @@ impl Single {
 /// 静かな NaN の印。
 const QUIET: u32 = 0x0040_0000;
 
-/// 三角関数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Trig {
-    /// 正弦。
-    Sin,
-    /// 余弦。
-    Cos,
-    /// 正接。
-    Tan,
-}
+/// x87 の三角関数が受け付けない大きさの角を簡約する法: FLDPI の値 (64 ビットの仮数の π) の 2^62 倍。
+pub(super) const REDUCTION: F80 = F80 { significand: 0xC90F_DAA2_2168_C235, sign_exponent: 0x403E };
