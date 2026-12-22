@@ -8,6 +8,7 @@
 //! 格子の字の書き方 (put_unit) は ASCII の `L` を `%` で書く: そのまま書くと先頭の字の印 `L` と紛れ、試験が別の文字列と
 //! 照らす (`\\?\VOLUME{..}` の行で起きた)。
 
+use crate::ported::exported;
 use crate::{Repo, Report, Rule};
 
 /// パスの関数の表。
@@ -63,7 +64,7 @@ fn covered(repo: &Repo, report: &mut Report, grid: &Grid) {
         if !source.contains(&format!("{before}{base}{after}")) {
             report.add(grid.table, at, format!("`{name}` を {} の格子が呼ばない (Windows 実機のオラクルが無い)", grid.grid));
         }
-        if !def.lines().any(|line| line.trim().split('@').next() == Some(name)) {
+        if !exported(def, name) {
             report.add(grid.table, at, format!("`{name}` が {DEF} に無い (格子のゲストが import できない)"));
         }
     }
