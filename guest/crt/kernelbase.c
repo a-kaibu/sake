@@ -657,6 +657,8 @@ BOOL WINAPI InitOnceExecuteOnce(volatile DWORD *once, ONCE_FUNCTION function, LP
     }
     if (status != STATUS_SUCCESS) {
         ReportFailure(status, once);
+        /* 例外のハンドラが「続ける」と答えたときだけ戻る。 */
+        return FALSE;
     }
     return made;
 }

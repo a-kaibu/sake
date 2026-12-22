@@ -69,12 +69,12 @@ static void tell_record(DWORD what, const ExceptionRecord *record) {
 
 static DWORD scenario;
 
-/* 例外の引数 (一つ目が INIT_ONCE の番地か) と前の記録の有無も知らせ、最後の場合だけ「続ける」を答える。 */
+/* 例外の引数の一つ目と前の記録の有無も知らせ、7 番からの場合は「続ける」を答える。 */
 static LONG WINAPI vectored(Pointers *pointers) {
     const ExceptionRecord *record = pointers->record;
     tell_record(VECTORED, record);
-    tell(PARAMETER, record->params != 0 && record->info[0] == (DWORD)&once, record->record != NULL);
-    return scenario == 7 ? -1 : 0;
+    tell(PARAMETER, record->info[0], record->record != NULL);
+    return scenario >= 7 ? -1 : 0;
 }
 
 static LONG WINAPI continued(Pointers *pointers) {
@@ -133,7 +133,7 @@ static void body(void) {
     LPVOID context = NULL;
     BOOL pending;
     BOOL returned;
-    if (scenario == 5) {
+    if (scenario == 5 || scenario == 8) {
         InitOnceBeginInitialize(&once, 2, &pending, &context);
     }
     SetLastError(0x1234u);
@@ -195,7 +195,7 @@ static void append_hex(DWORD *at, DWORD value) {
 static DWORD parse_hex(const char *text) {
     DWORD value = 0;
     int i;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < 9; i++) {
         value = (value << 4) | (DWORD)(text[i] <= '9' ? text[i] - '0' : text[i] - 'a' + 10);
     }
     return value;
