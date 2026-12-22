@@ -21,7 +21,7 @@
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
 //! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC)、W の列挙の表は guest/widefont.ja-golden と guest/meiryow.ja-golden (同じ PC) から作る (build/fontlist.rs)。
-//! GDI+ の機械の書体の族の表 (`OUT_DIR/families_table.rs`) も guest/gdiplist.golden から作る (build/families.rs)。
+//! GDI+ の機械の書体の族の表 (`OUT_DIR/families_table.rs`) も guest/gdiplist.golden から、日本語版のものは guest/gdiplist.ja-golden から `OUT_DIR/families_932_table.rs` に作る (build/families.rs)。
 //! GDI+ の文章の折り返しの字の種類の表 (`OUT_DIR/breaks_table.rs`) も guest/gdipbrk.golden から作る (build/breaks.rs)。
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden・guest/menu.ja-golden・guest/menuchars.ja-golden と guest/menu.rc から作る (build/menu.rs)。
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
@@ -65,6 +65,8 @@ mod families;
 mod fold;
 #[path = "build/halftone.rs"]
 mod halftone;
+#[path = "build/firstcalls.rs"]
+mod firstcalls;
 #[path = "build/indexed.rs"]
 mod indexed;
 #[path = "build/localenames.rs"]
@@ -150,10 +152,12 @@ fn menu_tables(guest: &Path, out: &Path, cp932: &str) -> Result<[PathBuf; 7], Bo
 }
 
 /// GDI+ の表を `OUT_DIR` に書き、読んだファイルを返す。
-fn gdiplus_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 1], Box<dyn Error>> {
+fn gdiplus_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
     let gdipbrk = guest.join("gdipbrk.golden");
     emit(out, &gdipbrk, "breaks_table.rs", breaks::generate)?;
-    Ok([gdipbrk])
+    let gdiplist_932 = guest.join("gdiplist.ja-golden");
+    emit(out, &gdiplist_932, "families_932_table.rs", |golden| families::generate(golden, &families::JAPANESE))?;
+    Ok([gdipbrk, gdiplist_932])
 }
 
 /// 書体の列挙の表を guest/fontenum.golden (1252)・guest/fontenum.932.txt (932)・guest/fontfam.ja-golden (932 の家族の列挙)・guest/widefont.ja-golden と guest/meiryow.ja-golden (932 の W の列挙) から
@@ -222,7 +226,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let guest = root.join("guest");
     let metrics = guest.join("metrics.golden");
     let first = guest.join("metricfirst.golden");
-    let table = indexed::metrics(&fs::read_to_string(&metrics)?, &fs::read_to_string(&first)?).map_err(|error| format!("{}: {error}", metrics.display()))?;
+    let every = guest.join("oncemetricall.golden");
+    let table = indexed::metrics(&fs::read_to_string(&metrics)?, &fs::read_to_string(&first)?, &fs::read_to_string(&every)?).map_err(|error| format!("{}: {error}", metrics.display()))?;
     fs::write(out.join("metrics_table.rs"), literal::readable(&table))?;
     let devcaps = guest.join("devcaps.golden");
     let dibcaps = guest.join("dibcaps.golden");
@@ -257,7 +262,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::write(out.join("syscolor_table.rs"), literal::readable(&table))?;
     let [fontenum, fontenum_932, fontfam, widefont, meiryow] = fontlist_tables(&guest, &out)?;
     let gdiplist = guest.join("gdiplist.golden");
-    emit(&out, &gdiplist, "families_table.rs", |golden| families::generate(golden, "WESTERN", "CI の 1252 の Windows"))?;
+    emit(&out, &gdiplist, "families_table.rs", |golden| families::generate(golden, &families::WESTERN))?;
     let menu_files = menu_tables(&guest, &out, &measured)?;
     let localesex = guest.join("localesex.golden");
     emit(&out, &localesex, "locale_names_table.rs", localenames::generate)?;

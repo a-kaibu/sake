@@ -1,0 +1,103 @@
+dxgifirst: start
+create1.factory hr=0x00000000 null=0x00000000 count=0x00000001
+query.unknown hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.factory hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.factory1 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.factory2 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.adapter hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+query.nothing hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+adapter index=0x00000000 hr=0x00000000 null=0x00000000 factory=0x00000002
+  desc  hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0xcccccccc beyond=0xcccccccc
+   count=0x00000001 again.same=0x00000000 release=0x00000000 parent=0x00000000 parent.same=0x00000001 parent.count=0x00000002
+  query.unknown hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter1 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter2 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.nothing hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+  desc1 hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0x00000000 beyond=0xcccccccc
+  output index=0x00000000 hr=0x00000000 null=0x00000000 desc=0x00000000 "\\.\DISPLAY1" left=0x00000000 top=0x00000000 wide=0x00000001 high=0x00000001 attached=0x00000001 rotation=0x00000001 monitor=0x00000001 beyond=0xcccccccc release=0x00000000
+  output index=0x00000001 hr=0x887a0002 null=0x00000001
+   last=0x00000000
+adapter index=0x00000001 hr=0x00000000 null=0x00000000 factory=0x00000002
+  desc  hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0xcccccccc beyond=0xcccccccc
+   count=0x00000001 again.same=0x00000000 release=0x00000000 parent=0x00000000 parent.same=0x00000001 parent.count=0x00000002
+  query.unknown hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter1 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter2 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.nothing hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+  desc1 hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0x00000002 beyond=0xcccccccc
+  output index=0x00000000 hr=0x887a0002 null=0x00000001
+   last=0x00000000
+adapter index=0x00000002 hr=0x887a0002 null=0x00000001 factory=0x00000001
+ enum.null=0x887a0001
+ release=0x00000000
+create.factory hr=0x00000000 null=0x00000000 count=0x00000001
+query.unknown hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.factory hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.factory1 hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+query.factory2 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.adapter hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+query.nothing hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+adapter index=0x00000000 hr=0x00000000 null=0x00000000 factory=0x00000002
+  desc  hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0xcccccccc beyond=0xcccccccc
+   count=0x00000001 again.same=0x00000000 release=0x00000000 parent=0x00000000 parent.same=0x00000001 parent.count=0x00000002
+  query.unknown hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter1 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter2 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.nothing hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+  desc1 hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0x00000000 beyond=0xcccccccc
+  output index=0x00000000 hr=0x00000000 null=0x00000000 desc=0x00000000 "\\.\DISPLAY1" left=0x00000000 top=0x00000000 wide=0x00000001 high=0x00000001 attached=0x00000001 rotation=0x00000001 monitor=0x00000001 beyond=0xcccccccc release=0x00000000
+  output index=0x00000001 hr=0x887a0002 null=0x00000001
+   last=0x00000000
+adapter index=0x00000001 hr=0x00000000 null=0x00000000 factory=0x00000002
+  desc  hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0xcccccccc beyond=0xcccccccc
+   count=0x00000001 again.same=0x00000000 release=0x00000000 parent=0x00000000 parent.same=0x00000001 parent.count=0x00000002
+  query.unknown hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter1 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter2 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.nothing hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+  desc1 hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0x00000002 beyond=0xcccccccc
+  output index=0x00000000 hr=0x887a0002 null=0x00000001
+   last=0x00000000
+adapter index=0x00000002 hr=0x887a0002 null=0x00000001 factory=0x00000001
+ enum.null=0x887a0001
+ release=0x00000000
+create1.factory1 hr=0x00000000 null=0x00000000 count=0x00000001
+query.unknown hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.factory hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.factory1 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.factory2 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.adapter hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+query.nothing hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+adapter index=0x00000000 hr=0x00000000 null=0x00000000 factory=0x00000002
+  desc  hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0xcccccccc beyond=0xcccccccc
+   count=0x00000001 again.same=0x00000000 release=0x00000000 parent=0x00000000 parent.same=0x00000001 parent.count=0x00000002
+  query.unknown hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter1 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter2 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.nothing hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+  desc1 hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0x00000000 beyond=0xcccccccc
+  output index=0x00000000 hr=0x00000000 null=0x00000000 desc=0x00000000 "\\.\DISPLAY1" left=0x00000000 top=0x00000000 wide=0x00000001 high=0x00000001 attached=0x00000001 rotation=0x00000001 monitor=0x00000001 beyond=0xcccccccc release=0x00000000
+  output index=0x00000001 hr=0x887a0002 null=0x00000001
+   last=0x00000000
+adapter index=0x00000001 hr=0x00000000 null=0x00000000 factory=0x00000002
+  desc  hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0xcccccccc beyond=0xcccccccc
+   count=0x00000001 again.same=0x00000000 release=0x00000000 parent=0x00000000 parent.same=0x00000001 parent.count=0x00000002
+  query.unknown hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter1 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.adapter2 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+  query.nothing hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+  desc1 hr=0x00000000 "Microsoft Basic Render Driver" zero_tail=0x00000001 vendor=0x00001414 device=0x0000008c subsystem=0x00000000 revision=0x00000000 video=0x00000000 system=0x00000000 shared_any=0x00000001 luid=0x00000001 flags=0x00000002 beyond=0xcccccccc
+  output index=0x00000000 hr=0x887a0002 null=0x00000001
+   last=0x00000000
+adapter index=0x00000002 hr=0x887a0002 null=0x00000001 factory=0x00000001
+ enum.null=0x887a0001
+ release=0x00000000
+create1.nothing hr=0x80004002 null=0x00000001
+create.adapter hr=0x80004002 null=0x00000001
+dxgifirst: end

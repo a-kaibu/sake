@@ -26,9 +26,12 @@ pub(crate) trait Fused: Lossless {
     /// 奇数へ丸めた倍精度の和: 割り切れなければ、挟む二つの値のうち仮数の最下位のビットが 1 の方。
     ///
     /// # 契約
-    /// - 後: 奇数へ丸めた `a + b`
+    /// - 後: 奇数へ丸めた `a + b` と、最も近い値へ丸めたときの誤差 (丸めが要らなければ 0)
     /// - 変える: self
-    fn odd_sum(&mut self, a: V128, b: V128) -> V128 {
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, V128, V128) -> [V128; 2])]
+    fn odd_sum(&mut self, a: V128, b: V128) -> [V128; 2] {
         let [s, error] = self.sum(Size::Double, a, b);
         let lane = lane_of(Size::Double);
         let (zero, one) = (self.every(Size::Double, 0), self.every(Size::Double, 1));
@@ -41,7 +44,7 @@ pub(crate) trait Fused: Lossless {
         let signs = self.lanewise(VectorBin::Greater(lane), zero, apart);
         let step = self.lanewise(VectorBin::Or, signs, one);
         let step = self.lanewise(VectorBin::And, step, moves);
-        self.lanewise(VectorBin::Add(lane), s, step)
+        [self.lanewise(VectorBin::Add(lane), s, step), error]
     }
 
     /// 倍精度の欄の積和。
@@ -58,8 +61,9 @@ pub(crate) trait Fused: Lossless {
         self.require_split(size, extent, high, [a, b]);
         let [middle, rest] = self.sum(Size::Double, c, low);
         let [top, over] = self.sum(Size::Double, high, middle);
-        let tail = self.odd_sum(rest, over);
+        let [tail, lost] = self.odd_sum(rest, over);
         let value = self.d(FloatBin::Add, top, tail);
+        self.kept_sum(extent, [top, tail], lost);
         // 正確に 0 になる和の符号は、積と `c` の符号で決まる。
         let zero = self.zeros(size, value);
         let plain = self.d(FloatBin::Add, high, c);
@@ -78,7 +82,8 @@ pub(crate) trait Fused: Lossless {
     fn wide_fused(&mut self, values: [V128; 3]) -> V128 {
         let [c, a, b] = values.map(|value| self.vector(Packed::Un(VectorUn::Change(Change::Promote), value)));
         let product = self.d(FloatBin::Mul, a, b);
-        self.odd_sum(product, c)
+        let [value, _] = self.odd_sum(product, c);
+        value
     }
 
     /// 単精度の欄の積和。
@@ -90,14 +95,17 @@ pub(crate) trait Fused: Lossless {
     /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Extent, [V128; 3]) -> V128)]
     fn fused_single(&mut self, extent: Extent, values: [V128; 3]) -> V128 {
+        // 奇数へ丸めた値は、誤差があれば仮数の最下位のビットが 1 で、狭めても必ず誤差が出る。
         let low = self.wide_fused(values);
         let mut value = self.vector(Packed::Un(VectorUn::Change(Change::Demote), low));
+        self.kept_narrow(extent, low, value);
         let mut exact = self.zeros(Size::Double, low);
         if extent == Extent::All {
             // 上の二つの欄を下へ移して、同じ計算をする。
             let upper = values.map(|value| self.vector(Packed::Shuffle([value; 2], [8, 9, 10, 11, 12, 13, 14, 15, 8, 9, 10, 11, 12, 13, 14, 15])));
             let high = self.wide_fused(upper);
             let top = self.vector(Packed::Un(VectorUn::Change(Change::Demote), high));
+            self.kept_narrow(extent, high, top);
             value = self.vector(Packed::Shuffle([value, top], [0, 1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19, 20, 21, 22, 23]));
             let zeros = self.zeros(Size::Double, high);
             exact = self.vector(Packed::Shuffle([exact, zeros], [0, 1, 2, 3, 8, 9, 10, 11, 16, 17, 18, 19, 24, 25, 26, 27]));
@@ -105,11 +113,11 @@ pub(crate) trait Fused: Lossless {
         self.require_result(Size::Single, extent, value, exact)
     }
 
-    /// 一度だけ丸める積和。丸めが既定で、不正確の印は立っているものとする。
+    /// 一度だけ丸める積和。丸めが既定で、不正確の印は仮定 ([`super::Rounding`]) のとおりとする。
     ///
     /// # 契約
     /// - 前: 制御の語は確かめてある @caller
-    /// - 後: `extent` の欄が `a × b + c` の値 (他の欄は意味の無い値)。不正確の他の印を変えうるなら抜ける作用を足す @test(arm64_blocks_and_their_rewrites_match_the_reference)
+    /// - 後: `extent` の欄が `a × b + c` の値 (他の欄は意味の無い値)。印を変えうるなら抜ける作用を足す @test(arm64_blocks_and_their_rewrites_match_the_reference) @test(exact_arm64_floats_match_the_reference_at_the_edges)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 値の番号はどれでも

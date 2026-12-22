@@ -6,6 +6,7 @@ use kome::{Deadline, Interruptible, ProcessId, Resource, SignalOp, ThreadId, Wai
 
 use super::device::{Device, FormatError, Pcm, Settled};
 use super::needs::{self, Service};
+use super::waveinfo::Route;
 use super::{Notify, Wave, Winmm};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
@@ -14,14 +15,16 @@ use crate::run::Speakers;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::user32::Hwnd;
 use crate::win::{Env, Pending, Reply, Windows, state};
 
 /// 実装している winmm の関数。
-pub static APIS: [Api; 10] = [
-    api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs),
-    api!(Winmm, "waveOutOpen", wave_out_open),
+pub static APIS: [Api; 11] = [
+    api!(Winmm, "waveInGetNumDevs", wave_in_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutOpen", wave_out_open, loads Unmeasured),
     api!(Winmm, "waveOutClose", wave_out_close),
     api!(Winmm, "waveOutPrepareHeader", wave_out_prepare_header),
     api!(Winmm, "waveOutUnprepareHeader", wave_out_unprepare_header),
@@ -40,8 +43,6 @@ const MMSYSERR_INVALPARAM: u32 = 11;
 const WAVERR_BADFORMAT: u32 = 32;
 const WAVERR_STILLPLAYING: u32 = 33;
 const WAVERR_UNPREPARED: u32 = 34;
-/// WAVE_MAPPER。
-const WAVE_MAPPER: u32 = 0xFFFF_FFFF;
 /// waveOutOpen の指定。
 const WAVE_FORMAT_QUERY: u32 = 0x0000_0001;
 const CALLBACK_TYPE: u32 = 0x0007_0000;
@@ -107,11 +108,41 @@ pub(super) fn write_word(process: ProcessId, env: &mut Env<'_>, addr: u32, value
     Ok(abi::write_u32(process, env, Va::new(addr), value).or_fault()?.is_ok())
 }
 
+/// 装置の数を尋ねた後の最後のエラー: 装置をまだ数えても開いてもいないプロセスなら 0、他は変えない (guest/oncewavein.golden・
+/// guest/netmisc.golden の wavein)。
+///
 /// # 契約
-/// - 拒む: なし
-/// - 後: 仮想の音の装置があれば 1、無ければ 0
-/// - 変える: なし
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 初めの問い合わせなら最後のエラーが 0 @test(sake::guests oncewavein::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 数えたことを覚えた後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Ctx<Winmm>) -> Result<(), End>)]
+fn counted(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
+    if ctx.dll_mut().count() { ctx.set_last_error(WinError::SUCCESS) } else { Ok(()) }
+}
+
+/// # 契約
+/// - 拒む: [`counted`] の拒むもの
+/// - 後: sake の機械に録音の装置は無いので 0。最後のエラーは [`counted`] @test(sake::guests oncewavein::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らず、返すのは 0
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, ()) -> Result<Reply, End>)]
+fn wave_in_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
+    counted(ctx)?;
+    Ok(Reply::Return(0))
+}
+
+/// # 契約
+/// - 拒む: [`counted`] の拒むもの
+/// - 後: 仮想の音の装置があれば 1、無ければ 0。最後のエラーは [`counted`] @test(sake::guests oncewavein::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn wave_out_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
+    counted(ctx)?;
     Ok(Reply::Return(match ctx.dll().speakers {
         Speakers::Virtual => 1,
         Speakers::None => 0,
@@ -163,7 +194,7 @@ fn notify(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, kind: u32, callback: u32,
         CALLBACK_NULL => Ok(Notify::Nothing),
         CALLBACK_EVENT => match ctx.core().handles.get(Handle(callback)) {
             Some(Object::Event(object)) => Ok(Notify::Event(object)),
-            Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
+            Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(..) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Desktop | Object::Station) | None => {
                 Err(unsupported(api, WinmmCase::CallbackEventNotEvent))
             }
         },
@@ -178,7 +209,7 @@ fn notify(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, kind: u32, callback: u32,
 
 /// # 契約
 /// - 拒む: WAVE_ALLOWSYNC・WAVE_MAPPED・WAVE_FORMAT_DIRECT、`format` と `notify` の拒むもの、書けない HWAVEOUT の出力先なら `End`。ハンドルや資源が尽きれば `Limit`
-/// - 後: Windows と同じ順で、出力先が NULL なら MMSYSERR_INVALPARAM、装置が無いか番号が違えば MMSYSERR_BADDEVICEID、形式の誤りなら WAVERR_BADFORMAT、問い合わせなら MMSYSERR_NOERROR。他は通知のスレッドと起こす印を作り、HWAVEOUT を書き、装置を登録してホストへ開いたと知らせ、WOM_OPEN を届ける
+/// - 後: Windows と同じ順で、出力先が NULL なら MMSYSERR_INVALPARAM、装置が無いか番号が違えば MMSYSERR_BADDEVICEID、形式の誤りなら WAVERR_BADFORMAT、問い合わせなら MMSYSERR_NOERROR。他は通知のスレッドと起こす印を作り、HWAVEOUT を書き、装置を登録してホストへ開いたと知らせ、最後のエラーを 0 にして WOM_OPEN を届ける @test(sake::guests waveinfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 通知のスレッドと起こす印を作った後で HWAVEOUT を書けずに止まる
 /// - 順序: 出力先・装置の番号・形式の順に確かめ、HWAVEOUT を書いてから装置を登録し、その後で WOM_OPEN を届ける
@@ -196,9 +227,11 @@ fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callba
         return Ok(Reply::Return(MMSYSERR_INVALPARAM));
     }
     // 装置が無ければ、どの番号も WAVE_MAPPER も無い装置 (Windows 実機: 音の装置の無い CI)。
-    if ctx.dll().speakers == Speakers::None || (device != WAVE_MAPPER && device != 0) {
-        return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
-    }
+    let route = match ctx.dll().speakers {
+        Speakers::None => None,
+        Speakers::Virtual => Route::of(device),
+    };
+    let Some(route) = route else { return Ok(Reply::Return(MMSYSERR_BADDEVICEID)) };
     let (_, core, env) = ctx.parts();
     let pcm = match format(core.process, env, API, format_addr)? {
         Ok(pcm) => pcm,
@@ -215,8 +248,9 @@ fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callba
         return Err(unsupported(API, WinmmCase::UnwritableWaveOutOut));
     }
     winmm.services.insert(service, handle);
-    winmm.waves.insert(handle, Wave { device: Device::new(pcm), notify, service, wake, calls: std::collections::VecDeque::new(), closed: false });
+    winmm.waves.insert(handle, Wave { device: Device::new(pcm), route, notify, service, wake, calls: std::collections::VecDeque::new(), closed: false });
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(handle), format: SoundFormat { rate: pcm.rate(), channels: pcm.channels(), bits: pcm.bits() } }));
+    ctx.set_last_error(WinError::SUCCESS)?;
     announce(ctx, handle, WOM_OPEN)
 }
 
@@ -378,6 +412,9 @@ fn wave_out_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Rep
         return Ok(Reply::Return(WAVERR_STILLPLAYING));
     }
     wave.closed = true;
+    if !winmm.any_open() {
+        winmm.loudness.all_closed();
+    }
     env.outputs.push(Output::Sound(Sound::Close { stream: SoundStream(handle) }));
     wake(ctx, handle)?;
     announce(ctx, handle, WOM_CLOSE)

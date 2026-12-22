@@ -85,6 +85,177 @@ domain = "口への全ての三つの呼び出しの並び"
 
 [[check]]
 apis = [
+    "d3d11!D3D11CreateDevice", "d3d11!ID3D11Device3::GetCreationFlags", "d3d11!ID3D11Device3::GetDeviceRemovedReason",
+    "d3d11!ID3D11Device3::GetExceptionMode", "d3d11!ID3D11Device3::GetImmediateContext", "d3d11!ID3D11Device3::GetImmediateContext1",
+    "d3d11!ID3D11Device3::GetImmediateContext2", "d3d11!ID3D11DeviceContext2::GetContextFlags", "d3d11!ID3D11DeviceContext2::GetType",
+]
+clauses = []
+kani = "d3d11_creation_flags"
+domain = "全ての 32 ビットの旗。装置の作成とゲストへの書き込みを除く"
+
+[[check]]
+apis = [
+    "d3d11!ID3D10Buffer::AddRef", "d3d11!ID3D10Buffer::Release", "d3d11!ID3D11BlendState1::AddRef", "d3d11!ID3D11BlendState1::Release",
+    "d3d11!ID3D11Buffer::AddRef", "d3d11!ID3D11Buffer::Release", "d3d11!ID3D11DepthStencilState::AddRef", "d3d11!ID3D11DepthStencilState::Release",
+    "d3d11!ID3D11DepthStencilView::AddRef", "d3d11!ID3D11DepthStencilView::Release", "d3d11!ID3D11Device3::AddRef", "d3d11!ID3D11Device3::Release",
+    "d3d11!ID3D11DeviceContext2::AddRef", "d3d11!ID3D11DeviceContext2::Release", "d3d11!ID3D11InputLayout::AddRef", "d3d11!ID3D11InputLayout::Release",
+    "d3d11!ID3D11PixelShader::AddRef", "d3d11!ID3D11PixelShader::Release", "d3d11!ID3D11Query::AddRef", "d3d11!ID3D11Query::Release",
+    "d3d11!ID3D11RasterizerState1::AddRef", "d3d11!ID3D11RasterizerState1::Release", "d3d11!ID3D11RenderTargetView::AddRef",
+    "d3d11!ID3D11RenderTargetView::Release", "d3d11!ID3D11SamplerState::AddRef", "d3d11!ID3D11SamplerState::Release",
+    "d3d11!ID3D11ShaderResourceView::AddRef", "d3d11!ID3D11ShaderResourceView::Release", "d3d11!ID3D11Texture2D::AddRef",
+    "d3d11!ID3D11Texture2D::Release", "d3d11!ID3D11Texture3D::AddRef", "d3d11!ID3D11Texture3D::Release", "d3d11!ID3D11UnorderedAccessView::AddRef",
+    "d3d11!ID3D11UnorderedAccessView::Release", "d3d11!ID3D11VertexShader::AddRef", "d3d11!ID3D11VertexShader::Release",
+    "d3d11!ID3DUserDefinedAnnotation::AddRef", "d3d11!ID3DUserDefinedAnnotation::Release", "d3d11!IUnknown::AddRef", "d3d11!IUnknown::Release",
+    "dxgi!IDXGIAdapter2::AddRef", "dxgi!IDXGIAdapter2::Release", "dxgi!IDXGIDevice3::AddRef", "dxgi!IDXGIDevice3::Release", "dxgi!IDXGIFactory2::AddRef",
+    "dxgi!IDXGIFactory2::Release", "dxgi!IDXGIOutput::AddRef", "dxgi!IDXGIOutput::Release", "dxgi!IDXGIResource1::AddRef",
+    "dxgi!IDXGIResource1::Release", "dxgi!IDXGISurface2::AddRef", "dxgi!IDXGISurface2::Release", "dxgi!IDXGISwapChain3::AddRef",
+    "dxgi!IDXGISwapChain3::Release",
+]
+clauses = []
+kani = "dxgi_released_references"
+domain = "二つの参照の数の全ての 32 ビットの値"
+
+[[check]]
+apis = [
+    "d3d11!ID3D10Buffer::GetPrivateData", "d3d11!ID3D10Buffer::SetPrivateData", "d3d11!ID3D11BlendState1::GetPrivateData",
+    "d3d11!ID3D11BlendState1::SetPrivateData", "d3d11!ID3D11Buffer::GetPrivateData", "d3d11!ID3D11Buffer::SetPrivateData",
+    "d3d11!ID3D11DepthStencilState::GetPrivateData", "d3d11!ID3D11DepthStencilState::SetPrivateData", "d3d11!ID3D11DepthStencilView::GetPrivateData",
+    "d3d11!ID3D11DepthStencilView::SetPrivateData", "d3d11!ID3D11Device3::GetPrivateData", "d3d11!ID3D11Device3::SetPrivateData",
+    "d3d11!ID3D11DeviceContext2::GetPrivateData", "d3d11!ID3D11DeviceContext2::SetPrivateData", "d3d11!ID3D11InputLayout::GetPrivateData",
+    "d3d11!ID3D11InputLayout::SetPrivateData", "d3d11!ID3D11PixelShader::GetPrivateData", "d3d11!ID3D11PixelShader::SetPrivateData",
+    "d3d11!ID3D11Query::GetPrivateData", "d3d11!ID3D11Query::SetPrivateData", "d3d11!ID3D11RasterizerState1::GetPrivateData",
+    "d3d11!ID3D11RasterizerState1::SetPrivateData", "d3d11!ID3D11RenderTargetView::GetPrivateData", "d3d11!ID3D11RenderTargetView::SetPrivateData",
+    "d3d11!ID3D11SamplerState::GetPrivateData", "d3d11!ID3D11SamplerState::SetPrivateData", "d3d11!ID3D11ShaderResourceView::GetPrivateData",
+    "d3d11!ID3D11ShaderResourceView::SetPrivateData", "d3d11!ID3D11Texture2D::GetPrivateData", "d3d11!ID3D11Texture2D::SetPrivateData",
+    "d3d11!ID3D11Texture3D::GetPrivateData", "d3d11!ID3D11Texture3D::SetPrivateData", "d3d11!ID3D11UnorderedAccessView::GetPrivateData",
+    "d3d11!ID3D11UnorderedAccessView::SetPrivateData", "d3d11!ID3D11VertexShader::GetPrivateData", "d3d11!ID3D11VertexShader::SetPrivateData",
+    "dxgi!IDXGIAdapter2::GetPrivateData", "dxgi!IDXGIAdapter2::SetPrivateData", "dxgi!IDXGIDevice3::GetPrivateData", "dxgi!IDXGIDevice3::SetPrivateData",
+    "dxgi!IDXGIFactory2::GetPrivateData", "dxgi!IDXGIFactory2::SetPrivateData", "dxgi!IDXGIOutput::GetPrivateData", "dxgi!IDXGIOutput::SetPrivateData",
+    "dxgi!IDXGIResource1::GetPrivateData", "dxgi!IDXGIResource1::SetPrivateData", "dxgi!IDXGISurface2::GetPrivateData",
+    "dxgi!IDXGISurface2::SetPrivateData", "dxgi!IDXGISwapChain3::GetPrivateData", "dxgi!IDXGISwapChain3::SetPrivateData",
+]
+clauses = []
+kani = "dxgi_private_data_fits"
+domain = "データと置き場の有無と全ての大きさ。写しは除く"
+
+[[check]]
+apis = [
+    "d3d11!ID3D10Buffer::QueryInterface", "d3d11!ID3D11BlendState1::GetDevice", "d3d11!ID3D11BlendState1::QueryInterface",
+    "d3d11!ID3D11Buffer::GetDevice", "d3d11!ID3D11Buffer::QueryInterface", "d3d11!ID3D11DepthStencilState::GetDevice",
+    "d3d11!ID3D11DepthStencilState::QueryInterface", "d3d11!ID3D11DepthStencilView::GetDevice", "d3d11!ID3D11DepthStencilView::QueryInterface",
+    "d3d11!ID3D11Device3::CreateComputeShader", "d3d11!ID3D11Device3::CreateDomainShader", "d3d11!ID3D11Device3::CreateGeometryShader",
+    "d3d11!ID3D11Device3::CreateHullShader", "d3d11!ID3D11Device3::CreateInputLayout", "d3d11!ID3D11Device3::CreatePixelShader",
+    "d3d11!ID3D11Device3::CreateVertexShader", "d3d11!ID3D11Device3::QueryInterface", "d3d11!ID3D11DeviceContext2::DSSetShader",
+    "d3d11!ID3D11DeviceContext2::GSSetShader", "d3d11!ID3D11DeviceContext2::GetDevice", "d3d11!ID3D11DeviceContext2::HSSetShader",
+    "d3d11!ID3D11DeviceContext2::IAGetInputLayout", "d3d11!ID3D11DeviceContext2::IASetInputLayout", "d3d11!ID3D11DeviceContext2::PSGetShader",
+    "d3d11!ID3D11DeviceContext2::PSSetShader", "d3d11!ID3D11DeviceContext2::QueryInterface", "d3d11!ID3D11DeviceContext2::VSGetShader",
+    "d3d11!ID3D11DeviceContext2::VSSetShader", "d3d11!ID3D11InputLayout::GetDevice", "d3d11!ID3D11InputLayout::QueryInterface",
+    "d3d11!ID3D11PixelShader::GetDevice", "d3d11!ID3D11PixelShader::QueryInterface", "d3d11!ID3D11Query::GetDevice", "d3d11!ID3D11Query::QueryInterface",
+    "d3d11!ID3D11RasterizerState1::GetDevice", "d3d11!ID3D11RasterizerState1::QueryInterface", "d3d11!ID3D11RenderTargetView::GetDevice",
+    "d3d11!ID3D11RenderTargetView::QueryInterface", "d3d11!ID3D11SamplerState::GetDevice", "d3d11!ID3D11SamplerState::QueryInterface",
+    "d3d11!ID3D11ShaderResourceView::GetDevice", "d3d11!ID3D11ShaderResourceView::QueryInterface", "d3d11!ID3D11Texture2D::GetDevice",
+    "d3d11!ID3D11Texture2D::QueryInterface", "d3d11!ID3D11Texture3D::GetDevice", "d3d11!ID3D11Texture3D::QueryInterface",
+    "d3d11!ID3D11UnorderedAccessView::GetDevice", "d3d11!ID3D11UnorderedAccessView::QueryInterface", "d3d11!ID3D11VertexShader::GetDevice",
+    "d3d11!ID3D11VertexShader::QueryInterface", "d3d11!ID3DUserDefinedAnnotation::QueryInterface", "d3d11!IUnknown::QueryInterface",
+    "dxgi!CreateDXGIFactory", "dxgi!CreateDXGIFactory1", "dxgi!IDXGIAdapter2::EnumOutputs", "dxgi!IDXGIAdapter2::GetDesc",
+    "dxgi!IDXGIAdapter2::GetDesc1", "dxgi!IDXGIAdapter2::GetParent", "dxgi!IDXGIAdapter2::QueryInterface", "dxgi!IDXGIDevice3::GetAdapter",
+    "dxgi!IDXGIDevice3::GetParent", "dxgi!IDXGIDevice3::QueryInterface", "dxgi!IDXGIFactory2::EnumAdapters", "dxgi!IDXGIFactory2::EnumAdapters1",
+    "dxgi!IDXGIFactory2::QueryInterface", "dxgi!IDXGIOutput::GetDesc", "dxgi!IDXGIOutput::GetParent", "dxgi!IDXGIOutput::QueryInterface",
+    "dxgi!IDXGIResource1::GetDevice", "dxgi!IDXGIResource1::GetParent", "dxgi!IDXGIResource1::QueryInterface", "dxgi!IDXGISurface2::GetDevice",
+    "dxgi!IDXGISurface2::GetParent", "dxgi!IDXGISurface2::QueryInterface", "dxgi!IDXGISwapChain3::GetBuffer", "dxgi!IDXGISwapChain3::GetDevice",
+    "dxgi!IDXGISwapChain3::GetParent", "dxgi!IDXGISwapChain3::QueryInterface",
+]
+clauses = []
+kani = "dxgi_every_object_is_an_unknown"
+domain = "オブジェクトの全ての形と、名前のある全ての IID"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11BlendState1::GetDesc", "d3d11!ID3D11BlendState1::GetDesc1", "d3d11!ID3D11DepthStencilState::GetDesc",
+    "d3d11!ID3D11Device3::CreateBlendState", "d3d11!ID3D11Device3::CreateBlendState1", "d3d11!ID3D11Device3::CreateDepthStencilState",
+    "d3d11!ID3D11Device3::CreateRasterizerState", "d3d11!ID3D11Device3::CreateRasterizerState1", "d3d11!ID3D11Device3::CreateSamplerState",
+    "d3d11!ID3D11DeviceContext2::OMGetBlendState", "d3d11!ID3D11DeviceContext2::OMGetDepthStencilState", "d3d11!ID3D11DeviceContext2::OMSetBlendState",
+    "d3d11!ID3D11DeviceContext2::OMSetDepthStencilState", "d3d11!ID3D11RasterizerState1::GetDesc", "d3d11!ID3D11RasterizerState1::GetDesc1",
+    "d3d11!ID3D11SamplerState::GetDesc",
+]
+clauses = []
+kani = "d3d11_state_enums"
+domain = "混ぜる係数・比べる関数・標本の取り方の、全ての 32 ビットの番号"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11Buffer::GetDesc", "d3d11!ID3D11Buffer::GetEvictionPriority", "d3d11!ID3D11Buffer::GetType", "d3d11!ID3D11Device3::CreateBuffer",
+    "d3d11!ID3D11Device3::CreateTexture2D", "d3d11!ID3D11Device3::CreateTexture3D", "d3d11!ID3D11Texture2D::GetDesc",
+    "d3d11!ID3D11Texture2D::GetEvictionPriority", "d3d11!ID3D11Texture2D::GetType", "d3d11!ID3D11Texture3D::GetDesc",
+    "d3d11!ID3D11Texture3D::GetEvictionPriority", "d3d11!ID3D11Texture3D::GetType",
+]
+clauses = []
+kani = "d3d11_usage_pairs"
+domain = "使い方・結び先・CPU の触り方の全ての 32 ビットの値"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11Buffer::GetDesc", "d3d11!ID3D11Device3::CreateTexture2D", "d3d11!ID3D11Device3::CreateTexture3D", "d3d11!ID3D11Texture2D::GetDesc",
+    "d3d11!ID3D11Texture3D::GetDesc",
+]
+clauses = []
+kani = "d3d11_mip_counts"
+domain = "全ての 32 ビットの寸法と段の数"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11DepthStencilView::GetDesc", "d3d11!ID3D11DepthStencilView::GetResource", "d3d11!ID3D11DeviceContext2::ClearState",
+    "d3d11!ID3D11DeviceContext2::DSGetShaderResources", "d3d11!ID3D11DeviceContext2::DSSetShaderResources", "d3d11!ID3D11DeviceContext2::Flush",
+    "d3d11!ID3D11DeviceContext2::GSGetShaderResources", "d3d11!ID3D11DeviceContext2::GSSetShaderResources",
+    "d3d11!ID3D11DeviceContext2::HSGetShaderResources", "d3d11!ID3D11DeviceContext2::HSSetShaderResources",
+    "d3d11!ID3D11DeviceContext2::OMGetRenderTargets", "d3d11!ID3D11DeviceContext2::OMSetRenderTargets",
+    "d3d11!ID3D11DeviceContext2::PSGetShaderResources", "d3d11!ID3D11DeviceContext2::PSSetShaderResources",
+    "d3d11!ID3D11DeviceContext2::VSGetShaderResources", "d3d11!ID3D11DeviceContext2::VSSetShaderResources", "d3d11!ID3D11RenderTargetView::GetDesc",
+    "d3d11!ID3D11RenderTargetView::GetResource", "d3d11!ID3D11ShaderResourceView::GetDesc", "d3d11!ID3D11ShaderResourceView::GetResource",
+    "d3d11!ID3D11UnorderedAccessView::GetDesc", "d3d11!ID3D11UnorderedAccessView::GetResource",
+]
+clauses = []
+kani = "d3d11_view_ranges"
+domain = "全ての 32 ビットの数・先頭・個数"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11DepthStencilView::GetDesc", "d3d11!ID3D11Device3::CreateDepthStencilView", "d3d11!ID3D11Device3::CreateRenderTargetView",
+    "d3d11!ID3D11Device3::CreateShaderResourceView", "d3d11!ID3D11Device3::CreateUnorderedAccessView", "d3d11!ID3D11RenderTargetView::GetDesc",
+    "d3d11!ID3D11ShaderResourceView::GetDesc", "d3d11!ID3D11UnorderedAccessView::GetDesc",
+]
+clauses = []
+kani = "d3d11_view_dimensions"
+domain = "四つの種類・六つの次元と、全ての 32 ビットの番号"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11Device3::CreateDepthStencilView", "d3d11!ID3D11Device3::CreateRenderTargetView", "d3d11!ID3D11Device3::CreateShaderResourceView",
+    "d3d11!ID3D11Device3::CreateUnorderedAccessView", "d3d11!ID3D11DeviceContext2::CopyResource", "d3d11!ID3D11DeviceContext2::CopySubresourceRegion",
+]
+clauses = []
+kani = "d3d11_family_units"
+domain = "全ての 32 ビットの形の番号"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11Device3::CreateQuery", "d3d11!ID3D11DeviceContext2::Begin", "d3d11!ID3D11DeviceContext2::End", "d3d11!ID3D11DeviceContext2::GetData",
+    "d3d11!ID3D11Query::GetDataSize", "d3d11!ID3D11Query::GetDesc",
+]
+clauses = []
+kani = "d3d11_query_sizes"
+domain = "全ての 32 ビットの種類"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11DeviceContext2::CopyResource", "d3d11!ID3D11DeviceContext2::CopySubresourceRegion", "d3d11!ID3D11DeviceContext2::UpdateSubresource",
+]
+clauses = []
+kani = "d3d11_boxes"
+domain = "箱の六つの辺の全ての値。画素の写しは除く"
+
+[[check]]
+apis = [
     "d3d8!Direct3DCreate8",
 ]
 clauses = []
@@ -640,6 +811,18 @@ domain = "受ける切り方の組。ゲストの読み書きは guest/dw*.c の
 
 [[check]]
 apis = [
+    "dxgi!IDXGIFactory2::CreateSwapChainForHwnd", "dxgi!IDXGIFactory2::GetWindowAssociation", "dxgi!IDXGIFactory2::IsWindowedStereoEnabled",
+    "dxgi!IDXGIFactory2::MakeWindowAssociation", "dxgi!IDXGISwapChain3::GetContainingOutput", "dxgi!IDXGISwapChain3::GetDesc",
+    "dxgi!IDXGISwapChain3::GetDesc1", "dxgi!IDXGISwapChain3::GetFrameStatistics", "dxgi!IDXGISwapChain3::GetFullscreenDesc",
+    "dxgi!IDXGISwapChain3::GetFullscreenState", "dxgi!IDXGISwapChain3::GetHwnd", "dxgi!IDXGISwapChain3::GetLastPresentCount",
+    "dxgi!IDXGISwapChain3::SetFullscreenState",
+]
+clauses = []
+kani = "dxgi_chain_descriptions"
+domain = "説明の 12 語の全ての値"
+
+[[check]]
+apis = [
     "gdi32!GetFontLanguageInfo", "usp10!ScriptGetFontProperties",
 ]
 clauses = []
@@ -648,12 +831,12 @@ domain = "選んだ論理フォントと測ったフォントの照合"
 
 [[check]]
 apis = [
-    "msacm32!acmDriverClose", "msacm32!acmDriverDetailsA", "msacm32!acmDriverEnum", "msacm32!acmDriverOpen",
-    "msacm32!acmFormatTagDetailsA",
+    "msacm32!acmDriverClose", "msacm32!acmDriverDetailsA", "msacm32!acmDriverDetailsW", "msacm32!acmDriverEnum",
+    "msacm32!acmDriverID", "msacm32!acmDriverOpen", "msacm32!acmFormatTagDetailsA", "msacm32!acmFormatTagDetailsW",
 ]
 clauses = []
 kani = "acm_handle_ordinals"
-domain = "駆動部の番号とハンドルの付け方。説明と形式の表は guest/dxsound.c の縦断試験"
+domain = "駆動部と開いた駆動部と流れのハンドルの付け方。説明と形式の表は guest/dxsound.c の縦断試験"
 
 [[check]]
 apis = [
@@ -697,10 +880,28 @@ kani = "advapi_token_member"
 domain = "トークンの所属"
 
 [[check]]
-apis = ["advapi32!CryptAcquireContextW", "advapi32!CryptReleaseContext", "advapi32!CryptCreateHash", "advapi32!CryptHashData", "advapi32!CryptGetHashParam", "advapi32!CryptDestroyHash"]
+apis = ["advapi32!CryptAcquireContextA", "advapi32!CryptAcquireContextW"]
+clauses = []
+kani = "advapi_crypt_verdicts"
+domain = "全ての種類と旗と、測った名前の種類の答えが実測の表の通りであること"
+
+[[check]]
+apis = ["advapi32!CryptAcquireContextW", "advapi32!CryptGenRandom", "advapi32!CryptReleaseContext", "advapi32!CryptCreateHash", "advapi32!CryptHashData", "advapi32!CryptGetHashParam", "advapi32!CryptDestroyHash"]
 clauses = []
 kani = "advapi_crypt_param_answers"
 domain = "受け取り先の大きさの判定と、開いていないハンドルのうち 0 だけを無効な引数にすること。MD5 の値は試験の実測との照合"
+
+[[check]]
+apis = ["advapi32!CryptCreateHash", "advapi32!CryptGetHashParam"]
+clauses = []
+kani = "advapi_crypt_algorithms"
+domain = "全ての種類の番号の受け入れと、値の長さ"
+
+[[check]]
+apis = ["advapi32!GetSidSubAuthority"]
+clauses = []
+kani = "advapi_sub_authority"
+domain = "全ての SID の番地と番号"
 
 [[check]]
 apis = ["advapi32!GetTokenInformation", "advapi32!OpenProcessToken"]
@@ -709,10 +910,22 @@ kani = "advapi_token_answer"
 domain = "GetTokenInformation の昇格の種類と昇格したか (OpenProcessToken が開いたトークンの権利)"
 
 [[check]]
+apis = ["advapi32!GetTokenInformation"]
+clauses = []
+kani = "advapi_token_label"
+domain = "整合性の水準の答えの語の並び (全ての置き場と水準)"
+
+[[check]]
 apis = ["advapi32!GetUserNameA"]
 clauses = []
 kani = "account_name_room"
 domain = "名前の収まる入れ物の大きさ"
+
+[[check]]
+apis = ["advapi32!RegCreateKeyW", "advapi32!RegDeleteKeyW"]
+clauses = []
+kani = "registry_name_segments"
+domain = "名前の区切りの空と空でないもの、開くときと作るときの読み方。名前の読み込みとキーの表は guest/regw.c の縦断試験。"
 
 [[check]]
 apis = ["advapi32!RegOpenKeyA", "advapi32!RegEnumValueA"]
@@ -727,6 +940,12 @@ kani = "registry_name_segments"
 domain = "キーの名前の区切りの扱い"
 
 [[check]]
+apis = ["advapi32!RegOpenKeyExW", "advapi32!RegCreateKeyExW", "advapi32!RegQueryValueExA", "advapi32!RegQueryValueExW", "advapi32!RegSetValueExA", "advapi32!RegSetValueExW", "advapi32!RegEnumKeyExA", "advapi32!RegEnumValueA", "advapi32!RegDeleteValueA"]
+clauses = []
+kani = "registry_key_rights"
+domain = "全ての u32 の頼んだ権利から、値を読む・書く・子を数える使い方を許すか。名前と値の読み書きは guest/regw.c・guest/registry.c の縦断試験。"
+
+[[check]]
 apis = ["advapi32!RegQueryValueExA"]
 clauses = []
 kani = "registry_query_delivery"
@@ -738,6 +957,30 @@ clauses = []
 kani = "policy_answers_by_token"
 test = "sake::guests crtthread::the_default_host_matches_windows"
 domain = "トークンの引数の全ての値の答え"
+
+[[check]]
+apis = ["avrt!AvRevertMmThreadCharacteristics"]
+clauses = []
+kani = "avrt_handles"
+domain = "仕事のハンドルの値"
+
+[[check]]
+apis = ["avrt!AvSetMmThreadCharacteristicsA"]
+clauses = []
+kani = "avrt_handles"
+domain = "仕事のハンドルの値"
+
+[[check]]
+apis = ["combase!RoInitialize"]
+clauses = []
+kani = "runtime_kinds"
+domain = "全ての u32 の種類。初期化の回数は co の初期化の証明と guest/winrtinit.c の縦断試験。"
+
+[[check]]
+apis = ["combase!RoUninitialize", "ole32!CoUninitialize"]
+clauses = []
+kani = "release_step_rule"
+domain = "スレッドの種類と全ての u32 の回数。スレッドの表は guest/winrtinit.c の縦断試験。"
 
 [[check]]
 apis = ["comctl32!DllGetVersion", "shlwapi!DllGetVersion"]
@@ -846,6 +1089,72 @@ apis = ["d2d1!ID2D1GeometrySink::AddArc"]
 clauses = []
 kani = "d2d_arcs"
 domain = "弧の記述の 7 語の全ての値"
+
+[[check]]
+apis = ["d3d11!D3D11CreateDevice", "d3d11!ID3D11Device3::GetFeatureLevel"]
+clauses = []
+kani = "d3d11_feature_levels"
+domain = "全ての 32 ビットの段"
+
+[[check]]
+apis = ["d3d11!ID3D11Device3::CheckFeatureSupport"]
+clauses = []
+kani = "d3d11_feature_sizes"
+domain = "全ての 32 ビットの番号と大きさ。形の答えとゲストへの書き込みを除く"
+
+[[check]]
+apis = ["d3d11!ID3D11Device3::CheckFormatSupport", "d3d11!ID3D11Device3::CheckMultisampleQualityLevels"]
+clauses = []
+kani = "d3d11_sample_counts"
+domain = "標本の表の三つの値と、全ての 32 ビットの数"
+
+[[check]]
+apis = ["d3d11!ID3D11Device3::CreateTexture2D", "d3d11!ID3D11DeviceContext2::Map"]
+clauses = []
+kani = "d3d11_layout_rounds"
+domain = "全ての 32 ビットの値と、歩幅 4 と 16"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearDepthStencilView", "d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+clauses = []
+kani = "d3d11_unorm_is_nearest"
+domain = "全ての 32 ビットの単精度の値を 255 倍した整数。他の倍率は実機の出力だけ"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+clauses = []
+kani = "d3d11_half_truncates"
+domain = "全ての 32 ビットの単精度の値"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::ClearRenderTargetView"]
+clauses = []
+kani = "d3d11_uint8_truncates"
+domain = "全ての 32 ビットの単精度の値"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::Map", "d3d11!ID3D11DeviceContext2::Unmap"]
+clauses = []
+kani = "d3d11_map_kinds"
+domain = "四つの使い方と、全ての 32 ビットの CPU の触り方と写し方"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::Map", "d3d11!ID3D11DeviceContext2::UpdateSubresource"]
+clauses = []
+kani = "d3d11_units_cover"
+domain = "三つの覆う画素と、全ての 32 ビットの画素の数"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::RSGetScissorRects", "d3d11!ID3D11DeviceContext2::RSSetScissorRects"]
+clauses = []
+kani = "d3d11_scissors"
+domain = "矩形の四つの辺の全ての値"
+
+[[check]]
+apis = ["d3d11!ID3D11DeviceContext2::RSGetViewports", "d3d11!ID3D11DeviceContext2::RSSetViewports"]
+clauses = []
+kani = "d3d11_viewports"
+domain = "範囲の六つの単精度の値の全て"
 
 [[check]]
 apis = ["d3d9!Direct3DCreate9"]
@@ -1382,6 +1691,24 @@ apis = ["dsound!IDirectSoundBuffer::SetFormat", "dsound!IDirectSoundBuffer::Lock
 clauses = []
 kani = "dsound_primary_access"
 domain = "協調レベルごとの一次バッファの答え"
+
+[[check]]
+apis = ["dxgi!IDXGIFactory2::CreateSwapChainForHwnd", "dxgi!IDXGISwapChain3::ResizeBuffers"]
+clauses = []
+kani = "dxgi_chain_formats"
+domain = "全ての 32 ビットの形の番号"
+
+[[check]]
+apis = ["dxgi!IDXGISwapChain3::Present"]
+clauses = []
+kani = "dxgi_window_pixels"
+domain = "二つの並びと、画素の四つのバイトの全ての値"
+
+[[check]]
+apis = ["dxgi!IDXGISwapChain3::ResizeTarget"]
+clauses = []
+kani = "user_fit_size"
+domain = "今の大きさと新しい大きさの全ての 32 ビットの値"
 
 [[check]]
 apis = ["gdi32!AddFontResourceExA", "gdi32!AddFontResourceExW", "gdi32!RemoveFontResourceExA", "gdi32!RemoveFontResourceExW"]
@@ -2415,6 +2742,12 @@ test = "sake::guests gdipstart::the_default_host_matches_windows"
 domain = "起動の構造の版・呼び戻し・裏のスレッドの抑えと出力の構造の有無の全ての組"
 
 [[check]]
+apis = ["hid!HidD_GetHidGuid"]
+clauses = []
+kani = "hid_interface_guid"
+domain = "書く 16 バイト"
+
+[[check]]
 apis = ["imm32!ImmAssociateContext", "imm32!ImmGetContext", "imm32!ImmReleaseContext"]
 clauses = []
 kani = "imm_association_changes"
@@ -2460,6 +2793,12 @@ kani = "condition_variable_init"
 apis = ["kernel32!AreFileApisANSI"]
 clauses = []
 kani = "file_names_stay_ansi"
+
+[[check]]
+apis = ["kernel32!CancelIo"]
+clauses = []
+kani = "cancel_targets"
+domain = "ハンドルの種類ごとの答え"
 
 [[check]]
 apis = ["kernel32!CancelWaitableTimer"]
@@ -2540,6 +2879,12 @@ kani = "object_name_namespaces"
 domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/eventw.c・guest/semname.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!CreateEventW", "kernel32!CreateSemaphoreW"]
+clauses = []
+kani = "object_name_directories"
+domain = "長さ 0..9 の全ての UTF-16 の単位の名前の、無いディレクトリの下の名前の見分け。名前の表は guest/syncw.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!CreateFiber", "kernel32!CreateFiberEx"]
 clauses = []
 kani = "fiber_stack_sizes"
@@ -2556,6 +2901,12 @@ apis = ["kernel32!CreateFileA", "kernel32!CreateFileW"]
 clauses = []
 kani = "create_file_replaces_attributes"
 domain = "作ったファイルの属性"
+
+[[check]]
+apis = ["kernel32!CreateFileA", "kernel32!CreateFileW"]
+clauses = []
+kani = "create_file_rights"
+domain = "全ての u32 のアクセスの権利。"
 
 [[check]]
 apis = ["kernel32!CreateFileA"]
@@ -2607,6 +2958,12 @@ kani = "child_with_extension"
 domain = "既定の拡張子"
 
 [[check]]
+apis = ["kernel32!CreateSemaphoreA", "kernel32!CreateSemaphoreW"]
+clauses = []
+kani = "semaphore_counts"
+domain = "全ての u32 の始めの数と最大の数。"
+
+[[check]]
 apis = ["kernel32!CreateThread"]
 clauses = []
 kani = "stack_asked"
@@ -2655,6 +3012,12 @@ apis = ["kernel32!DisableThreadLibraryCalls"]
 clauses = []
 kani = "thread_calls_decision"
 domain = "DisableThreadLibraryCalls のハンドルの種類からの答え (全 32 通り)。ハンドルの種類の見分け方と知らせが止まることは guest/sysmisc.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!DuplicateHandle"]
+clauses = []
+kani = "duplicate_options"
+domain = "全ての u32 の旗。指すものとハンドルの表は guest/dupself.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!EncodePointer", "kernel32!DecodePointer"]
@@ -2723,10 +3086,16 @@ kani = "change_filter"
 domain = "任意の 32 ビットのフィルタ"
 
 [[check]]
-apis = ["kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW"]
+apis = ["kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW", "kernel32!FindFirstFileExA", "kernel32!FindFirstFileExW"]
 clauses = []
 kani = "find_dot_entries"
 domain = "一覧の . と .. の数"
+
+[[check]]
+apis = ["kernel32!FindFirstFileExA", "kernel32!FindFirstFileExW"]
+clauses = []
+kani = "find_ex_levels"
+domain = "任意の 32 ビットの返す面・探し方・絞り込み・旗"
 
 [[check]]
 apis = ["kernel32!FindResourceW"]
@@ -2797,6 +3166,24 @@ kani = "wide_append_layout"
 domain = "GetCommandLineW の UTF-16 のコマンド行を作る append_wide の短い列。指し先が変わらないことと中身は guest/process.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!GetComputerNameA", "kernel32!GetComputerNameW"]
+clauses = []
+kani = "computer_name_answer"
+domain = "入れ物の大きさの答え。書き込みは guest/wideenv.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!GetConsoleCP", "kernel32!GetConsoleOutputCP", "kernel32!GetOEMCP"]
+clauses = []
+kani = "console_pages"
+domain = "任意の 16 ビットのサブシステムと地域の設定のすべて"
+
+[[check]]
+apis = ["kernel32!GetCurrentDirectoryW", "kernel32!GetSystemDirectoryA", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetTempPathA"]
+clauses = []
+kani = "directory_name_answer"
+domain = "GetSystemDirectoryA などの書くか・返す値の決め方 directory_answer の全 u32 入力。ゲストのメモリへの書き込みと名前そのものは guest/windir.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA"]
 clauses = []
 kani = "drive_names"
@@ -2821,16 +3208,76 @@ kani = "codepage_western_round_trip"
 domain = "1252 の名前と文字"
 
 [[check]]
+apis = ["kernel32!GetEnvironmentVariableW"]
+clauses = []
+kani = "environ_wide_answer"
+domain = "入れ物の大きさの答え。変数を探すこととゲストのメモリへの書き込みは guest/wideenv.c の縦断試験"
+
+[[check]]
 apis = ["kernel32!GetExitCodeProcess", "kernel32!GetExitCodeThread"]
 clauses = []
 kani = "child_reported_exit_code"
 domain = "終えたか動いているかの終了コード"
 
 [[check]]
-apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW"]
+apis = ["kernel32!GetExitCodeThread", "kernel32!ResumeThread", "kernel32!SetThreadAffinityMask"]
+clauses = []
+kani = "thread_objects"
+domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。"
+
+[[check]]
+apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW", "kernel32!FindFirstFileExA", "kernel32!FindFirstFileExW"]
 clauses = []
 kani = "file_attribute_bits_of_files"
 domain = "ファイルの属性のビット"
+
+[[check]]
+apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "shlwapi!PathIsDirectoryA", "shlwapi!PathIsDirectoryW", "shlwapi!PathFileExistsA", "shlwapi!PathFileExistsW"]
+clauses = []
+kani = "path_joined_fits"
+domain = "現在のディレクトリとつないだ名前が MAX_PATH に収まるか: 全ての長さの組"
+
+[[check]]
+apis = ["kernel32!GetFileAttributesExW", "kernel32!GetFileInformationByHandle", "kernel32!GetFileTime"]
+clauses = []
+kani = "stat_fields"
+domain = "全ての属性・時刻・番号・長さの、書く欄の並び。"
+
+[[check]]
+apis = ["kernel32!GetFileSize", "kernel32!GetFileSizeEx", "kernel32!SetFilePointer"]
+clauses = []
+kani = "file_size_halves"
+domain = "全ての u64 の長さと位置の、下と上の半分。"
+
+[[check]]
+apis = ["kernel32!GetFileTime"]
+clauses = []
+kani = "stamp_access_time"
+domain = "全ての u64 の作った時刻と書いた時刻の、読んだ時刻。"
+
+[[check]]
+apis = ["kernel32!GetFileTime"]
+clauses = []
+kani = "stamp_tunnel"
+domain = "全ての u64 の消した時刻と作り直す時刻の、作った時刻を引き継ぐか。"
+
+[[check]]
+apis = ["kernel32!GetFileType"]
+clauses = []
+kani = "file_types"
+domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。"
+
+[[check]]
+apis = ["kernel32!GetFullPathNameA", "kernel32!GetFullPathNameW"]
+clauses = []
+kani = "full_path_parts"
+domain = "長さ 4 までの全ての UTF-16 の単位の部分の、終わりの点と空白の落とし方と、全ての単位のドライブの字。"
+
+[[check]]
+apis = ["kernel32!GetHandleInformation"]
+clauses = []
+kani = "handle_information_flags"
+domain = "継ぐハンドルと継がないハンドル。"
 
 [[check]]
 apis = ["kernel32!GetLocaleInfoA"]
@@ -2868,6 +3315,12 @@ apis = ["kernel32!GetLogicalDriveStringsA"]
 clauses = []
 kani = "drive_strings_answers"
 domain = "任意の 32 ビットの大きさ"
+
+[[check]]
+apis = ["kernel32!GetLogicalProcessorInformation"]
+clauses = []
+kani = "logical_processor_entries"
+domain = "並べる項目。大きさの答えと書き込みは guest/machinfo.c の縦断試験"
 
 [[check]]
 apis = ["kernel32!GetModuleFileNameA", "kernel32!GetModuleHandleA", "kernel32!GetModuleHandleW"]
@@ -2939,6 +3392,12 @@ kani = "proc_lookup_decision"
 domain = "GetProcAddress の表の DLL の結果の決め方 (export の 3 通り × 関数の有無)。export の表そのものと序数、入口の番地は guest/exports.c・guest/dynamic.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!GetProcessAffinityMask"]
+clauses = []
+kani = "queried_processes"
+domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。"
+
+[[check]]
 apis = ["kernel32!GetStartupInfoW"]
 clauses = []
 kani = "startup_record_layout"
@@ -2969,12 +3428,6 @@ kani = "default_locale_of_code_page"
 domain = "GetSystemDefaultLCID と GetUserDefaultLangID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!GetSystemDirectoryA", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetTempPathA"]
-clauses = []
-kani = "directory_name_answer"
-domain = "GetSystemDirectoryA などの書くか・返す値の決め方 directory_answer の全 u32 入力。ゲストのメモリへの書き込みと名前そのものは guest/windir.c の縦断試験。"
-
-[[check]]
 apis = ["kernel32!GetSystemInfo"]
 clauses = []
 kani = "processor_level_revision"
@@ -2985,6 +3438,18 @@ apis = ["kernel32!GetTempFileNameA"]
 clauses = []
 kani = "temp_name_shape"
 domain = "GetTempFileNameA の名前の形"
+
+[[check]]
+apis = ["kernel32!GetTempPathW"]
+clauses = []
+kani = "temp_path_answers"
+domain = "入れ物に書くものと返す値。変数を探すことと完全な名前は guest/temppathw.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!GetThreadContext"]
+clauses = []
+kani = "context_part_ranges"
+domain = "旗ごとの書く範囲。レジスタの値は guest/suspend.c の縦断試験"
 
 [[check]]
 apis = ["kernel32!GetThreadPriority", "kernel32!SetThreadPriority"]
@@ -3043,10 +3508,22 @@ kani = "default_locale_of_code_page"
 domain = "画面の言語 (地域の言語と同じ、両方のコードページの設定)。Windows との照合は guest/uilang.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!GetVersionExA", "kernel32!GetVersionExW"]
+clauses = []
+kani = "version_structure_sizes"
+domain = "構造の全ての大きさと二つの文字の幅。欄の読み書きは guest/wideenv.c・guest/versionex.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!GetVersionExA"]
 clauses = []
 kani = "version_ex_tail"
 domain = "OSVERSIONINFOEXA の後ろの欄"
+
+[[check]]
+apis = ["kernel32!GlobalMemoryStatus", "kernel32!GlobalMemoryStatusEx"]
+clauses = []
+kani = "memory_status_clamps"
+domain = "量の切り詰めと量の関係。書き込みは guest/machinfo.c・guest/krkrboot.c の縦断試験"
 
 [[check]]
 apis = ["kernel32!HeapAlloc", "kernel32!HeapReAlloc", "ole32!CoTaskMemAlloc"]
@@ -3096,10 +3573,16 @@ kani = "interlocked_compared"
 domain = "任意の三つの 32 ビットの語"
 
 [[check]]
-apis = ["kernel32!InterlockedCompareExchange"]
+apis = ["kernel32!InterlockedIncrement", "kernel32!InterlockedDecrement", "kernel32!InterlockedExchange", "kernel32!InterlockedExchangeAdd"]
 clauses = []
-kani = "interlocked_compared"
-domain = "書く値と返す値。ゲストのメモリの読み書きを除く"
+kani = "interlocked_values"
+domain = "書く値。ゲストのメモリの読み書きと例外は guest/intercmp.c・guest/krkrboot.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!InterlockedPushEntrySList", "kernel32!InterlockedPopEntrySList", "kernel32!InterlockedFlushSList", "kernel32!QueryDepthSList"]
+clauses = []
+kani = "slist_push_pop"
+domain = "リストの頭の変わり方。項目の読み書きは guest/slist.c の縦断試験"
 
 [[check]]
 apis = ["kernel32!IsProcessorFeaturePresent"]
@@ -3154,6 +3637,12 @@ apis = ["kernel32!LoadLibraryA", "kernel32!LoadLibraryW", "kernel32!LoadLibraryE
 clauses = []
 kani = "loader_lock_depth"
 domain = "ローダの錠に入れるか (全 u32 の深さ)。ファイルを読む順・DllMain の順・待ちは guest/loadplug.c と guest/loaderlock.c の縦断試験、外す順は単体試験 modules_leave_depth_first_after_their_importers。"
+
+[[check]]
+apis = ["kernel32!LoadLibraryA", "kernel32!LoadLibraryW", "kernel32!LoadLibraryExA", "kernel32!LoadLibraryExW"]
+clauses = []
+kani = "load_errors_left"
+domain = "名前で読み込んだ後の最後のエラーの決まり方の全てと、答えを分ける DLL の有無"
 
 [[check]]
 apis = ["kernel32!LoadLibraryA", "kernel32!LoadLibraryW", "kernel32!LoadLibraryExA"]
@@ -3265,6 +3754,12 @@ kani = "seh_block_round_trip"
 domain = "配送の状態の全ての欄と、置く番地の全ての 32 ビットの値"
 
 [[check]]
+apis = ["kernel32!ReadFile", "kernel32!WriteFile"]
+clauses = []
+kani = "transfer_targets"
+domain = "全ての種類のハンドルの向き。バッファの確かめと転送は guest/headless.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!RemoveVectoredExceptionHandler", "kernel32!RemoveVectoredContinueHandler", "kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
 clauses = []
 kani = "vectored_numbers_are_fresh"
@@ -3295,13 +3790,13 @@ kani = "mapped_files_are_not_cut"
 domain = "任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ"
 
 [[check]]
-apis = ["kernel32!SetFileAttributesA", "kernel32!GetFileAttributesA"]
+apis = ["kernel32!SetFileAttributesA", "kernel32!SetFileAttributesW", "kernel32!GetFileAttributesA"]
 clauses = []
 kani = "attributes_keep_only_settable_bits"
 domain = "任意の 32 ビットの属性の値と前の印"
 
 [[check]]
-apis = ["kernel32!SetFileAttributesA"]
+apis = ["kernel32!SetFileAttributesA", "kernel32!SetFileAttributesW"]
 clauses = []
 kani = "set_attributes_by_kind"
 domain = "任意の 32 ビットの属性の値とファイル・ディレクトリ"
@@ -3318,6 +3813,24 @@ clauses = []
 kani = "affinity_placement"
 
 [[check]]
+apis = ["kernel32!SetWaitableTimer", "winmm!timeBeginPeriod", "winmm!timeEndPeriod"]
+clauses = []
+kani = "cycle_next_due"
+domain = "周期の名目の期限"
+
+[[check]]
+apis = ["kernel32!SetWaitableTimer"]
+clauses = []
+kani = "cycle_passed_interrupt"
+domain = "過ぎた最後の割り込み"
+
+[[check]]
+apis = ["kernel32!SetWaitableTimer"]
+clauses = []
+kani = "cycle_renewal"
+domain = "周期のタイマの、過ぎた割り込みの後の次の期限"
+
+[[check]]
 apis = ["kernel32!SetWaitableTimer"]
 clauses = []
 kani = "waitable_due_nanos"
@@ -3328,6 +3841,18 @@ apis = ["kernel32!SetWaitableTimer"]
 clauses = []
 kani = "waitable_expiry_on_the_grid"
 domain = "期限から時計の割り込みへの切り上げ"
+
+[[check]]
+apis = ["kernel32!SetWaitableTimer"]
+clauses = []
+kani = "waitable_periods"
+domain = "周期の引数"
+
+[[check]]
+apis = ["kernel32!SuspendThread"]
+clauses = []
+kani = "suspend_limit"
+domain = "停止の数の上限。止めたスレッドが進まないことは guest/suspend.c の縦断試験"
 
 [[check]]
 apis = ["kernel32!SwitchToFiber"]
@@ -3404,6 +3929,12 @@ domain = "見え方のページの権限の指定の全ての 32 ビットの値
 [[check]]
 apis = ["kernel32!VirtualQuery"]
 clauses = []
+kani = "fixed_areas_partition"
+domain = "互換層の入口・TEB と PEB・共有のページの範囲と、その間の空き (利用者の範囲の全ての番地)"
+
+[[check]]
+apis = ["kernel32!VirtualQuery"]
+clauses = []
 kani = "load_touch_marks_writable_pages"
 domain = "VirtualQuery が断る再配置で書き換えたページ"
 
@@ -3432,7 +3963,7 @@ kani = "wait_refused_handles"
 domain = "待ちを扱わないハンドル"
 
 [[check]]
-apis = ["kernel32!WaitForSingleObjectEx"]
+apis = ["kernel32!WaitForSingleObjectEx", "kernel32!SleepEx"]
 clauses = []
 kani = "wait_alertable_without_apcs"
 domain = "警告可能な待ちの割り込みの受け方"
@@ -3477,6 +4008,16 @@ domain = "lstrcpyW の終わりの見分け (全ての 2 バイト)。読めな�
 apis = ["kernelbase!AcquireSRWLockExclusive", "kernelbase!AcquireSRWLockShared"]
 clauses = []
 kani = "kernelbase_srw_acquire"
+
+[[check]]
+apis = ["kernelbase!CreateTimerQueue", "kernelbase!DeleteTimerQueue", "kernelbase!DeleteTimerQueueEx"]
+clauses = []
+kani = "pool_queue_delete"
+
+[[check]]
+apis = ["kernelbase!CreateTimerQueueTimer", "kernelbase!ChangeTimerQueueTimer", "kernelbase!DeleteTimerQueueTimer"]
+clauses = []
+kani = "pool_timer_life"
 
 [[check]]
 apis = ["kernelbase!EnterCriticalSection"]
@@ -3529,6 +4070,16 @@ clauses = []
 kani = "kernelbase_peek_message"
 
 [[check]]
+apis = ["kernelbase!QueueUserWorkItem"]
+clauses = []
+kani = "pool_queue_work"
+
+[[check]]
+apis = ["kernelbase!RegisterWaitForSingleObject", "kernelbase!UnregisterWait", "kernelbase!UnregisterWaitEx"]
+clauses = []
+kani = "pool_wait_life"
+
+[[check]]
 apis = ["kernelbase!ReleaseSRWLockExclusive", "kernelbase!ReleaseSRWLockShared", "sake!RaiseStatus"]
 clauses = []
 kani = "kernelbase_srw_release"
@@ -3574,6 +4125,18 @@ clauses = []
 kani = "kernelbase_condition_wake"
 
 [[check]]
+apis = ["msacm32!acmDriverAddA", "msacm32!acmDriverAddW", "msacm32!acmDriverRemove"]
+clauses = []
+kani = "acm_script_replay"
+domain = "手続きとのやり取りの手順を、覚えた答えで進め直すこと。知らせの順と中身は guest/acmuser.c の縦断試験"
+
+[[check]]
+apis = ["msacm32!acmDriverDetailsA", "msacm32!acmDriverDetailsW"]
+clauses = []
+kani = "acm_details_sizes"
+domain = "説明の構造体の大きさ"
+
+[[check]]
 apis = ["msacm32!acmFormatSuggest", "msacm32!acmStreamOpen"]
 clauses = []
 kani = "acm_adpcm_blocks"
@@ -3586,6 +4149,30 @@ kani = "acm_pcm_shapes"
 domain = "PCM の形式の数の受け取り方"
 
 [[check]]
+apis = ["msacm32!acmFormatSuggest"]
+clauses = []
+kani = "acm_filled_over"
+domain = "続けて聞いた駆動部が書く欄の重なり"
+
+[[check]]
+apis = ["msacm32!acmFormatSuggest"]
+clauses = []
+kani = "acm_law_shapes"
+domain = "G.711 と GSM 6.10 の勧める形式"
+
+[[check]]
+apis = ["msacm32!acmFormatSuggest"]
+clauses = []
+kani = "acm_wish_fits"
+domain = "決めた欄と形式の照合"
+
+[[check]]
+apis = ["msacm32!acmFormatTagDetailsA", "msacm32!acmFormatTagDetailsW"]
+clauses = []
+kani = "acm_tag_queries"
+domain = "形式の種類の聞き方の旗と構造体の大きさ"
+
+[[check]]
 apis = ["msacm32!acmGetVersion"]
 clauses = []
 kani = "acm_version_word"
@@ -3595,13 +4182,13 @@ domain = "版の語の部品"
 apis = ["msacm32!acmMetrics"]
 clauses = []
 kani = "acm_metric_answers"
-domain = "NULL を渡した問いの答え"
+domain = "全ての相手への問いの答え"
 
 [[check]]
 apis = ["msacm32!acmStreamClose", "msacm32!acmStreamPrepareHeader", "msacm32!acmStreamReset", "msacm32!acmStreamUnprepareHeader"]
 clauses = []
 kani = "acm_stream_flags"
-domain = "NULL の流れと旗の答え"
+domain = "開いていない流れと旗の答え"
 
 [[check]]
 apis = ["msacm32!acmStreamConvert", "msacm32!acmStreamUnprepareHeader"]
@@ -3618,8 +4205,26 @@ domain = "ADPCM の標本の収め方"
 [[check]]
 apis = ["msacm32!acmStreamConvert"]
 clauses = []
+kani = "acm_ima_pack"
+domain = "IMA ADPCM の一つの標本の圧縮"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
 kani = "acm_ima_steps"
 domain = "IMA ADPCM の一つの差分"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ms_first_delta"
+domain = "Microsoft ADPCM の実時間でない圧縮の始めの歩幅"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ms_pack"
+domain = "Microsoft ADPCM の一つの標本の圧縮"
 
 [[check]]
 apis = ["msacm32!acmStreamConvert"]
@@ -3646,10 +4251,32 @@ kani = "acm_pcm_room"
 domain = "PCM どうしの変換の、出力先に収まる元のフレーム"
 
 [[check]]
+apis = ["msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_adpcm_prompt"
+domain = "実時間で受け取る周波数"
+
+[[check]]
+apis = ["msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_stream_listeners"
+domain = "知らせの受け手の決め方"
+
+[[check]]
 apis = ["msacm32!acmStreamPrepareHeader", "msacm32!acmStreamSize"]
 clauses = []
 kani = "acm_pcm_sizes"
 domain = "PCM どうしの変換の大きさ"
+
+[[check]]
+apis = ["msvcrt!??1type_info@@UAE@XZ"]
+clauses = []
+kani = "crt_type_info_frees_its_name"
+
+[[check]]
+apis = ["msvcrt!?terminate@@YAXXZ"]
+clauses = []
+kani = "crt_terminate_never_returns"
 
 [[check]]
 apis = ["msvcrt!_CIpow"]
@@ -3658,10 +4285,80 @@ kani = "f80_log_and_exp_never_panic"
 domain = "C の実装が使う x87 の FYL2X・F2XM1 の sake-cpu の実装が全ての値で止まらないこと (級数と log2 は本物の範囲の任意の値)。特別な値の規則と値は guest/floatlib.c の縦断試験。"
 
 [[check]]
+apis = ["msvcrt!_CxxThrowException"]
+clauses = []
+kani = "crt_cxx_throw_raises"
+
+[[check]]
+apis = ["msvcrt!_XcptFilter"]
+clauses = []
+kani = "crt_xcpt_filter_signals"
+
+[[check]]
+apis = ["msvcrt!__CxxFrameHandler"]
+clauses = []
+kani = "crt_cxx_destroys_thrown"
+
+[[check]]
+apis = ["msvcrt!__CxxFrameHandler"]
+clauses = []
+kani = "crt_cxx_selects_the_first_catch"
+
+[[check]]
+apis = ["msvcrt!__CxxFrameHandler"]
+clauses = []
+kani = "crt_cxx_unwinds_states"
+
+[[check]]
+apis = ["msvcrt!__dllonexit"]
+clauses = []
+kani = "crt_dllonexit_appends"
+
+[[check]]
+apis = ["msvcrt!__p___initenv"]
+clauses = []
+kani = "crt_initenv_place"
+
+[[check]]
 apis = ["msvcrt!_adjust_fdiv"]
 clauses = []
 kani = "f80_div_never_panics"
 domain = "値 0 の印 (DATA) が前提とする、FDIV の誤りの無い x87 の割り算の sake-cpu の実装が全ての値の組で止まらないこと。印の値は guest/floatlib.c の縦断試験。"
+
+[[check]]
+apis = ["msvcrt!_controlfp"]
+clauses = []
+kani = "control_sse_names"
+
+[[check]]
+apis = ["msvcrt!_controlfp"]
+clauses = []
+kani = "control_x87_names"
+
+[[check]]
+apis = ["msvcrt!_except_handler3"]
+clauses = []
+kani = "crt_cxx_destroys_thrown"
+
+[[check]]
+apis = ["msvcrt!_except_handler3"]
+clauses = []
+kani = "crt_except_handler_scopes"
+
+[[check]]
+apis = ["msvcrt!_get_osfhandle"]
+clauses = []
+kani = "crt_osfhandle_reads_the_handle"
+
+[[check]]
+apis = ["msvcrt!_isatty"]
+clauses = []
+kani = "crt_isatty_reads_the_mark"
+
+[[check]]
+apis = ["msvcrt!_purecall"]
+clauses = []
+kani = "crt_purecall_raises"
 
 [[check]]
 apis = ["msvcrt!_read", "kernel32!ReadFile"]
@@ -3734,6 +4431,12 @@ kani = "ole_clsid_braced"
 domain = "波括弧の GUID の任意の 38 単位での、書く長さと全体の正しさと最後のバイトの値。ProgID の表・空・NULL・最後のエラーは guest/clsidprog.c と guest/clsidole.c の縦断試験。"
 
 [[check]]
+apis = ["ole32!CoCreateInstance", "ole32!IWbemLocator::QueryInterface", "ole32!IWbemLocator::AddRef", "ole32!IWbemLocator::Release", "ole32!IWbemServices::QueryInterface", "ole32!IWbemServices::AddRef", "ole32!IWbemServices::Release", "ole32!IEnumWbemClassObject::QueryInterface", "ole32!IEnumWbemClassObject::AddRef", "ole32!IEnumWbemClassObject::Release", "ole32!IWbemClassObject::QueryInterface", "ole32!IWbemClassObject::AddRef", "ole32!IWbemClassObject::Release", "ole32!IWbemLocator::ConnectServer", "ole32!IWbemServices::CreateInstanceEnum", "ole32!IEnumWbemClassObject::Next", "ole32!IWbemClassObject::Get", "ole32!CoSetProxyBlanket"]
+clauses = []
+kani = "ole32_wmi_faces"
+domain = "全ての種類のオブジェクトと 16 バイトの IID"
+
+[[check]]
 apis = ["ole32!CoCreateInstance", "quartz!IFilterGraph::QueryInterface"]
 clauses = []
 kani = "quartz_wanted"
@@ -3756,6 +4459,12 @@ apis = ["ole32!CoGetMalloc", "ole32!IMalloc::AddRef", "ole32!IMalloc::Release", 
 clauses = []
 kani = "ole32_malloc_gate"
 domain = "IMalloc の関数が受ける番地と CoGetMalloc の文脈"
+
+[[check]]
+apis = ["ole32!CoInitializeEx"]
+clauses = []
+kani = "apartment_rules"
+domain = "全ての u32 の旗。回数の表は guest/winrtinit.c の縦断試験。"
 
 [[check]]
 apis = ["ole32!CoTaskMemFree", "ole32!IMalloc::Free"]
@@ -3799,6 +4508,12 @@ kani = "ole_release_rule"
 domain = "OleUninitialize の OLE と COM の回数の全ての組での決め方。答えと最後のエラーは guest/oleinit.c の縦断試験。"
 
 [[check]]
+apis = ["ole32!PropVariantClear"]
+clauses = []
+kani = "prop_variant_owned"
+domain = "全ての 16 ビットの型と値の二語。Windows の値は縦断試験 (guest/propclear.c)。"
+
+[[check]]
 apis = ["ole32!StringFromGUID2", "ole32!StringFromCLSID", "ole32!StringFromIID", "ole32!IIDFromString"]
 clauses = []
 kani = "ole_guid_text_reads_back"
@@ -3817,16 +4532,34 @@ kani = "packed_header_rules"
 domain = "BMP の見出しの読み方。画素の並べ直しは単体の試験 only_the_measured_shape_is_read と guest/olebmp.c の縦断試験"
 
 [[check]]
+apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysAllocString", "oleaut32!VariantChangeType", "ole32!IWbemClassObject::Get"]
+clauses = []
+kani = "oleaut_bstr_room"
+domain = "全ての長さ"
+
+[[check]]
 apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysFreeString"]
 clauses = []
 kani = "oleaut_bstr_block"
 domain = "8 の倍数の全ての番地"
 
 [[check]]
-apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen"]
+apis = ["oleaut32!VariantChangeType"]
 clauses = []
-kani = "oleaut_bstr_room"
-domain = "全ての長さ"
+kani = "oleaut_variant_number"
+domain = "全ての型と値の語"
+
+[[check]]
+apis = ["oleaut32!VariantClear", "oleaut32!VariantInit"]
+clauses = []
+kani = "oleaut_variant_clearing"
+domain = "全ての型と値の語"
+
+[[check]]
+apis = ["psapi!EnumProcessModules"]
+clauses = []
+kani = "psapi_module_room"
+domain = "入れ物の大きさとモジュールの数"
 
 [[check]]
 apis = ["quartz!IBasicAudio::put_Volume", "quartz!IBasicAudio::get_Volume", "quartz!IBasicAudio::put_Balance", "quartz!IBasicAudio::get_Balance"]
@@ -3938,6 +4671,24 @@ clauses = []
 kani = "tls_expansion_cells"
 
 [[check]]
+apis = ["shcore!GetDpiForMonitor"]
+clauses = []
+kani = "dpi_of_monitors"
+domain = "全ての u32 のハンドル。"
+
+[[check]]
+apis = ["shell32!CommandLineToArgvW"]
+clauses = []
+kani = "argv_separators"
+domain = "全ての UTF-16 の単位の、引数の終わりかどうか。"
+
+[[check]]
+apis = ["shell32!CommandLineToArgvW"]
+clauses = []
+kani = "argv_split_never_grows"
+domain = "長さ 3 の全ての UTF-16 の単位の列の、一つの引数の分け方。塊の並びは guest/cmdargv.c の縦断試験。"
+
+[[check]]
 apis = ["shell32!DragAcceptFiles"]
 clauses = []
 kani = "user_accept_files_style"
@@ -3948,6 +4699,18 @@ apis = ["shell32!ExtractIconA"]
 clauses = []
 kani = "shell_extracts_own_first_icon"
 domain = "受ける番号とファイル。資源の読みは guest/dxutwin.c の縦断試験"
+
+[[check]]
+apis = ["shell32!SHGetFolderPathW"]
+clauses = []
+kani = "shell32_folder_numbers"
+domain = "CSIDL とフォルダーの対応"
+
+[[check]]
+apis = ["shell32!SHGetKnownFolderPath", "shell32!SHGetFolderPathW", "shell32!SHGetSpecialFolderPathA"]
+clauses = []
+kani = "shell32_folder_errors"
+domain = "成功した後の最後のエラー"
 
 [[check]]
 apis = ["shell32!SHGetPathFromIDListA", "shell32!SHGetSpecialFolderLocation"]
@@ -4028,6 +4791,42 @@ kani = "path_add_extension_never_panics"
 domain = "PathAddExtension の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
 
 [[check]]
+apis = ["shlwapi!PathAppendA", "shlwapi!PathAppendW"]
+clauses = []
+kani = "path_append_names"
+domain = "足す道筋から外す初めの `\\`: 3 単位の任意の文字列"
+
+[[check]]
+apis = ["shlwapi!PathCanonicalizeA", "shlwapi!PathCanonicalizeW", "shlwapi!PathCombineA", "shlwapi!PathCombineW", "shlwapi!PathAppendA", "shlwapi!PathAppendW"]
+clauses = []
+kani = "path_bare_root_forms"
+domain = "`..` で戻らない根の形: 長さ 0 から 3 の任意の書いた道筋"
+
+[[check]]
+apis = ["shlwapi!PathCanonicalizeA", "shlwapi!PathCanonicalizeW", "shlwapi!PathCombineA", "shlwapi!PathCombineW", "shlwapi!PathAppendA", "shlwapi!PathAppendW"]
+clauses = []
+kani = "path_part_bounds"
+domain = "畳むときの部分の終わりと種類: 4 単位の任意の文字列と任意の始めの位置、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathCanonicalizeA", "shlwapi!PathCanonicalizeW", "shlwapi!PathCombineA", "shlwapi!PathCombineW", "shlwapi!PathAppendA", "shlwapi!PathAppendW"]
+clauses = []
+kani = "path_step_back_bounds"
+domain = "`.` と `..` で戻る位置: 4 単位の任意の書いた道筋と任意の長さ"
+
+[[check]]
+apis = ["shlwapi!PathCombineA", "shlwapi!PathCombineW", "shlwapi!PathAppendA", "shlwapi!PathAppendW"]
+clauses = []
+kani = "path_combine_joins"
+domain = "二つの道筋のつなぎ方と相対の道筋の見分け: 2 単位ずつの任意の二つの道筋"
+
+[[check]]
+apis = ["shlwapi!PathFileExistsW", "kernel32!GetFileAttributesW", "kernel32!GetFileAttributesExW"]
+clauses = []
+kani = "refused_opens"
+domain = "記憶域の失敗の全ての種類の、名前の種類と無い理由の答え。"
+
+[[check]]
 apis = ["shlwapi!PathFindExtensionA", "shlwapi!PathFindExtensionW"]
 clauses = []
 kani = "path_find_extension_never_panics"
@@ -4056,6 +4855,12 @@ apis = ["shlwapi!PathGetDriveNumberA", "shlwapi!PathGetDriveNumberW"]
 clauses = []
 kani = "path_get_drive_number_never_panics"
 domain = "PathGetDriveNumber の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
+
+[[check]]
+apis = ["shlwapi!PathIsDirectoryA", "shlwapi!PathIsDirectoryW", "shlwapi!PathFileExistsA", "shlwapi!PathFileExistsW"]
+clauses = []
+kani = "path_look_answers"
+domain = "属性からの答え: 全ての 32 ビットの属性"
 
 [[check]]
 apis = ["shlwapi!PathIsFileSpecA", "shlwapi!PathIsFileSpecW"]
@@ -4623,7 +5428,7 @@ domain = "cb ごとの埋める長さ。u32 の全ての cb"
 apis = ["user32!EnumDisplaySettingsA"]
 clauses = []
 kani = "user_display_settings"
-domain = "番号ごとの設定"
+domain = "全ての番号について、設定の有無と dmFields・ビット数・大きさ。Windows の値は縦断試験 (guest/screen.golden・guest/screendev.golden)。"
 
 [[check]]
 apis = ["user32!FindWindowA"]
@@ -4792,6 +5597,12 @@ test = "sake::guests charmsg::the_default_host_matches_windows"
 domain = "取り出した後で最後のエラーを 0 にするメッセージの全ての番号"
 
 [[check]]
+apis = ["user32!GetMessageExtraInfo", "user32!SetMessageExtraInfo"]
+clauses = []
+kani = "user_message_extra"
+domain = "付け足しの値の入れ替え"
+
+[[check]]
 apis = ["user32!GetMonitorInfoW", "user32!GetMonitorInfoA"]
 clauses = []
 kani = "user_monitor_info_form"
@@ -4801,6 +5612,24 @@ domain = "二つの文字種と全ての cbSize"
 apis = ["user32!GetParent", "user32!GetWindow", "user32!CreateWindowExA"]
 clauses = []
 kani = "user_family_get_parent"
+
+[[check]]
+apis = ["user32!GetQueueStatus"]
+clauses = []
+kani = "user_queue_status_flags"
+domain = "旗の受け方と答えの上下の 16 ビット"
+
+[[check]]
+apis = ["user32!GetRawInputData"]
+clauses = []
+kani = "raw_data_answers"
+domain = "大きさの答えと最後のエラー"
+
+[[check]]
+apis = ["user32!GetRawInputDeviceList"]
+clauses = []
+kani = "raw_handles"
+domain = "WM_INPUT のハンドルと機器の番号。数と入れ物の答えは guest/rawinput.c の縦断試験"
 
 [[check]]
 apis = ["user32!GetScrollInfo"]
@@ -4837,10 +5666,22 @@ domain = "Windows 2025 の同じ i686 ゲストを8プロセスで観測した�
 # PE SHA-256: 4deb436f8c58bcec5851580f72e03a31703a9a0a255d0c6a54411c758959ffbb
 
 [[check]]
+apis = ["user32!GetThreadDesktop", "user32!GetProcessWindowStation", "user32!GetUserObjectInformationA", "user32!GetUserObjectInformationW"]
+clauses = []
+kani = "user_object_texts"
+domain = "GetThreadDesktop と GetProcessWindowStation の返すものの名前と種類の、全ての u32 の番号への答え。ハンドルの表は guest/deskname.c の縦断試験。"
+
+[[check]]
 apis = ["user32!GetUpdateRect"]
 clauses = []
 kani = "user_update_sides"
 domain = "囲む長方形の全ての辺からの RECT"
+
+[[check]]
+apis = ["user32!GetUserObjectInformationA", "user32!GetUserObjectInformationW"]
+clauses = []
+kani = "user_object_sizes"
+domain = "全ての u32 の入れ物の大きさと 2^30 より短い長さの、要る大きさ。"
 
 [[check]]
 apis = ["user32!GetWindow"]
@@ -5138,6 +5979,24 @@ kani = "clipboard_wide_names_are_ascii"
 domain = "任意の 2 語の名前"
 
 [[check]]
+apis = ["user32!RegisterDeviceNotificationW", "user32!UnregisterDeviceNotification"]
+clauses = []
+kani = "device_notice_answers"
+domain = "種類と旗ごとの答え"
+
+[[check]]
+apis = ["user32!RegisterRawInputDevices", "user32!GetRegisteredRawInputDevices"]
+clauses = []
+kani = "raw_registration_rules"
+domain = "登録を受けるか、最後のエラー、残る登録"
+
+[[check]]
+apis = ["user32!RegisterTouchWindow", "user32!UnregisterTouchWindow", "user32!IsTouchWindow"]
+clauses = []
+kani = "touch_flags"
+domain = "旗の受け方"
+
+[[check]]
 apis = ["user32!RegisterWindowMessageA", "user32!RegisterWindowMessageW"]
 clauses = []
 kani = "user_next_atom"
@@ -5222,6 +6081,12 @@ apis = ["user32!SetClipboardViewer", "user32!GetClipboardViewer", "user32!Change
 clauses = []
 kani = "clipboard_viewer_is_the_last_set"
 domain = "任意の窓 (NULL を含む)"
+
+[[check]]
+apis = ["user32!SetCursorPos"]
+clauses = []
+kani = "user_cursor_on_screen"
+domain = "画面の内へ収める点"
 
 [[check]]
 apis = ["user32!SetForegroundWindow"]
@@ -5423,6 +6288,12 @@ kani = "user_saver"
 domain = "全ての操作・uiParam・fWinIni"
 
 [[check]]
+apis = ["user32!TrackMouseEvent", "comctl32!_TrackMouseEvent"]
+clauses = []
+kani = "track_mouse_asked"
+domain = "頼みの読み方と TME_QUERY の答え: 任意の 16 バイトと任意の追跡"
+
+[[check]]
 apis = ["user32!TranslateAcceleratorA"]
 clauses = []
 kani = "user_accelerator_first_match"
@@ -5463,6 +6334,12 @@ clauses = []
 kani = "user_uncover_local"
 
 [[check]]
+apis = ["user32!ValidateRect", "user32!GetUpdateRect"]
+clauses = []
+kani = "gdi_region_remove"
+domain = "更新の領域から除いた残り"
+
+[[check]]
 apis = ["user32!WINNLSEnableIME"]
 clauses = []
 kani = "user_ime_switch"
@@ -5484,6 +6361,12 @@ apis = ["user32!WindowFromPoint"]
 clauses = []
 kani = "user_from_point_frame"
 domain = "枠の点で手続きに尋ねるかと既定の当たり。全ての様式・大きさ・点"
+
+[[check]]
+apis = ["user32!WindowFromPoint"]
+clauses = []
+kani = "user_hit_results"
+domain = "WM_NCHITTEST の答えの分け方"
 
 [[check]]
 apis = ["user32!wsprintfA", "user32!wsprintfW", "user32!wvsprintfA"]
@@ -5522,10 +6405,88 @@ kani = "version_full_size"
 domain = "GetFileVersionInfoSizeA の大きさ"
 
 [[check]]
+apis = ["winhttp!WinHttpGetIEProxyConfigForCurrentUser"]
+clauses = []
+kani = "winhttp_config_bytes"
+domain = "書く 16 バイト"
+
+[[check]]
+apis = ["winmm!IAudioClient::AddRef", "winmm!IAudioClient::QueryInterface", "winmm!IAudioClient::Release", "winmm!IAudioRenderClient::AddRef", "winmm!IAudioRenderClient::QueryInterface", "winmm!IAudioRenderClient::Release", "winmm!IMMDevice::AddRef", "winmm!IMMDevice::QueryInterface", "winmm!IMMDevice::Release", "winmm!IMMDeviceCollection::AddRef", "winmm!IMMDeviceCollection::QueryInterface", "winmm!IMMDeviceCollection::Release", "winmm!IMMDeviceEnumerator::AddRef", "winmm!IMMDeviceEnumerator::QueryInterface", "winmm!IMMDeviceEnumerator::Release", "winmm!IMMEndpoint::AddRef", "winmm!IMMEndpoint::QueryInterface", "winmm!IMMEndpoint::Release", "winmm!IPropertyStore::AddRef", "winmm!IPropertyStore::QueryInterface", "winmm!IPropertyStore::Release", "winmm!IUnknown::AddRef", "winmm!IUnknown::QueryInterface", "winmm!IUnknown::Release"]
+clauses = []
+kani = "wasapi_faces"
+domain = "六つの種類のオブジェクトの全ての値と、九つのインターフェイスの全ての組。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IAudioClient::GetBufferSize", "winmm!IAudioClient::GetDevicePeriod", "winmm!IAudioClient::GetStreamLatency", "winmm!IAudioClient::Initialize"]
+clauses = []
+kani = "wasapi_buffer_frames"
+domain = "全ての 64 ビットの長さ。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IAudioClient::GetCurrentPadding", "winmm!IAudioClient::SetEventHandle", "winmm!IAudioClient::Start", "winmm!IAudioClient::Stop"]
+clauses = []
+kani = "wasapi_taken"
+domain = "全ての 32 ビットの溜まりと 64 ビットの境の数。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IAudioClient::GetMixFormat", "winmm!IAudioClient::Initialize", "winmm!IAudioClient::IsFormatSupported", "winmm!IMMDevice::Activate"]
+clauses = []
+kani = "wasapi_verdicts"
+domain = "形式の欄の全ての値。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IAudioClient::GetService", "winmm!IAudioClient::Reset", "winmm!IAudioRenderClient::GetBuffer", "winmm!IAudioRenderClient::ReleaseBuffer"]
+clauses = []
+kani = "wasapi_lending"
+domain = "区画に収まる全ての溜まりと、全ての貸した数・借りる数・旗。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IAudioRenderClient::ReleaseBuffer"]
+clauses = []
+kani = "wasapi_narrowed"
+domain = "全ての 32 ビットの単精度の値。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IMMDevice::GetId", "winmm!IMMDevice::GetState", "winmm!IMMDeviceCollection::GetCount", "winmm!IMMDeviceCollection::Item", "winmm!IMMDeviceEnumerator::EnumAudioEndpoints", "winmm!IMMDeviceEnumerator::GetDefaultAudioEndpoint", "winmm!IMMDeviceEnumerator::GetDevice", "winmm!IMMEndpoint::GetDataFlow"]
+clauses = []
+kani = "wasapi_asked"
+domain = "全ての 32 ビットの向きと状態。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IMMDevice::OpenPropertyStore", "winmm!IPropertyStore::GetValue"]
+clauses = []
+kani = "wasapi_properties"
+domain = "全ての 16 バイトの束と 32 ビットの番号。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!mciGetDeviceIDA", "winmm!mciGetDeviceIDW"]
+clauses = []
+kani = "mci_streams"
+domain = "装置の番号と音の流れの対応"
+
+[[check]]
 apis = ["winmm!mciGetErrorStringA"]
 clauses = []
 kani = "mci_error_codes_stay_in_the_table"
 domain = "文を引く番号"
+
+[[check]]
+apis = ["winmm!mciGetErrorStringW"]
+clauses = []
+kani = "wave_text_keeps"
+domain = "入れ物に残す文の長さ"
+
+[[check]]
+apis = ["winmm!mciSendCommandA", "winmm!mciSendCommandW", "winmm!mciSendStringA", "winmm!mciSendStringW"]
+clauses = []
+kani = "mci_positions"
+domain = "位置と長さの単位の変換"
+
+[[check]]
+apis = ["winmm!mciSendCommandA", "winmm!mciSendCommandW", "winmm!mciSendStringA", "winmm!mciSendStringW"]
+clauses = []
+kani = "mci_wave_position"
+domain = "鳴っている間の位置"
 
 [[check]]
 apis = ["winmm!mciSendCommandA"]
@@ -5650,6 +6611,42 @@ clauses = []
 kani = "winmm_mmio_write_copies"
 
 [[check]]
+apis = ["winmm!waveInGetNumDevs", "winmm!waveOutGetNumDevs"]
+clauses = []
+kani = "winmm_first_count"
+domain = "初めの装置の数の問い合わせか"
+
+[[check]]
+apis = ["winmm!waveOutGetDevCapsA", "winmm!waveOutGetDevCapsW"]
+clauses = []
+kani = "wave_caps_sizes"
+domain = "説明の構造体の大きさと入れ物の扱い"
+
+[[check]]
+apis = ["winmm!waveOutGetErrorTextA", "winmm!waveOutGetErrorTextW"]
+clauses = []
+kani = "wave_text_keeps"
+domain = "写す文の長さ"
+
+[[check]]
+apis = ["winmm!waveOutGetID", "winmm!waveOutOpen"]
+clauses = []
+kani = "wave_routes"
+domain = "装置の番号と音を出す先"
+
+[[check]]
+apis = ["winmm!waveOutGetVolume", "winmm!waveOutSetVolume", "winmm!mixerSetControlDetails", "winmm!mixerGetControlDetailsA"]
+clauses = []
+kani = "wave_volume_words"
+domain = "音の大きさの語とミキサーの値"
+
+[[check]]
+apis = ["winmm!waveOutMessage"]
+clauses = []
+kani = "wave_messages"
+domain = "メッセージごとの答え"
+
+[[check]]
 apis = ["ws2_32!WSASetLastError"]
 clauses = []
 kani = "teb_last_error_field"
@@ -5660,6 +6657,12 @@ apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]
 clauses = []
 kani = "ws2_startup_versions"
 domain = "WSAStartup の版の決め方"
+
+[[check]]
+apis = ["ws2_32!getsockopt", "ws2_32!setsockopt", "ws2_32!ioctlsocket", "ws2_32!getsockname", "ws2_32!getpeername"]
+clauses = []
+kani = "ws2_option_answers"
+domain = "設定の答え。ゲストのメモリの読み書きは guest/sockopen.c・sockend.c の縦断試験"
 
 [[check]]
 apis = ["ws2_32!htonl", "ws2_32!htons", "ws2_32!ntohl", "ws2_32!ntohs"]
@@ -5690,6 +6693,12 @@ apis = ["ws2_32!inet_ntoa"]
 clauses = []
 kani = "ws2_octet_digits"
 domain = "一バイトの十進の字 (全てのバイト)。入れ物の置き場所と最後のエラーは guest/netaddr.c の縦断試験。"
+
+[[check]]
+apis = ["ws2_32!socket", "ws2_32!closesocket"]
+clauses = []
+kani = "ws2_socket_choices"
+domain = "作るソケットの決め方。ハンドルの表は guest/sockopen.c・sockend.c の縦断試験"
 
 [[check]]
 apis = ["wtsapi32!WTSRegisterSessionNotification", "wtsapi32!WTSUnRegisterSessionNotification"]

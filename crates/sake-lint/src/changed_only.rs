@@ -37,7 +37,11 @@ const NIGHTLY: &str = ".github/workflows/nightly.yml";
 const AFFECTED: &str = "scripts/ci/affected.py";
 const CHECK_BASE: &str = "scripts/ci/check-base.sh";
 /// scope の答えで走るジョブ。
-const CHOSEN: [&str; 7] = ["windows", "trials", "oracle", "bench", "kani", "flux", "arm64"];
+const CHOSEN: [&str; 8] = ["windows", "trials", "oracle", "bench", "kani", "flux", "wasm", "arm64"];
+/// Chrome で動かす製品は main の push でも作る。
+const WASM_ON_PUSH: &str = "needs.scope.outputs.checked == 'true'";
+/// Chrome で動かす製品を配る設定で作る段。
+const WASM: &str = "        run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked\n";
 /// ジョブの中で変えた所だけを選ぶ検査: (ジョブ, 走らせる段, 選ぶ台本, 選ぶ呼び出し)。
 const SELECTING: [(&str, &str, &str, &str); 5] = [
     ("lint", "run: scripts/ci/test.sh lint", "scripts/ci/test.sh", "affected.py lint \"$CHECK_BASE\""),
@@ -46,6 +50,8 @@ const SELECTING: [(&str, &str, &str, &str); 5] = [
     ("flux", "run: scripts/ci/flux.sh", "scripts/ci/flux.sh", "affected.py flux \"$CHECK_BASE\""),
     ("kani", "run: python3 -B scripts/ci/kani.py \"$CHECK_BASE\"", "scripts/ci/kani.py", "affected.select_proofs("),
 ];
+/// PR は合流のコミットとその親だけを取り出す (全ての枝の履歴を取ると 7〜9 秒)。main の push は、最後に成功した run のコミットまで辿る。
+const DEPTH: &str = "fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}\n";
 /// 途中結果を引き継ぐジョブ。
 const KEPT: [&str; 4] = ["lint", "clippy", "test", "windows"];
 /// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
@@ -150,6 +156,9 @@ fn in_order(body: &str, steps: &[&str]) -> bool {
 /// 変えた所だけを走らせる CI と、毎朝の全件の約束。
 pub fn changed_only(repo: &Repo, report: &mut Report) {
     let ci = repo.text(CI);
+    if [WASM, WASM_ON_PUSH].iter().any(|part| !job(ci, "wasm").contains(part)) {
+        report.add(CI, 1, "Chrome で動かす製品 (sake-node の wasm32) を、PR と main の push で配る設定で作らない (wasm32 のコンパイラだけが止まる計算を見つけない)");
+    }
     if !job(ci, "scope").contains(ANSWER) {
         report.add(CI, 1, "scope が affected.py の失敗を段の失敗にしない (答えが空のまま成功すると、後のジョブが黙って飛ぶ)");
     }
@@ -164,7 +173,7 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
         }
     }
     for (name, step, script, choice) in SELECTING {
-        if !in_order(job(ci, name), &["fetch-depth: 0\n", "run: scripts/ci/check-base.sh\n", step]) {
+        if !in_order(job(ci, name), &[DEPTH, "run: scripts/ci/check-base.sh\n", step]) {
             report.add(CI, 1, format!("ジョブ {name} が、変更の起点を決めてから (check-base.sh) `{step}` を走らせない"));
         }
         if !repo.text(script).contains(choice) {
@@ -260,11 +269,14 @@ fn in_job(repo: &mut Repo, name: &str, from: &str, to: &str) {
 pub(crate) const RULE: Rule = Rule {
     id: "changed-only",
     kind: crate::Kind::Structure,
-    about: "PR と main の push は変えた所に関わる検査だけを走らせ (scripts/ci/affected.py)、main の全ての検査は毎朝走らせる: 性能のゲートと体験版はその基準・台本・測る仕掛けを変えた PR と毎朝だけ走らせ、ジョブは scope の答えで走って scope の失敗は run の失敗になり、選ぶ検査は変更の起点を決めてから走り、途中結果は中身を初めて見た時刻に直してから使って main の run だけが残し、毎朝の run は全件を走らせて選ぶための表を作り直し、落ちれば Issue にする。選び方の自己試験を CI が走らせ、Windows のジョブの Python は UTF-8 で書き、Windows でだけ作られる製品のコードは sake-host-native にだけ置く",
+    about: "PR と main の push は変えた所に関わる検査だけを走らせ (scripts/ci/affected.py)、main の全ての検査は毎朝走らせる: 性能のゲートと体験版はその基準・台本・測る仕掛けを変えた PR と毎朝だけ走らせ、ジョブは scope の答えで走って scope の失敗は run の失敗になり、選ぶ検査は変更の起点を決めてから走り、途中結果は中身を初めて見た時刻に直してから使って main の run だけが残し、毎朝の run は全件を走らせて選ぶための表を作り直し、落ちれば Issue にする。製品のソースを変えた PR は Chrome で動かす製品 (sake-node の wasm32) を配る設定で作る。選び方の自己試験を CI が走らせ、Windows のジョブの Python は UTF-8 で書き、Windows でだけ作られる製品のコードは sake-host-native にだけ置く",
     check: changed_only,
     breaks: &[
         |repo| repo.edit(CI, |text| text.replace(ANSWER, "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" | tee jobs.txt\n")),
         |repo| repo.edit(CI, |text| text.replace(" && needs.scope.outputs.windows == 'true'", "")),
+        |repo| in_job(repo, "wasm", " --release --locked", " --locked"),
+        |repo| in_job(repo, "wasm", WASM_ON_PUSH, "needs.scope.outputs.ready == 'true'"),
+        |repo| repo.edit(AFFECTED, |text| text.replace("        \"wasm\": ", "        \"node\": ")),
         |repo| repo.edit(CI, |text| text.replace("      flux: ${{ steps.jobs.outputs.flux }}\n", "")),
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"kani\": ", "        \"proofs\": ")),
         |repo| repo.edit(AFFECTED, |text| text.replace(&format!(" + {TRUSTED}"), "")),
@@ -274,7 +286,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(FLUX_SH, |text| text.replace(TOOL_BIN, "\n")),
         |repo| in_job(repo, "flux", TOOL_KEY, "          key: flux-tool\n"),
         |repo| in_job(repo, "test", "run: scripts/ci/check-base.sh", "run: true"),
-        |repo| in_job(repo, "flux", "          fetch-depth: 0\n", ""),
+        |repo| in_job(repo, "flux", DEPTH, "\n"),
+        |repo| in_job(repo, "lint", DEPTH, "fetch-depth: 0\n"),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("affected.py windows", "affected.py jobs")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace(" && [ \"${GITHUB_REF:-}\" != refs/heads/main ]", "")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("    export CARGO_PROFILE_RELEASE_LTO=off\n", "")),

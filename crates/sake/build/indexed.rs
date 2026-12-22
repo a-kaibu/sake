@@ -64,7 +64,7 @@ pub fn hex(text: &str) -> Result<u32, String> {
 }
 
 /// `0x` の 16 進の 32 ビットを符号付きで。
-fn signed(text: &str) -> Result<i32, String> {
+pub fn signed(text: &str) -> Result<i32, String> {
     Ok(hex(text)?.cast_signed())
 }
 
@@ -79,9 +79,9 @@ fn effect(error: u32) -> String {
     if error == MARK { "None".to_owned() } else { format!("Some(WinError::code::<{error:#x}>())") }
 }
 
-/// guest/metrics.golden と guest/metricfirst.golden から `MEASURED_METRICS` (番号の続きごとの値と最後のエラー) と
+/// guest/metrics.golden・guest/metricfirst.golden・guest/oncemetricall.golden から `MEASURED_METRICS` (番号の続きごとの値と最後のエラー) と
 /// `ONCE_TRIGGERS`・`ONCE_CLEAN` (プロセスで最初の一度だけ最後のエラーを 0 にする準備を共にする番号と、共にしない番号) を作る。
-pub fn metrics(golden: &str, first_golden: &str) -> Result<String, String> {
+pub fn metrics(golden: &str, first_golden: &str, every_golden: &str) -> Result<String, String> {
     let mut first = None;
     let mut fresh: Vec<(i32, [u32; 3])> = Vec::new();
     let mut varying: Vec<i32> = Vec::new();
@@ -167,17 +167,15 @@ pub fn metrics(golden: &str, first_golden: &str) -> Result<String, String> {
     }
     out.line(format_args!("];"));
     once.learn(&first_probes(first_golden, &merged)?);
+    let firsts = crate::firstcalls::every_first(every_golden)?;
+    for (&index, first) in &firsts {
+        if first.sizes { once.triggers.insert(index) } else { once.clean.insert(index) };
+    }
     if let Some(both) = once.triggers.intersection(&once.clean).next() {
         return Err(format!("番号 {both:#x} が一度だけの準備を共にし、共にしない"));
     }
     let triggers: Vec<i32> = once.triggers.iter().copied().collect();
-    let mut clean: Vec<(i32, i32)> = Vec::new();
-    for &index in &once.clean {
-        match clean.last_mut() {
-            Some(last) if last.1.checked_add(1) == Some(index) => last.1 = index,
-            _ => clean.push((index, index)),
-        }
-    }
+    let clean = crate::firstcalls::spans(once.clean.iter().copied());
     for (name, index) in NAMED {
         let value = merged.iter().find(|&&(start, end, _, _)| start <= index && index <= end).map(|&(_, _, value, _)| value).ok_or_else(|| format!("{name} ({index:#x}) を測っていない"))?;
         out.line(format_args!("/// {name} (番号 {index:#x}) の測った値。"));
@@ -186,6 +184,7 @@ pub fn metrics(golden: &str, first_golden: &str) -> Result<String, String> {
     out.push_str(&crate::emit::debug_table("実行ごとに値が変わる番号 (guest/metrics.c が呼ばない)。", "const VARYING_METRICS", "i32", &varying));
     out.push_str(&crate::emit::debug_table("プロセスで最初の一度だけ最後のエラーを 0 にする準備を共にする番号 (guest/metrics.golden と guest/metricfirst.golden)。", "const ONCE_TRIGGERS", "i32", &triggers));
     out.push_str(&crate::emit::debug_table("その準備を共にしないと分かった番号の続き (両端を含む)。他の番号は分からない。", "const ONCE_CLEAN", "(i32, i32)", &clean));
+    out.push_str(&crate::firstcalls::tables(&firsts));
     Ok(out)
 }
 

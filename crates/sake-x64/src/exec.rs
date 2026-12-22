@@ -15,7 +15,7 @@
 
 use sake_cpu::Flags;
 use sake_cpu::alu::Update;
-use sake_isa::{Access, Addr64, Bus, Gate, MemFault};
+use sake_isa::{Access, Addr64, Bus, Gate, MemFault, Interpreted};
 
 use crate::decode::{DecodeError, MAX_LEN, decode};
 use crate::inst::{Base, Count, Inst, MemRef, Op, Place, Seg, Target, Trap, Value};
@@ -62,13 +62,7 @@ pub enum Exit {
 }
 
 /// [`run`] の結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Ran {
-    /// 止まった理由。
-    pub exit: Exit,
-    /// 完了した命令の数。
-    pub steps: u64,
-}
+pub type Ran = sake_isa::Ran<Exit>;
 
 /// 完了した一つの命令についての情報。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -643,5 +637,16 @@ pub fn run<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate<Addr64>
             Ok(_) => steps = steps.saturating_add(1),
             Err(exit) => return Ran { exit, steps: steps.saturating_add(completed(exit)) },
         }
+    }
+}
+
+impl Interpreted for Cpu {
+    type Exit = Exit;
+
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut B, u64) -> Ran)]
+    fn interpret<B: Bus<Addr64>>(&mut self, bus: &mut B, budget: u64) -> Ran {
+        run(self, bus, None, budget)
     }
 }

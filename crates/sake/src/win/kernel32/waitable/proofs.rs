@@ -5,7 +5,7 @@ use core::num::NonZeroU64;
 
 use kome::SignalMode;
 
-use super::{cancel_reply, due_nanos, timer_signal_mode};
+use super::{Negative, cancel_reply, cycle_period, due_nanos, timer_signal_mode};
 use crate::win::api::TRUE;
 use crate::win::winmm::timer::{TICK_PHASE_NANOS, expiry_nanos};
 
@@ -56,4 +56,19 @@ fn waitable_signal_mode() {
 fn waitable_cancel_reply() {
     let armed: bool = kani::any();
     assert_eq!(cancel_reply(armed), TRUE);
+}
+
+/// 周期は、負なら拒み、0 なら一度だけ、正ならそのミリ秒のナノ秒。
+#[kani::proof]
+#[kani::unwind(1)]
+fn waitable_periods() {
+    let period: u32 = kani::any();
+    match cycle_period(period) {
+        Err(Negative) => assert!(period > i32::MAX as u32),
+        Ok(None) => assert_eq!(period, 0),
+        Ok(Some(nanos)) => {
+            assert!(period <= i32::MAX as u32);
+            assert_eq!(nanos.get(), u64::from(period) * 1_000_000);
+        }
+    }
 }

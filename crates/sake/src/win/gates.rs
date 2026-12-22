@@ -1,7 +1,8 @@
-//! 境界の入口のアドレス: ゲストが呼ぶ関数と、互換層が戻り先に置く入口を、境界の範囲の決まった番地へ結びつける。
+//! 境界の入口: import と、互換層がゲストに渡す入口のアドレス。
 
 use super::{GATE_FIRST, GATE_LAST, GATE_SLOT, Windows, api, kernel32, win16};
 use super::api::Api;
+use crate::end::{End, Unsupported};
 use crate::pe::{Import, Symbol};
 
 /// 境界の一つの入口が表すもの。
@@ -51,6 +52,27 @@ fn gate_at(index: usize) -> Option<u32> {
 }
 
 impl Windows {
+    /// import を、読み込んだ DLL の export か境界の入口へ結びつけ、そのアドレスを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 隣の DLL に無い export、境界の入口が尽きれば `End`
+    /// - 後: 隣の DLL の import はその export のアドレス。他は互換層の表を覚え、境界の入口のアドレス
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 表を覚えた後で入口が尽きる
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
+    #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
+    pub(super) fn bind(&mut self, import: &Import) -> Result<u32, End> {
+        if let Some(addr) = self.guest_entry(&import.module, &import.symbol)? {
+            return Ok(addr);
+        }
+        if self.beside_exe(&import.module) {
+            return self.export(&import.module, &import.symbol);
+        }
+        self.imported_table(&import.module);
+        self.host_gate(import).ok_or(End::Unsupported(Unsupported::TooManyImports))
+    }
+
     /// import を互換層の関数の境界の入口へ結びつけ、そのアドレスを返す。入口が尽きたら `None`。
     ///
     /// # 契約
@@ -61,7 +83,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
     #[flux_rs::spec(fn(&mut Self, &Import) -> Option<u32>)]
-    pub(in crate::win) fn host_gate(&mut self, import: &Import) -> Option<u32> {
+    pub(super) fn host_gate(&mut self, import: &Import) -> Option<u32> {
         let target = match api::Dll::named(&import.module).and_then(|dll| api::find_symbol(dll, &import.symbol)) {
             Some(spec) => GateTarget::Api(spec),
             None => GateTarget::Missing {
@@ -83,7 +105,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &GateTarget) -> Option<u32>)]
-    pub(in crate::win) fn gate_of(&self, target: &GateTarget) -> Option<u32> {
+    pub(super) fn gate_of(&self, target: &GateTarget) -> Option<u32> {
         gate_at(self.core.gates.iter().position(|gate| gate == target)?)
     }
 
@@ -97,7 +119,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, GateTarget) -> Option<u32>)]
-    pub(in crate::win) fn gate_address(&mut self, target: GateTarget) -> Option<u32> {
+    pub(super) fn gate_address(&mut self, target: GateTarget) -> Option<u32> {
         if let Some(addr) = self.gate_of(&target) {
             return Some(addr);
         }
@@ -112,7 +134,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn() -> u32)]
-    pub(in crate::win) const fn wave_service_gate() -> u32 {
+    pub(super) const fn wave_service_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
     }
 
@@ -123,7 +145,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn() -> u32)]
-    pub(in crate::win) const fn exception_return_gate() -> u32 {
+    pub(super) const fn exception_return_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(4))
     }
 
@@ -134,7 +156,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(kernel32::seh::Nested) -> u32)]
-    pub(in crate::win) const fn nested_gate(nested: kernel32::seh::Nested) -> u32 {
+    pub(super) const fn nested_gate(nested: kernel32::seh::Nested) -> u32 {
         let index = match nested {
             kernel32::seh::Nested::Exception => 5,
             kernel32::seh::Nested::Unwind => 6,
@@ -149,7 +171,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn() -> u32)]
-    pub(in crate::win) const fn bottom_gate() -> u32 {
+    pub(super) const fn bottom_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
     }
 
@@ -161,7 +183,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(u32) -> Option<kernel32::seh::Nested>)]
-    pub(in crate::win) fn nested_of(addr: u32) -> Option<kernel32::seh::Nested> {
+    pub(super) fn nested_of(addr: u32) -> Option<kernel32::seh::Nested> {
         [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| Self::nested_gate(*nested) == addr)
     }
 
@@ -172,7 +194,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn() -> u32)]
-    pub(in crate::win) const fn attach_gate() -> u32 {
+    pub(super) const fn attach_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
     }
 }

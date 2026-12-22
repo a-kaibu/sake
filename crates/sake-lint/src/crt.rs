@@ -113,7 +113,8 @@ pub(crate) fn crt_ledger(repo: &Repo, report: &mut Report) {
             report.add(path, 1, "LIBRARY の行が無い");
             continue;
         };
-        if !repo.text(BUILD_RS).contains(&format!("\"{library}\"")) {
+        // 組の一つ目 (DLL の名前) だけを見る。C のファイルの並びにも同じ名前がある。
+        if !repo.text(BUILD_RS).contains(&format!("(\"{library}\", ")) {
             report.add(path, 1, format!("{library} を {BUILD_RS} の RUNTIMES がビルドしない"));
         }
         for (name, at) in names {
