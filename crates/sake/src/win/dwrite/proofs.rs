@@ -3,7 +3,7 @@
 use super::factory::{Method, method_of};
 use super::first::{First, Work};
 use super::format::{Choice, Choices, Copy, Design, Format, Shown as FormatShown, Spacing, Trimming, copy};
-use super::ids::{FACTORY, NUMBER_SUBSTITUTION, RENDERING_PARAMS, TEXT_FORMAT, face_in};
+use super::ids::{FACTORY, FONT, FONT_COLLECTION, FONT_FACE, FONT_FACE_REFERENCE, FONT_FAMILY, FONT_FILE, FONT_FILE_LOADER, FONT_LIST, LOCALIZED_STRINGS, NUMBER_SUBSTITUTION, RENDERING_PARAMS, TEXT_FORMAT, face_in, family_face, font_face_face};
 use super::locale::{Part, Stage, folded, lower, shaped, tagged};
 use super::object::Face;
 use super::params::{Modes, Params, Shown as ParamsShown};
@@ -40,7 +40,9 @@ fn any_work() -> Work {
         0 => Work::Throw,
         1 => Work::Format,
         2 => Work::Params,
-        _ => Work::Monitor,
+        3 => Work::Monitor,
+        4 => Work::Design,
+        _ => Work::Table,
     }
 }
 
@@ -54,7 +56,7 @@ fn dwrite_first_works() {
     for _ in 0..4 {
         let work = any_work();
         first.does(work);
-        prepared |= work == last || (work == Work::Format && last == Work::Throw) || (work == Work::Monitor && last == Work::Params);
+        prepared |= work == last || (work == Work::Format && last == Work::Throw) || (work == Work::Monitor && last == Work::Params) || (work == Work::Table && last == Work::Design);
     }
     assert_eq!(first.does(last), !prepared);
     assert!(!first.does(last));
@@ -202,6 +204,55 @@ fn dwrite_params_ids() {
 #[kani::unwind(17)]
 fn dwrite_substitution_ids() {
     answers_only(&NUMBER_SUBSTITUTION, Face::Main);
+}
+
+/// 任意の IID が `ids` にあるか。
+fn among(ids: &[[u8; 16]], wanted: [u8; 16]) -> bool {
+    let mut found = false;
+    for id in ids {
+        found |= u128::from_le_bytes(*id) == u128::from_le_bytes(wanted);
+    }
+    found
+}
+
+/// 家族は、一覧の版が一覧の面、家族の版が主な面、IUnknown が別の面で、他には答えない。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dwrite_family_ids() {
+    let wanted: [u8; 16] = kani::any();
+    let expected = if among(&FONT_LIST, wanted) {
+        Some(Face::List)
+    } else if among(&FONT_FAMILY, wanted) {
+        Some(Face::Main)
+    } else {
+        among(&[IID_IUNKNOWN], wanted).then_some(Face::Unknown)
+    };
+    assert_eq!(family_face(wanted), expected);
+}
+
+/// 書体の実体は、参照の版が参照の面、実体の版と IUnknown が主な面で、他には答えない。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dwrite_face_ids() {
+    let wanted: [u8; 16] = kani::any();
+    let expected = if among(&FONT_FACE_REFERENCE, wanted) {
+        Some(Face::Reference)
+    } else {
+        (among(&FONT_FACE, wanted) || among(&[IID_IUNKNOWN], wanted)).then_some(Face::Main)
+    };
+    assert_eq!(font_face_face(wanted), expected);
+}
+
+/// 集まり・書体・ファイルは IUnknown が主な面、読み手・文字列は自分だけの面で、自分のどの版も主な面。他には答えない。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dwrite_single_ids() {
+    let wanted: [u8; 16] = kani::any();
+    let kinds: [(&[[u8; 16]], Face); 5] = [(&FONT_COLLECTION, Face::Main), (&FONT, Face::Main), (&FONT_FILE, Face::Main), (&FONT_FILE_LOADER, Face::Unknown), (&LOCALIZED_STRINGS, Face::Unknown)];
+    for (ids, unknown) in kinds {
+        let expected = if among(&[IID_IUNKNOWN], wanted) { Some(unknown) } else { among(ids, wanted).then_some(Face::Main) };
+        assert_eq!(face_in(ids, unknown, wanted), expected);
+    }
 }
 
 /// 描画の設定の読む方法は、小数なら同じ語を ST(0) で、番号なら EAX で返す。

@@ -1,0 +1,28 @@
+# main の CI の run が終わるたびに、途中結果の置き場 (全部で 10 GB) から古い世代を消す (scripts/ci/cache_store.py)。
+# ci.yml のジョブにしない: 消す権限 (actions: write) を、PR のソースを走らせる run にも、ci.yml を呼ぶ毎朝の run にも渡さない。
+name: caches
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: caches
+
+jobs:
+  prune:
+    name: caches
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: 古い世代を消す
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/ci/cache_store.py prune

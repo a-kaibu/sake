@@ -1,4 +1,5 @@
-//! DirectWrite: dwrite.dll の `DWriteCreateFactory` と、工場・テキストの形式・描画の設定・数字の置き換えのオブジェクト。
+//! DirectWrite: dwrite.dll の `DWriteCreateFactory` と、工場・テキストの形式・描画の設定・数字の置き換え、
+//! システムの書体の集まり・家族・書体・書体の実体のオブジェクト。
 //!
 //! 受ける値の規則 ([`format`]・[`params`]・[`locale`]) と最後のエラーの規則 ([`first`]) はゲストのメモリに触れない関数で、
 //! ゲストの読み書きは [`api`]・[`factory`]・[`text`] にある。返す値は Windows 実機の出力 (guest/dwfactory.golden・dwformat.golden・
@@ -6,17 +7,31 @@
 
 pub mod api;
 pub mod cases;
+mod collection;
+mod face;
 mod factory;
+mod family;
+mod file;
 mod first;
+mod font;
+mod fonts;
+pub mod fontvtables;
 mod format;
+mod held;
 mod ids;
 mod locale;
+mod matching;
+mod measure;
+mod naming;
 mod needs;
 mod object;
+pub mod outline;
 mod params;
 #[cfg(kani)]
 mod proofs;
 mod real;
+mod sorting;
+mod strings;
 mod text;
 pub mod vtables;
 
@@ -31,6 +46,8 @@ pub struct Dwrite {
     objects: SharedObjects<object::Face, object::Kind>,
     /// プロセスで一つの共有の工場 (作っていなければ `None`)。
     shared: Option<u32>,
+    /// プロセスで一つの、書体のファイルの読み手 (作っていなければ `None`)。DLL 自身も参照を一つ持つ。
+    loader: Option<u32>,
     /// 済ませた準備。
     first: first::First,
     /// 前に受けた地域の名前。

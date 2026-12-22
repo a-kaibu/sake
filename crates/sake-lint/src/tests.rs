@@ -57,6 +57,11 @@ impl Changed {
             if let Some(id) = path.strip_prefix("rule:") {
                 return id == rule.id;
             }
+            // 製品のソースは、壊し方が今も中身を変えること ([`undetected`] が全ての壊し方で見る) までにする。変えた製品のファイルの数だけ
+            // 契約の規則が全ての関数を調べ直し、大きい PR のこの試験が 80〜90 秒かかった (PR 193)。検出することは毎朝の run が確かめる。
+            if path.starts_with("crates/") && !path.starts_with(SOURCES) && Path::new(path).extension().is_some_and(|kind| kind == "rs") {
+                return false;
+            }
             if clean.has(path) != broken.has(path) || clean.text(path) != broken.text(path) {
                 return true;
             }
@@ -109,6 +114,12 @@ fn only_the_breakages_a_change_concerns_are_checked_again() {
     assert!(!concerns("dup", 1, &["crates/sake-lint/src/contract.rs"]));
     assert!(concerns("dup", 1, &["rule:dup"]));
     assert!(!concerns("contracts", 0, &["rule:dup"]));
+    // 製品のソースを変えただけでは、それを壊す壊し方も確かめ直さない。
+    let mut product = clean.clone();
+    product.append("crates/sake-cpu/src/alu.rs", "x");
+    let source = |paths: &[&str]| Changed(Some(paths.iter().map(|&path| path.to_owned()).collect())).concerns(find("contracts"), 1, &clean, &product);
+    assert!(!source(&["crates/sake-cpu/src/alu.rs"]));
+    assert!(source(&["crates/sake-cpu/src/alu.rs", "rule:contracts"]));
 }
 
 /// `rule` が壊し方 `at` を検出しなければ、その理由。
