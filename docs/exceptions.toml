@@ -44,6 +44,15 @@ covered_by = [
 
 [[exception]]
 rule = "function-size"
+location = "crates/sake-cpu/src/segmented/exec/shaped.rs#execute"
+reason = "SegOp の全ての種類に対する網羅的な match。種類ごとの腕は数行で、分けると一つの命令の作用が複数の場所に散る"
+covered_by = [
+    "checks/sst/tests/sst.rs#real_mode_records_match_the_80386",
+    "crates/sake-cpu/tests/segmented.rs#refused_accesses_change_nothing",
+]
+
+[[exception]]
+rule = "function-size"
 location = "crates/sake-cpu/src/decode/one_byte.rs#one_byte"
 reason = "1 バイトの命令の番号 256 通りに対する網羅的な match (命令の表)"
 covered_by = [

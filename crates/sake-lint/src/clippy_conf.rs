@@ -31,7 +31,7 @@ const TRANSCENDENTAL: [&str; 26] = [
     "sin", "cos", "tan", "sin_cos", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "exp", "exp2", "exp_m1", "ln", "ln_1p", "log", "log2", "log10", "powf", "powi", "cbrt", "hypot",
 ];
 /// clippy を走らせる、ワークスペースの外の crate。
-const OUTSIDE: [&str; 3] = ["checks/x86-oracle/Cargo.toml", "checks/testfloat/Cargo.toml", "fuzz/Cargo.toml"];
+const OUTSIDE: [&str; 4] = ["checks/x86-oracle/Cargo.toml", "checks/testfloat/Cargo.toml", "checks/sst/Cargo.toml", "fuzz/Cargo.toml"];
 
 /// clippy.toml の禁止の欄。
 #[derive(Deserialize)]

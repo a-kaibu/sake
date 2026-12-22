@@ -60,6 +60,7 @@ jobs:
             .
             checks/x86-oracle
             checks/testfloat
+            checks/sst
             fuzz
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -73,7 +74,7 @@ jobs:
         run: rustup target add wasm32-unknown-unknown && cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
       - name: clippy (ワークスペースの外の検査と fuzz。clippy.toml の禁止を全ての Rust に当てる)
         run: |
-          for manifest in checks/x86-oracle/Cargo.toml checks/testfloat/Cargo.toml fuzz/Cargo.toml; do
+          for manifest in checks/x86-oracle/Cargo.toml checks/testfloat/Cargo.toml checks/sst/Cargo.toml fuzz/Cargo.toml; do
             (cd "$(dirname "$manifest")" && cargo clippy --all-targets --locked -- -D warnings)
           done
 
@@ -266,7 +267,7 @@ jobs:
 
   oracle:
     # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べ、80 ビットの浮動小数点 (sake-cpu の
-    # f80) を Berkeley TestFloat 3e の extF80 の試験と比べる。
+    # f80) を Berkeley TestFloat 3e の extF80 の試験と、16 ビットのコード (sake-cpu の segmented) を 80386 の記録と比べる。
     name: oracle
     if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
@@ -280,6 +281,7 @@ jobs:
           workspaces: |
             checks/x86-oracle
             checks/testfloat
+            checks/sst
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: oracle
@@ -288,6 +290,13 @@ jobs:
         run: sh checks/testfloat/build.sh
       - name: testfloat
         run: cargo test --release --locked --manifest-path checks/testfloat/Cargo.toml
+      - name: 80386 の記録 (SingleStepTests) の標本。無ければ build.sh が全て (580 MB) を取って間引く
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: target/sst/sample
+          key: sst-sample-${{ hashFiles('checks/sst/build.sh', 'checks/sst/src/moo.rs', 'checks/sst/src/records.rs') }}
+      - name: 80386 の実モードの記録とセグメントのある実行の比較 (標本。全ての記録は夜間)
+        run: sh checks/sst/build.sh && cargo test --release --locked --manifest-path checks/sst/Cargo.toml
 
   kani:
     # 全ての証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。

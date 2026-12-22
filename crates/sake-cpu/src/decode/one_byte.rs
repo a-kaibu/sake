@@ -7,12 +7,45 @@ use crate::state::{Reg, RegRef, Width};
 
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm, relative};
 
+/// 文字列命令の番号 (A4 から A7・AA から AF) の種類。
+///
+/// # 契約
+/// - 後: A4・A5 は MOVS、A6・A7 は CMPS、AA・AB は STOS、AC・AD は LODS、他は SCAS
+///
+/// 篩型で絞らない: 呼ぶ側が番号を選り分けた後で、戻り値は列挙型
+#[flux_rs::spec(fn(u8) -> StrOp)]
+pub(super) const fn string_op(opcode: u8) -> StrOp {
+    match opcode {
+        0xA4 | 0xA5 => StrOp::Movs,
+        0xA6 | 0xA7 => StrOp::Cmps,
+        0xAA | 0xAB => StrOp::Stos,
+        0xAC | 0xAD => StrOp::Lods,
+        _ => StrOp::Scas,
+    }
+}
+
+/// ECX (CX) を数える分岐の番号 (E0 から E3) の種類。
+///
+/// # 契約
+/// - 後: E0 は LOOPNE、E1 は LOOPE、E2 は LOOP、他は JECXZ
+///
+/// 篩型で絞らない: 呼ぶ側が番号を選り分けた後で、戻り値は列挙型
+#[flux_rs::spec(fn(u8) -> LoopKind)]
+pub(super) const fn loop_kind(opcode: u8) -> LoopKind {
+    match opcode {
+        0xE0 => LoopKind::Loopne,
+        0xE1 => LoopKind::Loope,
+        0xE2 => LoopKind::Loop,
+        _ => LoopKind::Jecxz,
+    }
+}
+
 /// # 契約
 /// - 前: `cur` は接頭辞と番号 `opcode` を読み終えた位置 @caller、`opcode` は 0x0F 以外 @flux
 /// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない命令は `Unsupported`、定義されていない命令は `Invalid`
 /// - 後: 1 バイトの番号 `opcode` の命令の意味。分岐先は `eip` と命令の終わりから決める
-/// - 変える: cur.at
-/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+/// - 変える: cur.at, cur.stack_based
+/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[inline]
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, opcode: u8{v: v != 15}, eip: u32) -> Result<Op, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
@@ -147,14 +180,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             }
         }
         0xA4..=0xA7 | 0xAA..=0xAF => {
-            let op = match opcode {
-                0xA4 | 0xA5 => StrOp::Movs,
-                0xA6 | 0xA7 => StrOp::Cmps,
-                0xAA | 0xAB => StrOp::Stos,
-                0xAC | 0xAD => StrOp::Lods,
-                _ => StrOp::Scas,
-            };
-            Op::Str { op, width: prefixes.width(opcode), rep: prefixes.rep, seg, addr: prefixes.addr }
+            Op::Str { op: string_op(opcode), width: prefixes.width(opcode), rep: prefixes.rep, seg, addr: prefixes.addr }
         }
         0xA8 | 0xA9 => {
             let width = prefixes.width(opcode);
@@ -208,14 +234,8 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0xD7 => Op::Xlat { seg, addr: prefixes.addr },
         0xE0..=0xE3 => {
             prefixes.only_wide()?;
-            let kind = match opcode {
-                0xE0 => LoopKind::Loopne,
-                0xE1 => LoopKind::Loope,
-                0xE2 => LoopKind::Loop,
-                _ => LoopKind::Jecxz,
-            };
             let offset = cur.i8()?;
-            Op::Loop { kind, target: relative(cur, eip, offset), addr: prefixes.addr }
+            Op::Loop { kind: loop_kind(opcode), target: relative(cur, eip, offset), addr: prefixes.addr }
         }
         0xE8 => {
             prefixes.only_wide()?;

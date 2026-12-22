@@ -89,9 +89,25 @@ jobs:
           COUNT: ${{ needs.plan.outputs.count }}
         run: python3 scripts/ci/mutants.py diff "$BASE" ${{ matrix.shard }} "$COUNT"
 
+  records:
+    # 80386 の実モードの記録 (SingleStepTests、580 MB) の全てと、sake-cpu のセグメントのある実行の比較。
+    # PR では標本だけを比べる (ci.yml の oracle)。
+    name: 80386 records
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: 全ての記録
+        run: sh checks/sst/build.sh full
+      - name: 比較
+        env:
+          SST_RECORDS: ${{ github.workspace }}/target/sst/full
+        run: cargo test --release --locked --manifest-path checks/sst/Cargo.toml
+
   report:
     name: report
-    needs: [plan, mutants_diff]
+    needs: [plan, mutants_diff, records]
     if: failure()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -105,7 +121,7 @@ jobs:
           BASE: ${{ needs.plan.outputs.base }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="夜間の変異試験が失敗 ($(date -u +%Y-%m-%d))"
-          body="${BASE:-?}..${GITHUB_SHA} の差分の変異試験 (${RUN_URL}) が失敗した。各 shard のログの「生き残り」と「台帳にあるのに捕まった」の行を直す (試験を足すか、docs/mutants-missed.txt から消す)。成功するまで次の夜も同じ差分を当てる。"
+          title="夜間の検査が失敗 ($(date -u +%Y-%m-%d))"
+          body="${BASE:-?}..${GITHUB_SHA} の差分の変異試験か、80386 の全ての記録との比較 (${RUN_URL}) が失敗した。記録との違いは sake-cpu の segmented を直す。変異試験は、各 shard のログの「生き残り」と「台帳にあるのに捕まった」の行を直す (試験を足すか、docs/mutants-missed.txt から消す)。成功するまで次の夜も同じ差分を当てる。"
           gh label create nightly --repo "$GITHUB_REPOSITORY" --color 5319e7 --description "夜間の検査の結果" --force
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" --label nightly

@@ -86,6 +86,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 欄の名前で分ける列挙子を条件付きの腕で分け、後の条件なしの腕で欄の型の違う他の列挙子と `\|` でまとめる (`Effect::XmmLoad { xmm, lane } if lane == want => ..` の後の `Effect::XmmLoad { .. } \| Effect::LoadLane { .. } => ..`、`(Kind::Key { .. } \| Kind::Mouse { .. }, true) if .. =>` の後の同じ組; incompatible base types) | 列挙子を一度だけ分け、腕の中で `if` を判定する (lint flux-ice) |
 | `Some` の中身を型紙で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`Some(WindowDc { kind: DcKind::Own, .. }) => ..`・`Some((true, kind)) => ..` と `None if released => ..`; place_ty.rs の index out of bounds) | `let Some(window) = .. else { .. };` で `None` を先に片付け、条件はその中の `if` で判定する (lint flux-ice) |
 | 自分を可変で借りる方法の引数で自分の欄を読み、同じ並びの後で自分の欄へ直に書く (`self.moved(self.at.x); self.at = to;`; place_ty.rs の cannot unfold in `NoUnfold` mode か invalid field projection。書き込みが無いか、欄の中の欄へ書くなら止まらない) | 欄を先に変数へ読む (`let from = self.at; self.at = to; self.moved(from.x);`) |
+| 自分を可変で借りる方法の引数の中で、自分の欄の先の欄を読む (`self.push(width, self.old.cpu.flags.pushed())`)。腕の多い `match` の合流で type_env.rs の unexpected types: `Run` - `Run { .. }` | 引数の値を先に変数へ読む (`let flags = self.old.cpu.flags.pushed(); self.push(width, flags)`) |
 | 写せる値の待ちを `&mut` で型紙に分けて、枝を進めた後で書く | 写して書き換えた全体を置き直す |
 | `self.f(.., self.g, ..)` (受け手を借りたまま引数で同じ値の欄を読む) | 先に `let stack = win.default_stack;` |
 | 同じ関数の中で、`self` の欄を腕の条件 (`Lazy(lazy) if !self.loop_full`) で読み、後で `self.op(.. local(self.block, v) ..)` | 欄を先に写し (`let block = self.block;`)、積む局所変数を集めてから `self.op` を呼ぶ |
