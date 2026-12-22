@@ -170,6 +170,9 @@ pub struct Desktop {
     /// 活性化とフォーカスのやりとりをしている相手の、別のスレッドのウィンドウ。やりとりの間の WM_SETFOCUS と
     /// WM_KILLFOCUS の wParam になる (Windows 実機 guest/mcivideo.golden: 動画の装置を閉じるとき)。
     pub partner: Option<Hwnd>,
+    /// 前面でない組の中で見せて、隠れた持ち主の下に置いたままの、持たれるフォーム。次に前へ出すときに並びが変わる
+    /// (Windows 実機 guest/wizshow.golden: show の後ろの窓が main で、top が描き直し、top.again は描き直さない)。
+    pub under_owner: Option<Hwnd>,
     serial: u64,
 }
 
@@ -217,6 +220,7 @@ impl Desktop {
             capture: None,
             leaving: None,
             partner: None,
+            under_owner: None,
             serial: 0,
         }
     }
@@ -234,13 +238,25 @@ impl Desktop {
         }
     }
 
+    /// 隠れるウィンドウを Z 順から外す。
+    ///
+    /// # 契約
+    /// - 後: Z 順に無く、隠れた持ち主の下に置いた印も無い @test(sake::guests wizshow::the_default_host_matches_windows)
+    /// - 変える: self.zorder, self.under_owner
+    pub fn lower(&mut self, hwnd: Hwnd) {
+        self.zorder.retain(|entry| *entry != hwnd);
+        if self.under_owner == Some(hwnd) {
+            self.under_owner = None;
+        }
+    }
+
     /// ウィンドウを忘れる。
     ///
     /// # 契約
-    /// - 後: Z 順から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.activation, self.last_active, self.zorder, self.tracking, self.leaving, self.capture
+    /// - 後: Z 順から外し、隠れた持ち主の下に置いた印か前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.activation, self.last_active, self.zorder, self.under_owner, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
-        self.zorder.retain(|entry| *entry != hwnd);
+        self.lower(hwnd);
         if self.tracking == Some(hwnd) {
             self.tracking = None;
         }

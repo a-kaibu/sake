@@ -3180,6 +3180,12 @@ kani = "user_control_dialog_codes"
 domain = "コントロールへ送った WM_GETDLGCODE の答え。他のメッセージの答えは guest/dxclick.c・dxmenu.c の縦断試験"
 
 [[check]]
+apis = ["user32!SetActiveWindow", "user32!SetWindowPos"]
+clauses = []
+kani = "user_group_flags"
+domain = "組を前へ出す旗"
+
+[[check]]
 apis = ["user32!SetForegroundWindow"]
 clauses = []
 kani = "user_foreground_bring"

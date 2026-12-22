@@ -99,5 +99,23 @@ pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     window.style |= super::super::api::WS_VISIBLE;
     user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
     user.raise(hwnd);
+    user.desktop.under_owner = Some(hwnd);
+    Ok(())
+}
+
+/// ウィンドウ `hwnd` を隠す。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 見えない様式になり、更新の領域と消す印が無く、Z 順に無い @test(sake::guests swphide::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない
+pub(super) fn conceal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
+    let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
+    window.visible = false;
+    window.update = crate::win::gdi32::surface::Region::default();
+    window.erase = false;
+    window.style &= !super::super::api::WS_VISIBLE;
+    user.desktop.lower(hwnd);
     Ok(())
 }

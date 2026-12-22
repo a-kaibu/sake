@@ -187,13 +187,16 @@ impl User {
     /// Z 順の先頭へ置く。WS_EX_TOPMOST の無いウィンドウは WS_EX_TOPMOST のものの後ろ。
     ///
     /// # 契約
-    /// - 後: 同じ組 (WS_EX_TOPMOST か否か) の先頭にあり、他の並びは保つ @test(topmost_windows_stay_in_front)
+    /// - 後: 同じ組 (WS_EX_TOPMOST か否か) の先頭にあり、他の並びは保つ。隠れた持ち主の下に置いた印は消える @test(topmost_windows_stay_in_front)
     /// - 変える: self.desktop
     pub(super) fn raise(&mut self, hwnd: Hwnd) {
         let topmost = |target: Hwnd| self.windows.get(&target).is_some_and(|window| window.ex_style & super::frame::WS_EX_TOPMOST != 0);
         let front = if topmost(hwnd) { 0 } else { self.desktop.zorder.iter().filter(|other| **other != hwnd && topmost(**other)).count() };
         self.desktop.zorder.retain(|entry| *entry != hwnd);
         self.desktop.zorder.insert(front.min(self.desktop.zorder.len()), hwnd);
+        if self.desktop.under_owner == Some(hwnd) {
+            self.desktop.under_owner = None;
+        }
     }
 
     /// 見えるウィンドウだけを Z 順の先頭に置く (隠れたウィンドウは見せるときに置く。SetWindowPos は隠れたウィンドウも活性にする)。

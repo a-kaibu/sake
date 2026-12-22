@@ -56,6 +56,8 @@ pub enum Effect {
     Activate(Hwnd),
     /// 活性のウィンドウにし、Z 順の先頭に置くが、前面にはしない (他のアプリが前面のまま)。
     ActivateBehind(Hwnd),
+    /// 前面にしないまま活性のウィンドウにし、Z 順は変えない (同じ組の間の活性の移り)。
+    ActivateInPlace(Hwnd),
     /// 前面でなかった活性のウィンドウを前面にする。
     Foreground,
     /// 活性のウィンドウを無くす (他のアプリへ移った)。

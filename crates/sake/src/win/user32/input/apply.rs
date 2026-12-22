@@ -52,14 +52,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::Reorder { hwnd, slot } => child::arrange::place(user, hwnd, slot)?,
         Effect::Show(hwnd) => show::reveal(user, hwnd)?,
         Effect::ShowFamily(hwnd) => show::reveal_family(user, hwnd)?,
-        Effect::Hide(hwnd) => {
-            let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
-            window.visible = false;
-            window.update = Region::default();
-            window.erase = false;
-            window.style &= !WS_VISIBLE;
-            user.desktop.zorder.retain(|entry| *entry != hwnd);
-        }
+        Effect::Hide(hwnd) => show::conceal(user, hwnd)?,
         Effect::Press { hwnd, pressed } => {
             if let Some(control) = user.control_mut(hwnd) {
                 control.pressed = pressed;
@@ -92,9 +85,11 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             user.desktop.activation.activate_behind(hwnd);
             user.raise_shown(hwnd);
         }
+        Effect::ActivateInPlace(hwnd) => user.desktop.activation.activate_behind(hwnd),
         Effect::Raise(hwnd) => user.raise(hwnd),
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),
+        Effect::Arranged if user.desktop.activation.behind() => {}
         Effect::Arranged => mouse_move(user, env)?,
         Effect::Invalidate(hwnd) => {
             user.invalidate_family(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
@@ -109,9 +104,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 entry.bar.inactive = inactive;
             }
         }
-        Effect::Unplace(hwnd) => {
-            user.placing.remove(&hwnd);
-        }
+        Effect::Unplace(hwnd) => drop(user.placing.remove(&hwnd)),
         Effect::Grown { hwnd, before } => {
             grow::grown(user.windows.get_mut(&hwnd).ok_or(state("広げたウィンドウが無い"))?, before);
         }

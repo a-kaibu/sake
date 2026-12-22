@@ -7,6 +7,7 @@
 //! - 活性の移り: 失う側へ WM_NCACTIVATE (0、得る側)・WM_ACTIVATE (0、得る側)、Z 順の上の列、得る側へ WM_NCACTIVATE (前面でないので 0、
 //!   失う側)・WM_ACTIVATE (1、失う側)。どちらのアプリも変わらないので WM_ACTIVATEAPP は送らない。組の一番上の form へ移るときは、もう
 //!   並びが整っているので form への WM_WINDOWPOSCHANGING だけで、最後のエラーも変えない。
+//! - 活性でないものを SetWindowPos で前へ出すと、前へ出す WM_WINDOWPOSCHANGING の列の後に、上の活性の移りの列を送る。
 
 use crate::end::End;
 use crate::win::api::{TRUE, unsupported};
@@ -52,28 +53,46 @@ fn group(user: &User, hwnd: Hwnd) -> Result<Vec<Hwnd>, User32Case> {
     Ok(chain)
 }
 
+/// `root` が、`hwnd` から持ち主を辿った先のどれかか。
+///
+/// # 契約
+/// - 後: 直の持ち主か、その持ち主を辿った先なら真 @test(sake::guests wizshow::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> bool)]
+pub(super) fn above(user: &User, hwnd: Hwnd, root: Hwnd) -> bool {
+    let mut at = hwnd;
+    while let Some(owner) = user.window(at.0).and_then(|window| super::family::owner(window.family)) {
+        if owner == root {
+            return true;
+        }
+        at = owner;
+    }
+    false
+}
+
 /// Z 順の WM_WINDOWPOSCHANGING の旗: 前へ出すもの自身 (`target`) か、一緒に動く組の他のものか。
 ///
 /// # 契約
 /// - 後: 自身なら SWP_NOSIZE | SWP_NOMOVE、他は SWP_NOACTIVATE を足したもの @kani(user_group_flags)
 #[must_use]
-#[flux_rs::spec(fn(bool) -> u32)]
+#[flux_rs::spec(fn(bool) -> u32{v: v == 3 || v == 19})]
 const fn group_flags(target: bool) -> u32 {
     if target { SWP_ZORDER } else { SWP_ZORDER | SWP_NOACTIVATE }
 }
 
-/// 組 `chain` ([`group`]) を、`target` を前へ出すために並べ直す段。
+/// 組 `chain` ([`group`]) を、`target` を前へ出すために並べ直す段 (`None` なら活性にしないで出す)。
 ///
 /// # 契約
 /// - 後: 最後のエラーを 0 にする段と、持たれる方から順の WM_WINDOWPOSCHANGING の段 @test(sake::guests wizshow::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 組はどの長さでも (順に送るだけ)
-#[flux_rs::spec(fn(&[Hwnd], Hwnd) -> Vec<Step>)]
-fn order_steps(chain: &[Hwnd], target: Hwnd) -> Vec<Step> {
+#[flux_rs::spec(fn(&[Hwnd], Option<Hwnd>) -> Vec<Step>)]
+fn order_steps(chain: &[Hwnd], target: Option<Hwnd>) -> Vec<Step> {
     let mut steps = vec![Step::Succeed];
     let mut after = OTHER_APP_WINDOW;
     for hwnd in chain {
-        steps.push(positioning(*hwnd, after, group_flags(*hwnd == target)));
+        steps.push(positioning(*hwnd, after, group_flags(Some(*hwnd) == target)));
         after = hwnd.0;
     }
     steps
@@ -89,23 +108,6 @@ fn order_steps(chain: &[Hwnd], target: Hwnd) -> Vec<Step> {
 pub(super) const fn positioning(hwnd: Hwnd, after: u32, flags: u32) -> Step {
     let place = WindowPos { hwnd, after, rect: [0; 4], flags };
     Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(place), check: Check::Nothing })
-}
-
-/// 組 `chain` の見えるウィンドウを、組の並びのまま手前へ置く段。
-///
-/// # 契約
-/// - 後: 持ち主から順に手前へ置くので、持たれる方が上になる @test(sake::guests wizshow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 組はどの長さでも (順に置くだけ)
-#[flux_rs::spec(fn(&User, &[Hwnd]) -> Vec<Step>)]
-fn raise_steps(user: &User, chain: &[Hwnd]) -> Vec<Step> {
-    let mut steps = Vec::new();
-    for hwnd in chain.iter().rev() {
-        if user.window(hwnd.0).is_some_and(|window| window.visible) {
-            steps.push(Step::Effect(Effect::Raise(*hwnd)));
-        }
-    }
-    steps
 }
 
 /// 見える `hwnd` と見える子孫の枠と背景を、親から順に描く段 (WM_NCPAINT (1) と WM_ERASEBKGND)。
@@ -152,7 +154,7 @@ pub(super) const fn yield_steps(from: Hwnd, to: Hwnd) -> [Step; 2] {
 #[flux_rs::spec(fn(Hwnd, Hwnd) -> [Step; 4])]
 pub(super) const fn take_steps(from: Hwnd, to: Hwnd) -> [Step; 4] {
     [
-        Step::Effect(Effect::ActivateBehind(to)),
+        Step::Effect(Effect::ActivateInPlace(to)),
         Step::Send(Send::values(to, WM_NCACTIVATE, 0, from.0)),
         Step::Send(Send::values(to, WM_ACTIVATE, 1, from.0)),
         Step::FocusBeforePaint(to),
@@ -187,11 +189,51 @@ fn successor(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Hwnd, Vec<Hwnd>), U
     if measured(ctx, active) && measured(ctx, hwnd) && chain.contains(&active) { Ok((active, chain)) } else { Err(User32Case::ActivateOtherWindow) }
 }
 
+/// 組 `chain` の見えるウィンドウが、もう Z 順の前に組の並びのまま並んでいるか。
+///
+/// # 契約
+/// - 拒む: 組の見えるウィンドウの間か前に他の見えるウィンドウがあれば `None` (並べ替えの列を測っていない)
+/// - 後: 隠れた持ち主の下に置いたままのフォームがあれば `Some(false)`、他は `Some(true)` @test(sake::guests wizshow::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 組はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&User, &[Hwnd]) -> Option<bool>)]
+fn in_order(user: &User, chain: &[Hwnd]) -> Option<bool> {
+    let shown = |hwnd: &&Hwnd| user.window(hwnd.0).is_some_and(|window| window.visible);
+    let placed = chain.iter().filter(shown).zip(&user.desktop.zorder).all(|(want, at)| want == at);
+    let whole = chain.iter().filter(shown).count() <= user.desktop.zorder.len();
+    if placed && whole { Some(!user.desktop.under_owner.is_some_and(|under| chain.contains(&under))) } else { None }
+}
+
+/// 前面でない活性のウィンドウ `active` から、同じ組 `chain` の `target` へ活性を移す段。
+///
+/// # 契約
+/// - 後: このファイルの頭の活性の移りの段 @test(sake::guests wizshow::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+#[flux_rs::spec(fn(&[Hwnd], Hwnd, Hwnd) -> Vec<Step>)]
+fn activate_steps(chain: &[Hwnd], active: Hwnd, target: Hwnd) -> Vec<Step> {
+    let mut steps = yield_steps(active, target).to_vec();
+    steps.extend(ahead_steps(chain, target));
+    steps.extend(take_steps(active, target));
+    steps
+}
+
+/// もう並びの整った組 `chain` の、活性でない `target` を前へ出す WM_WINDOWPOSCHANGING の段。
+///
+/// # 契約
+/// - 後: 組の一番上のものなら自身への段だけ (最後のエラーは変えない)、他は [`order_steps`] @test(sake::guests wizshow::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+#[flux_rs::spec(fn(&[Hwnd], Hwnd) -> Vec<Step>)]
+fn ahead_steps(chain: &[Hwnd], target: Hwnd) -> Vec<Step> {
+    if chain.first() == Some(&target) { vec![positioning(target, OTHER_APP_WINDOW, SWP_ZORDER)] } else { order_steps(chain, Some(target)) }
+}
+
 /// `SetActiveWindow(hwnd)`。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウか別のスレッドのウィンドウ、もう活性のウィンドウの他は、[`successor`] の拒む形なら `End`
-/// - 後: もう活性なら何も送らず、最後のエラーも変えずに自身を返す。同じ組の他のウィンドウからは、このファイルの頭の活性の移りの列を始めて、前の活性のウィンドウを返す @test(sake::guests wizshow::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウか別のスレッドのウィンドウ、もう活性のウィンドウの他は、[`successor`] の拒む形か、組の並びが整っていなければ `End`
+/// - 後: もう活性なら何も送らず、最後のエラーも変えずに自身を返す。同じ組の他のウィンドウからは [`activate_steps`] の列を始めて、前の活性のウィンドウを返す @test(sake::guests wizshow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -206,46 +248,49 @@ pub(super) fn set_active_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) ->
         return Ok(Reply::Return(hwnd));
     }
     let (active, chain) = successor(ctx, target).map_err(|case| unsupported(API, case))?;
-    let mut steps = yield_steps(active, target).to_vec();
-    if chain.first() == Some(&target) {
-        steps.push(positioning(target, OTHER_APP_WINDOW, SWP_ZORDER));
-    } else {
-        steps.extend(order_steps(&chain, target));
+    if in_order(ctx.dll(), &chain) != Some(true) {
+        return Err(unsupported(API, User32Case::ActivateOtherWindow));
     }
-    steps.extend(take_steps(active, target));
-    steps.extend(raise_steps(ctx.dll(), &chain));
-    steps.push(Step::Effect(Effect::Arranged));
-    seq::run(ctx, thread, steps, Done::Value(active.0))
+    seq::run(ctx, thread, activate_steps(&chain, active, target), Done::Value(active.0))
 }
 
-/// 前面でない活性の、組の一番上の見えるフォーム `hwnd` を前へ出す (SetWindowPos の HWND_TOP と SWP_NOSIZE | SWP_NOMOVE)。
+/// 前面でない組の見えるウィンドウ `hwnd` を前へ出す (SetWindowPos の HWND_TOP と SWP_NOSIZE | SWP_NOMOVE、`quiet` なら SWP_NOACTIVATE も)。
 ///
 /// # 契約
-/// - 拒む: 前面でない活性のウィンドウでないか、測った形 ([`measured`]) でないか、組の一番上でないか、組が一つだけのウィンドウなら `End`
-/// - 後: 組を並べ直し、フォームと見える子孫の全体を描き直し、WM_WINDOWPOSCHANGED を送って TRUE @test(sake::guests wizshow::the_default_host_matches_windows)
+/// - 拒む: 組が一つだけのウィンドウか、[`successor`] の拒む形か、活性でないものを SWP_NOACTIVATE で出すか、並びの変わる形が、組の一番上の活性のフォームを SWP_NOACTIVATE なしで出すもの以外なら `End`
+/// - 後: 活性のものは組の全てへ WM_WINDOWPOSCHANGING を送る。並びが変わるならフォームと見える子孫の全体を描き直して WM_WINDOWPOSCHANGED も送る。活性でないものは [`ahead_steps`] の後に [`activate_steps`]。どれも TRUE @test(sake::guests wizshow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
-pub(super) fn bring_to_top(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, bool) -> Result<Reply, End>)]
+pub(super) fn bring_to_top(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, quiet: bool) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
     let thread = ctx.thread();
     let refused = unsupported(API, User32Case::OtherZOrder);
-    let activation = &ctx.dll().desktop.activation;
-    if activation.active() != Some(hwnd) || !activation.focused() || !activation.behind() || !measured(ctx, hwnd) {
+    let Ok((active, chain)) = successor(ctx, hwnd) else { return Err(refused) };
+    if chain.len() < 2 {
         return Err(refused);
     }
-    let chain = group(ctx.dll(), hwnd).map_err(|case| unsupported(API, case))?;
-    if chain.first() != Some(&hwnd) || chain.len() < 2 {
+    let Some(ordered) = in_order(ctx.dll(), &chain) else { return Err(refused) };
+    let steps = if ordered && active == hwnd {
+        order_steps(&chain, if quiet { None } else { Some(hwnd) })
+    } else if quiet {
         return Err(refused);
-    }
-    let mut steps = order_steps(&chain, hwnd);
-    steps.extend(raise_steps(ctx.dll(), &chain));
-    steps.push(Step::Effect(Effect::Invalidate(hwnd)));
-    steps.extend(paint_steps(ctx.dll(), hwnd));
-    steps.push(Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: SWP_RAISED }, check: Check::Nothing }));
-    steps.push(Step::Effect(Effect::Arranged));
+    } else if ordered {
+        let mut steps = ahead_steps(&chain, hwnd);
+        steps.extend(activate_steps(&chain, active, hwnd));
+        steps
+    } else if active == hwnd && chain.first() == Some(&hwnd) {
+        let mut steps = order_steps(&chain, Some(hwnd));
+        steps.push(Step::Effect(Effect::Raise(hwnd)));
+        steps.push(Step::Effect(Effect::Invalidate(hwnd)));
+        steps.extend(paint_steps(ctx.dll(), hwnd));
+        steps.push(Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: SWP_RAISED }, check: Check::Nothing }));
+        steps
+    } else {
+        return Err(refused);
+    };
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
 

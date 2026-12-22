@@ -16,7 +16,7 @@ static HINSTANCE module;
 
 /* 当たりの問いに HTTRANSPARENT を答える手続き。 */
 static LRESULT CALLBACK clear_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (msg == 0x0084u) {
+    if (msg == 0x0084u && logging) {
         enter(hwnd, msg, wparam, lparam);
         leave(hwnd, msg, lparam, -1);
         return -1;
@@ -75,7 +75,8 @@ void entry(void) {
     add("SakeClear", clear_proc);
     top = window("top", 0, "SakePlain", 0x80000000u, 200, 200, 300, 200, NULL);
     ShowWindow(top, 5);
-    SetForegroundWindow(top);
+    put_value("foreground", (DWORD)SetForegroundWindow(top));
+    put("\r\n");
     child = window("child", 1, "SakePlain", CHILD, 10, 10, 100, 60, top);
     inner = window("inner", 2, "SakePlain", CHILD, 5, 5, 20, 20, child);
     window("hidden", 3, "SakePlain", CHILD, 10, 100, 100, 60, top);

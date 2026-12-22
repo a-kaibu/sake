@@ -1,0 +1,27 @@
+--- guest/ctltwo.golden
++++ windows-2025/ctltwo
+@@ -148,16 +147,0 @@
+-      proc=page msg=0x00000127 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-        proc=form msg=0x00000127 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-          proc=form msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-            proc=page msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-              proc=viewer msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-              ret=viewer msg=0x00000128 result=0x00000000
+-              proc=list msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-              ret=list msg=0x00000128 result=0x00000000
+-              proc=list2 msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-              ret=list2 msg=0x00000128 result=0x00000000
+-              proc=grandchild msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-              ret=grandchild msg=0x00000128 result=0x00000000
+-            ret=page msg=0x00000128 result=0x00000000
+-          ret=form msg=0x00000128 result=0x00000000
+-        ret=form msg=0x00000127 result=0x00000000
+-      ret=page msg=0x00000127 result=0x00000000
+@@ -182 +166 @@
+-    ret=form msg=0x00000129 result=0x00000003
++    ret=form msg=0x00000129 result=0x00000000
+@@ -208,2 +192,2 @@
+-ret=other msg=0x00000129 result=0x00000003
+-other.uistate=0x00000003
++ret=other msg=0x00000129 result=0x00000000
++other.uistate=0x00000000

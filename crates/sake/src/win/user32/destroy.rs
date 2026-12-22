@@ -240,8 +240,8 @@ const SWP_HIDDEN_OWNED: u32 = 0x0000_1897;
 /// 非活性にするだけ、guest/swphide.golden の destroy)。何もしなければ空。
 ///
 /// # 契約
-/// - 拒む: 同じプロセスに他に見えるウィンドウがあるときの活性のウィンドウなら `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 見えれば WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら (隠れていても) 活性を外して、前面なら非活性化の段を、前面でなければフォーカスだけを外す段を足す。見えれば最後に並べ直しの段 @test(sake::guests swphide::the_default_host_matches_windows)
+/// - 拒む: 同じプロセスに、他に見えるウィンドウがあるときの活性のウィンドウなら `End` (前面でなく、直の持ち主が隠れていて、見えるのが持ち主を辿った先だけのときは扱う)。ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 見えれば WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら (隠れていても) 活性を外して、前面なら非活性化の段を、前面でなければフォーカスだけを外す段を足す。見えれば最後に並べ直しの段 @test(sake::guests swphide::the_default_host_matches_windows) @test(sake::guests wizshow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq::Step>, End> {
@@ -257,17 +257,19 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
         let mut visible_tops = Vec::new();
         for (other, entry) in &ctx.dll().windows {
             if *other != hwnd && super::family::listed(entry.family) && entry.visible {
-                visible_tops.push(entry.thread);
+                visible_tops.push((*other, entry.thread));
             }
         }
+        let behind = ctx.dll().desktop.activation.behind();
+        // 隠れた持ち主の上の、前面でない組の持ち主は、見えていても活性を受け継がない (Windows 実機 guest/wizshow.golden の destroy.form)。
+        let heirless = behind && owner.is_some_and(|owner| ctx.dll().window(owner.0).is_some_and(|window| !window.visible));
         let mut others = false;
-        for thread in visible_tops {
-            others |= ctx.env().kernel.process_of(thread).map_err(End::from)? == process;
+        for (other, thread) in visible_tops {
+            others |= ctx.env().kernel.process_of(thread).map_err(End::from)? == process && !(heirless && super::group::above(ctx.dll(), hwnd, other));
         }
         if others {
             return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
         }
-        let behind = ctx.dll().desktop.activation.behind();
         ctx.dll_mut().desktop.activation.deactivate();
         // 前面でない活性のウィンドウは、非活性化のメッセージを送らずにフォーカスだけを外す (Windows 実機 guest/showframed.golden)。
         if behind {

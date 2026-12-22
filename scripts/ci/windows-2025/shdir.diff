@@ -1,0 +1,7 @@
+--- guest/shdir.golden
++++ windows-2025/shdir
+@@ -8,2 +8,2 @@
+-icon.empty=0x00000001 error=0x00000000
+- handle=0x00000000 index=0xfffffbf7 attributes=0x00000000 display=C:\Windows\system32\imageres.dll tail=0x00000000 type=0x00000000,0x000000aa
++icon.empty=0x00000001 error=0x00000002
++ handle=0x00000000 index=0xffffffdc attributes=0x00000000 display=C:\Windows\system32\imageres.dll tail=0x00000000 type=0x00000000,0x000000aa

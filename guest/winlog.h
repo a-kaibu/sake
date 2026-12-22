@@ -55,7 +55,7 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 #define GWL_EXSTYLE (-20)
 #define GW_OWNER 4u
 #define GW_CHILD 5u
-#define WATCHED 6
+#define WATCHED 8
 
 static int depth;
 static int logging;
@@ -67,6 +67,11 @@ static HWND watched[WATCHED];
 static const char *watched_names[WATCHED];
 
 static inline void watch(int slot, HWND hwnd, const char *name) {
+    /* 欄の外へ書くと、隣の表が壊れて別の名前や字下げになる。 */
+    if (slot < 0 || slot >= WATCHED) {
+        put("watch: slot out of range\r\n");
+        ExitProcess(97);
+    }
     watched[slot] = hwnd;
     watched_names[slot] = name;
 }

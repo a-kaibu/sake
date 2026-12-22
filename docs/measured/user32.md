@@ -344,6 +344,25 @@ Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替え�
 
 - 子のプロセスが親のウィンドウへ SendMessageA(WM_APP+1) で送ってから PostMessageA(WM_APP) で投函すると、親の PeekMessageA の繰り返しでは送ったものが先に手続きへ渡り (InSendMessage は TRUE)、手続きの戻り値 (0x55) が子の SendMessageA の答え。投函したものはその後で DispatchMessageA から手続きへ渡り、InSendMessage は FALSE。
 
+## 前面でない組の中で見せる・前へ出す・活性を移す・壊す (guest/wizshow.golden、CI の Windows と 808、2026-12-22、体験版 c02c)
+
+Delphi の形: 見えるポップアップ app (0x94CA0000) が隠れた main を持ち、main がフォーム form (0x06CA0000) を持ち、form の中に page、page の中に inner。
+前面は他のアプリで、app は前面でない活性。
+
+- SW_SHOWNORMAL(form): WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (0x43、後ろの窓は main)、app へ WM_NCACTIVATE (0)・WM_ACTIVATE (0)、form へ
+  WM_WINDOWPOSCHANGING (3)・WM_NCACTIVATE (0)・WM_ACTIVATE (1)、form・page・inner の WM_NCPAINT と WM_ERASEBKGND、WM_WINDOWPOSCHANGED
+  (0x10001847)、WM_SIZE、WM_MOVE。WM_ACTIVATEAPP は送らない。
+- フォーカスの移り (一番上の親が違う): 失う側へ WM_KILLFOCUS (エラーは前のまま)、次に最後のエラーを 0 にして WM_IME_SETCONTEXT (0)、得る側へ
+  WM_IME_SETCONTEXT (1)・WM_SETFOCUS。
+- 見せた form は隠れた main の下に置かれたままで、初めの SetWindowPos(form, HWND_TOP, 3) は最後のエラーを 0 にし、form・main・app の順に
+  WM_WINDOWPOSCHANGING (自身は 3、他は 0x13) を送り、form・page・inner を描き直し、WM_WINDOWPOSCHANGED (0x1803) を送る。二度目は並びが変わらない
+  ので WM_WINDOWPOSCHANGING だけ。0x13 (SWP_NOACTIVATE) なら旗は全て 0x13。
+- 活性でないものを SetWindowPos(HWND_TOP, 3) で前へ出すと、前へ出す WM_WINDOWPOSCHANGING の後に SetActiveWindow と同じ列を送る。組の一番上の form
+  なら自身への WM_WINDOWPOSCHANGING だけで最後のエラーを変えず、下の app なら 0 にして組の全てへ送る。
+- 活性の form の破棄は、app が見えていても活性を渡さない (直の持ち主 main は隠れている)。WM_IME_SETCONTEXT (0) だけを送り、活性もフォーカスも無くなる。
+- 前面でない間は、ポインタの下にあってもマウスのメッセージは来ない。
+- 808 は WM_SETFOCUS の後の最後のエラーが 2 (日本語の IME) の他は同じ。
+
 ## 動かした隠れたウィンドウの ShowWindow(SW_SHOW) (guest/showmoved.golden、808、2026-12-21、体験版 e155)
 
 - WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN の重なるウィンドウを隠したまま作り、MoveWindow で動かすと、その場で WM_MOVE と WM_SIZE が届く。それでも初めて見せる ShowWindow(SW_SHOW) は、前面の活性化と WM_WINDOWPOSCHANGED の後に WM_SIZE と WM_MOVE をもう一度送る。

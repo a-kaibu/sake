@@ -57,15 +57,12 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
     let (width, height) = client.size();
     let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, message, wparam, lparam));
     let mut steps = vec![values(form, WM_SHOWWINDOW, 1, 0)];
-    let after = match active {
-        Some(active) => {
-            steps.extend(from_root_steps(ctx.dll(), form, owner, active));
-            owner.0
-        }
-        None => {
-            steps.extend(from_nothing_steps(form, owner));
-            OTHER_APP_WINDOW
-        }
+    let after = if let Some(active) = active {
+        steps.extend(from_root_steps(ctx.dll(), form, owner, active));
+        owner.0
+    } else {
+        steps.extend(from_nothing_steps(form, owner));
+        OTHER_APP_WINDOW
     };
     let shown = Param::Placed { hwnd: form, after, flags: SWP_SHOWN };
     steps.extend([

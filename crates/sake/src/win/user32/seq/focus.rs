@@ -80,11 +80,12 @@ pub(super) fn settled(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, mut steps: Vec<Step>)
     steps
 }
 
-/// 同じ一番上の親の下で、フォーカスを `current` から `hwnd` へ移す段。
+/// 同じスレッドの中で、フォーカスを `current` から `hwnd` へ移す段。
 ///
 /// Windows 実機 (guest/dxmenu.golden): ダイアログとその子の間では、WM_KILLFOCUS (移る先)・WM_IME_SETCONTEXT (0) を元へ、
 /// WM_IME_SETCONTEXT (1)・WM_SETFOCUS (元) を先へ送る。先の WM_IME_SETCONTEXT の既定の処理は WM_IME_NOTIFY を送らない。
-/// 失う側の描き直しは最後のエラーを変えず、得る側の描き直しでは 0 (guest/ctlpaint.golden)。
+/// 失う側の描き直しは最後のエラーを変えず、得る側の描き直しでは 0 (guest/ctlpaint.golden)。一番上の親が違うウィンドウの間では、元への
+/// WM_IME_SETCONTEXT の前に 0 になる (guest/wizshow.golden)。
 ///
 /// # 契約
 /// - 拒む: 待ち行列が無ければ内部の不変条件の違反。imm32 で入力文脈を外したウィンドウなら `End` (測っていない)
@@ -99,10 +100,15 @@ fn switch_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, current: Hwnd, hw
     if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
         window.ime_status_open = false;
     }
+    let mut leave = [Step::Send(Send::values(current, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)), Step::Succeed];
+    if ctx.dll().root(current) != ctx.dll().root(hwnd) {
+        leave.reverse();
+    }
+    let [first, second] = leave;
     Ok(vec![
         Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0)),
-        Step::Send(Send::values(current, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
-        Step::Succeed,
+        first,
+        second,
         Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
         Step::Send(Send::values(hwnd, WM_SETFOCUS, current.0, 0)),
     ])

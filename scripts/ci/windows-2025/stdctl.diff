@@ -1,0 +1,16 @@
+--- guest/stdctl.golden
++++ windows-2025/stdctl
+@@ -154,10 +153,0 @@
+-      proc=form msg=0x00000127 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-        proc=form msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-          proc=page msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-            proc=list msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-            ret=list msg=0x00000128 result=0x00000000
+-          ret=page msg=0x00000128 result=0x00000000
+-          proc=push msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+-          ret=push msg=0x00000128 result=0x00000000
+-        ret=form msg=0x00000128 result=0x00000000
+-      ret=form msg=0x00000127 result=0x00000000
+@@ -242 +232 @@
+-    ret=form msg=0x00000129 result=0x00000003
++    ret=form msg=0x00000129 result=0x00000000
