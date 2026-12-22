@@ -66,7 +66,7 @@ pub(super) const EM_EXLIMITTEXT: u32 = 0x0435;
 #[must_use]
 #[flux_rs::spec(fn(&[u8]) -> Option<SystemClass>)]
 pub(super) fn class_named(key: &[u8]) -> Option<SystemClass> {
-    [SystemClass::RichEdit, SystemClass::RichEdit20A].into_iter().find(|class| class_key(class.name()) == key)
+    [SystemClass::RichEdit, SystemClass::RichEdit20A].into_iter().find(|class| class_key(class.name().to_vec()) == key)
 }
 
 /// 名前 `key` の RichEdit のクラスが今在るか (riched32 を読み込んだか)。
@@ -100,7 +100,7 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
         return Err(unsupported(API, User32Case::ModuleClassInfoEx));
     }
     let key = match super::api::name(ctx, API, class_name)? {
-        Ok(Ok(text)) => class_key(&text),
+        Ok(Ok(text)) => class_key(text),
         Ok(Err(_)) => return Err(unsupported(API, User32Case::UnmeasuredGlobalClassQuery)),
         Err(reply) => return Ok(reply),
     };
@@ -203,7 +203,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     let created_error = kind.created_error();
     let prepares = kind.prepares(style);
     let shape = super::dialog::Shape {
-        class, style, ex_style, window, client, text: Vec::new(),
+        class, style, ex_style, window, client, text: crate::text::Wide::default(),
         family: Family::Child { parent: dialog.hwnd(), id: menu }, role: Role::Control(Control::new(kind, 0)),
     };
     let child = super::dialog::insert(ctx, instance, shape)?;
@@ -235,7 +235,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     let limit = *limit;
     match message {
         control::WM_GETFONT | WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
-        WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, hwnd))),
+        WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, super::Encoding::Ansi, hwnd).map(Reply::Return),
         EM_GETLIMITTEXT => Ok(Reply::Return(limit)),
         control::WM_SETFONT => {
             if super::family::shown(ctx.dll(), hwnd) {
