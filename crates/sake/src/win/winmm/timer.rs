@@ -163,8 +163,9 @@ const MILLI: NonZeroU64 = match NonZeroU64::new(1_000_000) {
 /// 割り込み 8 回分のミリ秒 (15.625 × 8)。
 pub(super) const EIGHT_TICKS_MILLIS: u64 = 125;
 /// GetTickCount の格子を timeGetTime の時計より進める量のナノ秒。Windows 実機の二つの時計の位相は起動ごとに違い、
-/// GetTickCount が timeGetTime より大きいことも、16 以上小さいことが無いことも測った (guest/tickcount.golden の far)。
-/// 位相 0 では切り捨てで差が 16 になりうるので、1 ミリ秒進めてその測った性質を保つ。
+/// GetTickCount が timeGetTime より大きいことも、17 以上小さいことが無いことも測った (guest/tickcount.golden の far)。
+/// 実機でも位相によって切り捨ての差が 16 になる起動がまれにある (2026-12-21 の CI で一度)。sake は 1 ミリ秒進めた
+/// 位相に決め、差を 15 以下にする。
 pub(in crate::win) const TICK_PHASE_NANOS: u64 = 1_000_000;
 
 /// GetTickCount と GetTickCount64 が共有する、割り込みの格子上のミリ秒。
