@@ -45,8 +45,10 @@ pub(super) struct Texture {
     pub(super) memory: Option<Va>,
     /// 段 (0 が最も大きい)。
     levels: Vec<Level>,
-    /// 一番大きい段の、最後の UpdateTexture から書き換えた所。
+    /// 一番大きい段の、最後の UpdateTexture か、MANAGED なら最後の描画から書き換えた所。
     pub(super) dirty: Dirty<Rect<u32>>,
+    /// 装置が標本する、MANAGED のテクスチャの一番大きい段の写し ([`super::update::refresh`] が描く前に合わせる)。他は空。
+    pub(super) shown: Vec<u8>,
 }
 
 impl Texture {
@@ -209,7 +211,7 @@ pub(super) fn create_texture(ctx: &mut Ctx<'_, '_, D3d9>, [this, width, height, 
         return Ok(Reply::Return(INVALIDCALL));
     };
     let (memory, levels) = build_levels(ctx, &shapes)?;
-    give_child(ctx, API, this, Kind::Texture(Texture { device: this, memory, levels, dirty: Dirty::all(shape.bounds()) }), out)
+    give_child(ctx, API, this, Kind::Texture(Texture { device: this, memory, levels, dirty: Dirty::all(shape.bounds()), shown: Vec::new() }), out)
 }
 
 /// IDirect3DTexture9::GetType — D3DRTYPE_TEXTURE。

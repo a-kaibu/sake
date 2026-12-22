@@ -14,8 +14,11 @@
 //! 入口でないブロックへ戻る周 (内側の周) の先頭は入れない。その先頭が自分の領域の入口になる。
 
 use sake_cpu::exec::{BlockLimit, Bus, Gate};
+use sake_cpu::segment::Empty;
 use sake_guestmem::{Page, PageOf};
 use sake_ssa::lift::{Outline, outline};
+
+use crate::translate::touches_empty;
 
 /// ブロックを領域にまとめるか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,13 +39,13 @@ pub const FORWARD_MOST: usize = 32;
 /// 入口 `eip` の領域のブロックの先頭。
 ///
 /// # 契約
-/// - 後: アドレスの順に並び重ならない、`eip` から始まる先頭。どれも `eip` から領域の中の前への分岐でたどれ、`gate` の外で、終わりまでが `eip` の頁かその次の頁にある。領域の中の後ろへの分岐は `eip` へのものだけ @test(a_region_holds_only_blocks_the_tier_can_join) @test(a_loop_of_many_blocks_is_one_region)
+/// - 後: アドレスの順に並び重ならない、`eip` から始まる先頭。どれも `eip` から領域の中の前への分岐でたどれ、`gate` の外で、終わりまでが `eip` の頁かその次の頁にある。`eip` 以外は空のセグメント `empty` に触れない @test(an_access_through_an_empty_segment_faults_in_every_tier)。領域の中の後ろへの分岐は `eip` へのものだけ @test(a_region_holds_only_blocks_the_tier_can_join) @test(a_loop_of_many_blocks_is_one_region)
 /// - 変える: bus
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit) -> Vec<u32>)]
-pub fn starts<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, limit: BlockLimit) -> Vec<u32> {
-    let near = forward(bus, eip, gate, limit);
+#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, Empty, BlockLimit) -> Vec<u32>)]
+pub fn starts<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, limit: BlockLimit) -> Vec<u32> {
+    let near = forward(bus, eip, gate, empty, limit);
     // 近い順のまま、内側の周の先頭を除く。
     let inner: Vec<u32> = near.iter().flat_map(|part| known(*part).filter(|target| *target <= part.start && *target != eip)).collect();
     let near: Vec<Outline> = near.into_iter().filter(|part| !inner.contains(&part.start)).collect();
@@ -74,12 +77,12 @@ fn known(part: Outline) -> impl Iterator<Item = u32> {
 /// `eip` から、`eip` より高いアドレスへの分岐だけでたどれるブロックの外形 (近い順。最初は `eip`)。
 ///
 /// # 契約
-/// - 後: 最初は `eip` の外形。他は `eip` より高い、`gate` の外の、命令があって終わりまで `eip` の頁かその次の頁にあるブロックで、先頭は重ならない。ブロックは BLOCKS_MOST まで、命令は (入口を除いて) 合わせて INSTS_MOST まで @test(a_region_holds_only_blocks_the_tier_can_join)
+/// - 後: 最初は `eip` の外形。他は `eip` より高い、`gate` の外の、命令があって終わりまで `eip` の頁かその次の頁にある、空のセグメント `empty` に触れないブロックで、先頭は重ならない。ブロックは BLOCKS_MOST まで、命令は (入口を除いて) 合わせて INSTS_MOST まで @test(a_region_holds_only_blocks_the_tier_can_join)
 /// - 変える: bus
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit) -> Vec<Outline>)]
-fn forward<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, limit: BlockLimit) -> Vec<Outline> {
+#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, Empty, BlockLimit) -> Vec<Outline>)]
+fn forward<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, limit: BlockLimit) -> Vec<Outline> {
     let page = Page::of(eip);
     let near = |at: u32| Page::of(at) == page || Page::of(at) == page.after();
     let mut parts = vec![outline(bus, eip, gate, limit)];
@@ -92,7 +95,7 @@ fn forward<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, limit: BlockLimit)
                 continue;
             }
             let part = outline(bus, target, gate, limit);
-            let fits = part.insts > 0 && part.end > target && near(part.end.wrapping_sub(1));
+            let fits = part.insts > 0 && part.end > target && near(part.end.wrapping_sub(1)) && !touches_empty(bus, target, gate, empty, limit);
             if let Some(rest) = left.checked_sub(part.insts).filter(|_| fits) {
                 left = rest;
                 parts.push(part);

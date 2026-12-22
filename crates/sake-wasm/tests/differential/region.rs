@@ -4,6 +4,7 @@
 use proptest::prelude::*;
 use sake_cpu::Reg;
 use sake_cpu::exec::{BlockLimit, Exit, Gate};
+use sake_cpu::segment::Selectors;
 use sake_guestmem::{Page, PageOf};
 use sake_harness::{entry, mmx_program, sse_program, x87_program};
 use sake_ssa::lift::outline;
@@ -271,7 +272,7 @@ proptest! {
     fn a_region_holds_only_blocks_the_tier_can_join(seed in any::<u64>()) {
         let case = branchy(seed, false);
         let mut ram = case.ram;
-        let chosen = starts(&mut ram, CODE, case.gate, BlockLimit::MAX);
+        let chosen = starts(&mut ram, CODE, case.gate, Selectors::WINDOWS.empty(), BlockLimit::MAX);
         prop_assert_eq!(chosen.first(), Some(&CODE));
         prop_assert!(chosen.windows(2).all(|pair| pair[0] < pair[1]), "{:x?}", chosen);
         prop_assert!(chosen.len() <= BLOCKS_MOST);
@@ -287,6 +288,6 @@ proptest! {
             prop_assert!(part.start == CODE || (part.insts > 0 && !case.gate.is_some_and(|gate| gate.contains(part.start))));
             prop_assert!(part.start == CODE || [Page::of(CODE), Page::of(CODE).after()].contains(&Page::of(part.end.wrapping_sub(1))));
         }
-        prop_assert_eq!(starts(&mut ram, CODE, case.gate, BlockLimit::MAX), chosen);
+        prop_assert_eq!(starts(&mut ram, CODE, case.gate, Selectors::WINDOWS.empty(), BlockLimit::MAX), chosen);
     }
 }

@@ -169,7 +169,6 @@ pub fn node_contract(repo: &Repo, report: &mut Report) {
     }
     let abi = repo.text(ABI_RS);
     let pairs = [
-        ("const STATE_LEN = ", abi, "pub const STATE_LEN: usize = "),
         ("const SCRATCH = ", abi, "pub const SCRATCH: u32 = "),
         ("const RUNNING = ", abi, "pub const RUNNING: u32 = "),
         ("const LINK_SLOTS = ", abi, "pub const LINK_SLOTS: u32 = "),
@@ -416,9 +415,9 @@ pub(crate) fn storage_code(repo: &mut Repo) {
     repo.edit(SAKE_MJS, |text| text.replace("const NOT_EMPTY = 7;", "const NOT_EMPTY = 9;"));
 }
 
-/// 自己試験: 状態の記憶の大きさが食い違う。
+/// 自己試験: 状態の記憶の中の位置が食い違う。
 pub(crate) fn state_size(repo: &mut Repo) {
-    repo.edit(SAKE_MJS, |text| text.replace("const STATE_LEN = 444;", "const STATE_LEN = 108;"));
+    repo.edit(SAKE_MJS, |text| text.replace("const RUNNING = 96;", "const RUNNING = 92;"));
 }
 
 /// 規則。
