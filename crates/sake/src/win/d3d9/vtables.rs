@@ -11,7 +11,7 @@ use super::draw::{draw_primitive, draw_primitive_up};
 use super::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
 use super::object::{add_ref, release};
 use super::present::{get_raster_status, present};
-use super::shader::create_pixel_shader;
+use super::shader::{create_pixel_shader, create_vertex_shader, get_device, get_function};
 use super::state::{begin_scene, end_scene, get_fvf, get_render_state, get_sampler_state, get_stream_source, get_texture, get_texture_stage_state, set_fvf, set_render_state, set_sampler_state, set_stream_source, set_texture, set_texture_stage_state};
 use super::stretch::stretch_rect;
 use super::surface::{create_offscreen_plain_surface, get_desc, get_render_target_data, get_surface_dc, lock_surface, release_surface_dc, surface_type, unlock_surface};
@@ -143,7 +143,7 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Missing("IDirect3DDevice9::GetVertexDeclaration"),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::SetFVF", set_fvf)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetFVF", get_fvf)),
-        Slot::Missing("IDirect3DDevice9::CreateVertexShader"),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateVertexShader", create_vertex_shader)),
         Slot::Missing("IDirect3DDevice9::SetVertexShader"),
         Slot::Missing("IDirect3DDevice9::GetVertexShader"),
         Slot::Missing("IDirect3DDevice9::SetVertexShaderConstantF"),
@@ -264,6 +264,19 @@ pub static IDIRECT3DVERTEXDECLARATION9: Interface = Interface {
     ],
 };
 
+/// IDirect3DVertexShader9。
+pub static IDIRECT3DVERTEXSHADER9: Interface = Interface {
+    module: crate::win::api::Dll::D3d9,
+    name: "IDirect3DVertexShader9",
+    slots: &[
+        Slot::Missing("IDirect3DVertexShader9::QueryInterface"),
+        Slot::Api(api!(D3d9, "IDirect3DVertexShader9::AddRef", add_ref)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexShader9::Release", release)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexShader9::GetDevice", get_device)),
+        Slot::Api(api!(D3d9, "IDirect3DVertexShader9::GetFunction", get_function)),
+    ],
+};
+
 /// IDirect3DPixelShader9。
 pub static IDIRECT3DPIXELSHADER9: Interface = Interface {
     module: crate::win::api::Dll::D3d9,
@@ -272,8 +285,8 @@ pub static IDIRECT3DPIXELSHADER9: Interface = Interface {
         Slot::Missing("IDirect3DPixelShader9::QueryInterface"),
         Slot::Api(api!(D3d9, "IDirect3DPixelShader9::AddRef", add_ref)),
         Slot::Api(api!(D3d9, "IDirect3DPixelShader9::Release", release)),
-        Slot::Missing("IDirect3DPixelShader9::GetDevice"),
-        Slot::Missing("IDirect3DPixelShader9::GetFunction"),
+        Slot::Api(api!(D3d9, "IDirect3DPixelShader9::GetDevice", get_device)),
+        Slot::Api(api!(D3d9, "IDirect3DPixelShader9::GetFunction", get_function)),
     ],
 };
 

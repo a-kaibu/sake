@@ -1,6 +1,5 @@
 /*
- * 消した GDI のオブジェクトの GetObjectA の縦断シナリオ (gdi32)。体験版 4907 は OleLoadPicture の絵のビットマップを
- * DeleteObject で消してから絵を放す。
+ * 消した GDI のオブジェクトの GetObjectA の縦断シナリオ (gdi32)。
  *
  * 種類ごとに、作って消した後の GetObjectA の答えと最後のエラーと、出力先に書いたかを書く。
  */

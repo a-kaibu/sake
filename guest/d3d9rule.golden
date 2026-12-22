@@ -342,10 +342,10 @@ late_vs20
  end=0x80004005
 constant_vs20
  begin=0x00000000
- end=0x80004005
+ end=0x00000000
 relative_vs20
  begin=0x00000000
- end=0x80004005
+ end=0x00000000
 arithmetic_ps20.63
  begin=0x00000000
  end=0x00000000
@@ -577,6 +577,27 @@ stuck.again
  instruction=0x80004005
  instruction=0x80004005
  instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+unended
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized components(*) in r1: *r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=(null) line=0xffffffff flags=0x00000000 id=0x000000f3 context=0x00000001 Shader missing end token.
+ end=0x80004005
+unended.again
+  report file=(null) line=0x00000000 flags=0x00000000 id=0x000000eb context=0x00000001 IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.
+ begin=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+unended.after
+  report file=(null) line=0x00000000 flags=0x00000000 id=0x000000eb context=0x00000001 IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.
+ begin=0x80004005
  instruction=0x80004005
  instruction=0x80004005
  instruction=0x80004005

@@ -1,8 +1,5 @@
 /*
  * BMP を OleLoadPicture で読む縦断シナリオ (ole32 の CreateStreamOnHGlobal、oleaut32 の OleLoadPicture と IPicture)。
- * 体験版 4907 (FVP) は 24 ビットの BMP (ファイルの終わりに 1 バイト余る) を GlobalAlloc の塊に読み、
- * OleLoadPicture(流れ, 塊の大きさ, TRUE, IID_IPicture) で読んで get_Handle のビットマップを使い、DeleteObject で消してから
- * 絵を Release する。
  *
  * 形 (ビットの数、上下、幅の端数、余り、ヘッダーの大きさの欄) と、大きさの引数と fRunmode の組ごとに、答え・絵の大きさ・
  * GetObjectA の答え・ビットマップの記憶の初めの行・画素を書く。続けて、消したビットマップの絵の Release を測る。

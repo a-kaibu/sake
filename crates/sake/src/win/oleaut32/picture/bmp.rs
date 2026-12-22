@@ -4,6 +4,7 @@
 //! - 24 ビットと 32 ビットの BI_RGB の BMP は、同じビットの数の下から上の DIB のビットマップになる。上から下の BMP も下から上へ
 //!   並べ直す。
 //! - ファイルの見出しの大きさの欄が塊より小さくても、画素が収まっていれば読める。画素の後の余りは読まない。
+//! - 行の終わりの詰め物は 0 になる。
 //! - 解像度と画素の大きさ (biSizeImage) の欄は絵を変えない。
 
 use super::{Dib, bottom_up};
@@ -57,7 +58,13 @@ fn read(file: &[u8]) -> Option<Dib> {
     }
     let bits = file.get(start..end)?;
     let layout = Layout::new(i32::try_from(found.width).ok()?, i32::try_from(found.height).ok()?, depth)?;
-    let pixels = if top_down { bottom_up(layout, usize::try_from(layout.stride()).ok()?, bits)? } else { bits.to_vec() };
+    let stride = usize::try_from(layout.stride()).ok()?;
+    let mut pixels = if top_down { bottom_up(layout, stride, bits)? } else { bits.to_vec() };
+    // 行の終わりの詰め物は、ファイルの値によらず 0 になる。
+    let used = usize::try_from(found.width).ok()?.checked_mul(if depth == Depth::Rgb24 { 3 } else { 4 })?;
+    for row in pixels.chunks_exact_mut(stride) {
+        row.get_mut(used..)?.fill(0);
+    }
     Some(Dib { layout, pixels })
 }
 
@@ -79,9 +86,10 @@ mod tests {
     #[test]
     fn only_the_measured_shape_is_read() {
         let layout = Layout::new(2, 2, Depth::Rgb24).expect("並び");
-        assert_eq!(read(&file(2)), Some(Dib { layout, pixels: (1..=16).collect() }));
+        let (bottom, top) = ([1, 2, 3, 4, 5, 6, 0, 0], [9, 10, 11, 12, 13, 14, 0, 0]);
+        assert_eq!(read(&file(2)), Some(Dib { layout, pixels: [bottom, top].concat() }));
         // 上から下の行は並べ直す。
-        assert_eq!(read(&file(-2)), Some(Dib { layout, pixels: (9..=16).chain(1..=8).collect() }));
+        assert_eq!(read(&file(-2)), Some(Dib { layout, pixels: [top, bottom].concat() }));
         assert_eq!(read(file(2).get(..69).expect("短いファイル")), None);
         // (壊す位置, 値): 印、大きさの欄、画素の位置、見出しの大きさ、ビットの数、圧縮。
         for (at, value) in [(0, b'X'), (2, 69), (10, 55), (14, 41), (28, 16), (30, 3)] {

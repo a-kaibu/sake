@@ -312,7 +312,7 @@ pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32))
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<Reply, End>)]
-fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
+pub(super) fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
     retain(ctx.dll_mut(), api, object)?;
     put_words(ctx, api, out, &[object])?;
     Ok(Reply::Return(D3D_OK))
@@ -401,9 +401,8 @@ pub(super) fn get_number_of_swap_chains(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u
 pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, index, kind, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetBackBuffer";
     let backs = &ctx.dll().device(API, this)?.backs;
-    let back = match (chain, kind, std::iter::once(backs.first).chain(backs.later()).nth(host_len(index))) {
-        (0, 0, Some(back)) => back,
-        (_, _, Some(_) | None) => return Err(unsupported(API, D3d9Case::BackBufferIndex)),
+    let (0, 0, Some(back)) = (chain, kind, std::iter::once(backs.first).chain(backs.later()).nth(host_len(index))) else {
+        return Err(unsupported(API, D3d9Case::BackBufferIndex));
     };
     give(ctx, API, back, out)
 }

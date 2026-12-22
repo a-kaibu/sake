@@ -1,6 +1,6 @@
 /*
  * 頂点とピクセルのシェーダーの作成の縦断シナリオ (d3d9 の CreateVertexShader・CreatePixelShader と、作ったシェーダーの GetFunction・
- * GetDevice)。体験版 4907 は起動で vs_1_1・vs_2_0・ps_1_1・ps_2_0 を作り、D3DX が GetFunction で読み戻す。
+ * GetDevice)。vs_1_1・vs_2_0・ps_1_1・ps_2_0 を作る。
  *
  * d3d9shaders.h の全ての列を作り、答えと、作れたものは読み戻した語が渡した語と同じかを書く。続けて参照の数、足りない大きさの
  * GetFunction、もう一方の種類の列を測る。

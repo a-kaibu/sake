@@ -372,7 +372,7 @@ pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, layout: Layout, pixels: &[
 /// DC に選んでいない DIB のビットマップを消し、画素のメモリを解放する (IPicture の Release)。
 ///
 /// # 契約
-/// - 拒む: DIB のビットマップでないものになっているか、DC に選んであれば `End`
+/// - 拒む: DC に選んであれば `End`
 /// - 後: ビットマップを外し、画素のメモリを解放する。ゲストが先に DeleteObject で消していれば何もしない @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olebmp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 外した後で解放の途中で止まる
@@ -381,7 +381,7 @@ pub(crate) fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: 
         return Ok(());
     };
     let Object::Bitmap(Bitmap::Dib(_), owner) = object else {
-        return Err(unsupported(api, Gdi32Case::ReusedPictureBitmap));
+        return Err(state("絵のビットマップの番号が DIB でない"));
     };
     if owner.is_some() {
         return Err(unsupported(api, Gdi32Case::PictureBitmapSelectedInDc));

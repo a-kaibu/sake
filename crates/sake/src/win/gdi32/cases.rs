@@ -136,7 +136,6 @@ cases! {
         RangeBeyondColorTable = "色表を超える範囲",
         ReadPixelsNotDibSection = "既定のビットマップの画素の読み取り",
         RegionGetObject = "領域の GetObjectA",
-        ReusedPictureBitmap = "消えた絵のビットマップの番号が、DIB でない他のオブジェクトになっている",
         ReversedRange = "逆の範囲",
         RopWithHollowBrush = "中空のブラシで塗る ROP",
         RopWithSource = "転送元を使う ROP",
