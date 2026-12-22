@@ -250,7 +250,12 @@ fn set_blob_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, number, flags,
         Err(reply) => return Ok(reply),
     };
     // Windows は残す区画を印で引き直すので、同じ印の二つ目からの区画も最初の区画の中身になる。
-    let kept: Vec<Chunk> = container.chunks.iter().filter(|chunk| chunk.tag != tag).filter_map(|chunk| container.find(&[chunk.tag])).collect();
+    let mut kept: Vec<Chunk> = Vec::new();
+    for chunk in &container.chunks {
+        if chunk.tag != tag && let Some(first) = container.find(&[chunk.tag]) {
+            kept.push(first);
+        }
+    }
     give_container(ctx, "D3DSetBlobPart", &container, &kept, Some((tag, added)), out)
 }
 
@@ -272,6 +277,11 @@ fn strip_shader(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, flags, out): (V
         Ok(container) => container,
         Err(reply) => return Ok(reply),
     };
-    let kept: Vec<Chunk> = container.chunks.iter().filter(|chunk| !stripped(flags, chunk.tag)).copied().collect();
+    let mut kept: Vec<Chunk> = Vec::new();
+    for chunk in &container.chunks {
+        if !stripped(flags, chunk.tag) {
+            kept.push(*chunk);
+        }
+    }
     give_container(ctx, "D3DStripShader", &container, &kept, None, out)
 }
