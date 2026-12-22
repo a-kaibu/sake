@@ -10,67 +10,39 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 10
     steps:
-      - name: crtmode
+      - name: crtopened
         if: always()
         shell: bash
         run: |
-          base64 -d <<'B64' | gunzip > crtmode.exe
-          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
-          AwmuKDoAEAAA
+          base64 -d <<'B64' | gunzip > crtopened.exe
+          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
+          PQVn4SKMwTvwZxhHdv+b2/9PKjE5XwASAAA=
           B64
           set +e
-          timeout 60 ./crtmode.exe < /dev/null > crtmode.txt
+          timeout 60 ./crtopened.exe < /dev/null > crtopened.txt
           echo "exit=$?"
-          sha256sum crtmode.txt
-          echo BEGIN-crtmode
-          gzip -9c crtmode.txt | base64 -w 4000
-          echo END-crtmode
-      - name: crtcounted
-        if: always()
-        shell: bash
-        run: |
-          base64 -d <<'B64' | gunzip > crtcounted.exe
-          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
-          tqcwABAAAA==
-          B64
-          set +e
-          timeout 60 ./crtcounted.exe < /dev/null > crtcounted.txt
-          echo "exit=$?"
-          sha256sum crtcounted.txt
-          echo BEGIN-crtcounted
-          gzip -9c crtcounted.txt | base64 -w 4000
-          echo END-crtcounted
+          sha256sum crtopened.txt
+          echo BEGIN-crtopened
+          gzip -9c crtopened.txt | base64 -w 4000
+          echo END-crtopened
