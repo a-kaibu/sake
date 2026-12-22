@@ -31,6 +31,35 @@ struct Form {
     empty: &'static [u8],
 }
 
+/// szCSDVersion の後ろの欄。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Tail {
+    /// OSVERSIONINFO には無い。
+    Absent,
+    /// OSVERSIONINFOEX の先頭からの場所。
+    At(u32),
+}
+
+impl Form {
+    /// 大きさ `size` の構造の、szCSDVersion の後ろの欄の場所。
+    ///
+    /// # 契約
+    /// - 拒む: 二つのどちらの大きさでもなければ `None` (GetVersionEx は ERROR_INSUFFICIENT_BUFFER)
+    /// - 後: OSVERSIONINFO なら後ろの欄が無く `Tail::Absent`、OSVERSIONINFOEX なら場所 @kani(version_structure_sizes) @test(sake::guests wideenv::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
+    #[flux_rs::spec(fn(Self, u32) -> Option<Tail>)]
+    const fn tail(self, size: u32) -> Option<Tail> {
+        if size == self.plain {
+            Some(Tail::Absent)
+        } else if size == self.ex {
+            Some(Tail::At(self.plain))
+        } else {
+            None
+        }
+    }
+}
+
 /// ANSI の構造。
 const NARROW: Form = Form { plain: 148, ex: 156, empty: &[0] };
 /// UTF-16 の構造 (guest/wideenv.golden の version.*)。
@@ -67,15 +96,15 @@ const fn ex_tail() -> [u8; 8] {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Form, u32) -> Result<Reply, End>)]
 fn answer_version(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, form: Form, info: u32) -> Result<Reply, End> {
     let size = abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(info)).or_fault()?.map_err(|_| unsupported(api, Kernel32Case::UnreadablePlace))?;
-    if size != form.plain && size != form.ex {
+    let Some(tail) = form.tail(size) else {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
-    }
+    };
     let mut bytes: Vec<u8> = crate::guest::le_bytes(&VERSION);
     // Windows 実機は szCSDVersion の終わりの 0 の一文字だけを書き、残りは変えない。
     bytes.extend_from_slice(form.empty);
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(info).wrapping_add(4), &bytes).or_fault()?.map_err(|_| unsupported(api, Kernel32Case::UnwritablePlace))?;
-    if size == form.ex {
-        abi::write_bytes(ctx.process(), ctx.env(), Va::new(info).wrapping_add(form.plain), &ex_tail()).or_fault()?.map_err(|_| unsupported(api, Kernel32Case::UnwritablePlace))?;
+    if let Tail::At(offset) = tail {
+        abi::write_bytes(ctx.process(), ctx.env(), Va::new(info).wrapping_add(offset), &ex_tail()).or_fault()?.map_err(|_| unsupported(api, Kernel32Case::UnwritablePlace))?;
     }
     Ok(Reply::Return(TRUE))
 }

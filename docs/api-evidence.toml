@@ -630,6 +630,12 @@ kani = "computer_name_answer"
 domain = "入れ物の大きさの答え。書き込みは guest/wideenv.c の縦断試験"
 
 [[check]]
+apis = ["kernel32!GetCurrentDirectoryW", "kernel32!GetSystemDirectoryA", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetTempPathA"]
+clauses = []
+kani = "directory_name_answer"
+domain = "GetSystemDirectoryA などの書くか・返す値の決め方 directory_answer の全 u32 入力。ゲストのメモリへの書き込みと名前そのものは guest/windir.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA"]
 clauses = []
 kani = "drive_names"
@@ -837,12 +843,6 @@ kani = "default_locale_of_code_page"
 domain = "GetSystemDefaultLCID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!GetSystemDirectoryA", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetTempPathA"]
-clauses = []
-kani = "directory_name_answer"
-domain = "GetSystemDirectoryA などの書くか・返す値の決め方 directory_answer の全 u32 入力。ゲストのメモリへの書き込みと名前そのものは guest/windir.c の縦断試験。"
-
-[[check]]
 apis = ["kernel32!GetSystemInfo"]
 clauses = []
 kani = "processor_level_revision"
@@ -915,6 +915,12 @@ apis = ["kernel32!GetUserDefaultUILanguage", "kernel32!GetSystemDefaultUILanguag
 clauses = []
 kani = "default_locale_of_code_page"
 domain = "画面の言語 (地域の言語と同じ、両方のコードページの設定)。Windows との照合は guest/uilang.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!GetVersionExA", "kernel32!GetVersionExW"]
+clauses = []
+kani = "version_structure_sizes"
+domain = "構造の全ての大きさと二つの文字の幅。欄の読み書きは guest/wideenv.c・guest/versionex.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!GetVersionExA"]
@@ -1100,6 +1106,12 @@ kani = "performance_count_tracks_the_clock"
 apis = ["kernel32!QueryPerformanceFrequency"]
 clauses = []
 kani = "performance_frequency_is_one_second_of_ticks"
+
+[[check]]
+apis = ["kernel32!ReadFile", "kernel32!WriteFile"]
+clauses = []
+kani = "transfer_targets"
+domain = "全ての種類のハンドルの向き。バッファの確かめと転送は guest/headless.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!ResetEvent", "kernel32!SetEvent"]

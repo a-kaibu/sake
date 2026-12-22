@@ -13,6 +13,14 @@ use crate::svc::stamps::{Entry, Stamps};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FileKey(u32);
 
+#[cfg(kani)]
+impl FileKey {
+    /// 証明で使う番号 `number` のファイルの識別。
+    pub(crate) const fn proof(number: u32) -> FileKey {
+        FileKey(number)
+    }
+}
+
 /// 同じファイルを他が開くときに許すアクセス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Share {

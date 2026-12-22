@@ -26,54 +26,63 @@ pub static APIS: [Api; 6] = [
     api!(Kernel32, "InterlockedCompareExchange", interlocked_compare_exchange),
 ];
 
-/// `target` の 32 ビットを `change` で書き換え、`answer(前の値)` を返す。
+/// 32 ビットの値の書き換え方。
+#[derive(Clone, Copy, Debug)]
+enum Change {
+    /// 足す (32 ビットで回る)。
+    Add(u32),
+    /// 置き換える。
+    Set(u32),
+    /// 前の値が `comparand` のときだけ `value` にする。
+    Compare { value: u32, comparand: u32 },
+}
+
+impl Change {
+    /// 前の値 `old` の次の値。
+    ///
+    /// # 契約
+    /// - 後: `Add` は 32 ビットで回る和、`Set` はその値、`Compare` は前の値が `comparand` と同じなら `value`、違えば前の値のまま @kani(interlocked_values)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (32 ビットで回るか写すだけ)
+    #[flux_rs::sig(fn(Change, u32) -> u32)]
+    const fn after(self, old: u32) -> u32 {
+        match self {
+            Change::Add(amount) => old.wrapping_add(amount),
+            Change::Set(value) => value,
+            Change::Compare { value, comparand } => {
+                if old == comparand { value } else { old }
+            }
+        }
+    }
+}
+
+/// 返す値。
+#[derive(Clone, Copy, Debug)]
+enum Answer {
+    /// 書いた新しい値。
+    New,
+    /// 書く前の値。
+    Old,
+}
+
+/// `target` の 32 ビットを `change` で書き換え、`answer` の値を返す。
 ///
 /// # 契約
 /// - 拒む: 書けなければ呼び出し元のスレッドの書くアクセス違反の返事 (読めない番地でも書く触れ方)
-/// - 後: `target` へ `change(前の値)` を書き、`answer(前の値)` を返す。最後のエラーは変えない (guest/krkrboot.golden・guest/intercmp.golden) @test(the_krkrboot_scenario_translated_matches_windows) @test(sake::guests intercmp::the_default_host_matches_windows)
+/// - 後: `target` へ [`Change::after`] の値を書き、`answer` が `New` なら書いた値、`Old` なら前の値を返す。最後のエラーは変えない (guest/krkrboot.golden・guest/intercmp.golden) @test(the_krkrboot_scenario_translated_matches_windows) @test(sake::guests intercmp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn<F, G>(&mut Ctx<Kernel32>, u32, F, G) -> Result<Reply, End>)]
-fn exchange<F: Fn(u32) -> u32, G: FnOnce(u32) -> u32>(ctx: &mut Ctx<'_, '_, Kernel32>, target: u32, change: F, answer: G) -> Result<Reply, End> {
-    Ok(match ctx.modify_or_raise(Va::new(target), change)? {
-        Ok(old) => Reply::Return(answer(old)),
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Change, Answer) -> Result<Reply, End>)]
+fn exchange(ctx: &mut Ctx<'_, '_, Kernel32>, target: u32, change: Change, answer: Answer) -> Result<Reply, End> {
+    Ok(match ctx.modify_or_raise(Va::new(target), move |old| change.after(old))? {
+        Ok(old) => Reply::Return(match answer {
+            Answer::New => change.after(old),
+            Answer::Old => old,
+        }),
         Err(reply) => reply,
     })
-}
-
-/// 増やした値。
-///
-/// # 契約
-/// - 後: 1 を足した値 (32 ビットで回る) @kani(interlocked_values)
-///
-/// 篩型で絞らない: 値はどの値でも (32 ビットで回るか写すだけ)
-#[flux_rs::sig(fn(u32) -> u32)]
-const fn increased(value: u32) -> u32 {
-    value.wrapping_add(1)
-}
-
-/// 減らした値。
-///
-/// # 契約
-/// - 後: 1 を引いた値 (32 ビットで回る) @kani(interlocked_values)
-///
-/// 篩型で絞らない: 値はどの値でも (32 ビットで回るか写すだけ)
-#[flux_rs::sig(fn(u32) -> u32)]
-const fn decreased(value: u32) -> u32 {
-    value.wrapping_sub(1)
-}
-
-/// 比べる交換で書く値。
-///
-/// # 契約
-/// - 後: 前の値が `comparand` と同じなら `value`、違えば前の値のまま @kani(interlocked_values)
-///
-/// 篩型で絞らない: 値はどの値でも (32 ビットで回るか写すだけ)
-#[flux_rs::sig(fn(u32, u32, u32) -> u32)]
-const fn compared(old: u32, value: u32, comparand: u32) -> u32 {
-    if old == comparand { value } else { old }
 }
 
 /// # 契約
@@ -85,7 +94,7 @@ const fn compared(old: u32, value: u32, comparand: u32) -> u32 {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> Result<Reply, End> {
-    exchange(ctx, target, increased, increased)
+    exchange(ctx, target, Change::Add(1), Answer::New)
 }
 
 /// # 契約
@@ -97,7 +106,7 @@ fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> Result<Reply, End> {
-    exchange(ctx, target, decreased, decreased)
+    exchange(ctx, target, Change::Add(1u32.wrapping_neg()), Answer::New)
 }
 
 /// # 契約
@@ -109,7 +118,7 @@ fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn interlocked_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (u32, u32)) -> Result<Reply, End> {
-    exchange(ctx, target, move |_| value, |old| old)
+    exchange(ctx, target, Change::Set(value), Answer::Old)
 }
 
 /// # 契約
@@ -121,7 +130,7 @@ fn interlocked_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (u32, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn interlocked_exchange_add(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (u32, u32)) -> Result<Reply, End> {
-    exchange(ctx, target, move |old| old.wrapping_add(value), |old| old)
+    exchange(ctx, target, Change::Add(value), Answer::Old)
 }
 
 /// # 契約
@@ -133,7 +142,7 @@ fn interlocked_exchange_add(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (u
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn interlocked_compare_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value, comparand): (u32, u32, u32)) -> Result<Reply, End> {
-    exchange(ctx, target, move |old| compared(old, value, comparand), |old| old)
+    exchange(ctx, target, Change::Compare { value, comparand }, Answer::Old)
 }
 
 /// SLIST_HEADER の大きさ (x86 は次の項目の 4 バイトと深さの 2 バイトと数の 2 バイト)。

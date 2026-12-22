@@ -28,7 +28,9 @@ fn wide_evidence_does_not_admit_other_callers_or_unknown_history() {
     ansi.saw(FirstUse::BOTH);
     assert_eq!(ansi.called(), Once::Pending);
     assert_eq!(ansi.sized(), Once::Pending);
-    assert!(metric_preparation(ansi, CAPTION_INDEX, role(CAPTION_INDEX)).is_err());
+    // 題名の高さは最初の呼び出しとして測った。動かすたびに値の変わる 0x5D は測っていない。
+    assert_eq!(metric_preparation(ansi, CAPTION_INDEX, role(CAPTION_INDEX)), Ok((true, false)));
+    assert!(metric_preparation(ansi, 0x5D, role(0x5D)).is_err());
     assert_eq!(ansi.first("AdjustWindowRect"), Ok(true));
 
     for names in [[FirstUse::BOTH, FirstUse::WideString], [FirstUse::WideString, FirstUse::BOTH]] {

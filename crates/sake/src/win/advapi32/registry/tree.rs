@@ -142,7 +142,7 @@ impl Registry {
     ///
     /// # 契約
     /// - 後: `root` のキーの番号。予め決まったキーは、Windows 実機で見えた Software の下のキーを持つ @test(sake::guests regopen::the_default_host_matches_windows) @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests wincurver::the_default_host_matches_windows)
-    /// - 変える: self.nodes, self.next
+    /// - 変える: self
     pub(super) fn root(&mut self, root: Root) -> KeyId {
         if self.nodes.is_empty() {
             self.next = MACHINE_ROOT_64.0;
