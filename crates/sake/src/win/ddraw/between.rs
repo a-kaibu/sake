@@ -200,11 +200,10 @@ pub(super) fn way(onto: &Side, from: &Side, shape: Shape) -> Result<Way, Refusal
 #[flux_rs::spec(fn(&Side, Shape) -> Result<Way, Refusal>)]
 pub(super) const fn window(from: &Side, shape: Shape) -> Result<Way, Refusal> {
     let tint = match from.format {
-        Format::Rgb32 => None,
         Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 => Tint::new(from.format, Format::Rgb32),
         Format::Argb4444 | Format::Indexed8 if shape.keyed => return Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
+        Format::Rgb32 | Format::Indexed8 => None,
         Format::Argb4444 => Some(Tint::HALVES),
-        Format::Indexed8 => None,
         Format::Rgb24 | Format::Raw(_) => return Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
     };
     if shape.keyed {

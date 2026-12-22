@@ -7,7 +7,7 @@ static const struct form RGB32 = IS_RGB32;
 
 /*
  * 64 × 64 の面の、`down` の向きの `at` からの `from` 画素を、`into` からの `to` 画素にする。`apart` は、直角の向きに矩形を離す画素の数。
- * 書く前の画素は、`down` の向きの番号。
+ * 書く前の画素は、転送元と転送先のある列 (行) で、`down` の向きの番号。
  */
 static void scale(void *surface, DWORD down, DWORD from, DWORD to, DWORD at, DWORD into, DWORD apart) {
     DWORD ends[8] = {0, 0, 2, 2, 0, 0, 2, 2};
@@ -16,9 +16,10 @@ static void scale(void *surface, DWORD down, DWORD from, DWORD to, DWORD at, DWO
     DWORD x;
     DWORD y;
     DWORD i;
-    for (y = 0; y < 64; y++) {
-        for (x = 0; x < 64; x++) {
-            store(pixels + y * got[4] + x * 4, 4, down != 0 ? y : x);
+    for (y = 0; y < 4; y++) {
+        x = y < 2 ? y : apart + y - 2;
+        for (i = 0; i < 64; i++) {
+            store(down != 0 ? pixels + i * got[4] + x * 4 : pixels + x * got[4] + i * 4, 4, i);
         }
     }
     close_pixels(surface);
