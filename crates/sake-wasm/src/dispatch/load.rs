@@ -25,6 +25,10 @@ impl<E, M> Translator<E, M> {
         let mut bytes: usize = batch.iter().map(|content| content.block.wasm.len()).sum();
         while batch.len() < BATCH_MOST {
             let Some(next) = self.shelf.cold.pop_warm() else { break };
+            // もう一緒に読み込む領域の中のブロック (領域の外から入る回数が届いたときに翻訳する)。
+            if batch.iter().any(|content| content.block.joined.contains(&next)) {
+                continue;
+            }
             // 80 ビットの形で作る入口は頭が違い、他の形の module に入らない (自分の回数が届いたときに翻訳する)。
             if self.remembered(next, shape) != shape {
                 continue;

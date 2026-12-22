@@ -14,9 +14,7 @@ const GLYPH_SCREEN: u16 = 12348;
 
 /// グリフ `glyph` の 24 画素の形 (行の箱は GetTextMetrics の上がり 21・下がり 3)。
 fn letter(glyph: u16, shade: Shade, bold: bool) -> Option<Form> {
-    let fonts = sake_testkit::machine_fonts().unwrap();
-    let (_, bytes) = fonts.iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    let file = FontFile::parse(bytes).unwrap();
+    let file = FontFile::parse(&sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap();
     form(&file.hinted(&file.faces[2], glyph, Ppem { wide: 24, tall: 24 }).unwrap(), shade, bold, (-3, 21))
 }
 

@@ -19,7 +19,7 @@
 typedef struct {
     const void *vftable;
     void *plain_name;
-    char name[1];
+    char name[];
 } TypeInfo;
 
 /* 投げた物の中の、捕まえる型の部分の位置 (物からの差、仮想基底の表の位置、表の中の位置)。 */

@@ -402,15 +402,12 @@ void continue_at(void *address, void *esp, void *ebp) {
 #define TRIES 2
 #define CATCHES 2
 
-/* 名札の番地と、0 で終わる二文字までの名前。 */
-typedef struct {
-    const void *vftable;
-    void *plain_name;
-    char name[3];
-} Named;
+/* 名札のバイトの並び: 表と、作った名前の番地の後に、0 で終わる二文字までの名前。 */
+#define NAME_AT 8
+typedef char Named[NAME_AT + 3];
 
-static int named_same(const Named *a, const Named *b) {
-    return a->name[0] == b->name[0] && (a->name[0] == 0 || a->name[1] == b->name[1]);
+static int named_same(const char *a, const char *b) {
+    return a[NAME_AT] == b[NAME_AT] && (a[NAME_AT] == 0 || a[NAME_AT + 1] == b[NAME_AT + 1]);
 }
 
 /* 二文字までの名前の型の、任意の修飾の投げ方と受け方。C++ の例外は、状態を囲む try の、名前が同じで修飾を落とさない (参照だけの型は
@@ -435,12 +432,12 @@ void crt_cxx_selects_the_first_catch(void) {
     int i;
     int j;
     for (i = 0; i < 2; i++) {
-        names[i].name[0] = nondet_char();
-        names[i].name[1] = nondet_char();
-        names[i].name[2] = 0;
+        names[i][NAME_AT] = nondet_char();
+        names[i][NAME_AT + 1] = nondet_char();
+        names[i][NAME_AT + 2] = 0;
     }
     type.properties = nondet_dword();
-    type.type = (const TypeInfo *)&names[0];
+    type.type = (const TypeInfo *)(const void *)names[0];
     types.count = 1;
     types.types[0] = &type;
     thrown.attributes = nondet_dword();
@@ -469,7 +466,7 @@ void crt_cxx_selects_the_first_catch(void) {
             catches[i][j].adjectives = nondet_dword();
             named[i][j] = nondet_int();
             __CPROVER_assume(named[i][j] >= -1 && named[i][j] < 2);
-            catches[i][j].type = named[i][j] < 0 ? NULL : (const TypeInfo *)&names[named[i][j]];
+            catches[i][j].type = named[i][j] < 0 ? NULL : (const TypeInfo *)(const void *)names[named[i][j]];
             catches[i][j].object = 0;
             catches[i][j].body = &catches[i][j];
         }
@@ -487,10 +484,10 @@ void crt_cxx_selects_the_first_catch(void) {
         for (j = CATCHES - 1; j >= 0; j--) {
             const Catch *handler = &catches[i][j];
             int covered = tries[i].low <= stack.frame.state && stack.frame.state <= tries[i].high;
-            int all = named[i][j] < 0 || names[named[i][j]].name[0] == 0;
+            int all = named[i][j] < 0 || names[named[i][j]][NAME_AT] == 0;
             int matches;
             if (is_cxx_exception) {
-                matches = all || (named_same(&names[named[i][j]], &names[0]) &&
+                matches = all || (named_same(names[named[i][j]], names[0]) &&
                                   ((type.properties & 2u) == 0 || (handler->adjectives & 8u) != 0) &&
                                   (thrown.attributes & 7u & ~handler->adjectives) == 0);
             } else {
