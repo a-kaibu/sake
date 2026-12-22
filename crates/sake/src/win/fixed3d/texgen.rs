@@ -166,9 +166,23 @@ impl Coordinates {
     ///
     /// 篩型で絞らない: 組はどれでも (無ければ 0)
     #[flux_rs::spec(fn(&Self, &[&[u32]]) -> [f32; _])]
-    pub(super) fn passed(&self, sets: &[&[u32]]) -> [f32; 3] {
+    fn passed(&self, sets: &[&[u32]]) -> [f32; 3] {
         let [u, v, _, _] = row(sets, self.set);
         [u, v, 1.0]
+    }
+
+    /// 変換した頂点の、段の座標 (横、縦、割る値)。`sets` は頂点の組、`is_own` は段と同じ番号の組が頂点にあるか。
+    ///
+    /// # 契約
+    /// - 後: 座標を作る段は、段と同じ番号の組が無ければ 0。他は組の初めの二つ (D3D8.TCI.PLACED) @test(sake::guests d3d8placed::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 組はどれでも (無ければ 0)
+    #[flux_rs::spec(fn(&Self, bool, &[&[u32]]) -> [f32; _])]
+    pub(super) fn placed(&self, is_own: bool, sets: &[&[u32]]) -> [f32; 3] {
+        match self.origin {
+            Origin::Set => self.passed(sets),
+            Origin::Normal | Origin::Position | Origin::Reflection => self.passed(if is_own { sets } else { &[] }),
+        }
     }
 
     /// 組が `count` 個の頂点に無い組を、行列を通さずに読むか。

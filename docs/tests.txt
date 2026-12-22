@@ -1358,6 +1358,8 @@ sake::guests d3d8init::any_working_host_matches_windows
 sake::guests d3d8init::the_default_host_matches_windows
 sake::guests d3d8lock::any_working_host_matches_windows
 sake::guests d3d8lock::the_default_host_matches_windows
+sake::guests d3d8placed::any_working_host_matches_windows
+sake::guests d3d8placed::the_default_host_matches_windows
 sake::guests d3d8reset::any_working_host_matches_windows
 sake::guests d3d8reset::the_default_host_matches_windows
 sake::guests d3d8rules::any_working_host_matches_windows
