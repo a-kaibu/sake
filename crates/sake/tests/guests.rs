@@ -58,6 +58,24 @@ fn every_japanese_golden_has_a_test() {
     }
 }
 
+/// 日本語の文字の WM_CHAR と WM_SYSCHAR の読み方。
+#[test]
+fn accelansi_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("accelansi"), Ok(()));
+}
+
+/// 日本語の設定のアクセラレータのキーの合い方。
+#[test]
+fn accelkeys_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("accelkeys"), Ok(()));
+}
+
+/// 日本語の設定で作って写すアクセラレータの表。
+#[test]
+fn accelmake_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("accelmake"), Ok(()));
+}
+
 /// `guest/widefont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn widefont_matches_japanese_windows() {

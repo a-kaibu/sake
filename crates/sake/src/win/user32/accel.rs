@@ -245,7 +245,7 @@ fn available(user: &User, route: Route) -> bool {
 ///
 /// # 契約
 /// - 拒む: 知らせの手続きが見つけたメニューを壊していれば `Unsupported` (測っていない)
-/// - 後: 知らせの手続きがウィンドウを壊していれば何も送らない。`Open` は最上段の位置の項目がポップアップなら WM_INITMENUPOPUP (サブメニュー, 位置)、`Choose` は [`available`] なら WM_COMMAND か WM_SYSCOMMAND、`Close` は番号の項目がまだメニューにあれば WM_UNINITMENUPOPUP (サブメニュー, 0) と、それぞれの次の段 @test(sake::guests accelinit::the_default_host_matches_windows)
+/// - 後: 知らせの手続きがウィンドウを壊していれば何も送らない。`Open` は最上段の位置の項目がポップアップなら WM_INITMENUPOPUP (サブメニュー, 位置)、`Choose` は [`available`] なら WM_COMMAND か WM_SYSCOMMAND と、このとき番号の項目がまだメニューにあれば `Close`、`Close` は WM_UNINITMENUPOPUP (サブメニュー, 0) @test(sake::guests accelinit::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Route, Stage) -> Result<Vec<Step>, End>)]
@@ -267,13 +267,10 @@ pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>,
             if available(user, route) {
                 steps.push(if route.system { send(WM_SYSCOMMAND, cmd, FROM_ACCELERATOR) } else { send(WM_COMMAND, FROM_ACCELERATOR | cmd, 0) });
             }
-            steps.extend(sub.map(|sub| Step::Accelerate(route, Stage::Close(sub))));
+            let kept = user.menus.find_command(route.menu, route.cmd).ok().flatten().is_some();
+            steps.extend(sub.filter(|_| kept).map(|sub| Step::Accelerate(route, Stage::Close(sub))));
         }
-        Stage::Close(sub) => {
-            if user.menus.find_command(route.menu, route.cmd).ok().flatten().is_some() {
-                steps.push(send(WM_UNINITMENUPOPUP, sub, 0));
-            }
-        }
+        Stage::Close(sub) => steps.push(send(WM_UNINITMENUPOPUP, sub, 0)),
     }
     Ok(steps)
 }

@@ -3277,3 +3277,15 @@ name = "onceaccel"
 about = "プロセスで最初の GetSystemMetrics の準備をアクセラレータの関数が済ませないかを確かめるゲスト (`guest/onceaccel.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "graybar"
+about = "灰色と無効の印のある最上段の項目を持つメニューの行を隠れたウィンドウの上に並べるゲスト (`guest/graybar.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "enabletop"
+about = "コントロールでない隠れたウィンドウの EnableWindow のゲスト (`guest/enabletop.c`)。"
+golden = true
+codepage = 1252

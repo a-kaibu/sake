@@ -150,7 +150,7 @@ fn insert_system_menu(menus: &mut Menus) -> Option<SystemMenu> {
 /// (Windows 実機 guest/accelkeys.golden の fresh: 二つ目のウィンドウも同じハンドルで、後の GetSystemMenu は別のメニューを作る)。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
+/// - 拒む: 無いウィンドウ、GetSystemMenu をまだ呼んでいない、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
 /// - 後: GetSystemMenu で作ったものがあればそれ、無ければ初めのシステムメニュー (最初に要るときに作る) @test(sake::guests accelkeys::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルが尽きた途中で止まる
@@ -159,10 +159,13 @@ fn insert_system_menu(menus: &mut Menus) -> Option<SystemMenu> {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd) -> Result<u32, End>)]
 pub(in crate::win::user32) fn system_bar(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
     let window = ctx.dll().windows.get(&hwnd).ok_or(unsupported(api, User32Case::UnmeasuredMissingWindow))?;
+    if let Some(made) = window.system_menu {
+        return Ok(made.bar);
+    }
     if !has_measured_system_menu(window.style) {
         return Err(unsupported(api, User32Case::SystemMenuUnmeasuredStyle));
     }
-    if let Some(made) = window.system_menu.or(ctx.dll().menus.first_system) {
+    if let Some(made) = ctx.dll().menus.first_system {
         return Ok(made.bar);
     }
     let menus = &mut ctx.dll_mut().menus;

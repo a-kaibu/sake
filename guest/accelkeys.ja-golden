@@ -1,0 +1,404 @@
+class=0x00000001
+window=0x00000001
+window=0x00000001
+window=0x00000001
+grid.char.keydown.0x00000000=00000000
+grid.char.keydown.0x00000001=00000000
+grid.char.keydown.0x00000002=00000000
+grid.char.keydown.0x00000003=00000000
+grid.char.keydown.0x00000004=00000000
+grid.char.keydown.0x00000005=00000000
+grid.char.keydown.0x00000006=00000000
+grid.char.keydown.0x00000007=00000000
+grid.char.syskeydown.0x00000000=00000000
+grid.char.syskeydown.0x00000001=00000000
+grid.char.syskeydown.0x00000002=00000000
+grid.char.syskeydown.0x00000003=00000000
+grid.char.syskeydown.0x00000004=00000000
+grid.char.syskeydown.0x00000005=00000000
+grid.char.syskeydown.0x00000006=00000000
+grid.char.syskeydown.0x00000007=00000000
+grid.char.char.0x00000000=11110000
+grid.char.char.0x00000001=11110000
+grid.char.char.0x00000002=11110000
+grid.char.char.0x00000003=11110000
+grid.char.char.0x00000004=00001111
+grid.char.char.0x00000005=00001111
+grid.char.char.0x00000006=00001111
+grid.char.char.0x00000007=00001111
+grid.char.syschar.0x00000000=11110000
+grid.char.syschar.0x00000001=11110000
+grid.char.syschar.0x00000002=11110000
+grid.char.syschar.0x00000003=11110000
+grid.char.syschar.0x00000004=00001111
+grid.char.syschar.0x00000005=00001111
+grid.char.syschar.0x00000006=00001111
+grid.char.syschar.0x00000007=00001111
+grid.virtual.keydown.0x00000000=10000000
+grid.virtual.keydown.0x00000001=01000000
+grid.virtual.keydown.0x00000002=00100000
+grid.virtual.keydown.0x00000003=00010000
+grid.virtual.keydown.0x00000004=00001000
+grid.virtual.keydown.0x00000005=00000100
+grid.virtual.keydown.0x00000006=00000010
+grid.virtual.keydown.0x00000007=00000001
+grid.virtual.syskeydown.0x00000000=10000000
+grid.virtual.syskeydown.0x00000001=01000000
+grid.virtual.syskeydown.0x00000002=00100000
+grid.virtual.syskeydown.0x00000003=00010000
+grid.virtual.syskeydown.0x00000004=00001000
+grid.virtual.syskeydown.0x00000005=00000100
+grid.virtual.syskeydown.0x00000006=00000010
+grid.virtual.syskeydown.0x00000007=00000001
+grid.virtual.char.0x00000000=00000000
+grid.virtual.char.0x00000001=00000000
+grid.virtual.char.0x00000002=00000000
+grid.virtual.char.0x00000003=00000000
+grid.virtual.char.0x00000004=00000000
+grid.virtual.char.0x00000005=00000000
+grid.virtual.char.0x00000006=00000000
+grid.virtual.char.0x00000007=00000000
+grid.virtual.syschar.0x00000000=00000000
+grid.virtual.syschar.0x00000001=00000000
+grid.virtual.syschar.0x00000002=00000000
+grid.virtual.syschar.0x00000003=00000000
+grid.virtual.syschar.0x00000004=00000000
+grid.virtual.syschar.0x00000005=00000000
+grid.virtual.syschar.0x00000006=00000000
+grid.virtual.syschar.0x00000007=00000000
+side.plain=0x00000001
+toggled.plain=0x00000001
+toggled.shift=0x00000000
+side.shift=0x00000000
+grid.received=0x00000052
+bits.noinvert=0x00000001 error=0x000004d2
+bits.20=0x00000001 error=0x000004d2
+bits.40=0x00000001 error=0x000004d2
+bits.80=0x00000001 error=0x000004d2
+bits.char.60=0x00000001 error=0x000004d2
+bits.key.0141=0x00000000 error=0x000004d2
+bits.key.both=0x00000001 error=0x000004d2
+bits.wparam.0141=0x00000000 error=0x000004d2
+bits.wparam.10041=0x00000000 error=0x000004d2
+bits.char.0141=0x00000000 error=0x000004d2
+bits.char.10041=0x00000001 error=0x000004d2
+bits.wide.0141=0x00000000 error=0x000004d2
+bits.wide.10041=0x00000000 error=0x000004d2
+bits.wide.char.10041=0x00000000 error=0x000004d2
+bits.keyup=0x00000000 error=0x000004d2
+bits.zero=0x00000001 error=0x000004d2
+bits.char.zero=0x00000001 error=0x000004d2
+ansi.a.80=0x00000001 error=0x000004d2
+ansi.a.80.euro=0x00000000 error=0x000004d2
+ansi.a.euro=0x00000000 error=0x000004d2
+ansi.a.e9=0x00000000 error=0x000004d2
+ansi.a.key.80=0x00000001 error=0x000004d2
+ansi.a.pair=0x00000000 error=0x000004d2
+ansi.a.pair.high=0x00000001 error=0x000004d2
+ansi.a.swapped=0x00000001 error=0x000004d2
+ansi.a.lead.dot=0x00000001 error=0x000004d2
+ansi.a.lead.zero=0x00000000 error=0x000004d2
+ansi.a.lead.same=0x00000000 error=0x000004d2
+ansi.a.lead.quote=0x00000000 error=0x000004d2
+ansi.a.kana=0x00000001 error=0x000004d2
+ansi.w.kana=0x00000001 error=0x000004d2
+ansi.w.80=0x00000001 error=0x000004d2
+ansi.w.80.euro=0x00000000 error=0x000004d2
+ansi.w.euro=0x00000001 error=0x000004d2
+to.plain.wide
+  got msg=0x00000111 w=0x00010005 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+to.menu.wide
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub3 l=0x00000003
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  got msg=0x00000125 w=sub3 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+item.zero
+  got msg=0x00000111 w=0x00010000 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+item.top
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000111 w=0x0001000a l=0x00000000
+  ret=0x00000001 error=0x000004d2
+item.graytop
+  got msg=0x00000116 w=bar l=0x00000000
+  ret=0x00000001 error=0x000004d2
+item.offtop
+  got msg=0x00000116 w=bar l=0x00000000
+  ret=0x00000001 error=0x000004d2
+item.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub3 l=0x00000003
+  got msg=0x00000111 w=0x00010014 l=0x00000000
+  got msg=0x00000125 w=sub3 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+item.grayin
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub3 l=0x00000003
+  got msg=0x00000125 w=sub3 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+item.offin
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub3 l=0x00000003
+  got msg=0x00000125 w=sub3 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+item.shut
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub4 l=0x00000004
+  got msg=0x00000125 w=sub4 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+item.deep
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub5 l=0x00000005
+  got msg=0x00000111 w=0x00010028 l=0x00000000
+  got msg=0x00000125 w=sub5 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+item.idle
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub6 l=0x00000006
+  got msg=0x00000125 w=sub6 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+item.none
+  got msg=0x00000111 w=0x00010063 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+to.disabled
+  got msg=0x00000111 w=0x00010005 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+disabled.zero
+  got msg=0x00000111 w=0x00010000 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+disabled.top
+  got msg=0x00000116 w=bar l=0x00000000
+  ret=0x00000001 error=0x000004d2
+disabled.graytop
+  got msg=0x00000116 w=bar l=0x00000000
+  ret=0x00000001 error=0x000004d2
+disabled.offtop
+  got msg=0x00000116 w=bar l=0x00000000
+  ret=0x00000001 error=0x000004d2
+disabled.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub3 l=0x00000003
+  got msg=0x00000125 w=sub3 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+disabled.grayin
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub3 l=0x00000003
+  got msg=0x00000125 w=sub3 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+disabled.offin
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub3 l=0x00000003
+  got msg=0x00000125 w=sub3 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+disabled.shut
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub4 l=0x00000004
+  got msg=0x00000125 w=sub4 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+disabled.deep
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub5 l=0x00000005
+  got msg=0x00000125 w=sub5 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+disabled.idle
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub6 l=0x00000006
+  got msg=0x00000125 w=sub6 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+disabled.none
+  got msg=0x00000111 w=0x00010063 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+to.captured.self
+  got msg=0x00000111 w=0x00010005 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+captured.zero
+  got msg=0x00000111 w=0x00010000 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+captured.top
+  got msg=0x00000116 w=bar l=0x00000000
+  ret=0x00000001 error=0x000004d2
+captured.graytop
+  got msg=0x00000116 w=bar l=0x00000000
+  ret=0x00000001 error=0x000004d2
+captured.offtop
+  got msg=0x00000116 w=bar l=0x00000000
+  ret=0x00000001 error=0x000004d2
+captured.in
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub3 l=0x00000003
+  got msg=0x00000125 w=sub3 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+captured.grayin
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub3 l=0x00000003
+  got msg=0x00000125 w=sub3 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+captured.offin
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub3 l=0x00000003
+  got msg=0x00000125 w=sub3 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+captured.shut
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub4 l=0x00000004
+  got msg=0x00000125 w=sub4 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+captured.deep
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub5 l=0x00000005
+  got msg=0x00000125 w=sub5 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+captured.idle
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000117 w=sub6 l=0x00000006
+  got msg=0x00000125 w=sub6 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+captured.none
+  got msg=0x00000111 w=0x00010063 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f000.plain
+  got msg=0x00000116 w=sysbar l=0x00000000
+  got msg=0x00000117 w=sys l=0x00000000
+  got msg=0x00000112 w=0x0000f000 l=0x00010000
+  got msg=0x00000125 w=sys l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f000.bare
+  got msg=0x00000111 w=0x0001f000 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f010.plain
+  got msg=0x00000116 w=sysbar l=0x00000000
+  got msg=0x00000117 w=sys l=0x00000000
+  got msg=0x00000112 w=0x0000f010 l=0x00010000
+  got msg=0x00000125 w=sys l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f010.bare
+  got msg=0x00000111 w=0x0001f010 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f020.plain
+  got msg=0x00000116 w=sysbar l=0x00000000
+  got msg=0x00000117 w=sys l=0x00000000
+  got msg=0x00000112 w=0x0000f020 l=0x00010000
+  got msg=0x00000125 w=sys l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f020.bare
+  got msg=0x00000111 w=0x0001f020 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f030.plain
+  got msg=0x00000116 w=sysbar l=0x00000000
+  got msg=0x00000117 w=sys l=0x00000000
+  got msg=0x00000112 w=0x0000f030 l=0x00010000
+  got msg=0x00000125 w=sys l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f030.bare
+  got msg=0x00000111 w=0x0001f030 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f060.plain
+  got msg=0x00000116 w=sysbar l=0x00000000
+  got msg=0x00000117 w=sys l=0x00000000
+  got msg=0x00000112 w=0x0000f060 l=0x00010000
+  got msg=0x00000125 w=sys l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f060.bare
+  got msg=0x00000111 w=0x0001f060 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f100.plain
+  got msg=0x00000111 w=0x0001f100 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f100.bare
+  got msg=0x00000111 w=0x0001f100 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f120.plain
+  got msg=0x00000116 w=sysbar l=0x00000000
+  got msg=0x00000117 w=sys l=0x00000000
+  got msg=0x00000112 w=0x0000f120 l=0x00010000
+  got msg=0x00000125 w=sys l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f120.bare
+  got msg=0x00000111 w=0x0001f120 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f130.plain
+  got msg=0x00000111 w=0x0001f130 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f130.bare
+  got msg=0x00000111 w=0x0001f130 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f061.plain
+  got msg=0x00000111 w=0x0001f061 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.0x0000f061.bare
+  got msg=0x00000111 w=0x0001f061 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.menu.close
+  got msg=0x00000116 w=sysbar l=0x00000000
+  got msg=0x00000117 w=sys l=0x00000000
+  got msg=0x00000112 w=0x0000f060 l=0x00010000
+  got msg=0x00000125 w=sys l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.listed=0x00000001
+sys.listed.close
+  got msg=0x00000116 w=bar l=0x00000000
+  got msg=0x00000111 w=0x0001f060 l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.gray=0x00000000
+sys.gray.close
+  got msg=0x00000116 w=sysbar l=0x00000000
+  got msg=0x00000117 w=sys l=0x00000000
+  got msg=0x00000125 w=sys l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.captured.close
+  got msg=0x00000116 w=sysbar l=0x00000000
+  got msg=0x00000117 w=sys l=0x00000000
+  got msg=0x00000125 w=sys l=0x00000000
+  ret=0x00000001 error=0x000004d2
+sys.disabled.close
+  got msg=0x00000116 w=sysbar l=0x00000000
+  got msg=0x00000117 w=sys l=0x00000000
+  got msg=0x00000125 w=sys l=0x00000000
+  ret=0x00000001 error=0x000004d2
+window=0x00000001
+window=0x00000001
+fresh.first
+  got msg=0x00000116 w=other l=0x00000000
+  got msg=0x00000117 w=other l=0x00000000
+  got msg=0x00000112 w=0x0000f060 l=0x00010000
+  got msg=0x00000125 w=other l=0x00000000
+  ret=0x00000001 error=0x000004d2
+fresh.bar.null=0x00000000
+fresh.popup.of.bar=0x00000001
+fresh.popup.count=0x00000007
+fresh.popup.kept=0x00000000
+fresh.after
+  got msg=0x00000116 w=sysbar l=0x00000000
+  got msg=0x00000117 w=sys l=0x00000000
+  got msg=0x00000112 w=0x0000f060 l=0x00010000
+  got msg=0x00000125 w=sys l=0x00000000
+  ret=0x00000001 error=0x000004d2
+fresh.bar.kept=0x00000000
+fresh.second
+  got msg=0x00000116 w=other l=0x00000000
+  got msg=0x00000117 w=other l=0x00000000
+  got msg=0x00000112 w=0x0000f060 l=0x00010000
+  got msg=0x00000125 w=other l=0x00000000
+  ret=0x00000001 error=0x000004d2
+fresh.shared.bar=0x00000001
+fresh.shared.popup=0x00000001
+window=0x00000001
+to.gone
+  ret=0x00000000 error=0x00000578
+to.gone.other
+  ret=0x00000000 error=0x00000578
+null.both=0x00000000
+null.both.error=0x000004d2
+null.both.wide=0x00000000
+null.both.wide.error=0x000004d2
+dropped.table=0x00000000
+dropped.table.error=0x0000057b
+gone.dropped=0x00000000
+gone.dropped.error=0x00000578
+null.dropped=0x00000000
+null.dropped.error=0x000004d2
+gone.keyup=0x00000000
+gone.keyup.error=0x000004d2
+accelkeys: exit

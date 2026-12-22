@@ -496,3 +496,6 @@ pub(super) fn destroy_accelerator_table(ctx: &mut Ctx<'_, '_, User>, (table,): (
         Dropped::Missing => ctx.fail(WinError::INVALID_ACCEL_HANDLE, FALSE),
     }
 }
+
+#[cfg(kani)]
+mod proofs;
