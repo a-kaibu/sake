@@ -112,7 +112,6 @@ struct Catching {
     struct Catching *outer;
     ExceptionRecord *before;
     void *context_before;
-    int rethrown;
 };
 
 IMPORT void WINAPI RaiseException(DWORD code, DWORD flags, DWORD count, const DWORD *arguments);
@@ -271,42 +270,58 @@ static void *registrations(void) {
     return head;
 }
 
-/* catch の本体を抜けた (続ける所へか、他の例外で)。投げた物は、投げ直されず、外側の catch の物でもなければ片付ける。 */
-static void leave_catch(struct Catching *catching) {
+/* catch の本体の間の印を外す。 */
+static void close_catch(struct Catching *catching) {
     ThreadData *data = thread_data();
-    const struct Catching *outer;
-    int shared = catching->rethrown;
     *body_esp(catching->frame) = catching->esp;
     data->catching = catching->outer;
     data->exception = catching->before;
     data->exception_context = catching->context_before;
-    if (!is_cxx(catching->record)) {
+}
+
+/* 二つの記録が同じ物を運ぶか。 */
+static int same_object(const ExceptionRecord *a, const ExceptionRecord *b) {
+    return is_cxx(a) && is_cxx(b) && a->info[1] == b->info[1];
+}
+
+/* catch の本体を抜けた (続ける所へか、例外 leaving で)。投げた物は、抜けていく例外の物でも外側の catch の物でもなければ片付ける。 */
+static void leave_catch(struct Catching *catching, const ExceptionRecord *leaving) {
+    const struct Catching *outer;
+    close_catch(catching);
+    if (!is_cxx(catching->record) || (leaving != NULL && same_object(leaving, catching->record))) {
         return;
     }
     for (outer = catching->outer; outer != NULL; outer = outer->outer) {
-        if (is_cxx(outer->record) && outer->record->info[1] == catching->record->info[1]) {
-            shared = 1;
+        if (same_object(outer->record, catching->record)) {
+            return;
         }
     }
-    if (!shared) {
-        destroy_object(catching->record);
-    }
+    destroy_object(catching->record);
 }
 
 static int handle_exception(ExceptionRecord *record, CxxFrame *frame, void *context, const FunctionInfo *info,
                             const Try *within, Registration *mark);
 
+/* 本体の中で受けなかった投げ直し: 本体の後始末を済ませて catch を抜け、受けている例外をそのまま起こし直す。 */
+static void raise_again(ExceptionRecord *record, struct Catching *catching) {
+    const ExceptionRecord *held = catching->record;
+    unwind_frames(&catching->link, record);
+    unwind_states(catching->frame, catching->info, catching->within->high + 1);
+    close_catch(catching);
+    set_registrations(catching->link.next);
+    RaiseException(held->code, held->flags & EXCEPTION_NONCONTINUABLE, held->params, held->info);
+}
+
 /* catch の本体の間の登録のハンドラ。 */
 int __cdecl catching_handler(ExceptionRecord *record, struct Catching *catching, void *context, void *dispatcher) {
     (void)dispatcher;
     if ((record->flags & EXCEPTION_UNWIND) != 0) {
-        leave_catch(catching);
+        leave_catch(catching, record);
         return CONTINUE_SEARCH;
     }
     handle_exception(record, catching->frame, context, catching->info, catching->within, &catching->link);
-    /* 本体の中では受けない: 自分の物の投げ直しなら、物は外で受ける catch が片付ける。 */
-    if (is_rethrow(record) && thread_data()->exception == catching->record) {
-        catching->rethrown = 1;
+    if (is_rethrow(record)) {
+        raise_again(record, catching);
     }
     return CONTINUE_SEARCH;
 }
@@ -349,14 +364,13 @@ __attribute__((noreturn)) static void enter_catch(ExceptionRecord *record, CxxFr
     catching.outer = data->catching;
     catching.before = data->exception;
     catching.context_before = data->exception_context;
-    catching.rethrown = 0;
     data->catching = &catching;
     data->exception = record;
     data->exception_context = context;
     set_registrations(&catching.link);
     next = (void *)call_in_frame(handler->body, &frame->ebp);
     set_registrations(catching.link.next);
-    leave_catch(&catching);
+    leave_catch(&catching, NULL);
     continue_at(next, *body_esp(frame), &frame->ebp);
 }
 
@@ -464,7 +478,9 @@ static void *__thiscall type_info_delete(TypeInfo *self, unsigned int flags) {
     return self;
 }
 
+#define PURE_CALL_EXCEPTION 0xC0000002u
+
 int _purecall(void) {
-    _amsg_exit(25);
+    RaiseException(PURE_CALL_EXCEPTION, EXCEPTION_NONCONTINUABLE, 0, NULL);
     return 0;
 }

@@ -60,7 +60,8 @@ __declspec(noinline) static void fail(int how) {
     raising(how);
 }
 
-/* again: 0 は catch の本体を最後まで動かす、1 は投げ直す、2 は本体の中の try で投げ直して受ける、3 は呼んだ関数で投げ直す。 */
+/* again: 0 は catch の本体を最後まで動かす、1 は投げ直す、2 は本体の中の try で投げ直して受ける、3 は呼んだ関数で投げ直す、4 は投げ直しを
+ * 受けた catch がまた投げ直す、5 は別の物を投げる。 */
 __declspec(noinline) static void throw_again(int how) {
     Tracked local(how + 0x30);
     try {
@@ -91,6 +92,17 @@ __declspec(noinline) static void holds(int how, int again) {
         }
         if (again == 3) {
             throw_again(how);
+        }
+        if (again == 4) {
+            try {
+                throw;
+            } catch (...) {
+                Tracked deep(how + 0x50);
+                throw;
+            }
+        }
+        if (again == 5) {
+            throw Tracked(how + 0x60);
         }
     }
     say("holds.after", how);
@@ -149,7 +161,7 @@ extern "C" __declspec(noreturn) void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     for (how = 1; how <= 5; how++) {
         direct(how);
-        for (again = 0; again <= 3; again++) {
+        for (again = 0; again <= 5; again++) {
             guarded(how, again);
         }
     }

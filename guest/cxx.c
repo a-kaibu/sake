@@ -190,6 +190,27 @@ static void across(void) {
     say("again.after", 0);
 }
 
+/* 投げ直しを受けた catch の投げ直しを、外側の catch が受ける。 */
+static void twice(void) {
+    try {
+        try {
+            throw Tracked(9);
+        } catch (Tracked &value) {
+            Tracked beside(10);
+            try {
+                throw;
+            } catch (Tracked &same) {
+                say("twice.same", &same == &value);
+                same.id = 11;
+                throw;
+            }
+        }
+    } catch (Tracked &value) {
+        say("twice.last", value.id);
+    }
+    say("twice.after", 0);
+}
+
 static void replaced(void) {
     try {
         Tracked first(30);
@@ -311,6 +332,7 @@ extern "C" __declspec(noreturn) void entry(void) {
     null_pointer();
     rethrown();
     across();
+    twice();
     replaced();
     nested();
     say("leaves.break", leaves(0));
