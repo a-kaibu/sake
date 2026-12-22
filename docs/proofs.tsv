@@ -377,9 +377,13 @@ ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・�
 ole32_class_rules	4	表の三つのクラスの全て
 ole32_malloc_answers	1	全ての番地とブロックかどうか
 ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
+ole32_resizing	1	全ての番地と全ての大きさ
 ole32_task_free	1	全ての番地と解放できたか
 ole_clsid_braced	12	任意の 38 単位の波括弧の文字列での、書く長さ・全体の正しさ・最後のバイト。38 でない長さと ProgID を除く
 ole_clsid_hex_digit	1	任意の 16 ビットの単位
+ole_guid_equality	17	任意の二つの 16 バイトの GUID
+ole_guid_text_capacity	1	大きさの全ての 32 ビットの値
+ole_guid_text_reads_back	41	任意の 16 バイトの GUID
 ole_reference_added	1	参照の数の全ての u32
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 ole_release_rule	1	coinit::ole_release: OLE と COM の回数の全ての u32 の組
@@ -470,6 +474,7 @@ sort_order_follows_primary_weights	3	主の重みだけの一文字は part で�
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
+teb_last_error_field	9	任意の番地のスレッド環境
 temp_name_shape	8	u16 の全ての番号と区切りの有無
 thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
 thread_priorities_round_trip	1	Priority: 七つの優先度と全ての 32 ビットの語
@@ -679,6 +684,11 @@ winmm_mmio_spans	1	全ての 32 ビットの二つの番地
 winmm_mmio_write_back	3	入れ物の欄が正しい全ての状態と任意の一つの答え
 winmm_mmio_write_copies	3	入れ物の欄が正しく書いたままの中身の無い全ての状態、写す前と一度写した後、回らない番地の全ての範囲 (長さは 31 ビット)
 winmm_movie_motion	1	任意の始まり・動画の時刻・二つの時計の時刻
+ws2_address_ends	1	全てのバイト
+ws2_address_field	6	任意の 4 バイトの文字列の先頭の部品。5 字より長い部品とあふれは netaddr.golden の格子
+ws2_address_joined	6	部品の全ての 32 ビットの値と、数 0 から 5
+ws2_byte_orders	1	全ての 32 ビットの語
+ws2_octet_digits	4	全てのバイト
 ws2_startup_versions	1	u16 の全ての版
 wts_registrations	1	任意の 32 ビットの種類、登録の任意の 32 ビットの数と全ての範囲の組
 xinput_absent_answers	1	全ての 32 ビットの番号と BOOL、他の引数の正しさの両方
