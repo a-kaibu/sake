@@ -237,7 +237,7 @@ impl Windows {
         let waiting = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         match pending {
-            Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
+            Pending::Wait => self.resume(env, thread, frame, super::kernel32::wait::wait_value(outcome)?),
             Pending::Sleep => self.resume(env, thread, frame, 0),
             Pending::Mutex { key } => {
                 let at = api::At { thread, eip: frame.ret };

@@ -1,0 +1,786 @@
+value 0 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 B Z \n\nA \x 0;|
+   none
+value 1 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 B Z \n\nA \x 0;|
+   none
+value 2 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 B Z \n\nA \x 0;|
+   none
+value 3 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nB Z \n\nA \x 0;|
+   none
+value 4 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 B Z \n\nA \x 0;|
+   none
+value 5 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 B Z \n\nA \x 0;|
+   none
+value 6 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n# B Z \n\nA \x 0;|
+   none
+value 7 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n# x B Z \n\nA \x 0;|
+   none
+value 8 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\na ## b B Z \n\nA \x 0;|
+   none
+value 9 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\\ B Z \n\nA \x 0;|
+   none
+value a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 2 B Z \n\nA \x 0;|
+   none
+value b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n"s" B Z \n\nA \x 0;|
+   none
+value c 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n'a' B Z \n\nA \x 0;|
+   none
+value d 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n'\\n' B Z \n\nA \x 0;|
+   none
+value e 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA B Z \n\nA \x 0;|
+   none
+value f 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nB B Z \n\nA \x 0;|
+   none
+value 10 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nx B Z \n\nA \x 0;|
+   none
+value 11 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nB Z \n\nA \x 0;|
+   none
+value 12 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nB Z \n\nA \x 0;|
+   none
+value 13 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 B Z \n\nA \x 0;|
+   none
+value 14 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 B Z \n\nA \x 0;|
+   none
+value 15 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n( x ) x B Z \n\nA \x 0;|
+   none
+value 16 88760b59 0
+   kept
+   |(1,1): error X1005: string continues past end of line\n(1,5): error X1006: string continues past end of file\n\x 0;|
+value 17 88760b59 0
+   kept
+   |(1,1): error X1001: comment continues past end of file\n\x 0;|
+value 18 88760b59 0
+   kept
+   |(1,1): error X1006: string continues past end of file\n\x 0;|
+value 19 88760b59 0
+   kept
+   |(1,1): error X1004: decimal value truncated to 64 bits\n\x 0;|
+value 1a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n# error x B Z \n\nA \x 0;|
+   none
+value 1b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nB Z \n\nA \x 0;|
+   none
+value 1c 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 B Z \n\nA \x 0;|
+   none
+value 1d 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nB Z \n\nA \x 0;|
+   none
+value 1e 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\x 81; \x 82; B Z \n\nA \x 0;|
+   none
+value 1f 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 B Z \n\nA \x 0;|
+   none
+value 20 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n"C:\\\\d3dpre\\\\n" B Z \n\nA \x 0;|
+   none
+value 21 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\na::b B Z \n\nA \x 0;|
+   none
+value 22 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1.5 .5 B Z \n\nA \x 0;|
+   none
+value 23 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n' B Z \n\nA \x 0;|
+   none
+value 24 88760b59 0
+   kept
+   |(1,1): error X1007: character continues past end of file\n\x 0;|
+value 25 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 B Z \n\nA \x 0;|
+   none
+key  A 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" if A ( x ) _ $ \x 0;|
+   none
+key A  0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" if A ( x ) _ $ \x 0;|
+   none
+key a::b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA 1 ::a 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" if A ( x ) _ $ \x 0;|
+   none
+key ::a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b 1 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" if A ( x ) _ $ \x 0;|
+   none
+key 1 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" if A ( x ) _ $ \x 0;|
+   none
+key + 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" if A ( x ) _ $ \x 0;|
+   none
+key "s" 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" if A ( x ) _ $ \x 0;|
+   none
+key defined 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" 1 1 "C:\\\\d3dpre\\\\n" if A ( x ) _ $ \x 0;|
+   none
+key __LINE__ 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" if A ( x ) _ $ \x 0;|
+   none
+key __FILE__ 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" defined 1 1 if A ( x ) _ $ \x 0;|
+   none
+key if 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" 1 A ( x ) _ $ \x 0;|
+   none
+key A(x) 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" if A ( x ) _ $ \x 0;|
+   none
+key _ 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" if A ( x ) 1 $ \x 0;|
+   none
+key $ 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\nA a::b ::a 1 + "s" defined 1 "C:\\\\d3dpre\\\\n" if A ( x ) _ $ \x 0;|
+   none
+defined 0 0 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 0 1 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 0 2 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,12): error X1500: syntax error : unexpected end of line\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 0 3 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 0 4 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 0 5 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token '+'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 0 6 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,8-14): error X1500: syntax error : unexpected token 'defined'\nC:\\d3dpre\\n(3,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 0 7 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n2 2 ( A ) \x 0;|
+   none
+defined 0 8 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13-14): error X1500: syntax error : unexpected token '=='\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 0 9 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 0 a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token ')'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 0 b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,7-13): error X1500: syntax error : unexpected token 'defined'\n\x 0;|
+defined 0 c 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 1 0 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 1 1 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 1 2 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,12): error X1500: syntax error : unexpected end of line\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 1 3 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 1 4 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 1 5 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token '+'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 1 6 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,8-14): error X1500: syntax error : unexpected token 'defined'\nC:\\d3dpre\\n(3,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 1 7 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n( A ) \x 0;|
+   none
+defined 1 8 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13-14): error X1500: syntax error : unexpected token '=='\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 1 9 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 1 a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token ')'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 1 b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,7-13): error X1500: syntax error : unexpected token 'defined'\n\x 0;|
+defined 1 c 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 2 0 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 2 1 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 2 2 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,12): error X1500: syntax error : unexpected end of line\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 2 3 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 2 4 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 2 5 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token '+'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 2 6 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,8-14): error X1500: syntax error : unexpected token 'defined'\nC:\\d3dpre\\n(3,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 2 7 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n2 2 ( 1 ) \x 0;|
+   none
+defined 2 8 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13-14): error X1500: syntax error : unexpected token '=='\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 2 9 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 2 a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token ')'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 2 b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,7-13): error X1500: syntax error : unexpected token 'defined'\n\x 0;|
+defined 2 c 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 3 0 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 3 1 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 3 2 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,12): error X1500: syntax error : unexpected end of line\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 3 3 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 3 4 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 3 5 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token '+'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 3 6 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,8-14): error X1500: syntax error : unexpected token 'defined'\nC:\\d3dpre\\n(3,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 3 7 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n2 2 ( 1 ) \x 0;|
+   none
+defined 3 8 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13-14): error X1500: syntax error : unexpected token '=='\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 3 9 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 3 a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token ')'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 3 b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,7-13): error X1500: syntax error : unexpected token 'defined'\n\x 0;|
+defined 3 c 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 4 0 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 4 1 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 4 2 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,12): error X1500: syntax error : unexpected end of line\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 4 3 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 4 4 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 4 5 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token '+'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 4 6 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,8-14): error X1500: syntax error : unexpected token 'defined'\nC:\\d3dpre\\n(3,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 4 7 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n1 1 ( 1 ) \x 0;|
+   none
+defined 4 8 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13-14): error X1500: syntax error : unexpected token '=='\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 4 9 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 4 a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token ')'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 4 b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,7-13): error X1500: syntax error : unexpected token 'defined'\n\x 0;|
+defined 4 c 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 5 0 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 5 1 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 5 2 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,12): error X1500: syntax error : unexpected end of line\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 5 3 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 5 4 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 5 5 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token '+'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 5 6 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,8-14): error X1500: syntax error : unexpected token 'defined'\nC:\\d3dpre\\n(3,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 5 7 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\ndefined defined ( defined ) \x 0;|
+   none
+defined 5 8 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13-14): error X1500: syntax error : unexpected token '=='\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 5 9 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 5 a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token ')'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 5 b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,7-13): error X1500: syntax error : unexpected token 'defined'\n\x 0;|
+defined 5 c 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,6): error X1500: syntax error : unexpected end of line\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 6 0 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 6 1 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 6 2 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,12): error X1500: syntax error : unexpected end of line\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 6 3 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 6 4 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 6 5 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token '+'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 6 6 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,8-14): error X1500: syntax error : unexpected token 'defined'\nC:\\d3dpre\\n(3,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 6 7 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\ndefined defined ( A ) \x 0;|
+   none
+defined 6 8 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13-14): error X1500: syntax error : unexpected token '=='\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 6 9 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 6 a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token ')'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 6 b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,7-13): error X1500: syntax error : unexpected token 'defined'\n\x 0;|
+defined 6 c 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 7 0 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 7 1 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 7 2 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,12): error X1500: syntax error : unexpected end of line\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 7 3 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 7 4 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   none
+defined 7 5 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token '+'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 7 6 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,8-14): error X1500: syntax error : unexpected token 'defined'\nC:\\d3dpre\\n(3,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 7 7 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n2 2 ( A ) \x 0;|
+   none
+defined 7 8 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13-14): error X1500: syntax error : unexpected token '=='\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 7 9 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+defined 7 a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\nr \n\x 0;|
+   |C:\\d3dpre\\n(1,13): error X1500: syntax error : unexpected token ')'\nC:\\d3dpre\\n(3,2-5): error X1509: unexpected #else\nC:\\d3dpre\\n(5,2-6): error X1510: unexpected #endif\n\x 0;|
+defined 7 b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\nq \n\x 0;|
+   |C:\\d3dpre\\n(1,7-13): error X1500: syntax error : unexpected token 'defined'\n\x 0;|
+defined 7 c 0 0
+   |#line 3 "C:\\\\d3dpre\\\\n"\n\nr \n\x 0;|
+   none
+name 0 0 0
+   |#line 1 ""\na \n\n"" \x 0;|
+   |(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 1 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a"\na \n\n"C:\\\\d3dpre\\\\a" \x 0;|
+   |C:\\d3dpre\\a(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 2 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a.hlsl"\na \n\n"C:\\\\d3dpre\\\\a.hlsl" \x 0;|
+   |C:\\d3dpre\\a.hlsl(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 3 0 0
+   |#line 1 "C:\\\\d3dpre\\\\dir\\\\a.hlsl"\na \n\n"C:\\\\d3dpre\\\\dir\\\\a.hlsl" \x 0;|
+   |C:\\d3dpre\\dir\\a.hlsl(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 4 0 0
+   |#line 1 "C:\\\\d3dpre\\\\dir\\\\a.hlsl"\na \n\n"C:\\\\d3dpre\\\\dir\\\\a.hlsl" \x 0;|
+   |C:\\d3dpre\\dir\\a.hlsl(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 5 0 0
+   |#line 1 "C:\\\\a"\na \n\n"C:\\\\a" \x 0;|
+   |C:\\a(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 6 0 0
+   |#line 1 "C:\\\\a"\na \n\n"C:\\\\a" \x 0;|
+   |C:\\a(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 7 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a"\na \n\n"C:\\\\d3dpre\\\\a" \x 0;|
+   |C:\\d3dpre\\a(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 8 0 0
+   |#line 1 "C:\\\\x\\\\a.fx"\na \n\n"C:\\\\x\\\\a.fx" \x 0;|
+   |C:\\x\\a.fx(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 9 0 0
+   |#line 1 "C:\\\\x\\\\a.fx"\na \n\n"C:\\\\x\\\\a.fx" \x 0;|
+   |C:\\x\\a.fx(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a.fx"\na \n\n"C:\\\\d3dpre\\\\a.fx" \x 0;|
+   |C:\\d3dpre\\a.fx(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name b 0 0
+   |#line 1 "C:\\\\x\\\\a.fx"\na \n\n"C:\\\\x\\\\a.fx" \x 0;|
+   |C:\\x\\a.fx(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name c 0 0
+   |#line 1 "C:\\\\x\\\\a.fx"\na \n\n"C:\\\\x\\\\a.fx" \x 0;|
+   |C:\\x\\a.fx(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name d 0 0
+   |#line 1 "\\\\\\\\srv\\\\share\\\\a.fx"\na \n\n"\\\\\\\\srv\\\\share\\\\a.fx" \x 0;|
+   |\\\\srv\\share\\a.fx(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name e 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a b.fx"\na \n\n"C:\\\\d3dpre\\\\a b.fx" \x 0;|
+   |C:\\d3dpre\\a b.fx(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name f 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a"b"\na \n\n"C:\\\\d3dpre\\\\a"b" \x 0;|
+   |C:\\d3dpre\\a"b(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 10 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a\\\nb"\na \n\n"C:\\\\d3dpre\\\\a\\\nb" \x 0;|
+   |C:\\d3dpre\\a\nb(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 11 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a"\na \n\n"C:\\\\d3dpre\\\\a" \x 0;|
+   |C:\\d3dpre\\a(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 12 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a"\na \n\n"C:\\\\d3dpre\\\\a" \x 0;|
+   |C:\\d3dpre\\a(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 13 0 0
+   |#line 1 "C:\\\\d3dpre\\\\ a"\na \n\n"C:\\\\d3dpre\\\\ a" \x 0;|
+   |C:\\d3dpre\\ a(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 14 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\na \n\n"C:\\\\d3dpre\\\\<memory>" \x 0;|
+   |C:\\d3dpre\\<memory>(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 15 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<x>"\na \n\n"C:\\\\d3dpre\\\\<x>" \x 0;|
+   |C:\\d3dpre\\<x>(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 16 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a*?"\na \n\n"C:\\\\d3dpre\\\\a*?" \x 0;|
+   |C:\\d3dpre\\a*?(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 17 0 0
+   |#line 1 "C:\\\\d3dpre\\\\\x 83;\\\\.fx"\na \n\n"C:\\\\d3dpre\\\\\x 83;\\\\.fx" \x 0;|
+   |C:\\d3dpre\\?\\.fx(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 18 0 0
+   |#line 1 "C:\\\\d3dpre\\\\\x e9;.fx"\na \n\n"C:\\\\d3dpre\\\\\x e9;.fx" \x 0;|
+   |C:\\d3dpre\\?.fx(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 19 0 0
+   |#line 1 "\\\\\\\\.\\\\nul"\na \n\n"\\\\\\\\.\\\\nul" \x 0;|
+   |\\\\.\\nul(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 1a 0 0
+   |#line 1 "\\\\\\\\.\\\\con"\na \n\n"\\\\\\\\.\\\\con" \x 0;|
+   |\\\\.\\con(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 1b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\dir\\\\"\na \n\n"C:\\\\d3dpre\\\\dir\\\\" \x 0;|
+   |C:\\d3dpre\\dir\\(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 1c 0 0
+   |#line 1 "C:\\\\d3dpre\\\\dir\\\\a"\na \n\n"C:\\\\d3dpre\\\\dir\\\\a" \x 0;|
+   |C:\\d3dpre\\dir\\a(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 1d 0 0
+   |#line 1 "C:\\\\d3dpre\\\\dir\\\\a"\na \n\n"C:\\\\d3dpre\\\\dir\\\\a" \x 0;|
+   |C:\\d3dpre\\dir\\a(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 1e 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a"\na \n\n"C:\\\\d3dpre\\\\a" \x 0;|
+   |C:\\d3dpre\\a(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 1f 0 0
+   |#line 1 "C:\\\\d3dpre\\\\http:\\\\x\\\\a"\na \n\n"C:\\\\d3dpre\\\\http:\\\\x\\\\a" \x 0;|
+   |C:\\d3dpre\\http:\\x\\a(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 20 0 0
+   |#line 1 "C:\\\\d3dpre"\na \n\n"C:\\\\d3dpre" \x 0;|
+   |C:\\d3dpre(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 21 0 0
+   |#line 1 "C:\\\\"\na \n\n"C:\\\\" \x 0;|
+   |C:\\(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 22 0 0
+   |#line 1 "A:\\\\b"\na \n\n"A:\\\\b" \x 0;|
+   |A:\\b(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 23 0 0
+   |#line 1 "C:\\\\d3dpre\\\\a%sb"\na \n\n"C:\\\\d3dpre\\\\a%sb" \x 0;|
+   |C:\\d3dpre\\a%sb(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 24 0 0
+   |#line 1 "C:\\\\d3dpre\\\\Shader@0x1234"\na \n\n"C:\\\\d3dpre\\\\Shader@0x1234" \x 0;|
+   |C:\\d3dpre\\Shader@0x1234(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+name 25 0 0
+   |#line 1 "C:\\\\d3dpre\\\\Shader@0xABCDEF00,unnamed-(1,2)"\na \n\n"C:\\\\d3dpre\\\\Shader@0xABCDEF00,unnamed-(1,2)" \x 0;|
+   |C:\\d3dpre\\Shader@0xABCDEF00,unnamed-(1,2)(2,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+null source 80070057 1234
+   kept
+   kept
+null source 4 80070057 1234
+   kept
+   kept
+size 0 0 0
+   |\x 0;|
+   none
+size 1 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\na \x 0;|
+   none
+nul 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\na \nb \x 0; c \nd \x 0;|
+   none
+nul tail 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\na \n\x 0; \x 0;|
+   none
+nul tail 2 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\na \n\x 0; \x 0; \x 0;|
+   none
+nul head 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\n\x 0; a \x 0;|
+   none
+bom 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\n\x ef; \x bb; \x bf; a b \x 0;|
+   none
+bom16 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\n\x ff; \x fe; a \x 0; b \x 0; \x 0;|
+   none
+nul comment 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\na \x 0;|
+   none
+nul string 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\n"a\x 0;b" c \x 0;|
+   none
+row 0 80070057 1234
+   kept
+   kept
+row 1 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\na \x 0;|
+   kept
+row 2 80070057 1234
+   kept
+   kept
+row 3 0 0
+   |\x 0;|
+   kept
+row 4 80004005 0
+   kept
+   kept
+row 5 80070057 1234
+   kept
+   kept
+row 6 80070057 1234
+   kept
+   kept
+row 7 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\nA \x 0;|
+   none
+row 8 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\n2 \x 0;|
+   |(1,2): warning X1519: 'A' : macro redefinition\n\x 0;|
+row 9 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\nA \x 0;|
+   none
+row a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\n1 x A B F ( 2 ) C + \x 0;|
+   none
+row b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\nA \x 0;|
+   none
+row c 88760b59 0
+   kept
+   |(1,1): error X1006: string continues past end of file\n(1,1): error X1001: comment continues past end of file\n\x 0;|
+row d 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\n1 A B D \n\x 0;|
+   none
+row e 88760b59 0
+   kept
+   |(1,1): error X1004: decimal value truncated to 64 bits\n\x 0;|
+row f 88760b59 0
+   kept
+   |(1,1): error X1004: decimal value truncated to 64 bits\n\x 0;|
+row 10 80004005 0
+   kept
+   |C:\\d3dpre\\<memory>(1,10-17): error X1505: No include handler specified, can't perform a #include. Use D3DX APIs or provide your own include handler.\n\x 0;|
+row 11 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\n\n\n#line 1 "real.h"\nreal \n\n\n#line 2 "C:\\\\d3dpre\\\\<memory>"\nz \x 0;|
+   none
+row 12 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\n\n#line 1 "real.h"\nreal \n\n\n#line 2 "C:\\\\d3dpre\\\\n"\nz \x 0;|
+   none
+row 13 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\n\n#line 1 "real.h"\nreal \n\n\n#line 2 "C:\\\\d3dpre\\\\n"\nz \x 0;|
+   none
+row 14 80004005 0
+   kept
+   |C:\\d3dpre\\n(1,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+row 15 80004005 0
+   kept
+   |C:\\d3dpre\\n(1,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+row 16 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\n\n#line 1 "dir/deep.h"\ndeep \n\n\n#line 1 "side.h"\ntop side \n\n\n#line 3 "dir/deep.h"\n\n\n#line 2 "C:\\\\d3dpre\\\\n"\nz \x 0;|
+   none
+row 17 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\n\n#line 1 "dir\\\\deep.h"\ndeep \n\n\n#line 1 "side.h"\ntop side \n\n\n#line 3 "dir\\\\deep.h"\n\n\n#line 2 "C:\\\\d3dpre\\\\n"\nz \x 0;|
+   none
+row 18 0 0
+   |#line 1 "C:\\\\d3dpre\\\\dir\\\\n"\n\n\n#line 1 "side.h"\nside \n\n\n#line 2 "C:\\\\d3dpre\\\\dir\\\\n"\nz \x 0;|
+   none
+row 19 0 0
+   |#line 1 "C:\\\\d3dpre\\\\dir\\\\n"\n\n\n#line 1 "side.h"\nside \n\n\n#line 2 "C:\\\\d3dpre\\\\dir\\\\n"\nz \x 0;|
+   none
+row 1a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\dir\\\\n"\n\n\n#line 1 "side.h"\nside \n\n\n#line 2 "C:\\\\d3dpre\\\\dir\\\\n"\nz \x 0;|
+   none
+row 1b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\dir\\\\n"\n\n\n#line 1 "real.h"\nreal \n\n\n#line 2 "C:\\\\d3dpre\\\\dir\\\\n"\nz \x 0;|
+   none
+row 1c 0 0
+   |#line 1 "C:\\\\d3dpre\\\\dir\\\\n"\n\n\n#line 1 "../real.h"\nreal \n\n\n#line 2 "C:\\\\d3dpre\\\\dir\\\\n"\nz \x 0;|
+   none
+row 1d 80070057 0
+   kept
+   none
+row 1e 80004005 0
+   kept
+   |C:\\d3dpre\\n(1,10-14): error X1507: failed to open source file: 'dir'\n\x 0;|
+row 1f 80004005 0
+   kept
+   |C:\\d3dpre\\n(1,10-11): error X1507: failed to open source file: ''\n\x 0;|
+row 20 0 0
+   |#line 2 "dir\\\\q"\n\n\n\n#line 1 "side.h"\ntop side \n\n\n#line 4 "dir\\\\q"\nz \x 0;|
+   none
+row 21 80004005 0
+   kept
+   |C:\\d3dpre\\n(1,10-34): error X1507: failed to open source file: 'C:\\windows\\win.ini.none'\n\x 0;|
+row 22 88760b59 0
+   kept
+   |(1,1): error X1006: string continues past end of file\n(1,1): error X1001: comment continues past end of file\n\x 0;|
+row 23 0 0
+   |#line 1 "C:\\\\d3dpre\\\\one\\\\n"\n\n\n#line 1 "two/in.h"\ndeep in \n\n\n#line 1 "side.h"\none side \n\n\n#line 3 "two/in.h"\n\n\n#line 2 "C:\\\\d3dpre\\\\one\\\\n"\nz \x 0;|
+   none
+row 24 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\n\n#line 1 "two\\\\in.h"\ntwo in \n\n\n#line 1 "side.h"\ntop side \n\n\n#line 3 "two\\\\in.h"\n\n\n#line 1 "only.h"\ntop only \n\n\n#line 4 "two\\\\in.h"\n\n\n#line 2 "C:\\\\d3dpre\\\\n"\nz \x 0;|
+   none
+row 25 0 0
+   |#line 1 "C:\\\\d3dpre\\\\one\\\\n"\n\n\n#line 1 "in.h"\none in \n\n\n#line 1 "side.h"\none side \n\n\n#line 3 "in.h"\n\n\n#line 2 "C:\\\\d3dpre\\\\one\\\\n"\nz \x 0;|
+   none
+row 26 80004005 0
+   kept
+   |two/par.h(2,10-17): error X1507: failed to open source file: 'mine.h'\n\x 0;|
+row 27 80004005 0
+   kept
+   |two/par.h(2,10-17): error X1507: failed to open source file: 'mine.h'\n\x 0;|
+row 28 80004005 0
+   kept
+   |two/par.h(2,10-17): error X1507: failed to open source file: 'mine.h'\n\x 0;|
+row 29 80004005 0
+   kept
+   |C:\\d3dpre\\n(1,10-17): error X1507: failed to open source file: 'last.h'\n\x 0;|
+row 2a 0 0
+   |#line 1 "C:\\\\d3dpre\\\\one\\\\n"\n\n\n#line 1 "in.h"\none in \n\n\n#line 1 "side.h"\none side \n\n\n#line 3 "in.h"\n\n\n#line 2 "C:\\\\d3dpre\\\\one\\\\n"\nz \x 0;|
+   none
+row 2b 0 0
+   |#line 1 "C:\\\\d3dpre\\\\<memory>"\n\n\n#line 1 "side.h"\ntop side \n\n\n#line 2 "C:\\\\d3dpre\\\\<memory>"\nz \x 0;|
+   none
+row 2c 0 0
+   |#line 1 "C:\\\\d3dpre\\\\one\\\\"\n\n\n#line 1 "side.h"\none side \n\n\n#line 2 "C:\\\\d3dpre\\\\one\\\\"\nz \x 0;|
+   none
+row 2d 0 0
+   |#line 1 "C:\\\\d3dpre\\\\one\\\\n"\n\n\n#line 1 "./side.h"\none side \n\n\n#line 2 "C:\\\\d3dpre\\\\one\\\\n"\n"C:\\\\d3dpre\\\\one\\\\n" \x 0;|
+   none
+row 2e 0 0
+   |#line 0 "two\\\\q"\n\n\n\n#line 1 "side.h"\none side \n\n\n#line 2 "two\\\\q"\nz \x 0;|
+   none
+row 2f 0 0
+   |#line 1 "C:\\\\d3dpre\\\\one\\\\n"\n\n\n#line 1 "SIDE.H"\none side \n\n\n#line 2 "C:\\\\d3dpre\\\\one\\\\n"\nz \x 0;|
+   none
+row 30 80004005 0
+   kept
+   |C:\\d3dpre\\n(1,10-14): error X1507: failed to open source file: 'one'\n\x 0;|
+row 31 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\n\n#line 1 "side.h "\ntop side \n\n\n#line 2 "C:\\\\d3dpre\\\\n"\nz \x 0;|
+   none
+row 32 80004005 0
+   kept
+   |C:\\d3dpre\\n(1,10-15): error X1507: failed to open source file: 's*.h'\n\x 0;|
+row 33 80004005 0
+   kept
+   |C:\\d3dpre\\in\\n(1,10-15): error X1507: failed to open source file: 'in.h'\n\x 0;|
+row 34 80004005 0
+   kept
+   |C:\\d3dpre\\nodir\\n(1,10-15): error X1507: failed to open source file: 'in.h'\n\x 0;|
+row 35 80004005 0
+   kept
+   |C:\\zz\\dir\\n(1,10-15): error X1507: failed to open source file: 'in.h'\n\x 0;|
+row 36 80004005 0
+   kept
+   |C:\\d3dpre\\n(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+whole 0 0
+   |#line 1 "C:\\\\d3dpre\\\\n"\n\n\n#line 1 "C:\\\\d3dpre\\\\one\\\\last.h"\none last \n\n\n#line 2 "C:\\\\d3dpre\\\\n"\n"C:\\\\d3dpre\\\\n" z \x 0;|
+   none

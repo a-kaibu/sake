@@ -35,6 +35,8 @@ const TRANSCENDENTAL: [&str; 26] = [
 const OUTSIDE: [&str; 6] = ["checks/arm64-oracle", "checks/x86-oracle", "checks/testfloat", "checks/sst", "checks/win32-types", "fuzz"];
 /// ワークスペースの普段の clippy が見ない Rust に clippy を走らせる台本。
 const OUTSIDE_SH: &str = "scripts/ci/clippy-outside.sh";
+/// Cargo.lock だけの変更では、ワークスペースの外の crate を検査しない (sake の全てを一から検査する)。
+const EDITED: &str = "    if changed \"^$dir/.*\\.(rs|toml)$|$shared\"; then\n";
 
 /// clippy.toml の禁止の欄。
 #[derive(Deserialize)]
@@ -79,12 +81,20 @@ pub fn clippy_disallowed(repo: &Repo, report: &mut Report) {
         report.add(crate::rules::CI, 1, format!("CI が {OUTSIDE_SH} を走らせていない"));
     }
     let script = repo.text(OUTSIDE_SH);
+    if !script.contains(EDITED) {
+        report.add(OUTSIDE_SH, 1, "Cargo.lock だけの変更で、外の crate のために sake の全てを一から検査する (PR ごとに 45〜66 秒)");
+    }
     let dirs: Vec<&str> = script.lines().find_map(|line| line.strip_prefix("for dir in ")?.strip_suffix("; do")).map_or_else(Vec::new, |dirs| dirs.split(' ').collect());
     for dir in OUTSIDE {
         if !dirs.contains(&dir) || !script.contains("(cd \"$dir\" && cargo clippy --all-targets --locked -- -D warnings)") {
             report.add(OUTSIDE_SH, 1, format!("{dir} に clippy を走らせていない"));
         }
     }
+}
+
+/// 自己試験: 外の Cargo.lock だけの変更でも、外の crate を検査する。
+fn outside_for_locks(repo: &mut Repo) {
+    repo.edit(OUTSIDE_SH, |text| text.replace("$dir/.*\\.(rs|toml)$|", "$dir/|"));
 }
 
 /// 自己試験: 順序の変わる入れ物の禁止が消える。
@@ -134,5 +144,5 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Structure,
     about: "型と関数の禁止 (順序の変わる入れ物・kome の保持を確かめない読み取り・UTF-8 でない引数で panic する std::env::args・Windows と違う Unicode の大文字小文字の表・ゲストの UTF-16 を String にして壊す関数・伸ばすたびに全体を写す確保・目標ごとに値の変わるホストの libm の超越関数) は clippy.toml の disallowed-types・disallowed-methods が名前の解決で当て、CI が clippy を全ての Rust に -D warnings で走らせる",
     check: clippy_disallowed,
-    breaks: &[hash_map_allowed, observe_allowed, env_args_allowed, unicode_case_allowed, utf16_to_string_allowed, host_powf_allowed, exact_growth_allowed, fuzz_unchecked],
+    breaks: &[hash_map_allowed, observe_allowed, env_args_allowed, unicode_case_allowed, utf16_to_string_allowed, host_powf_allowed, exact_growth_allowed, fuzz_unchecked, outside_for_locks],
 };

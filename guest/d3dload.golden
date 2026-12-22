@@ -1,0 +1,10 @@
+before=0x00000000 null=0x00000000 error=0x00000000 same=0x00000001
+found=0x00000001 error=0x000004d2 D3DCreateBlob
+found=0x00000001 error=0x000004d2 D3DGetBlobPart
+found=0x00000001 error=0x000004d2 D3DGetDebugInfo
+found=0x00000001 error=0x000004d2 D3DGetInputAndOutputSignatureBlob
+found=0x00000001 error=0x000004d2 D3DGetInputSignatureBlob
+found=0x00000001 error=0x000004d2 D3DGetOutputSignatureBlob
+found=0x00000001 error=0x000004d2 D3DSetBlobPart
+found=0x00000001 error=0x000004d2 D3DStripShader
+create=0x00000000 error=0x000004d2 size=0x0000000c left=0x00000000

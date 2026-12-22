@@ -12,6 +12,7 @@
 //! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
+mod cache_generations;
 mod changed_only;
 mod ci_scripts;
 mod ci_queue;
@@ -82,6 +83,7 @@ mod gdi_rows;
 mod gdiplus;
 mod geom_types;
 mod oracle_tests;
+mod one_blob;
 mod path_grid;
 mod ported;
 mod rounding;

@@ -47,7 +47,7 @@ impl Task {
     /// # 契約
     /// - 後: 32 ビットの関数の中でも、終わる途中でもなければ真 @test(sake::win64 every_listed_function_is_called)
     #[flux_rs::spec(fn(&Self) -> bool)]
-    fn inside(&self) -> bool {
+    const fn inside(&self) -> bool {
         self.levels.is_empty()
     }
 }

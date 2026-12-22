@@ -75,3 +75,42 @@ impl Wide {
         TABLE.lines().find(|line| line.starts_with(&wanted)).and_then(row)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use sake_win64::types::{Direction, Kind, Value};
+
+    use super::*;
+    use crate::pe::Symbol;
+    use crate::win::api::{Dll, find_symbol};
+
+    /// どの行も、32 ビットの実装のある関数で、写せる引数と答えだけを持ち、出力の構造体があるときだけ書いたと分かる答えを決めている。行は名前の順。
+    #[test]
+    fn every_row_is_whole() {
+        let lines: Vec<&str> = TABLE.lines().collect();
+        assert!(lines.is_sorted());
+        for line in lines {
+            let wide = row(line).unwrap_or_else(|| panic!("{line}"));
+            let symbol = Symbol::Name(wide.name.to_owned());
+            assert!(crate::win::userland::in_guest(wide.module, &symbol) || Dll::named(wide.module).and_then(|dll| find_symbol(dll, &symbol)).is_some(), "{line}: 32 ビットの実装が無い");
+            assert!(wide.function.answer.is_none() || sake_win64::call::answer(wide.function.answer, 0, 0).is_some(), "{line}: 写せない答え");
+            let mut writes = false;
+            for (at, param) in wide.function.params.iter().enumerate() {
+                if wide.kept.contains(&at) {
+                    assert!(matches!(param, Value::Pointed(_)), "{line}: 形の変わらない引数 {at} は断らなくてよい");
+                    continue;
+                }
+                match param {
+                    Value::Pointed(to) => writes |= to.direction != Direction::Read,
+                    Value::Plain(kind) => assert!(!matches!(kind, Kind::Function | Kind::Interface | Kind::Union | Kind::Struct(_) | Kind::To(_)), "{line}: 写せない引数 {at}"),
+                    Value::Word | Value::Single | Value::Double => {}
+                }
+            }
+            assert_eq!(writes, wide.written != Written::Nothing, "{line}: 出力の構造体");
+            assert!(wide.kept.iter().all(|at| *at < wide.function.params.len()), "{line}: 無い引数");
+        }
+        for broken in ["", "kernel32", "kernel32\tWriteFile\tsometimes\t-", "kernel32\tWriteFile\t-\tx", "kernel32\tNoSuchFunction\t-\t-"] {
+            assert_eq!(row(broken), None, "{broken}");
+        }
+    }
+}
