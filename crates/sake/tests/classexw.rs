@@ -60,7 +60,7 @@ fn short_does_not_register_and_unmeasured_inputs_stop() {
         ("x", User32Case::NonAsciiClassName),
         ("n", User32Case::OtherWideClassForm),
         ("t", User32Case::OtherWideClassForm),
-        ("i", User32Case::OtherWideClassForm),
+        ("i", User32Case::OwnAndClassDc),
     ] {
         check(mode, End::Unsupported(Unsupported::Api { api: "RegisterClassExW", case: Case::User32(case) }), &[]);
     }
