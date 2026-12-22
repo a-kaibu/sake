@@ -213,6 +213,8 @@ enum Kind {
     WideText,
     /// 文字列の例外 DBG_PRINTEXCEPTION_C ([`print`])。`origin` は捕まえる枠。
     AnsiText,
+    /// 続けられない失敗の知らせ (RtlReportFatalFailure): ベクタ化された例外のハンドラだけに見せて、プロセスを例外の番号で終える。
+    Fatal,
 }
 
 /// 配送の今の呼び出し。
@@ -285,7 +287,7 @@ impl Block {
     const fn saved_ebp(&self) -> u32 {
         match self.kind {
             Kind::Unwind | Kind::Final => self.context.wrapping_add(context::CONTEXT_BYTES),
-            Kind::Exception | Kind::Called | Kind::WideText | Kind::AnsiText => self.record,
+            Kind::Exception | Kind::Called | Kind::WideText | Kind::AnsiText | Kind::Fatal => self.record,
         }
     }
 
@@ -304,6 +306,7 @@ impl Block {
             Kind::Called => 4,
             Kind::WideText => 5,
             Kind::AnsiText => 6,
+            Kind::Fatal => 7,
         };
         let stage = match self.stage {
             Stage::Handler => 1,
@@ -340,6 +343,7 @@ impl Block {
             4 => Kind::Called,
             5 => Kind::WideText,
             6 => Kind::AnsiText,
+            7 => Kind::Fatal,
             _ => return None,
         };
         let stage = match stage {

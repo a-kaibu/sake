@@ -251,6 +251,14 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - 頭は 8 バイト: 先頭の項目、深さ (16 ビット)、最後の 16 ビット。入れても取っても最後の 16 ビットは 0 のまま。
 - InterlockedPushEntrySList は前の先頭を、InterlockedPopEntrySList は取った項目を、InterlockedFlushSList は前の先頭を返す。取った項目の次の番地は残る。空なら NULL。最後のエラーは変えない。
 
+## SRW ロック・条件変数・一度だけの初期化 (guest/srwlock.golden・oncefatal.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- SRWLOCK の語は、空きが 0、排他が 1、共有が持つ数の 16 倍に 1 を足した値。排他を待つスレッドがある間、新しい共有は (TryAcquire も) 入れない。待つスレッドは並んだ順に入る。
+- ReleaseSRWLockExclusive は持ち方を確かめずに 1 を引く (空きは 0xFFFFFFFF、共有 1 つは 0x10)。例外は上がらない。ReleaseSRWLockShared は、空きなら STATUS_RESOURCE_NOT_OWNED (0xC0000264) の続けられない例外、排他の 1 なら 16 を引いて 0xFFFFFFF1。
+- SleepConditionVariableCS・SRW は、起こされれば TRUE で最後のエラーは 0、時間切れなら FALSE と ERROR_TIMEOUT。二度入ったクリティカルセクションは一度だけ抜ける。SRW の旗は 0 と 1 だけで、他は錠に触れずに ERROR_INVALID_PARAMETER。WakeConditionVariable は先に眠ったスレッドから起こす。
+- INIT_ONCE の語の下の 2 ビットは、0 が始めていない、1 が同期の途中、2 が終えた (残りが文脈)、3 が非同期の途中。InitOnceExecuteOnce の文脈の置き場が NULL なら、関数にも NULL が渡り、語の文脈は 0。関数が失敗すれば待っていたスレッドがやり直す。
+- InitOnceExecuteOnce が始められないか終えられないと、プロセスがその番号で終わる: 文脈の下の 2 ビットが立つと 0xC00000F1、語が非同期の途中だと 0xC00000F0、関数が語を途中でなくすと 0xC0000001。ベクタ化された例外のハンドラだけが、続けられない・引数一つ (スタックの中の、語の最後のバイトの番地) の記録を見る。SEH の連なりと処理されない例外のフィルタは呼ばれない。ハンドラが「続ける」を答えると、続ける時のハンドラの後で FALSE が返る。
+
 ## SetEndOfFile (guest/setend.golden、808、2026-12-20)
 
 - 長さを今の位置にする: 縮める (10 バイトを位置 4 で 4 に)、同じ長さ、伸ばす (位置 0x20 で 0x20 に、増えたバイトは 0) のどれも TRUE で、位置は動かさず、最後のエラーは変えない。

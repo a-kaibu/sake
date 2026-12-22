@@ -53,7 +53,7 @@ impl Windows {
         let target = match api::Dll::named(&import.module).and_then(|dll| api::find_symbol(dll, &import.symbol)) {
             Some(spec) => GateTarget::Api(spec),
             None => GateTarget::Missing {
-                module: import.module.clone(),
+                module: import.module.as_ref().to_owned(),
                 symbol: match &import.symbol {
                     Symbol::Name(name) => name.clone(),
                     Symbol::Ordinal(ordinal) => format!("#{ordinal}"),

@@ -9,6 +9,9 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+use core::fmt::Debug;
+use core::hash::Hash;
+
 /// 64 ビットの CPU のゲストの番地。
 ///
 /// 値 (レジスタの中身) の `u64` と混ぜると型が合わない:
@@ -16,7 +19,7 @@ extern crate flux_core;
 /// ```compile_fail,E0308
 /// let at: sake_isa::Addr64 = 0x1000_u64;
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Addr64(u64);
 
 impl Addr64 {
@@ -171,14 +174,75 @@ impl<A: Copy + Ord> Gate<A> {
     }
 }
 
+/// 番地の型: アドレス空間の端で回る。
+pub trait Address: Copy + Debug + Default + Ord + Hash {
+    /// `start` からこの番地までの距離 (アドレス空間の端で回る)。
+    ///
+    /// # 契約
+    /// - 後: `start` に足すとこの番地になる、アドレス空間の大きさより小さい数 @test(a_distance_wraps_with_the_width_of_the_address)
+    ///
+    /// 篩型で絞らない: 上限は番地の幅で、型ごとに違う
+    #[flux_rs::spec(fn(Self, Self) -> u64)]
+    fn since(self, start: Self) -> u64;
+    /// この番地から `distance` バイト先 (アドレス空間の端で回る)。
+    ///
+    /// # 契約
+    /// - 後: この番地からの距離が `distance` (アドレス空間の大きさで割った余り) の番地 @test(a_distance_wraps_with_the_width_of_the_address)
+    ///
+    /// 篩型で絞らない: 距離はどの値でも (端で回る)
+    #[flux_rs::spec(fn(Self, u64) -> Self)]
+    #[must_use]
+    fn plus(self, distance: u64) -> Self;
+}
+
+impl Address for u32 {
+    ///
+    /// 篩型で絞らない: 上限は番地の幅で、型ごとに違う
+    #[flux_rs::spec(fn(Self, Self) -> u64)]
+    fn since(self, start: u32) -> u64 {
+        u64::from(self.wrapping_sub(start))
+    }
+
+    ///
+    /// 篩型で絞らない: 距離はどの値でも (端で回る)
+    #[flux_rs::spec(fn(Self, u64) -> Self)]
+    fn plus(self, distance: u64) -> u32 {
+        let [a, b, c, d, ..] = distance.to_le_bytes();
+        self.wrapping_add(u32::from_le_bytes([a, b, c, d]))
+    }
+}
+
+impl Address for Addr64 {
+    ///
+    /// 篩型で絞らない: 上限は番地の幅で、型ごとに違う
+    #[flux_rs::spec(fn(Self, Self) -> u64)]
+    fn since(self, start: Addr64) -> u64 {
+        self.0.wrapping_sub(start.0)
+    }
+
+    ///
+    /// 篩型で絞らない: 距離はどの値でも (端で回る)
+    #[flux_rs::spec(fn(Self, u64) -> Self)]
+    fn plus(self, distance: u64) -> Addr64 {
+        Addr64(self.0.wrapping_add(distance))
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Access, Addr64, Cause, Gate, MemFault};
+    use super::{Access, Addr64, Address, Cause, Gate, MemFault};
 
     #[test]
     fn an_address_wraps_at_the_end_of_the_space() {
         assert_eq!(Addr64::new(u64::MAX).wrapping_add(3), Addr64::new(2));
         assert_eq!(Addr64::new(0xFFFF_FFFF).wrapping_add(1).get(), 0x1_0000_0000);
+    }
+
+    #[test]
+    fn a_distance_wraps_with_the_width_of_the_address() {
+        assert_eq!((3u32.since(1), 1u32.since(3)), (2, 0xFFFF_FFFE));
+        assert_eq!((1u32.plus(0x1_0000_0002), u32::MAX.plus(2), Addr64::new(u64::MAX).plus(2)), (3, 1, Addr64::new(1)));
+        assert_eq!((Addr64::new(3).since(Addr64::new(1)), Addr64::new(1).since(Addr64::new(3))), (2, u64::MAX - 1));
     }
 
     #[test]
