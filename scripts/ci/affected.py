@@ -549,7 +549,7 @@ NATIVE = r"^(?:scripts/ci/windows\.sh$|rust-toolchain\.toml$)"
 # 製品の Windows でだけ作られる部分と、その土台 (sake-lint の windows-host が、他の crate の cfg(windows) を拒む)。
 HOST = r"^(?:crates/sake-(?:host-native|cli|rawread-ci)/|Cargo\.(?:toml|lock)$|rust-toolchain\.toml$|scripts/ci/(?:windows\.sh|rawread))"
 # 実機の環境を作る台本。
-MACHINE = r"^scripts/ci/(?:audio-device|system-fonts|d3dx9|timer_resolution|windows_profile|fonts)"
+MACHINE = r"^scripts/ci/(?:audio-device|system-fonts|redist|timer_resolution|windows_profile|fonts)"
 
 
 def native_guests(change):

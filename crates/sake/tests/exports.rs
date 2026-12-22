@@ -9,6 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 const GOLDENS: &[(&str, &[u8])] = &[
     ("guest/exports.golden", kit::EXPORTS_GOLDEN),
     ("guest/exportsdi.golden", kit::EXPORTSDI_GOLDEN),
+    ("guest/exportsdx35.golden", kit::EXPORTSDX35_GOLDEN),
+    ("guest/exportsdx43.golden", kit::EXPORTSDX43_GOLDEN),
     ("guest/exportsnet.golden", kit::EXPORTSNET_GOLDEN),
     ("guest/exportsux.golden", kit::EXPORTSUX_GOLDEN),
     ("guest/exportsvfw.golden", kit::EXPORTSVFW_GOLDEN),

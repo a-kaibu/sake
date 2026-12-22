@@ -47,6 +47,80 @@ fn user_hidden_shape() {
     assert_eq!(hidden_shape(flags), expected);
 }
 
+/// 画面の外で準備する四つの形だけを、その旗と後ろの窓で通す。任意の二語。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_offscreen_shape() {
+    use super::offscreen::{Shape, shape};
+    let (after, flags): (u32, u32) = kani::any();
+    let expected = match (after, flags) {
+        (0xFFFF_FFFE, 0x559) => Some(Shape::ShowAway),
+        (0xFFFF_FFFE, 0x59B) => Some(Shape::HideAway),
+        (0xFFFF_FFFE, 0x10A) => Some(Shape::Front),
+        (0, 0x25) => Some(Shape::Settle),
+        _ => None,
+    };
+    assert!(shape(after, flags) == expected);
+}
+
+/// 測った組だけを通す: 見せるのは隠れたもの、他は見えるもの、動かすのは前面の活性のもの、隠すのは活性でないもの。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_offscreen_stage() {
+    use super::offscreen::{Activity, Shape, Sizing, Stage, measured};
+    use crate::win::cases::User32Case;
+    let shape = match kani::any::<u8>() % 4 { 0 => Shape::ShowAway, 1 => Shape::HideAway, 2 => Shape::Front, _ => Shape::Settle };
+    let activity = match kani::any::<u8>() % 3 { 0 => Activity::Nobody, 1 => Activity::Foreground, _ => Activity::Other };
+    let sizing = match kani::any::<u8>() % 3 { 0 => Sizing::Same, 1 => Sizing::Resized, _ => Sizing::Emptied };
+    let (popup, visible, away): (bool, bool, bool) = kani::any();
+    let got = measured(shape, Stage { popup, visible, away, sizing, activity });
+    assert!((got == Err(User32Case::OffscreenOtherWindow)) == !popup);
+    if got.is_ok() {
+        assert!(away && sizing != Sizing::Emptied && activity != Activity::Other);
+        assert!(sizing == Sizing::Same || (shape == Shape::Front && activity == Activity::Foreground));
+        assert!(visible == (shape != Shape::ShowAway));
+        assert!(activity == Activity::Nobody || shape == Shape::Front || shape == Shape::Settle);
+        assert!(activity == Activity::Foreground || shape != Shape::Settle);
+    } else if popup && away && sizing == Sizing::Same && activity == Activity::Nobody {
+        assert!(shape == Shape::Settle || visible == (shape == Shape::ShowAway));
+    } else if popup && away && visible && activity == Activity::Foreground && shape == Shape::Front {
+        assert!(sizing == Sizing::Emptied);
+    }
+}
+
+/// 同じ大きさは同じ、枠より大きい別の大きさは変える、枠の中に収まる大きさと負の大きさはクライアントが残らない。
+/// 任意の枠・クライアント・渡した大きさ (ウィンドウの幅と高さは座標の差なので 2^31 より小さい)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_offscreen_sizing() {
+    use super::offscreen::{Sizing, sizing};
+    let [width, height, inner_width, inner_height]: [u32; 4] = kani::any();
+    let (cx, cy): (i32, i32) = kani::any();
+    kani::assume(width < 1 << 31 && height < 1 << 31 && inner_width <= width && inner_height <= height);
+    let (left_over, top_over) = (i64::from(cx) - i64::from(width - inner_width), i64::from(cy) - i64::from(height - inner_height));
+    let expected = if i64::from(cx) == i64::from(width) && i64::from(cy) == i64::from(height) {
+        Sizing::Same
+    } else if left_over > 0 && top_over > 0 {
+        Sizing::Resized
+    } else {
+        Sizing::Emptied
+    };
+    assert!(sizing((width, height), (inner_width, inner_height), (cx, cy)) == expected);
+}
+
+/// ずらした長方形は幅も高さも同じで、逆にずらせば元に戻る。任意の座標とずれ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_offscreen_shift() {
+    use crate::win::user32::Rect;
+    let [left, top, right, bottom, dx, dy]: [i32; 6] = kani::any();
+    let rect = Rect { left, top, right, bottom };
+    let moved = super::offscreen::shifted(rect, dx, dy);
+    assert!(moved.left == left.wrapping_add(dx) && moved.top == top.wrapping_add(dy));
+    assert!(moved.right.wrapping_sub(moved.left) == right.wrapping_sub(left) && moved.bottom.wrapping_sub(moved.top) == bottom.wrapping_sub(top));
+    assert!(super::offscreen::shifted(moved, dx.wrapping_neg(), dy.wrapping_neg()) == rect);
+}
+
 /// 子の無いトップレベルだけを隠し、見えるものは前面でない活性のときだけ、隠れたものはいつでも受ける。
 #[kani::proof]
 #[kani::unwind(2)]

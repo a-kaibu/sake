@@ -24,6 +24,9 @@ const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
 /// 環境。
 const ENV: &str = "crates/sake/src/win/env/mod.rs";
 
+/// 既定の IME のウィンドウ。
+const IME: &str = "crates/sake/src/win/user32/imewnd.rs";
+
 /// 持ち主の表。
 const OWNERS: &[Owner] = &[
     // 書き込みの内容は要求の時点の写しで、短い転送の続きとホストへの写しはバッファを共有する (レビュー ada52fb7 §2)。
@@ -61,6 +64,14 @@ const OWNERS: &[Owner] = &[
         homes: &[],
         names: &["fetch_decode(", "step("],
         why: "命令を読み直している (decode_at で一度だけ解読し、その結果を step_decoded へ渡す)",
+    },
+    // 表に無いハンドルには、既定の IME のウィンドウのようにゲストが作っていない生きたウィンドウもある。答えを作る所を一つにして、
+    // それを無いウィンドウと取り違える前に止める (user32/imewnd.rs の missing)。
+    Owner {
+        scopes: &["crates/sake/src/win/"],
+        homes: &["crates/sake/src/win/error.rs", IME],
+        names: &["WinError::INVALID_WINDOW_HANDLE", "code::<1400>"],
+        why: "無いウィンドウの答え (ERROR_INVALID_WINDOW_HANDLE) を直に作っている: user32/imewnd.rs の missing を通し、既定の IME のウィンドウを無いウィンドウと取り違えない",
     },
     // OS のホストは sake-host-native、試験の偽のホストは sake-host-fake。実行時は境界を定めるだけ (構造レビュー 86fb192 の段階 3-3)。
     Owner {
@@ -122,7 +133,7 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
         // 続きを作るときに残りを新しいバッファへ写す。
@@ -139,6 +150,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(STAGES, |text| text.replacen("extent.take(inst.op)", "if crate::translate::ends_block(inst.op) { Reach::Last } else { Reach::Inside }", 1)),
         |repo| repo.edit(STAGES, |text| text.replacen("match step_decoded(cpu, bus, decoded) {", "match sake_cpu::exec::step(cpu, bus) {", 1)),
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
+        |repo| repo.edit("crates/sake/src/win/user32/msg.rs", |text| text.replacen("return super::imewnd::missing(ctx, hwnd, FALSE)", "return ctx.fail(crate::win::error::WinError::INVALID_WINDOW_HANDLE, FALSE)", 1)),
         |repo| repo.append("crates/sake/src/run.rs", "impl<'a> crate::host::Storage for Disk<'a> {\n}"),
         |repo| repo.append("crates/sake/src/session.rs", "    impl super::host::Input for Keys {}"),
         |repo| repo.append("crates/sake/src/win/gdi32/text/encoding.rs", "const fn lead(byte: u8) -> bool { matches!(byte, 0x81..=0x9F | 0xE0..=0xFC) }"),
