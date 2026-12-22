@@ -77,6 +77,8 @@ pub enum Pending {
     },
     /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
     Wave,
+    /// MCI の WAVE の装置の再生の終わりの待機 (play の wait、続きは [`super::winmm::Winmm::decks`])。終わるか止まると解ける。
+    Played,
     /// マルチメディアの時計のスレッドの待機。時計が作られるか次の期限で解ける。
     Timer,
     /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
@@ -153,6 +155,8 @@ pub enum Whole {
     Song,
     /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
     Movie,
+    /// MCI の WAVE の装置のファイル (mciSendCommandA・mciSendStringA など、winmm の decks)。待ちが解けた後で続きを決める。
+    Wave,
     /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
     VersionInfo,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
