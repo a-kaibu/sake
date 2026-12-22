@@ -353,7 +353,7 @@ pub(super) fn return_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u3
     Ok(D3D_OK)
 }
 
-/// Lock する相手。
+/// Lock する・写す相手。
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Spot {
     /// 面のオブジェクト。
@@ -369,7 +369,7 @@ impl Spot {
     /// - 拒む: 面かテクスチャでないか、段が無ければ `End`
     /// - 後: 面かテクスチャの段の中身
     /// - 失敗: 何も変えない
-    fn image<'a>(self, d3d: &'a D3d9, api: &'static str) -> Result<&'a Image, End> {
+    pub(super) fn image<'a>(self, d3d: &'a D3d9, api: &'static str) -> Result<&'a Image, End> {
         match self {
             Spot::Surface(this) => d3d.image(api, this),
             Spot::Level(this, level) => d3d.texture(api, this)?.image(level).ok_or(state("Lock するテクスチャの段が無い")),
@@ -383,7 +383,7 @@ impl Spot {
     /// - 後: 面かテクスチャの段の中身 (自らは変えない)
     /// - 変える: d3d
     /// - 失敗: 何も変えない
-    fn image_mut<'a>(self, d3d: &'a mut D3d9, api: &'static str) -> Result<&'a mut Image, End> {
+    pub(super) fn image_mut<'a>(self, d3d: &'a mut D3d9, api: &'static str) -> Result<&'a mut Image, End> {
         match self {
             Spot::Surface(this) => d3d.image_mut(api, this),
             Spot::Level(this, level) => d3d.texture_mut(api, this)?.image_mut(level).ok_or(state("Lock するテクスチャの段が無い")),

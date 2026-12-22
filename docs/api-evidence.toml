@@ -1193,6 +1193,12 @@ kani = "d3d9_clear_rects"
 domain = "矩形と描く先の重なり"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::CreateIndexBuffer", "d3d9!IDirect3DDevice9::DrawIndexedPrimitiveUP"]
+clauses = []
+kani = "d3d9_index_widths"
+domain = "受けるインデックスの形式と幅。引いた頂点は guest/d3d9copy.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::CreatePixelShader", "d3d9!IDirect3DDevice9::CreateVertexShader", "d3d9!IDirect3DShaderValidator9::Instruction"]
 clauses = []
 kani = "d3d9_operand_counts"
@@ -1211,10 +1217,22 @@ kani = "d3d9_shader_registers"
 domain = "任意の 32 ビットの元の語と、書いた成分・標本したテクスチャの全ての組で、ps_1_1 が読めるレジスタだけを受けること。命令の順と作ったオブジェクトは試験 only_sound_shaders_are_taken と guest/d3d9shade.c の縦断試験"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::CreateStateBlock"]
+clauses = []
+kani = "d3d9_block_sources"
+domain = "種類を渡して作るブロックが値を写す元の番号。写した値と適用は guest/d3d9block.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::CreateVertexDeclaration"]
 clauses = []
 kani = "d3d9_plain_elements"
 domain = "受ける頂点の要素"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawIndexedPrimitive", "d3d9!IDirect3DDevice9::DrawPrimitive"]
+clauses = []
+kani = "d3d9_vertex_counts"
+domain = "図形の頂点の数。描いた画素は guest/d3d9draw.c と guest/d3d9copy.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DDevice9::DrawPrimitive", "d3d9!IDirect3DDevice9::DrawPrimitiveUP"]
@@ -1263,6 +1281,30 @@ apis = ["d3d9!IDirect3DDevice9::SetDialogBoxMode"]
 clauses = []
 kani = "d3d9_dialog_answers"
 domain = "場面の中と外。装置を引く所は guest/d3d9pal.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::SetStreamSourceFreq"]
+clauses = []
+kani = "d3d9_stream_frequencies"
+domain = "受ける割合。覚えた値は guest/d3d9param.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::StretchRect"]
+clauses = []
+kani = "d3d9_scaled_blend_stays_between"
+domain = "混ぜた値が二つの値の間にあること。画素の値は guest/d3d9stretch.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::StretchRect"]
+clauses = []
+kani = "d3d9_scaled_reach_stays_inside"
+domain = "読む画素が面の中で、重みが全て以下であること。画素の値は guest/d3d9stretch.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::UpdateSurface"]
+clauses = []
+kani = "d3d9_copies_stay_inside"
+domain = "受ける写した先の左上と、写す矩形の幅と高さ。写した画素は guest/d3d9copy.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DShaderValidator9::Instruction"]
