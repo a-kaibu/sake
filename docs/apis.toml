@@ -1129,11 +1129,12 @@ verified = ["d3d7sb.golden: sb-apply, sb-applied, sb-unrec, sb-delapp2"]
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::BeginScene"
-contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。"
+contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。HAL の装置でも同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
 ]
-verified = ["d3d7draw.golden: beginscene, beginscene-twice"]
+verified = ["d3d7draw.golden: beginscene, beginscene-twice", "d3d7halcopy.golden: whole"]
 
 [[api]]
 module = "ddraw"
@@ -1231,8 +1232,9 @@ verified = ["d3d7vb.golden: drawivb, drawivb-px, drawivb-badtype, drawivb-zero, 
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::DrawPrimitive"
-contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛け、clip 空間で 0<=z<=w に切ってから w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す。z の境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白。法線があれば灯す — 方向光は正規化した方向で max(0, n・-d) の拡散を足し (法線は正規化しない)。点光は頂点へのベクトルを正規化し、max(0, n・-d) を att0+att1・d+att2・d² で割る — 距離が range を超えるか分母が 0 なら灯かない (d3d7light.golden の pl- 系列)。鏡面はステート 29 で有効 — ハーフベクトルで max(0, n・h)^power を材料×光の specular に掛けて足し、放射は材料の emissive をそのまま足す (d3d7light.golden の spec-/emis- 系列)、環境光はステート 139 × 材料の ambient。拡散の源はステート 145 で既定は頂点の diffuse (COLOR1)。×256 の切り捨てで 255 に被る (d3d7light.golden)。XYZRHW は変換済みの頂点としてそのまま画面へ描く。フォグ (28) が効いていればテクスチャの後・ブレンドの前に混ぜる — 表フォグ linear/exp/exp2 の係数は頂点の画面深度 z から頂点ごとに計算して補間し、頂点フォグ (表の様式 0) では specular の alpha を補間する。色は切り捨てで形式へ収める (d3d7fog.golden) @test(sake::guests d3d7fog::the_default_host_matches_windows) @test(sake::guests d3d7ckey::the_default_host_matches_windows) @test(sake::guests d3d7vert::the_default_host_matches_windows)"
+contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛け、clip 空間で 0<=z<=w に切ってから w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す。z の境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白。法線があれば灯す — 方向光は正規化した方向で max(0, n・-d) の拡散を足し (法線は正規化しない)。点光は頂点へのベクトルを正規化し、max(0, n・-d) を att0+att1・d+att2・d² で割る — 距離が range を超えるか分母が 0 なら灯かない (d3d7light.golden の pl- 系列)。鏡面はステート 29 で有効 — ハーフベクトルで max(0, n・h)^power を材料×光の specular に掛けて足し、放射は材料の emissive をそのまま足す (d3d7light.golden の spec-/emis- 系列)、環境光はステート 139 × 材料の ambient。拡散の源はステート 145 で既定は頂点の diffuse (COLOR1)。×256 の切り捨てで 255 に被る (d3d7light.golden)。XYZRHW は変換済みの頂点としてそのまま画面へ描く。フォグ (28) が効いていればテクスチャの後・ブレンドの前に混ぜる — 表フォグ linear/exp/exp2 の係数は頂点の画面深度 z から頂点ごとに計算して補間し、頂点フォグ (表の様式 0) では specular の alpha を補間する。色は切り捨てで形式へ収める (d3d7fog.golden) @test(sake::guests d3d7fog::the_default_host_matches_windows) @test(sake::guests d3d7ckey::the_default_host_matches_windows) @test(sake::guests d3d7vert::the_default_host_matches_windows)。画面座標の頂点では旗のどの値でも同じに描く。RGB Emulation は、縦か横が 2 のべきでないテクスチャなら何も描かず 0x887602d1。HAL の装置では、画面座標とテクスチャの座標一組 (FVF 0x104) の頂点四つのストリップで、頂点が画素の境の半画素手前にあり、テクスチャと一対一に当たる四角だけを受け、描画先の画素をテクセルの色 (上の 8 ビットは 0) にする。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::OtherPositionFvf",
     "DdrawCase::OtherLightType",
@@ -1240,7 +1242,7 @@ unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::PrimaryDirectAccess",
 ]
-verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod", "d3d7ckey.golden: rs41-default, nokey-left, keyoff-left, keyon-left, keyblue-left, keyrange-left, keylow-left", "d3d7vert.golden: ndc-cover, ndc-half, ndc-rev, world-shift, proj-w, znear-all, zfar-all, zzero, zone, znear-part, zfar-part, zpersp-part, zline-near, zline-far, draw-xyzonly, draw-xyzds, draw-idxxyz", "d3d7fog.golden: vf-a00, vf-a40, vf-a80, vf-ac0, vf-aff, vf-nofog, vf-green, tl-z0, tl-z025, tl-z05, tl-z075, tl-z1, tl-z2, tls-0-1, te-z0, te-z05, te-z1, te2-z05, te2-z1, ted2-z05, tlproj-z025, tlw2-z05, tlrhw-z05, tlrhw2-z05, tes-0-1, tl-zneg, tl-nofog"]
+verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod", "d3d7ckey.golden: rs41-default, nokey-left, keyoff-left, keyon-left, keyblue-left, keyrange-left, keylow-left", "d3d7vert.golden: ndc-cover, ndc-half, ndc-rev, world-shift, proj-w, znear-all, zfar-all, zzero, zone, znear-part, zfar-part, zpersp-part, zline-near, zline-far, draw-xyzonly, draw-xyzds, draw-idxxyz", "d3d7fog.golden: vf-a00, vf-a40, vf-a80, vf-ac0, vf-aff, vf-nofog, vf-green, tl-z0, tl-z025, tl-z05, tl-z075, tl-z1, tl-z2, tls-0-1, te-z0, te-z05, te-z1, te2-z05, te2-z1, ted2-z05, tlproj-z025, tlw2-z05, tlrhw-z05, tlrhw2-z05, tes-0-1, tl-zneg, tl-nofog", "d3d7halcopy.golden: whole, nowait, flag2, flag4, flag8, flag10, flag80000000, part, off.left, off.right, point, cull.cw, cull.ccw, without.scene"]
 
 [[api]]
 module = "ddraw"
@@ -1269,11 +1271,12 @@ verified = ["d3d7vb.golden: drawvb, drawvb-px, drawvb3, drawvb3-px, drawvb-badty
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::EndScene"
-contract = "シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE。"
+contract = "シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE。HAL の装置でも同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
 ]
-verified = ["d3d7draw.golden: endscene, endscene-outside"]
+verified = ["d3d7draw.golden: endscene, endscene-outside", "d3d7halcopy.golden: end"]
 
 [[api]]
 module = "ddraw"
@@ -1373,13 +1376,14 @@ verified = ["d3d7light.golden: getmat"]
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::GetRenderState"
-contract = "有効なステートなら値を書いて DD_OK。無効なステートと 256 以上は E_INVALIDARG。"
+contract = "有効なステートなら値を書いて DD_OK。無効なステートと 256 以上は E_INVALIDARG。HAL の装置の既定は 2 と 40 が 0xffffffff で、他は RGB Emulation と同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::UnwritableOut",
 ]
-verified = ["d3d7dev.golden: get22, v22, v22back, get999", "d3d7dev.golden: (rgb のレンダーステートの既定値 256 行)", "d3d7fog.golden: rs28, rs34, rs35, rs36, rs37, rs38"]
+verified = ["d3d7dev.golden: get22, v22, v22back, get999", "d3d7dev.golden: (rgb のレンダーステートの既定値 256 行)", "d3d7fog.golden: rs28, rs34, rs35, rs36, rs37, rs38", "d3d7halcopy.golden: rs 0x00000002, rs 0x00000028"]
 
 [[api]]
 module = "ddraw"
@@ -1404,13 +1408,14 @@ verified = ["d3d7tex.golden: gettex-default, gettex-null, gettex, gettex-is-tex"
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::GetTextureStageState"
-contract = "段のステートの値を書く — 書いたもの、無ければ既定 (COLOROP は段 0 が MODULATE で他は DISABLE、ALPHAOP は段 0 が SELECTARG1、アドレッシングは WRAP、フィルタは POINT)。実機は検査しないので段 99 もステート 99 も 0 も DD_OK @test(sake::guests d3d7tss::the_default_host_matches_windows)"
+contract = "段のステートの値を書く — 書いたもの、無ければ既定 (COLOROP は段 0 が MODULATE で他は DISABLE、ALPHAOP は段 0 が SELECTARG1、アドレッシングは WRAP、フィルタは POINT、0 は 0xffffffff、MAXANISOTROPY (21) は 1)。HAL の装置でも同じ。実機は検査しないので段 99 もステート 99 も 0 も DD_OK @test(sake::guests d3d7tss::the_default_host_matches_windows)"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::NullOut",
 ]
-verified = ["d3d7tss.golden: def-colorop, def-alphaop, def-address, getss-stage99, getss-state99, getss-state0"]
+verified = ["d3d7tss.golden: def-colorop, def-alphaop, def-address, getss-stage99, getss-state99, getss-state0", "d3d7halcopy.golden: tss 0x00000000, tss 0x00000015, tss 0x00010000, tss 0x00010015"]
 
 [[api]]
 module = "ddraw"
@@ -1532,12 +1537,13 @@ verified = ["d3d7light.golden: setmat, setmat-red"]
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::SetRenderState"
-contract = "有効なステートなら書いて DD_OK。無効なステートは E_INVALIDARG、256 以上は何もせず DD_OK。"
+contract = "有効なステートなら書いて DD_OK。無効なステートは E_INVALIDARG、256 以上は何もせず DD_OK。HAL の装置でも同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw, satsrc, satdst, bothsrc, bothinvsrc", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default", "d3d7fog.golden: vf-a00, tl-z05, te-z05, te2-z05"]
+verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw, satsrc, satdst, bothsrc, bothinvsrc", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default", "d3d7fog.golden: vf-a00, tl-z05, te-z05, te2-z05", "d3d7halcopy.golden: state 0x00000089, state 0x0000001b, state 0x0000000f, state 0x00000016"]
 
 [[api]]
 module = "ddraw"
@@ -1563,12 +1569,13 @@ verified = ["d3d7tex.golden: settex-null, settex-nontexture, settex-stage99, set
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::SetTextureStageState"
-contract = "段のステートに値を覚える — 実機は検査しないので段 99 もステート 99 も DD_OK。ADDRESS (12) はレガシーで両軸 (13・14) に展開する @test(sake::guests d3d7tss::the_default_host_matches_windows)"
+contract = "段のステートに値を覚える — 実機は検査しないので段 99 もステート 99 も DD_OK。ADDRESS (12) はレガシーで両軸 (13・14) に展開する @test(sake::guests d3d7tss::the_default_host_matches_windows)。HAL の装置でも同じ"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::NotDirect3dDevice7",
 ]
-verified = ["d3d7tss.golden: setss-stage99, setss-state99, setss-ok, uv-control, op-modulate, filter-lin-half"]
+verified = ["d3d7tss.golden: setss-stage99, setss-state99, setss-ok, uv-control, op-modulate, filter-lin-half", "d3d7halcopy.golden: stage 0x00000010, stage 0x00000011, stage 0x00000012, stage 0x0000000c"]
 
 [[api]]
 module = "ddraw"
@@ -1872,13 +1879,13 @@ verified = ["ddver.golden: dd2-init"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::QueryInterface"
-contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) なら新しいインターフェイスを作って返して DD_OK。未知なら E_NOINTERFACE (実機: ddver.golden)。"
+contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) ならその版のインターフェイスを返して DD_OK。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。未知なら E_NOINTERFACE (実機: ddver.golden)。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd2-qi-dd7"]
+verified = ["ddver.golden: dd2-qi-dd7", "ddhold.golden: dd2.from.dd2.same, dd7.from.dd2.same"]
 
 [[api]]
 module = "ddraw"
@@ -2111,7 +2118,7 @@ verified = ["ddver.golden: dd4-init"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::QueryInterface"
-contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) なら新しいインターフェイスを作って返して DD_OK。未知なら E_NOINTERFACE (実機: ddver.golden)。"
+contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) ならその版のインターフェイスを返して DD_OK。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。未知なら E_NOINTERFACE (実機: ddver.golden)。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
@@ -2239,12 +2246,12 @@ verified = ["ddraw.golden: primary.before_level, primary, primary.second, image,
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::DuplicateSurface"
-contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。"
+contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。写しは本体の参照を持たない。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
+verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddhold.golden: duplicate, duplicate.release"]
 
 [[api]]
 module = "ddraw"
@@ -2411,26 +2418,24 @@ verified = ["ddrest.golden: init-null, init-guid, init-bogus"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::QueryInterface"
-contract = "IID_IDirectDraw7 は同じオブジェクトの参照を増やして返す。IID_IDirectDraw は参照の数を別に数える古い IDirectDraw を作って返す。DD_OK。"
+contract = "IID_IDirectDraw7 は同じオブジェクトの参照を増やして返す。IID_IDirectDraw・IID_IDirectDraw2・IID_IDirectDraw4 は参照の数を別に数えるインターフェイスを返す。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。IID_IDirect3D7 は本体に一つだけで、本体の参照を増やして返し、初めて作るときだけ最後のエラーを 0 にする。DD_OK。"
 unsupported = [
-    "DdrawCase::OldDirectDrawQueriedTwice",
-    "DdrawCase::D3d7QueriedTwice",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddraw.golden: query.old, query.old.release"]
+verified = ["ddraw.golden: query.old, query.old.release", "d3d7twice.golden: first, second, third", "ddhold.golden: fresh, dd1.again.same, dd2.again.same, dd4.again.same, dd2.from.dd2.same, dd7.from.dd2.same"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::Release"
-contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す。"
+contract = "参照の数を一つ減らし、残りの数を返す。0 を返しても、古い版のインターフェイスが残れば本体の状態は残り、全てのインターフェイスが尽きると壊す。IDirectDraw7 から作った面・色表・クリッパは本体の参照を一つずつ、IDirect3DDevice7 は RGB Emulation なら 6、HAL と T&L HAL なら 7、頂点バッファは 1 を持つ。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::ReleaseWithLiveChildren",
 ]
-verified = ["ddraw.golden: release, dd.release"]
+verified = ["ddraw.golden: release, dd.release", "ddhold.golden: dd7.release, d3d7.release, target.last.release, hal, hal.release, tnl, tnl.release, rgb.last, vertexbuffer"]
 
 [[api]]
 module = "ddraw"
@@ -5957,6 +5962,20 @@ verified = ["imestatus.ja-golden: open, open.again, open.two, close, close.again
 
 [[api]]
 module = "kernel32"
+name = "AddVectoredContinueHandler"
+contract = "続ける時のハンドラを、first が 0 なら一覧の末尾、他は先頭へ足し、外すための番号 (0 でない) を返す。最後のエラーは変えない。例外のハンドラ・連なりのハンドラ・未処理の例外の関数が続けると答えたとき、CONTEXT で続ける前に一覧を順に handler(EXCEPTION_POINTERS) で呼び、-1 なら残りを呼ばずに続ける。連なりのハンドラが巻き戻して抜け出せば呼ばない。"
+unsupported = []
+verified = ["vectored.golden: continue.chain, continue.vectored, continue.unhandled, continue.stopped, continue.escape, context.after"]
+
+[[api]]
+module = "kernel32"
+name = "AddVectoredExceptionHandler"
+contract = "ベクタ化された例外のハンドラを、first が 0 なら一覧の末尾、他は先頭へ足し、外すための番号 (0 でない) を返す。最後のエラーは変えない。例外の配送は連なり (FS:[0]) より先に一覧を順に handler(EXCEPTION_POINTERS) で呼び (同じ関数は足した数だけ)、-1 (EXCEPTION_CONTINUE_EXECUTION) なら続けられない例外でも残りと連なりを飛ばして続け、他の値は次へ進む。呼ばれている間に足したものは順の後ろなら同じ例外で呼ばれ、外したものは呼ばれない。"
+unsupported = []
+verified = ["vectored.golden: order.trail, order.nonzero, twice.trail, answer.value, context.trail, final.vectored, final.vectored_trail, change.late_trail, nest.trail"]
+
+[[api]]
+module = "kernel32"
 name = "AreFileApisANSI"
 contract = "TRUE (sake は SetFileApisToOEM を持たない)。最後のエラーは変えない。"
 unsupported = []
@@ -5993,7 +6012,7 @@ verified = ["krkrboot.golden: compare.same, compare.terminated, compare.ignoreca
 [[api]]
 module = "kernel32"
 name = "CopyFileA"
-contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。写した先は元の属性と ARCHIVE と在った先の属性を持ち、bFailIfExists でなく在った先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で写さない。写す範囲に錠があれば ERROR_LOCK_VIOLATION で FALSE とし、写し先は残らない (在ったものも消える)。"
+contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。写した先は元の属性と ARCHIVE と在った先の属性を持ち、bFailIfExists でなく在った先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で写さない。ファイルを裏にする写像が残るファイルへは写さず ERROR_USER_MAPPED_FILE で FALSE。写す範囲に錠があれば ERROR_LOCK_VIOLATION で FALSE とし、写し先は残らない (在ったものも消える)。"
 unsupported = [
     "Kernel32Case::CopyLockedOntoOpen",
     "Kernel32Case::CopyLockedWatched",
@@ -6001,7 +6020,7 @@ unsupported = [
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::PathWithoutName",
 ]
-verified = ["movecopy.golden: copy.absent, copy.exists_fail, copy.exists_overwrite, copy.missing, copy.dir, copy.onto_dir, copy.self, copy.self_fail, copy.no_dir, copy.open_target_shared, copy.open_target_exclusive, copy.open_source_read_share, copy.open_source_exclusive, copy.empty, copy.onto_dir_fail, copy.self_case, copy.self_case_fail, copy.open_target_writer, copy.open_source_reader, copy.temporary_source, copy.onto_temporary", "filelock.golden: copy.first, copy.free, copy.over, copy.past, copy.far, onto.copy"]
+verified = ["filemapro.golden: copy_over:, copy_from:", "movecopy.golden: copy.absent, copy.exists_fail, copy.exists_overwrite, copy.missing, copy.dir, copy.onto_dir, copy.self, copy.self_fail, copy.no_dir, copy.open_target_shared, copy.open_target_exclusive, copy.open_source_read_share, copy.open_source_exclusive, copy.empty, copy.onto_dir_fail, copy.self_case, copy.self_case_fail, copy.open_target_writer, copy.open_source_reader, copy.temporary_source, copy.onto_temporary", "filelock.golden: copy.first, copy.free, copy.over, copy.past, copy.far, onto.copy"]
 
 [[api]]
 module = "kernel32"
@@ -6032,7 +6051,7 @@ verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.g
 [[api]]
 module = "kernel32"
 name = "CreateFileA"
-contract = "属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。"
+contract = "属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。"
 unsupported = [
     "CoreCase::UnreadableSecurityAttributes",
     "CoreCase::SecurityDescriptorGiven",
@@ -6052,14 +6071,21 @@ unsupported = [
     "Kernel32Case::NameEndsWithDotOrSpace",
     "Kernel32Case::DosDeviceName",
 ]
-verified = ["devshare.golden: SICE.invalid, NTICE.invalid, DBXSTAND.invalid, EXSTAND.invalid, TRW.invalid, FILEVXD.invalid, FILEMON.invalid, REGVXD.invalid, REGMON.invalid", "headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create", "sysmisc.golden: hint.0x08000000.opened, hint.0x08000000.read, hint.0x10000000.opened, hint.0x08000080.opened", "tmpattr.golden: temporary.create, temporary.open_attrs, temporary.closed_attrs, temporary.again, temporary_normal.open_attrs, temporary_archive.open_attrs", "writethru.golden: new.opened, new.after.opened, again.opened, truncate.opened", "filelock.golden: truncate, truncate.size"]
+verified = ["filemapro.golden: always:, truncate:, named.exclusive:", "devshare.golden: SICE.invalid, NTICE.invalid, DBXSTAND.invalid, EXSTAND.invalid, TRW.invalid, FILEVXD.invalid, FILEMON.invalid, REGVXD.invalid, REGMON.invalid", "headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create", "sysmisc.golden: hint.0x08000000.opened, hint.0x08000000.read, hint.0x10000000.opened, hint.0x08000080.opened", "tmpattr.golden: temporary.create, temporary.open_attrs, temporary.closed_attrs, temporary.again, temporary_normal.open_attrs, temporary_archive.open_attrs", "writethru.golden: new.opened, new.after.opened, again.opened, truncate.opened", "filelock.golden: truncate, truncate.size"]
 
 [[api]]
 module = "kernel32"
 name = "CreateFileMappingA"
-contract = "ページファイル (INVALID_HANDLE_VALUE か NULL) の、0 で埋めた写像を作ってハンドルを返し、最後のエラーは 0。保護は PAGE_READONLY・PAGE_READWRITE・PAGE_WRITECOPY・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に SEC_COMMIT か SEC_RESERVE (ページを予約だけで始める) を組める。PAGE_NOACCESS・0・大きさ 0・SEC_RESERVE|SEC_COMMIT・SEC_NOCACHE・PAGE_GUARD は ERROR_INVALID_PARAMETER、SEC_IMAGE は ERROR_BAD_EXE_FORMAT で NULL。大きさはページへ切り上げて使える。同じ名前の写像があれば大きさと保護を見ずにその新しいハンドルで ERROR_ALREADY_EXISTS、同じ名前のイベント・mutex・セマフォがあれば ERROR_INVALID_HANDLE で NULL。名前は最後のハンドルが閉じると消え、写像は見え方が残る間は生きる。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::FileBackedMapping", "Kernel32Case::MappingOver4GiB", "Kernel32Case::UnmeasuredSectionProtect", "Kernel32Case::RefusedSpecForExistingName"]
-verified = ["filemap.golden: create.rw:, create.zero:, create.readonly:, create.writecopy:, create.exec_rw:, create.exec_read:, create.noaccess:, create.zero_protect:, create.commit:, create.unaligned:, create.null_file:, named.first:, named.again:, named.again_readonly:, named.event_clash:, reserve.create:", "filemap2.golden: flags.image:, flags.nocache:, flags.guard:, flags.reserve_commit:, flags.reserve_readonly:, views_only.create.ok"]
+contract = "ページファイル (INVALID_HANDLE_VALUE か NULL) の、0 で埋めた写像を作ってハンドルを返し、最後のエラーは 0。保護は PAGE_READONLY・PAGE_READWRITE・PAGE_WRITECOPY・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE に SEC_COMMIT か SEC_RESERVE (ページを予約だけで始める) を組める。PAGE_NOACCESS・0・大きさ 0・SEC_RESERVE|SEC_COMMIT・SEC_NOCACHE・PAGE_GUARD は ERROR_INVALID_PARAMETER、SEC_IMAGE は ERROR_BAD_EXE_FORMAT で NULL。大きさはページへ切り上げて使える。同じ名前の写像があれば大きさと保護を見ずにその新しいハンドルで ERROR_ALREADY_EXISTS、同じ名前のイベント・mutex・セマフォがあれば ERROR_INVALID_HANDLE で NULL。名前は最後のハンドルが閉じると消え、写像は見え方が残る間は生きる。ファイルのハンドルなら、読めるハンドルの PAGE_READONLY・PAGE_WRITECOPY で、ファイルの先頭から指定の大きさ (0 は全体) を見せる写像を作る。最後のページの残りはファイルの続きか 0。WriteFile で書いた内容も見える。空のファイルの全体は ERROR_FILE_INVALID、ファイルより大きければ ERROR_NOT_ENOUGH_MEMORY、読めないハンドルと実行する保護は ERROR_ACCESS_DENIED、無いハンドルとイベントは ERROR_INVALID_HANDLE で NULL。"
+unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::FileBackedMapping", "Kernel32Case::MappingOfOtherHandle", "Kernel32Case::FileMappingReadFailed", "Kernel32Case::FileMappingOutOfResources", "Kernel32Case::MappingOver4GiB", "Kernel32Case::UnmeasuredSectionProtect", "Kernel32Case::RefusedSpecForExistingName"]
+verified = ["filemapro.golden: empty.whole:, empty.sized:, empty.copy:, whole:, smaller:, equal:, larger:, larger.copy:, larger.high:, reserve:, commit:, noaccess:, execute_read:, writer.readonly:, writer.writecopy:, reader.readonly:, reader.writecopy:, reader.readwrite:, reader.execute:, closed.readonly:, event.readonly:, named.create:, named.again:, named.pagefile:", "filemap.golden: create.rw:, create.zero:, create.readonly:, create.writecopy:, create.exec_rw:, create.exec_read:, create.noaccess:, create.zero_protect:, create.commit:, create.unaligned:, create.null_file:, named.first:, named.again:, named.again_readonly:, named.event_clash:, reserve.create:", "filemap2.golden: flags.image:, flags.nocache:, flags.guard:, flags.reserve_commit:, flags.reserve_readonly:, views_only.create.ok"]
+
+[[api]]
+module = "kernel32"
+name = "CreateFileMappingW"
+contract = "名前が UTF-16 の CreateFileMappingA。"
+unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::FileBackedMapping", "Kernel32Case::MappingOfOtherHandle", "Kernel32Case::FileMappingReadFailed", "Kernel32Case::FileMappingOutOfResources", "Kernel32Case::MappingOver4GiB", "Kernel32Case::UnmeasuredSectionProtect", "Kernel32Case::RefusedSpecForExistingName"]
+verified = ["filemapro.golden: wide.create:, wide.view:, wide.last"]
 
 [[api]]
 module = "kernel32"
@@ -6134,14 +6160,14 @@ verified = ["critsec.golden: deleted.debug_info, deleted.lock_count, deleted.rec
 [[api]]
 module = "kernel32"
 name = "DeleteFileA"
-contract = "ファイルを消して TRUE を返す (成功は最後のエラーを変えない)。ディレクトリなら ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで開いていれば ERROR_SHARING_VIOLATION で FALSE。ドライブの根と `.` は ERROR_ACCESS_DENIED。名前は CreateDirectoryA と同じ。読み取り専用のファイルは ERROR_ACCESS_DENIED で消さない (隠し・システムは消す)。"
+contract = "ファイルを消して TRUE を返す (成功は最後のエラーを変えない)。ディレクトリなら ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで開いていれば ERROR_SHARING_VIOLATION で FALSE。ドライブの根と `.` は ERROR_ACCESS_DENIED。名前は CreateDirectoryA と同じ。読み取り専用のファイルは ERROR_ACCESS_DENIED で消さない (隠し・システムは消す)。写像が残っていても消し、見え方の中身は残る。"
 unsupported = [
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::PathWithoutName",
     "Kernel32Case::OpenedWithShareDelete",
 ]
-verified = ["folders.golden: delete.open, delete.directory, delete.file, delete.again, delete.missing_parent", "mmiowide.golden: narrow.delete.folder"]
+verified = ["filemapro.golden: delete:", "folders.golden: delete.open, delete.directory, delete.file, delete.again, delete.missing_parent", "mmiowide.golden: narrow.delete.folder"]
 
 [[api]]
 module = "kernel32"
@@ -7354,9 +7380,9 @@ verified = ["findres.golden: named.load, lock.null, lock.null.error"]
 [[api]]
 module = "kernel32"
 name = "MapViewOfFile"
-contract = "写像の位置 (64 KiB の倍数) から大きさ (0 は写像の終わりまで) をページへ切り上げた見え方を、利用者の範囲の 64 KiB に揃った最も低い空きへ置いて先頭を返し、最後のエラーは変えない。同じ写像の見え方は内容を共有する。アクセス 0 は PAGE_NOACCESS、WRITE (と ALL_ACCESS) は読み書き、READ は読むだけ、COPY だけは書くまで共有 (書いたページだけが自分のものになり、以後は他の見え方の書き込みが見えない)、EXECUTE を組めば実行も。読むだけ・書くまで共有の写像と読むだけのハンドルへの書く見え方、実行できない写像への実行の見え方は ERROR_ACCESS_DENIED。揃っていない位置は ERROR_MAPPED_ALIGNMENT、写像を越える位置か範囲は ERROR_ACCESS_DENIED、NULL のハンドルは ERROR_INVALID_HANDLE で NULL。"
+contract = "写像の位置 (64 KiB の倍数) から大きさ (0 は写像の終わりまで) をページへ切り上げた見え方を、利用者の範囲の 64 KiB に揃った最も低い空きへ置いて先頭を返し、最後のエラーは変えない。同じ写像の見え方は内容を共有する。アクセス 0 は PAGE_NOACCESS、WRITE (と ALL_ACCESS) は読み書き、READ は読むだけ、COPY だけは書くまで共有 (書いたページだけが自分のものになり、以後は他の見え方の書き込みが見えない)、EXECUTE を組めば実行も。読むだけ・書くまで共有の写像と読むだけのハンドルへの書く見え方、実行できない写像への実行の見え方は ERROR_ACCESS_DENIED。揃っていない位置は ERROR_MAPPED_ALIGNMENT、写像を越える位置か範囲は ERROR_ACCESS_DENIED、NULL のハンドルは ERROR_INVALID_HANDLE で NULL。ファイルを裏にする写像では、大きさは切り上げずに確かめる (写像の大きさを越えれば ERROR_ACCESS_DENIED)。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::MapViewOfOtherHandle", "Kernel32Case::UnmeasuredViewAccess", "Kernel32Case::MappingOver4GiB", "Kernel32Case::UnmeasuredViewSpan", "Kernel32Case::AddressOutsideUserRange"]
-verified = ["filemap.golden: view.write:, view.read:, view.copy:, view.offset:, view.offset_page:, view.offset_end:, view.offset_past:, view.too_long:, view.odd_size:, view.zero_access:, view.execute:, view.null_handle:, readonly.write:, readonly.copy:, readonly.read:, writecopy.write:, writecopy.copy:", "filemap2.golden: rw.zero:, rw.all:, rw.read_write:, rw.copy_write:, rw.copy_read:, xrw.read:, xrw.write:, xrw.read_execute:, xrw.write_execute:, xrw.copy:, xrw.copy_execute:, xrw.all:, xr.read:, xr.read_execute:, xr.write:, xr.copy:, wc.read:, wc.all:, open.read.view_write:, open.read.view_copy:, open.read.view_read:, open.copy.view_copy:, open.copy.view_read:"]
+verified = ["filemapro.golden: whole.view:, whole.offset:, whole.part:, whole.past_end_in_page:, whole.page_rounded:, whole.too_long:, whole.offset_past:, whole.write_view:, whole.all:, whole.execute:, whole.copy:, reserve.view:, smaller.view:, same.view_sees, same.private_page_sees, same.view_sees_past_end, same.again.past_end, same.copy_again.forgets, named.after_close:", "filemap.golden: view.write:, view.read:, view.copy:, view.offset:, view.offset_page:, view.offset_end:, view.offset_past:, view.too_long:, view.odd_size:, view.zero_access:, view.execute:, view.null_handle:, readonly.write:, readonly.copy:, readonly.read:, writecopy.write:, writecopy.copy:", "filemap2.golden: rw.zero:, rw.all:, rw.read_write:, rw.copy_write:, rw.copy_read:, xrw.read:, xrw.write:, xrw.read_execute:, xrw.write_execute:, xrw.copy:, xrw.copy_execute:, xrw.all:, xr.read:, xr.read_execute:, xr.write:, xr.copy:, wc.read:, wc.all:, open.read.view_write:, open.read.view_copy:, open.read.view_read:, open.copy.view_copy:, open.copy.view_read:"]
 
 [[api]]
 module = "kernel32"
@@ -7368,26 +7394,28 @@ verified = ["filemap.golden: placed.free:, placed.busy:, placed.unaligned:", "fi
 [[api]]
 module = "kernel32"
 name = "MoveFileA"
-contract = "ファイルかディレクトリ (中のものごと) の名前を変えて TRUE を返す (成功は最後のエラーを変えない)。同じ名前と大文字と小文字だけ違う名前も TRUE (綴りが変わる)。先が在れば (ファイルでもディレクトリでも) ERROR_ALREADY_EXISTS、元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで元を開いていれば ERROR_SHARING_VIOLATION、ディレクトリの中のファイルを開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED、ディレクトリを自分の下へ移すなら ERROR_INVALID_PARAMETER で FALSE。FILE_SHARE_DELETE で開いたハンドルは移った先を指したまま。FILE_ATTRIBUTE_TEMPORARY は移った先に残る。名前は CreateFileA と同じ。移したファイルは FILE_ATTRIBUTE_ARCHIVE を足した属性を持ち、ディレクトリは属性を変えない (読み取り専用のファイルとディレクトリも移す)。"
+contract = "ファイルかディレクトリ (中のものごと) の名前を変えて TRUE を返す (成功は最後のエラーを変えない)。同じ名前と大文字と小文字だけ違う名前も TRUE (綴りが変わる)。先が在れば (ファイルでもディレクトリでも) ERROR_ALREADY_EXISTS、元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで元を開いていれば ERROR_SHARING_VIOLATION、ディレクトリの中のファイルを開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED、ディレクトリを自分の下へ移すなら ERROR_INVALID_PARAMETER で FALSE。FILE_SHARE_DELETE で開いたハンドルは移った先を指したまま。FILE_ATTRIBUTE_TEMPORARY は移った先に残る。名前は CreateFileA と同じ。移したファイルは FILE_ATTRIBUTE_ARCHIVE を足した属性を持ち、ディレクトリは属性を変えない (読み取り専用のファイルとディレクトリも移す)。写像が残っていても移す。"
 unsupported = [
+    "Kernel32Case::MoveAroundMapping",
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::PathWithoutName",
 ]
-verified = ["movecopy.golden: move.absent, move.exists, move.missing, move.same, move.case, move.no_dir, move.dir, move.into_dir_name, move.into_dir, move.back, move.open_source, move.open_shared_delete, move.shared_back, move.dir_onto_file, move.dir_onto_dir, move.dir_into_itself, move.dir_back, move.dir_open_inside, move.dir_open_inside_shared_delete, move.temporary"]
+verified = ["filemapro.golden: move:", "movecopy.golden: move.absent, move.exists, move.missing, move.same, move.case, move.no_dir, move.dir, move.into_dir_name, move.into_dir, move.back, move.open_source, move.open_shared_delete, move.shared_back, move.dir_onto_file, move.dir_onto_dir, move.dir_into_itself, move.dir_back, move.dir_open_inside, move.dir_open_inside_shared_delete, move.temporary"]
 
 [[api]]
 module = "kernel32"
 name = "MoveFileExA"
-contract = "旗 0 は MoveFileA と同じ。MOVEFILE_REPLACE_EXISTING は先に在るファイルを置き換え (ディレクトリでファイルを置き換えることもでき)、先がディレクトリなら ERROR_ACCESS_DENIED、置き換える先を開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED で FALSE、先が無ければ移す。MOVEFILE_COPY_ALLOWED・MOVEFILE_WRITE_THROUGH・0x100 は答えを変えない。読み取り専用のファイルは置き換えず ERROR_ACCESS_DENIED (隠しは置き換える)。"
+contract = "旗 0 は MoveFileA と同じ。MOVEFILE_REPLACE_EXISTING は先に在るファイルを置き換え (ディレクトリでファイルを置き換えることもでき)、先がディレクトリなら ERROR_ACCESS_DENIED、置き換える先を開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED で FALSE、先が無ければ移す。MOVEFILE_COPY_ALLOWED・MOVEFILE_WRITE_THROUGH・0x100 は答えを変えない。読み取り専用のファイルは置き換えず ERROR_ACCESS_DENIED (隠しは置き換える)。写像が残るファイルも置き換え、見え方の中身は残る。"
 unsupported = [
+    "Kernel32Case::MoveAroundMapping",
     "Kernel32Case::MoveFlagsUnmeasured",
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::PathWithoutName",
     "Kernel32Case::ReplaceClosedAwaitingRequests",
 ]
-verified = ["movecopy.golden: ex.zero_exists, ex.unknown_flag, ex.copy_allowed, ex.replace_onto_dir, ex.replace, ex.replace_open_target, ex.replace_missing_target, ex.dir_onto_dir_replace, ex.dir_replace_missing, ex.dir_onto_file_replace, ex.replace_open_target_shared_delete, ex.flags_three, ex.copy_allowed_ok, ex.write_through, ex.replace_temporary"]
+verified = ["filemapro.golden: replace:", "movecopy.golden: ex.zero_exists, ex.unknown_flag, ex.copy_allowed, ex.replace_onto_dir, ex.replace, ex.replace_open_target, ex.replace_missing_target, ex.dir_onto_dir_replace, ex.dir_replace_missing, ex.dir_onto_file_replace, ex.replace_open_target_shared_delete, ex.flags_three, ex.copy_allowed_ok, ex.write_through, ex.replace_temporary"]
 
 [[api]]
 module = "kernel32"
@@ -7549,6 +7577,20 @@ verified = ["curdirw.golden: rmdir.kana, rmdir.kana_again, rmdir.missing_parent,
 
 [[api]]
 module = "kernel32"
+name = "RemoveVectoredContinueHandler"
+contract = "番号の続ける時のハンドラを一覧から外して TRUE、NULL・外した番号・例外のハンドラの番号は FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["vectored.golden: continue.crossed.continue_removed, continue.stop_again.continue_removed, continue.null.continue_removed"]
+
+[[api]]
+module = "kernel32"
+name = "RemoveVectoredExceptionHandler"
+contract = "番号の例外のハンドラを一覧から外して TRUE、NULL・外した番号・続ける時のハンドラの番号は FALSE。最後のエラーは変えない。呼ばれている間に自分も他も外せる。"
+unsupported = []
+verified = ["vectored.golden: order.b_again.removed, order.null.removed, order.without_b, continue.crossed.removed, change.self_trail, change.next_trail, change.before_trail"]
+
+[[api]]
+module = "kernel32"
 name = "ResetEvent"
 contract = "イベントを非通知状態にして TRUE (最後のエラーは変えない、既に非通知でも TRUE)。イベント以外のハンドルと閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
@@ -7611,9 +7653,9 @@ verified = ["curdirw.golden: set.sub, now.sub, set.up, now.up, set.slash, now.sl
 [[api]]
 module = "kernel32"
 name = "SetEndOfFile"
-contract = "ファイルの長さを今の位置にする (縮めるか 0 で伸ばす)。位置は動かさず、成功しても最後のエラーは変えずに TRUE。書けない (読むだけの) ハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で FALSE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::ResizeConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
-verified = ["setend.golden: shrink, same, grow, read, readonly, closed, bad", "filelock.golden: cut.b, cut.size"]
+contract = "ファイルの長さを今の位置にする (縮めるか 0 で伸ばす)。位置は動かさず、成功しても最後のエラーは変えずに TRUE。書けない (読むだけの) ハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で FALSE。ファイルを裏にする写像が残るファイルを写像の大きさより縮めるなら ERROR_USER_MAPPED_FILE で FALSE。"
+unsupported = ["Kernel32Case::CutBehindMapping", "CoreCase::PseudoHandle", "Kernel32Case::ResizeConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
+verified = ["filemapro.golden: held_mapping, held_view, held_copy_view, shrink:, same_size:, extend:, zero:", "setend.golden: shrink, same, grow, read, readonly, closed, bad", "filelock.golden: cut.b, cut.size"]
 
 [[api]]
 module = "kernel32"
@@ -7872,15 +7914,16 @@ verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc
 [[api]]
 module = "kernel32"
 name = "WriteFile"
-contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない)、読めないバッファはファイルへなら ERROR_INVALID_USER_BUFFER、コンソールへなら ERROR_NOACCESS (錠を先に確かめる)。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。"
+contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない)、読めないバッファはファイルへなら ERROR_INVALID_USER_BUFFER、コンソールへなら ERROR_NOACCESS (錠を先に確かめる)。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。同じファイルを裏にする写像の見え方にも、書いた内容が見える。"
 unsupported = [
+    "Kernel32Case::MappedFileWriteFailed",
     "Kernel32Case::OverlappedGiven",
     "Kernel32Case::NoOverlappedNoCountOut",
     "CoreCase::PseudoHandle",
     "Kernel32Case::ConsoleInput",
     "Kernel32Case::ConcurrentSyncReadWrite",
 ]
-verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text", "filelock.golden: write.a, write.b.locked, write.b.over, write.b.empty, write.b.free, end.write.b", "writethru.golden: new.wrote, over.wrote, empty.wrote, append.wrote, truncate.wrote"]
+verified = ["filemapro.golden: same.view_sees, same.view_sees2, same.shared_page_sees, same.view_sees_past_end", "headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text", "filelock.golden: write.a, write.b.locked, write.b.over, write.b.empty, write.b.free, end.write.b", "writethru.golden: new.wrote, over.wrote, empty.wrote, append.wrote, truncate.wrote"]
 
 [[api]]
 module = "kernel32"
@@ -8996,6 +9039,13 @@ verified = ["urlgridw.golden: (全ての行)", "urlcharsw.golden: (全ての行)
 
 [[api]]
 module = "user32"
+name = "AddClipboardFormatListener"
+contract = "窓を知らせる窓に足して TRUE (最後のエラーは変えない)。もう足した窓は ERROR_INVALID_PARAMETER、無い窓と NULL は ERROR_INVALID_WINDOW_HANDLE で FALSE。クリップボードの中身が変わって閉じると、後に足した窓から順に WM_CLIPBOARDUPDATE (wParam は形式の数) が投函される。"
+unsupported = []
+verified = ["clipboard.golden: listener.add, listener.add_again", "clipboard2.golden: listen.dead, listen.null, listen.first, listen.second"]
+
+[[api]]
+module = "user32"
 name = "AdjustWindowRect"
 contract = "拡張の様式を 0 にした AdjustWindowRectEx と同じ。"
 unsupported = ["User32Case::UnmeasuredStyleFrame", "Kernel32Case::UnreadablePlace", "User32Case::UnwritablePlace", "User32Case::FirstSharedMetricsCall"]
@@ -9028,6 +9078,13 @@ name = "CallWindowProcA"
 contract = "手続きを (hWnd, Msg, wParam, lParam) で呼んでその値を返す。ウィンドウを確かめず、最後のエラーを変えない。"
 unsupported = ["User32Case::NullWindowProc", "User32Case::WideClass"]
 verified = ["ovlstatic.golden: proc"]
+
+[[api]]
+module = "user32"
+name = "ChangeClipboardChain"
+contract = "鎖の頭の窓を外すなら次の窓を頭にして TRUE。他の窓なら頭へ WM_CHANGECBCHAIN (外す窓、次の窓) を送った答え、頭が無ければ FALSE (最後のエラーは変えない)。無い窓は ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = ["User32Case::MissingWindow", "User32Case::MessageToOtherThreadWindow"]
+verified = ["clipboard.golden: viewer.change", "clipboard2.golden: chain.remove_first, chain.remove_missing, chain.remove_second, chain.remove_last, chain.remove_none, chain.change_dead"]
 
 [[api]]
 module = "user32"
@@ -9145,6 +9202,13 @@ verified = ["dxutwin.golden: clip"]
 
 [[api]]
 module = "user32"
+name = "CloseClipboard"
+contract = "開いたスレッドが閉じて TRUE (最後のエラーは変えない)。中身が変わっていれば、文字の形式があれば CF_LOCALE (無ければ) と無い文字の形式を CF_TEXT・CF_OEMTEXT・CF_UNICODETEXT の順に足し (足すたびに通し番号が一つ進む)、見る窓に WM_DRAWCLIPBOARD (wParam は持ち主) を送り、知らせる窓に WM_CLIPBOARDUPDATE を投函する。開いていないか別のスレッドが開いていれば ERROR_CLIPBOARD_NOT_OPEN で FALSE。"
+unsupported = ["User32Case::MessageToOtherThreadWindow", "ClipboardCase::ThreadEnded"]
+verified = ["clipboard.golden: closed.close, null.close, null.close_again, first.close, first.close_sequence, thread.close", "clipboard2.golden: close"]
+
+[[api]]
+module = "user32"
 name = "CopyAcceleratorTableA"
 contract = "入れ物が NULL (数 0) なら行の数を返す。他は min(数, 行の数) の行を ACCEL (fVirt は表の終わりの印 0x80 を除く。fVirt の後の詰め物は書かない) で書いてその数を返す。最後のエラーは変えない。"
 unsupported = ["User32Case::NotLoadedAccelerator", "User32Case::RowCount", "User32Case::NullBufferNonzeroCount", "User32Case::BufferNonPositiveCount", "User32Case::UnwritableBuffer"]
@@ -9156,6 +9220,13 @@ name = "CopyRect"
 contract = "矩形を複写する。NULL なら FALSE。"
 unsupported = ["User32Case::UnreadableRect", "User32Case::UnwritableRect"]
 verified = ["gdirect.golden: copyrect"]
+
+[[api]]
+module = "user32"
+name = "CountClipboardFormats"
+contract = "開いていなくても、形式の数。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: closed.count"]
 
 [[api]]
 module = "user32"
@@ -9400,6 +9471,13 @@ verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.go
 
 [[api]]
 module = "user32"
+name = "EmptyClipboard"
+contract = "前の持ち主に WM_DESTROYCLIPBOARD を送ってから、中身を空にして置いた手と作った手を解放し、開いた窓を持ち主 (NULL で開いたなら無し) にして TRUE (最後のエラーは変えない)。通し番号は一つ進む。開いていなければ ERROR_CLIPBOARD_NOT_OPEN で FALSE。"
+unsupported = ["ClipboardCase::OtherProcess", "User32Case::MessageToOtherThreadWindow"]
+verified = ["clipboard.golden: closed.empty, null.empty, null.owner, first.empty, first.empty_sequence, first.empty_again, first.owner, thread.empty"]
+
+[[api]]
+module = "user32"
 name = "EnableMenuItem"
 contract = "CheckMenuItem と同じく探した項目の灰色 (MF_GRAYED) と選べない (MF_DISABLED) を旗のとおりにし (MF_ENABLED は両方を外す。MF_CHECKED は見ない)、前の二つの和を返す。無い番号と範囲の外の位置は -1 で最後のエラーを変えない。メニューでないハンドルは -1 と ERROR_INVALID_MENU_HANDLE。"
 unsupported = ["User32Case::OtherMenuFlags", "User32Case::IndexOver16Bits", "User32Case::NegativePosition", "User32Case::MarkMenuBarItem", "User32Case::DestroyedMenu"]
@@ -9425,6 +9503,13 @@ name = "EndPaint"
 contract = "BeginPaint か GetDC のそのウィンドウの DC を消して TRUE (ウィンドウの持つ DC は消さずに、描ける範囲をクライアントの全体へ戻す)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。hdc が NULL なら何もせずに TRUE で、最後のエラーは ERROR_DC_NOT_FOUND。もう返した DC なら何もせずに TRUE で、最後のエラーは変えない。更新の領域は変えない。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::OtherWindowBeginPaintDc", "User32Case::DcNotFromBeginPaint"]
 verified = ["gui.golden: paint.end", "owndc.golden: own.paint.end", "endstray.golden: end, outside, end.again, window, destroy"]
+
+[[api]]
+module = "user32"
+name = "EnumClipboardFormats"
+contract = "開いたスレッドに、置いた順 (足した形式は最後) の次の形式を返す (0 なら最初)。終わりか、無い形式の次は最後のエラーを 0 にして 0。開いていなければ ERROR_CLIPBOARD_NOT_OPEN で 0。"
+unsupported = []
+verified = ["clipboard.golden: closed.enum", "clipboard2.golden: enum.missing, reopened.enum"]
 
 [[api]]
 module = "user32"
@@ -9571,6 +9656,41 @@ name = "GetClientRect"
 contract = "左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["User32Case::UnwritablePlace"]
 verified = ["frame.golden: sdl, placed, client.gone"]
+
+[[api]]
+module = "user32"
+name = "GetClipboardData"
+contract = "置いた形式は置いた手、閉じるときに足した形式は取るたびに作る新しい動かせるブロックの手を返し、最後のエラーは 0。遅い描画の形式 (か、作る元が遅い描画) なら持ち主に WM_RENDERFORMAT を送ってから取る。無い形式は ERROR_NOT_FOUND、開いていなければ ERROR_CLIPBOARD_NOT_OPEN で NULL。CF_TEXT と CF_UNICODETEXT は CF_LOCALE の ANSI コードページで大きさの全てを変換し、CF_TEXT と CF_OEMTEXT は機械のコードページの CharToOemA・OemToCharA と同じ写しで最初の 0 まで写し、CF_OEMTEXT から CF_UNICODETEXT は CF_TEXT を経る。最後の字は 0。足した CF_LOCALE は入力の言語で、二度目からは同じ手。WM_RENDERFORMAT で描かなければ最後のエラーを 0 にして NULL。"
+unsupported = ["ClipboardCase::OtherProcess", "User32Case::MessageToOtherThreadWindow", "ClipboardCase::Locale", "ClipboardCase::UnmeasuredChar"]
+verified = ["clipboard.golden: closed.get, first.get_empty, first.get_is_handle, first.missing, first.zero, delayed.get, delayed.get_again, delayed.other_custom, thread.get", "clipboard2.golden: reopened.is_placed, reopened.same, reopened.unicode_same, reopened.locale_same, third.same"]
+
+[[api]]
+module = "user32"
+name = "GetClipboardFormatNameA"
+contract = "登録した形式の名前を、大きさに収まるだけ 0 を付けて書き、字の数を返す (最後のエラーは変えない)。0xC000 より小さい番号は ERROR_INVALID_PARAMETER、登録していない番号は ERROR_INVALID_HANDLE、大きさ 0 と 1 は ERROR_INSUFFICIENT_BUFFER で、何も書かずに 0。"
+unsupported = ["User32Case::BufferNonPositiveCount"]
+verified = ["clipboard.golden: name.length, name.short, name.standard, name.unknown", "clipboard2.golden: name.size_zero, name.size_one, name.zero"]
+
+[[api]]
+module = "user32"
+name = "GetClipboardOwner"
+contract = "開いていなくても、最後に空にした窓。NULL で開いて空にしたか、その窓を壊したなら NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: null.owner, first.owner_before, first.owner, first.owner_closed, reopen.owner, delayed.destroyed_owner"]
+
+[[api]]
+module = "user32"
+name = "GetClipboardSequenceNumber"
+contract = "通し番号。空にする・置く・閉じるときに形式を足すたびに一つずつ、持ち主を壊して描いていない形式を外すと一つ進む (取るのと、WM_RENDERFORMAT で描くのは進めない)。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: null.sequence, first.empty_sequence, first.replace_sequence, first.close_sequence", "clipboard2.golden: close, get"]
+
+[[api]]
+module = "user32"
+name = "GetClipboardViewer"
+contract = "鎖の頭の見る窓。無いか壊したなら NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: viewer.current, viewer.after", "clipboard2.golden: chain.head, chain.head_after, chain.head_empty, chain.head_null, chain.head_destroyed"]
 
 [[api]]
 module = "user32"
@@ -9735,10 +9855,24 @@ verified = ["monitors.golden: info.40, info.72, info.0, info.39, info.44, info.7
 
 [[api]]
 module = "user32"
+name = "GetOpenClipboardWindow"
+contract = "開いた窓。開いていないか NULL で開いたか、開いた窓を壊したなら NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: closed.open_window, null.open_window, first.open_window, first.open_window_closed, destroyed_open.window, thread.open_window"]
+
+[[api]]
+module = "user32"
 name = "GetParent"
 contract = "子は親 (ダイアログの子のコントロール)、持ち主のあるポップアップは持ち主、持ち主のある重なるウィンドウと持ち主の無いウィンドウは NULL (最後のエラーは変えない)。無いウィンドウは NULL と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = []
 verified = ["sdlwindow.golden: parent, parent.gone", "ownedpop.golden: popup parent", "dlgowner.golden: parent"]
+
+[[api]]
+module = "user32"
+name = "GetPriorityClipboardFormat"
+contract = "開いていなくても、一覧の最初の在る形式。無ければ (数 0 も) -1、クリップボードが空なら 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: priority.second, priority.none", "clipboard2.golden: priority.empty, priority.count_zero"]
 
 [[api]]
 module = "user32"
@@ -9872,6 +10006,13 @@ name = "InvertRect"
 contract = "論理の矩形の画素をビットごとに反転する (右と下の端は含まない)。左右・上下が逆なら正規化する。DC が NULL なら FALSE。"
 unsupported = ["User32Case::UnreadableRect", "Gdi32Case::NotDc"]
 verified = ["gdiframe.golden: invert, i0, i1, i2, invert.inv, ip, null.inv"]
+
+[[api]]
+module = "user32"
+name = "IsClipboardFormatAvailable"
+contract = "開いていなくても、形式が在れば (遅い描画と足した形式も) TRUE、無ければ FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: closed.available, null.closed_available, null.closed_unicode, null.closed_other, delayed.available, thread.available", "clipboard2.golden: available.zero"]
 
 [[api]]
 module = "user32"
@@ -10122,6 +10263,13 @@ verified = ["gdirect.golden: offset, or"]
 
 [[api]]
 module = "user32"
+name = "OpenClipboard"
+contract = "開いて TRUE (最後のエラーは変えない)。同じスレッドが同じ窓 (NULL も) で開き直しても TRUE。別の窓か別のスレッドが開いていれば ERROR_ACCESS_DENIED、無い窓は ERROR_INVALID_WINDOW_HANDLE で FALSE。開いた窓かスレッドが無くなれば閉じる。ホストのクリップボードとは繋がっていない。"
+unsupported = ["User32Case::OtherThreadsWindow"]
+verified = ["clipboard.golden: null.open, null.again, null.with_window, first.open, first.other_window, gone.open, destroyed_open.other, thread.open, thread.after_exit"]
+
+[[api]]
+module = "user32"
 name = "PostMessageA"
 contract = "ウィンドウの持ち主のスレッドの列 (hwnd が NULL なら呼んだスレッドの列) の後ろへ積み、待っている GetMessageA を起こして TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。WM_USER より下は番号ごとに、そのまま積む、文字のメッセージなら wParam の下位だけを積む、ポインタを渡すメッセージなら FALSE と ERROR_MESSAGE_SYNC_ONLY のどれか。0x20000 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = ["User32Case::Broadcast", "User32Case::PostedHandleMessage", "User32Case::PostedPointer", "User32Case::PostedWideText"]
@@ -10184,6 +10332,13 @@ verified = ["delphiapp.golden: format.high, format.again, format.message, format
 
 [[api]]
 module = "user32"
+name = "RegisterClipboardFormatW"
+contract = "RegisterClipboardFormatA と同じ表から番号を取る: 同じ名前には同じ番号。最後のエラーは変えない。"
+unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow"]
+verified = ["clipboard.golden: name.wide_same"]
+
+[[api]]
+module = "user32"
 name = "RegisterWindowMessageA"
 contract = "0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返す (最後のエラーは変えない)。空の名前は最後のエラーを変えずに 0。番号はクラスのアトムと同じ user32 の表から取る。"
 unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
@@ -10202,6 +10357,13 @@ name = "ReleaseDC"
 contract = "CreateDCA の表示の装置の DC (hWnd が NULL) は、作ったままなら残して 1、DeleteDC の後なら 0 と ERROR_DC_NOT_FOUND。hWnd が NULL かデスクトップのウィンドウの画面の DC は消して 1 を返す。デスクトップのウィンドウへ返した後の DC を返すと最後のエラーを変えずに 0。GetDC の DC を消して 1 を返す (ウィンドウの持つ DC は消さずに 1)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。そのウィンドウへ最後に返した DC は最後のエラーを変えずに 0。"
 unsupported = ["User32Case::BeginPaintDc", "User32Case::OtherWindowDc", "User32Case::DcNotFromGetDc", "User32Case::ReleasedDisplayDc", "User32Case::DesktopDisplayDc"]
 verified = ["deskdc.golden: release, release.again, release.null", "createdc.golden: display.release, lower.release_after_delete", "screen.golden: release", "gui.golden: release, direct.release, apart.release", "owndc.golden: own.release, own.release.second, own.release.selected, plain.release.first, plain.release.second", "endstray.golden: release, release.error", "otherwin.golden: releasedc"]
+
+[[api]]
+module = "user32"
+name = "RemoveClipboardFormatListener"
+contract = "知らせる窓から外して TRUE (最後のエラーは変えない)。足していない窓は ERROR_INVALID_PARAMETER、無い窓は ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = []
+verified = ["clipboard.golden: listener.remove, listener.remove_again", "clipboard2.golden: listen.remove_dead"]
 
 [[api]]
 module = "user32"
@@ -10301,6 +10463,20 @@ name = "SetClassLongA"
 contract = "GCL_HICON はクラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする (成功しても)。GCL_STYLE はクラスの様式を替えて前の様式を返し、最後のエラーは変えない。替えた様式は同じクラスの全てのウィンドウと GetClassInfoA から見える。"
 unsupported = ["User32Case::OtherClassIndex", "User32Case::UnmeasuredClassStyle", "User32Case::UnmeasuredNullIcon", "User32Case::UnmeasuredMissingWindow", "User32Case::WindowWithoutClass"]
 verified = ["delphiapp.golden: classicon.set, classicon.after", "classstyle.golden: set, info"]
+
+[[api]]
+module = "user32"
+name = "SetClipboardData"
+contract = "手を置いて同じ手を返す。最後のエラーは、動かせるブロックなら 0、固定のブロックなら変えない。在る形式はその場所で替えて前の手を解放し、無ければ最後に足す。文字の形式は中身の最後の字 (CF_UNICODETEXT は最後の 2 バイト) を 0 にする。NULL は遅い描画の形式にして、最後のエラーを変えずに 0。通し番号は一つ進む。形式 0 と、開いていないときは ERROR_CLIPBOARD_NOT_OPEN で 0。"
+unsupported = ["ClipboardCase::OtherProcess", "ClipboardCase::Picture", "ClipboardCase::DelayedWithoutOwner", "ClipboardCase::ShortText", "Kernel32Case::MoveablePointerAsHandle", "Kernel32Case::NotGlobalBlock", "Kernel32Case::DiscardedMoveableBlock"]
+verified = ["clipboard.golden: closed.set, null.set, first.set_is_handle, first.replace, wide.set, wide.custom, wide.fixed, wide.private, reopen.set_not_owner, raw.set, raw.text, delayed.set, delayed.set_custom", "clipboard2.golden: set.zero, replaced.is_new"]
+
+[[api]]
+module = "user32"
+name = "SetClipboardViewer"
+contract = "窓を鎖の頭にして WM_DRAWCLIPBOARD (wParam は持ち主) を送り、知らせる窓に WM_CLIPBOARDUPDATE を投函して、前の頭を返す (最後のエラーは変えない)。NULL なら投函だけする。開いて変えた後なら、閉じるときの知らせと文字の形式の追加は無くなる。無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。"
+unsupported = ["User32Case::OtherThreadsWindow"]
+verified = ["clipboard.golden: viewer.previous", "clipboard2.golden: chain.first, chain.second, chain.set_null, chain.set_dead, chain.set_dying"]
 
 [[api]]
 module = "user32"
@@ -10480,14 +10656,14 @@ verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showfra
 module = "user32"
 name = "ShutdownBlockReasonCreate"
 contract = "ウィンドウに終了を止める理由を持たせて TRUE (持っていても TRUE)。最後のエラーを変えない。ウィンドウが無ければ FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::OtherThreadWindow", "User32Case::UnmeasuredShutdownReason"]
+unsupported = ["User32Case::OtherThreadsWindow", "User32Case::UnmeasuredShutdownReason"]
 verified = ["shutblock.golden: create returned, create.again returned, create.null returned, create.destroyed returned"]
 
 [[api]]
 module = "user32"
 name = "ShutdownBlockReasonDestroy"
 contract = "ウィンドウの終了を止める理由を除いて TRUE (最後のエラーを変えない)。理由が無ければ FALSE と ERROR_INVALID_PARAMETER、ウィンドウが無ければ FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::OtherThreadWindow"]
+unsupported = ["User32Case::OtherThreadsWindow"]
 verified = ["shutblock.golden: destroy.before returned, destroy returned, destroy.again returned, destroy.null returned, destroy.destroyed returned"]
 
 [[api]]
@@ -10536,7 +10712,7 @@ verified = ["track.golden: query.idle, track.outside, query.outside, track.insid
 module = "user32"
 name = "TranslateAcceleratorA"
 contract = "MSG が WM_KEYDOWN・WM_SYSKEYDOWN・WM_CHAR でなければ 0 (表もウィンドウも見ない)。表でない値 (NULL も) は 0 と ERROR_INVALID_ACCEL_HANDLE。ウィンドウが NULL なら 0。修飾のキーを押していなければ、修飾 (FSHIFT・FCONTROL・FALT) の無い行のうち FVIRTKEY の行は WM_KEYDOWN・WM_SYSKEYDOWN の仮想キーに、他の行は WM_CHAR の文字に合う最初の行の番号を、渡したウィンドウ (MSG のウィンドウでなく) へ送る: メニューに無ければ WM_COMMAND (MAKEWPARAM(番号, 1), 0) だけ、最上段の項目なら WM_INITMENU (メニュー) の後に WM_COMMAND、ポップアップの中 (入れ子も) なら WM_INITMENU、最上段のポップアップの WM_INITMENUPOPUP (サブメニュー, 最上段の位置)、灰色でなければ WM_COMMAND、WM_UNINITMENUPOPUP (サブメニュー, 0) を送って 1。合わなければ 0。どれも他に最後のエラーは変えない。"
-unsupported = ["User32Case::UnreadableMsg", "User32Case::SysChar", "User32Case::NonTableValueNullWindow", "User32Case::NotWindowValue", "User32Case::OtherThreadWindow", "User32Case::ModifierHeldByThread", "User32Case::KeyMatchingSwappedRow", "User32Case::SystemMenuIndex", "User32Case::DisabledOrMinimized", "User32Case::WhileCaptured", "User32Case::DestroyedWindowMenu", "User32Case::GrayTopItem", "User32Case::GrayItemInPopup", "User32Case::TooManyItems", "User32Case::MenuChangedByNotification"]
+unsupported = ["User32Case::UnreadableMsg", "User32Case::SysChar", "User32Case::NonTableValueNullWindow", "User32Case::NotWindowValue", "User32Case::OtherThreadsWindow", "User32Case::ModifierHeldByThread", "User32Case::KeyMatchingSwappedRow", "User32Case::SystemMenuIndex", "User32Case::DisabledOrMinimized", "User32Case::WhileCaptured", "User32Case::DestroyedWindowMenu", "User32Case::GrayTopItem", "User32Case::GrayItemInPopup", "User32Case::TooManyItems", "User32Case::MenuChangedByNotification"]
 verified = ["translateaccel.golden: plain.timer, plain.f5, plain.f6, plain.keya, plain.chara, plain.sysenter, plain.f5up, plain.f7, plain.f8, plain.f9, plain.f10, plain.f11, plain.f12, plain.sysf5, menu.timer, menu.f5, menu.f6, menu.keya, menu.chara, menu.sysenter, menu.f5up, menu.f7, menu.f8, menu.f9, menu.f10, menu.f11, menu.f12, menu.sysf5, nulltable.timer, nulltable.f5, badtable.timer, badtable.f5, nullwindow.timer, nullwindow.f5, other.f5"]
 
 [[api]]

@@ -120,6 +120,7 @@ mod user;
 mod verified;
 mod weekly;
 mod words;
+mod workspace_features;
 
 use std::collections::BTreeMap;
 use std::path::Path;

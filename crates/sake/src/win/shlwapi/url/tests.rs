@@ -131,7 +131,7 @@ fn the_rules_match_the_windows_characters() {
             assert!(line.starts_with("urlchars: "), "{line}");
         }
     }
-    assert_eq!((swept, listed > 5000), (42 * 0xFFFF, true));
+    assert_eq!((swept, listed > 5000), (45 * 0xFFFF, true));
 }
 
 /// 格子の欄の書き方。`empty` は空の列の答えの印 (A は `F`、W は `S`)。

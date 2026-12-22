@@ -2,6 +2,11 @@
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。装置の形式・協調レベル・取得の規則は DirectInput 8 と同じで、[dinput8.md](dinput8.md) に置く。
 
+## export する名前 (guest/exportsdi.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
+
+- dinput.dll は DirectInputCreateA・DirectInputCreateEx・DirectInputCreateW と COM の四つ (DllCanUnloadNow・DllGetClassObject・DllRegisterServer・DllUnregisterServer) の
+  七つ、dinput8.dll は DirectInput8Create・GetdfDIJoystick と COM の四つの六つを export する。GetProcAddress の答えはこの表で決める。
+
 ## マウス (guest/dinput5.golden)
 
 - c_dfDIMouse の状態は 16 バイト: 動き X・Y と回転 Z の 4 バイトずつと、四つのボタン。動きと回転は読むたびに 0 へ戻り、間の動きは足し合わされる。取得より前の動きは入らない。動きは出来事の前のカーソルからの差で、ポインタの加速を受けた後の画素の数。
