@@ -11,10 +11,11 @@ use super::objects::{Halt, Object, add_ref, given, made, object, query_interface
 use super::rules::Refusal;
 use super::{Listed, Windowscodecs};
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{Va, len32};
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
 use crate::win::ctx::Ctx;
+use crate::win::state;
 use crate::win::ole32::com::{Interface, Slot, guid};
 
 /// IID_IWICComponentInfo。
@@ -211,7 +212,7 @@ fn info_text(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, (this, roo
     if !text.is_empty() {
         text.push(0);
     }
-    let len = u32::try_from(text.len()).unwrap_or(u32::MAX);
+    let len = len32(text.len()).ok_or(state("部品の文字列の長さ"))?;
     settled(given(count).and_then(|()| {
         write(ctx, count, &len.to_le_bytes())?;
         if (room == 0) != (buffer.get() == 0) {
@@ -362,8 +363,8 @@ fn get_format_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va))
 /// # 契約
 /// - 拒む: 部品の情報でない物なら `End`。色の文脈を持つ形式は `ColorProfile` で止まる
 /// - 後: 出力先の NULL は E_INVALIDARG、色の文脈を持たない形式は WINCODEC_ERR_UNSUPPORTEDOPERATION で出力先は触らない @test(sake::guests wicinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
+/// - 変える: なし
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
@@ -398,7 +399,9 @@ fn get_bits_per_pixel(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, V
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
 fn get_channel_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    info_told(ctx, "IWICPixelFormatInfo::GetChannelCount", this, out, |info| u32::try_from(info.masks.len()).unwrap_or(u32::MAX))
+    let info = info_at(ctx, "IWICPixelFormatInfo::GetChannelCount", this)?;
+    let count = len32(info.masks.len()).ok_or(state("画素の形式の成分の数"))?;
+    settled(given(out).and_then(|()| write(ctx, out, &count.to_le_bytes())))
 }
 
 /// IWICPixelFormatInfo::GetChannelMask。
@@ -416,7 +419,7 @@ fn get_channel_mask(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, channel, room, 
     let mask = usize::try_from(channel).ok().and_then(|channel| info.masks.get(channel)).copied();
     settled(given(count).and_then(|()| {
         let mask = mask.ok_or(Refusal::InvalidArgument)?;
-        let len = u32::try_from(mask.len()).unwrap_or(u32::MAX);
+        let len = len32(mask.len()).ok_or(state("画素の形式の成分の覆い"))?;
         write(ctx, count, &len.to_le_bytes())?;
         if buffer.get() == 0 {
             return Ok(());

@@ -173,18 +173,6 @@ impl Format {
     pub fn row_bytes(self, width: u32) -> u64 {
         u64::from(width).wrapping_mul(u64::from(self.bits())).div_ceil(8)
     }
-
-    /// 灰色だけを持つ 8 ビット以下の形式か。
-    ///
-    /// # 契約
-    /// - 後: 白黒と 2・4・8 ビットの灰色だけ真 @test(rows_round_up_to_bytes)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
-    #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
-    pub(crate) const fn is_small_gray(self) -> bool {
-        matches!(self, Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8)
-    }
 }
 
 #[cfg(kani)]
@@ -205,7 +193,5 @@ mod tests {
             assert_eq!(usize::from(depth.bits()) * depth.pixels(), 8);
             assert_eq!(u32::from(depth.mask()), (1_u32 << depth.bits()) - 1);
         }
-        let small: Vec<Format> = Format::ALL.into_iter().filter(|format| format.is_small_gray()).collect();
-        assert_eq!(small, [Format::BlackWhite, Format::Gray2, Format::Gray4, Format::Gray8]);
     }
 }

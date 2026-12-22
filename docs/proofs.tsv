@@ -32,6 +32,7 @@ ansi_narrowed_fits	28	任意の二つの単位と、無いか 0 から 3 バイ�
 ansi_regions	1	全ての 32 ビットの地域と二つの既定のコードページ
 ansi_western_round_trip	28	全ての 256 バイトの 1252 の往復と U+0191
 append_menu_kinds	4	appended: 全ての u32 の旗
+areas_cover_the_output_pixel	2	63 までの全ての辺の長さと出力の画素
 attributes_keep_only_settable_bits	1	任意の 32 ビットの属性の値と前の印
 attributes_show_normal_only_alone	1	任意の 32 ビットの属性の値
 autocomplete_refusals	1	autocomplete::unattached: 任意の旗、Edit か、COM の全ての組。確かめる順
@@ -45,6 +46,7 @@ bits_are_read_from_the_lowest	5	4 バイトまでの全てのデータと、16 �
 calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類と二つのコードページ
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列
 calendar_text_encoding	3	全ての文字
+cells_are_apart	1	0 から 31 の全ての三つの段の組
 change_filter	1	任意の 32 ビットのフィルタ、ファイルとディレクトリ
 child_measured_arguments	1	任意の 7 つの引数
 child_name_ends_at	6	4 バイトまでのコマンド行と位置
@@ -78,6 +80,7 @@ conditional_selects_agree_with_the_model_of_arm	5	CSEL・CSINC・CSINV・CSNEG �
 control_removal_rule	1	remove::quiet_removal: 二つの真偽と任意の拡張の様式
 copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 copy_errors	1	写すときの全ての記憶域の失敗
+corrected_values_stay_bytes	1	全ての 8 ビットの値と、任意の 32 ビットの誤差
 counts_become_indices	1	任意の 32 ビットの数
 create_file_hint_flags	1	u32 の全ての旗
 create_file_refuses_marked_files	1	任意の 32 ビットの属性・開き方・旗と書くかどうか
@@ -85,7 +88,10 @@ create_file_replaces_attributes	1	前にあったかと全ての開き方
 critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
+cube_indices_fit	5	任意の画素と種類と順位
+cube_levels_surround_the_value	5	任意の灰色の値と種類と順位
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+curves_stay_between_their_steps	1	任意の二つの段と位置
 d2d_arcs	1	弧の記述の 7 語の全ての値
 d2d_channel_is_clamped	1	全ての値
 d2d_color_routes	1	全ての番号の組
@@ -204,6 +210,7 @@ dinput_wanted_faces	17	GUID の全ての 16 バイトと四つの種類
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト
 distances_are_squares	1	任意の 8 ビットの値の組
+dither_types_are_numbered	1	任意の 32 ビットのディザの値
 division_brackets_the_quotient	1	床と天井への除算 (win/division.rs)。0 でない全ての i8 の除数と全ての i8 の値 (最小値 ÷ -1 を除く)。i32・i64・i128 は同じマクロの本体 (試験 floor_and_ceil_bracket_the_quotient が確かめる)
 divisions_never_panic_and_stay_in_size	1	両方の幅、符号の有無、全ての 64 ビットの値の組
 dll_version_words	1	dllversion の words: 任意の cbSize と版。20 と 32 の大きさだけを受け、書く語の数は大きさの中
@@ -253,6 +260,7 @@ dwrite_spacing_ranges	1	五つの値の全ての 32 ビットの語
 dwrite_substitution_ids	17	全ての 128 ビットの IID
 dwrite_substitution_methods	1	全ての 32 ビットの番号
 dwrite_trimming_ranges	1	三つの値の全ての 32 ビットの語
+errors_are_handed_on_whole	4	-255 から 255 の三つの誤差の全ての組
 event_mark_counts	1	2 つの変え方
 expand_fit_rule	1	expand::fit: 任意の UTF-16 の単位の数・バイトの数・書き先の大きさ。三つの答えと 32 ビットの終わり
 f80_add_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
@@ -472,7 +480,9 @@ init_step_rule	1	coinit::init_step: COM の初期化の回数の全ての u32
 inner_rectangles_stay_inside	1	任意の外と中の矩形
 installed_region_values	6	hex4: 全ての u32 の番号
 interlocked_compared	1	任意の三つの 32 ビットの語。ゲストのメモリの読み書きを除く
+jpegs_shrink_by_halves	2	縮める割合の全てと、任意の 32 ビットの絵の大きさと求める大きさ
 kana_extra_shape	8	sortkey::kana_extra: 空の列と任意のかな一つ (主の重み・濁点・大きさ・種類)。四つの形の余りの重み
+kept_rows_are_the_same_row	6	四つの場所の全ての置き方と、任意の行・始まり・範囲
 kernel32_japanese_screen_names	20	画面の言語の表の任意の種類と、任意の地域 (英語・日本語)。日本語の設定の値が画面の言語の表を先に引き、0 で終わることを検査。表に無い種類 (英語の画面の表と同じ) は試験 japanese_screen_names_come_first が測った全ての種類で確かめ、ゲストへの書き込みと長さの扱いを除く
 kernel_sort_ordinal_932	2	全ての u16 の値で、932 の文字だけが 0 から 11347 の重ならない番号を持ち、1 バイトの文字は 68 より小さい。
 kernel_sort_primary_order	4	長さ 2 までの全ての主の重みの列と切れの組で、順は入れ替えると逆、切れていなければバイトの辞書順、同じ列は決めない。
@@ -499,6 +509,7 @@ kernelbase_tls_set_value	4	kernelbase.c の TlsSetValue (CBMC)。任意の 32 �
 lcmapex_measured_names	23	LCMapStringEx の地域の名前は ASCII の大文字と小文字を区別せず測った名前だけ
 leading_bits_match_their_definition	1	両方の幅、全ての 64 ビットの値、全てのビットの位置
 levels_are_odd	1	全ての係数・倍率・重み
+levels_widen_to_bytes	1	0 から 31 の段と、0 でない 8 ビットの重み。大きな重みは guest/wicoptimal.c の縦断試験
 linked_menu_targets	1	linked: 全ての種類・番号・ハンドルの組
 linux_highest_gap	4	二つまでの、重ならない任意の範囲 (スタックか否か) と任意の 32 ビットの下限・上限・長さ・隙間。範囲が三つ以上は性質試験 gaps_match_an_exhaustive_search が比べる
 linux_page_protection	1	全ての旗のビットの組
@@ -574,6 +585,7 @@ oleaut_bstr_room	1	全ての u32 の長さ。ヒープとゲストのメモリ�
 only_minus_one_continues	1	任意の 32 ビットの答え
 os_kinds	1	identity の os_answer: 任意の種類と、一度だけの準備をしたかの全ての組
 packed_header_rules	1	52 バイトの全ての見出し
+packed_offsets_are_below_a_step	1	任意の画素と順位
 packed_rle_rules	5	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
 page_boundaries_are_the_nearest	1	全ての 64 ビットの番地
 park_wake_counts	1	ParkWake の起こす数。全ての u32 の種類、全ての列の長さと先頭から続く共有の数。列の操作と合図を除く
@@ -602,10 +614,12 @@ path_skip_root_never_panics	5	path::rules の PathSkipRoot: 長さ 0 から 3 �
 path_strip_path_never_panics	5	path::rules の PathStripPath: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_strip_to_root_never_panics	5	path::rules の PathStripToRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_unquote_spaces_never_panics	5	path::rules の PathUnquoteSpaces: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+patterns_rank_from_one	5	七つの模様と任意の 32 ビットの位置
 peek_is_the_bits	1	残り 0〜5 バイトの全ての内容、全ての位置、25 ビットまでの全ての幅
 performance_count_is_monotonic_and_never_zero	1	任意の順序のある二つの u64 ナノ秒。高分解能の時計の値の単調性と 0 にならないこと (10000 以上)
 performance_count_tracks_the_clock	1	飽和しない全ての u64 ナノ秒。値 × 100 ns が時刻 + 1 ms を 100 ns に切り捨てた値であること
 performance_frequency_is_one_second_of_ticks	1	定数。周波数 × 1 刻みのナノ秒が 1 秒で、書くバイト列が 10000000 であること
+picture_lines_are_apart	1	8 行までと任意の 16 ビットの間隔・幅・始まり
 placed_pixels_leave_the_rest	9	16 バイトの全ての行と、1 から 64 ビットの画素の全ての番目 (行の外を含む)。それより長い行を除く
 plain_values_survive_both_ways	1	全ての 16 ビットの値と全ての 32 ビットの値
 plug_counts	1	全ての 32 ビットの読み込んだ数と印と三つの数え方。錠と、DLL の並びの検索を除く
@@ -671,6 +685,7 @@ signed_division_never_panics	1	全ての幅、全ての被除数と除数
 single_trunc	1	任意の 32 ビットのビット列
 sites_never_overlap	6	5 バイトの全ての内容、全ての始まり、全ての書き方
 sizes_name_sixty_four_kilobytes_by_zero	1	全ての 16 ビットの長さ
+skipped_rows_are_above	1	任意の組の大きさと、読んだ所と、行
 slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・数が 0
 sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値
 sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)
@@ -678,6 +693,7 @@ special_values_survive_both_ways	1	全ての 32 ビットの値と全ての 16 �
 stack_asked	1	任意の大きさとフラグ。0x10000 のビットだけが予約か確定かを決め、大きさは変わらないこと
 stack_reservation	1	任意のヘッダの予約と確定、頼まれた大きさと種類。64 ビットで求めた大きさと等しく、入らない大きさのエラーが 0x7FFE0000・0x7FFF0000 の境の通りであること
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
+straight_steps_reach_both_ends	1	任意の二つの段
 sums_agree_with_the_model_of_arm	5	ADD・SUB の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 sums_are_held_to_bytes	1	任意の 32 ビットの和
 sums_with_carry_agree_with_the_model_of_arm	5	ADC・ADCS・SBC・SBCS の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
@@ -692,6 +708,7 @@ the_first_class_that_fits_decides	1	全ての 16 ビットの権限と、全て�
 the_nearest_neighbor_is_chosen	1	全ての左・上・左上のバイト
 thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
 thread_priorities_round_trip	1	Priority: 七つの優先度と全ての 32 ビットの語
+thresholds_round_to_bytes	1	0 から 100 の整数の百分率。小数と範囲の外は guest/wicdither.c の縦断試験
 tick_clock_euclidean_order	1	任意の正の u64 の除数と余り。商が逆順なら入力も逆順になることを、共通の積を引いた余りの式で検査
 tick_clock_grid_boundaries	1	製品の時計関数で初回・2 回目の割り込みと u64 の飽和区間の端。全域の単調性と範囲は他の補題の合成
 tick_clock_phase_is_monotonic	1	任意の順序のある二つの u64 ナノ秒。飽和する位相の単調性と位相差の範囲
@@ -938,22 +955,33 @@ waitable_signal_mode	1	全ての BOOL
 watch_kinds	1	通知のフィルタの任意の 32 ビットの組
 watch_requests	1	待っている要求の任意の 32 ビットの数と溜まった変化の有無
 whole_parts_are_floors	1	0 以上 2^32 未満の任意の倍精度
+wic_blocks_are_refused	17	四つの入れ物の全てと任意の IID
 wic_buffers_hold_the_rows	5	任意の行の幅・一行のバイト数・大きさと 16 行までの高さ
 wic_cache_options	5	任意の 32 ビットの option
+wic_containers_have_their_guids	17	四つの入れ物の全ての組
+wic_copies_go_on_or_back	2	任意の 32 ビットの行と、縮める割合の全て
 wic_faces_answer_themselves	17	作れる物の種類と WIC の IID の全ての組。参照の数は guest/wicfactory.c と guest/wicwrap.c の縦断試験
+wic_faults_are_failures	2	読めないファイルの訳の全ての組
 wic_formats_round_trip	33	23 の形式の全て
 wic_interpolation_modes	1	任意の 32 ビットの補間
 wic_locks_exclude_writers	5	据え付けの全ての状態と任意の 32 ビットの旗
 wic_memory_stream_moves	3	メモリの流れの動いた先: 位置と大きさの全ての u32 と移動量の全ての i64
+wic_misses_are_failures	2	見付からない訳の全ての組
 wic_palette_types_round_trip	5	任意の 32 ビットの種類
+wic_proxies_need_their_arguments	4	任意の三つの引数と要る引数の位の全ての組
 wic_ranges_are_cut	5	任意の 32 ビットの始まり・長さ・源の長さ
 wic_rectangles_are_checked	5	任意の 32 ビットの矩形と絵の大きさ
+wic_rectangles_start_inside	1	任意の四つの 32 ビットの整数の矩形
 wic_references_are_counted	4	源の種類と変換の有無の全ての組。数そのものは guest/wicscaler.c の縦断試験
 wic_refusals_are_failures	12	失敗の答えの全ての組。どの拒みでどの答えになるかは guest/wic*.c の縦断試験
+wic_resolutions_are_positive	1	任意の倍精度の数 (非数を含む)
+wic_rooms_grow_only_past_the_most	2	任意の今の数と今までの最大の数
 wic_scaled_sizes	1	任意の 32 ビットの幅・16 行までと一番大きい高さと、23 の形式の全てのビット数
-wic_scaler_refusals_stop	1	単精度の答え・大きすぎる辺・CMYK
+wic_scaler_refusals_stop	1	単精度の答え・大きすぎる辺・パレットの拒みの全て
+wic_section_windows_hold_the_rows	1	任意の 32 ビットの間隔・高さ・位置
 wic_stream_moves	9	流れの動いた先と一部の流れの在る分: 位置・大きさ・起点・移動量の全ての 64 ビットの値
 wic_turned_words	5	任意の絵の大きさと向きと、絵に収まる任意の矩形
+wic_variants_keep_their_words	17	任意の種類と二つの 32 ビットの値
 wide_append_layout	4	append_wide の 0..2 バイトの前の列と 0..2 単位の UTF-16。位置・LE の並び・終端。
 wide_moves_agree_with_the_model_of_arm	5	MOVK・MOVN・MOVZ の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 wide_products_agree_with_the_model_of_arm	5	X の MADD・MSUB の、全てのレジスタの値と全てのフラグ

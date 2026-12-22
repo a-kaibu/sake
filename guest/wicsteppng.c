@@ -2,5 +2,6 @@
 #include "wicstep.h"
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     stepped(0, sizeof files / sizeof *files + 1);
 }

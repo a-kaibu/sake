@@ -20,7 +20,7 @@ use super::reader::{self, Asked};
 use super::rules::Refusal;
 use super::{Listed, Windowscodecs};
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{Va, host_len};
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
 use crate::win::ctx::Ctx;
@@ -188,6 +188,7 @@ pub(super) const fn faulted(fault: Fault) -> Refusal {
         Fault::Overflow => Refusal::ValueOverflow,
         Fault::Memory => Refusal::OutOfMemory,
         Fault::Nothing => Refusal::FrameMissing,
+        Fault::Range => Refusal::ValueOutOfRange,
     }
 }
 
@@ -229,14 +230,15 @@ fn parsed(api: &'static str, base: u64, data: &[u8]) -> Result<File, Halt> {
 fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Decoding, Halt> {
     let base = flow::spot(ctx, api, tap)?.known().ok_or(unsupported(api, WindowscodecsCase::AdriftStream))?;
     let left = flow::extent(ctx, api, tap)?.0.saturating_sub(base);
-    let data = flow::pull(ctx, api, tap, u32::try_from(left).unwrap_or(u32::MAX))?;
+    let data = flow::pull(ctx, api, tap, u32::try_from(left).map_err(|_| End::Limit(kome::Resource::HostMemory))?)?;
     flow::placed_at(ctx, api, tap, base)?;
     let file = parsed(api, base, &data);
     if !ctx.dll().sought.any && ctx.dll().listed != Listed::Everything {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     ctx.dll_mut().sought.any = true;
-    if matches!(&file, Ok(file) if file.container == Container::Gif) && !ctx.dll().sought.gif {
+    // GIF の読み手は、読めないファイルでも名乗りで選ばれて動く。
+    if data.starts_with(b"GIF8") && !ctx.dll().sought.gif {
         ctx.dll_mut().sought.gif = true;
         ctx.set_last_error(WinError::ENVVAR_NOT_FOUND)?;
     }
@@ -388,7 +390,7 @@ fn get_container_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32,
 /// - 拒む: デコーダーでない物と、パレットでないポインタなら `End`
 /// - 後: GIF のほかは引数を見ずに PALETTEUNAVAILABLE。GIF はパレットの NULL が E_INVALIDARG で、他はパレットの中身をファイルのパレットにして S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicframe::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — パレットへ書くために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
@@ -404,7 +406,7 @@ fn copy_whole_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, V
 /// # 契約
 /// - 拒む: デコーダーでない物なら `End`
 /// - 後: どの入れ物も持たないので、引数を見ずに UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -419,7 +421,7 @@ fn get_preview(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (u32, Va)) -> Re
 /// # 契約
 /// - 拒む: デコーダーでない物なら `End`
 /// - 後: どの入れ物も持たないので、引数を見ずに UNSUPPORTEDOPERATION @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -434,7 +436,7 @@ fn get_file_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (u32, u32
 /// # 契約
 /// - 拒む: デコーダーでない物なら `End`
 /// - 後: どの入れ物も持たないので、引数を見ずに CODECNOTHUMBNAIL @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -477,7 +479,7 @@ fn get_frame(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, out): (u32, u3
     const API: &str = "IWICBitmapDecoder::GetFrame";
     let known = super::frame::picture(decoding(ctx, API, this)?, number).is_some();
     settled(given(out).and_then(|()| {
-        super::frame::scanned(ctx, API, this, usize::try_from(number).unwrap_or(usize::MAX).saturating_add(1), false)?;
+        super::frame::scanned(ctx, API, this, host_len(number).saturating_add(1), false)?;
         if !known {
             return Err(Refusal::FrameMissing.into());
         }

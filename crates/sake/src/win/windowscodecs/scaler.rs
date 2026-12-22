@@ -12,7 +12,7 @@ use std::rc::Rc;
 use sake_image::{Format, Held, Interpolation, ScaleRefused, Scaler, Shrink, Size};
 
 use super::cases::WindowscodecsCase;
-use super::converter::source_palette;
+use super::converter::{inked, source_palette};
 use super::frame;
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
 use super::rules::{self, Kind, Refusal};
@@ -43,7 +43,7 @@ pub static IWICBITMAPSCALER: Interface = Interface {
 };
 
 /// 大きさの変換の状態。
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(in crate::win) enum State {
     /// 初期化の前。
     New,
@@ -87,7 +87,7 @@ impl State {
 }
 
 /// 初期化した大きさの変換。
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(in crate::win) struct Scaling {
     /// 源。
     pub(super) source: u32,
@@ -121,7 +121,7 @@ impl Scaling {
 /// IWICBitmapScaler::Initialize。
 ///
 /// # 契約
-/// - 拒む: 大きさの変換でない物と、WIC の物でない源なら `End`。扱わない変換は `CmykConversion`・`FloatScaler`・`HugeScaler` で止まる
+/// - 拒む: 大きさの変換でない物と、WIC の物でない源なら `End`。扱わない変換は `FloatScaler`・`HugeScaler` で止まる
 /// - 後: 源の NULL は E_INVALIDARG、初期化していない源はその源の答え (大きさの変換なら WINCODEC_ERR_COMPONENTNOTFOUND)、0 の大きさは E_INVALIDARG、初期化した後は WINCODEC_ERR_WRONGSTATE、大きすぎれば桁あふれ、パレットの無い索引の源は WINCODEC_ERR_PALETTEUNAVAILABLE、知らない補間は E_INVALIDARG の順に断る。他は源の参照を持って S_OK @test(sake::guests wicscaler::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 源のパレットを遅れて写す途中で止まり、参照の数があふれれば止まる。断った初期化は何も残さない
@@ -136,7 +136,7 @@ fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, width, height,
 ///
 /// # 契約
 /// - 拒む: [`initialize`] の拒むもの
-/// - 後: 大きさの変換は初期化した @test(sake::guests wicscaler::the_default_host_matches_windows)
+/// - 後: 大きさの変換は初期化した。CMYK の源なら最後のエラーは [`inked`] @test(sake::guests wicscaler::the_default_host_matches_windows) @test(sake::guests wiccmyk::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 源のパレットを遅れて写す途中で止まり、参照の数があふれれば止まる。断った初期化は何も残さない
 ///
@@ -161,6 +161,9 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
     let direct = frame::transforms(ctx, under) && shrink.size(facts.size) == target;
     let known = mode.unwrap_or(Interpolation::Nearest);
     let scaler = Scaler::new(known, facts.format, palette.as_ref(), shrink.size(facts.size), target).map_err(|refused| scaler_case(API, refused))?;
+    if facts.format == Format::Cmyk32 {
+        inked(ctx)?;
+    }
     if let Err(refused) = mode {
         *object_mut(ctx, API, this)? = Object::Scaler(State::Refused(scaler.format()));
         return Err(refused.into());
@@ -177,13 +180,13 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
 /// 計算を作れない訳を、止まる訳にする。
 ///
 /// # 契約
-/// - 後: CMYK は `CmykConversion`、単精度の答えは `FloatScaler`、大きすぎる辺は `HugeScaler` で止まる `Halt` @kani(wic_scaler_refusals_stop)
+/// - 後: 単精度の答えは `FloatScaler`、大きすぎる辺は `HugeScaler` で止まる `Halt`、パレットの拒みは答え @kani(wic_scaler_refusals_stop)
 ///
 /// 篩型で絞らない: 列挙の値だけ
 #[flux_rs::spec(fn(&str, ScaleRefused) -> Halt)]
 fn scaler_case(api: &'static str, refused: ScaleRefused) -> Halt {
     let case = match refused {
-        ScaleRefused::Conversion(refused) => return super::converter::refusal(api, refused),
+        ScaleRefused::Conversion(refused) => return super::converter::refusal(refused).into(),
         ScaleRefused::FloatAnswer => WindowscodecsCase::FloatScaler,
         ScaleRefused::Extent => WindowscodecsCase::HugeScaler,
     };

@@ -19,7 +19,7 @@ const MEASURED: [(Predefined, (usize, u32), (usize, u32)); 11] = [
 ];
 
 /// 測定用のゲストと同じ指紋。
-fn mark(palette: &Palette) -> (usize, u32) {
+pub(super) fn mark(palette: &Palette) -> (usize, u32) {
     let hash = palette.colors().iter().fold(0_u32, |hash, &color| hash.wrapping_mul(31).wrapping_add(color));
     (palette.colors().len(), hash)
 }

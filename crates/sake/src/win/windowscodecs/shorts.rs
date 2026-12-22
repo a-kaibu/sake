@@ -13,10 +13,11 @@ use super::objects::{Halt, given, read, settled, write};
 use super::rules::Refusal;
 use super::{Listed, needs};
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{Va, host_len, len32};
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::ctx::Ctx;
+use crate::win::state;
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
@@ -52,10 +53,10 @@ fn short_of(guid: [u8; 16]) -> Result<&'static str, Refusal> {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, Va) -> Result<(), Halt>)]
 fn spell(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: &str, room: u32, buffer: Va, count: Va) -> Result<(), Halt> {
     let mut text: Vec<u16> = name.encode_utf16().collect();
-    let len = u32::try_from(text.len()).unwrap_or(u32::MAX).saturating_add(1);
+    let len = len32(text.len()).ok_or(state("短い名前の長さ"))?.saturating_add(1);
     if buffer.get() != 0 {
         let Some(most) = room.checked_sub(1) else { return Err(Refusal::InvalidArgument.into()) };
-        text.truncate(usize::try_from(most).unwrap_or(usize::MAX));
+        text.truncate(host_len(most));
         text.push(0);
         let bytes: Vec<u8> = text.iter().flat_map(|unit| unit.to_le_bytes()).collect();
         write(ctx, buffer, &bytes)?;
@@ -70,7 +71,7 @@ fn spell(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: &str, room: u32, buffer: Va
 ///
 /// # 契約
 /// - 拒む: GUID を読めないか書けなければ access violation
-/// - 後: GUID の NULL は E_INVALIDARG、名前の無い GUID は WINCODEC_ERR_PROPERTYNOTFOUND。他は [`spell`] の答え @test(sake::guests wicflat::the_default_host_matches_windows)
+/// - 後: GUID の NULL は E_INVALIDARG、名前の無い GUID は WINCODEC_ERR_PROPERTYNOTFOUND。他は [`spell`] の答え。名前のある GUID なら部品の表を読む @test(sake::guests wicflat::the_default_host_matches_windows) @test(sake::guests wicflaterr::the_default_host_matches_windows) @test(sake::guests wicnameone::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -79,8 +80,9 @@ fn spell(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: &str, room: u32, buffer: Va
 fn map_guid_to_short_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, room, buffer, count): (Va, u32, Va, Va)) -> Result<Reply, End> {
     settled(given(format).and_then(|()| {
         let guid = read::<[u8; 16]>(ctx, format)?;
+        let name = short_of(guid)?;
         looked_up(ctx, Listed::Everything)?;
-        spell(ctx, short_of(guid)?, room, buffer, count)
+        spell(ctx, name, room, buffer, count)
     }))
 }
 
@@ -97,12 +99,10 @@ fn map_guid_to_short_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, room, b
 fn map_short_name_to_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (name, out): (Va, Va)) -> Result<Reply, End> {
     settled(given(name).and(given(out)).and_then(|()| {
         let units = needs::units(ctx, name)?;
-        if units.iter().any(|unit| !(0x20..0x7F).contains(unit)) {
-            return Err(unsupported("WICMapShortNameToGuid", WindowscodecsCase::UnmeasuredName).into());
-        }
-        let asked = String::from_utf16_lossy(&units);
+        let printable = |unit: u16| u8::try_from(unit).ok().filter(|byte| (b' '..=b'~').contains(byte));
+        let asked = units.into_iter().map(printable).collect::<Option<Vec<u8>>>().ok_or(unsupported("WICMapShortNameToGuid", WindowscodecsCase::UnmeasuredName))?;
         looked_up(ctx, Listed::Everything)?;
-        let Some((guid, _)) = NAMES.iter().find(|(_, known)| known.eq_ignore_ascii_case(&asked)) else { return Err(Refusal::PropertyNotFound.into()) };
+        let Some((guid, _)) = NAMES.iter().find(|(_, known)| known.as_bytes().eq_ignore_ascii_case(&asked)) else { return Err(Refusal::PropertyNotFound.into()) };
         write(ctx, out, guid)
     }))
 }

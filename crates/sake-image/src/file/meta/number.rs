@@ -27,26 +27,33 @@ pub(super) enum Numeric {
 }
 
 impl Numeric {
-    /// 型の名前から。
+    /// 型の名前から。`is` は、読んだ名前が与えた名前と同じか。
     ///
     /// # 契約
     /// - 拒む: 数の型でない名前は `None` @test(names_are_read_as_windows)
-    /// - 後: 大文字と小文字を区別しない型 @test(names_are_read_as_windows)
+    /// - 後: 名前の型 @test(names_are_read_as_windows)
     ///
     /// 篩型で絞らない: 名前はどの文字列でも (拒む)
-    #[flux_rs::spec(fn(&str) -> Option<Self>)]
-    pub(super) fn named(name: &str) -> Option<Numeric> {
-        match name.to_ascii_lowercase().as_str() {
-            "char" => Some(Numeric::Char),
-            "uchar" => Some(Numeric::Uchar),
-            "short" => Some(Numeric::Short),
-            "ushort" => Some(Numeric::Ushort),
-            "int" | "long" => Some(Numeric::Int),
-            "uint" | "ulong" => Some(Numeric::Uint),
-            "float" => Some(Numeric::Float),
-            "double" => Some(Numeric::Double),
-            _ => None,
+    #[flux_rs::spec(fn(F) -> Option<Self>)]
+    pub(super) fn named<F: Fn(&str) -> bool>(is: F) -> Option<Numeric> {
+        const NAMES: [(&str, Numeric); 10] = [
+            ("char", Numeric::Char),
+            ("uchar", Numeric::Uchar),
+            ("short", Numeric::Short),
+            ("ushort", Numeric::Ushort),
+            ("int", Numeric::Int),
+            ("long", Numeric::Int),
+            ("uint", Numeric::Uint),
+            ("ulong", Numeric::Uint),
+            ("float", Numeric::Float),
+            ("double", Numeric::Double),
+        ];
+        for (name, kind) in NAMES {
+            if is(name) {
+                return Some(kind);
+            }
         }
+        None
     }
 }
 
@@ -102,8 +109,21 @@ pub(super) fn key(kind: Numeric, text: &[u16]) -> (Result<Option<u16>, Miss>, bo
 ///
 /// 篩型で絞らない: 文字はどの値でも
 #[flux_rs::spec(fn(u16) -> bool)]
-fn is_space(unit: u16) -> bool {
-    char::from_u32(u32::from(unit)).is_some_and(char::is_whitespace)
+const fn is_space(unit: u16) -> bool {
+    matches!(unit, 0x09..=0x0d | 0x20 | 0x85 | 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000)
+}
+
+/// `radix` 進の桁の値。
+///
+/// # 契約
+/// - 拒む: ASCII の桁でなければ `None` @test(names_are_read_as_windows)
+/// - 後: 桁の値 @test(names_are_read_as_windows)
+///
+/// 篩型で絞らない: 文字はどの値でも (拒む)
+#[flux_rs::spec(fn(u16, u32) -> Option<u8>)]
+pub(super) fn digit(unit: u16, radix: u32) -> Option<u8> {
+    let byte = u8::try_from(unit).ok()?;
+    u8::try_from(char::from(byte).to_digit(radix)?).ok()
 }
 
 /// 前後の空白を除く。
@@ -113,7 +133,7 @@ fn is_space(unit: u16) -> bool {
 ///
 /// 篩型で絞らない: 文字列はどの値でも
 #[flux_rs::spec(fn(&[u16]) -> &[u16])]
-fn trimmed(text: &[u16]) -> &[u16] {
+const fn trimmed(text: &[u16]) -> &[u16] {
     let mut text = text;
     while let Some((&first, rest)) = text.split_first() {
         if !is_space(first) {
@@ -150,7 +170,7 @@ fn bits(text: &[u16]) -> Result<Written, Miss> {
     let mut value = 0_u128;
     let mut count = 0_usize;
     for &unit in digits {
-        let digit = char::from_u32(u32::from(unit)).and_then(|unit| unit.to_digit(radix)).ok_or(Miss::Mismatch)?;
+        let digit = digit(unit, radix).ok_or(Miss::Mismatch)?;
         value = value.saturating_mul(u128::from(radix)).saturating_add(u128::from(digit));
         if value != 0 {
             count = count.saturating_add(1);
@@ -196,7 +216,8 @@ fn decimal(text: &[u16]) -> Result<Decimal, Miss> {
             0x30..=0x39 => {
                 read.any = true;
                 if unit != 0x30 || !read.digits.is_empty() {
-                    read.digits.push(u8::try_from(unit.wrapping_sub(0x30)).unwrap_or(0));
+                    let [digit, _] = unit.wrapping_sub(0x30).to_le_bytes();
+                    read.digits.push(digit);
                 }
                 if read.point {
                     read.after = read.after.saturating_add(1);
@@ -297,7 +318,8 @@ fn coerced(kind: Numeric, written: &Written) -> Result<Option<u16>, Miss> {
 /// 収まった整数を番号にする。
 ///
 /// # 契約
-/// - 後: short の負の数はビットをそのまま、ほかの負の数と大きい数は `None` @test(names_are_read_as_windows)
+/// - 拒む: short でない負の数と、16 ビットに収まらない数は `None` @test(names_are_read_as_windows)
+/// - 後: short の負の数はビットをそのまま、ほかは同じ数 @test(names_are_read_as_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも
 #[flux_rs::spec(fn(Numeric, i64) -> Option<u16>)]
@@ -358,12 +380,10 @@ impl Decimal {
         let mut more = false;
         let mut at = before;
         for &digit in &self.digits {
-            if at > 0 {
-                whole = whole.saturating_mul(10).saturating_add(i64::from(digit));
-            } else if at == 0 {
-                half = digit;
-            } else {
-                more |= digit != 0;
+            match at {
+                1.. => whole = whole.saturating_mul(10).saturating_add(i64::from(digit)),
+                0 => half = digit,
+                ..0 => more |= digit != 0,
             }
             at = at.saturating_sub(1);
         }
@@ -395,9 +415,12 @@ impl Decimal {
             whole = whole.saturating_add(1);
         }
         text.push_str(&whole.to_string());
-        let dropped = i32::try_from(self.digits.len().saturating_sub(EXACT)).unwrap_or(i32::MAX);
+        let mut power = self.power;
+        for _ in self.digits.iter().skip(EXACT) {
+            power = power.saturating_add(1);
+        }
         text.push('e');
-        text.push_str(&self.power.saturating_add(dropped).to_string());
+        text.push_str(&power.to_string());
         text.parse::<f64>().ok().filter(|value| value.is_finite())
     }
 }
@@ -416,7 +439,10 @@ fn floated(written: &Written) -> Result<f64, Miss> {
         Written::Bits(_, 30..) => Err(Miss::Mismatch),
         Written::Bits(_, 21..) => Err(Miss::Unmeasured),
         Written::Bits(value, _) if u64::try_from(*value).is_err() => Err(Miss::Range),
-        Written::Bits(value, _) => Ok(f64::from(u32::try_from(*value).unwrap_or(u32::MAX))),
+        Written::Bits(value, _) => {
+            let [a, b, c, d, ..] = value.min(&0xffff_ffff).to_le_bytes();
+            Ok(f64::from(u32::from_le_bytes([a, b, c, d])))
+        }
     }
 }
 
@@ -440,7 +466,8 @@ fn singled(value: f64) -> Result<f64, Miss> {
 /// 小数を番号に丸める。半分は偶数へ。
 ///
 /// # 契約
-/// - 後: 番号。収まらなければ `None` @test(names_are_read_as_windows)
+/// - 拒む: 16 ビットに収まらなければ `None` @test(names_are_read_as_windows)
+/// - 後: 番号 @test(names_are_read_as_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも
 #[flux_rs::spec(fn(f64) -> Option<u16>)]

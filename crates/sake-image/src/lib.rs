@@ -6,7 +6,9 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod cmyk;
 mod convert;
+mod dither;
 mod file;
 mod format;
 mod linear;
@@ -15,10 +17,11 @@ mod place;
 mod scale;
 
 pub use self::convert::{Conversion, Refused};
+pub use self::dither::{Converting, Dither, Errors, Order, Pattern, clear_below};
 pub use self::file::{
     Answer, Block, Close, Container, Ending, Entry, Extras, Fault, File, Found, Groups, Item, Kind, Meta, Miss, Name, Picture, Place, Reading, Reads, Rows, Scan, Shrink, Unread, Value, shrunk,
 };
 pub use self::format::{Depth, Format};
-pub use self::palette::{Palette, Predefined};
+pub use self::palette::{Census, Palette, Predefined};
 pub use self::place::{Rect, Size, Turn, copy_row, last_mask, paste_row};
 pub use self::scale::{Held, Interpolation, Part, ScaleRefused, Scaler};

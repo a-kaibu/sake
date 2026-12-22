@@ -75,8 +75,13 @@ fn info(id: &str, lines: &[&str]) -> Result<String, String> {
         return Err(format!("{id}: 作者か CLSID か形式が違う"));
     }
     let name = lines.iter().filter_map(|line| line.strip_prefix("    text=")).nth(1).ok_or_else(|| format!("{id}: 名前が無い"))?;
-    let name: Vec<u16> = raw(name)?.chunks(2).map(|unit| unit.iter().fold(0, |high, &low| high << 8 | u16::from(low))).collect();
-    let name = String::from_utf16(&name).map_err(|error| format!("{id}: {error}"))?;
+    let mut spelled = Vec::new();
+    for unit in raw(name)?.chunks(2) {
+        // 名前は全て ASCII。記録は単位の上のバイトから書く。
+        let &[0, low @ 0x20..0x7f] = unit else { return Err(format!("{id}: 名前に ASCII でない字がある")) };
+        spelled.push(low);
+    }
+    let name = String::from_utf8(spelled).map_err(|error| format!("{id}: {error}"))?;
     let bits = hex(after(lines, "  bits=0x00000000")?)?;
     let channels = hex(after(lines, "  channels=0x00000000")?)?;
     let bytes = usize::try_from(bits.div_ceil(8)).map_err(|error| error.to_string())?;
@@ -154,7 +159,12 @@ pub fn components(infos: &str, listed: &str) -> Result<String, String> {
         }
     }
     formats.sort_unstable();
-    let known: Vec<&str> = sections.iter().filter(|(_, lines)| lines.contains(&"  info=0x00000000")).map(|(id, _)| *id).collect();
+    let mut known = Vec::new();
+    for (id, lines) in &sections {
+        if lines.contains(&"  info=0x00000000") {
+            known.push(*id);
+        }
+    }
     if known != formats {
         return Err(format!("情報のある形式 {} 個と、登録された形式 {} 個が違う", known.len(), formats.len()));
     }
@@ -163,8 +173,12 @@ pub fn components(infos: &str, listed: &str) -> Result<String, String> {
         listed.push(info(id, sections.get(id).ok_or("形式の行")?)?);
     }
     let mut out = table("登録された画素の形式の情報 (GUID の 16 進の昇順)。", "static INFOS", "Info", &listed);
-    out.push_str(&table("画素の形式でない、登録された部品の CLSID (16 進の昇順)。", "pub(super) static OTHERS", "[u8; 16]", &others.into_values().collect::<Vec<String>>()));
-    out.push_str(&table("入れ物とメタデータの形式の GUID と短い名前 (GUID の 16 進の昇順)。", "pub(super) static NAMES", "([u8; 16], &str)", &names.into_values().collect::<Vec<String>>()));
-    out.push_str(&table("XMP の名前空間とその短い名前 (名前空間の昇順)。", "pub(super) static SCHEMAS", "(&str, &str)", &schemas.into_values().collect::<Vec<String>>()));
+    for (doc, head, kind, rows) in [
+        ("画素の形式でない、登録された部品の CLSID (16 進の昇順)。", "pub(super) static OTHERS", "[u8; 16]", others),
+        ("入れ物とメタデータの形式の GUID と短い名前 (GUID の 16 進の昇順)。", "pub(super) static NAMES", "([u8; 16], &str)", names),
+        ("XMP の名前空間とその短い名前 (名前空間の昇順)。", "pub(super) static SCHEMAS", "(&str, &str)", schemas),
+    ] {
+        out.push_str(&table(doc, head, kind, &rows.into_values().collect::<Vec<String>>()));
+    }
     Ok(out)
 }

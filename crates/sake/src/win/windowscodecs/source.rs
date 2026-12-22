@@ -12,7 +12,7 @@ use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
-use super::converter::Converter;
+use super::converter::converted;
 use super::frame;
 use super::format::{DONT_CARE, guid_of};
 use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
@@ -180,22 +180,10 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
         Object::Converter(converter) => {
             let ready = converter.ready()?;
             let (source, from, to) = (ready.source, ready.conversion.from(), ready.conversion.to());
-            let under = rows(ctx, api, source, rect)?;
             if from == to {
-                return Ok(under);
+                return rows(ctx, api, source, rect);
             }
-            let (read, write) = (row_len(from, rect.size.width)?, row_len(to, rect.size.width)?);
-            let mut bytes = Vec::new();
-            if let Object::Converter(Converter::Ready(ready)) = object(ctx, api, this)? {
-                for row in under.bytes.chunks(read.max(1)) {
-                    let start = bytes.len();
-                    bytes.resize(start.saturating_add(write), 0);
-                    if let Some(target) = bytes.get_mut(start..) {
-                        ready.conversion.row(rect.size.width, row, target);
-                    }
-                }
-            }
-            Ok(Rows { bytes, whole: false })
+            converted(ctx, api, this, rect)
         }
         Object::Clipper(clipper) => {
             let clipper = clipper.as_ref().ok_or(Refusal::NotInitialized)?;

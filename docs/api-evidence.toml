@@ -5463,6 +5463,18 @@ kani = "version_full_size"
 domain = "GetFileVersionInfoSizeA の大きさ"
 
 [[check]]
+apis = ["windowscodecs!IEnumString::Clone", "windowscodecs!IEnumString::Next", "windowscodecs!IEnumString::Reset", "windowscodecs!IEnumString::Skip", "windowscodecs!IWICBitmapDecoder::CopyPalette", "windowscodecs!IWICBitmapDecoder::GetColorContexts", "windowscodecs!IWICBitmapDecoder::GetFrame", "windowscodecs!IWICBitmapDecoder::GetFrameCount", "windowscodecs!IWICBitmapDecoder::GetMetadataQueryReader", "windowscodecs!IWICBitmapDecoder::GetPreview", "windowscodecs!IWICBitmapDecoder::GetThumbnail", "windowscodecs!IWICBitmapFrameDecode::GetColorContexts", "windowscodecs!IWICBitmapFrameDecode::GetMetadataQueryReader", "windowscodecs!IWICBitmapFrameDecode::GetThumbnail", "windowscodecs!IWICComponentInfo::GetAuthor", "windowscodecs!IWICComponentInfo::GetCLSID", "windowscodecs!IWICComponentInfo::GetComponentType", "windowscodecs!IWICComponentInfo::GetFriendlyName", "windowscodecs!IWICComponentInfo::GetSigningStatus", "windowscodecs!IWICComponentInfo::GetSpecVersion", "windowscodecs!IWICComponentInfo::GetVendorGUID", "windowscodecs!IWICComponentInfo::GetVersion", "windowscodecs!IWICImagingFactory::CreateComponentInfo", "windowscodecs!IWICImagingFactory::CreateDecoderFromFilename", "windowscodecs!IWICImagingFactory::CreateDecoderFromStream", "windowscodecs!IWICMetadataQueryReader::GetEnumerator", "windowscodecs!IWICMetadataQueryReader::GetLocation", "windowscodecs!IWICMetadataQueryReader::GetMetadataByName", "windowscodecs!IWICPixelFormatInfo2::GetNumericRepresentation", "windowscodecs!IWICPixelFormatInfo2::SupportsTransparency", "windowscodecs!IWICPixelFormatInfo::GetBitsPerPixel", "windowscodecs!IWICPixelFormatInfo::GetChannelCount", "windowscodecs!IWICPixelFormatInfo::GetChannelMask", "windowscodecs!IWICPixelFormatInfo::GetColorContext", "windowscodecs!IWICPixelFormatInfo::GetFormatGUID", "windowscodecs!WICConvertBitmapSource", "windowscodecs!WICCreateBitmapFromSection", "windowscodecs!WICCreateBitmapFromSectionEx", "windowscodecs!WICCreateImagingFactory_Proxy", "windowscodecs!WICMapGuidToShortName", "windowscodecs!WICMapSchemaToName", "windowscodecs!WICMapShortNameToGuid"]
+clauses = []
+kani = "wic_refusals_are_failures"
+domain = "失敗の答えの全ての組。どの拒みでどの答えになるかは guest/wic*.c の縦断試験"
+
+[[check]]
+apis = ["windowscodecs!IPropertyBag2_Write_Proxy", "windowscodecs!IWICBitmapClipper_Initialize_Proxy", "windowscodecs!IWICBitmapCodecInfo_DoesSupportAnimation_Proxy", "windowscodecs!IWICBitmapCodecInfo_DoesSupportLossless_Proxy", "windowscodecs!IWICBitmapCodecInfo_DoesSupportMultiframe_Proxy", "windowscodecs!IWICBitmapCodecInfo_GetContainerFormat_Proxy", "windowscodecs!IWICBitmapCodecInfo_GetDeviceManufacturer_Proxy", "windowscodecs!IWICBitmapCodecInfo_GetDeviceModels_Proxy", "windowscodecs!IWICBitmapCodecInfo_GetFileExtensions_Proxy", "windowscodecs!IWICBitmapCodecInfo_GetMimeTypes_Proxy", "windowscodecs!IWICBitmapDecoder_CopyPalette_Proxy", "windowscodecs!IWICBitmapDecoder_GetColorContexts_Proxy", "windowscodecs!IWICBitmapDecoder_GetDecoderInfo_Proxy", "windowscodecs!IWICBitmapDecoder_GetFrameCount_Proxy", "windowscodecs!IWICBitmapDecoder_GetFrame_Proxy", "windowscodecs!IWICBitmapDecoder_GetMetadataQueryReader_Proxy", "windowscodecs!IWICBitmapDecoder_GetPreview_Proxy", "windowscodecs!IWICBitmapDecoder_GetThumbnail_Proxy", "windowscodecs!IWICBitmapEncoder_Commit_Proxy", "windowscodecs!IWICBitmapEncoder_CreateNewFrame_Proxy", "windowscodecs!IWICBitmapEncoder_GetEncoderInfo_Proxy", "windowscodecs!IWICBitmapEncoder_GetMetadataQueryWriter_Proxy", "windowscodecs!IWICBitmapEncoder_Initialize_Proxy", "windowscodecs!IWICBitmapEncoder_SetPalette_Proxy", "windowscodecs!IWICBitmapEncoder_SetThumbnail_Proxy", "windowscodecs!IWICBitmapFlipRotator_Initialize_Proxy", "windowscodecs!IWICBitmapFrameDecode_GetColorContexts_Proxy", "windowscodecs!IWICBitmapFrameDecode_GetMetadataQueryReader_Proxy", "windowscodecs!IWICBitmapFrameDecode_GetThumbnail_Proxy", "windowscodecs!IWICBitmapFrameEncode_Commit_Proxy", "windowscodecs!IWICBitmapFrameEncode_GetMetadataQueryWriter_Proxy", "windowscodecs!IWICBitmapFrameEncode_Initialize_Proxy", "windowscodecs!IWICBitmapFrameEncode_SetColorContexts_Proxy", "windowscodecs!IWICBitmapFrameEncode_SetResolution_Proxy", "windowscodecs!IWICBitmapFrameEncode_SetSize_Proxy", "windowscodecs!IWICBitmapFrameEncode_SetThumbnail_Proxy", "windowscodecs!IWICBitmapFrameEncode_WriteSource_Proxy", "windowscodecs!IWICBitmapLock_GetDataPointer_STA_Proxy", "windowscodecs!IWICBitmapLock_GetStride_Proxy", "windowscodecs!IWICBitmapScaler_Initialize_Proxy", "windowscodecs!IWICBitmapSource_CopyPalette_Proxy", "windowscodecs!IWICBitmapSource_CopyPixels_Proxy", "windowscodecs!IWICBitmapSource_GetPixelFormat_Proxy", "windowscodecs!IWICBitmapSource_GetResolution_Proxy", "windowscodecs!IWICBitmapSource_GetSize_Proxy", "windowscodecs!IWICBitmap_Lock_Proxy", "windowscodecs!IWICBitmap_SetPalette_Proxy", "windowscodecs!IWICBitmap_SetResolution_Proxy", "windowscodecs!IWICColorContext_InitializeFromMemory_Proxy", "windowscodecs!IWICComponentFactory_CreateMetadataWriterFromReader_Proxy", "windowscodecs!IWICComponentFactory_CreateQueryWriterFromBlockWriter_Proxy", "windowscodecs!IWICComponentInfo_GetAuthor_Proxy", "windowscodecs!IWICComponentInfo_GetCLSID_Proxy", "windowscodecs!IWICComponentInfo_GetFriendlyName_Proxy", "windowscodecs!IWICComponentInfo_GetSpecVersion_Proxy", "windowscodecs!IWICComponentInfo_GetVersion_Proxy", "windowscodecs!IWICFastMetadataEncoder_Commit_Proxy", "windowscodecs!IWICFastMetadataEncoder_GetMetadataQueryWriter_Proxy", "windowscodecs!IWICFormatConverter_Initialize_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapClipper_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapFlipRotator_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapFromHBITMAP_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapFromHICON_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapFromMemory_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapFromSource_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmapScaler_Proxy", "windowscodecs!IWICImagingFactory_CreateBitmap_Proxy", "windowscodecs!IWICImagingFactory_CreateComponentInfo_Proxy", "windowscodecs!IWICImagingFactory_CreateDecoderFromFileHandle_Proxy", "windowscodecs!IWICImagingFactory_CreateDecoderFromFilename_Proxy", "windowscodecs!IWICImagingFactory_CreateDecoderFromStream_Proxy", "windowscodecs!IWICImagingFactory_CreateEncoder_Proxy", "windowscodecs!IWICImagingFactory_CreateFastMetadataEncoderFromDecoder_Proxy", "windowscodecs!IWICImagingFactory_CreateFastMetadataEncoderFromFrameDecode_Proxy", "windowscodecs!IWICImagingFactory_CreateFormatConverter_Proxy", "windowscodecs!IWICImagingFactory_CreatePalette_Proxy", "windowscodecs!IWICImagingFactory_CreateQueryWriterFromReader_Proxy", "windowscodecs!IWICImagingFactory_CreateQueryWriter_Proxy", "windowscodecs!IWICImagingFactory_CreateStream_Proxy", "windowscodecs!IWICMetadataBlockReader_GetCount_Proxy", "windowscodecs!IWICMetadataBlockReader_GetReaderByIndex_Proxy", "windowscodecs!IWICMetadataQueryReader_GetContainerFormat_Proxy", "windowscodecs!IWICMetadataQueryReader_GetEnumerator_Proxy", "windowscodecs!IWICMetadataQueryReader_GetLocation_Proxy", "windowscodecs!IWICMetadataQueryReader_GetMetadataByName_Proxy", "windowscodecs!IWICMetadataQueryWriter_RemoveMetadataByName_Proxy", "windowscodecs!IWICMetadataQueryWriter_SetMetadataByName_Proxy", "windowscodecs!IWICPalette_GetColors_Proxy", "windowscodecs!IWICPalette_GetType_Proxy", "windowscodecs!IWICPalette_HasAlpha_Proxy", "windowscodecs!IWICPalette_InitializeCustom_Proxy", "windowscodecs!IWICPalette_InitializeFromBitmap_Proxy", "windowscodecs!IWICPalette_InitializeFromPalette_Proxy", "windowscodecs!IWICPalette_InitializePredefined_Proxy", "windowscodecs!IWICPixelFormatInfo_GetBitsPerPixel_Proxy", "windowscodecs!IWICPixelFormatInfo_GetChannelCount_Proxy", "windowscodecs!IWICPixelFormatInfo_GetChannelMask_Proxy", "windowscodecs!IWICStream_InitializeFromIStream_Proxy", "windowscodecs!IWICStream_InitializeFromMemory_Proxy", "windowscodecs!IWICPalette_GetColorCount_Proxy"]
+clauses = []
+kani = "wic_proxies_need_their_arguments"
+domain = "任意の引数と要る引数の位の組。メソッドの番号と渡す引数は guest/wicproxy.c の縦断試験"
+
+[[check]]
 apis = ["windowscodecs!IWICBitmap::Lock", "windowscodecs!IWICUnknown::Release"]
 clauses = []
 kani = "wic_locks_exclude_writers"
@@ -5475,10 +5487,28 @@ kani = "inner_rectangles_stay_inside"
 domain = "任意の外と中の矩形"
 
 [[check]]
+apis = ["windowscodecs!IWICBitmapDecoder::GetContainerFormat", "windowscodecs!IWICMetadataQueryReader::GetContainerFormat"]
+clauses = []
+kani = "wic_containers_have_their_guids"
+domain = "四つの入れ物の全て"
+
+[[check]]
 apis = ["windowscodecs!IWICBitmapFlipRotator::Initialize", "windowscodecs!IWICBitmapSource::GetSize", "windowscodecs!IWICBitmapSource::CopyPixels"]
 clauses = []
 kani = "turned_rectangles_show_the_same_pixels"
 domain = "任意の向き・絵の大きさ・矩形・画素"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapFrameEncode_SetResolution_Proxy"]
+clauses = []
+kani = "wic_resolutions_are_positive"
+domain = "任意の 64 ビットの倍精度の数"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapFrameEncode_WriteSource_Proxy"]
+clauses = []
+kani = "wic_rectangles_start_inside"
+domain = "任意の 32 ビットの矩形"
 
 [[check]]
 apis = ["windowscodecs!IWICBitmapScaler::Initialize", "windowscodecs!IWICFormatConverter::Initialize", "windowscodecs!IWICBitmapFlipRotator::Initialize"]
@@ -5502,7 +5532,7 @@ domain = "任意の 32 ビットの幅・16 行までと一番大きい高さと
 apis = ["windowscodecs!IWICBitmapScaler::Initialize"]
 clauses = []
 kani = "wic_scaler_refusals_stop"
-domain = "単精度の答え・大きすぎる辺・CMYK"
+domain = "単精度の答え・大きすぎる辺・パレットの拒みの全て"
 
 [[check]]
 apis = ["windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmap::Lock", "windowscodecs!IWICBitmapClipper::Initialize"]
@@ -5619,10 +5649,28 @@ kani = "wic_ranges_are_cut"
 domain = "任意の 32 ビットの始まり・長さ・源の長さ"
 
 [[check]]
+apis = ["windowscodecs!IWICImagingFactory::CreateDecoderFromStream", "windowscodecs!IWICImagingFactory::CreateDecoderFromFilename", "windowscodecs!IWICBitmapDecoder::GetFrame"]
+clauses = []
+kani = "wic_faults_are_failures"
+domain = "読めないファイルの答えの全て"
+
+[[check]]
 apis = ["windowscodecs!IWICImagingFactory::CreateStream", "windowscodecs!IWICStream::SetSize", "windowscodecs!IWICStream::CopyTo", "windowscodecs!IWICStream::Commit", "windowscodecs!IWICStream::Revert", "windowscodecs!IWICStream::LockRegion", "windowscodecs!IWICStream::UnlockRegion", "windowscodecs!IWICStream::Clone", "windowscodecs!IWICStream::InitializeFromIStream", "windowscodecs!IWICStream::InitializeFromFilename"]
 clauses = []
 kani = "wic_refusals_are_failures"
 domain = "全ての断り方と、ファイルを開くエラーの全ての u32"
+
+[[check]]
+apis = ["windowscodecs!IWICMetadataQueryReader::GetMetadataByName", "windowscodecs!IEnumString::Next"]
+clauses = []
+kani = "wic_variants_keep_their_words"
+domain = "任意の種類と値の語"
+
+[[check]]
+apis = ["windowscodecs!IWICMetadataQueryReader::GetMetadataByName"]
+clauses = []
+kani = "wic_misses_are_failures"
+domain = "見付からない訳の全て"
 
 [[check]]
 apis = ["windowscodecs!IWICPalette::InitializePredefined", "windowscodecs!IWICPalette::GetType", "windowscodecs!IWICFormatConverter::Initialize"]
@@ -5653,6 +5701,12 @@ apis = ["windowscodecs!IWICUnknown::QueryInterface", "windowscodecs!IWICUnknown:
 clauses = []
 kani = "wic_faces_answer_themselves"
 domain = "作れる物の種類と WIC の IID の全ての組。参照の数は guest/wicfactory.c と guest/wicwrap.c の縦断試験"
+
+[[check]]
+apis = ["windowscodecs!WICCreateBitmapFromSection", "windowscodecs!WICCreateBitmapFromSectionEx"]
+clauses = []
+kani = "wic_section_windows_hold_the_rows"
+domain = "任意の 32 ビットの間隔と位置と高さ"
 
 [[check]]
 apis = ["winmm!mciGetErrorStringA"]

@@ -2,17 +2,17 @@
 //!
 //! 全て Windows 実機 (guest/wicpalette.golden) で測った。失敗した初期化は前の中身を残し、最後のエラーはどの方法も変えない。
 
-use sake_image::{Palette, Predefined};
+use sake_image::{Census, Conversion, Format, Palette, Predefined};
 
 use super::Windowscodecs;
-use super::cases::WindowscodecsCase;
+use super::converter::{inked, refusal, source_palette};
 use super::objects::{Halt, add_ref, given, palette_at, query_interface, read, release, set_palette_at, settled, write};
 use super::rules::Refusal;
 use super::source;
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{Va, host_len};
 use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, Slot};
 
@@ -140,21 +140,54 @@ fn customized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, colors: Va, count
     set_palette_at(ctx, "IWICPalette::InitializeCustom", this, Palette::custom(held).ok_or(Refusal::InvalidArgument)?)
 }
 
+/// 絵の色から `count` 色までのパレットを選ぶ。`transparent` なら透明な黒を含める。
+///
+/// # 契約
+/// - 拒む: 索引の絵がパレットを持たなければ PALETTEUNAVAILABLE
+/// - 後: 絵の全ての画素を一度読んで選んだパレット @test(sake::guests wicoptimal::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 絵を読む途中で止まる
+///
+/// 篩型で絞らない: 引数はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, usize, bool) -> Result<Palette, Halt>)]
+pub(super) fn sampled(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, bitmap: u32, count: usize, transparent: bool) -> Result<Palette, Halt> {
+    let facts = source::facts(ctx, api, bitmap)?;
+    let colors = source_palette(ctx, api, bitmap, facts.format)?;
+    let conversion = Conversion::new(facts.format, colors.as_ref(), Format::Bgra32, None).map_err(refusal)?;
+    let width = facts.size.width;
+    let rows = source::rows(ctx, api, bitmap, facts.size.full())?;
+    let mut line = vec![0; source::row_len(Format::Bgra32, width)?];
+    let mut census = Census::default();
+    for row in rows.bytes.chunks(source::row_len(facts.format, width)?.max(1)) {
+        conversion.row(width, row, &mut line);
+        census.count_row(&line);
+    }
+    Ok(census.palette(count, transparent).ok_or(Refusal::InvalidArgument)?)
+}
+
 /// IWICPalette::InitializeFromBitmap。
 ///
 /// # 契約
-/// - 拒む: パレットでない物と、絵の源でない物なら `End`。測った拒みのほかは、絵の色から選ぶ規則を持たないので `OptimalPalette` で止まる
-/// - 後: 源の NULL と、2〜256 でない色の数は E_INVALIDARG @test(sake::guests wicpalette::the_default_host_matches_windows)
-/// - 変える: なし
+/// - 拒む: パレットでない物と、絵の源でない物なら `End`
+/// - 後: 源の NULL と、2〜256 でない色の数は E_INVALIDARG。絵の拒みは [`sampled`] で、パレットの中身は前のまま。他はパレットの中身を絵の色から選んで S_OK @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicoptimal::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 絵を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32, u32)) -> Result<Reply, End>)]
-fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, count, _transparent): (u32, Va, u32, u32)) -> Result<Reply, End> {
+fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, count, transparent): (u32, Va, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IWICPalette::InitializeFromBitmap";
     if bitmap.get() == 0 || !(2..=256).contains(&count) {
         return Ok(Reply::Return(Refusal::InvalidArgument.code()));
     }
-    settled(palette_at(ctx, API, this).and_then(|_| source::outside(ctx, API, bitmap.get())).and_then(|_| Err(unsupported(API, WindowscodecsCase::OptimalPalette).into())))
+    let count = host_len(count);
+    settled(palette_at(ctx, API, this).and_then(|_| source::outside(ctx, API, bitmap.get())).and_then(|_| {
+        if source::facts(ctx, API, bitmap.get())?.format == Format::Cmyk32 {
+            inked(ctx)?;
+        }
+        let palette = sampled(ctx, API, bitmap.get(), count, transparent != 0)?;
+        set_palette_at(ctx, API, this, palette)
+    }))
 }
 
 /// IWICPalette::InitializeFromPalette。

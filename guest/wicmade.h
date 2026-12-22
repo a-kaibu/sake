@@ -19,7 +19,7 @@ static void add(const unsigned char *from, DWORD count) {
 }
 
 /* 合わせて total バイトの、一つ 200 バイトまでの GIF の注釈。 */
-static void add_notes(DWORD total) {
+static inline void add_notes(DWORD total) {
     while (total != 0) {
         DWORD size = total <= 200 ? total : total - 200 < 5 ? 195 : 200, i;
         made[len] = 0x21;
@@ -52,7 +52,7 @@ static void at(void *stream, const char *what, HRESULT hr) {
 }
 
 /* 読まれないはずのバイトを後に付ける。 */
-static void add_tail(void) {
+static inline void add_tail(void) {
     DWORD i;
     for (i = 0; i < TAIL; i++) {
         made[len + i] = 0;

@@ -20,13 +20,13 @@ SUITES = {
     "lines": ("gdiline", r".+", None, 673),
     "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", None, 421),
     "stretch": ("", r"scale-[xy]", None, 2),
-    # CMYK は色のプロファイル (スキャナー・印刷の表) を引く別の規則で、wdecode はファイルを読む物。
-    "wic": ("wic", r".+", rb"\bcmyk\b", 798),
-    "wictransform": ("wicimage", r".+", rb"\bcmyk\b|\bwdecode\b", 389),
+    "wic": ("wic", r".+", None, 864),
+    # wdecode はファイルを読む物。
+    "wictransform": ("wicimage", r".+", rb"\bwdecode\b", 411),
     # 16 ビットの成分の面積の平均だけは、単精度の形式で答える。全ての画素を一度に書く bigread-whole は、書き出しだけで
     # 180 億命令かかるので、crates/sake-image の large_pictures_match_the_records が同じ画素を確かめる。
-    "wicscale": ("wicimage", r"(?!bigread-whole-).+", rb"\bcmyk\b|\bwbits (?:gray16|rgba64) [^\n]*\nwscale \d+ \d+ fant\b", 2828),
-    "wicpalette": ("wicimage", r".+", rb"\bcmyk\b", 38),
+    "wicscale": ("wicimage", r"(?!bigread-whole-).+", rb"\bwbits (?:gray16|rgba64) [^\n]*\nwscale \d+ \d+ fant\b", 2833),
+    "wicpalette": ("wicimage", r".+", None, 38),
     "d3d8draw": ("d3d9 d3d9draw d3d8draw", r".+", None, 2108),
 }
 

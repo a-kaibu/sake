@@ -23,7 +23,7 @@ pub(super) fn blocks(data: &[u8], picture: Option<u32>) -> Vec<Entry> {
                 }
             }
             Section::Extension(Extension::Other { label, raw, body }) => {
-                let repeats = matches!(loops(*label, body), Some(&[3..=255, 1, ..]));
+                let repeats = loops(*label, body).is_some_and(|rest| rest.first().is_some_and(|count| *count >= 3) && rest.get(1) == Some(&1));
                 let again = repeats && looped;
                 looped |= repeats;
                 if !again && (number > 0 || picture.is_none()) {
@@ -121,7 +121,7 @@ fn controlled([flags, low, high, index]: [u8; 4]) -> Entry {
 ///
 /// # 契約
 /// - 拒む: 注釈・応用・文字の拡張のほかは `None` @test(blocks_match_windows)
-/// - 後: 注釈は小さい塊をつないだ文字列、11 文字の名前の応用は名前と小さい塊の並び、ほかの応用と文字の拡張は中身を読まない塊 @test(blocks_match_windows)
+/// - 後: 注釈は小さい塊をつないだ文字列、11 文字の名前の応用は名前と小さい塊の並び、ほかの応用と文字の拡張は中身を読まない塊。回数の塊の無い繰り返しに塊が続けば、名前の値は無く、並びは空 @test(blocks_match_windows) @test(sake::guests wicloops::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 #[flux_rs::spec(fn(u8, &[u8], &[u8]) -> Option<Entry>)]
@@ -137,8 +137,14 @@ fn other(label: u8, raw: &[u8], body: &[u8]) -> Option<Entry> {
             }
             Some(block(Kind::Comment, vec![("TextEntry", Value::Text(text(&whole)))]))
         }
+        // 回数の塊の無い繰り返しの、0 の後に塊が続くもの。
+        0xff if loops(label, body).is_some_and(|rest| rest.len() > 1 && rest.first() == Some(&0)) => Some(block(Kind::Application, vec![("Application", Value::Empty), ("Data", Value::Bytes(Vec::new()))])),
         0xff => match body.strip_prefix(&[11]).and_then(|named| named.split_at_checked(11)) {
-            Some((name, data)) => Some(block(Kind::Application, vec![("Application", Value::Bytes(name.to_vec())), ("Data", Value::Bytes(data.to_vec()))])),
+            Some((name, data)) => {
+                // 回数の塊の無い繰り返しの 0 は中身に入らない。
+                let data = if loops(label, body).is_some_and(|rest| rest == [0]) { &[] } else { data };
+                Some(block(Kind::Application, vec![("Application", Value::Bytes(name.to_vec())), ("Data", Value::Bytes(data.to_vec()))]))
+            }
             None => Some(unknown(raw)),
         },
         0x01 => Some(unknown(raw)),

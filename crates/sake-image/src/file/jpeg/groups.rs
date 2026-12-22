@@ -29,6 +29,8 @@ impl Reading {
     ///
     /// # 契約
     /// - 後: 前に読んだ行の次の行 @kani(skipped_rows_are_above)
+    ///
+    /// 篩型で絞らない: 行はどの値でも
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn next(self) -> u32 {

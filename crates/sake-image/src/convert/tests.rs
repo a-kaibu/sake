@@ -39,40 +39,38 @@ fn converted(conversion: &Conversion, width: u32, source: &[u8]) -> Vec<u8> {
 }
 
 /// kikizake の pair ケース (8x4、種はケースの番号) の、元の形式ごとに全ての先の画素をつないだ FNV-1a。Windows の記録から求めた値。
-const PAIRS: [u64; 22] = [
-    0xc266_b3d8_2009_f04c,
-    0xbec7_9678_84a4_c0c7,
-    0x2ada_1965_2cd6_616c,
-    0x704e_67b3_6e42_a185,
-    0x2bc8_186e_d801_ff15,
-    0x472c_3cf4_524f_67cc,
-    0x4a9f_eed0_91cc_f0bb,
-    0xdbab_2025_2251_9eee,
-    0x1e3f_e6e5_7a9d_fd07,
-    0x1e1b_59d9_a4c8_35ce,
-    0x1224_dd07_6490_efd7,
-    0xfafc_83ad_075a_fdc7,
-    0xc734_f41f_47f8_b775,
-    0x5eae_56b9_5aae_c345,
-    0x85df_8b84_e151_e048,
-    0x140d_8d47_c059_b108,
-    0x5410_43a8_0b98_c49f,
-    0x3e2f_475c_8cef_7dcf,
-    0x410f_7c10_59f6_d971,
-    0xa8d9_5988_fe9a_db15,
-    0x8fd6_5813_2770_6981,
-    0x8ea5_321d_3974_8dc8,
+const PAIRS: [u64; 23] = [
+    0x5181_b344_1d3c_5fea,
+    0x2960_0dd8_bd1a_1fd4,
+    0xf372_29b0_8cb2_bc8b,
+    0x335d_2348_c3bb_4cb7,
+    0xa60a_9b4b_6ffe_e537,
+    0x4cf0_1098_3ea4_4f3a,
+    0xcc0e_1d15_cba9_1223,
+    0xabec_cba8_49ae_4743,
+    0x8845_2d8a_ab88_aec0,
+    0x62af_5227_35d8_45b0,
+    0x586e_17c0_172f_02ba,
+    0xf926_648c_0dd5_aa79,
+    0x5fa8_fa95_bc6a_d8a4,
+    0xed75_5002_f014_2c2b,
+    0xb258_67a5_18a4_29e2,
+    0xb396_246e_6a6e_eaf5,
+    0x05ac_63dc_a2f1_2389,
+    0x0085_7e92_92fe_e107,
+    0x36ce_dff0_b3f3_a1cf,
+    0xb479_43c6_a1ea_bb71,
+    0x3d80_c156_4234_7e86,
+    0x89b0_5f64_e9c5_9383,
+    0x9e58_ef12_c128_a18a,
 ];
 
 #[test]
 fn conversions_match_the_measured_rules() {
     let (palette, mut expected) = (palette(), PAIRS.iter());
     for (from, row) in Format::ALL.into_iter().zip(0_u32..) {
-        if from == Format::Cmyk32 {
-            continue;
-        }
         let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-        for (to, column) in Format::ALL.into_iter().zip(0_u32..).filter(|&(to, _)| to != Format::Cmyk32) {
+        for (to, column) in Format::ALL.into_iter().zip(0_u32..) {
             let source = noise(row * 23 + column + 1, usize::try_from(from.row_bytes(8) * 4).unwrap());
             let conversion = Conversion::new(from, Some(&palette), to, Some(&palette)).unwrap();
             assert_eq!((conversion.from(), conversion.to()), (from, to));
@@ -88,7 +86,7 @@ fn conversions_match_the_measured_rules() {
 #[test]
 fn long_rows_convert_like_single_pixels() {
     let palette = palette();
-    let wide = || Format::ALL.into_iter().filter(|&format| format != Format::Cmyk32 && format.bits() >= 8);
+    let wide = || Format::ALL.into_iter().filter(|&format| format.bits() >= 8);
     for from in wide() {
         for to in wide() {
             let conversion = Conversion::new(from, Some(&palette), to, Some(&palette)).unwrap();
@@ -117,8 +115,6 @@ fn missing_palettes_are_refused() {
     let refused = |from, source, to, target| Conversion::new(from, source, to, target).err();
     assert_eq!(refused(index, None, color, Some(&palette)), Some(Refused::SourcePalette));
     assert_eq!(refused(color, Some(&palette), index, None), Some(Refused::TargetPalette));
-    assert_eq!(refused(Format::Cmyk32, None, color, None), Some(Refused::Cmyk));
-    assert_eq!(refused(color, None, Format::Cmyk32, None), Some(Refused::Cmyk));
     assert_eq!(refused(index, None, index, None), None);
-    assert_eq!(refused(Format::Cmyk32, None, Format::Cmyk32, None), None);
+    assert_eq!(refused(Format::Cmyk32, None, color, None), None);
 }

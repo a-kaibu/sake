@@ -17,7 +17,7 @@ use super::taps::{Side, areas, center, curves, first_row, lines, windows};
 pub(super) type Line = (u32, Rc<[u8]>);
 
 /// 前の写しから残る、源の行。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct Held {
     /// 前に写した出力の、左端と幅。
     across: (u32, u32),
@@ -62,7 +62,8 @@ type Slots = Vec<Option<(u32, Origin)>>;
 /// 場所 `at` から後の `reach` 個に残る、行 `row` の元。
 ///
 /// # 契約
-/// - 後: その間に置いてある行 `row` の初めの元。無ければ `None` @kani(kept_rows_are_the_same_row)
+/// - 拒む: その間に行 `row` が無ければ `None` @kani(kept_rows_are_the_same_row)
+/// - 後: その間に置いてある行 `row` の初めの元 @kani(kept_rows_are_the_same_row)
 ///
 /// 篩型で絞らない: 場所はどの値でも (外は無い)
 #[flux_rs::spec(fn(&[Option<(u32, Origin)>], usize, usize, u32) -> Option<Origin>)]

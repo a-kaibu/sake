@@ -11,7 +11,7 @@ use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::decoder::faulted;
 use super::objects::{Halt, Object, add_ref, given, hand_out, object, object_mut, query_interface, release, retain, settled, write};
-use super::reader::{Source, Stir, asked_of, placed, stirred};
+use super::reader::{Source, Stir, asked, placed, stirred};
 use super::rules::Refusal;
 use crate::end::End;
 use crate::guest::Va;
@@ -32,9 +32,9 @@ pub static IENUMSTRING: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Next", next)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Skip", skip)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Skip", skip_names)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Reset", reset)),
-        Slot::Api(api!(Windowscodecs, "IEnumString::Clone", clone)),
+        Slot::Api(api!(Windowscodecs, "IEnumString::Clone", clone_names)),
     ],
 };
 
@@ -169,7 +169,7 @@ fn listed(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, wanted: u32, out: Va,
         let mut refused = None;
         if source.place == Place::Whole {
             stir.reached = Some(source.meta.entries.len().min(listing.at.saturating_add(1)));
-        } else if !asked_of(ctx, API, &source)?.opened.contains(&source.place) {
+        } else if !asked(ctx, API, &source)?.opened.contains(&source.place) {
             stir.opened.push(source.place);
             if source.meta.block(source.place).is_some_and(|block| block.broken) {
                 refused = Some(Refusal::InvalidArgument);
@@ -216,11 +216,11 @@ fn cut(done: u32, refusal: Refusal) -> Result<u32, Halt> {
 /// - 拒む: 並びでない物と、並びの終わりを越える数 (Windows は落ちる) と、まだ読んでいない塊を飛ばす数なら `End`
 /// - 後: 数だけ飛ばして S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 番目を変えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32)) -> Result<Reply, End>)]
-fn skip(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (u32, u32)) -> Result<Reply, End> {
+fn skip_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IEnumString::Skip";
     let listing = listing_at(ctx, API, this)?;
     let source = &listing.source;
@@ -232,7 +232,7 @@ fn skip(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (u32, u32)) -> Resu
     if to > len {
         return Err(unsupported(API, WindowscodecsCase::SkippedPast));
     }
-    let asked = asked_of(ctx, API, source)?;
+    let asked = asked(ctx, API, source)?;
     let read = if source.place == Place::Whole { asked.reached >= to } else { asked.opened.contains(&source.place) };
     if count != 0 && !read {
         return Err(unsupported(API, WindowscodecsCase::Metadata));
@@ -247,7 +247,7 @@ fn skip(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (u32, u32)) -> Resu
 /// - 拒む: 並びでなければ `End`
 /// - 後: 次の名前は初めの名前。S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 番目を変えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32,)) -> Result<Reply, End>)]
@@ -266,7 +266,7 @@ fn reset(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (u32,)) -> Result<Reply,
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
-fn clone(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
+fn clone_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
     const API: &str = "IEnumString::Clone";
     let listing = listing_at(ctx, API, this)?;
     settled(given(out).and_then(|()| {

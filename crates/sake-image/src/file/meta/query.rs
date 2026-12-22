@@ -118,18 +118,18 @@ const ELSEWHERE: [&str; 25] = [
 /// 塊の名前か。
 ///
 /// # 契約
-/// - 拒む: 知らない名前は `None` @test(names_are_read_as_windows)
-/// - 後: 大文字と小文字を区別しない種類。塊の並びに現れない種類は `Some(None)` @test(names_are_read_as_windows)
+/// - 拒む: 知らない名前は `Word` @test(names_are_read_as_windows)
+/// - 後: 大文字と小文字を区別しない種類。塊の並びに現れない種類は `None` @test(names_are_read_as_windows)
 ///
 /// 篩型で絞らない: 名前はどの値でも (拒む)
-#[flux_rs::spec(fn(&[u16]) -> Option<Option<Kind>>)]
-fn handler(word: &[u16]) -> Option<Option<Kind>> {
+#[flux_rs::spec(fn(&[u16]) -> Result<Option<Kind>, Miss>)]
+fn handler(word: &[u16]) -> Result<Option<Kind>, Miss> {
     for kind in Kind::ALL {
         if same(kind.name(), word) {
-            return Some(Some(kind));
+            return Ok(Some(kind));
         }
     }
-    if ELSEWHERE.iter().any(|name| same(name, word)) { Some(None) } else { None }
+    if ELSEWHERE.iter().any(|name| same(name, word)) { Ok(None) } else { Err(Miss::Word) }
 }
 
 /// 名前が、大文字と小文字を区別せずに同じか。
@@ -295,8 +295,8 @@ impl Meta {
     fn entry(&self, step: &Step<'_>, index: u16) -> (Result<usize, Miss>, Option<usize>) {
         let wanted = match &step.word {
             Word::Wide(word) => match handler(word) {
-                Some(kind) => kind,
-                None => return (Err(Miss::Word), None),
+                Ok(kind) => kind,
+                Err(miss) => return (Err(miss), None),
             },
             Word::Guid(guid) => Kind::ALL.into_iter().find(|kind| kind.guid() == *guid),
             Word::Nothing | Word::Ansi(_) | Word::Number(_) => return (Err(Miss::Word), None),
@@ -507,15 +507,14 @@ impl Typed {
     /// 篩型で絞らない: 名前はどの文字列でも (拒む)
     #[flux_rs::spec(fn(&[u16]) -> Result<Self, Miss>)]
     fn named(name: &[u16]) -> Result<Typed, Miss> {
-        let name = String::from_utf16(name).map_err(|_| Miss::Kind)?;
-        if name.eq_ignore_ascii_case("str") {
+        if same("str", name) {
             Ok(Typed::Ansi)
-        } else if name.eq_ignore_ascii_case("wstr") {
+        } else if same("wstr", name) {
             Ok(Typed::Wide)
-        } else if name.eq_ignore_ascii_case("guid") {
+        } else if same("guid", name) {
             Ok(Typed::Guid)
         } else {
-            Numeric::named(&name).map(Typed::Number).ok_or(Miss::Kind)
+            Numeric::named(|known| same(known, name)).map(Typed::Number).ok_or(Miss::Kind)
         }
     }
 
@@ -598,7 +597,7 @@ fn guid(text: &[u16]) -> Option<[u8; 16]> {
                 return None;
             }
         } else {
-            digits.push(u8::try_from(char::from_u32(u32::from(unit))?.to_digit(16)?).ok()?);
+            digits.push(super::number::digit(unit, 16)?);
         }
     }
     let mut bytes = Vec::new();
@@ -606,8 +605,7 @@ fn guid(text: &[u16]) -> Option<[u8; 16]> {
         let [high, low] = *pair;
         bytes.push(high.wrapping_shl(4) | low);
     }
-    let [a, b, c, d, e, f, g, h, tail @ ..] = <[u8; 16]>::try_from(bytes).ok()?;
-    let [i, j, k, l, m, n, o, p] = tail;
+    let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = <[u8; 16]>::try_from(bytes).ok()?;
     Some([d, c, b, a, f, e, h, g, i, j, k, l, m, n, o, p])
 }
 
@@ -642,7 +640,7 @@ impl Block {
     #[flux_rs::spec(fn(&Self, &Step, Place, fn(&[u16]) -> Option<Vec<u8>>) -> Result<Found, Miss>)]
     fn item(&self, step: &Step<'_>, place: Place, ansi: Ansi) -> Result<Found, Miss> {
         let inner = match &step.word {
-            Word::Wide(word) => handler(word),
+            Word::Wide(word) => handler(word).ok(),
             Word::Guid(guid) => Some(Kind::ALL.into_iter().find(|kind| kind.guid() == *guid)),
             Word::Nothing | Word::Ansi(_) | Word::Number(_) => None,
         };
@@ -674,11 +672,13 @@ impl Block {
     fn value(&self, word: &Word, ansi: Ansi) -> Result<&Value, Miss> {
         let text = match word {
             Word::Nothing => {
-                return match self.kind {
-                    Kind::Text => Err(Miss::Absent),
-                    Kind::App0 => self.numbered(0),
-                    _ => self.items.iter().find(|item| item.name == Name::Nothing).map(|item| &item.value).ok_or(Miss::Argument),
-                };
+                if self.kind == Kind::Text {
+                    return Err(Miss::Absent);
+                }
+                if self.kind == Kind::App0 {
+                    return self.numbered(0);
+                }
+                return self.items.iter().find(|item| item.name == Name::Nothing).map(|item| &item.value).ok_or(Miss::Argument);
             }
             Word::Number(key) => {
                 return match (self.kind, key) {

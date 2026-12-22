@@ -12,7 +12,7 @@ mod tests;
 
 use std::rc::Rc;
 
-pub use query::{Answer, Found, Miss, Place};
+pub use self::query::{Answer, Found, Miss, Place};
 
 use super::{Container, Fault};
 

@@ -10,7 +10,6 @@ fragment	crates/sake/src/win/gdi32/draw/polygon.rs#poly_polygon crates/sake/src/
 fragment	crates/sake/src/win/ddraw/api.rs#create_surface_inner crates/sake/src/win/ddraw/api.rs#create_surface_inner	通常面と深度面の構築は同じ代入の並びになるが、形式と印の意味が違う。小さい断片なので意図した写し
 fragment	crates/sake/src/win/ddraw/legacy.rs#create_surface2 crates/sake/src/win/ddraw/legacy.rs#create_surface_legacy	v1 と v2 の記述変換は同じ手順 — 版の違いは外の大きさの検査だけ
 fragment	crates/sake/src/win/ddraw/surface.rs#get_surface_desc crates/sake/src/win/ddraw/surface.rs#lock	大きさを確かめて入力に合わせて切り詰めて書く形は同じだが、片方は面の記述を写し片方はロックの結果を書く。小さい断片なので意図した写し
-renamed	crates/sake-image/src/file/tests.rs#bytes crates/sake-macho/tests/macos.rs#unhex	計算だけの crate の試験が記録の 16 進を読む一行。二つの crate は互いにも試験の道具の crate にも依存しない (architecture.toml) ので意図した写し
 exact	crates/sake-cpu/src/exec.rs#Ctx<'_,B>::flags crates/sake-x64/src/exec.rs#Ctx<'_,B>::flags	フラグの更新 (Update::apply) は sake-cpu の一つを使い、残りは CPU ごとに別の型の文脈へ書く 2 文だけ。意図した写し
 fragment	crates/sake-cpu/src/exec.rs#run crates/sake-x64/src/exec.rs#run	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と状態の型が CPU ごとに違う。意図した写し
 fragment	crates/sake-cpu/src/exec/execute.rs#Ctx<'_,B>::execute crates/sake-x64/src/exec/execute.rs#Ctx<'_,B>::execute	演算の式は sake-cpu の alu に抽出済みで、残りは命令の種類ごとに読んで書く腕の並び。値の幅と命令の型が違う。意図した写し
@@ -32,3 +31,4 @@ exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::decode crates/sake-wasm/src/wide
 exact	crates/sake-wasm/tests/differential/wide_run.rs#X64::run crates/sake-wasm/tests/differential/wide_run_arm64.rs#Arm64::run	trait Subject の約束の関数を、その CPU の参照実行器の run へ渡す二行だけが同じ。呼ぶ関数も型も別。意図した写し
 shaped	crates/sake-wasm/tests/differential/wide.rs#an_x64_loop_runs_many_rounds_in_one_call crates/sake-wasm/tests/differential/wide_arm64.rs#an_arm64_loop_runs_many_rounds_in_one_call	module を作って照合する手順は wide_module に抽出済み。残りは CPU ごとの周のプログラムの表と、それを回す骨格。意図した写し
 shaped	crates/sake-wasm/tests/differential/wide_run.rs#x64_blocks_chain_without_returning_to_the_host crates/sake-wasm/tests/differential/wide_run_arm64.rs#arm64_blocks_chain_without_returning_to_the_host	統括と参照を動かして照合する手順は wide_pair に抽出済み。残りは CPU ごとのプログラムと期待する数。意図した写し
+exact	crates/sake-image/src/cmyk.rs#low crates/sake-mac/src/calls.rs#mode	64 ビットの値の下の 16 ビットを取る二行。絵の計算だけの crate と macOS の呼び出しの crate は互いに依存しない (architecture.toml)。意図した写し

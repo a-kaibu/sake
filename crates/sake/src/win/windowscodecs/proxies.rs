@@ -10,7 +10,7 @@ use super::Windowscodecs;
 use super::objects::{Halt, read, write};
 use super::rules::Refusal;
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{Va, len32};
 use crate::win::api::{Api, api};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
@@ -87,7 +87,7 @@ pub static APIS: [Api; 100] = [
     api!(Windowscodecs, "IWICImagingFactory_CreateBitmap_Proxy", passed_on::<17, 0b1, 6>),
     api!(Windowscodecs, "IWICImagingFactory_CreateComponentInfo_Proxy", passed_on::<6, 0b101, 3>),
     api!(Windowscodecs, "IWICImagingFactory_CreateDecoderFromFileHandle_Proxy", passed_on::<5, 0b10001, 5>),
-    api!(Windowscodecs, "IWICImagingFactory_CreateDecoderFromFilename_Proxy", passed_on::<3, 0b100011, 6>),
+    api!(Windowscodecs, "IWICImagingFactory_CreateDecoderFromFilename_Proxy", passed_on::<3, 0b10_0011, 6>),
     api!(Windowscodecs, "IWICImagingFactory_CreateDecoderFromStream_Proxy", passed_on::<4, 0b10011, 5>),
     api!(Windowscodecs, "IWICImagingFactory_CreateEncoder_Proxy", passed_on::<8, 0b1011, 4>),
     api!(Windowscodecs, "IWICImagingFactory_CreateFastMetadataEncoderFromDecoder_Proxy", passed_on::<24, 0b1, 3>),
@@ -138,7 +138,7 @@ const FINEST: f64 = f64::EPSILON;
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn<const SLOT: usize, const NEEDED: u32, const N: usize>(&mut Ctx<Windowscodecs>, [u32; N]) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, [u32; N]) -> Result<Reply, End>)]
 fn passed_on<const SLOT: usize, const NEEDED: u32, const N: usize>(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: [u32; N]) -> Result<Reply, End> {
     if !supplied(&args, NEEDED) {
         return Ok(refused());
@@ -214,7 +214,8 @@ fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, u32)
 ///
 /// # 契約
 /// - 前: `contents` は渡した場所の今の中身 @caller
-/// - 後: メソッドの成否に関わらず、場所の値を `out` へ書いて、メソッドの答えを返す。書けなければ access violation @test(sake::guests wicproxy::the_default_host_matches_windows)
+/// - 拒む: `out` に書けなければ access violation
+/// - 後: メソッドの成否に関わらず、場所の値を `out` へ書いて、メソッドの答えを返す @test(sake::guests wicproxy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -242,7 +243,7 @@ pub(in crate::win) fn counted(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: u32, re
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, usize, Vec<Arg>, Then) -> Result<Reply, End>)]
 fn called(ctx: &mut Ctx<'_, '_, Windowscodecs>, slot: usize, args: Vec<Arg>, then: Then) -> Result<Reply, End> {
     let Some(Arg::Value(this)) = args.first() else { return Err(state("メソッドの引数の物")) };
-    let offset = u32::try_from(slot).unwrap_or(u32::MAX).wrapping_mul(4);
+    let offset = len32(slot).ok_or(state("メソッドの番号"))?.wrapping_mul(4);
     let [table] = match ctx.read_or_raise::<[u32; 1]>(Va::new(*this))? {
         Ok(table) => table,
         Err(reply) => return Ok(reply),
@@ -300,7 +301,7 @@ fn fine(low: u32, high: u32) -> bool {
 ///
 /// 篩型で絞らない: 矩形はどの値でも (拒む)
 #[flux_rs::spec(fn([i32; 4]) -> Option<bool>)]
-fn drawable(rect: [i32; 4]) -> Option<bool> {
+const fn drawable(rect: [i32; 4]) -> Option<bool> {
     let [x, y, width, height] = rect;
     if x < 0 || y < 0 { None } else { Some(width > 0 && height > 0) }
 }

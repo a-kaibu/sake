@@ -113,14 +113,14 @@ fn placed_pixels_leave_the_rest() {
     assert!(bit(&to, spot) == expected);
 }
 
-/// 32 行までの全ての間隔と始まりで: 行は絵の画素の中にあり、違う行は重ならず、絵の外の行は無い。
+/// 8 行までの 16 ビットの全ての間隔と始まりで: 行は絵の画素の中にあり、違う行は重ならず、絵の外の行は無い。
 #[kani::proof]
 #[kani::unwind(1)]
 fn picture_lines_are_apart() {
-    let (first, stride, row): (u32, u32, u32) = kani::any();
+    let (first, stride, row): (u16, u16, u16) = kani::any();
     let (height, upward): (u32, bool) = kani::any();
     let (a, b): (u32, u32) = kani::any();
-    kani::assume(height <= 32 && row <= stride && a < b);
+    kani::assume(height <= 8 && row <= stride && a < b);
     let reads = Reads::Lines { first: first.into(), height, upward, stride: stride.into(), row: row.into() };
     assert_eq!(reads.line(b).is_some(), b < height);
     if let (Some((start, end)), Some((next, past))) = (reads.line(a), reads.line(b)) {

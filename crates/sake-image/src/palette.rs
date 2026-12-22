@@ -1,9 +1,12 @@
 //! パレットと、決まったパレット、色から最も近い色の番目への表。
 
+mod optimal;
 #[cfg(test)]
 mod tests;
 
-use crate::Depth;
+use crate::{Depth, Format};
+
+pub use self::optimal::Census;
 
 /// 青・緑・赤・透明度の 1 バイトずつの画素。色の語 (0xAARRGGBB) のリトルエンディアンの並び。
 pub(crate) type Pixel = [u8; 4];
@@ -69,7 +72,7 @@ impl Predefined {
     ///
     /// 篩型で絞らない: 列挙の値だけ
     #[flux_rs::spec(fn(Self) -> Option<(u32, u32, u32)>)]
-    const fn cube(self) -> Option<(u32, u32, u32)> {
+    pub(crate) const fn cube(self) -> Option<(u32, u32, u32)> {
         match self {
             Predefined::BlackWhite | Predefined::Gray4 | Predefined::Gray16 | Predefined::Gray256 => None,
             Predefined::Halftone8 => Some((2, 2, 2)),
@@ -229,6 +232,20 @@ impl Palette {
         self.colors.iter().any(|&color| color < 0xff00_0000)
     }
 
+    /// 形式 `from` の画素の値が、形式 `to` のこのパレットの番目そのものか。
+    ///
+    /// # 契約
+    /// - 後: 黒と白を並べた 1 ビットの索引への白黒と、256 段の灰色を並べた 8 ビットの索引への灰色だけ真 (2・4 ビットの灰色は、値は同じでも画素ごとに変える) @test(gray_palettes_keep_the_bytes)
+    #[flux_rs::spec(fn(&Self, Format, Format) -> bool)]
+    pub(crate) fn names(&self, from: Format, to: Format) -> bool {
+        let grays = match (from, to) {
+            (Format::BlackWhite, Format::Index(Depth::One)) => Predefined::BlackWhite,
+            (Format::Gray8, Format::Index(Depth::Eight)) => Predefined::Gray256,
+            _ => return false,
+        };
+        self.colors == Palette::predefined(grays, false).colors
+    }
+
     /// 番目から画素への表。色の無い番目は不透明な黒。
     ///
     /// # 契約
@@ -254,7 +271,7 @@ pub(crate) struct Nearest(Vec<u8>);
 ///
 /// 篩型で絞らない: 全ての値を受ける
 #[flux_rs::spec(fn(u8, u8) -> u32)]
-const fn square(a: u8, b: u8) -> u32 {
+pub(crate) const fn square(a: u8, b: u8) -> u32 {
     let apart = u32::from_le_bytes([a.abs_diff(b), 0, 0, 0]);
     apart.wrapping_mul(apart)
 }

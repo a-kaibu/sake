@@ -18,7 +18,7 @@ use super::flow::{self, Tap};
 use super::info::{self, IID_CODEC_INFO, IID_COMPONENT_INFO, IID_FORMAT_INFO, IID_FORMAT_INFO2, Info};
 use super::names::{self, IID_STRINGS, Listing};
 use super::palette;
-use super::reader::{self, IID_READER, Reader};
+use super::reader::{self, IID_READER, MetaReader};
 use super::rules::{Kind, Refusal};
 use super::scaler::{self, State};
 use super::stream;
@@ -129,7 +129,7 @@ pub(in crate::win) enum Object {
     /// 絵のファイルのデコーダーと、その絵。
     Decoder(Box<Decoding>),
     /// メタデータの読み手。
-    Reader(Reader),
+    Reader(MetaReader),
     /// メタデータの名前の並び。
     Names(Listing),
     /// 画素の形式の情報。
@@ -358,7 +358,7 @@ const fn interface(face: Face) -> &'static Interface {
     match face {
         Face::Factory => &factory::IWICIMAGINGFACTORY,
         Face::Factory2 => &factory::IWICIMAGINGFACTORY2,
-        Face::Unknown => &factory::WIC_UNKNOWN,
+        Face::Unknown | Face::FrameUnknown(_) => &factory::WIC_UNKNOWN,
         Face::Palette => &palette::IWICPALETTE,
         Face::Bitmap => &bitmap::IWICBITMAP,
         Face::Lock => &bitmap::IWICBITMAPLOCK,
@@ -369,7 +369,6 @@ const fn interface(face: Face) -> &'static Interface {
         Face::Stream => &stream::IWICSTREAM,
         Face::Decoder => &decoder::IWICBITMAPDECODER,
         Face::Frame(_) => &frame::IWICBITMAPFRAMEDECODE,
-        Face::FrameUnknown(_) => &factory::WIC_UNKNOWN,
         Face::Reader => &reader::IWICMETADATAQUERYREADER,
         Face::Names => &names::IENUMSTRING,
         Face::Info => &info::IWICCOMPONENTINFO,
@@ -388,13 +387,11 @@ const fn interface(face: Face) -> &'static Interface {
 fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> {
     let asked = match iid {
         IID_IUNKNOWN => {
-            return Ok(Some(match main {
-                Face::Factory => Face::Factory,
-                // 名前の並びは IUnknown も同じポインタ。
-                Face::Names => Face::Names,
-                Face::Frame(number) => Face::FrameUnknown(number),
-                _ => Face::Unknown,
-            }));
+            if let Face::Frame(number) = main {
+                return Ok(Some(Face::FrameUnknown(number)));
+            }
+            // 工場と名前の並びは IUnknown も同じポインタ。
+            return Ok(Some(if matches!(main, Face::Factory | Face::Names) { main } else { Face::Unknown }));
         }
         IID_COMPONENTS | IID_FACTORY => Face::Factory,
         IID_FACTORY2 => return Ok(if matches!(main, Face::Factory) { Some(Face::Factory2) } else { None }),

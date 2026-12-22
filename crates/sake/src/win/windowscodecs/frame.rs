@@ -21,7 +21,7 @@ use super::reader;
 use super::rules::Refusal;
 use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{Va, len32, len64};
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
 use crate::win::ctx::Ctx;
@@ -362,11 +362,9 @@ pub(super) enum Scanned {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, usize, bool) -> Result<(), Halt>)]
 pub(super) fn scanned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, upto: usize, counts: bool) -> Result<(), Halt> {
     let decoding = settle(ctx, api, this)?;
-    if decoding.file.container != Container::Gif {
-        return Ok(());
-    }
-    let (tap, reader, before, scan) = (decoding.tap, decoding.reader, decoding.scanned, &decoding.file.scan);
-    let place = |at: usize| at.checked_sub(1).and_then(|at| scan.shots.get(at)).copied();
+    let Some(scan) = &decoding.file.scan else { return Ok(()) };
+    let (tap, before) = (decoding.tap, decoding.scanned);
+    let place = |at: usize| at.checked_sub(1).and_then(|at| scan.shots.get(at)).map(|&at| len64(at));
     let (count, end) = (scan.shots.len(), scan.end);
     if upto <= count {
         let Scanned::Upto(at) = before else { return Ok(()) };
@@ -382,18 +380,13 @@ pub(super) fn scanned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
         Scanned::Upto(_) if !counts => Scanned::Missed,
         Scanned::Upto(_) | Scanned::Missed => Scanned::Whole,
     };
-    let Some(end) = end else {
-        decoding.scanned = Scanned::Whole;
-        flow::cast_off(ctx, api, tap, reader)?;
-        return if counts { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::UnmeasuredFile).into()) };
-    };
     let passed = matches!(before, Scanned::Upto(at) if at < count);
     let from = if let Scanned::Upto(at) = before { place(at) } else { None };
-    decoding.scanned = if end.close == Close::Cut { Scanned::Missed } else { next };
+    decoding.scanned = if matches!(end.close, Close::Fault(_)) { Scanned::Missed } else { next };
     match before {
-        Scanned::Upto(_) => went_to(ctx, api, this, from.zip(Some(end.first)))?,
+        Scanned::Upto(_) => went_to(ctx, api, this, from.zip(Some(len64(end.first))))?,
         Scanned::Missed | Scanned::Whole => {
-            again(ctx, api, this, end.back, end.again)?;
+            again(ctx, api, this, len64(end.back), len64(end.again))?;
             let left = flow::spot(ctx, api, tap)?;
             settle(ctx, api, this)?.left = left;
         }
@@ -404,13 +397,13 @@ pub(super) fn scanned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
 /// 数える前の GIF で、無い絵を探した答え。`passed` は、探す途中でまだ読んでいない絵を通ったか。
 ///
 /// # 契約
-/// - 後: ファイルの終わりは STREAMREAD。絵を通らなければ FRAMEMISSING、通れば印でないバイトは BADIMAGE で、終わりの印は (Windows が中身の無い絵を返す) `EmptyFrame` で止まる @test(sake::guests wicphantom::the_default_host_matches_windows)
+/// - 後: 読み進められない区画で終われば [`faulted`]。絵を通らなければ FRAMEMISSING、通れば印でないバイトは BADIMAGE で、終わりの印は (Windows が中身の無い絵を返す) `EmptyFrame` で止まる @test(sake::guests wicphantom::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列挙の値だけ
 #[flux_rs::spec(fn(&str, Close, bool) -> Halt)]
 fn beyond(api: &'static str, close: Close, passed: bool) -> Halt {
     match (close, passed) {
-        (Close::Cut, _) => Refusal::StreamRead.into(),
+        (Close::Fault(fault), _) => faulted(fault).into(),
         (Close::Trailer | Close::Broken, false) => Refusal::FrameMissing.into(),
         (Close::Broken, true) => Refusal::BadImage.into(),
         (Close::Trailer, true) => unsupported(api, WindowscodecsCase::EmptyFrame).into(),
@@ -447,7 +440,7 @@ fn went_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, r
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<&Decoding, End>)]
-fn held<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Decoding, End> {
+pub(super) fn held<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Decoding, End> {
     if let Object::Decoder(decoding) = object(ctx, api, this)? { Ok(decoding) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
 
@@ -464,10 +457,10 @@ fn held<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -
 pub(super) fn again(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, start: u64, end: u64) -> Result<(), Halt> {
     let decoding = held(ctx, api, this)?;
     let (tap, base, data) = (decoding.tap, decoding.base, Rc::clone(&decoding.data));
-    let within = |at: u64| usize::try_from(at).unwrap_or(usize::MAX).min(data.len());
+    let within = |at: u64| usize::try_from(at).map_or(data.len(), |at| at.min(data.len()));
     let known = data.get(within(start)..within(end)).unwrap_or(&[]);
     flow::placed_at(ctx, api, tap, base.saturating_add(start))?;
-    let bytes = flow::pull(ctx, api, tap, u32::try_from(known.len()).unwrap_or(u32::MAX))?;
+    let bytes = flow::pull(ctx, api, tap, len32(known.len()).ok_or(state("流れから読み直す長さ"))?)?;
     if bytes == known { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::ChangedFile).into()) }
 }
 

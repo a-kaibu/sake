@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 
 use super::{Block, Entry, Found, Kind, Meta, Miss, Name, Place, Value};
-use crate::file::tests::{blocks, code, files, number, text, value};
+use crate::file::tests::{code, files, number, sections, text, value};
 use crate::{Container, File, Unread};
 
 /// 記録の文字列の書き方。印字できない文字は番号にする。
@@ -58,7 +58,7 @@ fn items(block: &Block, depth: usize, out: &mut Vec<String>) {
         };
         out.push(format!("{pad}/{name}=0x00000000 {value}"));
         if let Value::Block(inner) = &item.value {
-            items(inner, depth + 1, out);
+            items(inner, depth.wrapping_add(1), out);
         }
     }
 }
@@ -93,14 +93,9 @@ fn recorded(lines: &[&str]) -> Vec<String> {
 
 #[test]
 fn blocks_match_windows() {
-    let header = include_str!("../../../../../guest/wickinds.h");
-    let golden = include_str!("../../../../../guest/wickinds.golden");
-    let files = files(header);
-    let sections = blocks(golden, &files.iter().map(|(name, _)| *name).collect::<Vec<_>>());
-    assert_eq!(files.len(), sections.len());
     let mut readers = 0;
-    for ((name, data), lines) in files.iter().zip(sections) {
-        let file = match File::read(data) {
+    for (name, data, lines) in sections(include_str!("../../../../../guest/wickinds.h"), include_str!("../../../../../guest/wickinds.golden")) {
+        let file = match File::read(&data) {
             Ok(file) => file,
             Err(Unread::Fault(fault)) => {
                 assert_eq!(value(&lines, "decoder").map(number), Some(code(fault)), "{name}");
@@ -113,7 +108,7 @@ fn blocks_match_windows() {
         let parts: Vec<&[&str]> = lines.split(|line| line.starts_with(" number=")).collect();
         assert_eq!(parts.len() - 1, file.pictures.len().min(3), "{name}");
         for (at, part) in parts.iter().enumerate() {
-            let meta = Meta::read(data, file.container, at.checked_sub(1).map(|at| u32::try_from(at).unwrap()));
+            let meta = Meta::read(&data, file.container, at.checked_sub(1).map(|at| u32::try_from(at).unwrap()));
             assert_eq!(value(part, "reader").map(number), Some(if meta.is_some() { 0 } else { 0x8898_2f81 }), "{name}");
             let Some(meta) = meta else { continue };
             assert_eq!(listed(&meta), recorded(part), "{name} {at}");
@@ -211,15 +206,17 @@ fn latin(units: &[u16]) -> Option<Vec<u8>> {
 
 /// 一行の記録の、名前と答えと残り。
 fn answered(line: &str) -> Option<(&str, u32, &str)> {
-    let at = line.match_indices("=0x").map(|(at, _)| at).find(|&at| line.get(at + 3..at + 11).is_some_and(|word| u32::from_str_radix(word, 16).is_ok()))?;
-    Some((&line[..at], number(&line[at + 1..at + 11]), &line[at + 11..]))
+    line.match_indices("=0x").find_map(|(at, sign)| {
+        let (word, rest) = line.get(at..)?.strip_prefix(sign)?.split_at_checked(8)?;
+        Some((&line[..at], u32::from_str_radix(word, 16).ok()?, rest))
+    })
 }
 
 /// 記録の全ての問い合わせを、同じファイルへの答えと比べる。比べた数を返す。
 fn asked(golden: &str) -> usize {
     let files = files(include_str!("../../../../../guest/wicstepfiles.h"));
     let mut metas = Vec::new();
-    let (mut place, mut count) = (Place::Whole, 0);
+    let (mut place, mut count) = (Place::Whole, 0_usize);
     let read = |name: &str, picture| {
         let (_, data) = files.iter().find(|(file, _)| *file == name).unwrap();
         Meta::read(data, File::read(data).unwrap().container, picture)
@@ -265,7 +262,7 @@ fn asked(golden: &str) -> usize {
                 }
                 Err(_) => {}
             }
-            count += 1;
+            count = count.wrapping_add(1);
         }
     }
     count

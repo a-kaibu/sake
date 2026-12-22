@@ -13,14 +13,13 @@ fn any_origin() -> Origin {
     }
 }
 
-/// 位置 `at`・大きさ `size` の流れを、`origin` から `by` だけ動かした先 (128 ビットの足し算)。
-fn target(origin: Origin, by: i64, at: u64, size: u64) -> i128 {
-    let base = match origin {
+/// 位置 `at`・大きさ `size` の流れの、`origin` の指す位置。
+fn base_of(origin: Origin, at: u64, size: u64) -> u64 {
+    match origin {
         Origin::Start => 0,
         Origin::Here => at,
         Origin::End => size,
-    };
-    i128::from(base) + i128::from(by)
+    }
 }
 
 /// 全ての位置・大きさ・移動量で: 動いた先は 128 ビットの足し算と同じで、メモリの流れは大きさ以下、一部の流れは在る分以下に収まる。
@@ -33,7 +32,8 @@ fn wic_stream_moves() {
     let word: u32 = kani::any();
     assert_eq!(Origin::of(word).is_ok(), word < 3);
     let (at, size): (u64, u64) = (kani::any(), kani::any());
-    let sum = target(origin, by, at, size);
+    let base = base_of(origin, at, size);
+    let sum = i128::from(base) + i128::from(by);
     let fits = sum >= 0 && sum < 1 << 63;
     assert_eq!(moved(base, by).map(i128::from), if fits { Some(sum) } else { None });
 
@@ -61,7 +61,7 @@ fn wic_stream_moves() {
 fn wic_memory_stream_moves() {
     let (origin, by): (Origin, i64) = (any_origin(), kani::any());
     let (at, size): (u32, u32) = (kani::any(), kani::any());
-    let sum = target(origin, by, at.into(), size.into());
+    let sum = i128::from(base_of(origin, at.into(), size.into())) + i128::from(by);
     let expected = if !(0..1 << 32).contains(&sum) {
         Err(Refusal::ValueOverflow)
     } else if sum > i128::from(size) {

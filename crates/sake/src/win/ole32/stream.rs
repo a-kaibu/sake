@@ -207,7 +207,7 @@ fn get_hglobal_from_stream(ctx: &mut Ctx<'_, '_, Ole32>, (stream, out): (u32, u3
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IStream::QueryInterface";
-    flow::place(ctx.dll(), API, this)?;
+    flow::length(ctx.dll(), API, this)?;
     if let Some(answer) = refused(out) {
         return Ok(Reply::Return(answer));
     }
@@ -346,7 +346,7 @@ fn copy_to(ctx: &mut Ctx<'_, '_, Ole32>, (this, to, low, high, got, put): (u32, 
 /// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
 fn commit(ctx: &mut Ctx<'_, '_, Ole32>, (this, _flags): (u32, u32)) -> Result<Reply, End> {
-    flow::place(ctx.dll(), "IStream::Commit", this)?;
+    flow::length(ctx.dll(), "IStream::Commit", this)?;
     Ok(Reply::Return(still(Still::Commit)))
 }
 
@@ -359,7 +359,7 @@ fn commit(ctx: &mut Ctx<'_, '_, Ole32>, (this, _flags): (u32, u32)) -> Result<Re
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
 fn revert(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
-    flow::place(ctx.dll(), "IStream::Revert", this)?;
+    flow::length(ctx.dll(), "IStream::Revert", this)?;
     Ok(Reply::Return(still(Still::Revert)))
 }
 
@@ -372,7 +372,7 @@ fn revert(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
 /// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn lock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    flow::place(ctx.dll(), "IStream::LockRegion", this)?;
+    flow::length(ctx.dll(), "IStream::LockRegion", this)?;
     Ok(Reply::Return(still(Still::LockRegion)))
 }
 
@@ -385,7 +385,7 @@ fn lock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (u32, u32, u32, u32, u3
 /// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn unlock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    flow::place(ctx.dll(), "IStream::UnlockRegion", this)?;
+    flow::length(ctx.dll(), "IStream::UnlockRegion", this)?;
     Ok(Reply::Return(still(Still::UnlockRegion)))
 }
 
@@ -416,7 +416,7 @@ pub(in crate::win) const fn status(size: u32) -> [u8; STATSTG] {
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn stat(ctx: &mut Ctx<'_, '_, Ole32>, (this, out, _flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IStream::Stat";
-    let (_, size) = flow::place(ctx.dll(), API, this)?;
+    let size = flow::length(ctx.dll(), API, this)?;
     if let Some(answer) = refused(out) {
         return Ok(Reply::Return(answer));
     }

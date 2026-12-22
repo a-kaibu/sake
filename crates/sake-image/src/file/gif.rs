@@ -5,19 +5,19 @@
 #[cfg(test)]
 mod tests;
 
-use super::{Fault, Picture, Reads, Rows, Unread};
+use super::{Close, Fault, Picture, Reads, Rows, Unread};
 use crate::{Depth, Format, Palette, Size};
 
 /// 絵を置く順の、始まりの行と間隔。
 const LACED: [(u32, usize); 4] = [(0, 8), (4, 8), (2, 4), (1, 2)];
 
 /// 読む位置。
-struct Reader<'a> {
+struct GifBytes<'a> {
     data: &'a [u8],
     at: usize,
 }
 
-impl<'a> Reader<'a> {
+impl<'a> GifBytes<'a> {
     /// `count` バイト進む。
     ///
     /// # 契約
@@ -50,22 +50,22 @@ impl<'a> Reader<'a> {
         Some(byte)
     }
 
-    /// 旗の下の 3 ビットの大きさの色の表。
+    /// 旗の下の 3 ビットの大きさの色の表。`cut` は途中で終わるときの答え。
     ///
     /// # 契約
-    /// - 拒む: 旗の上のビットが無ければ `Ok(None)`、途中で終われば `Short` @test(animations_match_the_measured_rules)
+    /// - 拒む: 旗の上のビットが無ければ `Ok(None)`、途中で終われば `cut` @test(animations_match_the_measured_rules)
     /// - 後: 不透明な色の並び @test(animations_match_the_measured_rules)
     /// - 変える: self
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 旗はどの値でも
-    #[flux_rs::spec(fn(&mut Self, u8) -> Result<Option<Vec<u32>>, Fault>)]
-    fn table(&mut self, flags: u8) -> Result<Option<Vec<u32>>, Fault> {
+    #[flux_rs::spec(fn(&mut Self, u8, Fault) -> Result<Option<Vec<u32>>, Fault>)]
+    fn table(&mut self, flags: u8, cut: Fault) -> Result<Option<Vec<u32>>, Fault> {
         if flags & 0x80 == 0 {
             return Ok(None);
         }
         let count = 2_usize.wrapping_shl(u32::from(flags & 7));
-        let given = self.take(count.wrapping_mul(3)).ok_or(Fault::Short)?;
+        let given = self.take(count.wrapping_mul(3)).ok_or(cut)?;
         let mut colors = Vec::with_capacity(count);
         for &[red, green, blue] in given.as_chunks::<3>().0 {
             colors.push(u32::from_le_bytes([blue, green, red, 255]));
@@ -140,6 +140,8 @@ pub(super) struct Layout<'a> {
     colors: Option<Vec<u32>>,
     /// 区画。
     pub(super) sections: Vec<Section<'a>>,
+    /// 区画の終わり方。
+    close: Close,
 }
 
 /// 繰り返しの回数を持つ応用の名前。
@@ -168,24 +170,28 @@ impl<'a> Layout<'a> {
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[flux_rs::spec(fn(&[u8]) -> Result<Self, Unread>)]
     pub(super) fn read(data: &'a [u8]) -> Result<Layout<'a>, Unread> {
-        let mut reader = Reader { data, at: 0 };
+        let mut reader = GifBytes { data, at: 0 };
         let head: [u8; 13] = reader.take(13).and_then(|head| head.try_into().ok()).ok_or(Fault::Short)?;
-        let colors = reader.table(head.get(10).copied().unwrap_or(0))?;
+        let colors = reader.table(head.get(10).copied().unwrap_or(0), Fault::Short)?;
         let mut sections = Vec::new();
         let mut shown = false;
-        loop {
+        let close = loop {
             match reader.section() {
-                Ok(Some(section)) => {
+                Ok(Ok(section)) => {
                     shown |= matches!(section, Section::Shot(_));
                     sections.push(section);
                 }
-                Ok(None) if shown => break,
-                Ok(None) => return Err(Fault::Nothing.into()),
-                Err(_) if shown => break,
-                Err(unread) => return Err(unread),
+                Ok(Err(close)) => break close,
+                Err(fault) => break Close::Fault(fault),
             }
+        };
+        if shown {
+            return Ok(Layout { head, colors, sections, close });
         }
-        Ok(Layout { head, colors, sections })
+        Err(match close {
+            Close::Fault(fault) => fault.into(),
+            Close::Trailer | Close::Broken => Fault::Nothing.into(),
+        })
     }
 }
 
@@ -193,11 +199,11 @@ impl<'a> Layout<'a> {
 ///
 /// # 契約
 /// - 拒む: 初めの絵を読めなければ [`Layout::read`] の答え、初めの絵の辺が 0 か大きすぎれば `Overflow` @test(broken_animations_answer_as_windows)
-/// - 後: 絵ごとの索引の絵。パレットは絵の表か全体の表 (どちらも無ければ黒と白) で、透明な番目は透明度 0。それと、全体の表に初めの絵の透明な番目を入れたパレット @test(animations_match_the_measured_rules) @test(files_tell_their_own_palette)
+/// - 後: 絵ごとの索引の絵。パレットは絵の表か全体の表 (どちらも無ければ黒と白) で、透明な番目は透明度 0。それと、全体の表に初めの絵の透明な番目を入れたパレットと、区画の終わり方 @test(animations_match_the_measured_rules) @test(files_tell_their_own_palette)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::spec(fn(&[u8]) -> Result<(Vec<Picture>, Option<Palette>), Unread>)]
-pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>), Unread> {
+#[flux_rs::spec(fn(&[u8]) -> Result<(Vec<Picture>, Option<Palette>, Close), Unread>)]
+pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>, Close), Unread> {
     let layout = Layout::read(data)?;
     let ground = if layout.colors.is_some() { layout.head.get(11).copied().unwrap_or(0) } else { 0 };
     let global = layout.colors.unwrap_or_else(|| vec![0xff00_0000, 0xffff_ffff]);
@@ -217,7 +223,7 @@ pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>), Unrea
             }
         }
     }
-    Ok((pictures, whole))
+    Ok((pictures, whole, layout.close))
 }
 
 /// 透明な番目 `clear` の色の透明度を 0 にしたパレット。
@@ -235,18 +241,18 @@ fn shown(mut colors: Vec<u32>, clear: Option<u8>) -> Option<Palette> {
     Palette::custom(colors)
 }
 
-impl<'a> Reader<'a> {
+impl<'a> GifBytes<'a> {
     /// 次の区画。間の 0 は読み飛ばす。
     ///
     /// # 契約
-    /// - 拒む: 色の表と見出しの途中で終われば `Short`、絵の見出しの直後か拡張の途中で終わるか、繰り返しの回数の無い繰り返しの拡張は `Argument` @test(broken_animations_answer_as_windows) @test(files_stop_at_broken_sections)
-    /// - 後: 区画。終わりの印か知らない印なら `None` @test(files_stop_at_broken_sections)
+    /// - 拒む: 印の前と絵の見出しの途中で終われば `Short`、絵の色の表から符号の長さまでで終わるか長さが 8 を超えれば `Argument`、拡張の途中は [`GifBytes::extension`] @test(broken_animations_answer_as_windows) @test(files_stop_at_broken_sections)
+    /// - 後: 区画。終わりの印か知らない印なら、その終わり方 @test(files_stop_at_broken_sections)
     /// - 変える: self
     /// - 失敗: 変えうる self — 読み進めた後で止まる
     ///
     /// 篩型で絞らない: 位置はどの値でも (拒む)
-    #[flux_rs::spec(fn(&mut Self) -> Result<Option<Section>, Unread>)]
-    fn section(&mut self) -> Result<Option<Section<'a>>, Unread> {
+    #[flux_rs::spec(fn(&mut Self) -> Result<Result<Section, Close>, Fault>)]
+    fn section(&mut self) -> Result<Result<Section<'a>, Close>, Fault> {
         let mut start = self.at;
         let mut mark = self.byte().ok_or(Fault::Short)?;
         while mark == 0 {
@@ -254,49 +260,57 @@ impl<'a> Reader<'a> {
             mark = self.byte().ok_or(Fault::Short)?;
         }
         match mark {
-            0x21 => Ok(Some(Section::Extension(self.extension(start)?))),
+            0x21 => Ok(Ok(Section::Extension(self.extension(start)?))),
             0x2c => {
                 let head = self.take(9).and_then(|head| <[u8; 9]>::try_from(head).ok()).ok_or(Fault::Short)?;
                 let [.., flags] = head;
-                let colors = self.table(flags)?;
+                let colors = self.table(flags, Fault::Argument)?;
                 let least = self.byte().filter(|least| *least <= 8).ok_or(Fault::Argument)?;
                 let data = self.data.get(self.at..).unwrap_or(&[]);
                 self.skip();
-                Ok(Some(Section::Shot(Shot { head, colors, least, data })))
+                Ok(Ok(Section::Shot(Shot { head, colors, least, data })))
             }
-            _ => Ok(None),
+            0x3b => Ok(Err(Close::Trailer)),
+            _ => Ok(Err(Close::Broken)),
         }
     }
 
     /// 拡張。`start` は名乗りの位置。
     ///
     /// # 契約
-    /// - 拒む: 途中で終わるか、繰り返しの回数の無い繰り返しの拡張は `Argument` @test(files_stop_at_broken_sections)
-    /// - 後: 絵の扱いは長さを見ずに 4 バイトを読み、終わりの印は次の区画の前の 0 として残す。ほかは終わりの印まで @test(animations_match_the_measured_rules) @test(files_stop_at_broken_sections)
+    /// - 拒む: 種類・小さい塊の長さ・応用の名前・繰り返しの初めの塊の一バイト目で終われば `Short`、絵の扱いの長さで終われば `Range`、ほかの途中で終われば `Argument` @test(files_stop_at_broken_sections)
+    /// - 後: 絵の扱いは長さを見ずに 4 バイトを読み、終わりの印は次の区画の前の 0 として残す。ほかは終わりの印まで。回数の塊の無い繰り返しは、その 0 の後の小さい塊の並びの終わりまで @test(animations_match_the_measured_rules) @test(files_stop_at_broken_sections)
     /// - 変える: self
     /// - 失敗: 変えうる self — 読み進めた後で止まる
     ///
     /// 篩型で絞らない: 位置はどの値でも (拒む)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<Extension, Fault>)]
     fn extension(&mut self, start: usize) -> Result<Extension<'a>, Fault> {
-        let label = self.byte().ok_or(Fault::Argument)?;
+        let label = self.byte().ok_or(Fault::Short)?;
         if label == 0xf9 {
-            let block = self.take(5).and_then(|block| <[u8; 5]>::try_from(block).ok()).ok_or(Fault::Argument)?;
-            let [_, flags, low, high, index] = block;
+            self.byte().ok_or(Fault::Range)?;
+            let block = self.take(4).and_then(|block| <[u8; 4]>::try_from(block).ok()).ok_or(Fault::Argument)?;
+            let [flags, low, high, index] = block;
             return Ok(Extension::Control([flags, low, high, index]));
         }
         let first = self.at;
         loop {
-            let count = self.byte().ok_or(Fault::Argument)?;
+            let count = self.byte().ok_or(Fault::Short)?;
             if count == 0 {
+                // 回数の塊の無い繰り返しは、初めの 0 を終わりの印と見ない。
+                let named = self.data.get(first..self.at.saturating_sub(1)).unwrap_or(&[]);
+                if loops(label, named).is_some_and(<[u8]>::is_empty) {
+                    continue;
+                }
                 break;
             }
-            self.take(usize::from(count)).ok_or(Fault::Argument)?;
+            let named = self.data.get(first..self.at.saturating_sub(1)).unwrap_or(&[]);
+            // 応用の名前と、繰り返しの初めの塊の一バイト目は、飛ばさずに読む。
+            let names = label == 0xff && named.is_empty() && count == 11;
+            let bare = self.at >= self.data.len() && loops(label, named).is_some_and(<[u8]>::is_empty);
+            self.take(usize::from(count)).ok_or(if names || bare { Fault::Short } else { Fault::Argument })?;
         }
         let body = self.data.get(first..self.at.saturating_sub(1)).unwrap_or(&[]);
-        if loops(label, body).is_some_and(<[u8]>::is_empty) {
-            return Err(Fault::Argument);
-        }
         Ok(Extension::Other { label, raw: self.data.get(start..self.at).unwrap_or(&[]), body })
     }
 }

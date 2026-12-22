@@ -39,8 +39,7 @@ fn gray_steps_fit_their_depth() {
     let gray: u8 = kani::any();
     let wide = u32::from(gray);
     assert!(u32::from(Steps::Two.of(gray)) == wide / 128);
-    assert!(u32::from(Steps::Four.of(gray)) == (wide * 3 + 127) / 255);
-    assert!(u32::from(Steps::FourOfSixteen.of(gray)) == ((wide >> 4) * 3 + 7) / 15);
+    assert!(u32::from(Steps::Four.of(gray)) == ((wide >> 4) * 3 + 7) / 15);
     assert!(u32::from(Steps::Sixteen.of(gray)) == wide / 16);
     assert!(Steps::All.of(gray) == gray);
 }

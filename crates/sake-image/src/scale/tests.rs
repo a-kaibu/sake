@@ -46,13 +46,13 @@ fn hashed(hash: u64, mode: Interpolation, format: Format, seed: u32, from: Size,
     part(&scaler, format, from, &source, to.full()).iter().fold(hash, |hash, &byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
 }
 
-/// 記録の rgrid ケース (九つの形式の六つの大きさ) と fmt ケース (十四の形式) の、補間ごとに全ての画素をつないだ FNV-1a。
+/// 記録の rgrid ケース (九つの形式の六つの大きさ) と fmt ケース (十五の形式) の、補間ごとに全ての画素をつないだ FNV-1a。
 const RECORDS: [[u64; 2]; 5] = [
-    [0x512b_70e3_436e_145a, 0x42a1_0676_119e_26ff],
-    [0x8027_8002_1490_94da, 0xbd87_7dd4_033a_246b],
-    [0xf934_1684_89cc_f7cf, 0x4f29_3517_fab0_44a5],
-    [0x737a_099c_437a_3ba3, 0x01a0_84f7_32db_b87d],
-    [0x8461_95ef_7118_f593, 0x84e3_b606_10d1_1bcc],
+    [0x512b_70e3_436e_145a, 0xf936_e29c_8b0a_7651],
+    [0x8027_8002_1490_94da, 0xc39d_c345_11a7_3f43],
+    [0xf934_1684_89cc_f7cf, 0xdb48_e6f3_78eb_ce1e],
+    [0x737a_099c_437a_3ba3, 0xa6fa_9821_41ef_f8ce],
+    [0x8461_95ef_7118_f593, 0xfca2_8350_8530_9798],
 ];
 
 #[test]
@@ -69,7 +69,7 @@ fn pictures_match_the_measured_rules() {
         Format::Alpha8,
     ];
     let sizes = [((3, 4), (7, 5)), ((5, 3), (2, 8)), ((4, 4), (9, 9)), ((8, 6), (3, 13)), ((6, 2), (6, 7)), ((7, 7), (3, 3))];
-    // 記録の並び。12 番目 (CMYK) は変えられない形式。
+    // 記録の並び。
     let kinds = [
         Format::BlackWhite,
         Format::Gray4,
@@ -94,7 +94,7 @@ fn pictures_match_the_measured_rules() {
                 hashes[0] = hashed(hashes[0], mode, format, seed, size(from.0, from.1), size(to.0, to.1));
             }
         }
-        for (format, seed) in kinds.into_iter().zip((100 + order..).step_by(5)).filter(|&(format, _)| format != Format::Cmyk32 && !floats(mode, format)) {
+        for (format, seed) in kinds.into_iter().zip((100 + order..).step_by(5)).filter(|&(format, _)| !floats(mode, format)) {
             hashes[1] = hashed(hashes[1], mode, format, seed, size(7, 5), size(11, 3));
         }
         assert_eq!(hashes, records, "{mode:?}");
@@ -147,13 +147,12 @@ fn formats_match_the_measured_ones() {
         let own = mode == Interpolation::HighQualityCubic;
         for format in Format::ALL {
             let expected = match format {
-                Format::Cmyk32 => Err(ScaleRefused::Conversion(Refused::Cmyk)),
                 _ if floats(mode, format) => Err(ScaleRefused::FloatAnswer),
                 Format::Gray16 | Format::Rgb48 | Format::Rgba64 | Format::Alpha8 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 if own => Ok(format),
                 Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8 => Ok(Format::Gray8),
                 Format::Bgr24 | Format::Rgb24 | Format::Bgr32 | Format::Pbgra32 => Ok(format),
                 Format::Bgra32 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 | Format::Alpha8 => Ok(Format::Bgra32),
-                Format::Gray16 | Format::Bgr555 | Format::Bgr565 | Format::Rgb48 | Format::Rgba64 | Format::Index(_) => Ok(Format::Pbgra32),
+                Format::Gray16 | Format::Bgr555 | Format::Bgr565 | Format::Rgb48 | Format::Rgba64 | Format::Cmyk32 | Format::Index(_) => Ok(Format::Pbgra32),
             };
             assert_eq!(made(mode, format), expected, "{mode:?} {format:?}");
         }

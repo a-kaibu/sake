@@ -20,7 +20,7 @@ pub(super) fn text(bytes: impl IntoIterator<Item = u8>) -> String {
 }
 
 /// 続けて書いた 16 進のバイト列。
-pub(super) fn bytes(hex: &str) -> Vec<u8> {
+pub(crate) fn bytes(hex: &str) -> Vec<u8> {
     hex.as_bytes().chunks(2).map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()).collect()
 }
 
@@ -36,6 +36,7 @@ pub(super) fn code(fault: Fault) -> u32 {
         Fault::Nothing => 0x8898_2f62,
         Fault::Overflow => 0x8007_0216,
         Fault::Memory => 0x8007_000e,
+        Fault::Range => 0x8898_2f05,
     }
 }
 
@@ -206,6 +207,14 @@ pub(super) fn blocks<'a>(golden: &'a str, names: &[&str]) -> Vec<Vec<&'a str>> {
         }
     }
     blocks
+}
+
+/// ゲストのヘッダーのファイルごとの、名前・中身・記録の行。
+pub(super) fn sections<'a>(header: &'a str, golden: &'a str) -> Vec<(&'a str, Vec<u8>, Vec<&'a str>)> {
+    let files = files(header);
+    let sections = blocks(golden, &files.iter().map(|(name, _)| *name).collect::<Vec<_>>());
+    assert_eq!(files.len(), sections.len());
+    files.into_iter().zip(sections).map(|((name, data), lines)| (name, data, lines)).collect()
 }
 
 #[test]

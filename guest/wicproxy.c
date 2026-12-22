@@ -121,9 +121,11 @@ __attribute__((used)) static DWORD answers = 0x87654321u;
 
 /* 渡した引数を、場所の番目か値で書く。 */
 static void shown(DWORD value) {
-    DWORD from = (DWORD)room;
+    DWORD from = (DWORD)room, base, limit;
+    /* スレッドの情報の、スタックの上の端と下の端。 */
+    __asm__("movl %%fs:4, %0\n\tmovl %%fs:8, %1" : "=r"(base), "=r"(limit));
     put(" ");
-    if (value - (DWORD)&from + 0x1000u < 0x2000u) {
+    if (value >= limit && value < base) {
         /* 関数の自分の場所。 */
         put("local=");
         put_hex(*(const DWORD *)value);

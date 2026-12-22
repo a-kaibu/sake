@@ -13,7 +13,7 @@ use sake_image::{Container, Entry, Found, Kind, Meta, Miss, Place, Value};
 
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
-use super::decoder::{container_guid, faulted};
+use super::decoder::{Decoding, container_guid, faulted};
 use super::frame;
 use super::names::Listing;
 use super::needs;
@@ -61,7 +61,7 @@ pub(super) struct Source {
 
 /// メタデータの読み手。
 #[derive(Clone, Debug)]
-pub(in crate::win) struct Reader {
+pub(in crate::win) struct MetaReader {
     /// 出どころ。
     pub(super) source: Source,
     /// 居場所。全体なら空。
@@ -117,31 +117,42 @@ pub(super) struct Stir {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Option<u32>, Va) -> Result<(), Halt>)]
 pub(super) fn from_picture(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, owner: u32, picture: Option<u32>, out: Va) -> Result<(), Halt> {
     let decoding = frame::settle(ctx, api, owner)?;
-    let meta = match decoding.asked.get(&picture) {
-        Some(asked) => Rc::clone(&asked.meta),
-        None => {
-            let read = Meta::read(&decoding.data, decoding.file.container, picture).ok_or(Refusal::UnsupportedOperation)?;
-            let meta = Rc::new(read);
-            decoding.asked.insert(picture, Asked { meta: Rc::clone(&meta), opened: BTreeSet::new(), reached: 0, sought: false });
-            meta
-        }
+    let meta = if let Some(asked) = decoding.asked.get(&picture) {
+        Rc::clone(&asked.meta)
+    } else {
+        let read = Meta::read(&decoding.data, decoding.file.container, picture).ok_or(Refusal::UnsupportedOperation)?;
+        let meta = Rc::new(read);
+        decoding.asked.insert(picture, Asked { meta: Rc::clone(&meta), opened: BTreeSet::new(), reached: 0, sought: false });
+        meta
     };
     retain(ctx, api, owner)?;
-    hand_out(ctx, Object::Reader(Reader { source: Source { owner, picture, meta, place: Place::Whole }, path: Vec::new() }), out)
+    hand_out(ctx, Object::Reader(MetaReader { source: Source { owner, picture, meta, place: Place::Whole }, path: Vec::new() }), out)
 }
 
-/// `source` の並びから、これまでに読んだところを、書き換えられる形で借りる。
+/// `source` の並びから、これまでに読んだところ。
+///
+/// # 契約
+/// - 拒む: デコーダーが覚えていなければ `End`
+/// - 後: 読んだところ @test(sake::guests wicmeta::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 出どころはどれでも (拒む)
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, &Source) -> Result<&Asked, End>)]
+pub(super) fn asked<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, source: &Source) -> Result<&'c Asked, End> {
+    frame::held(ctx, api, source.owner)?.asked.get(&source.picture).ok_or(state("メタデータの読み手のデコーダー"))
+}
+
+/// デコーダーの `picture` の並びから、これまでに読んだところを、書き換えられる形で借りる。
 ///
 /// # 契約
 /// - 拒む: デコーダーが覚えていなければ `End`
 /// - 後: 読んだところを貸す @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 変える: ctx
+/// - 変える: decoding
 /// - 失敗: 何も変えない
 ///
-/// 篩型で絞らない: 出どころはどれでも (拒む)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, &Source) -> Result<&mut Asked, End>)]
-pub(super) fn asked_of<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, source: &Source) -> Result<&'c mut Asked, End> {
-    frame::settle(ctx, api, source.owner)?.asked.get_mut(&source.picture).ok_or(state("メタデータの読み手のデコーダー"))
+/// 篩型で絞らない: 絵の番目はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Decoding, Option<u32>) -> Result<&mut Asked, End>)]
+fn asked_in(decoding: &mut Decoding, picture: Option<u32>) -> Result<&mut Asked, End> {
+    decoding.asked.get_mut(&picture).ok_or(state("メタデータの読み手のデコーダー"))
 }
 
 /// 塊を探したり開いたりしたことを、最後のエラーと流れの位置に見せる。
@@ -158,7 +169,7 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
     let container = source.meta.container;
     let mut cleared = stir.cleared;
     if let Some(reached) = stir.reached {
-        let asked = asked_of(ctx, api, source)?;
+        let asked = asked_in(frame::settle(ctx, api, source.owner)?, source.picture)?;
         let (before, sought) = (asked.reached, asked.sought);
         asked.sought = true;
         asked.reached = before.max(reached);
@@ -180,7 +191,7 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
     }
     for place in stir.opened {
         let table = source.meta.block(place).is_some_and(|block| matches!(block.kind, Kind::Luminance | Kind::Chrominance));
-        let first = asked_of(ctx, api, source)?.opened.insert(place);
+        let first = asked_in(frame::settle(ctx, api, source.owner)?, source.picture)?.opened.insert(place);
         cleared |= first && table;
     }
     if cleared {
@@ -196,8 +207,8 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
 /// - 後: 読み手の写し @test(sake::guests wicmeta::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<Reader, End>)]
-fn reader_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Reader, End> {
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<MetaReader, End>)]
+fn reader_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<MetaReader, End> {
     if let Object::Reader(reader) = object(ctx, api, this)? { Ok(reader.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
 
@@ -277,7 +288,7 @@ fn named(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, name: Va, out: Va) -> 
     let text = needs::units(ctx, name)?;
     let source = &reader.source;
     let ansi = needs::narrowing(ctx);
-    let answer = source.meta.find(source.place, &text, &asked_of(ctx, API, source)?.opened, ansi);
+    let answer = source.meta.find(source.place, &text, &asked(ctx, API, source)?.opened, ansi);
     stirred(ctx, API, source, Stir { cleared: answer.cleared, reached: answer.reached, opened: answer.opened, listing: false })?;
     match answer.result {
         Ok(Found::Value(value)) => {
@@ -322,14 +333,13 @@ fn named(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, name: Va, out: Va) -> 
 const fn missed(miss: Miss, whole: bool) -> Option<Refusal> {
     Some(match miss {
         Miss::Slash if whole => Refusal::PropertyNotSupported,
-        Miss::Slash => Refusal::RootOnly,
+        Miss::Slash | Miss::Star => Refusal::RootOnly,
         Miss::Kind => Refusal::WrongState,
         Miss::Word => Refusal::InvalidQuery,
         Miss::Index => Refusal::InvalidQueryCharacter,
         Miss::Far => Refusal::ValueOverflow,
         Miss::Absent => Refusal::PropertyNotFound,
         Miss::Argument => Refusal::InvalidArgument,
-        Miss::Star => Refusal::RootOnly,
         Miss::Within => Refusal::UnexpectedMetadata,
         Miss::Mismatch => Refusal::TypeMismatch,
         Miss::Range => Refusal::TypeOverflow,
@@ -347,11 +357,11 @@ const fn missed(miss: Miss, whole: bool) -> Option<Refusal> {
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: 塊はどれでも (拒む)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, &Reader, Place, &[u16], Va) -> Result<(), Halt>)]
-fn inner(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, parent: &Reader, place: Place, text: &[u16], out: Va) -> Result<(), Halt> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, &MetaReader, Place, &[u16], Va) -> Result<(), Halt>)]
+fn inner(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, parent: &MetaReader, place: Place, text: &[u16], out: Va) -> Result<(), Halt> {
     let source = Source { place, ..parent.source.clone() };
     retain(ctx, api, source.owner)?;
-    let addr = made(ctx, Object::Reader(Reader { source, path: [parent.path.as_slice(), text].concat() }))?;
+    let addr = made(ctx, Object::Reader(MetaReader { source, path: [parent.path.as_slice(), text].concat() }))?;
     let unknown = shown(ctx, addr, Face::Unknown)?;
     write(ctx, out, &laid(VT_UNKNOWN, unknown, 0))
 }

@@ -39,7 +39,7 @@ const SECTION_READ: u32 = 1;
 ///
 /// # 契約
 /// - 拒む: WIC の物でない源と、扱わない変換なら `End`。形式を読めないか書けなければ access violation
-/// - 後: いつも最後のエラーを 0 にする。源の NULL は E_INVALIDARG。他は、同じ形式でも新しい変換器を参照 1 で作り、ディザ無しで初期化した答え。索引の形式へは絵の色から選んだパレットを使う。断れば出力先は触らない @test(sake::guests wicflat::the_default_host_matches_windows)
+/// - 後: WICCreateImagingFactory_Proxy が工場を作った後なら、いつも最後のエラーを 0 にする。源の NULL は E_INVALIDARG。他は、同じ形式でも新しい変換器を参照 1 で作り、ディザ無しで初期化した答え。索引の形式へは絵の色から選んだパレットを使う。断れば出力先は触らない @test(sake::guests wicflat::the_default_host_matches_windows) @test(sake::guests wicflaterr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 変換器を作った後で書けずに止まる
 ///
@@ -47,7 +47,9 @@ const SECTION_READ: u32 = 1;
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Va, u32, Va)) -> Result<Reply, End>)]
 fn convert_bitmap_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, under, out): (Va, u32, Va)) -> Result<Reply, End> {
     const API: &str = "WICConvertBitmapSource";
-    ctx.set_last_error(WinError::SUCCESS)?;
+    if ctx.dll().greeted {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
     if under == 0 {
         return Ok(Reply::Return(Refusal::InvalidArgument.code()));
     }
@@ -70,7 +72,13 @@ fn convert_bitmap_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, under, o
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
 fn create_imaging_factory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (version, out): (u32, Va)) -> Result<Reply, End> {
-    settled(given(out).and_then(|()| if VERSIONS.contains(&version) { hand_out(ctx, Object::Factory, out) } else { Err(Refusal::UnsupportedVersion.into()) }))
+    settled(given(out).and_then(|()| {
+        if !VERSIONS.contains(&version) {
+            return Err(Refusal::UnsupportedVersion.into());
+        }
+        ctx.dll_mut().greeted = true;
+        hand_out(ctx, Object::Factory, out)
+    }))
 }
 
 /// WICCreateBitmapFromSection。

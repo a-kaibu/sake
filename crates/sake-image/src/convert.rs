@@ -1,4 +1,4 @@
-//! 画素の形式の間の変換 (ディザなし)。
+//! 画素の形式の間の変換 (ディザは dither.rs)。
 //!
 //! 二つの形式の間は、青・緑・赤・透明度の 8 ビットずつの画素を通る。16 ビットの形式どうし (灰色・三色・透明度つき) だけは通らず、
 //! 16 ビットのまま変える。同じ形式ならバイトをそのまま写す。丸めの規則は Windows の答えで決めた (docs/measured/windowscodecs.md)。
@@ -8,6 +8,7 @@ mod proofs;
 #[cfg(test)]
 pub(crate) mod tests;
 
+use crate::cmyk::{Inking, Inks};
 use crate::linear::{Curve, color_word, gray_word};
 use crate::palette::{BLACK, Nearest, Palette, Pixel};
 use crate::{Depth, Format};
@@ -19,8 +20,8 @@ pub enum Refused {
     SourcePalette,
     /// 索引の形式への変換に、使うパレットが無い。
     TargetPalette,
-    /// CMYK との変換は、色のプロファイルの表を持たないので作れない。
-    Cmyk,
+    /// 並べるディザは、ハーフトーンのパレットの 8 ビットの索引でなければ、粗い形式へは使えない。
+    Pattern,
 }
 
 /// 一度に通る画素の数。8 の倍数なので、8 ビット未満の形式でも始まりがバイトの境目になる。
@@ -28,7 +29,7 @@ const BATCH: usize = 256;
 
 /// 元の形式の読み方。
 #[derive(Clone, Debug)]
-enum Read {
+pub(crate) enum Read {
     /// 8 ビット以下の画素を、値から画素への表で読む。
     Table(Depth, Vec<Pixel>),
     /// 16 ビットの灰色。
@@ -43,11 +44,13 @@ enum Read {
     Rgb48,
     /// 16 ビットの三色と透明度。
     Rgba64,
+    /// 四つのインク。
+    Cmyk(Box<Inks>),
 }
 
 /// 4 バイトの形式の 4 バイト目の読み方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AlphaIn {
+pub(crate) enum AlphaIn {
     /// 意味が無い (不透明)。
     Opaque,
     /// 透明度。
@@ -58,7 +61,7 @@ enum AlphaIn {
 
 /// 16 ビットに詰めた三色の、緑の幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Green {
+pub(crate) enum Green {
     /// 5 ビット (上の 1 ビットは余り)。
     Five,
     /// 6 ビット。
@@ -97,7 +100,7 @@ impl Green {
 
 /// 先の形式の書き方。
 #[derive(Clone, Debug)]
-enum Write {
+pub(crate) enum Write {
     /// 8 ビット以下の画素の値を求めて詰める。
     Small(Depth, Value),
     /// 16 ビットの灰色。
@@ -112,11 +115,13 @@ enum Write {
     Rgb48,
     /// 16 ビットの三色と透明度。
     Rgba64,
+    /// 四つのインク。
+    Cmyk(Box<Inking>),
 }
 
 /// 4 バイトの形式の 4 バイト目の書き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AlphaOut {
+pub(crate) enum AlphaOut {
     /// 255。
     Opaque,
     /// 透明度をそのまま。
@@ -127,7 +132,7 @@ enum AlphaOut {
 
 /// 8 ビット以下の画素の値の求め方。
 #[derive(Clone, Debug)]
-enum Value {
+pub(crate) enum Value {
     /// 透明度。
     Alpha,
     /// パレットの最も近い色の番目。
@@ -138,13 +143,11 @@ enum Value {
 
 /// 8 ビットの灰色の段の分け方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Steps {
+pub(crate) enum Steps {
     /// 2 段: 128 以上が 1。
     Two,
-    /// 4 段: 最も近い段 (8 ビット以下の灰色から)。
+    /// 4 段: 16 段に分けてから最も近い段。
     Four,
-    /// 4 段: 16 段に分けてから最も近い段 (ほかの形式から)。
-    FourOfSixteen,
     /// 16 段: 上の 4 ビット。
     Sixteen,
     /// 256 段: そのまま。
@@ -228,15 +231,8 @@ impl Steps {
     const fn of(self, gray: u8) -> u8 {
         match self {
             Steps::Two => gray >> 7,
-            // (g * 3 + 127) / 255 の段の始まり。
-            Steps::Four => match gray {
-                0..=42 => 0,
-                43..=127 => 1,
-                128..=212 => 2,
-                213..=255 => 3,
-            },
             // ((g >> 4) * 3 + 7) / 15 の段の始まり。
-            Steps::FourOfSixteen => match gray {
+            Steps::Four => match gray {
                 0..=47 => 0,
                 48..=127 => 1,
                 128..=207 => 2,
@@ -256,7 +252,7 @@ impl Value {
     ///
     /// 篩型で絞らない: 全ての画素を受ける
     #[flux_rs::spec(fn(&Self, [u8; _]) -> u8)]
-    fn of(&self, pixel: Pixel) -> u8 {
+    pub(crate) fn of(&self, pixel: Pixel) -> u8 {
         let [blue, green, red, alpha] = pixel;
         match self {
             Value::Alpha => alpha,
@@ -287,12 +283,12 @@ impl Read {
     /// 形式の読み方。
     ///
     /// # 契約
-    /// - 拒む: 索引の形式でパレットが無いか、CMYK なら断る @test(missing_palettes_are_refused)
+    /// - 拒む: 索引の形式でパレットが無ければ断る @test(missing_palettes_are_refused)
     /// - 後: 形式の読み方 @test(conversions_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 列挙の値だけ
     #[flux_rs::spec(fn(Format, Option<&Palette>) -> Result<Self, Refused>)]
-    fn new(format: Format, palette: Option<&Palette>) -> Result<Read, Refused> {
+    pub(crate) fn new(format: Format, palette: Option<&Palette>) -> Result<Read, Refused> {
         Ok(match format {
             Format::BlackWhite => Read::Table(Depth::One, grays(1)),
             Format::Gray2 => Read::Table(Depth::Two, grays(3)),
@@ -319,7 +315,7 @@ impl Read {
             Format::Prgba32 => Read::Four { red_first: true, alpha: AlphaIn::Multiplied },
             Format::Rgb48 => Read::Rgb48,
             Format::Rgba64 => Read::Rgba64,
-            Format::Cmyk32 => return Err(Refused::Cmyk),
+            Format::Cmyk32 => Read::Cmyk(Box::new(Inks::new())),
         })
     }
 
@@ -331,7 +327,7 @@ impl Read {
     ///
     /// 篩型で絞らない: 全ての画素を受ける
     #[flux_rs::spec(fn(&Self, &[u8], &mut [[u8; _]]))]
-    fn row(&self, source: &[u8], pixels: &mut [Pixel]) {
+    pub(crate) fn row(&self, source: &[u8], pixels: &mut [Pixel]) {
         match self {
             Read::Table(depth, table) => {
                 let (bits, mask) = (u32::from(depth.bits()), depth.mask());
@@ -344,62 +340,114 @@ impl Read {
                 }
             }
             Read::Gray16(curve) => {
-                for (pixel, &word) in pixels.iter_mut().zip(source.as_chunks::<2>().0) {
+                unpack_with(pixels, source, |word: [u8; 2]| {
                     let gray = curve.byte_of_word(u16::from_le_bytes(word));
-                    *pixel = [gray, gray, gray, u8::MAX];
-                }
+                    [gray, gray, gray, u8::MAX]
+                });
             }
             Read::Packed(green) => {
-                for (pixel, &word) in pixels.iter_mut().zip(source.as_chunks::<2>().0) {
+                unpack_with(pixels, source, |word: [u8; 2]| {
                     let word = u16::from_le_bytes(word);
-                    *pixel = [widened(word, 0, 5), widened(word, 5, green.bits()), widened(word, green.red_at(), 5), u8::MAX];
-                }
+                    [widened(word, 0, 5), widened(word, 5, green.bits()), widened(word, green.red_at(), 5), u8::MAX]
+                });
             }
             Read::Three { red_first } => {
-                for (pixel, &[a, b, c]) in pixels.iter_mut().zip(source.as_chunks::<3>().0) {
-                    *pixel = if *red_first { [c, b, a, u8::MAX] } else { [a, b, c, u8::MAX] };
-                }
+                unpack_with(pixels, source, |[a, b, c]: [u8; 3]| if *red_first { [c, b, a, u8::MAX] } else { [a, b, c, u8::MAX] });
             }
             Read::Four { red_first, alpha } => {
-                for (pixel, &[a, b, c, d]) in pixels.iter_mut().zip(source.as_chunks::<4>().0) {
+                unpack_with(pixels, source, |[a, b, c, d]: [u8; 4]| {
                     let [blue, green, red] = if *red_first { [c, b, a] } else { [a, b, c] };
-                    *pixel = match alpha {
+                    match alpha {
                         AlphaIn::Opaque => [blue, green, red, u8::MAX],
                         AlphaIn::Straight => [blue, green, red, d],
                         AlphaIn::Multiplied => [divided(blue, d), divided(green, d), divided(red, d), d],
-                    };
-                }
+                    }
+                });
             }
-            Read::Rgb48 => {
-                for (pixel, &[_, red, _, green, _, blue]) in pixels.iter_mut().zip(source.as_chunks::<6>().0) {
-                    *pixel = [blue, green, red, u8::MAX];
-                }
-            }
-            Read::Rgba64 => {
-                for (pixel, &[_, red, _, green, _, blue, _, alpha]) in pixels.iter_mut().zip(source.as_chunks::<8>().0) {
-                    *pixel = [blue, green, red, alpha];
-                }
-            }
+            Read::Rgb48 => unpack_with(pixels, source, |[_, red, _, green, _, blue]: [u8; 6]| [blue, green, red, u8::MAX]),
+            Read::Rgba64 => unpack_with(pixels, source, |[_, red, _, green, _, blue, _, alpha]: [u8; 8]| [blue, green, red, alpha]),
+            Read::Cmyk(inks) => unpack_with(pixels, source, |ink: [u8; 4]| inks.pixel(ink)),
         }
     }
 }
 
+/// `N` バイトずつの画素を読む。
+///
+/// # 契約
+/// - 後: 先頭からの画素。`source` が足りない所は変えない @test(conversions_match_the_measured_rules)
+/// - 変える: pixels
+///
+/// 篩型で絞らない: 全ての画素を受ける
+#[flux_rs::spec(fn(&mut [[u8; _]], &[u8], F))]
+fn unpack_with<const N: usize, F: Fn([u8; N]) -> Pixel>(pixels: &mut [Pixel], source: &[u8], read: F) {
+    for (pixel, &bytes) in pixels.iter_mut().zip(source.as_chunks::<N>().0) {
+        *pixel = read(bytes);
+    }
+}
+
+/// 画素を `N` バイトずつ書く。
+///
+/// # 契約
+/// - 後: 先頭からの画素。`target` が足りない所は書かない @test(conversions_match_the_measured_rules)
+/// - 変える: target
+///
+/// 篩型で絞らない: 全ての画素を受ける
+#[flux_rs::spec(fn(&mut [u8], &[[u8; _]], F))]
+fn pack_with<const N: usize, F: Fn(Pixel) -> [u8; N]>(target: &mut [u8], pixels: &[Pixel], write: F) {
+    for (out, &pixel) in target.chunks_mut(N).zip(pixels) {
+        if out.len() == N {
+            out.copy_from_slice(&write(pixel));
+        }
+    }
+}
+
+/// 8 ビット以下の画素の値を詰める。
+///
+/// # 契約
+/// - 後: 上の画素から順に詰めたバイト。`target` が足りない所は書かず、最後のバイトの端数のビットは変えない @test(conversions_match_the_measured_rules)
+/// - 変える: target
+///
+/// 篩型で絞らない: 値はどれでも (呼ぶ側が深さに収める)
+#[flux_rs::spec(fn(Depth, &[u8], &mut [u8]))]
+pub(crate) fn pack(depth: Depth, values: &[u8], target: &mut [u8]) {
+    let bits = u32::from(depth.bits());
+    for (byte, group) in target.iter_mut().zip(values.chunks(depth.pixels())) {
+        let mut out = *byte;
+        let mut left = depth.pixels();
+        for &value in group {
+            // 上の画素から順に、下から入れて回す。
+            out = (out.rotate_left(bits) & !depth.mask()) | value;
+            left = left.saturating_sub(1);
+        }
+        for _ in 0..left {
+            out = out.rotate_left(bits);
+        }
+        *byte = out;
+    }
+}
+
 impl Write {
-    /// 形式の書き方。`small_gray` は元が 8 ビット以下の灰色か。
+    /// 緑が 6 ビットの、16 ビットに詰めた三色か。
     ///
     /// # 契約
-    /// - 拒む: 索引の形式でパレットが無いか、CMYK なら断る @test(missing_palettes_are_refused)
+    /// - 後: 緑が 6 ビットの形式だけ真 @test(patterns_follow_the_place)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub(crate) const fn has_wide_green(&self) -> bool {
+        matches!(self, Write::Packed(Green::Six))
+    }
+
+    /// 形式の書き方。
+    ///
+    /// # 契約
+    /// - 拒む: 索引の形式でパレットが無ければ断る @test(missing_palettes_are_refused)
     /// - 後: 形式の書き方 @test(conversions_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 列挙の値だけ
-    #[flux_rs::spec(fn(Format, Option<&Palette>, bool) -> Result<Self, Refused>)]
-    fn new(format: Format, palette: Option<&Palette>, small_gray: bool) -> Result<Write, Refused> {
+    #[flux_rs::spec(fn(Format, Option<&Palette>) -> Result<Self, Refused>)]
+    pub(crate) fn new(format: Format, palette: Option<&Palette>) -> Result<Write, Refused> {
         Ok(match format {
             Format::BlackWhite => Write::Small(Depth::One, Value::Gray(Box::new(Curve::new()), Steps::Two)),
-            Format::Gray2 => {
-                let steps = if small_gray { Steps::Four } else { Steps::FourOfSixteen };
-                Write::Small(Depth::Two, Value::Gray(Box::new(Curve::new()), steps))
-            }
+            Format::Gray2 => Write::Small(Depth::Two, Value::Gray(Box::new(Curve::new()), Steps::Four)),
             Format::Gray4 => Write::Small(Depth::Four, Value::Gray(Box::new(Curve::new()), Steps::Sixteen)),
             Format::Gray8 => Write::Small(Depth::Eight, Value::Gray(Box::new(Curve::new()), Steps::All)),
             Format::Alpha8 => Write::Small(Depth::Eight, Value::Alpha),
@@ -417,7 +465,7 @@ impl Write {
             Format::Prgba32 => Write::Four { red_first: true, alpha: AlphaOut::Multiplied },
             Format::Rgb48 => Write::Rgb48,
             Format::Rgba64 => Write::Rgba64,
-            Format::Cmyk32 => return Err(Refused::Cmyk),
+            Format::Cmyk32 => Write::Cmyk(Box::new(Inking::new())),
         })
     }
 
@@ -429,61 +477,43 @@ impl Write {
     ///
     /// 篩型で絞らない: 全ての画素を受ける
     #[flux_rs::spec(fn(&Self, &[[u8; _]], &mut [u8]))]
-    fn row(&self, pixels: &[Pixel], target: &mut [u8]) {
+    pub(crate) fn row(&self, pixels: &[Pixel], target: &mut [u8]) {
         match self {
             Write::Small(depth, value) => {
-                let bits = u32::from(depth.bits());
-                for (byte, group) in target.iter_mut().zip(pixels.chunks(depth.pixels())) {
-                    let mut out = *byte;
-                    let mut left = depth.pixels();
-                    for &pixel in group {
-                        // 上の画素から順に、下から入れて回す。
-                        out = (out.rotate_left(bits) & !depth.mask()) | value.of(pixel);
-                        left = left.saturating_sub(1);
+                let mut values = [0; BATCH];
+                for (pixels, target) in pixels.chunks(BATCH).zip(target.chunks_mut(BATCH.checked_div(depth.pixels()).unwrap_or(1).max(1))) {
+                    for (out, &pixel) in values.iter_mut().zip(pixels) {
+                        *out = value.of(pixel);
                     }
-                    for _ in 0..left {
-                        out = out.rotate_left(bits);
-                    }
-                    *byte = out;
+                    pack(*depth, values.get(..pixels.len()).unwrap_or(&[]), target);
                 }
             }
             Write::Gray16 => {
-                for (out, &[blue, green, red, _]) in target.as_chunks_mut::<2>().0.iter_mut().zip(pixels) {
+                pack_with(target, pixels, |[blue, green, red, _]| {
                     let word = |value: u8| u16::from_le_bytes([value, value]);
-                    *out = gray_word(word(red), word(green), word(blue)).to_le_bytes();
-                }
+                    gray_word(word(red), word(green), word(blue)).to_le_bytes()
+                });
             }
             Write::Packed(wide) => {
                 let (red_at, drop) = (wide.red_at(), 8_u32.wrapping_sub(wide.bits()));
-                for (out, &[blue, green, red, _]) in target.as_chunks_mut::<2>().0.iter_mut().zip(pixels) {
-                    *out = (u16::from(red >> 3).wrapping_shl(red_at) | u16::from(green.wrapping_shr(drop)) << 5 | u16::from(blue >> 3)).to_le_bytes();
-                }
+                pack_with(target, pixels, |[blue, green, red, _]| (u16::from(red >> 3).wrapping_shl(red_at) | u16::from(green.wrapping_shr(drop)) << 5 | u16::from(blue >> 3)).to_le_bytes());
             }
             Write::Three { red_first } => {
-                for (out, &[blue, green, red, _]) in target.as_chunks_mut::<3>().0.iter_mut().zip(pixels) {
-                    *out = if *red_first { [red, green, blue] } else { [blue, green, red] };
-                }
+                pack_with(target, pixels, |[blue, green, red, _]| if *red_first { [red, green, blue] } else { [blue, green, red] });
             }
             Write::Four { red_first, alpha } => {
-                for (out, &[blue, green, red, clear]) in target.as_chunks_mut::<4>().0.iter_mut().zip(pixels) {
+                pack_with(target, pixels, |[blue, green, red, clear]| {
                     let [blue, green, red] = match alpha {
                         AlphaOut::Opaque | AlphaOut::Straight => [blue, green, red],
                         AlphaOut::Multiplied => [multiplied(blue, clear), multiplied(green, clear), multiplied(red, clear)],
                     };
                     let last = if *alpha == AlphaOut::Opaque { u8::MAX } else { clear };
-                    *out = if *red_first { [red, green, blue, last] } else { [blue, green, red, last] };
-                }
+                    if *red_first { [red, green, blue, last] } else { [blue, green, red, last] }
+                });
             }
-            Write::Rgb48 => {
-                for (out, &[blue, green, red, _]) in target.as_chunks_mut::<6>().0.iter_mut().zip(pixels) {
-                    *out = [red, red, green, green, blue, blue];
-                }
-            }
-            Write::Rgba64 => {
-                for (out, &[blue, green, red, alpha]) in target.as_chunks_mut::<8>().0.iter_mut().zip(pixels) {
-                    *out = [red, red, green, green, blue, blue, alpha, alpha];
-                }
-            }
+            Write::Rgb48 => pack_with(target, pixels, |[blue, green, red, _]| [red, red, green, green, blue, blue]),
+            Write::Rgba64 => pack_with(target, pixels, |[blue, green, red, alpha]| [red, red, green, green, blue, blue, alpha, alpha]),
+            Write::Cmyk(inking) => pack_with(target, pixels, |pixel| inking.pixel(pixel)),
         }
     }
 }
@@ -589,18 +619,18 @@ impl Conversion {
     /// `from` から `to` への変換。`source` は元の絵のパレット、`target` は索引の形式へ変えるときのパレット。
     ///
     /// # 契約
-    /// - 拒む: 要るパレットが無いか、CMYK との変換なら断る @test(missing_palettes_are_refused)
-    /// - 後: 変換 @test(conversions_match_the_measured_rules)
+    /// - 拒む: 要るパレットが無ければ断る @test(missing_palettes_are_refused)
+    /// - 後: 変換。白黒と 256 段の灰色から、同じ色を並べたパレットの索引へは、同じ形式と同じくバイトをそのまま写す @test(conversions_match_the_measured_rules) @test(gray_palettes_keep_the_bytes)
     ///
     /// 篩型で絞らない: 列挙の値だけ
     #[flux_rs::spec(fn(Format, Option<&Palette>, Format, Option<&Palette>) -> Result<Self, Refused>)]
     pub fn new(from: Format, source: Option<&Palette>, to: Format, target: Option<&Palette>) -> Result<Conversion, Refused> {
-        let route = if from == to {
+        let route = if from == to || target.is_some_and(|palette| palette.names(from, to)) {
             Route::Same
         } else if let (Some(from), Some(to)) = (Wide::of(from), Wide::of(to)) {
             Route::Wide(from, to)
         } else {
-            Route::Through(Read::new(from, source)?, Write::new(to, target, from.is_small_gray())?)
+            Route::Through(Read::new(from, source)?, Write::new(to, target)?)
         };
         Ok(Conversion { from, to, route })
     }
@@ -623,6 +653,15 @@ impl Conversion {
     #[flux_rs::spec(fn(&Self) -> Format)]
     pub const fn to(&self) -> Format {
         self.to
+    }
+
+    /// バイトをそのまま写す変換か。
+    ///
+    /// # 契約
+    /// - 後: 同じ形式と、値が番目そのものになるパレットへの変換だけ真 @test(gray_palettes_keep_the_bytes)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub(crate) const fn copies(&self) -> bool {
+        matches!(self.route, Route::Same)
     }
 
     /// 詰めた一行の `width` 個の画素を変える。

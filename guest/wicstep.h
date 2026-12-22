@@ -158,7 +158,6 @@ static const char *const wanted[] = {"", "tEXt", "/", "/none", "/tEXt/", "/tEXt/
 
 __attribute__((noreturn)) static void stepped(DWORD first, DWORD count) {
     DWORD n, i;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     wic = factory();
     for (n = 0; n < count; n++) {
         DWORD number = n == 0 ? first : n - 1;

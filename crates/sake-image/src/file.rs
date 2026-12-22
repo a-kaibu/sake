@@ -12,7 +12,7 @@ mod proofs;
 mod png;
 mod reach;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::collections::BTreeMap;
 
@@ -44,11 +44,11 @@ pub enum Fault {
     Header,
     /// 幅か高さが 0 の PNG と、見出しの壊れた JPEG (WINCODEC_ERR_BADHEADER)。
     Empty,
-    /// 見出しの途中で終わる (WINCODEC_ERR_STREAMREAD)。
+    /// 見出しか区画の印の途中で終わる (WINCODEC_ERR_STREAMREAD)。
     Short,
     /// 画素が足りないか、読み進められない (WINCODEC_ERR_BADIMAGE)。
     Pixels,
-    /// 絵の見出しの直後か拡張の途中で終わる GIF と、繰り返しの回数の無い GIF (E_INVALIDARG)。
+    /// 絵の見出しの直後か拡張の小さい塊の途中で終わる GIF (E_INVALIDARG)。
     Argument,
     /// 絵の無い GIF (WINCODEC_ERR_FRAMEMISSING)。
     Nothing,
@@ -56,6 +56,8 @@ pub enum Fault {
     Overflow,
     /// GIF の符号の長さが 8 を超える (E_OUTOFMEMORY)。
     Memory,
+    /// 絵の扱いの長さの前で終わる GIF (WINCODEC_ERR_VALUEOUTOFRANGE)。
+    Range,
 }
 
 /// ファイルを読めない訳。
@@ -159,8 +161,8 @@ pub struct File {
     pub palette: Option<Palette>,
     /// 見出しを読み終えたときの、ファイルの初めからの位置。決まらない作りなら `None`。
     pub rest: Option<u64>,
-    /// GIF の、絵を一つずつ読み進めた位置。
-    pub scan: Scan,
+    /// 絵を一つずつ読み進めた位置 (GIF だけ)。
+    pub scan: Option<Scan>,
     /// 画素の他に持つ物。
     pub extras: Extras,
 }
@@ -189,18 +191,18 @@ impl File {
     pub fn read(data: &[u8]) -> Result<File, Unread> {
         if data.starts_with(b"BM") {
             let (picture, rest) = bmp::read(data)?;
-            Ok(File { container: Container::Bmp, pictures: vec![picture], palette: None, rest, scan: Scan::default(), extras: Extras::default() })
+            Ok(File { container: Container::Bmp, pictures: vec![picture], palette: None, rest, scan: None, extras: Extras::default() })
         } else if data.starts_with(png::SIGNATURE) {
             let (picture, rest) = png::read(data)?;
-            Ok(File { container: Container::Png, pictures: vec![picture], palette: None, rest: Some(rest), scan: Scan::default(), extras: Extras::of_png(data) })
+            Ok(File { container: Container::Png, pictures: vec![picture], palette: None, rest: Some(rest), scan: None, extras: Extras::of_png(data) })
         } else if data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a") {
-            let (pictures, palette) = gif::read(data)?;
-            let scan = Scan::of_gif(data, pictures.len());
-            Ok(File { container: Container::Gif, pictures, palette, rest: scan.shots.first().copied(), scan, extras: Extras::default() })
+            let (pictures, palette, close) = gif::read(data)?;
+            let scan = Scan::of_gif(data, pictures.len(), close);
+            Ok(File { container: Container::Gif, pictures, palette, rest: scan.shots.first().and_then(|&at| u64::try_from(at).ok()), scan: Some(scan), extras: Extras::default() })
         } else if data.starts_with(jpeg::SIGNATURE) {
             let pictures = vec![jpeg::read(data, Shrink::Whole)?];
             let (extras, head) = Extras::of_jpeg(data);
-            Ok(File { container: Container::Jpeg, pictures, palette: None, rest: Some(reach::blocks(data.len(), head)), scan: Scan::default(), extras })
+            Ok(File { container: Container::Jpeg, pictures, palette: None, rest: u64::try_from(reach::blocks(data.len(), head)).ok(), scan: None, extras })
         } else if other_container(data) {
             Err(Unread::Unmeasured)
         } else {

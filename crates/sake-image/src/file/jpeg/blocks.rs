@@ -92,17 +92,10 @@ pub(super) fn samples(block: &Block, quants: &Quants, side: usize) -> [u8; 64] {
         }
         _ => return full(block, quants),
     };
-    let mut whole = [0_i16; 64];
-    for ((to, &coefficient), &quant) in whole.iter_mut().zip(block).zip(quants) {
-        *to = coefficient.wrapping_mul(quant.cast_signed());
-    }
+    let whole = scaled(block, quants);
     let mut columns = [[0_i16; 8]; 8];
     for x in 0..8 {
-        let mut column = [0_i16; 8];
-        for (to, row) in column.iter_mut().zip(whole.as_chunks::<8>().0) {
-            *to = row.get(x).copied().unwrap_or(0);
-        }
-        for (row, value) in columns.iter_mut().zip(turned(column)).take(side) {
+        for (row, value) in columns.iter_mut().zip(turned(column(&whole, x))).take(side) {
             if let Some(to) = row.get_mut(x) {
                 *to = settle(value, 11_u32.wrapping_add(near));
             }
@@ -115,6 +108,36 @@ pub(super) fn samples(block: &Block, quants: &Quants, side: usize) -> [u8; 64] {
         }
     }
     out
+}
+
+/// 量子化の表を掛けた係数。
+///
+/// # 契約
+/// - 後: 係数ごとの積の下の 16 ビット @test(jpegs_match_the_reference)
+///
+/// 篩型で絞らない: 係数はどの値でも
+#[flux_rs::spec(fn(&Block, &Quants) -> [i16; 64])]
+fn scaled(block: &Block, quants: &Quants) -> [i16; 64] {
+    let mut whole = [0; 64];
+    for ((to, &coefficient), &quant) in whole.iter_mut().zip(block).zip(quants) {
+        *to = coefficient.wrapping_mul(quant.cast_signed());
+    }
+    whole
+}
+
+/// 8 行の `x` 列目。
+///
+/// # 契約
+/// - 後: 上の行からの値。無い列は 0 @test(jpegs_match_the_reference)
+///
+/// 篩型で絞らない: 係数はどの値でも
+#[flux_rs::spec(fn(&[i16; 64], usize) -> [i16; 8])]
+fn column(whole: &[i16; 64], x: usize) -> [i16; 8] {
+    let mut column = [0; 8];
+    for (to, row) in column.iter_mut().zip(whole.as_chunks::<8>().0) {
+        *to = row.get(x).copied().unwrap_or(0);
+    }
+    column
 }
 
 /// 128 を足して 8 ビットに挟んだ標本。
@@ -177,10 +200,7 @@ fn weighed(parts: [(i16, i32); 4]) -> i32 {
 /// 篩型で絞らない: 係数はどの値でも
 #[flux_rs::spec(fn(&Block, &Quants) -> [u8; 64])]
 fn full(block: &Block, quants: &Quants) -> [u8; 64] {
-    let mut whole = [0_i16; 64];
-    for ((to, &coefficient), &quant) in whole.iter_mut().zip(block).zip(quants) {
-        *to = coefficient.wrapping_mul(quant.cast_signed());
-    }
+    let whole = scaled(block, quants);
     let flat = block.iter().skip(8).all(|&coefficient| coefficient == 0);
     let mut columns = [[0_i16; 8]; 8];
     let first = whole.as_chunks::<8>().0.first().copied().unwrap_or([0; 8]);
@@ -189,11 +209,7 @@ fn full(block: &Block, quants: &Quants) -> [u8; 64] {
         columns = [first.map(|value| value.wrapping_shl(2)); 8];
     } else {
         for x in 0..8 {
-            let mut column = [0_i16; 8];
-            for (to, row) in column.iter_mut().zip(whole.as_chunks::<8>().0) {
-                *to = row.get(x).copied().unwrap_or(0);
-            }
-            for (row, value) in columns.iter_mut().zip(turn(column)) {
+            for (row, value) in columns.iter_mut().zip(turn(column(&whole, x))) {
                 if let Some(to) = row.get_mut(x) {
                     *to = settle(value, 11);
                 }

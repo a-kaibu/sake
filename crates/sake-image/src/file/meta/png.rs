@@ -33,7 +33,7 @@ pub(super) fn blocks(data: &[u8]) -> (Vec<Entry>, usize) {
     let mut end = data.len().saturating_sub(rest.len());
     while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
         end = data.len().saturating_sub(after.len());
-        let length = usize::try_from(u32::from_be_bytes([l0, l1, l2, l3])).unwrap_or(usize::MAX);
+        let Ok(length) = usize::try_from(u32::from_be_bytes([l0, l1, l2, l3])) else { break };
         let name = [n0, n1, n2, n3];
         let Some(body) = after.get(..length).filter(|_| after.len().saturating_sub(length) >= 4) else { break };
         match &name {
@@ -71,7 +71,7 @@ fn chunk(name: [u8; 4], body: &[u8], raw: &[u8]) -> Entry {
         })]),
         b"tIME" => time(body),
         b"iTXt" => international(body),
-        b"hIST" => block(Kind::Hist, vec![("Frequencies", Value::Shorts(if body.len() % 2 == 0 { shorts(body) } else { Vec::new() }))]),
+        b"hIST" => block(Kind::Hist, vec![("Frequencies", Value::Shorts(if body.len().is_multiple_of(2) { shorts(body) } else { Vec::new() }))]),
         b"iCCP" => profile(body),
         _ => unknown(raw),
     }
@@ -131,7 +131,7 @@ fn texts(body: &[u8]) -> Entry {
 /// 篩型で絞らない: 中身はどのバイト列でも
 #[flux_rs::spec(fn(&[u8]) -> Entry)]
 fn time(body: &[u8]) -> Entry {
-    let [y1, y0, month, day, hour, minute, second] = <[u8; 7]>::try_from(body).unwrap_or([0; 7]);
+    let [y1, y0, month, day, hour, minute, second] = body.first_chunk::<7>().filter(|_| body.len() == 7).copied().unwrap_or_default();
     let from_one = |value: u8, last: u8| Value::Byte(if (1..=last).contains(&value) { value } else { 1 });
     let from_zero = |value: u8, last: u8| Value::Byte(if value <= last { value } else { 0 });
     block(Kind::Time, vec![

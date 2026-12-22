@@ -1,7 +1,7 @@
 //! GIF の読み方の試験。
 
 use crate::file::tests::matched;
-use crate::{Fault, File, Unread};
+use crate::{Close, Fault, File, Unread};
 
 #[test]
 fn animations_match_the_measured_rules() {
@@ -20,9 +20,9 @@ fn files_stop_at_broken_sections() {
     let shot = b",\0\0\0\0\x01\0\x01\0\0\x02\x02D\x01\0".as_slice();
     let read = |parts: &[&[u8]]| File::read(&[&[head], parts].concat().concat()).map(|file| file.pictures.len());
     // 途中で切れた区画は、ファイルの終わりに置く。
-    let cut: [&[u8]; 3] = [b"!\xfe\x05ab", b"!\xf9\x04\x01", b"!\xff\x0bNETS"];
-    for part in cut {
-        assert_eq!(read(&[part]), Err(Unread::Fault(Fault::Argument)), "{part:?}");
+    let cut: [(&[u8], Fault); 3] = [(b"!\xfe\x05ab", Fault::Argument), (b"!\xf9\x04\x01", Fault::Argument), (b"!\xff\x0bNETS", Fault::Short)];
+    for (part, fault) in cut {
+        assert_eq!(read(&[part]), Err(Unread::Fault(fault)), "{part:?}");
         assert_eq!(read(&[shot, part]), Ok(1), "{part:?}");
     }
     let whole: [(&[u8], Fault); 4] = [
@@ -36,4 +36,41 @@ fn files_stop_at_broken_sections() {
         assert_eq!(read(&[shot, part, shot, b";"]), Ok(1), "{part:?}");
     }
     assert_eq!(read(&[b"\0\0\0", shot, b"\0", shot]), Ok(2));
+}
+
+/// guest/wiccuts.c の、絵の後に置く区画の並び。
+const TAIL: &[u8] = b"\0!\xf9\x04\x01\0\0\x02\0!\xfe\x03abc\x02de\0!\xff\x0bNETSCAPE2.0\x03\x01\x05\0\0!\xff\x0bOTHERname12\x02\x01\x05\0\
+!\xff\x04OTHE\0!\x01\x0c\0\0\0\0\x01\0\x01\0\x01\x01\0\x01\x01x\0!\x33\x02\x07\x07\0,\0\0\0\0\x01\0\x01\0\x80\x01\x02\x03\x04\x05\x06\x09\x02D\x01\0";
+
+/// 区画を一バイトずつ短く切ると、絵が無ければファイルの、あれば無い絵の答えが、切れた所で変わる (guest/wiccuts.golden)。
+#[test]
+fn cut_sections_answer_as_windows() {
+    let answer = |fault| match fault {
+        Fault::Short => "0x88982f72",
+        Fault::Range => "0x88982f05",
+        Fault::Argument => "0x80070057",
+        Fault::Unknown | Fault::Header | Fault::Empty | Fault::Pixels | Fault::Nothing | Fault::Overflow | Fault::Memory => panic!("{fault:?}"),
+    };
+    let head = b"GIF89a\x01\0\x01\0\xf0\x01\x02\x01\x02\x03\x04\x05\x06".as_slice();
+    let shot = b",\0\0\0\0\x01\0\x01\0\0\x02\x02D\x01\0".as_slice();
+    let golden = include_str!("../../../../../guest/wiccuts.golden");
+    let mut lines = golden.lines().map(str::trim_end);
+    for cut in 0..=TAIL.len() {
+        for shots in 0..3 {
+            assert_eq!(lines.next().unwrap(), format!("open shots=0x{shots:08x} cut=0x{cut:08x}"));
+            let file = File::read(&[head, &shot.repeat(shots), &TAIL[..cut]].concat());
+            let decoder = lines.next().unwrap();
+            if shots == 0 {
+                let Err(Unread::Fault(fault)) = file else { panic!("{cut}: 絵が無い") };
+                assert!(decoder.starts_with(&format!("  decoder={}", answer(fault))), "{cut}: {fault:?} {decoder}");
+                continue;
+            }
+            let file = file.unwrap();
+            let missing = lines.next().unwrap();
+            let Close::Fault(fault) = file.scan.unwrap().end.close else { panic!("{cut}: 途中で終わる") };
+            assert!(file.pictures.len() == shots && missing.starts_with(&format!("  frame={}", answer(fault))), "{cut}: {fault:?} {missing}");
+            lines.by_ref().take(3).for_each(drop);
+        }
+    }
+    assert_eq!(lines.next(), None);
 }

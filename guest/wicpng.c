@@ -7,8 +7,8 @@
 
 #define ROW (BIG_WIDTH * 3)
 static unsigned char work[sizeof big + 8192];
-static unsigned char good[ROW * BIG_HEIGHT];
-static unsigned char pixels[ROW * BIG_HEIGHT];
+static __declspec(align(4)) unsigned char good[ROW * BIG_HEIGHT];
+static __declspec(align(4)) unsigned char pixels[ROW * BIG_HEIGHT];
 
 static void copy_bytes(unsigned char *to, const unsigned char *from, DWORD count) {
     DWORD i;
@@ -18,9 +18,10 @@ static void copy_bytes(unsigned char *to, const unsigned char *from, DWORD count
 }
 
 static DWORD digest(const unsigned char *data, DWORD count) {
-    DWORD hash = 2166136261u, i;
-    for (i = 0; i < count; i++) {
-        hash = (hash ^ data[i]) * 16777619u;
+    DWORD hash = 2166136261u;
+    const unsigned char *end = data + count;
+    while (data != end) {
+        hash = (hash ^ *data++) * 16777619u;
     }
     return hash;
 }
@@ -29,11 +30,15 @@ static DWORD digest(const unsigned char *data, DWORD count) {
 static void compare(void) {
     DWORD y, x, same = 0, zero = 0, other = 0, first = FILLED, last_same = FILLED;
     for (y = 0; y < BIG_HEIGHT; y++) {
-        int s = 1, z = 1;
-        for (x = 0; x < ROW; x++) {
-            s &= pixels[y * ROW + x] == good[y * ROW + x];
-            z &= pixels[y * ROW + x] == 0;
+        const DWORD *ours = (const DWORD *)(const void *)(pixels + y * ROW), *theirs = (const DWORD *)(const void *)(good + y * ROW);
+        DWORD differ = 0, set = 0, s, z;
+        /* 行は 4 バイトの倍数の長さ。 */
+        for (x = 0; x < ROW / 4; x++) {
+            differ |= ours[x] ^ theirs[x];
+            set |= ours[x];
         }
+        s = differ == 0;
+        z = set == 0;
         if (s) {
             same++;
             last_same = y;

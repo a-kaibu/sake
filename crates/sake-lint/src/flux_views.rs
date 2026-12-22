@@ -2,9 +2,11 @@
 //! 中身を持つ列挙子を型紙で選ぶ、引数を持つ閉包を `dyn Fn` にする、for 文の中で
 //! 欄の組を条件つきの腕で二度分ける、閉包の take_while の後に閉包の map を続ける。
 
+use proc_macro2::TokenStream;
 use quote::ToTokens;
+use syn::parse::ParseStream;
 use syn::visit::Visit;
-use syn::{Expr, ExprForLoop, ExprMatch, ExprMethodCall, Pat, PatReference, PatSlice, PatTupleStruct, TypeParamBound, TypeTraitObject};
+use syn::{Expr, ExprForLoop, ExprMatch, ExprMethodCall, Macro, Pat, PatReference, PatSlice, PatTupleStruct, Token, TypeParamBound, TypeTraitObject};
 
 use crate::{Report, Repo, Rule};
 
@@ -76,6 +78,15 @@ impl<'ast> Visit<'ast> for Matches {
     }
 }
 
+/// `matches!` の中身の、値と型紙 (条件は読み捨てる)。
+fn matched(input: ParseStream<'_>) -> syn::Result<(Expr, Pat)> {
+    let value = input.parse()?;
+    input.parse::<Token![,]>()?;
+    let pat = Pat::parse_multi_with_leading_vert(input)?;
+    input.parse::<TokenStream>()?;
+    Ok((value, pat))
+}
+
 /// 止まる形の行と理由。
 #[derive(Default)]
 struct Views(Vec<(usize, &'static str)>);
@@ -117,6 +128,18 @@ impl<'ast> Visit<'ast> for Views {
         syn::visit::visit_pat_slice(self, node);
     }
 
+    /// `matches!(値, 型紙)` は構文木では字句の列なので、値と型紙に読み直して同じ形を探す。
+    fn visit_macro(&mut self, node: &'ast Macro) {
+        if node.path.is_ident("matches")
+            && let Ok((value, pat)) = node.parse_body_with(matched)
+        {
+            let mut inner = Views::default();
+            inner.visit_expr(&value);
+            inner.visit_pat(&pat);
+            self.0.extend(inner.0);
+        }
+    }
+
     fn visit_type_trait_object(&mut self, node: &'ast TypeTraitObject) {
         for bound in &node.bounds {
             if let TypeParamBound::Trait(bound) = bound
@@ -137,6 +160,12 @@ fn alpha(alphas: Option<&[u8; 2]>) -> u8 {
         None => 255,
         Some(&[a, b]) => a.max(b),
     }
+}
+";
+
+const ASKED: &str = "
+fn repeats(sub: Option<&[u8]>) -> bool {
+    matches!(sub, Some(&[3..=255, 1, ..]) if sub.is_some())
 }
 ";
 
@@ -179,6 +208,11 @@ fn borrowing(repo: &mut Repo) {
     repo.append("crates/sake/src/win/fixed3d/block.rs", BORROWS);
 }
 
+/// 自己試験: 繰り返しの拡張かを、`matches!` の中の借りた配列の型紙で確かめる。
+fn asking(repo: &mut Repo) {
+    repo.append("crates/sake-image/src/file/meta/gif.rs", ASKED);
+}
+
 /// 自己試験: 変換する頂点だけの三角形を、配列の型紙で選ぶ。
 fn choosing(repo: &mut Repo) {
     repo.append("crates/sake/src/win/fixed3d/draw.rs", CHOICE);
@@ -205,12 +239,12 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Structure,
     about: "製品のクレートに、篩型の検査器 (Flux) が止まる配列の型紙と動的な閉包 (列挙子の中の借りた配列の型紙、要素の列挙子を選ぶ配列の型紙、引数を持つ dyn Fn、for 文の中で欄の組を条件つきの腕で二度分ける match、take_while の後の map) を書かない",
     check: flux_views,
-    breaks: &[borrowing, choosing, dynamic, opening, leading],
+    breaks: &[borrowing, asking, choosing, dynamic, opening, leading],
 };
 
 #[cfg(test)]
 mod tests {
-    use super::{BORROWS, CHOICE, CLOSURE, LEADING, OPENING, check};
+    use super::{ASKED, BORROWS, CHOICE, CLOSURE, LEADING, OPENING, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -219,11 +253,12 @@ mod tests {
         report.findings.len()
     }
 
-    /// 五つの形 (Flux で一つずつ確かめた形) を見つけ、書き換えた形は見つけない。
+    /// 六つの形 (Flux で一つずつ確かめた形) を見つけ、書き換えた形は見つけない。
     #[test]
     fn each_stopping_shape_is_found_and_its_rewrite_is_not() {
         for (text, from, to) in [
             (BORROWS, "Some(&[a, b]) => a.max(b)", "Some(bytes) => { let [a, b] = *bytes; a.max(b) }"),
+            (ASKED, "matches!(sub, Some(&[3..=255, 1, ..]) if sub.is_some())", "sub.is_some_and(|sub| sub.first().is_some_and(|count| *count >= 3) && sub.get(1) == Some(&1))"),
             (CHOICE, "if let [Vertex { clip: Some(a), .. }, Vertex { clip: Some(b), .. }] = *corners { a == b } else { false }", "let [a, b] = corners.map(|vertex| vertex.clip); a.zip(b).is_some_and(|(a, b)| a == b)"),
             (CLOSURE, "test: &dyn Fn(f32, f32) -> bool", "test: fn(f32, f32) -> bool"),
             (OPENING, " if coordinates.set >= count", ""),

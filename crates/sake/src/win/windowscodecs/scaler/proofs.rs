@@ -20,14 +20,15 @@ fn wic_interpolation_modes() {
     }
 }
 
-/// 計算を作れない訳のうち、扱わない変換はどれも実行を止める。
+/// 計算を作れない訳のうち、扱わない変換はどれも実行を止め、パレットの拒みは答えになる。
 #[kani::proof]
 #[kani::unwind(1)]
 fn wic_scaler_refusals_stop() {
-    let refused = match kani::any::<u8>() % 3 {
+    let refused = match kani::any::<u8>() % 2 {
         0 => ScaleRefused::FloatAnswer,
-        1 => ScaleRefused::Extent,
-        _ => ScaleRefused::Conversion(Refused::Cmyk),
+        _ => ScaleRefused::Extent,
     };
     assert!(matches!(scaler_case("", refused), Halt::End(_)));
+    let refused = if kani::any() { Refused::SourcePalette } else { Refused::TargetPalette };
+    assert!(matches!(scaler_case("", ScaleRefused::Conversion(refused)), Halt::Answer(_)));
 }

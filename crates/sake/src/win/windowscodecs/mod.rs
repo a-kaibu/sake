@@ -62,6 +62,8 @@ pub struct Windowscodecs {
     infos: BTreeMap<[u8; 16], u32>,
     /// 部品の表のどこまでを読んだか。初めて読む呼び出しは最後のエラーを 0 にする。
     listed: Listed,
+    /// WICCreateImagingFactory_Proxy で工場を作ったことがあるか。あれば、WICConvertBitmapSource はいつも最後のエラーを 0 にする。
+    greeted: bool,
 }
 
 /// 読んだ部品の表。

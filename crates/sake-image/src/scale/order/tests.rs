@@ -30,15 +30,20 @@ fn rows_are_read_in_the_order_of_windows() {
         let mut held = Held::default();
         for line in lines {
             let (shown, asked) = line.trim().split_once(':').unwrap();
-            let asked: Vec<Rect> = asked.split(' ').filter(|word| word.contains(',')).map(|word| rect(word.trim_start_matches('t'))).collect();
+            let mut reads: Vec<Rect> = Vec::new();
+            for word in asked.split(' ') {
+                if word.contains(',') {
+                    reads.push(rect(word.trim_start_matches('t')));
+                }
+            }
             let shown = rect(shown);
             // 縮めた源が答えと同じ大きさなら、計算をせずに源へそのまま渡す (guest/wicshrink.golden)。
             if able == 1 && source == target {
-                assert_eq!(asked, [shown], "{head:?} {line}");
+                assert_eq!(reads, [shown], "{head:?} {line}");
                 continue;
             }
             let part = scaler.part(shown, &held).unwrap();
-            assert_eq!(part.reads(), asked, "{head:?} {line}");
+            assert_eq!(part.reads(), reads, "{head:?} {line}");
             let read = part.reads().iter().map(|read| vec![0; usize::try_from(read.size.width).unwrap()]).collect();
             assert_eq!(part.pixels(&mut held, read).len(), usize::try_from(shown.size.width * shown.size.height).unwrap());
         }

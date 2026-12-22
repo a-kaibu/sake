@@ -85,7 +85,7 @@ enum Plan {
 }
 
 /// 出力の一部。源の [`Part::reads`] の画素と、前の写しから残る行から作る。
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Part<'a> {
     scaler: &'a Scaler,
     /// 作る出力の矩形。

@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use super::Fault;
 use super::jpeg::Groups;
 
 /// GIF と JPEG を一度に読むバイト数。
@@ -64,18 +65,18 @@ impl Reads {
 /// - 後: 見出しの終わりまでの [`BLOCK`] バイトずつの塊の終わりか、ファイルの終わり @test(headers_are_read_as_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも
-#[flux_rs::spec(fn(usize, usize) -> u64)]
-pub(super) fn blocks(len: usize, head: usize) -> u64 {
-    u64::try_from(len.min(head.max(1).div_ceil(BLOCK).saturating_mul(BLOCK))).unwrap_or(u64::MAX)
+#[flux_rs::spec(fn(usize, usize) -> usize)]
+pub(super) fn blocks(len: usize, head: usize) -> usize {
+    len.min(head.max(1).div_ceil(BLOCK).saturating_mul(BLOCK))
 }
 
 /// GIF を読み進めた位置。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Scan {
     /// 番目の絵の見出しまでを読んだ後の位置。
-    pub shots: Vec<u64>,
-    /// 絵の後。壊れた絵で終わり、位置を測っていない作りなら `None`。
-    pub end: Option<Ending>,
+    pub shots: Vec<usize>,
+    /// 絵の後。
+    pub end: Ending,
 }
 
 /// GIF の絵の後の終わり方。
@@ -84,11 +85,11 @@ pub struct Ending {
     /// 終わり方。
     pub close: Close,
     /// 絵から続けて、終わりまでを読んだ後の位置。
-    pub first: u64,
+    pub first: usize,
     /// 読み直しを始める、終わりの絵の見出しの後。
-    pub back: u64,
+    pub back: usize,
     /// そこから読み直して、終わりまでを読んだ後の位置。
-    pub again: u64,
+    pub again: usize,
 }
 
 /// GIF の絵の後にある物。
@@ -98,16 +99,8 @@ pub enum Close {
     Trailer,
     /// 区画の印でないバイト。
     Broken,
-    /// ファイルの終わり。
-    Cut,
-}
-
-/// 拡張の区画の後にある物。
-enum Gap {
-    /// 絵。
-    Shot,
-    /// 絵の終わり。
-    Close(Close),
+    /// 途中で終わるか、読み進められない区画。無い絵を探すたびに、この答えになる。
+    Fault(Fault),
 }
 
 /// GIF を読む [`BLOCK`] バイトの置き場。
@@ -186,15 +179,15 @@ impl Window {
         }
     }
 
-    /// 拡張の区画を飛ばして、次の絵か終わりの印を使う。
+    /// 拡張の区画を飛ばして、次の絵の印か、絵でない物を使う。
     ///
     /// # 契約
-    /// - 後: 次に使うのは印の後のバイト @test(headers_are_read_as_windows)
+    /// - 後: 絵の印なら真。次に使うのは印の後のバイト @test(headers_are_read_as_windows) @test(sake::guests wichalf::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&mut Self, &[u8]) -> Gap)]
-    fn gap(&mut self, data: &[u8]) -> Gap {
+    #[flux_rs::spec(fn(&mut Self, &[u8]) -> bool)]
+    fn shot(&mut self, data: &[u8]) -> bool {
         loop {
             match data.get(self.used(1)).copied() {
                 Some(0) => {}
@@ -210,63 +203,67 @@ impl Window {
                             self.used(1);
                             self.used(11);
                         }
+                        if repeats && data.get(self.at) == Some(&0) {
+                            // 回数の塊の無い繰り返しは、初めの 0 を終わりの印と見ない。
+                            self.used(1);
+                        }
                         self.pass(data, repeats);
                     }
                 }
-                Some(0x2c) => return Gap::Shot,
-                Some(0x3b) => return Gap::Close(Close::Trailer),
-                Some(_) => return Gap::Close(Close::Broken),
-                None => return Gap::Close(Close::Cut),
+                found => return found == Some(0x2c),
             }
         }
     }
 
-    /// 流れの位置。
+}
+
+impl Window {
+    /// 絵の印の後の、見出し・色の表・符号の長さを使う。
     ///
     /// # 契約
-    /// - 後: 置き場にあるバイトの終わり @test(headers_are_read_as_windows)
+    /// - 後: 次に使うのは画素の小さい塊 @test(headers_are_read_as_windows)
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&Self) -> u64)]
-    fn place(&self) -> u64 {
-        u64::try_from(self.end).unwrap_or(u64::MAX)
+    #[flux_rs::spec(fn(&mut Self, &[u8]))]
+    fn head(&mut self, data: &[u8]) {
+        let head = self.used(9);
+        self.table(data.get(head.saturating_add(8)).copied().unwrap_or(0));
+        self.used(1);
     }
 }
 
 impl Scan {
-    /// 絵が `count` 枚の GIF を読み進める。
+    /// 絵が `count` 枚で、`close` で終わる GIF を読み進める。
     ///
     /// # 契約
     /// - 前: `count` は読めた絵の数 @caller
     /// - 後: 絵ごとの位置と、終わりの位置 @test(headers_are_read_as_windows)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも
-    #[flux_rs::spec(fn(&[u8], usize) -> Self)]
-    pub(super) fn of_gif(data: &[u8], count: usize) -> Scan {
+    #[flux_rs::spec(fn(&[u8], usize, Close) -> Self)]
+    pub(super) fn of_gif(data: &[u8], count: usize, close: Close) -> Scan {
         let mut window = Window { len: data.len(), at: 0, end: 0 };
-        let mut scan = Scan::default();
+        let mut shots = Vec::new();
         window.used(13);
         window.table(data.get(10).copied().unwrap_or(0));
         let mut back = 0;
-        let close = loop {
-            match window.gap(data) {
-                Gap::Shot if scan.shots.len() < count => {
-                    let head = window.used(9);
-                    window.table(data.get(head.saturating_add(8)).copied().unwrap_or(0));
-                    window.used(1);
-                    back = window.at;
-                    scan.shots.push(window.place());
-                    window.pass(data, false);
-                }
-                Gap::Shot => return scan,
-                Gap::Close(close) => break close,
+        while window.shot(data) {
+            window.head(data);
+            if shots.len() >= count {
+                break;
             }
-        };
+            back = window.at;
+            shots.push(window.end);
+            window.pass(data, false);
+        }
         let mut anew = Window { len: data.len(), at: back, end: back };
         anew.pass(data, false);
-        anew.gap(data);
-        scan.end = Some(Ending { close, first: window.place(), back: u64::try_from(back).unwrap_or(u64::MAX), again: anew.place() });
-        scan
+        if anew.shot(data) {
+            anew.head(data);
+        }
+        let end = Ending { close, first: window.end, back, again: anew.end };
+        Scan { shots, end }
     }
 }
 
@@ -295,7 +292,7 @@ impl Extras {
                 b"IDAT" | b"IEND" => break,
                 _ => {}
             }
-            let length = usize::try_from(u32::from_be_bytes([l0, l1, l2, l3])).unwrap_or(usize::MAX);
+            let Ok(length) = usize::try_from(u32::from_be_bytes([l0, l1, l2, l3])) else { break };
             rest = after.get(length.saturating_add(4)..).unwrap_or(&[]);
         }
         Extras::default()
@@ -311,7 +308,11 @@ impl Extras {
     pub(super) fn of_jpeg(data: &[u8]) -> (Extras, usize) {
         let mut found = Extras::default();
         let mut rest = data.get(2..).unwrap_or(&[]);
-        while let Some(&[0xff, marker, high, low]) = rest.first_chunk::<4>() {
+        while let Some(head) = rest.first_chunk::<4>() {
+            let [sign, marker, high, low] = *head;
+            if sign != 0xff {
+                break;
+            }
             if marker == 0xff {
                 // 印の前の埋め草。
                 rest = rest.get(1..).unwrap_or(&[]);
@@ -320,7 +321,7 @@ impl Extras {
             let length = usize::from(u16::from_be_bytes([high, low])).max(2);
             let body = rest.get(4..length.saturating_add(2)).unwrap_or(&[]);
             match marker {
-                0xe0 if body.starts_with(b"JFIF\0") => found.thumbnail |= matches!(body.get(12..14), Some(&[across, down]) if across != 0 && down != 0),
+                0xe0 if body.starts_with(b"JFIF\0") => found.thumbnail |= body.len() >= 14 && !body.iter().skip(12).take(2).any(|&side| side == 0),
                 0xe0 if body.starts_with(b"JFXX\0") => found.thumbnail = true,
                 0xe1 if body.starts_with(b"Exif\0") => found = Extras { profile: true, thumbnail: true },
                 0xe2 if body.starts_with(b"ICC_PROFILE\0") => found.profile = true,

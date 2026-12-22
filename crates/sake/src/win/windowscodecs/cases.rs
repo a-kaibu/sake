@@ -7,9 +7,6 @@ cases! {
         ForeignSource = "ゲストが自分で作った IWICBitmapSource",
         UnmeasuredInterface = "答えるか測っていない IID",
         UnmeasuredFormat = "WIC が知っているが、画素の並びを測っていない形式",
-        CmykConversion = "CMYK と他の形式の間の変換 (色のプロファイルを使う)",
-        DitheredConversion = "色の数を減らす変換のディザ",
-        AlphaThreshold = "8 ビット以下の形式への変換の透明度のしきい値",
         FloatScaler = "答えが単精度の小数の形式になる大きさの変換 (16 ビットの灰色と 64 ビットの色の Fant)",
         HugeScaler = "一辺が 2^24 画素を超える大きさの変換",
         ForeignStream = "ゲストが自分で作った IStream",
@@ -30,6 +27,5 @@ cases! {
         StreamSetTwice = "ファイルを読んでいる間に、別のスレッドが初期化した IWICStream",
         UnmeasuredComponent = "画素の形式でない、登録された部品の情報",
         UnmeasuredName = "印字できる ASCII でない字のある短い名前 (Windows は言葉として比べる)",
-        OptimalPalette = "絵の色から選ぶパレット (WICBitmapPaletteTypeMedianCut)",
     }
 }
