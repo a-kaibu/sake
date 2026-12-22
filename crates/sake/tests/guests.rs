@@ -17,11 +17,52 @@ fn matches_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<(
     steps_matching_windows(index, behavior).map(|_steps| ())
 }
 
+/// 一覧のゲストの実機の出力と、CI の Windows で sake (実ホスト) を動かすときと同じ ANSI コードページ (guest/guests.toml の `codepage`。
+/// 無ければ sake の既定)。ここを決まった値にすると、コードページを書き忘れたゲストが CI の Windows でだけ失敗する。
+#[cfg(test)]
+struct Listed {
+    golden: &'static [u8],
+    page: sake::run::CodePage,
+}
+
+#[cfg(test)]
+impl Listed {
+    fn new(golden: &'static [u8], codepage: Option<u16>) -> Result<Self, String> {
+        let page = match codepage {
+            None => sake::run::CodePage::default(),
+            Some(number) => sake::run::CodePage::from_name(&number.to_string()).ok_or(format!("sake が扱わないコードページ {number}"))?,
+        };
+        Ok(Listed { golden, page })
+    }
+}
+
+#[cfg(test)]
+impl scenario::Measured for Listed {
+    fn measured(&self) -> (&[u8], sake::run::CodePage) {
+        (self.golden, self.page)
+    }
+}
+
+/// コードページを書き忘れたゲストは sake の既定の 932 で動き、1252 の実機の出力と違うことが分かる。
+#[test]
+fn a_guest_without_its_code_page_is_noticed() {
+    let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == "mmiowide").expect("一覧の mmiowide");
+    let golden = guest.golden.expect("mmiowide.golden");
+    assert_eq!(guest.codepage, Some(1252));
+    let run = |codepage| {
+        let listed = Listed::new(golden, codepage)?;
+        scenario::matches_windows(guest.exe, listed, guest.exit, sake_host_fake::Behavior::default())
+    };
+    assert_eq!(run(Some(1252)), Ok(()));
+    assert!(run(None).is_err_and(|error| error.starts_with("標準出力が違う")));
+    assert!(run(Some(437)).is_err());
+}
+
 /// [`matches_windows`] を確かめ、ゲストの命令の数を返す。
 #[cfg(test)]
 fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<u64, String> {
     let guest = sake_testkit::GUESTS.get(index).ok_or("一覧に無いゲスト")?;
-    let golden = guest.golden.ok_or("golden が無い")?;
+    let golden = Listed::new(guest.golden.ok_or("golden が無い")?, guest.codepage)?;
     let name = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
     with_machine_fonts(|fonts| {
         let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(fonts);

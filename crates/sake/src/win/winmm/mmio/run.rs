@@ -244,10 +244,10 @@ fn perform(ctx: &mut Ctx<'_, '_, Winmm>, job: &mut Job, file: &File, want: Want)
             let first = match first {
                 First::Value(value) => Arg::Value(value),
                 First::Zero => Arg::Block(vec![0]),
-                First::Name => match job.asked {
-                    // UTF-16 の名前は、ANSI にした入れ物を渡す (guest/mmiowide.golden)。
-                    Some(asked) if !asked.wide => Arg::Value(asked.name),
-                    Some(_) | None => Arg::Block(placed(&job.name, NAME_ROOM)),
+                // UTF-16 の名前は、ANSI にした入れ物を渡す (guest/mmiowide.golden)。
+                First::Name => match job.asked.filter(|asked| !asked.wide) {
+                    Some(narrow) => Arg::Value(narrow.name),
+                    None => Arg::Block(placed(&job.name, NAME_ROOM)),
                 },
             };
             let info = Arg::Block(crate::guest::le_bytes(&file.words(job.handle)));

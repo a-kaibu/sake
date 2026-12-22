@@ -3234,6 +3234,7 @@ codepage = 1252
 name = "mmiowrite"
 about = "メモリのファイルの書き込み・位置・塊を作ることと、UTF-16 の名前の FOURCC (winmm の mmioWrite・mmioSeek・mmioCreateChunk など) を確かめるゲスト (`guest/mmiowrite.c`)。"
 golden = true
+codepage = 1252
 
 [[guest]]
 name = "mmiofile"
@@ -3264,6 +3265,7 @@ golden = true
 name = "mmiowide"
 about = "mmio の UTF-16 の入口 (winmm の mmioOpenW・mmioInstallIOProcW) と、手続きに届く名前の形を確かめるゲスト (`guest/mmiowide.c`)。"
 golden = true
+codepage = 1252
 
 [[guest]]
 name = "bestfit"

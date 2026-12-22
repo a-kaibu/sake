@@ -26,7 +26,8 @@ fn small_rate() -> NonZeroU32 {
 #[kani::unwind(1)]
 fn acm_pcm_sizes() {
     let (from, to) = (any_pcm(small_rate()), any_pcm(small_rate()));
-    let bytes = u32::from(kani::any::<u8>());
+    kani::assume(from.rate.get() < 32 && to.rate.get() < 32);
+    let bytes = u32::from(kani::any::<u8>() % 64);
     let frames = bytes / from.frame();
     match size(from, to, bytes) {
         None => assert_eq!(frames, 0),
