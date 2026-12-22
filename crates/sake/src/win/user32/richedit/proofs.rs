@@ -1,6 +1,6 @@
 //! RichEdit のクラスの WNDCLASSEXA の語 (`class_info_words`) の性質。Windows 実機との照合は guest/richedit.c の縦断試験。
 
-use super::text::{format_bytes, rows};
+use super::text::{format_head, rows};
 use super::{CLASS_BACKGROUND, CLASS_STYLE, class_info_words};
 
 /// 様式・手続き・追加のバイト・背景・名前はそれぞれの欄 (0・1・3・7・9 番目の語) に入り、モジュール・アイコン・カーソル・
@@ -37,28 +37,18 @@ fn user_rich_rows() {
     }
 }
 
-/// CHARFORMATA は、LOGFONTA の太さが 400 で飾りが無いときだけでき、高さは twip、文字の組・幅の種類・名前は LOGFONTA のバイトそのまま。
+/// CHARFORMATA の頭は、太さが 400 で飾りが無く、twip の高さが 32 ビットに収まるときだけでき、高さはその twip。任意の書体。
 #[kani::proof]
-#[kani::unwind(61)]
+#[kani::unwind(1)]
 fn user_rich_format() {
-    let mut logfont = [0u8; 60];
-    let [height, weight]: [i16; 2] = kani::any();
-    let [italic, underline, strike_out, charset, pitch, letter]: [u8; 6] = kani::any();
-    let place: usize = kani::any();
-    kani::assume(place < 32);
-    logfont[..4].copy_from_slice(&i32::from(height).to_le_bytes());
-    logfont[16..20].copy_from_slice(&i32::from(weight).to_le_bytes());
-    logfont[20..24].copy_from_slice(&[italic, underline, strike_out, charset]);
-    logfont[27] = pitch;
-    logfont[28 + place] = letter;
-    let plain = weight == 400 && [italic, underline, strike_out] == [0; 3];
-    match format_bytes(&logfont) {
-        None => assert!(!plain),
-        Some(bytes) => {
-            assert!(plain);
-            assert_eq!(bytes[..4], 60u32.to_le_bytes());
-            assert_eq!(bytes[12..16], (u32::from(height.unsigned_abs()) * 15).to_le_bytes());
-            assert_eq!((bytes[24], bytes[25], bytes[26 + place]), (charset, pitch, letter));
+    let (height, weight, decorations): (i32, u32, (u8, u8, u8)) = kani::any();
+    let twips = u64::from(height.unsigned_abs()) * 15;
+    let measured = weight == 400 && decorations == (0, 0, 0) && twips <= u64::from(u32::MAX);
+    match format_head(height, weight, decorations) {
+        None => assert!(!measured),
+        Some([size, mask, effects, tall, offset, color]) => {
+            assert!(measured && u64::from(tall) == twips);
+            assert_eq!((size, mask, effects, offset, color), (60, 0xF800_003F, 0x4000_0000, 0, 0));
         }
     }
 }

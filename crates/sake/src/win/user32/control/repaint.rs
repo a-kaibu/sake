@@ -12,6 +12,7 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::{Op, TextSize};
 use crate::win::gdi32::surface::{Area, Region};
+use crate::win::user32::exposure::within;
 use crate::win::user32::User;
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::win::user32::syscolor::{Color, rgb};
@@ -147,7 +148,7 @@ pub(in crate::win::user32) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> 
     let origin = ctx.dll().window(parent.0).ok_or(state("コントロールの親が無い"))?.client;
     let seen = visible_region(ctx, parent)?;
     let dc = crate::win::user32::needs::control_dc(ctx, parent, seen, 0)?;
-    crate::win::user32::needs::draw_look(ctx, dc, &edges(offset(rect, origin)))?;
+    crate::win::user32::needs::draw_look(ctx, dc, &edges(within(rect, (origin.left, origin.top))))?;
     crate::win::user32::needs::discard_lent(ctx, dc);
     match kind {
         Kind::Progress { low, high, pos } => {
@@ -166,15 +167,6 @@ pub(in crate::win::user32) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> 
     Ok(())
 }
 
-/// 画面の座標の矩形 `rect` の、クライアント `origin` の座標。
-///
-/// # 契約
-/// - 後: 四辺から `origin` の左上を引いた矩形 @kani(user_look_offset)
-pub(super) fn offset(rect: Rect, origin: Rect) -> Area {
-    let from = |value: i32, start: i32| i64::from(value).saturating_sub(i64::from(start));
-    Area { left: from(rect.left, origin.left), top: from(rect.top, origin.top), right: from(rect.right, origin.left), bottom: from(rect.bottom, origin.top) }
-}
-
 /// ウィンドウ `hwnd` の描ける範囲 (クライアントの座標): クライアントのうち全ての親のクライアントの中の所。
 ///
 /// # 契約
@@ -187,7 +179,7 @@ fn visible_region(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Region, End> {
     let mut above = ctx.dll().parent_of(hwnd);
     while let Some(parent) = above {
         let rect = ctx.dll().window(parent.0).ok_or(state("コントロールの親が無い"))?.client;
-        seen = seen.intersect_region(&Region::rect(offset(rect, client)));
+        seen = seen.intersect_region(&Region::rect(within(rect, (client.left, client.top))));
         above = ctx.dll().parent_of(parent);
     }
     Ok(seen)

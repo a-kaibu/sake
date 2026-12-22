@@ -38,13 +38,13 @@ const TEXT_LIMIT: usize = 0x7FFF;
 /// 1 画素の twip の数 (96 DPI)。
 const TWIPS: u32 = 15;
 /// CHARFORMATA の大きさ。
-const FORMAT_LEN: usize = 60;
-/// CHARFORMATA の書体の名前の位置。
-const FACE_AT: usize = 26;
+const FORMAT_SIZE: u32 = 60;
+/// LOGFONTA の大きさ。
+const LOGFONT_LEN: usize = 60;
 /// LOGFONTA の文字の組の位置。
 const CHARSET_AT: usize = 23;
-/// 書体の名前の欄の長さ (CHARFORMATA と LOGFONTA)。
-const FACE_LEN: usize = 32;
+/// LOGFONTA の書体の名前の位置。
+const FACE_AT: usize = 28;
 /// CHARFORMATA の dwMask の答え (CFM_BOLD・ITALIC・UNDERLINE・STRIKEOUT・PROTECTED・LINK・SIZE・COLOR・FACE・OFFSET・CHARSET)。
 const WHOLE_MASK: u32 = 0xF800_003F;
 /// CFE_AUTOCOLOR。
@@ -80,30 +80,39 @@ pub(super) const fn rows(charset: u8, text: i64) -> Rows {
     Rows { height: text.saturating_add(above.saturating_mul(2)), above }
 }
 
-/// 論理フォント `logfont` (LOGFONTA) の文字の、CHARFORMATA のバイトの並び。
+/// 高さ `height`・太さ `weight` と、斜体・下線・打ち消し線 `decorations` の文字の、CHARFORMATA の初めの六つの語。
 ///
 /// # 契約
-/// - 拒む: FW_NORMAL でない太さ、斜体・下線・打ち消し線 (Windows で測っていない) は `None`
-/// - 後: 全ての欄が有効で、高さは twip、色は自動、文字の組・幅の種類・名前は LOGFONTA のもの (guest/sfxrich.ja-golden の format) @kani(user_rich_format) @test(sake::guests sfxpress::the_default_host_matches_windows)
+/// - 拒む: FW_NORMAL でない太さ、斜体・下線・打ち消し線 (Windows で測っていない)、twip が 32 ビットを超える高さは `None`
+/// - 後: 大きさ、全ての欄の印、自動の色の印、twip の高さ、0 の持ち上げと色 (guest/sfxrich.ja-golden の format) @kani(user_rich_format) @test(sake::guests sfxpress::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 書体はどの値でも (有効な形だけを通す)
+/// 篩型で絞らない: 書体はどの値でも (測った形だけを通す)
 #[must_use]
-#[flux_rs::spec(fn(&[u8; _]) -> Option<[u8; _]>)]
-pub(super) fn format_bytes(logfont: &[u8; FORMAT_LEN]) -> Option<[u8; FORMAT_LEN]> {
+#[flux_rs::spec(fn(i32, u32, (u8, u8, u8)) -> Option<[u32; _]>)]
+pub(super) const fn format_head(height: i32, weight: u32, decorations: (u8, u8, u8)) -> Option<[u32; 6]> {
+    let (NORMAL_WEIGHT, (0, 0, 0)) = (weight, decorations) else { return None };
+    match height.unsigned_abs().checked_mul(TWIPS) {
+        Some(twips) => Some([FORMAT_SIZE, WHOLE_MASK, AUTO_COLOR, twips, 0, 0]),
+        None => None,
+    }
+}
+
+/// 論理フォント `logfont` (LOGFONTA) の文字の CHARFORMATA を、名前の終わりの 0 まで。
+///
+/// # 契約
+/// - 拒む: [`format_head`] の拒む書体は `None`
+/// - 後: [`format_head`] に、LOGFONTA の文字の組・幅の種類・名前を続けた並び。名前の終わりの 0 より後ろは無い (guest/sfxpress.golden の format.rest) @test(the_format_ends_at_the_end_of_the_face) @test(sake::guests sfxpress::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 書体はどの値でも (測った形だけを通す)
+#[must_use]
+#[flux_rs::spec(fn(&[u8; _]) -> Option<Vec<u8>>)]
+fn format_bytes(logfont: &[u8; LOGFONT_LEN]) -> Option<Vec<u8>> {
     let word = |at: usize| logfont.get(at..at.checked_add(4)?)?.try_into().ok().map(u32::from_le_bytes);
-    let (height, weight) = (word(0)?.cast_signed(), word(16)?);
     let [italic, underline, strike_out, charset] = word(20)?.to_le_bytes();
     let [_, _, _, pitch] = word(24)?.to_le_bytes();
-    if weight != NORMAL_WEIGHT || italic != 0 || underline != 0 || strike_out != 0 {
-        return None;
-    }
-    let mut bytes = [0u8; FORMAT_LEN];
-    let head = [u32::try_from(FORMAT_LEN).ok()?, WHOLE_MASK, AUTO_COLOR, height.unsigned_abs().checked_mul(TWIPS)?, 0, 0];
-    let body = head.iter().flat_map(|word| word.to_le_bytes()).chain([charset, pitch]).chain(logfont.iter().skip(FORMAT_LEN - FACE_LEN).copied());
-    for (slot, byte) in bytes.iter_mut().zip(body) {
-        *slot = byte;
-    }
-    Some(bytes)
+    let head = format_head(word(0)?.cast_signed(), word(16)?, (italic, underline, strike_out))?;
+    let face = logfont.iter().skip(FACE_AT).copied().take_while(|byte| *byte != 0);
+    Some(head.iter().flat_map(|word| word.to_le_bytes()).chain([charset, pitch]).chain(face).chain([0]).collect())
 }
 
 /// 行: 始めのバイトの位置と、行の終わりを除いた文字。
@@ -304,14 +313,11 @@ pub(super) fn format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32) -> Resul
         Ok(size) => size,
         Err(reply) => return Ok(reply),
     };
-    if crate::guest::host_len(size) != FORMAT_LEN {
+    if size != FORMAT_SIZE {
         return Err(unmeasured());
     }
     let bytes = format_bytes(&logfont(ctx, hwnd)?).ok_or_else(unmeasured)?;
-    // 名前は終わりの 0 までだけを書く (guest/sfxpress.golden の format.rest)。
-    let (head, face) = bytes.split_at(FACE_AT);
-    let written: Vec<u8> = head.iter().copied().chain(face.iter().copied().take_while(|byte| *byte != 0)).chain([0]).collect();
-    if let Err(reply) = ctx.write_or_raise(Va::new(out), &written)? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(out), &bytes)? {
         return Ok(reply);
     }
     Ok(Reply::Return(WHOLE_MASK))
@@ -334,7 +340,7 @@ pub(super) fn set_format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, range: u32, ad
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    if range != SCF_SELECTION || crate::guest::host_len(size) != FORMAT_LEN || mask != BOLD || effects & BOLD != 0 {
+    if range != SCF_SELECTION || size != FORMAT_SIZE || mask != BOLD || effects & BOLD != 0 {
         return Err(unsupported(API, User32Case::UnmeasuredRichEditMessage));
     }
     ctx.fail(WinError::INVALID_HANDLE, 1)
@@ -349,7 +355,7 @@ pub(super) fn set_format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, range: u32, ad
 ///
 /// 篩型で絞らない: ウィンドウの番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<[u8; _], End>)]
-fn logfont(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<[u8; FORMAT_LEN], End> {
+fn logfont(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<[u8; LOGFONT_LEN], End> {
     let font = Hgdi(repaint::control(ctx.dll(), hwnd)?.1.font);
     needs::logfont(ctx, font).ok_or(unsupported(API, User32Case::UnmeasuredRichEditMessage))
 }
@@ -522,7 +528,7 @@ pub(in crate::win::user32) fn caret_area(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
 
 #[cfg(test)]
 mod tests {
-    use super::{CodePage, Line, characters, lines};
+    use super::{CodePage, LOGFONT_LEN, Line, characters, format_bytes, lines};
 
     /// CR LF で切り、終わりの CR LF の後ろは空の行。
     #[test]
@@ -540,5 +546,26 @@ mod tests {
         let text = b"\x82\xA0a\x82\xA2";
         assert_eq!([0, 1, 2, 3, 4, 5].map(|at| characters(text, CodePage::Japanese, at)), [(3, 0), (3, 2), (3, 2), (3, 3), (3, 5), (3, 5)]);
         assert_eq!([0, 1, 4, 5].map(|at| characters(text, CodePage::Western, at)), [(5, 0), (5, 1), (5, 4), (5, 5)]);
+    }
+
+    /// 書式は 26 バイトの頭の後に名前と終わりの 0 が続き、そこで終わる。太い書体の書式は無い。
+    #[test]
+    fn the_format_ends_at_the_end_of_the_face() {
+        let logfont = |weight: u8| -> [u8; LOGFONT_LEN] {
+            core::array::from_fn(|at| match at {
+                0 => 12,
+                16 => weight,
+                17 => 1,
+                23 => 128,
+                27 => 0x32,
+                28 => b'M',
+                29 => b'S',
+                31 => b'x',
+                _ => 0,
+            })
+        };
+        let head = [60, 0, 0, 0, 0x3F, 0, 0, 0xF8, 0, 0, 0, 0x40, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0x32];
+        assert_eq!(format_bytes(&logfont(0x90)), Some([&head[..], b"MS\0"].concat()));
+        assert_eq!(format_bytes(&logfont(0xBC)), None);
     }
 }

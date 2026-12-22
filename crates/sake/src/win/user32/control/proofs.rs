@@ -220,17 +220,6 @@ fn user_progress_length() {
     }
 }
 
-/// 画面の座標の矩形をクライアントの座標にすると、四辺が原点の左上の分だけずれる。任意の i32。
-#[kani::proof]
-#[kani::unwind(5)]
-fn user_look_offset() {
-    use crate::win::user32::Rect;
-    let [left, top, right, bottom, x, y, far, low]: [i32; 8] = kani::any();
-    let area = super::repaint::offset(Rect { left, top, right, bottom }, Rect { left: x, top: y, right: far, bottom: low });
-    let (x, y) = (i64::from(x), i64::from(y));
-    assert_eq!([area.left + x, area.top + y, area.right + x, area.bottom + y], [left, top, right, bottom].map(i64::from));
-}
-
 /// 次の点滅は、時刻が端に届かなければちょうど 530 ミリ秒の後で、どの時刻でも戻らない。
 #[kani::proof]
 #[kani::unwind(1)]

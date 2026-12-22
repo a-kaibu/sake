@@ -383,7 +383,6 @@ user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI の
 user_load_string_w_count	1	RT_STRING の任意の u16 長と正の i32 容量。終端の余地、出力単位数の上限と最大性。PE の探索・メモリ・最後のエラーは除く
 user_look_middle	1	任意の 32 ビットの大きさ
 user_look_nested	5	任意の 32 ビットの座標と 16 ビットの幅
-user_look_offset	5	任意の i32 の矩形と原点
 user_measured_system_menu_style	1	u32 の全ての様式
 user_message_filter	1	任意の u32 のメッセージ番号、上下限、宛先に対する Filter の判定。全宛先・スレッド・指定窓の 3 種と上限なし・逆順を含む。窓の有効性、終了コード、取り出し順と待機を除く
 user_message_filter_outcome	1	メッセージと指定の全ての値と三つの状態
@@ -412,7 +411,7 @@ user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と Inf
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
 user_replies_nest	5	三回までの積む・降ろすの並び、u8 の送り手
 user_resize_shown_case	1	任意の様式・クラスの様式・印
-user_rich_format	61	16 ビットの高さと太さ、任意の飾り・文字の組・幅の種類、名前の任意の一字
+user_rich_format	1	任意の高さ・太さ・飾り
 user_rich_rows	1	任意の文字の組と、16 ビットの文字の高さ
 user_scan_events	257	任意の二つのキーの出来事・任意の境・任意の番号
 user_scan_numbers	1	走査コードの全ての値

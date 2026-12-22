@@ -149,6 +149,7 @@ sake win::user32::resource::tests::wide_store_checks_the_written_range_before_mu
 sake win::user32::richedit::tests::only_the_measured_creation_is_taken
 sake win::user32::richedit::tests::rich_classes_are_named_like_windows
 sake win::user32::richedit::text::tests::the_characters_are_counted_by_their_lead_bytes
+sake win::user32::richedit::text::tests::the_format_ends_at_the_end_of_the_face
 sake win::user32::richedit::text::tests::the_lines_end_at_the_breaks
 sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
