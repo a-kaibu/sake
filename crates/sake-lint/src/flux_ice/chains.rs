@@ -3,7 +3,10 @@
 //! - スライスの繰り返しに、組の形の閉包の filter と組の形の閉包の map を一つの行で続ける
 //!   (`edges.iter().enumerate().filter(|(_, (root, _))| *root).map(|(index, _)| index)`): flux-infer の projections.rs が
 //!   「impossible case reached」で止まった (根の DLL を選ぶ、kernel32/dynamic/leave.rs)。`Option` の filter と map、
-//!   キーだけの繰り返し (`keys()`) は止まらない。for 文と if で集める。
+//!   キーだけの繰り返し (`keys()`) は止まらない。for 文と if で集める。zip で組にした並びも同じ (d3dcompiler/disassemble/instruction.rs)。
+//! - スライスの繰り返しに、閉包の filter と、閉包の filter_map か写し (copied・cloned) を一つの行で続ける
+//!   (`chunks.iter().filter(|chunk| chunk.tag != tag).filter_map(|chunk| ..)`、`.filter(|chunk| ..).copied().collect()`): 同じく
+//!   projections.rs が止まった (シェーダーの入れ物に残す区画を選ぶ、d3dcompiler/api.rs)。for 文と if で集める。
 //! - 組の形の閉包の filter で束ねた繰り返しに、組の形の閉包の map を続ける (`let sizes = ...filter(|([known, ..], _)| ..);` と
 //!   `sizes.map(|([_, size, ..], _)| *size).max()`): 同じく projections.rs が止まった (形式の大きさ、msacm32/suggest.rs)。
 //!   一つの filter_map で書く。
@@ -30,7 +33,7 @@
 //!   覚えた色、gdi32/draw/pixel.rs)。写した値を if で分け、入れるのは分けた後にする。
 //! - スライスを閉包で続く並びに分けて回す (`for run in colors.chunk_by(|a, b| ..)`): projections.rs が「impossible case reached」で止まった
 //!   (16 ビットの色の散らし方、gdiplus/paint/sixteen.rs、PR #275)。先頭と続く数から、残りのスライスを進める。
-//!   鍵を比べてから map で写す形 (gdi32/draw/scale_copy.rs) は止まらない。
+//!   鍵を比べてから map で写す形 (gdi32/draw/rows.rs) は止まらない。
 //! - 欄の `Some` を、次の行の条件と一緒に分けた後に同じ欄へ入れる (`if let Some((key, answer)) = self.last` と `&& key == ..` の後の
 //!   `self.last = ..`): 「error jumping to join point」で止まった (前の画素の答え、gdiplus/paint/mix.rs、PR #275)。欄を変数へ写す。
 //! - スライスを閉包で区切りごとに分ける (`place.split_inclusive(|&unit| is_slash(unit))`): projections.rs が
@@ -43,6 +46,8 @@
 //!   infer.rs が「impossible case reached」で止まった (cmap の表を探す、gdi32/text/design.rs、PR #316)。見つけた所で返す関数に分ける。
 //! - 繰り返しを filter で二度続けて絞る (`w.children.iter().filter(visible).filter(|child| ..)`): projections.rs が
 //!   「impossible case reached」で止まった (フォームと一緒に見える子、user32/form.rs)。for 文と if で書く。
+//! - 閉包の take_while の後に last を続ける (`stops.iter().skip(next).take_while(|stop| near(stop.at, one)).last()`): 同じ所で
+//!   止まった (同じ位置に続く最後の色、d2d1/ramp.rs、PR #315)。`count` なら止まらない。次の一つを見る while let で進める。
 
 use crate::{Repo, Report};
 
@@ -51,9 +56,16 @@ use crate::{Repo, Report};
 /// # 契約
 /// - 後: 止まる形の行なら、その理由
 fn chained(line: &str) -> Option<&'static str> {
-    let filtered = [".iter().filter(|(", ".enumerate().filter(|("].iter().find_map(|mark| line.split_once(mark));
+    if line.split_once(".take_while(|").is_some_and(|(_, rest)| rest.contains(").last()")) {
+        return Some("閉包の take_while の後に last を続けると Flux が ICE で止まる (projections.rs の impossible case reached。次の一つを見る while let で進める)");
+    }
+    let filtered = [".iter().filter(|(", ".enumerate().filter(|(", ").filter(|&("].iter().find_map(|mark| line.split_once(mark));
     if filtered.is_some_and(|(_, rest)| rest.contains(".map(|(")) {
         return Some("組の形の閉包の filter の後に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
+    }
+    let kept = line.split_once(".iter().filter(|").map(|(_, rest)| rest);
+    if kept.is_some_and(|rest| [").filter_map(|", ").copied()", ").cloned()"].iter().any(|mark| rest.contains(mark))) {
+        return Some("スライスの閉包の filter の後に閉包の filter_map か写しを続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
     }
     if line.contains(".into_iter().flatten().copied()") {
         return Some("Option の並びを平らにして写すと Flux が ICE で止まる (impossible case reached。if let と for 文で積む)");
@@ -162,7 +174,7 @@ fn reassigned_in_nested_loop(lines: &[&str]) -> Vec<usize> {
 /// 欄の `Some` を分けた後、同じ関数の中で同じ欄へ入れる行の番号。
 ///
 /// # 契約
-/// - 後: 「let 名前 = if let Some(..) = 欄 {」か、次の行に条件の続く「if let Some(..) = 欄」か、`self` から三つより深い欄を分ける
+/// - 後: 「let 名前 = if let Some(..) = 欄 {」か、次の行に条件の続く「if let Some(..) = 欄」か、`self` の欄か、`self` から三つより深い欄を分ける
 ///   「if let Some(..) = self.欄 {」の行のうち、
 ///   関数の終わりまでに「欄 = 」で始まる行があるものの番号 (0 始まり)
 fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
@@ -176,7 +188,7 @@ fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
         let ending = if guarded { "" } else { " {" };
         let Some(field) = rest.strip_suffix(ending) else { continue };
         let steps = field.split('.').count();
-        if steps < 2 || !field.split('.').all(variable) || !(bound || guarded || (field.starts_with("self.") && steps > 4)) {
+        if steps < 2 || !field.split('.').all(variable) || !(bound || guarded || (field.starts_with("self.") && (steps == 2 || steps > 4))) {
             continue;
         }
         let write = format!("{field} = ");
@@ -303,6 +315,24 @@ fn broken(edges: &[(bool, u32)]) -> Vec<usize> {
 }
 ";
 
+const PICKED: &str = "
+fn broken(tags: &[u32], tag: u32) -> Vec<u32> {
+    tags.iter().filter(|other| **other != tag).copied().collect()
+}
+";
+
+const LOOKED_UP: &str = "
+fn broken(container: &Container, tag: u32) -> Vec<Chunk> {
+    container.chunks.iter().filter(|chunk| chunk.tag != tag).filter_map(|chunk| container.find(&[chunk.tag])).collect()
+}
+";
+
+const ZIPPED: &str = "
+fn broken(token: u32) -> String {
+    [1, 2].into_iter().zip(19..).filter(|&(_, bit)| token >> bit & 1 != 0).map(|(name, _)| name).collect()
+}
+";
+
 const CHOSEN: &str = r"
 fn broken(tags: &[(u32, u32)], tag: u32) -> Option<u32> {
     tags.iter().filter(|known| known.0 == tag).map(|known| known.1).max()
@@ -374,6 +404,18 @@ impl Broken {
         }
         self.kernel32.loader.lock.wake = Some(made);
         made
+    }
+}
+";
+
+const FATAL: &str = "
+impl Reader {
+    fn broken(&mut self, at: Place) -> Option<Place> {
+        if let Some(place) = self.fatal {
+            return Some(place);
+        }
+        self.fatal = Some(at);
+        None
     }
 }
 ";
@@ -457,6 +499,26 @@ pub(super) fn filtered_flat_map(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: 式を続けられない位置を、分けた後に欄へ入れる (PR #242 の flux の失敗)。
+pub(super) fn fatal(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3dcompiler/preprocess/condition.rs", FATAL);
+}
+
+/// 自己試験: 残す区画を、filter の写しで選ぶ (PR #242 の flux の失敗)。
+pub(super) fn picked(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3dcompiler/api.rs", PICKED);
+}
+
+/// 自己試験: 残す区画を、filter の後の filter_map で引き直す (PR #242 の flux の失敗)。
+pub(super) fn looked_up(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3dcompiler/api.rs", LOOKED_UP);
+}
+
+/// 自己試験: 立っているビットの要素を、ビットの番号と組にして選ぶ。
+pub(super) fn zipped(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3dcompiler/disassemble/instruction.rs", ZIPPED);
+}
+
 /// 自己試験: 辿る DLL を、平らにして写して積む。
 pub(super) fn flattened(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", FLATTENED);
@@ -519,7 +581,7 @@ pub(super) fn guarded(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BOUND, CHOSEN, COLOURED, COUNTED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, check, chosen_then_mapped};
+    use super::{BOUND, CHOSEN, COLOURED, COUNTED, DEEP, DIVIDED, FATAL, FLATTENED, GUARDED, JOINED, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, ZIPPED, check, chosen_then_mapped};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -532,7 +594,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, CHOSEN, BOUND, FLATTENED, DIVIDED, PREFIXED, COLOURED, COUNTED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED, TWICE] {
+        for text in [SELECTED, CHOSEN, BOUND, FATAL, PICKED, LOOKED_UP, FLATTENED, COLOURED, COUNTED, NUMBERED, JOINED, DEEP, REMEMBERED, DIVIDED, PREFIXED, RUNS, GUARDED, TWICE, ZIPPED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -548,6 +610,8 @@ mod tests {
         assert_eq!(count(&BOUND.replace("rows.iter()", "front")), 0);
         assert_eq!(count(&BOUND.replace("    sizes.map", "}\nfn after(sizes: Option<(u32, u32)>) {\n    sizes.map")), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
+        assert_eq!(count(&PICKED.replace(").copied().collect", ").count")), 0);
+        assert_eq!(count("rows.iter().filter_map(|row| row.get(0).copied()).collect()"), 0);
         // cargo flux が見ない、同じファイルの試験。
         assert_eq!(count(&format!("#[cfg(test)]\nmod tests {{{CHOSEN}}}")), 0);
         // 文字列を分ける形、終わりの 0 だけを続ける形。

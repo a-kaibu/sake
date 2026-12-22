@@ -396,6 +396,7 @@ jobs:
             checks/x86-oracle
             checks/testfloat
             checks/sst
+            checks/win32-types
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: oracle
@@ -411,6 +412,10 @@ jobs:
           key: sst-sample-${{ hashFiles('checks/sst/build.sh', 'checks/sst/src/moo.rs', 'checks/sst/src/records.rs') }}
       - name: 80386 の実モードの記録とセグメントのある実行の比較 (標本。全ての記録は夜間)
         run: sh checks/sst/build.sh && cargo test --release --locked --manifest-path checks/sst/Cargo.toml
+      - name: mingw-w64 のヘッダ
+        run: scripts/ci/apt.sh /usr/x86_64-w64-mingw32/include/windows.h clang mingw-w64-i686-dev mingw-w64-x86-64-dev
+      - name: Win32 の型の表 (型情報から作り直して比べ、並びをヘッダと照らす)
+        run: sh checks/win32-types/build.sh check
 
   arm64:
     # Arm64 の Linux のプログラムを、本物の Arm の Linux と sake の両方で動かして比べる (crates/sake-linux/tests/arm64.rs)。

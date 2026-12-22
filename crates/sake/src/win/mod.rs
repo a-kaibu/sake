@@ -12,8 +12,10 @@ mod calls;
 mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
+pub mod d3dcompiler;
 pub mod d2d1;
 pub mod d3dx9;
+mod dxbc;
 pub mod dinput;
 pub mod dinput8;
 pub mod quartz;
@@ -109,9 +111,7 @@ use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
-use self::error::{
-    STATUS_ACCESS_VIOLATION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError,
-};
+use self::error::{STATUS_ACCESS_VIOLATION, WinError};
 use self::handles::Handles;
 use self::teb::*;
 
@@ -221,9 +221,11 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
+    /// 作った ID3DBlob。
+    d3dcompiler: d3dcompiler::D3dcompiler,
     /// Direct2D のオブジェクト。
     d2d1: d2d1::D2d1,
-    /// D3DX 9 のバッファ。
+    /// D3DX 9 の状態。
     d3dx9: d3dx9::D3dx9,
     /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
@@ -386,22 +388,6 @@ const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
 
-/// 待機の結果を、`WaitForSingleObject` の返す値にする。
-///
-/// # 契約
-/// - 拒む: 中断を受け付けない待機が中断されたか、位置が 32 ビットを超えれば内部の不変条件の違反
-/// - 後: WAIT_OBJECT_0 に位置を足した値、全て揃えば WAIT_OBJECT_0、時間切れなら WAIT_TIMEOUT
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(WaitOutcome) -> Result<u32, End>)]
-fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
-    match outcome {
-        WaitOutcome::Signaled { index } => WAIT_OBJECT_0.checked_add(index).ok_or(state("待機の対象の位置")),
-        WaitOutcome::AllSignaled => Ok(WAIT_OBJECT_0),
-        WaitOutcome::TimedOut => Ok(WAIT_TIMEOUT),
-        WaitOutcome::Interrupted => Err(state("中断を受け付けない待機が中断された")),
-    }
-}
 
 impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
@@ -424,6 +410,7 @@ impl Windows {
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
+            d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d2d1: d2d1::D2d1::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
