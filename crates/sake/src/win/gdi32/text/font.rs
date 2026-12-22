@@ -167,7 +167,7 @@ impl Font {
     }
 
     /// # 契約
-    /// - 後: lfWidth の符号付きの値 @test(sake::guests textsys::the_default_host_matches_windows)
+    /// - 後: lfWidth の符号付きの値 @test(sake::guests glyphwidths::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
@@ -571,8 +571,8 @@ impl Gdi {
     /// - 後: (英字の幅 / 26 + 1) / 2 と tmHeight (機械のフォントは輪郭の送り幅を大きさにした値の和と em の画素の数) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Result<(i32, i32), BaseUnitsError>)]
-    pub(in crate::win) fn base_units(&self, font: Hgdi) -> Result<(i32, i32), BaseUnitsError> {
+    #[flux_rs::spec(fn(&Self, Hgdi, CodePage) -> Result<(i32, i32), BaseUnitsError>)]
+    pub(in crate::win) fn base_units(&self, font: Hgdi, code_page: CodePage) -> Result<(i32, i32), BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (width, height) = match logical.bound {
             Bound::Nothing | Bound::Raster => return Err(BaseUnitsError::Unbound),
@@ -585,7 +585,7 @@ impl Gdi {
                 let height = super::system::height(&self.system, face, logical).map_err(BaseUnitsError::System)?;
                 let mut width = 0i64;
                 for &letter in LETTERS {
-                    let advance = super::system::advance(&self.system, face, logical, u32::from(letter)).map_err(BaseUnitsError::System)?;
+                    let advance = super::system::advance(&self.system, face, logical, u32::from(letter), code_page).map_err(BaseUnitsError::System)?;
                     width = width.saturating_add(i64::from(advance));
                 }
                 (width, i64::from(height))

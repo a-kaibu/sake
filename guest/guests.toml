@@ -2708,15 +2708,62 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "glyphbold"
+about = "太さと幅を指定した機械のフォント (MS ゴシック) の GetTextMetricsA と GetGlyphOutlineA を日本語版 Windows (932) と比べるゲスト (`guest/glyphbold.c`、体験版 e155)。"
+exit = 42
+
+[[guest]]
+name = "glyphadvance"
+about = "等幅の MS Gothic の送り幅と形を、半角の幅に端数の出る高さ 17 で CP932 の全ての字について確かめるゲスト (`guest/glyphadvance.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
 name = "glyphhash"
-about = "GetGlyphOutlineW の GGO_GRAY8_BITMAP の形を CP932 の全ての文字で確かめるゲスト (`guest/glyphhash.c`)。約 1 万の字を走査変換するので、振る舞いの性質試験は作らない。"
+about = "GetGlyphOutlineW の形を CP932 の全ての文字で確かめるゲスト (guest/glyphhash.c)。約 1 万の字を走査変換するので、振る舞いの性質試験は作らない。"
 golden = true
 codepage = 1252
 behaviors = false
 
 [[guest]]
 name = "glyphsizes"
-about = "GetGlyphOutlineW の灰色の形を、太さ 700・粗い濃さ・他の高さで確かめるゲスト (`guest/glyphsizes.c`)。約 5 千の字を走査変換するので、振る舞いの性質試験は作らない。"
+about = "GetGlyphOutlineW の形を MS Gothic の高さごとに確かめるゲスト (`guest/glyphsizes.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphlarge"
+about = "GetGlyphOutlineW の形を MS Gothic の大きい高さごとに確かめるゲスト (`guest/glyphlarge.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphwidths"
+about = "GetGlyphOutlineW の形を MS Gothic の高さと幅の組ごとに確かめるゲスト (`guest/glyphwidths.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphwhole"
+about = "GetGlyphOutlineW の形を体験版の大きさと高さ 12 の CP932 の全ての字で確かめるゲスト (`guest/glyphwhole.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphdense"
+about = "GetGlyphOutlineW の形を高さ 17 と太字の高さ 18 の CP932 の全ての字で確かめるゲスト (`guest/glyphdense.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphforms"
+about = "GetGlyphOutlineW の灰色の形を形式と太さと高さごとに確かめるゲスト (`guest/glyphforms.c`)。約 5 千の字を走査変換するので、振る舞いの性質試験は作らない。"
 golden = true
 codepage = 1252
 behaviors = false

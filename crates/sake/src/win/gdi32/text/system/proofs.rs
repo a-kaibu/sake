@@ -1,6 +1,6 @@
 //! システムのフォントの純な関数の証明。
 
-use super::ppem;
+use super::{across, doubles, ppem};
 use crate::run::CodePage;
 
 /// 二つのコードページのどちらか。
@@ -94,14 +94,13 @@ fn gdi_system_wide_chars() {
     }
 }
 
-/// 任意の文字・面・大きさで、ASCII は偽、等幅の面は全角で大きさが奇数のとき、可変の幅の面は半角のカナのときだけ真になること。
+/// 任意の文字と面で、可変の幅の面の半角のカナのときだけ真になること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_system_hinted() {
-    let (code, fixed, full, ppem) = (kani::any(), kani::any(), kani::any(), kani::any());
-    let odd = ppem % 2 != 0;
+    let (code, fixed) = (kani::any(), kani::any());
     let kana = (0xFF61..=0xFF9F).contains(&code);
-    assert_eq!(super::hinted(code, fixed, full, ppem), code >= 0x80 && if fixed { full && odd } else { kana });
+    assert_eq!(super::hinted(code, fixed), kana && !fixed);
 }
 
 /// 任意の太さで、550 までは面のまま、600 からは太字を合成し、間は断ること。
@@ -130,6 +129,26 @@ fn gdi_system_hinted_advance() {
     kani::cover!(found.is_none());
 }
 
+/// 任意の幅と縦の大きさで、MS ゴシックの平均の幅 (em の単位 256 の 128) では幅 0 が縦と同じ、正の幅がその 2 倍で、負の幅は断ること。
+/// 平均の幅が 0 か負でも断ること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_across() {
+    let (width, y): (i32, u32) = (i32::from(kani::any::<i16>()), kani::any());
+    let got = across(width, y, 128, 256);
+    if width < 0 {
+        assert_eq!(got, None);
+    } else if width == 0 {
+        assert_eq!(got, Some(y));
+    } else {
+        assert_eq!(got, Some(width.unsigned_abs() * 2));
+    }
+    let average: i16 = kani::any();
+    if width > 0 && average <= 0 {
+        assert_eq!(across(width, y, average, 256), None);
+    }
+}
+
 /// CP932 の文字を測ったのは、普通の太さの 11・12・16 と太字の 12 だけ。
 #[kani::proof]
 #[kani::unwind(5)]
@@ -150,10 +169,16 @@ fn gdi_system_charset() {
         (0x80, _) | (1, true) => Some(0x80),
         _ => None,
     };
-    assert_eq!(super::chosen_charset(charset, page(japanese)), want);
+    assert_eq!(super::chosen_charset(charset, code_page(japanese)), want);
 }
 
-/// 932 (真) か 1252 の既定の ANSI コードページ。
-fn page(japanese: bool) -> crate::run::CodePage {
-    if japanese { crate::run::CodePage::Japanese } else { crate::run::CodePage::Western }
+/// 任意の符号位置で、CP932 に無い字は断り、932 なら 2 バイトの字だけ、1252 なら 2 バイトの字かに関わらず測った四つの範囲の外だけが半角の 2 倍になること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_doubles() {
+    let (code, double): (u32, bool) = kani::any();
+    assert_eq!(doubles(code, None, code_page(kani::any())), None);
+    assert_eq!(doubles(code, Some(double), CodePage::Japanese), Some(double));
+    let outside = code > 0x451 && !(code >= 0x2160 && code <= 0x2312) && !(code >= 0x2500 && code <= 0x254B) && code != 0x3000;
+    assert_eq!(doubles(code, Some(double), CodePage::Western), Some(outside));
 }

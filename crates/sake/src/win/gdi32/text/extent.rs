@@ -196,7 +196,7 @@ impl Ruler<'_> {
                 let mut rest = units(bytes);
                 while let Some(unit) = rest.read() {
                     let advance = if unit.first().is_ascii() {
-                        system_advance(gdi, api, face, logical, u32::from(unit.first()))?
+                        system_advance(gdi, api, face, logical, u32::from(unit.first()), CodePage::Japanese)?
                     } else {
                         let code = japanese_code(unit).ok_or_else(|| unsupported(api, Gdi32Case::NonAsciiCharacter))?;
                         system::japanese_advance(&gdi.system, face, logical, code, CodePage::Japanese).map_err(|error| system_error(api, error))?
@@ -228,7 +228,7 @@ impl Ruler<'_> {
 fn western_width(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font, bytes: &[u8]) -> Result<i32, End> {
     let mut width = 0i32;
     for unit in strike_draw::units_of(api, logical, bytes)? {
-        let advance = system::advance(&gdi.system, face, logical, u32::from(unit)).map_err(|error| system_error(api, error))?;
+        let advance = system::advance(&gdi.system, face, logical, u32::from(unit), CodePage::Western).map_err(|error| system_error(api, error))?;
         width = width.checked_add(advance).ok_or(unsupported(api, Gdi32Case::TooWide))?;
     }
     Ok(width)

@@ -5,8 +5,10 @@
 //! - 記号・英数字・ギリシャ文字・キリル文字・罫線は文字によって違う書体から借りるので、測った幅の表を引く (かなも同じ行にある)。
 //!   表 (`OUT_DIR/linked_table.rs`) は build.rs が作る。
 
+use super::bytecode::Ppem;
 use super::sysface::FontFile;
 use super::system::{Sized, SystemError};
+use crate::run::CodePage;
 
 include!(concat!(env!("OUT_DIR"), "/linked_table.rs"));
 
@@ -28,8 +30,9 @@ pub(super) fn advance(files: &[FontFile], unit: u16) -> Result<i32, SystemError>
     let (name, ppem) = LINKED;
     for file in files {
         if let Some(face) = file.faces.iter().find(|face| face.english.iter().copied().eq(name.encode_utf16())) {
-            let found = Sized { file, face, ppem, bold: false };
-            return found.advance(found.glyph(u32::from(unit))?);
+            let found = Sized { file, face, size: Ppem { wide: ppem, tall: ppem }, bold: false };
+            let code = u32::from(unit);
+            return found.advance(found.glyph(code)?, code, CodePage::Japanese);
         }
     }
     Err(SystemError::NoFace)

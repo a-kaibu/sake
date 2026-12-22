@@ -440,6 +440,42 @@ kani = "gdi_glyphmetrics_bytes"
 domain = "任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み"
 
 [[check]]
+apis = ["gdi32!GetGlyphOutlineW", "gdi32!GetGlyphOutlineA", "gdi32!GetTextExtentPoint32W"]
+clauses = []
+kani = "gdi_system_doubles"
+domain = "任意の 32 ビットの符号位置と、CP932 で 2 バイトの字か。二つのコードページの各々"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW", "gdi32!GetGlyphOutlineA"]
+clauses = []
+kani = "gdi_bytecode_ops"
+domain = "任意の命令のバイト"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW", "gdi32!GetGlyphOutlineA"]
+clauses = []
+kani = "gdi_bytecode_scaled"
+domain = "任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW", "gdi32!GetGlyphOutlineA"]
+clauses = []
+kani = "gdi_bytecode_values"
+domain = "任意の 32 ビットの二つの値"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW", "gdi32!GetGlyphOutlineA"]
+clauses = []
+kani = "gdi_hinted_units"
+domain = "任意の 32 ビットの 1/64 画素の座標と四つの形"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW", "gdi32!GetGlyphOutlineA"]
+clauses = []
+kani = "gdi_system_across"
+domain = "任意の 16 ビットの幅と 32 ビットの縦の大きさと 16 ビットの平均の幅"
+
+[[check]]
 apis = ["gdi32!GetGlyphOutlineW", "gdi32!TextOutA"]
 clauses = []
 kani = "gdi_scan_corner"
@@ -478,7 +514,7 @@ domain = "全ての 32 ビットの GGO の番号"
 apis = ["gdi32!GetGlyphOutlineW"]
 clauses = []
 kani = "gdi_form_sizes"
-domain = "四つの形と任意の 32 ビットの大きさと 16 ビットの em の単位"
+domain = "四つの形と任意の 32 ビットの横と縦の大きさ"
 
 [[check]]
 apis = ["gdi32!GetGlyphOutlineW"]
@@ -491,12 +527,6 @@ apis = ["gdi32!GetGlyphOutlineW"]
 clauses = []
 kani = "gdi_form_stride"
 domain = "四つの形と 2^20 までの幅"
-
-[[check]]
-apis = ["gdi32!GetGlyphOutlineW"]
-clauses = []
-kani = "gdi_hinted_units"
-domain = "全ての f32 のビットと、任意の i16 / 128"
 
 [[check]]
 apis = ["gdi32!GetGlyphOutlineW"]
@@ -668,7 +698,7 @@ domain = "埋め込みビットマップの全ての幅と、その中の全て�
 apis = ["gdi32!TextOutA"]
 clauses = []
 kani = "gdi_system_hinted"
-domain = "全ての符号位置・面の種類・大きさ"
+domain = "全ての符号位置・面の種類"
 
 [[check]]
 apis = ["gdi32!TextOutA"]
