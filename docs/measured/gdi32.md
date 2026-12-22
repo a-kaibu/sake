@@ -213,6 +213,16 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 実機は下ではなく上の画素を灯す (smart dropout control の中点規則に近い挙動) — 高さ 24 の
 特定の幾何でのみ出る。反復用の Python 検証系は target/slantms.py と target/slantfull.py。
 
+## 日本語版の MS Shell Dlg 2 (guest/shelldlg.ja-golden、808、2026-12-22、体験版 4907)
+
+- 行の寸法は Tahoma: 上は 2049/2048、下は 423/2048 の em の倍 (四捨五入)。英字 (0x20 から 0x7E) の幅も Tahoma で、英語版 Windows の
+  Tahoma と同じ。0x5C だけは円記号で、つないだ MS UI Gothic の幅になる。
+- 日本語の字は同じ em の画素の数の MS UI Gothic の画素で、基線を揃えて描く。11 画素だけは 12 画素、13 画素だけは 15 画素の字になる。
+  太さ 700 は太さ 400 より 1 画素ずつ広い。
+- 正の lfHeight (行の高さ) では em が画素の整数にならず、上と下が負の lfHeight の寸法と違うことがある (26 は上 22・内側の余白 5)。
+- DS_SHELLFONT のダイアログの基準の単位は 7 ポイントから順に 5x11・6x13・7x14・7x16、12 ポイントは 9x19。体験版 4907 の起動メニュー
+  (275x108) のクライアントは 413x176。
+
 ## 楕円・弧と kikizake の lines の一致
 
 Ellipse は枠とペンつきの塗りがパスの 4 つのベジェ + HFD + GIQ で幅・高さ 1..40 の実機掃引と一致し、PS_NULL の塗りも同じ範囲の実測表で一致する。kikizake lines の細いペンでは line/ROP2/style/rectangle/ellipse/roundrect/arc/pie/chord/arcto/polygon/fillrect/framerect/invertrect の各系列が全件一致する (roundrect/arc 系は win32k の float32 の角度とベジェ + HFD + GIQ の移植)。random 系列を含む lines.txt 673 ケースは全件一致する (太いペンと PS_INSIDEFRAME も実装済み)。6.5 画素以上の幾何ペンは実機と照らしていない。

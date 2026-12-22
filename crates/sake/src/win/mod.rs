@@ -341,6 +341,8 @@ pub struct Core {
     pub(in crate::win) image_base: u32,
     /// 実行ファイルのイメージの大きさ (バイト) と export (プロファイラーが名前を付けるのに使う)。
     pub(in crate::win) image_size: u32,
+    /// 実行ファイルの求める Windows の版 (枠の太さなどを決める。[`user32::frame::FrameEra`])。
+    pub(in crate::win) subsystem_version: crate::pe::SubsystemVersion,
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
     pub(in crate::win) image_resources: user32::resource::ModuleResources,

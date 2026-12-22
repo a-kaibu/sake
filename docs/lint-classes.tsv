@@ -55,11 +55,14 @@ flux-ice	意味
 flux-scope	方針	Flux を全ての crate で
 flux-signed	方針	全ての関数に篩型 (こた 2026-12-19)
 flux-views	意味	
+font-substitutes	番人	win::gdi32::text::system::Choice (置き換え方ごとの寸法の出所)。MS Shell Dlg 2 は Choice::Shell で、寸法は ShellFont しか作れない。規則は測っていない別名を面の寸法のまま置き換えることを止める
+frame-era	番人	user32::frame::FrameEra (版ごとの枠の太さ)。insets は FrameEra を渡さないと呼べない。規則は枠の太さの値を直に読むことを止める
 function-size	体裁	関数の長さ
 gdi-rows	番人	面の帯 Band の read_row・write_row。規則は描画が画素ごとの get・put で行の位置を計算し直すことを止める (get・put は性質試験が参照に使う)
 geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の型を作ることを止める
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
+guest-casts	番人	ゲストの C の関数の型。clang の旗 -Wcast-function-type-strict が合わない型への変換を断り、規則は旗を外す変更を止める
 guest-option-size	番人	ゲストの getsockopt は guest/sock.h の ask_option だけが呼び、置き場より長い長さは clang の diagnose_if が翻訳の誤りにする (試験 an_option_longer_than_its_buffer_does_not_compile)。規則はその口を通らない呼び出しと、検査を外すことを止める
 guest-seh	意味	
 guest-shared-answers	意味	
@@ -67,6 +70,7 @@ guest-stack-depth	意味
 guest-stdout	体裁	ゲストの書き方の決まり
 guest-text	番人	ゲストの UTF-16 は sake::text の Wide・Wtf8 (String を作らない型) で持ち、HostPath と Listed::name は Wtf8。規則は型に String への道を足すこと、String に戻すこと、単位を一つずつ char にすることを止める
 guest-width-error	意味	
+guest-window-values	番人	当てずっぽうの数をウィンドウのハンドルにすると、測る機械の他のプログラムのウィンドウに当たる。ゲストは C で書くので Rust の型では止められず、規則が C の整数の値を見る
 guests-listed	意味	
 hot-path	意味	
 invariants-ledger	意味	
