@@ -1,3 +1,0 @@
-arrive dialog
-click 150 94
-arrive title still=9000 within=120000
