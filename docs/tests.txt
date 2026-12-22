@@ -485,6 +485,9 @@ sake-files::macos macos::every_case_answers_as_macos_did
 sake-files::macos macos::nothing_is_left_behind
 sake-files::macos macos::the_tables_agree_after_any_operations
 sake-guestbuild::kept an_object_is_made_again_only_when_a_file_it_takes_in_changes
+sake-guestmem region::tests::a_length_that_cannot_be_held_changes_nothing
+sake-guestmem region::tests::a_linear_region_stays_in_place_up_to_its_first_room
+sake-guestmem region::tests::growing_by_pages_moves_the_bytes_a_few_times
 sake-guestmem tests::wide_pages_hold_their_addresses
 sake-harness::scratch a_missing_parent_is_an_error
 sake-harness::scratch concurrent_scratches_never_share_a_directory
@@ -695,6 +698,9 @@ sake-ssa::ssa arm64::arm64_loads_are_not_reused_across_ordered_accesses
 sake-ssa::ssa arm64::arm64_states_round_trip_through_their_words
 sake-ssa::ssa arm64::simplify_is_equivalent_on_arm64_blocks
 sake-ssa::ssa arm64::the_arm64_reach_is_where_the_lifter_ends
+sake-ssa::ssa arm64_float::arm64_floats_match_the_reference_at_the_edges
+sake-ssa::ssa arm64_float::arm64_fused_sums_round_once
+sake-ssa::ssa arm64_float::ordinary_arm64_floats_stay_in_the_block
 sake-ssa::ssa atomic::a_locked_read_does_not_reuse_an_earlier_load_of_the_same_address
 sake-ssa::ssa atomic::deduplication_does_not_reuse_a_load_across_a_locked_instruction
 sake-ssa::ssa atomic::lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it
