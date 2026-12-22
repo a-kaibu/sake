@@ -7,6 +7,14 @@ const fn hex_digit(digit: u8) -> u8 {
     if digit < 10 { b'0' + digit } else { b'A' + (digit - 10) }
 }
 
+// The pinned fixture makes the longest spelling 16 bytes. Keep these
+// assertions unrolled so the proof does not depend on a memcmp loop.
+macro_rules! for_each_name_byte {
+    ($name:ident, $expected:ident; $($index:expr),+ $(,)?) => {
+        $(assert_eq!($name.get($index), $expected.get($index));)+
+    };
+}
+
 /// 区切りの有無と全ての番号で、名前は区切り一つ・接頭辞の 3 バイト・0 を詰めない 16 進の大文字・`.tmp` で終わる。
 #[kani::proof]
 #[kani::unwind(8)]
@@ -27,6 +35,10 @@ fn temp_name_shape() {
     } else {
         &[b'C', b':', b'\\', b'T', b'\\', b'a', b'b', b'c', d, b'.', b't', b'm', b'p']
     };
-    assert_eq!(name.as_slice(), expected);
+    // Slice equality calls memcmp, whose loop is longer than this proof's bound.
+    // Explicit byte assertions compare the same exact shape without that loop.
+    assert_eq!(name.len(), expected.len());
+    assert!(name.len() <= 16);
+    for_each_name_byte!(name, expected; 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
     assert_eq!(usable_number(number), if number == 0 { 1 } else { number });
 }
