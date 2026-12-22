@@ -146,6 +146,56 @@ pub struct ColorBuffer {
     pub clear_index: f32,
 }
 
+/// 品質の望み (glHint)。対象ごとに一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hints {
+    /// GL_PERSPECTIVE_CORRECTION_HINT。
+    perspective: HintMode,
+    /// GL_POINT_SMOOTH_HINT。
+    point: HintMode,
+    /// GL_LINE_SMOOTH_HINT。
+    line: HintMode,
+    /// GL_POLYGON_SMOOTH_HINT。
+    polygon: HintMode,
+    /// GL_FOG_HINT。
+    fog: HintMode,
+}
+
+impl Hints {
+    /// 作ったときの値。
+    const START: Hints = Hints { perspective: HintMode::DontCare, point: HintMode::DontCare, line: HintMode::DontCare, polygon: HintMode::DontCare, fog: HintMode::DontCare };
+
+    /// 対象 `target` の望み。
+    ///
+    /// # 契約
+    /// - 後: 最後に [`Hints::set`] した値 @kani(gl_command_hint)
+    #[must_use]
+    pub const fn get(&self, target: HintTarget) -> HintMode {
+        match target {
+            HintTarget::PerspectiveCorrection => self.perspective,
+            HintTarget::PointSmooth => self.point,
+            HintTarget::LineSmooth => self.line,
+            HintTarget::PolygonSmooth => self.polygon,
+            HintTarget::Fog => self.fog,
+        }
+    }
+
+    /// 対象 `target` の望みを `mode` にする。
+    ///
+    /// # 契約
+    /// - 後: `target` の望みだけが変わる @kani(gl_command_hint)
+    /// - 変える: self
+    pub const fn set(&mut self, target: HintTarget, mode: HintMode) {
+        match target {
+            HintTarget::PerspectiveCorrection => self.perspective = mode,
+            HintTarget::PointSmooth => self.point = mode,
+            HintTarget::LineSmooth => self.line = mode,
+            HintTarget::PolygonSmooth => self.polygon = mode,
+            HintTarget::Fog => self.fog = mode,
+        }
+    }
+}
+
 /// 組ごとの状態。glPushAttrib が写して積む。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Groups {
@@ -184,7 +234,7 @@ pub struct Groups {
     /// 色の面。
     pub color: ColorBuffer,
     /// 望み (GL_HINT_BIT)。[`HintTarget::ALL`] の並び。
-    pub hints: [HintMode; HintTarget::ALL.len()],
+    pub hints: Hints,
     /// 切り抜きの矩形 (GL_SCISSOR_BIT)。
     pub scissor: Area,
 }
@@ -232,7 +282,7 @@ impl Groups {
                 clear: [0.0; 4],
                 clear_index: 0.0,
             },
-            hints: [HintMode::DontCare; HintTarget::ALL.len()],
+            hints: Hints::START,
             scissor: area,
         }
     }
@@ -284,7 +334,7 @@ mod tests {
     use crate::enable::Mask;
     use crate::error::GlError;
     use crate::format::Number;
-    use crate::names::{HintMode, MatrixMode, PolygonMode, Shade};
+    use crate::names::{HintMode, HintTarget, MatrixMode, PolygonMode, Shade};
 
     fn groups(number: u32) -> Groups {
         Groups::new(Number::new(number).unwrap().format(), 16, 16)
@@ -321,7 +371,7 @@ mod tests {
         changed.viewport.depth = [1.0, 0.0];
         changed.matrix = MatrixMode::Texture;
         changed.color.clear = [1.0; 4];
-        changed.hints = [HintMode::Nicest; 5];
+        changed.hints.set(HintTarget::Fog, HintMode::Nicest);
         changed.scissor.x = 5;
         let mut all = changed;
         all.restore(&saved, Mask(u32::MAX));

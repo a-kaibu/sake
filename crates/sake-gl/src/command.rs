@@ -498,9 +498,7 @@ impl Context {
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<(), GlError>)]
     fn set_hint(&mut self, target: u32, mode: u32) -> Result<(), GlError> {
         let (target, mode) = (known(HintTarget::new(target))?, known(HintMode::new(mode))?);
-        for (slot, _) in self.groups.hints.iter_mut().zip(HintTarget::ALL).filter(|(_, other)| **other == target) {
-            *slot = mode;
-        }
+        self.groups.hints.set(target, mode);
         Ok(())
     }
 
@@ -613,6 +611,9 @@ impl Context {
         }
     }
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests {

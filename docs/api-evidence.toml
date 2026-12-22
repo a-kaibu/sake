@@ -436,6 +436,18 @@ kani = "dll_version_words"
 domain = "任意の cbSize と版の、書く語とその数"
 
 [[check]]
+apis = ["comctl32!FlatSB_GetScrollPos"]
+clauses = []
+kani = "user_scroll_info_words"
+domain = "答える位置 0 (範囲の入れ物の位置はどの範囲でも 0)。ウィンドウの有無と最後のエラーを除く"
+
+[[check]]
+apis = ["comctl32!FlatSB_SetScrollInfo"]
+clauses = []
+kani = "user_scroll_set_empty"
+domain = "任意の縦横の範囲と大きさ"
+
+[[check]]
 apis = ["comctl32!ImageList_GetImageInfo"]
 clauses = []
 kani = "imagelist_cell"
@@ -470,6 +482,12 @@ apis = ["comctl32!InitCommonControls", "comctl32!InitCommonControlsEx"]
 clauses = []
 kani = "comctl_init_decision"
 domain = "InitCommonControlsEx の決め方 decide の全 u32 入力。InitCommonControls は decide を呼ばず登録を変えないことはコードの形で、Windows との照合は guest/commctl.c の縦断試験。窓のクラスの登録自体を除く。"
+
+[[check]]
+apis = ["comctl32!InitializeFlatSB", "comctl32!FlatSB_SetScrollProp"]
+clauses = []
+kani = "comctl_flat_idle"
+domain = "版 6 か否かと二つの関数の全ての組"
 
 [[check]]
 apis = ["d3d9!Direct3DCreate9"]
@@ -616,6 +634,12 @@ kani = "ddraw_clipper_refusals"
 domain = "受けない引数の答えと出力先を書くかどうか"
 
 [[check]]
+apis = ["ddraw!DirectDrawEnumerateA"]
+clauses = []
+kani = "ddraw_primary_description"
+domain = "全てのコードページと位置"
+
+[[check]]
 apis = ["ddraw!IDirect3DDevice7::BeginScene", "ddraw!IDirect3DDevice7::EndScene"]
 clauses = []
 kani = "ddraw_scenes_open_and_close"
@@ -712,6 +736,12 @@ kani = "ddraw_device_holds"
 domain = "装置の描く仕組みからの、持っている本体の参照の数"
 
 [[check]]
+apis = ["ddraw!IDirectDraw::EnumDisplayModes", "ddraw!IDirectDraw2::EnumDisplayModes", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw7::EnumDisplayModes"]
+clauses = []
+kani = "ddraw_next_mode"
+domain = "全ての大きさの絞り込みと全ての開始の番号での次のモード。記述の読み書きと呼び返しを除く"
+
+[[check]]
 apis = ["ddraw!IDirectDrawSurface7::Blt"]
 clauses = []
 kani = "ddraw_distances_cover_every_coordinate"
@@ -734,6 +764,12 @@ apis = ["ddraw!IDirectDrawSurface7::GetCaps", "ddraw!IDirectDrawSurface::GetCaps
 clauses = []
 kani = "ddraw_faces_join"
 domain = "渡した面の版の全ての組と GetCaps の書く語の数"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_empty_rects_hold_no_pixel"
+domain = "主面へ転送できる矩形"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface::BltFast", "ddraw!IDirectDrawSurface7::BltFast"]
@@ -954,11 +990,22 @@ kani = "gdi_font_file_flags"
 domain = "AddFontResourceEx・RemoveFontResourceEx (A と W) の測った旗"
 
 [[check]]
+apis = ["gdi32!Arc", "gdi32!ArcTo", "gdi32!Chord", "gdi32!Pie", "gdi32!PolyBezier", "gdi32!PolyBezierTo", "gdi32!PolyPolygon", "gdi32!PolylineTo", "gdi32!RoundRect", "gdi32!CreateBrushIndirect", "gdi32!CreateHatchBrush", "gdi32!CreateSolidBrush"]
+clauses = []
+kani = "gdi_colorref_kinds"
+domain = "ペンとブラシの色の上の 8 ビットの印の意味。全ての 32 ビットの COLORREF。形を除く"
+
+[[check]]
 apis = ["gdi32!BitBlt", "gdi32!PatBlt"]
 clauses = ["GDI.ROP3.TRUTH", "GDI.ROP3.NOSRC"]
 kani = "gdi_rop3_bit"
 test = "sake::gdi gdi::exhaustive_rop3_truth_table"
 domain = "ROP3 全 256 番号 × P,S,D 各 1 bit の全 8 入力。出力ビットと S,P への依存性。転送・クリップを除く"
+
+[[check]]
+apis = ["gdi32!ChoosePixelFormat", "opengl32!wglChoosePixelFormat"]
+clauses = []
+kani = "gl_format_chosen"
 
 [[check]]
 apis = ["gdi32!CombineRgn"]
@@ -996,11 +1043,23 @@ kani = "gdi_dib_without_pixels"
 domain = "全ての 32 ビットの幅と高さ"
 
 [[check]]
+apis = ["gdi32!CreateDIBitmap"]
+clauses = []
+kani = "gdi_upright_header"
+domain = "下向きの見出しを上向きへ直す変換。長さ 13 までの全てのバイト列。画素の変換を除く"
+
+[[check]]
 apis = ["gdi32!CreateFontA", "gdi32!CreateFontW"]
 clauses = []
 kani = "gdi_font_header"
 test = "sake::guests createfont::the_default_host_matches_windows"
 domain = "引数の全ての値の並べ方"
+
+[[check]]
+apis = ["gdi32!CreateFontIndirectA"]
+clauses = []
+kani = "gdi_font_stand_in"
+domain = "機械に無い名前の代わりの面。全ての lfPitchAndFamily"
 
 [[check]]
 apis = ["gdi32!CreateFontIndirectW"]
@@ -1015,9 +1074,26 @@ kani = "gdi_halftone_flags"
 domain = "全ての番号"
 
 [[check]]
+apis = ["gdi32!CreateICA"]
+clauses = []
+kani = "gdi_display_driver_name"
+domain = "7 バイトの全ての装置の名前"
+
+[[check]]
+apis = ["gdi32!CreateICA"]
+clauses = []
+kani = "gdi_display_transitions"
+domain = "ReleaseDC と DeleteDC の、DC の三つの段階の全ての遷移"
+
+[[check]]
 apis = ["gdi32!CreateRectRgn", "gdi32!CreateRectRgnIndirect"]
 clauses = ["GDI.RGN.RECT"]
 kani = "gdi_rect_membership"
+
+[[check]]
+apis = ["gdi32!DescribePixelFormat", "opengl32!wglDescribePixelFormat"]
+clauses = []
+kani = "gl_format_answers"
 
 [[check]]
 apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA", "gdi32!EnumFontsA"]
@@ -1085,6 +1161,12 @@ apis = ["gdi32!GetDIBits", "gdi32!SetDIBits"]
 clauses = ["GDI.DIBITS.GET", "GDI.DIBITS.SET", "GDI.FMT.LAYOUT"]
 test = "sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets"
 domain = "高さ 1..4、全ての開始行 0..高さ と行数 0..高さ+1、両向きの走査線を 7 形式 × 7 形式で照合。色変換・ゲストメモリは除く"
+
+[[check]]
+apis = ["gdi32!GetDIBits"]
+clauses = []
+kani = "gdi_dibits_rows"
+domain = "写す行の数と始めの行。全ての高さ・始めの走査線・行の数。画素の変換を除く"
 
 [[check]]
 apis = ["gdi32!GetDeviceCaps"]
@@ -1236,6 +1318,11 @@ kani = "gdi_device_pixels_spare"
 domain = "装置のビットマップへ描く前の判定: 上の 8 ビットを残したビットマップ (LoadBitmapA の 32 ビット BI_RGB) は KeptSpareBytes で断る"
 
 [[check]]
+apis = ["gdi32!GetPixelFormat", "opengl32!wglGetPixelFormat"]
+clauses = []
+kani = "gl_format_numbers"
+
+[[check]]
 apis = ["gdi32!GetTextExtentPoint32W"]
 clauses = []
 kani = "gdi_system_scaled"
@@ -1309,6 +1396,16 @@ apis = ["gdi32!SetMapMode", "gdi32!GetMapMode"]
 clauses = []
 kani = "gdi_map_mode_step"
 domain = "全ての形"
+
+[[check]]
+apis = ["gdi32!SetPixelFormat", "opengl32!wglSetPixelFormat"]
+clauses = []
+kani = "gl_format_kept"
+
+[[check]]
+apis = ["gdi32!SwapBuffers", "opengl32!wglSwapBuffers", "opengl32!wglSwapLayerBuffers", "opengl32!wglSwapMultipleBuffers"]
+clauses = []
+kani = "gl_format_swaps"
 
 [[check]]
 apis = ["gdi32!TextOutA"]
@@ -3136,6 +3233,153 @@ kani = "ole_guid_text_capacity"
 domain = "入れ物の大きさの全ての 32 ビットの値。"
 
 [[check]]
+apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysFreeString"]
+clauses = []
+kani = "oleaut_bstr_block"
+domain = "8 の倍数の全ての番地"
+
+[[check]]
+apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen"]
+clauses = []
+kani = "oleaut_bstr_room"
+domain = "全ての長さ"
+
+[[check]]
+apis = ["opengl32!glAlphaFunc", "opengl32!glLineStipple", "opengl32!glLineWidth", "opengl32!glPointSize", "opengl32!glScissor", "opengl32!glViewport"]
+clauses = []
+kani = "gl_command_ranges"
+
+[[check]]
+apis = ["opengl32!glBegin", "opengl32!glCullFace", "opengl32!glDepthFunc", "opengl32!glFrontFace", "opengl32!glLogicOp", "opengl32!glMatrixMode", "opengl32!glShadeModel"]
+clauses = []
+kani = "gl_command_words"
+
+[[check]]
+apis = ["opengl32!glBlendFunc", "opengl32!glPolygonMode"]
+clauses = []
+kani = "gl_command_pairs"
+
+[[check]]
+apis = ["opengl32!glClearAccum", "opengl32!glClearColor", "opengl32!glClearDepth", "opengl32!glClearIndex", "opengl32!glClearStencil", "opengl32!glColorMask", "opengl32!glDepthMask", "opengl32!glDepthRange", "opengl32!glIndexMask", "opengl32!glStencilMask"]
+clauses = []
+kani = "gl_command_buffers"
+
+[[check]]
+apis = ["opengl32!glClipPlane"]
+clauses = []
+kani = "gl_command_planes"
+
+[[check]]
+apis = ["opengl32!glColor3b", "opengl32!glColor3bv", "opengl32!glColor3s", "opengl32!glColor3sv", "opengl32!glColor3ub", "opengl32!glColor3ubv", "opengl32!glColor3us", "opengl32!glColor3usv", "opengl32!glColor4b", "opengl32!glColor4bv", "opengl32!glColor4s", "opengl32!glColor4sv", "opengl32!glColor4ub", "opengl32!glColor4ubv", "opengl32!glColor4us", "opengl32!glColor4usv", "opengl32!glIndexs", "opengl32!glIndexsv", "opengl32!glIndexub", "opengl32!glIndexubv", "opengl32!glNormal3b", "opengl32!glNormal3bv", "opengl32!glNormal3s", "opengl32!glNormal3sv"]
+clauses = []
+kani = "gl_component_integers"
+
+[[check]]
+apis = ["opengl32!glColor3d", "opengl32!glColor3dv", "opengl32!glColor3f", "opengl32!glColor3fv", "opengl32!glColor3i", "opengl32!glColor3iv", "opengl32!glColor3ui", "opengl32!glColor3uiv", "opengl32!glColor4d", "opengl32!glColor4dv", "opengl32!glColor4f", "opengl32!glColor4fv", "opengl32!glColor4i", "opengl32!glColor4iv", "opengl32!glColor4ui", "opengl32!glColor4uiv", "opengl32!glIndexd", "opengl32!glIndexdv", "opengl32!glIndexf", "opengl32!glIndexfv", "opengl32!glIndexi", "opengl32!glIndexiv", "opengl32!glNormal3d", "opengl32!glNormal3dv", "opengl32!glNormal3f", "opengl32!glNormal3fv", "opengl32!glNormal3i", "opengl32!glNormal3iv"]
+clauses = []
+kani = "gl_component_words"
+
+[[check]]
+apis = ["opengl32!glColorMaterial", "opengl32!glStencilFunc", "opengl32!glStencilOp"]
+clauses = []
+kani = "gl_command_triples"
+
+[[check]]
+apis = ["opengl32!glDisable", "opengl32!glEnable", "opengl32!glIsEnabled"]
+clauses = []
+kani = "gl_command_enable"
+
+[[check]]
+apis = ["opengl32!glDrawBuffer", "opengl32!glReadBuffer"]
+clauses = []
+kani = "gl_command_sides"
+
+[[check]]
+apis = ["opengl32!glEdgeFlag", "opengl32!glEdgeFlagv", "opengl32!glPixelZoom", "opengl32!glPolygonOffset"]
+clauses = []
+kani = "gl_command_current"
+
+[[check]]
+apis = ["opengl32!glEnd", "opengl32!glFinish", "opengl32!glFlush"]
+clauses = []
+kani = "gl_command_between"
+
+[[check]]
+apis = ["opengl32!glFogf", "opengl32!glFogfv", "opengl32!glFogi", "opengl32!glFogiv", "opengl32!glLightModelf", "opengl32!glLightModelfv", "opengl32!glLightModeli", "opengl32!glLightModeliv", "opengl32!glLightf", "opengl32!glLightfv", "opengl32!glLighti", "opengl32!glLightiv", "opengl32!glMaterialf", "opengl32!glMaterialfv", "opengl32!glMateriali", "opengl32!glMaterialiv"]
+clauses = []
+kani = "gl_command_lighting"
+
+[[check]]
+apis = ["opengl32!glFrustum", "opengl32!glOrtho"]
+clauses = []
+kani = "gl_matrix_projections"
+
+[[check]]
+apis = ["opengl32!glGetBooleanv", "opengl32!glGetDoublev", "opengl32!glGetFloatv", "opengl32!glGetIntegerv"]
+clauses = []
+kani = "gl_value_forms"
+
+[[check]]
+apis = ["opengl32!glGetClipPlane", "opengl32!glGetLightfv", "opengl32!glGetLightiv", "opengl32!glGetMaterialfv", "opengl32!glGetMaterialiv", "opengl32!glGetString"]
+clauses = []
+kani = "gl_query_lengths"
+
+[[check]]
+apis = ["opengl32!glGetError"]
+clauses = []
+kani = "gl_first_error"
+
+[[check]]
+apis = ["opengl32!glHint"]
+clauses = []
+kani = "gl_command_hint"
+
+[[check]]
+apis = ["opengl32!glLoadIdentity", "opengl32!glLoadMatrixd", "opengl32!glLoadMatrixf", "opengl32!glPopMatrix", "opengl32!glPushMatrix"]
+clauses = []
+kani = "gl_matrix_stacks"
+
+[[check]]
+apis = ["opengl32!glMultMatrixd", "opengl32!glMultMatrixf", "opengl32!glScaled", "opengl32!glScalef", "opengl32!glTranslated", "opengl32!glTranslatef"]
+clauses = []
+kani = "gl_matrix_products"
+
+[[check]]
+apis = ["opengl32!glPixelStoref", "opengl32!glPixelStorei", "opengl32!glPixelTransferf", "opengl32!glPixelTransferi"]
+clauses = []
+kani = "gl_command_pixels"
+
+[[check]]
+apis = ["opengl32!glPopAttrib", "opengl32!glPushAttrib"]
+clauses = []
+kani = "gl_attributes"
+
+[[check]]
+apis = ["opengl32!glRotated", "opengl32!glRotatef"]
+clauses = []
+kani = "gl_matrix_rotation"
+
+[[check]]
+apis = ["opengl32!wglCopyContext", "opengl32!wglDeleteContext", "opengl32!wglShareLists"]
+clauses = []
+kani = "gl_context_ends"
+
+[[check]]
+apis = ["opengl32!wglCreateContext"]
+clauses = []
+kani = "gl_context_starts"
+
+[[check]]
+apis = ["opengl32!wglCreateLayerContext", "opengl32!wglDescribeLayerPlane", "opengl32!wglGetLayerPaletteEntries", "opengl32!wglRealizeLayerPalette", "opengl32!wglSetLayerPaletteEntries"]
+clauses = []
+kani = "gl_layer_planes"
+
+[[check]]
+apis = ["opengl32!wglGetCurrentContext", "opengl32!wglGetCurrentDC", "opengl32!wglMakeCurrent"]
+clauses = []
+kani = "gl_context_links"
+
+[[check]]
 apis = ["quartz!IFilterGraph::AddRef"]
 clauses = []
 kani = "ole_reference_added"
@@ -3146,6 +3390,18 @@ apis = ["quartz!IFilterGraph::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["sake!ComboBoxProc", "sake!TabProc"]
+clauses = []
+kani = "user_derived_style"
+domain = "引き継いだウィンドウの測った様式。全ての様式"
+
+[[check]]
+apis = ["sake!ComboBoxProc"]
+clauses = []
+kani = "user_combo_choose"
+domain = "CB_SETCURSEL の答えと選び。全ての項目の数・選び・位置"
 
 [[check]]
 apis = ["sake!ControlProc", "sake!EditProcA"]
@@ -3172,6 +3428,24 @@ domain = "起こすスレッドの数の決め方 (全ての種類・列の長�
 apis = ["sake!SectionWait", "sake!SectionWake"]
 clauses = []
 kani = "section_wait_and_wake"
+
+[[check]]
+apis = ["sake!TabProc"]
+clauses = []
+kani = "user_tab_inner_rect"
+domain = "TCM_ADJUSTRECT の長方形。全ての座標とフォントの高さ"
+
+[[check]]
+apis = ["sake!TabProc"]
+clauses = []
+kani = "user_tab_select"
+domain = "TCM_SETCURSEL の答えと選び。全ての見出しの数・選び・位置"
+
+[[check]]
+apis = ["sake!TabProc"]
+clauses = []
+kani = "user_tab_text_fits"
+domain = "TCM_GETITEMA の文字の切り方。長さ 3 までの全ての文字と全ての入れ物の大きさ"
 
 [[check]]
 apis = ["sake!TlsExpand"]
@@ -3746,6 +4020,7 @@ domain = "WM_NCCALCSIZE の Insets::client。各辺が i32 の両端・-1・0・
 apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_pointed_cursor"
+domain = "WM_SETCURSOR の既定の処理が選ぶカーソル。全ての様式・当たり・マウスのメッセージ"
 
 [[check]]
 apis = ["user32!DefWindowProcA"]
@@ -3817,6 +4092,18 @@ apis = ["user32!DrawMenuBar"]
 clauses = []
 kani = "user_frame_outside"
 domain = "見えるウィンドウの枠が画面の外にあるかの判定。±4096 の全ての長方形の組。メッセージの列を除く"
+
+[[check]]
+apis = ["user32!DrawTextA"]
+clauses = []
+kani = "user_measured_text_plain"
+domain = "一行で測れる文字か。長さ 3 までの全てのバイト列"
+
+[[check]]
+apis = ["user32!DrawTextA"]
+clauses = []
+kani = "user_measured_text_rect"
+domain = "DT_CALCRECT の長方形。全ての左上の座標と文字の大きさ。文字の幅を除く"
 
 [[check]]
 apis = ["user32!EmptyClipboard", "user32!GetClipboardOwner", "user32!GetClipboardSequenceNumber"]
@@ -4012,6 +4299,12 @@ clauses = []
 kani = "user_family_get_parent"
 
 [[check]]
+apis = ["user32!GetScrollInfo"]
+clauses = []
+kani = "user_scroll_info_words"
+domain = "任意の縦横の範囲"
+
+[[check]]
 apis = ["user32!GetSystemMenu", "user32!GetMenuState"]
 clauses = []
 kani = "user_system_menu_items"
@@ -4021,7 +4314,7 @@ domain = "GetSystemMenu の項目"
 apis = ["user32!GetSystemMenu"]
 clauses = []
 kani = "user_measured_system_menu_style"
-domain = "GetSystemMenu の測った様式"
+domain = "GetSystemMenu の様式ごとのメニュー。u32 の全ての様式"
 
 [[check]]
 apis = ["user32!GetSystemMetrics", "user32!EnumDisplaySettingsA"]
@@ -4199,6 +4492,12 @@ test = "sake win::user32::geometry_tests::exhaustive_monitor_edges"
 domain = "単一画面 1024×768 の境界前後と i32 の両端から選ぶ点 64 個と矩形 4096 個。各軸の画素列と交差を照合し、空の場合の検索と列挙を区別。旗・窓の検索・呼び返し・ゲストメモリを除く"
 
 [[check]]
+apis = ["user32!MoveWindow", "user32!SetWindowPos"]
+clauses = []
+kani = "user_relocation"
+domain = "位置と大きさが変わるかの全ての組"
+
+[[check]]
 apis = ["user32!MoveWindow"]
 clauses = []
 kani = "user_client_grows"
@@ -4266,6 +4565,12 @@ clauses = []
 kani = "user_rect_geometry"
 test = "sake win::user32::geometry_tests::exhaustive_rect_geometry"
 domain = "矩形四辺と点の各軸が i32 の両端・-1・0・1 の全 15625 組。Rect::size と Rect::contains のみ。WM_NCHITTEST の振り分けは除く"
+
+[[check]]
+apis = ["user32!RedrawWindow"]
+clauses = []
+kani = "user_redraw_hidden"
+domain = "全ての旗と真偽の組"
 
 [[check]]
 apis = ["user32!RegisterClassExA"]
@@ -4501,6 +4806,12 @@ domain = "画面の外で準備する形の、その時のウィンドウの全�
 [[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
+kani = "user_quiet_show_case"
+domain = "全ての様式と真偽の組"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
 kani = "user_shown_move_case"
 domain = "SetWindowPos の SWP_NOZORDER の測った形"
 
@@ -4539,6 +4850,12 @@ apis = ["user32!SystemParametersInfoA"]
 clauses = []
 kani = "user_animation_shape"
 domain = "SystemParametersInfoA の SPI_GETANIMATION"
+
+[[check]]
+apis = ["user32!SystemParametersInfoA"]
+clauses = []
+kani = "user_saver"
+domain = "全ての操作・uiParam・fWinIni"
 
 [[check]]
 apis = ["user32!TranslateAcceleratorA"]
@@ -4596,6 +4913,12 @@ apis = ["user32!WindowFromDC"]
 clauses = []
 kani = "user_drawn_window"
 domain = "全てのウィンドウの値と DC の種類"
+
+[[check]]
+apis = ["user32!WindowFromPoint"]
+clauses = []
+kani = "user_from_point_frame"
+domain = "枠の点で手続きに尋ねるかと既定の当たり。全ての様式・大きさ・点"
 
 [[check]]
 apis = ["user32!wsprintfA", "user32!wsprintfW", "user32!wvsprintfA"]

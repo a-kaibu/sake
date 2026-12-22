@@ -340,10 +340,7 @@ impl Context {
             0xc21 => one(word(groups.color.index_mask)),
             0xc22 => each(groups.color.clear, Value::Color),
             0xc23 => groups.color.mask.map(bits).to_vec(),
-            _ => {
-                let (_, mode) = HintTarget::ALL.iter().zip(groups.hints).find(|(target, _)| target.word() == name)?;
-                one(word(mode.word()))
-            }
+            _ => one(word(groups.hints.get(HintTarget::new(name)?).word())),
         })
     }
 
@@ -511,6 +508,9 @@ impl Text {
         }
     }
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests {

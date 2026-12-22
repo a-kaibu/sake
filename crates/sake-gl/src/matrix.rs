@@ -1,5 +1,7 @@
 //! 行列とその積み場。掛け方と丸めは kikizake の opengl の matrix-* (Windows 実機) で測った。
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;
 
@@ -130,7 +132,17 @@ impl Matrix {
         let shrink = if length == 0.0 { 1.0 } else { 1.0 / length };
         let (x, y, z) = (x * shrink, y * shrink, z * shrink);
         let (sine, cosine) = libm::sincos(f64::from(degrees * RADIANS));
-        let (s, c) = (narrow(sine), narrow(cosine));
+        Matrix::turned([x, y, z], narrow(sine), narrow(cosine))
+    }
+
+    /// 長さ 1 の軸の周りの、サイン `s` とコサイン `c` の回転。
+    ///
+    /// # 契約
+    /// - 後: 軸を保つ回転の行列。軸の長さが 0 なら対角が `c` の行列 @kani(gl_matrix_rotation) @test(sake::guests glcalc::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どの数でも (計算するだけ)
+    #[flux_rs::spec(fn([f32; 3], f32, f32) -> Matrix)]
+    const fn turned([x, y, z]: [f32; 3], s: f32, c: f32) -> Matrix {
         let rest = 1.0 - c;
         let (xx, yy, zz) = (x * x, y * y, z * z);
         let (xy, yz, zx) = (x * y, y * z, z * x);
@@ -149,9 +161,7 @@ impl Matrix {
     /// - 後: 倍精度で計算して一度だけ単精度に丸めた投影 @test(projections_are_rounded_once)
     pub fn ortho(planes: &Planes) -> Result<Matrix, GlError> {
         let Planes { left, right, bottom, top, near, far } = *planes;
-        if planes.flat() {
-            return Err(GlError::InvalidValue);
-        }
+        planes.parallel()?;
         Ok(Matrix([
             [narrow(2.0 / (right - left)), 0.0, 0.0, 0.0],
             [0.0, narrow(2.0 / (top - bottom)), 0.0, 0.0],
@@ -167,9 +177,7 @@ impl Matrix {
     /// - 後: 面の間を単精度に丸め、残りを倍精度で計算して単精度に丸めた投影 @test(projections_are_rounded_once) @test(sake::guests glcalc::the_default_host_matches_windows)
     pub fn frustum(planes: &Planes) -> Result<Matrix, GlError> {
         let Planes { left, right, bottom, top, near, far } = *planes;
-        if planes.flat() || near <= 0.0 || far <= 0.0 {
-            return Err(GlError::InvalidValue);
-        }
+        planes.perspective()?;
         let [width, height, depth] = [right - left, top - bottom, far - near].map(|size| f64::from(narrow(size)));
         Ok(Matrix([
             [narrow(2.0 * near / width), 0.0, 0.0, 0.0],
@@ -198,6 +206,25 @@ pub struct Planes {
 }
 
 impl Planes {
+    /// glOrtho に渡せる箱か。
+    ///
+    /// # 契約
+    /// - 拒む: 向かい合う面が同じなら [`GlError::InvalidValue`] @kani(gl_matrix_projections)
+    /// - 後: 三つの向きのどれにも厚みがある @kani(gl_matrix_projections)
+    pub fn parallel(&self) -> Result<(), GlError> {
+        if self.flat() { Err(GlError::InvalidValue) } else { Ok(()) }
+    }
+
+    /// glFrustum に渡せる箱か。
+    ///
+    /// # 契約
+    /// - 拒む: [`Planes::parallel`] の拒むものと、0 以下の距離は [`GlError::InvalidValue`] @kani(gl_matrix_projections)
+    /// - 後: 三つの向きのどれにも厚みがあり、二つの距離が 0 以下でない @kani(gl_matrix_projections)
+    pub fn perspective(&self) -> Result<(), GlError> {
+        self.parallel()?;
+        if self.near <= 0.0 || self.far <= 0.0 { Err(GlError::InvalidValue) } else { Ok(()) }
+    }
+
     /// 向かい合う二つの面が同じか。
     ///
     /// # 契約

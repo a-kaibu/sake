@@ -2,7 +2,7 @@
 //!
 //! 全て Windows 実機 (guest/pixopen.golden・guest/pixfmt.golden・guest/wglctx.golden) で測った。docs/measured/opengl32.md。
 
-use sake_gl::format::{Buffers, COUNT, DESCRIPTOR_LEN, Number, Wanted};
+use sake_gl::format::{COUNT, DESCRIPTOR_LEN, Number, Wanted};
 
 use crate::end::End;
 use crate::guest::Va;
@@ -15,6 +15,7 @@ use crate::win::gdi32::Hgdi;
 use crate::win::user32::Hwnd;
 use crate::win::{Reply, state};
 
+use super::seen::Seen;
 use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
 
 /// 画素の形式の関数。
@@ -27,8 +28,6 @@ pub static APIS: [Api; 6] = [
     api!(Opengl32, "wglSwapMultipleBuffers", wgl_swap_multiple_buffers),
 ];
 
-/// ウィンドウに描けない形式をウィンドウに選んだ (ERROR_INVALID_FLAGS)。
-const WINDOW_REFUSED: WinError = WinError::INVALID_FLAGS;
 /// 消した DC の形式を調べた (ERROR_NOT_SUPPORTED)。
 const NOT_SUPPORTED: WinError = WinError::code::<50>();
 
@@ -106,7 +105,18 @@ impl Opengl32 {
     /// - 後: opengl32 を読み込んでから初めてなら ERROR_INVALID_PARAMETER @test(sake::guests pixopen::the_default_host_matches_windows)
     /// - 変える: self
     const fn first_use(&mut self) -> Option<WinError> {
-        if core::mem::replace(&mut self.listed, true) { None } else { Some(WinError::INVALID_PARAMETER) }
+        let error = self.listing_error();
+        self.listed = true;
+        error
+    }
+
+    /// 形式の並びを使った成功の答えに残る最後のエラー。
+    ///
+    /// # 契約
+    /// - 拒む: もう並びを使ってあれば `None`
+    /// - 後: 使っていなければ ERROR_INVALID_PARAMETER @kani(gl_format_answers) @test(sake::guests pixopen::the_default_host_matches_windows)
+    const fn listing_error(&self) -> Option<WinError> {
+        if self.listed { None } else { Some(WinError::INVALID_PARAMETER) }
     }
 
     /// 描く先 `target` に選んだ形式。
@@ -169,87 +179,23 @@ impl Opengl32 {
     /// 篩型で絞らない: ゲストの渡すどの番号でも (範囲の外は 0 で答える)
     #[flux_rs::spec(fn(&mut Self, &str, Aim, u32) -> Result<Answer, End>)]
     pub(in crate::win) fn set(&mut self, api: &'static str, aim: Aim, index: u32) -> Result<Answer, End> {
-        let (target, depth) = match aim {
-            Aim::NotDc => return Ok(Answer::fail(WinError::INVALID_HANDLE)),
-            Aim::Ended => return Err(unsupported(api, Opengl32Case::EndedDc)),
-            Aim::Live { target, depth, .. } => (target, depth),
-        };
-        let error = self.first_use();
-        let Some(number) = Number::new(index) else { return Ok(Answer::fail(WinError::INVALID_PARAMETER)) };
-        if let Some(chosen) = self.chosen(target) {
-            return Ok(if chosen == number { Answer { value: 1, error } } else { Answer::fail(INVALID_PIXEL_FORMAT) });
+        let (answer, settled) = self.seen(aim).settle(api, index, self.listing_error())?;
+        self.listed |= matches!(aim, Aim::Live { .. });
+        if let Some((target, number)) = settled {
+            self.formats.insert(target, number);
         }
-        let format = number.format();
-        match target {
-            Target::Window(_) | Target::Screen if !format.draws_to_window() => return Ok(Answer::fail(WINDOW_REFUSED)),
-            Target::Memory(_) if !format.draws_to_bitmap() => return Ok(Answer { value: 0, error }),
-            Target::Memory(_) if u32::from(format.color.bits()) != depth => return Ok(Answer::fail(WinError::INVALID_FUNCTION)),
-            Target::Window(_) | Target::Screen | Target::Memory(_) => {}
-        }
-        self.formats.insert(target, number);
-        Ok(Answer { value: 1, error })
+        Ok(answer)
     }
 
-    /// 裏の面を表の面へ出せるか。二枚の面を持つのは、文脈を今のものにしたことのあるウィンドウだけ。
+    /// 描く先 `aim` の、選んだ形式と面の有り無し。
     ///
     /// # 契約
-    /// - 後: 二枚の面の形式で、面を作ってあれば真 @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
-    fn has_back(&self, target: Target, number: Number) -> bool {
-        number.format().buffers == Buffers::Double && self.surfaces.contains(&target)
-    }
-
-    /// 表と裏の面を入れ替える (SwapBuffers)。
-    ///
-    /// # 契約
-    /// - 拒む: 消した DC は測っていないので `End`
-    /// - 後: メモリ DC は 1、裏の面のあるウィンドウは入れ替えて 1、無いウィンドウは 0。形式を選んでいないウィンドウと DC でないハンドルは 0 と ERROR_INVALID_HANDLE @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    pub(in crate::win) fn swap(&self, api: &'static str, aim: Aim) -> Result<Answer, End> {
-        let target = match aim {
-            Aim::NotDc => return Ok(Answer::fail(WinError::INVALID_HANDLE)),
-            Aim::Ended => return Err(unsupported(api, Opengl32Case::EndedDc)),
-            Aim::Live { target, .. } => target,
-        };
-        Ok(match (target, self.chosen(target)) {
-            (Target::Memory(_), _) => Answer::quiet(1),
-            (Target::Window(_) | Target::Screen, Some(number)) => Answer::quiet(u32::from(self.has_back(target, number))),
-            (Target::Window(_) | Target::Screen, None) => Answer::fail(WinError::INVALID_HANDLE),
-        })
-    }
-
-    /// 重ねの面 `planes` の入れ替え (wglSwapLayerBuffers)。重ねの面は無いので、主の面を求めなければ何もしない。
-    ///
-    /// # 契約
-    /// - 拒む: 消した DC は測っていないので `End`
-    /// - 後: 主の面 (1 のビット) を求めなければ 1、求めれば [`Opengl32::swap`] の値。形式を選んでいなければ (メモリ DC も DC でないハンドルも) 最後のエラーを変えずに 0 @test(sake::guests wglctx::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ゲストの渡すどのビットでも (主の面だけを見る)
-    #[flux_rs::spec(fn(&Self, &str, Aim, u32) -> Result<Answer, End>)]
-    pub(super) fn swap_layers(&self, api: &'static str, aim: Aim, planes: u32) -> Result<Answer, End> {
+    /// - 後: 生きている描く先なら、最後に選んだ形式と、文脈を今のものにしたことがあるか @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
+    pub(in crate::win) fn seen(&self, aim: Aim) -> Seen {
         match aim {
-            Aim::Live { target, .. } if self.chosen(target).is_some() => {
-                if planes & MAIN_PLANE == 0 { Ok(Answer::quiet(1)) } else { self.swap(api, aim) }
-            }
-            Aim::Live { .. } | Aim::NotDc => Ok(Answer::quiet(0)),
-            Aim::Ended => Err(unsupported(api, Opengl32Case::EndedDc)),
-        }
-    }
-
-    /// wglSwapMultipleBuffers の一つの DC の入れ替え。
-    ///
-    /// # 契約
-    /// - 拒む: 消した DC は測っていないので `End`
-    /// - 後: メモリ DC は 1、形式を選んだウィンドウは [`Opengl32::swap_layers`] の値、選んでいなければ 0。DC でないハンドルは 0 と ERROR_INVALID_HANDLE @test(sake::guests wglctx::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ゲストの渡すどのビットでも (主の面だけを見る)
-    #[flux_rs::spec(fn(&Self, &str, Aim, u32) -> Result<Answer, End>)]
-    fn swap_one(&self, api: &'static str, aim: Aim, planes: u32) -> Result<Answer, End> {
-        match aim {
-            Aim::Live { target: Target::Memory(_), .. } => Ok(Answer::quiet(1)),
-            Aim::NotDc => Ok(Answer::fail(WinError::INVALID_HANDLE)),
-            Aim::Live { .. } | Aim::Ended => self.swap_layers(api, aim, planes),
+            Aim::Live { target, depth, .. } => Seen::Live { target, depth, chosen: self.chosen(target), linked: self.surfaces.contains(&target) },
+            Aim::Ended => Seen::Ended,
+            Aim::NotDc => Seen::NotDc,
         }
     }
 }
@@ -257,8 +203,6 @@ impl Opengl32 {
 /// PIXELFORMATDESCRIPTOR の大きさ。
 const DESCRIPTOR_BYTES: u32 = 40;
 const _: () = assert!(DESCRIPTOR_LEN == 40, "DESCRIPTOR_BYTES と同じ大きさ");
-/// WGL_SWAP_MAIN_PLANE。
-const MAIN_PLANE: u32 = 1;
 /// wglSwapMultipleBuffers が一度に受け付ける数 (WGL_SWAPMULTIPLE_MAX)。
 const MOST_SWAPS: u32 = 16;
 
@@ -331,7 +275,7 @@ fn wgl_set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (
 
 /// # 契約
 /// - 拒む: 消した DC なら `End`
-/// - 後: [`Opengl32::swap`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
+/// - 後: [`Seen::swap`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -339,12 +283,12 @@ fn wgl_set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32,)) -> Result<Reply, End>)]
 fn wgl_swap_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (u32,)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, dc);
-    ctx.dll().swap("wglSwapBuffers", aim)?.reply(ctx)
+    ctx.dll().seen(aim).swap().ok_or(unsupported("wglSwapBuffers", Opengl32Case::EndedDc))?.reply(ctx)
 }
 
 /// # 契約
 /// - 拒む: 消した DC なら `End`。読めない並びは access violation
-/// - 後: 並びの DC とビットの組ごとに [`Opengl32::swap_one`] を行い、値を下から順のビットにして返す。16 を超える数は 0 と ERROR_INVALID_FUNCTION @test(sake::guests wglctx::the_default_host_matches_windows)
+/// - 後: 並びの DC とビットの組ごとに [`Seen::swap_one`] を行い、値を下から順のビットにして返す。16 を超える数は 0 と ERROR_INVALID_FUNCTION @test(sake::guests wglctx::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -363,7 +307,7 @@ fn wgl_swap_multiple_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (count, swaps): (u
             Err(reply) => return Ok(reply),
         };
         let aim = needs::aim(ctx, dc);
-        let answer = ctx.dll().swap_one("wglSwapMultipleBuffers", aim, planes)?;
+        let answer = ctx.dll().seen(aim).swap_one(planes).ok_or(unsupported("wglSwapMultipleBuffers", Opengl32Case::EndedDc))?;
         if let Some(error) = answer.error {
             ctx.set_last_error(error)?;
         }

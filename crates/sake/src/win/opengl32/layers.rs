@@ -1,15 +1,12 @@
 //! 重ねの面の関数 (wglDescribeLayerPlane など)。「GDI Generic」の形式は重ねの面を一つも持たないので、主の面 (0 番) だけが
 //! 番号として通る。全て Windows 実機 (guest/wglctx.golden) で測った。
 
-use sake_gl::format::Number;
-
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::{Api, api};
+use crate::win::api::{Api, api, unsupported};
+use crate::win::cases::Opengl32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 
-use super::formats::{Aim, Answer};
 use super::{Opengl32, needs};
 
 /// 重ねの面の関数。
@@ -32,11 +29,9 @@ pub static APIS: [Api; 6] = [
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, i32)) -> Result<Reply, End>)]
 fn wgl_create_layer_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane): (u32, i32)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, dc);
-    match aim {
-        Aim::Live { target, .. } if ctx.dll().chosen(target).is_some() && plane != 0 => {
-            if plane < 0 { Answer::quiet(0) } else { Answer::fail(WinError::INVALID_PARAMETER) }.reply(ctx)
-        }
-        Aim::Live { .. } | Aim::Ended | Aim::NotDc => ctx.dll_mut().create(aim)?.reply(ctx),
+    match ctx.dll().seen(aim).layer(plane) {
+        Some(answer) => answer.reply(ctx),
+        None => ctx.dll_mut().create(aim)?.reply(ctx),
     }
 }
 
@@ -49,12 +44,7 @@ fn wgl_create_layer_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane): (u32, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32, i32, u32, u32)) -> Result<Reply, End>)]
 fn wgl_describe_layer_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, plane, _size, _out): (u32, u32, i32, u32, u32)) -> Result<Reply, End> {
-    match needs::aim(ctx, dc) {
-        Aim::NotDc => Answer::fail(WinError::INVALID_HANDLE),
-        Aim::Live { .. } | Aim::Ended if Number::new(index).is_some() && plane == 0 => Answer::quiet(0),
-        Aim::Live { .. } | Aim::Ended => Answer::fail(WinError::INVALID_PARAMETER),
-    }
-    .reply(ctx)
+    ctx.dll().seen(needs::aim(ctx, dc)).described(index, plane).reply(ctx)
 }
 
 /// 重ねの面の色表の関数の答え。
@@ -68,11 +58,7 @@ fn wgl_describe_layer_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, plane, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, u32, i32) -> Result<Reply, End>)]
 fn no_palette(ctx: &mut Ctx<'_, '_, Opengl32>, dc: u32, plane: i32) -> Result<Reply, End> {
-    match needs::aim(ctx, dc) {
-        Aim::Live { target, .. } if ctx.dll().chosen(target).is_some() && plane != 0 => Answer::fail(WinError::INVALID_PARAMETER),
-        Aim::Live { .. } | Aim::Ended | Aim::NotDc => Answer::quiet(0),
-    }
-    .reply(ctx)
+    ctx.dll().seen(needs::aim(ctx, dc)).palette(plane).reply(ctx)
 }
 
 /// # 契約
@@ -101,7 +87,7 @@ fn wgl_realize_layer_palette(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _reali
 
 /// # 契約
 /// - 拒む: 消した DC なら `End`
-/// - 後: [`Opengl32::swap_layers`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
+/// - 後: [`super::seen::Seen::swap_layers`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -109,5 +95,5 @@ fn wgl_realize_layer_palette(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _reali
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32)) -> Result<Reply, End>)]
 fn wgl_swap_layer_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, planes): (u32, u32)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, dc);
-    ctx.dll().swap_layers("wglSwapLayerBuffers", aim, planes)?.reply(ctx)
+    ctx.dll().seen(aim).swap_layers(planes).ok_or(unsupported("wglSwapLayerBuffers", Opengl32Case::EndedDc))?.reply(ctx)
 }

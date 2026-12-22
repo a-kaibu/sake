@@ -114,6 +114,9 @@ impl Component for f64 {
     }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::Component;

@@ -181,6 +181,9 @@ impl Context {
     }
 }
 
+#[cfg(kani)]
+pub(crate) mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::{ATTRIB_DEPTH, Context};

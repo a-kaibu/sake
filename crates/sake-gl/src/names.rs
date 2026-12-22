@@ -42,6 +42,34 @@ macro_rules! gl_enum {
                     $($name::$case => $word,)+
                 }
             }
+
+            /// [`Self::ALL`] の中の番号。場所はコンパイルのときに決まる。
+            ///
+            /// # 契約
+            /// - 後: 書いた順の番号 @test(words_name_their_values)
+            ///
+            /// 篩型で絞らない: 決まった番号の一つを返すだけ
+            #[must_use]
+            #[flux_rs::spec(fn(Self) -> u32)]
+            pub const fn index(self) -> u32 {
+                match self {
+                    $($name::$case => const { Self::place(Self::ALL, $word) },)+
+                }
+            }
+
+            /// 値の並び `rest` の中の、語 `word` の番号。
+            ///
+            /// # 契約
+            /// - 後: 語の値より前にある値の数 @test(words_name_their_values)
+            ///
+            /// 篩型で絞らない: どの語でも (数えるだけ)
+            #[flux_rs::spec(fn(&[Self], u32) -> u32)]
+            const fn place(rest: &[Self], word: u32) -> u32 {
+                match rest.split_first() {
+                    Some((first, rest)) if first.word() != word => Self::place(rest, word).saturating_add(1),
+                    Some(_) | None => 0,
+                }
+            }
         }
     };
 }

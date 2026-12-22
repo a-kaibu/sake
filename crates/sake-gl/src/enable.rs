@@ -249,6 +249,9 @@ pub struct Enables(u64);
 // 一つの機能に一つのビット。
 const _: () = assert!(Cap::ALL.len() <= 64, "機能の数が 64 ビットに収まらない");
 
+/// 1 変数と 2 変数の評価器の機能のビット。
+const EVALUATORS: [u64; 2] = [Enables::family(Cap::ALL, 0xd90), Enables::family(Cap::ALL, 0xdb0)];
+
 impl Default for Enables {
     /// 作ったときは GL_DITHER だけが入っている。
     fn default() -> Enables {
@@ -266,8 +269,22 @@ impl Enables {
     ///
     /// 篩型で絞らない: 一つのビットを返すだけ
     #[flux_rs::spec(fn(Cap) -> u64)]
-    fn bit(cap: Cap) -> u64 {
-        Cap::ALL.iter().position(|other| *other == cap).and_then(|at| 1u64.checked_shl(u32::try_from(at).ok()?)).unwrap_or(0)
+    const fn bit(cap: Cap) -> u64 {
+        1u64.rotate_left(cap.index())
+    }
+
+    /// 機能の並び `rest` のうち、語が `first` から続く評価器のビット。
+    ///
+    /// # 契約
+    /// - 後: `first` から `first + 8` の語の機能のビットだけが立つ @test(the_last_evaluator_stays)
+    ///
+    /// 篩型で絞らない: どの語でも (比べるだけ)
+    #[flux_rs::spec(fn(&[Cap], u32) -> u64)]
+    const fn family(rest: &[Cap], first: u32) -> u64 {
+        match rest.split_first() {
+            Some((cap, rest)) => Enables::family(rest, first) | if first <= cap.word() && cap.word() <= first | 8 { Enables::bit(*cap) } else { 0 },
+            None => 0,
+        }
     }
 
     /// 機能 `cap` が入っているか。
@@ -275,7 +292,7 @@ impl Enables {
     /// # 契約
     /// - 後: 最後に [`Enables::set`] した値 @test(each_cap_is_its_own_switch)
     #[must_use]
-    pub fn has(self, cap: Cap) -> bool {
+    pub const fn has(self, cap: Cap) -> bool {
         self.0 & Enables::bit(cap) != 0
     }
 
@@ -288,10 +305,7 @@ impl Enables {
     pub fn switch(&mut self, cap: Cap, on: bool) {
         let mut next = *self;
         next.set(cap, on);
-        let kept = [0xd90, 0xdb0].into_iter().any(|first| {
-            let family = |enables: Enables| Cap::ALL.iter().any(|other| (first..=first | 8).contains(&other.word()) && enables.has(*other));
-            family(*self) && !family(next)
-        });
+        let kept = EVALUATORS.into_iter().any(|family| self.0 & family != 0 && next.0 & family == 0);
         if !kept {
             *self = next;
         }
@@ -302,7 +316,7 @@ impl Enables {
     /// # 契約
     /// - 後: `cap` だけが `on` になる @test(each_cap_is_its_own_switch)
     /// - 変える: self
-    fn set(&mut self, cap: Cap, on: bool) {
+    const fn set(&mut self, cap: Cap, on: bool) {
         let bit = Enables::bit(cap);
         self.0 = if on { self.0 | bit } else { self.0 & !bit };
     }

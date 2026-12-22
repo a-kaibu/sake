@@ -11,6 +11,7 @@ mod layers;
 mod lighting;
 pub(in crate::win) mod needs;
 mod query;
+pub(in crate::win) mod seen;
 mod transform;
 mod vertex;
 
