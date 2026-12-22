@@ -1,0 +1,130 @@
+formmenu: start
+insert.call
+&Text result=0x00000001 error=0x000004d2
+insert.call
+- result=0x00000001 error=0x000004d2
+insert.call
+&Radio result=0x00000001 error=0x000004d2
+insert.call
+Radio &on	Ctrl+R result=0x00000001 error=0x000004d2
+insert.call
+Checked result=0x00000001 error=0x000004d2
+insert.call
+Grayed result=0x00000001 error=0x000004d2
+insert.call
+Gray one result=0x00000001 error=0x000004d2
+insert.call
+Disabled result=0x00000001 error=0x000004d2
+popup count=0x00000008
+  item=0x00000000 flags=0x00000400 length=0x00000005 error=0x000004d2 text=[&Text] state=0x00000000 error=0x000004d2 id=0x00000021 submenu=0x00000000
+  item=0x00000001 flags=0x00000400 length=0x00000000 error=0x000004d2 text=[] state=0x00000803 error=0x000004d2 id=0x00000022 submenu=0x00000000
+  item=0x00000002 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[&Radio] state=0x00000200 error=0x000004d2 id=0x00000023 submenu=0x00000000
+  item=0x00000003 flags=0x00000400 length=0x00000010 error=0x000004d2 text=[Radio &on	Ctrl+R] state=0x00000208 error=0x000004d2 id=0x00000024 submenu=0x00000000
+  item=0x00000004 flags=0x00000400 length=0x00000007 error=0x000004d2 text=[Checked] state=0x00000008 error=0x000004d2 id=0x00000025 submenu=0x00000000
+  item=0x00000005 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[Grayed] state=0x00000003 error=0x000004d2 id=0x00000026 submenu=0x00000000
+  item=0x00000006 flags=0x00000400 length=0x00000008 error=0x000004d2 text=[Gray one] state=0x00000001 error=0x000004d2 id=0x00000027 submenu=0x00000000
+  item=0x00000007 flags=0x00000400 length=0x00000008 error=0x000004d2 text=[Disabled] state=0x00000002 error=0x000004d2 id=0x00000028 submenu=0x00000000
+insert.call
+&File result=0x00000001 error=0x000004d2
+insert.call
+&Radio result=0x00000001 error=0x000004d2
+insert.call
+&Plain result=0x00000001 error=0x000004d2
+insert.call
+&Gray result=0x00000001 error=0x000004d2
+menu count=0x00000004
+  item=0x00000000 flags=0x00000400 length=0x00000005 error=0x000004d2 text=[&File] state=0x00000810 error=0x000004d2 id=0xffffffff submenu=0x00000001
+  item=0x00000001 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[&Radio] state=0x00000010 error=0x000004d2 id=0xffffffff submenu=0x00000001
+  item=0x00000002 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[&Plain] state=0x00000000 error=0x000004d2 id=0x00000053 submenu=0x00000000
+  item=0x00000003 flags=0x00000400 length=0x00000005 error=0x000004d2 text=[&Gray] state=0x00000013 error=0x000004d2 id=0xffffffff submenu=0x00000001
+  item=0x00000051 flags=0x00000000 length=0x00000005 error=0x000004d2 text=[&File] state=0x00000810 error=0x000004d2
+  item=0x00000052 flags=0x00000000 length=0x00000006 error=0x000004d2 text=[&Radio] state=0x00000010 error=0x000004d2
+  item=0x00000053 flags=0x00000000 length=0x00000006 error=0x000004d2 text=[&Plain] state=0x00000000 error=0x000004d2
+  item=0x00000024 flags=0x00000000 length=0x00000010 error=0x000004d2 text=[Radio &on	Ctrl+R] state=0x00000208 error=0x000004d2
+  item=0x00000099 flags=0x00000000 length=0x00000000 error=0x000005b0 text=[] state=0xffffffff error=0x000004d2
+check.radio.call
+check.radio result=0x00000000 error=0x000004d2
+check.text.call
+check.text result=0x00000000 error=0x000004d2
+enable.gray.call
+enable.gray result=0x00000003 error=0x000004d2
+enable.text.call
+enable.text result=0x00000000 error=0x000004d2
+enable.missing.call
+enable.missing result=0xffffffff error=0x000004d2
+popup count=0x00000008
+  item=0x00000000 flags=0x00000400 length=0x00000005 error=0x000004d2 text=[&Text] state=0x0000000b error=0x000004d2 id=0x00000021 submenu=0x00000000
+  item=0x00000001 flags=0x00000400 length=0x00000000 error=0x000004d2 text=[] state=0x00000803 error=0x000004d2 id=0x00000022 submenu=0x00000000
+  item=0x00000002 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[&Radio] state=0x00000208 error=0x000004d2 id=0x00000023 submenu=0x00000000
+  item=0x00000003 flags=0x00000400 length=0x00000010 error=0x000004d2 text=[Radio &on	Ctrl+R] state=0x00000208 error=0x000004d2 id=0x00000024 submenu=0x00000000
+  item=0x00000004 flags=0x00000400 length=0x00000007 error=0x000004d2 text=[Checked] state=0x00000008 error=0x000004d2 id=0x00000025 submenu=0x00000000
+  item=0x00000005 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[Grayed] state=0x00000003 error=0x000004d2 id=0x00000026 submenu=0x00000000
+  item=0x00000006 flags=0x00000400 length=0x00000008 error=0x000004d2 text=[Gray one] state=0x00000001 error=0x000004d2 id=0x00000027 submenu=0x00000000
+  item=0x00000007 flags=0x00000400 length=0x00000008 error=0x000004d2 text=[Disabled] state=0x00000002 error=0x000004d2 id=0x00000028 submenu=0x00000000
+menu count=0x00000004
+  item=0x00000000 flags=0x00000400 length=0x00000005 error=0x000004d2 text=[&File] state=0x00000810 error=0x000004d2 id=0xffffffff submenu=0x00000001
+  item=0x00000001 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[&Radio] state=0x00000010 error=0x000004d2 id=0xffffffff submenu=0x00000001
+  item=0x00000002 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[&Plain] state=0x00000000 error=0x000004d2 id=0x00000053 submenu=0x00000000
+  item=0x00000003 flags=0x00000400 length=0x00000005 error=0x000004d2 text=[&Gray] state=0x00000010 error=0x000004d2 id=0xffffffff submenu=0x00000001
+remove.over.call
+remove.over result=0x00000000 error=0x000004d2
+remove.minus.call
+remove.minus result=0x00000000 error=0x000004d2
+remove.null.call
+remove.null result=0x00000000 error=0x00000579
+remove.popup.call
+remove.popup result=0x00000001 error=0x000004d2
+menu count=0x00000003
+  item=0x00000000 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[&Radio] state=0x00000010 error=0x000004d2 id=0xffffffff submenu=0x00000001
+  item=0x00000001 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[&Plain] state=0x00000000 error=0x000004d2 id=0x00000053 submenu=0x00000000
+  item=0x00000002 flags=0x00000400 length=0x00000005 error=0x000004d2 text=[&Gray] state=0x00000010 error=0x000004d2 id=0xffffffff submenu=0x00000001
+popup count=0x00000008
+  item=0x00000000 flags=0x00000400 length=0x00000005 error=0x000004d2 text=[&Text] state=0x0000000b error=0x000004d2 id=0x00000021 submenu=0x00000000
+  item=0x00000001 flags=0x00000400 length=0x00000000 error=0x000004d2 text=[] state=0x00000803 error=0x000004d2 id=0x00000022 submenu=0x00000000
+  item=0x00000002 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[&Radio] state=0x00000208 error=0x000004d2 id=0x00000023 submenu=0x00000000
+  item=0x00000003 flags=0x00000400 length=0x00000010 error=0x000004d2 text=[Radio &on	Ctrl+R] state=0x00000208 error=0x000004d2 id=0x00000024 submenu=0x00000000
+  item=0x00000004 flags=0x00000400 length=0x00000007 error=0x000004d2 text=[Checked] state=0x00000008 error=0x000004d2 id=0x00000025 submenu=0x00000000
+  item=0x00000005 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[Grayed] state=0x00000003 error=0x000004d2 id=0x00000026 submenu=0x00000000
+  item=0x00000006 flags=0x00000400 length=0x00000008 error=0x000004d2 text=[Gray one] state=0x00000001 error=0x000004d2 id=0x00000027 submenu=0x00000000
+  item=0x00000007 flags=0x00000400 length=0x00000008 error=0x000004d2 text=[Disabled] state=0x00000002 error=0x000004d2 id=0x00000028 submenu=0x00000000
+remove.first.call
+remove.first result=0x00000001 error=0x000004d2
+remove.separator.call
+remove.separator result=0x00000001 error=0x000004d2
+popup count=0x00000006
+  item=0x00000000 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[&Radio] state=0x00000208 error=0x000004d2 id=0x00000023 submenu=0x00000000
+  item=0x00000001 flags=0x00000400 length=0x00000010 error=0x000004d2 text=[Radio &on	Ctrl+R] state=0x00000208 error=0x000004d2 id=0x00000024 submenu=0x00000000
+  item=0x00000002 flags=0x00000400 length=0x00000007 error=0x000004d2 text=[Checked] state=0x00000008 error=0x000004d2 id=0x00000025 submenu=0x00000000
+  item=0x00000003 flags=0x00000400 length=0x00000006 error=0x000004d2 text=[Grayed] state=0x00000003 error=0x000004d2 id=0x00000026 submenu=0x00000000
+  item=0x00000004 flags=0x00000400 length=0x00000008 error=0x000004d2 text=[Gray one] state=0x00000001 error=0x000004d2 id=0x00000027 submenu=0x00000000
+  item=0x00000005 flags=0x00000400 length=0x00000008 error=0x000004d2 text=[Disabled] state=0x00000002 error=0x000004d2 id=0x00000028 submenu=0x00000000
+destroy.popup.call
+destroy.popup result=0x00000001 error=0x000004d2
+destroy.menu.call
+destroy.menu result=0x00000001 error=0x000004d2
+insert.call
+inner result=0x00000001 error=0x000004d2
+insert.call
+outer of inner result=0x00000001 error=0x000004d2
+insert.call
+first popup result=0x00000001 error=0x000004d2
+insert.call
+second popup result=0x00000001 error=0x000004d2
+insert.call
+nested popup result=0x00000001 error=0x000004d2
+insert.call
+holder result=0x00000001 error=0x000004d2
+insert.call
+plain 32 result=0x00000001 error=0x000004d2
+insert.call
+plain 33 result=0x00000001 error=0x000004d2
+  item=0x00000031 flags=0x00000000 length=0x00000005 error=0x000004d2 text=[inner] state=0x00000000 error=0x000004d2
+  item=0x00000032 flags=0x00000000 length=0x00000008 error=0x000004d2 text=[plain 32] state=0x00000000 error=0x000004d2
+  item=0x00000033 flags=0x00000000 length=0x0000000c error=0x000004d2 text=[nested popup] state=0x00000010 error=0x000004d2
+  item=0x00000034 flags=0x00000000 length=0x00000006 error=0x000004d2 text=[holder] state=0x00000110 error=0x000004d2
+remove.plain.call
+remove.plain result=0x00000001 error=0x000004d2
+  item=0x00000032 flags=0x00000000 length=0x0000000c error=0x000004d2 text=[second popup] state=0x00000010 error=0x000004d2
+destroy.same.call
+destroy.same result=0x00000001 error=0x000004d2
+formmenu: end

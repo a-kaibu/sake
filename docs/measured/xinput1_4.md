@@ -2,6 +2,11 @@
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。
 
+## export (guest/exportsxinput.golden・ordinals.golden、CI の Windows、2026-12-22)
+
+- 1.3 と 1.4 には名前の無い序数がある。100 は案内のボタンも含む状態。名前のある序数は名前と同じ番地を返す。
+- xinput1_3.dll は Windows に付かないので、CI は Microsoft の再頒布の書庫から取り出す (scripts/ci/redist.ps1)。
+
 ## つないだコントローラの無い機械 (guest/xinput.golden・xinputoff.golden、CI の Windows、2026-12-22、masu からの移植)
 
 - 番号 0 から 3 は ERROR_DEVICE_NOT_CONNECTED (0x48F) で、最後のエラーを 0 にする。4 以上の番号、NULL の入れ物、知らない旗は
@@ -11,8 +16,3 @@
 - XInputGetKeystroke の番号 0xFF は ERROR_EMPTY (0x10D2)。1.3 は番号 0 から 3 で 0 を返し、UserIndex の 1 バイトだけを書く。
 - XInputGetDSoundAudioDeviceGuids は、9.1.0 だけが二つの GUID を (どの番号でも) 0 にする。XInputGetAudioDeviceIds は長さも名前も書かない。
 - 読み込んだときの最後のエラーは、1.4 が 0x36B7、1.3 が 0、9.1.0 は変えない。
-
-## export (guest/exportsxinput.golden・ordinals.golden、CI の Windows、2026-12-22)
-
-- 1.3 と 1.4 には名前の無い序数がある。100 は案内のボタンも含む状態。名前のある序数は名前と同じ番地を返す。
-- xinput1_3.dll は Windows に付かないので、CI は Microsoft の再頒布の書庫から取り出す (scripts/ci/redist.ps1)。
