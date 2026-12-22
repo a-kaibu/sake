@@ -993,6 +993,8 @@ sake::guests dcstate::any_working_host_matches_windows
 sake::guests dcstate::the_default_host_matches_windows
 sake::guests ddacross::any_working_host_matches_windows
 sake::guests ddacross::the_default_host_matches_windows
+sake::guests ddblocks::any_working_host_matches_windows
+sake::guests ddblocks::the_default_host_matches_windows
 sake::guests ddcaps::any_working_host_matches_windows
 sake::guests ddcaps::the_default_host_matches_windows
 sake::guests ddclip::any_working_host_matches_windows
@@ -1001,6 +1003,8 @@ sake::guests ddclipfree::any_working_host_matches_windows
 sake::guests ddclipfree::the_default_host_matches_windows
 sake::guests ddconvert::any_working_host_matches_windows
 sake::guests ddconvert::the_default_host_matches_windows
+sake::guests ddcopies::any_working_host_matches_windows
+sake::guests ddcopies::the_default_host_matches_windows
 sake::guests ddcreate::any_working_host_matches_windows
 sake::guests ddcreate::the_default_host_matches_windows
 sake::guests ddcross::any_working_host_matches_windows

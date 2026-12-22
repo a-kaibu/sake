@@ -633,7 +633,10 @@ fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Tr
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ウィンドウを書き換えられる形で借りた後で止まる
 /// - 順序: ウィンドウの面へ書き、描いた印を付けてからホストへ見せる
-fn to_window(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, write: impl FnOnce(&mut [u8], Plane, Point<i32>, Rect) -> Option<()>) -> Result<(), End> {
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ウィンドウの面を書き換えるだけ)
+#[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, u32, Rect, F) -> Result<(), End>)]
+fn to_window<F: FnOnce(&mut [u8], Plane, Point<i32>, Rect) -> Option<()>>(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, write: F) -> Result<(), End> {
     const API: &str = "IDirectDrawSurface7::Blt";
     let clipper = surface(ctx.dll(), API, this)?.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
     let Kind::Clipper(Clipper { hwnd, owner: _, list: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };

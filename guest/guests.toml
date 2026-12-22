@@ -264,6 +264,16 @@ about = "ビデオメモリの面の間の、形式の変換の全ての色の�
 golden = true
 
 [[guest]]
+name = "ddblocks"
+about = "画素ごとに番地の無い形式と色でない形式の面の、転送と塗りのゲスト (`guest/ddblocks.c`)。"
+golden = true
+
+[[guest]]
+name = "ddcopies"
+about = "DuplicateSurface の作る面と、元の面の画素を分け合うことのゲスト (`guest/ddcopies.c`)。"
+golden = true
+
+[[guest]]
 name = "ddscale"
 about = "ビデオメモリの面の間の転送の、拡大と縮小の写す画素とキーのゲスト (`guest/ddscale.c`)。"
 golden = true
