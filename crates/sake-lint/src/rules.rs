@@ -388,6 +388,7 @@ pub const RULES: &[Rule] = &[
     crate::fallbacks::RULE,
     crate::evict::RULE,
     crate::pixel_masks::RULE,
+    crate::surface_caps::RULE,
     crate::page_size::RULE,
     crate::nested_locks::RULE,
     crate::guests::RULE,
