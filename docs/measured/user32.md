@@ -387,6 +387,12 @@
 - DestroyWindow は WM_DESTROY の手続きが最後のエラーを 1234 にしても、WM_NCDESTROY の前に 0 にする (壊すウィンドウ。子孫の WM_NCDESTROY は測っていない)。
 - CharPrevA は最後のエラーを変えず、プロセスで最初の GetSystemMetrics の準備を済ませない (後の AdjustWindowRectEx が最後のエラーを 0 にする)。
 
+## 活性にしてから初めて Z 順を渡す呼び出し (guest/drawbar.golden・swpfirst.golden・swpmenu.golden、CI の Windows、2026-12-22、体験版 4025)
+
+- SetWindowPos が隠れたウィンドウを活性にすると、スレッドの IME のウィンドウ (クラス "IME"、持ち主はそのウィンドウ) と "MSCTFIME UI" ができて、前から "IME"・"MSCTFIME UI"・ウィンドウの順に並ぶ。
+- 次に Z 順を渡す SetWindowPos か ShowWindow は "IME" を持ち主のすぐ前へ移すので、WM_WINDOWPOSCHANGED に SWP_NOZORDER が付かない (0x809・0x100a・0x10001843)。その後は付く (0x80d・0x100e・0x10001847)。
+- 長方形が変わらない SetWindowPos (旗 0 か 0x13) は WM_WINDOWPOSCHANGING だけを送るが、並べ直しは済む。
+
 ## 画面いっぱいに広げる (guest/fullwin.golden、CI の Windows、2026-12-22、体験版 2199)
 
 - メニューのあるウィンドウを初めて見せる SW_SHOWDEFAULT: 題名の欄のアイコンは WM_NCACTIVATE の既定の処理が、初めの WM_UAHINITMENU の後に尋ねる (見せるところでも。後の様式の変化では尋ねない)。

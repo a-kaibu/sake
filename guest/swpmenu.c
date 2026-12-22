@@ -184,7 +184,6 @@ static void pump(HWND window) {
     }
 }
 
-#include "zabove.h"
 static void put_rects(const char *name, HWND window) {
     RECT got;
     put(name);
@@ -258,19 +257,12 @@ void entry(void) {
     put_rect("adjusted", &want);
     put("\r\n");
     pos_call("pos", window, 100, 50, want.right - want.left, want.bottom - want.top);
-    above(window, "pos");
     pos_call("same", window, 100, 50, want.right - want.left, want.bottom - want.top);
-    above(window, "same");
     pos_call("move", window, 120, 70, want.right - want.left, want.bottom - want.top);
-    above(window, "move");
     pos_call("size", window, 120, 70, 700, 500);
-    above(window, "size");
     pos_call("back", window, 100, 50, want.right - want.left, want.bottom - want.top);
-    above(window, "back");
     pump(window);
-    above(window, "pumped");
     CALL("show", ShowWindow(window, SW_SHOW));
-    above(window, "show");
     CALL("focus", SetFocus(window) == window);
     put_rects("shown", window);
     pump(window);

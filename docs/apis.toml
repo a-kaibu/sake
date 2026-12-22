@@ -9863,6 +9863,7 @@ unsupported = [
     "User32Case::VisibleOrFrameless",
     "User32Case::ForegroundOrActiveElsewhere",
     "User32Case::PosMoveHidden",
+    "User32Case::ReframeUnsorted",
     "User32Case::ReplaceVisible",
     "User32Case::ReplaceOtherStyle",
     "User32Case::TopmostOtherForm",

@@ -13,8 +13,10 @@ use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, Wind
 use crate::win::user32::{Hwnd, Point, User};
 use crate::win::{Reply, state};
 
-/// もう活性のウィンドウを見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機 guest/swpmenu.golden。Z 順は変わらない)。
-const SWP_SHOWN_ACTIVE: u32 = 0x1000_1847;
+/// もう活性のウィンドウを見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機 guest/swpmenu.golden)。
+const SWP_SHOWN_ACTIVE: u32 = 0x1000_1843;
+/// Z 順が変わらなければ [`SWP_SHOWN_ACTIVE`] に足す旗 (SWP_NOZORDER)。
+const SWP_SHOWN_IN_PLACE: u32 = 0x0004;
 /// 前面のウィンドウなら [`SWP_SHOWN_ACTIVE`] に足す旗 (日本語版 Windows の 808 で、前面を取れたときの guest/swpmenu.c の出力)。
 const SWP_SHOWN_FOREGROUND: u32 = 0x4000_0000;
 
@@ -26,7 +28,7 @@ const SWP_SHOWN_FOREGROUND: u32 = 0x4000_0000;
 /// # 契約
 /// - 前: `handle` は呼んだスレッドの、隠れた活性のウィンドウ @caller
 /// - 拒む: メニューの行があって WM_SIZE と WM_MOVE をまだ送っていないウィンドウなら `End`
-/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
+/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す。IME のウィンドウを並べ直す前 ([`crate::win::user32::Local::unsorted`]) なら、並べ直したことにして WM_WINDOWPOSCHANGED に SWP_NOZORDER を付けない @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 ///
@@ -51,7 +53,9 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
         (false, false) => vec![Step::Effect(Effect::Arranged)],
         (true, true) => return Err(unsupported("ShowWindow", User32Case::ShowActiveOtherForm)),
     };
-    let shown = SWP_SHOWN_ACTIVE | if ctx.dll().desktop.activation.behind() { 0 } else { SWP_SHOWN_FOREGROUND };
+    let sorts = ctx.dll_mut().local.unsorted.take_if(|unsorted| *unsorted == handle).is_some();
+    let order = if sorts { 0 } else { SWP_SHOWN_IN_PLACE };
+    let shown = SWP_SHOWN_ACTIVE | order | if ctx.dll().desktop.activation.behind() { 0 } else { SWP_SHOWN_FOREGROUND };
     let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
         Step::Succeed,

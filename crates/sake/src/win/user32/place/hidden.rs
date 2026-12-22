@@ -54,7 +54,10 @@ impl Order {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win::user32) enum Standing {
     /// もう活性。
-    Active,
+    Active {
+        /// 活性にしてから初めて Z 順を渡す (IME のウィンドウを自分のすぐ前へ並べ直す。[`crate::win::user32::Local::unsorted`])。
+        unsorted: bool,
+    },
     /// どのウィンドウも活性でなく、アプリはフォーカスを取れる。
     Unclaimed,
     /// 他のウィンドウが活性か、ホストのウィンドウがフォーカスを持たない。
@@ -66,6 +69,8 @@ pub(in crate::win::user32) enum Standing {
 pub(in crate::win::user32) enum Stacking {
     /// 変わらない (もう活性)。
     Kept,
+    /// もう活性で、IME のウィンドウを並べ直す。
+    Sorted,
     /// 活性にする。
     Activated,
     /// 最前面にする。
@@ -104,7 +109,7 @@ impl HiddenMove {
                 let still = if moved { 0 } else { SWP_NOMOVE | SWP_NOCLIENTMOVE };
                 let kept = if sized { 0 } else { SWP_NOSIZE | SWP_NOCLIENTSIZE };
                 let order = match stacking {
-                    Stacking::Activated | Stacking::Topmost => 0,
+                    Stacking::Activated | Stacking::Sorted | Stacking::Topmost => 0,
                     Stacking::Kept => SWP_NOZORDER,
                 };
                 Some(SWP_NOREDRAW | still | kept | order)
@@ -134,12 +139,12 @@ pub(in crate::win::user32) const fn hidden_move(visible: bool, style: u32, menu:
     let moved = from.left != to.left || from.top != to.top;
     let sized = from.right.wrapping_sub(from.left) != to.right.wrapping_sub(to.left) || from.bottom.wrapping_sub(from.top) != to.bottom.wrapping_sub(to.top);
     if matches!(order, Order::Topmost) {
-        return if matches!(standing, Standing::Active) && moved && sized { Ok(HiddenMove::Placed { moved, sized, stacking: Stacking::Topmost }) } else { Err(User32Case::TopmostOtherForm) };
+        return if matches!(standing, Standing::Active { .. }) && moved && sized { Ok(HiddenMove::Placed { moved, sized, stacking: Stacking::Topmost }) } else { Err(User32Case::TopmostOtherForm) };
     }
     match (standing, moved, sized) {
         (Standing::Elsewhere, _, _) => Err(User32Case::ForegroundOrActiveElsewhere),
-        (Standing::Active, false, false) => Ok(HiddenMove::Same),
-        (Standing::Active, _, _) => Ok(HiddenMove::Placed { moved, sized, stacking: Stacking::Kept }),
+        (Standing::Active { .. }, false, false) => Ok(HiddenMove::Same),
+        (Standing::Active { unsorted }, _, _) => Ok(HiddenMove::Placed { moved, sized, stacking: if unsorted { Stacking::Sorted } else { Stacking::Kept } }),
         (Standing::Unclaimed, true, true) => Ok(HiddenMove::Placed { moved, sized, stacking: Stacking::Activated }),
         (Standing::Unclaimed, _, _) => Err(User32Case::ActivateHiddenInPlace),
     }
@@ -150,7 +155,7 @@ pub(in crate::win::user32) const fn hidden_move(visible: bool, style: u32, menu:
 /// # 契約
 /// - 前: `handle` は呼んだスレッドのウィンドウ @caller
 /// - 拒む: [`hidden_move`] の拒む形なら `End`
-/// - 後: 移す先を覚えて、このモジュールの頭の順の列を始めて TRUE。HWND_TOPMOST は WS_EX_TOPMOST も立てる。最後のエラーは 0 @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
+/// - 後: 移す先を覚えて、このモジュールの頭の順の列を始めて TRUE。活性にするなら IME のウィンドウを並べ直す前と覚え、もう活性なら並べ直したことにする ([`crate::win::user32::Local::unsorted`])。HWND_TOPMOST は WS_EX_TOPMOST も立てる。最後のエラーは 0 @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests swpfirst::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -164,13 +169,14 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, order: Order, r
     let desktop = &ctx.dll().desktop;
     let standing = match (desktop.activation.focused(), desktop.activation.active()) {
         (true, None) => Standing::Unclaimed,
-        (true, Some(active)) if active == handle => Standing::Active,
+        (true, Some(active)) if active == handle => Standing::Active { unsorted: ctx.dll().local.unsorted == Some(handle) },
         (true, Some(_)) | (false, _) => Standing::Elsewhere,
     };
     let [left, top, cx, cy] = rect;
     let target = Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) };
     let form = hidden_move(window.visible, window.style, window.menu.is_some(), standing, order, window.window, target).map_err(|case| unsupported(API, case))?;
     let ex_style = window.ex_style | WS_EX_TOPMOST;
+    ctx.dll_mut().local.unsorted = matches!(standing, Standing::Unclaimed).then_some(handle);
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let mut steps = vec![Step::Succeed, super::changing(handle, rect, 0)];
@@ -185,7 +191,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, order: Order, r
         Step::Effect(Effect::Move(handle))
     });
     match stacking {
-        Stacking::Kept => {}
+        Stacking::Kept | Stacking::Sorted => {}
         Stacking::Activated => steps.extend(super::activation_behind(handle)),
         Stacking::Topmost => steps.push(Step::Effect(Effect::ExStyle { hwnd: handle, value: ex_style })),
     }

@@ -326,6 +326,7 @@ cases! {
         PlacedChild = "子のウィンドウの ShowWindow か SetWindowPos",
         PopupDefaultPosition = "ポップアップの CW_USEDEFAULT の位置",
         PosMoveDrawnClient = "クライアントの大きさが 0 でないウィンドウを SWP_NOZORDER で動かす",
+        ReframeUnsorted = "活性にしてから初めて Z 順を渡す、枠を変える SetWindowPos",
         ReplaceVisible = "見えるウィンドウへの HWND_NOTOPMOST と旗 0 の SetWindowPos",
         ReplaceOtherStyle = "メニューの行のある、題名の欄のあるポップアップでないウィンドウへの HWND_NOTOPMOST か、題名の欄の無いポップアップでないウィンドウへの HWND_TOPMOST と、旗 0 の SetWindowPos",
         ActivateHiddenInPlace = "位置か大きさを変えずに隠れたウィンドウを活性にする SetWindowPos",

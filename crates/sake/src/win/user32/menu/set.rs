@@ -46,6 +46,8 @@ pub static APIS: [Api; 2] = [
 const WM_NCCALCSIZE: u32 = 0x0083;
 /// 枠を変える SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)。
 pub(in crate::win::user32) const SWP_FRAME: u32 = 0x0037;
+/// SWP_NOZORDER。
+const SWP_NOZORDER: u32 = 0x0004;
 /// 隠れたウィンドウの WM_WINDOWPOSCHANGED に足す旗 (SWP_NOREDRAW)。
 const SWP_NOREDRAW: u32 = 0x0008;
 /// WM_NCCALCSIZE の WINDOWPOS の旗 (クライアントが変わっても SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE が付く。Windows 実機
@@ -244,7 +246,7 @@ pub(in crate::win::user32) fn rendering_lost(ctx: &mut Ctx<'_, '_, User>, hwnd: 
 /// 枠を変える SetWindowPos (SWP_FRAMECHANGED) の列を `reframe` の形で始める。
 ///
 /// # 契約
-/// - 拒む: [`framable`] の拒むウィンドウ、題名の欄のあるウィンドウでプロセスでまだ枠を変えていない (最後のエラーを 0 にする所を測っていない) なら `End`
+/// - 拒む: [`framable`] の拒むウィンドウ、題名の欄のあるウィンドウでプロセスでまだ枠を変えていない (最後のエラーを 0 にする所を測っていない)、活性にしてから初めて Z 順を渡す ([`crate::win::user32::Local::unsorted`]) なら `End`
 /// - 後: 枠を変える列 ([`frame_changed`]) を `reframe` の形で始めて TRUE @test(sake::guests sysmenuthick::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
@@ -256,6 +258,9 @@ pub(in crate::win::user32) fn reframe(ctx: &mut Ctx<'_, '_, User>, api: &'static
     framable(ctx, api, at, hwnd)?;
     if !ctx.dll().local.caption_icons_loaded && ctx.dll().window(hwnd).is_some_and(|window| captioned(window.style)) {
         return Err(unsupported(api, User32Case::FirstFrameChangeInProcess));
+    }
+    if reframe.requested & SWP_NOZORDER == 0 && ctx.dll().local.unsorted == Some(Hwnd(hwnd)) {
+        return Err(unsupported(api, User32Case::ReframeUnsorted));
     }
     frame_changed(ctx, Hwnd(hwnd), reframe, Done::Value(TRUE))
 }

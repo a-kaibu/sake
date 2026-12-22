@@ -1751,6 +1751,8 @@ sake::guests suspended::any_working_host_matches_windows
 sake::guests suspended::the_default_host_matches_windows
 sake::guests swapbutton::any_working_host_matches_windows
 sake::guests swapbutton::the_default_host_matches_windows
+sake::guests swpfirst::any_working_host_matches_windows
+sake::guests swpfirst::the_default_host_matches_windows
 sake::guests swphide::any_working_host_matches_windows
 sake::guests swphide::the_default_host_matches_windows
 sake::guests swpmenu::any_working_host_matches_windows
