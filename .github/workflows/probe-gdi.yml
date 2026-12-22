@@ -1,0 +1,30 @@
+name: probe-gdi
+on:
+  push:
+    branches: [claude/project-thread-jobzfw]
+    paths: ['.github/workflows/probe-gdi.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: scripts/ci/system-fonts.ps1
+      - name: uspdump
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > uspdump.exe
+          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
+          B64
+          set +e
+          timeout 90 ./uspdump.exe > uspdump.txt
+          echo "exit-uspdump=$?"
+          echo "BEGIN-uspdump"
+          gzip -9c uspdump.txt | base64 -w 4000
+          echo "END-uspdump"
