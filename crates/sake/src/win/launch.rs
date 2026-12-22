@@ -14,7 +14,7 @@ use super::api::{TRUE, unsupported};
 use super::cases::Kernel32Case;
 use super::error::WinError;
 use crate::host::Stream;
-use crate::pe::Image;
+use crate::pe::{Image, Import, Tls, Width};
 use crate::svc::files::Files;
 use kome::Start;
 
@@ -68,6 +68,8 @@ impl Core {
 pub enum Executable {
     /// 32 ビットの PE。
     Flat(Box<Image>),
+    /// 64 ビット (PE32+)。
+    Wide(Box<Image<u64>>),
     /// 16 ビットの NE。
     Segmented(Box<super::win16::Program>),
 }
@@ -80,9 +82,10 @@ impl Executable {
     ///
     /// 篩型で絞らない: 値はファイルのまま
     #[flux_rs::spec(fn(&Self) -> crate::pe::StackSizes)]
-    pub(super) const fn stack(&self) -> crate::pe::StackSizes {
+    pub(super) fn stack(&self) -> crate::pe::StackSizes {
         match self {
             Executable::Flat(image) => image.stack,
+            Executable::Wide(image) => image.stack.narrowed(),
             Executable::Segmented(_) => crate::pe::StackSizes { reserve: 0, commit: 0 },
         }
     }
@@ -102,6 +105,7 @@ impl Windows {
     pub(super) fn load(&mut self, env: &mut Env<'_>, image: Executable, exe_path: String, command: &[u16]) -> Result<(), End> {
         match image {
             Executable::Flat(image) => self.load_process(env, *image, exe_path, command),
+            Executable::Wide(image) => self.load_wide(env, *image, exe_path, command),
             Executable::Segmented(program) => self.load_task(env, *program, exe_path, command),
         }
     }
@@ -125,8 +129,46 @@ impl Windows {
         for (slot, object) in self.kernel32.std_handles.iter_mut().zip(streams) {
             *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
         }
-        peb::fill(self.core.process, env, environment, base, self.kernel32.std_handles)?;
+        peb::fill(self.core.process, env, peb::NARROW, environment, base, self.kernel32.std_handles)?;
         Ok(environment)
+    }
+
+    /// 実行ファイルの import する DLL `needed` を読んでから、イメージ `image` を `bind` で import を結んで置き、プロセスの核に覚える。置いた
+    /// 基底と、置いた後の番地の TLS のディレクトリを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 読めない DLL、`bind` の拒む import、資源が尽きるか kome の失敗なら `End`
+    /// - 後: ユーザーモードの kernel32 と `needed` を先に置き、イメージの資源・大きさ・export・サブシステムを覚え、TLS の番号 0 を書く @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests x64call::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (置いた所のまま)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Image<A>, &[String], fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<(Va, Option<Tls>), End>)]
+    pub(super) fn place_executable<A: Width>(&mut self, env: &mut Env<'_>, mut image: Image<A>, needed: &[String], bind: fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<(Va, Option<Tls>), End> {
+        let (preferred, tls) = (image.preferred_base.wide(), image.tls);
+        self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
+        self.core.image_size = image.size();
+        self.kernel32.console.begin(image.subsystem);
+        self.core.image_exports = core::mem::take(&mut image.exports);
+        // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
+        self.core.modules.reserve_exact(needed.len().saturating_add(1));
+        self.load_library(env, userland::USERLAND, &mut Vec::new())?;
+        for module in needed {
+            self.load_library(env, module, &mut Vec::new())?;
+        }
+        self.number_placed(std::iter::once(userland::USERLAND).chain(needed.iter().map(String::as_str)))?;
+        let base = self.place_image(env, image, bind)?.base;
+        self.core.image_base = base.get();
+        let Some(tls) = tls else { return Ok((base, None)) };
+        // ディレクトリの値は望む基底での仮想アドレス (表の中身は再配置が直してある)。
+        let moved = |va: A| match va.wide() {
+            0 => Ok(0),
+            va => u32::try_from(va.wrapping_sub(preferred).wrapping_add(u64::from(base.get()))).map_err(|_| state("イメージの外の TLS")),
+        };
+        let tls = Tls { start: moved(tls.start)?, end: moved(tls.end)?, index: moved(tls.index)?, callbacks: moved(tls.callbacks)?, zero_fill: tls.zero_fill };
+        // 実行ファイルの TLS の番号は 0。
+        abi::write_u32(self.core.process, env, Va::new(tls.index), 0).or_fault()?.map_err(|_| state("TLS の番号の場所へ書けない"))?;
+        Ok((base, Some(tls)))
     }
 
     /// 動いているプロセス (核だけのもの) に実行ファイルのイメージ `image` を置き、プロセスの環境を整えて、最初のスレッドを
@@ -143,34 +185,11 @@ impl Windows {
     /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Image, String, &[u16]) -> Result<(), End>)]
     pub(super) fn load_process(&mut self, env: &mut Env<'_>, mut image: Image, exe_path: String, command: &[u16]) -> Result<(), End> {
-        let process = self.core.process;
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
-        let (preferred, tls) = (image.preferred_base, image.tls);
-        self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
-        self.core.image_handlers = core::mem::take(&mut image.handlers);
-        self.core.image_size = image.size();
-        self.kernel32.console.begin(image.subsystem);
-        self.core.image_exports = core::mem::take(&mut image.exports);
-        // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
         let needed = self.beside_exe_imports(&image.imports);
-        self.core.modules.reserve_exact(needed.len().saturating_add(1));
-        self.load_library(env, userland::USERLAND, &mut Vec::new())?;
-        for module in &needed {
-            self.load_library(env, module, &mut Vec::new())?;
-        }
-        self.number_placed(std::iter::once(userland::USERLAND).chain(needed.iter().map(String::as_str)))?;
-        let placed = self.place_image(env, image)?;
-        let base = placed.base;
-        self.core.image_base = base.get();
-        if let Some(tls) = tls {
-            // ディレクトリの値は望む基底での仮想アドレス (表の中身は再配置が直してある)。
-            let delta = base.get().wrapping_sub(preferred);
-            let moved = |va: u32| if va == 0 { 0 } else { va.wrapping_add(delta) };
-            let tls = crate::pe::Tls { start: moved(tls.start), end: moved(tls.end), index: moved(tls.index), callbacks: moved(tls.callbacks), zero_fill: tls.zero_fill };
-            // 実行ファイルの TLS の番号は 0。
-            abi::write_u32(process, env, Va::new(tls.index), 0).or_fault()?.map_err(|_| state("TLS の番号の場所へ書けない"))?;
-            self.core.tls = Some(tls);
-        }
+        self.core.image_handlers = core::mem::take(&mut image.handlers);
+        let (base, tls) = self.place_executable(env, image, &needed, Self::bind)?;
+        self.core.tls = tls;
 
         let environment = self.place_environment(env, base, exe_path, command)?;
         let start = base.wrapping_add(entry);

@@ -86,10 +86,19 @@ pub enum Unsupported {
     },
     /// 扱わない形の実行ファイル。
     Image(pe::Feature),
+    /// x64 の呼び出しの引数か答えを、32 ビットの関数との間で写せない。
+    Wide {
+        /// 関数の名前。
+        api: &'static str,
+        /// 写せない理由。
+        lost: sake_win64::types::Lost,
+    },
+    /// x64 のプログラムの例外。32 ビットの連なりのどのハンドラも受けなかった。
+    WideException(Exception),
     /// 入口の無い実行ファイル。
     NoEntry,
     /// 再配置の情報が無く、望む基底へ置けない実行ファイル。
-    FixedBase(u32),
+    FixedBase(u64),
     /// 境界の入口の数を超える import。
     TooManyImports,
     /// カーネルと共有する読み出し専用の領域へのアクセス。

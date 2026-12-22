@@ -88,6 +88,7 @@ pub mod user32;
 mod userland;
 pub mod winmm;
 pub(crate) mod win16;
+mod win64;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -296,6 +297,8 @@ pub struct Windows {
     crt: crt::Crt,
     /// 16 ビットのプログラムの状態。
     win16: win16::Win16,
+    /// x64 のプログラムの状態。
+    win64: win64::Win64,
     /// 複数のプロセス: 最初のプロセス、休んでいるプロセスの状態、回収した子の終了コード ([`procs`])。
     procs: procs::Procs,
 }
@@ -454,6 +457,7 @@ impl Windows {
             comctl32: comctl32::Comctl32::default(),
             crt: crt::Crt,
             win16: win16::Win16::default(),
+            win64: win64::Win64::default(),
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;

@@ -163,6 +163,19 @@ pub struct StackSizes<A = u32> {
     pub commit: A,
 }
 
+impl StackSizes<u64> {
+    /// 32 ビットの大きさ。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットに収まらない大きさは一番大きい値 (取れる所が無いので、スタックを取るときに断る) @test(sake::guests x64call::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(StackSizes<u64>) -> StackSizes)]
+    #[must_use]
+    pub fn narrowed(self) -> StackSizes {
+        let word = |value: u64| u32::try_from(value).unwrap_or(u32::MAX);
+        StackSizes { reserve: word(self.reserve), commit: word(self.commit) }
+    }
+}
+
 /// 配置前のイメージ。内容 (イメージの大きさ) を持つので複製しない (Clone を実装しない。
 /// load::place が受け取り、その場で書き換える)。
 #[derive(Debug, PartialEq, Eq)]
@@ -175,7 +188,8 @@ pub struct Image<A: Width = u32> {
     pub stack: StackSizes<A>,
     /// サブシステム (2 が GUI、3 がコンソール)。
     pub subsystem: u16,
-    /// 望む基底以外へ配置できるか (再配置の情報が取り除かれていない)。
+    /// 望む基底以外へ配置できるか (再配置の情報を取り除いた印 IMAGE_FILE_RELOCS_STRIPPED が無い。印も再配置の表も無いイメージは、直す
+    /// 番地が無いだけで、Windows はどこへでも置く)。
     pub relocatable: bool,
     /// IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE の印があるか (Windows は印のあるイメージの再配置を、写しのもとの側で済ませる)。
     pub dynamic_base: bool,
@@ -542,7 +556,7 @@ fn parse_image<A: Width>(file: &[u8], dll: bool) -> Result<Image<A>, PeError> {
         entry,
         stack: opt.stack,
         subsystem: opt.subsystem,
-        relocatable: characteristics & 1 == 0 && directory(DIR_RELOC).is_some(),
+        relocatable: characteristics & 1 == 0,
         dynamic_base: opt.dll_characteristics & DYNAMIC_BASE != 0,
         handlers,
         functions,

@@ -36,6 +36,7 @@ mod options;
 mod sample;
 mod segmented;
 mod slice;
+mod wide;
 
 pub use self::executor::{Executor, Metered, Reference, WideExecutor};
 pub use self::slice::{Pause, Requests, Slice, Wait};
@@ -260,6 +261,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let image = match pe::parse(program.exe) {
             Ok(image) => Executable::Flat(Box::new(image)),
             Err(_) if let Some(image) = crate::win::win16::Program::read(program.exe) => Executable::Segmented(Box::new(image)),
+            Err(_) if let Ok(image) = pe::parse::<u64>(program.exe) => Executable::Wide(Box::new(image)),
             Err(pe::PeError::Unsupported(feature)) => return Err(early(host, End::Unsupported(Unsupported::Image(feature)))),
             Err(error @ (pe::PeError::Truncated(_) | pe::PeError::Malformed(_))) => return Err(early(host, End::BadImage(error))),
         };
@@ -603,6 +605,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         win.enter_thread(&self.kernel, thread)?;
         if let Some((cpu, gate)) = win.segmented(thread) {
             return self.slice16(win, permit, cpu, gate);
+        }
+        if let Some(cpu) = win.task64(thread) {
+            return self.slice64(win, permit, cpu);
         }
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));

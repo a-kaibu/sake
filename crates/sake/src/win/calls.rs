@@ -84,12 +84,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub fn gate(&mut self, env: &mut Env<'_>, thread: ThreadId, addr: u32) -> Result<(), End> {
         self.quiet_ended(env)?;
-        let offset = addr.wrapping_sub(GATE_FIRST);
-        let target = if offset.is_multiple_of(GATE_SLOT) {
-            usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index)).cloned()
-        } else {
-            None
-        };
+        let target = self.target_at(addr).cloned();
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let Some(target) = target else {
             // どの入口でもないアドレスへ飛んだ。そこに命令は無い。
@@ -133,6 +128,8 @@ impl Windows {
             }
             GateTarget::Segmented => return self.resume16(env, thread, cpu.reg(Reg::Eax)),
             GateTarget::Procedure(procedure) => return self.procedure16(env, thread, procedure),
+            GateTarget::WideReturn => return self.resume_wide(env, thread),
+            GateTarget::Wide(_) => return self.raise(env, thread, violation(addr, addr, Touch::Execute)),
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
