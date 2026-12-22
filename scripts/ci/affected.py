@@ -642,7 +642,7 @@ def flux_files(change):
     """Flux で中身を検査する変えたソース。None は全て。残りのソースの扱いは flux_flags。"""
     if matches(change, BUILD) or matches(change, r"^scripts/ci/flux\.sh$"):
         return None
-    return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
+    return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/(?:(?:src|build)/.*|build)\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
 
 
 def flux_flags(change, files):

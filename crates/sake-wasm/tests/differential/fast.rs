@@ -66,7 +66,7 @@ impl FastTable for Table {
         true
     }
 
-    fn copy_entry(&self, slot: u32, out: &mut [u8; 12]) -> bool {
+    fn copy_entry(&self, slot: u32, out: &mut [u8]) -> bool {
         let Some(entry) = self.0.get(usize::try_from(slot).unwrap()) else { return false };
         for (word, chunk) in entry.iter().zip(out.as_chunks_mut::<4>().0) {
             *chunk = word.to_le_bytes();

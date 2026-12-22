@@ -80,7 +80,7 @@ fn tree_table(repo: &mut Repo) {
 
 /// 自己試験: 命令ごとに実行量を確かめて抜ける。
 fn budget_per_step(repo: &mut Repo) {
-    repo.edit(TIER, |text| text.replacen("        for k in step.first..step.end {", "        tier.op(Instruction::LocalGet(0));\n        tier.exit_if(before, index, Code::Budget);\n        for k in step.first..step.end {", 1));
+    repo.edit(TIER, |text| text.replacen("        for k in step.range() {", "        tier.op(Instruction::LocalGet(0));\n        tier.exit_if(before, index, Code::Budget);\n        for k in step.range() {", 1));
 }
 
 /// 自己試験: ブロックごとに module の頭を組み立てる。

@@ -92,6 +92,16 @@ fn halting() -> Ram {
     ram
 }
 
+/// 種 `seed` のブロックの命令の数: 1 から `most` を順に回る。
+pub(super) fn length(seed: u64, most: u64) -> usize {
+    usize::try_from(seed.checked_rem(most).unwrap()).unwrap().wrapping_add(1)
+}
+
+/// 命令 `op` の種類の名前。
+pub(super) fn kind(op: &impl core::fmt::Debug) -> String {
+    format!("{op:?}").chars().take_while(char::is_ascii_alphanumeric).collect()
+}
+
 /// 参照実行器で `steps` 個の命令を実行する (作用の失敗で止まる)。命令が `code` の範囲を書いたら、
 /// その命令の後で止まる (ブロックの残りは古い命令から作ったもの)。
 pub(super) fn reference(cpu: &Cpu, ram: &mut Ram, steps: usize, code: (u32, u32)) -> Result<Ran, String> {

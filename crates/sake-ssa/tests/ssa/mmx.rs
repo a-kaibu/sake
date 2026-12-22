@@ -7,7 +7,7 @@ use sake_ssa::ir::{Effect, LiftedMmx, Stop, Unit, Value, X87Step};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 
-use super::harness::{CODE, mmx_case};
+use super::harness::{CODE, length, mmx_case};
 use super::lift::rewrites_match;
 use super::smt::wrong_transformations_are_found;
 
@@ -18,7 +18,7 @@ use super::smt::wrong_transformations_are_found;
 fn mmx_blocks_match_the_reference() {
     let (mut mmx, mut traps, mut faults, mut kinds) = (0usize, 0usize, 0usize, std::collections::BTreeSet::new());
     for seed in 0..6000u64 {
-        let case = mmx_case(seed, 1usize.wrapping_add(usize::try_from(seed % 12).unwrap()));
+        let case = mmx_case(seed, length(seed, 12));
         let block = rewrites_match(seed, &case);
         for effect in &block.effects {
             if let Effect::X87(step) = effect
@@ -57,7 +57,7 @@ fn a_low_unpack_reads_four_bytes() {
 /// MMX の命令の列のブロックで、簡約の前後は同値であり、重複ロードの削減の前後は同じ結果になる (x87 と同じ模型つきの問い)。
 #[test]
 fn simplify_and_dedupe_are_equivalent_on_mmx_blocks() {
-    super::smt::rewrites_hold(0..60, |seed| mmx_case(seed.wrapping_add(90_000), 1usize.wrapping_add(usize::try_from(seed % 10).unwrap())).ram);
+    super::smt::rewrites_hold(0..60, |seed| mmx_case(seed.wrapping_add(90_000), length(seed, 10)).ram);
 }
 
 /// x87 の命令と MMX の命令は一つのブロックに混ざらない: 逆の方の命令の前で終わり、その命令から次のブロックを持ち上げられる。
