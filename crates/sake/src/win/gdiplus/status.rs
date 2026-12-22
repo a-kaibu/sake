@@ -7,12 +7,20 @@ use crate::win::Reply;
 pub(super) enum Status {
     /// Ok。
     Ok,
+    /// GenericError。
+    GenericError,
     /// InvalidParameter。
     InvalidParameter,
     /// OutOfMemory。
     OutOfMemory,
     /// ObjectBusy。
     ObjectBusy,
+    /// InsufficientBuffer。
+    InsufficientBuffer,
+    /// NotImplemented。
+    NotImplemented,
+    /// ValueOverflow。
+    ValueOverflow,
     /// UnsupportedGdiplusVersion。
     UnsupportedVersion,
     /// GdiplusNotInitialized。
@@ -23,14 +31,18 @@ impl Status {
     /// ゲストに返す番号。
     ///
     /// # 契約
-    /// - 後: Ok は 0、InvalidParameter は 2、OutOfMemory は 3、ObjectBusy は 4、UnsupportedGdiplusVersion は 17、GdiplusNotInitialized は 18 @test(sake::guests gdipmat::the_default_host_matches_windows) @test(sake::guests gdipstart::the_default_host_matches_windows)
+    /// - 後: Ok は 0、GenericError は 1、InvalidParameter は 2、OutOfMemory は 3、ObjectBusy は 4、InsufficientBuffer は 5、NotImplemented は 6、ValueOverflow は 11、UnsupportedGdiplusVersion は 17、GdiplusNotInitialized は 18 @test(sake::guests gdipmat::the_default_host_matches_windows) @test(sake::guests gdipstart::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Status) -> u32{v: v <= 18})]
     pub(super) const fn code(self) -> u32 {
         match self {
             Status::Ok => 0,
+            Status::GenericError => 1,
             Status::InvalidParameter => 2,
             Status::OutOfMemory => 3,
             Status::ObjectBusy => 4,
+            Status::InsufficientBuffer => 5,
+            Status::NotImplemented => 6,
+            Status::ValueOverflow => 11,
             Status::UnsupportedVersion => 17,
             Status::NotInitialized => 18,
         }

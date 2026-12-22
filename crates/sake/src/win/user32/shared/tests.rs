@@ -1,7 +1,6 @@
 //! 子が親の面に描く場所と、子を連れて動くウィンドウと、Z 順の前後。
 
 use super::{Shared, run};
-use kome::{AddrWidth, Kernel, Limits, PageSize, Start, ThreadId};
 use crate::win::user32::control::{Control, Kind};
 use crate::win::user32::frame::WS_EX_TOPMOST;
 use crate::win::user32::input::mouse_target;
@@ -13,10 +12,9 @@ pub(in crate::win::user32) const fn rect(left: i32, top: i32, width: i32, height
 }
 
 /// 試すウィンドウを作ったスレッド。
-fn thread() -> ThreadId {
-    let mut kernel = Kernel::new(crate::host::Runs::default().next(), Limits::DEFAULT).unwrap().0;
-    let process = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap().0;
-    kernel.create_thread(process, Start::Ready).unwrap().0
+fn thread() -> kome::ThreadId {
+    let [thread] = crate::win::threads::some_threads();
+    thread
 }
 
 /// 長方形 `window` の、枠の無い隠れたウィンドウ。
