@@ -11,6 +11,7 @@ mod scale;
 mod unmasked;
 
 pub(super) use self::env::image;
+pub(crate) use self::unmasked::memory;
 
 use crate::f80::{Class, Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
 use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT};

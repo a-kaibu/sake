@@ -1,7 +1,7 @@
 //! 一つの命令の作用。
 
 use crate::alu::{self, Update};
-use crate::inst::{Alu, FlagOp, LoopKind, MulDiv, Op, Place, Trap, Unary};
+use crate::inst::{Alu, FlagOp, MulDiv, Op, Place, Trap, Unary};
 use crate::segment::SegmentLoad;
 use crate::state::{Flags, Reg, RegRef, Width};
 
@@ -259,21 +259,9 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             Op::Loop { kind, target, addr } => {
-                let zero = self.old.flags.any(Flags::ZF);
                 let counter = addr.reg(Reg::Ecx);
-                let taken = match kind {
-                    LoopKind::Jecxz => self.old.part(counter) == 0,
-                    LoopKind::Loop | LoopKind::Loope | LoopKind::Loopne => {
-                        let ecx = self.old.part(counter).wrapping_sub(1) & addr.mask();
-                        self.next.set_part(counter, ecx);
-                        ecx != 0
-                            && match kind {
-                                LoopKind::Loope => zero,
-                                LoopKind::Loopne => !zero,
-                                LoopKind::Loop | LoopKind::Jecxz => true,
-                            }
-                    }
-                };
+                let (left, taken) = kind.count(self.old.part(counter), self.old.flags.any(Flags::ZF), addr);
+                self.next.set_part(counter, left);
                 if taken {
                     self.next.eip = target;
                 }

@@ -3,7 +3,8 @@
 //! 64 ビットのカーネルの記述子の表 (GDT) のうち、利用者が書けるのは三つだけで、他の番号はカーネルが決めている。
 
 use sake_cpu::Cpu;
-use sake_cpu::segment::{Sreg, is_empty};
+use sake_cpu::segment::is_empty;
+use sake_cpu::segmented::SegReg;
 
 use crate::errno::Errno;
 
@@ -164,7 +165,7 @@ impl Segments {
         if let Some(place) = self.entries.get_mut(at) {
             *place = written;
         }
-        for sreg in [Sreg::Ds, Sreg::Es, Sreg::Fs, Sreg::Gs] {
+        for sreg in [SegReg::Ds, SegReg::Es, SegReg::Fs, SegReg::Gs] {
             let selector = cpu.selectors.get(sreg);
             if u32::from(selector) != entry << 3 | 3 {
                 continue;
@@ -204,10 +205,10 @@ impl Segments {
     /// - 後: 記述子の基底 (空のセレクタなら 0) @test(thread_areas_match_linux)
     ///
     /// 篩型で絞らない: セレクタはどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, Sreg, u16) -> Result<u32, Refused>)]
-    pub fn resolve(&self, sreg: Sreg, selector: u16) -> Result<u32, Refused> {
-        let based = matches!(sreg, Sreg::Fs | Sreg::Gs);
-        let stack = sreg == Sreg::Ss;
+    #[flux_rs::spec(fn(&Self, SegReg, u16) -> Result<u32, Refused>)]
+    pub fn resolve(&self, sreg: SegReg, selector: u16) -> Result<u32, Refused> {
+        let based = matches!(sreg, SegReg::Fs | SegReg::Gs);
+        let stack = sreg == SegReg::Ss;
         if is_empty(selector) {
             return if based { Ok(0) } else if stack { Err(Refused::Protection) } else { Err(Refused::Partial) };
         }

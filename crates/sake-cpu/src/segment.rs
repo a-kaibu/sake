@@ -1,50 +1,8 @@
 //! セグメントレジスタのセレクタ。記述子の表は OS が持つので、セレクタの値と、空かどうかだけを知る。
 
 use crate::inst::{Seg, Trap};
+use crate::segmented::SegReg;
 use crate::state::{Cpu, Flags};
-
-/// セグメントレジスタ。並びは命令の番号 (ModRM の reg) の順。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sreg {
-    /// ES。
-    Es,
-    /// CS。
-    Cs,
-    /// SS。
-    Ss,
-    /// DS。
-    Ds,
-    /// FS。
-    Fs,
-    /// GS。
-    Gs,
-}
-
-impl Sreg {
-    /// 全てのセグメントレジスタ (番号の順)。
-    pub const ALL: [Sreg; 6] = [Sreg::Es, Sreg::Cs, Sreg::Ss, Sreg::Ds, Sreg::Fs, Sreg::Gs];
-
-    /// ModRM の reg の番号のセグメントレジスタ。
-    ///
-    /// # 契約
-    /// - 拒む: 6 以上なら `None` (定義されていない番号)
-    /// - 後: 番号 `bits` のセグメントレジスタ @test(segment_registers_follow_their_encoding)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (6 以上は拒む)
-    #[must_use]
-    #[flux_rs::spec(fn(u8) -> Option<Sreg>)]
-    pub const fn from_bits(bits: u8) -> Option<Sreg> {
-        Some(match bits {
-            0 => Sreg::Es,
-            1 => Sreg::Cs,
-            2 => Sreg::Ss,
-            3 => Sreg::Ds,
-            4 => Sreg::Fs,
-            5 => Sreg::Gs,
-            _ => return None,
-        })
-    }
-}
 
 /// 六つのセグメントレジスタのセレクタ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,15 +28,15 @@ impl Selectors {
     ///
     /// 篩型で絞らない: セレクタはどの 16 ビットの値もありうる
     #[must_use]
-    #[flux_rs::spec(fn(Self, Sreg) -> u16)]
-    pub const fn get(self, sreg: Sreg) -> u16 {
+    #[flux_rs::spec(fn(Self, SegReg) -> u16)]
+    pub const fn get(self, sreg: SegReg) -> u16 {
         match sreg {
-            Sreg::Es => self.es,
-            Sreg::Cs => self.cs,
-            Sreg::Ss => self.ss,
-            Sreg::Ds => self.ds,
-            Sreg::Fs => self.fs,
-            Sreg::Gs => self.gs,
+            SegReg::Es => self.es,
+            SegReg::Cs => self.cs,
+            SegReg::Ss => self.ss,
+            SegReg::Ds => self.ds,
+            SegReg::Fs => self.fs,
+            SegReg::Gs => self.gs,
         }
     }
 
@@ -89,15 +47,15 @@ impl Selectors {
     /// - 変える: self
     ///
     /// 篩型で絞らない: セレクタはどの 16 ビットの値もありうる
-    #[flux_rs::spec(fn(&mut Self, Sreg, u16) -> ())]
-    pub const fn set(&mut self, sreg: Sreg, selector: u16) {
+    #[flux_rs::spec(fn(&mut Self, SegReg, u16) -> ())]
+    pub const fn set(&mut self, sreg: SegReg, selector: u16) {
         let slot = match sreg {
-            Sreg::Es => &mut self.es,
-            Sreg::Cs => &mut self.cs,
-            Sreg::Ss => &mut self.ss,
-            Sreg::Ds => &mut self.ds,
-            Sreg::Fs => &mut self.fs,
-            Sreg::Gs => &mut self.gs,
+            SegReg::Es => &mut self.es,
+            SegReg::Cs => &mut self.cs,
+            SegReg::Ss => &mut self.ss,
+            SegReg::Ds => &mut self.ds,
+            SegReg::Fs => &mut self.fs,
+            SegReg::Gs => &mut self.gs,
         };
         *slot = selector;
     }
@@ -180,7 +138,7 @@ impl Empty {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SegmentLoad {
     /// 書くセグメントレジスタ。
-    pub(crate) dst: Sreg,
+    pub(crate) dst: SegReg,
     /// 読んだセレクタ。
     pub(crate) selector: u16,
     /// 命令のバイト数。
@@ -193,7 +151,7 @@ impl SegmentLoad {
     /// # 契約
     /// - 後: 書くセグメントレジスタ @test(a_segment_load_stops_before_the_instruction_and_is_finished_outside)
     #[must_use]
-    pub const fn register(self) -> Sreg {
+    pub const fn register(self) -> SegReg {
         self.dst
     }
 
@@ -225,7 +183,7 @@ impl Cpu {
     pub fn load_segment(&mut self, load: SegmentLoad, base: u32) -> Option<Trap> {
         self.set_segment(load.dst, load.selector, base);
         self.regs.eip = self.regs.eip.wrapping_add(u32::from(load.len));
-        (self.regs.flags.any(Flags::TF) && load.dst != Sreg::Ss).then_some(Trap::SingleStep)
+        (self.regs.flags.any(Flags::TF) && load.dst != SegReg::Ss).then_some(Trap::SingleStep)
     }
 
     /// セレクタと、FS・GS ならその基底を書く (OS が記述子を替えて読み直させるとき)。
@@ -235,13 +193,13 @@ impl Cpu {
     /// - 変える: self.regs, self.selectors
     ///
     /// 篩型で絞らない: セレクタと基底はどの値もありうる
-    #[flux_rs::spec(fn(&mut Self, Sreg, u16, u32) -> ())]
-    pub const fn set_segment(&mut self, sreg: Sreg, selector: u16, base: u32) {
+    #[flux_rs::spec(fn(&mut Self, SegReg, u16, u32) -> ())]
+    pub const fn set_segment(&mut self, sreg: SegReg, selector: u16, base: u32) {
         self.selectors.set(sreg, selector);
         match sreg {
-            Sreg::Fs => self.regs.fs_base = base,
-            Sreg::Gs => self.regs.gs_base = base,
-            Sreg::Es | Sreg::Cs | Sreg::Ss | Sreg::Ds => {}
+            SegReg::Fs => self.regs.fs_base = base,
+            SegReg::Gs => self.regs.gs_base = base,
+            SegReg::Es | SegReg::Cs | SegReg::Ss | SegReg::Ds => {}
         }
     }
 }

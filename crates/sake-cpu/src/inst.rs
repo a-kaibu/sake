@@ -3,7 +3,7 @@
 //! 参照実行器 ([`crate::exec`]) とコンパイラは、どちらもこの表現から出発する。
 
 use crate::alu::{Cond, Shift};
-use crate::segment::Sreg;
+use crate::segmented::SegReg;
 use crate::state::{Reg, RegRef, Width};
 
 pub mod mmx;
@@ -248,6 +248,26 @@ pub enum LoopKind {
     Loopne,
     /// ECX が 0 なら分岐 (ECX は変えない)。
     Jecxz,
+}
+
+impl LoopKind {
+    /// 命令の前の数 `counter` (番地の幅の CX か ECX) と ZF から、命令の後の数と、分岐するかを決める。
+    ///
+    /// # 契約
+    /// - 後: JCXZ・JECXZ は数を変えず、0 なら分岐。他は 1 減らし (番地の幅で回る)、0 でなく ZF の条件も成り立てば分岐 @test(the_reference_interpreter_matches_the_real_cpu)
+    ///
+    /// 篩型で絞らない: 数は番地の幅で回る値で、添字・長さには使わない
+    #[must_use]
+    #[flux_rs::spec(fn(Self, counter: u32, zero: bool, addr: AddrSize) -> (u32, bool))]
+    pub const fn count(self, counter: u32, zero: bool, addr: AddrSize) -> (u32, bool) {
+        let left = counter.wrapping_sub(1) & addr.mask();
+        match self {
+            LoopKind::Jecxz => (counter, counter == 0),
+            LoopKind::Loop => (left, left != 0),
+            LoopKind::Loope => (left, left != 0 && zero),
+            LoopKind::Loopne => (left, left != 0 && !zero),
+        }
+    }
 }
 
 /// 文字列命令。
@@ -692,20 +712,20 @@ pub enum Op {
     /// RDTSC: 時刻の刻みの数を EDX:EAX へ書く。時計は実行器の外にあるので、参照実行器は命令の前の状態のまま
     /// [`crate::exec::Exit::TimeStamp`] で止まり、実行の統括が書いて次の命令へ進める。
     Rdtsc,
-    /// MOV r/m, Sreg: セレクタ `src` を書く。宛先がレジスタなら幅 `width` へ 0 で広げ、メモリなら 16 ビットだけ書く。
+    /// MOV r/m, SegReg: セレクタ `src` を書く。宛先がレジスタなら幅 `width` へ 0 で広げ、メモリなら 16 ビットだけ書く。
     StoreSegment {
         /// 書くレジスタの幅 (メモリなら常に 16 ビット)。
         width: Width,
         /// 書く場所。
         dst: Place,
         /// 読むセグメントレジスタ。
-        src: Sreg,
+        src: SegReg,
     },
-    /// MOV Sreg, r/m16: 16 ビットのセレクタを読む。記述子の表は OS が持つので、参照実行器は命令の前の状態のまま
+    /// MOV SegReg, r/m16: 16 ビットのセレクタを読む。記述子の表は OS が持つので、参照実行器は命令の前の状態のまま
     /// [`crate::exec::Exit::LoadSegment`] で止まり、実行の統括が [`crate::Cpu::load_segment`] で終える。
     LoadSegment {
         /// 書くセグメントレジスタ (CS は書けない)。
-        dst: Sreg,
+        dst: SegReg,
         /// 読む場所。
         src: Place,
     },

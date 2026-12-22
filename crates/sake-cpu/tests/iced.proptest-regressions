@@ -9,3 +9,6 @@ cc 4ed7beaa9d419fff5b2c605eef7a7e5fd7d862dbae58d0b1edb40dc89e4fd8db # shrinks to
 cc 98ac8b89a8fb37310cd7e639aa6a6485f5da6723738ff42528687c7e333114d8 # shrinks to bytes = [222, 220, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eip = 0
 cc fb553e36911688824df38fee94fab035b4427e9a264b0f9b9737bb086f3ea6d2 # shrinks to bytes = [15, 197, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eip = 0
 cc 9fe9c3a65339069ab5e1c94be3f4750ab0a28072009cc2d3e3c8707fd96c068f # shrinks to bytes = [54, 15, 113, 48, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eip = 0
+cc 0913de0e84540d3111260f354db293af82edcec2b9eb9a4c66ff13815b59621f # shrinks to bytes = [198, 248, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eip = 0
+cc 454248b655c9941068ef6e1e79b6277c46d25a080d7c6234f1183e4b3cb7b3c5 # shrinks to bytes = [143, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eip = 0
+cc d1d3436e6e1c102c56e1058444c417076cb2fa0fec1719f99f75222764dc0497 # shrinks to bytes = [62, 102, 112, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eip = 65532

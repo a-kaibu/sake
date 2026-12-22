@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran, run};
 use sake_cpu::inst::Trap;
-use sake_cpu::segment::Sreg;
+use sake_cpu::segmented::SegReg;
 use sake_cpu::{Cpu, Reg};
 use sake_guestmem::backing::{Backing, Fast, Generation, MapId, Space, Stamp};
 use sake_guestmem::Page;
@@ -289,13 +289,13 @@ fn an_access_through_an_empty_segment_faults_in_every_tier() {
     // inc edx ; mov eax, gs:[8] ; dec ecx ; jnz CODE ; hlt
     let (mut ram, mut start) = program(&[0x42, 0x65, 0xA1, 8, 0, 0, 0, 0x49, 0x75, 0xF6, 0xF4]);
     ram.store(DATA + 8, &[1, 2, 3, 4]).unwrap();
-    start.set_segment(Sreg::Gs, 0x63, DATA);
+    start.set_segment(SegReg::Gs, 0x63, DATA);
     for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZING] {
         let mut translator: Jit = Jit::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT);
         for (round, selector) in [0x63u16, 0, 0x63, 3, 0x2B].into_iter().enumerate() {
             let mut cpu = start;
             cpu.set_reg(Reg::Ecx, 40);
-            cpu.set_segment(Sreg::Gs, selector, DATA);
+            cpu.set_segment(SegReg::Gs, selector, DATA);
             let (mut want, mut memory, mut actual) = (cpu, ram.clone(), ram.clone());
             let reference = run(&mut want, &mut memory, None, 1000);
             let ran = translator.run(&mut cpu, &mut actual, None, 1000).unwrap();

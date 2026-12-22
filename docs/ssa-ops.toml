@@ -99,7 +99,7 @@ verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 
 [[unlifted]]
 kind = "Segment"
-ops = "MOV r/m, Sreg (8C)、MOV Sreg, r/m16 (8E)"
+ops = "MOV r/m, SegReg (8C)、MOV SegReg, r/m16 (8E)"
 why = "セレクタは参照実行器の状態にだけあり、記述子の表は実行の統括が持つ。スレッドの記憶域を指す起動の時に一度だけ実行され、熱い所に来ない"
 lift_in = "持ち上げない"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]

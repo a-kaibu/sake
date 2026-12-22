@@ -6,7 +6,8 @@
 mod contract {
 use sake_cpu::exec::{Bus, Exit, MemFault, step};
 use sake_cpu::inst::{Seg, Trap};
-use sake_cpu::segment::{Selectors, Sreg, is_empty};
+use sake_cpu::segment::{Selectors, is_empty};
+use sake_cpu::segmented::SegReg;
 use sake_cpu::{Cpu, Flags, Reg};
 
 const BASE: u32 = 0x1000;
@@ -50,19 +51,16 @@ impl Bus for Ram {
 /// セグメントレジスタの番号とセレクタの読み書き、空の判定。
 #[test]
 fn segment_registers_follow_their_encoding() {
-    for bits in 0..=u8::MAX {
-        assert_eq!(Sreg::from_bits(bits), Sreg::ALL.get(usize::from(bits)).copied());
-    }
     let mut selectors = Selectors::LINUX;
-    for (value, sreg) in (0x10u16..).zip(Sreg::ALL) {
+    for (value, sreg) in (0x10u16..).zip(SegReg::ALL) {
         selectors.set(sreg, value);
     }
-    assert_eq!(Sreg::ALL.map(|sreg| selectors.get(sreg)), [0x10, 0x11, 0x12, 0x13, 0x14, 0x15]);
+    assert_eq!(SegReg::ALL.map(|sreg| selectors.get(sreg)), [0x10, 0x11, 0x12, 0x13, 0x14, 0x15]);
     assert_eq!([0, 1, 3, 4, 0x2B].map(is_empty), [true, true, true, false, false]);
     let seen = |selectors: Selectors| (selectors.empty().any(), [Seg::Flat, Seg::Fs, Seg::Gs].map(|seg| selectors.empty().hit(seg)));
     assert_eq!(seen(Selectors::WINDOWS), (false, [false; 3]));
     assert_eq!(seen(Selectors::LINUX), (true, [false, true, true]));
-    selectors.set(Sreg::Gs, 3);
+    selectors.set(SegReg::Gs, 3);
     assert_eq!(seen(selectors), (true, [false, false, true]));
 }
 
@@ -74,9 +72,9 @@ fn a_segment_load_stops_before_the_instruction_and_is_finished_outside() {
     ram.store(0x1100, &[0x63, 0x00, 0xFF, 0xFF]).unwrap();
     let mut cpu = Cpu::new(BASE);
     cpu.set_reg(Reg::Eax, 0xABCD_006B);
-    for (sreg, selector, len, base, trap) in [(Sreg::Gs, 0x63, 6, 0x1200, Some(Trap::SingleStep)), (Sreg::Fs, 0x6B, 2, 0x1300, None), (Sreg::Ss, 0x6B, 2, 0, None)] {
+    for (sreg, selector, len, base, trap) in [(SegReg::Gs, 0x63, 6, 0x1200, Some(Trap::SingleStep)), (SegReg::Fs, 0x6B, 2, 0x1300, None), (SegReg::Ss, 0x6B, 2, 0, None)] {
         // TF のトラップは、SS への MOV の直後だけ起きない。
-        cpu.flags = Flags::from_bits(if sreg == Sreg::Fs { 0 } else { Flags::TF });
+        cpu.flags = Flags::from_bits(if sreg == SegReg::Fs { 0 } else { Flags::TF });
         let before = cpu;
         let Err(Exit::LoadSegment(load)) = step(&mut cpu, &mut ram) else { panic!("セグメントの読み込みで止まらない") };
         assert_eq!((load.register(), load.selector(), cpu), (sreg, selector, before));
@@ -132,12 +130,12 @@ fn an_access_through_an_empty_segment_is_a_protection_fault() {
 #[test]
 fn returning_from_the_kernel_clears_empty_selectors() {
     for selector in 0..=u16::MAX {
-        for sreg in Sreg::ALL {
+        for sreg in SegReg::ALL {
             let mut before = Selectors::WINDOWS;
             before.set(sreg, selector);
             let mut wanted = before;
             // CS と SS は戻り先として読み直すので、空でも変わらない。
-            if selector < 4 && !matches!(sreg, Sreg::Cs | Sreg::Ss) {
+            if selector < 4 && !matches!(sreg, SegReg::Cs | SegReg::Ss) {
                 wanted.set(sreg, 0);
             }
             assert_eq!(before.returned(), wanted, "{sreg:?} {selector:#x}");
