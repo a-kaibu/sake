@@ -1,9 +1,5 @@
 //! システムのコントロールの規則の証明: クラスのアトム、ダイアログの符号、作り方の様式、位置の収め方、刻んだ線の大きさ。
 
-use super::super::dialog::template::ItemClass;
-use super::super::frame::dialog::Prepares;
-use super::{Kind, SystemClass, clamp, created_size, plan};
-
 /// システムのクラスのアトムは互いに違い、ゲストのクラスの番号 (0xC000 から) と重ならない。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -101,3 +97,19 @@ fn user_control_prepares() {
     assert_eq!(Kind::TextStatic.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::FrameStatic.prepares(style), Prepares::Nothing);
 }
+
+/// マウスの引数の点は、下位と上位の 16 ビットを符号つきの x と y として、大きさの中かを決める。任意の引数と大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_button_point() {
+    let (x, y): (i16, i16) = (kani::any(), kani::any());
+    let size: (u32, u32) = (kani::any(), kani::any());
+    let lparam = u32::from(y.cast_unsigned()) << 16 | u32::from(x.cast_unsigned());
+    let (x, y) = (i64::from(x), i64::from(y));
+    let inside = (0..i64::from(size.0)).contains(&x) && (0..i64::from(size.1)).contains(&y);
+    assert_eq!(super::button::point_inside(lparam, size), inside);
+}
+
+use super::super::dialog::template::ItemClass;
+use super::super::frame::dialog::Prepares;
+use super::{Kind, SystemClass, clamp, created_size, plan};

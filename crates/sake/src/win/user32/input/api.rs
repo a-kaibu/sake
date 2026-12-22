@@ -42,6 +42,8 @@ const WM_ERASEBKGND: u32 = 0x0014;
 const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
 const SWP_SHOWN: u32 = 0x1000_1843;
+/// SWP_NOZORDER。
+const SWP_NOZORDER: u32 = 0x0004;
 /// WM_KEYDOWN・WM_KEYUP・WM_CHAR・WM_SYSKEYDOWN・WM_SYSKEYUP。
 const WM_KEYDOWN: u32 = 0x0100;
 const WM_KEYUP: u32 = 0x0101;
@@ -79,7 +81,7 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<&crate::win::user32::Window, End>)]
-fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
+pub(super) fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd).ok_or_else(|| unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {
@@ -146,6 +148,9 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
             (true, SW_HIDE) => crate::win::user32::child::hide(ctx, Hwnd(hwnd), parent, WAS_VISIBLE),
             (_, _) => Err(unsupported(API, User32Case::OtherShowForChild)),
         };
+    }
+    if !crate::win::user32::family::listed(window.family) {
+        return Err(unsupported(API, User32Case::PlacedChild));
     }
     if window.window != window.client {
         return show_framed(ctx, Hwnd(hwnd), command);
@@ -249,6 +254,42 @@ pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedS
     }
 }
 
+/// 隠れたまま活性にした (SetFocus が子へフォーカスを移した) 枠つきのウィンドウを SW_SHOW で見せる。Windows 実機
+/// (guest/bootdlg.golden の show、他のアプリが前面) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING
+/// (SWP_SHOWWINDOW)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、まだ送っていない WM_SIZE と WM_MOVE。もう活性なので活性化の
+/// メッセージは送らず、他のアプリが前面のまま。
+///
+/// # 契約
+/// - 前: `handle` は呼んだスレッドの、前面でない活性の隠れたウィンドウ @caller
+/// - 拒む: メニューの行のあるウィンドウ、WM_SIZE と WM_MOVE を送った後のウィンドウなら `End`
+/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
+fn show_active_behind(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
+    const API: &str = "ShowWindow";
+    let at = ctx.at();
+    let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("見せるウィンドウが無い"))?;
+    if window.menu.is_some() || !window.size_pending {
+        return Err(unsupported(API, User32Case::ShowFramedAfterSizeMove));
+    }
+    window.size_pending = false;
+    let client = window.client;
+    let (width, height) = client.size();
+    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let steps = vec![
+        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
+        Step::Succeed,
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_SHOW }), Check::Nothing),
+        Step::Effect(Effect::Show(handle)),
+        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN | SWP_NOZORDER }, Check::Nothing),
+        Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))),
+        Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))),
+    ];
+    seq::run(ctx, at.thread, steps, Done::Value(0))
+}
+
 /// 枠とメニューの行のある隠れた重なるウィンドウを SW_SHOWDEFAULT で見せる (NScripter の WinMain)。Windows 実機
 /// (guest/showframed.golden、他のアプリが前面) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING
 /// (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・
@@ -273,6 +314,9 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     let window = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
     if command == SW_SHOWNORMAL && !window.visible && let crate::win::user32::Family::Owned { owner } = window.family {
         return crate::win::user32::form::show(ctx, handle, owner);
+    }
+    if command == SW_SHOW && !window.visible && ctx.dll().desktop.activation.active() == Some(handle) && ctx.dll().desktop.activation.behind() {
+        return show_active_behind(ctx, handle);
     }
     let (width, height) = window.window.size();
     let shape = framed_show(window.menu.is_some(), window.size_pending, width == 0 && height == 0);
@@ -450,32 +494,6 @@ pub(in crate::win::user32) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>,
 }
 
 /// # 契約
-/// - 拒む: NULL、呼んだスレッドのウィンドウでない、別のウィンドウからのフォーカスの移動、活性でないウィンドウなら `End`
-/// - 後: もうフォーカスがあればそのハンドル。フォーカスが無く活性なら、フォーカスを移す列を始める
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "SetFocus";
-    if hwnd == 0 {
-        return Err(unsupported(API, User32Case::NullFocus));
-    }
-    own_window(ctx, API, hwnd)?;
-    let handle = Hwnd(hwnd);
-    crate::win::user32::msg::ensure_queue_in(ctx, at.thread)?;
-    let current = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?.focus;
-    match current {
-        Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
-        Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
-        None if ctx.dll().desktop.activation.active() == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
-        None => Err(unsupported(API, User32Case::InactiveWindow)),
-    }
-}
-
-/// # 契約
 /// - 拒む: なし
 /// - 後: 呼んだスレッドのフォーカスのウィンドウ。無ければ 0
 /// - 変える: なし
@@ -483,6 +501,32 @@ pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> 
     let at = ctx.at();
     let focus = ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus);
     Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
+}
+
+/// GetActiveWindow の答え: 活性のウィンドウ `active` を呼んだスレッドが作ったか (`own`)。
+///
+/// # 契約
+/// - 後: 呼んだスレッドの活性のウィンドウのハンドル、他は NULL @test(sake::guests bootdlg::the_default_host_matches_windows) @kani(user_active_word)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Option<Hwnd>, bool) -> u32)]
+pub(in crate::win::user32) const fn active_word(active: Option<Hwnd>, own: bool) -> u32 {
+    match active {
+        Some(hwnd) if own => hwnd.0,
+        Some(_) | None => 0,
+    }
+}
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: 活性のウィンドウを呼んだスレッドが作っていればそのハンドル、他は NULL。最後のエラーは変えない @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(in crate::win::user32) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    let active = ctx.dll().desktop.activation.active();
+    let own = active.is_some_and(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread == thread));
+    Ok(Reply::Return(active_word(active, own)))
 }
 
 /// # 契約

@@ -6,6 +6,7 @@
 
 use super::cleartype::{self, Image};
 use super::font::Font;
+use super::strike::{Dots, StrikeError};
 use super::sysface::{CharRange, Face, FontFile, Panose};
 use crate::end::{End, Unsupported};
 use crate::run::{CodePage, MachineFont};
@@ -289,6 +290,23 @@ pub(super) fn sized<'a>(files: &'a [FontFile], at: SystemFace, logical: &Font) -
 }
 
 impl Sized<'_> {
+    /// 文字 `code` (Unicode の符号位置) のグリフの番号と送り幅。
+    ///
+    /// # 契約
+    /// - 拒む: 面の対応 (cmap) に無ければ `MissingGlyph`、[`Sized::units`] と [`Sized::widened`] の拒むもの、輪郭をそのまま描く大きさでなく送り幅を字の命令が変える文字 ([`hinted`]) は `Unmeasured`
+    /// - 後: cmap のグリフの番号と、その送り幅の [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx) @test(sake::guests strikes::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<(u16, i32), SystemError>)]
+    fn placed(&self, code: u32) -> Result<(u16, i32), SystemError> {
+        let glyph = self.glyph(code)?;
+        let units = self.units(glyph)?;
+        if !self.face.draws_plain_outlines(self.ppem) && hinted(code, self.face.fixed_pitch, units == self.face.upm, self.ppem) {
+            return Err(SystemError::Unmeasured);
+        }
+        Ok((glyph, self.widened(u32::from(units))?))
+    }
+
     /// 文字 `code` (Unicode の符号位置) のグリフの番号。
     ///
     /// # 契約
@@ -298,7 +316,7 @@ impl Sized<'_> {
     /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Result<u16, SystemError>)]
     pub(super) fn glyph(&self, code: u32) -> Result<u16, SystemError> {
-        self.face.cmap.iter().find(|(cp, _)| *cp == code).map(|(_, glyph)| *glyph).ok_or(SystemError::MissingGlyph)
+        glyph_of(self.face, code).ok_or(SystemError::MissingGlyph)
     }
 
     /// em の単位の幅 `units` の画素の数。太字の合成は 1 画素広い。
@@ -328,31 +346,122 @@ impl Sized<'_> {
         Ok((rows(above)?, rows(below)?))
     }
 
-    /// グリフ `glyph` の送り幅。
+    /// グリフ `glyph` の送り幅 (em の単位)。
     ///
     /// # 契約
-    /// - 拒む: hmtx が空なら `NoFace`、[`Sized::widened`] の拒むもの
-    /// - 後: hmtx の送り幅の [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx)
+    /// - 拒む: hmtx が空なら `NoFace`
+    /// - 後: hmtx の送り幅 (後ろのグリフは最後の値) @test(the_pgothic_advances_follow_hmtx)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u16) -> Result<u16, SystemError>)]
+    fn units(&self, glyph: u16) -> Result<u16, SystemError> {
+        self.face.advances.get(usize::from(glyph)).or(self.face.advances.last()).copied().ok_or(SystemError::NoFace)
+    }
+
+    /// グリフ `glyph` の送り幅 (画素)。
+    ///
+    /// # 契約
+    /// - 拒む: [`Sized::units`] と [`Sized::widened`] の拒むもの
+    /// - 後: 送り幅の [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u16) -> Result<i32, SystemError>)]
     pub(super) fn advance(&self, glyph: u16) -> Result<i32, SystemError> {
-        let units = self.face.advances.get(usize::from(glyph)).or(self.face.advances.last()).ok_or(SystemError::NoFace)?;
-        self.widened(u32::from(*units))
+        self.widened(u32::from(self.units(glyph)?))
     }
 }
 
 /// 文字 `code` (Unicode の符号位置) の送り幅 (画素)。
 ///
 /// # 契約
-/// - 拒む: [`sized`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、32 ビットに収まらなければ `Unsized`
-/// - 後: hmtx の送り幅を [`scaled`] で大きさにした値 (Windows 実機 guest/sysfont.golden の widths・letters)。太字の合成は 1 広い @test(sake::guests sysfont::the_default_host_matches_windows) @test(the_pgothic_advances_follow_hmtx)
+/// - 拒む: [`sized`] と [`Sized::placed`] の拒むもの
+/// - 後: hmtx の送り幅を [`scaled`] で大きさにした値 (Windows 実機 guest/sysfont.golden の widths・letters、guest/strikes.golden)。太字の合成は 1 広い @test(sake::guests sysfont::the_default_host_matches_windows) @test(the_pgothic_advances_follow_hmtx)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, u32) -> Result<i32, SystemError>)]
 pub(super) fn advance(files: &[FontFile], face: SystemFace, logical: &Font, code: u32) -> Result<i32, SystemError> {
-    let found = sized(files, face, logical)?;
-    found.advance(found.glyph(code)?)
+    sized(files, face, logical)?.placed(code).map(|(_, width)| width)
+}
+
+/// 送り幅が hmtx を大きさに比べた値にならないことがある文字か。
+///
+/// Windows 実機 (CI の windows-2025、msgothic.ttc の 10 から 22 画素): 等幅の面の奇数の大きさでは、漢字やかなの送り幅が半角の幅の
+/// 二倍 (11 画素で 12)、ギリシャ文字やキリル文字は大きさのまま (11) に分かれる。可変の幅の面では、半角のカナのいくつかが 1 画素広い。
+///
+/// # 契約
+/// - 後: ASCII は偽。等幅の面は、全角 (送り幅が em) で大きさが奇数なら真。可変の幅の面は、半角のカナ (U+FF61 から U+FF9F) なら真 @kani(gdi_system_hinted) @test(sake::guests strikes::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 符号位置と大きさはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, bool, bool, u32) -> bool)]
+pub(super) const fn hinted(code: u32, fixed: bool, full: bool, ppem: u32) -> bool {
+    if code < 0x80 {
+        false
+    } else if fixed {
+        full && ppem & 1 == 1
+    } else {
+        code >= 0xFF61 && code <= 0xFF9F
+    }
+}
+
+/// 埋め込みビットマップで一行を並べられない理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineError {
+    /// 面の寸法を引けない。
+    System(SystemError),
+    /// 像を引けない。
+    Strike(StrikeError),
+}
+
+/// 埋め込みビットマップで並べた一行の文字。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StrikeLine {
+    /// 行の幅 (送り幅の和)。
+    pub width: i32,
+    /// 行の高さ (tmHeight)。
+    pub height: i32,
+    /// 行の上端から基準の線まで (tmAscent)。
+    pub ascent: i32,
+    /// 文字ごとの (行の左端からのペンの位置, 像)。
+    pub glyphs: Vec<(i32, Dots)>,
+}
+
+/// 文字の並び `codes` (Unicode の符号位置) を、面の埋め込みビットマップで一行に並べる。
+///
+/// # 契約
+/// - 拒む: [`sized`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、太字か下線か打ち消し線なら `Unmeasured`、その大きさの像か文字の像を引けなければ `Strike`、32 ビットに収まらなければ `Unsized`
+/// - 後: ペンは文字ごとに [`Sized::placed`] の送り幅だけ進み、tmAscent と tmHeight は [`Sized::rows`] (Windows 実機 guest/strikes.golden) @test(sake::guests strikes::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[u32]) -> Result<StrikeLine, LineError>)]
+pub(super) fn strike_line(files: &[FontFile], face: SystemFace, logical: &Font, codes: &[u32]) -> Result<StrikeLine, LineError> {
+    let found = sized(files, face, logical).map_err(LineError::System)?;
+    if found.bold || logical.is_decorated() {
+        return Err(LineError::System(SystemError::Unmeasured));
+    }
+    let strikes = found.face.bitmaps.and_then(|index| found.file.strikes.get(index)).filter(|strikes| strikes.has(found.ppem)).ok_or(LineError::Strike(StrikeError::NoStrike))?;
+    let mut width = 0i32;
+    let mut glyphs = Vec::with_capacity(codes.len());
+    for &code in codes {
+        let (glyph, step) = found.placed(code).map_err(LineError::System)?;
+        glyphs.push((width, strikes.dots(found.ppem, glyph).map_err(LineError::Strike)?));
+        width = width.checked_add(step).ok_or(LineError::System(SystemError::Unsized))?;
+    }
+    let (ascent, descent) = found.rows().map_err(LineError::System)?;
+    let height = ascent.checked_add(descent).ok_or(LineError::System(SystemError::Unsized))?;
+    Ok(StrikeLine { width, height, ascent, glyphs })
+}
+
+/// 面 `face` の文字 `code` のグリフの番号 (対応の並びは符号位置の順なので、半分ずつ狭めて探す)。
+///
+/// # 契約
+/// - 拒む: 文字が面の対応に無ければ `None`
+/// - 後: 対応の並びのその文字のグリフ @test(the_binary_search_finds_what_a_scan_finds)
+///
+/// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Face, u32) -> Option<u16>)]
+fn glyph_of(face: &Face, code: u32) -> Option<u16> {
+    let at = face.cmap.partition_point(|(have, _)| *have < code);
+    face.cmap.get(at).filter(|(have, _)| *have == code).map(|(_, glyph)| *glyph)
 }
 
 /// 描く大きさの上限 (em の画素の数): 太字の合成と、そうでない面のまま。
@@ -378,10 +487,10 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, code_pa
     }
     let mut glyphs = Vec::with_capacity(codes.len());
     for &code in codes {
-        let glyph = found.glyph(code)?;
+        let (glyph, step) = found.placed(code)?;
         let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
         let image = cleartype::image(&contours, found.face, found.ppem, found.bold).ok_or(SystemError::Undrawable)?;
-        glyphs.push((found.advance(glyph)?, image));
+        glyphs.push((step, image));
     }
     Ok(Line { ascent: metrics.ascent, height: metrics.height, glyphs })
 }
@@ -468,7 +577,7 @@ pub(super) fn spelled(files: &[FontFile], face: SystemFace, name: &[u8], code_pa
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 #[cfg(kani)]
 mod proofs;

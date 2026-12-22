@@ -66,6 +66,8 @@ mod destroy;
 pub(in crate::win) mod screen;
 pub mod child;
 mod form;
+mod canvas;
+mod shared;
 mod usage;
 mod message;
 mod postable;
@@ -205,10 +207,10 @@ pub struct Window {
     pub erase: bool,
     /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
     pub unerased: bool,
-    /// クライアントの面の画素 (32 ビット、上から下への行)。最初に描くまでは空。
-    pub surface: Vec<u8>,
+    /// 面。書くのは [`User::draw`] だけ。
+    pub canvas: canvas::Canvas,
     /// 前にホストへ見せてから面へ描いたか。
-    pub drawn: bool,
+    pub drawn: canvas::Drawn,
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
@@ -263,6 +265,9 @@ pub struct Local {
     /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
     pub caption_icons_loaded: bool,
+    /// プロセスで、作成の中で子を持ったウィンドウを一度でも作り終えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
+    /// guest/createend.golden)。
+    pub parent_created: bool,
     /// 登録したクラス (システムのクラスも、手続きの入口がプロセスの境界にあるのでプロセスごと)。アトムから
     /// (guest/childclass.golden)。
     pub classes: BTreeMap<u16, Class>,
@@ -588,7 +593,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 40] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -601,6 +606,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
     &charprev::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
+    &dialog::message::APIS,
     &family::APIS,
     &cursor::APIS,
     &desktop::APIS,

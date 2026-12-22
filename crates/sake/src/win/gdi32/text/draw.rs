@@ -361,7 +361,8 @@ fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32
     if len == 0 {
         return Ok(Vec::new());
     }
-    abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), usize::try_from(len).unwrap_or_default()).or_unsupported(api, Gdi32Case::UnreadableString)
+    let len = usize::try_from(len).map_err(|_| unsupported(api, Gdi32Case::TooWide))?;
+    abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(api, Gdi32Case::UnreadableString)
 }
 
 /// TextOutA が長さで決める道。
@@ -401,8 +402,8 @@ pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
 ///
 /// # 契約
 /// - 前: 長さが正なら `text` に長さの分だけゲストのメモリがある
-/// - 拒む: 上記の長さ 0 のほかは、メモリのフォントでも機械のフォントでもないフォント、[`laid`] の拒む文字と形、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE。成功で最後のエラーは、機械のフォントの空でない文字列なら 0、他は変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
+/// - 拒む: 埋め込みビットマップの大きさの機械のフォントは [`super::strike_draw::text_out`] の拒むもの。他は上記の長さ 0 のほかは、メモリのフォントでも機械のフォントでもないフォント、[`laid`] の拒む文字と形、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE (埋め込みビットマップの大きさの機械のフォントは像の点を置く)。成功で最後のエラーは、機械のフォントの空でない文字列なら 0、他は変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows) @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
@@ -426,7 +427,11 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
     }
     let bytes = drawn_bytes(ctx, API, dc, text, len)?;
     let system = sysfont_of(ctx.dll(), dc).is_some();
-    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &bytes, &Opts { plain: true, opaque: None, clip: None, dx: None })?;
+    if super::strike_draw::strike_font(ctx.dll(), dc).is_some() {
+        super::strike_draw::text_out(ctx, API, dc, (x.cast_signed(), y.cast_signed()), &bytes)?;
+    } else {
+        draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &bytes, &Opts { plain: true, opaque: None, clip: None, dx: None })?;
+    }
     // 機械のフォントで文字を描くと最後のエラーが 0 になる (guest/textsys.golden。空の文字列では変わらない)。
     if system && !bytes.is_empty() {
         ctx.set_last_error(WinError::SUCCESS)?;

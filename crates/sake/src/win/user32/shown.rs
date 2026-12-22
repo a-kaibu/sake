@@ -9,6 +9,9 @@
 #[cfg(kani)]
 mod proofs;
 
+use super::User;
+use crate::win::ctx::Ctx;
+
 /// 作る前の活性のウィンドウ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Active {
@@ -31,4 +34,27 @@ pub(super) const fn shown_behind(focused: bool, active: Active) -> bool {
         Active::None | Active::OtherBehind => focused,
         Active::Other => false,
     }
+}
+
+/// 今のプロセスが WS_VISIBLE で作るウィンドウの見せ方が測った組か ([`shown_behind`])。
+///
+/// # 契約
+/// - 後: ホストのフォーカスと、活性のウィンドウ (無い・他のプロセスの前面でないもの・他) で決めた答え @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (状態を読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>) -> bool)]
+pub(super) fn visible_shown(ctx: &mut Ctx<'_, '_, User>) -> bool {
+    let activation = &ctx.dll().desktop.activation;
+    let (focused, behind, active) = (activation.focused(), activation.behind(), activation.active());
+    let process = ctx.core().process;
+    let active = match active {
+        None => Active::None,
+        Some(active) => {
+            let thread = ctx.dll().windows.get(&active).map(|window| window.thread);
+            let owner = thread.and_then(|thread| ctx.env().kernel.process_of(thread).ok());
+            if behind && owner.is_some_and(|owner| owner != process) { Active::OtherBehind } else { Active::Other }
+        }
+    };
+    shown_behind(focused, active)
 }
