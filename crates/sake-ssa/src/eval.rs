@@ -14,6 +14,7 @@ use alloc::vec::Vec;
 use sake_cpu::exec::{Bus, MemFault, fetch_decode};
 use sake_cpu::inst::Trap;
 use sake_cpu::fpu::Fpu;
+use sake_cpu::inst::sse::Lanes;
 use sake_cpu::sse::Sse;
 use sake_cpu::{Cpu, Flags, Reg, Width};
 
@@ -247,7 +248,7 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
             sse.set_xmm(xmm, cleared | (u128::from(machine.value(value)?) << shift));
             Ok(0)
         }
-        Effect::Float(Float::Scalar { op, size, dst, low, high }) => sse.scalar(op.op(), size, dst, quad(machine.value(low)?, machine.value(high)?)).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Scalar { op, size, dst, low, high }) => sse.float(op.op(), Lanes::scalar(size), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
         Effect::Mxcsr => Ok(sse.mxcsr()),
         Effect::Float(Float::FromInts { dst, values: [low, high] }) => {
             sse.from_ints(dst, [machine.value(low)?, machine.value(high)?]);
@@ -257,7 +258,7 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
         Effect::Float(Float::ToInt { size, truncate, low, high }) => sse.to_int(size, truncate, quad(machine.value(low)?, machine.value(high)?)).map_err(simd),
         Effect::Float(Float::Packed { op, size, dst, src: [a, b, c, d] }) => {
             let src = u128::from(quad(machine.value(a)?, machine.value(b)?)) | (u128::from(quad(machine.value(c)?, machine.value(d)?)) << 64);
-            sse.packed(op.op(), size, dst, src).map(|()| 0).map_err(simd)
+            sse.float(op.op(), Lanes::packed(size), dst, src).map(|()| 0).map_err(simd)
         }
         Effect::X87Wait => {
             if x87.now.pending() {
@@ -353,7 +354,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
             match perform(&machine, bus, &mut sse, &mut x87, &mut wide, effect)? {
                 Ok(value) => *machine.loaded.get_mut(at).ok_or(BROKEN)? = value,
                 Err(Fault::Memory(fault)) => {
-                    let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| fault.reported_for(inst.op));
+                    let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| inst.op.reported(fault));
                     return Ok(Ran { steps: done, cpu: Cpu { fpu: x87.now, ..now }, fault: Some(Fault::Memory(fault)), rewritten: false });
                 }
                 // #XM は MXCSR の例外のフラグを残す (命令の中で書く作用は止まりうる作用より後なので、XMM は命令の前のまま)。

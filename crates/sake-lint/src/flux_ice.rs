@@ -36,7 +36,7 @@
 //! - match の腕の中で、組を並べた配列を回す for 文にもう一つの for 文を入れ子にする
 //!   (`Mix::PackSigned(width) => { for (offset, source) in [(0, a), (per, b)] { for index in 0..per { .. } } }`):
 //!   同じ match の別の腕の繰り返しと合わせて flux-infer の infer.rs が「impossible case reached」で
-//!   止まった (PACKSSWB/PACKSSDW の詰め直し、exec/sse/lanes.rs)。関数の本体に直に書いたもの
+//!   止まった (PACKSSWB/PACKSSDW の詰め直し、sse/lanes.rs)。関数の本体に直に書いたもの
 //!   (registry.rs、icons.rs) は止まらない。内側の繰り返しを関数に分けて二度呼ぶ。
 //! - スライスの形で残りを名前に束ねる (`let [verb, name, rest @ ..] = words.as_slice() else { .. }`): Flux が
 //!   「unsupported statement」(unsupported place `(*_53)[2:]`) で止まった (MCI の文字列の命令、winmm/mci.rs)。
