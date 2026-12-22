@@ -13,6 +13,7 @@
 // 状態の記憶・つなぎの表・受け口は番地の幅ごとに一組 (makeSide) あり、実行器が作られるときに自分の組を選ぶ
 // (jit_narrow は load が作った 32 ビットの組、jit_wide はその CPU のための新しい 64 ビットの組)。
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -346,6 +347,14 @@ export class Sake {
       },
       host_now: () => process.hrtime.bigint() - this.start,
       // 壁時計: 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒と、UTC から地方時を引いた分。
+      host_random: (ptr, len) => {
+        try {
+          crypto.randomFillSync(this.bytes(ptr, len));
+          return 0;
+        } catch {
+          return 1;
+        }
+      },
       host_wall_utc: () => BigInt(Date.now()) * 10000n + 116444736000000000n,
       host_wall_bias: () => new Date().getTimezoneOffset(),
       host_sleep_until: (nanos) => {
@@ -648,10 +657,21 @@ export class Sake {
 
   // Mac の実行ファイル `exe` (静的リンクの x86-64) を、`args` (実行ファイルの道から始まる引数の文字列) で実行する。
   // `translate` なら翻訳したブロックを V8 で動かす (`eager` なら、初めて実行するときから全てを訳す)。
-  runMac(exe, args, { translate = true, eager = false, stepLimit = 1_000_000_000n } = {}) {
+  runMac(exe, args, options = {}) {
+    return this.command(this.exports.sake_run_mac, exe, args, options);
+  }
+
+  // Linux の実行ファイル `exe` (静的リンクの i386 か Arm64) を、runMac と同じ引数と、標準入力 `input` で実行する。
+  runLinux(exe, args, { input = new Uint8Array(0), ...options } = {}) {
+    this.bytes(this.exports.sake_standard_input(input.length), input.length).set(input);
+    return this.command(this.exports.sake_run_linux, exe, args, options);
+  }
+
+  // 引数を置いて、コマンドの入口 `start` を呼ぶ。
+  command(start, exe, args, { translate = true, eager = false, stepLimit = 1_000_000_000n }) {
     const words = Buffer.from(args.join("\0"));
     this.bytes(this.exports.sake_arguments(words.length), words.length).set(words);
-    return this.measure(exe, () => this.exports.sake_run_mac(translate ? (eager ? 2 : 1) : 0, stepLimit));
+    return this.measure(exe, () => start(translate ? (eager ? 2 : 1) : 0, stepLimit));
   }
 
   // 実行ファイル `exe` を入力の領域に置いて `start` を呼び、報告と測った値を返す。

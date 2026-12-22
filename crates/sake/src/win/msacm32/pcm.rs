@@ -6,6 +6,8 @@
 
 use std::num::NonZeroU32;
 
+use crate::guest::long;
+
 #[cfg(kani)]
 mod proofs;
 
@@ -87,19 +89,7 @@ impl Pcm {
 /// 篩型で絞らない: 数はどの値でも (64 ビットで掛ける)
 #[flux_rs::spec(fn(u32, NonZeroU32, NonZeroU32) -> u64)]
 const fn scaled(count: u32, from: NonZeroU32, to: NonZeroU32) -> u64 {
-    wide(count).saturating_mul(wide(to.get())).div_ceil(wide(from.get()))
-}
-
-/// 32 ビットの数を 64 ビットにする。
-///
-/// # 契約
-/// - 後: 同じ値 @kani(acm_pcm_sizes)
-///
-/// 篩型で絞らない: 数はどの値でも (写すだけ)
-#[flux_rs::spec(fn(u32) -> u64)]
-const fn wide(value: u32) -> u64 {
-    let [a, b, c, d] = value.to_le_bytes();
-    u64::from_le_bytes([a, b, c, d, 0, 0, 0, 0])
+    long(count).saturating_mul(long(to.get())).div_ceil(long(from.get()))
 }
 
 /// `from` の `bytes` バイトに当たる `to` のバイト数 (acmStreamSize と acmStreamPrepareHeader)。
@@ -259,7 +249,7 @@ pub(super) struct Converted {
 #[flux_rs::spec(fn(Pcm, Pcm, u32) -> u64)]
 pub(super) fn fitting(from: Pcm, to: Pcm, room: u32) -> u64 {
     let frames = room.checked_div(to.frame()).unwrap_or(0);
-    wide(frames).saturating_mul(wide(from.rate.get())).checked_div(wide(to.rate.get())).unwrap_or(0)
+    long(frames).saturating_mul(long(from.rate.get())).checked_div(long(to.rate.get())).unwrap_or(0)
 }
 
 /// `source` を `from` から `to` に直す。出力は `room` バイトまで。

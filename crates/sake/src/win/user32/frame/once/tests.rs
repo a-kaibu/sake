@@ -1,0 +1,63 @@
+//! 実測を広げない GetSystemMetrics の前置きと二つの準備。
+
+use super::*;
+
+#[test]
+fn wide_evidence_does_not_admit_other_callers_or_unknown_history() {
+    let mut observe = MetricsOnce::default();
+    observe.saw(FirstUse::WideString);
+    observe.saw(FirstUse::WideString);
+    assert_eq!(observe.called(), Once::Unknown);
+    assert_eq!(observe.sized(), Once::Unknown);
+    assert!(observe.first("AdjustWindowRect").is_err());
+    assert!(metric_preparation(observe, 0, role(0)).is_err());
+    assert_eq!(metric_preparation(observe, CAPTION_INDEX, role(CAPTION_INDEX)), Ok((true, false)));
+    observe.finish_metric(CAPTION_INDEX, true, false);
+    assert_eq!(observe.called(), Once::Done);
+    assert_eq!(observe.sized(), Once::Unknown);
+    assert_eq!(metric_preparation(observe, SM_CXSIZE, role(SM_CXSIZE)), Ok((false, true)));
+    let mut unknown = MetricsOnce::default();
+    unknown.saw(FirstUse::WideString);
+    unknown.saw(FirstUse::UNMEASURED);
+    unknown.saw(FirstUse::WideString);
+    assert_eq!(unknown.called, History::Unknown);
+    assert_eq!(unknown.sized, History::Unknown);
+    assert!(metric_preparation(unknown, CAPTION_INDEX, role(CAPTION_INDEX)).is_err());
+
+    let mut ansi = MetricsOnce::default();
+    ansi.saw(FirstUse::BOTH);
+    assert_eq!(ansi.called(), Once::Pending);
+    assert_eq!(ansi.sized(), Once::Pending);
+    // 題名の高さは最初の呼び出しとして測った。動かすたびに値の変わる 0x5D は測っていない。
+    assert_eq!(metric_preparation(ansi, CAPTION_INDEX, role(CAPTION_INDEX)), Ok((true, false)));
+    assert!(metric_preparation(ansi, 0x5D, role(0x5D)).is_err());
+    assert_eq!(ansi.first("AdjustWindowRect"), Ok(true));
+
+    for names in [[FirstUse::BOTH, FirstUse::WideString], [FirstUse::WideString, FirstUse::BOTH]] {
+        let mut mixed = MetricsOnce::default();
+        for name in names {
+            mixed.saw(name);
+        }
+        assert_eq!(mixed.called, History::Unknown);
+        assert_eq!(mixed.sized, History::Unknown);
+        assert!(metric_preparation(mixed, CAPTION_INDEX, role(CAPTION_INDEX)).is_err());
+    }
+
+    let mut warm = MetricsOnce::default();
+    assert_eq!(metric_preparation(warm, SM_CXSCREEN, role(SM_CXSCREEN)), Ok((true, false)));
+    warm.finish_metric(SM_CXSCREEN, true, false);
+    warm.saw(FirstUse::WideString);
+    assert_eq!(warm.called(), Once::Done);
+    assert_eq!(warm.sized(), Once::Unknown);
+    assert_eq!(metric_preparation(warm, CAPTION_INDEX, role(CAPTION_INDEX)), Ok((false, false)));
+    warm.finish_metric(CAPTION_INDEX, true, false);
+    let mut unobserved = warm;
+    unobserved.saw(FirstUse::SharesMetrics);
+    assert_eq!(unobserved.called(), Once::Done);
+    assert_eq!(unobserved.sized, History::Unknown);
+    assert!(metric_preparation(unobserved, SM_CXSIZE, role(SM_CXSIZE)).is_err());
+    assert!(metric_preparation(warm, 0x34, Role::Trigger).is_err());
+    assert_eq!(metric_preparation(warm, SM_CXSIZE, role(SM_CXSIZE)), Ok((false, true)));
+    warm.finish_metric(SM_CXSIZE, false, true);
+    assert_eq!(metric_preparation(warm, SM_CXSIZE, role(SM_CXSIZE)), Ok((false, false)));
+}

@@ -15,6 +15,7 @@ unsafe extern "C" {
     fn host_resize(token: u64, len: u64) -> i32;
     fn host_now() -> u64;
     fn host_sleep_until(nanos: u64);
+    fn host_random(out: *mut u8, len: usize) -> i32;
     fn host_wall_utc() -> u64;
     fn host_wall_bias() -> i32;
     fn host_console(stream: u32, data: *const u8, len: usize) -> i32;
@@ -181,6 +182,19 @@ pub fn now() -> u64 {
 pub fn wall() -> (u64, i32) {
     // SAFETY: 指し先を渡さない。
     unsafe { (host_wall_utc(), host_wall_bias()) }
+}
+
+/// `out` を乱数で埋める。0 で成功。
+///
+/// # 契約
+/// - 後: `out` の全てを JavaScript の暗号の乱数で埋めて 0。作れなければ他の値 @test(random_bytes_on_node_differ)
+/// - 変える: out
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
+#[flux_rs::spec(fn(&mut [u8]) -> i32)]
+pub fn random(out: &mut [u8]) -> i32 {
+    // SAFETY: JavaScript は `out` の `out.len()` バイトの中だけに書く。
+    unsafe { host_random(out.as_mut_ptr(), out.len()) }
 }
 
 /// 実時間で `nanos` まで待つ。

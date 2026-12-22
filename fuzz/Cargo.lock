@@ -202,6 +202,9 @@ dependencies = [
  "sake-isa",
  "sake-meter",
  "sake-mpeg1",
+ "sake-win16",
+ "sake-win64",
+ "sha1",
  "sha2",
 ]
 
@@ -235,6 +238,10 @@ dependencies = [
 [[package]]
 name = "sake-guestbuild"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "sake-guestmem"
@@ -279,9 +286,7 @@ name = "sake-testkit"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
- "serde",
  "sha2",
- "toml",
 ]
 
 [[package]]
@@ -289,6 +294,24 @@ name = "sake-win16"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+]
+
+[[package]]
+name = "sake-win64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-isa",
+ "sake-x64",
+]
+
+[[package]]
+name = "sake-x64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-cpu",
+ "sake-isa",
 ]
 
 [[package]]
@@ -328,6 +351,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "sha1"
+version = "0.10.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a978451301f4db1d02937a4ab3ccce137717b81826e79b7d49ffe3244a13c3b8"
+dependencies = [
+ "cfg-if",
+ "cpufeatures",
+ "digest",
 ]
 
 [[package]]

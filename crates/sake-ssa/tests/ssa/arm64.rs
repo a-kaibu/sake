@@ -10,6 +10,7 @@ use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg};
 use sake_cpu::exec::BlockLimit;
 use sake_harness::wide::{CODE, Case, DATA, READ_ONLY};
 use sake_harness::{Flat, Rng};
+use sake_ssa::Rounding;
 use sake_ssa::arm64::lift::{lift, reach};
 use sake_ssa::arm64::{Block, Input, with_values};
 use sake_ssa::dedupe::dedupe_loads;
@@ -25,7 +26,7 @@ use super::wide::{random_blocks_simplify, sweep};
 
 /// 番地 `start` からの、多くて `limit` 個の命令のブロック。
 fn block(ram: &mut Flat, start: u64, limit: BlockLimit) -> Block {
-    lift(ram, start, None, limit)
+    lift(ram, start, None, limit, Rounding::Rounded)
 }
 
 /// 命令の種類の名前 (群の名前と、その中の種類の名前)。
@@ -59,6 +60,8 @@ fn arm64_blocks_and_their_rewrites_match_the_reference() {
         "VectorMemory(StoreStructure", "Float(Unary", "Float(Select", "Float(Lanes", "Float(Pairs", "Float(Across", "Float(Fused", "Float(Convert", "Float(Compare", "Float(ConditionalCompare",
         "Float(ToGpr", "Float(FromGpr",
     ];
+    // 不正確の印が立っていないという仮定が当たっても外れても、同じに動く。
+    sweep(|ram, start, limit| lift(ram, start, None, limit, Rounding::Exact), 0..2000, |seed| length(seed, 16), |_, _| {});
     let missing: Vec<&str> = kinds.into_iter().filter(|kind| !seen.contains(*kind)).collect();
     assert!(missing.is_empty(), "生成が届かない命令: {missing:?} ({seen:?})");
 }
