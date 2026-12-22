@@ -34,16 +34,3 @@ for v in ("3.10", "4.0", "4.10", "5.0", "5.01", "5.02", "5.10", "6.0", "6.1", "6
         if v == "4.0" and s == "console": emit("v400", t)
         if v == "6.0" and s == "console": emit("v600", t)
         print("HASH", v, s, len(t), zlib.crc32(t))
-report = []; same = 0
-for g in tomllib.loads((G / "guests.toml").read_text("utf8"))["guest"]:
-    n = g["name"]
-    if not g.get("golden") or not (G / f"{n}.c").exists() or n.startswith("framever"): continue
-    if "user" not in (G / f"{n}.c").read_text("utf8") : continue
-    a, b = build(n, "6.0"), build(n, "4.0")
-    if not a or not b: report.append(f"## {n}: nobuild\n"); continue
-    x, y = out(a), out(b)
-    if x == y: same += 1; continue
-    if out(a) != x: report.append(f"## {n}: unstable\n"); continue
-    report.append(f"## {n}\n" + "".join(difflib.unified_diff(x.decode("latin1").splitlines(True), y.decode("latin1").splitlines(True), n=0)))
-report.append(f"same={same}\n")
-emit("report", "".join(report).encode("latin1", "replace"))

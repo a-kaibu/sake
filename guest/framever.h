@@ -5,7 +5,7 @@
  *
  * - metric: GetSystemMetrics の、枠・題名の欄・アイコン・最小の大きさの番号の値。
  * - adjust: 様式ごとの、メニューの有無と拡張の様式での AdjustWindowRectEx の広げた幅 (左・上・右・下)。
- * - window: 様式ごとの、300x200 の隠れたウィンドウのクライアントの大きさと左上の位置、WM_GETMINMAXINFO の最小の大きさ、GetWindowInfo の枠の幅。
+ * - window: 様式ごとの、300x200 の隠れたウィンドウのクライアントの大きさと左上の位置、WM_GETMINMAXINFO の既定の答え。
  */
 #include "out.h"
 #include "user.h"
@@ -14,7 +14,6 @@ IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT BOOL WINAPI AdjustWindowRectEx(RECT *rect, DWORD style, BOOL menu, DWORD ex_style);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
-IMPORT BOOL WINAPI GetWindowInfo(HWND hwnd, DWORD *info);
 
 static DWORD track[10];
 
@@ -79,27 +78,20 @@ static void versions(const char *name) {
     wc.class_name = "SakeFrameVersion";
     RegisterClassA(&wc);
     for (i = 0; i < (int)(sizeof styles / sizeof styles[0]); i++) {
-        DWORD info[15];
         RECT rect = {0, 0, 0, 0};
         POINT at = {0, 0};
         HWND hwnd = CreateWindowExA(0, wc.class_name, "", styles[i], 40, 50, 300, 200, NULL, NULL, wc.instance, NULL);
         GetClientRect(hwnd, &rect);
         ClientToScreen(hwnd, &at);
-        info[0] = 60;
-        GetWindowInfo(hwnd, info);
         put("window");
         field(styles[i]);
         field((DWORD)rect.right);
         field((DWORD)rect.bottom);
         field((DWORD)(at.x - 40));
         field((DWORD)(at.y - 50));
-        for (j = 2; j < 8; j++) {
-            if (j != 2 && j != 3) {
-                field(track[j]);
-            }
+        for (j = 2; j < 10; j++) {
+            field(track[j]);
         }
-        field(info[12]);
-        field(info[13]);
         put("\r\n");
         DestroyWindow(hwnd);
     }
