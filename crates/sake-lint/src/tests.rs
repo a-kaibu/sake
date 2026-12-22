@@ -16,47 +16,45 @@ fn the_repository_is_clean() {
     assert!(findings.is_empty(), "違反がある:\n{}", shown.join("\n"));
 }
 
-/// 規則ごとに壊し方の数が違うので、contracts 以外は壊し方を一列にして配る。
-const GROUPS: usize = 8;
-
-#[test]
-fn every_rule_detects_each_of_its_breakages_in_group_0() {
-    rule_breakages_are_detected(0);
+/// 組の番号ごとの試験と、組の数。組の数は並べた試験の数そのものなので、どの試験も受け持たない組は作れない。
+macro_rules! breakage_groups {
+    ($(fn $name:ident() { $group:literal })*) => {
+        const GROUPS: usize = [$($group),*].len();
+        const _: () = {
+            let groups: [usize; GROUPS] = [$($group),*];
+            let mut at = 0;
+            while at < GROUPS {
+                assert!(groups[at] == at, "組の番号が 0 から順に並んでいない");
+                at += 1;
+            }
+        };
+        $(
+            #[test]
+            fn $name() {
+                rule_breakages_are_detected($group);
+            }
+        )*
+    };
 }
 
-#[test]
-fn every_rule_detects_each_of_its_breakages_in_group_1() {
-    rule_breakages_are_detected(1);
-}
-
-#[test]
-fn every_rule_detects_each_of_its_breakages_in_group_2() {
-    rule_breakages_are_detected(2);
-}
-
-#[test]
-fn every_rule_detects_each_of_its_breakages_in_group_3() {
-    rule_breakages_are_detected(3);
-}
-
-#[test]
-fn every_rule_detects_each_of_its_breakages_in_group_4() {
-    rule_breakages_are_detected(4);
-}
-
-#[test]
-fn every_rule_detects_each_of_its_breakages_in_group_5() {
-    rule_breakages_are_detected(5);
-}
-
-#[test]
-fn every_rule_detects_each_of_its_breakages_in_group_6() {
-    rule_breakages_are_detected(6);
-}
-
-#[test]
-fn every_rule_detects_each_of_its_breakages_in_group_7() {
-    rule_breakages_are_detected(7);
+// 規則ごとに壊し方の数が違うので、contracts 以外は壊し方を一列にして配る。
+breakage_groups! {
+    fn every_rule_detects_each_of_its_breakages_in_group_0() { 0 }
+    fn every_rule_detects_each_of_its_breakages_in_group_1() { 1 }
+    fn every_rule_detects_each_of_its_breakages_in_group_2() { 2 }
+    fn every_rule_detects_each_of_its_breakages_in_group_3() { 3 }
+    fn every_rule_detects_each_of_its_breakages_in_group_4() { 4 }
+    fn every_rule_detects_each_of_its_breakages_in_group_5() { 5 }
+    fn every_rule_detects_each_of_its_breakages_in_group_6() { 6 }
+    fn every_rule_detects_each_of_its_breakages_in_group_7() { 7 }
+    fn every_rule_detects_each_of_its_breakages_in_group_8() { 8 }
+    fn every_rule_detects_each_of_its_breakages_in_group_9() { 9 }
+    fn every_rule_detects_each_of_its_breakages_in_group_10() { 10 }
+    fn every_rule_detects_each_of_its_breakages_in_group_11() { 11 }
+    fn every_rule_detects_each_of_its_breakages_in_group_12() { 12 }
+    fn every_rule_detects_each_of_its_breakages_in_group_13() { 13 }
+    fn every_rule_detects_each_of_its_breakages_in_group_14() { 14 }
+    fn every_rule_detects_each_of_its_breakages_in_group_15() { 15 }
 }
 
 /// 試験間の並列化は nextest に任せ、同じ試験の全規則で構文木を再利用する。

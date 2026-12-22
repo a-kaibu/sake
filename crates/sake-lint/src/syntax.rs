@@ -45,23 +45,29 @@ pub struct Facts {
     pub foreign: Vec<usize>,
 }
 
+impl Facts {
+    /// 構文木 `file` の事実。
+    pub(crate) fn of(file: &syn::File) -> Facts {
+        let mut names = Names::default();
+        names.visit_file(file);
+        let aliases = names.resolved();
+        let interior = interior_types(&names.types, &aliases);
+        let mut collect = Collect { aliases: &aliases, interior: &interior, facts: Facts::default() };
+        collect.facts.paths.extend(names.leaves.iter().map(|(line, path)| (*line, resolve(&aliases, path))));
+        collect.visit_file(file);
+        collect.facts
+    }
+}
+
 /// `text` の事実。読めなければ報告して `None`。
-pub fn facts(path: &str, text: &str, report: &mut Report) -> Option<Facts> {
-    let file = match report.parsed(text) {
-        Ok(file) => file,
+pub fn facts(path: &str, text: &str, report: &mut Report) -> Option<std::rc::Rc<Facts>> {
+    match report.facts(text) {
+        Ok(facts) => Some(facts),
         Err(error) => {
             report.add(path, error.span().start().line, format!("構文木に読めない: {error}"));
-            return None;
+            None
         }
-    };
-    let mut names = Names::default();
-    names.visit_file(&file);
-    let aliases = names.resolved();
-    let interior = interior_types(&names.types, &aliases);
-    let mut collect = Collect { aliases: &aliases, interior: &interior, facts: Facts::default() };
-    collect.facts.paths.extend(names.leaves.iter().map(|(line, path)| (*line, resolve(&aliases, path))));
-    collect.visit_file(&file);
-    Some(collect.facts)
+    }
 }
 
 /// 道筋 `path` が `pattern` (区切りごと) の下にあるか。glob (`std::io::*`) は、`pattern` をその中に持てば下にある。
