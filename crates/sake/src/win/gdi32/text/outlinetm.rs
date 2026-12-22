@@ -1,7 +1,7 @@
-//! GetOutlineTextMetricsA: 機械のフォントの OUTLINETEXTMETRICA。
+//! GetOutlineTextMetricsA: 機械のフォントの OUTLINETEXTMETRICA (と、[`super::outline`] の返す OUTLINETEXTMETRICW の並び)。
 //!
 //! 日本語版 Windows 実機 (guest/outlinetm.ja-golden、msgothic.ttc の三つの面) で測った規則: 寸法の欄は表の値を
-//! 大きさにして半分を上へ丸めた画素、otmsCapEmHeight は em の半分、otmsXHeight は em の四分の一。太字の合成は寸法を変えず、
+//! 大きさにして半分を 0 から遠い方へ丸めた画素 (負の半分は guest/widefont.ja-golden の 64 画素の外枠の左 -62.5 が -63)、otmsCapEmHeight は em の半分、otmsXHeight は em の四分の一。太字の合成は寸法を変えず、
 //! fsSelection だけを BOLD にする。文字列は面の名前表の、既定のコードページの言語の (ファミリ・全体・形・識別) で、
 //! 212 バイトの構造体の後ろに NUL で終わる ANSI のバイトで並ぶ。
 //! - 出力先が NULL なら、大きさの引数に関わらず文字列までの大きさを返す。
@@ -9,6 +9,7 @@
 //! - 大きさ 1 から 3 では otmSize が入らず、書いたバイトは OUTLINETEXTMETRICW の全体の大きさの下のバイト。
 //! - 文字列までの大きさ以上なら全てを書く。
 
+use super::cleartype::nearest;
 use super::sysface::{Face, OutlineUnits};
 use super::system::{self, SystemError, SystemFace};
 use super::{sysfont_of, system_error, wire};
@@ -20,7 +21,6 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
-use crate::win::division::floor_div;
 use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::text::font::Font;
@@ -41,11 +41,11 @@ const SELECTION_REGULAR: u16 = 0x40;
 /// 文字列の並び: 名前の番号 1 (ファミリ)・4 (全体)・2 (形)・3 (識別)。
 const NAME_ORDER: [u16; 4] = [1, 4, 2, 3];
 
-/// em の単位の符号付きの値 `units` を em の画素の数 `ppem` の大きさの画素にする (半分は上へ)。
+/// em の単位の符号付きの値 `units` を em の画素の数 `ppem` の大きさの画素にする (半分は 0 から遠い方へ)。
 ///
 /// # 契約
 /// - 拒む: `upm` が 0 か、32 ビットに収まらなければ `None`
-/// - 後: floor((2 × `units` × `ppem` + `upm`) / (2 × `upm`)) @kani(gdi_outline_scaled) @test(sake::guests outlinetm_matches_japanese_windows)
+/// - 後: `units` × `ppem` / `upm` に最も近い整数 (半分は 0 から遠い方) @kani(gdi_outline_scaled) @test(sake::guests outlinetm_matches_japanese_windows) @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (掛けて割るだけ、溢れは `None`)
 #[flux_rs::spec(fn(i32, u32, u16) -> Option<i32>)]
@@ -53,9 +53,7 @@ fn scaled(units: i32, ppem: u32, upm: u16) -> Option<i32> {
     if upm == 0 {
         return None;
     }
-    let upm = i64::from(upm);
-    let doubled = i64::from(units).checked_mul(i64::from(ppem))?.checked_mul(2)?.checked_add(upm)?;
-    i32::try_from(floor_div(doubled, upm.checked_mul(2)?)).ok()
+    i32::try_from(nearest(i64::from(units).checked_mul(i64::from(ppem))?, i64::from(upm))).ok()
 }
 
 /// 既定のコードページの言語 (名前表の言語)。
@@ -80,6 +78,19 @@ struct Strings {
     wide_total: usize,
 }
 
+/// 面の名前表の、既定のコードページの言語の名前 `id` の UTF-16 の単位。
+///
+/// # 契約
+/// - 拒む: その名前が無ければ `Unmeasured`
+/// - 後: 名前表の順で初めの綴り @test(sake::guests outlinetm_matches_japanese_windows) @test(sake::guests widefont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&Face, u16, CodePage) -> Result<&[u16], SystemError>)]
+fn named(face: &Face, id: u16, code_page: CodePage) -> Result<&[u16], SystemError> {
+    let found = face.spellings.iter().find(|spelling| spelling.id == id && spelling.language == language(code_page));
+    Ok(&found.ok_or(SystemError::Unmeasured)?.units)
+}
+
 /// 面の 4 つの文字列 ([`NAME_ORDER`] の順)。
 ///
 /// # 契約
@@ -91,11 +102,11 @@ struct Strings {
 fn strings(face: &Face, code_page: CodePage) -> Result<Strings, SystemError> {
     let mut found = Strings { ansi: Vec::new(), wide_total: WIDE_FIXED_LEN };
     for id in NAME_ORDER {
-        let spelling = face.spellings.iter().find(|spelling| spelling.id == id && spelling.language == language(code_page)).ok_or(SystemError::Unmeasured)?;
-        let mut bytes = crate::win::kernel32::codepage::ansi(&spelling.units, code_page).ok_or(SystemError::Unmeasured)?;
+        let units = named(face, id, code_page)?;
+        let mut bytes = crate::win::kernel32::codepage::ansi(units, code_page).ok_or(SystemError::Unmeasured)?;
         bytes.push(0);
         found.ansi.push(bytes);
-        let wide = spelling.units.len().checked_add(1).and_then(|units| units.checked_mul(2)).ok_or(SystemError::Unsized)?;
+        let wide = units.len().checked_add(1).and_then(|count| count.checked_mul(2)).ok_or(SystemError::Unsized)?;
         found.wide_total = found.wide_total.checked_add(wide).ok_or(SystemError::Unsized)?;
     }
     Ok(found)
@@ -186,6 +197,35 @@ fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Re
     }
     bytes.extend(strings.ansi.into_iter().flatten());
     Ok(Outline { ansi: sized_bytes(bytes, size(at)?), total: size(at)?, wide_total: size(strings.wide_total)? })
+}
+
+/// OUTLINETEXTMETRICW の全体: 大きさ、TEXTMETRICW の 60 バイト `text`、PANOSE、寸法、文字列の位置、文字列。
+///
+/// # 契約
+/// - 拒む: [`dimensions`] と [`named`] の拒むもの、大きさが収まらなければ `Unsized`
+/// - 後: 固定の 216 バイトと、NUL で終わる [`NAME_ORDER`] の順の四つの名前。名前の欄は構造の頭からの位置、頭の語は全体の大きさ @test(sake::guests widefont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (溢れは断る)
+#[flux_rs::spec(fn(&Face, u32, bool, &[u8], CodePage) -> Result<Vec<u8>, SystemError>)]
+pub(super) fn wide_whole(face: &Face, ppem: u32, bold: bool, text: &[u8], code_page: CodePage) -> Result<Vec<u8>, SystemError> {
+    let size = |len: usize| crate::guest::len32(len).ok_or(SystemError::Unsized);
+    let mut names = Vec::new();
+    let mut offsets = Vec::new();
+    for id in NAME_ORDER {
+        offsets.extend(size(names.len().checked_add(WIDE_FIXED_LEN).ok_or(SystemError::Unsized)?)?.to_le_bytes());
+        names.extend(named(face, id, code_page)?.iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes()));
+    }
+    let mut bytes = vec![0; 4];
+    bytes.extend_from_slice(text);
+    // 詰め物の 1 バイト (otmFiller)、PANOSE の 10 バイト、語の境までの 1 バイト。
+    bytes.push(0);
+    bytes.extend(face.outline.panose);
+    bytes.push(0);
+    bytes.extend(dimensions(face, ppem, bold)?);
+    bytes.extend(offsets);
+    bytes.extend(names);
+    let whole = size(bytes.len())?;
+    Ok(sized_bytes(bytes, whole))
 }
 
 /// 初めの DWORD (otmSize) を `size` にする。
