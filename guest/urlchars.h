@@ -81,6 +81,9 @@ static const Shape SHAPES[] = {
     {"bracket", "http://[a@b]:1/", 2},
     {"bracket-after", "http://[a]@b", 2},
     {"bracket-port", "http://[a]@b", 5},
+    {"file-bar", "file://@|/", 2},
+    {"unc-bar", "\\\\@|b", APPLY + 4u},
+    {"drive-bar", "@|\\a", APPLY + 4u},
 };
 static const char ALPHABET[] = {'a', '#', '?', '%', '.', '\\', '/', ' '};
 static const char *const PATHS[] = {
