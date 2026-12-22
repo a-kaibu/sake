@@ -16,6 +16,10 @@ use syn::visit::Visit;
 
 use crate::{Repo, Report, Rule, contract};
 
+mod shape;
+
+use self::shape::{lengths, same_lengths, unqualified};
+
 /// 注釈の無い関数の台帳。
 pub(crate) const PENDING: &str = "docs/flux-pending.txt";
 /// 契約の範囲の外で Flux が確かめる製品の crate。
@@ -125,6 +129,9 @@ pub(crate) enum Signed {
     /// 注釈が型を `super::super::` と二段以上の親から辿って書いた。Flux はその道を解けず「not found in this scope」で止まる
     /// (`use` で入れた名前で書く)。
     Ancestor,
+    /// 注釈の配列の長さ (`[u32; 15]`) が、関数の書いた長さ (`[u32; FIELDS]`) と字面で違う。Flux は同じ値でも構造が違うと
+    /// E0999 「incompatible refinement annotation」で止まる。
+    Length,
     /// 注釈がある。
     Yes,
     /// 注釈の引数の数 (前) が関数の引数の数 (後) と違う (組の引数は組の型一つで書く)。Flux は E0999 で止まる。
@@ -143,6 +150,9 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<Str
         }
         if unqualified(sig, &written) {
             return Signed::Unqualified;
+        }
+        if !same_lengths(&lengths(&written), &lengths(&quote::ToTokens::to_token_stream(sig).to_string())) {
+            return Signed::Length;
         }
     }
     let types = quote::ToTokens::to_token_stream(sig).to_string();
@@ -166,45 +176,6 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<Str
     if integer && !refines && !explains_bare(attrs) { Signed::Bare } else { Signed::Yes }
 }
 
-/// 関数の型の道 (`kome :: Instant` を `kome::Instant` に詰めたもの) を集める。
-#[derive(Default)]
-struct TypePaths(BTreeSet<String>);
-
-impl<'ast> Visit<'ast> for TypePaths {
-    fn visit_path(&mut self, node: &'ast syn::Path) {
-        let spelled = node.segments.iter().map(|segment| segment.ident.to_string()).collect::<Vec<_>>().join("::");
-        self.0.insert(spelled);
-        syn::visit::visit_path(self, node);
-    }
-}
-
-/// 関数が二つ以上の名前の道 (`kome::Instant`) でしか書かない型を、注釈が道の前を落として最後の名前だけで書いたか。
-fn unqualified(sig: &syn::Signature, written: &str) -> bool {
-    let mut paths = TypePaths::default();
-    paths.visit_signature(sig);
-    let compact = written.replace(' ', "");
-    let mut words = Vec::new();
-    let mut start = None;
-    for (at, c) in compact.char_indices().chain([(compact.len(), ' ')]) {
-        let part = c.is_ascii_alphanumeric() || c == '_';
-        match (part, start) {
-            (true, None) => start = Some(at),
-            (false, Some(from)) => {
-                let after_path = compact.get(..from).is_some_and(|before| before.ends_with("::"));
-                let followed_by_path = compact.get(at..).is_some_and(|rest| rest.starts_with("::"));
-                if !after_path && !followed_by_path {
-                    words.push(compact.get(from..at).unwrap_or_default().to_owned());
-                }
-                start = None;
-            }
-            _ => {}
-        }
-    }
-    words.iter().any(|word| {
-        let tail = format!("::{word}");
-        !paths.0.contains(word) && paths.0.iter().any(|path| path.ends_with(&tail))
-    })
-}
 
 /// 注釈の中身 (`fn(a, (b, c)) -> d` か `fn[n: int](..)` の字句の列) の、最初の深さ 0 の括弧の中の引数の数。
 /// 括弧・角括弧・波括弧・山括弧 (`->` の `>` は除く) の中の `,` は数えない。括弧が無ければ `None`。
@@ -474,6 +445,10 @@ pub fn flux_signed(repo: &Repo, report: &mut Report) {
                 report.add(path, *line, format!("`{name}` の篩型の注釈が、関数が道 (`kome::Instant` など) で書いた型を最後の名前だけで書いた (Flux は E0999 「cannot find type」で止まる。関数と同じ道で書く)"));
                 continue;
             }
+            Signed::Length => {
+                report.add(path, *line, format!("`{name}` の篩型の注釈の配列の長さが関数の書いた長さと字面で違う (Flux は E0999 で止まる。関数が定数の名前で書いたなら `_`、数で書いたなら同じ値で書く)"));
+                continue;
+            }
             Signed::Ancestor => {
                 report.add(path, *line, format!("`{name}` の篩型の注釈が型を `super::super::` から辿って書いた (Flux は解けず「not found in this scope」で止まる。`use` で入れた名前で書く)"));
                 continue;
@@ -556,8 +531,13 @@ fn ancestor_path(repo: &mut Repo) {
     repo.append("crates/sake-guestmem/src/lib.rs", "\nmod added_outer {\n    pub struct Held(pub u64);\n    mod added_inner {\n        /// 足した関数。\n        ///\n        /// 篩型で絞らない: 足した関数\n        #[flux_rs::spec(fn(&super::super::added_outer::Held) -> u64)]\n        pub const fn added_with_ancestor_path(held: &super::super::added_outer::Held) -> u64 {\n            held.0\n        }\n    }\n}\n");
 }
 
+/// 関数が定数名で書いた配列の長さを、注釈が数で書く。
+fn literal_length(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\nconst ADDED_WIDTH: usize = 4;\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn(&[u32; 4]) -> bool)]\npub const fn added_with_literal_length(fields: &[u32; ADDED_WIDTH]) -> bool {\n    fields[0] == 0\n}\n");
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 10] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, tuple_spread, unqualified_type, ancestor_path];
+pub(crate) const BREAKS: [fn(&mut Repo); 11] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, tuple_spread, unqualified_type, ancestor_path, literal_length];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
@@ -602,11 +582,17 @@ fn spelled(now: kome::Instant) -> u64 { 0 }
 /// 篩型で絞らない: 時刻のまま。
 #[flux_rs::spec(fn(super::super::Clock) -> u64)]
 fn climbed(now: super::super::Clock) -> u64 { 0 }
+/// 篩型で絞らない: 写すだけ。
+#[flux_rs::spec(fn(&[u32; 15]) -> bool)]
+fn literal(fields: &[u32; FIELDS]) -> bool { true }
+/// 篩型で絞らない: 写すだけ。
+#[flux_rs::spec(fn(&[u32; _]) -> bool)]
+fn wildcard(fields: &[u32; FIELDS]) -> bool { true }
 ").unwrap();
         let mut functions = Functions::default();
         functions.aliases.insert("RegBits".to_owned());
         functions.visit_file(&file);
         let names: Vec<(&str, Signed)> = functions.found.iter().map(|(name, _, signed)| (name.as_str(), *signed)).collect();
-        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes), ("short", Signed::Unqualified), ("spelled", Signed::Yes), ("climbed", Signed::Ancestor)]);
+        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes), ("short", Signed::Unqualified), ("spelled", Signed::Yes), ("climbed", Signed::Ancestor), ("literal", Signed::Length), ("wildcard", Signed::Yes)]);
     }
 }

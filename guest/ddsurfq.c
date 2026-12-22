@@ -48,7 +48,7 @@ static void **slot_table(SURFACE *s) {
     return *(void ***)s;
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -217,5 +217,5 @@ int WINAPI entry(void) {
     line("enumattach", (DWORD)s1->vtbl->enum_attached_surfaces(s1, NULL, NULL));
 
     ExitProcess(42);
-    return 42;
+    ExitProcess(42);
 }

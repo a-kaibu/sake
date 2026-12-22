@@ -23,14 +23,14 @@ mod fetch;
 mod untouched;
 mod table;
 mod through;
-use through::wanted;
+use self::through::wanted;
 mod strings;
 mod tlbs;
 mod pieces;
 mod privatize;
 mod copied;
-use pieces::pieces_of;
-use tlbs::Tlbs;
+use self::pieces::pieces_of;
+use self::tlbs::Tlbs;
 
 /// 実体の内容と、実体の頁ごとの書き込みの世代 (翻訳したコードの書き換えの検出に使う)。
 pub struct Backings {

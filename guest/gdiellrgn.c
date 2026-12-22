@@ -35,7 +35,7 @@ static void data(const char *tag, HGDIOBJ rgn) {
     }
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     line("gdiellrgn: start", 1);
 
@@ -66,5 +66,5 @@ int WINAPI entry(void) {
     line("null", (DWORD)(CreateEllipticRgn(0, 0, 0, 6) != 0));
 
     line("gdiellrgn: end", 1);
-    return 42;
+    ExitProcess(42);
 }

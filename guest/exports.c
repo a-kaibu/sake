@@ -7,11 +7,15 @@
 
 IMPORT HANDLE WINAPI LoadLibraryA(const char *name);
 
+/* 後から測る DLL は別のゲスト (guest/exportsux.c) が名前と DLL の並びを決めてこのファイルを読み込む。 */
+#ifndef EXPORTS_NAME
+#define EXPORTS_NAME "exports"
 static const char *const dlls[] = {
     "kernel32.dll", "kernelbase.dll", "user32.dll", "gdi32.dll", "advapi32.dll", "ole32.dll", "oleaut32.dll",
     "shell32.dll", "winmm.dll", "dsound.dll", "ddraw.dll", "version.dll", "mpr.dll", "comctl32.dll", "imm32.dll",
     "kernel.appcore.dll", "combase.dll", "ntdll.dll", "shlwapi.dll", "gdiplus.dll",
 };
+#endif
 
 static DWORD at(const unsigned char *base, DWORD offset) {
     const unsigned char *p = base + offset;
@@ -46,10 +50,10 @@ static void names_of(const char *dll) {
 void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("exports: start\r\n");
+    put(EXPORTS_NAME ": start\r\n");
     for (i = 0; i < sizeof dlls / sizeof dlls[0]; i++) {
         names_of(dlls[i]);
     }
-    put("exports: end\r\n");
+    put(EXPORTS_NAME ": end\r\n");
     ExitProcess(42);
 }

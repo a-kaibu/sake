@@ -46,9 +46,9 @@ mod idct;
 
 use crate::win::cases::Oleaut32Case;
 use Refusal::{Invariant, Unsupported};
-use bits::{Bits, Huffman, extend};
-use color::{Plane, Sampling, colors};
-use idct::idct;
+use self::bits::{Bits, Huffman, extend};
+use self::color::{Plane, Sampling, colors};
+use self::idct::idct;
 
 /// ジグザグの順の位置から区画の中の位置 (jpeg_natural_order)。
 const NATURAL: [u8; BLOCK] = [

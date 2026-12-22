@@ -61,6 +61,30 @@ impl Resources {
         self.entries.keys().any(|(each, _)| each == kind)
     }
 
+    /// 番号 `kind` の種類のただ一つの資源。
+    ///
+    /// # 契約
+    /// - 拒む: その種類の資源が無いか、名前か言語が二つ以上あれば `None`
+    /// - 後: ただ一つの資源の在りか @test(sake::guests verother::the_default_host_matches_windows) @test(sake::guests krkrpaths::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, u16) -> Option<Data>)]
+    pub fn only(&self, kind: u16) -> Option<Data> {
+        let mut found = None;
+        for ((each, _), languages) in self.all() {
+            if *each == Key::Id(kind) {
+                for data in languages {
+                    if found.is_some() {
+                        return None;
+                    }
+                    found = Some(*data);
+                }
+            }
+        }
+        found
+    }
+
     /// 全ての資源 (種類、名前、言語ごとの在りか)。
     ///
     /// # 契約

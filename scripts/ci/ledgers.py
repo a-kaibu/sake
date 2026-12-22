@@ -86,6 +86,31 @@ class Items:
         return "\n\n".join([head, *items]) + "\n"
 
 
+class Table:
+    """Rust の表 (`mark` の行から `];` まで) の、4 文字下げの項目。表の後ろは最後の項目として持つ。並べ替えない。"""
+
+    ordered = False
+
+    def __init__(self, mark, key):
+        self.mark, self.key = mark, key
+
+    def read(self, text):
+        head, mark, rest = text.partition(self.mark)
+        table, end, tail = rest.partition("\n];\n")
+        if not end:
+            raise ValueError(f"表が無い: {self.mark.strip()}")
+        rows = [row for row in re.split(r"(?m)^(?=    [^ }])", table + "\n") if row]
+        return head + mark, [*((self.key(row), row) for row in rows), ("];", end[1:] + tail)]
+
+    def write(self, head, rows):
+        return head + "".join(rows)
+
+
+def rule_key(row):
+    found = re.search(r'\bid: "([^"]+)"', row)
+    return found[1] if found else row.strip()
+
+
 # 道筋の形 -> 読み方。guests.toml の並びは意味を持つ (Windows の実機で動かす順) ので、並べ替えず、足した所に入れる。
 LEDGERS = {
     "docs/apis.toml": Blocks("[[api]]", api_key),
@@ -94,6 +119,7 @@ LEDGERS = {
     "docs/proofs.tsv": Lines(lambda line: line.split("\t")[0]),
     "docs/tests.txt": Lines(lambda line: line.strip()),
     "crates/**/proofs.rs": Items(),
+    "crates/sake-lint/src/rules.rs": Table("pub const RULES: &[Rule] = &[\n", rule_key),
     "guest/guests.toml": Blocks("[[guest]]", value("name"), ordered=False),
 }
 # Windows の DLL の取り込みライブラリの元。書き出す DLL を作る .def (並びが書き出しの番号になる) は入れない。

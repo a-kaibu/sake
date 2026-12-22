@@ -29,7 +29,7 @@ use crate::body::Body;
 use crate::compiler::Passes;
 use crate::head::Head;
 use crate::emit::at;
-use layout::Layout;
+use self::layout::Layout;
 
 pub(crate) use crate::ops::{bin, operands, widen};
 

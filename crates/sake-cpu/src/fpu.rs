@@ -9,7 +9,7 @@ use crate::f80::{Class, Exceptions, F80};
 use crate::state::RegBits;
 
 mod lazy;
-pub use lazy::LazyC1;
+pub use self::lazy::LazyC1;
 
 /// 待っている隠していない例外 (#MF のときの状態語): 隠していない例外のフラグと SF。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

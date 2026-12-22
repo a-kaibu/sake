@@ -33,7 +33,7 @@ pub static APIS: [Api; 8] = [
 /// WS_POPUP。
 pub const WS_POPUP: u32 = 0x8000_0000;
 /// WS_VISIBLE。
-const WS_VISIBLE: u32 = 0x1000_0000;
+pub(in crate::win::user32) const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_CLIPSIBLINGS。
 pub const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
 /// WS_CLIPCHILDREN。
@@ -442,13 +442,13 @@ fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<R
         return Err(unsupported(API, User32Case::IndexOutsideMeasured));
     };
     let value = metric.value.cast_unsigned();
-    let (called, sized) = metric_preparation(ctx.dll().metrics, index, role(index))?;
+    let (called, sized) = metric_preparation(ctx.dll().local.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
         (true, Some(_)) => return Err(unsupported(API, User32Case::LastErrorSetupIndex)),
         (false, error) => error,
     };
-    ctx.dll_mut().metrics.finish_metric(index, sized);
+    ctx.dll_mut().local.metrics.finish_metric(index, sized);
     match error {
         Some(error) => ctx.fail(error, value),
         None => Ok(Reply::Return(value)),
@@ -558,7 +558,7 @@ fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (u32, u3
 #[flux_rs::spec(fn(&str, &mut Ctx<User>, At, [u32; 4]) -> Result<Reply, End>)]
 fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
     let insets = insets(api, style, ex_style, menu != 0)?;
-    if ctx.dll_mut().metrics.first(api)? {
+    if ctx.dll_mut().local.metrics.first(api)? {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     grow(ctx, rect, insets)
@@ -722,13 +722,15 @@ pub struct Placement {
     pub overlapped: bool,
     /// WM_GETMINMAXINFO を送り、大きさを追う大きさの範囲に収めるか (重なるウィンドウと、大きさを変える枠のポップアップ)。
     pub min_max: bool,
+    /// WS_VISIBLE で、作り終えたら見せるか (様式 `style` には WS_VISIBLE を入れず、見せるときに足す)。
+    pub visible: bool,
 }
 
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
-/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
+/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -757,13 +759,20 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
         // 足し (guest/popdefault.golden の style)、題名の欄があれば WS_EX_WINDOWEDGE を足す (guest/delphiapp.golden)。
         // 最大化のボタン・大きさを変える枠を足したもの (guest/popsized.golden の maximizable・thick) も同じく WS_EX_WINDOWEDGE を
         // 足し、大きさを変える枠のあるものだけが WM_GETMINMAXINFO を受ける。
+        // WS_VISIBLE は、題名の欄・システムメニュー・最小化のボタンのある大きさの無いポップアップだけを測った (Delphi の
+        // TApplication、guest/createvis.golden: 作る列の後に ShowWindow(SW_SHOW) と同じ列を送る)。
+        let visible = style & WS_VISIBLE != 0;
+        let style = style & !WS_VISIBLE;
         let Some((ex_style, min_max)) = popup_frame(style) else { return Err(unsupported(API, User32Case::OtherThanHiddenPopup)) };
         let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(API, User32Case::PopupDefaultPosition))?;
+        if visible && !visible_popup_measured(style, size) {
+            return Err(unsupported(API, User32Case::UnmeasuredVisiblePopup));
+        }
         let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
-        return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style, rect, overlapped, min_max });
+        return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style, rect, overlapped, min_max, visible });
     };
     let rect = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
-    Ok(Placement { style, ex_style, rect, overlapped, min_max: true })
+    Ok(Placement { style, ex_style, rect, overlapped, min_max: true, visible: false })
 }
 
 /// ポップアップの様式 `style` の拡張の様式と、WM_GETMINMAXINFO を送るか。
@@ -821,17 +830,20 @@ pub const fn is_captioned_popup(style: u32) -> bool {
 /// 大きさを変える枠と最大化のボタンのある重なるウィンドウ (WS_OVERLAPPEDWINDOW と、CreateWindowExA が足す WS_CLIPSIBLINGS)。
 const OVERLAPPED_WINDOW: u32 = WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPSIBLINGS;
 
-/// システムメニューを Windows 実機で測った様式か: 題名の欄のあるポップアップ (guest/delphiapp.golden) と、WS_OVERLAPPEDWINDOW の
-/// 重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても。guest/sysmenuthick.golden)。どちらも項目は同じ 7 つ。
+/// システムメニューを Windows 実機で測った様式か。
+///
+/// 測ったのは題名の欄のあるポップアップ (隠れたもの guest/delphiapp.golden、WS_VISIBLE で作った見えるもの
+/// guest/sysmenuvis.golden) と、WS_OVERLAPPEDWINDOW の隠れた重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても。
+/// guest/sysmenuthick.golden)。どれも項目は同じ 7 つ。
 ///
 /// # 契約
-/// - 後: [`is_captioned_popup`] か、WS_POPUP が無く WS_CLIPCHILDREN の他が WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS なら真 @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
+/// - 後: WS_VISIBLE を除いて [`is_captioned_popup`] か、WS_POPUP が無く WS_CLIPCHILDREN の他が WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS なら真 @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[flux_rs::spec(fn(u32) -> bool)]
 #[must_use]
 pub const fn has_measured_system_menu(style: u32) -> bool {
-    is_captioned_popup(style) || (style & WS_POPUP == 0 && style & !WS_CLIPCHILDREN == OVERLAPPED_WINDOW)
+    is_captioned_popup(style & !WS_VISIBLE) || (style & WS_POPUP == 0 && style & !WS_CLIPCHILDREN == OVERLAPPED_WINDOW)
 }
 
 /// WM_GETMINMAXINFO の答え `info` (MINMAXINFO の 40 バイト) の追う大きさの範囲に収めた長方形 `rect`。
@@ -855,7 +867,7 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
 
 pub mod dialog;
 mod styles;
-pub use styles::overlapped_style;
+pub use self::styles::{overlapped_style, visible_popup_measured};
 
 #[cfg(kani)]
 mod proofs;
