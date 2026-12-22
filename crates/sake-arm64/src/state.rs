@@ -285,6 +285,21 @@ pub struct Reservation {
     pub span: Span,
 }
 
+/// 番地 `at` の、CPU が見る番地。
+///
+/// 上の 8 ビット (札) は番地の選び方に使われず、読み書きする番地でもレジスタから飛ぶ先でも除かれる: Linux も macOS も、利用者の番地に
+/// この動き (TCR_EL1 の TBI0) を選ぶ。レジスタの値には札が残る。
+///
+/// # 契約
+/// - 後: ビット 55 が 0 (利用者の番地) なら上の 8 ビットを 0 にした番地、1 (OS の番地) なら `at` @kani(tags_are_not_part_of_an_address)
+///
+/// 篩型で絞らない: 番地は全てのビットの並び
+#[flux_rs::spec(fn(u64) -> u64)]
+#[must_use]
+pub const fn untagged(at: u64) -> u64 {
+    if at & 1 << 55 == 0 { at & 0x00FF_FFFF_FFFF_FFFF } else { at }
+}
+
 /// 一つのスレッドの CPU の状態 (EL0 から見えるもの)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cpu {

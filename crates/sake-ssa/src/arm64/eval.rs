@@ -1,6 +1,6 @@
 //! Arm64 のブロックの実行の、CPU ごとに違う所 ([`crate::eval::wide`])。
 
-use sake_arm64::Cpu;
+use sake_arm64::{Cpu, untagged};
 use sake_isa::{Addr64, Bus};
 
 use crate::eval::wide::{Done, Guest, Values};
@@ -34,7 +34,7 @@ impl Guest for Arm64 {
             Effect::Load { size, addr } => {
                 let mut bytes = [0u8; 8];
                 let len = usize::try_from(size.span().bytes()).map_err(|_| BROKEN)?;
-                match bus.load(Addr64::new(values.word(addr)?), bytes.get_mut(..len).ok_or(BROKEN)?) {
+                match bus.load(Addr64::new(untagged(values.word(addr)?)), bytes.get_mut(..len).ok_or(BROKEN)?) {
                     Ok(()) => Done::Word(u64::from_le_bytes(bytes)),
                     Err(_) => Done::Left,
                 }
@@ -51,7 +51,7 @@ impl Guest for Arm64 {
                 };
                 let bytes = (u128::from(high).wrapping_shl(64) | u128::from(low)).to_le_bytes();
                 let len = usize::try_from(data.bytes()).map_err(|_| BROKEN)?;
-                let addr = values.word(addr)?;
+                let addr = untagged(values.word(addr)?);
                 match bus.store(Addr64::new(addr), bytes.get(..len).ok_or(BROKEN)?) {
                     Ok(()) => Done::Wrote(addr, data.bytes()),
                     Err(_) => Done::Left,
@@ -72,7 +72,7 @@ impl Guest for Arm64 {
     #[flux_rs::spec(fn<V>(&Cpu, State, &V) -> Result<Cpu, Refused>)]
     fn after<V: Values>(entry: &Cpu, state: State, values: &V) -> Result<Cpu, Refused> {
         let mut cpu = with_words(entry, |input| state.of(input).and_then(|new| values.word(new).ok())).ok_or(BROKEN)?;
-        cpu.pc = values.word(state.pc)?;
+        cpu.pc = untagged(values.word(state.pc)?);
         Ok(cpu)
     }
 

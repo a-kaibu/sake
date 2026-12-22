@@ -181,9 +181,10 @@ class Tests(Case):
 
     def test_without_a_table_or_with_a_changed_tool_everything_runs(self):
         self.assertIsNone(affected.select_tests(self.change({"README.md": "x"}), None))
-        for path in ("Cargo.lock", "rust-toolchain.toml", "scripts/ci/test.sh", "scripts/ci/affected.py"):
+        for path in ("Cargo.lock", "rust-toolchain.toml", "scripts/ci/test.sh"):
             with self.subTest(path):
                 self.assertIsNone(self.picked({path: "x"}))
+        self.assertEqual(self.picked({"scripts/ci/affected.py": "x"}), set())
 
     def test_settings_that_only_add_do_not_select_everything(self):
         self.commit({"Cargo.toml": WORKSPACE, "Cargo.lock": LOCK})
@@ -263,8 +264,9 @@ class Others(Case):
 
     def test_every_job_has_an_answer(self):
         names = set(affected.jobs(None, None, None))
-        for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "trials", "kani", "flux"}),
-                              ({"crates/sake-cpu/src/lib.rs": "x"}, {"test", "trials", "cross", "oracle", "bench", "kani", "flux"}),
+        for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux"}),
+                              ({"crates/sake-cpu/src/lib.rs": "x"}, {"test", "oracle", "kani", "flux"}),
+                              ({"docs/trial-bench/a.tsv": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross"}), ({"docs/bench.json": "x"}, {"bench"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"})):
             with self.subTest(files):
                 change = self.change(files)

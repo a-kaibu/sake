@@ -5,7 +5,7 @@ use crate::alu::{
 };
 use crate::bits::{low32, wide};
 use crate::inst::{AddSub, Branch, CompareWith, Data, Extend, FieldFill, JumpKind, Logic, MoveWide, Operand, Otherwise, SetFlags};
-use crate::state::{Cpu, Gpr, Index, Nzcv, Size};
+use crate::state::{Cpu, Gpr, Index, Nzcv, Size, untagged};
 
 /// 二つ目のオペランドの値。
 ///
@@ -184,7 +184,7 @@ pub(super) fn branch(cpu: &mut Cpu, inst: Branch) {
         Branch::Test { nonzero, rt, bit, offset } => {
             ((cpu.get(rt).wrapping_shr(bit) & 1 == 1) == nonzero, cpu.pc.wrapping_add(offset), false)
         }
-        Branch::Register { kind, rn } => (true, cpu.get(rn), kind == JumpKind::Call),
+        Branch::Register { kind, rn } => (true, untagged(cpu.get(rn)), kind == JumpKind::Call),
     };
     if link {
         cpu.set(Gpr::X(Index::LR), Size::X, next);

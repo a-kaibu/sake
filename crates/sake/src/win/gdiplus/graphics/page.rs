@@ -134,7 +134,7 @@ impl Page {
 ///
 /// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn(Real) -> i32)]
-fn first_pixel(at: Real) -> i32 {
+pub(in crate::win::gdiplus) fn first_pixel(at: Real) -> i32 {
     raised((at * FINE).to_int().cast_signed())
 }
 

@@ -132,3 +132,18 @@ fn a_misaligned_pc_stops_before_reading() {
     let mut cpu = Cpu::new(2);
     assert_eq!(step(&mut cpu, &mut Flat::new(&[])), Err(Exit::Trap(Trap::PcAlignment)));
 }
+
+/// 上の 8 ビットの札は、読み書き・書き戻し・飛ぶ先のどれでも、メモリの番地と PC に現れない。レジスタには残る。
+#[test]
+fn tags_reach_neither_memory_nor_the_pc() {
+    // str x1, [x0], #8; ldr x2, [x3]; blr x4
+    let mut bus = Flat::new(&[0xF800_8401, 0xF940_0062, 0xD63F_0080]);
+    let mut cpu = Cpu::new(0);
+    let tag = 0xA5 << 56;
+    cpu.set(x(0), Size::X, tag | 0x100);
+    cpu.set(x(1), Size::X, 77);
+    cpu.set(x(3), Size::X, 0x3C << 56 | 0x100);
+    cpu.set(x(4), Size::X, tag | 0x40);
+    assert_eq!(run(&mut cpu, &mut bus, None, 3), Ran { exit: Exit::Budget, steps: 3 });
+    assert_eq!((cpu.get(x(0)), cpu.get(x(2)), cpu.get(x(30)), cpu.pc), (tag | 0x108, 77, 12, 0x40));
+}
