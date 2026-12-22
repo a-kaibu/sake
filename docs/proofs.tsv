@@ -254,10 +254,10 @@ dwrite_match_split	7	五つの要素の全ての大小の並び
 dwrite_name_copy	1	全ての 32 ビットの長さと大きさ
 dwrite_name_lengths	1	全ての usize の長さ
 dwrite_names_alike	4	ASCII の二文字の全ての名前の組
+dwrite_natural_modes	5	0 より大きく 100 より小さい全ての画素の数
 dwrite_params_answers	1	七つの値の全ての 32 ビットの語と八つの方法
 dwrite_params_ids	17	全ての 128 ビットの IID
 dwrite_params_ranges	1	七つの値の全ての 32 ビットの語と二つの並び
-dwrite_natural_modes	5	0 より大きく 100 より小さい全ての画素の数
 dwrite_recommended_modes	6	全ての 32 ビットの設定・測り方と、分かれ目の両側と数でない値の画素の数
 dwrite_rounding	1	全ての有限の単精度の値
 dwrite_row_index	1	三つの要素と全ての 32 ビットの番号
