@@ -73,7 +73,7 @@ fn d2d_ramp_places() {
 
 /// 全てのバイトの二つの色と全ての重み: 重み 0 は初めの色の 256 倍で、混ぜた色は二つの色の 256 倍の間にあり、同じ色を混ぜても変わらない。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(5)]
 fn d2d_weighted_sums() {
     let (from, to, weight): (u8, u8, u8) = (kani::any(), kani::any(), kani::any());
     let [first, last] = [from, to].map(u32::from);

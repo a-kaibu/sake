@@ -4,7 +4,7 @@ use super::*;
 
 /// 16 ビットの全ての三点: 二点を入れ替えれば符号が変わり、回して始めの点を変えても同じ。時計回りの直角三角形は正。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(7)]
 fn d2d_tile_turns() {
     let points: [i8; 6] = kani::any();
     let [a, b, c, d, e, f] = points.map(i32::from);

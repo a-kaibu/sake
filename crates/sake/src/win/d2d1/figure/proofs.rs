@@ -43,7 +43,7 @@ fn d2d_ordered_rectangles() {
 
 /// 整数の縁の長方形と全ての半径: 辺の半分より大きい半径だけが辺の半分になる。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(3)]
 fn d2d_radii_fit_sides() {
     let sides: [u8; 2] = kani::any();
     let [across, down] = sides.map(|side| Real::from_int(i32::from(side)));
@@ -58,7 +58,7 @@ fn d2d_radii_fit_sides() {
 /// 1/16 画素の格子の上の点と、その間の点: 格子の上の点は、画素ごとの決まりでは半画素引いた格子の点、引いてあればそのままの格子の点になり、滑らかな決まりの
 /// 二つは同じ番号になる。間の点は次の格子の点と同じ。
 #[kani::proof]
-#[kani::unwind(3)]
+#[kani::unwind(9)]
 fn d2d_grid_points() {
     let whole: i16 = kani::any();
     let step = i32::from(whole);

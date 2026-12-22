@@ -5,7 +5,7 @@ use super::*;
 /// 全ての 128 ビットの数: 32 ビットに入る数はそのまま、他は近い方の端になる。大きさは、最小の数を除いて負でなく、符号によらない。桁を上げてから下げれば
 /// 元の数で、下げた数は元の数を超えない。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(4)]
 fn d2d_fine_narrows() {
     let value: Fine = kani::any();
     let narrow = i128::from(value.narrow());
