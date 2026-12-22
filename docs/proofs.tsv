@@ -190,6 +190,7 @@ performance_count_tracks_the_clock	1	飽和しない全ての u64 ナノ秒。�
 performance_frequency_is_one_second_of_ticks	1	定数。周波数 × 1 刻みのナノ秒が 1 秒で、書くバイト列が 10000000 であること
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。
 printf_fill_and_refusal	1	fill_of の任意の書式と長さ、integer_unmeasured の任意の書式と整数の種類と u32 の値。
+priority_thread_of	4	全ての番号のスレッドと、コンソール・プロセス・トークン
 proc_lookup_decision	1	lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
 processor_feature_rules	2	present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
 processor_level_revision	1	level_and_revision の全 u32 の CPUID 署名。系列とモデル・ステッピングの組み立て。
@@ -285,6 +286,7 @@ user_framed_call	1	見え方・形の全ての組と全ての表示の指定
 user_framed_show	1	三つの真偽の全ての組
 user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
+user_icon_destroyed	1	全ての使われ方と印
 user_icon_kind	1	全ての u32 の語
 user_icon_sized	1	全ての i32 の幅と高さ
 user_iconic_answer	1	任意の様式。ウィンドウの表の探索を除く

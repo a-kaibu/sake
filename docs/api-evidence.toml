@@ -958,6 +958,12 @@ kani = "event_mark_counts"
 domain = "SetEvent と ResetEvent の置く数 (2 つの変え方)。ハンドルの見分けと待ちは guest/resetevent.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!ResumeThread", "kernel32!SetThreadPriority"]
+clauses = []
+kani = "priority_thread_of"
+domain = "ハンドルの指すスレッドの判定"
+
+[[check]]
 apis = ["kernel32!SetCurrentDirectoryW", "kernel32!RemoveDirectoryW"]
 clauses = []
 kani = "folders_wide_errors"
@@ -1581,6 +1587,12 @@ apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_style_change_asks"
 domain = "WM_STYLECHANGED の既定の処理がアイコンを尋ねるか"
+
+[[check]]
+apis = ["user32!DestroyIcon"]
+clauses = []
+kani = "user_icon_destroyed"
+domain = "CreateIcon のアイコンの DestroyIcon の答え"
 
 [[check]]
 apis = ["user32!DestroyWindow"]

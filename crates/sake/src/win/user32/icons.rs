@@ -344,15 +344,31 @@ fn create_icon(ctx: &mut Ctx<'_, '_, User>, (_instance, width, height, planes, b
 #[flux_rs::spec(fn(&mut User, Hcursor, bool) -> Result<Reply, User32Case>)]
 fn destroy_created(user: &mut User, handle: Hcursor, held: bool) -> Result<Reply, User32Case> {
     let usage = super::class::icon::usage(user, handle)?;
-    if held && (usage != Usage::Shown || user.cursors.held(handle) != Some(true)) {
-        return Err(User32Case::DestroyedClassIcon);
-    }
+    let (gone, keep) = destroyed(usage, held.then(|| user.cursors.held(handle) == Some(true)))?;
     let cursors = &mut user.cursors;
     cursors.release(handle);
-    if !held && usage == Usage::Shown {
+    if keep {
         cursors.hold(handle);
     }
-    Ok(Reply::Return(if held || usage == Usage::Free { TRUE } else { FALSE }))
+    Ok(Reply::Return(if gone { TRUE } else { FALSE }))
+}
+
+/// CreateIcon のアイコンの DestroyIcon の答え (TRUE か) と、まだ覚えておくか。`held` は、クラスが使ううちに一度 DestroyIcon したもの
+/// なら、その後にウィンドウを作ったか。
+///
+/// # 契約
+/// - 拒む: 一度 DestroyIcon したアイコンで、小さいアイコンを作ったクラスが使わないか、その後にウィンドウを作っていない (Windows で測っていない) ならその場合
+/// - 後: クラスが使わなければ TRUE、使えば FALSE。覚えておくのは、小さいアイコンを作ったクラスが使う最初の DestroyIcon だけ。次のウィンドウの後の二度目は TRUE @kani(user_icon_destroyed)
+///
+/// 篩型で絞らない: 使われ方はどれでも (表を引くだけ)
+#[flux_rs::spec(fn(Usage, Option<bool>) -> Result<(bool, bool), User32Case>)]
+pub(super) const fn destroyed(usage: Usage, held: Option<bool>) -> Result<(bool, bool), User32Case> {
+    match (usage, held) {
+        (Usage::Free, None) | (Usage::Shown, Some(true)) => Ok((true, false)),
+        (Usage::Registered, None) => Ok((false, false)),
+        (Usage::Shown, None) => Ok((false, true)),
+        (Usage::Free | Usage::Registered, Some(_)) | (Usage::Shown, Some(false)) => Err(User32Case::DestroyedClassIcon),
+    }
 }
 
 /// # 契約

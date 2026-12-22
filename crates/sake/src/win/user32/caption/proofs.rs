@@ -1,4 +1,4 @@
-//! アイコンの種類・ウィンドウのアイコンの覚え・様式の変化が尋ねる条件・CreateIcon の大きさの Kani の検証。
+//! アイコンの種類・ウィンドウのアイコンの覚え・様式の変化が尋ねる条件・CreateIcon の大きさ・DestroyIcon の答えの Kani の検証。
 
 use crate::win::error::WinError;
 
@@ -91,4 +91,26 @@ fn user_accept_files_style() {
     let bit = crate::win::user32::caption::WS_EX_ACCEPTFILES;
     assert_eq!(new & !bit, old & !bit);
     assert_eq!(new & bit != 0, accept);
+}
+
+/// DestroyIcon の答え: クラスの使わないアイコンだけが初めから TRUE、覚えておくのは小さいアイコンを作ったクラスの最初の一度だけで、
+/// ウィンドウを作った後の二度目は TRUE、他の二度目は拒む。全ての使われ方。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_icon_destroyed() {
+    use crate::win::user32::class::icon::Usage;
+    let usage = match kani::any::<u8>() % 3 {
+        0 => Usage::Free,
+        1 => Usage::Registered,
+        _ => Usage::Shown,
+    };
+    let held: Option<bool> = kani::any();
+    match crate::win::user32::icons::destroyed(usage, held) {
+        Ok((gone, keep)) => {
+            assert_eq!(gone, usage == Usage::Free || held.is_some());
+            assert_eq!(keep, usage == Usage::Shown && held.is_none());
+            assert!(held.is_none() || (usage == Usage::Shown && held == Some(true)));
+        }
+        Err(_) => assert!(held == Some(false) || (held.is_some() && usage != Usage::Shown)),
+    }
 }

@@ -94,6 +94,14 @@
 
 - 書式は wsprintfA と同じで、引数を渡した番地から 4 バイトずつ読む。最後のエラーは変えない。
 
+## ウィンドウのアイコンと CreateIcon・DestroyIcon (guest/seticon・iconown・wizform.golden、808、2026-12-22、3 回同じ、体験版 c02c)
+
+- WM_SETICON は種類 (ICON_SMALL・ICON_BIG) ごとの前のアイコンを返す。小さいアイコンを置いていないウィンドウの大きいアイコンが替わると、大きいアイコンから小さいアイコンを作り、WM_GETICON は ICON_SMALL2 だけがそれを答える。
+- 作るときの最後のエラーは、標準のアイコンが 6、資源のアイコンが 0、CreateIcon のアイコンは変えない。アイコンでない値と壊したアイコンからは作らず、変えない。同じ大きいアイコンの置き直しは作り直さない。
+- 枠の変化が送る WM_GETICON は、WM_SETICON の後にもう一度送られ、0 でない答えで止まる。
+- CreateIcon は幅か高さが 0 なら 0x57、負の幅 (-16) は最後のエラーを変えずに NULL。DestroyIcon は作ったアイコンに TRUE、壊したものとでたらめな値に FALSE と 0x57A。
+- CreateIcon はプロセスで最初の GetSystemMetrics の準備を共にしない (guest/oncecreateicon.golden)。
+
 ## ウィンドウのタイマの番号 0 (guest/timerzero.golden、808、2026-12-21)
 
 - SetTimer(ウィンドウ, 0, ..) は成功して 1 を返す (番号 7 なら 7)。タイマは番号 0 のまま置かれ、WM_TIMER の wParam は 0、lParam は TIMERPROC (無ければ 0)、hwnd はそのウィンドウ。
@@ -107,6 +115,13 @@
 - メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの ShowWindow(SW_SHOWDEFAULT) は、メニューの行のあるウィンドウ (guest/showframed.golden) と同じ列から WM_UAHINITMENU を除いたもの。WM_NCACTIVATE の既定の処理が WM_GETICON を三つ送る (ウィンドウで最初の尋ね)。答えは 0、最後のエラーは 0。
 - 808 の IME の振る舞い (WM_IME_SETCONTEXT が WM_IME_NOTIFY を送らず、WM_SETFOCUS・WM_NCPAINT・WM_ERASEBKGND で最後のエラーが 2) は CI の Windows と違うので、golden は CI の振る舞い (他の golden と同じ) に合わせた。
 - MoveWindow(0x1234, ..) は 808 の他のプロセスのウィンドウを指したかもしれない (Windows は HWND の下の 16 ビットで引く) ので golden に入れていない。
+
+## クラスのアイコン (guest/iconclass.golden、808、2026-12-22、3 回同じ (sha256 aafd9446…、25229 バイト)、体験版 c02c)
+
+- 小さいアイコンを渡さなかったクラスは、最初のウィンドウ (重なるウィンドウもポップアップも) を作るときに一度だけ小さいアイコンを作る。最後のエラーは WM_SETICON と同じ (標準の七つは 6、資源は 0、CreateIcon は変えない)。二つ目からのウィンドウと、hIconSm を渡したクラスは変えない。
+- 登録の後、ウィンドウを作る前に壊したアイコン (DestroyIcon は 0、最後のエラーは変えない) のクラスは、どのウィンドウも 0x57A で始まる。小さいアイコンを作った後に壊した (同じく 0) クラスは変わらず作れ、その後の二度目の DestroyIcon は 1。
+- 壊したアイコンと 0x1234 の hIcon の RegisterClassExA は 0 と 0x57。
+- SetClassLongA(GCL_HICON) はその場で小さいアイコンを作り直す (標準は 6、資源は 0、CreateIcon と NULL は変えない)。同じアイコンは変えない。後のウィンドウは作り直さない。
 
 ## クラスのメニュー (guest/classmenu.golden は CI の Windows、guest/popmenu.golden、guest/classnomenu.golden は 808、2026-12-20)
 
@@ -134,6 +149,13 @@
 - hwnd が NULL の CB_GETLBTEXT と LB_GETTEXT は、最後のエラーが ERROR_INVALID_WINDOW_HANDLE で TRUE を返し、何も積まない。
 - 0x3C は ERROR_ACCESS_DENIED、0x11B は ERROR_INVALID_MESSAGE、WM_GESTURE (0x119) は NULL の lParam に ERROR_INVALID_PARAMETER。
 - ポインター・タッチ (0x230-0x257)、DWM と拡大率 (0x2E0-0x349)、DDE (0x3E0-0x3FF) は、でたらめな lParam での全番号の試しが実機のプロセスを STATUS_HEAP_CORRUPTION で落としたので測っていない。
+
+## スクロールバーの範囲と隠れたウィンドウの SetWindowPos (guest/scrollbars・wizform.golden、808、2026-12-22、体験版 c02c)
+
+- ページが最大と最小の差以下のバーが様式 (WS_HSCROLL・WS_VSCROLL) に現れ、クライアントを 17 縮める。様式が変われば枠を変える列 (0x46・0x83・0x47・0x05) を送る。
+- どちらのバーも動かせなければ 0x5A7 (ERROR_NO_SCROLLBARS)。覚えの無い GetScrollInfo は何も書かずに FALSE と 0x5A7。
+- バーの見えないまま枠を変えなかった SetScrollInfo の次の SetScrollInfo と、最後のバーを消した SetScrollInfo は最後のエラーを 0 にする。他は変えない。
+- 隠れた題名の欄のあるウィンドウの SetWindowPos (0x14) は、大きさだけが変われば WM_WINDOWPOSCHANGED の旗に SWP_NOMOVE と SWP_NOCLIENTMOVE が付く。
 
 ## ダイアログと最後のエラー・像の Static (guest/oncedialog.golden・guest/dialog.golden の image、CI の Windows、2026-12-20)
 
@@ -262,25 +284,3 @@
 - 題名の欄のあるメニューの無いウィンドウへの WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) はウィンドウごとに一度だけ。枠の変化 (DrawMenuBar・SetMenu・SWP_FRAMECHANGED)、DefWindowProcA(WM_NCACTIVATE)、DefWindowProcA(WM_STYLECHANGED) のうち最初のものが送り、後のものは送らない (WM_NCACTIVATE の後の DrawMenuBar、DragAcceptFiles の後の WM_NCACTIVATE・DrawMenuBar は WM_GETICON を送らない)。
 - 最後のエラーを 0 にするのはプロセスで最初の一度だけで、どの呼び出しが尋ねたかによらない (最初のウィンドウの WM_STYLECHANGED が 0 にした後は、別のウィンドウの最初の DrawMenuBar も 1234 のまま)。
 - DefWindowProcA(WM_STYLECHANGED) は様式が変わらなければ何も送らない。拡張様式が変わった、まだ尋ねていない隠れたウィンドウで WM_GETICON を送る。
-
-## ウィンドウのアイコンと CreateIcon・DestroyIcon (guest/seticon・iconown・wizform.golden、808、2026-12-22、3 回同じ、体験版 c02c)
-
-- WM_SETICON は種類 (ICON_SMALL・ICON_BIG) ごとの前のアイコンを返す。小さいアイコンを置いていないウィンドウの大きいアイコンが替わると、大きいアイコンから小さいアイコンを作り、WM_GETICON は ICON_SMALL2 だけがそれを答える。
-- 作るときの最後のエラーは、標準のアイコンが 6、資源のアイコンが 0、CreateIcon のアイコンは変えない。アイコンでない値と壊したアイコンからは作らず、変えない。同じ大きいアイコンの置き直しは作り直さない。
-- 枠の変化が送る WM_GETICON は、WM_SETICON の後にもう一度送られ、0 でない答えで止まる。
-- CreateIcon は幅か高さが 0 なら 0x57、負の幅 (-16) は最後のエラーを変えずに NULL。DestroyIcon は作ったアイコンに TRUE、壊したものとでたらめな値に FALSE と 0x57A。
-- CreateIcon はプロセスで最初の GetSystemMetrics の準備を共にしない (guest/oncecreateicon.golden)。
-
-## クラスのアイコン (guest/iconclass.golden、808、2026-12-22、3 回同じ (sha256 aafd9446…、25229 バイト)、体験版 c02c)
-
-- 小さいアイコンを渡さなかったクラスは、最初のウィンドウ (重なるウィンドウもポップアップも) を作るときに一度だけ小さいアイコンを作る。最後のエラーは WM_SETICON と同じ (標準の七つは 6、資源は 0、CreateIcon は変えない)。二つ目からのウィンドウと、hIconSm を渡したクラスは変えない。
-- 登録の後、ウィンドウを作る前に壊したアイコン (DestroyIcon は 0、最後のエラーは変えない) のクラスは、どのウィンドウも 0x57A で始まる。小さいアイコンを作った後に壊した (同じく 0) クラスは変わらず作れ、その後の二度目の DestroyIcon は 1。
-- 壊したアイコンと 0x1234 の hIcon の RegisterClassExA は 0 と 0x57。
-- SetClassLongA(GCL_HICON) はその場で小さいアイコンを作り直す (標準は 6、資源は 0、CreateIcon と NULL は変えない)。同じアイコンは変えない。後のウィンドウは作り直さない。
-
-## スクロールバーの範囲と隠れたウィンドウの SetWindowPos (guest/scrollbars・wizform.golden、808、2026-12-22、体験版 c02c)
-
-- ページが最大と最小の差以下のバーが様式 (WS_HSCROLL・WS_VSCROLL) に現れ、クライアントを 17 縮める。様式が変われば枠を変える列 (0x46・0x83・0x47・0x05) を送る。
-- どちらのバーも動かせなければ 0x5A7 (ERROR_NO_SCROLLBARS)。覚えの無い GetScrollInfo は何も書かずに FALSE と 0x5A7。
-- バーの見えないまま枠を変えなかった SetScrollInfo の次の SetScrollInfo と、最後のバーを消した SetScrollInfo は最後のエラーを 0 にする。他は変えない。
-- 隠れた題名の欄のあるウィンドウの SetWindowPos (0x14) は、大きさだけが変われば WM_WINDOWPOSCHANGED の旗に SWP_NOMOVE と SWP_NOCLIENTMOVE が付く。

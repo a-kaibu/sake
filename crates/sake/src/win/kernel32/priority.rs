@@ -16,6 +16,9 @@ use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
+#[cfg(kani)]
+mod proofs;
+
 /// スレッドの疑似ハンドルと優先度の関数。
 pub static APIS: [Api; 4] = [
     api!(Kernel32, "ResumeThread", resume_thread),
@@ -99,13 +102,25 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
     if handle == CURRENT_PROCESS {
         return Err(unsupported(api, Kernel32Case::CurrentProcessPseudoHandle));
     }
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Thread(id)) => Ok(ctx.core().records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
-        Some(Object::ChildThread(_)) => Err(unsupported(api, Kernel32Case::ChildThreadHandle)),
-        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
-            Ok(Aimed::NotThread)
-        }
+    let object = ctx.core().handles.get(Handle(handle));
+    let thread = object.map_or(Ok(None), |object| thread_of(&object)).map_err(|case| unsupported(api, case))?;
+    Ok(thread.map_or(Aimed::NotThread, |id| ctx.core().records.thread(id).map_or(Aimed::Exited, Aimed::Live)))
+}
+
+/// ハンドルの指すもの `object` がこのプロセスのスレッドなら、その番号。
+///
+/// # 契約
+/// - 拒む: 子のプロセスのスレッドとレジストリのキー (Windows で測っていない) ならその場合
+/// - 後: スレッドなら番号、他は `None` @kani(priority_thread_of)
+///
+/// 篩型で絞らない: 指すものはどの種類でも (種類を見るだけ)
+#[flux_rs::spec(fn(&Object) -> Result<Option<u32>, Kernel32Case>)]
+const fn thread_of(object: &Object) -> Result<Option<u32>, Kernel32Case> {
+    match object {
+        Object::Thread(id) => Ok(Some(*id)),
+        Object::ChildThread(_) => Err(Kernel32Case::ChildThreadHandle),
+        Object::Key(_) => Err(Kernel32Case::RegistryKeyHandle),
+        Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) => Ok(None),
     }
 }
 
