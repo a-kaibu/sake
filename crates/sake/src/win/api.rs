@@ -115,11 +115,17 @@ pub enum Dll {
     Wtsapi32,
     /// 視覚のテーマ。
     Uxtheme,
+    /// XInput 1.3。
+    Xinput1_3,
+    /// XInput 1.4。
+    Xinput1_4,
+    /// XInput 9.1.0。
+    Xinput9_1_0,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 37] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::D3d11, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
+    pub const ALL: [Dll; 40] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::D3d11, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -165,6 +171,9 @@ impl Dll {
             Dll::Msacm32 => "msacm32",
             Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
+            Dll::Xinput1_3 => "xinput1_3",
+            Dll::Xinput1_4 => "xinput1_4",
+            Dll::Xinput9_1_0 => "xinput9_1_0",
         }
     }
 
@@ -215,6 +224,9 @@ impl Dll {
             Dll::Msacm32 => &super::msacm32::TABLES,
             Dll::Uxtheme => &super::uxtheme::TABLES,
             Dll::Wtsapi32 => &super::wtsapi32::TABLES,
+            Dll::Xinput1_3 => &super::xinput1_3::TABLES,
+            Dll::Xinput1_4 => &super::xinput1_4::TABLES,
+            Dll::Xinput9_1_0 => &super::xinput9_1_0::TABLES,
         }
     }
 
@@ -363,46 +375,26 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
     module.tables().iter().find_map(|apis| apis.iter().find(|spec| spec.name == name))
 }
 
-/// 序数で import される関数 (モジュール、序数、名前)。序数は Windows の DLL の export の序数と同じ
-/// (NScripter は oleaut32 を、体験版の一つは comctl32 の InitCommonControls を序数だけで import する。guest/commctl.golden)。
+/// Windows の export に名前の無い序数の関数 (モジュール、序数、互換層での名前)。名前のある序数は、測った表
+/// ([`crate::win::exports::by_ordinal`]、guest/ordinals.golden) の名前で引くので、ここに書かない。
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
-    (Dll::Comctl32, 17, "InitCommonControls"),
-    (Dll::Dsound, 1, "DirectSoundCreate"),
-    (Dll::Dsound, 2, "DirectSoundEnumerateA"),
-    (Dll::Dsound, 11, "DirectSoundCreate8"),
-    (Dll::Oleaut32, 2, "SysAllocString"),
-    (Dll::Oleaut32, 4, "SysAllocStringLen"),
-    (Dll::Oleaut32, 5, "SysReAllocStringLen"),
-    (Dll::Oleaut32, 6, "SysFreeString"),
-    (Dll::Oleaut32, 8, "VariantInit"),
-    (Dll::Oleaut32, 9, "VariantClear"),
-    (Dll::Oleaut32, 12, "VariantChangeType"),
-    (Dll::Oleaut32, 418, "OleLoadPicture"),
-    (Dll::Ws2_32, 3, "closesocket"),
-    (Dll::Ws2_32, 5, "getpeername"),
-    (Dll::Ws2_32, 6, "getsockname"),
-    (Dll::Ws2_32, 7, "getsockopt"),
-    (Dll::Ws2_32, 9, "htons"),
-    (Dll::Ws2_32, 10, "ioctlsocket"),
-    (Dll::Ws2_32, 15, "ntohs"),
-    (Dll::Ws2_32, 21, "setsockopt"),
-    (Dll::Ws2_32, 23, "socket"),
-    (Dll::Ws2_32, 111, "WSAGetLastError"),
-    (Dll::Ws2_32, 112, "WSASetLastError"),
-    (Dll::Ws2_32, 115, "WSAStartup"),
-    (Dll::Ws2_32, 116, "WSACleanup"),
+    (Dll::Xinput1_3, 100, "XInputGetStateEx"),
+    (Dll::Xinput1_4, 100, "XInputGetStateEx"),
 ];
 
 /// import の記号 (名前か序数) の関数。
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 名前なら [`find`]、序数なら [`ORDINALS`] の名前の [`find`]。無ければ `None` @test(every_ordinal_names_an_api) @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 後: 名前なら [`find`]、序数なら Windows の export のその序数の名前 (名前の無い序数は [`ORDINALS`] の名前) の [`find`]。無ければ `None` @test(every_ordinal_names_an_api) @test(sake::guests olepicture::the_default_host_matches_windows)
 #[must_use]
 pub fn find_symbol(module: Dll, symbol: &crate::pe::Symbol) -> Option<&'static Api> {
     match symbol {
         crate::pe::Symbol::Name(name) => find(module, name),
         crate::pe::Symbol::Ordinal(ordinal) => {
+            if let Some(crate::win::exports::Exported::Named(name)) = crate::win::exports::by_ordinal(module.name(), *ordinal) {
+                return find(module, name);
+            }
             let (_, _, name) = ORDINALS.iter().find(|(owner, number, _)| *owner == module && number == ordinal)?;
             find(module, name)
         }
@@ -515,9 +507,16 @@ mod tests {
 
     #[test]
     fn every_ordinal_names_an_api() {
+        use crate::win::exports::{Exported, by_ordinal};
         for &(module, ordinal, name) in ORDINALS {
             assert_eq!(find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), find(module, name), "{module:?} #{ordinal}");
             assert!(find(module, name).is_some(), "{module:?}!{name}");
+            // 測った DLL の名前のある序数と無い序数は、手で書く表に置かない。
+            assert!(matches!(by_ordinal(module.name(), ordinal), None | Some(Exported::Nameless)), "{module:?} #{ordinal}");
+        }
+        for (module, ordinal, name) in [(Dll::Comctl32, 17, "InitCommonControls"), (Dll::Dsound, 11, "DirectSoundCreate8"), (Dll::Oleaut32, 418, "OleLoadPicture"), (Dll::Ws2_32, 115, "WSAStartup")] {
+            assert!(find(module, name).is_some(), "{module:?}!{name}");
+            assert_eq!(find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), find(module, name), "{module:?} #{ordinal}");
         }
         assert!(find_symbol(Dll::Oleaut32, &crate::pe::Symbol::Ordinal(1)).is_none());
     }

@@ -232,7 +232,7 @@ pub(super) fn full_units(name: &[u16], current: &HostPath) -> Result<Option<Full
 ///
 /// # 契約
 /// - 拒む: `decode`・[`full_units`]・[`encode_units`] の拒む名前。空の名前 (文字にして空のものも) は `None`
-/// - 後: UTF-16 にした名前の [`full_units`] のバイトと、最後の部分の始まりのバイトの位置。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
+/// - 後: UTF-16 にした名前の [`full_units`] のバイトと、最後の部分の始まりのバイトの位置。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*)。空の名前は 0 で ERROR_INVALID_NAME @test(sake::guests mmiowide::the_default_host_matches_windows) @test(the_japanese_host_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 名前はゲストのバイトで、どの長さでも
 #[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<Option<Full<u8>>, PathError>)]
@@ -270,7 +270,7 @@ fn part_address(buffer: u32, part: Option<usize>, width: u32) -> Result<u32, End
 }
 
 /// # 契約
-/// - 拒む: NULL の入れ物、空の名前、[`full_name`] の拒む名前なら `Unsupported`
+/// - 拒む: NULL の入れ物、[`full_name`] の拒む名前なら `Unsupported`
 /// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (日本語版 Windows 実機、guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -287,7 +287,9 @@ fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let full = full_name(&text, ctx.core().code_page, &ctx.dll().current_dir).map_err(|error| name_error(API, error))?.ok_or(unsupported(API, Kernel32Case::InvalidName))?;
+    let Some(full) = full_name(&text, ctx.core().code_page, &ctx.dll().current_dir).map_err(|error| name_error(API, error))? else {
+        return ctx.fail(WinError::INVALID_NAME, 0);
+    };
     let length = u32::try_from(full.bytes.len()).map_err(|_| state("完全な名前の長さ"))?;
     if length >= size {
         return Ok(Reply::Return(length.saturating_add(1)));

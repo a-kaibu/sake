@@ -18,10 +18,11 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// コンソールの制御の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Kernel32, "SetConsoleCtrlHandler", set_console_ctrl_handler),
     api!(Kernel32, "GetConsoleCP", get_console_cp),
     api!(Kernel32, "GetConsoleOutputCP", get_console_output_cp),
+    api!(Kernel32, "GetOEMCP", get_oem_cp),
 ];
 
 /// プロセスのコンソールの制御の知らせの状態。
@@ -149,6 +150,20 @@ fn get_console_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End>
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn get_console_output_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     answer_page(ctx)
+}
+
+/// 既定の OEM コードページ。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 実行の設定の地域の OEM コードページ (932 か 437) @test(sake::guests concode::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
+const fn get_oem_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.core().code_page.oem()))
 }
 
 #[cfg(kani)]

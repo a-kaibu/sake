@@ -97,22 +97,10 @@ pub(super) const fn unorm(bits: u32, most: u32) -> u32 {
     if power >= 63 {
         return 0;
     }
-    let product = fraction.wrapping_mul(widened(most));
+    let product = fraction.wrapping_mul(crate::guest::long(most));
     let extra = 40u32.saturating_sub(product.leading_zeros());
     let [n0, n1, n2, n3, ..] = even(even(product, extra), power.wrapping_sub(extra)).to_le_bytes();
     u32::from_le_bytes([n0, n1, n2, n3])
-}
-
-/// 32 ビットの値を 64 ビットにする。
-///
-/// # 契約
-/// - 後: 同じ値
-///
-/// 篩型で絞らない: 値はどの値でも (桁を足すだけ)
-#[flux_rs::spec(fn(u32) -> u64)]
-const fn widened(value: u32) -> u64 {
-    let [a, b, c, d] = value.to_le_bytes();
-    u64::from_le_bytes([a, b, c, d, 0, 0, 0, 0])
 }
 
 /// -1 から 1 の値の語を 8 ビットの符号つきの値 (127 倍) にする。

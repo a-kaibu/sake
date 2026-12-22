@@ -74,15 +74,15 @@ impl Witness {
 /// `dll` を読み込んだ後の最後のエラーの決まり方。
 ///
 /// # 契約
-/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows)
+/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
 const fn rule(dll: Dll) -> Left {
     match dll {
-        Dll::Advapi32 | Dll::Appcore | Dll::Avrt | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Usp10 | Dll::Version => Left::Kept,
+        Dll::Advapi32 | Dll::Appcore | Dll::Avrt | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Usp10 | Dll::Version | Dll::Xinput9_1_0 => Left::Kept,
         Dll::Combase | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
-        Dll::D3d11 | Dll::D3d9 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Msacm32 | Dll::Quartz | Dll::Uxtheme | Dll::Winmm => Left::Always(WinError::SUCCESS),
+        Dll::D3d11 | Dll::D3d9 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Msacm32 | Dll::Quartz | Dll::Uxtheme | Dll::Winmm | Dll::Xinput1_3 => Left::Always(WinError::SUCCESS),
         Dll::Ddraw => Left::Without(Witness::Dxgi, WinError::SUCCESS, None),
-        Dll::Gdi32 | Dll::Imm32 | Dll::User32 => Left::Always(WinError::SXS_KEY_NOT_FOUND),
+        Dll::Gdi32 | Dll::Imm32 | Dll::User32 | Dll::Xinput1_4 => Left::Always(WinError::SXS_KEY_NOT_FOUND),
         Dll::Msvfw32 => Left::Without(Witness::Winmm, WinError::SUCCESS, Some(WinError::MOD_NOT_FOUND)),
         Dll::Ole32 => Left::Without(Witness::Oleaut32, WinError::MOD_NOT_FOUND, Some(WinError::SUCCESS)),
         Dll::Oleaut32 => Left::Always(WinError::ENVVAR_NOT_FOUND),

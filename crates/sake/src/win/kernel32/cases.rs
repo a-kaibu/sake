@@ -86,7 +86,6 @@ cases! {
         InputLengthBelowMinus2 = "-2 より小さい入力の長さ",
         IntAtomName = "MAKEINTATOM の名前",
         IntAtomSmallerThanName = "名前より小さい大きさの整数のアトム",
-        InvalidName = "誤りのある名前",
         KindNotNumeric = "数で返せない種類",
         LengthBelowMinus1 = "-1 より小さい長さ",
         LoadCountOverflow = "2^32 回重ねて読み込む",

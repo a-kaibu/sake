@@ -302,8 +302,8 @@ pub(crate) fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str
 /// 名前 `name` の道筋を `change` で変える。
 ///
 /// # 契約
-/// - 拒む: `read_path` の拒むもの、名前の無い道筋 (根や `.`) を消すこと、現在のディレクトリを消すこと、FILE_SHARE_DELETE で開いているファイルを消すこと、`guest_error` の写さない記憶域の失敗なら `End`
-/// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION で FALSE。根を作るなら ERROR_ALREADY_EXISTS で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
+/// - 拒む: `read_path` の拒むもの、名前の無い道筋 (根や、根が今のディレクトリの `.`) のディレクトリを消すこと、現在のディレクトリを消すこと、FILE_SHARE_DELETE で開いているファイルを消すこと、`guest_error` の写さない記憶域の失敗なら `End`
+/// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION で FALSE。根を作るなら ERROR_ALREADY_EXISTS、ファイルとして消すなら ERROR_ACCESS_DENIED (guest/mmiowide.golden の delete.folder) で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、開いているファイルを確かめてから記憶域で変える
@@ -322,6 +322,9 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
         // 環境で分かれるので縦断試験の golden には載せない (docs/measured/kernel32.md)。根を消すのは測っていない。
         if matches!(change, Change::CreateDirectory) {
             return ctx.fail(WinError::ALREADY_EXISTS, FALSE);
+        }
+        if matches!(change, Change::RemoveFile) {
+            return ctx.fail(WinError::ACCESS_DENIED, FALSE);
         }
         return Err(unsupported(api, Kernel32Case::PathWithoutName));
     }

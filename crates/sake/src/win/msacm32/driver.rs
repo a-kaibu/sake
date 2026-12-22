@@ -30,13 +30,13 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// MMSYSERR_NOERROR。
-const NOERROR: u32 = 0;
+pub(super) const NOERROR: u32 = 0;
 /// MMSYSERR_INVALHANDLE。
-const INVALHANDLE: u32 = 5;
+pub(super) const INVALHANDLE: u32 = 5;
 /// MMSYSERR_INVALPARAM。
-const INVALPARAM: u32 = 11;
+pub(super) const INVALPARAM: u32 = 11;
 /// ACMERR_NOTPOSSIBLE。
-const NOTPOSSIBLE: u32 = 512;
+pub(super) const NOTPOSSIBLE: u32 = 512;
 /// ACM_DRIVERENUMF_DISABLED。
 const ENUM_DISABLED: u32 = 0x8000_0000;
 /// ACMDRIVERDETAILS_SUPPORTF_CODEC (別のファイルの駆動部)。
@@ -107,7 +107,7 @@ impl AcmDriver {
 ///
 /// 篩型で絞らない: 番号はどの値でも (数えるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
-const fn numbered(first: u32, at: u32) -> Option<u32> {
+pub(super) const fn numbered(first: u32, at: u32) -> Option<u32> {
     match at.checked_mul(STEP) {
         Some(past) => first.checked_add(past),
         None => None,
@@ -125,6 +125,33 @@ const fn numbered(first: u32, at: u32) -> Option<u32> {
 fn ordinal(first: u32, handle: u32) -> Option<usize> {
     let past = handle.checked_sub(first)?;
     if past % STEP == 0 { usize::try_from(past / STEP).ok() } else { None }
+}
+
+/// どれかの駆動部が形式 `tag` を扱うか。
+///
+/// # 契約
+/// - 後: 駆動部の表のどれかの形式なら真 @test(sake::guests acmstream::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
+#[flux_rs::spec(fn(u16) -> bool)]
+pub(super) fn known(tag: u16) -> bool {
+    DRIVERS.iter().flat_map(|driver| driver.tags).any(|([own, ..], _)| *own == u32::from(tag))
+}
+
+/// 圧縮の駆動部 (別のファイル) の数と、変換だけの駆動部の数。
+///
+/// # 契約
+/// - 後: 合わせると全ての駆動部の数 @test(sake::guests acmstream::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 表の数を数えるだけ
+#[flux_rs::spec(fn() -> (u32, u32))]
+pub(super) fn counts() -> (u32, u32) {
+    let (mut codecs, mut converters) = (0u32, 0u32);
+    for driver in &DRIVERS {
+        let kind = if driver.support() & SUPPORT_CODEC == 0 { &mut converters } else { &mut codecs };
+        *kind = kind.saturating_add(1);
+    }
+    (codecs, converters)
 }
 
 /// 駆動部 `driver` を使うと最後のエラーが 0 になるなら、0 にする。

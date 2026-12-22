@@ -49,6 +49,9 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         if parted_then_guarded_none(node) {
             self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..)) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
         }
+        if guarded_beside_whole(node) {
+            self.report.add(self.path, line, "欄の Option の match で、中身の欄を条件にした Some の腕と、残りをまとめた条件なしの腕 (`Some(_) | None`) を並べると Flux が合流で止まる (E0999。Option::filter で条件を先に当て、Some と None だけに分ける)");
+        }
         if guarded_wild(node) {
             self.report.add(self.path, line, "何にも合う条件付きの腕 (`_ if ..`) と条件付きの Some の腕 (組の中の Some も) を一つの match に並べると Flux が合流で止まる (type_env.rs の内部エラー。条件を match の前の if で判定する)");
         }
@@ -71,6 +74,25 @@ fn guarded_wild(node: &ExprMatch) -> bool {
     let guarded = |arm: &&Arm| arm.guard.is_some();
     node.arms.iter().filter(guarded).any(|arm| matches!(arm.pat, Pat::Wild(_)))
         && node.arms.iter().filter(guarded).any(|arm| parts_some(&arm.pat))
+}
+
+// 欄を写した Option を、その中身の欄の真偽で分ける: match job.asked { Some(asked) if !asked.wide => .., Some(_) | None => .. }
+// (mmio の手続きに渡す名前、winmm/mmio/run.rs。PR #244 の flux の失敗)
+fn guarded_beside_whole(node: &ExprMatch) -> bool {
+    if !matches!(&*node.expr, Expr::Field(_)) {
+        return false;
+    }
+    let whole = |arm: &Arm| {
+        let Pat::Or(cases) = &arm.pat else { return false };
+        arm.guard.is_none() && cases.cases.iter().any(parts_some)
+    };
+    let own_field = |arm: &Arm| {
+        let (Some((_, condition)), Pat::TupleStruct(pat)) = (&arm.guard, &arm.pat) else { return false };
+        let condition = if let Expr::Unary(not) = &**condition { &not.expr } else { condition };
+        let (Expr::Field(field), Some(Pat::Ident(bound))) = (&**condition, pat.elems.first()) else { return false };
+        parts_some(&arm.pat) && name(&field.base) == Some(&bound.ident)
+    };
+    node.arms.iter().any(own_field) && node.arms.iter().any(whole)
 }
 
 /// 型紙が Some を分けるか (組の要素の中の Some も)。
@@ -345,6 +367,11 @@ impl Sample {
     }
 }
 ";
+
+/// 自己試験: 手続きに渡す名前を、条件付きの Some の腕と残りをまとめた腕で分ける (PR #244 の flux の失敗)。
+pub(super) fn guarded_beside_whole_arm(repo: &mut crate::Repo) {
+    repo.edit("crates/sake/src/win/winmm/mmio/run.rs", |text| format!("{text}\nfn broken(job: &Job) -> u32 {{\n    match job.asked {{\n        Some(asked) {} !asked.wide => asked.name,\n        Some(_) | None => 0,\n    }}\n}}\n", "if"));
+}
 
 pub(super) fn guarded_wild_arm(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/kernel32/open.rs", GUARDED_WILD);

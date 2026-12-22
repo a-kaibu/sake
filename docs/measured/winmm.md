@@ -9,6 +9,28 @@
 - 文の無い番号は空の文字列を書いて FALSE。最後のエラーは、資源の同じ 16 個の組に文が一つでもあれば変わらず、無ければ 0x716。
 - 大きさが足りなければ終わりの 0 を含めて収まるだけ写して TRUE。大きさ 1 は空の文字列で FALSE。大きさ 0 は終わりの 0 を付けずに文を全て写して TRUE。出力 NULL は FALSE。
 
+## ファイル・手続き・メモリの mmio (guest/mmiowrite・mmiofile・mmioproc・mmiostep・mmiofail・mmioname・mmiowide の golden、CI の Windows、2026-12-22、masu からの移植)
+
+- HMMIO の状態は MMIOINFO そのもの。mmioGetInfo は wErrorRet と予約の欄を 0 にして書き、mmioSetInfo は dwFlags・pchNext・pchEndRead・
+  pchEndWrite だけを取り込む。
+- 開く手続きは pIOProc、fccIOProc の符号、名前の拡張子 (`+` の前の 3 文字まで、大文字にする) の順に決まり、どれも無ければ 'DOS '。据えていない
+  符号は 'DOS ' の手続きで開き、fccIOProc には渡した符号が残る。同じ符号を二度据えれば、探すと外すは新しい方から。
+- 'DOS ' の手続きは相対の名前を SearchPath の順 (実行ファイルの所・現在の所・システムの所・PATH) に探す。MMIO_CREATE は CREATE_ALWAYS なので
+  在るファイルでは ERROR_ALREADY_EXISTS が残る。共有の欄 (0x70) の 0 は両方を許す。
+- mmioRead と mmioWrite は、入れ物の大きさより少ない分を入れ物で受け、入れ物以上の残りは手続きに直に渡す。初めの一回から失敗すれば -1、
+  途中からならそこまでの数。入れ物のあるファイルの負の数の mmioRead は戻らない (sake は断る)。
+- mmioSeek は入れ物の中 (読める終わりを含む) なら手続きを呼ばない。位置は符号つきで比べる。失敗すると手続きの位置も -1 と見なし、
+  次の読み書きが位置を合わせ直す。
+- mmioFlush・mmioClose・mmioSetBuffer・mmioAdvance は、書いたままの中身を一度に書き出す。書けた数が足りなければ MMIOERR_CANNOTWRITE (0x106) で、
+  書いたままの印は残り、mmioClose はファイルを開いたままにする。
+- mmioAdvance は次が一つも読めなければ MMIOERR_CANNOTREAD (0x105)、入れ物が無ければ MMIOERR_UNBUFFERED (0x10a)。旗は下の 2 ビットだけを見る。
+- mmioCreateChunk は大きさの欄に渡された値のままの頭を書き、mmioAscend が中身の本当の大きさと違うときだけ書き直す。奇数の中身には 0 を
+  一つ足す。
+- メモリのファイルは、adwInfo の先頭が 0 なら伸びず、収まらない書き込みは何も写さずに -1。伸びる指定なら自分で確保した入れ物を伸ばす。
+- mmioOpenW・mmioInstallIOProcW は A と同じ手続きの表を使い、手続きには ANSI の名前が届く。1252 に無い文字は似た文字になる
+  (guest/bestfit.golden)。
+- NULL の番号の答え: 位置と数を返す関数は -1、mmioDescend は 0x102、mmioCreateChunk と mmioAscend は 0x107、他は 5。
+
 ## メモリの RIFF を読む mmio (guest/mmiomem.golden・mmiofirst.golden・mmiolate.golden、808、2026-12-21、体験版 113f)
 
 - mmio の関数のプロセスで最初の呼び出しは最後のエラーを 0 にする (先に timeGetTime を呼んでいても同じ)。空でない名前の最初の
