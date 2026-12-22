@@ -216,7 +216,8 @@ impl Kept {
 /// 篩型で絞らない: 画素の位置はどの値でも (始まりが終わりを超えないことは範囲の型が決める)
 #[flux_rs::spec(fn(&Range<u32>, u32) -> Range<u32>)]
 const fn with(row: &Range<u32>, x: u32) -> Range<u32> {
-    let after = if x == u32::MAX { x } else { x + 1 };
+    let next = x.wrapping_add(1);
+    let after = if next < x { x } else { next };
     if row.start == row.end {
         return x..after;
     }
