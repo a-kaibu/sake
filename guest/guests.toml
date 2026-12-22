@@ -2684,6 +2684,24 @@ codepage = 1252
 behaviors = false
 
 [[guest]]
+name = "bltedge"
+about = "転送元のビットマップの外を含む BitBlt を問うゲスト (`guest/bltedge.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "classcur"
+about = "クラスのカーソルを使う WM_SETCURSOR の既定の処理を問うゲスト (`guest/classcur.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fulldraw"
+about = "全画面のポップアップにしたウィンドウを見せて描くゲスト (`guest/fulldraw.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "fullpop"
 about = "隠れたメニューつきのウィンドウを 800x600 の全画面のポップアップにして見せるゲスト (`guest/fullpop.c`、体験版 4025)。"
 golden = true
