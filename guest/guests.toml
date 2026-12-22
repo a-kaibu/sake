@@ -2573,3 +2573,7 @@ golden = true
 name = "focusdlgfirst"
 about = "題名の欄の無いウィンドウの活性化の後のダイアログが、最後のエラーを 0 にするかを問うゲスト (`guest/focusdlgfirst.c`、体験版 2061)。"
 golden = true
+
+[[guest]]
+name = "dlgfocus"
+about = "作っている途中の隠れたダイアログの中でフォーカスをダイアログ自身とコンボボックスへ移すときのメッセージの順を問うゲスト (`guest/dlgfocus.c`、体験版 2061)。"
