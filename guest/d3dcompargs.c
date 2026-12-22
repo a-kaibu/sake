@@ -1,0 +1,228 @@
+/* D3DCompile・D3DCompile2・D3DCompileFromFile の引数の扱い: 答え・最後のエラー・取り込み・出力先に書いた物を書く。 */
+#include "d3dinc.h"
+
+typedef unsigned short WCHAR;
+
+IMPORT BOOL WINAPI SetCurrentDirectoryA(const char *name);
+IMPORT DWORD WINAPI D3DCompile(const void *source, DWORD size, const char *name, const void *defines, const void *include, const char *start, const char *target, DWORD flags, DWORD effect, void **code, void **errors);
+IMPORT DWORD WINAPI D3DCompile2(const void *source, DWORD size, const char *name, const void *defines, const void *include, const char *start, const char *target, DWORD flags, DWORD effect, DWORD more, const void *data, DWORD bytes, void **code, void **errors);
+IMPORT DWORD WINAPI D3DCompileFromFile(const WCHAR *name, const void *defines, const void *include, const char *start, const char *target, DWORD flags, DWORD effect, void **code, void **errors);
+
+/* 測定のファイルを置くディレクトリ。 */
+#define PLACE "C:\\sake-d3dcompargs"
+/* 画素の入口の関数。 */
+#define PIXEL "float4 main(float4 c : COLOR) : SV_Target { return c; }\n"
+
+/* 一つの呼び出しの引数。`outs` の 1 は容器、2 は誤りの文の出力先を渡す。 */
+typedef struct {
+    const char *what;
+    const char *source;
+    const char *name;
+    const void *defines;
+    const void *include;
+    const char *start;
+    const char *target;
+    DWORD flags;
+    DWORD effect;
+    DWORD outs;
+} Row;
+
+static const char *const NONE[] = {NULL, NULL};
+static const char *const VALUE[] = {"V", "0.5", "W", NULL, NULL, NULL};
+static const char *const WRONG[] = {"9", "0.5", NULL, NULL};
+static const char *const TWICE[] = {"V", "1", "V", "2", NULL, NULL};
+
+static const Row ROWS[] = {
+    {"plain", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"no source", NULL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"no source, bad target", NULL, NULL, NULL, NULL, "main", "zz", 0, 0, 3},
+    {"no code", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 2},
+    {"no code, wrong", "x", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 2},
+    {"no errors", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 1},
+    {"no errors, wrong", "x", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 1},
+    {"no outs", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 0},
+    {"no outs, wrong", "x", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 0},
+    {"no start", PIXEL, NULL, NULL, NULL, NULL, "ps_4_0", 0, 0, 3},
+    {"empty start", PIXEL, NULL, NULL, NULL, "", "ps_4_0", 0, 0, 3},
+    {"other start", PIXEL, NULL, NULL, NULL, "other", "ps_4_0", 0, 0, 3},
+    {"no target", PIXEL, NULL, NULL, NULL, "main", NULL, 0, 0, 3},
+    {"no target, wrong", "x", NULL, NULL, NULL, "main", NULL, 0, 0, 3},
+    {"no target, flags", PIXEL, NULL, NULL, NULL, "main", NULL, 0x40, 0, 3},
+    {"empty target", PIXEL, NULL, NULL, NULL, "main", "", 0, 0, 3},
+    {"unknown target", PIXEL, NULL, NULL, NULL, "main", "ps_9_0", 0, 0, 3},
+    {"unknown target, wrong", "x", NULL, NULL, NULL, "main", "ps_9_0", 0, 0, 3},
+    {"upper target", PIXEL, NULL, NULL, NULL, "main", "PS_4_0", 0, 0, 3},
+    {"space target", PIXEL, NULL, NULL, NULL, "main", "ps_4_0 ", 0, 0, 3},
+    {"escaped target", PIXEL, NULL, NULL, NULL, "main", "a\x82\xa0\\\n%s", 0, 0, 3},
+    {"no target, no start", PIXEL, NULL, NULL, NULL, NULL, NULL, 0, 0, 3},
+    {"effect 1", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 1, 3},
+    {"effect 2", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 2, 3},
+    {"effect all", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0xFFFFFFFF, 3},
+    {"named", "x", "a.hlsl", NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"named, placed", "x", "C:\\q\\..\\a.hlsl", NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"empty name", "x", "", NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"empty source", "", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"empty defines", PIXEL, NULL, NONE, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"defines", "float4 main() : SV_Target { return V; }", NULL, VALUE, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"no value", "float4 main() : SV_Target { return 0 W; }", NULL, VALUE, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"bad defines", PIXEL, NULL, WRONG, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"bad defines, bad target", PIXEL, NULL, WRONG, NULL, "main", "zz", 0, 0, 3},
+    {"bad defines, bad flags", PIXEL, NULL, WRONG, NULL, "main", "ps_4_0", 0x40, 0, 3},
+    {"twice defined", "float4 main() : SV_Target { return V; }", NULL, TWICE, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"include, no handler", "#include \"a.h\"\n" PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"include", "#include \"def.h\"\nfloat4 main() : SV_Target { return Q; }", NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include twice", "#include \"def.h\"\n#include \"empty.h\"\nfloat4 main() : SV_Target { return Q; }", NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, nested", "#include \"nest.h\"\n", "C:\\n.hlsl", NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, wrong inside", "#include \"a.h\"\n" PIXEL, "C:\\n.hlsl", NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, wrong before", "x y z;\n#include \"def.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, wrong after", "#include \"def.h\"\nx y z;\n#include \"empty.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, late wrong", "float4 f() { return z; }\n#include \"def.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, missing", "#include \"none.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, missing before", PIXEL "#include \"none.h\"\n", NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, empty", "#include \"null0.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, bad target", "#include \"def.h\"\n" PIXEL, NULL, NULL, &handler, "main", "zz", 0, 0, 3},
+    {"include, end", PIXEL "#include \"def.h\"", NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, no entry", "#include \"def.h\"\n", NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"standard", "#include \"def.h\"\nfloat4 main() : SV_Target { return Q; }", NULL, NULL, STANDARD, "main", "ps_4_0", 0, 0, 3},
+    {"standard, missing", "#include \"none.h\"\n" PIXEL, NULL, NULL, STANDARD, "main", "ps_4_0", 0, 0, 3},
+    {"harsh", "float4 main(float4 c : COLOR) : SV_Target { float2 a = c; return a.xyxy; }", NULL, NULL, NULL, "main", "ps_4_0", 0x40000, 0, 3},
+    {"warning", "float4 main(float4 c : COLOR) : SV_Target { float2 a = c; return a.xyxy; }", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"warning, no errors", "float4 main(float4 c : COLOR) : SV_Target { float2 a = c; return a.xyxy; }", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 1},
+    {"message", "#pragma message(\"hello\")\n" PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+};
+
+/* 容器の頭の 20 バイトと大きさか、出力先の印を書く。 */
+static void container(void *blob) {
+    const unsigned char *bytes;
+    DWORD i;
+    if (blob == KEPT || blob == NULL) {
+        say(blob == NULL ? "\r\n   none" : "\r\n   kept");
+        return;
+    }
+    bytes = (const unsigned char *)CALL0(blob, 3);
+    say("\r\n  ");
+    hex(CALL0(blob, 4));
+    for (i = 4; i < 20; i += 4) {
+        hex(*(const DWORD *)(bytes + i));
+    }
+    CALL0(blob, 2);
+}
+
+/* 答えと最後のエラーと、取り込みの数と、出力先に書いた物を書く。 */
+static void told(DWORD result, void *code, void *errors) {
+    DWORD error = GetLastError();
+    hex(result);
+    hex(error);
+    if (opens != 0) {
+        say(" files");
+        hex(opens);
+        hex(closes);
+    }
+    container(code);
+    reveal("\r\n  ", errors);
+    say("\r\n");
+    flush();
+    opens = closes = 0;
+    SetLastError(0x1234);
+}
+
+static void row(const Row *own) {
+    void *code = KEPT, *errors = KEPT;
+    DWORD result;
+    say(own->what);
+    result = D3DCompile(own->source, own->source == NULL ? 0 : length(own->source), own->name, own->defines, own->include, own->start, own->target, own->flags, own->effect,
+                        own->outs & 1 ? &code : NULL, own->outs & 2 ? &errors : NULL);
+    told(result, code, errors);
+}
+
+/* D3DCompile2 の、足した引数。 */
+static void second(DWORD more, const void *data, DWORD bytes, const char *source, const char *target) {
+    void *code = KEPT, *errors = KEPT;
+    say("second");
+    hex(more);
+    hex(data != NULL);
+    hex(bytes);
+    hex(source != NULL);
+    told(D3DCompile2(source, source == NULL ? 0 : length(source), NULL, NULL, NULL, "main", target, 0, 0, more, data, bytes, &code, &errors), code, errors);
+}
+
+/* D3DCompileFromFile。 */
+static void filed(const char *what, const WCHAR *name, const void *include, const char *start, const char *target, DWORD flags, DWORD outs) {
+    void *code = KEPT, *errors = KEPT;
+    say(what);
+    told(D3DCompileFromFile(name, NULL, include, start, target, flags, 0, outs & 1 ? &code : NULL, outs & 2 ? &errors : NULL), code, errors);
+}
+
+static void place(const char *name, const char *data) {
+    HANDLE file = CreateFileA(name, 0x40000000, 0, NULL, 2, 0x80, NULL);
+    DWORD written;
+    WriteFile(file, data, length(data), &written, NULL);
+    CloseHandle(file);
+}
+
+static void files(void) {
+    filed("file", L"good.hlsl", NULL, "main", "ps_4_0", 0, 3);
+    filed("file, whole name", L"C:\\sake-d3dcompargs\\good.hlsl", NULL, "main", "ps_4_0", 0, 3);
+    filed("file, no name", NULL, NULL, "main", "ps_4_0", 0, 3);
+    filed("file, missing", L"none.hlsl", NULL, "main", "ps_4_0", 0, 3);
+    filed("file, missing, bad target", L"none.hlsl", NULL, "main", "zz", 0, 3);
+    filed("file, missing, no outs", L"none.hlsl", NULL, "main", "ps_4_0", 0, 0);
+    filed("file, directory", L"sub", NULL, "main", "ps_4_0", 0, 3);
+    filed("file, empty", L"empty.hlsl", NULL, "main", "ps_4_0", 0, 3);
+    filed("file, wrong", L"wrong.hlsl", NULL, "main", "ps_4_0", 0, 3);
+    filed("file, wrong, whole name", L"C:\\sake-d3dcompargs\\sub\\..\\wrong.hlsl", NULL, "main", "ps_4_0", 0, 3);
+    filed("file, include, no handler", L"sub\\with.hlsl", NULL, "main", "ps_4_0", 0, 3);
+    filed("file, include, standard", L"sub\\with.hlsl", STANDARD, "main", "ps_4_0", 0, 3);
+    filed("file, include, handler", L"sub\\with.hlsl", &handler, "main", "ps_4_0", 0, 3);
+    filed("file, no start", L"good.hlsl", NULL, NULL, "ps_4_0", 0, 3);
+    filed("file, no target", L"good.hlsl", NULL, "main", NULL, 0, 3);
+    filed("file, no code", L"good.hlsl", NULL, "main", "ps_4_0", 0, 2);
+    filed("file, no errors", L"good.hlsl", NULL, "main", "ps_4_0", 0, 1);
+    filed("file, bad flags", L"good.hlsl", NULL, "main", "ps_4_0", 0x40, 3);
+}
+
+void entry(void) {
+    static const char DATA[4];
+    DWORD i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    CreateDirectoryA(PLACE, NULL);
+    SetCurrentDirectoryA(PLACE);
+    CreateDirectoryA("sub", NULL);
+    place("good.hlsl", PIXEL);
+    place("empty.hlsl", "");
+    place("wrong.hlsl", "\nx y z;\n");
+    place("def.h", "#define Q 5\n");
+    place("sub\\with.hlsl", "#include \"part.h\"\n" PIXEL "x");
+    place("sub\\part.h", "static float q;\n");
+    SetLastError(0x1234);
+    for (i = 0; i < SOME(ROWS); i++) {
+        row(&ROWS[i]);
+    }
+    second(0, NULL, 0, PIXEL, "ps_4_0");
+    second(1, NULL, 0, PIXEL, "ps_4_0");
+    second(2, NULL, 0, PIXEL, "ps_4_0");
+    second(4, NULL, 0, PIXEL, "ps_4_0");
+    second(7, NULL, 0, PIXEL, "ps_4_0");
+    second(8, NULL, 0, PIXEL, "ps_4_0");
+    second(0x80000000, NULL, 0, PIXEL, "ps_4_0");
+    second(0, DATA, 0, PIXEL, "ps_4_0");
+    second(0, DATA, 4, PIXEL, "ps_4_0");
+    second(0, NULL, 4, PIXEL, "ps_4_0");
+    second(1, DATA, 4, PIXEL, "ps_4_0");
+    second(1, DATA, 4, PIXEL, "vs_4_0");
+    second(8, NULL, 0, NULL, "ps_4_0");
+    second(8, NULL, 0, PIXEL, "zz");
+    second(0, DATA, 4, "x", "zz");
+    files();
+    DeleteFileA("good.hlsl");
+    DeleteFileA("empty.hlsl");
+    DeleteFileA("wrong.hlsl");
+    DeleteFileA("def.h");
+    DeleteFileA("sub\\with.hlsl");
+    DeleteFileA("sub\\part.h");
+    RemoveDirectoryA("sub");
+    SetCurrentDirectoryA("C:\\");
+    RemoveDirectoryA(PLACE);
+    flush();
+    ExitProcess(42);
+}
