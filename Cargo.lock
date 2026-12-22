@@ -579,6 +579,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-macho"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "object",
+ "proptest",
+ "sake-guestmem",
+]
+
+[[package]]
 name = "sake-meter"
 version = "0.1.0"
 dependencies = [
