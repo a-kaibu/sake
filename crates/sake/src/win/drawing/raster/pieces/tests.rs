@@ -82,16 +82,16 @@ proptest! {
     }
 }
 
-/// 端の上の頂点では切らず、越えた端だけで切る。右と下は半画素先からが外。
+/// 0 から大きさまでの頂点では切らず、越えた端だけで切る。
 #[test]
 fn only_the_passed_sides_cut() {
     let axes = SIZE.map(|len| Axis::of(NonZeroU16::new(len).unwrap()));
     let passed = |place: [f32; 2]| Side::ALL.map(|side| side.passed(&Corner { place, ..corner([0, 0]) }, &axes));
-    assert_eq!(passed([-0.5, -0.5]), [false; 4]);
+    assert_eq!(passed([0.0, 0.0]), [false; 4]);
     assert_eq!(passed([16.0, 12.0]), [false; 4]);
-    assert_eq!(passed([-0.501, 3.0]), [true, false, false, false]);
+    assert_eq!(passed([-0.001, 3.0]), [true, false, false, false]);
     assert_eq!(passed([16.001, 3.0]), [false, true, false, false]);
-    assert_eq!(passed([3.0, -0.501]), [false, false, true, false]);
+    assert_eq!(passed([3.0, -0.001]), [false, false, true, false]);
     assert_eq!(passed([3.0, 12.001]), [false, false, false, true]);
     // 切らない三角形の頂点はそのまま残る。
     let made = cut([[2_560, 2_560], [0, 256], [2_560, 256]]);

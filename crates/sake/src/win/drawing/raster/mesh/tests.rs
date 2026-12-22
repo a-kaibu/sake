@@ -5,6 +5,7 @@ use proptest::prelude::*;
 use super::super::Corner;
 use super::Mesh;
 use crate::win::geom::{Rect, edge};
+use crate::win::single::trunc_i32;
 
 /// 描く範囲。
 const CLIP: Rect<u32> = Rect { left: 0, top: 0, right: 800, bottom: 600 };
@@ -16,15 +17,26 @@ fn corner([x, y]: [i16; 2]) -> Corner {
 }
 
 /// 帯 `places` の三角形の番号。
-fn strip(places: &[[i16; 2]]) -> impl Iterator<Item = [usize; 3]> {
+fn strip<T>(places: &[T]) -> impl Iterator<Item = [usize; 3]> {
     (0..places.len()).zip(1..).zip(2..places.len()).map(|((one, next), last)| [one, next, last])
 }
 
 /// 帯 `places` の三角形ごとの、平面の元の位置。面積が無ければ `None`。
 fn bases(places: &[[i16; 2]]) -> Vec<Option<[f32; 2]>> {
-    let corners: Vec<Corner> = places.iter().copied().map(corner).collect();
-    let mut mesh = Mesh::new(&corners, CLIP).unwrap();
-    strip(places).map(|numbers| mesh.triangle(numbers, true).map(|triangle| triangle.corners()[0].place)).collect()
+    chosen(&places.iter().copied().map(corner).collect::<Vec<_>>())
+}
+
+/// 帯 `corners` の三角形ごとの、平面の元の位置。
+fn chosen(corners: &[Corner]) -> Vec<Option<[f32; 2]>> {
+    let mut mesh = Mesh::new(corners, CLIP).unwrap();
+    strip(corners).map(|numbers| mesh.triangle(numbers, true).map(|triangle| triangle.corners()[0].place)).collect()
+}
+
+/// [`bases`] の、端数のある位置のもの。
+fn near(places: &[[f32; 2]]) -> Vec<Option<[f32; 2]>> {
+    let snap = |at: f32| i64::from(trunc_i32(at * 256.0));
+    let corners: Vec<Corner> = places.iter().map(|place| Corner { x: snap(place[0]), y: snap(place[1]), place: *place, ..corner([0, 0]) }).collect();
+    chosen(&corners)
 }
 
 /// 端を越えた三角形の頂点は、続く三角形では、画素の位置の頂点より左として選ばれる。左の端の外の頂点だけはそれより左にある。
@@ -38,6 +50,9 @@ fn cut_corners_keep_their_clip_places() {
     assert_eq!(bases(&[[300, 200], [500, -100], [400, 300], [-50, 100]]), [Some([300.0, 200.0]), Some([-50.0, 100.0])]);
     // 三頂点とも右の端の外なら何も描かず、その頂点の位置も替わらない。
     assert_eq!(bases(&[[900, 100], [950, 300], [850, 200], [500, 150]]), [Some([850.0, 200.0]), Some([500.0, 150.0])]);
+    // 端の画素の中心と角の間の頂点は、切っても形が変わらないが、位置は替わる。
+    assert_eq!(near(&[[200.0, 300.0], [100.0, -0.25], [300.0, 200.0], [50.0, 200.0]]), [Some([100.0, -0.25]), Some([100.0, -0.25])]);
+    assert_eq!(near(&[[130.0, -5.0], [180.0, -0.25], [161.0, -13.0], [141.0, 34.0]]), [Some([130.0, -5.0]), Some([141.0, 34.0])]);
     // 切った二頂点の横が同じなら、上を正とする座標で比べるので、下の頂点。
     assert_eq!(bases(&[[700, 500], [100, 400], [100, 700], [90, 500]]), [Some([100.0, 400.0]), Some([100.0, 700.0])]);
     // 描く範囲が無ければ、描く三角形も無い。

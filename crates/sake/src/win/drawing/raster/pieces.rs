@@ -3,8 +3,8 @@
 //! CI の Windows の描画装置 (Microsoft Basic Render Driver) の規則 (guest/d3d9turn.golden の面の全体のハッシュと一致):
 //! - 頂点の位置は 1/256 画素へ、半分は偶数へ丸める。画素の値の平面も、丸めた位置から求める。
 //! - 平面の元 (初めの足し算の基準) は、切らない三角形なら [`super::mesh`] の選ぶ頂点。
-//! - 頂点が描く範囲の端を越える三角形は、越えた端だけで、左・右・上・下の順に切る。右と下は、最後の画素の中心から半画素の先まで
-//!   越えたことにならない。座標は範囲の端を -1 と 1 とし、切った点の値は、内の頂点から外の頂点へ向けて、両端の差だけを単精度で
+//! - 頂点が描く範囲の端を越える三角形は、越えた端だけで、左・右・上・下の順に切る。越えるとは、画素の中心を整数とする位置が
+//!   0 より小さいか、幅・高さより大きいこと。座標は範囲の端を -1 と 1 とし、切った点の値は、内の頂点から外の頂点へ向けて、両端の差だけを単精度で
 //!   求め、残りを一度だけ丸めて補間する。端までの隔たりも同じように補間し、点の位置は最後に範囲の中へ収める。
 //! - 切る多角形は同じ頂点から始め、切ってできた多角形の初めの点から扇に分ける。扇の要が平面の元になる。
 
@@ -152,16 +152,16 @@ impl Side {
     /// 頂点 `corner` が、範囲 `axes` のこの端を越えるか。
     ///
     /// # 契約
-    /// - 後: 左と上は画素の左上の角より前、右と下は最後の画素の次の中心より後なら真 @test(only_the_passed_sides_cut) @test(sake::guests d3d9turn::the_default_host_matches_windows)
+    /// - 後: 左と上は 0 より前、右と下は最後の画素の次の中心より後なら真 @test(only_the_passed_sides_cut) @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置と範囲はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(Self, &Corner, &[Axis; _]) -> bool)]
     pub(super) fn passed(self, corner: &Corner, [across, down]: &[Axis; 2]) -> bool {
         let [x, y] = corner.place;
         match self {
-            Side::Left => x < -0.5,
+            Side::Left => x < 0.0,
             Side::Right => x > across.len,
-            Side::Top => y < -0.5,
+            Side::Top => y < 0.0,
             Side::Bottom => y > down.len,
         }
     }
