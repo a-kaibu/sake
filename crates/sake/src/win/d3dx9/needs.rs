@@ -80,14 +80,17 @@ pub(super) fn floats(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str) -> Result<
 ///
 /// # 契約
 /// - 拒む: スレッドの状態が無ければ `End`
-/// - 後: 起きた例外の旗が立ち、立っていた旗はそのまま @test(sake::guests dxmath::the_default_host_matches_windows)
+/// - 後: 起きた例外の旗が立ち、立っていた旗はそのまま。空の登録を降ろした計算なら、積み重ねの頭が一つ進む @test(sake::guests dxmath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, D3dx9>, raised: Raised) -> Result<(), End> {
     let cpu = cpu(ctx)?;
-    let (sse, raised) = raised.registers();
+    let (sse, x87) = raised.registers();
     cpu.sse.raise_flags(sse);
-    cpu.fpu.set_status_bits(raised, raised);
+    cpu.fpu.set_status_bits(x87, x87);
+    if raised.popped() {
+        cpu.fpu.pop();
+    }
     Ok(())
 }
 

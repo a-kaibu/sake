@@ -92,6 +92,17 @@ impl Raised {
     pub(in crate::win::d3dx9) const fn registers(self) -> (Exceptions, u16) {
         (self.sse, self.x87.bits() | if self.stack_fault { STACK_FAULT } else { 0 })
     }
+
+    /// 積んでいない答えを降ろしたか (空の登録を読む命令も、積み重ねの頭を一つ進める)。
+    ///
+    /// # 契約
+    /// - 後: 積み重ねの誤りが起きたか @kani(d3dx_raised_joins)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(Raised) -> bool)]
+    pub(in crate::win::d3dx9) const fn popped(self) -> bool {
+        self.stack_fault
+    }
 }
 
 /// スレッドの計算の環境: MXCSR の丸め方と、x87 の制御語の精度と丸め。
