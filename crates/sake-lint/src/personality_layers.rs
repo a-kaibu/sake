@@ -12,7 +12,7 @@ type Layers = [(&'static str, &'static [&'static str])];
 /// crate の置き場と、そのモジュールの向き。
 const PERSONALITIES: [(&str, &Layers); 3] = [
     ("crates/sake-process/src/", &[("lib", &[]), ("abort", &[]), ("areas", &[]), ("space", &["abort"])]),
-    ("crates/sake-mac/src/", &[("lib", &[]), ("stack", &[]), ("end", &[]), ("calls", &["end"]), ("run", &["calls", "end", "stack"])]),
+    ("crates/sake-mac/src/", &[("lib", &[]), ("stack", &[]), ("end", &[]), ("calls", &["end"]), ("home", &["calls"]), ("run", &["calls", "end", "stack"])]),
     (
         "crates/sake-linux/src/",
         &[
