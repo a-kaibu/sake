@@ -1,0 +1,5 @@
+--- guest/formshow.golden
++++ windows-2025/formshow
+@@ -68 +68 @@
+-  proc=form msg=0x00000086 wparam=0x00000001 lparam=0x00000000
++  proc=form msg=0x00000086 wparam=0x00000000 lparam=0x00000000

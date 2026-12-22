@@ -1,6 +1,6 @@
 //! スクロールバーの範囲を置く規則の、任意の入れ物と大きさについての性質。
 
-use super::{Bars, Range, Side, info_words, set_empty};
+use super::{Bars, Emptied, Range, Side, info_words, set_empty};
 
 /// 任意の側。
 fn any_side() -> Side {
@@ -24,22 +24,28 @@ fn sides(bars: Bars, side: Side) -> (Range, Range) {
     }
 }
 
-/// スクロールの範囲: 空の範囲を片方に置くと、もう片方も空で残す求めが無ければ範囲の入れ物ごと無くなり、他は置いた側だけが変わる。
-/// 任意の入れ物と大きさ。
+/// スクロールの範囲: 空の範囲を片方に置くと、もう片方も空のときだけ、入れ物を無くすか、そのまま残すか、もう片方を初めに戻し、他は
+/// 置いた側だけが変わる。任意の入れ物と大きさ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_scroll_set_empty() {
     let old = if kani::any() { Some(Bars { horizontal: any_range(), vertical: any_range() }) } else { None };
     let side = any_side();
     let page: u32 = kani::any();
-    let keep: bool = kani::any();
+    let emptied = match kani::any::<u8>() % 3 {
+        0 => Emptied::Dropped,
+        1 => Emptied::Kept,
+        _ => Emptied::OtherReset,
+    };
     let before = old.map_or(Range::Unset, |old| sides(old, side).1);
-    match set_empty(old, side, page, keep) {
-        None => assert!(!keep && before != Range::Unset),
-        Some(after) => {
-            assert!(keep || before == Range::Unset);
-            assert_eq!(sides(after, side), (if page > 0 { Range::EmptyPaged } else { Range::Empty }, before));
-        }
+    let after = set_empty(old, side, page, emptied);
+    let placed = if page > 0 { Range::EmptyPaged } else { Range::Empty };
+    if before == Range::Unset || emptied == Emptied::Kept {
+        assert_eq!(after.map(|after| sides(after, side)), Some((placed, before)));
+    } else if emptied == Emptied::OtherReset {
+        assert_eq!(after.map(|after| sides(after, side)), Some((placed, Range::Unset)));
+    } else {
+        assert!(after.is_none());
     }
 }
 

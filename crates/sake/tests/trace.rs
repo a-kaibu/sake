@@ -266,6 +266,8 @@ fn a_changed_frame_or_sound_is_found() {
 fn another_image_or_setting_or_runtime_is_refused() {
     let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
     assert_eq!(trace::replay(&trace, &mut Reference, EXIT_DURING_READ, Options::default()), Err(ReplayError::Image));
+    let measured = sake::run::Program::exe(HEADLESS).listing(sake::run::FontList::Measured);
+    assert_eq!(trace::replay(&trace, &mut Reference, measured, Options::default()), Err(ReplayError::Image));
     assert_eq!(trace::replay(&trace, &mut Reference, HEADLESS, options(7)), Err(ReplayError::Options));
     let steps = Options { step_limit: 99, ..Options::default() };
     assert_eq!(trace::replay(&trace, &mut Reference, HEADLESS, steps), Err(ReplayError::Options));

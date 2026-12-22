@@ -942,7 +942,7 @@ domain = "InitCommonControlsEx の決め方 decide の全 u32 入力。InitCommo
 apis = ["comctl32!InitializeFlatSB", "comctl32!FlatSB_SetScrollProp"]
 clauses = []
 kani = "comctl_flat_idle"
-domain = "版 6 か否かと二つの関数の全ての組"
+domain = "版 6 か否か、性質の番号の全ての値、差し替えたウィンドウか否かの全ての組"
 
 [[check]]
 apis = ["d2d1!D2D1ConvertColorSpace"]
@@ -1041,6 +1041,12 @@ kani = "d3d9_plain_elements"
 domain = "受ける頂点の要素"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawPrimitive", "d3d9!IDirect3DDevice9::DrawPrimitiveUP"]
+clauses = []
+kani = "d3d9_primitive_corners"
+domain = "任意の種類の、2 の 30 乗より小さい番号の三角形の頂点の番号。画素は guest/d3d9draw.c・d3d9pal.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::DrawPrimitive"]
 clauses = []
 kani = "d3d9_address_stays_inside"
@@ -1075,6 +1081,12 @@ apis = ["d3d9!IDirect3DDevice9::GetRasterStatus"]
 clauses = []
 kani = "d3d9_raster_wraps"
 domain = "毎秒 64 枚の走査線の位置。無い鎖と書き込みは guest/d3d9state.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::SetDialogBoxMode"]
+clauses = []
+kani = "d3d9_dialog_answers"
+domain = "場面の中と外。装置を引く所は guest/d3d9pal.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DShaderValidator9::Instruction"]
@@ -1141,6 +1153,12 @@ apis = ["ddraw!DirectDrawEnumerateA"]
 clauses = []
 kani = "ddraw_primary_description"
 domain = "全てのコードページと位置"
+
+[[check]]
+apis = ["ddraw!DirectDrawEnumerateExA"]
+clauses = []
+kani = "ddraw_enumerate_flags"
+domain = "旗の全ての 32 ビットの値"
 
 [[check]]
 apis = ["ddraw!IDirect3DDevice7::BeginScene", "ddraw!IDirect3DDevice7::EndScene"]
@@ -1870,6 +1888,12 @@ kani = "gdi_system_wide_chars"
 domain = "gdi32 の GetTextMetricsW"
 
 [[check]]
+apis = ["gdi32!GetWindowOrgEx"]
+clauses = []
+kani = "gdi_origin_bytes"
+domain = "原点の全ての座標からの POINT"
+
+[[check]]
 apis = ["gdi32!LineTo", "gdi32!Polyline", "gdi32!Polygon", "gdi32!PolyPolygon", "gdi32!Rectangle", "gdi32!Ellipse"]
 clauses = ["GDI.ROP2.TRUTH", "GDI.ROP2.ZERO"]
 kani = "gdi_rop2_bit"
@@ -2503,17 +2527,29 @@ kani = "imm_association_changes"
 domain = "ImmAssociateContext の付け替え"
 
 [[check]]
+apis = ["imm32!ImmGetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmSetCompositionFontA", "imm32!ImmSetConversionStatus", "imm32!ImmSetOpenStatus"]
+clauses = []
+kani = "imm_held_status"
+domain = "入力文脈の番号・既定の入力文脈・書いた状態の全ての組で読む状態と拒む形。ゲストのメモリの読み書きは除く"
+
+[[check]]
+apis = ["imm32!ImmGetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmSetCompositionFontA", "imm32!ImmSetConversionStatus", "imm32!ImmSetOpenStatus"]
+clauses = []
+kani = "imm_status_notices"
+domain = "任意の二つの状態の間の WM_IME_NOTIFY の番号と順"
+
+[[check]]
+apis = ["imm32!ImmGetDefaultIMEWnd"]
+clauses = []
+kani = "imm_answers_default_window"
+domain = "引数のウィンドウの全ての形での、答えるか・失敗か・拒むか。番号の割り当ては除く"
+
+[[check]]
 apis = ["imm32!ImmGetDefaultIMEWnd"]
 clauses = []
 kani = "user_ime_window"
 test = "sake::guests immwnd::the_default_host_matches_windows"
-domain = "スレッドの立場と、既定の IME のウィンドウへのメッセージの全ての値"
-
-[[check]]
-apis = ["imm32!ImmSetOpenStatus", "imm32!ImmSetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmGetConversionStatus", "imm32!ImmSetCompositionFontA"]
-clauses = []
-kani = "imm_status_notices"
-domain = "開閉・変換の状態・文の状態の前と後の全ての組"
+domain = "既定の IME のウィンドウへのメッセージの全ての値"
 
 [[check]]
 apis = ["kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
@@ -2574,6 +2610,18 @@ kani = "sort_order_follows_primary_weights"
 domain = "主の重みだけの一文字がキーに足すものは主の重みだけで違い、大文字は小文字と同じ主の重み。キーの比べ方は guest/sortkey.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!ConvertFiberToThread", "kernel32!ConvertThreadToFiber", "kernel32!ConvertThreadToFiberEx", "kernel32!IsThreadAFiber"]
+clauses = []
+kani = "fiber_conversion"
+domain = "今のファイバーの有無と番地、フラグの全ての値"
+
+[[check]]
+apis = ["kernel32!ConvertThreadToFiber", "kernel32!ConvertThreadToFiberEx", "kernel32!CreateFiberEx"]
+clauses = []
+kani = "fiber_flags"
+domain = "フラグの全ての値"
+
+[[check]]
 apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
@@ -2596,6 +2644,12 @@ apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!CreateMutexW
 clauses = []
 kani = "object_name_namespaces"
 domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/semname.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CreateFiber", "kernel32!CreateFiberEx"]
+clauses = []
+kani = "fiber_stack_sizes"
+domain = "確定と予約の大きさの全ての値と、ヘッダの全ての値"
 
 [[check]]
 apis = ["kernel32!CreateFileA", "kernel32!CreateFileW"]
@@ -2683,6 +2737,12 @@ apis = ["kernel32!CreateWaitableTimerA"]
 clauses = []
 kani = "waitable_signal_mode"
 domain = "手動か自動かの合図の種類"
+
+[[check]]
+apis = ["kernel32!DeleteFiber", "kernel32!SwitchToFiber"]
+clauses = []
+kani = "fiber_acts"
+domain = "渡されたファイバーの様子の全ての場合"
 
 [[check]]
 apis = ["kernel32!DeleteFileA", "kernel32!RemoveDirectoryA"]
@@ -3376,6 +3436,12 @@ kani = "waitable_expiry_on_the_grid"
 domain = "期限から時計の割り込みへの切り上げ"
 
 [[check]]
+apis = ["kernel32!SwitchToFiber"]
+clauses = []
+kani = "fiber_floats"
+domain = "制御の値を持つかと、x87・SSE の制御の値の全ての値"
+
+[[check]]
 apis = ["kernel32!SystemTimeToFileTime"]
 clauses = []
 kani = "system_time_fields"
@@ -3930,6 +3996,12 @@ kani = "user_progress_clamp_in_range"
 apis = ["sake!CrtUnsupported"]
 clauses = []
 kani = "crt_read_unsupported_matches_the_exact_pair"
+
+[[check]]
+apis = ["sake!FlatProc"]
+clauses = []
+kani = "comctl_flat_forwards"
+domain = "メッセージの番号と wParam の全ての値からの渡し方"
 
 [[check]]
 apis = ["sake!ParkEnter", "sake!ParkMatching", "sake!ParkWait", "sake!ParkWake"]
@@ -4865,6 +4937,12 @@ domain = "Windows 2025 の同じ i686 ゲストを8プロセスで観測した�
 # PE SHA-256: 4deb436f8c58bcec5851580f72e03a31703a9a0a255d0c6a54411c758959ffbb
 
 [[check]]
+apis = ["user32!GetUpdateRect"]
+clauses = []
+kani = "user_update_sides"
+domain = "囲む長方形の全ての辺からの RECT"
+
+[[check]]
 apis = ["user32!GetWindow"]
 clauses = []
 kani = "user_family_sibling_step"
@@ -4943,8 +5021,20 @@ domain = "InsertMenuItemA の MENUITEMINFOA の形"
 [[check]]
 apis = ["user32!IsDialogMessageA"]
 clauses = []
+kani = "user_dialog_keys"
+domain = "任意の仮想キーと任意の DLGC の符号の、キーの扱い"
+
+[[check]]
+apis = ["user32!IsDialogMessageA"]
+clauses = []
 kani = "user_dialog_message_input"
 domain = "任意のメッセージの番号のうちキーとマウスのボタン"
+
+[[check]]
+apis = ["user32!IsDialogMessageA"]
+clauses = []
+kani = "user_dialog_walks"
+domain = "四つまでの子の、見えて使えるか・WS_TABSTOP・WS_GROUP の全ての組と、全ての位置と向きの、Tab と矢印の移す先"
 
 [[check]]
 apis = ["user32!IsIconic"]
@@ -5169,6 +5259,12 @@ domain = "全ての 32 ビットの座標と画面の長さ"
 [[check]]
 apis = ["user32!SendInput"]
 clauses = []
+kani = "user_control_mouse"
+domain = "任意の様式と、押しボタン・チェックボックス・文字と枠の Static の、マウスを受けるか通すか"
+
+[[check]]
+apis = ["user32!SendInput"]
+clauses = []
 kani = "user_mouse_aim"
 domain = "捕まえたウィンドウと点の下のウィンドウの有無と任意のハンドル、ボタン、子の上か否かの全ての組"
 
@@ -5183,6 +5279,12 @@ apis = ["user32!SendMessageA"]
 clauses = []
 kani = "user_button_point"
 domain = "WM_LBUTTONUP の任意の引数とボタンの大きさ"
+
+[[check]]
+apis = ["user32!SendMessageA"]
+clauses = []
+kani = "user_button_state"
+domain = "BM_GETSTATE の答え: 印・押した形・フォーカスの有無と、捕まえ方の全ての組"
 
 [[check]]
 apis = ["user32!SendMessageA"]
@@ -5328,6 +5430,12 @@ domain = "SetWindowPos の SWP_HIDEWINDOW で隠すウィンドウ"
 [[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
+kani = "user_kept_by_procedure"
+domain = "手続きが書き換えた旗の全ての組"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
 kani = "user_offscreen_shape"
 test = "sake::guests bgiwin::the_default_host_matches_windows"
 domain = "画面の外で準備する形の後ろの窓と旗"
@@ -5451,7 +5559,7 @@ kani = "user_uncover_local"
 apis = ["user32!WINNLSEnableIME"]
 clauses = []
 kani = "user_ime_switch"
-domain = "送り先のウィンドウと拒む形"
+domain = "引数の形・フォーカス・ウィンドウの有無の全ての組の、送り先のウィンドウと拒む形"
 
 [[check]]
 apis = ["user32!WaitMessage"]

@@ -201,6 +201,11 @@ pub(crate) fn offset_reader(repo: &mut Repo) {
 }
 
 /// 規則 com-vtables と、それが検出しなければならない壊し方。
+/// 二つの名前を入れ替えた表。行の種類 (実装したか) に依らないので、関数を実装しても壊し方が残る。
+fn exchanged(text: &str, first: &str, second: &str) -> String {
+    text.split(first).map(|part| part.replace(second, first)).collect::<Vec<_>>().join(second)
+}
+
 pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
     id: "com-vtables", kind: crate::Kind::Ledger,
     about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/d3d8.h・guest/d3d9.h・guest/d2d.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
@@ -211,14 +216,10 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
         |repo| repo.edit(DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
         |repo| repo.edit(VTABLES_RS, |text| text.replacen("        Slot::Api(api!(Ddraw, \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
-        |repo| repo.edit(D3D8_VTABLES_RS, |text| {
-            text.replacen("        Slot::Missing(\"IDirect3DDevice8::DrawRectPatch\"),\n        Slot::Missing(\"IDirect3DDevice8::DrawTriPatch\"),\n", "        Slot::Missing(\"IDirect3DDevice8::DrawTriPatch\"),\n        Slot::Missing(\"IDirect3DDevice8::DrawRectPatch\"),\n", 1)
-        }),
+        |repo| repo.edit(D3D8_VTABLES_RS, |text| exchanged(text, "\"IDirect3DDevice8::DrawRectPatch\"", "\"IDirect3DDevice8::DrawTriPatch\"")),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d8::vtables::IDIRECT3DSWAPCHAIN8,\n", "", 1)),
         |repo| repo.edit(D3D8_H, |text| text.replacen("    TEXTURE8_LOCK_RECT,\n", "", 1)),
-        |repo| repo.edit(D3D9_VTABLES_RS, |text| {
-            text.replacen("        Slot::Missing(\"IDirect3DDevice9::SetDialogBoxMode\"),\n        Slot::Missing(\"IDirect3DDevice9::SetGammaRamp\"),\n", "        Slot::Missing(\"IDirect3DDevice9::SetGammaRamp\"),\n        Slot::Missing(\"IDirect3DDevice9::SetDialogBoxMode\"),\n", 1)
-        }),
+        |repo| repo.edit(D3D9_VTABLES_RS, |text| exchanged(text, "\"IDirect3DDevice9::SetGammaRamp\"", "\"IDirect3DDevice9::GetGammaRamp\"")),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,\n", "", 1)),
         |repo| repo.edit(D3D9_H, |text| text.replacen("    TEXTURE9_LOCK_RECT,\n", "", 1)),
         |repo| repo.edit(D2D1_VTABLES_RS, |text| {

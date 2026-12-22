@@ -1,6 +1,6 @@
 //! 状態を変える段 ([`Effect`]) の処理。
 
-use super::{mouse_move, show};
+use super::{capture, mouse_move, show};
 use crate::end::End;
 use crate::win::gdi32::surface::Region;
 use crate::win::user32::api::WS_VISIBLE;
@@ -51,6 +51,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Reorder { hwnd, end } => child::place(user, hwnd, end)?,
         Effect::Show(hwnd) => show::reveal(user, hwnd)?,
+        Effect::ShowFamily(hwnd) => show::reveal_family(user, hwnd)?,
         Effect::Reveal(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
             window.visible = true;
@@ -68,16 +69,8 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 *checked = !*checked;
             }
         }
-        Effect::Capture(hwnd) => {
-            user.desktop.capture = Some(hwnd);
-            mouse_move(user, env)?;
-        }
-        Effect::Release(hwnd) => {
-            if user.desktop.capture == Some(hwnd) {
-                user.desktop.capture = None;
-                mouse_move(user, env)?;
-            }
-        }
+        Effect::Capture { hwnd, hold } => capture::hold(user, hwnd, hold),
+        Effect::Release(hwnd) => capture::release(user, env, hwnd)?,
         Effect::Activate(hwnd) => {
             // 前面へ来る途中で壊されたウィンドウは活性にならない。
             if !user.windows.contains_key(&hwnd) {
@@ -98,6 +91,13 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::Invalidate(hwnd) => {
             user.invalidate_family(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
         }
+        Effect::Redraw { hwnd, erase } => {
+            let area = user.child_area(hwnd).filter(|area| !area.is_empty());
+            if let (Some(area), Some(window)) = (area, user.windows.get_mut(&hwnd)) {
+                window.update = Region::rect(area);
+                window.erase = window.erase || erase;
+            }
+        }
         Effect::Validate(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.update = Region::default();
@@ -108,9 +108,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 entry.bar.inactive = inactive;
             }
         }
-        Effect::Unplace(hwnd) => {
-            user.placing.remove(&hwnd);
-        }
+        Effect::Unplace(hwnd) => drop(user.placing.remove(&hwnd)),
         Effect::Grown { hwnd, before } => {
             grow::grown(user.windows.get_mut(&hwnd).ok_or(state("広げたウィンドウが無い"))?, before);
         }
