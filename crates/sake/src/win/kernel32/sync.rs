@@ -47,6 +47,8 @@ const DEFAULT_SPIN: u32 = 0x0200_07D0;
 const DYNAMIC_SPIN: u32 = 0x0200_0000;
 /// SpinCount の回る回数の部分。
 const SPIN_MASK: u32 = 0x00FF_FFFF;
+/// 待たせても減らさない回る回数 (guest/spinzero.golden)。
+const SPIN_FLOOR: u32 = 100;
 
 /// 待たせたセクションの記録 (`RTL_CRITICAL_SECTION_DEBUG`) の欄の位置: Type (下位 16 ビット)、CriticalSection、
 /// ProcessLocksList (Flink・Blink)、EntryCount、ContentionCount、Flags、予備。
@@ -170,39 +172,16 @@ const fn record_at(pool: u32, slot: u32) -> Option<u32> {
     }
 }
 
-/// スレッドが待つときに欄へ書くもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Contended {
-    /// 新しい SpinCount。
-    spin: u32,
-    /// DebugInfo に記録を付けるか (NO_DEBUG_INFO の印のセクションには付けない)。
-    recorded: bool,
-}
-
-/// SpinCount が `spin` のセクションでスレッドが待つときに書くもの。回る回数を動的に決める印があれば回る回数を一つ
-/// 減らし、固定した回る回数は変えない (guest/secmany.golden の contend.*: 0x020007d0 は一度待つと 0x020007cf、二度目で
-/// 0x020007ce。4000 と 1 はそのまま)。
+/// スレッドが待つときの SpinCount: 回る回数を動的に決める印があり、回る回数が [`SPIN_FLOOR`] より多ければ、回る回数を
+/// 一つ減らす (Windows 実測: 0x020007d0 は一度待つと 0x020007cf、2000 回待つと 0x02000064 で止まる。guest/spinzero.golden)。印の無い回る回数は変えない (guest/secmany.golden の contend.*)。
 ///
 /// # 契約
-/// - 拒む: 互換層の初期化が置かない値 (印 NO_DEBUG_INFO・DYNAMIC_SPIN・RESOURCE_TYPE の他の上位のビットか、固定した回る回数 0) は `ForeignSectionFields`、RESOURCE_TYPE の印は `ContendedResourceSection`、動的な回る回数が 0 なら `DynamicSpinCountAtZero`
-/// - 後: 新しい SpinCount と、NO_DEBUG_INFO の印が無ければ記録を付けること @kani(section_wait_and_wake) @test(sake::guests secmany::the_default_host_matches_windows)
+/// - 後: 印があり回る回数が 100 より多ければ一つ減らした SpinCount、他は `spin` のまま @kani(section_wait_and_wake) @test(sake::guests secmany::the_default_host_matches_windows) @test(sake::guests spinzero::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの SpinCount の値でも呼べる (ゲストの欄を読んだ値)
-#[flux_rs::sig(fn(u32) -> Result<Contended, Kernel32Case>)]
-const fn contended(spin: u32) -> Result<Contended, Kernel32Case> {
-    if spin & !(SPIN_MASK | NO_DEBUG_INFO_FLAG | DYNAMIC_SPIN | RESOURCE_TYPE) != 0 {
-        return Err(Kernel32Case::ForeignSectionFields);
-    }
-    if spin & RESOURCE_TYPE != 0 {
-        return Err(Kernel32Case::ContendedResourceSection);
-    }
-    let recorded = spin & NO_DEBUG_INFO_FLAG == 0;
-    match (spin & DYNAMIC_SPIN != 0, (spin & SPIN_MASK).checked_sub(1)) {
-        (true, Some(count)) => Ok(Contended { spin: (spin & !SPIN_MASK) | count, recorded }),
-        (true, None) => Err(Kernel32Case::DynamicSpinCountAtZero),
-        (false, Some(_)) => Ok(Contended { spin, recorded }),
-        (false, None) => Err(Kernel32Case::ForeignSectionFields),
-    }
+#[flux_rs::sig(fn(u32) -> u32)]
+const fn contended_spin(spin: u32) -> u32 {
+    if spin & DYNAMIC_SPIN != 0 && spin & SPIN_MASK > SPIN_FLOOR { spin.saturating_sub(1) } else { spin }
 }
 
 /// 初めてスレッドが待ったセクション `cs` の記録の 32 バイト (Type 0、CriticalSection、列のつなぎ `flink`・`blink`、
@@ -314,8 +293,8 @@ const fn section_image(spin: u32) -> [u8; 24] {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, kome::ThreadId) -> Result<u32, End>)]
-pub(in crate::win) fn caller(ctx: &Ctx<'_, '_, Kernel32>, thread: kome::ThreadId) -> Result<u32, End> {
+#[flux_rs::spec(fn<S>(&Ctx<S>, kome::ThreadId) -> Result<u32, End>)]
+pub(in crate::win) fn caller<S: crate::win::ctx::DllState>(ctx: &Ctx<'_, '_, S>, thread: kome::ThreadId) -> Result<u32, End> {
     ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))
 }
 
@@ -490,12 +469,12 @@ fn pool(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Result<u32, MemFault>, End> {
 
 /// スレッドが待つ前に、Windows と同じく記録と SpinCount を書く: 初めて待つなら置き場から記録を取って
 /// 記録をつなぐ列の終わりに加え (ContentionCount 1)、DebugInfo をその記録に向ける。記録があれば ContentionCount を
-/// 一つ足す。NO_DEBUG_INFO の印のセクションには記録を付けない。SpinCount は [`contended`] の値にする (guest/csreinit.golden の
-/// contended・contended2、guest/secmany.golden の contend.*)。
+/// 一つ足す。記録を作らない印があれば記録も DebugInfo もそのまま。SpinCount は [`contended_spin`]
+/// (guest/csreinit.golden の contended・contended2、guest/spinzero.golden)。
 ///
 /// # 契約
-/// - 拒む: DebugInfo・SpinCount が互換層の置いた形でない、[`contended`] の拒む SpinCount、記録を使い切った、または置き場を取れなければ `End` で何も変えない
-/// - 後: 記録と DebugInfo・SpinCount を書いた。触れられなければその `MemFault`
+/// - 拒む: DebugInfo が互換層の置いた形でない、記録を使い切った、または置き場を取れなければ `End` で何も変えない
+/// - 後: 記録と DebugInfo・SpinCount を書いた (記録を作らない印があれば SpinCount だけ)。触れられなければその `MemFault`
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記録を取った後で書く途中で触れられない所に当たる
 /// - 順序: 欄を読んで確かめてから記録を取り、記録、列のつなぎ、DebugInfo、SpinCount の順に書く
@@ -511,12 +490,12 @@ fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, record: Option<u32>
         Ok(fields) => fields,
         Err(fault) => return Ok(Err(fault)),
     };
-    let Contended { spin, recorded } = contended(spin).map_err(|case| unsupported(API, case))?;
+    let next = contended_spin(spin);
     if debug_info != record.unwrap_or(NO_DEBUG_INFO) {
         return Err(unsupported(API, Kernel32Case::ForeignSectionFields));
     }
-    if !recorded {
-        return abi::batch(process, ctx.env(), |memory| memory.write_u32(section.wrapping_add(SPIN_COUNT), spin));
+    if spin & NO_DEBUG_INFO_FLAG != 0 {
+        return abi::batch(process, ctx.env(), |memory| memory.write_u32(section.wrapping_add(SPIN_COUNT), next));
     }
     let Some(address) = record else {
         let pool = match ctx.dll().section_records.pool {
@@ -538,14 +517,14 @@ fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, record: Option<u32>
             memory.write_u32(Va::new(tail), links)?;
             memory.write_u32(head.wrapping_add(BLINK), links)?;
             memory.write_u32(section, address)?;
-            memory.write_u32(section.wrapping_add(SPIN_COUNT), spin)
+            memory.write_u32(section.wrapping_add(SPIN_COUNT), next)
         });
     };
     abi::batch(process, ctx.env(), |memory| {
         let contentions = Va::new(address).wrapping_add(RECORD_CONTENTIONS);
         let count = memory.read_u32(contentions)?;
         memory.write_u32(contentions, count.wrapping_add(1))?;
-        memory.write_u32(section.wrapping_add(SPIN_COUNT), spin)
+        memory.write_u32(section.wrapping_add(SPIN_COUNT), next)
     })
 }
 

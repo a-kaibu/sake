@@ -19,17 +19,19 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Ole32Case;
+use crate::win::companions::Deed;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::ole32::Ole32;
-use crate::win::ole32::com::{S_OK, com_out};
+use crate::win::ole32::com::{S_OK, com_out, guid};
 
 #[cfg(kani)]
 mod proofs;
 
 /// クラスのオブジェクトの作成の関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     api!(Ole32, "CoCreateInstance", co_create_instance),
+    api!(Ole32, "CoSetProxyBlanket", co_set_proxy_blanket),
 ];
 
 /// CO_E_NOTINITIALIZED。
@@ -50,6 +52,10 @@ pub(in crate::win) enum Class {
     DirectSound,
     /// CLSID_DirectSound8 {3901CC3F-84B5-4FA4-BA35-AA8172B8A09B}。
     DirectSound8,
+    /// CLSID_WbemLocator {4590F811-1D3A-11D0-891F-00AA004B2E24}。
+    WbemLocator,
+    /// CLSID_MMDeviceEnumerator {BCDE0395-E52F-467C-8E3D-C4579291692E}。
+    MMDeviceEnumerator,
     /// quartz.dll のクラス。
     Quartz(QuartzClass),
 }
@@ -83,6 +89,10 @@ impl QuartzClass {
 const CLSID_DIRECT_SOUND: [u8; 16] = [0x46, 0xD9, 0xD4, 0x47, 0xE8, 0x62, 0xCF, 0x11, 0x93, 0xBC, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00];
 /// CLSID_DirectSound8 の 16 バイト。
 const CLSID_DIRECT_SOUND8: [u8; 16] = [0x3F, 0xCC, 0x01, 0x39, 0xB5, 0x84, 0xA4, 0x4F, 0xBA, 0x35, 0xAA, 0x81, 0x72, 0xB8, 0xA0, 0x9B];
+/// CLSID_WbemLocator の 16 バイト。
+const CLSID_WBEM_LOCATOR: [u8; 16] = guid(0x4590_F811, 0x1D3A, 0x11D0, [0x89, 0x1F, 0x00, 0xAA, 0x00, 0x4B, 0x2E, 0x24]);
+/// CLSID_MMDeviceEnumerator の 16 バイト。
+const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE_0395, 0xE52F, 0x467C, [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E]);
 /// CLSID_FilterGraph の 16 バイト。
 const CLSID_FILTER_GRAPH: [u8; 16] = [0xB3, 0xEB, 0x36, 0xE4, 0x4F, 0x52, 0xCE, 0x11, 0x9F, 0x53, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70];
 /// CLSID_MemoryAllocator の 16 バイト。
@@ -101,20 +111,38 @@ impl Class {
         match *clsid {
             CLSID_DIRECT_SOUND => Some(Class::DirectSound),
             CLSID_DIRECT_SOUND8 => Some(Class::DirectSound8),
+            CLSID_WBEM_LOCATOR => Some(Class::WbemLocator),
+            CLSID_MM_DEVICE_ENUMERATOR => Some(Class::MMDeviceEnumerator),
             CLSID_FILTER_GRAPH => Some(Class::Quartz(QuartzClass::FilterGraph)),
             CLSID_MEMORY_ALLOCATOR => Some(Class::Quartz(QuartzClass::MemoryAllocator)),
             _ => None,
         }
     }
 
+    /// サーバの DLL を載せる動作。
+    ///
+    /// # 契約
+    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`]、標本の入れ物は [`Deed::Unmeasured`] @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self) -> Deed)]
+    const fn deed(self) -> Deed {
+        match self {
+            Class::DirectSound | Class::DirectSound8 => Deed::SoundClass,
+            Class::Quartz(QuartzClass::FilterGraph) => Deed::GraphClass,
+            // 標本の入れ物だけを作ったときに読み込まれる DLL は測っていない。
+            Class::Quartz(QuartzClass::MemoryAllocator) => Deed::Unmeasured,
+            Class::WbemLocator => Deed::WmiLocator,
+            Class::MMDeviceEnumerator => Deed::SoundEnumerator,
+        }
+    }
+
     /// 進程内のサーバの集約を断るクラスか。
     ///
     /// # 契約
-    /// - 後: DirectSound は真。quartz.dll のクラスは集約の答えを測っていないので偽 @test(sake::guests comdsound::the_default_host_matches_windows) @kani(ole32_class_rules)
+    /// - 後: DirectSound は真。他は集約の答えを測っていないので偽 @test(sake::guests comdsound::the_default_host_matches_windows) @kani(ole32_class_rules)
     const fn refuses_aggregation(self) -> bool {
         match self {
             Class::DirectSound | Class::DirectSound8 => true,
-            Class::Quartz(_) => false,
+            Class::Quartz(_) | Class::WbemLocator | Class::MMDeviceEnumerator => false,
         }
     }
 }
@@ -211,12 +239,26 @@ const fn refusal(initialized: bool, null_out: bool, context: u32, aggregated: bo
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<[u8; 16], End>)]
-fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, addr: u32) -> Result<[u8; 16], End> {
+pub(super) fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, addr: u32) -> Result<[u8; 16], End> {
     let mut bytes = [0u8; 16];
     match abi::read_into(ctx.process(), ctx.env(), Va::new(addr), &mut bytes).or_fault()? {
         Ok(()) => Ok(bytes),
         Err(_) => Err(unsupported(api, Ole32Case::UnreadableGuid)),
     }
+}
+
+/// クラス `class` のサーバを使ったことを覚える (一緒に読み込まれた DLL と、最後の CoUninitialize が降ろすサーバ)。
+///
+/// # 契約
+/// - 後: クラスを探したことと、`class` のサーバの DLL を載せる動作 ([`Class::deed`]) をしたことになる @test(sake::guests commods::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: どのクラスでも (印を立てるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, Class))]
+fn served(ctx: &mut Ctx<'_, '_, Ole32>, class: Class) {
+    ctx.parts().1.deeds.mark(Deed::ClassSearch);
+    ctx.parts().1.deeds.mark(class.deed());
+    ctx.dll_mut().co_init.loaded_server();
 }
 
 /// # 契約
@@ -236,13 +278,19 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
     let (answer, object, error) = match refused {
         Some(Refusal::NullOut) => return Ok(Reply::Return(Refusal::NullOut.answer())),
         Some(Refusal::NotInitialized) => (Refusal::NotInitialized.answer(), 0, first.then_some(WinError::SUCCESS)),
-        Some(Refusal::NotRegistered(error)) => (REGDB_E_CLASSNOTREG, 0, Some(error)),
-        Some(Refusal::NoAggregation) => {
-            let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
-            if !class.refuses_aggregation() {
-                return Err(unsupported(API, Ole32Case::UnmeasuredActivation));
-            }
-            (CLASS_E_NOAGGREGATION, 0, Some(WinError::SXS_KEY_NOT_FOUND))
+        Some(refused @ (Refusal::NotRegistered(_) | Refusal::NoAggregation)) => {
+            let error = if let Refusal::NotRegistered(error) = refused {
+                error
+            } else {
+                let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
+                if !class.refuses_aggregation() {
+                    return Err(unsupported(API, Ole32Case::UnmeasuredActivation));
+                }
+                WinError::SXS_KEY_NOT_FOUND
+            };
+            // クラスを探すまでに載せる DLL は測っていない。
+            ctx.parts().1.deeds.mark(Deed::Unmeasured);
+            (refused.answer(), 0, Some(error))
         }
         None => {
             let class = Class::of(&read_guid(ctx, API, clsid)?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
@@ -251,13 +299,17 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
             let made = match class {
                 Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
                 Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
+                Class::WbemLocator => super::wmi::activate(ctx, API, wanted)?,
+                Class::MMDeviceEnumerator => super::needs::find_sound_endpoints(ctx, API, wanted)?,
                 // 答えも出力先も最後のエラーも、quartz.dll が書く。
-                Class::Quartz(class) => {
+                Class::Quartz(quartz) => {
                     let target = super::needs::quartz_export(ctx, "CreateObject")?;
-                    let args = [class.kind(), iid, out].map(Arg::Value).to_vec();
+                    served(ctx, class);
+                    let args = [quartz.kind(), iid, out].map(Arg::Value).to_vec();
                     return Ok(Reply::Call(Callback { target, args, then: Then::Result }));
                 }
             };
+            served(ctx, class);
             (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(WinError::SXS_KEY_NOT_FOUND))
         }
     };
@@ -266,4 +318,28 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
         ctx.set_last_error(error)?;
     }
     Ok(Reply::Return(answer))
+}
+
+/// RPC_C_AUTHN_WINNT。
+const AUTHENTICATION_NTLM: u32 = 10;
+/// RPC_C_AUTHN_LEVEL_CALL と RPC_C_IMP_LEVEL_IMPERSONATE (どちらも 3)。
+const LEVEL: u32 = 3;
+
+/// 代理の呼び出しの権利を置く。
+///
+/// # 契約
+/// - 拒む: WMI の接続でない代理、測った引数 (RPC_C_AUTHN_WINNT・0・NULL・3・3・NULL・0) の他なら `End`
+/// - 後: S_OK で、最後のエラーは何度目でも ERROR_NO_TOKEN @test(sake::guests wmi::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, [u32; 8]) -> Result<Reply, End>)]
+fn co_set_proxy_blanket(ctx: &mut Ctx<'_, '_, Ole32>, [proxy, service, authorization, principal, level, impersonation, identity, capabilities]: [u32; 8]) -> Result<Reply, End> {
+    let settings = [service, authorization, principal, level, impersonation, identity, capabilities];
+    if settings != [AUTHENTICATION_NTLM, 0, 0, LEVEL, LEVEL, 0, 0] || !super::wmi::is_connection(ctx, proxy) {
+        return Err(unsupported("CoSetProxyBlanket", Ole32Case::OtherBlanket));
+    }
+    ctx.set_last_error(WinError::NO_TOKEN)?;
+    Ok(Reply::Return(S_OK))
 }

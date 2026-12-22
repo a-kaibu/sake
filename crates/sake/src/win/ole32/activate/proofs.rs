@@ -38,10 +38,11 @@ fn ole32_activation() {
 
 /// 全てのクラス: 集約を断るのは DirectSound の二つだけで、quartz.dll の CreateObject へ渡す番号はクラスごとに違う。
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(7)]
 fn ole32_class_rules() {
     let quartz = [Class::Quartz(QuartzClass::FilterGraph), Class::Quartz(QuartzClass::MemoryAllocator)];
-    for (class, sound) in [(Class::DirectSound, true), (Class::DirectSound8, true), (quartz[0], false), (quartz[1], false)] {
+    let others = [(Class::WbemLocator, false), (Class::MMDeviceEnumerator, false)];
+    for (class, sound) in [(Class::DirectSound, true), (Class::DirectSound8, true), (quartz[0], false), (quartz[1], false), others[0], others[1]] {
         assert_eq!(class.refuses_aggregation(), sound);
     }
     assert_ne!(QuartzClass::FilterGraph.kind(), QuartzClass::MemoryAllocator.kind());

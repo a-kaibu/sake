@@ -20,7 +20,7 @@ use crate::win::error::WinError;
 mod proofs;
 
 /// 勧めの関数。
-pub static APIS: [Api; 1] = [api!(Msacm32, "acmFormatSuggest", acm_format_suggest)];
+pub static APIS: [Api; 1] = [api!(Msacm32, "acmFormatSuggest", acm_format_suggest, loads Unmeasured)];
 
 /// ACM_FORMATSUGGESTF_WFORMATTAG・NCHANNELS・NSAMPLESPERSEC・WBITSPERSAMPLE。
 const SUGGEST_TAG: u32 = 0x0001_0000;

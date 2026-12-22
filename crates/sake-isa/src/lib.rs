@@ -174,6 +174,31 @@ impl<A: Copy + Ord> Gate<A> {
     }
 }
 
+/// 参照実行器の実行の結果。`X` は止まった理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ran<X> {
+    /// 止まった理由。
+    pub exit: X,
+    /// 完了した命令の数。
+    pub steps: u64,
+}
+
+/// 参照実行器で命令を実行できる、64 ビットの番地の CPU の状態。
+pub trait Interpreted {
+    /// 止まった理由。
+    type Exit;
+
+    /// 止まる理由が生じるまで、最大 `budget` 個の命令を実行する。
+    ///
+    /// # 契約
+    /// - 後: 止まった理由と、完了した命令の数 (`budget` 以下) @test(runs_stop_at_their_limits)
+    /// - 変える: bus, self
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut B, u64) -> Ran<Self::Exit>)]
+    fn interpret<B: Bus<Addr64>>(&mut self, bus: &mut B, budget: u64) -> Ran<Self::Exit>;
+}
+
 /// 番地の型: アドレス空間の端で回る。
 pub trait Address: Copy + Debug + Default + Ord + Hash {
     /// `start` からこの番地までの距離 (アドレス空間の端で回る)。

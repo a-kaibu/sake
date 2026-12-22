@@ -25,7 +25,7 @@ pub(super) fn the_malloc(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, End> {
     malloc::the_malloc(&mut Ctx::new(win, env, at))
 }
 
-/// プロセスのヒープから `size` バイトのブロックを取る (SHGetSpecialFolderLocation の ITEMIDLIST。IMalloc::Free で返せる
+/// プロセスのヒープから `size` バイトのブロックを取る (SHGetSpecialFolderLocation の ITEMIDLIST と CommandLineToArgvW の答え。IMalloc::Free で返せる
 /// ブロック、guest/shfolder.golden の did)。
 ///
 /// # 契約
@@ -40,6 +40,18 @@ pub(super) fn heap_block(ctx: &mut Ctx<'_, '_, Shell32>, size: u32) -> Result<Op
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::kernel32::heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
+}
+
+/// 実行ファイルのパス (kernel32 の GetModuleFileNameW と同じ、UTF-16、終わりの 0 を含めない)。
+///
+/// # 契約
+/// - 後: 実行ファイルの完全なパス @test(sake::guests cmdargv::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: パスはどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&Ctx<Shell32>) -> Vec<u16>)]
+pub(super) fn exe_path_wide(ctx: &Ctx<'_, '_, Shell32>) -> Vec<u16> {
+    ctx.view().exe_path_wide()
 }
 
 /// user32 にウィンドウ `hwnd` の WS_EX_ACCEPTFILES を `accept` にさせる (DragAcceptFiles)。
@@ -119,4 +131,18 @@ pub(super) fn launch(ctx: &mut Ctx<'_, '_, Shell32>, file: &[u8], command: Optio
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::kernel32::child::shell_launch(&mut Ctx::new(win, env, at), file, command, info, elevated)
+}
+
+/// kernel32 に、C: の `parts` のフォルダーを無ければ作らせる (道筋を答えたフォルダーは Windows では必ずある)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::kernel32::folders::present`] の拒むもの
+/// - 後: 記憶域にフォルダーがある @test(sake::guests folderw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 上のフォルダーだけを作って止まる
+///
+/// 篩型で絞らない: 部分の数はいくつでも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &[&str]) -> Result<(), End>)]
+pub(super) fn present(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[&str]) -> Result<(), End> {
+    crate::win::kernel32::folders::present(ctx.env(), parts)
 }

@@ -63,6 +63,8 @@ cases! {
         TruncatedSof = "途中で切れた SOF",
         TruncatedSos = "途中で切れた SOS",
         UnreadableIid = "読めない IID",
+        VariantChange = "同じ VARIANT の中での VT_BSTR への直しでない VariantChangeType",
+        VariantType = "測っていない型の VARIANT",
         ValueOutsideHuffmanTable = "Huffman の表の外の値",
         ZeroAfterMarker = "印の後の 0",
     }

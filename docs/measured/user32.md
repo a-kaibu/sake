@@ -59,6 +59,13 @@
 
 - 二度続けて呼んでも、どちらも最後のエラーを変えない (呼ぶ前の 1234 のまま)。3 回とも同じ (sha256 2B219D1D…、78 バイト)。
 
+## GetQueueStatus と付け足しの値 (guest/rawinput.golden、808、2026-12-22、体験版 35b2)
+
+- GetQueueStatus の上の 16 ビットは今列にある種類、下は前に確かめた後で入った種類で、尋ねた種類の下の印は消える。
+  知らない旗は ERROR_INVALID_FLAGS で 0。
+- 付け足しの値はスレッドの列ごと。投函・タイマのメッセージを取り出すと 0、入力なら SendInput の dwExtraInfo になる。何も
+  取り出せない PeekMessage と、SendMessage は変えない。
+
 ## InvalidateRect の hWnd が NULL (guest/invalall.golden、808、2026-12-21、体験版 0b71)
 
 - TRUE を返して最後のエラーを変えない。呼んでいる間も、後の UpdateWindow でも、200 ミリ秒の間メッセージを取り出しても、呼んだプロセスの見えるウィンドウに WM_PAINT・WM_ERASEBKGND は来ない (文書の「全てのウィンドウを無効にする」とは違う)。
@@ -79,6 +86,20 @@
 - タイマの期限が来ると WAIT_OBJECT_0 + nCount (timer.fire)。NULL のハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。
 - 測っていないもの (sake は断る): 他の待つ種類、選び方のある PeekMessageA・GetMessageA の後に残る入力、描き直しの要るウィンドウのある QS_PAINT、mutex。
 - 1 回目の版 (送り手のスレッドの準備を待たずに 5 秒待つ) は、スレッドを作った直後に新しい入力の無いまま 1 で解けた。golden は、送り手が準備の合図を立ててから 200 ミリ秒置いて待つ。
+
+## RegisterDeviceNotificationW (guest/rawinput.golden・guest/frompt.golden、808、2026-12-22、体験版 35b2)
+
+- 受け手のウィンドウと、絞り込みの大きさ (dbch_size) は確かめない。種類 (dbch_devicetype) が 0 から 4 なら ERROR_INVALID_DATA。
+- 旗の下の 2 ビットが 3 なら ERROR_INVALID_FLAGS。2 は同じ入れ物でも走らせるたびに成功か 0x42A に変わる (拒む)。NULL の絞り込みは ERROR_INVALID_PARAMETER。
+- 成功は、登録ごとに違うハンドルを返して最後のエラーを 0 にする。
+
+sake の機械の装置は起動の後に変わらないので、登録への WM_DEVICECHANGE は出ない。
+
+## RegisterTouchWindow (guest/rawinput.golden、808、2026-12-22、体験版 35b2)
+
+旗はウィンドウに残り、登録し直すと置き換わる。登録していない
+ウィンドウの IsTouchWindow は FALSE で旗に触れず、UnregisterTouchWindow は TRUE。知らない旗は ERROR_INVALID_FLAGS、無い
+ウィンドウは ERROR_INVALID_WINDOW_HANDLE。成功は最後のエラーを変えない。
 
 ## RichEdit 1.0 (riched32) のコントロール (guest/richedit.golden、808、2026-12-20)
 
@@ -121,6 +142,12 @@
 - NULL と壊したウィンドウ: どちらも FALSE と ERROR_INVALID_WINDOW_HANDLE (1400)。TRUE の時は最後のエラーを変えない。3 回とも同じ (sha256 D3978FF7…、520 バイト)。
 - 測っていない: NULL・空・256 語以上の理由、別のスレッドのウィンドウ (sake は `Unsupported`)。
 
+## ValidateRect・GetUpdateRect (guest/rawinput.golden、808、2026-12-22、体験版 35b2)
+
+隠れたウィンドウでも更新の領域が無くても TRUE で、最後の
+エラーは変えない。GetUpdateRect は更新の領域を囲む矩形を書いて TRUE、無ければ 0 の矩形を書いて FALSE。無いウィンドウの
+ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
+
 ## W 版のウィンドウ・CS_CLASSDC の DC・WindowFromDC・隠れたウィンドウの SetWindowPos (guest/widewin・classdc・loadiconw.golden、CI の Windows と 808、2026-12-21、体験版 9e38)
 
 - LoadIconW・LoadCursorW は名前の読み方だけが LoadIconA・LoadCursorA と違う。番号・無い番号・無い名前の答えと最後のエラーは同じ。
@@ -157,6 +184,13 @@
   続けて呼んでも戻り (post.again)、取り除かない PeekMessageA の後は次の投函まで待つ (post.peeked)。
 - 別のスレッドから送られたメッセージで戻るが、手続きは呼ばない。次の PeekMessageA の中で呼ばれる (sent)。PostQuitMessage でも戻る (quit.new)。
 - タイマの期限で戻る (timer.fire)。その後の KillTimer は、まだ取り出していない WM_TIMER も消す。
+
+## WindowFromPoint (guest/frompt.golden、808、2026-12-22、体験版 35b2)
+
+- 点の下の、見えて使えるウィンドウを前から、子を親より先に探す。隠れた子と使えない子は飛ばす。
+- 見つけたウィンドウが呼んだスレッドのものなら、画面の点を lParam にした WM_NCHITTEST を送る。答えが HTTRANSPARENT なら次の
+  ウィンドウへ移り、他の答え (HTNOWHERE・HTERROR も) ならそのウィンドウを返す。別のスレッドのウィンドウには何も送らずに返す。
+- 最後のエラーは変えない。
 
 ## wsprintfA・wsprintfW・wvsprintfA の書式の全体 (guest/printfint.golden・printfend.golden・printfset.ja-golden、808、2026-12-22、体験版 0b71)
 
@@ -289,6 +323,21 @@
 ## デスクトップのウィンドウの DC (guest/deskdc.golden、808、2026-12-20)
 
 - GetDC(GetDesktopWindow()) は画面の DC (GetDeviceCaps の PLANES 1、TECHNOLOGY DT_RASDISPLAY) を返す。ReleaseDC(デスクトップ, DC) は 1、同じ DC をもう一度返すと 0。ReleaseDC(NULL, デスクトップの DC) も 1。どれも最後のエラーを変えない。BITSPIXEL は画面の色の深さ (808 は 32)。
+
+## デスクトップ・画面の装置 (guest/deskname.golden、808)
+
+- GetThreadDesktop と GetProcessWindowStation は何度呼んでも同じハンドルで、最後のエラーを変えない。スレッドの番号 0 は NULL。
+- 名前は Default と WinSta0、種類は Desktop と WindowStation。入らなければ ERROR_INSUFFICIENT_BUFFER (122) で、要る大きさは A 版でも UTF-16 の大きさ。
+  足りるときの大きさは A 版なら ANSI の大きさ。
+- EnumDisplayDevicesA のモニターの StateFlags は 808 が 2、CI の仮想機 (windows-2025) が 3。golden の monitor の二行は CI の値で、808 では違う。
+- shcore の GetDpiForMonitor (MDT_EFFECTIVE_DPI): DPI を知らないプロセスは 96・96。画面でない値は 0x80070006 で何も書かない。
+
+## プロセスで最初の GetSystemMetrics の番号ごとの準備 (guest/oncemetricall.golden、808、2026-12-22、体験版 35b2)
+
+- 番号 -1 から 0x61 と 0x1000・0x2000 から 0x2006 を、それぞれ新しいプロセスの最初の呼び出しにした。ほとんどの番号は一般の準備を済ませて最後のエラーを 0 にし、
+  SM_CXSIZE の準備は残す。
+- 0x1E と 0x34 は両方の準備を済ませる。0x5A と 0x2000 は何も済ませず、最後のエラーも変えない。
+- -1・0x57・0x61 は自分のエラーのまま一般の準備を済ませる。
 
 ## メッセージの W 版の関数 (guest/msgwide・charmsg.golden、808、2026-12-21、体験版 47d8)
 
@@ -523,6 +572,20 @@
 - GetMonitorInfoW は cbSize 40 と 104 だけを受ける。A 版の 72 は ERROR_INVALID_PARAMETER。104 の装置名は NUL まで書き、後ろは変えない。
 - SetWindowPos で活性になった隠れたウィンドウの ShowWindow(SW_SHOWDEFAULT) は SW_SHOW と同じ列で、活性化のメッセージは来ない。
 
+## 生の入力の配達 (guest/rawmsg.golden、808、2026-12-22、体験版 35b2)
+
+- 登録したプロセスのウィンドウが前面なら、機器の出来事ごとに WM_INPUT が、同じ出来事の普通のメッセージの前に入る。受け手は登録の
+  ウィンドウ、NULL ならフォーカスのウィンドウ。カーソルがウィンドウの外でも届く。旗 RIDEV_NOLEGACY なら普通のメッセージは入らない。
+- メッセージの位置は動く前のカーソル。続く動きの WM_MOUSEMOVE は一つに重なるが、WM_INPUT は重ならない。
+- SetCursorPos と、KEYEVENTF_UNICODE の文字は WM_INPUT にならない。SendInput の入力の機器のハンドルは 0。
+
+## 生の入力の関数 (guest/rawinput.golden、808、2026-12-22、体験版 35b2)
+
+- 成功は最後のエラーを変えない。失敗した登録は何も変えない。
+- WM_INPUT のハンドルは、取り除いてから次のメッセージを取り除くまで使える。使えないハンドルは ERROR_INVALID_HANDLE で、入れ物の
+  ある問い合わせでは大きさに 8 (64 ビットの見出しとの差) を足す。足りない大きさは ERROR_INSUFFICIENT_BUFFER で、要る大きさに
+  8 を足した値を書く。
+
 ## 画面いっぱいに広げる (guest/fullwin.golden、CI の Windows、2026-12-22、体験版 2199)
 
 - メニューのあるウィンドウを初めて見せる SW_SHOWDEFAULT: 題名の欄のアイコンは WM_NCACTIVATE の既定の処理が、初めの WM_UAHINITMENU の後に尋ねる (見せるところでも。後の様式の変化では尋ねない)。
@@ -602,6 +665,14 @@
   - 押したコントロールへ既定の押しボタンを移してから WM_LBUTTONDOWN を配る。移し方は、移す先と元の WM_GETDLGCODE を聞き、どちらかが押しボタンなら、移す先から子を一周して既定のものを BM_SETSTYLE で既定でなくする。移す先が既定でない押しボタンなら BM_SETSTYLE で既定にし、他は DM_GETDEFID を送る。
   - キーは、フォーカスのコントロールへ WM_GETDLGCODE に仮想キーと MSG を渡して聞く。Tab と Shift + Tab は WS_TABSTOP のコントロールへ、並びの端で折り返す。矢印は WS_GROUP で区切った組の中を回り (並びの端も越える)、移す間だけ押しボタンに BM_SETDONTCLICK を立てる。移す先の候補が静的なコントロールなら移さない。
   - Enter は、フォーカスが既定の押しボタンならその WM_COMMAND、他は DM_GETDEFID の番号 (無ければ IDOK) の WM_COMMAND。
+
+## 装置名と登録の設定の EnumDisplaySettingsA (guest/screendev.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+- 答えに依らず、まず dmSize を 124、dmDriverExtra を 0 にする (渡した 156 と 4 が、番号の無いときも装置の無いときも変わる)。
+- 装置名は NULL と `\\.\DISPLAY1` (大文字と小文字は区別しない) だけが通る。空・`DISPLAY1`・後ろに空白・モニターの名前・無い番号は FALSE。
+- ENUM_REGISTRY_SETTINGS は (画面を切り替えていなければ) 今の設定と同じ。0xFFFFFFFD は名前・版・ビット数が無く、大きさと 64 Hz だけの設定 (dmFields 0x580000)。
+- dmDeviceName は今の設定が CDD、番号の順の設定が cdd で、終端の後ろは書かない。dmSpecVersion と dmDriverVersion は 0x0401。dmPosition から dmFormName の
+  先頭の一バイトまでは 0。dmLogPixels は書かない。
 
 ## 見える VCL のフォームのメニューの行・子・点の下のウィンドウ (guest/formshow・formstay・formbare・flatform.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
 
