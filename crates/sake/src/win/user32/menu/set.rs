@@ -99,6 +99,17 @@ impl Reframe {
     pub const fn unordered(after: u32) -> Reframe {
         Reframe { requested: SWP_FRAME, after, calc: SWP_CALC, placed: SWP_FRAME | SWP_NOREDRAW, cleared: false }
     }
+
+    /// 見えるウィンドウの形: WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の旗に SWP_NOREDRAW が付かない。
+    ///
+    /// # 契約
+    /// - 後: 二つの旗から SWP_NOREDRAW を除き、他は同じ @test(sake::guests reframeshown::the_default_host_matches_windows) @kani(user_frame_request)
+    ///
+    /// 篩型で絞らない: 旗はどの値でも (ビットを下ろすだけ)
+    #[flux_rs::spec(fn(Reframe) -> Reframe)]
+    pub const fn shown(self) -> Reframe {
+        Reframe { calc: self.calc & !SWP_NOREDRAW, placed: self.placed & !SWP_NOREDRAW, ..self }
+    }
 }
 
 /// SetMenu・DrawMenuBar の枠を変える形 (guest/setmenu.golden)。
@@ -172,8 +183,8 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
 /// 枠を変える SetWindowPos (SWP_FRAMECHANGED) の列を `reframe` の形で始める。
 ///
 /// # 契約
-/// - 拒む: [`framable`] の拒むウィンドウ、見えるウィンドウ、題名の欄のあるウィンドウでプロセスでまだ枠を変えていない (最後のエラーを 0 にする所を測っていない) なら `End`
-/// - 後: 枠を変える列 ([`frame_changed`]) を `reframe` の形で始めて TRUE @test(sake::guests sysmenuthick::the_default_host_matches_windows)
+/// - 拒む: [`framable`] の拒むウィンドウ、見えるウィンドウ、題名の欄のあるウィンドウでプロセスでまだ枠を変えていない (最後のエラーを 0 にする所を、初めに 0 にする形の他は測っていない) なら `End`
+/// - 後: 枠を変える列 ([`frame_changed`]) を `reframe` の形で始めて TRUE @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -185,7 +196,7 @@ pub(in crate::win::user32) fn reframe(ctx: &mut Ctx<'_, '_, User>, api: &'static
     if ctx.dll().window(hwnd).is_some_and(|window| window.visible) {
         return Err(unsupported(api, User32Case::VisibleWindow));
     }
-    if !ctx.dll().local.caption_icons_loaded && ctx.dll().window(hwnd).is_some_and(|window| captioned(window.style)) {
+    if !reframe.cleared && !ctx.dll().local.caption_icons_loaded && ctx.dll().window(hwnd).is_some_and(|window| captioned(window.style)) {
         return Err(unsupported(api, User32Case::FirstFrameChangeInProcess));
     }
     frame_changed(ctx, Hwnd(hwnd), reframe, TRUE)

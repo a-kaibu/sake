@@ -5,6 +5,7 @@ use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
+use crate::win::user32::family::Family;
 use crate::win::user32::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::win::user32::seq::{self, Check, Effect, Param, Step, WindowPos};
 use crate::win::user32::{Hwnd, User};
@@ -50,8 +51,8 @@ pub(in crate::win::user32) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u
 /// 隠れたウィンドウか見える子を動かす WM_WINDOWPOSCHANGING (中身 `sent`) に手続きが `asked` を残した後の段。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウ、移す先を覚えていないウィンドウ、見える子の [`crate::win::user32::child::shift::covers_old`] の拒む移す先、[`kept_by_procedure`] の拒む書き換え、旗の他を書き換えた WINDOWPOS なら `End`
-/// - 後: 保つものに従って移す先の長方形を決めて覚え、[`relocation`] の決める列 (変わらなければ移す先を忘れる、位置だけなら運ぶ、大きさが変われば WM_NCCALCSIZE) と、見える子なら描き直しと、WM_WINDOWPOSCHANGED、変わったときはメニューの行の WM_UAHINITMENU とまだならアイコンを尋ねる段を返す @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
+/// - 拒む: 移す先を覚えていないウィンドウ、長方形の変わる見える最上位のウィンドウ、見える子の [`crate::win::user32::child::shift::covers_old`] の拒む移す先、[`kept_by_procedure`] の拒む書き換え、旗の他を書き換えた WINDOWPOS なら `End`
+/// - 後: 手続きがウィンドウを壊していれば移す先を忘れて空。他は、WM_GETMINMAXINFO の答えに収めた移す先と、保つものに従って移す先の長方形を決めて覚え、[`relocation`] の決める列 (変わらなければ移す先を忘れる、位置だけなら運ぶ、大きさが変われば WM_NCCALCSIZE) と、見える子なら描き直しと、WM_WINDOWPOSCHANGED、変わったときはメニューの行の WM_UAHINITMENU と、最上位のウィンドウならまだのアイコンを尋ねる段を返す @test(sake::guests movequiet::the_default_host_matches_windows) @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で止まる
 ///
@@ -63,8 +64,11 @@ pub(in crate::win::user32) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd,
     let (body, flags) = sent.split_last_chunk::<4>().ok_or(rewritten())?;
     let (asked_body, asked_flags) = asked.split_last_chunk::<4>().ok_or(rewritten())?;
     let kept = kept_by_procedure(u32::from_le_bytes(*flags), u32::from_le_bytes(*asked_flags)).filter(|_| body == asked_body).ok_or(rewritten())?;
-    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let (now, client) = (window.window, window.client);
+    let Some(window) = ctx.dll().window(hwnd.0) else {
+        ctx.dll_mut().placing.remove(&hwnd);
+        return Ok(Vec::new());
+    };
+    let (now, client, child) = (window.window, window.client, matches!(window.family, Family::Child { .. }));
     let row = crate::win::user32::menu::init::has_row(ctx.dll(), window);
     let given = ctx.dll().placing.get(&hwnd).copied().ok_or(crate::win::state("移す先の長方形が無い"))?;
     let (left, top) = if kept.origin { (now.left, now.top) } else { (given.left, given.top) };
@@ -72,6 +76,9 @@ pub(in crate::win::user32) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd,
     let target = spanned([left, top, width, height]);
     let shown = crate::win::user32::family::shown(ctx.dll(), hwnd);
     if shown && target != now {
+        if !child {
+            return Err(unsupported("MoveWindow", User32Case::MoveVisibleOtherWindow));
+        }
         crate::win::user32::child::shift::covers_old(ctx.dll(), hwnd, target).map_err(|case| unsupported(API, case))?;
     }
     ctx.dll_mut().placing.insert(hwnd, target);
@@ -95,6 +102,8 @@ pub(in crate::win::user32) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd,
     if row {
         steps.push(crate::win::user32::menu::init::init_step(hwnd));
     }
-    steps.push(Step::AskIcons(hwnd));
+    if !child {
+        steps.push(Step::AskIcons(hwnd));
+    }
     Ok(steps)
 }
