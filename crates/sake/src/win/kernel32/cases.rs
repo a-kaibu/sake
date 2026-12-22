@@ -68,6 +68,8 @@ cases! {
         FixedBlock = "固定のブロック",
         FixedBlockDiscardableOrDdeShare = "固定のブロックの捨てられる印か DDE の共有の印",
         FixedHeapUnderOnePage = "1 ページ以下の伸びないヒープ",
+        InvalidName = "誤りのある名前",
+        TextTooLong = "32767 単位を超える文字列 (名前を探す関数)",
         UnmeasuredModuleFlags = "GetModuleHandleExW の 8 より大きい旗",
         AddressInBuiltinDll = "互換層の DLL か境界の入口の中のアドレス",
         PinnedLoadedDll = "import に無い互換層の DLL を GetModuleHandleExW で留める",

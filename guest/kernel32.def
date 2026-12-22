@@ -241,6 +241,8 @@ MoveFileA@8
 MoveFileExA@12
 MulDiv@12
 MultiByteToWideChar@24
+NeedCurrentDirectoryForExePathA@4
+NeedCurrentDirectoryForExePathW@4
 OpenEventA@12
 OpenFileMappingA@12
 OpenMutexA@12
@@ -268,6 +270,8 @@ RemoveVectoredExceptionHandler@4
 ResetEvent@4
 ResumeThread@4
 RtlUnwind@16
+SearchPathA@24
+SearchPathW@24
 SetConsoleCtrlHandler@8
 SetCurrentDirectoryA@4
 SetCurrentDirectoryW@4

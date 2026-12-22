@@ -5396,3 +5396,9 @@ name = "childback"
 about = "別のスレッドの子ウィンドウを SetWindowPos で並べ替えるゲスト (`guest/childback.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "searchname"
+about = "名前を探すゲスト (kernel32 の SearchPathA・SearchPathW・NeedCurrentDirectoryForExePathA、`guest/searchname.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252

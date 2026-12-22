@@ -215,7 +215,15 @@ impl Windows {
     /// - 後: 拡張子が無いか [`LISTED_EXTENSIONS`] で、どちらの行にも無い名前だけ証を返す @test(system_dlls_are_the_measured_sorted_names) @test(system_modules_cover_the_measured_extensions)
     pub(in crate::win) fn absent_dll(name: &str) -> Option<AbsentDll> {
         let listed = name.rsplit_once('.').is_none_or(|(_, extension)| LISTED_EXTENSIONS.contains(&extension));
-        (listed && !SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line == name)).then_some(AbsentDll(()))
+        (listed && !Self::present_dll(name)).then_some(AbsentDll(()))
+    }
+
+    /// 名前 (小文字、拡張子つき) の DLL が Windows 実機のシステムのディレクトリに在ると測ったか。
+    ///
+    /// # 契約
+    /// - 後: [`SYSTEM_DLLS`] か [`SYSTEM_MODULES`] の行にある名前だけ真 (一覧を測っていない拡張子の名前は偽) @test(system_dlls_are_the_measured_sorted_names) @test(system_modules_cover_the_measured_extensions)
+    pub(in crate::win) fn present_dll(name: &str) -> bool {
+        SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line == name)
     }
 
     /// # 契約

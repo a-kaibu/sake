@@ -13,7 +13,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::path::{BACKSLASH, Ending, MAX_PATH_CHARS, PathError, current_name, current_units, decode, encode_units, ending_of, resolve, resolve_ending, resolve_wide};
-use crate::win::{Env, Reply, access_violation, state};
+use crate::win::{Env, Reply, Windows, access_violation, state};
 use crate::end::End;
 use kome::ProcessId;
 use crate::guest::Va;
@@ -297,6 +297,48 @@ pub(crate) fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str
         Ok(Some(text)) => Ok(Ok(text)),
         Ok(None) => Err(unsupported(api, Kernel32Case::NameOverMaxPath)),
         Err(fault) => Ok(Err(Reply::Raise(access_violation(eip, fault)))),
+    }
+}
+
+/// A 版か W 版の関数 `api` の名前の引数 `name` を、UTF-16 の文字にして読む (ドライブの名前のように、道筋にする前の綴りで決まる関数)。
+///
+/// # 契約
+/// - 拒む: NULL の名前、MAX_PATH を超える名前、[`decode`] の扱わない名前なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: 名前の単位 (A 版は既定の ANSI コードページから [`decode`] したもの)。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchname::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Result<Wide, Reply>, End>)]
+pub(super) fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Result<Wide, Reply>, End> {
+    if chars == Chars::Wide {
+        return read_name_units(ctx, api, name);
+    }
+    let at = ctx.at();
+    let text = match read_name(ctx.process(), ctx.env(), at, api, name)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    match decode(&text, ctx.core().code_page) {
+        Ok(units) => Ok(Ok(Wide::new(units))),
+        Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
+        Err(PathError::Guest(_)) => Err(state("名前を文字にする変換がゲストのエラーを返した")),
+    }
+}
+
+/// 一覧の DLL のうち、システムのディレクトリでなく `C:\Windows` にあるもの (TWAIN のデータソースの管理者)。
+const IN_WINDOWS: &str = "twain_32.dll";
+
+/// 道筋 `path` が、Windows 実機のシステムのディレクトリに在る DLL ([`Windows::present_dll`]) か。
+///
+/// # 契約
+/// - 後: `C:\Windows\System32` か `C:\Windows\SysWOW64` のすぐ下の、[`IN_WINDOWS`] でない一覧の名前か、`C:\Windows` のすぐ下の [`IN_WINDOWS`] なら真 (どれも大文字と小文字を区別しない) @test(sake::guests searchpath::the_default_host_matches_windows) @test(system_dlls_live_in_their_directories)
+pub(super) fn is_system_dll(path: &HostPath) -> bool {
+    let Some(parts) = path.parts().iter().map(|part| part.as_str().map(str::to_ascii_lowercase)).collect::<Option<Vec<String>>>() else { return false };
+    match parts.iter().map(String::as_str).collect::<Vec<&str>>().as_slice() {
+        ["windows", file] => *file == IN_WINDOWS,
+        ["windows", "system32" | "syswow64", file] => *file != IN_WINDOWS && Windows::present_dll(file),
+        _ => false,
     }
 }
 
