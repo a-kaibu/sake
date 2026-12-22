@@ -18,6 +18,9 @@ mod ops;
 pub mod x87;
 mod sse;
 pub mod cpuid;
+mod returned;
+
+pub use self::returned::load_single;
 
 pub use sake_isa::{Access, Bus, Cause, Gate, MemFault};
 

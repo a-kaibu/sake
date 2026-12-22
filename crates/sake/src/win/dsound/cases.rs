@@ -26,7 +26,7 @@ cases! {
         TooManyNotifications = "大きすぎる通知の列",
         UnmeasuredAlgorithm = "Windows で測っていない 3D の算法の GUID",
         UnmeasuredFacadeQuery = "IUnknown の facade への IDirectSound8・IDirectSoundBuffer8 の照会",
-        UnplayablePcmOrUnaligned = "出力できない PCM 形式またはフレームに揃わない長さ",
+        UnplayablePcm = "出力できない PCM 形式",
         UnreadableArgs = "読めない引数",
         UnwritableOut = "書けない出力先",
     }

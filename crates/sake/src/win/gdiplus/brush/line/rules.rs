@@ -5,7 +5,7 @@
 use crate::win::gdiplus::matrix::Matrix;
 use crate::win::gdiplus::objects::Point;
 use crate::win::gdiplus::brush::blend::Blend;
-use crate::win::gdiplus::real::{Double, Real, heading};
+use crate::win::real::{Double, Real, heading};
 use crate::win::gdiplus::status::Status;
 
 /// 線のグラデーションの筆。

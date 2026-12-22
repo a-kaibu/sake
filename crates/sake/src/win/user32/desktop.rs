@@ -138,6 +138,7 @@ impl User {
             ime: super::ime::Switches::default(),
             ime_windows: super::imewnd::ImeWindows::default(),
             quiet: super::peek::Quiet::default(),
+            refresh: super::refresh::Refresh::default(),
             carets: super::caret::Carets::default(),
             next_atom: 0,
             next_hwnd: 0,

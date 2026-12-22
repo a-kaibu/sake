@@ -1,0 +1,19 @@
+keptdc: start
+class=0x00000001
+input=0x00000002
+window=0x00000001
+show=0x00000000
+foreground=0x00000001
+foreground.self=0x00000001
+dc=0x00000001
+blit=0x00000001
+drawn
+screen.corner=0x00a06020
+screen.blit.first=0x001030c0
+screen.blit.last=0x001030c0
+screen.between=0x00a06020
+screen.fill.first=0x0077ee11
+screen.fill.last=0x0077ee11
+release=0x00000001
+destroy=0x00000001
+keptdc: exit

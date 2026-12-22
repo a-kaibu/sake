@@ -9,14 +9,16 @@ use sake_isa::{Addr64, Bus, Gate};
 use sake_x64::exec::fetch_decode;
 use sake_x64::alu::Shift;
 use sake_x64::inst::{Inst, Op, Target};
-use sake_x64::{Bank, Reg, Width, canonical};
+use sake_x64::{Bank, Reg, Width, XmmReg, canonical};
 
 use crate::build::Builder;
+use crate::exact::Settled;
 use crate::flags::Status;
 use crate::lift::{Reach, walk};
-use crate::ir::{Lazy, LazyOp, Node, Step, Stop, Value};
+use crate::ir::{Lazy, LazyOp, Node, Step, Stop, Value, V128};
 
 use super::exec::Exec;
+use super::sse::lifted;
 use super::{Block, Input, State, X64};
 
 /// 作っている途中のブロック。
@@ -26,6 +28,12 @@ struct Lifter {
     flags: Value,
     fs: Value,
     gs: Value,
+    /// MXCSR (ブロックは変えない)。
+    mxcsr: Value,
+    /// XMM (番号の順)。
+    xmm: [V128; 16],
+    /// 浮動小数点の、確かめた事。
+    settled: Settled,
     steps: Vec<Step<X64>>,
     /// 今の RFLAGS を遅延した形でも表せるなら、その形。
     lazy: Option<Lazy<LazyOp<Width>>>,
@@ -58,13 +66,15 @@ pub const fn reach(op: Op) -> Reach {
         | Op::Pushf { .. }
         | Op::Popf { .. }
         | Op::Str { .. }
-        | Op::Sse(_)
         | Op::X87 { .. }
         | Op::Mmx { .. }
         | Op::Trap(_)
         | Op::Syscall
         | Op::Cpuid
         | Op::Rdtsc => Reach::Before(Stop::Unlifted),
+        Op::Sse(op) => {
+            if lifted(op) { Reach::Inside } else { Reach::Before(Stop::Unlifted) }
+        }
         Op::Alu { .. }
         | Op::Test { .. }
         | Op::Mov { .. }
@@ -108,12 +118,12 @@ impl Lifter {
     #[flux_rs::spec(fn(&mut Self, Inst, u64) -> bool)]
     fn instruction(&mut self, inst: Inst, next: u64) -> bool {
         let mark = self.b.mark();
-        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, rip: next, store: None, flags: Status::new(self.flags, self.lazy) };
+        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, mxcsr: self.mxcsr, xmm: self.xmm, settled: &mut self.settled, rip: next, store: None, flags: Status::new(self.flags, self.lazy) };
         let rip = exec.execute(inst.op);
-        let (after, (flags, lazy), store) = (exec.next, exec.flags.finish(), exec.store);
+        let (after, xmm, (flags, lazy), store) = (exec.next, exec.xmm, exec.flags.finish(), exec.store);
         let Some((rip, first, end)) = self.b.close(mark, rip, store) else { return false };
-        (self.now, self.flags, self.lazy) = (after, flags, lazy);
-        self.steps.push(Step { first, end, after: State { regs: after.values(), flags, rip }, atomicity: inst.atomicity, lazy });
+        (self.now, self.xmm, self.flags, self.lazy) = (after, xmm, flags, lazy);
+        self.steps.push(Step { first, end, after: State { regs: after.values(), flags, rip, xmm }, atomicity: inst.atomicity, lazy });
         true
     }
 }
@@ -132,7 +142,9 @@ pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>,
     let flags = b.push(Node::Input(Input::Flags));
     let fs = b.push(Node::Input(Input::FsBase));
     let gs = b.push(Node::Input(Input::GsBase));
-    let mut lifter = Lifter { b, now: Bank::new(regs), flags, fs, gs, steps: Vec::new(), lazy: None };
+    let mxcsr = b.push(Node::Input(Input::Mxcsr));
+    let xmm = XmmReg::ALL.map(|xmm| V128(b.push(Node::Input(Input::Xmm(xmm)))));
+    let mut lifter = Lifter { b, now: Bank::new(regs), flags, fs, gs, mxcsr, xmm, settled: Settled::default(), steps: Vec::new(), lazy: None };
     let (end, stop) = walk(Addr64::new(start), gate, limit, |rip| {
         let inst = fetch_decode(bus, rip.get()).map_err(|_| Stop::Undecodable)?;
         let next = rip.get().wrapping_add(u64::from(inst.len));
