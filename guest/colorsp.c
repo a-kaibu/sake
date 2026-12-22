@@ -63,6 +63,9 @@ static void read_back(HANDLE handle) {
     untouched(got, LENGTH_W / 4 + 1);
     ANSWER(" get.a", GetLogColorSpaceA(handle, got, LENGTH_A));
     words("  head", got, HEAD + 3);
+    put("  name=");
+    put((const char *)(got + HEAD));
+    put("\r\n");
     line("  last", got[LENGTH_A / 4 - 1]);
     line("  after", got[LENGTH_A / 4]);
     untouched(got, LENGTH_W / 4 + 1);
@@ -118,10 +121,18 @@ void entry(void) {
     prepare(LCS_SRGB, 4, LENGTH_A);
     space[HEAD] = 0x2E627361u; /* "asb." */
     first = MADE("named", CreateColorSpaceA(space));
-    if (first != NULL) {
-        read_back(first);
-        DeleteColorSpace(first);
-    }
+    read_back(first);
+    DeleteColorSpace(first);
+    prepare(LCS_CALIBRATED_RGB, 4, LENGTH_A);
+    space[HEAD] = 0x2E627361u;
+    first = MADE("named.calibrated", CreateColorSpaceA(space));
+    read_back(first);
+    DeleteColorSpace(first);
+    prepare(LCS_CALIBRATED_RGB, 4, LENGTH_W);
+    space[HEAD] = 0x00620061u;
+    first = MADE("named.calibrated.wide", CreateColorSpaceW(space));
+    read_back(first);
+    DeleteColorSpace(first);
     prepare(LCS_SRGB, 4, LENGTH_W);
     first = MADE("wide", CreateColorSpaceW(space));
     read_back(first);

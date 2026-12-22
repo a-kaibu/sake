@@ -136,7 +136,7 @@ static void header(int width, int height, WORD bits) {
 }
 
 static void indirect(void) {
-    static const WORD mono[] = {0x0080, 0x0040, 0x00A0};
+    static const WORD mono[] = {0x0080, 0x0040, 0x00A0, 0x00F0, 0x0010, 0x0008};
     static const DWORD color[] = {0x00112233u, 0xFF445566u, 0x00778899u, 0x00AABBCCu};
     BITMAP bitmap;
     bitmap.type = 0;
@@ -184,6 +184,11 @@ static void indirect(void) {
     MADE("bitmap.width0", CreateBitmap(0, 3, 1, 1, NULL));
     MADE("bitmap.width.minus", CreateBitmap(-5, 3, 1, 1, NULL));
     MADE("bitmap.color", CreateBitmap(2, 2, 1, 32, color));
+    MADE("bitmap.color.nobits", CreateBitmap(2, 2, 1, 32, NULL));
+    MADE("bitmap.height0", CreateBitmap(3, 0, 1, 32, NULL));
+    MADE("bitmap.height.minus", CreateBitmap(5, -3, 1, 1, NULL));
+    MADE("bitmap.bits0", CreateBitmap(2, 2, 1, 0, NULL));
+    MADE("bitmap.planes0", CreateBitmap(2, 2, 0, 1, NULL));
 }
 
 static void discardable(void) {
@@ -283,6 +288,21 @@ static void patterns(void) {
         BRUSHED("pattern.changed", brush);
     }
     DeleteDC(memory);
+    header(3, 2, 32);
+    bitmap = CreateDIBSection(NULL, &dib, 0, (LPVOID *)&at, NULL, 0);
+    for (x = 0; x < 6; x++) {
+        at[x] = 0x80112233u * (x + 1);
+    }
+    BRUSHED("pattern.dib32", CreatePatternBrush(bitmap));
+    DeleteObject(bitmap);
+    header(8, 2, 1);
+    dib.rest[0] = 0x00FF0000u;
+    dib.rest[1] = 0x0000FF00u;
+    bitmap = CreateDIBSection(NULL, &dib, 0, (LPVOID *)&at, NULL, 0);
+    at[0] = 0x81;
+    at[1] = 0x18;
+    BRUSHED("pattern.dib1", CreatePatternBrush(bitmap));
+    DeleteObject(bitmap);
     BRUSHED("pattern.null", CreatePatternBrush(NULL));
     BRUSHED("pattern.notbitmap", CreatePatternBrush((HBITMAP)GetStockObject(0)));
     BRUSHED("pattern.stock", CreatePatternBrush((HBITMAP)GetStockObject(21)));

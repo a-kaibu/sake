@@ -3176,6 +3176,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "colorspw"
+about = "色空間の W の関数を最初に使うゲスト (`guest/colorspw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdifault"
 about = "NULL の番地を渡した gdi32 と msimg32 の残りの関数のゲスト (`guest/gdifault.c`)。"
 golden = true

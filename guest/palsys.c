@@ -67,6 +67,15 @@ static void read_system(const char *name, HDC dc, UINT start, UINT count) {
     untouched(got, 260);
     ANSWER(name, GetSystemPaletteEntries(dc, start, count, got));
     words(" entries", got, count < 20 ? count + 1 : 21);
+    if (count == 256) {
+        DWORD sum = 0;
+        DWORD i;
+        for (i = 10; i < 246; i++) {
+            sum |= got[i];
+        }
+        line(" middle", sum);
+        words(" last", got + 240, 17);
+    }
 }
 
 static void animate(const char *name, HPALETTE palette, UINT start, UINT count) {
@@ -78,7 +87,7 @@ static void animate(const char *name, HPALETTE palette, UINT start, UINT count) 
 }
 
 static void nearest(const char *name, HDC dc) {
-    static const COLORREF asked[] = {0, 0x00FFFFFFu, 0x00123456u, 0x7F123456u, 0xFF123456u, 0x01000003u, 0x01000030u, 0x02123456u, 0x02FF0001u, 0x03123456u, 0x10FF0003u};
+    static const COLORREF asked[] = {0, 0x00FFFFFFu, 0x00123456u, 0x7F123456u, 0xFF123456u, 0x01000003u, 0x01000030u, 0x02123456u, 0x02FF0001u, 0x03123456u, 0x10FF0003u, 0x00808080u, 0x007F7F7Fu, 0x00C0C0C0u, 0x00FFFF00u, 0x00FEFFFFu, 0x01000013u, 0x01010003u, 0x10FF0001u};
     DWORD i;
     put(name);
     put(":\r\n");
@@ -170,6 +179,14 @@ void entry(void) {
     old = SelectPalette(memory, palette, FALSE);
     nearest("nearest.palette", memory);
     SelectPalette(memory, old, FALSE);
+    info.header.bit_count = 32;
+    bitmap = CreateDIBSection(NULL, &info, 0, &bits, NULL, 0);
+    previous = SelectObject(memory, bitmap);
+    old = SelectPalette(memory, palette, FALSE);
+    nearest("nearest.dib32.palette", memory);
+    SelectPalette(memory, old, FALSE);
+    SelectObject(memory, previous);
+    DeleteObject(bitmap);
     ANSWER("index.black", GetNearestPaletteIndex(palette, 0));
     ANSWER("index.high", GetNearestPaletteIndex(palette, 0xFF0000FFu));
     ANSWER("index.paletteindex", GetNearestPaletteIndex(palette, 0x01000002u));

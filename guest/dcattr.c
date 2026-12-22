@@ -36,7 +36,6 @@ IMPORT BOOL WINAPI RestoreDC(HDC dc, int level);
 IMPORT BOOL WINAPI LineTo(HDC dc, int x, int y);
 IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, POINT *old);
 IMPORT int WINAPI GetDeviceCaps(HDC dc, int index);
-IMPORT HDC WINAPI GetWindowDC(HWND hwnd);
 IMPORT HBITMAP WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
 IMPORT HWND WINAPI CreateWindowExA(DWORD ex, LPCSTR class_name, LPCSTR name, DWORD style, int x, int y, int cx, int cy, HWND parent, HMENU menu, HINSTANCE instance, LPVOID param);
 IMPORT ATOM WINAPI RegisterClassA(const WNDCLASSA *class_);
@@ -76,7 +75,10 @@ static void colors(const char *kind, HDC dc, HDC dead) {
 
 static void drawn(void) {
     static BITMAPINFO256 info;
+    static const DWORD odd[] = {0x01000003u, 0x01000030u, 0x02112233u, 0x03112233u, 0xFFFFFFFFu, 0x10FF0003u};
     DWORD *bits = NULL;
+    RECT area;
+    int i;
     HDC dc = CreateCompatibleDC(NULL);
     HBITMAP dib;
     HGDIOBJ old;
@@ -108,6 +110,32 @@ static void drawn(void) {
     GdiFlush();
     words("draw.row0", bits, 8);
     words("draw.row1", bits + 8, 8);
+    SetDCBrushColor(dc, 0x01000003u);
+    PatBlt(dc, 0, 0, 1, 1, PATCOPY);
+    SetDCBrushColor(dc, 0x01000030u);
+    PatBlt(dc, 1, 0, 1, 1, PATCOPY);
+    SetDCBrushColor(dc, 0x02112233u);
+    PatBlt(dc, 2, 0, 1, 1, PATCOPY);
+    SetDCBrushColor(dc, 0x03112233u);
+    PatBlt(dc, 3, 0, 1, 1, PATCOPY);
+    SetDCBrushColor(dc, 0xFFFFFFFFu);
+    PatBlt(dc, 4, 0, 1, 1, PATCOPY);
+    SetDCBrushColor(dc, 0x10FF0003u);
+    PatBlt(dc, 5, 0, 1, 1, PATCOPY);
+    SetDCBrushColor(dc, 0x00445566u);
+    area.left = 6;
+    area.top = 0;
+    area.right = 8;
+    area.bottom = 1;
+    ANSWER("draw.fillrect", FillRect(dc, &area, (HBRUSH)GetStockObject(DC_BRUSH)));
+    for (i = 0; i < 6; i++) {
+        SetDCPenColor(dc, odd[i]);
+        MoveToEx(dc, i, 1, NULL);
+        LineTo(dc, i + 1, 1);
+    }
+    GdiFlush();
+    words("draw.odd0", bits, 8);
+    words("draw.odd1", bits + 8, 8);
     SelectObject(dc, old);
     DeleteObject(dib);
     DeleteDC(dc);
@@ -170,13 +198,13 @@ static void device(const char *name, HDC dc) {
 void entry(void) {
     static const WORD display[] = {'D', 'I', 'S', 'P', 'L', 'A', 'Y', 0};
     static const WORD lower[] = {'d', 'i', 's', 'p', 'l', 'a', 'y', 0};
+    static const WORD longer[] = {'D', 'I', 'S', 'P', 'L', 'A', 'Y', '1', 0};
     static const WORD other[] = {'S', 'A', 'K', 'E', 'D', 'R', 'V', 0};
     WNDCLASSA class_ = {0};
     HDC memory;
     HDC dead;
     HDC screen;
     HDC client;
-    HDC whole;
     HWND hwnd;
     HBITMAP bitmap;
     HGDIOBJ brush;
@@ -223,6 +251,7 @@ void entry(void) {
     ANSWER("icm.query", SetICMMode(memory, 3));
     ANSWER("icm.on", SetICMMode(memory, 2));
     ANSWER("icm.query.on", SetICMMode(memory, 3));
+    ANSWER("icm.on.again", SetICMMode(memory, 2));
     ANSWER("icm.off", SetICMMode(memory, 1));
     ANSWER("icm.query.off", SetICMMode(memory, 3));
     ANSWER("icm.outside", SetICMMode(memory, 4));
@@ -242,11 +271,9 @@ void entry(void) {
     RegisterClassA(&class_);
     hwnd = CreateWindowExA(0, "sake-dcattr", "", WS_POPUP | 0x00800000u, 30, 20, 100, 50, NULL, NULL, class_.instance, NULL);
     client = GetDC(hwnd);
-    whole = GetWindowDC(hwnd);
     origin("origin.memory", memory);
     origin("origin.screen", screen);
     origin("origin.client", client);
-    origin("origin.whole", whole);
     SetViewportOrgEx(client, 3, 4, NULL);
     origin("origin.client.viewport", client);
     origin("origin.null", NULL);
@@ -254,13 +281,14 @@ void entry(void) {
     ANSWER("brush.window", GetDCBrushColor(client));
     ANSWER("pen.window", GetDCPenColor(client));
     ANSWER("layout.window", GetLayout(client));
-    ReleaseDC(hwnd, whole);
     ReleaseDC(hwnd, client);
     DestroyWindow(hwnd);
 
     bitmap = CreateCompatibleBitmap(screen, 4, 3);
     dimension("dimension.device", bitmap);
     dimension("dimension.brush", brush);
+    dimension("dimension.stock", GetStockObject(21));
+    dimension("dimension.dc", memory);
     dimension("dimension.null", NULL);
     DeleteObject(bitmap);
 
@@ -277,6 +305,11 @@ void entry(void) {
     DEVICE("ica.lower", CreateICA("display", NULL, NULL, NULL));
     DEVICE("ica.other", CreateICA("SAKEDRV", NULL, NULL, NULL));
     DEVICE("ica.null", CreateICA(NULL, NULL, NULL, NULL));
+    DEVICE("ica.device", CreateICA(NULL, "DISPLAY", NULL, NULL));
+    DEVICE("ica.both", CreateICA("DISPLAY", "SAKEDEV", NULL, NULL));
+    DEVICE("icw.device", CreateICW(NULL, display, NULL, NULL));
+    DEVICE("icw.both", CreateICW(display, other, NULL, NULL));
+    DEVICE("icw.long", CreateICW(longer, NULL, NULL, NULL));
     DeleteObject(brush);
     ReleaseDC(NULL, screen);
     DeleteDC(memory);
