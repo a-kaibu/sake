@@ -2831,6 +2831,12 @@ kani = "ole32_task_free"
 domain = "解放を受ける番地 (全ての番地と、ブロックとして解放できたか)"
 
 [[check]]
+apis = ["ole32!CoTaskMemRealloc", "ole32!IMalloc::Realloc"]
+clauses = []
+kani = "ole32_resizing"
+domain = "全ての番地と大きさでの、新しいブロック・解放・伸縮の分かれ方。"
+
+[[check]]
 apis = ["ole32!IMalloc::DidAlloc"]
 clauses = []
 kani = "ole32_malloc_answers"
@@ -2840,6 +2846,12 @@ domain = "DidAlloc の全ての番地"
 apis = ["ole32!IStream::Release", "oleaut32!IPicture::Release"]
 clauses = []
 kani = "ole_release_count"
+
+[[check]]
+apis = ["ole32!IsEqualGUID"]
+clauses = []
+kani = "ole_guid_equality"
+domain = "任意の二つの 16 バイトの GUID の答え。"
 
 [[check]]
 apis = ["ole32!OleInitialize", "ole32!CoInitialize"]
@@ -2852,6 +2864,18 @@ apis = ["ole32!OleUninitialize"]
 clauses = []
 kani = "ole_release_rule"
 domain = "OleUninitialize の OLE と COM の回数の全ての組での決め方。答えと最後のエラーは guest/oleinit.c の縦断試験。"
+
+[[check]]
+apis = ["ole32!StringFromGUID2", "ole32!StringFromCLSID", "ole32!StringFromIID", "ole32!IIDFromString"]
+clauses = []
+kani = "ole_guid_text_reads_back"
+domain = "任意の 16 バイトの GUID の文字列が、CLSIDFromString・IIDFromString の読み方で元に戻ること。ブロックの確保と断り方は guest/guidtext.c の縦断試験。"
+
+[[check]]
+apis = ["ole32!StringFromGUID2"]
+clauses = []
+kani = "ole_guid_text_capacity"
+domain = "入れ物の大きさの全ての 32 ビットの値。"
 
 [[check]]
 apis = ["quartz!IFilterGraph::AddRef"]
@@ -4161,10 +4185,46 @@ clauses = []
 kani = "winmm_mmio_write_copies"
 
 [[check]]
+apis = ["ws2_32!WSASetLastError"]
+clauses = []
+kani = "teb_last_error_field"
+domain = "任意の番地のスレッド環境で、値を書く欄の場所と、他の欄と重ならないこと。値の読み書きは guest/netaddr.c の縦断試験。"
+
+[[check]]
 apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]
 clauses = []
 kani = "ws2_startup_versions"
 domain = "WSAStartup の版の決め方"
+
+[[check]]
+apis = ["ws2_32!htonl", "ws2_32!htons", "ws2_32!ntohl", "ws2_32!ntohs"]
+clauses = []
+kani = "ws2_byte_orders"
+domain = "全ての 32 ビットの引数の答え。"
+
+[[check]]
+apis = ["ws2_32!inet_addr"]
+clauses = []
+kani = "ws2_address_ends"
+domain = "住所の後に続いて良い字 (全てのバイト)。"
+
+[[check]]
+apis = ["ws2_32!inet_addr"]
+clauses = []
+kani = "ws2_address_field"
+domain = "任意の 4 バイトの文字列の先頭の部品の基数・値・終わり。長い部品とあふれは guest/netaddr.c の縦断試験。"
+
+[[check]]
+apis = ["ws2_32!inet_addr"]
+clauses = []
+kani = "ws2_address_joined"
+domain = "部品の全ての 32 ビットの値と数 0 から 5 の、住所と断り方。"
+
+[[check]]
+apis = ["ws2_32!inet_ntoa"]
+clauses = []
+kani = "ws2_octet_digits"
+domain = "一バイトの十進の字 (全てのバイト)。入れ物の置き場所と最後のエラーは guest/netaddr.c の縦断試験。"
 
 [[check]]
 apis = ["wtsapi32!WTSRegisterSessionNotification", "wtsapi32!WTSUnRegisterSessionNotification"]
