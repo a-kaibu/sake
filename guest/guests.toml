@@ -374,6 +374,18 @@ about = "GDI の MaskBlt のゲスト (`guest/gdimask.c`)。"
 golden = true
 
 [[guest]]
+name = "gdipgfx"
+about = "GDI+ の描く先 (GpGraphics) を作る・消す関数と、描き方の設定・単位と倍率ごとの領域の問い合わせを測るゲスト (`guest/gdipgfx.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphbm"
+about = "GdipCreateHBITMAPFromBitmap の DIB の形と画素を、色の並びと背景ごとに測るゲスト (`guest/gdiphbm.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiplg"
 about = "GDI の PlgBlt のゲスト (`guest/gdiplg.c`)。"
 golden = true

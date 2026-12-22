@@ -168,6 +168,14 @@ impl PixelFormat {
         }
     }
 
+    /// 描く先にできる並びか。
+    ///
+    /// # 契約
+    /// - 後: 灰色・四色・不透明度 1 ビットの色・決まっていない並びなら偽 @test(sake::guests gdipgfx::the_default_host_matches_windows)
+    pub(super) const fn paints(self) -> bool {
+        !matches!(self, PixelFormat::Gray16 | PixelFormat::Cmyk32 | PixelFormat::Argb1555 | PixelFormat::Undefined)
+    }
+
     /// 他の並びとの間で貸し出せるか。
     ///
     /// # 契約
