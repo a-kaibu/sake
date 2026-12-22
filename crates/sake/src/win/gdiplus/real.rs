@@ -33,7 +33,7 @@ impl Real {
     /// 1。
     pub(super) const ONE: Real = Real(0x3f80_0000);
     /// 0.5。
-    const HALF: Real = Real(0x3f00_0000);
+    pub(super) const HALF: Real = Real(0x3f00_0000);
 
     /// ビット列から。
     ///
@@ -102,6 +102,22 @@ impl Real {
     /// - 後: 0 と -0 は等しく、NaN は何とも等しくない @test(the_rules_match_the_windows_grid)
     pub(super) const fn equals(self, other: Real) -> bool {
         f32::from_bits(self.0) == f32::from_bits(other.0)
+    }
+
+    /// `other` 以下か。
+    ///
+    /// # 契約
+    /// - 後: どちらかが NaN なら偽 @test(sake::guests gdippath::the_default_host_matches_windows)
+    pub(super) const fn at_most(self, other: Real) -> bool {
+        f32::from_bits(self.0) <= f32::from_bits(other.0)
+    }
+
+    /// 符号を変えた数。
+    ///
+    /// # 契約
+    /// - 後: 符号のビットだけが違う数 (NaN でも)
+    pub(super) const fn minus(self) -> Real {
+        Real(self.0 ^ SIGN)
     }
 
     /// 有限か。
@@ -198,7 +214,7 @@ impl Div for Real {
 impl Neg for Real {
     type Output = Real;
     fn neg(self) -> Real {
-        Real(self.0 ^ SIGN)
+        self.minus()
     }
 }
 

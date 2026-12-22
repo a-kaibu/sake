@@ -2846,8 +2846,26 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipbrush"
+about = "GDI+ の一色の筆と網かけの筆 (GpBrush) の 10 個の関数を、色と形の番号の格子に通すゲスト (`guest/gdipbrush.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipcap"
+about = "GDI+ の線の端 (GpCustomLineCap・GpAdjustableArrowCap) の 23 個の関数を、道の形と値の格子に通すゲスト (`guest/gdipcap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipmat"
 about = "GDI+ の行列 (GpMatrix) の 21 個の関数を、選んだ行列と疑似乱数の行列の格子に通すゲスト (`guest/gdipmat.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippath"
+about = "GDI+ の道 (GpPath) の 17 個の関数を、点の種類・長方形・楕円・多角形の格子に通すゲスト (`guest/gdippath.c`)。"
 golden = true
 codepage = 1252
 

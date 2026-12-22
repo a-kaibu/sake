@@ -135,7 +135,7 @@ fn gdiplus_shutdown(ctx: &mut Ctx<'_, '_, Gdiplus>, (token,): (u32,)) -> Result<
     state.tokens.remove(&token);
     state.running = fewer;
     if fewer == 0 {
-        state.drop_objects();
+        state.objects.clear();
     }
     Ok(Status::Ok.reply())
 }

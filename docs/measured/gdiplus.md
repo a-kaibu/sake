@@ -10,6 +10,22 @@
 - 裏のスレッドを抑えない起動は出力の構造 (NotificationHook・NotificationUnhook) を書かない。
 - GdiplusShutdown は最後のエラーを変えない。
 
+## 一色と網かけの筆 (gdipbrush.golden、CI の windows-2025、2026-12-22)
+
+- 筆の関数は筆の種類を確かめない。一色の筆は網かけの形に 0、線と地の色に 0xff000000 を答え、網かけの筆は一色の色に 1 を答える。
+- 網かけの筆への GdipSetSolidFillColor は Ok で、読み返す一色の色だけが変わる。写しではその色が 1 に戻る。
+- GdipCreateHatchBrush は形の番号 0 から 52 だけを受け取り、他は出力先に触れずに InvalidParameter。
+
+## 線の端 (gdipcap.golden、CI の windows-2025、2026-12-22)
+
+- GdipCreateCustomLineCap は塗りの道から確かめる: 一点か二点なら InvalidParameter、塗りの長さ (縦の軸 x = 0 と交わる辺の最も低い点の深さ) が 2^-23 より小さければ
+  NotImplemented (6)。続けて、線の道が一点なら InvalidParameter。どれも出力先に NULL を書く。点の無い道は渡しても無いのと同じで、作るのに成功する。
+- 作るときの底の端は 0 から 3 の他なら LineCapFlat になり、GdipSetCustomLineCapBaseCap は InvalidParameter で変えない。つなぎの番号と、引っ込み・倍率のビットは確かめずに持つ。
+- 矢じりの高さ・幅・中の切れ込み・塗りを今と違う値 (数として。-0 は 0 と同じで、NaN は何とも違う) に替えると、底の端は LineCapTriangle、底の引っ込みは高さ / 幅
+  (幅が 0 なら 0) に戻る。同じ値を渡したときは何も変わらない。
+- 塗る矢じりの写しは、右の角・先・左の角 (切れ込みが 0 でなければ底の中央も) の閉じた道の塗りの長さが 2^-23 より小さければ NotImplemented で、NULL を書く。作るときは確かめない。
+- 道から作った端に矢じりの関数を呼ぶと、Windows は物の外を読み書きする (値は決まらず、ヒープが壊れて落ちた)。GdipCloneCustomLineCap は出力先が NULL だと access violation。
+
 ## 行列 (gdipmat.golden、CI の windows-2025、2026-12-22)
 
 x86 の gdiplus.dll を、選んだ行列と疑似乱数の行列 36 個の格子で測った。式の順序まで `win/gdiplus/matrix/rules.rs` の形で全ての行のビットが一致する。
@@ -27,3 +43,15 @@ x86 の gdiplus.dll を、選んだ行列と疑似乱数の行列 36 個の格�
   弧度の大きさが 2^63 以上なら、先に 64 ビットの仮数の π × 2^62 で割った余り (FPREM1) にする。2^63 以上の弧度の角 38 個で確かめた。
 - GdipCreateMatrix3 の行列式は ((x + w)(y + h) - x y) - (y w + x h) で、大きさが 2^-23 より小さければ OutOfMemory。位置が大きさよりずっと大きい長方形では、
   丸めの誤差で行列式の値も符号も変わり、その行列がそのまま返る (例: 位置 (100, 100)・幅 2^-14・高さ 1 の横の倍率は -4096)。
+
+## 道 (gdippath.golden、CI の windows-2025、2026-12-22)
+
+- GdipCreatePath と GdipSetPathFillMode は塗りの決まりの番号を確かめずに持つ。GdipCreatePath2・2I は 0 と 1 だけを受け取る。
+- GdipCreatePath2 は種類の並びが正しくなくても Ok を返し、点の無い道を作る。7 点の道の一点を 256 通りにした 12,544 本と、六つの種類の 5 点までの全ての並び
+  9,330 本で照らした: 図形の始めの点は種類を問わず (3 なら次も 3)、続きは直線の点か三つ組のベジエの点が一つ以上。閉じる印は、直線の点か三つ組の三つ目にあるときだけ図形を
+  終わらせる。一点だけの道はどの種類でも受け取る。種類はバイトのまま残り、道の始めの点だけが 0 になる。
+- 数が負のとき、GdipCreatePath2 は出力先に NULL を書き、GdipCreatePath2I は出力先に触れない (どちらも OutOfMemory)。
+- GdipGetPathPoints・Types は、数が 0 以下なら空の道でも InvalidParameter、点の数より少なければ InsufficientBuffer (5)。
+- GdipAddPathPolygon は、四点以上で終わりの点が始めの点と数として等しい (-0 と 0 も) とき、終わりを一つだけ落とす。NaN は等しくない。
+- GdipAddPathRectangle は、幅か高さが 2^-23 以下なら何も足さない (NaN は足す)。位置が大きく、足した角が始めの角に丸まる長方形は、多角形の規則で三点になる。
+- GdipAddPathEllipse の腕の長さは単精度で ((√2 - 1) × 4) / 3 (0x3f0d6288)。倍精度で計算した値 (0x3f0d6289) では下の桁が違う。

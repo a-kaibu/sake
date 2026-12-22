@@ -954,11 +954,81 @@ test = "sake::guests widefont_matches_japanese_windows"
 domain = "全ての揃えの値と、32 ビットの位置・幅・高さ・上がり"
 
 [[check]]
+apis = ["gdiplus!GdipAddPathPolygon", "gdiplus!GdipAddPathPolygonI", "gdiplus!GdipAddPathRectangle", "gdiplus!GdipAddPathRectangleI", "gdiplus!GdipAddPathEllipse", "gdiplus!GdipAddPathEllipseI", "gdiplus!GdipGetPointCount", "gdiplus!GdipGetPathPoints", "gdiplus!GdipGetPathTypes", "gdiplus!GdipGetPathFillMode", "gdiplus!GdipSetPathFillMode", "gdiplus!GdipResetPath"]
+clauses = []
+kani = "gdiplus_path_figures"
+test = "sake::guests gdippath::the_default_host_matches_windows"
+domain = "四点の全てのビット列の多角形を足した道の、点の数・種類・閉じる印"
+
+[[check]]
+apis = ["gdiplus!GdipAddPathRectangle", "gdiplus!GdipAddPathRectangleI", "gdiplus!GdipAddPathEllipse", "gdiplus!GdipAddPathEllipseI"]
+clauses = []
+kani = "gdiplus_nan_operands"
+test = "sake::guests gdippath::the_default_host_matches_windows"
+domain = "単精度の四則の答えとオペランドの全てのビット列について、NaN の内容"
+
+[[check]]
+apis = ["gdiplus!GdipCloneBrush", "gdiplus!GdipSetSolidFillColor", "gdiplus!GdipGetBrushType", "gdiplus!GdipGetSolidFillColor", "gdiplus!GdipGetHatchStyle", "gdiplus!GdipGetHatchForegroundColor", "gdiplus!GdipGetHatchBackgroundColor"]
+clauses = []
+kani = "gdiplus_brush_answers"
+test = "sake::guests gdipbrush::the_default_host_matches_windows"
+domain = "一色と網かけの筆の、全ての色と形の答えと写し"
+
+[[check]]
+apis = ["gdiplus!GdipCreateAdjustableArrowCap", "gdiplus!GdipCloneCustomLineCap", "gdiplus!GdipDeleteCustomLineCap"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipcap::the_default_host_matches_windows"
+domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
+
+[[check]]
+apis = ["gdiplus!GdipCreateCustomLineCap", "gdiplus!GdipGetCustomLineCapBaseCap", "gdiplus!GdipSetCustomLineCapBaseCap", "gdiplus!GdipGetCustomLineCapStrokeCaps", "gdiplus!GdipSetCustomLineCapStrokeCaps"]
+clauses = []
+kani = "gdiplus_line_caps"
+test = "sake::guests gdipcap::the_default_host_matches_windows"
+domain = "端の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipCreateCustomLineCap", "gdiplus!GdipGetCustomLineCapType", "gdiplus!GdipGetCustomLineCapBaseInset", "gdiplus!GdipSetCustomLineCapBaseInset", "gdiplus!GdipGetCustomLineCapWidthScale", "gdiplus!GdipSetCustomLineCapWidthScale", "gdiplus!GdipGetCustomLineCapStrokeJoin", "gdiplus!GdipSetCustomLineCapStrokeJoin"]
+clauses = []
+kani = "gdiplus_cap_defaults"
+test = "sake::guests gdipcap::the_default_host_matches_windows"
+domain = "底の端の番号と引っ込みの全てのビット列から作った端の、始めの値"
+
+[[check]]
+apis = ["gdiplus!GdipCreateHatchBrush"]
+clauses = []
+kani = "gdiplus_hatch_styles"
+test = "sake::guests gdipbrush::the_default_host_matches_windows"
+domain = "形の番号と二つの色の全 u32"
+
+[[check]]
 apis = ["gdiplus!GdipCreateMatrix", "gdiplus!GdipCreateMatrix2", "gdiplus!GdipCreateMatrix3", "gdiplus!GdipCreateMatrix3I", "gdiplus!GdipCloneMatrix", "gdiplus!GdipDeleteMatrix"]
 clauses = []
 kani = "gdiplus_matrix_handles_differ"
 test = "sake::guests gdipmat::the_default_host_matches_windows"
-domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した行列のポインタは二度と渡らない)"
+domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
+
+[[check]]
+apis = ["gdiplus!GdipCreatePath", "gdiplus!GdipClonePath", "gdiplus!GdipDeletePath"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdippath::the_default_host_matches_windows"
+domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
+
+[[check]]
+apis = ["gdiplus!GdipCreatePath2", "gdiplus!GdipCreatePath2I"]
+clauses = []
+kani = "gdiplus_path_types"
+test = "sake::guests gdippath::the_default_host_matches_windows"
+domain = "4 点までの点の種類の全ての並び"
+
+[[check]]
+apis = ["gdiplus!GdipCreateSolidFill", "gdiplus!GdipCloneBrush", "gdiplus!GdipDeleteBrush"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipbrush::the_default_host_matches_windows"
+domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
 
 [[check]]
 apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix", "gdiplus!GdipInvertMatrix", "gdiplus!GdipTransformMatrixPoints", "gdiplus!GdipTransformMatrixPointsI", "gdiplus!GdipVectorTransformMatrixPoints", "gdiplus!GdipVectorTransformMatrixPointsI", "gdiplus!GdipIsMatrixInvertible", "gdiplus!GdipIsMatrixIdentity", "gdiplus!GdipIsMatrixEqual"]
@@ -973,6 +1043,13 @@ clauses = []
 kani = "gdiplus_matrix_order"
 test = "sake::guests gdipmat::the_default_host_matches_windows"
 domain = "順の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipSetAdjustableArrowCapHeight", "gdiplus!GdipSetAdjustableArrowCapWidth", "gdiplus!GdipSetAdjustableArrowCapMiddleInset", "gdiplus!GdipSetAdjustableArrowCapFillState", "gdiplus!GdipGetAdjustableArrowCapHeight", "gdiplus!GdipGetAdjustableArrowCapWidth", "gdiplus!GdipGetAdjustableArrowCapMiddleInset", "gdiplus!GdipGetAdjustableArrowCapFillState"]
+clauses = []
+kani = "gdiplus_arrow_parts"
+test = "sake::guests gdipcap::the_default_host_matches_windows"
+domain = "矢じりの四つの値と替える値の全てのビット列"
 
 [[check]]
 apis = ["gdiplus!GdipSetMatrixElements", "gdiplus!GdipGetMatrixElements"]

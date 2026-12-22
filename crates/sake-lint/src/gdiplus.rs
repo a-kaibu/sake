@@ -68,7 +68,7 @@ fn uncalled(repo: &mut Repo) {
 
 /// 自己試験: ゲストの呼ばない関数を表へ足す。
 fn unmeasured(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/gdiplus/matrix.rs", |text| text.replace("    api!(Gdiplus, \"GdipCloneMatrix\"", "    api!(Gdiplus, \"GdipCreatePath\", create_matrix),\n    api!(Gdiplus, \"GdipCloneMatrix\""));
+    repo.edit("crates/sake/src/win/gdiplus/matrix.rs", |text| text.replace("    api!(Gdiplus, \"GdipCloneMatrix\"", "    api!(Gdiplus, \"GdipCreateRegion\", create_matrix),\n    api!(Gdiplus, \"GdipCloneMatrix\""));
 }
 
 /// 自己試験: 実機の出力を消す。

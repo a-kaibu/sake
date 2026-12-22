@@ -4,7 +4,7 @@
 //! 式の順序と括弧は、丸めた後のビットが全ての行で Windows と同じになる形で、入れ替えると下の桁が変わる。
 
 use crate::win::gdiplus::real::Real;
-use crate::win::geom;
+use crate::win::gdiplus::objects::Point;
 
 /// 平面のアフィン変換。点 (x, y) を (x m11 + y m21 + dx, x m12 + y m22 + dy) へ移す。`==` はビットの一致。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,8 +23,6 @@ pub(in crate::win) struct Matrix {
     pub(super) dy: Real,
 }
 
-/// 点か、移動を加えないベクトル。
-pub(super) type Point = geom::Point<Real>;
 
 /// 変えるものの順 (`GpMatrixOrder`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
