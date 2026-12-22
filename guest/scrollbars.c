@@ -143,6 +143,8 @@ void entry(void) {
         "hmq", "hmhq", "hmvq", "vmvq", "vmhq", "hvmhvq", "vhmvhq", "hvhmhq", "hnhq", "hfhq", "hnq", "hfq",
         "Vq", "Vvq", "VvVq", "Vvvq", "Vvhq", "Vhq", "VHq", "VHvq", "VHvhq", "VHhvq", "Hhq", "HhVq", "Hvhq", "Vmq", "Vmvq", "Vvmq",
         "pq", "hpq", "ppq", "Vpq", "Vpvq", "vpvq", "VpVq",
+        "VvVvq", "VvVvVvq", "VvHhq", "VvvVvq", "VvhVq", "VvhvVq", "VvhVvq", "VHvhVq", "VHvhvq", "VHvhhq", "VHvhVvq", "VHhVvq",
+        "hVq", "hVvq", "hVvVvq", "hvVq", "hvVvq", "hhVhvq", "VhVq", "VhvVq", "Hpq", "vHhq", "VmVq", "VfVq",
     };
     HINSTANCE module;
     WNDCLASSA wc;
