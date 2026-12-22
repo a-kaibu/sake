@@ -1,7 +1,7 @@
 //! 一覧の項目の形・歩き・入れ方の証明 (`shape`・`stored_size`・`sid_in`・`ace_at`・`step`・`inserted`)。ゲストのメモリの読み書きと、
 //! 一覧の全体の正しさは guest/acls.c と guest/aclforms.c の縦断試験。
 
-use super::{HEAD, Shape, Step, ace_at, ace_size, inserted, shape, sid_in, step, stored_size, word};
+use super::{HEAD, Shape, Step, ace_at, ace_size, inserted, placeable, shape, sid_in, step, stored_size, word};
 use crate::win::advapi32::sid::sid_len;
 
 /// 全ての版・種類・旗で、SID の場所は 4 の倍数で項目の頭より後。物の種類のある項目は版 4 だけ。大きさは切り下げで、4 の倍数。
@@ -21,6 +21,7 @@ fn acl_shapes() {
         Shape::Pair => assert!(kind == 4),
         Shape::Attribute | Shape::Policy | Shape::Filter => assert!((0x12..=0x15).contains(&kind)),
     }
+    assert!(placeable(kind, revision) || matches!(shape(revision, kind, flags), Shape::Refused));
     let size: u32 = kani::any();
     match stored_size(size) {
         None => assert!(size > 0xFFFC),

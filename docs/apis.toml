@@ -5841,6 +5841,20 @@ verified = ["imestatus.ja-golden: open, open.again, open.two, close, close.again
 
 [[api]]
 module = "kernel32"
+name = "AddAtomA"
+contract = "名前 (大文字と小文字を区別しない) をプロセスの表に足すか参照の数を増やして番号を返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。空は ERROR_INVALID_NAME、255 文字を超える名前と範囲の外の数は ERROR_INVALID_PARAMETER で 0。"
+unsupported = ["Kernel32Case::AtomNameOutsideCodePage", "Kernel32Case::AtomsExhausted"]
+verified = ["atomsw.golden: local_a life add, local_a form [#1] add, local_a number, local_a long256 add"]
+
+[[api]]
+module = "kernel32"
+name = "AddAtomW"
+contract = "名前 (大文字と小文字を区別しない) をプロセスの表に足すか参照の数を増やして番号を返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。空は ERROR_INVALID_NAME、255 文字を超える名前と範囲の外の数は ERROR_INVALID_PARAMETER で 0。"
+unsupported = ["Kernel32Case::AtomsExhausted"]
+verified = ["atomsw.golden: local_w life add, local_w form [#1] add, local_w number, local_w long256 add"]
+
+[[api]]
+module = "kernel32"
 name = "AreFileApisANSI"
 contract = "TRUE (sake は SetFileApisToOEM を持たない)。最後のエラーは変えない。"
 unsupported = []
@@ -6017,6 +6031,13 @@ verified = ["pointer.golden: decode.error, round_trip"]
 
 [[api]]
 module = "kernel32"
+name = "DeleteAtom"
+contract = "名前のアトムの参照の数を減らし 0 で消す。0 と整数のアトムは何もしない。どれも 0 を返し最後のエラーは変えない。無い番号は ERROR_INVALID_HANDLE で 0。"
+unsupported = []
+verified = ["atomsw.golden: local_a drop one, local_w drop one"]
+
+[[api]]
+module = "kernel32"
 name = "DeleteCriticalSection"
 contract = "待つスレッドの無いセクションを削除し、スレッドが待ったときに置いた記録があれば記録をつなぐ列から外して置き場へ返し、構造の欄を全て 0 にする。呼んだスレッドが持っていても、他のスレッドが持っていても削除できる。値を返さない。"
 unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::DeleteWaitedCriticalSection"]
@@ -6134,6 +6155,20 @@ name = "FileTimeToSystemTime"
 contract = "FILETIME をグレゴリオ暦の年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒にして TRUE。0x7FFFFFFFFFFFFFFF より大きければ FALSE と ERROR_INVALID_PARAMETER。最後のエラーは成功では変えない。"
 unsupported = []
 verified = ["clock.golden: civil.zero, civil.tick, civil.millisecond, civil.day_end, civil.year_end_1601, civil.unix, civil.leap_2000, civil.end_2000, civil.end_1700, civil.march_2100, civil.feb28_1900, civil.end_9999, civil.largest, civil.too_large, civil.all_ones"]
+
+[[api]]
+module = "kernel32"
+name = "FindAtomA"
+contract = "名前 (大文字と小文字を区別しない) の番号をプロセスの表から返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。無ければ ERROR_FILE_NOT_FOUND、空は ERROR_INVALID_NAME、範囲の外の数は ERROR_INVALID_PARAMETER、255 文字を超える名前は ERROR_FILE_NOT_FOUND で 0。"
+unsupported = ["Kernel32Case::AtomNameOutsideCodePage"]
+verified = ["atomsw.golden: local_a life add, local_a form [#1] add, local_a long256 add"]
+
+[[api]]
+module = "kernel32"
+name = "FindAtomW"
+contract = "名前 (大文字と小文字を区別しない) の番号をプロセスの表から返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。無ければ ERROR_FILE_NOT_FOUND、空は ERROR_INVALID_NAME、範囲の外の数は ERROR_INVALID_PARAMETER、255 文字を超える名前は ERROR_FILE_NOT_FOUND で 0。"
+unsupported = []
+verified = ["atomsw.golden: local_w life add, local_w form [#1] add, local_w long256 add"]
 
 [[api]]
 module = "kernel32"
@@ -6302,6 +6337,20 @@ name = "GetACP"
 contract = "実行の設定の既定の ANSI コードページ (既定は 932、CI の実機と比べるときは 1252)。最後のエラーは変えない。"
 unsupported = []
 verified = ["acp.golden: acp, acp.max"]
+
+[[api]]
+module = "kernel32"
+name = "GetAtomNameA"
+contract = "番号の名前 (整数のアトムは \"#10 進\") を大きさ - 1 文字までと終わりの 0 で書き、書いた文字の数を返す (最後のエラーは変えない)。大きさ 0 は ERROR_MORE_DATA、1 は ERROR_INSUFFICIENT_BUFFER、番号 0 は ERROR_INVALID_PARAMETER、無い番号は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["Kernel32Case::AtomNameOutsideCodePage"]
+verified = ["atomsw.golden: local_a name0 length, local_a name1 length, local_a name5 length, local_a name_minus length, local_a name_dropped length"]
+
+[[api]]
+module = "kernel32"
+name = "GetAtomNameW"
+contract = "番号の名前 (整数のアトムは \"#10 進\") を大きさ - 1 文字までと終わりの 0 で書き、書いた文字の数を返す (最後のエラーは変えない)。大きさ 0 は ERROR_MORE_DATA、1 は ERROR_INSUFFICIENT_BUFFER、番号 0 は ERROR_INVALID_PARAMETER、無い番号は ERROR_INVALID_HANDLE で 0。"
+unsupported = []
+verified = ["atomsw.golden: local_w name0 length, local_w name1 length, local_w name5 length, local_w name_minus length, local_w name_dropped length"]
 
 [[api]]
 module = "kernel32"
@@ -6948,9 +6997,16 @@ verified = ["volinfo.golden: windows, windows.null"]
 [[api]]
 module = "kernel32"
 name = "GlobalAddAtomA"
-contract = "名前のアトムは 0xC000 以上の番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返して参照の数を増やす (最初の綴りを覚える)。消した番号は後に消したものから先に使い直す。\"#10 進\" と MAKEINTATOM(n) は整数のアトムで 1 から 0xBFFF はその数、\"#0\"・0xC000 以上は ERROR_INVALID_PARAMETER で 0、MAKEINTATOM(0) は最後のエラーを変えずに 0。数字でない文字のある \"#12a\" と \"#\" は名前のアトム。空の名前は ERROR_INVALID_NAME、256 バイトの名前は ERROR_INVALID_PARAMETER で 0。成功は最後のエラーを変えない。"
-unsupported = ["Kernel32Case::AtomNameOver256Bytes", "Kernel32Case::NonAsciiAtomName", "Kernel32Case::NumericAtomNameWithoutHash", "Kernel32Case::UnmeasuredIntAtomName", "Kernel32Case::AtomsExhausted"]
-verified = ["atoms.golden: add, add.again, add.case, reuse.n1.is_a2, reuse.n2.is_a1, int.123, int.0, int.49151, int.49152, int.65535, int.65536, int.12a.is_string, int.12a.add_error, int.12a.name, int.empty.is_string, int.empty.add_error, int.empty.name, int.make7, int.make0, int.makeC000, empty, long.255, long.256, null"]
+contract = "名前のアトムは 0xC000 以上の番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返して参照の数を増やす (最初の綴りを覚える)。消した番号は後に消したものから先に使い直す。\"#10 進\" と MAKEINTATOM(n) は整数のアトムで 1 から 0xBFFF はその数、\"#0\"・0xC000 以上は ERROR_INVALID_PARAMETER で 0、MAKEINTATOM(0) は最後のエラーを変えずに 0。数字でない文字のある \"#12a\" と \"#\" は名前のアトム。空の名前は ERROR_INVALID_NAME、255 文字を超える名前は ERROR_INVALID_PARAMETER で 0。成功は最後のエラーを変えない。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。"
+unsupported = ["Kernel32Case::AtomNameOutsideCodePage", "Kernel32Case::AtomsExhausted"]
+verified = ["atomsw.golden: global_a life add, global_a form [#1] add, global_a number, global_a long256 add", "atoms.golden: add, add.again, add.case, reuse.n1.is_a2, reuse.n2.is_a1, int.123, int.0, int.49151, int.49152, int.65535, int.65536, int.12a.is_string, int.12a.add_error, int.12a.name, int.empty.is_string, int.empty.add_error, int.empty.name, int.make7, int.make0, int.makeC000, empty, long.255, long.256, null"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalAddAtomW"
+contract = "名前 (大文字と小文字を区別しない) をグローバルの表に足すか参照の数を増やして番号を返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。空は ERROR_INVALID_NAME、255 文字を超える名前と範囲の外の数は ERROR_INVALID_PARAMETER で 0。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。"
+unsupported = ["Kernel32Case::AtomsExhausted"]
+verified = ["atomsw.golden: global_w life add, global_w form [#1] add, global_w number, global_w long256 add"]
 
 [[api]]
 module = "kernel32"
@@ -6962,16 +7018,23 @@ verified = ["globalmem.golden: moveable.alloc, moveable.handle_mod8, moveable.en
 [[api]]
 module = "kernel32"
 name = "GlobalDeleteAtom"
-contract = "名前のアトムの参照の数を減らし 0 で消す。整数のアトムは何もしない。どちらも 0 を返し最後のエラーは変えない。消えた番号は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Kernel32Case::AtomZero"]
-verified = ["atoms.golden: delete.1, delete.2, delete.3, delete.4, delete.4.zero, delete.int.unadded, empty.delete"]
+contract = "名前のアトムの参照の数を減らし 0 で消す。0 と整数のアトムは何もしない。どちらも 0 を返し最後のエラーは変えない。消えた番号は ERROR_INVALID_HANDLE で 0。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。"
+unsupported = []
+verified = ["atomsw.golden: global_a life add, global_a form [#1] add, global_a number, global_a long256 add", "atoms.golden: delete.1, delete.2, delete.3, delete.4, delete.4.zero, delete.int.unadded, empty.delete"]
 
 [[api]]
 module = "kernel32"
 name = "GlobalFindAtomA"
-contract = "大文字と小文字を区別しない同じ名前のアトム、\"#10 進\" は整数のアトムの数 (最後のエラーは変えない)。表に無い名前は ERROR_FILE_NOT_FOUND で 0。"
-unsupported = ["Kernel32Case::IntAtomName", "Kernel32Case::NameNotAtom", "Kernel32Case::AtomNameOver256Bytes", "Kernel32Case::NonAsciiAtomName", "Kernel32Case::NumericAtomNameWithoutHash", "Kernel32Case::UnmeasuredIntAtomName"]
-verified = ["atoms.golden: find, find.after1, find.after3, find.int"]
+contract = "大文字と小文字を区別しない同じ名前のアトム、\"#10 進\" は整数のアトムの数 (最後のエラーは変えない)。空の名前は ERROR_INVALID_NAME、範囲の外の数と 255 文字を超える名前は ERROR_INVALID_PARAMETER、NULL は最後のエラーを変えずに 0。表に無い名前は ERROR_FILE_NOT_FOUND で 0。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。"
+unsupported = ["Kernel32Case::AtomNameOutsideCodePage"]
+verified = ["atomsw.golden: global_a life add, global_a form [#1] add, global_a number, global_a long256 add", "atoms.golden: find, find.after1, find.after3, find.int"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalFindAtomW"
+contract = "名前 (大文字と小文字を区別しない) の番号をグローバルの表から返す。\"#10 進\" と MAKEINTATOM の 1 から 0xBFFF はその数、NULL は 0 (最後のエラーは変えない)。無ければ ERROR_FILE_NOT_FOUND、空は ERROR_INVALID_NAME、範囲の外の数は ERROR_INVALID_PARAMETER、255 文字を超える名前は ERROR_INVALID_PARAMETER で 0。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。"
+unsupported = []
+verified = ["atomsw.golden: global_w life add, global_w form [#1] add, global_w long256 add"]
 
 [[api]]
 module = "kernel32"
@@ -6990,9 +7053,16 @@ verified = ["globalmem.golden: moveable.free_locked, discardable.free, fixed.fre
 [[api]]
 module = "kernel32"
 name = "GlobalGetAtomNameA"
-contract = "大きさが名前の長さより大きければ名前と NUL を書いて長さを返す (最後のエラーは変えない)。大きさが 1 から長さまでなら大きさ - 1 バイトと NUL を、0 なら何も書かず、ERROR_MORE_DATA で 0。消えた番号は何も書かず ERROR_INVALID_HANDLE で 0。整数のアトムの名前は \"#10 進\" (表に足していなくても)。"
-unsupported = ["Kernel32Case::NegativeSize", "Kernel32Case::AtomZero", "Kernel32Case::IntAtomSmallerThanName", "Kernel32Case::UnwritableOut"]
-verified = ["atoms.golden: name.64, name.exact, name.short, name.5, name.1, name.0, name.deleted, name.int.unadded, long.255"]
+contract = "大きさが名前の長さより大きければ名前と NUL を書いて長さを返す (最後のエラーは変えない)。大きさが 1 から長さまでなら大きさ - 1 バイトと NUL を、0 なら何も書かず、ERROR_MORE_DATA で 0。負の大きさは足りる大きさと同じ。番号 0 は ERROR_INVALID_PARAMETER で 0。消えた番号は何も書かず ERROR_INVALID_HANDLE で 0。整数のアトムの名前は \"#10 進\" (表に足していなくても)。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。"
+unsupported = ["Kernel32Case::UnwritableOut"]
+verified = ["atomsw.golden: global_a life add, global_a form [#1] add, global_a number, global_a long256 add", "atoms.golden: name.64, name.exact, name.short, name.5, name.1, name.0, name.deleted, name.int.unadded, long.255"]
+
+[[api]]
+module = "kernel32"
+name = "GlobalGetAtomNameW"
+contract = "番号の名前 (整数のアトムは \"#10 進\") を大きさの文字まで書き (終わりの 0 は入るときだけ)、書いた文字の数を返す (最後のエラーは変えない)。大きさ 0 は ERROR_MORE_DATA、負は ERROR_INSUFFICIENT_BUFFER、番号 0 は ERROR_INVALID_PARAMETER、無い番号は ERROR_INVALID_HANDLE で 0。user32.dll を読み込んでいなければ ERROR_ACCESS_DENIED で 0。"
+unsupported = []
+verified = ["atomsw.golden: global_w name0 length, global_w name1 length, global_w name5 length, global_w name_minus length, global_w long255.short length"]
 
 [[api]]
 module = "kernel32"
@@ -7087,6 +7157,13 @@ verified = ["heap.golden: regrow.shrunk.size, regrow.size, regrow.far.size, wand
 
 [[api]]
 module = "kernel32"
+name = "InitAtomTable"
+contract = "大きさによらず、表を変えずに TRUE (最後のエラーは変えない)。"
+unsupported = []
+verified = ["atomsw.golden: init"]
+
+[[api]]
+module = "kernel32"
 name = "InitializeConditionVariable"
 contract = "変数の 4 バイトを 0 (CONDITION_VARIABLE_INIT) にする (前後は変えない)。4 の倍数でない番地も同じ。最後のエラーは変えない。書けなければアクセス違反の例外。"
 unsupported = []
@@ -7147,6 +7224,34 @@ name = "InterlockedIncrement"
 contract = "32 ビットの値に 1 を足し (回る)、新しい値を返す。4 の倍数でない番地も同じ。読めないか書けなければアクセス違反の例外。最後のエラーは変えない。"
 unsupported = []
 verified = ["krkrboot.golden: increment, increment.wrap, increment.odd"]
+
+[[api]]
+module = "kernel32"
+name = "IsBadCodePtr"
+contract = "番地の 1 バイトを読めなければ TRUE (実行できるかは見ない)。最後のエラーは変えない。"
+unsupported = []
+verified = ["badptr.golden: code null result, code data result, code own result"]
+
+[[api]]
+module = "kernel32"
+name = "IsBadReadPtr"
+contract = "範囲の全てを読めなければ TRUE。0 バイトは FALSE、番地の空間を超える範囲は TRUE。見張りのページは触れたので外れて TRUE。最後のエラーは変えない。"
+unsupported = []
+verified = ["badptr.golden: read null bytes, read two_pages bytes, read guard bytes, read guard_again bytes, read wraps bytes"]
+
+[[api]]
+module = "kernel32"
+name = "IsBadStringPtrA"
+contract = "終わりの 0 か上限のバイトまでを読めなければ TRUE。上限 0 は FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["badptr.golden: text null most, text runs_out most, text ends most, text guard most"]
+
+[[api]]
+module = "kernel32"
+name = "IsBadStringPtrW"
+contract = "終わりの 0 か上限の文字までを読めなければ TRUE。上限 0 は FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["badptr.golden: text null most, text runs_out most, text ends most, text guard most"]
 
 [[api]]
 module = "kernel32"
@@ -9591,7 +9696,7 @@ verified = ["sdlwindow.golden: parent, parent.gone", "ownedpop.golden: popup par
 module = "user32"
 name = "GetPropA"
 contract = "大文字と小文字を区別しない名前かアトムのプロパティのデータ (無ければ 0。最後のエラーは変えない)。グローバルのアトムの表に無い名前は ERROR_FILE_NOT_FOUND で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = ["User32Case::PropertyAtomZero", "User32Case::IntAtomOrInvalidPropName", "Kernel32Case::AtomNameOver256Bytes", "Kernel32Case::NonAsciiAtomName", "Kernel32Case::NumericAtomNameWithoutHash", "Kernel32Case::UnmeasuredIntAtomName"]
+unsupported = ["User32Case::PropertyAtomZero", "User32Case::IntAtomOrInvalidPropName", "Kernel32Case::AtomNameOutsideCodePage"]
 verified = ["atoms.golden: prop.get, prop.get.again, prop.atom.by_name, prop.atom.get, prop.missing, prop.int.get, prop.zero.get, prop.get.removed, prop.null.get"]
 
 [[api]]
@@ -10061,7 +10166,7 @@ verified = ["formmenu.golden: remove.over, remove.minus, remove.null, remove.pop
 module = "user32"
 name = "RemovePropA"
 contract = "プロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外すと、在ったときだけグローバルのアトムの参照の数を一つ減らす。アトムで外しても参照の数は変えない。"
-unsupported = ["User32Case::MissingWindow", "User32Case::NameNotInTable", "User32Case::RemovePropOtherNameForm", "User32Case::PropertyAtomZero", "User32Case::IntAtomOrInvalidPropName", "Kernel32Case::AtomNameOver256Bytes", "Kernel32Case::NonAsciiAtomName", "Kernel32Case::NumericAtomNameWithoutHash", "Kernel32Case::UnmeasuredIntAtomName"]
+unsupported = ["User32Case::MissingWindow", "User32Case::NameNotInTable", "User32Case::RemovePropOtherNameForm", "User32Case::PropertyAtomZero", "User32Case::IntAtomOrInvalidPropName", "Kernel32Case::AtomNameOutsideCodePage"]
 verified = ["atoms.golden: prop.remove, prop.remove.again, prop.remove.atom, prop.refs.removed, prop.refs.set_remove, prop.refs.atom_removed"]
 
 [[api]]
@@ -10209,7 +10314,7 @@ verified = ["menustate.golden: set.check, set.again, set.clear, set.clear_plain,
 module = "user32"
 name = "SetPropA"
 contract = "名前で付けるとグローバルのアトムを足し (呼ぶたびに参照の数が増える)、そのアトムのプロパティのデータを置き換えるか足して TRUE (最後のエラーは変えない)。MAKEINTATOM で付けても参照の数は変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 (アトムは足さない)。名前で付けたプロパティのあるウィンドウを壊すと、プロパティごとに参照の数を一つ減らす。"
-unsupported = ["User32Case::PropertyAtomZero", "User32Case::IntAtomOrInvalidPropName", "User32Case::AtomsExhausted", "User32Case::MissingWindow", "Kernel32Case::AtomNameOver256Bytes", "Kernel32Case::NonAsciiAtomName", "Kernel32Case::NumericAtomNameWithoutHash", "Kernel32Case::UnmeasuredIntAtomName"]
+unsupported = ["User32Case::PropertyAtomZero", "User32Case::IntAtomOrInvalidPropName", "User32Case::AtomsExhausted", "User32Case::MissingWindow", "Kernel32Case::AtomNameOutsideCodePage"]
 verified = ["atoms.golden: prop.set, prop.set.again, prop.atom.set, prop.int, prop.zero, prop.null.set, prop.refs.zero, prop.refs.destroyed, prop.refs.twice_destroyed, prop.refs.atom_destroyed"]
 
 [[api]]

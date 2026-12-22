@@ -166,8 +166,8 @@ pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, s
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &[u8]) -> Option<u16>)]
-pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &[u16]) -> Option<u16>)]
+pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u16]) -> Option<u16> {
     let (win, _) = ctx.whole();
     win.kernel32.atoms.add(name)
 }
@@ -179,8 +179,8 @@ pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> 
 /// - 後: 名前のアトム @test(the_atoms_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<User>, &[u8]) -> Option<u16>)]
-pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> {
+#[flux_rs::spec(fn(&Ctx<User>, &[u16]) -> Option<u16>)]
+pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u16]) -> Option<u16> {
     ctx.view().kernel32.atoms.find(name)
 }
 

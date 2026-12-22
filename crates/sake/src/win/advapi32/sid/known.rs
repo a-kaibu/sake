@@ -16,7 +16,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 
 use super::{HEAD, REVISION, sid_len};
-use super::memory::{MOST_SUB_AUTHORITIES, read_valid};
+use super::memory::{MOST_SUB_AUTHORITIES, place_sid, read_valid};
 
 /// 決まった SID の関数。
 pub static APIS: [Api; 2] = [
@@ -284,10 +284,10 @@ fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, si
     if sid.get() == 0 {
         return Err(unsupported(API, Advapi32Case::UnwritableReceiver));
     }
-    if let Err(reply) = ctx.write_or_raise(sid, &bytes)? {
+    if let Err(reply) = ctx.write_or_raise(size, &need.to_le_bytes())? {
         return Ok(reply);
     }
-    if let Err(reply) = ctx.write_or_raise(size, &need.to_le_bytes())? {
+    if let Err(reply) = place_sid(ctx, sid, &bytes)? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))

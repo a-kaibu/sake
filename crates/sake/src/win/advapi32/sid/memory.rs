@@ -86,8 +86,8 @@ pub(in crate::win::advapi32) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, sid:
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn read_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<Vec<u8>, Reply>, End> {
-    let [_, count] = match ctx.read_or_raise::<[u8; 2]>(sid)? {
-        Ok(head) => head,
+    let count = match part_count(ctx, sid)? {
+        Ok(count) => count,
         Err(reply) => return Ok(Err(reply)),
     };
     let at = ctx.at();
@@ -111,7 +111,7 @@ fn initialize_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, authority, count): (Va,
         Ok(authority) => authority,
         Err(reply) => return Ok(reply),
     };
-    if let Err(reply) = ctx.write_or_raise(sid, &[REVISION, count, a0, a1, a2, a3, a4, a5])? {
+    if let Err(reply) = place_sid(ctx, sid, &[REVISION, count, a0, a1, a2, a3, a4, a5])? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
@@ -127,6 +127,37 @@ fn initialize_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, authority, count): (Va,
 fn get_sid_length_required(_ctx: &mut Ctx<'_, '_, Advapi32>, (count,): (u32,)) -> Result<Reply, End> {
     let [count, ..] = count.to_le_bytes();
     Ok(Reply::Return(bytes_needed(count)))
+}
+
+/// 番地 `sid` の SID の部分の数。
+///
+/// # 契約
+/// - 拒む: 触れない番地は、部分の数の番地 (`sid` の次) の access violation の返事。kome の失敗は `End`
+/// - 後: 2 バイト目の値 @test(sake::guests rawptr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読む途中で止まる
+///
+/// 篩型で絞らない: 数はゲストの値で、どの値もとる
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Result<u8, Reply>, End>)]
+pub(in crate::win::advapi32) fn part_count(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<u8, Reply>, End> {
+    Ok(ctx.read_or_raise::<[u8; 1]>(sid.wrapping_add(1))?.map(|[count]| count))
+}
+
+/// 番地 `sid` へ SID のバイト `bytes` を、Windows と同じく部分の数から書く。
+///
+/// # 契約
+/// - 拒む: 触れない番地は、部分の数の番地 (`sid` の次) の access violation の返事。kome の失敗は `End`
+/// - 後: `bytes` の全てを書く @test(sake::guests rawptr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 部分の数を書いた後で止まる
+///
+/// 篩型で絞らない: バイトはどの長さでも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
+pub(in crate::win::advapi32) fn place_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
+    if let Err(reply) = ctx.write_or_raise(sid.wrapping_add(1), bytes.get(1..2).unwrap_or_default())? {
+        return Ok(Err(reply));
+    }
+    ctx.write_or_raise(sid, bytes)
 }
 
 /// 部分の数 `count` の SID の大きさ (ゲストへ返す値)。
@@ -163,8 +194,8 @@ fn is_valid_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
 fn get_length_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
-    let [_, count] = match ctx.read_or_raise::<[u8; 2]>(sid)? {
-        Ok(head) => head,
+    let count = match part_count(ctx, sid)? {
+        Ok(count) => count,
         Err(reply) => return Ok(reply),
     };
     ctx.fail(WinError::SUCCESS, bytes_needed(count))
@@ -201,6 +232,18 @@ fn copy_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (room, to, from): (u32, Va, Va)) ->
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va)) -> Result<Reply, End>)]
 fn equal_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (one, two): (Va, Va)) -> Result<Reply, End> {
+    // 版と部分の数を先に比べ、違えば残りに触れない。
+    let mut heads = [[0u8; 2]; 2];
+    for (head, sid) in heads.iter_mut().zip([one, two]) {
+        match ctx.read_or_raise::<[u8; 2]>(sid)? {
+            Ok(bytes) => *head = bytes,
+            Err(reply) => return Ok(reply),
+        }
+    }
+    let [first, second] = heads;
+    if first != second {
+        return ctx.fail(WinError::SUCCESS, FALSE);
+    }
     let one = match read_sid(ctx, one)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),

@@ -394,6 +394,42 @@ static void late(void) {
     put("\r\n");
 }
 
+/* AddAce の一覧の版・渡す版・項目の種類の組と、小さい項目の後ろの GetAce。 */
+static void pairs(void) {
+    static const BYTE8 TYPES[] = {4, 5, 8, 9, 11, 0x12};
+    static const WORD16 SMALL[] = {0, 2, 4, 6};
+    DWORD now;
+    DWORD given;
+    DWORD i;
+    ((WORD16 *)list)[1] = 24;
+    for (now = 2; now <= 4; now++) {
+        for (given = 0; given <= 5; given++) {
+            put_value("pair now", now);
+            put_value(" given", given);
+            put(" results=");
+            for (i = 0; i < sizeof TYPES; i++) {
+                broken_list(0);
+                ((BYTE8 *)acl)[0] = (BYTE8)now;
+                ((BYTE8 *)list)[0] = TYPES[i];
+                put(AddAce(acl, given, 0, list, 24) ? "1" : "0");
+            }
+            put_value(" last", acl[0]);
+            put("\r\n");
+        }
+    }
+    for (i = 0; i < sizeof SMALL / sizeof SMALL[0]; i++) {
+        void *ace = (void *)UNSET;
+        broken_list(0);
+        ((WORD16 *)acl)[2] = 2;
+        ((WORD16 *)acl)[5] = SMALL[i];
+        put_value("small ace", SMALL[i]);
+        SetLastError(MARK);
+        answer(" second", (DWORD)GetAce(acl, 1, &ace));
+        put_value(" at", ace == (void *)UNSET ? UNSET : (DWORD)ace - (DWORD)acl);
+        put("\r\n");
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("aclforms: start\r\n");
@@ -405,6 +441,7 @@ void entry(void) {
     inserts();
     reads();
     late();
+    pairs();
     put("aclforms: end\r\n");
     ExitProcess(42);
 }

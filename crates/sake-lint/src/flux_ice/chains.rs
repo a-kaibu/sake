@@ -9,6 +9,11 @@
 //! - 二重の繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す (`last = self.number_after(needed, last)?;`):
 //!   flux-infer の infer.rs が「impossible case reached」で止まった (DLL に番号をつける、modules.rs)。一重の繰り返しなら
 //!   止まらない (seh/unwind.rs)。次の対象を探す関数と、つける一重の繰り返しに分ける。
+//! - 繰り返しの中の if の中で、`?` で抜ける呼び出しを match で分け、腕の中で外の変数へ入れ直す
+//!   (`match ctx.read(..)? { Ok(size) => length = padded(length, size), Err(reply) => return Ok(reply) }`): 同じく infer.rs が
+//!   「impossible case reached」で止まった (記述子の長さを足す、advapi32/descriptor.rs)。止まるのは、同じ変数をこの形で入れ直す
+//!   繰り返しが一つの関数に二つあるとき (一つだけの形と、if の無い形は止まらない)。値を返す関数へ分け、答えを `let` で受けてから
+//!   繰り返しの直下で入れ直す。
 //! - 座標の組から構造体を返す総称の閉包を取る (`fn plot<F: Fn(i32, i32) -> Rgb>(..)`): 制約を解く段が「Cannot unify」で
 //!   止まった (点の並びを描く、gdi32/control.rs)。色の並びを渡す。整数や組を返す閉包は止まらない。
 //! - 欄の `Some` を分けた後、無いときに同じ欄へ入れる: `let wake = if let Some(wake) = lock.wake { wake } else { .. lock.wake = .. }` は
@@ -62,6 +67,31 @@ fn variable(name: &str) -> bool {
     !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
+/// 行 `at` を包む行の頭の並び (内側から、関数の始まりの手前まで)。
+///
+/// # 契約
+/// - 後: `at` より上の、字下げが順に浅くなる行の、字下げを除いた中身
+fn enclosing<'a>(lines: &[&'a str], at: usize) -> Vec<&'a str> {
+    let mut depth = lines.get(at).map_or(0, |line| indent(line));
+    let mut found = Vec::new();
+    for outer in lines.iter().take(at).rev().filter(|outer| !outer.trim().is_empty()) {
+        if indent(outer) >= depth {
+            continue;
+        }
+        depth = indent(outer);
+        if starts_function(outer) {
+            break;
+        }
+        found.push(outer.trim_start());
+    }
+    found
+}
+
+/// 繰り返しの始まりの行か。
+fn starts_loop(body: &str) -> bool {
+    ["for ", "while ", "loop {"].iter().any(|word| body.starts_with(word))
+}
+
 /// 二重より深い繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す行の番号。
 ///
 /// # 契約
@@ -70,25 +100,37 @@ fn reassigned_in_nested_loop(lines: &[&str]) -> Vec<usize> {
     let mut found = Vec::new();
     for (at, line) in lines.iter().enumerate() {
         let Some((name, rest)) = line.trim().split_once(" = self.") else { continue };
-        if !variable(name) || !rest.ends_with(")?;") {
+        if variable(name) && rest.ends_with(")?;") && enclosing(lines, at).into_iter().filter(|body| starts_loop(body)).count() >= 2 {
+            found.push(at);
+        }
+    }
+    found
+}
+
+/// 繰り返しの中の if の中で、`?` で抜ける呼び出しを分ける match の腕が、同じ関数で二度目より後に同じ変数へ入れ直す行の番号。
+///
+/// # 契約
+/// - 後: 「型紙 => 名前 = 」の行のうち、すぐ外が「match ..)? {」で、その外に if があり、さらに外に繰り返しがあって、同じ関数の
+///   前の行にも同じ名前の同じ形があるものの番号 (0 始まり)
+fn reassigned_in_arms(lines: &[&str]) -> Vec<usize> {
+    let mut found = Vec::new();
+    let mut names: Vec<&str> = Vec::new();
+    for (at, line) in lines.iter().enumerate() {
+        if starts_function(line) {
+            names.clear();
+        }
+        let Some(name) = line.split_once(" => ").and_then(|(_, rest)| rest.split_once(" = ")).map(|(name, _)| name) else { continue };
+        if !variable(name) {
             continue;
         }
-        let (mut depth, mut loops) = (indent(line), 0_usize);
-        for outer in lines.iter().take(at).rev().filter(|outer| !outer.trim().is_empty()) {
-            if indent(outer) >= depth {
-                continue;
+        let outer = enclosing(lines, at);
+        let Some((split, outer)) = outer.split_first() else { continue };
+        let tested = outer.iter().position(|body| body.starts_with("if "));
+        if split.starts_with("match ") && split.ends_with(")? {") && tested.is_some_and(|tested| outer.iter().skip(tested).any(|body| starts_loop(body))) {
+            if names.contains(&name) {
+                found.push(at);
             }
-            depth = indent(outer);
-            if starts_function(outer) {
-                break;
-            }
-            let body = outer.trim_start();
-            if ["for ", "while ", "loop {"].iter().any(|word| body.starts_with(word)) {
-                loops = loops.saturating_add(1);
-            }
-        }
-        if loops >= 2 {
-            found.push(at);
+            names.push(name);
         }
     }
     found
@@ -180,6 +222,9 @@ pub(super) fn check(path: &str, lines: &[&str], report: &mut Report) {
     for at in reassigned_in_nested_loop(lines) {
         report.add(path, at.saturating_add(1), "二重の繰り返しの中で `?` で抜けるメソッドの答えを変数へ入れ直すと Flux が ICE で止まる (impossible case reached。探す関数と一重の繰り返しに分ける)");
     }
+    for at in reassigned_in_arms(lines) {
+        report.add(path, at.saturating_add(1), "繰り返しの中の if の中で、`?` で抜ける呼び出しを分ける match の腕が、一つの関数で二度、同じ変数へ入れ直すと Flux が ICE で止まる (impossible case reached。値を返す関数へ分け、let で受けてから入れる)");
+    }
     for at in matched_then_assigned(lines) {
         report.add(path, at.saturating_add(1), "欄の Some を分けた後に同じ欄へ入れると Flux が止まる (error jumping to join point か assignment might be unsafe。欄を変数へ写してから分ける)");
     }
@@ -217,6 +262,29 @@ impl Broken {
         }
         Ok(last)
     }
+}
+";
+
+const SUMMED: &str = "
+fn broken(ctx: &mut Ctx<'_, '_, Advapi32>, sids: [u32; 2], lists: [u32; 2]) -> Result<Reply, End> {
+    let mut length = 0;
+    for sid in sids {
+        if sid != 0 {
+            match ctx.read_or_raise::<[u8; 2]>(Va::new(sid))? {
+                Ok([_, parts]) => length = padded(length, u32::from(parts)),
+                Err(reply) => return Ok(reply),
+            }
+        }
+    }
+    for list in lists {
+        if list != 0 {
+            match ctx.read_or_raise::<[u8; 2]>(Va::new(list))? {
+                Ok([size, _]) => length = padded(length, u32::from(size)),
+                Err(reply) => return Ok(reply),
+            }
+        }
+    }
+    Ok(Reply::Return(length))
 }
 ";
 
@@ -294,6 +362,11 @@ pub(super) fn numbered(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", NUMBERED);
 }
 
+/// 自己試験: 記述子の長さを、繰り返しの中の match の腕で足す (PR #233 の flux の失敗)。
+pub(super) fn summed(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/advapi32/descriptor.rs", SUMMED);
+}
+
 /// 自己試験: 錠の合図を、無いときに同じ欄へ入れて束ねる。
 pub(super) fn joined(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/lock.rs", JOINED);
@@ -311,7 +384,7 @@ pub(super) fn remembered(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, PREFIXED, REMEMBERED, SELECTED, check};
+    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, PREFIXED, REMEMBERED, SELECTED, SUMMED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -322,7 +395,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, PREFIXED] {
+        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, PREFIXED, SUMMED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -336,6 +409,11 @@ mod tests {
         // 一重の繰り返し、別の関数の繰り返し。
         assert_eq!(count(&NUMBERED.replace("for row in rows {", "if let Some(row) = rows.first() {")), 0);
         assert_eq!(count(&format!("{}{}", "fn before() {\n    for a in b {\n    }\n}\n", NUMBERED.replace("for at in row {", "if let Some(at) = row.first() {"))), 0);
+        // 腕が値を返す形、if の無い形、別の変数、別の関数。
+        assert_eq!(count(&SUMMED.replace("length = padded", "other = padded").replace("Ok([_, parts]) => other", "Ok([_, parts]) => length")), 0);
+        assert_eq!(count(&SUMMED.replace("=> length = padded(length, u32::from(size))", "=> drop(size)")), 0);
+        assert_eq!(count(&SUMMED.replace("if list != 0 {", "{")), 0);
+        assert_eq!(count(&SUMMED.replace("    for list in lists {", "}\n\nfn other() {\n    for list in lists {")), 0);
         // 変数へ写してから分ける形、別の欄へ入れる形、浅い欄。
         assert_eq!(count(&DEEP.replace("if let Some(wake) = self.kernel32.loader.lock.wake {", "let known = self.kernel32.loader.lock.wake;\n        if let Some(wake) = known {")), 0);
         assert_eq!(count(&DEEP.replace("lock.wake = Some", "lock.other = Some")), 0);

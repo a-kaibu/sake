@@ -12,7 +12,7 @@ use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::advapi32::Advapi32;
 use crate::win::advapi32::acl::valid_acl;
-use crate::win::advapi32::sid::memory::{bytes_needed, read_valid};
+use crate::win::advapi32::sid::memory::{bytes_needed, part_count, read_valid};
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -388,7 +388,7 @@ fn set_security_descriptor_sacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, a
 
 /// # 契約
 /// - 拒む: [`known_head`] の返事と、触れない番地は access violation の返事
-/// - 後: 許可の一覧があるか (0 か 1) と既定の旗 (0 か 1) を書き、あれば一覧の番地 (NULL の一覧は 0) も書いて TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows)
+/// - 後: 許可の一覧があれば一覧の番地 (NULL の一覧は 0)・1・既定の旗 (0 か 1) を、無ければ 0 と 0 を書いて TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで書いて止まる
 ///
@@ -399,8 +399,8 @@ fn get_security_descriptor_dacl(ctx: &mut Ctx<'_, '_, Advapi32>, (at, present, a
         Ok(head) => {
             let default = (defaulted, u32::from(head.control & List::Dacl.defaulted() != 0));
             match head.list(at.get(), List::Dacl) {
-                Some(list) => answer(ctx, &[(present, TRUE), (acl, list), default]),
-                None => answer(ctx, &[(present, FALSE), default]),
+                Some(list) => answer(ctx, &[(acl, list), (present, TRUE), default]),
+                None => answer(ctx, &[(present, FALSE), (defaulted, FALSE)]),
             }
         }
         Err(reply) => Ok(reply),
@@ -446,7 +446,7 @@ fn sid_room(ctx: &mut Ctx<'_, '_, Advapi32>, sid: u32) -> Result<Result<u32, Rep
     if sid == 0 {
         return Ok(Ok(0));
     }
-    Ok(ctx.read_or_raise::<[u8; 2]>(Va::new(sid))?.map(|[_, parts]| bytes_needed(parts)))
+    Ok(part_count(ctx, Va::new(sid))?.map(bytes_needed))
 }
 
 /// 番地 `acl` の一覧の頭に書いた大きさ (無いか NULL なら 0)。
@@ -461,7 +461,7 @@ fn sid_room(ctx: &mut Ctx<'_, '_, Advapi32>, sid: u32) -> Result<Result<u32, Rep
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Option<u32>) -> Result<Result<u32, Reply>, End>)]
 fn list_room(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Option<u32>) -> Result<Result<u32, Reply>, End> {
     let Some(acl) = acl.filter(|acl| *acl != 0) else { return Ok(Ok(0)) };
-    Ok(ctx.read_or_raise::<[u8; 4]>(Va::new(acl))?.map(|[_, _, low, high]| u32::from(u16::from_le_bytes([low, high]))))
+    Ok(ctx.read_or_raise::<[u8; 2]>(Va::new(acl).wrapping_add(2))?.map(|size| u32::from(u16::from_le_bytes(size))))
 }
 
 /// # 契約
@@ -473,6 +473,10 @@ fn list_room(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Option<u32>) -> Result<Result
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
 fn get_security_descriptor_length(ctx: &mut Ctx<'_, '_, Advapi32>, (at,): (Va,)) -> Result<Reply, End> {
+    // 制御の旗から読む。
+    if let Err(reply) = ctx.read_or_raise::<[u8; 2]>(at.wrapping_add(2))? {
+        return Ok(reply);
+    }
     let head = match ctx.read_or_raise::<[u8; 20]>(at)? {
         Ok(bytes) => Head::read(bytes),
         Err(reply) => return Ok(reply),

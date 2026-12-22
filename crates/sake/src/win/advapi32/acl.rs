@@ -288,27 +288,45 @@ fn step(at: u32, size: u16, len: u32) -> Step {
     }
 }
 
+/// 種類 `kind` の項目を、版 `revision` の一覧へ AddAce で置けるか。
+///
+/// # 契約
+/// - 後: 組 (4) は版 3 から、物の種類のある 5〜8 は版 4 から。他はどの版でも @kani(acl_shapes) @test(sake::guests aclforms::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 種類と版はゲストの値で、どの値もとる
+#[flux_rs::spec(fn(u8, u8) -> bool)]
+const fn placeable(kind: u8, revision: u8) -> bool {
+    match kind {
+        4 => revision > OLDEST,
+        5..=8 => revision >= NEWEST,
+        _ => true,
+    }
+}
+
 /// 番地 `list` の `len` バイトの並びの項目の数 (65535 で止まる) と終わり方。
 ///
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事、大きさ 0 の項目は `Unsupported`、kome の失敗は `End`
-/// - 後: 前から項目の大きさだけを読んで進み ([`step`])、ちょうど終われば項目の数、途中で終わる並びは `None`。項目の中身は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
+/// - 後: 前から項目の頭だけを読んで進み ([`step`])、ちょうど終われば項目の数。途中で終わる並びと、版 `revision` の一覧に置けない種類 ([`placeable`]) のある並びは `None`。SID は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: 並びはゲストのメモリのもので、どの長さでも
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, u32) -> Result<Result<Option<u16>, Reply>, End>)]
-fn listed(ctx: &mut Ctx<'_, '_, Advapi32>, list: Va, len: u32) -> Result<Result<Option<u16>, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, u32, u8) -> Result<Result<Option<u16>, Reply>, End>)]
+fn listed(ctx: &mut Ctx<'_, '_, Advapi32>, list: Va, len: u32, revision: u8) -> Result<Result<Option<u16>, Reply>, End> {
     if len == 0 {
         return Ok(Ok(Some(0)));
     }
     let mut at = 0u32;
     let mut count = 1u16;
     loop {
-        let size = match ctx.read_or_raise::<[u8; 2]>(Va::new(list.get().wrapping_add(at).wrapping_add(2)))? {
-            Ok(size) => u16::from_le_bytes(size),
+        let (kind, size) = match ctx.read_or_raise::<[u8; 4]>(Va::new(list.get().wrapping_add(at)))? {
+            Ok([kind, _, low, high]) => (kind, u16::from_le_bytes([low, high])),
             Err(reply) => return Ok(Err(reply)),
         };
+        if !placeable(kind, revision) {
+            return Ok(Ok(None));
+        }
         match step(at, size, len) {
             Step::Next(next) => at = next,
             Step::End => return Ok(Ok(Some(count))),
@@ -336,6 +354,25 @@ fn read_acl(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Va) -> Result<Option<Vec<u8>>,
         return Ok(None);
     }
     Ok(abi::read_vec(ctx.process(), ctx.env(), acl, size).or_fault()?.ok())
+}
+
+/// 番地 `acl` の一覧のバイト (頭の大きさの分)。[`read_acl`] と違い、触れなければ例外を起こす。
+///
+/// # 契約
+/// - 拒む: 触れない番地は access violation の返事。kome の失敗は `End`
+/// - 後: 頭の大きさのとおりのバイト (頭より小さければ頭だけ) @test(sake::guests rawptr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Result<Vec<u8>, Reply>, End>)]
+fn touch_acl(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Va) -> Result<Result<Vec<u8>, Reply>, End> {
+    let size = match ctx.read_or_raise::<[u8; HEAD]>(acl)? {
+        Ok([_, _, low, high, _, _, _, _]) => usize::from(u16::from_le_bytes([low, high])),
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let at = ctx.at();
+    abi::read_vec(ctx.process(), ctx.env(), acl, size.max(HEAD)).or_raise(at)
 }
 
 /// 番地 `acl` の正しい一覧のバイト。
@@ -388,8 +425,11 @@ fn initialize_acl(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, size, revision): (Va, u
     let Some(revision) = u8::try_from(revision).ok().filter(|revision| (OLDEST..=NEWEST).contains(revision)) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    if let Err(reply) = ctx.write_or_raise(acl, &[revision, 0, low, high, 0, 0, 0, 0])? {
-        return Ok(reply);
+    // 大きさから書く。
+    for (at, bytes) in [(acl.wrapping_add(2), &[low, high][..]), (acl, &[revision, 0, low, high, 0, 0, 0, 0][..])] {
+        if let Err(reply) = ctx.write_or_raise(at, bytes)? {
+            return Ok(reply);
+        }
     }
     Ok(Reply::Return(TRUE))
 }
@@ -426,7 +466,7 @@ struct Plain {
 ///
 /// # 契約
 /// - 拒む: SID の後の中身による項目のある一覧は `api` の `Unsupported`。触れない番地は access violation の返事
-/// - 後: 確かめる順に、正しくない SID は ERROR_INVALID_SID、4 を超える版は ERROR_REVISION_MISMATCH、知らない旗は ERROR_INVALID_FLAGS、正しくない一覧は ERROR_INVALID_ACL、入る所が無ければ ERROR_ALLOTTED_SPACE_EXCEEDED で FALSE。足せば、一覧の版は今の版と渡した版の大きい方になり TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
+/// - 後: 確かめる順に、正しくない SID は ERROR_INVALID_SID、今の版か渡した版が 4 を超えれば ERROR_REVISION_MISMATCH、知らない旗は ERROR_INVALID_FLAGS、正しくない一覧は ERROR_INVALID_ACL、入る所が無ければ ERROR_ALLOTTED_SPACE_EXCEEDED で FALSE。足せば、一覧の版は今の版と渡した版の大きい方になり TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 項目を書いた後で頭を書く途中で止まる
 ///
@@ -434,7 +474,11 @@ struct Plain {
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Va, u32, Va, Plain) -> Result<Reply, End>)]
 fn add_plain(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, acl: Va, revision: u32, sid: Va, plain: Plain) -> Result<Reply, End> {
     let Some(sid) = read_valid(ctx, sid)? else { return ctx.fail(WinError::INVALID_SID, FALSE) };
-    let Some(revision) = u8::try_from(revision).ok().filter(|revision| *revision <= NEWEST) else { return ctx.fail(WinError::REVISION_MISMATCH, FALSE) };
+    let now = match ctx.read_or_raise::<[u8; 1]>(acl)? {
+        Ok([now]) => now,
+        Err(reply) => return Ok(reply),
+    };
+    let Some(revision) = u8::try_from(revision).ok().filter(|revision| now.max(*revision) <= NEWEST) else { return ctx.fail(WinError::REVISION_MISMATCH, FALSE) };
     let Some(flags) = u8::try_from(plain.flags).ok().filter(|_| plain.flags & !plain.known_flags == 0) else { return ctx.fail(WinError::INVALID_FLAGS, FALSE) };
     let Some(bytes) = valid_acl(ctx, api, acl)? else { return ctx.fail(WinError::INVALID_ACL, FALSE) };
     let [low, high] = ace_size(sid.get(1).copied().unwrap_or_default()).to_le_bytes();
@@ -533,7 +577,7 @@ fn add_access_denied_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, fla
 
 /// # 契約
 /// - 拒む: 大きさ 0 の項目のある並び、255 を超える版、SID の後の中身による項目のある一覧は `Unsupported`。触れない番地は access violation の返事
-/// - 後: 正しくない一覧と、途中で終わる並びは ERROR_INVALID_PARAMETER、入る所が無ければ ERROR_INSUFFICIENT_BUFFER で FALSE。他は番号 `index` の項目の前 (項目の数を超えれば最後) に入れ、一覧の版は今の版と渡した版の大きい方になり TRUE (最後のエラーは変えない)。並びの項目の種類と SID は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
+/// - 後: 正しくない一覧と、途中で終わる並びと、版に合わない種類 ([`placeable`]) のある並びは ERROR_INVALID_PARAMETER、入る所が無ければ ERROR_INSUFFICIENT_BUFFER で FALSE。他は番号 `index` の項目の前 (項目の数を超えれば最後) に入れ、一覧の版は今の版と渡した版の大きい方になり TRUE (最後のエラーは変えない)。並びの項目の SID は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを書いた後で止まる
 ///
@@ -543,7 +587,7 @@ fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): 
     const API: &str = "AddAce";
     let Some(bytes) = valid_acl(ctx, API, acl)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let revision = u8::try_from(revision).map_err(|_| unsupported(API, Advapi32Case::AclRevisionOver255))?;
-    let added = match listed(ctx, list, size)? {
+    let added = match listed(ctx, list, size, revision.max(bytes.first().copied().unwrap_or_default()))? {
         Ok(Some(added)) => added,
         Ok(None) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
         Err(reply) => return Ok(reply),
@@ -573,16 +617,13 @@ fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32, Va)) -> Result<Reply, End>)]
 fn get_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, index, out): (Va, u32, Va)) -> Result<Reply, End> {
-    let bytes = read_acl(ctx, acl)?;
-    let found = bytes.and_then(|bytes| {
-        let revision = bytes.first().copied()?;
-        let index = usize::try_from(index).ok()?;
-        if !(OLDEST..=NEWEST).contains(&revision) || index >= word(&bytes, 4)? {
-            return None;
-        }
-        len32(ace_at(&bytes, index)?)
-    });
-    let Some(place) = found else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let bytes = match touch_acl(ctx, acl)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
+    let known = bytes.first().is_some_and(|revision| (OLDEST..=NEWEST).contains(revision));
+    let index = usize::try_from(index).ok().filter(|index| known && word(&bytes, 4).is_some_and(|count| *index < count));
+    let Some(place) = index.and_then(|index| ace_at(&bytes, index)).and_then(len32) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if let Err(reply) = ctx.write_or_raise(out, &acl.get().wrapping_add(place).to_le_bytes())? {
         return Ok(reply);
     }
@@ -607,14 +648,17 @@ fn usage(count: usize, used: usize, size: usize) -> Option<Vec<u8>> {
 
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事
-/// - 後: 版が 2〜4 でない一覧と、1・2 でない種類は ERROR_INVALID_PARAMETER、入れ物の大きさが足りなければ ERROR_INSUFFICIENT_BUFFER で FALSE (何も書かない)。種類 1 は版の 4 バイト、種類 2 は項目の数・使ったバイト・空きのバイトの 12 バイトを書いて TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
+/// - 後: 版が 2〜4 でない一覧と、1・2 でない種類は ERROR_INVALID_PARAMETER、入れ物の大きさが足りなければ ERROR_INSUFFICIENT_BUFFER で FALSE (何も書かない)。種類 1 は版の 4 バイト、種類 2 は項目の数・使ったバイト (項目が一覧をはみ出せば一覧の大きさ)・空きのバイトの 12 バイトを書いて TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 答えを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, u32, u32)) -> Result<Reply, End>)]
 fn get_acl_information(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, out, size, kind): (Va, Va, u32, u32)) -> Result<Reply, End> {
-    let bytes = read_acl(ctx, acl)?.unwrap_or_default();
+    let bytes = match touch_acl(ctx, acl)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let Some(revision) = bytes.first().copied().filter(|revision| (OLDEST..=NEWEST).contains(revision)) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
@@ -622,7 +666,7 @@ fn get_acl_information(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, out, size, kind): 
         1 => Some(u32::from(revision).to_le_bytes().to_vec()),
         2 => {
             let count = word(&bytes, 4).unwrap_or_default();
-            ace_at(&bytes, count).and_then(|used| usage(count, used, bytes.len()))
+            usage(count, ace_at(&bytes, count).unwrap_or(bytes.len()), bytes.len())
         }
         _ => None,
     };

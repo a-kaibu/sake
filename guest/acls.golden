@@ -246,4 +246,36 @@ relative.set.dacl result=0x00000000 error=0x0000053a head=01000080 owner=null gr
   dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
   length result=0x00000014 error=0x000004d2
   valid result=0x00000001 error=0x000004d2
+defaulted.absent result=0x00000001 error=0x000004d2 head=01000800 owner=null group=null sacl=null dacl=acl after=kept
+  control result=0x00000001 error=0x000004d2 control=0x00000008 revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  group result=0x00000001 error=0x000004d2 sid=null defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000000 acl=kept defaulted=0x00000000
+  length result=0x00000014 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+relative.full result=0x00000001 error=0x000004d2 head=01001d80 owner=other group=other sacl=other dacl=other after=kept
+  control result=0x00000001 error=0x000004d2 control=0x0000801d revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=acl defaulted=0x00000001
+  length result=0x000000b4 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+relative.null_dacl result=0x00000001 error=0x000004d2 head=01001d80 owner=other group=other sacl=other dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x0000801d revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=null defaulted=0x00000001
+  length result=0x00000074 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+relative.broken_owner.valid result=0x00000000 error=0x0000053a
+relative.broken_group.valid result=0x00000000 error=0x0000053a
+relative.broken_sacl.valid result=0x00000000 error=0x0000053a
+extra result=0x00000001 error=0x000004d2 head=01551d80 owner=other group=other sacl=null dacl=null after=kept
+  control result=0x00000001 error=0x000004d2 control=0x0000801d revision=0x00000001
+  owner result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000001
+  group result=0x00000001 error=0x000004d2 sid=users defaulted=0x00000000
+  dacl result=0x00000001 error=0x000004d2 present=0x00000001 acl=null defaulted=0x00000001
+  length result=0x00000034 error=0x000004d2
+  valid result=0x00000001 error=0x000004d2
+unreadable.valid result=0x00000000 error=0x0000053a
 acls: end

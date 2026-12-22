@@ -16,10 +16,13 @@ ansi_narrowed_fits	28	任意の二つの単位と、無いか 0 から 3 バイ�
 ansi_regions	1	全ての 32 ビットの地域と二つの既定のコードページ
 ansi_western_round_trip	28	全ての 256 バイトの 1252 の往復と U+0191
 append_menu_kinds	4	appended: 全ての u32 の旗
+atom_copies	1	全ての表・文字の形・255 までの長さ・大きさ
+atom_numbers	13	全ての位置と番号と、12 単位までの全ての並び
 attributes_keep_only_settable_bits	1	任意の 32 ビットの属性の値と前の印
 attributes_show_normal_only_alone	1	任意の 32 ビットの属性の値
 autocomplete_refusals	1	autocomplete::unattached: 任意の旗、Edit か、COM の全ての組。確かめる順
 averages_round_half_up	1	全ての四つの画素
+bad_pointer_spans	1	全ての番地と長さ
 bit_scan_finds_a_set_bit	1	全ての幅、全ての値、両方の向き
 calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類と二つのコードページ
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列

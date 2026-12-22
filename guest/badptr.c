@@ -18,7 +18,7 @@ IMPORT BOOL WINAPI VirtualProtect(LPVOID address, DWORD size, DWORD protect, DWO
 #define PAGE 4096u
 #define PAGE_NOACCESS 0x01u
 #define PAGE_READONLY 0x02u
-#define PAGE_EXECUTE 0x10u
+#define PAGE_EXECUTE_READ 0x20u
 #define PAGE_GUARD 0x100u
 
 static char *pages;
@@ -121,7 +121,7 @@ void entry(void) {
     text_at("guard", pages, 1);
     VirtualProtect(pages, PAGE, PAGE_READWRITE | PAGE_GUARD, &old);
     code_at("guard", pages);
-    VirtualProtect(pages, PAGE, PAGE_EXECUTE, &old);
+    VirtualProtect(pages, PAGE, PAGE_EXECUTE_READ, &old);
     read_at("execute", pages, 1);
     code_at("execute", pages);
     put("badptr: end\r\n");

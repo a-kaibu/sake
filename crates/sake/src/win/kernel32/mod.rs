@@ -4,6 +4,7 @@ pub mod cases;
 mod needs;
 pub(super) mod affinity;
 pub mod atoms;
+mod badptr;
 pub(super) mod calendar;
 pub(in crate::win) mod child;
 pub(super) mod text_calls;
@@ -128,6 +129,8 @@ pub struct Kernel32 {
     pub(in crate::win) globals: global::Globals,
     /// グローバルのアトムの表。
     pub(in crate::win) atoms: atoms::Atoms,
+    /// プロセスのアトムの表。
+    pub(in crate::win) local_atoms: atoms::Atoms,
     /// 読み込み中の初期化ファイルの問い合わせ (kome の要求から)。
     pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
     /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
@@ -170,6 +173,7 @@ impl Kernel32 {
             heaps: heap::Heaps::default(),
             globals: global::Globals::default(),
             atoms: atoms::Atoms::default(),
+            local_atoms: atoms::Atoms::default(),
             profile_reads: BTreeMap::new(),
             launches: BTreeMap::new(),
         }
@@ -187,11 +191,12 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 65] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 66] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
     &atoms::APIS,
+    &badptr::APIS,
     &calendar::APIS,
     &clock::APIS,
     &close::APIS,

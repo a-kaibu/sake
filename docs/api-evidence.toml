@@ -1052,6 +1052,12 @@ kani = "imm_status_notices"
 domain = "開閉・変換の状態・文の状態の前と後の全ての組"
 
 [[check]]
+apis = ["kernel32!AddAtomA", "kernel32!AddAtomW", "kernel32!DeleteAtom", "kernel32!FindAtomA", "kernel32!FindAtomW", "kernel32!GlobalAddAtomW", "kernel32!GlobalFindAtomW", "kernel32!InitAtomTable"]
+clauses = []
+kani = "atom_numbers"
+domain = "表の位置と番号の一対一と、12 単位までの全ての並びの \"#10 進\" の値。InitAtomTable は表を変えない。ゲストのメモリの読み書きと Windows との照合は guest/atomsw.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!CancelWaitableTimer"]
 clauses = []
 kani = "waitable_cancel_reply"
@@ -1337,6 +1343,12 @@ kani = "class_dll_release_rule"
 domain = "FreeLibrary の riched32 の後の測っていない手放しの規則"
 
 [[check]]
+apis = ["kernel32!GetAtomNameA", "kernel32!GetAtomNameW", "kernel32!GlobalGetAtomNameW"]
+clauses = []
+kani = "atom_copies"
+domain = "全ての表・文字の形・名前の長さ・大きさでの、書く文字の範囲。ゲストのメモリの読み書きと Windows との照合は guest/atomsw.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!GetCommandLineW"]
 clauses = []
 kani = "wide_append_layout"
@@ -1613,6 +1625,12 @@ kani = "volume_information_writes"
 domain = "ラベルとファイルシステムの入れ物の 3 通りずつと、A 版と W 版"
 
 [[check]]
+apis = ["kernel32!GlobalAddAtomA", "kernel32!GlobalDeleteAtom", "kernel32!GlobalFindAtomA", "kernel32!GlobalGetAtomNameA", "user32!GetPropA", "user32!RemovePropA", "user32!SetPropA"]
+clauses = []
+kani = "atom_numbers"
+domain = "表の位置と番号の一対一と、名前の引数の \"#10 進\" の値。プロパティの一覧と Windows との照合は guest/atoms.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!HeapAlloc", "kernel32!HeapReAlloc", "ole32!CoTaskMemAlloc"]
 clauses = []
 kani = "heap_block_rules"
@@ -1664,6 +1682,12 @@ apis = ["kernel32!InterlockedCompareExchange"]
 clauses = []
 kani = "interlocked_compared"
 domain = "書く値と返す値。ゲストのメモリの読み書きを除く"
+
+[[check]]
+apis = ["kernel32!IsBadCodePtr", "kernel32!IsBadReadPtr", "kernel32!IsBadStringPtrA", "kernel32!IsBadStringPtrW"]
+clauses = []
+kani = "bad_pointer_spans"
+domain = "全ての番地と長さでの、触れる範囲 (文字列は上限 0 だけ)。ゲストのメモリに触れる所と Windows との照合は guest/badptr.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!IsProcessorFeaturePresent"]

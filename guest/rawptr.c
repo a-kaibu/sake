@@ -1,5 +1,5 @@
 /*
- * 触れない番地を渡した advapi32 の SID・ACL・セキュリティ記述子の関数の縦断シナリオ。
+ * 触れない番地を渡した advapi32 の SID・ACL・セキュリティ記述子の関数と、kernel32 のアトムの関数の縦断シナリオ。
  *
  * 例外になるか (その番地と、読みか書きか)、エラーを返すかを、関数の番地の引数ごとに書く。
  */
@@ -47,6 +47,19 @@ IMPORT DWORD WINAPI SetSecurityDescriptorGroup(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI GetSecurityDescriptorDacl(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetSecurityDescriptorDacl(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetSecurityDescriptorSacl(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI AddAtomA(DWORD);
+IMPORT DWORD WINAPI FindAtomA(DWORD);
+IMPORT DWORD WINAPI GetAtomNameA(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI AddAtomW(DWORD);
+IMPORT DWORD WINAPI FindAtomW(DWORD);
+IMPORT DWORD WINAPI GetAtomNameW(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GlobalAddAtomA(DWORD);
+IMPORT DWORD WINAPI GlobalFindAtomA(DWORD);
+IMPORT DWORD WINAPI GlobalGetAtomNameA(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GlobalAddAtomW(DWORD);
+IMPORT DWORD WINAPI GlobalFindAtomW(DWORD);
+IMPORT DWORD WINAPI GlobalGetAtomNameW(DWORD, DWORD, DWORD);
+IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR);
 
 /* 一つの呼び出し。引数の USERS から SIZE までは下の表の番地に読み替える。 */
 typedef struct {
@@ -64,6 +77,8 @@ typedef struct {
 #define ROOM (PLACE + 4)
 #define LIST (PLACE + 5)
 #define SIZE (PLACE + 6)
+/* 整数のアトムと区別のつく、利用者のプログラムの触れない番地。 */
+#define KERNEL (PLACE + 7)
 
 static DWORD users[4] = {0x0201u, 0x05000000u, 32, 545};
 static DWORD authority[2];
@@ -72,7 +87,7 @@ static DWORD descriptor[5];
 static DWORD room[32];
 static DWORD list[6] = {0x00180000u, 1, 0x0201u, 0x05000000u, 32, 545};
 static DWORD size;
-static DWORD *const PLACES[] = {users, authority, acl, descriptor, room, list, &size};
+static DWORD *const PLACES[] = {users, authority, acl, descriptor, room, list, &size, (DWORD *)0xFFFF0000u};
 
 static const Case CASES[] = {
     {"InitializeSid.sid", InitializeSid, 3, {BAD, AUTHORITY, 1}},
@@ -151,6 +166,22 @@ static const Case CASES[] = {
     {"SetSecurityDescriptorDacl.acl", SetSecurityDescriptorDacl, 4, {DESCRIPTOR, 1, BAD, 0}},
     {"SetSecurityDescriptorSacl.descriptor", SetSecurityDescriptorSacl, 4, {BAD, 1, ACL, 0}},
     {"SetSecurityDescriptorSacl.acl", SetSecurityDescriptorSacl, 4, {DESCRIPTOR, 1, BAD, 0}},
+    {"AddAtomA.name", AddAtomA, 1, {KERNEL}},
+    {"FindAtomA.name", FindAtomA, 1, {KERNEL}},
+    {"GetAtomNameA.buffer", GetAtomNameA, 3, {7, BAD, 10}},
+    {"GetAtomNameA.missing", GetAtomNameA, 3, {0xC123, BAD, 10}},
+    {"AddAtomW.name", AddAtomW, 1, {KERNEL}},
+    {"FindAtomW.name", FindAtomW, 1, {KERNEL}},
+    {"GetAtomNameW.buffer", GetAtomNameW, 3, {7, BAD, 10}},
+    {"GetAtomNameW.missing", GetAtomNameW, 3, {0xC123, BAD, 10}},
+    {"GlobalAddAtomA.name", GlobalAddAtomA, 1, {KERNEL}},
+    {"GlobalFindAtomA.name", GlobalFindAtomA, 1, {KERNEL}},
+    {"GlobalGetAtomNameA.buffer", GlobalGetAtomNameA, 3, {7, BAD, 10}},
+    {"GlobalGetAtomNameA.missing", GlobalGetAtomNameA, 3, {0xC123, BAD, 10}},
+    {"GlobalAddAtomW.name", GlobalAddAtomW, 1, {KERNEL}},
+    {"GlobalFindAtomW.name", GlobalFindAtomW, 1, {KERNEL}},
+    {"GlobalGetAtomNameW.buffer", GlobalGetAtomNameW, 3, {7, BAD, 10}},
+    {"GlobalGetAtomNameW.missing", GlobalGetAtomNameW, 3, {0xC123, BAD, 10}},
 };
 
 static const Case *now;
@@ -199,6 +230,7 @@ void entry(void) {
     DWORD j;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("rawptr: start\r\n");
+    LoadLibraryA("user32.dll");
     for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
         Registration frame;
         DWORD error;

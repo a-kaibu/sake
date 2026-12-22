@@ -262,6 +262,65 @@ static void tables(void) {
     }
 }
 
+/* 整数のアトムの名前を短い入れ物へ、300 文字の名前、桁の多い "#10 進"、ASCII でない名前の大文字と小文字。 */
+static void late(void) {
+    static char longer[301];
+    static char digits[202];
+    static const WCHAR PAIRS[][2] = {{0xE9, 0xC9}, {0xDF, 0x1E9E}, {0xFF, 0x178}, {0x3B1, 0x391}, {0x3C2, 0x3A3}, {0x430, 0x410}, {0xFF41, 0xFF21}, {0x3042, 0x3041}, {0x3042, 0x30A2}, {0x131, 0x49}, {0x1C6, 0x1C4}, {0x24D0, 0x24B6}};
+    DWORD i;
+    DWORD k;
+    for (i = 0; i < 300; i++) {
+        longer[i] = 'q';
+    }
+    digits[0] = '#';
+    for (i = 1; i < 200; i++) {
+        digits[i] = '0';
+    }
+    digits[200] = '7';
+    for (i = 0; i < 4; i++) {
+        const FAMILY *family = &FAMILIES[i];
+        int size;
+        for (size = 1; size <= 7; size++) {
+            begin(family, "short");
+            name_of(family, "", 49151, size);
+        }
+        begin(family, "long300");
+        show(" add", add(family, longer));
+        show(" find", find(family, longer));
+        put("\r\n");
+        begin(family, "digits200");
+        show(" add", add(family, digits));
+        show(" find", find(family, digits));
+        put("\r\n");
+    }
+    for (i = 0; i < sizeof PAIRS / sizeof PAIRS[0]; i++) {
+        put_value("pair", PAIRS[i][0]);
+        for (k = 0; k < 2; k++) {
+            WCHAR name[2];
+            ATOM first;
+            name[1] = 0;
+            name[0] = PAIRS[i][0];
+            SetLastError(MARK);
+            first = k ? GlobalAddAtomW(name) : AddAtomW(name);
+            show(" add", first);
+            name[0] = PAIRS[i][1];
+            SetLastError(MARK);
+            show(" other", k ? GlobalFindAtomW(name) : FindAtomW(name));
+            put_value(" gone", k ? GlobalDeleteAtom(first) : DeleteAtom(first));
+        }
+        put("\r\n");
+    }
+    for (k = 0; k < 2; k++) {
+        ATOM atom = k ? GlobalAddAtomA("caf\xE9") : AddAtomA("caf\xE9");
+        show("ansi add", atom);
+        show(" other", k ? GlobalFindAtomA("CAF\xC9") : FindAtomA("CAF\xC9"));
+        got_w[3] = 0;
+        put_value(" length", k ? GlobalGetAtomNameW(atom, got_w, 20) : GetAtomNameW(atom, got_w, 20));
+        put_value(" last", got_w[3]);
+        put("\r\n");
+    }
+}
+
 void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -285,6 +344,7 @@ void entry(void) {
     }
     crossing();
     tables();
+    late();
     put("atomsw: end\r\n");
     ExitProcess(42);
 }
