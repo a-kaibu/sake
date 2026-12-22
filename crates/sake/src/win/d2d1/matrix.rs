@@ -74,10 +74,10 @@ fn product([a11, a12, a21, a22, ax, ay]: Matrix, [b11, b12, b21, b22, bx, by]: M
 /// 度 `angle` の傾けの係数。
 ///
 /// # 契約
-/// - 後: 一回りで割った余り (符号は角のもの) の正接。0 の符号は正 @test(sake::guests d2dmath::the_default_host_matches_windows)
+/// - 後: 一回りで割った余り (符号は角のもの) の正接。0 の符号は、余りの 0 の符号 @test(sake::guests d2dmath::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Real) -> Real)]
 fn slope(angle: Real) -> Real {
-    (angle.remainder(TURN) * RADIANS).trig(Function::Tan).0 + Real::ZERO
+    (angle.remainder(TURN) * RADIANS).trig(Function::Tan).0
 }
 
 /// D2D1MakeSkewMatrix: 点 (`x`, `y`) を動かさない、度 `angle_x` と `angle_y` の傾け。

@@ -181,8 +181,11 @@ impl Real {
     /// `by` で割った余り (fmodf)。
     ///
     /// # 契約
-    /// - 後: 0 へ切り捨てた商の余り (正確な値、符号は `self` のもの)。`self` が有限でなければ [`Real::unsettled`] の数 @test(sake::guests d2dmath::the_default_host_matches_windows)
+    /// - 後: 0 へ切り捨てた商の余り (正確な値、符号は `self` のもの。`self` が -0 なら 0)。`self` が有限でなければ [`Real::unsettled`] の数 @test(sake::guests d2dmath::the_default_host_matches_windows)
     pub(in crate::win) fn remainder(self, by: Real) -> Real {
+        if self.is_zero() {
+            return Real::ZERO;
+        }
         self.unsettled().unwrap_or_else(|| Real::of(libm::fmodf(f32::from_bits(self.0), f32::from_bits(by.0))))
     }
 

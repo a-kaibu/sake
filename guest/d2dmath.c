@@ -168,6 +168,9 @@ static const float vectors[][3] = {
     {3, 4, 0}, {1, 2, 2}, {2, 3, 6}, {-1, -2, 2}, {1, 1, 1}, {1e20f, 1e20f, 0}, {1e-30f, 0, 0}, {1e-22f, 1e-22f, 1e-22f}, {1.8e19f, 0, 0},
 };
 
+/* 0、弧度に直すと 0 に丸まる非正規化数とその境 (28 と 29)、360 の倍数 (360、720、737280)。 */
+static const DWORD vanishing[] = {0, 1, 2, 28, 29, 57, 58, 0x00800000u, 0x43B40000u, 0x44340000u, 0x49340000u};
+
 void entry(void) {
     DWORD i, j, k;
     Matrix matrix;
@@ -319,6 +322,13 @@ void entry(void) {
         line("error.invert", GetLastError());
         D2D1ConvertColorSpace(&result, 9, 9, &color);
         line("error.space", GetLastError());
+    }
+
+    /* 弧度や一回りの余りが 0 になる角の、傾けの 0 の符号 (原点の周りの傾けだけに表れる)。 */
+    for (i = 0; i < COUNT(vanishing); i++) {
+        skew(vanishing[i], vanishing[i] | 0x80000000u, 0, 0);
+        skew(vanishing[i] | 0x80000000u, vanishing[i], 0x80000000u, 0);
+        rotate(vanishing[i] | 0x80000000u, 0, bits_of(1.0f));
     }
     ExitProcess(42);
 }
