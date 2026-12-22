@@ -2,6 +2,7 @@
 //!
 //! 節: D3D9.DRAW.ASSEMBLY (帯の奇数番目は後ろの二つを入れ替え、扇は一つ目の頂点を最後に置く)。線は [`super::segment`]、三角形は [`super::triangle`] が描く。
 
+use super::clip::SIDES;
 use super::color::color;
 use super::cover::point;
 use super::pixel::{Output, Target};
@@ -212,7 +213,7 @@ impl Pipeline<'_> {
         }
         let View { x, y, width, height, .. } = self.view;
         let (base, window) = if layout.is_placed() { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
-        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor), layout.shines()), base, window };
+        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor), layout.shines(), self.output.specular), base, window };
         for vertex in shape.points(order).iter().filter_map(|index| placed.get(*index)) {
             brush.point(target, vertex);
         }
@@ -229,11 +230,13 @@ impl Pipeline<'_> {
 /// 頂点の並び `vertices` の `order` の頂点に、切った形の印を付ける。
 ///
 /// # 契約
-/// - 後: `order` のどれかがビューポート `view` の外なら、どれもが切った形の頂点 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: `order` のどれかがビューポート `view` の外で、どれもが同じ辺の外ではないなら、どれもが切った形の頂点 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 /// - 変える: vertices
 #[flux_rs::spec(fn(&mut [Vertex], &View, &[usize]))]
 fn mark(vertices: &mut [Vertex], view: &View, order: &[usize]) {
-    if order.iter().filter_map(|index| vertices.get(*index)).any(|vertex| vertex.leaves(view)) {
+    let corners = || order.iter().filter_map(|index| vertices.get(*index));
+    let hidden = SIDES.into_iter().any(|side| corners().all(|vertex| vertex.passes(side, view)));
+    if !hidden && corners().any(|vertex| vertex.leaves(view)) {
         for index in order {
             if let Some(vertex) = vertices.get_mut(*index) {
                 vertex.cut = true;

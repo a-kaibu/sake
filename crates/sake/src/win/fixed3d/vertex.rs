@@ -3,7 +3,7 @@
 //! 節: D3D9.DRAW.XYZ (WORLD・VIEW・PROJECTION の積を先に作り、行のベクトルに掛け、w の逆数を掛けてビューポートへ置く。どれも単精度)、
 //! D3D9.DRAW.POINTSIZE、D3D9.DRAW.STRIDE (形の後ろのバイトは読まない)。
 
-use super::clip::{Corner, DEPTHS, SIDES};
+use super::clip::{Corner, DEPTHS, SIDES, Side};
 use super::color::{Rgba, byte, color, share};
 use super::stage::{STAGES, Stage};
 use super::texgen::{Matrix, Seen, product, through, turned};
@@ -246,6 +246,23 @@ impl Vertex {
         match self.clip {
             Some(place) => SIDES.iter().chain(&DEPTHS).any(|side| side.beyond(place) < 0.0),
             None => x < 0.0 || y < 0.0 || x > f32::from(view.width) || y > f32::from(view.height),
+        }
+    }
+
+    /// ビューポート `view` の、画素の中心から半画素の外の辺 `side` の外か。
+    ///
+    /// # 契約
+    /// - 後: 変換する頂点なら切り取りの空間の面の外。変換した頂点は、奥行の面の外へは出ない @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, Side, &View) -> bool)]
+    pub(super) fn passes(&self, side: Side, view: &View) -> bool {
+        let ([x, y], [width, height]) = (self.place, [view.width, view.height].map(f32::from));
+        match (self.clip, side) {
+            (Some(place), side) => side.beyond(place) < 0.0,
+            (None, Side::Left) => x < -0.5,
+            (None, Side::Right) => x > width - 0.5,
+            (None, Side::Top) => y < -0.5,
+            (None, Side::Bottom) => y > height - 0.5,
+            (None, Side::Near | Side::Far) => false,
         }
     }
 
@@ -496,12 +513,13 @@ impl View {
     /// 切り取りの空間の位置 `clip` (`rhw` は w の逆数) の、画面の位置。`shift` は左上の端に足す値。
     ///
     /// # 契約
-    /// - 後: 単精度で、端に中央からの割合を足した位置 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 単精度で、中央に、中央からの割合と半分の大きさの積を足した位置 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&Self, [f32; _], f32, f32) -> [f32; _])]
     pub(super) fn screen(&self, [x, y, _, _]: [f32; 4], rhw: f32, shift: f32) -> [f32; 2] {
-        let (left, top) = (f32::from(self.x) + shift, f32::from(self.y) + shift);
-        [left + (1.0 + x * rhw) * (f32::from(self.width) / 2.0), top + (1.0 - y * rhw) * (f32::from(self.height) / 2.0)]
+        let [across, down] = [self.width, self.height].map(|size| f32::from(size) / 2.0);
+        let (middle, center) = (f32::from(self.x) + shift + across, f32::from(self.y) + shift + down);
+        [x * rhw * across + middle, center - y * rhw * down]
     }
 }

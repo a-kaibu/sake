@@ -97,8 +97,8 @@ impl Brush<'_> {
         let snapped = corners.map(|vertex| snap(vertex.place));
         let places = Places::new(snapped.map(places));
         let weighed = corners.map(|vertex| vertex.values.weighed(vertex.values.rhw()));
-        let planes = Values::gathered(weighed.each_ref(), |values| places.zeroed(values));
-        self.fill(target, snapped, &Slopes { planes, quad: planes, near: Near::Scaled, flat });
+        let planes = Values::gathered(weighed.each_ref(), |values| places.plane(values));
+        self.fill(target, snapped, &Slopes { planes, near: Near::Scaled, flat });
     }
 
     /// 変換した頂点の三角形を描く。
@@ -117,7 +117,7 @@ impl Brush<'_> {
         let mut paint = |piece: [Corner<[f32; 2]>; 3]| {
             let places = Places::new(piece.map(|corner| corner.place));
             let values = piece.each_ref().map(|corner| &corner.values);
-            let surface = Slopes { planes: Values::gathered(values, |values| places.cornered(values)), quad: Values::gathered(values, |values| places.zeroed(values)), near, flat };
+            let surface = Slopes { planes: Values::gathered(values, |values| places.plane(values)), near, flat };
             self.fill(target, piece.map(|corner| snap(corner.place)), &surface);
         };
         if clip::fits(&corners.map(|corner| corner.place), size) {

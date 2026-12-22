@@ -429,6 +429,8 @@ pub(super) struct Chain<'a> {
     sums: Sums,
     /// 頂点が反射の色を持つか。
     shines: bool,
+    /// 段の答えが、次の段に読まれる前に 0 から 1 で止まるか (D3D8.STAGE.CLAMP)。
+    bounded: bool,
     /// D3DRS_TEXTUREFACTOR の色。
     factor: Rgba,
 }
@@ -451,12 +453,12 @@ struct Registers {
 }
 
 impl<'a> Chain<'a> {
-    /// 段の並び `stages` の手順。`factor` は D3DRS_TEXTUREFACTOR の色。
+    /// 段の並び `stages` の手順。`factor` は D3DRS_TEXTUREFACTOR の色、`shines` は頂点が反射の色を持つか、`added` は反射の色を足すか。
     ///
     /// # 契約
     /// - 後: 初めの DISABLE の前までの段。続く段のある凹凸の段の前にテクスチャの足りない段があれば、その段の前まで @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&[Stage; _], [f32; _], bool) -> Self)]
-    pub(super) fn new(stages: &'a [Stage<'a>; STAGES], factor: Rgba, shines: bool) -> Self {
+    #[flux_rs::spec(fn(&[Stage; _], [f32; _], bool, bool) -> Self)]
+    pub(super) fn new(stages: &'a [Stage<'a>; STAGES], factor: Rgba, shines: bool, added: bool) -> Self {
         let mut steps: Vec<Step<'a>> = Vec::new();
         let mut moved = None;
         for (index, stage) in stages.iter().enumerate() {
@@ -488,7 +490,7 @@ impl<'a> Chain<'a> {
         }
         let picks = |combine: &Combine| matches!(combine.operation, Operation::First { ahead: false } | Operation::Second);
         let sums = if steps.iter().all(|step| picks(&step.stage.color) && picks(&step.stage.alpha)) { Sums::Floored } else { Sums::Kept };
-        Chain { steps, sums, shines, factor }
+        Chain { steps, sums, shines, bounded: !(shines && added), factor }
     }
 
     /// 値 `input` の画素の色。
@@ -506,8 +508,9 @@ impl<'a> Chain<'a> {
             }
             match step.work {
                 Work::Combine { opacity, ahead } => {
-                    // 前の段の答えは、読まれる前に 0 から 1 で止まる (D3D8.STAGE.CLAMP)。
-                    registers.current = registers.current.map(|value| value.clamp(0.0, 1.0));
+                    if self.bounded {
+                        registers.current = registers.current.map(|value| value.clamp(0.0, 1.0));
+                    }
                     registers.current = step.combined(&registers, opacity);
                     if let Some((index, texture)) = ahead {
                         let next = texture.sample(input.coordinates(index), || input.footprint(index), self.sums);
@@ -718,7 +721,7 @@ impl Operation {
     /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(Self, [f32; _], &Registers) -> Option<f32>)]
     fn value(self, [zero, one, two]: [f32; 3], registers: &Registers) -> Option<f32> {
-        let mix = |share: f32| one * share + two * (1.0 - share);
+        let mix = |share: f32| two + share * (one - two);
         Some(match self {
             Operation::First { .. } => one,
             Operation::Second => two,

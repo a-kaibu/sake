@@ -2,7 +2,7 @@
 
 use super::blend::product;
 use super::block::{mixed, mixed_alpha, texel, widened};
-use super::clip::{fan, strip};
+use super::clip::fan;
 use super::color::{bounded, byte, bytes, color, quantized, share};
 use super::draw::Shape;
 use super::pixel::Grain;
@@ -148,13 +148,10 @@ fn fixed3d_layouts() {
     }
 }
 
-/// 帯も扇も多角形の頂点より二つ少ない三角形で、五角形の帯は 1・2・0・3・4 の順に並び、扇は一つ目の頂点を分け合う。
+/// 扇は多角形の頂点より二つ少ない三角形で、一つ目の頂点を分け合う。
 #[kani::proof]
 #[kani::unwind(40)]
-fn fixed3d_strips() {
-    assert_eq!(strip(&[0, 1, 2, 3, 4]), [[1, 2, 0], [2, 0, 3], [0, 3, 4]]);
-    assert_eq!(strip(&[0, 1, 2]), [[1, 2, 0]]);
-    assert!(strip(&[0, 1]).is_empty());
+fn fixed3d_fans() {
     assert_eq!(fan(&[0, 1, 2, 3, 4]), [[0, 1, 2], [0, 2, 3], [0, 3, 4]]);
     assert!(fan(&[0, 1]).is_empty());
 }

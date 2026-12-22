@@ -284,7 +284,7 @@ typedef DWORD (*FAMILY)(DWORD);
 void entry(void) {
     static const FAMILY families[] = {fetch, share, combined, mixed, foggy, clamped, reversed, shared, spilled};
     static const DWORD counts[] = {144, 40, 120, 64, 24, 64, 12, 80, 120};
-    static const DWORD unsettled[] = {0x11, 0x55, 0x61, 0x78, 0x7b, 0x10016, 0x10020, 0x10025, 0x20031};
+    static const DWORD unsettled[] = {0xFFFFFFFF};
     static const DWORD whole[6] = {0, 0, SIDE, SIDE, 0, ONE};
     DWORD f, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);

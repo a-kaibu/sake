@@ -1,6 +1,6 @@
 //! 三角形の値の平面と、画素の中心での値。どれも単精度で、計算の順も規則の内。
 //!
-//! 節: D3D9.SHADE.GOURAUD (変換した頂点: 初めの頂点の値に、縦、横の順で変化を足す)、D3D9.DRAW.XYZ (変換する頂点: 位置 0 の値に足し、面積の逆数を
+//! 節: D3D9.SHADE.GOURAUD と D3D8.SHADE.PLANE (位置 0 の値に、縦、横の順で変化を足す。面積の逆数を
 //! 先に作る)、D3D9.DRAW.RHW (遠近の値は同次の座標の逆数を掛けて補間し、画素で割る)、D3D9.STAGE.PROJFOOT (足跡は 2 × 2 画素の左上からの差)、
 //! D3D9.SHADE.FLAT。
 
@@ -13,12 +13,10 @@ use crate::win::single::narrow;
 /// 一つの値の平面。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Plane {
-    /// 位置 `origin` の値。
+    /// 位置 0 の値。
     constant: f32,
     /// 右と下へ 1 画素の変化。
     slope: [f32; 2],
-    /// 値の元の位置。
-    origin: [f32; 2],
 }
 
 /// 三角形の頂点の、画素の中心を 0.5 とする位置。
@@ -48,20 +46,6 @@ impl Places {
         (one, two, (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0))
     }
 
-    /// 初めの頂点の値に変化を足す平面。
-    ///
-    /// # 契約
-    /// - 後: 変化を面積で割った平面 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, [f32; _]) -> Plane)]
-    pub(super) fn cornered(&self, [a, b, c]: [f32; 3]) -> Plane {
-        let ([x1, y1], [x2, y2], area) = self.edges();
-        let (one, two) = (b - a, c - a);
-        let Places([origin, _, _]) = *self;
-        Plane { constant: a, slope: [(one * y2 - two * y1) / area, (two * x1 - one * x2) / area], origin }
-    }
-
     /// 位置 0 の値に変化を足す平面。
     ///
     /// # 契約
@@ -69,13 +53,13 @@ impl Places {
     ///
     /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(&Self, [f32; _]) -> Plane)]
-    pub(super) fn zeroed(&self, [a, b, c]: [f32; 3]) -> Plane {
+    pub(super) fn plane(&self, [a, b, c]: [f32; 3]) -> Plane {
         let ([x1, y1], [x2, y2], area) = self.edges();
         let scale = 1.0 / area;
         let (one, two) = (b - a, c - a);
         let slope = [(one * y2 - two * y1) * scale, (two * x1 - one * x2) * scale];
         let (Places([[x0, y0], _, _]), [across, down]) = (*self, slope);
-        Plane { constant: (a - across * x0) - down * y0, slope, origin: [0.0; 2] }
+        Plane { constant: (a - across * x0) - down * y0, slope }
     }
 }
 
@@ -88,8 +72,8 @@ impl Plane {
     /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&Self, [f32; _]) -> f32)]
     fn at(&self, [x, y]: [f32; 2]) -> f32 {
-        let ([across, down], [left, top]) = (self.slope, self.origin);
-        self.constant + down * (y - top) + across * (x - left)
+        let [across, down] = self.slope;
+        self.constant + down * y + across * x
     }
 }
 
@@ -109,8 +93,6 @@ pub(super) enum Near {
 pub(super) struct Slopes {
     /// 値の平面。
     pub(super) planes: Values<Plane>,
-    /// 足跡を求める、位置 0 からの平面。
-    pub(super) quad: Values<Plane>,
     /// 遠近の値の戻し方。
     pub(super) near: Near,
     /// 平らな塗りの、初めの頂点の色。反射の色はいつも補間する。
@@ -241,11 +223,11 @@ impl Varied for Spot<'_> {
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     #[flux_rs::spec(fn(&Self, usize) -> Footprint)]
     fn footprint(&self, stage: usize) -> Footprint {
-        let Slopes { quad, near, .. } = self.surface;
+        let Slopes { planes, near, .. } = self.surface;
         let [left, top] = self.pixel.map(|at| f32::from(at & !1) + 0.5);
-        let set = quad.coordinates_of(stage);
+        let set = planes.coordinates_of(stage);
         let at = |place: [f32; 2]| {
-            let weight = near.weight(&quad.rhw(), place);
+            let weight = near.weight(&planes.rhw(), place);
             divided(set.map(|plane| near.restored(plane.at(place), weight)))
         };
         let ([u, v], [ru, rv], [du, dv]) = (at([left, top]), at([left + 1.0, top]), at([left, top + 1.0]));
