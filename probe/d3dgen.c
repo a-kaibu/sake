@@ -65,6 +65,12 @@ static const struct { const char *name, *target; DWORD flags; const char *source
 {"early", "ps_5_0", 0, S( [earlydepthstencil] float4 main(float4 c : COLOR) : SV_Target { return c; } )},
 {"depth", "ps_5_0", 0, S( float main(float4 c : COLOR, out uint s : SV_StencilRef) : SV_DepthGreaterEqual { s = 1; return c.x; } )},
 {"empty", "vs_5_0", 0, S( void main() {} )},
+{"kin", "ps_5_0", 0, S(
+  interface One { float f(float x); }; interface Two { float g(float x); };
+  class Base { float b; }; class Mid : Base, One { float m; float f(float x) { return m * x + b; } }; class Leaf : Mid, Two { float l; float g(float x) { return l * x + m; } };
+  cbuffer K { Base base; Mid mid; Leaf leaf; Leaf again; Mid mids[2]; float4 v; float4 w; float4x4 p; row_major float4x4 q; }; cbuffer Z { struct { float4 v; Leaf inner; } odd; float4 last; };
+  One one; Two two; One many[3]; Two more[2]; Texture2D tex[3]; SamplerState smp; cbuffer Same { float4 tex_1; };
+  float4 main(float4 c : COLOR) : SV_Target { return one.f(c.x) + two.g(c.y) + many[1].f(c.z) + many[2].f(c.w) + more[1].g(c.x) + v + mul(mul(w, p), q) + base.b + mid.m + leaf.l + again.b + mids[1].m + odd.v + odd.inner.l + last + tex[1].Sample(smp, c.xy) + tex[2].Sample(smp, c.xy) + tex_1; } )},
 {"ps20", "ps_2_0", 0, S( float4 k; float4 main(float4 c : COLOR) : COLOR { return c * k; } )},
 {"lib50", "lib_5_0", 0, S( cbuffer F { float4 k; }; Texture2D t; SamplerState s; export float4 shade(float4 c, in out float2 u, out int o) { o = 1; u += 1; return c * k * t.SampleLevel(s, u, 0); } export float twice(float x) { return x * 2; } )},
 };

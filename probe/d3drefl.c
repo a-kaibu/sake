@@ -12,10 +12,10 @@ IMPORT DWORD WINAPI D3DReflect(const void *data, DWORD size, const void *iid, vo
 /* IID_ID3D11ShaderReflection (d3dcompiler_47)。 */
 static const DWORD REFLECTION[4] = {0x8D536CA1, 0x49560CCA, 0x697837A8, 0x84557563};
 #define METHOD(object, slot) ((*(void ***)(object))[slot])
-#define CALL0(object, slot) (((DWORD(WINAPI *)(void *))METHOD(object, slot))(object))
-#define CALL1(object, slot, a) (((DWORD(WINAPI *)(void *, DWORD))METHOD(object, slot))(object, (DWORD)(a)))
-#define CALL2(object, slot, a, b) (((DWORD(WINAPI *)(void *, DWORD, DWORD))METHOD(object, slot))(object, (DWORD)(a), (DWORD)(b)))
-#define CALL3(object, slot, a, b, c) (((DWORD(WINAPI *)(void *, DWORD, DWORD, DWORD))METHOD(object, slot))(object, (DWORD)(a), (DWORD)(b), (DWORD)(c)))
+#define CALL0(object, slot) (((DWORD(WINAPI *)(void *))METHOD(object, slot))((void *)(object)))
+#define CALL1(object, slot, a) (((DWORD(WINAPI *)(void *, DWORD))METHOD(object, slot))((void *)(object), (DWORD)(a)))
+#define CALL2(object, slot, a, b) (((DWORD(WINAPI *)(void *, DWORD, DWORD))METHOD(object, slot))((void *)(object), (DWORD)(a), (DWORD)(b)))
+#define CALL3(object, slot, a, b, c) (((DWORD(WINAPI *)(void *, DWORD, DWORD, DWORD))METHOD(object, slot))((void *)(object), (DWORD)(a), (DWORD)(b), (DWORD)(c)))
 
 static DWORD desc[64];
 
