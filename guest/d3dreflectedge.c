@@ -210,7 +210,7 @@ static void levels(void) {
     static const DWORD STAGES[] = {0, 1, 2, 3, 4, 5, 6, 7, 0xFFEF, 0xFFF0, 0xFFF1, 0xFFFE, 0xFFFF};
     static const DWORD TOKENS[] = {0, 1, 0xFF, 0x100, 0x101, 0x102, 0x104, 0x105, 0x1FF, 0x200, 0x201, 0x202, 0x203, 0x204, 0x205, 0x264, 0x265, 0x266, 0x2FE, 0x2FF, 0x300, 0x301, 0x3FE, 0x3FF, 0x400, 0x401, 0x402, 0x500, 0x501, 0x502, 0x600, 0xFFFF};
     static const DWORD KINDS[] = {0xFFFF0000, 0xFFFE0000, 0x4C500000, 0x4C560000, 0xFFFD0000, 0, 0x10000};
-    static const DWORD FEATURES[] = {8, 0xFFFFFFFF, 0, 1, 0x4000, 0x2004};
+    static const DWORD FEATURES[] = {0, 1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x80000000, 0x2004, 0x0C, 0x24, 0x3FF7, 0xFFFFFFF7, 0xFFFFFFFF};
     DWORD i, k;
     for (i = 0; i < SOME(STAGES); i++) {
         for (k = 0; k < SOME(LOW); k++) {
@@ -236,7 +236,7 @@ static void levels(void) {
     add_nine(0);
     brief("unknown with token", 0);
     for (i = 0; i < SOME(FEATURES); i++) {
-        static const DWORD VERSIONS[] = {0x40, 0x50, 0x50041, 0x60, 0x30};
+        static const DWORD VERSIONS[] = {0x40, 0x50, 0x51, 0x50041, 0x60, 0x30};
         words[0] = FEATURES[i];
         words[1] = 0x77;
         for (k = 0; k < SOME(VERSIONS); k++) {
@@ -264,7 +264,7 @@ static void declarations(void) {
         {0x50, 6, 0x0100006A, 0x0100003A, 0x0100206A, 0x0100003E},
         {0x50, 3, 0x0100106A, 0x0100206A},
     };
-    DWORD i, code[4];
+    DWORD i, code[9] = {0};
     for (i = 0; i < SOME(BODIES); i++) {
         begin();
         add("SHEX", BODIES[i], 36);
@@ -289,7 +289,7 @@ static void declarations(void) {
         code[2] = 0x01000000 | i;
         code[3] = 0x0100106A;
         begin();
-        add("SHEX", code, 16);
+        add("SHEX", code, 36);
         if (i != 0x35 && i != 0x9B && D3DReflect(box, finish(), REFLECTION, &made) == 0) {
             if (CALL0(made, 21) != 0) {
                 hex(i);
