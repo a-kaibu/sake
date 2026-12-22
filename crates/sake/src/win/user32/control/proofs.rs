@@ -44,8 +44,8 @@ fn user_button_state() {
         _ => Some(Hold::Key),
     };
     let word = super::button::state_word(checked, pressed, focus, hold);
-    assert_eq!([word & 0x01 != 0, word & 0x04 != 0, word & 0x08 != 0], [checked, pressed, focus]);
-    assert_eq!([word & 0x20 != 0, word & 0x40 != 0], [hold.is_some(), hold == Some(Hold::Mouse)]);
+    assert_eq!((word & 0x01 != 0, word & 0x04 != 0, word & 0x08 != 0), (checked, pressed, focus));
+    assert_eq!((word & 0x20 != 0, word & 0x40 != 0), (hold.is_some(), hold == Some(Hold::Mouse)));
     assert_eq!(word & !0x6D, 0);
 }
 
