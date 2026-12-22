@@ -8,7 +8,7 @@ use crate::win::cases::D3dx9Case;
 use crate::win::ctx::Ctx;
 use crate::win::d3dx9::{D3dx9, needs};
 
-use super::super::float::{Floats, Raised};
+use super::super::float::{Angle, Floats, Raised};
 use super::super::matrix::{self, Inverse};
 use super::super::projection::{self, Depth, Hand, Span};
 use super::super::rotation::{self, Planar, Turn};
@@ -411,7 +411,7 @@ pub(super) fn matrix_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, (out, yaw, pit
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32)) -> Result<Reply, End>)]
 pub(super) fn matrix_rotation_z(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va, u32)) -> Result<Reply, End> {
     let out = Target::new("D3DXMatrixRotationZ", out);
-    compute(ctx, out, |floats| matrix::flat(rotation::rotation_z(floats, floats.single(angle))))
+    compute(ctx, out, |floats| matrix::flat(rotation::rotation_z(floats, floats.single(angle), Angle::First)))
 }
 
 /// D3DXMatrixScaling。

@@ -3,7 +3,7 @@
 mod matrices;
 mod vectors;
 
-use matrices::{
+use self::matrices::{
     look_at_left, look_at_right, matrix_affine2d, matrix_determinant, matrix_inverse, matrix_multiply,
     matrix_multiply_transpose, matrix_rotation_axis, matrix_rotation_quaternion, matrix_rotation_x, matrix_rotation_y,
     matrix_rotation_z, matrix_scaling, matrix_transformation2d, matrix_translation, matrix_transpose,
@@ -11,7 +11,7 @@ use matrices::{
     perspective_fov_left, perspective_fov_right, perspective_left, perspective_off_center_left,
     perspective_off_center_right, perspective_right,
 };
-use vectors::{
+use self::vectors::{
     color_contrast, color_saturation, plane_from_point_normal, plane_from_points, plane_intersect_line, plane_normalize,
     plane_transform, plane_transform_array, quaternion_inverse, quaternion_multiply, quaternion_normalize,
     quaternion_rotation_axis, quaternion_yaw_pitch_roll, vec2_normalize, vec2_transform, vec2_transform_array,

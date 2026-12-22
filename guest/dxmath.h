@@ -155,6 +155,7 @@ static DWORD raised(void) {
 static void prepare(const FUNCTION *about, DWORD round) {
     DWORD at = 0;
     DWORD array = 0;
+    DWORD elements = 0;
     DWORD inputs[6];
     DWORD given = 0;
     DWORD i;
@@ -195,7 +196,9 @@ static void prepare(const FUNCTION *about, DWORD round) {
             a[count++] = width * 4;
             break;
         case 'T':
-            a[count++] = round % (ELEMENTS + 1);
+            /* 周ごとに一つずらし、入力の種類と要素の数の組を全て通る。 */
+            elements = (round + round / (ELEMENTS + 1)) % (ELEMENTS + 1);
+            a[count++] = elements;
             break;
         case 'f':
             a[count++] = number(round);
@@ -250,7 +253,7 @@ static void prepare(const FUNCTION *about, DWORD round) {
         a[0] = a[2] + (DWORD)(about->takes[2] - '0') * 4;
         guarded = 0;
     }
-    wanted = array ? round % (ELEMENTS + 1) * (a[1] / 4) : about->words;
+    wanted = array ? elements * (a[1] / 4) : about->words;
     filled = at;
     for (i = 0; i < filled; i++) {
         asked[i] = pool[i];

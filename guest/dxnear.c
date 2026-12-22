@@ -139,6 +139,7 @@ REGISTER_OPERATION(wide_div, "0xF9")
         __asm__ volatile("fldt %1\n " instruction " %2\n fstpt %0" : "=m"(result) : "m"(left), "m"(right)); \
         return result; \
     }
+MEMORY_OPERATION(add_memory, "fadds")
 MEMORY_OPERATION(sub_memory, "fsubs")
 MEMORY_OPERATION(mul_memory, "fmuls")
 
@@ -296,7 +297,7 @@ typedef enum { ALIGNED, UNALIGNED, BULK } ROUTE;
 static DWORD along(const DWORD *point, DWORD size, const DWORD *matrix, DWORD column, ROUTE route) {
     DWORD x = point[0], y = point[1], a0 = matrix[column], b = matrix[4 + column], c = matrix[8 + column], d = matrix[12 + column];
     if (size == 2) {
-        return route == BULK ? add(add(mul(x, a0), mul(y, b)), d) : add(add(mul(x, a0), d), mul(y, b));
+        return route == BULK ? add(add(mul(a0, x), mul(b, y)), d) : add(add(mul(x, a0), d), mul(y, b));
     }
     switch (route) {
     case ALIGNED:
@@ -304,7 +305,7 @@ static DWORD along(const DWORD *point, DWORD size, const DWORD *matrix, DWORD co
     case UNALIGNED:
         return add(add(mul(b, y), mul(a0, x)), add(mul(c, point[2]), d));
     default:
-        return add(add(add(mul(x, a0), mul(y, b)), mul(point[2], c)), d);
+        return add(add(add(mul(a0, x), mul(b, y)), mul(c, point[2])), d);
     }
 }
 
@@ -389,17 +390,17 @@ static void rotation_axis(DWORD *to, const DWORD *axis, DWORD angle_of) {
 /* 画面 V の、射影した座標と画面の座標の間の変換。 */
 static void screen(DWORD *point, const DWORD *view, int back) {
     WIDE x = wide(point[0]), y = wide(point[1]), z = wide(point[2]);
-    WIDE one = wide(ONE), low = wide(view[4]), high = wide(view[5]);
+    WIDE one = wide(ONE), high = wide(view[5]);
     if (back) {
         WIDE two = wide(TWO);
         point[0] = single(wide_sub(wide_div(wide_mul(wide_sub(x, whole(view[0])), two), whole(view[2])), one));
         point[1] = single(wide_add(negated(wide_div(wide_mul(wide_sub(y, whole(view[1])), two), whole(view[3]))), one));
-        point[2] = single(wide_div(wide_sub(z, low), wide_sub(high, low)));
+        point[2] = single(wide_div(sub_memory(z, view[4]), sub_memory(high, view[4])));
     } else {
         WIDE half = wide(HALF);
         point[0] = single(wide_add(wide_mul(wide_mul(wide_add(one, x), whole(view[2])), half), whole(view[0])));
         point[1] = single(wide_add(wide_mul(wide_mul(wide_sub(one, y), whole(view[3])), half), whole(view[1])));
-        point[2] = single(wide_add(wide_mul(z, wide_sub(high, low)), low));
+        point[2] = single(add_memory(wide_mul(z, sub_memory(high, view[4])), view[4]));
     }
 }
 
@@ -494,6 +495,8 @@ static DWORD rule(const char *name, DWORD *to, DWORD *determinant_of) {
         DWORD start = add(add(mul(first[0], from[0]), mul(first[2], from[2])), mul(first[1], from[1]));
         DWORD last = add(add(mul(first[0], end[0]), mul(first[2], end[2])), mul(first[1], end[1]));
         DWORD slope = sub(start, last) ^ SIGN;
+        /* 平行でも、面までの距離の計算の旗が残る。 */
+        DWORD distance = add(start, first[3]);
         DWORD at;
         /* 点を読んだ登録の上の二つの欄は残った値のままで、その計算の旗も残る。 */
         add(leftover, 0);
@@ -501,7 +504,7 @@ static DWORD rule(const char *name, DWORD *to, DWORD *determinant_of) {
         if (crossing == EQUAL || crossing == UNORDERED) {
             return 0;
         }
-        at = mul(add(start, first[3]), over(slope));
+        at = mul(distance, over(slope));
         for (i = 0; i < 3; i++) {
             to[i] = sub(from[i], mul(sub(end[i], from[i]), at));
         }

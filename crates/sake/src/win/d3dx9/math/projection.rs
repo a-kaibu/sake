@@ -1,6 +1,6 @@
 //! 射影と視点の行列、画面の座標への射影とその逆。
 
-use super::float::{Floats, Raised, Single, Wide};
+use super::float::{Angle, Floats, Raised, Single, Wide};
 use super::matrix::{Inverse, Matrix, identity, inverse, multiply};
 use super::vector::{Route, coord3, normalize3};
 
@@ -145,7 +145,7 @@ pub(super) fn perspective_sized(floats: Floats, hand: Hand, [width, height]: [Si
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 #[flux_rs::spec(fn(Floats, Hand, Single, Single, Depth) -> Matrix)]
 pub(super) fn perspective_fov(floats: Floats, hand: Hand, fov: Single, aspect: Single, depth: Depth) -> Matrix {
-    let (sin, cos) = (fov.wide() * floats.single(HALF).wide()).sin_cos();
+    let (sin, cos) = (fov.wide() * floats.single(HALF).wide()).sin_cos(Angle::First);
     let cos = cos.stored();
     let y = (cos / sin.stored()).stored();
     let axes = [(y / aspect).single(), y.single()];
@@ -275,7 +275,7 @@ impl Viewport {
         Viewport { origin: [left, top], size: [width, height], depth: Depth { near: floats.single(near), far: floats.single(far) } }
     }
 
-    /// 全ての欄と点を x87 の登録に読む (FILD と FLD)。
+    /// 近い奥行きの他の欄と点を x87 の登録に読む (FILD と FLD)。
     ///
     /// # 契約
     /// - 後: 同じ値の登録の値 @test(sake::guests dxnear::the_default_host_matches_windows)
@@ -287,7 +287,7 @@ impl Viewport {
         Loaded {
             origin: self.origin.map(whole),
             size: self.size.map(whole),
-            near: self.depth.near.wide(),
+            near: self.depth.near,
             far: self.depth.far.wide(),
             one: floats.one().wide(),
             point: point.map(Single::wide),
@@ -335,8 +335,8 @@ struct Loaded {
     origin: [Wide; 2],
     /// 幅と高さ。
     size: [Wide; 2],
-    /// 近い奥行き。
-    near: Wide,
+    /// 近い奥行き。登録に読まず、メモリから直に計算に使う (他が NaN なら非正規化数の旗が起きない)。
+    near: Single,
     /// 遠い奥行き。
     far: Wide,
     /// 1。

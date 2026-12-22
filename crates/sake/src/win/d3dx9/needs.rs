@@ -100,7 +100,7 @@ pub(super) fn upper_lanes(ctx: &mut Ctx<'_, '_, D3dx9>) -> Result<[u32; 4], End>
 ///
 /// # 契約
 /// - 拒む: スレッドの状態が無ければ `End`
-/// - 後: 起きた例外の旗が立ち、立っていた旗はそのまま。空の登録を降ろした計算なら、積み重ねの頭が一つ進む @test(sake::guests dxmath::the_default_host_matches_windows)
+/// - 後: 起きた例外の旗が立ち、立っていた旗はそのまま。空の登録を降ろした回数だけ、積み重ねの頭が進む @test(sake::guests dxmath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, D3dx9>, raised: Raised) -> Result<(), End> {
@@ -108,7 +108,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D3dx9>, raised: Raised) -> Result<(),
     let (sse, x87) = raised.registers();
     cpu.sse.raise_flags(sse);
     cpu.fpu.set_status_bits(x87, x87);
-    if raised.popped() {
+    for _ in 0..raised.popped() {
         cpu.fpu.pop();
     }
     Ok(())

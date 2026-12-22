@@ -133,7 +133,7 @@ pub(super) fn transform4([x, y, z, w]: [Single; 4], matrix: &Matrix, route: Rout
     transpose(*matrix).map(|[a, b, c, d]| match route {
         Route::Aligned => (w * d + z * c) + (y * b + x * a),
         Route::Unaligned => (d * w + c * z) + (b * y + a * x),
-        Route::Bulk => ((x * a + y * b) + z * c) + w * d,
+        Route::Bulk => ((a * x + b * y) + c * z) + d * w,
     })
 }
 
@@ -148,7 +148,7 @@ fn along3([x, y, z]: [Single; 3], [a, b, c, d]: [Single; 4], route: Route) -> Si
     match route {
         Route::Aligned => (y * b + x * a) + (z * c + d),
         Route::Unaligned => (b * y + a * x) + (c * z + d),
-        Route::Bulk => ((x * a + y * b) + z * c) + d,
+        Route::Bulk => ((a * x + b * y) + c * z) + d,
     }
 }
 
@@ -162,7 +162,7 @@ fn along3([x, y, z]: [Single; 3], [a, b, c, d]: [Single; 4], route: Route) -> Si
 fn along2([x, y]: [Single; 2], [a, b, _, d]: [Single; 4], route: Route) -> Single {
     match route {
         Route::Aligned | Route::Unaligned => (x * a + d) + y * b,
-        Route::Bulk => (x * a + y * b) + d,
+        Route::Bulk => (a * x + b * y) + d,
     }
 }
 
@@ -269,7 +269,7 @@ pub(super) fn normal3([x, y, z]: [Single; 3], matrix: &Matrix, route: Route) -> 
         }
         Route::Bulk => {
             let [first, second, third, _] = columns;
-            [first, second, third].map(|[a, b, c, _]| (x * a + y * b) + z * c)
+            [first, second, third].map(|[a, b, c, _]| (a * x + b * y) + c * z)
         }
     }
 }
@@ -283,16 +283,15 @@ pub(super) fn normal3([x, y, z]: [Single; 3], matrix: &Matrix, route: Route) -> 
 #[flux_rs::spec(fn([Single; 2], &Matrix, Route) -> [Single; 2])]
 pub(super) fn normal2([x, y]: [Single; 2], matrix: &Matrix, route: Route) -> [Single; 2] {
     let columns = transpose(*matrix);
-    let along = |[a, b, ..]: [Single; 4]| x * a + y * b;
     match route {
         Route::Aligned | Route::Unaligned => {
-            let [x, y, z, w] = columns.map(along);
+            let [x, y, z, w] = columns.map(|[a, b, ..]| x * a + y * b);
             let raised = Raised::of(&[z, w]);
             [x, y].map(|value| value.after(raised))
         }
         Route::Bulk => {
             let [first, second, ..] = columns;
-            [first, second].map(along)
+            [first, second].map(|[a, b, ..]| a * x + b * y)
         }
     }
 }

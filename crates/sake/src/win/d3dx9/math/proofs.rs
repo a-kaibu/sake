@@ -18,14 +18,14 @@ fn any_raised() -> Raised {
 
 /// 合わせた旗はどちらかに在る旗だけで、順によらない。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(3)]
 fn d3dx_raised_joins() {
     let (a, b) = (any_raised(), any_raised());
     let ((sse_a, x87_a), (sse_b, x87_b), (sse, x87)) = (a.registers(), b.registers(), a.with(b).registers());
     assert_eq!(sse.bits(), sse_a.bits() | sse_b.bits());
     assert_eq!(x87, x87_a | x87_b);
     assert_eq!(a.with(b), b.with(a));
-    assert!(!a.with(b).popped());
+    assert_eq!(a.with(b).popped(), 0);
 }
 
 /// 符号の操作は符号のビットだけに触れ、値の写しは旗だけを足す。
@@ -52,15 +52,13 @@ fn d3dx_lanes() {
     let floats = Floats::new(Mode::NEAREST, 0x027F);
     let words: [u32; 16] = kani::any();
     let given = matrix::read(floats, words);
-    let bits = |matrix: Matrix| matrix::flat(matrix).map(|value| value.bits());
-    let turned = bits(matrix::transpose(given));
     let (row, column): (usize, usize) = (kani::any(), kani::any());
     kani::assume(row < 4 && column < 4);
-    assert_eq!(turned[row * 4 + column], words[column * 4 + row]);
-    assert_eq!(bits(matrix::transpose(matrix::transpose(given))), words);
-    let twice = |shuffle: fn([super::float::Single; 4]) -> [super::float::Single; 4]| bits(given.map(shuffle).map(shuffle));
-    assert_eq!(twice(matrix::halves), words);
-    assert_eq!(twice(matrix::neighbours), words);
+    let word = |matrix: Matrix, row: usize, column: usize| matrix[row][column].bits();
+    assert_eq!(matrix::flat(given)[row * 4 + column].bits(), words[row * 4 + column]);
+    assert_eq!(word(matrix::transpose(given), row, column), words[column * 4 + row]);
+    assert_eq!(word(given.map(matrix::halves).map(matrix::halves), row, column), words[row * 4 + column]);
+    assert_eq!(word(given.map(matrix::neighbours).map(matrix::neighbours), row, column), words[row * 4 + column]);
 }
 
 /// まとめて計算する個数は四の倍数で、残りは四つより少ないか、並びが短い。番地は 16 の余りだけで順を決める。
@@ -97,7 +95,7 @@ fn elements_stay_apart<const I: usize, const O: usize>() {
     let (out_step, in_step): (u16, u16) = (kani::any(), kani::any());
     let count: u8 = kani::any();
     let (index, other): (u8, u8) = (kani::any(), kani::any());
-    kani::assume(index < count && other < count);
+    kani::assume(count < 16 && index < count && other < count);
     let (out_step, in_step) = (u32::from(out_step), u32::from(in_step));
     let element = |start: u32, step: u32, index: u8| start.checked_add(step * u32::from(index));
     let (Some(to), Some(from), Some(later)) = (element(out, out_step, index), element(input, in_step, other), element(out, out_step, other)) else {

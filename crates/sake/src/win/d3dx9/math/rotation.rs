@@ -1,6 +1,6 @@
 //! 回転の行列と四元数、二次元の変換。
 
-use super::float::{Floats, Single, Wide};
+use super::float::{Angle, Floats, Single, Wide};
 use super::matrix::{Matrix, after, identity, multiply, scaling, transpose};
 use super::vector::normalize3;
 
@@ -17,15 +17,15 @@ const SINE: [u32; 4] = [0xB94C_A1F0, 0x3C08_839D, 0xBE2A_AAA3, 0x3F80_0000];
 /// cos の多項式の係数 (次数の高い順、最後の 1 まで)。
 const COSINE: [u32; 5] = [0x37CC_F5CE, 0xBAB6_061A, 0x3D2A_AAA5, 0xBF00_0000, 0x3F80_0000];
 
-/// 単精度へ丸めた sin と cos (FSINCOS)。
+/// 単精度へ丸めた sin と cos (FSINCOS)。`order` は、一つの関数の中で何番目に回す角か。
 ///
 /// # 契約
-/// - 後: 単精度へ丸めた sin と cos @test(sake::guests dxmath::the_default_host_matches_windows)
+/// - 後: 単精度へ丸めた sin と cos。範囲の外の角は、`order` の一つを積み残しに数える @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-#[flux_rs::spec(fn(Single) -> (Single, Single))]
-pub(super) fn sin_cos(angle: Single) -> (Single, Single) {
-    let (sin, cos) = angle.wide().sin_cos();
+#[flux_rs::spec(fn(Single, Angle) -> (Single, Single))]
+pub(super) fn sin_cos(angle: Single, order: Angle) -> (Single, Single) {
+    let (sin, cos) = angle.wide().sin_cos(order);
     let cos = cos.single();
     (sin.single(), cos)
 }
@@ -74,7 +74,7 @@ fn horner<const N: usize>(at: Single, coefficients: [u32; N]) -> Single {
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 #[flux_rs::spec(fn(Floats, Single) -> Matrix)]
 pub(super) fn rotation_x(floats: Floats, angle: Single) -> Matrix {
-    let (sin, cos) = sin_cos(angle);
+    let (sin, cos) = sin_cos(angle, Angle::First);
     let (o, i) = (floats.zero(), floats.one());
     [[i, o, o, o], [o, cos, sin, o], [o, -sin, cos, o], [o, o, o, i]]
 }
@@ -87,7 +87,7 @@ pub(super) fn rotation_x(floats: Floats, angle: Single) -> Matrix {
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 #[flux_rs::spec(fn(Floats, Single) -> Matrix)]
 pub(super) fn rotation_y(floats: Floats, angle: Single) -> Matrix {
-    let (sin, cos) = sin_cos(angle);
+    let (sin, cos) = sin_cos(angle, Angle::First);
     let (o, i) = (floats.zero(), floats.one());
     [[cos, o, -sin, o], [o, i, o, o], [sin, o, cos, o], [o, o, o, i]]
 }
@@ -98,9 +98,9 @@ pub(super) fn rotation_y(floats: Floats, angle: Single) -> Matrix {
 /// - 後: z 軸の回りの回転の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-#[flux_rs::spec(fn(Floats, Single) -> Matrix)]
-pub(super) fn rotation_z(floats: Floats, angle: Single) -> Matrix {
-    let (sin, cos) = sin_cos(angle);
+#[flux_rs::spec(fn(Floats, Single, Angle) -> Matrix)]
+pub(super) fn rotation_z(floats: Floats, angle: Single, order: Angle) -> Matrix {
+    let (sin, cos) = sin_cos(angle, order);
     let (o, i) = (floats.zero(), floats.one());
     [[cos, sin, o, o], [-sin, cos, o, o], [o, o, i, o], [o, o, o, i]]
 }
@@ -113,7 +113,7 @@ pub(super) fn rotation_z(floats: Floats, angle: Single) -> Matrix {
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 #[flux_rs::spec(fn(Floats, [Single; 3], Single) -> Matrix)]
 pub(super) fn rotation_axis(floats: Floats, axis: [Single; 3], angle: Single) -> Matrix {
-    let (sin, cos) = sin_cos(angle);
+    let (sin, cos) = sin_cos(angle, Angle::First);
     let (sin, cos) = (sin.wide(), cos.wide());
     let rest = (floats.one().wide() - cos).stored();
     let [x, y, z] = normalize3(floats, axis).map(Single::wide);
@@ -162,7 +162,7 @@ pub(super) fn rotation_quaternion(floats: Floats, quaternion: [Single; 4]) -> Ma
 #[flux_rs::spec(fn(Floats, [Single; 3], Single) -> [Single; 4])]
 pub(super) fn quaternion_axis(floats: Floats, axis: [Single; 3], angle: Single) -> [Single; 4] {
     let half = angle.wide() * floats.single(HALF).wide();
-    let (sin, cos) = half.sin_cos();
+    let (sin, cos) = half.sin_cos(Angle::First);
     let cos = cos.single();
     let sin = sin.single();
     let [x, y, z] = normalize3(floats, axis).map(|value| (value.wide() * sin).single());
@@ -306,12 +306,13 @@ pub(super) fn stretched(floats: Floats, stretch: &Stretch) -> Matrix {
             [first, second, third, [(rest(x) * center_x.wide()).single(), (rest(y) * center_y).single(), tz, tw]]
         })
     } else {
-        let axes = rotation_z(floats, stretch.angle);
+        let axes = rotation_z(floats, stretch.angle, Angle::First);
         let back = transpose(axes);
-        match stretch.center.map(|center| center.map(Operand::Register)) {
+        match stretch.center {
             Some(center) => {
-                let turned = multiply(&moved_back(identity(floats), center), &back);
-                moved(multiply(&multiply(&turned, &scale), &axes), center)
+                let turned = multiply(&moved_back(identity(floats), center.map(Operand::Register)), &back);
+                let [x, y] = center;
+                moved(multiply(&multiply(&turned, &scale), &axes), [Operand::Register(x), Operand::Memory(y)])
             }
             None => multiply(&multiply(&back, &scale), &axes),
         }
@@ -357,9 +358,8 @@ pub(super) fn turned(floats: Floats, matrix: Matrix, turn: &Turn, planar: Planar
         matrix
     } else {
         let before = turn.center.map_or(matrix, |center| moved_back(matrix, shape(center, [false, false])));
-        let round = multiply(&before, &rotation_z(floats, turn.angle));
+        let round = multiply(&before, &rotation_z(floats, turn.angle, Angle::Second));
         turn.center.map_or(round, |center| moved(round, shape(center, [true, false])))
     };
-    // y の平行移動を登録に読むのは、回したときだけ。
-    turn.shift.map_or(matrix, |shift| moved(matrix, shape(shift, [false, !upright])))
+    turn.shift.map_or(matrix, |shift| moved(matrix, shape(shift, [false, true])))
 }

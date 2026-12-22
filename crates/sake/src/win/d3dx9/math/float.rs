@@ -26,6 +26,15 @@ pub(super) const ONE: u32 = 0x3F80_0000;
 /// 状態語の、積み重ねの誤りの旗 (SF)。
 const STACK_FAULT: u16 = 0x40;
 
+/// 一つの関数の中で、何番目に FSINCOS に渡す角か。範囲の外の角はどちらも、空の登録を一つずつ降ろす。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Angle {
+    /// 一つ目か、一つだけの角。
+    First,
+    /// 二つ目の角。
+    Second,
+}
+
 /// 計算が起こした例外の旗。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::win::d3dx9) struct Raised {
@@ -33,8 +42,8 @@ pub(in crate::win::d3dx9) struct Raised {
     sse: Exceptions,
     /// x87 の演算が起こした例外 (状態語に残る)。
     x87: Exceptions,
-    /// x87 の空の登録を読んだ (三角関数が答えを積まなかった)。
-    stack_fault: bool,
+    /// 一つ目と二つ目の角の三角関数が答えを積まず、空の登録を読んで降ろしたか。
+    popped: [bool; 2],
 }
 
 impl Raised {
@@ -46,7 +55,7 @@ impl Raised {
     /// 篩型で絞らない: 旗はどの組でも (載せるだけ)
     #[flux_rs::spec(fn(Exceptions) -> Raised)]
     pub(super) const fn sse(exceptions: Exceptions) -> Raised {
-        Raised { sse: exceptions, x87: Exceptions::NONE, stack_fault: false }
+        Raised { sse: exceptions, x87: Exceptions::NONE, popped: [false; 2] }
     }
 
     /// x87 の例外 `exceptions` だけ。
@@ -57,7 +66,7 @@ impl Raised {
     /// 篩型で絞らない: 旗はどの組でも (載せるだけ)
     #[flux_rs::spec(fn(Exceptions) -> Raised)]
     pub(super) const fn x87(exceptions: Exceptions) -> Raised {
-        Raised { sse: Exceptions::NONE, x87: exceptions, stack_fault: false }
+        Raised { sse: Exceptions::NONE, x87: exceptions, popped: [false; 2] }
     }
 
     /// 二つの計算の旗を合わせたもの。
@@ -68,7 +77,8 @@ impl Raised {
     /// 篩型で絞らない: 旗はどの組でも (合わせるだけ)
     #[flux_rs::spec(fn(Raised, Raised) -> Raised)]
     pub(in crate::win::d3dx9) const fn with(self, other: Raised) -> Raised {
-        Raised { sse: self.sse.with(other.sse), x87: self.x87.with(other.x87), stack_fault: self.stack_fault || other.stack_fault }
+        let ([first, second], [other_first, other_second]) = (self.popped, other.popped);
+        Raised { sse: self.sse.with(other.sse), x87: self.x87.with(other.x87), popped: [first || other_first, second || other_second] }
     }
 
     /// 答えの値 `values` が運んできた旗を合わせたもの。
@@ -90,18 +100,22 @@ impl Raised {
     /// 篩型で絞らない: 旗はどの組でも (並べるだけ)
     #[flux_rs::spec(fn(Raised) -> (Exceptions, u16))]
     pub(in crate::win::d3dx9) const fn registers(self) -> (Exceptions, u16) {
-        (self.sse, self.x87.bits() | if self.stack_fault { STACK_FAULT } else { 0 })
+        (self.sse, self.x87.bits() | if self.popped() == 0 { 0 } else { STACK_FAULT })
     }
 
-    /// 積んでいない答えを降ろしたか (空の登録を読む命令も、積み重ねの頭を一つ進める)。
+    /// 積んでいない答えを降ろした回数 (空の登録を読む命令も、積み重ねの頭を一つ進める)。
     ///
     /// # 契約
-    /// - 後: 積み重ねの誤りが起きたか @kani(d3dx_raised_joins)
+    /// - 後: 範囲の外だった角の数 @kani(d3dx_raised_joins)
     ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(Raised) -> bool)]
-    pub(in crate::win::d3dx9) const fn popped(self) -> bool {
-        self.stack_fault
+    /// 篩型で絞らない: 整数を受け取らない (返す数は 0 から 2)
+    #[flux_rs::spec(fn(Raised) -> u32)]
+    pub(in crate::win::d3dx9) const fn popped(self) -> u32 {
+        match self.popped {
+            [false, false] => 0,
+            [true, false] | [false, true] => 1,
+            [true, true] => 2,
+        }
     }
 }
 
@@ -136,7 +150,7 @@ impl Floats {
     /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
     #[flux_rs::spec(fn(Floats, u32) -> Single)]
     pub(super) const fn single(self, bits: u32) -> Single {
-        Single { bits, raised: Raised { sse: Exceptions::NONE, x87: Exceptions::NONE, stack_fault: false }, floats: self }
+        Single { bits, raised: Raised { sse: Exceptions::NONE, x87: Exceptions::NONE, popped: [false; 2] }, floats: self }
     }
 
     /// 単精度のビットの並び `words` の値。
@@ -429,19 +443,19 @@ impl Wide {
         self.single().wide()
     }
 
-    /// sin と cos (FSINCOS)。
+    /// 関数の中で `angle` 番目の角の、sin と cos (FSINCOS)。
     ///
     /// # 契約
     /// - 後: 範囲の外 (2^63 以上) では命令が値を積まないので、cos の場所に元の値、sin の場所に空の登録の不定値が残る @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 角はどの値でも (範囲は命令が確かめる)
-    #[flux_rs::spec(fn(Wide) -> (Wide, Wide))]
-    pub(super) fn sin_cos(self) -> (Wide, Wide) {
+    #[flux_rs::spec(fn(Wide, Angle) -> (Wide, Wide))]
+    pub(super) fn sin_cos(self, angle: Angle) -> (Wide, Wide) {
         let Wide { value, raised, floats } = self;
         match value.trig(Function::SinCos, floats.rounding) {
             Trig::Values(sin, cos) => (Wide::kept(sin, raised, floats), Wide::kept(cos, raised, floats)),
             Trig::OutOfRange => {
-                let raised = raised.with(Raised { sse: Exceptions::NONE, x87: Exceptions::INVALID, stack_fault: true });
+                let raised = raised.with(Raised { sse: Exceptions::NONE, x87: Exceptions::INVALID, popped: [angle == Angle::First, angle == Angle::Second] });
                 (Wide { value: F80::INDEFINITE, raised, floats }, Wide { value, raised, floats })
             }
         }

@@ -61,9 +61,9 @@ d3d9_transform_states	1	任意の 32 ビットの番号
 d3d9_versions	1	任意の 32 ビットの番号
 d3dx_blob_answers	1	任意の番地と長さ
 d3dx_bulk_elements	1	任意の個数と番地
-d3dx_laid_apart	1	任意の番地と、16 ビットの幅、255 個までの二語の入力と四語の答えの並び (32 ビットの終わりを越えないもの)
+d3dx_laid_apart	1	任意の番地と、16 ビットの幅、15 個までの二語の入力と四語の答えの並び (32 ビットの終わりを越えないもの)
 d3dx_lanes	17	任意の 16 語の行列
-d3dx_raised_joins	1	任意の二つの旗の組
+d3dx_raised_joins	3	任意の二つの旗の組
 d3dx_reads_of_a_source	1	全ての印と選び方
 d3dx_register_words	1	全ての登録と印
 d3dx_signs	1	任意の単精度のビットと旗

@@ -75,11 +75,13 @@ pub(super) fn intersect_line([a, b, c, d]: [Single; 4], from: [Single; 3], to: [
     let along = |[x, y, z]: [Single; 3]| (a * x + c * z) + b * y;
     let (start, end) = (along(from), along(to));
     let slope = -(start - end);
+    // 平行でも、面までの距離の計算の旗が残る。
+    let distance = start + d;
     let (order, raised) = slope.order(slope.like(0));
     if !matches!(order, Some(Ordering::Less | Ordering::Greater)) {
-        return Err(raised);
+        return Err(raised.with(Raised::of(&[distance])));
     }
-    let at = (start + d) * refined(slope).after(raised);
+    let at = distance * refined(slope).after(raised);
     let ([fx, fy, fz], [tx, ty, tz]) = (from, to);
     Ok([fx - (tx - fx) * at, fy - (ty - fy) * at, fz - (tz - fz) * at])
 }

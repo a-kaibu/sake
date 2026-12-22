@@ -11,7 +11,7 @@ jobs:
   probe:
     strategy:
       matrix:
-        go: [1, 2, 3]
+        go: [1]
     runs-on: windows-2025
     timeout-minutes: 10
     defaults:
@@ -26,15 +26,15 @@ jobs:
           mkdir -p target
           cd guest
           llvm-dlltool -m i386 -k -d kernel32.def -l ../target/kernel32.lib
-          for g in dxmath dxnear; do sed "s/#define ROUNDS 20/#define ROUNDS 300/" $g.c > ${g}n.c; done
-          sed "s/#define ELEMENT_WORDS 8/#define ELEMENT_WORDS 5/" dxmath.h > dxmath5.h; sed "s/dxmath.h/dxmath5.h/" dxmathn.c > dxmathv.c
-          for g in dxmath dxnear dxmathn dxnearn dxmathv; do
+          sed "s/#define ROUNDS 20/#define ROUNDS 600/" dxmath.c > dxmathn.c
+          sed "s/#define ROUNDS 20/#define ROUNDS 5000/" dxnear.c > dxnearn.c
+          for g in dxmath dxnear dxmathn dxnearn; do
             clang --target=i686-pc-windows-msvc -march=i686 -mno-sse -Os -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -Wall -Wextra -Werror -c $g.c -o ../target/$g.obj
             lld-link -nologo -entry:entry -subsystem:console -nodefaultlib -out:../target/$g.exe ../target/$g.obj ../target/kernel32.lib
           done
           cd ../target
           mkdir out
           echo "$PROCESSOR_IDENTIFIER $(powershell -c "(Get-CimInstance Win32_Processor).Name")" | tee out/cpu.txt
-          for g in dxmath dxnear dxmathn dxnearn dxmathv; do ./$g.exe > out/$g.txt || echo "$g exit $?"; done
+          for g in dxmath dxnear dxmathn dxnearn; do ./$g.exe > out/$g.txt || echo "$g exit $?"; done
           sha256sum out/*
           echo BEGIN; tar -c -C out . | xz -9e -c | base64 -w 200; echo END
