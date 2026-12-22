@@ -436,6 +436,9 @@ gdiplus_same_format_keeps_pixels	1	16 個の並びと画素の全ての値を、
 gdiplus_scattered_runs	1	全ての長さと位置と始めの列 (run_column)。
 gdiplus_shared_color	5	一つの成分の全ての値と、32 か 64 までの全ての標本の数 (shared_color)。
 gdiplus_spread_steps	1	成分の全ての値と八つの段 (spread・laid_coarse)。
+gdiplus_text_breaks	1	全ての種類の組と、空白の有無 (Kind::splits)。
+gdiplus_text_rooms	1	幅の全てのビット列と、書体の全ての高さ (Ruler::room、em と大きさは 2048)。
+gdiplus_text_tabs	4	二つのタブの位置と最後の間隔と今の位置の、256 までの全ての組 (Tabs::after)。
 gdiplus_texture_parts	1	絵の幅・高さと長方形の四つの値の全 u32 (inside)。
 gdiplus_tiled_places	1	-128 から 127 の位置と、7 画素までの絵 (laid_at)。
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
