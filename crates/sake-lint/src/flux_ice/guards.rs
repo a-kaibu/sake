@@ -153,6 +153,7 @@ fn none(pat: &Pat) -> bool {
     matches!(pat, Pat::Ident(ident) if ident.ident == "None" && ident.subpat.is_none())
 }
 
+/// 変数の名前だけの式なら、その名前。
 pub(super) fn name(expr: &Expr) -> Option<&Ident> {
     let Expr::Path(path) = expr else { return None };
     path.path.get_ident()
