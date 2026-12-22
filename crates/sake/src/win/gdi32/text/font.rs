@@ -195,6 +195,18 @@ impl Font {
         self.header[2] != 0 || self.header[3] != 0
     }
 
+    /// 名前の無いときに機械のフォントの面を選ぶ欄。
+    ///
+    /// # 契約
+    /// - 後: lfCharSet と lfPitchAndFamily @test(sake::guests facefall_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: 欄を写すだけ
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> super::system::Asked)]
+    pub(super) const fn asked(&self) -> super::system::Asked {
+        super::system::Asked { charset: self.charset(), pitch_and_family: self.header[6].to_le_bytes()[3] }
+    }
+
     /// # 契約
     /// - 後: lfQuality @test(sake::guests textsys::the_default_host_matches_windows)
     ///
@@ -287,7 +299,7 @@ impl Font {
 
 
 /// 論理フォント `font` の名前 (既定の ANSI コードページ `code_page` のバイト) の対応づく実体: 名前 (ASCII の範囲で大文字と小文字を
-/// 区別しない) の一致する登録したメモリのフォント、無ければ名前の一致する機械のフォントの面 ([`super::system::find`])。
+/// 区別しない) の一致する登録したメモリのフォント、無ければ機械のフォントの面 ([`super::system::find`]、機械に無い名前の代わりの面も)。
 ///
 /// # 契約
 /// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、どちらも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
@@ -302,7 +314,7 @@ fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
             return Bound::Memory(registered.id);
         }
     }
-    super::system::find(&gdi.system, &font.face, font.charset(), code_page).map_or(Bound::Nothing, Bound::System)
+    super::system::find(&gdi.system, &font.face, font.asked(), code_page).map_or(Bound::Nothing, Bound::System)
 }
 
 /// # 契約

@@ -22,7 +22,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, API, dc)?;
-    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
+    let pen = pen_draw(ctx, API, &target)?;
     let [(l, t), (r, b)] = target.dc.devices([(left, top), (right, bottom)]);
     // 逆なら正規化する。幅か高さが 0 なら枠も中も描かず TRUE (kikizake lines-32 の rect-both で測定)。
     let (l, r) = if r < l { (r, l) } else { (l, r) };
@@ -34,7 +34,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
         draw_insideframe_rectangle(ctx, API, &target, Area { left: l, top: t, right: r, bottom: b }, &pen, width)?;
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target)?;
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(ctx, &target.dc)?;
@@ -98,7 +98,7 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args
     let Some(geometry) = directed_arc(api, &target.dc, [left, top, right, bottom, sx, sy, ex, ey])? else {
         return Ok(Reply::Return(TRUE));
     };
-    let frame = pen_frame(ctx, api, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, api, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let mut outline = geometry.flattened.clone();
     if kind == 2 {
@@ -155,7 +155,7 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
     let Some(geometry) = directed_arc(API, &target0.dc, [left, top, right, bottom, sx, sy, ex, ey])? else {
         return Ok(Reply::Return(TRUE));
     };
-    if let Some(color) = pen_frame(ctx, API, &target0.pixels, &target0.dc)? {
+    if let Some(color) = pen_frame(ctx, API, &target0)? {
         let pos = target0.dc.attributes.position;
         let (px, py) = target0.dc.device(pos[0], pos[1]);
         let mut line = vec![(px.saturating_mul(16), py.saturating_mul(16))];
@@ -437,7 +437,7 @@ pub(super) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: b
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, Vec<(i64, i64)>)], Brush) -> Result<(), End>)]
 pub(super) fn fill_fixed_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, rows: &[(i64, Vec<(i64, i64)>)], brush: Brush) -> Result<(), End> {
-    let Some(pat) = pattern(api, brush, &target.pixels, &target.dc.attributes)? else { return Ok(()) };
+    let Some(pat) = pattern(api, brush, target)? else { return Ok(()) };
     fill_fixed_rows_pattern(ctx, target, rows, &pat)
 }
 
@@ -539,7 +539,7 @@ pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top,
     if width <= 0 || height <= 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
     if frame.is_none() {
         if matches!(brush, Brush::Hollow) {
@@ -589,7 +589,7 @@ pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, t
     if r <= l || b <= t {
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let line = arc::roundrect_geometry(API, l, t, r, b, (corner_w.cast_signed(), corner_h.cast_signed()))?;
     let mut outline = line;
