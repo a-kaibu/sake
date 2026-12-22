@@ -151,7 +151,7 @@ fn clipboard_viewer_is_the_last_set() {
     assert!(board.set_viewer(first.map(Hwnd)).is_none());
     assert!(board.set_viewer(second.map(Hwnd)) == first.map(Hwnd));
     assert!(board.viewer() == second.map(Hwnd));
-    assert!(board.forget(Hwnd(gone)).is_none());
+    board.forget(Hwnd(gone));
     assert!(board.viewer() == if second == Some(gone) { None } else { second.map(Hwnd) });
 }
 

@@ -8307,7 +8307,7 @@ verified = ["clipboard.golden: closed.set, null.set, first.set_is_handle, first.
 [[api]]
 module = "user32"
 name = "SetClipboardViewer"
-contract = "窓を鎖の頭にして WM_DRAWCLIPBOARD (wParam は持ち主) を送り、知らせる窓に WM_CLIPBOARDUPDATE を投函して、前の頭を返す (最後のエラーは変えない)。NULL は何も送らない。無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。"
+contract = "窓を鎖の頭にして WM_DRAWCLIPBOARD (wParam は持ち主) を送り、知らせる窓に WM_CLIPBOARDUPDATE を投函して、前の頭を返す (最後のエラーは変えない)。NULL なら投函だけする。開いて変えた後なら、閉じるときの知らせと文字の形式の追加は無くなる。無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。"
 unsupported = ["User32Case::OtherThreadsWindow"]
 verified = ["clipboard.golden: viewer.previous", "clipboard2.golden: chain.first, chain.second, chain.set_null, chain.set_dead, chain.set_dying"]
 

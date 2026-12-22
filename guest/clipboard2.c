@@ -471,6 +471,51 @@ static void chains(void) {
     set(CF_TEXT, "c", 2);
     DestroyWindow(dead);
     pump("listen.dying_opener_after");
+    /* 変えたまま持ち主でない窓が消えた後に、変えずに開いて閉じる。 */
+    line("  count", (DWORD)CountClipboardFormats());
+    sequence = GetClipboardSequenceNumber();
+    OpenClipboard(first);
+    CloseClipboard();
+    steps("  sequence");
+    line("  count_closed", (DWORD)CountClipboardFormats());
+    pump("listen.dying_opener_reopened");
+    /* 見られている間に、描いた形式だけの持ち主を壊す。 */
+    dead = window();
+    put("listen.dying_plain:\r\n");
+    OpenClipboard(dead);
+    EmptyClipboard();
+    set(CF_TEXT, "c", 2);
+    CloseClipboard();
+    pump("listen.dying_plain_before");
+    DestroyWindow(dead);
+    pump("listen.dying_plain_after");
+    /* 描いていない CF_TEXT の他に CF_UNICODETEXT が在る持ち主を壊す。 */
+    dead = window();
+    put("listen.dying_wide:\r\n");
+    OpenClipboard(dead);
+    EmptyClipboard();
+    SetClipboardData(CF_TEXT, NULL);
+    set(CF_UNICODETEXT, "c\0\0", 4);
+    CloseClipboard();
+    pump("listen.dying_wide_before");
+    sequence = GetClipboardSequenceNumber();
+    DestroyWindow(dead);
+    steps("  sequence");
+    OpenClipboard(first);
+    formats();
+    CloseClipboard();
+    pump("listen.dying_wide_after");
+    /* 知らせた後に変えずに閉じた (文字の形式の足りない) 持ち主を壊す。 */
+    dead = window();
+    put("listen.dying_viewed:\r\n");
+    OpenClipboard(dead);
+    EmptyClipboard();
+    set(CF_TEXT, "c", 2);
+    SetClipboardViewer(second);
+    CloseClipboard();
+    DestroyWindow(dead);
+    line("  count", (DWORD)CountClipboardFormats());
+    pump("listen.dying_viewed_after");
     /* 開いて変えた後に、見る窓を替える。 */
     begin("listen.view_open");
     set(CF_TEXT, "c", 2);

@@ -73,11 +73,11 @@ pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: 
             }
             destroy_hidden(ctx, hwnd, done)
         }
-        DestroyStep::Render => disown(ctx, hwnd, Announced::Destroy { hwnd, step: DestroyStep::Disowned, done }),
+        DestroyStep::Render => disown(ctx, hwnd, Announced::Disowned { hwnd, step: DestroyStep::Disowned, done }),
         DestroyStep::Disowned => send(ctx, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done }),
         DestroyStep::ChildRender(index) => {
             let child = descendant(ctx, hwnd, index).ok_or(state("壊す子孫が無い"))?;
-            disown(ctx, child, Announced::Destroy { hwnd, step: DestroyStep::ChildDisowned(index), done })
+            disown(ctx, child, Announced::Disowned { hwnd, step: DestroyStep::ChildDisowned(index), done })
         }
         DestroyStep::ChildDisowned(index) => {
             let child = descendant(ctx, hwnd, index).ok_or(state("壊す子孫が無い"))?;
@@ -87,23 +87,16 @@ pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: 
         DestroyStep::ChildDestroy(index) => destroy_child(ctx, hwnd, index.saturating_add(1), done),
         DestroyStep::ChildNcDestroy => {
             let leaf = super::family::first_leaf(ctx.dll(), hwnd).ok_or(state("壊した子孫が無い"))?;
-            let notice = ctx.dll_mut().clipboard.forget(leaf);
+            ctx.dll_mut().clipboard.forget(leaf);
             let window = ctx.dll_mut().forget(leaf).ok_or(state("壊した子孫が無い"))?;
             super::needs::release_props(ctx, &window.props);
-            match notice {
-                Some(notice) => super::clipboard::announce(ctx, notice, Announced::Destroy { hwnd, step: DestroyStep::NextLeaf, done }),
-                None => nc_destroy_next(ctx, hwnd, done),
-            }
+            nc_destroy_next(ctx, hwnd, done)
         }
-        DestroyStep::NextLeaf => nc_destroy_next(ctx, hwnd, done),
         DestroyStep::NcDestroy => {
-            let notice = ctx.dll_mut().clipboard.forget(hwnd);
+            ctx.dll_mut().clipboard.forget(hwnd);
             let window = ctx.dll_mut().forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
             super::needs::release_props(ctx, &window.props);
-            match notice {
-                Some(notice) => super::clipboard::announce(ctx, notice, Announced::Value(done)),
-                None => Ok(Reply::Return(done)),
-            }
+            Ok(Reply::Return(done))
         }
     }
 }
@@ -149,14 +142,14 @@ fn descendant(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, index: u32) -> Option<Hwnd> {
 ///
 /// # 契約
 /// - 拒む: [`super::clipboard::announce`] の拒むもの
-/// - 後: 描かなかった形式が在れば外して知らせ (開いていれば閉じるときに知らせる)、`after` へ続ける @test(sake::guests clipboard2::the_default_host_matches_windows)
+/// - 後: 描かなかった形式を外し、外したか開いて変えていれば知らせて無い文字の形式を足し、`after` へ続ける @test(sake::guests clipboard2::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 知らせる途中で止まる
 fn disown(ctx: &mut Ctx<'_, '_, User>, owner: Hwnd, after: Announced) -> Result<Reply, End> {
     let notice = if ctx.dll().clipboard.owner() == Some(owner) { ctx.dll_mut().clipboard.disown() } else { None };
     match (notice, after) {
         (Some(notice), after) => super::clipboard::announce(ctx, notice, after),
-        (None, Announced::Destroy { hwnd, step, done }) => {
+        (None, Announced::Disowned { hwnd, step, done }) => {
             let thread = ctx.thread();
             destroy_step(ctx, thread, hwnd, step, done)
         }

@@ -120,8 +120,8 @@ pub enum ClipStep {
 pub enum Announced {
     /// この値を返す。
     Value(u32),
-    /// 窓の破棄を続ける。
-    Destroy {
+    /// 壊した持ち主の代わりに無い文字の形式を足し、窓の破棄を続ける。
+    Disowned {
         /// 壊しているウィンドウ。
         hwnd: Hwnd,
         /// 次の段。
@@ -251,7 +251,8 @@ fn post_updates(ctx: &mut Ctx<'_, '_, User>, notice: &Notice, after: Announced) 
     }
     match after {
         Announced::Value(value) => Ok(Reply::Return(value)),
-        Announced::Destroy { hwnd, step, done } => {
+        Announced::Disowned { hwnd, step, done } => {
+            ctx.dll_mut().clipboard.complete();
             let thread = ctx.thread();
             super::destroy::destroy_step(ctx, thread, hwnd, step, done)
         }
@@ -608,7 +609,7 @@ fn get_open_clipboard_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Repl
 
 /// # 契約
 /// - 拒む: 別のスレッドの窓は `Unsupported`
-/// - 後: 無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。他は鎖の頭にし、NULL でなければ [`announce`] して、前の頭を返す (最後のエラーは変えない) @test(sake::guests clipboard2::the_default_host_matches_windows)
+/// - 後: 無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。他は (NULL も) 鎖の頭にし、[`announce`] して、前の頭を返す (最後のエラーは変えない) @test(sake::guests clipboard2::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 頭にしてから送る
@@ -623,10 +624,7 @@ fn set_clipboard_viewer(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<
         return Ok(reply);
     }
     let previous = window_number(ctx.dll_mut().clipboard.set_viewer(named_window(hwnd)));
-    if hwnd == 0 {
-        return Ok(Reply::Return(previous));
-    }
-    let notice = ctx.dll().clipboard.notice();
+    let notice = ctx.dll_mut().clipboard.notice();
     announce(ctx, notice, Announced::Value(previous))
 }
 

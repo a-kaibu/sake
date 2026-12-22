@@ -241,8 +241,6 @@ pub enum DestroyStep {
     ChildDestroy(u32),
     /// 子を持たない最初の子孫の WM_NCDESTROY。
     ChildNcDestroy,
-    /// 子孫を忘れてクリップボードの変化を知らせた。次の子孫へ移る。
-    NextLeaf,
 }
 
 /// ゲストの関数の呼び出し。

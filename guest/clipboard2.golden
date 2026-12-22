@@ -538,8 +538,8 @@ dying.delayed:
 dying.open:
   message window=0x00000003 msg=0x00000090 wparam=0x00000000 lparam=0x00000000
   message window=0x00000003 msg=0x00000306 wparam=0x00000000 lparam=0x00000000
-  message window=0x00000003 msg=0x00000002 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000004
-  message window=0x00000003 msg=0x00000082 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000004
+  message window=0x00000003 msg=0x00000002 wparam=0x00000000 lparam=0x00000000 opened=0x00000003 count=0x00000004
+  message window=0x00000003 msg=0x00000082 wparam=0x00000000 lparam=0x00000000 opened=0x00000003 count=0x00000004
   sequence=0x00000004
   opened=0x00000001
   formats: 0x00000001 0x00000010 0x00000007 0x0000000d 0x00000000
@@ -635,9 +635,9 @@ listen.dying_open:
   set=0x00000001 error=0x00000000
   message window=0x00000003 msg=0x00000090 wparam=0x00000000 lparam=0x00000000
   message window=0x00000003 msg=0x00000306 wparam=0x00000000 lparam=0x00000000
-  message window=0x00000002 msg=0x00000308 wparam=0x00000000 lparam=0x00000000 posted=0x00000000 opened=0x00000000 count=0x00000001
-  message window=0x00000003 msg=0x00000002 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000001
-  message window=0x00000003 msg=0x00000082 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000001
+  message window=0x00000002 msg=0x00000308 wparam=0x00000000 lparam=0x00000000 posted=0x00000000 opened=0x00000003 count=0x00000001
+  message window=0x00000003 msg=0x00000002 wparam=0x00000000 lparam=0x00000000 opened=0x00000003 count=0x00000001
+  message window=0x00000003 msg=0x00000082 wparam=0x00000000 lparam=0x00000000 opened=0x00000003 count=0x00000001
 listen.dying_open_after:
   message window=0x00000002 msg=0x0000031d wparam=0x00000001 lparam=0x00000000
   message window=0x00000001 msg=0x0000031d wparam=0x00000001 lparam=0x00000000
@@ -645,12 +645,12 @@ listen.dying_open_text:
   set=0x00000001 error=0x00000000
   message window=0x00000003 msg=0x00000090 wparam=0x00000000 lparam=0x00000000
   message window=0x00000003 msg=0x00000306 wparam=0x00000000 lparam=0x00000000
-  message window=0x00000002 msg=0x00000308 wparam=0x00000000 lparam=0x00000000 posted=0x00000000 opened=0x00000000 count=0x00000004
-  message window=0x00000003 msg=0x00000002 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000004
-  message window=0x00000003 msg=0x00000082 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000004
+  message window=0x00000002 msg=0x00000308 wparam=0x00000000 lparam=0x00000000 posted=0x00000000 opened=0x00000003 count=0x00000001
+  message window=0x00000003 msg=0x00000002 wparam=0x00000000 lparam=0x00000000 opened=0x00000003 count=0x00000004
+  message window=0x00000003 msg=0x00000082 wparam=0x00000000 lparam=0x00000000 opened=0x00000003 count=0x00000004
 listen.dying_open_text_after:
-  message window=0x00000002 msg=0x0000031d wparam=0x00000004 lparam=0x00000000
-  message window=0x00000001 msg=0x0000031d wparam=0x00000004 lparam=0x00000000
+  message window=0x00000002 msg=0x0000031d wparam=0x00000001 lparam=0x00000000
+  message window=0x00000001 msg=0x0000031d wparam=0x00000001 lparam=0x00000000
 listen.dying_opener:
   message window=0x00000002 msg=0x00000308 wparam=0x00000001 lparam=0x00000000 posted=0x00000000 opened=0x00000000 count=0x00000000
 listen.dying_opener_before:
@@ -660,23 +660,64 @@ listen.dying_opener_before:
   message window=0x00000003 msg=0x00000090 wparam=0x00000000 lparam=0x00000000
   message window=0x00000003 msg=0x00000002 wparam=0x00000000 lparam=0x00000000 opened=0x00000003 count=0x00000001
   message window=0x00000003 msg=0x00000082 wparam=0x00000000 lparam=0x00000000 opened=0x00000003 count=0x00000001
-  message window=0x00000002 msg=0x00000308 wparam=0x00000001 lparam=0x00000000 posted=0x00000000 opened=0x00000000 count=0x00000004
 listen.dying_opener_after:
+  count=0x00000001
+  message window=0x00000002 msg=0x00000308 wparam=0x00000001 lparam=0x00000000 posted=0x00000000 opened=0x00000000 count=0x00000004
+  sequence=0x00000003
+  count_closed=0x00000004
+listen.dying_opener_reopened:
   message window=0x00000002 msg=0x0000031d wparam=0x00000004 lparam=0x00000000
   message window=0x00000001 msg=0x0000031d wparam=0x00000004 lparam=0x00000000
-listen.view_open:
+listen.dying_plain:
   message window=0x00000001 msg=0x00000307 wparam=0x00000000 lparam=0x00000000
+  set=0x00000001 error=0x00000000
+  message window=0x00000002 msg=0x00000308 wparam=0x00000003 lparam=0x00000000 posted=0x00000000 opened=0x00000000 count=0x00000004
+listen.dying_plain_before:
+  message window=0x00000002 msg=0x0000031d wparam=0x00000004 lparam=0x00000000
+  message window=0x00000001 msg=0x0000031d wparam=0x00000004 lparam=0x00000000
+  message window=0x00000003 msg=0x00000090 wparam=0x00000000 lparam=0x00000000
+  message window=0x00000003 msg=0x00000306 wparam=0x00000000 lparam=0x00000000
+  message window=0x00000003 msg=0x00000002 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000004
+  message window=0x00000003 msg=0x00000082 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000004
+listen.dying_plain_after:
+listen.dying_wide:
+  set=0x00000001 error=0x00000000
+  message window=0x00000002 msg=0x00000308 wparam=0x00000003 lparam=0x00000000 posted=0x00000000 opened=0x00000000 count=0x00000004
+listen.dying_wide_before:
+  message window=0x00000002 msg=0x0000031d wparam=0x00000004 lparam=0x00000000
+  message window=0x00000001 msg=0x0000031d wparam=0x00000004 lparam=0x00000000
+  message window=0x00000003 msg=0x00000090 wparam=0x00000000 lparam=0x00000000
+  message window=0x00000003 msg=0x00000306 wparam=0x00000000 lparam=0x00000000
+  message window=0x00000002 msg=0x00000308 wparam=0x00000000 lparam=0x00000000 posted=0x00000000 opened=0x00000000 count=0x00000003
+  message window=0x00000003 msg=0x00000002 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000004
+  message window=0x00000003 msg=0x00000082 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000004
+  sequence=0x00000002
+  formats: 0x0000000d 0x00000010 0x00000007 0x00000001 0x00000000
+listen.dying_wide_after:
+  message window=0x00000002 msg=0x0000031d wparam=0x00000003 lparam=0x00000000
+  message window=0x00000001 msg=0x0000031d wparam=0x00000003 lparam=0x00000000
+listen.dying_viewed:
+  set=0x00000001 error=0x00000000
+  message window=0x00000002 msg=0x00000308 wparam=0x00000003 lparam=0x00000000 posted=0x00000000 opened=0x00000003 count=0x00000001
+  message window=0x00000003 msg=0x00000090 wparam=0x00000000 lparam=0x00000000
+  message window=0x00000003 msg=0x00000306 wparam=0x00000000 lparam=0x00000000
+  message window=0x00000003 msg=0x00000002 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000001
+  message window=0x00000003 msg=0x00000082 wparam=0x00000000 lparam=0x00000000 opened=0x00000000 count=0x00000001
+  count=0x00000001
+listen.dying_viewed_after:
+  message window=0x00000002 msg=0x0000031d wparam=0x00000001 lparam=0x00000000
+  message window=0x00000001 msg=0x0000031d wparam=0x00000001 lparam=0x00000000
+listen.view_open:
   set=0x00000001 error=0x00000000
   message window=0x00000002 msg=0x00000308 wparam=0x00000001 lparam=0x00000000 posted=0x00000000 opened=0x00000001 count=0x00000001
   count=0x00000001
-  message window=0x00000002 msg=0x00000308 wparam=0x00000001 lparam=0x00000000 posted=0x00000001 opened=0x00000000 count=0x00000004
-  count_closed=0x00000004
+  count_closed=0x00000001
 listen.view_open_after:
   message window=0x00000002 msg=0x0000031d wparam=0x00000001 lparam=0x00000000
   message window=0x00000001 msg=0x0000031d wparam=0x00000001 lparam=0x00000000
-  message window=0x00000002 msg=0x0000031d wparam=0x00000004 lparam=0x00000000
-  message window=0x00000001 msg=0x0000031d wparam=0x00000004 lparam=0x00000000
 listen.view_null_after:
+  message window=0x00000002 msg=0x0000031d wparam=0x00000001 lparam=0x00000000
+  message window=0x00000001 msg=0x0000031d wparam=0x00000001 lparam=0x00000000
 listen.twice:
   message window=0x00000001 msg=0x00000307 wparam=0x00000000 lparam=0x00000000
   set=0x00000001 error=0x00000000
