@@ -1,7 +1,7 @@
 //! Node のホストの約束: Rust (crates/sake-node) と JavaScript (node/sake.mjs) の間の関数の名前と、
 //! 状態の記憶の位置が一致すること。違えば、読み込みの時か、ブロックを呼んだ時に初めて壊れる。
 
-use crate::{Repo, Report};
+use crate::{Repo, Report, Rule};
 
 /// JavaScript が与える関数の宣言。
 pub(crate) const IMPORTS_RS: &str = "crates/sake-node/src/imports.rs";
@@ -436,3 +436,27 @@ pub(crate) fn storage_code(repo: &mut Repo) {
 pub(crate) fn state_size(repo: &mut Repo) {
     repo.edit(SAKE_MJS, |text| text.replace("const STATE_LEN = 444;", "const STATE_LEN = 108;"));
 }
+
+/// 規則。
+pub(crate) const BENCH_RULE: Rule = Rule {
+    id: "bench-gate", kind: crate::Kind::Structure,
+    about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が測る内訳 (プロセスの RSS・V8 のヒープ・線形メモリ・実行器・guest・JIT) の全てに上限を持ち (中にある内訳は合計で二度数えない)、記憶は繰り返した回の最大と比べ、時間は変更前と同じ機械で交互に測った比で確かめ、数の表はリポジトリに置かず変更前の作業木で測った数と照らし、--update は契約を確かめてから基準を書き直す。ジョブの時間のため、Cachegrind は CPU の数だけ同時に動かし、変更前の成果物は main のコミットごとに先に作ったキャッシュから使い、ゲートの効き目の確認はシナリオを動かし直さない",
+    check: bench_gate,
+    breaks: &[
+        no_bench_job,
+        no_jit_budget,
+        |repo| repo.edit(BUDGET, |text| text.replace(&["\"guest\": { \"max_bytes\": 536870912, \"wit", "hin\": \"runtime\""].concat(), "\"guest\": { \"max_bytes\": 536870912")),
+        last_run_memory,
+        no_ab,
+        update_before_contracts,
+        |repo| repo.edit(BENCH, |text| text.replace(&["\"speed", "ups\": ["].concat(), "\"ratios\": [")),
+        absolute_time_gate,
+        no_counts_gate,
+        committed_counts,
+        counts_not_from_before,
+        serial_counts,
+        remeasured_gate_check,
+        every_ab_slowed,
+        unsaved_built, skipped_built, built_differently,
+    ],
+};
