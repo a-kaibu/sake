@@ -5,7 +5,7 @@ use super::{BARE_FIELDS, CURRENT_FIELDS, MODE_FIELDS, mode, setting};
 /// 全ての番号について、設定の有無と欄の種類が番号の種類で決まる。
 #[kani::proof]
 #[kani::unwind(1)]
-fn display_setting_kinds() {
+fn user_display_settings() {
     let index: u32 = kani::any();
     let found = setting(index);
     match index {

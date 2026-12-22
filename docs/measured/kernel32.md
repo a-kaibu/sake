@@ -129,6 +129,10 @@
 - 旗の上の 3 ビット (0xE0000000) のどれか、または NO_DEBUG_INFO と FORCE_DEBUG_INFO (0x10000000) の両方は FALSE と
   ERROR_INVALID_PARAMETER。下の 24 ビットの旗は無視する。FORCE_DEBUG_INFO は DebugInfo に ntdll の中を指す番地を置く (sake は Unsupported)。
 
+## InterlockedCompareExchange (guest/krkrboot.golden、CI の Windows)
+
+- 前の値が比べる値と同じなら新しい値を書き、いつも前の値を返す。4 の倍数でない番地も同じ。最後のエラーは変えない
+
 ## InterlockedExchangeAdd・InterlockedCompareExchange (guest/intercmp.golden、808、2026-12-22、3 回同じ、体験版 35b2)
 
 - 前の値を返し、足し算は 32 ビットで回る。比べる値が違えば書き込みは前の値のまま。最後のエラーは変えない。境をまたぐ番地も通る。

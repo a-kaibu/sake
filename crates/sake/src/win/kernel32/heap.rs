@@ -27,7 +27,7 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::end::End;
-use crate::guest::{PAGE, Va, align_up, host_len};
+use crate::guest::{PAGE, PageLen, Va, align_up, host_len};
 use crate::win::ctx::{Ctx, FromArg};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
@@ -312,7 +312,7 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
     if !growable {
         return Ok(None);
     }
-    let Some(chunk) = align_up(block.capacity.get().max(CHUNK), PAGE) else { return Ok(None) };
+    let Some(chunk) = PageLen::covering(block.capacity.get().max(CHUNK)) else { return Ok(None) };
     let Ok(base) = needs::allocate(ctx, chunk, crate::win::kernel32::vm::Origin::Heap)? else { return Ok(None) };
     if let Which::Made(handle) = which
         && let Some(made) = ctx.dll_mut().heaps.made.get_mut(&handle)
@@ -320,7 +320,7 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
         made.regions.push(base.get());
     }
     let (heap, _) = ctx.dll_mut().heaps.get(which)?;
-    heap.add_region(base.get(), chunk);
+    heap.add_region(base.get(), chunk.get());
     Ok(heap.take(block))
 }
 

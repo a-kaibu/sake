@@ -18,6 +18,9 @@ use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::Reply;
 use self::change::change_display_settings_a;
 
+#[cfg(kani)]
+mod proofs;
+
 /// 画面の設定の関数。
 pub static APIS: [Api; 2] = [
     api!(User32, "ChangeDisplaySettingsA", change_display_settings_a),
@@ -104,7 +107,7 @@ struct Setting {
 ///
 /// # 契約
 /// - 拒む: 番号の順の 39 個でも、0xFFFFFFFD 以上でもない番号なら `None`
-/// - 後: 今の設定と登録の設定は同じ (名前 CDD、版 0x0401、32 ビット、今の大きさ)。その一つ前の番号は名前・版・ビット数の無い今の大きさ。番号の順の設定は名前 cdd と、その番号のビット数と大きさ @kani(display_setting_kinds)
+/// - 後: 今の設定と登録の設定は同じ (名前 CDD、版 0x0401、32 ビット、今の大きさ)。その一つ前の番号は名前・版・ビット数の無い今の大きさ。番号の順の設定は名前 cdd と、その番号のビット数と大きさ @kani(user_display_settings)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> Option<Setting>)]
@@ -120,6 +123,8 @@ fn setting(index: u32) -> Option<Setting> {
     }
 }
 
+/// 番号 `index` の画面の設定: dmFields とビット数と大きさ。
+///
 /// # 契約
 /// - 拒む: 読めない装置名なら `End`
 /// - 後: まず dmSize (124) と dmDriverExtra (0) を書く (失敗しても残る)。画面の装置 (NULL か、大文字と小文字を区別しない `\\.\DISPLAY1`) でない装置名は FALSE。設定 ([`setting`]) のある番号は DEVMODEA の dmDeviceName (終端まで)・dmSpecVersion から dmCollate まで (dmSize は 124、dmDriverExtra と dmPosition から先は 0)・dmFormName の終端・dmBitsPerPel から dmDisplayFrequency まで (64 Hz) を書いて TRUE。他の番号は FALSE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests screendev::the_default_host_matches_windows)
@@ -152,6 +157,3 @@ fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode)
         .try_for_each(|(offset, bytes)| abi::write_bytes(ctx.core().process, ctx.env(), base.wrapping_add(offset), bytes));
     Ok(written.or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
-
-#[cfg(kani)]
-mod proofs;

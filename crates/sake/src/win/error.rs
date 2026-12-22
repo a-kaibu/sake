@@ -245,6 +245,8 @@ impl WinError {
     pub const WSA_FAMILY_NOT_SUPPORTED: WinError = WinError(10047);
     /// WSAENOTCONN (guest/sockopen.golden の peer)
     pub const WSA_NOT_CONNECTED: WinError = WinError(10057);
+    /// ERROR_RESOURCE_ENUM_USER_STOP (資源の列挙を呼び戻しが止めた。ExtractIconA が番号のアイコンで列挙を止める)。
+    pub const RESOURCE_ENUM_USER_STOP: WinError = WinError(15106);
     /// WSANOTINITIALISED (WSAStartup の前か、全て WSACleanup した後の WSACleanup。guest/wsastart.golden)
     pub const WSA_NOT_INITIALISED: WinError = WinError(10093);
 }

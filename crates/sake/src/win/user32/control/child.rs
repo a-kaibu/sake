@@ -76,7 +76,7 @@ pub(in crate::win::user32) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u
     if family::shown(ctx.dll(), Hwnd(parent)) {
         return Err(unsupported(API, User32Case::ChildOfVisibleWindow));
     }
-    let text = match super::control_text(ctx, API, title)? {
+    let text = match super::messages::control_text(ctx, API, title)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };

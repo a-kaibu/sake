@@ -30,6 +30,9 @@ mod mpr;
 mod msvfw32;
 mod ws2_32;
 mod imm32;
+mod d3d9;
+mod msacm32;
+mod usp10;
 mod wtsapi32;
 mod uxtheme;
 mod shlwapi;
@@ -257,8 +260,8 @@ pub enum Pending {
     MsgWait,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
-        /// MSG を書く場所。
-        msg: Va,
+        /// 取り出したメッセージの渡し先。
+        out: user32::retrieve::Out,
         /// 取り出すメッセージの選び方。
         filter: user32::Filter,
     },
@@ -342,26 +345,6 @@ struct ThreadState {
     callbacks: Vec<callback::Saved>,
 }
 
-impl ThreadState {
-    /// GetThreadContext に見せるレジスタ。
-    ///
-    /// Windows のスレッドはシステムの入口 (EAX が開始関数、EBX が引数、EFLAGS が始めの値) から始まる。sake は知らせる関数の無い
-    /// スレッドを開始関数から直に始めるので、始めの状態のままのスレッドは、同じ役の知らせの入口にいるものとして見せる。
-    ///
-    /// # 契約
-    /// - 後: 開始関数の始めで EAX も開始関数を指し、ESP がスタックの底のままなら、EIP が知らせの入口で EFLAGS が始めの値、他は今のレジスタ @test(sake::guests suspend::the_default_host_matches_windows)
-    fn seen(&self) -> Cpu {
-        let mut cpu = self.cpu;
-        if cpu.eip == self.start && cpu.reg(sake_cpu::Reg::Eax) == self.start && cpu.reg(sake_cpu::Reg::Esp) % GRANULE == GRANULE - threads::FIRST_FRAME {
-            cpu.eip = Windows::attach_gate();
-        }
-        if cpu.eip == Windows::attach_gate() {
-            cpu.flags = sake_cpu::Flags::INITIAL;
-        }
-        cpu
-    }
-}
-
 /// 関数の処理の結果。
 #[derive(Debug)]
 pub enum Reply {
@@ -421,6 +404,12 @@ pub struct Windows {
     ws2_32: ws2_32::Ws2_32,
     /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
     imm32: imm32::Imm32,
+    /// Direct3D 9 のオブジェクト。
+    d3d9: d3d9::D3d9,
+    /// msacm32 の状態 (開いている HACMDRIVER)。
+    msacm32: msacm32::Msacm32,
+    /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
+    usp10: usp10::Usp10,
     /// wtsapi32 の状態 (セッションの通知の登録)。
     wtsapi32: wtsapi32::Wtsapi32,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
@@ -649,6 +638,9 @@ impl Windows {
             msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
+            d3d9: d3d9::D3d9::default(),
+            msacm32: msacm32::Msacm32::default(),
+            usp10: usp10::Usp10::default(),
             wtsapi32: wtsapi32::Wtsapi32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
