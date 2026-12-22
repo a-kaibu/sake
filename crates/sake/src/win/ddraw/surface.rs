@@ -15,6 +15,7 @@ use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::guest::{Va, host_len};
 use crate::win::api::unsupported;
+use crate::win::ole32::com::{IID_IUNKNOWN, guid};
 use crate::win::user32::{Hwnd, input::SCREEN};
 
 use crate::win::{Env, Reply, state};
@@ -1286,11 +1287,9 @@ pub(super) fn wait_for_vertical_blank(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags
 const E_NOINTERFACE: u32 = 0x8000_4002;
 const E_FAIL: u32 = 0x8000_4005;
 /// IDirectDrawClipper の IID。
-const IID_CLIPPER: [u8; 16] = super::api::guid(0x6C14_DB85, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_CLIPPER: [u8; 16] = guid(0x6C14_DB85, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 /// IDirectDrawPalette の IID。
-const IID_PALETTE: [u8; 16] = super::api::guid(0x6C14_DB84, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
-/// IUnknown の IID。
-const IID_IUNKNOWN: [u8; 16] = super::api::guid(0, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
+const IID_PALETTE: [u8; 16] = guid(0x6C14_DB84, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;
 const DDERR_NOTFOUND: u32 = 0x8876_00ff;
 

@@ -399,6 +399,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         drawn: false,
         size_pending: placement.overlapped,
         caption_icons_asked: false,
+        deactivations: 0,
         shutdown_reason: false,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
@@ -554,7 +555,8 @@ pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd
 /// 篩型で絞らない: 整数を受け取らず返さない (状態を読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>) -> bool)]
 fn visible_shown(ctx: &mut Ctx<'_, '_, User>) -> bool {
-    let (focused, behind, active) = (ctx.dll().desktop.focused, ctx.dll().desktop.behind, ctx.dll().desktop.active);
+    let activation = &ctx.dll().desktop.activation;
+    let (focused, behind, active) = (activation.focused(), activation.behind(), activation.active());
     let process = ctx.core().process;
     let active = match active {
         None => super::shown::Active::None,

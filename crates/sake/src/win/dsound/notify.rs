@@ -1,7 +1,8 @@
 //! IDirectSoundNotify — 位置と停止の通知。
 
 use crate::win::cases::DsoundCase;
-use super::api::{DSERR_INVALIDCALL, DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dnew_object, dread, dretain, dwrite};
+use crate::win::ole32::com::IID_IUNKNOWN;
+use super::api::{DSERR_INVALIDCALL, DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDNOTIFY, dobject, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Notification};
 use crate::end::End;
 use crate::win::ctx::Ctx;
