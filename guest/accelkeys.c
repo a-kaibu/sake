@@ -8,9 +8,9 @@
  * - bits.*: 行の他の印、行とメッセージの上位のビット。
  * - ansi.*: 0x80 以上の文字を、W で作った表に A と W の関数で渡す。
  * - to.*: ウィンドウの種類ごとに受けたメッセージ (無効・最小化・マウスを捕まえたとき・ウィンドウでない値)。
- * - sys.*: システムメニューの番号。システムメニューのあるウィンドウとないウィンドウ。
+ * - sys.*: システムメニューの番号。システムメニューのあるウィンドウとないウィンドウ、メニューの行にも同じ番号があるとき。
  * - item.*: メニューの灰色と無効の項目、灰色のポップアップの中の項目。
- * メッセージのメニューのハンドルは名前 (bar・sub の番号・sys) で書く。各呼び出しの前に最後のエラーを 1234 にする。
+ * メッセージのメニューのハンドルは名前 (bar・sub の番号・sys・それを持つ sysbar) で書く。各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
 #include "user.h"
@@ -32,6 +32,8 @@ IMPORT HANDLE WINAPI LoadMenuA(HINSTANCE instance, LPCSTR name);
 IMPORT HANDLE WINAPI GetMenu(HWND hwnd);
 IMPORT HANDLE WINAPI GetSubMenu(HANDLE menu, int position);
 IMPORT HANDLE WINAPI GetSystemMenu(HWND hwnd, BOOL revert);
+IMPORT BOOL WINAPI SetMenu(HWND hwnd, HANDLE menu);
+IMPORT BOOL WINAPI EnableMenuItem(HANDLE menu, UINT item, UINT how);
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
 IMPORT HWND WINAPI SetCapture(HWND hwnd);
 IMPORT BOOL WINAPI ReleaseCapture(void);
@@ -53,6 +55,14 @@ static void put_menu(HWND hwnd, HANDLE value) {
     int i;
     if (value == system_menu) {
         put("sys");
+        return;
+    }
+    if (system_menu != NULL && GetSubMenu(value, 0) == system_menu) {
+        put("sysbar");
+        return;
+    }
+    if (bar == NULL) {
+        put("other");
         return;
     }
     if (value == bar) {
@@ -204,6 +214,15 @@ static void bits(HWND hwnd) {
     single("ansi.a.euro", TranslateAcceleratorA, hwnd, 0x00, 0x20AC, CHARACTER, 0x20AC);
     single("ansi.a.e9", TranslateAcceleratorA, hwnd, 0x00, 0xE9, CHARACTER, 0xE9);
     single("ansi.a.key.80", TranslateAcceleratorA, hwnd, 0x01, 0x80, KEYDOWN, 0x80);
+    single("ansi.a.pair", TranslateAcceleratorA, hwnd, 0x00, 0x3042, CHARACTER, 0xA082);
+    single("ansi.a.pair.high", TranslateAcceleratorA, hwnd, 0x00, 0x3042, SYSCHAR, 0x1234A082);
+    single("ansi.a.swapped", TranslateAcceleratorA, hwnd, 0x00, 0x3042, CHARACTER, 0x82A0);
+    single("ansi.a.lead.dot", TranslateAcceleratorA, hwnd, 0x00, 0x30FB, CHARACTER, 0x82);
+    single("ansi.a.lead.zero", TranslateAcceleratorA, hwnd, 0x00, 0, CHARACTER, 0x82);
+    single("ansi.a.lead.same", TranslateAcceleratorA, hwnd, 0x00, 0x82, CHARACTER, 0x82);
+    single("ansi.a.lead.quote", TranslateAcceleratorA, hwnd, 0x00, 0x201A, CHARACTER, 0x82);
+    single("ansi.a.kana", TranslateAcceleratorA, hwnd, 0x00, 0xFF71, CHARACTER, 0xB1);
+    single("ansi.w.kana", TranslateAcceleratorW, hwnd, 0x00, 0x3042, CHARACTER, 0x3042);
     single("ansi.w.80", TranslateAcceleratorW, hwnd, 0x00, 0x80, CHARACTER, 0x80);
     single("ansi.w.80.euro", TranslateAcceleratorW, hwnd, 0x00, 0x20AC, CHARACTER, 0x80);
     single("ansi.w.euro", TranslateAcceleratorW, hwnd, 0x00, 0x20AC, CHARACTER, 0x20AC);
@@ -292,7 +311,16 @@ void entry(void) {
     }
     system_menu = GetSystemMenu(menu, 0);
     shown("sys.menu.close", TranslateAcceleratorA, menu, 0xF060, 0x41);
-    system_menu = NULL;
+    line("sys.listed", (DWORD)SetMenu(menu, LoadMenuA(instance, "CLOSEBAR")));
+    shown("sys.listed.close", TranslateAcceleratorA, menu, 0xF060, 0x41);
+    system_menu = GetSystemMenu(plain, 0);
+    recording = 0;
+    line("sys.gray", (DWORD)EnableMenuItem(system_menu, 0xF060, 1));
+    shown("sys.gray.close", TranslateAcceleratorA, plain, 0xF060, 0x41);
+    EnableMenuItem(system_menu, 0xF060, 0);
+    SetCapture(bare);
+    shown("sys.captured.close", TranslateAcceleratorA, plain, 0xF060, 0x41);
+    ReleaseCapture();
     EnableWindow(plain, 0);
     shown("sys.disabled.close", TranslateAcceleratorA, plain, 0xF060, 0x41);
     EnableWindow(plain, 1);

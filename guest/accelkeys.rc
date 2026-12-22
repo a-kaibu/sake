@@ -1,4 +1,4 @@
-// guest/accelkeys.c の資源: 普通・灰色・無効の項目を最上段と、普通・灰色のポップアップの中に持つメニューの行。
+// guest/accelkeys.c の資源: 普通・灰色・無効の項目を最上段と、普通・灰色のポップアップの中に持つメニューの行と、システムメニューの SC_CLOSE と同じ番号の項目を持つメニューの行。
 #pragma code_page(65001)
 
 LANGUAGE 0, 0
@@ -24,4 +24,9 @@ BEGIN
             MENUITEM "Deep", 40
         END
     END
+END
+
+CLOSEBAR MENU
+BEGIN
+    MENUITEM "Quit", 0xF060
 END

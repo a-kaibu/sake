@@ -4,9 +4,9 @@
  *
  * 行は ACCEL の 6 バイトをそのまま書く (入れ物は 0xEE で埋めてから写す)。ハンドルの数値は書かず、NULL か、どれと同じかだけを
  * 書く。各呼び出しの前に最後のエラーを 1234 にする。
- * - make.*: 数が 0・負・NULL の行、表の終わりの印 0x80 の付いた行、同じ中身で二度作ったときのハンドル。
+ * - make.*: 数が 0・NULL の行、表の終わりの印 0x80 の付いた行、同じ中身で二度作ったときのハンドル。
  * - conv.*: 文字の行と仮想キーの行の 0x00 から 0x1FF のキーが、A で作って W で写す・W で作って A で写すと何になるか (変わる行だけ)。
- * - copy.*: 表でない値 (NULL・消した表・ウィンドウでない値)、NULL の入れ物、0 と負の数、行より小さい数と大きい数。
+ * - copy.*: 表でない値 (NULL・消した表・ウィンドウでない値)、NULL の入れ物、0、行より小さい数と大きい数。
  * - load.*: LoadAcceleratorsW の名前・番号・"#7"・無い名前と、LoadAcceleratorsA と同じハンドルか。
  * - drop.*: 作った表と、読んだ回数の違う資源の表を続けて消したときの答えと、その後も写せるか、もう一度読んだハンドル。
  */
@@ -118,15 +118,9 @@ static void made(void) {
     line("make.distinct", one != two);
     make("make.zero", ".a", CreateAcceleratorTableA, rows, 0);
     make("make.zero", ".w", CreateAcceleratorTableW, rows, 0);
-    make("make.minus", ".a", CreateAcceleratorTableA, rows, -1);
-    make("make.minus", ".w", CreateAcceleratorTableW, rows, -1);
-    make("make.least", ".a", CreateAcceleratorTableA, rows, (int)0x80000000u);
-    make("make.least", ".w", CreateAcceleratorTableW, rows, (int)0x80000000u);
     make("make.null.zero", ".a", CreateAcceleratorTableA, NULL, 0);
     make("make.null.zero", ".w", CreateAcceleratorTableW, NULL, 0);
     both("copy.zero", one, 0, 1);
-    both("copy.minus", one, -1, 1);
-    both("copy.least", one, (int)0x80000000u, 1);
     both("copy.two", one, 2, 3);
     both("copy.null", NULL, 8, 1);
     both("copy.value", (HANDLE)0x1234, 8, 1);
@@ -138,8 +132,6 @@ static void made(void) {
     answer("copy.query.many", ".a", (DWORD)CopyAcceleratorTableA(one, NULL, 3));
     SetLastError(MARK);
     answer("copy.query.many", ".w", (DWORD)CopyAcceleratorTableW(one, NULL, 3));
-    SetLastError(MARK);
-    answer("copy.query.minus", ".w", (DWORD)CopyAcceleratorTableW(one, NULL, -1));
     SetLastError(MARK);
     answer("copy.query.value", ".a", (DWORD)CopyAcceleratorTableA((HANDLE)0x1234, NULL, 0));
     SetLastError(MARK);

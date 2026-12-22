@@ -17,3 +17,6 @@ for name in pathlib.Path("scripts/ci/probe_window.txt").read_text().split():
     text = base64.b64encode(zlib.compress(p.stdout, 9)).decode()
     for i in range(0, len(text), 4000):
         print(f"DATA {name} {text[i:i + 4000]}")
+for c in "abcdefghijklmnopqr":
+    p = subprocess.run([str(O / "accelrisk.exe"), c], capture_output=True, timeout=120)
+    print("PROBE risk", c, hex(p.returncode & 0xffffffff), p.stdout.decode().split())
