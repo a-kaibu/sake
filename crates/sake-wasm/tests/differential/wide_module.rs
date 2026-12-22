@@ -126,7 +126,7 @@ impl<I: Arch<Word = u64, Cpu: Guest>> Loaded<I> {
     }
 
     /// `cpu` から実行量 `budget` で呼び、返った理由・命令の数・状態・メモリを返す。
-    fn call(&mut self, cpu: &I::Cpu, budget: u64) -> (Code, u64, I::Cpu, Flat) {
+    pub(super) fn call(&mut self, cpu: &I::Cpu, budget: u64) -> (Code, u64, I::Cpu, Flat) {
         self.state.write(&mut self.store, 0, I::encode(cpu, Bases { tlb: 0, region: REGION }).as_ref()).unwrap();
         let code = self.run.call(&mut self.store, budget.cast_signed()).unwrap();
         let code = Code::ALL.into_iter().find(|known| known.number() == code).expect("知っている理由");
@@ -144,7 +144,7 @@ impl<I: Arch<Word = u64, Cpu: Guest>> Loaded<I> {
 /// `block` の module を実行量 `budget` で動かし、同じ数の命令を実行した参照実行器と、返った理由・状態・メモリを比べる。返った
 /// 理由と、実行した命令の数を返す。
 pub(super) fn compare<I: Arch<Word = u64, Cpu: Guest>>(name: &str, loaded: &mut Loaded<I>, block: &Block<I>, case: &Case<I::Cpu>, budget: u64) -> (Code, u64) {
-    let (code, steps, mut cpu, mut ram) = loaded.call(&case.cpu, budget);
+    let (code, steps, cpu, ram) = loaded.call(&case.cpu, budget);
     let count = u64::try_from(block.steps.len()).unwrap();
     assert!(steps <= budget, "{name}: 実行量 {budget} を超えて {steps} 個");
     let mut expected_ram = case.ram.clone();
@@ -155,7 +155,7 @@ pub(super) fn compare<I: Arch<Word = u64, Cpu: Guest>>(name: &str, loaded: &mut 
     };
     same(&cpu, &ram, &expected.cpu, &expected_ram);
     match code {
-        Code::Interpret => assert!(!cpu.step(&mut ram), "{name}: 完了する命令の前で止まった"),
+        Code::Interpret => assert!(cpu.declines(&mut ram.clone()) || !{ cpu }.step(&mut ram.clone()), "{name}: 完了する命令の前で止まった"),
         Code::Short => assert!(steps.is_multiple_of(count) && cpu.pc() == block.start && budget.strict_sub(steps) < count, "{name}: 実行量が残っている"),
         Code::Next => assert!(expected.rewritten || steps.is_multiple_of(count), "{name}: 途中で返った"),
         Code::Budget | Code::Fault | Code::Trap => panic!("{name}: 作らない理由"),

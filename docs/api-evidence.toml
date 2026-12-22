@@ -490,6 +490,48 @@ kani = "comctl_flat_idle"
 domain = "版 6 か否かと二つの関数の全ての組"
 
 [[check]]
+apis = ["d2d1!D2D1ConvertColorSpace"]
+clauses = []
+kani = "d2d_channel_is_clamped"
+domain = "0 から 1 に収めることと端の値の全てのビットの並び。曲線の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1ConvertColorSpace"]
+clauses = []
+kani = "d2d_color_routes"
+domain = "全ての色空間の番号の組。曲線の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1InvertMatrix", "d2d1!D2D1IsMatrixInvertible"]
+clauses = []
+kani = "d2d_invertible_diagonals"
+domain = "対角の一つが 1 の対角行列の全て。他の行列の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1MakeRotateMatrix", "d2d1!D2D1Vec3Length"]
+clauses = []
+kani = "real_classes"
+domain = "値の種類と符号の全てのビットの並び"
+
+[[check]]
+apis = ["d2d1!D2D1MakeRotateMatrix"]
+clauses = []
+kani = "d2d_right_angles"
+domain = "直角の倍数の正弦と余弦。他の角の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1MakeSkewMatrix"]
+clauses = []
+kani = "d2d_leaning_fixes_its_center"
+domain = "原点の周りの全ての係数と、係数 0 の有限の全ての点。角からの係数の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1SinCos", "d2d1!D2D1Tan"]
+clauses = []
+kani = "real_plain_angles"
+domain = "計算せずに決まる角 (無限大・NaN・0) の判定と答えの全てのビットの並び。他の角の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!Direct3DCreate9"]
 clauses = []
 kani = "d3d9_versions"
@@ -916,6 +958,12 @@ kani = "dsound_algorithm_verdicts"
 domain = "DSBUFFERDESC の 3D の算法の扱い"
 
 [[check]]
+apis = ["dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_frame_len"
+domain = "バッファの長さの全域と再生できる形式のフレームの大きさ"
+
+[[check]]
 apis = ["dsound!IDirectSound::Initialize", "dsound!IDirectSound::Compact", "dsound!IDirectSound::GetCaps", "dsound!IDirectSound::GetSpeakerConfig", "dsound!IDirectSound::SetSpeakerConfig", "dsound!IDirectSound::SetCooperativeLevel", "dsound!IDirectSound::CreateSoundBuffer", "dsound!IDirectSound::DuplicateSoundBuffer"]
 clauses = []
 kani = "dsound_stage"
@@ -969,6 +1017,12 @@ apis = ["dsound!IDirectSoundBuffer::QueryInterface", "dsound!IDirectSound8::Veri
 clauses = []
 kani = "dsound_buffer8"
 domain = "IDirectSoundBuffer8 の表と照会"
+
+[[check]]
+apis = ["dsound!IDirectSoundBuffer::SetCurrentPosition", "dsound!IDirectSoundBuffer::GetCurrentPosition"]
+clauses = []
+kani = "dsound_frame_start"
+domain = "位置の全域と再生できる形式のフレームの大きさ"
 
 [[check]]
 apis = ["dsound!IDirectSoundBuffer::SetCurrentPosition", "dsound!IDirectSoundNotify::SetNotificationPositions"]
@@ -2474,6 +2528,12 @@ kani = "heap_block_rules"
 domain = "HeapAlloc・HeapReAlloc の容量の決め方 (全 u32) と受け付ける旗 (全 u32)。ブロックの置き場所、伸縮、写し、0 埋め、HEAP_GENERATE_EXCEPTIONS のヒープの失敗の扱いは heapcreate・heap の縦断試験。"
 
 [[check]]
+apis = ["kernel32!HeapCompact"]
+clauses = []
+kani = "heap_largest_free"
+domain = "空いた範囲四つと残りの全ての長さ。ヒープごとの空いた範囲の求め方と旗は heapcompact の縦断試験。"
+
+[[check]]
 apis = ["kernel32!HeapSetInformation"]
 clauses = []
 kani = "heap_set_information_steps"
@@ -3220,6 +3280,12 @@ kani = "oleaut_bstr_room"
 domain = "全ての長さ"
 
 [[check]]
+apis = ["quartz!IBasicAudio::put_Volume", "quartz!IBasicAudio::get_Volume", "quartz!IBasicAudio::put_Balance", "quartz!IBasicAudio::get_Balance"]
+clauses = []
+kani = "quartz_audio_answers"
+domain = "音楽の有無と、覚えた音量・頼む音量の全ての 32 ビットの値。"
+
+[[check]]
 apis = ["quartz!IFilterGraph::AddRef"]
 clauses = []
 kani = "ole_reference_added"
@@ -3230,6 +3296,30 @@ apis = ["quartz!IFilterGraph::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_data_lengths"
+domain = "状態のバイトに続くデータの長さの全ての値。"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_division_reads_every_word"
+domain = "一つの刻みの長さの全ての 16 ビットの値。"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_variable_numbers"
+domain = "MIDI の可変長の数の全ての五バイト。ファイルの読み込みと答えは graphmidi の縦断試験。"
+
+[[check]]
+apis = ["quartz!IMediaControl::Run", "quartz!IMediaControl::Pause", "quartz!IMediaControl::Stop", "quartz!IMediaControl::GetState", "quartz!IMediaEvent::WaitForCompletion"]
+clauses = []
+kani = "midi_playback_steps"
+domain = "長さ・今の所・時刻の全ての u64 と三つの状態からの一歩。最後のエラーと書く番地は graphmidi の縦断試験。"
 
 [[check]]
 apis = ["sake!ComboBoxProc", "sake!TabProc"]
@@ -4198,6 +4288,12 @@ apis = ["user32!GetWindowTextA", "user32!GetWindowTextW"]
 clauses = []
 kani = "user_title_count"
 domain = "全ての題名の長さと入れ物の大きさ"
+
+[[check]]
+apis = ["user32!GetWindowTextA"]
+clauses = []
+kani = "user_other_text_length"
+domain = "別のスレッドの題名の大きさと手続きの答えの全域"
 
 [[check]]
 apis = ["user32!GetWindowTextLengthA"]

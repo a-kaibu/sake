@@ -16,7 +16,7 @@ use crate::win::gdiplus::image::part::cut_image;
 use crate::win::gdiplus::image::{Image, share_image};
 use crate::win::gdiplus::matrix::Matrix;
 use crate::win::gdiplus::objects;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 /// 絵の筆の関数。
