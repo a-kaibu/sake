@@ -23,7 +23,7 @@ static const GUID CLASSES[] = {
     {0xe436ebb3, 0x524f, 0x11ce, {0x9f, 0x53, 0x00, 0x20, 0xaf, 0x0b, 0xa7, 0x70}},
 };
 static const char *const LABELS[] = {"dsound", "dsound8", "graph"};
-#define KEEPS_LOADED 2u
+#define RELEASES(which) ((which) != 2u)
 #define ENDING "commods: end\r\n"
 
 static const char *const NAMES[] = {
