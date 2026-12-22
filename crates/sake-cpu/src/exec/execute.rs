@@ -172,26 +172,9 @@ impl<B: Bus> Ctx<'_, B> {
                     }
                 }
             }
-            Op::Pushad => {
-                let esp = self.old.reg(Reg::Esp).wrapping_sub(32);
-                let mut bytes = [0; 32];
-                let order = [Reg::Edi, Reg::Esi, Reg::Ebp, Reg::Esp, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax];
-                for (chunk, reg) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(order) {
-                    *chunk = self.old.reg(reg).to_le_bytes();
-                }
-                self.next.set_reg(Reg::Esp, esp);
-                Done::store(Some(Store { addr: esp, bytes, len: 32, mask: u32::MAX }))
-            }
-            Op::Popad => {
-                let esp = self.old.reg(Reg::Esp);
-                let mut bytes = [0; 32];
-                self.bus.load(esp, &mut bytes).map_err(Exit::Fault)?;
-                let order = [Reg::Edi, Reg::Esi, Reg::Ebp, Reg::Esp, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax];
-                for (chunk, reg) in bytes.as_chunks::<4>().0.iter().zip(order) {
-                    self.next.set_reg(reg, u32::from_le_bytes(*chunk));
-                }
-                // 積んであった ESP は捨てる。
-                self.next.set_reg(Reg::Esp, esp.wrapping_add(32));
+            Op::Pushad { narrow } => Done::store(Some(self.push_all(narrow))),
+            Op::Popad { narrow } => {
+                self.pop_all(narrow)?;
                 Done::NOTHING
             }
             Op::Pushf { narrow: false } => Done::store(Some(self.push(self.old.flags.pushed()))),

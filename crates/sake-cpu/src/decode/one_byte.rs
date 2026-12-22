@@ -88,14 +88,8 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             prefixes.only_wide()?;
             Op::Pop { dst: Place::Reg(RegRef::full(Reg::from_bits(opcode))) }
         }
-        0x60 => {
-            prefixes.only_wide()?;
-            Op::Pushad
-        }
-        0x61 => {
-            prefixes.only_wide()?;
-            Op::Popad
-        }
+        0x60 => Op::Pushad { narrow: prefixes.narrow },
+        0x61 => Op::Popad { narrow: prefixes.narrow },
         0x68 => {
             prefixes.only_wide()?;
             Op::Push { src: Value::Imm(cur.u32()?) }

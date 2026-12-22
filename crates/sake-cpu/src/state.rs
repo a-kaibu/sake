@@ -127,6 +127,9 @@ impl Reg {
     /// 全てのレジスタ。番号の順。
     pub const ALL: [Reg; 8] = [Reg::Eax, Reg::Ecx, Reg::Edx, Reg::Ebx, Reg::Esp, Reg::Ebp, Reg::Esi, Reg::Edi];
 
+    /// PUSHA・PUSHAD が積んだレジスタの、低い番地からの順 (POPA・POPAD が下ろす順)。
+    pub const STACKED: [Reg; 8] = [Reg::Edi, Reg::Esi, Reg::Ebp, Reg::Esp, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax];
+
     /// 命令の中の番号の下位 3 ビットから決める。
     ///
     /// # 契約

@@ -419,6 +419,7 @@ sake-cpu::iced every_prefixed_two_byte_opcode_agrees_with_iced_at_every_length
 sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced
 sake-cpu::iced every_two_byte_start_agrees_with_iced
 sake-cpu::iced every_x87_encoding_is_decoded_or_invalid
+sake-cpu::iced flat_code_leaves_only_the_listed_word_instructions_unsupported
 sake-cpu::iced segmented_code_leaves_only_the_listed_instructions_unsupported
 sake-cpu::iced truncated_mmx_immediate_shift_rejects_memory_but_not_register
 sake-cpu::ieee approximations_stay_within_the_documented_error
@@ -452,6 +453,7 @@ sake-cpu::segmented contract::the_code_segment_picks_the_width_and_the_stack_seg
 sake-cpu::segmented contract::transaction_opcodes_are_invalid
 sake-cpu::segmented contract::user_code_cannot_touch_ports_or_the_interrupt_flag
 sake-cpu::segmented flat::flat_segments_behave_like_the_flat_interpreter
+sake-cpu::stack all_registers_push_and_pop_as_words
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
 sake-files::macos macos::a_directory_is_entered_through_its_descriptor
 sake-files::macos macos::a_failed_store_leaves_the_tables_whole

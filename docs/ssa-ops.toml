@@ -36,8 +36,8 @@ verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 
 [[unlifted]]
 kind = "PushPopAll"
-ops = "PUSHAD・POPAD"
-why = "参照実行器は 8 つのレジスタの 32 バイトを一つの書き込み (POPAD は一つの読み出し) として行い、ページを跨いで途中で失敗すれば何も書かない。SSA の作用の幅は 1・2・4 バイトだけで、命令の書き込みは最後に一つという約束なので、32 バイトの作用が要る"
+ops = "PUSHAD・POPAD (0x66 の PUSHA・POPA も)"
+why = "参照実行器は 8 つのレジスタの 32 バイト (PUSHA・POPA は 16 バイト) を一つの書き込み (POPAD は一つの読み出し) として行い、ページを跨いで途中で失敗すれば何も書かない。SSA の作用の幅は 1・2・4 バイトだけで、命令の書き込みは最後に一つという約束なので、それだけの幅の作用が要る"
 lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
 
