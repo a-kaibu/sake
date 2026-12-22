@@ -156,8 +156,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.memory — たどったリンクの読んだ時刻と、前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Address, Address, u32, Layout) -> Result<u32, Failure>)]
-    pub(super) fn stat(&mut self, from: u32, name: Address, out: Address, flags: u32, layout: Layout) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Address, Address, u32, Layout) -> Result<u64, Failure>)]
+    pub(super) fn stat(&mut self, from: u32, name: Address, out: Address, flags: u32, layout: Layout) -> Result<u64, Failure> {
         if flags & !FSTATAT_FLAGS != 0 {
             return Err(Errno::Invalid.into());
         }
@@ -175,8 +175,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, i32, Address, Layout) -> Result<u32, Failure>)]
-    pub(super) fn stat_open(&mut self, fd: i32, out: Address, layout: Layout) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, i32, Address, Layout) -> Result<u64, Failure>)]
+    pub(super) fn stat_open(&mut self, fd: i32, out: Address, layout: Layout) -> Result<u64, Failure> {
         let shape = self.shape_open(fd)?;
         self.tell(shape, out, layout)
     }
@@ -190,9 +190,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, Shape, Address, Layout) -> Result<u32, Failure>)]
-    fn tell(&mut self, shape: Shape, out: Address, layout: Layout) -> Result<u32, Failure> {
-        let mut put = |at: u32, bytes: &[u8]| -> Result<(), Failure> {
+    #[flux_rs::spec(fn(&mut Self, Shape, Address, Layout) -> Result<u64, Failure>)]
+    fn tell(&mut self, shape: Shape, out: Address, layout: Layout) -> Result<u64, Failure> {
+        let mut put = |at: u64, bytes: &[u8]| -> Result<(), Failure> {
             if self.memory.copy_out(out.wrapping_add(at), bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(()) }
         };
         let times = [shape.times.accessed, shape.times.modified, shape.times.changed].iter().flat_map(|time| [low(time.seconds.cast_unsigned()), time.nanos.to_le_bytes()]).collect::<Vec<_>>().concat();
@@ -226,8 +226,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.memory — たどったリンクの読んだ時刻と、前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32, Address) -> Result<u32, Failure>)]
-    pub(super) fn stat_extended(&mut self, from: u32, name: Address, flags: u32, mask: u32, out: Address) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32, Address) -> Result<u64, Failure>)]
+    pub(super) fn stat_extended(&mut self, from: u32, name: Address, flags: u32, mask: u32, out: Address) -> Result<u64, Failure> {
         if mask & RESERVED != 0 || flags & !STATX_FLAGS != 0 || flags & STATX_SYNC == STATX_SYNC {
             return Err(Errno::Invalid.into());
         }

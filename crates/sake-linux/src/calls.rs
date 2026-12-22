@@ -1,23 +1,27 @@
-//! i386 の Linux のシステムコール: `int 0x80` の EAX の番号と、EBX・ECX・EDX・ESI・EDI・EBP の引数。答えは EAX に戻り、
-//! 失敗は errno の負の数になる。
+//! Linux のシステムコールの意味。番号と引数をどのレジスタで受け、答えをどこへ戻すかは [`crate::machine`]、番号の表は
+//! [`numbers`] が持つ。番地と長さは 64 ビットで受け、構造体の中の `long` の幅は [`Abi`] で決まる。
 
+use std::ffi::CStr;
+
+use sake::guest::{host_len, len64};
 use sake::host::{Clock, Console, Control};
-use sake_cpu::{Cpu, Reg};
+use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_process::space::page_down;
 
+use crate::abi::Abi;
 use crate::disk::Disk;
-use crate::end::{Case, End, Signal, Unsupported};
+use crate::end::{End, Signal, Unsupported};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::Signals;
-use crate::segments::{RECORD, Reloaded, Segments, UserDesc};
 use crate::thread::Thread;
 
 mod control;
 mod files;
-mod numbers;
+pub mod numbers;
 mod poll;
 mod runtime;
 mod signal;
@@ -30,16 +34,12 @@ mod transfer;
 pub use self::numbers::FileCall;
 use self::time::Shape;
 
-/// 割り込みの番号 (`int 0x80`)。
-pub const VECTOR: u8 = 0x80;
 /// 名乗るカーネルの版 (uname の release)。システムコールの表の大きさ [`LAST_CALL`] もこの版のもの。
-pub const RELEASE: &str = "6.8.0";
-/// [`RELEASE`] の i386 の最後のシステムコールの番号。これより大きい番号は ENOSYS。
+pub const RELEASE: &CStr = c"6.8.0";
+/// [`RELEASE`] の最後のシステムコールの番号 (i386 と Arm64 で同じ)。これより大きい番号は ENOSYS。
 const LAST_CALL: u32 = 461;
 /// 一度に読み書きできる長さの上限 (MAX_RW_COUNT)。
 const TRANSFER_LIMIT: u32 = 0x7FFF_F000;
-/// set_robust_list の並びの頭の長さ (i386 の robust_list_head)。
-const ROBUST_HEAD: u32 = 12;
 /// uname の欄の長さ (終わりの 0 を含む)。
 const UTS_FIELD: usize = 65;
 
@@ -58,8 +58,10 @@ pub enum Call {
     WriteVector,
     /// brk。
     Break,
-    /// mmap2。
+    /// mmap2 (位置はページで数える)。
     Map,
+    /// mmap (位置はバイトで数える)。
+    MapBytes,
     /// munmap。
     Unmap,
     /// mprotect。
@@ -78,10 +80,6 @@ pub enum Call {
     User,
     /// getgid32・getegid32。
     Group,
-    /// set_thread_area。
-    SetThreadArea,
-    /// get_thread_area。
-    GetThreadArea,
     /// set_tid_address。
     ThreadAddress,
     /// set_robust_list。
@@ -90,6 +88,8 @@ pub enum Call {
     Control,
     /// poll。
     Poll,
+    /// ppoll。
+    PollFor,
     /// rt_sigaction。
     SignalAction,
     /// rt_sigprocmask。
@@ -106,9 +106,9 @@ pub enum Call {
     SetGroup,
     /// getrandom。
     Random,
-    /// getrlimit (値の上限が符号つきの 32 ビットの、古いもの)。
+    /// i386 の getrlimit (値の上限が符号つきの 32 ビットの、古いもの)。
     OldLimit,
-    /// ugetrlimit。
+    /// getrlimit (i386 では ugetrlimit)。
     Limit,
     /// prlimit64。
     Limits,
@@ -124,15 +124,15 @@ pub enum Call {
     Seconds,
     /// gettimeofday。
     TimeOfDay,
-    /// clock_gettime。
+    /// clock_gettime (時刻の欄は `long`)。
     Clock,
-    /// clock_gettime64。
+    /// i386 の clock_gettime64。
     Clock64,
     /// nanosleep。
     Sleep,
-    /// clock_nanosleep (32 ビットの時刻)。
+    /// clock_nanosleep (時刻の欄は `long`)。
     SleepClock,
-    /// clock_nanosleep_time64。
+    /// i386 の clock_nanosleep_time64。
     SleepClock64,
     /// getgroups (属する他のグループは無い)。
     Groups,
@@ -142,94 +142,39 @@ pub enum Call {
     File(FileCall),
 }
 
-impl Call {
-    /// 番号 `number` のシステムコール。
-    ///
-    /// # 契約
-    /// - 拒む: 実装していない番号なら `None`
-    /// - 後: i386 の番号 `number` のシステムコール @test(sort_orders_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-    #[must_use]
-    #[flux_rs::spec(fn(u32) -> Option<Call>)]
-    pub const fn numbered(number: u32) -> Option<Call> {
-        Some(match number {
-            1 | 252 => Call::Exit,
-            3 => Call::Read,
-            4 => Call::Write,
-            13 => Call::Seconds,
-            20 | 224 => Call::Process,
-            23 => Call::SetUser16,
-            24 | 49 => Call::User16,
-            36 => Call::Sync,
-            45 => Call::Break,
-            46 => Call::SetGroup16,
-            47 | 50 => Call::Group16,
-            54 => Call::Control,
-            64 => Call::Parent,
-            76 => Call::OldLimit,
-            78 => Call::TimeOfDay,
-            80 | 205 => Call::Groups,
-            91 => Call::Unmap,
-            122 => Call::Name,
-            125 => Call::Protect,
-            145 => Call::ReadVector,
-            146 => Call::WriteVector,
-            162 => Call::Sleep,
-            168 => Call::Poll,
-            172 => Call::ProcessControl,
-            174 => Call::SignalAction,
-            175 => Call::SignalMask,
-            186 => Call::SignalStack,
-            187 => Call::SendFile,
-            191 => Call::Limit,
-            192 => Call::Map,
-            199 | 201 => Call::User,
-            200 | 202 => Call::Group,
-            213 => Call::SetUser,
-            214 => Call::SetGroup,
-            239 => Call::SendFile64,
-            243 => Call::SetThreadArea,
-            244 => Call::GetThreadArea,
-            258 => Call::ThreadAddress,
-            265 => Call::Clock,
-            267 => Call::SleepClock,
-            311 => Call::RobustList,
-            340 => Call::Limits,
-            355 => Call::Random,
-            386 => Call::Restartable,
-            403 => Call::Clock64,
-            407 => Call::SleepClock64,
-            _ => match FileCall::numbered(number) {
-                Some(call) => Call::File(call),
-                None => return None,
-            },
-        })
-    }
+/// 命令がカーネルに求めること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Request {
+    /// 番号。
+    pub number: u32,
+    /// 引数。32 ビットのプロセスでは、上の半分は 0。
+    pub arguments: [u64; 6],
+    /// 呼んだスレッドのスタックポインタ。
+    pub pointer: u64,
 }
 
 /// システムコールを処理した結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// 答えを書いて続ける。
-    Continue,
+    /// 答えをレジスタへ戻して続ける。失敗なら errno の負の数。
+    Answer(u64),
     /// プロセスが終わる。値は終了コード。
     Exit(u8),
     /// 捕まえられないシグナルで終わる。
     Killed(Signal),
 }
 
-/// 答えの EAX。
+/// レジスタへ戻す答え。
 ///
 /// # 契約
 /// - 後: 成功なら値、失敗なら errno の負の数 @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
 ///
 /// 篩型で絞らない: 答えはどの値でも (そのまま渡すだけ)
-#[flux_rs::spec(fn(Result<u32, Errno>) -> u32)]
-const fn answer(result: Result<u32, Errno>) -> u32 {
+#[flux_rs::spec(fn(Result<u64, Errno>) -> u64)]
+fn answer(result: Result<u64, Errno>) -> u64 {
     match result {
         Ok(value) => value,
-        Err(error) => error.number().wrapping_neg(),
+        Err(error) => u64::from(error.number()).wrapping_neg(),
     }
 }
 
@@ -254,13 +199,26 @@ const fn widen(id: u32) -> u32 {
     if low == 0xFFFF { u32::MAX } else { low }
 }
 
-/// ゲストの番地と長さ。
-type Address = u32;
+/// ゲストの番地。
+type Address = u64;
 /// 読み書きするゲストの範囲 (先頭と長さ)。
-type Piece = (Address, Address);
+type Piece = (u64, u64);
+
+/// 一度に読み書きする長さ。
+///
+/// # 契約
+/// - 後: `len` と、一度に読み書きできる上限の、小さい方 @test(sake-linux calls::tests::transfers_are_cut_at_the_limit)
+///
+/// 篩型で絞らない: 長さはどの値でも (ゲストが決める)
+#[flux_rs::spec(fn(u64) -> usize)]
+fn transfer(len: u64) -> usize {
+    host_len(low32(len.min(u64::from(TRANSFER_LIMIT))))
+}
 
 /// システムコールが使うもの。
 pub(crate) struct Service<'a, R, H, I, S> {
+    /// 実行ファイルの種類。
+    pub abi: Abi,
     /// ゲストのメモリ。
     pub memory: &'a mut ProcessMemory<R>,
     /// ホスト。
@@ -271,147 +229,111 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub disk: &'a mut Disk<S>,
     /// スレッドが自分について持つもの。
     pub thread: &'a mut Thread,
-    /// スレッドの記述子。
-    pub segments: &'a mut Segments,
     /// シグナルの設定。
     pub signals: &'a mut Signals,
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
-    /// `cpu` の求めるシステムコールを処理し、答えを EAX に書く。
+    /// `request` のシステムコールを処理する。
     ///
     /// # 契約
     /// - 拒む: 実装していない番号と扱わない使い方は `Unsupported`、ホストか kome の失敗なら `End`
-    /// - 後: 終わるシステムコールなら終了コード、他は EAX に答えを書いて続ける @test(sort_orders_like_linux)
-    /// - 変える: cpu, self.disk, self.host, self.input, self.memory, self.segments, self.signals, self.thread
-    /// - 失敗: 変えうる cpu, self.disk, self.host, self.input, self.memory, self.segments, self.signals, self.thread — 処理の途中で止まる @test(sake-linux::run unknown_calls_stop_with_their_number)
-    pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
-        let number = cpu.reg(Reg::Eax);
-        let [first, second, third, fourth, fifth] = [Reg::Ebx, Reg::Ecx, Reg::Edx, Reg::Esi, Reg::Edi].map(|reg| cpu.reg(reg));
-        let Some(call) = Call::numbered(number) else {
-            if number > LAST_CALL {
-                cpu.set_reg(Reg::Eax, answer(Err(Errno::NoCall)));
-                return Ok(Outcome::Continue);
-            }
-            return Err(End::Unsupported(Unsupported::Call(number)));
+    /// - 後: 終わるシステムコールなら終了コード、他はレジスタへ戻す答え @test(sort_orders_like_linux)
+    /// - 変える: self.disk, self.host, self.input, self.memory, self.signals, self.thread
+    /// - 失敗: 変えうる self.disk, self.host, self.input, self.memory, self.signals, self.thread — 処理の途中で止まる @test(sake-linux::run unknown_calls_stop_with_their_number)
+    pub fn call(&mut self, request: &Request) -> Result<Outcome, End> {
+        let number = request.number;
+        let Some(call) = numbers::numbered(self.abi, number) else {
+            return if number > LAST_CALL { Ok(Outcome::Answer(answer(Err(Errno::NoCall)))) } else { Err(End::Unsupported(Unsupported::Call(number))) };
         };
-        let result = match call {
+        settle(number, self.perform(call, request))
+    }
+
+    /// システムコール `call` を行う。
+    ///
+    /// # 契約
+    /// - 拒む: Linux が断れば errno、扱わない使い方なら `Unsupported`、ホストか kome の失敗なら `End`
+    /// - 後: 終わるシステムコールなら終了コード、他は成功の答え @test(sort_orders_like_linux)
+    /// - 変える: self.disk, self.host, self.input, self.memory, self.signals, self.thread
+    /// - 失敗: 変えうる self.disk, self.host, self.input, self.memory, self.signals, self.thread — 処理の途中で止まる
+    fn perform(&mut self, call: Call, request: &Request) -> Result<Outcome, Failure> {
+        // 番地・長さ・位置は 64 ビットのまま、C の int・unsigned int の引数は下の 32 ビットだけを見る。
+        let [first, second, third, fourth, fifth, sixth] = request.arguments;
+        let [first32, second32, third32, fourth32, fifth32, _] = request.arguments.map(low32);
+        match call {
             Call::Exit => {
-                let [code, ..] = first.to_le_bytes();
+                let [code, ..] = first32.to_le_bytes();
                 return Ok(Outcome::Exit(code));
             }
-            Call::Read => self.read(first, &[(second, third)]),
-            Call::ReadVector => self.read_vector(first, second, third),
-            Call::Write => self.write(first, &[(second, third)]),
-            Call::WriteVector => self.pieces(first, second, third).and_then(|pieces| self.write(first, &pieces)),
+            Call::Read => self.read(first32, &[(second, third)]),
+            Call::ReadVector => self.read_vector(first32, second, third),
+            Call::Write => self.write(first32, &[(second, third)]),
+            Call::WriteVector => self.pieces(first32, second, third).and_then(|pieces| self.write(first32, &pieces)),
             Call::Break => self.memory.set_break(first).map_err(Failure::End),
             Call::Map => {
-                let file = self.mappable(fifth);
-                self.memory.map(first, second, third, fourth, file)
+                let file = self.mappable(fifth32);
+                self.memory.map(first, second, third32, fourth32, file)
+            }
+            Call::MapBytes => {
+                let file = self.mappable(fifth32);
+                if page_down(sixth) == sixth { self.memory.map(first, second, third32, fourth32, file) } else { Err(Errno::Invalid.into()) }
             }
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
             Call::Name => self.name(first),
             // set_tid_address の答えもスレッドの番号。覚えた番地に 0 を書くのは、同じメモリを使う他のスレッドが残っているときだけ (スレッドは一つ)。
-            Call::Process | Call::ThreadAddress => Ok(self.thread.identity().process),
-            Call::Parent => Ok(self.thread.identity().parent),
-            Call::User16 => Ok(narrow(self.thread.identity().user)),
-            Call::Group16 => Ok(narrow(self.thread.identity().group)),
-            Call::User => Ok(self.thread.identity().user),
-            Call::Group => Ok(self.thread.identity().group),
-            Call::SetThreadArea => self.set_thread_area(cpu, first),
-            Call::GetThreadArea => self.get_thread_area(first),
-            // 並びは、プロセスの外と分け合うメモリの鍵を、持ち主が終わったと印すために読まれる (分け合うメモリは無い)。
-            Call::RobustList => if second == ROBUST_HEAD { Ok(0) } else { Err(Errno::Invalid.into()) },
-            Call::Control => self.device_control(first, second, third),
-            Call::Poll => self.poll(first, second, third),
-            Call::SignalAction => self.signal_action(first, second, third, fourth),
-            Call::SignalMask => self.signal_mask(first, second, third, fourth),
-            Call::SignalStack => self.signal_stack(cpu.reg(Reg::Esp), first, second),
-            Call::SetUser16 => self.thread.set_user(widen(first)).map_err(Failure::from),
-            Call::SetGroup16 => self.thread.set_group(widen(first)).map_err(Failure::from),
-            Call::SetUser => self.thread.set_user(first).map_err(Failure::from),
-            Call::SetGroup => self.thread.set_group(first).map_err(Failure::from),
-            Call::Random => self.random(first, second, third),
-            Call::OldLimit => self.limit(first, second, i32::MAX.cast_unsigned()),
-            Call::Limit => self.limit(first, second, u32::MAX),
-            Call::Limits => self.limits(first, second, third, fourth),
-            Call::ProcessControl => self.process_control(first, second),
-            Call::Restartable => match self.restartable(first, second, third, fourth) {
-                Ok(Outcome::Continue) => Ok(0),
-                Ok(end @ (Outcome::Exit(_) | Outcome::Killed(_))) => return Ok(end),
-                Err(failure) => Err(failure),
-            },
-            Call::SendFile => self.send_file(first, second, third, fourth, false),
-            Call::SendFile64 => self.send_file(first, second, third, fourth, true),
+            Call::Process | Call::ThreadAddress => Ok(self.thread.identity().process.into()),
+            Call::Parent => Ok(self.thread.identity().parent.into()),
+            Call::User16 => Ok(narrow(self.thread.identity().user).into()),
+            Call::Group16 => Ok(narrow(self.thread.identity().group).into()),
+            Call::User => Ok(self.thread.identity().user.into()),
+            Call::Group => Ok(self.thread.identity().group.into()),
+            // 並び (三つの long の頭) は、プロセスの外と分け合うメモリの鍵を、持ち主が終わったと印すために読まれる (分け合うメモリは無い)。
+            Call::RobustList => if second == len64(self.abi.word()).saturating_mul(3) { Ok(0) } else { Err(Errno::Invalid.into()) },
+            Call::Control => self.device_control(first32, second32, third),
+            Call::Poll => self.poll(first, second32, third32),
+            Call::PollFor => self.poll_for(first, second32, third, fourth, fifth),
+            Call::SignalAction => self.signal_action(first32, second, third, fourth),
+            Call::SignalMask => self.signal_mask(first32, second, third, fourth),
+            Call::SignalStack => self.signal_stack(request.pointer, first, second),
+            Call::SetUser16 => self.thread.set_user(widen(first32)).map_err(Failure::from),
+            Call::SetGroup16 => self.thread.set_group(widen(first32)).map_err(Failure::from),
+            Call::SetUser => self.thread.set_user(first32).map_err(Failure::from),
+            Call::SetGroup => self.thread.set_group(first32).map_err(Failure::from),
+            Call::Random => self.random(first, second, third32),
+            Call::OldLimit => self.limit(first32, second, i32::MAX.cast_unsigned().into()),
+            Call::Limit => self.limit(first32, second, self.abi.width().last().get()),
+            Call::Limits => self.limits(first32, second32, third, fourth),
+            Call::ProcessControl => self.process_control(first32, second),
+            Call::Restartable => return self.restartable(first, second32, third32, fourth32),
+            Call::SendFile => self.send_file(first32, second32, third, fourth, false),
+            Call::SendFile64 => self.send_file(first32, second32, third, fourth, true),
             Call::Seconds => self.seconds(first),
             Call::TimeOfDay => self.time_of_day(first, second),
-            Call::Clock => self.clock(first, second, Shape::Narrow),
-            Call::Clock64 => self.clock(first, second, Shape::Wide),
-            Call::Sleep => self.sleep(1, 0, first, Shape::Narrow),
-            Call::SleepClock => self.sleep(first, second, third, Shape::Narrow),
-            Call::SleepClock64 => self.sleep(first, second, third, Shape::Wide),
-            Call::Groups => if first.cast_signed() < 0 { Err(Errno::Invalid.into()) } else { Ok(0) },
+            Call::Clock => self.clock(first32, second, Shape::Long),
+            Call::Clock64 => self.clock(first32, second, Shape::Wide),
+            Call::Sleep => self.sleep(1, 0, first, Shape::Long),
+            Call::SleepClock => self.sleep(first32, second32, third, Shape::Long),
+            Call::SleepClock64 => self.sleep(first32, second32, third, Shape::Wide),
+            Call::Groups => if first32.cast_signed() < 0 { Err(Errno::Invalid.into()) } else { Ok(0) },
             Call::Sync => Ok(0),
             Call::File(call) => self.file(call, [first, second, third, fourth, fifth]),
-        };
-        let result = match result {
-            Ok(value) => Ok(value),
-            Err(Failure::Errno(error)) => Err(error),
-            Err(Failure::Unsupported(case)) => return Err(End::Unsupported(Unsupported::Use { call: number, case })),
-            Err(Failure::End(end)) => return Err(end),
-            Err(Failure::Killed(signal)) => return Ok(Outcome::Killed(signal)),
-        };
-        cpu.set_reg(Reg::Eax, answer(result));
-        Ok(Outcome::Continue)
+        }.map(Outcome::Answer)
     }
 
-    /// set_thread_area(2)。
+    /// 範囲の全てが利用者の番地に収まることを、写す前に確かめる。
     ///
     /// # 契約
-    /// - 拒む: 読めない番地か、選んだ番号を書けない番地なら EFAULT。記述子が正しくないか番号が範囲の外なら EINVAL、空きが無ければ ESRCH。読み直したセグメントが番地の全てを同じに読み書きできなければ扱わない使い方
-    /// - 後: `at` の user_desc の記述子を書く。番号が -1 なら空きを選んで `at` へ書く @test(thread_areas_match_linux)
-    /// - 変える: cpu, self.memory, self.segments
-    /// - 失敗: 変えうる cpu, self.memory, self.segments — スタックを伸ばすか番号を書いた後で断り、記述子を書いた後で止まる
+    /// - 拒む: 終わりを越える範囲があれば EFAULT
+    /// - 後: `pieces` のどれも利用者の番地に収まる @test(sake-linux::arm64 arm64::programs_end_like_linux)
     ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, &mut Cpu, u32) -> Result<u32, Failure>)]
-    fn set_thread_area(&mut self, cpu: &mut Cpu, at: u32) -> Result<u32, Failure> {
-        let mut bytes = [0; RECORD];
-        if self.memory.copy_in(at, &mut bytes)? < RECORD {
-            return Err(Errno::BadAddress.into());
-        }
-        let desc = UserDesc::read(&bytes);
-        let entry = self.segments.choose(desc)?;
-        if entry != desc.entry && self.memory.copy_out(at, &entry.to_le_bytes())? < 4 {
-            return Err(Errno::BadAddress.into());
-        }
-        match self.segments.write(cpu, entry, desc)? {
-            Reloaded::Whole => Ok(0),
-            Reloaded::Partial => Err(Failure::Unsupported(Case::PartialSegment)),
-        }
+    /// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
+    #[flux_rs::spec(fn(&Self, &[Piece]) -> Result<(), Errno>)]
+    fn reach(&self, pieces: &[Piece]) -> Result<(), Errno> {
+        if pieces.iter().all(|(start, len)| self.abi.reaches(*start, *len)) { Ok(()) } else { Err(Errno::BadAddress) }
     }
 
-    /// get_thread_area(2)。
-    ///
-    /// # 契約
-    /// - 拒む: 番号を読めないか答えを書けない番地なら EFAULT、番号が範囲の外なら EINVAL
-    /// - 後: `at` の番号の記述子を `at` へ書く @test(thread_areas_match_linux)
-    /// - 変える: self.memory
-    /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Failure>)]
-    fn get_thread_area(&mut self, at: u32) -> Result<u32, Failure> {
-        let mut entry = [0; 4];
-        if self.memory.copy_in(at, &mut entry)? < entry.len() {
-            return Err(Errno::BadAddress.into());
-        }
-        let desc = self.segments.read(u32::from_le_bytes(entry))?;
-        if self.memory.copy_out(at, &desc.bytes())? < RECORD { Err(Errno::BadAddress.into()) } else { Ok(0) }
-    }
-
-    /// uname(2)。`setarch i386` と同じく、機械の名前は i686。
+    /// uname(2)。機械の名前は AT_PLATFORM と同じ (i386 では `setarch i386` と同じく i686)。
     ///
     /// # 契約
     /// - 拒む: 書けない番地なら EFAULT
@@ -420,15 +342,33 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Failure>)]
-    fn name(&mut self, at: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, Failure>)]
+    fn name(&mut self, at: u64) -> Result<u64, Failure> {
         let mut names = Vec::with_capacity(UTS_FIELD.saturating_mul(6));
-        for name in ["Linux", "sake", RELEASE, "#1 SMP", "i686", "(none)"] {
+        for name in [c"Linux", c"sake", RELEASE, c"#1 SMP", self.abi.platform(), c"(none)"] {
             let end = names.len().saturating_add(UTS_FIELD);
-            names.extend_from_slice(name.as_bytes());
+            names.extend_from_slice(name.to_bytes());
             names.resize(end, 0);
         }
         if self.memory.copy_out(at, &names)? < names.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
+    }
+}
+
+/// システムコール `number` の結果を、命令へ戻す形にする。
+///
+/// # 契約
+/// - 拒む: 扱わない使い方なら `Unsupported::Use`、ホストか kome の失敗なら `End`
+/// - 後: 失敗なら errno の負の数の答え、シグナルを送ったならその終わり、他は `result` @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
+///
+/// 篩型で絞らない: 番号はどの値でも (そのまま渡すだけ)
+#[flux_rs::spec(fn(u32, Result<Outcome, Failure>) -> Result<Outcome, End>)]
+pub(crate) fn settle(number: u32, result: Result<Outcome, Failure>) -> Result<Outcome, End> {
+    match result {
+        Ok(outcome) => Ok(outcome),
+        Err(Failure::Errno(error)) => Ok(Outcome::Answer(answer(Err(error)))),
+        Err(Failure::Unsupported(case)) => Err(End::Unsupported(Unsupported::Use { call: number, case })),
+        Err(Failure::End(end)) => Err(end),
+        Err(Failure::Killed(signal)) => Ok(Outcome::Killed(signal)),
     }
 }
 
@@ -441,9 +381,14 @@ mod tests {
         // 本物の Linux の番号 (asm-generic/errno-base.h・errno.h)。
         let numbers = [(Errno::NotPermitted, 1), (Errno::NoProcess, 3), (Errno::BadDescriptor, 9), (Errno::NoMemory, 12), (Errno::Access, 13), (Errno::BadAddress, 14), (Errno::Busy, 16), (Errno::Exists, 17), (Errno::NoDevice, 19), (Errno::Invalid, 22), (Errno::NotTerminal, 25), (Errno::NotSeekable, 29), (Errno::NoCall, 38), (Errno::NoEntry, 2), (Errno::Io, 5), (Errno::NothingThere, 6), (Errno::Again, 11), (Errno::NotDirectory, 20), (Errno::IsDirectory, 21), (Errno::TooManyOpen, 24), (Errno::TooLarge, 27), (Errno::NoSpace, 28), (Errno::NoReader, 32), (Errno::Range, 34), (Errno::TooLong, 36), (Errno::NotEmpty, 39), (Errno::TooManyLinks, 40), (Errno::Overflow, 75)];
         for (error, number) in numbers {
-            assert_eq!(answer(Err(error)), 0u32.wrapping_sub(number));
+            assert_eq!(answer(Err(error)), 0u64.wrapping_sub(number));
         }
         assert_eq!(answer(Ok(5)), 5);
+    }
+
+    #[test]
+    fn transfers_are_cut_at_the_limit() {
+        assert_eq!([0, 5, 0x7FFF_EFFF, 0x7FFF_F000, 0x1_0000_0001, u64::MAX].map(transfer), [0, 5, 0x7FFF_EFFF, 0x7FFF_F000, 0x7FFF_F000, 0x7FFF_F000]);
     }
 
     #[test]

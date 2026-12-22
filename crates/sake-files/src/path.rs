@@ -1,6 +1,6 @@
 //! 名前への操作。
 
-use crate::open::place;
+use crate::open::{place, stored};
 use crate::shown::Stat;
 use crate::store::Store;
 use crate::table::Target;
@@ -386,7 +386,7 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 拒む: 負の長さなら `Refusal::Invalid`、無いか、ディレクトリか、書く権限が無ければ `Refusal`
-    /// - 後: 長さは `size` で、伸びた所は 0 @test(every_case_answers_as_macos_did)
+    /// - 後: 長さは `size` で、伸びた所は 0 @test(every_case_answers_as_macos_did) @test(resizing_to_the_same_length_matches_linux)
     /// - 変える: self.store, self.tree
     /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗のときと、Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     /// - 順序: 負の長さを、名前より先に断る @test(every_case_answers_as_macos_did)
@@ -400,7 +400,9 @@ impl<S: Store> Files<S> {
             return Err(Refusal::IsDirectory.into());
         }
         self.tree.permit(id, self.identity, WRITE)?;
-        self.cut(id, size)
+        // (Linux の tmpfs は、名前で呼ばれて長さが同じなら、捨てる内容を置いていなければ時刻を残さない)
+        let kept = self.store.size(id.get()).map_err(stored)? == size && self.store.held(id.get()).map_err(stored)? == 0;
+        if self.rules.manner == Manner::Linux && kept { self.disown(id) } else { self.cut(id, size) }
     }
 
     /// 名前を変える。

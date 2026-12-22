@@ -5,7 +5,7 @@ use sake::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 
-use crate::calls::time::{Pair, SECOND, Shape, narrow_pair, since_1970, wide_pair};
+use crate::calls::time::{Pair, SECOND, Shape, since_1970};
 use crate::calls::{Address, Service};
 use crate::end::Case;
 use crate::errno::Errno;
@@ -24,7 +24,6 @@ const UNTIL: u32 = 1;
 /// 篩型で絞らない: 組はどの値でも (ゲストが決める)
 #[flux_rs::spec(fn(Pair) -> Result<u64, Errno>)]
 fn span((seconds, nanos): Pair) -> Result<u64, Errno> {
-    let nanos = u64::from(nanos);
     let seconds = u64::try_from(seconds).map_err(|_| Errno::Invalid)?;
     if nanos < SECOND { Ok(seconds.saturating_mul(SECOND).saturating_add(nanos)) } else { Err(Errno::Invalid) }
 }
@@ -39,8 +38,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, Address, Shape) -> Result<u32, Failure>)]
-    pub(super) fn sleep(&mut self, clock: u32, flags: u32, at: Address, shape: Shape) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, u32, Address, Shape) -> Result<u64, Failure>)]
+    pub(super) fn sleep(&mut self, clock: u32, flags: u32, at: Address, shape: Shape) -> Result<u64, Failure> {
         match clock {
             0 | 1 | 7 | 8 | 9 | 11 => {}
             // 調整の無いものと粗いもの、スレッドの使った CPU の時間。
@@ -48,23 +47,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             2 | 0x8000_0000.. => return Err(Failure::Unsupported(Case::OtherClock)),
             _ => return Err(Errno::Invalid.into()),
         }
-        let pair = match shape {
-            Shape::Narrow => {
-                let mut bytes = [0; 8];
-                if self.memory.copy_in(at, &mut bytes)? < bytes.len() {
-                    return Err(Errno::BadAddress.into());
-                }
-                narrow_pair(bytes)
-            }
-            Shape::Wide => {
-                let mut bytes = [0; 16];
-                if self.memory.copy_in(at, &mut bytes)? < bytes.len() {
-                    return Err(Errno::BadAddress.into());
-                }
-                wide_pair(bytes)
-            }
-        };
-        let asked = span(pair)?;
+        let bytes = self.given(at, shape.size(self.abi))?.ok_or(Errno::BadAddress)?;
+        let asked = span(shape.pair(self.abi, &bytes))?;
         // (目覚ましの付く時計は、電池で動く時計のある機械だけが待てる)
         if clock == 8 || clock == 9 {
             return Err(Errno::NotSupported.into());

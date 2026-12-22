@@ -1,0 +1,609 @@
+d3d9rule: start
+loop_vs20
+ begin=0x00000000
+ end=0x00000000
+loop_only_write
+ begin=0x00000000
+ end=0x00000000
+loop_later_write
+ begin=0x00000000
+ end=0x00000000
+loop_constant
+ begin=0x00000000
+ end=0x00000000
+loop_range
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002aa context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000169 context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+ end=0x80004005
+loop_nested
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00010002 id=0x0000035e context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 1 for target (vs_2_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+loop_unopened
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000346 context=0x00000001 'endrep' instruction does not match up to a 'rep'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+loop_unclosed
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000038b context=0x00000001 End of shader reached and 'rep' construct was not completed with a 'endrep'. 
+ end=0x80004005
+defi_late
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002da context=0x00000001 def or dcl instructions must appear before other instructions.
+ end=0x80004005
+defi_twice
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000257 context=0x00000001 i0 already def'd in the shader. 
+ end=0x80004005
+defi_vs11
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000013a context=0x00000001 Instruction not supported by version vs_1_1 shader.
+ end=0x80004005
+defi_range
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003dc context=0x00000001 Invalid constant integer (i#) register num: 16. Max allowed is 15.
+ end=0x80004005
+defi_then_def
+ begin=0x00000000
+ end=0x00000000
+lrp_vs20
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x000001c8 context=0x00000001 Dest register for LRP cannot be the same as first or third source register.
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x000001c8 context=0x00000001 Dest register for LRP cannot be the same as first or third source register.
+ end=0x80004005
+saturate_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000002 id=0x00000133 context=0x00000001 Reserved bit(s) set in destination parameter token!  Aborting validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+modulate_ps11
+ begin=0x00000000
+ end=0x00000000
+late_tex_ps11
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000037 context=0x00000001 Cannot use tex* instruction after non-tex* instruction.
+ end=0x80004005
+unread_ps11
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000024 context=0x00000001 Read of uninitialized components(*) in t0: *r/0 *g/1 *b/2 *a/3
+ end=0x80004005
+silent_ps11
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000005a context=0x00000001 r0 must be written by shader. Uninitialized components(*): *r/0 *g/1 *b/2 *a/3
+ end=0x80004005
+stage_ps11
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000026 context=0x00000001 Invalid dest reg num: 4. Max allowed for this reg type is 3.
+ end=0x80004005
+partial_ps11
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000005a context=0x00000001 r0 must be written by shader. Uninitialized component(*): r/0 g/1 b/2 *a/3
+ end=0x80004005
+wide_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000027 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_0 pixel shader.
+ end=0x80004005
+swizzle_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000000ca context=0x00000001 (Source param) Invalid source selector: .rrgg/xxyy. The only available source swizzles in this shader version are: .rgba/xyzw (same as not specifying swizzle), .r/x, .g/y, .b/z, .a/w, .gbra/yzxw, .brga/zxyw and .abgr/wzyx. 
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x000000ca context=0x00000001 (Source param) Invalid source selector: .grba/yxzw. The only available source swizzles in this shader version are: .rgba/xyzw (same as not specifying swizzle), .r/x, .g/y, .b/z, .a/w, .gbra/yzxw, .brga/zxyw and .abgr/wzyx. 
+ end=0x80004005
+coordinates_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000000d4 context=0x00000001 2 different input (v#) or texture (t#) registers read by instruction.  Max. different input/texture registers readable per instruction is 1.
+ end=0x80004005
+constants_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000000d5 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1.(There is one exception: this rule does not apply to the SINCOS macro instruction.)
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x0000040e context=0x00000001 3 constant registers (c#) read by instruction.  Max. constant registers readable per instruction (even if they are the same) is 2.  This is in addition to the read port limit of 1 for constants, which restricts how many *different* constants can be read. (There is one exception: none of this applies to the SINCOS macro instruction.)
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000000d5 context=0x00000001 3 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1.(There is one exception: this rule does not apply to the SINCOS macro instruction.)
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000040e context=0x00000001 3 constant registers (c#) read by instruction.  Max. constant registers readable per instruction (even if they are the same) is 2.  This is in addition to the read port limit of 1 for constants, which restricts how many *different* constants can be read. (There is one exception: none of this applies to the SINCOS macro instruction.)
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000040e context=0x00000001 3 constant registers (c#) read by instruction.  Max. constant registers readable per instruction (even if they are the same) is 2.  This is in addition to the read port limit of 1 for constants, which restricts how many *different* constants can be read. (There is one exception: none of this applies to the SINCOS macro instruction.)
+ end=0x80004005
+scalar_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000001a6 context=0x00000001 (Source param) rcp requires replicate swizzle for this parameter in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+dependent_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+ end=0x80004005
+chain_ps20
+ begin=0x00000000
+ end=0x00000000
+output_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000196 context=0x00000001 oCn registers may only be written using the mov instruction.
+  report file=(null) line=0x00000000 flags=0x00000006 id=0x00000195 context=0x00000001 Pixel shader must minimally write to oC0 (with a mov instruction).
+ end=0x80004005
+partial_output_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x0000019a context=0x00000001 Write to oCn register must use full writemask (equivalent to not specifying writemask at all).
+ end=0x80004005
+saturate_output_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000200 context=0x00000001 Write to oCn register cannot use _sat instruction modifier.
+ end=0x80004005
+swizzle_output_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000198 context=0x00000001 Source parameter for instruction writing to oCn cannot use swizzles.
+ end=0x80004005
+read_output_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000000c7 context=0x00000001 (Source param) Invalid source register type for instruction.
+ end=0x80004005
+same_target_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002fd context=0x00000001 Dest register for LRP cannot be the same as first or third source register.
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x000002fd context=0x00000001 Dest register for LRP cannot be the same as first or third source register.
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x000001a5 context=0x00000001 Dest register for POW cannot be the same as second source register.
+  report file=shader.txt line=0x0000000b flags=0x00000002 id=0x000000e1 context=0x00000001 Src and dest registers for NRM cannot be the same.
+  report file=shader.txt line=0x0000000c flags=0x00000002 id=0x000001a2 context=0x00000001 Dest register for CRS cannot be the same as a source register.
+ end=0x80004005
+masks_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000000c2 context=0x00000001 Dest writemask for NRM must be .xyzw (default) or .xyz (or equivalent rgba notation)
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000001a4 context=0x00000001 Write mask for CRS must be one of: .x | .y | .z | .xy | .xz | .yz | .xyz (or rgba equivalent)
+ end=0x80004005
+undeclared_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000222 context=0x00000001 Components of register t0 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared components(*) being read: r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000222 context=0x00000001 Components of register t1 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared components(*) being read: *r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000000cb context=0x00000001 Sampler register s1 has not been declared.
+ end=0x80004005
+registers_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000000da context=0x00000001 Invalid register number: 8. Max allowed for t# register is 7.
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000000cf context=0x00000001 Invalid destination register number: 12. Max allowed for this register type is 11.
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000000c8 context=0x00000001 (Source param) Invalid register number: 12. Max allowed for this type is 11.
+ end=0x80004005
+color_ps20
+ begin=0x00000000
+ end=0x00000000
+partial_unread_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized components(*) in r0: r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+unread_vs20
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000320 context=0x00000001 dcl must specify full writemask in this shader version (same as not specifying mask) for v# registers.
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002be context=0x00000001 Input register v0 was not declared with a dcl statement.  Attempt to read component(*): x/0 y/1 z/2 *w/3
+ end=0x80004005
+ports_vs20
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000189 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. (There is one exception: this rule does not apply to the SINCOS instruction.)
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000188 context=0x00000001 2 different input registers (v#) read by instruction.  Max. different input registers readable per instruction is 1. 
+ end=0x80004005
+silent_vs20
+ begin=0x00000000
+ end=0x00000000
+texcoord_vs20
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000274 context=0x00000001 Invalid register number: 16. Max allowed for v# register is 15.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000176 context=0x00000001 Invalid dest reg num: 8. Max allowed for this reg type is 7.
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000176 context=0x00000001 Invalid dest reg num: 2. Max allowed for this reg type is 1.
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000176 context=0x00000001 Invalid dest reg num: 12. Max allowed for this reg type is 11.
+ end=0x80004005
+unread_vs11
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000320 context=0x00000001 dcl must specify full writemask in this shader version (same as not specifying mask) for v# registers.
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000146 context=0x00000001 Read of uninitialized components(*) in r0: x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000146 context=0x00000001 Read of uninitialized components(*) in r5: *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000146 context=0x00000001 Read of uninitialized components(*) in v0: *x/0 *y/1 *z/2 *w/3
+ end=0x80004005
+unwritten_vs20
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002be context=0x00000001 Input register v1 was not declared with a dcl statement.  Attempt to read components(*): *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002be context=0x00000001 Input register v2 was not declared with a dcl statement.  Attempt to read components(*): *x/0 *y/1 z/2 w/3
+ end=0x80004005
+same_target_vs20
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000001c7 context=0x00000001 Dest register for POW cannot be the same as second source register.
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x000001c1 context=0x00000001 Src and dest registers for NRM cannot be the same.
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x000001c2 context=0x00000001 Dest writemask for NRM must be .xyzw (default) or .xyz (or equivalent rgba notation)
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x000001c4 context=0x00000001 Dest register for CRS cannot be the same as a source register.
+  report file=shader.txt line=0x0000000a flags=0x00000002 id=0x000001c6 context=0x00000001 Write mask for CRS must be one of: .x | .y | .z | .xy | .xz | .yz | .xyz (or rgba equivalent)
+ end=0x80004005
+scalar_vs20
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000031a context=0x00000001 rcp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000031a context=0x00000001 rsq requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x0000031a context=0x00000001 exp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000031a context=0x00000001 log requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x0000031a context=0x00000001 pow requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x0000031a context=0x00000001 pow requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+late_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000024e context=0x00000001 c0 already def'd in the shader. 
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000000db context=0x00000001 Register t0 has already been declared.
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x000000db context=0x00000001 Register s0 has already been declared.
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x0000017a context=0x00000001 def or dcl instructions must appear before other instructions.
+  report file=shader.txt line=0x0000000a flags=0x00000002 id=0x000000d7 context=0x00000001 def and dcl instructions must appear before other instructions.
+  report file=shader.txt line=0x0000000b flags=0x00000002 id=0x000000d7 context=0x00000001 def and dcl instructions must appear before other instructions.
+ end=0x80004005
+single_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized component(*) in r0: r/x/0 g/y/1 b/z/2 *a/w/3
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000222 context=0x00000001 Component of register t0 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared component(*) being read: r/x/0 g/y/1 b/z/2 *a/w/3
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000222 context=0x00000001 Component of register v0 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared component(*) being read: r/x/0 g/y/1 b/z/2 *a/w/3
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000222 context=0x00000001 Components of register v1 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared components(*) being read: *r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x000000c8 context=0x00000001 (Source param) Invalid register number: 2. Max allowed for this type is 1.
+ end=0x80004005
+scalars_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000001a6 context=0x00000001 (Source param) rsq requires replicate swizzle for this parameter in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000001a6 context=0x00000001 (Source param) exp requires replicate swizzle for this parameter in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000001a6 context=0x00000001 (Source param) log requires replicate swizzle for this parameter in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000001a6 context=0x00000001 (First source param) pow requires replicate swizzle for this parameter in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x000001a6 context=0x00000001 (Second source param) pow requires replicate swizzle for this parameter in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x000001a6 context=0x00000001 (First source param) pow requires replicate swizzle for this parameter in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x000001a6 context=0x00000001 (Second source param) pow requires replicate swizzle for this parameter in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+opcodes_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_0 pixel shader.
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+rewrite_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000009 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+ end=0x80004005
+rewrite_other_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000009 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+ end=0x80004005
+partial_chain_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000009 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000c flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+ end=0x80004005
+component_chain_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x0000000a flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000c flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000e flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+ end=0x80004005
+separate_ps20
+ begin=0x00000000
+ end=0x00000000
+mixed_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x0000000b flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+ end=0x80004005
+twice_ps20
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized components(*) in r3: *r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized components(*) in r3: *r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized components(*) in r4: *r/x/0 *g/y/1 b/z/2 a/w/3
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000222 context=0x00000001 Component of register t0 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared component(*) being read: r/x/0 *g/y/1 b/z/2 a/w/3
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x00000222 context=0x00000001 Components of register t0 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared components(*) being read: r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x0000000a flags=0x00000002 id=0x00000222 context=0x00000001 Components of register t0 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared components(*) being read: r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x0000000b flags=0x00000002 id=0x00000222 context=0x00000001 Component of register t1 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared component(*) being read: r/x/0 *g/y/1 b/z/2 a/w/3
+  report file=shader.txt line=0x0000000c flags=0x00000002 id=0x00000222 context=0x00000001 Components of register t1 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared components(*) being read: r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x0000000d flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized components(*) in r5: *r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x0000000d flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized components(*) in r5: *r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x0000000e flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized components(*) in r6: *r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x0000000e flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized components(*) in r7: *r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=shader.txt line=0x0000000f flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized component(*) in r8: *r/x/0 g/y/1 b/z/2 a/w/3
+  report file=shader.txt line=0x0000000f flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized component(*) in r8: r/x/0 *g/y/1 b/z/2 a/w/3
+  report file=shader.txt line=0x00000010 flags=0x00000002 id=0x00000222 context=0x00000001 Component of register t2 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared component(*) being read: *r/x/0 g/y/1 b/z/2 a/w/3
+  report file=shader.txt line=0x00000010 flags=0x00000002 id=0x00000222 context=0x00000001 Component of register t2 being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared component(*) being read: r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+twice_vs20
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002be context=0x00000001 Input register v1 was not declared with a dcl statement.  Attempt to read components(*): *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000002be context=0x00000001 Input register v1 was not declared with a dcl statement.  Attempt to read components(*): *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002be context=0x00000001 Input register v2 was not declared with a dcl statement.  Attempt to read components(*): *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002be context=0x00000001 Input register v2 was not declared with a dcl statement.  Attempt to read components(*): *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000002be context=0x00000001 Input register v3 was not declared with a dcl statement.  Attempt to read component(*): *x/0 y/1 z/2 w/3
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x000002be context=0x00000001 Input register v3 was not declared with a dcl statement.  Attempt to read components(*): *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x000002aa context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000169 context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x000002aa context=0x00000001 Invalid reg num: 12 for first source param. Max allowed for this type is 11.
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x00000169 context=0x00000001 Invalid reg num: 12 for first source param. Max allowed for this type is 11.
+ end=0x80004005
+twice_vs11
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000146 context=0x00000001 Read of uninitialized components(*) in r2: *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000146 context=0x00000001 Read of uninitialized components(*) in r2: *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000146 context=0x00000001 Read of uninitialized components(*) in v1: *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000146 context=0x00000001 Read of uninitialized components(*) in v1: *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000146 context=0x00000001 Read of uninitialized components(*) in r3: *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000146 context=0x00000001 Read of uninitialized components(*) in r3: *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000146 context=0x00000001 Read of uninitialized components(*) in r4: *x/0 *y/1 *z/2 *w/3
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000146 context=0x00000001 Read of uninitialized components(*) in r5: *x/0 *y/1 *z/2 *w/3
+ end=0x80004005
+late_vs20
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000278 context=0x00000001 Register v0 has already been declared.
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000027d context=0x00000001 dcl usage: position0 has already been specified.
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x000002da context=0x00000001 def or dcl instructions must appear before other instructions.
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x000003fc context=0x00000001 def and dcl instructions must appear before other instructions.
+ end=0x80004005
+constant_vs20
+ begin=0x00000000
+ end=0x00000000
+relative_vs20
+ begin=0x00000000
+ end=0x00000000
+arithmetic_ps20.63
+ begin=0x00000000
+ end=0x00000000
+arithmetic_ps20.64
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000260 context=0x00000001 Compiled shader code uses too many arithmetic instruction slots (65). Max. allowed by the target (ps_2_0) is 64.
+ end=0x80004005
+sampling_ps20.32
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000009 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000a flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000b flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000c flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000d flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000e flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000f flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000010 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000011 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000012 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000013 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000014 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000015 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000016 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000017 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000018 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000019 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001a flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001b flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001c flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001d flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001e flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001f flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000020 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000021 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000022 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000023 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+ end=0x80004005
+sampling_ps20.33
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000009 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000a flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000b flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000c flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000d flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000e flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000000f flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000010 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000011 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000012 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000013 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000014 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000015 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000016 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000017 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000018 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000019 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001a flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001b flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001c flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001d flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001e flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x0000001f flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000020 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000021 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000022 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000023 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=shader.txt line=0x00000024 flags=0x00010002 id=0x000001aa context=0x00000001 Shader uses texture addressing operations in a dependency chain that is too complex for the target shader model (ps_2_0) to handle.  
+  report file=(null) line=0x00000000 flags=0x00010006 id=0x000000e9 context=0x00000001 Compiled shader code has has many operations that use the texture unit (33). Max. allowed by the target (ps_2_0) is 32.
+ end=0x80004005
+instructions_vs20.255
+ begin=0x00000000
+ end=0x00000000
+instructions_vs20.256
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (257). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_pow_ps20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000260 context=0x00000001 Compiled shader code uses too many arithmetic instruction slots (68). Max. allowed by the target (ps_2_0) is 64.
+ end=0x80004005
+cost_nrm_ps20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000260 context=0x00000001 Compiled shader code uses too many arithmetic instruction slots (68). Max. allowed by the target (ps_2_0) is 64.
+ end=0x80004005
+cost_crs_ps20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000260 context=0x00000001 Compiled shader code uses too many arithmetic instruction slots (67). Max. allowed by the target (ps_2_0) is 64.
+ end=0x80004005
+cost_lrp_ps20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000260 context=0x00000001 Compiled shader code uses too many arithmetic instruction slots (67). Max. allowed by the target (ps_2_0) is 64.
+ end=0x80004005
+cost_abs_ps20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000260 context=0x00000001 Compiled shader code uses too many arithmetic instruction slots (66). Max. allowed by the target (ps_2_0) is 64.
+ end=0x80004005
+cost_cmp_ps20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000260 context=0x00000001 Compiled shader code uses too many arithmetic instruction slots (66). Max. allowed by the target (ps_2_0) is 64.
+ end=0x80004005
+cost_dp2add_ps20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000260 context=0x00000001 Compiled shader code uses too many arithmetic instruction slots (67). Max. allowed by the target (ps_2_0) is 64.
+ end=0x80004005
+cost_frc_ps20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000260 context=0x00000001 Compiled shader code uses too many arithmetic instruction slots (66). Max. allowed by the target (ps_2_0) is 64.
+ end=0x80004005
+cost_plain_ps20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000260 context=0x00000001 Compiled shader code uses too many arithmetic instruction slots (76). Max. allowed by the target (ps_2_0) is 64.
+ end=0x80004005
+cost_pow_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (260). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_nrm_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (260). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_crs_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (259). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_lrp_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (259). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_abs_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (258). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_rep_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (263). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_frc_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (258). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_sub_vs20
+ begin=0x00000000
+  report file=shader.txt line=0x00000102 flags=0x00000002 id=0x00000128 context=0x00000001 Unrecognized instruction. Aborting vertex shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+cost_slt_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (258). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_sge_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (258). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_lit_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (260). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_dst_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (258). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_plain_vs20
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000267 context=0x00000001 Compiled shader code uses too many instruction slots (269). Max. allowed by the target (vs_2_0) is 256.
+ end=0x80004005
+cost_exp_vs11
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000264 context=0x00000001 Compiled shader code uses too many instruction slots (139). Max. allowed by the target (vs_1_1) is 128.
+ end=0x80004005
+cost_log_vs11
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000264 context=0x00000001 Compiled shader code uses too many instruction slots (139). Max. allowed by the target (vs_1_1) is 128.
+ end=0x80004005
+cost_rcp_vs11
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00010006 id=0x00000264 context=0x00000001 Compiled shader code uses too many instruction slots (130). Max. allowed by the target (vs_1_1) is 128.
+ end=0x80004005
+instructions_vs11
+ begin=0x00000000
+ end=0x00000000
+stuck
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00010002 id=0x0000035e context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 1 for target (vs_2_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+stuck.again
+  report file=(null) line=0xffffffff flags=0x00000000 id=0x000000eb context=0x00000001 IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.
+ begin=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+stuck.again
+  report file=(null) line=0x00000000 flags=0x00000000 id=0x000000eb context=0x00000001 IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.
+ begin=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+unended
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized components(*) in r1: *r/x/0 *g/y/1 *b/z/2 *a/w/3
+  report file=(null) line=0xffffffff flags=0x00000000 id=0x000000f3 context=0x00000001 Shader missing end token.
+ end=0x80004005
+unended.again
+  report file=(null) line=0x00000000 flags=0x00000000 id=0x000000eb context=0x00000001 IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.
+ begin=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+unended.after
+  report file=(null) line=0x00000000 flags=0x00000000 id=0x000000eb context=0x00000001 IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.
+ begin=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+validator.release=0x00000000
+d3d9rule: end

@@ -18,9 +18,6 @@ IMPORT DWORD WINAPI GdipCreateFontFromLogfontW(HDC dc, const void *logfont, GPOB
 
 static GPOBJ families[MOST];
 static GPOBJ painter;
-/* 英語の名前と違う名前の、族の番号と言語。 */
-static DWORD localized[MOST][2];
-static DWORD localized_count;
 
 /* 名前を、0 の前まで四桁の 16 進で続けて書く。 */
 static void say_units(const U16 *text) {
@@ -67,59 +64,6 @@ static void say_family(const char *name, GPOBJ family) {
     say(" ");
     say_dec(log[5] >> 24);
     end_line();
-}
-
-/* 族 `index` の、英語の名前と違う言語の名前。言語は 0x401 から 0x443 と、中国語の地域。 */
-static void say_languages(int index) {
-    static const DWORD REGIONS[4] = {0x804, 0xc04, 0x1004, 0x1404};
-    U16 english[33];
-    DWORD i;
-    GdipGetFamilyName(families[index], english, 0x409);
-    for (i = 0; i < 71; i++) {
-        const DWORD language = i < 67 ? 0x401 + i : REGIONS[i - 67];
-        U16 text[33];
-        DWORD k;
-        GdipGetFamilyName(families[index], text, language);
-        for (k = 0; text[k] == english[k] && text[k] != 0; k++) {
-        }
-        if (text[k] != english[k]) {
-            localized[localized_count][0] = (DWORD)index;
-            localized[localized_count][1] = language;
-            localized_count++;
-            say("named ");
-            say_dec((DWORD)index);
-            say(" ");
-            say_dec(language);
-            say_units(text);
-            end_line();
-        }
-    }
-}
-
-/* 別名と、族の無い名前。 */
-static const U16 *const OTHER_NAMES[NAMED] = {
-    u"Arial Baltic", u"Arial CE", u"Arial CYR", u"Arial Greek", u"Arial TUR", u"Courier", u"Courier New Baltic", u"Courier New CE",
-    u"Courier New CYR", u"Courier New Greek", u"Courier New TUR", u"Fixedsys", u"Helv", u"Helvetica", u"MS Sans Serif", u"MS Serif",
-    u"MS Shell Dlg", u"MS Shell Dlg 2", u"Small Fonts", u"System", u"Tahoma Armenian", u"Terminal", u"Times", u"Times New Roman Baltic",
-    u"Times New Roman CE", u"Times New Roman CYR", u"Times New Roman Greek", u"Times New Roman TUR", u"Tms Rmn", u"No such face",
-    u"\uff2d\uff33 \u30b7\u30b9\u30c6\u30e0", u"", u"Arabic Transparent", u"David Transparent", u"Miriam Transparent",
-    u"Fixed Miriam Transparent", u"Rod Transparent", u"FangSong_GB2312", u"KaiTi_GB2312", u"Modern", u"Roman",
-};
-
-static void aliases(void) {
-    DWORD i;
-    for (i = 0; i < NAMED; i++) {
-        GPOBJ family = NULL;
-        DWORD status = GdipCreateFontFamilyFromName(OTHER_NAMES[i], NULL, &family);
-        say("alias");
-        say_units(OTHER_NAMES[i]);
-        say(" ");
-        say_dec(status);
-        if (family != NULL) {
-            say_called(family, 0x409);
-        }
-        end_line();
-    }
 }
 
 /* 名前 `name` の LOGFONT からのフォント: 文字集合 0・1・128 の各々で、太さ 0・400・700 と、太さ 400 の斜体。書くのは、族の並びの番号 (作れなければ `-` と
@@ -170,6 +114,62 @@ static void say_faces(HDC dc, const U16 *name, int found) {
     end_line();
 }
 
+/* 族 `index` の、英語の名前と違う言語の名前の行を書く。言語は 0x401 から 0x443 と、中国語の地域。`dc` があれば、名前の行の代わりに、その名前の
+ * LOGFONT の選ぶ書体の行を書く。覚えずに二度読むので、名前がいくつあってもよい。 */
+static void say_languages(int index, HDC dc, int found) {
+    static const DWORD REGIONS[4] = {0x804, 0xc04, 0x1004, 0x1404};
+    U16 english[33];
+    DWORD i;
+    GdipGetFamilyName(families[index], english, 0x409);
+    for (i = 0; i < 71; i++) {
+        const DWORD language = i < 67 ? 0x401 + i : REGIONS[i - 67];
+        U16 text[33];
+        DWORD k;
+        GdipGetFamilyName(families[index], text, language);
+        for (k = 0; text[k] == english[k] && text[k] != 0; k++) {
+        }
+        if (text[k] == english[k]) {
+            continue;
+        }
+        if (dc != NULL) {
+            say_faces(dc, text, found);
+            continue;
+        }
+        say("named ");
+        say_dec((DWORD)index);
+        say(" ");
+        say_dec(language);
+        say_units(text);
+        end_line();
+    }
+}
+
+/* 別名と、族の無い名前。 */
+static const U16 *const OTHER_NAMES[NAMED] = {
+    u"Arial Baltic", u"Arial CE", u"Arial CYR", u"Arial Greek", u"Arial TUR", u"Courier", u"Courier New Baltic", u"Courier New CE",
+    u"Courier New CYR", u"Courier New Greek", u"Courier New TUR", u"Fixedsys", u"Helv", u"Helvetica", u"MS Sans Serif", u"MS Serif",
+    u"MS Shell Dlg", u"MS Shell Dlg 2", u"Small Fonts", u"System", u"Tahoma Armenian", u"Terminal", u"Times", u"Times New Roman Baltic",
+    u"Times New Roman CE", u"Times New Roman CYR", u"Times New Roman Greek", u"Times New Roman TUR", u"Tms Rmn", u"No such face",
+    u"\uff2d\uff33 \u30b7\u30b9\u30c6\u30e0", u"", u"Arabic Transparent", u"David Transparent", u"Miriam Transparent",
+    u"Fixed Miriam Transparent", u"Rod Transparent", u"FangSong_GB2312", u"KaiTi_GB2312", u"Modern", u"Roman",
+};
+
+static void aliases(void) {
+    DWORD i;
+    for (i = 0; i < NAMED; i++) {
+        GPOBJ family = NULL;
+        DWORD status = GdipCreateFontFamilyFromName(OTHER_NAMES[i], NULL, &family);
+        say("alias");
+        say_units(OTHER_NAMES[i]);
+        say(" ");
+        say_dec(status);
+        if (family != NULL) {
+            say_called(family, 0x409);
+        }
+        end_line();
+    }
+}
+
 void entry(void) {
     GPOBJ installed = NULL;
     GPOBJ image;
@@ -199,7 +199,7 @@ void entry(void) {
         say_family("family", families[i]);
     }
     for (i = 0; i < found; i++) {
-        say_languages(i);
+        say_languages(i, NULL, found);
     }
     gp_flush();
     dc = CreateCompatibleDC(NULL);
@@ -211,10 +211,8 @@ void entry(void) {
     for (i = 0; i < NAMED; i++) {
         say_faces(dc, OTHER_NAMES[i], found);
     }
-    for (i = 0; i < (int)localized_count; i++) {
-        U16 name[33];
-        GdipGetFamilyName(families[localized[i][0]], name, localized[i][1]);
-        say_faces(dc, name, found);
+    for (i = 0; i < found; i++) {
+        say_languages(i, dc, found);
     }
     DeleteDC(dc);
     GdiplusShutdown(token);

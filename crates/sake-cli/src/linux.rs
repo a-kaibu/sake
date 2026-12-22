@@ -1,4 +1,4 @@
-//! `sake linux`: 静的リンクの i386 の Linux の実行ファイルを、このプロセスの標準入出力で動かす ([`sake_linux::run`])。
+//! `sake linux`: 静的リンクの i386 と Arm64 の Linux の実行ファイルを、このプロセスの標準入出力で動かす ([`sake_linux::run`])。
 
 use std::ffi::CString;
 use std::io;
@@ -10,20 +10,24 @@ use sake::run::Reference;
 use sake_files::Reading;
 use sake_files::store::InMemory;
 use sake_host_native::NativeHost;
+use sake_linux::abi::Abi;
 use sake_linux::disk::Disk;
-use sake_linux::end::{End, Signal};
+use sake_linux::elf::machine;
+use sake_linux::end::End;
+use sake_linux::machine::{Arm64, I386};
 use sake_linux::run::{Options, Outcome, run};
+use sake_linux::signals::number;
 use sake_linux::stack::{Contents, Identity};
 
 mod input;
 
 use self::input::StandardInput;
 
-/// コマンドの名前。
-pub(crate) const COMMAND: &str = "linux";
-
 /// 根のディレクトリの権限。木はこの実行だけのもので、使う人が持つ。
 const ROOT_MODE: u16 = 0o755;
+
+/// コマンドの名前。
+pub(crate) const COMMAND: &str = "linux";
 
 /// 動かすもの。
 #[derive(Debug, PartialEq, Eq)]
@@ -73,13 +77,7 @@ fn finish(outcome: &Outcome) -> ExitCode {
         End::Exited(code) => ExitCode::from(*code),
         End::Signaled(signal) => {
             eprintln!("sake: {signal:?}");
-            ExitCode::from(match signal {
-                Signal::IllegalInstruction => 132,
-                Signal::Trap => 133,
-                Signal::FloatingPoint => 136,
-                Signal::Segmentation => 139,
-                Signal::Pipe => 141,
-            })
+            ExitCode::from(number(*signal).saturating_add(128))
         }
         end @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) => {
             eprintln!("sake: {end:?} ({} 命令)", outcome.steps);
@@ -123,5 +121,9 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
             return ExitCode::from(crate::NOT_EXITED);
         }
     };
-    finish(&run(&mut host, &mut StandardInput::new(io::stdin()), &mut disk, &mut Reference, &exe, contents, options))
+    let mut input = StandardInput::new(io::stdin());
+    finish(&match machine(&exe) {
+        Some(Abi::Arm64) => run(&mut host, &mut input, &mut disk, Arm64::default(), &exe, contents, options),
+        Some(Abi::I386) | None => run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), &exe, contents, options),
+    })
 }

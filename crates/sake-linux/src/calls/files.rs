@@ -1,15 +1,17 @@
 //! 名前と記述子への操作。意味は [`sake_files`] が持ち、ここは番号・引数の並び・旗のビットを読む。
 
-use sake::guest::host_len;
+use sake::guest::{host_len, len64};
 use sake::host::{Clock, Console, Control};
-use sake_cpu::alu::low16;
+use sake_cpu::alu::{low16, low32};
 use sake_files::store::Store;
 use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Status, Whence};
 use sake_guestmem::region::Region;
+use sake_process::space::within_page;
 
 use crate::calls::stat::{Layout, NO_FOLLOW};
 use crate::calls::transfer::SMALL_END;
 use crate::calls::numbers::FileCall;
+use crate::calls::time::Shape;
 use crate::disk::stamp;
 use crate::calls::{Address, Service, touch};
 use crate::end::{Case, state};
@@ -137,6 +139,17 @@ fn signed(value: u32) -> i64 {
     i64::from(value.cast_signed())
 }
 
+/// 記述子の番号の答え。
+///
+/// # 契約
+/// - 後: 同じ値 (開いた記述子は負にならない)
+///
+/// 篩型で絞らない: 記述子はどの値でも (そのまま渡すだけ)
+#[flux_rs::spec(fn(i32) -> u64)]
+pub(super) fn shown(fd: i32) -> u64 {
+    fd.cast_unsigned().into()
+}
+
 /// 値の無い答え。
 ///
 /// # 契約
@@ -144,8 +157,8 @@ fn signed(value: u32) -> i64 {
 /// - 後: 成功なら 0、失敗ならその理由
 ///
 /// 篩型で絞らない: 数を受け取らない
-#[flux_rs::spec(fn(sake_files::Answer<()>) -> Result<u32, Failure>)]
-fn done(answer: sake_files::Answer<()>) -> Result<u32, Failure> {
+#[flux_rs::spec(fn(sake_files::Answer<()>) -> Result<u64, Failure>)]
+fn done(answer: sake_files::Answer<()>) -> Result<u64, Failure> {
     answer.map(|()| 0).map_err(failure)
 }
 
@@ -168,84 +181,84 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.host, self.memory — 答えを書けないときと、置き場所の失敗のとき
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, FileCall, [u32; 5]) -> Result<u32, Failure>)]
-    pub(super) fn file(&mut self, call: FileCall, [first, second, third, fourth, fifth]: [u32; 5]) -> Result<u32, Failure> {
-        let fd = first.cast_signed();
+    #[flux_rs::spec(fn(&mut Self, FileCall, [u64; 5]) -> Result<u64, Failure>)]
+    pub(super) fn file(&mut self, call: FileCall, arguments: [u64; 5]) -> Result<u64, Failure> {
+        // 番地と長さは 64 ビットのまま、記述子・旗・権限と、半分ずつ渡される位置は下の 32 ビットだけを見る。
+        let [first, second, third, fourth, fifth] = arguments;
+        let [first32, second32, third32, fourth32, fifth32] = arguments.map(low32);
+        let fd = first32.cast_signed();
         if call.keeps_time() {
             self.tick();
         }
         match call {
-            FileCall::Open => self.open(AT_CURRENT, first, second, third),
-            FileCall::OpenAt => self.open(first, second, third, fourth),
-            FileCall::Create => self.open(AT_CURRENT, first, CREATE | TRUNCATE | LARGE | 1, second),
+            FileCall::Open => self.open(AT_CURRENT, first, second32, third32),
+            FileCall::OpenAt => self.open(first32, second, third32, fourth32),
+            FileCall::Create => self.open(AT_CURRENT, first, CREATE | TRUNCATE | LARGE | 1, second32),
             FileCall::Close => done(self.disk.files.close(fd)),
-            FileCall::CloseRange => self.close_range(first, second, third),
+            FileCall::CloseRange => self.close_range(first32, second32, third32),
             FileCall::Link => self.link(AT_CURRENT, first, AT_CURRENT, second, 0),
-            FileCall::LinkAt => self.link(first, second, third, fourth, fifth),
+            FileCall::LinkAt => self.link(first32, second, third32, fourth, fifth32),
             FileCall::Unlink => self.remove(AT_CURRENT, first, 0),
             FileCall::RemoveDirectory => self.remove(AT_CURRENT, first, AT_REMOVE_DIRECTORY),
-            FileCall::UnlinkAt => self.remove(first, second, third),
+            FileCall::UnlinkAt => self.remove(first32, second, third32),
             FileCall::Enter => {
                 let name = self.name_at(first)?;
                 done(self.disk.files.enter(Path::here(&name)))
             }
             FileCall::EnterOpen => done(self.disk.files.enter_open(fd)),
-            FileCall::Mode => self.set_mode(AT_CURRENT, first, second),
-            FileCall::ModeAt => self.set_mode(first, second, third),
-            FileCall::ModeOpen => done(self.disk.files.set_mode_open(fd, low16(second))),
-            FileCall::Seek => self.seek(fd, signed(second), third).map(|to| {
-                let [a, b, c, d, ..] = to.to_le_bytes();
-                u32::from_le_bytes([a, b, c, d])
-            }),
+            FileCall::Mode => self.set_mode(AT_CURRENT, first, second32),
+            FileCall::ModeAt => self.set_mode(first32, second, third32),
+            FileCall::ModeOpen => done(self.disk.files.set_mode_open(fd, low16(second32))),
+            FileCall::Seek => self.seek(fd, signed(second32), third32).map(i64::cast_unsigned),
             FileCall::SeekWide => {
-                let to = self.seek(fd, joined(third, second), fifth)?;
+                let to = self.seek(fd, joined(third32, second32), fifth32)?;
                 if self.memory.copy_out(fourth, &to.to_le_bytes())? < 8 { Err(Errno::BadAddress.into()) } else { Ok(0) }
             }
-            FileCall::Access => self.access(AT_CURRENT, first, second, 0),
-            FileCall::AccessAt => self.access(first, second, third, 0),
-            FileCall::AccessWith => self.access(first, second, third, fourth),
+            FileCall::Access => self.access(AT_CURRENT, first, second32, 0),
+            FileCall::AccessAt => self.access(first32, second, third32, 0),
+            FileCall::AccessWith => self.access(first32, second, third32, fourth32),
             FileCall::Rename => self.rename(AT_CURRENT, first, AT_CURRENT, second, 0),
-            FileCall::RenameAt => self.rename(first, second, third, fourth, 0),
-            FileCall::RenameWith => self.rename(first, second, third, fourth, fifth),
-            FileCall::MakeDirectory => self.make_directory(AT_CURRENT, first, second),
-            FileCall::MakeDirectoryAt => self.make_directory(first, second, third),
-            FileCall::Duplicate => self.disk.files.duplicate(fd, 0, false).map(i32::cast_unsigned).map_err(failure),
-            FileCall::DuplicateTo => self.disk.files.duplicate_to(fd, second.cast_signed()).map(|()| second).map_err(failure),
+            FileCall::RenameAt => self.rename(first32, second, third32, fourth, 0),
+            FileCall::RenameWith => self.rename(first32, second, third32, fourth, fifth32),
+            FileCall::MakeDirectory => self.make_directory(AT_CURRENT, first, second32),
+            FileCall::MakeDirectoryAt => self.make_directory(first32, second, third32),
+            FileCall::Duplicate => self.disk.files.duplicate(fd, 0, false).map(shown).map_err(failure),
+            FileCall::DuplicateTo => self.disk.files.duplicate_to(fd, second32.cast_signed()).map(|()| second32.into()).map_err(failure),
             FileCall::DuplicateWith => {
-                if third & !CLOSE_ON_EXEC != 0 || first == second {
+                if third32 & !CLOSE_ON_EXEC != 0 || first32 == second32 {
                     return Err(Errno::Invalid.into());
                 }
-                self.disk.files.duplicate_to(fd, second.cast_signed()).map_err(failure)?;
-                self.disk.files.set_close_on_exec(second.cast_signed(), third != 0).map_err(failure)?;
-                Ok(second)
+                self.disk.files.duplicate_to(fd, second32.cast_signed()).map_err(failure)?;
+                self.disk.files.set_close_on_exec(second32.cast_signed(), third32 != 0).map_err(failure)?;
+                Ok(second32.into())
             }
             FileCall::Pipe => self.pipe(first, 0),
-            FileCall::PipeWith => self.pipe(first, second),
-            FileCall::DescriptorControl => self.descriptor_control(fd, second, third),
-            FileCall::Mask => Ok(u32::from(self.disk.files.umask(low16(first)))),
+            FileCall::PipeWith => self.pipe(first, second32),
+            FileCall::DescriptorControl => self.descriptor_control(fd, second32, third32),
+            FileCall::Mask => Ok(self.disk.files.umask(low16(first32)).into()),
             FileCall::MakeLink => self.make_link(first, AT_CURRENT, second),
-            FileCall::MakeLinkAt => self.make_link(first, second, third),
-            FileCall::ReadLink => self.link_target(AT_CURRENT, first, second, third),
-            FileCall::ReadLinkAt => self.link_target(first, second, third, fourth),
-            FileCall::Resize => self.resize(first, signed(second)),
-            FileCall::ResizeWide => self.resize(first, joined(second, third)),
-            FileCall::ResizeOpen => self.resize_open(fd, signed(second)),
-            FileCall::ResizeOpenWide => self.resize_open(fd, joined(second, third)),
+            FileCall::MakeLinkAt => self.make_link(first, second32, third),
+            FileCall::ReadLink => self.link_target(AT_CURRENT, first, second, third32),
+            FileCall::ReadLinkAt => self.link_target(first32, second, third, fourth32),
+            FileCall::Resize => self.resize(first, signed(second32)),
+            FileCall::ResizeWide => self.resize(first, joined(second32, third32)),
+            FileCall::ResizeOpen => self.resize_open(fd, signed(second32)),
+            FileCall::ResizeOpenWide => self.resize_open(fd, joined(second32, third32)),
             FileCall::Stat => self.stat(AT_CURRENT, first, second, 0, Layout::Narrow),
             FileCall::StatLink => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::Narrow),
             FileCall::StatOpen => self.stat_open(fd, second, Layout::Narrow),
             FileCall::StatWide => self.stat(AT_CURRENT, first, second, 0, Layout::Wide),
             FileCall::StatLinkWide => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::Wide),
             FileCall::StatOpenWide => self.stat_open(fd, second, Layout::Wide),
-            FileCall::StatAt => self.stat(first, second, third, fourth, Layout::Wide),
-            FileCall::StatExtended => self.stat_extended(first, second, third, fourth, fifth),
-            FileCall::ReadAt => self.read_at(fd, (second, third), joined(fourth, fifth)),
-            FileCall::WriteAt => self.write_at(fd, (second, third), joined(fourth, fifth)),
+            FileCall::StatAt => self.stat(first32, second, third, fourth32, Layout::Wide),
+            FileCall::StatExtended => self.stat_extended(first32, second, third32, fourth32, fifth),
+            FileCall::ReadAt => self.read_at(fd, (second, third), joined(fourth32, fifth32)),
+            FileCall::WriteAt => self.write_at(fd, (second, third), joined(fourth32, fifth32)),
             FileCall::Touch => self.touch(AT_CURRENT, first, second, 0, touch::Layout::Seconds),
             FileCall::TouchMicros => self.touch(AT_CURRENT, first, second, 0, touch::Layout::Micros),
-            FileCall::TouchMicrosAt => self.touch(first, second, third, 0, touch::Layout::Micros),
-            FileCall::TouchAt => self.touch(first, second, third, fourth, touch::Layout::Narrow),
-            FileCall::TouchAtWide => self.touch(first, second, third, fourth, touch::Layout::Wide),
+            FileCall::TouchMicrosAt => self.touch(first32, second, third, 0, touch::Layout::Micros),
+            FileCall::TouchAt => self.touch(first32, second, third, fourth32, touch::Layout::Nanos(Shape::Long)),
+            FileCall::TouchAtWide => self.touch(first32, second, third, fourth32, touch::Layout::Nanos(Shape::Wide)),
             FileCall::Current => self.current(first, second),
         }
     }
@@ -266,7 +279,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         while name.len() < PATH_MAX {
             // (短い名前のために、ページの終わりか 256 バイトまでずつ読む)
             let mut piece = [0; 256];
-            let len = piece.len().min(host_len(4096u32.saturating_sub(from % 4096))).min(PATH_MAX.saturating_sub(name.len()));
+            let len = within_page(from, piece.len()).min(PATH_MAX.saturating_sub(name.len()));
             let room = piece.get_mut(..len).unwrap_or(&mut []);
             let copied = self.memory.copy_in(from, room)?;
             let read = room.get(..copied).unwrap_or(&[]);
@@ -278,7 +291,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Err(Errno::BadAddress.into());
             }
             name.extend_from_slice(read);
-            from = from.wrapping_add(u32::try_from(copied).map_err(|_| state("名前の長さ"))?);
+            from = from.wrapping_add(len64(copied));
         }
         Err(Errno::TooLong.into())
     }
@@ -306,8 +319,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u32, Failure>)]
-    fn open(&mut self, from: u32, name: Address, flags: u32, permissions: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
+    fn open(&mut self, from: u32, name: Address, flags: u32, permissions: u32) -> Result<u64, Failure> {
         let access = match flags & 3 {
             0 => Access::Read,
             1 => Access::Write,
@@ -348,7 +361,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.close(fd).map_err(failure)?;
             return Err(Errno::Overflow.into());
         }
-        self.disk.files.open(path, how).map(i32::cast_unsigned).map_err(failure)
+        self.disk.files.open(path, how).map(shown).map_err(failure)
     }
 
     /// close_range(2)。
@@ -360,8 +373,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk — 置き場所の失敗のとき
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u32, Failure>)]
-    fn close_range(&mut self, first: u32, last: u32, flags: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u64, Failure>)]
+    fn close_range(&mut self, first: u32, last: u32, flags: u32) -> Result<u64, Failure> {
         // (CLOSE_RANGE_UNSHARE は、表を分け合うスレッドが無いので何もしない)
         if flags & !6 != 0 || first > last {
             return Err(Errno::Invalid.into());
@@ -383,8 +396,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, Address, u32) -> Result<u32, Failure>)]
-    fn link(&mut self, from: u32, old: Address, to: u32, new: Address, flags: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, Address, u32) -> Result<u64, Failure>)]
+    fn link(&mut self, from: u32, old: Address, to: u32, new: Address, flags: u32) -> Result<u64, Failure> {
         if flags & !(AT_FOLLOW | AT_EMPTY_PATH) != 0 {
             return Err(Errno::Invalid.into());
         }
@@ -410,8 +423,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u32, Failure>)]
-    fn remove(&mut self, from: u32, name: Address, flags: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u64, Failure>)]
+    fn remove(&mut self, from: u32, name: Address, flags: u32) -> Result<u64, Failure> {
         if flags & !AT_REMOVE_DIRECTORY != 0 {
             return Err(Errno::Invalid.into());
         }
@@ -429,8 +442,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u32, Failure>)]
-    fn set_mode(&mut self, from: u32, name: Address, permissions: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u64, Failure>)]
+    fn set_mode(&mut self, from: u32, name: Address, permissions: u32) -> Result<u64, Failure> {
         let name = self.name_at(name)?;
         done(self.disk.files.set_mode(Path { from: start(from), name: &name }, low16(permissions)))
     }
@@ -467,8 +480,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.memory — たどったリンクの読んだ時刻と、伸ばしたスタックだけ
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u32, Failure>)]
-    fn access(&mut self, from: u32, name: Address, want: u32, flags: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
+    fn access(&mut self, from: u32, name: Address, want: u32, flags: u32) -> Result<u64, Failure> {
         // (AT_EACCESS: 使う人は一つなので、同じ答え)
         if want & !7 != 0 || flags & !(0x200 | NO_FOLLOW | AT_EMPTY_PATH) != 0 {
             return Err(Errno::Invalid.into());
@@ -494,8 +507,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, Address, u32) -> Result<u32, Failure>)]
-    fn rename(&mut self, from: u32, old: Address, to: u32, new: Address, flags: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, Address, u32) -> Result<u64, Failure>)]
+    fn rename(&mut self, from: u32, old: Address, to: u32, new: Address, flags: u32) -> Result<u64, Failure> {
         let replace = match flags {
             0 => Replace::Over,
             1 => Replace::Never,
@@ -522,8 +535,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u32, Failure>)]
-    fn make_directory(&mut self, from: u32, name: Address, permissions: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u64, Failure>)]
+    fn make_directory(&mut self, from: u32, name: Address, permissions: u32) -> Result<u64, Failure> {
         let name = self.name_at(name)?;
         done(self.disk.files.make_directory(Path { from: start(from), name: &name }, low16(permissions)))
     }
@@ -537,8 +550,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — 一つ目の記述子を書いた後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, Address, u32) -> Result<u32, Failure>)]
-    fn pipe(&mut self, at: Address, flags: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, Address, u32) -> Result<u64, Failure>)]
+    fn pipe(&mut self, at: Address, flags: u32) -> Result<u64, Failure> {
         if flags & !(CLOSE_ON_EXEC | NONBLOCK | DIRECT | EXCLUSIVE) != 0 {
             return Err(Errno::Invalid.into());
         }
@@ -567,8 +580,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, Address, u32, Address) -> Result<u32, Failure>)]
-    fn make_link(&mut self, to: Address, from: u32, name: Address) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, Address, u32, Address) -> Result<u64, Failure>)]
+    fn make_link(&mut self, to: Address, from: u32, name: Address) -> Result<u64, Failure> {
         let to = self.name_at(to)?;
         // (Linux は、指す名前を読むときに空の名前を断る。置く所の名前は、まだ読んでいない)
         if to.is_empty() {
@@ -587,8 +600,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.memory — リンクの読んだ時刻と、前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, Address, Address, u32) -> Result<u32, Failure>)]
-    fn link_target(&mut self, from: u32, name: Address, out: Address, len: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Address, Address, u32) -> Result<u64, Failure>)]
+    fn link_target(&mut self, from: u32, name: Address, out: Address, len: u32) -> Result<u64, Failure> {
         if len.cast_signed() <= 0 {
             return Err(Errno::Invalid.into());
         }
@@ -602,7 +615,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if self.memory.copy_out(out, to)? < to.len() {
             return Err(Errno::BadAddress.into());
         }
-        u32::try_from(to.len()).map_err(|_| state("リンクの長さ").into())
+        Ok(len64(to.len()))
     }
 
     /// ftruncate64(2)。
@@ -614,8 +627,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk — 置き場所の失敗のとき
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, i32, i64) -> Result<u32, Failure>)]
-    fn resize_open(&mut self, fd: i32, size: i64) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, i32, i64) -> Result<u64, Failure>)]
+    fn resize_open(&mut self, fd: i32, size: i64) -> Result<u64, Failure> {
         if size < 0 {
             return Err(Errno::Invalid.into());
         }
@@ -631,8 +644,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, Address, i64) -> Result<u32, Failure>)]
-    fn resize(&mut self, name: Address, size: i64) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, Address, i64) -> Result<u64, Failure>)]
+    fn resize(&mut self, name: Address, size: i64) -> Result<u64, Failure> {
         if size < 0 {
             return Err(Errno::Invalid.into());
         }
@@ -649,11 +662,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, Address, u32) -> Result<u32, Failure>)]
-    fn current(&mut self, at: Address, len: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, Address, u64) -> Result<u64, Failure>)]
+    fn current(&mut self, at: Address, len: u64) -> Result<u64, Failure> {
         let mut name = self.disk.files.current().map_err(failure)?;
         name.push(0);
-        let needed = u32::try_from(name.len()).map_err(|_| state("名前の長さ"))?;
+        let needed = len64(name.len());
         if needed > len {
             return Err(Errno::Range.into());
         }

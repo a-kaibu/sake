@@ -64,7 +64,7 @@ static void fresh(void) {
     check(call3(SYS_chdir, (u32)name, 0, 0), 103);
 }
 
-int start(u32 *stack) {
+int start(word *stack) {
     (void)stack;
     // 読み手の無いパイプへの書き込みは、止まらずに EPIPE を答える (SIG_IGN = 1)。
     static const u32 ignore[5] = {1};
@@ -97,7 +97,11 @@ int start(u32 *stack) {
             // (ファイルに残る時刻は、粗い時計より進んでいることがある。細かい時計の今を、粗い時計が超えるまで待つ)
             int start[4], now[4];
             check(call3(SYS_clock_gettime64, 0, (u32)start, 0), 112);
-            do check(call3(SYS_clock_gettime64, 5, (u32)now, 0), 112); while (now[0] < start[0] || (now[0] == start[0] && now[2] <= start[2]));
+            static const int pause[2] = {0, 100000};
+            do {
+                check(call3(SYS_nanosleep, (u32)pause, 0, 0), 113);
+                check(call3(SYS_clock_gettime64, 5, (u32)now, 0), 112);
+            } while (now[0] < start[0] || (now[0] == start[0] && now[2] <= start[2]));
             decimal(now[0]);
             letter(' ');
             decimal(now[2]);

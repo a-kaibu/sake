@@ -672,6 +672,21 @@ impl Tree {
         self.altered(id)
     }
 
+    /// 内容を変える操作が、実行すると持ち主やグループになる印を外す。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ内部の食い違い
+    /// - 後: 権限は `mode`。時刻は、内容を変える操作が自分で残すので、変わらない @test(resizing_to_the_same_length_matches_linux)
+    /// - 変える: self.nodes
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 権限はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, NodeId, u16) -> Result<(), Failure>)]
+    pub(crate) fn strip(&mut self, id: NodeId, mode: u16) -> Answer<()> {
+        self.node_mut(id)?.mode = mode;
+        Ok(())
+    }
+
     /// `stat` の示すもの。`content` は、ファイルならその内容の長さ、`held` はそれを置いている所の大きさ。
     ///
     /// # 契約

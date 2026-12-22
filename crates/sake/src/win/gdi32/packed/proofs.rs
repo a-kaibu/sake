@@ -3,33 +3,39 @@
 
 use super::{Coding, Header, expand_rle, header_of};
 
-/// 見出しの大きさ 40 と 12 だけを読み、読めるなら planes 1・正の大きさで、画素は色表の後に置く。
+/// 見出しの大きさ 40 と 12 だけを読み、読めるなら planes 1・正の大きさで、画素は色表の後に置く。上から下と答えるのは高さが負のときだけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn packed_header_rules() {
     let head: [u8; 52] = kani::any();
     let size = u32::from_le_bytes([head[0], head[1], head[2], head[3]]);
-    match header_of(&head) {
+    let negative = i32::from_le_bytes([head[8], head[9], head[10], head[11]]) < 0;
+    let layout = match header_of(&head) {
         Header::Layout(layout) => {
-            assert!(size == 40 || size == 12);
-            assert!(layout.width > 0 && layout.height > 0);
-            assert!(u64::from(layout.width) * u64::from(layout.height) <= 1 << 24);
-            assert!(layout.palette_len <= 256);
-            assert!(layout.entry == if size == 12 { 3 } else { 4 });
-            assert_eq!(layout.bits_at, layout.palette_at + layout.palette_len * layout.entry);
-            let planes = if size == 12 { u16::from_le_bytes([head[8], head[9]]) } else { u16::from_le_bytes([head[12], head[13]]) };
-            assert_eq!(planes, 1);
-            if matches!(layout.coding, Coding::Rle8 | Coding::Rle4) {
-                assert!(size == 40 && layout.bits_len == u32::from_le_bytes([head[20], head[21], head[22], head[23]]) && layout.bits_len != 0);
-            }
-            if matches!(layout.coding, Coding::Indexed(_) | Coding::Rle8 | Coding::Rle4) {
-                assert!(layout.palette_len > 0);
-            } else {
-                assert_eq!(layout.palette_len, 0);
-            }
+            assert!(size == 12 || !negative);
+            layout
         }
-        Header::TopDown => assert!(size == 40 && i32::from_le_bytes([head[8], head[9], head[10], head[11]]) < 0),
-        Header::Unmeasured(_) => {}
+        Header::TopDown(layout) => {
+            assert!(size == 40 && negative);
+            layout
+        }
+        Header::Unmeasured(_) => return,
+    };
+    assert!(size == 40 || size == 12);
+    assert!(layout.width > 0 && layout.height > 0);
+    assert!(u64::from(layout.width) * u64::from(layout.height) <= 1 << 24);
+    assert!(layout.palette_len <= 256);
+    assert!(layout.entry == if size == 12 { 3 } else { 4 });
+    assert_eq!(layout.bits_at, layout.palette_at + layout.palette_len * layout.entry);
+    let planes = if size == 12 { u16::from_le_bytes([head[8], head[9]]) } else { u16::from_le_bytes([head[12], head[13]]) };
+    assert_eq!(planes, 1);
+    if matches!(layout.coding, Coding::Rle8 | Coding::Rle4) {
+        assert!(size == 40 && layout.bits_len == u32::from_le_bytes([head[20], head[21], head[22], head[23]]) && layout.bits_len != 0);
+    }
+    if matches!(layout.coding, Coding::Indexed(_) | Coding::Rle8 | Coding::Rle4) {
+        assert!(layout.palette_len > 0);
+    } else {
+        assert_eq!(layout.palette_len, 0);
     }
 }
 

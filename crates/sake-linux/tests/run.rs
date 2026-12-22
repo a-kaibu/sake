@@ -8,6 +8,7 @@ use sake_linux::disk::Disk;
 use sake_process::abort::Abort;
 use sake_linux::end::{Case, End, Signal, Unsupported};
 use sake_linux::input::{Arrival, Input, Span, Whole};
+use sake_linux::machine::I386;
 use sake_linux::run::{Options, Outcome, run};
 use sake_linux::stack::{Contents, Identity};
 use sake_testkit::linux;
@@ -18,7 +19,7 @@ fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<
     let mut host = FakeHost::new(Behavior::default());
     let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
     let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity };
-    let outcome = run(&mut host, input, &mut Disk::new(identity, 0o700, sake_files::Reading::Relative, InMemory::new(1 << 20), WallClock::FIXED).unwrap(), &mut Reference, exe, contents, options);
+    let outcome = run(&mut host, input, &mut Disk::new(identity, 0o700, sake_files::Reading::Relative, InMemory::new(1 << 20), WallClock::FIXED).unwrap(), I386::new(&mut Reference), exe, contents, options);
     (outcome, host.stdout().to_vec())
 }
 

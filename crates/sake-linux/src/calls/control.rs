@@ -6,7 +6,7 @@ use sake_files::{Access, Kind, Shown, Status};
 use sake_guestmem::region::Region;
 
 use crate::calls::Service;
-use crate::calls::files::{APPEND, ASYNC, DIRECT, NONBLOCK, NOATIME, STATUS, failure, status};
+use crate::calls::files::{APPEND, ASYNC, DIRECT, NONBLOCK, NOATIME, STATUS, failure, shown, status};
 use crate::disk::Port;
 use crate::end::{Case, state};
 use crate::errno::Errno;
@@ -37,8 +37,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u32, Failure>)]
-    pub(super) fn device_control(&mut self, descriptor: u32, command: u32, at: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, u32, u64) -> Result<u64, Failure>)]
+    pub(super) fn device_control(&mut self, descriptor: u32, command: u32, at: u64) -> Result<u64, Failure> {
         let fd = descriptor.cast_signed();
         let outside = self.disk.port(descriptor).map_err(failure)?.is_some();
         match command {
@@ -88,14 +88,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, i32, u32, u32) -> Result<u32, Failure>)]
-    pub(super) fn descriptor_control(&mut self, fd: i32, command: u32, value: u32) -> Result<u32, Failure> {
+    #[flux_rs::spec(fn(&mut Self, i32, u32, u32) -> Result<u64, Failure>)]
+    pub(super) fn descriptor_control(&mut self, fd: i32, command: u32, value: u32) -> Result<u64, Failure> {
         let opened = self.disk.files.opened(fd).map_err(failure)?;
         match command {
             // F_DUPFD、F_DUPFD_CLOEXEC。
-            0 | 1030 => self.disk.files.duplicate(fd, value.cast_signed(), command == 1030).map(i32::cast_unsigned).map_err(failure),
+            0 | 1030 => self.disk.files.duplicate(fd, value.cast_signed(), command == 1030).map(shown).map_err(failure),
             // F_GETFD、F_SETFD。
-            1 => self.disk.files.closes_on_exec(fd).map(u32::from).map_err(failure),
+            1 => self.disk.files.closes_on_exec(fd).map(u64::from).map_err(failure),
             2 => {
                 self.disk.files.set_close_on_exec(fd, value & 1 != 0).map_err(failure)?;
                 Ok(0)
@@ -107,13 +107,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Access::Write => 1,
                     Access::ReadWrite => 2,
                 };
-                let mut shown = 0;
+                let mut flags = 0;
                 for (bits, one) in STATUS {
                     if opened.status.has(one) {
-                        shown |= bits;
+                        flags |= bits;
                     }
                 }
-                Ok(access | shown | opened.kept)
+                Ok((access | flags | opened.kept).into())
             }
             // F_SETFL。
             4 => {
@@ -137,7 +137,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             // F_GETPIPE_SZ。
             1032 => match self.disk.files.stat_open(fd).map_err(failure)? {
                 Shown::Node(_) => Err(Errno::BadDescriptor.into()),
-                Shown::Pipe { .. } | Shown::Outside(_) => Ok(PIPE_SIZE),
+                Shown::Pipe { .. } | Shown::Outside(_) => Ok(PIPE_SIZE.into()),
             },
             other if known(other) => Err(Failure::Unsupported(Case::DescriptorControl)),
             _ => Err(Errno::Invalid.into()),

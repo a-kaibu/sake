@@ -135,10 +135,7 @@ pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, ro
     for (value, bits) in roots {
         add(&mut need, value, bits);
     }
-    let constant = |value: Value| match block.node(value) {
-        Some(Node::Const(k)) => Some(k),
-        Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_)) | None => None,
-    };
+    let constant = |value: Value| block.constant(value);
     for at in (0..block.nodes.len()).rev() {
         let bits = need.get(at).copied().unwrap_or(zero);
         if bits == zero {

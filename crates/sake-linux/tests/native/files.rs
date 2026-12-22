@@ -12,7 +12,8 @@ use sake_linux::stack::Identity;
 use sake_testkit::linux;
 
 use crate::scenes::{name, operation, piping, touching, words};
-use crate::{Finish, LIMITS, Placed, Seen, Tried, jit, place};
+use crate::real::{Finish, LIMITS, Tried};
+use crate::{Placed, Seen, jit, place};
 
 /// 特権の無い使う人とグループ (nobody)。試験が特権で走るときに使う。
 const NOBODY: u32 = 65534;
@@ -401,6 +402,20 @@ fn resizing_a_descriptor_far_matches_linux() {
     if !linux.out.lines().any(|answer| answer == "-22") {
         bench.agree(&scene(66)).unwrap();
     }
+}
+
+/// 同じ長さにする truncate と ftruncate が、内容を置いているか、使う人になる印があるかのどの組でも、時刻と権限を Linux の通りに変える。
+#[test]
+fn resizing_to_the_same_length_matches_linux() {
+    let mut lines = String::new();
+    for (making, size) in [("", 0), ("4 3 'abc 3\n", 3), ("193 'a 9000 0\n", 9000), ("4 3 'abc 3\n193 'a 9000 0\n", 9000), ("4 3 'abc 3\n193 'a 0 0\n", 0)] {
+        for mode in [493, 3565] {
+            for call in ["193 'a", "194 3", "92 'a", "93 3"] {
+                write!(lines, "@\n~\n5 'a 32834 420\n{making}15 'a {mode}\n~\n{call} {size} 0\n~\n383 -100 'a 256 4095 >256\n").unwrap();
+            }
+        }
+    }
+    Bench::new().unwrap().agree(&lines).unwrap();
 }
 
 /// 行 `opening` で開いたもの (記述子 3) から、パイプ (5) とファイル (6) へ、`counts` の長さを `calls` のどの sendfile (`T` が写す先、

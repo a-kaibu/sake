@@ -224,15 +224,15 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 拒む: 無ければ内部の食い違い
-    /// - 後: Linux なら set-user-ID は無く、set-group-ID は、グループの実行の権限か別のグループのものなら無い
+    /// - 後: Linux なら set-user-ID は無く、set-group-ID は、グループの実行の権限か別のグループのものなら無い @test(resizing_to_the_same_length_matches_linux)
     /// - 変える: self.tree
     /// - 失敗: 何も変えない
-    fn disown(&mut self, id: NodeId) -> Answer<()> {
+    pub(crate) fn disown(&mut self, id: NodeId) -> Answer<()> {
         let node = self.tree.node(id)?;
         let (mode, foreign) = (node.mode, node.owner.group != self.identity.group);
         let group = if mode & GROUP_RUN != 0 || foreign { SET_GROUP } else { 0 };
         let kept = mode & !(SET_USER | group);
-        if self.rules.manner == Manner::Linux && kept != mode { self.tree.set_mode(id, kept) } else { Ok(()) }
+        if self.rules.manner == Manner::Linux && kept != mode { self.tree.strip(id, kept) } else { Ok(()) }
     }
 
     /// ファイルの長さを変える。
