@@ -41,12 +41,15 @@ const HWND_TOP: u32 = 0;
 const REFRAME: u32 = 0x0033;
 /// 持ち主の Z 順を変えない枠を変える SetWindowPos の旗 (REFRAME | SWP_NOOWNERZORDER)。
 const REFRAME_KEEP_OWNER: u32 = REFRAME | 0x0200;
+/// Z 順を変えない枠を変える SetWindowPos の旗 (REFRAME | SWP_NOZORDER)。
+const REFRAME_KEEP_ORDER: u32 = REFRAME | SWP_NOZORDER;
 /// SWP_NOZORDER・SWP_NOREDRAW。
 const SWP_NOZORDER: u32 = 0x0004;
 const SWP_NOREDRAW: u32 = 0x0008;
 /// 枠を変える SetWindowPos の WM_NCCALCSIZE の WINDOWPOS の旗: WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と
 /// SWP_NOCLIENTMOVE を足したもの (Windows 実機 guest/sysmenuthick.golden の pos_flags)。
 const CALC_NOTOPMOST: u32 = REFRAME_KEEP_OWNER | SWP_NOZORDER | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
+const CALC_KEEP_ORDER: u32 = REFRAME_KEEP_ORDER | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 const CALC_TOP: u32 = REFRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 /// SWP_NOMOVE・SWP_SHOWWINDOW・SWP_NOCOPYBITS。
 const SWP_NOMOVE: u32 = 0x0002;
@@ -68,17 +71,18 @@ const WM_STYLECHANGED: u32 = 0x007D;
 /// 項目を足した後に呼ぶもの。guest/sysmenuthick.golden) なら、その列の形。
 ///
 /// # 契約
-/// - 拒む: 下の三つの形の他は `None` (測っていない旗か後ろの窓。SetWindowPos の他の形の扱いに回る)
+/// - 拒む: 下の四つの形の他は `None` (測っていない旗か後ろの窓。SetWindowPos の他の形の扱いに回る)
 /// - 後: HWND_NOTOPMOST か HWND_TOP と SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_NOOWNERZORDER (0x233) は、
 ///   後ろの窓を他のアプリのウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOZORDER と SWP_NOREDRAW を足す (最後のエラーは
 ///   変えない)。HWND_TOP と SWP_NOOWNERZORDER の無い 0x33 は、初めに最後のエラーを 0 にし、後ろの窓を他のアプリの
-///   ウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOREDRAW を足す。どちらも WM_NCCALCSIZE の WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_frame_request)
+///   ウィンドウにし、WM_WINDOWPOSCHANGED に SWP_NOREDRAW を足す。HWND_TOP と SWP_NOZORDER のある 0x37 は、後ろの窓を HWND_TOP のまま WM_WINDOWPOSCHANGED に SWP_NOREDRAW を足す (最後のエラーは変えない。guest/oncecapframe.golden)。どれも WM_NCCALCSIZE の WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_frame_request)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Option<Reframe>)]
 pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32) -> Option<Reframe> {
     match (after, flags) {
         (HWND_NOTOPMOST | HWND_TOP, REFRAME_KEEP_OWNER) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_NOTOPMOST, placed: flags | SWP_NOZORDER | SWP_NOREDRAW, cleared: false }),
+        (HWND_TOP, REFRAME_KEEP_ORDER) => Some(Reframe { requested: flags, after: HWND_TOP, calc: CALC_KEEP_ORDER, placed: flags | SWP_NOREDRAW, cleared: false }),
         (HWND_TOP, REFRAME) => Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: CALC_TOP, placed: flags | SWP_NOREDRAW, cleared: true }),
         _ => None,
     }
@@ -319,13 +323,26 @@ fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End
     }
 }
 
-/// SetWindowLongA の GWL_STYLE・GWL_EXSTYLE (`index`): 今と同じ様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
+/// 拡張の様式 `old` のウィンドウに SetWindowLongA で `value` を書いた後の拡張の様式。
+///
+/// # 契約
+/// - 拒む: WS_EX_ACCEPTFILES を替えるか WS_EX_WINDOWEDGE を外すかの他 (Windows で測っていない) は `None`
+/// - 後: `value`。ただし WS_EX_WINDOWEDGE は外しても残る (Windows 実機 guest/oncecapstyle.golden の second の前の様式) @test(sake::guests oncecapstyle::the_default_host_matches_windows) @kani(user_ex_style_written)
+///
+/// 篩型で絞らない: 様式はどのビットでも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
+pub(super) const fn ex_style_written(old: u32, value: u32) -> Option<u32> {
+    let edge = old & super::frame::WS_EX_WINDOWEDGE;
+    if (old ^ (value | edge)) & !super::caption::WS_EX_ACCEPTFILES == 0 { Some(value | edge) } else { None }
+}
+
+/// SetWindowLongA の GWL_STYLE・GWL_EXSTYLE (`index`): 今と同じ様式か、[`ex_style_written`] の受ける拡張の様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
 /// WM_STYLECHANGED を送る)。題名の欄のあるウィンドウの拡張の様式は、まだ題名の欄のアイコンを尋ねていなければ、WM_STYLECHANGED の
 /// 既定の処理が、同じ値でも尋ねる (guest/ownedform.golden の exstyle)。
 ///
 /// # 契約
-/// - 拒む: 今と違う様式なら `End`
-/// - 後: WM_STYLECHANGING と WM_STYLECHANGED (`index`、前と後の様式) を送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows)
+/// - 拒む: 今と違う様式か、[`ex_style_written`] の拒む拡張の様式なら `End`
+/// - 後: WM_STYLECHANGING を送り、拡張の様式が変わるなら替え、WM_STYLECHANGED を送る列 (どちらも `index` と、前と渡した様式) を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -334,9 +351,15 @@ fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End
 pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let old = ctx.dll().window(hwnd.0).map_or(0, |window| if index == super::caption::GWL_EXSTYLE { window.ex_style } else { window.style });
-    if old != value {
+    let stored = if index == super::caption::GWL_EXSTYLE { ex_style_written(old, value) } else { (old == value).then_some(value) };
+    let Some(stored) = stored else {
         return Err(unsupported("SetWindowLongA", User32Case::ChangeStyle));
-    }
+    };
     let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(index), lparam: Param::Style([old, value]), check: Check::Nothing });
-    seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING), send(WM_STYLECHANGED)], Done::Value(old))
+    let mut steps = vec![send(WM_STYLECHANGING)];
+    if stored != old {
+        steps.push(Step::Effect(Effect::ExStyle { hwnd, value: stored }));
+    }
+    steps.push(send(WM_STYLECHANGED));
+    seq::run(ctx, at.thread, steps, Done::Value(old))
 }

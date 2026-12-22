@@ -199,7 +199,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         caption_icons_asked: false,
         props: Vec::new(),
         menu: None,
-        big_icon: 0,
+        title_icons: super::title_icons::TitleIcons::default(),
         system_menu: None,
         family: Family::Child { parent, id },
         children: Vec::new(),

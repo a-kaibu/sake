@@ -245,6 +245,17 @@ impl Cursors {
         Some(handle)
     }
 
+    /// WM_SETICON が大きいアイコンから作る小さいアイコンに、カーソルと同じ並びの新しいハンドルを振る。
+    ///
+    /// # 契約
+    /// - 拒む: ハンドルが尽きれば `None`
+    /// - 後: 次の奇数のハンドル (共有のアイコンではない) @test(sake::guests bigicon::the_default_host_matches_windows)
+    /// - 変える: self.next
+    /// - 失敗: 何も変えない @test(sake::guests bigicon::the_default_host_matches_windows)
+    pub fn make_icon(&mut self) -> Option<Hcursor> {
+        self.take()
+    }
+
     /// 次のハンドルを取る。
     ///
     /// # 契約

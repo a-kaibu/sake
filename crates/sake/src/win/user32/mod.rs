@@ -60,6 +60,7 @@ mod form;
 mod usage;
 mod richedit;
 mod timer;
+mod title_icons;
 pub(in crate::win) mod page;
 pub use class::class_key;
 pub use timer::Timer;
@@ -356,8 +357,8 @@ pub struct Window {
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
     pub menu: Option<menu::WindowMenu>,
-    /// WM_SETICON の ICON_BIG のアイコン (無ければ 0)。
-    pub big_icon: u32,
+    /// 題名の欄のアイコン (WM_SETICON)。
+    pub title_icons: title_icons::TitleIcons,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<u32>,
     /// 家族の中の位置 (親と子の番号)。

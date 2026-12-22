@@ -22,44 +22,62 @@ pub(super) const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 /// WS_EX_ACCEPTFILES。
 pub(super) const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
 
-/// ウィンドウ `handle` の題名の欄のアイコンを尋ねる段 (プロセスで最初なら初めに最後のエラーを 0 にし、WM_GETICON を
-/// ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る) を作り、ウィンドウとプロセスに尋ねた印を付ける。
+/// 題名の欄にアイコンを描く様式か。システムメニューの無い題名の欄はアイコンの場所が無く、Windows は尋ねない
+/// (Windows 実機 guest/hidfocus.golden)。
+///
+/// # 契約
+/// - 後: WS_CAPTION の二つのビットと WS_SYSMENU が共に立っていれば真 @kani(user_shows_icon) @test(sake::guests hidfocus::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+pub(super) const fn shows_icon(style: u32) -> bool {
+    super::frame::captioned(style) && style & super::frame::WS_SYSMENU != 0
+}
+
+/// ウィンドウ `handle` の題名の欄を用意する段を作り、印を付ける: 題名の欄のあるウィンドウがプロセスで最初なら最後のエラーを
+/// 0 にし、アイコンの場所 ([`shows_icon`]) があってまだ尋ねていないウィンドウなら WM_GETICON を ICON_SMALL2・ICON_SMALL・
+/// ICON_BIG の順に送る。どちらでもなければ空。
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 上の段。ウィンドウが無ければ印はプロセスにだけ付く @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows)
+/// - 後: 上の段 @test(sake::guests oncecapmove::the_default_host_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (印を付けるだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Vec<Step>)]
 pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
-    let mut steps = if ask_icons_once(user, handle).first_in_process { vec![Step::Succeed] } else { Vec::new() };
-    steps.extend(icon_steps(handle));
+    let asked = ask_icons_once(user, handle);
+    let mut steps = if asked.first_in_process { vec![Step::Succeed] } else { Vec::new() };
+    if asked.first_in_window {
+        steps.extend(icon_steps(handle));
+    }
     steps
 }
 
-/// 題名の欄のアイコンを尋ねるのが初めてか。
+/// 題名の欄の用意が初めてか。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct IconsAsked {
-    /// プロセスで初めて。
+    /// 題名の欄の用意がプロセスで初めて (最後のエラーが 0 になる)。
     pub first_in_process: bool,
-    /// ウィンドウで初めて。
+    /// アイコンの場所のあるウィンドウで初めて (WM_GETICON を送る)。
     pub first_in_window: bool,
 }
 
-/// ウィンドウ `handle` とプロセスに、題名の欄のアイコンを尋ねた印を付ける。
+/// ウィンドウ `handle` の題名の欄の用意が初めてかを答えて、印を付ける。
 ///
 /// # 契約
-/// - 後: 付ける前に印が無かったか。ウィンドウが無ければ印はプロセスにだけ付き、`first_in_window` は偽 @test(sake::guests menuicon::the_default_host_matches_windows)
+/// - 後: 付ける前に印が無かったか。題名の欄の無いウィンドウと無いウィンドウは何も変えずにどちらも偽 (guest/ownedpop.golden の pos.top、guest/oncecapframe.golden の bare)。システムメニューの無いものはプロセスの印だけを付けて `first_in_window` は偽 (guest/oncecapframe.golden の first) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests oncecapframe::the_default_host_matches_windows)
 /// - 変える: user
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (印を付けるだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd) -> IconsAsked)]
 pub(super) fn ask_icons_once(user: &mut User, handle: Hwnd) -> IconsAsked {
-    let first_in_process = !core::mem::replace(&mut user.caption_icons_loaded, true);
-    let first_in_window = user.windows.get_mut(&handle).is_some_and(|window| !core::mem::replace(&mut window.caption_icons_asked, true));
-    IconsAsked { first_in_process, first_in_window }
+    let Some(window) = user.windows.get_mut(&handle).filter(|window| super::frame::captioned(window.style)) else {
+        return IconsAsked::default();
+    };
+    let first_in_window = shows_icon(window.style) && !core::mem::replace(&mut window.caption_icons_asked, true);
+    IconsAsked { first_in_process: !core::mem::replace(&mut user.caption_icons_loaded, true), first_in_window }
 }
 
 /// 題名の欄のアイコンを尋ねる WM_GETICON の段。
@@ -73,13 +91,14 @@ pub(super) fn icon_steps(handle: Hwnd) -> [Step; 3] {
     [ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send::values(handle, WM_GETICON, kind, 0)))
 }
 
-/// WM_STYLECHANGED の既定の処理がアイコンを尋ねるか: 拡張様式 (GWL_EXSTYLE) では、題名の欄があってメニューの無いウィンドウが、値が
-/// 変わらなくても、まだ尋ねていなければ尋ねる (guest/ownedform.golden の exstyle・dragaccept.golden の on)。様式 (GWL_STYLE) は
-/// 値が変わらなければ尋ねない (guest/sdlwindow.golden の setstyle)。
+/// WM_STYLECHANGED の既定の処理が題名の欄を用意するか ([`ask_icons`]): 拡張様式 (GWL_EXSTYLE) では、題名の欄があってメニューの
+/// 無いウィンドウが、値が変わらなくても、まだ尋ねていなければ用意する (guest/ownedform.golden の exstyle・dragaccept.golden の
+/// on)。題名の欄の無いウィンドウは何もしない (guest/oncecapstyle.golden の bare)。様式 (GWL_STYLE) は値が変わらなければ何も
+/// しない (guest/sdlwindow.golden の setstyle)。
 ///
 /// # 契約
-/// - 拒む: 様式 (GWL_STYLE など) が変わるか、題名の欄の無いウィンドウの拡張様式が変わるか、メニューのあるウィンドウの拡張様式が変わるかまだ尋ねていない (Windows で測っていない) ならその場合
-/// - 後: 上の答え @test(sake::guests ownedform::the_default_host_matches_windows) @kani(user_style_change_asks)
+/// - 拒む: 様式 (GWL_STYLE など) が変わるか、メニューのあるウィンドウの拡張様式が変わるか、メニューと題名の欄のあるウィンドウがまだ尋ねていない (Windows で測っていない) ならその場合
+/// - 後: 上の答え @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests oncecapstyle::the_default_host_matches_windows) @kani(user_style_change_asks)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -90,13 +109,10 @@ pub(super) const fn style_change_asks(index: u32, [old, new]: [u32; 2], captione
     if index != GWL_EXSTYLE {
         return if same { Ok(false) } else { Err(User32Case::StyleChangedOtherIndex) };
     }
-    if !captioned {
-        return if same { Ok(false) } else { Err(User32Case::StyleChangedOtherWindow) };
-    }
     if menu {
-        return if same && asked { Ok(false) } else { Err(User32Case::StyleChangedOtherWindow) };
+        return if same && (asked || !captioned) { Ok(false) } else { Err(User32Case::StyleChangedOtherWindow) };
     }
-    Ok(!asked)
+    Ok(captioned && !asked)
 }
 
 /// WM_STYLECHANGED の既定の処理: `lparam` の STYLESTRUCT を読み、[`style_change_asks`] が尋ねるなら [`ask_icons`] の段を
@@ -119,7 +135,7 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u
     let Some((style, menu, asked)) = ctx.dll().window(handle.0).map(|window| (window.style, window.menu.is_some(), window.caption_icons_asked)) else {
         return Ok(Reply::Return(0));
     };
-    let captioned = style & super::frame::WS_CAPTION == super::frame::WS_CAPTION;
+    let captioned = super::frame::captioned(style);
     match style_change_asks(wparam, styles, captioned, menu, asked) {
         Ok(true) => {
             let steps = ask_icons(ctx.dll_mut(), handle);

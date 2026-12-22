@@ -27,7 +27,7 @@ fn user_move_window_case() {
     let result = move_window_case(shown, family, control, style);
     let measured = match family {
         Family::Child { .. } => !control,
-        Family::Top | Family::Owned { .. } => style & 0x80C0_0000 == 0x00C0_0000,
+        Family::Top | Family::Owned { .. } => style & 0x80C0_0000 == 0x00C0_0000 || style & 0x8004_0000 == 0x8000_0000,
     };
     assert_eq!(result.is_ok(), !shown && measured);
     if shown {

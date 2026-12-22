@@ -2371,3 +2371,24 @@ golden = true
 [[guest]]
 name = "hidfocus"
 about = "活性のウィンドウの無いスレッドで、隠れたポップアップの子へ直に SetFocus するゲスト (`guest/hidfocus.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "bigicon"
+about = "WM_SETICON で替えたアイコンと、大きいアイコンから作られる小さいアイコンを WM_GETICON で問うゲスト (`guest/bigicon.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "oncecapframe"
+about = "システムメニューの無い題名の欄のポップアップに、プロセスで最初に SetWindowPos で触るゲスト (`guest/oncecapframe.c`)。"
+golden = true
+
+[[guest]]
+name = "oncecapmove"
+about = "システムメニューの無い題名の欄のポップアップに、プロセスで最初に MoveWindow で触るゲスト (`guest/oncecapmove.c`)。"
+golden = true
+
+[[guest]]
+name = "oncecapstyle"
+about = "システムメニューの無い題名の欄のポップアップに、プロセスで最初に SetWindowLongA で触るゲスト (`guest/oncecapstyle.c`)。"
+golden = true

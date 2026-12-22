@@ -806,8 +806,8 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
 /// ポップアップの様式 `style` の拡張の様式と、WM_GETMINMAXINFO を送るか。
 ///
 /// # 契約
-/// - 拒む: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、題名の欄だけのもの、題名の欄・システムメニュー・最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外 (Windows で測っていない) なら `None`
-/// - 後: 枠の無いものは (0, 偽)。題名の欄のあるものは WS_EX_WINDOWEDGE と、大きさを変える枠があるときだけ真 (guest/popsized.golden の maximizable・captioned・thick・plain、題名の欄だけのものは guest/childnest.golden の parent) @test(sake::guests popsized::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @kani(user_popup_frame)
+/// - 拒む: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、題名の欄だけのもの、題名の欄とシステムメニュー、それに最小化のボタンを足したもの、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外 (Windows で測っていない) なら `None`
+/// - 後: 枠の無いものは (0, 偽)。題名の欄のあるものは WS_EX_WINDOWEDGE と、大きさを変える枠があるときだけ真 (guest/popsized.golden の maximizable・captioned・thick・plain、題名の欄だけのものは guest/childnest.golden の parent、システムメニューとのものは guest/oncecapmove.golden の menu) @test(sake::guests popsized::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @kani(user_popup_frame)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[flux_rs::spec(fn(u32) -> Option<(u32, bool)>)]
@@ -817,7 +817,7 @@ pub const fn popup_frame(style: u32) -> Option<(u32, bool)> {
     if body == 0 {
         return Some((0, false));
     }
-    if body == WS_CAPTION || body & !(WS_MAXIMIZEBOX | WS_THICKFRAME) == CAPTIONED_POPUP_BODY {
+    if body & !WS_SYSMENU == WS_CAPTION || body & !(WS_MAXIMIZEBOX | WS_THICKFRAME) == CAPTIONED_POPUP_BODY {
         return Some((WS_EX_WINDOWEDGE, body & WS_THICKFRAME != 0));
     }
     None

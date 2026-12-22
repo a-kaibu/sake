@@ -9,7 +9,7 @@
 //!   SWP_NOCLIENTMOVE を足したもの)。位置だけが変わるなら送らずに、クライアントも同じだけ動かす。
 //! - WM_WINDOWPOSCHANGED (隠れているので SWP_NOREDRAW、変わらないものの SWP_NOSIZE・SWP_NOMOVE・SWP_NOCLIENTSIZE・
 //!   SWP_NOCLIENTMOVE を足す。既定の処理が、変わったものの WM_MOVE と WM_SIZE を送る)。
-//! - 重なるウィンドウは、まだ題名の欄のアイコンを尋ねていなければ尋ねる ([`super::caption::ask_icons`])。
+//! - 親の無いウィンドウは、まだなら題名の欄を用意する ([`super::caption::ask_icons`])。
 //!
 //! 子の WINDOWPOS と NCCALCSIZE_PARAMS の長方形は、親のクライアントの左上からの座標である。子孫は、親のクライアントの左上が動いた
 //! だけ、何も受け取らずに動く。
@@ -33,11 +33,11 @@ const MOVE_FLAGS: u32 = 0x0014;
 /// HWND_TOP。
 const HWND_TOP: u32 = 0;
 
-/// MoveWindow で動かせると測ったウィンドウか: 見えない (`shown` が偽)、題名の欄があり親の無い重なるウィンドウか、`role` がゲストの
-/// クラスの子。
+/// MoveWindow で動かせると測ったウィンドウか: 見えない (`shown` が偽)、親の無いウィンドウのうち題名の欄のある重なるものか
+/// 大きさを変える枠の無いポップアップ (guest/oncecapmove.golden) か、`control` でない子。
 ///
 /// # 契約
-/// - 拒む: 見えるウィンドウか、コントロールか、題名の欄の無いか WS_POPUP の親の無いウィンドウなら、その場合 @kani(user_move_window_case)
+/// - 拒む: 見えるウィンドウか、コントロールか、題名の欄の無い重なるウィンドウか大きさを変える枠のあるポップアップなら、その場合 @kani(user_move_window_case)
 /// - 後: 測った形なら `Ok(())`
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
@@ -46,7 +46,7 @@ pub(super) const fn move_window_case(shown: bool, family: Family, control: bool,
     if shown {
         return Err(User32Case::MoveVisibleWindow);
     }
-    let framed = style & super::frame::WS_CAPTION == super::frame::WS_CAPTION && style & super::frame::WS_POPUP == 0;
+    let framed = if style & super::frame::WS_POPUP == 0 { super::frame::captioned(style) } else { style & super::frame::WS_THICKFRAME == 0 };
     let measured = match family {
         Family::Child { .. } => !control,
         Family::Top | Family::Owned { .. } => framed,
@@ -209,7 +209,7 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     let given = [x, y, cx, cy];
     let target = target(ctx.dll(), handle, window, given)?;
     let (kept, client) = (kept(window.window, target), window.client);
-    let asks = super::family::listed(window.family) && !window.caption_icons_asked;
+    let listed = super::family::listed(window.family);
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let asked = if repaint == 0 { MOVE_FLAGS | SWP_NOREDRAW } else { MOVE_FLAGS };
@@ -226,7 +226,7 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
         steps.push(Step::Effect(Effect::Slide(handle)));
     }
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags, since: Some(client) }, Check::Nothing));
-    if asks {
+    if listed {
         steps.extend(super::caption::ask_icons(ctx.dll_mut(), handle));
     }
     if super::family::holds_focus(ctx.dll(), handle) {

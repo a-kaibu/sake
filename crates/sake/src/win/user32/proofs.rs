@@ -195,11 +195,11 @@ fn user_popup_frame() {
     match crate::win::user32::frame::popup_frame(style) {
         Some((0, false)) => assert_eq!(body, 0),
         Some((0x100, thick)) => {
-            assert!(body == 0x00C0_0000 || body & !(0x0001_0000 | 0x0004_0000) == 0x00C0_0000 | 0x0008_0000 | 0x0002_0000);
+            assert!(body & !0x0008_0000 == 0x00C0_0000 || body & !(0x0001_0000 | 0x0004_0000) == 0x00C0_0000 | 0x0008_0000 | 0x0002_0000);
             assert_eq!(thick, body & 0x0004_0000 != 0);
         }
         Some(_) => panic!("測っていない拡張の様式"),
-        None => assert!(body != 0 && body != 0x00C0_0000 && body & !(0x0001_0000 | 0x0004_0000) != 0x00C0_0000 | 0x0008_0000 | 0x0002_0000),
+        None => assert!(body != 0 && body & !0x0008_0000 != 0x00C0_0000 && body & !(0x0001_0000 | 0x0004_0000) != 0x00C0_0000 | 0x0008_0000 | 0x0002_0000),
     }
 }
 
@@ -301,17 +301,19 @@ fn user_frame_request() {
     match crate::win::user32::place::frame_request(after, flags) {
         Some(request) => {
             assert_eq!(request.requested, flags);
-            assert_eq!(request.after, crate::win::user32::input::api::OTHER_APP_WINDOW);
+            assert_eq!(request.after, if flags == 0x37 { 0 } else { crate::win::user32::input::api::OTHER_APP_WINDOW });
             assert_eq!(request.calc, request.placed | 0x1800);
             if flags == 0x233 {
                 assert!(after == (-2i32).cast_unsigned() || after == 0);
                 assert_eq!((request.placed, request.cleared), (0x23F, false));
+            } else if flags == 0x37 {
+                assert_eq!((after, request.placed, request.cleared), (0, 0x3F, false));
             } else {
                 assert_eq!((after, flags), (0, 0x33));
                 assert_eq!((request.placed, request.cleared), (0x3B, true));
             }
         }
-        None => assert!(!(((after == (-2i32).cast_unsigned() || after == 0) && flags == 0x233) || (after == 0 && flags == 0x33))),
+        None => assert!(!(((after == (-2i32).cast_unsigned() || after == 0) && flags == 0x233) || (after == 0 && (flags == 0x33 || flags == 0x37)))),
     }
 }
 
@@ -431,11 +433,67 @@ fn user_style_change_asks() {
     let extended = index == crate::win::user32::caption::GWL_EXSTYLE;
     match answer {
         Ok(true) => assert!(extended && captioned && !menu && !asked),
-        Ok(false) => assert!((old == new && (!extended || !captioned)) || (extended && captioned && asked && (!menu || old == new))),
+        Ok(false) => assert!((old == new && !extended) || (extended && (asked || !captioned) && (!menu || old == new))),
         Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && !extended),
-        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(extended && ((!captioned && old != new) || (captioned && menu && (old != new || !asked)))),
+        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(extended && menu && (old != new || (captioned && !asked))),
         Err(_) => panic!("他の拒む形は無い"),
     }
+}
+
+/// SetWindowLongA で書いた拡張の様式: 受けるなら WS_EX_ACCEPTFILES の他は前のまま、WS_EX_ACCEPTFILES は渡した通り。前と同じ値は
+/// いつでも受けて変えない。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_ex_style_written() {
+    let (old, value): (u32, u32) = (kani::any(), kani::any());
+    let bit = crate::win::user32::caption::WS_EX_ACCEPTFILES;
+    match crate::win::user32::place::ex_style_written(old, value) {
+        Some(stored) => assert!(stored & !bit == old & !bit && stored & bit == value & bit),
+        None => assert!(old != value),
+    }
+    assert_eq!(crate::win::user32::place::ex_style_written(old, old), Some(old));
+}
+
+/// 題名の欄のアイコンの場所は、WS_CAPTION の二つのビットと WS_SYSMENU の全てがあるときだけ。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_shows_icon() {
+    let style: u32 = kani::any();
+    assert_eq!(crate::win::user32::caption::shows_icon(style), style & 0x00C8_0000 == 0x00C8_0000);
+}
+
+/// 題名の欄のアイコンを二度任意に替えた後: ICON_SMALL は小さいアイコン、ICON_BIG は大きいアイコン、ICON_SMALL2 は小さいアイコンか、
+/// 無ければ大きいアイコンから作ったもの (大きいものも無ければ 0)。同じ大きいアイコンに替えても作り直さない。
+#[kani::proof]
+#[kani::unwind(3)]
+fn user_title_icons() {
+    use crate::win::user32::title_icons::{Slot, TitleIcons};
+    let mut icons = TitleIcons::default();
+    let mut slots = [0, 0];
+    for _ in 0..2 {
+        let (big, icon, made): (bool, u32, u32) = (kani::any(), kani::any(), kani::any());
+        kani::assume(made != 0);
+        let index = usize::from(!big);
+        let before = icons;
+        let (old, next, anew) = icons.replaced(if big { Slot::Big } else { Slot::Small }, icon);
+        assert_eq!(old, slots[index]);
+        slots[index] = icon;
+        icons = if anew { next.with_made(made) } else { next };
+        assert_eq!(anew, slots[1] == 0 && slots[0] != 0 && (!big || old != icon));
+        assert_eq!((icons.answer(1), icons.answer(0)), (Some(slots[0]), Some(slots[1])));
+        let small = icons.answer(2);
+        if slots[1] != 0 {
+            assert_eq!(small, Some(slots[1]));
+        } else if slots[0] == 0 {
+            assert_eq!(small, Some(0));
+        } else if anew {
+            assert_eq!(small, Some(made));
+        } else {
+            assert!(small == before.answer(2) && small != Some(0));
+        }
+    }
+    let kind: u32 = kani::any();
+    assert_eq!(icons.answer(kind).is_some(), kind <= 2);
 }
 
 /// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
