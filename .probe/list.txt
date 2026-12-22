@@ -1,1 +1,0 @@
-d3d7halcopy kernel32 user32 ddraw
