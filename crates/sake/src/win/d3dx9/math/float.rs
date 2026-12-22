@@ -124,7 +124,7 @@ impl Floats {
     ///
     /// 篩型で絞らない: 制御語はどの値でも (欄を読むだけ)
     #[flux_rs::spec(fn(Mode, u16) -> Floats)]
-    pub(in crate::win::d3dx9) fn new(mode: Mode, control: u16) -> Floats {
+    pub(in crate::win::d3dx9) const fn new(mode: Mode, control: u16) -> Floats {
         Floats { mode, precision: Precision::from_control(control), rounding: Rounding::from_control(control) }
     }
 
@@ -388,7 +388,7 @@ impl Wide {
     ///
     /// 篩型で絞らない: 結果はどの値でも (載せるだけ)
     #[flux_rs::spec(fn(Rounded, Raised, Floats) -> Wide)]
-    fn kept(result: Rounded, raised: Raised, floats: Floats) -> Wide {
+    const fn kept(result: Rounded, raised: Raised, floats: Floats) -> Wide {
         Wide { value: result.value, raised: raised.with(Raised::x87(result.raised)), floats }
     }
 

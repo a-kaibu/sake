@@ -14,6 +14,7 @@ use super::projection::{self, Depth, Hand, Irreversible, Placed, Span, Viewport}
 use super::rotation::{self, Planar, Turn};
 use super::vector::{self, Route};
 use super::plane;
+use super::target::{Target, laid_apart};
 
 /// 実装している計算の関数。
 pub static APIS: [Api; 59] = [
@@ -78,20 +79,13 @@ pub static APIS: [Api; 59] = [
     api!(D3dx9, "D3DXVec4TransformArray", vec4_transform_array),
 ];
 
-/// ゲストの番地から語の並びを読む。触れられなければ、その access violation を答えにして処理の関数から戻る。
+/// 読めた語の並び。触れられなければ、その access violation を答えにして処理の関数から戻る。
 macro_rules! guest {
-    ($ctx:ident, $at:expr) => {
-        match $ctx.read_or_raise($at)? {
+    ($read:expr) => {
+        match $read? {
             Ok(words) => words,
             Err(reply) => return Ok(reply),
         }
-    };
-}
-
-/// NULL でなければ [`guest!`]、NULL なら `None`。
-macro_rules! guest_or_none {
-    ($ctx:ident, $at:expr) => {
-        if $at.get() == 0 { None } else { Some(guest!($ctx, $at)) }
     };
 }
 
@@ -110,32 +104,32 @@ fn store<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, values: [Single;
     ctx.write_or_raise(out, values.map(|value| value.bits().to_le_bytes()).as_flattened())
 }
 
-/// 答え `values` を番地 `out` へ書き ([`store`])、その番地を返す答え。
+/// 答え `values` を場所 `out` へ書き ([`store`])、その番地を返す答え。
 ///
 /// # 契約
 /// - 拒む: スレッドの状態が無ければ `End`
-/// - 後: 答えの語を書き、答えは `out` @test(sake::guests dxmath::the_default_host_matches_windows)
+/// - 後: 答えの語を書き、答えは `out` の番地 @test(sake::guests dxmath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 旗を残した後で、答えを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, Va, [Single; N]) -> Result<Reply, End>)]
-fn answer<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, values: [Single; N]) -> Result<Reply, End> {
-    Ok(store(ctx, out, values)?.err().unwrap_or(Reply::Return(out.get())))
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, Target<N>, [Single; N]) -> Result<Reply, End>)]
+fn answer<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Target<N>, values: [Single; N]) -> Result<Reply, End> {
+    Ok(store(ctx, out.at(), values)?.err().unwrap_or(Reply::Return(out.at().get())))
 }
 
-/// 呼んだスレッドの計算の環境で `rule` を計算し、答えを番地 `out` へ書く。
+/// 呼んだスレッドの計算の環境で `rule` を計算し、答えを場所 `out` へ書く。
 ///
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外なら `End`
-/// - 後: `rule` の答えの語を書き、答えは `out` @test(sake::guests dxmath::the_default_host_matches_windows)
+/// - 後: `rule` の答えの語を書き、答えは `out` の番地 @test(sake::guests dxmath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 旗を残した後で、答えを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
-#[flux_rs::spec(fn<F>(&mut Ctx<D3dx9>, &str, Va, F) -> Result<Reply, End>)]
-fn compute<F: FnOnce(Floats) -> [Single; N], const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, out: Va, rule: F) -> Result<Reply, End> {
-    let floats = needs::floats(ctx, api)?;
+#[flux_rs::spec(fn<F>(&mut Ctx<D3dx9>, Target<N>, F) -> Result<Reply, End>)]
+fn compute<F: FnOnce(Floats) -> [Single; N], const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Target<N>, rule: F) -> Result<Reply, End> {
+    let floats = needs::floats(ctx, out.api())?;
     answer(ctx, out, rule(floats))
 }
 
@@ -156,14 +150,17 @@ fn transform_each<const I: usize, const O: usize>(
     rule: fn([Single; I], &Matrix, Route) -> [Single; O],
 ) -> Result<Reply, End> {
     let alone = Route::of(matrix);
-    let words = guest!(ctx, matrix);
+    let words = guest!(ctx.read_or_raise(matrix));
+    if !laid_apart::<I, O>((out, out_step, input, in_step), count) {
+        return Err(unsupported(api, D3dx9Case::OverlappedOut));
+    }
     let floats = needs::floats(ctx, api)?;
     let matrix = matrix::read(floats, words);
     let bulk = vector::bulk(count);
     for index in 0..count {
         let from = Va::new(input.get().wrapping_add(index.wrapping_mul(in_step)));
         let to = Va::new(out.get().wrapping_add(index.wrapping_mul(out_step)));
-        let element: [u32; I] = guest!(ctx, from);
+        let element: [u32; I] = guest!(ctx.read_or_raise(from));
         let moved = rule(floats.singles(element), &matrix, if index < bulk { Route::Bulk } else { alone });
         if let Err(reply) = store(ctx, to, moved)? {
             return Ok(reply);
@@ -183,8 +180,9 @@ fn transform_each<const I: usize, const O: usize>(
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, u32)) -> Result<Reply, End>)]
 fn color_contrast(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, contrast): (Va, Va, u32)) -> Result<Reply, End> {
-    let color = guest!(ctx, color);
-    compute(ctx, "D3DXColorAdjustContrast", out, |floats| plane::contrast(floats.singles(color), floats.single(contrast)))
+    let out = Target::new("D3DXColorAdjustContrast", out);
+    let color = guest!(out.read(ctx, color));
+    compute(ctx, out, |floats| plane::contrast(floats.singles(color), floats.single(contrast)))
 }
 
 /// D3DXColorAdjustSaturation。
@@ -198,8 +196,9 @@ fn color_contrast(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, contrast): (Va, Va,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, u32)) -> Result<Reply, End>)]
 fn color_saturation(ctx: &mut Ctx<'_, '_, D3dx9>, (out, color, saturation): (Va, Va, u32)) -> Result<Reply, End> {
-    let color = guest!(ctx, color);
-    compute(ctx, "D3DXColorAdjustSaturation", out, |floats| plane::saturate(floats.singles(color), floats.single(saturation)))
+    let out = Target::new("D3DXColorAdjustSaturation", out);
+    let color = guest!(out.read(ctx, color));
+    compute(ctx, out, |floats| plane::saturate(floats.singles(color), floats.single(saturation)))
 }
 
 /// 二次元の変換の後半の引数。
@@ -224,8 +223,9 @@ fn turn(floats: Floats, center: Option<[u32; 2]>, angle: u32, shift: Option<[u32
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, Va, u32, Va)) -> Result<Reply, End>)]
 fn matrix_affine2d(ctx: &mut Ctx<'_, '_, D3dx9>, (out, scale, center, angle, shift): (Va, u32, Va, u32, Va)) -> Result<Reply, End> {
-    let (center, shift) = (guest_or_none!(ctx, center), guest_or_none!(ctx, shift));
-    compute(ctx, "D3DXMatrixAffineTransformation2D", out, |floats| {
+    let out = Target::new("D3DXMatrixAffineTransformation2D", out);
+    let (center, shift) = (guest!(out.read_alone_or_none(ctx, center)), guest!(out.read_alone_or_none(ctx, shift)));
+    compute(ctx, out, |floats| {
         let start = matrix::scaling(floats, floats.single(scale), floats.single(scale), floats.one());
         matrix::flat(rotation::turned(floats, start, &turn(floats, center, angle, shift), Planar::Affine))
     })
@@ -242,7 +242,7 @@ fn matrix_affine2d(ctx: &mut Ctx<'_, '_, D3dx9>, (out, scale, center, angle, shi
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va,)) -> Result<Reply, End>)]
 fn matrix_determinant(ctx: &mut Ctx<'_, '_, D3dx9>, (matrix,): (Va,)) -> Result<Reply, End> {
-    let matrix = guest!(ctx, matrix);
+    let matrix = guest!(ctx.read_or_raise(matrix));
     let floats = needs::floats(ctx, "D3DXMatrixDeterminant")?;
     let determinant = matrix::determinant(matrix::read(floats, matrix));
     needs::settle(ctx, Raised::of(&[determinant]))?;
@@ -261,13 +261,17 @@ fn matrix_determinant(ctx: &mut Ctx<'_, '_, D3dx9>, (matrix,): (Va,)) -> Result<
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn matrix_inverse(ctx: &mut Ctx<'_, '_, D3dx9>, (out, determinant, matrix): (Va, Va, Va)) -> Result<Reply, End> {
-    let matrix = guest!(ctx, matrix);
+    let out = Target::new("D3DXMatrixInverse", out);
+    let matrix = guest!(out.read(ctx, matrix));
     let floats = needs::floats(ctx, "D3DXMatrixInverse")?;
     let Inverse { matrix: inverse, determinant: value } = matrix::inverse(matrix::read(floats, matrix));
     let Some(inverse) = inverse else {
         needs::settle(ctx, Raised::of(&[value]))?;
         return Ok(Reply::Return(0));
     };
+    if determinant.get() != 0 && out.covers::<1>(determinant) {
+        return Err(unsupported(out.api(), D3dx9Case::OverlappedOut));
+    }
     if determinant.get() != 0 && let Err(reply) = store(ctx, determinant, [value])? {
         return Ok(reply);
     }
@@ -285,10 +289,11 @@ fn matrix_inverse(ctx: &mut Ctx<'_, '_, D3dx9>, (out, determinant, matrix): (Va,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn look_at_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, eye, at, up): (Va, Va, Va, Va)) -> Result<Reply, End> {
-    let eye = guest!(ctx, eye);
-    let at = guest!(ctx, at);
-    let up = guest!(ctx, up);
-    compute(ctx, "D3DXMatrixLookAtLH", out, |floats| matrix::flat(projection::look_at(floats, Hand::Left, floats.singles(eye), floats.singles(at), floats.singles(up))))
+    let out = Target::new("D3DXMatrixLookAtLH", out);
+    let eye = guest!(out.read_alone(ctx, eye));
+    let at = guest!(out.read(ctx, at));
+    let up = guest!(out.read(ctx, up));
+    compute(ctx, out, |floats| matrix::flat(projection::look_at(floats, Hand::Left, floats.singles(eye), floats.singles(at), floats.singles(up))))
 }
 
 /// D3DXMatrixLookAtRH。
@@ -302,10 +307,11 @@ fn look_at_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, eye, at, up): (Va, Va, Va, V
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn look_at_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, eye, at, up): (Va, Va, Va, Va)) -> Result<Reply, End> {
-    let eye = guest!(ctx, eye);
-    let at = guest!(ctx, at);
-    let up = guest!(ctx, up);
-    compute(ctx, "D3DXMatrixLookAtRH", out, |floats| matrix::flat(projection::look_at(floats, Hand::Right, floats.singles(eye), floats.singles(at), floats.singles(up))))
+    let out = Target::new("D3DXMatrixLookAtRH", out);
+    let eye = guest!(out.read_alone(ctx, eye));
+    let at = guest!(out.read(ctx, at));
+    let up = guest!(out.read(ctx, up));
+    compute(ctx, out, |floats| matrix::flat(projection::look_at(floats, Hand::Right, floats.singles(eye), floats.singles(at), floats.singles(up))))
 }
 
 /// D3DXMatrixMultiply。
@@ -319,9 +325,10 @@ fn look_at_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, eye, at, up): (Va, Va, Va, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn matrix_multiply(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second): (Va, Va, Va)) -> Result<Reply, End> {
-    let first = guest!(ctx, first);
-    let second = guest!(ctx, second);
-    compute(ctx, "D3DXMatrixMultiply", out, |floats| matrix::flat(matrix::multiply(&matrix::read(floats, first), &matrix::read(floats, second))))
+    let out = Target::new("D3DXMatrixMultiply", out);
+    let first = guest!(out.read(ctx, first));
+    let second = guest!(out.read(ctx, second));
+    compute(ctx, out, |floats| matrix::flat(matrix::multiply(&matrix::read(floats, first), &matrix::read(floats, second))))
 }
 
 /// D3DXMatrixMultiplyTranspose。
@@ -335,9 +342,10 @@ fn matrix_multiply(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second): (Va, Va, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn matrix_multiply_transpose(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second): (Va, Va, Va)) -> Result<Reply, End> {
-    let first = guest!(ctx, first);
-    let second = guest!(ctx, second);
-    compute(ctx, "D3DXMatrixMultiplyTranspose", out, |floats| matrix::flat(matrix::transpose(matrix::multiply(&matrix::read(floats, first), &matrix::read(floats, second)))))
+    let out = Target::new("D3DXMatrixMultiplyTranspose", out);
+    let first = guest!(out.read(ctx, first));
+    let second = guest!(out.read(ctx, second));
+    compute(ctx, out, |floats| matrix::flat(matrix::transpose(matrix::multiply(&matrix::read(floats, first), &matrix::read(floats, second)))))
 }
 
 /// D3DXMatrixOrthoLH。
@@ -351,7 +359,8 @@ fn matrix_multiply_transpose(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second):
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn parallel_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, far): (Va, u32, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixOrthoLH", out, |floats| matrix::flat(projection::parallel_sized(floats, Hand::Left, [floats.single(width), floats.single(height)], Depth { near: floats.single(near), far: floats.single(far) })))
+    let out = Target::new("D3DXMatrixOrthoLH", out);
+    compute(ctx, out, |floats| matrix::flat(projection::parallel_sized(floats, Hand::Left, [floats.single(width), floats.single(height)], Depth { near: floats.single(near), far: floats.single(far) })))
 }
 
 /// D3DXMatrixOrthoOffCenterLH。
@@ -365,7 +374,8 @@ fn parallel_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, far): 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn parallel_off_center_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right, bottom, top, near, far): (Va, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixOrthoOffCenterLH", out, |floats| matrix::flat(projection::parallel_sides(floats, Hand::Left, [Span { low: floats.single(left), high: floats.single(right) }, Span { low: floats.single(bottom), high: floats.single(top) }], Depth { near: floats.single(near), far: floats.single(far) })))
+    let out = Target::new("D3DXMatrixOrthoOffCenterLH", out);
+    compute(ctx, out, |floats| matrix::flat(projection::parallel_sides(floats, Hand::Left, [Span { low: floats.single(left), high: floats.single(right) }, Span { low: floats.single(bottom), high: floats.single(top) }], Depth { near: floats.single(near), far: floats.single(far) })))
 }
 
 /// D3DXMatrixOrthoOffCenterRH。
@@ -379,7 +389,8 @@ fn parallel_off_center_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right, bot
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn parallel_off_center_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right, bottom, top, near, far): (Va, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixOrthoOffCenterRH", out, |floats| matrix::flat(projection::parallel_sides(floats, Hand::Right, [Span { low: floats.single(left), high: floats.single(right) }, Span { low: floats.single(bottom), high: floats.single(top) }], Depth { near: floats.single(near), far: floats.single(far) })))
+    let out = Target::new("D3DXMatrixOrthoOffCenterRH", out);
+    compute(ctx, out, |floats| matrix::flat(projection::parallel_sides(floats, Hand::Right, [Span { low: floats.single(left), high: floats.single(right) }, Span { low: floats.single(bottom), high: floats.single(top) }], Depth { near: floats.single(near), far: floats.single(far) })))
 }
 
 /// D3DXMatrixOrthoRH。
@@ -393,7 +404,8 @@ fn parallel_off_center_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right, bo
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn parallel_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, far): (Va, u32, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixOrthoRH", out, |floats| matrix::flat(projection::parallel_sized(floats, Hand::Right, [floats.single(width), floats.single(height)], Depth { near: floats.single(near), far: floats.single(far) })))
+    let out = Target::new("D3DXMatrixOrthoRH", out);
+    compute(ctx, out, |floats| matrix::flat(projection::parallel_sized(floats, Hand::Right, [floats.single(width), floats.single(height)], Depth { near: floats.single(near), far: floats.single(far) })))
 }
 
 /// D3DXMatrixPerspectiveFovLH。
@@ -407,7 +419,8 @@ fn parallel_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, far):
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn perspective_fov_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, fov, aspect, near, far): (Va, u32, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixPerspectiveFovLH", out, |floats| matrix::flat(projection::perspective_fov(floats, Hand::Left, floats.single(fov), floats.single(aspect), Depth { near: floats.single(near), far: floats.single(far) })))
+    let out = Target::new("D3DXMatrixPerspectiveFovLH", out);
+    compute(ctx, out, |floats| matrix::flat(projection::perspective_fov(floats, Hand::Left, floats.single(fov), floats.single(aspect), Depth { near: floats.single(near), far: floats.single(far) })))
 }
 
 /// D3DXMatrixPerspectiveFovRH。
@@ -421,7 +434,8 @@ fn perspective_fov_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, fov, aspect, near, f
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn perspective_fov_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, fov, aspect, near, far): (Va, u32, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixPerspectiveFovRH", out, |floats| matrix::flat(projection::perspective_fov(floats, Hand::Right, floats.single(fov), floats.single(aspect), Depth { near: floats.single(near), far: floats.single(far) })))
+    let out = Target::new("D3DXMatrixPerspectiveFovRH", out);
+    compute(ctx, out, |floats| matrix::flat(projection::perspective_fov(floats, Hand::Right, floats.single(fov), floats.single(aspect), Depth { near: floats.single(near), far: floats.single(far) })))
 }
 
 /// D3DXMatrixPerspectiveLH。
@@ -435,7 +449,8 @@ fn perspective_fov_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, fov, aspect, near, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn perspective_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, far): (Va, u32, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixPerspectiveLH", out, |floats| matrix::flat(projection::perspective_sized(floats, Hand::Left, [floats.single(width), floats.single(height)], Depth { near: floats.single(near), far: floats.single(far) })))
+    let out = Target::new("D3DXMatrixPerspectiveLH", out);
+    compute(ctx, out, |floats| matrix::flat(projection::perspective_sized(floats, Hand::Left, [floats.single(width), floats.single(height)], Depth { near: floats.single(near), far: floats.single(far) })))
 }
 
 /// D3DXMatrixPerspectiveOffCenterLH。
@@ -449,7 +464,8 @@ fn perspective_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, far
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn perspective_off_center_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right, bottom, top, near, far): (Va, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixPerspectiveOffCenterLH", out, |floats| matrix::flat(projection::perspective_sides(floats, Hand::Left, [Span { low: floats.single(left), high: floats.single(right) }, Span { low: floats.single(bottom), high: floats.single(top) }], Depth { near: floats.single(near), far: floats.single(far) })))
+    let out = Target::new("D3DXMatrixPerspectiveOffCenterLH", out);
+    compute(ctx, out, |floats| matrix::flat(projection::perspective_sides(floats, Hand::Left, [Span { low: floats.single(left), high: floats.single(right) }, Span { low: floats.single(bottom), high: floats.single(top) }], Depth { near: floats.single(near), far: floats.single(far) })))
 }
 
 /// D3DXMatrixPerspectiveOffCenterRH。
@@ -463,7 +479,8 @@ fn perspective_off_center_left(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn perspective_off_center_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right, bottom, top, near, far): (Va, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixPerspectiveOffCenterRH", out, |floats| matrix::flat(projection::perspective_sides(floats, Hand::Right, [Span { low: floats.single(left), high: floats.single(right) }, Span { low: floats.single(bottom), high: floats.single(top) }], Depth { near: floats.single(near), far: floats.single(far) })))
+    let out = Target::new("D3DXMatrixPerspectiveOffCenterRH", out);
+    compute(ctx, out, |floats| matrix::flat(projection::perspective_sides(floats, Hand::Right, [Span { low: floats.single(left), high: floats.single(right) }, Span { low: floats.single(bottom), high: floats.single(top) }], Depth { near: floats.single(near), far: floats.single(far) })))
 }
 
 /// D3DXMatrixPerspectiveRH。
@@ -477,7 +494,8 @@ fn perspective_off_center_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, left, right,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn perspective_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, far): (Va, u32, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixPerspectiveRH", out, |floats| matrix::flat(projection::perspective_sized(floats, Hand::Right, [floats.single(width), floats.single(height)], Depth { near: floats.single(near), far: floats.single(far) })))
+    let out = Target::new("D3DXMatrixPerspectiveRH", out);
+    compute(ctx, out, |floats| matrix::flat(projection::perspective_sized(floats, Hand::Right, [floats.single(width), floats.single(height)], Depth { near: floats.single(near), far: floats.single(far) })))
 }
 
 /// D3DXMatrixRotationAxis。
@@ -491,8 +509,9 @@ fn perspective_right(ctx: &mut Ctx<'_, '_, D3dx9>, (out, width, height, near, fa
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, u32)) -> Result<Reply, End>)]
 fn matrix_rotation_axis(ctx: &mut Ctx<'_, '_, D3dx9>, (out, axis, angle): (Va, Va, u32)) -> Result<Reply, End> {
-    let axis = guest!(ctx, axis);
-    compute(ctx, "D3DXMatrixRotationAxis", out, |floats| matrix::flat(rotation::rotation_axis(floats, floats.singles(axis), floats.single(angle))))
+    let out = Target::new("D3DXMatrixRotationAxis", out);
+    let axis = guest!(out.read(ctx, axis));
+    compute(ctx, out, |floats| matrix::flat(rotation::rotation_axis(floats, floats.singles(axis), floats.single(angle))))
 }
 
 /// D3DXMatrixRotationQuaternion。
@@ -506,8 +525,9 @@ fn matrix_rotation_axis(ctx: &mut Ctx<'_, '_, D3dx9>, (out, axis, angle): (Va, V
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 fn matrix_rotation_quaternion(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternion): (Va, Va)) -> Result<Reply, End> {
-    let quaternion = guest!(ctx, quaternion);
-    compute(ctx, "D3DXMatrixRotationQuaternion", out, |floats| matrix::flat(rotation::rotation_quaternion(floats, floats.singles(quaternion))))
+    let out = Target::new("D3DXMatrixRotationQuaternion", out);
+    let quaternion = guest!(out.read(ctx, quaternion));
+    compute(ctx, out, |floats| matrix::flat(rotation::rotation_quaternion(floats, floats.singles(quaternion))))
 }
 
 /// D3DXMatrixRotationX。
@@ -521,7 +541,8 @@ fn matrix_rotation_quaternion(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternion): (
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32)) -> Result<Reply, End>)]
 fn matrix_rotation_x(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixRotationX", out, |floats| matrix::flat(rotation::rotation_x(floats, floats.single(angle))))
+    let out = Target::new("D3DXMatrixRotationX", out);
+    compute(ctx, out, |floats| matrix::flat(rotation::rotation_x(floats, floats.single(angle))))
 }
 
 /// D3DXMatrixRotationY。
@@ -535,7 +556,8 @@ fn matrix_rotation_x(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va, u32)) -> R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32)) -> Result<Reply, End>)]
 fn matrix_rotation_y(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixRotationY", out, |floats| matrix::flat(rotation::rotation_y(floats, floats.single(angle))))
+    let out = Target::new("D3DXMatrixRotationY", out);
+    compute(ctx, out, |floats| matrix::flat(rotation::rotation_y(floats, floats.single(angle))))
 }
 
 /// D3DXMatrixRotationYawPitchRoll。
@@ -549,7 +571,8 @@ fn matrix_rotation_y(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va, u32)) -> R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32)) -> Result<Reply, End>)]
 fn matrix_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, (out, yaw, pitch, roll): (Va, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixRotationYawPitchRoll", out, |floats| matrix::flat(rotation::rotation_quaternion(floats, rotation::quaternion_yaw_pitch_roll(floats.single(yaw).copied(), floats.single(pitch).copied(), floats.single(roll).copied()))))
+    let out = Target::new("D3DXMatrixRotationYawPitchRoll", out);
+    compute(ctx, out, |floats| matrix::flat(rotation::rotation_quaternion(floats, rotation::quaternion_yaw_pitch_roll(floats.single(yaw).copied(), floats.single(pitch).copied(), floats.single(roll).copied()))))
 }
 
 /// D3DXMatrixRotationZ。
@@ -563,7 +586,8 @@ fn matrix_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, (out, yaw, pitch, roll): 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32)) -> Result<Reply, End>)]
 fn matrix_rotation_z(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixRotationZ", out, |floats| matrix::flat(rotation::rotation_z(floats, floats.single(angle))))
+    let out = Target::new("D3DXMatrixRotationZ", out);
+    compute(ctx, out, |floats| matrix::flat(rotation::rotation_z(floats, floats.single(angle))))
 }
 
 /// D3DXMatrixScaling。
@@ -577,7 +601,8 @@ fn matrix_rotation_z(ctx: &mut Ctx<'_, '_, D3dx9>, (out, angle): (Va, u32)) -> R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32)) -> Result<Reply, End>)]
 fn matrix_scaling(ctx: &mut Ctx<'_, '_, D3dx9>, (out, x, y, z): (Va, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixScaling", out, |floats| matrix::flat(matrix::scaling(floats, floats.single(x), floats.single(y), floats.single(z))))
+    let out = Target::new("D3DXMatrixScaling", out);
+    compute(ctx, out, |floats| matrix::flat(matrix::scaling(floats, floats.single(x), floats.single(y), floats.single(z))))
 }
 
 /// D3DXMatrixTransformation2D。
@@ -591,9 +616,10 @@ fn matrix_scaling(ctx: &mut Ctx<'_, '_, D3dx9>, (out, x, y, z): (Va, u32, u32, u
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, u32, Va, Va, u32, Va)) -> Result<Reply, End>)]
 fn matrix_transformation2d(ctx: &mut Ctx<'_, '_, D3dx9>, (out, stretch_center, stretch_angle, scale, center, angle, shift): (Va, Va, u32, Va, Va, u32, Va)) -> Result<Reply, End> {
-    let (stretch_center, scale) = (guest_or_none!(ctx, stretch_center), guest_or_none!(ctx, scale));
-    let (center, shift) = (guest_or_none!(ctx, center), guest_or_none!(ctx, shift));
-    compute(ctx, "D3DXMatrixTransformation2D", out, |floats| {
+    let out = Target::new("D3DXMatrixTransformation2D", out);
+    let (stretch_center, scale) = (guest!(out.read_alone_or_none(ctx, stretch_center)), guest!(out.read_alone_or_none(ctx, scale)));
+    let (center, shift) = (guest!(out.read_alone_or_none(ctx, center)), guest!(out.read_alone_or_none(ctx, shift)));
+    compute(ctx, out, |floats| {
         let start = match scale {
             Some(scale) => rotation::stretched(floats, &rotation::Stretch {
                 center: stretch_center.map(|words| floats.singles(words)),
@@ -617,7 +643,8 @@ fn matrix_transformation2d(ctx: &mut Ctx<'_, '_, D3dx9>, (out, stretch_center, s
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32)) -> Result<Reply, End>)]
 fn matrix_translation(ctx: &mut Ctx<'_, '_, D3dx9>, (out, x, y, z): (Va, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXMatrixTranslation", out, |floats| matrix::flat(matrix::translation(floats, floats.single(x), floats.single(y), floats.single(z))))
+    let out = Target::new("D3DXMatrixTranslation", out);
+    compute(ctx, out, |floats| matrix::flat(matrix::translation(floats, floats.single(x), floats.single(y), floats.single(z))))
 }
 
 /// D3DXMatrixTranspose。
@@ -630,9 +657,13 @@ fn matrix_translation(ctx: &mut Ctx<'_, '_, D3dx9>, (out, x, y, z): (Va, u32, u3
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
-fn matrix_transpose(ctx: &mut Ctx<'_, '_, D3dx9>, (out, matrix): (Va, Va)) -> Result<Reply, End> {
-    let matrix = guest!(ctx, matrix);
-    compute(ctx, "D3DXMatrixTranspose", out, |floats| matrix::flat(matrix::copied(matrix::transpose(matrix::read(floats, matrix)))))
+fn matrix_transpose(ctx: &mut Ctx<'_, '_, D3dx9>, (out, from): (Va, Va)) -> Result<Reply, End> {
+    let out = Target::new("D3DXMatrixTranspose", out);
+    let words = guest!(out.read(ctx, from));
+    compute(ctx, out, |floats| {
+        let matrix = matrix::read(floats, words);
+        matrix::flat(if from == out.at() { matrix::transpose_in_place(matrix) } else { matrix::copied(matrix::transpose(matrix)) })
+    })
 }
 
 /// D3DXPlaneFromPointNormal。
@@ -646,9 +677,10 @@ fn matrix_transpose(ctx: &mut Ctx<'_, '_, D3dx9>, (out, matrix): (Va, Va)) -> Re
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn plane_from_point_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, point, normal): (Va, Va, Va)) -> Result<Reply, End> {
-    let point = guest!(ctx, point);
-    let normal = guest!(ctx, normal);
-    compute(ctx, "D3DXPlaneFromPointNormal", out, |floats| plane::from_point_normal(floats.singles(point), floats.singles(normal)))
+    let out = Target::new("D3DXPlaneFromPointNormal", out);
+    let point = guest!(out.read_alone(ctx, point));
+    let normal = guest!(out.read(ctx, normal));
+    compute(ctx, out, |floats| plane::from_point_normal(floats.singles(point), floats.singles(normal)))
 }
 
 /// D3DXPlaneFromPoints。
@@ -662,10 +694,11 @@ fn plane_from_point_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, point, normal): (
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn plane_from_points(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second, third): (Va, Va, Va, Va)) -> Result<Reply, End> {
-    let first = guest!(ctx, first);
-    let second = guest!(ctx, second);
-    let third = guest!(ctx, third);
-    compute(ctx, "D3DXPlaneFromPoints", out, |floats| plane::from_points(floats.singles(first), floats.singles(second), floats.singles(third)))
+    let out = Target::new("D3DXPlaneFromPoints", out);
+    let first = guest!(out.read(ctx, first));
+    let second = guest!(out.read(ctx, second));
+    let third = guest!(out.read(ctx, third));
+    compute(ctx, out, |floats| plane::from_points(floats.singles(first), floats.singles(second), floats.singles(third)))
 }
 
 /// D3DXPlaneIntersectLine。
@@ -679,8 +712,11 @@ fn plane_from_points(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second, third): 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn plane_intersect_line(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane, from, to): (Va, Va, Va, Va)) -> Result<Reply, End> {
-    let (plane, from, to) = (guest!(ctx, plane), guest!(ctx, from), guest!(ctx, to));
+    let out = Target::new("D3DXPlaneIntersectLine", out);
+    let (plane, from, to) = (guest!(out.read(ctx, plane)), guest!(out.read(ctx, from)), guest!(out.read(ctx, to)));
     let floats = needs::floats(ctx, "D3DXPlaneIntersectLine")?;
+    let left = plane::left_lanes(floats.singles(needs::upper_lanes(ctx)?));
+    needs::settle(ctx, left)?;
     match plane::intersect_line(floats.singles(plane), floats.singles(from), floats.singles(to)) {
         Ok(point) => answer(ctx, out, point),
         Err(raised) => {
@@ -701,8 +737,9 @@ fn plane_intersect_line(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane, from, to): (V
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 fn plane_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane): (Va, Va)) -> Result<Reply, End> {
-    let plane = guest!(ctx, plane);
-    compute(ctx, "D3DXPlaneNormalize", out, |floats| plane::normalize(floats, floats.singles(plane)))
+    let out = Target::new("D3DXPlaneNormalize", out);
+    let plane = guest!(out.read(ctx, plane));
+    compute(ctx, out, |floats| plane::normalize(floats, floats.singles(plane)))
 }
 
 /// D3DXPlaneTransform。
@@ -716,10 +753,11 @@ fn plane_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane): (Va, Va)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn plane_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane, matrix): (Va, Va, Va)) -> Result<Reply, End> {
+    let out = Target::new("D3DXPlaneTransform", out);
     let route = Route::of(matrix);
-    let plane = guest!(ctx, plane);
-    let matrix = guest!(ctx, matrix);
-    compute(ctx, "D3DXPlaneTransform", out, |floats| vector::transform4(floats.singles(plane), &matrix::read(floats, matrix), route))
+    let plane = guest!(out.read(ctx, plane));
+    let matrix = guest!(out.read(ctx, matrix));
+    compute(ctx, out, |floats| vector::transform4(floats.singles(plane), &matrix::read(floats, matrix), route))
 }
 
 /// D3DXPlaneTransformArray。
@@ -747,8 +785,9 @@ fn plane_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, u32, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 fn quaternion_inverse(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternion): (Va, Va)) -> Result<Reply, End> {
-    let quaternion = guest!(ctx, quaternion);
-    compute(ctx, "D3DXQuaternionInverse", out, |floats| rotation::quaternion_inverse(floats.singles(quaternion)))
+    let out = Target::new("D3DXQuaternionInverse", out);
+    let quaternion = guest!(out.read(ctx, quaternion));
+    compute(ctx, out, |floats| rotation::quaternion_inverse(floats.singles(quaternion)))
 }
 
 /// D3DXQuaternionMultiply。
@@ -762,9 +801,10 @@ fn quaternion_inverse(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternion): (Va, Va))
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn quaternion_multiply(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second): (Va, Va, Va)) -> Result<Reply, End> {
-    let first = guest!(ctx, first);
-    let second = guest!(ctx, second);
-    compute(ctx, "D3DXQuaternionMultiply", out, |floats| rotation::quaternion_multiply(floats.singles(first), floats.singles(second)))
+    let out = Target::new("D3DXQuaternionMultiply", out);
+    let first = guest!(out.read(ctx, first));
+    let second = guest!(out.read(ctx, second));
+    compute(ctx, out, |floats| rotation::quaternion_multiply(floats.singles(first), floats.singles(second)))
 }
 
 /// D3DXQuaternionNormalize。
@@ -778,8 +818,9 @@ fn quaternion_multiply(ctx: &mut Ctx<'_, '_, D3dx9>, (out, first, second): (Va, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 fn quaternion_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternion): (Va, Va)) -> Result<Reply, End> {
-    let quaternion = guest!(ctx, quaternion);
-    compute(ctx, "D3DXQuaternionNormalize", out, |floats| vector::normalize4(floats.singles(quaternion)))
+    let out = Target::new("D3DXQuaternionNormalize", out);
+    let quaternion = guest!(out.read(ctx, quaternion));
+    compute(ctx, out, |floats| vector::normalize4(floats.singles(quaternion)))
 }
 
 /// D3DXQuaternionRotationAxis。
@@ -793,8 +834,9 @@ fn quaternion_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, quaternion): (Va, Va
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, u32)) -> Result<Reply, End>)]
 fn quaternion_rotation_axis(ctx: &mut Ctx<'_, '_, D3dx9>, (out, axis, angle): (Va, Va, u32)) -> Result<Reply, End> {
-    let axis = guest!(ctx, axis);
-    compute(ctx, "D3DXQuaternionRotationAxis", out, |floats| rotation::quaternion_axis(floats, floats.singles(axis), floats.single(angle)))
+    let out = Target::new("D3DXQuaternionRotationAxis", out);
+    let axis = guest!(out.read(ctx, axis));
+    compute(ctx, out, |floats| rotation::quaternion_axis(floats, floats.singles(axis), floats.single(angle)))
 }
 
 /// D3DXQuaternionRotationYawPitchRoll。
@@ -808,7 +850,8 @@ fn quaternion_rotation_axis(ctx: &mut Ctx<'_, '_, D3dx9>, (out, axis, angle): (V
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, u32, u32, u32)) -> Result<Reply, End>)]
 fn quaternion_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, (out, yaw, pitch, roll): (Va, u32, u32, u32)) -> Result<Reply, End> {
-    compute(ctx, "D3DXQuaternionRotationYawPitchRoll", out, |floats| rotation::quaternion_yaw_pitch_roll(floats.single(yaw), floats.single(pitch), floats.single(roll)))
+    let out = Target::new("D3DXQuaternionRotationYawPitchRoll", out);
+    compute(ctx, out, |floats| rotation::quaternion_yaw_pitch_roll(floats.single(yaw), floats.single(pitch), floats.single(roll)))
 }
 
 /// D3DXVec2Normalize。
@@ -822,8 +865,9 @@ fn quaternion_yaw_pitch_roll(ctx: &mut Ctx<'_, '_, D3dx9>, (out, yaw, pitch, rol
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 fn vec2_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector): (Va, Va)) -> Result<Reply, End> {
-    let vector = guest!(ctx, vector);
-    compute(ctx, "D3DXVec2Normalize", out, |floats| vector::normalize2(floats, floats.singles(vector)))
+    let out = Target::new("D3DXVec2Normalize", out);
+    let vector = guest!(out.read(ctx, vector));
+    compute(ctx, out, |floats| vector::normalize2(floats, floats.singles(vector)))
 }
 
 /// D3DXVec2Transform。
@@ -837,10 +881,11 @@ fn vec2_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector): (Va, Va)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn vec2_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
+    let out = Target::new("D3DXVec2Transform", out);
     let route = Route::of(matrix);
-    let vector = guest!(ctx, vector);
-    let matrix = guest!(ctx, matrix);
-    compute(ctx, "D3DXVec2Transform", out, |floats| vector::transform2(floats.singles(vector), &matrix::read(floats, matrix), route))
+    let vector = guest!(out.read(ctx, vector));
+    let matrix = guest!(out.read(ctx, matrix));
+    compute(ctx, out, |floats| vector::transform2(floats.singles(vector), &matrix::read(floats, matrix), route))
 }
 
 /// D3DXVec2TransformArray。
@@ -868,10 +913,11 @@ fn vec2_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, u32, V
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn vec2_transform_coord(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
+    let out = Target::new("D3DXVec2TransformCoord", out);
     let route = Route::of(matrix);
-    let vector = guest!(ctx, vector);
-    let matrix = guest!(ctx, matrix);
-    compute(ctx, "D3DXVec2TransformCoord", out, |floats| vector::coord2(floats.singles(vector), &matrix::read(floats, matrix), route))
+    let vector = guest!(out.read(ctx, vector));
+    let matrix = guest!(out.read(ctx, matrix));
+    compute(ctx, out, |floats| vector::coord2(floats.singles(vector), &matrix::read(floats, matrix), route))
 }
 
 /// D3DXVec2TransformCoordArray。
@@ -899,10 +945,11 @@ fn vec2_transform_coord_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn vec2_transform_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
+    let out = Target::new("D3DXVec2TransformNormal", out);
     let route = Route::of(matrix);
-    let vector = guest!(ctx, vector);
-    let matrix = guest!(ctx, matrix);
-    compute(ctx, "D3DXVec2TransformNormal", out, |floats| vector::normal2(floats.singles(vector), &matrix::read(floats, matrix), route))
+    let vector = guest!(out.read(ctx, vector));
+    let matrix = guest!(out.read(ctx, matrix));
+    compute(ctx, out, |floats| vector::normal2(floats.singles(vector), &matrix::read(floats, matrix), route))
 }
 
 /// D3DXVec2TransformNormalArray。
@@ -930,8 +977,9 @@ fn vec2_transform_normal_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 fn vec3_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector): (Va, Va)) -> Result<Reply, End> {
-    let vector = guest!(ctx, vector);
-    compute(ctx, "D3DXVec3Normalize", out, |floats| vector::normalize3(floats, floats.singles(vector)))
+    let out = Target::new("D3DXVec3Normalize", out);
+    let vector = guest!(out.read(ctx, vector));
+    compute(ctx, out, |floats| vector::normalize3(floats, floats.singles(vector)))
 }
 
 /// 点を射影するか戻す規則。
@@ -953,10 +1001,11 @@ fn through_scene(
     (out, point, viewport, projection, view, world): (Va, Va, Va, Va, Va, Va),
     rule: ThroughScene,
 ) -> Result<Reply, End> {
+    let out = Target::new(api, out);
     let [first, second, third] = [world, view, projection].map(Route::of);
-    let (viewport, projection) = (guest_or_none!(ctx, viewport), guest_or_none!(ctx, projection));
-    let (view, world) = (guest_or_none!(ctx, view), guest_or_none!(ctx, world));
-    let point = guest!(ctx, point);
+    let (viewport, projection) = (guest!(out.read_alone_or_none(ctx, viewport)), guest!(out.read_or_none(ctx, projection)));
+    let (view, world) = (guest!(out.read_or_none(ctx, view)), guest!(out.read_or_none(ctx, world)));
+    let point = guest!(out.read(ctx, point));
     let floats = needs::floats(ctx, api)?;
     let matrices = [(world, first), (view, second), (projection, third)]
         .map(|(words, route)| words.map(|words| Placed { matrix: matrix::read(floats, words), route }));
@@ -991,10 +1040,11 @@ fn vec3_project(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va, Va, Va, Va)) ->
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn vec3_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
+    let out = Target::new("D3DXVec3Transform", out);
     let route = Route::of(matrix);
-    let vector = guest!(ctx, vector);
-    let matrix = guest!(ctx, matrix);
-    compute(ctx, "D3DXVec3Transform", out, |floats| vector::transform3(floats.singles(vector), &matrix::read(floats, matrix), route))
+    let vector = guest!(out.read(ctx, vector));
+    let matrix = guest!(out.read(ctx, matrix));
+    compute(ctx, out, |floats| vector::transform3(floats.singles(vector), &matrix::read(floats, matrix), route))
 }
 
 /// D3DXVec3TransformArray。
@@ -1022,10 +1072,11 @@ fn vec3_transform_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, u32, V
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn vec3_transform_coord(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
+    let out = Target::new("D3DXVec3TransformCoord", out);
     let route = Route::of(matrix);
-    let vector = guest!(ctx, vector);
-    let matrix = guest!(ctx, matrix);
-    compute(ctx, "D3DXVec3TransformCoord", out, |floats| vector::coord3(floats.singles(vector), &matrix::read(floats, matrix), route))
+    let vector = guest!(out.read(ctx, vector));
+    let matrix = guest!(out.read(ctx, matrix));
+    compute(ctx, out, |floats| vector::coord3(floats.singles(vector), &matrix::read(floats, matrix), route))
 }
 
 /// D3DXVec3TransformCoordArray。
@@ -1053,10 +1104,11 @@ fn vec3_transform_coord_array(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, u32, Va, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn vec3_transform_normal(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
+    let out = Target::new("D3DXVec3TransformNormal", out);
     let route = Route::of(matrix);
-    let vector = guest!(ctx, vector);
-    let matrix = guest!(ctx, matrix);
-    compute(ctx, "D3DXVec3TransformNormal", out, |floats| vector::normal3(floats.singles(vector), &matrix::read(floats, matrix), route))
+    let vector = guest!(out.read(ctx, vector));
+    let matrix = guest!(out.read(ctx, matrix));
+    compute(ctx, out, |floats| vector::normal3(floats.singles(vector), &matrix::read(floats, matrix), route))
 }
 
 /// D3DXVec3TransformNormalArray。
@@ -1098,8 +1150,9 @@ fn vec3_unproject(ctx: &mut Ctx<'_, '_, D3dx9>, args: (Va, Va, Va, Va, Va, Va)) 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 fn vec4_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector): (Va, Va)) -> Result<Reply, End> {
-    let vector = guest!(ctx, vector);
-    compute(ctx, "D3DXVec4Normalize", out, |floats| vector::normalize4(floats.singles(vector)))
+    let out = Target::new("D3DXVec4Normalize", out);
+    let vector = guest!(out.read(ctx, vector));
+    compute(ctx, out, |floats| vector::normalize4(floats.singles(vector)))
 }
 
 /// D3DXVec4Transform。
@@ -1113,10 +1166,11 @@ fn vec4_normalize(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector): (Va, Va)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn vec4_transform(ctx: &mut Ctx<'_, '_, D3dx9>, (out, vector, matrix): (Va, Va, Va)) -> Result<Reply, End> {
+    let out = Target::new("D3DXVec4Transform", out);
     let route = Route::of(matrix);
-    let vector = guest!(ctx, vector);
-    let matrix = guest!(ctx, matrix);
-    compute(ctx, "D3DXVec4Transform", out, |floats| vector::transform4(floats.singles(vector), &matrix::read(floats, matrix), route))
+    let vector = guest!(out.read(ctx, vector));
+    let matrix = guest!(out.read(ctx, matrix));
+    compute(ctx, out, |floats| vector::transform4(floats.singles(vector), &matrix::read(floats, matrix), route))
 }
 
 /// D3DXVec4TransformArray。

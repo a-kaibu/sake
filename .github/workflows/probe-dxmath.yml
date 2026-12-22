@@ -23,6 +23,7 @@ jobs:
           mkdir -p target
           cd guest
           llvm-dlltool -m i386 -k -d kernel32.def -l ../target/kernel32.lib
+          for g in dxmath dxnear; do sed "s/#define ROUNDS 20/#define ROUNDS 300/" $g.c > ${g}n.c; done
           for g in dxmath dxnear dxmathn dxnearn; do
             clang --target=i686-pc-windows-msvc -march=i686 -mno-sse -Os -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -Wall -Wextra -Werror -c $g.c -o ../target/$g.obj
             lld-link -nologo -entry:entry -subsystem:console -nodefaultlib -out:../target/$g.exe ../target/$g.obj ../target/kernel32.lib

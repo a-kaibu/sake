@@ -7,9 +7,7 @@
  */
 #include "dxmath.h"
 
-#ifndef ROUNDS
 #define ROUNDS 20
-#endif
 
 static const FUNCTION functions[] = {
     {"D3DXMatrixMultiply", "OMM", 16},
@@ -33,13 +31,13 @@ static const FUNCTION functions[] = {
     {"D3DXMatrixOrthoRH", "Offff", 16},
     {"D3DXMatrixOrthoOffCenterLH", "Offffff", 16},
     {"D3DXMatrixOrthoOffCenterRH", "Offffff", 16},
-    {"D3DXMatrixTransformation2D", "O2f22f2", 16},
-    {"D3DXMatrixTransformation2D", "Onf2nf2", 16},
+    {"D3DXMatrixTransformation2D", "O2!f2!2!f2!", 16},
+    {"D3DXMatrixTransformation2D", "Onf2!nf2!", 16},
     {"D3DXMatrixTransformation2D", "Onfnnfn", 16},
-    {"D3DXMatrixAffineTransformation2D", "Of2f2", 16},
-    {"D3DXPlaneFromPointNormal", "O33", 4},
+    {"D3DXMatrixAffineTransformation2D", "Of2!f2!", 16},
+    {"D3DXPlaneFromPointNormal", "O3!3", 4},
     {"D3DXPlaneTransform", "O4M", 4},
-    {"D3DXPlaneTransformArray", "OS4SMT", 4},
+    {"D3DXPlaneTransformArray", "OS4SM!T", 4},
     {"D3DXQuaternionRotationYawPitchRoll", "Offf", 4},
     {"D3DXQuaternionRotationYawPitchRoll", "Oazz", 4},
     {"D3DXQuaternionRotationYawPitchRoll", "Ozaz", 4},
@@ -47,21 +45,21 @@ static const FUNCTION functions[] = {
     {"D3DXQuaternionMultiply", "O44", 4},
     {"D3DXVec2Transform", "O2M", 4},
     {"D3DXVec2TransformNormal", "O2M", 2},
-    {"D3DXVec2TransformArray", "OS2SMT", 4},
-    {"D3DXVec2TransformNormalArray", "OS2SMT", 2},
+    {"D3DXVec2TransformArray", "OS2SM!T", 4},
+    {"D3DXVec2TransformNormalArray", "OS2SM!T", 2},
     {"D3DXVec3Transform", "O3M", 4},
     {"D3DXVec3TransformNormal", "O3M", 3},
-    {"D3DXVec3TransformArray", "OS3SMT", 4},
-    {"D3DXVec3TransformNormalArray", "OS3SMT", 3},
+    {"D3DXVec3TransformArray", "OS3SM!T", 4},
+    {"D3DXVec3TransformNormalArray", "OS3SM!T", 3},
     {"D3DXVec4Transform", "O4M", 4},
-    {"D3DXVec4TransformArray", "OS4SMT", 4},
+    {"D3DXVec4TransformArray", "OS4SM!T", 4},
     {"D3DXColorAdjustSaturation", "O4f", 4},
     {"D3DXColorAdjustContrast", "O4f", 4},
-    {"D3DXMatrixTransformation2D", "O2fn2f2", 16},
-    {"D3DXMatrixTransformation2D", "O2z22f2", 16},
-    {"D3DXMatrixTransformation2D", "O2f22z2", 16},
+    {"D3DXMatrixTransformation2D", "O2!fn2!f2!", 16},
+    {"D3DXMatrixTransformation2D", "O2!z2!2!f2!", 16},
+    {"D3DXMatrixTransformation2D", "O2!f2!2!z2!", 16},
     {"D3DXMatrixTransformation2D", "Onznnzn", 16},
-    {"D3DXMatrixAffineTransformation2D", "Of2z2", 16},
+    {"D3DXMatrixAffineTransformation2D", "Of2!z2!", 16},
     {"D3DXMatrixAffineTransformation2D", "Ofnfn", 16},
 };
 
@@ -102,6 +100,8 @@ __declspec(noreturn) void entry(void) {
     DWORD f;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     module = LoadLibraryA("d3dx9_35.dll");
+    /* 登録に残った値を読む関数が在れば、非正規化数の旗が現れる。 */
+    leftover = 1;
     for (f = 0; f < sizeof(functions) / sizeof(functions[0]); f++) {
         void *function = GetProcAddress(module, functions[f].name);
         DWORD round;

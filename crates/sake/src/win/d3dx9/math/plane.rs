@@ -51,6 +51,18 @@ pub(super) fn normalize(floats: Floats, [a, b, c, d]: [Single; 4]) -> [Single; 4
     over_length(floats, [a, b, c, d], [a, b, c])
 }
 
+/// 交点の計算が、呼ぶ前から登録に残っていた値 `lanes` に起こす旗。実機は点を xmm5 と xmm6 の下の二つの欄だけに読み、四つの欄を
+/// まとめて計算するので、上の二つの欄に残った非正規化数と SNaN の例外が残る。
+///
+/// # 契約
+/// - 後: 値のそれぞれに 0 を足す計算が起こす旗 @test(sake::guests dxnear::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどれでも (旗だけを使う)
+#[flux_rs::spec(fn([Single; 4]) -> Raised)]
+pub(super) fn left_lanes(lanes: [Single; 4]) -> Raised {
+    Raised::of(&lanes.map(|lane| lane + lane.like(0)))
+}
+
 /// 平面と、`from` と `to` を通る直線の交点。平行か NaN なら、そこまでに起きた旗。
 ///
 /// # 契約

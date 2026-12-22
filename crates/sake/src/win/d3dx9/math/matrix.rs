@@ -56,6 +56,19 @@ pub(super) const fn transpose([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, 
     [[a, e, i, m], [b, f, j, n], [c, g, k, o], [d, h, l, p]]
 }
 
+/// 答えを同じ場所に書く、転置した行列。
+///
+/// # 契約
+/// - 後: 対角の四つはビットのまま動かず (読みも書きもしないので旗も起きない)、他は写した [`copied`] 値 @test(sake::guests dxmath::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
+#[flux_rs::spec(fn(Matrix) -> Matrix)]
+pub(super) fn transpose_in_place(matrix: Matrix) -> Matrix {
+    let [[a, _, _, _], [_, f, _, _], [_, _, k, _], [_, _, _, p]] = matrix;
+    let [[_, e, i, m], [b, _, j, n], [c, g, _, o], [d, h, l, _]] = copied(transpose(matrix));
+    [[a, e, i, m], [b, f, j, n], [c, g, k, o], [d, h, l, p]]
+}
+
 /// 旗 `raised` の起きた後の、同じ行列。
 ///
 /// # 契約
@@ -174,11 +187,11 @@ pub(super) fn determinant([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p
     // 2 行と 3 行の小行列式。
     let (ij, ik, il) = (minor([i, j], [m, n]), minor([i, k], [m, o]), minor([i, l], [m, p]));
     let (jk, jl, kl) = (minor([j, k], [n, o]), minor([j, l], [n, p]), p * k - o * l);
-    let first = (f * kl - g * jl) + h * jk;
+    let first = (f * kl - jl * g) + h * jk;
     let second = (h * ik - g * il) + e * kl;
-    let third = (e * jl + h * ij) - f * il;
+    let third = (h * ij + e * jl) - f * il;
     let fourth = (e * jk - f * ik) + g * ij;
-    (first * a + c * third) - (b * second + d * fourth)
+    (first * a + third * c) - (b * second + d * fourth)
 }
 
 /// 組ごとの積。

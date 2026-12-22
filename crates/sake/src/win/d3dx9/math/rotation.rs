@@ -360,5 +360,6 @@ pub(super) fn turned(floats: Floats, matrix: Matrix, turn: &Turn, planar: Planar
         let round = multiply(&before, &rotation_z(floats, turn.angle));
         turn.center.map_or(round, |center| moved(round, shape(center, [true, false])))
     };
-    turn.shift.map_or(matrix, |shift| moved(matrix, shape(shift, [false, true])))
+    // y の平行移動を登録に読むのは、回したときだけ。
+    turn.shift.map_or(matrix, |shift| moved(matrix, shape(shift, [false, !upright])))
 }

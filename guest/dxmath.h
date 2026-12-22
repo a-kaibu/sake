@@ -20,8 +20,8 @@ typedef DWORD(WINAPI *CALL6)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
 typedef DWORD(WINAPI *CALL7)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
 
 /*
- * takes の字は引数の並び: O は答え、M は行列、2・3・4 は成分の数だけのベクトル、f は値で渡す float、V は D3DVIEWPORT9、
- * D は行列式の出力先、n は NULL、z は 0、a は値で渡す角 (広い指数)、S は幅 (後の数字の成分から 5 語まで)、T は要素の数。
+ * takes の字は引数の並び: O は答え、M は行列、2・3・4 は成分の数だけのベクトル、f は値で渡す float、V は D3DVIEWPORT9、! は前の入力を答えと同じ場所にしない印、
+ * D は行列式の出力先、n は NULL、z は 0、a は値で渡す角 (広い指数)、S は幅 (後の数字の成分から 8 語まで)、T は要素の数。
  * words は答えの語の数 (配列は一つの要素の答えの語の数)。
  */
 typedef struct {
@@ -31,7 +31,7 @@ typedef struct {
 } FUNCTION;
 
 #define ELEMENTS 13
-#define ELEMENT_WORDS 5
+#define ELEMENT_WORDS 8
 #define UNTOUCHED 0xCCCCCCCCu
 
 static const DWORD integers[] = {0xC0400000u, 0xC0000000u, 0xBF800000u, 0xBF000000u, 0x00000000u, 0x3F000000u, 0x3F800000u, 0x40000000u};
@@ -49,11 +49,17 @@ static DWORD determined;
 /* 答えの語の数 (配列は要素の間の触れない語も含む) と、その次に触れない語が在るか。 */
 static DWORD wanted;
 static DWORD guarded;
+/* 引数が並びか・次に作る数の番号・NaN にする二つの数の番号。 */
+static DWORD arrayed;
+static DWORD ordinal;
+static DWORD nans[2];
 /* 精度の欄ごとの答え・行列式・戻り値・旗。 */
 static DWORD answer[2][ELEMENTS * ELEMENT_WORDS + 1];
 static DWORD determinant[2];
 static DWORD returned[2][2];
 static DWORD flags[2];
+/* 呼ぶ前に、xmm の登録の全ての欄に残しておく値。 */
+static DWORD leftover;
 static char text[65536];
 static DWORD used;
 
@@ -84,28 +90,20 @@ static DWORD next(void) {
     return seed;
 }
 
-#ifdef NAN_PAIRS
-static DWORD ordinal;
-static DWORD nans[2];
-#endif
 
 /* 回の番号 round の種類の float の語。 */
 static DWORD number(DWORD round) {
     DWORD bits = next();
     DWORD pick = next();
-#ifdef NAN_PAIRS
-    if (ordinal == nans[0] || ordinal == nans[1]) {
-        ordinal++;
-        return bits | 0x7F800001u;
-    }
-    ordinal++;
-    round = 1;
-#endif
     switch (round % 10u) {
     case 8:
-        if (pick % 3u == 0) {
-            return bits | 0x7F800001u;
+        /* 並びは三つに一つ、他は決めた二つを NaN にする (二つの NaN のどちらが残るかは、計算の順と命令の向きで決まる)。 */
+        if (arrayed ? pick % 3u == 0 : ordinal == nans[0] || ordinal == nans[1]) {
+            bits |= 0x7F800001u;
+            ordinal++;
+            return bits;
         }
+        ordinal++;
         break;
     case 9:
         return (bits & 0x807FFFFFu) | ((40u + pick % 50u) << 23);
@@ -162,17 +160,15 @@ static void prepare(const FUNCTION *about, DWORD round) {
     DWORD i;
     const char *takes;
     count = 0;
-#ifdef NAN_PAIRS
-    at = 0;
-    for (takes = about->takes + 1; *takes != 0; takes++) {
-        at += *takes == 'M' ? 16u : *takes >= '2' && *takes <= '4' ? (DWORD)(*takes - '0') : *takes == 'f' ? 1u : 0u;
+    arrayed = 0;
+    for (takes = about->takes; *takes != 0; takes++) {
+        arrayed |= *takes == 'S';
+        at += *takes == 'M' ? 16u : *takes >= '2' && *takes <= '4' ? (DWORD)(*takes - '0') : *takes == 'f' || *takes == 'a';
     }
-    at = about->takes[0] == 'M' ? 16u : at == 0 ? 1u : at;
     ordinal = 0;
-    nans[0] = next() % at;
-    nans[1] = next() % at;
+    nans[0] = next() % (at == 0 ? 1u : at);
+    nans[1] = next() % (at == 0 ? 1u : at);
     at = 0;
-#endif
     for (takes = about->takes; *takes != 0; takes++) {
         DWORD words = 0;
         DWORD width = 0;
@@ -182,6 +178,10 @@ static void prepare(const FUNCTION *about, DWORD round) {
             break;
         case 'D':
             a[count++] = (DWORD)&determined;
+            break;
+        case '!':
+            /* 前の入力は、答えと同じ場所にしない。 */
+            given--;
             break;
         case 'n':
         case 'z':
@@ -235,7 +235,6 @@ static void prepare(const FUNCTION *about, DWORD round) {
         }
     }
     guarded = 1;
-#ifndef NAN_PAIRS
     if (round % 4u == 3 && given != 0 && about->takes[0] == 'O') {
         a[0] = inputs[round / 4u % given];
         guarded = 0;
@@ -244,12 +243,25 @@ static void prepare(const FUNCTION *about, DWORD round) {
             a[3] = a[1];
         }
     }
-#endif
+    if (array && round % 4u == 1 && about->words + (DWORD)(about->takes[2] - '0') <= ELEMENT_WORDS) {
+        /* 答えと入力を、一つの構造体の別の欄にする。 */
+        a[1] = ELEMENT_WORDS * 4;
+        a[3] = a[1];
+        a[0] = a[2] + (DWORD)(about->takes[2] - '0') * 4;
+        guarded = 0;
+    }
     wanted = array ? round % (ELEMENTS + 1) * (a[1] / 4) : about->words;
     filled = at;
     for (i = 0; i < filled; i++) {
         asked[i] = pool[i];
     }
+}
+
+/* xmm の登録の全ての欄を leftover にする。 */
+static void fill(void) {
+    static DWORD lanes[4] __attribute__((aligned(16)));
+    lanes[0] = lanes[1] = lanes[2] = lanes[3] = leftover;
+    __asm__ volatile("movaps %0, %%xmm0\n movaps %%xmm0, %%xmm1\n movaps %%xmm0, %%xmm2\n movaps %%xmm0, %%xmm3\n movaps %%xmm0, %%xmm4\n movaps %%xmm0, %%xmm5\n movaps %%xmm0, %%xmm6\n movaps %%xmm0, %%xmm7" : : "m"(lanes));
 }
 
 /* prepare が作った引数で呼び、答えを精度の欄 single の場所へ残す。 */
@@ -267,6 +279,7 @@ static void ask(void *function, DWORD single) {
     returned[single][1] = 0;
     clear();
     precision(single);
+    fill();
     switch (count) {
     case 1: {
         DWORD value[2];

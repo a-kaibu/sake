@@ -7,9 +7,7 @@
  */
 #include "dxmath.h"
 
-#ifndef ROUNDS
 #define ROUNDS 20
-#endif
 #define ONE 0x3F800000u
 #define TWO 0x40000000u
 #define THREE 0x40400000u
@@ -22,8 +20,8 @@ static const FUNCTION functions[] = {
     {"D3DXMatrixInverse", "ODM", 16},
     {"D3DXMatrixInverse", "OnM", 16},
     {"D3DXMatrixRotationAxis", "O3f", 16},
-    {"D3DXMatrixLookAtLH", "O333", 16},
-    {"D3DXMatrixLookAtRH", "O333", 16},
+    {"D3DXMatrixLookAtLH", "O3!33", 16},
+    {"D3DXMatrixLookAtRH", "O3!33", 16},
     {"D3DXPlaneFromPoints", "O333", 4},
     {"D3DXPlaneNormalize", "O4", 4},
     {"D3DXPlaneIntersectLine", "O433", 3},
@@ -32,10 +30,10 @@ static const FUNCTION functions[] = {
     {"D3DXQuaternionInverse", "O4", 4},
     {"D3DXVec2Normalize", "O2", 2},
     {"D3DXVec2TransformCoord", "O2M", 2},
-    {"D3DXVec2TransformCoordArray", "OS2SMT", 2},
+    {"D3DXVec2TransformCoordArray", "OS2SM!T", 2},
     {"D3DXVec3Normalize", "O3", 3},
     {"D3DXVec3TransformCoord", "O3M", 3},
-    {"D3DXVec3TransformCoordArray", "OS3SMT", 3},
+    {"D3DXVec3TransformCoordArray", "OS3SM!T", 3},
     {"D3DXVec3Project", "O3VMMM", 3},
     {"D3DXVec3Project", "O3VMnn", 3},
     {"D3DXVec3Project", "O3nMnM", 3},
@@ -47,6 +45,9 @@ static const FUNCTION functions[] = {
     {"D3DXVec3Unproject", "O3nMnM", 3},
     {"D3DXVec4Normalize", "O4", 4},
 };
+
+/* 呼ぶ前に xmm の登録に残しておく値: 0・非正規化数・SNaN・無限大。 */
+static const DWORD leftovers[] = {0x00000000u, 0x00000001u, 0x7F800001u, 0x7F800000u};
 
 /* ---- SSE の単精度 (float のビット)。 */
 
@@ -494,6 +495,8 @@ static DWORD rule(const char *name, DWORD *to, DWORD *determinant_of) {
         DWORD last = add(add(mul(first[0], end[0]), mul(first[2], end[2])), mul(first[1], end[1]));
         DWORD slope = sub(start, last) ^ SIGN;
         DWORD at;
+        /* 点を読んだ登録の上の二つの欄は残った値のままで、その計算の旗も残る。 */
+        add(leftover, 0);
         int crossing = order(slope, 0);
         if (crossing == EQUAL || crossing == UNORDERED) {
             return 0;
@@ -566,6 +569,7 @@ __declspec(noreturn) void entry(void) {
             DWORD wide_mode = round % 2;
             DWORD wants_return, wants_flags, wants_determinant = UNTOUCHED, i;
             int equal;
+            leftover = leftovers[round / 2 % 4u];
             seed = seed_of(f, round / 2);
             prepare(about, round / 2);
             SetLastError(1234);

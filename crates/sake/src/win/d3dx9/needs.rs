@@ -76,6 +76,26 @@ pub(super) fn floats(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str) -> Result<
     Ok(Floats::new(cpu.sse.mode(), cpu.fpu.control()))
 }
 
+/// 呼んだスレッドの xmm5 と xmm6 の上の二つの欄 (単精度のビット)。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: 欄の順に、xmm5 の二つと xmm6 の二つ @test(sake::guests dxnear::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 欄はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>) -> Result<[u32; 4], End>)]
+pub(super) fn upper_lanes(ctx: &mut Ctx<'_, '_, D3dx9>) -> Result<[u32; 4], End> {
+    let [.., fifth, sixth, _] = cpu(ctx)?.sse.xmm;
+    let upper = |register: u128| {
+        let [_, _, _, _, _, _, _, _, a, b, c, d, e, f, g, h] = register.to_le_bytes();
+        [u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h])]
+    };
+    let ([a, b], [c, d]) = (upper(fifth), upper(sixth));
+    Ok([a, b, c, d])
+}
+
 /// 計算で起きた例外の旗を、呼んだスレッドの MXCSR と x87 の状態語に足す。
 ///
 /// # 契約

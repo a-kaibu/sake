@@ -119,7 +119,7 @@ impl Route {
 /// 篩型で絞らない: 数はどの値でも (`count` を超えないことは Kani が確かめる)
 #[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn bulk(count: u32) -> u32 {
-    if count < SHORTEST_BULK { 0 } else { count / 4 * 4 }
+    if count < SHORTEST_BULK { 0 } else { count & !3 }
 }
 
 /// 四成分のベクトルの変換。
