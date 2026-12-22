@@ -4,7 +4,7 @@
  * - 幅・段・枚・形・使い方・結び先・その他の旗の、受ける組と誤った組。
  * - 説明を渡さない見え方と、段と枚を選んだ見え方。
  * - 初めの中身の、段と枚ごとの読み出しと、一部の写し。
- * - 答えるインターフェイスと、段と枚を選んだ塗りつぶし。
+ * - 答えるインターフェイスと、段と枚を選んだ塗りつぶしと、二つの描く先の組。
  * - 全ての形について、作れるか。
  */
 #include "d3d11.h"
@@ -14,6 +14,8 @@ typedef void(WINAPI *COPY_PART)(void *context, void *to, DWORD to_sub, DWORD x, 
 typedef void(WINAPI *UPDATE)(void *context, void *to, DWORD sub, const DWORD *box, const void *data, DWORD row, DWORD slice);
 typedef DWORD(WINAPI *MAP)(void *context, void *resource, DWORD sub, DWORD kind, DWORD flags, void *out);
 typedef void(WINAPI *UNMAP)(void *context, void *resource, DWORD sub);
+typedef void(WINAPI *TARGETS_CALL)(void *context, DWORD many, void **targets, void *depth);
+typedef void(WINAPI *TARGETS_TAKE)(void *context, DWORD many, void **targets, void **depth);
 typedef void(WINAPI *CLEAR)(void *context, void *view, const DWORD *color);
 
 #define CTX(type, slot) SLOT(type, context, slot)
@@ -237,6 +239,40 @@ static void clears(void) {
     drop(back);
 }
 
+/* 1D と、同じ幅の 2D・同じ枚数の 2D・同じ幅の 1D の、二つの描く先。 */
+static void targets(void) {
+    static const DWORD LINE[8] = {4, 1, 2, 0x1C, 0, BIND_RTV, 0, 0}, PLANE[11] = {4, 1, 1, 2, 0x1C, 1, 0, 0, BIND_RTV, 0, 0};
+    static const DWORD ONE[5] = {0x1C, 2, 0, 0, 0}, BOTH[5] = {0x1C, 3, 0, 0, 2}, FLAT[5] = {0x1C, 4, 0, 0, 0}, STACK[5] = {0x1C, 5, 0, 0, 2};
+    const DWORD *PAIRS[4][2] = {{ONE, FLAT}, {BOTH, STACK}, {ONE, ONE}, {BOTH, BOTH}};
+    void *first = ribbon("targets.first", LINE, NULL), *second = ribbon("targets.second", LINE, NULL), *plane = NULL, *views[2], *got[2];
+    DWORD i, k;
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, PLANE, NULL, &plane);
+    for (i = 0; i < 4; i++) {
+        views[0] = NULL;
+        views[1] = NULL;
+        SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, first, PAIRS[i][0], &views[0]);
+        SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, i < 2 ? plane : second, PAIRS[i][1], &views[1]);
+        CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 2, views, NULL);
+        got[0] = NULL;
+        got[1] = NULL;
+        CTX(TARGETS_TAKE, CONTEXT2_OM_GET_RENDER_TARGETS)(context, 2, got, NULL);
+        put_value("targets", i);
+        for (k = 0; k < 2; k++) {
+            put_value("made", views[k] != NULL);
+            put_value("bound", got[k] != NULL && got[k] == views[k]);
+            drop(got[k]);
+        }
+        CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 0, NULL, NULL);
+        put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+        done();
+        drop(views[0]);
+        drop(views[1]);
+    }
+    drop(first);
+    drop(second);
+    drop(plane);
+}
+
 /* 形 0 から 132 までの、結び先ごとの、作れるかの並び。 */
 static void formats(void) {
     static const DWORD BINDS[] = {0, BIND_SRV, BIND_RTV, BIND_DSV, BIND_UAV};
@@ -281,6 +317,7 @@ void entry(void) {
     kinds("kinds.many", DESCS[2]);
     contents();
     clears();
+    targets();
     formats();
     put("\r\nd3d11lines: end\r\n");
     ExitProcess(42);
