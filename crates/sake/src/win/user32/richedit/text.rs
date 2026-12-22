@@ -429,7 +429,7 @@ fn with_page<T>(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, work: impl FnOnce(&mut 
     let dc = paint::control_dc(ctx, hwnd, false)?;
     let page = page(ctx, hwnd, dc)?;
     let answer = work(ctx, dc, page)?;
-    needs::discard_lent(ctx, dc);
+    needs::discard_dc(ctx, dc);
     Ok(answer)
 }
 

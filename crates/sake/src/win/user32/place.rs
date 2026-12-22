@@ -1,4 +1,5 @@
-//! ウィンドウを置く関数: SetWindowPos・MoveWindow ([`super::moving`])・IsWindowVisible・IsZoomed・GetParent と、SetWindowLongA の様式の書き換え。
+//! ウィンドウを置く関数: SetWindowPos・MoveWindow ([`super::moving`])・IsWindowVisible・IsZoomed・GetParent。SetWindowLongA の様式の書き換えは
+//! [`style`]、見える重なるウィンドウの MoveWindow は [`visible`]。
 //!
 //! Windows 実機の順 (guest/sdlwindow.golden、SDL 1.2 が SDL_SetVideoMode でウィンドウを見せる順):
 //! 隠れた枠つきのウィンドウへの SetWindowPos(HWND_NOTOPMOST、SWP_NOMOVE | SWP_NOCOPYBITS |
@@ -11,13 +12,14 @@
 //! DrawMenuBar と同じ列 ([`crate::win::user32::menu::set`]) を、渡した旗と他のアプリのウィンドウの後ろの窓で送る ([`frame_request`])。
 
 pub(in crate::win::user32) mod hidden;
+pub(in crate::win::user32) mod style;
+pub(in crate::win::user32) mod visible;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use super::input::{OTHER_APP_THREAD, SWP_ZORDER, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::input::api::OTHER_APP_WINDOW;
-use super::frame::WS_CLIPSIBLINGS;
 use super::menu::set::{Reframe, SWP_FRAME};
 use super::moving::move_window;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
@@ -79,9 +81,6 @@ const SWP_PLACED: u32 = 0x1000_1142;
 const WM_NCCALCSIZE: u32 = 0x0083;
 const WM_NCPAINT: u32 = 0x0085;
 const WM_ERASEBKGND: u32 = 0x0014;
-/// WM_STYLECHANGING・WM_STYLECHANGED。
-const WM_STYLECHANGING: u32 = 0x007C;
-const WM_STYLECHANGED: u32 = 0x007D;
 
 /// SetWindowPos の後ろの窓 `after` と旗 `flags` が、Windows 実機で測った枠を変える形 (113f の体験版がシステムメニューに
 /// 項目を足した後に呼ぶもの。guest/sysmenuthick.golden) なら、その列の形。
@@ -589,61 +588,6 @@ fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End
         Ok(window) => Ok(Reply::Return(super::family::parent_answer(window.family, window.style))),
         Err(reply) => Ok(reply),
     }
-}
-
-/// 拡張の様式 `old` のウィンドウに SetWindowLongA で `value` を書いた後の拡張の様式。
-///
-/// # 契約
-/// - 拒む: WS_EX_ACCEPTFILES を替えるか WS_EX_WINDOWEDGE を外すかの他 (Windows で測っていない) は `None`
-/// - 後: `value`。ただし WS_EX_WINDOWEDGE は外しても残る (Windows 実機 guest/oncecapstyle.golden の second の前の様式) @test(sake::guests oncecapstyle::the_default_host_matches_windows) @kani(user_ex_style_written)
-///
-/// 篩型で絞らない: 様式はどのビットでも (ビットを比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
-pub(super) const fn ex_style_written(old: u32, value: u32) -> Option<u32> {
-    let edge = old & super::frame::WS_EX_WINDOWEDGE;
-    if (old ^ (value | edge)) & !super::caption::WS_EX_ACCEPTFILES == 0 { Some(value | edge) } else { None }
-}
-
-/// 重なるウィンドウへの様式 `value` の書き込みの後の様式。重なるウィンドウは WS_CLIPSIBLINGS を外せない (guest/dxutwin.golden の
-/// restyle: 0x00CA0000 を書くと 0x04CA0000 のまま)。
-///
-/// # 契約
-/// - 後: 子なら `value`、他は WS_CLIPSIBLINGS を足した様式 @kani(user_kept_style)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを足すだけ)
-#[flux_rs::sig(fn(u32, bool) -> u32)]
-pub(super) const fn kept_style(value: u32, child: bool) -> u32 {
-    if child { value } else { value | WS_CLIPSIBLINGS }
-}
-
-/// SetWindowLongA の GWL_STYLE・GWL_EXSTYLE (`index`): [`kept_style`] が今と同じ様式か、[`ex_style_written`] の受ける拡張の様式を書く (Windows 実機: 同じでも WM_STYLECHANGING と
-/// WM_STYLECHANGED を送る)。題名の欄のあるウィンドウは、まだ題名の欄のアイコンを尋ねていなければ、WM_STYLECHANGED の
-/// 既定の処理が、同じ値でも尋ねる (guest/ownedform.golden の exstyle・guest/dxutwin.golden の restyle)。
-///
-/// # 契約
-/// - 拒む: [`kept_style`] が今と違う様式か、[`ex_style_written`] の拒む拡張の様式なら `End`
-/// - 後: WM_STYLECHANGING (前と渡した様式) を送り、拡張の様式が変わるなら替え、WM_STYLECHANGED を送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
-pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, value: u32) -> Result<Reply, End> {
-    let at = ctx.at();
-    let extended = index == super::caption::GWL_EXSTYLE;
-    let old = ctx.dll().window(hwnd.0).map_or(0, |window| if extended { window.ex_style } else { window.style });
-    let kept = kept_style(value, old & WS_CHILD != 0);
-    let stored = if extended { ex_style_written(old, value) } else { (old == kept).then_some(kept) };
-    let Some(stored) = stored else {
-        return Err(unsupported("SetWindowLongA", User32Case::ChangeStyle));
-    };
-    let send = |message, new| Step::Send(Send { hwnd, message, wparam: Param::Value(index), lparam: Param::Style([old, new]), check: Check::Nothing });
-    let mut steps = vec![send(WM_STYLECHANGING, value)];
-    if stored != old {
-        steps.push(Step::Effect(Effect::ExStyle { hwnd, value: stored }));
-    }
-    steps.push(send(WM_STYLECHANGED, if extended { value } else { stored }));
-    seq::run(ctx, at.thread, steps, Done::Value(old))
 }
 
 /// SetWindowPos の SWP_HIDEWINDOW (旗 0x97) で隠すと測ったウィンドウか: 子の無いトップレベルの、隠れたウィンドウか、

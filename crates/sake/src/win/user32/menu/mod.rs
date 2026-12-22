@@ -710,7 +710,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を消した後で止まる
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Reply, End> {
-    super::needs::discard_lent(ctx, placing.dc);
+    super::needs::discard_dc(ctx, placing.dc);
     let width = placing.rect.right.saturating_sub(placing.rect.left);
     let (insets, items, height) = rect::bar_layout(ctx, placing.hwnd, width)?;
     if let Some(menu) = ctx.dll_mut().windows.get_mut(&placing.hwnd).and_then(|window| window.menu.as_mut()) {
@@ -718,6 +718,15 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Re
     }
     let bar = super::frame::Insets { border: insets.border, top: insets.top.saturating_add(height), edge: insets.edge };
     super::frame::write_rect(ctx, placing.at, placing.lparam, bar.client(placing.rect), 0)
+}
+
+/// ウィンドウ `hwnd` のメニューの行の WM_UAHINITMENU を送る段。
+///
+/// # 契約
+/// - 後: 送るときのメニューと DC の WM_UAHINITMENU で、答えが 1 でなければ拒む段 @test(sake::guests setmenu::the_default_host_matches_windows)
+#[must_use]
+pub(super) const fn init_menu(hwnd: Hwnd) -> Step {
+    Step::Send(Send { hwnd, message: WM_UAHINITMENU, wparam: Param::Value(0), lparam: Param::MenuInit(hwnd), check: Check::Equals(INIT_RESULT) })
 }
 
 /// 描くウィンドウのメニューの行と、そのメニュー。
@@ -751,9 +760,9 @@ pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) ->
     }
     let send = |message, lparam, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check });
     let mut steps = vec![
-        send(WM_UAHINITMENU, Param::MenuInit(hwnd), Check::Equals(INIT_RESULT)),
+        init_menu(hwnd),
         Step::Effect(Effect::BarDrawn { menu: placed.handle, inactive }),
-        send(WM_UAHINITMENU, Param::MenuInit(hwnd), Check::Equals(INIT_RESULT)),
+        init_menu(hwnd),
         send(WM_UAHDRAWMENU, Param::MenuDraw(hwnd), Check::Nothing),
     ];
     for position in 0..menu.items.len() {

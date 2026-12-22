@@ -1102,7 +1102,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
             }
             let plane = match plane {
                 Some(plane) => plane,
-                None => screen()?,
+                None => screen(super::needs::screen_size(ctx))?,
             };
             create_chain(ctx, this, ChainSpec { plane, backs, primary: chain_primary, video, faces }, out)
         }
@@ -1115,7 +1115,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     if primary.is_some() {
                         return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
                     }
-                    let plane = screen()?;
+                    let plane = screen(super::needs::screen_size(ctx))?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: false, zbuf: None, owns_backing: true, faces }
                 }
                 Wanted::Offscreen { plane, memory, shape, d3d } => {

@@ -5,7 +5,7 @@ use crate::end::End;
 use crate::win::gdi32::surface::Region;
 use crate::win::user32::api::WS_VISIBLE;
 use crate::win::user32::seq::Effect;
-use crate::win::user32::{Hwnd, Role, User, Window, child, control, exposure, family, msg, moving, paint};
+use crate::win::user32::{Hwnd, Role, User, Window, child, control, exposure, family, grow, msg, moving, paint};
 use crate::win::{Env, state};
 
 /// 状態を変える段を処理する。
@@ -103,6 +103,14 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Unplace(hwnd) => {
             user.placing.remove(&hwnd);
+        }
+        Effect::Grown { hwnd, before } => {
+            grow::grown(user.windows.get_mut(&hwnd).ok_or(state("広げたウィンドウが無い"))?, before);
+        }
+        Effect::Style { hwnd, value } => {
+            if let Some(window) = user.windows.get_mut(&hwnd) {
+                window.style = value;
+            }
         }
         Effect::ExStyle { hwnd, value } => {
             if let Some(window) = user.windows.get_mut(&hwnd) {

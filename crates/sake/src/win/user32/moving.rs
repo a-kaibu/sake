@@ -34,7 +34,7 @@ const SWP_NOREDRAW: u32 = 0x0008;
 /// CS_VREDRAW | CS_HREDRAW。
 const CS_REDRAW: u32 = 0x0003;
 /// MoveWindow の旗 (SWP_NOZORDER | SWP_NOACTIVATE)。
-const MOVE_FLAGS: u32 = 0x0014;
+pub(super) const MOVE_FLAGS: u32 = 0x0014;
 /// HWND_TOP。
 const HWND_TOP: u32 = 0;
 
@@ -179,7 +179,7 @@ fn target(user: &User, window: &Window, given: [u32; 4]) -> Result<Rect, End> {
         Family::Top | Family::Owned { .. } => {
             let [left, top, width, height] = given.map(u32::cast_signed);
             let target = Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) };
-            let limits = super::frame::min_max(super::frame::window_insets(API, window)?);
+            let limits = super::frame::min_max(user.desktop.screen, super::frame::window_insets(API, window)?);
             if super::frame::track(target, &limits) != Some(target) {
                 return Err(unsupported(API, User32Case::MoveTracked));
             }
@@ -189,8 +189,8 @@ fn target(user: &User, window: &Window, given: [u32; 4]) -> Result<Rect, End> {
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでないか、[`target`] の拒む形か、見えるウィンドウで [`resize_shown_case`] の拒む形なら `End`
-/// - 後: 移す先の長方形を覚えて、このモジュールの初めに書いた列を始めて TRUE。最後のエラーは、重なるウィンドウのアイコンを尋ねる段と、フォーカスのあるウィンドウを運び終えた所で 0 にする他は変えない (guest/childnest.golden の child.moved・inner.smaller・deep.moved) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests topmove::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows)
+/// - 拒む: 呼んだスレッドのウィンドウでないか、[`target`] の拒む形か、見える子で [`resize_shown_case`] の拒む形か、他の見えるウィンドウで [`super::place::visible::move_visible`] の拒む形なら `End`
+/// - 後: 子でない見えるウィンドウは [`super::place::visible::move_visible`]。他は移す先の長方形を覚えて、このモジュールの初めに書いた列を始めて TRUE。最後のエラーは、重なるウィンドウのアイコンを尋ねる段と、フォーカスのあるウィンドウを運び終えた所で 0 にする他は変えない (guest/childnest.golden の child.moved・inner.smaller・deep.moved) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests topmove::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -206,6 +206,9 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
         return Err(unsupported(API, User32Case::OtherThreadsWindow));
     }
     let given = [x, y, cx, cy];
+    if window.visible && !matches!(window.family, Family::Child { .. }) {
+        return super::place::visible::move_visible(ctx, hwnd, given.map(u32::cast_signed), repaint != 0);
+    }
     let target = target(ctx.dll(), window, given)?;
     let (kept, old, client) = (kept(window.window, target), window.window, window.client);
     let shown_parent = match window.family {
@@ -217,7 +220,6 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
         } else {
             None
         },
-        Family::Top | Family::Owned { .. } if window.visible => return Err(unsupported(API, User32Case::MoveVisibleWindow)),
         Family::Top | Family::Owned { .. } => None,
     };
     let listed = super::family::listed(window.family);

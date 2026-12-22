@@ -111,5 +111,5 @@ pub(super) fn frame_region(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: &Reg
     }
     let client = ctx.dll().window(hwnd.0).ok_or(state("描くウィンドウが無い"))?.client;
     let region = update.offset(i64::from(client.left), i64::from(client.top));
-    super::needs::lent_region(ctx, region).map(Param::Region)
+    super::needs::region_object(ctx, region).map(Param::Region)
 }

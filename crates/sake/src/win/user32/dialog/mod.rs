@@ -454,7 +454,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let insets = super::frame::insets(API, frame_style, frame_ex, false)?;
     let outer_width = width.saturating_add(insets.border.saturating_mul(2));
     let outer_height = height.saturating_add(insets.top).saturating_add(insets.border);
-    let work = super::spi::work_area().ok_or(state("作業の領域"))?;
+    let work = super::spi::work_area(ctx.dll().desktop.screen).ok_or(state("作業の領域"))?;
     if outer_width > work.right.saturating_sub(work.left) || outer_height > work.bottom.saturating_sub(work.top) {
         return Err(unsupported(API, User32Case::DialogLargerThanWorkArea));
     }

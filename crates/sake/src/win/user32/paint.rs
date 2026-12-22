@@ -241,7 +241,7 @@ pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (u32, u32)) ->
     }
     let desktop = hwnd == super::desktop::DESKTOP;
     if screen_window(hwnd) && super::needs::is_screen_dc(ctx, Hgdi(dc)) {
-        super::needs::discard_lent(ctx, Hgdi(dc));
+        super::needs::discard_dc(ctx, Hgdi(dc));
         return Ok(Reply::Return(TRUE));
     }
     if desktop && super::needs::display_dc(ctx, Hgdi(dc)).is_some() {

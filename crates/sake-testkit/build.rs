@@ -80,7 +80,7 @@ impl Behaviors {
 }
 
 /// golden を出した CI の Windows の ANSI コードページ。
-fn codepage_default() -> u16 {
+const fn codepage_default() -> u16 {
     1252
 }
 

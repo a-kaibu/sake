@@ -204,7 +204,7 @@ fn execute(command: Command) -> Result<u8, String> {
         }
     };
     match command {
-        Command::Run { exe, measure, root, steps, code_page, device, record, clock } => {
+        Command::Run { exe, measure, root, steps, code_page, screen, device, record, clock } => {
             let root = root.unwrap_or_else(|| exe.parent().map_or_default(Path::to_path_buf));
             let host = NativeHost::new(root);
             let bench = device == Device::Bench;
@@ -218,7 +218,7 @@ fn execute(command: Command) -> Result<u8, String> {
                 HostClock::Virtual => host.with_virtual_clock(),
             };
             let defaults = Options::default();
-            let options = Options { step_limit: steps.unwrap_or(defaults.step_limit), code_page: code_page.unwrap_or(defaults.code_page), ..defaults };
+            let options = Options { step_limit: steps.unwrap_or(defaults.step_limit), code_page: code_page.unwrap_or(defaults.code_page), screen: screen.unwrap_or(defaults.screen), ..defaults };
             failure(measured(&exe, &measure, Drive::Run { host, options, record: record.as_deref() }).map(|outcome| finish(&outcome, bench)))
         }
         Command::Replay { exe, trace: path, measure, cross } => {

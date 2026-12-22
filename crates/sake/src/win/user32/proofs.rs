@@ -1,8 +1,5 @@
 //! user32 の座標計算、メッセージの選択と文字変換。ゲストの読み書きとウィンドウの検索は範囲外。
 
-use super::{Filter, Hwnd, Point, Rect, Target, frame::Insets, input::keys, monitors, rects};
-use crate::host::Vk;
-
 /// # 契約
 /// - 後: a と b の正確な差の下位 32 ビットを非負の値で返す
 fn displacement(a: i32, b: i32) -> i64 {
@@ -116,12 +113,12 @@ fn user_monitor_overlap() {
     let [left, top, right, bottom]: [i32; 4] = kani::any();
     let rect = Rect { left, top, right, bottom };
     let inside = left.cast_unsigned() < 1024 && top.cast_unsigned() < 768;
-    assert_eq!(monitors::screen().contains(left, top), inside);
+    assert_eq!(SCREEN.contains(left, top), inside);
     let (l, r) = (left.clamp(0, 1024), right.clamp(0, 1024));
     let (t, b) = (top.clamp(0, 768), bottom.clamp(0, 768));
     let overlap = l < r && t < b;
-    assert_eq!(monitors::clipped(rect), overlap.then_some(Rect { left: l, top: t, right: r, bottom: b }));
-    assert_eq!(monitors::on_screen(rect), if left < right && top < bottom { overlap } else { inside });
+    assert_eq!(monitors::clipped(SCREEN, rect), overlap.then_some(Rect { left: l, top: t, right: r, bottom: b }));
+    assert_eq!(monitors::on_screen(SCREEN, rect), if left < right && top < bottom { overlap } else { inside });
 }
 
 /// 実機の PeekMessageA で確認した番号の規則。閉区間への射影が元の番号と一致するかを
@@ -374,6 +371,8 @@ fn user_get_menu_field() {
     assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
+
+
 /// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -421,6 +420,8 @@ fn user_changing_sizes() {
     };
     assert_eq!(crate::win::user32::defproc::changing_sizes(flags, style), expected);
 }
+
+
 
 /// CallWindowProcA は NULL と W のクラスの手続きを受けず、他は渡した番地を呼ぶ。任意の番地と文字種。
 #[kani::proof]
@@ -492,3 +493,10 @@ fn user_class_fields() {
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }
+
+use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, input::keys, monitors, rects};
+use crate::host::Vk;
+use crate::run::Screen;
+
+/// 既定の画面の長方形。
+const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);

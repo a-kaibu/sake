@@ -17,7 +17,7 @@ mkdir -p "$cache" "$work"
 python3 -B scripts/ci/test_trial_store.py
 built=""
 fail=0
-while IFS=$'\t' read -r sha codepage steps engine year exe layer cross about; do
+while IFS=$'\t' read -r sha codepage steps engine year exe layer cross screen about; do
   case "$sha" in '#'* | '') continue ;; esac
   if [ "$layer" != - ] && python3 -B scripts/ci/trial_store.py has "$repo" "$layer"; then
     echo "ok        $sha $engine は置き場にある ($layer)"

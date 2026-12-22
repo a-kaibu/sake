@@ -204,7 +204,7 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
     let left = crate::win::user32::needs::edit_margin(ctx, font).map_err(|error| unsupported(API, crate::win::user32::dialog::font_case(error)))?;
     let dc = paint::control_dc(ctx, edit, false)?;
     let size = crate::win::user32::needs::text_size(ctx, dc, &before)?;
-    crate::win::user32::needs::discard_lent(ctx, dc);
+    crate::win::user32::needs::discard_dc(ctx, dc);
     Ok(look::caret_area(size, i64::from(left), size.width))
 }
 
@@ -218,6 +218,6 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
 fn invert(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, area: Area) -> Result<(), End> {
     let dc = paint::control_dc(ctx, edit, false)?;
     crate::win::user32::needs::draw_look(ctx, dc, &[Op::Invert(area)])?;
-    crate::win::user32::needs::discard_lent(ctx, dc);
+    crate::win::user32::needs::discard_dc(ctx, dc);
     Ok(())
 }

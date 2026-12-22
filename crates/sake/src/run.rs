@@ -38,7 +38,7 @@ mod slice;
 
 pub use self::executor::{Executor, Metered, Reference};
 pub use self::slice::{Pause, Requests, Slice, Wait};
-pub use self::options::{Arguments, DEFAULT_NAME, ExeName, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage};
+pub use self::options::{Arguments, DEFAULT_NAME, ExeName, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage, Screen};
 use self::flight::InFlight;
 
 /// 次の出来事を待った結果。
@@ -486,8 +486,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 失敗: 変えうる self — 時刻を進めた後か、互換層を作る途中で止まる
     fn start(&mut self, image: pe::Image, program: Program<'_>) -> Result<Windows, End> {
         self.advance()?;
-        let (speakers, code_page) = (self.options.speakers, self.options.code_page);
-        Windows::start(&mut self.env(), image, program, speakers, code_page)
+        let options = self.options;
+        Windows::start(&mut self.env(), image, program, options)
     }
 
     /// 終わるか、`slice` の命令を実行し終えるか、出力が溜まるか、(`slice.wait` が

@@ -31,7 +31,7 @@ use sha2::{Digest, Sha256};
 
 use crate::end::End;
 use crate::host::{Change, FileToken, Host, HostPath, WallClock, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Transfer};
-use crate::run::{CodePage, Executor, Options, Outcome, Program, Speakers, run_program};
+use crate::run::{CodePage, Executor, Options, Outcome, Program, Screen, Speakers, run_program};
 
 /// 記録の形式の版。
 pub const FORMAT: &str = "sake-trace 4";
@@ -233,16 +233,18 @@ pub struct Header {
     pub speakers: Speakers,
     /// 既定の ANSI コードページ。
     pub code_page: CodePage,
+    /// 画面の大きさ。
+    pub screen: Screen,
 }
 
 impl Header {
     /// `program` を `executor` で `options` で実行する記録の形。
     ///
     /// # 契約
-    /// - 後: ランタイムの revision、イメージの値、実行器の識別、命令の上限、資源の上限、音の装置、コードページの記録の形 @test(any_recorded_run_replays_the_same) @test(a_translated_run_replays_only_with_the_same_executor)
+    /// - 後: ランタイムの revision、イメージの値、実行器の識別、命令の上限、資源の上限、音の装置、コードページ、画面の大きさの記録の形 @test(any_recorded_run_replays_the_same) @test(a_translated_run_replays_only_with_the_same_executor)
     #[must_use]
     pub fn new(program: Program<'_>, executor: &impl Executor, options: Options) -> Header {
-        Header { runtime: runtime(), image: image_hash(program), executor: executor.identity(), step_limit: options.step_limit, limits: format!("{:?}", options.limits), speakers: options.speakers, code_page: options.code_page }
+        Header { runtime: runtime(), image: image_hash(program), executor: executor.identity(), step_limit: options.step_limit, limits: format!("{:?}", options.limits), speakers: options.speakers, code_page: options.code_page, screen: options.screen }
     }
 
     /// 記録した設定。kome の資源の上限は既定の値だけを記録から戻せる (それ以外は、再生する側が
@@ -253,7 +255,7 @@ impl Header {
     /// - 後: 記録した設定 (資源の上限は既定の値) @test(any_recorded_run_replays_the_same)
     /// - 失敗: 何も変えない @test(another_image_or_setting_or_runtime_is_refused)
     pub fn options(&self) -> Result<Options, ReplayError> {
-        let options = Options { step_limit: self.step_limit, limits: Limits::DEFAULT, speakers: self.speakers, code_page: self.code_page };
+        let options = Options { step_limit: self.step_limit, limits: Limits::DEFAULT, speakers: self.speakers, code_page: self.code_page, screen: self.screen };
         if format!("{:?}", options.limits) == self.limits { Ok(options) } else { Err(ReplayError::Options) }
     }
 }
@@ -465,8 +467,8 @@ fn shape(trace: &Trace, executor: &impl Executor, program: Program<'_>, options:
         return Err(ReplayError::Executor(trace.header.executor.clone()));
     }
     // 全ての欄を分ける (欄を足すと、ここで比べ忘れずに型の誤りになる)。
-    let Header { runtime: _, image: _, executor: _, step_limit, limits, speakers, code_page } = &trace.header;
-    if (*step_limit, limits, *speakers, *code_page) != (now.step_limit, &now.limits, now.speakers, now.code_page) {
+    let Header { runtime: _, image: _, executor: _, step_limit, limits, speakers, code_page, screen } = &trace.header;
+    if (*step_limit, limits, *speakers, *code_page, *screen) != (now.step_limit, &now.limits, now.speakers, now.code_page, now.screen) {
         return Err(ReplayError::Options);
     }
     Ok(())

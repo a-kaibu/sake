@@ -240,7 +240,7 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
     for step in &queue.incoming {
         match step {
             Step::Send(Send { check: Check::Reply(sender), .. }) => senders.push(*sender),
-            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::Unfocus | Step::DropFocus | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Quiet(_) | Step::Succeed | Step::Error(_) => {}
+            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Quiet(_) | Step::Succeed | Step::Error(_) => {}
         }
     }
     for sender in senders {
@@ -330,6 +330,6 @@ pub(super) const fn sender(check: &Check) -> Option<Sender> {
     match check {
         Check::Reply(sender) => Some(Sender::Waiting(*sender)),
         Check::Notify => Some(Sender::Notify),
-        Check::Nothing | Check::Erase(_) | Check::ZeroUnsupported(_) | Check::Track(_) | Check::CalcSize(_) | Check::Equals(_) | Check::SamePlace { .. } | Check::Control { .. } | Check::Fill { .. } => None,
+        Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Track(_) | Check::CalcSize(_) | Check::Equals(_) | Check::SamePlace { .. } | Check::Control { .. } | Check::Fill { .. } => None,
     }
 }

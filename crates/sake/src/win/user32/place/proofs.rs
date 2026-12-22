@@ -1,10 +1,14 @@
-//! ウィンドウの置き方の規則の証明。
+//! ウィンドウの置き方と様式の書き換えの規則の証明。メッセージの列は guest/swphide.c と guest/fullwin.c などの縦断試験が見る。
+
+use super::{Hiding, hide_case};
+use crate::win::cases::User32Case;
+use crate::win::user32::Rect;
 
 /// 重なるウィンドウの様式は WS_CLIPSIBLINGS だけが足され、子の様式はそのまま。二度書いても同じ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_kept_style() {
-    use super::kept_style;
+    use super::style::kept_style;
     let value: u32 = kani::any();
     let child: bool = kani::any();
     let kept = kept_style(value, child);
@@ -38,20 +42,6 @@ fn user_hide_case() {
     } else {
         assert!(got == Ok(Hiding::Hidden));
     }
-}
-
-/// SetWindowLongA で書いた拡張の様式: 受けるなら WS_EX_ACCEPTFILES の他は前のまま、WS_EX_ACCEPTFILES は渡した通り。前と同じ値は
-/// いつでも受けて変えない。任意の様式。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_ex_style_written() {
-    let (old, value): (u32, u32) = (kani::any(), kani::any());
-    let bit = crate::win::user32::caption::WS_EX_ACCEPTFILES;
-    match super::ex_style_written(old, value) {
-        Some(stored) => assert!(stored & !bit == old & !bit && stored & bit == value & bit),
-        None => assert!(old != value),
-    }
-    assert_eq!(super::ex_style_written(old, old), Some(old));
 }
 
 /// IsIconic: 様式の WS_MINIMIZE だけで決まる。
@@ -99,5 +89,73 @@ fn user_shown_move_case() {
     assert_eq!(got, expected);
 }
 
-use super::{Hiding, hide_case};
-use crate::win::cases::User32Case;
+/// 見えるウィンドウの MoveWindow は、活性の、題名の欄とメニューのあるポップアップを、描き直しを求めて、同じ長方形か広がる
+/// 長方形へ動かす形だけを受ける。任意の様式と状態。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_visible_move_case() {
+    use crate::win::user32::place::{Presence, visible::{Target, VisibleMove, visible_move_case}};
+    let style: u32 = kani::any();
+    let [menu, repaint]: [bool; 2] = kani::any();
+    let presence = match kani::any::<u8>() {
+        0 => Presence::Hidden,
+        1 => Presence::Inactive,
+        _ => Presence::Active,
+    };
+    let target = match kani::any::<u8>() {
+        0 => Target::Same,
+        1 => Target::Grows,
+        _ => Target::Other,
+    };
+    let measured = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0x8000_0000 && menu && presence == Presence::Active && repaint;
+    match visible_move_case(style, menu, repaint, presence, target) {
+        Ok(VisibleMove::Same) => assert!(measured && target == Target::Same),
+        Ok(VisibleMove::Grown) => assert!(measured && target == Target::Grows),
+        Err(_) => assert!(!measured || target == Target::Other),
+    }
+}
+
+/// 広がるクライアントは、前のクライアントの画素を全て収め、左上が動き、新しい画素を持つ。画面の座標の任意の長方形。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_client_grows() {
+    let [a, b, c, d, e, f, g, h]: [i16; 8] = kani::any();
+    let [old, new] = [[a, b, c, d], [e, f, g, h]].map(|[left, top, right, bottom]| {
+        let [left, top, right, bottom] = [left, top, right, bottom].map(i32::from);
+        kani::assume(left <= right && top <= bottom);
+        Rect { left, top, right, bottom }
+    });
+    let sides = |rect: Rect| (rect.right - rect.left, rect.bottom - rect.top);
+    let ((w, h), (wide, tall)) = (sides(old), sides(new));
+    let expected = (old.left != new.left || old.top != new.top) && w <= wide && h <= tall && (w < wide || h < tall);
+    assert_eq!(crate::win::user32::place::visible::client_grows(old, new), expected);
+}
+
+/// SetWindowLongA の GWL_STYLE は、同じ様式か、見えるメニューつきの重なるウィンドウの WS_POPUP だけの変化を受ける。任意の様式。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_style_rewrite() {
+    let [old, new]: [u32; 2] = kani::any();
+    let [visible, menu]: [bool; 2] = kani::any();
+    let popup = old ^ new == 0x8000_0000 && visible && menu && old & 0x00C0_0000 == 0x00C0_0000 && old & 0x4000_0000 == 0;
+    assert_eq!(crate::win::user32::place::style::style_rewrite_case(old, new, visible, menu).is_ok(), old == new || popup);
+}
+
+/// SetWindowLongA の GWL_EXSTYLE は、WS_EX_ACCEPTFILES (0x10) と WS_EX_WINDOWEDGE (0x100、外す向きだけ) だけの変化か、WS_EX_TOPMOST (8) だけを
+/// 足す値を受ける。ウィンドウの拡張様式で変わるのは WS_EX_ACCEPTFILES だけで、知らせる値は足せない WS_EX_TOPMOST の他は渡した値。任意の様式。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_ex_style_rewrite() {
+    let [old, value]: [u32; 2] = kani::any();
+    let topmost = value ^ old == 8 && old & 8 == 0;
+    let written = (old ^ value) & !0x110 == 0 && (old & 0x100 != 0 || value & 0x100 == 0);
+    match crate::win::user32::place::style::ex_style_rewrite(old, value) {
+        Ok(styles) => {
+            assert!(topmost || written);
+            assert_eq!(styles.stored & !0x10, old & !0x10);
+            assert_eq!(styles.stored & 0x10, value & 0x10);
+            assert_eq!(styles.told, if topmost { old } else { value });
+        }
+        Err(_) => assert!(!topmost && !written),
+    }
+}

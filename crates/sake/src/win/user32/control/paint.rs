@@ -144,13 +144,13 @@ pub(in crate::win::user32) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> 
     let whole = Region::rect(seq::window_bounds(ctx, parent)?);
     let dc = needs::window_dc(ctx, parent, whole)?;
     needs::draw_look(ctx, dc, &edges(super::super::uncover::local(rect, (client.left, client.top))))?;
-    needs::discard_lent(ctx, dc);
+    needs::discard_dc(ctx, dc);
     match kind {
         Kind::Progress { low, high, pos } => {
             let dc = control_dc(ctx, hwnd, false)?;
             let room = size.0.saturating_sub(2);
             needs::draw_look(ctx, dc, &look::progress_ops(size, look::progress_length(room, low, high, pos)))?;
-            needs::discard_lent(ctx, dc);
+            needs::discard_dc(ctx, dc);
         }
         Kind::RichEdit { .. } => {
             super::super::richedit::text::paint(ctx, hwnd)?;
