@@ -66,6 +66,8 @@ pub enum Dll {
     Kernel32,
     /// ネットワークの資源。
     Mpr,
+    /// Video for Windows の DrawDib。
+    Msvfw32,
     /// COM の初期化とストリーム。
     Ole32,
     /// OLE の画像。
@@ -96,7 +98,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 26] = [Dll::Advapi32, Dll::Combase, Dll::Comctl32, Dll::D3d11, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Dxgi, Dll::Gdi32, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 27] = [Dll::Advapi32, Dll::Combase, Dll::Comctl32, Dll::D3d11, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Dxgi, Dll::Gdi32, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -118,6 +120,7 @@ impl Dll {
             Dll::Hid => "hid",
             Dll::Kernel32 => "kernel32",
             Dll::Mpr => "mpr",
+            Dll::Msvfw32 => "msvfw32",
             Dll::Ole32 => "ole32",
             Dll::Oleaut32 => "oleaut32",
             Dll::Sake => "sake",
@@ -157,6 +160,7 @@ impl Dll {
             Dll::Hid => &super::hid::TABLES,
             Dll::Kernel32 => &super::kernel32::TABLES,
             Dll::Mpr => &super::mpr::TABLES,
+            Dll::Msvfw32 => &super::msvfw32::TABLES,
             Dll::Ole32 => &super::ole32::TABLES,
             Dll::Oleaut32 => &super::oleaut32::TABLES,
             Dll::Sake => &super::crt::TABLES,
@@ -305,6 +309,7 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
     (Dll::Comctl32, 17, "InitCommonControls"),
     (Dll::Dsound, 1, "DirectSoundCreate"),
+    (Dll::Dsound, 2, "DirectSoundEnumerateA"),
     (Dll::Dsound, 11, "DirectSoundCreate8"),
     (Dll::Oleaut32, 418, "OleLoadPicture"),
     (Dll::Ws2_32, 3, "closesocket"),

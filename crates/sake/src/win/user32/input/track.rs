@@ -2,7 +2,7 @@
 //!
 //! SDL 1.2 は WM_MOUSEMOVE のたびに TME_LEAVE を頼み、WM_MOUSELEAVE でマウスのフォーカスを失う
 //! (guest/track.golden)。追跡するのはデスクトップに一つのウィンドウで、ポインタがそのウィンドウを
-//! 出れば WM_MOUSELEAVE を積んで追跡を終える ([`crate::win::user32::input::leave`])。
+//! 出れば WM_MOUSELEAVE を積んで追跡を終える ([`leave`])。
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -13,7 +13,8 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Reply, access_violation};
+use crate::win::{Env, Reply, access_violation};
+use super::{Kind, queue_input};
 
 /// 離れの追跡の関数。
 pub static APIS: [Api; 1] = [
@@ -25,6 +26,64 @@ const SIZE: u32 = 16;
 /// TME_LEAVE・TME_QUERY。
 const TME_LEAVE: u32 = 0x0000_0002;
 const TME_QUERY: u32 = 0x4000_0000;
+
+/// 離れを追跡しているウィンドウがカーソルの下に無ければ、追跡を終えて WM_MOUSELEAVE (0, 0) を積む (TrackMouseEvent の
+/// TME_LEAVE を頼んだ時。Windows 実機: ポインタがどのウィンドウの上になくても直ぐに積む)。
+///
+/// # 契約
+/// - 拒む: `queue_input` の拒むもの
+/// - 後: 追跡しているウィンドウがカーソルの下の最も前のウィンドウでなければ、追跡を終えてそのウィンドウへ WM_MOUSELEAVE を積む。他は何もしない @test(the_track_scenario_translated_matches_windows)
+/// - 変える: env, user
+/// - 失敗: 変えうる env, user — 追跡を終えた後で `queue_input` が止まる
+fn leave(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
+    let Some(tracked) = user.desktop.tracking else { return Ok(()) };
+    if user.window_at(user.desktop.cursor) == Some(tracked) {
+        return Ok(());
+    }
+    user.desktop.tracking = None;
+    queue_input(user, env, tracked, (WM_MOUSELEAVE, 0, 0), Kind::Leave, 0)
+}
+
+/// WM_MOUSELEAVE。
+const WM_MOUSELEAVE: u32 = 0x02A3;
+
+/// ポインタが動いた後の離れ: 追跡しているウィンドウから、このアプリの別のウィンドウの上へ出たなら追跡を終えて
+/// WM_MOUSELEAVE を積む。どのウィンドウの上でもない所へ出たなら、追跡を終えて離れを届けずに覚える ([`super::Desktop::leaving`])。
+///
+/// # 契約
+/// - 拒む: `queue_input` の拒むもの
+/// - 後: 追跡しているウィンドウがカーソルの下に無ければ追跡を終え、下にこのアプリの別のウィンドウがあれば WM_MOUSELEAVE を積み、無ければ届けていない離れとして覚える @test(the_track_scenario_translated_matches_windows)
+/// - 変える: env, user
+/// - 失敗: 変えうる env, user — 追跡を終えた後で `queue_input` が止まる
+pub(super) fn moved_out(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
+    let Some(tracked) = user.desktop.tracking else { return Ok(()) };
+    match user.window_at(user.desktop.cursor) {
+        Some(hwnd) if hwnd == tracked => Ok(()),
+        Some(_) => {
+            user.desktop.tracking = None;
+            queue_input(user, env, tracked, (WM_MOUSELEAVE, 0, 0), Kind::Leave, 0)
+        }
+        None => {
+            user.desktop.tracking = None;
+            user.desktop.leaving = Some(tracked);
+            Ok(())
+        }
+    }
+}
+
+/// 届けていない離れがあれば、その WM_MOUSELEAVE を積む (このアプリのウィンドウがマウスのメッセージを受ける前)。
+///
+/// # 契約
+/// - 拒む: `queue_input` の拒むもの
+/// - 後: 届けていない離れを消し、あればそのウィンドウへ WM_MOUSELEAVE を積む @test(the_track_scenario_translated_matches_windows)
+/// - 変える: env, user
+/// - 失敗: 変えうる env, user — 離れを消した後で `queue_input` が止まる
+pub(super) fn deliver_leaving(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
+    match user.desktop.leaving.take() {
+        Some(left) => queue_input(user, env, left, (WM_MOUSELEAVE, 0, 0), Kind::Leave, 0),
+        None => Ok(()),
+    }
+}
 
 /// # 契約
 /// - 拒む: TME_LEAVE と TME_QUERY 以外の旗、無いか別のスレッドのウィンドウの TME_LEAVE、kome の失敗なら `End`
@@ -63,7 +122,7 @@ fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Re
             }
             ctx.dll_mut().desktop.tracking = Some(Hwnd(hwnd));
             let (user, _, env) = ctx.parts();
-            crate::win::user32::input::leave(user, env)?;
+            leave(user, env)?;
             Ok(Reply::Return(TRUE))
         }
         _ => Err(unsupported(API, User32Case::OtherTrackFlags)),

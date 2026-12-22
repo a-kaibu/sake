@@ -1,0 +1,75 @@
+childdlg: start
+font.added=0x00000001
+class=0x00000001
+create.call
+  proc=first msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000014,0x0000001e,0x000000c8,0x00000064 style=0x40000000 ex_style=0x00000000 parent=dialog menu=0x00000000 param=0x00000077
+  ret=first msg=0x00000081 result=0x00000001
+  proc=first msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000014,0x0000001e,0x000000dc,0x00000082
+  ret=first msg=0x00000083 result=0x00000000 after=0x00000014,0x0000001e,0x000000dc,0x00000082
+  proc=first msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000014,0x0000001e,0x000000c8,0x00000064 style=0x40000000 ex_style=0x00000000 parent=dialog menu=0x00000000 param=0x00000077
+  ret=first msg=0x00000001 result=0x00000000
+  proc=first msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x006400c8
+  ret=first msg=0x00000005 result=0x00000000
+  proc=first msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x001e0014
+  ret=first msg=0x00000003 result=0x00000000
+  proc=dialog msg=0x00000210 error=0x000004d2 wparam=0x00000001 window=first
+  ret=dialog msg=0x00000210 result=0x00000000
+create result=0x00000001 error=0x000004d2
+first parent=dialog:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=dialog:=0x000004d2 id=0x00000000 style=0x40000000 ex_style=0x00000000 visible=0x00000000 window=0x00000014,0x0000001e,0x000000dc,0x00000082 client=0x00000000,0x00000000,0x000000c8,0x00000064
+show.call
+  proc=first msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=first msg=0x00000018 result=0x00000000
+show result=0x00000000 error=0x000004d2
+first parent=dialog:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=dialog:=0x000004d2 id=0x00000000 style=0x50000000 ex_style=0x00000000 visible=0x00000000 window=0x00000014,0x0000001e,0x000000dc,0x00000082 client=0x00000000,0x00000000,0x000000c8,0x00000064
+update.call
+update result=0x00000001 error=0x000004d2
+show.again.call
+show.again result=0x00000018 error=0x000004d2
+destroy.first.call
+  proc=first msg=0x00000090 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=first msg=0x00000090 result=0x00000000
+  proc=dialog msg=0x00000210 error=0x000004d2 wparam=0x00000002 window=first
+  ret=dialog msg=0x00000210 result=0x00000000
+  proc=first msg=0x00000018 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=first msg=0x00000018 result=0x00000000
+  proc=first msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=first msg=0x00000002 result=0x00000000
+  proc=first msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=first msg=0x00000082 result=0x00000000
+destroy.first result=0x00000001 error=0x000004d2
+create.call
+  proc=second msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000014,0x0000001e,0x000000c8,0x00000064 style=0x40000000 ex_style=0x00000000 parent=dialog menu=0x00000000 param=0x00000077
+  ret=second msg=0x00000081 result=0x00000001
+  proc=second msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000014,0x0000001e,0x000000dc,0x00000082
+  ret=second msg=0x00000083 result=0x00000000 after=0x00000014,0x0000001e,0x000000dc,0x00000082
+  proc=second msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000014,0x0000001e,0x000000c8,0x00000064 style=0x40000000 ex_style=0x00000000 parent=dialog menu=0x00000000 param=0x00000077
+  ret=second msg=0x00000001 result=0x00000000
+  proc=second msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x006400c8
+  ret=second msg=0x00000005 result=0x00000000
+  proc=second msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x001e0014
+  ret=second msg=0x00000003 result=0x00000000
+  proc=dialog msg=0x00000210 error=0x000004d2 wparam=0x00000001 window=second
+  ret=dialog msg=0x00000210 result=0x00000000
+create result=0x00000001 error=0x000004d2
+show.call
+  proc=second msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=second msg=0x00000018 result=0x00000000
+show result=0x00000000 error=0x000004d2
+end.call
+  proc=dialog msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000097 after=0x00000000
+  ret=dialog msg=0x00000046 result=0x00000000
+end result=0x00000001 error=0x000004d2
+proc=dialog msg=0x00000127 error=0x00000000 wparam=0x00000003 lparam=0x00000000
+ret=dialog msg=0x00000127 result=0x00000000
+proc=dialog msg=0x00000090 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+ret=dialog msg=0x00000090 result=0x00000000
+proc=dialog msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+ret=dialog msg=0x00000002 result=0x00000000
+proc=second msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+ret=second msg=0x00000002 result=0x00000000
+proc=second msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+ret=second msg=0x00000082 result=0x00000000
+proc=dialog msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+ret=dialog msg=0x00000082 result=0x00000000
+result=0x00000005
+childdlg: end

@@ -9,6 +9,18 @@ use crate::win::Reply;
 
 include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
 
+/// システムの色の番号 `index` の色 (COLORREF)。
+///
+/// # 契約
+/// - 後: 表の中の番号は GetSysColor の答え、外は 0 @test(sake::guests dcstate::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表の外は 0)
+#[must_use]
+#[flux_rs::spec(fn(u8) -> u32)]
+pub(in crate::win) fn system_color(index: u8) -> u32 {
+    SYSTEM_COLORS.get(usize::from(index)).copied().unwrap_or(0)
+}
+
 /// システムの色の関数。
 pub static APIS: [Api; 1] = [
     api!(User32, "GetSysColor", get_sys_color),

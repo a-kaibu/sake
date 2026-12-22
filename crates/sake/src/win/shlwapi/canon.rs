@@ -1,6 +1,6 @@
 //! パスの `.` と `..` を畳む関数と、有るかを調べる関数 (shlwapi の `PathCanonicalizeW`・`PathFileExistsW`)。
 //!
-//! PathCanonicalizeW の規則は Windows 実機 (guest/pathcanon.golden: 五つの字 `a` `\` `/` `:` `.` の長さ 5 までの全ての
+//! PathCanonicalizeW の規則は Windows 実機 (guest/pathcanon.golden・pathcanon5.golden: 五つの字 `a` `\` `/` `:` `.` の長さ 5 までの全ての
 //! 並び 3906 個と、頭と尾の組 528 個、長さの境) の全ての行と一致する。
 //! - 区切りは `\` だけ。部分がちょうど `.` か `..` のときだけ畳む。
 //! - `\\?\UNC\` は `\\`、`\\?\X:` は `X:` にする (他の `\\?\` はそのまま)。

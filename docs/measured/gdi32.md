@@ -58,7 +58,7 @@
 - 同じ始点と終点では、箱に内接する楕円全体を箱の中で対称に走査する。偶数幅・偶数高さでは中心が半画素なので、外周は上下左右に対称。
 - 奇数の高さの下端では、Zingl 型の走査が連続する楕円の外側へ 1 画素はみ出すことがあり、実機は径と楕円の交点を丸めた画素を端に使う。
 
-## GetGlyphOutlineW と GetTextExtentPoint32W (guest/fonttrial.golden・guest/glyphhash.golden、CI の Windows (windows-2025)、2026-12-21、体験版 9ecf)
+## GetGlyphOutlineW と GetTextExtentPoint32W (guest/fonttrial.golden・guest/fontbold.golden・guest/glyphhash.golden・guest/glyphsizes.golden・guest/glyphbits.golden、CI の Windows (windows-2025)、2026-12-21、体験版 9ecf)
 
 - MS PGothic (msgothic.ttc) の形は、TrueType の命令を白黒の描画の向きで実行した輪郭 (FreeType の FT_LOAD_TARGET_MONO・skrifa の Target::Mono と同じ点) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、BITMAP は 1) の標本の升目で走査変換し、画素ごとに灯った標本を数えたもの。濃さは 0 から k²。
 - 細い所は SCANTYPE 1 (先端を除く) で標本を補う。列の隙間は上から順に見て、足した標本も灯りに数える (縦に隣り合う二つの隙間は上だけが埋まる。U+8956 など 13 字の 24 画素の BITMAP で分かった)。補う標本が輪郭の範囲の外になれば端の標本を灯す。
@@ -112,6 +112,11 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - memfont の文字は ASCII (0x20-0x7E) と SHIFTJIS_CHARSET の cp932 に対応。cp932 は cmap の advance を使い、不正な単位は置き換え文字の幅、GetCharWidth32A の 16 bit 番号は lead byte が上位バイト。ExtentEx の累積幅はバイト番号で 2 バイト文字の両方に同じ幅が入る。cp932 のカバレッジを持つフォントの AddFontMemResourceEx の数は 2。
 - 不正な cp932 単位は Windows の cp932 変換で U+30FB になり、TextExtent 幅は glyph 0 ではなく font linking 側の hinted な幅。正負の高さ 1..256 と太さ 400/700 を実機で測り、crates/sake/src/win/gdi32/text/metrics.rs の表にした。太字は常に +1、高さ 0 は -18 と同じ。257 以上は未測定で 256 の幅の比による近似。生の実測は target/memfont-link-sweep-256.txt / target/memfont-link-sweep-neg256.txt。
 
+## 中空のブラシで塗る (guest/hollowfill.golden、808、2026-12-21、体験版 9ecf)
+
+- FillRect は 1、PatBlt と BitBlt は、パターンを使う ROP なら何も描かずに TRUE。最後のエラーは変えない。パターンを使わない ROP は普段どおり描く。
+- 三項の ROP の 256 の番号の全てを BitBlt で、転送元を使わない番号を PatBlt で確かめた。
+
 ## 互換ビットマップの GetDIBits と GetDIBColorTable (guest/compatbits.golden、CI の Windows と 808、2026-12-21、体験版 9ecf)
 
 - 画面と互換のビットマップを 32 ビットで読むと、WHITENESS で塗った画素は 0xFFFFFFFF、BLACKNESS と作ったままの画素は 0。24・16 ビットと行の向き・走査線の番号の規則は、同じ形の DIB セクションと同じ。
@@ -164,6 +169,12 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - tmPitchAndFamily は可変の PGothic・UI 0x27、等幅 (post.isFixedPitch) の Gothic 0x36 (PANOSE 2・11)。tmCharSet は頼んだ文字集合 (0 と 0x80)。
 - GetTextFaceA は英語の名前 (MS PGothic 0xa・MS Gothic 9・MS UI Gothic 0xc)。
 - 太字 (-12、700) は全ての送り幅・平均・最大に +1、tmWeight 700 (sake は合成を断る)。ABC の幅 (例 PGothic -10 の 'f' は A 0・B 4・C -1) は 808 で一度測ったが golden には入れていない。
+
+## 機械のフォントの埋め込みビットマップの字 (guest/strikes.golden、CI の Windows、2026-12-21、体験版 2037)
+
+- msgothic.ttc の三つの面 (MS Gothic・MS UI Gothic・MS PGothic) は、縦横 7 から 22 画素の同じ埋め込みビットマップ (EBLC・EBDT) を分け合う。その大きさの SHIFTJIS_CHARSET のフォントの TextOutA は、像の点を文字の色でそのまま置く (濃淡は付かない)。
+- 送り幅は hmtx を大きさに合わせて丸めた値、行の上端から基準の線までは usWinAscent を大きさに合わせて丸めた値 (tmAscent)。tmHeight の外に出る行は切れる。
+- CP932 に文字の無い組は U+30FB (・) を描く。不透明 (OPAQUE) なら先に行の範囲を背景の色で塗る。最後のエラーは変えない。
 
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 

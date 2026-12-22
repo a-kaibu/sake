@@ -1,6 +1,6 @@
 //! GetGlyphOutlineW: 機械のフォントの字の形 (GGO_BITMAP と GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP・GGO_GRAY8_BITMAP)。
 //!
-//! Windows (guest/glyphhash.golden の CP932 の全ての字、guest/fonttrial.golden の字の画素) で測った規則:
+//! Windows (guest/glyphhash.golden の CP932 の全ての字、guest/fonttrial.golden・guest/fontbold.golden の字の画素) で測った規則:
 //! - 命令を実行した輪郭 ([`super::hinted`]) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、GGO_BITMAP は 1) の標本の升目に置いて走査し
 //!   ([`super::cleartype::Scan`])、画素の濃さは灯った標本の数 (0 から k²)。細い所の標本は SCANTYPE 1 (先端を除く) で補う。
 //! - 黒い箱は輪郭の点 (制御点も) の範囲の標本を含む画素。GLYPHMETRICS の高さと原点は行の箱 (上がりと下がり) の外を切った値で、
@@ -38,7 +38,7 @@ const IDENTITY: [u32; 4] = [0x0001_0000, 0, 0, 0x0001_0000];
 /// em の単位が `upm` の面を em が `ppem` 画素の大きさで `shade` の形に描く規則を確かめたか。
 ///
 /// msgothic.ttc の prep が SCANTYPE 1 の穴埋めを選ぶ 18 から 64 画素のうち、em の単位の座標が 1/64 画素の整数になる大きさ
-/// (guest/glyphhash.golden の 20・24・36・48・64)。他の大きさは座標の半端の丸めが skrifa と Windows で違う (18 と 33 で測った)。
+/// (guest/glyphhash.golden と guest/glyphsizes.golden の 20・24・36・48・64)。他の大きさは座標の半端の丸めが skrifa と Windows で違う (18 と 33 で測った)。
 /// GGO_BITMAP は、埋め込みのビットマップのある 22 画素までは輪郭の形と違う (20 で測った)。
 ///
 /// # 契約
@@ -310,7 +310,7 @@ fn is_identity(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, matrix: u32) -> Re
 /// # 契約
 /// - 拒む: [`system::metrics`] の拒むもの、下線か打ち消し線、測っていない大きさは `Unmeasured`、面に無い文字は `MissingGlyph`、
 ///   読めないか走査変換できない輪郭は `Undrawable`
-/// - 後: 形 (輪郭の無い字は `None`) と進み @test(sake::guests glyphhash::the_default_host_matches_windows)
+/// - 後: 形 (輪郭の無い字は `None`) と進み @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphsizes::the_default_host_matches_windows) @test(sake::guests glyphbits::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Gdi, system::SystemFace, &super::font::Font, CodePage, u32, Shade) -> Result<(Option<Form>, i32), SystemError>)]

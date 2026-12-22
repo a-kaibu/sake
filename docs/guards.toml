@@ -222,7 +222,7 @@ tests = [
 functions = [
     "crates/sake/src/win/user32/input/capture.rs set_capture",
     "crates/sake/src/win/user32/input/capture.rs release_capture",
-    "crates/sake/src/win/user32/input/mod.rs leave",
+    "crates/sake/src/win/user32/input/track.rs leave",
 ]
 
 [[guard]]

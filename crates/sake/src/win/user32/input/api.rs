@@ -11,20 +11,17 @@ mod proofs;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
-use crate::guest::Va;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver, point_lparam};
 use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU};
 use crate::win::user32::input::keys::{VK_PACKET, us_char};
-use crate::win::user32::input::raw::Origin;
 use crate::win::user32::msg::{post, read_msg};
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, Message, Point};
 use crate::end::End;
-use crate::host::{Button, InputEvent, Scan, Vk};
+use crate::host::Vk;
 use crate::win::api::{FALSE, TRUE, unsupported};
-use crate::win::error::WinError;
 use crate::win::{Reply, state};
 
 /// SW_HIDE・SW_SHOWNORMAL・SW_SHOW・SW_SHOWDEFAULT。
@@ -43,35 +40,14 @@ const WM_ERASEBKGND: u32 = 0x0014;
 const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
 const SWP_SHOWN: u32 = 0x1000_1843;
+/// SWP_NOZORDER。
+const SWP_NOZORDER: u32 = 0x0004;
 /// WM_KEYDOWN・WM_KEYUP・WM_CHAR・WM_SYSKEYDOWN・WM_SYSKEYUP。
 const WM_KEYDOWN: u32 = 0x0100;
 const WM_KEYUP: u32 = 0x0101;
 const WM_CHAR: u32 = 0x0102;
 const WM_SYSKEYDOWN: u32 = 0x0104;
 const WM_SYSKEYUP: u32 = 0x0105;
-/// INPUT の大きさ。
-const INPUT_LEN: u32 = 28;
-/// 一度の SendInput の INPUT の数の上限。
-const INPUT_LIMIT: u32 = 1024;
-/// INPUT_MOUSE・INPUT_KEYBOARD。
-const INPUT_MOUSE: u32 = 0;
-const INPUT_KEYBOARD: u32 = 1;
-/// KEYEVENTF_*。
-const KEYEVENTF_EXTENDEDKEY: u32 = 0x0001;
-const KEYEVENTF_KEYUP: u32 = 0x0002;
-const KEYEVENTF_UNICODE: u32 = 0x0004;
-/// 相対の動き (MOUSEEVENTF_MOVE)。
-const MOUSEEVENTF_MOVE: u32 = 0x0001;
-/// 扱う MOUSEEVENTF_* (ボタンとホイール) と、その出来事。
-const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
-    (0x0002, Some((Button::Left, true))),
-    (0x0004, Some((Button::Left, false))),
-    (0x0008, Some((Button::Right, true))),
-    (0x0010, Some((Button::Right, false))),
-    (0x0020, Some((Button::Middle, true))),
-    (0x0040, Some((Button::Middle, false))),
-    (0x0800, None),
-];
 
 /// 呼んだスレッドの、見えるか隠れたウィンドウ。
 ///
@@ -82,7 +58,7 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<&crate::win::user32::Window, End>)]
-fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
+pub(super) fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd).ok_or_else(|| unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {
@@ -141,6 +117,17 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     // 隠れたウィンドウを隠しても何も送らず、前は隠れていたと返す (SDL 1.2 は作った直後に隠す)。
     if !window.visible && command == SW_HIDE {
         return Ok(Reply::Return(FALSE));
+    }
+    if let (crate::win::user32::Family::Child { parent, .. }, &crate::win::user32::Role::Guest) = (window.family, &window.role) {
+        return match (window.visible, command) {
+            (true, SW_SHOW) => Ok(Reply::Return(WAS_VISIBLE)),
+            (false, SW_SHOW) => crate::win::user32::child::show(ctx, Hwnd(hwnd), parent),
+            (true, SW_HIDE) => crate::win::user32::child::hide(ctx, Hwnd(hwnd), parent, WAS_VISIBLE),
+            (_, _) => Err(unsupported(API, User32Case::OtherShowForChild)),
+        };
+    }
+    if !crate::win::user32::family::listed(window.family) {
+        return Err(unsupported(API, User32Case::PlacedChild));
     }
     if window.window != window.client {
         return show_framed(ctx, Hwnd(hwnd), command);
@@ -244,6 +231,42 @@ pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedS
     }
 }
 
+/// 隠れたまま活性にした (SetFocus が子へフォーカスを移した) 枠つきのウィンドウを SW_SHOW で見せる。Windows 実機
+/// (guest/bootdlg.golden の show、他のアプリが前面) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING
+/// (SWP_SHOWWINDOW)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、まだ送っていない WM_SIZE と WM_MOVE。もう活性なので活性化の
+/// メッセージは送らず、他のアプリが前面のまま。
+///
+/// # 契約
+/// - 前: `handle` は呼んだスレッドの、前面でない活性の隠れたウィンドウ @caller
+/// - 拒む: メニューの行のあるウィンドウ、WM_SIZE と WM_MOVE を送った後のウィンドウなら `End`
+/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
+fn show_active_behind(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
+    const API: &str = "ShowWindow";
+    let at = ctx.at();
+    let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("見せるウィンドウが無い"))?;
+    if window.menu.is_some() || !window.size_pending {
+        return Err(unsupported(API, User32Case::ShowFramedAfterSizeMove));
+    }
+    window.size_pending = false;
+    let client = window.client;
+    let (width, height) = client.size();
+    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let steps = vec![
+        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
+        Step::Succeed,
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_SHOW }), Check::Nothing),
+        Step::Effect(Effect::Show(handle)),
+        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN | SWP_NOZORDER }, Check::Nothing),
+        Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))),
+        Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))),
+    ];
+    seq::run(ctx, at.thread, steps, Done::Value(0))
+}
+
 /// 枠とメニューの行のある隠れた重なるウィンドウを SW_SHOWDEFAULT で見せる (NScripter の WinMain)。Windows 実機
 /// (guest/showframed.golden、他のアプリが前面) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING
 /// (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・
@@ -256,7 +279,7 @@ pub const fn framed_show(menu: bool, size_pending: bool, empty: bool) -> FramedS
 /// # 契約
 /// - 前: `hwnd` は呼んだスレッドの枠つきのウィンドウ @caller
 /// - 拒む: [`framed_call`] の拒む組、他のアプリが前面でないか活性のウィンドウがあるとき、kome の失敗なら `End`
-/// - 後: 見えるウィンドウへの SW_SHOW は前から見えていたと返し、SW_SHOW は前面に、SW_SHOWDEFAULT は前面のアプリの後ろに見せる上の順の列 (WM_SIZE と WM_MOVE を作ったときに送った大きさの無いメニューの行の無いポップアップは WM_NCPAINT・WM_ERASEBKGND・WM_UAHINITMENU・WM_SIZE・WM_MOVE を除いた列、まだ送っていないメニューの行の無いウィンドウは WM_UAHINITMENU を除いた列) を始めて 0 (前は隠れていた) を返す @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showplain::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows)
+/// - 後: 隠れた持ち主つきのウィンドウへの SW_SHOWNORMAL は [`crate::win::user32::form::show`]。見えるウィンドウへの SW_SHOW は前から見えていたと返し、SW_SHOW は前面に、SW_SHOWDEFAULT は前面のアプリの後ろに見せる上の順の列 (WM_SIZE と WM_MOVE を作ったときに送った大きさの無いメニューの行の無いポップアップは WM_NCPAINT・WM_ERASEBKGND・WM_UAHINITMENU・WM_SIZE・WM_MOVE を除いた列、まだ送っていないメニューの行の無いウィンドウは WM_UAHINITMENU を除いた列) を始めて 0 (前は隠れていた) を返す @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showplain::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 ///
@@ -266,6 +289,12 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     let at = ctx.at();
     const API: &str = "ShowWindow";
     let window = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
+    if command == SW_SHOWNORMAL && !window.visible && let crate::win::user32::Family::Owned { owner } = window.family {
+        return crate::win::user32::form::show(ctx, handle, owner);
+    }
+    if command == SW_SHOW && !window.visible && ctx.dll().desktop.activation.active() == Some(handle) && ctx.dll().desktop.activation.behind() {
+        return show_active_behind(ctx, handle);
+    }
     let (width, height) = window.window.size();
     let shape = framed_show(window.menu.is_some(), window.size_pending, width == 0 && height == 0);
     let place = match framed_call(window.visible, shape, command).map_err(|case| unsupported(API, case))? {
@@ -442,32 +471,6 @@ pub(in crate::win::user32) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>,
 }
 
 /// # 契約
-/// - 拒む: NULL、呼んだスレッドのウィンドウでない、別のウィンドウからのフォーカスの移動、活性でないウィンドウなら `End`
-/// - 後: もうフォーカスがあればそのハンドル。フォーカスが無く活性なら、フォーカスを移す列を始める
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "SetFocus";
-    if hwnd == 0 {
-        return Err(unsupported(API, User32Case::NullFocus));
-    }
-    own_window(ctx, API, hwnd)?;
-    let handle = Hwnd(hwnd);
-    crate::win::user32::msg::ensure_queue_in(ctx, at.thread)?;
-    let current = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?.focus;
-    match current {
-        Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
-        Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
-        None if ctx.dll().desktop.activation.active() == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
-        None => Err(unsupported(API, User32Case::InactiveWindow)),
-    }
-}
-
-/// # 契約
 /// - 拒む: なし
 /// - 後: 呼んだスレッドのフォーカスのウィンドウ。無ければ 0
 /// - 変える: なし
@@ -475,6 +478,32 @@ pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> 
     let at = ctx.at();
     let focus = ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus);
     Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
+}
+
+/// GetActiveWindow の答え: 活性のウィンドウ `active` を呼んだスレッドが作ったか (`own`)。
+///
+/// # 契約
+/// - 後: 呼んだスレッドの活性のウィンドウのハンドル、他は NULL @test(sake::guests bootdlg::the_default_host_matches_windows) @kani(user_active_word)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Option<Hwnd>, bool) -> u32)]
+pub(in crate::win::user32) const fn active_word(active: Option<Hwnd>, own: bool) -> u32 {
+    match active {
+        Some(hwnd) if own => hwnd.0,
+        Some(_) | None => 0,
+    }
+}
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: 活性のウィンドウを呼んだスレッドが作っていればそのハンドル、他は NULL。最後のエラーは変えない @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(in crate::win::user32) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    let active = ctx.dll().desktop.activation.active();
+    let own = active.is_some_and(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread == thread));
+    Ok(Reply::Return(active_word(active, own)))
 }
 
 /// # 契約
@@ -531,156 +560,6 @@ pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): 
 pub(in crate::win::user32) fn get_async_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (u32,)) -> Result<Reply, End> {
     let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", User32Case::VirtualKeyAbove255))?;
     Ok(Reply::Return(ctx.dll_mut().desktop.keys.async_state(Vk(vk))))
-}
-
-/// KEYBDINPUT (INPUT の 4 バイト目から)。
-struct KeybdInput {
-    vk: u16,
-    scan: u16,
-    flags: u32,
-    time: u32,
-}
-
-/// MOUSEINPUT (INPUT の 4 バイト目から)。dx・dy は MOUSEEVENTF_MOVE の無いときには使わない。
-struct MouseInput {
-    dx: i32,
-    dy: i32,
-    data: u32,
-    flags: u32,
-    time: u32,
-}
-
-/// INPUT の種類と中身。
-enum SentInput {
-    Keyboard(KeybdInput),
-    Mouse(MouseInput),
-    Other,
-}
-
-/// SendInput の出来事一つ。
-enum Sent {
-    /// 機器と同じ出来事。
-    Event(InputEvent),
-    /// 注入するときのカーソルからの動き (MOUSEEVENTF_MOVE)。
-    MoveBy {
-        /// 横。
-        dx: i32,
-        /// 縦。
-        dy: i32,
-    },
-}
-
-/// INPUT の 7 語 (type と、28 バイトの共用体の大きい方 MOUSEINPUT の 6 語) を名前のある欄へ分ける。
-/// KEYBDINPUT は wVk・wScan・dwFlags・time・dwExtraInfo、MOUSEINPUT は dx・dy・mouseData・
-/// dwFlags・time・dwExtraInfo。
-///
-/// # 契約
-/// - 後: type で分けた KEYBDINPUT・MOUSEINPUT の欄。他の種類は `Other`
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([u32; 7]) -> SentInput)]
-const fn sent_input(words: [u32; 7]) -> SentInput {
-    let [kind, first, second, third, fourth, fifth, _extra] = words;
-    match kind {
-        INPUT_KEYBOARD => {
-            let [vk0, vk1, scan0, scan1] = first.to_le_bytes();
-            SentInput::Keyboard(KeybdInput { vk: u16::from_le_bytes([vk0, vk1]), scan: u16::from_le_bytes([scan0, scan1]), flags: second, time: third })
-        }
-        INPUT_MOUSE => SentInput::Mouse(MouseInput { dx: first.cast_signed(), dy: second.cast_signed(), data: third, flags: fourth, time: fifth }),
-        _ => SentInput::Other,
-    }
-}
-
-/// INPUT 一つを出来事にする。
-///
-/// # 契約
-/// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、ボタンかホイールか 0 でない相対の動きの一つ以外の MOUSEEVENTF、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
-/// - 後: INPUT 一つの出来事 (キー、文字、ボタン、ホイール、動き)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn([u32; 7]) -> Result<Sent, End>)]
-fn input_event(words: [u32; 7]) -> Result<Sent, End> {
-    const API: &str = "SendInput";
-    match sent_input(words) {
-        SentInput::Keyboard(KeybdInput { vk, scan, flags, time }) => {
-            if time != 0 {
-                return Err(unsupported(API, User32Case::TimedInput));
-            }
-            if flags & !(KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP | KEYEVENTF_UNICODE) != 0 {
-                return Err(unsupported(API, User32Case::OtherKeyEventFlags));
-            }
-            let down = flags & KEYEVENTF_KEYUP == 0;
-            if flags & KEYEVENTF_UNICODE != 0 {
-                if vk != 0 || flags & KEYEVENTF_EXTENDEDKEY != 0 {
-                    return Err(unsupported(API, User32Case::UnicodeWithVirtualKey));
-                }
-                return Ok(Sent::Event(InputEvent::Text { unit: scan, down }));
-            }
-            let vk = u8::try_from(vk).map_err(|_| unsupported(API, User32Case::VirtualKeyAbove255))?;
-            let code = u8::try_from(scan).map_err(|_| unsupported(API, User32Case::ScanCodeOver8Bits))?;
-            Ok(Sent::Event(InputEvent::Key { vk: Vk(vk), scan: Scan { code, extended: flags & KEYEVENTF_EXTENDEDKEY != 0 }, down }))
-        }
-        SentInput::Mouse(MouseInput { dx, dy, data, flags, time }) => {
-            if time != 0 {
-                return Err(unsupported(API, User32Case::TimedInput));
-            }
-            if flags == MOUSEEVENTF_MOVE && (dx, dy) != (0, 0) {
-                return Ok(Sent::MoveBy { dx, dy });
-            }
-            let mut found = MOUSE_FLAGS.iter().filter(|(flag, _)| flags & flag != 0);
-            let known = MOUSE_FLAGS.iter().fold(0, |all, (flag, _)| all | flag);
-            match (found.next(), found.next(), flags & !known) {
-                (Some((_, Some((button, down)))), None, 0) => Ok(Sent::Event(InputEvent::Button { button: *button, down: *down })),
-                (Some((_, None)), None, 0) => Ok(Sent::Event(InputEvent::Wheel { delta: i16::try_from(data.cast_signed()).map_err(|_| unsupported(API, User32Case::WheelOver16Bits))? })),
-                (_, _, _) => Err(unsupported(API, User32Case::OtherMouseEvent)),
-            }
-        }
-        SentInput::Other => Err(unsupported(API, User32Case::OtherInputType)),
-    }
-}
-
-/// # 契約
-/// - 拒む: 大きさが INPUT でないか 0 個なら ERROR_INVALID_PARAMETER で 0。1024 個を超えるか、`input_event` の拒むものなら `End`。読めなければ access violation
-/// - 後: 全ての INPUT を出来事にしてから、順に注入して個数を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — INPUT を読むために借りる。注入の途中で止まれば、それまでの出来事が残る
-/// - 順序: 全ての INPUT を読んで確かめ終えてから注入する
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, inputs, size): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "SendInput";
-    if size != INPUT_LEN || count == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    if count > INPUT_LIMIT {
-        return Err(unsupported(API, User32Case::InputsOver1024));
-    }
-    let mut events = Vec::new();
-    for index in 0..count {
-        let addr = inputs.wrapping_add(index.wrapping_mul(INPUT_LEN));
-        let words = match ctx.read_or_raise::<[u32; 7]>(Va::new(addr))? {
-            Ok(words) => words,
-            Err(reply) => return Ok(reply),
-        };
-        // dwExtraInfo は KEYBDINPUT では 5 語目、MOUSEINPUT では 7 語目にある。
-        let [kind, _, _, _, key_extra, _, mouse_extra] = words;
-        let extra = if kind == INPUT_KEYBOARD { key_extra } else { mouse_extra };
-        events.push((input_event(words)?, Origin::Sent(extra)));
-    }
-    for (event, origin) in events {
-        let (user, _, env) = ctx.parts();
-        let event = match event {
-            Sent::Event(event) => event,
-            Sent::MoveBy { dx, dy } => {
-                let from = user.desktop.cursor;
-                InputEvent::Move { x: from.x.saturating_add(dx), y: from.y.saturating_add(dy) }
-            }
-        };
-        input::inject_event(user, env, event, origin)?;
-    }
-    Ok(Reply::Return(count))
 }
 
 /// # 契約

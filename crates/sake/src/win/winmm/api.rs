@@ -71,7 +71,7 @@ const WOM_OPEN: u32 = 0x3BB;
 const WOM_CLOSE: u32 = 0x3BC;
 const WOM_DONE: u32 = 0x3BD;
 /// 通知のスレッドの一回の処理で、待ちが直ちに解けてやり直す回数の上限。
-const RETRIES: u32 = 4;
+pub(super) const RETRIES: u32 = 4;
 
 /// ゲストの 32 ビットの語を読む。読めなければ `None`。
 ///

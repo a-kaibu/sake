@@ -23,7 +23,7 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// # 契約
-/// - 拒む: NULL と別のスレッドのウィンドウ、読めない RECT (Windows で測っていない) は `End`
+/// - 拒む: NULL と別のスレッドのウィンドウ、子のあるウィンドウ、読めない RECT (Windows で測っていない) は `End`
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。他は矩形 (NULL なら全体) を更新の領域から除いて TRUE。空になれば消去の求めも消える @test(sake::guests rawinput::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を読むために借りる。ゲストの状態は変えない
@@ -39,6 +39,7 @@ fn validate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Resul
     match ctx.dll().window(hwnd) {
         None => return ctx.fail(WinError::INVALID_WINDOW_HANDLE, FALSE),
         Some(window) if window.thread != thread => return Err(unsupported(API, User32Case::OtherThreadsWindow)),
+        Some(window) if !window.children.is_empty() => return Err(unsupported(API, User32Case::UpdateWithChildren)),
         Some(_) => {}
     }
     let cut = if rect == 0 { None } else {
@@ -57,7 +58,7 @@ fn validate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Resul
 }
 
 /// # 契約
-/// - 拒む: 無いウィンドウと別のスレッドのウィンドウ、消去の求め (bErase)、NULL か書けない RECT (Windows で測っていない) は `End`
+/// - 拒む: 無いウィンドウと別のスレッドのウィンドウ、子のあるウィンドウ、消去の求め (bErase)、NULL か書けない RECT (Windows で測っていない) は `End`
 /// - 後: 更新の領域を囲む矩形 (無ければ 0 の矩形) を書いて、領域があれば TRUE @test(sake::guests rawinput::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -73,6 +74,9 @@ fn get_update_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, out, erase): (u32, u32, u
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if window.thread != thread {
         return Err(unsupported(API, User32Case::OtherThreadsWindow));
+    }
+    if !window.children.is_empty() {
+        return Err(unsupported(API, User32Case::UpdateWithChildren));
     }
     let bounds = window.update.bounds();
     let side = |value: i64| i32::try_from(value).map_err(|_| state("クライアントの外の更新の領域"));
