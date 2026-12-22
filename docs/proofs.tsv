@@ -45,20 +45,28 @@ crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二�
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
 d3d9_address_component	1	任意の 32 ビットの語
+d3d9_address_stays_inside	6	任意の 32 ビットの番号と、2 の冪の長さ 1・2・1024・2048・16384
+d3d9_address_stays_inside_uneven	4	任意の 16 ビットの番号と、2 の冪でない長さ 240・720・1280
 d3d9_clear_flags	1	任意の旗と、深度の面の四つの場合
 d3d9_clear_rects	1	任意の 32 ビットの座標と大きさと点
 d3d9_depth_formats	1	任意の 32 ビットの形式
 d3d9_kind_interfaces	1	段の面と、中身の要らない四つの種類。方法の中身を除く
+d3d9_layered_values	1	layer: 任意の 8 ビットの二つの値と、アルファ 0・255、二つの混ぜ方
 d3d9_level_sizes	1	任意の幅と高さ、段は 0 から 31
 d3d9_lock_rects	1	任意の 32 ビットの座標と大きさ
 d3d9_marker_answers	1	全ての計測の関数の種類と、道具を探したかの両方。最後のエラーの書き込みを除く
 d3d9_plain_elements	1	任意の要素の二語
 d3d9_present_round_trip	58	任意の 14 語
+d3d9_raster_wraps	1	毎秒 64 枚の、一枚の中の任意の二つの時刻
 d3d9_reference_counts	1	段の面と中身の要らない四つの種類の、任意の参照の数。装置の持つ面と、壊すときの連なりを除く
+d3d9_shader_registers	1	reads: 任意の元の語と、書いた成分・標本の全ての組、読む成分 3 通り
 d3d9_shader_versions	1	任意の 32 ビットの語
 d3d9_single_control	1	任意の 16 ビットの制御語
+d3d9_texture_memory	1	texture_memory_left: 任意の 64 ビットの使った量
 d3d9_transform_states	1	任意の 32 ビットの番号
 d3d9_versions	1	任意の 32 ビットの番号
+d3d9_viewport_areas	1	area・whole: 任意の 32 ビットの視野と面の大きさと画素
+d3d9_whole_rounding	1	nearest: 任意の 32 ビットの分子
 d3dx_blob_answers	1	任意の番地と長さ
 d3dx_bulk_elements	1	任意の個数と番地
 d3dx_laid_apart	1	任意の番地と、16 ビットの幅、15 個までの二語の入力と四語の答えの並び (32 ビットの終わりを越えないもの)
@@ -79,6 +87,7 @@ ddraw_lending_adds_one_reference	1	lent: 全ての 32 ビットの参照の数�
 ddraw_mode_flags	1	旗 u32 全域
 ddraw_mode_words	13	縦横と周波数の u32 全域・記述の二つの形 (深さは 32)
 ddraw_named_memory	1	面の性質の全ての 32 ビットの値
+ddraw_returnable_dc	1	貸した DC の有無と、任意の 32 ビットのハンドルの組。DC を消すことを除く
 ddraw_surface_kind	1	種類の旗の全ての 32 ビットの値
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
 default_locale_names	7	利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)
@@ -103,7 +112,9 @@ drive_strings_answers	1	任意の 32 ビットの大きさ
 dsound_algorithm_verdicts	1	verdict: 二つの版、DSBCAPS_CTRL3D の有無、算法の四種類の全ての組
 dsound_buffer8	1	版 2 通り・一次か否か 2 通り
 dsound_caps_flags	1	任意の 32 ビットの旗
+dsound_controls	4	controllable: 任意の 32 ビットの旗と三つの制御
 dsound_desc_shape	1	DSBUFFERDESC の大きさ: u32 全域
+dsound_device_guids	18	全ての 16 バイトの GUID
 dsound_device_query	1	版 2 通り・照会 4 通り
 dsound_lock_flags	1	Lock の旗: u32 全域・再生中か否か
 dsound_lock_outs	5	Lock の出力先の NULL の 16 通りの組
@@ -124,7 +135,10 @@ f80_mul_never_panics	1	全ての 80 ビットの値の組、全ての精度と�
 f80_scale_never_panics	1	全ての 80 ビットの値の組と丸めの方向での FSCALE。±0 でずらした正規化数はそのまま。値は実機の比較
 f80_sqrt_never_panics	1	全ての 80 ビットの値、全ての精度と丸めの方向。整数の平方根は任意の値に置き換える (値は TestFloat の比較と isqrt_is_the_floor_root)
 file_attribute_bits_of_files	1	一時ファイルかの両方
+file_flush_refusal	1	ファイルでないものと、書けるか否か
+file_lock_words	1	位置と長さの四つの語の全ての u32
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
+file_span_collisions	1	任意の二つの範囲 (位置と長さの全ての u64)
 file_time_order_is_unsigned_and_antisymmetric	1	任意の二つの u64 の FILETIME
 find_child_start	1	enumerate::search_start: NULL と任意の位置、usize の終わり
 find_dot_entries	1	二つの真偽
@@ -208,6 +222,10 @@ gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高�
 gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォントのメモリ DC の長さ 0・描く)。全ての u32 の長さと既定のフォントか否か。DC の状態の読み出しと描画を除く
 gdi_wide_name_field	6	4 単位の欄と、5 単位までの全ての名前
 gdiplus_admission	1	GdiplusStartup の起動の構造の版・呼び戻し・裏のスレッドの抑えと、出力の構造の有無の全ての組 (admit)。ゲストのメモリの読み書きと裏のスレッドを除く
+gdiplus_matrix_elements	7	行列の六つの要素の全てのビット列 (Matrix::of と elements が NaN でもビットのまま往復する)。
+gdiplus_matrix_handles_differ	1	行列のポインタの、渡した数の全ての組 (next_handle)。番号が尽きるときを除く
+gdiplus_matrix_order	1	GpMatrixOrder の全 u32 (Order::of)。
+gdiplus_nan_operands	1	単精度の四則の NaN の答え (settle) の、オペランドと答えの全てのビット列。NaN でない答えの値は除く (IEEE で決まる)
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 guest_ranges_overlap	1	任意の番地と 32 ビットの長さの二つの範囲
@@ -221,6 +239,7 @@ imagelist_handles	1	任意の 32 ビットの最も大きいハンドルと、�
 imagelist_opening	6	ImageList_Read の 28 バイトの見出しの全ての値。目印と版の違いは断り、測った三つの印と 0 でない大きさだけが欄の値。流れの読み込みを除く
 imagelist_order	12	三つの印と色表の有無の全て。部分の順が見出しから終わりまで一度ずつ進むこと。流れの読み込みを除く
 imm_association_changes	1	ImmAssociateContext の付け替えと既定の入力文脈の番号
+imm_status_notices	1	開閉・変換の状態・文の状態の前と後の全ての組
 init_step_rule	1	coinit::init_step: COM の初期化の回数の全ての u32
 installed_region_values	6	hex4: 全ての u32 の番号
 interlocked_compared	1	任意の三つの 32 ビットの語。ゲストのメモリの読み書きを除く
@@ -359,6 +378,7 @@ shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
 shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 shifts_write_carry_and_overflow_when_the_count_is_not_zero	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 signed_division_never_panics	1	全ての幅、全ての被除数と除数
+single_trunc	1	任意の 32 ビットのビット列
 slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・数が 0
 sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値
 sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)
