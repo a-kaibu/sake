@@ -36,7 +36,7 @@ mod options;
 mod sample;
 mod slice;
 
-pub use self::executor::{Executor, Metered, Reference};
+pub use self::executor::{Executor, Metered, Reference, WideExecutor};
 pub use self::slice::{Pause, Requests, Slice, Wait};
 pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage, Screen};
 use self::flight::InFlight;
