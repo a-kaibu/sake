@@ -23,7 +23,7 @@ use super::{Control, Kind};
 /// 名前のキー `key` の、ゲストの作れるコントロールのクラス。
 ///
 /// # 契約
-/// - 拒む: STATIC と BUTTON の他は `None`
+/// - 拒む: STATIC・BUTTON・EDIT の他は `None`
 /// - 後: そのクラス @test(sake::guests ctlpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
@@ -33,6 +33,7 @@ pub(in crate::win::user32) const fn class_of(key: &[u8]) -> Option<ItemClass> {
     match key {
         b"STATIC" => Some(ItemClass::Static),
         b"BUTTON" => Some(ItemClass::Button),
+        b"EDIT" => Some(ItemClass::Edit),
         _ => None,
     }
 }
@@ -54,7 +55,7 @@ pub(in crate::win::user32) const fn child_rect(origin: (i32, i32), [x, y, cx, cy
 /// CreateWindowExA の引数 `args` の子のコントロールを、クラス `class` で作る。
 ///
 /// # 契約
-/// - 拒む: 無い親、ゲストのクラスでない親、別のスレッドの親、見える親、WS_CLIPCHILDREN の親、文字の Static・押しボタン・チェックボックスの他の様式、枠のある様式なら `End`
+/// - 拒む: 無い親、ゲストのクラスでない親、別のスレッドの親、見える親、WS_CLIPCHILDREN の親の WS_VISIBLE の子、文字の Static・押しボタン・チェックボックス・一行の Edit の他の様式、枠のある様式なら `End`
 /// - 後: 子を作り、クラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY を送ってからハンドルを返す @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を作った後で親へ送る途中で止まる
@@ -69,7 +70,7 @@ pub(in crate::win::user32) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u
     if owner.thread != ctx.at().thread {
         return Err(unsupported(API, User32Case::OtherThreadParent));
     }
-    if !owner.role.guest_class() || owner.style & super::super::frame::WS_CLIPCHILDREN != 0 {
+    if !owner.role.guest_class() || (owner.style & super::super::frame::WS_CLIPCHILDREN != 0 && style & super::WS_VISIBLE != 0) {
         return Err(unsupported(API, User32Case::ControlParent));
     }
     let origin = (owner.client.left, owner.client.top);
@@ -81,7 +82,7 @@ pub(in crate::win::user32) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u
         Err(reply) => return Ok(reply),
     };
     let plan = super::plan(class, style, ex_style, text.is_empty(), false).map_err(|case| unsupported(API, case))?;
-    if plan.ex_style != 0 || !matches!(plan.kind, Kind::TextStatic | Kind::PushButton { .. } | Kind::CheckBox { .. }) {
+    if plan.ex_style != 0 || !matches!(plan.kind, Kind::TextStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { multiline: false, .. }) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     let window = child_rect(origin, [x, y, cx, cy]);

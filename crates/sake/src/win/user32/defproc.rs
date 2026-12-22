@@ -17,9 +17,10 @@ use super::cursor::{Pointed, Shared};
 use super::accel::{WM_COMMAND, WM_INITMENU, WM_INITMENUPOPUP, WM_UNINITMENUPOPUP};
 use super::input::{WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
 use super::retrieve::{HTCLIENT, MA_ACTIVATE, WM_MOUSEACTIVATE, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
-use super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
+use super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step, WM_IME_NOTIFY, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::{Hwnd, Point, Rect, WM_TIMER};
 use crate::end::End;
+use crate::run::CodePage;
 use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::callback::{Arg, Then};
 use crate::win::error::WinError;
@@ -60,8 +61,6 @@ const DC_ACTIVE: u32 = 0x0001;
 const DC_TEXT: u32 = 0x0008;
 /// WM_CONTEXTMENU。
 const WM_CONTEXTMENU: u32 = 0x007B;
-/// WM_IME_NOTIFY。
-const WM_IME_NOTIFY: u32 = 0x0282;
 /// IMN_CLOSESTATUSWINDOW・IMN_OPENSTATUSWINDOW。
 const IMN_CLOSESTATUSWINDOW: u32 = 0x0001;
 const IMN_OPENSTATUSWINDOW: u32 = 0x0002;
@@ -438,11 +437,12 @@ fn menu_item_drawn(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
 
 /// WM_IME_SETCONTEXT の既定の処理: WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0
 /// (Windows 実機 guest/input.golden)。ImmAssociateContext で入力文脈を外したウィンドウには送らずに 0
-/// (guest/showpopcap.golden)。隠れたまま入力文脈を得たウィンドウにも送らず、その後で失っても送らない (guest/dxutwin.golden)。
+/// (guest/showpopcap.golden)。隠れたまま入力文脈を得たウィンドウにも送らず、その後で失っても送らない (guest/dxutwin.golden)。932 の Windows
+/// (808、guest/imestatus.ja-golden) は送らずに 0。
 ///
 /// # 契約
 /// - 拒む: 列を始められなければ `End`
-/// - 後: 上の答え @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests input::the_default_host_matches_windows)
+/// - 後: 上の答え @test(sake::guests imestatus_matches_japanese_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests input::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -450,6 +450,10 @@ fn menu_item_drawn(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
+    match ctx.core().code_page {
+        CodePage::Japanese => return Ok(Reply::Return(0)),
+        CodePage::Western => {}
+    }
     if super::needs::ime_detached(ctx, handle) {
         return Ok(Reply::Return(0));
     }

@@ -741,6 +741,7 @@ sake::exportsux only_uxtheme_is_listed_with_its_declared_names
 sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
+sake::files files::closing_everything_drops_the_locks
 sake::files files::open_files_follow_the_model
 sake::filesec filesec::a_security_descriptor_is_unsupported
 sake::gate a_built_program_calls_functions_in_order
@@ -1043,6 +1044,8 @@ sake::guests ddresidue::any_working_host_matches_windows
 sake::guests ddresidue::the_default_host_matches_windows
 sake::guests ddrest::any_working_host_matches_windows
 sake::guests ddrest::the_default_host_matches_windows
+sake::guests ddstack::any_working_host_matches_windows
+sake::guests ddstack::the_default_host_matches_windows
 sake::guests ddstretch::any_working_host_matches_windows
 sake::guests ddstretch::the_default_host_matches_windows
 sake::guests ddsurfq::any_working_host_matches_windows
@@ -1112,6 +1115,8 @@ sake::guests dsdesc7::any_working_host_matches_windows
 sake::guests dsdesc7::the_default_host_matches_windows
 sake::guests dsdesc::any_working_host_matches_windows
 sake::guests dsdesc::the_default_host_matches_windows
+sake::guests dsguid::any_working_host_matches_windows
+sake::guests dsguid::the_default_host_matches_windows
 sake::guests dslock::any_working_host_matches_windows
 sake::guests dslock::the_default_host_matches_windows
 sake::guests dsound8::any_working_host_matches_windows
@@ -1140,6 +1145,8 @@ sake::guests dxutwin::the_default_host_matches_windows
 sake::guests dynamic::any_working_host_matches_windows
 sake::guests dynamic::the_default_host_matches_windows
 sake::guests earlier_failing_behaviors_match_windows
+sake::guests editchild::any_working_host_matches_windows
+sake::guests editchild::the_default_host_matches_windows
 sake::guests enddisp::any_working_host_matches_windows
 sake::guests enddisp::the_default_host_matches_windows
 sake::guests endstray::any_working_host_matches_windows
@@ -1163,6 +1170,8 @@ sake::guests fgchain::any_working_host_matches_windows
 sake::guests fgchain::the_default_host_matches_windows
 sake::guests fileattr::any_working_host_matches_windows
 sake::guests fileattr::the_default_host_matches_windows
+sake::guests filelock::any_working_host_matches_windows
+sake::guests filelock::the_default_host_matches_windows
 sake::guests filemap2::any_working_host_matches_windows
 sake::guests filemap2::the_default_host_matches_windows
 sake::guests filemap::any_working_host_matches_windows
@@ -1336,6 +1345,7 @@ sake::guests image::any_working_host_matches_windows
 sake::guests image::the_default_host_matches_windows
 sake::guests imagelist::any_working_host_matches_windows
 sake::guests imagelist::the_default_host_matches_windows
+sake::guests imestatus_matches_japanese_windows
 sake::guests imgiat::any_working_host_matches_windows
 sake::guests imgiat::the_default_host_matches_windows
 sake::guests imgwrite::any_working_host_matches_windows
@@ -1897,6 +1907,8 @@ sake::guests wow64::the_default_host_matches_windows
 sake::guests wow64dir::any_working_host_matches_windows
 sake::guests wow64dir::the_default_host_matches_windows
 sake::guests wraptext_matches_japanese_windows
+sake::guests writethru::any_working_host_matches_windows
+sake::guests writethru::the_default_host_matches_windows
 sake::guests wsastart::any_working_host_matches_windows
 sake::guests wsastart::the_default_host_matches_windows
 sake::guests wtsnotif::any_working_host_matches_windows

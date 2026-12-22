@@ -615,6 +615,10 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
     };
     let kind = control.kind.clone();
     let font = control.font;
+    // 見えない親の子だけが受ける ([`hide::change`])。既定の処理は何もしない。
+    if message == hide::WM_SHOWWINDOW {
+        return Ok(Reply::Return(0));
+    }
     let button = matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. });
     if let Kind::RichEdit { .. } = kind {
         return super::richedit::message(ctx, handle, message, wparam, lparam);
@@ -632,9 +636,6 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
     };
     match message {
         WM_SETTEXT => {
-            if matches!(kind, Kind::Edit { in_combo: false, .. }) {
-                return Err(unsupported(API, User32Case::EditSetText));
-            }
             if super::family::shown(ctx.dll(), handle) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
@@ -642,6 +643,9 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
                 Ok(text) => text,
                 Err(reply) => return Ok(reply),
             };
+            if let Kind::Edit { multiline, in_combo: false } = kind {
+                return edit::set_text(ctx, handle, multiline, text);
+            }
             ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = text;
             Ok(Reply::Return(TRUE))
         }
@@ -657,8 +661,9 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             if let Kind::ComboBox { .. } = kind {
                 set_font(ctx, text_owner, wparam)?;
             }
-            Ok(Reply::Return(0))
+            Ok(Reply::Return(u32::from(matches!(kind, Kind::Edit { .. }))))
         }
+        edit::EM_GETSEL | edit::EM_GETLIMITTEXT if matches!(kind, Kind::Edit { in_combo: false, .. }) => edit::query(ctx, handle, message),
         WM_GETFONT => Ok(Reply::Return(if kind.takes_font() { font } else { 0 })),
         WM_GETDLGCODE => {
             if lparam != 0 {
@@ -692,6 +697,8 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED if matches!(kind, Kind::TextStatic) => Ok(Reply::Return(0)),
         // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。
         super::richedit::EM_EXLIMITTEXT | EM_SETBKGNDCOLOR if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
+        // 壊す子 (Windows 実機 guest/editchild.golden の destroy.edit・guest/bootdlg.golden の click: 最後のエラーを変えない)。
+        super::api::WM_UAHDESTROYWINDOW if matches!(kind, Kind::Edit { .. } | Kind::PushButton { .. } | Kind::CheckBox { .. }) => Ok(Reply::Return(0)),
         combo::CB_ADDSTRING | combo::CB_GETCOUNT | combo::CB_GETCURSEL | combo::CB_GETLBTEXT | combo::CB_GETLBTEXTLEN | combo::CB_SETCURSEL if matches!(kind, Kind::ComboBox { .. }) => {
             combo::message(ctx, handle, message, wparam, lparam)
         }
@@ -708,6 +715,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
 
 mod created;
 pub(super) mod button;
+pub(super) mod edit;
 pub(super) mod child;
 pub(super) mod combo;
 pub(super) mod hide;
@@ -717,7 +725,7 @@ pub(super) mod paint;
 pub(super) mod order;
 mod own;
 pub use self::own::OwnControl;
-pub(super) use self::own::{own_control, own_dialog, send_dialog};
+pub(super) use self::own::{any_control, own_control, own_dialog, send_dialog};
 pub(super) mod remove;
 mod owned;
 pub(super) use self::owned::edits_text;

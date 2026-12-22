@@ -392,7 +392,7 @@ fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> 
         Err(reply) => return Ok(reply),
     };
     let value = match index {
-        GWL_WNDPROC => window.proc_addr,
+        GWL_WNDPROC => return Ok(Reply::Return(super::control::edit::shown_proc(ctx, Hwnd(hwnd))?)),
         GWL_HINSTANCE => window.instance,
         GWL_HWNDPARENT => super::family::parent_word(window.family),
         GWL_ID => super::family::id_word(window.family),

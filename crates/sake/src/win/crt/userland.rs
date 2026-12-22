@@ -9,8 +9,9 @@ use crate::win::user32::control::control_proc;
 use crate::win::user32::derived::{button_proc, list_box_proc, rich_edit_20_proc, rich_edit_proc, static_proc};
 use crate::win::user32::msg::peek_message;
 
-/// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Edit など) のウィンドウの手続きの入口 (ControlProc と、ゲストのクラスが受け継ぐ RichEditProc・RichEdit20AProc・ListBoxProc・ButtonProc・StaticProc)。
-pub static APIS: [Api; 10] = [
+/// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Edit など) のウィンドウの手続きの入口 (ControlProc と、ゲストのクラスが受け継ぐ
+/// RichEditProc・RichEdit20AProc・ListBoxProc・ButtonProc・StaticProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA)。
+pub static APIS: [Api; 11] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "TlsExpand", tls_expand),
@@ -21,4 +22,5 @@ pub static APIS: [Api; 10] = [
     api!(Sake, "ListBoxProc", list_box_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "ButtonProc", button_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "StaticProc", static_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "EditProcA", control_proc, crate::win::api::FirstUse::UNMEASURED),
 ];
