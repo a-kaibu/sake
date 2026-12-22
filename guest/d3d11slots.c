@@ -134,6 +134,24 @@ static const struct {
     {"cs", CONTEXT2_CS_SET_CONSTANT_BUFFERS, CONTEXT2_CS_GET_CONSTANT_BUFFERS, CONTEXT2_CS_SET_SAMPLERS, CONTEXT2_CS_GET_SAMPLERS, CONTEXT2_CS_SET_SHADER_RESOURCES, CONTEXT2_CS_GET_SHADER_RESOURCES, CONTEXT2_CS_SET_CONSTANT_BUFFERS1, CONTEXT2_CS_GET_CONSTANT_BUFFERS1},
 };
 
+/* 口 0 と 1 の、バッファと見せる範囲。 */
+static void ranged(const char *name, DWORD stage) {
+    void *got[2] = {(void *)0x11, (void *)0x11};
+    DWORD first[2] = {0xCCCCCCCC, 0xCCCCCCCC}, many[2] = {0xCCCCCCCC, 0xCCCCCCCC};
+    CTX(RANGES_CALL, STAGES[stage].get_ranges)(context, 0, 2, got, first, NULL);
+    shown(got[0]);
+    shown(got[1]);
+    CTX(RANGES_CALL, STAGES[stage].get_ranges)(context, 0, 2, got, NULL, many);
+    put(" ");
+    put(name);
+    put(" ");
+    shown(got[0]);
+    shown(got[1]);
+    put_words(first, 2);
+    put_words(many, 2);
+    done();
+}
+
 /* 定数のバッファの、一部だけを見せる範囲。 */
 static void ranges(DWORD stage, void *a, void *b) {
     const DWORD PAIRS[][2] = {{0, 16}, {16, 16}, {16, 32}, {0, 8}, {8, 16}, {16, 8}, {0, 0}, {16, 0}, {0, 4096}, {16, 4096}, {0, 4112}, {4096, 16}, {0x10000, 16}, {0, 0x10000}, {0xFFFFFFF0, 32}, {1, 1}};
@@ -161,31 +179,13 @@ static void ranges(DWORD stage, void *a, void *b) {
         done();
     }
     CTX(RANGES_CALL, STAGES[stage].set_ranges)(context, 0, 2, pair, NULL, NULL);
-    first[0] = first[1] = many[0] = many[1] = 0xCCCCCCCC;
-    CTX(RANGES_CALL, STAGES[stage].get_ranges)(context, 0, 2, NULL, first, many);
-    put("range.null");
-    put_words(first, 2);
-    put_words(many, 2);
-    done();
-    first[0] = 16;
-    CTX(RANGES_CALL, STAGES[stage].set_ranges)(context, 0, 1, pair, first, NULL);
-    first[0] = many[0] = 0xCCCCCCCC;
-    CTX(RANGES_CALL, STAGES[stage].get_ranges)(context, 0, 1, NULL, first, NULL);
-    CTX(RANGES_CALL, STAGES[stage].get_ranges)(context, 0, 1, NULL, NULL, many);
-    put("range.half");
-    put_words(first, 1);
-    put_words(many, 1);
-    done();
-    first[0] = first[1] = 16;
-    many[0] = many[1] = 16;
+    ranged("range.null", stage);
+    first[0] = first[1] = many[0] = many[1] = 16;
     pair[1] = NULL;
     CTX(RANGES_CALL, STAGES[stage].set_ranges)(context, 0, 2, pair, first, many);
-    first[0] = first[1] = many[0] = many[1] = 0xCCCCCCCC;
-    CTX(RANGES_CALL, STAGES[stage].get_ranges)(context, 0, 2, NULL, first, many);
-    put("range.none");
-    put_words(first, 2);
-    put_words(many, 2);
-    done();
+    ranged("range.none", stage);
+    CTX(SLOTS_CALL, STAGES[stage].set_buffers)(context, 0, 1, pair);
+    ranged("range.whole", stage);
     pair[0] = NULL;
     CTX(SLOTS_CALL, STAGES[stage].set_buffers)(context, 0, 2, pair);
 }
