@@ -23,7 +23,7 @@ pub mod vtables;
 
 use std::collections::BTreeMap;
 
-use blit::{Format, Plane, Rect};
+use self::blit::{Format, Plane, Rect};
 
 use super::user32::Hwnd;
 

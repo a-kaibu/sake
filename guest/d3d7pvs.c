@@ -161,7 +161,7 @@ struct strided {
     DWORD tex[8][2];
 };
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -255,7 +255,7 @@ int WINAPI entry(void) {
     dst = make_vb(d7, D3DFVF_XYZRHWDIFFUSE, 4);
     if (dst == NULL) {
         line("makevb", 0xdead);
-        return 1;
+        ExitProcess(1);
     }
     data = NULL;
     hr = dst->vtbl->lock(dst, 0, &data, &size);
@@ -306,5 +306,5 @@ int WINAPI entry(void) {
     /* NULL のデータ構造・NULL の位置は実機でクラッシュする (測定済み — プローブには残せない) */
     (void)rt;
     ExitProcess(42);
-    return 42;
+    ExitProcess(42);
 }

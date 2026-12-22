@@ -25,10 +25,29 @@ const OSVERSIONINFOA_LEN: u32 = 148;
 const OSVERSIONINFOEXA_LEN: u32 = 156;
 /// 版 (major・minor・build) と VER_PLATFORM_WIN32_NT。
 const VERSION: [u32; 4] = [6, 2, 9200, 2];
+/// OSVERSIONINFOEXA の szCSDVersion の後ろの欄の場所。
+const EX_TAIL_AT: u32 = 148;
+/// VER_SUITE_SINGLEUSERTS | VER_SUITE_PERSONAL (Windows 11 Home の 808 の値。guest/versionex.golden の suite)。
+const SUITE_MASK: u16 = 0x0300;
+/// VER_NT_WORKSTATION。
+const PRODUCT_WORKSTATION: u8 = 1;
+
+/// OSVERSIONINFOEXA の szCSDVersion の後ろの 8 バイト: wServicePackMajor・wServicePackMinor (ともに 0)、wSuiteMask、
+/// wProductType、wReserved (0)。
+///
+/// # 契約
+/// - 後: サービスパック 0.0、wSuiteMask 0x300、wProductType 1 (VER_NT_WORKSTATION)、wReserved 0 (guest/versionex.golden の sp・suite・product・reserved) @test(sake::guests versionex::the_default_host_matches_windows) @kani(version_ex_tail)
+///
+/// 篩型で絞らない: 引数が無い
+#[flux_rs::spec(fn() -> [u8; 8])]
+const fn ex_tail() -> [u8; 8] {
+    let [suite_low, suite_high] = SUITE_MASK.to_le_bytes();
+    [0, 0, 0, 0, suite_low, suite_high, PRODUCT_WORKSTATION, 0]
+}
 
 /// # 契約
-/// - 拒む: OSVERSIONINFOEXA、読めないか書けない場所は `Unsupported`
-/// - 後: 大きさが OSVERSIONINFOA なら版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (先頭の 0 の一バイトだけ) を書いて TRUE、他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests version::the_default_host_matches_windows)
+/// - 拒む: 読めないか書けない場所は `Unsupported`
+/// - 後: 大きさが OSVERSIONINFOA か OSVERSIONINFOEXA なら版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (先頭の 0 の一バイトだけ) を書いて TRUE で最後のエラーを変えない。OSVERSIONINFOEXA は加えて [`ex_tail`] を書く (構造の後ろは書かない)。他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests version::the_default_host_matches_windows) @test(sake::guests versionex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 ///
@@ -37,16 +56,16 @@ const VERSION: [u32; 4] = [6, 2, 9200, 2];
 fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<Reply, End> {
     const API: &str = "GetVersionExA";
     let size = abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(info)).or_fault()?.map_err(|_| unsupported(API, Kernel32Case::UnreadablePlace))?;
-    if size == OSVERSIONINFOEXA_LEN {
-        return Err(unsupported(API, Kernel32Case::OsVersionInfoEx));
-    }
-    if size != OSVERSIONINFOA_LEN {
+    if size != OSVERSIONINFOA_LEN && size != OSVERSIONINFOEXA_LEN {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
     let mut bytes: Vec<u8> = crate::guest::le_bytes(&VERSION);
     // Windows 実機は szCSDVersion の先頭の 0 の一バイトだけを書き、残りの 127 バイトは変えない。
     bytes.push(0);
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(info).wrapping_add(4), &bytes).or_fault()?.map_err(|_| unsupported(API, Kernel32Case::UnwritablePlace))?;
+    if size == OSVERSIONINFOEXA_LEN {
+        abi::write_bytes(ctx.process(), ctx.env(), Va::new(info).wrapping_add(EX_TAIL_AT), &ex_tail()).or_fault()?.map_err(|_| unsupported(API, Kernel32Case::UnwritablePlace))?;
+    }
     Ok(Reply::Return(TRUE))
 }
 
@@ -70,3 +89,6 @@ const fn packed_version() -> u32 {
 const fn get_version(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(packed_version()))
 }
+
+#[cfg(kani)]
+mod proofs;

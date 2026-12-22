@@ -74,7 +74,7 @@ impl Mutex {
 /// プロセスの mutex。名前とハンドルの数は [`Objects`](crate::win::kernel32::objects::Objects) が持つ。
 #[derive(Debug, Default)]
 pub(in crate::win) struct Mutexes {
-    table: BTreeMap<MutexKey, Mutex>,
+    pub(in crate::win) table: BTreeMap<MutexKey, Mutex>,
     next: u32,
 }
 
@@ -87,8 +87,29 @@ pub(in crate::win) struct Mutexes {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを入れた後で数えられなければ止まる
 fn another_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Handle, End> {
-    let handle = ctx.parts().1.handles.insert(Object::Mutex(key)).ok_or(End::Limit(Resource::HostMemory))?;
+    // 合図はハンドルごとに保持する (別のプロセスが開いた mutex は、作ったプロセスが終わっても残る)。
+    let process = ctx.process();
+    let signal = ctx.dll().mutexes.table.get(&key).ok_or(state("開く mutex の状態が無い"))?.signal;
+    ctx.env().kernel.retain_object(process, signal)?;
+    let handle = held_handle(ctx, key, signal)?;
     ctx.dll_mut().objects.opened(Shared::Mutex(key))?;
+    Ok(handle)
+}
+
+/// 保持した合図 `signal` の mutex `key` のハンドルを表に入れる。
+///
+/// # 契約
+/// - 前: `signal` はこのハンドルの分を保持している @caller
+/// - 拒む: ハンドルが尽きれば保持を放してから `Limit`
+/// - 後: 新しいハンドル @test(sake::guests namedmutex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 保持を放してから止まる
+fn held_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, signal: kome::ObjectId) -> Result<Handle, End> {
+    let process = ctx.process();
+    let Some(handle) = ctx.parts().1.handles.insert(Object::Mutex(key)) else {
+        ctx.env().kernel.release_object(process, signal)?;
+        return Err(End::Limit(Resource::HostMemory));
+    };
     Ok(handle)
 }
 
@@ -125,10 +146,7 @@ fn create_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u3
         ctx.env().kernel.release_object(process, signal)?;
         return Err(End::Limit(Resource::HostMemory));
     };
-    let Some(handle) = ctx.parts().1.handles.insert(Object::Mutex(key)) else {
-        ctx.env().kernel.release_object(process, signal)?;
-        return Err(End::Limit(Resource::HostMemory));
-    };
+    let handle = held_handle(ctx, key, signal)?;
     ctx.dll_mut().mutexes.next = next;
     let recursion = u32::from(owner.is_some());
     ctx.dll_mut().objects.insert(Shared::Mutex(key), name)?;
@@ -428,20 +446,23 @@ pub(in crate::win) fn thread_exited(kernel32: &mut Kernel32, process: kome::Proc
 /// # 契約
 /// - 前: `key` のハンドルは表から外した @caller
 /// - 拒む: 待っているスレッドのある mutex の最後のハンドルを閉じることは止める
-/// - 後: ハンドルの数が一つ減り、0 になれば mutex の状態と名前と合図が無くなる @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows)
+/// - 後: ハンドルの分の合図の保持を放し、ハンドルの数が一つ減る。0 になれば mutex の状態と名前が無くなる (合図はハンドルごとに保持する) @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を手放せなければ止まる
 pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<(), End> {
     let process = ctx.process();
+    let mutex = ctx.dll().mutexes.table.get(&key).ok_or(state("閉じる mutex の状態が無い"))?;
+    let (signal, waiters) = (mutex.signal, mutex.waiters);
     match ctx.dll_mut().objects.closed(Shared::Mutex(key))? {
-        Closed::Open => Ok(()),
+        Closed::Open => {}
         Closed::Last => {
-            let mutex = ctx.dll_mut().mutexes.table.remove(&key).ok_or(state("閉じる mutex の状態が無い"))?;
-            if mutex.waiters != 0 {
+            if waiters != 0 {
                 return Err(unsupported("CloseHandle", Kernel32Case::CloseWaitedMutex));
             }
-            ctx.env().kernel.release_object(process, mutex.signal)?;
-            Ok(())
+            ctx.dll_mut().mutexes.table.remove(&key);
         }
     }
+    // 合図はハンドルごとに保持したので、閉じたハンドルの分を放す。
+    ctx.env().kernel.release_object(process, signal)?;
+    Ok(())
 }

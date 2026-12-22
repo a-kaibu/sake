@@ -38,9 +38,9 @@ use crate::win::{Reply, state};
 use kome::ThreadId;
 use super::control::{self, Control, Kind, SystemClass};
 use super::seq::{Check, Done, Param, Send, Step, WindowPos};
-use owner::Opening;
+use self::owner::Opening;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
-use template::{Name, Template};
+use self::template::{Name, Template};
 use crate::win::kernel32::muldiv::mul_div;
 use crate::win::gdi32::text::font::BaseUnitsError;
 
@@ -325,7 +325,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
     let (atom, proc_addr) = control::ensure_class(ctx, shape.class)?;
     let thread = ctx.at().thread;
     let hwnd = ctx.dll_mut().take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    if let Some(class) = ctx.dll_mut().classes.get_mut(&atom) {
+    if let Some(class) = ctx.dll_mut().local.classes.get_mut(&atom) {
         class.windows = class.windows.saturating_add(1);
     }
     let window = Window {
@@ -349,6 +349,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         drawn: false,
         size_pending: false,
         caption_icons_asked: false,
+        shutdown_reason: false,
         props: Vec::new(),
         menu: None,
         big_icon: 0,
@@ -497,7 +498,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     // ダイアログを作ると、プロセスで最初の GetSystemMetrics の準備が済み (後の GetSystemMetrics は最後のエラーを変えない)、
     // WM_SETFONT の前に最後のエラーが 0 になる (準備の済んだ後のダイアログでも。Windows 実機 guest/oncedialog.golden)。最初の
     // SM_CXSIZE の準備は、それを済ませる子 ([`Kind::prepares`]) を作るときに済む (guest/dlgfirst.golden)。
-    ctx.dll_mut().metrics.done(false);
+    ctx.dll_mut().local.metrics.done(false);
     ctx.set_last_error(WinError::SUCCESS)?;
     control::send_dialog(ctx, own, control::WM_SETFONT, handle.0, 0, Then::Dialog { hwnd, step: DialogStep::Font })
 }
@@ -564,7 +565,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             };
             insert(ctx, instance, shape)?;
         }
-        ctx.dll_mut().metrics.control_created(prepares);
+        ctx.dll_mut().local.metrics.control_created(prepares);
         if let Some(error) = created_error {
             ctx.set_last_error(error)?;
         }
@@ -606,7 +607,7 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, hwnd: Hwnd, s
             // プロセスで最初のダイアログは、WM_INITDIALOG の答えがどちらでも、その後で最後のエラーを 0 にする
             // (Windows 実機 guest/dlgcombo.golden・dlgowner.golden)。riched32.dll を先に読み込んでいればしない (dlgfirst.golden)。
             let rich = super::needs::table_loaded(ctx, "riched32");
-            if ctx.dll_mut().metrics.first_dialog(rich) {
+            if ctx.dll_mut().local.metrics.first_dialog(rich) {
                 ctx.set_last_error(WinError::SUCCESS)?;
             }
             if modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).is_none() {

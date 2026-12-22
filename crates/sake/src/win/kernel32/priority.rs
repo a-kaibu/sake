@@ -99,18 +99,19 @@ impl Priority {
 /// 優先度を扱うハンドルの指すスレッドの ID (疑似ハンドルは呼んだスレッド)。
 ///
 /// # 契約
-/// - 拒む: スレッドでないハンドルか無いハンドルなら `Ok(None)`、呼んだスレッドの状態が無ければ `End`
+/// - 拒む: スレッドでないハンドルか無いハンドルなら `Ok(None)`、子のプロセスのスレッドのハンドルか、呼んだスレッドの状態が無ければ `End`
 /// - 後: 疑似ハンドルなら呼んだスレッド、スレッドのハンドルならそのスレッド (終わっていても) の ID @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Result<Option<u32>, End>)]
-fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> Result<Option<u32>, End> {
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Option<u32>, End>)]
+fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<u32>, End> {
     if handle == CURRENT_THREAD {
         return caller(ctx, ctx.thread()).map(Some);
     }
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => Ok(Some(id)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_) | Object::Key(_)) | None => Ok(None),
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Key(_)) | None => Ok(None),
+        Some(Object::ChildThread(_)) => Err(unsupported(api, Kernel32Case::ChildThreadPriority)),
     }
 }
 
@@ -132,7 +133,7 @@ const fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Rep
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn set_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, priority): (u32, u32)) -> Result<Reply, End> {
-    let Some(id) = thread_id(ctx, handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    let Some(id) = thread_id(ctx, "SetThreadPriority", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     let Some(priority) = Priority::of(priority) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     ctx.parts().1.records.set_priority(id, priority).ok_or(state("優先度を置くスレッドの記録が無い"))?;
     Ok(Reply::Return(TRUE))
@@ -147,7 +148,7 @@ fn set_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, priority): (u32
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    let Some(id) = thread_id(ctx, handle)? else { return ctx.fail(WinError::INVALID_HANDLE, PRIORITY_ERROR) };
+    let Some(id) = thread_id(ctx, "GetThreadPriority", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, PRIORITY_ERROR) };
     let priority = ctx.core().records.priority(id).ok_or(state("優先度を読むスレッドの記録が無い"))?;
     Ok(Reply::Return(priority.word()))
 }
@@ -199,7 +200,7 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => Ok(ctx.core().records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
         Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
             Ok(Aimed::NotThread)
         }
     }

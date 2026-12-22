@@ -2,6 +2,9 @@ absent_device_names	16	9 バイトまでの全てのバイト列の名前
 account_name_room	1	入れ物の大きさの全ての 32 ビットの値
 add_and_sub_stay_in_width	1	全ての幅、全ての 32 ビットの値、全てのキャリー
 address_module_reply_is_bounded_to_no_refcount	1	全ての旗・アドレス・配置済みの基底の有無と値。出力として返す基底と最後のエラー。アドレス範囲の探索とゲストのメモリは別の試験。
+advapi_sid_layout	41	権限 6 バイト・数・部分 8 つの全ての値
+advapi_token_answer	2	任意の権利・種類・大きさ
+advapi_token_member	1	頭 8 バイトと初めの二つの部分の全ての値
 append_menu_kinds	4	appended: 全ての u32 の旗
 attributes_keep_only_settable_bits	1	任意の 32 ビットの属性の値と前の印
 attributes_show_normal_only_alone	1	任意の 32 ビットの属性の値
@@ -10,6 +13,11 @@ bit_scan_finds_a_set_bit	1	全ての幅、全ての値、両方の向き
 calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類と二つのコードページ
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列
 calendar_text_encoding	3	全ての文字
+child_measured_arguments	1	任意の 7 つの引数
+child_name_ends_at	6	4 バイトまでのコマンド行と位置
+child_quoted_end	6	4 バイトまでの引用符で始まるコマンド行
+child_reported_exit_code	1	任意の終了コード
+child_with_extension	8	3 バイトの名前
 class_dll_release_rule	1	paths::Release::refused: 四つの真偽の全ての組
 close_pseudo_handles	1	CloseHandle が何もしない疑似ハンドルは 0xFFFFFFFF と 0xFFFFFFFE だけ
 codepage_utf8_decode_is_measured	5	4 バイトまでの任意の列
@@ -192,6 +200,9 @@ printf_fill_and_refusal	1	fill_of の任意の書式と長さ、integer_unmeasur
 proc_lookup_decision	1	lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
 processor_feature_rules	2	present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
 processor_level_revision	1	level_and_revision の全 u32 の CPUID 署名。系列とモデル・ステッピングの組み立て。
+processor_view_fields	1	GetSystemInfo と GetNativeSystemInfo の見る側で変わる欄
+processor_wow64_answer	1	自分のプロセスと NULL の 2 つ
+procs_exit_count	1	任意の番号の自分のプロセス・トークン・スレッド・写像、コンソール
 profile_fit_rules	8	三バイトの ASCII の文字列と大きさ 0 から 6
 profile_int_rules	6	三桁の数字・符号・英字・16 進の一桁
 profile_names_match_ascii_case	4	二文字の ASCII の名前の全ての組
@@ -199,6 +210,7 @@ protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome
 read_only_refuses_removal	1	任意の 32 ビットの属性の値と全ての変更の種類
 registry_name_segments	1	読み方と空かの全ての組
 registry_open_answers	1	u32 の全てのハンドルと全ての値の数
+registry_query_delivery	1	u32 の全ての番地と大きさ
 reorder_index	1	order::reinsert_at: 長さ 4 までの並びの全ての from と at
 resource_wide_ascii_units	1	全ての UTF-16 の語
 rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加のバイト・名前。11 の欄
@@ -207,6 +219,11 @@ section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定�
 section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つ前の SpinCount と記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended_spin・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
 seek_moves_within_signed_positions	1	moved: 全ての 64 ビットの位置と符号つきの 64 ビットの距離
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
+shell_execute_answer	2	全てのハンドル
+shell_execute_command	8	2 バイトの名前と引数の全て
+shell_execute_file	9	8 バイトまでの全ての名前
+shell_execute_shape	2	15 欄の全ての値
+shell_execute_verb	7	NULL と 5 バイトまでの全ての動詞
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
 shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 shifts_write_carry_and_overflow_when_the_count_is_not_zero	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
@@ -237,9 +254,13 @@ unhandled_filter_answer	1	未処理の例外の関数の答えの全ての 32 �
 unmap_answers_follow_the_measured_table	1	UnmapViewOfFile が見つける確保の全ての種類
 unsigned_division_is_exact_in_8_bits	1	8 ビットの全ての被除数と除数 (16・32 ビットは性質試験と実 CPU との比較)
 unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
+user32_shown	2	user32 visible create shown
+user32_shutdown_reason	2	終了を止める理由の有無と操作の全組
 user_accept_files_style	1	u32 の全ての様式と指定
+user_animation_shape	1	SPI_GETANIMATION の uiParam と cbSize の答えの形
 user_ansi_class_ex_words	1	全ての 12 語
 user_ansi_class_gate	1	クラスの文字種の 2 通り。A の照会・作成・解除の共通の拒否。名前とアトムからの到達と順序は試験で別に確認。
+user_changes_follow_the_peeks	1	任意の印・取り出し・選び方・時刻
 user_changing_sizes	1	u32 の全ての旗と様式
 user_char_prev_offset	6	長さ 4 までの全てのバイトと二つの設定
 user_child_window_menu	1	任意の様式とメニューの正しさ。WS_POPUP の無い WS_CHILD だけが ERROR_CHILD_WINDOW_MENU か ERROR_INVALID_MENU_HANDLE を持つこと。ウィンドウの表の探索を除く
@@ -251,6 +272,7 @@ user_control_dialog_codes	1	全てのコントロールの種類と押しボタ�
 user_control_etched_size	1	全ての Static の種類と任意の i32 の幅と高さ。刻んだ線の細い向きが 2、長い向きが 2 減ること。様式の解釈を除く
 user_control_extra_bytes	1	u32 の全ての番号とコントロールか否か。名前のある 7 つの番号は断らず、コントロールの他の番号だけを断ること。追加のバイトの読み書きを除く
 user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式、全てのクラス、3D の有無。WS_CHILD・WS_VISIBLE・WS_DISABLED を残し WS_BORDER を落とすこと。ウィンドウの作成を除く
+user_cross_process_message	1	任意の番号
 user_cursor_shown_after	1	i32 の全ての数と真偽
 user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の全ての覚え
 user_dialog_centered	1	任意の i32 の外枠と箱の大きさ。左右の余りの差が 0 か 1。作業領域の取得を除く
@@ -269,6 +291,8 @@ user_frame_request	1	u32 の全ての後ろの窓と旗
 user_framed_call	1	見え方・形の全ての組と全ての表示の指定
 user_framed_show	1	三つの真偽の全ての組
 user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
+user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
+user_in_send_ex	1	一番内側の送り手の三つの形
 user_insert_menu_item_shape	1	u32 の全ての欄・種類・データ
 user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
 user_letter_units	16	任意の ASCII の単位
@@ -276,11 +300,13 @@ user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI の
 user_load_string_w_count	1	RT_STRING の任意の u16 長と正の i32 容量。終端の余地、出力単位数の上限と最大性。PE の探索・メモリ・最後のエラーは除く
 user_measured_system_menu_style	1	u32 の全ての様式
 user_message_filter	1	任意の u32 のメッセージ番号、上下限、宛先に対する Filter の判定。全宛先・スレッド・指定窓の 3 種と上限なし・逆順を含む。窓の有効性、終了コード、取り出し順と待機を除く
+user_message_filter_outcome	1	メッセージと指定の全ての値と三つの状態
 user_metric_wide_history_scope	1	二つの準備それぞれの全5状態。LoadStringW の観測の合成、不明の保持、共有APIへの投影と GetSystemMetrics の番号別の範囲。Windows 自体の振る舞いは縦断試験。
 user_metrics_control_created	1	子の準備の全3種と、二つの準備の全5状態・ダイアログの準備の両方。済ませる準備だけが済みになること。どの子が済ませるかは縦断試験
 user_metrics_first_dialog	1	二つの準備の全5状態と、ダイアログの準備・riched32 の読み込みのそれぞれ両方。どちらも済んでいない最初の一度だけ真で、GetSystemMetrics の準備を変えないこと。Windows 自体の振る舞いは縦断試験
 user_monitor_overlap	1	任意の i32 の点・矩形と仮想の単一画面 1024×768。画面内の点、交差領域、空の矩形を左上の点として検索する規則。旗・窓の検索・呼び返し・ゲストメモリを除く
 user_move_window_case	1	u32 の全ての様式と真偽
+user_msgwait_masks	5	任意の待つ種類
 user_nc_destroy_target	1	任意の番号
 user_ordinary_wide_class_layout	1	全ての 12 語、実行ファイルと手続きを含む像の基底・有無。記述子の範囲、サイズ判定、名前・手続き・所有者の保存。像の探索・文字列・登録は試験。
 user_overlapped_style	1	u32 の全ての様式
@@ -292,21 +318,28 @@ user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収�
 user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換する順序と逆変換を 128 ビットの値と照合。呼出し側の構造体の配置やゲストメモリを除く
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
+user_replies_nest	5	三回までの積む・降ろすの並び、u8 の送り手
 user_screen_window	1	u32 の全てのハンドル
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
 user_swap_mouse_button	1	FALSE だけを受ける全ての引数
 user_system_class_atoms_differ	1	六つのシステムのクラス全ての組。アトムが互いに違い 0xC000 未満であること。クラスの登録とゲストのメモリを除く
 user_system_menu_items	5	u16 の全ての番号
+user_timer_is_new_after_the_check	1	任意の時刻二つ
 user_timer_reply	1	user32 のタイマ
 user_us_letters_and_space	14	米国配列の英字 26 キーと空白。Shift・Ctrl・Alt・Caps Lock の各状態は任意の u8、残りは 0。us_char の ASCII 値か変換なしを検査。キーの解放、列への投函、ゲストメモリを除く
+user_visible_popup_measured	1	WS_VISIBLE で作るポップアップの測った様式と大きさ
 user_wide_class_descriptor_words	1	i386 の WNDCLASSEXW の 12 語と、クラスに記録した全 32 ビット値・照会した名前からの対応。所有者の解決、文字種の境界、ゲストへの書き込みとは別。
 user_window_disabled_style	1	任意の u32 の様式と止めるか否か。WS_DISABLED だけが替わり、IsWindowEnabled の答えがその逆であること。メッセージの送り方を除く
 user_window_edges	1	任意の i32 の RECT と上下左右の枠幅 (左右と下は共通)。四辺の変位を 32 ビットで検査。様式の選択とゲストの読み書きを除く
 user_window_proc_target	1	任意の番地と文字種
+uxtheme_app_themed_answer	1	テーマの有無の問いの答え
 valid_code_page_table	40	u32 の全てのコードページの番号
 valid_locale_table	16	u32 の全ての地域の番号と旗
+version_condition_mask	2	64 ビットの任意の前の値・0 から 8 の一番上のビットと任意の下のビット・任意の条件、9 から 31 のビット
+version_ex_tail	1	引数の無い一つの値
 version_full_size	1	u16 の全ての資源の長さと u32 の全ての値
+version_verify_answer	5	任意の条件の印・任意の求める版 6 欄
 version_wide_answers	1	u32 の全ての大きさと u16 の全ての文字
 view_accesses_follow_the_measured_table	2	MapViewOfFile のアクセスの全ての 32 ビットの値と、写像の権限・ハンドルの権利の全ての組
 view_frees_follow_the_measured_table	1	見え方の中の VirtualFree の種類・先頭か・SEC_RESERVE かの全ての組
@@ -315,6 +348,7 @@ view_spans_follow_the_measured_table	2	写像の大きさ・位置・大きさ�
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 wait_alertable_without_apcs	1	全ての BOOL
 wait_counts_one_to_sixty_four	1	countable: 全ての 32 ビットの数
+wait_refused_handles	1	任意の権利の自分のプロセス・トークン、コンソール、任意のスレッド
 wait_values_keep_the_place	1	at: 1 から 64 の数の全ての位置と、捨てられたかどうか
 waitable_cancel_reply	1	動いていたかの両方
 waitable_due_nanos	1	全ての壁時計と期限
