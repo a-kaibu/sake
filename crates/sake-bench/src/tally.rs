@@ -263,7 +263,7 @@ impl<H: Speaker> Speaker for Tally<H> {
 impl<H: Screen> Screen for Tally<H> {
     fn frame(&mut self, frame: Frame) {
         bump(&mut self.crossings.frame);
-        add(&mut self.crossings.frame_bytes, frame.pixels.len());
+        add(&mut self.crossings.frame_bytes, frame.shown.bytes());
         self.inner.frame(frame);
     }
 }

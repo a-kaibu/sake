@@ -398,7 +398,8 @@ fn drawing_reaches_the_screen() {
     let host = passes(program);
     let frame = host.frames().last().cloned().expect("見せた画面");
     assert_eq!((frame.left, frame.top, frame.width, frame.height), (10, 20, 120, 80));
-    let black = |x: usize, y: usize| frame.pixels.as_chunks::<4>().0.get(y * 120 + x) == Some(&[0; 4]);
+    let pixels = frame.shown.pixels();
+    let black = |x: usize, y: usize| pixels.as_chunks::<4>().0.get(y * 120 + x) == Some(&[0; 4]);
     let inside = |x: usize, y: usize| {
         let edge = (20..40).contains(&x) && (20..30).contains(&y) && (x == 20 || x == 39 || y == 20 || y == 29);
         x < 10 && y < 10 || edge || (50..55).contains(&x) && (10..15).contains(&y) || (60..68).contains(&x) && (40..48).contains(&y)

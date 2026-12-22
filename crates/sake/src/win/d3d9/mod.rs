@@ -21,9 +21,7 @@ mod perf;
 mod present;
 #[cfg(kani)]
 mod proofs;
-mod raster;
 mod rendertarget;
-mod sample;
 mod shader;
 mod state;
 mod stretch;
