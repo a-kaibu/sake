@@ -336,16 +336,15 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             }
         }
         Check::Reply(sender) => {
-            if !super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Waiting(sender)) {
-                return Err(state("返った手続きの送り手が一番内側の送り手でない"));
+            let replied = super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Waiting(sender)).ok_or(state("返った手続きの送り手が一番内側の送り手でない"))?;
+            // ReplyMessage で先に答えた送り手は、もう待っていない。
+            if !replied {
+                let (user, _, env) = ctx.parts();
+                super::sent::answer(user, env, sender, result)?;
             }
-            let (user, _, env) = ctx.parts();
-            super::sent::answer(user, env, sender, result)?;
         }
         Check::Notify => {
-            if !super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Notify) {
-                return Err(state("返った手続きの知らせが一番内側の送り手でない"));
-            }
+            super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Notify).ok_or(state("返った手続きの知らせが一番内側の送り手でない"))?;
         }
         Check::Erase(hwnd) => {
             if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
@@ -425,9 +424,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 }
                 // 宛先が既に無い。答えを待つ送り手は 0 を受け取る。
                 if let Some(sender) = sender {
-                    if !super::msg::queue(ctx.dll_mut(), thread)?.replying.end(sender) {
-                        return Err(state("宛先の無い手続きの送り手が一番内側の送り手でない"));
-                    }
+                    super::msg::queue(ctx.dll_mut(), thread)?.replying.end(sender).ok_or(state("宛先の無い手続きの送り手が一番内側の送り手でない"))?;
                     if let Sender::Waiting(waiting) = sender {
                         let (user, _, env) = ctx.parts();
                         super::sent::answer(user, env, waiting, 0)?;
@@ -605,7 +602,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 Arg::Block(bytes)
             }
             Param::Dc => {
-                let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| window.update.clone());
+                let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| Region::clone(&window.update));
                 let system = if update.is_empty() { Region::rect(window_bounds(ctx, send.hwnd)?) } else { update };
                 let handle = super::needs::window_dc(ctx, send.hwnd, system)?;
                 lent = Some(Lent::Dc(handle));

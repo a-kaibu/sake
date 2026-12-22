@@ -3707,6 +3707,54 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menudefault"
+about = "メニューの既定の項目と、メニュー全体の欄 (GetMenuInfo・SetMenuInfo) のゲスト (`guest/menudefault.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "msgstate"
+about = "最後に取り出したメッセージの値と、列の状態と、システムの色のブラシのゲスト (`guest/msgstate.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "queuestat"
+about = "取り出し方ごとの GetQueueStatus の印と、ReplyMessage と、PostThreadMessageA のゲスト (`guest/queuestat.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "inputstate"
+about = "入力の種類ごとの GetQueueStatus と GetInputState のゲスト (`guest/inputstate.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "inputscan"
+about = "番号の範囲のある取り出しが降ろす、入力の種類の印のゲスト (`guest/inputscan.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "inputextra"
+about = "SendInput の追加の語と GetMessageExtraInfo のゲスト (`guest/inputextra.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "validate"
+about = "更新の領域を足す・減らす・読む関数のゲスト (`guest/validate.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "validatemore"
+about = "更新の領域と、消去の印と、子のウィンドウのゲスト (`guest/validatemore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "infostyle"
 about = "様式ごとの GetWindowInfo の枠の幅と印のゲスト (`guest/infostyle.c`)。"
 golden = true

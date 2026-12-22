@@ -153,6 +153,19 @@ fn owned_by(user: &User, thread: ThreadId, hwnd: Option<Hwnd>) -> u32 {
     hwnd.filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.thread == thread)).map_or(0, |hwnd| hwnd.0)
 }
 
+/// このプロセスの番号 `id` のスレッド。
+///
+/// # 契約
+/// - 拒む: 無いか、呼んだスレッドの他でメッセージの列をまだ持たなければ `None`
+/// - 後: 番号 `id` のスレッド @test(sake::guests threadinfo::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, u32) -> Option<ThreadId>)]
+pub(super) fn thread_with_queue(ctx: &Ctx<'_, '_, User>, id: u32) -> Option<ThreadId> {
+    let found = ctx.core().threads.iter().find(|(_, entry)| entry.id == id).map(|(thread, _)| *thread);
+    found.filter(|thread| *thread == ctx.thread() || ctx.dll().queues.get(thread).is_some())
+}
+
 /// 番号 `id` のスレッド (0 は前面のウィンドウのスレッド)。
 ///
 /// # 契約
@@ -164,8 +177,7 @@ fn owned_by(user: &User, thread: ThreadId, hwnd: Option<Hwnd>) -> u32 {
 fn asked_thread(ctx: &Ctx<'_, '_, User>, id: u32) -> Result<Option<ThreadId>, End> {
     const API: &str = "GetGUIThreadInfo";
     if id != 0 {
-        let found = ctx.core().threads.iter().find(|(_, entry)| entry.id == id).map(|(thread, _)| *thread);
-        return Ok(found.filter(|thread| *thread == ctx.thread() || ctx.dll().queues.get(thread).is_some()));
+        return Ok(thread_with_queue(ctx, id));
     }
     let activation = &ctx.dll().desktop.activation;
     if activation.coming().is_some() {

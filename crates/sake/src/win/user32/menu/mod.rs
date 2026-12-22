@@ -27,6 +27,7 @@ pub(crate) mod edit;
 pub(crate) mod set;
 pub(crate) mod rect;
 pub(crate) mod resource;
+pub(crate) mod whole;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -100,6 +101,8 @@ pub struct Menu {
     pub items: Vec<Item>,
     /// メニューの行としての状態 (UAHMENU の旗)。
     pub bar: Bar,
+    /// メニュー全体の欄 (SetMenuInfo)。
+    pub whole: whole::Whole,
 }
 
 impl Menu {
@@ -525,7 +528,7 @@ pub(in crate::win::user32) fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool
 /// メニュー `handle` の最上段の項目の幅 (文字の幅の和に [`ITEM_PAD`] を足す)。
 ///
 /// # 契約
-/// - 拒む: メニューでない、項目が無い、[`MenuFont::text_width`] の拒む名前なら `End`
+/// - 拒む: メニューでない、項目が無い、様式か高さの上限か背景を変えた ([`whole::Whole::plain`] でない)、[`MenuFont::text_width`] の拒む名前なら `End`
 /// - 後: 位置の順の各項目の (文字の幅の和、項目の幅) @test(sake::guests menu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
@@ -534,6 +537,9 @@ pub(super) fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i
     let menu = ctx.dll().menus.bar(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     if menu.items.is_empty() {
         return Err(unsupported(LAYOUT, User32Case::MenuWithoutItems));
+    }
+    if !menu.whole.plain() {
+        return Err(unsupported(LAYOUT, User32Case::MenuBarLook));
     }
     let mut out = Vec::with_capacity(menu.items.len());
     let font = MenuFont::of(ctx.core().code_page);

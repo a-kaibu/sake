@@ -13,7 +13,7 @@ use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_pos, set_cursor_pos};
 use super::input::focus::set_focus;
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
-use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer, set_window_text_a};
+use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer, set_window_text_a};
 use super::{Hwnd, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
@@ -26,7 +26,7 @@ use kome::{ProcessId, ThreadId};
 use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 45] = [
+pub static APIS: [Api; 46] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -42,6 +42,7 @@ pub static APIS: [Api; 45] = [
     api!(User32, "CallWindowProcA", call_window_proc_a),
     api!(User32, "SetWindowTextA", set_window_text_a),
     api!(User32, "PostMessageA", post_message_a),
+    api!(User32, "PostThreadMessageA", post_thread_message_a),
     api!(User32, "GetMessageA", get_message_a),
     api!(User32, "DispatchMessageA", dispatch_message_a),
     api!(User32, "PostQuitMessage", post_quit_message),

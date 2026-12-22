@@ -3560,6 +3560,12 @@ clauses = []
 kani = "user_dialog_item_lookup"
 
 [[check]]
+apis = ["user32!GetDoubleClickTime"]
+clauses = []
+kani = "user_double_click_time"
+domain = "全ての時刻の組で、取り出しが二度押しと数える時間が答えの 500 と同じこと"
+
+[[check]]
 apis = ["user32!GetForegroundWindow", "user32!SetForegroundWindow"]
 clauses = []
 kani = "user_activation_changes"
@@ -3569,6 +3575,12 @@ domain = "前面と活性の変え方の任意の三つの並びと任意のハ�
 apis = ["user32!GetGUIThreadInfo"]
 clauses = []
 kani = "user_caret_bounds"
+
+[[check]]
+apis = ["user32!GetInputState"]
+clauses = []
+kani = "user_input_state_lowers_two_marks"
+domain = "全ての印。装置からの入力が届くことは guest/inputstate.c の縦断試験"
 
 [[check]]
 apis = ["user32!GetKeyNameTextA", "user32!GetKeyNameTextW"]
@@ -3605,6 +3617,24 @@ kani = "user_menu_mark_size"
 domain = "96 dpi の決まった答え"
 
 [[check]]
+apis = ["user32!GetMenuDefaultItem"]
+clauses = []
+kani = "user_menu_default_usable"
+domain = "全ての状態と旗の組。メニューの表を引くことを除く"
+
+[[check]]
+apis = ["user32!GetMenuInfo", "user32!SetMenuInfo"]
+clauses = []
+kani = "user_menu_whole_fields"
+domain = "全ての欄と旗。ゲストの読み書きを除く"
+
+[[check]]
+apis = ["user32!GetMenuInfo", "user32!SetMenuInfo"]
+clauses = []
+kani = "user_menu_whole_header"
+domain = "全ての大きさ・旗・様式の受け方"
+
+[[check]]
 apis = ["user32!GetMenuState", "user32!CheckMenuItem", "user32!EnableMenuItem", "user32!LoadMenuA", "user32!DeleteMenu"]
 clauses = []
 kani = "menu_item_state_bits"
@@ -3623,6 +3653,12 @@ kani = "user_text_copies"
 domain = "全ての名前の長さと入れ物の大きさでの、書く単位の数。ゲストへの書き込みを除く"
 
 [[check]]
+apis = ["user32!GetMessageA", "sake!PeekMessageHost", "user32!MsgWaitForMultipleObjects", "user32!GetQueueStatus"]
+clauses = []
+kani = "user_changes_covered"
+domain = "取り出しの番号の範囲 (範囲なしも) の全てで、降ろす印。列から取り出すことは guest/inputscan.c の縦断試験"
+
+[[check]]
 apis = ["user32!GetMessageA", "sake!PeekMessageHost"]
 clauses = []
 kani = "user_message_filter"
@@ -3630,9 +3666,27 @@ test = "sake::messages messages::exhaustive_message_ranges"
 domain = "スレッド宛ての投函。上下限各 6 値 × 番号 8 値の全 288 組を実機の PeekMessageA の選択結果と照合。Filter のみで、待機・取り出し順・ゲストメモリを除く"
 
 [[check]]
+apis = ["user32!GetMessageTime", "user32!GetMessagePos", "user32!GetMessageExtraInfo", "user32!SetMessageExtraInfo"]
+clauses = []
+kani = "user_last_message"
+domain = "全ての時刻・位置・追加の語。取り出しと列を探すことは除く"
+
+[[check]]
 apis = ["user32!GetParent", "user32!GetWindow", "user32!CreateWindowExA"]
 clauses = []
 kani = "user_family_get_parent"
+
+[[check]]
+apis = ["user32!GetQueueStatus"]
+clauses = []
+kani = "user_queue_status_words"
+domain = "全ての旗と二つの印の組での、答えの二つの語と拒み方。列を数えることを除く"
+
+[[check]]
+apis = ["user32!GetSysColorBrush"]
+clauses = []
+kani = "user_system_color_index"
+domain = "全ての番号の受け方。ブラシを作ることは除く"
 
 [[check]]
 apis = ["user32!GetSystemMenu", "user32!GetMenuState"]
@@ -3733,6 +3787,24 @@ apis = ["user32!InsertMenuItemA", "user32!InsertMenuItemW"]
 clauses = []
 kani = "user_full_menu_item_shape"
 domain = "全ての欄を渡した新しい項目。名前の中身とメニューの表は除く"
+
+[[check]]
+apis = ["user32!InvalidateRect", "user32!ValidateRect"]
+clauses = []
+kani = "user_upright_rect"
+domain = "全ての矩形 (逆さも)"
+
+[[check]]
+apis = ["user32!InvalidateRgn", "user32!ValidateRgn", "user32!InvalidateRect", "user32!ValidateRect"]
+clauses = []
+kani = "user_shifted_area"
+domain = "全ての 32 ビットの座標の範囲とずれ"
+
+[[check]]
+apis = ["user32!InvalidateRgn", "user32!ValidateRgn", "user32!ValidateRect", "user32!GetUpdateRgn"]
+clauses = []
+kani = "user_update_becomes_new"
+domain = "更新の領域が空かどうかと印の全ての組。矩形の計算を除く"
 
 [[check]]
 apis = ["user32!IsCharAlphaA", "user32!IsCharAlphaW", "user32!IsCharAlphaNumericA", "user32!IsCharUpperA", "user32!IsCharLowerA"]
@@ -3872,7 +3944,7 @@ domain = "MsgWaitForMultipleObjects の新しい入力"
 apis = ["user32!MsgWaitForMultipleObjects"]
 clauses = []
 kani = "user_msgwait_masks"
-domain = "MsgWaitForMultipleObjects の新しい入力"
+domain = "全ての印と待つ種類の組。列の印を集めることは除く"
 
 [[check]]
 apis = ["user32!MsgWaitForMultipleObjects"]
@@ -3898,6 +3970,12 @@ apis = ["user32!PostMessageA"]
 clauses = []
 kani = "user_posting"
 domain = "PostMessageA の番号ごとの答えと積む wParam"
+
+[[check]]
+apis = ["user32!PostThreadMessageA"]
+clauses = []
+kani = "user_posting"
+domain = "全ての番号・wParam・lParam と二つの設定で、スレッド宛てに積む語。スレッドを探すことは除く"
 
 [[check]]
 apis = ["user32!PtInRect", "user32!GetClientRect", "user32!DefWindowProcA"]
@@ -3941,6 +4019,12 @@ apis = ["user32!RemoveMenu", "user32!DeleteMenu"]
 clauses = []
 kani = "user_removed_menu_index"
 domain = "全ての旗での、拒むか位置で探すかの選び方。メニューの表は除く"
+
+[[check]]
+apis = ["user32!ReplyMessage", "user32!InSendMessageEx"]
+clauses = []
+kani = "user_replies_nest"
+domain = "入れ子に送られた手続きの、答えと終わりの任意の順"
 
 [[check]]
 apis = ["user32!SendInput"]
@@ -4013,6 +4097,12 @@ clauses = []
 kani = "user_child_window_menu"
 
 [[check]]
+apis = ["user32!SetMenuDefaultItem"]
+clauses = []
+kani = "append_menu_kinds"
+domain = "項目の状態の、旗の置き換え。項目を探すことは除く"
+
+[[check]]
 apis = ["user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!GetSubMenu", "user32!GetMenuItemID", "user32!ModifyMenuA", "user32!ModifyMenuW"]
 clauses = []
 kani = "linked_menu_targets"
@@ -4029,6 +4119,12 @@ apis = ["user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW"]
 clauses = []
 kani = "menu_info_items"
 domain = "名前とビットマップの有無での種類と状態。名前の中身は除く"
+
+[[check]]
+apis = ["user32!SetTimer", "user32!GetQueueStatus"]
+clauses = []
+kani = "user_timer_fires_again"
+domain = "8 ビットの時刻・遅れ・周期での、読まれていないタイマの次の時刻"
 
 [[check]]
 apis = ["user32!SetTimer"]

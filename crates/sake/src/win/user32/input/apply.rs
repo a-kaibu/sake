@@ -2,7 +2,6 @@
 
 use super::{mouse_move, show};
 use crate::end::End;
-use crate::win::gdi32::surface::Region;
 use crate::win::user32::api::WS_VISIBLE;
 use crate::win::user32::seq::Effect;
 use crate::win::user32::{User, child, control, family, grow, paint};
@@ -29,7 +28,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::HideChild(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.visible = false;
-                window.update = Region::default();
+                window.update.take();
                 window.erase = false;
                 window.border.painted();
                 window.style &= !WS_VISIBLE;
@@ -54,7 +53,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::Hide(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
             window.visible = false;
-            window.update = Region::default();
+            window.update.take();
             window.erase = false;
             window.style &= !WS_VISIBLE;
             user.desktop.zorder.retain(|entry| *entry != hwnd);
@@ -100,7 +99,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Validate(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.update = Region::default();
+                window.update.take();
             }
         }
         Effect::BarDrawn { menu, inactive } => {

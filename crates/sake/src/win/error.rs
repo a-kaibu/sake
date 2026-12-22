@@ -227,6 +227,8 @@ impl WinError {
     pub const CLASS_HAS_WINDOWS: WinError = WinError(1412);
     /// ERROR_CONTROL_ID_NOT_FOUND (その番号の子が無い。guest/dialog.golden の item.missing)。
     pub const CONTROL_ID_NOT_FOUND: WinError = WinError(1421);
+    /// ERROR_INVALID_THREAD_ID (guest/queuestat.golden の thread.without)。
+    pub const INVALID_THREAD_ID: WinError = WinError(1444);
     /// ERROR_INVALID_INDEX
     pub const INVALID_INDEX: WinError = WinError(1413);
     /// ERROR_NO_SYSTEM_RESOURCES

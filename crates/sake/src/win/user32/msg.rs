@@ -256,6 +256,40 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
     Ok(Reply::Return(TRUE))
 }
 
+/// `PostThreadMessageA(idThread, Msg, wParam, lParam)`。
+///
+/// # 契約
+/// - 拒む: 投函を測っていない番号、kome の失敗なら `End`
+/// - 後: 番号の範囲を外れれば ERROR_INVALID_PARAMETER。捨てる番号は、スレッドが無くても ERROR_INVALID_WINDOW_HANDLE で TRUE。このプロセスの番号 `id` のスレッドが無いか、メッセージの列をまだ持たなければ ERROR_INVALID_THREAD_ID で FALSE。他は PostMessageA の NULL 宛てと同じ規則で、そのスレッドへ hwnd が NULL のメッセージを投函する @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 投函した後で起こせずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn post_thread_message_a(ctx: &mut Ctx<'_, '_, User>, (id, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "PostThreadMessageA";
+    if message > LAST_MESSAGE {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    }
+    let rule = posting(ctx.core().code_page, PostTo::Thread, message, wparam, lparam).map_err(|case| unsupported(API, case))?;
+    if rule == Posting::Dropped {
+        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, TRUE);
+    }
+    let Some(thread) = super::threadinfo::thread_with_queue(ctx, id) else {
+        return ctx.fail(WinError::INVALID_THREAD_ID, FALSE);
+    };
+    let wparam = match rule {
+        Posting::Queued { wparam } => wparam,
+        Posting::Failed(error) => return ctx.fail(error, FALSE),
+        Posting::Dropped => return Err(state("捨てる投函は先に答えた")),
+    };
+    let time = TickCount::at(ctx.now());
+    let pt = ctx.dll().desktop.cursor;
+    let (user, _, env) = ctx.parts();
+    post(user, env, thread, Message { hwnd: 0, message, wparam, lparam, time, pt })?;
+    Ok(Reply::Return(TRUE))
+}
+
 /// # 契約
 /// - 拒む: 列を作れない、または合図を送れなければ `End`
 /// - 後: 呼んだスレッドの列に WM_QUIT の印 (`code`) を立て、合図を送って 0

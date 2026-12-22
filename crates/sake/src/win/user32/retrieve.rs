@@ -17,6 +17,8 @@ use super::hit::{Fate, Hit};
 use super::input::{Kind, Queued, point_lparam};
 use super::input::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Done};
+use super::changes::{QS_PAINT, covered};
+use super::queue::Last;
 use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};
 use crate::end::{End, or_limit};
 use crate::guest::Va;
@@ -39,7 +41,7 @@ pub use super::hit::HTCLIENT;
 /// CS_DBLCLKS。
 const CS_DBLCLKS: u32 = 0x0008;
 /// 二度押しの時間 (GetDoubleClickTime の既定、ミリ秒)。
-const DOUBLE_CLICK_TIME: u32 = 500;
+pub(super) const DOUBLE_CLICK_TIME: u32 = 500;
 /// 二度押しの範囲の半分 (SM_CXDOUBLECLK・SM_CYDOUBLECLK の既定 4 の半分)。
 const DOUBLE_CLICK_HALF: i32 = 2;
 /// 一度の GetMessageA の中で、待ちが解けてから取り出し直す回数の上限 (古い知らせを一度捨てる分)。
@@ -135,10 +137,14 @@ impl Retrieve {
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 渡し先がモーダルのダイアログならその輪へ渡す。ゲストならメッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。書けなければ access violation
+/// - 後: メッセージの時刻と位置と追加の語 `extra` を覚える ([`Last`])。渡し先がモーダルのダイアログならその輪へ渡す。ゲストならメッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
-fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, message: Message) -> Result<Reply, End> {
+///
+/// 篩型で絞らない: 追加の語はどの値でも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Retrieve, Message, u32) -> Result<Reply, End>)]
+fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, message: Message, extra: u32) -> Result<Reply, End> {
+    super::msg::queue(ctx.dll_mut(), thread)?.last = Last::taken(message.time, message.pt, extra);
     let msg = match retrieve.out {
         Out::Guest(msg) => msg,
         Out::Dialog(hwnd) => return super::dialog::modal::deliver(ctx, thread, hwnd, message),
@@ -183,23 +189,27 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         let now = ctx.now();
         super::msg::ensure_queue_in(ctx, thread)?;
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;
-        queue.changes.checked(retrieve.how, fresh.filter, now);
+        queue.looked(fresh.filter.range, now);
+        if covered(fresh.filter.range) & QS_PAINT != 0 {
+            super::msgstate::painted_noticed(ctx.dll_mut(), thread);
+        }
+        let queue = super::msg::queue(ctx.dll_mut(), thread)?;
         queue.read = super::hung::Read::at(now);
-        if let Some(step) = queue.incoming.pop_front() {
+        if let Some(step) = queue.next_incoming() {
             return seq::run(ctx, thread, vec![step], Done::Retrieve(fresh));
         }
         if let Some(message) = ctx.dll_mut().take_posted(thread, fresh.filter, fresh.removes(), now) {
-            return deliver(ctx, thread, fresh, message);
+            return deliver(ctx, thread, fresh, message, 0);
         }
         let queue = ctx.dll().queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
         if let Some(entry) = queue.input().iter().find(|entry| fresh.filter.accepts(entry.message.hwnd, entry.message.message)).copied() {
             return input(ctx, thread, fresh, entry);
         }
         if let Some(message) = paint(ctx, thread, fresh.filter, now) {
-            return deliver(ctx, thread, fresh, message);
+            return deliver(ctx, thread, fresh, message, 0);
         }
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {
-            return deliver(ctx, thread, fresh, message);
+            return deliver(ctx, thread, fresh, message, 0);
         }
         if let How::Peek { .. } = retrieve.how {
             // 番号の範囲の無い選び方で取り出せるものが無いと分かったら、同じ hwnd のゲストの PeekMessageA が境界を出ずに答える印を立てる。
@@ -286,7 +296,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
                         return finish(ctx, thread, retrieve, serial, hit);
                     }
                     let message = double_click(ctx, thread, &entry, hit).unwrap_or(entry.message);
-                    deliver(ctx, thread, retrieve, hit.message(message))
+                    deliver(ctx, thread, retrieve, hit.message(message), entry.extra)
                 }
                 (Kind::Leave, _) => Err(state("当たりを確かめない WM_MOUSELEAVE の当たりの戻り")),
                 (Kind::Key { .. } | Kind::Mouse { .. }, true) => {
@@ -344,6 +354,17 @@ fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued
     ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && super::family::listed(window.family) && window.visible && window.window.contains(pt.x, pt.y))
 }
 
+/// 時刻 `first` の押しの後の、時刻 `second` の押しが、二度押しと数える時間のうちか (時刻は 32 ビットで回る)。
+///
+/// # 契約
+/// - 後: 間が [`DOUBLE_CLICK_TIME`] 以下なら真 @kani(user_double_click_time)
+///
+/// 篩型で絞らない: 時刻はどの値でも (回る引き算)
+#[flux_rs::spec(fn(u32, u32) -> bool)]
+pub(super) const fn within_double_click(first: u32, second: u32) -> bool {
+    second.wrapping_sub(first) <= DOUBLE_CLICK_TIME
+}
+
 /// 押したボタンが二度押しなら、二度押しのメッセージ。
 ///
 /// # 契約
@@ -355,7 +376,7 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: 
     let style = ctx.dll().local.classes.get(&window.atom).map_or(0, |class| class.style);
     let click = ctx.dll().queues.get(&thread)?.click?;
     let near = |a: i32, b: i32| a.saturating_sub(DOUBLE_CLICK_HALF) <= b && b < a.saturating_add(DOUBLE_CLICK_HALF);
-    let quick = entry.message.time.get().wrapping_sub(click.time.get()) <= DOUBLE_CLICK_TIME;
+    let quick = within_double_click(click.time.get(), entry.message.time.get());
     let same = click.button == button && click.hwnd.0 == entry.message.hwnd && near(click.pt.x, entry.message.pt.x) && near(click.pt.y, entry.message.pt.y);
     let accepts = match hit {
         Hit::Client | Hit::Transparent => style & CS_DBLCLKS != 0,
@@ -380,7 +401,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
     let entry = queue.input().iter().find(|entry| entry.serial == serial).copied().ok_or(state("入力のメッセージが無い"))?;
     let fate = hit.fate(matches!(entry.kind, Kind::Wheel { .. }));
     if !retrieve.removes() && fate == Fate::Deliver {
-        return deliver(ctx, thread, retrieve, hit.message(entry.message));
+        return deliver(ctx, thread, retrieve, hit.message(entry.message), entry.extra);
     }
     let double = double_click(ctx, thread, &entry, hit);
     let queue = ctx.dll_mut().queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))?;
@@ -410,7 +431,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
         Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave => {}
     }
     match fate {
-        Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message)),
+        Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message), entry.extra),
         Fate::Discard => retrieve_with(ctx, thread, retrieve.at(Stage::Fresh)),
     }
 }

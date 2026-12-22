@@ -163,11 +163,13 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         let path = format!("guest/{}.c", guest.name);
         let text = repo.text(&path);
         let mut sent = false;
+        let mut taken = false;
         for (at, line) in text.lines().enumerate() {
             sent |= line.contains("take_last_input()") || line.contains("key(VK_SHIFT)");
             let brings = line.contains("SetForegroundWindow(") && line.trim_start().starts_with("line(");
-            if earlier_input && !sent && (brings || line.contains(FOREGROUND_THREAD)) {
-                report.add(&path, at.saturating_add(1), "CI の順で前のゲストが入力を送るのに、前面を確かめる前に入力を送っていない (take_last_input)。Windows 実機は前面を渡さない");
+            taken |= sent && line.contains("SetForegroundWindow(");
+            if earlier_input && (brings && !sent || line.contains(FOREGROUND_THREAD) && !taken) {
+                report.add(&path, at.saturating_add(1), "CI の順で前のゲストが入力を送るのに、前面を確かめる前に入力を送って前面を取っていない (take_last_input と SetForegroundWindow)。Windows 実機は前面を渡さない");
             }
         }
         earlier_input |= text.contains("SendInput(") || text.contains("take_last_input()");

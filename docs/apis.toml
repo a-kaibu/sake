@@ -12278,6 +12278,13 @@ verified = ["dialog.golden: gettext, gettext.text, gettext.short, gettext.short.
 
 [[api]]
 module = "user32"
+name = "GetDoubleClickTime"
+contract = "二度押しと数える時間 500 ミリ秒。最後のエラーは変えない。"
+unsupported = []
+verified = ["msgstate.golden: double"]
+
+[[api]]
+module = "user32"
 name = "GetFocus"
 contract = "呼んだスレッドのフォーカスのウィンドウ。無ければ 0 (他のスレッドか他のアプリへ移った後も)。"
 unsupported = []
@@ -12296,6 +12303,13 @@ name = "GetGUIThreadInfo"
 contract = "番号のスレッド (0 は前面のウィンドウのスレッド) の活性・フォーカス・捕まえ・挿入点のウィンドウと、挿入点の長方形 (最後に置いた位置からの大きさ、0 の幅と高さは 1) を cbSize の後ろへ書いて TRUE。印とメニューと動かし中のウィンドウは 0。cbSize が 48 でないか、番号のスレッドが無いか、メッセージの列をまだ持たない別のスレッドなら、何も書かずに ERROR_INVALID_PARAMETER で FALSE。"
 unsupported = ["User32Case::ForegroundComing", "User32Case::OtherAppWindowForeground"]
 verified = ["wininfo.golden: thread.self, thread.none", "guiinfo.golden: hidden, top_shown, left_focus, top_capture, caret_made, caret_placed, caret_again, caret_gone", "threadinfo.golden: caret.gray, caret.bitmap, caret.deleted, caret.negative, caret.thin, other.plain, other.window, other.gone, self.shown, zero"]
+
+[[api]]
+module = "user32"
+name = "GetInputState"
+contract = "キーかマウスのボタンの新しい印があれば 1、無ければ 0。その二つの印を降ろす。最後のエラーは変えない。"
+unsupported = []
+verified = ["inputstate.golden: key, move, button, timer, paint", "queuestat.golden: bit, part.all"]
 
 [[api]]
 module = "user32"
@@ -12376,6 +12390,20 @@ verified = ["menuradio.golden: mark.size", "oncemark.golden: size, before, error
 
 [[api]]
 module = "user32"
+name = "GetMenuDefaultItem"
+contract = "既定の項目の番号か位置。無いか、灰色で GMDI_USEDISABLED が無ければ -1。GMDI_GOINTOPOPUPS ならサブメニューの既定へ入れ子まで下りる。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1。"
+unsupported = []
+verified = ["menudefault.golden: none, id.first, only.gray, only.disabled, deep.none, deeper, deepest, last, deleted, bad.get, gone.get"]
+
+[[api]]
+module = "user32"
+name = "GetMenuInfo"
+contract = "頼まれた欄 (様式・高さの上限・背景のブラシ・説明の番号・データ) だけを書いて TRUE。cbSize が 28 でないか知らない旗があれば ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE。"
+unsupported = []
+verified = ["menudefault.golden: one, all, high, high.all, size, null, gone, null.info"]
+
+[[api]]
+module = "user32"
 name = "GetMenuItemCount"
 contract = "メニューの項目の数 (最後のエラーは変えない)。メニューでないハンドル (壊したメニューも) は -1 と ERROR_INVALID_MENU_HANDLE。"
 unsupported = []
@@ -12439,6 +12467,27 @@ verified = ["window.golden: get.range, get.rest, get.timer, get.wait, get.thread
 
 [[api]]
 module = "user32"
+name = "GetMessageExtraInfo"
+contract = "呼んだスレッドが最後に取り出したメッセージの追加の語か、その後で SetMessageExtraInfo が置いた値。最後のエラーは変えない。"
+unsupported = []
+verified = ["msgstate.golden: early.extra, extra.get", "inputextra.golden: key.look, key.set, key.take, key.up, move, down, up, post"]
+
+[[api]]
+module = "user32"
+name = "GetMessagePos"
+contract = "呼んだスレッドが最後に取り出したメッセージの位置 (下位の語が横、上位の語が縦)。まだ無ければ 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["msgstate.golden: early.pos, take.first, take.none"]
+
+[[api]]
+module = "user32"
+name = "GetMessageTime"
+contract = "呼んだスレッドが最後に取り出したメッセージの時刻。まだ無ければ 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["msgstate.golden: early.time, take.first, take.none"]
+
+[[api]]
+module = "user32"
 name = "GetMonitorInfoA"
 contract = "画面 (0x00010001) でない値 (NULL・次の値も) は ERROR_INVALID_MONITOR_HANDLE で FALSE (cbSize より先)。cbSize 40 と 72 の他は ERROR_INVALID_PARAMETER で FALSE。画面の矩形、作業の領域 (SPI_GETWORKAREA と同じ)、MONITORINFOF_PRIMARY を書き、72 なら装置名 \"\\\\.\\DISPLAY1\" を NUL まで書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation。"
 unsupported = ["User32Case::UnmeasuredWorkArea"]
@@ -12474,6 +12523,13 @@ verified = ["atoms.golden: prop.get, prop.get.again, prop.atom.by_name, prop.ato
 
 [[api]]
 module = "user32"
+name = "GetQueueStatus"
+contract = "上位の語に列にある種類、下位の語に新しく入った種類 (どちらも尋ねた種類だけ) を返し、尋ねた種類の新しい印を降ろす。知らない種類の旗があれば何も降ろさず ERROR_INVALID_FLAGS で 0。"
+unsupported = []
+verified = ["msgstate.golden: early, empty, posted, posted.other_flag, posted.none, posted.more, posted.peeked, bad, bad.high", "queuestat.golden: bit, part.key, part.wait, part.all, look.window, look.range, look.miss, quit.miss, sent.waiting, paint.new, paint.peeked, paint.valid", "inputstate.golden: key, move, button, timer, paint", "inputscan.golden: scan, turned, posted, raw, edge, unread"]
+
+[[api]]
+module = "user32"
 name = "GetSubMenu"
 contract = "その位置の項目がサブメニューならそのハンドル。サブメニューでない項目と範囲の外 (負も) は NULL (最後のエラーは変えない)。メニューでないハンドルは NULL と ERROR_INVALID_MENU_HANDLE。"
 unsupported = []
@@ -12485,6 +12541,13 @@ name = "GetSysColor"
 contract = "番号 0 から 30 は Windows 実機で測った色 (表は guest/dcstate.golden から build.rs が作る) を返し、最後のエラーは変えない。31 以上と負の番号は ERROR_INVALID_PARAMETER で 0。"
 unsupported = []
 verified = ["dcstate.golden: syscolor.00, syscolor.13, syscolor.30, syscolor.31, syscolor.35, syscolor.36, syscolor.ff, syscolor.negative"]
+
+[[api]]
+module = "user32"
+name = "GetSysColorBrush"
+contract = "色の番号ごとに同じ、消えないブラシ。表の外は NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["msgstate.golden: brush", "queuestat.golden: brushes"]
 
 [[api]]
 module = "user32"
@@ -12506,6 +12569,13 @@ name = "GetTopWindow"
 contract = "最初の子、無ければ最後のエラーを変えずに NULL。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL。"
 unsupported = ["User32Case::TopLevelSibling"]
 verified = ["wintree.golden: top"]
+
+[[api]]
+module = "user32"
+name = "GetUpdateRgn"
+contract = "領域のオブジェクトを更新の領域 (見えないウィンドウは空) にして種類を返す。bErase で消去の印があれば WM_ERASEBKGND を先に送る。領域でなければ NULLREGION、NULL は ERROR_INVALID_HANDLE で 0、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::OtherThreadsWindow", "User32Case::EraseBeforeFrame"]
+verified = ["validate.golden: hidden, empty, full, middle, region.bad_get, region.null_get, gone.get_region, null.get_region", "validatemore.golden: erase.read, erase.send, erase.again, erase.none, erase.unasked, erased"]
 
 [[api]]
 module = "user32"
@@ -12573,9 +12643,9 @@ verified = ["childproc.golden: proc.0x00000000, proc.0x00000001"]
 [[api]]
 module = "user32"
 name = "InSendMessageEx"
-contract = "別のスレッドから送られたメッセージを手続きで処理していなければ ISMEX_NOSEND (0)、SendNotifyMessageA で送られたものなら ISMEX_NOTIFY (2)。最後のエラーは変えない。"
-unsupported = ["User32Case::InSendMessageExReserved", "User32Case::InSendMessageExSend"]
-verified = ["notify.golden: proc"]
+contract = "別のスレッドから送られたメッセージを手続きで処理していなければ ISMEX_NOSEND (0)、SendMessageA で送られたものなら ISMEX_SEND (1)、SendNotifyMessageA で送られたものなら ISMEX_NOTIFY (2)。ReplyMessage で答えた後は ISMEX_REPLIED (8) も立つ。最後のエラーは変えない。"
+unsupported = ["User32Case::InSendMessageExReserved"]
+verified = ["notify.golden: proc", "queuestat.golden: sent.waiting, sent.handled, sent.after"]
 
 [[api]]
 module = "user32"
@@ -12625,6 +12695,13 @@ name = "InvalidateRect"
 contract = "hWnd が NULL なら何も起こさずに TRUE (呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。他は矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。見えない子と、動画を映す別のスレッドの子は何もせず TRUE。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::HiddenWindow", "User32Case::InvalidateParentOfChildren"]
 verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second", "invalall.golden: result, window, late", "ownedtool.golden: invalidate result"]
+
+[[api]]
+module = "user32"
+name = "InvalidateRgn"
+contract = "領域 (NULL はクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE。領域でなければ何も足さずに TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。覆われた見える子にも足す。"
+unsupported = ["User32Case::OtherThreadsWindow", "User32Case::InvalidateParentOfChildren"]
+verified = ["validate.golden: region.add, region.null_add, region.bad_add, gone.region, null.region", "validatemore.golden: tree.add, tree.win, tree.child"]
 
 [[api]]
 module = "user32"
@@ -12974,9 +13051,9 @@ verified = ["movewin.golden: move, move.again, move.other, rects", "fullwin.gold
 [[api]]
 module = "user32"
 name = "MsgWaitForMultipleObjects"
-contract = "別のスレッドから送られて手続きへまだ渡していないメッセージがあれば、待つ種類に関わらず WAIT_OBJECT_0 + nCount。最後の選び方の無い PeekMessageA の後に入った待つ種類の入力 (投函・入力・期限の来たタイマ) があれば、シグナルの対象より先に WAIT_OBJECT_0 + nCount (MsgWaitForMultipleObjects 自身は印を消さない)。fWaitAll が FALSE なら次にシグナルの対象の最も前の位置。TRUE なら全ての対象がシグナルで新しい入力もあるときだけ WAIT_OBJECT_0。期限が来れば WAIT_TIMEOUT。無いハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。"
-unsupported = ["User32Case::UnmeasuredWakeMask", "User32Case::TooManyWaitObjects", "User32Case::UnreadableWaitHandles", "User32Case::MsgWaitMutex", "User32Case::MsgWaitSection", "User32Case::DuplicateWaitObject", "User32Case::WaitAllWithoutObjects", "User32Case::WaitAllBlocking", "User32Case::PaintWake", "User32Case::UnmeasuredWakeAfterFilteredRetrieve"]
-verified = ["msgwait.golden: empty.0, empty.10, post.new, post.again, post.keyonly, post.peeked, post.drained, event.both, event.message, event.none, event.only, all.signal, all.both, all.message, sent.first, sent.again, sent.postonly, sent.peek, sent.exit, timer.fire, ff.empty, ff.post, ff.peeked, ff.timer, null.one"]
+contract = "別のスレッドから送られて手続きへまだ渡していないメッセージがあれば、待つ種類に関わらず WAIT_OBJECT_0 + nCount。待つ種類の新しい印 (投函・入力・期限の来たタイマ・描き直し。取り出しは、選んだ番号の範囲が及ぶ種類の印だけを降ろす) があれば、シグナルの対象より先に WAIT_OBJECT_0 + nCount (MsgWaitForMultipleObjects 自身は印を消さない)。fWaitAll が FALSE なら次にシグナルの対象の最も前の位置。TRUE なら全ての対象がシグナルで新しい入力もあるときだけ WAIT_OBJECT_0。期限が来れば WAIT_TIMEOUT。無いハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。"
+unsupported = ["User32Case::TooManyWaitObjects", "User32Case::UnreadableWaitHandles", "User32Case::MsgWaitMutex", "User32Case::MsgWaitSection", "User32Case::DuplicateWaitObject", "User32Case::WaitAllWithoutObjects", "User32Case::WaitAllBlocking"]
+verified = ["msgwait.golden: empty.0, empty.10, post.new, post.again, post.keyonly, post.peeked, post.drained, event.both, event.message, event.none, event.only, all.signal, all.both, all.message, sent.first, sent.again, sent.postonly, sent.peek, sent.exit, timer.fire, ff.empty, ff.post, ff.peeked, ff.timer, null.one", "queuestat.golden: bit, part.wait, mixed.first, mixed.second, paint.new, paint.peeked", "inputscan.golden: scan, turned, asked, mask"]
 
 [[api]]
 module = "user32"
@@ -13019,6 +13096,13 @@ name = "PostQuitMessage"
 contract = "呼んだスレッドの列に終了コードを置き、待っている GetMessageA を起こす。WM_QUIT は投函したメッセージが無いときに取り出される。"
 unsupported = []
 verified = ["window.golden: get.quit, get.quit.msg, get.quit.wparam"]
+
+[[api]]
+module = "user32"
+name = "PostThreadMessageA"
+contract = "このプロセスのスレッドの列へ、hwnd が NULL のメッセージを投函して TRUE。スレッドが無いか、まだ列を持たなければ ERROR_INVALID_THREAD_ID で FALSE。番号の範囲の外は ERROR_INVALID_PARAMETER、番地を持つメッセージは ERROR_MESSAGE_SYNC_ONLY で FALSE。捨てる番号は ERROR_INVALID_WINDOW_HANDLE で TRUE。"
+unsupported = ["User32Case::PostedHandleMessage", "User32Case::PostedPointer", "User32Case::PostedWideText"]
+verified = ["msgstate.golden: thread.self, thread.taken, thread.none, thread.zero, thread.high", "queuestat.golden: thread.without, thread.with, thread.got, thread.ended, thread.none_high, thread.pointer, thread.listbox, thread.char"]
 
 [[api]]
 module = "user32"
@@ -13137,6 +13221,13 @@ name = "RemovePropA"
 contract = "プロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外すと、在ったときだけグローバルのアトムの参照の数を一つ減らす。アトムで外しても参照の数は変えない。"
 unsupported = ["User32Case::MissingWindow", "User32Case::NameNotInTable", "User32Case::RemovePropOtherNameForm", "User32Case::PropertyAtomZero", "User32Case::IntAtomOrInvalidPropName", "Kernel32Case::AtomNameOver256Bytes", "Kernel32Case::NonAsciiAtomName", "Kernel32Case::NumericAtomNameWithoutHash", "Kernel32Case::UnmeasuredIntAtomName"]
 verified = ["atoms.golden: prop.remove, prop.remove.again, prop.remove.atom, prop.refs.removed, prop.refs.set_remove, prop.refs.atom_removed"]
+
+[[api]]
+module = "user32"
+name = "ReplyMessage"
+contract = "別のスレッドから送られたメッセージの手続きの中で、返る前に送り手へ答えて起こし、TRUE。手続きの戻り値は使わない。送られた手続きの外か、もう答えていれば FALSE。最後のエラーは変えない。"
+unsupported = ["User32Case::ReplyToNotify"]
+verified = ["msgstate.golden: outside.reply", "queuestat.golden: sent.handled, sent.result, sent.after"]
 
 [[api]]
 module = "user32"
@@ -13288,6 +13379,20 @@ verified = ["setmenu.golden: create.same result, create.rects window, same resul
 
 [[api]]
 module = "user32"
+name = "SetMenuDefaultItem"
+contract = "番号か位置の項目 (区切りを除く) だけを既定にして TRUE、-1 は外して TRUE。項目が無ければ何も変えずに FALSE。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE。"
+unsupported = ["User32Case::MarkMenuBarItem"]
+verified = ["menudefault.golden: id.first, position.last, child.second, popup, child.none, nested.id, separator, missing.id, missing.position, clear.position, again, clear.id, by.other, bad.set, gone.set"]
+
+[[api]]
+module = "user32"
+name = "SetMenuInfo"
+contract = "頼まれた欄 (MIM_APPLYTOSUBMENUS ならサブメニューも入れ子まで) を替えて TRUE。正しくない頭か知らない様式は ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で、何も変えずに FALSE。"
+unsupported = ["User32Case::MenuBarLook"]
+verified = ["menudefault.golden: write.one, write.deep, style, write.size, write.none, write.unknown, write.null, write.gone"]
+
+[[api]]
+module = "user32"
 name = "SetMenuItemBitmaps"
 contract = "番号か位置の項目 (区切りも) に、印の無いときの絵と印のあるときの絵を付けて TRUE (最後のエラーは変えない)。無い項目は FALSE と ERROR_MENU_ITEM_NOT_FOUND。MF_BYPOSITION の他の旗は見ない。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"
 unsupported = ["User32Case::MarkMenuBarItem", "User32Case::DestroyedMenu"]
@@ -13306,6 +13411,13 @@ name = "SetMenuItemInfoW"
 contract = "番号 (サブメニューの中を先に探す) か位置の項目の、頼まれた欄だけを書き換えて TRUE。外れた前のサブメニューは壊す。何も見せない項目は灰色で選べない区切りになる。最後のエラーは変えず、何も送らない。無い項目は FALSE と ERROR_MENU_ITEM_NOT_FOUND。cbSize が 44 と 48 でない MENUITEMINFO・知らない欄の旗・MIIM_TYPE と MIIM_STRING か MIIM_BITMAP か MIIM_FTYPE の組・知らない種類と状態のビット・メニューでないサブメニューは FALSE と ERROR_INVALID_PARAMETER で、何も変えない (メニューでないハンドルより先に答える)。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。名前は UTF-16。"
 unsupported = ["User32Case::UnreadableMenuItemInfo", "User32Case::ShortInfoBitmap", "User32Case::RightOrderItem", "User32Case::UnreadableOrLongName", "User32Case::ModifyMenuBarItem", "User32Case::SubmenuInsideItself", "User32Case::DestroyedMenu"]
 verified = ["menuwide.golden: info.name, info.string, info.none", "oncemenuitems.golden: sum, before, error"]
+
+[[api]]
+module = "user32"
+name = "SetMessageExtraInfo"
+contract = "呼んだスレッドの追加の語を替えて前の値を返す。最後のエラーは変えない。"
+unsupported = []
+verified = ["msgstate.golden: extra.set, extra.get, extra.again, extra.taken", "inputextra.golden: key.set"]
 
 [[api]]
 module = "user32"
@@ -13547,6 +13659,20 @@ verified = ["gui.golden: update, update.again, apart.update", "bootdlg.golden: u
 
 [[api]]
 module = "user32"
+name = "ValidateRect"
+contract = "矩形 (NULL はクライアントの全体、逆さの辺は入れ替える) を更新の領域から減らして TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = ["User32Case::OtherThreadsWindow", "User32Case::ValidateEveryWindow", "User32Case::InvalidateParentOfChildren"]
+verified = ["validate.golden: hidden.validate, empty.validate, middle, outside, upside, edge, all, gone.rect", "validatemore.golden: flat, bad.add, empty.add, child.parent_cut, child.cut"]
+
+[[api]]
+module = "user32"
+name = "ValidateRgn"
+contract = "領域 (NULL はクライアントの全体) を更新の領域から減らして TRUE。領域でなければ何も減らさず ERROR_INVALID_HANDLE で TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = ["User32Case::OtherThreadsWindow", "User32Case::InvalidateParentOfChildren"]
+verified = ["validate.golden: region.cut, region.null_cut, region.bad_cut, gone.region, null.region", "validatemore.golden: tree.cut, child.region_cut"]
+
+[[api]]
+module = "user32"
 name = "VkKeyScanA"
 contract = "char の字を打つ仮想キー (下位のバイト) と修飾 (1 Shift・2 Ctrl、次のバイト)。打てない字は -1。0x80 以上のバイトは打てない。最後のエラーは変えない。"
 unsupported = []
@@ -13584,7 +13710,7 @@ verified = ["winnls.golden: first.null.off, first.null.on, window.off, window.of
 module = "user32"
 name = "WaitMessage"
 contract = "最後の選び方の無い PeekMessageA の後に入った入力 (投函・入力・期限の来たタイマ・WM_QUIT) か、別のスレッドから送られて手続きへまだ渡していないメッセージがあればすぐに、無ければ入るまで待って TRUE。WaitMessage 自身は印を消さず、手続きも呼ばない。最後のエラーは変えない。"
-unsupported = ["User32Case::PaintWake", "User32Case::UnmeasuredWakeAfterFilteredRetrieve"]
+unsupported = []
 verified = ["waitmsg.golden: post.new, post.again, post.peeked, post.drained, timer.fire, sent, quit.new"]
 
 [[api]]

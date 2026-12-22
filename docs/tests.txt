@@ -221,6 +221,7 @@ sake win::user32::shared::tests::a_point_over_a_shown_child_finds_its_window
 sake win::user32::shared::tests::placing_a_window_carries_its_children
 sake win::user32::shared::tests::rows_outside_either_surface_are_refused
 sake win::user32::shared::tests::topmost_windows_stay_in_front
+sake win::user32::update::tests::an_update_is_new_once_until_it_empties
 sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake win::winmm::mcimovie::tests::a_motion_follows_the_clock
@@ -1588,6 +1589,12 @@ sake::guests infostyle::any_working_host_matches_windows
 sake::guests infostyle::the_default_host_matches_windows
 sake::guests input::any_working_host_matches_windows
 sake::guests input::the_default_host_matches_windows
+sake::guests inputextra::any_working_host_matches_windows
+sake::guests inputextra::the_default_host_matches_windows
+sake::guests inputscan::any_working_host_matches_windows
+sake::guests inputscan::the_default_host_matches_windows
+sake::guests inputstate::any_working_host_matches_windows
+sake::guests inputstate::the_default_host_matches_windows
 sake::guests insertmenu::any_working_host_matches_windows
 sake::guests insertmenu::the_default_host_matches_windows
 sake::guests invalall::any_working_host_matches_windows
@@ -1681,6 +1688,8 @@ sake::guests menu_matches_japanese_windows
 sake::guests menuchange::any_working_host_matches_windows
 sake::guests menuchange::the_default_host_matches_windows
 sake::guests menuchars_matches_japanese_windows
+sake::guests menudefault::any_working_host_matches_windows
+sake::guests menudefault::the_default_host_matches_windows
 sake::guests menuedit::any_working_host_matches_windows
 sake::guests menuedit::the_default_host_matches_windows
 sake::guests menufields::any_working_host_matches_windows
@@ -1769,6 +1778,8 @@ sake::guests movewin::any_working_host_matches_windows
 sake::guests movewin::the_default_host_matches_windows
 sake::guests msgfilter::any_working_host_matches_windows
 sake::guests msgfilter::the_default_host_matches_windows
+sake::guests msgstate::any_working_host_matches_windows
+sake::guests msgstate::the_default_host_matches_windows
 sake::guests msgtime::any_working_host_matches_windows
 sake::guests msgtime::the_default_host_matches_windows
 sake::guests msgunassigned::any_working_host_matches_windows
@@ -1904,6 +1915,8 @@ sake::guests procid::any_working_host_matches_windows
 sake::guests procid::the_default_host_matches_windows
 sake::guests profile::any_working_host_matches_windows
 sake::guests profile::the_default_host_matches_windows
+sake::guests queuestat::any_working_host_matches_windows
+sake::guests queuestat::the_default_host_matches_windows
 sake::guests quitqueue::any_working_host_matches_windows
 sake::guests quitqueue::the_default_host_matches_windows
 sake::guests rdtsc::any_working_host_matches_windows
@@ -2107,6 +2120,10 @@ sake::guests uxtheme::any_working_host_matches_windows
 sake::guests uxtheme::the_default_host_matches_windows
 sake::guests uxthemev6::any_working_host_matches_windows
 sake::guests uxthemev6::the_default_host_matches_windows
+sake::guests validate::any_working_host_matches_windows
+sake::guests validate::the_default_host_matches_windows
+sake::guests validatemore::any_working_host_matches_windows
+sake::guests validatemore::the_default_host_matches_windows
 sake::guests valloctop::any_working_host_matches_windows
 sake::guests valloctop::the_default_host_matches_windows
 sake::guests vclform::any_working_host_matches_windows

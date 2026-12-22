@@ -215,7 +215,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         extra: vec![0; crate::guest::host_len(extra)],
         life: Life::Creating,
         visible: false,
-        update: crate::win::gdi32::surface::Region::default(),
+        update: super::update::Update::default(),
         erase: false,
         unerased: false,
         canvas: super::canvas::Canvas::default(),

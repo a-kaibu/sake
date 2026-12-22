@@ -474,6 +474,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(evidence::GUEST_BIN, |text| text.replace("dir.join(format!(\"{}.exe\", guest.name))", "dir.join(format!(\"{}.dat\", guest.name))")),
             |repo| repo.edit("guest/track.c", |text| text.replace("    line(\"last_input\", take_last_input());\n", "")),
             |repo| repo.edit("guest/threadinfo.c", |text| text.replace("    put_hex(take_last_input());\n", "")),
+            |repo| repo.edit("guest/threadinfo.c", |text| text.replace("    put_hex((DWORD)SetForegroundWindow(tree[LONE]));\n", "")),
         ],
     },
 ];

@@ -124,6 +124,8 @@ pub struct Queued {
     pub message: Message,
     /// 種類。
     pub kind: Kind,
+    /// SendInput の dwExtraInfo (装置からの入力は 0。GetMessageExtraInfo が答える)。
+    pub extra: u32,
 }
 
 /// 二度押しの判定のための、最後に押したボタン。
@@ -148,6 +150,8 @@ pub struct Desktop {
     pub home: Screen,
     /// カーソルの位置 (画面の座標)。
     pub cursor: Point,
+    /// 今入れている SendInput の入力の dwExtraInfo (装置からの入力の間は 0)。
+    pub injected: u32,
     /// 非同期のキーの状態。
     pub keys: Keys,
     /// 走査コードごとのキーの最後の出来事 (DirectInput が読む)。
@@ -210,6 +214,7 @@ impl Desktop {
             screen,
             home: screen,
             cursor: centre(screen),
+            injected: 0,
             keys: Keys::default(),
             scans: scans::Scans::default(),
             pointer: pointer::Pointer::new(centre(screen)),
@@ -370,7 +375,7 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
     let pt = user.desktop.cursor;
     let time = TickCount::at(env.kernel.now());
     let serial = user.desktop.take_serial();
-    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind };
+    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind, extra: if kind == Kind::Leave { 0 } else { user.desktop.injected } };
     super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
     queue.push_input(entry);
@@ -663,7 +668,7 @@ pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>)
     let thread = user.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?.thread;
     super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
-    queue.incoming.extend(steps);
+    queue.receive(steps);
     let wake = queue.wake;
     super::msg::signal_from(env, thread, wake)
 }

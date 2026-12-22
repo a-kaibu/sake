@@ -32,7 +32,7 @@ pub const MFS_CHECKED: u32 = 0x0008;
 /// 項目の状態の、強調。
 const MFS_HILITE: u32 = 0x0080;
 /// 項目の状態の、既定の項目。
-const MFS_DEFAULT: u32 = 0x1000;
+pub const MFS_DEFAULT: u32 = 0x1000;
 /// 項目の状態の全て。
 const STATES: u32 = MFS_GRAYED | MFS_DISABLED | MFS_CHECKED | MFS_HILITE | MFS_DEFAULT;
 /// GetMenuState の、サブメニューの項目 (MF_POPUP)。

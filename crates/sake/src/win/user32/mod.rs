@@ -56,6 +56,7 @@ pub mod retrieve;
 pub mod seq;
 mod queue;
 mod changes;
+mod msgstate;
 pub(crate) mod msgwait;
 pub(crate) mod filter;
 pub(crate) mod ghosting;
@@ -92,6 +93,8 @@ mod richedit;
 mod timers;
 pub use self::timers::Timer;
 mod uncover;
+mod validate;
+pub mod update;
 pub use self::class::{ClassEncoding, class_key};
 pub use self::message::{Filter, Message, Target, TickCount};
 
@@ -209,7 +212,7 @@ pub struct Window {
     /// 見えるか (WS_VISIBLE)。
     pub visible: bool,
     /// 更新の領域 (クライアントの座標)。空でなければ WM_PAINT を作る。
-    pub update: crate::win::gdi32::surface::Region,
+    pub update: update::Update,
     /// 次の BeginPaint が WM_ERASEBKGND を送るか (InvalidateRect の bErase、見せたとき)。
     pub erase: bool,
     /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
@@ -559,7 +562,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 55] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 58] = [
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
@@ -600,6 +603,9 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 55] = [
     &menu::edit::APIS,
     &menu::info::APIS,
     &menu::marks::APIS,
+    &menu::whole::APIS,
+    &msgstate::APIS,
+    &validate::APIS,
     &menu::names::APIS,
     &menu::resource::APIS,
     &menu::rect::APIS,

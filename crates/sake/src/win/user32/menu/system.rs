@@ -28,7 +28,7 @@ use crate::win::user32::Hwnd;
 use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
 use crate::win::user32::menu::state::{HIGH_FLAGS, MF_BYPOSITION, find};
 use crate::win::user32::menu::item::{Fields, Item, Kind};
-use crate::win::user32::menu::{Bar, Menu, Menus};
+use crate::win::user32::menu::{Menu, Menus};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -146,10 +146,10 @@ const _: () = assert!(size_of::<Option<SystemMenu>>() == size_of::<[u32; 2]>());
 #[flux_rs::spec(fn(&mut Menus) -> Option<SystemMenu>)]
 fn insert_system_menu(menus: &mut Menus) -> Option<SystemMenu> {
     let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
-    let menu = menus.insert(Menu { items, bar: Bar::default() })?;
+    let menu = menus.insert(Menu { items, ..Menu::default() })?;
     let handle = NonZeroU32::new(menu)?;
     let popup = Item { id: menu, sub: Some(menu), ..Item::default() };
-    let bar = menus.insert(Menu { items: vec![popup], bar: Bar::default() })?;
+    let bar = menus.insert(Menu { items: vec![popup], ..Menu::default() })?;
     Some(SystemMenu { menu: handle, bar })
 }
 
