@@ -509,11 +509,8 @@ unsupported = [
     "Gdi32Case::PixelOutsideColorTable",
     "Gdi32Case::DibEmptyColorTable",
     "Gdi32Case::RopWithHollowBrush",
-    "Gdi32Case::HatchBrushToMono",
     "Gdi32Case::BitmapBrushToMono",
     "Gdi32Case::PaletteBackgroundColor",
-    "Gdi32Case::NonGrayBrushToMono",
-    "Gdi32Case::UnmeasuredGrayBrushToMono",
     "Gdi32Case::MonoColorBlt",
 ]
 verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows"]
@@ -1419,7 +1416,6 @@ unsupported = [
     "Gdi32Case::NotBrush",
     "User32Case::UnreadableRect",
     "Gdi32Case::RopWithHollowBrush",
-    "Gdi32Case::HatchBrushToMono",
     "Gdi32Case::BitmapBrushToMono",
     "Gdi32Case::PaletteBackgroundColor",
     "Gdi32Case::DibEmptyColorTable",
@@ -5174,13 +5170,10 @@ unsupported = [
     "Gdi32Case::RopWithSource",
     "Gdi32Case::DibEmptyColorTable",
     "Gdi32Case::RopWithHollowBrush",
-    "Gdi32Case::HatchBrushToMono",
     "Gdi32Case::BitmapBrushToMono",
     "Gdi32Case::PaletteBackgroundColor",
-    "Gdi32Case::NonGrayBrushToMono",
-    "Gdi32Case::UnmeasuredGrayBrushToMono",
 ]
-verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert"]
+verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert, sm.g03, sm.g40, sm.g80, sm.gfc, sm.red, sm.green, sm.blue, hm.horz_red, hm.horz_green, hm.cross_white"]
 
 [[api]]
 module = "gdi32"

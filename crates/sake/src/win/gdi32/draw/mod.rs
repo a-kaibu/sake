@@ -235,12 +235,11 @@ fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32
     Ok(Area::at(left, top, i64::from(width).abs(), i64::from(height).abs()))
 }
 
-/// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値) か、
-/// 網かけのブラシ (8 ごとの並び。ブラシの原点だけずれる)。
+/// ブラシの模様: 一色か、網かけのブラシ (8 ごとの並び。ブラシの原点だけずれる) か。
+/// 白黒のビットマップへの単色のブラシは輝度の 8x8 ディザで Dib に化ける。
 #[derive(Clone)]
 pub(in crate::win::gdi32) enum Pattern {
     Solid(u32),
-    Checker([u32; 2]),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
     Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
     /// ビットマップの模様 (8x8 の生の値・ブラシの原点)。
@@ -256,7 +255,6 @@ impl Pattern {
     pub(crate) fn at(&self, x: u32, y: u32) -> u32 {
         match self {
             Pattern::Solid(value) => *value,
-            Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { *even } else { *odd },
             Pattern::Hatch { fore, back, style, origin } => {
                 // 実機 (guest/gdihatch.golden): 横は y≡3、縦は x≡4、ななめは x%8=y%8 と x%8+y%8=7。原点の分だけ引く。
                 let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
@@ -285,7 +283,7 @@ impl Pattern {
 /// ブラシの色の、DIB の形式での模様。
 ///
 /// # 契約
-/// - 拒む: 中空のブラシか、色表が空の 8 ビット以下の DIB、`device::mono_brush` の拒む色なら `End`
+/// - 拒む: 中空のブラシか、色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号) の一色。白黒の装置のビットマップは `device::mono_brush` の網かけ
 /// - 失敗: 何も変えない
 pub(in crate::win::gdi32) fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attributes) -> Result<Pattern, End> {
@@ -295,8 +293,13 @@ pub(in crate::win::gdi32) fn pattern(api: &'static str, brush: Brush, pixels: &P
     match brush {
         Brush::Solid(color) => {
             if mono {
-                let [even, odd] = device::mono_brush(api, color)?;
-                Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
+                // 実機: 単色のブラシは輝度の 8x8 ディザ (device::mono_brush — smg 掃引で較正)。
+                // 装置の座標に据えつけで、ブラシの原点は効かない (塊のブラシに原点は無い)。
+                let mut cells = [0u32; 64];
+                for (cell, color) in cells.iter_mut().zip(device::mono_brush(color).iter()) {
+                    *cell = raw(*color)?;
+                }
+                Ok(Pattern::Dib { cells: Box::new(cells), origin: [0, 0] })
             } else {
                 Ok(Pattern::Solid(color_of(color)?))
             }
@@ -304,7 +307,12 @@ pub(in crate::win::gdi32) fn pattern(api: &'static str, brush: Brush, pixels: &P
         Brush::Hollow => Err(unsupported(api, Gdi32Case::RopWithHollowBrush)),
         Brush::Hatch(color, style) => {
             if mono {
-                return Err(unsupported(api, Gdi32Case::HatchBrushToMono));
+                // 実機 (membad プローブの hm 系列): 白黒でも網かけは描ける — 前景と背景は
+                // 赤・緑・青の平均の明るさが 0x80 以上なら白、他は黒。
+                // 赤・緑・青の線は全部黒 (hm.horz_red/diag_blue/cross_green)。
+                let snap = |c: Rgb| if (u32::from(c.red).wrapping_add(u32::from(c.green)).wrapping_add(u32::from(c.blue))) / 3 >= 0x80 { device::WHITE } else { device::BLACK };
+                let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, Gdi32Case::PaletteBackgroundColor))?;
+                return Ok(Pattern::Hatch { fore: raw(snap(color))?, back: raw(snap(back))?, style, origin: attributes.brush_origin });
             }
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
             let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, Gdi32Case::PaletteBackgroundColor))?;
@@ -312,6 +320,8 @@ pub(in crate::win::gdi32) fn pattern(api: &'static str, brush: Brush, pixels: &P
         }
         Brush::Dib(pattern) => {
             if mono {
+                // 実機 (devbitmap プローブの bmbrush.mono): 画素ごとの snap ではなく halftone の
+                // パイプラインでディザされる (緑の行が 5555/baba の網かけ) — 別の大きい機構。
                 return Err(unsupported(api, Gdi32Case::BitmapBrushToMono));
             }
             let mut cells = [0u32; 64];

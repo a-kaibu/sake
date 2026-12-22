@@ -39,6 +39,7 @@ IMPORT DWORD WINAPI SetPixel(HANDLE dc, int x, int y, DWORD color);
 IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
 IMPORT BOOL WINAPI PatBlt(HANDLE dc, int x, int y, int width, int height, DWORD rop);
 IMPORT HANDLE WINAPI CreateSolidBrush(DWORD color);
+IMPORT HANDLE WINAPI CreateHatchBrush(int style, DWORD color);
 
 #define MARK 1234u
 
@@ -141,6 +142,29 @@ static void pixel(const char *name, HANDLE dc, int x, int y, DWORD color) {
     put("\r\n");
 }
 
+/* 16x16 の白黒のビットマップにブラシで塗って、生のビット (行ごとに 2 バイト・MSB が左) を書く。 */
+static void sweep(const char *name, HANDLE dc, HANDLE bitmap, HANDLE brush) {
+    unsigned char bits[32];
+    char hex[3];
+    static const char hexd[] = "0123456789abcdef";
+    int i;
+    HANDLE old = SelectObject(dc, brush);
+    hex[2] = 0;
+    SetLastError(MARK);
+    PatBlt(dc, 0, 0, 16, 16, PATCOPY);
+    SelectObject(dc, old);
+    memset(bits, 0, sizeof(bits));
+    GetBitmapBits(bitmap, 32, bits);
+    put(name);
+    put("=");
+    for (i = 0; i < 32; i++) {
+        hex[0] = hexd[(bits[i] >> 4) & 15];
+        hex[1] = hexd[bits[i] & 15];
+        put(hex);
+    }
+    put("\r\n");
+}
+
 void entry(void) {
     HANDLE screen;
     HANDLE memory;
@@ -235,6 +259,37 @@ void entry(void) {
         SelectObject(memory, old_brush);
         DeleteObject(gray);
         DeleteObject(dark);
+    }
+
+    /* 単色ブラシの秩序ディザの掃引: 16x16 の白黒に塗って生のビットを写す。
+       灰色の境界 (02・03・07・fc) と原色 (輝度の重みづけの判別) を抑える。 */
+    {
+        HANDLE mono16 = CreateBitmap(16, 16, 1, 1, NULL);
+        HANDLE prev16 = SelectObject(memory, mono16);
+        HANDLE brush;
+        brush = CreateSolidBrush(0x000000u); sweep("sm.black", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0x020202u); sweep("sm.g02", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0x030303u); sweep("sm.g03", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0x070707u); sweep("sm.g07", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0x404040u); sweep("sm.g40", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0x7f7f7fu); sweep("sm.g7f", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0x808080u); sweep("sm.g80", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0xc0c0c0u); sweep("sm.gc0", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0xfcfcfcu); sweep("sm.gfc", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0xffffffu); sweep("sm.white", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0x0000ffu); sweep("sm.red", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0x00ff00u); sweep("sm.green", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0xff0000u); sweep("sm.blue", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0x00ffffu); sweep("sm.yellow", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateSolidBrush(0xff00ffu); sweep("sm.magenta", memory, mono16, brush); DeleteObject(brush);
+
+        /* 網かけのブラシ: 前景は平均の明るさで snap される (ディザにならない)。 */
+        brush = CreateHatchBrush(0, 0x0000ffu); sweep("hm.horz_red", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateHatchBrush(0, 0x00ff00u); sweep("hm.horz_green", memory, mono16, brush); DeleteObject(brush);
+        brush = CreateHatchBrush(4, 0xffffffu); sweep("hm.cross_white", memory, mono16, brush); DeleteObject(brush);
+
+        SelectObject(memory, prev16);
+        DeleteObject(mono16);
     }
     SelectObject(memory, previous);
     DeleteObject(mono);
