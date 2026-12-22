@@ -4,7 +4,7 @@
  * - family.N 地域="名前"...: 家族の順の名前。
  * - font.N.M w= st= sy= sim= sym= m=...: 家族の書体の太さ・幅・傾き・模倣・記号か・寸法 (設計の単位の 10 語)。
  * - face.N.M 地域="名前"...: 書体の名前。
- * - file.N.M type= index= glyphs= path=: 書体のファイル。
+ * - file.N.M type= index= glyphs= path=: 書体のファイル。配布物 (WINDOWSAPPS) の中のファイルは、版で変わる置き場所を除いた名前。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -64,6 +64,30 @@ static BOOL own_font(void *family) {
     return 1;
 }
 
+/* 道筋が Windows Terminal のような配布物 (WINDOWSAPPS) の中か。置き場所の名前に配布物の版が入り、機械の更新ごとに変わる。 */
+static BOOL in_package(void) {
+    static const char APPS[] = "\\WINDOWSAPPS\\";
+    DWORD i, k;
+    for (i = 0; text[i] != 0; i++) {
+        for (k = 0; APPS[k] != 0 && text[i + k] == (WCHAR)APPS[k]; k++) {
+        }
+        if (APPS[k] == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+static const WCHAR *file_name(void) {
+    const WCHAR *name = text;
+    DWORD i;
+    for (i = 0; text[i] != 0; i++) {
+        if (text[i] == '\\') {
+            name = &text[i + 1];
+        }
+    }
+    return name;
+}
+
 static void put_file(DWORD n, DWORD m, void *font) {
     void *face = NULL;
     HRESULT hr = SLOT(font, 13, OUTFN)(font, &face);
@@ -81,7 +105,7 @@ static void put_file(DWORD n, DWORD m, void *font) {
     add_field(" glyphs=", SLOT(face, 9, GETFN)(face) & 0xFFFFu);
     read_path(face);
     add(" path=");
-    add_wide(text);
+    add_wide(in_package() ? file_name() : text);
     release(face);
     flush();
 }
