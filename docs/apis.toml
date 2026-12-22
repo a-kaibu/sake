@@ -3715,6 +3715,16 @@ verified = ["dinput5.golden: keyboard, mouse, device.bad_guid"]
 
 [[api]]
 module = "dinput"
+name = "IDirectInput::EnumDevices"
+contract = "つながったジョイスティック (DIDEVTYPE_JOYSTICK と DIEDFL_ATTACHEDONLY) は無いので、呼び返しを呼ばずに DI_OK で最後のエラーは 0。呼び返しが NULL か知らない旗は DIERR_INVALIDPARAM で最後のエラーは変えない。 @test(sake::guests dinputwheel::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotInput",
+    "Dinput8Case::OtherEnumeration",
+]
+verified = ["dinputwheel.golden: enum.joystick, enum.joystick.no_callback, enum.joystick.bad_flags"]
+
+[[api]]
+module = "dinput"
 name = "IDirectInput::QueryInterface"
 contract = "自分の三つの版の IID (A・W) と IUnknown の照会は面ごとに決まったポインタを書いて参照を増やし S_OK。三つの版は同じポインタで、A と W と IUnknown は互いに別。参照の数は一つ。他の IID は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
 unsupported = [
@@ -3753,11 +3763,12 @@ verified = ["dinput5.golden: mouse.query.a"]
 [[api]]
 module = "dinput"
 name = "IDirectInputDevice::GetDeviceState"
-contract = "キーボードは、取得してから届いたキーの出来事だけで押しているキーの番号のバイトを 0x80 にした 256 バイト。マウスは、前に読んでから (読んでいなければ取得してから) の動きと回転の 4 バイトずつと、取得してから押したままの左・右・中のボタンの 0x80 の 16 バイト。書いて DI_OK。SetCursorPos は動きに入らない。取得していなければ DIERR_NOTACQUIRED、前面を失った後は DIERR_INPUTLOST、違う大きさは DIERR_INVALIDPARAM で、どれも何も書かない。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+contract = "キーボードは、取得してから届いたキーの出来事だけで押しているキーの番号のバイトを 0x80 にした 256 バイト。マウスは、前に読んでから (読んでいなければ取得してから) の動きと回転の 4 バイトずつと、取得してから押したままの左・右・中のボタンの 0x80 の 16 バイト。軸を一つだけ持つ形式は、その軸の動きだけを置いた 4 か 8 バイト。書いて DI_OK。SetCursorPos は動きに入らない。取得していなければ DIERR_NOTACQUIRED、前面を失った後は DIERR_INPUTLOST、違う大きさは DIERR_INVALIDPARAM で、どれも何も書かない。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
+    "Dinput8Case::OtherDataFormat",
 ]
-verified = ["dinput5.golden: mouse.fresh.state, hidden.mouse.state, hidden.keyboard.state, front.mouse.state.before, front.mouse.state, front.mouse.state.15, front.mouse.state.20, move, move.again, move.twice, wheel, wheel.again, left.down, left.held, left.up, right.down, right.up, cursor_pos, front.mouse.state.after, front.mouse.reacquired, held.state, held.up, front.keyboard.state"]
+verified = ["dinput5.golden: mouse.fresh.state, hidden.mouse.state, hidden.keyboard.state, front.mouse.state.before, front.mouse.state, front.mouse.state.15, front.mouse.state.20, move, move.again, move.twice, wheel, wheel.again, left.down, left.held, left.up, right.down, right.up, cursor_pos, front.mouse.state.after, front.mouse.reacquired, held.state, held.up, front.keyboard.state", "dinputwheel.golden: state.first, wheel.up, wheel.up.again, wheel.down.twice, state.0, state.3, state.8, state.after_bad, moved, pressed, other.x, other.y, other.late"]
 
 [[api]]
 module = "dinput"
@@ -3781,24 +3792,23 @@ verified = ["dinput5.golden: keyboard.release, mouse.release"]
 [[api]]
 module = "dinput"
 name = "IDirectInputDevice::SetCooperativeLevel"
-contract = "DISCL_NONEXCLUSIVE と、DISCL_FOREGROUND か DISCL_BACKGROUND の組を据えて DI_OK。それぞれの二つの旗のちょうど一つでなければ DIERR_INVALIDPARAM、DISCL_EXCLUSIVE | DISCL_BACKGROUND は E_NOTIMPL、DISCL_FOREGROUND の NULL のウィンドウは E_HANDLE、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+contract = "DISCL_NONEXCLUSIVE と、DISCL_FOREGROUND か DISCL_BACKGROUND の組を据えて DI_OK。それぞれの二つの旗のちょうど一つでなければ DIERR_INVALIDPARAM、DISCL_EXCLUSIVE | DISCL_BACKGROUND は E_NOTIMPL、DISCL_FOREGROUND の NULL のウィンドウと、どちらの組でも子ウィンドウは E_HANDLE、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
     "Dinput8Case::OtherCooperativeFlags",
     "Dinput8Case::MissingWindow",
-    "Dinput8Case::WindowNotTop",
 ]
-verified = ["dinput5.golden: mouse.coop, keyboard.coop, front.mouse.coop"]
+verified = ["dinput5.golden: mouse.coop, keyboard.coop, front.mouse.coop", "dinputwheel.golden: coop.owned, coop.child, coop.child.background, other.coop"]
 
 [[api]]
 module = "dinput"
 name = "IDirectInputDevice::SetDataFormat"
-contract = "キーボードは c_dfDIKeyboard、マウスは c_dfDIMouse を据えて DI_OK。構造体の大きさが 24 でないかデータの大きさが 4 の倍数でなければ DIERR_INVALIDPARAM、NULL は E_POINTER、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+contract = "キーボードは c_dfDIKeyboard、マウスは c_dfDIMouse か、X・Y・Z の軸を一つだけ 4 バイトの全体か 8 バイトの後ろの半分に置く形式を据えて DI_OK。データの外の置き場と、マウスに無い必須のオブジェクトは DIERR_INVALIDPARAM。構造体の大きさが 24 でないかデータの大きさが 4 の倍数でなければ DIERR_INVALIDPARAM、NULL は E_POINTER、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
     "Dinput8Case::OtherDataFormat",
 ]
-verified = ["dinput5.golden: mouse.format, mouse.format.bad_size, mouse.format.null, keyboard.format, front.mouse.format"]
+verified = ["dinput5.golden: mouse.format, mouse.format.bad_size, mouse.format.null, keyboard.format, front.mouse.format", "dinputwheel.golden: format.wheel, format.wheel.required, format.wheel.optional, format.wheel.short, format.wheel.zero, format.wheel.outside, format.wheel.button, format.key.required, format.key.optional, other.format.x, other.format.y, other.format.late, acquired.format"]
 
 [[api]]
 module = "dinput"
@@ -3892,6 +3902,7 @@ name = "IDirectInputDevice8::GetDeviceState"
 contract = "取得してから届いたキーの出来事だけで、押しているキーの番号 (DIK_*) のバイトを 0x80 にした 256 バイトを書いて DI_OK。取得の前から押しているキーは出ない。取得していなければ DIERR_NOTACQUIRED、DISCL_FOREGROUND のウィンドウに WM_ACTIVATE (WA_INACTIVE) が届いて前面を失った後は次の取得か解放まで DIERR_INPUTLOST、256 でない大きさは DIERR_INVALIDPARAM で、どれも何も書かない。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
+    "Dinput8Case::OtherDataFormat",
 ]
 verified = ["dinput8.golden: fresh.state, nocoop.state, trial.state, trial.state.again, trial.state.255, background.state.before, background.state, background.state.255, background.state.257, background.state.0, background.state.after", "dinputfg.golden: before.state, idle.state, escape, one, a, return, left_control, left_shift, right_shift, right_control, space, f5, f24, numpad_8, numpad_enter, up, left, right, down, delete, num_lock, pause, caps_lock, vk_without_scan, released.state, two.state, held.state.unacquired, held.state, held.state.later, lost.state.unpumped, lost.state.ncactivate, lost.state.activate, lost.state, lost.state.again, lost.state.later, return.state, return.state.acquired, fourth.state", "dinputscan.golden: same.plain, same.extended"]
 
@@ -3922,7 +3933,6 @@ unsupported = [
     "Dinput8Case::NotDevice",
     "Dinput8Case::OtherCooperativeFlags",
     "Dinput8Case::MissingWindow",
-    "Dinput8Case::WindowNotTop",
 ]
 verified = ["dinput8.golden: coop.0, coop.nonexclusive, coop.foreground, coop.both_exclusive, coop.both_ground, coop.exclusive_background, coop.no_window, coop.no_window_background, coop.trial, coop.background, background.coop, background.coop.bad, background.coop.no_window"]
 
