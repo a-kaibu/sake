@@ -815,5 +815,25 @@ const fn compatibility_answer(value: u32) -> Option<WinError> {
     if value == LOW_FRAGMENTATION { None } else { Some(WinError::GEN_FAILURE) }
 }
 
+/// プロセスのヒープの使っているブロック `start` を、呼び出しの文脈なしに解放する (スレッドの終わりの後始末)。
+///
+/// # 契約
+/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
+/// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
+/// - 変える: kernel32
+///
+/// 篩型で絞らない: 番地はどの値でも (ブロックでなければ何もしない)
+#[flux_rs::spec(fn(&mut Kernel32, u32) -> bool)]
+pub(in crate::win) fn free_process_block(kernel32: &mut Kernel32, start: u32) -> bool {
+    kernel32.heaps.process.free(start)
+}
+
 #[cfg(kani)]
 mod proofs;
+
+/// 試験のための、使っているブロック一つ (先頭 `start`、`size` バイト) だけのプロセスのヒープ。
+#[cfg(test)]
+pub(in crate::win) fn one_process_block(kernel32: &mut Kernel32, start: u32, size: u32) {
+    let size = Requested(size);
+    kernel32.heaps.process.used.insert(start, Block { size, capacity: Capacity::of(size).unwrap() });
+}
