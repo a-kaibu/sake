@@ -1,0 +1,290 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: cryptenc
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > cryptenc.exe
+          H4sIAF5MKmsC/+0ZfVRUVf4ODDAg8EZXN2rJhuW5S2b0HjMM8z0DMohJNomAZ1OLFBuQRhveGJbrDj1IHiN97NEtTx/H9LSn1d3S7PDlShDuCqFlWCbQKXPb
+          esSuH2kgUsz+7nszOMCMufvn5uXcee/+7u/3u7/ve9/lnt9UIglCSIomNgv68VYJPf62lnj0dvSxpCZJ3rGkpfbSCsV657qHncWPKFYVOxzrGMVDJQqny6Eo
+          dSiy781XPLJudUkqiZDNilCeRIpu380O+/mdRmGSaZJ4hGbAQOYDyn3dLxV+D0Mo0gfxP9GDV5UIR5YaAVHuYyC/ysrfZtIIGa6lnA2hy2CYyxRCiej6GwN8
+          yWvMpzIllQw8P/frNWOq8RWgTapzdTFTjNAdoCuifDg/n+IjS6qIhuQyn9Mw/i1T8NpSnSXl61aJOmHdBLzEKXhZ6Eb7SbWC/KJC9l+ysu+8s2ppC9ots1gQ
+          3VW/lJRyMfctKZtu/5iyIJt31rMw2dTm9Xr3S2pr8wDJ3R5lcV2ih+g2z7waAyBxUtJjqJkHbwc/AjzuAnfFewAPC/jtEGzsYRnbIXXxHilpYS9LXV057Jjc
+          1U4PcRdawkEQ/jSkMsDiXWebcay3RGNgNwCbI/BwOh7+FQ9jx2f/AkN6aJ+E7p9/COcI7QUhmnfCmnRPYX5ZON8XjReObT7kByH+iAii+9nRmKYiICKy/oZO
+          7YoElZoR/LTEwo+A+bKIOZ8djXf1DElJSRM22EGcQNxnru2w6Kux2RZk9IL4rhj+bgIhAVCfK+Hi8Mvf3XL4dXlUh/JgfUErro87f4KvaWPis9h2KXtF5jrX
+          gjOXu8C/Fu+j9zMciQ/OUMFdoHvKIuxDwJTXSQTTLmC9cURNOdid7mrFZeAdrEb9nb8FHKKhvbRtL8Da+Wj29Fi91MJ1p3RwnS179+zZM3xmn9c9Gu6M//Ab
+          9gzMLRk+VZcdgWqjMhdYF7sO00PvPIM9GiXI2ILrcpm0iD+MhFV9kPwi/kAgILcszv4cFu7lQKi8LNy+B0O3BEJtZRb7Ngx9NBCakG9/GgOXi0AhLNx0Vyae
+          ywQ+LJ40i5PNX+MBNmLZXO8sN8Sp7YhUKMF0W657k0SC6i0S1xB3pgwtsd3nTccRLsbzsg4x+g3cCc8mcqmHIW1cLBndfaigABPX55EKIRoKbKDh3Bi8mhyA
+          M0Ug3YbBRSK4qW3M6z3i3pppQcnQ2Dap60KT+wcMw45Lhj8RZgF/1ZeTFDcgcLHZcS4Bn24h2OQeK+KyyViPVQqPeR6rDB7yAHyB3mbH6wBRXyCRTCSSeh6R
+          TQijt2KDh9EauidLiElPIsmdChqUvbwciOtmV/cLDJh5OX6mK6YwrX0BM62bnVPdz3W6PhkM49qrRgTsafxdgO0RsOozJbsFEaowduq4CMvJedzloDKM8Fun
+          TUqM09OCa2T0gMc8S0nSy5ApvEQwjnQC5R9DUN4FlLFcH9DJ+S7ZVDpHCDpFqxn8ob1IZF2kvffWbbkHXGRIZuKIhk6+ENZfoB1zDWCp6DY9BA5RMwDoME7Q
+          5pEkxJyUqDkjQhIBktKMo9Z1ExZGmUfK6NHobniX0wPRvcS29qF2CXMb0bgNYe8TDftw5KzRfgszFiMOC9dng9MtdJf43iOIOxgPCMIbUa0C8AFFK8Sk16/W
+          8zE+tUTnWQTX1L2CS36Oqw+WngnWTACrJPIHoqZaZVlMaGvKuCsF/GaRSHS9GA0eFQkBMTsmeEAo6C52LIzY3i75gKhmwRitWBntMJE1THuJxmozVn0NezmZ
+          WU00dlaN4KOrM2//nIOQfd4A2eS1sSTfDA6oiyVFBWsDFPTUgoLzXR8RjVsFhi04BPk5gD4ow557KQp7btj1tEB6IK51LMBmq6KD2mxYtBmfLUSdYeUD96/o
+          oLuwiweyx3BVHjDCQ6w3Gu4T7n363/U46HvFYlJQWMR3RojZPF9IY9YbfgSSWoiIBHZsGnfxsZ81JYHdiN2niN+34YSHHLvoAVQLDEhuOZnC/hAPUzEw5Yqr
+          t0boYY54qgM2330S2Bivt0bhrY7RQKFLEGXzl6gUn3zZZAIsOBOeibg6wVOBa1br+2CCQXUAna9KqX6ErhvoJsQVPvsHiyunUCugZoQsV8VRYrli5gr04+Xq
+          jahgTsO1yvWpnykug6FKUHTUpBK0Iiq4iKnjIvJBWQ3wrZGTWM2ICl3NcP7JIf9ieaV0SipBHp2MDJVHQ7BbDnVImGii4blF4A2I7MZt0XXgEfZKMmG9kFk1
+          konrRH/NELOCG6W9gtcBe0ueD/tqsrlSJghcHBlc4GQxe1ZKxbr3hoDDfT4pf5Ijr5k/UpjGovi2cNgYUoiaLAhSq76cJImnboZX9rBGyC8xmxK4Y9cb2WBR
+          VU1XE9aQyG6vB7vCKXUpKbMLuyrYWYM7bw4TA9bkyRF31A2y/ZVBS0xhRKgS0y2WmLoVCKLxTqtf+zkRIfbNFcgqbJwn8cbJbiJVqKkRWBzahw9w2bzI53br
+          uOc/lfo9X7sDM8gUuYl8XKe4EYgcaSH/vXA8lLqNWOfkJlz4Wp8XWJ7HeQL1ad7kXHlSGjpX/ktDCxsVGHo5GLrXM8HQRfytEtHKSs8TUs98GRSoA4pDP0w0
+          cgx/KTyYNC/jLcrq6hM+MlQkP0tUcw1rFESbqqdgHObOnHH7vRQ+OXNEO4oHmHbBD52TQtcefs3QXRiOhUgYD01c5SF+E3Ghqy+VcplSew/Y1jtrK5w9C/LB
+          Cgrci7yzGABwkd5Z1fiZI+PO/w88KoPyEFl0w9FW7u6gJlWPF8KC28Cvb2VYiFOP/9gWsl72gj+qxrCkLinI0THBpUkh2CaNsw3xiQScBn4HnPO5bnYkenMW
+          fMExG9hRBVG9HX8KjMIX0KdoUnV9WxJ8McPAm4Ba009UVwm00UTNzsm0lSFoVw5umIBnC4FnGlw8AS8lBN4Dg7+auP+FwNt8fwd3Slpl2OVcSDR01Of2syM3
+          b1DV5+5iR8KcavbyZoaewKcJBS82g40tEuQOI3a/V/HuBIItKPjCc+CYgu+L7h/ANbmmZ/ODQmye5D4QsWO3fw9pksNd4Y6dgM9IgvvQ3V5U+7H7GMVeiSEa
+          PiYaeomsvnH/oyBptJgbYNu/Z8ckjzULgVtoe/Xq+ijgg65pOgbgT7pL9BD3ReF9NjtGCfyu49IxKdSDlR1Hb7RrN4nvKjDcd+WK71UI39UkvnJJ8l0/0lev
+          jNy+m8Y2fAHxZ+ivQH8DOqaZie+EfTykwFwi/CH4CkdhEhEkgy6HroBcV4yea92I5riQYm3JegbZ16P1DmR3IMVjzlKGKXEgfL2Z6nCVlyM7WoUeEu9PjSi1
+          uGKt8eokhSpTUVEqykxFiiIFWuXcuB6IV+kUFUyxk4mLCYCUOFbDWGj+u2f55KvfAGVnpIl3ussDYLMB5qaD36e9APB9vrlOeJ6E/hX0IeiRadePg9B8LHJW
+          qaPYuXHpunzGWep4ODMEHF9jIWtlKWNzrltVUlEBowUlTF5xBWN1Otc5kTjOZ1bnFjtWl5fgcf6k+SKwd0lOKUwKplKmpa4Gm68tcTpKyn2DG+3/sFWUPl5C
+          pVI3DPFTbVD82qAYT6PkVBKVQqVTOZSNeoA6QX1Fyeg4egZtou+ll9Er6TX0M/RO+k/0m/RBupf+nP5l2rI0R1p12o60hrSOtONp36ZdTlMo05WLlQ8pn1BW
+          KfcqG5QnlV8rzyuHlCkqg8qqWqRaq6pQbVS9rmpWvavqVJ1RXVR9rwpLvyX9jnRVui59cfrb6QfT+9K/TA9Ty9Tx6plqSp2pvlttU69Rb1JXq+vUb6qPqv+h
+          HlCfU3+nRhmzM9QZhoysjNyMJzO+zYjUzNaQmkWaQs1yDaup1ezQ7NK8runVDGouaIY1d2gNWqt2kXaDdov2We0ftPu1h7VHtT3aL7VntTN0ibpf6zS6TN0C
+          3XLdBt0m3ZO6Wt1R3WndJd1d+hx9nn6Jfpme0f9Wz+pf1O/Ut+oP67v1vP6s/qI+wnCT4VZDsiHdsNCwwrDN8Jphr2G/odFw3HDS0G/gDWOGSGOskTZmGI3G
+          +UbGWGOsNzYZu4wfGs8Zw0wxJrkpyTTXRJkeNlWaqkxbTB+Z/mk6a7pkkpuTzHPNlFljXmheYl5mftD8qPlxs9tca95h3mV+3Xzc/IX5G/N5M/5nYQq4UULN
+          oH4BHrRQldRmqpp6kXqVeos6TL1HHadOUuImjvc5A2BkU7njCf8fXGDFOwAeAAA=
+          B64
+          set +e
+          timeout 60 ./cryptenc.exe > cryptenc.txt
+          echo "exit=$?"
+          sha256sum cryptenc.txt
+          echo BEGIN-cryptenc
+          gzip -9c cryptenc.txt | base64 -w 4000
+          echo END-cryptenc
+      - name: cryptstep
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > cryptstep.exe
+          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
+          B64
+          set +e
+          timeout 60 ./cryptstep.exe > cryptstep.txt
+          echo "exit=$?"
+          sha256sum cryptstep.txt
+          echo BEGIN-cryptstep
+          gzip -9c cryptstep.txt | base64 -w 4000
+          echo END-cryptstep
+      - name: cryptdec
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > cryptdec.exe
+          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
+          VmyRORhb2G2xzTBQS1JuW2bmbbHxwXwbfMNYyII5wro7xHmRjWHyo0zAMBOiTZLAxDvrAaGkCmszEWWnSFIj6kEqbCFOAYxJpmtSYs39bfokZTgbSaZhbOHi
+          Zlnt4eOnZltLbday8mhKRmQdYqKG1lP5s4ujWjqkDc13LlvsqnbMN1DNriqnS5aCwpcvXE0xaop5nFIxFKXSU2qaUmsptYPSaCjNfCpbRWVXicsXefSWabNs
+          yvkNREpocmUwuxjwGlm4NliVoE4lk/2XIhtw2GHhHzdBiymtTtQaWoL5Og5ZMXTjFRZnYrRoH9YGFQOBNEfYEWRG/7vDhHDWDv7nKi3ivyBFYX+Iut8s/Jdp
+          ThgtG2htMf40tRromwH2i+2noPwWYABgDPS7y/yP8SGUT7w1tb6pyrmsfFGZy1nfVJsXogv18kVCeyy6ndCtLfWuEuei+Y7mZqhNc7iK4YRn5c9rQr3MVV1U
+          1VTd6CD1soh2u7Pe5Sish0Y+elSMsrqxES1wOJscjWLl//cDQZAOF6/RdBqdSU+mNXQBbaMfo6vpp+nf0xvpLbSfPk1fpm/ScTgFK3EuLsKzcAtm8TN4NV6L
+          /4y/wN/gi/jvWM0sYbzMSuYZZjWzntnGvMPsYb5lAkySaoxKr/qZqkz1sKpK5VOtUb2i2qjaovpadV51VRWnTlTL1HerFer71Dq1WZ2vLlHb1A71EnWH+iX1
+          ZvUe9RH1V2qkGau5V5OrKdBM18zRPKpp1PxCs1zza83zmt9q3tTs0OzSfKA5ormoGdBQ2fdmz8teks1mv5C9Nvv17K7s3dl/yj6TfTW7P1uiTdTKtT/WarRG
+          bZ52mnahtlm7TPuk9ivtde2AVqpL0U3SKXVqXbmuUve4zqt7Wvd73UbdFt1e3THdZ7ovdOd013XJ+jR9pv5+Pa036l16r96nf1r/gv5t/WH9af1l/U19nCHL
+          YDYUGooNSwy/Mawy/IdhjWG7ocdwyHDE8Inhc8MlQ7wx2Sg3jjPONNYYG41OY4vxOeNLxvXGvcaDxl7j98Yxph+YJppmmqpMTtO/mZabNpreNr1net901TTK
+          LDePM//YnAUnhXzzdPND5g3mHeZd5oPmj8yfmfvM/ebROXfnKHLoHG2ONceW48hpzFmW05bzbM66nNdytufszTme89ec8zmS3MRcWe7Y3Ptyq3JrcxfmenJ9
+          uVty3879Mvdqbn+u8AfEVeQeTqfTE+lJ9P30g7SezoHImE4vpFvpX9Er6d/RG+hNEB3b6W76Pfp9+jB9ij5LJ2EF1kKMWHEFnosd+Fm8Af8Bb8Wf40u4H0sY
+          AzODKWceYV5m3mC6mJ3Mp8wXTB9zmelnJKpklVz1A9VElVKlVtWoFqueVHlVX0GE9KvI/x+Pk7d79Dn6An2Fvg7RiLAUJ+FUnIbT8QScgSnQPBlnYRqrsQ6b
+          sAUXQKQW4xJcjufgSjwPV+M63IgXYxdEbytuwytwO16JV+HnII7XQCRvwK/hTXgz3oa78Nu4G+/F+/FBfBgi/Dj+Cz6Fz2AOn8MX8BV8Hd/EiJEySUwqk8ak
+          MxOYDIZiFMxkJouhGTWjY0yMhSlgiphipgTGO4epZOYx1Uwd08gsZlxMC7OW2cC8xvxfSP//AcoqLSMALAAA
+          B64
+          set +e
+          timeout 60 ./cryptdec.exe > cryptdec.txt
+          echo "exit=$?"
+          sha256sum cryptdec.txt
+          echo BEGIN-cryptdec
+          gzip -9c cryptdec.txt | base64 -w 4000
+          echo END-cryptdec
+      - name: cryptgrid
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > cryptgrid.exe
+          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
+          B64
+          set +e
+          timeout 60 ./cryptgrid.exe > cryptgrid.txt
+          echo "exit=$?"
+          sha256sum cryptgrid.txt
+          echo BEGIN-cryptgrid
+          gzip -9c cryptgrid.txt | base64 -w 4000
+          echo END-cryptgrid
+      - name: cryptline
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > cryptline.exe
+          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
+          WbwJIm/BLuzBOzGPO/Bu/NV+/P8FulwRXQAUAAA=
+          B64
+          set +e
+          timeout 60 ./cryptline.exe > cryptline.txt
+          echo "exit=$?"
+          sha256sum cryptline.txt
+          echo BEGIN-cryptline
+          gzip -9c cryptline.txt | base64 -w 4000
+          echo END-cryptline
+      - name: crypthead
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > crypthead.exe
+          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
+          4jpcj+3YgVtwK96JXdiD743H/z/8OLp/ABQAAA==
+          B64
+          set +e
+          timeout 60 ./crypthead.exe > crypthead.txt
+          echo "exit=$?"
+          sha256sum crypthead.txt
+          echo BEGIN-crypthead
+          gzip -9c crypthead.txt | base64 -w 4000
+          echo END-crypthead
+      - name: cryptload
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > cryptload.exe
+          H4sIAF5MKmsC/+1WXYgbVRS+SYO2aboJdQM+uDqBeRDBeCdWxJ+F7E+6C03r7GaTVF3dnc3MbpJmZ9abCaYoJTAUdogLgvog+CbqgwgiupgWJGYlsdj6k1Aj
+          6kOJCKFUKIKlLWXHczMTs+2urT4pdA8c7j3nfOc759yZTO7BZ/LIhhByoOsliG4tedC++070oY93nfF9aguf8U0lU1lmiSgLRFhkEoIsKyozJzEkJzMpmRl9
+          KsIsKqLkZxHiQwiFbQ5UHji/t8t3Dtltu219ZjN3WE6Ppd2u6N7eC3dXxPeG2IGCxztAj0Xg6VF15TKD0P03Gw5KibD8DLh70D+Xcd/Nef2qlFdhPWa3GnJs
+          PnwoOesnoqAKCO22m44OZuemFoN+E2ZS4L8dpewnUkZJmDN1Hi7ldW3CDaNtua0kGonH+PQfhnfaF0RvIxxE3Cm9pTsnJtN7k58wQcQb3iSEknV4wwyvCNvP
+          WHDHDO8U7Ln68bL7jUoJg6tdBj7wz4Jfr3YjYRp5FyInLxiGUXzwMESLJ/vBG48ZZy2UfqWtAURbc+R+SX4AMYulxtUfu+h+vVK6l7LMAqQ4EIZA3GiUxsCl
+          V9oHOkUbpX7TfBLM0pcUTX8s6QcM7zjg+ZqDpdNy5fHCyzYbWgnacpf0VhpN8hPGI3Rqc8rDa/Q8tAseval/ZXj5ziQbc3dYuVxd/7W4h6ZMRvmISQEZ33Fl
+          PYT4aNqWfJ9OYVI35mshhPMl+h1ZGWXt+tXGea3l1huFtfhys/AN1q463atN9+pP7uEfl+/WPr8W1K5cy/1QHWWdqDbKuv4q7+iW/20lzLqiEzzQuXizTHGQ
+          tmM0V6ahwpH1KIQcfPrO5Du9RprztZF1qxH9YqOtnXPrlUIlvlwtfI21y9BE1b1adw9/u3wXNDFyqyYuxaALDzQxzboi1zeh72NjkbQ9+f2G4hteIe0Lz/Mz
+          zz63dnpb/mN5FR7QPOhLoBOgj1KbSJI/I2RVJCwIKRklyNEl9eGAX8xk0Jw0rxAJjVDXISWSSyQPCYtSJwVlFEE0IxGVpOSFKWU4JQvkaNx0msaUYgbjWyGH
+          tkIOIUYiRCGD3UbMlVZ7nMmqAlH3ODe6JFkEhyXd+4Xnhu8e4+vt133m//ZWsgT+Y6CvgL4F+iFoBbQO2gL93ffvcAiF8imVJ0pCymbB2g8HF07NEZgXrDFJ
+          DcO5h+i4yLQPKmIuI40LspiRhiwfTR8SRWJSUE9EFU0ItcNwDBZnJyNyA2ucpFRpfwrARyQiSxnr0W7L7Sge8+q8C/fhAczih/A+/AQewxEs4Bfwi/g1/CZ+
+          D3+ET+BT+CxuYQfn5Aa4QW6Me5qb4arcaa7FtbkDgYnATEAKkAC9q/Z37qIOvBO7sAdvH/H/Wf4Evt5O3gAOAAA=
+          B64
+          set +e
+          timeout 60 ./cryptload.exe > cryptload.txt
+          echo "exit=$?"
+          sha256sum cryptload.txt
+          echo BEGIN-cryptload
+          gzip -9c cryptload.txt | base64 -w 4000
+          echo END-cryptload
