@@ -138,7 +138,7 @@ impl Placed {
         let end = match outcome.end {
             End::Exited(code) => Finish::Exited(i32::from(code)),
             End::Signaled(signal) => Finish::Signaled(number(signal)),
-            other @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::StepLimit | End::Halted | End::Limit(_) | End::Host(_) | End::Broken(_)) => Finish::Other(format!("{other:?}")),
+            other @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) => Finish::Other(format!("{other:?}")),
         };
         Ok(Seen { end, out: String::from_utf8_lossy(host.stdout()).into_owned(), err: host.stderr().to_vec() })
     }

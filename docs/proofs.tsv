@@ -328,6 +328,8 @@ gdi_system_hinted	1	全ての 32 ビットの大きさと 8 ビットの比例�
 gdi_system_pitch_and_family	1	任意の PANOSE の二つのバイトと等幅の印。(2, 11) だけが測った答え (等幅 0x36・可変 0x27) を持ち、他は断ること
 gdi_system_ppem	1	任意の高さと行の形。負の高さはその大きさ、正の高さは行 = em の面でだけその大きさ、0 は断ること。面の表の探索を除く
 gdi_system_scaled	1	任意の 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。(値 × 大きさ + em / 2) / em の切り捨てで、0 の em は断ること。面の表の探索を除く
+gdi_system_spelled	1	任意の 32 ビットの文字の引数と文字集合。上の 16 ビットは見ず、SHIFTJIS_CHARSET の先のバイトを持つ値だけが 2 バイトの字で、後のバイトが 0 なら字の途中、他は下のバイトだけの字
+gdi_system_undrawn	1	任意の 32 ビットの文字。既定の文字のグリフで描くのは、空白のグリフを持つ字を除く制御文字と U+F8F0 から U+F8F3 だけ
 gdi_system_wide_chars	9	全ての文字の範囲と文字集合
 gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
 gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォントのメモリ DC の長さ 0・描く)。全ての u32 の長さと既定のフォントか否か。DC の状態の読み出しと描画を除く
@@ -589,6 +591,8 @@ slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・
 sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値
 sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)
 special_values_survive_both_ways	1	全ての 32 ビットの値と全ての 16 ビットの値
+stack_asked	1	任意の大きさとフラグ。0x10000 のビットだけが予約か確定かを決め、大きさは変わらないこと
+stack_reservation	1	任意のヘッダの予約と確定、頼まれた大きさと種類。64 ビットで求めた大きさと等しく、入らない大きさのエラーが 0x7FFE0000・0x7FFF0000 の境の通りであること
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
 sums_agree_with_the_model_of_arm	5	ADD・SUB の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 sums_with_carry_agree_with_the_model_of_arm	5	ADC・ADCS・SBC・SBCS の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ

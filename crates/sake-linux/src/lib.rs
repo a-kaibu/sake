@@ -3,8 +3,6 @@
 //! | モジュール | 中身 | Linux の数値 |
 //! | --- | --- | --- |
 //! | [`elf`] | 実行ファイルの解析 | ELF の形式だけ |
-//! | `areas` | 使われている範囲の表 (VMA) と空きの探し方 | 持たない |
-//! | [`space`] | 内容を置いた所 (kome の対応づけと内容)。使われていても、触れるまでは内容を置かない | 持たない |
 //! | [`run`] | 実行統括 | 持たない |
 //! | [`end`] | 実行の終わり方 | 持たない |
 //! | [`input`] | 外から届くもの (標準入力と乱数) の口 | 持たない |
@@ -16,7 +14,8 @@
 //! | `thread` | スレッドが自分について持つもの (使う人・名前・やり直せる区間) | 欄の長さ |
 //! | [`errno`] | エラー番号 | errno |
 //!
-//! 数値を持たないモジュールは、他の OS の Personality と分け合えるように保つ (sake-lint の `linux-abi-contained`)。
+//! 数値を持たないモジュールは、他の OS の Personality と分け合えるように保つ (sake-lint の `personality-layers`)。使われている範囲の表と、
+//! 内容を置いた所 (使われていても、触れるまでは内容を置かない) は、分け合う crate の sake-process が持つ。
 //! 正しさは本物の Linux で決める: 同じ実行ファイルをホストの Linux と sake の両方で動かし、出力と終わり方を比べる
 //! (tests/native.rs)。扱わない使い方は、答えを作らずに [`end::End::Unsupported`] で止める。
 
@@ -25,7 +24,6 @@
 #[cfg(flux)]
 extern crate flux_core;
 
-mod areas;
 pub mod calls;
 pub mod elf;
 pub mod end;
@@ -35,6 +33,5 @@ pub mod mman;
 pub mod run;
 pub mod segments;
 pub mod signals;
-pub mod space;
 pub mod stack;
 mod thread;

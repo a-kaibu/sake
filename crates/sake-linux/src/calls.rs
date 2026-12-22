@@ -310,7 +310,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// - 拒む: 実装していない番号と扱わない使い方は `Unsupported`、ホストか kome の失敗なら `End`
     /// - 後: 終わるシステムコールなら終了コード、他は EAX に答えを書いて続ける @test(sort_orders_like_linux)
     /// - 変える: cpu, self.host, self.input, self.memory, self.segments, self.signals, self.thread
-    /// - 失敗: 変えうる cpu, self.host, self.input, self.memory, self.segments, self.signals, self.thread — 処理の途中で止まる @test(unknown_calls_stop_with_their_number)
+    /// - 失敗: 変えうる cpu, self.host, self.input, self.memory, self.segments, self.signals, self.thread — 処理の途中で止まる @test(sake-linux::run unknown_calls_stop_with_their_number)
     pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
         let number = cpu.reg(Reg::Eax);
         let [first, second, third, fourth, fifth] = [Reg::Ebx, Reg::Ecx, Reg::Edx, Reg::Esi, Reg::Edi].map(|reg| cpu.reg(reg));

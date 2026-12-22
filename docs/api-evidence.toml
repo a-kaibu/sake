@@ -1225,6 +1225,20 @@ kani = "gdi_glyphmetrics_bytes"
 domain = "任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み"
 
 [[check]]
+apis = ["gdi32!GetGlyphOutlineA"]
+clauses = []
+kani = "gdi_system_spelled"
+test = "sake::guests glyphchar_matches_japanese_windows"
+domain = "文字の引数の全ての 32 ビットの値と文字集合"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineA"]
+clauses = []
+kani = "gdi_system_undrawn"
+test = "sake::guests glyphchar_matches_japanese_windows"
+domain = "既定の文字のグリフで描く字。全ての 32 ビットの符号位置"
+
+[[check]]
 apis = ["gdi32!GetGlyphOutlineW", "gdi32!GetGlyphOutlineA", "gdi32!GetTextExtentPoint32W"]
 clauses = []
 kani = "gdi_system_doubles"
@@ -2098,6 +2112,20 @@ apis = ["kernel32!CreateProcessA"]
 clauses = []
 kani = "child_with_extension"
 domain = "既定の拡張子"
+
+[[check]]
+apis = ["kernel32!CreateThread"]
+clauses = []
+kani = "stack_asked"
+test = "sake::guests threadflags::the_default_host_matches_windows"
+domain = "作成のフラグと大きさの引数の全ての値"
+
+[[check]]
+apis = ["kernel32!CreateThread"]
+clauses = []
+kani = "stack_reservation"
+test = "sake::guests threadstack::the_default_host_matches_windows"
+domain = "ヘッダの予約と確定・頼まれた大きさの全ての値"
 
 [[check]]
 apis = ["kernel32!CreateToolhelp32Snapshot"]
