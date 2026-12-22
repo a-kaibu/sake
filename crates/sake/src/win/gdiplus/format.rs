@@ -16,7 +16,7 @@ use crate::win::ctx::Ctx;
 use crate::win::env::abi;
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::objects;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 use self::rules::{Digits, LAST_ALIGN, LAST_HOTKEY, LAST_TRIMMING, MOST_RANGES, numbered};

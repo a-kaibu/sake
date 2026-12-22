@@ -1,13 +1,12 @@
-//! 64 ビットのブロックの統括 ([`sake_wasm::wide::dispatch`]) を wasmi で動かし、参照実行器 (sake-x64) の `run` と照合する。
-//!
-//! メモリは [`super::wide_ram`]。
+//! 64 ビットの x86 の統括を、参照実行器 (sake-x64) の `run` と照合する。
 
 use sake_cpu::exec::BlockLimit;
 use sake_guestmem::WidePage;
 use sake_guestmem::backing::Backing;
-use sake_guestmem::region::{RegionSource, VecRegion};
-use sake_harness::x64::{CODE, DATA, encoding, value};
+use sake_guestmem::region::RegionSource;
 use sake_harness::Rng;
+use sake_harness::wide::{CODE, DATA};
+use sake_harness::x64::encoding;
 use sake_isa::{Access, Addr64, Bus, Gate};
 use sake_ssa::lift::Reach;
 use sake_ssa::x64::X64;
@@ -17,74 +16,17 @@ use sake_wasm::dispatch::{Broken, Chain, Limits, Loader};
 use sake_wasm::wide::dispatch::{Called, Engine, Profile, WideTranslator};
 use sake_wasmi::wide::Wasmi;
 use sake_wasmi::{Block, WasmiRegion};
-use sake_x64::exec::{Exit, Ran, fetch_decode, run};
+use sake_x64::exec::{Exit, fetch_decode, run};
 use sake_x64::{Cpu, Reg};
 
-use super::wide_ram::{PAGES, Paged, WINDOW};
+use super::wide_pair::{COLD, Jit, Pair, Subject, jit, memory, runs_match};
+use super::wide_ram::{Paged, WINDOW};
 
-/// 翻訳する前に参照実行器で走らせる回数。
-const COLD: u32 = Profile::OPTIMIZING.translate_after;
-type Jit = WideTranslator<X64, Wasmi<X64>, Block>;
-
-/// 冷たい入口を `translate_after` 回数え、上限が `limits` の統括。
-fn jit(translate_after: u32, limits: Limits) -> Jit {
-    let profile = Profile { translate_after, batch_after: translate_after.strict_sub(translate_after / 4), ..Profile::OPTIMIZING };
-    WideTranslator::new(Wasmi::new().unwrap(), profile, limits)
-}
-
-/// 参照実行器と統括の、同じ内容のメモリと CPU の組。
-struct Pair {
-    jit: Jit,
-    reference: Paged<VecRegion>,
-    actual: Paged<WasmiRegion>,
-    cpu: Cpu,
-}
-
-impl Pair {
-    fn new(mut jit: Jit, bytes: &[u8], cpu: Cpu, rewrite: bool, fast: bool) -> Pair {
-        let region = jit.engine_mut().region();
-        Pair { jit, reference: Paged::new(VecRegion::default(), bytes, rewrite, false), actual: Paged::new(region, bytes, rewrite, fast), cpu }
+impl Subject for X64 {
+    fn run<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate<Addr64>>, budget: u64) -> (Exit, u64) {
+        let ran = run(cpu, bus, gate, budget);
+        (ran.exit, ran.steps)
     }
-
-    /// 両方で最大 `budget` 個実行し、止まった理由・命令の数・CPU・メモリが同じことを確かめる。
-    fn run(&mut self, name: &str, gate: Option<Gate<Addr64>>, budget: u64) -> Ran {
-        let mut expected = self.cpu;
-        let ran = run(&mut expected, &mut self.reference, gate, budget);
-        let mut got = self.cpu;
-        let before = self.jit.stats();
-        let result = self.jit.run(&mut got, &mut self.actual, gate, budget).unwrap();
-        assert_eq!((result.exit, result.steps), (ran.exit, ran.steps), "{name}: 止まり方。入口 {:x?}", self.cpu);
-        assert_eq!(got, expected, "{name}: 状態 ({ran:?})。入口 {:x?}", self.cpu);
-        assert!(self.actual.contents() == self.reference.contents(), "{name}: メモリ ({ran:?})");
-        let after = self.jit.stats();
-        assert_eq!(after.compiled.strict_add(after.interpreted).strict_sub(before.compiled).strict_sub(before.interpreted), ran.steps, "{name}: 全ての命令を一度ずつ数える");
-        self.cpu = expected;
-        ran
-    }
-
-    /// ホストが両方のメモリへ書く。
-    fn write(&mut self, addr: u64, data: &[u8]) {
-        self.reference.store(Addr64::new(addr), data).unwrap();
-        self.actual.store(Addr64::new(addr), data).unwrap();
-    }
-}
-
-/// `code` を CODE に置き、残りの命令の頁を HLT、データを `rng` の値で埋めたメモリの内容。
-fn memory(rng: &mut Rng, code: &[u8]) -> Vec<u8> {
-    let mut bytes: Vec<u8> = (0..PAGES * 0x1000).map(|at| if at < 0x1000 { 0xF4 } else { rng.byte() }).collect();
-    bytes[..code.len()].copy_from_slice(code);
-    bytes
-}
-
-/// 無作為な入口の状態。
-fn entry(rng: &mut Rng) -> Cpu {
-    let mut cpu = Cpu::new(CODE);
-    for reg in Reg::ALL {
-        let value = value(rng);
-        cpu.set_reg(reg, value);
-    }
-    cpu.set_reg(Reg::Rsp, (DATA + 0x2000).strict_add(rng.below(64)));
-    cpu
 }
 
 /// 先頭から `to` (CODE からの位置) への分岐 (条件 `condition`、無ければ JMP)。
@@ -123,40 +65,15 @@ fn blocks(rng: &mut Rng) -> Vec<u8> {
     code
 }
 
-/// 無作為なプログラムは、冷たい入口から翻訳した後まで、どの実行量・境界でも、表が有っても無くても、命令の頁へ書けても、参照実行器の
-/// `run` と同じに動く。
+/// 無作為なプログラムは、冷たい入口から翻訳した後まで参照実行器の `run` と同じに動く。
 #[test]
 fn x64_runs_match_the_reference_at_every_budget() {
-    let (mut translated, mut linked, mut long) = (0u64, 0u64, 0u64);
-    for seed in 0..3000u64 {
-        let mut rng = Rng::new(seed);
-        let code = blocks(&mut rng);
-        let bytes = memory(&mut rng, &code);
-        let cpu = entry(&mut rng);
-        let (rewrite, fast) = (rng.chance(), rng.chance());
-        let first = CODE + rng.below(u64::try_from(code.len()).unwrap());
-        let gate = (rng.below(3) == 0).then(|| Gate { first: Addr64::new(first), last: Addr64::new(first + 3) });
-        let after = [0, 1, 3][usize::try_from(rng.below(3)).unwrap()];
-        let mut pair = Pair::new(jit(after, Limits::DEFAULT), &bytes, cpu, rewrite, fast);
-        for round in 0..6 {
-            // 止まったら、別の入口の状態で同じメモリの上を走らせる。
-            let budget = 1 + rng.below(80);
-            let ran = pair.run(&format!("種 {seed} の {round} 回目 (実行量 {budget}, 数え {after}, 書き換え {rewrite}, 表 {fast})"), gate, budget);
-            long += u64::from(ran.steps > 30);
-            if ran.exit != Exit::Budget {
-                pair.cpu = entry(&mut rng);
-            }
-        }
-        let stats = pair.jit.stats();
-        translated += u64::from(stats.compiled > 0);
-        linked += stats.links;
-    }
-    assert!(translated > 2000 && linked > 4000 && long > 1500, "偏っている: {translated} {linked} {long}");
+    runs_match::<X64>(blocks, 1);
 }
 
 /// `code` を置き、RSI がデータ、RSP がスタックを指す組。
-fn program(jit: Jit, code: &[u8], fast: bool) -> Pair {
-    let bytes = memory(&mut Rng::new(1), code);
+fn program(jit: Jit<X64>, code: &[u8], fast: bool) -> Pair<X64> {
+    let bytes = memory::<X64>(&mut Rng::new(1), code);
     let mut cpu = Cpu::new(CODE);
     cpu.set_reg(Reg::Rsi, DATA);
     cpu.set_reg(Reg::Rsp, DATA + 0x2000);
@@ -279,7 +196,7 @@ fn x64_code_changed_between_runs_is_translated_again() {
     code.resize(0x80, 0xF4);
     code.extend([0xB8, 1, 0, 0, 0, 0x48, 0xFF, 0xC9, 0x75, 0xF6]);
     let mut pair = program(jit(0, Limits::DEFAULT), &code, true);
-    let go = |pair: &mut Pair, expected: u64| {
+    let go = |pair: &mut Pair<X64>, expected: u64| {
         pair.cpu.rip = CODE;
         pair.cpu.set_reg(Reg::Rcx, 10);
         pair.run("変更の後", None, 1000);
@@ -377,7 +294,7 @@ impl Engine<X64> for Failing {
 fn a_failing_wide_engine_stops_the_run_with_its_error() {
     let mut failing = WideTranslator::<X64, Failing, Block>::new(Failing(Wasmi::new().unwrap()), Profile { translate_after: 1, ..Profile::OPTIMIZING }, Limits::DEFAULT);
     let region = failing.engine_mut().region();
-    let mut memory = Paged::new(region, &memory(&mut Rng::new(1), &[0x48, 0xFF, 0xC0, 0xEB, 0xFB]), false, false);
+    let mut memory = Paged::new(region, &memory::<X64>(&mut Rng::new(1), &[0x48, 0xFF, 0xC0, 0xEB, 0xFB]), false, false);
     let mut cpu = Cpu::new(CODE);
     // 一周目 (inc rax; jmp) は参照実行器が実行し、二周目に翻訳して失敗する。
     assert_eq!(failing.run(&mut cpu, &mut memory, None, 100), Err(Broken::Engine("読み込めない")));
