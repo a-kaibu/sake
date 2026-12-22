@@ -118,6 +118,7 @@ f80_log_and_exp_never_panic	1	全ての 80 ビットの値と方向での FYL2X�
 f80_mul_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
 f80_scale_never_panics	1	全ての 80 ビットの値の組と丸めの方向での FSCALE。±0 でずらした正規化数はそのまま。値は実機の比較
 f80_sqrt_never_panics	1	全ての 80 ビットの値、全ての精度と丸めの方向。整数の平方根は任意の値に置き換える (値は TestFloat の比較と isqrt_is_the_floor_root)
+fields_never_pass_the_end	8	6 バイトまでの全てのバイト列と全ての位置
 file_attribute_bits_of_files	1	一時ファイルかの両方
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
 file_time_order_is_unsigned_and_antisymmetric	1	任意の二つの u64 の FILETIME
@@ -335,12 +336,15 @@ registry_query_delivery	1	u32 の全ての番地と大きさ
 release_counts_down	1	表の DLL を放した後の読み込んだ数 (after_release)。全ての数と、import の有無
 reorder_index	1	order::reinsert_at: 長さ 4 までの並びの全ての from と at
 replaced_file_kinds	1	任意の 64 ビットの長さ
+resource_spans_stay_in_the_file	1	全てのファイルの長さ・区画の番号・数・幅
 resource_wide_ascii_units	1	全ての UTF-16 の語
 rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加のバイト・名前。11 の欄
 section_init_and_delete	33	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
 section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
 section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つときの SpinCount と記録を付けるかと記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
+sectors_scale_without_wrapping	1	全ての区画の番号と幅
 seek_moves_within_signed_positions	1	moved: 全ての 64 ビットの位置と符号つきの 64 ビットの距離
+segment_numbers_are_inside_the_table	1	全ての番号とセグメントの数
 seh_block_round_trip	29	配送の状態の全ての欄と、置く番地の全ての 32 ビットの値
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 shell_execute_answer	2	全てのハンドル
@@ -353,6 +357,8 @@ shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
 shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 shifts_write_carry_and_overflow_when_the_count_is_not_zero	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 signed_division_never_panics	1	全ての幅、全ての被除数と除数
+sites_never_overlap	6	5 バイトの全ての内容、全ての始まり、全ての書き方
+sizes_name_sixty_four_kilobytes_by_zero	1	全ての 16 ビットの長さ
 slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・数が 0
 sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値
 sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)

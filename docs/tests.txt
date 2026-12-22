@@ -679,6 +679,15 @@ sake-wasm::differential x87::x87_truncating_stores_set_precision_like_the_refere
 sake-wasmi::chained_store a_chained_store_into_another_linked_block_runs_the_new_code
 sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more
 sake-wasmi::x87 x87_state_crosses_the_wasmi_call
+sake-win16 cursor::tests::fields_are_little_endian_and_in_order
+sake-win16 ne::tests::a_written_file_reads_back
+sake-win16 ne::tests::auto_data_is_a_data_segment
+sake-win16 ne::tests::chains_that_meet_are_refused
+sake-win16 ne::tests::damaged_files_never_point_outside
+sake-win16 ne::tests::entries_are_numbered_across_bundles
+sake-win16 ne::tests::names_match_without_case
+sake-win16 ne::tests::other_files_are_refused_by_their_magic
+sake-win16 ne::tests::resources_are_named_or_numbered
 sake::abort abort::the_stderr_is_compared
 sake::acp acp::the_default_code_page_is_japanese
 sake::amsgexit amsgexit::the_stderr_is_compared

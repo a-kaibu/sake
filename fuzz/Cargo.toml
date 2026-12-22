@@ -16,6 +16,7 @@ sake = { path = "../crates/sake" }
 sake-cpu = { path = "../crates/sake-cpu" }
 sake-host-fake = { path = "../crates/sake-host-fake" }
 sake-testkit = { path = "../crates/sake-testkit" }
+sake-win16 = { path = "../crates/sake-win16" }
 
 [workspace]
 
@@ -36,6 +37,13 @@ bench = false
 [[bin]]
 name = "gate"
 path = "fuzz_targets/gate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ne"
+path = "fuzz_targets/ne.rs"
 test = false
 doc = false
 bench = false
