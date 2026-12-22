@@ -349,7 +349,11 @@ fn source(table: &Table) -> Result<String, String> {
         };
         writeln!(out, "    {text},").map_err(fail)?;
     }
-    out.push_str("];\n");
+    out.push_str("];\n\n");
+    for (byte, single) in (0..=u8::MAX).zip(table.single) {
+        let not = if matches!(single, Single::Lead) { "" } else { "!" };
+        writeln!(out, "const _: () = assert!({not}is_lead(0x{byte:02x}));").map_err(fail)?;
+    }
     if table.pairs.len() != table.alone_loose.len() {
         return Err("先頭のバイトの数が alone と dbcs で違う".to_owned());
     }

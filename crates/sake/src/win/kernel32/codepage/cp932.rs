@@ -125,7 +125,8 @@ pub fn decompose(unit: u16) -> Option<[u16; 2]> {
     COMPOSITE.binary_search_by_key(&unit, |(key, _)| *key).ok().and_then(|at| COMPOSITE.get(at)).map(|(_, parts)| *parts)
 }
 
-/// 先頭のバイトかどうか (`IsDBCSLeadByteEx`)。
+/// 先頭のバイトかどうか (`IsDBCSLeadByteEx`)。先頭のバイトは続いた二つの範囲なので、表を引かずに比べる
+/// (範囲が表と同じことは、build.rs が全てのバイトについてコンパイルのときに確かめさせる)。
 ///
 /// # 契約
 /// - 後: 実機の IsDBCSLeadByteEx(932, byte) と同じ @test(sake::guests cp932::the_default_host_matches_windows)
@@ -133,8 +134,8 @@ pub fn decompose(unit: u16) -> Option<[u16; 2]> {
 ///
 /// 篩型で絞らない: 字やバイトはどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u8) -> bool)]
-pub fn is_lead(byte: u8) -> bool {
-    matches!(at(&SINGLE, byte), Single::Lead(_))
+pub const fn is_lead(byte: u8) -> bool {
+    matches!(byte, 0x81..=0x9F | 0xE0..=0xFC)
 }
 
 /// UTF-16 の一文字の変換 (`best_fit` なら似た文字に置き換える、既定の動き)。
