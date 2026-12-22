@@ -83,6 +83,15 @@ enum Share {
     Current,
 }
 
+/// 段の答えの、引数を使う部分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Part {
+    /// 赤・緑・青。
+    Color,
+    /// アルファ。
+    Alpha,
+}
+
 /// アルファと色の組の演算。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pair {
@@ -361,6 +370,13 @@ pub(super) trait Varied {
     #[flux_rs::spec(fn(&Self) -> f32)]
     fn depth(&self) -> f32;
 
+    /// カメラからの隔たり (同次の座標)。
+    ///
+    /// # 契約
+    /// - 後: 補間した逆数の逆数 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> f32)]
+    fn distance(&self) -> f32;
+
     /// 頂点の色。
     ///
     /// # 契約
@@ -397,6 +413,8 @@ pub(super) trait Varied {
 pub(super) struct Chain<'a> {
     /// 働く段。
     steps: Vec<Step<'a>>,
+    /// 頂点が反射の色を持つか。
+    shines: bool,
     /// D3DRS_TEXTUREFACTOR の色。
     factor: Rgba,
 }
@@ -406,8 +424,10 @@ pub(super) struct Chain<'a> {
 struct Registers {
     /// 頂点の色。
     diffuse: Rgba,
-    /// 頂点の反射の色。
+    /// 頂点の反射の色。無ければ 0。
     specular: Rgba,
+    /// 頂点が反射の色を持つか。
+    shines: bool,
     /// 前の段の答え。
     current: Rgba,
     /// 段の標本。
@@ -421,25 +441,19 @@ impl<'a> Chain<'a> {
     ///
     /// # 契約
     /// - 後: 初めの DISABLE の前までの段。続く段のある凹凸の段の前にテクスチャの足りない段があれば、その段の前まで @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&[Stage; _], [f32; _]) -> Self)]
-    pub(super) fn new(stages: &'a [Stage<'a>; STAGES], factor: Rgba) -> Self {
+    #[flux_rs::spec(fn(&[Stage; _], [f32; _], bool) -> Self)]
+    pub(super) fn new(stages: &'a [Stage<'a>; STAGES], factor: Rgba, shines: bool) -> Self {
         let mut steps: Vec<Step<'a>> = Vec::new();
-        let mut lacking = None;
         let mut moved = None;
         for (index, stage) in stages.iter().enumerate() {
-            if !stage.is_on() {
+            // 色の引数がテクスチャの段にテクスチャが無ければ、DISABLE と同じく手順を終える。
+            if !stage.is_on() || (stage.texture.is_none() && stage.color.uses(Source::Texture)) {
                 break;
             }
             let next = stages.get(index.saturating_add(1)).filter(|next| next.is_on());
             let bump = matches!(stage.color.operation, Operation::Bump { .. });
             let work = match (bump, next) {
-                (true, Some(_)) => {
-                    if let Some(first) = lacking {
-                        steps.truncate(first);
-                        break;
-                    }
-                    Work::Move
-                }
+                (true, Some(_)) => Work::Move,
                 (true, None) => {
                     // 前の段の標本が答えになる。
                     if let Some(before) = steps.last_mut() {
@@ -453,13 +467,10 @@ impl<'a> Chain<'a> {
                     Work::Combine { opacity: stage.opacity(index), ahead }
                 }
             };
-            if lacking.is_none() && stage.texture.is_none() && stage.uses_texture() {
-                lacking = Some(index);
-            }
             steps.push(Step { index, stage, moved, sampled: stage.uses_texture() || matches!(work, Work::Move), work });
             moved = bump.then_some(stage);
         }
-        Chain { steps, factor }
+        Chain { steps, shines, factor }
     }
 
     /// 値 `input` の画素の色。
@@ -469,13 +480,13 @@ impl<'a> Chain<'a> {
     #[flux_rs::spec(fn(&Self, &V) -> [f32; _])]
     pub(super) fn color<V: Varied>(&self, input: &V) -> Rgba {
         let diffuse = input.diffuse();
-        let mut registers = Registers { diffuse, specular: input.specular(), current: diffuse, texel: None, factor: self.factor };
+        let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, texel: None, factor: self.factor };
         for step in &self.steps {
             let before = registers.texel;
             registers.texel = if step.sampled { step.sample(input, before.unwrap_or_default()) } else { None };
             match step.work {
                 Work::Combine { opacity, ahead } => {
-                    registers.current = step.combined(&registers, opacity);
+                    registers.current = registers.current.map(|value| value.clamp(0.0, 1.0)); registers.current = step.combined(&registers, opacity);
                     if let Some((index, texture)) = ahead {
                         let next = texture.sample(input.coordinates(index), || input.footprint(index));
                         registers.current = step.stage.premodulated(registers.current, next);
@@ -556,36 +567,36 @@ impl Step<'_> {
     #[flux_rs::spec(fn(&Self, &Registers, Opacity) -> [f32; _])]
     fn combined(&self, registers: &Registers, opacity: Opacity) -> Rgba {
         let color = &self.stage.color;
-        let [zero, one, two] = color.arguments.map(|argument| registers.read(argument));
+        let [zero, one, two] = color.arguments.map(|argument| registers.read(argument, Part::Color));
         if color.operation == Operation::Dot {
             let ([ar, ag, ab, _], [br, bg, bb, _]) = (one, two);
             let part = |a: f32, b: f32| (a - 0.5) * (b - 0.5);
             return [((part(ar, br) + part(ag, bg) + part(ab, bb)) * 4.0).clamp(0.0, 1.0); 4];
         }
-        let without = |combine: &Combine| registers.texel.is_none() && combine.uses_texture();
         let first = self.index == 0;
         let ([zr, zg, zb, _], [or, og, ob, oa], [tr, tg, tb, _]) = (zero, one, two);
         let [cr, cg, cb, ca] = registers.current;
         let of = |arguments: [f32; 3], current: f32| {
             let special = || if let Operation::Pair(pair) = color.operation {
-                pair.value(arguments, oa)
+                let [_, one, _] = color.arguments;
+                let [_, _, _, own] = registers.read(one, Part::Alpha);
+                pair.value(arguments, if pair == Pair::AlphaAddColor { own } else { oa })
             } else if first {
                 0.0
             } else {
                 current
             };
-            color.operation.value(arguments, registers).unwrap_or_else(special).clamp(0.0, 1.0)
+            color.operation.value(arguments, registers).unwrap_or_else(special)
         };
-        let (red, green, blue) = if without(color) { (cr, cg, cb) } else { (of([zr, or, tr], cr), of([zg, og, tg], cg), of([zb, ob, tb], cb)) };
+        let (red, green, blue) = (of([zr, or, tr], cr), of([zg, og, tg], cg), of([zb, ob, tb], cb));
         let alpha = match opacity {
             Opacity::Kept => ca,
             Opacity::Full => 1.0,
-            Opacity::Combined if without(&self.stage.alpha) => ca,
             Opacity::Combined => {
                 let alpha = &self.stage.alpha;
                 let [_, _, _, own] = registers.diffuse;
                 let arguments = alpha.arguments.map(|argument| {
-                    let [_, _, _, alpha] = registers.read(argument);
+                    let [_, _, _, alpha] = registers.read(argument, Part::Alpha);
                     alpha
                 });
                 let special = match (first, matches!(alpha.operation, Operation::Unlisted { opaque: false })) {
@@ -593,7 +604,7 @@ impl Step<'_> {
                     (true, true) => own,
                     (true, false) => 1.0,
                 };
-                alpha.operation.value(arguments, registers).unwrap_or(special).clamp(0.0, 1.0)
+                alpha.operation.value(arguments, registers).unwrap_or(special)
             }
         };
         [red, green, blue, alpha]
@@ -605,16 +616,18 @@ impl Registers {
     ///
     /// # 契約
     /// - 後: 選んだ色の、アルファを広げてから 1 から引いた値。無いテクスチャは色が 1 でアルファが CURRENT のもの @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, Option<Argument>) -> [f32; _])]
-    fn read(&self, argument: Option<Argument>) -> Rgba {
+    #[flux_rs::spec(fn(&Self, Option<Argument>, Part) -> [f32; _])]
+    fn read(&self, argument: Option<Argument>, part: Part) -> Rgba {
         let Some(Argument { source, replicate, complement }) = argument else { return [0.0; 4] };
-        let [_, _, _, current] = self.current;
         let mut color = match source {
             Source::Diffuse => self.diffuse,
             Source::Current => self.current,
-            Source::Texture => self.texel.unwrap_or([1.0, 1.0, 1.0, current]),
+            Source::Texture => self.texel.unwrap_or_default(),
             Source::Factor => self.factor,
-            Source::Specular => self.specular,
+            Source::Specular => match (self.shines, part) {
+                (false, Part::Color) => [0.0, 0.0, 0.0, 1.0],
+                (true, _) | (false, Part::Alpha) => self.specular,
+            },
         };
         if replicate {
             let [_, _, _, alpha] = color;
@@ -631,7 +644,7 @@ impl Registers {
     fn share(&self, share: Share) -> f32 {
         let [_, _, _, alpha] = match share {
             Share::Diffuse => self.diffuse,
-            Share::Texture => self.texel.unwrap_or([1.0; 4]),
+            Share::Texture => self.texel.unwrap_or_default(),
             Share::Factor => self.factor,
             Share::Current => self.current,
         };

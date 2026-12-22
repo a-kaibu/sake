@@ -205,6 +205,11 @@ impl Varied for Spot<'_> {
         self.surface.planes.depth().at(self.center)
     }
 
+    #[flux_rs::spec(fn(&Self) -> f32)]
+    fn distance(&self) -> f32 {
+        1.0 / self.surface.planes.rhw().at(self.center)
+    }
+
     #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn diffuse(&self) -> Rgba {
         self.surface.flat.map_or_else(|| self.surface.planes.diffuse().map(|plane| self.value(&plane)), |[diffuse, _]| diffuse)
@@ -243,6 +248,11 @@ impl Varied for Even {
     #[flux_rs::spec(fn(&Self) -> f32)]
     fn depth(&self) -> f32 {
         self.0.depth()
+    }
+
+    #[flux_rs::spec(fn(&Self) -> f32)]
+    fn distance(&self) -> f32 {
+        1.0 / self.0.rhw()
     }
 
     #[flux_rs::spec(fn(&Self) -> [f32; _])]

@@ -182,7 +182,7 @@ impl Pipeline<'_> {
         }
         let View { x, y, width, height, .. } = self.view;
         let (base, window) = if layout.is_placed() { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
-        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor)), base, window };
+        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor), layout.shines()), base, window };
         match shape {
             Shape::Points => {
                 for vertex in &used {

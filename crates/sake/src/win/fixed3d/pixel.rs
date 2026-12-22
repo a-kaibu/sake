@@ -199,6 +199,8 @@ pub(in crate::win) enum FogMode {
 pub(in crate::win) struct Fog {
     /// 濃さの決め方。
     pub(in crate::win) mode: FogMode,
+    /// 奥行の代わりに、カメラからの隔たり (同次の座標) で決めるか。
+    pub(in crate::win) far: bool,
     /// 色 (D3DCOLOR)。
     pub(in crate::win) color: u32,
 }
@@ -343,7 +345,7 @@ impl Output {
         }
         let ([red, green, blue, alpha], [r, g, b, own]) = (made, input.specular());
         let made = if self.specular { [(red + r).min(1.0), (green + g).min(1.0), (blue + b).min(1.0), alpha] } else { made };
-        self.fog.map_or(made, |fog| fog.over(made, input.depth(), own))
+        self.fog.map_or(made, |fog| fog.over(made, if fog.far { input.distance() } else { input.depth() }, own))
     }
 
     /// 描く先 `target` の画素 (`x`, `y`) に、段の手順 `chain` の色を描く。

@@ -215,6 +215,15 @@ impl Layout {
         Some(Layout { placed, normal: fvf & 0x10 != 0, size: fvf & 0x20 != 0, diffuse: fvf & 0x40 != 0, specular: fvf & 0x80 != 0, sets, counts: fvf >> 16 })
     }
 
+    /// 反射の色を持つか。
+    ///
+    /// # 契約
+    /// - 後: SPECULAR なら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self) -> bool)]
+    pub(super) const fn shines(self) -> bool {
+        self.specular
+    }
+
     /// 変換した位置か。
     ///
     /// # 契約
