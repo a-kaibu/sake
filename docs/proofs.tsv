@@ -198,6 +198,8 @@ dsound_controls	4	controllable: 任意の 32 ビットの旗と三つの制御
 dsound_desc_shape	1	DSBUFFERDESC の大きさ: u32 全域
 dsound_device_guids	18	全ての 16 バイトの GUID
 dsound_device_query	1	版 2 通り・照会 4 通り
+dsound_frame_len	1	バッファの長さ: u32 全域・フレームの大きさ 1・2・4
+dsound_frame_start	1	位置: u32 全域・フレームの大きさ 1・2・4
 dsound_lock_flags	1	Lock の旗: u32 全域・再生中か否か
 dsound_lock_outs	5	Lock の出力先の NULL の 16 通りの組
 dsound_lock_split	1	Lock のバッファの長さ・位置・要求の長さ: u32 全域
@@ -208,6 +210,28 @@ dsound_primary_access	1	primary_access: 全ての 32 ビットの協調レベル
 dsound_primary_flags	33	旗 u32 全域・記述の形 2 通り
 dsound_stage	1	装置の段 2 通り
 duplicate_sizes	1	blocks の duplicate_size: 任意の長さ。終わりの 0 まで入る大きさで、32 ビットに収まらなければ拒む
+dwrite_choice_steps	3	九つの性質と任意の 32 ビットの値の、二つの続く設定
+dwrite_design_ranges	1	四つの値の全ての 32 ビットの語
+dwrite_factory_ids	17	全ての 128 ビットの IID
+dwrite_first_works	5	任意の五つの仕事の並び
+dwrite_float_ranges	1	全ての 32 ビットの語
+dwrite_format_answers	3	受ける全ての選び方と五つの方法
+dwrite_format_ids	17	全ての 128 ビットの IID
+dwrite_format_words	21	全ての 32 ビットの語の並び
+dwrite_four_times	3	全ての正の単精度の語
+dwrite_locale_shapes	9	5 種の単位の 7 単位までの全ての名前
+dwrite_locale_stages	1	五つの所と、任意の区切りと数え方
+dwrite_locale_tags	9	5 種の単位の 7 単位までの全ての名前
+dwrite_locale_units	1	全ての 16 ビットの単位と、100 未満の数え方
+dwrite_name_copy	1	全ての 32 ビットの長さと大きさ
+dwrite_name_lengths	1	全ての usize の長さ
+dwrite_params_answers	1	七つの値の全ての 32 ビットの語と八つの方法
+dwrite_params_ids	17	全ての 128 ビットの IID
+dwrite_params_ranges	1	七つの値の全ての 32 ビットの語と二つの並び
+dwrite_spacing_ranges	1	五つの値の全ての 32 ビットの語
+dwrite_substitution_ids	17	全ての 128 ビットの IID
+dwrite_substitution_methods	1	全ての 32 ビットの番号
+dwrite_trimming_ranges	1	三つの値の全ての 32 ビットの語
 event_mark_counts	1	2 つの変え方
 expand_fit_rule	1	expand::fit: 任意の UTF-16 の単位の数・バイトの数・書き先の大きさ。三つの答えと 32 ビットの終わり
 f80_add_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
@@ -326,6 +350,8 @@ gdi_system_hinted	1	全ての 32 ビットの大きさと 8 ビットの比例�
 gdi_system_pitch_and_family	1	任意の PANOSE の二つのバイトと等幅の印。(2, 11) だけが測った答え (等幅 0x36・可変 0x27) を持ち、他は断ること
 gdi_system_ppem	1	任意の高さと行の形。負の高さはその大きさ、正の高さは行 = em の面でだけその大きさ、0 は断ること。面の表の探索を除く
 gdi_system_scaled	1	任意の 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。(値 × 大きさ + em / 2) / em の切り捨てで、0 の em は断ること。面の表の探索を除く
+gdi_system_spelled	1	任意の 32 ビットの文字の引数と文字集合。上の 16 ビットは見ず、SHIFTJIS_CHARSET の先のバイトを持つ値だけが 2 バイトの字で、後のバイトが 0 なら字の途中、他は下のバイトだけの字
+gdi_system_undrawn	1	任意の 32 ビットの文字。既定の文字のグリフで描くのは、空白のグリフを持つ字を除く制御文字と U+F8F0 から U+F8F3 だけ
 gdi_system_wide_chars	9	全ての文字の範囲と文字集合
 gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
 gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォントのメモリ DC の長さ 0・描く)。全ての u32 の長さと既定のフォントか否か。DC の状態の読み出しと描画を除く
@@ -589,6 +615,8 @@ slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・
 sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値
 sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)
 special_values_survive_both_ways	1	全ての 32 ビットの値と全ての 16 ビットの値
+stack_asked	1	任意の大きさとフラグ。0x10000 のビットだけが予約か確定かを決め、大きさは変わらないこと
+stack_reservation	1	任意のヘッダの予約と確定、頼まれた大きさと種類。64 ビットで求めた大きさと等しく、入らない大きさのエラーが 0x7FFE0000・0x7FFF0000 の境の通りであること
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
 sums_agree_with_the_model_of_arm	5	ADD・SUB の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 sums_with_carry_agree_with_the_model_of_arm	5	ADC・ADCS・SBC・SBCS の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
@@ -745,6 +773,7 @@ user_offscreen_shift	1	任意の 32 ビットの長方形とずれ
 user_offscreen_sizing	1	任意の渡した 32 ビットの大きさと、2^31 より小さい任意のウィンドウとクライアントの大きさ
 user_offscreen_stage	1	四つの形・活性・四つの条件の全ての組
 user_ordinary_wide_class_layout	1	W 版の全ての 12 語。cbSize とモジュールの判定と、WNDCLASSA の順の並びと hIconSm の分け方。文字列とクラスの登録は試験。
+user_other_text_length	1	別のスレッドの題名の大きさと手続きの答え: u32 全域
 user_overlapped_style	1	u32 の全ての様式
 user_paint_erase_left	1	WM_PAINT の手続きの後の見え方・消去・更新の領域の全ての組
 user_pointed_cursor	1	全ての様式と WM_SETCURSOR の lParam

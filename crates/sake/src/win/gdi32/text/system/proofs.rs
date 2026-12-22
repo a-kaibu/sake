@@ -180,3 +180,33 @@ fn gdi_dialog_pitch() {
     let want = if !named { Some(0) } else if fixed { None } else { Some(0x32) };
     assert_eq!(super::dialog_pitch(choice, page, fixed), want);
 }
+
+/// 任意の 32 ビットの文字の引数と文字集合で、上の 16 ビットは答えを変えず、SHIFTJIS_CHARSET の先のバイトを持つ値だけが
+/// 2 バイトの字 (後のバイトが 0 なら `Cut`) で、他は下のバイトだけの 1 バイトの字であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_spelled() {
+    use super::Spelled;
+    let ch: u32 = kani::any();
+    let charset: u8 = kani::any();
+    let got = Spelled::of(ch, charset);
+    let high = (ch >> 8) & 0xFF;
+    let low = ch & 0xFF;
+    let leads = charset == 0x80 && (0x81..=0x9F).contains(&high) | (0xE0..=0xFC).contains(&high);
+    match got {
+        Spelled::One(byte) => assert!(!leads && u32::from(byte) == low),
+        Spelled::Pair([first, second]) => assert!(leads && low != 0 && u32::from(first) == high && u32::from(second) == low),
+        Spelled::Cut => assert!(leads && low == 0),
+    }
+}
+
+/// 任意の 32 ビットの文字で、既定の文字のグリフで描くのは、空白のグリフを持つ字を除く制御文字と、私用領域の 4 字だけであること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_undrawn() {
+    let code: u32 = kani::any();
+    let control = code < 0x20 || (0x7F..0xA0).contains(&code);
+    let blank = code == 0 || code == 2 || code == 0xC || code == 0xD || code == 0x7F;
+    let private = code.wrapping_sub(0xF8F0) < 4;
+    assert_eq!(super::is_undefined(code), (control && !blank) || private);
+}
