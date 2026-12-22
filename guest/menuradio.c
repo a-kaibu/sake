@@ -3,6 +3,7 @@
  * 後の全ての項目の状態と種類 (GetMenuState と GetMenuItemInfoA の fType・fState)。
  *
  * - radio: 位置と番号の範囲、範囲の外の印、初めと終わりの逆、区切りとサブメニューを含む範囲、サブメニューの中の番号、無い番号、灰色の項目、もう一度。
+ *   初めの番号や終わりの番号の無い範囲。
  * - bitmaps: 印のビットマップ (NULL の組だけ、番号と位置、無い項目、メニューでない値)。
  */
 #include "out.h"
@@ -108,6 +109,10 @@ void entry(void) {
     radio("radio.none", menu, 100, 102, 101, 0);
     radio("radio.missing", menu, 10, 12, 99, 0);
     radio("radio.over", menu, 0, 99, 5, BY_POSITION);
+    radio("radio.early", menu, 9, 11, 10, 0);
+    radio("radio.late", menu, 14, 19, 14, 0);
+    radio("radio.start.outside", menu, 6, 9, 7, BY_POSITION);
+    radio("radio.deep.first", menu, 20, 0xFFFFFFFFu, 21, 0);
     CheckMenuItem(menu, 5, BY_POSITION);
     states("unchecked", menu, 6);
     CheckMenuItem(menu, 5, BY_POSITION | 8);

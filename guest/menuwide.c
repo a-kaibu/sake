@@ -228,6 +228,8 @@ void entry(void) {
     read_wide("read.w.none", menu, 999, 320, 0);
     read_wide("read.w.outside", menu, 99, 320, BY_POSITION);
     read_wide("read.w.gone", gone, 0, 320, BY_POSITION);
+    read_wide("read.w.negative", menu, 40, -1, 0);
+    read_wide("read.w.flags", menu, 1, 320, BY_POSITION | 0x800Fu);
     SetLastError(MARK);
     answer("read.w.null", (DWORD)GetMenuStringW(menu, 40, NULL, 0, 0));
     read_ansi("read.a.zero", menu, 40, 0, 0);
@@ -236,6 +238,7 @@ void entry(void) {
     read_ansi("read.a.less", menu, 40, 3, 0);
     read_ansi("read.a.none", menu, 999, 640, 0);
     read_ansi("read.a.gone", gone, 0, 640, BY_POSITION);
+    read_ansi("read.a.negative", menu, 40, -1, 0);
     SetLastError(MARK);
     answer("read.a.null", (DWORD)GetMenuStringA(menu, 12, NULL, 0, 0));
     put("menuwide: exit\r\n");

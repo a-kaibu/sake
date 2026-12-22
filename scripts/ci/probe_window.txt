@@ -1,3 +1,4 @@
 menufields
-menuload
-sysclose
+menuchange
+menuradio
+menuwide
