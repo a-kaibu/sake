@@ -219,6 +219,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdraw"
+about = "GDI+ の線 (`GdipDrawLineI`) を、太さと単位・縁の滑らかさ・長さの単位・色の並び・絵より遥かに長い線の格子に通すゲスト (`guest/gdipdraw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdith"
 about = "16 ビットの色の絵への塗りで、誤差を散らす位相と透明な画素の扱いを、不透明さの並びごとに測るゲスト (`guest/gdipdith.c`)。"
 golden = true
@@ -2395,6 +2401,21 @@ about = "W の書体の関数 (EnumFontFamiliesExW・CreateFontW・GetOutlineTex
 exit = 42
 
 [[guest]]
+name = "bigfont"
+about = "8 ビットの DIB に大きい「ＭＳ ゴシック」 (高さ 120 と 140) で書いたＷの文字列を日本語版 Windows (932) と比べるゲスト (`guest/bigfont.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
+name = "meiryow"
+about = "「メイリオ」をＷの書体の関数で数え上げ、大きい文字の寸法と名前を日本語版 Windows (932) と比べるゲスト (`guest/meiryow.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
+name = "cursorinfo"
+about = "画面のカーソルの様子を問う GetCursorInfo を、カーソルの下に自分のウィンドウがある間と無い間で日本語版 Windows (932) と比べるゲスト (`guest/cursorinfo.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
 name = "swpmenu"
 about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
 golden = true
@@ -3035,6 +3056,11 @@ about = "Direct3DCreate8 とアダプタ・表示の形・能力・形式の検�
 golden = true
 
 [[guest]]
+name = "d3d8draw"
+about = "Direct3D 8 の描く関数の答え・流れと番号のバッファの画素を使うゲスト (`guest/d3d8draw.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true
@@ -3047,6 +3073,16 @@ golden = true
 [[guest]]
 name = "d3d8reset"
 about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8rules"
+about = "Direct3D 8 の標本・段・混ぜ・霧・切り取りの規則を一つずつ効かせて描き、画素を読むゲスト (`guest/d3d8rules.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8scene"
+about = "Direct3D 8 の状態・テクスチャ・頂点を乱数で選んだ場面を描いて画素を読むゲスト (`guest/d3d8scene.c`)。"
 golden = true
 
 [[guest]]
@@ -3915,6 +3951,14 @@ about = "XInputEnable(FALSE) の後の XInput の答えと、NULL の入れ物�
 golden = true
 
 [[guest]]
+name = "exportsd3d8"
+about = "d3d8.dll が export する名前を全て書くゲスト (`guest/exportsd3d8.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "exportsxinput"
 about = "XInput の三つの版の DLL が export する名前を全て書くゲスト (`guest/exportsxinput.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -4093,6 +4137,22 @@ name = "wsprintfw"
 about = "wsprintfW の書式を確かめるゲスト (`guest/wsprintfw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "printfint"
+about = "wsprintf の整数の印・幅・精度の全ての組と、知らない文字を確かめるゲスト (`guest/printfint.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "printfend"
+about = "wsprintf の出力の上限の境目・%p・64 ビットの整数・文字種の大きさを確かめるゲスト (`guest/printfend.c`、体験版 0b71)。"
+golden = true
+
+[[guest]]
+name = "printfset"
+about = "wsprintf の文字種を変えて書く文字と文字列を確かめるゲスト (`guest/printfset.c`、体験版 0b71)。"
+golden = true
+exit = 43
 
 [[guest]]
 name = "cmpw"

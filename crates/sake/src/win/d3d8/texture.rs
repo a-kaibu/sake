@@ -152,7 +152,7 @@ impl Form {
     ///
     /// # 契約
     /// - 拒む: 測っていない組なら `api` の `End`
-    /// - 後: 描く先は DEFAULT だけ、動的は MANAGED でなく、立体は描く先にならず、形式は CheckDeviceFormat の受けるもの @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
+    /// - 後: 描く先は DEFAULT だけ、動的は MANAGED でなく、立体は描く先にならず、形式は CheckDeviceFormat の受けるもの。A2R10G10B10・A16B16G16R16・L16 と 110 から 116 の形式は、CheckDeviceFormat が受けても DEFAULT だけ。平らな SCRATCH は画素の並びのある形式の全て @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
@@ -169,10 +169,16 @@ impl Form {
             (USAGE_RENDERTARGET | USAGE_DYNAMIC, POOL_SCRATCH) | (0x201, _) => return Err(unmeasured),
             _ => false,
         };
+        let flat = self.layout == Layout::Flat;
+        if matches!(format, 35 | 36 | 81 | 110..=116) && (flat || (placed, pool) == (true, POOL_MANAGED)) {
+            return Ok(placed && pool == POOL_DEFAULT);
+        }
         let known = creatable((usage & USAGE_RENDERTARGET, self.layout.resource()), format);
         match (placed, known, pool) {
             (true, Some(true), _) => Ok(true),
             (false, _, _) | (true, Some(false), POOL_DEFAULT..=POOL_SYSTEMMEM) => Ok(false),
+            // 自分のメモリの平らなテクスチャは、アダプタの作れない形式でも、画素の並びがあれば作れる。
+            (true, Some(false), POOL_SCRATCH) if flat => Ok(packing(format).is_some()),
             (true, _, _) => Err(unmeasured),
         }
     }
@@ -503,7 +509,11 @@ fn add_dirty(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, face: u3
     if part != 0 && !span.fits(shape) {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    ctx.dll_mut().texture_mut(api, this)?.touch(index, &span);
+    let texture = ctx.dll_mut().texture_mut(api, this)?;
+    texture.touch(index, &span);
+    if let Some(image) = texture.images.get_mut(index) {
+        image.seen = None;
+    }
     Ok(Reply::Return(D3D_OK))
 }
 
