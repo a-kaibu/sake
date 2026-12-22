@@ -2645,6 +2645,10 @@ about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バ
 golden = true
 
 [[guest]]
+name = "d3d8lock"
+about = "Direct3D 8 の Lock の旗と矩形・面の形式・書き換えた所だけの UpdateTexture・スワップチェーンを使うゲスト (`guest/d3d8lock.c`)。"
+
+[[guest]]
 name = "d3d8state"
 about = "Direct3D 8 の装置の状態・状態の塊・シェーダーの番号・頂点の流れを使うゲスト (`guest/d3d8state.c`)。"
 golden = true
