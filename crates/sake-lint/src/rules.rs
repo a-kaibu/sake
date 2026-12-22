@@ -267,7 +267,7 @@ pub const RULES: &[Rule] = &[
     crate::sst::RULE,
     crate::testfloat::RULE,
     weekly::RULE,
-    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::ci_scripts::RULE,
+    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE, crate::ci_scripts::RULE,
     Rule {
         id: "required-lints", kind: crate::Kind::Structure,
         about: "コンパイラと clippy の禁止事項を緩めない。各クレートはその表を使う",
@@ -374,6 +374,7 @@ pub const RULES: &[Rule] = &[
     apis::RULE,
     typed::RULE,
     codepage::RULE,
+    crate::win16::RULE,
     crate::cpu_approximation::RULE,
     crate::guest_reselect::RULE,
     crate::guest_text::RULE,
