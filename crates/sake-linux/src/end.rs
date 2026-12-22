@@ -1,8 +1,8 @@
 //! 実行の終わり方。ゲストの結果、対応範囲の外、資源の上限、ホストの失敗、ランタイム内部の障害を一つの値へ潰さない。
 
-use kome::Resource;
 use sake::end::Broken;
 use sake::host::StorageError;
+use sake_process::abort::Abort;
 
 use crate::elf;
 
@@ -70,29 +70,20 @@ pub enum End {
     BadImage(elf::Malformed),
     /// 引数と環境が、最初のスタックに置ける大きさを超える。
     ArgumentsTooLong,
-    /// 実行量の上限に達した。
-    StepLimit,
-    /// ホストが実行を止めた。
-    Halted,
-    /// ゲストの結果へ対応づけていない場所で、資源の上限に達した。
-    Limit(Resource),
+    /// ゲストの結果でない理由 (実行量や資源の上限、ホストの指示、ランタイム内部の障害) で止まった。
+    Aborted(Abort),
     /// ホストが、ゲストの結果へ対応づけられない失敗を返した。
     Host(StorageError),
-    /// ランタイム内部の障害。
-    Broken(Broken),
 }
 
-impl From<kome::Error> for End {
-    fn from(error: kome::Error) -> End {
-        match error {
-            kome::Error::Exhausted(resource) => End::Limit(resource),
-            kome::Error::Stale(_) | kome::Error::Refused(_) | kome::Error::Foreign | kome::Error::Broken(_) => End::Broken(Broken::Kernel(error)),
-        }
+impl From<Abort> for End {
+    fn from(abort: Abort) -> End {
+        End::Aborted(abort)
     }
 }
 
 /// # 契約
 /// - 後: 内部の状態の誤り `what` で実行を止める `End`
 pub(crate) const fn state(what: &'static str) -> End {
-    End::Broken(Broken::State(what))
+    End::Aborted(Abort::Broken(Broken::State(what)))
 }

@@ -6,7 +6,7 @@
 //!
 //! EnumSystemLocalesEx (guest/localesex.golden): LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL で、実機の 913 の地域を表の順に
 //! (名前, 旗, lParam) で呼び戻す。国の無い地域の旗は 0x11、国のある地域と不変の地域 (空の名前) は 0x21。呼び戻しが
-//! FALSE なら止めて TRUE。NULL の呼び戻しは 0 と ERROR_INVALID_PARAMETER。最後のエラーは変えない。
+//! FALSE なら止めて TRUE。LOCALE_ALTERNATE_SORTS は並べ方だけが違う地域を表の順に呼び戻す (guest/localealt.golden)。NULL の呼び戻しは 0 と ERROR_INVALID_PARAMETER。最後のエラーは変えない。
 //!
 //! GetLocaleInfoEx (guest/localesex.golden の loc.*・info.*): 表の地域の名前は大文字と小文字を区別せず、値は表のもの
 //! (LOCALE_SNAME は表の綴り)。NULL と !x-sys-default-locale は既定の地域。大きさ 0 は要る単位の数 (終わりの 0 を含む)
@@ -38,7 +38,7 @@ pub static APIS: [Api; 4] = [
 ];
 
 mod table;
-use self::table::{DEFAULTS, Kind, NAMED};
+use self::table::{ALTERNATES, DEFAULTS, Kind, NAMED};
 
 /// 表の値の GetLocaleInfoEx の種類 (LOCALE_SENGLISHLANGUAGENAME・LOCALE_SENGLISHCOUNTRYNAME・LOCALE_SABBREVLANGNAME・
 /// LOCALE_SABBREVCTRYNAME・LOCALE_IDEFAULTANSICODEPAGE・LOCALE_IDEFAULTCODEPAGE・LOCALE_SNAME・LOCALE_SISO639LANGNAME・
@@ -54,6 +54,8 @@ const BAD_TYPES: [u32; 1] = [0x9999];
 const SYSTEM_DEFAULT_NAME: &str = "!x-sys-default-locale";
 /// 測った EnumSystemLocalesEx の旗 (LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL)。
 const WINDOWS_AND_SUPPLEMENTAL: u32 = 0x3;
+/// 測った EnumSystemLocalesEx の旗 (LOCALE_ALTERNATE_SORTS)。
+const ALTERNATE_SORTS: u32 = 0x4;
 
 /// 地域の種類の、呼び戻しへ渡す旗。
 ///
@@ -81,8 +83,8 @@ fn wide_bytes(text: &str) -> Vec<u8> {
 /// `EnumSystemLocalesEx(呼び戻し, 旗, lParam, 予約)`。
 ///
 /// # 契約
-/// - 拒む: LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL でない旗と NULL でない予約は `Unsupported`
-/// - 後: 表の地域を順に (名前, 旗, lParam) で呼び戻し、FALSE が返るか尽きれば TRUE。NULL の呼び戻しは 0 と ERROR_INVALID_PARAMETER。最後のエラーは変えない (guest/localesex.golden の all・stop・null) @test(sake::guests localesex::the_default_host_matches_windows)
+/// - 拒む: LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL か LOCALE_ALTERNATE_SORTS でない旗と NULL でない予約は `Unsupported`
+/// - 後: 表の地域 (LOCALE_ALTERNATE_SORTS なら並べ方だけが違う地域) を順に (名前, 旗, lParam) で呼び戻し、FALSE が返るか尽きれば TRUE。NULL の呼び戻しは 0 と ERROR_INVALID_PARAMETER。最後のエラーは変えない (guest/localesex.golden の all・stop・null) @test(sake::guests localesex::the_default_host_matches_windows) @test(sake::guests localealt::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -90,7 +92,7 @@ fn wide_bytes(text: &str) -> Vec<u8> {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn enum_system_locales_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags, lparam, reserved): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "EnumSystemLocalesEx";
-    if flags != WINDOWS_AND_SUPPLEMENTAL {
+    if flags != WINDOWS_AND_SUPPLEMENTAL && flags != ALTERNATE_SORTS {
         return Err(unsupported(API, Kernel32Case::UnmeasuredLocaleFlags));
     }
     if reserved != 0 {
@@ -99,7 +101,12 @@ fn enum_system_locales_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags, lparam,
     if proc == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let calls: Vec<Vec<Arg>> = NAMED.iter().map(|named| vec![Arg::Block(wide_bytes(named.name)), Arg::Value(kind_flags(named.kind)), Arg::Value(lparam)]).collect();
+    let call = |name: &str, given: u32| vec![Arg::Block(wide_bytes(name)), Arg::Value(given), Arg::Value(lparam)];
+    let calls: Vec<Vec<Arg>> = if flags == ALTERNATE_SORTS {
+        ALTERNATES.iter().map(|&(name, given)| call(name, given)).collect()
+    } else {
+        NAMED.iter().map(|named| call(named.name, kind_flags(named.kind))).collect()
+    };
     Ok(text_calls::next_call(proc, calls).unwrap_or(Reply::Return(TRUE)))
 }
 
@@ -249,6 +256,27 @@ fn named_locale(name: Option<&str>, code_page: CodePage) -> Option<&'static tabl
         Some(_) | None => default_locale_name(code_page),
     };
     NAMED.iter().find(|named| named.name.eq_ignore_ascii_case(wanted))
+}
+
+/// 名前の区切りを `-` に揃えたバイト。
+///
+/// # 契約
+/// - 後: `_` は `-`、他はそのまま @test(sake::guests dwlocale::the_default_host_matches_windows)
+#[flux_rs::sig(fn(u8) -> u8{v: v != 0x5F})]
+const fn joint(byte: u8) -> u8 {
+    if byte == 0x5F { 0x2D } else { byte }
+}
+
+/// 名前 `key` (UTF-16) が表 (EnumSystemLocalesEx の列挙。並べ方だけが違う地域を含む) にあるか。`-` と `_` は同じ区切りとして比べる。
+///
+/// # 契約
+/// - 後: 大文字と小文字を区別せずに、表のどれかと同じなら真 @test(sake::guests dwlocale::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はどの並びでも (表と比べるだけ)
+#[flux_rs::spec(fn(&[u16]) -> bool)]
+pub(in crate::win) fn is_listed(key: &[u16]) -> bool {
+    let same = |name: &str| name.len() == key.len() && name.bytes().zip(key).all(|(known, unit)| u8::try_from(*unit).is_ok_and(|unit| joint(known).eq_ignore_ascii_case(&joint(unit))));
+    NAMED.iter().any(|named| same(named.name)) || ALTERNATES.iter().any(|&(name, _)| same(name))
 }
 
 /// `GetLocaleInfoEx(名前, 種類, 入れ物, 大きさ)`。

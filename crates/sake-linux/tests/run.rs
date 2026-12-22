@@ -3,6 +3,7 @@
 use sake::host::StorageError;
 use sake::run::Reference;
 use sake_host_fake::{Behavior, FakeHost};
+use sake_process::abort::Abort;
 use sake_linux::end::{Case, End, Unsupported};
 use sake_linux::input::{Input, Whole};
 use sake_linux::run::{Options, Outcome, run};
@@ -61,7 +62,7 @@ fn a_failing_input_stops_the_run() {
 fn the_step_limit_stops_an_endless_program() {
     // jmp $
     let (outcome, _) = start(&image(&[0xEB, 0xFE]), &mut Whole(&[]), Options { step_limit: 1234, ..Options::default() });
-    assert_eq!((outcome.end, outcome.steps), (End::StepLimit, 1234));
+    assert_eq!((outcome.end, outcome.steps), (End::Aborted(Abort::StepLimit), 1234));
 }
 
 #[test]
