@@ -24,7 +24,8 @@ typedef DWORD(WINAPI *CALL7)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
 
 /*
  * takes の字は引数の並び: O は答え、M は行列、2・3・4 は成分の数だけのベクトル、f は値で渡す float、V は D3DVIEWPORT9、
- * D は行列式の出力先、n は NULL、S は幅 (要素 20 バイト)、T は要素の数。words は答えの語の数 (配列は要素ごとに 5 語)。
+ * D は行列式の出力先、n は NULL、z は 0、a は値で渡す角 (広い指数)、S は幅 (後の数字の成分から 5 語まで)、T は要素の数。
+ * words は答えの語の数 (配列は一つの要素の答えの語の数)。
  */
 typedef struct {
     const char *name;
@@ -37,12 +38,13 @@ static const FUNCTION functions[] = {
     {"D3DXMatrixMultiplyTranspose", "OMM", 16},
     {"D3DXMatrixTranspose", "OM", 16},
     {"D3DXMatrixInverse", "ODM", 16},
+    {"D3DXMatrixInverse", "OnM", 16},
     {"D3DXMatrixDeterminant", "M", 0},
     {"D3DXMatrixTranslation", "Offf", 16},
     {"D3DXMatrixScaling", "Offf", 16},
-    {"D3DXMatrixRotationX", "Of", 16},
-    {"D3DXMatrixRotationY", "Of", 16},
-    {"D3DXMatrixRotationZ", "Of", 16},
+    {"D3DXMatrixRotationX", "Oa", 16},
+    {"D3DXMatrixRotationY", "Oa", 16},
+    {"D3DXMatrixRotationZ", "Oa", 16},
     {"D3DXMatrixRotationYawPitchRoll", "Offf", 16},
     {"D3DXMatrixRotationQuaternion", "O4", 16},
     {"D3DXMatrixRotationAxis", "O3f", 16},
@@ -66,11 +68,14 @@ static const FUNCTION functions[] = {
     {"D3DXPlaneFromPoints", "O333", 4},
     {"D3DXPlaneNormalize", "O4", 4},
     {"D3DXPlaneTransform", "O4M", 4},
-    {"D3DXPlaneTransformArray", "OS4SMT", 0},
+    {"D3DXPlaneTransformArray", "OS4SMT", 4},
     {"D3DXPlaneIntersectLine", "O433", 3},
     {"D3DXQuaternionRotationAxis", "O3f", 4},
     {"D3DXQuaternionRotationMatrix", "OM", 4},
     {"D3DXQuaternionRotationYawPitchRoll", "Offf", 4},
+    {"D3DXQuaternionRotationYawPitchRoll", "Oazz", 4},
+    {"D3DXQuaternionRotationYawPitchRoll", "Ozaz", 4},
+    {"D3DXQuaternionRotationYawPitchRoll", "Ozza", 4},
     {"D3DXQuaternionMultiply", "O44", 4},
     {"D3DXQuaternionNormalize", "O4", 4},
     {"D3DXQuaternionInverse", "O4", 4},
@@ -79,30 +84,34 @@ static const FUNCTION functions[] = {
     {"D3DXVec2Transform", "O2M", 4},
     {"D3DXVec2TransformCoord", "O2M", 2},
     {"D3DXVec2TransformNormal", "O2M", 2},
-    {"D3DXVec2TransformArray", "OS4SMT", 0},
-    {"D3DXVec2TransformCoordArray", "OS4SMT", 0},
-    {"D3DXVec2TransformNormalArray", "OS4SMT", 0},
+    {"D3DXVec2TransformArray", "OS2SMT", 4},
+    {"D3DXVec2TransformCoordArray", "OS2SMT", 2},
+    {"D3DXVec2TransformNormalArray", "OS2SMT", 2},
     {"D3DXVec3Normalize", "O3", 3},
     {"D3DXVec3Transform", "O3M", 4},
     {"D3DXVec3TransformCoord", "O3M", 3},
     {"D3DXVec3TransformNormal", "O3M", 3},
-    {"D3DXVec3TransformArray", "OS4SMT", 0},
-    {"D3DXVec3TransformCoordArray", "OS4SMT", 0},
-    {"D3DXVec3TransformNormalArray", "OS4SMT", 0},
+    {"D3DXVec3TransformArray", "OS3SMT", 4},
+    {"D3DXVec3TransformCoordArray", "OS3SMT", 3},
+    {"D3DXVec3TransformNormalArray", "OS3SMT", 3},
     {"D3DXVec3Project", "O3VMMM", 3},
     {"D3DXVec3Project", "O3VMnn", 3},
     {"D3DXVec3Project", "O3nMnM", 3},
+    {"D3DXVec3Project", "O3nnnn", 3},
+    {"D3DXVec3Project", "O3VnMM", 3},
+    {"D3DXVec3Unproject", "O3nnnn", 3},
+    {"D3DXVec3Unproject", "O3VMMn", 3},
     {"D3DXVec3Unproject", "O3VMMM", 3},
     {"D3DXVec3Unproject", "O3VMnn", 3},
     {"D3DXVec3Unproject", "O3nMnM", 3},
     {"D3DXVec4Normalize", "O4", 4},
     {"D3DXVec4Transform", "O4M", 4},
-    {"D3DXVec4TransformArray", "OS4SMT", 0},
+    {"D3DXVec4TransformArray", "OS4SMT", 4},
     {"D3DXColorAdjustSaturation", "O4f", 4},
     {"D3DXColorAdjustContrast", "O4f", 4},
 };
 
-#define ELEMENTS 7
+#define ELEMENTS 11
 #define ELEMENT_WORDS 5
 #define UNTOUCHED 0xCCCCCCCCu
 
@@ -110,10 +119,12 @@ static const DWORD integers[] = {0xC0400000u, 0xC0000000u, 0xBF800000u, 0xBF0000
 static const DWORD specials[] = {0x00000000u, 0x80000000u, 0x7F800000u, 0xFF800000u, 0x7FC00000u, 0x00000001u, 0x7F7FFFFFu, 0x00800000u};
 
 static DWORD seed;
-static DWORD pool[256] __attribute__((aligned(16)));
+static DWORD pool[512] __attribute__((aligned(16)));
 static DWORD answer[2][ELEMENTS * ELEMENT_WORDS + 1] __attribute__((aligned(16)));
 static DWORD determinant[2];
 static DWORD returned[2][2];
+static DWORD flags[2];
+static DWORD step;
 static char text[65536];
 static DWORD used;
 
@@ -148,7 +159,14 @@ static DWORD next(void) {
 static DWORD number(DWORD round) {
     DWORD bits = next();
     DWORD pick = next();
-    switch (round & 7u) {
+    switch (round % 10u) {
+    case 8:
+        if (pick % 3u == 0) {
+            return bits | 0x7F800001u;
+        }
+        break;
+    case 9:
+        return (bits & 0x807FFFFFu) | ((40u + pick % 50u) << 23);
     case 0:
         return integers[pick & 7u];
     case 5:
@@ -166,6 +184,12 @@ static DWORD number(DWORD round) {
     return (bits & 0x807FFFFFu) | ((124u + pick % 7u) << 23);
 }
 
+/* 回の番号 round の種類の角 (2^63 を超えるものを含む)。 */
+static DWORD angle(DWORD round) {
+    DWORD bits = number(round);
+    return round % 10u == 5 ? (bits & 0x807FFFFFu) | ((100u + next() % 100u) << 23) : bits;
+}
+
 static void precision(DWORD single) {
     unsigned short control = single ? 0x007F : 0x027F;
     __asm__ volatile("fldcw %0" : : "m"(control));
@@ -176,7 +200,10 @@ static void ask(void *function, const FUNCTION *about, DWORD round, DWORD single
     DWORD count = 0;
     DWORD at = 0;
     DWORD i;
-    DWORD strides = 0;
+    DWORD width = 0;
+    DWORD array = 0;
+    DWORD state = 0;
+    DWORD mxcsr = 0x1F80;
     const char *takes;
     for (i = 0; i < ELEMENTS * ELEMENT_WORDS + 1; i++) {
         answer[single][i] = UNTOUCHED;
@@ -195,14 +222,24 @@ static void ask(void *function, const FUNCTION *about, DWORD round, DWORD single
             a[count++] = 0;
             break;
         case 'S':
-            a[count++] = ELEMENT_WORDS * 4;
-            strides++;
+            /* 一つ目は答え、二つ目は入力の幅。 */
+            width = count == 1 ? about->words : (DWORD)(takes[-1] - '0');
+            width += next() % (ELEMENT_WORDS + 1u - width);
+            step = count == 1 ? width : step;
+            array = 1;
+            a[count++] = width * 4;
             break;
         case 'T':
             a[count++] = round % (ELEMENTS + 1);
             break;
         case 'f':
             a[count++] = number(round);
+            break;
+        case 'a':
+            a[count++] = angle(round);
+            break;
+        case 'z':
+            a[count++] = 0;
             break;
         case 'V':
             a[count++] = (DWORD)&pool[at];
@@ -217,10 +254,12 @@ static void ask(void *function, const FUNCTION *about, DWORD round, DWORD single
             words = 16;
             break;
         default:
-            words = strides ? ELEMENTS * ELEMENT_WORDS : (DWORD)(*takes - '0');
+            words = array && *takes != 'M' ? ELEMENTS * ELEMENT_WORDS : (DWORD)(*takes - '0');
             break;
         }
         if (words != 0) {
+            /* 番地の揃いで道が分かれても答えの規則は同じかを見る。 */
+            at += round >= 10 ? next() & 3u : 0;
             a[count++] = (DWORD)&pool[at];
             for (i = 0; i < words; i++) {
                 pool[at++] = number(round);
@@ -229,6 +268,8 @@ static void ask(void *function, const FUNCTION *about, DWORD round, DWORD single
         }
     }
     precision(single);
+    __asm__ volatile("fnclex");
+    __asm__ volatile("ldmxcsr %0" : : "m"(mxcsr));
     returned[single][0] = 0;
     returned[single][1] = 0;
     switch (count) {
@@ -259,6 +300,9 @@ static void ask(void *function, const FUNCTION *about, DWORD round, DWORD single
         returned[single][0] = ((CALL7)function)(a[0], a[1], a[2], a[3], a[4], a[5], a[6]);
         break;
     }
+    __asm__ volatile("fnstsw %0" : "=m"(state));
+    __asm__ volatile("stmxcsr %0" : "=m"(mxcsr));
+    flags[single] = (state & 0x3FFFu) << 8 | (mxcsr & 0x3Fu);
     precision(0);
     if (returned[single][0] == (DWORD)answer[single]) {
         returned[single][0] = 1;
@@ -276,9 +320,11 @@ static void row(const FUNCTION *about, DWORD round, DWORD single) {
     if (about->takes[1] == 'D') {
         say_word(determinant[single]);
     }
+    say(" /");
+    say_word(flags[single]);
     say(" :");
     if (about->takes[1] == 'S') {
-        words = round % (ELEMENTS + 1) * ELEMENT_WORDS;
+        words = round % (ELEMENTS + 1) * step;
     }
     for (i = 0; i < words; i++) {
         say_word(answer[single][i]);
@@ -291,7 +337,7 @@ static void row(const FUNCTION *about, DWORD round, DWORD single) {
 
 static int same(void) {
     DWORD i;
-    if (returned[0][0] != returned[1][0] || returned[0][1] != returned[1][1] || determinant[0] != determinant[1]) {
+    if (returned[0][0] != returned[1][0] || returned[0][1] != returned[1][1] || flags[0] != flags[1] || determinant[0] != determinant[1]) {
         return 0;
     }
     for (i = 0; i < ELEMENTS * ELEMENT_WORDS + 1; i++) {
