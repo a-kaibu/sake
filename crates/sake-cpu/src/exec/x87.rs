@@ -158,6 +158,17 @@ fn arith(op: Arith, a: F80, b: F80, precision: Precision, rounding: Rounding) ->
     }
 }
 
+/// ST(0) の値 `a` と、読んだ相手 `b` (メモリの値なら変換で起きた例外が `exceptions`) の演算 `op` を、例外を隠したときの
+/// 振る舞いで計算する。メモリの SNaN は静かにせずに演算へ渡す (二つの NaN の規則は、SNaN と静かな NaN を区別する)。
+///
+/// # 契約
+/// - 後: 丸めた結果と、変換で起きた例外のうち演算に入るもの @test(x87_instructions_match_the_real_cpu)
+#[must_use]
+pub fn arith_loaded(op: Arith, a: F80, b: F80, exceptions: Exceptions, precision: Precision, rounding: Rounding) -> (Rounded, Exceptions) {
+    let b = if exceptions.contains(Exceptions::INVALID) { F80 { significand: b.significand & !QUIET, ..b } } else { b };
+    (arith(op, a, b, precision, rounding), operand_exceptions(exceptions, Some(op), a, b))
+}
+
 /// メモリの相手の変換で起きた例外のうち、演算 `op` (比べるなら `None`) に入るもの。どちらかが NaN か
 /// 受け付けない形なら、演算は NaN の規則か無効な演算になり、非正規化数 (DE) は知らせない。0 で割るときも
 /// 知らせない (どちらも実機で確かめた。80 ビットの値の非正規化数は [`F80`] の演算が同じ規則で扱う)。
@@ -451,12 +462,11 @@ impl<B: Bus> Ctx<'_, B> {
     fn arith(&mut self, op: Arith, src: Operand, precision: Precision, rounding: Rounding, raised: &mut Raised) -> Result<Done, Exit> {
         let a = raised.st(&self.old.fpu, 0);
         let (b, exceptions) = self.load_operand(src, raised)?;
-        // メモリの SNaN は静かにせずに演算へ渡す (二つの NaN の規則は、SNaN と静かな NaN を区別する)。
-        let b = b.map(|b| if exceptions.contains(Exceptions::INVALID) { F80 { significand: b.significand & !QUIET, ..b } } else { b });
         let value = match (a, b) {
             (Some(a), Some(b)) => {
-                raised.add(operand_exceptions(exceptions, Some(op), a, b));
-                raised.rounded(arith(op, a, b, precision, rounding))
+                let (result, loaded) = arith_loaded(op, a, b, exceptions, precision, rounding);
+                raised.add(loaded);
+                raised.rounded(result)
             }
             (None, _) | (_, None) => F80::INDEFINITE,
         };

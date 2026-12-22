@@ -1,11 +1,16 @@
 //! d3dx9 が他の DLL とプロセス全体に頼むこと。d3dx9 の処理の関数が自分の状態 ([`super::D3dx9`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
+use sake_cpu::f80::{Exceptions, F80};
+
 use crate::end::End;
+use crate::win::api::unsupported;
+use crate::win::cases::D3dx9Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::heap;
 use crate::win::state;
 
+use super::math::float::{Floats, Raised};
 use super::{Blob, D3dx9};
 
 /// ID3DXBuffer の中身を置く `len` バイトのブロックをプロセスのヒープから取る。
@@ -40,4 +45,64 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, D3dx9>, start: u32) -> Result<(), 
     let at = ctx.at();
     let (win, env) = ctx.whole();
     if heap::free_bytes(&mut Ctx::new(win, env, at), start) { Ok(()) } else { Err(state("ID3DXBuffer の中身のブロック")) }
+}
+
+/// 呼んだスレッドの CPU の状態。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: 呼んだスレッドの x86 の状態
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn cpu<'a>(ctx: &'a mut Ctx<'_, '_, D3dx9>) -> Result<&'a mut sake_cpu::Cpu, End> {
+    let thread = ctx.thread();
+    let (_, core, _) = ctx.parts();
+    Ok(&mut core.threads.get_mut(&thread).ok_or(state("d3dx9 を呼んだスレッドの状態が無い"))?.cpu)
+}
+
+/// 呼んだスレッドの浮動小数点の計算の環境 (MXCSR の丸め方と x87 の制御語)。
+///
+/// # 契約
+/// - 拒む: どちらかの例外を隠していなければ `End` ([`D3dx9Case::UnmaskedFloats`])
+/// - 後: スレッドの丸め方と精度の、例外の起きていない環境 @test(sake::guests dxmath::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn floats(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str) -> Result<Floats, End> {
+    let cpu = cpu(ctx)?;
+    let every = Exceptions::from_bits(u16::MAX);
+    if cpu.sse.masked() != every || Exceptions::from_bits(cpu.fpu.control()) != every {
+        return Err(unsupported(api, D3dx9Case::UnmaskedFloats));
+    }
+    Ok(Floats::new(cpu.sse.mode(), cpu.fpu.control()))
+}
+
+/// 計算で起きた例外の旗を、呼んだスレッドの MXCSR と x87 の状態語に足す。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: 起きた例外の旗が立ち、立っていた旗はそのまま @test(sake::guests dxmath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+pub(super) fn settle(ctx: &mut Ctx<'_, '_, D3dx9>, raised: Raised) -> Result<(), End> {
+    let cpu = cpu(ctx)?;
+    let (sse, raised) = raised.registers();
+    cpu.sse.raise_flags(sse);
+    cpu.fpu.set_status_bits(raised, raised);
+    Ok(())
+}
+
+/// 単精度の値 `bits` を、呼んだスレッドの x87 の登録に積む (float を返す関数の答え)。
+///
+/// # 契約
+/// - 拒む: 積む先が空きでなければ `End`
+/// - 後: ST(0) が `bits` の値 @test(sake::guests dxmath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+pub(super) fn push_single(ctx: &mut Ctx<'_, '_, D3dx9>, bits: u32) -> Result<(), End> {
+    let fpu = &mut cpu(ctx)?.fpu;
+    if !fpu.room() {
+        return Err(state("float を返す x87 の登録に空きが無い"));
+    }
+    fpu.push(F80::from_f32_bits(bits).value);
+    Ok(())
 }
