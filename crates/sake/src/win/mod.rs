@@ -13,12 +13,14 @@ mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
 pub mod d3dcompiler;
+pub mod d2d1;
 pub mod d3dx9;
 mod dxbc;
 pub mod dinput;
 pub mod dinput8;
 pub mod quartz;
 pub mod dsound;
+pub mod dwrite;
 pub mod encoding;
 mod env;
 pub mod error;
@@ -64,9 +66,11 @@ mod peb;
 mod pending;
 pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 mod procs;
+mod real;
 mod records;
 mod security;
 mod single;
+mod stack;
 mod threads;
 pub mod user32;
 mod userland;
@@ -107,8 +111,6 @@ const SYSTEM_LAST: u32 = 0x7FFD_FFFF;
 /// カーネルと共有する領域。
 const SHARED_FIRST: u32 = 0x7FFE_0000;
 const SHARED_LAST: u32 = 0x7FFE_0FFF;
-/// 実行ファイルがスタックの大きさを指定しないときの大きさ。
-const DEFAULT_STACK: u32 = 0x10_0000;
 /// 例外ハンドラの列の終わり。
 const NO_HANDLER: u32 = 0xFFFF_FFFF;
 /// スレッド環境の中の位置。
@@ -242,6 +244,8 @@ pub enum Reply {
     Return(u32),
     /// x86 の EDX:EAX で 64 ビットの整数を返す。
     Return64(u64),
+    /// 単精度の値 (ビットの並び) を x87 の ST(0) で返す。
+    ReturnSingle(u32),
     /// スレッドは待機に入った。結果は後で決まる。
     Block(Pending),
     /// スレッドまたはプロセスが終了した。
@@ -269,6 +273,8 @@ pub struct Windows {
     ddraw: ddraw::Ddraw,
     /// 作った ID3DBlob。
     d3dcompiler: d3dcompiler::D3dcompiler,
+    /// Direct2D の状態 (無い)。
+    d2d1: d2d1::D2d1,
     /// D3DX 9 の状態。
     d3dx9: d3dx9::D3dx9,
     /// Direct3D 12 の装置と根の署名の読み手。
@@ -278,6 +284,8 @@ pub struct Windows {
     /// DirectShow のフィルタグラフ。
     quartz: quartz::Quartz,
     dsound: dsound::Dsound,
+    /// DirectWrite のオブジェクト。
+    dwrite: dwrite::Dwrite,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
     /// ole32 の状態。
@@ -347,7 +355,8 @@ pub struct Core {
     /// 進行中の同期の読み書き: 要求から、待っているスレッドへ。
     pub(in crate::win) transfers: BTreeMap<IoId, ThreadId>,
     pub(in crate::win) peb: Va,
-    pub(in crate::win) default_stack: u32,
+    /// 実行ファイルのヘッダのスタックの大きさ。
+    pub(in crate::win) stack: crate::pe::StackSizes,
     pub(in crate::win) exit: Option<u32>,
     pub(in crate::win) exception: Option<Exception>,
     /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
@@ -434,17 +443,19 @@ impl Windows {
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack_reserve, options.code_page, libraries, Rights::default()),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack, options.code_page, libraries, Rights::default()),
             user32: user32::User::new(options.screen),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
+            d2d1: d2d1::D2d1,
             d3dx9: d3dx9::D3dx9::default(),
             d3d12: d3d12::D3d12::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
+            dwrite: dwrite::Dwrite::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),

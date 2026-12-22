@@ -41,6 +41,7 @@ pub use super::d3dcompiler::cases::D3dcompilerCase;
 pub use super::d3dx9::cases::D3dx9Case;
 pub use super::dinput8::cases::Dinput8Case;
 pub use super::quartz::cases::QuartzCase;
+pub use super::dwrite::cases::DwriteCase;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
 macro_rules! cases {
@@ -152,6 +153,8 @@ pub enum Case {
     D3dx9(D3dx9Case),
     /// dinput8 の使い方。
     Dinput8(Dinput8Case),
+    /// dwrite の使い方。
+    Dwrite(DwriteCase),
     /// quartz の使い方。
     Quartz(QuartzCase),
     /// shlwapi の使い方。

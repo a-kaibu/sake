@@ -7,8 +7,7 @@
 
 use kome::{Access, Prot};
 use sake::guest::{Va, host_len, len64};
-
-use crate::space::{page_down, page_up};
+use sake_process::space::{page_down, page_up};
 
 #[cfg(test)]
 mod tests;

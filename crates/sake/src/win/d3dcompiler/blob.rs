@@ -101,10 +101,7 @@ pub(super) fn answers(wanted: &[u8; 16]) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
     blob(ctx, "ID3DBlob::QueryInterface", this)?;
-    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
-        return Ok(reply);
-    }
-    let wanted = match ctx.read_or_raise::<[u8; 16]>(iid)? {
+    let wanted = match ctx.wanted_or_raise(iid, out)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };

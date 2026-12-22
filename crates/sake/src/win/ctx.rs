@@ -241,6 +241,23 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         super::abi::Guest::or_raise(super::abi::write_bytes(self.win.core.process, self.env, addr, bytes), self.at)
     }
 
+    /// COM の照会の始まり: 出力先 `out` に NULL を書いてから、`iid` の IID を読む。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 読んだ IID。どちらかに触れられなければ呼んだ位置の access violation の答え (IID が読めないとき、出力先は NULL になっている) @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests d3dparts::the_default_host_matches_windows)
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — 書く途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self, Va, Va) -> Result<Result<[u8; _], Reply>, End>)]
+    pub(crate) fn wanted_or_raise(&mut self, iid: Va, out: Va) -> Result<Result<[u8; 16], Reply>, End> {
+        match self.write_or_raise(out, &[0; 4])? {
+            Ok(()) => self.read_or_raise(iid),
+            Err(reply) => Ok(Err(reply)),
+        }
+    }
+
     /// 続けた読み書き ([`super::abi::batch`]) の結果 `result` の、触れられなかった番地を、呼び出したスレッドのアクセス違反の例外の答えにする。
     ///
     /// # 契約

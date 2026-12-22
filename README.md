@@ -13,6 +13,7 @@
 cargo run -q --profile test -p sake-lint  # 規則
 cargo test --workspace         # 試験 (clang・lld-link・llvm-dlltool が要る)
 cargo run --release -p sake-cli -- run <実行ファイル> [--root <C:\ にするディレクトリ>]
+cargo run --release -p sake-cli -- mac <Mac の実行ファイル> [引数…]   # 静的リンクの x86-64 のコマンド (ファイルはメモリの中だけ)
 cargo run --release -p sake-cli -- prof run <実行ファイル> -o game.sakeprof   # 計測して実行 (docs/profiler.md)
 ```
 

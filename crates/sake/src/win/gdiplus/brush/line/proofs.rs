@@ -3,7 +3,7 @@
 use super::rules::{Line, mode_angle, wraps};
 use crate::win::gdiplus::brush::blend::{Blend, Focus};
 use crate::win::gdiplus::matrix::Matrix;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 /// 作る関数も替える関数も 4 (WrapModeClamp) だけを拒む。替えるのは 3 までの番号で、5 からは前の番号のまま。
