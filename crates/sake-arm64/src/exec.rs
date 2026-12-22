@@ -79,6 +79,26 @@ pub struct Ran {
     pub steps: u64,
 }
 
+/// 番地 `pc` の命令を読んで解読する。
+///
+/// # 契約
+/// - 拒む: `pc` が 4 の倍数でなければ `PcAlignment`、読めなければ `Fault`、この CPU に無い命令なら `Undefined`
+/// - 後: 番地 `pc` の命令 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
+/// - 変える: bus
+/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない) @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
+///
+/// 篩型で絞らない: 番地はどの値でも (揃っていなければ拒む)
+#[flux_rs::spec(fn(&mut B, u64) -> Result<Inst, Exit>)]
+pub fn fetch_decode<B: Bus<Addr64>>(bus: &mut B, pc: u64) -> Result<Inst, Exit> {
+    if !pc.is_multiple_of(4) {
+        return Err(Exit::Trap(Trap::PcAlignment));
+    }
+    let mut word = [0; 4];
+    bus.fetch(Addr64::new(pc), &mut word).map_err(Exit::Fault)?;
+    let word = u32::from_le_bytes(word);
+    decode(word).ok_or(Exit::Trap(Trap::Undefined(word)))
+}
+
 /// 命令を一つ実行する。
 ///
 /// # 契約
@@ -88,42 +108,80 @@ pub struct Ran {
 /// - 失敗: 変えうる cpu, bus — `SupervisorCall` と `InvalidateCode` は命令が完了した後の状態で、他は CPU もゲストのメモリも変えない @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
 #[flux_rs::spec(fn(&mut Cpu, &mut B) -> Result<(), Exit>)]
 pub fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B) -> Result<(), Exit> {
-    if !cpu.pc.is_multiple_of(4) {
-        return Err(Exit::Trap(Trap::PcAlignment));
-    }
-    let mut word = [0; 4];
-    bus.fetch(Addr64::new(cpu.pc), &mut word).map_err(Exit::Fault)?;
-    let word = u32::from_le_bytes(word);
+    let inst = fetch_decode(bus, cpu.pc)?;
+    step_inst(cpu, bus, inst)
+}
+
+/// 今の番地の命令 `inst` を実行する。
+///
+/// # 契約
+/// - 前: `inst` は今の番地の命令の解読 ([`fetch_decode`]) @caller
+/// - 拒む: 止まる理由があればそれ (`Budget` と `Gate` は返さない)
+/// - 後: 命令一つ分の状態の変化 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
+/// - 変える: cpu, bus
+/// - 失敗: 変えうる cpu, bus — [`step`] と同じ @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
+#[flux_rs::spec(fn(&mut Cpu, &mut B, Inst) -> Result<(), Exit>)]
+pub fn step_inst<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Inst) -> Result<(), Exit> {
     let next = cpu.pc.wrapping_add(4);
-    match decode(word) {
-        Some(Inst::Data(inst)) => data::execute(cpu, inst),
-        Some(Inst::Branch(inst)) => {
+    match inst {
+        Inst::Data(inst) => data::execute(cpu, inst),
+        Inst::Branch(inst) => {
             data::branch(cpu, inst);
             return Ok(());
         }
-        Some(Inst::Vector(inst)) => vector::execute(cpu, inst),
-        Some(Inst::Arrange(inst)) => arrange::execute(cpu, inst),
-        Some(Inst::Float(inst)) => float::execute(cpu, inst),
-        Some(Inst::Memory(inst)) => memory::execute(cpu, bus, inst)?,
-        Some(Inst::VectorMemory(inst)) => vector_memory::execute(cpu, bus, inst)?,
-        Some(Inst::System(inst)) => {
+        Inst::Vector(inst) => vector::execute(cpu, inst),
+        Inst::Arrange(inst) => arrange::execute(cpu, inst),
+        Inst::Float(inst) => float::execute(cpu, inst),
+        Inst::Memory(inst) => memory::execute(cpu, bus, inst)?,
+        Inst::VectorMemory(inst) => vector_memory::execute(cpu, bus, inst)?,
+        Inst::System(inst) => {
             let code = system(cpu, bus, inst)?;
             if let Some(at) = code {
                 cpu.pc = next;
                 return Err(Exit::InvalidateCode(at));
             }
         }
-        Some(Inst::SupervisorCall(number)) => {
+        Inst::SupervisorCall(number) => {
             // OS から戻る命令 (ERET) が排他の印を消す。
             cpu.reservation = None;
             cpu.pc = next;
             return Err(Exit::SupervisorCall(number));
         }
-        Some(Inst::Breakpoint(number)) => return Err(Exit::Trap(Trap::Breakpoint(number))),
-        None => return Err(Exit::Trap(Trap::Undefined(word))),
+        Inst::Breakpoint(number) => return Err(Exit::Trap(Trap::Breakpoint(number))),
     }
     cpu.pc = next;
     Ok(())
+}
+
+/// 理由 `exit` で止まった命令のうち、完了したものの数 (0 か 1)。
+///
+/// # 契約
+/// - 後: OS を呼ぶ命令とコードの書き換えの知らせは 1、命令の前の状態で止まる理由は 0 @flux @test(runs_stop_at_their_limits)
+#[flux_rs::spec(fn(Exit) -> u64{v: v <= 1})]
+#[must_use]
+pub const fn completed(exit: Exit) -> u64 {
+    match exit {
+        Exit::SupervisorCall(_) | Exit::InvalidateCode(_) => 1,
+        Exit::Budget | Exit::Gate(_) | Exit::Fault(_) | Exit::Trap(_) | Exit::Counter(_) => 0,
+    }
+}
+
+/// どの状態でも同じ値を読むシステムレジスタの値。
+///
+/// # 契約
+/// - 拒む: 状態によって違う値を読むレジスタなら `None`
+/// - 後: `CTR_EL0`・`DCZID_EL0`・`CNTFRQ_EL0` の値 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
+///
+/// 篩型で絞らない: レジスタごとの定数
+#[flux_rs::spec(fn(SystemRegister) -> Option<u64>)]
+#[must_use]
+pub const fn fixed(reg: SystemRegister) -> Option<u64> {
+    match reg {
+        SystemRegister::CacheType => Some(CACHE_TYPE),
+        SystemRegister::ZeroBlock => Some(ZERO_BLOCK),
+        SystemRegister::CounterFrequency => Some(COUNTER_HZ),
+        SystemRegister::Nzcv | SystemRegister::FloatControl | SystemRegister::FloatStatus | SystemRegister::Tpidr | SystemRegister::TpidrRo | SystemRegister::Counter => None,
+    }
 }
 
 /// システムの命令。捨てるべきコードの行があれば、その番地を返す。
@@ -223,8 +281,7 @@ pub fn run<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate<Addr64>
         }
         match step(cpu, bus) {
             Ok(()) => steps = steps.wrapping_add(1),
-            Err(exit @ (Exit::SupervisorCall(_) | Exit::InvalidateCode(_))) => return Ran { exit, steps: steps.wrapping_add(1) },
-            Err(exit) => return Ran { exit, steps },
+            Err(exit) => return Ran { exit, steps: steps.wrapping_add(completed(exit)) },
         }
     }
 }

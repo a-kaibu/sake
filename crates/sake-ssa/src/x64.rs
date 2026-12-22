@@ -17,7 +17,7 @@ use crate::ir::{EffectId, LazyKind, LazyOp, Value};
 use crate::isa::{Action, Isa, LazyFlags, Operands, Read, Register, Seen, Statepoint};
 
 mod arith;
-pub mod eval;
+mod eval;
 mod exec;
 pub mod lift;
 
@@ -141,14 +141,6 @@ impl Action for Effect {
             Effect::Load { width, addr } => Some(Read { addr, bytes: u32::from(width.bytes()) }),
             Effect::Store { .. } | Effect::Leave { .. } => None,
         }
-    }
-
-    ///
-    /// 篩型で絞らない: 作用の並びの約束は列の全体の性質で、篩型に書けない
-    #[flux_rs::spec(fn<I>(&[Self], I) -> bool)]
-    fn ordered<'a, I: Iterator<Item = &'a [Effect]>>(_all: &'a [Effect], mut instructions: I) -> bool {
-        // 書いた後に命令が止まらないように、書き込みは命令の最後の作用だけ。
-        instructions.all(|effects| !effects.iter().rev().skip(1).any(|effect| effect.writes_memory()))
     }
 
     fn same_kind(&self, other: &Effect) -> bool {

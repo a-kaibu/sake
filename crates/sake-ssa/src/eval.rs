@@ -21,6 +21,7 @@ use sake_cpu::{Cpu, Flags, Reg, Width};
 use crate::ir::{Block, Effect, Float, Input, Node, State, Unit, Value};
 use crate::isa::{Isa, X86};
 
+pub mod wide;
 mod x87;
 
 /// 命令が完了しなかった理由。

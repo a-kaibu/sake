@@ -71,7 +71,7 @@ impl Size {
 /// X0 から X30 の番号 (0 から 30。範囲は篩型の不変条件が守る)。
 #[flux_rs::refined_by(n: int)]
 #[flux_rs::invariant(0 <= n && n <= 30)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Index(#[flux_rs::field(u8[n])] u8);
 
 impl Index {
@@ -90,6 +90,16 @@ impl Index {
     }
 
     /// 番号。
+    ///
+    /// # 契約
+    /// - 後: 番号 (0 から 30) @flux
+    #[flux_rs::sig(fn(Index[@n]) -> u8[n])]
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        self.0
+    }
+
+    /// 配列の位置としての番号。
     ///
     /// # 契約
     /// - 後: 番号 (0 から 30) @test(registers_read_back_what_was_written)
