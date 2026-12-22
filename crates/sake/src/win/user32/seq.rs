@@ -12,6 +12,7 @@
 //! 移す)、フォーカスを移すと WM_IME_SETCONTEXT・WM_SETFOCUS を、外すと WM_KILLFOCUS・
 //! WM_IME_SETCONTEXT を送る。
 
+mod answers;
 mod effect;
 mod focus;
 mod step;
@@ -33,13 +34,15 @@ use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::gdi32::Hgdi;
-use crate::win::gdi32::surface::{Area, Region};
+use crate::win::gdi32::surface::Area;
 use crate::win::{Reply, state};
 
 /// WM_SETFOCUS。
 pub const WM_SETFOCUS: u32 = 0x0007;
 /// WM_KILLFOCUS。
 pub const WM_KILLFOCUS: u32 = 0x0008;
+/// WM_IME_NOTIFY。
+pub const WM_IME_NOTIFY: u32 = 0x0282;
 /// WM_IME_SETCONTEXT。
 pub const WM_IME_SETCONTEXT: u32 = 0x0281;
 /// WM_IME_SETCONTEXT の lParam (ISC_SHOWUIALL)。
@@ -135,8 +138,8 @@ pub enum Param {
         update: bool,
     },
     /// 枠を変えた (SWP_FRAMECHANGED) 後の WM_WINDOWPOSCHANGED の WINDOWPOS: 送るときのウィンドウの位置と大きさと、
-    /// `flags` に、`client` (枠を変える前のクライアントの長方形) から位置も大きさも変わらなければ SWP_NOCLIENTSIZE と
-    /// SWP_NOCLIENTMOVE を足したもの。片方だけ変われば扱わない。手続きが中身を変えたら扱わない。
+    /// `flags` に、`client` (枠を変える前のクライアントの長方形) から大きさが変わらなければ SWP_NOCLIENTSIZE、左上が
+    /// 変わらなければ SWP_NOCLIENTMOVE を足したもの。手続きが中身を変えたら扱わない。
     Framed {
         /// ウィンドウ。
         hwnd: Hwnd,
@@ -181,6 +184,11 @@ pub enum Check {
         /// WM_ERASEBKGND の DC。
         dc: u32,
     },
+    /// WM_GETICON の答え: 0 でなければアイコンが見つかったので、すぐ後に続く WM_GETICON の段を送らずに捨てる (Windows 実機
+    /// guest/bgiwin.golden: 小さいアイコンを替えたウィンドウには ICON_SMALL2 だけを尋ねる)。
+    IconFound,
+    /// ウィンドウのメニューの行の WM_UAHINITMENU の答え: 既定の処理の答えでなければ扱わない ([`super::menu::init::check_init`])。
+    MenuInit(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
     Equals(u32),
     /// 別のスレッドから送られたメッセージ: 手続きの戻り値を送り手へ答える ([`super::sent`])。
@@ -335,7 +343,14 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 return Err(unsupported(API, case));
             }
         }
+        Check::IconFound => {
+            if result != 0 {
+                let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+                sequence.skip(super::defproc::WM_GETICON);
+            }
+        }
         Check::SamePlace { hwnd, cmd, before } => super::accel::same_place(ctx, hwnd, cmd, before)?,
+        Check::MenuInit(hwnd) => super::menu::init::check_init(ctx.dll(), hwnd, result)?,
         Check::Equals(expected) => {
             if result != expected {
                 return Err(unsupported(API, User32Case::NonDefaultAnswer));
@@ -408,20 +423,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 {
                     window.deactivations = window.deactivations.wrapping_add(1);
                 }
-                let sender = match send.check {
-                    Check::Reply(sender) => Some(Sender::Waiting(sender)),
-                    Check::Notify => Some(Sender::Notify),
-                    Check::Nothing
-                    | Check::Erase(_)
-                    | Check::FramePainted(_)
-                    | Check::ZeroUnsupported(_)
-                    | Check::Track(_)
-                    | Check::CalcSize(_)
-                    | Check::Control { .. }
-                    | Check::Fill { .. }
-                    | Check::Equals(_)
-                    | Check::SamePlace { .. } => None,
-                };
+                let sender = send.check.sender();
                 if let Some(sender) = sender {
                     super::msg::queue(ctx.dll_mut(), thread)?.replying.begin(sender);
                 }
@@ -487,8 +489,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) => {}
-        Check::Track(_) | Check::CalcSize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Fill { .. } => {
+        Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::MenuInit(_) => {}
+        Check::Track(_) | Check::CalcSize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::IconFound | Check::Control { .. } | Check::Fill { .. } => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
     }
@@ -517,8 +519,7 @@ pub(super) fn window_bounds(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Area,
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作る途中で止まる
 fn send_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hgdi, End> {
-    let bounds = window_bounds(ctx, hwnd)?;
-    super::needs::window_dc(ctx, hwnd, Region::rect(bounds))
+    super::needs::window_dc(ctx, hwnd, None)
 }
 
 /// メッセージを送る。宛先が既に無ければ送らない (`None`)。
@@ -572,7 +573,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
             }
             Param::MenuInit(hwnd) => {
                 let menu = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle).ok_or(state("メニューの無いウィンドウ"))?;
-                let flags = ctx.dll().menus.get(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
+                let flags = ctx.dll().menus.bar(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
                 let handle = send_dc(ctx, hwnd)?;
                 lent = Some(Lent::Dc(handle));
                 Arg::Block(super::menu::Measure::Init { menu, dc: handle, flags }.bytes().0)
@@ -594,13 +595,9 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
             }
             Param::Framed { hwnd, client, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let moved = (window.client.left, window.client.top) != (client.left, client.top);
-                let sized = window.client.size() != client.size();
-                let flags = match (moved, sized) {
-                    (false, false) => flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE,
-                    (true, true) => flags,
-                    (true, false) | (false, true) => return Err(unsupported(API, User32Case::ClientMoveOrSizeOnly)),
-                };
+                let flags = flags
+                    | if window.client.size() == client.size() { SWP_NOCLIENTSIZE } else { 0 }
+                    | if (window.client.left, window.client.top) == (client.left, client.top) { SWP_NOCLIENTMOVE } else { 0 };
                 let value = WindowPos { hwnd, after, rect: position(window.window), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
@@ -614,7 +611,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
             }
             Param::Dc => {
                 let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| window.update.clone());
-                let system = if update.is_empty() { Region::rect(window_bounds(ctx, send.hwnd)?) } else { update };
+                let system = if update.is_empty() { None } else { Some(update) };
                 let handle = super::needs::window_dc(ctx, send.hwnd, system)?;
                 lent = Some(Lent::Dc(handle));
                 Arg::Value(handle.0)

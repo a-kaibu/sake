@@ -1,7 +1,7 @@
-//! guest/ のゲストを、i686 の Windows の実行ファイルとしてビルドし、ゲストの一覧 (guest/guests.toml) から
+//! guest/ のゲストを i686 の Windows の、guest/linux/ のゲストを i386 の Linux の実行ファイルとしてビルドし、ゲストの一覧 (guest/guests.toml) から
 //! 定数と一覧 `GUESTS` の Rust (`OUT_DIR/guests.rs`) を作る。
 //!
-//! 使う道具は clang、lld-link、llvm-dlltool で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
+//! 使う道具は clang、lld-link、ld.lld、llvm-dlltool で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
 //! ものを使う。道具が無ければビルドを失敗させる (試験を黙って省かない)。生成物は `OUT_DIR` に置き、
 //! リポジトリには入れない。
 
@@ -12,7 +12,7 @@ mod literal;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use sake_guestbuild::{compile, import_library, link_dll, link_exe, DllEntry};
+use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, StackMark};
 
 /// ゲストの一覧の置き場 (guest/ からの名前)。
 const LIST: &str = "guests.toml";
@@ -35,7 +35,8 @@ struct Guest {
     exit: Option<u32>,
     #[serde(default)]
     stderr: bool,
-    codepage: Option<u16>,
+    #[serde(default = "codepage_default")]
+    codepage: u16,
     file: Option<String>,
     #[serde(default = "safeseh_default")]
     safeseh: bool,
@@ -46,8 +47,10 @@ struct Guest {
     /// golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
     #[serde(default)]
     own: bool,
+    /// own の golden を比べる試験のファイルの名前 (既定は `name`)。いくつかのゲストの出力を合わせて一つの表にするときに使う。
+    tests: Option<String>,
     /// golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows のジョブは実機だけで動かし、
-    /// crates/sake/tests/<name>.rs が表として使う)。own のゲストだけが持てる。
+    /// own の試験が表として使う)。own のゲストだけが持てる。
     #[serde(default)]
     measured_only: bool,
     /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
@@ -60,6 +63,11 @@ struct Guest {
 /// 全て拒む (SafeSEH の表と NO_SEH は sehsafe と sehnoseh で確かめる)。
 const fn safeseh_default() -> bool {
     true
+}
+
+/// 既定では、CI の Windows のコードページで比べる。
+const fn codepage_default() -> u16 {
+    1252
 }
 
 /// 既定では、偽のホストの様々な振る舞いでも比べる。
@@ -89,8 +97,12 @@ fn read_list(guest: &Path) -> Result<Vec<Guest>, String> {
         if entry.measured_only && !entry.own {
             return Err(format!("{}: {} は measured_only なのに own でない (表として使う試験が要る)", path.display(), entry.name));
         }
-        if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{}.rs", entry.name)).is_file()) {
-            return Err(format!("{}: {} は own なのに crates/sake/tests/{}.rs が無い", path.display(), entry.name, entry.name));
+        if entry.tests.is_some() && !entry.own {
+            return Err(format!("{}: {} は tests があるのに own でない", path.display(), entry.name));
+        }
+        let tests = entry.tests.as_ref().unwrap_or(&entry.name);
+        if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{tests}.rs")).is_file()) {
+            return Err(format!("{}: {} は own なのに crates/sake/tests/{tests}.rs が無い", path.display(), entry.name));
         }
         if entry.stderr && !entry.golden {
             return Err(format!("{}: {} は stderr があるのに golden が無い", path.display(), entry.name));
@@ -137,12 +149,12 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
             writeln!(out, "pub const {upper}_FILE: &str = {};", literal(&file))?;
         }
         writeln!(out)?;
-        let codepage = entry.codepage.map_or_else(|| String::from("None"), |page| format!("Some({page})"));
         writeln!(
             table,
-            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {codepage}, sake: {} }},",
+            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {}, sake: {} }},",
             literal(name),
             literal(&file),
+            entry.codepage,
             !entry.measured_only,
         )?;
     }
@@ -168,10 +180,23 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 25] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35", "opengl32"];
+const DLLS: [&str; 26] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35", "opengl32"];
+
+/// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
+const LINUX_GUESTS: [(&str, &str, StackMark); 9] = [
+    ("echo", "echo", StackMark::Data),
+    ("cat", "cat", StackMark::Data),
+    ("sort", "sort", StackMark::Data),
+    ("stack", "stack", StackMark::Data),
+    ("fault", "fault", StackMark::Data),
+    ("fault", "fault-unmarked", StackMark::Absent),
+    ("transfer", "transfer", StackMark::Data),
+    ("memory", "memory", StackMark::Data),
+    ("memory", "memory-unmarked", StackMark::Absent),
+];
 
 fn build() -> Result<(), String> {
-    let (out, guest) = sake_guestbuild::dirs()?;
+    let (out, guest) = sake_guestbuild::dirs(&[""])?;
     let mut libs = Vec::new();
     for dll in DLLS {
         let lib = out.join(format!("{dll}.lib"));
@@ -206,6 +231,7 @@ fn build() -> Result<(), String> {
         extra.extend(entry.exports.iter().map(String::as_str));
         link_exe(&objects, &libs, &exe, &extra)
     })?;
+    sake_guestbuild::each(&LINUX_GUESTS, |(source, name, mark)| linux_exe(&guest.join("linux"), source, *mark, &out.join(format!("linux-{name}.elf"))))?;
     let code = generate(&list, &guest).map_err(|error| format!("guests.rs: {error}"))?;
     let path = out.join("guests.rs");
     std::fs::write(&path, literal::readable(&code)).map_err(|error| format!("{}: {error}", path.display()))?;

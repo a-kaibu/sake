@@ -11,9 +11,11 @@
 
 use alloc::vec::Vec;
 
+use sake_cpu::alu::Update;
 use sake_cpu::exec::{Bus, MemFault, fetch_decode};
 use sake_cpu::inst::Trap;
 use sake_cpu::fpu::Fpu;
+use sake_cpu::inst::sse::{Binary, Lanes};
 use sake_cpu::sse::Sse;
 use sake_cpu::{Cpu, Flags, Reg, Width};
 
@@ -82,6 +84,16 @@ impl Machine<'_> {
     #[flux_rs::spec(fn(&Self, Value) -> Result<u32, Refused>)]
     fn value(&self, value: Value) -> Result<u32, Refused> {
         self.values.get(value.index()).copied().ok_or(BROKEN)
+    }
+
+    /// # 契約
+    /// - 拒む: 値の番号がブロックの外なら `Broken`
+    /// - 後: 四つの値を下位の欄から並べた 128 ビット
+    ///
+    /// 篩型で絞らない: 計算した値はどの値でも (ブロックの意味そのもの)
+    #[flux_rs::spec(fn(&Self, [Value; 4]) -> Result<u128, Refused>)]
+    fn whole(&self, [a, b, c, d]: [Value; 4]) -> Result<u128, Refused> {
+        Ok(u128::from(quad(self.value(a)?, self.value(b)?)) | (u128::from(quad(self.value(c)?, self.value(d)?)) << 64))
     }
 
     /// 時 `time` までに決まる値を計算する。
@@ -247,7 +259,7 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
             sse.set_xmm(xmm, cleared | (u128::from(machine.value(value)?) << shift));
             Ok(0)
         }
-        Effect::Float(Float::Scalar { op, size, dst, low, high }) => sse.scalar(op.op(), size, dst, quad(machine.value(low)?, machine.value(high)?)).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Scalar { op, size, dst, low, high }) => sse.binary(Binary::Float(op.op(), Lanes::scalar(size)), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
         Effect::Mxcsr => Ok(sse.mxcsr()),
         Effect::Float(Float::FromInts { dst, values: [low, high] }) => {
             sse.from_ints(dst, [machine.value(low)?, machine.value(high)?]);
@@ -255,10 +267,11 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
         }
         Effect::Float(Float::FromInt { size, dst, value }) => sse.from_int(size, dst, machine.value(value)?).map(|()| 0).map_err(simd),
         Effect::Float(Float::ToInt { size, truncate, low, high }) => sse.to_int(size, truncate, quad(machine.value(low)?, machine.value(high)?)).map_err(simd),
-        Effect::Float(Float::Packed { op, size, dst, src: [a, b, c, d] }) => {
-            let src = u128::from(quad(machine.value(a)?, machine.value(b)?)) | (u128::from(quad(machine.value(c)?, machine.value(d)?)) << 64);
-            sse.packed(op.op(), size, dst, src).map(|()| 0).map_err(simd)
-        }
+        Effect::Float(Float::CompareFlags { size, signaling, a, low, high }) => sse.compare_flags(size, signaling, a, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(Update::value).map_err(simd),
+        Effect::Float(Float::Resize { from, dst, low, high }) => sse.binary(Binary::Resize(from), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Shift { op, lane, dst, count: [low, high] }) => sse.binary(Binary::Shift(op, lane), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Packed { op, size, dst, src }) => sse.binary(Binary::Float(op.op(), Lanes::packed(size)), dst, machine.whole(src)?).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Vector { op, dst, src }) => sse.binary(op.binary(), dst, machine.whole(src)?).map(|()| 0).map_err(simd),
         Effect::X87Wait => {
             if x87.now.pending() {
                 Err(Fault::Trap(Trap::FloatError(x87.now.pending_error())))
@@ -267,8 +280,8 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
             }
         }
         Effect::X87(step) => {
-            let [low, high] = step.src;
-            let src = [machine.value(low)?, machine.value(high)?];
+            let [low, high, top] = step.src;
+            let src = [machine.value(low)?, machine.value(high)?, machine.value(top)?];
             match x87::compute(bus, step, &machine.entry, x87.now, machine.value(step.flags)?, src, machine.value(step.offset)?).map_err(|()| BROKEN)? {
                 Ok(computed) => {
                     let data = computed.written.get(..computed.len).ok_or(BROKEN)?;
@@ -353,7 +366,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
             match perform(&machine, bus, &mut sse, &mut x87, &mut wide, effect)? {
                 Ok(value) => *machine.loaded.get_mut(at).ok_or(BROKEN)? = value,
                 Err(Fault::Memory(fault)) => {
-                    let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| fault.reported_for(inst.op));
+                    let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| inst.op.reported(fault));
                     return Ok(Ran { steps: done, cpu: Cpu { fpu: x87.now, ..now }, fault: Some(Fault::Memory(fault)), rewritten: false });
                 }
                 // #XM は MXCSR の例外のフラグを残す (命令の中で書く作用は止まりうる作用より後なので、XMM は命令の前のまま)。

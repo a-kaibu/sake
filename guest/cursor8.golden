@@ -9,4 +9,8 @@ current=0x00000001
 destroy=0x00000001
 destroy.error=0x000004d2
 after_destroy.same=0x00000001
+all_colors.loaded=0x00000001
+all_colors.error=0x00000000
+all_colors.differs=0x00000001
+all_colors.same=0x00000001
 cursor8: exit

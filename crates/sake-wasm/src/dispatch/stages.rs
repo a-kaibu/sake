@@ -2,27 +2,67 @@
 //! 翻訳、参照実行器での実行。どれも計測器の枠 ([`Phase`]) の中で行う。
 
 use sake_cpu::Cpu;
+use sake_cpu::f80::{Precision, Rounding};
+use sake_cpu::ieee::Size;
 use sake_cpu::exec::{BlockLimit, Bus, Decoded, Gate, Ran, completed, decode_at, step_decoded};
 use sake_meter::{Frame, Meter, Phase};
+use sake_ssa::lift::{Extent, Reach};
 
 use super::{Backing, Coverage, Fallback, Stats};
-use crate::compiler::{Compiler, Error};
+use crate::compiler::{Compiler, Error, Shape};
 use crate::emit::TargetProfile;
 use crate::head::{Head, Imports};
-use crate::translate::{Block, ends_block, translate};
+use crate::tier::Prepared;
+use crate::translate::{Block, translate};
 
-/// ブロックの module の頭: baseline のブロック (全ての演算の import) と最適化の段のブロック (メモリの
-/// 読み書きの import だけ)。
+/// ブロックの module の頭: baseline のブロック (全ての演算の import) と、x87 の値を f64 で持つ最適化の段のブロック (メモリの
+/// 読み書きの import だけ。どの精度でも同じ頭)、80 ビットのまま持つ最適化の段のブロック (メモリの読み書きと `env.float` の import)。
 pub(super) struct Heads {
     pub(super) baseline: Head,
-    pub(super) optimized: Compiler,
+    native: Compiler,
+    extended: Compiler,
 }
 
 impl Heads {
     /// # 契約
-    /// - 後: baseline のブロック (全ての演算の import) と、命令 `limit` 個までの最適化の段のブロック (メモリの import だけ) の module の頭 @test(every_block_limit_holds_in_every_tier)
+    /// - 後: baseline のブロック (全ての演算の import) と、命令 `limit` 個までの最適化の段の二つの頭のブロックの module の頭 @test(every_block_limit_holds_in_every_tier)
     pub(super) fn new(limit: BlockLimit) -> Heads {
-        Heads { baseline: Head::new(Imports::All), optimized: Compiler::default().with_limit(limit) }
+        Heads { baseline: Head::new(Imports::All), native: Compiler::shaped(Shape::Double).with_limit(limit), extended: Compiler::shaped(Shape::Extended).with_limit(limit) }
+    }
+
+    /// 最適化の段の `shape` の形のブロックを作る。
+    ///
+    /// # 契約
+    /// - 拒む: [`Compiler::emit`] と同じ
+    /// - 後: x87 の値を `shape` の形で持つブロック @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
+    /// - 変える: meter
+    /// - 失敗: 変えうる meter — 生成を試みたときだけ Emit の枠に入る
+    fn emit<R: Meter + ?Sized>(&self, prepared: &Prepared, shape: Shape, meter: &mut R) -> Result<Block, Error> {
+        let (compiler, native) = match shape {
+            Shape::Double => (&self.native, Size::Double),
+            Shape::Single => (&self.native, Size::Single),
+            Shape::Extended => (&self.extended, Size::Double),
+        };
+        compiler.emit(prepared, native, meter)
+    }
+}
+
+/// 最適化の段の x87 を、今の制御語の精度で計算する形。
+///
+/// # 契約
+/// - 後: 制御語の精度の [`Shape::of`] @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
+pub(super) const fn shape(cpu: &Cpu) -> Shape {
+    Shape::of(Precision::from_control(cpu.fpu.control()))
+}
+
+/// f64 の形の x87 のブロックが参照実行器へ抜けたときに、今の制御語で抜けずに計算できる形。
+///
+/// # 契約
+/// - 後: 丸めが最も近い値なら [`shape`]、他の方向なら Extended (f64 の形は最も近い値への丸めでだけ計算する) @test(extended_blocks_stay_in_the_module_at_every_precision_and_rounding)
+pub(super) const fn fitting(cpu: &Cpu) -> Shape {
+    match Rounding::from_control(cpu.fpu.control()) {
+        Rounding::Nearest => shape(cpu),
+        Rounding::Down | Rounding::Up | Rounding::Zero => Shape::Extended,
     }
 }
 
@@ -42,22 +82,25 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
     block
 }
 
-/// `eip` から持ち上げ、簡約と重複ロードの削減をして、最適化の段で訳す。
+/// `eip` から持ち上げ、簡約と重複ロードの削減をして、最適化の段で `shape` の形で訳す (持ち上げたブロックに 80 ビットの形でしか
+/// 計算できない命令があれば、80 ビットの形で)。訳した形も返す。
 ///
 /// # 契約
 /// - 拒む: 持ち上げる命令が無ければ Empty、module を作れなければ Unemitted
-/// - 後: `eip` から持ち上げて最適化の段で訳したブロック。段ごとに計測器の枠に入る。重複ロードを除いたら `stats.deduped` を一つ足す
+/// - 後: `eip` から持ち上げて最適化の段で訳したブロックと、その形 (wide な命令を持つブロックなら Extended、他は `shape`) @test(blocks_with_wide_instructions_take_the_extended_form)。段ごとに計測器の枠に入る。重複ロードを除いたら `stats.deduped` を一つ足す
 /// - 変える: bus, meter, stats.deduped
 /// - 失敗: 変えうる bus, meter, stats.deduped — 実行した段までの読み出しと計測は残る
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, &Compiler, &mut Stats, &mut R) -> Result<Block, Error>)]
-pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, compiler: &Compiler, stats: &mut Stats, meter: &mut R) -> Result<Block, Error> {
+#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, &Heads, Shape, &mut Stats, &mut R) -> Result<(Block, Shape), Error>)]
+pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, heads: &Heads, shape: Shape, stats: &mut Stats, meter: &mut R) -> Result<(Block, Shape), Error> {
+    let compiler = &heads.native;
     let prepared = crate::tier::prepare_with(bus, eip, gate, compiler.passes, compiler.limit, meter);
     if prepared.deduped {
         stats.deduped = stats.deduped.saturating_add(1);
     }
-    compiler.emit(&prepared, meter)
+    let shape = if crate::tier::wide(&prepared.block) { Shape::Extended } else { shape };
+    Ok((heads.emit(&prepared, shape, meter)?, shape))
 }
 
 /// 参照実行器で一つ実行する。止まったなら、その結果。
@@ -113,12 +156,12 @@ pub(super) struct Bounds {
     pub(super) why: Fallback,
 }
 
-/// 参照実行器で、翻訳するときと同じ区切り (制御を移す命令、境界の手前、`bounds` の命令の数) まで実行する。
+/// 参照実行器で、最適化の段のブロックと同じ区切り ([`Extent`]、境界の手前、`bounds` の命令の数) まで実行する。
 /// 止まったなら、その結果。
 ///
 /// # 契約
 /// - 拒む: 区切りまで止まらなければ `None`
-/// - 後: 参照実行器で、翻訳するときと同じ区切り (制御を移す命令、境界の手前、`limit` 個、実行量) まで実行し、落ちた理由 `why` を一つ数える。止まったならその結果。その間は計測器の参照実行器の枠に入る
+/// - 後: 参照実行器で、最適化の段のブロックと同じ区切り (分岐の後、持ち上げない命令の手前、境界の手前、`limit` 個、実行量) まで実行し (最初の命令を持ち上げないなら、それだけを実行する)、落ちた理由 `why` を一つ数える。止まったならその結果。その間は計測器の参照実行器の枠に入る @test(cold_runs_enter_only_where_translated_blocks_start)
 /// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.fallbacks, stats.interpreted, steps, cpu.sse
 ///
 /// 篩型で絞らない: 整数はどの値でも (実行の制御を動かすだけ)
@@ -128,15 +171,19 @@ pub(super) fn interpret_block<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mu
     stats.fallbacks.add(why);
     let open = meter.enter(Frame::Fallback(why));
     let mut done = 0usize;
+    let mut extent = Extent::default();
     let stopped = loop {
         // 区切りを調べた解読をそのまま実行する (同じ命令を二度読んで解読しない)。
         let decoded = decode_at(bus, cpu.eip);
-        let ends = decoded.inst().is_ok_and(|inst| ends_block(inst.op));
+        let reach = decoded.inst().map_or(Reach::Inside, |inst| extent.take(inst.op));
+        if done > 0 && matches!(reach, Reach::Before(_)) {
+            break None;
+        }
         if let Some(ran) = interpret_one(cpu, bus, decoded, steps, stats, coverage, meter) {
             break Some(ran);
         }
         done = done.saturating_add(1);
-        if ends || limit.reached(done) || *steps >= budget || gate.is_some_and(|gate| gate.contains(cpu.eip)) {
+        if reach != Reach::Inside || limit.reached(done) || *steps >= budget || gate.is_some_and(|gate| gate.contains(cpu.eip)) {
             break None;
         }
     };

@@ -2,8 +2,12 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::TlsReason;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
+use crate::win::gdi32::{Hgdi, Object, api};
+use crate::win::kernel32::heap;
 
 use super::Gdiplus;
 
@@ -17,4 +21,90 @@ use super::Gdiplus;
 pub(super) fn threads_are_watched(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<bool, End> {
     let (win, env) = ctx.whole();
     Ok(!win.notices(env, TlsReason::ThreadAttach)?.is_empty())
+}
+
+/// プロセスのヒープから `size` バイトのブロックを取る (GdipAlloc と絵の画素)。
+///
+/// # 契約
+/// - 拒む: 取れなければ `None` (ヒープは前のまま)
+/// - 後: 8 バイトの境の、頼まれた大きさのブロックの先頭。`zeroed` なら中身は全て 0 @test(sake::guests gdippen::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
+///
+/// 篩型で絞らない: 大きさはゲストの値でどの値でも
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32, bool) -> Result<Option<u32>, End>)]
+pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, zeroed)
+}
+
+/// [`heap_alloc`] で取ったブロック `start` を返す。
+///
+/// # 契約
+/// - 前: `start` は [`heap_alloc`] が返して空けていないブロック @caller
+/// - 拒む: ゲストが HeapFree で先に返していれば内部の不変条件の違反
+/// - 後: ブロックを空いた範囲に戻した @test(sake::guests gdippen::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ブロックでなければ止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<(), End>)]
+pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Gdiplus>, start: u32) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::return_bytes(&mut Ctx::new(win, env, at), start, "GdipAlloc のブロック")
+}
+
+/// GDI のハンドル `dc` が DC か。
+///
+/// # 契約
+/// - 拒む: gdi32 に無いハンドルなら `None`
+/// - 後: DC なら真、他の GDI の物なら偽 @test(sake::guests gdipgfx::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ハンドルはゲストの値でどの値でも
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, u32) -> Option<bool>)]
+pub(super) fn is_dc(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<bool> {
+    ctx.view().gdi32.get(Hgdi(dc)).map(|object| matches!(object, Object::Dc(_)))
+}
+
+/// ウィンドウ `window` があるか。
+///
+/// # 契約
+/// - 後: user32 にウィンドウ `window` があれば真 @test(sake::guests gdipgfx::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ハンドルはゲストの値でどの値でも
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, u32) -> bool)]
+pub(super) fn has_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> bool {
+    ctx.view().user32.window(window).is_some()
+}
+
+/// 無いウィンドウ `window` の最後のエラー (user32 の [`crate::win::user32::imewnd::absent`])。
+///
+/// # 契約
+/// - 拒む: 既定の IME のウィンドウなら `Unsupported`
+/// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests gdipgfx::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, u32) -> Result<WinError, End>)]
+pub(super) fn absent_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> Result<WinError, End> {
+    crate::win::user32::imewnd::absent(&ctx.view().user32, window)
+}
+
+/// 32 ビットの DIB のビットマップを gdi32 に作る。
+///
+/// # 契約
+/// - 拒む: [`api::strip_dib`] の拒むもの
+/// - 後: 下の行から並ぶ、画素が全て 0 のビットマップのハンドルと、画素のメモリの先頭 @test(sake::guests gdiphbm::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確保する途中で止まる
+///
+/// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32)) -> Result<(u32, Va), End>)]
+pub(super) fn section(ctx: &mut Ctx<'_, '_, Gdiplus>, name: &'static str, (width, height): (u32, u32)) -> Result<(u32, Va), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    api::strip_dib(&mut Ctx::new(win, env, at), name, width, height).map(|(handle, bits)| (handle.0, bits))
 }
