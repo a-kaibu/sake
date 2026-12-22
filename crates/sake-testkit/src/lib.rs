@@ -110,8 +110,8 @@ pub fn native_run<'a>(guests: &'a [Guest], chosen: &[&str]) -> Vec<&'a Guest> {
         .map(|guest| (guest, chosen.contains(&guest.name), guest.uses_the_desktop()))
         .collect();
     let before = compared.iter().rposition(|(_, chosen, desktop)| *chosen && *desktop).unwrap_or(0);
-    let run = compared.iter().enumerate().filter(|(at, (_, chosen, desktop))| *chosen || (*desktop && *at < before));
-    run.map(|(_, (guest, ..))| *guest).collect()
+    let run = compared.iter().enumerate();
+    run.filter_map(|(at, (guest, chosen, desktop))| (*chosen || (*desktop && at < before)).then_some(*guest)).collect()
 }
 
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));
