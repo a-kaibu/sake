@@ -574,17 +574,19 @@ pub fn activation_steps(user: &User, hwnd: Hwnd, previous_thread: u32, raise: Ra
     let rect = window.window;
     let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
     let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam, lparam, check: Check::Nothing });
-    let mut steps = vec![send(WM_WINDOWPOSCHANGING, Param::Value(0), zorder_pos(hwnd, [0; 4], SWP_ZORDER)), Step::Effect(Effect::Activate(hwnd))];
-    if matches!(raise, Raise::Moved) {
-        steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), zorder_pos(hwnd, size, SWP_ZORDER_CHANGED)));
-    }
-    steps.extend([
+    let mut steps = vec![
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), zorder_pos(hwnd, [0; 4], SWP_ZORDER)),
+        Step::Effect(Effect::Activate(hwnd)),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), zorder_pos(hwnd, size, SWP_ZORDER_CHANGED)),
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous_thread)),
         send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
         Step::FocusIfNone(hwnd),
         Step::Effect(Effect::Arranged),
-    ]);
+    ];
+    if raise == Raise::Kept {
+        steps.retain(|step| !matches!(step, Step::Send(send) if send.message == WM_WINDOWPOSCHANGED));
+    }
     Ok(steps)
 }
 
