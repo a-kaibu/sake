@@ -166,8 +166,9 @@ static DWORD *resources(DWORD version, DWORD buffers, DWORD bindings) {
     word(0xffff0000 | version);
     word(0);
     word(0);
-    for (i = 0; i < COUNT_OF(LONG); i++) {
-        word(LONG[i]);
+    /* 5.0 からは、記録の大きさの並びが付く。割り当ての記録は 5.1 から 2 語長い。 */
+    for (i = 0; version >= 0x500 && i < COUNT_OF(LONG); i++) {
+        word(i == 3 && version == 0x501 ? 40 : LONG[i]);
     }
     head[6] = letters("a <guest>");
     return head;

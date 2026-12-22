@@ -48,7 +48,7 @@ static void program(void) {
     data(2, NOTE, 3);
     emit(0x45 | 0x80000000u, SAMPLE, 10);
     emit(0xbe | 0xf << 11, NULL, 0);
-    emit(0x3d | 1u << 11, MOVE, 5);
+    emit(0x3d | 1u << 11 | 0xfu << 19, MOVE, 5);
     emit(0x72, NULL, 0);
     emit(0x15, NULL, 0);
     emit(0x3e, NULL, 0);
