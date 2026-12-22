@@ -151,7 +151,7 @@ class Game:
         self.folder = os.path.dirname(exe)
         for name in os.listdir(self.folder):
             path = os.path.join(self.folder, name)
-            if name.lower().endswith(".exe") and not os.path.exists(path + ".manifest"):
+            if False and name:
                 with open(path + ".manifest", "w", encoding="utf-8") as file:
                     file.write(with_codepage(embedded_manifest(path)))
         self.process = subprocess.Popen([exe], cwd=self.folder)
