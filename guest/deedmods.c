@@ -12,6 +12,7 @@
 
 IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
 IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
+IMPORT HANDLE WINAPI GlobalAlloc(UINT flags, DWORD size);
 
 typedef HANDLE(WINAPI *READFN)(Stream *stream);
 typedef void(WINAPI *CONTROLSFN)(void);
@@ -61,7 +62,7 @@ static HRESULT make(DWORD which, void **object) {
     case OLE:
         return ((OLEFN)GetProcAddress(LoadLibraryA("ole32.dll"), "OleInitialize"))(NULL);
     case STREAM:
-        return ((STREAMFN)GetProcAddress(LoadLibraryA("ole32.dll"), "CreateStreamOnHGlobal"))(NULL, TRUE, object);
+        return ((STREAMFN)GetProcAddress(LoadLibraryA("ole32.dll"), "CreateStreamOnHGlobal"))(GlobalAlloc(2, 64), TRUE, object);
     case WINDOW:
         return window() != NULL;
     default:

@@ -4,7 +4,7 @@
 
 use std::process::Command;
 
-use sake_testkit::{AUDIO, AUDIO_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+use sake_testkit::{AUDIO, AUDIO_EXIT, FONTENUM, FONTENUM_EXIT, FONTENUM_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 use sha2::{Digest, Sha256};
 
 #[test]
@@ -85,6 +85,24 @@ fn machine_fonts_are_part_of_the_recorded_program() {
     // フォントのファイルの無いディレクトリと、値の無い --fonts は使い方の誤り。
     exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref(), dir.join("none").as_os_str()], 2).unwrap();
     exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref()], 2).unwrap();
+}
+
+/// `--font-list measured` の書体の列挙は、Windows 実機で測った一覧の全てを出す (CI の Windows の実ホストの照合と同じ動かし方)。
+#[test]
+fn the_measured_font_list_matches_windows() {
+    let dir = sake_harness::Scratch::new("fontlist").unwrap();
+    let fonts = dir.join("fonts");
+    std::fs::create_dir_all(&fonts).unwrap();
+    for (name, bytes) in sake_testkit::machine_fonts().unwrap() {
+        std::fs::write(fonts.join(name), bytes).unwrap();
+    }
+    let exe = dir.join("fontenum.exe");
+    std::fs::write(&exe, FONTENUM).unwrap();
+    let list = |name: &str, code| exits(&["run".as_ref(), exe.as_os_str(), "--codepage".as_ref(), "1252".as_ref(), "--fonts".as_ref(), fonts.as_os_str(), "--font-list".as_ref(), name.as_ref()], code);
+    let exit = i32::try_from(FONTENUM_EXIT).unwrap();
+    assert_eq!(String::from_utf8_lossy(&list("measured", exit).unwrap().stdout), String::from_utf8_lossy(FONTENUM_GOLDEN));
+    assert_ne!(String::from_utf8_lossy(&list("supplied", exit).unwrap().stdout), String::from_utf8_lossy(FONTENUM_GOLDEN));
+    list("all", 2).unwrap();
 }
 
 #[test]

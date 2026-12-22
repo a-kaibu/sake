@@ -11,7 +11,8 @@
 //!   答えてクリックする ([`sake::host::bench`]、masu のベンチの台本と同じ手順)。
 //! - どのコマンドも `--fonts <ディレクトリ>` で、そのディレクトリの .ttc・.ttf を機械のフォント
 //!   ([`sake::run::MachineFont`]、Windows の Fonts) としてゲストへ添える。フォントは実行するものの一部 (記録の
-//!   実行ファイルのハッシュに入る) なので、記録した実行の再生と縮小にも同じ `--fonts` を渡す。
+//!   実行ファイルのハッシュに入る) なので、記録した実行の再生と縮小にも同じ `--fonts` を渡す。`--font-list <supplied|measured>` は
+//!   書体の列挙が一覧に出す書体 ([`FontList`]、既定は添えたファイルの書体だけ)。Windows の出力と比べるときは measured を渡す。
 //! - `sake record <実行ファイル> <記録> [--root …] [--steps …] [--speakers …] [--compat …]`: `run` と同じく
 //!   実行し、ホストとのやり取りを `<記録>` へ書く。
 //! - `sake replay <実行ファイル> <記録>`: 記録を再生し、記録と同じ実行になったかを確かめる。
@@ -42,7 +43,7 @@ use std::process::ExitCode;
 use sake::compat::{NotTarget, Profile};
 use sake::end::End;
 use sake_host_native::{NativeHost, read_fonts, read_program};
-use sake::run::{CodePage, Options, Outcome, Program, Reference, Screen, Speakers, run_program};
+use sake::run::{CodePage, FontList, Options, Outcome, Program, Reference, Screen, Speakers, run_program};
 use sake::trace::{self, Keep, ReplayError, text};
 
 #[global_allocator]
@@ -60,7 +61,7 @@ const HELP: &str = "使い方:
   sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--screen <1024x768|1280x720>] [--compat <互換設定>] [--bench]
   sake replay <実行ファイル> <記録>
   sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]
-  (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを添える)
+  (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを添え、[--font-list <supplied|measured>] で一覧に出す書体を選ぶ)
   sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]
   sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
   sake bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <出力>]   (docs/perf.md)";
@@ -71,11 +72,12 @@ enum Command {
     Minimize { exe: Exe, trace: PathBuf, out: PathBuf, keep: Keep },
 }
 
-/// 実行ファイルと、添える機械のフォントのディレクトリ (`--fonts`)。
+/// 実行ファイルと、添える機械のフォントのディレクトリ (`--fonts`) と、一覧に出す書体 (`--font-list`)。
 #[derive(Debug, PartialEq, Eq)]
 struct Exe {
     path: PathBuf,
     fonts: Option<PathBuf>,
+    font_list: FontList,
 }
 
 /// # 契約
@@ -94,6 +96,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let mut keep_output = None;
     let mut bench = false;
     let mut fonts = None;
+    let mut font_list = FontList::default();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--root" => root = Some(PathBuf::from(args.next().ok_or("--root の値がありません")?)),
@@ -116,6 +119,10 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             "--keep-output" => keep_output = Some(args.next().ok_or("--keep-output の値がありません")?.into_bytes()),
             "--bench" => bench = true,
             "--fonts" => fonts = Some(PathBuf::from(args.next().ok_or("--fonts の値がありません")?)),
+            "--font-list" => {
+                let value = args.next().ok_or("--font-list の値がありません")?;
+                font_list = FontList::from_name(&value).ok_or(format!("--font-list の値 {value}: supplied か measured"))?;
+            }
             "--compat" => compat = Some(PathBuf::from(args.next().ok_or("--compat の値がありません")?)),
             _ => positional.push(PathBuf::from(arg)),
         }
@@ -126,7 +133,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let options = root.is_some() || steps.is_some() || speakers.is_some() || code_page.is_some() || screen.is_some() || compat.is_some() || bench;
     let mut positional = positional.into_iter();
     let mut next = |what: &str| positional.next().ok_or(format!("{what}がありません"));
-    let exe = |path: PathBuf| Exe { path, fonts: fonts.clone() };
+    let exe = |path: PathBuf| Exe { path, fonts: fonts.clone(), font_list };
     let parsed = match command.as_str() {
         "run" | "record" | "replay" if keep_output.is_some() => return Err("--keep-output は minimize だけで使う".to_owned()),
         "run" => Command::Run { exe: exe(next("実行ファイル")?), root, steps, speakers, code_page, screen, compat, record: None, bench },
@@ -240,7 +247,7 @@ fn finish(outcome: &Outcome) -> ExitCode {
 ///
 /// # 契約
 /// - 拒む: 読めない、フォントのファイルが無い、または実行ファイルの名前が使えなければ理由を標準エラーへ書き、使い方の誤りの終了コード。`use_it` の失敗はそのまま
-/// - 後: 実行ファイルと同じディレクトリの DLL と、`--fonts` のディレクトリの機械のフォントを添えた実行するものを `use_it` へ渡した結果
+/// - 後: 実行ファイルと同じディレクトリの DLL と、`--fonts` のディレクトリの機械のフォントを添え、`--font-list` の書体を一覧に出す実行するものを `use_it` へ渡した結果
 /// - 失敗: 何も変えない
 fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, ExitCode>) -> Result<R, ExitCode> {
     let usage = |message: String| {
@@ -251,7 +258,7 @@ fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, Exit
     if let Some(dir) = &exe.fonts {
         files.fonts = read_fonts(dir).map_err(usage)?;
     }
-    files.with(use_it).map_err(usage)?
+    files.with(|program| use_it(program.listing(exe.font_list))).map_err(usage)?
 }
 
 /// # 契約
