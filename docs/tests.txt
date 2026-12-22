@@ -379,6 +379,14 @@ sake-image place::tests::rows_copy_from_any_pixel
 sake-image place::tests::rows_paste_at_any_pixel
 sake-image place::tests::short_rows_are_refused
 sake-image place::tests::turns_match_the_measured_pictures
+sake-image scale::taps::tests::reals_are_the_nearest
+sake-image scale::tests::cubic_weights_are_the_curve
+sake-image scale::tests::formats_match_the_measured_ones
+sake-image scale::tests::high_quality_windows_stay_inside
+sake-image scale::tests::large_pictures_match_the_records
+sake-image scale::tests::parts_are_parts_of_the_whole
+sake-image scale::tests::pictures_match_the_measured_rules
+sake-image scale::tests::refusals_name_their_reason
 sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run
 sake-lint child_uses::tests::modules_and_roots_are_read
 sake-lint compat::tests::only_named_executables_are_flagged

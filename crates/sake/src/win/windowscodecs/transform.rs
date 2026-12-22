@@ -103,11 +103,11 @@ impl Turning {
     /// - 後: 断った源への参照は一つ、初期化した後は [`Kind::turner_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
-    pub(super) fn holds(&self) -> Vec<u32> {
+    #[flux_rs::spec(fn(Self) -> Vec<u32>)]
+    pub(super) fn holds(self) -> Vec<u32> {
         match self {
             Turning::New => Vec::new(),
-            Turning::Refused(source) => vec![*source],
+            Turning::Refused(source) => vec![source],
             Turning::Ready(turner) => turner.holds(),
         }
     }
