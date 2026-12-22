@@ -336,12 +336,4 @@ static void about(enum Call which, const void *data, DWORD size, DWORD part, DWO
     now.blob = &made;
 }
 
-/* `box` の番地 `at` に 4 バイトの値を書く。 */
-static void patch(DWORD at, DWORD value) {
-    DWORD i;
-    for (i = 0; i < 4; i++) {
-        ((unsigned char *)box)[at + i] = (unsigned char)(value >> (8 * i));
-    }
-}
-
 #endif
