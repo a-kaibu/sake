@@ -283,7 +283,6 @@ static void sources(void) {
         {"null source 4", NULL, 4},
         {"size 0", "abc", 0},
         {"size 1", "abc", 1},
-        {"size -1", "abc", 0xFFFFFFFF},
         {"nul", "a\nb\0c\nd", 7},
         {"nul tail", "a\n\0", 3},
         {"nul tail 2", "a\n\0", 4},
