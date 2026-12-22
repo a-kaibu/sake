@@ -69,7 +69,7 @@ fn job_body(workflow: &str, job: &str) -> String {
 /// z3 への問い。
 pub(crate) const SMT_RS: &str = "crates/sake-ssa/src/smt.rs";
 
-/// 規則 ssa-validated の壊し方。
+/// 自己試験: 検証の無い変換を足す・検証の名前や答えの照合を変える・z3 を入れない。
 pub(crate) const VALIDATED_BREAKS: [fn(&mut Repo); 6] = [
     |repo| repo.append("crates/sake-ssa/src/simplify.rs", "/// 二度の簡約。\npub fn twice(block: &Block) -> Block { simplify(&simplify(block)) }"),
     |repo| repo.append("crates/sake-ssa/src/dedupe.rs", "/// 二度の削減。\npub fn twice<M: Isa>(block: &Block<M>) -> Block<M> { dedupe_loads(&dedupe_loads(block)) }"),

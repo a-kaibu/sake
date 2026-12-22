@@ -4,6 +4,7 @@
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::abi::{self, Guest};
+use super::winicon::SmallIcon;
 use super::api::{NAME_LIMIT, SYSTEM_CLASSES, name};
 use super::usage::Usage;
 use super::{Class, Encoding, User};
@@ -182,7 +183,7 @@ fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
     }
     let class = Class {
         encoding, key, name: text, atom: 0, instance, proc_addr, style, window_extra,
-        icon, icon_small, icon_replaced: false, background, cursor, menu_name, windows: Usage::default(),
+        icon, icon_small: SmallIcon::registered(icon_small), icon_replaced: false, background, cursor, menu_name, windows: Usage::default(),
     };
     register(ctx, api, class)
 }
@@ -245,7 +246,7 @@ const fn wide_info(class: &Class, name: u32) -> [u32; 12] {
 /// # 契約
 /// - 後: W で登録し、アイコンもメニューの名前も無ければ真 @test(sake::classexw wide_query_checks_descriptor_bounds_and_class_scope)
 const fn wide_info_measured(class: &Class) -> bool {
-    matches!(class.encoding, Encoding::Wide) && class.icon == 0 && class.icon_small == 0 && class.menu_name.is_none()
+    matches!(class.encoding, Encoding::Wide) && class.icon == 0 && matches!(class.icon_small, SmallIcon::Absent) && class.menu_name.is_none()
 }
 
 /// # 契約
@@ -367,7 +368,7 @@ mod tests {
         let key = class_key(b"SakeObserveWideClass".to_vec());
         let class = |encoding, proc_addr| Class {
             encoding, key: key.clone(), name: b"SakeObserveWideClass".to_vec(), atom: 0, instance: owner, proc_addr,
-            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
+            style: 0, window_extra: 0, icon: 0, icon_small: SmallIcon::Absent, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
         };
         let atom = install(&mut user, "RegisterClassExW", class(Encoding::Wide, proc_addr)).unwrap().unwrap();
         assert_eq!(user.find_class(&class_key(b"sakeobservewideclass".to_vec()), owner), Some(atom));
