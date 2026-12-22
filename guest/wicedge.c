@@ -478,9 +478,14 @@ void entry(void) {
         broken("broken.palette", a, &formats[F_IDX8].guid, 0, NULL, 0, 0);
         broken("broken.bw", a, &formats[F_BW].guid, 1, NULL, 0, 0);
         broken("broken.all", a, &other, 9, NULL, 0xbff00000u, 13);
+        broken("broken.format.dither", a, &other, 9, NULL, 0, 0);
+        broken("broken.dither.palette", a, &formats[F_IDX8].guid, 9, NULL, 0, 0);
         broken("same.dither", a, &formats[F_BGR24].guid, 9, NULL, 0, 0);
         broken("same.type", a, &formats[F_BGR24].guid, 0, NULL, 0, 13);
         b = memory(2, 2, F_IDX8, data, 2);
+        broken("broken.source.dither", b, &formats[F_BGRA].guid, 9, NULL, 0, 0);
+        broken("broken.source.palette", b, &formats[F_IDX4].guid, 0, NULL, 0, 0);
+        broken("broken.source.format", b, &other, 0, NULL, 0, 0);
         broken("broken.source", b, &formats[F_BGRA].guid, 0, NULL, 0, 0);
         RELEASE(b);
     }
@@ -506,6 +511,39 @@ void entry(void) {
         copy("demand.rest", b, NULL, 9, 18);
         line("  source", references(i == 0 ? a : object));
         RELEASE(b);
+    }
+    /* 大きな絵で、初めて読んだときに写す範囲 */
+    {
+        void *big = NULL;
+        CALL5(wic, NEW_BITMAP, 300, 500, &formats[F_BGRA].guid, 2, &big);
+        CALL3(wic, NEW_BITMAP_SOURCE, big, 1, &b);
+        rect.x = 10;
+        rect.y = 100;
+        SetLastError(MARK);
+        copy("big.one", b, &rect, 4, 4);
+        line("  source", references(big));
+        CALL3(big, LOCK, NULL, 2, &held);
+        CALL2(held, LOCK_DATA, &j, &base);
+        for (k = 0; k < 500; k++) {
+            *(DWORD *)(base + k * 1200) = k + 1;
+        }
+        RELEASE(held);
+        SetLastError(MARK);
+        rect.x = 0;
+        k = 0;
+        for (i = 0; i < 500; i++) {
+            DWORD pixel = 0;
+            rect.y = (int)i;
+            CALL4(b, COPY_PIXELS, &rect, 4, 4, &pixel);
+            if ((pixel != 0) != k) {
+                k = pixel != 0;
+                line("  row", i);
+            }
+        }
+        line("  source", references(big));
+        RELEASE(b);
+        RELEASE(big);
+        SetLastError(MARK);
     }
     b = NULL;
     CALL3(wic, NEW_BITMAP_SOURCE, object, 0, &b);

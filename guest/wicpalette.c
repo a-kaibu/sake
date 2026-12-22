@@ -116,10 +116,40 @@ void entry(void) {
     show("bitmap.count0", CALL3(palette, PALETTE_BITMAP, bitmap, 0, 0));
     show("bitmap.count1", CALL3(palette, PALETTE_BITMAP, bitmap, 1, 0));
     show("bitmap.count257", CALL3(palette, PALETTE_BITMAP, bitmap, 257, 0));
-    show("bitmap.black", CALL3(palette, PALETTE_BITMAP, bitmap, 16, 0));
-    state("bitmap.black", palette);
-    show("bitmap.black.clear", CALL3(palette, PALETTE_BITMAP, bitmap, 16, 1));
-    state("bitmap.black.clear", palette);
+    /* パレットを持つ物が写して渡すパレットの種類と色 */
+    CALL2(palette, PALETTE_PREDEFINED, 7, 1);
+    CALL1(bitmap, SET_PALETTE, palette);
+    SetLastError(MARK);
+    show("carried.bitmap", CALL1(bitmap, COPY_PALETTE, other));
+    state("carried.bitmap", other);
+    for (type = 0; type <= 13; type++) {
+        void *converter = NULL;
+        CALL1(wic, NEW_CONVERTER, &converter);
+        SetLastError(MARK);
+        put("converted ");
+        put_hex(type);
+        put("\r\n");
+        if (type != 1) {
+            HRESULT hr = show("  null", CALL7(converter, INITIALIZE, bitmap, &formats[F_IDX8].guid, 0, NULL, 0, 0, type));
+            if (hr == 0) {
+                show("  copy", CALL1(converter, COPY_PALETTE, other));
+                state("  palette", other);
+            }
+        }
+        RELEASE(converter);
+        CALL1(wic, NEW_CONVERTER, &converter);
+        SetLastError(MARK);
+        if (show("  given", CALL7(converter, INITIALIZE, bitmap, &formats[F_IDX4].guid, 0, palette, 0, 0, type)) == 0) {
+            line("  references", references(palette));
+            show("  copy", CALL1(converter, COPY_PALETTE, other));
+            CALL1(other, PALETTE_TYPE, &transparent);
+            line("  type", transparent);
+            CALL1(other, PALETTE_COUNT, &transparent);
+            line("  count", transparent);
+        }
+        RELEASE(converter);
+        SetLastError(MARK);
+    }
     RELEASE(bitmap);
     RELEASE(other);
     line("palette.last", RELEASE(palette));
