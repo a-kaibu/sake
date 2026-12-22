@@ -7,12 +7,15 @@ use std::collections::BTreeMap;
 
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
+use sake_cpu::inst::sse::Float;
+use sake_cpu::sse::Mxcsr;
 use sake_harness::decoder::LEGACY_PREFIXES;
 use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
 use sake_x64::decode::{DecodeError, decode};
 use sake_x64::exec::{Exit, step};
+use sake_x64::inst::sse::{Binary, Sse};
 use sake_x64::inst::{AddrSize, Base, Inst, MemRef, Op, Place, Rep, Seg, StrOp, Target, Trap, Value};
-use sake_x64::{Cpu, Reg, Width};
+use sake_x64::{Cpu, Reg, Width, XmmReg};
 use x86_oracle::PAGE;
 use x86_oracle::traced::{CODE, DATA, FROZEN, MAPS, State, Stop, Traced};
 
@@ -23,6 +26,9 @@ const COMPARED: u32 = Flags::STATUS | Flags::DF | 1 << 14 | 1 << 18 | 1 << 21;
 
 /// 利用者のコードは変えられるが、ptrace では変えられないフラグ (NT・ID)。
 const KEPT: u32 = 1 << 14 | 1 << 21;
+
+/// XMM レジスタの番号。
+const XMM: [u8; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
 /// 決定的な乱数列に、値の選び方を足す。
 struct Rng(sake_harness::Rng);
@@ -48,6 +54,25 @@ impl Rng {
             3 => self.0.next() & 0xFFFF_FFFF,
             4 => Width::W32.sign_extend(self.0.next()),
             _ => self.0.next(),
+        }
+    }
+
+    /// XMM の 64 ビットの欄: 倍精度一つか単精度二つの特別な値と近い数、または整数の値。
+    fn lanes(&mut self) -> u64 {
+        const DOUBLES: [f64; 9] = [0.0, 1.0, 1.5, 0.5, f64::INFINITY, f64::MAX, f64::MIN_POSITIVE, 2_147_483_648.0, 9_223_372_036_854_775_808.0];
+        const SINGLES: [f32; 9] = [0.0, 1.0, 1.5, 0.5, f32::INFINITY, f32::MAX, f32::MIN_POSITIVE, 2_147_483_648.0, 9_223_372_036_854_775_808.0];
+        // 特別な値から数え上げで少し動かすと、非正規化数・NaN・範囲の端になる。
+        let near = |rng: &mut Rng| rng.below(5).wrapping_sub(2);
+        match self.below(4) {
+            0 => {
+                let value = self.pick(&DOUBLES).to_bits().wrapping_add(near(self));
+                value ^ (self.below(2) << 63)
+            }
+            1 => (0..2).fold(0, |value, _| {
+                let single = u64::from(self.pick(&SINGLES).to_bits()).wrapping_add(near(self)) & 0xFFFF_FFFF;
+                value << 32 | (single ^ (self.below(2) << 31))
+            }),
+            _ => self.value(),
         }
     }
 
@@ -114,6 +139,7 @@ fn memory(op: Op) -> Option<MemRef> {
         Op::MovExtend { src, .. } | Op::MulDiv { src, .. } | Op::BitScan { src, .. } | Op::Popcnt { src, .. } | Op::Cmov { src, .. } => src,
         Op::Push { src: Value::Place(place), .. } | Op::Call { target: Target::Indirect(place) } | Op::Jmp { target: Target::Indirect(place) } => place,
         Op::CmpxchgPair { mem, .. } => Place::Mem(mem),
+        Op::Sse(op) => return op.memory(),
         _ => return None,
     };
     if let Place::Mem(mem) = place { Some(mem) } else { None }
@@ -131,6 +157,13 @@ fn state(rng: &mut Rng, inst: Option<Inst>) -> Cpu {
     // OS は、利用者の番地の範囲 (最後の頁の手前) の外の FS・GS の基底を受け付けない。
     let mut base = || Some(rng.value()).filter(|base| *base < (1 << 47) - PAGE as u64).unwrap_or(0x1000);
     (cpu.fs_base, cpu.gs_base) = (base(), base());
+    // 半分は全ての例外を隠す。
+    let control = u16::try_from(rng.0.next() & 0xFFFF).unwrap();
+    cpu.mxcsr = Mxcsr::from_bits(if rng.0.chance() { control | 0x1F80 } else { control });
+    for reg in XMM {
+        let value = (0..2).fold(0, |value, _| value << 64 | u128::from(rng.lanes()));
+        cpu.set_xmm(XmmReg::from_bits(reg), value);
+    }
     if rng.below(8) != 0 {
         cpu.set_reg(Reg::Rsp, rng.address());
     }
@@ -238,6 +271,7 @@ fn stop(exit: Option<Exit>) -> Option<Stop> {
             Trap::Protection | Trap::Privileged | Trap::TooLong => Stop::Protection,
             Trap::Stack => Stop::Stack,
             Trap::DivideError(_) => Stop::Divide,
+            Trap::SimdError(_) => Stop::Simd,
             Trap::InvalidOpcode => Stop::Invalid,
             Trap::Breakpoint => Stop::Breakpoint,
             Trap::Interrupt(_) | Trap::SingleStep => return None,
@@ -254,23 +288,27 @@ fn intel() -> bool {
 
 /// CPU の作り手や機能で意味の変わる命令か。sake-x64 は Intel の意味に従い、機能は CPUID で名乗るものだけを持つ。
 fn differs_by_cpu(op: Op, bytes: &[u8], intel: bool) -> bool {
-    let rep = decode_rep(bytes);
+    let rep = prefixed(bytes, &[0xF3]);
     match op {
         // F3 つきは、BMI1・LZCNT のある CPU では TZCNT・LZCNT になる (sake-x64 は名乗らない)。
         Op::BitScan { .. } => rep,
         // F3 と REX.B のついた 90 は、Intel では PAUSE、AMD では R8 との交換。
         Op::Nop | Op::Xchg { .. } => rep && !intel,
-        // 作り手で違うもの:
+        // 作り手で違うもの (FS・GS の番地は `compare` を見る):
         // - 0x66 のついた MOVSXD が読むのは、Intel では 2 バイト、AMD では 4 バイト。
         // - AMD は、途中で止まった REP の比べる命令のフラグを最後の一回のものにし、REPE CMPSB では RSI の側を先に読む。
         // - 近い分岐の 0x66 と、正準でない分岐先の例外の場所。
+        // - 幅を越える数の 16 ビットの SHLD・SHRD の結果 (仕様書が定めていない)。
+        // - 逆数の近似の値と、MASKMOVDQU の選ばないバイトの頁の例外 (仕様書も一つに定めていない)。
         Op::MovExtend { signed: true, from: Width::W16, width: Width::W16, .. }
         | Op::Str { op: StrOp::Cmps | StrOp::Scas, rep: Rep::Rep | Rep::Repne, .. }
         | Op::Call { .. }
         | Op::Jmp { .. }
         | Op::Jcc { .. }
         | Op::Loop { .. }
-        | Op::Ret { .. } => !intel,
+        | Op::Ret { .. }
+        | Op::DoubleShift { width: Width::W16, .. }
+        | Op::Sse(Sse::Binary { op: Binary::Float(Float::Rcp | Float::Rsqrt, _), .. } | Sse::MaskedStore { .. }) => !intel,
         Op::Cpuid | Op::Rdtsc | Op::Syscall | Op::Trap(Trap::Interrupt(_)) => true,
         _ => false,
     }
@@ -286,9 +324,9 @@ fn known(inst: Option<Inst>, before: &Cpu, got: Stop) -> impl Fn(Reg) -> u64 {
     move |reg| if still && matches!(reg, Reg::Rcx | Reg::Rsi | Reg::Rdi) { 0xFFFF_FFFF } else { u64::MAX }
 }
 
-/// 番号の前に F3 が働いているか。
-fn decode_rep(bytes: &[u8]) -> bool {
-    bytes.iter().take_while(|byte| matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)).any(|byte| *byte == 0xF3)
+/// 番号の前に、`wanted` のどれかの接頭辞があるか。
+fn prefixed(bytes: &[u8], wanted: &[u8]) -> bool {
+    bytes.iter().take_while(|byte| matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)).any(|byte| wanted.contains(byte))
 }
 
 /// 一つの種の命令の列を比べ、食い違いを種類ごとに一つずつ返す。
@@ -326,6 +364,8 @@ fn compare(seed: u64, cases: u64) -> (u64, BTreeMap<String, String>) {
             flags: u64::from(before.flags.bits()),
             fs_base: before.fs_base,
             gs_base: before.gs_base,
+            xmm: XMM.map(|reg| before.xmm(XmmReg::from_bits(reg))),
+            mxcsr: before.mxcsr.get(),
         };
         let got = traced.step(&mut native);
 
@@ -339,13 +379,16 @@ fn compare(seed: u64, cases: u64) -> (u64, BTreeMap<String, String>) {
         let compared_flags = COMPARED & !answer.map_or(0, |stepped| stepped.undefined);
         let known = known(inst.ok(), &before, got);
         let same_regs = Reg::ALL.iter().zip(native.regs).all(|(reg, value)| (value ^ ours.reg(*reg)) & known(*reg) == 0) && native.rip == ours.rip;
+        let same_simd = native.mxcsr == ours.mxcsr.get() && XMM.iter().zip(native.xmm).all(|(reg, value)| value == ours.xmm(XmmReg::from_bits(*reg)));
         let flags = u32::try_from(native.flags).unwrap();
         kept = flags & KEPT;
         let same_flags = (flags ^ ours.flags.bits()) & compared_flags == 0;
         let same_memory = (0..MAPS.len()).all(|index| traced.page(index) == model.0[index]);
-        if !(got == want && same_regs && same_flags && same_memory) {
-            let name = format!("{inst:?}").split([' ', '(', '{']).take(8).collect::<Vec<_>>().join(" ");
-            let kind = format!("{name} 理由 {} レジスタ {same_regs} フラグ {same_flags} メモリ {same_memory}", got == want);
+        // AMD の CPU は、FS・GS の基底を足す前の番地も正準であることを求める。
+        let same_stop = got == want || !intel && prefixed(&bytes, &[0x64, 0x65]) && got == Stop::Protection && matches!(want, Stop::Page(0xFFFF_8000_0000_0000..));
+        if !(same_stop && same_regs && same_simd && same_flags && same_memory) {
+            let name = inst.map_or_else(|error| format!("{error:?}"), |inst| format!("{:?}", inst.op).chars().take_while(|c| c.is_alphanumeric()).collect());
+            let kind = format!("{name} 理由 {same_stop} レジスタ {same_regs} SSE {same_simd} フラグ {same_flags} メモリ {same_memory}");
             found.entry(kind).or_insert_with(|| {
                 format!("{bytes:02x?}\n  {inst:x?}\n  前 {before:x?}\n  sake {want:x?} {ours:x?}\n  CPU  {got:x?} {native:x?}\n  フラグの差 {:#x}", (flags ^ ours.flags.bits()) & compared_flags)
             });
@@ -358,6 +401,23 @@ fn compare(seed: u64, cases: u64) -> (u64, BTreeMap<String, String>) {
     (compared, found)
 }
 
+/// 子は、親が低い番地に作った頁を引き継がない (引き継ぐと、無いはずの番地への読み書きが成功する)。
+#[test]
+fn the_child_does_not_inherit_low_pages() {
+    // SAFETY: 新しい無名のマッピングを求めるだけで、既存のメモリには触れない。
+    let page = unsafe { libc::mmap(std::ptr::null_mut(), PAGE, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_32BIT, -1, 0) };
+    assert_ne!(page, libc::MAP_FAILED);
+    let mut traced = Traced::new();
+    // mov [rax], al
+    traced.page(0)[..2].copy_from_slice(&[0x88, 0x00]);
+    let mut state = State { regs: [0; 16], rip: CODE.at, flags: 0x202, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: 0x1F80 };
+    state.regs[0] = page as u64;
+    let stop = traced.step(&mut state);
+    // SAFETY: 上で作った自分の頁で、誰も使っていない。
+    unsafe { libc::munmap(page, PAGE) };
+    assert_eq!(stop, Stop::Page(page as u64));
+}
+
 /// 無作為な命令を、試験を動かしている CPU と比べる (スレッドごとに別の種と別の子のプロセス)。
 #[test]
 fn random_instructions_match_the_cpu() {
@@ -368,6 +428,6 @@ fn random_instructions_match_the_cpu() {
         assert_eq!(compared, CASES);
         found.extend(more);
     }
-    let shown: Vec<String> = found.iter().take(30).map(|(kind, message)| format!("{kind}\n  {message}")).collect();
+    let shown: Vec<String> = found.iter().map(|(kind, message)| format!("{kind}\n  {message}")).collect();
     assert!(found.is_empty(), "{} 通りの食い違い (Intel の CPU: {}):\n{}", found.len(), intel(), shown.join("\n"));
 }

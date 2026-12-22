@@ -4,7 +4,8 @@
 //!
 //! - 一つの命令 (文字列命令では一回の繰り返し) は、完了するか、状態を何も変えないかの
 //!   どちらかである。fault を返したとき、CPU の状態とメモリは命令の前のままである。
-//!   例外は CALL の分岐先が正準でないときで、実 CPU と同じく、戻る番地を積んでから分岐の例外になる (レジスタは変わらない)。
+//!   例外は二つで、実 CPU と同じ。CALL の分岐先が正準でないときは、戻る番地を積んでから分岐の例外になる (レジスタは変わらない)。
+//!   隠していない SSE の例外 (#XM) では、MXCSR のフラグが立つ。
 //! - 一つの命令がメモリの値を変えるのは一度だけで、他の全ての読み出しと計算の後である。
 //!   実行の本体 ([`Ctx`]) は値を変えられず、書き込みは値 ([`Store`]) として返す。
 //! - 実行量の単位は命令一つ (文字列命令では繰り返し一回)。
@@ -21,6 +22,7 @@ use crate::state::{Cpu, Reg, Width, canonical};
 pub mod cpuid;
 mod execute;
 mod ops;
+mod sse;
 
 /// 実行器が扱わない命令に当たったときの記録。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -171,6 +173,17 @@ const fn segment_base(cpu: &Cpu, seg: Seg) -> u64 {
     }
 }
 
+/// 正準かを確かめる前の、メモリのオペランドの番地。
+///
+/// # 契約
+/// - 後: セグメントの基底 + 実効アドレス (2^64 で回る)
+///
+/// 篩型で絞らない: 番地は全てのビットの並び
+#[flux_rs::spec(fn(&Cpu, u64, MemRef) -> u64)]
+fn linear(cpu: &Cpu, next: u64, mem: MemRef) -> u64 {
+    segment_base(cpu, mem.seg).wrapping_add(offset_of(cpu, next, mem))
+}
+
 /// メモリのオペランドの `len` バイトの番地。
 ///
 /// # 契約
@@ -184,7 +197,7 @@ fn address_of(cpu: &Cpu, next: u64, mem: MemRef, len: u8) -> Result<Addr64, Exit
         (Seg::Flat, Base::Reg(Reg::Rsp | Reg::Rbp)) => Segment::Stack,
         _ => Segment::Data,
     };
-    reach(segment_base(cpu, mem.seg).wrapping_add(offset_of(cpu, next, mem)), len, segment)
+    reach(linear(cpu, next, mem), len, segment)
 }
 
 impl<B: Bus<Addr64>> Ctx<'_, B> {
@@ -415,7 +428,16 @@ impl Store {
     /// 篩型で絞らない: 値と番地は全てのビットの並び
     #[flux_rs::spec(fn(Addr64, Width, u64) -> Store)]
     fn value(addr: Addr64, width: Width, value: u64) -> Store {
-        Store { addr, bytes: u128::from(value).to_le_bytes(), len: usize::from(width.bytes()) }
+        Store::wide(addr, u128::from(value), width.bytes())
+    }
+
+    /// # 契約
+    /// - 後: `addr` へ `value` の下の `len` バイト (小さい順) を書く書き込み
+    ///
+    /// 篩型で絞らない: 値と番地は全てのビットの並びで、長さは書くときに 16 で切る
+    #[flux_rs::spec(fn(Addr64, u128, u8) -> Store)]
+    fn wide(addr: Addr64, value: u128, len: u8) -> Store {
+        Store { addr, bytes: value.to_le_bytes(), len: usize::from(len) }
     }
 
     /// # 契約
@@ -486,7 +508,7 @@ pub fn fetch_decode<B: Bus<Addr64>>(bus: &mut B, rip: u64) -> Result<Inst, Exit>
 /// - 拒む: 止まる理由 (fault、扱わない命令、CPU の例外、ソフトウェア割り込み、SYSCALL、一命令ごとのトラップ)
 /// - 後: 命令を一つ (文字列命令では一回の繰り返し) 実行し、書き込みは他の全ての読み出しの後に一度だけ行い、未定義にしたフラグのビットを返す @test(random_instructions_match_the_cpu) @test(sake-x64::exec contract::a_rep_instruction_runs_one_element_per_step)
 /// - 変える: bus, cpu
-/// - 失敗: 変えうる cpu, bus — [`completed`] が 1 の理由 (INT3・INT n・SYSCALL・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。CALL の分岐先が正準でないときは戻る番地だけを書く。他では何も変えない @test(sake-x64::exec contract::a_refused_instruction_changes_nothing)
+/// - 失敗: 変えうる cpu, bus — [`completed`] が 1 の理由 (INT3・INT n・SYSCALL・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。CALL の分岐先が正準でないときは戻る番地だけを、#XM では MXCSR のフラグだけを書く。他では何も変えない @test(sake-x64::exec contract::a_refused_instruction_changes_nothing)
 pub fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     let inst = fetch_decode(bus, cpu.rip)?;
     step_inst(cpu, bus, inst)
@@ -506,6 +528,9 @@ pub fn step_inst<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Inst) -> Resu
     let mut ctx = Ctx { old: cpu, next, bus, undefined: 0, updates: inst.op.writes_back_memory() };
     let done = ctx.execute(inst.op);
     let (next, undefined) = (ctx.next, ctx.undefined);
+    if let Err(Exit::Trap(Trap::SimdError(_))) = done {
+        cpu.mxcsr = next.mxcsr;
+    }
     let done = done.map_err(|exit| reported(inst.op, exit))?;
     if let Some(store) = done.store {
         store.write(bus)?;
@@ -542,7 +567,7 @@ fn reported(op: Op, exit: Exit) -> Exit {
 pub const fn completed(exit: Exit) -> u64 {
     match exit {
         Exit::Syscall | Exit::Trap(Trap::Breakpoint | Trap::Interrupt(_) | Trap::SingleStep) => 1,
-        Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Stack)
+        Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Stack | Trap::SimdError(_))
         | Exit::Budget
         | Exit::Gate(_)
         | Exit::Fault(_)

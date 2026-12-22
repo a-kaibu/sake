@@ -5,10 +5,12 @@
 #[cfg(test)]
 mod contract {
 use sake_cpu::Flags;
+use sake_cpu::f80::Exceptions;
+use sake_cpu::sse::Mxcsr;
 use sake_isa::{Access, Addr64, Bus, Cause, Gate, MemFault};
 use sake_x64::exec::{Exit, Ran, completed, run, step};
 use sake_x64::inst::Trap;
-use sake_x64::{Cpu, Reg};
+use sake_x64::{Cpu, Reg, XmmReg};
 
 /// 4 GiB より上に、読み書きできる 0x2000 バイトと、読み出しだけできる 0x1000 バイトがある。
 struct Ram {
@@ -124,12 +126,31 @@ fn a_call_to_a_hole_leaves_the_return_address_on_the_stack() {
     assert_eq!(ram.u64_at(STACK - 8), BASE + 2);
 }
 
+/// 隠していない SSE の例外は、MXCSR のフラグだけを立てて止まる。隠していれば、結果を書いてフラグを立てる。
+#[test]
+fn an_unmasked_simd_exception_only_raises_its_flag() {
+    // divsd xmm8, xmm9 (1 / 0)
+    let code = [0xF2, 0x45, 0x0F, 0x5E, 0xC1];
+    let (dst, src) = (XmmReg::from_bits(8), XmmReg::from_bits(9));
+    let mut cpu = fresh();
+    cpu.set_xmm(dst, u128::from(1.0f64.to_bits()));
+    let mut masked = cpu;
+    cpu.mxcsr = Mxcsr::from_bits(0x1F80 & !0x200);
+    let mut want = cpu;
+    want.mxcsr = Mxcsr::from_bits(0x1F84 & !0x200);
+    let exit = Exit::Trap(Trap::SimdError(Exceptions::ZERO_DIVIDE));
+    assert_eq!(step(&mut cpu, &mut Ram::new(&code)), Err(exit));
+    assert_eq!((cpu, completed(exit)), (want, 0));
+    assert!(step(&mut masked, &mut Ram::new(&code)).is_ok());
+    assert_eq!((masked.xmm(dst), masked.xmm(src), masked.mxcsr), (u128::from(f64::INFINITY.to_bits()), 0, Mxcsr::from_bits(0x1F84)));
+}
+
 #[test]
 fn unsupported_and_undefined_instructions_are_different() {
-    // movups xmm0, [rax] は扱わない命令、06 (64 ビットでは無い PUSH ES) は定義されていない命令。
-    let mut ram = Ram::new(&[0x0F, 0x10, 0x00]);
+    // movq mm0, [rax] は扱わない命令、06 (64 ビットでは無い PUSH ES) は定義されていない命令。
+    let mut ram = Ram::new(&[0x0F, 0x6F, 0x00]);
     let Err(Exit::Unsupported(found)) = step(&mut fresh(), &mut ram) else { panic!("扱わない命令で止まらない") };
-    assert_eq!((found.rip, found.len, &found.bytes[..3]), (BASE, 15, &[0x0F, 0x10, 0x00][..]));
+    assert_eq!((found.rip, found.len, &found.bytes[..3]), (BASE, 15, &[0x0F, 0x6F, 0x00][..]));
     assert_eq!(step(&mut fresh(), &mut Ram::new(&[0x06])), Err(Exit::Trap(Trap::InvalidOpcode)));
 }
 

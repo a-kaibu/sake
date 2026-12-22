@@ -3,9 +3,14 @@
 //! 32 ビットの x86 と意味が同じ小さな種類 (演算・条件・文字列の種類など) は sake-cpu のものを使う。
 
 use sake_cpu::alu::{Cond, DivideError, Shift};
+use sake_cpu::f80::Exceptions;
 pub use sake_cpu::inst::{Alu, Atomicity, BitOp, Count, FlagOp, LoopKind, MulDiv, Rep, Seg, StrOp, Unary};
 
 use sake_isa::{Addr64, MemFault};
+
+pub mod sse;
+
+use self::sse::Sse;
 
 use crate::state::{Reg, RegRef, Width};
 
@@ -105,10 +110,12 @@ pub enum Trap {
     Privileged,
     /// 15 バイトを超える命令 (#GP)。
     TooLong,
-    /// 正準でない番地、CMPXCHG16B の揃っていない番地 (#GP)。
+    /// 正準でない番地、CMPXCHG16B・MOVAPS などの揃っていない番地、MXCSR の予約のビット (#GP)。
     Protection,
     /// 正準でないスタックの番地 (#SS)。RSP・RBP を基準にするオペランドと、スタックの操作で起きる。
     Stack,
+    /// 隠していない SSE の浮動小数点の例外 (#XM)。値は起きた例外で、MXCSR のフラグは立っている。
+    SimdError(Exceptions),
     /// INT3 (#BP)。命令は完了している。
     Breakpoint,
     /// INT n。命令は完了している。
@@ -410,8 +417,10 @@ pub enum Op {
         /// 番地とカウンターの幅。
         addr: AddrSize,
     },
-    /// 何もしない (NOP・PAUSE・PREFETCH・ENDBR64、順序の柵 LFENCE・MFENCE・SFENCE)。
+    /// 何もしない (NOP・PAUSE・PREFETCH・ENDBR64)。
     Nop,
+    /// SSE・SSE2 の命令。
+    Sse(Sse),
     /// 例外かソフトウェア割り込み。
     Trap(Trap),
     /// OS の呼び出し (SYSCALL)。
@@ -470,6 +479,7 @@ impl Op {
             | Op::Leave { .. }
             | Op::Str { .. }
             | Op::Nop
+            | Op::Sse(_)
             | Op::Trap(_)
             | Op::Syscall
             | Op::Cpuid

@@ -73,7 +73,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             found
         };
         let joined = u128::from(written.0) | u128::from(written.1).wrapping_shl(half.bits());
-        Ok(Done::store(Some(Store { addr, bytes: joined.to_le_bytes(), len: usize::from(len) })))
+        Ok(Done::store(Some(Store::wide(addr, joined, len))))
     }
 
     /// 文字列命令の一回ぶん。繰り返しが残っていれば RIP を命令の先頭へ戻す。

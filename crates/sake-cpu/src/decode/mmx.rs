@@ -6,11 +6,11 @@
 
 use crate::ieee::Size;
 use crate::inst::mmx::{Mm, MmCount, Mmx};
-use crate::inst::sse::{Lane, Shift, Way};
+use crate::inst::sse::Way;
 use crate::inst::MemRef;
 use crate::state::{Reg, RegRef, Width};
 
-use super::sse::{Lanewise, Mandatory};
+use super::sse::{Lanewise, Mandatory, shift_group};
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
 impl Rm {
@@ -92,17 +92,7 @@ fn plain(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Result<Mmx, D
         0x71..=0x73 => {
             let target = rm.reg()?;
             let count = cur.u8()?;
-            let (op, lane) = match (opcode, reg) {
-                (0x71, 2) => (Shift::Right, Lane::W),
-                (0x71, 4) => (Shift::Arithmetic, Lane::W),
-                (0x71, 6) => (Shift::Left, Lane::W),
-                (0x72, 2) => (Shift::Right, Lane::D),
-                (0x72, 4) => (Shift::Arithmetic, Lane::D),
-                (0x72, 6) => (Shift::Left, Lane::D),
-                (0x73, 2) => (Shift::Right, Lane::Q),
-                (0x73, 6) => (Shift::Left, Lane::Q),
-                _ => return Err(DecodeError::Invalid),
-            };
+            let (op, lane) = shift_group(opcode, reg).ok_or(DecodeError::Invalid)?;
             Mmx::Shift { op, lane, dst: target, count: MmCount::Imm(count) }
         }
         0x7E => Mmx::MoveFromMm { dst: rm.place(Width::W32), mm: reg },

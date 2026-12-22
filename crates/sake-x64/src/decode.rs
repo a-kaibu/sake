@@ -7,6 +7,7 @@ use crate::inst::{AddrSize, Atomicity, Base, Inst, MemRef, Op, Place, Rep, Seg};
 use crate::state::{Reg, RegRef, Width};
 
 mod one_byte;
+mod sse;
 mod two_byte;
 
 use self::one_byte::one_byte;
