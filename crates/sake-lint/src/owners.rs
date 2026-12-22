@@ -25,7 +25,7 @@ const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
 const ENV: &str = "crates/sake/src/win/env/mod.rs";
 
 /// 持ち主の表。
-const OWNERS: [Owner; 6] = [
+const OWNERS: [Owner; 7] = [
     // 書き込みの内容は要求の時点の写しで、短い転送の続きとホストへの写しはバッファを共有する (レビュー ada52fb7 §2)。
     // 写した量そのものは試験 sake::copies が確保のバイト数で確かめる。
     Owner {

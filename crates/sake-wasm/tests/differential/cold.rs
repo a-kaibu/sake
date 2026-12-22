@@ -122,6 +122,19 @@ fn counted(rounds: u32, body: &[u8]) -> Vec<u8> {
     code
 }
 
+/// [`counted`] を製品の形の統括で参照実行器と比べて走らせた後の数。EBX の指す所は 1.0 (f32) で、x87 は速い経路の状態 (倍精度・
+/// 最近への丸め・全て隠す、PE が立っている)。
+fn product_counted(rounds: u32, body: &[u8]) -> sake_meter::jit::Stats {
+    let (mut ram, mut cpu) = super::harness::program(&counted(rounds, body));
+    ram.data_mut()[0x400..0x404].copy_from_slice(&1.0f32.to_le_bytes());
+    cpu.set_reg(sake_cpu::Reg::Ebx, DATA.wrapping_add(0x400));
+    cpu.fpu.set_control(0x027F);
+    cpu.fpu.set_status_bits(0x20, 0x20);
+    let mut translator = Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, Limits::DEFAULT);
+    super::harness::same_for(&mut translator, &ram, cpu, None, 5000);
+    translator.stats()
+}
+
 /// 参照実行器で走らせる区切りは最適化の段のブロックと同じなので、冷たい入口はブロックの先頭だけになる: SSE・x87・MMX の命令が
 /// 並ぶ周でも、訳すのは周の頭の一つだけ。体験版 a3fd では、MMX の 23 命令を持つ周を途中の命令ごとに訳し直し、一つの周に 24 個の
 /// ブロックを作っていた。
@@ -136,15 +149,7 @@ fn cold_runs_enter_only_where_translated_blocks_start() {
     let bodies = [mmx, x87].into_iter().chain((0..400usize).map(|seed| sake_harness::sse_program(&mut rng, 1usize.wrapping_add(seed % 8))));
     let mut left = 0usize;
     for body in bodies {
-        let (mut ram, mut cpu) = super::harness::program(&counted(20, &body));
-        ram.data_mut()[0x400..0x404].copy_from_slice(&1.0f32.to_le_bytes());
-        cpu.set_reg(sake_cpu::Reg::Ebx, DATA.wrapping_add(0x400));
-        // x87 の速い経路の状態 (倍精度・最近への丸め・全て隠す、PE が立っている)。
-        cpu.fpu.set_control(0x027F);
-        cpu.fpu.set_status_bits(0x20, 0x20);
-        let mut translator = Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, Limits::DEFAULT);
-        super::harness::same_for(&mut translator, &ram, cpu, None, 5000);
-        let stats = translator.stats();
+        let stats = product_counted(20, &body);
         // 値によって訳したコードを抜ける命令 (結果が NaN になる割り算など) は、その次の命令も入口になるので数えない。
         // 一周目で失敗して (そろっていない番地など) 20 周に届かない列も数えない。
         if stats.fallbacks.inside > 0 || stats.compiled.wrapping_add(stats.interpreted) < 40 {
@@ -164,10 +169,7 @@ fn cold_runs_stop_before_an_unlifted_instruction() {
     let rounds = 4u32;
     assert!(rounds < TargetProfile::OPTIMIZING.translate_after);
     // inc eax; rol eax, 1; inc eax
-    let (ram, cpu) = super::harness::program(&counted(rounds, &[0x40, 0xD1, 0xC0, 0x40]));
-    let mut translator = Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, Limits::DEFAULT);
-    super::harness::same_for(&mut translator, &ram, cpu, None, 1000);
-    let stats = translator.stats();
+    let stats = product_counted(rounds, &[0x40, 0xD1, 0xC0, 0x40]);
     // 三つの入口で一周に一回ずつ (一周目の頭は CODE の入口が兼ねる)、HLT の入口で一回。
     assert_eq!((stats.fallbacks.cold, stats.translated), (u64::from(rounds).wrapping_mul(3).wrapping_add(1), 0), "{stats:?}");
 }
