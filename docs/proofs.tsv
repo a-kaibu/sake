@@ -205,14 +205,21 @@ dwrite_design_ranges	1	四つの値の全ての 32 ビットの語
 dwrite_factory_ids	17	全ての 128 ビットの IID
 dwrite_first_works	5	任意の五つの仕事の並び
 dwrite_float_ranges	1	全ての 32 ビットの語
+dwrite_format_answers	3	受ける全ての選び方と五つの方法
+dwrite_format_ids	17	全ての 128 ビットの IID
+dwrite_format_words	21	全ての 32 ビットの語の並び
 dwrite_four_times	3	全ての正の単精度の語
 dwrite_locale_shapes	9	5 種の単位の 7 単位までの全ての名前
 dwrite_locale_stages	1	五つの所と、任意の区切りと数え方
 dwrite_locale_tags	9	5 種の単位の 7 単位までの全ての名前
 dwrite_locale_units	1	全ての 16 ビットの単位と、100 未満の数え方
 dwrite_name_copy	1	全ての 32 ビットの長さと大きさ
+dwrite_name_lengths	1	全ての usize の長さ
+dwrite_params_answers	1	七つの値の全ての 32 ビットの語と八つの方法
+dwrite_params_ids	17	全ての 128 ビットの IID
 dwrite_params_ranges	1	七つの値の全ての 32 ビットの語と二つの並び
 dwrite_spacing_ranges	1	五つの値の全ての 32 ビットの語
+dwrite_substitution_ids	17	全ての 128 ビットの IID
 dwrite_substitution_methods	1	全ての 32 ビットの番号
 dwrite_trimming_ranges	1	三つの値の全ての 32 ビットの語
 event_mark_counts	1	2 つの変え方

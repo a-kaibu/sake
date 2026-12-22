@@ -2,7 +2,7 @@
 
 use super::api::E_INVALIDARG;
 use super::cases::DwriteCase;
-use super::format::{Choice, Copy, Format, Spacing, Trimming, copy};
+use super::format::{Choice, Copy, Format, Shown, Spacing, Trimming, copy};
 use super::object::Kind;
 use super::{Dwrite, real};
 use crate::end::End;
@@ -101,6 +101,18 @@ fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Result<Reply,
     })
 }
 
+/// 名前の単位の数を、ゲストの 32 ビットの数で。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ内部の不変条件の違反 (ゲストの 32 ビットの空間から読む名前は収まる)
+/// - 後: 同じ数 @kani(dwrite_name_lengths) @test(sake::guests dwformat::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長さはどの値でも (範囲を確かめる)
+#[flux_rs::spec(fn(usize) -> Result<u32, End>)]
+pub(super) fn measured(length: usize) -> Result<u32, End> {
+    u32::try_from(length).map_err(|_| crate::win::state("名前の長さ"))
+}
+
 /// 名前 `units` を `size` 単位の入れ物 `out` へ写す。
 ///
 /// # 契約
@@ -115,7 +127,7 @@ fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, mut units: Vec<u16>, (
     if out.get() == 0 {
         return Err(unsupported(api, DwriteCase::NullNameBuffer));
     }
-    let length = u32::try_from(units.len()).map_err(|_| crate::win::state("名前の長さ"))?;
+    let length = measured(units.len())?;
     let result = match copy(length, size) {
         Copy::Nothing => return Ok(Reply::Return(SHORT_BUFFER)),
         Copy::TooLarge => {
@@ -417,7 +429,7 @@ pub(super) fn set_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this, wid
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::ReturnSingle(format(ctx, "IDWriteTextFormat::GetIncrementalTabStop", this)?.tab))
+    Ok(format(ctx, "IDWriteTextFormat::GetIncrementalTabStop", this)?.shown(Shown::Tab))
 }
 
 /// IDWriteTextFormat::GetFontWeight。
@@ -431,7 +443,7 @@ pub(super) fn get_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(format(ctx, "IDWriteTextFormat::GetFontWeight", this)?.design.weight))
+    Ok(format(ctx, "IDWriteTextFormat::GetFontWeight", this)?.shown(Shown::Weight))
 }
 
 /// IDWriteTextFormat::GetFontStyle。
@@ -445,7 +457,7 @@ pub(super) fn get_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) ->
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(format(ctx, "IDWriteTextFormat::GetFontStyle", this)?.design.style))
+    Ok(format(ctx, "IDWriteTextFormat::GetFontStyle", this)?.shown(Shown::Style))
 }
 
 /// IDWriteTextFormat::GetFontStretch。
@@ -459,7 +471,7 @@ pub(super) fn get_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(format(ctx, "IDWriteTextFormat::GetFontStretch", this)?.design.stretch))
+    Ok(format(ctx, "IDWriteTextFormat::GetFontStretch", this)?.shown(Shown::Stretch))
 }
 
 /// IDWriteTextFormat::GetFontSize。
@@ -473,7 +485,7 @@ pub(super) fn get_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::ReturnSingle(format(ctx, "IDWriteTextFormat::GetFontSize", this)?.design.size))
+    Ok(format(ctx, "IDWriteTextFormat::GetFontSize", this)?.shown(Shown::Size))
 }
 
 /// IDWriteTextFormat::GetFontFamilyNameLength。
@@ -487,7 +499,7 @@ pub(super) fn get_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    u32::try_from(format(ctx, "IDWriteTextFormat::GetFontFamilyNameLength", this)?.family.len()).map(Reply::Return).map_err(|_| crate::win::state("名前の長さ"))
+    measured(format(ctx, "IDWriteTextFormat::GetFontFamilyNameLength", this)?.family.len()).map(Reply::Return)
 }
 
 /// IDWriteTextFormat::GetFontFamilyName。
@@ -517,7 +529,7 @@ pub(super) fn get_font_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, si
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_locale_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    u32::try_from(format(ctx, "IDWriteTextFormat::GetLocaleNameLength", this)?.locale.len()).map(Reply::Return).map_err(|_| crate::win::state("名前の長さ"))
+    measured(format(ctx, "IDWriteTextFormat::GetLocaleNameLength", this)?.locale.len()).map(Reply::Return)
 }
 
 /// IDWriteTextFormat::GetLocaleName。
@@ -552,14 +564,14 @@ pub(super) fn set_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign):
     if options.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let [granularity, delimiter, count] = match ctx.read_or_raise::<[u32; 3]>(options)? {
+    let words = match ctx.read_or_raise::<[u32; 3]>(options)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
     if sign != 0 {
         return Err(unsupported(API, DwriteCase::GuestTrimmingSign));
     }
-    let trimming = Trimming { granularity, delimiter, count };
+    let trimming = Trimming::of(words);
     let accepted = trimming.accepted();
     if accepted {
         format_mut(ctx, API, this)?.trimming = trimming;
@@ -578,8 +590,8 @@ pub(super) fn set_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign):
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign): (u32, Va, Va)) -> Result<Reply, End> {
-    let Trimming { granularity, delimiter, count } = format(ctx, "IDWriteTextFormat::GetTrimming", this)?.trimming;
-    if let Err(reply) = ctx.write_or_raise(options, &[granularity, delimiter, count].map(u32::to_le_bytes).concat())? {
+    let words = format(ctx, "IDWriteTextFormat::GetTrimming", this)?.trimming.words();
+    if let Err(reply) = ctx.write_or_raise(options, &words.map(u32::to_le_bytes).concat())? {
         return Ok(reply);
     }
     given(ctx, sign, &[0])
@@ -615,7 +627,7 @@ fn space(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, spacing: S
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, height, baseline): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    space(ctx, "IDWriteTextFormat::SetLineSpacing", this, Spacing { method, height, baseline, leading: 0, gap: 0 })
+    space(ctx, "IDWriteTextFormat::SetLineSpacing", this, Spacing::of([method, height, baseline, 0, 0]))
 }
 
 /// IDWriteTextFormat::GetLineSpacing。
@@ -629,8 +641,8 @@ pub(super) fn set_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, hei
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_line_spacing(ctx: &mut Ctx<'_, '_, Dwrite>, (this, method, height, baseline): (u32, Va, Va, Va)) -> Result<Reply, End> {
-    let spacing = format(ctx, "IDWriteTextFormat::GetLineSpacing", this)?.spacing;
-    for (out, word) in [(method, spacing.method), (height, spacing.height), (baseline, spacing.baseline)] {
+    let [first, second, third, ..] = format(ctx, "IDWriteTextFormat::GetLineSpacing", this)?.spacing.words();
+    for (out, word) in [(method, first), (height, second), (baseline, third)] {
         if let Err(reply) = ctx.write_or_raise(out, &word.to_le_bytes())? {
             return Ok(reply);
         }
@@ -655,7 +667,7 @@ pub(super) fn set_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options):
         return Ok(Reply::Return(E_INVALIDARG));
     }
     match ctx.read_or_raise::<[u32; 5]>(options)? {
-        Ok([method, height, baseline, leading, gap]) => space(ctx, API, this, Spacing { method, height, baseline, leading, gap }),
+        Ok(words) => space(ctx, API, this, Spacing::of(words)),
         Err(reply) => Ok(reply),
     }
 }
@@ -671,8 +683,8 @@ pub(super) fn set_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options):
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_line_spacing_2(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options): (u32, Va)) -> Result<Reply, End> {
-    let Spacing { method, height, baseline, leading, gap } = format(ctx, "IDWriteTextFormat2::GetLineSpacing", this)?.spacing;
-    given(ctx, options, &[method, height, baseline, leading, gap])
+    let words = format(ctx, "IDWriteTextFormat2::GetLineSpacing", this)?.spacing.words();
+    given(ctx, options, &words)
 }
 
 /// IDWriteTextFormat::SetFontFallback。

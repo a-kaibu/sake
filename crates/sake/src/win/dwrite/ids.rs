@@ -16,7 +16,7 @@ pub(super) const FACTORY: [[u8; 16]; 8] = [
 ];
 
 /// IDWriteTextFormat から IDWriteTextFormat3。
-const TEXT_FORMAT: [[u8; 16]; 4] = [
+pub(super) const TEXT_FORMAT: [[u8; 16]; 4] = [
     guid(0x9C90_6818, 0x31D7, 0x4FD3, [0xA1, 0x51, 0x7C, 0x5E, 0x22, 0x5D, 0xB5, 0x5A]),
     guid(0x5F17_4B49, 0x0D8B, 0x4CFB, [0x8B, 0xCA, 0xF1, 0xCC, 0xE9, 0xD0, 0x6C, 0x67]),
     guid(0xF67E_0EDD, 0x9E3D, 0x4ECC, [0x8C, 0x32, 0x41, 0x83, 0x25, 0x3D, 0xFE, 0x70]),
@@ -24,7 +24,7 @@ const TEXT_FORMAT: [[u8; 16]; 4] = [
 ];
 
 /// IDWriteRenderingParams から IDWriteRenderingParams3。
-const RENDERING_PARAMS: [[u8; 16]; 4] = [
+pub(super) const RENDERING_PARAMS: [[u8; 16]; 4] = [
     guid(0x2F0D_A53A, 0x2ADD, 0x47CD, [0x82, 0xEE, 0xD9, 0xEC, 0x34, 0x68, 0x8E, 0x75]),
     guid(0x9441_3CF4, 0xA6FC, 0x4248, [0x8B, 0x50, 0x66, 0x74, 0x34, 0x8F, 0xCA, 0xD3]),
     guid(0xF9D7_11C3, 0x9777, 0x40AE, [0x87, 0xE8, 0x3E, 0x5A, 0xF9, 0xBF, 0x09, 0x48]),
@@ -32,7 +32,7 @@ const RENDERING_PARAMS: [[u8; 16]; 4] = [
 ];
 
 /// IDWriteNumberSubstitution。
-const NUMBER_SUBSTITUTION: [[u8; 16]; 1] = [
+pub(super) const NUMBER_SUBSTITUTION: [[u8; 16]; 1] = [
     guid(0x1488_5CC9, 0xBAB0, 0x4F90, [0xB6, 0xED, 0x5C, 0x36, 0x6A, 0x2C, 0xD0, 0x3D]),
 ];
 
@@ -52,6 +52,24 @@ fn listed(ids: &[[u8; 16]], wanted: [u8; 16]) -> bool {
     false
 }
 
+/// 自分のインターフェイスが `ids` で、IUnknown を `unknown` の面で答えるオブジェクトの、照会に答える面。
+///
+/// # 契約
+/// - 拒む: IUnknown と `ids` の他なら `None`
+/// - 後: IUnknown は `unknown`、`ids` はどれも主な面 @kani(dwrite_factory_ids) @kani(dwrite_format_ids) @kani(dwrite_params_ids) @kani(dwrite_substitution_ids)
+///
+/// 篩型で絞らない: ID はどの並びでも (比べるだけ)
+#[flux_rs::spec(fn(&[[u8; 16]], Face, [u8; 16]) -> Option<Face>)]
+pub(super) fn face_in(ids: &[[u8; 16]], unknown: Face, wanted: [u8; 16]) -> Option<Face> {
+    if wanted == IID_IUNKNOWN {
+        Some(unknown)
+    } else if listed(ids, wanted) {
+        Some(Face::Main)
+    } else {
+        None
+    }
+}
+
 /// 工場の照会に答える面。
 ///
 /// # 契約
@@ -61,13 +79,7 @@ fn listed(ids: &[[u8; 16]], wanted: [u8; 16]) -> bool {
 /// 篩型で絞らない: ID はどの並びでも (比べるだけ)
 #[flux_rs::spec(fn([u8; 16]) -> Option<Face>)]
 pub(super) fn factory_face(wanted: [u8; 16]) -> Option<Face> {
-    if wanted == IID_IUNKNOWN {
-        Some(Face::Unknown)
-    } else if listed(&FACTORY, wanted) {
-        Some(Face::Main)
-    } else {
-        None
-    }
+    face_in(&FACTORY, Face::Unknown, wanted)
 }
 
 /// オブジェクト `kind` の照会に答える面。
@@ -85,11 +97,5 @@ pub(super) fn face_of(kind: &Kind, wanted: [u8; 16]) -> Option<Face> {
         Kind::Params(_) => (&RENDERING_PARAMS, Face::Main),
         Kind::Substitution => (&NUMBER_SUBSTITUTION, Face::Main),
     };
-    if wanted == IID_IUNKNOWN {
-        Some(unknown)
-    } else if listed(ids, wanted) {
-        Some(Face::Main)
-    } else {
-        None
-    }
+    face_in(ids, unknown, wanted)
 }

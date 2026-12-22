@@ -1,6 +1,7 @@
 //! テキストの形式 (IDWriteTextFormat から IDWriteTextFormat3) の値と、受ける範囲。
 
 use super::real;
+use crate::win::Reply;
 
 /// 一つの番号を据えて読むだけの性質。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,6 +128,28 @@ pub(super) struct Spacing {
 }
 
 impl Spacing {
+    /// ゲストの構造体の並びの五つの語から。
+    ///
+    /// # 契約
+    /// - 後: 決め方・高さ・基線・前に置く割合・フォントの間隔の順 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語の範囲は [`Spacing::accepted`] が確かめる
+    #[flux_rs::spec(fn([u32; 5]) -> Self)]
+    pub(super) const fn of([method, height, baseline, leading, gap]: [u32; 5]) -> Spacing {
+        Spacing { method, height, baseline, leading, gap }
+    }
+
+    /// ゲストの構造体の並びの五つの語。
+    ///
+    /// # 契約
+    /// - 後: [`Spacing::of`] に渡した語 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(Self) -> [u32; 5])]
+    pub(super) const fn words(self) -> [u32; 5] {
+        [self.method, self.height, self.baseline, self.leading, self.gap]
+    }
+
     /// 受ける値の組か。
     ///
     /// # 契約
@@ -149,6 +172,28 @@ pub(super) struct Trimming {
 }
 
 impl Trimming {
+    /// ゲストの構造体の並びの三つの語から。
+    ///
+    /// # 契約
+    /// - 後: 単位・始まりの文字・数の順 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語の範囲は [`Trimming::accepted`] が確かめる
+    #[flux_rs::spec(fn([u32; 3]) -> Self)]
+    pub(super) const fn of([granularity, delimiter, count]: [u32; 3]) -> Trimming {
+        Trimming { granularity, delimiter, count }
+    }
+
+    /// ゲストの構造体の並びの三つの語。
+    ///
+    /// # 契約
+    /// - 後: [`Trimming::of`] に渡した語 @kani(dwrite_format_words) @test(sake::guests dwformat::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(Self) -> [u32; 3])]
+    pub(super) const fn words(self) -> [u32; 3] {
+        [self.granularity, self.delimiter, self.count]
+    }
+
     /// 受ける値の組か。
     ///
     /// # 契約
@@ -181,6 +226,21 @@ impl Design {
     pub(super) const fn accepted(self) -> bool {
         self.weight >= 1 && self.weight <= 999 && self.style <= 2 && self.stretch >= 1 && self.stretch <= 9 && real::positive(self.size)
     }
+}
+
+/// 読む方法が返す、作るときの値とタブの幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Shown {
+    /// 太さ。
+    Weight,
+    /// 傾き。
+    Style,
+    /// 幅。
+    Stretch,
+    /// 大きさ (小数)。
+    Size,
+    /// タブの幅 (小数)。
+    Tab,
 }
 
 /// 一つのテキストの形式。
@@ -223,6 +283,23 @@ impl Format {
             tab: real::four_times(design.size),
             spacing: Spacing { method: 0, height: 0, baseline: 0, leading: 0, gap: 0 },
             trimming: Trimming { granularity: 0, delimiter: 0, count: 0 },
+        }
+    }
+
+    /// 読む方法の答え。
+    ///
+    /// # 契約
+    /// - 後: 大きさとタブの幅は今の語を ST(0) で、他は作ったときの番号を EAX で返す @kani(dwrite_format_answers) @test(sake::guests dwformat::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値の範囲は [`Design::accepted`] が作るときに確かめる
+    #[flux_rs::spec(fn(&Self, Shown) -> Reply)]
+    pub(super) const fn shown(&self, shown: Shown) -> Reply {
+        match shown {
+            Shown::Weight => Reply::Return(self.design.weight),
+            Shown::Style => Reply::Return(self.design.style),
+            Shown::Stretch => Reply::Return(self.design.stretch),
+            Shown::Size => Reply::ReturnSingle(self.design.size),
+            Shown::Tab => Reply::ReturnSingle(self.tab),
         }
     }
 }

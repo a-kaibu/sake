@@ -2,12 +2,14 @@
 
 use super::factory::{Method, method_of};
 use super::first::{First, Work};
-use super::format::{Choice, Choices, Copy, Design, Spacing, Trimming, copy};
-use super::ids::{FACTORY, factory_face};
+use super::format::{Choice, Choices, Copy, Design, Format, Shown as FormatShown, Spacing, Trimming, copy};
+use super::ids::{FACTORY, NUMBER_SUBSTITUTION, RENDERING_PARAMS, TEXT_FORMAT, face_in};
 use super::locale::{Part, Stage, folded, lower, shaped, tagged};
 use super::object::Face;
-use super::params::{Modes, Params};
+use super::params::{Modes, Params, Shown as ParamsShown};
 use super::real;
+use super::text::measured;
+use crate::win::Reply;
 use crate::win::ole32::com::IID_IUNKNOWN;
 
 /// 語の並びで比べる範囲は、単精度の比較と同じ。
@@ -58,11 +60,16 @@ fn dwrite_first_works() {
     assert!(!first.does(last));
 }
 
+/// 任意の描画の設定の値。
+fn any_params() -> Params {
+    Params { gamma: kani::any(), contrast: kani::any(), gray: kani::any(), level: kani::any(), geometry: kani::any(), mode: kani::any(), fit: kani::any() }
+}
+
 /// 小数の三つの範囲と番号の範囲を全て満たす組だけを受ける。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dwrite_params_ranges() {
-    let params = Params { gamma: kani::any(), contrast: kani::any(), gray: kani::any(), level: kani::any(), geometry: kani::any(), mode: kani::any(), fit: kani::any() };
+    let params = any_params();
     let real = |bits: u32| f32::from_bits(bits);
     let shared = real(params.gamma) > 0.0
         && real(params.gamma) <= 256.0
@@ -158,17 +165,109 @@ fn dwrite_substitution_methods() {
     assert_eq!(method_of(number), expected);
 }
 
-/// 任意の IID のうち、IUnknown と、dwrite.h の八つの工場の IID だけに面がある。
+/// 任意の IID のうち、IUnknown と `ids` だけに面があり、IUnknown は `unknown`、`ids` は主な面。
+fn answers_only(ids: &[[u8; 16]], unknown: Face) {
+    let wanted: [u8; 16] = kani::any();
+    let mut own = false;
+    for id in ids {
+        own |= u128::from_le_bytes(*id) == u128::from_le_bytes(wanted);
+    }
+    let expected = if u128::from_le_bytes(wanted) == u128::from_le_bytes(IID_IUNKNOWN) { Some(unknown) } else { own.then_some(Face::Main) };
+    assert_eq!(face_in(ids, unknown, wanted), expected);
+}
+
+/// 工場は、IUnknown が別の面で、dwrite.h の八つの工場が主な面。
 #[kani::proof]
 #[kani::unwind(17)]
 fn dwrite_factory_ids() {
-    let wanted: [u8; 16] = kani::any();
-    let mut factory = false;
-    for id in &FACTORY {
-        factory |= u128::from_le_bytes(*id) == u128::from_le_bytes(wanted);
-    }
-    let expected = if u128::from_le_bytes(wanted) == u128::from_le_bytes(IID_IUNKNOWN) { Some(Face::Unknown) } else { factory.then_some(Face::Main) };
-    assert_eq!(factory_face(wanted), expected);
+    answers_only(&FACTORY, Face::Unknown);
+}
+
+/// 形式は、IUnknown が別の面で、四つの版が主な面。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dwrite_format_ids() {
+    answers_only(&TEXT_FORMAT, Face::Unknown);
+}
+
+/// 描画の設定は、IUnknown も四つの版も主な面。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dwrite_params_ids() {
+    answers_only(&RENDERING_PARAMS, Face::Main);
+}
+
+/// 数字の置き換えは、IUnknown も自分のインターフェイスも主な面。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dwrite_substitution_ids() {
+    answers_only(&NUMBER_SUBSTITUTION, Face::Main);
+}
+
+/// 描画の設定の読む方法は、小数なら同じ語を ST(0) で、番号なら EAX で返す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dwrite_params_answers() {
+    let params = any_params();
+    for_single(params.shown(ParamsShown::Gamma), params.gamma);
+    for_single(params.shown(ParamsShown::Contrast), params.contrast);
+    for_single(params.shown(ParamsShown::Gray), params.gray);
+    for_single(params.shown(ParamsShown::Level), params.level);
+    for_number(params.shown(ParamsShown::Geometry), params.geometry);
+    for_number(params.shown(ParamsShown::Mode), params.mode);
+    for_number(params.shown(ParamsShown::OldMode), if params.mode == 7 { 5 } else { params.mode });
+    for_number(params.shown(ParamsShown::Fit), params.fit);
+}
+
+/// ST(0) の答え。
+fn for_single(reply: Reply, bits: u32) {
+    assert!(matches!(reply, Reply::ReturnSingle(given) if given == bits));
+    std::mem::forget(reply);
+}
+
+/// EAX の答え。
+fn for_number(reply: Reply, number: u32) {
+    assert!(matches!(reply, Reply::Return(given) if given == number));
+    std::mem::forget(reply);
+}
+
+/// 作った形式の読む方法は、受けた太さ・傾き・幅・大きさと、大きさの 4 倍のタブの幅を返す。
+#[kani::proof]
+#[kani::unwind(3)]
+fn dwrite_format_answers() {
+    let design = Design { weight: kani::any(), style: kani::any(), stretch: kani::any(), size: kani::any() };
+    kani::assume(design.accepted());
+    let format = Format::new(kani::any(), Vec::new(), Vec::new(), design);
+    for_number(format.shown(FormatShown::Weight), design.weight);
+    for_number(format.shown(FormatShown::Style), design.style);
+    for_number(format.shown(FormatShown::Stretch), design.stretch);
+    for_single(format.shown(FormatShown::Size), design.size);
+    for_single(format.shown(FormatShown::Tab), (f32::from_bits(design.size) * 4.0).to_bits());
+    std::mem::forget(format);
+}
+
+/// 構造体の語の並びは、行の間隔も切り方も、読んで書くと元のまま。
+#[kani::proof]
+#[kani::unwind(21)]
+fn dwrite_format_words() {
+    let spacing: [u32; 5] = kani::any();
+    let read = Spacing::of(spacing);
+    assert_eq!((read.method, read.height, read.baseline, read.leading, read.gap), (spacing[0], spacing[1], spacing[2], spacing[3], spacing[4]));
+    assert_eq!(read.words(), spacing);
+    let trimming: [u32; 3] = kani::any();
+    let read = Trimming::of(trimming);
+    assert_eq!((read.granularity, read.delimiter, read.count), (trimming[0], trimming[1], trimming[2]));
+    assert_eq!(read.words(), trimming);
+}
+
+/// 名前の長さは、32 ビットに収まる全ての数でそのまま。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dwrite_name_lengths() {
+    let length: usize = kani::any();
+    let given = measured(length);
+    assert_eq!(given.as_ref().ok().copied(), u32::try_from(length).ok());
+    std::mem::forget(given);
 }
 
 /// 全ての単位で、小文字への変換は Unicode の ASCII の範囲の変換と同じで、部分の数え方は単位の種類に従う。
