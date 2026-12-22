@@ -1,0 +1,13 @@
+ImageList_Read.made=0x00000001
+ImageList_Read.created= advapi32.dll combase.dll comctl32.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll uxtheme.dll win32u.dll count 0x00000013
+InitCommonControls.made=0x00000001
+InitCommonControls.created= advapi32.dll comctl32.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll win32u.dll count 0x00000011
+OleInitialize.made=0x00000000
+OleInitialize.created= bcryptprimitives.dll combase.dll gdi32.dll gdi32full.dll imm32.dll kernel.appcore.dll msvcp_win.dll msvcrt.dll ole32.dll rpcrt4.dll ucrtbase.dll user32.dll uxtheme.dll win32u.dll count 0x00000013
+CreateStreamOnHGlobal.made=0x00000000
+CreateStreamOnHGlobal.created= combase.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll ole32.dll rpcrt4.dll ucrtbase.dll user32.dll win32u.dll count 0x0000000f
+window.made=0x00000001
+window.created= combase.dll gdi32.dll gdi32full.dll imm32.dll msctf.dll msvcp_win.dll msvcrt.dll rpcrt4.dll ucrtbase.dll user32.dll uxtheme.dll win32u.dll count 0x00000011
+DragAcceptFiles.made=0x00000001
+DragAcceptFiles.created= advapi32.dll combase.dll gdi32.dll gdi32full.dll imm32.dll msctf.dll msvcp_win.dll msvcrt.dll rpcrt4.dll sechost.dll shell32.dll ucrtbase.dll user32.dll uxtheme.dll win32u.dll windows.storage.dll count 0x00000015
+deedmods: end

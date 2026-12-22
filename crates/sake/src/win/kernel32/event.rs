@@ -23,45 +23,17 @@ pub static APIS: [Api; 5] = [
     api!(Kernel32, "ResetEvent", reset_event),
 ];
 
-/// # 契約
-/// - 拒む: `read_name` の拒む名前と [`create_event`] の拒むもの
-/// - 後: [`create_event`] の答え @test(sake::guests namedmutex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`create_event`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "CreateEventA";
-    let name = objects::read_name(ctx, API, name)?;
-    create_event(ctx, API, security, (manual, initial), name)
-}
-
-/// # 契約
-/// - 拒む: `read_name_wide` の拒む名前と [`create_event`] の拒むもの
-/// - 後: CreateEventA と同じ (名前は UTF-16) @test(sake::guests syncw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`create_event`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "CreateEventW";
-    let name = objects::read_name_wide(ctx, API, name)?;
-    create_event(ctx, API, security, (manual, initial), name)
-}
-
 /// 名前 `name` の、手動か (`manual`)・初めに立つか (`initial`) のイベントを作るか開く (CreateEventA・CreateEventW)。
 ///
 /// # 契約
 /// - 拒む: セキュリティ属性の指定なら `End`。ハンドルが尽きれば (イベントを放してから) `Limit`
-/// - 後: 無いディレクトリの下の名前は ERROR_PATH_NOT_FOUND で 0。同じ名前のイベントがあれば新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS。同じ名前の mutex かセマフォがあれば ERROR_INVALID_HANDLE で 0 @test(sake::guests namedmutex::the_default_host_matches_windows)。無ければ手動か自動の、初めの状態のイベントを作ってハンドルを返す (最後のエラーは 0) @test(sake::guests syncw::the_default_host_matches_windows)。kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で 0
+/// - 後: 無いディレクトリの下の名前は ERROR_PATH_NOT_FOUND で 0。同じ名前のイベントがあれば新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS。同じ名前の mutex かセマフォがあれば ERROR_INVALID_HANDLE で 0 @test(sake::guests namedmutex::the_default_host_matches_windows)。無ければ手動か自動の、初めの状態のイベントを作ってハンドルを返す (最後のエラーは 0) @test(sake::guests syncw::the_default_host_matches_windows) @test(sake::guests eventw::the_default_host_matches_windows)。kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — イベントを作った後でハンドルが尽きれば放してから止まる。最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, (u32, u32), Name) -> Result<Reply, End>)]
-fn create_event(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32, (manual, initial): (u32, u32), name: Name) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32, u32), Name) -> Result<Reply, End>)]
+fn create_event(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, manual, initial): (u32, u32, u32), name: Name) -> Result<Reply, End> {
     if security != 0 {
         return Err(unsupported(api, Kernel32Case::SecurityAttributesGiven));
     }
@@ -81,6 +53,38 @@ fn create_event(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u3
     let mode = if manual != 0 { SignalMode::Keep } else { SignalMode::Consume };
     let spec = SignalSpec::new(mode, 1).starting_at(u64::from(initial != 0));
     named_signal_handle(ctx, spec, Object::Event, Shared::Event, name)
+}
+
+/// `CreateEventA`。
+///
+/// # 契約
+/// - 拒む: `read_name` の拒む名前と [`create_event`] の拒むもの
+/// - 後: 既定の ANSI コードページの名前の [`create_event`] の答え @test(sake::guests namedmutex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`create_event`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "CreateEventA";
+    let name = objects::read_name(ctx, API, name)?;
+    create_event(ctx, API, (security, manual, initial), name)
+}
+
+/// `CreateEventW`。
+///
+/// # 契約
+/// - 拒む: `read_name_wide` の拒む名前と [`create_event`] の拒むもの
+/// - 後: UTF-16 の名前の [`create_event`] の答え (A 版の同じ名前と同じイベント) @test(sake::guests eventw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`create_event`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn create_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "CreateEventW";
+    let name = objects::read_name_wide(ctx, API, name)?;
+    create_event(ctx, API, (security, manual, initial), name)
 }
 
 /// 合図 `object` (名前空間では `shared`) の新しいハンドルを `wrap` で包んで作る (同じ名前で作るか開くとき)。

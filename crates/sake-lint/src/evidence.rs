@@ -57,6 +57,7 @@ pub(crate) const GOLDEN_RULE: Rule = Rule {
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("export PYTHONUTF8=1\n", "")),
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("wait \"$release\" || released=$?\n", "")),
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("local root=\"target/sake-guest-$worker\"", "local root=\"$out\"")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace(" --font-list measured", "")),
         |repo| repo.edit(GUEST_BIN, |text| text.replace("dir.join(format!(\"{}.exe\", guest.name))", "dir.join(format!(\"{}.dat\", guest.name))")),
         |repo| repo.edit("guest/track.c", |text| text.replace("    line(\"last_input\", take_last_input());\n", "")),
     ],
@@ -160,7 +161,7 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         report.add(WINDOWS_SH, 1, "timeBeginPeriod を呼ぶゲストの測りの前と、記録と違った測りの直後に、時計の割り込みが既定の間隔であることを確かめていない (他のプロセスが細かくしている間は既定の分解能を測れない)");
     }
     if !SEPARATE.iter().all(|step| repo.text(WINDOWS_SH).contains(step)) {
-        report.add(WINDOWS_SH, 1, format!("並べて動かす sake の組が自分の写し (C:\\) を持たないか、実機の比較がビルドの終わりを待たない: {SEPARATE:?}"));
+        report.add(WINDOWS_SH, 1, format!("並べて動かす sake の組が自分の写し (C:\\) か、測った書体の一覧 (--font-list measured) を持たないか、実機の比較がビルドの終わりを待たない: {SEPARATE:?}"));
     }
     let guests = crate::guests::listed(repo, report);
     let goldens: Vec<&str> = repo.under("guest/", ".golden").map(|(path, _)| path).collect();
@@ -224,8 +225,8 @@ const TIMER_CALLS: [&str; 3] = [
     "if ! python -B scripts/ci/timer_resolution.py; then",
     "\"target/windows-$name.txt\" || python -B scripts/ci/timer_resolution.py --after; then",
 ];
-/// 並べて動かすものが互いに乱さないための手順: ビルドの終わりを待ってから実機の時刻を測り、sake の組は自分の写しで動かす。
-const SEPARATE: [&str; 3] = ["\nwait \"$release\" || released=$?\n", "local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts"];
+/// 並べて動かすものが互いに乱さないための手順: ビルドの終わりを待ってから実機の時刻を測り、sake の組は自分の写しで、Windows で測った書体の一覧の全てを出して動かす。
+const SEPARATE: [&str; 3] = ["\nwait \"$release\" || released=$?\n", "local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts target/fonts --font-list measured "];
 /// sake-guest が全てのゲストを書き出す所。
 const GUEST_BIN_WRITES: &str = "sake_testkit::GUESTS.iter().try_for_each(|guest| std::fs::write(dir.join(format!(\"{}.exe\", guest.name)), guest.exe))";
 

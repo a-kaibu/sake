@@ -18,7 +18,7 @@ use crate::end::End;
 
 /// 流れの関数。
 pub static APIS: [Api; 1] = [
-    api!(Ole32, "CreateStreamOnHGlobal", create_stream_on_hglobal, loads Unmeasured),
+    api!(Ole32, "CreateStreamOnHGlobal", create_stream_on_hglobal),
 ];
 
 /// IStream (objidl.h の宣言の順)。
