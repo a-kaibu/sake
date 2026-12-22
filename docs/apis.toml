@@ -10517,6 +10517,13 @@ verified = ["gdipcap.golden: arrow, arrow.state, arrow.null_out"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipCreateBitmapFromGraphics"
+contract = "描く先か出力先が NULL なら InvalidParameter で出力先に触れない。幅か高さが正でないか、画素が 2^31 バイト以上なら NULL を書いて InvalidParameter、他は不透明度を掛けた 32 ビットの色の、全て 0 の絵のポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: bitmap, format, bitmap.null, bitmap.null_out"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipCreateBitmapFromScan0"
 contract = "起きていなければ GdiplusNotInitialized、出力先が NULL か、画素があって行の幅が 0 なら InvalidParameter で出力先に触れない。色の並びが GDI+ に無いか、画素があって幅か高さが 0 か行の幅が 4 の倍数でないか、画素が無くて幅か高さが 1 から 0x1ffffff でないか全体が 2^31 バイト以上か並びが 0 なら、NULL を書いて InvalidParameter。画素が無ければ行の幅を見ずに 0 で満ちた画素を確保し (足りなければ NULL と InvalidParameter で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY)、画素があれば写さずに使い続ける。"
 unsupported = ["GdiplusCase::NegativeSize", "GdiplusCase::ObjectsRunOut"]
@@ -10528,6 +10535,27 @@ name = "GdipCreateCustomLineCap"
 contract = "起きていなければ GdiplusNotInitialized、出力先か両方の道が NULL なら InvalidParameter。塗りの道が一点か二点か、線の道が一点なら InvalidParameter、塗りの道が縦の軸を 2^-23 以上の深さで横切らなければ NotImplemented で、どちらも NULL を書く。他は端を作って Ok。範囲の外の底の端は LineCapFlat になる。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
 verified = ["gdipcap.golden: shape, random, base, both.bad, empty, create.none"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFromHDC"
+contract = "起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter で出力先に触れない。DC でなければ NULL を書いて OutOfMemory で、GDI のハンドルでもなければ (NULL も) 最後のエラーは ERROR_INVALID_HANDLE。他は、単位が Display、倍率が 1、補間が Bilinear、滑らかさが無く、他が 0 の描く先のポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipgfx.golden: stopped.dc, started.dc, started.dc_null, started.dc_wrong, started.dc_brush, started.dc_null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFromHWND"
+contract = "起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter で出力先に触れない。無いウィンドウなら NULL を書いて OutOfMemory で、最後のエラーは ERROR_INVALID_WINDOW_HANDLE。他 (NULL なら画面) は GdipCreateFromHDC と同じ設定の描く先のポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipgfx.golden: stopped.window_null, started.window_null, started.window_wrong, started.window_null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateHBITMAPFromBitmap"
+contract = "起きていなければ GdiplusNotInitialized、絵か出力先が NULL か、絵の並びが灰色か四色か 0 なら InvalidParameter で出力先に触れない。他は、不透明度を掛けた色に直した画素を背景の色に重ねて 255 で止めた、下の行から並ぶ 32 ビットの DIB のハンドルを書いて Ok。不透明度は絵のままで、0 の画素は背景の色になる。背景の色の不透明度は使わない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdiphbm.golden: stopped.null_image, started.null_image, started.null_out, started.locked, bitmap, blend"]
 
 [[api]]
 module = "gdiplus"
@@ -10741,6 +10769,13 @@ verified = ["gdipcap.golden: arrow.delete, delete.null"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipDeleteGraphics"
+contract = "描く先が NULL なら InvalidParameter、他は消して Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: delete, delete.null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipDeleteMatrix"
 contract = "行列を消して Ok。NULL なら InvalidParameter。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -10783,6 +10818,13 @@ verified = ["gdipbmp.golden: dispose.null", "gdipshare.golden: turn.dispose_sour
 
 [[api]]
 module = "gdiplus"
+name = "GdipFlush"
+contract = "描く先が NULL なら InvalidParameter、他は待ち方の番号によらず Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: flush, flush.null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipFree"
 contract = "NULL なら何もしない。他は GdipAlloc のブロックを返し、最後のエラーは変えない。"
 unsupported = ["GdiplusCase::UnknownBlock"]
@@ -10822,6 +10864,13 @@ name = "GdipGetBrushType"
 contract = "筆か出力先が NULL なら InvalidParameter、他は種類の番号 (一色は 0、網かけは 1、道のグラデーションは 3、線のグラデーションは 4) を書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipbrush.golden: solid, hatch, type.null", "gdipline.golden: line, mode", "gdippgrad.golden: points, clone"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetCompositingQuality"
+contract = "描く先か出力先が NULL なら InvalidParameter、他は色の混ぜ方の質を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: composite, get_null"]
 
 [[api]]
 module = "gdiplus"
@@ -10902,6 +10951,13 @@ verified = ["gdipbmp.golden: flags.null, flags.null_out"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetImageGraphicsContext"
+contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。灰色・四色・不透明度 1 ビットの色・決まっていない並びの絵なら NULL を書いて OutOfMemory、他は GdipCreateFromHDC と同じ設定の描く先のポインタを書いて Ok。貸し出している絵からも、一つの絵から二つでも作れる。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: started.image_null, started.image_null_out, odd, locked, first, second"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipGetImageHeight"
 contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は高さを書いて Ok。貸し出している間も、起きていなくても答える。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -10941,6 +10997,13 @@ name = "GdipGetImageWidth"
 contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は幅を書いて Ok。貸し出している間も、起きていなくても答える。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipbmp.golden: width.null, width.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetInterpolationMode"
+contract = "描く先が NULL なら InvalidParameter、他は補間の仕方を書いて Ok。出力先は確かめず、NULL なら access violation。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: interpolate, get_null"]
 
 [[api]]
 module = "gdiplus"
@@ -11018,6 +11081,20 @@ name = "GdipGetMatrixElements"
 contract = "m11, m12, m21, m22, dx, dy の順に六つの REAL を書いて Ok。行列か出力先が NULL なら InvalidParameter。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipmat.golden: get.null, get.null_out, m4 elements"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPageScale"
+contract = "描く先か出力先が NULL なら InvalidParameter、他は倍率を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: scale"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetPageUnit"
+contract = "描く先か出力先が NULL なら InvalidParameter、他は長さの単位を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: unit, get_null"]
 
 [[api]]
 module = "gdiplus"
@@ -11168,6 +11245,34 @@ verified = ["gdippath.golden: made, count.null, count.null_out"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetRegionBounds"
+contract = "領域か描く先か出力先が NULL なら InvalidParameter。他は作ったときの長方形を、限りの無い領域なら (-4194304, -4194304, 8388608, 8388608) を、描く先の単位によらずに書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: everything, rect, null.region, null.graphics"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetRegionBoundsI"
+contract = "GdipGetRegionBounds と同じ長方形の四つの値を、それぞれ 0.5 を足して負の無限大の方向へ丸めて書く。32 ビットに入らない値と NaN は 0x80000000。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: everything, rect, null.region, null.graphics"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetRenderingOrigin"
+contract = "描く先かどちらかの出力先が NULL なら InvalidParameter、他は原点を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: state, dc.state"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetSmoothingMode"
+contract = "描く先か出力先が NULL なら InvalidParameter、他は縁の滑らかさを書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: smooth, get_null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipGetSolidFillColor"
 contract = "筆か出力先が NULL なら InvalidParameter、他は筆の色の欄 (網かけの筆では、替えるまで 1)を書いて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -11238,6 +11343,13 @@ verified = ["gdipfmt.golden: made, set, trim.null_out, trim.nulls"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetTextRenderingHint"
+contract = "描く先か出力先が NULL なら InvalidParameter、他は文字の滑らかさを書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: hint, get_null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipGetTextureImage"
 contract = "筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は筆の絵の写しのポインタを書いて Ok。写しを変えても筆の絵は変わらない。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
@@ -11263,6 +11375,13 @@ name = "GdipInvertMatrix"
 contract = "恒等とされる行列はそのまま、他は余因子に行列式の逆数を掛けた逆にして Ok。NULL か、行列式が 0 か、逆の要素に有限でないものがあれば InvalidParameter で変えない。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipmat.golden: m4 invert, m7 invert, m12 invert, m13 invert, invert.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipIsEmptyRegion"
+contract = "領域か描く先か出力先が NULL なら InvalidParameter。他は、描く先の単位と倍率で画素に直した長方形の両端を、1/16 画素へ丸めてから画素へ切り上げ、横か縦に一つも画素が無ければ 1、あれば 0 を書いて Ok。32 ビットに入らない端は同じ位置になる。限りの無い領域は 0。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: everything, rect, edges, null.region, null.graphics"]
 
 [[api]]
 module = "gdiplus"
@@ -11427,6 +11546,13 @@ verified = ["gdipcap.golden: arrow.width, arrow.after.width, same, set.width.nul
 
 [[api]]
 module = "gdiplus"
+name = "GdipSetCompositingQuality"
+contract = "描く先が NULL なら InvalidParameter、他はどの番号も持って Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: composite, composite.null, wrong"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipSetCustomLineCapBaseCap"
 contract = "端が NULL か底の端の番号が 0 から 3 でなければ InvalidParameter で変えない。他は替えて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -11466,6 +11592,13 @@ name = "GdipSetImagePalette"
 contract = "絵かパレットが NULL か、色の数が 1 から 256 でなければ InvalidParameter。他は、絵の色の並びや印と照らさずに替えて Ok。貸し出していてもよい。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipbmp.golden: set, palette.set_null, palette.set_null_image"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetInterpolationMode"
+contract = "描く先が NULL なら InvalidParameter。0 と 1 は 3、2 は 7 に直して持って Ok。7 より大きければ (負の数も) InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: interpolate, interpolate.null, wrong"]
 
 [[api]]
 module = "gdiplus"
@@ -11529,6 +11662,20 @@ name = "GdipSetMatrixElements"
 contract = "行列の六つの要素を替えて Ok。NULL の行列なら InvalidParameter。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipmat.golden: set, set.null, after_set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPageScale"
+contract = "描く先が NULL なら InvalidParameter。1e-9 以下か 1e9 より大きければ InvalidParameter で変えない。他 (NaN も) は持って Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: scale, scale.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetPageUnit"
+contract = "描く先が NULL なら InvalidParameter。1 から 6 の他は InvalidParameter で変えない。他は持って Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: unit, unit.null, wrong"]
 
 [[api]]
 module = "gdiplus"
@@ -11623,6 +11770,20 @@ verified = ["gdippgrad.golden: wrap, wrap.set"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipSetRenderingOrigin"
+contract = "描く先が NULL なら InvalidParameter、他は原点を持って Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: origin, state"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetSmoothingMode"
+contract = "描く先が NULL なら InvalidParameter。0 と 1 は 3、2 は 4 に直して持って Ok。5 より大きければ (負の数も) InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: smooth, smooth.null, wrong"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipSetSolidFillColor"
 contract = "筆が NULL なら InvalidParameter、他は筆の色の欄を替えて Ok。網かけの筆でも欄は変わるが、線の色と地の色は変わらない。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -11683,6 +11844,13 @@ name = "GdipSetStringFormatTrimming"
 contract = "番号が 5 より大きければ、並べ方が NULL でも InvalidParameter で何も変えない。他は替えて Ok。番号が正しくて並べ方が NULL なら扱わない (Windows は落ちる)。"
 unsupported = ["GdiplusCase::NullFormat", "GdiplusCase::UnknownObject"]
 verified = ["gdipfmt.golden: set.trim, set, trim.set_null_wrong"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetTextRenderingHint"
+contract = "描く先が NULL なら InvalidParameter。5 より大きければ (負の数も) InvalidParameter で変えない。他は持って Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipgfx.golden: hint, hint.null, wrong"]
 
 [[api]]
 module = "gdiplus"

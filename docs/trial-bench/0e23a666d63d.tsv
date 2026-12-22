@@ -7,9 +7,9 @@ frame_gap.max	0
 frame_gap.p50	0
 frame_gap.p95	0
 frames	1
-growth.backings	42
+growth.backings	41
 growth.compiled	599890632
-growth.guest_bytes	49754112
+growth.guest_bytes	48705536
 growth.handles	0
 growth.interpreted	109368
 growth.invalidated	0
@@ -27,9 +27,9 @@ input_to_frame.p95	0
 meta.dropped	0
 meta.unbalanced	0
 missing.called	0
-peak.backings	48
+peak.backings	47
 peak.compiled	599890632
-peak.guest_bytes	63528960
+peak.guest_bytes	62480384
 peak.handles	3
 peak.interpreted	109368
 peak.invalidated	0
@@ -44,7 +44,7 @@ sound_gap.count	0
 sound_gap.max	0
 sound_gap.p50	0
 sound_gap.p95	0
-stat.fallback.cold	12636
+stat.fallback.cold	12635
 stat.fallback.inside	0
 stat.fallback.short	4836
 stat.fallback.unplaced	0
@@ -58,6 +58,6 @@ stat.jit.links	1704
 stat.jit.optimized	1505
 stat.jit.optimized_steps	580676419
 stat.jit.translated	1539
-stat.run.peak_guest_bytes	63528960
+stat.run.peak_guest_bytes	62480384
 stat.run.steps	600000000
 steps.total	600000000
