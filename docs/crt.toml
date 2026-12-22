@@ -717,6 +717,78 @@ contract = "Pentium の FDIV の誤りを避けるかの印 (DATA)。0。"
 verified = ["floatlib.golden: adjust_fdiv"]
 
 [[function]]
+module = "msvcrt"
+name = "_except_handler3"
+contract = "VC の x86 の __try の登録のハンドラ。今の段から外へ __except の式を EBP を関数の枠にして呼び、-1 なら元の所から続け、0 なら外側へ、1 なら C++ の投げた物を片付け、登録まで (例外の記録の無い) 巻き戻しをし、間の __finally を呼んで本体へ飛ぶ。巻き戻しでは残りの __finally を呼ぶ。__finally の中の例外は、外側の段と関数が受けられ、残りの __finally も抜ける。"
+verified = ["crtexcept.golden: answers.outer, answers.resumed, answers.code, answers.fixed, finals.inner, finals.outer, ordered.caught, same.filter, same.caught, other.outer, other.caught, crossed.filter, crossed.finally, crossed.caught"]
+
+[[function]]
+module = "msvcrt"
+name = "_XcptFilter"
+contract = "例外の番号を合図 (SIGSEGV・SIGILL・SIGFPE) に直し、置いた関数を外してから呼んで -1、SIG_IGN なら -1、SIG_DFL か合図でない番号なら 0。SIGFPE の関数は二つ目の引数に _FPE_* を受ける。SIGILL の関数は不正な命令と特権命令で別々に外れる。未処理の例外の関数は呼ばない。"
+verified = ["crtexcept.golden: filter.default, filter.ignored, filter.handled, filter.left, filter.first, filter.second, filter.other, filter.privileged, filter.top, raised.at"]
+
+[[function]]
+module = "msvcrt"
+name = "_CxxThrowException"
+contract = "例外 0xE06D7363 (続けられない) を、印 0x19930520・投げた物・型の表の三つの引数で起こす。`throw;` は物も表も NULL。"
+verified = ["cxxasync.golden: seen.code, seen.flags, seen.params, seen.magic, seen.object, seen.info"]
+
+[[function]]
+module = "msvcrt"
+name = "__CxxFrameHandler"
+contract = "EAX の関数の表で C++ の例外を受ける。今の状態を囲む try を内側から見て、型・修飾・基底・指し先の合う最初の catch の変数を作り、そこまで巻き戻して後始末を呼び、本体を呼んで続ける所へ飛ぶ。投げた物は本体の後で片付ける。`throw;` は本体の中の try が受けなければ本体の後始末の後で元の例外を外へ探し続けさせる。CPU の例外は、/EHs の関数でなければ catch (...) が受ける (ブレークポイントは受けない)。後始末と写す関数から漏れた例外は terminate。"
+verified = ["cxx.golden: kinds.int, kinds.tracked, kinds.right, kinds.right_pointer, kinds.shared, kinds.const_left_pointer, kinds.text, kinds.other, null.right, rethrown.first, rethrown.second, again.inner, again.outer, again.same, twice.last, replaced.second, nested.deep, leaves.break, leaves.continue, leaves.return, fault.code, filter.magic"]
+
+[[function]]
+module = "msvcrt"
+name = "??1type_info@@UAE@XZ"
+contract = "仮想関数の表を type_info のものにし、名前を作っていれば解放する。表の関数は同じ片付けをし、印 1 があれば名札も解放して、名札を返す。"
+verified = ["cxx.golden: typeinfo.vftable, typeinfo.name, typeinfo.returned, typeinfo.restored, typeinfo.deleted"]
+
+[[function]]
+module = "msvcrt"
+name = "?terminate@@YAXXZ"
+contract = "abort と同じく文を書かず、プロセスを終了コード 3 で終える。"
+verified = ["cxxescape.golden: drop"]
+
+[[function]]
+module = "msvcrt"
+name = "_purecall"
+contract = "例外 0xC0000002 (続けられない、引数無し) を起こす。"
+verified = ["purecall.golden: code, flags, params"]
+
+[[function]]
+module = "msvcrt"
+name = "__dllonexit"
+contract = "関数の表 [*begin, *end) を一つ広げて最後に関数を置き、関数を返す。場所が取れなければ NULL。"
+verified = ["crtexcept.golden: dllonexit.first, dllonexit.count, dllonexit.second, dllonexit.kept"]
+
+[[function]]
+module = "msvcrt"
+name = "__p___initenv"
+contract = "__initenv の番地。"
+verified = ["crtexcept.golden: initenv"]
+
+[[function]]
+module = "msvcrt"
+name = "_controlfp"
+contract = "mask のビットを value にした x87 と SSE の制御語の、float.h の番号。非正規化数の例外の印は変えない。変わらない制御語は書かず、MXCSR を書けば起きた例外の印も消える。精度 0x00030000 は 24 ビットになる。x87 と SSE の例外の印か丸めが違えば 0x80000000 も立つ。"
+verified = ["crtexcept.golden: control.answer, control.x87, control.sse"]
+
+[[function]]
+module = "msvcrt"
+name = "_isatty"
+contract = "番号が文字の装置なら 0 でない。ファイルとパイプは 0、開いていない番号は 0 と EBADF。"
+verified = ["crtexcept.golden: fd.stdout, fd.file, fd.closed, fd.closed_errno, fd.minus, fd.minus_errno"]
+
+[[function]]
+module = "msvcrt"
+name = "_get_osfhandle"
+contract = "番号の OS のハンドル。開いていない番号は -1 と EBADF。"
+verified = ["crtexcept.golden: fd.stdout_handle, fd.file_type, fd.closed_handle, fd.closed_handle_errno, fd.minus_two_handle, fd.minus_two_handle_errno"]
+
+[[function]]
 module = "kernelbase"
 name = "EnterCriticalSection"
 contract = "持ち主が無ければ入り (RecursionCount 1、OwningThread は呼んだスレッドの ID)、自分が持ち主なら RecursionCount を一つ増やす。他のスレッドが持つ間は待ち、LockCount は待つスレッドの数を表す (一つなら -6)。一度でも待ったセクションは、以後 LockSemaphore が -1。抜けたスレッドに起こされたら入り直す。値を返さない。"
@@ -907,3 +979,63 @@ module = "kernelbase"
 name = "WakeByAddressAll"
 contract = "同じ番地で待つ全てのスレッドを、待つ大きさに関わらず起こす。隣の番地で待つスレッドは起こさない。番地に触れない。最後のエラーは変えない。"
 verified = ["waitaddr.golden: wake.all.nobody, wake.all.null, all.a, all.b, all.c, near.none, near.byte1.order, near.byte4.order"]
+
+[[function]]
+module = "kernelbase"
+name = "QueueUserWorkItem"
+contract = "work(parameter) を裏のスレッドで呼ぶように頼んで TRUE。最後のエラーは変えない。フラグはどの値も受け、WT_EXECUTELONGFUNCTION ならふさがったスレッドを待たずにスレッドを足す。前の仕事が終わらなければスレッドを増やす (上限 500)。関数の戻り値は捨てる。記憶かスレッドを作れなければ FALSE と ERROR_NOT_ENOUGH_MEMORY。"
+verified = ["pool.golden: work.default, work.io, work.wait_thread, work.once, work.long, work.timer_thread, work.persistent, work.flag2, work.flag40, work.flag100, work.flag200, work.limit4, work.flag80000000, work.held, work.beside, work.released, work.crowd"]
+
+[[function]]
+module = "kernelbase"
+name = "CreateTimerQueue"
+contract = "空のタイマーの列を作って返す。最後のエラーは変えない。記憶が無ければ NULL と ERROR_NOT_ENOUGH_MEMORY。"
+verified = ["pool.golden: queue"]
+
+[[function]]
+module = "kernelbase"
+name = "CreateTimerQueueTimer"
+contract = "due ミリ秒の後に一度、period が 0 でなければその後 period ミリ秒ごとに、function(parameter, TRUE) を裏のスレッドで呼ぶタイマーを作って timer に書き TRUE。列の NULL は既定の列。due の INFINITE は動かない (変えれば動く)。WT_EXECUTEONLYONCE でも間隔があれば繰り返す。前の関数が終わらなくても次を別のスレッドで呼び、WT_EXECUTEINTIMERTHREAD なら一つのスレッドで一つずつ呼ぶ (他のタイマーは待たせない)。最後のエラーは変えない。"
+verified = ["pool.golden: timer.once, timer.zero, timer.repeat, timer.default_queue, timer.in_timer_thread, timer.only_once, timer.only_once.period, timer.only_once.again, timer.only_once.count, timer.long, overlap.default, overlap.long, overlap.timer_thread, overlap.more, held.other, due.infinite"]
+
+[[function]]
+module = "kernelbase"
+name = "ChangeTimerQueueTimer"
+contract = "タイマーの期限を今から due ミリ秒の後、間隔を period にして TRUE。もう動いた一度きりのタイマーは、TRUE を返すだけで動かない。NULL は FALSE と ERROR_INVALID_PARAMETER。最後のエラーは成功なら変えない。"
+verified = ["pool.golden: change.sooner, change.expired, due.infinite.change, change.period, change.later, change.back, change.expired.period, change.null"]
+
+[[function]]
+module = "kernelbase"
+name = "DeleteTimerQueueTimer"
+contract = "タイマーを消す。関数が動いていなければ TRUE。動いていれば、completion が INVALID_HANDLE_VALUE なら終わるまで待って TRUE、他は FALSE と ERROR_IO_PENDING で、終わったときに completion のイベント (NULL でなければ) を合図する。動いていなければすぐに合図する。列は見ない。タイマーの NULL は FALSE と ERROR_INVALID_PARAMETER。"
+verified = ["pool.golden: delete.expired, delete.idle, delete.idle.event, delete.idle.wait, delete.idle.count, delete.busy, delete.busy.before, delete.busy.after, delete.busy.count, delete.inside, delete.inside.returned, delete.inside.error, delete.null, delete.other_queue"]
+
+[[function]]
+module = "kernelbase"
+name = "DeleteTimerQueueEx"
+contract = "列とその全てのタイマーを消す。答えと completion の意味は DeleteTimerQueueTimer と同じ。NULL の列は FALSE と ERROR_INVALID_HANDLE。"
+verified = ["pool.golden: queue.delete.event, queue.delete.quiet, queue.delete.count, queue.delete.wait, queue.delete.none, queue.delete.null, queue.busy.event, queue.busy.before, queue.busy.after, queue.busy.none"]
+
+[[function]]
+module = "kernelbase"
+name = "DeleteTimerQueue"
+contract = "completion が NULL の DeleteTimerQueueEx と同じ。"
+verified = ["pool.golden: queue.delete.old, queue.delete.old.null"]
+
+[[function]]
+module = "kernelbase"
+name = "RegisterWaitForSingleObject"
+contract = "対象が合図されるたびに function(parameter, FALSE) を、milliseconds の間に合図が無いたびに function(parameter, TRUE) を裏のスレッドで呼ぶ登録を作って wait に書き TRUE。WT_EXECUTEONLYONCE なら一度だけ。前の関数が終わらなくても次の合図を取って別のスレッドで呼ぶ。WT_EXECUTEINWAITTHREAD なら一つのスレッドで一つずつ呼ぶ (他の登録は待たせない)。最後のエラーは変えない。対象の NULL は wait に NULL を書いて FALSE と ERROR_INVALID_PARAMETER。待てない対象か、登録の間に閉じた対象は扱わない (CrtUnsupported)。"
+verified = ["pool.golden: wait.register, wait.quiet, wait.signal, wait.again, wait.again.count, wait.once, wait.once.again, wait.once.object, wait.timeout, wait.manual, wait.in_wait_thread, wait.busy, wait.busy.second, wait.busy.most, wait.busy.object, wait.thread_held, wait.thread_held.other, wait.object_null, wait.object_null.handle"]
+
+[[function]]
+module = "kernelbase"
+name = "UnregisterWaitEx"
+contract = "登録を外す。戻った後の合図は対象に残る。答えと completion の意味は DeleteTimerQueueTimer と同じ。NULL は FALSE と ERROR_INVALID_HANDLE。"
+verified = ["pool.golden: wait.unregister.wait, wait.after, wait.after.object, wait.once.unregister, wait.timeout.unregister, wait.in_wait_thread.unregister, wait.idle.unregister.null, wait.null.ex, wait.busy.unregister, wait.busy.before, wait.busy.after"]
+
+[[function]]
+module = "kernelbase"
+name = "UnregisterWait"
+contract = "completion が NULL の UnregisterWaitEx と同じ。"
+verified = ["pool.golden: wait.idle.unregister, wait.null, wait.held.unregister"]

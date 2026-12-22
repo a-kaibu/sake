@@ -29,7 +29,7 @@ use super::Winmm;
 pub static APIS: [Api; 5] = [
     api!(Winmm, "timeBeginPeriod", time_begin_period),
     api!(Winmm, "timeEndPeriod", time_end_period),
-    api!(Winmm, "timeSetEvent", time_set_event),
+    api!(Winmm, "timeSetEvent", time_set_event, loads Unmeasured),
     api!(Winmm, "timeKillEvent", time_kill_event),
     api!(Winmm, "timeGetDevCaps", time_get_dev_caps),
 ];
@@ -120,6 +120,17 @@ impl Periods {
     pub fn expiry(&self, due: Instant) -> Instant {
         Instant::from_nanos(expiry_nanos(due.nanos(), self.interval_nanos()))
     }
+}
+
+/// 今 `now` までに過ぎた最後の割り込みの時刻 (まだ無ければ 0)。
+///
+/// # 契約
+/// - 後: `now` 以前で、位相を足すと `interval` の倍数になる最大のナノ秒 (無ければ 0) @kani(cycle_passed_interrupt)
+///
+/// 篩型で絞らない: 時刻は 64 ビットの全ての値をとる
+#[flux_rs::sig(fn(u64, NonZeroU64) -> u64)]
+pub(in crate::win) fn passed_nanos(now: u64, interval: NonZeroU64) -> u64 {
+    (now.saturating_add(TICK_PHASE_NANOS) / interval).saturating_mul(interval.get()).saturating_sub(TICK_PHASE_NANOS)
 }
 
 /// [`Periods::expiry`] の計算: 位相を足した `due` を `interval` で切り上げ、位相を戻したナノ秒。
@@ -249,13 +260,25 @@ fn requested_period(period: u32) -> Option<NonZeroU32> {
     NonZeroU32::new(period).filter(|period| (PERIOD_MIN..=PERIOD_MAX).contains(&period.get()))
 }
 
+/// 分解能の要求が変わった後の間隔で、呼んだプロセスの周期の待機可能タイマの割り込みを予約し直す。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 動いている周期のタイマは、次の名目の期限以後の、新しい間隔の最初の割り込みで合図を立てる @test(sake::guests waitcycle::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 幾つか予約し直した後で止まる
+fn regrid(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
+    let (_, core, env) = ctx.parts();
+    core.cycles.regrid(env.kernel, core.process, &core.periods)
+}
+
 /// 分解能を要求する。
 ///
 /// # 契約
 /// - 拒む: 同じ分解能を 2^32 回要求すれば `Unsupported`
 /// - 後: 1 から 1000000 なら要求を数えて TIMERR_NOERROR、範囲の外は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 要求を数えた後で、周期のタイマを予約し直す途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
@@ -265,16 +288,17 @@ fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<
     };
     let count = requested_count(&ctx.core().periods, period).ok_or(unsupported("timeBeginPeriod", WinmmCase::ResolutionOverflow))?;
     ctx.parts().1.periods.0.insert(period, count);
+    regrid(ctx)?;
     Ok(Reply::Return(TIMERR_NOERROR))
 }
 
 /// 分解能の要求を一つ取り消す。
 ///
 /// # 契約
-/// - 拒む: なし
+/// - 拒む: 周期のタイマを予約し直せなければ `End`
 /// - 後: 同じ分解能の要求が残っていれば一つ減らして TIMERR_NOERROR、無ければ TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 要求を減らした後で、周期のタイマを予約し直す途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
@@ -290,6 +314,7 @@ fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Re
         }
         None => return Ok(Reply::Return(TIMERR_NOCANDO)),
     }
+    regrid(ctx)?;
     Ok(Reply::Return(TIMERR_NOERROR))
 }
 

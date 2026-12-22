@@ -3,6 +3,12 @@
 //! 並びは Windows SDK の d2d1.h・d2d1_1.h・d2d1_2.h の宣言の順で、guest/d2d.h と同じ (sake-lint の com-vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
+mod targets;
+
+pub use self::targets::{
+    ID2D1BITMAP, ID2D1BITMAPRENDERTARGET, ID2D1DEVICE, ID2D1DEVICECONTEXT, ID2D1GDIINTEROPRENDERTARGET,
+    ID2D1GRADIENTSTOPCOLLECTION, ID2D1HWNDRENDERTARGET, ID2D1LINEARGRADIENTBRUSH, ID2D1SOLIDCOLORBRUSH,
+};
 use super::factory::{create_drawing_state_block, create_ellipse_geometry, create_geometry_group, create_path_geometry, create_rectangle_geometry, create_rounded_rectangle_geometry, create_stroke_style, create_transformed_geometry, get_desktop_dpi, get_factory, reload_system_metrics};
 use super::geometry::{get_ellipse, get_fill_mode, get_rect, get_rounded_rect, get_source_geometries, get_source_geometry, get_source_geometry_count, get_transform};
 use super::object::{add_ref, query_interface, release};
@@ -11,8 +17,6 @@ use super::style::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, ge
 use super::target::create_hwnd_render_target;
 use crate::win::api::{Api, api};
 use crate::win::ole32::com::{Interface, Slot};
-
-pub mod targets;
 
 /// 工場 (ID2D1Factory の 17 個の方法の後に ID2D1Factory1 と ID2D1Factory2 の方法が並ぶ)。
 pub static ID2D1FACTORY2: Interface = Interface {

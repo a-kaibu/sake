@@ -11,23 +11,24 @@ use sake_cpu::ieee::Size;
 use sake_harness::arm64::{INEXACT, word};
 use sake_harness::wide::{CODE, Guest, plain};
 use sake_harness::{Flat, Rng};
+use sake_ssa::Rounding;
 use sake_ssa::arm64::Block;
 use sake_ssa::arm64::lift::lift;
 use sake_ssa::eval::wide::eval_watched;
 
-use super::wide::edges;
+use super::wide::{edges, number};
 
 /// 命令 `word` 一つのメモリとブロック。
-fn single(word: u32) -> (Flat, Block) {
+fn single(word: u32, rounding: Rounding) -> (Flat, Block) {
     let mut ram = Flat { base: CODE, read_only: u64::MAX, bytes: word.to_le_bytes().into() };
-    let block = lift(&mut ram, CODE, None, BlockLimit::ONE);
+    let block = lift(&mut ram, CODE, None, BlockLimit::ONE, rounding);
     (ram, block)
 }
 
 /// 計算・比較・変換をする、持ち上げる無作為な命令と、その精度。
-fn float(rng: &mut Rng) -> (Flat, Block, Float) {
+fn float(rng: &mut Rng, rounding: Rounding) -> (Flat, Block, Float) {
     loop {
-        let (mut ram, block) = single(word(rng, None));
+        let (mut ram, block) = single(word(rng, None), rounding);
         if block.steps.len() == 1
             && Cpu::new(CODE).declines(&mut ram)
             && let Ok(Inst::Float(float)) = fetch_decode(&mut ram, CODE)
@@ -69,7 +70,7 @@ fn ordinary_arm64_floats_stay_in_the_block() {
     let mut rng = Rng::new(0xA64F);
     let mut seen: BTreeMap<String, [u32; 2]> = BTreeMap::new();
     for _ in 0..40_000 {
-        let (ram, block, float) = float(&mut rng);
+        let (ram, block, float) = float(&mut rng, Rounding::Rounded);
         let name = name(float);
         let size = if name.contains("Single") { Size::Single } else { Size::Double };
         let mut cpu = steady();
@@ -97,7 +98,7 @@ fn arm64_floats_match_the_reference_at_the_edges() {
     let edges = edges();
     let mut inside = 0;
     for _ in 0..20_000 {
-        let (ram, block, _) = float(&mut rng);
+        let (ram, block, _) = float(&mut rng, Rounding::Rounded);
         for _ in 0..10 {
             let values = &edges[usize::from(rng.chance())];
             let mut cpu = steady();
@@ -115,15 +116,72 @@ fn arm64_floats_match_the_reference_at_the_edges() {
     assert!(inside > 40_000, "{inside}");
 }
 
-/// 一度だけ丸める積和は、丸めの中間・打ち消し・大きさの離れた和・誤差が下に溢れる端で、参照実行器と同じ。
+/// 不正確の印がまだ立っていないと仮定したブロックは、印が立っていない入口で、境界の値と、誤差の有無が下の数ビットで決まる値の計算を、
+/// 参照実行器と同じ値と印で終えるか、命令の前で抜ける。普通の大きさの値で抜けるのは、参照実行器が印を立てる計算だけ。
+#[test]
+fn exact_arm64_floats_match_the_reference_at_the_edges() {
+    let mut rng = Rng::new(0xE8AC7);
+    let edges = edges();
+    let (mut inside, mut left) = (0u32, 0u32);
+    let mut lost: BTreeMap<String, u32> = BTreeMap::new();
+    let mut kept: BTreeMap<String, u32> = BTreeMap::new();
+    for _ in 0..40_000 {
+        let (ram, block, float) = float(&mut rng, Rounding::Exact);
+        let name = name(float);
+        let single = name.contains("Single");
+        for round in 0..8 {
+            let ordinary = round < 6;
+            let mut cpu = Cpu::new(CODE);
+            for reg in (0..32).map(Vreg::new) {
+                let value = if ordinary {
+                    let mut bits = |_| {
+                        let text = number(&mut rng);
+                        // 整数から変える命令は、同じ数を整数の欄として読む。
+                        match (name.contains("FromFixed"), single) {
+                            (true, true) => u128::from(text.parse::<i32>().unwrap_or(i32::MAX).cast_unsigned()),
+                            (true, false) => u128::from(text.parse::<i64>().unwrap_or(i64::MAX).cast_unsigned()),
+                            (false, true) => u128::from(text.parse::<f32>().unwrap().to_bits()),
+                            (false, false) => u128::from(text.parse::<f64>().unwrap().to_bits()),
+                        }
+                    };
+                    let lanes: [u128; 4] = core::array::from_fn(&mut bits);
+                    if single { lanes.iter().fold(0, |all, one| all << 32 | one) } else { lanes[0] << 64 | lanes[1] }
+                } else {
+                    rng.pick(&edges[usize::from(round == 7)]).unwrap()
+                };
+                cpu.set_vector(reg, value);
+            }
+            for index in (0..=30).filter_map(Index::new) {
+                let ends = [u64::MAX, i64::MAX.cast_unsigned(), 0x7FFF_FFFF, 0x8000_0001, 0xFFFF_FFFF, 0x7FFF_FFFF_FFFF_FC00];
+                let value = if ordinary { number(&mut rng).parse::<i64>().unwrap_or(1).cast_unsigned() } else { rng.pick(&ends).unwrap() };
+                cpu.set(Gpr::X(index), Width::X, value);
+            }
+            if stays(&ram, &block, &cpu) {
+                inside += 1;
+                *kept.entry(name.clone()).or_default() += 1;
+                continue;
+            }
+            left += 1;
+            let mut expected = cpu;
+            if ordinary && step(&mut expected, &mut ram.clone()).is_ok() && expected.status == cpu.status {
+                *lost.entry(name.clone()).or_default() += 1;
+            }
+        }
+    }
+    assert!(inside > 100_000 && left > 50_000 && kept.len() > 60, "{inside} {left} {kept:?}");
+    assert!(lost.is_empty(), "誤差が無いのに抜けた: {lost:?}");
+}
+
+/// 一度だけ丸める積和は、丸めの中間・打ち消し・大きさの離れた和・誤差が下に溢れる端で、参照実行器と同じ。不正確の印が立っていない仮定
+/// では、誤差の無い和だけが終わる。
 #[test]
 fn arm64_fused_sums_round_once() {
     let mut rng = Rng::new(0xF3A);
     // fmadd d0,d1,d2,d3; fmadd s0,s1,s2,s3; fmla v0.2d,v1.2d,v2.2d; fmla v0.4s,v1.4s,v2.4s
-    let blocks = [(0x1F42_0C20, Precision::Double), (0x1F02_0C20, Precision::Single), (0x4E62_CC20, Precision::Double), (0x4E22_CC20, Precision::Single)].map(|(word, precision)| (single(word), precision));
-    let mut inside = 0;
+    let blocks = [(0x1F42_0C20, Precision::Double), (0x1F02_0C20, Precision::Single), (0x4E62_CC20, Precision::Double), (0x4E22_CC20, Precision::Single)].map(|(word, precision)| ([Rounding::Rounded, Rounding::Exact].map(|rounding| single(word, rounding)), precision));
+    let (mut inside, mut unrounded) = (0, 0);
     for round in 0..60_000u32 {
-        for ((ram, block), precision) in &blocks {
+        for ([(ram, block), (_, exact)], precision) in &blocks {
             let (bits, fraction, bias, spread) = match precision {
                 Precision::Double => (64, 52, 1023, 1000),
                 Precision::Single | Precision::Half => (32, 23, 127, 90),
@@ -162,7 +220,9 @@ fn arm64_fused_sums_round_once() {
                 cpu.set_vector(Vreg::new(reg), value);
             }
             inside += u32::from(stays(ram, block, &cpu));
+            cpu.status = Status::from_register(0);
+            unrounded += u32::from(stays(ram, exact, &cpu));
         }
     }
-    assert!(inside > 100_000, "{inside}");
+    assert!(inside > 100_000 && unrounded > 5_000, "{inside} {unrounded}");
 }

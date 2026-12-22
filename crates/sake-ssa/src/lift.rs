@@ -19,9 +19,12 @@ use crate::support::{Support, support};
 
 mod control;
 mod mmx;
+mod outline;
 mod sse;
+mod string;
 mod x87;
 
+pub use self::outline::{Outline, outline};
 pub use self::mmx::lifted as mmx_lifted;
 pub use self::sse::lifted as sse_lifted;
 pub use self::x87::lifted as x87_lifted;
@@ -549,6 +552,7 @@ impl Exec<'_> {
                 let ebp = self.pop();
                 self.set_reg(Reg::Ebp, ebp);
             }
+            Op::Str { op, width, rep, seg, addr } => return self.string(op, width, rep, seg, addr),
             Op::Lahf
             | Op::Sahf
             | Op::Flag(_)
@@ -566,7 +570,6 @@ impl Exec<'_> {
             | Op::Popad { .. }
             | Op::Pushf { .. }
             | Op::Popf { .. }
-            | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
             | Op::Cmpxchg8b { .. }

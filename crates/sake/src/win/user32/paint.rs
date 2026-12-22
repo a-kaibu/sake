@@ -78,12 +78,17 @@ fn kept_kind(user: &User, hwnd: Hwnd) -> Option<DcKind> {
 /// (`None` ならそのときどきのクライアントの全体) にして返す (初めてなら作る)。どちらでもなければ `None`。
 ///
 /// # 契約
-/// - 拒む: DC を作れなければ `Limit(Objects)`
-/// - 後: 使い続ける DC のあるクラスのウィンドウなら、描く先がそのウィンドウで描ける範囲が `system` の DC (選んだものと原点は前のまま)。CS_CLASSDC の DC が別のウィンドウを指していれば、先にそのウィンドウの描いた面を見せる。他は `None` @test(sake::guests owndc::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
+/// - 拒む: 様式の書き換えで隠して置き直していない、どちらでもないクラスのウィンドウ (前の DC と描ける範囲が分かれる) なら `Unsupported`。DC を作れなければ `Limit(Objects)`
+/// - 後: 使い続ける DC のあるクラスのウィンドウなら、描く先がそのウィンドウで描ける範囲が `system` の DC (選んだものと原点は前のまま)。CS_CLASSDC の DC が別のウィンドウを指していれば、先にそのウィンドウの描いた面を見せる。様式の書き換えで隠したウィンドウの DC の描ける範囲は空になる。他は `None` @test(sake::guests owndc::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で、その状態が無いと分かる
-fn kept_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Result<Option<Hgdi>, End> {
-    let Some(kind) = kept_kind(ctx.dll(), hwnd) else { return Ok(None) };
+fn kept_dc(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, system: Option<Region>) -> Result<Option<Hgdi>, End> {
+    let kind = kept_kind(ctx.dll(), hwnd);
+    if kind.is_none() && ctx.dll().style_hidden.drawable(hwnd) {
+        return Err(unsupported(api, User32Case::DcAfterStyleHide));
+    }
+    ctx.dll_mut().style_hidden.settle(hwnd);
+    let Some(kind) = kind else { return Ok(None) };
     let Some((handle, before)) = ctx.dll().dcs.kept(kind, hwnd) else {
         let dc = super::needs::window_dc(ctx, hwnd, system)?;
         ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind });
@@ -211,22 +216,22 @@ impl Dcs {
 /// 描いたウィンドウの面をホストへ見せる (前に見せてから描いていなければ何もしない)。子はいちばん上の親の面を見せる。
 ///
 /// # 契約
-/// - 後: 前に見せてから描いていれば、ウィンドウの面の画面をホストへの出力に足し、描いた印を消す。描いていなければ何もしない @test(the_gui_scenario_matches_windows)
+/// - 後: 前に見せてから描いていれば、ウィンドウの面の画面をホストへの出力に足し (様式の書き換えで隠したウィンドウなら足さず)、描いた印を消す。描いていなければ何もしない @test(the_gui_scenario_matches_windows)
 /// - 変える: env, user
 pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
     let now = env.kernel.now();
     let Some(hwnd) = user.root(hwnd) else { return };
     let Some(pixels) = user.take_drawn(hwnd) else { return };
-    if let Some(frame) = user.window(hwnd.0).and_then(|window| frame(window, hwnd, pixels, now)) {
+    if let Some(frame) = user.window(hwnd.0).filter(|_| !user.style_hidden.hidden(hwnd)).and_then(|window| frame(window, hwnd, pixels, now)) {
         env.outputs.push(Output::Frame(frame));
     }
 }
 
-/// 他の DLL の面 (DirectDraw の主面、Direct3D 9 の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
+/// 他の DLL の面 (DirectDraw の主面、Direct3D 9 と DXGI の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
-/// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows)
+/// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 変える: user, env
 /// - 失敗: 変えうる user — `draw` が書く途中で止まる
 /// - 順序: 書いてから描いた印を付け、最後にホストへ見せる
@@ -309,7 +314,7 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
             return Err(unsupported(API, User32Case::OtherThreadsOwnDc));
         }
     }
-    if let Some(kept) = kept_dc(ctx, Hwnd(hwnd), None)? {
+    if let Some(kept) = kept_dc(ctx, API, Hwnd(hwnd), None)? {
         return Ok(Reply::Return(kept.0));
     }
     let dc = super::needs::window_dc(ctx, Hwnd(hwnd), None)?;
@@ -510,7 +515,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
     });
-    let dc = if let Some(kept) = kept_dc(ctx, handle, Some(update.clone()))? { kept } else {
+    let dc = if let Some(kept) = kept_dc(ctx, "BeginPaint", handle, Some(update.clone()))? { kept } else {
         let dc = super::needs::window_dc(ctx, handle, Some(update))?;
         ctx.dll_mut().dcs.give(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
         dc

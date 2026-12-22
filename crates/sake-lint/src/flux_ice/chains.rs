@@ -4,6 +4,12 @@
 //!   (`edges.iter().enumerate().filter(|(_, (root, _))| *root).map(|(index, _)| index)`): flux-infer の projections.rs が
 //!   「impossible case reached」で止まった (根の DLL を選ぶ、kernel32/dynamic/leave.rs)。`Option` の filter と map、
 //!   キーだけの繰り返し (`keys()`) は止まらない。for 文と if で集める。
+//! - 組の形の閉包の filter で束ねた繰り返しに、組の形の閉包の map を続ける (`let sizes = ...filter(|([known, ..], _)| ..);` と
+//!   `sizes.map(|([_, size, ..], _)| *size).max()`): 同じく projections.rs が止まった (形式の大きさ、msacm32/suggest.rs)。
+//!   一つの filter_map で書く。
+//! - スライスの繰り返しに、一つの名前を取る閉包の filter と map を一つの行で続ける
+//!   (`self.tags.iter().filter(|known| ..).map(|known| known.size).max()`): 同じく projections.rs が止まった (アプリが足した
+//!   駆動部の最も大きい形式、msacm32/own.rs)。一つの filter_map で書く。
 //! - `Option` の並びを平らにして写す (`edges.get(at).into_iter().flatten().copied()`): 同じく projections.rs が止まった
 //!   (import を幅優先で辿る、modules.rs)。`if let` と for 文で積む。
 //! - 二重の繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す (`last = self.number_after(needed, last)?;`):
@@ -186,6 +192,29 @@ fn matched_then_written(lines: &[&str]) -> Vec<usize> {
     found
 }
 
+/// 組の形の閉包の filter で束ねた名前 (`let sizes = rows.filter(|(tag, _)| ..);`) に、組の形の閉包の map を続ける行の位置。
+///
+/// # 契約
+/// - 後: 該当する行の位置 (0 から) の並び
+fn bound_then_mapped(lines: &[&str]) -> Vec<usize> {
+    let mut names: Vec<&str> = Vec::new();
+    let mut found = Vec::new();
+    for (at, line) in lines.iter().enumerate() {
+        if starts_function(line) {
+            names.clear();
+        }
+        if names.iter().any(|name| line.contains(&format!("{name}.map(|("))) {
+            found.push(at);
+        }
+        let bound = line.trim_start().strip_prefix("let ").and_then(|rest| rest.split_once(" = "));
+        // 繰り返しだけを見る。Option の filter と map は止まらない (user32/input/raw.rs)。
+        if let Some((name, rest)) = bound.filter(|(name, rest)| variable(name) && rest.contains("iter()") && rest.contains(".filter(|(")) {
+            names.extend(rest.ends_with(';').then_some(name));
+        }
+    }
+    found
+}
+
 /// 閉包の filter の後に閉包の flat_map を続ける行の位置: 同じ行に続けるか、`let 名前 = ..filter(|` で束ねた名前に
 /// `名前.flat_map(` を続ける。
 ///
@@ -221,6 +250,9 @@ pub(super) fn check(path: &str, lines: &[&str], report: &mut Report) {
             report.add(path, at.saturating_add(1), why);
         }
     }
+    for at in bound_then_mapped(lines) {
+        report.add(path, at.saturating_add(1), "組の形の閉包の filter で束ねた繰り返しに組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。filter_map で書く)");
+    }
     for at in filtered_flat_maps(lines) {
         report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
     }
@@ -235,9 +267,36 @@ pub(super) fn check(path: &str, lines: &[&str], report: &mut Report) {
     }
 }
 
+/// スライスの繰り返しに、一つの名前を取る閉包の filter と map を続ける行。cargo flux が見る所だけに使い、
+/// ファイルの終わりの試験 (`#[cfg(test)]`) は見ない (clippy の `filter_map_bool_then` は、閉包で作る値なら filter と map を求める)。
+///
+/// # 契約
+/// - 後: 続ける行ごとに一つの指摘 @test(each_shape_is_found_once)
+/// - 変える: report
+pub(super) fn chosen_then_mapped(path: &str, lines: &[&str], report: &mut Report) {
+    for (at, line) in lines.iter().take_while(|line| **line != "#[cfg(test)]").enumerate() {
+        if line.split_once(".iter().filter(|").is_some_and(|(_, rest)| !rest.starts_with('(') && rest.contains(").map(|")) {
+            report.add(path, at.saturating_add(1), "スライスの繰り返しに閉包の filter と閉包の map を続けると Flux が ICE で止まる (impossible case reached。一つの filter_map で書く)");
+        }
+    }
+}
+
 const SELECTED: &str = "
 fn broken(edges: &[(bool, u32)]) -> Vec<usize> {
     edges.iter().enumerate().filter(|(_, (root, _))| *root).map(|(index, _)| index).collect()
+}
+";
+
+const CHOSEN: &str = r"
+fn broken(tags: &[(u32, u32)], tag: u32) -> Option<u32> {
+    tags.iter().filter(|known| known.0 == tag).map(|known| known.1).max()
+}
+";
+
+const BOUND: &str = "
+fn broken(rows: &[(u32, u32)], tag: u32) -> Option<u32> {
+    let sizes = rows.iter().filter(|(known, _)| *known == tag);
+    sizes.map(|(_, size)| *size).max()
 }
 ";
 
@@ -355,6 +414,16 @@ pub(super) fn selected(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/leave.rs", SELECTED);
 }
 
+/// 自己試験: 形式の大きさを、一つの名前を取る filter と map で選ぶ。
+pub(super) fn chosen(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/msacm32/suggest.rs", CHOSEN);
+}
+
+/// 自己試験: 形式の大きさを、組の形の filter で束ねてから map で写す。
+pub(super) fn bound(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/msacm32/suggest.rs", BOUND);
+}
+
 /// 自己試験: 局所変数に置く値を、filter で束ねた繰り返しの flat_map で集める。
 pub(super) fn filtered_flat_map(repo: &mut Repo) {
     repo.edit("crates/sake-wasm/src/tier.rs", |text| {
@@ -414,18 +483,20 @@ pub(super) fn guarded(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, check};
+    use super::{BOUND, CHOSEN, COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, check, chosen_then_mapped};
     use crate::Report;
 
     fn count(text: &str) -> usize {
         let mut report = Report::new("flux-ice");
-        check("sample.rs", &text.lines().collect::<Vec<_>>(), &mut report);
+        let lines = text.lines().collect::<Vec<_>>();
+        check("sample.rs", &lines, &mut report);
+        chosen_then_mapped("sample.rs", &lines, &mut report);
         report.findings.len()
     }
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED, TWICE] {
+        for text in [SELECTED, CHOSEN, BOUND, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED, TWICE] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -436,7 +507,13 @@ mod tests {
         assert_eq!(count("(from.width().filter(|wide| *wide > 0)?, from.height().filter(|high| *high > 0)?)"), 0);
         assert_eq!(count(&TWICE.replace(").filter(|", ").map(|child| child).filter(|")), 0);
         assert_eq!(count("face.cmap.get(at).filter(|(have, _)| *have == code).map(|(_, glyph)| *glyph)"), 0);
+        // 一つの filter_map、別の関数の同じ名前。
+        assert_eq!(count("let sizes = rows.iter().filter_map(|(known, size)| (*known == tag).then_some(*size));\nsizes.map(|(size)| size)"), 0);
+        assert_eq!(count(&BOUND.replace("rows.iter()", "front")), 0);
+        assert_eq!(count(&BOUND.replace("    sizes.map", "}\nfn after(sizes: Option<(u32, u32)>) {\n    sizes.map")), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
+        // cargo flux が見ない、同じファイルの試験。
+        assert_eq!(count(&format!("#[cfg(test)]\nmod tests {{{CHOSEN}}}")), 0);
         // 文字列を分ける形、終わりの 0 だけを続ける形。
         assert_eq!(count("rest.split_inclusive('\\n')"), 0);
         assert_eq!(count("text.encode_utf16().chain(core::iter::once(0)).collect()"), 0);

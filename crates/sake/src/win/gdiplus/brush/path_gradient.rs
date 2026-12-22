@@ -219,11 +219,8 @@ fn gdip_create_path_gradient_from_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, ou
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, i32, u32, Va)) -> Result<Reply, End>)]
 fn gdip_create_path_gradient_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (points, count, wrap, out): (Va, i32, u32, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePathGradientI";
-    if let Some(status) = objects::refused_output(ctx, out) {
+    if let Some(status) = objects::refused_pointers(ctx, &[out, points]) {
         return Ok(status.reply());
-    }
-    if points.get() == 0 {
-        return Ok(Status::InvalidParameter.reply());
     }
     match usize::try_from(count) {
         Ok(count) => give_around(ctx, API, (points, count), wrap, out, whole),

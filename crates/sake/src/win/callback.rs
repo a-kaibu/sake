@@ -63,6 +63,13 @@ pub enum Then {
         /// 戻ってきたメッセージ。
         step: CreateStep,
     },
+    /// WindowFromPoint の送った WM_NCHITTEST の答え ([`crate::win::user32::frompoint`])。
+    FromPoint {
+        /// 尋ねたウィンドウ。
+        hwnd: Hwnd,
+        /// 画面の点。
+        pt: crate::win::user32::Point,
+    },
     /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
     Clipboard(Box<crate::win::user32::clipboard::ClipStep>),
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
@@ -73,9 +80,11 @@ pub enum Then {
         target: u32,
         /// 呼び返しに渡すデータ。
         instance: u32,
-        /// 次に呼ぶ駆動部の番号。
-        next: usize,
+        /// 残りの駆動部の HACMDRIVERID と fdwSupport。
+        rest: Vec<(u32, u32)>,
     },
+    /// アプリが足した音の圧縮の駆動部へ知らせた続き ([`crate::win::msacm32::own::run::returned`])。
+    Acm(Box<crate::win::msacm32::own::run::Job>),
     /// DirectSoundEnumerateA の続き。
     DsoundEnum {
         /// 呼び返しのアドレス。
@@ -193,13 +202,6 @@ pub enum Then {
         wparam: u32,
         /// 引数。
         lparam: u32,
-    },
-    /// WindowFromPoint の WM_NCHITTEST の答え ([`crate::win::user32::frompoint::answered`])。
-    FromPoint {
-        /// 尋ねたウィンドウ。
-        hwnd: Hwnd,
-        /// 画面の点。
-        pt: crate::win::user32::Point,
     },
     /// DestroyWindow の続き。
     Destroy {
