@@ -160,6 +160,12 @@ reason = "Flux は `From` の整数の広げ方を透過に見られず、機械
 covered_by = ["crates/sake-cpu/src/lib.rs#widening_helpers_cover_the_whole_input_range"]
 
 [[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/user32/cases.rs"
+reason = "user32 の扱わない使い方の一つの列挙で、処理を持たない一行ずつの表。台帳 docs/apis.toml と照合する名前の並びなので、分けると一つの型にならない"
+covered_by = ["sake::translateaccel translateaccel::unmeasured_cases_stop"]
+
+[[exception]]
 rule = "function-size"
 location = "crates/sake-x64/src/exec/execute.rs#execute"
 reason = "Op の全ての種類に対する網羅的な match。種類ごとの腕は数行で、分けると一つの命令の作用が複数の場所に散る"

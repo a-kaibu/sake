@@ -5,7 +5,7 @@
  *   (CharUpperW・CharLowerW)。等しい相手の無い字は書かない。
  * - pair.<名前>: 字 `a` `A` `b` `.` の長さ 0 から 3 の全ての名前 (短い順) と A で比べた答えの並び。W の答えが違えばその所を `*` にする。
  * - null.*: NULL の名前。
- * - valid.<名前>: 7 つの書式の答えの並び。字 `a` `1` `.` `-` `_` `*` の長さ 0 から 4 の全ての名前。
+ * - valid.<名前>: 7 つの書式の答えの並び。字 `a` `1` `.` `-` `_` `*` の長さ 0 から 4 の全ての名前 (`*` は、続くと CI のログの伏せ字と見分けられないので `s` と書く)。
  * - unit.<字>: `a<字>b` の答え。0x01 から 0x17F の字。長さは続く同じ答えの字をまとめて `<初め>-<終わり>` と書く。
  * - long.*: 長い名札と長い名前。
  * 答えの字: 0 は `.`、ERROR_INVALID_NAME は `N`、DNS_ERROR_INVALID_NAME_CHAR は `C`、DNS_ERROR_NUMERIC_NAME は `D`、
@@ -232,7 +232,9 @@ void entry(void) {
         nth(at, UNITS, 6, name);
         widen(name, text);
         add_text("valid.");
-        add_text(name);
+        for (size = 0; name[size] != 0; size++) {
+            add(name[size] == '*' ? 's' : name[size]);
+        }
         add('=');
         add_statuses(text);
         finish();

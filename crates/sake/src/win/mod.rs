@@ -12,6 +12,7 @@ mod calls;
 mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
+pub mod d2d1;
 pub mod d3dx9;
 pub mod dinput;
 pub mod dinput8;
@@ -66,9 +67,11 @@ mod peb;
 mod pending;
 pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 mod procs;
+mod real;
 mod records;
 mod security;
 mod single;
+mod stack;
 mod teb;
 mod threads;
 pub mod user32;
@@ -111,8 +114,6 @@ const SYSTEM_LAST: u32 = 0x7FFD_FFFF;
 /// カーネルと共有する領域。
 const SHARED_FIRST: u32 = 0x7FFE_0000;
 const SHARED_LAST: u32 = 0x7FFE_0FFF;
-/// 実行ファイルがスタックの大きさを指定しないときの大きさ。
-const DEFAULT_STACK: u32 = 0x10_0000;
 /// 例外ハンドラの列の終わり。
 const NO_HANDLER: u32 = 0xFFFF_FFFF;
 /// TLS の関数の表の長さの上限 (0 で終わらなければ止める)。
@@ -235,6 +236,8 @@ pub enum Reply {
     Return(u32),
     /// x86 の EDX:EAX で 64 ビットの整数を返す。
     Return64(u64),
+    /// 単精度の値 (ビットの並び) を x87 の ST(0) で返す。
+    ReturnSingle(u32),
     /// スレッドは待機に入った。結果は後で決まる。
     Block(Pending),
     /// スレッドまたはプロセスが終了した。
@@ -260,6 +263,8 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
+    /// Direct2D の状態 (無い)。
+    d2d1: d2d1::D2d1,
     /// D3DX 9 のバッファ。
     d3dx9: d3dx9::D3dx9,
     /// DirectInput のオブジェクト。
@@ -346,7 +351,8 @@ pub struct Core {
     /// 進行中の同期の読み書き: 要求から、待っているスレッドへ。
     pub(in crate::win) transfers: BTreeMap<IoId, ThreadId>,
     pub(in crate::win) peb: Va,
-    pub(in crate::win) default_stack: u32,
+    /// 実行ファイルのヘッダのスタックの大きさ。
+    pub(in crate::win) stack: crate::pe::StackSizes,
     pub(in crate::win) exit: Option<u32>,
     pub(in crate::win) exception: Option<Exception>,
     /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
@@ -433,11 +439,12 @@ impl Windows {
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack_reserve, options.code_page, libraries, Rights::default()),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack, options.code_page, libraries, Rights::default()),
             user32: user32::User::new(options.screen),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
+            d2d1: d2d1::D2d1,
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),

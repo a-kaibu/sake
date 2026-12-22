@@ -7,14 +7,20 @@
 //!   世代を数え、`alias` の頁を別の頁と同じ実体の別名にできる。
 //! - 命令だけを読ませるメモリ (読み書きは無い領域として失敗する): [`Code`]。
 //! - 無作為な入口の状態と命令のバイト列: [`entry`]、[`instruction_bytes`]。
+//! - 64 ビットの CPU の命令の列と参照実行器の実行: [`wide`] (CPU ごとの所は [`x64`]・[`arm64`])。
 //! - 解読器を突き合わせるバイト列の並び: [`decoder`]。
 //! - 並べて走る試験が互いを壊さない一時ディレクトリ: [`Scratch`]。
 
+pub mod arm64;
 pub mod decoder;
+mod flat;
+pub use self::flat::Flat;
 pub mod scratch;
 pub use self::scratch::Scratch;
 mod sse;
-pub use self::sse::sse_program;
+pub use self::sse::{SSE_CONVERSIONS, SSE_INTEGER, sse_program};
+pub mod wide;
+pub mod x64;
 mod x87;
 pub use self::x87::{mmx_entry, mmx_program, mmx_run, x87_entry, x87_state, x87_program};
 

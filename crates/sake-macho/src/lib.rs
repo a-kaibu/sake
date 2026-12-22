@@ -180,6 +180,15 @@ impl Region<'_> {
     }
 }
 
+/// `LC_UNIXTHREAD` が決める、始めるときのレジスタ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Registers {
+    /// RAX・RBX・RCX・RDX・RDI・RSI・RBP・RSP・R8 から R15 まで。RSP は OS が引数を置いた後の値に変わる。
+    pub general: [u64; 16],
+    /// RFLAGS。利用者に許さないビットは OS が落とす。
+    pub flags: u64,
+}
+
 /// 始めるときのプログラム。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image<'a> {
@@ -191,6 +200,8 @@ pub struct Image<'a> {
     pub entry: u64,
     /// ファイルが決めたスタックの上端 (下へ頁に揃える前)。`None` なら OS が場所を決める。
     pub stack: Option<u64>,
+    /// 始めるときのレジスタ。
+    pub registers: Registers,
     /// 入口より先に動的リンカ (`/usr/lib/dyld`) を始めるか。
     pub linker: bool,
 }
@@ -267,7 +278,8 @@ fn program<'a>(file: &'a [u8], slice: Slice, head: &Head, slide: u64) -> Result<
     let bytes = space::commands(file, &slice, head.size, head.bytes).ok_or(Fault::Commands)?;
     let commands = commands::split(bytes, head.count)?;
     let linker = links(&commands, head.flags & NEEDS_LINKER != 0)?;
-    let Start { entry, stack } = start(&commands)?;
+    let Start { entry, registers } = start(&commands)?;
+    let [_, _, _, _, _, _, _, stack, ..] = registers.general;
     let slide = if head.flags & ANYWHERE == 0 { 0 } else { slide };
     let entry = entry.wrapping_add(slide);
     let mut space = Space::new(file, slice, slide, entry);
@@ -293,7 +305,7 @@ fn program<'a>(file: &'a [u8], slice: Slice, head: &Head, slide: u64) -> Result<
             return Err(Fault::Stack);
         }
     }
-    Ok(Image { lowest: space.lowest, regions: space.regions, entry, stack, linker })
+    Ok(Image { lowest: space.lowest, regions: space.regions, entry, stack, registers, linker })
 }
 
 /// 動的リンカを使うか。版と動的リンカの指定は一つずつまで。
@@ -321,7 +333,7 @@ fn links(commands: &[Command<'_>], needed: bool) -> Result<bool, Fault> {
 ///
 /// # 契約
 /// - 拒む: `LC_UNIXTHREAD` が無い、二つある、または壊れていれば `Fault::Start`
-/// - 後: 入口とスタックの上端
+/// - 後: 入口とレジスタ
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&[Command]) -> Result<Start, Fault>)]
 fn start(commands: &[Command<'_>]) -> Result<Start, Fault> {

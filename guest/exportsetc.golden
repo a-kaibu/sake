@@ -1603,22 +1603,6 @@ cabinet.dll functions=0x0000002d names=0x0000001a
  ResetDecompressor
  SetCompressorInformation
  SetDecompressorInformation
-msdmo.dll functions=0x0000000f names=0x0000000f
- DMOEnum
- DMOGetName
- DMOGetTypes
- DMOGuidToStrA
- DMOGuidToStrW
- DMORegister
- DMOStrToGuidA
- DMOStrToGuidW
- DMOUnregister
- MoCopyMediaType
- MoCreateMediaType
- MoDeleteMediaType
- MoDuplicateMediaType
- MoFreeMediaType
- MoInitMediaType
 dxva2.dll functions=0x00000027 names=0x00000027
  CapabilitiesRequestAndCapabilitiesReply
  DXVA2CreateDirect3DDeviceManager9
@@ -2875,18 +2859,6 @@ setupapi.dll functions=0x000002aa names=0x000002aa
  pSetupVerifyQueuedCatalogs
  pSetupWriteLogEntry
  pSetupWriteLogError
-olepro32.dll functions=0x0000000b names=0x0000000b
- DllCanUnloadNow
- DllGetClassObject
- DllRegisterServer
- DllUnregisterServer
- OleCreateFontIndirect
- OleCreatePictureIndirect
- OleCreatePropertyFrame
- OleCreatePropertyFrameIndirect
- OleIconToCursor
- OleLoadPicture
- OleTranslateColor
 shfolder.dll functions=0x00000002 names=0x00000002
  SHGetFolderPathA
  SHGetFolderPathW

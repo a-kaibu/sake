@@ -185,6 +185,33 @@ impl Reg {
         }
     }
 
+    /// 番号 ([`Reg::ALL`] の中の位置)。
+    ///
+    /// # 契約
+    /// - 後: 0 から 15 の番号 (from_bits の逆) @test(registers_follow_their_encoding)
+    #[must_use]
+    #[flux_rs::spec(fn(Reg) -> u8{v: v < 16})]
+    pub const fn number(self) -> u8 {
+        match self {
+            Reg::Rax => 0,
+            Reg::Rcx => 1,
+            Reg::Rdx => 2,
+            Reg::Rbx => 3,
+            Reg::Rsp => 4,
+            Reg::Rbp => 5,
+            Reg::Rsi => 6,
+            Reg::Rdi => 7,
+            Reg::R8 => 8,
+            Reg::R9 => 9,
+            Reg::R10 => 10,
+            Reg::R11 => 11,
+            Reg::R12 => 12,
+            Reg::R13 => 13,
+            Reg::R14 => 14,
+            Reg::R15 => 15,
+        }
+    }
+
     /// 番号の下の 3 ビット (REX の無い番号)。
     ///
     /// # 契約
@@ -208,10 +235,30 @@ impl Reg {
 /// XMM レジスタの番号 (0 から 15)。
 #[flux_rs::refined_by(n: int)]
 #[flux_rs::invariant(0 <= n && n < 16)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct XmmReg(#[flux_rs::field({u8[n] | n < 16})] u8);
 
 impl XmmReg {
+    /// 番号の順の 16 個。
+    pub const ALL: [XmmReg; 16] = [
+        XmmReg(0),
+        XmmReg(1),
+        XmmReg(2),
+        XmmReg(3),
+        XmmReg(4),
+        XmmReg(5),
+        XmmReg(6),
+        XmmReg(7),
+        XmmReg(8),
+        XmmReg(9),
+        XmmReg(10),
+        XmmReg(11),
+        XmmReg(12),
+        XmmReg(13),
+        XmmReg(14),
+        XmmReg(15),
+    ];
+
     /// 番号の下 4 ビットのレジスタ。
     ///
     /// # 契約
@@ -220,6 +267,16 @@ impl XmmReg {
     #[flux_rs::spec(fn(bits: u8) -> XmmReg[bits % 16])]
     pub const fn from_bits(bits: u8) -> XmmReg {
         XmmReg(bits % 16)
+    }
+
+    /// 番号 (0 から 15)。
+    ///
+    /// # 契約
+    /// - 後: 番号 @flux @test(registers_follow_their_encoding)
+    #[must_use]
+    #[flux_rs::spec(fn(XmmReg[@n]) -> u8[n])]
+    pub const fn number(self) -> u8 {
+        self.0
     }
 
     /// 番号の下の 3 ビット (REX の無い番号)。
@@ -309,7 +366,7 @@ pub const fn canonical(value: u64) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cpu {
     /// 番号の順の汎用レジスタ。
-    regs: [u64; 16],
+    regs: Bank<u64>,
     /// 次に実行する命令の番地。
     pub rip: u64,
     /// RFLAGS (上の 32 ビットは常に 0)。
@@ -326,6 +383,77 @@ pub struct Cpu {
     pub fpu: Fpu,
     /// FIP・FDP の上の 32 ビット。
     pub fpu_high: High,
+}
+
+/// 汎用レジスタごとに一つの値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bank<T>([T; 16]);
+
+impl<T: Copy> Bank<T> {
+    /// # 契約
+    /// - 後: レジスタの番号の順の値 `values` を持つ組 @test(registers_follow_their_encoding)
+    #[must_use]
+    #[flux_rs::spec(fn([T; 16]) -> Bank<T>)]
+    pub const fn new(values: [T; 16]) -> Bank<T> {
+        Bank(values)
+    }
+
+    /// # 契約
+    /// - 後: レジスタの番号の順の値 @test(registers_follow_their_encoding)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> [T; 16])]
+    pub const fn values(self) -> [T; 16] {
+        self.0
+    }
+
+    /// # 契約
+    /// - 後: `reg` の値 @test(registers_follow_their_encoding)
+    #[must_use]
+    pub const fn get(&self, reg: Reg) -> T {
+        let [rax, rcx, rdx, rbx, rsp, rbp, rsi, rdi, r8, r9, r10, r11, r12, r13, r14, r15] = self.0;
+        match reg {
+            Reg::Rax => rax,
+            Reg::Rcx => rcx,
+            Reg::Rdx => rdx,
+            Reg::Rbx => rbx,
+            Reg::Rsp => rsp,
+            Reg::Rbp => rbp,
+            Reg::Rsi => rsi,
+            Reg::Rdi => rdi,
+            Reg::R8 => r8,
+            Reg::R9 => r9,
+            Reg::R10 => r10,
+            Reg::R11 => r11,
+            Reg::R12 => r12,
+            Reg::R13 => r13,
+            Reg::R14 => r14,
+            Reg::R15 => r15,
+        }
+    }
+
+    /// # 契約
+    /// - 後: `reg` が `value`、他は同じ @test(registers_follow_their_encoding)
+    /// - 変える: self
+    pub const fn set(&mut self, reg: Reg, value: T) {
+        match reg {
+            Reg::Rax => self.0[0] = value,
+            Reg::Rcx => self.0[1] = value,
+            Reg::Rdx => self.0[2] = value,
+            Reg::Rbx => self.0[3] = value,
+            Reg::Rsp => self.0[4] = value,
+            Reg::Rbp => self.0[5] = value,
+            Reg::Rsi => self.0[6] = value,
+            Reg::Rdi => self.0[7] = value,
+            Reg::R8 => self.0[8] = value,
+            Reg::R9 => self.0[9] = value,
+            Reg::R10 => self.0[10] = value,
+            Reg::R11 => self.0[11] = value,
+            Reg::R12 => self.0[12] = value,
+            Reg::R13 => self.0[13] = value,
+            Reg::R14 => self.0[14] = value,
+            Reg::R15 => self.0[15] = value,
+        }
+    }
 }
 
 /// x87 の最後の命令とオペランドの番地 (FIP・FDP) の上の 32 ビット。
@@ -352,7 +480,7 @@ impl Cpu {
     #[must_use]
     #[flux_rs::spec(fn(u64) -> Cpu)]
     pub const fn new(rip: u64) -> Cpu {
-        Cpu { regs: [0; 16], rip, flags: Flags::INITIAL, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: Mxcsr::INIT, fpu: Fpu::INIT, fpu_high: High::ZERO }
+        Cpu { regs: Bank::new([0; 16]), rip, flags: Flags::INITIAL, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: Mxcsr::INIT, fpu: Fpu::INIT, fpu_high: High::ZERO }
     }
 
     /// レジスタの 64 ビットの値。
@@ -364,25 +492,7 @@ impl Cpu {
     #[must_use]
     #[flux_rs::spec(fn(&Self, Reg) -> u64)]
     pub const fn reg(&self, reg: Reg) -> u64 {
-        let [rax, rcx, rdx, rbx, rsp, rbp, rsi, rdi, r8, r9, r10, r11, r12, r13, r14, r15] = self.regs;
-        match reg {
-            Reg::Rax => rax,
-            Reg::Rcx => rcx,
-            Reg::Rdx => rdx,
-            Reg::Rbx => rbx,
-            Reg::Rsp => rsp,
-            Reg::Rbp => rbp,
-            Reg::Rsi => rsi,
-            Reg::Rdi => rdi,
-            Reg::R8 => r8,
-            Reg::R9 => r9,
-            Reg::R10 => r10,
-            Reg::R11 => r11,
-            Reg::R12 => r12,
-            Reg::R13 => r13,
-            Reg::R14 => r14,
-            Reg::R15 => r15,
-        }
+        self.regs.get(reg)
     }
 
     /// レジスタの 64 ビットの値を書く。
@@ -394,24 +504,7 @@ impl Cpu {
     /// 篩型で絞らない: レジスタの値は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, Reg, u64))]
     pub const fn set_reg(&mut self, reg: Reg, value: u64) {
-        match reg {
-            Reg::Rax => self.regs[0] = value,
-            Reg::Rcx => self.regs[1] = value,
-            Reg::Rdx => self.regs[2] = value,
-            Reg::Rbx => self.regs[3] = value,
-            Reg::Rsp => self.regs[4] = value,
-            Reg::Rbp => self.regs[5] = value,
-            Reg::Rsi => self.regs[6] = value,
-            Reg::Rdi => self.regs[7] = value,
-            Reg::R8 => self.regs[8] = value,
-            Reg::R9 => self.regs[9] = value,
-            Reg::R10 => self.regs[10] = value,
-            Reg::R11 => self.regs[11] = value,
-            Reg::R12 => self.regs[12] = value,
-            Reg::R13 => self.regs[13] = value,
-            Reg::R14 => self.regs[14] = value,
-            Reg::R15 => self.regs[15] = value,
-        }
+        self.regs.set(reg, value);
     }
 
     /// XMM レジスタの値。
@@ -542,7 +635,7 @@ mod tests {
         for (bits, reg) in (0u8..).zip(Reg::ALL) {
             assert_eq!(Reg::from_bits(bits), reg);
             assert_eq!(Reg::from_bits(bits + 16), reg);
-            assert_eq!(cpu.reg(reg), 0);
+            assert_eq!((cpu.reg(reg), reg.number()), (0, bits));
             assert_eq!((reg.low(), XmmReg::from_bits(bits).low()), (bits % 8, bits % 8));
             cpu.set_reg(reg, 0x0102_0304_0506_0700 + u64::from(bits));
         }
@@ -552,6 +645,7 @@ mod tests {
         for bits in 0u8..16 {
             assert_eq!(XmmReg::from_bits(bits + 16), XmmReg::from_bits(bits));
             assert_eq!(cpu.xmm(XmmReg::from_bits(bits)), 0);
+            assert_eq!((XmmReg::ALL[usize::from(bits)], XmmReg::from_bits(bits).number()), (XmmReg::from_bits(bits), bits));
             cpu.set_xmm(XmmReg::from_bits(bits), u128::from(bits) << 100 | 7);
         }
         for bits in 0u8..16 {

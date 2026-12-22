@@ -8,6 +8,8 @@ use kome::ThreadId;
 pub enum Effect {
     /// 見えるようにし、Z 順の先頭に置き、描き直しを要るにする。
     Show(Hwnd),
+    /// 見えるようにし、Z 順の先頭に置くが、描き直しを求めない (SWP_NOREDRAW と、様式の書き換え。Windows 実機 guest/bgiwin.golden)。
+    Reveal(Hwnd),
     /// 隠し、Z 順から外す。
     Hide(Hwnd),
     /// 子に WS_VISIBLE を立てる。それで見えるようになれば、全体の描き直しを求める。

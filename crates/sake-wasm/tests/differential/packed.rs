@@ -100,7 +100,7 @@ fn matches(code: &[u8], data: u128, start: sake_cpu::Cpu, budget: u64) -> Jit {
 ///
 /// # 契約
 /// - 後: 指定の XMM と MXCSR の CPU
-fn start(xmm: [u128; 3], mxcsr: u32) -> sake_cpu::Cpu {
+pub(super) fn start(xmm: impl IntoIterator<Item = u128>, mxcsr: u32) -> sake_cpu::Cpu {
     let mut cpu = sake_cpu::Cpu::new(CODE);
     cpu.set_reg(Reg::Esp, DATA + 0x1000);
     cpu.set_reg(Reg::Ebx, SLOT);

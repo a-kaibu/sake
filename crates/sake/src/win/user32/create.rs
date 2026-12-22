@@ -188,8 +188,8 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
 /// 親の無いウィンドウを家族の位置 `family` (持ち主の無いものか、あるもの) に作る。
 ///
 /// # 契約
-/// - 拒む: 関数と文字種の違うクラス、W 版の Static、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
-/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
+/// - 拒む: 関数と文字種の違うクラス、W 版の Static、[`super::frame::placement`] の拒む様式・位置・大きさ、[`super::winicon::entry_error`] の拒むもの、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`super::winicon::entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのメニューを作った後か、クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
@@ -223,9 +223,9 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         Err(reply) => return Ok(reply),
     };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
-    let (icon, used) = (class.icon, class.windows.ever());
+    let used = class.windows.ever();
     let class_menu = if menu == 0 { class.menu_name.clone().map(|key| (class.instance, key)) } else { None };
-    let entry_error = entry_error(ctx, api, icon, used)?;
+    let entry_error = super::winicon::entry_error(ctx, api, atom, placement.style, used)?;
     // メニューを渡さなければ、クラスのモジュールのクラスのメニューを読んで持つ (重なるウィンドウもポップアップも。
     // Windows 実機 guest/classmenu.golden)。
     // モジュールに無いクラスのメニューはメニューの無いウィンドウにする (Windows 実機 guest/classnomenu.golden)。その後の最後のエラーは、
@@ -267,7 +267,8 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         shutdown_reason: false,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
-        big_icon: 0,
+        scroll: None,
+        icons: super::winicon::WindowIcons::NONE,
         system_menu: None,
         family,
         children: Vec::new(),
@@ -286,35 +287,6 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     }
     send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), Then::Create { hwnd, step: CreateStep::NcCreate })
 }
-
-/// CreateWindowExA が最初のメッセージの前に書く最後のエラー (Windows 実機 guest/createerr・iconerr・iconfirst・
-/// iconadjust・oncepopup・onceadjust・oncemetrics・ownedpop.golden)。IDI_APPLICATION のアイコンのクラスの最初のウィンドウ
-/// (重なるウィンドウもポップアップも。`used` が偽) は ERROR_INVALID_HANDLE にし、続けて (ポップアップも) プロセスで最初の GetSystemMetrics の準備を共にし、まだなら 0 にする。資源の
-/// アイコンとアイコンの無いクラスは準備の他に変えない。ExtractIconA のアイコンのクラスは IDI_APPLICATION と同じ (guest/dxutwin.golden)。
-///
-/// # 契約
-/// - 拒む: 測っていないクラスのアイコン、[`super::frame::MetricsOnce::first`] の拒むものなら `End`
-/// - 後: 書く最後のエラー (書かなければ `None`) @test(sake::guests iconerr::the_default_host_matches_windows) @test(sake::guests iconfirst::the_default_host_matches_windows) @test(sake::guests iconadjust::the_default_host_matches_windows) @test(sake::guests oncepopup::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, bool) -> Result<Option<WinError>, End>)]
-fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, icon: u32, used: bool) -> Result<Option<WinError>, End> {
-    let system = super::icons::shared_icon(super::cursor::Hcursor(icon));
-    let extracted = ctx.dll().cursors.is_extracted(super::cursor::Hcursor(icon));
-    let known = extracted || icon == 0 || system == Some(IDI_APPLICATION) || super::rescursor::is_loaded_icon(ctx.dll(), super::cursor::Hcursor(icon));
-    if !known {
-        return Err(unsupported(api, User32Case::UnmeasuredClassIcon));
-    }
-    if ctx.dll_mut().local.metrics.first(api)? {
-        return Ok(Some(WinError::SUCCESS));
-    }
-    Ok((!used && (system.is_some() || extracted)).then_some(WinError::INVALID_HANDLE))
-}
-
-/// IDI_APPLICATION。
-const IDI_APPLICATION: u32 = 32512;
 
 /// CreateWindowExA の続き: 戻ってきたメッセージ `step` の結果 `result` を受け、次を送る。
 ///

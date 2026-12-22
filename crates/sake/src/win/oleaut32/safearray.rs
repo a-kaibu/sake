@@ -289,7 +289,7 @@ impl Array {
 /// 篩型で絞らない: 大きさはどの値でも (ヒープが断る)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Option<u32>, End>)]
 fn block(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32) -> Result<Option<u32>, End> {
-    let start = needs::heap_zeroed(ctx, size)?;
+    let start = needs::heap_alloc(ctx, size, true)?;
     ctx.set_last_error(if start.is_some() { WinError::SUCCESS } else { WinError::NOT_ENOUGH_MEMORY })?;
     Ok(start)
 }

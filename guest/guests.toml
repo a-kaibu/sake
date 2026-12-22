@@ -16,10 +16,11 @@
 # - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、
 #   前面の列が実行ごとに変わる)。
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
-# - own: golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
+# - own: golden を crates/sake/tests/<name>.rs (tests があればその名前) が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
 # - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
 #   own のゲストだけが持てる。
+# - tests: own の golden を比べる試験のファイルの名前 (既定 <name>)。いくつかのゲストの出力を合わせて一つの表にするとき。
 # - behaviors: false なら guests.rs は偽のホストの様々な振る舞いの性質試験を作らない (一度の実行が重いゲスト)。
 
 [[guest]]
@@ -169,6 +170,11 @@ about = "GDI の網かけのブラシのゲスト (`guest/gdihatch.c`)。"
 golden = true
 
 [[guest]]
+name = "palrgb"
+about = "上の 8 ビットに印のある COLORREF (PALETTERGB・PALETTEINDEX・DIBINDEX) のゲスト (`guest/palrgb.c`)。"
+golden = true
+
+[[guest]]
 name = "gdipat"
 about = "GDI のビットマップのブラシのゲスト (`guest/gdipat.c`)。"
 golden = true
@@ -187,6 +193,48 @@ golden = true
 name = "gdimask"
 about = "GDI の MaskBlt のゲスト (`guest/gdimask.c`)。"
 golden = true
+
+[[guest]]
+name = "gdipgfx"
+about = "GDI+ の描く先 (GpGraphics) を作る・消す関数と、描き方の設定・単位と倍率ごとの領域の問い合わせを測るゲスト (`guest/gdipgfx.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipedge"
+about = "GDI+ の長方形の塗りの端を、位置と大きさ・長さの単位と倍率・縁の滑らかさの格子に通すゲスト (`guest/gdipedge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfill"
+about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipgrad"
+about = "線のグラデーションの筆での塗りを、向き・繰り返し・混ぜ方・ガンマ・長さの単位・極端な行列の格子に通すゲスト (`guest/gdipgrad.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdith"
+about = "16 ビットの色の絵への塗りで、誤差を散らす位相と透明な画素の扱いを、不透明さの並びごとに測るゲスト (`guest/gdipdith.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiptile"
+about = "絵の筆での塗りと、塗らない画素まで書き直される絵・パレットを替えた絵への塗りを測るゲスト (`guest/gdiptile.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphbm"
+about = "GdipCreateHBITMAPFromBitmap の DIB の形と画素を、色の並びと背景ごとに測るゲスト (`guest/gdiphbm.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "gdiplg"
@@ -511,6 +559,13 @@ golden = true
 name = "owndc"
 about = "ウィンドウの持つ DCのゲスト (`guest/owndc.c`)。"
 golden = true
+
+[[guest]]
+name = "keptdc"
+about = "返さずに持ち続けた DC への描画が画面に出るかを実機で測るゲスト (`guest/keptdc.c`)。"
+golden = true
+own = true
+measured_only = true
 
 [[guest]]
 name = "keyboard"
@@ -888,6 +943,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "heapcompact"
+about = "HeapCompact (空いた範囲の長さ・旗・ブロックの中身・最後のエラー) を確かめるゲスト (`guest/heapcompact.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "heapcreate"
 about = "作ったヒープ (HeapCreate・HeapDestroy) を確かめるゲスト (`guest/heapcreate.c`)。"
 golden = true
@@ -1079,6 +1140,18 @@ codepage = 1252
 [[guest]]
 name = "suspended"
 about = "止めて作るスレッドのゲスト (`guest/suspended.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "threadflags"
+about = "CreateThread の作成のフラグとスタックの大きさのゲスト (`guest/threadflags.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "threadstack"
+about = "CreateThread のスタックの大きさと実行ファイルのヘッダの大きさのゲスト (`guest/threadstack.c`)。"
 golden = true
 codepage = 1252
 
@@ -2489,10 +2562,203 @@ about = "別のスレッドのウィンドウへの SetWindowPos・SetForeground
 golden = true
 
 [[guest]]
+name = "othertext"
+about = "別のスレッドのウィンドウの題名を GetWindowTextA・GetWindowTextLengthA で読むゲスト (`guest/othertext.c`、体験版 a3fd)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "notify"
 about = "同じスレッドと別のスレッドからの SendNotifyMessageA と、受け手の手続きの中の InSendMessage・InSendMessageEx を書くゲスト (`guest/notify.c`、体験版 c02c の Inno Setup の子が親の窓へ送る知らせ)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "strfold0"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold0.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strfold1"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold1.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strfold2"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold2.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strfold3"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold3.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strfold4"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold4.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strfold5"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold5.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strfold6"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold6.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strfold7"
+about = "StrStrIW が同じとみなす字の表を実機で測るゲスト (`guest/strfold7.c`、中身は `guest/strfold.h`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strkind"
+about = "同じとみなすかが字の並びで決まる単位を実機で測るゲスト (`guest/strkind.c`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strmark"
+about = "長音と繰り返しの印が、前の字ごとにどの字と同じになるかを実機で測るゲスト (`guest/strmark.c`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strmarkc"
+about = "前の字で変わる長音と繰り返しの印が、大小を区別する StrStrW でどの字と同じになるかを測るゲスト (`guest/strmarkc.c`、中身は `guest/strmark.h`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strsame"
+about = "大小を区別する StrStrW が二字目からの字として同じとみなす字を、全ての単位について測るゲスト (`guest/strsame.c`)。"
+golden = true
+own = true
+tests = "strfold"
+measured_only = true
+
+[[guest]]
+name = "strfirst"
+about = "StrRStrIW がプロセスで初めて字を比べる準備をどこで行うかを問うゲスト (`guest/strfirst.c`)。"
+golden = true
+
+[[guest]]
+name = "strfirsta"
+about = "StrStrA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirsta.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstw"
+about = "StrStrW が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstw.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirsti"
+about = "StrStrIA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirsti.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstp"
+about = "PathRemoveFileSpecA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstp.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstx"
+about = "StrStrA が初めの字の後の違う字を比べるとき (と、空の文字列と空の探す側が準備をしないか)の、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstx.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstr"
+about = "StrRStrIA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstr.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirste"
+about = "空の探す側の StrStrIA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirste.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstv"
+about = "PathRemoveFileSpecW が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstv.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirsts"
+about = "続きの字の違う StrStrA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirsts.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstt"
+about = "続きの字も同じ StrStrA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstt.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstl"
+about = "終わりが初めを指す StrRStrIA が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstl.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstm"
+about = "初めの字の無い StrStrW が初めのときの、shlwapi の初めての準備の最後のエラーを問うゲスト (`guest/strfirstm.c`、中身は `guest/strfirst.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strgrid"
+about = "shlwapi の部分文字列を探す関数 (A) 3 種を、4 字の列の長さ 0 から 4 の全てに通す格子のゲスト (`guest/strgrid.c`、中身は `guest/strgrid.h`)。一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "strgridw"
+about = "shlwapi の部分文字列を探す関数 (W) 3 種を、4 字の列の長さ 0 から 4 の全てに通す格子のゲスト (`guest/strgridw.c`、中身は `guest/strgrid.h`)。一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
 
 [[guest]]
 name = "pathgrid"
@@ -2697,6 +2963,49 @@ golden = true
 [[guest]]
 name = "comdsound"
 about = "CoCreateInstance で作る DirectSound の装置 (引数の行列・Initialize の前後の方法・参照の数) と CoTaskMemAlloc・CoTaskMemFree のゲスト (`guest/comdsound.c`、体験版 7766)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exportsdm"
+about = "msdmo.dll・ksuser.dll・ksproxy.ax・olepro32.dll が export する名前を全て書くゲスト (`guest/exportsdm.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "loaddmo"
+about = "関数を作らないシステムの DLL (Msdmo.dll・Ksuser.dll・Ksproxy.ax・olepro32.dll) の後からの読み込みと GetProcAddress のゲスト (`guest/loaddmo.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "spisaver"
+about = "スクリーンセーバーの設定を SystemParametersInfoA で読み、変え、通知つきで変えるゲスト (`guest/spisaver.c`、体験版 b502)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolpopup"
+about = "WS_EX_TOOLWINDOW の隠れたポップアップと、大きさ 0 の題名の欄のあるウィンドウを有効にせずに見せる SetWindowPos のゲスト (`guest/toolpopup.c`、体験版 b502 の Delphi の Forms)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flatsb"
+about = "隠れたフォームへの平らなスクロールバー (comctl32 版 6 の FlatSB_*)・RedrawWindow・WM_SETFONT・SetWindowPos のゲスト (`guest/flatsb.c`、体験版 b502 の Delphi の Forms)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ddenuma"
+about = "DirectDrawEnumerateA の呼び戻しの引数と答えのゲスト (`guest/ddenuma.c`、体験版 b502)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bstr"
+about = "oleaut32 の BSTR (SysAllocStringLen・SysReAllocStringLen・SysFreeString) のゲスト (`guest/bstr.c`、体験版 b502 の Delphi の WideString)。"
 golden = true
 codepage = 1252
 
@@ -3178,6 +3487,11 @@ codepage = 1252
 behaviors = false
 
 [[guest]]
+name = "glyphchar"
+about = "GetGlyphOutlineA の文字の引数の読み方 (先のバイトでない上のバイト・上の 16 ビット・CP932 に無い並び・面に無い字) を日本語版 Windows (932) と比べるゲスト (`guest/glyphchar.c`、体験版 7766)。"
+exit = 42
+
+[[guest]]
 name = "glyphdense"
 about = "GetGlyphOutlineW の形を高さ 17 と太字の高さ 18 の CP932 の全ての字で確かめるゲスト (`guest/glyphdense.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
 golden = true
@@ -3340,6 +3654,92 @@ about = "dsound.dll の公開の序数 1・2・11 が指す関数のゲスト (`
 golden = true
 
 [[guest]]
+name = "facefall"
+about = "機械に無い書体の名前の代わりの面と、機械の面の名前・寸法を日本語版 Windows (932) と比べるゲスト (`guest/facefall.c`、体験版 b502)。"
+exit = 42
+
+[[guest]]
+name = "qlieform"
+about = "持ち主が見えるフォームのシステムメニュー・スタイル・アイコン・初めての表示・破棄のゲスト (`guest/qlieform.c`、体験版 b502 の Delphi の TForm)。"
+golden = true
+
+[[guest]]
+name = "qliebars"
+about = "WM_NCCREATE の間に平らなスクロールバーを置くフォームのゲスト (`guest/qliebars.c`、書き方は guest/qlieform.c)。"
+golden = true
+
+[[guest]]
+name = "formmove"
+about = "見えるフォームの移動・大きさの変更の描き直しと WindowFromPoint のゲスト (`guest/formmove.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "setcurdef"
+about = "WM_SETCURSOR の既定の処理のゲスト (`guest/setcurdef.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "ddbbits"
+about = "画面の形式のビットマップと DIB の間の転送 (CreateDIBitmap・GetDIBits) のゲスト (`guest/ddbbits.c`)。"
+golden = true
+
+[[guest]]
+name = "createic"
+about = "CreateICA で画面の情報の DC を作るゲスト (`guest/createic.c`)。"
+golden = true
+
+[[guest]]
+name = "ddvideo"
+about = "ビデオメモリの面と表示モードの絞り込みのゲスト (`guest/ddvideo.c`)。"
+golden = true
+
+[[guest]]
+name = "sysmenusingle"
+about = "様式ごとのシステムメニューの項目のゲスト (`guest/sysmenusingle.c`)。"
+golden = true
+
+[[guest]]
+name = "sysclass"
+about = "システムのクラスの登録の中身と、引き継いだクラスの子ウィンドウのゲスト (`guest/sysclass.c`、体験版 b502 の Delphi の CreateSubClass)。"
+golden = true
+
+[[guest]]
+name = "dibpad"
+about = "GetDIBits の行の末尾の余白のゲスト (`guest/dibpad.c`)。"
+golden = true
+
+[[guest]]
+name = "ddbltfx"
+about = "旗の使わない DDBLTFX を渡した IDirectDrawSurface7::Blt のゲスト (`guest/ddbltfx.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "drawtext"
+about = "DrawTextA の DT_CALCRECT のゲスト (`guest/drawtext.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "qlieconf"
+about = "隠れた親の中のタブとコンボボックスを引き継いだウィンドウのゲスト (`guest/qlieconf.c`、体験版 b502 の設定のフォーム)。"
+golden = true
+
+[[guest]]
+name = "widedbcs"
+about = "機械のフォントの文字ごとの送り幅のゲスト (`guest/widedbcs.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "ddframe"
+about = "枠のあるウィンドウのクリッパを付けた主面への転送のゲスト (`guest/ddframe.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "iconvis"
+about = "見えるウィンドウの WM_SETICON の既定の処理のゲスト (`guest/iconvis.c`、体験版 c02c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "loaderlock"
 about = "DLL の初期化の関数 (DllMain) の途中に、他のスレッドの読み込み・解放・検索・スレッドの作成と終わりが待つかを確かめるゲスト (`guest/loaderlock.c`)。読み込む DLL (plughold・dllbase) は資源に持ち、自分で書き出す。"
 golden = true
@@ -3423,6 +3823,11 @@ about = "DirectSoundCreate の一次バッファの、協調レベルごとの S
 golden = true
 
 [[guest]]
+name = "dsodd"
+about = "長さがフレームの倍数でない二次バッファの GetCaps・Lock・位置・再生を確かめるゲスト (`guest/dsodd.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
 name = "oncemenutext"
 about = "メニューを作って変える関数がプロセスで最初の GetSystemMetrics の準備を済ませないことを確かめるゲスト (`guest/oncemenutext.c`、体験版 a3fd)。"
 golden = true
@@ -3430,6 +3835,12 @@ golden = true
 [[guest]]
 name = "comgraph"
 about = "CoCreateInstance で作る DirectShow のフィルタグラフ (IID・文脈・参照の数・ポインタの同じか・最後のエラー) のゲスト (`guest/comgraph.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "graphmidi"
+about = "DirectShow のフィルタグラフで MIDI のファイルを鳴らすゲスト (`guest/graphmidi.c`)。照会・RenderFile・再生・一時停止・停止・終わりの待ち・音量と、待つ間のメッセージ。"
 golden = true
 codepage = 1252
 
@@ -3455,6 +3866,42 @@ codepage = 1252
 name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "shlmisc"
+about = "shlwapi の小さい関数 (SHSearchMapInt・FDSA_*・IsOS・SHStrDup・共有メモリ・DllGetVersion) を問うゲスト (`guest/shlmisc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "urlgrid"
+about = "shlwapi の URL の関数 (UrlGetPart・UrlApplyScheme の A) を、スキーム・区切り・宛先・続きの組の全てに通す格子のゲスト (`guest/urlgrid.c`、中身は `guest/urlgrid.h`)。一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "urlgridw"
+about = "shlwapi の URL の関数 (UrlGetPart・UrlApplyScheme の W) を、スキーム・区切り・宛先・続きの組の全てに通す格子のゲスト (`guest/urlgridw.c`、中身は `guest/urlgrid.h`)。一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "urlchars"
+about = "shlwapi の URL の関数 (UrlGetPart・UrlApplyScheme の A) の型紙に一つの文字 (1 バイトと、0x83 で始まる 2 バイト) を入れ、パスと宛先の形も並べて問う格子のゲスト (`guest/urlchars.c`、中身は `guest/urlchars.h`)。一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "urlcharsw"
+about = "shlwapi の URL の関数 (UrlGetPart・UrlApplyScheme の W) の型紙に 1 から 0xFFFF の全ての単位を入れ、パスと宛先の形も並べて問う格子のゲスト (`guest/urlcharsw.c`、中身は `guest/urlchars.h`)。呼び出しが 260 万回あり、crates/sake の win/shlwapi/url/tests.rs が規則を全ての行と比べる。"
+golden = true
+own = true
+tests = "urlchars"
+measured_only = true
 codepage = 1252
 
 [[guest]]
@@ -3576,6 +4023,15 @@ about = "Direct3D 7 の HAL と RGB の装置で、同じ大きさのテクス�
 golden = true
 
 [[guest]]
+name = "exportsd2d"
+about = "d2d1.dll が export する名前を全て書くゲスト (`guest/exportsd2d.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+tests = "exports"
+
+[[guest]]
 name = "exportsdi"
 about = "dinput.dll・dinput8.dll が export する名前を全て書くゲスト (`guest/exportsdi.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -3652,6 +4108,74 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "msgwide"
+about = "メッセージの W 版の関数を W のクラスと A のクラスのウィンドウで使うゲスト (`guest/msgwide.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "immwnd"
+about = "既定の IME のウィンドウ (ImmGetDefaultIMEWnd) と、そこへの WM_IME_CONTROL を確かめるゲスト (`guest/immwnd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "charmsg"
+about = "WM_CHAR を取り出した後の最後のエラーを、GetMessage と PeekMessage の A 版と W 版で確かめるゲスト (`guest/charmsg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ownerr"
+about = "ウィンドウの作成の最初のメッセージに入る最後のエラーが、クラスと様式のどれで決まるかを測るゲスト (`guest/ownerr.c`、資源は `guest/ownerr.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bgiwin"
+about = "BGI の本体のウィンドウを体験版 47d8 と同じ順に作り、動かし、見せるゲスト (`guest/bgiwin.c`、資源は `guest/bgiwin.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "bgigrow"
+about = "画面の外に置いた前面のポップアップの大きさを SetWindowPos で変え、負の左端へ動かすゲスト (`guest/bgigrow.c`、列は guest/bgiwin.c、体験版 47d8)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loaddx43"
+about = "d3dx9_43.dll を名前だけで読み込み、D3DXCreateEffect を引くゲスト (`guest/loaddx43.c`、体験版 47d8)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loaddx43u"
+about = "loaddx43 を user32 と gdi32 を import して行うゲスト (`guest/loaddx43u.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loaddx35"
+about = "loaddx43 を d3dx9_35.dll から先に行うゲスト (`guest/loaddx35.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loaddx35u"
+about = "loaddx35 を user32 と gdi32 を import して行うゲスト (`guest/loaddx35u.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exportsdx43"
+about = "d3dx9_43.dll が export する名前を全て書くゲスト (`guest/exportsdx43.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "dbgstrw"
 about = "デバッガの付いていないプロセスの OutputDebugStringW を確かめるゲスト (`guest/dbgstrw.c`)。"
 golden = true
@@ -3677,6 +4201,43 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "srwlock"
+about = "SRW ロック・条件変数・一度だけの初期化の縦断シナリオのゲスト (`guest/srwlock.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "oncefatal"
+about = "InitOnceExecuteOnce が初期化を終えられずにプロセスが終わることのゲスト (`guest/oncefatal.c`)。子のプロセスで、呼ばれるハンドラと終了コードを確かめる。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "sharemap"
+about = "名前の付いた写像を二つのプロセスで使うゲスト (`guest/sharemap.c`): 読み書き・書くまで共有・SEC_RESERVE の確定が互いに見えることと、持ったまま終わったプロセスの後の写像。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d2dload"
+about = "d2d1.dll を名前だけで読み込み、放し、読み込み直したときの最後のエラーと、名前で引く関数のゲスト (`guest/d2dload.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dmath"
+about = "d2d1.dll の行列・三角関数・ベクトルの長さ・色空間の関数の結果のビットのゲスト (`guest/d2dmath.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "d2dnull"
+about = "d2d1.dll の行列・三角関数・色空間の関数へ NULL の番地を渡すゲスト (`guest/d2dnull.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
 
 [[guest]]
 name = "cryptdec"
@@ -3788,7 +4349,7 @@ codepage = 1252
 
 [[guest]]
 name = "exportsetc"
-about = "COM・暗号・名前の解決・画面の設定などの小さい DLL (rpcrt4・ncrypt・dnsapi など 26 個) が export する名前を全て書くゲスト (`guest/exportsetc.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+about = "COM・暗号・名前の解決・画面の設定などの小さい DLL (rpcrt4・ncrypt・dnsapi など 24 個) が export する名前を全て書くゲスト (`guest/exportsetc.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
 own = true
 measured_only = true

@@ -12,9 +12,10 @@ use super::super::Tier;
 use super::x87::Bytes;
 use crate::abi::{self, Code};
 use crate::emit::at;
+use crate::lanes::shift;
 
 /// 二つの v128 (一つ目、二つ目の順に積んである) から一つの v128 を作る命令の列。無ければ、その幅の命令は x86 に無い。
-type Pair = Option<&'static [Instruction<'static>]>;
+pub(super) type Pair = Option<&'static [Instruction<'static>]>;
 
 /// 16 ビットの欄の積の上位を下の 64 ビットへ集める並べ替え (4 つの 32 ビットの積の上の 16 ビット)。
 const HIGH_WORDS: Instruction<'static> = Instruction::I8x16Shuffle([2, 3, 6, 7, 10, 11, 14, 15, 2, 3, 6, 7, 10, 11, 14, 15]);
@@ -26,7 +27,7 @@ const JOIN: Instruction<'static> = Instruction::I8x16Shuffle([0, 1, 2, 3, 4, 5, 
 /// # 契約
 /// - 拒む: x86 の MMX に無い幅の組なら `None`
 /// - 後: 下の 64 ビットの各欄が参照実行器の lanes::int と同じ値になる命令の列 @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
-const fn int(op: Int, lane: Lane) -> Pair {
+pub(super) const fn int(op: Int, lane: Lane) -> Pair {
     use Instruction as I;
     Some(match (op, lane) {
         (Int::Add, Lane::B) => &[I::I8x16Add],
@@ -90,27 +91,6 @@ const fn mix(op: Mix) -> Pair {
     })
 }
 
-/// 欄ごとのシフト `op` (欄の幅 `lane`、量は i32) の命令。
-///
-/// # 契約
-/// - 後: 量が欄の幅より小さければ、各欄が参照実行器の lanes::shift と同じ値になる命令 @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
-const fn shift(op: Shift, lane: Lane) -> Instruction<'static> {
-    match (op, lane) {
-        (Shift::Left, Lane::B) => Instruction::I8x16Shl,
-        (Shift::Left, Lane::W) => Instruction::I16x8Shl,
-        (Shift::Left, Lane::D) => Instruction::I32x4Shl,
-        (Shift::Left, Lane::Q) => Instruction::I64x2Shl,
-        (Shift::Right, Lane::B) => Instruction::I8x16ShrU,
-        (Shift::Right, Lane::W) => Instruction::I16x8ShrU,
-        (Shift::Right, Lane::D) => Instruction::I32x4ShrU,
-        (Shift::Right, Lane::Q) => Instruction::I64x2ShrU,
-        (Shift::Arithmetic, Lane::B) => Instruction::I8x16ShrS,
-        (Shift::Arithmetic, Lane::W) => Instruction::I16x8ShrS,
-        (Shift::Arithmetic, Lane::D) => Instruction::I32x4ShrS,
-        (Shift::Arithmetic, Lane::Q) => Instruction::I64x2ShrS,
-    }
-}
-
 /// PSHUFW の即値 `order` の並べ替え (一つの v128 を二つの引数にして使う)。
 ///
 /// # 契約
@@ -158,7 +138,7 @@ impl Tier<'_> {
                 self.op(Instruction::V128Load64Zero(at(abi::SCRATCH, 3)));
             }
             Mm::Mem(_) => {
-                let [low, high] = x.src;
+                let [low, high, _] = x.src;
                 self.value(low);
                 self.op(Instruction::I32x4Splat);
                 self.value(high);
@@ -286,8 +266,20 @@ impl Tier<'_> {
     #[flux_rs::spec(fn(&mut Self, u32, X87Step, sake_cpu::RegBits, Mm) -> ())]
     fn mmx_differences(&mut self, k: u32, x: X87Step, dst: sake_cpu::RegBits, src: Mm) {
         self.mmx_pair(k, x, dst, src, &[Instruction::I8x16MaxU]);
-        self.mmx_pair(k, x, dst, src, &[Instruction::I8x16MinU, Instruction::I8x16Sub, Instruction::I16x8ExtAddPairwiseI8x16U, Instruction::I32x4ExtAddPairwiseI16x8U]);
-        // 下の 64 ビットの二つの 32 ビットの和 (一方の欄は 1 を掛け、もう一方と足す: 積は 2^32 を越えない)。
+        self.mmx_pair(k, x, dst, src, &[Instruction::I8x16MinU, Instruction::I8x16Sub]);
+        self.sum_bytes();
+    }
+
+    /// 積んである v128 の 8 バイトごとの和を、64 ビットの欄ごとに積む。
+    ///
+    /// # 契約
+    /// - 前: v128 が積んである @caller
+    /// - 後: 64 ビットの欄ごとに、その 8 バイトの符号なしの和の v128 にする命令を足す @test(every_mmx_instruction_is_computed_in_the_optimizing_tier) @test(every_integer_instruction_stays_in_the_module)
+    /// - 変える: self.code
+    pub(super) fn sum_bytes(&mut self) {
+        self.op(Instruction::I16x8ExtAddPairwiseI8x16U);
+        self.op(Instruction::I32x4ExtAddPairwiseI16x8U);
+        // 二つの 32 ビットの和 (一方の欄は 1 を掛け、もう一方と足す: 積は 2^32 を越えない)。
         self.op(Instruction::I64Const(0x0000_0001_0000_0001));
         self.op(Instruction::I64x2Splat);
         self.op(Instruction::I64x2Mul);

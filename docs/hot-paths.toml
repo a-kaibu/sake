@@ -9,8 +9,23 @@ why = "翻訳したブロックの演算の import の答え: baseline のブロ
 
 [[path]]
 file = "crates/sake-wasm/src/dispatch.rs"
-functions = ["run_metered", "current", "cold", "count", "link"]
+functions = ["run_metered", "count"]
 why = "翻訳の統括の実行の繰り返し: ブロックの呼び出しごとに走る"
+
+[[path]]
+file = "crates/sake-wasm/src/wide/dispatch.rs"
+functions = ["run_metered", "enter_block", "interpret"]
+why = "64 ビットの翻訳の統括の実行の繰り返し: ブロックの呼び出しごとと、参照実行器の命令ごとに走る"
+
+[[path]]
+file = "crates/sake-wasm/src/shelf.rs"
+functions = ["link", "remove"]
+why = "ブロックの出し入れ: ブロックに入るたびにつなぎの表を引く"
+
+[[path]]
+file = "crates/sake-wasm/src/cache.rs"
+functions = ["get", "get_mut", "current", "entered"]
+why = "ブロックの置き場と冷たい入口の数え: ブロックに入るたびに引く"
 
 [[path]]
 file = "crates/sake-wasm/src/dispatch/stages.rs"
@@ -18,14 +33,24 @@ functions = ["interpret", "interpret_one", "interpret_block"]
 why = "参照実行器へ落ちたときの命令ごとの実行"
 
 [[path]]
-file = "crates/sake-wasm/src/dispatch/chain.rs"
+file = "crates/sake-wasm/src/links.rs"
 functions = ["running", "holder", "is_empty", "insert", "clear"]
 why = "つないだブロックの覚え: 実行ごとに空にし、つなぐたびに足し、つないだ先への書き込みごとに引く"
 
 [[path]]
 file = "crates/sake-wasmi/src/lib.rs"
-functions = ["answer", "suspend", "define", "call", "copy_table", "missed", "state_read", "state_write", "word", "scratch_len", "clear"]
-why = "wasmi の実行器: ブロックの呼び出しと、メモリと演算の import の呼び出しごとに走る"
+functions = ["answer", "define", "call"]
+why = "wasmi の実行器: ブロックの呼び出しと、演算の import の呼び出しごとに走る"
+
+[[path]]
+file = "crates/sake-wasmi/src/wide.rs"
+functions = ["define", "call"]
+why = "64 ビットの wasmi の実行器: ブロックの呼び出しと、演算の import の呼び出しごとに走る"
+
+[[path]]
+file = "crates/sake-wasmi/src/machine.rs"
+functions = ["run", "begin", "resume", "answer", "writing", "suspend", "copy_table", "missed", "state_read", "state_write", "word", "word64", "clear"]
+why = "wasmi の実行器の土台: ブロックの呼び出しと、メモリの import の呼び出しごとに走る"
 
 [[path]]
 file = "crates/sake/src/mem/table.rs"

@@ -36,10 +36,12 @@ fn names_match_the_windows_grid() {
         let hex = |text: &str| usize::from_str_radix(text, 16).unwrap();
         let (kind, rest) = label.split_once('.').unwrap();
         let name: Vec<u16> = match kind {
-            "valid" | "name" => rest.encode_utf16().collect(),
+            "valid" => rest.replace('s', "*").encode_utf16().collect(),
+            "name" => rest.encode_utf16().collect(),
             "srv" => {
                 for (tail, want) in ends.iter().zip(answer.chars()) {
-                    let name: Vec<u16> = rest.encode_utf16().chain(tail.iter().copied()).collect();
+                    let mut name: Vec<u16> = rest.encode_utf16().collect();
+                    name.extend_from_slice(tail);
                     assert_eq!(letters(&name, 5..6), want.to_string(), "{line} の {tail:?}");
                     checked += 1;
                 }

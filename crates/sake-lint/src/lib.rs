@@ -13,6 +13,7 @@
 
 mod apis;
 mod changed_only;
+mod ci_scripts;
 mod ci_queue;
 mod flux_sigs;
 mod arch;
@@ -81,9 +82,10 @@ mod absent_dll;
 mod block_limit;
 mod apc_free;
 mod last_input;
+mod masked_oracles;
 mod lent_objects;
 mod miss_links;
-mod mmx_tier;
+mod simd_tier;
 mod kept_links;
 mod link_sets;
 mod then_snapshots;
@@ -107,8 +109,9 @@ mod test_build;
 mod sst;
 mod testfloat;
 mod license;
-mod linux_abi;
 mod lints;
+mod os_free_files;
+mod personality_layers;
 mod syntax;
 mod node;
 mod replay;
@@ -128,6 +131,7 @@ mod verified;
 mod weekly;
 mod words;
 mod workspace_features;
+mod x87_tier;
 
 use std::collections::BTreeMap;
 use std::path::Path;

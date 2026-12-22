@@ -95,12 +95,12 @@ impl Exec<'_> {
             Source::None => [zero, zero],
             Source::Place(width, place) => {
                 if matches!(place, Place::Mem(_)) {
-                    self.b.effects.push(Effect::X87Wait);
+                    self.b.effect(Effect::X87Wait);
                 }
                 [self.read(width, place), zero]
             }
             Source::Quad(mem) => {
-                self.b.effects.push(Effect::X87Wait);
+                self.b.effect(Effect::X87Wait);
                 let addr = self.address(self.old, mem);
                 self.quad(addr)
             }
@@ -125,13 +125,16 @@ impl Exec<'_> {
             | Mmx::ToInts { .. }
             | Mmx::Empty => zero,
         };
-        let step = Effect::X87(X87Step { op: Unit::Mmx(lifted), at, len, src, offset: zero, addr, flags: zero });
+        let [low, high] = src;
+        let step = Effect::X87(X87Step { op: Unit::Mmx(lifted), at, len, src: [low, high, zero], offset: zero, addr, flags: zero });
         match lifted.target() {
             Some(target) => {
                 let value = self.b.yielding(step);
                 self.set_part(target, value);
             }
-            None => self.b.effects.push(step),
+            None => {
+                self.b.effect(step);
+            }
         }
         true
     }

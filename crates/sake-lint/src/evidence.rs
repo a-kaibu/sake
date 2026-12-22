@@ -122,8 +122,8 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !repo.text(crate::rules::CI).contains(&format!("run: {WINDOWS_SH}")) {
         report.add(crate::rules::CI, 1, format!("CI の Windows のジョブが {WINDOWS_SH} を走らせていない"));
     }
-    if !repo.text(WINDOWS_SH).contains(LIST_CALL) {
-        report.add(WINDOWS_SH, 1, format!("{LIST_CALL} の一覧を実機で動かしていない"));
+    if let Some(call) = LIST_CALLS.iter().find(|call| !repo.text(WINDOWS_SH).contains(*call)) {
+        report.add(WINDOWS_SH, 1, format!("実機で動かすゲストの一覧の手順 {call:?} が無い (全件は一覧の順に動かし、選んだゲストが記録と違えば記録の順で確かめ直す)"));
     }
     if !repo.text(WINDOWS_SH).lines().any(|line| line == "export PYTHONUTF8=1") {
         report.add(WINDOWS_SH, 1, "Windows の Python が標準出力を UTF-8 で書かない (既定の 1252 では日本語の行で落ちる)");
@@ -176,8 +176,14 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// windows.sh が実機で動かすゲストの一覧を得る呼び出し。
-const LIST_CALL: &str = "--bin sake-guest -- --list \"${names[@]}\")";
+/// windows.sh が実機で動かすゲストの一覧を得る呼び出しと、その結果を失敗にする所。
+const LIST_CALLS: [&str; 5] = [
+    "--bin sake-guest -- \"$2\" \"${names[@]}\")",
+    "    list_guests ALL --list\n    compare_native ALL\n",
+    "        list_guests \"${ordered[*]}\" --list\n        compare_native \"${ordered[*]}\"\n",
+    "then ordered+=(\"$name\"); else failed=1; fi\n",
+    "\nif [ \"${#differed[@]}\" -gt 0 ]; then failed=1; fi\n",
+];
 /// 既定の分解能を測るゲストの前と、記録と違った測りの直後に、時計の割り込みの間隔を確かめる呼び出し。
 const TIMER_CALLS: [&str; 3] = [
     "if [[ \"$name\" =~ ^(sleepgrid|tickcount)$ ]]; then run_native_timed \"$name\"; else",

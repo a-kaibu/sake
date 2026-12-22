@@ -10,6 +10,8 @@
 //! assert!(compiled.block.wasm.starts_with(b"\0asm"));
 //! ```
 
+use sake_cpu::f80::Precision;
+use sake_cpu::ieee::Size;
 use sake_meter::{Frame, Meter, Off, Phase};
 use sake_ssa::lift::lift_bytes;
 
@@ -36,6 +38,32 @@ impl Default for Passes {
     }
 }
 
+/// 最適化の段が x87 の値を持つ形。形ごとに、`env.float` を呼ばずに計算できる精度が違う。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// f64 の局所変数で、53 ビットの精度のときだけ計算する。
+    Double,
+    /// f64 の局所変数で、24 ビットの精度のときだけ計算する (結果を単精度へ丸める)。
+    Single,
+    /// 80 ビットの値のまま持ち、どの精度の計算も `env.float` ([`crate::float`]) に任せる。
+    Extended,
+}
+
+impl Shape {
+    /// 精度 `precision` の計算に使う形。
+    ///
+    /// # 契約
+    /// - 後: 53 ビットなら Double、24 ビットなら Single、64 ビットなら Extended @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
+    #[must_use]
+    pub const fn of(precision: Precision) -> Shape {
+        match precision {
+            Precision::Single => Shape::Single,
+            Precision::Double => Shape::Double,
+            Precision::Extended => Shape::Extended,
+        }
+    }
+}
+
 /// 翻訳の履歴やゲストの状態を持たない。最適化の選択と module の頭は生成時に固定する。
 #[derive(Debug)]
 pub struct Compiler {
@@ -45,6 +73,8 @@ pub struct Compiler {
     pub(crate) limit: BlockLimit,
     /// 出口を詰めた命令列を生成するか。実行器には渡さない。
     compact_exits: bool,
+    /// x87 の値を f64 で持つとき ([`Shape::Extended`] でないとき) に計算する精度。
+    native: Size,
 }
 
 impl Default for Compiler {
@@ -68,6 +98,17 @@ pub struct Compiled {
     pub deduped: bool,
 }
 
+impl Compiled {
+    /// `prepared` から作った module `block` と、その計数。
+    ///
+    /// # 契約
+    /// - 後: `block` と、`prepared` の終わった理由・値の数・作用の数・`deduped`
+    const fn of(block: Block, prepared: &Prepared) -> Compiled {
+        let ir = &prepared.block;
+        Compiled { block, stop: ir.stop, nodes: ir.nodes.len(), effects: ir.effects.len(), deduped: prepared.deduped }
+    }
+}
+
 /// 最適化の段がブロックを返さなかった理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
@@ -82,7 +123,20 @@ impl Compiler {
     /// - 後: 選んだ最適化を翻訳時にだけ用いる。実行時の切り替えは生成しない。ブロックの上限は [`BlockLimit::MAX`] @test(the_default_compiler_enables_both_optional_passes)
     #[must_use]
     pub fn new(passes: Passes) -> Self {
-        Self { head: Head::new(Imports::Memory), passes, limit: BlockLimit::MAX, compact_exits: true }
+        Self { head: Head::new(Imports::Memory), passes, limit: BlockLimit::MAX, compact_exits: true, native: Size::Double }
+    }
+
+    /// x87 の値を `shape` の形で持つ翻訳器 (他は [`Compiler::default`] と同じ)。
+    ///
+    /// # 契約
+    /// - 後: Double は default と同じ。Single は 24 ビットの精度で計算するブロックを、Extended は計算を `env.float` ([`crate::float`]) に任せて制御語の精度で抜けないブロックを作る。x87 の無いブロックの命令はどれも同じ @test(extended_blocks_run_the_same_as_the_reference) @test(single_precision_blocks_stay_in_the_module_without_calls)
+    #[must_use]
+    pub fn shaped(shape: Shape) -> Self {
+        match shape {
+            Shape::Double => Self::default(),
+            Shape::Single => Self { native: Size::Single, ..Self::default() },
+            Shape::Extended => Self { head: Head::new(Imports::Float), ..Self::default() },
+        }
     }
 
     /// 一つのブロックに入れる命令の数の上限を選ぶ。
@@ -117,23 +171,22 @@ impl Compiler {
     pub fn compile(&self, start: u32, bytes: &[u8], gate: Option<Gate>) -> Result<Compiled, Error> {
         let lifted = lift_bytes(start, bytes, gate, self.limit);
         let prepared = tier::optimize(lifted, self.passes, &mut Off);
-        let block = self.emit(&prepared, &mut Off)?;
-        let ir = &prepared.block;
-        Ok(Compiled { block, stop: ir.stop, nodes: ir.nodes.len(), effects: ir.effects.len(), deduped: prepared.deduped })
+        let block = self.emit(&prepared, self.native, &mut Off)?;
+        Ok(Compiled::of(block, &prepared))
     }
 
     /// # 契約
     /// - 拒む: 命令がなければ Empty、module を作れなければ Unemitted
-    /// - 後: 最適化の段の module とその範囲・命令の数・XMM/MXCSR を使うか。生成だけを Emit の枠に入れる
+    /// - 後: 最適化の段の module (x87 の値を f64 で持つ頭なら、精度 `native` で計算する) とその範囲・命令の数・XMM/MXCSR を使うか。生成だけを Emit の枠に入れる
     /// - 変える: meter
     /// - 失敗: 変えうる meter — 生成を試みたときだけ Emit の枠に入る
-    pub(crate) fn emit<R: Meter + ?Sized>(&self, prepared: &Prepared, meter: &mut R) -> Result<Block, Error> {
+    pub(crate) fn emit<R: Meter + ?Sized>(&self, prepared: &Prepared, native: Size, meter: &mut R) -> Result<Block, Error> {
         let ir = &prepared.block;
         if ir.steps.is_empty() {
             return Err(Error::Empty(ir.stop));
         }
         let open = meter.enter(Frame::Phase(Phase::Emit));
-        let wasm = tier::module_with_exits(&self.head, ir, self.compact_exits);
+        let wasm = tier::module_with_exits(&self.head, ir, self.compact_exits, native);
         meter.leave(open);
         let wasm = wasm.ok_or(Error::Unemitted)?;
         Ok(Block { start: ir.start, end: ir.end, insts: ir.steps.len(), bytes: ir.end.wrapping_sub(ir.start), wasm, sync: crate::abi::Sync::of(&ir.effects) })

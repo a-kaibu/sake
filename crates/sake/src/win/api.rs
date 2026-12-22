@@ -14,8 +14,10 @@ use super::abi::{self, Guest};
 use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
 use crate::win::cases::Case;
-use crate::win::error::WinError;
 use crate::guest::Va;
+
+mod after_load;
+pub(in crate::win) use self::after_load::AfterLoad;
 
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
 pub const MAX_ARGS: usize = 14;
@@ -111,6 +113,8 @@ pub enum Dll {
     Wtsapi32,
     /// 視覚のテーマ。
     Uxtheme,
+    /// Direct2D。
+    D2d1,
     /// XInput 1.3。
     Xinput1_3,
     /// XInput 1.4。
@@ -121,7 +125,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 38] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::Crypt32, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dnsapi, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imagehlp, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msdmo, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Rpcrt4, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
+    pub const ALL: [Dll; 39] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::Crypt32, Dll::D2d1, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dnsapi, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imagehlp, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msdmo, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Rpcrt4, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -165,6 +169,7 @@ impl Dll {
             Dll::Msacm32 => "msacm32",
             Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
+            Dll::D2d1 => "d2d1",
             Dll::Xinput1_3 => "xinput1_3",
             Dll::Xinput1_4 => "xinput1_4",
             Dll::Xinput9_1_0 => "xinput9_1_0",
@@ -215,47 +220,11 @@ impl Dll {
             Dll::D3d9 => &super::d3d9::TABLES,
             Dll::Msacm32 => &super::msacm32::TABLES,
             Dll::Uxtheme => &super::uxtheme::TABLES,
+            Dll::D2d1 => &super::d2d1::TABLES,
             Dll::Wtsapi32 => &super::wtsapi32::TABLES,
             Dll::Xinput1_3 => &super::xinput1_3::TABLES,
             Dll::Xinput1_4 => &super::xinput1_4::TABLES,
             Dll::Xinput9_1_0 => &super::xinput9_1_0::TABLES,
-        }
-    }
-
-    /// 読み込んでいないこの DLL を名前だけで読み込んだ後の最後のエラー (変わらなければ `None`)。Windows の wtsapi32 は初期化の途中で
-    /// ERROR_FILE_NOT_FOUND を、xinput1_4 は ERROR_SXS_KEY_NOT_FOUND を残し (guest/wtsnotif.golden の load.error、guest/xinput.golden)、usp10 と
-    /// xinput9_1_0 は変えず (guest/loadusp.golden の bare、guest/xinputoff.golden)、他は 0
-    /// (guest/dynamic.golden)。
-    ///
-    /// # 契約
-    /// - 拒む: 最後のエラーを変えない usp10 と xinput9_1_0 は `None`
-    /// - 後: msdmo と wtsapi32 は ERROR_FILE_NOT_FOUND、xinput1_4 は ERROR_SXS_KEY_NOT_FOUND、他は ERROR_SUCCESS @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn error_after_load(self) -> Option<WinError> {
-        match self {
-            Dll::Rpcrt4 | Dll::Usp10 | Dll::Xinput9_1_0 => None,
-            Dll::Msdmo | Dll::Wtsapi32 => Some(WinError::FILE_NOT_FOUND),
-            Dll::Xinput1_4 => Some(WinError::SXS_KEY_NOT_FOUND),
-            Dll::Advapi32 | Dll::Appcore | Dll::Comctl32 | Dll::Crypt32 | Dll::D3d8 | Dll::D3d9 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dnsapi | Dll::Dsound | Dll::Gdi32 | Dll::Gdiplus | Dll::Imagehlp | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
-            | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 | Dll::Xinput1_3 => Some(WinError::SUCCESS),
-        }
-    }
-
-    /// 最後の読み込みを放したこの DLL が、終わりの処理で残す最後のエラー (変わらなければ `None`)。Windows の crypt32 は
-    /// ERROR_INVALID_HANDLE を (guest/cryptload.golden の free.last)、msdmo と imagehlp は 0 を残し (guest/smallload.golden)、他は変えない
-    /// (guest/dynamic.golden)。
-    ///
-    /// # 契約
-    /// - 拒む: 最後のエラーを変えない DLL は `None`
-    /// - 後: crypt32 は ERROR_INVALID_HANDLE、msdmo と imagehlp は ERROR_SUCCESS @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests cryptload::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn error_after_unload(self) -> Option<WinError> {
-        if matches!(self, Dll::Crypt32) {
-            Some(WinError::INVALID_HANDLE)
-        } else if matches!(self, Dll::Imagehlp | Dll::Msdmo) {
-            Some(WinError::SUCCESS)
-        } else {
-            None
         }
     }
 
@@ -389,6 +358,11 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 /// Windows の export に名前の無い序数の関数 (モジュール、序数、互換層での名前)。名前のある序数は、測った表
 /// ([`crate::win::exports::by_ordinal`]、guest/ordinals.golden) の名前で引くので、ここに書かない。
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
+    (Dll::Shlwapi, 198, "SHSearchMapInt"),
+    (Dll::Shlwapi, 208, "FDSA_Initialize"),
+    (Dll::Shlwapi, 209, "FDSA_Destroy"),
+    (Dll::Shlwapi, 210, "FDSA_InsertItem"),
+    (Dll::Shlwapi, 211, "FDSA_DeleteItem"),
     (Dll::Xinput1_3, 100, "XInputGetStateEx"),
     (Dll::Xinput1_4, 100, "XInputGetStateEx"),
 ];

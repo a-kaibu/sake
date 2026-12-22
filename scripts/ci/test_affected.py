@@ -59,6 +59,38 @@ FILES = {
     "README.md": "",
 }
 
+WORKSPACE = """[workspace]
+resolver = "3"
+members = ["crates/lint", "crates/sake"]
+
+[workspace.dependencies]
+sha2 = "1"
+
+[profile.dev]
+debug = 0
+
+[profile.test.package.sake]
+opt-level = 1
+"""
+LOCK = """version = 4
+
+[[package]]
+name = "sake"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
+name = "sha2"
+version = "1.0.0"
+source = "r"
+checksum = "s"
+dependencies = [
+ "digest",
+]
+"""
+
 
 class Case(unittest.TestCase):
     def setUp(self):
@@ -115,11 +147,23 @@ class Tests(Case):
             with self.subTest(path):
                 self.assertEqual(self.picked({path: "x"}), set(TABLE))
 
-    def test_new_and_unmeasured_tests_always_run(self):
+    def test_a_test_added_by_the_change_runs(self):
         added = "sake::menu menu::draws_again"
         self.assertEqual(self.picked({"docs/tests.txt": TESTS + added + "\n"}), {added})
-        self.assertEqual(self.picked({"README.md": "x"}), {added})
-        self.assertEqual(self.picked({"README.md": "y"}, {**TABLE, added: set()}), set())
+
+    def test_unmeasured_tests_run_beside_the_change_and_are_sampled_elsewhere(self):
+        beside = {"sake win::menu::tests::later", "sake win::menu::proofs::tests::later"}
+        far = {f"sake::guests later{at:03}::x" for at in range(100)}
+        self.commit({"docs/tests.txt": TESTS + "".join(f"{row}\n" for row in sorted(beside | far))})
+        self.assertEqual(self.picked({"README.md": "x"}), set())
+        self.assertEqual(self.picked({"README.md": "y"}, {**TABLE, **dict.fromkeys(beside | far, set())}), set())
+        chosen = self.picked({MENU: SOURCE + "\nfn more() {\n    1;\n}\n"})
+        self.assertLessEqual(beside, chosen)
+        self.assertEqual(len(chosen & far), affected.SAMPLE)
+
+    def test_a_source_names_its_module(self):
+        for path, name in ((LIB, "sake"), (MENU, "sake win::menu"), ("crates/sake/src/win/mod.rs", "sake win"), ("crates/sake-cli/src/main.rs", "sake-cli")):
+            self.assertEqual(affected.module_of(path), name)
 
     def test_a_changed_test_runs(self):
         self.assertEqual(self.picked({"crates/sake/tests/menu.rs": FILES["crates/sake/tests/menu.rs"].replace("go", "come")}), {PICKS})
@@ -132,21 +176,50 @@ class Tests(Case):
         self.assertLessEqual({ALPHA, BETA}, self.picked({"guest/out.h": "x"}))
         self.assertEqual(self.picked({"guest/guests.toml": GUESTS.replace("golden = true\n", "golden = true\ngui = true\n", 1)}) & set(TABLE), {ALPHA})
 
-    def test_the_translated_engine_selects_the_node_tests(self):
-        self.assertIn("sake-node::node node::alpha_on_node_matches_windows", self.picked({"crates/sake-cpu/src/lib.rs": "pub fn step() {\n    2;\n}\n"}))
+    def test_the_node_host_selects_the_node_tests(self):
+        node = "sake-node::node node::alpha_on_node_matches_windows"
+        self.assertIn(node, self.picked({"node/run.mjs": "x"}))
+        self.assertNotIn(node, self.picked({"crates/sake-cpu/src/lib.rs": "pub fn step() {\n    2;\n}\n"}))
 
-    def test_without_a_table_or_with_a_changed_tool_everything_runs(self):
+    def test_without_a_table_or_with_another_toolchain_everything_runs(self):
         self.assertIsNone(affected.select_tests(self.change({"README.md": "x"}), None))
-        for path in ("Cargo.lock", "rust-toolchain.toml", "scripts/ci/test.sh", "scripts/ci/affected.py"):
+        self.assertIsNone(self.picked({"rust-toolchain.toml": "x"}))
+
+    def test_a_setting_of_every_test_is_sampled_from_all(self):
+        table = {f"sake::guests g{at:03}::x": {f"f{at}"} for at in range(100)}
+        self.commit({"docs/tests.txt": TESTS + "".join(f"{row}\n" for row in table)})
+        for path in ("Cargo.lock", ".config/nextest.toml", "scripts/ci/test.sh"):
             with self.subTest(path):
-                self.assertIsNone(self.picked({path: "x"}))
+                self.assertEqual(len(self.picked({path: "x = 1"}, table) & set(table)), affected.SAMPLE)
+        self.assertEqual(self.picked({"scripts/ci/affected.py": "x"}), set())
+
+    def test_settings_that_only_add_do_not_select_everything(self):
+        self.commit({"Cargo.toml": WORKSPACE, "Cargo.lock": LOCK})
+        more = {"Cargo.toml": WORKSPACE.replace('"crates/sake"]', '"crates/sake", "crates/more"]').replace("[profile", 'md-5 = "1"\n\n[profile.test.package.more]\nopt-level = 2\n\n[profile', 1),
+                "Cargo.lock": LOCK.replace(' "sha2",\n]', ' "md-5",\n "sha2",\n]') + '\n[[package]]\nname = "md-5"\nversion = "1.0.0"\nsource = "r"\n'}
+        self.assertEqual(self.picked(more), set())
+        for path, old, new in (("Cargo.toml", 'sha2 = "1"', 'sha2 = "2"'), ("Cargo.toml", "opt-level = 1", "opt-level = 3"), ("Cargo.toml", '"crates/sake", ', ""),
+                               ("Cargo.toml", 'resolver = "3"', 'resolver = "2"'), ("Cargo.toml", 'debug = 0', 'debug = 1'), ("Cargo.toml", 'sha2 = "1"\n', ""),
+                               ("Cargo.lock", 'version = "1.0.0"\nsource = "r"\nchecksum', 'version = "1.0.1"\nsource = "r"\nchecksum'), ("Cargo.lock", ' "digest",\n', ' "digest",\n "more",\n'), ("Cargo.lock", ' "sha2",\n', "")):
+            with self.subTest(path=path, new=new):
+                text = more[path]
+                self.assertIn(old, text)
+                self.assertEqual(self.picked({path: text.replace(old, new, 1)}), set(TABLE))
+                self.git("reset", "-q", "--hard", "HEAD^")
 
     def test_a_function_many_tests_reach_is_sampled_from_narrow_to_wide(self):
         table = {f"sake::guests g{at:03}::x": {DRAW, *(f"f{more}" for more in range(at))} for at in range(200)}
         chosen = affected.sample([set(table), {"sake::guests g007::x"}], table)
         self.assertEqual(len(chosen), affected.SAMPLE)
         self.assertIn("sake::guests g007::x", chosen)
-        self.assertTrue(min(chosen) < "sake::guests g010" and max(chosen) > "sake::guests g190")
+        self.assertTrue(min(chosen) < "sake::guests g010" and max(chosen) > "sake::guests g150")
+
+    def test_a_wide_group_is_sampled_from_the_binaries_already_built(self):
+        wide = {f"sake::{binary} t{at:03}": {DRAW} for binary in ("gdi", "trace") for at in range(50)}
+        narrow = {"sake::trace own"}
+        self.assertEqual({row.partition(" ")[0] for row in affected.sample([set(wide), narrow], wide)}, {"sake::trace"})
+        few = {f"sake::gdi t{at:03}" for at in range(50)} | {"sake::trace t000"}
+        self.assertEqual(len(affected.sample([few, narrow], wide) - narrow), affected.SAMPLE)
 
     def test_the_arguments_name_each_selected_test(self):
         out = self.root / "chosen"
@@ -161,21 +234,42 @@ class Tests(Case):
 
 class Others(Case):
     def test_windows_runs_the_changed_guests_and_the_host_only_when_it_changed(self):
-        self.assertEqual(affected.native_guests(self.change({"guest/beta.c": "x"})), ({"beta"}, False))
-        self.assertEqual(affected.native_guests(self.change({"guest/user.h": "x"})), ({"alpha"}, False))
-        self.assertEqual(affected.native_guests(self.change({MENU: "x"})), (set(), False))
-        self.assertEqual(affected.native_guests(self.change({"crates/sake-host-native/src/lib.rs": "x"})), (None, True))
-        self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "x"})), (None, True))
+        self.assertEqual(affected.native_guests(self.change({"guest/beta.c": "x"})), ({"beta"}, set()))
+        self.assertEqual(affected.native_guests(self.change({"guest/user.h": "x"})), ({"alpha"}, set()))
+        self.assertEqual(affected.native_guests(self.change({MENU: "x"})), (set(), set()))
+        self.assertEqual(affected.native_guests(self.change({"crates/sake-host-native/src/lib.rs": "x"})), (set(), {"alpha", "beta"}))
+        self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "x"})), ({"alpha", "beta"}, {"alpha", "beta"}))
+        self.assertEqual(affected.native_guests(self.change({"Cargo.toml": "x = 1"})), (set(), set()))
+        self.assertEqual(affected.native_guests(self.change({"rust-toolchain.toml": "x"})), (None, None))
 
-    def test_proofs_that_reach_the_change_and_new_proofs_run(self):
+    def test_a_long_list_is_picked_evenly(self):
+        self.assertEqual(affected.spread(["a", "b", "c", "d"], 2), {"a", "c"})
+        self.assertEqual(affected.spread(["a"], 2), {"a"})
+        self.assertEqual(affected.spread([]), set())
+
+    def test_proofs_that_reach_the_change_and_proofs_beside_it_run(self):
         table = {"sake a": {DRAW}, "sake b": {PICK}}
+        far = {f"sake win::other::proofs::p{at:03}" for at in range(100)}
+        beside = "sake win::menu::proofs::c"
         change = self.change({MENU: SOURCE.replace("x + LIMIT", "x - LIMIT")})
-        self.assertEqual(affected.select_proofs(change, table, ["sake a", "sake b", "sake c"]), {"sake a", "sake c"})
+        chosen = affected.select_proofs(change, table, ["sake a", "sake b", beside, *far])
+        self.assertEqual(chosen - far, {"sake a", beside})
+        self.assertEqual(len(chosen & far), affected.SAMPLE)
         self.assertIsNone(affected.select_proofs(change, None, ["sake a"]))
-        self.assertIsNone(affected.select_proofs(self.change({"Cargo.lock": "x"}), table, ["sake a"]))
+        self.assertEqual(affected.select_proofs(self.change({"Cargo.lock": "x = 1"}), table, ["sake a", "sake b"]), {"sake a", "sake b"})
+        self.assertIsNone(affected.select_proofs(self.change({"rust-toolchain.toml": "x"}), table, ["sake a"]))
+
+    def test_proofs_many_reach_are_sampled_and_new_ones_always_run(self):
+        table = {f"sake p{at:03}": {DRAW} for at in range(100)}
+        self.commit({"docs/proofs.tsv": "a\t1\tx\n"})
+        change = self.change({MENU: SOURCE.replace("x + LIMIT", "x - LIMIT"), "docs/proofs.tsv": "a\t1\tx\nnew\t1\ty\n"})
+        chosen = affected.select_proofs(change, table, [*table, "sake far::proofs::new"])
+        self.assertIn("sake far::proofs::new", chosen)
+        self.assertEqual(len(chosen & set(table)), affected.SAMPLE)
 
     def test_flux_checks_the_changed_sources(self):
         self.assertEqual(affected.flux_files(self.change({MENU: "x", "crates/sake/tests/menu.rs": "y", "crates/sake/src/proofs.rs": "z"})), [MENU])
+        self.assertEqual(affected.flux_files(self.change({"crates/sake/build/fold.rs": "x", "crates/sake/build.rs": "y"})), ["crates/sake/build.rs", "crates/sake/build/fold.rs"])
         self.assertEqual(affected.flux_files(self.change({"README.md": "x"})), [])
         self.assertIsNone(affected.flux_files(self.change({"scripts/ci/flux.sh": "x"})))
 
@@ -187,8 +281,9 @@ class Others(Case):
 
     def test_every_job_has_an_answer(self):
         names = set(affected.jobs(None, None, None))
-        for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "trials", "kani", "flux"}),
-                              ({"crates/sake-cpu/src/lib.rs": "x"}, {"test", "trials", "cross", "oracle", "bench", "kani", "flux"}),
+        for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux"}),
+                              ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "kani", "flux"}),
+                              ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross"}), ({"docs/bench.json": "x"}, {"bench"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"})):
             with self.subTest(files):
                 change = self.change(files)

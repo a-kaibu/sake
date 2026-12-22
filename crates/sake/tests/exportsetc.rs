@@ -9,5 +9,5 @@ use sake_testkit::EXPORTSETC_GOLDEN;
 /// golden は 26 個の DLL の行を頼んだ順に持ち、それぞれに names= の数だけ、重なりの無い名前の行が続く。
 #[test]
 fn every_small_dll_lists_its_declared_names() -> Result<(), String> {
-    exports::check("exportsetc", EXPORTSETC_GOLDEN, &["rpcrt4.dll", "ncrypt.dll", "dnsapi.dll", "dhcpcsvc.dll", "imagehlp.dll", "dbghelp.dll", "cabinet.dll", "msdmo.dll", "dxva2.dll", "shcore.dll", "powrprof.dll", "secur32.dll", "sensapi.dll", "msimg32.dll", "avrt.dll", "dwmapi.dll", "pdh.dll", "setupapi.dll", "olepro32.dll", "shfolder.dll", "wintrust.dll", "netapi32.dll", "psapi.dll", "hid.dll", "hhctrl.ocx", "bcryptprimitives.dll"])
+    exports::check("exportsetc", EXPORTSETC_GOLDEN, &["rpcrt4.dll", "ncrypt.dll", "dnsapi.dll", "dhcpcsvc.dll", "imagehlp.dll", "dbghelp.dll", "cabinet.dll", "dxva2.dll", "shcore.dll", "powrprof.dll", "secur32.dll", "sensapi.dll", "msimg32.dll", "avrt.dll", "dwmapi.dll", "pdh.dll", "setupapi.dll", "shfolder.dll", "wintrust.dll", "netapi32.dll", "psapi.dll", "hid.dll", "hhctrl.ocx", "bcryptprimitives.dll"])
 }

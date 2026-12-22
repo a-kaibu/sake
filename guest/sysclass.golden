@@ -1,0 +1,83 @@
+sysclass: start
+init=0x00000001
+registered
+  module SysTabControl32 found=0x00000001 error=0x000004d2
+    style=0x0000400b class_extra=0x00000000 window_extra=0x00000004 proc=0x00000001 instance=0x00000001 icon=0x00000000 cursor=0x00007f00 background=0x00000010 menu=0x00000000 name=0x00000001
+  null SysTabControl32 found=0x00000001 error=0x000004d2
+    style=0x0000400b class_extra=0x00000000 window_extra=0x00000004 proc=0x00000001 instance=0x00000000 icon=0x00000000 cursor=0x00007f00 background=0x00000010 menu=0x00000000 name=0x00000001
+  module systabcontrol32 found=0x00000001 error=0x000004d2
+    style=0x0000400b class_extra=0x00000000 window_extra=0x00000004 proc=0x00000001 instance=0x00000001 icon=0x00000000 cursor=0x00007f00 background=0x00000010 menu=0x00000000 name=0x00000001
+  null systabcontrol32 found=0x00000001 error=0x000004d2
+    style=0x0000400b class_extra=0x00000000 window_extra=0x00000004 proc=0x00000001 instance=0x00000000 icon=0x00000000 cursor=0x00007f00 background=0x00000010 menu=0x00000000 name=0x00000001
+  module msctls_trackbar32 found=0x00000001 error=0x000004d2
+    style=0x00004000 class_extra=0x00000000 window_extra=0x00000004 proc=0x00000001 instance=0x00000001 icon=0x00000000 cursor=0x00007f00 background=0x00000010 menu=0x00000000 name=0x00000001
+  null msctls_trackbar32 found=0x00000001 error=0x000004d2
+    style=0x00004000 class_extra=0x00000000 window_extra=0x00000004 proc=0x00000001 instance=0x00000000 icon=0x00000000 cursor=0x00007f00 background=0x00000010 menu=0x00000000 name=0x00000001
+  module msctls_updown32 found=0x00000001 error=0x000004d2
+    style=0x00004003 class_extra=0x00000000 window_extra=0x00000004 proc=0x00000001 instance=0x00000001 icon=0x00000000 cursor=0x00007f00 background=0x00000010 menu=0x00000000 name=0x00000001
+  null msctls_updown32 found=0x00000001 error=0x000004d2
+    style=0x00004003 class_extra=0x00000000 window_extra=0x00000004 proc=0x00000001 instance=0x00000000 icon=0x00000000 cursor=0x00007f00 background=0x00000010 menu=0x00000000 name=0x00000001
+  module Button found=0x00000001 error=0x000004d2
+    style=0x0000008b class_extra=0x00000000 window_extra=0x00000008 proc=0x00000001 instance=0x00000001 icon=0x00000000 cursor=0x00007f00 background=0x00000000 menu=0x00000000 name=0x00000001
+  null Button found=0x00000001 error=0x000004d2
+    style=0x0000008b class_extra=0x00000000 window_extra=0x00000008 proc=0x00000001 instance=0x00000000 icon=0x00000000 cursor=0x00007f00 background=0x00000000 menu=0x00000000 name=0x00000001
+  module ComboBox found=0x00000001 error=0x000004d2
+    style=0x0000008b class_extra=0x00000000 window_extra=0x00000008 proc=0x00000001 instance=0x00000001 icon=0x00000000 cursor=0x00007f00 background=0x00000000 menu=0x00000000 name=0x00000001
+  null ComboBox found=0x00000001 error=0x000004d2
+    style=0x0000008b class_extra=0x00000000 window_extra=0x00000008 proc=0x00000001 instance=0x00000000 icon=0x00000000 cursor=0x00007f00 background=0x00000000 menu=0x00000000 name=0x00000001
+  module Edit found=0x00000001 error=0x000004d2
+    style=0x00000088 class_extra=0x00000000 window_extra=0x00000008 proc=0x00000001 instance=0x00000001 icon=0x00000000 cursor=0x00007f01 background=0x00000000 menu=0x00000000 name=0x00000001
+  null Edit found=0x00000001 error=0x000004d2
+    style=0x00000088 class_extra=0x00000000 window_extra=0x00000008 proc=0x00000001 instance=0x00000000 icon=0x00000000 cursor=0x00007f01 background=0x00000000 menu=0x00000000 name=0x00000001
+  module ListBox found=0x00000001 error=0x000004d2
+    style=0x00000088 class_extra=0x00000000 window_extra=0x00000008 proc=0x00000001 instance=0x00000001 icon=0x00000000 cursor=0x00007f00 background=0x00000000 menu=0x00000000 name=0x00000001
+  null ListBox found=0x00000001 error=0x000004d2
+    style=0x00000088 class_extra=0x00000000 window_extra=0x00000008 proc=0x00000001 instance=0x00000000 icon=0x00000000 cursor=0x00007f00 background=0x00000000 menu=0x00000000 name=0x00000001
+  module ScrollBar found=0x00000001 error=0x000004d2
+    style=0x00000088 class_extra=0x00000000 window_extra=0x00000050 proc=0x00000001 instance=0x00000001 icon=0x00000000 cursor=0x00007f00 background=0x00000000 menu=0x00000000 name=0x00000001
+  null ScrollBar found=0x00000001 error=0x000004d2
+    style=0x00000088 class_extra=0x00000000 window_extra=0x00000050 proc=0x00000001 instance=0x00000000 icon=0x00000000 cursor=0x00007f00 background=0x00000000 menu=0x00000000 name=0x00000001
+  module Static found=0x00000001 error=0x000004d2
+    style=0x00000088 class_extra=0x00000000 window_extra=0x00000008 proc=0x00000001 instance=0x00000001 icon=0x00000000 cursor=0x00007f00 background=0x00000000 menu=0x00000000 name=0x00000001
+  null Static found=0x00000001 error=0x000004d2
+    style=0x00000088 class_extra=0x00000000 window_extra=0x00000008 proc=0x00000001 instance=0x00000000 icon=0x00000000 cursor=0x00007f00 background=0x00000000 menu=0x00000000 name=0x00000001
+  module SakeNoClass found=0x00000000 error=0x00000583
+    untouched
+  null SakeNoClass found=0x00000000 error=0x00000583
+    untouched
+class=0x00000001
+parent=0x00000001
+create SysTabControl32
+  info=0x00000001
+  registered=0x00000001
+  error=0x000004d2
+   > msg=0x00000081 wparam=0x00000000
+   < msg=0x00000081 answer=0x00000001
+   > msg=0x00000083 wparam=0x00000000
+   < msg=0x00000083 answer=0x00000000
+   > msg=0x00000001 wparam=0x00000000
+   > msg=0x0000007c wparam=0xfffffff0
+   < msg=0x0000007c answer=0x00000000
+   > msg=0x0000007d wparam=0xfffffff0
+   < msg=0x0000007d answer=0x00000000
+   < msg=0x00000001 answer=0x00000000
+   > msg=0x00000005 wparam=0x00000000
+   < msg=0x00000005 answer=0x00000000
+   > msg=0x00000003 wparam=0x00000000
+   < msg=0x00000003 answer=0x00000000
+  child=0x00000001
+  error=0x00000000
+  style=0x46010000
+  ex_style=0x00000000
+  user_data=0x00000000
+   > msg=0x0000130b wparam=0x00000000
+   < msg=0x0000130b answer=0xffffffff
+   > msg=0x00000090 wparam=0x00000000
+   < msg=0x00000090 answer=0x00000000
+   > msg=0x00000002 wparam=0x00000000
+   < msg=0x00000002 answer=0x00000000
+   > msg=0x00000082 wparam=0x00000000
+   < msg=0x00000082 answer=0x00000000
+  destroyed=0x00000001
+parent.destroyed=0x00000001
+sysclass: exit

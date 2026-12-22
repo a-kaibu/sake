@@ -8,7 +8,7 @@ use std::num::NonZeroU32;
 /// 画素の色の並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum PixelFormat {
+pub(in crate::win::gdiplus) enum PixelFormat {
     /// 決まっていない (0)。呼び元の画素を使う絵だけに使え、画素の大きさが無い。
     Undefined,
     /// パレットの番号、1 ビット。
@@ -114,7 +114,7 @@ impl PixelFormat {
     ///
     /// 篩型で絞らない: 番号の一部を取り出すだけで、64 以下なのは Kani が全ての並びで確かめる
     #[flux_rs::spec(fn(PixelFormat) -> u32)]
-    pub(super) const fn bits(self) -> u32 {
+    pub(in crate::win::gdiplus) const fn bits(self) -> u32 {
         self.code() >> 8 & 0xff
     }
 
@@ -122,7 +122,7 @@ impl PixelFormat {
     ///
     /// # 契約
     /// - 後: 番号の、パレットの印 (PixelFormatIndexed) が立っていれば真 @kani(gdiplus_pixel_formats)
-    pub(super) const fn indexed(self) -> bool {
+    pub(in crate::win::gdiplus) const fn indexed(self) -> bool {
         matches!(self, PixelFormat::Index1 | PixelFormat::Index4 | PixelFormat::Index8)
     }
 
@@ -166,6 +166,14 @@ impl PixelFormat {
             | PixelFormat::Pargb64
             | PixelFormat::Cmyk32 => NonZeroU32::MIN,
         }
+    }
+
+    /// 描く先にできる並びか。
+    ///
+    /// # 契約
+    /// - 後: 灰色・四色・不透明度 1 ビットの色・決まっていない並びなら偽 @test(sake::guests gdipgfx::the_default_host_matches_windows)
+    pub(in crate::win::gdiplus) const fn paints(self) -> bool {
+        !matches!(self, PixelFormat::Gray16 | PixelFormat::Cmyk32 | PixelFormat::Argb1555 | PixelFormat::Undefined)
     }
 
     /// 他の並びとの間で貸し出せるか。

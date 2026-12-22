@@ -7,6 +7,7 @@ name: nightly
 # - map・maps: どの試験と証明がどの関数を通るかの表を作り直す (PR が走らせる試験と証明を選ぶ)。
 # - plan・mutants_diff: 前回成功した run から main に入った差分の行の変異。一日の上限を超えれば日ごとに違う組を当てる。
 # - records: 80386 の実モードの記録の全て (PR では標本だけ) と sake-cpu のセグメントのある実行の比較。
+# - sail: 任意の 64 ビットの命令の実行を、x86 の形式意味論 (sail-x86) の模型と比べる。
 # - report: 落ちたら Issue にし、直ったら閉じる。
 on:
   schedule:
@@ -187,9 +188,32 @@ jobs:
           SST_RECORDS: ${{ github.workspace }}/target/sst/full
         run: cargo test --release --locked --manifest-path checks/sst/Cargo.toml
 
+  sail:
+    # sake-x64 を x86 の形式意味論 sail-x86 の模型と比べる (scripts/ci/sail-x86.sh)。模型を作るのに約 10 分かかるので残しておく。
+    name: sail x86
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: sail
+          workspaces: checks/x86-oracle
+          cache-on-failure: true
+      - name: GMP
+        run: scripts/ci/apt.sh /usr/include/x86_64-linux-gnu/gmp.h libgmp-dev
+      - name: 形式意味論の模型
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: checks/sail-x86/target
+          key: sail-x86-${{ hashFiles('scripts/ci/sail-x86.sh', 'checks/sail-x86/**') }}
+      - name: 模型との比較
+        run: scripts/ci/sail-x86.sh
+
   report:
     name: report
-    needs: [checks, map, maps, plan, mutants_diff, records]
+    needs: [checks, map, maps, plan, mutants_diff, records, sail]
     if: "!cancelled()"
     runs-on: ubuntu-24.04
     timeout-minutes: 5

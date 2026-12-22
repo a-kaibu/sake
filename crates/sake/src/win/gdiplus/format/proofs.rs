@@ -1,7 +1,7 @@
 //! 文字の並べ方の番号とタブの位置の、全ての値についての性質。
 
 use super::rules::{Format, numbered};
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 /// 受け取るのは最大までの番号だけで、番号は変わらない。

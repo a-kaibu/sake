@@ -101,6 +101,17 @@ fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
     None
 }
 
+/// システムのカーソル LoadCursorA(NULL, `id`) の共有のハンドル (無い番号なら 0)。
+///
+/// # 契約
+/// - 後: LoadCursorA(NULL, `id`) の返すハンドル @test(sake::guests setcurdef::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) fn system_cursor(id: u32) -> u32 {
+    handle_of(Kind::Cursor, id).map_or(0, |handle| handle.0)
+}
+
 /// 共有のハンドルの種類。
 ///
 /// # 契約
@@ -124,16 +135,6 @@ fn shared_kind(handle: Hcursor) -> Option<Kind> {
 #[must_use]
 pub fn is_shared_cursor(handle: Hcursor) -> bool {
     shared_kind(handle) == Some(Kind::Cursor)
-}
-
-/// 共有のカーソル `cursor` のハンドル。
-///
-/// # 契約
-/// - 拒む: 共有のハンドルの並びに無ければ `None`
-/// - 後: LoadCursorA(NULL, 番号) の返すハンドル @test(sake::guests classcursor::the_default_host_matches_windows)
-#[must_use]
-pub fn shared_cursor(cursor: super::cursor::Shared) -> Option<Hcursor> {
-    handle_of(Kind::Cursor, cursor.number())
 }
 
 /// アプリケーションの絵 (LoadIconA(NULL, IDI_APPLICATION)) の共有のハンドル。
@@ -185,7 +186,7 @@ fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, kind: Kind, module: u32
         return match (resources.is_some(), kind) {
             (false, Kind::Icon | Kind::Cursor) => ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0),
             (true, Kind::Cursor) => super::rescursor::load(ctx, encoding, api, module, name),
-            (true, Kind::Icon) => super::rescursor::load_icon(ctx, encoding, api, module, name),
+            (true, Kind::Icon) => super::rescursor::load_icon(ctx, encoding, api, (module, name), super::cursor::IconSize::Default),
         };
     }
     if name > u32::from(u16::MAX) {

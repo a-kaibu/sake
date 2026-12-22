@@ -29,6 +29,8 @@ use crate::win::abi::{self, Guest};
 use kome::ThreadId;
 
 use crate::win::gdi32::api::dc_ref_of;
+use crate::win::kernel32::codepage::wide;
+use crate::win::kernel32::ctype::upper;
 use crate::end::End;
 use crate::run::CodePage;
 use crate::win::api::{Api, api, unsupported};
@@ -307,6 +309,17 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
         }
     }
     None
+}
+
+/// 932 の測った列挙に名前 `want` (LCMAP_UPPERCASE の写しの UTF-16) の書体が有るか。
+///
+/// # 契約
+/// - 後: `FONT_ROWS_932` の書体の名前のどれかの写しと同じなら真 @test(names_on_the_japanese_machine_keep_their_own_face)
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[u16]) -> bool)]
+pub(super) fn lists(want: &[u16]) -> bool {
+    FONT_ROWS_932.iter().any(|row| wide(row.face, CodePage::Japanese).is_some_and(|units| units.into_iter().map(upper).eq(want.iter().copied())))
 }
 
 /// # 契約

@@ -11,7 +11,6 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::seq::{Done, Send, Step};
@@ -112,7 +111,7 @@ pub(super) struct NotSibling;
 /// 親の語 (GetWindowLongA の GWL_HWNDPARENT の答え)。
 ///
 /// # 契約
-/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (guest/ownedpop.golden の long_parent、dlgowner.golden の parent・hwndparent)、どちらも無ければ 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @kani(user_family_long_words)
+/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (guest/ownedpop.golden の long_parent、guest/dlgowner.golden の parent・hwndparent)、どちらも無ければ 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_long_words)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
@@ -471,17 +470,22 @@ fn get_class_name_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
+    let full = if encoding == Encoding::Wide && super::imewnd::is_own(ctx, hwnd)? {
+        super::imewnd::CLASS
+    } else {
+        let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
+            Ok(window) => window,
+            Err(reply) => return Ok(reply),
+        };
+        let atom = window.atom;
+        let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
+        if class.encoding != encoding {
+            return Err(unsupported(api, User32Case::WideClassName));
+        }
+        &class.name
     };
-    let atom = window.atom;
-    let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
-    if class.encoding != encoding {
-        return Err(unsupported(api, User32Case::WideClassName));
-    }
     let room = size.checked_sub(1).ok_or(unsupported(api, User32Case::ZeroSizeBuffer))?;
-    let name = clipped_name(&class.name, usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
+    let name = clipped_name(full, usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
     let count = u32::try_from(name.len().saturating_sub(1)).map_err(|_| state("写した長さが 32 ビットを超えた"))?;
     let bytes = match encoding {
         Encoding::Ansi => name,
@@ -528,9 +532,8 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (u3
     if count > POINTS_LIMIT {
         return Err(unsupported("MapWindowPoints", User32Case::TooManyPoints));
     }
-    let (Some(start), Some(end)) = (origin(ctx.dll(), from), origin(ctx.dll(), to)) else {
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
-    };
+    let Some(start) = origin(ctx.dll(), from) else { return super::imewnd::missing(ctx, from, 0) };
+    let Some(end) = origin(ctx.dll(), to) else { return super::imewnd::missing(ctx, to, 0) };
     let dx = start.0.wrapping_sub(end.0);
     let dy = start.1.wrapping_sub(end.1);
     let mut bytes = vec![0u8; crate::guest::host_len(count.saturating_mul(8))];

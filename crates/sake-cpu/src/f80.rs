@@ -74,6 +74,30 @@ impl Exceptions {
         Exceptions(bits & 0x3F)
     }
 
+    /// DE を除いた例外。FST・FIST は非正規化数を知らせない (Intel SDM の例外の表に #D が無い。実機で確かめた)。
+    ///
+    /// # 契約
+    /// - 後: DE だけを除いた並び @test(exception_bits_and_fields_read_back_what_was_written)
+    #[must_use]
+    pub const fn without_denormal(self) -> Exceptions {
+        Exceptions(self.0 & !Exceptions::DENORMAL.0)
+    }
+
+    /// 値を浮動小数点の形でメモリへ書く変換 (FST m32・m64) が、制御語 `control` のもとで起こす例外。`denormal` は、結果が 0 でない
+    /// 非正規化数か。下位桁あふれは、隠していなければ不正確でなくても起きる (Intel SDM 8.5.5)。
+    ///
+    /// # 契約
+    /// - 前: 変換の例外と `denormal` は、同じ変換のもの @caller
+    /// - 後: DE を除き、下位桁あふれを隠していなければ、非正規化数の結果に下位桁あふれを足した並び @test(x87_unmasked_exceptions_match_the_real_cpu) @test(sake-wasm::differential float::an_exact_tiny_store_is_refused_only_while_underflow_is_unmasked)
+    ///
+    /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, bool, u16) -> Exceptions)]
+    pub const fn storing(self, denormal: bool, control: u16) -> Exceptions {
+        let raised = self.without_denormal();
+        if denormal && control & Exceptions::UNDERFLOW.0 == 0 { raised.with(Exceptions::UNDERFLOW) } else { raised }
+    }
+
     /// 両方の例外。
     ///
     /// # 契約
@@ -254,6 +278,19 @@ impl Rounded {
     /// - 後: 値・切り上げ・ずらした値は同じで、例外に `raised` を加えたもの
     const fn also(self, raised: Exceptions) -> Rounded {
         Rounded { value: self.value, raised: self.raised.with(raised), up: self.up, wrapped: self.wrapped }
+    }
+
+    /// 制御語 `control` のもとで起きる例外。
+    ///
+    /// # 契約
+    /// - 後: 起きた例外。結果が小さすぎて `control` が下位桁あふれを隠していなければ、正確でも下位桁あふれを足す (隠していれば、正確な小さすぎる結果は例外を起こさない) @test(an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked)
+    ///
+    /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Rounded, u16) -> Exceptions)]
+    pub const fn raised_under(self, control: u16) -> Exceptions {
+        let tiny = self.wrapped.is_some() && !self.raised.contains(Exceptions::OVERFLOW);
+        if tiny && control & Exceptions::UNDERFLOW.bits() == 0 { self.raised.with(Exceptions::UNDERFLOW) } else { self.raised }
     }
 }
 

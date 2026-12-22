@@ -1,14 +1,15 @@
 //! GDI+ の絵 (GpImage・GpBitmap) を作る関数と、その値を読む関数。確保に失敗したときの他は、どの関数も最後のエラーを変えない
 //! (guest/gdipbmp.golden)。
 
-mod convert;
-mod format;
+pub(super) mod convert;
+pub(super) mod format;
 pub(super) mod lock;
-mod palette;
+pub(super) mod palette;
 pub(super) mod part;
 pub(super) mod pixel;
 pub(super) mod sheet;
-mod turn;
+pub(super) mod section;
+pub(super) mod turn;
 
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -48,7 +49,7 @@ const MOST_COLORS: u32 = 256;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Image {
     /// 画素の番号 ([`sheet`])。
-    sheet: u32,
+    pub(in crate::win::gdiplus) sheet: u32,
 }
 
 /// `image` と同じ画素を分け合う絵を一つ増やす。
@@ -60,6 +61,20 @@ pub(in crate::win) struct Image {
 /// - 失敗: 何も変えない
 pub(super) fn share_image(ctx: &mut Ctx<'_, '_, Gdiplus>, image: Image) -> Result<(), End> {
     sheet::share_sheet(ctx, image.sheet)
+}
+
+/// ポインタ `handle` の絵に描けるか。
+///
+/// # 契約
+/// - 拒む: [`sheet::held_sheet`] の拒むもの
+/// - 後: NULL なら InvalidParameter、他は [`PixelFormat::paints`] @test(sake::guests gdipgfx::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ポインタはゲストの値でどの値でも
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, u32) -> Result<Result<bool, Status>, End>)]
+pub(super) fn paintable(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<bool, Status>, End> {
+    Ok(sheet::held_sheet(ctx, api, handle)?.map(|sheet| sheet.plane.format.paints()))
 }
 
 /// `image` を捨てる。

@@ -5,7 +5,7 @@
 //! SSE3 以降の命令は扱わない。
 
 use crate::ieee::Size;
-use crate::inst::sse::{Binary, Bits, Convert, Count, Float, Half, Int, Lane, Lanes, Mix, Shift, Shuffle, Sse, Way, Xmm};
+use crate::inst::sse::{Binary, Bits, Convert, Count, Float, Half, Int, Lane, Lanes, Mix, Predicate, Shift, Shuffle, Sse, Way, Xmm};
 use crate::inst::{MemRef, Op, Rep};
 use crate::state::{Reg, RegBits, RegRef, Width};
 
@@ -121,8 +121,8 @@ pub fn binary(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8) -> Result<Opt
         (0x59, _) => Binary::Float(Float::Mul, lanes),
         (0x5A, Mandatory::None) => Binary::Convert(Convert::Packed(Size::Single)),
         (0x5A, Mandatory::Op) => Binary::Convert(Convert::Packed(Size::Double)),
-        (0x5A, Mandatory::Rep) => Binary::Convert(Convert::Scalar(Size::Single)),
-        (0x5A, Mandatory::Repne) => Binary::Convert(Convert::Scalar(Size::Double)),
+        (0x5A, Mandatory::Rep) => Binary::Resize(Size::Single),
+        (0x5A, Mandatory::Repne) => Binary::Resize(Size::Double),
         (0x5B, Mandatory::None) => Binary::Convert(Convert::IntsToSingles),
         (0x5B, Mandatory::Op) => Binary::Convert(Convert::SinglesToInts(false)),
         (0x5B, Mandatory::Rep) => Binary::Convert(Convert::SinglesToInts(true)),
@@ -133,7 +133,7 @@ pub fn binary(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8) -> Result<Opt
         (0x70, Mandatory::Op) => Binary::Shuffle(Shuffle::Dwords, cur.u8()?),
         (0x70, Mandatory::Rep) => Binary::Shuffle(Shuffle::HighWords, cur.u8()?),
         (0x70, Mandatory::Repne) => Binary::Shuffle(Shuffle::LowWords, cur.u8()?),
-        (0xC2, _) => Binary::Compare(cur.u8()? & 7, lanes),
+        (0xC2, _) => Binary::Float(Float::Compare(Predicate::from_imm(cur.u8()?)), lanes),
         (0xC6, Mandatory::None) => Binary::Shuffle(Shuffle::Singles, cur.u8()?),
         (0xC6, Mandatory::Op) => Binary::Shuffle(Shuffle::Doubles, cur.u8()?),
         (0xE6, Mandatory::Op) => Binary::Convert(Convert::DoublesToInts(true)),

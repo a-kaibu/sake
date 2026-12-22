@@ -58,7 +58,7 @@ fn exposed(update: &Region, before: (u32, u32), now: (u32, u32)) -> Region {
 #[flux_rs::spec(fn(&mut Window, (u32, u32)))]
 pub(in crate::win::user32) fn grown(window: &mut Window, before: (u32, u32)) {
     let now = window.client.size();
-    window.canvas.widen(before, now);
+    window.canvas.reflow(before, now);
     window.update = exposed(&window.update, before, now);
     window.erase = true;
 }
@@ -66,8 +66,11 @@ pub(in crate::win::user32) fn grown(window: &mut Window, before: (u32, u32)) {
 /// 長方形の領域の矩形。
 ///
 /// # 契約
-/// - 後: 同じ四辺の矩形
-fn area(rect: Rect) -> Area {
+/// - 後: 同じ四辺の矩形 @test(sake::guests formmove::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 四辺はどの値でも (写すだけ)
+#[flux_rs::spec(fn(Rect) -> Area)]
+pub(super) fn area(rect: Rect) -> Area {
     Area { left: i64::from(rect.left), top: i64::from(rect.top), right: i64::from(rect.right), bottom: i64::from(rect.bottom) }
 }
 

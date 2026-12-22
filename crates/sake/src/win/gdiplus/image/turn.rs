@@ -66,7 +66,7 @@ fn spot(format: PixelFormat, index: u32) -> Option<Spot> {
 ///
 /// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn(PixelFormat, &[u8], u32) -> Option<u64>)]
-pub(super) fn pixel(format: PixelFormat, row: &[u8], index: u32) -> Option<u64> {
+pub(in crate::win::gdiplus) fn pixel(format: PixelFormat, row: &[u8], index: u32) -> Option<u64> {
     let Spot { at, bytes, shift, mask } = spot(format, index)?;
     let mut value = [0; 8];
     for (to, from) in value.iter_mut().zip(row.get(at..at.checked_add(bytes)?)?) {
@@ -85,12 +85,23 @@ pub(super) fn pixel(format: PixelFormat, row: &[u8], index: u32) -> Option<u64> 
 ///
 /// 篩型で絞らない: 位置と値はどの値でも
 #[flux_rs::spec(fn(PixelFormat, &mut [u8], u32, u64) -> Option<()>)]
-pub(super) fn set_pixel(format: PixelFormat, row: &mut [u8], index: u32, value: u64) -> Option<()> {
+pub(in crate::win::gdiplus) fn set_pixel(format: PixelFormat, row: &mut [u8], index: u32, value: u64) -> Option<()> {
     let Spot { at, bytes, shift, mask } = spot(format, index)?;
     for (to, from) in row.get_mut(at..at.checked_add(bytes)?)?.iter_mut().zip(value.to_le_bytes()) {
         *to = *to & !mask.checked_shl(shift)? | (from & mask).checked_shl(shift)?;
     }
     Some(())
+}
+
+/// パレット `palette` の色の並び `from` の画素を、パレットの無い並び `to` で読めるか。
+///
+/// # 契約
+/// - 後: [`convert::turned`] が読む変換を持てば真 @test(sake::guests gdiphbm::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(PixelFormat, (PixelFormat, &Palette)) -> bool)]
+pub(super) fn reads_as(to: PixelFormat, from: (PixelFormat, &Palette)) -> bool {
+    convert::turned(Way::Read, from, to, 0, |_| None).is_some()
 }
 
 /// `from` の画素を、幅と高さが `size` の長方形だけ `to` へ写す。
