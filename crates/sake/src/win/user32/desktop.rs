@@ -90,6 +90,7 @@ impl User {
         User {
             local: super::Local::default(),
             messages: BTreeMap::new(),
+            clipboard: super::clipboard::board::Board::default(),
             windows: BTreeMap::new(),
             queues: super::Queues::default(),
             msgwaits: BTreeMap::new(),
