@@ -13,7 +13,7 @@ IMPORT char *WINAPI StrStrIA(const char *text, const char *wanted);
 IMPORT char *WINAPI StrRStrIA(const char *text, const char *last, const char *wanted);
 IMPORT DWORD WINAPI CharUpperBuffW(unsigned short *text, DWORD count);
 IMPORT DWORD WINAPI CharUpperBuffA(char *text, DWORD count);
-IMPORT BOOL WINAPI IsDBCSLeadByte(BYTE byte);
+IMPORT BOOL WINAPI IsDBCSLeadByte(unsigned char byte);
 
 static unsigned short all_w[65536];
 static unsigned short upper_w[65536];
@@ -99,13 +99,13 @@ void entry(void) {
     clear();
     n = 0;
     for (i = 1; i < 256u; i++) {
-        if (!IsDBCSLeadByte((BYTE)i)) {
+        if (!IsDBCSLeadByte((unsigned char)i)) {
             start_a[i] = n;
             all_a[n++] = (char)i;
         }
     }
     for (i = 0x100u; i < 65536u; i++) {
-        if (IsDBCSLeadByte((BYTE)(i >> 8)) && (i & 0xFFu) >= 0x40u && (i & 0xFFu) <= 0xFCu && (i & 0xFFu) != 0x7Fu) {
+        if (IsDBCSLeadByte((unsigned char)(i >> 8)) && (i & 0xFFu) >= 0x40u && (i & 0xFFu) <= 0xFCu && (i & 0xFFu) != 0x7Fu) {
             start_a[i] = n;
             all_a[n++] = (char)(i >> 8);
             all_a[n++] = (char)i;
@@ -122,7 +122,7 @@ void entry(void) {
         up[0] = (char)(wide ? i >> 8 : i);
         up[1] = (char)(wide ? i : 0);
         CharUpperBuffA(up, wide ? 2u : 1u);
-        key = wide ? ((DWORD)(BYTE)up[0] << 8 | (BYTE)up[1]) : (DWORD)(BYTE)up[0];
+        key = wide ? ((DWORD)(unsigned char)up[0] << 8 | (unsigned char)up[1]) : (DWORD)(unsigned char)up[0];
         upper_w[i] = (unsigned short)key;
         group(key, start_a[i]);
     }
