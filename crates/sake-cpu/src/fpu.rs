@@ -485,7 +485,7 @@ impl Fpu {
     /// # 契約
     /// - 後: TOP が 0 @test(mmx_store_faults_keep_the_measured_transition)
     /// - 変える: self.top
-    pub(crate) const fn clear_top(&mut self) {
+    pub const fn clear_top(&mut self) {
         self.top = 0;
     }
 

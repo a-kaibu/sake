@@ -254,6 +254,12 @@ impl Windows {
                 let value = user32::sent::answered(&mut self.user32, env, thread)?;
                 self.resume(env, thread, frame, value)
             }
+            Pending::StepReply => {
+                let value = user32::sent::answered(&mut self.user32, env, thread)?;
+                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
+                let reply = user32::seq::returned(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, value, &[])?;
+                self.reply(env, thread, frame, reply)
+            }
             Pending::MsgWait => {
                 let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
                 let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, outcome)?;
@@ -327,6 +333,7 @@ impl Windows {
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
@@ -377,7 +384,8 @@ impl Windows {
             if let Direction::Resize { len } = direction
                 && error.is_none()
             {
-                self.core.files.resize(key, len);
+                let written = self.core.files.resize(key, len);
+                super::kernel32::notify::written(&mut self.core, env, written)?;
             }
             self.core.files.end(key, u64::from(done), matches!(direction, Direction::Write), env.host);
         }
@@ -415,12 +423,12 @@ impl Windows {
                 Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
                 Whole::Library => {}
                 Whole::Movie => self.winmm.movies.forget_read(io),
+                Whole::CursorFile => {}
                 Whole::VersionInfo => drop(self.version.reads.remove(&io)),
                 Whole::Image => drop(self.kernel32.launches.remove(&io)),
             }
             if answer.is_none() {
-                self.core.files.end(file, 0, false, env.host);
-                self.core.files.close(file, env.host);
+                self.core.files.finish_reading(file, 0, env.host);
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {

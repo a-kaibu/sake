@@ -59,6 +59,12 @@
   音量を変えると、値が同じでも線 1 から 6 の知らせが何周も届き、数と順は音の装置の側の都合で変わる (sake は知らせるミキサーの値の変更を止める)
 - mixerGetControlDetailsA は MIXER_OBJECTF_HMIXER を付けても付けなくても同じ値を返す
 
+## 一次バッファと協調レベル (guest/dsprimary.golden、808、2026-12-21、体験版 a3fd)
+
+- SetFormat は、協調レベルを据えていないか 1 なら DSERR_PRIOLEVELNEEDED (0x88780046)、2 と 3 なら DS_OK。
+- Lock は 0 から 3 のどのレベルでも、大きさが範囲の外でも 0 でも DSERR_PRIOLEVELNEEDED で、四つの出力は 0。
+- Play はループしないと E_INVALIDARG、ループすれば DS_OK で GetStatus は 5。Restore と Stop は DS_OK。
+
 ## 序数 (guest/dsoundord.golden、808、2026-12-21、体験版 113f)
 
 - 序数 1 は DirectSoundCreate、2 は DirectSoundEnumerateA、11 は DirectSoundCreate8。

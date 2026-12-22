@@ -14,7 +14,7 @@ pub(crate) mod attrs;
 pub mod device;
 pub(crate) mod control;
 pub(in crate::win) mod draw;
-pub(crate) use self::draw::erase_background;
+pub(crate) use self::draw::{ClassBrush, erase_background};
 pub mod object;
 pub(in crate::win) mod packed;
 pub mod palette;

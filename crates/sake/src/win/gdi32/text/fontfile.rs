@@ -18,7 +18,7 @@ mod proofs;
 use kome::{IoId, IoOutcome};
 
 use crate::end::End;
-use crate::host::HostPath;
+use crate::host::FoldedPath;
 use crate::svc::files::FileKey;
 use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::cases::Gdi32Case;
@@ -26,7 +26,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::needs::font_path;
-use crate::win::kernel32::file::{Started, Unstarted, read_whole, whole_bytes};
+use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
 use crate::win::kernel32::folders::Chars;
 use crate::win::{Answered, Pending, Reply, Whole, state};
 
@@ -49,7 +49,7 @@ pub struct FontRead {
     /// 関数の名前。
     api: &'static str,
     /// 読んでいるファイルの道筋 (外すときに比べる)。
-    path: HostPath,
+    path: FoldedPath,
 }
 
 /// Windows で測った旗 (0 と FR_PRIVATE) と NULL の予約の組か。
@@ -83,7 +83,7 @@ fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, f
         Ok(path) => path,
         Err(reply) => return Ok(reply),
     };
-    match read_whole(ctx, &path)? {
+    match read_whole(ctx, &path, Writers::Allowed)? {
         Ok(Started::Missing) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
         Ok(Started::Reading(io, file)) if flags == FR_PRIVATE => {
             ctx.dll_mut().font_reads.insert(io, FontRead { api, path: path.folded() });
@@ -115,8 +115,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKe
     let count = face_count(&ttf);
     ctx.dll_mut().register(Source::File(read.path), ttf);
     let (_, core, env) = ctx.parts();
-    core.files.end(file, expected, false, env.host);
-    core.files.close(file, env.host);
+    core.files.finish_reading(file, expected, env.host);
     Ok(Answered { value: count, error: WinError::FILE_NOT_FOUND })
 }
 

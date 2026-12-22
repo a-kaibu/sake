@@ -258,17 +258,6 @@ fn measured_stem(stem: &str) -> bool {
 /// 名前で読み込んだとき、Windows が覚えるパスのディレクトリの綴りが SYSTEM32 の DLL (KnownDLLs に無い DLL、guest/loadusp.golden)。
 const SEARCHED: [&str; 1] = ["usp10"];
 
-/// 名前だけで初めて読み込んでも最後のエラーの変わらない表の DLL か (guest/loadusp.golden の bare)。
-///
-/// # 契約
-/// - 後: usp10 なら真 @test(sake::guests loadusp::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::sig(fn(&str) -> bool)]
-pub(super) fn keeps_error_by_name(stem: &str) -> bool {
-    stem == "usp10"
-}
-
 /// 名前で読み込んだ DLL の、Windows が覚えているパス。
 ///
 /// # 契約

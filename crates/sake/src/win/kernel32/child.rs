@@ -32,7 +32,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::{STILL_ACTIVE, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::file::{Started, Unstarted, read_whole};
+use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::win::{Pending, Reply, Whole, state};
 
@@ -114,7 +114,7 @@ impl Answer {
 /// 篩型で絞らない: コマンド行はどの長さでも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &HostPath, Option<&[u16]>, Answer, bool) -> Result<Option<Reply>, End>)]
 pub(in crate::win) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, command: Option<&[u16]>, answer: Answer, elevated: bool) -> Result<Option<Reply>, End> {
-    match read_whole(ctx, path)? {
+    match read_whole(ctx, path, Writers::Allowed)? {
         // 無いファイルと無いディレクトリは次の候補を探す。
         Ok(Started::Missing) | Err(Unstarted::NoDirectory) => Ok(None),
         Ok(Started::Reading(io, file)) => {
@@ -402,6 +402,7 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u
             | Object::Event(_)
             | Object::Thread(_)
             | Object::Mutex(_)
+            | Object::Change(_)
             | Object::Semaphore(_)
             | Object::Timer(_)
             | Object::ChildThread(_)

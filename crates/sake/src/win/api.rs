@@ -14,6 +14,7 @@ use super::abi::{self, Guest};
 use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
 use crate::win::cases::Case;
+use crate::win::error::WinError;
 use crate::guest::Va;
 
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
@@ -86,13 +87,15 @@ pub enum Dll {
     D3d9,
     /// 音の圧縮の管理。
     Msacm32,
+    /// 端末のセッション。
+    Wtsapi32,
     /// 視覚のテーマ。
     Uxtheme,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 24] = [Dll::Advapi32, Dll::Comctl32, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 25] = [Dll::Advapi32, Dll::Comctl32, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -124,6 +127,7 @@ impl Dll {
             Dll::Usp10 => "usp10",
             Dll::D3d9 => "d3d9",
             Dll::Msacm32 => "msacm32",
+            Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
         }
     }
@@ -162,6 +166,23 @@ impl Dll {
             Dll::D3d9 => &super::d3d9::TABLES,
             Dll::Msacm32 => &super::msacm32::TABLES,
             Dll::Uxtheme => &super::uxtheme::TABLES,
+            Dll::Wtsapi32 => &super::wtsapi32::TABLES,
+        }
+    }
+
+    /// 読み込んでいないこの DLL を名前だけで読み込んだ後の最後のエラー (変わらなければ `None`)。Windows の wtsapi32 は初期化の途中で
+    /// ERROR_FILE_NOT_FOUND を残し (guest/wtsnotif.golden の load.error)、usp10 は変えず (guest/loadusp.golden の bare)、他は 0
+    /// (guest/dynamic.golden)。
+    ///
+    /// # 契約
+    /// - 後: usp10 は `None`、wtsapi32 は ERROR_FILE_NOT_FOUND、他は ERROR_SUCCESS @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn error_after_load(self) -> Option<WinError> {
+        match self {
+            Dll::Usp10 => None,
+            Dll::Wtsapi32 => Some(WinError::FILE_NOT_FOUND),
+            Dll::Advapi32 | Dll::Comctl32 | Dll::D3d9 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
+            | Dll::Oleaut32 | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => Some(WinError::SUCCESS),
         }
     }
 

@@ -8,7 +8,7 @@ use kome::{Deadline, Duration, Instant, Interruptible, IoId, IoOutcome, ObjectId
 
 use crate::end::{End, or_limit};
 use crate::guest::Va;
-use crate::host::{HostPath, Output, Sound, SoundFormat, SoundStream};
+use crate::host::{FoldedPath, Output, Sound, SoundFormat, SoundStream};
 use crate::svc::files::FileKey;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::cases::WinmmCase;
@@ -147,7 +147,7 @@ struct Stage {
 #[derive(Debug)]
 struct Player {
     /// 開いたファイル。
-    path: HostPath,
+    path: FoldedPath,
     /// 頭から再生する動画 (巻き戻すときに写す)。
     start: Movie,
     /// 再生の途中の動画。
@@ -163,7 +163,7 @@ struct Player {
 /// 読み込み中の動画のファイル。
 #[derive(Clone, Debug)]
 pub(in crate::win) struct MovieRead {
-    path: HostPath,
+    path: FoldedPath,
     /// 装置の番号を書く所。
     answer: Va,
 }
@@ -458,8 +458,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Winmm>, io: IoId, file: File
     let start = Movie::open(bytes).map_err(|_| unsupported(API, WinmmCase::BrokenMovie))?;
     write_device(ctx, read.answer)?;
     let (winmm, core, env) = ctx.parts();
-    core.files.end(file, expected, false, env.host);
-    core.files.close(file, env.host);
+    core.files.finish_reading(file, expected, env.host);
     let motion = Motion::Stopped { at: Duration::from_nanos(0) };
     winmm.movies.player = Some(Player { path: read.path, movie: start.clone(), start, motion, notify: None, stage: None, sounding: false });
     let first = !std::mem::replace(&mut winmm.mci.used, true);

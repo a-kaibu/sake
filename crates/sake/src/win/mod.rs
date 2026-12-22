@@ -31,6 +31,7 @@ mod imm32;
 mod d3d9;
 mod msacm32;
 mod usp10;
+mod wtsapi32;
 mod uxtheme;
 mod shlwapi;
 pub mod shell32;
@@ -248,6 +249,9 @@ pub enum Pending {
     Timer,
     /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
     Reply,
+    /// 別のスレッドのウィンドウへ列の段が送ったメッセージの答えの待機 ([`user32::sent::send_step`])。解けると、答えを確かめて列の
+    /// 次の段へ進む。
+    StepReply,
     /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
     MsgWait,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
@@ -298,6 +302,8 @@ pub enum Whole {
     Library,
     /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
     Movie,
+    /// ファイルのカーソル (LoadCursorFromFileA)。
+    CursorFile,
     /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
     VersionInfo,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
@@ -393,6 +399,8 @@ pub struct Windows {
     msacm32: msacm32::Msacm32,
     /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
     usp10: usp10::Usp10,
+    /// wtsapi32 の状態 (セッションの通知の登録)。
+    wtsapi32: wtsapi32::Wtsapi32,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
     uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
@@ -420,6 +428,8 @@ pub struct Core {
     pub(in crate::win) gates: Vec<GateTarget>,
     pub(in crate::win) handles: Handles,
     pub(in crate::win) files: Files,
+    /// ディレクトリの変化の通知。
+    pub(in crate::win) watches: crate::svc::watches::Watches,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
     pub(in crate::win) patched_pages: BTreeSet<u32>,
     pub(in crate::win) threads: BTreeMap<ThreadId, ThreadState>,
@@ -615,6 +625,7 @@ impl Windows {
             d3d9: d3d9::D3d9::default(),
             msacm32: msacm32::Msacm32::default(),
             usp10: usp10::Usp10::default(),
+            wtsapi32: wtsapi32::Wtsapi32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32,

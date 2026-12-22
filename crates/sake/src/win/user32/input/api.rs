@@ -105,6 +105,9 @@ pub(super) fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd
 pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
     let at = ctx.at();
     let own = ctx.core().threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
+    if ctx.dll().desktop.activation.coming().is_some() {
+        return Err(unsupported(api, User32Case::ForegroundComing));
+    }
     let Some(active) = ctx.dll().desktop.activation.active() else { return Ok(OTHER_APP_THREAD) };
     let thread = ctx.dll().window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
     if thread == at.thread && active != hwnd {
@@ -325,7 +328,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
         FramedCall::Front => Place::Front,
         FramedCall::Behind => Place::Behind,
     };
-    if !ctx.dll().desktop.activation.focused() || ctx.dll().desktop.activation.active().is_some() {
+    if !ctx.dll().desktop.activation.other_app_front() {
         return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
     let menu_bar = window.menu.is_some();
@@ -424,8 +427,42 @@ pub(in crate::win::user32) fn empty_popup_steps(handle: Hwnd) -> Vec<Step> {
     framed_steps(handle, Place::Behind, Painted::Nothing)
 }
 
+/// 呼んだスレッドのウィンドウを前面にする形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Bring {
+    /// もう活性で前面: 何も送らない。
+    Already,
+    /// 活性だが前面でない: 前面にする列だけ。
+    Foreground,
+    /// 別のウィンドウが活性: 活性化の列。
+    Activate,
+}
+
+/// 見えるか `visible`、ホストのフォーカス `focused`、活性のウィンドウ `active` とそれが前面でないか `behind` から、`hwnd` を前面にする形。
+///
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無いときなら `End`
+/// - 拒む: 隠れたウィンドウ、他のアプリが前面、活性のウィンドウが無い、の順に見た最初の違い @kani(user_foreground_bring)
+/// - 後: `hwnd` が活性なら前面かどうかで [`Bring::Already`] か [`Bring::Foreground`]、他が活性なら [`Bring::Activate`] @test(the_sdlwindow_scenario_translated_matches_windows) @kani(user_foreground_bring)
+///
+/// 篩型で絞らない: 状態の組はどれでも (場合を分けるだけ)
+#[flux_rs::spec(fn(bool, bool, bool, Option<Hwnd>, Hwnd) -> Result<Bring, User32Case>)]
+const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<Hwnd>, hwnd: Hwnd) -> Result<Bring, User32Case> {
+    if !visible {
+        return Err(User32Case::HiddenWindow);
+    }
+    if !focused {
+        return Err(User32Case::ForegroundElsewhere);
+    }
+    match active {
+        None => Err(User32Case::NoActiveWindow),
+        Some(active) if active.0 != hwnd.0 => Ok(Bring::Activate),
+        Some(_) if behind => Ok(Bring::Foreground),
+        Some(_) => Ok(Bring::Already),
+    }
+}
+
+/// # 契約
+/// - 拒む: 別のスレッドのウィンドウの [`crate::win::user32::across::set_foreground`] の拒むもの、隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無いときなら `End`
 /// - 後: もう活性なら TRUE。他は前の活性を外し、活性化の列を始めて TRUE を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の活性を外した後で列を作る途中で止まる
@@ -436,24 +473,20 @@ pub(in crate::win::user32) fn empty_popup_steps(handle: Hwnd) -> Vec<Step> {
 pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetForegroundWindow";
+    let owner = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
+    if owner != at.thread {
+        return crate::win::user32::across::set_foreground(ctx, owner, Hwnd(hwnd));
+    }
     let window = own_window(ctx, API, hwnd)?;
-    if !window.visible {
-        return Err(unsupported(API, User32Case::HiddenWindow));
-    }
-    if !ctx.dll().desktop.activation.focused() {
-        return Err(unsupported(API, User32Case::ForegroundElsewhere));
-    }
     let handle = Hwnd(hwnd);
-    match ctx.dll().desktop.activation.active() {
-        Some(active) if active == handle && ctx.dll().desktop.activation.behind() => {
-            return seq::run(ctx, at.thread, foreground_steps(ctx.dll(), handle), Done::Value(TRUE));
-        }
-        Some(active) if active == handle => return Ok(Reply::Return(TRUE)),
-        Some(_) => {}
-        None => return Err(unsupported(API, User32Case::NoActiveWindow)),
+    let activation = &ctx.dll().desktop.activation;
+    match bring_case(window.visible, activation.focused(), activation.behind(), activation.active(), handle).map_err(|case| unsupported(API, case))? {
+        Bring::Foreground => return seq::run(ctx, at.thread, foreground_steps(ctx.dll(), handle), Done::Value(TRUE)),
+        Bring::Already => return Ok(Reply::Return(TRUE)),
+        Bring::Activate => {}
     }
     let previous = take_activation(ctx, API, handle)?;
-    let steps = activation_steps(ctx.dll(), handle, previous)?;
+    let steps = activation_steps(ctx.dll(), handle, previous, input::Raise::Moved)?;
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
@@ -486,12 +519,16 @@ pub(in crate::win::user32) fn foreground_steps(user: &User, hwnd: Hwnd) -> Vec<S
 pub(in crate::win::user32) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
 
 /// # 契約
-/// - 拒む: ホストのウィンドウがフォーカスを持たないなら `End`
-/// - 後: 活性のウィンドウ。それが無いか前面でなければ他のアプリのウィンドウ
+/// - 拒む: ホストのウィンドウがフォーカスを持たないか、別のスレッドのウィンドウが前面へ来る途中なら `End`
+/// - 後: 活性のウィンドウ。それが無いか前面でなければ他のアプリのウィンドウ @test(sake::guests otherwin::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(in crate::win::user32) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let activation = &ctx.dll().desktop.activation;
+    // 別のスレッドのウィンドウを前面にしてから、そのスレッドが活性にするまでの答えは測っていない。
+    if activation.coming().is_some() {
+        return Err(unsupported("GetForegroundWindow", User32Case::ForegroundComing));
+    }
     if !activation.focused() {
         return Err(unsupported("GetForegroundWindow", User32Case::OtherAppWindowForeground));
     }

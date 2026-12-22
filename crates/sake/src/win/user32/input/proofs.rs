@@ -18,7 +18,7 @@ fn user_mouse_aim() {
 }
 
 /// 前面と活性の変え方のどの三つの並びでも、前面は活性のウィンドウか無く、前面でない印は活性のウィンドウがあるときだけ立つ。
-/// 任意のハンドルと、五つの変え方から任意の三つ。
+/// 任意のハンドルと、七つの変え方から任意の三つ。
 #[kani::proof]
 #[kani::unwind(4)]
 fn user_activation_changes() {
@@ -45,6 +45,16 @@ fn user_activation_changes() {
                 activation.bring_front();
                 assert_eq!((activation.active(), activation.behind()), (before.active(), false));
             }
+            4 => {
+                activation.announce(hwnd);
+                assert_eq!((activation.active(), activation.behind()), (before.active(), before.behind()));
+                assert_eq!(activation.coming(), if before.active().is_none() { Some(hwnd) } else { None });
+            }
+            5 => {
+                activation.withdraw(hwnd);
+                assert_eq!((activation.active(), activation.behind()), (before.active(), before.behind()));
+                assert_eq!(activation.coming(), before.coming().filter(|coming| *coming != hwnd));
+            }
             _ => {
                 activation.deactivate();
                 assert_eq!((activation.active(), activation.behind()), (None, false));
@@ -53,6 +63,8 @@ fn user_activation_changes() {
         let foreground = activation.foreground();
         assert_eq!(foreground, if activation.focused() && !activation.behind() { activation.active() } else { None });
         assert!(!activation.behind() || activation.active().is_some());
+        assert!(activation.coming().is_none() || activation.active().is_none());
+        assert_eq!(activation.other_app_front(), activation.focused() && activation.active().is_none() && activation.coming().is_none());
     }
 }
 

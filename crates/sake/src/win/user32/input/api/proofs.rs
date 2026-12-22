@@ -1,6 +1,10 @@
 //! 隠れた枠つきのウィンドウを見せる形 (`framed_show`) の性質。Windows 実機との照合は guest/showframed.c・guest/showplain.c・
 //! guest/showpopcap.c の縦断試験。
 
+use super::{Bring, FramedCall, FramedShow, SW_RESTORE, SW_SHOW, SW_SHOWDEFAULT, bring_case, framed_call, framed_show};
+use crate::win::user32::Hwnd;
+
+
 /// 測った三つの形 (まだ送っていないウィンドウと、メニューの行の無い送った大きさ 0 のポップアップ) だけを見せ、他の全ての組は
 /// 測っていない形になる。
 #[kani::proof]
@@ -31,6 +35,20 @@ fn user_framed_call() {
     assert_eq!(call == Ok(FramedCall::Behind), !visible && (measured && command == SW_SHOWDEFAULT || shape == FramedShow::EmptyPopup && command == SW_SHOW));
 }
 
+/// 全ての状態で: 見えてフォーカスがあり活性のウィンドウがあるときだけ受け、何も送らないのは自分が活性で前面のときだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_foreground_bring() {
+    let (visible, focused, behind, some): (bool, bool, bool, bool) = kani::any();
+    let (active, hwnd): (u32, u32) = kani::any();
+    let answer = bring_case(visible, focused, behind, some.then_some(Hwnd(active)), Hwnd(hwnd));
+    assert_eq!(answer.is_ok(), visible && focused && some);
+    if let Ok(bring) = answer {
+        assert_eq!(bring == Bring::Activate, active != hwnd);
+        assert_eq!(bring == Bring::Already, active == hwnd && !behind);
+    }
+}
+
 /// GetActiveWindow は呼んだスレッドの活性のウィンドウだけを返す。任意のハンドル。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -40,5 +58,3 @@ fn user_active_word() {
     assert_eq!(word, if own { hwnd } else { 0 });
     assert_eq!(super::active_word(None, own), 0);
 }
-
-use super::{FramedCall, FramedShow, SW_RESTORE, SW_SHOW, SW_SHOWDEFAULT, framed_call, framed_show};
