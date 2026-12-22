@@ -22,3 +22,5 @@ pub const MEMORY_UNMARKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/lin
 pub const SEGMENT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-segment.elf"));
 /// C のランタイムが始めに使うシステムコールの答えを書く (guest/linux/startup.c)。
 pub const STARTUP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-startup.elf"));
+/// シグナルの設定と poll を行い、答えを書く (guest/linux/signal.c)。
+pub const SIGNAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-signal.elf"));

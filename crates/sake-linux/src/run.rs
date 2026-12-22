@@ -18,6 +18,7 @@ use crate::end::{End, Signal, Unsupported, state};
 use crate::input::Input;
 use crate::mman::{LOWEST, ProcessMemory, TASK_END};
 use crate::segments::{Refused, Segments};
+use crate::signals::{Fate, Signals};
 use crate::space::Space;
 use crate::stack::{self, Contents};
 
@@ -62,6 +63,7 @@ struct Process<R> {
     thread: ThreadId,
     cpu: Cpu,
     segments: Segments,
+    signals: Signals,
     steps: u64,
 }
 
@@ -114,7 +116,7 @@ fn load<H: Control, R: sake_guestmem::region::Region>(host: &mut H, region: R, e
     let mut cpu = Cpu::new(entry.get());
     cpu.set_reg(Reg::Esp, stack.pointer.get());
     cpu.selectors = Selectors::LINUX;
-    Ok(Process { memory, thread, cpu, segments: Segments::default(), steps: 0 })
+    Ok(Process { memory, thread, cpu, segments: Segments::default(), signals: Signals::default(), steps: 0 })
 }
 
 /// CPU のアクセスの種類の、kome での種類。
@@ -164,7 +166,7 @@ impl<R: sake_guestmem::region::Region> Process<R> {
         let end = match exit {
             Exit::Budget => return Ok(None),
             Exit::Trap(Trap::Interrupt(calls::VECTOR)) => {
-                let mut service = Service { memory: &mut self.memory, host, input, identity: contents.identity, segments: &mut self.segments };
+                let mut service = Service { memory: &mut self.memory, host, input, identity: contents.identity, segments: &mut self.segments, signals: &mut self.signals };
                 match service.call(&mut self.cpu)? {
                     calls::Outcome::Continue => {
                         self.cpu.selectors = self.cpu.selectors.returned();
@@ -178,7 +180,7 @@ impl<R: sake_guestmem::region::Region> Process<R> {
                     self.cpu.selectors = self.cpu.selectors.returned();
                     return self.resume();
                 }
-                End::Signaled(Signal::Segmentation)
+                self.failed(Signal::Segmentation)?
             }
             Exit::TimeStamp => {
                 let [b0, b1, b2, b3, b4, b5, b6, b7] = host.now().nanos().to_le_bytes();
@@ -190,12 +192,12 @@ impl<R: sake_guestmem::region::Region> Process<R> {
             Exit::LoadSegment(load) => match self.segments.resolve(load.register(), load.selector()) {
                 Ok(base) => match self.cpu.load_segment(load, base) {
                     None => return self.resume(),
-                    Some(trap) => End::Signaled(signal(trap)),
+                    Some(trap) => self.failed(signal(trap))?,
                 },
-                Err(Refused::Protection) => End::Signaled(Signal::Segmentation),
+                Err(Refused::Protection) => self.failed(Signal::Segmentation)?,
                 Err(Refused::Partial) => return Err(End::Unsupported(Unsupported::Segment { eip: self.cpu.eip, selector: load.selector() })),
             },
-            Exit::Trap(trap) => End::Signaled(signal(trap)),
+            Exit::Trap(trap) => self.failed(signal(trap))?,
             Exit::Unsupported(unsupported) => {
                 let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
                 return Err(End::Unsupported(Unsupported::Instruction { eip: unsupported.eip, bytes }));
@@ -204,6 +206,18 @@ impl<R: sake_guestmem::region::Region> Process<R> {
         };
         self.finish()?;
         Ok(Some(end))
+    }
+
+    /// 命令の失敗のシグナル `signal` での終わり方。
+    ///
+    /// # 契約
+    /// - 拒む: ゲストの関数が処理するなら `Unsupported::Handler`
+    /// - 後: シグナルでの終わり @test(faults_end_with_the_same_signal_as_linux) @test(signal_calls_match_linux)
+    fn failed(&self, signal: Signal) -> Result<End, End> {
+        match self.signals.fate(signal) {
+            Fate::Ends => Ok(End::Signaled(signal)),
+            Fate::Handled => Err(End::Unsupported(Unsupported::Handler { eip: self.cpu.eip, signal })),
+        }
     }
 
     /// 実行権 `permit` で `budget` 個までの命令を実行し、実行権を返す。

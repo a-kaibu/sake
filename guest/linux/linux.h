@@ -11,12 +11,19 @@ enum {
     SYS_readv = 145, SYS_writev = 146, SYS_mmap2 = 192, SYS_getuid32 = 199, SYS_getgid32 = 200, SYS_geteuid32 = 201,
     SYS_getegid32 = 202, SYS_gettid = 224,
     SYS_set_thread_area = 243, SYS_get_thread_area = 244, SYS_exit_group = 252, SYS_ioctl = 54,
+    SYS_poll = 168, SYS_rt_sigaction = 174, SYS_rt_sigprocmask = 175, SYS_sigaltstack = 186,
     SYS_set_tid_address = 258, SYS_set_robust_list = 311,
 };
 
 static inline int call3(u32 n, u32 a, u32 b, u32 c) {
     int result;
     __asm__ volatile("int $0x80" : "=a"(result) : "0"(n), "b"(a), "c"(b), "d"(c) : "memory");
+    return result;
+}
+
+static inline int call4(u32 n, u32 a, u32 b, u32 c, u32 d) {
+    int result;
+    __asm__ volatile("int $0x80" : "=a"(result) : "0"(n), "b"(a), "c"(b), "d"(c), "S"(d) : "memory");
     return result;
 }
 

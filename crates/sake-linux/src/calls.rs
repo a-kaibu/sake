@@ -10,8 +10,12 @@ use crate::end::{Case, End, Unsupported, state};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::{Direction, Failure, ProcessMemory};
+use crate::signals::Signals;
 use crate::segments::{RECORD, Reloaded, Segments, UserDesc};
 use crate::stack::Identity;
+
+mod poll;
+mod signal;
 
 /// 割り込みの番号 (`int 0x80`)。
 pub const VECTOR: u8 = 0x80;
@@ -75,6 +79,14 @@ pub enum Call {
     RobustList,
     /// ioctl。
     Control,
+    /// poll。
+    Poll,
+    /// rt_sigaction。
+    SignalAction,
+    /// rt_sigprocmask。
+    SignalMask,
+    /// sigaltstack。
+    SignalStack,
 }
 
 impl Call {
@@ -103,6 +115,10 @@ impl Call {
             125 => Call::Protect,
             145 => Call::ReadVector,
             146 => Call::WriteVector,
+            168 => Call::Poll,
+            174 => Call::SignalAction,
+            175 => Call::SignalMask,
+            186 => Call::SignalStack,
             192 => Call::Map,
             199 | 201 => Call::User,
             200 | 202 => Call::Group,
@@ -217,6 +233,8 @@ pub struct Service<'a, R, H, I> {
     pub identity: Identity,
     /// スレッドの記述子。
     pub segments: &'a mut Segments,
+    /// シグナルの設定。
+    pub signals: &'a mut Signals,
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
@@ -225,8 +243,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// # 契約
     /// - 拒む: 実装していない番号と扱わない使い方は `Unsupported`、ホストか kome の失敗なら `End`
     /// - 後: 終わるシステムコールなら終了コード、他は EAX に答えを書いて続ける @test(sort_orders_like_linux)
-    /// - 変える: cpu, self.host, self.input, self.memory, self.segments
-    /// - 失敗: 変えうる cpu, self.host, self.input, self.memory, self.segments — 処理の途中で止まる @test(unknown_calls_stop_with_their_number)
+    /// - 変える: cpu, self.host, self.input, self.memory, self.segments, self.signals
+    /// - 失敗: 変えうる cpu, self.host, self.input, self.memory, self.segments, self.signals — 処理の途中で止まる @test(unknown_calls_stop_with_their_number)
     pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
         let number = cpu.reg(Reg::Eax);
         let [first, second, third, fourth, fifth] = [Reg::Ebx, Reg::Ecx, Reg::Edx, Reg::Esi, Reg::Edi].map(|reg| cpu.reg(reg));
@@ -263,6 +281,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
             // 並びは、プロセスの外と分け合うメモリの鍵を、持ち主が終わったと印すために読まれる (分け合うメモリは無い)。
             Call::RobustList => if second == ROBUST_HEAD { Ok(0) } else { Err(Errno::Invalid.into()) },
             Call::Control => control(first, second),
+            Call::Poll => self.poll(first, second, third),
+            Call::SignalAction => self.signal_action(first, second, third, fourth),
+            Call::SignalMask => self.signal_mask(first, second, third, fourth),
+            Call::SignalStack => self.signal_stack(cpu.reg(Reg::Esp), first, second),
         };
         let result = match result {
             Ok(value) => Ok(value),
