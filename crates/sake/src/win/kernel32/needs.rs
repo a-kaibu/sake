@@ -5,7 +5,7 @@
 use kome::{ObjectId, Resource, ThreadId};
 
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{PageLen, Va};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::vm::Origin;
 use crate::pe::Symbol;
@@ -143,18 +143,17 @@ pub(super) fn gate_address(ctx: &mut Ctx<'_, '_, Kernel32>, target: GateTarget) 
     ctx.whole().0.gate_address(target)
 }
 
-/// 利用者の範囲に `len` バイト (ページの倍数) の読み書きできる確保を取り、`origin` として記録する。
+/// 利用者の範囲に `len` の読み書きできる確保を取り、`origin` として記録する。
 ///
 /// # 契約
-/// - 前: `len` はページの倍数 @caller
 /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
 /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::guests vquery::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確定の途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Origin) -> Result<Result<Va, Resource>, End>)]
-pub(super) fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, PageLen, Origin) -> Result<Result<Va, Resource>, End>)]
+pub(super) fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: PageLen, origin: Origin) -> Result<Result<Va, Resource>, End> {
     let (win, env) = ctx.whole();
     win.allocate(env, len, origin)
 }
@@ -217,6 +216,56 @@ pub(super) fn commit_reserved(ctx: &mut Ctx<'_, '_, Kernel32>, first: u32, len: 
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.release(env, base)
+}
+
+/// 呼んだスレッドがローダの錠に入る ([`crate::win::Windows::loader_enter`])。待つなら、空いてから同じ関数を初めからやり直す。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::loader_enter`] の拒むもの
+/// - 後: 入れば `None`、待つならスレッドを止める答え
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 合図を作った後で止まる
+pub(super) fn loader_enter(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Reply>, End> {
+    let thread = ctx.thread();
+    let (win, env) = ctx.whole();
+    win.loader_enter(env, thread, crate::win::LoaderResume::Entry)
+}
+
+/// 呼んだスレッドがローダの錠から出る ([`crate::win::Windows::loader_leave`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::loader_leave`] の拒むもの
+/// - 後: 深さを一つ減らし、空けば待つスレッドの一つを起こす
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 空けた後で止まる
+pub(super) fn loader_leave(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(), End> {
+    let thread = ctx.thread();
+    let (win, env) = ctx.whole();
+    win.loader_leave(env, thread)
+}
+
+/// 読んだゲストの DLL を置く ([`crate::win::Windows::place_plugs`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::place_plugs`] の拒むもの
+/// - 後: 新しく置いた DLL の名前 (初期化の順)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置く途中で止まる
+pub(super) fn place_plugs(ctx: &mut Ctx<'_, '_, Kernel32>, root: &str, found: std::collections::BTreeMap<String, crate::win::modules::Plug>, altered: bool) -> Result<Vec<String>, End> {
+    let (win, env) = ctx.whole();
+    win.place_plugs(env, root, found, altered)
+}
+
+/// 置いたゲストの DLL を外す ([`crate::win::Windows::remove_plug`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::remove_plug`] の拒むもの
+/// - 後: `name` の DLL は読み込んでいない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 外す途中で止まる
+pub(super) fn remove_plug(ctx: &mut Ctx<'_, '_, Kernel32>, name: &str) -> Result<(), End> {
+    let (win, env) = ctx.whole();
+    win.remove_plug(env, name)
 }
 
 /// 名前のモジュールの基底。

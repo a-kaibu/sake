@@ -10,69 +10,141 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::Reply;
 
-use super::defproc::{ICON_BIG, ICON_SMALL, ICON_SMALL2, WM_GETICON};
+use super::defproc::{ICON_BIG, ICON_SMALL, ICON_SMALL2, WM_GETICON, WM_STYLECHANGED, WM_STYLECHANGING};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, User};
 
-/// WM_STYLECHANGING・WM_STYLECHANGED。
-const WM_STYLECHANGING: u32 = 0x007C;
-const WM_STYLECHANGED: u32 = 0x007D;
 /// GWL_EXSTYLE (WM_STYLECHANGED の wParam)。
 pub(super) const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
+/// GWL_STYLE (WM_STYLECHANGED の wParam)。
+pub(super) const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// WS_EX_ACCEPTFILES。
 pub(super) const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
 
-/// ウィンドウ `handle` の題名の欄のアイコンを尋ねる段 (プロセスで最初なら初めに最後のエラーを 0 にし、WM_GETICON を
-/// ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る) を作り、ウィンドウとプロセスに尋ねた印を付ける。
+/// 題名の欄が画面に出ているか。
+///
+/// # 契約
+/// - 後: 見えていて題名の枠 (WS_CAPTION の両方のビット) があれば真 @test(sake::guests sdlwindow::the_default_host_matches_windows) @test(sake::guests iconvis::the_default_host_matches_windows)
+#[must_use]
+pub(super) const fn shown(window: &super::Window) -> bool {
+    window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION
+}
+
+/// ウィンドウ `handle` の題名の欄のアイコンを、まだ尋ねていなければ尋ねる段 ([`Step::AskIcons`] の中身): プロセスで最初なら初めに
+/// 最後のエラーを 0 にし、WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に、アイコンを答えるまで送る。段に着いた時に決めるので、
+/// 列の途中の手続きが先に尋ねさせていれば尋ねない (Windows 実機 guest/qlieform.golden: SetMenu の送る WM_SIZE の中の SetScrollInfo)。
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 上の段。ウィンドウが無ければ印はプロセスにだけ付く @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows)
+/// - 後: 題名の欄が無いか、もう尋ねたか、無いウィンドウなら空。他は上の段で、ウィンドウとプロセスに尋ねた印を付ける @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (印を付けるだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Vec<Step>)]
 pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
-    let first_in_process = !core::mem::replace(&mut user.local.caption_icons_loaded, true);
-    if let Some(window) = user.windows.get_mut(&handle) {
-        window.caption_icons_asked = true;
+    let Some(window) = user.windows.get(&handle) else { return Vec::new() };
+    if window.style & super::frame::WS_CAPTION != super::frame::WS_CAPTION {
+        return Vec::new();
     }
-    let mut steps = if first_in_process { vec![Step::Succeed] } else { Vec::new() };
-    steps.extend([ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send::values(handle, WM_GETICON, kind, 0))));
+    let asked = ask_icons_once(user, handle);
+    if !asked.first_in_window {
+        return Vec::new();
+    }
+    let mut steps = if asked.first_in_process { vec![Step::Succeed] } else { Vec::new() };
+    steps.extend(icon_steps(handle));
     steps
 }
 
-/// WM_STYLECHANGED の既定の処理がアイコンを尋ねるか: 前と後の様式が同じなら尋ねない。違うなら、測った形 (拡張様式
-/// (GWL_EXSTYLE) の変化、題名の欄があってメニューの無いウィンドウ) で、まだ尋ねていないウィンドウだけが尋ねる。
+/// プロセスで最初に枠を変えるか題名の欄のアイコンを尋ねる段 ([`Step::LoadIcons`] の中身): 最後のエラーを 0 にする。
 ///
 /// # 契約
-/// - 拒む: 様式が変わり、拡張様式でない (GWL_STYLE など) か、題名の欄が無いかメニューのあるウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 上の答え @kani(user_style_change_asks)
+/// - 拒む: なし
+/// - 後: プロセスで最初なら最後のエラーを 0 にする段で、印を付ける。他は空 @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない
+#[flux_rs::spec(fn(&mut User) -> Vec<Step>)]
+pub(super) fn load_icons(user: &mut User) -> Vec<Step> {
+    if core::mem::replace(&mut user.local.caption_icons_loaded, true) { Vec::new() } else { vec![Step::Succeed] }
+}
+
+/// 題名の欄のアイコンを尋ねるのが初めてか。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct IconsAsked {
+    /// プロセスで初めて。
+    pub first_in_process: bool,
+    /// ウィンドウで初めて。
+    pub first_in_window: bool,
+}
+
+/// 題名の欄のアイコンを尋ねる印を付ける。
+///
+/// # 契約
+/// - 後: 付ける前に印が無かったか。ウィンドウが無いか、題名の欄にアイコンの無い道具のウィンドウ ([`super::frame::tool_window`]) なら印はプロセスにだけ付き、`first_in_window` は偽 @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests vclform::the_default_host_matches_windows)
+/// - 変える: user
+///
+/// 篩型で絞らない: ハンドルはどの値でも (印を付けるだけ)
+#[flux_rs::spec(fn(&mut User, Hwnd) -> IconsAsked)]
+pub(super) fn ask_icons_once(user: &mut User, handle: Hwnd) -> IconsAsked {
+    let first_in_process = !core::mem::replace(&mut user.local.caption_icons_loaded, true);
+    let first_in_window = user.windows.get_mut(&handle).is_some_and(|window| !super::frame::tool_window(window.style, window.ex_style) && !core::mem::replace(&mut window.caption_icons_asked, true));
+    IconsAsked { first_in_process, first_in_window }
+}
+
+/// 題名の欄のアイコンを尋ねる WM_GETICON の段。
+///
+/// # 契約
+/// - 後: `handle` への WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送り、0 でない答えなら残りを送らない段 @test(sake::guests dragaccept::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Hwnd) -> [Step; 3])]
+pub(super) fn icon_steps(handle: Hwnd) -> [Step; 3] {
+    [ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send { check: Check::Icon, ..Send::values(handle, WM_GETICON, kind, 0) }))
+}
+
+/// WM_STYLECHANGED の既定の処理が送るもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum StyleAnswer {
+    /// 何も送らない。
+    Nothing,
+    /// 題名の欄のアイコンを尋ねる ([`ask_icons`])。
+    AskIcons,
+    /// メニューの行の WM_UAHINITMENU を送る。
+    InitMenu,
+}
+
+/// WM_STYLECHANGED の既定の処理が送るもの。様式 (GWL_STYLE) も拡張様式 (GWL_EXSTYLE) も、値が変わっても変わらなくても同じ:
+/// 題名の欄とメニューがある、アイコンを尋ねた後のウィンドウはメニューの行の WM_UAHINITMENU (guest/fullwin.golden の style・exstyle)。
+/// 題名の欄があってメニューの無いウィンドウは、まだ尋ねていなければアイコンを尋ねる (guest/dxutwin.golden の restyle・
+/// ownedform.golden の exstyle・dragaccept.golden の on。もう尋ねたウィンドウは guest/sdlwindow.golden の setstyle)。
+///
+/// # 契約
+/// - 拒む: 様式と拡張様式の他の番号で値が変わるか、題名の欄の無いウィンドウの値が変わるか、題名の欄とメニューのあるウィンドウがまだ尋ねていない (Windows で測っていない) ならその場合
+/// - 後: 上の答え @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @kani(user_style_change_asks)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, [u32; 2], bool, bool, bool) -> Result<bool, User32Case>)]
-pub(super) const fn style_change_asks(index: u32, [old, new]: [u32; 2], captioned: bool, menu: bool, asked: bool) -> Result<bool, User32Case> {
-    if old == new {
-        return Ok(false);
+#[flux_rs::spec(fn(u32, [u32; 2], bool, bool, bool) -> Result<StyleAnswer, User32Case>)]
+pub(super) const fn style_change_answer(index: u32, [old, new]: [u32; 2], captioned: bool, menu: bool, asked: bool) -> Result<StyleAnswer, User32Case> {
+    let same = old == new;
+    if index != GWL_EXSTYLE && index != GWL_STYLE {
+        return if same { Ok(StyleAnswer::Nothing) } else { Err(User32Case::StyleChangedOtherIndex) };
     }
-    if index != GWL_EXSTYLE {
-        return Err(User32Case::StyleChangedOtherIndex);
+    match (captioned, menu, asked) {
+        (false, _, _) => if same { Ok(StyleAnswer::Nothing) } else { Err(User32Case::StyleChangedOtherWindow) },
+        (true, true, false) => Err(User32Case::StyleChangedOtherWindow),
+        (true, true, true) => Ok(StyleAnswer::InitMenu),
+        (true, false, true) => Ok(StyleAnswer::Nothing),
+        (true, false, false) => Ok(StyleAnswer::AskIcons),
     }
-    if !captioned || menu {
-        return Err(User32Case::StyleChangedOtherWindow);
-    }
-    Ok(!asked)
 }
 
-/// WM_STYLECHANGED の既定の処理: `lparam` の STYLESTRUCT を読み、[`style_change_asks`] が尋ねるなら [`ask_icons`] の段を
-/// 送って 0、他は何も送らずに 0。
+/// WM_STYLECHANGED の既定の処理: `lparam` の STYLESTRUCT を読み、[`style_change_answer`] の答えの段を送って 0。
 ///
 /// # 契約
-/// - 拒む: [`style_change_asks`] の拒む形なら `End`
-/// - 後: 上の答え。STYLESTRUCT を読めなければアクセス違反 @test(sake::guests dragaccept::the_default_host_matches_windows) @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 拒む: [`style_change_answer`] の拒む形なら `End`
+/// - 後: 上の答え。STYLESTRUCT を読めなければアクセス違反 @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///
@@ -88,14 +160,12 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u
         return Ok(Reply::Return(0));
     };
     let captioned = style & super::frame::WS_CAPTION == super::frame::WS_CAPTION;
-    match style_change_asks(wparam, styles, captioned, menu, asked) {
-        Ok(true) => {
-            let steps = ask_icons(ctx.dll_mut(), handle);
-            seq::run(ctx, at.thread, steps, Done::Value(0))
-        }
-        Ok(false) => Ok(Reply::Return(0)),
-        Err(case) => Err(crate::win::api::unsupported("DefWindowProcA", case)),
-    }
+    let steps = match style_change_answer(wparam, styles, captioned, menu, asked).map_err(|case| crate::win::api::unsupported("DefWindowProcA", case))? {
+        StyleAnswer::Nothing => return Ok(Reply::Return(0)),
+        StyleAnswer::AskIcons => vec![Step::AskIcons(handle)],
+        StyleAnswer::InitMenu => vec![super::menu::init::init_step(handle)],
+    };
+    seq::run(ctx, at.thread, steps, Done::Value(0))
 }
 
 /// DragAcceptFiles の拡張様式: `accept` なら WS_EX_ACCEPTFILES を立て、違えば下ろす。

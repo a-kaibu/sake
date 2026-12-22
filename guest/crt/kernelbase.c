@@ -1,6 +1,6 @@
 /*
  * sake の kernelbase.dll: Windows (Vista 以降) の ntdll・kernelbase がユーザーモードだけで済ませる kernel32 の
- * 関数と、user32 の PeekMessageA の「列が空」の答えを、ゲストの中で動く C で作る。互換層の境界を出ないので、呼び出しはゲストのコードと同じ速さで済む。
+ * 関数と、winmm の timeGetTime、user32 の PeekMessageA の「列が空」の答えを、ゲストの中で動く C で作る。互換層の境界を出ないので、呼び出しはゲストのコードと同じ速さで済む。
  * 互換層 (モジュール sake) を呼ぶのは、クリティカルセクションで待つ・起こすときと、TLS の追加の欄を取るとき
  * だけ。kernel32 の同じ名前の関数は、互換層がここの export に結びつける (crates/sake/src/win/userland.rs)。
  *
@@ -66,6 +66,13 @@ IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, 
 #define TEB_PEEK_EMPTY 0xACu
 /* User32Reserved の二つ目の語: 空と確かめた PeekMessageA の hwnd (0 は全て、0xFFFFFFFF はスレッドへのものだけ)。 */
 #define TEB_PEEK_WINDOW 0xB0u
+/*
+ * User32Reserved の三つ目と四つ目の語: 互換層がこのスレッドを実行する前に置く、今の時刻の GetTickCount と
+ * timeGetTime の値。互換層の時刻は実行権の切れ目でしか進まないので、実行の間は変わらない
+ * (crates/sake/src/win/userland.rs の show_clock)。
+ */
+#define TEB_TICK_COUNT 0xB4u
+#define TEB_TIME_MILLIS 0xB8u
 
 /* プロセス環境 (PEB) の BeingDebugged の欄 (1 バイト) の位置。 */
 #define PEB_BEING_DEBUGGED 2u
@@ -273,6 +280,15 @@ LPVOID WINAPI TlsGetValue(DWORD index) {
     /* 成功でも最後のエラーを 0 にする (0 の値と失敗を見分けるため)。 */
     set_teb(TEB_LAST_ERROR, ERROR_SUCCESS);
     return (LPVOID)value;
+}
+
+DWORD WINAPI GetTickCount(void) {
+    return teb(TEB_TICK_COUNT);
+}
+
+/* winmm の timeGetTime。 */
+DWORD WINAPI timeGetTime(void) {
+    return teb(TEB_TIME_MILLIS);
 }
 
 BOOL WINAPI TlsSetValue(DWORD index, LPVOID value) {

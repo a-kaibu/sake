@@ -25,7 +25,7 @@ const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
 const ENV: &str = "crates/sake/src/win/env/mod.rs";
 
 /// 持ち主の表。
-const OWNERS: [Owner; 5] = [
+const OWNERS: [Owner; 7] = [
     // 書き込みの内容は要求の時点の写しで、短い転送の続きとホストへの写しはバッファを共有する (レビュー ada52fb7 §2)。
     // 写した量そのものは試験 sake::copies が確保のバイト数で確かめる。
     Owner {
@@ -47,6 +47,13 @@ const OWNERS: [Owner; 5] = [
         homes: &[],
         names: &["session::"],
         why: "実行統括が session を使っている: 区切りの型は run の側 (run/slice.rs) に置き、session が run を使う一方向にする",
+    },
+    // 参照実行器の区切りが最適化の段のブロックと違うと、ブロックの途中の命令が冷たい入口になり、一つの周を途中の命令ごとに訳し直す。
+    Owner {
+        scopes: &[STAGES],
+        homes: &[],
+        names: &["ends_block"],
+        why: "参照実行器を baseline の区切りで止めている (持ち上げと同じ sake_ssa::lift::Extent で決める)",
     },
     // 区切りを調べた解読を捨てて読み直すと、翻訳する価値の低いコードほど二度解読する (レビュー 4db864a F04)。
     Owner {
@@ -70,6 +77,14 @@ const OWNERS: [Owner; 5] = [
             "Services for ", "Immediate for ",
         ],
         why: "実行時の中でホストの境界を実装している: OS のホストは sake-host-native、試験の偽のホストは sake-host-fake に置く",
+    },
+    // 同じ範囲を GDI・整列の鍵・変換の三か所に書いていた。実機の表と同じことは、build.rs の作る const の assert が cp932.rs の
+    // is_lead についてだけ確かめる。証明は比べる相手として自分で書く。
+    Owner {
+        scopes: &["crates/sake/src/"],
+        homes: &["crates/sake/src/win/kernel32/codepage/cp932.rs", "crates/sake/src/win/kernel32/sortkey/proofs.rs"],
+        names: &["0x81..=0x9F | 0xE0..=0xFC"],
+        why: "932 の先頭のバイトの範囲を書き直している (実機の表と照らした kernel32::codepage::cp932::is_lead を使う)",
     },
 ];
 
@@ -100,7 +115,7 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・実行時の中のホストの実装) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・実行時の中のホストの実装・932 の先頭のバイトの範囲) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
         // 続きを作るときに残りを新しいバッファへ写す。
@@ -113,11 +128,13 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(ENV, |text| text.replacen("let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);\n        let range", "let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);\n        let _ = self.kernel.prepare_privatize(process);\n        let range", 1)),
         |repo| repo.append("crates/sake/src/run/io.rs", "use crate::session::Flow;"),
         |repo| repo.append("crates/sake/src/run.rs", "fn flow() -> super::session::Flow { super::session::Flow::default() }"),
-        |repo| repo.edit(STAGES, |text| text.replacen("let ends = decoded.inst().is_ok_and(", "let ends = sake_cpu::exec::fetch_decode(bus, cpu.eip).is_ok_and(", 1)),
+        |repo| repo.edit(STAGES, |text| text.replacen("let reach = decoded.inst().map_or(", "let reach = sake_cpu::exec::fetch_decode(bus, cpu.eip).map_or(", 1)),
+        |repo| repo.edit(STAGES, |text| text.replacen("extent.take(inst.op)", "if crate::translate::ends_block(inst.op) { Reach::Last } else { Reach::Inside }", 1)),
         |repo| repo.edit(STAGES, |text| text.replacen("match step_decoded(cpu, bus, decoded) {", "match sake_cpu::exec::step(cpu, bus) {", 1)),
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
         |repo| repo.append("crates/sake/src/run.rs", "impl<'a> crate::host::Storage for Disk<'a> {\n}"),
         |repo| repo.append("crates/sake/src/session.rs", "    impl super::host::Input for Keys {}"),
+        |repo| repo.append("crates/sake/src/win/gdi32/text/encoding.rs", "const fn lead(byte: u8) -> bool { matches!(byte, 0x81..=0x9F | 0xE0..=0xFC) }"),
         // 持ち主のファイルを移して表を直さない。
         |repo| repo.remove("crates/sake/src/mem/privatize.rs"),
     ],

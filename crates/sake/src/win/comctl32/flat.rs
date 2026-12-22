@@ -1,9 +1,9 @@
-//! 平らなスクロールバー (comctl32 の `InitializeFlatSB`・`FlatSB_SetScrollProp`・`FlatSB_SetScrollInfo`)。
+//! 平らなスクロールバー (comctl32 の `InitializeFlatSB`・`FlatSB_SetScrollProp`・`FlatSB_SetScrollInfo`・`FlatSB_GetScrollPos`)。
 //!
 //! Windows 実機 (コモンコントロール版 6、guest/flatsb.golden) で測った決まり。版 6 は平らなスクロールバーを描かず:
 //! - `InitializeFlatSB` はどのウィンドウでも (NULL でも、二度目でも) 何もせず TRUE。
 //! - `FlatSB_SetScrollProp` は何もせず 0 (`InitializeFlatSB` の前も後も)。
-//! - `FlatSB_SetScrollInfo` は user32 の SetScrollInfo と同じ。
+//! - `FlatSB_SetScrollInfo` は user32 の SetScrollInfo と、`FlatSB_GetScrollPos` は GetScrollPos と同じ (guest/qlieform.golden)。
 //!
 //! 版 6 を選ぶのは実行ファイルの manifest ([`wants_version6`])。
 
@@ -17,7 +17,8 @@ use crate::win::ctx::Ctx;
 use crate::win::{Reply, abi::{self, Guest}};
 
 /// 平らなスクロールバーの関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
+    api!(Comctl32, "FlatSB_GetScrollPos", flat_get_scroll_pos),
     api!(Comctl32, "FlatSB_SetScrollInfo", flat_set_scroll_info),
     api!(Comctl32, "FlatSB_SetScrollProp", flat_set_scroll_prop),
     api!(Comctl32, "InitializeFlatSB", initialize_flat_sb),
@@ -185,6 +186,22 @@ fn flat_set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, args: (u32, u32, u32, u
         return Err(unsupported(API, Comctl32Case::FlatWithoutVersion6));
     }
     super::needs::set_scroll_info(ctx, API, args)
+}
+
+/// # 契約
+/// - 拒む: [`is_version6`] でない実行ファイル、[`super::needs::scroll_pos`] の拒むものなら `End`
+/// - 後: user32 の GetScrollPos と同じ @test(sake::guests qlieform::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32)) -> Result<Reply, End>)]
+fn flat_get_scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, args: (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "FlatSB_GetScrollPos";
+    if !is_version6(ctx)? {
+        return Err(unsupported(API, Comctl32Case::FlatWithoutVersion6));
+    }
+    super::needs::scroll_pos(ctx, API, args)
 }
 
 #[cfg(test)]

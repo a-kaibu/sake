@@ -53,7 +53,7 @@ mod user_values {
 
     #[test]
     fn atoms_and_handles_are_fresh_until_they_run_out() {
-        let mut user = User::default();
+        let mut user = User::new(sake::run::Screen::Xga);
         let atoms: Vec<u16> = std::iter::from_fn(|| user.take_atom()).collect();
         assert_eq!(atoms.first(), Some(&0xC000));
         assert_eq!(atoms.len(), usize::from(u16::MAX.wrapping_sub(0xC000)), "0xFFFE の次は無い (0xFFFF は返さない)");

@@ -188,6 +188,13 @@
   大きさ欄の合わない構造は全て E_INVALIDARG。装置側と HEL 側で能力の値が違う (参照機の表を query.rs に写した)
 - GetDisplayMode は参照機の表示 2560×1440・32bpp。dwFlags=0x4100e。形式は DDPIXELFORMAT が構造の **0x48** 始まり
   (size@0x48・flags 0x40@0x4c・bpp 32@0x54) — 0x4c 始まりと勘違いすると pf flags がずれる
+- EnumDisplayModes と GetDisplayMode の記述 (2026-12-21 808 測定、ddrate.golden): 版 1・2 は DDSURFACEDESC (0x6c)、版 4・7 は
+  DDSURFACEDESC2 (0x7c) で、並びは同じ。行のバイト数 (幅×4)・リフレッシュレート・色のマスク (0xff0000・0xff00・0xff) も入る。
+  EnumDisplayModes の旗 1 はモードごとに 60・100・75 Hz の順に三度渡し、旗 2 は答えを変えず、旗 0・2 のレートの欄は 0。
+  **新しい場所に置いた実行ファイルの最初の一度だけ** Windows は 8・16 ビットのモードも足して三倍 (75 個) を渡す — golden は二度目からの答え
+- EnumDisplayModes の呼び返しに入ったときのスタックポインタは、EnumDisplayModes に入ったときより版 1・2 で 0x280、版 4・7 で
+  0x1c0 だけ低い (2026-12-22 808 で 3 回とも、CI の Windows も同じ、ddresidue.golden)。旗とモードによらない。その下の語は、同じ exe でも最初の一度と
+  二度目からで違う (書かれないまま残る語がある) ので golden に入れていない
 - EnumSurfaces は探索の旗 (ALL/MATCH/NOMATCH) だけでは E_INVALIDARG — CANBECREATED か DOESEXIST の組み合わせが要る。
   呼び返し NULL も E_INVALIDARG。面は**作ったのと逆の順**で列挙する
 - EnumSurfaces (2026-12-21 808 測定、ddenumref.golden) は呼び返しの前に面を **AddRef して渡す** (呼び返しの中で
@@ -296,6 +303,11 @@
 - カリングは変換後の画面空間で効く (ndc-rev は消える)。z は clip 空間で 0<=z<=w に切る — 境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る (znear/zfar/zpersp/zline)
 - 透視の確認: w=2z・z/w=0.5 で遠面を避けないと三角形ごと消える (proj-w の測定参照)
 
+## 旗の求めない DDBLTFX と、枠のあるウィンドウのクリッパ (guest/ddbltfx・ddframe.golden、808、2026-12-22、体験版 b502)
+
+- 旗が DDBLTFX を求めない Blt は、dwSize だけを確かめて残りを使わない。大きさが違えば E_INVALIDARG で何も描かない。
+- クリッパの範囲は枠を含まないクライアント。主面への Blt は、転送先の矩形がクライアントからはみ出した所だけを描かず、伸縮の写し方は切る前の矩形で決まる。全てが外でも DD_OK。
+
 ## 点光 (d3d7light の pl- 系列) — 実装済みの規則
 
 - 点光 (type 1) は頂点へのベクトルを正規化し、方向光と同じく max(0, n・-d) —
@@ -323,3 +335,8 @@
   変換を丸めにすると今度は sl-in・spa-k50-p4-s8 が外れる — 補間の重みの量子化との相互作用の
   深井戸として掃引から外した。測定の教訓: 緑チャンネルは 6 ビットで細かいが、隣り合う c8 が
   同じ 565 に潰れることが多い — 材料を 2 の冪で割増しする増幅で分解能を稼げる
+
+## 面のメモリと表示モードの絞り込み (guest/ddvideo.golden、808、2026-12-21、体験版 b502)
+
+- オフスクリーン面は、メモリを名指ししなくても DDSCAPS_VIDEOMEMORY を名指ししても同じ (caps 0x10004040)。DDSCAPS_SYSTEMMEMORY だけなら 0x840。両方は DDERR_INVALIDCAPS (0x88760064)。
+- EnumDisplayModes の絞り込みの記述は、NULL か旗が 0 なら全てのモード (旗の無い幅と高さの欄は見ない)。DDSD_WIDTH と DDSD_HEIGHT なら同じ大きさのモードだけで、無ければ一度も呼ばずに DD_OK。大きさの欄が違えば E_INVALIDARG。

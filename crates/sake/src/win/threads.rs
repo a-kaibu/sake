@@ -1,5 +1,6 @@
 //! スレッドの作成と、スレッド環境の最後のエラー。
 
+use crate::guest::PageLen;
 use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::{After, Arg, Callback, Ending, FlsDone, Then};
@@ -42,7 +43,7 @@ impl Windows {
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32, u32, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
     pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack: u32, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
-        let Some(stack_len) = align_up(stack.max(PAGE), GRANULE) else { return Ok(Err(Resource::BackingBytes)) };
+        let Some(stack_len) = PageLen::granules(stack) else { return Ok(Err(Resource::BackingBytes)) };
         let stack_base = match self.allocate(env, stack_len, super::kernel32::vm::Origin::Stack)? {
             Ok(base) => base,
             Err(resource) => return Ok(Err(resource)),
@@ -88,7 +89,7 @@ impl Windows {
         }
 
         let id = self.core.records.mint();
-        let top = stack_base.wrapping_add(stack_len);
+        let top = stack_base.wrapping_add(stack_len.get());
         // 開始関数から見て、復帰先 (境界の入口 0) と引数が積んである。その上に例外ハンドラの連なりの
         // 底の登録 (次は連なりの終わり、ハンドラは底のハンドラ) を置く (guest/seh.golden の initial)。
         let esp = top.wrapping_add(16u32.wrapping_neg());
@@ -137,7 +138,7 @@ impl Windows {
         // (guest/x87.golden の initial.control と thread.control)。
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
-        self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new(), affinity: super::kernel32::affinity::PROCESSORS });
+        self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new() });
         self.core.records.open(id, thread, exit);
         Ok(Ok(id))
     }
@@ -160,7 +161,7 @@ impl Windows {
         abi::read_into(self.core.process, env, Va::new(dir.start), &mut data).or_fault()?.map_err(|_| state("TLS の初めの内容を読めない"))?;
         let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
         let table_at = align_up(content, 4).ok_or(state("TLS の内容の長さ"))?;
-        let Some(len) = table_at.checked_add(4).and_then(|end| align_up(end, GRANULE)) else { return Ok(Err(Resource::BackingBytes)) };
+        let Some(len) = table_at.checked_add(4).and_then(PageLen::granules) else { return Ok(Err(Resource::BackingBytes)) };
         let block = match self.allocate(env, len, super::kernel32::vm::Origin::ThreadTls)? {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),
@@ -172,7 +173,7 @@ impl Windows {
             .and_then(|()| abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_TLS_POINTER), table.get()))
             .or_fault()?
             .map_err(|_| state("TLS の領域へ書けない"))?;
-        Ok(Ok((block, len)))
+        Ok(Ok((block, len.get())))
     }
 
     /// TLS の関数の表 (実行ファイルの今の中身、0 の前まで)。
@@ -206,24 +207,28 @@ impl Windows {
     /// # 契約
     /// - 拒む: 知らせる関数を読めない、知らせの理由と知らせた後が合わない、またはプロセスかスレッドを終えられなければ `End`
     /// - 後: `next` 番目の知らせる関数があれば `reason` で呼ぶ答え。無ければ、始めるときは 0 を返し、終えるときはプロセスかスレッドを `code` で終える
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 終える途中で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 終える途中で止まる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, TlsReason, u32, After) -> Result<Reply, End>)]
-    pub(crate) fn notify(&self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After) -> Result<Reply, End>)]
+    pub(crate) fn notify(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
         let notices = self.notices(env, reason)?;
         if let Some(&(target, base, reserved)) = usize::try_from(next).ok().and_then(|at| notices.get(at)) {
             let args = vec![Arg::Value(base), Arg::Value(reason.value()), Arg::Value(reserved)];
             return Ok(Reply::Call(Callback { target, args, then: Then::Notify { reason, next: next.wrapping_add(1), after } }));
         }
         match (after, reason) {
-            (After::Start, TlsReason::ProcessAttach | TlsReason::ThreadAttach) => Ok(Reply::Return(0)),
+            (After::Start, TlsReason::ProcessAttach | TlsReason::ThreadAttach) => {
+                self.loader_leave(env, thread)?;
+                Ok(Reply::Return(0))
+            }
             (After::Exit(code), TlsReason::ProcessDetach) => {
                 env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
                 Ok(Reply::Ended)
             }
             (After::Exit(code), TlsReason::ThreadDetach) => {
+                self.loader_leave(env, thread)?;
                 env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
                 Ok(Reply::Ended)
             }
@@ -239,12 +244,12 @@ impl Windows {
     /// # 契約
     /// - 拒む: プロセスの初めに DLL の初期化の関数が FALSE を返した、または次を知らせられなければ `End`
     /// - 後: 次の知らせる関数を呼ぶか、知らせ終えた後の処理をする
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 終える途中で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 終える途中で止まる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, TlsReason, u32, After, u32) -> Result<Reply, End>)]
-    pub(crate) fn notified(&self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After, result: u32) -> Result<Reply, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After, u32) -> Result<Reply, End>)]
+    pub(crate) fn notified(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After, result: u32) -> Result<Reply, End> {
         if reason == TlsReason::ProcessAttach && result == 0 {
             let notices = self.notices(env, reason)?;
             let called = next.checked_sub(1).and_then(|at| usize::try_from(at).ok()).and_then(|at| notices.get(at));
@@ -255,13 +260,14 @@ impl Windows {
         self.notify(env, thread, reason, next, after)
     }
 
-    /// スレッドを `code` で終える。プロセスの最後のスレッドなら [`Windows::exit_process`]。FLS の後始末の関数を番号の順に呼び、知らせる関数があれば DLL_THREAD_DETACH で
-    /// 呼んでから終わる (Windows 実機の順、guest/flsexit.golden)。
+    /// スレッドを `code` で終える。プロセスの最後のスレッドなら [`Windows::exit_process`]。FLS の後始末の関数を番号の順に呼び
+    /// (ローダの錠を待たない、guest/loaderlock.golden の held.fls_cleaned)、錠に入ってから、知らせる関数があれば DLL_THREAD_DETACH で
+    /// 呼んで終わる (Windows 実機の順、guest/flsexit.golden)。
     ///
     /// # 契約
     /// - 前: `thread` は動いているスレッド @caller
     /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
-    /// - 後: 他にスレッドが無ければプロセスを `code` で終える @test(sake::guests entryret::the_default_host_matches_windows)。あればスレッドの FLS の欄を外す。後始末があれば最初を呼ぶ `Reply::Call`。無ければ [`Windows::detach`] @test(sake::guests flsexit::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
+    /// - 後: 他にスレッドが無ければプロセスを `code` で終える @test(sake::guests entryret::the_default_host_matches_windows)。あればスレッドの FLS の欄を外す。後始末があれば最初を呼ぶ `Reply::Call`。無ければ [`Windows::end_cleaned`] @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — FLS の欄を外した後で止まる
     ///
@@ -272,10 +278,28 @@ impl Windows {
             return self.exit_process(env, thread, code);
         }
         let pending = self.kernel32.fls.thread_ends(thread);
-        match super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Thread(code))) {
-            Some(reply) => Ok(reply),
-            None => self.detach(env, thread, Ending::Thread(code)),
+        if let Some(reply) = super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Thread(code))) {
+            return Ok(reply);
         }
+        self.end_cleaned(env, thread, code)
+    }
+
+    /// FLS の後始末を終えたスレッドを `code` で終える: ローダの錠に入ってから [`Windows::detach`]。
+    ///
+    /// # 契約
+    /// - 前: `thread` は動いているスレッド @caller
+    /// - 拒む: 錠に入れないか、知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
+    /// - 後: 他のスレッドが錠を持っていれば、空くまで待ってからここをやり直す答え。無ければ [`Windows::detach`] の答え @test(sake::guests loaderlock::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 錠に入った後で止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
+    pub(crate) fn end_cleaned(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+        if let Some(reply) = self.loader_enter(env, thread, LoaderResume::EndThread(code))? {
+            return Ok(reply);
+        }
+        self.detach(env, thread, Ending::Thread(code))
     }
 
     /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、呼んだスレッドの FLS の後始末の関数を番号の順に
@@ -291,6 +315,9 @@ impl Windows {
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn exit_process(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+        if let Some(reply) = self.loader_enter(env, thread, LoaderResume::Entry)? {
+            return Ok(reply);
+        }
         let pending = self.kernel32.fls.thread_ends(thread);
         if pending.is_empty() && self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
@@ -310,17 +337,18 @@ impl Windows {
     /// 呼んでから終了コードで終える。
     ///
     /// # 契約
-    /// - 前: `thread` は動いているスレッド @caller
-    /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドかプロセスを終えられなければ失敗
+    /// - 前: `thread` は動いていて、ローダの錠を持つスレッド @caller
+    /// - 拒む: 知らせる関数の表を読めないか、錠を持っていないか、カーネルがスレッドかプロセスを終えられなければ失敗
     /// - 後: 知らせる関数が無ければスレッドかプロセスは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 知らせる関数の表を読んだ後で、終えられずに止まる
-    pub(crate) fn detach(&self, env: &mut Env<'_>, thread: ThreadId, ending: Ending) -> Result<Reply, End> {
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 知らせる関数の表を読んだ後で、終えられずに止まる
+    pub(crate) fn detach(&mut self, env: &mut Env<'_>, thread: ThreadId, ending: Ending) -> Result<Reply, End> {
         let (reason, code) = match ending {
             Ending::Thread(code) => (TlsReason::ThreadDetach, code),
             Ending::Process(code) => (TlsReason::ProcessDetach, code),
         };
         if self.notices(env, reason)?.is_empty() {
+            self.loader_leave(env, thread)?;
             match ending {
                 Ending::Thread(_) => env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?,
                 Ending::Process(_) => env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?,

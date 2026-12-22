@@ -19,7 +19,7 @@ missing.count 7
 missing.called 1
 """
 
-TRIALS = "# sha256\tcodepage\tsteps\tengine\tyear\texe\tlayer\tcross\tabout\nabc\t932\t100\tTest\t2006\tgame.exe\tsha256:00\t50\tテスト\n"
+TRIALS = "# sha256\tcodepage\tsteps\tengine\tyear\texe\tlayer\tcross\tscreen\tabout\nabc\t932\t100\tTest\t2006\tgame.exe\tsha256:00\t50\t1280x720\tテスト\n"
 
 
 class TrialBenchTest(unittest.TestCase):
@@ -61,6 +61,20 @@ class TrialBenchTest(unittest.TestCase):
             self.write_summary(changed)
             self.assertEqual(self.run_check(), 1, changed)
 
+    def test_update_refuses_an_earlier_stop_at_another_use(self):
+        self.run_check(update=True)
+        earlier = SUMMARY.replace("QueryPerformanceCounter", "GetTickCount").replace("steps.total 29", "steps.total 9")
+        self.write_summary(earlier)
+        self.assertEqual(self.run_check(update=True), 1)
+        path = os.path.join(self.baselines, "abc.tsv")
+        self.assertEqual(trial_bench.read_table(path)["steps.total"], "29")
+        # 先へ進んだ止まり方と、同じ止まり方の少ない命令は書き直せる。
+        self.write_summary(earlier.replace("steps.total 9", "steps.total 30"))
+        self.assertEqual(self.run_check(update=True), 0)
+        self.write_summary(earlier.replace("steps.total 9", "steps.total 20"))
+        self.assertEqual(self.run_check(update=True), 0)
+        self.assertEqual(trial_bench.read_table(path)["steps.total"], "20")
+
     def test_wall_times_are_not_compared(self):
         self.run_check(update=True)
         self.write_summary(SUMMARY.replace("time.total_ns 123", "time.total_ns 999").replace("frame_gap_wall.p50 77", "frame_gap_wall.p50 1"))
@@ -81,7 +95,7 @@ class TrialBenchTest(unittest.TestCase):
             trial_bench.read_trials(self.trials)
 
     def test_every_row_needs_a_cross_prefix_within_its_steps(self):
-        self.assertEqual(trial_bench.cross_rows(trial_bench.read_trials(self.trials), ""), ["abc\t932\t50\tgame.exe"])
+        self.assertEqual(trial_bench.cross_rows(trial_bench.read_trials(self.trials), ""), ["abc\t932\t50\t1280x720\tgame.exe"])
         self.assertEqual(trial_bench.cross_rows(trial_bench.read_trials(self.trials), "other"), [])
         for cross in ["no", "yes", "0", "101", ""]:
             with open(self.trials, "w", encoding="utf-8") as file:

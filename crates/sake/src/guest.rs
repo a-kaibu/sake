@@ -137,6 +137,66 @@ pub const fn align_down(value: u32, align: u32) -> u32 {
     value & !align.wrapping_sub(1)
 }
 
+/// ページの倍数で 0 でない長さ。kome はページの倍数でない長さの確保を拒むので、確保する関数はこの型だけを受ける。
+///
+/// ```compile_fail
+/// let raw: u32 = 0x1001;
+/// let _: sake::guest::PageLen = raw;
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PageLen(u32);
+
+impl PageLen {
+    /// 粒度一つ分。
+    pub const GRANULE: PageLen = PageLen(GRANULE);
+
+    /// `bytes` バイト (0 なら一バイトとして) を置ける最も短いページの並び。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットで表せなければ `None`
+    /// - 後: `bytes` 以上で一番小さい、0 でないページの倍数 @test(page_lengths_are_whole_pages)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (切り上げるだけ)
+    #[flux_rs::spec(fn(u32) -> Option<PageLen>)]
+    pub const fn covering(bytes: u32) -> Option<PageLen> {
+        match align_up(bytes, PAGE) {
+            Some(0) => Some(PageLen(PAGE)),
+            Some(len) => Some(PageLen(len)),
+            None => None,
+        }
+    }
+
+    /// `bytes` バイト (0 なら一バイトとして) を置ける最も短い、確保の粒度の並び。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットで表せなければ `None`
+    /// - 後: `bytes` 以上で一番小さい、0 でない粒度の倍数 @test(page_lengths_are_whole_pages)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (切り上げるだけ)
+    #[flux_rs::spec(fn(u32) -> Option<PageLen>)]
+    pub const fn granules(bytes: u32) -> Option<PageLen> {
+        match align_up(bytes, GRANULE) {
+            Some(0) => Some(PageLen::GRANULE),
+            Some(len) => Some(PageLen(len)),
+            None => None,
+        }
+    }
+
+    /// バイト数。
+    ///
+    /// # 契約
+    /// - 後: 0 でないページの倍数 @test(page_lengths_are_whole_pages)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (写すだけ)
+    #[flux_rs::spec(fn(PageLen) -> u32)]
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+}
+
 /// `usize` の長さを 64 ビットにする。
 ///
 /// # 契約

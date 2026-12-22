@@ -9,6 +9,11 @@
 - ImageList_GetImageInfo は IMAGEINFO の Unused1・Unused2 に触れない。番号が数の外なら何も書かずに FALSE。
 - NULL の並び: ImageList_GetIconSize・ImageList_Destroy は FALSE、ImageList_GetImageCount・ImageList_GetBkColor は 0 で、最後のエラーは変えない。
 
+## 作る間の平らなスクロールバー (guest/qliebars・qlieform.golden、808、2026-12-22、体験版 b502)
+
+- WM_NCCREATE の間に FlatSB_SetScrollInfo を呼ぶフォームでも、答えと GetScrollInfo の値は作った後と同じ。題名の欄のアイコンの尋ね (WM_GETICON) もその中で済み、後の列ではもう尋ねない。
+- FlatSB_GetScrollPos は user32 の GetScrollPos と同じ。
+
 ## 平らなスクロールバー (guest/flatsb.golden、808、2026-12-21、体験版 b502)
 
 コモンコントロール版 6 の manifest を持つ実行ファイルで、隠れた太い枠のフォーム (様式 0x06CA0000) に対して。
@@ -20,3 +25,12 @@
   - 情報が在るときに、もう一方の棒へ同じ空の範囲を置くと、情報ごと無くなり最後のエラーは ERROR_NO_SCROLLBARS (0x5A7)。同じ棒へもう一度なら残って 0。
 - 初めの FlatSB_SetScrollInfo は WM_GETICON (2・0・1) を一度だけ送る (題名の欄のアイコンの一度の尋ね)。
 - 版 6 の comctl32 は 5.82 に無い TaskDialogIndirect なども export する。sake は 5.82 の一覧だけを持つので、版 6 を求める実行ファイルが一覧に無い名前を尋ねたら、無いとは答えずに止める。
+
+## 引き継いだタブ (guest/qlieconf.golden、808、2026-12-22、体験版 b502)
+
+comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウィンドウに対して。
+
+- WM_CREATE は、親へ WM_NOTIFYFORMAT (NF_QUERY) と WM_QUERYUISTATE、自分へ同じ様式の WM_STYLECHANGING と WM_STYLECHANGED を送って 0。最後のエラーは WM_QUERYUISTATE の前に 0、WM_STYLECHANGED の前に ERROR_INVALID_HANDLE、終わりに 0。
+- 最初に足した見出しが選ばれる。TCM_SETCURSEL は前の選びを返し、範囲の外なら -1 で選びを変えない。
+- TCM_GETITEM は、文字を渡した長さに切って終わりの 0 を足し、状態の欄を 0 にする。
+- TCM_ADJUSTRECT は、左右と下を 4、上を tmHeight + 9 だけ縮める。

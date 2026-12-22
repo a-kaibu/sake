@@ -38,21 +38,32 @@ pub const ARROW: Hcursor = Hcursor(0x0001_0003);
 /// 最初のカーソルのハンドル (奇数で、ウィンドウのハンドルと重ならない範囲)。
 const FIRST_CURSOR: u32 = 0x0003_0001;
 
-/// CreateCursor のカーソル。
+/// CreateCursor か資源のカーソル。
 #[derive(Debug, PartialEq, Eq)]
 pub struct Cursor {
     /// ホットスポット。
     pub hot: (i32, i32),
     /// 幅と高さ。
     pub size: (u32, u32),
-    /// AND の面と XOR の面 (行は 2 バイトの境へ揃える)。
-    pub planes: [Vec<u8>; 2],
+    /// AND の面 (行は 2 バイトの境へ揃える)。
+    pub and: Vec<u8>,
+    /// XOR の面。
+    pub xor: Xor,
+}
+
+/// カーソルの XOR の面。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Xor {
+    /// 白黒 (行は 2 バイトの境へ揃える)。
+    Mono(Vec<u8>),
+    /// 色 (0x00RRGGBB、上の行から)。
+    Color(Vec<u32>),
 }
 
 /// 導いた `Clone` (組の欄の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for Cursor {
     fn clone(&self) -> Cursor {
-        Cursor { hot: self.hot, size: self.size, planes: self.planes.clone() }
+        Cursor { hot: self.hot, size: self.size, and: self.and.clone(), xor: self.xor.clone() }
     }
 }
 
@@ -70,6 +81,12 @@ pub struct Cursors {
     /// LoadIconA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前) から。カーソルと同じハンドルの並び。
     /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
     icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
+    /// WM_SETICON の大きいアイコンからウィンドウごとに作った小さいアイコン (WM_GETICON の ICON_SMALL2)。ハンドルは同じ並び。
+    derived: BTreeMap<super::Hwnd, Hcursor>,
+    /// ExtractIconA が作った、共有でない資源のアイコン: ハンドルから像の組の (モジュール, 名前)。カーソルと同じハンドルの並び。
+    extracted: BTreeMap<Hcursor, (u32, crate::pe::Key)>,
+    /// [`Cursors::extracted`] のうち、題名の欄のあるウィンドウのクラスのアイコンに使ったもの。
+    captioned: BTreeSet<Hcursor>,
     next: u32,
     /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
     shown: BTreeMap<ThreadId, i32>,
@@ -91,6 +108,36 @@ pub const fn shown_after(count: i32, show: bool) -> i32 {
 }
 
 impl Cursors {
+    /// スレッド `thread` の今のカーソルを `next` に替え、前のカーソルを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 前のカーソルが無いか、消したなら `None`
+    /// - 後: 今のカーソルは `next`、答えは前のカーソル (無ければ `None`)。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して `None` @test(the_cursor_scenario_translated_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, ThreadId, Option<Hcursor>) -> Option<Hcursor>)]
+    pub fn select(&mut self, thread: ThreadId, next: Option<Hcursor>) -> Option<Hcursor> {
+        let previous = self.of(thread);
+        self.current.insert(thread, next);
+        let gone = previous.filter(|cursor| self.doomed.contains(cursor) && !self.is_current(*cursor));
+        if let Some(gone) = gone {
+            self.doomed.remove(&gone);
+            self.cursors.remove(&gone);
+            return None;
+        }
+        previous
+    }
+
+    /// スレッド `thread` のカーソルを矢印にする (ダイアログのクラスのカーソル)。
+    ///
+    /// # 契約
+    /// - 後: 今のカーソルは矢印 @test(sake::guests dxclick::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) fn show_arrow(&mut self, thread: ThreadId) {
+        self.select(thread, Some(ARROW));
+    }
+
     /// カーソルを新しいハンドルで置く。
     ///
     /// # 契約
@@ -140,6 +187,62 @@ impl Cursors {
         let handle = self.take()?;
         self.icons.insert((module, name), handle);
         Some(handle)
+    }
+
+    /// ウィンドウ `hwnd` の、WM_SETICON の大きいアイコンから作った小さいアイコン。まだ無ければ作る。
+    ///
+    /// # 契約
+    /// - 拒む: ハンドルが尽きれば `None`
+    /// - 後: ウィンドウごとに、[`Cursors::forget_derived_icon`] まで同じハンドル @test(sake::guests qlieform::the_default_host_matches_windows)
+    /// - 変える: self.derived, self.next
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, super::Hwnd) -> Option<Hcursor>)]
+    pub(super) fn derived_icon(&mut self, hwnd: super::Hwnd) -> Option<Hcursor> {
+        if let Some(icon) = self.derived.get(&hwnd) {
+            return Some(*icon);
+        }
+        let handle = self.take()?;
+        self.derived.insert(hwnd, handle);
+        Some(handle)
+    }
+
+    /// ウィンドウ `hwnd` の、大きいアイコンから作った小さいアイコンを消す (大きいアイコンを替えたか、ウィンドウを壊した)。
+    ///
+    /// # 契約
+    /// - 後: 次の [`Cursors::derived_icon`] は新しいハンドル
+    /// - 変える: self.derived
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, super::Hwnd))]
+    pub(super) fn forget_derived_icon(&mut self, hwnd: super::Hwnd) {
+        self.derived.remove(&hwnd);
+    }
+
+    /// 資源のアイコンの組から、共有でない新しいアイコンを作る。
+    ///
+    /// # 契約
+    /// - 拒む: ハンドルが尽きれば `None`
+    /// - 後: 次の奇数のハンドルを (モジュール, 名前) のアイコンにして返す @test(sake::guests dxutwin::the_default_host_matches_windows)
+    /// - 変える: self.extracted, self.next
+    /// - 失敗: 何も変えない @test(the_resicon_scenario_translated_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表に入れるだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, crate::pe::Key) -> Option<Hcursor>)]
+    pub fn extract_icon(&mut self, module: u32, name: crate::pe::Key) -> Option<Hcursor> {
+        let handle = self.take()?;
+        self.extracted.insert(handle, (module, name));
+        Some(handle)
+    }
+
+    /// ExtractIconA が作ったアイコンか。
+    ///
+    /// # 契約
+    /// - 後: [`Cursors::extract_icon`] が振ったハンドルなら真 @test(sake::guests dxutwin::the_default_host_matches_windows)
+    #[must_use]
+    pub fn is_extracted(&self, handle: Hcursor) -> bool {
+        self.extracted.contains_key(&handle)
     }
 
     /// 次のハンドルを取る。
@@ -200,13 +303,12 @@ fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, a
         return Err(unsupported(API, User32Case::NonPositiveSize));
     }
     let len = crate::guest::host_len(plane_len(width, height));
-    let mut planes = [vec![0u8; len], vec![0u8; len]];
-    let [and_plane, xor_plane] = &mut planes;
-    let read = abi::read_into(ctx.core().process, ctx.env(), Va::new(and), and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), Va::new(xor), xor_plane));
+    let (mut and_plane, mut xor_plane) = (vec![0u8; len], vec![0u8; len]);
+    let read = abi::read_into(ctx.core().process, ctx.env(), Va::new(and), &mut and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), Va::new(xor), &mut xor_plane));
     if let Err(reply) = read.or_raise(at)? {
         return Ok(reply);
     }
-    let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), planes };
+    let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), and: and_plane, xor: Xor::Mono(xor_plane) };
     let handle = ctx.dll_mut().cursors.insert(cursor).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     Ok(Reply::Return(handle.0))
 }
@@ -265,14 +367,28 @@ fn get_cursor(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 }
 
 /// # 契約
-/// - 拒む: 作っていないか消える印のついたカーソル (LoadCursorA の共有のカーソルは選べる) なら `End`
-/// - 後: 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して NULL を返す
+/// - 拒む: [`select`] の拒むカーソルなら `End`
+/// - 後: 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、[`select`] の答えを返す
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
+    select(ctx, "SetCursor", cursor).map(Reply::Return)
+}
+
+/// 呼んだスレッドの今のカーソルを替える (`cursor` が 0 なら無くす)。`api` は止まるときの関数の名前。
+///
+/// # 契約
+/// - 拒む: 作っていないか消える印のついたカーソル (LoadCursorA の共有のカーソルは選べる) なら `End`
+/// - 後: 前のカーソル (無ければ 0)。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して 0 @test(the_cursor_scenario_translated_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<u32, End>)]
+pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, api: &'static str, cursor: u32) -> Result<u32, End> {
     let at = ctx.at();
     let next = (cursor != 0).then_some(Hcursor(cursor));
     if let Some(next) = next
@@ -280,19 +396,10 @@ fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, E
         && !super::icons::is_shared_cursor(next)
         && (!ctx.dll().cursors.cursors.contains_key(&next) || ctx.dll().cursors.doomed.contains(&next))
     {
-        return Err(unsupported("SetCursor", User32Case::UncreatedOrDyingCursor));
+        return Err(unsupported(api, User32Case::UncreatedOrDyingCursor));
     }
-    let cursors = &mut ctx.dll_mut().cursors;
-    let previous = cursors.of(at.thread);
-    cursors.current.insert(at.thread, next);
-    match previous {
-        Some(previous) if cursors.doomed.contains(&previous) && !cursors.is_current(previous) => {
-            cursors.doomed.remove(&previous);
-            cursors.cursors.remove(&previous);
-            Ok(Reply::Return(0))
-        }
-        _ => Ok(Reply::Return(previous.map_or(0, |cursor| cursor.0))),
-    }
+    let previous = ctx.dll_mut().cursors.select(at.thread, next);
+    Ok(previous.map_or(0, |cursor| cursor.0))
 }
 
 /// # 契約

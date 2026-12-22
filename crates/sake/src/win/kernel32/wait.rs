@@ -108,7 +108,7 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
 /// 待てるハンドルの中身。
 #[derive(Clone, Copy, Debug)]
 pub(in crate::win) enum Waitable {
-    /// kome の合図で待つもの (イベント・セマフォ・待機可能タイマ・スレッド・子のプロセスとそのスレッド)。
+    /// kome の合図で待つもの (イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド・子のプロセスとそのスレッド)。
     Object(ObjectId),
     /// mutex (持ち主を決める待ち)。
     Mutex(MutexKey),
@@ -132,7 +132,7 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
         Object::Key(_) => Some(Kernel32Case::RegistryKeyHandle),
         Object::Process(_) => Some(Kernel32Case::WaitProcess),
         Object::Token(_) => Some(Kernel32Case::WaitToken),
-        Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Section(..) | Object::Snapshot(_) => None,
+        Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Change(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Section(..) | Object::Snapshot(_) => None,
     }
 }
 
@@ -140,7 +140,7 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
 ///
 /// # 契約
 /// - 拒む: スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: イベント・セマフォ・待機可能タイマ・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーと自分のプロセスとトークンは扱わない場合、無ければ `Invalid` @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows)
+/// - 後: イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーと自分のプロセスとトークンは扱わない場合、写像と無いハンドルは待てないもの @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Core, u32) -> Result<Waitable, End>)]
@@ -148,6 +148,7 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
     Ok(match core.handles.get(Handle(handle)) {
         Some(Object::Event(object) | Object::Semaphore(object)) => Waitable::Object(object),
         Some(Object::Timer(timer)) => Waitable::Object(timer.object),
+        Some(Object::Change(watch)) => Waitable::Object(watch.signal),
         Some(Object::Thread(id)) => Waitable::Object(core.records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?),
         Some(Object::ChildProcess(child)) => Waitable::Object(child.exit),
         Some(Object::ChildThread(child)) => Waitable::Object(child.exit),

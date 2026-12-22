@@ -156,7 +156,7 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
 
 
 /// DLL のゲスト (依存の先から)。guest/<名前>.def が export を決め、import ライブラリも作る。
-const GUEST_DLLS: [&str; 3] = ["dllbase", "dllmod", "capture_owner_image"];
+const GUEST_DLLS: [&str; 9] = ["dllbase", "dllmod", "capture_owner_image", "plugbase", "plugtop", "plugside", "plugfail", "plugwide", "plughold"];
 /// DLL のゲストの、別の DLL への転送の export。.def に書くと lld-link が i386 の名前の飾り (先頭の
 /// `_`) を転送先に付けてしまうので、コマンド行の /export で渡す。
 const FORWARDS: [(&str, &str); 2] = [
@@ -168,7 +168,7 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 20] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "dinput8", "d3dx9_35", "ws2_32", "imm32", "shlwapi"];
+const DLLS: [&str; 24] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35"];
 
 fn build() -> Result<(), String> {
     let (out, guest) = sake_guestbuild::dirs()?;
@@ -194,7 +194,7 @@ fn build() -> Result<(), String> {
         libs.push(lib);
     }
     let list = read_list(&guest)?;
-    for entry in &list {
+    sake_guestbuild::each(&list, |entry| {
         let name = entry.name.as_str();
         let mut objects = vec![compile(&guest, &out, name)?];
         objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
@@ -204,8 +204,8 @@ fn build() -> Result<(), String> {
             extra.push("/subsystem:windows");
         }
         extra.extend(entry.exports.iter().map(String::as_str));
-        link_exe(&objects, &libs, &exe, &extra)?;
-    }
+        link_exe(&objects, &libs, &exe, &extra)
+    })?;
     let code = generate(&list, &guest).map_err(|error| format!("guests.rs: {error}"))?;
     let path = out.join("guests.rs");
     std::fs::write(&path, literal::readable(&code)).map_err(|error| format!("{}: {error}", path.display()))?;

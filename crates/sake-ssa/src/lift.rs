@@ -17,19 +17,54 @@ use crate::ir::{Bin, Block, Effect, Input, Lazy, LazyKind, LazyOp, Node, State, 
 use crate::support::{Support, support};
 
 mod control;
+mod mmx;
 mod sse;
 mod x87;
 
+pub use self::mmx::lifted as mmx_lifted;
 pub use self::sse::lifted as sse_lifted;
 pub use self::x87::lifted as x87_lifted;
 
-/// 分岐・呼び出し・復帰か (持ち上げたら、ブロックはこの命令で終わる)。
-///
-/// # 契約
-/// - 後: 命令 `op` が分岐・呼び出し・復帰か (持ち上げたらブロックはこの命令で終わる) @test(support_matches_what_the_lifter_does)
-#[must_use]
-pub const fn branches(op: Op) -> bool {
-    matches!(support(op), Support::Branch)
+/// 次の命令が、作りかけのブロックに入るか ([`Extent::take`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    /// 入り、ブロックは続く。
+    Inside,
+    /// 入り、ブロックはこの命令で終わる (分岐・呼び出し・復帰)。
+    Last,
+    /// 入らない。ブロックはこの命令の前で、この理由で終わる。
+    Before(Stop),
+}
+
+/// ブロックの区切りを命令の種類から決める所。持ち上げと、翻訳する前に参照実行器で走らせる区切り (sake-wasm) が同じ答えを使う。二つの
+/// 区切りが違うと、参照実行器で走らせた間に数えた入口が翻訳したブロックの途中の命令になり、一つのブロックをその途中の命令ごとに訳し直す。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Extent {
+    /// x87 の命令が入った。
+    x87: bool,
+    /// MMX の命令が入った。
+    mmx: bool,
+}
+
+impl Extent {
+    /// 次の命令 `op` をブロックに入れるかを決める。
+    ///
+    /// # 契約
+    /// - 後: 逆の方の組 (x87 と MMX) の命令が既に入っていれば Before(Shared)、持ち上げない命令なら Before(Unlifted)、分岐・呼び出し・復帰なら Last、それ以外は Inside @test(the_extent_ends_where_the_lifter_does) @test(x87_and_mmx_never_share_a_block)
+    /// - 変える: self.x87, self.mmx
+    pub const fn take(&mut self, op: Op) -> Reach {
+        // x87 と MMX は同じレジスタを違う形で持つので、逆の方の命令からは次のブロックにする。
+        self.x87 |= matches!(op, Op::X87(_));
+        self.mmx |= matches!(op, Op::Mmx(_));
+        if self.x87 && self.mmx {
+            return Reach::Before(Stop::Shared);
+        }
+        match support(op) {
+            Support::Body => Reach::Inside,
+            Support::Branch => Reach::Last,
+            Support::Stops(_) => Reach::Before(Stop::Unlifted),
+        }
+    }
 }
 
 /// # 契約
@@ -86,6 +121,7 @@ fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limi
     let gs = b.push(Node::Input(Input::GsBase));
     let mut lifter = Lifter { b, now: Regs { regs, flags }, fs, gs, steps: Vec::new(), lazy: None };
     let mut eip = start;
+    let mut extent = Extent::default();
     let stop = loop {
         if limit.reached(lifter.steps.len()) {
             break Stop::Limit;
@@ -95,11 +131,15 @@ fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limi
         }
         let Some(inst) = fetch(eip) else { break Stop::Undecodable };
         let next = eip.wrapping_add(u32::from(inst.len));
+        let reach = extent.take(inst.op);
+        if let Reach::Before(stop) = reach {
+            break stop;
+        }
         if !lifter.instruction(inst.op, inst.atomicity, inst.len, next) {
             break Stop::Unlifted;
         }
         eip = next;
-        if branches(inst.op) {
+        if reach == Reach::Last {
             break Stop::Branch;
         }
     };
@@ -584,6 +624,7 @@ impl Exec<'_> {
             Op::Unary { op, width, dst } => self.unary(op, width, dst),
             Op::Sse(op) => return self.sse(op),
             Op::X87(op) => return self.x87(op, self.at, self.len),
+            Op::Mmx(op) => return self.mmx(op, self.at, self.len),
             Op::Shift { op, width, dst, count } => {
                 let Some(op) = shift3(op) else { return false };
                 self.shift(op, width, dst, count);
@@ -640,7 +681,6 @@ impl Exec<'_> {
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
-            | Op::Mmx(_)
             | Op::Cpuid
             | Op::Rdtsc
             | Op::Call { .. }

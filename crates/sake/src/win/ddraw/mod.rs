@@ -9,6 +9,7 @@ pub mod cases;
 pub mod api;
 pub(crate) mod faces;
 mod memory;
+pub(crate) mod modes;
 mod needs;
 pub mod d3d;
 pub mod blit;

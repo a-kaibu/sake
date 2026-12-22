@@ -98,6 +98,17 @@ fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
     None
 }
 
+/// システムのカーソル LoadCursorA(NULL, `id`) の共有のハンドル (無い番号なら 0)。
+///
+/// # 契約
+/// - 後: LoadCursorA(NULL, `id`) の返すハンドル @test(sake::guests setcurdef::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) fn system_cursor(id: u32) -> u32 {
+    handle_of(Kind::Cursor, id).map_or(0, |handle| handle.0)
+}
+
 /// 共有のハンドルの種類。
 ///
 /// # 契約
@@ -121,6 +132,18 @@ fn shared_kind(handle: Hcursor) -> Option<Kind> {
 #[must_use]
 pub fn is_shared_cursor(handle: Hcursor) -> bool {
     shared_kind(handle) == Some(Kind::Cursor)
+}
+
+/// アプリケーションの絵 (LoadIconA(NULL, IDI_APPLICATION)) の共有のハンドル。
+///
+/// # 契約
+/// - 後: 0 でない共有のハンドル @test(sake::guests dxsound::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルは表の値 (引くだけ)
+#[must_use]
+#[flux_rs::spec(fn() -> u32)]
+pub fn application_icon() -> u32 {
+    handle_of(Kind::Icon, 32512).map_or(0, |handle| handle.0)
 }
 
 /// 共有のアイコン (LoadIconA(NULL, ..) のハンドル) の番号。

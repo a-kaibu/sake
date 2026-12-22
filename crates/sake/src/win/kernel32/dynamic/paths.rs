@@ -1,5 +1,6 @@
 //! 表の DLL の、Windows が覚えているパス (GetModuleFileNameA が書くもの) の規則 (guest/loadexw.golden)。
 
+use crate::win::api::Dll;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 
@@ -56,9 +57,9 @@ pub(in crate::win) fn named_dll(stem: &str) -> Option<&'static NamedDll> {
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 名前だけの DLL は [`NamedDll::loaded`]、他は 0 @test(sake::guests loaddmo::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 後: 名前だけの DLL は [`NamedDll::loaded`]、表の DLL は [`Dll::error_after_load`]、表の無いクラスだけの DLL は 0 (guest/richedit.golden) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
 pub(super) fn fresh_error(stem: &str) -> Option<WinError> {
-    named_dll(stem).map_or(Some(WinError::SUCCESS), |dll| dll.loaded)
+    named_dll(stem).map_or_else(|| Dll::named(stem).map_or(Some(WinError::SUCCESS), Dll::error_after_load), |dll| dll.loaded)
 }
 
 /// 関数を作らず、読み込みとウィンドウのクラスだけを作る DLL と、それを読み込んだ後に Windows 実機で読み込まれていた DLL。
@@ -122,6 +123,56 @@ pub(in crate::win) const CLASS_DLLS: [ClassDll; 1] = [ClassDll {
 }];
 
 impl Kernel32 {
+    /// import に書かれたものとして持つ表の DLL の名前。
+    ///
+    /// # 契約
+    /// - 後: 放さない表の DLL の名前 (名前の順)
+    #[flux_rs::spec(fn(&Self) -> Vec<String>)]
+    pub(in crate::win) fn imported_tables(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for (stem, module) in &self.table_modules {
+            if module.imported {
+                out.push(stem.clone());
+            }
+        }
+        out
+    }
+
+    /// 実行中の読み込みで新しく import に書かれたものとなった (`before` に無い) 表の DLL を、放せる数に変える ([`KEPT`] の DLL は放さない)。
+    ///
+    /// # 契約
+    /// - 後: 数に変えた表の DLL の名前 (それぞれ読み込んだ数が一つ増える) @test(sake::guests loadplug::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self, &[String]) -> Vec<String>)]
+    pub(in crate::win) fn release_imports(&mut self, before: &[String]) -> Vec<String> {
+        let mut out = Vec::new();
+        for (stem, module) in &mut self.table_modules {
+            let kept = KEPT.iter().any(|(kept, companion, _)| kept == stem || companion == stem);
+            if module.imported && !kept && !before.contains(stem) {
+                module.imported = false;
+                module.loads = module.loads.saturating_add(1);
+                out.push(stem.clone());
+            }
+        }
+        out
+    }
+
+    /// [`Kernel32::release_imports`] で数に変えた表の DLL を一つずつ放す。
+    ///
+    /// # 契約
+    /// - 後: `stems` の表の DLL の読み込んだ数が一つ減る
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self, &[String]))]
+    pub(in crate::win) fn drop_tables(&mut self, stems: &[String]) {
+        for stem in stems {
+            if let Some(module) = self.table_modules.get_mut(stem) {
+                module.loads = module.loads.saturating_sub(1);
+            }
+        }
+    }
+
     /// 読み込んだ表の DLL のうち、sake の DLL と、他にどの DLL が一緒に読み込まれるかを測った組 ([`RESIDENT`] と [`KEPT`]) を除いたもの。
     ///
     /// # 契約
@@ -245,16 +296,20 @@ fn measured_stem(stem: &str) -> bool {
     false
 }
 
+/// 表がある DLL のうち、名前で読み込んだとき、Windows が覚えるパスのディレクトリの綴りが SYSTEM32 のもの (KnownDLLs に無い DLL、
+/// guest/loadusp.golden)。
+const SEARCHED: [&str; 1] = ["usp10"];
+
 /// 名前で読み込んだ DLL の、Windows が覚えているパス。
 ///
 /// # 契約
 /// - 後: System32 の下の、渡した綴りのままの名前。拡張子 (.) が無ければ ".DLL" を足す (guest/loadexw.golden の user32.DLL・advapi32.DLL)。
-///   名前だけの DLL ([`NAMED_DLLS`]、KnownDLLs でない) のディレクトリは SYSTEM32 と綴る (guest/loaddmo.golden の path) @test(the_loaded_paths_keep_the_measured_spelling)
+///   名前だけの DLL ([`NAMED_DLLS`]) と [`SEARCHED`] の DLL (KnownDLLs でない) のディレクトリは SYSTEM32 と綴る (guest/loaddmo.golden の path、guest/loadusp.golden) @test(the_loaded_paths_keep_the_measured_spelling)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (つなぐだけ)
 #[flux_rs::sig(fn(&str, &str) -> String)]
 pub(super) fn named_path(stem: &str, text: &str) -> String {
-    let directory = if named_dll(stem).is_some() { r"C:\Windows\SYSTEM32\" } else { r"C:\Windows\System32\" };
+    let directory = if named_dll(stem).is_some() || SEARCHED.contains(&stem) { r"C:\Windows\SYSTEM32\" } else { r"C:\Windows\System32\" };
     let tail = if text.contains('.') { "" } else { ".DLL" };
     [directory, text, tail].concat()
 }

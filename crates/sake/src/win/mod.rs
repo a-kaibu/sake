@@ -13,7 +13,9 @@ mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
 pub mod d3dx9;
+pub mod dinput;
 pub mod dinput8;
+pub mod quartz;
 pub mod dsound;
 mod env;
 pub mod error;
@@ -24,10 +26,15 @@ pub mod geom;
 mod division;
 mod exports;
 pub mod pixels;
+mod gdiplus;
 mod mpr;
 mod msvfw32;
 mod ws2_32;
 mod imm32;
+mod d3d9;
+mod msacm32;
+mod usp10;
+mod wtsapi32;
 mod uxtheme;
 mod shlwapi;
 pub mod shell32;
@@ -36,10 +43,12 @@ pub mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
 pub mod advapi32;
+mod appcore;
 pub mod kernel32;
 pub mod handles;
 mod modules;
 mod launch;
+mod peb;
 mod procs;
 mod records;
 mod security;
@@ -58,7 +67,7 @@ use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
-use crate::guest::{GRANULE, PAGE, Va, align_up};
+use crate::guest::{PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::pe::{Image, Import, Symbol};
 use crate::svc::files::{FileKey, Files};
@@ -130,8 +139,6 @@ impl TlsReason {
         }
     }
 }
-/// プロセス環境の中の位置。
-const PEB_IMAGE_BASE: u32 = 0x08;
 /// ゲストに見せるプロセス ID。
 const PROCESS_ID: u32 = 0x1000;
 /// 最初のプロセスを起こしたプロセスのプロセス ID ([`PROCESS_ID`] より前に作られた)。
@@ -208,6 +215,15 @@ pub enum Direction {
     },
 }
 
+/// ローダの錠が空いてから続ける所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoaderResume {
+    /// 呼ばれた入口から同じ処理をやり直す (錠に入る前に何も変えていない)。
+    Entry,
+    /// FLS の後始末を終えたスレッドを、この終了コードで終える続き。
+    EndThread(u32),
+}
+
 /// スレッドが止まっている理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pending {
@@ -225,18 +241,26 @@ pub enum Pending {
         /// 待っているクリティカルセクション。
         cs: u32,
     },
+    /// ローダの錠の待機。
+    Loader {
+        /// 錠が空いてから続ける所。
+        resume: LoaderResume,
+    },
     /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
     Wave,
     /// マルチメディアの時計のスレッドの待機。時計が作られるか次の期限で解ける。
     Timer,
     /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
     Reply,
-    /// MsgWaitForMultipleObjects の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
+    /// 別のスレッドのウィンドウへ列の段が送ったメッセージの答えの待機 ([`user32::sent::send_step`])。解けると、答えを確かめて列の
+    /// 次の段へ進む。
+    StepReply,
+    /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
     MsgWait,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
-        /// MSG を書く場所。
-        msg: Va,
+        /// 取り出したメッセージの渡し先。
+        out: user32::retrieve::Out,
         /// 取り出すメッセージの選び方。
         filter: user32::Filter,
     },
@@ -277,6 +301,12 @@ pub enum Whole {
     Profile,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
+    /// ファイルのカーソル (LoadCursorFromFileA)。
+    CursorFile,
+    /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
+    Library,
+    /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
+    Movie,
     /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
     VersionInfo,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
@@ -312,8 +342,6 @@ struct ThreadState {
     pending: Option<(Pending, Frame)>,
     /// 呼び出し中のゲストの手続き (内側が最後)。
     callbacks: Vec<callback::Saved>,
-    /// 動かしてよい CPU のマスク (`SetThreadAffinityMask`。始めはプロセスのマスク)。
-    affinity: u32,
 }
 
 /// 関数の処理の結果。
@@ -348,9 +376,12 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
-    /// DirectInput のオブジェクト。
+    /// D3DX 9 のバッファ。
     d3dx9: d3dx9::D3dx9,
+    /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
+    /// DirectShow のフィルタグラフ。
+    quartz: quartz::Quartz,
     dsound: dsound::Dsound,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
@@ -360,6 +391,10 @@ pub struct Windows {
     oleaut32: oleaut32::Oleaut32,
     /// advapi32 の状態。
     advapi32: advapi32::Advapi32,
+    /// kernel.appcore の状態 (無い)。
+    appcore: appcore::Appcore,
+    /// gdiplus の状態 (起動の印)。
+    gdiplus: gdiplus::Gdiplus,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
     /// msvfw32 の状態 (開いている HDRAWDIB)。
@@ -368,6 +403,14 @@ pub struct Windows {
     ws2_32: ws2_32::Ws2_32,
     /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
     imm32: imm32::Imm32,
+    /// Direct3D 9 のオブジェクト。
+    d3d9: d3d9::D3d9,
+    /// msacm32 の状態 (開いている HACMDRIVER)。
+    msacm32: msacm32::Msacm32,
+    /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
+    usp10: usp10::Usp10,
+    /// wtsapi32 の状態 (セッションの通知の登録)。
+    wtsapi32: wtsapi32::Wtsapi32,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
     uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
@@ -395,6 +438,8 @@ pub struct Core {
     pub(in crate::win) gates: Vec<GateTarget>,
     pub(in crate::win) handles: Handles,
     pub(in crate::win) files: Files,
+    /// ディレクトリの変化の通知。
+    pub(in crate::win) watches: crate::svc::watches::Watches,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
     pub(in crate::win) patched_pages: BTreeSet<u32>,
     pub(in crate::win) threads: BTreeMap<ThreadId, ThreadState>,
@@ -425,6 +470,8 @@ pub struct Core {
     pub(in crate::win) modules: Vec<modules::Module>,
     /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
     pub(in crate::win) periods: winmm::timer::Periods,
+    /// スレッド環境に時計の値を最後に置いたスレッドと、その時刻 ([`Windows::show_clock`])。
+    pub(in crate::win) clock_shown: Option<(ThreadId, kome::Instant)>,
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
@@ -564,36 +611,43 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers, code_page: crate::run::CodePage) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, options: crate::run::Options) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack_reserve, code_page, libraries, Rights::default()),
-            user32: user32::User::default(),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack_reserve, options.code_page, libraries, Rights::default()),
+            user32: user32::User::new(options.screen),
             gdi32: gdi32::Gdi::default(),
-            winmm: winmm::Winmm::new(speakers),
+            winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
+            quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
+            gdiplus: gdiplus::Gdiplus::default(),
             mpr: mpr::Mpr,
+            appcore: appcore::Appcore,
             msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
+            d3d9: d3d9::D3d9::default(),
+            msacm32: msacm32::Msacm32::default(),
+            usp10: usp10::Usp10::default(),
+            wtsapi32: wtsapi32::Wtsapi32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32,
             version: version::Version::default(),
             comctl32: comctl32::Comctl32::default(),
             crt: crt::Crt,
-            procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), speakers),
+            procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
         kernel32::folders::system_directories(env)?;

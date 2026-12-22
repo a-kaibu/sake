@@ -5,6 +5,7 @@
 //! (一度目はビット数 0 で見出しを、二度目はその見出しで色の欄を書かせる)。
 
 mod dibits;
+pub(in crate::win::gdi32) mod create;
 
 #[cfg(kani)]
 mod proofs;
@@ -25,6 +26,8 @@ use crate::win::state;
 use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
+use crate::win::kernel32::muldiv::mul_div;
+use crate::run::Screen;
 
 /// 画面と同じ形式の関数。
 pub static APIS: [Api; 8] = [
@@ -369,6 +372,29 @@ fn get_device_gamma_ramp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ramp): (u32, u32)) -> 
     Ok(Reply::Return(TRUE))
 }
 
+/// 1 インチの長さ (0.1 mm の単位)。
+const INCH_TENTHS: i32 = 254;
+/// 画面の 1 インチの画素の数の 10 倍 (96 DPI)。
+const DPI_TENTHS: i32 = 960;
+
+/// 既定の画面で測った GetDeviceCaps の番号 `index` の値 `value` の、画面 `screen` での値。大きさの番号だけが画面で変わる。
+///
+/// # 契約
+/// - 後: HORZRES・DESKTOPHORZRES は画面の幅、VERTRES・DESKTOPVERTRES は高さ、HORZSIZE・VERTSIZE は 96 DPI での長さ (mm、四捨五入)、他は `value` @test(the_devcaps_scenario_translated_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows) @kani(gdi_caps_follow_the_screen)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Screen, i32, i32) -> i32)]
+fn caps_on(screen: Screen, index: i32, value: i32) -> i32 {
+    let (width, height) = screen.size();
+    match index {
+        8 | 118 => width,
+        10 | 117 => height,
+        4 => mul_div(width, INCH_TENTHS, DPI_TENTHS),
+        6 => mul_div(height, INCH_TENTHS, DPI_TENTHS),
+        _ => value,
+    }
+}
+
 /// # 契約
 /// - 拒む: DC でない GDI のオブジェクト、測った範囲の外の番号は `End`
 /// - 後: 画面・ウィンドウ・メモリ DC (選んだビットマップによらない) は、番号 0x00-0x7F なら測った値 (HORZRES 1024、VERTRES 768、BITSPIXEL 32、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など)、他の番号は 0 を返し、最後のエラーを変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE @test(the_devcaps_scenario_translated_matches_windows) @test(sake::guests dibcaps::the_default_host_matches_windows)
@@ -392,7 +418,7 @@ fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (u32, u32)) -> Resul
         return Err(unsupported(API, Gdi32Case::IndexOutsideMeasured));
     }
     let value = usize::try_from(index).ok().and_then(|index| DEVICE_CAPS.get(index)).copied().unwrap_or(0);
-    Ok(Reply::Return(value.cast_unsigned()))
+    Ok(Reply::Return(caps_on(super::needs::screen(ctx), index, value).cast_unsigned()))
 }
 
 /// 白黒のビットマップのビット列: 行は 16 ビットへ揃えたバイト数、ビットは MSB 先で 1 は白。

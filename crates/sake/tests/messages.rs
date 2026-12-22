@@ -12,7 +12,12 @@
 //! - 何も出ないとき、選び方に合うタイマの次の期限は今より後 (待ちが空回りしない)。
 
 #[cfg(test)]
+#[path = "common/kernel.rs"]
+mod kernel;
+
+#[cfg(test)]
 mod messages {
+    use super::kernel::a_thread_and;
     use std::collections::VecDeque;
 
     use kome::{AddrWidth, Instant, InstanceId, Kernel, Limits, PageSize, SignalMode, SignalSpec, Start, ThreadId};
@@ -47,14 +52,6 @@ mod messages {
             (0u8..4, prop_oneof![Just(0u32), 0x400u32..0x408, Just(WM_TIMER)], 0u32..8, any::<bool>())
                 .prop_map(|(target, first, span, remove)| Op::Take { target, first, last: first.saturating_add(span), remove }),
         ]
-    }
-
-    fn kernel() -> (Kernel, ThreadId, kome::ObjectId) {
-        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0;
-        let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap();
-        let (thread, _) = kernel.create_thread(process, Start::Ready).unwrap();
-        let wake = kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1)).unwrap();
-        (kernel, thread, wake)
     }
 
     fn filter(target: u8, first: u32, last: u32) -> Filter {
@@ -165,8 +162,8 @@ mod messages {
 
         #[test]
         fn taking_follows_the_windows_order(ops in prop::collection::vec(op(), 1..60)) {
-            let (_kernel, thread, wake) = kernel();
-            let mut user = User::default();
+            let (_kernel, thread, [wake]) = a_thread_and();
+            let mut user = User::new(sake::run::Screen::Xga);
             user.queues.insert(thread, Queue::new(wake));
             let mut posted: VecDeque<(u32, u32)> = VecDeque::new();
             let mut quit: Option<u32> = None;

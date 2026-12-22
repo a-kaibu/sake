@@ -14,6 +14,7 @@ use super::abi::{self, Guest};
 use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
 use crate::win::cases::Case;
+use crate::win::error::WinError;
 use crate::guest::Va;
 
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
@@ -42,18 +43,24 @@ pub struct Handler(pub fn(&mut Windows, &mut Env<'_>, &Call<'_>) -> Result<Reply
 pub enum Dll {
     /// レジストリ。
     Advapi32,
+    /// アプリのモデル (kernel.appcore)。
+    Appcore,
     /// コモンコントロール。
     Comctl32,
     /// DirectDraw と Direct3D 7。
     Ddraw,
     /// D3DX 9 の 35 版。
     D3dx9,
+    /// DirectInput の 7 までの版。
+    Dinput,
     /// DirectInput 8。
     Dinput8,
     /// DirectSound。
     Dsound,
     /// GDI。
     Gdi32,
+    /// GDI+。
+    Gdiplus,
     /// プロセス・スレッド・メモリ・ファイル。
     Kernel32,
     /// ネットワークの資源。
@@ -64,6 +71,8 @@ pub enum Dll {
     Ole32,
     /// OLE の画像。
     Oleaut32,
+    /// DirectShow のフィルタグラフ。
+    Quartz,
     /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
     Sake,
     /// 特別なフォルダ。
@@ -80,13 +89,21 @@ pub enum Dll {
     Imm32,
     /// シェルの軽い道具 (自動補完)。
     Shlwapi,
+    /// 文字の種類とグリフ (Uniscribe)。
+    Usp10,
+    /// Direct3D 9。
+    D3d9,
+    /// 音の圧縮の管理。
+    Msacm32,
+    /// 端末のセッション。
+    Wtsapi32,
     /// 視覚のテーマ。
     Uxtheme,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 21] = [Dll::Advapi32, Dll::Comctl32, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 29] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -96,17 +113,21 @@ impl Dll {
     pub const fn name(self) -> &'static str {
         match self {
             Dll::Advapi32 => "advapi32",
+            Dll::Appcore => "kernel.appcore",
             Dll::Comctl32 => "comctl32",
             Dll::D3dx9 => "d3dx9_35",
             Dll::Ddraw => "ddraw",
+            Dll::Dinput => "dinput",
             Dll::Dinput8 => "dinput8",
             Dll::Dsound => "dsound",
             Dll::Gdi32 => "gdi32",
+            Dll::Gdiplus => "gdiplus",
             Dll::Kernel32 => "kernel32",
             Dll::Mpr => "mpr",
             Dll::Msvfw32 => "msvfw32",
             Dll::Ole32 => "ole32",
             Dll::Oleaut32 => "oleaut32",
+            Dll::Quartz => "quartz",
             Dll::Sake => "sake",
             Dll::Shell32 => "shell32",
             Dll::User32 => "user32",
@@ -115,6 +136,10 @@ impl Dll {
             Dll::Ws2_32 => "ws2_32",
             Dll::Imm32 => "imm32",
             Dll::Shlwapi => "shlwapi",
+            Dll::Usp10 => "usp10",
+            Dll::D3d9 => "d3d9",
+            Dll::Msacm32 => "msacm32",
+            Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
         }
     }
@@ -130,17 +155,21 @@ impl Dll {
     pub fn tables(self) -> &'static [&'static [Api]] {
         match self {
             Dll::Advapi32 => &super::advapi32::TABLES,
+            Dll::Appcore => &super::appcore::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
             Dll::D3dx9 => &super::d3dx9::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
+            Dll::Dinput => &super::dinput::TABLES,
             Dll::Dinput8 => &super::dinput8::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
+            Dll::Gdiplus => &super::gdiplus::TABLES,
             Dll::Kernel32 => &super::kernel32::TABLES,
             Dll::Mpr => &super::mpr::TABLES,
             Dll::Msvfw32 => &super::msvfw32::TABLES,
             Dll::Ole32 => &super::ole32::TABLES,
             Dll::Oleaut32 => &super::oleaut32::TABLES,
+            Dll::Quartz => &super::quartz::TABLES,
             Dll::Sake => &super::crt::TABLES,
             Dll::Shell32 => &super::shell32::TABLES,
             Dll::User32 => &super::user32::TABLES,
@@ -149,7 +178,28 @@ impl Dll {
             Dll::Ws2_32 => &super::ws2_32::TABLES,
             Dll::Imm32 => &super::imm32::TABLES,
             Dll::Shlwapi => &super::shlwapi::TABLES,
+            Dll::Usp10 => &super::usp10::TABLES,
+            Dll::D3d9 => &super::d3d9::TABLES,
+            Dll::Msacm32 => &super::msacm32::TABLES,
             Dll::Uxtheme => &super::uxtheme::TABLES,
+            Dll::Wtsapi32 => &super::wtsapi32::TABLES,
+        }
+    }
+
+    /// 読み込んでいないこの DLL を名前だけで読み込んだ後の最後のエラー (変わらなければ `None`)。Windows の wtsapi32 は初期化の途中で
+    /// ERROR_FILE_NOT_FOUND を残し (guest/wtsnotif.golden の load.error)、usp10 は変えず (guest/loadusp.golden の bare)、他は 0
+    /// (guest/dynamic.golden)。
+    ///
+    /// # 契約
+    /// - 拒む: 最後のエラーを変えない usp10 は `None`
+    /// - 後: wtsapi32 は ERROR_FILE_NOT_FOUND、他は ERROR_SUCCESS @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn error_after_load(self) -> Option<WinError> {
+        match self {
+            Dll::Usp10 => None,
+            Dll::Wtsapi32 => Some(WinError::FILE_NOT_FOUND),
+            Dll::Advapi32 | Dll::Appcore | Dll::Comctl32 | Dll::D3d9 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Gdiplus | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
+            | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => Some(WinError::SUCCESS),
         }
     }
 
@@ -285,6 +335,7 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
     (Dll::Comctl32, 17, "InitCommonControls"),
     (Dll::Dsound, 1, "DirectSoundCreate"),
+    (Dll::Dsound, 2, "DirectSoundEnumerateA"),
     (Dll::Dsound, 11, "DirectSoundCreate8"),
     (Dll::Oleaut32, 4, "SysAllocStringLen"),
     (Dll::Oleaut32, 5, "SysReAllocStringLen"),
@@ -432,7 +483,8 @@ mod tests {
             for spelled in [name.to_owned(), name.to_ascii_uppercase(), format!("{name}.dll"), format!("{}.DLL", name.to_ascii_uppercase())] {
                 assert_eq!(Dll::named(&spelled), Some(dll), "{spelled}");
             }
-            assert!(!module(dll).is_empty(), "{name} の関数が表に無い");
+            let interfaces = crate::win::ole32::com::INTERFACES.iter().any(|interface| interface.module == dll);
+            assert!(!module(dll).is_empty() || interfaces, "{name} の関数もインターフェイスも表に無い");
         }
         for other in ["", ".dll", "msvcrt", "kernel32.ocx", "kernel32.dl", "kernel32.dll.dll"] {
             assert_eq!(Dll::named(other), None, "{other}");

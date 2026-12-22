@@ -129,16 +129,48 @@ fn refuse_unmeasured(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: T
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn send_to_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
+    transmit(ctx, api, receiver, Send::values(hwnd, message, wparam, lparam), Pending::Reply)
+}
+
+/// 列の段の `send` を、宛先のウィンドウを持つ別のスレッド `receiver` へ送り、呼び出したスレッドを答えまで止める。
+///
+/// Windows 実機 (808、guest/otherwin.golden の show): 別のスレッドのウィンドウへの SetWindowPos は、呼んだスレッドが
+/// WM_WINDOWPOSCHANGING などを一つずつ送る。受け手の手続きの中の `InSendMessage` は TRUE で、呼んだ関数は全ての答えの後に返る。
+///
+/// # 契約
+/// - 拒む: [`send_to_other_thread`] と同じ
+/// - 後: 引数の中身 (WINDOWPOS や DC) は受け手が自分のスタックに作り、戻りも受け手が確かめる。答えが来ると [`super::seq::returned`] が
+///   列の次の段へ進む @test(sake::guests otherwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 資源を作った後で止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Send) -> Result<Reply, End>)]
+pub(super) fn send_step(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, send: Send) -> Result<Reply, End> {
+    transmit(ctx, api, receiver, send, Pending::StepReply)
+}
+
+/// `send` を別のスレッド `receiver` へ積み、呼び出したスレッドを `pending` で答えまで止める。
+///
+/// # 契約
+/// - 拒む: 別のプロセスへのシステムのメッセージ、答えを待っているスレッドへの送り (どちらも測っていない) は `Unsupported`。
+///   資源が尽きるか kome の失敗なら `End`
+/// - 後: 受け手の列の他から来た処理の終わりへ、答えを返す送る段を積んで受け手を起こし、答えを待つ資源で呼び出したスレッドを
+///   止める @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests otherwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 資源を作った後で止まる
+/// - 順序: 待つ資源を作ってから段を積む
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Send, Pending) -> Result<Reply, End>)]
+fn transmit(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, send: Send, pending: Pending) -> Result<Reply, End> {
     let (sender, process) = (ctx.thread(), ctx.process());
-    refuse_unmeasured(ctx, api, receiver, message)?;
+    refuse_unmeasured(ctx, api, receiver, send.message)?;
     let spec = SignalSpec::new(SignalMode::Consume, 1);
     let object = or_limit(ctx.env().kernel.create_object(process, spec))?.map_err(End::Limit)?;
     ctx.dll_mut().sending.insert(sender, Sending { object, result: None });
-    let send = Send { check: Check::Reply(sender), ..Send::values(hwnd, message, wparam, lparam) };
+    let hwnd = send.hwnd;
+    let send = Send { check: Check::Reply(sender), ..send };
     let (user, _, env) = ctx.parts();
     super::input::deliver(user, env, hwnd, vec![Step::Send(send)])?;
     match or_limit(ctx.env().kernel.wait(sender, &[object], WaitMode::Any, Deadline::Never, Interruptible::No))? {
-        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Reply)),
+        Ok(WaitStart::Blocked) => Ok(Reply::Block(pending)),
         Ok(WaitStart::Done(_)) => Err(state("答えを書く前に送り手の待ちが解けた")),
         Err(resource) => Err(End::Limit(resource)),
     }
@@ -208,7 +240,7 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
     for step in &queue.incoming {
         match step {
             Step::Send(Send { check: Check::Reply(sender), .. }) => senders.push(*sender),
-            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::Unfocus | Step::DropFocus | Step::Effect(_) | Step::Succeed | Step::Error(_) => {}
+            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::AskIcons(_) | Step::LoadIcons | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Succeed | Step::Error(_) => {}
         }
     }
     for sender in senders {

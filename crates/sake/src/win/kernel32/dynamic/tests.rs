@@ -29,7 +29,7 @@ fn system32_names_split_like_the_trial() {
 /// 読み込んだ一つ目、読み込んでいない DLL、実行ファイルが import する DLL、他の DLL は放せる。
 #[test]
 fn class_dll_release_is_refused_only_where_unmeasured() {
-    let module = |loads| super::TableModule { base: None, imported: false, loads, path: None, measured_set: None };
+    let module = |loads| super::TableModule { base: None, imported: false, resolved: false, loads, path: None, measured_set: None };
     let mut modules = super::TableModules::new();
     modules.insert("riched32".to_owned(), module(1));
     modules.insert("riched20".to_owned(), module(1));
@@ -59,6 +59,7 @@ fn the_loaded_paths_keep_the_measured_spelling() {
     assert_eq!(super::named_path("ksproxy.ax", "Ksproxy.ax"), r"C:\Windows\SYSTEM32\Ksproxy.ax");
     assert_eq!(super::named_path("advapi32", "advapi32"), r"C:\Windows\System32\advapi32.DLL");
     assert_eq!(super::named_path("kernel32", "kernel32.dll"), r"C:\Windows\System32\kernel32.dll");
+    assert_eq!(super::named_path("usp10", "usp10.dll"), r"C:\Windows\SYSTEM32\usp10.dll");
     assert!(super::RESIDENT.iter().all(|(_, path)| path.starts_with(r"C:\Windows\")));
 }
 

@@ -4,7 +4,7 @@
 use kome::Resource;
 
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{PageLen, Va};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::{Bitmap as GdiBitmap, Dib, Hgdi, Object as GdiObject, Surface as GdiSurface};
 use crate::win::kernel32::vm::Origin;
@@ -13,7 +13,7 @@ use crate::win::user32::{Hwnd, Window};
 
 use super::Ddraw;
 
-/// 面の画素か頂点バッファを置く `reserved` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
+/// 面の画素か頂点バッファを置く `reserved` の領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
 ///
 /// # 契約
 /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
@@ -22,8 +22,8 @@ use super::Ddraw;
 /// - 失敗: 変えうる ctx — 確保する途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32) -> Result<Va, End>)]
-pub(super) fn allocate_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, reserved: u32) -> Result<Va, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, PageLen) -> Result<Va, End>)]
+pub(super) fn allocate_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, reserved: PageLen) -> Result<Va, End> {
     let (win, env) = ctx.whole();
     win.allocate(env, reserved, Origin::Surface)?.map_err(End::Limit)
 }
@@ -39,6 +39,17 @@ pub(super) fn allocate_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, reserved: u32) -> Re
 pub(super) fn release_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, base: Va) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.release(env, base)
+}
+
+/// 画面の大きさ (user32 のデスクトップ)。
+///
+/// # 契約
+/// - 後: 実行の設定の画面の幅と高さ @test(sake::guests screenhd::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 状態の値を返すだけ
+#[flux_rs::spec(fn(&Ctx<Ddraw>) -> (i32, i32))]
+pub(super) const fn screen_size(ctx: &Ctx<'_, '_, Ddraw>) -> (i32, i32) {
+    ctx.view().user32.desktop.screen.size()
 }
 
 /// ウィンドウ `hwnd` (user32 のウィンドウの表)。無いか壊したなら `None`。
@@ -64,9 +75,7 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
 #[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Hwnd, F) -> Result<(), End>)]
 pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    let window = win.user32.windows.get_mut(&hwnd).ok_or(state("クリッパのウィンドウが無い"))?;
-    draw(&mut window.surface)?;
-    window.drawn = true;
+    win.user32.draw(hwnd, draw).ok_or(state("クリッパのウィンドウが無い"))??;
     crate::win::user32::paint::present(&mut win.user32, env, hwnd);
     Ok(())
 }

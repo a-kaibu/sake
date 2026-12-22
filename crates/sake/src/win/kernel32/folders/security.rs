@@ -1,4 +1,4 @@
-//! ディレクトリを作る関数の SECURITY_ATTRIBUTES (guest/secdir.c)。
+//! ディレクトリかスレッドを作る関数の SECURITY_ATTRIBUTES (guest/secdir.c)。
 
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};

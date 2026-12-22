@@ -1,14 +1,31 @@
 //! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
+use kome::IoOutcome;
+
 use crate::end::End;
+use crate::host::HostPath;
+use crate::win::kernel32::file::{Started, Unstarted, Writers};
+use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::colorref::ColorRef;
 use crate::win::gdi32::surface::Region;
 
 use super::{Hwnd, User};
 
-/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system`。
+/// ウィンドウ `hwnd` の DC の描ける範囲: 子は `system` のうち見えている所 ([`User::child_area`])、他は `system` のまま。
+///
+/// # 契約
+/// - 後: 子なら `system` と見えている所の重なり、他は `system` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+fn drawable(user: &User, hwnd: Hwnd, system: Region) -> Region {
+    match user.child_area(hwnd) {
+        Some(area) => system.intersect(area),
+        None => system,
+    }
+}
+
+/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system` ([`drawable`] で子の見える所に狭める)。
 ///
 /// # 契約
 /// - 拒む: DC を作れなければ `Limit(Objects)`
@@ -16,8 +33,44 @@ use super::{Hwnd, User};
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Hgdi, End> {
+    let system = drawable(ctx.dll(), hwnd, system);
     let (win, _) = ctx.whole();
     win.gdi32.window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
+}
+
+/// 領域 `region` のオブジェクトを gdi32 に作る (WM_NCPAINT の wParam の更新の領域)。
+///
+/// # 契約
+/// - 拒む: ハンドルの番号が尽きれば `Limit(Objects)`
+/// - 後: 新しい領域のハンドル @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りた後で止まる
+pub(super) fn region_object(ctx: &mut Ctx<'_, '_, User>, region: Region) -> Result<Hgdi, End> {
+    let (win, _) = ctx.whole();
+    win.gdi32.insert(crate::win::gdi32::Object::Region(region)).ok_or(End::Limit(kome::Resource::Objects))
+}
+
+/// 領域のオブジェクト `region` を消す (手続きが既に消していれば何もしない)。
+///
+/// # 契約
+/// - 後: `region` が領域なら消える。他のオブジェクトは変えない @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn discard_region(ctx: &mut Ctx<'_, '_, User>, region: Hgdi) {
+    let (win, _) = ctx.whole();
+    if matches!(win.gdi32.get(region), Some(crate::win::gdi32::Object::Region(_))) {
+        win.gdi32.remove(region);
+    }
+}
+
+/// `handle` が gdi32 の領域のオブジェクトか。
+///
+/// # 契約
+/// - 後: 領域なら真 @test(sake::guests fullwin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, u32) -> bool)]
+pub(super) fn is_region(ctx: &Ctx<'_, '_, User>, handle: u32) -> bool {
+    ctx.view().gdi32.region(Hgdi(handle)).is_some()
 }
 
 /// 画面の DC を gdi32 に作る。
@@ -92,14 +145,15 @@ pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
     win.gdi32.remove(dc);
 }
 
-/// ウィンドウの DC の描ける範囲を `system` にする。
+/// ウィンドウ `hwnd` の DC の描ける範囲を `system` にする ([`drawable`] で子の見える所に狭める)。
 ///
 /// # 契約
 /// - 拒む: そういう DC が無ければ内部の不変条件の違反
 /// - 後: DC の描ける範囲が `system` @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
-pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, system: Region) -> Result<(), End> {
+pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, system: Region) -> Result<(), End> {
+    let system = drawable(ctx.dll(), hwnd, system);
     let (win, _) = ctx.whole();
     win.gdi32.dc_state_mut(dc).ok_or(crate::win::state("ウィンドウの DC が無い"))?.system = Some(system);
     Ok(())
@@ -166,8 +220,8 @@ pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::
 /// - 失敗: 変えうる ctx — [`crate::win::gdi32::erase_background`] に従う
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, i32, i32) -> Result<(), End>)]
-pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: u32, width: i32, height: i32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, crate::win::gdi32::ClassBrush, i32, i32) -> Result<(), End>)]
+pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: crate::win::gdi32::ClassBrush, width: i32, height: i32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::gdi32::erase_background(&mut Ctx::new(win, env, at), dc, brush, width, height)
@@ -259,6 +313,18 @@ pub(super) fn base_units(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) -> Result<(i32
     win.gdi32.base_units(font)
 }
 
+/// フォント `font` を選んだ Edit の、文字の左の余白 ([`crate::win::gdi32::Gdi::edit_margin`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::Gdi::edit_margin`] の拒むもの
+/// - 後: [`crate::win::gdi32::Gdi::edit_margin`] と同じ @test(sake::guests dxmenuja::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Result<i32, crate::win::gdi32::text::font::BaseUnitsError>)]
+pub(super) fn edit_margin(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<i32, crate::win::gdi32::text::font::BaseUnitsError> {
+    ctx.view().gdi32.edit_margin(font)
+}
+
 /// gdi32 のフォント `font` を消す (DeleteObject と同じく、消したフォントの印を残す)。
 ///
 /// # 契約
@@ -282,4 +348,189 @@ pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> bool)]
 pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.view().imm32.detached(hwnd)
+}
+
+/// システムの色の番号 `index` のブラシのハンドル。
+///
+/// # 契約
+/// - 後: 番号ごとに同じ、DeleteObject で消えないブラシ @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 番号はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u8) -> u32)]
+pub(super) fn system_brush(ctx: &mut Ctx<'_, '_, User>, index: u8) -> u32 {
+    let (win, _) = ctx.whole();
+    win.gdi32.system_brush(index, super::syscolor::system_color(index)).0
+}
+
+/// DC `dc` に WM_SETFONT のフォント `font` を選ぶ (0 は選ばない)。
+///
+/// # 契約
+/// - 後: `font` が 0 でなければ DC のフォントが `font` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32))]
+pub(super) fn select_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) {
+    let (win, _) = ctx.whole();
+    win.gdi32.control_font(dc, font);
+}
+
+/// DC `dc` の文字の色と背景の色 (COLORREF)。
+///
+/// # 契約
+/// - 拒む: DC でなければ `None`
+/// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<(ColorRef, ColorRef)>)]
+pub(super) fn dc_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(ColorRef, ColorRef)> {
+    ctx.view().gdi32.control_colors(dc)
+}
+
+/// DC `dc` の文字の色と背景の色を替える。DC でなければ何もしない。
+///
+/// # 契約
+/// - 後: DC の文字の色が `text`、背景の色が `background` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 色はどの値でも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, crate::win::gdi32::surface::Rgb, crate::win::gdi32::surface::Rgb))]
+pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: crate::win::gdi32::surface::Rgb, background: crate::win::gdi32::surface::Rgb) {
+    let (win, _) = ctx.whole();
+    win.gdi32.set_control_colors(dc, ColorRef::of(text), ColorRef::of(background));
+}
+
+/// DC `dc` の選んだフォントでの、文字列の寸法 ([`crate::win::gdi32::look::text_size`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::look::text_size`] の拒むもの
+/// - 後: その答え @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi, &[u8]) -> Result<crate::win::gdi32::look::TextSize, End>)]
+pub(super) fn text_size(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Result<crate::win::gdi32::look::TextSize, End> {
+    crate::win::gdi32::look::text_size(&ctx.view().gdi32, dc.0, text)
+}
+
+/// DC `dc` にコントロールの絵 `ops` を描く ([`crate::win::gdi32::look::draw`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::look::draw`] の拒むもの
+/// - 後: [`crate::win::gdi32::look::draw`] と同じ @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`crate::win::gdi32::look::draw`] に従う
+///
+/// 篩型で絞らない: 絵の部分の並びはどの長さでも (描くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, &[crate::win::gdi32::look::Op]) -> Result<(), End>)]
+pub(super) fn draw_look(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, ops: &[crate::win::gdi32::look::Op]) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::look::draw(&mut Ctx::new(win, env, at), dc.0, ops)
+}
+
+/// 文字列 `first` と `second` の、一覧の並びの順 (kernel32 の lstrcmpiA と同じ、大文字と小文字を区別しない比べ方)。
+///
+/// # 契約
+/// - 拒む: 並びの順を測っていないバイトがあれば `None`
+/// - 後: kernel32 の並びの順 @test(sake::guests dxmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[u8], &[u8], crate::run::CodePage) -> Option<core::cmp::Ordering>)]
+pub(super) fn text_order(first: &[u8], second: &[u8], code_page: crate::run::CodePage) -> Option<core::cmp::Ordering> {
+    crate::win::kernel32::sortkey::text_order(first, second, code_page)
+}
+
+/// カーソルのファイルの名前の引数 `name` (既定の ANSI コードページ) を、kernel32 の今のディレクトリから記憶域の道筋にする。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
+/// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<HostPath, crate::win::Reply>, End>)]
+pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<HostPath, crate::win::Reply>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    match crate::win::kernel32::folders::read_path_in(&mut Ctx::new(win, env, at), api, name, Chars::Ansi)? {
+        Named::Path(path) => Ok(Ok(path)),
+        Named::Raise(reply) => Ok(Err(reply)),
+        Named::Fail(_) => Err(crate::win::api::unsupported(api, crate::win::cases::User32Case::UnmeasuredCursorFileName)),
+    }
+}
+
+/// 道筋 `path` のカーソルのファイル全体の読み込みを始める (kernel32 の [`read_whole`](crate::win::kernel32::file::read_whole))。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_whole` の拒むものなら `End`
+/// - 後: kernel32 の `read_whole` の答え @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 開いた後で止まる
+///
+/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
+pub(super) fn read_cursor_file(ctx: &mut Ctx<'_, '_, User>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::kernel32::file::read_whole::<User>(&mut Ctx::new(win, env, at), path, Writers::Refused)
+}
+
+/// 全体を読んだカーソルのファイルの要求の終端から読んだバイト (kernel32 の
+/// [`whole_bytes`](crate::win::kernel32::file::whole_bytes))。
+///
+/// # 契約
+/// - 拒む: kernel32 の `whole_bytes` の拒むものなら `End`
+/// - 後: kernel32 の `whole_bytes` の答え (`expected` はファイルの表の長さ) @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
+#[flux_rs::spec(fn(IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
+pub(super) fn whole_cursor_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
+    crate::win::kernel32::file::whole_bytes(outcome, expected, data)
+}
+
+/// DC `dc` の選んだフォントでの文字列 `bytes` の幅と、文字の高さ ([`crate::win::gdi32::text::text_extent`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::text::text_extent`] の拒むもの
+/// - 後: 文字列の幅と tmHeight @test(sake::guests drawtext::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &str, u32, &[u8]) -> Result<(i32, i32), End>)]
+pub(super) fn text_extent(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32, i32), End> {
+    crate::win::gdi32::text::text_extent(&ctx.view().gdi32, api, dc, bytes)
+}
+
+/// WM_SETFONT で覚えたフォント `font` (0 は既定のフォント) の tmHeight。
+///
+/// # 契約
+/// - 拒む: 寸法の決まらないフォントなら [`super::dialog::font_case`] の `End`
+/// - 後: 既定のフォントは文字の高さの定数、他は [`base_units`] の高さ @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<i32, End>)]
+pub(super) fn font_height(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: u32) -> Result<i32, End> {
+    if font == 0 {
+        return Ok(crate::win::gdi32::text::DEFAULT_HEIGHT);
+    }
+    let (_, height) = base_units(ctx, Hgdi(font)).map_err(|error| crate::win::api::unsupported(api, super::dialog::font_case(error)))?;
+    Ok(height)
+}
+
+/// InitCommonControlsEx で登録したコモンコントロールの種類 (ICC_* のビット)。
+///
+/// # 契約
+/// - 後: 登録した種類の和 @test(sake::guests sysclass::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 種類の印はどのビットでも (写すだけ)
+#[must_use]
+#[flux_rs::spec(fn(&Ctx<User>) -> u32)]
+pub(super) const fn common_controls(ctx: &Ctx<'_, '_, User>) -> u32 {
+    ctx.view().comctl32.registered
 }

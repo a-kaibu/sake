@@ -91,6 +91,9 @@ fn enum_windows(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (u32, u32)) -> R
     let at = ctx.at();
     // ハンドルは作った順に大きくなるので、小さい順に並べて後ろから取ると新しい順。
     let mut rest = Vec::with_capacity(ctx.dll().windows.len());
+    if super::derived::has_list(ctx.dll()) {
+        return Err(unsupported(API, User32Case::ComboListWindow));
+    }
     for (hwnd, window) in &ctx.dll().windows {
         // コンボボックスの開く一覧 (クラス ComboLBox) は Windows では親の無いウィンドウで、列挙に現れる。
         if let super::Role::Control(super::control::Control { kind: super::control::Kind::ComboBox { .. }, .. }) = window.role {

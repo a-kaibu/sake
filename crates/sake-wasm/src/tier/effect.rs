@@ -3,10 +3,11 @@
 
 mod float;
 mod guard;
+mod mmx;
 mod packed;
 mod x87;
 
-use sake_ssa::ir::{Effect, EffectId, Node, Step, Value};
+use sake_ssa::ir::{Effect, EffectId, Node, Step, Unit, Value};
 use wasm_encoder::Instruction;
 
 use super::{FIRST_VALUE, Tier, local};
@@ -95,9 +96,20 @@ impl Tier<'_> {
             }
             Effect::XmmLoad { xmm, lane } => self.xmm_load(k, xmm, lane),
             Effect::XmmStore { xmm, lane, value } => self.xmm_store(k, xmm, lane, value),
+            // MXCSR はブロックが変えないので、入口で写した状態の記憶の値がいつも今の値。
+            Effect::Mxcsr => {
+                self.konst(0);
+                self.op(Instruction::I32Load(at(abi::MXCSR, 2)));
+                self.yielded(k);
+            }
             Effect::Float(float) => self.float(k, float, before, step),
+            // 待つ確かめは、すぐ後の命令の入口の確かめと同じ。
+            Effect::X87Wait if self.mmx.plan.any => self.mmx_enter(before, step),
             Effect::X87Wait => self.x87_enter(before, step),
-            Effect::X87(x87) => self.x87(k, x87, before, step, after),
+            Effect::X87(x87) => match x87.op {
+                Unit::X87(op) => self.x87(k, op, x87, before, step, after),
+                Unit::Mmx(op) => self.mmx(k, op, x87, before, step, after),
+            },
             Effect::Store { addr, value, width } => {
                 let len = width.bytes();
                 crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases);

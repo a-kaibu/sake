@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::env::{Env, abi};
 use super::handles::{Handles, Object};
-use super::{Core, DEFAULT_STACK, GateTarget, PEB_IMAGE_BASE, TlsReason, Windows, modules, records, state, user32, userland, winmm};
+use super::{Core, DEFAULT_STACK, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, userland, winmm};
 use crate::end::{End, Unsupported};
 use abi::Guest;
 use crate::guest::{PAGE, Va};
@@ -35,6 +35,7 @@ impl Core {
             gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
             handles: Handles::default(),
             files: Files::default(),
+            watches: crate::svc::watches::Watches::default(),
             patched_pages: BTreeSet::new(),
             threads: BTreeMap::new(),
             records: records::Records::new(super::main_thread_id(pid)),
@@ -53,6 +54,7 @@ impl Core {
             libraries,
             modules: Vec::new(),
             periods: winmm::timer::Periods::default(),
+            clock_shown: None,
             message_filter: user32::filter::MessageFilter::default(),
             start,
         }
@@ -82,10 +84,13 @@ impl Windows {
         self.core.image_size = image.size();
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
+        let needed = self.beside_exe_imports(&image.imports);
+        self.core.modules.reserve_exact(needed.len().saturating_add(1));
         self.load_library(env, userland::USERLAND, &mut Vec::new())?;
-        for module in &self.beside_exe_imports(&image.imports) {
+        for module in &needed {
             self.load_library(env, module, &mut Vec::new())?;
         }
+        self.number_placed(std::iter::once(userland::USERLAND).chain(needed.iter().map(String::as_str)))?;
         let placed = self.place_image(env, image)?;
         let base = placed.base;
         self.core.image_base = base.get();
@@ -99,21 +104,20 @@ impl Windows {
             self.core.tls = Some(tls);
         }
 
-        let peb = self.system_page(env)?.map_err(End::Limit)?;
-        abi::write_u32(process, env, peb.wrapping_add(PEB_IMAGE_BASE), base.get()).or_fault()?
-            .map_err(|_| state("プロセス環境へ書けない"))?;
-        self.core.peb = peb;
+        let environment = self.system_page(env)?.map_err(End::Limit)?;
+        self.core.peb = environment;
         self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
 
         let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
         for (slot, object) in self.kernel32.std_handles.iter_mut().zip(streams) {
             *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
         }
+        peb::fill(process, env, environment, base, self.kernel32.std_handles)?;
 
         let start = base.wrapping_add(entry);
         // 受け手を借りたまま引数で同じ値の欄を読むと Flux が止まるので、先に写す。
         let stack = self.core.default_stack;
-        self.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
+        self.spawn(env, start, environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
         Ok(())
     }
 }
@@ -142,8 +146,7 @@ impl Windows {
         let expected = self.core.files.length(file).ok_or(state("読んでいる実行ファイルが表に無い"))?;
         let bytes = super::kernel32::file::whole_bytes(outcome, expected, data)?.ok_or(unsupported(api, Kernel32Case::UnopenableExecutable))?;
         let image = crate::pe::parse(bytes).map_err(|_| unsupported(api, Kernel32Case::ChildProcessImage))?;
-        self.core.files.end(file, expected, false, env.host);
-        self.core.files.close(file, env.host);
+        self.core.files.finish_reading(file, expected, env.host);
 
         let parent = self.core.process;
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;

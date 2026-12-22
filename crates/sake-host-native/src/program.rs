@@ -1,5 +1,7 @@
 //! 読んだ実行ファイルと、その隣の DLL・機械のフォントの組。
 
+use std::path::PathBuf;
+
 /// 実行ファイルと、同じディレクトリの DLL ([`super::read_program`])。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProgramFiles {
@@ -30,4 +32,13 @@ impl ProgramFiles {
         let name = sake::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は空でなく、制御文字と \\ / : * ? \" < > | を含まない", self.file))?;
         Ok(use_it(sake::run::Program::exe(&self.image).with_libraries(&shelf).with_fonts(&fonts).named(name)))
     }
+}
+
+/// 記憶域の根。`Path::parent` は名前だけの実行ファイルに空の道筋を返し、空の道筋のディレクトリは読めないので、
+/// 空の道筋は現在のディレクトリ `.` にする。
+///
+/// # 契約
+/// - 後: `root` が空なら `.`、そうでなければ `root` @test(an_empty_root_is_the_current_directory)
+pub(super) fn storage_root(root: PathBuf) -> PathBuf {
+    if root.as_os_str().is_empty() { PathBuf::from(".") } else { root }
 }

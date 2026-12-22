@@ -1,0 +1,92 @@
+//! 読み込んだ後の数え方: GetModuleHandleExW の数え足しと、FreeLibrary・FreeLibraryAndExitThread の手放し。
+
+use super::{class_dll_release_unmeasured, count_load, named_dll, plug};
+use crate::end::End;
+use crate::win::api::unsupported;
+use crate::win::cases::Kernel32Case;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::library::Counting;
+use crate::win::kernel32::needs;
+use crate::win::{Reply, state};
+
+/// 終わるスレッドが放すモジュール `handle` の読み込んだ数を一つ減らす (FreeLibraryAndExitThread)。
+///
+/// # 契約
+/// - 拒む: [`release_table`] と [`plug::release`] の拒むもの
+/// - 後: 読み込んだモジュールなら数を一つ減らし、実行ファイルと読み込んでいないハンドルは何も変えない。ローダの錠を待つならスレッドを止める答え @test(sake::guests crtthread::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 数を減らした後で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Reply>, End>)]
+pub(in crate::win::kernel32) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<Reply>, End> {
+    if ctx.core().modules.iter().any(|loaded| loaded.base == handle) {
+        return plug::release(ctx, api, handle);
+    }
+    release_table(ctx, api, handle).map(|_| None)
+}
+
+/// 表の DLL `handle` の読み込んだ数を一つ減らす (FreeLibrary と FreeLibraryAndExitThread の共通)。
+///
+/// # 契約
+/// - 拒む: 測っていないクラスだけの DLL の手放しは `api` の `Unsupported`、表の DLL の状態が無ければ `state` の失敗
+/// - 後: 読み込んだ表の DLL なら数を一つ減らして真 (名前だけの DLL は、0 になり import にも無ければ最後のエラーを [`super::NamedDll::released`] にする)。読み込んでいないハンドルは偽で何も変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests crtthread::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 数を減らした後、最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<bool, End>)]
+pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<bool, End> {
+    let Some(stem) = needs::table_named(ctx, handle) else {
+        return Ok(false);
+    };
+    if class_dll_release_unmeasured(&ctx.dll().table_modules, &stem) {
+        return Err(unsupported(api, Kernel32Case::ClassDllRelease));
+    }
+    let module = ctx.dll_mut().table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;
+    let Some(loads) = after_release(module.loads, module.imported) else {
+        return Ok(false);
+    };
+    module.loads = loads;
+    let gone = loads == 0 && !module.imported;
+    if gone && let Some(error) = named_dll(&stem).and_then(|dll| dll.released) {
+        ctx.set_last_error(error)?;
+    }
+    Ok(true)
+}
+
+/// 読み込んだ数 `loads` の表の DLL を一つ放した後の数。
+///
+/// # 契約
+/// - 拒む: 読み込んでいない (数が 0 で import にも無い) なら `None`
+/// - 後: 数を一つ減らす。import に書かれた DLL の数は 0 より下がらない @kani(release_counts_down) @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests crtthread::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (一つ減らすだけ)
+#[flux_rs::spec(fn(u32, bool) -> Option<u32>)]
+pub(super) const fn after_release(loads: u32, imported: bool) -> Option<u32> {
+    if loads == 0 && !imported { None } else { Some(loads.saturating_sub(1)) }
+}
+
+/// 見つけたモジュール `base` を GetModuleHandleExW が数える。
+///
+/// # 契約
+/// - 拒む: import に無い表の DLL を [`Counting::Pinned`] で留めるのは測っていないので `api` の `Unsupported`、数があふれれば `End`
+/// - 後: 表の DLL は [`Counting::Added`] なら読み込んだ数を一つ増やす (guest/modex.golden の count.*)。ゲストの DLL は [`plug::count`]。実行ファイルは放されず、[`Counting::Unchanged`] は数えないので、何も変えない。ローダの錠を待つならスレッドを止める答え @test(sake::guests modex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストの DLL の数を数えるために錠に入った後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Counting) -> Result<Option<Reply>, End>)]
+pub(in crate::win::kernel32) fn count_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32, counting: Counting) -> Result<Option<Reply>, End> {
+    if ctx.core().modules.iter().any(|loaded| loaded.base == base) {
+        return plug::count(ctx, api, base, counting);
+    }
+    let Some(stem) = needs::table_named(ctx, base) else { return Ok(None) };
+    match counting {
+        Counting::Unchanged => Ok(None),
+        Counting::Added => count_load(ctx.dll_mut(), api, &stem, None).map(|_| None),
+        Counting::Pinned if ctx.dll().table_modules.get(&stem).is_some_and(|module| module.imported) => Ok(None),
+        Counting::Pinned => Err(unsupported(api, Kernel32Case::PinnedLoadedDll)),
+    }
+}

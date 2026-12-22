@@ -1,10 +1,11 @@
 //! ウィンドウの標準のスクロールバーの範囲: GetScrollInfo と、comctl32 の FlatSB_SetScrollInfo が使う SetScrollInfo の処理。
 //!
-//! Windows 実機 (guest/flatsb.golden。スクロールバーの様式の無い隠れたウィンドウ) で測った決まり:
+//! Windows 実機 (guest/flatsb.golden・qlieform.golden。スクロールバーの様式の無いウィンドウ) で測った決まり:
 //! - 範囲を一度も置いていないウィンドウは範囲の入れ物を持たず、GetScrollInfo は何も書かず ERROR_NO_SCROLLBARS で FALSE。
 //! - 片方に範囲を置くと入れ物を作り、もう片方は 0 から 100 (大きさ 0、位置 0)。
 //! - 大きさ (nPage) は範囲の幅 + 1 に収める。空の範囲 (0 から 0) なら 1 まで。
 //! - 置いた後に縦横の両方の範囲が 0 から 0 なら入れ物を無くし、最後のエラーは ERROR_NO_SCROLLBARS。残れば 0。答えは位置の 0。
+//! - WM_NCCREATE の間は範囲を置くだけで、両方が空でも入れ物が残り、最後のエラーも変えない。
 //! - ウィンドウの様式と長方形は変わらず、メッセージは送らない (まだ尋ねていない題名の欄のアイコンだけを尋ねる
 //!   ([`super::caption::ask_icons`]))。
 
@@ -33,7 +34,7 @@ const INFO_SIZE: u32 = 28;
 /// SCROLLINFO の測った fMask (SIF_RANGE | SIF_PAGE | SIF_POS | SIF_TRACKPOS)。
 const INFO_ALL: u32 = 0x17;
 /// WS_HSCROLL | WS_VSCROLL。
-const WS_SCROLLS: u32 = 0x0030_0000;
+pub(super) const WS_SCROLLS: u32 = 0x0030_0000;
 
 /// どちらのスクロールバーか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,14 +45,24 @@ pub enum Side {
     Vertical,
 }
 
-/// ウィンドウの標準のスクロールバーの範囲の入れ物。片方に空の範囲 (0 から 0、位置 0) を置いた形だけがある: もう片方は 0 から
-/// 100 (大きさ 0、位置 0) のままで、そちらにも空の範囲を置くと入れ物が無くなる。
+/// スクロールバーの片方の範囲 (位置はどれも 0)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Emptied {
-    /// 空の範囲を置いた側。
-    pub side: Side,
-    /// その大きさが 1 か (0 でない大きさは、範囲の幅 + 1 の 1 に収まる)。
-    pub paged: bool,
+pub enum Range {
+    /// 0 から 100、大きさ 0 (まだ置いていない)。
+    Unset,
+    /// 0 から 0、大きさ 0。
+    Empty,
+    /// 0 から 0、大きさ 1 (0 でない大きさは、範囲の幅 + 1 の 1 に収まる)。
+    EmptyPaged,
+}
+
+/// ウィンドウの標準のスクロールバーの範囲の入れ物。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bars {
+    /// SB_HORZ の範囲。
+    pub horizontal: Range,
+    /// SB_VERT の範囲。
+    pub vertical: Range,
 }
 
 /// 番号 `bar` (SB_HORZ 0・SB_VERT 1) のスクロールバー。
@@ -70,44 +81,47 @@ const fn side(bar: u32) -> Option<Side> {
     }
 }
 
-/// 二つの側が同じか。
-///
-/// # 契約
-/// - 後: 同じ側なら真 @kani(user_scroll_set_empty)
-///
-/// 篩型で絞らない: どの組でも (比べるだけ)
-#[flux_rs::spec(fn(Side, Side) -> bool)]
-const fn same(one: Side, other: Side) -> bool {
-    matches!((one, other), (Side::Horizontal, Side::Horizontal) | (Side::Vertical, Side::Vertical))
-}
-
 /// 範囲の入れ物 `scroll` の `side` に、大きさ `page` の空の範囲 (0 から 0、位置 0) を置いた後の入れ物。
 ///
 /// # 契約
-/// - 拒む: もう片方の範囲も 0 から 0 なら `None` (範囲の入れ物を無くす)
-/// - 後: `side` に空の範囲を置いた入れ物 (大きさは 1 までに収める) @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_scroll_set_empty)
+/// - 拒む: もう片方の範囲も 0 から 0 で、入れ物を残す (`keep`) のでなければ `None` (範囲の入れ物を無くす)
+/// - 後: `side` に空の範囲を置いた入れ物 (大きさは 1 までに収める。もう片方は前のまま、入れ物が無かったなら 0 から 100) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows) @kani(user_scroll_set_empty)
 ///
 /// 篩型で絞らない: 入れ物と大きさはどの値でも (比べて写すだけ)
-#[flux_rs::spec(fn(Option<Emptied>, Side, u32) -> Option<Emptied>)]
-pub(super) const fn set_empty(scroll: Option<Emptied>, side: Side, page: u32) -> Option<Emptied> {
-    match scroll {
-        Some(old) if !same(old.side, side) => None,
-        Some(_) | None => Some(Emptied { side, paged: page != 0 }),
+#[flux_rs::spec(fn(Option<Bars>, Side, u32, bool) -> Option<Bars>)]
+pub(super) const fn set_empty(scroll: Option<Bars>, side: Side, page: u32, keep: bool) -> Option<Bars> {
+    let old = match scroll {
+        Some(old) => old,
+        None => Bars { horizontal: Range::Unset, vertical: Range::Unset },
+    };
+    let placed = if page == 0 { Range::Empty } else { Range::EmptyPaged };
+    let (bars, other) = match side {
+        Side::Horizontal => (Bars { horizontal: placed, vertical: old.vertical }, old.vertical),
+        Side::Vertical => (Bars { horizontal: old.horizontal, vertical: placed }, old.horizontal),
+    };
+    match other {
+        Range::Unset => Some(bars),
+        Range::Empty | Range::EmptyPaged if keep => Some(bars),
+        Range::Empty | Range::EmptyPaged => None,
     }
 }
 
 /// 範囲の入れ物 `scroll` の `side` を、fMask が [`INFO_ALL`] の SCROLLINFO に書く 7 語。
 ///
 /// # 契約
-/// - 後: 大きさ、fMask、`side` の最小・最大・大きさ・位置と、引いている位置。空の範囲を置いた側は 0・0・1 までの大きさ、もう片方は 0・100・0。位置はどれも 0 @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_scroll_info_words)
+/// - 後: 大きさ、fMask、`side` の最小・最大・大きさ・位置と、引いている位置。空の範囲を置いた側は 0・0・1 までの大きさ、まだ置いていない側は 0・100・0。位置はどれも 0 @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_scroll_info_words)
 ///
 /// 篩型で絞らない: 入れ物はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Emptied, Side) -> [u32; 7])]
-const fn info_words(scroll: Emptied, side: Side) -> [u32; 7] {
-    let (max, page) = match (same(scroll.side, side), scroll.paged) {
-        (false, _) => (100, 0),
-        (true, false) => (0, 0),
-        (true, true) => (0, 1),
+#[flux_rs::spec(fn(Bars, Side) -> [u32; 7])]
+const fn info_words(scroll: Bars, side: Side) -> [u32; 7] {
+    let range = match side {
+        Side::Horizontal => scroll.horizontal,
+        Side::Vertical => scroll.vertical,
+    };
+    let (max, page) = match range {
+        Range::Unset => (100, 0),
+        Range::Empty => (0, 0),
+        Range::EmptyPaged => (0, 1),
     };
     [INFO_SIZE, INFO_ALL, 0, max, page, 0, 0]
 }
@@ -155,8 +169,8 @@ fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (u32, u32, u3
 /// SetScrollInfo の処理 (`api` は呼ばれた関数の名前)。
 ///
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、SB_HORZ・SB_VERT の他、[`read_info`] の拒む SCROLLINFO、0 から 0 で位置 0 でない範囲、見えるか、題名の欄が無いか、メニューか WS_HSCROLL・WS_VSCROLL のあるウィンドウ、描き直しを求めない (`redraw` が偽) のにまだアイコンを尋ねていないウィンドウなら `End`
-/// - 後: [`set_empty`] の範囲にし、まだならアイコンを尋ね、最後のエラーを 0 (入れ物を無くしたら ERROR_NO_SCROLLBARS) にして 0 @test(sake::guests flatsb::the_default_host_matches_windows)
+/// - 拒む: 呼んだスレッドのウィンドウでない、SB_HORZ・SB_VERT の他、[`read_info`] の拒む SCROLLINFO、0 から 0 で位置 0 でない範囲、題名の欄が無いか、メニューか WS_HSCROLL・WS_VSCROLL のあるウィンドウ、見えるか描き直しを求めない (`redraw` が偽) のにまだアイコンを尋ねていないウィンドウなら `End`
+/// - 後: 作る間でクライアントを決める前は [`set_empty`] の範囲にする (両方が空でも入れ物を残す) だけで、最後のエラーも変えずに 0 @test(sake::guests qlieform::the_default_host_matches_windows)。他は [`set_empty`] の範囲にし、最後のエラーを 0 にしてから、まだならアイコンを尋ね、入れ物を無くしたら最後のエラーを ERROR_NO_SCROLLBARS にして 0 @test(sake::guests flatsb::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 範囲を替えた後で列を始める途中で止まる
 ///
@@ -173,13 +187,35 @@ pub(in crate::win) fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, api: &'static
     let handle = Hwnd(hwnd);
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
     let captioned = window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION;
-    if window.visible || !captioned || window.style & WS_SCROLLS != 0 || window.menu.is_some() || (redraw == 0 && !window.caption_icons_asked) {
+    if !captioned || window.style & WS_SCROLLS != 0 || window.menu.is_some() || ((redraw == 0 || window.visible) && !window.caption_icons_asked) {
         return Err(unsupported(api, User32Case::ScrollWindowForm));
     }
-    let scroll = set_empty(window.scroll, side, page);
+    // 作る間でクライアントをまだ決めていなければ、範囲を置くだけで枠を変えず、空になった入れ物も残る (guest/flatsb.golden)。
+    if window.life == super::Life::Creating && window.border == super::Border::Raw {
+        window.scroll = set_empty(window.scroll, side, page, true);
+        return Ok(Reply::Return(0));
+    }
+    let scroll = set_empty(window.scroll, side, page, false);
     window.scroll = scroll;
-    let asked = window.caption_icons_asked;
-    let mut steps = if asked { Vec::new() } else { super::caption::ask_icons(ctx.dll_mut(), handle) };
-    steps.push(if scroll.is_some() { Step::Succeed } else { Step::Error(WinError::NO_SCROLLBARS) });
+    let mut steps = vec![Step::Succeed, Step::AskIcons(handle)];
+    if scroll.is_none() {
+        steps.push(Step::Error(WinError::NO_SCROLLBARS));
+    }
     seq::run(ctx, at.thread, steps, Done::Value(0))
+}
+
+/// GetScrollPos の処理 (`api` は呼ばれた関数の名前)。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウ、SB_HORZ・SB_VERT の他なら `End`
+/// - 後: 位置の 0。範囲の入れ物があれば最後のエラーは変えず、無ければ ERROR_NO_SCROLLBARS (Windows 実機 guest/qlieform.golden の flat.pos) @test(sake::guests qlieform::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32)) -> Result<Reply, End>)]
+pub(in crate::win) fn scroll_pos(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar): (u32, u32)) -> Result<Reply, End> {
+    let held = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?.scroll.is_some();
+    side(bar).ok_or(unsupported(api, User32Case::ScrollBarOther))?;
+    if held { Ok(Reply::Return(0)) } else { ctx.fail(WinError::NO_SCROLLBARS, 0) }
 }

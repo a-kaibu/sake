@@ -3,7 +3,8 @@
 
 体験版は仮想の時計 (`sake prof run --virtual-clock`) で動かすので、同じビルドからは同じ数になる。届いた命令の数・
 終わり方 (止まった API)・画面の数・翻訳と参照実行の数・資源の最大は全て照らし、違えば落ちる (増えても減っても。
-互換が進んだら `--update` で基準を書き直し、差分を PR に残す)。実時間 (time.*・*_wall*) と、取り込み表のうちまだ無い関数の
+互換が進んだら `--update` で基準を書き直し、差分を PR に残す。前に通っていた所より
+手前の別の API で止まるなら後退なので、`--update` でも書き直さずに落ちる)。実時間 (time.*・*_wall*) と、取り込み表のうちまだ無い関数の
 数 (missing.count) は照らさず、表に出すだけ。missing.count は動きによらず API の一覧だけで決まり、関数を一つ足す度に全ての
 体験版の基準が変わって、開いている全ての PR と衝突していた。
 
@@ -11,7 +12,7 @@
       出力のディレクトリの <sha>.summary (summary の出力) と <sha>.seconds (実時間) を読み、基準と照らす。
       GITHUB_STEP_SUMMARY があれば、体験版ごとの表 (エンジン・年・終わり方・命令・画面・秒) をそこへ書く。
   trial_bench.py cross <docs/trials.tsv> [sha]
-      参照実行器と比べる行 (sha・codepage・cross・exe) をタブ区切りで出す。cross は比べる頭の命令数で、全ての行に
+      参照実行器と比べる行 (sha・codepage・cross・screen・exe) をタブ区切りで出す。cross は比べる頭の命令数で、全ての行に
       1 以上 steps 以下の数が要る (読めない行があれば落ちる)。
 """
 
@@ -70,8 +71,17 @@ def compare(expected, got):
     return problems
 
 
+def went_back(expected, got):
+    """基準より少ない命令で、基準と違う扱わない使い方に当たって止まるようになったか。"""
+    ends = expected.get("end"), got.get("end", "")
+    steps = [values.get("steps.total", "") for values in (expected, got)]
+    if not all(text.isdigit() for text in steps):
+        return False
+    return ends[1].startswith("Unsupported(") and ends[0] != ends[1] and int(steps[1]) < int(steps[0])
+
+
 def read_trials(path):
-    """docs/trials.tsv の行 (sha・codepage・steps・engine・year・exe・layer・cross・about)。"""
+    """docs/trials.tsv の行 (sha・codepage・steps・engine・year・exe・layer・cross・screen・about)。"""
     rows = []
     with open(path, encoding="utf-8") as file:
         for line in file:
@@ -79,13 +89,13 @@ def read_trials(path):
             if not line or line.startswith("#"):
                 continue
             fields = line.split("\t")
-            if len(fields) != 9:
-                raise ValueError(f"{path}: 欄が 9 つでない行: {line}")
-            sha, codepage, steps, engine, year, exe, layer, cross, about = fields
+            if len(fields) != 10:
+                raise ValueError(f"{path}: 欄が 10 でない行: {line}")
+            sha, codepage, steps, engine, year, exe, layer, cross, screen, about = fields
             steps, cross = whole(path, sha, "steps", steps), whole(path, sha, "cross", cross)
             if cross > steps:
                 raise ValueError(f"{path}: {sha} の cross ({cross}) が steps ({steps}) より多い")
-            rows.append({"sha": sha, "codepage": codepage, "steps": steps, "engine": engine, "year": year, "exe": exe, "layer": layer, "cross": cross, "about": about})
+            rows.append({"sha": sha, "codepage": codepage, "steps": steps, "engine": engine, "year": year, "exe": exe, "layer": layer, "cross": cross, "screen": screen, "about": about})
     return rows
 
 
@@ -97,8 +107,8 @@ def whole(path, sha, name, text):
 
 
 def cross_rows(trials, only):
-    """参照実行器と比べる行 (sha・codepage・cross・exe) をタブ区切りで。only が空でなければその sha だけ。"""
-    return [f"{t['sha']}\t{t['codepage']}\t{t['cross']}\t{t['exe']}" for t in trials if not only or t["sha"] == only]
+    """参照実行器と比べる行 (sha・codepage・cross・screen・exe) をタブ区切りで。only が空でなければその sha だけ。"""
+    return [f"{t['sha']}\t{t['codepage']}\t{t['cross']}\t{t['screen']}\t{t['exe']}" for t in trials if not only or t["sha"] == only]
 
 
 def check(trials, baselines, outputs, update):
@@ -118,6 +128,11 @@ def check(trials, baselines, outputs, update):
         lines.append(f"| {sha} {trial['about']} | {trial['engine']} | {trial['year']} | {values.get('end', '?')} | {values.get('steps.total', '?')} | {values.get('frames', '?')} | {values.get('missing.count', '?')} | {seconds} |")
         baseline = os.path.join(baselines, f"{sha}.tsv")
         got = gated(values)
+        before = read_table(baseline) if os.path.exists(baseline) else {}
+        if update and went_back(before, got):
+            print(f"FAIL      {sha}: 前より手前で止まる ({before['steps.total']} → {got['steps.total']} 命令、{got['end']})。前に通っていた使い方を断っているので直す (前の数が誤りなら {baseline} を消してから書き直す)", file=sys.stderr)
+            failed = True
+            continue
         if update:
             write_table(baseline, got)
             print(f"updated   {baseline}")

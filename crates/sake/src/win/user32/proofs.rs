@@ -1,7 +1,8 @@
 //! user32 の座標計算、メッセージの選択と文字変換。ゲストの読み書きとウィンドウの検索は範囲外。
 
-use super::{Filter, Hwnd, Point, Rect, Target, frame::Insets, input::keys, monitors, rects};
+use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, input::keys, monitors, rects};
 use crate::host::Vk;
+use crate::run::Screen;
 use crate::win::cases::User32Case;
 
 /// # 契約
@@ -101,12 +102,12 @@ fn user_monitor_overlap() {
     let [left, top, right, bottom]: [i32; 4] = kani::any();
     let rect = Rect { left, top, right, bottom };
     let inside = left.cast_unsigned() < 1024 && top.cast_unsigned() < 768;
-    assert_eq!(monitors::screen().contains(left, top), inside);
+    assert_eq!(SCREEN.contains(left, top), inside);
     let (l, r) = (left.clamp(0, 1024), right.clamp(0, 1024));
     let (t, b) = (top.clamp(0, 768), bottom.clamp(0, 768));
     let overlap = l < r && t < b;
-    assert_eq!(monitors::clipped(rect), overlap.then_some(Rect { left: l, top: t, right: r, bottom: b }));
-    assert_eq!(monitors::on_screen(rect), if left < right && top < bottom { overlap } else { inside });
+    assert_eq!(monitors::clipped(SCREEN, rect), overlap.then_some(Rect { left: l, top: t, right: r, bottom: b }));
+    assert_eq!(monitors::on_screen(SCREEN, rect), if left < right && top < bottom { overlap } else { inside });
 }
 
 /// 実機の PeekMessageA で確認した番号の規則。閉区間への射影が元の番号と一致するかを
@@ -170,16 +171,20 @@ fn user_popup_default_placement() {
     }
 }
 
-/// システムメニューを測った様式は、題名の欄のあるポップアップ (WS_CLIPCHILDREN・WS_VISIBLE はあってもなくても) と、WS_OVERLAPPEDWINDOW に
-/// WS_CLIPSIBLINGS の重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても) だけ。任意の様式。
+/// システムメニュー (guest/sysmenusingle.golden・sysmenuvis.golden): 題名の欄のある様式は、WS_VISIBLE・WS_POPUP・WS_CLIPCHILDREN と枠とボタンによらず、WS_SYSMENU があれば
+/// 標準の項目、無ければメニュー無し。他のビットのある様式は測っていない。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_measured_system_menu_style() {
+    use crate::win::user32::frame::{SystemMenu, system_menu};
     let style: u32 = kani::any();
-    let rest = style & !0x0200_0000;
-    let popup = rest & !0x1000_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
-    let overlapped = rest == 0x00C0_0000 | 0x0008_0000 | 0x0004_0000 | 0x0002_0000 | 0x0001_0000 | 0x0400_0000;
-    assert_eq!(crate::win::user32::frame::has_measured_system_menu(style), popup || overlapped);
+    let titled = style & 0x04C0_0000 == 0x04C0_0000 && style & !(0x04C0_0000 | 0x9000_0000 | 0x0200_0000 | 0x0008_0000 | 0x0007_0000) == 0;
+    let expected = match (titled, style & 0x0008_0000 != 0) {
+        (true, true) => SystemMenu::Standard,
+        (true, false) => SystemMenu::Absent,
+        (false, _) => SystemMenu::Unmeasured,
+    };
+    assert_eq!(system_menu(style), expected);
 }
 
 /// システムメニューの項目: 0 は灰色で選べない区切り、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE だけが Windows の絵の
@@ -211,6 +216,7 @@ fn user_insert_menu_item_shape() {
             assert_eq!(kept, if mask == 0x32 { data } else { 0 });
         }
         Ok(Shape::Separator) => assert!(separator),
+        Ok(Shape::Full(_) | Shape::FullSeparator) => panic!("全ての欄の形"),
         Err(_) => assert!(!text && !separator),
     }
 }
@@ -257,16 +263,46 @@ fn user_frame_request() {
             assert_eq!(request.requested, flags);
             assert_eq!(request.after, crate::win::user32::input::api::OTHER_APP_WINDOW);
             assert_eq!(request.calc, request.placed | 0x1800);
-            if after == (-2i32).cast_unsigned() {
-                assert_eq!(flags, 0x233);
+            if flags == 0x233 {
+                assert!(after == (-2i32).cast_unsigned() || after == 0);
                 assert_eq!((request.placed, request.cleared), (0x23F, false));
             } else {
                 assert_eq!((after, flags), (0, 0x33));
                 assert_eq!((request.placed, request.cleared), (0x3B, true));
             }
         }
-        None => assert!(!((after == (-2i32).cast_unsigned() && flags == 0x233) || (after == 0 && flags == 0x33) || (special && flags == 0x37))),
+        None => assert!(!(((after == (-2i32).cast_unsigned() || after == 0) && flags == 0x233) || (after == 0 && flags == 0x33) || (special && flags == 0x37))),
     }
+}
+
+/// 題名の欄のある様式: WS_BORDER と WS_DLGFRAME が共に立つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_captioned_style() {
+    let style: u32 = kani::any();
+    assert_eq!(super::frame::captioned(style), style & 0x0080_0000 != 0 && style & 0x0040_0000 != 0);
+}
+
+/// IsIconic: 様式の WS_MINIMIZE だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_iconic_style() {
+    let style: u32 = kani::any();
+    assert_eq!(super::place::iconic_answer(style), (style >> 29) & 1);
+}
+
+/// SetKeyboardState: 任意の番号の任意のバイトは、押した印と切り替えの印だけが残る。
+#[kani::proof]
+#[kani::unwind(258)]
+fn user_set_keyboard_state_bits() {
+    let mut bytes = [0u8; 256];
+    let (at, byte): (u8, u8) = (kani::any(), kani::any());
+    bytes[usize::from(at)] = byte;
+    let kept = super::input::keys::Keys::set_from(bytes).bytes();
+    let seen: u8 = kani::any();
+    let expected = if seen == at { byte & 0x81 } else { 0 };
+    assert_eq!(kept[usize::from(seen)], expected);
+    assert_eq!(super::input::keys::set_byte(byte), byte & 0x81);
 }
 
 /// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字・CharNextA の進み) は、日本語版 Windows 実機の
@@ -344,20 +380,23 @@ fn user_get_menu_field() {
     assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
-/// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの
-/// 無いウィンドウ) でだけ、まだ尋ねていないウィンドウが尋ねる。任意の番号・様式・ウィンドウの形。
+/// WM_STYLECHANGED の既定の処理が送るもの: 様式と拡張様式では、題名の欄とメニューがあるウィンドウはアイコンを尋ねた後ならいつもメニューの行の
+/// 知らせ (尋ねる前は拒む)、題名の欄だけのウィンドウはまだ尋ねていなければアイコンを尋ね、題名の欄の無いウィンドウと他の番号は値が変わらなければ
+/// 何も送らない。任意の番号・様式・ウィンドウの形。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_style_change_asks() {
+    use crate::win::cases::User32Case;
+    use crate::win::user32::caption::{GWL_EXSTYLE, GWL_STYLE, StyleAnswer, style_change_answer};
     let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
-    let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu, asked);
-    let measured = index == crate::win::user32::caption::GWL_EXSTYLE && captioned && !menu;
-    match answer {
-        Ok(true) => assert!(old != new && measured && !asked),
-        Ok(false) => assert!(old == new || (measured && asked)),
-        Err(User32Case::StyleChangedOtherIndex) => assert!(old != new && index != crate::win::user32::caption::GWL_EXSTYLE),
-        Err(User32Case::StyleChangedOtherWindow) => assert!(old != new && index == crate::win::user32::caption::GWL_EXSTYLE && (!captioned || menu)),
+    let measured = index == GWL_EXSTYLE || index == GWL_STYLE;
+    match style_change_answer(index, [old, new], captioned, menu, asked) {
+        Ok(StyleAnswer::InitMenu) => assert!(measured && captioned && menu && asked),
+        Ok(StyleAnswer::AskIcons) => assert!(measured && captioned && !menu && !asked),
+        Ok(StyleAnswer::Nothing) => assert!((measured && captioned && !menu && asked) || (old == new && !(measured && captioned))),
+        Err(User32Case::StyleChangedOtherIndex) => assert!(!measured && old != new),
+        Err(User32Case::StyleChangedOtherWindow) => assert!(measured && ((captioned && menu && !asked) || (!captioned && old != new))),
         Err(_) => panic!("他の拒む形は無い"),
     }
 }
@@ -402,7 +441,7 @@ fn user_changing_sizes() {
         Ok(false)
     } else if style & 0xC000_0000 == 0 {
         Ok(true)
-    } else if style & 0xC000_0000 == 0x8000_0000 {
+    } else if style & 0xC000_0000 != 0xC000_0000 {
         Ok(false)
     } else {
         Err(User32Case::WindowPosSizeOtherStyle)
@@ -410,37 +449,24 @@ fn user_changing_sizes() {
     assert_eq!(crate::win::user32::defproc::changing_sizes(flags, style), expected);
 }
 
-/// MoveWindow の測った形: 隠れた、題名の欄があり WS_POPUP も WS_CHILD も無い、形だけを通す。任意の様式。
+/// MoveWindow の測った形: 隠れた、題名の欄があり WS_POPUP も WS_CHILD も無い、描き直しを求める形だけを通す。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_move_window_case() {
-    let visible: bool = kani::any();
     let style: u32 = kani::any();
-    let result = crate::win::user32::place::move_window_case(visible, style);
-    let measured = !visible && style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0;
+    let repaint: bool = kani::any();
+    let result = crate::win::user32::place::move_window_case(style, repaint);
+    let measured = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0 && repaint;
     assert_eq!(result.is_ok(), measured);
-    if visible {
-        assert_eq!(result, Err(User32Case::MoveVisibleWindow));
-    }
 }
 
-/// GetActiveWindow は呼んだスレッドの活性のウィンドウだけを返す。任意のハンドル。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_active_word() {
-    let (hwnd, own): (u32, bool) = (kani::any(), kani::any());
-    let word = crate::win::user32::input::api::active_word(Some(Hwnd(hwnd)), own);
-    assert_eq!(word, if own { hwnd } else { 0 });
-    assert_eq!(crate::win::user32::input::api::active_word(None, own), 0);
-}
-
-/// RedrawWindow は隠れたウィンドウの全体への二つの旗だけを通す。任意の旗。
+/// RedrawWindow は隠れたウィンドウの全体への三つの旗だけを通す。任意の旗。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_redraw_hidden() {
     let (visible, whole, flags): (bool, bool, u32) = (kani::any(), kani::any(), kani::any());
     let measured = crate::win::user32::paint::redraws_nothing(visible, whole, flags);
-    assert_eq!(measured, !visible && whole && (flags == 0x485 || flags == 0x585));
+    assert_eq!(measured, !visible && whole && (flags == 5 || flags == 0x485 || flags == 0x585));
 }
 
 /// CallWindowProcA は NULL と W のクラスの手続きを受けず、他は渡した番地を呼ぶ。任意の番地と文字種。
@@ -490,39 +516,15 @@ fn user_timer_reply() {
     assert!(hwnd == 0 || got != 0);
 }
 
-/// EndPaint: 返すのは自分のウィンドウの BeginPaint か GetDC の DC だけ、残すのは自分のウィンドウの持つ DC だけ。渡していない DC は
-/// NULL なら ERROR_DC_NOT_FOUND、もう返したものなら何もせず、他は断る。任意の DC・出どころ・返した印。
+/// 道具のウィンドウと認めるのは、題名の欄とシステムメニューがあり、最小化・最大化のボタンも大きさを変える枠も無い重なる様式で、
+/// 拡張の様式が WS_EX_TOOLWINDOW (と WS_EX_WINDOWEDGE) だけのとき。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_end_paint() {
-    use crate::win::user32::paint::{DcKind, Ended, ended};
-    let dc: u32 = kani::any();
-    let own: bool = kani::any();
-    let released: bool = kani::any();
-    let kind = match kani::any::<u8>() % 3 {
-        0 => DcKind::Get,
-        1 => DcKind::Paint,
-        _ => DcKind::Own,
-    };
-    let given = if kani::any() { Some((own, kind)) } else { None };
-    let got = ended(crate::win::gdi32::Hgdi(dc), given, released);
-    let mine = given.is_some() && own;
-    assert_eq!(got == Ended::Release, mine && kind != DcKind::Own);
-    assert_eq!(got == Ended::Keep, mine && kind == DcKind::Own);
-    assert_eq!(got == Ended::Missing, given.is_none() && dc == 0);
-    assert_eq!(got == Ended::Again, given.is_none() && dc != 0 && released);
-}
-
-/// WM_PAINT の手続きの後の消去は、見えていて、消去を求められ、更新の領域の残るウィンドウだけへ送る。全ての組。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_paint_erase_left() {
-    let visible: bool = kani::any();
-    let erase: bool = kani::any();
-    let empty: bool = kani::any();
-    let left = crate::win::user32::paint::erase_left(visible, erase, empty);
-    assert_eq!(left, visible && erase && !empty);
-    assert!(!left || !empty);
+fn user_tool_window() {
+    let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
+    let form = style | 0x1600_0000 == 0x16C8_0000;
+    let tool = ex_style == 0x80 || ex_style == 0x180;
+    assert_eq!(crate::win::user32::frame::tool_window(style, ex_style), form && tool);
 }
 
 /// クラスの欄は GCL_HICON (-14) と GCL_STYLE (-26) だけ、様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の 8 通りだけ。任意の番号と様式。
@@ -537,3 +539,6 @@ fn user_class_fields() {
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }
+
+/// 既定の画面の長方形。
+const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);

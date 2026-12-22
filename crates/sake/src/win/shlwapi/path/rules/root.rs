@@ -33,7 +33,8 @@ pub(super) fn drive_at(s: &[u16], i: usize) -> bool {
 #[flux_rs::spec(fn(&[u16], &[u8], bool) -> bool)]
 pub(super) fn starts(s: &[u16], prefix: &[u8], fold: bool) -> bool {
     let low = |unit: u16| if fold && matches!(unit, 0x41..=0x5A) { unit.saturating_add(0x20) } else { unit };
-    prefix.iter().enumerate().all(|(i, &byte)| low(at(s, i)) == low(u16::from(byte)) && at(s, i) != NUL)
+    // 短い文字列は字を比べる前に外れる (足りない所は終わりの 0 で、接頭辞に 0 は無い)。
+    s.len() >= prefix.len() && prefix.iter().enumerate().all(|(i, &byte)| low(at(s, i)) == low(u16::from(byte)) && at(s, i) != NUL)
 }
 
 /// `\\?\UNC\` で始まる (W だけが扱う)。

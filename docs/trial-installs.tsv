@@ -1,0 +1,19 @@
+# インストーラーで入れて動かす体験版の、入れた後の置き方 (scripts/ci/trial_install.py が写しに当てる)。
+# 体験版の書庫には、インストーラー・その部品・展開しただけのしるしが実行ファイルの隣に入っていることがあり、入れずに
+# 起動すると実行が変わる。インストーラーが写すファイルだけを、書庫の中の置き場所のまま一行に一つ書く。ここに行がある
+# 体験版は、書いたファイルだけを残した写しで動かす。行が無い体験版は書庫のまま動かす。
+# sha256: docs/trials.tsv の sha256 / file: 書庫の中のパス
+# 47d84c6ec2da の並びは bgi.itl (Setup.exe が読む写すファイルの一覧) を解いたもの。
+# sha256	file
+47d84c6ec2da	190412_kudan_trial/kudan_trial/BGI.exe
+47d84c6ec2da	190412_kudan_trial/kudan_trial/BGI.hvl
+47d84c6ec2da	190412_kudan_trial/kudan_trial/BHVC.exe
+47d84c6ec2da	190412_kudan_trial/kudan_trial/data01000.arc
+47d84c6ec2da	190412_kudan_trial/kudan_trial/data02000.arc
+47d84c6ec2da	190412_kudan_trial/kudan_trial/data03000.arc
+47d84c6ec2da	190412_kudan_trial/kudan_trial/data04000.arc
+47d84c6ec2da	190412_kudan_trial/kudan_trial/data05000.arc
+47d84c6ec2da	190412_kudan_trial/kudan_trial/sysgrp.arc
+47d84c6ec2da	190412_kudan_trial/kudan_trial/sysprg.arc
+47d84c6ec2da	190412_kudan_trial/kudan_trial/syssnd.arc
+47d84c6ec2da	190412_kudan_trial/kudan_trial/system.arc

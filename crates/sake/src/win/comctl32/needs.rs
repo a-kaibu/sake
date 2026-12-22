@@ -26,6 +26,22 @@ pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str
     crate::win::user32::scroll::set_scroll_info(&mut Ctx::new(win, env, at), api, args)
 }
 
+/// user32 にウィンドウの標準のスクロールバーの位置を尋ねる (GetScrollPos の処理。`api` は呼ばれた関数の名前)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::user32::scroll::scroll_pos`] の拒むもの
+/// - 後: 位置と最後のエラーを決めた答え @test(sake::guests qlieform::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, args: (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::user32::scroll::scroll_pos(&mut Ctx::new(win, env, at), api, args)
+}
+
 /// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る。
 ///
 /// # 契約

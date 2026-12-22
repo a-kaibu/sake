@@ -5,6 +5,7 @@
 //! DIB セクションへの描画を GdiFlush までに必ず終える)。
 
 pub mod cases;
+pub mod colorref;
 pub mod api;
 mod arc;
 mod dc;
@@ -12,8 +13,9 @@ pub mod display;
 pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
+pub(crate) mod control;
 pub(in crate::win) mod draw;
-pub(crate) use self::draw::erase_background;
+pub(crate) use self::draw::{ClassBrush, erase_background};
 pub mod object;
 pub(in crate::win) mod packed;
 pub mod palette;
@@ -22,11 +24,13 @@ pub mod regions;
 pub mod surface;
 pub(crate) mod text;
 pub(crate) mod wide;
+pub(in crate::win) mod look;
 mod needs;
 
 pub(crate) use self::draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use self::draw::draw_bitmap;
 
+use crate::win::gdi32::colorref::ColorRef;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
@@ -45,6 +49,8 @@ pub struct Hgdi(pub u32);
 
 /// 標準のオブジェクトのハンドルの基 (GetStockObject の番号 i は基 + 4 (i + 1))。
 const STOCK_BASE: u32 = 0x0090_0000;
+/// システムの色のブラシのハンドルの基 (色の番号 i は基 + 4 i)。
+const SYSTEM_BRUSH_BASE: u32 = 0x0091_0000;
 /// 作ったオブジェクトの最初のハンドル。
 const FIRST_HANDLE: u32 = 0x0100_0004;
 /// 標準のオブジェクトの最後の番号 (DEFAULT_BITMAP)。
@@ -64,11 +70,11 @@ const SYSTEM_FONT: u32 = 13;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Brush {
     /// 一色。
-    Solid(Rgb),
+    Solid(ColorRef),
     /// 何も塗らない (NULL_BRUSH)。
     Hollow,
     /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。
-    Hatch(Rgb, u32),
+    Hatch(ColorRef, u32),
     /// ビットマップの模様 (CreateDIBPatternBrushPt): 作ったときに写した上から下の行順の 8x8 の色。
     Dib([Rgb; 64]),
 }
@@ -257,11 +263,11 @@ pub struct DcState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Attributes {
     /// 背景の色 (SetBkColor の値そのまま)。
-    pub background: u32,
+    pub background: ColorRef,
     /// 背景の形 (SetBkMode の値そのまま)。
     pub mode: u32,
     /// 文字の色 (SetTextColor の値そのまま)。
-    pub text: u32,
+    pub text: ColorRef,
     /// ブラシの原点。
     pub brush_origin: [i32; 2],
     /// ペンの位置。
@@ -287,7 +293,7 @@ const OPAQUE: u32 = 2;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1 };
+    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1 };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
@@ -445,6 +451,17 @@ const fn stock(index: u32) -> Hgdi {
     Hgdi(STOCK_BASE.wrapping_add(index.wrapping_add(1).wrapping_mul(4)))
 }
 
+/// システムの色 `index` の消えないブラシのハンドル。
+///
+/// # 契約
+/// - 後: 標準のオブジェクトのハンドルの範囲の中の、番号ごとに違うハンドル @kani(gdi_system_brush_handles)
+///
+/// 篩型で絞らない: 番号はどの値でも (証明 gdi_system_brush_handles が範囲を確かめる)
+#[flux_rs::spec(fn(u8) -> Hgdi)]
+const fn system_brush_handle(index: u8) -> Hgdi {
+    Hgdi(SYSTEM_BRUSH_BASE.wrapping_add(u32::from_le_bytes([index, 0, 0, 0]).wrapping_mul(4)))
+}
+
 impl Gdi {
     /// GetStockObject の番号のハンドル。測った標準のオブジェクトでなければ `None`。
     ///
@@ -528,7 +545,7 @@ impl Gdi {
     /// # 契約
     /// - 後: DEFAULT_PALETTE のハンドル @test(the_palette_scenario_translated_matches_windows)
     #[must_use]
-    pub const fn default_palette(&self) -> Hgdi {
+    pub const fn default_palette() -> Hgdi {
         stock(DEFAULT_PALETTE)
     }
 
@@ -557,7 +574,7 @@ impl Gdi {
         self.selected(handle, |state| state.palette)
     }
 
-    /// 標準のオブジェクトか (消せない)。
+    /// 標準のオブジェクトか、システムの色のブラシか (どちらも消せない)。
     ///
     /// # 契約
     /// - 後: 標準のオブジェクトの範囲にあり登録してあるか (消せない) @test(the_gdi_scenario_matches_windows)
@@ -615,7 +632,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
+        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: Gdi::default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
     }
 
     /// 画面の DC か。
@@ -871,10 +888,11 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 15] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 17] = [
     &api::APIS,
     &attrs::APIS,
     &device::APIS,
+    &device::create::APIS,
     &display::APIS,
     &object::APIS,
     &palette::APIS,
@@ -883,6 +901,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 15] = [
     &text::APIS,
     &text::draw::APIS,
     &text::font::APIS,
+    &text::outline::APIS,
     &text::fontlist::APIS,
     &text::outlinetm::APIS,
     &text::glyphform::APIS,

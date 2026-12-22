@@ -4,13 +4,10 @@ fragment	crates/sake/src/win/gdi32/api.rs#create_dib_pattern_brush_pt crates/sak
 fragment	crates/sake/src/win/gdi32/draw/blit.rs#bit_blt crates/sake/src/win/gdi32/draw/blit.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
 fragment	crates/sake/src/win/gdi32/blend.rs#gdi_alpha_blend crates/sake/src/win/gdi32/blend.rs#gdi_transparent_blt	画素の並びは blend_spots に抽出済みで、残りの形は画素ごとに書く骨格が転送ごとに並行するだけ (合成と鍵の規則は別)。意図した写し
 fragment	crates/sake/src/win/gdi32/draw/shape.rs#fill_fixed_rows_pattern crates/sake/src/win/gdi32/draw/polygon.rs#scan_fill	行や区間の両端の間を模様で塗る骨格は共通だが、fill_fixed_rows_pattern は 28.4 の走査の区間を一度に塗り、scan_fill は多角形の辺との有理数の交点を画素ごとに塗る。意図した写し
-fragment	crates/sake/src/win/gdi32/draw/polygon.rs#polygon crates/sake/src/win/gdi32/draw/line.rs#polyline	入り口 (NULL の検査・個数の検査・DC・ペンの用意) は点の列を扱う関数に共通の骨格で、点の使い方 (塗りと線) は別。意図した写し
 fragment	crates/sake/src/win/gdi32/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi32/regions/scanline/tests.rs#naive_crossings_at	試験の参照実装は本実装とは独立に全ての辺を毎行調べる。AET の最適化を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
 fragment	crates/sake/src/win/gdi32/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi32/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
 fragment	crates/sake/src/win/gdi32/draw/polygon.rs#poly_polygon crates/sake/src/win/gdi32/draw/polygon.rs#polygon	入り口 (NULL の検査と DC とペンとブラシの用意) と scan_fill・draw_loop への委譲は描くものの個数が違うだけで並行する。走査と辺の描画は scan_fill と draw_loop に抽出済みで、残りは小さい骨格。意図した写し
-fragment	crates/sake/src/win/gdi32/draw/line.rs#polyline crates/sake/src/win/gdi32/draw/line.rs#polyline_to	入り口 (NULL の検査と DC とペンの色の用意と点の列の読み出し) は線の引き方が同じで並行するだけで、始点と位置の扱いが違う。小さい断片なので共通にすると読めない。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/draw.rs#draw_tl_primitive crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive	TLVERTEX と XYZRHW の入口は頂点を読み索引で並べ替えて render へ渡す骨格が並行するだけで、頂点の形式と変換の有無が違う。意図した写し
 fragment	crates/sake/src/win/ddraw/api.rs#create_surface_inner crates/sake/src/win/ddraw/api.rs#create_surface_inner	通常面と深度面の構築は同じ代入の並びになるが、形式と印の意味が違う。小さい断片なので意図した写し
 fragment	crates/sake/src/win/ddraw/legacy.rs#create_surface2 crates/sake/src/win/ddraw/legacy.rs#create_surface_legacy	v1 と v2 の記述変換は同じ手順 — 版の違いは外の大きさの検査だけ
 fragment	crates/sake/src/win/ddraw/surface.rs#get_surface_desc crates/sake/src/win/ddraw/surface.rs#lock	大きさを確かめて入力に合わせて切り詰めて書く形は同じだが、片方は面の記述を写し片方はロックの結果を書く。小さい断片なので意図した写し
-fragment	crates/sake/src/win/gdi32/draw/line.rs#line_to crates/sake/src/win/gdi32/draw/shape.rs#rectangle	入り口 (NULL の検査・DC・ペンの用意と座標の読み出し) は線と矩形に共通の骨格で、線を引くか矩形を塗るかの本体は別。意図した写し

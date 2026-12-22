@@ -139,6 +139,31 @@ fn gdi_dib_usage() {
     assert_eq!(dib_usage(usage), expected);
 }
 
+/// SelectObject は、エラーを書くのはフォントを NULL の DC に選ぶときと消した DC だけで、NULL のオブジェクトを選ぶことはない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_select_choice() {
+    use super::api::{Choice, choice};
+    use crate::win::error::WinError;
+    let (dc, dead, object, font): (u32, bool, u32, bool) = (kani::any(), kani::any(), kani::any(), kani::any());
+    match choice(dc, dead, object, font) {
+        Choice::Fail(WinError::INVALID_HANDLE) => assert!(dc == 0 && font),
+        Choice::Fail(error) => assert!(dead && error == WinError::INVALID_PARAMETER),
+        Choice::Nothing => assert!(object == 0 && !dead),
+        Choice::Select => assert!(object != 0 && !dead && !(dc == 0 && font)),
+    }
+}
+
+/// 画素の無い DIB は、幅が正でないか高さが 0 のもので、他は幅も行の数も 1 以上。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_dib_without_pixels() {
+    use super::api::no_pixels;
+    let (width, height): (i32, i32) = (kani::any(), kani::any());
+    let pixels = i64::from(width).max(0) * i64::from(height).abs();
+    assert_eq!(no_pixels(width, height), pixels == 0);
+}
+
 /// DIBSECTION の残り: 色表のあるビット数は拒み、他は大きさ 40・正の高さ・行の幅と高さの積・解像度と色の数 0・section NULL。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -202,6 +227,43 @@ fn gdi_font_name_matches() {
     assert!(!name_matches(Some(known), None));
 }
 
+/// COLORREF の印の意味は、値の全てで測った規則のとおり。色から作った COLORREF はその色のまま戻る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_colorref_kinds() {
+    use super::colorref::{ColorRef, Kind};
+    let word: u32 = kani::any();
+    let color = ColorRef(word);
+    assert!(color.word() == word);
+    let index = word & 0xFFFF;
+    match color.kind() {
+        Ok(Kind::Table(got)) => assert!(word >> 16 == 0x10FF && u32::from(got) == index),
+        Ok(Kind::Palette(got)) => assert!(matches!(word >> 24, 1 | 3) && u32::from(got) == index),
+        Ok(Kind::Rgb(rgb)) => assert!(word >> 24 & 1 == 0 && word >> 16 != 0x10FF && ColorRef::of(rgb).word() == word & 0x00FF_FFFF),
+        Err(_) => assert!(word >> 24 & 1 == 1 && !matches!(word >> 24, 1 | 3)),
+    }
+}
+
+/// 上から下の DIB の見出しは、高さの符号だけを替えて真、他はそのままで偽。符号を替えられない高さと、高さに届かない見出しは拒む。長さ 13 までの全てのバイト列。
+#[kani::proof]
+#[kani::unwind(15)]
+fn gdi_upright_header() {
+    let before: [u8; 13] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= before.len());
+    let answer = super::device::create::upright(before[..len].to_vec());
+    let height = i32::from_le_bytes([before[8], before[9], before[10], before[11]]);
+    let refused = len < 12 || height == i32::MIN;
+    let Some((head, top_down)) = answer else {
+        assert!(refused);
+        return;
+    };
+    assert!(!refused && top_down == (height < 0) && head.len() == len);
+    let mut want = before;
+    want[8..12].copy_from_slice(&height.wrapping_abs().to_le_bytes());
+    assert!(top_down && head[..] == want[..len] || !top_down && head[..] == before[..len]);
+}
+
 /// 任意の始まりと数と色表の長さで、色表の中に収まる範囲だけを答えること。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -211,4 +273,36 @@ fn gdi_color_entries() {
         Some((first, end)) => assert!(first == start && end - first == count && end <= len),
         None => assert!(start > len || count > len - start),
     }
+}
+
+/// システムの色のブラシのハンドルは、番号ごとに違い、標準のオブジェクトの範囲の中にある。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_brush_handles() {
+    use super::{FIRST_HANDLE, STOCK_BASE, SYSTEM_BRUSH_BASE, system_brush_handle};
+    let (left, right): (u8, u8) = (kani::any(), kani::any());
+    let handle = system_brush_handle(left).0;
+    assert!(handle >= SYSTEM_BRUSH_BASE && handle < FIRST_HANDLE && SYSTEM_BRUSH_BASE > STOCK_BASE);
+    assert_eq!(handle == system_brush_handle(right).0, left == right);
+}
+
+/// 枠の四つの辺は、幅と高さが 2 以上の矩形で、枠の点をちょうど一度ずつ持つ。
+#[kani::proof]
+#[kani::unwind(5)]
+fn gdi_look_edges_do_not_overlap() {
+    let (left, top, width, height): (i32, i32, i32, i32) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let (x, y): (i32, i32) = (kani::any(), kani::any());
+    kani::assume(width >= 2 && height >= 2);
+    let (left, top, x, y) = (i64::from(left), i64::from(top), i64::from(x), i64::from(y));
+    let (right, bottom) = (left + i64::from(width), top + i64::from(height));
+    let edges = super::look::edges(super::surface::Area { left, top, right, bottom });
+    let mut holding = 0;
+    for edge in edges {
+        if x >= edge.left && x < edge.right && y >= edge.top && y < edge.bottom {
+            holding += 1;
+        }
+    }
+    let inside = x >= left && x < right && y >= top && y < bottom;
+    let border = inside && (x == left || x == right - 1 || y == top || y == bottom - 1);
+    assert_eq!(holding, u32::from(border));
 }

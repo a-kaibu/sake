@@ -14,7 +14,7 @@ use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::win::dsound::api::CLASS_E_NOAGGREGATION;
-use crate::guest::{PAGE, Va, align_up, host_len};
+use crate::guest::{PageLen, Va, host_len};
 use crate::win::api::{Api, api, unsupported};
 use crate::run::CodePage;
 use crate::win::callback::{Arg, Callback, Then};
@@ -950,7 +950,7 @@ enum Wanted {
     Offscreen { plane: Plane, memory: Memory, shape: Shape, d3d: bool },
     /// Flip の連鎖 (先頭と `backs` 個の裏の面)。主面の連鎖は大きさを持たない。
     Chain { plane: Option<Plane>, backs: u32, primary: bool, video: bool },
-    /// 面の種類の無い連鎖 (実機: DDERR_INVALIDCAPS)。
+    /// 面の種類の無い連鎖か、ビデオメモリとシステムメモリの両方の面 (実機: DDERR_INVALIDCAPS)。
     InvalidCaps,
     /// z の面でない形式の指定 (実機: E_INVALIDARG)。
     InvalidParams,
@@ -962,7 +962,7 @@ enum Wanted {
 ///
 /// # 契約
 /// - 拒む: caps2・caps3・caps4 がある、主面とオフスクリーン面以外のフラグか性質、32 ビットの RGB と 8 ビットの色表以外の形式、0 か大きすぎる大きさなら `End`
-/// - 後: 主面か、大きさと形式の並びとビデオメモリかのオフスクリーン面 (形式を指定しなければ 32 ビット)
+/// - 後: 主面か、大きさと形式の並びとビデオメモリかのオフスクリーン面 (形式を指定しなければ 32 ビット)。オフスクリーンの面の両方のメモリの指定は `InvalidCaps` @test(sake::guests ddvideo::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
@@ -1148,7 +1148,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
             }
             let plane = match plane {
                 Some(plane) => plane,
-                None => screen()?,
+                None => screen(super::needs::screen_size(ctx))?,
             };
             create_chain(ctx, this, ChainSpec { plane, backs, primary: chain_primary, video, faces }, out)
         }
@@ -1161,7 +1161,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     if primary.is_some() {
                         return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
                     }
-                    let plane = screen()?;
+                    let plane = screen(super::needs::screen_size(ctx))?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: false, zbuf: None, owns_backing: true, faces }
                 }
                 Wanted::Offscreen { plane, memory, shape, d3d } => {
@@ -1169,17 +1169,17 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
-                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
+                    let reserved = PageLen::covering(plane.bytes()).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
-                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, memory, shape }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, zbuffer: false, zbuf: None, owns_backing: true, faces }
+                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved: reserved.get(), memory, shape }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, zbuffer: false, zbuf: None, owns_backing: true, faces }
                 }
                 Wanted::Zbuffer { plane, video } => {
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
-                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
+                    let reserved = PageLen::covering(plane.bytes()).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
-                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, memory: Memory::of(video), shape: Shape::Plain }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: true, zbuf: None, owns_backing: true, faces }
+                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved: reserved.get(), memory: Memory::of(video), shape: Shape::Plain }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: true, zbuf: None, owns_backing: true, faces }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps | Wanted::InvalidParams => return Err(state("連鎖は先に捌いた")),
             };
@@ -1222,12 +1222,12 @@ fn create_chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, spec: ChainSpec, out: u
     // 面を順に作る。画素は面ごとに確保する。
     let mut addrs = Vec::new();
     for position in 0..count {
-        let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
+        let reserved = PageLen::covering(plane.bytes()).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
         let base = super::needs::allocate_pixels(ctx, reserved)?;
         let role = if primary {
-            Role::PrimaryChain { pixels: base.get(), reserved }
+            Role::PrimaryChain { pixels: base.get(), reserved: reserved.get() }
         } else {
-            Role::Offscreen { pixels: base.get(), reserved, memory: Memory::of(video), shape: Shape::Plain }
+            Role::Offscreen { pixels: base.get(), reserved: reserved.get(), memory: Memory::of(video), shape: Shape::Plain }
         };
         let chain = if position == 0 {
             Chain::Front { next: 0, backs }

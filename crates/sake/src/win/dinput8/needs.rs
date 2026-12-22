@@ -5,10 +5,11 @@ use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::Dinput8Case;
 use crate::win::ctx::Ctx;
-use crate::win::user32::{Family, Hwnd};
+use crate::win::user32::{Family, Hwnd, Travel};
 
 use super::Dinput8;
 use super::device::Front;
+use super::object::Gear;
 
 /// 今の前面のウィンドウと、`window` が活性でなくなった回数 (user32 の活性とウィンドウ)。
 ///
@@ -24,16 +25,41 @@ pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>, window: Option<Hwnd>) -> Front {
     Front { hwnd: user.desktop.activation.foreground(), losses }
 }
 
-/// 今までに届いたキーの出来事の数 (user32 の走査コードの表)。
+/// 今までに届いた、装置 `gear` のキーの出来事の数 (user32 の走査コードの表)。マウスの状態は取得の前の出来事も含むので 0。
 ///
 /// # 契約
-/// - 後: 届いたキーの出来事の数
+/// - 後: キーボードなら届いたキーの出来事の数、マウスなら 0
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 数はどの値でも (読むだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>) -> u64)]
-pub(super) const fn key_events(ctx: &Ctx<'_, '_, Dinput8>) -> u64 {
-    ctx.view().user32.desktop.scans.events()
+#[flux_rs::spec(fn(&Ctx<Dinput8>, Gear) -> u64)]
+pub(super) const fn events(ctx: &Ctx<'_, '_, Dinput8>, gear: Gear) -> u64 {
+    let desktop = &ctx.view().user32.desktop;
+    match gear {
+        Gear::Keyboard => desktop.scans.events(),
+        Gear::Mouse(_) => 0,
+    }
+}
+
+/// 今までのマウスの動きの合計。
+///
+/// # 契約
+/// - 後: 動きの合計
+/// - 失敗: 何も変えない
+pub(super) const fn travel(ctx: &Ctx<'_, '_, Dinput8>) -> Travel {
+    ctx.view().user32.desktop.pointer.travel()
+}
+
+/// 左・右・中のボタンの状態。
+///
+/// # 契約
+/// - 後: 押しているボタンのバイトが 0x80、他は 0 @test(sake::guests dinput5::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: どのボタンの組でも (読むだけ)
+#[flux_rs::spec(fn(&Ctx<Dinput8>) -> [u8; 3])]
+pub(super) fn buttons(ctx: &Ctx<'_, '_, Dinput8>) -> [u8; 3] {
+    ctx.view().user32.desktop.pointer.buttons()
 }
 
 /// `since` 個目の後のキーの出来事だけを見た、番号 (DIK_*) ごとのキーの状態。
@@ -48,19 +74,19 @@ pub(super) fn keys_since(ctx: &Ctx<'_, '_, Dinput8>, since: u64) -> [u8; 256] {
     ctx.view().user32.desktop.scans.since(since)
 }
 
-/// 協調レベルを結び付けられるウィンドウか: 生きていて親も持ち主も無いウィンドウ。
+/// 協調レベルを結び付けられるウィンドウか: 親の無いウィンドウ (持ち主はあってよい)。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウと、親か持ち主のあるウィンドウなら `End`
-/// - 後: 結び付けられる @test(sake::guests dinput8::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウなら `End`
+/// - 後: 子ウィンドウなら偽、他は真 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>, &str, Hwnd) -> Result<(), End>)]
-pub(super) fn top_window(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, hwnd: Hwnd) -> Result<(), End> {
+#[flux_rs::spec(fn(&Ctx<Dinput8>, &str, Hwnd) -> Result<bool, End>)]
+pub(super) fn attachable(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, hwnd: Hwnd) -> Result<bool, End> {
     match ctx.view().user32.window(hwnd.0).map(|window| &window.family) {
-        Some(Family::Top) => Ok(()),
-        Some(Family::Owned { .. } | Family::Child { .. }) => Err(unsupported(api, Dinput8Case::WindowNotTop)),
+        Some(Family::Top | Family::Owned { .. }) => Ok(true),
+        Some(Family::Child { .. }) => Ok(false),
         None => Err(unsupported(api, Dinput8Case::MissingWindow)),
     }
 }

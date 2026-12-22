@@ -1,5 +1,6 @@
 //! DC の状態の所有権の試験。
 
+use crate::win::gdi32::colorref::ColorRef;
 use super::{Bitmap, Device, Format, Gdi, Hgdi, Object, Surface};
 use crate::win::gdi32::surface::Rgb;
 
@@ -41,11 +42,11 @@ fn saved_states_restore_bitmap_owner() {
 
     // 二段の保存では、正の数は絶対の深さ。1 へ戻ると上は全部捨てる。
     assert_eq!(gdi.save_dc(dc), Some(1));
-    gdi.dc_state_mut(dc).expect("DC がある").attributes.text = 0x1122;
+    gdi.dc_state_mut(dc).expect("DC がある").attributes.text = ColorRef(0x1122);
     assert_eq!(gdi.save_dc(dc), Some(2));
-    gdi.dc_state_mut(dc).expect("DC がある").attributes.text = 0x3344;
+    gdi.dc_state_mut(dc).expect("DC がある").attributes.text = ColorRef(0x3344);
     assert_eq!(gdi.restore_dc(dc, 1), Some(true));
-    assert_eq!(gdi.dc(dc).expect("DC がある").attributes.text, 0);
+    assert_eq!(gdi.dc(dc).expect("DC がある").attributes.text, ColorRef(0));
     assert_eq!(gdi.restore_dc(dc, 2), Some(false));
 
     assert_eq!(gdi.save_dc(dc), Some(1));
@@ -59,7 +60,7 @@ fn saved_states_restore_bitmap_owner() {
 fn restore_checks_references_before_consuming_the_stack() {
     let mut gdi = Gdi::default();
     let dc = gdi.insert(Object::Dc(gdi.new_dc(Surface::Bitmap(gdi.default_bitmap()), None))).expect("DC");
-    let brush = gdi.insert(Object::Brush(super::Brush::Solid(Rgb { red: 1, green: 2, blue: 3 }))).expect("ブラシ");
+    let brush = gdi.insert(Object::Brush(super::Brush::Solid(ColorRef::of(Rgb { red: 1, green: 2, blue: 3 })))).expect("ブラシ");
     let old = std::mem::replace(&mut gdi.dc_state_mut(dc).expect("DC").brush, brush);
     assert_eq!(gdi.save_dc(dc), Some(1));
     gdi.dc_state_mut(dc).expect("DC").brush = old;

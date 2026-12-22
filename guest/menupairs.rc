@@ -1,0 +1,6 @@
+// guest/menupairs.c の資源: 組を計る項目を足していく、項目が一つのメニュー。
+LANGUAGE 0, 0
+SAKESEED MENU
+BEGIN
+    MENUITEM "A", 1
+END

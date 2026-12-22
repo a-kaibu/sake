@@ -29,6 +29,8 @@ use crate::win::abi::{self, Guest};
 use kome::ThreadId;
 
 use crate::win::gdi32::api::dc_ref_of;
+use crate::win::kernel32::codepage::wide;
+use crate::win::kernel32::ctype::upper;
 use crate::end::End;
 use crate::run::CodePage;
 use crate::win::api::{Api, api, unsupported};
@@ -39,10 +41,15 @@ use crate::win::gdi32::Gdi;
 
 include!(concat!(env!("OUT_DIR"), "/fontlist_table.rs"));
 
+mod wide;
+
+use self::wide::{WideListed, enum_font_families_ex_w};
+
 /// 書体の列挙の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Gdi32, "EnumFontFamiliesA", enum_font_families_a),
     api!(Gdi32, "EnumFontFamiliesExA", enum_font_families_ex_a),
+    api!(Gdi32, "EnumFontFamiliesExW", enum_font_families_ex_w),
     api!(Gdi32, "EnumFontsA", enum_fonts_a),
 ];
 
@@ -153,6 +160,8 @@ enum Table {
     Fonts,
     /// EnumFontFamiliesA の `FAMILY_ROWS_932`。
     Families,
+    /// EnumFontFamiliesExW の `WIDE_LISTS_932` の、この番号の列挙。
+    Wide(usize),
 }
 
 /// 途中の列挙: 呼び戻し、lParam、表、まだ渡していない書体の表の番号 (次に渡すものが最後)。
@@ -234,6 +243,10 @@ fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: Walk, last: u
             let listed = rows_of(page).get(usize::from(index)).ok_or(state("書体の表に無い番号"))?;
             (listed.enum_log_font(), listed.metrics(), listed.kind)
         }
+        Table::Wide(list) => {
+            let listed = wide::listed(list, index).ok_or(state("W の書体の表に無い番号"))?;
+            (listed.enum_log_font(), listed.metrics(), listed.kind)
+        }
         Table::Families => {
             let listed = FAMILY_ROWS_932.get(usize::from(index)).ok_or(state("家族の表に無い番号"))?;
             (listed.enum_log_font(), listed.metrics(), listed.kind)
@@ -296,6 +309,17 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
         }
     }
     None
+}
+
+/// 932 の測った列挙に名前 `want` (LCMAP_UPPERCASE の写しの UTF-16) の書体が有るか。
+///
+/// # 契約
+/// - 後: `FONT_ROWS_932` の書体の名前のどれかの写しと同じなら真 @test(names_on_the_japanese_machine_keep_their_own_face)
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[u16]) -> bool)]
+pub(super) fn lists(want: &[u16]) -> bool {
+    FONT_ROWS_932.iter().any(|row| wide(row.face, CodePage::Japanese).is_some_and(|units| units.into_iter().map(upper).eq(want.iter().copied())))
 }
 
 /// # 契約

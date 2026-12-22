@@ -13,6 +13,7 @@ use std::cmp::Ordering;
 
 use super::{Weight, weight};
 use crate::run::CodePage;
+use crate::win::kernel32::codepage::cp932::is_lead;
 
 /// 主の重みが一定の差で増える文字の並び (問う順の番号 `start` から `count` 文字)。
 pub(super) struct PrimaryRun {
@@ -58,17 +59,6 @@ pub(super) fn ordinal(code: u16) -> Option<u16> {
         _ => return None,
     };
     Some(lead_index.wrapping_mul(188).wrapping_add(trail_index).wrapping_add(68))
-}
-
-/// 先頭のバイトか。
-///
-/// # 契約
-/// - 後: 0x81-0x9F か 0xE0-0xFC なら真 @kani(kernel_sort_ordinal_932)
-///
-/// 篩型で絞らない: バイトは u8 の全ての値をとる
-#[flux_rs::sig(fn(u8) -> bool)]
-const fn lead(byte: u8) -> bool {
-    matches!(byte, 0x81..=0x9F | 0xE0..=0xFC)
 }
 
 /// 一文字の主の重みを `out` に足す。
@@ -129,7 +119,7 @@ pub(super) fn primaries(text: &[u8]) -> Option<Primaries> {
             }
             at = at.wrapping_add(1);
             continue;
-        } else if lead(byte) {
+        } else if is_lead(byte) {
             let trail = *text.get(at.wrapping_add(1))?;
             at = at.wrapping_add(2);
             u16::from_be_bytes([byte, trail])

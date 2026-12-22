@@ -1,5 +1,6 @@
 LIBRARY comctl32.dll
 EXPORTS
+FlatSB_GetScrollPos@8
 FlatSB_SetScrollInfo@16
 FlatSB_SetScrollProp@16
 ImageList_Destroy@4

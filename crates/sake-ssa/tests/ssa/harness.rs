@@ -10,7 +10,8 @@ use sake_cpu::{Cpu, Flags, Reg};
 use sake_cpu::inst::Trap;
 use sake_ssa::eval::{Fault, Ran, eval};
 use sake_ssa::ir::Block;
-use sake_ssa::lift::{branches, lift};
+use sake_ssa::lift::lift;
+use sake_ssa::support::{Support, support};
 
 pub(super) use sake_harness::{CODE, DATA, Ram, Rng};
 use sake_harness::{Code, entry, instruction_bytes};
@@ -22,8 +23,9 @@ fn instruction(rng: &mut Rng, at: u32, last: bool) -> (Vec<u8>, bool) {
         let Ok(inst) = decode(&bytes, at) else { continue };
         bytes.truncate(usize::from(inst.len));
         // 持ち上げる命令かを、その命令だけを読めるメモリでの持ち上げそのもので決める。
-        if lift(&mut Code { base: at, bytes: &bytes }, at, None, BlockLimit::MAX).steps.len() == 1 && (last || !branches(inst.op)) {
-            return (bytes, branches(inst.op));
+        let branch = support(inst.op) == Support::Branch;
+        if lift(&mut Code { base: at, bytes: &bytes }, at, None, BlockLimit::MAX).steps.len() == 1 && (last || !branch) {
+            return (bytes, branch);
         }
     }
 }
@@ -71,6 +73,15 @@ pub(super) fn x87_case(seed: u64, count: usize) -> Case {
     let mut ram = halting();
     let code = sake_harness::x87_program(&mut rng, count);
     let cpu = sake_harness::x87_entry(&mut rng, &mut ram, &code);
+    Case { ram, cpu }
+}
+
+/// 種 `seed` から、MMX の命令だけを `count` 個並べた場合 ([`sake_harness::mmx_run`]・[`sake_harness::mmx_entry`])。
+pub(super) fn mmx_case(seed: u64, count: usize) -> Case {
+    let mut rng = Rng::new(seed);
+    let mut ram = halting();
+    let code = sake_harness::mmx_run(&mut rng, count);
+    let cpu = sake_harness::mmx_entry(&mut rng, &mut ram, &code);
     Case { ram, cpu }
 }
 

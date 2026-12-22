@@ -1,8 +1,5 @@
 //! システムのコントロールの規則の証明: クラスのアトム、ダイアログの符号、作り方の様式、位置の収め方、刻んだ線の大きさ。
 
-use super::super::dialog::template::ItemClass;
-use super::{Kind, SystemClass, clamp, created_size, plan};
-
 /// システムのクラスのアトムは互いに違い、ゲストのクラスの番号 (0xC000 から) と重ならない。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -86,4 +83,88 @@ fn user_control_etched_size() {
     assert_eq!(created_size(&Kind::EtchedStatic { vertical: false }, cx, cy), (cx.saturating_sub(2), 2));
     assert_eq!(created_size(&Kind::EtchedStatic { vertical: true }, cx, cy), (2, cy.saturating_sub(2)));
     assert_eq!(created_size(&Kind::TextStatic, cx, cy), (cx, cy));
+}
+
+/// 子を作ると済む一度だけの準備: 棒は両方、RICHEDIT は SM_CXSIZE、Edit は WS_VSCROLL のときだけ SM_CXSIZE、他は無し。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_control_prepares() {
+    let style: u32 = kani::any();
+    let scrolled = if style & 0x0020_0000 != 0 { Prepares::Size } else { Prepares::Nothing };
+    assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.prepares(style), Prepares::SizeAndDialog);
+    assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any() }.prepares(style), scrolled);
+    assert_eq!(Kind::PushButton { default: kani::any() }.prepares(style), Prepares::Nothing);
+    assert_eq!(Kind::TextStatic.prepares(style), Prepares::Nothing);
+    assert_eq!(Kind::FrameStatic.prepares(style), Prepares::Nothing);
+}
+
+/// マウスの引数の点は、下位と上位の 16 ビットを符号つきの x と y として、大きさの中かを決める。任意の引数と大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_button_point() {
+    let (x, y): (i16, i16) = (kani::any(), kani::any());
+    let size: (u32, u32) = (kani::any(), kani::any());
+    let lparam = u32::from(y.cast_unsigned()) << 16 | u32::from(x.cast_unsigned());
+    let (x, y) = (i64::from(x), i64::from(y));
+    let inside = (0..i64::from(size.0)).contains(&x) && (0..i64::from(size.1)).contains(&y);
+    assert_eq!(super::button::point_inside(lparam, size), inside);
+}
+
+use super::super::dialog::template::ItemClass;
+use super::super::frame::dialog::Prepares;
+use super::{Kind, SystemClass, clamp, created_size, plan};
+
+/// 四辺を内へ同じだけ動かした矩形。幅と高さは 2 倍だけ縮む。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_look_nested() {
+    use crate::win::gdi32::surface::Area;
+    let at: [i32; 4] = kani::any();
+    let by: u16 = kani::any();
+    let [left, top, right, bottom] = at.map(i64::from);
+    let by = i64::from(by);
+    let inner = super::look::nested(Area { left, top, right, bottom }, by);
+    assert_eq!((inner.left - left, inner.top - top), (by, by));
+    assert_eq!((inner.right - inner.left, inner.bottom - inner.top), (right - left - 2 * by, bottom - top - 2 * by));
+}
+
+/// 真ん中に置いた箱の、両側の余りの差は 1 以下。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_control_face() {
+    let (room, size): (i32, i32) = (kani::any(), kani::any());
+    let (room, size) = (i64::from(room), i64::from(size));
+    let before = super::look::middle(room, size);
+    let after = room - size - before;
+    assert!((after - before).abs() <= 1);
+    assert!(room < size || before >= 0);
+}
+
+/// BM_GETSTATE の印は互いに重ならず、三つの状態を読み戻せる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_button_state_bits() {
+    use super::button::Shown;
+    let checked = if kani::any() { Some(kani::any()) } else { None };
+    let (pressed, focused): (bool, bool) = (kani::any(), kani::any());
+    let bits = Shown { checked, pressed, focused }.bits();
+    assert_eq!(bits & 1 != 0, checked == Some(true));
+    assert_eq!(bits & 0x64 == 0x64, pressed);
+    assert_eq!(bits & 0x64 == 0, !pressed);
+    assert_eq!(bits & 8 != 0, focused);
+    assert_eq!(bits & !0x6D, 0);
+}
+
+/// user32 が描くのに使う色の番号は、GetSysColor の表の中にあり、[`rgb`](crate::win::user32::syscolor::rgb) は表のその色。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_colors_are_in_the_table() {
+    use crate::win::user32::syscolor::{Color, SYSTEM_COLORS, rgb};
+    let all = [Color::Window, Color::WindowFrame, Color::WindowText, Color::Face3d, Color::Shadow3d, Color::GrayText, Color::ButtonText, Color::Hilight3d, Color::DarkShadow3d, Color::Light3d];
+    let at: usize = kani::any();
+    kani::assume(at < all.len());
+    let index = usize::from(all[at].index());
+    assert!(index < SYSTEM_COLORS.len());
+    let color = rgb(all[at]);
+    assert_eq!(u32::from_le_bytes([color.red, color.green, color.blue, 0]), SYSTEM_COLORS[index] & 0x00FF_FFFF);
 }
