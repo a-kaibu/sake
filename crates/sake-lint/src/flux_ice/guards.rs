@@ -39,7 +39,7 @@ impl<'ast> Visit<'ast> for Guards<'_> {
             self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..)) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
         }
         if guarded_wild(node) {
-            self.report.add(self.path, line, "何にも合う条件付きの腕 (`_ if ..`) と条件付きの Some の腕を一つの match に並べると Flux が合流で止まる (type_env.rs の内部エラー。条件を match の前の if で判定する)");
+            self.report.add(self.path, line, "何にも合う条件付きの腕 (`_ if ..`) と条件付きの Some の腕 (組の中の Some も) を一つの match に並べると Flux が合流で止まる (type_env.rs の内部エラー。条件を match の前の if で判定する)");
         }
         syn::visit::visit_expr_match(self, node);
     }
@@ -54,10 +54,20 @@ impl<'ast> Visit<'ast> for Guards<'_> {
 
 // match length { _ if !existed => .., Some(length) if how == ALWAYS => .., Some(length) => .., None => {} }
 // (CreateFileA の変更の知らせ、kernel32/open.rs)
+// match (axis, place) { (Some(axis), place) if kind == ANY_AXIS => .., _ if !optional => .., (None, Place::Whole) => .., .. }
+// (軸を一つだけ読む形式、dinput8/mouse.rs。PR #229 の flux の失敗)
 fn guarded_wild(node: &ExprMatch) -> bool {
     let guarded = |arm: &&Arm| arm.guard.is_some();
     node.arms.iter().filter(guarded).any(|arm| matches!(arm.pat, Pat::Wild(_)))
-        && node.arms.iter().filter(guarded).any(|arm| matches!(&arm.pat, Pat::TupleStruct(pat) if pat.path.is_ident("Some")))
+        && node.arms.iter().filter(guarded).any(|arm| parts_some(&arm.pat))
+}
+
+/// 型紙が Some を分けるか (組の要素の中の Some も)。
+fn parts_some(pat: &Pat) -> bool {
+    if let Pat::Tuple(tuple) = pat {
+        return tuple.elems.iter().any(parts_some);
+    }
+    matches!(pat, Pat::TupleStruct(pat) if pat.path.is_ident("Some"))
 }
 
 // if let Some(coming) = self.coming && coming.0 == hwnd.0 { self.replace(..); }
@@ -302,6 +312,21 @@ impl Sample {
 
 pub(super) fn guarded_wild_arm(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/kernel32/open.rs", GUARDED_WILD);
+}
+
+const GUARDED_WILD_TUPLE: &str = "
+fn broken_guarded_wild_tuple(axis: Option<u8>, late: bool, optional: bool) -> u8 {
+    match (axis, late) {
+        (Some(axis), _) if axis > 1 => axis,
+        _ if !optional => 0,
+        (None, false) => 1,
+        (Some(_) | None, _) => 2,
+    }
+}
+";
+
+pub(super) fn guarded_wild_tuple(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/dinput8/mouse.rs", GUARDED_WILD_TUPLE);
 }
 
 pub(super) fn chained_field(repo: &mut crate::Repo) {

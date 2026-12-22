@@ -85,6 +85,7 @@ dinput_keyboard_format	1	頭の六つの語・番号・オブジェクトの三�
 dinput_last_errors	1	二つの DLL・取得の前の様子・前面に結び付くかの全ての組と、任意の 32 ビットの答え
 dinput_mouse_format	17	頭の六つの語・番号・GUID (無いものも)・オブジェクトの三つの語の全ての値
 dinput_mouse_state	4	三つの軸の動きと三つのボタンのバイトの全ての値
+dinput_single_axis	17	頭の六つの語・データの大きさ・GUID (無いものも)・オブジェクトの三つの語・三つの軸の動きの全ての値
 dinput_version	1	二つの世代と任意の 32 ビットの版
 dinput_wanted_faces	17	GUID の全ての 16 バイトと四つの種類
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
