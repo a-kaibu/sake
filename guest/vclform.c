@@ -1,9 +1,10 @@
 /*
  * 吉里吉里 (Borland の VCL) のフォームの作り方の縦断シナリオ (user32 の CreateMenu・DestroyMenu・SetMenu・DrawMenuBar・
- * GetSystemMenu・WM_SETICON)。体験版 9ecf は、隠れたアプリケーションのウィンドウを持ち主にして
+ * SetWindowPos・GetSystemMenu・WM_SETICON)。体験版 9ecf は、隠れたアプリケーションのウィンドウを持ち主にして
  * 拡張の様式 WS_EX_TOOLWINDOW・様式 0x06C80000 のフォームと、拡張の様式 0x10000・様式 0x06CF0000 のフォームを作り、
- * WM_NCCREATE の中で SetMenu と GetSystemMenu を呼ぶ。作った後に、空のメニューの差し替えと DrawMenuBar、項目を入れたメニューの
- * 差し替え、InvalidateRect を呼び、最後にフォームを壊す。どのウィンドウも見せない。
+ * WM_NCCREATE の中で SetMenu と GetSystemMenu を呼ぶ。作った後に WM_SETICON、SetWindowPos (HWND_TOP、旗 0x14)、
+ * 様式 0x46000000 の子、空のメニューの差し替えと DrawMenuBar、項目を入れたメニューの差し替え、WM_SETICON の NULL、
+ * InvalidateRect を呼び、最後にフォームを壊す。どのウィンドウも見せない。
  *
  * ウィンドウの位置は (26, 26) に決める。各呼び出しの答えと最後のエラー (前に 1234 にする)、呼び出しの間に手続きに届く
  * メッセージを入れ子の深さをつけて書く (書き方は guest/sysmenuthick.c と同じで、先頭にウィンドウの名前を足す)。
@@ -28,6 +29,7 @@ IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
 
 #define WS_FIRST 0x06C80000u
 #define WS_MAIN 0x06CF0000u
+#define WS_INNER 0x46000000u
 #define WM_GETMINMAXINFO 0x0024u
 #define MARK 1234u
 #define WM_WINDOWPOSCHANGING 0x0046u
@@ -293,6 +295,11 @@ static HWND create(const char *name, DWORD ex, DWORD style, int x, int y, int cx
     return window;
 }
 
+static void place(const char *name, HWND window, HWND after, int x, int y, int cx, int cy, UINT flags) {
+    call_begin(name);
+    call_end(name, (DWORD)SetWindowPos(window, after, x, y, cx, cy, flags));
+}
+
 static void set_menu(const char *name, HWND window, HMENU next) {
     call_begin(name);
     call_end(name, (DWORD)SetMenu(window, next));
@@ -335,6 +342,7 @@ void entry(void) {
     WNDCLASSA wc;
     HWND first;
     HWND form;
+    HWND inner;
     HMENU old;
     HMENU popup;
     MENUITEMINFOA info;
@@ -363,10 +371,21 @@ void entry(void) {
     created = 1;
     first = create("first", 0x80u, WS_FIRST, 26, 26, 0x140, 0xF0, owner);
     put_rects(first);
+    set_icon("first.seticon", first, ICON_BIG, big_icon);
+    place("first.pos", first, NULL, 0x1A, 0x1A, 0x93, 0xF0, 0x14u);
+    place("first.pos.again", first, NULL, 0x1A, 0x1A, 0x140, 0x3D, 0x14u);
+    place("first.pos.same", first, NULL, 0x1A, 0x1A, 0x140, 0x3D, 0x14u);
+    put_rects(first);
+    place("owner.pos", owner, NULL, 0, 0, 0, 0, 0x57u);
     created = 2;
     form = create("main", 0x10000u, WS_MAIN, 26, 26, 0x143, 0xE3, owner);
     put_rects(form);
+    set_icon("main.seticon", form, ICON_BIG, big_icon);
     created = 0;
+    inner = create("inner", 0x10200u, WS_INNER, 0, 0, 0x13B, 0xC8, form);
+    put_rects(inner);
+    place("inner.pos", inner, NULL, 0, 0, 0, 0, 0x13u);
+    place("inner.pos.bottom", inner, (HWND)1, 0, 0, 0, 0, 0x13u);
     old = menu;
     destroy_menu("menu.destroy.attached", old);
     call_begin("getmenu.destroyed");
@@ -394,10 +413,15 @@ void entry(void) {
     destroy_menu("popup.destroy", popup);
     set_menu("menu.null.last", form, NULL);
     destroy_menu("menu.destroy.last", menu);
+    set_icon("main.seticon.null", form, ICON_BIG, NULL);
     draw_menu_bar(form);
+    place("main.pos", form, NULL, 30, 40, 0x188, 0x161, 0x14u);
     put_rects(form);
+    put_rects(inner);
     call_begin("invalidate");
     call_end("invalidate", (DWORD)InvalidateRect(form, NULL, TRUE));
+    call_begin("invalidate.inner");
+    call_end("invalidate.inner", (DWORD)InvalidateRect(inner, NULL, TRUE));
     logging = 0;
     SetLastError(MARK);
     put_value("destroy", (DWORD)DestroyWindow(form));

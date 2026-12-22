@@ -85,6 +85,10 @@
 - 出力先が小さいとき: 3 バイト以下は OUTLINETEXTMETRICW の大きさの下のバイトを書いてその大きさ、212 バイトまでは文字列の位置を 0 にした初めの部分を書いてその大きさ (otmSize も)、文字列だけが入らなければ otmSize 0 の構造体を書いて 0 と ERROR_CAN_NOT_COMPLETE (1003)。出力先 NULL は全体の大きさ。NULL の DC は 0 と ERROR_INVALID_HANDLE。
 - EnumFontsA は EnumFontFamiliesA と同じ書体・順・答え。
 
+## GetWindowOrgEx (guest/formstay.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
+
+- 新しい DC の原点は 0, 0 で、SetWindowOrgEx の値をそのまま返す。NULL の DC か NULL の POINT は何も書かずに FALSE。どれも最後のエラーは変えない。
+
 ## RoundRect の測定済みデータ
 
 guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..40 の 1600 件の枠掃引 (`target/kz/rrv2-real.txt`) と、44x44 固定箱の掃引 (`rr4-real.txt`)、`rrc2-real.txt` が全件 byte 完全一致。規則は win32k の `NtGdiRoundRect` の移植: 角の直径を矩形の幅・高さに対する比へ換算して 1 に制限し、楕円の半軸を float32 で縮めて最も近い 28.4 固定小数点へ丸め、4 つの象限ベジェと直線でパスを作って HFD/GIQ/走査線で描く。null.dc=FALSE、角 0x0 は TRUE (直矩形になる)。

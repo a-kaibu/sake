@@ -51,6 +51,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Reorder { hwnd, end } => child::place(user, hwnd, end)?,
         Effect::Show(hwnd) => show::reveal(user, hwnd)?,
+        Effect::ShowFamily(hwnd) => show::reveal_family(user, hwnd)?,
         Effect::Reveal(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
             window.visible = true;
@@ -108,9 +109,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 entry.bar.inactive = inactive;
             }
         }
-        Effect::Unplace(hwnd) => {
-            user.placing.remove(&hwnd);
-        }
+        Effect::Unplace(hwnd) => drop(user.placing.remove(&hwnd)),
         Effect::Grown { hwnd, before } => {
             grow::grown(user.windows.get_mut(&hwnd).ok_or(state("広げたウィンドウが無い"))?, before);
         }

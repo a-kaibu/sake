@@ -103,6 +103,13 @@ pub enum Then {
         /// 残りの面 (並べたときの番地と作った順の番号。呼び返しの後に照らし直す)。
         rest: Vec<crate::win::ddraw::query::Listed>,
     },
+    /// DirectDrawEnumerateExA の最初の装置の続き ([`crate::win::ddraw::drivers`])。
+    DDrawAttached {
+        /// 呼び返しのアドレス。
+        target: u32,
+        /// 呼び返しに渡すデータ。
+        context: u32,
+    },
     /// IDirectDraw7::EnumDisplayModes の続き。
     DDrawEnumModes {
         /// 呼び返しのアドレス。
@@ -136,6 +143,8 @@ pub enum Then {
     ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
     /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。
     Mmio(Box<crate::win::winmm::mmio::run::Job>),
+    /// 平らなスクロールバーの手続きが WM_NCCALCSIZE を元の手続きへ渡した続き ([`crate::win::comctl32::flat::size_returned`])。
+    FlatSize(crate::win::comctl32::flat::Sizing),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。

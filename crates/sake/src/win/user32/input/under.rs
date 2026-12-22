@@ -1,6 +1,7 @@
 //! 画面の点の下で、マウスのメッセージを受けるウィンドウ。
 
-use super::super::{Hwnd, Role, User};
+use super::super::family::WS_DISABLED;
+use super::super::{Family, Hwnd, Role, User};
 use crate::win::user32::input::Point;
 
 /// 点を含む見えるウィンドウの、奥を探すのに見るもの。
@@ -52,11 +53,15 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 点の下に見えるウィンドウが無いか、動画を映すウィンドウがあれば `None`
-    /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のものの、点を含む最も奥の見えるゲストのクラスの子かコントロール (無ければそれ自身) @test(the_input_scenario_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows) @test(the_pointer_reaches_the_deepest_shown_child)
+    /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のものの、点を含む最も奥の、止めていない見えるゲストのクラスの子かコントロール (無ければそれ自身) @test(sake::guests formstay::the_default_host_matches_windows) @test(the_input_scenario_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows) @test(the_pointer_reaches_the_deepest_shown_child)
     #[must_use]
     pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
         deepest(&self.desktop.zorder, |hwnd| {
             let window = self.window(hwnd.0).filter(|window| window.visible && window.window.contains(pt.x, pt.y))?;
+            // 止めた子は飛ばす (Windows 実機 guest/formstay.golden の point.disabled)。
+            if matches!(window.family, Family::Child { .. }) && window.style & WS_DISABLED != 0 {
+                return None;
+            }
             Some(Pane { role: &window.role, children: &window.children })
         })
     }

@@ -113,6 +113,7 @@ GetSubMenu@8
 GetSysColor@4
 GetSystemMenu@8
 GetSystemMetrics@4
+GetUpdateRect@12
 GetWindow@8
 GetWindowLongA@8
 GetWindowLongW@8
