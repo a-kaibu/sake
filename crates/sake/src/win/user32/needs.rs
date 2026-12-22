@@ -10,23 +10,47 @@ use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::colorref::ColorRef;
-use crate::win::gdi32::surface::Region;
+use crate::win::gdi32::regions::{Mode, combine_scanline};
+use crate::win::gdi32::surface::{Area, Region};
 use crate::win::abi::{self, Guest};
 use crate::win::kernel32::global;
 
 use super::{Hwnd, User};
 
-/// ウィンドウ `hwnd` の DC の描ける範囲: 子は `system` のうち見えている所 ([`User::child_area`])、他は `system` のまま (`None` なら
-/// そのときどきのクライアントの全体)。
+/// ウィンドウ `hwnd` の DC の描ける範囲: `system` (`None` ならクライアントの全体) を [`uncovered`] で狭める。狭める物が無ければ
+/// `system` のまま (`None` ならそのときどきのクライアントの全体)。
 ///
 /// # 契約
 /// - 拒む: なし (`None` は狭めない答え)
-/// - 後: 子なら `system` と見えている所の重なり、他は `system` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 後: 子か、見える子のある WS_CLIPCHILDREN のウィンドウなら [`uncovered`]、他は `system` @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests formshow::the_default_host_matches_windows)
 fn drawable(user: &User, hwnd: Hwnd, system: Option<Region>) -> Option<Region> {
-    match user.child_area(hwnd) {
-        Some(area) => Some(system.map_or_else(|| Region::rect(area), |system| system.intersect(area))),
-        None => system,
+    let Some(window) = user.window(hwnd.0) else { return system };
+    let clipped = window.style & super::frame::WS_CLIPCHILDREN != 0 && window.children.iter().any(|child| user.window(child.0).is_some_and(|child| child.visible));
+    if system.is_none() && !clipped && user.child_area(hwnd).is_none() {
+        return None;
     }
+    let (width, height) = window.client.size();
+    let whole = || Region::rect(Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) });
+    Some(uncovered(user, hwnd, system.unwrap_or_else(whole)))
+}
+
+/// `region` (ウィンドウ `hwnd` のクライアントの座標) のうち、子なら見えている所 ([`User::child_area`])、WS_CLIPCHILDREN のウィンドウなら
+/// 見える子の下を除いた所 (Windows 実機 guest/formshow.golden: クライアントを覆う子のあるフォームには WM_PAINT は来るが、rcPaint は空)。
+///
+/// # 契約
+/// - 後: 子なら `region` と見えている所の重なり、他は `region`。WS_CLIPCHILDREN があれば、そこから見える子のウィンドウの長方形を除いた残り @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests formshow::the_default_host_matches_windows)
+pub(super) fn uncovered(user: &User, hwnd: Hwnd, region: Region) -> Region {
+    let mut left = match user.child_area(hwnd) {
+        Some(area) => region.intersect(area),
+        None => region,
+    };
+    let Some(window) = user.window(hwnd.0).filter(|window| window.style & super::frame::WS_CLIPCHILDREN != 0) else { return left };
+    let (x, y) = (i64::from(window.client.left), i64::from(window.client.top));
+    for child in window.children.iter().filter_map(|child| user.window(child.0)).filter(|child| child.visible) {
+        let covered = Region::rect(super::grow::area(child.window)).offset(x.wrapping_neg(), y.wrapping_neg());
+        left = combine_scanline(left.areas(), covered.areas(), Mode::Diff);
+    }
+    left
 }
 
 /// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system` (`None` ならそのときどきのクライアントの全体。[`drawable`] で子の見える所に狭める)。

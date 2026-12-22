@@ -3,6 +3,7 @@
 //! kernel32・user32 の側にある。
 
 use crate::win::api::{Api, api};
+use crate::win::comctl32::flat::flat_proc;
 use crate::win::kernel32::park::{park_enter, park_matching, park_wait, park_wake};
 use crate::win::kernel32::seh::unwind::{raise_status, report_failure};
 use crate::win::kernel32::slots::tls_expand;
@@ -14,9 +15,9 @@ use crate::win::user32::msg::peek_message;
 use crate::win::user32::page::{page_close, page_load, page_open};
 
 /// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Static・Button など) のウィンドウの手続きの入口 (ControlProc、引き継いだクラスの
-/// ウィンドウも受ける ComboBoxProc・TabProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA) と、WebBrowser の部品
+/// ウィンドウも受ける ComboBoxProc・TabProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA) と、comctl32 の平らなスクロールバーがウィンドウの手続きに差し替える入口 (FlatProc) と、WebBrowser の部品
 /// (guest/crt/sakeweb.c) が HTML の描画をランタイムの側へ任せる口 (PageOpen・PageLoad・PageClose)。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 18] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "ParkEnter", park_enter),
@@ -29,6 +30,7 @@ pub static APIS: [Api; 17] = [
     api!(Sake, "PeekMessageHost", peek_message, crate::win::api::FirstUse::CALLED),
     api!(Sake, "ControlProc", control_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "ComboBoxProc", combo_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "FlatProc", flat_proc, crate::win::api::FirstUse::UNMEASURED),
     api!(Sake, "TabProc", tab_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "EditProcA", control_proc, crate::win::api::FirstUse::UNMEASURED),
     api!(Sake, "PageOpen", page_open),

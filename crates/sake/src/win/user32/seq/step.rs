@@ -29,9 +29,6 @@ pub enum Step {
     DropFocus,
     /// 見えるウィンドウを、覚えた移す先へ大きさを変えずに運び、要れば枠と背景を描き直す ([`crate::win::user32::reshape::carry_shown`])。
     CarryShown(Hwnd),
-    /// WM_WINDOWPOSCHANGING の後で、覚えた移す先と今の長方形の違いから、動かす列を決める
-    /// ([`crate::win::user32::moving::relocated`])。
-    Relocate(Hwnd),
     /// WM_NCCALCSIZE の答えがクライアントを `client` から変えていれば扱わない ([`crate::win::user32::place::reframe::same_client`])。
     SameClient {
         /// ウィンドウ。

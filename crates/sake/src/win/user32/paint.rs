@@ -15,7 +15,7 @@ use super::{Hwnd, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Frame, Output};
-use crate::win::api::{TRUE, unsupported};
+use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::callback::{Arg, Then};
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::display::Release;
@@ -466,7 +466,7 @@ pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Resu
 
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでなければ `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: 更新の領域を空にしてその領域だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)
+/// - 後: 更新の領域を空にしてその領域 (WS_CLIPCHILDREN なら見える子の下を除く) だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 更新の領域を取り出した後で DC を作れずに止まる
 /// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
@@ -484,6 +484,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     let update = core::mem::take(&mut window.update);
     let erase = window.erase;
     let unframed = window.border.painted();
+    let update = super::needs::uncovered(ctx.dll(), handle, update);
     let rect = update.bounds().map_or(Rect::default(), |area| {
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
@@ -645,6 +646,45 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
         window.erase = true;
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// 更新の領域を囲む `bounds` の RECT の四つの辺。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらない辺があれば `None` @kani(user_update_sides)
+/// - 後: 左・上・右・下。領域が空 (`None`) なら四つとも 0 @kani(user_update_sides)
+///
+/// 篩型で絞らない: 辺はどの値でも (届かなければ None で返す全関数)
+#[flux_rs::spec(fn(Option<Area>) -> Option<[i32; _]>)]
+pub(super) fn update_sides(bounds: Option<Area>) -> Option<[i32; 4]> {
+    let Some(Area { left, top, right, bottom }) = bounds else { return Some([0; 4]) };
+    let side = |value: i64| i32::try_from(value).ok();
+    Some([side(left)?, side(top)?, side(right)?, side(bottom)?])
+}
+
+/// # 契約
+/// - 拒む: 呼んだスレッドのウィンドウでない、消去を送る (`erase` が 0 でない)、書けない長方形なら `End`
+/// - 後: 更新の領域を囲む長方形 (クライアントの座標。空なら 0,0,0,0) を書いて、空でなければ TRUE、空なら FALSE (最後のエラーは変えない)。NULL の長方形には書かない @test(sake::guests formstay::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_update_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "GetUpdateRect";
+    own(ctx, API, hwnd)?;
+    if erase != 0 {
+        return Err(unsupported(API, User32Case::UpdateRectErase));
+    }
+    let bounds = ctx.dll().window(hwnd).ok_or(state("ウィンドウが無い"))?.update.bounds();
+    if rect != 0 {
+        let sides = update_sides(bounds).ok_or(state("更新の領域の座標"))?;
+        let bytes = crate::guest::le_bytes(&sides.map(i32::cast_unsigned));
+        if let Err(reply) = ctx.write_or_raise(Va::new(rect), &bytes)? {
+            return Ok(reply);
+        }
+    }
+    Ok(Reply::Return(if bounds.is_some() { TRUE } else { FALSE }))
 }
 
 /// # 契約

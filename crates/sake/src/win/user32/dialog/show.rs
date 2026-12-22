@@ -75,7 +75,7 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0)),
         Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: 0, rect: [0; 4], flags: SWP_SHOWING }), Check::Nothing),
-        Step::Effect(Effect::ShowDialog(hwnd)),
+        Step::Effect(Effect::ShowFamily(hwnd)),
     ]);
     steps.extend(children.iter().map(|child| Step::Effect(Effect::Expose(*child))));
     steps.push(send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing));

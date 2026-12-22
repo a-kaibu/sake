@@ -17,10 +17,10 @@ pub enum Hold {
 pub enum Effect {
     /// 見えるようにし、Z 順の先頭に置き、描き直しを要るにする。
     Show(Hwnd),
-    /// WM_INITDIALOG の後のダイアログを見える状態にする ([`Effect::Show`] と違い、WS_VISIBLE のゲストのクラスの子があってよい)。
-    ShowDialog(Hwnd),
     /// 見えるようにし、Z 順の先頭に置くが、描き直しを求めない (SWP_NOREDRAW と、様式の書き換え。Windows 実機 guest/bgiwin.golden)。
     Reveal(Hwnd),
+    /// [`Effect::Show`] と同じだが、WS_VISIBLE の子も一緒に見せる (子を描く列を続けて送る)。
+    ShowFamily(Hwnd),
     /// 隠し、Z 順から外す。
     Hide(Hwnd),
     /// 子に WS_VISIBLE を立てる。それで見えるようになれば、全体の描き直しを求める。

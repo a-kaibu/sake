@@ -24,3 +24,5 @@ fn user_class_small_icon() {
     let system = class_icon_error(ClassIcon::System, small, captioned, used);
     assert!(system == (if used { None } else { Some(WinError::INVALID_HANDLE) }, small));
 }
+
+

@@ -1,0 +1,15 @@
+fiberproc: start
+window=0x00000001
+proc.enter=0x00000001
+proc.enter=0x00000002
+proc.leave=0x00000002
+nested.other=0x00000102
+proc.leave=0x00000001
+nested.home=0x00000101
+proc.enter=0x00000003
+proc.enter=0x00000004
+proc.leave=0x00000003
+crossed.home=0x00000103
+proc.leave=0x00000004
+crossed.other=0x00000104
+fiberproc: end

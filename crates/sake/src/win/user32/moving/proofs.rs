@@ -57,7 +57,7 @@ fn user_resize_shown_case() {
     let (repaint, plain): (bool, bool) = (kani::any(), kani::any());
     let passed = resize_shown_case(relocation(0x14, moved, sized), class_style, repaint, plain).ok();
     let measured = !moved && sized && class_style & 1 == 0 && class_style & 2 == 0 && repaint && plain;
-    assert_eq!(passed, measured.then_some((0x1816, 0x1016)));
+    assert_eq!(passed, measured.then_some((0x1816, 0x16)));
 }
 
 /// 平行に動かして戻せば元の長方形。任意の長方形と動き。

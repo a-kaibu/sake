@@ -10,7 +10,7 @@
 //! - 大きさが変われば WM_NCCALCSIZE (wParam 1。WINDOWPOS の旗は次の WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と
 //!   SWP_NOCLIENTMOVE を足したもの)。位置だけが変わるなら送らずに、クライアントも同じだけ動かす。
 //! - WM_WINDOWPOSCHANGED (隠れているので SWP_NOREDRAW、変わらないものの SWP_NOSIZE・SWP_NOMOVE・SWP_NOCLIENTSIZE・
-//!   SWP_NOCLIENTMOVE を足す。既定の処理が、変わったものの WM_MOVE と WM_SIZE を送る)。ここまでは [`relocated`]。
+//!   SWP_NOCLIENTMOVE を足す。既定の処理が、変わったものの WM_MOVE と WM_SIZE を送る)。ここまでは [`super::place::asked::requested`]。
 //! - 親の無いウィンドウは、まだなら題名の欄を用意する ([`super::caption::ask_icons`])。
 //! - 隠れたウィンドウの後の列の旗は、描き直しを求めても求めなくても同じ。
 //!
@@ -27,12 +27,10 @@ use crate::win::ctx::Ctx;
 use crate::win::{Reply, state};
 use super::api::WM_NCCALCSIZE;
 use super::input::WM_WINDOWPOSCHANGED;
-use super::place::{HWND_TOP, MOVE_FLAGS, MOVED_HIDDEN, Relocation, SWP_NOMOVE, placed, positioning, relocation, sending, spanned};
+use super::place::{HWND_TOP, MOVE_FLAGS, Relocation, SWP_NOMOVE, SWP_NOREDRAW, asking, positioning, relocation, spanned};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Family, Hwnd, Rect, Role, User, Window};
 
-/// SWP_NOREDRAW。
-const SWP_NOREDRAW: u32 = 0x0008;
 /// CS_VREDRAW | CS_HREDRAW。
 const CS_REDRAW: u32 = 0x0003;
 
@@ -222,7 +220,7 @@ const fn stay_case(menu: bool, active: bool) -> Result<(), User32Case> {
 ///
 /// # 契約
 /// - 拒む: 無いウィンドウ、[`target`] の拒む形なら `End`
-/// - 後: 移す先の長方形を覚えて、[`shift_steps`] の列を始めて TRUE。最後のエラーは、変わった重なるウィンドウのアイコンを尋ねる段と、フォーカスのあるウィンドウを運び終えた所で 0 にする他は変えない (guest/childnest.golden の child.moved・grandchild.moved) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
+/// - 後: 移す先の長方形を覚えて、[`asking`] の列を始めて TRUE。最後のエラーは、変わった重なるウィンドウのアイコンを尋ねる段と、フォーカスのあるウィンドウを運び終えた所で 0 にする他は変えない (guest/childnest.golden の child.moved・grandchild.moved) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -234,55 +232,7 @@ pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle
     let target = target(ctx.dll(), api, window, given)?;
     ctx.dll_mut().placing.insert(handle, target);
     let thread = ctx.thread();
-    seq::run(ctx, thread, shift_steps(handle, given, move_flags(repaint)).to_vec(), Done::Value(TRUE))
-}
-
-/// 覚えた移す先へ動かす段。`given` は渡した位置と大きさ、`flags` は渡した旗。
-///
-/// # 契約
-/// - 後: WM_WINDOWPOSCHANGING と、その後で [`relocated`] の列になる段 @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形と旗はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> [Step; 2])]
-pub(super) const fn shift_steps(hwnd: Hwnd, given: [i32; 4], flags: u32) -> [Step; 2] {
-    [positioning(hwnd, HWND_TOP, given, flags), Step::Relocate(hwnd)]
-}
-
-/// WM_WINDOWPOSCHANGING の後の段 ([`Step::Relocate`] の中身): ウィンドウの今の長方形と、WM_GETMINMAXINFO の答えに収めた移す先との違いから決める。
-///
-/// # 契約
-/// - 拒む: 画面に出ているウィンドウの長方形が変わるなら (測っていない) `End`、移す先を覚えていなければ内部の不変条件の違反
-/// - 後: 変わらなければ (か、手続きがウィンドウを壊していれば) 移す先を忘れて空。位置だけなら運ぶ段、大きさが変われば WM_NCCALCSIZE、どちらも WM_WINDOWPOSCHANGED ([`relocation`] の旗) と、親の無いウィンドウなら題名の欄のアイコンを尋ねる段と、フォーカスのあるウィンドウなら最後のエラーを 0 にする段 (guest/childnest.golden の child.moved・grandchild.moved) @test(sake::guests movequiet::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut User, Hwnd) -> Result<Vec<Step>, End>)]
-pub(super) fn relocated(user: &mut User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    let target = *user.placing.get(&hwnd).ok_or(state("移す先の長方形が無い"))?;
-    let held = user.window(hwnd.0).map(|window| (window.window, super::family::listed(window.family)));
-    let (now, listed) = held.unwrap_or((target, false));
-    let change = relocation(MOVED_HIDDEN, (now.left, now.top) != (target.left, target.top), now.size() != target.size());
-    if change != Relocation::Same && super::family::shown(&*user, hwnd) {
-        return Err(unsupported("MoveWindow", User32Case::MoveVisibleOtherWindow));
-    }
-    let mut steps = match change {
-        Relocation::Same => {
-            user.placing.remove(&hwnd);
-            return Ok(Vec::new());
-        }
-        Relocation::Moved { placed: flags } => vec![Step::Effect(Effect::Slide(hwnd)), placed(hwnd, flags)],
-        Relocation::Sized { calc, placed: flags } => {
-            vec![sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: calc }, Check::CalcSize(hwnd)), placed(hwnd, flags)]
-        }
-    };
-    if listed {
-        steps.push(Step::AskIcons(hwnd));
-    }
-    if super::family::holds_focus(user, hwnd) {
-        steps.push(Step::Succeed);
-    }
-    Ok(steps)
+    seq::run(ctx, thread, vec![asking(handle, given, move_flags(repaint))], Done::Value(TRUE))
 }
 
 /// 見える親 `parent` の中の見える子 `handle` の大きさを変える (MoveWindow の `api`)。

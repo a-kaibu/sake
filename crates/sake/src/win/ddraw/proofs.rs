@@ -356,6 +356,14 @@ fn ddraw_stage_defaults() {
     }
 }
 
+/// DirectDrawEnumerateExA の旗: 三つの旗だけを受け、モニターに付いた装置を渡すかは DDENUM_ATTACHEDSECONDARYDEVICES (1) だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_enumerate_flags() {
+    let flags: u32 = kani::any();
+    assert_eq!(super::drivers::lists_attached(flags), if flags < 8 { Some(flags & 1 != 0) } else { None });
+}
+
 /// 本体の QueryInterface: 任意の 16 バイトで、Windows SDK の ddraw.h・d3d.h の五つの IID (メモリの並び) だけがそのインターフェイスを指す。
 #[kani::proof]
 #[kani::unwind(17)]

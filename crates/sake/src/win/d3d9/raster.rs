@@ -71,10 +71,22 @@ impl Dye {
     /// 篩型で絞らない: 値はどの値でも (掛けて足すだけ)
     #[flux_rs::spec(fn(&Self, [f32; _]) -> [f32; _])]
     fn on(&self, [blue, green, red, alpha]: Channels<f32>) -> Channels<f32> {
-        let [tint_blue, tint_green, tint_red, tint_alpha] = shares(self.tint);
+        let [tint_blue, tint_green, tint_red, _] = shares(self.tint);
         let [glow_blue, glow_green, glow_red, _] = shares(self.glow);
         let lit = |value: f32, tint: f32, glow: f32| (value * tint + glow).min(1.0);
-        [lit(blue, tint_blue, glow_blue), lit(green, tint_green, glow_green), lit(red, tint_red, glow_red), self.alpha.map_or(alpha * tint_alpha, share)]
+        [lit(blue, tint_blue, glow_blue), lit(green, tint_green, glow_green), lit(red, tint_red, glow_red), self.faded(alpha)]
+    }
+
+    /// アルファだけの標本 `alpha` に掛けたアルファ (1 が全て)。
+    ///
+    /// # 契約
+    /// - 後: 頂点のアルファに替えるならその値、替えないなら掛ける色のアルファとの積 @test(tested_texels_match_the_single_precision_alphas) @test(sake::guests d3d9pal::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (掛けるだけ)
+    #[flux_rs::spec(fn(&Self, f32) -> f32)]
+    fn faded(&self, alpha: f32) -> f32 {
+        let [_, _, _, tint] = self.tint;
+        self.alpha.map_or(alpha * share(tint), share)
     }
 }
 
@@ -92,15 +104,14 @@ fn enough(alpha: f32, floor: Option<u8>) -> bool {
 /// 色 `dye` を掛けたテクセルのアルファが、下限 `floor` の試験に足りるか ([`enough`]) を、テクセルのアルファの値の番号で引く表。
 ///
 /// # 契約
-/// - 後: 番号の値をアルファに持つテクセルの [`Dye::on`] のアルファの [`enough`] @test(tested_texels_match_the_single_precision_alphas)
+/// - 後: 番号の値をアルファに持つテクセルの [`Dye::faded`] の [`enough`] @test(tested_texels_match_the_single_precision_alphas)
 ///
 /// 篩型で絞らない: 色はどの値でも (掛けて比べるだけ)
 #[flux_rs::spec(fn(&Dye, u8) -> [bool; _])]
 fn passing(dye: &Dye, floor: u8) -> [bool; 256] {
     let mut table = [false; 256];
     for (value, drawn) in (0..=u8::MAX).zip(&mut table) {
-        let [_, _, _, alpha] = dye.on(shares([value; 4]));
-        *drawn = enough(alpha, Some(floor));
+        *drawn = enough(dye.faded(share(value)), Some(floor));
     }
     table
 }

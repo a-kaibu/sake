@@ -106,11 +106,11 @@ pub(super) fn reveal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     reveal_family(user, hwnd)
 }
 
-/// 最上位のウィンドウ `hwnd` を、子孫のクラスを問わずに見えるものにする (ダイアログ。メッセージは送らない)。
+/// 最上位のウィンドウ `hwnd` を、子孫のクラスを問わず、WS_VISIBLE の子も一緒に見えるものにする (メッセージは送らない)。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求め、Z 順の先頭へ置く @test(the_gui_scenario_matches_windows)
+/// - 後: WS_VISIBLE を立て、見える子孫と共に全体を更新の領域にして消去を求め、Z 順の先頭へ置く @test(sake::guests formshow::the_default_host_matches_windows) @test(the_gui_scenario_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — WS_VISIBLE を立てた後で、更新の領域を作る先祖が無いと分かって止まる
 ///
