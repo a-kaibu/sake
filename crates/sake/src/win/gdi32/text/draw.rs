@@ -178,12 +178,12 @@ fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, cps: &[u32], extra:
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &Font, &[u32], i32) -> Result<Laid, End>)]
-fn system_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &Font, cps: &[u32], extra: i32) -> Result<Laid, End> {
+#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &Font, CodePage, &[u32], i32) -> Result<Laid, End>)]
+fn system_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &Font, code_page: CodePage, cps: &[u32], extra: i32) -> Result<Laid, End> {
     if extra != 0 {
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
     }
-    let line = system::line(&gdi.system, face, logical, cps).map_err(|error| system_error(api, error))?;
+    let line = system::line(&gdi.system, face, logical, code_page, cps).map_err(|error| system_error(api, error))?;
     let (ascent, height) = (i64::from(line.ascent), i64::from(line.height));
     let mut blended: BTreeMap<(i64, i64), Levels> = BTreeMap::new();
     let (mut pen, mut left, mut right) = (0i64, -1i64, 0i64);
@@ -215,8 +215,8 @@ fn system_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, u32, &[u8], i32, &Opts) -> Result<Laid, End>)]
-fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8], extra: i32, opts: &Opts) -> Result<Laid, End> {
+#[flux_rs::spec(fn(&Gdi, &str, CodePage, u32, &[u8], i32, &Opts) -> Result<Laid, End>)]
+fn laid(gdi: &Gdi, api: &'static str, code_page: CodePage, dc: u32, text: &[u8], extra: i32, opts: &Opts) -> Result<Laid, End> {
     let ascii = || cps_of(text).ok_or(unsupported(api, Gdi32Case::NonAsciiChar));
     if let Some((ttf, logical)) = memfont_of(gdi, dc) {
         return memory_line(api, ttf, logical, &ascii()?, i64::from(extra), opts.dx.as_deref());
@@ -228,7 +228,7 @@ fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8], extra: i32, opts: &O
     } else {
         ascii()?
     };
-    system_text(gdi, api, face, logical, &cps, extra)
+    system_text(gdi, api, face, logical, code_page, &cps, extra)
 }
 
 /// 三色の濃さで混ぜた画素の値。
@@ -269,7 +269,8 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         let (dx1, dy1) = state.device(1, 1);
         (state.attributes, dx0, dy0, dx1, dy1)
     };
-    let Laid { width, height, ascent, back, marks } = laid(ctx.dll(), api, dc_handle, text, attributes.extra, opts)?;
+    let code_page = ctx.core().code_page;
+    let Laid { width, height, ascent, back, marks } = laid(ctx.dll(), api, code_page, dc_handle, text, attributes.extra, opts)?;
     let align = attributes.align;
 
     // TA_UPDATECP: 現在の位置から描いて進める (guest/textsys.golden)。

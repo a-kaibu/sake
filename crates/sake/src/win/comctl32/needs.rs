@@ -1,0 +1,71 @@
+//! comctl32 が他の DLL に頼むこと。comctl32 の処理の関数が自分の状態 ([`super::Comctl32`]) と
+//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::packed::Pixels;
+
+use super::Comctl32;
+
+/// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::device::insert_packed`] の拒むもの
+/// - 後: 新しいビットマップのハンドル @test(sake::guests imagelist::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 大きさは `packed::header_of` が作ったもの (16M 画素以下)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32, u32, Pixels) -> Result<Hgdi, End>)]
+pub(super) fn color_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, width: u32, height: u32, pixels: Pixels) -> Result<Hgdi, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::device::insert_packed(&mut Ctx::new(win, env, at), width, height, pixels).map(Hgdi)
+}
+
+/// 詰めた DIB から読んだ画素 `pixels` の白黒の装置のビットマップを gdi32 に作る。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::device::insert_mono`] の拒むもの
+/// - 後: 新しいビットマップのハンドル @test(sake::guests imagelist::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 大きさは `packed::header_of` が作ったもの (16M 画素以下)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32, u32, Pixels) -> Result<Hgdi, End>)]
+pub(super) fn mask_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, width: u32, height: u32, pixels: Pixels) -> Result<Hgdi, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::device::insert_mono(&mut Ctx::new(win, env, at), width, height, pixels.colors).map(Hgdi)
+}
+
+/// 32 ビットの DIB のビットマップを gdi32 に作る。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::api::strip_dib`] の拒むもの
+/// - 後: 新しいビットマップのハンドルと、画素のメモリの先頭 @test(sake::guests imagelist::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確保する途中で止まる
+///
+/// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, u32, u32) -> Result<(Hgdi, Va), End>)]
+pub(super) fn section_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, width: u32, height: u32) -> Result<(Hgdi, Va), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::api::strip_dib(&mut Ctx::new(win, env, at), api, width, height)
+}
+
+/// gdi32 のビットマップを消す。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::api::delete_object`] の拒むもの (DC に選んであるビットマップなど)
+/// - 後: ビットマップが無い @test(sake::guests imagelist::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 画素のメモリを返す途中で止まる
+pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::api::delete_object(&mut Ctx::new(win, env, at), (bitmap.0,)).map(|_| ())
+}
