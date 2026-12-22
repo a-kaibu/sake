@@ -29,7 +29,7 @@ pub const FORMATMSG_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!(".
 pub const LOCALES_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/locales.ja-golden"));
 /// 日本語版 Windows 実機で測った、golden のあるゲスト (guest/guests.toml の名前) の標準出力。CI の golden と同じ実行ファイルを
 /// 932 で動かして比べる。
-pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
+pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 47] = [
     ("charlower", JapaneseGolden(include_bytes!("../../../guest/charlower.ja-golden"))),
     ("charprev", JapaneseGolden(include_bytes!("../../../guest/charprev.ja-golden"))),
     ("charupper", JapaneseGolden(include_bytes!("../../../guest/charupper.ja-golden"))),
@@ -56,8 +56,25 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("oemchar", JapaneseGolden(include_bytes!("../../../guest/oemchar.ja-golden"))),
     ("outlinetm", JapaneseGolden(include_bytes!("../../../guest/outlinetm.ja-golden"))),
     ("pathgrid", JapaneseGolden(include_bytes!("../../../guest/pathgrid.ja-golden"))),
+    ("shlmisc", JapaneseGolden(include_bytes!("../../../guest/shlmisc.ja-golden"))),
     ("sortkeyja", JapaneseGolden(include_bytes!("../../../guest/sortkeyja.ja-golden"))),
+    ("strfirsta", JapaneseGolden(include_bytes!("../../../guest/strfirsta.ja-golden"))),
+    ("strfirste", JapaneseGolden(include_bytes!("../../../guest/strfirste.ja-golden"))),
+    ("strfirsti", JapaneseGolden(include_bytes!("../../../guest/strfirsti.ja-golden"))),
+    ("strfirstl", JapaneseGolden(include_bytes!("../../../guest/strfirstl.ja-golden"))),
+    ("strfirstm", JapaneseGolden(include_bytes!("../../../guest/strfirstm.ja-golden"))),
+    ("strfirstp", JapaneseGolden(include_bytes!("../../../guest/strfirstp.ja-golden"))),
+    ("strfirstr", JapaneseGolden(include_bytes!("../../../guest/strfirstr.ja-golden"))),
+    ("strfirsts", JapaneseGolden(include_bytes!("../../../guest/strfirsts.ja-golden"))),
+    ("strfirstt", JapaneseGolden(include_bytes!("../../../guest/strfirstt.ja-golden"))),
+    ("strfirstv", JapaneseGolden(include_bytes!("../../../guest/strfirstv.ja-golden"))),
+    ("strfirstw", JapaneseGolden(include_bytes!("../../../guest/strfirstw.ja-golden"))),
+    ("strfirstx", JapaneseGolden(include_bytes!("../../../guest/strfirstx.ja-golden"))),
+    ("strgrid", JapaneseGolden(include_bytes!("../../../guest/strgrid.ja-golden"))),
+    ("strgridw", JapaneseGolden(include_bytes!("../../../guest/strgridw.ja-golden"))),
     ("uilang", JapaneseGolden(include_bytes!("../../../guest/uilang.ja-golden"))),
+    ("urlchars", JapaneseGolden(include_bytes!("../../../guest/urlchars.ja-golden"))),
+    ("urlgrid", JapaneseGolden(include_bytes!("../../../guest/urlgrid.ja-golden"))),
     ("widefont", JapaneseGolden(include_bytes!("../../../guest/widefont.ja-golden"))),
     ("winnls", JapaneseGolden(include_bytes!("../../../guest/winnls.ja-golden"))),
 ];

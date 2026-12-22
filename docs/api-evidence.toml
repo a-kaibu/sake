@@ -430,6 +430,12 @@ test = "sake::guests crtthread::the_default_host_matches_windows"
 domain = "トークンの引数の全ての値の答え"
 
 [[check]]
+apis = ["comctl32!DllGetVersion", "shlwapi!DllGetVersion"]
+clauses = []
+kani = "dll_version_words"
+domain = "任意の cbSize と版の、書く語とその数"
+
+[[check]]
 apis = ["comctl32!ImageList_GetImageInfo"]
 clauses = []
 kani = "imagelist_cell"
@@ -1428,6 +1434,13 @@ test = "sake::guests gdipcap::the_default_host_matches_windows"
 domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
 
 [[check]]
+apis = ["gdiplus!GdipCreateBitmapFromGraphics", "gdiplus!GdipCreateFromHDC", "gdiplus!GdipCreateFromHWND", "gdiplus!GdipDeleteGraphics", "gdiplus!GdipFlush", "gdiplus!GdipGetCompositingQuality", "gdiplus!GdipGetImageGraphicsContext", "gdiplus!GdipGetInterpolationMode", "gdiplus!GdipGetPageScale", "gdiplus!GdipGetPageUnit", "gdiplus!GdipGetRegionBounds", "gdiplus!GdipGetRegionBoundsI", "gdiplus!GdipGetRenderingOrigin", "gdiplus!GdipGetSmoothingMode", "gdiplus!GdipGetTextRenderingHint", "gdiplus!GdipIsEmptyRegion", "gdiplus!GdipSetCompositingQuality", "gdiplus!GdipSetInterpolationMode", "gdiplus!GdipSetPageScale", "gdiplus!GdipSetPageUnit", "gdiplus!GdipSetRenderingOrigin", "gdiplus!GdipSetSmoothingMode", "gdiplus!GdipSetTextRenderingHint"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipgfx::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
+
+[[check]]
 apis = ["gdiplus!GdipCreateBitmapFromScan0", "gdiplus!GdipBitmapLockBits"]
 clauses = []
 kani = "gdiplus_pixel_places"
@@ -1454,6 +1467,13 @@ clauses = []
 kani = "gdiplus_cap_defaults"
 test = "sake::guests gdipcap::the_default_host_matches_windows"
 domain = "底の端の番号と引っ込みの全てのビット列から作った端の、始めの値"
+
+[[check]]
+apis = ["gdiplus!GdipCreateHBITMAPFromBitmap"]
+clauses = []
+kani = "gdiplus_laid_pixels"
+test = "sake::guests gdiphbm::the_default_host_matches_windows"
+domain = "画素と背景の全ての成分"
 
 [[check]]
 apis = ["gdiplus!GdipCreateHatchBrush"]
@@ -1552,6 +1572,20 @@ clauses = []
 kani = "gdiplus_texture_parts"
 test = "sake::guests gdiptex::the_default_host_matches_windows"
 domain = "絵の大きさと長方形の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipGetPageUnit", "gdiplus!GdipSetPageUnit"]
+clauses = []
+kani = "gdiplus_page_units"
+test = "sake::guests gdipgfx::the_default_host_matches_windows"
+domain = "単位の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipIsEmptyRegion"]
+clauses = []
+kani = "gdiplus_pixel_edges"
+test = "sake::guests gdipgfx::the_default_host_matches_windows"
+domain = "1/16 画素の位置の全 i32"
 
 [[check]]
 apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix", "gdiplus!GdipInvertMatrix", "gdiplus!GdipTransformMatrixPoints", "gdiplus!GdipTransformMatrixPointsI", "gdiplus!GdipVectorTransformMatrixPoints", "gdiplus!GdipVectorTransformMatrixPointsI", "gdiplus!GdipIsMatrixInvertible", "gdiplus!GdipIsMatrixIdentity", "gdiplus!GdipIsMatrixEqual"]
@@ -1698,6 +1732,13 @@ apis = ["imm32!ImmAssociateContext", "imm32!ImmGetContext", "imm32!ImmReleaseCon
 clauses = []
 kani = "imm_association_changes"
 domain = "ImmAssociateContext の付け替え"
+
+[[check]]
+apis = ["imm32!ImmGetDefaultIMEWnd"]
+clauses = []
+kani = "user_ime_window"
+test = "sake::guests immwnd::the_default_host_matches_windows"
+domain = "スレッドの立場と、既定の IME のウィンドウへのメッセージの全ての値"
 
 [[check]]
 apis = ["imm32!ImmSetOpenStatus", "imm32!ImmSetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmGetConversionStatus", "imm32!ImmSetCompositionFontA"]
@@ -2366,6 +2407,13 @@ apis = ["kernel32!LoadLibraryA", "kernel32!LoadLibraryW", "kernel32!LoadLibraryE
 clauses = []
 kani = "loader_lock_depth"
 domain = "ローダの錠に入れるか (全 u32 の深さ)。ファイルを読む順・DllMain の順・待ちは guest/loadplug.c と guest/loaderlock.c の縦断試験、外す順は単体試験 modules_leave_depth_first_after_their_importers。"
+
+[[check]]
+apis = ["kernel32!LoadLibraryA", "kernel32!LoadLibraryW", "kernel32!LoadLibraryExA"]
+clauses = []
+kani = "load_error_with_user32"
+test = "sake::guests loaddx43::the_default_host_matches_windows"
+domain = "名前だけで初めて読み込んだ後の最後のエラー (user32 を一緒に読み込む d3dx9 は user32 の有無で分かれる)"
 
 [[check]]
 apis = ["kernel32!LoadLibraryExW"]
@@ -3111,6 +3159,36 @@ kani = "shell_execute_verb"
 domain = "動詞 NULL と 5 バイトまでの動詞"
 
 [[check]]
+apis = ["shlwapi!FDSA_DeleteItem", "shlwapi!FDSA_Destroy", "shlwapi!FDSA_Initialize", "shlwapi!FDSA_InsertItem"]
+clauses = []
+kani = "fdsa_round_trip"
+domain = "構造体の任意の 16 バイト"
+
+[[check]]
+apis = ["shlwapi!FDSA_DeleteItem"]
+clauses = []
+kani = "fdsa_deletes"
+domain = "任意の構造体と番号の、消せるか"
+
+[[check]]
+apis = ["shlwapi!FDSA_Initialize"]
+clauses = []
+kani = "fdsa_starts"
+domain = "8 ビットの範囲の全ての大きさ・伸ばす数・数の、書く構造体と 0 で埋める大きさ"
+
+[[check]]
+apis = ["shlwapi!FDSA_InsertItem"]
+clauses = []
+kani = "fdsa_inserts"
+domain = "任意の構造体と番号の、入れる番号と持てる数。位置の比べは数が 12 ビットの範囲"
+
+[[check]]
+apis = ["shlwapi!IsOS"]
+clauses = []
+kani = "os_kinds"
+domain = "任意の種類の答えと最後のエラー"
+
+[[check]]
 apis = ["shlwapi!PathAddBackslashA", "shlwapi!PathAddBackslashW"]
 clauses = []
 kani = "path_add_backslash_never_panics"
@@ -3261,10 +3339,130 @@ kani = "path_unquote_spaces_never_panics"
 domain = "PathUnquoteSpaces の規則: 長さ 0 から 3 の任意の文字列、W・A の 1252 と 932"
 
 [[check]]
+apis = ["shlwapi!SHAllocShared", "shlwapi!SHFreeShared", "shlwapi!SHLockShared"]
+clauses = []
+kani = "shared_owners"
+domain = "任意のプロセスの番号の持ち主"
+
+[[check]]
 apis = ["shlwapi!SHAutoComplete"]
 clauses = []
 kani = "autocomplete_refusals"
 domain = "SHAutoComplete の旗・Edit・COM の確かめと答え"
+
+[[check]]
+apis = ["shlwapi!SHFreeShared", "shlwapi!SHLockShared", "shlwapi!SHUnlockShared"]
+clauses = []
+kani = "shared_locks"
+domain = "任意のハンドルと持ち主の、番地と返すか"
+
+[[check]]
+apis = ["shlwapi!SHSearchMapInt"]
+clauses = []
+kani = "search_places"
+domain = "任意の数と番号の、配列の位置"
+
+[[check]]
+apis = ["shlwapi!SHStrDupA", "shlwapi!SHStrDupW"]
+clauses = []
+kani = "duplicate_sizes"
+domain = "任意の長さの写しの大きさ"
+
+[[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW", "shlwapi!StrStrA", "shlwapi!StrStrIA", "shlwapi!StrStrIW", "shlwapi!StrStrW"]
+clauses = []
+kani = "find_first_errors"
+domain = "初めての準備の全ての組の最後のエラー"
+
+[[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW", "shlwapi!StrStrA", "shlwapi!StrStrIA", "shlwapi!StrStrIW", "shlwapi!StrStrW"]
+clauses = []
+kani = "find_mark_groups"
+domain = "任意の単位の、長音と繰り返しの印の組と、印の前の字の種類"
+
+[[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW", "shlwapi!StrStrA", "shlwapi!StrStrIA", "shlwapi!StrStrIW", "shlwapi!StrStrW"]
+clauses = []
+kani = "find_same_weight"
+domain = "任意の二つの字と前の様子の、重みの比べ方と次の様子"
+
+[[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW", "shlwapi!StrStrIA", "shlwapi!StrStrIW", "shlwapi!StrStrW"]
+clauses = []
+kani = "find_equal_one"
+domain = "長さ 1 の任意の字の列と長さ 1 と 2 の任意の探す側の、二つの選び方の比べ方"
+
+[[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW", "shlwapi!StrStrIA", "shlwapi!StrStrIW", "shlwapi!StrStrW"]
+clauses = []
+kani = "find_equal_two"
+domain = "長さ 2 の任意の字の列と長さ 1 と 2 の任意の探す側の、二つの選び方の比べ方"
+
+[[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW", "shlwapi!StrStrIA", "shlwapi!StrStrIW", "shlwapi!StrStrW"]
+clauses = []
+kani = "find_window_lengths"
+domain = "任意の字の幅と列の長さ"
+
+[[check]]
+apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW"]
+clauses = []
+kani = "find_last_offsets"
+domain = "任意の文字列と終わりの番地と長さの、終わりの引数の位置"
+
+[[check]]
+apis = ["shlwapi!StrStrA"]
+clauses = []
+kani = "find_alone_pairs"
+domain = "長さ 1 と 2 の任意の列と探す側の、一字ずつ単独の比べ方"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW", "shlwapi!UrlGetPartA", "shlwapi!UrlGetPartW"]
+clauses = []
+kani = "url_answers"
+domain = "任意の部分の番号・長さ・大きさの答え"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW", "shlwapi!UrlGetPartA", "shlwapi!UrlGetPartW"]
+clauses = []
+kani = "url_drives"
+domain = "任意の 3 単位の列の、ドライブとファイルの名前の見分け"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW", "shlwapi!UrlGetPartA", "shlwapi!UrlGetPartW"]
+clauses = []
+kani = "url_scheme_ends"
+domain = "任意の 5 単位の列のスキームの終わり"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW", "shlwapi!UrlGetPartA", "shlwapi!UrlGetPartW"]
+clauses = []
+kani = "url_words"
+domain = "任意の 3 単位の列の、大小を区別しない初めの語"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW"]
+clauses = []
+kani = "url_applied_flags"
+domain = "任意の 4 単位の列と任意の旗の、付けるもの"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW"]
+clauses = []
+kani = "url_fragments"
+domain = "任意の 5 単位の列の、印の初めと終わりの点"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW"]
+clauses = []
+kani = "url_units"
+domain = "任意の単位の種類と、ファイルの名前の中の書き方"
+
+[[check]]
+apis = ["shlwapi!UrlGetPartA", "shlwapi!UrlGetPartW"]
+clauses = []
+kani = "url_part_spans"
+domain = "// の後の任意の 3 単位の、宛先の部分の範囲"
 
 [[check]]
 apis = ["user32!AddClipboardFormatListener", "user32!RemoveClipboardFormatListener"]
@@ -3353,6 +3551,13 @@ kani = "menu_handles_never_repeat"
 domain = "新しいメニューのハンドル"
 
 [[check]]
+apis = ["user32!CreateWindowExA", "user32!CreateWindowExW"]
+clauses = []
+kani = "user_class_small_icon"
+test = "sake::guests ownerr::the_default_host_matches_windows"
+domain = "クラスのアイコンで最初のメッセージの前に書く最後のエラー"
+
+[[check]]
 apis = ["user32!CreateWindowExA", "user32!DestroyWindow"]
 clauses = []
 kani = "user_child_notify"
@@ -3423,6 +3628,20 @@ domain = "任意のメッセージの番号の WM_CTLCOLOR* の既定の色"
 apis = ["user32!DefDlgProcA"]
 clauses = []
 kani = "user_dialog_direct_results"
+
+[[check]]
+apis = ["user32!DefWindowProcA", "user32!DefWindowProcW"]
+clauses = []
+kani = "user_icon_answers"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "WM_GETICON の答え。全てのアイコンの組と種類"
+
+[[check]]
+apis = ["user32!DefWindowProcA", "user32!DefWindowProcW"]
+clauses = []
+kani = "user_icon_replaced"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "WM_SETICON の替え方。全てのアイコンの組と種類"
 
 [[check]]
 apis = ["user32!DefWindowProcA", "user32!GetMenuItemRect"]
@@ -3567,6 +3786,13 @@ kani = "find_child_start"
 domain = "FindWindowExA の見始める子の位置"
 
 [[check]]
+apis = ["user32!FindWindowW"]
+clauses = []
+kani = "findwin_title_fold"
+test = "sake::guests msgwide::the_default_host_matches_windows"
+domain = "題の単位の畳み方"
+
+[[check]]
 apis = ["user32!GetActiveWindow"]
 clauses = []
 kani = "user_active_word"
@@ -3698,6 +3924,13 @@ clauses = []
 kani = "user_message_filter"
 test = "sake::messages messages::exhaustive_message_ranges"
 domain = "スレッド宛ての投函。上下限各 6 値 × 番号 8 値の全 288 組を実機の PeekMessageA の選択結果と照合。Filter のみで、待機・取り出し順・ゲストメモリを除く"
+
+[[check]]
+apis = ["user32!GetMessageA", "user32!GetMessageW", "kernelbase!PeekMessageA", "user32!PeekMessageW"]
+clauses = []
+kani = "user_removed_char"
+test = "sake::guests charmsg::the_default_host_matches_windows"
+domain = "取り出した後で最後のエラーを 0 にするメッセージの全ての番号"
 
 [[check]]
 apis = ["user32!GetMonitorInfoW", "user32!GetMonitorInfoA"]
@@ -3854,6 +4087,13 @@ kani = "cursor_image_parts"
 domain = "白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB の、色表と面の範囲"
 
 [[check]]
+apis = ["user32!LoadImageA"]
+clauses = []
+kani = "user_shared_small_icon"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "資源のあるモジュールから読む種類・大きさ・旗の全ての組"
+
+[[check]]
 apis = ["user32!LoadStringA"]
 clauses = []
 kani = "user_load_string_japanese_bytes"
@@ -3946,10 +4186,11 @@ kani = "clipboard_opens_for_one_window"
 domain = "任意の二つの窓 (NULL を含む) とスレッドの同じかどうか"
 
 [[check]]
-apis = ["user32!PostMessageA"]
+apis = ["user32!PostMessageA", "user32!PostMessageW", "user32!PostThreadMessageW", "user32!PeekMessageW", "user32!GetMessageW"]
 clauses = []
 kani = "user_posting"
-domain = "PostMessageA の番号ごとの答えと積む wParam"
+test = "sake::guests msgwide::the_default_host_matches_windows"
+domain = "投函の番号ごとの答えと積む wParam"
 
 [[check]]
 apis = ["user32!PtInRect", "user32!GetClientRect", "user32!DefWindowProcA"]
@@ -3982,6 +4223,13 @@ apis = ["user32!RegisterClipboardFormatW"]
 clauses = []
 kani = "clipboard_wide_names_are_ascii"
 domain = "任意の 2 語の名前"
+
+[[check]]
+apis = ["user32!RegisterWindowMessageA", "user32!RegisterWindowMessageW"]
+clauses = []
+kani = "user_next_atom"
+test = "sake::guests msgwide::the_default_host_matches_windows"
+domain = "新しい名前の番号。覚えた値の全て"
 
 [[check]]
 apis = ["user32!RemoveMenu"]
@@ -4018,6 +4266,13 @@ apis = ["user32!SendMessageA"]
 clauses = []
 kani = "user_control_dialog_codes"
 domain = "コントロールへ送った WM_GETDLGCODE の答え。他のメッセージの答えは guest/dxclick.c・dxmenu.c の縦断試験"
+
+[[check]]
+apis = ["user32!SendMessageW", "user32!DispatchMessageA", "user32!DispatchMessageW"]
+clauses = []
+kani = "user_text_messages"
+test = "sake::guests msgwide::the_default_host_matches_windows"
+domain = "別の文字種のウィンドウへ渡せない、文字を運ぶメッセージの全ての番号"
 
 [[check]]
 apis = ["user32!SetClipboardData", "user32!CountClipboardFormats", "user32!EnumClipboardFormats", "user32!IsClipboardFormatAvailable", "user32!GetPriorityClipboardFormat", "user32!GetClipboardSequenceNumber"]
@@ -4146,6 +4401,34 @@ apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "user_hide_case"
 domain = "SetWindowPos の SWP_HIDEWINDOW で隠すウィンドウ"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_offscreen_shape"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "画面の外で準備する形の後ろの窓と旗"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_offscreen_shift"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "動かした後の長方形"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_offscreen_sizing"
+test = "sake::guests bgigrow::the_default_host_matches_windows"
+domain = "画面の外の前面のウィンドウに渡した大きさの分け方"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_offscreen_stage"
+test = "sake::guests bgiwin::the_default_host_matches_windows"
+domain = "画面の外で準備する形の、その時のウィンドウの全ての組"
 
 [[check]]
 apis = ["user32!SetWindowPos"]
