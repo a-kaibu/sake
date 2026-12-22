@@ -1,2 +1,43 @@
 fmtinsert: start
+version n=0x0000001e error=0x000004d2 moved=0x00000006 [Windows 10  (10.0.19045) 64bit<0x00000000>Z]
+  array n=0x0000001e error=0x000004d2 moved=0x00000000 [Windows 10  (10.0.19045) 64bit<0x00000000>Z]
+bare n=0x0000000f error=0x000004d2 moved=0x00000002 [<Windows 10> <><0x00000000>Z]
+  array n=0x0000000f error=0x000004d2 moved=0x00000000 [<Windows 10> <><0x00000000>Z]
+twice n=0x00000018 error=0x000004d2 moved=0x00000003 [Windows 10Windows 101010<0x00000000>Z]
+  array n=0x00000018 error=0x000004d2 moved=0x00000000 [Windows 10Windows 101010<0x00000000>Z]
+skip n=0x00000008 error=0x000004d2 moved=0x00000006 [ 64bit10<0x00000000>Z]
+  array n=0x00000008 error=0x000004d2 moved=0x00000000 [ 64bit10<0x00000000>Z]
+signed n=0x00000010 error=0x000004d2 moved=0x00000007 [-16 -13 -10 -1 2<0x00000000>Z]
+  array n=0x00000010 error=0x000004d2 moved=0x00000000 [-16 -13 -10 -1 2<0x00000000>Z]
+unsigned n=0x00000018 error=0x000004d2 moved=0x0000000c [4294967280 4294967295 17<0x00000000>Z]
+  array n=0x00000018 error=0x000004d2 moved=0x00000000 [4294967280 4294967295 17<0x00000000>Z]
+hex n=0x00000027 error=0x000004d2 moved=0x00000006 [fffffff0 ffffffff 0xfffffff0 0xffffffff<0x00000000>Z]
+  array n=0x00000027 error=0x000004d2 moved=0x00000000 [fffffff0 ffffffff 0xfffffff0 0xffffffff<0x00000000>Z]
+error n=0x00000028 error=0x000004d2 moved=0x00000002 [failed with error 0x80070005: Windows 10<0x00000000>Z]
+  array n=0x00000028 error=0x000004d2 moved=0x00000000 [failed with error 0x80070005: Windows 10<0x00000000>Z]
+percent n=0x00000007 error=0x000004d2 moved=0x00000001 [100% 10<0x00000000>Z]
+  array n=0x00000007 error=0x000004d2 moved=0x00000000 [100% 10<0x00000000>Z]
+end n=0x00000001 error=0x000004d2 moved=0x00000000 [a<0x00000000>Z]
+  array n=0x00000001 error=0x000004d2 moved=0x00000000 [a<0x00000000>Z]
+plain n=0x0000000a error=0x000004d2 moved=0x00000000 [plain text<0x00000000>Z]
+  array n=0x0000000a error=0x000004d2 moved=0x00000000 [plain text<0x00000000>Z]
+empty n=0x00000000 error=0x000000eb moved=0x00000000 [<0x00000000>ZZZZZZZ]
+  array n=0x00000000 error=0x000000eb moved=0x00000000 [<0x00000000>ZZZZZZZ]
+ended n=0x00000000 error=0x000000eb moved=0x00000000 [<0x00000000>ZZZZZZZ]
+  array n=0x00000000 error=0x000000eb moved=0x00000000 [<0x00000000>ZZZZZZZ]
+tab n=0x00000003 error=0x000004d2 moved=0x00000000 [a<0x00000009>b<0x00000000>Z]
+  array n=0x00000003 error=0x000004d2 moved=0x00000000 [a<0x00000009>b<0x00000000>Z]
+exact n=0x00000000 error=0x0000007a moved=0x00000001 [Windows ]
+room n=0x0000000a error=0x000004d2 moved=0x00000001 [Windows 10<0x00000000>Z]
+short n=0x00000000 error=0x0000007a moved=0x00000001 [Win<0x00000000>]
+none n=0x00000000 error=0x0000007a moved=0x00000001 [ZZZ]
+ignored n=0x00000005 error=0x000004d2 moved=0x00000000 [%1 %%<0x00000000>Z]
+allocated.error=0x000004d2
+allocated.n=0x0000001e
+allocated.moved=0x00000006
+allocated [Windows 10  (10.0.19045) 64bit<0x00000000>]
+allocated.free=0x00000000
+hollow.error=0x000004d2
+hollow.n=0x00000000
+hollow.made=0x00000001
 fmtinsert: end

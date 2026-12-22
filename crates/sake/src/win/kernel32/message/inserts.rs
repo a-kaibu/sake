@@ -2,6 +2,7 @@
 //!
 //! Windows 実機 (guest/fmtinsert.golden): `%番号` と `%番号!書式!` が引数を差し込む。番号は引数の並びの 1 からの位置で、
 //! どの引数も 1 語。書式は `s` (書かなければこれ。W 版では UTF-16)・`d`・`u`・`x`・`#x`。`%%` は `%`、`%0` はそこで文を終える。
+//! 差し込まない頼み (FORMAT_MESSAGE_IGNORE_INSERTS) でも `!書式!` は落ち、`%番号` と `%%` はそのまま残る。
 
 /// 差し込む値の書き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,6 +114,27 @@ pub(super) fn parts(mut text: &[u16]) -> Option<Vec<Part>> {
     Some(found)
 }
 
+/// 差し込まない頼みの文。
+///
+/// # 契約
+/// - 拒む: [`parts`] の拒む文か、`%0` のある文なら `None`
+/// - 後: `!書式!` を除いた文 @test(texts_split_into_the_measured_parts) @test(sake::guests fmtinsert::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u16]) -> Option<Vec<u16>>)]
+pub(super) fn ignored(text: &[u16]) -> Option<Vec<u16>> {
+    const END: [u16; 2] = [0x25, 0x30];
+    let mut kept = Vec::new();
+    for part in parts(text)? {
+        match part {
+            Part::Unit(0x25) => kept.extend([0x25, 0x25]),
+            Part::Unit(unit) => kept.push(unit),
+            Part::Insert { at, .. } => kept.extend(format!("%{}", at.saturating_add(1)).encode_utf16()),
+        }
+    }
+    (!text.windows(2).any(|pair| pair == END)).then_some(kept)
+}
+
 /// 数 `value` の、書き方 `form` の字。
 ///
 /// # 契約
@@ -134,7 +156,7 @@ pub(super) fn written(form: Form, value: u32) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Form, Part, parts, written};
+    use super::{Form, Part, ignored, parts, written};
 
     /// 部品の並び。
     fn split(text: &str) -> Option<Vec<Part>> {
@@ -147,6 +169,8 @@ mod tests {
         assert_eq!(split("a%1!s!%12!u!%2"), Some(vec![Part::Unit(0x61), insert(0, Form::Text), insert(11, Form::Unsigned), insert(1, Form::Text)]));
         assert_eq!(split("%3!d!%3!x!%3!#x!"), Some(vec![insert(2, Form::Signed), insert(2, Form::Hex), insert(2, Form::Prefixed)]));
         assert_eq!(split("%%\t%0%q"), Some(vec![Part::Unit(0x25), Part::Unit(0x09)]));
+        let bare = |text: &str| ignored(&text.encode_utf16().collect::<Vec<u16>>()).map(|kept| String::from_utf16_lossy(&kept));
+        assert_eq!((bare("a%1!s! %%%12"), bare("a%0")), (Some("a%1 %%%12".into()), None));
         for unmeasured in ["%", "%n", "%q", "%1!s", "%1!5d!", "%1!!", "\r\n", "\u{1}"] {
             assert_eq!(split(unmeasured), None, "{unmeasured:?}");
         }

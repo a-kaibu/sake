@@ -415,10 +415,10 @@ const fn given_of(flags: u32) -> Option<Given> {
 /// 番地 `source` の文に引数を差し込んだ文 (W 版)。
 ///
 /// # 契約
-/// - 拒む: 読めないか [`GIVEN_LIMIT`] を超える文、測っていない書式、空になる文、読めない引数なら `End`
-/// - 後: 差し込んだ文 @test(sake::guests fmtinsert::the_default_host_matches_windows)
+/// - 拒む: 読めないか [`GIVEN_LIMIT`] を超える文、測っていない書式、読めない引数なら `End`
+/// - 後: 差し込んだ文。va_list は、使った一番大きい番号の次の引数へ進む @test(sake::guests fmtinsert::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中か、va_list を進めるときに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Given, Va, u32) -> Result<Vec<u16>, End>)]
@@ -428,10 +428,11 @@ fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments
     let unreadable = Kernel32Case::MessageTextUnreadable;
     let text = abi::read_wide(ctx.process(), ctx.env(), source, GIVEN_LIMIT).or_unsupported(API, unreadable)?.ok_or(long)?;
     if given.raw {
-        return Ok(text.units().to_vec());
+        return inserts::ignored(text.units()).ok_or(unsupported(API, Kernel32Case::MessageTextUnmeasured));
     }
     let parts = inserts::parts(text.units()).ok_or(unsupported(API, Kernel32Case::MessageTextUnmeasured))?;
     let mut list = None;
+    let mut taken = 0u32;
     let mut made = Vec::new();
     for part in parts {
         match part {
@@ -442,6 +443,7 @@ fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments
                     None if given.array => *list.insert(arguments),
                     None => *list.insert(abi::read_value(ctx.process(), ctx.env(), Va::new(arguments)).or_unsupported(API, unreadable)?),
                 };
+                taken = taken.max(at.saturating_add(1));
                 let place = at.checked_mul(4).and_then(|at| list.checked_add(at)).ok_or(unsupported(API, unreadable))?;
                 let word: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(place)).or_unsupported(API, unreadable)?;
                 match inserts::written(form, word) {
@@ -453,6 +455,10 @@ fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments
                 }
             }
         }
+    }
+    if let Some(list) = list.filter(|_| !given.array) {
+        let after = taken.checked_mul(4).and_then(|taken| list.checked_add(taken)).ok_or(unsupported(API, unreadable))?;
+        abi::write_u32(ctx.process(), ctx.env(), Va::new(arguments), after).or_unsupported(API, unreadable)?;
     }
     Ok(made)
 }
@@ -543,7 +549,7 @@ fn message(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, flags: u32, id: u32, l
 ///
 /// # 契約
 /// - 拒む: [`laid`] の拒む文か、入れ物へ書けなければ `End`
-/// - 後: `allocate` なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えない)、他は ERROR_INSUFFICIENT_BUFFER で 0 @test(sake::guests formatmsg::the_default_host_matches_windows) @test(sake::guests fmtinsert::the_default_host_matches_windows)
+/// - 後: `allocate` なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えないが、空の文は ERROR_NO_WORK_DONE)、他は ERROR_INSUFFICIENT_BUFFER で 0 @test(sake::guests formatmsg::the_default_host_matches_windows) @test(sake::guests fmtinsert::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後か入れ物の途中で書けずに止まる
 ///
@@ -577,6 +583,7 @@ fn lay(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, text: &[u16], allocate: bo
         return Err(unsupported(api, Kernel32Case::MessageBufferUnwritable));
     }
     match placed {
+        Placed::All if len == 0 => ctx.fail(WinError::NO_WORK_DONE, 0),
         Placed::All => Ok(Reply::Return(len)),
         Placed::Cut(_) | Placed::Nothing => ctx.fail(WinError::INSUFFICIENT_BUFFER, 0),
     }

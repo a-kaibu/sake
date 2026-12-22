@@ -141,6 +141,8 @@ impl WinError {
     pub const KEYSET_NOT_DEF: WinError = WinError(0x8009_0019);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
+    /// ERROR_NO_WORK_DONE (空になった文の FormatMessageW、guest/fmtinsert.golden の empty)
+    pub const NO_WORK_DONE: WinError = WinError(235);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
     pub const CANNOT_COPY: WinError = WinError(266);
     /// ERROR_DIRECTORY

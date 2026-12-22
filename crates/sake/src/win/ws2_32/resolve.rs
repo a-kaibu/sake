@@ -2,7 +2,7 @@
 //!
 //! sake の機械には名前を引く相手 (DNS) がいない。よその機械の名前は、Windows 実機で誰も答えない名前 (guest/netname.golden) と
 //! 同じに、WSAHOST_NOT_FOUND を返して最後のエラーにもし、出力先へ NULL を書く。WSAStartup の前と最後の WSACleanup の後は
-//! WSANOTINITIALISED。
+//! WSANOTINITIALISED で、出力先は変えない。
 
 use crate::end::End;
 use crate::guest::Va;
@@ -62,7 +62,7 @@ const fn measured(hints: [u32; 8]) -> bool {
 ///
 /// # 契約
 /// - 拒む: 名前の無い、よその機械の名前でない、測っていない引き方か、読み書きできない番地は `Unsupported`
-/// - 後: 出力先へ NULL を書き、始めていなければ WSANOTINITIALISED、始めていれば WSAHOST_NOT_FOUND を返して最後のエラーにもする @test(sake::guests netname::the_default_host_matches_windows)
+/// - 後: 始めていなければ WSANOTINITIALISED (出力先は変えない)、始めていれば出力先へ NULL を書いて WSAHOST_NOT_FOUND を返し、どちらも最後のエラーにもする @test(sake::guests netname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -81,7 +81,9 @@ fn getaddrinfo(ctx: &mut Ctx<'_, '_, Ws2_32>, (name, _service, hints, found): (u
     if !measured(hints) {
         return Err(unsupported(API, Ws2_32Case::ResolveHints));
     }
+    if ctx.dll().started == 0 {
+        return ctx.fail(WinError::WSA_NOT_INITIALISED, WinError::WSA_NOT_INITIALISED.number());
+    }
     abi::write_u32(ctx.process(), ctx.env(), Va::new(found), 0).or_unsupported(API, Ws2_32Case::ResolveBadPointer)?;
-    let error = if ctx.dll().started == 0 { WinError::WSA_NOT_INITIALISED } else { WinError::WSA_HOST_NOT_FOUND };
-    ctx.fail(error, error.number())
+    ctx.fail(WinError::WSA_HOST_NOT_FOUND, WinError::WSA_HOST_NOT_FOUND.number())
 }

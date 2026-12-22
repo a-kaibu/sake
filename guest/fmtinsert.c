@@ -102,6 +102,7 @@ void entry(void) {
     both("end", "a%0b", version);
     both("plain", "plain text", version);
     both("empty", "", version);
+    both("ended", "%0", version);
     both("tab", "a\tb", version);
     ask("exact", STRING, "%1!s!", 10, version);
     ask("room", STRING, "%1!s!", 11, version);
@@ -117,6 +118,12 @@ void entry(void) {
     show(made, many + 1);
     put("\r\n");
     line("allocated.free", (DWORD)LocalFree(made));
+    made = (WCHAR *)0x11;
+    SetLastError(1234u);
+    many = FormatMessageW(STRING | ALLOCATE, widen(source, ""), 0, 0, (WCHAR *)&made, 0, &list);
+    line("hollow.error", GetLastError());
+    line("hollow.n", many);
+    line("hollow.made", made == (WCHAR *)0x11 ? 0x11 : made != NULL);
     put("fmtinsert: end\r\n");
     ExitProcess(42);
 }

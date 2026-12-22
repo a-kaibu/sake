@@ -1,0 +1,26 @@
+filegeneric: start
+generic=0xc0000000
+  create=0x00000001 error=0x00000000
+  again=0x00000000 error=0x00000020
+  reader=0x00000000 error=0x00000020
+  write=0x00000001 error=0x000004d2
+  size=0x00000005 error=0x000004d2
+  seek=0x00000001 error=0x000004d2
+  read=0x00000001 error=0x000004d2
+  many=0x00000004
+bcde
+  exists=0x00000001 error=0x000000b7
+  kept=0x00000005 error=0x000004d2
+specific=0x0012019f
+  create=0x00000001 error=0x00000000
+  again=0x00000000 error=0x00000020
+  reader=0x00000000 error=0x00000020
+  write=0x00000001 error=0x000004d2
+  size=0x00000005 error=0x000004d2
+  seek=0x00000001 error=0x000004d2
+  read=0x00000001 error=0x000004d2
+  many=0x00000004
+bcde
+  exists=0x00000001 error=0x000000b7
+  kept=0x00000005 error=0x000004d2
+filegeneric: end
