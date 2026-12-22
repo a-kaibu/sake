@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SpaceObserver};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
 
+use sake_guestmem::backing::Filled;
 use sake_guestmem::backing::Generation;
 use sake_guestmem::backing::MapId;
 use sake_guestmem::backing::Stamp;
@@ -876,27 +877,35 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
     }
 
     /// # 契約
-    /// - 後: 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)
+    /// - 後: 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)。答えは Table::fill と同じ
     /// - 変える: self.backings
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, u32, bool))]
-    fn missed(&mut self, addr: u32, write: bool) {
-        self.fill_table(u64::from(addr), if write { Access::Write } else { Access::Read });
+    #[flux_rs::spec(fn(&mut Self, u32, bool) -> Filled)]
+    fn missed(&mut self, addr: u32, write: bool) -> Filled {
+        self.fill_table(u64::from(addr), if write { Access::Write } else { Access::Read })
     }
 
     /// # 契約
     /// - 拒む: 表を作れないか、頁を翻訳したコードの頁として守れなければ偽
-    /// - 後: 頁の実体の頁を翻訳したコードの頁として守り、同じ実体を見せる他のプロセスの表でも書き込みの側を空けて真
+    /// - 後: 頁の実体の頁を翻訳したコードの頁として守り、同じ実体を見せる他のプロセスの表でも書き込みの側を空けて真。既に守っている頁なら何も変えずに真 (どの表も、守ってからは書き込みの側を載せず、合わせるときに空けている) @test(sake::codeset codeset::a_page_already_holding_code_is_protected_again_without_touching_the_table)
     /// - 変える: self.backings
     /// - 順序: このプロセスで守ってから、他のプロセスの表の書き込みの側を空ける
     fn protect_code(&mut self, page: Page) -> bool {
         let Backings { tlbs, code, .. } = &mut *self.backings;
+        let addr = kome::GuestAddr::new(u64::from(page.start()));
+        // 同じ頁のブロックを訳すたびに、表の全ての項目を調べ直さない。
+        if let Some(byte) = kome::GuestRange::new(addr, 1)
+            && let Ok(Ok(span)) = self.kernel.translate(self.process, byte, Access::Execute)
+            && code.holds(code.page_of(span.backing(), span.offset()))
+        {
+            return true;
+        }
         if !tlbs.make(self.process) {
             return false;
         }
         let Some(tlb) = tlbs.table(self.process) else { return false };
-        let Ok(protected) = tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page.start())), self.by) else { return false };
+        let Ok(protected) = tlb.protect_code(self.kernel, code, addr, self.by) else { return false };
         // 同じ実体を見せている他のプロセスの表でも、書き込みの側を空ける。
         for (process, other) in &mut tlbs.0 {
             if *process != self.process {
