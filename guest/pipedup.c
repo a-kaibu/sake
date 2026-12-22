@@ -1,6 +1,8 @@
 /*
  * パイプの端と NUL を写した (DuplicateHandle) ときの数え方と、それらへの GetFileInformationByHandle・GetFileTime・CancelIo。
  *
+ * 標準入力は NUL。
+ *
  * - 端の写しは同じ端を指し、元を閉じても、全ての写しを閉じるまで相手には開いて見える。
  * - 番号 (index_low) は実行のたびに変わるので、二つの間で同じかだけを書く。
  * - 情報の行は答えと最後のエラーと、変わらない欄 (属性、時刻が 0 か、長さ、リンクの数)。
@@ -183,7 +185,7 @@ void entry(void) {
     send("write2.none", write, "ij", 2);
     shut("write2.close", write);
 
-    nul = CreateFileA("NUL", 0xC0000000u, 3, NULL, 3, 0, NULL);
+    nul = GetStdHandle((DWORD)-10);
     second = copy("nul.copy", nul, 2);
     shut("nul.close", nul);
     send("nul.write", second, "kl", 2);
