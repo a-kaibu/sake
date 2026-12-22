@@ -189,6 +189,15 @@ void entry(void) {
     line("search.create.write", (DWORD)mmioWrite(mmio, "xyz", 3));
     mmioClose(mmio, 0);
     sizes("search.create");
+    named("search.inside", "mmiodir\\mmioname.tmp");
+    handle = CreateFileA("win.ini", GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    WriteFile(handle, text, 7, &written, NULL);
+    CloseHandle(handle);
+    mmio = open("search.order", "win.ini", MMIO_READ);
+    end();
+    line("search.order.here", mmioSeek(mmio, 0, 2) == 7);
+    mmioClose(mmio, 0);
+    DeleteFileA("win.ini");
     mmio = open("search.both", "mmioname.tmp", MMIO_READ);
     end();
     line("search.both.size", (DWORD)mmioSeek(mmio, 0, 2));
@@ -251,6 +260,9 @@ void entry(void) {
         SetLastError(MARK);
         answer("grow.write", (DWORD)mmioWrite(mmio, "abcdefgh", 8));
         end();
+        mmioGetInfo(mmio, &info, 0);
+        line("grow.size", (DWORD)info.buffer_size);
+        SetLastError(MARK);
         answer("grow.more", (DWORD)mmioWrite(mmio, "0123456789012345678901234567890123456789", 40));
         end();
         mmioGetInfo(mmio, &info, 0);

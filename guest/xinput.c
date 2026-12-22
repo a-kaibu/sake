@@ -48,6 +48,12 @@ static void result(const char *name, DWORD user, DWORD got) {
     put_hex(error);
     put(" written=");
     put_hex((DWORD)written);
+    if (written > 0 && written <= 8) {
+        put(" bytes=");
+        put_hex((DWORD)room[0] | (DWORD)room[1] << 8 | (DWORD)room[2] << 16 | (DWORD)room[3] << 24);
+        put(" ");
+        put_hex((DWORD)room[4] | (DWORD)room[5] << 8 | (DWORD)room[6] << 16 | (DWORD)room[7] << 24);
+    }
     put(" sum=");
     put_hex(sum);
     put("\r\n");
@@ -91,6 +97,8 @@ static void users(HANDLE module) {
         if (stroke != NULL) {
             fill();
             result("stroke", user, stroke(user, 0, room));
+            fill();
+            result("stroke.again", user, stroke(user, 0, room));
             fill();
             result("stroke.reserved", user, stroke(user, 1, room));
         }

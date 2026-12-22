@@ -1,1 +1,1 @@
-mmioname xinput
+mmioname xinput mmiostep mmiofail
