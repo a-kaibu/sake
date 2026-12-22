@@ -10,9 +10,8 @@ use crate::{Repo, Report};
 const GUEST_DIR: &str = "guest/";
 /// 入口。
 const ENTRY: &str = "void entry(void) {";
-/// 入口から戻ることを問うゲストの入口と、その中身の関数。
-const NAKED: &str = "__declspec(naked) void entry(void) {";
-const NAKED_BODY: &str = "DWORD body(void) {";
+/// 機械語で書いた入口 (naked) が中身の関数を呼ぶか、そこへ移る命令。32 ビットの C の名前には `_` が付く。
+const TO_BODY: [&str; 2] = ["call _", "jmp "];
 /// 戻る入口をコンパイルエラーにする宣言 (-Werror=invalid-noreturn)。戻ると、DLL の作ったスレッドが残る間、実機の
 /// プロセスが終わらない (guest/entryret.golden)。
 const WIN_H: &str = "guest/win.h";
@@ -22,13 +21,22 @@ const STDOUT: &str = "out = GetStdHandle(STD_OUTPUT_HANDLE);";
 /// 書く関数 (out.h)。
 const WRITES: [&str; 3] = ["put(", "line(", "put_hex("];
 
+/// `entry` にある入口が naked なら、機械語が呼ぶか移る先の関数の位置。
+fn body_of_naked(text: &str, entry: usize) -> Option<usize> {
+    let (before, after) = text.split_at_checked(entry)?;
+    before.lines().next_back().filter(|line| line.contains("naked"))?;
+    let name = after.split_once("\n}")?.0.lines().find_map(|line| TO_BODY.iter().find_map(|to| line.split_once(to)))?.1;
+    text.find(&format!(" {}(void) {{", name.split(|letter: char| !letter.is_ascii_alphanumeric()).next()?))
+}
+
 /// 入口は戻れない型で、書く前に標準出力のハンドルを取る。
 pub fn entries(repo: &Repo, report: &mut Report) {
     if !repo.text(WIN_H).contains(NEVER_RETURNS) {
         report.add(WIN_H, 1, "入口を戻れない型 (noreturn) で宣言していない (入口から戻るゲストは実機で終わらないことがある)");
     }
     for (path, text) in repo.under(GUEST_DIR, ".c") {
-        let Some(start) = text.find(if text.contains(NAKED) { NAKED_BODY } else { ENTRY }) else { continue };
+        let Some(entry) = text.find(ENTRY) else { continue };
+        let start = body_of_naked(text, entry).unwrap_or(entry);
         let body = text.get(start..).unwrap_or("");
         let first_write = WRITES.iter().filter_map(|write| body.find(write)).min();
         let line = text.get(..start).map_or(0, |before| before.lines().count()).saturating_add(1);
@@ -125,6 +133,11 @@ pub(crate) fn single_clocks(repo: &mut Repo) {
 /// 自己試験: 入口から戻るゲストの中身が標準出力のハンドルを取らない。
 pub(crate) fn missing_stdout_naked(repo: &mut Repo) {
     repo.edit("guest/entryret.c", |text| text.replace(&format!("    {STDOUT}\n"), ""));
+}
+
+/// 自己試験: 機械語の入口から移る先が標準出力のハンドルを取らない。
+pub(crate) fn missing_stdout_jump(repo: &mut Repo) {
+    repo.edit("guest/x64call.c", |text| text.replace(&format!("    {STDOUT}\n"), ""));
 }
 
 /// 自己試験: 入口の宣言から noreturn を外す。
