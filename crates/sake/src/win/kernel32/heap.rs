@@ -432,6 +432,21 @@ pub(in crate::win) fn free_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32) ->
     ctx.dll_mut().heaps.process.free(start)
 }
 
+/// プロセスのヒープから `what` のために取ったブロック `start` を返す。
+///
+/// # 契約
+/// - 前: `start` は [`alloc_bytes`] が返して空けていないブロック @caller
+/// - 拒む: ゲストが先に解放していれば内部の不変条件の違反
+/// - 後: ブロックを空いた範囲に戻した @test(sake::guests asmps10::the_default_host_matches_windows) @test(sake::guests gdippen::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ブロックでなければ止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, &str) -> Result<(), End>)]
+pub(in crate::win) fn return_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, what: &'static str) -> Result<(), End> {
+    if free_bytes(ctx, start) { Ok(()) } else { Err(crate::win::state(what)) }
+}
+
 /// ヒープ `which` の使っているブロックを `size` バイトに伸縮する。容量が足りるか後ろが空いていればその場で、他は
 /// `may_move` なら同じヒープの新しいブロックへ前の中身 (前に頼まれた大きさと `size` の小さい方) を写して前を
 /// 解放する。`zeroed` なら `[前に頼まれた大きさ, size)` を 0 にする。

@@ -2,7 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::rules::{Matrix, Order, Point};
+use super::rules::{Matrix, Order};
+use crate::win::gdiplus::objects::Point;
 use crate::win::gdiplus::real::Real;
 use crate::win::gdiplus::status::Status;
 
