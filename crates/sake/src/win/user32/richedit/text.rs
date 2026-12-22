@@ -111,8 +111,19 @@ fn format_bytes(logfont: &[u8; LOGFONT_LEN]) -> Option<Vec<u8>> {
     let [italic, underline, strike_out, charset] = word(20)?.to_le_bytes();
     let [_, _, _, pitch] = word(24)?.to_le_bytes();
     let head = format_head(word(0)?.cast_signed(), word(16)?, (italic, underline, strike_out))?;
-    let face = logfont.iter().skip(FACE_AT).copied().take_while(|byte| *byte != 0);
-    Some(head.iter().flat_map(|word| word.to_le_bytes()).chain([charset, pitch]).chain(face).chain([0]).collect())
+    let mut bytes = Vec::new();
+    for word in head {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    bytes.extend_from_slice(&[charset, pitch]);
+    for &byte in logfont.get(FACE_AT..)? {
+        if byte == 0 {
+            break;
+        }
+        bytes.push(byte);
+    }
+    bytes.push(0);
+    Some(bytes)
 }
 
 /// 行: 始めのバイトの位置と、行の終わりを除いた文字。
@@ -135,7 +146,7 @@ fn lines(text: &[u8]) -> Vec<Line> {
     let mut found = Vec::new();
     let mut start = 0usize;
     while let Some(rest) = text.get(start..) {
-        let Some(len) = rest.windows(BREAK.len()).position(|pair| pair == BREAK) else {
+        let Some(len) = rest.windows(2).position(|pair| pair == BREAK) else {
             found.push(Line { start, text: rest.to_vec() });
             break;
         };

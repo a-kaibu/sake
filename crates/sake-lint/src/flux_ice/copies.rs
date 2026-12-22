@@ -6,6 +6,8 @@
 //!   gdi32/look.rs)。写さないなら導かず、写すなら組を名前のある型にする。`Copy` も導けば値の写しになり止まらない。
 //! - `skip_while` の後に閉包の `take_while` か `skip` を続ける: flux-infer の projections.rs が「impossible case reached」で
 //!   止まった (build/acm.rs、build/dxfont.rs)。for 文と break で書く。
+//! - skip した残りの写しを閉包の take_while で切る (`logfont.iter().skip(28).copied().take_while(|byte| *byte != 0)`): 同じく
+//!   projections.rs が E0999 で止まった (書体の名前、user32/richedit/text.rs)。for 文と break で書く。
 //! - 組の形の閉包の filter の後に、組の形の閉包の map か fold を同じ行で続ける: 同じく projections.rs で止まった
 //!   (字の点を並べる、gdi32/text/draw.rs。成分の入れ替え、d3d9/validator/rules.rs)。for 文と if で書く。
 //! - 組の中で借りた切れ端を配列の型紙で分ける (`let Some((tail, [0xCC, 0xCC])) = bytes.split_first_chunk::<9>()`、
@@ -25,6 +27,9 @@ pub(super) fn check(path: &str, text: &str, report: &mut Report) {
         let number = at.saturating_add(1);
         if skipped_then_taken(line) {
             report.add(path, number, "skip_while の後に take_while か skip を続けると Flux が ICE で止まる (impossible case reached。for 文と break で書く)");
+        }
+        if line.split_once(".skip(").is_some_and(|(_, rest)| rest.contains(").copied().take_while(|")) {
+            report.add(path, number, "skip の後の copied に閉包の take_while を続けると Flux が止まる (E0999。for 文と break で書く)");
         }
         if filtered_tuples(line) {
             report.add(path, number, "組の形の閉包の filter の後に組の形の閉包の map か fold を続けると Flux が ICE で止まる (impossible case reached。for 文と if で書く)");
@@ -120,6 +125,7 @@ fn clones_only(attrs: &[Attribute]) -> bool {
 
 const CLONED: &str = "\n#[derive(Clone, Debug)]\nenum Broken {\n    Text((i64, i64), Vec<u8>),\n}\n";
 const SKIPPED: &str = "\nfn broken(text: &str) -> Vec<&str> { text.lines().skip_while(|line| *line != \"a\").skip(1).collect() }\n";
+const COPIED: &str = "\nfn broken(face: &[u8]) -> Vec<u8> { face.iter().skip(28).copied().take_while(|byte| *byte != 0).collect() }\n";
 const FOLDED: &str = "\nfn broken(rows: &[(u32, u32)]) -> u32 { rows.iter().filter(|(a, _)| *a != 0).fold(0, |sum, (_, b)| sum | b) }\n";
 const SLICED: &str = "\nfn broken(bytes: &[u8]) -> bool {\n    let Some((_, [0xCC, 0xCC])) = bytes.split_first_chunk::<9>() else { return false };\n    true\n}\n";
 const NUMBERED: &str = "\n#[flux_rs::spec(fn(u32) -> Option<[u32; 76]>)]\nfn broken(at: u32) -> Option<[u32; CAPS]> { None }\n";
@@ -132,6 +138,11 @@ pub(super) fn cloned(repo: &mut crate::Repo) {
 /// 自己試験: 実機の出力の節を skip_while と skip で読む。
 pub(super) fn skipped(repo: &mut crate::Repo) {
     repo.append("crates/sake/build/dxfont.rs", SKIPPED);
+}
+
+/// 自己試験: 書体の名前を写しの take_while で切る。
+pub(super) fn copied(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/user32/richedit/text.rs", COPIED);
 }
 
 /// 自己試験: 成分の入れ替えを filter と fold で集める。
@@ -151,7 +162,7 @@ pub(super) fn numbered(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{CLONED, FOLDED, NUMBERED, SKIPPED, SLICED, check};
+    use super::{CLONED, COPIED, FOLDED, NUMBERED, SKIPPED, SLICED, check};
     use crate::Report;
 
     #[test]
@@ -161,13 +172,15 @@ mod tests {
             check("sample.rs", text, &mut report);
             report.findings.len()
         };
-        for broken in [CLONED, FOLDED, NUMBERED, SKIPPED, SLICED] {
+        for broken in [CLONED, COPIED, FOLDED, NUMBERED, SKIPPED, SLICED] {
             assert_eq!(count(broken), 1, "{broken}");
         }
         assert_eq!(count(&CLONED.replace("Clone, ", "Clone, Copy, ")), 0);
         assert_eq!(count(&CLONED.replace("Clone, ", "")), 0);
         assert_eq!(count(&CLONED.replace("(i64, i64)", "Option<(i64, i64)>")), 0);
         assert_eq!(count(&SKIPPED.replace(".skip(1)", "")), 0);
+        assert_eq!(count(&COPIED.replace(".copied()", "")), 0);
+        assert_eq!(count(&COPIED.replace(".skip(28)", "")), 0);
         assert_eq!(count(&FOLDED.replace(".filter(|(a, _)| *a != 0)", "")), 0);
         assert_eq!(count("fn ok() { written.filter(|(_, flags)| *flags == 1).map(|(lazy, _)| lazy) }"), 0);
         assert_eq!(count("#[flux_rs::spec(fn([u32; 7], [u8; _]))]\nfn ok(a: [u32; 7], b: [u8; LEN]) {}"), 0);

@@ -39,7 +39,7 @@ impl<'ast> Visit<'ast> for Guards<'_> {
             self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..)) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
         }
         if guarded_wild(node) {
-            self.report.add(self.path, line, "何にも合う条件付きの腕 (`_ if ..`) と条件付きの Some の腕を一つの match に並べると Flux が合流で止まる (type_env.rs の内部エラー。条件を match の前の if で判定する)");
+            self.report.add(self.path, line, "何にも合う条件付きの腕 (`_ if ..`・`(a, b) if ..`) と条件付きの Some の腕を一つの match に並べると Flux が合流で止まる (type_env.rs の内部エラー。条件を match の前の if で判定する)");
         }
         syn::visit::visit_expr_match(self, node);
     }
@@ -54,10 +54,15 @@ impl<'ast> Visit<'ast> for Guards<'_> {
 
 // match length { _ if !existed => .., Some(length) if how == ALWAYS => .., Some(length) => .., None => {} }
 // (CreateFileA の変更の知らせ、kernel32/open.rs)
+// match (focus, first) { (focus, first) if focus == first => None, (Some(focus), Some(first)) if .. => .., _ => None }
+// (ダイアログを見せた後のフォーカス、user32/dialog/show.rs)
 fn guarded_wild(node: &ExprMatch) -> bool {
     let guarded = |arm: &&Arm| arm.guard.is_some();
-    node.arms.iter().filter(guarded).any(|arm| matches!(arm.pat, Pat::Wild(_)))
-        && node.arms.iter().filter(guarded).any(|arm| matches!(&arm.pat, Pat::TupleStruct(pat) if pat.path.is_ident("Some")))
+    let some = |pat: &Pat| matches!(pat, Pat::TupleStruct(pat) if pat.path.is_ident("Some"));
+    let any = |pat: &Pat| matches!(pat, Pat::Wild(_)) || matches!(pat, Pat::Ident(ident) if ident.ident != "None" && ident.subpat.is_none());
+    let catches_all = |pat: &Pat| any(pat) || matches!(pat, Pat::Tuple(pair) if pair.elems.iter().all(any));
+    let parts_some = |pat: &Pat| some(pat) || matches!(pat, Pat::Tuple(pair) if pair.elems.iter().any(some));
+    node.arms.iter().filter(guarded).any(|arm| catches_all(&arm.pat)) && node.arms.iter().filter(guarded).any(|arm| parts_some(&arm.pat))
 }
 
 // if let Some(coming) = self.coming && coming.0 == hwnd.0 { self.replace(..); }
@@ -290,6 +295,16 @@ fn sample(length: Option<u64>, existed: bool, always: bool) -> u32 {
 }
 ";
 
+const GUARDED_PAIR: &str = "
+fn sample(focus: Option<Hwnd>, first: Option<Hwnd>) -> Option<Hwnd> {
+    match (focus, first) {
+        (focus, first) if focus == first => None,
+        (Some(focus), Some(first)) if focus.0 != 0 => Some(first),
+        _ => None,
+    }
+}
+";
+
 const CHAINED_FIELD: &str = "
 impl Sample {
     fn withdraw(&mut self, hwnd: Hwnd) {
@@ -302,6 +317,10 @@ impl Sample {
 
 pub(super) fn guarded_wild_arm(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/kernel32/open.rs", GUARDED_WILD);
+}
+
+pub(super) fn guarded_pair(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/user32/dialog/show.rs", GUARDED_PAIR);
 }
 
 pub(super) fn chained_field(repo: &mut crate::Repo) {
@@ -338,7 +357,7 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, VARIANTS, check};
+    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_PAIR, GUARDED_WILD, LITERALS, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -370,6 +389,9 @@ mod tests {
         assert_eq!(count(GUARDED_WILD), 1);
         assert_eq!(count(&GUARDED_WILD.replace("_ if !existed => 1,", "")), 0);
         assert_eq!(count(&GUARDED_WILD.replace("Some(length) if always => emptied(length),", "")), 0);
+        assert_eq!(count(GUARDED_PAIR), 1);
+        assert_eq!(count(&GUARDED_PAIR.replace("(focus, first) if focus == first => None,", "")), 0);
+        assert_eq!(count(&GUARDED_PAIR.replace(" if focus.0 != 0", "")), 0);
         assert_eq!(count(CHAINED_FIELD), 1);
         assert_eq!(count(&CHAINED_FIELD.replace(" && coming.0 == hwnd.0", "")), 0);
         assert_eq!(count(&CHAINED_FIELD.replace("= self.coming", "= coming")), 0);

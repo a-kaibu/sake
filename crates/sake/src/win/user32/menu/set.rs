@@ -131,7 +131,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
     steps.extend([
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after, rect: [0; 4], flags: requested }), Check::Nothing),
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after, flags: calc }, Check::CalcSize(hwnd)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after, flags: placed, since: Some(client) }, Check::Nothing),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after, flags: placed, since: client }, Check::Nothing),
     ]);
     if asks.first_in_process {
         steps.push(Step::Succeed);
@@ -202,7 +202,7 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Rep
     }
     let handle = Hwnd(hwnd);
     if let Some(window) = ctx.dll_mut().windows.get_mut(&handle) {
-        window.menu = (menu != 0).then(|| WindowMenu { handle: menu, items: Vec::new() });
+        window.menu = (menu != 0).then(|| WindowMenu { handle: menu, items: Box::default() });
     }
     frame_changed(ctx, handle, MENU_REFRAME, TRUE)
 }

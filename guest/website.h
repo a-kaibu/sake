@@ -2,7 +2,7 @@
  *
  * 呼び出しごとの答え・部品からサイトへの呼び出し・子ウィンドウが受けたメッセージ・できたウィンドウの木を書く。同じ問い合わせ
  * (サイトの QueryInterface の同じ IID) が続くときは一度だけ書く (続く数は部品の版で変わる)。状態の文は機械の言語で変わるので、
- * NULL・空・それ以外だけを書く。IME の設定で変わる WM_IME_NOTIFY は書かない。 */
+ * NULL・空・それ以外だけを、前と変わったときだけ書く (同じ種類を何度知らせるかは、読み込みと通信の時刻で変わる)。IME の設定で変わる WM_IME_NOTIFY は書かない。 */
 #ifndef SAKE_GUEST_WEBSITE_H
 #define SAKE_GUEST_WEBSITE_H
 
@@ -225,8 +225,13 @@ REPLY2(frame_InsertMenus, E_NOTIMPL)
 REPLY3(frame_SetMenu, E_NOTIMPL)
 REPLY1(frame_RemoveMenus, E_NOTIMPL)
 static HRESULT WINAPI frame_SetStatusText(COM self, const WCHAR *text) {
-    callback(text == NULL ? "frame_SetStatusText null" : *text == 0 ? "frame_SetStatusText empty" : "frame_SetStatusText text");
-    ended();
+    static const char *said;
+    const char *kind = text == NULL ? "frame_SetStatusText null" : *text == 0 ? "frame_SetStatusText empty" : "frame_SetStatusText text";
+    if (said != kind) {
+        said = kind;
+        callback(kind);
+        ended();
+    }
     return S_OK;
 }
 REPLY1V(frame_EnableModeless, E_NOTIMPL)

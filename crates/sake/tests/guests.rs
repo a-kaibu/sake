@@ -27,7 +27,7 @@ fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) -> R
         let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(fonts);
         // Windows 実機 (CI) と同じく、実行ファイルは記憶域の根 (sake の C:\) にある (guest/childproc.c は自分を子として起こす)。
         let beside = [(guest.file, guest.exe)];
-        let code_page = if guest.codepage == Some(932) { sake::run::CodePage::Japanese } else { sake::run::CodePage::Western };
+        let code_page = if guest.codepage == 932 { sake::run::CodePage::Japanese } else { sake::run::CodePage::Western };
         scenario::steps_matching_windows(program, (golden, code_page), guest.stderr.unwrap_or_default(), guest.exit, behavior, &beside)
     })
 }

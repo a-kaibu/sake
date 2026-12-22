@@ -138,7 +138,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4])
     if activates {
         steps.extend(super::activation_behind(handle));
     }
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags, since: None }, Check::Nothing));
+    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags }, Check::Nothing));
     steps.push(send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::Equals(INIT_RESULT)));
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }

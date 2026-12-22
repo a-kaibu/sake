@@ -31,6 +31,8 @@ pub(crate) const PROOFS_RULE: Rule = Rule {
 "]).collect()),
         // マージで両方の宣言を残したもの (Kani のときだけコンパイルが通らない)。
         |repo| repo.append("crates/sake/src/win/user32/moving.rs", "#[cfg(kani)]\nmod proofs;"),
+        // マージで宣言を落としたもの (Kani が証明を一つも見ない)。
+        |repo| repo.edit("crates/sake/src/win/user32/place.rs", |text| text.replace("mod proofs;", "")),
     ],
 };
 
@@ -62,6 +64,14 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/", ".rs") {
         for (at, _) in text.lines().enumerate().filter(|(_, line)| *line == "mod proofs;").skip(1) {
             report.add(path, at.saturating_add(1), "`mod proofs;` が二つある (Kani のビルドが通らない)");
+        }
+    }
+    // どのファイルも宣言していない証明は、コンパイルもされず Kani が確かめない。
+    for (path, _) in repo.under("crates/", "/proofs.rs") {
+        let folder = path.trim_end_matches("/proofs.rs");
+        let parents = [format!("{folder}.rs"), format!("{folder}/mod.rs"), format!("{folder}/lib.rs"), format!("{folder}/main.rs")];
+        if !parents.iter().any(|parent| repo.text(parent).lines().any(|line| line == "mod proofs;")) {
+            report.add(path, 1, "`mod proofs;` で宣言するファイルが無い (Kani が確かめない)");
         }
     }
     // ゲストの C の証明 (CBMC、scripts/ci/kani.py が動かす): `/* cbmc::proof */` の次の行の `void 名前(void) {`。
@@ -151,8 +161,8 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         }
     }
     for name in TRANSLATED_RS.iter().flat_map(|path| western_scenarios(repo.text(path))) {
-        if !guests.iter().any(|(_, guest)| guest.name == name && guest.codepage == Some(1252)) {
-            report.add(GUESTS_TOML, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) を codepage = 1252 で動かさない"));
+        if !guests.iter().any(|(_, guest)| guest.name == name && guest.codepage != Some(932)) {
+            report.add(GUESTS_TOML, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) を codepage = 932 で動かす"));
         }
     }
     // Windows 実機 (CI) は、前の実行のプロセスが最後の入力を受けていると SetForegroundWindow を拒む (0)。

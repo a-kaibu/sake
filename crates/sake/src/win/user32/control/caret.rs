@@ -49,14 +49,12 @@ pub(in crate::win::user32) const fn after(now: Instant) -> Instant {
 /// Edit `edit` がフォーカスを得たので、まだ点いていないキャレットを置く。
 ///
 /// # 契約
-/// - 拒む: スレッドのメッセージの列が無ければ内部の不変条件の違反
 /// - 後: 点いていないキャレットを `edit` が持つ @test(sake::guests dlgstart::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
-pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> {
+pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) {
     let (thread, due) = (ctx.at().thread, after(ctx.now()));
-    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.caret = Some(Caret { hwnd: edit, lit: None, due });
-    Ok(())
+    ctx.dll_mut().carets.insert(thread, Caret { hwnd: edit, lit: None, due });
 }
 
 /// `edit` の持つ、スレッド `thread` のキャレット。
@@ -65,7 +63,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
 /// - 拒む: キャレットが無いか、他のウィンドウが持てば `None`
 /// - 後: キャレットの写し @test(sake::guests dlgstart::the_default_host_matches_windows)
 fn held(user: &User, thread: ThreadId, edit: Hwnd) -> Option<Caret> {
-    user.queues.get(&thread).and_then(|queue| queue.caret).filter(|caret| caret.hwnd == edit)
+    user.carets.get(&thread).copied().filter(|caret| caret.hwnd == edit)
 }
 
 /// Edit `edit` がフォーカスを失ったので、キャレットを消して捨てる。
@@ -81,23 +79,21 @@ pub(super) fn discard(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End
     if let Some(area) = caret.lit {
         invert(ctx, edit, area)?;
     }
-    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.caret = None;
+    ctx.dll_mut().carets.remove(&thread);
     Ok(())
 }
 
 /// Edit `edit` の背景を塗り直したので、点いたキャレットの反転は残っていない。
 ///
 /// # 契約
-/// - 拒む: `edit` のスレッドの列が無ければ内部の不変条件の違反
 /// - 後: `edit` のキャレットは点いていない (ウィンドウが無ければ何もしない) @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: user.queues
+/// - 変える: user.carets
 /// - 失敗: 何も変えない
-pub(super) fn covered(user: &mut User, edit: Hwnd) -> Result<(), End> {
-    let Some(thread) = user.window(edit.0).map(|window| window.thread) else { return Ok(()) };
-    if let Some(caret) = crate::win::user32::msg::queue(user, thread)?.caret.as_mut().filter(|caret| caret.hwnd == edit) {
+pub(super) fn covered(user: &mut User, edit: Hwnd) {
+    let Some(thread) = user.window(edit.0).map(|window| window.thread) else { return };
+    if let Some(caret) = user.carets.get_mut(&thread).filter(|caret| caret.hwnd == edit) {
         caret.lit = None;
     }
-    Ok(())
 }
 
 /// 描き直した Edit `edit` が持つキャレットを点け、点滅を初めから数える (持たないか点いていれば何もしない)。
@@ -115,7 +111,7 @@ pub(super) fn light(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
     let area = area(ctx, edit)?;
     invert(ctx, edit, area)?;
     let due = after(ctx.now());
-    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.caret = Some(Caret { hwnd: edit, lit: Some(area), due });
+    ctx.dll_mut().carets.insert(thread, Caret { hwnd: edit, lit: Some(area), due });
     Ok(())
 }
 
@@ -126,7 +122,7 @@ pub(super) fn light(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
 /// - 後: 次に点滅する時刻 @test(sake::guests richja::the_default_host_matches_windows)
 #[must_use]
 pub(in crate::win::user32) fn due(user: &User, thread: ThreadId, filter: Filter) -> Option<Instant> {
-    let caret = user.queues.get(&thread)?.caret?;
+    let caret = user.carets.get(&thread)?;
     filter.accepts(caret.hwnd.0, WM_SYSTIMER).then_some(caret.due)
 }
 
@@ -138,11 +134,11 @@ pub(in crate::win::user32) fn due(user: &User, thread: ThreadId, filter: Filter)
 /// # 契約
 /// - 拒む: `filter` に合う時刻の来た点滅が無ければ `None` で何も変えない
 /// - 後: 点滅のメッセージ。`remove` なら次の点滅は `now` の 530 ミリ秒の後 @test(sake::guests richja::the_default_host_matches_windows)
-/// - 変える: user.queues
+/// - 変える: user.carets
 pub(in crate::win::user32) fn take(user: &mut User, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
     let pt = user.desktop.cursor;
     due(user, thread, filter).filter(|due| *due <= now)?;
-    let caret = user.queues.get_mut(&thread)?.caret.as_mut()?;
+    let caret = user.carets.get_mut(&thread)?;
     if remove {
         caret.due = after(now);
     }
@@ -183,7 +179,7 @@ pub(in crate::win::user32) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> 
         }
         None => None,
     };
-    crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.caret = Some(Caret { lit, ..caret });
+    ctx.dll_mut().carets.insert(thread, Caret { lit, ..caret });
     let (user, _, env) = ctx.parts();
     crate::win::user32::paint::present(user, env, edit);
     Ok(())

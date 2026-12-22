@@ -36,17 +36,17 @@ release=$!
 build_timed guest-build cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
 # 実機と比べるゲストとその設定は guest/guests.toml だけに書く (sake-guest --list が golden のあるゲストを
 # 一覧の順に、名前・実行ファイルの名前・終了コード・sake のコードページ・標準エラーを比べるかの表で出す)。
-# CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは sake も 1252 で
-# 動かす (cargo test の翻訳した実行も同じ設定。sake-lint の golden-on-windows)。順は意味を持つ (前のゲストの
+# CI の Windows の ANSI コードページは 1252 なので、guests.toml が 932 と書かない全てのゲストで sake も 1252 で
+# 動かす (cargo test の翻訳した実行も同じ設定)。順は意味を持つ (前のゲストの
 # 入力が後のゲストの前面の判定に効く)。
 guests=()
-declare -A files=() exits=() options=() on_sake=()
+declare -A files=() exits=() codepages=() on_sake=()
 while IFS=$'\t' read -r name file exit codepage _stderr sake; do
     guests+=("$name")
     on_sake[$name]="$sake"
     files[$name]="$file"
     exits[$name]="$exit"
-    if [ "$codepage" != - ]; then options[$name]="--codepage $codepage"; fi
+    codepages[$name]="$codepage"
 done < <(cargo run -q --locked -p sake-testkit --bin sake-guest -- --list)
 if [ "${#guests[@]}" -eq 0 ]; then
     echo "guest/guests.toml に実機と比べるゲストが無い" >&2
@@ -174,7 +174,7 @@ run_on_sake() {
         set +e
         # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。
         # shellcheck disable=SC2086
-        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts ${options[$name]:-} > "target/sake-$name.txt" 2> "target/sake-$name.err"
+        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts --codepage "${codepages[$name]}" > "target/sake-$name.txt" 2> "target/sake-$name.err"
         code=$?
         set -e
         check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err"

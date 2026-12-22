@@ -96,7 +96,7 @@ pub(in crate::win::user32) fn foreground_steps(user: &User, hwnd: Hwnd) -> Vec<S
         steps.extend([
             send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
             Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }),
-            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: SWP_ZORDER_CHANGED, since: None }),
+            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: SWP_ZORDER_CHANGED }),
             Step::Effect(Effect::Arranged),
         ]);
     }

@@ -388,7 +388,7 @@ fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
         ]),
         Painted::Nothing => {}
     }
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN, since: None }, Check::Nothing));
+    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing));
     steps
 }
 

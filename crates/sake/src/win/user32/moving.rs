@@ -124,20 +124,28 @@ pub(super) fn heard(user: &User, family: Family, rect: Rect) -> Result<Rect, End
 ///
 /// # 契約
 /// - 拒む: ウィンドウか、子の親が無ければ内部の不変条件の違反
-/// - 後: 位置は [`told`] の座標、後ろの窓は `after`、旗は `flags`。前のクライアント `since` があれば、そこから大きさが変わらなければ SWP_NOCLIENTSIZE、左上が変わらなければ SWP_NOCLIENTMOVE を足す (guest/childmove.golden の position・size、setmenu.golden) @test(sake::guests childmove::the_default_host_matches_windows)
+/// - 後: 位置は [`told`] の座標、後ろの窓は `after`、旗は `flags` @test(sake::guests childmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や旗はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32, u32, Option<Rect>) -> Result<WindowPos, End>)]
-pub(super) fn standing(user: &User, hwnd: Hwnd, after: u32, flags: u32, since: Option<Rect>) -> Result<WindowPos, End> {
+#[flux_rs::spec(fn(&User, Hwnd, u32, u32) -> Result<WindowPos, End>)]
+pub(super) fn standing(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> Result<WindowPos, End> {
     let window = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-    let client = window.client;
-    let still = since.map_or(0, |old| {
-        let size = if old.size() == client.size() { seq::SWP_NOCLIENTSIZE } else { 0 };
-        let corner = if (old.left, old.top) == (client.left, client.top) { seq::SWP_NOCLIENTMOVE } else { 0 };
-        size | corner
-    });
-    let flags = flags | still;
     Ok(WindowPos { hwnd, after, rect: seq::position(told(user, window.family, window.window)?), flags })
+}
+
+/// ウィンドウ `hwnd` のクライアントが、前のクライアント `since` から変えていないものの SWP_* の旗。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 大きさが変わらなければ SWP_NOCLIENTSIZE、左上が変わらなければ SWP_NOCLIENTMOVE (guest/childmove.golden の position・size、setmenu.golden) @test(sake::guests childmove::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&User, Hwnd, Rect) -> Result<u32, End>)]
+pub(super) fn unchanged(user: &User, hwnd: Hwnd, since: Rect) -> Result<u32, End> {
+    let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
+    let size = if since.size() == client.size() { seq::SWP_NOCLIENTSIZE } else { 0 };
+    let corner = if (since.left, since.top) == (client.left, client.top) { seq::SWP_NOCLIENTMOVE } else { 0 };
+    Ok(size | corner)
 }
 
 /// ウィンドウ `hwnd` を、大きさを変えずに [`super::User::placing`] の長方形へ動かす。
@@ -231,7 +239,7 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     if let Some(parent) = shown_parent {
         steps.extend([Step::Effect(Effect::Resized { hwnd: handle, old }), super::child::erase(parent)]);
     }
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags, since: Some(client) }, Check::Nothing));
+    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd: handle, after: HWND_TOP, flags, since: client }, Check::Nothing));
     if shown_parent.is_some() {
         steps.push(Step::Effect(Effect::Present(handle)));
     }

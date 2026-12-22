@@ -519,6 +519,18 @@ fn only_symbols(rest: &[u8]) -> bool {
     rest.iter().step_by(2).all(|high| *high == SYMBOL)
 }
 
+/// キー `key` の、主の重みと、その区切りからの残り。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 最初の [`SEPARATOR`] の前と後 (区切りは後に入る)。区切りが無ければ全てが主の重み @kani(string_sort_tails)
+///
+/// 篩型で絞らない: キーはバイトの列で、どの長さでも
+#[flux_rs::sig(fn(&[u8]) -> (&[u8], &[u8]))]
+fn primary_part(key: &[u8]) -> (&[u8], &[u8]) {
+    key.iter().position(|byte| *byte == SEPARATOR).and_then(|at| key.split_at_checked(at)).unwrap_or((key, &[]))
+}
+
 /// SORT_STRINGSORT の二つのキーの順。
 ///
 /// # 契約
@@ -528,8 +540,7 @@ fn only_symbols(rest: &[u8]) -> bool {
 /// 篩型で絞らない: キーはバイトの列で、どの長さでも
 #[flux_rs::sig(fn(&[u8], &[u8]) -> Ordering)]
 fn string_sort_order(first: &[u8], second: &[u8]) -> Ordering {
-    let split = |key: &[u8]| key.iter().position(|byte| *byte == SEPARATOR).unwrap_or(key.len());
-    let ((a, a_rest), (b, b_rest)) = (first.split_at(split(first)), second.split_at(split(second)));
+    let ((a, a_rest), (b, b_rest)) = (primary_part(first), primary_part(second));
     match a.strip_prefix(b).or_else(|| b.strip_prefix(a)) {
         Some(tail) if only_symbols(tail) => a_rest.cmp(b_rest).then(a.len().cmp(&b.len())),
         Some(_) | None => first.cmp(second),

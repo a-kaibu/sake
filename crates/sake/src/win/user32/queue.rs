@@ -33,8 +33,6 @@ pub struct Queue {
     pub packet: u16,
     /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
     pub click: Option<input::Click>,
-    /// フォーカスのある Edit のキャレット。
-    pub caret: Option<super::control::caret::Caret>,
 }
 
 impl Queue {
@@ -59,7 +57,6 @@ impl Queue {
             focus: seq::Focus::default(),
             packet: 0,
             click: None,
-            caret: None,
         }
     }
 

@@ -91,8 +91,8 @@ pub struct Guest {
     pub stderr: Option<&'static [u8]>,
     /// Windows 実機の終了コード。
     pub exit: u32,
-    /// sake (実ホスト) を動かす ANSI コードページ (無ければ sake の既定)。
-    pub codepage: Option<u16>,
+    /// golden と比べるとき sake を動かす ANSI コードページ (guests.toml に無ければ、golden を出した CI の Windows の 1252)。
+    pub codepage: u16,
     /// CI の Windows のジョブで sake (実ホスト) も動かして golden と比べるか (false は実機で測った表だけのゲスト)。
     pub sake: bool,
 }

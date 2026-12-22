@@ -55,17 +55,17 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
     }
     let first = super::first_tab_stop(user, hwnd);
     let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd());
-    let refocus = match (focus, first) {
-        (focus, first) if focus == first => None,
+    let refocus = if focus == first {
+        None
+    } else {
         // WM_INITDIALOG が 0 でない値を返したら、子孫のゲストのウィンドウにあるフォーカスを最初の WS_TABSTOP の子へ移す。
-        (Some(focus), Some(first))
-            if super::modal(user, hwnd).is_some_and(|modal| modal.focus == Some(first))
-                && family::descendants(user, hwnd).contains(&focus)
-                && user.window(focus.0).is_some_and(|window| window.role == Role::Guest) =>
-        {
-            Some(Step::Focus(first))
+        let (Some(focus), Some(first)) = (focus, first) else { return Err(unsupported(API, User32Case::DialogFocusElsewhere)) };
+        let asked = super::modal(user, hwnd).is_some_and(|modal| modal.focus == Some(first));
+        let guest = user.window(focus.0).is_some_and(|window| window.role == Role::Guest);
+        if !asked || !guest || !family::descendants(user, hwnd).contains(&focus) {
+            return Err(unsupported(API, User32Case::DialogFocusElsewhere));
         }
-        (Some(_) | None, Some(_) | None) => return Err(unsupported(API, User32Case::DialogFocusElsewhere)),
+        Some(Step::Focus(first))
     };
     let children = family::visible_descendants(user, hwnd);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
@@ -80,7 +80,7 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
     steps.extend(children.iter().map(|child| Step::Effect(Effect::Expose(*child))));
     steps.push(send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing));
     steps.push(send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(hwnd)));
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: 0, flags: shown_flags(user.desktop.activation.behind()), since: None }, Check::Nothing));
+    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: 0, flags: shown_flags(user.desktop.activation.behind()) }, Check::Nothing));
     steps.push(Step::Send(Send::values(hwnd, WM_PAINT, 0, 0)));
     steps.extend(children.iter().map(|child| Step::Send(Send::values(*child, WM_PAINT, 0, 0))));
     steps.push(Step::Effect(Effect::Present(hwnd)));

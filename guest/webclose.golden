@@ -66,16 +66,12 @@ document.before.null=0x00000001
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
     site frame_SetStatusText text
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
-    site frame_SetStatusText text
-    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
     site dispatch_Invoke 0xfffffd3b flags=0x00000002
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
     site dispatch_Invoke 0xfffffd3b flags=0x00000002
     site dispatch_Invoke 0xffffea78 flags=0x00000002
     site dispatch_Invoke 0xffffea77 flags=0x00000002
     site QueryInterface 0xb6ea2050,0x11d1048a,0xc000b982,0x2e94b94f
-    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
-    site frame_SetStatusText empty
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
     site frame_SetStatusText empty
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
@@ -212,16 +208,12 @@ document.before.null=0x00000001
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
     site frame_SetStatusText text
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
-    site frame_SetStatusText text
-    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
     site dispatch_Invoke 0xfffffd3b flags=0x00000002
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
     site dispatch_Invoke 0xfffffd3b flags=0x00000002
     site dispatch_Invoke 0xffffea78 flags=0x00000002
     site dispatch_Invoke 0xffffea77 flags=0x00000002
     site QueryInterface 0xb6ea2050,0x11d1048a,0xc000b982,0x2e94b94f
-    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
-    site frame_SetStatusText empty
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
     site frame_SetStatusText empty
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
@@ -258,17 +250,12 @@ size.rects=0x00000000
   message 0x00000003 0x00000000 0x000e0020
 child=0x00000001
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
-    site frame_SetStatusText empty
-    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
     site frame_EnableModeless 0x00000000
     site frame_EnableModeless 0x00000001
     site frame_EnableModeless 0x00000000
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
-    site frame_SetStatusText empty
     site frame_EnableModeless 0x00000001
     site frame_EnableModeless 0x00000000
-    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
-    site frame_SetStatusText empty
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
     site frame_EnableModeless 0x00000001
     site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000

@@ -98,7 +98,7 @@ pub(super) fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd:
             changing,
             Step::Effect(Effect::Show(hwnd)),
             send(WM_SYNCPAINT, Param::Value(SYNC_WHOLE), Param::Value(0)),
-            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: SWP_SHOWN, since: None }),
+            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }),
         ],
     };
     let thread = ctx.thread();

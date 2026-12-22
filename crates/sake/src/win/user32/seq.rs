@@ -110,8 +110,17 @@ pub enum Param {
         after: u32,
         /// SWP_* の組。
         flags: u32,
-        /// 動かすか枠を変える前のクライアントの長方形 (画面の座標)。あれば、そこから変わらないものの旗も立てる。
-        since: Option<super::Rect>,
+    },
+    /// [`Param::Placed`] に、動かすか枠を変える前のクライアントから変わらないもの (大きさ・左上) の旗も立てたもの。
+    Reshaped {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// Z 順で前に置くウィンドウ。
+        after: u32,
+        /// SWP_* の組。
+        flags: u32,
+        /// 動かすか枠を変える前のクライアントの長方形 (画面の座標)。
+        since: super::Rect,
     },
     /// WM_STYLECHANGING・WM_STYLECHANGED の STYLESTRUCT (前と後の様式)。手続きが中身を変えたら扱わない。
     Style([u32; 2]),
@@ -570,8 +579,13 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }
-            Param::Placed { hwnd, after, flags, since } => {
-                let value = super::moving::standing(ctx.dll(), hwnd, after, flags, since)?;
+            Param::Placed { hwnd, after, flags } => {
+                let value = super::moving::standing(ctx.dll(), hwnd, after, flags)?;
+                fixed = Some((value.bytes(), Fixed::Pos));
+                Arg::Block(value.bytes())
+            }
+            Param::Reshaped { hwnd, after, flags, since } => {
+                let value = super::moving::standing(ctx.dll(), hwnd, after, flags | super::moving::unchanged(ctx.dll(), hwnd, since)?)?;
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }

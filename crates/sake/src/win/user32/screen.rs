@@ -234,7 +234,7 @@ fn handover(parent: Hwnd, screen: Hwnd, owner: u32) -> Vec<Step> {
         Step::Unfocus,
         pos(WM_WINDOWPOSCHANGING, Param::Pos(WindowPos { hwnd: parent, after: DEFAULT_IME, rect: [0; 4], flags: SWP_ZORDER })),
         Step::Effect(Effect::Activate(parent)),
-        pos(WM_WINDOWPOSCHANGED, Param::Placed { hwnd: parent, after: DEFAULT_IME, flags: SWP_ZORDER_CHANGED, since: None }),
+        pos(WM_WINDOWPOSCHANGED, Param::Placed { hwnd: parent, after: DEFAULT_IME, flags: SWP_ZORDER_CHANGED }),
         values(WM_ACTIVATEAPP, 1, 0),
         values(WM_NCACTIVATE, 1, screen.0),
         values(WM_ACTIVATE, 1, screen.0),

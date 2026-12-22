@@ -45,7 +45,7 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)
     }
     steps.push(Step::Send(Send { hwnd: handle, message: crate::win::user32::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
     if shown {
-        let placed = Param::Placed { hwnd: handle, after: 0, flags: SWP_HIDDEN, since: None };
+        let placed = Param::Placed { hwnd: handle, after: 0, flags: SWP_HIDDEN };
         steps.push(Step::Effect(Effect::Hide(handle)));
         steps.push(Step::Send(Send { hwnd: handle, message: crate::win::user32::input::WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: placed, check: Check::Nothing }));
         steps.push(Step::Succeed);

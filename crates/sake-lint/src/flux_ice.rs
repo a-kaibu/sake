@@ -79,7 +79,8 @@
 //!   メニューの字詰めの行、build/menu.rs)。
 //!   `None` の腕の `| None` を分けても止まった。条件を match の前に判定する。
 //! - 何にも合う条件付きの腕と条件付きの Some の腕を一つの match に並べる (`match length { _ if !existed => .., Some(n) if how == X => .., .. }`):
-//!   flux-refineck の type_env.rs が内部の誤りで止まった (CreateFileA、kernel32/open.rs)。条件を match の前の if で判定する。
+//!   flux-refineck の type_env.rs が内部の誤りで止まった (CreateFileA、kernel32/open.rs)。組の腕 (`(a, b) if a == b` と
+//!   `(Some(a), Some(b)) if ..`) も同じ (user32/dialog/show.rs)。条件を match の前の if で判定する。
 //! - self の欄を写す if let に && で条件を続け、中で self のメソッドを呼ぶ (`if let Some(c) = self.coming && c.0 == h.0 { self.replace(..); }`):
 //!   合流で E0999 で止まった (user32/input/activation.rs)。欄を先に写し、真偽値を作ってから分ける。
 //! - 逆にした繰り返しを写して集める (`w.children.iter().rev().copied().collect()` と `pending.extend(w.children.iter().rev().copied())`):

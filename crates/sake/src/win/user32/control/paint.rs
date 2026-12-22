@@ -154,7 +154,7 @@ pub(in crate::win::user32) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> 
         }
         Kind::RichEdit { .. } => {
             super::super::richedit::text::paint(ctx, hwnd)?;
-            super::caret::covered(ctx.dll_mut(), hwnd)?;
+            super::caret::covered(ctx.dll_mut(), hwnd);
             super::caret::light(ctx, hwnd)?;
         }
         Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } => {}
@@ -343,7 +343,7 @@ pub(in crate::win::user32) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part
     needs::draw_look(ctx, dc, &look::ops(look, (width, height), &label, paints))?;
     match part {
         // 背景を塗り直すとキャレットも消えている。
-        Part::Back => super::caret::covered(ctx.dll_mut(), hwnd)?,
+        Part::Back => super::caret::covered(ctx.dll_mut(), hwnd),
         Part::Text => super::caret::light(ctx, hwnd)?,
         Part::Whole | Part::Line => {}
     }

@@ -35,7 +35,8 @@ struct Guest {
     exit: Option<u32>,
     #[serde(default)]
     stderr: bool,
-    codepage: Option<u16>,
+    #[serde(default = "codepage_default")]
+    codepage: u16,
     file: Option<String>,
     #[serde(default = "safeseh_default")]
     safeseh: bool,
@@ -76,6 +77,11 @@ impl Behaviors {
             Behaviors::None => "none",
         }
     }
+}
+
+/// golden を出した CI の Windows の ANSI コードページ。
+fn codepage_default() -> u16 {
+    1252
 }
 
 /// lld-link の既定の /SAFESEH で作る。SEH のハンドラを置くゲストは表を持たない像として作る: lld-link は
@@ -155,7 +161,7 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
             writeln!(out, "pub const {upper}_FILE: &str = {};", literal(&file))?;
         }
         writeln!(out)?;
-        let codepage = entry.codepage.map_or_else(|| String::from("None"), |page| format!("Some({page})"));
+        let codepage = entry.codepage;
         writeln!(
             table,
             "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {codepage}, sake: {} }},",

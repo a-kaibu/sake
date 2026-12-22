@@ -73,7 +73,7 @@ pub(in crate::win::user32) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, mess
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     match message {
-        WM_SETFOCUS => super::caret::place(ctx, edit)?,
+        WM_SETFOCUS => super::caret::place(ctx, edit),
         WM_KILLFOCUS => super::caret::discard(ctx, edit)?,
         _ => {}
     }

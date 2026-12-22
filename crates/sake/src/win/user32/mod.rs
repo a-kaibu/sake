@@ -305,6 +305,8 @@ pub struct User {
     pub menus: menu::Menus,
     /// スレッドごとの、途中の EnumWindows (入れ子の順)。
     pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
+    /// スレッドごとの、フォーカスのある Edit のキャレット。
+    carets: BTreeMap<ThreadId, control::caret::Caret>,
     /// 開いている WebBrowser の部品。
     pages: page::Pages,
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
@@ -468,7 +470,7 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.windows
+    /// - 変える: self.local, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.carets, self.msgwaits, self.openings, self.queues, self.timers, self.windows
     /// - 失敗: 変えうる self.local, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
@@ -489,6 +491,7 @@ impl User {
         self.openings.remove(&thread);
         self.timers.retain(|timer| timer.thread != thread);
         self.msgwaits.remove(&thread);
+        self.carets.remove(&thread);
         (self.queues.remove(&thread), props)
     }
 }
