@@ -2648,6 +2648,11 @@ clauses = []
 kani = "user_child_notify"
 
 [[check]]
+apis = ["user32!CreateWindowExA", "user32!DestroyWindow"]
+clauses = []
+kani = "user_child_tells"
+
+[[check]]
 apis = ["user32!CreateWindowExA", "user32!UnregisterClassA"]
 clauses = []
 kani = "user_class_usage"
@@ -2935,6 +2940,11 @@ kani = "user_activation_changes"
 domain = "前面と活性の変え方の任意の三つの並びと任意のハンドル"
 
 [[check]]
+apis = ["user32!GetGUIThreadInfo"]
+clauses = []
+kani = "user_caret_bounds"
+
+[[check]]
 apis = ["user32!GetKeyNameTextA", "user32!GetKeyNameTextW"]
 clauses = []
 kani = "user_key_name_fits"
@@ -2951,6 +2961,11 @@ apis = ["user32!GetKeyboardLayoutList"]
 clauses = []
 kani = "user_layout_listing"
 domain = "全ての数と入れ物の有無で、返す・書く・失敗するの選び方。ゲストへの書き込みを除く"
+
+[[check]]
+apis = ["user32!GetLastActivePopup"]
+clauses = []
+kani = "user_popup_after_loss"
 
 [[check]]
 apis = ["user32!GetMenu"]
@@ -3027,6 +3042,11 @@ clauses = []
 kani = "user_family_sibling_step"
 
 [[check]]
+apis = ["user32!GetWindowInfo"]
+clauses = []
+kani = "user_info_borders"
+
+[[check]]
 apis = ["user32!GetWindowLongA", "user32!GetParent", "user32!GetDlgCtrlID", "user32!EnumWindows"]
 clauses = []
 kani = "user_family_long_words"
@@ -3035,6 +3055,16 @@ kani = "user_family_long_words"
 apis = ["user32!GetWindowLongA", "user32!SetWindowLongA"]
 clauses = []
 kani = "user_control_extra_bytes"
+
+[[check]]
+apis = ["user32!GetWindowWord", "user32!SetWindowWord"]
+clauses = []
+kani = "user_extra_word_fits"
+
+[[check]]
+apis = ["user32!GetWindowWord", "user32!SetWindowWord"]
+clauses = []
+kani = "user_low_word_exchange"
 
 [[check]]
 apis = ["user32!InSendMessage"]
@@ -3084,6 +3114,11 @@ apis = ["user32!IsDialogMessageA"]
 clauses = []
 kani = "user_dialog_message_input"
 domain = "任意のメッセージの番号のうちキーとマウスのボタン"
+
+[[check]]
+apis = ["user32!IsHungAppWindow"]
+clauses = []
+kani = "user_hung_after_five_seconds"
 
 [[check]]
 apis = ["user32!IsIconic"]
@@ -3228,6 +3263,11 @@ clauses = []
 kani = "user_rect_geometry"
 test = "sake win::user32::geometry_tests::exhaustive_rect_geometry"
 domain = "矩形四辺と点の各軸が i32 の両端・-1・0・1 の全 15625 組。Rect::size と Rect::contains のみ。WM_NCHITTEST の振り分けは除く"
+
+[[check]]
+apis = ["user32!RealGetWindowClassA", "user32!RealGetWindowClassW"]
+clauses = []
+kani = "user_real_class_fits"
 
 [[check]]
 apis = ["user32!RegisterClassExA"]

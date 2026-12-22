@@ -112,7 +112,7 @@ const GWL_HWNDPARENT: u32 = (-8i32).cast_unsigned();
 const GWL_ID: u32 = (-12i32).cast_unsigned();
 const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
-const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
+pub(super) const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
 /// システムのウィンドウクラスの名前 (大文字)。
 pub(super) const SYSTEM_CLASSES: [&[u8]; 9] =
     [b"BUTTON", b"EDIT", b"STATIC", b"LISTBOX", b"COMBOBOX", b"SCROLLBAR", b"MDICLIENT", b"COMBOLBOX", b"#32770"];

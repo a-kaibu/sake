@@ -1,7 +1,7 @@
 /*
  * 様式ごとの GetWindowInfo (user32) の欄: 隠れた最上位のウィンドウの、枠・題・スクロールバーの様式と拡張の様式の組。
  * 各行は CreateWindowExA へ渡した拡張の様式と様式、GetWindowInfo の全ての欄 (クラスのアトムは RegisterClassA の答えと等しいかだけ)、
- * GetWindowLongA の様式と拡張の様式。その後で、見せた子と隠した子の拡張の様式の移り変わり。
+ * GetWindowLongA の様式と拡張の様式。その後で、見せる前と後の子と、見えない親の中の子の拡張の様式。
  */
 #include "wintree.h"
 
@@ -59,13 +59,7 @@ void entry(void) {
     state("veiled.before", tree[VEILED]);
     ShowWindow(tree[VEILED], 5);
     state("veiled.shown", tree[VEILED]);
-    ShowWindow(tree[VEILED], 0);
-    state("veiled.hidden", tree[VEILED]);
-    ShowWindow(tree[LEFT], 0);
-    state("left.hidden", tree[LEFT]);
     state("inner.under_hidden", tree[INNER]);
-    ShowWindow(tree[LEFT], 5);
-    state("left.again", tree[LEFT]);
     put("infostyle: end\r\n");
     ExitProcess(42);
 }

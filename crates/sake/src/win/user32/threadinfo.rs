@@ -7,6 +7,9 @@
 //! - 最後に活性だったウィンドウは、持ち主を辿った一番上のウィンドウだけが覚える。持たれるウィンドウは、さらに持つウィンドウが
 //!   活性でも自分を返す。覚えたウィンドウが壊れればその持ち主に替わり、隠れただけでは変わらない。
 
+#[cfg(kani)]
+mod proofs;
+
 use std::collections::BTreeMap;
 
 use kome::ThreadId;
@@ -73,12 +76,24 @@ impl Popups {
     #[flux_rs::spec(fn(&mut Popups, Hwnd, Option<Hwnd>))]
     pub fn forget(&mut self, hwnd: Hwnd, owner: Option<Hwnd>) {
         self.0.retain(|root, last| {
-            if *last == hwnd {
-                *last = owner.unwrap_or(*root);
-            }
-            *root != hwnd && *last != *root
+            let left = left(*root, *last, (hwnd, owner));
+            *last = left.unwrap_or(*last);
+            left.is_some()
         });
     }
+}
+
+/// 一番上のウィンドウ `root` の最後に活性だったウィンドウ `last` が、`owner` に持たれるウィンドウ `gone` の無くなった後に替わるもの。
+///
+/// # 契約
+/// - 拒む: 答えが `root` 自身になるか、`root` が無くなれば `None`
+/// - 後: `last` が `gone` ならその持ち主、他は `last` @kani(user_popup_after_loss)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Hwnd, Hwnd, (Hwnd, Option<Hwnd>)) -> Option<Hwnd>)]
+fn left(root: Hwnd, last: Hwnd, (gone, owner): (Hwnd, Option<Hwnd>)) -> Option<Hwnd> {
+    let next = if last == gone { owner? } else { last };
+    (root != gone && next != root).then_some(next)
 }
 
 impl User {

@@ -22,6 +22,7 @@ use crate::win::user32::User;
 use crate::win::Reply;
 
 use super::family::{self, Family};
+use super::enumerate::Reach;
 use super::{Hwnd, desktop};
 
 /// 木を辿る関数。
@@ -168,15 +169,18 @@ fn get_top_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply,
 
 /// # 契約
 /// - 拒む: NULL とデスクトップは [`super::enumerate::every`] の拒むもの
-/// - 後: 子孫を親が先の深さ優先で呼び返しへ渡す列挙を始める。子が無ければ FALSE、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。NULL とデスクトップは最上位のウィンドウ @test(sake::guests wintree::the_default_host_matches_windows)
+/// - 後: 子孫を親が先の深さ優先で呼び返しへ渡す列挙を始める。子が無ければ FALSE、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。NULL は最上位のウィンドウだけ、デスクトップは最上位のウィンドウとその子孫 @test(sake::guests wintree::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn enum_child_windows(ctx: &mut Ctx<'_, '_, User>, (parent, proc_addr, data): (u32, u32, u32)) -> Result<Reply, End> {
-    if parent == 0 || parent == desktop::DESKTOP {
-        return super::enumerate::every(ctx, "EnumChildWindows", (proc_addr, data));
+    const API: &str = "EnumChildWindows";
+    match parent {
+        0 => return super::enumerate::every(ctx, API, (proc_addr, data), Reach::Tops),
+        desktop::DESKTOP => return super::enumerate::every(ctx, API, (proc_addr, data), Reach::Descendants),
+        _ => {}
     }
     if let Err(reply) = super::api::window_or_fail(ctx, parent, FALSE)? {
         return Ok(reply);

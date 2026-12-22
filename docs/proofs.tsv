@@ -447,6 +447,7 @@ user_border_stages	1	Border: 三つの段階の全てからの用意と描いた
 user_button_point	1	任意の 32 ビットの引数と大きさ
 user_button_state_bits	1	三つの状態の全ての組
 user_captioned_style	1	全ての 32 ビットの様式
+user_caret_bounds	1	Caret: 任意の持ち主・位置・大きさ
 user_caret_keeps_its_place	1	Caret: 任意の持ち主と位置からの作り直し・移動・壊す・忘れるの一度ずつ
 user_changes_follow_the_peeks	1	任意の印・取り出し・選び方・時刻
 user_changing_sizes	1	u32 の全ての旗と様式
@@ -458,6 +459,7 @@ user_child_notify	1	任意の知らせと番号
 user_child_point_skips	1	childpoint::skipped: 任意の旗と様式と WS_VISIBLE の有無。子の並びの探索と点の内外を除く
 user_child_rect	1	任意の左上・位置・大きさ
 user_child_reorder_edge	1	任意の後ろの窓と旗
+user_child_tells	1	任意の番号と拡張の様式、家族の三つの位置
 user_child_window_menu	1	任意の様式とメニューの正しさ。WS_POPUP の無い WS_CHILD だけが ERROR_CHILD_WINDOW_MENU か ERROR_INVALID_MENU_HANDLE を持つこと。ウィンドウの表の探索を除く
 user_class_brush	1	任意の 32 ビットのクラスのブラシの値
 user_class_fields	1	GetClassLongA・SetClassLongA の番号と様式の全ての 32 ビットの値
@@ -492,6 +494,7 @@ user_display_request	15	request: u32 の全ての大きさの組と二つの画�
 user_display_settings	4	任意の 32 ビットの番号。名前の比較とゲストの書き込みを除く
 user_end_paint	1	EndPaint の DC の全ての 32 ビットの値・出どころ・ウィンドウの一致・返した印
 user_ex_style_rewrite	5	ex_style_rewrite: u32 の全ての拡張様式の組
+user_extra_word_fits	1	6 バイトまでの追加のバイトと任意の位置
 user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
 user_family_long_words	1	任意の親の番号と子の番号の子、持ち主のある・無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く
 user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差だけ折り返して動くこと。ゲストのメモリの読み書きを除く
@@ -507,9 +510,11 @@ user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウ�
 user_hidden_move	1	様式 u32 全域・長方形二つの全域・活性 3 通り
 user_hidden_shape	1	任意の 32 ビットの旗
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
+user_hung_after_five_seconds	1	任意の時刻の三つの順 (境界を出ない読みの幅は 4×10^15 ナノ秒まで)
 user_iconic_style	1	全ての 32 ビットの様式
 user_ime_switch	1	ハンドル・フォーカス u32 全域・真偽 2 つ
 user_in_send_ex	1	一番内側の送り手の三つの形
+user_info_borders	1	任意の 32 ビットの様式と拡張の様式
 user_insert_menu_item_shape	1	usable・words・typed: 全ての u32 の欄・種類・状態
 user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
 user_kept_style	1	任意の 32 ビットの様式
@@ -522,6 +527,7 @@ user_letter_units	16	任意の ASCII の単位
 user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI のバイト数 (1 か 2) と ASCII のそのままを検査。資源の塊の読み込みと切り詰めを除く
 user_load_string_w_count	1	RT_STRING の任意の u16 長と正の i32 容量。終端の余地、出力単位数の上限と最大性。PE の探索・メモリ・最後のエラーは除く
 user_look_nested	5	任意の 32 ビットの座標と 16 ビットの幅
+user_low_word_exchange	1	任意の 32 ビットの値と新しい語の有無
 user_measured_system_menu_style	1	u32 の全ての様式
 user_menu_joins	1	二文字の全ての u16 の組
 user_menu_mark	6	& の続き 0 から 4・他の全ての u16
@@ -543,10 +549,12 @@ user_pointed_cursor	1	任意のクラスのカーソル・当たった場所
 user_pointer_buttons	4	任意の二つのボタンの出来事
 user_pointer_travel	1	ホストの任意の二つの位置と任意の相対の動き
 user_pointer_unaccelerated	1	i32 の全ての動き
+user_popup_after_loss	1	任意のハンドルと持ち主。表を辿る所を除く
 user_popup_default_placement	5	全ての位置と大きさの 4 語
 user_popup_frame	1	u32 の全ての様式
 user_posting	1	任意の番号・wParam・lParam・宛先と二つの設定
 user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収めた値が範囲の中 (逆さなら下端)。メッセージの処理を除く
+user_real_class_fits	5	三文字までの名前と任意の大きさ
 user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換する順序と逆変換を 128 ビットの値と照合。呼出し側の構造体の配置やゲストメモリを除く
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
