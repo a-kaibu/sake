@@ -60,7 +60,7 @@ pub(crate) mod wintext;
 pub(crate) mod syscolor;
 mod syscommand;
 pub(crate) mod text;
-mod printf;
+pub(in crate::win) mod printf;
 pub mod retrieve;
 pub mod seq;
 mod timers;
