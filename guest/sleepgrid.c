@@ -5,11 +5,11 @@
  *   Sleep(0) の回数が 1000 以下か。回るだけの 1000 回は実行の割り当ての時間に届かないので、譲らなければ
  *   旗は立たない。始まったばかりのスレッドは読み込みの処理で待つので、1 回目で立つとは限らない)。
  * - 既定の分解能では、待ちは時計の割り込み (GetTickCount の 15.625 ミリ秒の格子) で解ける。割り込みの直後に
- *   待ち始めて、解けるまでに GetTickCount が進んだ割り込みの数と、Sleep(1) を 20 回続けた 1 回あたりの
- *   ミリ秒 (四捨五入) を書く。
+ *   待ち始めて、解けるまでに GetTickCount が進んだ割り込みの数を書く (sleep1.run は揃え直さずに続けた Sleep(1)
+ *   の 1 回が進めた数)。
  * - timeBeginPeriod(1) の間は 1 ミリ秒の格子で解ける (高分解能の時計で測ったミリ秒の四捨五入を書く)。
  *
- * 実機は実行ごとに揺れるので、5 回測った中央の値を書く (sleep1.run は 20 回続けた 10 組の最も短い組)。待ち始めは割り込みの直後でも少し遅れるので、
+ * 実機は実行ごとに揺れるので、5 回 (sleep1.run は 101 回) 測った中央の値を書く。待ち始めは割り込みの直後でも少し遅れるので、
  * 格子の境目 (15.625 ミリ秒の倍数) の直前 1 ミリ秒以内の長さは測らない (実ホストでは遅れが境目を越える)。
  * timeBeginPeriod(1) の間の続けた Sleep の 1 回あたりは Windows の実行ごとに 2 と 3 に揺れるので書かない
  * (1 回の待ちのミリ秒は period1.sleep*.millis が書く)。
@@ -40,6 +40,7 @@ IMPORT UINT WINAPI timeEndPeriod(UINT period);
 #define CREATE_SUSPENDED 0x4u
 #define INFINITE 0xFFFFFFFFu
 #define REPEATS 5u
+#define RUN 101u
 #define SPINS_MOST 1000u
 
 static volatile DWORD flag;
@@ -76,16 +77,16 @@ typedef struct {
     DWORD value;
 } Sample;
 
-/* `measure(millis)` を 5 回測った中央の値。 */
-static DWORD middle(Sample (*measure)(DWORD), DWORD millis) {
-    DWORD values[REPEATS];
+/* `measure(millis)` を `count` 回 (RUN 回まで) 続けて測った中央の値。 */
+static DWORD middle_of(Sample (*measure)(DWORD), DWORD millis, DWORD count) {
+    DWORD values[RUN];
     DWORD i;
     DWORD j;
-    for (i = 0; i < REPEATS; i++) {
+    for (i = 0; i < count; i++) {
         values[i] = measure(millis).value;
     }
-    for (i = 0; i < REPEATS; i++) {
-        for (j = i + 1u; j < REPEATS; j++) {
+    for (i = 0; i < count; i++) {
+        for (j = i + 1u; j < count; j++) {
             if (values[j] < values[i]) {
                 DWORD swap = values[i];
                 values[i] = values[j];
@@ -93,7 +94,12 @@ static DWORD middle(Sample (*measure)(DWORD), DWORD millis) {
             }
         }
     }
-    return values[REPEATS / 2u];
+    return values[count / 2u];
+}
+
+/* `measure(millis)` を 5 回測った中央の値。 */
+static DWORD middle(Sample (*measure)(DWORD), DWORD millis) {
+    return middle_of(measure, millis, REPEATS);
 }
 
 /* 割り込みの直後に Sleep(`millis`) し、解けるまでの割り込みの数。 */
@@ -129,23 +135,15 @@ static Sample sleep_millis(DWORD millis) {
     return sample;
 }
 
-/* Sleep(`millis`) を 20 回続けた 1 回あたりのミリ秒 (四捨五入)。10 組のうち最も短い組で決める: 混んだ機械では
- * 割り込みの間に起きられず次の割り込みまで延びる回がある。長さは割り込みで進む GetTickCount で測るので、短い側には
- * 揺れない (高分解能の時計で測ると、割り込みから測り始めまでの遅れの分だけ短くなり、最も短い組がそれを拾う)。 */
-static DWORD shortest_run(DWORD millis) {
-    DWORD shortest = 0xFFFFFFFFu;
-    DWORD run;
-    for (run = 0; run < 10u; run++) {
-        DWORD before = align();
-        DWORD taken;
-        DWORD round;
-        for (round = 0; round < 20u; round++) {
-            Sleep(millis);
-        }
-        taken = GetTickCount() - before;
-        shortest = taken < shortest ? taken : shortest;
-    }
-    return (shortest + 10u) / 20u;
+/* 揃え直さずに Sleep(`millis`) し、解けるまでの割り込みの数。続けて測ると前の Sleep が解けた所から待ち始める。
+ * 実機では、混んで次の割り込みまで延びる回も、他のプロセスが割り込みを細かくした間に早く解ける回もあるので、
+ * 合計や最も短い組ではなく、1 回ずつの中央の値で決める。 */
+static Sample next_interrupts(DWORD millis) {
+    Sample sample;
+    DWORD before = GetTickCount();
+    Sleep(millis);
+    sample.value = interrupts(GetTickCount() - before);
+    return sample;
 }
 
 void entry(void) {
@@ -175,7 +173,7 @@ void entry(void) {
     line("sleep16.interrupts", middle(sleep_interrupts, 16));
     line("sleep30.interrupts", middle(sleep_interrupts, 30));
     line("sleep32.interrupts", middle(sleep_interrupts, 32));
-    line("sleep1.run", shortest_run(1));
+    line("sleep1.run.interrupts", middle_of(next_interrupts, 1, RUN));
     event = CreateEventA(NULL, TRUE, FALSE, NULL);
     line("wait1.interrupts", middle(wait_interrupts, 1));
     line("wait1.result", wait_result);

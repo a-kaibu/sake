@@ -36,7 +36,7 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
     if window.menu.is_none() || window.size_pending {
         return Err(unsupported(API, User32Case::ShowActiveOtherForm));
     }
-    let shown = SWP_SHOWN_ACTIVE | if ctx.dll().desktop.behind { 0 } else { SWP_SHOWN_FOREGROUND };
+    let shown = SWP_SHOWN_ACTIVE | if ctx.dll().desktop.activation.behind() { 0 } else { SWP_SHOWN_FOREGROUND };
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),

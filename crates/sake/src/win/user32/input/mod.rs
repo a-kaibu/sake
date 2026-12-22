@@ -7,9 +7,13 @@
 //! メッセージはスレッドの入力の列に積み、列の最後が同じウィンドウの WM_MOUSEMOVE なら置き換え、
 //! 同じキーを押したままの WM_KEYDOWN なら繰り返しの数に足す (Windows 実機)。
 
+pub mod activation;
 pub(in crate::win::user32) mod api;
 pub(crate) mod keyboard;
 pub mod keys;
+#[cfg(kani)]
+mod proofs;
+pub mod scans;
 pub(crate) mod buttons;
 pub(crate) mod capture;
 mod show;
@@ -18,6 +22,7 @@ pub(crate) mod track;
 use crate::win::cases::User32Case;
 use kome::ThreadId;
 
+use self::activation::Activation;
 use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::{Check, Effect, Send, Param, Step, WindowPos};
 use super::{Hwnd, Message, Point, TickCount};
@@ -46,6 +51,8 @@ pub const WM_KEYDOWN: u32 = 0x0100;
 pub const WM_KEYUP: u32 = 0x0101;
 /// WM_ACTIVATE。
 pub const WM_ACTIVATE: u32 = 0x0006;
+/// WM_ACTIVATE の wParam の WA_INACTIVE (活性でなくなる)。
+pub const WA_INACTIVE: u32 = 0;
 /// WM_ACTIVATEAPP。
 pub const WM_ACTIVATEAPP: u32 = 0x001C;
 /// WM_NCACTIVATE。
@@ -128,13 +135,10 @@ pub struct Desktop {
     pub cursor: Point,
     /// 非同期のキーの状態。
     pub keys: Keys,
-    /// ホストのウィンドウがフォーカスを持つ (このアプリが前面になれる)。
-    pub focused: bool,
-    /// 活性のウィンドウ (このプロセスの)。
-    pub active: Option<Hwnd>,
-    /// 活性のウィンドウが前面でない (他のアプリが前面のまま。Windows 実機: SetWindowPos で見せた
-    /// ウィンドウは、SetForegroundWindow まで前面にならない)。
-    pub behind: bool,
+    /// 走査コードごとのキーの最後の出来事 (DirectInput が読む)。
+    pub scans: scans::Scans,
+    /// 前面と活性のウィンドウ。
+    pub activation: Activation,
     /// 他のアプリへ移る前に活性だったウィンドウ。
     pub last_active: Option<Hwnd>,
     /// 見えるウィンドウの Z 順 (前から)。
@@ -155,9 +159,8 @@ impl Default for Desktop {
         Desktop {
             cursor: Point { x: SCREEN.x / 2, y: SCREEN.y / 2 },
             keys: Keys::default(),
-            focused: true,
-            active: None,
-            behind: false,
+            scans: scans::Scans::default(),
+            activation: Activation::default(),
             last_active: None,
             zorder: Vec::new(),
             tracking: None,
@@ -173,7 +176,7 @@ impl Desktop {
     ///
     /// # 契約
     /// - 後: Z 順から外し、活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.active, self.behind, self.last_active, self.zorder, self.tracking, self.leaving, self.capture
+    /// - 変える: self.activation, self.last_active, self.zorder, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.zorder.retain(|entry| *entry != hwnd);
         if self.tracking == Some(hwnd) {
@@ -185,9 +188,8 @@ impl Desktop {
         if self.capture == Some(hwnd) {
             self.capture = None;
         }
-        if self.active == Some(hwnd) {
-            self.active = None;
-            self.behind = false;
+        if self.activation.active() == Some(hwnd) {
+            self.activation.deactivate();
         }
         if self.last_active == Some(hwnd) {
             self.last_active = None;
@@ -257,10 +259,10 @@ impl super::User {
     /// - 後: このアプリが前面で活性のウィンドウがあれば、そのスレッドとフォーカス。他は `None`
     /// - 失敗: 何も変えない
     fn keyboard(&self) -> Result<Option<(ThreadId, Hwnd)>, End> {
-        if !self.desktop.focused {
+        if !self.desktop.activation.focused() {
             return Ok(None);
         }
-        let Some(active) = self.desktop.active else { return Ok(None) };
+        let Some(active) = self.desktop.activation.active() else { return Ok(None) };
         let thread = self.window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
         match self.queues.get(&thread).and_then(|queue| queue.focus) {
             Some(focus) => Ok(Some((thread, focus))),
@@ -492,7 +494,7 @@ pub fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Re
             let pt = user.desktop.cursor;
             let Some((hwnd, captured)) = mouse_target(user, pt, true) else { return Ok(()) };
             deliver_leaving(user, env)?;
-            if down && (!user.desktop.focused || user.desktop.active != Some(hwnd)) {
+            if down && (!user.desktop.activation.focused() || user.desktop.activation.active() != Some(hwnd)) {
                 return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));
             }
             let lparam = client_lparam(user, hwnd, pt)?;
@@ -506,7 +508,10 @@ pub fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Re
             let wparam = u32::from(delta.cast_unsigned()) << 16 | user.desktop.mk();
             queue_input(user, env, focus, (WM_MOUSEWHEEL, wparam, point_lparam(pt)), Kind::Wheel { hit })
         }
-        InputEvent::Key { vk, scan, down } => key(user, env, vk, scan, down, None),
+        InputEvent::Key { vk, scan, down } => {
+            user.desktop.scans.press(scan, down);
+            key(user, env, vk, scan, down, None)
+        }
         InputEvent::Text { unit, down } => key(user, env, VK_PACKET, Scan { code: 0, extended: false }, down, Some(unit)),
         InputEvent::Focus { focused } => host_focus(user, env, focused),
         InputEvent::Ime(_) => Err(unsupported(INPUT, User32Case::ImeInput)),
@@ -598,20 +603,20 @@ pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
 /// - 失敗: 変えうる env, user — 前面の印と活性の印を変えた後で積む途中で止まる
 /// - 順序: 活性の印を変えてから段を積む
 fn host_focus(user: &mut User, env: &mut Env<'_>, focused: bool) -> Result<(), End> {
-    if user.desktop.focused == focused {
+    if user.desktop.activation.focused() == focused {
         return Ok(());
     }
-    user.desktop.focused = focused;
+    user.desktop.activation.set_focused(focused);
     if focused {
         let Some(hwnd) = user.desktop.last_active.take().filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.visible)) else {
             return Ok(());
         };
-        user.desktop.active = Some(hwnd);
+        user.desktop.activation.activate(hwnd);
         let steps = activation_steps(user, hwnd, OTHER_APP_THREAD)?;
         deliver(user, env, hwnd, steps)
     } else {
-        let Some(hwnd) = user.desktop.active.take() else { return Ok(()) };
-        user.desktop.behind = false;
+        let Some(hwnd) = user.desktop.activation.active() else { return Ok(()) };
+        user.desktop.activation.deactivate();
         user.desktop.last_active = Some(hwnd);
         deliver(user, env, hwnd, deactivation_steps(hwnd, OTHER_APP_THREAD))
     }
@@ -684,20 +689,15 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             user.desktop.zorder.retain(|entry| *entry != hwnd);
         }
         Effect::Activate(hwnd) => {
-            user.desktop.active = Some(hwnd);
-            user.desktop.behind = false;
+            user.desktop.activation.activate(hwnd);
             raise_shown(user, hwnd);
         }
         Effect::ActivateBehind(hwnd) => {
-            user.desktop.active = Some(hwnd);
-            user.desktop.behind = true;
+            user.desktop.activation.activate_behind(hwnd);
             raise_shown(user, hwnd);
         }
-        Effect::Foreground => user.desktop.behind = false,
-        Effect::Deactivate => {
-            user.desktop.active = None;
-            user.desktop.behind = false;
-        }
+        Effect::Foreground => user.desktop.activation.bring_front(),
+        Effect::Deactivate => user.desktop.activation.deactivate(),
         Effect::Arranged => mouse_move(user, env)?,
         Effect::Invalidate(hwnd) => {
             invalidate_all(user.windows.get_mut(&hwnd).ok_or(state("描き直すウィンドウが無い"))?);

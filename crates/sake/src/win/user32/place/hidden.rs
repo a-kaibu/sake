@@ -114,7 +114,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4])
     let at = ctx.at();
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let desktop = &ctx.dll().desktop;
-    let standing = match (desktop.focused, desktop.active) {
+    let standing = match (desktop.activation.focused(), desktop.activation.active()) {
         (true, None) => Standing::Unclaimed,
         (true, Some(active)) if active == handle => Standing::Active,
         (true, Some(_)) | (false, _) => Standing::Elsewhere,
