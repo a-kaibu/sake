@@ -3125,11 +3125,6 @@ about = "Direct3D 9 の装置を作り、裏バッファ・頂点の宣言・状
 golden = true
 
 [[guest]]
-name = "d3d9perf"
-about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダーの検査 (Direct3DShaderValidatorCreate9) のゲスト (`guest/d3d9perf.c`、体験版 4907)。"
-golden = true
-
-[[guest]]
 name = "d3d9pure"
 about = "Direct3D 9 の pure な装置と深度の形式ごとの装置を作り、面・行列・Clear を使うゲスト (`guest/d3d9pure.c`、体験版 4907)。"
 golden = true
@@ -3164,6 +3159,11 @@ behaviors = false
 [[guest]]
 name = "d3d9view"
 about = "Direct3D 9 の視野・視野の中の Clear・段の数 0 の描く先のテクスチャ・参照の無くなった描く先・テクスチャの段との StretchRect のゲスト (`guest/d3d9view.c`、体験版 e155)。"
+golden = true
+
+[[guest]]
+name = "d3d9perf"
+about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダーの検査 (Direct3DShaderValidatorCreate9) のゲスト (`guest/d3d9perf.c`、体験版 4907)。"
 golden = true
 
 [[guest]]
