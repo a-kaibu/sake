@@ -80,6 +80,7 @@ critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+d2d_arcs	1	弧の記述の 7 語の全ての値
 d2d_channel_is_clamped	1	全ての値
 d2d_color_routes	1	全ての番号の組
 d2d_factory_arguments	1	種類と度合いの全ての値

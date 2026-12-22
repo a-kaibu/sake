@@ -6,6 +6,7 @@ use super::ids::{Class, Face, MEASURED, MULTITHREAD, Wanted, answered, wanted};
 use super::matrix::{invertible, leaning, sine_cosine};
 use super::object::{Body, Group, Object};
 use super::path::{Counts, Fault, Path, Step};
+use super::sink::drawable;
 use super::stroke::{acceptable, pattern};
 use crate::win::error::WinError;
 use crate::win::ole32::com::IID_IUNKNOWN;
@@ -183,7 +184,7 @@ fn d2d_factory_arguments() {
     let (kind, level): (u32, u32) = (kani::any(), kani::any());
     assert!(known_factory(kind, level) == (matches!(kind, 0 | 1) && matches!(level, 0..=3)));
     let error = error_after_creation(kind, level, false);
-    assert!((error == WinError::FILE_NOT_FOUND) == (kind != 1 && level == 0));
+    assert!((error == WinError::FILE_NOT_FOUND) == (kind > 1 || (kind == 0 && level == 0)));
     assert!(error_after_creation(kind, level, true) == WinError::SUCCESS);
 }
 
@@ -228,4 +229,15 @@ fn d2d_objects_hold_their_parts() {
     assert!(Object::Made(factory, Body::Path(Path::New)).holds() == [factory]);
     assert!(Object::Made(factory, Body::Transformed(source, matrix)).holds() == [factory, source]);
     assert!(Object::Made(factory, group).holds() == [factory, source, source]);
+}
+
+/// 全ての弧の記述: 受けるかは半径の符号と列挙だけで決まり、点と傾きでは変わらない。負の NaN と -0 は受ける。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d2d_arcs() {
+    let [x, y, width, height, tilt, sweep, size]: [u32; 7] = kani::any();
+    let answer = drawable([x, y, width, height, tilt, sweep, size]);
+    assert!(drawable([0, 0, width, height, 0, sweep, size]) == answer);
+    let negative = |radius: u32| radius > 0x8000_0000 && radius <= 0xFF80_0000;
+    assert!(answer == (!negative(width) && !negative(height) && matches!(sweep, 0 | 1) && matches!(size, 0 | 1)));
 }

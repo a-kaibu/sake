@@ -286,9 +286,9 @@ verified = ["d2dmath.golden: space, alias, error.space", "d2dnull.golden: source
 [[api]]
 module = "d2d1"
 name = "D2D1CreateFactory"
-contract = "呼ぶたびに新しい工場を作り、IID に答えるポインタを書いて S_OK。知らない種類と度合いは E_INVALIDARG、工場の答えない IID は E_NOINTERFACE で、どちらも NULL を書く。"
+contract = "呼ぶたびに新しい工場を作り、IID に答えるポインタを書いて S_OK。知らない種類と度合いは E_INVALIDARG、工場の答えない IID は E_NOINTERFACE で、どちらも NULL を書く。最後のエラーは、知らない種類と、度合いが 0 の D2D1_FACTORY_TYPE_SINGLE_THREADED は ERROR_FILE_NOT_FOUND、他とプロセスで最初の失敗は 0。"
 unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
-verified = ["d2dfact.golden: factory.type, factory.level, factory.iid.unknown, factory.iid.release"]
+verified = ["d2dfact.golden: factory.type, factory.level, factory.iid.unknown, factory.iid.release", "d2derriid.golden: first.iid, next.iid, multi", "d2derrlevel.golden: first.level, next.type"]
 
 [[api]]
 module = "d2d1"
@@ -447,7 +447,7 @@ verified = ["d2dfact.golden: ellipse, ellipse.get"]
 [[api]]
 module = "d2d1"
 name = "ID2D1Factory2::CreateGeometryGroup"
-contract = "並びの順に図形の参照を一つずつ持つ集まりを作って S_OK (空でもよい)。知らない塗り方は E_INVALIDARG、他の工場の図形があれば D2DERR_WRONG_FACTORY で、出力先を変えない。"
+contract = "並びの順に図形の参照を一つずつ持つ集まりを作って S_OK (空でもよい)。知らない塗り方は E_INVALIDARG、他の工場の図形があれば D2DERR_WRONG_FACTORY で、NULL を書く。"
 unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
 verified = ["d2dfact.golden: group, group.empty, group.foreign, group.member.refs"]
 
@@ -482,7 +482,7 @@ verified = ["d2dfact.golden: style, style.custom, style.missing"]
 [[api]]
 module = "d2d1"
 name = "ID2D1Factory2::CreateTransformedGeometry"
-contract = "元の図形の参照と行列 (どの値でも) を持つ図形を作って S_OK。他の工場の図形なら D2DERR_WRONG_FACTORY で、出力先を変えない。"
+contract = "元の図形の参照と行列 (どの値でも) を持つ図形を作って S_OK。他の工場の図形なら D2DERR_WRONG_FACTORY で、NULL を書く。"
 unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
 verified = ["d2dfact.golden: transformed, transformed.foreign, transformed.source.refs"]
 
@@ -566,8 +566,8 @@ verified = ["d2dfact.golden: group.release"]
 [[api]]
 module = "d2d1"
 name = "ID2D1GeometrySink::AddArc"
-contract = "弧を一本足す。"
-unsupported = ["D2d1Case::NotObject"]
+contract = "弧を一本足す。半径が負 (-0 と NaN は負でない) か、知らない向きか大きさなら口が E_INVALIDARG を覚える。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
 verified = ["d2dfact.golden: sink.close, path.after.segments"]
 
 [[api]]
@@ -720,7 +720,7 @@ verified = ["d2dfact.golden: path.new.segments, path.after.segments"]
 [[api]]
 module = "d2d1"
 name = "ID2D1PathGeometry1::Open"
-contract = "初めてなら、道の参照を一つ持つ口を書いて S_OK。二度目からは (口を放しても閉じても) D2DERR_WRONG_STATE で、出力先を変えない。"
+contract = "初めてなら、道の参照を一つ持つ口を書いて S_OK。二度目からは (口を放しても閉じても) D2DERR_WRONG_STATE で、NULL を書く。"
 unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
 verified = ["d2dfact.golden: path.open, path.open.again, path.open.dropped, path.reopen"]
 

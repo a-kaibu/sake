@@ -832,6 +832,12 @@ kani = "real_plain_angles"
 domain = "計算せずに決まる角 (無限大・NaN・0) の判定と答えの全てのビットの並び。他の角の値は guest/d2dmath.c の縦断試験"
 
 [[check]]
+apis = ["d2d1!ID2D1GeometrySink::AddArc"]
+clauses = []
+kani = "d2d_arcs"
+domain = "弧の記述の 7 語の全ての値"
+
+[[check]]
 apis = ["d3d9!Direct3DCreate9"]
 clauses = []
 kani = "d3d9_versions"

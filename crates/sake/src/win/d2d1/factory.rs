@@ -136,12 +136,12 @@ pub(super) const fn known_factory(kind: u32, level: u32) -> bool {
 /// 種類 `kind`、度合い `level` の D2D1CreateFactory の後の最後のエラー。`first` はプロセスで最初の失敗か。
 ///
 /// # 契約
-/// - 後: 度合いが 0 で種類が D2D1_FACTORY_TYPE_MULTI_THREADED でなければ ERROR_FILE_NOT_FOUND、他と最初の失敗は 0 @kani(d2d_factory_arguments) @test(sake::guests d2derriid::the_default_host_matches_windows) @test(sake::guests d2derrlevel::the_default_host_matches_windows)
+/// - 後: 知らない種類と、度合いが 0 の D2D1_FACTORY_TYPE_SINGLE_THREADED は ERROR_FILE_NOT_FOUND、他とプロセスで最初の失敗は 0 @kani(d2d_factory_arguments) @test(sake::guests d2derriid::the_default_host_matches_windows) @test(sake::guests d2derrlevel::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, u32, bool) -> WinError)]
 pub(super) const fn error_after_creation(kind: u32, level: u32, first: bool) -> WinError {
-    if first || level != 0 || kind == LAST_TYPE { WinError::SUCCESS } else { WinError::FILE_NOT_FOUND }
+    if first || kind == LAST_TYPE || (kind < LAST_TYPE && level != 0) { WinError::SUCCESS } else { WinError::FILE_NOT_FOUND }
 }
 
 /// `HRESULT D2D1CreateFactory(D2D1_FACTORY_TYPE type, REFIID riid, const D2D1_FACTORY_OPTIONS *options, void **factory)`。

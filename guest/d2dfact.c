@@ -321,13 +321,16 @@ static void counts(const char *name, void *path) {
 
 /* 口への一つの呼び出し (文字ごと): b 塗る図形・h 塗らない図形を始める、l 線、L 三つの線、c 曲線、q 二次の曲線、a 弧、e 開いて・z 閉じて
  * 終わる、x 知らない終わり方、g 知らない始め方、r 始めの点への線、d NaN と無限大への線、n 点の無い線、v 点の無い曲線、B 二つの曲線、D 三つの
- * 二次の曲線、A 知らない向きと大きさの弧、S 知らない向きの弧、Z 知らない大きさの弧、N NaN と無限大の弧、0 から 9 は arcs の弧、w 巻き数の塗り、f 知らない塗り、s 線の旗、t 知らない旗、C 閉じる。 */
+ * 二次の曲線、A 知らない向きと大きさの弧、S 知らない向きの弧、Z 知らない大きさの弧、N NaN と無限大の弧、H 負の縦の半径、I -0 の半径、J 負の NaN の半径、0 から 9 は arcs の弧、w 巻き数の塗り、f 知らない塗り、s 線の旗、t 知らない旗、C 閉じる。 */
 static void feed(void *sink, const char *steps) {
     static const DWORD points[12] = {ONE, TWO, TEN, TWO, TEN, TEN, TWO, TWO, ONE, ONE, ZERO, TEN};
     static const DWORD arc[7] = {TEN, TEN, ONE, TWO, ZERO, 1, 0};
     static const DWORD strange[7] = {TEN, TEN, ONE, TWO, ZERO, 7, 7};
     static const DWORD swept[7] = {TEN, TEN, ONE, TWO, ZERO, 7, 0};
     static const DWORD sized[7] = {TEN, TEN, ONE, TWO, ZERO, 0, 7};
+    static const DWORD low[7] = {TEN, TEN, ONE, MINUS, ZERO, 1, 0};
+    static const DWORD negative_zero[7] = {TEN, TEN, 0x80000000u, 0x80000000u, ZERO, 1, 0};
+    static const DWORD negative_nan[7] = {TEN, TEN, 0xFFC01234u, TWO, ZERO, 1, 0};
     static const DWORD endless[7] = {NAN, TEN, MINUS, ENDLESS, NAN, 1, 1};
     /* 点・半径・傾き・向き・大きさ。一つの欄だけを変えた弧と、始めの点で終わる弧と、大きい弧。 */
     static const DWORD arcs[10][7] = {
@@ -362,6 +365,9 @@ static void feed(void *sink, const char *steps) {
         case 'S': SLOT(CALL1, sink, SINK_ADD_ARC)(sink, (DWORD)swept); break;
         case 'Z': SLOT(CALL1, sink, SINK_ADD_ARC)(sink, (DWORD)sized); break;
         case 'N': SLOT(CALL1, sink, SINK_ADD_ARC)(sink, (DWORD)endless); break;
+        case 'H': SLOT(CALL1, sink, SINK_ADD_ARC)(sink, (DWORD)low); break;
+        case 'I': SLOT(CALL1, sink, SINK_ADD_ARC)(sink, (DWORD)negative_zero); break;
+        case 'J': SLOT(CALL1, sink, SINK_ADD_ARC)(sink, (DWORD)negative_nan); break;
         case 'C': line("sink.close", SLOT(CALL0, sink, SINK_CLOSE)(sink)); break;
         default:
             if (*steps >= '0' && *steps <= '9') {
@@ -382,7 +388,7 @@ static void paths(void) {
     static const char *const steps[] = {
         "C", "blzC", "bleC", "bLzbceC", "hlzC", "bqzC", "bazC", "bzC", "beC", "bC", "blC", "lC", "zC", "bblzC", "blzzC", "blzlC",
         "wblzC", "blwzC", "blzwC", "fblzC", "sblzC", "tblzC", "bslsLzC", "blxC", "blzCC", "blzCblzC", "blzCw",
-        "gC", "glzC", "bglzC", "xC", "bxzC", "blrzC", "brzC", "bdzC", "bnzC", "nC", "bvzC", "bBzC", "bDzC", "bAzC", "AC", "bSzC", "bZzC", "bNzC", "bAlzxC", "ACbA", "blAfC", "b0zC", "b1zC", "b2zC", "b3zC", "b4zC", "b5zC", "b6zC", "b7zC", "b8zC", "b9zC", "bdazC", "bdlazC", "fbC", "bfC", "lfzC", "flC", "bfe",
+        "gC", "glzC", "bglzC", "xC", "bxzC", "blrzC", "brzC", "bdzC", "bnzC", "nC", "bvzC", "bBzC", "bDzC", "bAzC", "AC", "bSzC", "bZzC", "bNzC", "bAlzxC", "ACbA", "blAfC", "b0zC", "b1zC", "b2zC", "b3zC", "b4zC", "b5zC", "b6zC", "b7zC", "b8zC", "b9zC", "bdazC", "bdlazC", "bHzC", "bIzC", "bJzC", "fbC", "bfC", "lfzC", "flC", "bfe",
         "blzgC", "blzfC", "bzbzC", "bcqazC",
     };
     void *made, *sink, *again;

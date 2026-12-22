@@ -1,6 +1,6 @@
 //! 道 (ID2D1PathGeometry) と口 (ID2D1GeometrySink) の方法。状態の規則は [`super::path`]。
 //!
-//! 口の線の方法は、点の値を確かめずに受ける。値を読まない方法は番地に触れない。
+//! 口の線の方法は、弧の半径と列挙の他は、点の値を確かめずに受ける (NaN と無限大の点も誤りにならない)。
 
 use super::D2d1;
 use super::factory::{E_INVALIDARG, answer, known_fill, refuse};
@@ -17,6 +17,8 @@ use crate::win::real::Real;
 const D2DERR_WRONG_STATE: u32 = 0x8899_0001;
 /// 線の旗 (D2D1_PATH_SEGMENT) の全て。
 const SEGMENT_FLAGS: u32 = 3;
+/// 弧の最後の向き (D2D1_SWEEP_DIRECTION) と大きさ (D2D1_ARC_SIZE)。
+const LAST_ARC: u32 = 1;
 /// 図形の最後の始め方 (D2D1_FIGURE_BEGIN_HOLLOW)。
 const LAST_BEGIN: u32 = 1;
 
@@ -272,18 +274,35 @@ pub(super) fn add_quadratic_beziers(ctx: &mut Ctx<'_, '_, D2d1>, (this, _curves,
     step(ctx, "ID2D1GeometrySink::AddQuadraticBeziers", this, Step::Segments(count))
 }
 
+/// 弧の記述 (D2D1_ARC_SEGMENT の 7 語) を道が受けるか。
+///
+/// # 契約
+/// - 後: 二つの半径が負でなく (-0 と NaN は負でない)、向きと大きさが 0 か 1 なら `true`。点と傾きは見ない @kani(d2d_arcs) @test(sake::guests d2dfact::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
+#[flux_rs::spec(fn([u32; 7]) -> bool)]
+pub(super) fn drawable([_, _, width, height, _, sweep, size]: [u32; 7]) -> bool {
+    let negative = |radius: u32| Real::from_bits(radius).below(Real::ZERO);
+    !negative(width) && !negative(height) && sweep <= LAST_ARC && size <= LAST_ARC
+}
+
 /// ID2D1GeometrySink::AddArc。
 ///
 /// # 契約
-/// - 拒む: 口のポインタでなければ `End`
-/// - 後: 弧を一本足す @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 拒む: 口のポインタでないか、NULL の記述なら `End`
+/// - 後: 弧を一本足す。[`drawable`] でなければ口が誤りを覚える @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
-pub(super) fn add_arc(ctx: &mut Ctx<'_, '_, D2d1>, (this, _arc): (u32, Va)) -> Result<Reply, End> {
-    step(ctx, "ID2D1GeometrySink::AddArc", this, Step::Segments(1))
+pub(super) fn add_arc(ctx: &mut Ctx<'_, '_, D2d1>, (this, arc): (u32, Va)) -> Result<Reply, End> {
+    const API: &str = "ID2D1GeometrySink::AddArc";
+    given(API, &[arc])?;
+    match ctx.read_or_raise::<[u32; 7]>(arc)? {
+        Ok(words) => step(ctx, API, this, Step::Arc(drawable(words))),
+        Err(raised) => Ok(raised),
+    }
 }
 
 /// ID2D1GeometrySink::Close。
