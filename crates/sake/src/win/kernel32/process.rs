@@ -155,8 +155,12 @@ impl Windows {
     /// # 契約
     /// - 後: 動いているプロセスと、終わっていない休んでいるプロセスを一つずつ、プロセス ID の順に @test(sake::guests childsnap::the_default_host_matches_windows)
     pub(super) fn running_processes(&self) -> Vec<Member<'_>> {
-        let parked = self.procs.parked.values().filter(|parked| parked.core.exit.is_none()).map(|parked| Member::of(&parked.core, &parked.kernel32));
-        let mut members: Vec<Member<'_>> = parked.chain([Member::of(&self.core, &self.kernel32)]).collect();
+        let mut members = vec![Member::of(&self.core, &self.kernel32)];
+        for parked in self.procs.parked.values() {
+            if parked.core.exit.is_none() {
+                members.push(Member::of(&parked.core, &parked.kernel32));
+            }
+        }
         members.sort_unstable_by_key(|member| member.pid);
         members
     }

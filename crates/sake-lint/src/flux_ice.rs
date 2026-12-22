@@ -43,6 +43,8 @@
 //!   `forcing.flat_map(|e| e.operands()).chain(..)`、または一つの行で `.filter(|..| ..).flat_map(|..| ..)`):
 //!   flux-infer の projections.rs が「impossible case reached」で止まった (最適化の段の局所変数に置く値、tier.rs)。
 //!   for 文と if で書く。
+//! - BTreeMap の values に閉包の filter と閉包の map を一行で続ける (`parked.values().filter(|parked| ..).map(|parked| ..)`): 同じく
+//!   projections.rs で止まった (終わっていないプロセスの一覧、win/kernel32/process.rs)。for 文と if で書く。
 //! - 閉包の filter の行のすぐ次の行に閉包の filter_map を続ける (`.filter(|loaded| ..)` と次の行の
 //!   `.filter_map(|loaded| loaded.entry.map(..))`): flux-infer の projections.rs が「impossible case reached」で
 //!   止まった (DLL の入口の通知、modules.rs)。for 文と if で集める。
@@ -377,6 +379,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if line.contains("= |") && line.contains(".iter().filter(|(") {
                 report.add(path, at.saturating_add(1), "閉包の中で、組の形の閉包の filter で繰り返しを選ぶと Flux が ICE で止まる (impossible case reached。名前のある関数の for 文で集める)");
             }
+            if line.split_once(".values().filter(|").is_some_and(|(_, rest)| rest.contains(").map(|")) {
+                report.add(path, at.saturating_add(1), "BTreeMap の values に閉包の filter と閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
+            }
             if line.contains(".filter(|(") && (line.contains(".all(|&(") || line.contains(".all(|(")) {
                 report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の all を続けると Flux が ICE で止まる (for 文と名前のある関数で書く)");
             }
@@ -470,6 +475,13 @@ fn filter_then_map_lines(repo: &mut Repo) {
 fn filtered_flat_map(repo: &mut Repo) {
     repo.edit("crates/sake-wasm/src/tier.rs", |text| {
         format!("{text}\nfn broken(block: &Block) -> usize {{\n    let forcing = block.effects.iter(){}effect| !effect.touches_xmm());\n    forcing{}effect| effect.operands()).count()\n}}\n", ".filter(|", ".flat_map(|")
+    });
+}
+
+/// 自己試験: 終わっていないプロセスの番号を、filter と map の続きで一行に集める。
+fn filter_values(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/process.rs", |text| {
+        format!("{text}\nfn broken(exits: &std::collections::BTreeMap<u32, Option<u32>>) -> Vec<u32> {{ exits.values(){}exit| exit.is_some()){}exit| exit.unwrap_or(0)).collect() }}\n", ".filter(|", ".map(|")
     });
 }
 
@@ -594,6 +606,7 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     filter_then_map,
     filter_then_map_lines,
     filter_then_map_tuple,
+    filter_values,
     filtered_flat_map,
     flattened_copy,
     guarded,
