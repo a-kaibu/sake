@@ -182,6 +182,34 @@ pub struct MachineFont<'a> {
     pub bytes: &'a [u8],
 }
 
+/// 書体の列挙 (EnumFontFamiliesExA など) が一覧に出す書体。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FontList {
+    /// 受け取ったフォントのファイル ([`Program::fonts`]) の面だけ。機械に有るフォントは受け取ったファイルが全てで、一覧に出た書体は
+    /// どれも選んで描ける。
+    #[default]
+    Supplied,
+    /// Windows 実機で測った一覧の全て。その機械の出力と比べるときに使う (ファイルを受け取っていない書体も一覧に出るので、選べば止まる)。
+    Measured,
+}
+
+impl FontList {
+    /// 測った一覧の書体のうち、受け取ったファイルに面が有るか `held` のものを、一覧に出すか。
+    ///
+    /// # 契約
+    /// - 後: 測った一覧の全てを出すか、ファイルに面が有れば真 @kani(font_list_shows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 二つの真偽を合わせるだけ
+    #[flux_rs::spec(fn(Self, bool) -> bool)]
+    pub const fn shows(self, held: bool) -> bool {
+        match self {
+            FontList::Supplied => held,
+            FontList::Measured => true,
+        }
+    }
+}
+
 /// 実行ファイルと同じ所にある DLL 一つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Library<'a> {
@@ -266,6 +294,8 @@ pub struct Program<'a> {
     pub arguments: Arguments<'a>,
     /// 機械のフォントのファイル (無ければシステムのフォントを選ぶ関数は止まる)。
     pub fonts: &'a [MachineFont<'a>],
+    /// 書体の列挙が一覧に出す書体。
+    pub font_list: FontList,
 }
 
 impl<'a> From<&'a [u8]> for Program<'a> {
@@ -296,7 +326,7 @@ impl<'a> Program<'a> {
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[flux_rs::spec(fn(&[u8]) -> Program)]
     pub const fn exe(exe: &'a [u8]) -> Program<'a> {
-        Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE, fonts: &[] }
+        Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE, fonts: &[], font_list: FontList::Supplied }
     }
 
     /// 同じ所の DLL を伴う。
@@ -341,6 +371,18 @@ impl<'a> Program<'a> {
         Program { fonts, ..self }
     }
 
+    /// 書体の列挙が一覧に出す書体を選ぶ。
+    ///
+    /// # 契約
+    /// - 後: 一覧に出す書体を `font_list` にした実行するもの @test(the_supplied_list_shows_only_faces_with_files)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 二つの値のどちらかを持つだけ
+    #[flux_rs::spec(fn(Self, FontList) -> Program)]
+    pub const fn listing(self, font_list: FontList) -> Program<'a> {
+        Program { font_list, ..self }
+    }
+
     /// ゲストが見るコマンド行 (ANSI)。
     ///
     /// # 契約
@@ -351,3 +393,6 @@ impl<'a> Program<'a> {
         if self.arguments.get().is_empty() { quoted } else { format!("{quoted} {}", self.arguments.get()) }
     }
 }
+
+#[cfg(kani)]
+mod proofs;

@@ -50,6 +50,8 @@ pub(in crate::win) enum Stroke {
         shade: Shade,
         /// 描く先との混ぜ方。
         blend: Blend,
+        /// 描く画素のアルファの下限 (アルファの試験をするとき)。
+        floor: Option<u8>,
         /// 描いてよい画素の範囲。
         clip: Rect<u32>,
     },
@@ -192,7 +194,7 @@ impl Drawing {
         for stroke in self.strokes.iter() {
             match stroke {
                 Stroke::Fill { part, color } => canvas.fill(*part, color.to_le_bytes()),
-                Stroke::Triangle { triangle, shade, blend, clip } => canvas.paint(triangle, shade, *blend, *clip),
+                Stroke::Triangle { triangle, shade, blend, floor, clip } => canvas.paint(triangle, shade, *blend, *floor, *clip),
             }
         }
         if std::mem::take(&mut self.strip) {

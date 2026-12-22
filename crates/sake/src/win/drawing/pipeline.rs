@@ -1,6 +1,6 @@
 //! 固定の機能の描き方: 装置の状態の語から、三角形の画素の元の色と混ぜ方を決める。装置にも状態の持ち方にも依らない。
 //!
-//! 実機 (guest/d3d9draw.golden・guest/d3d9shade.golden・guest/d3d9alpha.golden): 色もアルファも、テクスチャの値に掛けて足す一つの式になる。画素を
+//! 実機 (guest/d3d9draw.golden・guest/d3d9shade.golden・guest/d3d9alpha.golden・guest/d3d9pal.golden): 色もアルファも、テクスチャの値に掛けて足す一つの式になる。画素を
 //! 測った組だけを持ち、他の組は拒む。
 
 use super::{Address, Blend, Channels, Corner, Dye, Filter, Shade, Sheet};
@@ -19,6 +19,8 @@ pub(in crate::win) struct Words {
     pub(in crate::win) cull: u32,
     /// ALPHABLENDENABLE・SRCBLEND・DESTBLEND。
     pub(in crate::win) blend: [u32; 3],
+    /// ALPHATESTENABLE・ALPHAREF・ALPHAFUNC。
+    pub(in crate::win) test: [u32; 3],
     /// SPECULARENABLE が 0 でないか。
     pub(in crate::win) specular: bool,
     /// 0 番の段の COLOROP・COLORARG1・COLORARG2。
@@ -64,6 +66,8 @@ pub(in crate::win) struct Pipeline {
     stage: Stage,
     /// アルファの元。
     opacity: Opacity,
+    /// 描く画素のアルファの下限 (アルファの試験、D3DCMP_GREATEREQUAL)。
+    pub(in crate::win) floor: Option<u8>,
     /// 頂点の二つ目の色を足すか。
     pub(in crate::win) specular: bool,
     /// 横と縦の、テクスチャの外の扱い。
@@ -103,8 +107,13 @@ impl Pipeline {
         let opacity = match words.alpha {
             [2, TEXTURE, _] => Opacity::Texture,
             [2, DIFFUSE, _] => Opacity::Vertex,
-            [4, TEXTURE, DIFFUSE | CURRENT] => Opacity::Product,
+            [4, TEXTURE, DIFFUSE | CURRENT] | [4, DIFFUSE, TEXTURE] => Opacity::Product,
             [7, TEXTURE, DIFFUSE | CURRENT] => Opacity::Sum,
+            _ => return None,
+        };
+        let floor = match words.test {
+            [0, _, _] => None,
+            [1, least, 7] => Some(u8::try_from(least).ok()?),
             _ => return None,
         };
         let address = |word: u32| match word {
@@ -118,7 +127,7 @@ impl Pipeline {
             [2, 2] => Filter::Linear,
             _ => return None,
         };
-        Some(Pipeline { back, blend, stage: color, opacity, specular: words.specular, address: [address(across)?, address(down)?], filter })
+        Some(Pipeline { back, blend, stage: color, opacity, floor, specular: words.specular, address: [address(across)?, address(down)?], filter })
     }
 
     /// 三角形 `corners` の画素の元の色。

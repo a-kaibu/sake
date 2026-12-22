@@ -138,15 +138,15 @@ const RASTER: &str = "crates/sake/src/win/drawing/raster.rs";
 const WHOLE: &str = "crates/sake/src/win/drawing/raster/whole.rs";
 /// 命令を塗り、窓へ見せる画素の四つ目を消すファイル。
 const PAINT: &str = "crates/sake/src/win/drawing.rs";
-/// 端数の無いテクセルの並びをまとめて混ぜる呼び出し。
-const WHOLE_ROW: &str = "whole::row(&dye, blend, alpha, texels, rest);";
+/// 端数の無いテクセルの並びをまとめて混ぜる呼び出し (アルファの試験の無いときと、するとき)。
+const WHOLE_ROWS: [&str; 2] = ["whole::row(self.dye, blend, alpha, texels, rest)", "whole::tested(self.dye, blend, alpha, drawn, texels, rest)"];
 /// 長さの決まった並びの上で混ぜる周。長さの分からない並びを一つずつつなぐと、コンパイラは SIMD の命令にしない。
 const LANES: [&str; 2] = ["unders.as_flattened_mut().iter_mut()", "made.as_flattened_mut().iter_mut()"];
 
 /// Direct3D 9 の画素は、長さの決まった並びでまとめて計算する。
 fn d3d9_rows(repo: &Repo, report: &mut Report) {
-    if !repo.text(RASTER).contains(WHOLE_ROW) {
-        report.add(RASTER, 1, "端数の無いテクセルの並びを whole::row でまとめて混ぜていない: 一画素ずつ混ぜると、面を塗る時間が 3 倍近くになる");
+    if WHOLE_ROWS.iter().any(|call| !repo.text(RASTER).contains(call)) {
+        report.add(RASTER, 1, "端数の無いテクセルの並びを whole::row と whole::tested でまとめて混ぜていない: 一画素ずつ混ぜると、面を塗る時間が 3 倍近くになる");
     }
     for lanes in LANES {
         if !repo.text(WHOLE).contains(lanes) {
@@ -164,7 +164,12 @@ fn d3d9_rows(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 端数の無いテクセルも一画素ずつ混ぜる。
 fn blends_by_pixel(repo: &mut Repo) {
-    repo.edit(RASTER, |text| text.replace(WHOLE_ROW, "for (pixel, texel) in rest.iter_mut().zip(texels) { *pixel = blended(dye.on(shares(*texel)), blend, *pixel); }"));
+    repo.edit(RASTER, |text| text.replace(WHOLE_ROWS[0], "for (pixel, texel) in rest.iter_mut().zip(texels) { *pixel = blended(self.dye.on(shares(*texel)), blend, *pixel); }"));
+}
+
+/// 自己試験: アルファの試験をするテクセルだけを一画素ずつ混ぜる。
+fn tests_by_pixel(repo: &mut Repo) {
+    repo.edit(RASTER, |text| text.replace(WHOLE_ROWS[1], "for (pixel, texel) in rest.iter_mut().zip(texels) { *pixel = blended(self.dye.on(shares(*texel)), blend, *pixel); }"));
 }
 
 /// 自己試験: 混ぜる周を長さの分からない並びにする。
@@ -181,7 +186,7 @@ fn presents_by_byte(repo: &mut Repo) {
 pub(crate) const D3D9_RULE: Rule = Rule {
     id: "d3d9-rows",
     kind: crate::Kind::Structure,
-    about: "Direct3D 9 の端数の無いテクセルは whole::row が長さの決まった並びでまとめて混ぜ、窓へは画素ごとに写し、成分を一つずつつながない",
+    about: "Direct3D 9 の端数の無いテクセルは whole::row と whole::tested が長さの決まった並びでまとめて混ぜ、窓へは画素ごとに写し、成分を一つずつつながない",
     check: d3d9_rows,
-    breaks: &[blends_by_pixel, chains_channels, presents_by_byte],
+    breaks: &[blends_by_pixel, tests_by_pixel, chains_channels, presents_by_byte],
 };

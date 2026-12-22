@@ -76,6 +76,29 @@ pub(super) fn row(dye: &Dye, blend: Blend, alpha: bool, texels: &[Channels<u8>],
     }
 }
 
+/// アルファの試験をする [`row`]: テクセルのアルファの値で引いた `drawn` が偽の画素は変えない。
+///
+/// # 契約
+/// - 後: 両方の並びの続く所まで、`drawn` が真の画素は [`row`] の値、偽の画素は前のまま @test(tested_texels_match_the_single_precision_alphas) @test(sake::guests d3d9pal::the_default_host_matches_windows)
+/// - 変える: pixels
+///
+/// 篩型で絞らない: 値はどれも 8 ビット (短い並びの所で止まる)
+#[flux_rs::spec(fn(&Dye, Blend, bool, &[bool; _], &[[u8; _]], &mut [[u8; _]]))]
+pub(super) fn tested(dye: &Dye, blend: Blend, alpha: bool, drawn: &[bool; 256], texels: &[Channels<u8>], pixels: &mut [Channels<u8>]) {
+    for (texels, pixels) in texels.chunks(RUN).zip(pixels.chunks_mut(RUN)) {
+        let mut unders = [[0; 4]; RUN];
+        for (under, pixel) in unders.iter_mut().zip(pixels.iter()) {
+            *under = *pixel;
+        }
+        row(dye, blend, alpha, texels, pixels);
+        for ((pixel, [_, _, _, own]), under) in pixels.iter_mut().zip(texels).zip(unders) {
+            if !drawn.get(usize::from(*own)).copied().unwrap_or_default() {
+                *pixel = under;
+            }
+        }
+    }
+}
+
 /// 画素 `pixels` の初めの `len` 個の四つ目のバイトを 0 にする。
 ///
 /// # 契約
@@ -200,6 +223,12 @@ pub(super) fn layer(source: u8, under: u8, alpha: u8, fades: bool) -> u8 {
 #[flux_rs::spec(fn([u8; _], Blend, [u8; _]) -> [u8; _])]
 pub(super) fn layered(source: Channels<u8>, blend: Blend, under: Channels<u8>) -> Channels<u8> {
     let [_, _, _, alpha] = source;
+    // 透けない色と透明な色の混ぜは、混ぜる前の値のまま ([`layer`])。絵のほとんどの画素。
+    match (blend, alpha) {
+        (Blend::Over, u8::MAX) | (Blend::Veil, 0) => return source,
+        (Blend::Over | Blend::Glow, 0) | (Blend::Veil, u8::MAX) => return under,
+        (Blend::Over | Blend::Glow | Blend::Veil | Blend::Replace | Blend::Sum, _) => {}
+    }
     let mut made = source;
     for (made, under) in made.iter_mut().zip(under) {
         *made = match blend {

@@ -59,7 +59,7 @@ fn step() -> impl Strategy<Value = Step> {
     prop_oneof![
         1 => (part(), any::<u32>()).prop_map(|(part, color)| Step::Fill(part, color)),
         1 => (0..140usize, any::<u8>()).prop_map(|(at, value)| Step::Write(at, value)),
-        3 => (triangle(), shade(), blend, part()).prop_map(|(triangle, shade, blend, clip)| Step::Add(Stroke::Triangle { triangle, shade, blend, clip })),
+        3 => (triangle(), shade(), blend, proptest::option::of(any::<u8>()), part()).prop_map(|(triangle, shade, blend, floor, clip)| Step::Add(Stroke::Triangle { triangle, shade, blend, floor, clip })),
     ]
 }
 
@@ -115,7 +115,7 @@ fn a_long_list_is_painted() {
     let triangle = Triangle::new([place(0, 0), place(9, 0), place(0, 9)], true).unwrap();
     let clip = Rect { left: 0, top: 0, right: 1, bottom: 1 };
     let mut drawing = Drawing::new(SIZE.0, SIZE.1, false);
-    let flat = Stroke::Triangle { triangle, shade: Shade::Flat([1, 2, 3, 4]), blend: Blend::Replace, clip };
+    let flat = Stroke::Triangle { triangle, shade: Shade::Flat([1, 2, 3, 4]), blend: Blend::Replace, floor: None, clip };
     for _ in 0..MOST {
         drawing.add(flat.clone());
     }
@@ -124,7 +124,7 @@ fn a_long_list_is_painted() {
     assert!(drawing.strokes.is_empty());
     let textured = |texels: &Rc<Vec<u8>>| {
         let sheet = Sheet { width: 1024, height: 4096, texels: Rc::clone(texels), alpha: false, address: [Address::Clamp; 2], filter: Filter::Point };
-        Stroke::Triangle { triangle, shade: Shade::Texture { sheet, dye: Dye { tint: [255; 4], glow: [0; 4] } }, blend: Blend::Replace, clip }
+        Stroke::Triangle { triangle, shade: Shade::Texture { sheet, dye: Dye { tint: [255; 4], glow: [0; 4] } }, blend: Blend::Replace, floor: None, clip }
     };
     let texels = Rc::new(vec![7; HEAVIEST / 4]);
     for _ in 0..RECENT {

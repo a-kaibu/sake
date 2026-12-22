@@ -503,13 +503,13 @@ pub(crate) const HOST_IO_BREAKS: [fn(&mut Repo); 16] = [
     |repo| repo.append(crate::rules::VM_RS, &["fn leak() { let _ = std::", "fs::read(\"x\"); }"].concat()),
     |repo| repo.append(crate::rules::VM_RS, &["use std::{f", "s, io};"].concat()),
     |repo| repo.append("crates/sake-cpu/src/exec.rs", &["fn out() { let _ = std::io::std", "out(); }"].concat()),
-    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"build.rs\", \"src/linux.rs\", \"src/mac.rs\", \"src/main.rs\", \"tests/prof.rs\"]", "host_io = [\"build.rs\", \"src/linux.rs\", \"src/mac.rs\", \"tests/prof.rs\"]")),
+    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"build.rs\", \"src/linux.rs\", \"src/linux/input.rs\", \"src/mac.rs\", \"src/main.rs\", \"tests/prof.rs\"]", "host_io = [\"build.rs\", \"src/linux.rs\", \"src/linux/input.rs\", \"src/mac.rs\", \"tests/prof.rs\"]")),
     printing, aliased_std, extern_std, inside_macro, glob_io,
     path_query, foreign_import, wrapped_io, panic_hook, cpu_probe,
     // 外の関数を宣言するモジュールを io_paths から外す。
     |repo| repo.edit(ARCHITECTURE, |text| text.replace("io_paths = [\"crate::imports\"]", "io_paths = []")),
     // host.rs が包み (crate::imports) を使うのは、表が host_io に書いているから。
-    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"src/engine.rs\", \"src/host.rs\", \"src/imports.rs\", \"tests/node.rs\"]", "host_io = [\"src/engine.rs\", \"src/imports.rs\", \"tests/node.rs\"]")),
+    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"src/engine.rs\", \"src/host.rs\", \"src/imports.rs\", \"tests/common/mod.rs\", \"tests/mac.rs\", \"tests/node.rs\"]", "host_io = [\"src/engine.rs\", \"src/imports.rs\", \"tests/common/mod.rs\", \"tests/mac.rs\", \"tests/node.rs\"]")),
 ];
 
 /// ARCH003 の壊し方。
