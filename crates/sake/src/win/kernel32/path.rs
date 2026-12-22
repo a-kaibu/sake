@@ -330,33 +330,59 @@ pub fn encode_name(name: &Wtf8, code_page: CodePage) -> Result<Vec<u8>, PathErro
     encode_units(&name.to_units(), code_page)
 }
 
+/// UTF-16 の完全な名前。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FullUnits {
+    /// `C:\` から始まる名前の単位 (終わりの 0 を含めない)。
+    pub units: Vec<u16>,
+    /// 最後の部分の始まりの単位の位置。名前が区切りで終わるときは無い。
+    pub part: Option<usize>,
+}
+
+/// UTF-16 の名前 `text` の、現在のディレクトリ `current` での完全な名前。
+///
+/// # 契約
+/// - 拒む: `resolve_units` の拒む名前と、根そのもの (部分の無い道筋) は扱わない
+/// - 後: `C:\` (名前が小文字の `c:` で始まれば `c:\`) に `resolve_units` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足した単位。最後の部分の位置 (区切りで終われば無い) @test(the_japanese_host_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u16], &HostPath) -> Result<FullUnits, PathError>)]
+pub fn full_units(text: &[u16], current: &HostPath) -> Result<FullUnits, PathError> {
+    let path = resolve_units(text, current)?;
+    let Some((last, parents)) = path.parts().split_last() else {
+        return Err(PathError::Unsupported(Kernel32Case::RootFullName));
+    };
+    let trailing = text.last().copied().is_some_and(separator);
+    // 名前が書いたドライブの文字の大文字と小文字を保つ (guest/temppath.golden の tmp_forward: "c:/" は "c:\\")。
+    let mut units = ascii_units(if text.starts_with(&ascii_units(b"c:")) { b"c:\\" } else { b"C:\\" });
+    for parent in parents {
+        units.extend(parent.to_units());
+        units.push(BACKSLASH);
+    }
+    let before = units.len();
+    units.extend(last.to_units());
+    if trailing {
+        units.push(BACKSLASH);
+    }
+    Ok(FullUnits { units, part: (!trailing).then_some(before) })
+}
+
 /// `name` の、現在のディレクトリ `current` での完全な名前。
 ///
 /// # 契約
-/// - 拒む: `resolve` の拒む名前と、根そのもの (部分の無い道筋) は扱わない
-/// - 後: `C:\` (名前が小文字の `c:` で始まれば `c:\`) に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
+/// - 拒む: `resolve` と [`full_units`] の拒む名前、`code_page` に無い文字は扱わない
+/// - 後: 文字にした名前の [`full_units`] を `code_page` のバイトにしたもの。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], CodePage, &HostPath) -> Result<FullName, PathError>)]
 pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<FullName, PathError> {
-    let path = resolve(name, code_page, current)?;
-    let Some((last, parents)) = path.parts().split_last() else {
-        return Err(PathError::Unsupported(Kernel32Case::RootFullName));
+    resolve(name, code_page, current)?;
+    let full = full_units(&decode(name, code_page)?, current)?;
+    let part = match full.part {
+        Some(before) => Some(encode_units(full.units.get(..before).unwrap_or_default(), code_page)?.len()),
+        None => None,
     };
-    let decoded = decode(name, code_page)?;
-    let trailing = decoded.last().copied().is_some_and(separator);
-    // 名前が書いたドライブの文字の大文字と小文字を保つ (guest/temppath.golden の tmp_forward: "c:/" は "c:\\")。
-    let mut text = ascii_units(if decoded.starts_with(&ascii_units(b"c:")) { b"c:\\" } else { b"C:\\" });
-    for parent in parents {
-        text.extend(parent.to_units());
-        text.push(BACKSLASH);
-    }
-    let before = encode_units(&text, code_page)?.len();
-    text.extend(last.to_units());
-    if trailing {
-        text.push(BACKSLASH);
-    }
-    Ok(FullName { bytes: encode_units(&text, code_page)?, part: (!trailing).then_some(before) })
+    Ok(FullName { bytes: encode_units(&full.units, code_page)?, part })
 }
 
 /// 現在のディレクトリ `current` の名前 (`GetCurrentDirectoryA` の答え)。

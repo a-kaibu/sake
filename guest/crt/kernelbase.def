@@ -32,3 +32,13 @@ WakeAllConditionVariable
 WaitOnAddress
 WakeByAddressSingle
 WakeByAddressAll
+QueueUserWorkItem
+CreateTimerQueue
+CreateTimerQueueTimer
+ChangeTimerQueueTimer
+DeleteTimerQueueTimer
+DeleteTimerQueueEx
+DeleteTimerQueue
+RegisterWaitForSingleObject
+UnregisterWait
+UnregisterWaitEx
