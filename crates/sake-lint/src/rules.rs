@@ -109,7 +109,7 @@ pub const RULES: &[Rule] = &[
         id: "guest-stdout", kind: crate::Kind::Structure,
         about: "縦断シナリオのゲストの入口は戻れない型で、書く前に標準出力のハンドルを取る",
         check: crate::guest::entries,
-        breaks: &[crate::guest::missing_stdout, crate::guest::missing_stdout_naked, crate::guest::returning_entry],
+        breaks: &[crate::guest::missing_stdout, crate::guest::missing_stdout_naked, crate::guest::missing_stdout_jump, crate::guest::returning_entry],
     },
     Rule {
         id: "guest-width-error", kind: crate::Kind::Structure,
@@ -170,7 +170,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.append("crates/sake/src/win/user32/api.rs", &["fn f(win: &Windows) { let _ = win.user32.window(1)", ".cloned(); }"].concat()),
             |repo| repo.edit(crate::user::DRAW_RS, |text| text.replace(&["layout", ".span("].concat(), "layout.band_span(")),
             |repo| repo.edit(crate::user::PE_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Image<", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Image<")),
-            |repo| repo.edit(crate::user::LOAD_RS, |text| text.replace("    image: Image,\n", "    image: &Image,\n")),
+            |repo| repo.edit(crate::user::LOAD_RS, |text| text.replace("    image: Image<A>,\n", "    image: &Image<A>,\n")),
         ],
     },
     Rule {
@@ -271,7 +271,7 @@ pub const RULES: &[Rule] = &[
     crate::testfloat::RULE,
     crate::win32_types::RULE,
     weekly::RULE,
-    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE, crate::ci_scripts::RULE,
+    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE, crate::one_parse::RULE, crate::ci_scripts::RULE,
     Rule {
         id: "required-lints", kind: crate::Kind::Structure,
         about: "コンパイラと clippy の禁止事項を緩めない。各クレートはその表を使う",

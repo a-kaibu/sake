@@ -22,7 +22,7 @@ use crate::win::USER_LAST;
 use crate::win::error::WinError;
 use crate::copies::{Shown, copy_protect};
 use crate::load::Placed;
-use crate::pe::Image;
+use crate::pe::{Image, Import, Width};
 use kome::{ProcessId, ProcessPhase};
 
 /// 両端を含む範囲 `first..=last` のバイト数 (`u64::from` は定数の中では呼べないので u32 で数え、使う所で広げる)。
@@ -882,10 +882,13 @@ impl Windows {
     /// - 後: イメージを置いて確保として記録し、置いた結果を返す @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 置く途中で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
-    pub(in crate::win) fn place_image(&mut self, env: &mut Env<'_>, image: Image) -> Result<Placed, End> {
+    ///
+    /// 篩型で絞らない: 整数を受け取らない (イメージはファイルのまま)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Image<A>, fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<Placed, End>)]
+    pub(in crate::win) fn place_image<A: Width>(&mut self, env: &mut Env<'_>, image: Image<A>, bind: fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<Placed, End> {
         let size = image.size();
         let process = self.core.process;
-        let placed = crate::load::place(env, &RECORDING, process, image, |import| self.bind(import))?;
+        let placed = crate::load::place(env, &RECORDING, process, image, |import| bind(self, import))?;
         self.record_image(&placed, size)?;
         Ok(placed)
     }
