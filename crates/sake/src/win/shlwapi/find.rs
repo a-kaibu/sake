@@ -9,7 +9,7 @@
 //!   バイトと次のバイトを一つの字として歩き、2 バイト目からは見つけない。
 //! - StrStrI は並べ方で同じとみなす字を区別しない。空の探す側は、無視される字 (U+00AD など) の初めの所を返し、無ければ NULL。
 //! - StrRStrI は、終わりの位置より前から始まる最後のものを返す (見つかった列は終わりの位置を越えてよい)。空の探す側は NULL。
-//! - StrStrI と StrRStrI が、プロセスで初めて字を比べるとき (CompareStringA・lstrcmpiA と同じ準備) は、最後のエラーが 0 になる。
+//! - 最後のエラーは、プロセスで初めての準備 ([`prepared`]) をした呼び出しだけが変える (guest/strfirst.h)。
 
 pub(super) mod rules;
 #[cfg(kani)]
@@ -23,10 +23,11 @@ use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::ShlwapiCase;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::kernel32::codepage::cp932::{self, Invalid};
 use crate::win::kernel32::codepage::{Length, read_bytes, read_units, western_unit};
 
-use self::rules::{Before, First, Letter, Weight, before, begins, begun, mark_group};
+use self::rules::{Before, First, Letter, Weight, before, begins, begins_alone, begun, mark_group};
 use super::{Shlwapi, needs};
 
 /// 部分文字列を探す関数。
@@ -122,7 +123,7 @@ fn listed(runs: &[ClassRun], unit: u16) -> Option<u16> {
 fn class(locale: CodePage, first: First, unit: u16) -> u16 {
     let japanese = locale == CodePage::Japanese;
     let same = match first {
-        First::Alone | First::Unit => listed(if japanese { &SAME_JAPANESE } else { &SAME_WESTERN }, unit),
+        First::Unit => listed(if japanese { &SAME_JAPANESE } else { &SAME_WESTERN }, unit),
         First::Class => None,
     };
     let own = if japanese { same.or_else(|| listed(&FOLDED_JAPANESE, unit)) } else { same };
@@ -254,7 +255,7 @@ impl Piece {
     }
 }
 
-/// `text` の `index` 番目の字からの列が `sought` と同じか。`len` があれば、その数の単位で切った列を比べる。
+/// `text` の `index` 番目の字からの列が `sought` と同じか。`sought` の長さ `len` (族の単位の数) で切った列を比べる。
 ///
 /// A の StrStrI と StrRStrI は、探す側のバイトの数で切った列を比べるので、2 バイトの字の途中で切れることがある (932 の
 /// `a%83a` の中の `a%83` は 0 で見つかる。guest/strgrid.ja-golden の sa33)。
@@ -264,27 +265,26 @@ impl Piece {
 /// - 後: 初めの字が違えば偽。他は、切った列 (途中で切れた字は先頭のバイトだけの字) の [`begins`] @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列と位置はどの値でも (列の外なら空の列)
-#[flux_rs::spec(fn(&[Piece], usize, &[Letter], Option<usize>, First, CodePage) -> Option<bool>)]
-fn begins_at(text: &[Piece], index: usize, sought: &[Letter], len: Option<usize>, first: First, locale: CodePage) -> Option<bool> {
+#[flux_rs::spec(fn(&[Piece], usize, &[Letter], usize, First, CodePage) -> Option<bool>)]
+fn begins_at(text: &[Piece], index: usize, sought: &[Letter], len: usize, first: First, locale: CodePage) -> Option<bool> {
     let rest = text.get(index..).unwrap_or_default();
     let (Some(head), Some(wanted)) = (rest.first(), sought.first()) else { return Some(sought.is_empty()) };
     if !begun(letter(locale, first, head.code, head.unit), *wanted, first) {
         return Some(false);
     }
-    let end = len.map(|len| head.at.saturating_add(len));
+    let end = head.at.saturating_add(len);
     let mut window = Vec::with_capacity(sought.len());
     for piece in rest {
-        let cut = end.map(|end| end.saturating_sub(piece.at));
-        match cut {
-            Some(0) => break,
-            Some(left) if left < piece.width() => window.push(letter(locale, first, piece.code >> 8, piece.head)),
-            Some(_) | None => window.push(letter(locale, first, piece.code, piece.unit)),
+        let left = end.saturating_sub(piece.at);
+        if left == 0 {
+            break;
         }
+        window.push(if left < piece.width() { letter(locale, first, piece.code >> 8, piece.head) } else { letter(locale, first, piece.code, piece.unit) });
     }
     begins(&window, sought, first)
 }
 
-/// `text` の中の、`wanted` と同じ初めの列の位置 (`first` の [`First::Class`] は StrStrI、他は StrStr)。
+/// `text` の中の、`wanted` と同じ初めの列の位置 (`first` の [`First::Class`] は StrStrI、[`First::Unit`] は StrStrW)。
 ///
 /// # 契約
 /// - 後: 空の `wanted` は、StrStrI なら初めの無視される字の位置 (無ければ無い)、StrStr なら無い。他は [`begins`] が真の最も前の位置で、それより前に決まらない所があれば `Unmeasured` @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
@@ -292,7 +292,7 @@ fn begins_at(text: &[Piece], index: usize, sought: &[Letter], len: Option<usize>
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[Piece], &[Piece], First, CodePage) -> Found)]
 fn find_first(text: &[Piece], wanted: &[Piece], first: First, locale: CodePage) -> Found {
-    if wanted.is_empty() && first != First::Class {
+    if wanted.is_empty() && first == First::Unit {
         return Found::Missing;
     }
     let sought = letters(wanted, locale, first);
@@ -301,7 +301,7 @@ fn find_first(text: &[Piece], wanted: &[Piece], first: First, locale: CodePage) 
         let hit = if sought.is_empty() {
             Some(weight(locale, piece.unit) == Weight::Ignored)
         } else {
-            begins_at(text, index, &sought, if first == First::Alone { None } else { Some(len) }, first, locale)
+            begins_at(text, index, &sought, len, first, locale)
         };
         match hit {
             Some(true) => return Found::At(piece.at),
@@ -310,6 +310,30 @@ fn find_first(text: &[Piece], wanted: &[Piece], first: First, locale: CodePage) 
         }
     }
     Found::Missing
+}
+
+/// `text` の中の、一字ずつ単独で比べて `wanted` と同じ初めの列の位置 (StrStrA) と、並べ方で字を比べたか。
+///
+/// # 契約
+/// - 後: 空の `wanted` は無い。他は [`begins_alone`] が真の最も前の位置。そこまでに並べ方で比べた組があれば二つ目が真 @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids) @test(sake::guests strfirstt_matches_japanese_windows)
+///
+/// 篩型で絞らない: 列はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[Piece], &[Piece], CodePage) -> (Found, bool))]
+fn find_alone(text: &[Piece], wanted: &[Piece], locale: CodePage) -> (Found, bool) {
+    if wanted.is_empty() {
+        return (Found::Missing, false);
+    }
+    let letters_of_text = letters(text, locale, First::Unit);
+    let sought = letters(wanted, locale, First::Unit);
+    let mut sorted = false;
+    for (index, piece) in text.iter().enumerate() {
+        let answer = begins_alone(letters_of_text.get(index..).unwrap_or_default(), &sought);
+        sorted |= answer.sorted;
+        if answer.same {
+            return (Found::At(piece.at), sorted);
+        }
+    }
+    (Found::Missing, sorted)
 }
 
 /// `text` の中の、位置 `last` (族の単位の数、`None` は終わり) より前から始まり、大小を区別せずに `wanted` と同じ最後の列の位置
@@ -330,7 +354,7 @@ fn find_last(text: &[Piece], last: Option<usize>, wanted: &[Piece], locale: Code
         if last.is_some_and(|last| piece.at >= last) {
             continue;
         }
-        match begins_at(text, index, &sought, Some(len), First::Class, locale) {
+        match begins_at(text, index, &sought, len, First::Class, locale) {
             Some(true) => return Found::At(piece.at),
             Some(false) => {}
             None => return Found::Unmeasured,
@@ -389,17 +413,36 @@ fn read_pieces(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family
 /// 関数の働き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Op {
-    /// StrStr と StrStrI。
+    /// StrStrA。
+    Alone,
+    /// StrStrW と StrStrI。
     First(First),
     /// StrRStrI (終わりの引数、0 は文字列の終わり)。
     Last(u32),
+}
+
+/// 初めての準備の後の最後のエラー。準備は二つあり、どちらもプロセスで一度だけ行う: A の文字列の準備 (`converted`、パスの関数と
+/// 共有し、ERROR_SXS_KEY_NOT_FOUND にする) と、並べ方の準備 (`sorted`、CompareString と共有し、0 にする)。
+///
+/// # 契約
+/// - 後: 今どちらもしなければ `None` (変えない)。両方なら、StrStrA (`alone`) は並べ方の準備が後で 0、他は A の準備が後で ERROR_SXS_KEY_NOT_FOUND @kani(find_first_errors) @test(sake::guests strfirsts_matches_japanese_windows) @test(sake::guests strfirsti_matches_japanese_windows)
+///
+/// 篩型で絞らない: 真偽を写すだけ
+#[flux_rs::spec(fn(bool, bool, bool) -> Option<WinError>)]
+const fn prepared(converted: bool, sorted: bool, alone: bool) -> Option<WinError> {
+    match (converted, sorted) {
+        (false, false) => None,
+        (true, false) => Some(WinError::SXS_KEY_NOT_FOUND),
+        (false, true) => Some(WinError::SUCCESS),
+        (true, true) => Some(if alone { WinError::SUCCESS } else { WinError::SXS_KEY_NOT_FOUND }),
+    }
 }
 
 /// 探す関数の本体: 文字列を読み、探し、見つかった場所のアドレスを返す。
 ///
 /// # 契約
 /// - 拒む: [`read_pieces`] の拒む文字列、文字列の外の終わりの引数、測っていない重みで決まる答えは `Unsupported`。kome の失敗は `End`
-/// - 後: NULL の引数は 0。他は [`find_first`]・[`find_last`] の位置のアドレス (無ければ 0)。大小を区別しない関数が字を比べるのがプロセスで初めてなら、最後のエラーを 0 にする @test(sake::guests strgrid::the_default_host_matches_windows) @test(sake::guests strgridw::the_default_host_matches_windows) @test(sake::guests strgrid_matches_japanese_windows)
+/// - 後: NULL の引数は 0。他は [`find_first`]・[`find_last`] の位置のアドレス (無ければ 0)。プロセスで初めての準備をしたら、最後のエラーは [`prepared`] @test(sake::guests strgrid::the_default_host_matches_windows) @test(sake::guests strgridw::the_default_host_matches_windows) @test(sake::guests strgrid_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並べ方を準備済みにした後で止まる
 ///
@@ -412,15 +455,30 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
     let (pieces, len) = read_pieces(ctx, api, family, text)?;
     let (sought, _) = read_pieces(ctx, api, family, wanted)?;
     let locale = ctx.core().code_page;
-    let (found, compared) = match op {
-        Op::First(first) => (find_first(&pieces, &sought, first, locale), !pieces.is_empty() && (first == First::Class || !sought.is_empty())),
+    let any = !pieces.is_empty();
+    let (found, converts, sorts) = match op {
+        Op::Alone => {
+            let (found, sorted) = find_alone(&pieces, &sought, locale);
+            (found, any, sorted)
+        }
+        Op::First(first) => {
+            // StrStrW は、探す側の初めの字がどこかにあるときだけ並べ方を使う (guest/strfirstm.c)。
+            let compared = match first {
+                First::Class => any,
+                First::Unit => sought.first().is_some_and(|head| pieces.iter().any(|piece| piece.code == head.code)),
+            };
+            (find_first(&pieces, &sought, first, locale), any, compared)
+        }
         Op::Last(last) => {
             let end = if last == 0 { None } else { Some(offset(text, last, len, family == Family::Wide).ok_or(unsupported(api, ShlwapiCase::LastOutsideText))?) };
-            (find_last(&pieces, end, &sought, locale), !pieces.is_empty() && !sought.is_empty() && end != Some(0))
+            let compared = any && !sought.is_empty() && end != Some(0);
+            (find_last(&pieces, end, &sought, locale), compared, compared)
         }
     };
-    if compared {
-        needs::first_compare(ctx)?;
+    let converted = family == Family::Ansi && converts && ctx.dll_mut().first.begin_ansi();
+    let sorted = sorts && needs::first_compare(ctx)?;
+    if let Some(error) = prepared(converted, sorted, op == Op::Alone) {
+        ctx.set_last_error(error)?;
     }
     let place = match found {
         Found::Missing => return Ok(Reply::Return(0)),
@@ -439,14 +497,14 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
 ///
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
-/// - 後: [`run`] の `Op::First(First::Alone)` @test(sake::guests strgrid::the_default_host_matches_windows) @test(sake::guests strgrid_matches_japanese_windows)
+/// - 後: [`run`] の `Op::Alone` @test(sake::guests strgrid::the_default_host_matches_windows) @test(sake::guests strgrid_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
 fn str_str_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrStrA", Family::Ansi, Op::First(First::Alone), text, wanted)
+    run(ctx, "StrStrA", Family::Ansi, Op::Alone, text, wanted)
 }
 
 /// StrStrW (初めの部分文字列)。

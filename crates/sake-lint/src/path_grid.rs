@@ -36,7 +36,7 @@ struct Grid {
 /// 全ての格子。
 const GRIDS: [Grid; 2] = [
     Grid { table: TABLE, grid: GRID, call: ("PG(", ")(buf"), goldens: ["guest/pathgrid.golden", "guest/pathgridw.golden", "guest/pathgrid.ja-golden"] },
-    Grid { table: FIND_TABLE, grid: FIND_GRID, call: ("add_place(SG(", ")(text"), goldens: ["guest/strgrid.golden", "guest/strgridw.golden", "guest/strgrid.ja-golden"] },
+    Grid { table: FIND_TABLE, grid: FIND_GRID, call: ("add_place(SG(", ")(text"), goldens: ["guest/strgrid.golden", "guest/strgridw.golden", "guest/strgrid.ja-golden", "guest/strgridw.ja-golden"] },
 ];
 
 /// put_unit が ASCII の `L` をそのまま書かない印。

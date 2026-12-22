@@ -88,12 +88,10 @@ pub(crate) enum Previous {
     Marked,
 }
 
-/// 初めの字の選び方と、続く字の比べ方。
+/// 初めの字の選び方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum First {
-    /// 書いた字が同じ所で、続く字を一字ずつ単独で比べる (StrStrA)。
-    Alone,
-    /// 書いた字が同じ (StrStrW)。
+    /// 書いた字が同じ (StrStr)。
     Unit,
     /// 仲間が同じ (StrStrI・StrRStrI)。
     Class,
@@ -257,26 +255,42 @@ pub(crate) fn same_alone(a: Letter, b: Letter) -> bool {
     same(Previous::Start, a, b).unwrap_or(a.class == b.class)
 }
 
-/// 列 `text` の初めが、一字ずつ単独で比べて `wanted` と同じか (StrStrA)。
+/// 一字ずつ単独で比べた答え ([`begins_alone`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Alone {
+    /// 列が同じか。
+    pub(crate) same: bool,
+    /// 書いた字の違う組を並べ方で比べたか (同じ字は並べ方を使わずに同じになる)。
+    pub(crate) sorted: bool,
+}
+
+/// 文字列の終わりまでの残り `text` の初めが、一字ずつ単独で比べて `wanted` と同じか (StrStrA)。
 ///
 /// `text` の終わりの 0 は無視される字と同じなので、`wanted` のその所が無視される字なら、そこで終わって同じになる
 /// (guest/strgrid.golden の `%aa` と `%aa%ada`)。
 ///
 /// # 契約
-/// - 後: 全ての字が [`same_alone`] で同じか、`text` の終わりまで同じで `wanted` の次の字が無視されるなら真 @kani(find_equal_one) @kani(find_equal_two) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
+/// - 後: 初めの字が書いた字のまま違えば、比べずに偽。全ての字が [`same_alone`] で同じか、`text` の終わりまで同じで `wanted` の次の字が無視されるなら真 @kani(find_alone_pairs) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[Letter], &[Letter]) -> bool)]
-fn begins_alone(text: &[Letter], wanted: &[Letter]) -> bool {
+#[flux_rs::spec(fn(&[Letter], &[Letter]) -> Alone)]
+pub(crate) fn begins_alone(text: &[Letter], wanted: &[Letter]) -> Alone {
+    let mut sorted = false;
     let mut at = 0usize;
     while let Some(&sought) = wanted.get(at) {
-        let Some(&letter) = text.get(at) else { return sought.weight == Weight::Ignored };
-        if !same_alone(letter, sought) {
-            return false;
+        let Some(&letter) = text.get(at) else { return Alone { same: sought.weight == Weight::Ignored, sorted: true } };
+        if letter.code != sought.code {
+            if at == 0 {
+                return Alone { same: false, sorted: false };
+            }
+            sorted = true;
+            if !same_alone(letter, sought) {
+                return Alone { same: false, sorted };
+            }
         }
         at = at.saturating_add(1);
     }
-    true
+    Alone { same: true, sorted }
 }
 
 /// 比べ始める所か: 初めの字 `head` が探す側の初めの字 `sought` と `first` の選び方で同じか。
@@ -288,16 +302,16 @@ fn begins_alone(text: &[Letter], wanted: &[Letter]) -> bool {
 #[flux_rs::spec(fn(Letter, Letter, First) -> bool)]
 pub(crate) const fn begun(head: Letter, sought: Letter, first: First) -> bool {
     match first {
-        First::Alone | First::Unit => head.code == sought.code,
+        First::Unit => head.code == sought.code,
         First::Class => head.class == sought.class,
     }
 }
 
-/// 列 `text` が `wanted` と同じか (`text` は、[`First::Alone`] なら文字列の終わりまでの残り、他は `wanted` と同じ長さに切った列)。
+/// 列 `text` が `wanted` と同じか (`text` は `wanted` と同じ長さに切った列)。
 ///
 /// # 契約
 /// - 拒む: 答えが測っていない重みで決まるなら `None`
-/// - 後: 初めの字が `first` の選び方で違えば偽。[`First::Alone`] は [`begins_alone`]。他は、無視される字を除いた列が [`same`] で一字ずつ同じで長さも同じなら真。どちらかが空なら真 @kani(find_equal_one) @kani(find_equal_two) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
+/// - 後: 初めの字が `first` の選び方で違えば偽。他は、無視される字を除いた列が [`same`] で一字ずつ同じで長さも同じなら真。どちらかが空なら真 @kani(find_equal_one) @kani(find_equal_two) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[Letter], &[Letter], First) -> Option<bool>)]
@@ -305,9 +319,6 @@ pub(crate) fn begins(text: &[Letter], wanted: &[Letter], first: First) -> Option
     let (Some(head), Some(sought)) = (text.first(), wanted.first()) else { return Some(true) };
     if !begun(*head, *sought, first) {
         return Some(false);
-    }
-    if first == First::Alone {
-        return Some(begins_alone(text, wanted));
     }
     let (mut at, mut to) = (0usize, 0usize);
     let mut previous = Previous::Start;

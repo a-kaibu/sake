@@ -1,8 +1,9 @@
 //! 部分文字列を探す規則 ([`super::rules`]) の性質。Windows 実機との照合は格子 (guest/strgrid.h) と表 (guest/strfold0.c から
 //! strfold7.c・strsame.c・strkind.c・strmark.c) の試験 (find/tests.rs)。
 
-use super::{Piece, offset, units_of};
-use super::rules::{Before, First, Letter, MarkGroup, Previous, Weight, after, before, begins, mark_group, same, same_alone};
+use super::{Piece, offset, prepared, units_of};
+use crate::win::error::WinError;
+use super::rules::{Before, First, Letter, MarkGroup, Previous, Weight, after, before, begins, begins_alone, mark_group, same, same_alone};
 
 /// 任意の組。
 fn group() -> MarkGroup {
@@ -90,24 +91,17 @@ fn find_same_weight() {
 fn equal(len: usize, sought: usize) {
     let text = [letter(), letter()];
     let wanted = [letter(), letter()];
-    let first = match kani::any::<u8>() % 3 {
-        0 => First::Alone,
-        1 => First::Unit,
-        _ => First::Class,
-    };
+    let first = if kani::any() { First::Unit } else { First::Class };
     let answer = begins(&text[..len], &wanted[..sought], first);
     let candidate = match first {
-        First::Alone | First::Unit => text[0].code == wanted[0].code,
+        First::Unit => text[0].code == wanted[0].code,
         First::Class => text[0].class == wanted[0].class,
     };
     let mut plain = true;
-    let mut same = if first == First::Alone { len >= sought } else { len == sought };
+    let mut same = len == sought;
     for at in 0..2 {
         plain = plain && (at >= len || text[at].weight == Weight::Plain) && (at >= sought || wanted[at].weight == Weight::Plain);
         same = same && (at >= sought || at >= len || text[at].unit == wanted[at].unit || text[at].class == wanted[at].class);
-    }
-    if first == First::Alone {
-        assert!(answer.is_some());
     }
     if !candidate {
         assert!(answer == Some(false));
@@ -132,6 +126,41 @@ fn find_equal_one() {
 fn find_equal_two() {
     equal(2, 1);
     equal(2, 2);
+}
+
+/// 一字ずつ単独で比べる列: 初めの字の違う所は比べず、同じ字の列は並べ方を使わずに同じで、並べ方を使うのは初めの字が同じときだけ。
+/// 長さ 2 の任意の字の、探される側の長さ 1 と 2、探す側の長さ 1 と 2。
+#[kani::proof]
+#[kani::unwind(4)]
+fn find_alone_pairs() {
+    let text = [letter(), letter()];
+    let wanted = [letter(), letter()];
+    let len = if kani::any() { 1 } else { 2 };
+    let sought = if kani::any() { 1 } else { 2 };
+    let answer = begins_alone(&text[..len], &wanted[..sought]);
+    if text[0].code != wanted[0].code {
+        assert!(!answer.same && !answer.sorted);
+    } else if sought == 1 {
+        assert!(answer.same && !answer.sorted);
+    } else if len == 1 {
+        assert!(answer.sorted && answer.same == (wanted[1].weight == Weight::Ignored));
+    } else {
+        assert!(answer.sorted == (text[1].code != wanted[1].code));
+        assert!(answer.same == (!answer.sorted || same_alone(text[1], wanted[1])));
+    }
+}
+
+/// 準備をしなければ最後のエラーを変えず、すれば 0 か ERROR_SXS_KEY_NOT_FOUND になる。両方の準備の順は StrStrA だけが逆。
+#[kani::proof]
+#[kani::unwind(1)]
+fn find_first_errors() {
+    let (converted, sorted, alone): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
+    let error = prepared(converted, sorted, alone);
+    assert!(error.is_none() == (!converted && !sorted));
+    if let Some(error) = error {
+        assert!((error == WinError::SXS_KEY_NOT_FOUND) == (converted && !(sorted && alone)));
+        assert!(error == WinError::SXS_KEY_NOT_FOUND || error == WinError::SUCCESS);
+    }
 }
 
 /// 字の列の長さは、終わりの字の初めと幅の和。
