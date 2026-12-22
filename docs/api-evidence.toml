@@ -2745,6 +2745,12 @@ kani = "gdi_font_stand_in"
 domain = "機械に無い名前の代わりの面。全ての lfPitchAndFamily"
 
 [[check]]
+apis = ["gdi32!CreateFontIndirectExW"]
+clauses = []
+kani = "gdi_font_axes"
+domain = "任意の軸の数の受け取り。面の結び方を除く"
+
+[[check]]
 apis = ["gdi32!CreateFontIndirectW"]
 clauses = []
 kani = "gdi_font_padded"
@@ -2769,7 +2775,7 @@ kani = "gdi_display_transitions"
 domain = "ReleaseDC と DeleteDC の、DC の三つの段階の全ての遷移"
 
 [[check]]
-apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA", "gdi32!EnumFontsA"]
+apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA", "gdi32!EnumFontFamiliesW", "gdi32!EnumFontsA", "gdi32!EnumFontsW"]
 clauses = []
 kani = "gdi_font_name_matches"
 domain = "書体の列挙の名前の照合"
@@ -2780,6 +2786,12 @@ clauses = []
 kani = "gdi_wide_name_field"
 test = "sake::guests widefont_matches_japanese_windows"
 domain = "名前の欄の埋め方"
+
+[[check]]
+apis = ["gdi32!ExtTextOutA", "gdi32!ExtTextOutW", "gdi32!TextOutA", "gdi32!TextOutW"]
+clauses = []
+kani = "gdi_spaced_advance"
+domain = "字の幅と文字の間隔から決まる進み"
 
 [[check]]
 apis = ["gdi32!ExtTextOutA", "gdi32!TextOutA"]
@@ -2799,6 +2811,12 @@ kani = "gdi_screen_bits_spare"
 domain = "GetBitmapBits の 32 ビットの並び (青・緑・赤・残した上の 8 ビット)"
 
 [[check]]
+apis = ["gdi32!GetCharABCWidthsA", "gdi32!GetCharABCWidthsFloatA", "gdi32!GetCharABCWidthsFloatW", "gdi32!GetCharABCWidthsW", "gdi32!GetCharWidth32A", "gdi32!GetCharWidth32W", "gdi32!GetCharWidthA", "gdi32!GetCharWidthFloatA", "gdi32!GetCharWidthFloatW", "gdi32!GetCharWidthW"]
+clauses = []
+kani = "gdi_width_ranges"
+domain = "任意の 32 ビットの範囲の両端の受け取りと、DC の無いときのエラー。フォントの幅を除く"
+
+[[check]]
 apis = ["gdi32!GetCharABCWidthsFloatW"]
 clauses = []
 kani = "gdi_glyph_edges"
@@ -2813,9 +2831,21 @@ test = "sake::guests widefont_matches_japanese_windows"
 domain = "32 ビットの全ての画素の数"
 
 [[check]]
+apis = ["gdi32!GetCharABCWidthsI", "gdi32!GetCharWidthI"]
+clauses = []
+kani = "gdi_listed_glyphs"
+domain = "グリフの番号の並び: 任意の初めの番号と何番目か、0 個の答え。フォントの幅を除く"
+
+[[check]]
 apis = ["gdi32!GetCharWidth32A", "gdi32!GetTextExtentPoint32A", "gdi32!GetTextExtentPoint32W", "gdi32!GetTextMetricsA"]
 clauses = []
 kani = "gdi_system_scaled"
+
+[[check]]
+apis = ["gdi32!GetCharWidthFloatA", "gdi32!GetCharWidthFloatW"]
+clauses = []
+kani = "gdi_pixels_as_sixteenth"
+domain = "送り幅を float の 16 分の 1 にする変換"
 
 [[check]]
 apis = ["gdi32!GetDIBColorTable", "gdi32!SetDIBColorTable"]
@@ -2840,6 +2870,24 @@ apis = ["gdi32!GetDeviceCaps"]
 clauses = []
 kani = "gdi_caps_follow_the_screen"
 domain = "画面に付いて動く番号。全ての番号と値。測った表を除く"
+
+[[check]]
+apis = ["gdi32!GetFontData"]
+clauses = []
+kani = "gdi_font_data_share"
+domain = "表の長さ・位置・大きさから決まる書く長さ。フォントの読み方を除く"
+
+[[check]]
+apis = ["gdi32!GetFontUnicodeRanges"]
+clauses = []
+kani = "gdi_glyph_set"
+domain = "GLYPHSET の前の 4 語: 2 つまでの任意の範囲。文字対応表の読み方を除く"
+
+[[check]]
+apis = ["gdi32!GetGlyphIndicesW"]
+clauses = []
+kani = "gdi_told_glyph"
+domain = "字のグリフの番号の答え: 任意の番号と旗。文字対応表の引き方を除く"
 
 [[check]]
 apis = ["gdi32!GetGlyphOutlineA", "gdi32!GetGlyphOutlineW"]
@@ -2957,6 +3005,12 @@ kani = "gdi_scan_nearest"
 domain = "任意の 16 ビットの分子と 8 ビットの分母"
 
 [[check]]
+apis = ["gdi32!GetKerningPairsA", "gdi32!GetKerningPairsW"]
+clauses = []
+kani = "gdi_kerning_room"
+domain = "任意の数と出力先の番地の受け取り。詰め幅の表を除く"
+
+[[check]]
 apis = ["gdi32!GetObjectA"]
 clauses = []
 kani = "gdi_deleted_font_object"
@@ -3005,6 +3059,24 @@ kani = "gdi_device_pixels_spare"
 domain = "装置のビットマップへ描く前の判定: 上の 8 ビットを残したビットマップ (LoadBitmapA の 32 ビット BI_RGB) は KeptSpareBytes で断る"
 
 [[check]]
+apis = ["gdi32!GetTextCharset", "gdi32!GetTextCharsetInfo"]
+clauses = []
+kani = "gdi_font_signature"
+domain = "任意の 90 バイトまでの OS/2 の表から読む印の六つの語。文字集合の選び方を除く"
+
+[[check]]
+apis = ["gdi32!GetTextExtentExPointW", "gdi32!GetTextExtentPoint32W", "gdi32!GetTextExtentPointW"]
+clauses = []
+kani = "gdi_text_steps"
+domain = "字ごとの終わりの幅の足し方"
+
+[[check]]
+apis = ["gdi32!GetTextExtentExPointW"]
+clauses = []
+kani = "gdi_text_fit"
+domain = "3 字までの終わりの幅と最大の幅から決まる収まる数"
+
+[[check]]
 apis = ["gdi32!GetTextExtentPoint32W"]
 clauses = []
 kani = "gdi_system_scaled"
@@ -3015,6 +3087,12 @@ domain = "送り幅の拡大"
 apis = ["gdi32!GetTextFaceA"]
 clauses = []
 kani = "gdi_face_ascii"
+
+[[check]]
+apis = ["gdi32!GetTextFaceW"]
+clauses = []
+kani = "gdi_face_name_ended"
+domain = "任意の 3 単位の名前と置ける数での切り方。名前の決め方を除く"
 
 [[check]]
 apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]

@@ -48,14 +48,16 @@ mod walk;
 mod wide;
 
 pub use self::walk::FontWalk;
-use self::wide::{WideListed, enum_font_families_ex_w};
+use self::wide::{WideFamily, WideListed, enum_font_families_ex_w, enum_font_families_w, enum_fonts_w};
 
 /// 書体の列挙の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 6] = [
     api!(Gdi32, "EnumFontFamiliesA", enum_font_families_a),
     api!(Gdi32, "EnumFontFamiliesExA", enum_font_families_ex_a),
     api!(Gdi32, "EnumFontFamiliesExW", enum_font_families_ex_w),
+    api!(Gdi32, "EnumFontFamiliesW", enum_font_families_w),
     api!(Gdi32, "EnumFontsA", enum_fonts_a),
+    api!(Gdi32, "EnumFontsW", enum_fonts_w),
 ];
 
 const API: &str = "EnumFontFamiliesExA";
@@ -167,6 +169,8 @@ enum Table {
     Families,
     /// EnumFontFamiliesExW の `WIDE_LISTS_932` の、この番号の列挙。
     Wide(usize),
+    /// EnumFontFamiliesW と EnumFontsW の `WIDE_FAMILY_ROWS`。
+    WideFamilies,
 }
 
 /// 名前を欄の大きさまで 0 で埋めたバイト列にして足す。
@@ -241,6 +245,10 @@ fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: FontWalk, las
         }
         Table::Wide(list) => {
             let listed = wide::listed(list, index).ok_or(state("W の書体の表に無い番号"))?;
+            (listed.enum_log_font(), listed.metrics(), listed.kind)
+        }
+        Table::WideFamilies => {
+            let listed = WIDE_FAMILY_ROWS.get(usize::from(index)).ok_or(state("W の家族の表に無い番号"))?;
             (listed.enum_log_font(), listed.metrics(), listed.kind)
         }
         Table::Families => {
