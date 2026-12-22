@@ -27,6 +27,8 @@
 //!   「impossible case reached」で止まった (PR #237 の flux の失敗、shlwapi/url/rules.rs)。位置を進める while で切り出す。
 //! - 文字列の単位の後に、スライスの写しを続けて集める (`scheme.encode_utf16().chain(url.iter().skip(skip).copied())`): 同じ所が
 //!   「cannot infer substitution」で止まった (同じ PR、shlwapi/url.rs)。集めた列に extend_from_slice で足す。
+//! - スライスの繰り返しに、閉包の take_while と閉包の map を続ける (`stages.iter().take_while(|stage| ..).map(|stage| ..)`): projections.rs が
+//!   「impossible case reached」で止まった (初めの無効な段まで、fixed3d/vertex.rs、PR #278)。map_while の一つの閉包にする。
 
 use crate::{Repo, Report};
 
@@ -38,6 +40,9 @@ fn chained(line: &str) -> Option<&'static str> {
     let filtered = [".iter().filter(|(", ".enumerate().filter(|("].iter().find_map(|mark| line.split_once(mark));
     if filtered.is_some_and(|(_, rest)| rest.contains(".map(|(")) {
         return Some("組の形の閉包の filter の後に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
+    }
+    if line.split_once(".iter().take_while(|").is_some_and(|(_, rest)| rest.contains(".map(|")) {
+        return Some("閉包の take_while の後に閉包の map を続けると Flux が ICE で止まる (impossible case reached。map_while の一つの閉包にする)");
     }
     if line.contains(".into_iter().flatten().copied()") {
         return Some("Option の並びを平らにして写すと Flux が ICE で止まる (impossible case reached。if let と for 文で積む)");
@@ -308,6 +313,12 @@ impl Broken {
 }
 ";
 
+const LEADING: &str = "
+fn broken(stages: &[(bool, u32)]) -> u32 {
+    stages.iter().take_while(|stage| stage.0).map(|stage| stage.1).sum()
+}
+";
+
 /// 自己試験: 根の DLL を、組の形の filter と map で選ぶ。
 pub(super) fn selected(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/leave.rs", SELECTED);
@@ -370,9 +381,14 @@ pub(super) fn guarded(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdiplus/paint/mix.rs", GUARDED);
 }
 
+/// 自己試験: 初めの無効な段までを、take_while と map で集める (PR #278 の flux の失敗)。
+pub(super) fn leading(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/fixed3d/vertex.rs", LEADING);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, check};
+    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, LEADING, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -383,7 +399,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED] {
+        for text in [SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED, LEADING] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -395,6 +411,7 @@ mod tests {
         // 文字列を分ける形、終わりの 0 だけを続ける形。
         assert_eq!(count("rest.split_inclusive('\\n')"), 0);
         assert_eq!(count("text.encode_utf16().chain(core::iter::once(0)).collect()"), 0);
+        assert_eq!(count("stages.iter().map_while(|stage| stage.0.then_some(stage.1)).sum()"), 0);
         // 一重の繰り返し、別の関数の繰り返し。
         assert_eq!(count(&NUMBERED.replace("for row in rows {", "if let Some(row) = rows.first() {")), 0);
         assert_eq!(count(&format!("{}{}", "fn before() {\n    for a in b {\n    }\n}\n", NUMBERED.replace("for at in row {", "if let Some(at) = row.first() {"))), 0);

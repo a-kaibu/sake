@@ -474,7 +474,7 @@ impl<'a> Placer<'a> {
     /// - 後: 三つの行列の積と、無い組の読み方を先に決めたもの @test(sake::guests d3d8scene::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Layout, &Space, View, PointRule, &[Stage; _]) -> Self)]
     pub(super) fn new(layout: Layout, space: &'a Space, view: View, points: PointRule, stages: &'a [Stage<'a>; STAGES]) -> Self {
-        let stray = Stray::of(stages.iter().take_while(|stage| stage.is_on()).map(|stage| stage.coordinates), layout.sets);
+        let stray = Stray::of(stages.iter().map_while(|stage| stage.is_on().then_some(stage.coordinates)), layout.sets);
         Placer { layout, space, whole: product(&product(&space.world, &space.view), &space.projection), view, points, stages, stray }
     }
 
