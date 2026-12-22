@@ -1,6 +1,7 @@
 //! ダイアログの規則の証明: 単位から画素、真ん中の置き方、手続きの答えをそのまま返すメッセージ。テンプレートの名前の読み方は template/proofs.rs。
 
-use super::{centered, direct_result, shell_face, to_pixels};
+use super::defdlg::direct_result;
+use super::{centered, shell_face, to_pixels};
 use crate::win::kernel32::muldiv::mul_div;
 use crate::run::CodePage;
 use crate::win::cases::User32Case;

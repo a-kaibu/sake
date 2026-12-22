@@ -19,14 +19,12 @@ use super::super::input::WA_INACTIVE;
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::super::syscolor::{Color, system_color};
 use super::super::{Hwnd, Role};
-use super::{DWLP_DLGPROC, DWLP_MSGRESULT, extra_word, put_word};
+use super::{DM_GETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, extra_word, put_word};
 
 /// WM_ACTIVATE。
 const WM_ACTIVATE: u32 = 0x0006;
 /// WM_CTLCOLORDLG。
 pub(in crate::win::user32) const WM_CTLCOLORDLG: u32 = 0x0136;
-/// DM_GETDEFID。
-pub(super) const DM_GETDEFID: u32 = 0x0400;
 /// DLGWINDOWEXTRA。
 const DLGWINDOWEXTRA: usize = 30;
 
