@@ -322,7 +322,6 @@ cases! {
         WaitableTimerPeriod = "周期のある待機可能タイマ",
         WaitableTimerResume = "省電力から復帰させる待機可能タイマ",
         WaitableTimerRoutine = "完了の手続きのある待機可能タイマ",
-        WaitingConditionVariable = "待つスレッドの列を指す (0 でない) 条件変数",
         WithoutQueryInformation = "PROCESS_QUERY_INFORMATION の無いハンドル",
         WithoutQueryLimitedInformation = "PROCESS_QUERY_LIMITED_INFORMATION の無い自分のプロセスのハンドル",
         Wow64NotProcess = "IsWow64Process に渡したプロセスでないハンドル・無いハンドル",
