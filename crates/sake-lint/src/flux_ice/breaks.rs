@@ -266,7 +266,7 @@ fn filter_then_all(repo: &mut Repo) {
 
 /// 自己試験: 篩型の注釈の参照に寿命を書く (PR #95 の flux の失敗)。
 fn lifetime_in_sig(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32)"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32)"].concat()));
+    repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32"].concat()));
 }
 
 /// 自己試験: SSE の未解釈の関数の値の名前を、閉包の trait object の引数で受け取る。
