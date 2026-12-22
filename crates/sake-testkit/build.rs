@@ -12,7 +12,7 @@ mod literal;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, StackMark};
+use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, Language, LinuxCpu, StackMark};
 
 /// ゲストの一覧の置き場 (guest/ からの名前)。
 const LIST: &str = "guests.toml";
@@ -22,6 +22,28 @@ const LIST: &str = "guests.toml";
 #[serde(deny_unknown_fields)]
 struct List {
     guest: Vec<Guest>,
+}
+
+/// 源の言語の欄。
+#[derive(Clone, Copy, Default, serde::Deserialize)]
+enum Source {
+    #[default]
+    #[serde(rename = "c")]
+    C,
+    #[serde(rename = "c++")]
+    Cxx,
+    #[serde(rename = "c++-asynchronous")]
+    CxxAsynchronous,
+}
+
+impl From<Source> for Language {
+    fn from(source: Source) -> Self {
+        match source {
+            Source::C => Self::C,
+            Source::Cxx => Self::Cxx,
+            Source::CxxAsynchronous => Self::CxxAsynchronous,
+        }
+    }
 }
 
 /// 一つのゲスト。欄の意味は guest/guests.toml の頭に書く。
@@ -40,6 +62,8 @@ struct Guest {
     file: Option<String>,
     #[serde(default = "safeseh_default")]
     safeseh: bool,
+    #[serde(default)]
+    language: Source,
     #[serde(default)]
     gui: bool,
     #[serde(default)]
@@ -183,20 +207,31 @@ const RUNTIMES: [&str; 1] = ["msvcrt"];
 const DLLS: [&str; 27] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35", "d2d1", "dwrite"];
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
-const LINUX_GUESTS: [(&str, &str, StackMark); 13] = [
-    ("echo", "echo", StackMark::Data),
-    ("cat", "cat", StackMark::Data),
-    ("sort", "sort", StackMark::Data),
-    ("stack", "stack", StackMark::Data),
-    ("fault", "fault", StackMark::Data),
-    ("fault", "fault-unmarked", StackMark::Absent),
-    ("transfer", "transfer", StackMark::Data),
-    ("memory", "memory", StackMark::Data),
-    ("memory", "memory-unmarked", StackMark::Absent),
-    ("segment", "segment", StackMark::Data),
-    ("startup", "startup", StackMark::Data),
-    ("signal", "signal", StackMark::Data),
-    ("runtime", "runtime", StackMark::Data),
+const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 24] = [
+    (LinuxCpu::I386, "echo", "echo", StackMark::Data),
+    (LinuxCpu::I386, "cat", "cat", StackMark::Data),
+    (LinuxCpu::I386, "sort", "sort", StackMark::Data),
+    (LinuxCpu::I386, "stack", "stack", StackMark::Data),
+    (LinuxCpu::I386, "fault", "fault", StackMark::Data),
+    (LinuxCpu::I386, "fault", "fault-unmarked", StackMark::Absent),
+    (LinuxCpu::I386, "transfer", "transfer", StackMark::Data),
+    (LinuxCpu::I386, "memory", "memory", StackMark::Data),
+    (LinuxCpu::I386, "memory", "memory-unmarked", StackMark::Absent),
+    (LinuxCpu::I386, "segment", "segment", StackMark::Data),
+    (LinuxCpu::I386, "startup", "startup", StackMark::Data),
+    (LinuxCpu::I386, "signal", "signal", StackMark::Data),
+    (LinuxCpu::I386, "runtime", "runtime", StackMark::Data),
+    (LinuxCpu::Arm64, "echo", "arm64-echo", StackMark::Data),
+    (LinuxCpu::Arm64, "cat", "arm64-cat", StackMark::Data),
+    (LinuxCpu::Arm64, "sort", "arm64-sort", StackMark::Data),
+    (LinuxCpu::Arm64, "stack", "arm64-stack", StackMark::Data),
+    (LinuxCpu::Arm64, "fault", "arm64-fault", StackMark::Data),
+    (LinuxCpu::Arm64, "transfer", "arm64-transfer", StackMark::Data),
+    (LinuxCpu::Arm64, "memory", "arm64-memory", StackMark::Data),
+    (LinuxCpu::Arm64, "startup", "arm64-startup", StackMark::Data),
+    (LinuxCpu::Arm64, "signal", "arm64-signal", StackMark::Data),
+    (LinuxCpu::Arm64, "runtime", "arm64-runtime", StackMark::Data),
+    (LinuxCpu::Arm64, "memory", "arm64-memory-unmarked", StackMark::Absent),
 ];
 
 fn build() -> Result<(), String> {
@@ -214,7 +249,7 @@ fn build() -> Result<(), String> {
         libs.push(lib);
     }
     for name in GUEST_DLLS {
-        let obj = compile(&guest, &out, name)?;
+        let obj = compile(&guest, &out, name, Language::C)?;
         let dll = out.join(format!("{name}.dll"));
         let lib = out.join(format!("{name}.lib"));
         let mut extra = vec![DLL_BASE];
@@ -225,7 +260,7 @@ fn build() -> Result<(), String> {
     let list = read_list(&guest)?;
     sake_guestbuild::each(&list, |entry| {
         let name = entry.name.as_str();
-        let mut objects = vec![compile(&guest, &out, name)?];
+        let mut objects = vec![compile(&guest, &out, name, entry.language.into())?];
         objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
         let exe = out.join(format!("{name}.exe"));
         let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
@@ -235,7 +270,7 @@ fn build() -> Result<(), String> {
         extra.extend(entry.exports.iter().map(String::as_str));
         link_exe(&objects, &libs, &exe, &extra)
     })?;
-    sake_guestbuild::each(&LINUX_GUESTS, |(source, name, mark)| linux_exe(&guest.join("linux"), source, *mark, &out.join(format!("linux-{name}.elf"))))?;
+    sake_guestbuild::each(&LINUX_GUESTS, |(cpu, source, name, mark)| linux_exe(*cpu, &guest.join("linux"), source, *mark, &out.join(format!("linux-{name}.elf"))))?;
     let code = generate(&list, &guest).map_err(|error| format!("guests.rs: {error}"))?;
     let path = out.join("guests.rs");
     std::fs::write(&path, literal::readable(&code)).map_err(|error| format!("{}: {error}", path.display()))?;

@@ -648,12 +648,12 @@ domain = "選んだ論理フォントと測ったフォントの照合"
 
 [[check]]
 apis = [
-    "msacm32!acmDriverClose", "msacm32!acmDriverDetailsA", "msacm32!acmDriverEnum", "msacm32!acmDriverOpen",
-    "msacm32!acmFormatTagDetailsA",
+    "msacm32!acmDriverClose", "msacm32!acmDriverDetailsA", "msacm32!acmDriverDetailsW", "msacm32!acmDriverEnum",
+    "msacm32!acmDriverID", "msacm32!acmDriverOpen", "msacm32!acmFormatTagDetailsA", "msacm32!acmFormatTagDetailsW",
 ]
 clauses = []
 kani = "acm_handle_ordinals"
-domain = "駆動部の番号とハンドルの付け方。説明と形式の表は guest/dxsound.c の縦断試験"
+domain = "駆動部と開いた駆動部と流れのハンドルの付け方。説明と形式の表は guest/dxsound.c の縦断試験"
 
 [[check]]
 apis = [
@@ -2404,6 +2404,27 @@ test = "sake::guests gdipgfx::the_default_host_matches_windows"
 domain = "1/16 画素の位置の全 i32"
 
 [[check]]
+apis = ["gdiplus!GdipMeasureString"]
+clauses = []
+kani = "gdiplus_text_breaks"
+test = "sake::guests gdipbrk::the_default_host_matches_windows"
+domain = "全ての種類の組と、空白の有無 (Kind::splits)"
+
+[[check]]
+apis = ["gdiplus!GdipMeasureString"]
+clauses = []
+kani = "gdiplus_text_rooms"
+test = "sake::guests gdipmeas::the_default_host_matches_windows"
+domain = "幅の全てのビット列と、書体の全ての高さ (Ruler::room)"
+
+[[check]]
+apis = ["gdiplus!GdipMeasureString"]
+clauses = []
+kani = "gdiplus_text_tabs"
+test = "sake::guests gdiplay::the_default_host_matches_windows"
+domain = "二つのタブの位置と最後の間隔と今の位置の、256 までの全ての組 (Tabs::after)"
+
+[[check]]
 apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix", "gdiplus!GdipInvertMatrix", "gdiplus!GdipTransformMatrixPoints", "gdiplus!GdipTransformMatrixPointsI", "gdiplus!GdipVectorTransformMatrixPoints", "gdiplus!GdipVectorTransformMatrixPointsI", "gdiplus!GdipIsMatrixInvertible", "gdiplus!GdipIsMatrixIdentity", "gdiplus!GdipIsMatrixEqual"]
 clauses = []
 kani = "gdiplus_nan_operands"
@@ -3608,6 +3629,16 @@ clauses = []
 kani = "kernelbase_srw_acquire"
 
 [[check]]
+apis = ["kernelbase!CreateTimerQueue", "kernelbase!DeleteTimerQueue", "kernelbase!DeleteTimerQueueEx"]
+clauses = []
+kani = "pool_queue_delete"
+
+[[check]]
+apis = ["kernelbase!CreateTimerQueueTimer", "kernelbase!ChangeTimerQueueTimer", "kernelbase!DeleteTimerQueueTimer"]
+clauses = []
+kani = "pool_timer_life"
+
+[[check]]
 apis = ["kernelbase!EnterCriticalSection"]
 clauses = []
 kani = "kernelbase_critsec_enter"
@@ -3658,6 +3689,16 @@ clauses = []
 kani = "kernelbase_peek_message"
 
 [[check]]
+apis = ["kernelbase!QueueUserWorkItem"]
+clauses = []
+kani = "pool_queue_work"
+
+[[check]]
+apis = ["kernelbase!RegisterWaitForSingleObject", "kernelbase!UnregisterWait", "kernelbase!UnregisterWaitEx"]
+clauses = []
+kani = "pool_wait_life"
+
+[[check]]
 apis = ["kernelbase!ReleaseSRWLockExclusive", "kernelbase!ReleaseSRWLockShared", "sake!RaiseStatus"]
 clauses = []
 kani = "kernelbase_srw_release"
@@ -3703,6 +3744,18 @@ clauses = []
 kani = "kernelbase_condition_wake"
 
 [[check]]
+apis = ["msacm32!acmDriverAddA", "msacm32!acmDriverAddW", "msacm32!acmDriverRemove"]
+clauses = []
+kani = "acm_script_replay"
+domain = "手続きとのやり取りの手順を、覚えた答えで進め直すこと。知らせの順と中身は guest/acmuser.c の縦断試験"
+
+[[check]]
+apis = ["msacm32!acmDriverDetailsA", "msacm32!acmDriverDetailsW"]
+clauses = []
+kani = "acm_details_sizes"
+domain = "説明の構造体の大きさ"
+
+[[check]]
 apis = ["msacm32!acmFormatSuggest", "msacm32!acmStreamOpen"]
 clauses = []
 kani = "acm_adpcm_blocks"
@@ -3715,6 +3768,30 @@ kani = "acm_pcm_shapes"
 domain = "PCM の形式の数の受け取り方"
 
 [[check]]
+apis = ["msacm32!acmFormatSuggest"]
+clauses = []
+kani = "acm_filled_over"
+domain = "続けて聞いた駆動部が書く欄の重なり"
+
+[[check]]
+apis = ["msacm32!acmFormatSuggest"]
+clauses = []
+kani = "acm_law_shapes"
+domain = "G.711 と GSM 6.10 の勧める形式"
+
+[[check]]
+apis = ["msacm32!acmFormatSuggest"]
+clauses = []
+kani = "acm_wish_fits"
+domain = "決めた欄と形式の照合"
+
+[[check]]
+apis = ["msacm32!acmFormatTagDetailsA", "msacm32!acmFormatTagDetailsW"]
+clauses = []
+kani = "acm_tag_queries"
+domain = "形式の種類の聞き方の旗と構造体の大きさ"
+
+[[check]]
 apis = ["msacm32!acmGetVersion"]
 clauses = []
 kani = "acm_version_word"
@@ -3724,13 +3801,13 @@ domain = "版の語の部品"
 apis = ["msacm32!acmMetrics"]
 clauses = []
 kani = "acm_metric_answers"
-domain = "NULL を渡した問いの答え"
+domain = "全ての相手への問いの答え"
 
 [[check]]
 apis = ["msacm32!acmStreamClose", "msacm32!acmStreamPrepareHeader", "msacm32!acmStreamReset", "msacm32!acmStreamUnprepareHeader"]
 clauses = []
 kani = "acm_stream_flags"
-domain = "NULL の流れと旗の答え"
+domain = "開いていない流れと旗の答え"
 
 [[check]]
 apis = ["msacm32!acmStreamConvert", "msacm32!acmStreamUnprepareHeader"]
@@ -3747,8 +3824,26 @@ domain = "ADPCM の標本の収め方"
 [[check]]
 apis = ["msacm32!acmStreamConvert"]
 clauses = []
+kani = "acm_ima_pack"
+domain = "IMA ADPCM の一つの標本の圧縮"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
 kani = "acm_ima_steps"
 domain = "IMA ADPCM の一つの差分"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ms_first_delta"
+domain = "Microsoft ADPCM の実時間でない圧縮の始めの歩幅"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ms_pack"
+domain = "Microsoft ADPCM の一つの標本の圧縮"
 
 [[check]]
 apis = ["msacm32!acmStreamConvert"]
@@ -3775,10 +3870,32 @@ kani = "acm_pcm_room"
 domain = "PCM どうしの変換の、出力先に収まる元のフレーム"
 
 [[check]]
+apis = ["msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_adpcm_prompt"
+domain = "実時間で受け取る周波数"
+
+[[check]]
+apis = ["msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_stream_listeners"
+domain = "知らせの受け手の決め方"
+
+[[check]]
 apis = ["msacm32!acmStreamPrepareHeader", "msacm32!acmStreamSize"]
 clauses = []
 kani = "acm_pcm_sizes"
 domain = "PCM どうしの変換の大きさ"
+
+[[check]]
+apis = ["msvcrt!??1type_info@@UAE@XZ"]
+clauses = []
+kani = "crt_type_info_frees_its_name"
+
+[[check]]
+apis = ["msvcrt!?terminate@@YAXXZ"]
+clauses = []
+kani = "crt_terminate_never_returns"
 
 [[check]]
 apis = ["msvcrt!_CIpow"]
@@ -3787,10 +3904,80 @@ kani = "f80_log_and_exp_never_panic"
 domain = "C の実装が使う x87 の FYL2X・F2XM1 の sake-cpu の実装が全ての値で止まらないこと (級数と log2 は本物の範囲の任意の値)。特別な値の規則と値は guest/floatlib.c の縦断試験。"
 
 [[check]]
+apis = ["msvcrt!_CxxThrowException"]
+clauses = []
+kani = "crt_cxx_throw_raises"
+
+[[check]]
+apis = ["msvcrt!_XcptFilter"]
+clauses = []
+kani = "crt_xcpt_filter_signals"
+
+[[check]]
+apis = ["msvcrt!__CxxFrameHandler"]
+clauses = []
+kani = "crt_cxx_destroys_thrown"
+
+[[check]]
+apis = ["msvcrt!__CxxFrameHandler"]
+clauses = []
+kani = "crt_cxx_selects_the_first_catch"
+
+[[check]]
+apis = ["msvcrt!__CxxFrameHandler"]
+clauses = []
+kani = "crt_cxx_unwinds_states"
+
+[[check]]
+apis = ["msvcrt!__dllonexit"]
+clauses = []
+kani = "crt_dllonexit_appends"
+
+[[check]]
+apis = ["msvcrt!__p___initenv"]
+clauses = []
+kani = "crt_initenv_place"
+
+[[check]]
 apis = ["msvcrt!_adjust_fdiv"]
 clauses = []
 kani = "f80_div_never_panics"
 domain = "値 0 の印 (DATA) が前提とする、FDIV の誤りの無い x87 の割り算の sake-cpu の実装が全ての値の組で止まらないこと。印の値は guest/floatlib.c の縦断試験。"
+
+[[check]]
+apis = ["msvcrt!_controlfp"]
+clauses = []
+kani = "control_sse_names"
+
+[[check]]
+apis = ["msvcrt!_controlfp"]
+clauses = []
+kani = "control_x87_names"
+
+[[check]]
+apis = ["msvcrt!_except_handler3"]
+clauses = []
+kani = "crt_cxx_destroys_thrown"
+
+[[check]]
+apis = ["msvcrt!_except_handler3"]
+clauses = []
+kani = "crt_except_handler_scopes"
+
+[[check]]
+apis = ["msvcrt!_get_osfhandle"]
+clauses = []
+kani = "crt_osfhandle_reads_the_handle"
+
+[[check]]
+apis = ["msvcrt!_isatty"]
+clauses = []
+kani = "crt_isatty_reads_the_mark"
+
+[[check]]
+apis = ["msvcrt!_purecall"]
+clauses = []
+kani = "crt_purecall_raises"
 
 [[check]]
 apis = ["msvcrt!_read", "kernel32!ReadFile"]
@@ -5651,10 +5838,34 @@ kani = "version_full_size"
 domain = "GetFileVersionInfoSizeA の大きさ"
 
 [[check]]
+apis = ["winmm!mciGetDeviceIDA", "winmm!mciGetDeviceIDW"]
+clauses = []
+kani = "mci_streams"
+domain = "装置の番号と音の流れの対応"
+
+[[check]]
 apis = ["winmm!mciGetErrorStringA"]
 clauses = []
 kani = "mci_error_codes_stay_in_the_table"
 domain = "文を引く番号"
+
+[[check]]
+apis = ["winmm!mciGetErrorStringW"]
+clauses = []
+kani = "wave_text_keeps"
+domain = "入れ物に残す文の長さ"
+
+[[check]]
+apis = ["winmm!mciSendCommandA", "winmm!mciSendCommandW", "winmm!mciSendStringA", "winmm!mciSendStringW"]
+clauses = []
+kani = "mci_positions"
+domain = "位置と長さの単位の変換"
+
+[[check]]
+apis = ["winmm!mciSendCommandA", "winmm!mciSendCommandW", "winmm!mciSendStringA", "winmm!mciSendStringW"]
+clauses = []
+kani = "mci_wave_position"
+domain = "鳴っている間の位置"
 
 [[check]]
 apis = ["winmm!mciSendCommandA"]
@@ -5777,6 +5988,36 @@ kani = "winmm_mmio_memory_write"
 apis = ["winmm!mmioWrite"]
 clauses = []
 kani = "winmm_mmio_write_copies"
+
+[[check]]
+apis = ["winmm!waveOutGetDevCapsA", "winmm!waveOutGetDevCapsW"]
+clauses = []
+kani = "wave_caps_sizes"
+domain = "説明の構造体の大きさと入れ物の扱い"
+
+[[check]]
+apis = ["winmm!waveOutGetErrorTextA", "winmm!waveOutGetErrorTextW"]
+clauses = []
+kani = "wave_text_keeps"
+domain = "写す文の長さ"
+
+[[check]]
+apis = ["winmm!waveOutGetID", "winmm!waveOutOpen"]
+clauses = []
+kani = "wave_routes"
+domain = "装置の番号と音を出す先"
+
+[[check]]
+apis = ["winmm!waveOutGetVolume", "winmm!waveOutSetVolume", "winmm!mixerSetControlDetails", "winmm!mixerGetControlDetailsA"]
+clauses = []
+kani = "wave_volume_words"
+domain = "音の大きさの語とミキサーの値"
+
+[[check]]
+apis = ["winmm!waveOutMessage"]
+clauses = []
+kani = "wave_messages"
+domain = "メッセージごとの答え"
 
 [[check]]
 apis = ["ws2_32!WSASetLastError"]

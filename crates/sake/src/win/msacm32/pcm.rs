@@ -225,6 +225,20 @@ pub(super) fn push(out: &mut Vec<u8>, bits: Bits, level: i16) {
     }
 }
 
+/// 標本の並び `bytes` の高さ。
+///
+/// # 契約
+/// - 後: 頭から順の標本の高さ。端数のバイトは使わない @test(sake::guests acmpack::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 並びはどの長さでも (全ての標本だけを読む)
+#[flux_rs::spec(fn(Bits, &[u8]) -> Vec<i16>)]
+pub(super) fn heights(bits: Bits, bytes: &[u8]) -> Vec<i16> {
+    match bits {
+        Bits::Eight => bytes.iter().map(|&value| raised(value)).collect(),
+        Bits::Sixteen => bytes.as_chunks::<2>().0.iter().map(|&pair| i16::from_le_bytes(pair)).collect(),
+    }
+}
+
 /// 変換した結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Converted {

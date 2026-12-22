@@ -123,6 +123,8 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 組を返す条件の枝の合流 (`if let Some((next, end)) = ..` の中で更に `if let` を重ね、組の `Option` を枝ごとに変える — `error jumping to join point`。連鎖を条件だけに直しても、入れ子の `if` に分けても同じ) | 判定を一つの小さい関数に閉じる (`fn fits_in(..) -> Option<(..)>` — 検査は関数ごとなので、合流を関数の中に隔離する) |
 | 注釈の受け手に `mut self` (構文の誤り) | `Self` と書く (`&self` は `&Self`、`&mut self` は `&mut Self`) |
 | `match` の腕が一方は `get(..).unwrap_or(x)` の連鎖、一方は裸の値 (`error jumping to join point` — 腕ごとに違う篩型の合流を組めない) | 腕を無くして一本の連鎖にする: 分岐の中身を `map_or` で先に計算し、`get(..).unwrap_or(..)` は一回だけ書く |
+| 借りた引数を取り、`impl Iterator` を返す関数の注釈の戻り値を `_` にする (`#[flux_rs::spec(fn(&Outline) -> _)]` — struct_compat.rs の index out of bounds) | 写せる値は値で渡す (`fn(Outline) -> _`) (lint flux-ice) |
+| `Vec::extend` に閉包の `filter` の繰り返しを渡す (`roots.extend(regs.into_iter().filter(\|value\| ..))` — projections.rs の impossible case reached) | `for` 文で `push` する (lint flux-ice) |
 | CPU の種類を決めた所 (`Block<X86>`) で、種類ごとの型の欄を直に読むか書く (`step.after.flags`・`builder.effects.push(..)` — `implicit downcast of non-struct: Alias`・`incompatible base types: .. as Isa>::State`) | 種類を総称の引数にした関数を通す (`step.after().flags`・`builder.effect(..)`)。関数の戻り値の型は Flux が実際の型に直す |
 | 参照を受け取って `impl Iterator` を返す関数の注釈で、戻り値を `_` と書く (`fn(&Self) -> _` — struct_compat.rs の index out of bounds。参照を受け取らなければ通る) | スライスか集めた `Vec` を返す (lint flux-ice) |
 | for の中で `&mut` で貸した変数を、後の `if let` の中で欄へ移す (`error jumping to join point`) | `Option::take` で先に取り出し、貸した後で条件なしに戻す (lint flux-ice) |

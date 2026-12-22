@@ -13,6 +13,8 @@
 # - codepage: sake (実ホスト) を動かす ANSI コードページ (既定は CI の Windows の 1252。cargo test が golden と比べる実行と同じ)。
 # - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
+# - language: 源の言語。"c" (既定)、"c++" (例外は throw だけが起こすと見る。cl.exe の /EHsc)、"c++-asynchronous" (CPU の例外なども
+#   catch (...) で受ける。/EHa)。
 # - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、
 #   前面の列が実行ごとに変わる)。
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
@@ -444,6 +446,30 @@ codepage = 1252
 [[guest]]
 name = "gdiplist"
 about = "機械の書体の族の名前と寸法、別名、LOGFONT の選ぶ書体を列挙するゲスト (`guest/gdiplist.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipbrk"
+about = "GDI+ の文章の折り返しの、字の種類と、種類の組の間で折り返せるかを測るゲスト (`guest/gdipbrk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiplay"
+about = "GDI+ の文章の割り付け (折り返し・削り方・行の数・タブ・アクセス キーの印) の格子のゲスト (`guest/gdiplay.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmeas"
+about = "GdipMeasureString の引数・旗・書式・長方形の端の値と、MS ゴシックの文章のゲスト (`guest/gdipmeas.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipsize"
+about = "GdipMeasureString の答えの数を、書体の寸法・大きさ・単位・倍率の組で測るゲスト (`guest/gdipsize.c`)。"
 golden = true
 codepage = 1252
 
@@ -912,6 +938,12 @@ codepage = 1252
 [[guest]]
 name = "folders"
 about = "ディレクトリを作る・消すとファイルを消す縦断シナリオのゲスト (`guest/folders.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "waveinfo"
+about = "waveOut の装置の説明・音量・番号・メッセージの縦断シナリオのゲスト (`guest/waveinfo.c`)。"
 golden = true
 codepage = 1252
 
@@ -3855,6 +3887,12 @@ own = true
 measured_only = true
 
 [[guest]]
+name = "mciwave"
+about = "MCI で WAVE のファイルを開いて鳴らす文字列と構造体の命令、位置と単位、知らせのゲスト (`guest/mciwave.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "mcistop"
 about = "MCI の mpegvideo を途中で止める・続ける・やり直す・閉じるときの答えと最後のエラー、状態の値、知らせの種類と順のゲスト (`guest/mcistop.c`)。"
 golden = true
@@ -4285,6 +4323,26 @@ golden = true
 [[guest]]
 name = "acmadpcm"
 about = "IMA と Microsoft の ADPCM の復号と、開ける形式を測るゲスト (`guest/acmadpcm.c`)。"
+golden = true
+
+[[guest]]
+name = "acmadmin"
+about = "音の圧縮の駆動部の管理 (acmDriverID・acmDriverDetailsW・acmFormatTagDetailsA/W・駆動部を決めた流れと勧め) を測るゲスト (`guest/acmadmin.c`)。"
+golden = true
+
+[[guest]]
+name = "acmedge"
+about = "音の圧縮の駆動部の管理 (acmDriverID・acmDriverDetailsW・acmFormatTagDetailsA/W・駆動部を決めた流れと勧め) を測るゲスト (`guest/acmedge.c`)。"
+golden = true
+
+[[guest]]
+name = "acmmode"
+about = "音の圧縮の流れを、頭を用意したまま閉じる答えと、実時間でない変換を許す印で開いた答えを測るゲスト (`guest/acmmode.c`)。"
+golden = true
+
+[[guest]]
+name = "acmpack"
+about = "IMA と Microsoft の ADPCM への圧縮と、8 ビットへの復号を測るゲスト (`guest/acmpack.c`)。"
 golden = true
 
 [[guest]]
@@ -4775,3 +4833,58 @@ name = "restyle"
 about = "見えるウィンドウの様式から WS_VISIBLE を外して隠し、置き直して見せ直すゲスト (`guest/restyle.c`、体験版 9e38)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "pool"
+about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.c`): QueueUserWorkItem、タイマーの列、待ちの登録 (RegisterWaitForSingleObject) の、動くスレッド・引数・消し方・最後のエラー。"
+golden = true
+
+[[guest]]
+name = "acmleft"
+about = "音の形式の勧め (`acmFormatSuggest`) が、駆動部・元の形式・求めの組ごとに答えるものと、断るまでに書く欄を測るゲスト (`guest/acmleft.c`)。"
+golden = true
+
+[[guest]]
+name = "acmrates"
+about = "ADPCM の駆動部が受ける周波数とブロックの大きさと 1 秒のバイト数を測るゲスト (`guest/acmrates.c`)。"
+golden = true
+
+[[guest]]
+name = "acmuser"
+about = "アプリが手続きで足した音の圧縮の駆動部 (acmDriverAddA/W・acmDriverRemove) に届くメッセージの順と中身、関数の答えを測るゲスト (`guest/acmuser.c`)。"
+golden = true
+
+[[guest]]
+name = "crtexcept"
+about = "C のランタイムの __try と起動の部品 (_except_handler3・_XcptFilter・__dllonexit・__p___initenv・_controlfp・_isatty・_get_osfhandle) の縦断シナリオのゲスト (`guest/crtexcept.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "cxx"
+about = "C++ の例外の縦断シナリオのゲスト (`guest/cxx.c`)。"
+golden = true
+safeseh = false
+language = "c++"
+
+[[guest]]
+name = "cxxasync"
+about = "CPU の例外も catch (...) で受ける C++ の縦断シナリオのゲスト (`guest/cxxasync.c`)。"
+golden = true
+safeseh = false
+language = "c++-asynchronous"
+
+[[guest]]
+name = "cxxescape"
+about = "後始末から漏れた C++ の例外が terminate で終わる縦断シナリオのゲスト (`guest/cxxescape.c`)。"
+golden = true
+safeseh = false
+language = "c++"
+exit = 3
+stderr = true
+
+[[guest]]
+name = "purecall"
+about = "純粋仮想関数の呼び出しの例外の縦断シナリオのゲスト (`guest/purecall.c`)。"
+golden = true
+safeseh = false

@@ -29,6 +29,7 @@ compat-titles	意味
 contracts	方針	全ての関数に契約
 cpu-approximation	番人	d3dx9 の計算の近似は型 Single の reciprocal・reciprocal_root だけが行う。答えの語を golden に書くかはゲストの C のソースの話で、Rust の型では表せない
 crt-extended	意味	
+crt-handlers	意味	
 crt-ledger	意味	
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 d3d9-rows	意味	
@@ -113,6 +114,7 @@ proofs-vtables	意味
 query-scan	意味	
 quiet-ended	意味	
 real-only	番人	GDI+ と Direct2D の数の型 Real。規則は real.rs の外で f32・f64 の四則に戻すことを止める
+region-one-exit	意味	
 replay-complete	意味	
 required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	
