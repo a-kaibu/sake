@@ -331,7 +331,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     // 矩形の間は描かれない)。
     let update = core::mem::take(&mut window.update);
     let erase = window.erase;
-    let unframed = core::mem::take(&mut window.unframed);
+    let unframed = window.border.painted();
     let rect = update.bounds().map_or(Rect::default(), |area| {
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }

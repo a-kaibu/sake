@@ -140,13 +140,11 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
     let (rect, client, menu) = (window.window, window.client, super::init::has_row(ctx.dll(), window));
     // WM_NCCALCSIZE の前 (WM_NCCREATE の中) に枠を変えると、題名の欄の枠の用意が初めに最後のエラーを 0 にする
     // (Windows 実機 guest/vclform.golden の nccreate.setmenu)。
-    let prepares = captioned(window.style) && !window.frame_prepared;
+    let titled = captioned(window.style);
     // 題名の欄の無いウィンドウは、アイコンも最後のエラーも変えない (Windows 実機 guest/ownedpop.golden の pos.top)。
-    let asks = if captioned(window.style) { super::super::caption::ask_icons_once(ctx.dll_mut(), hwnd) } else { super::super::caption::IconsAsked::default() };
+    let asks = if titled { super::super::caption::ask_icons_once(ctx.dll_mut(), hwnd) } else { super::super::caption::IconsAsked::default() };
     ctx.dll_mut().placing.insert(hwnd, rect);
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
-        window.frame_prepared = true;
-    }
+    let prepares = ctx.dll_mut().windows.get_mut(&hwnd).is_some_and(|window| window.border.prepare()) && titled;
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     let Reframe { requested, after, calc, placed, cleared } = reframe;
     let mut steps = Vec::new();

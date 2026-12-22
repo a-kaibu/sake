@@ -329,7 +329,7 @@ fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, cl
 pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     // 呼ばれた時点のウィンドウの値 (面の画素は複製しない)。
-    let Some((atom, erase, unframed, frame, client_rect)) = ctx.dll().window(hwnd).map(|window| (window.atom, window.erase, window.unframed, window.window, window.client)) else {
+    let Some((atom, erase, unframed, frame, client_rect)) = ctx.dll().window(hwnd).map(|window| (window.atom, window.erase, window.border == super::Border::Unpainted, window.window, window.client)) else {
         return Ok(Reply::Return(0));
     };
     let handle = Hwnd(hwnd);
@@ -602,11 +602,8 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
     // 題名の欄のあるウィンドウの wParam 0 の既定の処理は、初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden の
     // second・menuicon.golden の w2〜w5: スレッドに他のウィンドウがあるときの作成)。
     // その前に WM_NCCREATE の中の SetMenu が枠を変えていれば変えない (guest/vclform.golden)。
-    let prepares = wparam == 0 && captioned && !window.frame_prepared;
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
-        window.frame_prepared = true;
-    }
-    if prepares {
+    let first = ctx.dll_mut().windows.get_mut(&hwnd).is_some_and(|window| window.border.prepare());
+    if first && wparam == 0 && captioned {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     let rect = match ctx.read_or_raise::<super::Rect>(Va::new(lparam))? {

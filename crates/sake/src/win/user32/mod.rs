@@ -72,6 +72,7 @@ pub(in crate::win) mod screen;
 pub mod child;
 mod form;
 mod canvas;
+pub(crate) mod border;
 pub(crate) mod caret;
 mod shared;
 mod usage;
@@ -149,6 +150,8 @@ pub struct Class {
 pub use self::family::{Family, Role};
 pub use self::input::pointer::Travel;
 
+pub use self::border::Border;
+
 /// ウィンドウの寿命の段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Life {
@@ -208,15 +211,12 @@ pub struct Window {
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
-    /// 見せてから WM_NCPAINT をまだ送っていない (最初の WM_PAINT の処理が送る。見える親の中で見せた子)。
-    pub unframed: bool,
+    /// 枠の用意の段階。
+    pub border: Border,
     /// 題名の欄のアイコンを WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) で尋ねたか。Windows 実機 guest/dragaccept.golden:
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
     pub caption_icons_asked: bool,
-    /// 題名の欄の枠を用意したか: 初めての WM_NCCALCSIZE の既定の処理か、その前 (WM_NCCREATE の中) の枠の変化 (SetMenu) が、
-    /// 初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden・vclform.golden)。
-    pub frame_prepared: bool,
     /// 最後に入力の焦点を得たとき見えていて、入力文脈の状態の窓を開いたか (開いていなければ、WM_IME_SETCONTEXT の既定の処理は
     /// 得たときも失ったときも知らせない。ウィンドウが自分で処理して既定の処理に渡さなくても開く、guest/input.golden)。
     pub ime_status_open: bool,

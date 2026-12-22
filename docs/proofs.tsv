@@ -379,6 +379,7 @@ user_active_word	1	任意のハンドルと、呼んだスレッドのものか�
 user_animation_shape	1	SPI_GETANIMATION の uiParam と cbSize の答えの形
 user_ansi_class_ex_words	1	全ての 12 語
 user_ansi_class_gate	1	クラスの文字種の 2 通り。A の照会・作成・解除の共通の拒否。名前とアトムからの到達と順序は試験で別に確認。
+user_border_stages	1	Border: 三つの段階の全てからの用意と描いた印の二度ずつ
 user_button_point	1	任意の 32 ビットの引数と大きさ
 user_button_state_bits	1	三つの状態の全ての組
 user_captioned_style	1	全ての 32 ビットの様式
