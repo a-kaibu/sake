@@ -147,6 +147,7 @@ GlobalReAlloc@12
 GlobalSize@4
 GlobalUnlock@4
 HeapAlloc@12
+HeapCompact@8
 HeapCreate@12
 HeapDestroy@4
 HeapFree@12
