@@ -4521,6 +4521,125 @@ unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::No
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
+module = "d3d12"
+name = "D3D12CreateDevice"
+contract = "作れる水準 (0xB000・0xB100・0xC000・0xC100・0x1000・0x100) なら、生きている装置の参照を増やすか新しい装置を作り、IID のポインタを書いて S_OK。0xC200 は DXGI_ERROR_UNSUPPORTED、他の水準は E_INVALIDARG、答えない IID は E_NOINTERFACE で、どれも NULL を書く。NULL の出力先は S_FALSE。最後のエラーは装置が生きていれば 2、作れない水準は一度呼んだ後なら 2、すぐ消えた装置は 158、他は 0。 @test(sake::guests d3d12dev::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::GivenAdapter"]
+verified = ["d3d12dev.golden: device.0x00000000, device.0x00000001, level.0x00000000, level.0x00000003, level.0x00000006, level.0x00000009, level.0x0000000c, level.0x0000000f, level.check.0x00000000, level.check.0x00000003, level.check.0x00000006, level.check.0x00000009, level.check.0x0000000c, level.check.0x0000000f, cold.level.0x00000000, cold.level.0x00000001, cold.check, cold.check.last, cold.iid.0x00000000, cold.iid.0x00000001, cold.step.0x00000000, cold.step.0x00000003, cold.step.0x00000006, cold.step.0x0000000a, cold.step.0x0000000d, cold.step.0x00000010, again.0x00000000, fresh.0x00000000, iid.nobody.0x00000000, iid.object.0x00000000, iid.unknown.0x00000000"]
+
+[[api]]
+module = "d3d12"
+name = "D3D12CreateRootSignatureDeserializer"
+contract = "塊を読み、版 1.0 の記述を返す参照 1 の読み手を書いて S_OK。NULL の出力先と読めない塊は E_INVALIDARG、答えない IID は E_NOINTERFACE で、出力先があれば NULL を書く。最後のエラーは変えない。 @test(sake::guests d3d12back::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::ParametersOutside", "D3d12Case::UnreadableContainer", "D3d12Case::UnreadableDescription"]
+verified = ["d3d12back.golden: back.old, null.old, null.data.0x00000000, null.data.0x00000001, null.data.0x00000002, null.data.0x00000003, null.data.0x00000004, null.data.0x00000005, good.0x00000000, good.0x00000001, good.0x00000002, good.0x00000003, good.0x00000004, good.0x00000005, container.0x00000000 old, container.offset.0x00000006 old, container.parts.0x00000002 old, container.short.0x0000000a old, container.odd.0x00000007 old, container.two.0x00000002 old, part.words.0x00000000 old, part.words.0x00000010 old, part.words.0x00000016 old, part.words.0x0000001d old, part.words.0x00000023 old, part.words.0x0000002a old, part.word.0x00000000 old, part.word.0x00000708 old, part.word.0x00000e03 old, part.word.0x0000140f old, part.word.0x00001b0a old, part.word.0x00002811 old, part.end.0x00000000 old, part.end.0x00000002 old, part.end.0x00000003 old, part.end.0x00000004 old, part.end.0x00000005 old"]
+
+[[api]]
+module = "d3d12"
+name = "D3D12CreateVersionedRootSignatureDeserializer"
+contract = "塊を読み、記述をどの版でも返す参照 1 の読み手を書いて S_OK。失敗は D3D12CreateRootSignatureDeserializer と同じ。最後のエラーは変えない。 @test(sake::guests d3d12back::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::ParametersOutside", "D3d12Case::UnreadableContainer", "D3d12Case::UnreadableDescription"]
+verified = ["d3d12back.golden: back.new, null.new, null.data.0x00000000, null.data.0x00000001, null.data.0x00000002, null.data.0x00000003, null.data.0x00000004, null.data.0x00000005, good.0x00000000, good.0x00000001, good.0x00000002, good.0x00000003, good.0x00000004, good.0x00000005, container.0x00000000 old, container.offset.0x00000006 old, container.parts.0x00000002 old, container.short.0x0000000a old, container.odd.0x00000007 old, container.two.0x00000002 old, part.words.0x00000000 old, part.words.0x00000010 old, part.words.0x00000016 old, part.words.0x0000001d old, part.words.0x00000023 old, part.words.0x0000002a old, part.word.0x00000000 old, part.word.0x00000708 old, part.word.0x00000e03 old, part.word.0x0000140f old, part.word.0x00001b0a old, part.word.0x00002811 old, part.end.0x00000000 old, part.end.0x00000002 old, part.end.0x00000003 old, part.end.0x00000004 old, part.end.0x00000005 old"]
+
+[[api]]
+module = "d3d12"
+name = "D3D12EnableExperimentalFeatures"
+contract = "無い列か D3D12TiledResourceTier4 だけの列なら S_OK、他を含めば E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests d3d12dev::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::ExperimentalConfiguration", "D3d12Case::FeaturesWithDevice"]
+verified = ["d3d12dev.golden: experimental.0x00000000, experimental.0x00000001, experimental.0x00000002, experimental.0x00000003, experimental.none, experimental.models, experimental.nobody, experimental.twice"]
+
+[[api]]
+module = "d3d12"
+name = "D3D12GetDebugInterface"
+contract = "IID を答える検査の層・道具・外れたときの記録の設定の新しいオブジェクトを書いて S_OK。答えが無ければ NULL を書いて E_NOINTERFACE、NULL の出力先は S_FALSE。最後のエラーは変えない。 @test(sake::guests d3d12dev::the_default_host_matches_windows)"
+unsupported = []
+verified = ["d3d12dev.golden: debug, debug.nobody, debug.null, debug.null.nobody, debug.unknown, opened.0x00000000, opened.0x00000104, opened.0x00000208, opened.0x0000030b, opened.0x0000040f, opened.0x00000513"]
+
+[[api]]
+module = "d3d12"
+name = "D3D12GetInterface"
+contract = "クラスの新しいオブジェクトの IID のポインタを書いて S_OK。答えない IID は E_NOINTERFACE で、工場の他は NULL を書く。知らないクラスは出力先に触れず E_NOINTERFACE、知っているクラスの NULL の出力先は S_FALSE。最後のエラーは変えない。 @test(sake::guests d3d12dev::the_default_host_matches_windows)"
+unsupported = []
+verified = ["d3d12dev.golden: interface.0x00000000, interface.0x00000001, interface.0x00000002, interface.0x00000003, interface.0x00000004, interface.0x00000005, opened.0x00000000, opened.0x00000104, opened.0x00000208, opened.0x0000030b, opened.0x0000040f, opened.0x00000513, opened.null.0x00000000, opened.null.0x00000001, opened.null.0x00000002, opened.null.0x00000003, opened.null.0x00000004, opened.null.0x00000005, opened.null.nobody"]
+
+[[api]]
+module = "d3d12"
+name = "D3D12SerializeRootSignature"
+contract = "版 1.0 の記述を検査して塊を書き、S_OK。検査の誤りは文を知らせの出力先に書いて E_INVALIDARG で、塊の出力先に触れない。知らない版は文と E_INVALIDARG。NULL の記述か塊の出力先は何にも触れず E_INVALIDARG。最後のエラーは変えない。 @test(sake::guests d3d12root::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::UnreadableDescription"]
+verified = ["d3d12root.golden: version.old.0x00000000, version.old.0x00000001, version.old.0x00000002, version.old.0x00000003, version.old.0x00000004, version.old.0x00000005, null.old, null.old.blob, null.old.version.0x00000000, null.old.version.0x00000001, null.old.version.0x00000002, null.old.version.0x00000003, descriptor.old.0x00000002.v0x00000001, descriptor.old.0x00000002.v0x00000003, descriptor.old.0x00000003.v0x00000001, descriptor.old.0x00000003.v0x00000003, descriptor.old.0x00000004.v0x00000001, descriptor.old.0x00000004.v0x00000003"]
+
+[[api]]
+module = "d3d12"
+name = "D3D12SerializeVersionedRootSignature"
+contract = "版の付いた記述を検査してその版の塊を書き、S_OK (語の数が 0 の定数は知らせの文も)。検査の誤りは文を、1.1 までの知らない種類のパラメーターは NULL を知らせの出力先に書いて E_INVALIDARG で、塊の出力先に NULL を書く。知らない版は両方に NULL。NULL の記述か塊の出力先は何にも触れず E_INVALIDARG。最後のエラーは変えない。 @test(sake::guests d3d12root::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::UnreadableDescription"]
+verified = ["d3d12root.golden: whole.v0x00000000, whole.0x00000000.v0x00000000, whole.0x00000000.v0x00000001, whole.v0x00000002, whole.v0x00000003, whole.0x00000000.v0x00000003, flags.bit.0x00000000.v0x00000001, flags.bit.0x00000006.v0x00000003, flags.bit.0x0000000c.v0x00000003, flags.bit.0x00000013.v0x00000001, flags.bit.0x00000019.v0x00000001, flags.bit.0x0000001f.v0x00000003, flags.more.0x00000000.v0x00000000, flags.more.0x00000001.v0x00000000, flags.more.0x00000002.v0x00000000, flags.more.0x00000002.v0x00000003, flags.more.0x00000003.v0x00000003, flags.more.0x00000004.v0x00000003, type.0x00000000.v0x00000000, type.0x00000001.v0x00000001, type.0x00000002.v0x00000001, type.0x00000003.v0x00000002, type.0x00000004.v0x00000002, type.0x00000005.v0x00000003, constants.0x00000000.v0x00000000, constants.0x00000001.v0x00000000, constants.0x00000002.v0x00000000, constants.0x00000002.v0x00000003, constants.0x00000003.v0x00000003, constants.0x00000004.v0x00000003, descriptor.0x00000200.v0x00000002, descriptor.0x0000020d.v0x00000002, descriptor.0x00000304.v0x00000002, descriptor.0x00000311.v0x00000002, descriptor.0x00000408.v0x00000002, descriptor.old.0x00000004.v0x00000003, range.type.0x00000000.v0x00000000, range.type.0x00000001.v0x00000001, range.type.0x00000002.v0x00000001, range.type.0x00000003.v0x00000002, range.type.0x00000004.v0x00000002, range.type.0x00000005.v0x00000003, range.count.0x00000000.v0x00000001, range.count.0x00000004.v0x00000001, range.count.0x00000103.v0x00000001, range.count.0x00000201.v0x00000003, range.count.0x00000300.v0x00000003, range.count.0x00000304.v0x00000003, range.offset.0x00000000.v0x00000001, range.offset.0x00000004.v0x00000003, range.offset.0x00000103.v0x00000003, range.offset.0x00000202.v0x00000001, range.offset.0x00000301.v0x00000001, range.offset.0x00000305.v0x00000003, range.flags.0x00000000.v0x00000002, range.flags.0x00000014.v0x00000002, range.flags.0x0000010f.v0x00000002, range.flags.0x00000209.v0x00000002, range.flags.0x00000304.v0x00000002, range.flags.0x00000318.v0x00000002, range.mixed.0x00000000.v0x00000002, range.mixed.0x00000003.v0x00000002, range.mixed.0x00000102.v0x00000002, range.mixed.0x00000201.v0x00000002, range.mixed.0x00000300.v0x00000002, range.mixed.0x00000303.v0x00000002, sampler.filter.0x00000000.v0x00000001, sampler.filter.0x00000000.v0x00000003, sampler.filter.0x00000001.v0x00000001, sampler.filter.0x00000001.v0x00000003, sampler.address.0x00000100.v0x00000001, sampler.address.0x00000104.v0x00000001, sampler.address.0x00000201.v0x00000001, sampler.address.0x00000205.v0x00000003, sampler.address.0x00000302.v0x00000003, sampler.address.0x00000306.v0x00000003, sampler.bias.0x00000000.v0x00000001, sampler.bias.0x00000003.v0x00000003, sampler.bias.0x00000007.v0x00000001, sampler.bias.0x0000000a.v0x00000003, sampler.bias.0x0000000e.v0x00000001, sampler.bias.0x00000011.v0x00000003, sampler.flags.0x00000000.v0x00000003, sampler.flags.0x00000103.v0x00000003, sampler.flags.0x00000301.v0x00000003, sampler.flags.0x00000404.v0x00000003, sampler.flags.0x00000602.v0x00000003, sampler.flags.0x00000705.v0x00000003, overlap.spans.0x00000000.v0x00000002, overlap.spans.0x00000101.v0x00000002, overlap.spans.0x00000202.v0x00000002, overlap.spans.0x00000303.v0x00000002, overlap.spans.0x00000404.v0x00000002, overlap.spans.0x00000505.v0x00000002, overlap.stage.0x00000000.v0x00000002, overlap.stage.0x00000001.v0x00000002, overlap.stage.0x00000003.v0x00000002, overlap.stage.0x00000004.v0x00000002, overlap.stage.0x00000006.v0x00000002, overlap.stage.0x00000007.v0x00000002, overlap.turn.0x00000000.v0x00000002, overlap.turn.0x00000100.v0x00000002, overlap.turn.0x00000200.v0x00000002, overlap.turn.0x00000301.v0x00000002, overlap.turn.0x00000401.v0x00000002, overlap.turn.0x00000501.v0x00000002, warned.type.0x00000000.v0x00000003, version.0x00000000, version.0x00000001, version.0x00000002, version.0x00000003, version.0x00000004, version.0x00000005, null.desc"]
+
+[[api]]
+module = "d3d12"
+name = "ID3D12Device::GetDescriptorHandleIncrementSize"
+contract = "記述子の間隔を返す。資源とサンプラーは 64、描画先は 16、奥行きは 4、知らない種類は 0。 @test(sake::guests d3d12dev::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::NotDirect3dObject"]
+verified = ["d3d12dev.golden: device.increment.0x00000000, device.increment.0x00000001, device.increment.0x00000003, device.increment.0x00000004, device.increment.0x80000000, device.increment.0xffffffff"]
+
+[[api]]
+module = "d3d12"
+name = "ID3D12Device::GetDeviceRemovedReason"
+contract = "S_OK を返す (装置は外れない)。 @test(sake::guests d3d12dev::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::NotDirect3dObject"]
+verified = ["d3d12dev.golden: device.removed"]
+
+[[api]]
+module = "d3d12"
+name = "ID3D12Device::GetNodeCount"
+contract = "1 を返す。 @test(sake::guests d3d12dev::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::NotDirect3dObject"]
+verified = ["d3d12dev.golden: device.nodes"]
+
+[[api]]
+module = "d3d12"
+name = "ID3D12Object::AddRef"
+contract = "オブジェクトの全てのポインタが共にする参照を一つ増やし、増やした後の数を返す。 @test(sake::guests d3d12dev::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::NotDirect3dObject"]
+verified = ["d3d12dev.golden: device.refs, again.refs, again.unknown.refs"]
+
+[[api]]
+module = "d3d12"
+name = "ID3D12Object::QueryInterface"
+contract = "種類ごとの IID なら参照を増やしてポインタを書き S_OK。他は E_NOINTERFACE で、工場の他は NULL を書く。装置の NULL の出力先は E_POINTER。 @test(sake::guests d3d12dev::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::NotDirect3dObject", "D3d12Case::NullInterfaceOut"]
+verified = ["d3d12dev.golden: opened.0x00000000, opened.0x00000104, opened.0x00000208, opened.0x0000030b, opened.0x0000040f, opened.0x00000513, device.query.0x00000000, device.query.0x00000002, device.query.0x00000005, device.query.0x00000007, device.query.0x0000000a, device.query.0x0000000c, device.opened.0x00000000, device.opened.0x00000004, device.opened.0x00000008, device.opened.0x0000000b, device.opened.0x0000000f, device.opened.0x00000013, device.newer.0x00000000, device.newer.0x00000002, device.newer.0x00000003, device.newer.0x00000005, device.newer.0x00000006, device.newer.0x00000008, device.unknown, device.config, device.config.unknown, device.config.null, again.query"]
+
+[[api]]
+module = "d3d12"
+name = "ID3D12Object::Release"
+contract = "参照を一つ減らした残りを返す。0 なら全てのポインタと読み手の記述を空け、装置なら最後のエラーを 158 にする。 @test(sake::guests d3d12dev::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::NotDirect3dObject"]
+verified = ["d3d12dev.golden: device.refs, device.release, device.last, device.last.error, again.release, again.end, again.gone, cold.step.0x00000000, cold.step.0x00000003, cold.step.0x00000006, cold.step.0x0000000a, cold.step.0x0000000d, cold.step.0x00000010"]
+
+[[api]]
+module = "d3d12"
+name = "ID3D12RootSignatureDeserializer::GetRootSignatureDesc"
+contract = "版 1.0 に直した記述の番地を返す (呼ぶ度に同じ)。 @test(sake::guests d3d12back::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::NotDirect3dObject"]
+verified = ["d3d12back.golden: back.old.desc, back.old.same"]
+
+[[api]]
+module = "d3d12"
+name = "ID3D12VersionedRootSignatureDeserializer::GetRootSignatureDescAtVersion"
+contract = "頼まれた版に直した記述の番地を書いて S_OK。知らない版は出力先に触れず E_FAIL。 @test(sake::guests d3d12back::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::NotDirect3dObject"]
+verified = ["d3d12back.golden: back.new.as.0x00000000, back.new.as.0x00000001, back.new.as.0x00000002, back.new.as.0x00000003, back.new.as.0x00000004, upgrade.0x00000000, upgrade.0x00000001, upgrade.0x00000002, upgrade.0x00000003, upgrade.0x00000004, upgrade.0x00000005"]
+
+[[api]]
+module = "d3d12"
+name = "ID3D12VersionedRootSignatureDeserializer::GetUnconvertedRootSignatureDesc"
+contract = "塊の版の記述の番地を返す。 @test(sake::guests d3d12back::the_default_host_matches_windows)"
+unsupported = ["D3d12Case::NotDirect3dObject"]
+verified = ["d3d12back.golden: back.new.version, back.new.desc"]
+
+[[api]]
 module = "d3d8"
 name = "Direct3DCreate8"
 contract = "受ける版なら参照 1 の新しい IDirect3D8、他は NULL。最後のエラーはプロセスの初めの呼び出しで 0 になり、後は変わらない。"
@@ -16755,9 +16874,9 @@ verified = ["sysmisc.golden: fileapis.ansi"]
 [[api]]
 module = "kernel32"
 name = "CancelIo"
-contract = "ファイルのハンドルなら TRUE で、最後のエラーを変えない (読み書きは済むまで待つので、待っている要求は無い)。ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
+contract = "ファイルとパイプの端と NUL のハンドルなら TRUE で、最後のエラーを変えない (読み書きは済むまで待つので、待っている要求は無い)。他のハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::CancelConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
-verified = ["netmisc.golden: cancel.file, cancel.null, cancel.invalid, cancel.event"]
+verified = ["netmisc.golden: cancel.file, cancel.null, cancel.invalid, cancel.event", "pipedup.golden: pipe.read.cancel, pipe.write.cancel, pipe3.broken.cancel, nul.cancel"]
 
 [[api]]
 module = "kernel32"
@@ -16776,9 +16895,9 @@ verified = ["waittimer.golden: cancel_armed, cancel_again, cancel_wait0, cancel_
 [[api]]
 module = "kernel32"
 name = "CloseHandle"
-contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。写像のハンドルを閉じても見え方は残り、最後のハンドルで名前が消える。完了ポートを閉じると、待つスレッドは ERROR_ABANDONED_WAIT_0 で解ける。FILE_FLAG_OVERLAPPED のファイルを閉じても、済んだ読み書きの知らせは完了ポートに残る。"
-unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle"]
-verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close", "sysmisc.golden: close.current_process, close.current_thread", "filemap2.golden: close.first:, close.again:"]
+contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。写像のハンドルを閉じても見え方は残り、最後のハンドルで名前が消える。ファイルを閉じて外れた錠は、待つスレッドに並んだ順に掛ける。パイプの読む端を閉じると中身を捨て、待っている書き込みは空いた分に収まれば済み、収まらなければ ERROR_BROKEN_PIPE になる。完了ポートを閉じると、待つスレッドは ERROR_ABANDONED_WAIT_0 で解ける。FILE_FLAG_OVERLAPPED のファイルを閉じても、済んだ読み書きの知らせは完了ポートに残る。"
+unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::CloseWaitedLock"]
+verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close", "sysmisc.golden: close.current_process, close.current_thread", "filemap2.golden: close.first:, close.again:", "overlap.golden: wait.closing, wait.closed.answer", "pipe.golden: close.woken, noreader.woken", "nuldevice.golden: null.close"]
 
 [[api]]
 module = "kernel32"
@@ -16944,6 +17063,13 @@ verified = ["mutexw.golden: first, again, ansi, owned, null_name"]
 
 [[api]]
 module = "kernel32"
+name = "CreatePipe"
+contract = "名前の無いパイプを作り、読む端と書く端のハンドルを書いて TRUE (最後のエラーは変えない)。置ける量は大きさで、0 なら 4096 バイト。書き込みは全体が置けるか、読まれて置いた量が大きさ以下になるまで待ち、読み出しは中身か相手の端の閉じるのを待つ。"
+unsupported = ["CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne"]
+verified = ["pipe.golden: create, fill 0 by 1, fill 1 by 1, full16, full40, part.write16, pair.write10, big"]
+
+[[api]]
+module = "kernel32"
 name = "CreateProcessA"
 contract = "アプリケーションの名前・セキュリティ・継承・旗・環境・ディレクトリの無い呼び出しで、コマンド行の先頭の語 (引用符の中、または空白までを短い順に) に拡張子が無ければ .exe を足して、区切りの無い名前は実行ファイルのディレクトリ・現在のディレクトリ・system32・System・Windows・PATH の順に探す。見つかれば親の現在のディレクトリと環境を受け継ぐ子のプロセスを起こし、PROCESS_INFORMATION にプロセスとスレッドのハンドルと ID (親と違う) を書いて TRUE、最後のエラーは 0。無ければ FALSE と ERROR_FILE_NOT_FOUND で PROCESS_INFORMATION を書かない。"
 unsupported = ["Kernel32Case::UnmeasuredCreateProcess", "Kernel32Case::NullName", "Kernel32Case::CommandLineTooLong", "Kernel32Case::UnreadableCommandLine", "Kernel32Case::UnreadableStartupInfo", "Kernel32Case::UnmeasuredStartupInfo", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::UnreadableSearchDirectory", "Kernel32Case::EmptyExecutable", "Kernel32Case::UnopenableExecutable", "Kernel32Case::UnwritableProcessInformation", "Kernel32Case::ChildProcessImage", "Kernel32Case::UnpairedSurrogate"]
@@ -17051,9 +17177,9 @@ verified = ["dostime.golden: from.epoch, from.odd, from.now, from.last, from.mon
 [[api]]
 module = "kernel32"
 name = "DuplicateHandle"
-contract = "現在のプロセスのハンドルの指すものの新しいハンドルを書いて TRUE (最後のエラーは変えない)。疑似ハンドルは本物のハンドルになる。DUPLICATE_CLOSE_SOURCE は元を閉じ、受け取り先が NULL なら元を閉じるだけ。無効な元と無効なプロセスは NULL を書いて FALSE と ERROR_INVALID_HANDLE。"
+contract = "現在のプロセスのハンドルの指すものの新しいハンドルを書いて TRUE (最後のエラーは変えない)。疑似ハンドルは本物のハンドルになる。パイプの端の写しは同じ端を指し、全てを閉じるまで相手には開いて見える。DUPLICATE_CLOSE_SOURCE は元を閉じ、受け取り先が NULL なら元を閉じるだけ。無効な元と無効なプロセスは NULL を書いて FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::DuplicateUnmeasuredKind", "Kernel32Case::UnmeasuredDuplicateOptions", "Kernel32Case::DuplicateOtherProcess", "Kernel32Case::UnmeasuredRights"]
-verified = ["dupself.golden: copy.event, copy.semaphore, copy.mutex, copy.file, copy.thread, copy.worker, copy.process, copy.null, copy.closed, copy.event.close, close_only, no.target, bad.process", "dupstd.golden: copy.input, copy.output, copy.error, close.original"]
+verified = ["dupself.golden: copy.event, copy.semaphore, copy.mutex, copy.file, copy.thread, copy.worker, copy.process, copy.null, copy.closed, copy.event.close, close_only, no.target, bad.process", "dupstd.golden: copy.input, copy.output, copy.error, close.original", "pipedup.golden: write.copy, write.one_left, write.by_copy, read.copy, read.by_copy, write.move, write.moved, read.move, read.broken, read2.copy, write2.one_left, write2.none, nul.copy, nul.write"]
 
 [[api]]
 module = "kernel32"
@@ -17240,9 +17366,9 @@ verified = ["fls.golden: set.first, set.freed, set.outside, thread.cleanup, exit
 [[api]]
 module = "kernel32"
 name = "FlushFileBuffers"
-contract = "書けるファイルなら TRUE (書いた中身は WriteFile が終わる前に記憶域へ渡っている)、最後のエラーは変えない。書けないハンドルは ERROR_ACCESS_DENIED、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle", "Kernel32Case::ConcurrentSyncReadWrite"]
-verified = ["filelock.golden: flush.locked, null.flush, bad.flush, event.flush, reader.flush, writer.flush"]
+contract = "書けるファイルなら TRUE (書いた中身は WriteFile が終わる前に記憶域へ渡っている)、最後のエラーは変えない。パイプの書く端は中身が読まれるまで待ち、待つ間に読む端が閉じれば ERROR_BROKEN_PIPE、始めから無ければ TRUE。標準出力と標準エラーは TRUE、NUL は ERROR_INVALID_FUNCTION。書けないハンドルは ERROR_ACCESS_DENIED、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::SocketHandle"]
+verified = ["filelock.golden: flush.locked, null.flush, bad.flush, event.flush, reader.flush, writer.flush", "pipe.golden: flush.reader, flush.noreader, flush.write", "nuldevice.golden: null.flush, pipe.write.flushing, pipe.flushed, flush.waiting, flush.closed", "stdinnul.golden: flush"]
 
 [[api]]
 module = "kernel32"
@@ -17501,37 +17627,37 @@ verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.m
 [[api]]
 module = "kernel32"
 name = "GetFileInformationByHandle"
-contract = "開いているファイルの属性・三つの時刻・ボリュームの番号・長さ・リンクの数・ファイルの番号を書いて TRUE (最後のエラーは変えない)。同じファイルを開いたハンドルは同じ番号。ファイルでないハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+contract = "開いているファイルの属性・三つの時刻・ボリュームの番号・長さ・リンクの数・ファイルの番号を書いて TRUE (最後のエラーは変えない)。同じファイルを開いたハンドルは同じ番号。パイプの端は、属性が FILE_ATTRIBUTE_NORMAL で時刻とボリュームの番号が 0、長さが読む端なら読まれていないバイトの数で書く端なら 0、番号が両方の端で同じ。NUL は FALSE と ERROR_INVALID_FUNCTION。他のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
-verified = ["fileinfo.golden: info.empty, info.written, info.again, info.other, info.readonly, info.event, info.closed, info.invalid, info.null, same.index, same.index.other, same.volume"]
+verified = ["fileinfo.golden: info.empty, info.written, info.again, info.other, info.readonly, info.event, info.closed, info.invalid, info.null, same.index, same.index.other, same.volume", "pipedup.golden: pipe.read.info, pipe.read.fields, pipe2.read.info, pipe2.read.fields, pipe2.write.fields, index.copy_same, index.ends_same, index.pipes_same, nul.info, nul.fields"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileSize"
-contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書く (成功は最後のエラーを変えない)。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。ファイルでないハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
+contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書く (成功は最後のエラーを変えない)。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。パイプの読む端は読まれていないバイトの数、書く端と NUL は 0。他のハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
-verified = ["seek.golden: size.low, size.high, size.error, size.null_high"]
+verified = ["seek.golden: size.low, size.high, size.error, size.null_high", "pipe.golden: size, size.writer", "nuldevice.golden: null.size, pipe.held"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileSizeEx"
-contract = "ファイルの長さを 64 ビットで書いて TRUE を返す (最後のエラーは変えない)。ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
+contract = "ファイルの長さを 64 ビットで書いて TRUE を返す (最後のエラーは変えない)。パイプの読む端は読まれていないバイトの数、書く端と NUL は 0。他のハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
-verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, event.size_ex"]
+verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, event.size_ex", "pipe.golden: sizeex", "nuldevice.golden: null.sizeex"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileTime"
-contract = "開いているファイルの作った時刻・読んだ時刻・書いた時刻を、NULL でない受け取り先へ書いて TRUE (最後のエラーは変えない)。消したか移した名前を 15 秒の中に作り直すと、作った時刻を引き継ぐ。ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
+contract = "開いているファイルの作った時刻・読んだ時刻・書いた時刻を、NULL でない受け取り先へ書いて TRUE (最後のエラーは変えない)。消したか移した名前を 15 秒の中に作り直すと、作った時刻を引き継ぐ。パイプの端の時刻は 0、NUL は FALSE と ERROR_INVALID_PARAMETER。他のハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
-verified = ["filetimes.golden: null.all, null.access, event, event.error, invalid, invalid.error, remake.deleted.number, remake.moved.number, copy.over.number, move.replace.number"]
+verified = ["filetimes.golden: null.all, null.access, event, event.error, invalid, invalid.error, remake.deleted.number, remake.moved.number, copy.over.number, move.replace.number", "pipedup.golden: pipe.read.time, pipe.read.times, pipe.write.time, nul.time, nul.times"]
 
 [[api]]
 module = "kernel32"
 name = "GetFileType"
-contract = "ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE を返す (ホストが受け取る流れで、端末ではない)。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
+contract = "ファイルは FILE_TYPE_DISK、NUL (渡されなかった標準入力) は FILE_TYPE_CHAR、パイプの端と標準出力と標準エラーは FILE_TYPE_PIPE を返す (ホストが受け取る流れで、端末ではない)。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
-verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid, type.invalid.error"]
+verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid, type.invalid.error", "pipe.golden: type.read, type.write", "stdinpipe.golden: type", "stdinnul.golden: type"]
 
 [[api]]
 module = "kernel32"
@@ -17803,9 +17929,9 @@ verified = ["modules.golden: startupw.error, startupw.cb, startupw.desktop_widen
 [[api]]
 module = "kernel32"
 name = "GetStdHandle"
-contract = "STD_INPUT_HANDLE・STD_OUTPUT_HANDLE・STD_ERROR_HANDLE はコンソールのハンドルを返す。他の値は INVALID_HANDLE_VALUE と ERROR_INVALID_HANDLE。"
+contract = "STD_INPUT_HANDLE・STD_OUTPUT_HANDLE・STD_ERROR_HANDLE は標準のハンドル (SetStdHandle の値、渡されなかった標準入力は NUL) を返す。他の値は INVALID_HANDLE_VALUE と ERROR_INVALID_HANDLE。"
 unsupported = []
-verified = ["headless.golden: (出力の全て)"]
+verified = ["headless.golden: (出力の全て)", "pipe.golden: std.set, std.garbage, std.null"]
 
 [[api]]
 module = "kernel32"
@@ -18305,7 +18431,7 @@ module = "kernel32"
 name = "LoadLibraryA"
 contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。最後のエラーは、一緒に読み込まれる DLL の初期化が残す値で、先に読み込まれている DLL で変わる。もう読み込まれていれば変えない)、どれでもなければ、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。他の成功は最後のエラーを変えない。C:\\Windows\\system32\\<名前> (区切りは \\ か /、大文字と小文字は問わない) の完全な名前は名前だけのときと同じ DLL とハンドルで、初めてなら覚えるパスは渡した綴り (/ は \\) にし、最後のエラーは version.dll では変えず user32.dll では ERROR_SXS_KEY_NOT_FOUND にする。読み込んであれば変えない。riched32.dll は読み込みの数を数え、一緒に読み込まれる DLL (riched20・usp10・msls31 など、import の組ごとに測った組) も数える。測った組の無い import の組では止める。パスを含む名前は (相対の名前は現在のディレクトリから、拡張子が無ければ .DLL を補い) そのファイルを読み、同じファイルを読み込んであれば数を一つ増やしてその基底。import する DLL を実行ファイルのディレクトリ、OS のディレクトリ、現在のディレクトリ、PATH の順に探し、依存の先から DllMain (DLL_PROCESS_ATTACH、三つ目の引数は NULL) を呼ぶ。最後のエラーは DllMain の残したもの。ファイルか依存の DLL が無ければ NULL と ERROR_MOD_NOT_FOUND、イメージでなければ ERROR_BAD_EXE_FORMAT、DllMain が FALSE なら外して ERROR_DLL_INIT_FAILED。他のスレッドの DllMain の途中なら終わるまで待つ。d3dx9_35.dll と d3dx9_43.dll は user32 と gdi32 も読み込んで放さない。d3dx9_43・msdmo・ksuser・ksproxy.ax・olepro32 は名前で読み込めるだけの表の DLL で、名前は GetProcAddress が呼ばれたら止まる入口を返す。"
 unsupported = ["Kernel32Case::RuntimeAfterHandle", "Kernel32Case::ModuleSetUnmeasured", "Kernel32Case::NullName", "Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::ServedDllByFullName", "Kernel32Case::LoadCountOverflow", "Kernel32Case::UnservedSystemDll", "Kernel32Case::ClassDllUnmeasuredImports", "Kernel32Case::UnloadedApisetHost", "Kernel32Case::SameNameOtherFile", "Kernel32Case::UnopenableLibrary", "Kernel32Case::ImportCycle"]
-verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load", "loadfull.golden: load.version_full, load.version_again, load.version_bare, load.version_forward, load.user32_full, load.missing_full", "richedit.golden: load.riched32", "richctl.golden: load.riched32", "apisetcom.golden: same_combase, same_ole32", "loadplug.golden: plain.missing_dependency, plain.top, bare, bare_base, relative, noext, slash", "wtsnotif.golden: load, load.error", "loadpairs.golden: none, advapi32.dll, combase.dll, winmm.dll", "loaddx43.golden: load, user32, gdi32, again, other_version", "loaddx43u.golden: load, again, other_version", "loaddx35.golden: load, user32, gdi32, again, other_version", "loaddx35u.golden: load, again, other_version", "loaddmo.golden: Msdmo.dll.load, Msdmo.dll.load.lower, Msdmo.dll.load.again, Ksuser.dll.load, Ksproxy.ax.load, Ksproxy.ax.load.again"]
+verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load", "loadfull.golden: load.version_full, load.version_again, load.version_bare, load.version_forward, load.user32_full, load.missing_full", "richedit.golden: load.riched32", "richctl.golden: load.riched32", "apisetcom.golden: same_combase, same_ole32", "loadplug.golden: plain.missing_dependency, plain.top, bare, bare_base, relative, noext, slash", "wtsnotif.golden: load, load.error", "loadpairs.golden: none, advapi32.dll, combase.dll, winmm.dll", "loaddx43.golden: load, user32, gdi32, again, other_version", "loaddx43u.golden: load, again, other_version", "loaddx35.golden: load, user32, gdi32, again, other_version", "loaddx35u.golden: load, again, other_version", "loaddmo.golden: Msdmo.dll.load, Msdmo.dll.load.lower, Msdmo.dll.load.again, Ksuser.dll.load, Ksproxy.ax.load, Ksproxy.ax.load.again", "loadd3d12.golden: load, user32, gdi32, again, other_version", "loadd3d12u.golden: load, again, other_version"]
 
 [[api]]
 module = "kernel32"
@@ -18401,9 +18527,16 @@ verified = ["globalmem.golden: local.fixed.unlock, fixed.local_unlock, local.mov
 [[api]]
 module = "kernel32"
 name = "LockFile"
-contract = "ファイルの範囲 (64 ビットの位置と長さ、終わりより後ろでもよい) に錠を掛けて TRUE、最後のエラーは変えない。同じハンドルのものでも錠とぶつかれば ERROR_LOCK_VIOLATION、64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE。長さ 0 の錠は他の範囲の内側にあるときだけぶつかる。錠はハンドルを閉じるまで残り、他のハンドルの ReadFile・WriteFile を拒む。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle", "Kernel32Case::ConcurrentSyncReadWrite"]
-verified = ["filelock.golden: lock.a, lock.a.again, lock.a.inside, lock.b.over, lock.b.next, zero.a, zero.b.around, edge.b.before, edge.b.after, edge.b.same, inner.b.start, inner.b.middle, inner.b.end, top.a, end.a, far.a, whole.a, last.a, wrap.a, null, bad, event, reader, writer, null.wrap, truncate.b, close.b"]
+contract = "ファイルの範囲 (64 ビットの位置と長さ、終わりより後ろでもよい) に錠を掛けて TRUE、最後のエラーは変えない。同じハンドルのものでも錠とぶつかれば ERROR_LOCK_VIOLATION、64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、NUL は何もせずに TRUE、パイプは ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE で FALSE。長さ 0 の錠は他の範囲の内側にあるときだけぶつかる。錠はハンドルを閉じるまで残り、他のハンドルの ReadFile・WriteFile を拒む。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::SocketHandle"]
+verified = ["filelock.golden: lock.a, lock.a.again, lock.a.inside, lock.b.over, lock.b.next, zero.a, zero.b.around, edge.b.before, edge.b.after, edge.b.same, inner.b.start, inner.b.middle, inner.b.end, top.a, end.a, far.a, whole.a, last.a, wrap.a, null, bad, event, reader, writer, null.wrap, truncate.b, close.b", "pipe.golden: lock", "nuldevice.golden: null.lock, null.lock.over, pipe.lock"]
+
+[[api]]
+module = "kernel32"
+name = "LockFileEx"
+contract = "OVERLAPPED の位置からの範囲に、旗の選ぶ共有か排他の錠を掛けて TRUE。共有の錠は誰の書き込みも、排他の錠は他のハンドルの読み書きを拒む。ぶつかれば、すぐに失敗する旗があれば ERROR_LOCK_VIOLATION で FALSE、無ければ外れるまで待ち、並んだ順に掛かる。64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、予約の引数が 0 でなければ ERROR_INVALID_PARAMETER。済めば OVERLAPPED に結果を書いてイベントをシグナルにする。イベントでないイベントのハンドルは無いのと同じ。NUL は何もせずに TRUE、パイプは ERROR_INVALID_FUNCTION、ファイルでないハンドルは ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::AsyncLock", "CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ConcurrentSyncReadWrite"]
+verified = ["overlap.golden: lock.reserved.null, lock.reserved.range, lock.range, lock.null, lock.event, both.exclusive, both.shared, both.exclusive.again, own.shared, own.upgrade, wait.exclusive, wait.woken.answer, wait.shared, wait.passing", "overlapedge.golden: lock.refused, lock.badevent, lock.missing, lock.wrongevent, lock.unset, lock.unset.refused, lock.unset.range", "nuldevice.golden: null.lockex, pipe.lockex"]
 
 [[api]]
 module = "kernel32"
@@ -18493,16 +18626,30 @@ verified = ["searchname.golden: need"]
 [[api]]
 module = "kernel32"
 name = "OpenEventA"
-contract = "EVENT_ALL_ACCESS で、名前のイベント (別のプロセスが作ったものも) の新しいハンドルを返し、最後のエラーは変えない。無い名前は NULL と ERROR_FILE_NOT_FOUND (OpenSemaphoreA と同じ)。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::UnmeasuredOpenName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
-verified = ["childproc.golden: proc.0x00000001"]
+contract = "EVENT_ALL_ACCESS で、名前のイベント (別のプロセスが作ったものも) の新しいハンドルを返し、最後のエラーは変えない。無い名前は NULL と ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE (OpenSemaphoreA と同じ)。"
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
+verified = ["childproc.golden: proc.0x00000001", "openw.golden: event.null, event.empty, event.kind"]
+
+[[api]]
+module = "kernel32"
+name = "OpenEventW"
+contract = "名前が UTF-16 の OpenEventA (同じ名前は同じイベント)。"
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
+verified = ["openw.golden: event.missing, event.open, event.same, event.null, event.empty, event.case, event.local, event.kind, event.semaphore, event.mutex"]
 
 [[api]]
 module = "kernel32"
 name = "OpenFileMappingA"
-contract = "名前の写像の新しいハンドルを返し、最後のエラーは変えない。FILE_MAP_ALL_ACCESS のハンドルはどの見え方も、FILE_MAP_READ と FILE_MAP_COPY のハンドルは読む見え方と書くまで共有の見え方だけ、FILE_MAP_WRITE のハンドルは読み書きの見え方だけ、FILE_MAP_READ | FILE_MAP_WRITE のハンドルはその三つを許す。他のプロセスの作った写像も開け、写像はどのプロセスのハンドルも見え方も無くなるまで生きる。名前が NULL なら ERROR_INVALID_PARAMETER、無い名前 (最後のハンドルが閉じた名前も) は ERROR_FILE_NOT_FOUND、イベント・mutex・セマフォの名前は ERROR_INVALID_HANDLE で NULL。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritedMapping", "Kernel32Case::EmptyMappingName"]
+contract = "名前の写像の新しいハンドルを返し、最後のエラーは変えない。FILE_MAP_ALL_ACCESS のハンドルはどの見え方も、FILE_MAP_READ と FILE_MAP_COPY のハンドルは読む見え方と書くまで共有の見え方だけ、FILE_MAP_WRITE のハンドルは読み書きの見え方だけ、FILE_MAP_READ | FILE_MAP_WRITE のハンドルはその三つを許す。他のプロセスの作った写像も開け、写像はどのプロセスのハンドルも見え方も無くなるまで生きる。名前が NULL なら ERROR_INVALID_PARAMETER、無い名前 (最後のハンドルが閉じた名前も) は ERROR_FILE_NOT_FOUND、空の名前とイベント・mutex・セマフォの名前は ERROR_INVALID_HANDLE で NULL。"
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritedMapping"]
 verified = ["sharemap.golden: open.write:, open.read_write:, kept.open:, kept.gone:, view.child_alive:, view.open:, parent.held_by_child:, parent.open:", "filemap.golden: named.open.ok, named.gone.ok, named.open_event.ok, named.open_null.ok", "filemap2.golden: open.read.ok, open.copy.ok, views_only.open.ok, unmapped.open.ok"]
+
+[[api]]
+module = "kernel32"
+name = "OpenFileMappingW"
+contract = "名前が UTF-16 の OpenFileMappingA (同じ名前は同じ写像)。"
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritedMapping", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
+verified = ["openw.golden: section.kind, section.missing, section.open, section.null, section.empty, section.shared, section.refused, section.semaphore, section.mutex"]
 
 [[api]]
 module = "kernel32"
@@ -18528,9 +18675,9 @@ verified = ["affinity.golden: open.self, open.self.error, open.zero, open.missin
 [[api]]
 module = "kernel32"
 name = "OpenSemaphoreA"
-contract = "SEMAPHORE_ALL_ACCESS で、名前のセマフォの新しいハンドルを返し、最後のエラーは変えない。無い名前は NULL と ERROR_FILE_NOT_FOUND。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::UnmeasuredOpenName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
-verified = ["semname.golden: open, open_missing"]
+contract = "SEMAPHORE_ALL_ACCESS で、名前のセマフォの新しいハンドルを返し、最後のエラーは変えない。無い名前は NULL と ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
+verified = ["semname.golden: open, open_missing", "openw.golden: semaphore.null, semaphore.empty, semaphore.event, semaphore.mutex, semaphore.section"]
 
 [[api]]
 module = "kernel32"
@@ -18538,6 +18685,13 @@ name = "OutputDebugStringW"
 contract = "終わりの 0 まで文字列を読んで戻る (デバッガの付いていないプロセス)。NULL も戻る。読めないアドレスに着けばアクセス違反の例外。最後のエラーは変えない。ベクタ化された例外のハンドラは、0x4001000A (終わりの 0 を含む単位の数、渡した文字列、ANSI のバイトの数、ANSI の文字列。NULL は空の文字列) と 0x40010006 (ANSI のバイトの数、ANSI の文字列) を続けて見る。呼び出し元の連なりのハンドラは見ない。ハンドラが続けると答えれば、続ける時のハンドラを呼んで関数から戻る (一つ目に答えれば二つ目は起きない)。"
 unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::DebugStringMemory"]
 verified = ["dbgstrv.golden: by, code, flags, params, error, units, same_text, bytes, text, same_ansi, returned", "dbgstrw.golden: escaped, caught, error, code, params, info0, info1"]
+
+[[api]]
+module = "kernel32"
+name = "PeekNamedPipe"
+contract = "パイプの読む端の中身を取り出さずにバッファへ写し、見たバイトの数、読めるバイトの数、メッセージの残り (0 から見た数を引いた値) を書いて TRUE (最後のエラーは変えない)。NULL の指し先は書かない。バッファに触れられなくても数は書いて ERROR_NOACCESS。書く端は ERROR_ACCESS_DENIED、ファイルと NUL は ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE、空で書く端が閉じていれば ERROR_BROKEN_PIPE で FALSE。同じハンドルで待っている読み出しが済むまで待つ。"
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::RegistryKeyHandle"]
+verified = ["pipe.golden: peek3, peek10, peek0, peek.writer, peek.nothing, peek.null3, peek.badbuffer, peek.closed, peek.ended, peek.invalid, peek.event, peek.file, peeker.waits, peeker.done", "stdinnul.golden: peek"]
 
 [[api]]
 module = "kernel32"
@@ -18591,16 +18745,9 @@ verified = ["seh.golden: raise.returned, raise:, raise.many:, raise.null:, neste
 [[api]]
 module = "kernel32"
 name = "ReadFile"
-contract = "*read を (NULL でなければ) 先に 0 にする。無効なハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS、同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない。バッファを先に確かめる)。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。 OVERLAPPED を渡せば *count を 0、Internal を STATUS_PENDING にしてから、ハンドル・向き・受け取り先 (ERROR_NOACCESS)・hEvent (イベントでなければ ERROR_INVALID_HANDLE) の順に確かめ、イベントを下ろし、位置を確かめる (負なら ERROR_INVALID_PARAMETER。FILE_FLAG_OVERLAPPED でないファイルの -2 は今の位置)。済めば Internal と InternalHigh を書いてイベント (無ければファイルの合図) を立て、結んだ完了ポートに知らせる (hEvent の最下位のビットが立てば知らせない)。FILE_FLAG_OVERLAPPED のファイルでは、中身が記憶にあっても、結果がファイルの終わり (ERROR_HANDLE_EOF) や錠でも FALSE と ERROR_IO_PENDING で、位置は動かない。他のファイルでは結果で答え、終わりからの読み込みは FALSE と ERROR_HANDLE_EOF、位置は読んだ範囲の終わりになる。FILE_FLAG_OVERLAPPED のファイルに OVERLAPPED を渡さなければ ERROR_INVALID_PARAMETER。"
-unsupported = [
-    "Kernel32Case::OverlappedConsole",
-    "Kernel32Case::OverlappedLost",
-    "Kernel32Case::ConsoleInput",
-    "Kernel32Case::ReadConsoleOutput",
-    "Kernel32Case::ConcurrentSyncReadWrite",
-    "Kernel32Case::SocketHandle",
-]
-verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count", "filelock.golden: read.a, read.b.locked, read.b.over, read.b.own, read.b.empty, read.a.over, nobuffer.locked.read, nobuffer.free.read, read.b.unlocked, zero.read.b, edge.read.b.before, edge.read.b.after, edge.read.b.last, end.read.b, end.read.b.past, whole.read.b, close.read.b", "filepseudo.golden: read, read.zero, read.null", "asyncio.golden: read, read.across, read.end, read.beyond, read.far, read.empty, read.negative, read.current, read.locked, no_overlapped, no_count, nothing.read", "iocp.golden: read, read.packet, end.packet, odd.packet"]
+contract = "*read を (NULL でなければ) 先に 0 にする。無効なハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS、同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない。バッファを先に確かめる)。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。パイプの読む端は中身があるだけ読み、空なら待つ (書く端が閉じていれば ERROR_BROKEN_PIPE)。NUL は 0 バイト (OVERLAPPED を渡せば ERROR_HANDLE_EOF)。OVERLAPPED を渡せば *count を 0、Internal を STATUS_PENDING にしてから、ハンドル・向き・受け取り先 (ERROR_NOACCESS)・hEvent (イベントでなければ ERROR_INVALID_HANDLE) の順に確かめ、イベントを下ろし、位置を確かめる (負なら ERROR_INVALID_PARAMETER。FILE_FLAG_OVERLAPPED でないファイルの -2 は今の位置。終わりが符号つきの 64 ビットに収まらない範囲は、Internal を STATUS_INVALID_PARAMETER にしてイベントを立ててから ERROR_INVALID_PARAMETER)。済めば Internal と InternalHigh を書いてイベント (無ければファイルの合図) を立て、結んだ完了ポートに知らせる (hEvent の最下位のビットが立てば知らせない)。FILE_FLAG_OVERLAPPED のファイルでは、中身が記憶にあっても、結果がファイルの終わり (ERROR_HANDLE_EOF) や錠でも FALSE と ERROR_IO_PENDING で、位置は動かない。他のファイルでは結果で答え、終わりからの読み込みは FALSE と ERROR_HANDLE_EOF、位置は読んだ範囲の終わりになる。FILE_FLAG_OVERLAPPED のファイルに OVERLAPPED を渡さなければ ERROR_INVALID_PARAMETER。"
+unsupported = ["Kernel32Case::AsyncRangeOverflow", "Kernel32Case::OverlappedConsole", "Kernel32Case::OverlappedLost", "Kernel32Case::ReadConsoleOutput", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::SocketHandle"]
+verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count", "filelock.golden: read.a, read.b.locked, read.b.over, read.b.own, read.b.empty, read.a.over, nobuffer.locked.read, nobuffer.free.read, read.b.unlocked, zero.read.b, edge.read.b.before, edge.read.b.after, edge.read.b.last, end.read.b, end.read.b.past, whole.read.b, close.read.b", "filepseudo.golden: read, read.zero, read.null", "asyncio.golden: read, read.across, read.end, read.beyond, read.far, read.empty, read.negative, read.current, read.locked, no_overlapped, no_count, nothing.read", "iocp.golden: read, read.packet, end.packet, odd.packet", "pipe.golden: read3, read10, read0, read.writer, read.badbuffer, read.closed, read.ended, reader.woken, full40.read16, big.read", "overlap.golden: read.answer, read.short.answer, read.end.answer, read.beyond.answer, read.zero.answer, read.nocount.answer, read.negative.answer, read.event.answer", "overlapedge.golden: file.read.locked, file.read.now, file.read.highest, file.read.negative.bad, file.read.notevent, read.reach, pipe.read.closed, null.read", "nuldevice.golden: null.read, null.read.bad, null.read.at, pipe.read.at", "stdinpipe.golden: read", "stdinnul.golden: read"]
 
 [[api]]
 module = "kernel32"
@@ -18737,9 +18884,9 @@ verified = ["curdirw.golden: set.sub, now.sub, set.up, now.up, set.slash, now.sl
 [[api]]
 module = "kernel32"
 name = "SetEndOfFile"
-contract = "ファイルの長さを今の位置にする (縮めるか 0 で伸ばす)。位置は動かさず、成功しても最後のエラーは変えずに TRUE。書けない (読むだけの) ハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE で FALSE。ファイルを裏にする写像が残るファイルを写像の大きさより縮めるなら ERROR_USER_MAPPED_FILE で FALSE。"
+contract = "ファイルの長さを今の位置にする (縮めるか 0 で伸ばす)。位置は動かさず、成功しても最後のエラーは変えずに TRUE。書けない (読むだけの) ハンドルは ERROR_ACCESS_DENIED、パイプの読む端は ERROR_ACCESS_DENIED、書く端は ERROR_INVALID_PARAMETER、NUL は ERROR_INVALID_FUNCTION、閉じたか無いハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE で FALSE。ファイルを裏にする写像が残るファイルを写像の大きさより縮めるなら ERROR_USER_MAPPED_FILE で FALSE。"
 unsupported = ["Kernel32Case::CutBehindMapping", "Kernel32Case::ResizeConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
-verified = ["filemapro.golden: held_mapping, held_view, held_copy_view, shrink:, same_size:, extend:, zero:", "setend.golden: shrink, same, grow, read, readonly, closed, bad", "filelock.golden: cut.b, cut.size", "filepseudo.golden: end"]
+verified = ["filemapro.golden: held_mapping, held_view, held_copy_view, shrink:, same_size:, extend:, zero:", "setend.golden: shrink, same, grow, read, readonly, closed, bad", "filelock.golden: cut.b, cut.size", "filepseudo.golden: end", "pipe.golden: setend.writer, setend.reader", "nuldevice.golden: null.end", "stdinnul.golden: setend"]
 
 [[api]]
 module = "kernel32"
@@ -18804,16 +18951,16 @@ verified = ["asyncio.golden: modes.zero, modes.bad, modes.event_only, modes.back
 [[api]]
 module = "kernel32"
 name = "SetFilePointer"
-contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。ファイルでないハンドルは ERROR_INVALID_HANDLE。"
+contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。パイプの端と NUL は、読み書きの見ない位置をハンドルごとに動かす (長さは、読む端は読まれていないバイトの数、他は 0)。他のハンドルは ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
-verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negative.kept, method.3, method.kept, past_end, high.low, high.no_room, high.kept.low, high.one.low, high.negative.low, high.sign.low, event.seek"]
+verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negative.kept, method.3, method.kept, past_end, high.low, high.no_room, high.kept.low, high.one.low, high.negative.low, high.sign.low, event.seek", "pipe.golden: seek.current, seek.begin, seek.end", "nuldevice.golden: null.current, pipe.current"]
 
 [[api]]
 module = "kernel32"
 name = "SetFilePointerEx"
-contract = "ファイルの位置を始め・今の位置・終わりから符号つきの 64 ビットの距離だけ動かし、出力先があれば新しい位置を書いて TRUE (最後のエラーは変えない)。負の位置と 63 ビットに収まらない位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER、ファイルでないハンドルは ERROR_INVALID_HANDLE で、失敗では位置を動かさない。"
+contract = "ファイルの位置を始め・今の位置・終わりから符号つきの 64 ビットの距離だけ動かし、出力先があれば新しい位置を書いて TRUE (最後のエラーは変えない)。負の位置と 63 ビットに収まらない位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER、パイプの端と NUL は、読み書きの見ない位置をハンドルごとに動かす (長さは、読む端は読まれていないバイトの数、他は 0)。他のハンドルは ERROR_INVALID_HANDLE で、失敗では位置を動かさない。"
 unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
-verified = ["seekex.golden: open, write, begin, current, current.back, end, end.over, negative, negative.current, large, large.current, low.ones, most, most.over, least, null, null.negative, method, method.negative, shared, event, closed, close, delete"]
+verified = ["seekex.golden: open, write, begin, current, current.back, end, end.over, negative, negative.current, large, large.current, low.ones, most, most.over, least, null, null.negative, method, method.negative, shared, event, closed, close, delete", "pipe.golden: seekex", "nuldevice.golden: null.seekex"]
 
 [[api]]
 module = "kernel32"
@@ -18821,6 +18968,13 @@ name = "SetHandleCount"
 contract = "渡した数をそのまま返す (Win32 ではハンドルの数に上限が無い)。最後のエラーは変えない。"
 unsupported = []
 verified = ["process.golden: handles.0, handles.1, handles.20, handles.255, handles.max"]
+
+[[api]]
+module = "kernel32"
+name = "SetStdHandle"
+contract = "標準の入力・出力・エラーのハンドルを、確かめずに渡された値に替えて TRUE (最後のエラーは変えない)。他の番号は ERROR_INVALID_HANDLE で FALSE。"
+unsupported = []
+verified = ["pipe.golden: std.set, std.garbage, std.null, std.unknown, std.unknown13"]
 
 [[api]]
 module = "kernel32"
@@ -18923,9 +19077,16 @@ verified = ["uef.golden: execute, continue, search, two, minus_two, other_code, 
 [[api]]
 module = "kernel32"
 name = "UnlockFile"
-contract = "同じハンドルで掛けたちょうど同じ範囲の錠を一つ外して TRUE、最後のエラーは変えない。無ければ ERROR_NOT_LOCKED、64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle", "Kernel32Case::ConcurrentSyncReadWrite"]
-verified = ["filelock.golden: unlock.a.part, unlock.a.wide, unlock.b.other, unlock.a, unlock.a.again, zero.a.off, zero.a.off.again, zero.a.off.third, wrap.a.off, null.off, bad.off, event.off, reader.off, null.wrap.off, truncate.a.off"]
+contract = "同じハンドルで掛けたちょうど同じ範囲の錠を一つ外して TRUE (外れた範囲を待つ LockFileEx に、並んだ順に掛ける)、最後のエラーは変えない。無ければ ERROR_NOT_LOCKED、64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、NUL は何もせずに TRUE、パイプは ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::SocketHandle"]
+verified = ["filelock.golden: unlock.a.part, unlock.a.wide, unlock.b.other, unlock.a, unlock.a.again, zero.a.off, zero.a.off.again, zero.a.off.third, wrap.a.off, null.off, bad.off, event.off, reader.off, null.wrap.off, truncate.a.off", "nuldevice.golden: null.unlock, null.unlock.over, pipe.unlock"]
+
+[[api]]
+module = "kernel32"
+name = "UnlockFileEx"
+contract = "OVERLAPPED の位置からの、同じハンドルで掛けたちょうど同じ範囲の錠を一つ外して TRUE (排他と共有の両方があれば排他が先)。外れた範囲を待つスレッドに、並んだ順に錠を掛ける。無ければ ERROR_NOT_LOCKED、64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、予約の引数が 0 でなければ ERROR_INVALID_PARAMETER。Internal に結果を書き、イベントには触れない。NUL は何もせずに TRUE、パイプは ERROR_INVALID_FUNCTION、ファイルでないハンドルは ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::AsyncLock", "CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ConcurrentSyncReadWrite"]
+verified = ["overlap.golden: unlock.reserved, unlock.range, unlock.none, unlock.other, unlock, unlock.null, both.unlock, both.unlock2, wait.unlock", "overlapedge.golden: unlock.unset, unlock.none, unlock.badevent, unlock", "nuldevice.golden: null.unlockex, pipe.unlockex"]
 
 [[api]]
 module = "kernel32"
@@ -19022,16 +19183,9 @@ verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc
 [[api]]
 module = "kernel32"
 name = "WriteFile"
-contract = "*written を (NULL でなければ) 先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル (疑似ハンドルを含む)、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない)、読めないバッファはファイルへなら ERROR_INVALID_USER_BUFFER、コンソールへなら ERROR_NOACCESS (錠を先に確かめる)。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。同じファイルを裏にする写像の見え方にも、書いた内容が見える。 OVERLAPPED を渡せば *count を 0、Internal を STATUS_PENDING にしてから、ハンドル・向き・受け取り先 (ERROR_NOACCESS)・hEvent (イベントでなければ ERROR_INVALID_HANDLE) の順に確かめ、イベントを下ろし、位置を確かめる (-1 はファイルの終わり、FILE_FLAG_OVERLAPPED でないファイルの -2 は今の位置、他の負は ERROR_INVALID_PARAMETER)。錠とぶつかれば ERROR_LOCK_VIOLATION、読めない中身は ERROR_INVALID_USER_BUFFER で、済んだことを知らせない。済めば ReadFile と同じに知らせて TRUE (FILE_FLAG_OVERLAPPED のファイルでも。最後のエラーは変えず、位置は動かない)。FILE_SKIP_COMPLETION_PORT_ON_SUCCESS のファイルは完了ポートに知らせない。"
-unsupported = [
-    "Kernel32Case::MappedFileWriteFailed",
-    "Kernel32Case::OverlappedConsole",
-    "Kernel32Case::OverlappedLost",
-    "Kernel32Case::ConsoleInput",
-    "Kernel32Case::ConcurrentSyncReadWrite",
-    "Kernel32Case::SocketHandle",
-]
-verified = ["filemapro.golden: same.view_sees, same.view_sees2, same.shared_page_sees, same.view_sees_past_end", "headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text", "filelock.golden: write.a, write.b.locked, write.b.over, write.b.empty, write.b.free, end.write.b", "writethru.golden: new.wrote, over.wrote, empty.wrote, append.wrote, truncate.wrote", "filepseudo.golden: write, write.zero"]
+contract = "*written を (NULL でなければ) 先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル (疑似ハンドルを含む)、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない)、読めないバッファはファイルへなら ERROR_INVALID_USER_BUFFER、コンソールへなら ERROR_NOACCESS (錠を先に確かめる)。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。パイプの書く端は置けるまで待ち、読む端が閉じていれば ERROR_NO_DATA、待つ間に閉じれば ERROR_BROKEN_PIPE。NUL は中身に触れずに全てを書いたことにする。コンソールは標準出力・標準エラーへ書く。同じファイルを裏にする写像の見え方にも、書いた内容が見える。OVERLAPPED を渡せば *count を 0、Internal を STATUS_PENDING にしてから、ハンドル・向き・受け取り先 (ERROR_NOACCESS)・hEvent (イベントでなければ ERROR_INVALID_HANDLE) の順に確かめ、イベントを下ろし、位置を確かめる (-1 はファイルの終わり、FILE_FLAG_OVERLAPPED でないファイルの -2 は今の位置、他の負と、終わりが符号つきの 64 ビットに収まらない範囲は ERROR_INVALID_PARAMETER)。錠とぶつかれば ERROR_LOCK_VIOLATION、読めない中身は ERROR_INVALID_USER_BUFFER で、済んだことを知らせない。済めば ReadFile と同じに知らせて TRUE (FILE_FLAG_OVERLAPPED のファイルでも。最後のエラーは変えず、位置は動かない)。FILE_SKIP_COMPLETION_PORT_ON_SUCCESS のファイルは完了ポートに知らせない。"
+unsupported = ["Kernel32Case::AsyncRangeOverflow", "Kernel32Case::MappedFileWriteFailed", "Kernel32Case::OverlappedConsole", "Kernel32Case::OverlappedLost", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::SocketHandle"]
+verified = ["filemapro.golden: same.view_sees, same.view_sees2, same.shared_page_sees, same.view_sees_past_end", "headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text", "filelock.golden: write.a, write.b.locked, write.b.over, write.b.empty, write.b.free, end.write.b", "writethru.golden: new.wrote, over.wrote, empty.wrote, append.wrote, truncate.wrote", "filepseudo.golden: write, write.zero", "pipe.golden: write5, write4, write0, write.reader, write.badbuffer, write.noreader, noreader.woken, part.write16, pair.write10", "overlap.golden: write.answer, write.zero.answer, write.beyond.answer, write.append.answer, write.event.answer, write.denied.answer", "overlapedge.golden: file.write.locked, file.write.now, file.write.highest, file.write.negative.bad, pipe.write.closed, null.write", "nuldevice.golden: null.write, null.write.bad, pipe.write.at"]
 
 [[api]]
 module = "kernel32"
@@ -19176,9 +19330,9 @@ verified = ["acmuser.golden: remove, remove.bad, remove.flag, remove.null, remov
 [[api]]
 module = "msacm32"
 name = "acmFormatSuggest"
-contract = "知らない旗は MMSYSERR_INVALFLAG、NULL の形式は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。他は 開いた駆動部か、駆動部を決めなければ順に聞いた駆動部の答えで、勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+contract = "知らない旗は MMSYSERR_INVALFLAG、NULL の形式は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を 0 に決めるか、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。どの駆動部も扱わない種類の元は、開いた駆動部なら ACMERR_NOTPOSSIBLE、決めなければ MMSYSERR_NODRIVER。他は 開いた駆動部か、駆動部を決めなければ順に聞いた駆動部の答えで、勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
 unsupported = ["Msacm32Case::OtherCodec", "Msacm32Case::OwnMemory", "Msacm32Case::SuggestedShape", "Msacm32Case::UnmeasuredOwnSuggest", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
-verified = ["acmstream.golden: suggest.mono, suggest.eight, suggest.wide, suggest.ima, suggest.ms, suggest.small, suggest.tiny, suggest.zero, suggest.flag", "acmadmin.golden: suggest, suggest.pcm, suggest.ima, suggest.ms, suggest.keep, suggest.nullfrom, suggest.nullto", "acmedge.golden: suggest.bad, suggest.id, suggest.closed, same, channels, rate, bits.8, pcm, pcm.four, ima, ms.rate", "acmleft.golden: driver", "acmuser.golden: suggest, suggest.any, suggest.any.long, suggest.other, suggest.pcm, suggest.pcm.tag, suggest.rate, suggest.short, suggest.tag, suggest.tag.short"]
+verified = ["acmstream.golden: suggest.mono, suggest.eight, suggest.wide, suggest.ima, suggest.ms, suggest.small, suggest.tiny, suggest.zero, suggest.flag", "acmadmin.golden: suggest, suggest.pcm, suggest.ima, suggest.ms, suggest.keep, suggest.nullfrom, suggest.nullto", "acmedge.golden: suggest.bad, suggest.id, suggest.closed, same, channels, rate, bits.8, pcm, pcm.four, ima, ms.rate", "acmleft.golden: driver", "acmforeign.golden: any, any.18, any.17, pcm, pcm.18, pcm.16, pcm.15, pcm.zero, pcm.channels, pcm.rate, pcm.bits, pcm.all, channels, ima, ms, same, other", "acmuser.golden: suggest, suggest.any, suggest.any.long, suggest.other, suggest.pcm, suggest.pcm.tag, suggest.rate, suggest.short, suggest.tag, suggest.tag.short"]
 
 [[api]]
 module = "msacm32"

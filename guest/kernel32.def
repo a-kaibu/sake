@@ -29,6 +29,7 @@ CreateFileW@28
 CreateIoCompletionPort@16
 CreateMutexA@12
 CreateMutexW@12
+CreatePipe@16
 CreateProcessA@40
 CreateSemaphoreA@16
 CreateSemaphoreW@16
@@ -240,6 +241,7 @@ LocalReAlloc@12
 LocalSize@4
 LocalUnlock@4
 LockFile@20
+LockFileEx@24
 LockResource@4
 MapViewOfFile@20
 MapViewOfFileEx@24
@@ -250,12 +252,15 @@ MultiByteToWideChar@24
 NeedCurrentDirectoryForExePathA@4
 NeedCurrentDirectoryForExePathW@4
 OpenEventA@12
+OpenEventW@12
 OpenFileMappingA@12
+OpenFileMappingW@12
 OpenMutexA@12
 OpenMutexW@12
 OpenProcess@12
 OpenSemaphoreA@12
 OutputDebugStringW@4
+PeekNamedPipe@24
 PostQueuedCompletionStatus@16
 Process32First@8
 Process32Next@8
@@ -293,6 +298,7 @@ SetFilePointer@16
 SetFilePointerEx@20
 SetHandleCount@4
 SetLastError@4
+SetStdHandle@8
 SetThreadAffinityMask@8
 SetThreadIdealProcessor@8
 SetThreadPriority@8
@@ -315,6 +321,7 @@ TryAcquireSRWLockShared@4
 TryEnterCriticalSection@4
 UnhandledExceptionFilter@4
 UnlockFile@20
+UnlockFileEx@20
 UnmapViewOfFile@4
 UnregisterWait@4
 UnregisterWaitEx@8
