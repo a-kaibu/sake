@@ -66,9 +66,9 @@ x64 の ABI (呼び出し規約、例外の表、TEB の形) と、対象の D3D
 
 ## H. 段階 11: Linux・macOS、GUI コマンド化
 
-Windows 以外の Personality を、Windows 固有の前提を kome に入れずに追加する。Linux は crates/sake-linux: 静的リンクの i386 の ELF を、
+Windows 以外の Personality を、Windows 固有の前提を kome に入れずに追加する。Linux は crates/sake-linux: 静的リンクの i386 と Arm64 の ELF を、
 プロセス一つ・スレッド一つと標準入出力で動かす (`sake linux`)。同じ実行ファイルをホストの Linux でも動かして比べる
-(crates/sake-linux/tests/native.rs)。Mac は crates/sake-mac: 静的な x86-64 の
+(i386 は crates/sake-linux/tests/native.rs、Arm64 は本物の Arm の Linux の記録も持つ tests/arm64.rs)。Mac は crates/sake-mac: 静的な x86-64 の
 Mach-O を同じ形で動かし (`sake mac`)、本物の macOS 26 の記録した答えと比べる (crates/sake-mac/tests/macos.rs)。使われている範囲の表と
 一つのプロセスは、両方が crates/sake-process を使う。保存・通信・スレッドはホストへ渡し、kome に通信の実装は入れない。GUI の観測・操作 API (画面、音声、UI の意味情報、入力、成果物)。
 

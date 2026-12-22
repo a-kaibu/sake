@@ -1,13 +1,15 @@
 //! ELF の実行ファイルの解析: バイト列から、置く前のイメージ。
 //!
-//! 受け付けるのは i386 の、番地の決まった静的リンクの実行ファイル (ET_EXEC、PT_INTERP 無し)。ページの内容は
+//! 受け付けるのは i386 と Arm64 の、番地の決まった静的リンクの実行ファイル (ET_EXEC、PT_INTERP 無し)。ページの内容は
 //! Linux と同じに作る: 区画は、ファイルのページをそのまま写して置く。区画の先頭より前と、ファイルの部分の終わりより後の
 //! バイトも同じページのファイルの内容が見え、メモリの部分がファイルの部分より長いときだけ、その続きをページの終わりまで
 //! 0 にして、残りのページを 0 で足す。
 
-use kome::{Access, Prot};
-use sake::guest::{Va, host_len, len64};
+use kome::{Access, AddrWidth, Prot};
+use sake::guest::len64;
 use sake_process::space::{page_down, page_up};
+
+use crate::abi::Abi;
 
 #[cfg(test)]
 mod tests;
@@ -28,7 +30,7 @@ pub enum Feature {
 pub enum Malformed {
     /// ELF ではない。
     Magic,
-    /// i386 の 32 ビットの実行ファイルではない。
+    /// 動かす CPU の実行ファイルではない。
     Machine,
     /// プログラムヘッダの表が無いか、大きさが正しくないか、ファイルの外へ出る。
     ProgramHeaders,
@@ -57,11 +59,11 @@ impl From<Malformed> for ElfError {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Segment {
     /// 先頭の番地 (ページの境)。
-    pub start: Va,
+    pub start: u64,
     /// 内容 (ページの倍数で、一ページ以上)。
     pub contents: Vec<u8>,
     /// 内容の後に続く、0 のページのバイト数 (ページの倍数)。
-    pub zeroes: u32,
+    pub zeroes: u64,
     /// 権限。
     pub prot: Prot,
 }
@@ -69,7 +71,7 @@ pub struct Segment {
 /// スタックの印 (PT_GNU_STACK)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StackMark {
-    /// 印が無い。Linux は i386 の古い実行ファイルとして、読める全てのページを実行できるようにする。
+    /// 印が無い。i386 の Linux は古い実行ファイルとして、読める全てのページを実行できるようにする。
     Absent,
     /// 実行できるスタックを求める。
     Executable,
@@ -81,25 +83,25 @@ pub enum StackMark {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
     /// 入口の番地。
-    pub entry: Va,
+    pub entry: u64,
     /// メモリの中のプログラムヘッダの番地 (どの区画にも入っていなければ 0)。
-    pub headers: Va,
+    pub headers: u64,
     /// プログラムヘッダの数。
     pub header_count: u16,
     /// 区画 (番地の昇順で、重ならない)。
     pub segments: Vec<Segment>,
     /// 最も後ろの区画の、メモリの部分の終わり (揃えていない)。
-    pub end: Va,
+    pub end: u64,
     /// スタックの印。
     pub stack: StackMark,
 }
 
-/// ELF ヘッダの長さ。
-const HEADER: usize = 52;
-/// プログラムヘッダ一つの長さ。
-pub const PROGRAM_HEADER: u16 = 32;
+/// 識別 (e_ident) の長さと、その後の種類・CPU の欄までの長さ。
+const IDENTITY: usize = 20;
 /// 識別: 32 ビット (EI_CLASS)。
 const CLASS_32: u8 = 1;
+/// 識別: 64 ビット (EI_CLASS)。
+const CLASS_64: u8 = 2;
 /// 識別: リトルエンディアン (EI_DATA)。
 const DATA_LITTLE: u8 = 1;
 /// 種類: 番地の決まった実行ファイル。
@@ -108,6 +110,8 @@ const ET_EXEC: u16 = 2;
 const ET_DYN: u16 = 3;
 /// CPU: i386。
 const EM_386: u16 = 3;
+/// CPU: Arm64。
+const EM_AARCH64: u16 = 183;
 /// 区画の種類: メモリに置く。
 const PT_LOAD: u32 = 1;
 /// 区画の種類: 動的リンカの名前。
@@ -145,14 +149,70 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
     bytes.get(at..at.checked_add(4)?)?.try_into().ok().map(u32::from_le_bytes)
 }
 
+/// `bytes` の `at` から、幅 `width` の番地か長さ。
+///
+/// # 契約
+/// - 拒む: `bytes` の外へ出れば `None`
+/// - 後: `at` からの 32 ビットか 64 ビット (リトルエンディアン) @test(sake-linux elf::tests::a_segment_shows_whole_file_pages)
+///
+/// 篩型で絞らない: 位置はどの値でも (外なら None)
+#[flux_rs::spec(fn(&[u8], usize, AddrWidth) -> Option<u64>)]
+fn wide(bytes: &[u8], at: usize, width: AddrWidth) -> Option<u64> {
+    match width {
+        AddrWidth::Bits32 => word(bytes, at).map(u64::from),
+        AddrWidth::Bits64 => bytes.get(at..at.checked_add(8)?)?.try_into().ok().map(u64::from_le_bytes),
+    }
+}
+
+/// プログラムヘッダ一つの長さ。
+///
+/// # 契約
+/// - 後: Elf32_Phdr は 32、Elf64_Phdr は 56 @test(sake-linux elf::tests::segments_above_4_gib_keep_their_address)
+#[must_use]
+#[flux_rs::spec(fn(AddrWidth) -> u16{v: v <= 56})]
+pub const fn program_header_len(width: AddrWidth) -> u16 {
+    match width {
+        AddrWidth::Bits32 => 32,
+        AddrWidth::Bits64 => 56,
+    }
+}
+
+/// ELF ヘッダの、識別の後ろの欄。
+struct Header {
+    entry: u64,
+    /// プログラムヘッダの表の、ファイルの中の位置。
+    table: u64,
+    /// プログラムヘッダ一つの長さ。
+    size: u16,
+    /// プログラムヘッダの数。
+    count: u16,
+}
+
+/// `exe` の ELF ヘッダ。
+///
+/// # 契約
+/// - 拒む: `exe` がヘッダより短ければ `None`
+/// - 後: 入口、プログラムヘッダの表の位置・一つの長さ・数 @test(sake-linux elf::tests::other_files_are_refused_with_their_reason)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (足りるかを確かめる)
+#[flux_rs::spec(fn(&[u8], AddrWidth) -> Option<Header>)]
+fn header(exe: &[u8], width: AddrWidth) -> Option<Header> {
+    let (table, size, count, len) = match width {
+        AddrWidth::Bits32 => (28, 42, 44, 52),
+        AddrWidth::Bits64 => (32, 54, 56, 64),
+    };
+    let head = exe.get(..len)?;
+    Some(Header { entry: wide(head, 24, width)?, table: wide(head, table, width)?, size: half(head, size)?, count: half(head, count)? })
+}
+
 /// プログラムヘッダ一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ProgramHeader {
     kind: u32,
-    offset: u32,
-    address: u32,
-    file_len: u32,
-    memory_len: u32,
+    offset: u64,
+    address: u64,
+    file_len: u64,
+    memory_len: u64,
     flags: u32,
 }
 
@@ -163,16 +223,20 @@ struct ProgramHeader {
 /// - 後: `at` にあるプログラムヘッダの、種類・位置・仮想の番地・ファイルの長さ・メモリの長さ・旗
 ///
 /// 篩型で絞らない: 位置はどの値でも (外なら None)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<ProgramHeader>)]
-fn program_header(bytes: &[u8], at: usize) -> Option<ProgramHeader> {
-    let field = |index: usize| word(bytes, at.checked_add(index)?);
-    Some(ProgramHeader { kind: field(0)?, offset: field(4)?, address: field(8)?, file_len: field(16)?, memory_len: field(20)?, flags: field(24)? })
+#[flux_rs::spec(fn(&[u8], usize, AddrWidth) -> Option<ProgramHeader>)]
+fn program_header(bytes: &[u8], at: usize, width: AddrWidth) -> Option<ProgramHeader> {
+    let (offset, address, file_len, memory_len, flags) = match width {
+        AddrWidth::Bits32 => (4, 8, 16, 20, 24),
+        AddrWidth::Bits64 => (8, 16, 32, 40, 4),
+    };
+    let field = |index: usize| wide(bytes, at.checked_add(index)?, width);
+    Some(ProgramHeader { kind: word(bytes, at)?, offset: field(offset)?, address: field(address)?, file_len: field(file_len)?, memory_len: field(memory_len)?, flags: word(bytes, at.checked_add(flags)?)? })
 }
 
 /// 区画の旗の権限。
 ///
 /// # 契約
-/// - 後: 読み・書き・実行の旗の権限。x86 のページは、書けるか実行できれば読める @test(sake-linux elf::tests::protections_follow_the_flags)
+/// - 後: 読み・書き・実行の旗の権限。どちらの CPU のページも、書けるか実行できれば読める @test(sake-linux elf::tests::protections_follow_the_flags)
 ///
 /// 篩型で絞らない: 旗はどのビットの組でも (知らないビットは見ない)
 #[flux_rs::spec(fn(u32) -> Prot)]
@@ -188,21 +252,20 @@ const fn protection(flags: u32) -> Prot {
 /// - 後: ファイルのページをそのまま写した内容と、その後の 0 のページ @test(sake-linux elf::tests::a_segment_shows_whole_file_pages) @test(sake-linux elf::tests::the_rest_of_the_last_page_is_zero_only_past_the_file_part)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], ProgramHeader, u32) -> Result<Segment, ElfError>)]
-fn segment(exe: &[u8], header: ProgramHeader, limit: u32) -> Result<Segment, ElfError> {
-    let (address, offset) = (u64::from(header.address), u64::from(header.offset));
-    let (file_len, memory_len) = (u64::from(header.file_len), u64::from(header.memory_len));
+#[flux_rs::spec(fn(&[u8], ProgramHeader, u64) -> Result<Segment, ElfError>)]
+fn segment(exe: &[u8], header: ProgramHeader, limit: u64) -> Result<Segment, ElfError> {
+    let ProgramHeader { offset, address, file_len, memory_len, .. } = header;
     let start = page_down(address);
     let lead = address.wrapping_sub(start);
-    let memory_end = page_up(address.saturating_add(memory_len));
-    if file_len > memory_len || memory_end > u64::from(limit) || (file_len > 0 && offset.wrapping_sub(page_down(offset)) != lead) {
+    // 番地の上限はページの境なので、切り上げる前に比べても同じ。
+    let end = address.checked_add(memory_len).filter(|end| *end <= limit).ok_or(Malformed::Segment)?;
+    let memory_end = page_up(end);
+    if file_len > memory_len || (file_len > 0 && offset.wrapping_sub(page_down(offset)) != lead) {
         return Err(Malformed::Segment.into());
     }
-    let first = Va::new(u32::try_from(start).map_err(|_| Malformed::Segment)?);
     let prot = protection(header.flags);
     if file_len == 0 {
-        let zeroes = u32::try_from(memory_end.wrapping_sub(start)).map_err(|_| Malformed::Segment)?;
-        return Ok(Segment { start: first, contents: Vec::new(), zeroes, prot });
+        return Ok(Segment { start, contents: Vec::new(), zeroes: memory_end.saturating_sub(start), prot });
     }
     // ファイルの部分の、内容の中での終わり。
     let part_end = lead.saturating_add(file_len);
@@ -220,38 +283,67 @@ fn segment(exe: &[u8], header: ProgramHeader, limit: u32) -> Result<Segment, Elf
     {
         rest.fill(0);
     }
-    let zeroes = u32::try_from(memory_end.saturating_sub(start.saturating_add(shown))).map_err(|_| Malformed::Segment)?;
-    Ok(Segment { start: first, contents, zeroes, prot })
+    Ok(Segment { start, contents, zeroes: memory_end.saturating_sub(start.saturating_add(shown)), prot })
 }
 
-/// 実行ファイル `exe` を読む。区画は `limit` より前に置けるものだけを受け付ける。
+/// `abi` の、ELF のクラスと CPU の番号。
 ///
 /// # 契約
-/// - 拒む: ELF でない・i386 でない・表や区画が正しくないなら `Malformed`、番地の決まっていないもの・動的リンク・ファイルの後ろを見せる区画なら `Unsupported` @test(sake-linux elf::tests::other_files_are_refused_with_their_reason) @test(sake-linux elf::tests::any_bytes_parse_without_panicking)
+/// - 後: i386 は 32 ビットの 3、Arm64 は 64 ビットの 183 @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
+#[flux_rs::spec(fn(Abi) -> (u8{v: v == 1 || v == 2}, u16{v: v == 3 || v == 183}))]
+const fn identity(abi: Abi) -> (u8, u16) {
+    match abi {
+        Abi::I386 => (CLASS_32, EM_386),
+        Abi::Arm64 => (CLASS_64, EM_AARCH64),
+    }
+}
+
+/// 実行ファイル `exe` の種類。
+///
+/// # 契約
+/// - 拒む: ELF でないか、動かせる CPU のものでなければ `None` @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
+/// - 後: ヘッダの名乗る種類 @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (先頭だけ読む)
+#[must_use]
+#[flux_rs::spec(fn(&[u8]) -> Option<Abi>)]
+pub fn machine(exe: &[u8]) -> Option<Abi> {
+    if exe.get(..4) != Some(b"\x7FELF") || exe.get(5) != Some(&DATA_LITTLE) {
+        return None;
+    }
+    [Abi::I386, Abi::Arm64].into_iter().find(|abi| {
+        let (class, number) = identity(*abi);
+        exe.get(4) == Some(&class) && half(exe, 18) == Some(number)
+    })
+}
+
+/// `abi` の実行ファイル `exe` を読む。区画は、利用者の番地の終わりより前に置けるものだけを受け付ける。
+///
+/// # 契約
+/// - 拒む: ELF でない・`abi` の CPU でない・表や区画が正しくないなら `Malformed`、番地の決まっていないもの・動的リンク・ファイルの後ろを見せる区画なら `Unsupported` @test(sake-linux elf::tests::other_files_are_refused_with_their_reason) @test(sake-linux elf::tests::any_bytes_parse_without_panicking)
 /// - 後: 入口、メモリの中のプログラムヘッダ、番地の昇順で重ならない区画、メモリの部分の終わり、スタックの印 @test(sake-linux elf::tests::a_segment_shows_whole_file_pages)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], u32) -> Result<Image, ElfError>)]
-pub fn parse(exe: &[u8], limit: u32) -> Result<Image, ElfError> {
-    let head = exe.get(..HEADER).ok_or(Malformed::Magic)?;
+#[flux_rs::spec(fn(&[u8], Abi) -> Result<Image, ElfError>)]
+pub fn parse(exe: &[u8], abi: Abi) -> Result<Image, ElfError> {
+    let head = exe.get(..IDENTITY).ok_or(Malformed::Magic)?;
     if head.get(..4) != Some(b"\x7FELF") {
         return Err(Malformed::Magic.into());
     }
     let kind = half(head, 16);
-    let native = head.get(4) == Some(&CLASS_32) && head.get(5) == Some(&DATA_LITTLE) && half(head, 18) == Some(EM_386);
-    if !native || (kind != Some(ET_EXEC) && kind != Some(ET_DYN)) {
+    if machine(exe) != Some(abi) || (kind != Some(ET_EXEC) && kind != Some(ET_DYN)) {
         return Err(Malformed::Machine.into());
     }
-    let (Some(entry), Some(table), Some(size), Some(count)) = (word(head, 24), word(head, 28), half(head, 42), half(head, 44)) else {
-        return Err(Malformed::Magic.into());
-    };
-    if size != PROGRAM_HEADER || count == 0 {
+    let width = abi.width();
+    let Header { entry, table, size, count } = header(exe, width).ok_or(Malformed::Magic)?;
+    if size != program_header_len(width) || count == 0 {
         return Err(Malformed::ProgramHeaders.into());
     }
+    let first = usize::try_from(table).map_err(|_| Malformed::ProgramHeaders)?;
     let mut headers = Vec::with_capacity(usize::from(count));
     for index in 0..count {
-        let at = host_len(table).checked_add(usize::from(index).saturating_mul(usize::from(PROGRAM_HEADER))).ok_or(Malformed::ProgramHeaders)?;
-        headers.push(program_header(exe, at).ok_or(Malformed::ProgramHeaders)?);
+        let at = first.checked_add(usize::from(index).saturating_mul(usize::from(size))).ok_or(Malformed::ProgramHeaders)?;
+        headers.push(program_header(exe, at, width).ok_or(Malformed::ProgramHeaders)?);
     }
     if headers.iter().any(|header| header.kind == PT_INTERP) {
         return Err(ElfError::Unsupported(Feature::Interpreter));
@@ -259,7 +351,7 @@ pub fn parse(exe: &[u8], limit: u32) -> Result<Image, ElfError> {
     if kind == Some(ET_DYN) {
         return Err(ElfError::Unsupported(Feature::PositionIndependent));
     }
-    let mut image = Image { entry: Va::new(entry), headers: Va::new(0), header_count: count, segments: Vec::new(), end: Va::new(0), stack: StackMark::Absent };
+    let mut image = Image { entry, headers: 0, header_count: count, segments: Vec::new(), end: 0, stack: StackMark::Absent };
     for header in headers {
         if header.kind == PT_GNU_STACK {
             image.stack = if header.flags & PF_X == 0 { StackMark::Data } else { StackMark::Executable };
@@ -267,21 +359,20 @@ pub fn parse(exe: &[u8], limit: u32) -> Result<Image, ElfError> {
         if header.kind != PT_LOAD || header.memory_len == 0 {
             continue;
         }
-        image.segments.push(segment(exe, header, limit)?);
+        image.segments.push(segment(exe, header, abi.task_end())?);
         // 番地の上限の中なので溢れない。
-        image.end = image.end.max(Va::new(header.address.saturating_add(header.memory_len)));
+        image.end = image.end.max(header.address.saturating_add(header.memory_len));
         if let Some(into) = table.checked_sub(header.offset).filter(|into| *into < header.file_len) {
-            image.headers = Va::new(header.address.saturating_add(into));
+            image.headers = header.address.saturating_add(into);
         }
     }
     image.segments.sort_by_key(|segment| segment.start);
     let mut free = 0u64;
     for segment in &image.segments {
-        let start = u64::from(segment.start.get());
-        if start < free {
+        if segment.start < free {
             return Err(Malformed::Overlap.into());
         }
-        free = start.saturating_add(len64(segment.contents.len())).saturating_add(u64::from(segment.zeroes));
+        free = segment.start.saturating_add(len64(segment.contents.len())).saturating_add(segment.zeroes);
     }
     if image.segments.is_empty() {
         return Err(Malformed::Segment.into());

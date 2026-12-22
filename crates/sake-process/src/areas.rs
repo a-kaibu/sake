@@ -14,6 +14,8 @@ mod tests;
 pub enum Kind {
     /// 自分だけの 0 のページ。
     Private,
+    /// 量を数えないと約束して置いた、自分だけの 0 のページ (Linux の MAP_NORESERVE)。
+    Unreserved,
     /// 下へ伸びるスタック。
     Stack,
     /// 一度に置いたもの (実行ファイルの区画、共有のマッピング)。番号の同じ所だけが続きになる。
@@ -53,7 +55,7 @@ impl Area {
     pub const fn guarded_start(&self, gap: u64) -> u64 {
         match self.kind {
             Kind::Stack => self.start.saturating_sub(gap),
-            Kind::Private | Kind::Object(_) => self.start,
+            Kind::Private | Kind::Unreserved | Kind::Object(_) => self.start,
         }
     }
 }

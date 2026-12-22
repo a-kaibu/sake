@@ -502,7 +502,9 @@ leading_bits_match_their_definition	1	両方の幅、全ての 64 ビットの�
 levels_are_odd	1	全ての係数・倍率・重み
 linked_menu_targets	1	linked: 全ての種類・番号・ハンドルの組
 linux_highest_gap	4	二つまでの、重ならない任意の範囲 (スタックか否か) と任意の 32 ビットの下限・上限・長さ・隙間。範囲が三つ以上は性質試験 gaps_match_an_exhaustive_search が比べる
+linux_huge_page_boundary	1	48 ビットまでの全ての先頭と、2 MiB の境
 linux_page_protection	1	全ての旗のビットの組
+linux_untagged_addresses	1	全ての 64 ビットの番地
 load_error_with_user32	1	任意の値と、変えない・決まった値・user32 を連れる DLL の三つ、user32 の有無
 load_ex_routes	1	search_system32 の全 u32 の旗と Route::after の任意の最後のエラーの組。
 load_touch_marks_writable_pages	3	2 ページのイメージの全ての位置・権限・写しの印
