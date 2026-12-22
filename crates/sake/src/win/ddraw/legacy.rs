@@ -5,7 +5,7 @@
 //! 読むときは後ろに 0 を足し、書くときは先頭を切り出す。
 
 use crate::win::cases::DdrawCase;
-use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_in, read_word, retain, write_out};
+use super::api::{DD_OK, E_INVALIDARG, device, device_mut, lend, new_object, read_in, read_word, retain, write_out};
 use super::query::{DescForm, NOW_RATE, enum_modes_as, mode_desc};
 use super::desc::{Layout, SurfaceDesc};
 use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
@@ -113,14 +113,12 @@ pub(super) fn query_interface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, o
     }
     let wanted = read_in(ctx, API, iid, 16)?;
     if wanted == IID_V1 {
-        retain(ctx, API, this)?;
-        write_out(ctx, API, out, &this.to_le_bytes())?;
+        lend(ctx, API, out, this)?;
         return Ok(Reply::Return(DD_OK));
     }
     if wanted == IID_V7 {
         // 実機: v1 のオブジェクトに v7 を問い合わせると通る (ddlegacy.golden の qi-v7)。
-        retain(ctx, API, device)?;
-        write_out(ctx, API, out, &device.to_le_bytes())?;
+        lend(ctx, API, out, device)?;
         return Ok(Reply::Return(DD_OK));
     }
     Err(unsupported(API, DdrawCase::DirectDrawOtherInterface))
@@ -261,8 +259,7 @@ pub(super) fn query_interface_surface1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid,
     // 実機: v1 の面に v7 の面の IID や知らない IID を問い合わせると E_NOINTERFACE でなく
     // E_INVALIDARG (ddlegacy.golden の surf-qi-v7)。v1 自身なら参照を増やして返す。
     if wanted == IID_SURF1 {
-        retain(ctx, API, this)?;
-        write_out(ctx, API, out, &this.to_le_bytes())?;
+        lend(ctx, API, out, this)?;
         return Ok(Reply::Return(DD_OK));
     }
     Ok(Reply::Return(E_INVALIDARG))

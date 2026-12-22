@@ -70,7 +70,7 @@ static void extent(HDC dc, const char *tag, const char *text, int len) {
     put("\r\n");
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HDC dc;
     unsigned prev;
     static unsigned char pal[8 + 1024];
@@ -387,5 +387,5 @@ int WINAPI entry(void) {
         (void)bits;
     }
     line("gditext: end", 1);
-    return 42;
+    ExitProcess(42);
 }

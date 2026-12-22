@@ -107,6 +107,25 @@ fn push_and_pop_move_the_stack_by_four() {
     assert_eq!((cpu.reg(Reg::Eax), cpu.reg(Reg::Esp), cpu.eip), (0x1122_3344, 0x2000, BASE + 6));
 }
 
+/// PUSHFW と POPFW (0x66 の接頭辞) は 2 バイトだけ動かし、POPFW は上の 16 ビットのフラグ (ID) を変えない。
+#[test]
+fn word_flags_push_and_pop_two_bytes() {
+    const ID: u32 = 1 << 21;
+    // pushfw; popfw
+    let mut ram = Ram::new(&[0x66, 0x9C, 0x66, 0x9D]);
+    ram.bytes[0x1000 - 4..0x1000].fill(0xEE);
+    let mut cpu = fresh();
+    cpu.flags = Flags::from_bits(ID | Flags::IF | Flags::CF);
+    step(&mut cpu, &mut ram).unwrap();
+    assert_eq!((cpu.reg(Reg::Esp), cpu.eip), (0x1FFE, BASE + 2));
+    assert_eq!(ram.u32_at(0x1FFC), ((Flags::IF | (1 << 1) | Flags::CF) << 16) | 0xEEEE);
+    // 積んだ語を ZF だけに替えて下ろす。IF は利用者のコードから変えられない。
+    ram.bytes[0x1000 - 2..0x1000].copy_from_slice(&0x0040u16.to_le_bytes());
+    step(&mut cpu, &mut ram).unwrap();
+    assert_eq!((cpu.reg(Reg::Esp), cpu.eip), (0x2000, BASE + 4));
+    assert_eq!(cpu.flags.bits(), ID | Flags::IF | Flags::ZF | (1 << 1));
+}
+
 #[test]
 fn pop_into_memory_addressed_by_esp_uses_the_incremented_esp() {
     // pop dword [esp]: 宛先のアドレスは ESP を 4 進めた後で計算する。

@@ -1,0 +1,7 @@
+wow64: start
+pseudo returned=0x00000001 wow64=0x00000001 error=0x000004d2
+pseudo.again returned=0x00000001 wow64=0x00000001 error=0x000004d2
+opened=0x00000001
+opened returned=0x00000001 wow64=0x00000001 error=0x000004d2
+null returned=0x00000001 wow64=0x00000000 error=0x000004d2
+wow64: end

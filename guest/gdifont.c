@@ -343,12 +343,12 @@ static void glyphx(const char *tag, HDC dc, UINT ch, DWORD *mat) {
     put("\r\n");
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HANDLE h;
     DWORD count = 0;
     HDC dc;
     HBITMAP bmp;
-    out = GetStdHandle((DWORD)-11);
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     line("gdifont: start", 1);
     /* 登録の挙動 */
     line("mf.zero", (DWORD)AddFontMemResourceEx(FONT_OS2, 0, NULL, &count));
@@ -432,5 +432,5 @@ int WINAPI entry(void) {
     measure(dc, "Kikizake 7e471000", 16, 700, 0, "gone");
 
     line("gdifont: end", 1);
-    return 42;
+    ExitProcess(42);
 }

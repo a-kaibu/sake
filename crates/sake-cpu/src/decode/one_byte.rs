@@ -127,14 +127,8 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0x91..=0x97 => Op::Xchg { width: wide, a: Place::Reg(RegRef::accumulator(wide)), b: RegRef::from_bits(wide, opcode) },
         0x98 => Op::Extend { narrow: prefixes.narrow },
         0x99 => Op::SignSplit { narrow: prefixes.narrow },
-        0x9C => {
-            prefixes.only_wide()?;
-            Op::Pushfd
-        }
-        0x9D => {
-            prefixes.only_wide()?;
-            Op::Popfd
-        }
+        0x9C => Op::Pushf { narrow: prefixes.narrow },
+        0x9D => Op::Popf { narrow: prefixes.narrow },
         0x9E => Op::Sahf,
         0x9F => Op::Lahf,
         0xA0..=0xA3 => {

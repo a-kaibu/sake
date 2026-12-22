@@ -1,0 +1,5 @@
+--- guest/sidcheck.golden
++++ windows-2025/sidcheck
+@@ -3 +3 @@
+-admins check=0x00000001 member=0x00000000 error=0x000004d2
++admins check=0x00000001 member=0x00000001 error=0x000004d2

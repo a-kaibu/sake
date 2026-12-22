@@ -18,6 +18,7 @@ pub(crate) mod font;
 pub(crate) mod system;
 pub(crate) mod state;
 pub(crate) mod insert;
+pub(crate) mod edit;
 pub(crate) mod set;
 pub(crate) mod rect;
 pub(crate) mod resource;
@@ -28,9 +29,9 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use font::{MenuFont, TEXT_HEIGHT};
-pub use font::{ITEM_HEIGHT, ITEM_PAD};
-use resource::load_menu_a;
+use self::font::{MenuFont, TEXT_HEIGHT};
+pub use self::font::{ITEM_HEIGHT, ITEM_PAD};
+use self::resource::load_menu_a;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect};
 use crate::end::End;
@@ -93,6 +94,21 @@ pub enum Target {
     /// 区切り (MF_SEPARATOR) と番号。Windows 実機 (guest/menusep.golden) は名前の空の資源の項目と AppendMenuA の
     /// MF_SEPARATOR を区切りにし、番号で探すとき (MF_BYCOMMAND) は WM_COMMAND の項目と同じく番号で見つける。
     Separator(u16),
+}
+
+/// ModifyMenuA が行き先 `before` の項目を `after` に取り替えた後の行き先と、壊すサブメニュー。
+///
+/// # 契約
+/// - 後: 前がサブメニューで `after` がサブメニューでなければ、前のサブメニューのまま。別のサブメニューに替えたときだけ前のものを壊す @kani(modified_menu_targets) @test(sake::guests menuedit::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号とハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Target, Target) -> (Target, Option<u32>))]
+const fn replaced(before: Target, after: Target) -> (Target, Option<u32>) {
+    match (before, after) {
+        (Target::Popup(old), Target::Popup(new)) => (after, if old == new { None } else { Some(old) }),
+        (Target::Popup(_), Target::Command(_) | Target::Separator(_)) => (before, None),
+        (Target::Command(_) | Target::Separator(_), _) => (after, None),
+    }
 }
 
 /// メニューの項目。
@@ -199,6 +215,22 @@ pub struct Menus {
     next: u32,
 }
 
+/// 次に返すハンドルの控え `next` (0 はまだ返していない) から決まる、新しいハンドルと次の控え。
+///
+/// # 契約
+/// - 拒む: 次の控えが 32 ビットに収まらなければ `None`
+/// - 後: 初めは FIRST_MENU、後は控えそのもの。次の控えは返すハンドルより STEP 大きい @kani(menu_handles_never_repeat)
+///
+/// 篩型で絞らない: 控えはどの値でも (あふれは拒む)
+#[flux_rs::spec(fn(u32) -> Option<(u32, u32)>)]
+const fn minted(next: u32) -> Option<(u32, u32)> {
+    let handle = if next == 0 { FIRST_MENU } else { next };
+    match handle.checked_add(STEP) {
+        Some(next) => Some((handle, next)),
+        None => None,
+    }
+}
+
 impl Menus {
     /// メニューを新しいハンドルで覚える。
     ///
@@ -210,8 +242,8 @@ impl Menus {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, Menu) -> Option<u32>)]
     pub(super) fn insert(&mut self, menu: Menu) -> Option<u32> {
-        let handle = if self.next == 0 { FIRST_MENU } else { self.next };
-        self.next = handle.checked_add(STEP)?;
+        let (handle, next) = minted(self.next)?;
+        self.next = next;
         self.menus.insert(handle, menu);
         Some(handle)
     }
@@ -318,6 +350,26 @@ impl Menus {
         let menu = self.menus.get_mut(&handle)?;
         let at = index.min(menu.items.len());
         menu.items.insert(at, item);
+        Some(())
+    }
+
+    /// メニュー `handle` の位置 `index` の項目を `item` に取り替える (ModifyMenuA)。サブメニューの項目を番号の項目に替えようとしてもサブメニューは残り、
+    /// 名前と印だけが替わる (Windows 実機 guest/menuedit.golden の modify.plain)。別のサブメニューに替えると前のものを (入れ子まで) 壊す。
+    ///
+    /// # 契約
+    /// - 拒む: メニューでないハンドルと範囲の外の位置は `None` で何も変えない
+    /// - 後: その位置の項目は `item` (前がサブメニューで `item` が番号か区切りなら、中身は前のサブメニューのまま)、別のサブメニューに替えたら前のものは無い @test(sake::guests menuedit::the_default_host_matches_windows)
+    /// - 変える: self.menus
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, usize, Item) -> Option<()>)]
+    pub fn replace_item(&mut self, handle: u32, index: usize, item: Item) -> Option<()> {
+        let slot = self.item_mut(handle, index)?;
+        let (target, dropped) = replaced(slot.target, item.target);
+        *slot = Item { target, ..item };
+        if let Some(sub) = dropped {
+            self.destroy(sub);
+        }
         Some(())
     }
 
@@ -746,3 +798,6 @@ pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(kani)]
+mod proofs;

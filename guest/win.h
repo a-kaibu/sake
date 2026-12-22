@@ -53,11 +53,15 @@ IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
 IMPORT HANDLE WINAPI CreateThread(LPVOID security, SIZE_T stack, THREAD_START start, LPVOID parameter, DWORD flags,
                                   DWORD *id);
 IMPORT BOOL WINAPI GetExitCodeThread(HANDLE thread, DWORD *code);
-IMPORT void WINAPI ExitThread(DWORD code);
+IMPORT __declspec(noreturn) void WINAPI ExitThread(DWORD code);
 IMPORT BOOL WINAPI SetConsoleCtrlHandler(LPVOID handler, BOOL add);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
-IMPORT void WINAPI ExitProcess(DWORD code);
+IMPORT __declspec(noreturn) void WINAPI ExitProcess(DWORD code);
+/* ゲストの入口。戻らず、必ずプロセスを終わらせる API (ExitProcess など) で終わる。戻ると終わるのは最初のスレッドだけで、
+ * DLL が作ったスレッドプールのスレッドが残っている間、実機のプロセスは終わらない (2026-12-22、d3d7dev が CI の Windows で
+ * 120 秒の上限まで残った)。型が違うか戻る入口はコンパイルできない (-Werror=invalid-noreturn)。 */
+__declspec(noreturn) void entry(void);
 /* 時刻 (FILETIME は 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒)。 */
 typedef struct {
     unsigned short year;

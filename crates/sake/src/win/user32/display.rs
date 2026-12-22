@@ -15,7 +15,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
-use change::change_display_settings_a;
+use self::change::change_display_settings_a;
 
 /// 画面の設定の関数。
 pub static APIS: [Api; 2] = [

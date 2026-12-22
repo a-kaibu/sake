@@ -1,0 +1,250 @@
+mcierror: start
+code=0x00000000 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000026 ended=0x00000001 after=0x0000005a text=The specified command was carried out.
+code=0x00000001 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000019 ended=0x00000001 after=0x0000005a text=Undefined external error.
+code=0x00000002 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000003f ended=0x00000001 after=0x0000005a text=A device ID has been used that is out of range for your system.
+code=0x00000003 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000001b ended=0x00000001 after=0x0000005a text=The driver was not enabled.
+code=0x00000004 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000053 ended=0x00000001 after=0x0000005a text=The specified device is already in use.  Wait until it is free, and then try again.
+code=0x00000005 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000027 ended=0x00000001 after=0x0000005a text=The specified device handle is invalid.
+code=0x00000006 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000002c ended=0x00000001 after=0x0000005a text=There is no driver installed on your system.
+code=0x00000007 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000084 ended=0x00000001 after=0x0000005a text=There is not enough memory available for this task.  Quit one or more applications to increase available memory, and then try again.
+code=0x00000008 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000007d ended=0x00000001 after=0x0000005a text=This function is not supported.  Use the Capabilities function to determine which functions and messages the driver supports.
+code=0x00000009 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000040 ended=0x00000001 after=0x0000005a text=An error number was specified that is not defined in the system.
+code=0x0000000a size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000030 ended=0x00000001 after=0x0000005a text=An invalid flag was passed to a system function.
+code=0x0000000b size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000035 ended=0x00000001 after=0x0000005a text=An invalid parameter was passed to a system function.
+code=0x0000000c size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000041 ended=0x00000001 after=0x0000005a text=Handle being used simultaneously on another thread (eg callback).
+code=0x0000000d size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000025 ended=0x00000001 after=0x0000005a text=Specified alias not found in WIN.INI.
+code=0x0000000e size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000021 ended=0x00000001 after=0x0000005a text=The registry database is corrupt.
+code=0x0000000f size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000029 ended=0x00000001 after=0x0000005a text=The specified registry key was not found.
+code=0x00000010 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000036 ended=0x00000001 after=0x0000005a text=The registry could not be opened or could not be read.
+code=0x00000011 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000025 ended=0x00000001 after=0x0000005a text=The registry could not be written to.
+code=0x00000012 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000030 ended=0x00000001 after=0x0000005a text=The specified registry key could not be deleted.
+code=0x00000013 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000034 ended=0x00000001 after=0x0000005a text=The specified registry key value could not be found.
+code=0x00000014 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000032 ended=0x00000001 after=0x0000005a text=The driver did not generate a valid OPEN callback.
+code=0x00000020 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000081 ended=0x00000001 after=0x0000005a text=The specified format is not supported or cannot be translated.  Use the Capabilities function to determine the supported formats.
+code=0x00000021 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000007f ended=0x00000001 after=0x0000005a text=Cannot perform this operation while media data is still playing.  Reset the device, or wait until the data is finished playing.
+code=0x00000022 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000066 ended=0x00000001 after=0x0000005a text=The wave header was not prepared.  Use the Prepare function to prepare the header, and then try again.
+code=0x00000023 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000060 ended=0x00000001 after=0x0000005a text=Cannot open the device without using the WAVE_ALLOWSYNC flag.  Use the flag, and then try again.
+missing=0x00000030
+missing.error=0x00000716
+code=0x00000040 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000066 ended=0x00000001 after=0x0000005a text=The MIDI header was not prepared.  Use the Prepare function to prepare the header, and then try again.
+code=0x00000041 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000007f ended=0x00000001 after=0x0000005a text=Cannot perform this operation while media data is still playing.  Reset the device, or wait until the data is finished playing.
+code=0x00000042 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000075 ended=0x00000001 after=0x0000005a text=A MIDI map was not found.  There may be a problem with the driver, or the MIDIMAP.CFG file may be corrupt or missing.
+code=0x00000043 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000006b ended=0x00000001 after=0x0000005a text=The port is transmitting data to the device.  Wait until the data has been transmitted, and then try again.
+code=0x00000044 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000007e ended=0x00000001 after=0x0000005a text=The current MIDI Mapper setup refers to a MIDI device that is not installed on the system.  Use MIDI Mapper to edit the setup.
+code=0x00000045 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000007b ended=0x00000001 after=0x0000005a text=The current MIDI setup is damaged.  Copy the original MIDIMAP.CFG file to the Windows SYSTEM directory, and then try again.
+code=0x00000046 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000006a ended=0x00000001 after=0x0000005a text=A MIDI call was made which is invalid with the current open mode. Reopen the device with the correct mode.
+code=0x00000047 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000033 ended=0x00000001 after=0x0000005a text=Driver condition - do not callback this input event
+missing=0x00000048
+missing.error=0x000004d2
+missing=0x00000050
+missing.error=0x00000716
+missing=0x00000100
+missing.error=0x000004d2
+code=0x00000101 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000048 ended=0x00000001 after=0x0000005a text=Invalid MCI device ID.  Use the ID returned when opening the MCI device.
+code=0x00000103 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000003c ended=0x00000001 after=0x0000005a text=The driver cannot recognize the specified command parameter.
+code=0x00000105 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000032 ended=0x00000001 after=0x0000005a text=The driver cannot recognize the specified command.
+code=0x00000106 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000071 ended=0x00000001 after=0x0000005a text=There is a problem with your media device.  Make sure it is working correctly or contact the device manufacturer.
+code=0x00000107 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000003d ended=0x00000001 after=0x0000005a text=The specified device is not open or is not recognized by MCI.
+code=0x00000108 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000007b ended=0x00000001 after=0x0000005a text=Not enough memory available for this task.||Quit one or more applications to increase available memory, and then try again.
+code=0x00000109 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000005b ended=0x00000001 after=0x0000005a text=The device name is already being used as an alias by this application.  Use a unique alias.
+code=0x0000010a size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000003a ended=0x00000001 after=0x0000005a text=Unknown problem while loading the specified device driver.
+code=0x0000010b size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000019 ended=0x00000001 after=0x0000005a text=No command was specified.
+code=0x0000010c size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000005e ended=0x00000001 after=0x0000005a text=The output string was too large to fit in the return buffer.  Increase the size of the buffer.
+code=0x0000010d size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000051 ended=0x00000001 after=0x0000005a text=The specified command requires a character-string parameter.  Please provide one.
+code=0x0000010e size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000032 ended=0x00000001 after=0x0000005a text=The specified integer is invalid for this command.
+code=0x0000010f size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000074 ended=0x00000001 after=0x0000005a text=The device driver returned an invalid return type.  Check with the device manufacturer about obtaining a new driver.
+code=0x00000110 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000006c ended=0x00000001 after=0x0000005a text=There is a problem with the device driver.  Check with the device manufacturer about obtaining a new driver.
+code=0x00000111 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000003f ended=0x00000001 after=0x0000005a text=The specified command requires a parameter.  Please supply one.
+code=0x00000112 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000044 ended=0x00000001 after=0x0000005a text=The MCI device you are using does not support the specified command.
+code=0x00000113 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000004d ended=0x00000001 after=0x0000005a text=Cannot find the specified file.  Make sure the path and filename are correct.
+code=0x00000114 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000001f ended=0x00000001 after=0x0000005a text=The device driver is not ready.
+code=0x00000115 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000027 ended=0x00000001 after=0x0000005a text=A problem occurred in initializing MCI.
+code=0x00000116 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000058 ended=0x00000001 after=0x0000005a text=There is a problem with the device driver.  The driver has closed.  Cannot access error.
+code=0x00000117 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000003f ended=0x00000001 after=0x0000005a text=Cannot use 'all' as the device name with the specified command.
+code=0x00000118 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000082 ended=0x00000001 after=0x0000005a text=Errors occurred in more than one device.  Specify each command and device separately to determine which devices caused the errors.
+code=0x00000119 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000043 ended=0x00000001 after=0x0000005a text=Cannot determine the device type from the given filename extension.
+code=0x0000011a size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000042 ended=0x00000001 after=0x0000005a text=The specified parameter is out of range for the specified command.
+code=0x0000011c size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000031 ended=0x00000001 after=0x0000005a text=The specified parameters cannot be used together.
+code=0x0000011e size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000006c ended=0x00000001 after=0x0000005a text=Cannot save the specified file.  Make sure you have enough disk space or are still connected to the network.
+code=0x0000011f size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000006a ended=0x00000001 after=0x0000005a text=Cannot find the specified device.  Make sure it is installed or that the device name is spelled correctly.
+code=0x00000120 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000052 ended=0x00000001 after=0x0000005a text=The specified device is now being closed.  Wait a few seconds, and then try again.
+code=0x00000121 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000053 ended=0x00000001 after=0x0000005a text=The specified alias is already being used in this application.  Use a unique alias.
+code=0x00000122 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000034 ended=0x00000001 after=0x0000005a text=The specified parameter is invalid for this command.
+code=0x00000123 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000006a ended=0x00000001 after=0x0000005a text=The device driver is already in use.  To share it, use the 'shareable' parameter with each 'open' command.
+code=0x00000124 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000005a ended=0x00000001 after=0x0000005a text=The specified command requires an alias, file, driver, or device name.  Please supply one.
+code=0x00000125 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000066 ended=0x00000001 after=0x0000005a text=The specified value for the time format is invalid.  Refer to the MCI documentation for valid formats.
+code=0x00000126 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000058 ended=0x00000001 after=0x0000005a text=A closing double-quotation mark is missing from the parameter value.  Please supply one.
+code=0x00000127 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000040 ended=0x00000001 after=0x0000005a text=A parameter or value was specified twice.  Only specify it once.
+code=0x00000128 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x000000a3 ended=0x00000001 after=0x0000005a text=The specified file cannot be played on the specified MCI device.  The file may be corrupt, not in the correct format, or no file handler available for this format.
+code=0x00000129 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000029 ended=0x00000001 after=0x0000005a text=A null parameter block was passed to MCI.
+code=0x0000012a size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000030 ended=0x00000001 after=0x0000005a text=Cannot save an unnamed file.  Supply a filename.
+code=0x0000012b size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000039 ended=0x00000001 after=0x0000005a text=You must specify an alias when using the 'new' parameter.
+code=0x0000012c size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000036 ended=0x00000001 after=0x0000005a text=Cannot use the 'notify' flag with auto-opened devices.
+code=0x0000012d size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000030 ended=0x00000001 after=0x0000005a text=Cannot use a filename with the specified device.
+code=0x0000012e size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000068 ended=0x00000001 after=0x0000005a text=Cannot carry out the commands in the order specified.  Correct the command sequence, and then try again.
+code=0x0000012f size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000076 ended=0x00000001 after=0x0000005a text=Cannot carry out the specified command on an auto-opened device.  Wait until the device is closed, and then try again.
+code=0x00000130 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000078 ended=0x00000001 after=0x0000005a text=The filename is invalid.  Make sure the filename is not longer than 8 characters, followed by a period and an extension.
+code=0x00000131 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000004b ended=0x00000001 after=0x0000005a text=Cannot specify extra characters after a string enclosed in quotation marks.
+code=0x00000132 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x000000a0 ended=0x00000001 after=0x0000005a text=The specified device is not installed on the system. To install the device, go to Control Panel, click Printers and Other Hardware, and then click Add Hardware.
+code=0x00000133 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000066 ended=0x00000001 after=0x0000005a text=Cannot access the specified file or MCI device.  Try changing directories or restarting your computer.
+code=0x00000134 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000061 ended=0x00000001 after=0x0000005a text=Cannot access the specified file or MCI device because the application cannot change directories.
+code=0x00000135 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000058 ended=0x00000001 after=0x0000005a text=Cannot access specified file or MCI device because the application cannot change drives.
+code=0x00000136 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000040 ended=0x00000001 after=0x0000005a text=Specify a device or driver name that is less than 79 characters.
+code=0x00000137 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000040 ended=0x00000001 after=0x0000005a text=Specify a device or driver name that is less than 69 characters.
+code=0x00000138 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000049 ended=0x00000001 after=0x0000005a text=The specified command requires an integer parameter.  Please provide one.
+code=0x00000140 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000007d ended=0x00000001 after=0x0000005a text=All wave devices that can play files in the current format are in use.  Wait until a wave device is free, and then try again.
+code=0x00000141 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000007a ended=0x00000001 after=0x0000005a text=Cannot set the current wave device for play back because it is in use.  Wait until the device is free, and then try again.
+code=0x00000142 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000007f ended=0x00000001 after=0x0000005a text=All wave devices that can record files in the current format are in use.  Wait until a wave device is free, and then try again.
+code=0x00000143 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000007a ended=0x00000001 after=0x0000005a text=Cannot set the current wave device for recording because it is in use.  Wait until the device is free, and then try again.
+code=0x00000144 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000034 ended=0x00000001 after=0x0000005a text=Any compatible waveform playback device may be used.
+code=0x00000145 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000035 ended=0x00000001 after=0x0000005a text=Any compatible waveform recording device may be used.
+code=0x00000146 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x000000b5 ended=0x00000001 after=0x0000005a text=No wave device is installed that can play files in the current format. To install a wave device, go to Control Panel, click Printers and Other Hardware, and then click Add Hardware.
+code=0x00000147 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000004e ended=0x00000001 after=0x0000005a text=The device you are trying to play to cannot recognize the current file format.
+code=0x00000148 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x000000b7 ended=0x00000001 after=0x0000005a text=No wave device is installed that can record files in the current format. To install a wave device, go to Control Panel, click Printers and Other Hardware, and then click Add Hardware.
+code=0x00000149 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000052 ended=0x00000001 after=0x0000005a text=The device you are trying to record from cannot recognize the current file format.
+code=0x00000150 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000004b ended=0x00000001 after=0x0000005a text=Cannot use the song-pointer time format and the SMPTE time-format together.
+code=0x00000151 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000058 ended=0x00000001 after=0x0000005a text=The specified MIDI device is already in use.  Wait until it is free, and then try again.
+code=0x00000152 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x000000a5 ended=0x00000001 after=0x0000005a text=The specified MIDI device is not installed on the system. To install the driver, go to Control Panel, click Printers and Other Hardware, and then click Add Hardware.
+code=0x00000153 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000007e ended=0x00000001 after=0x0000005a text=The current MIDI Mapper setup refers to a MIDI device that is not installed on the system.  Use MIDI Mapper to edit the setup.
+code=0x00000154 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000002b ended=0x00000001 after=0x0000005a text=An error occurred using the specified port.
+code=0x00000155 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000070 ended=0x00000001 after=0x0000005a text=All multimedia timers are being used by other applications.  Quit one of these applications, and then try again.
+code=0x00000156 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000001e ended=0x00000001 after=0x0000005a text=There is no current MIDI port.
+code=0x00000157 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000009e ended=0x00000001 after=0x0000005a text=There are no MIDI devices installed on the system. To install the driver, go to Control Panel, click Printers and Other Hardware, and then click Add Hardware.
+code=0x0000015a size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000001b ended=0x00000001 after=0x0000005a text=There is no display window.
+code=0x0000015b size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000001f ended=0x00000001 after=0x0000005a text=Could not create or use window.
+code=0x0000015c size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000006f ended=0x00000001 after=0x0000005a text=Cannot read the specified file.  Make sure the file is still present, or check your disk or network connection.
+code=0x0000015d size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000070 ended=0x00000001 after=0x0000005a text=Cannot write to the specified file.  Make sure you have enough disk space or are still connected to the network.
+code=0x0000015e size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000003a ended=0x00000001 after=0x0000005a text=Cannot determine media identity or universal product code.
+missing=0x00000160
+missing.error=0x00000716
+missing=0x00000200
+missing.error=0x000004d2
+code=0x00000201 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000003 ended=0x00000001 after=0x0000005a text=vcr
+code=0x00000202 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000009 ended=0x00000001 after=0x0000005a text=videodisc
+code=0x00000203 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000007 ended=0x00000001 after=0x0000005a text=overlay
+code=0x00000204 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000007 ended=0x00000001 after=0x0000005a text=cdaudio
+code=0x00000205 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000003 ended=0x00000001 after=0x0000005a text=dat
+code=0x00000206 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000007 ended=0x00000001 after=0x0000005a text=scanner
+code=0x00000207 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000009 ended=0x00000001 after=0x0000005a text=animation
+code=0x00000208 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000c ended=0x00000001 after=0x0000005a text=digitalvideo
+code=0x00000209 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000005 ended=0x00000001 after=0x0000005a text=other
+code=0x0000020a size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000009 ended=0x00000001 after=0x0000005a text=waveaudio
+code=0x0000020b size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000009 ended=0x00000001 after=0x0000005a text=sequencer
+code=0x0000020c size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000009 ended=0x00000001 after=0x0000005a text=not ready
+code=0x0000020d size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000007 ended=0x00000001 after=0x0000005a text=stopped
+code=0x0000020e size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000007 ended=0x00000001 after=0x0000005a text=playing
+code=0x0000020f size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000009 ended=0x00000001 after=0x0000005a text=recording
+code=0x00000210 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000007 ended=0x00000001 after=0x0000005a text=seeking
+code=0x00000211 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000006 ended=0x00000001 after=0x0000005a text=paused
+code=0x00000212 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000004 ended=0x00000001 after=0x0000005a text=open
+code=0x00000213 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000005 ended=0x00000001 after=0x0000005a text=false
+code=0x00000214 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000004 ended=0x00000001 after=0x0000005a text=true
+code=0x00000215 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000c ended=0x00000001 after=0x0000005a text=milliseconds
+code=0x00000216 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000003 ended=0x00000001 after=0x0000005a text=hms
+code=0x00000217 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000003 ended=0x00000001 after=0x0000005a text=msf
+code=0x00000218 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000006 ended=0x00000001 after=0x0000005a text=frames
+code=0x00000219 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000008 ended=0x00000001 after=0x0000005a text=smpte 24
+code=0x0000021a size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000008 ended=0x00000001 after=0x0000005a text=smpte 25
+code=0x0000021b size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000008 ended=0x00000001 after=0x0000005a text=smpte 30
+code=0x0000021c size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000d ended=0x00000001 after=0x0000005a text=smpte 30 drop
+code=0x0000021d size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000005 ended=0x00000001 after=0x0000005a text=bytes
+code=0x0000021e size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000007 ended=0x00000001 after=0x0000005a text=samples
+code=0x0000021f size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000004 ended=0x00000001 after=0x0000005a text=tmsf
+missing=0x00000220
+missing.error=0x00000716
+missing=0x00000400
+missing.error=0x000004d2
+code=0x00000401 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000006 ended=0x00000001 after=0x0000005a text=parked
+code=0x00000402 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000003 ended=0x00000001 after=0x0000005a text=CLV
+code=0x00000403 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000003 ended=0x00000001 after=0x0000005a text=CAV
+code=0x00000404 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000005 ended=0x00000001 after=0x0000005a text=other
+code=0x00000405 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000005 ended=0x00000001 after=0x0000005a text=track
+missing=0x00000410
+missing.error=0x00000716
+code=0x00000480 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000003 ended=0x00000001 after=0x0000005a text=pcm
+code=0x00000481 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000006 ended=0x00000001 after=0x0000005a text=mapper
+missing=0x00000482
+missing.error=0x000004d2
+missing=0x00000490
+missing.error=0x00000716
+code=0x000004c0 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000004 ended=0x00000001 after=0x0000005a text=PPQN
+code=0x000004c1 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000e ended=0x00000001 after=0x0000005a text=SMPTE 24 Frame
+code=0x000004c2 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000e ended=0x00000001 after=0x0000005a text=SMPTE 25 Frame
+code=0x000004c3 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000013 ended=0x00000001 after=0x0000005a text=SMPTE 30 Drop Frame
+code=0x000004c4 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000e ended=0x00000001 after=0x0000005a text=SMPTE 30 Frame
+missing=0x000004c5
+missing.error=0x000004d2
+code=0x000004c6 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000004 ended=0x00000001 after=0x0000005a text=file
+code=0x000004c7 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000004 ended=0x00000001 after=0x0000005a text=midi
+code=0x000004c8 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000005 ended=0x00000001 after=0x0000005a text=smpte
+code=0x000004c9 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000c ended=0x00000001 after=0x0000005a text=song pointer
+code=0x000004ca size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000004 ended=0x00000001 after=0x0000005a text=none
+code=0x000004cb size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000006 ended=0x00000001 after=0x0000005a text=mapper
+missing=0x000004d0
+missing.error=0x00000716
+missing=0x000007d0
+missing.error=0x000004d2
+code=0x000007d1 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000027 ended=0x00000001 after=0x0000005a text=Unknown error returned from MCI command
+missing=0x000007e0
+missing.error=0x00000716
+missing=0x00000bb0
+missing.error=0x000004d2
+code=0x00000bb8 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000e ended=0x00000001 after=0x0000005a text=SystemAsterisk
+code=0x00000bb9 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000e ended=0x00000001 after=0x0000005a text=SystemQuestion
+code=0x00000bba size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000a ended=0x00000001 after=0x0000005a text=SystemHand
+code=0x00000bbb size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000a ended=0x00000001 after=0x0000005a text=SystemExit
+code=0x00000bbc size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000b ended=0x00000001 after=0x0000005a text=SystemStart
+code=0x00000bbd size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000d ended=0x00000001 after=0x0000005a text=SystemWelcome
+code=0x00000bbe size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000011 ended=0x00000001 after=0x0000005a text=SystemExclamation
+code=0x00000bbf size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000008 ended=0x00000001 after=0x0000005a text=.Default
+code=0x00000bc0 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000d ended=0x00000001 after=0x0000005a text=Program error
+code=0x00000bc1 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000d ended=0x00000001 after=0x0000005a text=Close program
+code=0x00000bc2 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000011 ended=0x00000001 after=0x0000005a text=Empty Recycle Bin
+code=0x00000bc3 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000008 ended=0x00000001 after=0x0000005a text=Maximize
+code=0x00000bc4 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000c ended=0x00000001 after=0x0000005a text=Menu command
+code=0x00000bc5 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000a ended=0x00000001 after=0x0000005a text=Menu popup
+code=0x00000bc6 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000008 ended=0x00000001 after=0x0000005a text=Minimize
+code=0x00000bc7 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000c ended=0x00000001 after=0x0000005a text=Open program
+code=0x00000bc8 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000c ended=0x00000001 after=0x0000005a text=Restore Down
+code=0x00000bc9 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000a ended=0x00000001 after=0x0000005a text=Restore Up
+code=0x00000bca size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000d ended=0x00000001 after=0x0000005a text=Incoming Call
+code=0x00000bcb size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000d ended=0x00000001 after=0x0000005a text=Outgoing Call
+code=0x00000bcc size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000008 ended=0x00000001 after=0x0000005a text=Asterisk
+code=0x00000bcd size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000c ended=0x00000001 after=0x0000005a text=Default Beep
+code=0x00000bce size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000b ended=0x00000001 after=0x0000005a text=Exclamation
+code=0x00000bcf size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000c ended=0x00000001 after=0x0000005a text=Exit Windows
+code=0x00000bd0 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000d ended=0x00000001 after=0x0000005a text=Critical Stop
+code=0x00000bd1 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000008 ended=0x00000001 after=0x0000005a text=Question
+code=0x00000bd2 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000d ended=0x00000001 after=0x0000005a text=Start Windows
+code=0x00000bd3 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x00000007 ended=0x00000001 after=0x0000005a text=Windows
+code=0x00000bd4 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000000d ended=0x00000001 after=0x0000005a text=File Explorer
+code=0x00000bd5 size=0x00000200 result=0x00000001 error=0x000004d2 length=0x0000001c ended=0x00000001 after=0x0000005a text=Microsoft PC-joystick driver
+missing=0x00000be0
+missing.error=0x00000716
+none=0x00000000 size=0x00000100 result=0x00000001 error=0x000004d2 length=0x00000026 ended=0x00000001 after=0x0000005a text=The specified command was carried out.
+none=0x000000ff size=0x00000100 result=0x00000000 error=0x00000716 length=0x00000000 ended=0x00000001 after=0x0000005a text=
+none=0x00000161 size=0x00000100 result=0x00000000 error=0x00000716 length=0x00000000 ended=0x00000001 after=0x0000005a text=
+none=0x80000107 size=0x00000100 result=0x00000001 error=0x000004d2 length=0x00000058 ended=0x00000001 after=0x0000005a text=There is a problem with the device driver.  The driver has closed.  Cannot access error.
+device=0x00010107 size=0x00000100 result=0x00000001 error=0x000004d2 length=0x00000058 ended=0x00000001 after=0x0000005a text=There is a problem with the device driver.  The driver has closed.  Cannot access error.
+game=0x00000107 size=0x00000100 result=0x00000001 error=0x000004d2 length=0x0000003d ended=0x00000001 after=0x0000005a text=The specified device is not open or is not recognized by MCI.
+whole=0x00000107 size=0x0000003d result=0x00000001 error=0x000004d2 length=0x0000003c ended=0x00000001 after=0x0000005a text=The specified device is not open or is not recognized by MCI
+whole.more=0x00000107 size=0x0000003e result=0x00000001 error=0x000004d2 length=0x0000003d ended=0x00000001 after=0x0000005a text=The specified device is not open or is not recognized by MCI.
+short=0x00000107 size=0x00000001 result=0x00000000 error=0x000004d2 length=0x00000000 ended=0x00000001 after=0x0000005a text=
+short=0x00000107 size=0x00000002 result=0x00000001 error=0x000004d2 length=0x00000001 ended=0x00000001 after=0x0000005a text=T
+short=0x00000107 size=0x0000000a result=0x00000001 error=0x000004d2 length=0x00000009 ended=0x00000001 after=0x0000005a text=The speci
+short=0x00000107 size=0x0000000b result=0x00000001 error=0x000004d2 length=0x0000000a ended=0x00000001 after=0x0000005a text=The specif
+zero=0x00000107 size=0x00000000 result=0x00000001 error=0x000004d2 length=0x0000003d ended=0x00000000 after=0x0000005a text=The specified device is not open or is not recognized by MCI.
+hole=0x00000015 size=0x00000100 result=0x00000000 error=0x000004d2 length=0x00000000 ended=0x00000001 after=0x0000005a text=
+hole=0x00000015 size=0x00000000 result=0x00000000 error=0x000004d2 length=0x00000000 ended=0x00000001 after=0x0000005a text=
+hole=0x00000015 size=0x00000001 result=0x00000000 error=0x000004d2 length=0x00000000 ended=0x00000001 after=0x0000005a text=
+absent=0x00003000 size=0x00000000 result=0x00000000 error=0x00000716 length=0x00000000 ended=0x00000001 after=0x0000005a text=
+absent=0x00003000 size=0x00000001 result=0x00000000 error=0x00000716 length=0x00000000 ended=0x00000001 after=0x0000005a text=
+device.hole=0x00010015 size=0x00000100 result=0x00000001 error=0x000004d2 length=0x00000058 ended=0x00000001 after=0x0000005a text=There is a problem with the device driver.  The driver has closed.  Cannot access error.
+device.absent=0x00013000 size=0x00000100 result=0x00000001 error=0x000004d2 length=0x00000058 ended=0x00000001 after=0x0000005a text=There is a problem with the device driver.  The driver has closed.  Cannot access error.
+device.none=0x00010000 size=0x00000100 result=0x00000001 error=0x000004d2 length=0x00000058 ended=0x00000001 after=0x0000005a text=There is a problem with the device driver.  The driver has closed.  Cannot access error.
+device.zero=0x00010107 size=0x00000000 result=0x00000001 error=0x000004d2 length=0x00000058 ended=0x00000000 after=0x0000005a text=There is a problem with the device driver.  The driver has closed.  Cannot access error.
+device.high=0xffff0107 size=0x00000100 result=0x00000001 error=0x000004d2 length=0x00000058 ended=0x00000001 after=0x0000005a text=There is a problem with the device driver.  The driver has closed.  Cannot access error.
+null=0x00000000
+null.error=0x000004d2
+null.zero=0x00000000
+mcierror: end
