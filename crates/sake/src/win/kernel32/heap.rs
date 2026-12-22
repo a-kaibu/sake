@@ -432,13 +432,6 @@ pub(in crate::win) fn free_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32) ->
     free_process_block(ctx.dll_mut(), start)
 }
 
-/// 試験のための、使っているブロック一つ (先頭 `start`、`size` バイト) だけのプロセスのヒープ。
-#[cfg(test)]
-pub(in crate::win) fn one_process_block(kernel32: &mut Kernel32, start: u32, size: u32) {
-    let size = Requested(size);
-    kernel32.heaps.process.used.insert(start, Block { size, capacity: Capacity::of(size).unwrap() });
-}
-
 /// プロセスのヒープの使っているブロック `start` を、呼び出しの文脈なしに解放する (スレッドの終わりの後始末)。
 ///
 /// # 契約
@@ -822,3 +815,10 @@ const fn compatibility_answer(value: u32) -> Option<WinError> {
 
 #[cfg(kani)]
 mod proofs;
+
+/// 試験のための、使っているブロック一つ (先頭 `start`、`size` バイト) だけのプロセスのヒープ。
+#[cfg(test)]
+pub(in crate::win) fn one_process_block(kernel32: &mut Kernel32, start: u32, size: u32) {
+    let size = Requested(size);
+    kernel32.heaps.process.used.insert(start, Block { size, capacity: Capacity::of(size).unwrap() });
+}
