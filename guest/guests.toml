@@ -2596,7 +2596,19 @@ codepage = 1252
 
 [[guest]]
 name = "lcmapsize"
-about = "LCMapStringA の長い列での最後のエラーと、数だけを問う形・足りない入れ物を確かめるゲスト (`guest/lcmapsize.c`、体験版 9ecf)。"
+about = "LCMapStringA の長い列での最後のエラーを、足りる入れ物・数だけを問う形・ちょうどの入れ物で確かめるゲスト (`guest/lcmapsize.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "lcmapshort"
+about = "LCMapStringA の足りない入れ物と英語の地域、GetStringTypeA の長い列での最後のエラーを確かめるゲスト (`guest/lcmapshort.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "lcmappair"
+about = "LCMapStringA と GetStringTypeA の、二バイトの文字だけの長い列での最後のエラーを確かめるゲスト (`guest/lcmappair.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 
@@ -2632,7 +2644,13 @@ exit = 42
 
 [[guest]]
 name = "fonttrial"
-about = "機械のフォント (msgothic.ttc の MS PGothic) の GetTextExtentPoint32W と GetGlyphOutlineW の画素を確かめるゲスト (`guest/fonttrial.c`、体験版 9ecf)。"
+about = "機械のフォント (msgothic.ttc の MS PGothic) の太さ 400 の GetTextExtentPoint32W と GetGlyphOutlineW の画素を確かめるゲスト (`guest/fonttrial.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontbold"
+about = "機械のフォント (msgothic.ttc の MS PGothic) の太さ 700 の GetTextExtentPoint32W と GetGlyphOutlineW の画素を確かめるゲスト (`guest/fontbold.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 

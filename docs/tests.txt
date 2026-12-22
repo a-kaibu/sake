@@ -661,6 +661,7 @@ sake::guest guest::alignment_picks_the_nearest_multiple
 sake::guest guest::lengths_convert_without_loss
 sake::guest guest::little_endian_lists_join_their_bytes
 sake::guest guest::ranges_start_at_the_address
+sake::guests a_guest_too_long_to_repeat_is_refused
 sake::guests abort::any_working_host_matches_windows
 sake::guests abort::the_default_host_matches_windows
 sake::guests accel::any_working_host_matches_windows
@@ -996,6 +997,8 @@ sake::guests flushic::any_working_host_matches_windows
 sake::guests flushic::the_default_host_matches_windows
 sake::guests folders::any_working_host_matches_windows
 sake::guests folders::the_default_host_matches_windows
+sake::guests fontbold::any_working_host_matches_windows
+sake::guests fontbold::the_default_host_matches_windows
 sake::guests fontenum::any_working_host_matches_windows
 sake::guests fontenum::the_default_host_matches_windows
 sake::guests fontfam_matches_japanese_windows
@@ -1138,6 +1141,10 @@ sake::guests krkrpaths::the_default_host_matches_windows
 sake::guests lcdump::any_working_host_matches_windows
 sake::guests lcdump::the_default_host_matches_windows
 sake::guests lcmapex::the_default_host_matches_windows
+sake::guests lcmappair::any_working_host_matches_windows
+sake::guests lcmappair::the_default_host_matches_windows
+sake::guests lcmapshort::any_working_host_matches_windows
+sake::guests lcmapshort::the_default_host_matches_windows
 sake::guests lcmapsize::any_working_host_matches_windows
 sake::guests lcmapsize::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
