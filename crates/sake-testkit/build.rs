@@ -73,7 +73,7 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
 }
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
-const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 25] = [
+const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 26] = [
     (LinuxCpu::I386, "echo", "echo", StackMark::Data),
     (LinuxCpu::I386, "cat", "cat", StackMark::Data),
     (LinuxCpu::I386, "sort", "sort", StackMark::Data),
@@ -98,6 +98,7 @@ const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 25] = [
     (LinuxCpu::Arm64, "startup", "arm64-startup", StackMark::Data),
     (LinuxCpu::Arm64, "signal", "arm64-signal", StackMark::Data),
     (LinuxCpu::Arm64, "runtime", "arm64-runtime", StackMark::Data),
+    (LinuxCpu::Arm64, "calls", "arm64-calls", StackMark::Data),
     (LinuxCpu::Arm64, "memory", "arm64-memory-unmarked", StackMark::Absent),
 ];
 
