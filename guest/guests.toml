@@ -4993,3 +4993,14 @@ name = "flatform"
 about = "コモンコントロール版 5.82 の平らなスクロールバーと、手続きが WINDOWPOS の旗を足す SetWindowPos のゲスト (`guest/flatform.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "fiber"
+about = "ファイバーの縦断シナリオのゲスト (`guest/fiber.c`): 変換・切り替え・ファイバーごとの FLS とスタック・浮動小数点の制御・スレッドの終わり。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "fiberproc"
+about = "ウィンドウの手続きの中でのファイバーの切り替えの縦断シナリオのゲスト (`guest/fiberproc.c`): 手続きの途中で別のファイバーへ移って同じウィンドウへ送り、入れ子の順と入れ子でない順で戻る。"
+golden = true

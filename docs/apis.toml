@@ -5826,6 +5826,13 @@ verified = ["ddenuma.golden: description, name, context, error, continue, stop, 
 
 [[api]]
 module = "ddraw"
+name = "DirectDrawEnumerateExA"
+contract = "呼び返しが NULL なら DDERR_INVALIDPARAMS。最初の表示の装置 (GUID もモニターも NULL、DirectDrawEnumerateA と同じ説明と名前) を渡し、DDENUM_ATTACHEDSECONDARYDEVICES があって続ける答えなら、モニターに付いた装置を GUID・説明・\\\\.\\DISPLAY1・モニターのハンドルつきで渡す。DDENUM_DETACHEDSECONDARYDEVICES と DDENUM_NONDISPLAYDEVICES に当たる装置は参照機に無い。知らない旗は DDERR_INVALIDPARAMS。DD_OK。"
+unsupported = []
+verified = ["ddenumex.golden: null, null.other, primary, attached, detached, nondisplay, every, other.flag, high.flag, primary.stop, attached.stop"]
+
+[[api]]
+module = "ddraw"
 name = "IDirect3D7::AddRef"
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
@@ -11241,6 +11248,13 @@ verified = ["fontfilew.ja-golden: gothic, kz"]
 
 [[api]]
 module = "gdi32"
+name = "GetWindowOrgEx"
+contract = "ウィンドウの原点を POINT に書いて TRUE。NULL の DC か NULL の POINT なら何も書かずに FALSE。どれも最後のエラーは変えない。"
+unsupported = ["Gdi32Case::UnwritablePoint"]
+verified = ["formstay.golden: origin.fresh, origin.set, origin.null_point, origin.null_dc"]
+
+[[api]]
+module = "gdi32"
 name = "IntersectClipRect"
 contract = "対角をそろえて装置の座標にし、clip を矩形との重なりにする。初回は COMPLEXREGION。既存の clip との重なりが空で、矩形が空か既存の clip が単一矩形でなければ NULLREGION、それ以外は COMPLEXREGION。"
 unsupported = [
@@ -13611,6 +13625,27 @@ verified = ["krkrboot.golden: compare.same, compare.terminated, compare.ignoreca
 
 [[api]]
 module = "kernel32"
+name = "ConvertFiberToThread"
+contract = "今のファイバーの記録を放してスレッドに戻し、スレッド環境の 0x10 を 0 にして TRUE。スタックと FLS の値はスレッドに残る。ファイバーでなければ ERROR_ALREADY_THREAD で FALSE。"
+unsupported = []
+verified = ["fiber.golden: thread.to_thread, convert.back, convert.back.fiber_data, convert.back.again"]
+
+[[api]]
+module = "kernel32"
+name = "ConvertThreadToFiber"
+contract = "フラグ 0 の ConvertThreadToFiberEx と同じ。"
+unsupported = []
+verified = ["fiber.golden: thread.fiber_data, convert, convert.current, convert.data, convert.again, convert.again.data, convert.float"]
+
+[[api]]
+module = "kernel32"
+name = "ConvertThreadToFiberEx"
+contract = "今のスレッドをファイバーにして記録の番地 (先頭が引数) を返し、スレッド環境の 0x10 にも置く。最後のエラーは変えない。FIBER_FLAG_FLOAT_SWITCH の他のフラグは ERROR_INVALID_PARAMETER、もうファイバーなら ERROR_ALREADY_FIBER で 0。"
+unsupported = []
+verified = ["fiber.golden: thread.convert.flags2, thread.convert.flags80000000, float.home.home, float.both.home"]
+
+[[api]]
+module = "kernel32"
 name = "CopyFileA"
 contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。写した先は元の属性と ARCHIVE と在った先の属性を持ち、bFailIfExists でなく在った先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で写さない。ファイルを裏にする写像が残るファイルへは写さず ERROR_USER_MAPPED_FILE で FALSE。写す範囲に錠があれば ERROR_LOCK_VIOLATION で FALSE とし、写し先は残らない (在ったものも消える)。"
 unsupported = [
@@ -13654,6 +13689,20 @@ name = "CreateEventW"
 contract = "CreateEventA と同じ (名前は UTF-16 で、A 版と同じ名前空間)。"
 unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::UnreadableName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameWithBackslash"]
 verified = ["syncw.golden: event.named, event.named.again, event.named.a, event.named.upper, event.named.local, event.wide, event.wide.again, event.slash, event.empty, event.empty.again, event.manual.set, event.manual.unset, event.auto.set, event.auto.unset"]
+
+[[api]]
+module = "kernel32"
+name = "CreateFiber"
+contract = "確定する大きさだけを頼む CreateFiberEx と同じ (フラグは 0)。"
+unsupported = []
+verified = ["fiber.golden: create, create.data, create.current, plain.180000"]
+
+[[api]]
+module = "kernel32"
+name = "CreateFiberEx"
+contract = "スタックと記録を取り、最初の切り替えで関数から始まるファイバーを作って記録の番地を返す。スタックの大きさの決め方は CreateThread と同じで、0 は実行ファイルのヘッダの値。知らないフラグは ERROR_INVALID_PARAMETER、大きすぎる予約は ERROR_INVALID_ADDRESS か ERROR_INVALID_PARAMETER で 0。関数が受け取る引数は作ったときの値 (記録の先頭を書き換えても変わらない)。"
+unsupported = []
+verified = ["fiber.golden: inside.parameter, inside.stack, size.0.0, size.1000.20000, size.0.12345, size.30000.20000, size.0.200000, size.180000.0, size.0.7fff0000, size.0.ffffffff, flags.2, flags.10000"]
 
 [[api]]
 module = "kernel32"
@@ -13770,6 +13819,13 @@ name = "DeleteCriticalSection"
 contract = "待つスレッドの無いセクションを削除し、スレッドが待ったときに置いた記録があれば記録をつなぐ列から外して置き場へ返し、構造の欄を全て 0 にする。呼んだスレッドが持っていても、他のスレッドが持っていても削除できる。値を返さない。"
 unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::DeleteWaitedCriticalSection"]
 verified = ["critsec.golden: deleted.debug_info, deleted.lock_count, deleted.recursion_count, deleted.owning_thread, deleted.lock_semaphore, deleted.spin_count", "csreinit.golden: (deleted.elsewhere の全ての行)"]
+
+[[api]]
+module = "kernel32"
+name = "DeleteFiber"
+contract = "今のファイバーなら、スレッドを終了コード 1 で終える。他は、ファイバーの FLS の後始末を呼んだスレッドの上で呼んでから、スタックと記録を放す。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::FiberElsewhere", "Kernel32Case::FiberUnknown"]
+verified = ["fiber.golden: delete, delete.home_fls, end.deletes_itself, end.deletes_home"]
 
 [[api]]
 module = "kernel32"
@@ -13985,9 +14041,9 @@ verified = ["fls.golden: alloc.first, alloc.second, alloc.reused, capacity.count
 [[api]]
 module = "kernel32"
 name = "FlsFree"
-contract = "使っていない番号・範囲の外は ERROR_INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を消し、後始末の関数があれば 0 でない値ごとに呼んだスレッドの上で呼んでから TRUE。"
+contract = "使っていない番号・範囲の外は ERROR_INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を消し、後始末の関数があれば 0 でない値ごとに、欄 (スレッドかファイバーが最初に値を置いたときにできる) を作った順に、呼んだスレッドの上で呼んでから TRUE。"
 unsupported = ["Kernel32Case::FlsIndexZero"]
-verified = ["fls.golden: free.first, free.first.cleanup, free.again, free.zero_value, free.no_callback, free.outside, free.out_of_indexes, thread.free.cleanup"]
+verified = ["fls.golden: free.first, free.first.cleanup, free.again, free.zero_value, free.no_callback, free.outside, free.out_of_indexes, thread.free.cleanup", "fiber.golden: fls.free, order.free"]
 
 [[api]]
 module = "kernel32"
@@ -14998,6 +15054,13 @@ verified = ["cpufeature.golden: pf.0x00000000, pf.0x00000002, pf.0x00000009, pf.
 
 [[api]]
 module = "kernel32"
+name = "IsThreadAFiber"
+contract = "今のスレッドがファイバーなら TRUE、他は FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["fiber.golden: thread.is_fiber, convert.is_fiber, convert.back.is_fiber, inside.is_fiber"]
+
+[[api]]
+module = "kernel32"
 name = "IsValidCodePage"
 contract = "測ったコードページの番号の答え: 既定の名前 (0..3)・1200・1201・51932・65535・12345 は FALSE、37・437・850・874・932・936・949・950・1250..1258・1361・10000・20127・20932・28591・50220・54936・65000・65001 は TRUE。最後のエラーは変えない。"
 unsupported = ["Kernel32Case::UnmeasuredCodePage"]
@@ -15580,6 +15643,13 @@ name = "SuspendThread"
 contract = "前の停止の数を返して一つ増やし、最後のエラーを変えない。止めたスレッドは再開するまで進まず、待ちが解けても進まない。自分を止めれば再開されてから返る。数が 127 なら 0xFFFFFFFF と ERROR_SIGNAL_REFUSED、終わったスレッドは ERROR_ACCESS_DENIED、スレッドでないハンドルは ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["suspend.golden: suspend.fresh, suspend.again, suspend.ended, most.last, most.over, spin.suspend, wait.suspend, itself.stopped, null.suspend, event.suspend"]
+
+[[api]]
+module = "kernel32"
+name = "SwitchToFiber"
+contract = "今のファイバーを眠らせ、渡したファイバーを続ける。レジスタ・スタックの範囲・例外の登録・FLS の値はファイバーごと、最後のエラーと TLS はスレッドのもの。x87 と SSE の制御の値は FIBER_FLAG_FLOAT_SWITCH で作ったファイバーだけが持ち、続けるときに戻す。今のファイバー自身なら何もしない。ファイバーの関数が戻ればスレッドは終了コード 0 で終わる。別のスレッドで続けてもよい。ファイバーでないスレッドは、スレッド環境の 0x10 の値 + 0xB8 への書き込みのアクセス違反。"
+unsupported = ["Kernel32Case::FiberElsewhere", "Kernel32Case::FiberUnknown"]
+verified = ["fiber.golden: inside.error, inside.data, inside.tls, inside.fls, inside.raise.code, home.error, home.fls, home.head_same, home.current, home.stack.back, inside.again.error, inside.again.fls, self, float.none.start, float.none.home, float.fiber.start, float.fiber.home, end.returns, travel.moved, travel.fls, travel.tls, thread.switch, never.switch", "fiberproc.golden: nested.other, nested.home, crossed.home, crossed.other"]
 
 [[api]]
 module = "kernel32"
@@ -16657,6 +16727,13 @@ name = "EditProcA"
 contract = "手続きを替えていない一行の Edit の GetWindowLongA (GWL_WNDPROC) が答える手続き (Windows では user32.dll の中の番地で、SetWindowLongA が返す最初の手続きと違う)。ControlProc と同じ仕事をする。"
 unsupported = ["User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage", "User32Case::UnmeasuredStaticImage", "User32Case::UnmeasuredRichEditMessage"]
 verified = ["editchild.golden: getproc, setproc"]
+
+[[api]]
+module = "sake"
+name = "FlatProc"
+contract = "コモンコントロール版 5.82 の InitializeFlatSB がウィンドウに差し替える手続き。どのメッセージも元の手続きへ同じ引数で渡して、その答えを返す。FlatSB_SetScrollProp か FlatSB_SetScrollInfo の後の WM_NCCALCSIZE (wParam 1) は、渡した後で、新しいウィンドウの長方形を wParam 0 でもう一度渡し、戻った長方形を NCCALCSIZE_PARAMS の一つ目に書く。WM_NCDESTROY で差し替えの記録を捨てる。"
+unsupported = ["Comctl32Case::FlatMessage"]
+verified = ["flatform.golden: main.size, main.move, main.bars.sized"]
 
 [[api]]
 module = "sake"
@@ -20537,24 +20614,3 @@ name = "XInputSetState"
 contract = "つないだコントローラの無い機械: 番号 0 から 3 は ERROR_DEVICE_NOT_CONNECTED で最後のエラーを 0 にする。4 以上の番号と NULL は ERROR_BAD_ARGUMENTS で最後のエラーを変えない。入れ物は読まない。"
 unsupported = []
 verified = ["xinput.golden: set, set.null"]
-
-[[api]]
-module = "ddraw"
-name = "DirectDrawEnumerateExA"
-contract = "呼び返しが NULL なら DDERR_INVALIDPARAMS。最初の表示の装置 (GUID もモニターも NULL、DirectDrawEnumerateA と同じ説明と名前) を渡し、DDENUM_ATTACHEDSECONDARYDEVICES があって続ける答えなら、モニターに付いた装置を GUID・説明・\\\\.\\DISPLAY1・モニターのハンドルつきで渡す。DDENUM_DETACHEDSECONDARYDEVICES と DDENUM_NONDISPLAYDEVICES に当たる装置は参照機に無い。知らない旗は DDERR_INVALIDPARAMS。DD_OK。"
-unsupported = []
-verified = ["ddenumex.golden: null, null.other, primary, attached, detached, nondisplay, every, other.flag, high.flag, primary.stop, attached.stop"]
-
-[[api]]
-module = "gdi32"
-name = "GetWindowOrgEx"
-contract = "ウィンドウの原点を POINT に書いて TRUE。NULL の DC か NULL の POINT なら何も書かずに FALSE。どれも最後のエラーは変えない。"
-unsupported = ["Gdi32Case::UnwritablePoint"]
-verified = ["formstay.golden: origin.fresh, origin.set, origin.null_point, origin.null_dc"]
-
-[[api]]
-module = "sake"
-name = "FlatProc"
-contract = "コモンコントロール版 5.82 の InitializeFlatSB がウィンドウに差し替える手続き。どのメッセージも元の手続きへ同じ引数で渡して、その答えを返す。FlatSB_SetScrollProp か FlatSB_SetScrollInfo の後の WM_NCCALCSIZE (wParam 1) は、渡した後で、新しいウィンドウの長方形を wParam 0 でもう一度渡し、戻った長方形を NCCALCSIZE_PARAMS の一つ目に書く。WM_NCDESTROY で差し替えの記録を捨てる。"
-unsupported = ["Comctl32Case::FlatMessage"]
-verified = ["flatform.golden: main.size, main.move, main.bars.sized"]
