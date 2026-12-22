@@ -27,10 +27,12 @@ impl crate::win::ctx::DllState for Advapi32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Advapi32`] の [`crate::win::api::Dll::tables`])。win/advapi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 5] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
     &registry::APIS,
     &sid::APIS,
+    &sid::known::APIS,
     &sid::memory::APIS,
+    &sid::text::APIS,
     &token::APIS,
     &username::APIS,
 ];

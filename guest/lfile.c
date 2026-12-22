@@ -276,6 +276,9 @@ static void untouchable(const char *label, HANDLE file) {
     put_value(" error", error);
     put_value(" done", done);
     put("\r\n");
+    for (error = 0; error < 4096; error++) {
+        page[error] = 'g';
+    }
     VirtualProtect(page, 4096, PAGE_READWRITE | PAGE_GUARD, &done);
     done = MARK;
     SetLastError(MARK);

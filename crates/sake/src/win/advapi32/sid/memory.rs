@@ -42,7 +42,7 @@ pub(super) const MOST_SUB_AUTHORITIES: u8 = 15;
 ///
 /// 篩型で絞らない: 版と数はゲストの値で、u8 の全ての値をとる
 #[flux_rs::spec(fn(u8, u8) -> bool)]
-pub(super) const fn valid(revision: u8, count: u8) -> bool {
+const fn valid(revision: u8, count: u8) -> bool {
     revision & 0xF == REVISION && count <= MOST_SUB_AUTHORITIES
 }
 
@@ -58,6 +58,24 @@ const fn part_at(index: u32) -> u32 {
     index.wrapping_mul(4).wrapping_add(8)
 }
 
+/// 番地 `sid` の正しい SID のバイト。確かめてから読む関数が使う。
+///
+/// # 契約
+/// - 拒む: 読めなければ `api` の `Unsupported`、kome の失敗は `End`
+/// - 後: [`valid`] ならそのバイト、そうでなければ `None` @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Va) -> Result<Option<Vec<u8>>, End>)]
+pub(super) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, sid: Va) -> Result<Option<Vec<u8>>, End> {
+    let [revision, count] = abi::read_value::<[u8; 2]>(ctx.process(), ctx.env(), sid).or_unsupported(api, Advapi32Case::UnreadableArgs)?;
+    if !valid(revision, count) {
+        return Ok(None);
+    }
+    abi::read_vec(ctx.process(), ctx.env(), sid, sid_len(count)).or_unsupported(api, Advapi32Case::UnreadableArgs).map(Some)
+}
+
 /// 番地 `sid` の SID のバイト (部分の数の言う長さ)。
 ///
 /// # 契約
@@ -68,7 +86,7 @@ const fn part_at(index: u32) -> u32 {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Result<Vec<u8>, Reply>, End>)]
-pub(super) fn read_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<Vec<u8>, Reply>, End> {
+fn read_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<Vec<u8>, Reply>, End> {
     let [_, count] = match ctx.read_or_raise::<[u8; 2]>(sid)? {
         Ok(head) => head,
         Err(reply) => return Ok(Err(reply)),
@@ -131,11 +149,8 @@ fn size_of(count: u8) -> u32 {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
 fn is_valid_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
-    if sid.get() != 0 {
-        let [revision, count] = abi::read_value::<[u8; 2]>(ctx.process(), ctx.env(), sid).or_unsupported("IsValidSid", Advapi32Case::UnreadableArgs)?;
-        if valid(revision, count) {
-            return Ok(Reply::Return(TRUE));
-        }
+    if sid.get() != 0 && read_valid(ctx, "IsValidSid", sid)?.is_some() {
+        return Ok(Reply::Return(TRUE));
     }
     ctx.fail(WinError::INVALID_SID, FALSE)
 }

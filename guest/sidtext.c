@@ -6,6 +6,7 @@
  *   最後の部分だけを書く)。
  * - 数の終わりの文字: S-1-5-32 の後に、印字できる 95 文字の全てを一つずつ付ける。短い名前の後にも。
  * - 0x の書き方、部分の数の多いもの、版の溢れるもの、NULL の引数。
+ * - 16 進の版の後の数の読み方、全角の文字、版 17 (下の 4 ビットが 1) の SID の文字、触れない SID。
  * - 決まった SID: 種類の外の番号、NULL の入れ物、版の壊れた領域、部分の多い領域と少ない領域。種類 0〜120 のうち、
  *   ログオンの SID・部分の数の違う領域の SID などに当てはまる種類の全て。
  *
@@ -22,6 +23,7 @@ IMPORT BOOL WINAPI ConvertStringSidToSidA(LPCSTR text, void **sid);
 IMPORT BOOL WINAPI ConvertStringSidToSidW(const WCHAR *text, void **sid);
 IMPORT BOOL WINAPI CreateWellKnownSid(DWORD type, const void *domain, void *sid, DWORD *size);
 IMPORT BOOL WINAPI IsWellKnownSid(const void *sid, DWORD type);
+IMPORT BOOL WINAPI IsValidSid(const void *sid);
 IMPORT void *WINAPI LocalFree(void *block);
 
 #define MARK 1234u
@@ -314,6 +316,62 @@ static void well_known(void) {
     matching("authority_only", one);
 }
 
+static void radices(void) {
+    static const char *const TEXTS[] = {
+        "S-0x1-10-10-10", "S-0x1-0x10-10-10", "S-1-0x10-10-10", "S-1-10-0x10-10", "S-0x1-5-ff", "S-1-0x5-ff", "S-1-5-0x10-ff", "S-0x1-5-010", "S-0x1-5-0x10", "S-0x1-A-1", "S-0x1-5-1FFFFFFFF",
+        "S-0X01-5-20", "S-0x1-5-20-30", "S-0x1-5-0x20-30",
+    };
+    static const WCHAR WIDE[][16] = {
+        {0xFF33, '-', '1', '-', '5', '-', '3', '2', 0}, {'S', 0xFF0D, '1', '-', '5', '-', '3', '2', 0}, {'S', '-', '1', '-', '5', '-', 0xFF13, 0xFF12, 0}, {'S', '-', 0xFF11, '-', 0xFF15, '-', '3', '2', 0},
+        {0xFF22, 0xFF21, 0}, {'S', '-', '1', '-', '5', '-', '0', 'x', 0xFF21, 0}, {'S', '-', '1', '-', '5', '-', '0', 0xFF58, '1', 0}, {'S', '-', '1', '-', '5', '-', 0xFF10, 'x', '1', 0},
+        {'S', '-', '1', '-', '5', '-', '3', 0xFF1B, 0}, {'S', '-', '1', '-', '5', '-', '3', '2', 0xFF0D, '1', 0}, {'S', '-', '1', '-', '5', '-', '1', 0x0663, 0}, {'S', '-', '1', '-', '5', '-', '3', 0x00B2, 0},
+    };
+    DWORD i;
+    char *text = NULL;
+    for (i = 0; i < sizeof TEXTS / sizeof TEXTS[0]; i++) {
+        parse("radix", TEXTS[i]);
+    }
+    for (i = 0; i < sizeof WIDE / sizeof WIDE[0]; i++) {
+        void *sid = UNSET;
+        DWORD result;
+        SetLastError(MARK);
+        result = (DWORD)ConvertStringSidToSidW(WIDE[i], &sid);
+        put_value("wide", i);
+        put_value(" result", result);
+        put_value(" error", GetLastError());
+        if (result) {
+            put_sid(sid);
+            LocalFree(sid);
+        } else {
+            put_value(" out_kept", sid == UNSET);
+        }
+        put("\r\n");
+    }
+    build(one, 5, 1, &i);
+    ((DWORD *)(one + 8))[0] = 7;
+    one[0] = 17;
+    SetLastError(MARK);
+    put_value("revision17", (DWORD)ConvertSidToStringSidA(one, &text));
+    put_value(" error", GetLastError());
+    put(" text=");
+    put(text == NULL ? "none" : text);
+    put("\r\n");
+    SetLastError(MARK);
+    put_value("unreadable valid", (DWORD)IsValidSid((const void *)0x1000u));
+    put_value(" error", GetLastError());
+    SetLastError(MARK);
+    put_value(" known", (DWORD)IsWellKnownSid((const void *)0x1000u, 26));
+    put_value(" error", GetLastError());
+    SetLastError(MARK);
+    put_value(" null_known", (DWORD)IsWellKnownSid(NULL, 26));
+    put_value(" error", GetLastError());
+    SetLastError(MARK);
+    put_value(" text", (DWORD)ConvertSidToStringSidA((const void *)0x1000u, &text));
+    put_value(" error", GetLastError());
+    put("\r\n");
+    create("unreadable_domain", 38, (const void *)0x1000u, two, 80);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("sidtext: start\r\n");
@@ -324,6 +382,7 @@ void entry(void) {
     endings("S-1-5");
     forms();
     well_known();
+    radices();
     put("sidtext: end\r\n");
     ExitProcess(42);
 }

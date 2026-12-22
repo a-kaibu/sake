@@ -6,9 +6,11 @@
 //!
 //! SID はプロセスのヒープに置く (8 バイトの頭と部分ごとの 4 バイト。Windows の RtlLengthRequiredSid と同じ大きさ)。
 
+pub(super) mod known;
 pub(super) mod memory;
 #[cfg(kani)]
 mod proofs;
+pub(super) mod text;
 
 use crate::end::End;
 use crate::guest::Va;
@@ -35,6 +37,8 @@ const MOST_PARTS: u8 = 8;
 const NT_AUTHORITY: [u8; 6] = [0, 0, 0, 0, 0, 5];
 /// SECURITY_BUILTIN_DOMAIN_RID。
 const BUILTIN: u32 = 32;
+/// sake の機械の SID の、権限 5 の後の部分 (S-1-5-21-1935655697-854245398-1177238915)。Windows では入れるたびに違う。
+const MACHINE: [u32; 4] = [21, 1_935_655_697, 854_245_398, 1_177_238_915];
 /// SID の頭 (版・部分の数・権限) の大きさ。
 const HEAD: usize = 8;
 
