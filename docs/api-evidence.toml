@@ -1053,10 +1053,10 @@ kani = "ansi_western_round_trip"
 domain = "全ての 256 バイトと U+0191"
 
 [[check]]
-apis = ["kernel32!GetSystemDefaultLCID"]
+apis = ["kernel32!GetSystemDefaultLCID", "kernel32!GetUserDefaultLangID"]
 clauses = []
 kani = "default_locale_of_code_page"
-domain = "GetSystemDefaultLCID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
+domain = "GetSystemDefaultLCID と GetUserDefaultLangID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!GetSystemDirectoryA", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetTempPathA"]
@@ -1352,6 +1352,11 @@ apis = ["kernel32!SetFilePointerEx", "kernel32!SetFilePointer"]
 clauses = []
 kani = "seek_moves_within_signed_positions"
 domain = "動かした後の位置"
+
+[[check]]
+apis = ["kernel32!SetThreadIdealProcessor", "kernel32!SetThreadAffinityMask"]
+clauses = []
+kani = "affinity_placement"
 
 [[check]]
 apis = ["kernel32!SetWaitableTimer"]
@@ -1949,10 +1954,30 @@ kani = "menu_handles_never_repeat"
 domain = "新しいメニューのハンドル"
 
 [[check]]
+apis = ["user32!CreateWindowExA", "user32!DestroyWindow"]
+clauses = []
+kani = "user_child_notify"
+
+[[check]]
+apis = ["user32!CreateWindowExA", "user32!UnregisterClassA"]
+clauses = []
+kani = "user_class_usage"
+
+[[check]]
 apis = ["user32!CreateWindowExA"]
 clauses = []
 kani = "user32_shown"
 domain = "user32 window activation"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_child_insets"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_child_rect"
 
 [[check]]
 apis = ["user32!CreateWindowExA"]
@@ -1971,6 +1996,11 @@ apis = ["user32!CreateWindowExA"]
 clauses = []
 kani = "user_popup_frame"
 domain = "CreateWindowExA のポップアップの様式"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_tool_window"
 
 [[check]]
 apis = ["user32!CreateWindowExA"]
@@ -1995,6 +2025,11 @@ clauses = []
 kani = "user_client_edges"
 test = "sake win::user32::geometry_tests::exhaustive_client_edges"
 domain = "WM_NCCALCSIZE の Insets::client。各辺が i32 の両端・-1・0・1 の 625 組 × 枠なしと題名つきの 2 通り。メニュー・メッセージ配送を除く"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_pointed_cursor"
 
 [[check]]
 apis = ["user32!DefWindowProcA"]
@@ -2028,6 +2063,11 @@ kani = "user_control_etched_size"
 apis = ["user32!DialogBoxParamA"]
 clauses = []
 kani = "user_control_plan_keeps_the_child_bits"
+
+[[check]]
+apis = ["user32!DialogBoxParamA"]
+clauses = []
+kani = "user_control_prepares"
 
 [[check]]
 apis = ["user32!DialogBoxParamA"]
@@ -2159,6 +2199,11 @@ test = "sake::messages messages::exhaustive_message_ranges"
 domain = "スレッド宛ての投函。上下限各 6 値 × 番号 8 値の全 288 組を実機の PeekMessageA の選択結果と照合。Filter のみで、待機・取り出し順・ゲストメモリを除く"
 
 [[check]]
+apis = ["user32!GetParent", "user32!GetWindow", "user32!CreateWindowExA"]
+clauses = []
+kani = "user_family_get_parent"
+
+[[check]]
 apis = ["user32!GetSystemMenu", "user32!GetMenuState"]
 clauses = []
 kani = "user_system_menu_items"
@@ -2225,6 +2270,11 @@ apis = ["user32!InsertMenuItemA"]
 clauses = []
 kani = "user_insert_menu_item_shape"
 domain = "InsertMenuItemA の MENUITEMINFOA の形"
+
+[[check]]
+apis = ["user32!IsIconic"]
+clauses = []
+kani = "user_iconic_style"
 
 [[check]]
 apis = ["user32!IsWindowEnabled", "user32!EnableWindow"]
@@ -2361,6 +2411,11 @@ kani = "user_cross_process_message"
 domain = "別のプロセスへ送れるメッセージ sendable の番号と同じプロセスかの全ての値 (SendMessageA と SendNotifyMessageA が別のスレッドへ送る前に確かめる)。段を積むことと受け手の手続きへ渡る順は guest/childproc.c と guest/notify.c の縦断試験。"
 
 [[check]]
+apis = ["user32!SetKeyboardState"]
+clauses = []
+kani = "user_set_keyboard_state_bits"
+
+[[check]]
 apis = ["user32!SetMenu"]
 clauses = []
 kani = "user_child_window_menu"
@@ -2376,6 +2431,16 @@ apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "reorder_index"
 domain = "SetWindowPos の重ね順の入れ直しの位置"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_captioned_style"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_child_reorder_edge"
 
 [[check]]
 apis = ["user32!SetWindowPos"]
@@ -2449,6 +2514,16 @@ kani = "user_paint_erase_left"
 domain = "WM_PAINT の手続きの後に消去を送るか。送る順とメッセージの引数を除く"
 
 [[check]]
+apis = ["user32!UpdateWindow"]
+clauses = []
+kani = "user_uncover_local"
+
+[[check]]
+apis = ["user32!WaitMessage"]
+clauses = []
+kani = "user_wait_message_answer"
+
+[[check]]
 apis = ["user32!wsprintfA", "user32!wvsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"
@@ -2477,6 +2552,51 @@ apis = ["winmm!mciGetErrorStringA"]
 clauses = []
 kani = "mci_error_codes_stay_in_the_table"
 domain = "文を引く番号"
+
+[[check]]
+apis = ["winmm!mciSendCommandA"]
+clauses = []
+kani = "winmm_movie_motion"
+
+[[check]]
+apis = ["winmm!mmioAscend", "winmm!mmioDescend"]
+clauses = []
+kani = "winmm_chunk_end"
+
+[[check]]
+apis = ["winmm!mmioDescend"]
+clauses = []
+kani = "winmm_beyond_parent"
+
+[[check]]
+apis = ["winmm!mmioDescend"]
+clauses = []
+kani = "winmm_chunk_words"
+
+[[check]]
+apis = ["winmm!mmioDescend"]
+clauses = []
+kani = "winmm_find_accepts"
+
+[[check]]
+apis = ["winmm!mmioOpenA", "winmm!mmioClose"]
+clauses = []
+kani = "winmm_mmio_handles"
+
+[[check]]
+apis = ["winmm!mmioOpenA"]
+clauses = []
+kani = "winmm_mmio_memory_info"
+
+[[check]]
+apis = ["winmm!mmioRead"]
+clauses = []
+kani = "winmm_mmio_readable"
+
+[[check]]
+apis = ["winmm!mmioStringToFOURCCA"]
+clauses = []
+kani = "winmm_fourcc_padding"
 
 [[check]]
 apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]

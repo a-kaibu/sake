@@ -1,0 +1,162 @@
+ownedtool: start
+class.owner=0x00000001
+class.form=0x00000001
+class.panel=0x00000001
+form.call
+  proc=form msg=0x00000024 error=0x00000006
+  ret=form msg=0x00000024 result=0x00000000
+  proc=form msg=0x00000081 error=0x00000006 wparam=0x00000000 pos=0x0000003c,0x00000028,0x00000140,0x000000f0 style=0x06c80000 ex_style=0x00000180 parent=owner menu=0x00000000 param=0x00000000
+  ret=form msg=0x00000081 result=0x00000001
+  proc=form msg=0x00000083 error=0x00000006 wparam=0x00000000 rect=0x0000003c,0x00000028,0x0000017c,0x00000118
+  ret=form msg=0x00000083 result=0x00000000 after=0x00000044,0x00000047,0x00000174,0x00000110
+  proc=form msg=0x00000001 error=0x00000000 wparam=0x00000000 pos=0x0000003c,0x00000028,0x00000140,0x000000f0 style=0x06c80000 ex_style=0x00000180 parent=owner menu=0x00000000 param=0x00000000
+  ret=form msg=0x00000001 result=0x00000000
+form result=0x00000001 error=0x00000000
+form parent=0:=0x000004d2 owner=owner:=0x000004d2 child=0:=0x000004d2 long_parent=owner:=0x000004d2 id=0x00000000 style=0x06c80000 ex_style=0x00000180 visible=0x00000000 window=0x0000003c,0x00000028,0x0000017c,0x00000118 client=0x00000000,0x00000000,0x00000130,0x000000c9
+first.call
+  proc=first msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x0000013b,0x000000c8 style=0x46000000 ex_style=0x00010200 parent=form menu=0x00000000 param=0x00000000
+  ret=first msg=0x00000081 result=0x00000001
+  proc=first msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000044,0x00000047,0x0000017f,0x0000010f
+  ret=first msg=0x00000083 result=0x00000000 after=0x00000046,0x00000049,0x0000017d,0x0000010d
+  proc=first msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x0000013b,0x000000c8 style=0x46000000 ex_style=0x00010200 parent=form menu=0x00000000 param=0x00000000
+  ret=first msg=0x00000001 result=0x00000000
+  proc=first msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x00c40137
+  ret=first msg=0x00000005 result=0x00000000
+  proc=first msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00020002
+  ret=first msg=0x00000003 result=0x00000000
+  proc=form msg=0x00000210 error=0x000004d2 wparam=0x00000001 window=first
+  ret=form msg=0x00000210 result=0x00000000
+first result=0x00000001 error=0x000004d2
+first parent=form:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=form:=0x000004d2 id=0x00000000 style=0x46000000 ex_style=0x00010200 visible=0x00000000 window=0x00000044,0x00000047,0x0000017f,0x0000010f client=0x00000000,0x00000000,0x00000137,0x000000c4
+second.call
+  proc=second msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x0000013b,0x000000c8 style=0x46000000 ex_style=0x00010200 parent=form menu=0x00000000 param=0x00000000
+  ret=second msg=0x00000081 result=0x00000001
+  proc=second msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000044,0x00000047,0x0000017f,0x0000010f
+  ret=second msg=0x00000083 result=0x00000000 after=0x00000046,0x00000049,0x0000017d,0x0000010d
+  proc=second msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x0000013b,0x000000c8 style=0x46000000 ex_style=0x00010200 parent=form menu=0x00000000 param=0x00000000
+  ret=second msg=0x00000001 result=0x00000000
+  proc=second msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x00c40137
+  ret=second msg=0x00000005 result=0x00000000
+  proc=second msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00020002
+  ret=second msg=0x00000003 result=0x00000000
+  proc=form msg=0x00000210 error=0x000004d2 wparam=0x00000001 window=second
+  ret=form msg=0x00000210 result=0x00000000
+second result=0x00000001 error=0x000004d2
+second parent=form:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=form:=0x000004d2 id=0x00000000 style=0x46000000 ex_style=0x00010200 visible=0x00000000 window=0x00000044,0x00000047,0x0000017f,0x0000010f client=0x00000000,0x00000000,0x00000137,0x000000c4
+top child=first
+id.call
+id result=0x00000000 error=0x000004d2
+first id=first long=first
+second.top.call
+  proc=second msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=0x00000000
+  ret=second msg=0x00000046 result=0x00000000
+  proc=second msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x0000013b,0x000000c8 flags=0x0000181b after=0x00000000
+  ret=second msg=0x00000047 result=0x00000000
+second.top result=0x00000001 error=0x000004d2
+top child=second
+second.top.again.call
+  proc=second msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=0x00000000
+  ret=second msg=0x00000046 result=0x00000000
+second.top.again result=0x00000001 error=0x000004d2
+top child=second
+second.bottom.call
+  proc=second msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=0x00000001
+  ret=second msg=0x00000046 result=0x00000000
+  proc=second msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x0000013b,0x000000c8 flags=0x0000181b after=0x00000001
+  ret=second msg=0x00000047 result=0x00000000
+second.bottom result=0x00000001 error=0x000004d2
+top child=first
+second.bottom.again.call
+  proc=second msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=0x00000001
+  ret=second msg=0x00000046 result=0x00000000
+second.bottom.again result=0x00000001 error=0x000004d2
+top child=first
+invalidate.call
+invalidate result=0x00000001 error=0x000004d2
+peek=owner msg=0x0000031f wparam=0x00000001 lparam=0x00000000
+proc=owner msg=0x0000031f error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+ret=owner msg=0x0000031f result=0x00000000
+peek=form msg=0x0000031f wparam=0x00000001 lparam=0x00000000
+proc=form msg=0x0000031f error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+ret=form msg=0x0000031f result=0x00000000
+peeked_all=0x00000001
+show.call
+  proc=form msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000018 result=0x00000000
+  proc=form msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000043 after=other
+  ret=form msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+  ret=owner msg=0x00000046 result=0x00000000
+  proc=form msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=form msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+  ret=owner msg=0x00000046 result=0x00000000
+  proc=form msg=0x0000001c error=0x00000000 wparam=0x00000001
+  ret=form msg=0x0000001c result=0x00000000
+  proc=owner msg=0x0000001c error=0x00000000 wparam=0x00000001
+  ret=owner msg=0x0000001c result=0x00000000
+  proc=form msg=0x00000086 error=0x00000000 wparam=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000086 result=0x00000001
+  proc=form msg=0x00000006 error=0x00000000 wparam=0x00000001 window=0
+    proc=form msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+    ret=form msg=0x00000281 result=0x00000000
+    proc=form msg=0x00000007 window=0 lparam=0x00000000
+    ret=form msg=0x00000007 result=0x00000000
+  ret=form msg=0x00000006 result=0x00000000
+  proc=form msg=0x00000085 error=0x00000000 whole=0x00000001
+  ret=form msg=0x00000085 result=0x00000000
+  proc=form msg=0x00000014 error=0x00000000 dc=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000014 result=0x00000000
+  proc=form msg=0x00000047 error=0x00000000 wparam=0x00000000 pos=0x0000003c,0x00000028,0x00000140,0x000000f0 flags=0x10001847 after=other
+  ret=form msg=0x00000047 result=0x00000000
+  proc=form msg=0x00000005 error=0x00000000 wparam=0x00000000 lparam=0x00c90130
+  ret=form msg=0x00000005 result=0x00000000
+  proc=form msg=0x00000003 error=0x00000000 wparam=0x00000000 lparam=0x00470044
+  ret=form msg=0x00000003 result=0x00000000
+show result=0x00000000 error=0x00000000
+peek=form msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=form msg=0x0000000f error=0x00000000 wparam=0x00000000 lparam=0x00000000
+ret=form msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
+form parent=0:=0x000004d2 owner=owner:=0x000004d2 child=first:=0x000004d2 long_parent=owner:=0x000004d2 id=0x00000000 style=0x16c80000 ex_style=0x00000180 visible=0x00000001 window=0x0000003c,0x00000028,0x0000017c,0x00000118 client=0x00000000,0x00000000,0x00000130,0x000000c9
+destroy.owner.call
+  proc=owner msg=0x00000090 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=owner msg=0x00000090 result=0x00000000
+  proc=form msg=0x00000090 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=form msg=0x00000090 result=0x00000000
+  proc=form msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000097 after=0x00000000
+  ret=form msg=0x00000046 result=0x00000000
+  proc=form msg=0x00000047 error=0x00000000 wparam=0x00000000 pos=0x0000003c,0x00000028,0x00000140,0x000000f0 flags=0x00001897 after=0x00000000
+  ret=form msg=0x00000047 result=0x00000000
+  proc=form msg=0x00000086 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=form msg=0x00000086 result=0x00000001
+  proc=form msg=0x00000006 error=0x00000000 wparam=0x00000000 window=0
+  ret=form msg=0x00000006 result=0x00000000
+  proc=form msg=0x0000001c error=0x00000000 wparam=0x00000000
+  ret=form msg=0x0000001c result=0x00000000
+  proc=owner msg=0x0000001c error=0x00000000 wparam=0x00000000
+  ret=owner msg=0x0000001c result=0x00000000
+  proc=form msg=0x00000008 error=0x00000000 window=0 lparam=0x00000000
+  ret=form msg=0x00000008 result=0x00000000
+  proc=form msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=form msg=0x00000281 result=0x00000000
+  proc=form msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=form msg=0x00000002 result=0x00000000
+  proc=first msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=first msg=0x00000002 result=0x00000000
+  proc=second msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=second msg=0x00000002 result=0x00000000
+  proc=first msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=first msg=0x00000082 result=0x00000000
+  proc=second msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=second msg=0x00000082 result=0x00000000
+  proc=form msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=form msg=0x00000082 result=0x00000000
+  proc=owner msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=owner msg=0x00000002 result=0x00000000
+  proc=owner msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=owner msg=0x00000082 result=0x00000000
+destroy.owner result=0x00000001 error=0x00000000
+alive form=0x00000000 first=0x00000000 second=0x00000000
+peeked_all=0x00000001
+ownedtool: end
