@@ -3,12 +3,15 @@
  *
  * - <地域> group: 続けて渡すと一度に覆われる文字の組と、選ばれた書体 (無ければ none)。組の文字の範囲を次の行から並べる。
  * - <地域> as: 組も書体も全ての文字で同じ、先に調べた地域。初めてなら自分で、組を並べる。
- * - family F weight ... lacks: 選ばれた家族ごとに、模倣していない書体と、その家族の選ばれたどれかの文字のうち、その書体に無い文字の範囲。
+ * - class: Windows の全ての地域のうち、分ける文字と 256 おきの文字に選ばれる書体が、初めの地域と違うものと、同じになる先に調べた地域 (無ければ 9)。
+ * - lacks: 選ばれた家族ごとに、模倣していない書体と、その家族の選ばれたどれかの文字のうち、その書体に無い文字の範囲。
  * - scales: 倍率が 1 でなかった文字の数。wrong: 失敗を答えたか、一文字を覆わなかった数。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "dwsource.h"
+
+IMPORT DWORD WINAPI EnumSystemLocalesEx(void *proc, DWORD flags, DWORD param, void *reserved);
 
 #define END 0x323B0u
 typedef struct {
@@ -217,6 +220,65 @@ static void lacking(void) {
     }
 }
 
+static DWORD samples[4096], sample_count, locale_total;
+/* 地域を分ける文字と、256 おきの文字を集める。 */
+static void sampled(void) {
+    static unsigned short seen[256][LOCALE_COUNT];
+    DWORD k, i, j, count = 0;
+    for (k = 0; k < END; k++) {
+        BOOL split = 0;
+        for (i = 1; i < LOCALE_COUNT; i++) {
+            split |= !alike(all_groups[i][all_of[i][k]].font, all_groups[0][all_of[0][k]].font);
+        }
+        if (split) {
+            for (j = 0; j < count; j++) {
+                for (i = 0; i < LOCALE_COUNT && seen[j][i] == all_of[i][k]; i++) {
+                }
+                if (i == LOCALE_COUNT) {
+                    break;
+                }
+            }
+            split = j == count && count < COUNT(seen);
+            for (i = 0; split && i < LOCALE_COUNT; i++) {
+                seen[count][i] = all_of[i][k];
+            }
+            count += split;
+        }
+        if (split || k % 256 == 0x40) {
+            samples[sample_count++] = k;
+        }
+    }
+    line("splitting", count);
+}
+static BOOL WINAPI classed(const WCHAR *name, DWORD flags, DWORD extra) {
+    static void *found[4096];
+    DWORD i, k;
+    (void)flags;
+    (void)extra;
+    locale_total++;
+    source_locale = name;
+    for (k = 0; k < sample_count; k++) {
+        covered(put_unit(0, samples[k]), &found[k]);
+    }
+    for (i = 0; i < LOCALE_COUNT; i++) {
+        for (k = 0; k < sample_count && alike(found[k], all_groups[i][all_of[i][samples[k]]].font); k++) {
+        }
+        if (k == sample_count) {
+            break;
+        }
+    }
+    for (k = 0; k < sample_count; k++) {
+        if (found[k] != NULL) {
+            release(found[k]);
+        }
+    }
+    if (i != 0) {
+        add_wide(name);
+        add_field(" class ", i);
+        flush();
+    }
+    return 1;
+}
 void entry(void) {
     static const WCHAR ENGLISH[] = {'e', 'n', '-', 'u', 's', 0};
     static const WCHAR JAPANESE[] = {'j', 'a', '-', 'J', 'P', 0};
@@ -249,6 +311,9 @@ void entry(void) {
             shown(LOCALES[i]);
         }
     }
+    sampled();
+    EnumSystemLocalesEx((void *)classed, 0, 0, NULL);
+    line("locales", locale_total);
     lacking();
     line("scales", scales);
     line("wrong", wrong);
