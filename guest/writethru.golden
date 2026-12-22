@@ -1,0 +1,71 @@
+writethru: start
+flags=0x00000080
+new.opened=0x00000001 error=0x00000000
+new.wrote=0x00000001,0x0000000a error=0x000004d2
+seek=0x00000002
+over.wrote=0x00000001,0x00000003 error=0x000004d2
+empty.wrote=0x00000001,0x00000000 error=0x000004d2
+new.after.opened=0x00000001 error=0x00000000
+  size=0x0000000a
+  read=0x00000001
+  bytes=[fiRST line]
+again.opened=0x00000001 error=0x000000b7
+end=0x0000000a
+append.wrote=0x00000001,0x00000001 error=0x000004d2
+again.after.opened=0x00000001 error=0x00000000
+  size=0x0000000b
+  read=0x00000001
+  bytes=[fiRST line!]
+truncate.opened=0x00000001 error=0x000000b7
+truncate.wrote=0x00000001,0x00000001 error=0x000004d2
+truncate.after.opened=0x00000001 error=0x00000000
+  size=0x00000001
+  read=0x00000001
+  bytes=[x]
+flags=0x80000080
+new.opened=0x00000001 error=0x00000000
+new.wrote=0x00000001,0x0000000a error=0x000004d2
+seek=0x00000002
+over.wrote=0x00000001,0x00000003 error=0x000004d2
+empty.wrote=0x00000001,0x00000000 error=0x000004d2
+new.after.opened=0x00000001 error=0x00000000
+  size=0x0000000a
+  read=0x00000001
+  bytes=[fiRST line]
+again.opened=0x00000001 error=0x000000b7
+end=0x0000000a
+append.wrote=0x00000001,0x00000001 error=0x000004d2
+again.after.opened=0x00000001 error=0x00000000
+  size=0x0000000b
+  read=0x00000001
+  bytes=[fiRST line!]
+truncate.opened=0x00000001 error=0x000000b7
+truncate.wrote=0x00000001,0x00000001 error=0x000004d2
+truncate.after.opened=0x00000001 error=0x00000000
+  size=0x00000001
+  read=0x00000001
+  bytes=[x]
+flags=0x80000000
+new.opened=0x00000001 error=0x00000000
+new.wrote=0x00000001,0x0000000a error=0x000004d2
+seek=0x00000002
+over.wrote=0x00000001,0x00000003 error=0x000004d2
+empty.wrote=0x00000001,0x00000000 error=0x000004d2
+new.after.opened=0x00000001 error=0x00000000
+  size=0x0000000a
+  read=0x00000001
+  bytes=[fiRST line]
+again.opened=0x00000001 error=0x000000b7
+end=0x0000000a
+append.wrote=0x00000001,0x00000001 error=0x000004d2
+again.after.opened=0x00000001 error=0x00000000
+  size=0x0000000b
+  read=0x00000001
+  bytes=[fiRST line!]
+truncate.opened=0x00000001 error=0x000000b7
+truncate.wrote=0x00000001,0x00000001 error=0x000004d2
+truncate.after.opened=0x00000001 error=0x00000000
+  size=0x00000001
+  read=0x00000001
+  bytes=[x]
+writethru: exit
