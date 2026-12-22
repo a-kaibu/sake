@@ -225,7 +225,7 @@ fn path_is_unc_server_share_never_panics() {
 
 /// [`never_panics`] を PathQuoteSpaces の規則に。
 #[kani::proof]
-#[kani::unwind(6)]
+#[kani::unwind(7)]
 fn path_quote_spaces_never_panics() {
     never_panics(Op::QuoteSpaces);
 }
