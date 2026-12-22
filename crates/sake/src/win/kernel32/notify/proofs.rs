@@ -2,7 +2,7 @@
 
 use super::{Filter, UNMEASURED, emptied, filter_of, name_kind};
 use crate::svc::watches::Kinds;
-use crate::win::kernel32::folders::Kind;
+use crate::win::kernel32::look::Kind;
 
 /// フィルタは、FILE_NOTIFY_CHANGE_* でないビットか空なら不正、測っていない種類を含めば測っていない、他はその組。
 #[kani::proof]

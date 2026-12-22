@@ -4,6 +4,7 @@ pub(super) mod bstr;
 pub mod cases;
 mod needs;
 pub(super) mod picture;
+mod variant;
 
 /// oleaut32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Default)]
@@ -22,9 +23,10 @@ impl crate::win::ctx::DllState for Oleaut32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Oleaut32`] の [`crate::win::api::Dll::tables`])。win/oleaut32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [
     &bstr::APIS,
     &picture::APIS,
+    &variant::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Oleaut32 {}

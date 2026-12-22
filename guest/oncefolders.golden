@@ -1,0 +1,4 @@
+special.personal value=0x00000001 error=0x00000000
+special.appdata value=0x00000001 error=0x000003f0
+special.personal value=0x00000001 error=0x000003f0
+known.locallow value=0x00000000 error=0x00000000

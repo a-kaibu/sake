@@ -1,6 +1,6 @@
 //! 動的な読み込みの試験。
 
-use super::routes::{After, ROUTES, route_of};
+use super::routes::{First, ROUTES, first_load, route_of};
 use crate::win::error::WinError;
 
 /// 測った名前は昇順で一つずつ、引けば同じ道。最後のエラーを変えるのは winrt (どちらの旗も
@@ -70,13 +70,12 @@ fn the_measured_routes_are_unique_and_keep_errors() {
     }
     for route in &ROUTES {
         assert!(route_of(route.name).is_some_and(|found| found.name == route.name && found.target == route.target), "{}", route.name);
-        let (system32, plain) = match route.name {
-            "api-ms-win-core-winrt-l1-1-0" => (After::Set(WinError::FILE_NOT_FOUND), After::Set(WinError::FILE_NOT_FOUND)),
-            "api-ms-win-core-com-l1-1-1" => (After::Unmeasured, After::Set(WinError::FILE_NOT_FOUND)),
-            "user32" => (After::Set(WinError::SXS_KEY_NOT_FOUND), After::Keep),
-            _ => (After::Keep, After::Keep),
+        let first = match route.target {
+            "combase" => First::Set(WinError::FILE_NOT_FOUND),
+            "user32" => First::Set(WinError::SXS_KEY_NOT_FOUND),
+            _ => First::Keep,
         };
-        assert_eq!((route.after(true), route.after(false)), (system32, plain), "{}", route.name);
+        assert_eq!(first_load(route.target), first, "{}", route.name);
     }
     assert!(route_of("api-ms-win-core-unmeasured-l1-1-0").is_none());
 }

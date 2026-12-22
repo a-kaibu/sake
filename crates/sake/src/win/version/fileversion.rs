@@ -69,7 +69,7 @@ enum Target {
 ///
 /// # 契約
 /// - 拒む: 誤りのある名前、途中の無い道筋、版の情報が一つの言語の一つでない実行ファイル、壊れた資源は `api` の `Unsupported`
-/// - 後: 実行ファイル自身 (大文字と小文字を区別しない) なら資源の中身、無いファイルは ERROR_FILE_NOT_FOUND の `Fail`、他のファイルは全体の読み込みを出して `Reading` @test(sake::guests krkrpaths::the_default_host_matches_windows)
+/// - 後: 実行ファイル自身 (大文字と小文字を区別しない) なら資源の中身、無いファイルは ERROR_FILE_NOT_FOUND、資源の無い実行ファイル自身は資源の無い PE のエラー (guest/oncefolderx.golden の version.size) の `Fail`、他のファイルは全体の読み込みを出して `Reading` @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前と資源を読む途中で止まる (ゲストのメモリは読むだけ)
 ///
@@ -89,9 +89,8 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
             Err(Unstarted::NoDirectory | Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(api, VersionCase::UnopenableFile)),
         };
     }
-    let Ok(Some(resources)) = ctx.core().resources_of(ctx.core().image_base) else {
-        return Err(unsupported(api, VersionCase::ExecutableWithoutResources));
-    };
+    // 実行ファイルの基底はいつもモジュールなので、資源が引けないのは資源のディレクトリが無いときだけ。
+    let Ok(Some(resources)) = ctx.core().resources_of(ctx.core().image_base) else { return Ok(Target::Fail(super::otherfile::NO_RESOURCES)) };
     let data = resources.only(RT_VERSION).ok_or(unsupported(api, VersionCase::NotOneLanguage))?;
     if data.size > u32::from(u16::MAX) {
         return Err(unsupported(api, VersionCase::VersionInfoTooLarge));
@@ -422,6 +421,17 @@ fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, ()> {
     Ok(Some(current.value))
 }
 
+/// 道筋 `path` を辿ると、名前を根の子の名前と比べるか。
+///
+/// # 契約
+/// - 後: 根に子があり、道筋に空でない名前があれば真 @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests oncefolderq::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u8], &[u8]) -> bool)]
+fn compares(tree: &[u8], path: &[u8]) -> bool {
+    node(tree, 0, tree.len()).is_some_and(|root| root.children < root.end) && path.iter().any(|byte| *byte != b'\\')
+}
+
 /// 道筋の名前の上限 (終わりの 0 を含めない)。
 const SUB_LIMIT: usize = 259;
 
@@ -477,7 +487,7 @@ fn read_wide_sub(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, sub: u32) ->
 /// VerQueryValueA・W (`chars` の道筋と文字の値) の答え。
 ///
 /// # 契約
-/// - 拒む: NULL の入れ物か道筋、ASCII でない道筋、"FE2X" の印の無い入れ物、壊れた木、空か ASCII でない文字の値 (A 版)、読めないか書けない場所は `Unsupported`
+/// - 拒む: NULL の入れ物か道筋、ASCII でない道筋、"FE2X" の印の無い入れ物の文字の値 (A 版)、壊れた木、空か ASCII でない文字の値 (A 版)、読めないか書けない場所は `Unsupported`
 /// - 後: 見つかれば値の位置 (A 版の文字の値は ANSI の写しを書いたその位置、W 版は木の中の UTF-16 の値の位置) と wValueLength を書いて TRUE と最後のエラー 0。無ければ長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests verinfow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写しと出力を書いた後で最後のエラーを書く途中で止まる
@@ -505,14 +515,13 @@ fn query_value(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, 
         return Err(unsupported(api, VersionCase::UnreadableBuffer));
     }
     let tree_len = usize::from(u16::from_le_bytes(head));
-    let mut tree = vec![0u8; tree_len.saturating_add(SIGNATURE.len())];
+    let mut tree = vec![0u8; tree_len];
     if abi::read_into(ctx.process(), ctx.env(), Va::new(block), &mut tree).or_fault()?.is_err() {
         return Err(unsupported(api, VersionCase::UnreadableBuffer));
     }
-    if tree.get(tree_len..) != Some(SIGNATURE.as_slice()) {
-        return Err(unsupported(api, VersionCase::BufferWithoutFe2x));
+    if compares(&tree, &path) {
+        super::needs::names_compared(ctx);
     }
-    tree.truncate(tree_len);
     let Some(found) = find(&tree, &path).map_err(|()| unsupported(api, VersionCase::BrokenVersionInfo))? else {
         if abi::write_u32(ctx.process(), ctx.env(), Va::new(len), 0).or_fault()?.is_err() {
             return Err(unsupported(api, VersionCase::UnwritableLengthOut));
@@ -520,6 +529,11 @@ fn query_value(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, 
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, FALSE);
     };
     let offset = if found.text && chars == Chars::Ansi {
+        let mut mark = [0u8; SIGNATURE.len()];
+        let end = u32::try_from(tree_len).map_err(|_| unsupported(api, VersionCase::ValuePosition))?;
+        if abi::read_into(ctx.process(), ctx.env(), Va::new(block.wrapping_add(end)), &mut mark).or_fault()?.is_err() || mark != SIGNATURE {
+            return Err(unsupported(api, VersionCase::BufferWithoutFe2x));
+        }
         let ansi = ansi_text(&tree, found).ok_or(unsupported(api, VersionCase::EmptyOrNonAsciiValue))?;
         let copy = found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len())).ok_or(unsupported(api, VersionCase::ValuePosition))?;
         let copy = u32::try_from(copy).map_err(|_| unsupported(api, VersionCase::ValuePosition))?;
