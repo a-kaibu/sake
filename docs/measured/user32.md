@@ -62,6 +62,16 @@
 - 知らせる窓: WM_CLIPBOARDUPDATE の wParam は形式の数 (空にして閉じただけなら 0)。後に足した窓から投函する。
 - GetClipboardFormatNameA の大きさ 0 と 1 は 122 で何も書かない。5 なら 4 字と 0。
 
+## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
+
+- 番号 0x20000 以上は、宛先を確かめる前に ERROR_INVALID_PARAMETER で FALSE。0x400 から 0x1FFFF はそのまま積み、最後のエラーを変えない。
+- WM_USER より下は、無効なウィンドウなら番号によらず ERROR_INVALID_WINDOW_HANDLE。有効なら番号で決まる: 多く (WM_COMMAND など) はそのまま積み、ポインタを渡すもの (WM_SETTEXT など) は ERROR_MESSAGE_SYNC_ONLY (1159)。WM_CREATE・WM_COPYDATA などは先に lParam の先を読み、読めなければ ERROR_NOACCESS、NULL なら 1159。0x38 と 0x53 は中身が 0 の構造体に ERROR_INVALID_PARAMETER。
+- WM_CHAR・WM_DEADCHAR・WM_SYSCHAR・WM_SYSDEADCHAR・WM_IME_CHAR の wParam は下位の 1 バイト、WM_CHARTOITEM・WM_SETHOTKEY・EM_SETPASSWORDCHAR・WM_IME_COMPOSITION・WM_MENUCHAR・0x159 は下位の語だけになる (ANSI コードページ 1252)。
+- CB_DIR と LB_DIR は wParam に 0x2000 (DDL_POSTMSGS) が付く。0x60 はウィンドウへなら 0x80000000 が付き、スレッドへならそのまま。
+- hwnd が NULL の CB_GETLBTEXT と LB_GETTEXT は、最後のエラーが ERROR_INVALID_WINDOW_HANDLE で TRUE を返し、何も積まない。
+- 0x3C は ERROR_ACCESS_DENIED、0x11B は ERROR_INVALID_MESSAGE、WM_GESTURE (0x119) は NULL の lParam に ERROR_INVALID_PARAMETER。
+- ポインター・タッチ (0x230-0x257)、DWM と拡大率 (0x2E0-0x349)、DDE (0x3E0-0x3FF) は、でたらめな lParam での全番号の試しが実機のプロセスを STATUS_HEAP_CORRUPTION で落としたので測っていない。
+
 ## ダイアログと最後のエラー・像の Static (guest/oncedialog.golden・guest/dialog.golden の image、CI の Windows、2026-12-20)
 
 - プロセスで最初のダイアログを作ると、GetSystemMetrics の初めての準備 (最後のエラーを 0 にする) と SM_CXSIZE の準備の両方が済む。後の GetSystemMetrics(0) と SM_CXSIZE は最後のエラーを変えない。

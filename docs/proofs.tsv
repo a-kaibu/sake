@@ -288,6 +288,7 @@ user_overlapped_style	1	u32 の全ての様式
 user_paint_erase_left	1	WM_PAINT の手続きの後の見え方・消去・更新の領域の全ての組
 user_popup_default_placement	5	全ての位置と大きさの 4 語
 user_popup_frame	1	u32 の全ての様式
+user_posting	1	任意の番号・wParam・lParam・宛先と二つの設定
 user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収めた値が範囲の中 (逆さなら下端)。メッセージの処理を除く
 user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換する順序と逆変換を 128 ビットの値と照合。呼出し側の構造体の配置やゲストメモリを除く
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く

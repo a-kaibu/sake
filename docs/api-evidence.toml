@@ -1735,6 +1735,12 @@ kani = "clipboard_opens_for_one_window"
 domain = "任意の二つの窓 (NULL を含む) とスレッドの同じかどうか"
 
 [[check]]
+apis = ["user32!PostMessageA"]
+clauses = []
+kani = "user_posting"
+domain = "PostMessageA の番号ごとの答えと積む wParam"
+
+[[check]]
 apis = ["user32!PtInRect", "user32!GetClientRect", "user32!DefWindowProcA"]
 clauses = []
 kani = "user_rect_geometry"
