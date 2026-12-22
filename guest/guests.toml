@@ -220,7 +220,17 @@ golden = true
 
 [[guest]]
 name = "ddlistable"
-about = "作れる面の列挙のゲスト (`guest/ddlistable.c`)。"
+about = "形式だけの記述で作れる面の列挙のゲスト (`guest/ddlistable.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistcaps"
+about = "能力と形式の記述で作れる面の列挙のゲスト (`guest/ddlistcaps.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistkind"
+about = "能力と大きさだけの記述で作れる面の列挙のゲスト (`guest/ddlistkind.c`)。"
 golden = true
 
 [[guest]]
@@ -280,7 +290,12 @@ golden = true
 
 [[guest]]
 name = "ddkeyed"
-about = "ビデオメモリの面の間の転送の、キーの読み方と重なる転送のゲスト (`guest/ddkeyed.c`)。"
+about = "ビデオメモリの面の間の転送の、キーの読み方のゲスト (`guest/ddkeyed.c`)。"
+golden = true
+
+[[guest]]
+name = "ddoverlap"
+about = "ビデオメモリの一つの面の中の、同じ大きさと縮小の重なる転送のゲスト (`guest/ddoverlap.c`)。"
 golden = true
 
 [[guest]]

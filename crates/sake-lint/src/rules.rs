@@ -383,6 +383,7 @@ pub const RULES: &[Rule] = &[
     apis::RULE,
     typed::RULE,
     codepage::RULE,
+    crate::guest_guids::RULE,
     crate::guest_text::RULE,
     names::RULE,
     crate::geom_types::RULE,

@@ -65,7 +65,7 @@ pub(crate) enum Kind {
         version: DrawVersion,
     },
     /// 面の本体。番地は作った版のインターフェイスである。
-    Surface(Surface),
+    Surface(Box<Surface>),
     /// 面の、作った版でないインターフェイス。
     SurfaceFace {
         /// 本体。

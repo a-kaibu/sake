@@ -62,6 +62,7 @@ mod query_scan;
 mod nls_table;
 mod meter;
 mod codepage;
+mod guest_guids;
 mod guest_text;
 mod names;
 mod gdi_rows;

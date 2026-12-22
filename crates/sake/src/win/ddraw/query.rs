@@ -571,7 +571,7 @@ fn surface_of_dc(ddraw: &Ddraw, hdc: u32) -> Option<u32> {
 
 /// # 契約
 /// - 拒む: DirectDraw 本体でない、書けない出力先なら `End`
-/// - 後: NULL の出力先は E_INVALIDARG、GetDC の DC でなければ NULL を書いて DDERR_NOTFOUND。面の [`super::faces::DrawVersion::from_dc`] の版に参照を一つ足して書いて DD_OK @test(sake::guests ddquery::the_default_host_matches_windows) @test(sake::guests ddfaces::the_default_host_matches_windows)
+/// - 後: NULL の出力先は E_INVALIDARG、GetDC の DC でなければ NULL を書いて DDERR_NOTFOUND。面の [`super::faces::DrawVersion::of_dc_surface`] の版に参照を一つ足して書いて DD_OK @test(sake::guests ddquery::the_default_host_matches_windows) @test(sake::guests ddfaces::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 ///
@@ -579,7 +579,7 @@ fn surface_of_dc(ddraw: &Ddraw, hdc: u32) -> Option<u32> {
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetSurfaceFromDC";
-    let version = draw_version(ctx.dll(), API, this)?.from_dc();
+    let version = draw_version(ctx.dll(), API, this)?.of_dc_surface();
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -767,7 +767,7 @@ pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out):
     }
     // 実機: 写しは DirectDraw と IDirect3D7 の参照を持たず、画素を最後まで持つ面が元の分を持つ (ddrefs.golden の copied・one)。
     let copy = Surface { owner: Owner { face: this, refs: 0 }, d3d7: None, owns_backing: false, faces: Faces::new(version), locks: Vec::new(), dc: None, chain: Chain::None, ..original.clone() };
-    let addr = new_object(ctx, version.interface(), Kind::Surface(copy))?;
+    let addr = new_object(ctx, version.interface(), Kind::Surface(Box::new(copy)))?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }

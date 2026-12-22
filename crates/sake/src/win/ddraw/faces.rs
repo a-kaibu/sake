@@ -197,7 +197,7 @@ impl DrawVersion {
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
     #[flux_rs::spec(fn(Self) -> SurfaceVersion)]
-    pub(super) const fn from_dc(self) -> SurfaceVersion {
+    pub(super) const fn of_dc_surface(self) -> SurfaceVersion {
         match self {
             Self::First | Self::Second | Self::Fourth => SurfaceVersion::First,
             Self::Seventh => SurfaceVersion::Seventh,

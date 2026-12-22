@@ -51,7 +51,7 @@ pub(crate) const RULE: Rule = Rule {
     about: "DirectDraw の面の性質は Surface::caps と memory.rs の型だけが作る (決まった数を答えると、システムメモリの面までビデオメモリだと答える)",
     check: surface_caps,
     breaks: &[
-        |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("[surface.caps(), 0, 0, 0]", "[0x1000_4040, 0, 0, 0]", 1)),
-        |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("[surface.caps(), 0, 0, 0]", "[if surface.is_texture() { 0x2000_5000u32 } else { surface.caps() }, 0, 0, 0]", 1)),
+        |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("[caps, caps2, caps3, caps4].get(", "[0x1000_4040, caps2, caps3, caps4].get(", 1)),
+        |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("[caps, caps2, caps3, caps4].get(", "[if caps & 0x1000 != 0 { 0x2000_5000u32 } else { caps }, caps2, caps3, caps4].get(", 1)),
     ],
 };

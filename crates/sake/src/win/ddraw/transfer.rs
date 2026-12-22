@@ -529,7 +529,7 @@ fn send(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, u
 /// 篩型で絞らない: 座標はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(Rect) -> bool)]
 const fn cornered(rect: Rect) -> bool {
-    (rect.left | rect.top | rect.right | rect.bottom) & 3 == 0
+    (rect.left | rect.top | rect.right | rect.bottom).trailing_zeros() >= 2
 }
 
 /// 画素のまとまりのバイトを、矩形 `from` から同じ大きさの矩形 `to` へ写す。

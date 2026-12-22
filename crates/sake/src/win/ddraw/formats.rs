@@ -79,9 +79,9 @@ const fn plain(flags: u32, bits: u32, masks: [u32; 4], format: Format, offers: O
 /// - 後: ビット数とマスクが 0 の、渡した FourCC の行
 ///
 /// 篩型で絞らない: 語はどの値でも (置くだけ)
-#[flux_rs::spec(fn(&[u8; 4], Cell, Offers) -> Known)]
-const fn four(name: &[u8; 4], cell: Cell, offers: Offers) -> Known {
-    Known { flags: DDPF_FOURCC, four_cc: u32::from_le_bytes(*name), bits: 0, masks: [0; 4], format: Format::Raw(cell), offers }
+#[flux_rs::spec(fn([u8; 4], Cell, Offers) -> Known)]
+const fn four(name: [u8; 4], cell: Cell, offers: Offers) -> Known {
+    Known { flags: DDPF_FOURCC, four_cc: u32::from_le_bytes(name), bits: 0, masks: [0; 4], format: Format::Raw(cell), offers }
 }
 
 /// 作れる画素の形式の全て (実機: guest/ddformat.golden)。
@@ -112,18 +112,18 @@ const KNOWN: [Known; 34] = [
     plain(0x8_0000, 16, [0xff, 0xff00, 0, 0], Format::Raw(Cell::Bits16), TEXTURES),
     plain(0xc_0000, 16, [0x1f, 0x1f << 5, 0xfc00, 0], Format::Raw(Cell::Bits16), TEXTURE),
     plain(0xc_0000, 32, [0xff, 0xff00, 0xff_0000, 0], Format::Raw(Cell::Bits32), TEXTURES),
-    four(b"DXT1", Cell::Block8, TEXTURES),
-    four(b"DXT2", Cell::Block16, TEXTURES),
-    four(b"DXT3", Cell::Block16, TEXTURES),
-    four(b"DXT4", Cell::Block16, TEXTURES),
-    four(b"DXT5", Cell::Block16, TEXTURES),
-    four(b"YUY2", Cell::Pair, Offers { video_plain: Some(256), ..TEXTURE }),
-    four(b"UYVY", Cell::Pair, Offers { video_plain: Some(256), ..TEXTURE }),
+    four(*b"DXT1", Cell::Block8, TEXTURES),
+    four(*b"DXT2", Cell::Block16, TEXTURES),
+    four(*b"DXT3", Cell::Block16, TEXTURES),
+    four(*b"DXT4", Cell::Block16, TEXTURES),
+    four(*b"DXT5", Cell::Block16, TEXTURES),
+    four(*b"YUY2", Cell::Pair, Offers { video_plain: Some(256), ..TEXTURE }),
+    four(*b"UYVY", Cell::Pair, Offers { video_plain: Some(256), ..TEXTURE }),
     // 縦が半分の色の面を後ろに持つ形式は、ビデオメモリにだけある。
-    four(b"YV12", Cell::Planar, Offers { video_plain: Some(512), ..NOWHERE }),
+    four(*b"YV12", Cell::Planar, Offers { video_plain: Some(512), ..NOWHERE }),
 ];
 /// NV12 の行 (YV12 と行の幅の単位だけが違う)。
-const NV12: Known = four(b"NV12", Cell::Planar, Offers { video_plain: Some(256), ..NOWHERE });
+const NV12: Known = four(*b"NV12", Cell::Planar, Offers { video_plain: Some(256), ..NOWHERE });
 
 /// 形式を指定しない面の形式 (表示の形式)。
 pub(super) const DISPLAY: PixelFormat = PixelFormat { size: FORMAT_LEN, flags: DDPF_RGB, four_cc: 0, bits: 32, masks: colors(Masks::RGB888, 0) };

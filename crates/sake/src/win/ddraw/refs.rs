@@ -473,9 +473,10 @@ pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u3
 ///
 /// 篩型で絞らない: 種類を見るだけ
 #[flux_rs::spec(fn(&Kind) -> Option<u32>)]
-const fn maker_of(kind: &Kind) -> Option<u32> {
+fn maker_of(kind: &Kind) -> Option<u32> {
     match kind {
-        Kind::Surface(Surface { owner, .. }) | Kind::Palette(Palette { owner, .. }) | Kind::Clipper(Clipper { owner: Some(owner), .. }) | Kind::VertexBuffer7(super::VertexBuffer7 { owner, .. }) => Some(owner.face),
+        Kind::Palette(Palette { owner, .. }) | Kind::Clipper(Clipper { owner: Some(owner), .. }) | Kind::VertexBuffer7(super::VertexBuffer7 { owner, .. }) => Some(owner.face),
+        Kind::Surface(surface) => Some(surface.owner.face),
         Kind::Device7(device7) => Some(device7.owner.face),
         Kind::Clipper(Clipper { owner: None, .. }) | Kind::Device(_) | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } => None,
     }
@@ -573,7 +574,7 @@ fn destroy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result
                 forget(ctx, at)?;
             }
         }
-        Kind::Surface(surface) => destroy_surface(ctx, api, core, surface)?,
+        Kind::Surface(surface) => destroy_surface(ctx, api, core, *surface)?,
         Kind::Palette(Palette { owner, .. }) | Kind::Clipper(Clipper { owner: Some(owner), .. }) => disown(ctx, owner)?,
         Kind::Clipper(Clipper { owner: None, .. }) => {}
         Kind::Device7(device7) => {

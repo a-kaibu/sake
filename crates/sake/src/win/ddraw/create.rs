@@ -192,7 +192,7 @@ impl Asked<'_> {
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[flux_rs::spec(fn(&Self) -> Result<(), u32>)]
-    fn known_caps(&self) -> Result<(), u32> {
+    const fn known_caps(&self) -> Result<(), u32> {
         let links = DDSCAPS_BACKBUFFER | DDSCAPS_FRONTBUFFER;
         let first = matches!(self.version, DrawVersion::First);
         let write = if self.caps(DDSCAPS_EXECUTEBUFFER) { DDSCAPS_WRITEONLY } else { 0 };
@@ -620,7 +620,7 @@ pub(super) fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) ->
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 #[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn first_face(faces: u32) -> u32 {
-    faces & faces.wrapping_neg()
+    faces.isolate_lowest_one()
 }
 
 /// キューブマップの面の旗 `faces` を、一番上の旗から順に一つずつ。

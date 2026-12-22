@@ -1039,8 +1039,12 @@ sake::guests ddlegacy::any_working_host_matches_windows
 sake::guests ddlegacy::the_default_host_matches_windows
 sake::guests ddlistable::any_working_host_matches_windows
 sake::guests ddlistable::the_default_host_matches_windows
+sake::guests ddlistcaps::any_working_host_matches_windows
+sake::guests ddlistcaps::the_default_host_matches_windows
 sake::guests ddlisted::any_working_host_matches_windows
 sake::guests ddlisted::the_default_host_matches_windows
+sake::guests ddlistkind::any_working_host_matches_windows
+sake::guests ddlistkind::the_default_host_matches_windows
 sake::guests ddlock::any_working_host_matches_windows
 sake::guests ddlock::the_default_host_matches_windows
 sake::guests ddmany::any_working_host_matches_windows
@@ -1055,6 +1059,8 @@ sake::guests ddobj::any_working_host_matches_windows
 sake::guests ddobj::the_default_host_matches_windows
 sake::guests ddover::any_working_host_matches_windows
 sake::guests ddover::the_default_host_matches_windows
+sake::guests ddoverlap::any_working_host_matches_windows
+sake::guests ddoverlap::the_default_host_matches_windows
 sake::guests ddowner::any_working_host_matches_windows
 sake::guests ddowner::the_default_host_matches_windows
 sake::guests ddpaint::any_working_host_matches_windows

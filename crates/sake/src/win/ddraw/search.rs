@@ -333,8 +333,8 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 記述はどの値でも (計画に渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, DrawVersion, &SurfaceDesc) -> Result<Creatable, End>)]
-fn creatable(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, asked: &SurfaceDesc) -> Result<Creatable, End> {
+#[flux_rs::spec(fn(&Ctx<Ddraw>, u32, DrawVersion, &SurfaceDesc) -> Result<Creatable, End>)]
+fn creatable(ctx: &Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, asked: &SurfaceDesc) -> Result<Creatable, End> {
     let sized = asked.flags & SIZED != 0;
     let screen = asked.flags & DDSD_CAPS != 0 && asked.caps.caps & DDSCAPS_PRIMARYSURFACE != 0;
     let mut wanted = Vec::new();
@@ -371,8 +371,8 @@ fn creatable(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, aske
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 記述はどの値でも (計画に渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, DrawVersion, &SurfaceDesc) -> Result<Option<Vec<u8>>, End>)]
-fn offered(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, desc: &SurfaceDesc) -> Result<Option<Vec<u8>>, End> {
+#[flux_rs::spec(fn(&Ctx<Ddraw>, u32, DrawVersion, &SurfaceDesc) -> Result<Option<Vec<u8>>, End>)]
+fn offered(ctx: &Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, desc: &SurfaceDesc) -> Result<Option<Vec<u8>>, End> {
     let Ok(plan) = plan(version, desc, super::api::device(ctx.dll(), API_ENUM, this)?.exclusive) else { return Ok(None) };
     let plane = root_plane(ctx, &plan)?;
     let form: DescForm = version.surface().form();

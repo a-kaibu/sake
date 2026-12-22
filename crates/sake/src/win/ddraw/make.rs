@@ -98,8 +98,8 @@ fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れを調べる)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &Plan) -> Result<Plane, End>)]
-pub(super) fn root_plane(ctx: &mut Ctx<'_, '_, Ddraw>, plan: &Plan) -> Result<Plane, End> {
+#[flux_rs::spec(fn(&Ctx<Ddraw>, &Plan) -> Result<Plane, End>)]
+pub(super) fn root_plane(ctx: &Ctx<'_, '_, Ddraw>, plan: &Plan) -> Result<Plane, End> {
     match plan.body {
         Body::Screen => screen(super::needs::screen_size(ctx)),
         Body::Commands(bytes) => Plane::aligned(bytes, 1, Format::Raw(Cell::Bits8), 4).ok_or(unsupported(API, DdrawCase::SurfaceTooLarge)),
@@ -156,7 +156,7 @@ fn root(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, surface: Surface) -> Result<u32
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, Surface) -> Result<u32, End>)]
 fn insert(ctx: &mut Ctx<'_, '_, Ddraw>, surface: Surface) -> Result<u32, End> {
     let version: SurfaceVersion = surface.faces.made();
-    new_object(ctx, version.interface(), Kind::Surface(surface))
+    new_object(ctx, version.interface(), Kind::Surface(Box::new(surface)))
 }
 
 /// Flip の連鎖を作る: 先頭と `backs` 個の裏の面を輪につなぎ、それぞれ画素のメモリを持たせる。

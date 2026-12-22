@@ -126,7 +126,7 @@ mod ddraw {
         let whole = |k: u32| i.wrapping_mul(2).wrapping_add(1).wrapping_mul(rise).cmp(&k.wrapping_mul(run).wrapping_mul(2));
         // 位置を超えない一番大きい境。
         let at = (0..=from).rev().find(|k| whole(*k).is_ge()).unwrap();
-        let on_edge = whole(at).is_eq() && !late && from != to && rise % run != 0;
+        let on_edge = whole(at).is_eq() && !late && from != to && !rise.is_multiple_of(run);
         at.wrapping_sub(u32::from(on_edge)).min(from.wrapping_sub(1))
     }
 
