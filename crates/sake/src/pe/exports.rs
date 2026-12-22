@@ -185,7 +185,7 @@ mod tests {
     #[test]
     fn names_share_one_buffer_and_find_their_exports() {
         for bytes in [sake_crt::MSVCRT, sake_crt::KERNELBASE] {
-            let exports = parse_dll(bytes).unwrap().exports;
+            let exports = parse_dll::<u32>(bytes).unwrap().exports;
             let names: Vec<&str> = (0..).map_while(|at| exports.names.get(at)).map(|(name, _)| name).collect();
             assert!(!names.is_empty());
             assert!(names.is_sorted());

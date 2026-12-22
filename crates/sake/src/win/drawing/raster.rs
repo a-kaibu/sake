@@ -7,37 +7,37 @@
 //!   (guest/d3d9shade.golden)。
 
 use self::columns::Columns;
-use super::sample::{Plane, Texture};
+use super::sample::{Plane, Sheet, Texture};
 use crate::guest::host_len;
 use crate::win::division::{ceil_div, floor_div};
 use crate::win::geom::Rect;
 
 /// 位置の端数の細かさ (1 画素の分け方)。
-pub(super) const GRID: i64 = 256;
+const GRID: i64 = 256;
 
 /// 画素の四つの値 (青・緑・赤・アルファの順、面の並びと同じ)。
-pub(super) type Channels<T> = [T; 4];
+pub(in crate::win) type Channels<T> = [T; 4];
 
 /// 描く先に置いた頂点。
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Corner {
+pub(in crate::win) struct Corner {
     /// 横の位置 (1/[`GRID`] 画素)。
-    pub(super) x: i64,
+    pub(in crate::win) x: i64,
     /// 縦の位置 (1/[`GRID`] 画素)。
-    pub(super) y: i64,
+    pub(in crate::win) y: i64,
     /// 丸める前の位置。
-    pub(super) place: [f32; 2],
+    pub(in crate::win) place: [f32; 2],
     /// 色。
-    pub(super) color: Channels<u8>,
+    pub(in crate::win) color: Channels<u8>,
     /// 混ぜる前に足す色 (アルファは使わない)。
-    pub(super) glow: Channels<u8>,
+    pub(in crate::win) glow: Channels<u8>,
     /// テクスチャの座標。
-    pub(super) uv: [f32; 2],
+    pub(in crate::win) uv: [f32; 2],
 }
 
 /// 画素の元の色。
-#[derive(Clone, Copy, Debug)]
-pub(super) enum Shade<'a> {
+#[derive(Clone, Debug)]
+pub(in crate::win) enum Shade {
     /// 頂点の色を三頂点の平面で補間したもの。
     Diffuse,
     /// 一つの色。
@@ -45,7 +45,7 @@ pub(super) enum Shade<'a> {
     /// テクスチャの標本に頂点の色を掛けたもの。
     Texture {
         /// 標本するテクスチャ。
-        texture: Texture<'a>,
+        sheet: Sheet,
         /// 標本に掛ける頂点の色。
         dye: Dye,
     },
@@ -53,13 +53,13 @@ pub(super) enum Shade<'a> {
 
 /// テクスチャの標本に掛ける、どの頂点も同じ頂点の色。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Dye {
+pub(in crate::win) struct Dye {
     /// 掛ける色とアルファ (掛けないなら 255)。
-    pub(super) tint: Channels<u8>,
+    pub(in crate::win) tint: Channels<u8>,
     /// 足す色 (足さないなら 0)。
-    pub(super) glow: Channels<u8>,
+    pub(in crate::win) glow: Channels<u8>,
     /// テクスチャのアルファに替わる、頂点のアルファ。
-    pub(super) alpha: Option<u8>,
+    pub(in crate::win) alpha: Option<u8>,
 }
 
 impl Dye {
@@ -184,7 +184,7 @@ fn nearest_byte(share: f32) -> u8 {
 
 /// 描く先との混ぜ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Blend {
+pub(in crate::win) enum Blend {
     /// 元の色で置き換える。
     Replace,
     /// 元の色と先の色の和 (ONE, ONE)。
@@ -225,17 +225,18 @@ impl<'a> Source<'a> {
     ///
     /// 篩型で絞らない: 幅はどの値でも (列の数)
     #[flux_rs::spec(fn(&Shade, &Triangle, u16) -> Self)]
-    fn of(shade: &Shade<'a>, triangle: &'a Triangle, width: u16) -> Self {
+    fn of(shade: &'a Shade, triangle: &Triangle, width: u16) -> Self {
         match shade {
             Shade::Diffuse => Source::Diffuse(triangle.colors()),
             Shade::Flat(color) => Source::Flat(shares(*color)),
-            Shade::Texture { texture, dye } => {
+            Shade::Texture { sheet, dye } => {
+                let texture = sheet.texture();
                 let [across, down] = triangle.coordinates([texture.width, texture.height]);
                 let columns = Columns::of(host_range(triangle.columns(i64::from(width))), width, |x| texture.column(across.column(x)?));
                 // アルファの無いテクスチャの標本のアルファは 1 なので、掛けた値は掛ける色のアルファになる。
                 let [_, _, _, own] = dye.tint;
                 let dye = Dye { alpha: dye.alpha.or((!texture.alpha).then_some(own)), ..*dye };
-                Source::Texture { texture: *texture, dye, across, down, columns }
+                Source::Texture { texture, dye, across, down, columns }
             }
         }
     }
@@ -346,34 +347,49 @@ pub(super) struct Canvas<'a> {
     pub(super) height: u16,
     /// 四つ目のバイトがアルファか (A8R8G8B8)。
     pub(super) alpha: bool,
-    /// 描いてよい画素の範囲 (面の中)。
-    pub(super) clip: Rect<u32>,
     /// 全ての画素。
     pub(super) pixels: &'a mut [Channels<u8>],
 }
 
 impl Canvas<'_> {
-    /// 三角形 `triangle` を色 `shade` で描き、`blend` で混ぜる。`floor` が在れば、元のアルファの足りない画素は描かない ([`enough`])。
+    /// 矩形 `part` を画素 `color` で塗る。
+    ///
+    /// # 契約
+    /// - 後: 面の中の、矩形の中の画素は `color`、外は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 色はどの値でも (書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Rect<u32>, [u8; _]))]
+    pub(super) fn fill(&mut self, part: Rect<u32>, color: Channels<u8>) {
+        let [left, top, width, height] = [part.left, part.top, part.right.saturating_sub(part.left), part.bottom.saturating_sub(part.top)].map(host_len);
+        for line in self.pixels.chunks_mut(host_len(u32::from(self.width)).max(1)).skip(top).take(height) {
+            for pixel in line.iter_mut().skip(left).take(width) {
+                *pixel = color;
+            }
+        }
+    }
+
+    /// 三角形 `triangle` の、範囲 `clip` の中の画素を色 `shade` で描き、`blend` で混ぜる。`floor` が在れば、元のアルファの足りない画素は描かない ([`enough`])。
     ///
     /// # 契約
     /// - 前: `floor` が在るのはアルファのある面だけ @caller
     /// - 後: 覆う画素のうち `clip` の中でアルファの足りるものだけが、元の色と前の画素を混ぜた値になる。アルファの無い面の X のバイトは 0、アルファのある面は [`whole::layered`] の値 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9coord::the_default_host_matches_windows)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 下限のアルファはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&mut Self, &Triangle, &Shade, Blend, Option<u8>))]
-    pub(super) fn paint(&mut self, triangle: &Triangle, shade: &Shade<'_>, blend: Blend, floor: Option<u8>) {
+    /// 篩型で絞らない: 範囲と下限のアルファはどの値でも (面の中だけを描き、比べるだけ)
+    #[flux_rs::spec(fn(&mut Self, &Triangle, &Shade, Blend, Option<u8>, Rect<u32>))]
+    pub(super) fn paint(&mut self, triangle: &Triangle, shade: &Shade, blend: Blend, floor: Option<u8>, clip: Rect<u32>) {
         let source = Source::of(shade, triangle, self.width);
         let drawn = match (&source, floor) {
             (Source::Texture { dye, .. }, Some(floor)) => Some(passing(dye, floor)),
             (Source::Texture { .. } | Source::Diffuse(_) | Source::Flat(_), _) => None,
         };
         let within = |range: std::ops::Range<i64>, low: u32, high: u32| host_range(range.start.max(i64::from(low))..range.end.min(i64::from(high)));
-        let rows = within(triangle.rows(i64::from(self.height)), self.clip.top, self.clip.bottom);
+        let rows = within(triangle.rows(i64::from(self.height)), clip.top, clip.bottom);
         let stride = host_len(u32::from(self.width));
         let lines = self.pixels.chunks_mut(stride.max(1)).zip(0..self.height);
         for (line, y) in lines.skip(rows.start).take(rows.len()) {
-            let span = within(triangle.span(i64::from(y), i64::from(self.width)), self.clip.left, self.clip.right);
+            let span = within(triangle.span(i64::from(y), i64::from(self.width)), clip.left, clip.right);
             let texels = source.line(y);
             // 端数の無いテクセルだけの初めの所は、まとめて混ぜる。
             let whole = texels.zip(line.get_mut(span.clone())).map_or(0, |(texels, pixels)| texels.paint(span.start, blend, self.alpha, drawn.as_ref(), pixels));
@@ -419,7 +435,7 @@ fn host_range(range: std::ops::Range<i64>) -> std::ops::Range<usize> {
 
 /// 向きを揃えた三角形: 面の上で時計回り。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Triangle {
+pub(in crate::win) struct Triangle {
     /// 頂点。
     corners: [Corner; 3],
 }
@@ -429,7 +445,7 @@ pub(super) struct Triangle {
 /// # 契約
 /// - 後: 辺と点の外積
 ///
-/// 篩型で絞らない: 位置は [`super::draw`] が 2^24 より小さくしている
+/// 篩型で絞らない: 位置は [`crate::win::d3d9`] が 2^24 より小さくしている
 #[flux_rs::spec(fn(&Corner, &Corner, i64, i64) -> i64)]
 const fn edge(a: &Corner, b: &Corner, x: i64, y: i64) -> i64 {
     let across = b.x.saturating_sub(a.x).saturating_mul(y.saturating_sub(a.y));
@@ -457,9 +473,9 @@ impl Triangle {
     /// - 拒む: 面積が無いか、反時計回りで `back` が偽なら `None`
     /// - 後: 時計回りに並べ直した三角形 @test(sake::guests d3d9draw::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 位置は [`super::draw`] が 2^24 より小さくしている
+    /// 篩型で絞らない: 位置は [`crate::win::d3d9`] が 2^24 より小さくしている
     #[flux_rs::spec(fn([Corner; _], bool) -> Option<Self>)]
-    pub(super) const fn new([a, b, c]: [Corner; 3], back: bool) -> Option<Self> {
+    pub(in crate::win) const fn new([a, b, c]: [Corner; 3], back: bool) -> Option<Self> {
         let area = edge(&a, &b, c.x, c.y);
         if area > 0 {
             return Some(Triangle { corners: [a, b, c] });
@@ -475,7 +491,7 @@ impl Triangle {
     /// # 契約
     /// - 後: 中心が三角形の内か、上の辺か左の辺の上にある画素の列の範囲 @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(neighbours_share_every_pixel_exactly_once)
     ///
-    /// 篩型で絞らない: 位置は [`super::draw`] が 2^24 より小さくしている
+    /// 篩型で絞らない: 位置は [`crate::win::d3d9`] が 2^24 より小さくしている
     #[flux_rs::spec(fn(&Self, i64, i64) -> std::ops::Range<i64>)]
     fn span(&self, row: i64, width: i64) -> std::ops::Range<i64> {
         let (mut start, mut end) = (0, width);
