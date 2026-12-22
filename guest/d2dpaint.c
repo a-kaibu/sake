@@ -404,6 +404,7 @@ static void gradients(void) {
 static void children(void) {
     static const float size[2] = {12.0f, 8.0f};
     static const float place[4] = {1.5f, 2.0f, 22.0f, 13.0f};
+    static const float below[4] = {12.0f, 8.0f, 24.0f, 16.0f};
     static const DWORD plain[2] = {BGRA, 3};
     void *child = NULL, *image = NULL, *brush = solid(target, 1.0f, 0.25f, 0.0f, 0.5f), *again;
     DWORD i;
@@ -463,6 +464,35 @@ static void children(void) {
     start();
     draw_bitmap(target, image, NULL, 1.0f, NEAREST, NULL);
     show("child.next.draw", end(target));
+    /* 終える前に Flush した描画先と、描いている途中の描画先から写したビットマップ。 */
+    again = bitmap_from(12, 8, picture, BGRA, PREMULTIPLIED, 96.0f);
+    begin(child);
+    rectangle(child, 8.0f, 0.0f, 12.0f, 3.0f, brush);
+    line("child.copy.drawing", SLOT(CALL3, again, BITMAP_COPY_FROM_RENDER_TARGET)(again, 0, (DWORD)child, 0));
+    start();
+    draw_bitmap(target, again, NULL, 1.0f, NEAREST, NULL);
+    draw_bitmap(target, image, below, 1.0f, NEAREST, NULL);
+    show("child.copy.drawing.draw", end(target));
+    rectangle(child, 0.0f, 5.0f, 4.0f, 8.0f, brush);
+    line("child.flush", SLOT(CALL2, child, TARGET_FLUSH)(child, 0, 0));
+    start();
+    draw_bitmap(target, image, NULL, 1.0f, NEAREST, NULL);
+    show("child.flush.draw", end(target));
+    SLOT(CALL2, child, TARGET_PUSH_AXIS_ALIGNED_CLIP)(child, (DWORD)below, ALIASED);
+    line("child.copy.clip", SLOT(CALL3, again, BITMAP_COPY_FROM_RENDER_TARGET)(again, 0, (DWORD)child, 0));
+    SLOT(CALL0, child, TARGET_POP_AXIS_ALIGNED_CLIP)(child);
+    SLOT(CALL0, child, TARGET_POP_AXIS_ALIGNED_CLIP)(child);
+    line("child.copy.fault", SLOT(CALL3, again, BITMAP_COPY_FROM_RENDER_TARGET)(again, 0, (DWORD)child, 0));
+    line("child.copy.end", end(child));
+    /* 描いている間に写した物へ書く。 */
+    begin(child);
+    line("child.memory", SLOT(CALL3, image, BITMAP_COPY_FROM_MEMORY)(image, 0, (DWORD)picture, 0));
+    rectangle(child, 2.0f, 2.0f, 5.0f, 5.0f, brush);
+    line("child.memory.end", end(child));
+    start();
+    draw_bitmap(target, image, NULL, 1.0f, NEAREST, NULL);
+    show("child.memory.draw", end(target));
+    release(again);
     release(child);
     release(image);
     release(brush);
