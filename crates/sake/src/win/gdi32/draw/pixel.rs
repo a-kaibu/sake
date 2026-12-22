@@ -1,5 +1,6 @@
 //! 画素: ビットマップの描画、SetPixel・GetPixel。
 
+use crate::win::gdi32::colorref::ColorRef;
 use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
@@ -155,19 +156,6 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
     draw_target(ctx, api, handle)
 }
 
-/// 色を COLORREF から読む。
-///
-/// # 契約
-/// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`
-/// - 後: COLORREF の赤・緑・青
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<Rgb, End>)]
-pub(super) fn color(api: &'static str, value: u32) -> Result<Rgb, End> {
-    Rgb::from_colorref(value).ok_or(unsupported(api, Gdi32Case::PaletteColor))
-}
-
 /// 論理の点の装置の座標。clip の外なら `None`。
 ///
 /// # 契約
@@ -204,7 +192,7 @@ pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, va
         return Ok(Reply::Return(written.colorref()));
     }
     let target = draw_target(ctx, API, dc)?;
-    let wanted = color(API, value)?;
+    let wanted = target.color(API, ColorRef(value))?;
     let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。

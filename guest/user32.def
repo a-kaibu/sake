@@ -47,6 +47,7 @@ DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DispatchMessageW@4
 DrawMenuBar@4
+DrawTextA@20
 EmptyClipboard@0
 EnableMenuItem@12
 EnableWindow@8
@@ -107,6 +108,7 @@ GetOpenClipboardWindow@0
 GetParent@4
 GetPriorityClipboardFormat@8
 GetPropA@8
+GetScrollInfo@12
 GetSubMenu@8
 GetSysColor@4
 GetSystemMenu@8
@@ -169,6 +171,7 @@ PostMessageW@16
 PostQuitMessage@4
 PostThreadMessageW@16
 PtInRect@12
+RedrawWindow@16
 RegisterClassA@4
 RegisterClassExA@4
 RegisterClassExW@4
@@ -227,6 +230,7 @@ UpdateWindow@4
 WINNLSEnableIME@8
 WaitMessage@0
 WindowFromDC@4
+WindowFromPoint@8
 wsprintfA
 wsprintfW
 wvsprintfA@12

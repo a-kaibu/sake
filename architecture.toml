@@ -63,7 +63,7 @@ process_globals = []
 
 [component.sake-guestmem]
 about = "ゲストのメモリの約束: 頁の大きさ、内容を置く領域、頁の世代、速い経路の表の配置。実行時と翻訳器が共に使う"
-dependencies = ["flux-rs", "sake-cpu"]
+dependencies = ["flux-rs", "sake-isa"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -102,7 +102,7 @@ thread_locals = []
 process_globals = []
 
 [component.sake-win16]
-about = "16 ビットの Windows の実行ファイル (NE) の読み取り: セグメント・再配置・入口・名前・資源。OS・ホスト・kome を知らない純粋な計算"
+about = "16 ビットの Windows の実行ファイル (NE) の読み取り (セグメント・再配置・入口・名前・資源) と、局所ヒープ、16 ビットと 32 ビットのハンドル・構造体・メッセージの対応。OS・ホスト・kome を知らない純粋な計算"
 dependencies = ["flux-rs"]
 unsafe = false
 host_io = []
@@ -113,7 +113,7 @@ process_globals = []
 
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
-dependencies = ["flux-rs", "sake-cpu"]
+dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-isa", "sake-x64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -196,7 +196,7 @@ process_globals = []
 
 [component.sake-harness]
 about = "試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない"
-dependencies = ["sake-cpu", "sake-guestmem"]
+dependencies = ["sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-x64"]
 unsafe = false
 host_io = ["src/scratch.rs"]
 io_paths = []
@@ -299,7 +299,7 @@ process_globals = []
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト"
-dependencies = ["flux-rs", "sake-cpu", "sake-guestmem", "sake-meter", "sake-ssa", "wasm-encoder"]
+dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-ssa", "sake-x64", "wasm-encoder"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -309,7 +309,7 @@ process_globals = []
 
 [component.sake-wasmi]
 about = "翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える"
-dependencies = ["flux-rs", "sake-cpu", "sake-guestmem", "sake-wasm", "wasmi"]
+dependencies = ["flux-rs", "sake-cpu", "sake-guestmem", "sake-isa", "sake-wasm", "wasmi"]
 unsafe = false
 host_io = []
 io_paths = []

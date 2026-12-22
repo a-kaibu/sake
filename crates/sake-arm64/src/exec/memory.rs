@@ -2,7 +2,7 @@
 
 use crate::alu::extend;
 use crate::bits::{low64, sign_extend, wide128};
-use crate::exec::{Exit, Trap};
+use crate::exec::{Exit, Trap, load_data, store_data};
 use crate::inst::{Address, AtomicOp, MemSize, Memory, Pair, Widen, Writeback};
 use crate::state::{Cpu, Gpr, Reservation, Size, Span};
 use sake_isa::{Addr64, Bus};
@@ -177,7 +177,7 @@ fn aligned(cpu: &Cpu, rn: Gpr, span: Span) -> Result<Addr64, Exit> {
 #[flux_rs::spec(fn(&mut B, Addr64) -> Result<[u8; N], Exit>)]
 fn load_array<B: Bus<Addr64>, const N: usize>(bus: &mut B, at: Addr64) -> Result<[u8; N], Exit> {
     let mut out = [0; N];
-    bus.load(at, &mut out).map_err(Exit::Fault)?;
+    load_data(bus, at, &mut out).map_err(Exit::Fault)?;
     Ok(out)
 }
 
@@ -214,11 +214,11 @@ pub(super) fn load<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span) -> Resul
 pub(super) fn store<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span, value: u128) -> Result<(), Exit> {
     let [b0, b1, b2, b3, ..] = value.to_le_bytes();
     match span {
-        Span::B1 => bus.store(at, &[b0]),
-        Span::B2 => bus.store(at, &[b0, b1]),
-        Span::B4 => bus.store(at, &[b0, b1, b2, b3]),
-        Span::B8 => bus.store(at, &low64(value).to_le_bytes()),
-        Span::B16 => bus.store(at, &value.to_le_bytes()),
+        Span::B1 => store_data(bus, at, &[b0]),
+        Span::B2 => store_data(bus, at, &[b0, b1]),
+        Span::B4 => store_data(bus, at, &[b0, b1, b2, b3]),
+        Span::B8 => store_data(bus, at, &low64(value).to_le_bytes()),
+        Span::B16 => store_data(bus, at, &value.to_le_bytes()),
     }
     .map_err(Exit::Fault)
 }

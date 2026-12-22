@@ -471,7 +471,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         Some(area) => target.clip.intersect_region(&Region::rect(moved(area))),
         None => target.clip.clone(),
     };
-    let color = Rgb::from_colorref(attributes.text).ok_or(unsupported(api, Gdi32Case::PaletteTextColor))?;
+    let color = target.color(api, attributes.text)?;
 
     // 不透明: 背景の色で塗る。ExtTextOutA なら渡した矩形、TextOutA なら文字の範囲。
     let fill_area = match opts.opaque {
@@ -480,8 +480,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         None => None,
     };
     if let Some(area) = fill_area {
-        let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, Gdi32Case::PaletteBackgroundColor))?;
-        fill(ctx, api, &target, moved(area), Brush::Solid(back), crate::win::gdi32::draw::PATCOPY)?;
+        fill(ctx, api, &target, moved(area), Brush::Solid(attributes.background), crate::win::gdi32::draw::PATCOPY)?;
     }
 
     ink(ctx, api, &target.pixels, &clip, &marks, (ox, oy), color)?;
@@ -545,11 +544,7 @@ fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32
     if memfont_of(ctx.dll(), dc).is_none() && sysfont_of(ctx.dll(), dc).is_none() {
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
-    if len == 0 {
-        return Ok(Vec::new());
-    }
-    let len = usize::try_from(len).map_err(|_| unsupported(api, Gdi32Case::TooWide))?;
-    abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(api, Gdi32Case::UnreadableString)
+    super::read_text(ctx, api, text, len)
 }
 
 /// TextOutA が長さで決める道。

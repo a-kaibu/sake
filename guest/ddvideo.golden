@@ -1,0 +1,82 @@
+ddvideo: start
+create=0x00000000
+level=0x00000000
+plain
+  made=0x00000000
+  desc=0x00000000
+  flags=0x0000100f
+  pitch=0x00000c80
+  caps=0x10004040
+  caps2=0x00000000
+  bits=0x00000020
+  fill=0x00000000
+  lock=0x00000000
+  pixel=0x00123456
+  unlock=0x00000000
+  release=0x00000000
+video
+  made=0x00000000
+  desc=0x00000000
+  flags=0x0000100f
+  pitch=0x00000c80
+  caps=0x10004040
+  caps2=0x00000000
+  bits=0x00000020
+  fill=0x00000000
+  lock=0x00000000
+  pixel=0x00123456
+  unlock=0x00000000
+  release=0x00000000
+system
+  made=0x00000000
+  desc=0x00000000
+  flags=0x0000100f
+  pitch=0x00000c80
+  caps=0x00000840
+  caps2=0x00000000
+  bits=0x00000020
+  fill=0x00000000
+  lock=0x00000000
+  pixel=0x00123456
+  unlock=0x00000000
+  release=0x00000000
+both
+  made=0x88760064
+modes.null
+  result=0x00000000
+  all=0x00000001
+  none=0x00000000
+  wanted=0x00000001
+  contexts=0x00000001
+modes.empty
+  result=0x00000000
+  all=0x00000001
+  none=0x00000000
+  wanted=0x00000001
+  contexts=0x00000001
+modes.unflagged
+  result=0x00000000
+  all=0x00000001
+  none=0x00000000
+  wanted=0x00000001
+  contexts=0x00000001
+modes.sized
+  result=0x00000000
+  all=0x00000000
+  none=0x00000000
+  wanted=0x00000001
+  contexts=0x00000001
+modes.absent
+  result=0x00000000
+  all=0x00000000
+  none=0x00000001
+  wanted=0x00000000
+  contexts=0x00000001
+modes.short
+  result=0x80070057
+  all=0x00000000
+  none=0x00000001
+  wanted=0x00000000
+  contexts=0x00000001
+release=0x00000000
+ddvideo: exit

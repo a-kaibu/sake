@@ -25,10 +25,6 @@ impl Default for Canvas {
     }
 }
 
-/// 前にホストへ見せてから面へ描いたか (画素と分けて、ウィンドウの状態の隙間に収める)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Drawn(bool);
-
 impl Canvas {
     /// 塗った画素を `act` に貸す。
     ///
@@ -48,22 +44,40 @@ impl Canvas {
         answer
     }
 
-    /// クライアントが前の大きさ `before` から今の大きさ `now` へ広がったことを画素の並びへ写す。
+    /// 描いた画素があるか。
     ///
     /// # 契約
-    /// - 後: まだ描いていなければ空のまま。他は画素を今の行の幅へ並べ直す ([`super::grow::relaid`]) @test(sake::guests fullwin::the_default_host_matches_windows)
+    /// - 後: 塗った画素が一つでもあるか、見せた面を持っていれば真 @test(a_moved_form_is_shown_again) @test(a_hung_drawing_is_painted_when_read)
+    ///
+    /// 篩型で絞らない: 面はどの値でも (種類と長さを見るだけ)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    const fn is_drawn(&self) -> bool {
+        match self {
+            Canvas::Painted(pixels) => !pixels.is_empty(),
+            Canvas::Hung(_) => true,
+        }
+    }
+
+    /// クライアントの大きさが `before` から `after` に変わった面を、描いてある所を左上をそろえて残して作り直す。
+    ///
+    /// # 契約
+    /// - 後: まだ描いていなければ空のまま。他は画素を後の行の幅へ並べ直す ([`super::grow::relaid`]) @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(a_resized_form_keeps_its_pixels)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 大きさはどの値でも (足りない所を 0 にする)
+    /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, (u32, u32), (u32, u32)))]
-    pub(super) fn widen(&mut self, before: (u32, u32), now: (u32, u32)) {
+    pub(super) fn reflow(&mut self, before: (u32, u32), after: (u32, u32)) {
         self.lend(|pixels| {
             if !pixels.is_empty() {
-                *pixels = super::grow::relaid(pixels, crate::guest::host_len(before.0), crate::guest::host_len(now.0), crate::guest::host_len(now.1));
+                *pixels = super::grow::relaid(pixels, crate::guest::host_len(before.0), crate::guest::host_len(after.0), crate::guest::host_len(after.1));
             }
         });
     }
 }
+
+/// 前にホストへ見せてから面へ描いたか (画素と分けて、ウィンドウの状態の隙間に収める)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Drawn(bool);
 
 impl User {
     /// ウィンドウ `hwnd` のクライアントの画素を `read` に見せる。まだ描いていなければ短いか空。
@@ -161,6 +175,20 @@ impl User {
         Some(())
     }
 
+    /// ウィンドウ `hwnd` の面に描いた画素があれば、場所か大きさが変わったので同じ画素をもう一度見せる印を付ける。
+    ///
+    /// # 契約
+    /// - 後: 面が空でなければ描いた印が付く。空の面とウィンドウの無い番号では何も変えない @test(sake::guests formmove::the_default_host_matches_windows) @test(a_moved_form_is_shown_again)
+    /// - 変える: self.windows
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, Hwnd))]
+    pub(super) fn redraw_same(&mut self, hwnd: Hwnd) {
+        if let Some(window) = self.windows.get_mut(&hwnd) && window.canvas.is_drawn() {
+            window.drawn = Drawn(true);
+        }
+    }
+
     /// いちばん上の親 `root` の面を前に見せてから描いていれば、その画素を渡して描いた印を消す。
     ///
     /// # 契約
@@ -179,3 +207,6 @@ impl User {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

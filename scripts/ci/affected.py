@@ -8,11 +8,14 @@
   ものを全て選ぶ。ファイルの関数を通るものが無い (定数の表など) なら、同じディレクトリに広げる。
 - 一つの変更を通る試験が SAMPLE 件より多ければ、通る関数の少ないものから多いものまで等間隔に SAMPLE 件を選ぶ。どの試験も通る関数
   (実行ファイルの読み込みなど) を壊せば多くの試験が落ちるので、標本で分かる。残りは毎朝の全件が確かめる。証明も同じに選ぶ
-  (メモリを読む関数のような共通の関数を、証明のほとんどが通る)。
+  (メモリを読む関数のような共通の関数を、証明のほとんどが通る)。試験の binary (証明なら crate) は一つ増えるごとに作る時間が
+  かかるので、もう作ることに決まったものの中から先に選ぶ。
 - この変更が足した試験・証明はいつも走らせる。表を作った後に main へ入った試験・証明は、足した PR が走らせているので、変えた
   ファイルの単体試験は全て、残りは製品かゲストを変えたときに一つの組として SAMPLE 件まで選ぶ。
-- 表が無いか、全ての試験に効くもの (Cargo.toml・道具・試験の仕掛け) を変えたら、全てを走らせる。crate や依存を足しただけの
-  Cargo.toml と Cargo.lock は、今ある crate の作り方を変えないので、全てには広げない (only_adds)。
+- 全ての試験に効くもの (Cargo.toml・試験を走らせる仕掛け) を変えたら、全ての試験を一つの組として SAMPLE 件まで選ぶ。crate や
+  依存を足しただけの Cargo.toml と Cargo.lock は、今ある crate の作り方を変えないので選ばない (only_adds)。
+- 表が無いか、Rust の版を変えたら、全てを走らせる。
+- Node のホストの試験は wasm32 の製品のビルドが別に要るので、Node のホストを変えたときと毎朝だけ走らせる。
 """
 
 import gzip
@@ -38,18 +41,22 @@ ARM = re.compile(r"^\s*[^=]+ => .*,$")
 # 変えても動きの変わらない行。
 IDLE = re.compile(r"^\s*(?://.*|#!?\[.*\]|(?:pub(?:\([^)]*\))?\s+)?mod \w+;|[\s{}()\[\],;]*)$")
 
-# 変えたら全ての試験を走らせるもの (ビルドの設定、ゲストの道具、試験を走らせる仕掛け)。選び方だけを変えても製品と試験の結果は
+# 変えたら全ての検査を走らせるもの。
+TOOLCHAIN = r"^rust-toolchain\.toml$"
+# 全ての試験と証明に効くもの (ビルドの設定、試験を走らせる仕掛け)。標本を走らせる。選び方だけを変えても製品と試験の結果は
 # 変わらないので、このファイルは入れない (選び方は test_affected.py が確かめる)。
-EVERYTHING = re.compile(
-    r"^(?:Cargo\.(?:toml|lock)|rust-toolchain\.toml|\.config/nextest\.toml|scripts/ci/test\.sh)$")
+BUILD = r"^Cargo\.(?:toml|lock)$"
+RUNNER = r"^(?:\.config/nextest\.toml|scripts/ci/test\.sh)$"
 # 変えたら、全てのゲストの試験に関わるもの。
 GUEST_TOOLS = re.compile(r"^crates/sake-(?:guestbuild/|testkit/build\.rs$)")
 # 製品かゲストの、試験と証明の結果を変えうるもの。
 PRODUCT = re.compile(r"^(?:crates/(?!sake-lint/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)|guest/)")
 # 一つの変更を通る試験・証明のうち、走らせる数の上限。
-SAMPLE = 32
-# 翻訳した実行の crate。Node のホストの試験は Wasm にした同じコードを動かすので、表に関数が載らない。
-ENGINE = re.compile(r"^(?:crates/sake-(?:cpu|ssa|wasm|jit|guestmem|node)/|node/)")
+SAMPLE = 8
+# 実機の一つのゲストは一秒もかからず、作り直しも要らないので、多めに選ぶ。
+NATIVE_SAMPLE = 32
+# Node のホスト。その試験は Wasm にしたコードを動かすので、表に関数が載らない。
+NODE = re.compile(r"^(?:crates/sake-node/|node/)")
 NODE_TESTS = "sake-node::node"
 
 
@@ -457,11 +464,16 @@ def reaching(table, change):
 
 
 def sample(groups, table, limit=SAMPLE):
-    """どの組も、全てか `limit` 件以上を含む集まり。通る試験の少ない組から選び、既に選んだものを数えに入れる。"""
+    """どの組も、全てか `limit` 件以上を含む集まり。通る試験の少ない組から選び、既に選んだものを数えに入れる。
+
+    `limit` 件より多い組は、既に選んだ binary (証明なら crate) のものが足りればその中から選ぶ。
+    """
     chosen = set()
     for group in sorted(groups, key=len):
-        left = sorted(group - chosen, key=lambda name: (len(table.get(name, ())), name))
-        wanted = min(limit - len(group & chosen), len(left))
+        wanted = min(limit - len(group & chosen), len(group - chosen))
+        built = {name.partition(" ")[0] for name in chosen}
+        near = {name for name in group - chosen if name.partition(" ")[0] in built}
+        left = sorted(near if len(near) >= wanted else group - chosen, key=lambda name: (len(table.get(name, ())), name))
         if wanted > 0:
             chosen |= {left[at * len(left) // wanted] for at in range(wanted)}
     return chosen
@@ -572,9 +584,11 @@ def tests_of(listed, binary, function):
 def select_tests(change, table):
     """走らせる試験 (docs/tests.txt の行)。None は全て。"""
     listed = {line for line in change.new(TESTS).splitlines() if line.strip() and not line.startswith(("sake-lint ", "sake-lint::"))}
-    if table is None or matches(change, EVERYTHING):
+    if table is None or matches(change, TOOLCHAIN):
         return None
     groups = reaching(table, change)
+    if matches(change, BUILD) or matches(change, RUNNER):
+        groups.append(listed & set(table))
     if any(GUEST_TOOLS.match(path) for path in change.files):
         groups.append({row for row in listed & set(table) if row.startswith("sake::")})
     own, through = changed_guests(change)
@@ -584,7 +598,7 @@ def select_tests(change, table):
     chosen = sample(groups, table) | beside | (change.added(TESTS) & listed)
     chosen |= set().union(*guest_tests(change, own, listed).values())
     for path in change.files:
-        if ENGINE.match(path):
+        if NODE.match(path):
             chosen |= tests_of(listed, NODE_TESTS, None)
         if re.match(r"crates/[^/]+/tests/", path) and not path.startswith("crates/sake-lint/"):
             for binary in binaries_using(change.root, path):
@@ -602,15 +616,15 @@ def select_tests(change, table):
 
 # ---- Windows の実機 ----
 
-# 変えたら全てのゲストを実機と実ホストで確かめ直すもの (実機を動かす台本)。
-NATIVE = r"^(?:scripts/ci/windows\.sh$|rust-toolchain\.toml$)"
+# 変えたら、選んだゲストを実機と実ホストの両方で確かめるもの (実機を動かす台本)。
+NATIVE = r"^scripts/ci/windows\.sh$"
 # 製品の Windows でだけ作られる部分と、その土台 (sake-lint の windows-host が、他の crate の cfg(windows) を拒む)。
-HOST = r"^(?:crates/sake-(?:host-native|cli|rawread-ci)/|Cargo\.(?:toml|lock)$|rust-toolchain\.toml$|scripts/ci/(?:windows\.sh|rawread))"
+HOST = r"^(?:crates/sake-(?:host-native|cli|rawread-ci)/|scripts/ci/(?:windows\.sh|rawread))"
 # 実機の環境を作る台本。
 MACHINE = r"^scripts/ci/(?:audio-device|system-fonts|redist|timer_resolution|windows_profile|fonts)"
 
 
-def spread(names, limit=SAMPLE):
+def spread(names, limit=NATIVE_SAMPLE):
     """並びから等間隔に `limit` 件まで。"""
     count = min(limit, len(names))
     return {names[at * len(names) // count] for at in range(count)}
@@ -618,11 +632,11 @@ def spread(names, limit=SAMPLE):
 
 def native_guests(change):
     """(実機で確かめるゲスト, sake の実ホストで動かすゲスト) の名前。None は全て。"""
-    if matches(change, NATIVE):
+    if matches(change, TOOLCHAIN):
         return None, None
     own, through = changed_guests(change)
     golden = [row["name"] for row in tomllib.loads(change.new(GUESTS))["guest"] if row.get("golden")]
-    shared = golden if any(GUEST_TOOLS.match(path) for path in change.files) or matches(change, MACHINE) else [name for name in golden if name in through]
+    shared = golden if any(GUEST_TOOLS.match(path) for path in change.files) or matches(change, MACHINE) or matches(change, NATIVE) else [name for name in golden if name in through]
     native = {name for name in golden if name in own} | spread(shared)
     # 実ホストのゲストの結果は試験のジョブの偽ホストとも比べるので、実ホストを変えたときは標本でよい。
     return native, native | spread(golden) if matches(change, HOST) else set()
@@ -634,15 +648,13 @@ def matches(change, pattern):
     return any(re.match(pattern, path) for path in change.files if path not in change.settled)
 
 
-RUST = r"^(?:crates/(?!sake-lint/).*\.(?:rs|toml|txt)|Cargo\.(?:toml|lock)|rust-toolchain\.toml)$"
-BUILD = r"^(?:Cargo\.(?:toml|lock)|rust-toolchain\.toml)$"
 
 
 def flux_files(change):
     """Flux で中身を検査する変えたソース。None は全て。残りのソースの扱いは flux_flags。"""
-    if matches(change, BUILD) or matches(change, r"^scripts/ci/flux\.sh$"):
+    if matches(change, TOOLCHAIN) or matches(change, r"^scripts/ci/flux\.sh$"):
         return None
-    return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
+    return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/(?:(?:src|build)/.*|build)\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
 
 
 def flux_flags(change, files):
@@ -670,7 +682,7 @@ def flux_flags(change, files):
 
 def select_proofs(change, table, proofs):
     """解く証明の名前。None は全て。`proofs` は今のソースの全ての証明 (`crate 証明の完全な名前`)。"""
-    if table is None or matches(change, BUILD) or matches(change, r"^scripts/ci/kani\.py$"):
+    if table is None or matches(change, TOOLCHAIN):
         return None
     proofs = set(proofs)
     beside, rest = unmeasured(change, table, proofs)
@@ -678,6 +690,8 @@ def select_proofs(change, table, proofs):
     added = {row.partition("\t")[0] for row in change.added(PROOFS)}
     new = {name for name in proofs if name.rpartition("::")[2] in added}
     groups = [group & proofs for group in reaching(table, change)]
+    if matches(change, BUILD) or matches(change, r"^scripts/ci/kani\.py$"):
+        groups.append(proofs & set(table))
     return sample([*groups, rest], table) | beside | new
 
 
@@ -705,7 +719,7 @@ def jobs(change, tests, proofs):
     wanted = {
         "test": tests is None or bool(tests),
         "windows": native_guests(change) != (set(), set()),
-        "trials": matches(change, r"^(?:docs/(?:trial|kikizake|api-evidence)|scripts/ci/(?:trial|kikizake|sokoban|api_evidence|test_(?:trial|kikizake|sokoban)))"),
+        "trials": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|kikizake\.rev)$|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))"),
         "cross": matches(change, r"^(?:docs/trials\.tsv|scripts/ci/trials\.sh)$"),
         "oracle": matches(change, r"^(?:crates/sake-(?:cpu|harness)/|checks/|scripts/ci/oracle\.sh|docs/oracle-tests\.toml|rust-toolchain\.toml)"),
         "bench": matches(change, r"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
@@ -717,9 +731,9 @@ def jobs(change, tests, proofs):
 
 
 def documented(change):
-    """変えた crate のうち、文書に試験 (doctest) を書いたもの。"""
-    crates = sorted({match[1] for path in change.files if (match := re.match(r"crates/([^/]+)/src/.*\.rs$", path)) and match[1] != "sake-lint"})
-    return [name for name in crates if any("```" in path.read_text(encoding="utf-8") for path in (change.root / "crates" / name / "src").rglob("*.rs"))]
+    """変えたソースの文書に試験 (doctest) のある crate。"""
+    sources = [(path, match[1]) for path in change.files if (match := re.match(r"crates/([^/]+)/src/.*\.rs$", path)) and match[1] != "sake-lint"]
+    return sorted({name for path, name in sources if "```" in change.new(path)})
 
 
 def write_tests(change, tests, folder):

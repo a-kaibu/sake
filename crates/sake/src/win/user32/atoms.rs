@@ -142,7 +142,7 @@ fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (u32, u32, u32)) 
 ///
 /// # 契約
 /// - 拒む: [`key`] の拒む名前なら `End`
-/// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。表に無い名前は ERROR_FILE_NOT_FOUND で 0。他はそのアトムのプロパティのデータ (無ければ 0。最後のエラーは変えない) @test(the_atoms_scenario_translated_matches_windows)
+/// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。表に無い名前は ERROR_FILE_NOT_FOUND で 0。他はそのアトムのプロパティのデータ (無ければ 0。最後のエラーは変えない)。コンボボックスの開く一覧はプロパティの無いウィンドウ @test(the_atoms_scenario_translated_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
@@ -150,9 +150,12 @@ fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (u32, u32, u32)) 
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetPropA";
-    let props = match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window.props.clone(),
-        Err(reply) => return Ok(reply),
+    // コンボボックスの開く一覧は本当のウィンドウで、ゲストの付けたプロパティを持たない。
+    let props = if super::derived::is_list(ctx.dll(), super::Hwnd(hwnd)) { Vec::new() } else {
+        match window_or_fail(ctx, hwnd, 0)? {
+            Ok(window) => window.props.clone(),
+            Err(reply) => return Ok(reply),
+        }
     };
     let atom = match key(ctx, API, name)? {
         Key::Atom(atom) => atom,

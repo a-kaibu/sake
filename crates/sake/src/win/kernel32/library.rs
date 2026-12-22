@@ -35,7 +35,7 @@ const MAX_NAME: usize = 260;
 pub(in crate::win) fn compared(name: &str) -> String {
     match name.strip_suffix('.') {
         Some(bare) => bare.to_ascii_lowercase(),
-        None => file_name(name),
+        None => file_name(name).into_owned(),
     }
 }
 
@@ -177,14 +177,14 @@ pub(in crate::win) const fn unloaded(only_measured: bool) -> Unloaded {
 }
 
 /// 互換層が名前 `module` の DLL を作るか (関数の表に関数があるか、読み込みとウィンドウのクラスだけを作る
-/// [`super::dynamic::CLASS_DLLS`] の DLL か、読み込みと export の名前だけを作る [`super::dynamic::EXPORT_DLLS`] の DLL か)。
+/// [`super::dynamic::CLASS_DLLS`] の DLL か、読み込みと名前だけを作る [`super::dynamic::NAMED_DLLS`] の DLL か)。
 ///
 /// # 契約
-/// - 後: どれかの表に `module` の関数があるか、クラスだけか export の名前だけの DLL なら true @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
+/// - 後: どれかの表に `module` の関数があるか、クラスだけの DLL か、名前だけの DLL なら true @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows)
 pub(in crate::win) fn served(module: &str) -> bool {
     crate::win::api::Dll::named(module).is_some_and(|dll| dll.tables().iter().any(|apis| !apis.is_empty()))
         || super::dynamic::CLASS_DLLS.iter().any(|class| class.name == module)
-        || super::dynamic::EXPORT_DLLS.contains(&module)
+        || super::dynamic::named_dll(module).is_some()
 }
 
 /// ".dll" を外した名前 (互換層の関数の表の DLL の名前)。
@@ -193,6 +193,18 @@ pub(in crate::win) fn served(module: &str) -> bool {
 /// - 後: 終わりの ".dll" を外した名前。無ければそのまま @test(sake::guests modules::the_default_host_matches_windows)
 pub(in crate::win) fn module_stem(name: &str) -> &str {
     name.strip_suffix(".dll").unwrap_or(name)
+}
+
+/// [`module_stem`] の逆: 表の DLL の名前 `stem` のファイルの名前。拡張子が .dll でない DLL ([`super::dynamic::NAMED_DLLS`] の
+/// ksproxy.ax) の名前は拡張子を持ったまま、他 (kernel.appcore など) は ".dll" を外してある。
+///
+/// # 契約
+/// - 後: .ax で終わる名前はそのまま、他は ".dll" を足した名前 @test(module_files_are_the_inverse_of_stems)
+pub(in crate::win) fn module_file(stem: &str) -> String {
+    match stem.rsplit_once('.') {
+        Some((_, "ax")) => stem.to_owned(),
+        _ => [stem, ".dll"].concat(),
+    }
 }
 
 /// NULL は実行ファイルの基底、名前はそのモジュールの基底。
@@ -388,7 +400,23 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::{Counting, ExRequest, Sought, ex_request, settled_path, with_extension};
+    use super::{Counting, ExRequest, Sought, ex_request, module_file, module_stem, served, settled_path, with_extension};
+
+    /// 名前を測ったどの DLL も、名前からファイルの名前を作って戻せる。関数の無い DLL は名前を測ったものだけを作る。
+    #[test]
+    fn module_files_are_the_inverse_of_stems() {
+        for (stem, _) in crate::win::exports::WINDOWS_EXPORTS {
+            assert_eq!(module_stem(&module_file(stem)), stem);
+        }
+        assert_eq!(module_file("ksproxy.ax"), "ksproxy.ax");
+        assert_eq!(module_file("kernel.appcore"), "kernel.appcore.dll");
+        for stem in crate::win::kernel32::dynamic::NAMED_DLLS.map(|dll| dll.name) {
+            assert!(served(stem), "{stem}");
+            assert!(crate::win::api::Dll::named(stem).is_none(), "{stem} は関数の表を持つ");
+            assert_eq!(crate::win::exports::exported(stem, "sake_no_such_function"), Some(false), "{stem} の名前を測っていない");
+        }
+        assert!(!served("ksproxy"));
+    }
 
     #[test]
     fn settled_paths_name_one_file() {
