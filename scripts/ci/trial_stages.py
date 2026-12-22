@@ -71,11 +71,14 @@ def check(trials_path, scenes, outputs, ledger_path, update):
             continue
         lines = reports[sha].splitlines()
         # shots.rs は台本の状態と実行の終わり方を最後に必ず書く。
-        # 報告が途切れたときは、題名の画面に着いたかどうかを測れていない。
+        # trials.sh は timeout の終了状態 124 の場合だけ実時間の上限を書く。
+        # どちらでもない報告は測定の欠落で、none として受理しない。
+        timed_out = (len(lines) == 1
+                     and re.fullmatch(r"late 実時間の上限 [1-9][0-9]*(?:\.[0-9]+)? 秒で止めた", lines[0]))
         complete = (len(lines) >= 2
                     and (lines[-2] == "done" or lines[-2].startswith(("late ", "waiting ")))
                     and (lines[-1] == "exited" or re.fullmatch(r"stopped .+ \([0-9]+ 命令\)", lines[-1])))
-        if not complete:
+        if not complete and not timed_out:
             incomplete.append(sha)
             continue
         levels[sha] = reached(trial_scenes.parse(trial_scenes.read(os.path.join(scenes, sha, "plan.txt"))), reports[sha])

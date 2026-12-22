@@ -1,6 +1,7 @@
 //! プロセスの起動: 核を作り、実行ファイルのイメージを置いて、最初のスレッドを実行待ちにする。最初のプロセス
 //! ([`Windows::start`]) も、ゲストが作る子のプロセス (`CreateProcessA`) も同じ手順で起動する。
 
+use super::kernel32::pipe::{PipeEnd, duct::{Duct, Side}};
 use kome::{AddrWidth, PageSize, ProcessId};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -35,6 +36,7 @@ impl Core {
             gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
             handles: Handles::default(),
             files: Files::default(),
+            asyncs: BTreeMap::new(),
             watches: crate::svc::watches::Watches::default(),
             cycles: crate::win::kernel32::cycles::Cycles::default(),
             patched_pages: BTreeSet::new(),
@@ -47,6 +49,7 @@ impl Core {
             exception: None,
             image_base: 0,
             image_size: 0,
+            subsystem_version: crate::pe::SubsystemVersion { major: 0, minor: 0 },
             image_exports: crate::pe::Exports::default(),
             image_resources: user32::resource::ModuleResources::hold_resources(None),
             image_handlers: crate::pe::Handlers::Any,
@@ -89,7 +92,19 @@ impl Executable {
 }
 
 impl Windows {
-    /// 動いているプロセス (核だけのもの) に、実行ファイル `image` を形に合わせて置く。
+    /// 標準入力 `stdin` の、標準のハンドルが指すもの。
+    ///
+    /// # 契約
+    /// - 後: 無ければ NUL、中身があればそれを書き終えて書く端を閉じたパイプの読む端 @test(sake::guests stdinnul::the_default_host_matches_windows) @test(sake::guests stdinpipe::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) fn standard_input(&mut self, stdin: crate::run::Stdin<'_>) -> Object {
+        match stdin {
+            crate::run::Stdin::Nul => Object::Null,
+            crate::run::Stdin::Pipe(bytes) => Object::Pipe(PipeEnd { key: self.kernel32.pipes.insert(Duct::ended(bytes)), side: Side::Read }),
+        }
+    }
+
+    /// 動いているプロセス (核だけのもの) に、実行ファイル `image` を形に合わせて置く。標準入力は `input` を指す。
     ///
     /// # 契約
     /// - 拒む: [`Windows::load_process`] と [`Windows::load_task`] の拒むものなら `End`
@@ -98,30 +113,31 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
     ///
     /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, Executable, String, &[u16]) -> Result<(), End>)]
-    pub(super) fn load(&mut self, env: &mut Env<'_>, image: Executable, exe_path: String, command: &[u16]) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Executable, String, &[u16], Object) -> Result<(), End>)]
+    pub(super) fn load(&mut self, env: &mut Env<'_>, image: Executable, exe_path: String, command: &[u16], input: Object) -> Result<(), End> {
         match image {
-            Executable::Flat(image) => self.load_process(env, *image, exe_path, command),
-            Executable::Segmented(program) => self.load_task(env, *program, exe_path, command),
+            Executable::Flat(image) => self.load_process(env, *image, exe_path, command, input),
+            Executable::Segmented(program) => self.load_task(env, *program, exe_path, command, input),
         }
     }
 
-    /// 基底 `base` に置いた実行ファイルのプロセスに、PEB・実行ファイルのパス・コマンド行・標準のハンドルを置く。
+    /// 基底 `base` に置いた実行ファイルのプロセスに、求める Windows の版 `version`・PEB・実行ファイルのパス・コマンド行・標準のハンドル (標準入力は `input`) を置く。
     ///
     /// # 契約
     /// - 拒む: 資源が尽きるか kome の失敗なら `End`
-    /// - 後: 埋めた PEB の番地 @test(sake::guests image::the_default_host_matches_windows)
+    /// - 後: 埋めた PEB の番地。ウィンドウの枠と寸法は `version` で決まる @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests framever400::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 途中まで置いて止まる
     ///
     /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, String, &[u16]) -> Result<Va, End>)]
-    pub(super) fn place_environment(&mut self, env: &mut Env<'_>, base: Va, exe_path: String, command: &[u16]) -> Result<Va, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, crate::pe::SubsystemVersion, Va, String, &[u16], Object) -> Result<Va, End>)]
+    pub(super) fn place_environment(&mut self, env: &mut Env<'_>, version: crate::pe::SubsystemVersion, base: Va, exe_path: String, command: &[u16], input: Object) -> Result<Va, End> {
+        self.core.subsystem_version = version;
         let environment = self.system_page(env)?.map_err(End::Limit)?;
         self.core.peb = environment;
         self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
 
-        let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
+        let streams = [input, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
         for (slot, object) in self.kernel32.std_handles.iter_mut().zip(streams) {
             *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
         }
@@ -134,18 +150,18 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 入口の無いイメージ、読めない DLL、扱わない import、資源が尽きるか kome の失敗なら `End`
-    /// - 後: イメージと DLL を置いて import を結び、PEB・実行ファイルのパス `exe_path`・コマンド行 `command`・標準のハンドルを
+    /// - 後: イメージと DLL を置いて import を結び、PEB・実行ファイルのパス `exe_path`・コマンド行 `command`・標準のハンドル (標準入力は `input` を指す) を
     ///   置いて、最初のスレッドを実行待ちにする @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests childproc::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
     /// - 順序: DLL と import を結んでから最初のスレッドを作る @test(sake::dll dll::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, Image, String, &[u16]) -> Result<(), End>)]
-    pub(super) fn load_process(&mut self, env: &mut Env<'_>, mut image: Image, exe_path: String, command: &[u16]) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Image, String, &[u16], Object) -> Result<(), End>)]
+    pub(super) fn load_process(&mut self, env: &mut Env<'_>, mut image: Image, exe_path: String, command: &[u16], input: Object) -> Result<(), End> {
         let process = self.core.process;
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
-        let (preferred, tls) = (image.preferred_base, image.tls);
+        let (preferred, tls, version) = (image.preferred_base, image.tls, image.subsystem_version);
         self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         self.core.image_handlers = core::mem::take(&mut image.handlers);
         self.core.image_size = image.size();
@@ -172,7 +188,7 @@ impl Windows {
             self.core.tls = Some(tls);
         }
 
-        let environment = self.place_environment(env, base, exe_path, command)?;
+        let environment = self.place_environment(env, version, base, exe_path, command, input)?;
         let start = base.wrapping_add(entry);
         let stack = super::stack::reservation(self.core.stack, super::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
         self.spawn(env, start, environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
@@ -219,7 +235,7 @@ impl Windows {
         self.exchange(&mut parked);
         self.kernel32.current_dir = current_dir;
         self.kernel32.environment = environment;
-        let loaded = self.load_process(env, image, launch.exe_path, &launch.command);
+        let loaded = self.load_process(env, image, launch.exe_path, &launch.command, Object::Null);
         let thread_id = super::main_thread_id(pid);
         let thread_exit = self.core.records.exit(thread_id);
         self.exchange(&mut parked);

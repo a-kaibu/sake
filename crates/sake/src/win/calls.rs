@@ -239,26 +239,16 @@ impl Windows {
         self.quiet_ended(env)?;
         let waiting = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
+        if pending.leaves_port() {
+            self.kernel32.ports.runs(thread);
+        }
+        let at = api::At { thread, eip: frame.ret };
+        let entered = api::At { thread, eip: self.cpu(thread).map_or(0, |cpu| cpu.eip) };
         match pending {
             Pending::Wait => self.resume(env, thread, frame, super::kernel32::wait::wait_value(outcome)?),
             Pending::Sleep => self.resume(env, thread, frame, 0),
-            Pending::Mutex { key } => {
-                let at = api::At { thread, eip: frame.ret };
-                let value = super::kernel32::mutex::woken(&mut ctx::Ctx::new(self, env, at), thread, key, outcome)?;
-                self.resume(env, thread, frame, value)
-            }
-            Pending::Many => {
-                let at = api::At { thread, eip: frame.ret };
-                let value = super::kernel32::waitmany::woken(&mut ctx::Ctx::new(self, env, at), thread, outcome)?;
-                self.resume(env, thread, frame, value)
-            }
-            Pending::Section { .. } => {
-                let reply = super::kernel32::sync::woken(outcome)?;
-                self.reply(env, thread, frame, reply)
-            }
-            Pending::Park { address, mark } => {
-                let at = api::At { thread, eip: frame.ret };
-                let reply = super::kernel32::park::woken(&mut ctx::Ctx::new(self, env, at), thread, address, mark, outcome)?;
+            Pending::Mutex { .. } | Pending::Many | Pending::Section { .. } | Pending::Park { .. } | Pending::Port { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::FileLock { .. } => {
+                let reply = super::kernel32::wait::resumed(&mut ctx::Ctx::new(self, env, at), thread, pending, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Loader { resume } => {
@@ -277,7 +267,7 @@ impl Windows {
                 self.reply(env, thread, frame, reply)
             }
             Pending::Played => {
-                let reply = winmm::mciwave::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip: frame.ret }))?;
+                let reply = winmm::mciwave::woken(&mut ctx::Ctx::new(self, env, at))?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Timer => {
@@ -290,32 +280,27 @@ impl Windows {
             }
             Pending::StepReply => {
                 let value = user32::sent::answered(&mut self.user32, env, thread)?;
-                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
-                let reply = user32::seq::returned(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, value, &[])?;
+                let reply = user32::seq::returned(&mut ctx::Ctx::new(self, env, entered), thread, value, &[])?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Text(text) => {
                 let value = user32::sent::answered(&mut self.user32, env, thread)?;
-                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
-                let reply = user32::wintext::other::answered(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), text, value)?;
+                let reply = user32::wintext::other::answered(&mut ctx::Ctx::new(self, env, entered), text, value)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::MsgWait => {
-                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
-                let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, outcome)?;
+                let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, entered), thread, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Completion { graph, code, peeks } => {
-                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
-                let reply = super::quartz::music::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), (graph, code, peeks))?;
+                let reply = super::quartz::music::woken(&mut ctx::Ctx::new(self, env, entered), (graph, code, peeks))?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Message { out, filter } => {
                 if matches!(outcome, WaitOutcome::Interrupted) {
                     return Err(state("中断を受け付けない待機が中断された"));
                 }
-                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
-                let reply = user32::msg::retrieve(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, out, filter)?;
+                let reply = user32::msg::retrieve(&mut ctx::Ctx::new(self, env, entered), thread, out, filter)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Transfer { io, error, fault, settled, file: _, direction: _, count: _ } => {
@@ -343,11 +328,11 @@ impl Windows {
                 env.kernel.release_io(io)?;
                 self.core.transfers.remove(&io);
                 if reader == Whole::Library {
-                    let reply = super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, api::At { thread, eip: frame.ret }))?;
+                    let reply = super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, at))?;
                     return self.reply(env, thread, frame, reply);
                 }
                 if reader == Whole::Wave {
-                    let reply = winmm::mciwave::resumed(&mut ctx::Ctx::new(self, env, api::At { thread, eip: frame.ret }))?;
+                    let reply = winmm::mciwave::resumed(&mut ctx::Ctx::new(self, env, at))?;
                     return self.reply(env, thread, frame, reply);
                 }
                 self.set_last_error(env, thread, answer.error)?;
@@ -394,31 +379,18 @@ impl Windows {
             entry.pending = Some((Pending::Whole { io: waited, file, reader, answer: Some(answer) }, frame));
             return Ok(());
         }
+        if let Some((Pending::Overlapped { io }, _)) = pending {
+            return super::kernel32::overlapped::settled(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), io, outcome, data);
+        }
         let Some((Pending::Transfer { io: waited, direction, file, count, error: _, fault: kept, settled: _ }, frame)) = pending else {
             return Err(state("読み書きを待っていないスレッドの要求が終端した"));
         };
-        let (transferred, failure) = match outcome {
-            IoOutcome::Done { transferred } => (transferred, None),
-            IoOutcome::Cancelled { transferred } => (transferred, Some(WinError::OPERATION_ABORTED)),
-            IoOutcome::Failed { error: code, transferred } => match StorageError::from_code(code) {
-                Some(StorageError::AccessDenied) => (transferred, Some(WinError::ACCESS_DENIED)),
-                Some(
-                    other @ (StorageError::NotFound
-                    | StorageError::PathNotFound
-                    | StorageError::IsDirectory
-                    | StorageError::AlreadyExists
-                    | StorageError::NotEmpty
-                    | StorageError::NotDirectory
-                    | StorageError::Failed),
-                ) => return Err(End::Host(other)),
-                None => return Err(state("記憶域が出していない失敗の番号")),
-            },
-        };
+        let (mut done, status) = super::kernel32::overlapped::ended(outcome)?;
+        let failure = status.error();
         if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.kernel32.mappings.largest_on(open.path()).is_some()) {
             // 写像には書く要求を出すときに同じ内容を書いた (kernel32::mapping::written)。
             return Err(api::unsupported("WriteFile", crate::win::cases::Kernel32Case::MappedFileWriteFailed));
         }
-        let mut done = u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?;
         let mut error = failure;
         if let Direction::Read { buffer } = direction
             && let Some(bytes) = completed_read_prefix(data, done, failure.is_some())?
@@ -431,6 +403,7 @@ impl Windows {
         }
         let count_written = match direction {
             Direction::Resize { .. } => Ok(()),
+            Direction::Read { .. } | Direction::Write if count.get() == 0 => Ok(()),
             Direction::Read { .. } | Direction::Write => abi::write_u32(process, env, count, done).or_fault()?,
         };
         let fault = count_written.err().map(|memory_fault| access_violation(eip, memory_fault));
@@ -531,6 +504,14 @@ impl Windows {
         super::kernel32::waitmany::forget(&mut self.kernel32, thread)?;
         let parked = self.kernel32.parking.forget(thread);
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
+        super::kernel32::pipe::thread_exited(&mut self.kernel32, &self.core, env, thread, alive)?;
+        super::kernel32::lockex::thread_exited(&mut self.kernel32, &mut self.core, env, (thread, entry.pending.map(|(pending, _)| pending)), alive)?;
+        if let Some((Pending::Overlapped { io }, _)) = entry.pending {
+            super::kernel32::overlapped::abandon(self, env, io, alive)?;
+        }
+        if alive {
+            super::kernel32::ports::thread_exited(&mut self.kernel32, self.core.process, env, thread)?;
+        }
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
         self.kernel32.fibers.thread_exited(thread);

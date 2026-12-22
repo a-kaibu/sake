@@ -18,7 +18,7 @@ sample_native_sleepgrid() {
     for sample in 1 2; do
         stdout="target/windows-sleepgrid-sample-$sample.txt"
         stderr="target/windows-sleepgrid-sample-$sample.err"
-        if code=$(timeout 10 "$native_guest" --run "$(exe_of sleepgrid "$out")" "$stdout" "$stderr"); then
+        if code=$(timeout 10 "$native_guest" --run sleepgrid "$(exe_of sleepgrid "$out")" "$stdout" "$stderr"); then
             echo "Windows sleepgrid sample $sample (exit=$code):" >&2
             if diff -u guest/sleepgrid.golden "$stdout" >&2; then
                 echo "  stdout matches the reference" >&2
@@ -35,7 +35,7 @@ sample_native_sleepgrid() {
 run_native() {
     local name="$1"
     set +e
-    code=$(timeout 120 "$native_guest" --run "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
+    code=$(timeout 120 "$native_guest" --run "$name" "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
     set -e
     code="${code:-時間切れか動かせない}"
 }
@@ -58,12 +58,12 @@ run_native_timed() {
     done
 }
 
-# 一覧で gui より後のゲストの記録は、IME の状態の窓を出さない設定で測った。前のゲストの全てを動かさなくても同じ状態になるように、
+# 一覧で spi400 より後のゲストの記録は、IME の状態の窓を出さない設定で測った (spi と spi400 の記録は、まだ出す設定の 1)。前のゲストの全てを動かさなくても同じ状態になるように、
 # その初めの一つの前に切る (scripts/ci/ime_status.py)。
-after_gui=" $(sed -n '1,/^name = "gui"$/!s/^name = "\(.*\)"$/\1/p' guest/guests.toml | tr '\n' ' ')"
+after_spi=" $(sed -n '1,/^name = "spi400"$/!s/^name = "\(.*\)"$/\1/p' guest/guests.toml | tr '\n' ' ')"
 ime=shown
 settle_ime() {
-    if [ "$ime" = shown ] && [[ "$after_gui" == *" $1 "* ]]; then
+    if [ "$ime" = shown ] && [[ "$after_spi" == *" $1 "* ]]; then
         python -B scripts/ci/ime_status.py
         ime=hidden
     fi

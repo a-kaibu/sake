@@ -9,7 +9,8 @@ target/ を戻してもワークスペースの全てを作り直す。ビルド
 `build_cache.py fresh`: 途中結果を戻した後、ビルドの前に呼ぶ。増分ビルドの設定も GITHUB_ENV に書く。
 `build_cache.py fresh shipped`: 配る設定のまま作るジョブで呼ぶ。増分ビルドは機械語の分け方と LTO を変えるので渡さず、変えた crate を丸ごと作り直す。
 `build_cache.py trim`: 途中結果を残す前に呼ぶ。試験の実行ファイルを消す (sake の試験の約 300 本で 4 GB)。無い実行ファイルは cargo が増分の
-途中結果からリンクし直すだけで、一つ 1 秒もかからない。依存や build.rs が変わる前に作った古い写し (sake だけで一つ 600 MB) も消す。置き場は全部で 10 GB で、超えると古い順に消され、他のジョブの途中結果が無くなる。
+途中結果からリンクし直すだけで、一つ 1 秒もかからない。`trim host` は、機械の外の目標 (wasm32) の途中結果も消す: Node の試験を選んだ run だけが使い、全ての PR の試験のジョブが
+740 MB を戻していた。依存や build.rs が変わる前に作った古い写し (sake だけで一つ 600 MB) も消す。置き場は全部で 10 GB で、超えると古い順に消され、他のジョブの途中結果が無くなる。
 """
 
 from collections import Counter
@@ -82,6 +83,11 @@ COMPILED = re.compile(r"(?:test-|doctest-)?(?:lib|bin|integration-test|example|b
 LIBRARY = re.compile(r"lib-|build-script-|run-build-script-")
 
 
+# 同じ crate の、feature か設定の違う写しのうち、最も新しいものよりこれだけ (ナノ秒) 前に作ったものは、もう使わない作り方。main の run は一時間に
+# 何度も作り直すので、今も使う作り方どうしはこれより離れない。
+RETIRED = 2 * 60 * 60 * 1_000_000_000
+
+
 def changed_at(path):
     return path.stat().st_mtime_ns
 
@@ -106,7 +112,8 @@ def superseded(root):
 
     依存か build.rs が変わると、cargo は別の hash の置き場に作り、前のものは二度と使わない。同じ crate でも、使う側によって依存の feature が
     違えば、どちらも今のものなので、残すライブラリの指紋が挙げるものは残す。外の crate の写しは小さく、毎朝の run が一から作るので消さない
-    (消すと、それに依存する全てを run ごとに作り直していた)。rustc の増分の途中結果の置き場の名前からは、どのコンパイルのものか分からないが、
+    (消すと、それに依存する全てを run ごとに作り直していた)。feature か設定の違う写しは、どれも今のものとして残すが、最も新しいものより RETIRED
+    前に作ったものは、CI の設定を変える前の作り方なので消す (残し続けて、sake の増分の途中結果が五つで 2.5 GB になっていた)。rustc の増分の途中結果の置き場の名前からは、どのコンパイルのものか分からないが、
     rustc が置き場を閉じてから cargo が指紋を書くので、指紋の直前に閉じたものがそのコンパイルのもの。
     """
     ours = {path.name for path in (root / "crates").iterdir()}
@@ -118,10 +125,11 @@ def superseded(root):
         records = sorted(folder.glob("*/*/fingerprint/*.json"), key=changed_at, reverse=True)
         about = {record: json.loads(record.read_text(encoding="utf-8")) for record in records}
         named = {fingerprint(record): record for record in records}
-        newest, live = set(), []
+        newest, live, latest = set(), [], {}
         for record in records:
+            latest.setdefault((record.parents[2].name, record.stem), changed_at(record))
             key = (record.parents[2].name, record.stem, json.dumps({name: value for name, value in about[record].items() if name not in REMADE}, sort_keys=True))
-            if key not in newest or key[0] not in ours:
+            if key[0] not in ours or key not in newest and latest[key[:2]] - changed_at(record) < RETIRED:
                 live.append(record)
             newest.add(key)
         # 試験と実行ファイルは誰も使わず、前の依存で作ったままの古いものもあるので、その依存は残す理由にしない。
@@ -157,9 +165,18 @@ def heaviest(root, count=12):
     return sizes.most_common(count)
 
 
-def trim(root):
+def foreign(root):
+    """機械の外の目標の途中結果と、それを作るための release の build.rs の置き場。"""
+    return [folder for name in ("wasm32-*", "release") for folder in (root / "target").glob(name)]
+
+
+def trim(root, host=False):
     """cargo が試験として作った実行ファイル (build/<crate>/<hash>/out) と、古い写しを消し、消した大きさを返す。"""
-    freed = superseded(root)
+    freed = 0
+    for folder in foreign(root) if host else ():
+        freed += size(folder)
+        shutil.rmtree(folder)
+    freed += superseded(root)
     for unit in (unit for folder in builds(root) for unit in folder.glob("*/*")):
         if any((unit / "fingerprint").glob("test-*")):
             for made in (unit / "out").iterdir():
@@ -177,12 +194,12 @@ def main(argv):
             print("引き継ぐ途中結果が無いので、全てを作る" if changed is None else f"途中結果から変わったファイル {len(changed)} 個")
             with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as out:
                 out.writelines(f"{name}={value}\n" for name, value in settings(root, shipped="shipped" in argv).items())
-        case ["trim"]:
-            print(f"残さない古い写しと試験の実行ファイル {trim(root) // 1_000_000} MB")
+        case ["trim"] | ["trim", "host"]:
+            print(f"残さない古い写しと試験の実行ファイル {trim(root, host="host" in argv) // 1_000_000} MB")
             for used, name in ((used, name) for name, used in heaviest(root)):
                 print(f"{used // 1_000_000:6} MB  {name}")
         case _:
-            sys.exit("使い方: build_cache.py fresh [shipped] | trim")
+            sys.exit("使い方: build_cache.py fresh [shipped] | trim [host]")
 
 
 if __name__ == "__main__":
