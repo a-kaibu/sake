@@ -61,7 +61,7 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
     let current = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?.focus;
     let line = crate::win::user32::family::lineage(ctx.dll(), handle);
     let top = line.last().copied().unwrap_or(handle);
-    let way = way(current, ctx.dll().desktop.active, handle, top);
+    let way = way(current, ctx.dll().desktop.activation.active(), handle, top);
     if way != Way::Kept && line.iter().any(|entry| ctx.dll().window(entry.0).is_some_and(|window| window.style & crate::win::user32::family::WS_DISABLED != 0)) {
         return Err(unsupported(API, User32Case::FocusDisabled));
     }
@@ -92,7 +92,7 @@ fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, focus: Hwnd) -> Resul
     if ctx.dll().windows.values().any(|window| crate::win::user32::family::listed(window.family) && window.visible) {
         return Err(unsupported(API, User32Case::InactiveAmongShown));
     }
-    if !ctx.dll().desktop.focused {
+    if !ctx.dll().desktop.activation.focused() {
         return Err(unsupported(API, User32Case::ShowForegroundElsewhere));
     }
     let previous = take_activation(ctx, API, top)?;
@@ -140,7 +140,7 @@ pub(in crate::win::user32) const fn active_word(active: Option<Hwnd>, own: bool)
 /// - 失敗: 何も変えない
 pub(in crate::win::user32) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let active = ctx.dll().desktop.active;
+    let active = ctx.dll().desktop.activation.active();
     let own = active.is_some_and(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread == thread));
     Ok(Reply::Return(active_word(active, own)))
 }

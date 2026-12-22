@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroUsize;
 
-use kome::{BackingId, Budget, Effect, Instant, InstanceId, IoId, Kernel, RunPermit, Stop, ThreadFate, Timekeeper, WorkerId};
+use kome::{Budget, Effect, Instant, InstanceId, IoId, Kernel, RunPermit, Stop, ThreadFate, Timekeeper, WorkerId};
 use sake_cpu::exec::{Exit, Gate};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
@@ -15,7 +15,7 @@ use sake_cpu::inst::Trap;
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation};
 use crate::host::{Host, InputEvent, Output, Ready};
-use crate::mem::{Backings, Reclaimed, UnknownBacking};
+use crate::mem::Backings;
 use crate::pe;
 use crate::win::error::{
     STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DIVIDE_BY_ZERO,
@@ -26,6 +26,7 @@ use crate::win::error::{
 use crate::win::{Env, GATE_FIRST, GATE_LAST, Outgoing, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
+mod drain;
 mod executor;
 mod flight;
 mod io;
@@ -35,10 +36,10 @@ mod options;
 mod sample;
 mod slice;
 
-pub use executor::{Executor, Metered, Reference};
-pub use slice::{Pause, Requests, Slice, Wait};
-pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage};
-use flight::InFlight;
+pub use self::executor::{Executor, Metered, Reference};
+pub use self::slice::{Pause, Requests, Slice, Wait};
+pub use self::options::{Arguments, DEFAULT_NAME, ExeName, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage};
+use self::flight::InFlight;
 
 /// 次の出来事を待った結果。
 enum Idle {
@@ -558,56 +559,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         }
     }
 
-    /// kome が実体を回収した。内容の台帳に照らし、置いてあった内容を解放するか、置けなかった実体の
-    /// 項目を消す (ゲストへ確保の失敗を返した後の、正当な回収)。
-    ///
-    /// # 契約
-    /// - 拒む: 台帳に無い実体 (知らない実体か二度目の回収) なら内部の不変条件の違反 (何も変えない) @test(sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim)
-    /// - 後: 台帳から実体の項目を消し、置いてあった内容を解放する @test(sake::vmfail vmfail::a_refused_allocation_reaches_the_guest)
-    /// - 変える: self.backings
-    /// - 失敗: 何も変えない @test(sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim)
-    fn reclaimed(&mut self, backing: BackingId) -> Result<(), End> {
-        match self.backings.remove(backing) {
-            Ok(Reclaimed::Freed | Reclaimed::Unplaced) => Ok(()),
-            Err(UnknownBacking) => Err(End::Broken(Broken::State("台帳に無い実体が回収された"))),
-        }
-    }
-
-    /// kome の Effect を全て処理する。プロセスが回収されたら終わり方を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 互換層の失敗か、台帳に無い実体が回収されれば `End`
-    /// - 後: kome の Effect を全て処理する。プロセスが回収されれば終わり方を返し、他は `None`
-    /// - 変える: self, win
-    /// - 失敗: 変えうる self, win — 処理の途中で止まる
-    fn drain(&mut self, win: &mut Windows) -> Result<Option<End>, End> {
-        while let Some(effect) = self.poll_effect() {
-            match effect {
-                // 実行器は実行権を返してから互換層を呼ぶので、中断を求められる実行は残っていない。
-                Effect::Interrupt { .. } | Effect::ObjectReclaimed { .. } => {}
-                Effect::WaitDone { thread, outcome } => win.wait_done(&mut self.env(), thread, outcome)?,
-                Effect::ThreadExited { thread, code, process: _ } => win.thread_exited(&mut self.env(), thread, code)?,
-                Effect::ProcessExited { code, process } => {
-                    // kome が対応を外した (通知は無い) ので、そのプロセスの速い経路の表を捨てる。
-                    self.backings.exited(process);
-                    win.process_exited(&mut self.env(), code)?;
-                }
-                Effect::ProcessReclaimed { process: _ } => return self.finish(win).map(Some),
-                Effect::BackingReclaimed { backing } => self.reclaimed(backing)?,
-                Effect::IoSubmit { io } => self.submit(win, io)?,
-                Effect::IoCancel { io } => {
-                    // コンソールへの出力は受け付けた時点で終えているので、取り消すものが無い。
-                    if let Some(entry) = self.in_flight.get_mut(&io) {
-                        entry.cancel = true;
-                        let now = self.host.now();
-                        self.host.cancel(io, now);
-                    }
-                }
-            }
-        }
-        Ok(None)
-    }
-
     /// ホストから届いた入力を届いた順に、次に接続から渡された入力のうち届く時刻の来たものを、
     /// 互換層へ渡す。
     ///
@@ -645,6 +596,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit) -> Result<u64, End>)]
     fn slice(&mut self, win: &mut Windows, permit: RunPermit) -> Result<u64, End> {
         let thread = permit.thread();
+        win.enter_thread(&self.kernel, thread)?;
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
         // ゲストの PeekMessageA が読む「列が空」の印は、タイマーの期限を過ぎていれば実行の前に消す。

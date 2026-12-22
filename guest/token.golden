@@ -1,0 +1,12 @@
+token: start
+open returned=0x00000001 error=0x000004d2 nonzero=0x00000001
+type returned=0x00000001 value=0x00000003 written=0x00000004 error=0x000004d2
+type.again returned=0x00000001 value=0x00000003 written=0x00000004 error=0x000004d2
+type.short returned=0x00000000 value=0xcdcdcdcd written=0x00000004 error=0x0000007a
+type.size returned=0x00000000 value=0xcdcdcdcd written=0x00000004 error=0x0000007a
+type.long returned=0x00000001 value=0x00000003 written=0x00000004 error=0x000004d2
+elevation returned=0x00000001 value=0x00000000 written=0x00000004 error=0x000004d2
+close returned=0x00000001 error=0x000004d2
+closed returned=0x00000000 value=0xcdcdcdcd written=0xcdcdcdcd error=0x00000006
+open.null returned=0x00000000 error=0x00000006 token=0x00000000
+token: end

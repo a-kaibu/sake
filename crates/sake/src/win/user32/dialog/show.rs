@@ -56,7 +56,7 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
     if family::parent_word(user.window(hwnd.0).ok_or(crate::win::state("見せるダイアログが無い"))?.family) != 0 {
         return Err(unsupported(API, User32Case::DialogShowOwned));
     }
-    if user.desktop.active != Some(hwnd) || !user.desktop.behind {
+    if user.desktop.activation.active() != Some(hwnd) || !user.desktop.activation.behind() {
         return Err(unsupported(API, User32Case::DialogShowInactive));
     }
     if user.queues.get(&thread).and_then(|queue| queue.focus) != super::first_tab_stop(user, hwnd) {

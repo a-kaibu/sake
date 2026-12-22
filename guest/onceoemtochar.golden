@@ -1,0 +1,4 @@
+onceoemtochar: start
+oem.error=0x000004d2 returned=0x00000001 text=C:\sake\trial.exe
+adjustex=0x00000001 error=0x00000000
+onceoemtochar: end

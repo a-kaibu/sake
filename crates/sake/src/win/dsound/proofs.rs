@@ -1,7 +1,5 @@
 //! 通知の対象は再生中の位置。開始時の同位置の通知と明示的な Stop は別扱い。
 
-use super::{cursor, notify};
-
 /// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -79,6 +77,31 @@ fn dsound_primary_flags() {
     assert_eq!(answer == PrimaryFlags::Refused, !unmeasured && refused);
 }
 
+/// 既定の算法はいつも受け、他の算法は 8 の装置では DSBCAPS_CTRL3D が無ければ必ず拒み、受けるのは 7 の装置だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_algorithm_verdicts() {
+    use super::Version;
+    use super::version::{Algorithm, Verdict, verdict};
+    let (eight, positional): (bool, bool) = (kani::any(), kani::any());
+    let version = if eight { Version::Eight } else { Version::Seven };
+    let algorithm = match kani::any::<u8>() % 4 {
+        0 => Algorithm::Default,
+        1 => Algorithm::NoVirtualization,
+        2 => Algorithm::Hrtf,
+        _ => Algorithm::Unknown,
+    };
+    let given = verdict(version, positional, algorithm);
+    if algorithm == Algorithm::Default {
+        assert_eq!(given, Verdict::Accept);
+    } else if eight {
+        assert_eq!(given, if positional { Verdict::Unmeasured } else { Verdict::Invalid });
+    } else {
+        assert_eq!(given == Verdict::Unmeasured, algorithm == Algorithm::Hrtf);
+        assert_eq!(given == Verdict::Invalid, algorithm == Algorithm::NoVirtualization && !positional);
+    }
+}
+
 /// IDirectSoundBuffer8 の表は 8 の装置の二次バッファだけ。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -103,6 +126,48 @@ fn dsound_device_query() {
     assert!(!duplicable(Version::Eight));
 }
 
+/// 出力先の 16 通りの組: 一つめの二つと、二つめの両方か無しのときだけ進み、進まないときも途中までの 0 を書く。
+#[kani::proof]
+#[kani::unwind(5)]
+fn dsound_lock_outs() {
+    let given: [bool; 4] = kani::any();
+    let outs = lock::outs(given);
+    assert_eq!(outs.zeroed[0], given[0]);
+    assert_eq!(outs.zeroed[1], given[0] && given[1]);
+    let index = if kani::any() { 2 } else { 3 };
+    assert_eq!(outs.zeroed[index], given[0] && given[1] && given[index]);
+    assert_eq!(outs.complete, matches!(given, [true, true, false, false] | [true, true, true, true]));
+}
+
+/// 旗の全ての値と再生中か否か: 旗なしだけが範囲を錠し、測った三つの旗は止まったバッファでだけ答えがある。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_lock_flags() {
+    let flags: u32 = kani::any();
+    let playing: bool = kani::any();
+    let answer = lock::flags(flags, playing);
+    assert_eq!(answer == lock::Flags::Range, flags == 0);
+    assert_eq!(answer == lock::Flags::FromCursor, flags == 1 && !playing);
+    assert_eq!(answer == lock::Flags::Invalid, (flags == 2 || flags == 4) && !playing);
+}
+
+/// 任意の長さと範囲: 二つの部分は足すと要求の長さで、どちらもバッファに収まり、重ならない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_lock_split() {
+    let [size, offset, bytes]: [u32; 3] = kani::any();
+    match lock::split(size, offset, bytes) {
+        None => assert!(bytes == 0 || bytes > size || offset >= size),
+        Some((first, second)) => {
+            assert!(first > 0 && offset < size);
+            assert_eq!(u64::from(first) + u64::from(second), u64::from(bytes));
+            assert!(u64::from(offset) + u64::from(first) <= u64::from(size));
+            assert!(second <= offset);
+            assert!(second == 0 || offset + first == size);
+        }
+    }
+}
+
 /// GetCaps の旗は LOCSOFTWARE を必ず持ち、一次バッファだけ LOCHARDWARE を失い、他のビットは作ったときのまま。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -113,3 +178,5 @@ fn dsound_caps_flags() {
     assert_eq!(caps & !0xC, flags & !0xC);
     assert_eq!(caps & 0x4, if flags & 1 != 0 { 0 } else { flags & 0x4 });
 }
+
+use super::{cursor, lock, notify};

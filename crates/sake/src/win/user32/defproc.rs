@@ -182,7 +182,7 @@ fn window_pos_flags(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<Result<u
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u16, [u32; 2]) -> Result<Reply, End>)]
 fn set_cursor(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, atom: u16, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let class = ctx.dll().classes.get(&atom).map_or(0, |class| class.cursor);
+    let class = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.cursor);
     let pointed = super::cursor::pointed(class, lparam & 0xFFFF).ok_or(unsupported(API, User32Case::ClassCursorSetCursor))?;
     let mut steps = Vec::new();
     if let Some(super::Family::Child { parent, .. }) = ctx.dll().window(handle.0).map(|window| window.family) {
@@ -264,7 +264,7 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -> Result<Re
     let reply = set_title(ctx, handle, lparam)?;
     let shown = ctx.dll().window(handle.0).is_some_and(|window| window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
     // wparam は DrawCaption の旗: 題名の文字 (DC_TEXT) と、活性なら DC_ACTIVE (Windows 実機で 9)。
-    let active = ctx.dll().desktop.active == Some(handle) && !ctx.dll().desktop.behind;
+    let active = ctx.dll().desktop.activation.active() == Some(handle) && !ctx.dll().desktop.activation.behind();
     let flags = DC_TEXT | if active { DC_ACTIVE } else { 0 };
     match reply {
         Reply::Return(TRUE) if shown => seq::run(ctx, thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, flags, 0))], Done::Value(TRUE)),
@@ -334,7 +334,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_NCACTIVATE => nc_activate(ctx, handle, wparam),
         WM_NCPAINT if ctx.dll().window(hwnd).is_some_and(|window| window.menu.is_some() && window.visible) => nc_paint_menu(ctx, handle, wparam),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
-            if ctx.dll().desktop.active != Some(handle) {
+            if ctx.dll().desktop.activation.active() != Some(handle) {
                 return Err(unsupported(API, User32Case::ActivateInactiveWindow));
             }
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
@@ -342,7 +342,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam),
         // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
         WM_ERASEBKGND => {
-            let background = ctx.dll().classes.get(&atom).map_or(0, |class| class.background);
+            let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
             if background == 0 {
                 return Ok(Reply::Return(0));
             }
@@ -436,12 +436,12 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 /// WM_NCACTIVATE の既定の処理: メニューの行のある見えるウィンドウは、wParam が 0 なら非活性の色で、他は活性の色で
 /// メニューの行を描いて ([`super::menu::draw_steps`]) TRUE (Windows 実機 guest/showframed.golden)。メニューの行の無い
 /// ウィンドウは、見えるかどうかによらず、題名の欄を用意する ([`super::caption::ask_icons`]): 題名の欄とシステムメニューのあるウィンドウで最初の WM_NCACTIVATE だけが WM_GETICON を
-/// ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (wParam に依らない)、二度目からは何も送らずに TRUE (guest/ncactcap.golden・
+/// ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (wParam に依らない)、二度目からは何も送らずに TRUE (起こされた子のプロセスでも同じ: guest/fgchain.golden。guest/ncactcap.golden・
 /// showpopcap.golden・showpoparea.golden)。題名の欄の用意がプロセスで最初なら最後のエラーを 0 にする。道具のウィンドウ ([`super::frame::tool_window`]) は尋ねない (guest/ownedtool.golden)。他は何もせず TRUE。
 ///
 /// # 契約
 /// - 拒む: メニューの行のある隠れたウィンドウ、[`super::menu::draw_steps`] の拒むもの なら `End`
-/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests hidfocus::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows)
+/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests hidfocus::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///
@@ -483,7 +483,7 @@ fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Resu
     if wparam != 1 {
         return Err(unsupported(API, User32Case::PartialNcPaintWithMenu));
     }
-    if ctx.dll().desktop.active != Some(handle) {
+    if ctx.dll().desktop.activation.active() != Some(handle) {
         return Err(unsupported(API, User32Case::NcPaintInactiveWithMenu));
     }
     let steps = super::menu::draw_steps(ctx, handle, false)?;

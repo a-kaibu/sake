@@ -167,7 +167,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         Ok(CreationClass::Missing) => return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0),
         Err(reply) => return Ok(reply),
     };
-    let class = ctx.dll().classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
+    let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
     let (icon, used) = (super::cursor::Hcursor(class.icon), class.windows.ever());
     if class.menu_name.is_some() {
         return Err(unsupported(API, User32Case::ChildClassMenu));
@@ -198,6 +198,8 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         size_pending: false,
         caption_icons_asked: false,
         ime_status_open: false,
+        deactivations: 0,
+        shutdown_reason: false,
         props: Vec::new(),
         menu: None,
         title_icons: super::title_icons::TitleIcons::default(),

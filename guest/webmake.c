@@ -86,7 +86,7 @@ static void stream(const char *name, UINT flags, SIZE_T size) {
     }
 }
 
-void WINAPI entry(void) {
+void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("webmake: start\r\n");
     make("uninitialized.5", 5, &IID_UNKNOWN, NULL);

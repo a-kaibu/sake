@@ -44,7 +44,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
     if ctx.dll().window(owner.0).ok_or(state("持ち主が無い"))?.visible {
         return Err(unsupported(API, User32Case::ShowOwnedByVisible));
     }
-    if !ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some() {
+    if !ctx.dll().desktop.activation.focused() || ctx.dll().desktop.activation.active().is_some() {
         return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
     let window = ctx.dll_mut().windows.get_mut(&form).ok_or(state("見せるウィンドウが無い"))?;

@@ -37,8 +37,8 @@ const API: &str = "DialogBoxParamA";
 /// - 失敗: 変えうる ctx — 投函した後で止まる
 pub(in crate::win::user32) fn begin(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     let message = Message { hwnd: hwnd.0, message: WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time: TickCount::at(ctx.now()), pt: ctx.dll().desktop.cursor };
-    let (user, core, env) = ctx.parts();
-    crate::win::user32::msg::post(user, core.process, env, thread, message)?;
+    let (user, _, env) = ctx.parts();
+    crate::win::user32::msg::post(user, env, thread, message)?;
     next(ctx, thread, hwnd)
 }
 
@@ -46,7 +46,7 @@ pub(in crate::win::user32) fn begin(ctx: &mut Ctx<'_, '_, User>, thread: ThreadI
 ///
 /// # 契約
 /// - 拒む: 手続きの中で壊されたダイアログ、取り出しの拒むもの
-/// - 後: EndDialog が済んでいればダイアログを壊してその値、他は次のメッセージを [`deliver`] へ渡す答え @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: EndDialog が済んでいればダイアログ (EndDialog が何も送らずに活性から外してある) を壊してその値、他は次のメッセージを [`deliver`] へ渡す答え @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 壊すか取り出す途中で止まる
 pub(in crate::win::user32) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {

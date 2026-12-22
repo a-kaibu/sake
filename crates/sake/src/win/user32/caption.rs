@@ -82,7 +82,7 @@ pub(super) fn ask_icons_once(user: &mut User, handle: Hwnd) -> IconsAsked {
         return IconsAsked::default();
     };
     let first_in_window = shows_icon(window.style) && !core::mem::replace(&mut window.caption_icons_asked, true);
-    IconsAsked { first_in_process: !core::mem::replace(&mut user.caption_icons_loaded, true), first_in_window }
+    IconsAsked { first_in_process: !core::mem::replace(&mut user.local.caption_icons_loaded, true), first_in_window }
 }
 
 /// 題名の欄のアイコンを尋ねる WM_GETICON の段。

@@ -191,7 +191,7 @@ static void fill_texture(SURFACE *tex) {
     tex->vtbl->unlock(tex, NULL);
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -242,7 +242,7 @@ int WINAPI entry(void) {
     line("tex-nonnull", tex != NULL ? 1 : 0);
     if (tex == NULL) {
         ExitProcess(42);
-        return 0;
+        ExitProcess(0);
     }
     fill_texture(tex);
     quad(verts);
@@ -342,5 +342,5 @@ int WINAPI entry(void) {
         put("\r\n");
     }
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }

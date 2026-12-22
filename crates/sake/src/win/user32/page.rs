@@ -6,7 +6,6 @@
 #[cfg(kani)]
 mod proofs;
 
-use std::collections::BTreeMap;
 
 use kome::ProcessId;
 
@@ -23,11 +22,11 @@ use crate::win::{Reply, Windows, state};
 
 /// 開いている部品 (そのウィンドウから、覚えたことへ)。
 #[derive(Debug)]
-pub(in crate::win) struct Pages<T = Opened>(BTreeMap<Hwnd, T>);
+pub(in crate::win) struct Pages<T = Opened>(Vec<(Hwnd, T)>);
 
 impl<T> Default for Pages<T> {
     fn default() -> Self {
-        Self(BTreeMap::new())
+        Self(Vec::new())
     }
 }
 
@@ -47,7 +46,8 @@ impl<T> Pages<T> {
     /// - 後: `view` が開いている @kani(user_page_lifetime)
     /// - 変える: self
     fn open(&mut self, view: Hwnd, opened: T) {
-        self.0.insert(view, opened);
+        self.close(view);
+        self.0.push((view, opened));
     }
 
     /// 部品 `view` が開いているか。
@@ -55,7 +55,7 @@ impl<T> Pages<T> {
     /// # 契約
     /// - 後: 開いて閉じていなければ真 @kani(user_page_lifetime)
     fn is_open(&self, view: Hwnd) -> bool {
-        self.0.contains_key(&view)
+        self.0.iter().any(|entry| entry.0 == view)
     }
 
     /// 部品 `view` を閉じる。開いていたか。
@@ -64,7 +64,9 @@ impl<T> Pages<T> {
     /// - 後: `view` は開いていない。答えは開いていたか @kani(user_page_lifetime)
     /// - 変える: self
     fn close(&mut self, view: Hwnd) -> bool {
-        self.0.remove(&view).is_some()
+        let Some(at) = self.0.iter().position(|entry| entry.0 == view) else { return false };
+        self.0.remove(at);
+        true
     }
 }
 
@@ -164,7 +166,7 @@ impl Windows {
         }
         let moved: Vec<(Hwnd, PagePlace)> = self.user32.pages.0.iter().filter_map(|(hwnd, opened)| placed(&self.user32, *hwnd).filter(|now| *now != opened.told).map(|now| (*hwnd, now))).collect();
         for (hwnd, place) in moved {
-            if let Some(opened) = self.user32.pages.0.get_mut(&hwnd) {
+            if let Some((_, opened)) = self.user32.pages.0.iter_mut().find(|entry| entry.0 == hwnd) {
                 opened.told = place;
             }
             env.outputs.push(Output::Page(Page::Place { view: PageView(hwnd.0), place }));
@@ -179,7 +181,7 @@ impl Windows {
     /// - 失敗: 何も変えない
     pub(in crate::win) fn pages_closed(&mut self, env: &mut Env<'_>) {
         let process = self.core.process;
-        self.user32.pages.0.retain(|hwnd, opened| {
+        self.user32.pages.0.retain(|(hwnd, opened)| {
             let kept = opened.process != process;
             if !kept {
                 env.outputs.push(Output::Page(Page::Close { view: PageView(hwnd.0) }));

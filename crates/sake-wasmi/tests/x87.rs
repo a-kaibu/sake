@@ -4,7 +4,7 @@
 use sake_cpu::exec::Bus;
 
 mod common;
-use common::Watched;
+use self::common::Watched;
 
 /// コードを置く番地。
 const CODE: u32 = 0x1000;

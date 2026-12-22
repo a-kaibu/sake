@@ -10,10 +10,12 @@ use super::{Chain, Clipper, Kind, Palette, Role, Surface};
 use crate::win::gdi32::surface::{Depth, Layout as GdiLayout, Quad};
 use crate::win::gdi32::{Dib, Hgdi};
 use crate::end::End;
+use crate::win::geom::Point;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::guest::{Va, host_len};
 use crate::win::api::unsupported;
+use crate::win::ole32::com::{IID_IUNKNOWN, guid};
 use crate::win::user32::{Hwnd, input::SCREEN};
 
 use crate::win::{Env, Reply, state};
@@ -365,8 +367,7 @@ pub(super) fn get_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32))
     }
     let Some(palette) = current.palette else { return Ok(Reply::Return(DDERR_NOPALETTEATTACHED)) };
     // 渡す色表は参照を一つ増やす (実機: 受け取った色表の Release が 2 を返す)。
-    retain(ctx, API, palette)?;
-    write_out(ctx, API, out, &palette.to_le_bytes())?;
+    lend(ctx, API, out, palette)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -469,7 +470,7 @@ fn pair<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32, source: u32) -> Resu
 }
 
 /// # 契約
-/// - 拒む: WAIT・COLORFILL 以外のフラグ、DDBLTFX を伴う転送、Lock した面、32 ビットから 8 ビット、空か面の外の矩形、読めない引数なら `End`。8 ビットから 32 ビットは E_NOTIMPL。塗りつぶしは `color_fill` に従う
+/// - 拒む: WAIT・COLORFILL 以外のフラグ、DDBLTFX を伴う転送、Lock した面、32 ビットから 8 ビット、主面でない面の空か面の外の転送先の矩形、空か面の外の転送元の矩形、読めない引数なら `End`。8 ビットから 32 ビットは E_NOTIMPL、主面への空の矩形は DDERR_INVALIDRECT。塗りつぶしは `color_fill` に従う
 /// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を `scale_index` の規則で写して DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借りるか、書く途中で止まる
@@ -510,7 +511,13 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
         return Err(unsupported(API, DdrawCase::SourceRectEmptyOrOutside));
     }
     let to = to.unwrap_or(target.plane.bounds());
-    if !target.plane.contains(to) {
+    let primary = matches!(target.role, Role::Primary);
+    // 実機: 主面への転送はクリッパのウィンドウで切るので、画面の外へ出る矩形も受ける。空か逆さの矩形は DDERR_INVALIDRECT
+    // (guest/ddclipfree.golden の beyond・outside・empty・reversed)。
+    if primary && to.is_empty() {
+        return Ok(Reply::Return(DDERR_INVALIDRECT));
+    }
+    if !primary && !target.plane.contains(to) {
         return Err(unsupported(API, DdrawCase::DestRectEmptyOrOutside));
     }
     // 実機: DDBLT_KEYSRC は転送元の面のキーで透かす。キーを決めていなければ DDERR_INVALIDPARAMS (edge-key-unset)。
@@ -565,8 +572,8 @@ pub(super) fn copy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, s
 /// 見えていなければ、見える部分が無いので何も書かない。
 ///
 /// # 契約
-/// - 拒む: クリッパの無い主面、ウィンドウを決めていないか壊したウィンドウのクリッパ、枠のあるウィンドウ、読めない転送元なら `End`
-/// - 後: ウィンドウが見えていなければ何もしない。キーの画素は元の色を保つ。見えていれば、転送先の大きさへ写して 4 バイト目を 0 にし、クライアントに重なる部分をウィンドウの面へ書いて、描いた印を付けホストへ見せる
+/// - 拒む: クリッパの無い主面、ウィンドウを決めていないか壊したウィンドウのクリッパ、読めない転送元なら `End`
+/// - 後: ウィンドウが見えていなければ何もしない。キーの画素は元の色を保つ。見えていれば、転送先の大きさへ写した画のクライアントに重なる部分だけをウィンドウの面へ書いて 4 バイト目を 0 にし、描いた印を付けホストへ見せる
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、ウィンドウを書き換えられる形で借りた後で止まる
 /// - 順序: 写してからウィンドウの面へ書き、描いた印を付けてからホストへ見せる
@@ -583,45 +590,19 @@ fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Tr
     if !window.visible {
         return Ok(());
     }
-    if window.window != window.client {
-        return Err(unsupported(API, DdrawCase::FramedWindowClipperToPrimary));
-    }
     let client = window.client;
     let layout = window.layout().ok_or(state("ウィンドウの面の大きさ"))?;
-    let (width, height) = (transfer.to.width().ok_or(state("転送先の幅"))?, transfer.to.height().ok_or(state("転送先の高さ"))?);
-    let whole = Plane::packed(width, height, Format::Rgb32).ok_or(state("転送先の大きさ"))?;
     let origin = read_surface_band(ctx, API, source, transfer.from)?;
     let Some(part) = transfer.to.overlap(client) else { return Ok(()) };
     let face = Plane::packed(layout.width(), layout.height(), Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
     super::needs::draw_on_window(ctx, hwnd, |surface| {
-        // クライアント全体なら中間面への拡大と再転送を一回にまとめる。
-        let direct = transfer.to == client && whole == face;
         surface.resize(host_len(face.bytes()), 0);
-        let mut scratch = Vec::new();
-        let region = if direct {
-            None
-        } else {
-            let from = part.moved(transfer.to.left.checked_neg().ok_or(state("転送先の左"))?, transfer.to.top.checked_neg().ok_or(state("転送先の上"))?).ok_or(state("転送先の中の矩形"))?;
-            let to = part.moved(client.left.checked_neg().ok_or(state("クライアントの左"))?, client.top.checked_neg().ok_or(state("クライアントの上"))?).ok_or(state("クライアントの中の矩形"))?;
-            scratch.resize(host_len(whole.bytes()), 0);
-            // キーで透ける画素には、今のウィンドウの色を残す。
-            if transfer.key.is_some() {
-                blit::copy(&mut scratch, whole, surface, face, Transfer { from: to, to: from, key: None }, None).ok_or(state("透過前の画素が読めない"))?;
-            }
-            Some(Transfer { from, to, key: None })
-        };
-        let scaled = if direct { &mut *surface } else { &mut scratch };
-        let scale = Transfer { from: origin.rect, to: whole.bounds(), key: transfer.key };
-        blit::copy(scaled, whole, &origin.bytes, origin.plane, scale, None).ok_or(state("確かめた転送ができない"))?;
+        // 転送先の矩形は画面よりどれだけ大きくてもよいので、クライアントに重なる画素だけを計算する。
+        let corner = Point { x: client.left, y: client.top };
+        blit::stretch(surface, face, corner, &origin.bytes, origin.plane, Transfer { from: origin.rect, ..transfer }, None).ok_or(state("確かめた転送ができない"))?;
         // ウィンドウの面は青・緑・赤・0 の並び。
-        for pixel in scaled.as_chunks_mut::<4>().0 {
-            let [_, _, _, unused] = pixel;
-            *unused = 0;
-        }
-        if let Some(region) = region {
-            blit::copy(surface, face, &scratch, whole, region, None).ok_or(state("確かめた転送ができない"))?;
-        }
-        Ok(())
+        let to = part.moved(client.left.checked_neg().ok_or(state("クライアントの左"))?, client.top.checked_neg().ok_or(state("クライアントの上"))?).ok_or(state("クライアントの中の矩形"))?;
+        blit::clear_high_bits(surface, face, to).ok_or(state("ウィンドウの面の画素"))
     })
 }
 
@@ -892,8 +873,7 @@ pub(super) fn query_interface_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
     if wanted != IID_CLIPPER && wanted != IID_IUNKNOWN {
         return Ok(Reply::Return(E_NOINTERFACE));
     }
-    retain(ctx, API, this)?;
-    write_out(ctx, API, out, &this.to_le_bytes())?;
+    lend(ctx, API, out, this)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -947,8 +927,7 @@ pub(super) fn query_interface_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
     if wanted != IID_PALETTE && wanted != IID_IUNKNOWN {
         return Ok(Reply::Return(E_FAIL));
     }
-    retain(ctx, API, this)?;
-    write_out(ctx, API, out, &this.to_le_bytes())?;
+    lend(ctx, API, out, this)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1011,9 +990,9 @@ pub(super) fn get_clip_list(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _rect, out, siz
 
 /// # 契約
 /// - 拒む: 面でないか書けない出力先なら `End`。クリッパを付けていなければ DDERR_NOCLIPPERATTACHED
-/// - 後: 付けたクリッパの番地を書いて DD_OK
+/// - 後: 付けたクリッパの番地を書き、参照を一つ増やして DD_OK @test(sake::guests ddclipfree::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
+/// - 失敗: 変えうる ctx — 書く途中か、書いた後で参照を増やせずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
@@ -1022,7 +1001,7 @@ pub(super) fn get_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32))
     let Some(clipper) = surface(ctx.dll(), API, this)?.clipper else {
         return Ok(Reply::Return(DDERR_NOCLIPPERATTACHED));
     };
-    write_out(ctx, API, out, &clipper.to_le_bytes())?;
+    lend(ctx, API, out, clipper)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1105,8 +1084,7 @@ pub(super) fn get_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, ou
     const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
     if wanted == DDSCAPS_ZBUFFER {
         if let Some(zbuf) = surface(ctx.dll(), API, this)?.zbuf {
-            retain(ctx, API, zbuf)?;
-            write_out(ctx, API, out, &zbuf.to_le_bytes())?;
+            lend(ctx, API, out, zbuf)?;
             return Ok(Reply::Return(DD_OK));
         }
         write_out(ctx, API, out, &0u32.to_le_bytes())?;
@@ -1114,8 +1092,7 @@ pub(super) fn get_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, ou
     }
     // 実機: 連鎖の面は DDSCAPS_FLIP で次の面を返す (先頭は最初の裏の面、最後の裏の面は先頭)。
     if wanted == super::DDSCAPS_FLIP && let Some(next) = chain_next(ctx, API, this)? {
-        retain(ctx, API, next)?;
-        write_out(ctx, API, out, &next.to_le_bytes())?;
+        lend(ctx, API, out, next)?;
         return Ok(Reply::Return(DD_OK));
     }
     write_out(ctx, API, out, &0u32.to_le_bytes())?;
@@ -1310,11 +1287,9 @@ pub(super) fn wait_for_vertical_blank(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags
 const E_NOINTERFACE: u32 = 0x8000_4002;
 const E_FAIL: u32 = 0x8000_4005;
 /// IDirectDrawClipper の IID。
-const IID_CLIPPER: [u8; 16] = super::api::guid(0x6C14_DB85, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_CLIPPER: [u8; 16] = guid(0x6C14_DB85, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 /// IDirectDrawPalette の IID。
-const IID_PALETTE: [u8; 16] = super::api::guid(0x6C14_DB84, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
-/// IUnknown の IID。
-const IID_IUNKNOWN: [u8; 16] = super::api::guid(0, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
+const IID_PALETTE: [u8; 16] = guid(0x6C14_DB84, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;
 const DDERR_NOTFOUND: u32 = 0x8876_00ff;
 
@@ -1501,7 +1476,7 @@ pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _priority): (u32
 pub(super) fn get_dd_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetDDInterface";
     let device = surface(ctx.dll(), API, this)?.device;
-    write_out(ctx, API, out, &device.to_le_bytes())?;
+    lend(ctx, API, out, device)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1631,8 +1606,7 @@ pub(super) fn query_interface_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
     if wanted != IID_IDIRECTDRAWSURFACE7 && wanted != IID_IDIRECTDRAWSURFACE1 {
         return Ok(Reply::Return(E_NOINTERFACE));
     }
-    retain(ctx, API, this)?;
-    write_out(ctx, API, out, &this.to_le_bytes())?;
+    lend(ctx, API, out, this)?;
     Ok(Reply::Return(DD_OK))
 }
 

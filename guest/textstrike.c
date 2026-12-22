@@ -117,7 +117,7 @@ static void picture(const CANVAS *c, const char *text, int length, int face, int
     unfont(c, made);
 }
 
-int entry(void) {
+void entry(void) {
     /* ゲームを */
     static const char KANA[] = "\x83\x51\x81\x5b\x83\x80\x82\xf0";
     /* 起動メニュー画面設定閉じる */
@@ -135,7 +135,7 @@ int entry(void) {
     small = canvas(28, 14, 24);
     deep = canvas(330, 30, 32);
     if (small.bits == NULL || deep.bits == NULL) {
-        return 1;
+        ExitProcess(1);
     }
     for (face = 0; face < 2; face++) {
         for (q = 0; q < 2; q++) {
@@ -160,5 +160,5 @@ int entry(void) {
         picture(&small, "\x8b\x4e\"", 3, 0, 11, QUALITIES[q]);
         picture(&small, "\x82\xf0", 2, 1, 8, QUALITIES[q]);
     }
-    return 42;
+    ExitProcess(42);
 }

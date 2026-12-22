@@ -22,7 +22,7 @@ use crate::win::kernel32::Kernel32;
 use crate::svc::attributes::{self, Attributes, Marks};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 16] = [
+pub static APIS: [Api; 17] = [
     api!(Kernel32, "CreateDirectoryA", create_directory_a),
     api!(Kernel32, "CreateDirectoryW", create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
@@ -37,6 +37,7 @@ pub static APIS: [Api; 16] = [
     api!(Kernel32, "SetCurrentDirectoryW", set_current_directory_w),
     api!(Kernel32, "GetWindowsDirectoryA", get_windows_directory_a),
     api!(Kernel32, "GetSystemDirectoryA", get_system_directory_a),
+    api!(Kernel32, "GetSystemWow64DirectoryA", get_system_wow64_directory_a),
     api!(Kernel32, "GetTempPathA", get_temp_path_a),
     api!(Kernel32, "GetDriveTypeA", get_drive_type_a),
 ];
@@ -48,23 +49,25 @@ const TEMP: &str = "Temp";
 /// Windows のディレクトリの下のシステムのディレクトリの名前 (32 ビットのプロセスの `GetSystemDirectoryA` も
 /// `C:\Windows\system32` を返す。guest/windir.golden の sys.*)。
 const SYSTEM: &str = "system32";
+/// Windows のディレクトリの下の 32 ビットのシステムのディレクトリの名前 (guest/wow64dir.golden)。
+const SYSTEM_WOW64: &str = "SysWOW64";
 
-/// 起動のときに C: にあるディレクトリ (記憶域の根からの部分): Windows のディレクトリと、その下の一時の
+/// 起動のときに C: にあるディレクトリ (記憶域の根からの部分。上のディレクトリも一緒に作る): Windows のディレクトリと、その下の一時の
 /// ディレクトリとシステムのディレクトリ (Windows 実機には常にある。guest/windir.golden の attr.*)。NScripter は Windows の
 /// ディレクトリに "\\temp\\" を足した所に一時のディレクトリを作り、作れるまで待ち続ける。
-const SYSTEM_DIRS: [&[&str]; 3] = [&[WINDOWS], &[WINDOWS, TEMP], &[WINDOWS, SYSTEM]];
+const SYSTEM_DIRS: [&[&str]; 3] = [&[WINDOWS, TEMP], &[WINDOWS, SYSTEM], &[WINDOWS, SYSTEM_WOW64]];
 
 /// Windows のディレクトリと一時のディレクトリを、無ければ記憶域に作る。
 ///
 /// # 契約
 /// - 拒む: 既にある以外の記憶域の失敗なら `End`
-/// - 後: 記憶域に `C:\\Windows` と `C:\\Windows\\Temp` と `C:\\Windows\\system32` がある (同じ名前のファイルがあればそのまま) @test(sake::guests windir::the_default_host_matches_windows)
+/// - 後: 記憶域に `C:\\Windows` と `C:\\Windows\\Temp` と `C:\\Windows\\system32` と `C:\\Windows\\SysWOW64` がある (同じ名前のファイルがあればそのまま) @test(sake::guests windir::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 途中まで作って止まる
 pub(in crate::win) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
     for parts in SYSTEM_DIRS {
         let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
-        match env.host.change(&path, Change::CreateDirectory) {
+        match env.host.change(&path, Change::CreateTree) {
             Ok(()) | Err(StorageError::AlreadyExists) => {}
             Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
         }
@@ -83,7 +86,7 @@ pub(in crate::win) const FILE_ATTRIBUTE_DIRECTORY: u32 = attributes::DIRECTORY;
 pub(in crate::win) const fn read_only(marks: Option<Marks>, change: Change) -> bool {
     match (marks, change) {
         (Some(Marks::File(marks)), Change::RemoveFile) | (Some(Marks::Directory(marks)), Change::RemoveDirectory) => marks.any(attributes::READONLY),
-        (Some(Marks::File(_) | Marks::Directory(_)) | None, Change::CreateDirectory | Change::RemoveFile | Change::RemoveDirectory) => false,
+        (Some(Marks::File(_) | Marks::Directory(_)) | None, Change::CreateDirectory | Change::CreateTree | Change::RemoveFile | Change::RemoveDirectory) => false,
     }
 }
 
@@ -131,12 +134,12 @@ const fn guest_error(change: Change, error: StorageError) -> Option<WinError> {
         (_, StorageError::NotFound) => Some(WinError::FILE_NOT_FOUND),
         (_, StorageError::PathNotFound) => Some(WinError::PATH_NOT_FOUND),
         (_, StorageError::AccessDenied) | (Change::RemoveFile, StorageError::IsDirectory) => Some(WinError::ACCESS_DENIED),
-        (Change::CreateDirectory, StorageError::AlreadyExists) => Some(WinError::ALREADY_EXISTS),
+        (Change::CreateDirectory | Change::CreateTree, StorageError::AlreadyExists) => Some(WinError::ALREADY_EXISTS),
         (Change::RemoveDirectory, StorageError::NotEmpty) => Some(WinError::DIR_NOT_EMPTY),
         (Change::RemoveDirectory, StorageError::NotDirectory) => Some(WinError::DIRECTORY),
-        (Change::CreateDirectory | Change::RemoveDirectory, StorageError::IsDirectory)
+        (Change::CreateDirectory | Change::CreateTree | Change::RemoveDirectory, StorageError::IsDirectory)
         | (Change::RemoveDirectory | Change::RemoveFile, StorageError::AlreadyExists)
-        | (Change::CreateDirectory | Change::RemoveFile, StorageError::NotEmpty | StorageError::NotDirectory)
+        | (Change::CreateDirectory | Change::CreateTree | Change::RemoveFile, StorageError::NotEmpty | StorageError::NotDirectory)
         | (_, StorageError::Failed) => None,
     }
 }
@@ -309,7 +312,7 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
 ///
 /// 篩型で絞らない: ゲストの番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
-fn directory_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
+pub(super) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
     let Some(field) = descriptor_field(security) else { return Ok(()) };
     let mut descriptor = [0; 4];
     abi::read_into(ctx.process(), ctx.env(), Va::new(field), &mut descriptor).or_unsupported(api, Kernel32Case::UnreadableSecurityAttributes)?;
@@ -355,7 +358,7 @@ const fn plain_descriptor(descriptor: [u8; 4]) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryA";
-    directory_security(ctx, API, security)?;
+    plain_security(ctx, API, security)?;
     change(ctx, API, name, Chars::Ansi, Change::CreateDirectory)
 }
 
@@ -369,7 +372,7 @@ fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryW";
-    directory_security(ctx, API, security)?;
+    plain_security(ctx, API, security)?;
     change(ctx, API, name, Chars::Wide, Change::CreateDirectory)
 }
 
@@ -760,6 +763,20 @@ mod proofs;
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_system_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, Capacity(size)): (Va, Capacity)) -> Result<Reply, End> {
     write_system_name(ctx, "GetSystemDirectoryA", &[WINDOWS, SYSTEM], Out { buffer: buffer.get(), size })
+}
+
+/// 32 ビットのシステムのディレクトリの名前を読む。
+///
+/// # 契約
+/// - 拒む: `write_directory` の拒むものなら `Unsupported`
+/// - 後: `write_directory` で `C:\\Windows\\SysWOW64` を書く @test(sake::guests wow64dir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn get_system_wow64_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
+    write_system_name(ctx, "GetSystemWow64DirectoryA", &[WINDOWS, SYSTEM_WOW64], Out { buffer, size })
 }
 
 /// C: の根からの部分 `parts` のシステムのディレクトリの名前を書く。

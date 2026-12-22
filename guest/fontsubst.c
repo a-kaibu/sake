@@ -143,7 +143,7 @@ static LRESULT WINAPI proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpar
     return 1;
 }
 
-int entry(void) {
+void entry(void) {
     static const char *const FACES[] = {"MS Shell Dlg", "MS UI Gothic", "ms shell dlg", "MS PGothic", "SakeMissing"};
     static const DWORD CHARSETS[] = {0, 1, 0x80};
     static const int HEIGHTS[] = {-11, -24};
@@ -155,7 +155,7 @@ int entry(void) {
     put("fontsubst: start\r\n");
     paper = canvas(200, 40, 32);
     if (paper.bits == NULL) {
-        return 1;
+        ExitProcess(1);
     }
     SetTextColor(paper.dc, RGB(255, 255, 255));
     SetBkMode(paper.dc, TRANSPARENT);
@@ -178,5 +178,5 @@ int entry(void) {
         line("ended", ended);
     }
     put("fontsubst: end\r\n");
-    return 42;
+    ExitProcess(42);
 }

@@ -325,6 +325,15 @@ impl FakeHost {
         parts.is_empty() || self.directories.contains(path) || self.files.keys().any(inside) || self.directories.iter().any(inside)
     }
 
+    /// `path` かその途中がファイルか。
+    ///
+    /// # 契約
+    /// - 前: `path` は大文字と小文字の違いを除いた形
+    /// - 後: どれかのファイルの道筋が `path` の前の部分か `path` と同じなら真 @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    fn passes_file(&self, path: &HostPath) -> bool {
+        self.files.keys().any(|file| path.parts().starts_with(file.parts()))
+    }
+
     /// `path` の下に何かあるか。
     ///
     /// # 契約

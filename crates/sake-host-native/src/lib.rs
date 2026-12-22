@@ -13,15 +13,19 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{Browser, Page, fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Pending, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Pending, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::{host_len, len64};
 use sake::text::Wtf8;
 
 mod device;
+mod errors;
+mod sinks;
 mod program;
 
-use device::Device;
-pub use program::ProgramFiles;
+use self::device::Device;
+use self::errors::storage_error;
+pub use self::program::ProgramFiles;
+use self::program::storage_root;
 
 /// OS の機能を使うホスト。
 #[derive(Debug)]
@@ -50,24 +54,6 @@ enum Time {
 /// (NScripter の体験版で約 1 億) に合わせ、時刻で待つ繰り返し (フェード・ウェイト) の命令の数を実時間の実行と
 /// 同じ程度にする。
 pub const VIRTUAL_STEP: Duration = Duration::from_nanos(10);
-
-/// ゲストの結果へ対応づける OS の失敗。`io::ErrorKind` は種類が増えうるので、表に無いものは
-/// 全て [`StorageError::Failed`] (実行を止める) にする。
-const KNOWN_ERRORS: [(io::ErrorKind, StorageError); 6] = [
-    (io::ErrorKind::NotFound, StorageError::NotFound),
-    (io::ErrorKind::DirectoryNotEmpty, StorageError::NotEmpty),
-    (io::ErrorKind::PermissionDenied, StorageError::AccessDenied),
-    (io::ErrorKind::AlreadyExists, StorageError::AlreadyExists),
-    (io::ErrorKind::IsADirectory, StorageError::IsDirectory),
-    (io::ErrorKind::NotADirectory, StorageError::PathNotFound),
-];
-
-/// # 契約
-/// - 後: 知っている入出力の失敗の種類なら対応する記憶域の失敗、他は `Failed`
-fn storage_error(error: &io::Error) -> StorageError {
-    let kind = error.kind();
-    KNOWN_ERRORS.iter().find(|(known, _)| *known == kind).map_or(StorageError::Failed, |(_, mapped)| *mapped)
-}
 
 /// 記憶域の名前 (WTF-8) の OS の名前。バイトの名前の OS (Unix) は WTF-8 のバイトそのまま、Windows は UTF-16 の
 /// 単位の並び (対になっていないサロゲートも損なわない)。
@@ -134,15 +120,6 @@ fn find(dir: &Path, name: &Wtf8) -> Result<Option<PathBuf>, StorageError> {
     Ok(None)
 }
 
-/// 記憶域の根。`Path::parent` は名前だけの実行ファイルに空の道筋を返し、空の道筋のディレクトリは読めないので、
-/// 空の道筋は現在のディレクトリ `.` にする。
-///
-/// # 契約
-/// - 後: `root` が空なら `.`、そうでなければ `root` @test(an_empty_root_is_the_current_directory)
-fn storage_root(root: PathBuf) -> PathBuf {
-    if root.as_os_str().is_empty() { PathBuf::from(".") } else { root }
-}
-
 impl NativeHost {
     /// 今の時刻。
     ///
@@ -206,22 +183,44 @@ impl NativeHost {
         self
     }
 
+    /// 道筋を在る所までたどり、残りの名前をつなぐ。
+    ///
+    /// # 契約
+    /// - 拒む: 名前の無い道筋は `IsDirectory`、途中にファイルがあれば `PathNotFound`、読めなければその失敗
+    /// - 後: 在る所まで大文字と小文字を区別せずにたどった道筋に、無い名前をつないだものと、無かった名前の数 @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 名前の数は道筋の長さまで (数えるだけ)
+    #[flux_rs::spec(fn(&Self, &HostPath) -> Result<(PathBuf, usize), StorageError>)]
+    fn walk(&self, path: &HostPath) -> Result<(PathBuf, usize), StorageError> {
+        let count = path.parts().len();
+        if count == 0 {
+            return Err(StorageError::IsDirectory);
+        }
+        let mut dir = self.root.clone();
+        for (at, part) in path.parts().iter().enumerate() {
+            if at > 0 && !dir.is_dir() {
+                return Err(StorageError::PathNotFound);
+            }
+            let Some(found) = find(&dir, part)? else {
+                let missing = path.parts().get(at..).unwrap_or_default();
+                dir.extend(missing.iter().map(os_name));
+                return Ok((dir, missing.len()));
+            };
+            dir = found;
+        }
+        Ok((dir, 0))
+    }
+
     /// 道筋をたどる。最後の名前が無ければ、置かれるはずの場所と `false` を返す。
     ///
     /// # 契約
-    /// - 拒む: 名前の無い道筋は `IsDirectory`、途中のディレクトリが無ければ `PathNotFound`、読めなければその失敗
-    /// - 後: 途中を大文字と小文字を区別せずにたどり、最後の名前があればその道筋と `true`、無ければ置かれるはずの道筋と `false`
+    /// - 拒む: [`NativeHost::walk`] の拒むもの、途中のディレクトリが無ければ `PathNotFound`
+    /// - 後: 最後の名前があればその道筋と `true`、無ければ置かれるはずの道筋と `false`
     /// - 失敗: 何も変えない
     fn resolve(&self, path: &HostPath) -> Result<(PathBuf, bool), StorageError> {
-        let Some((last, parents)) = path.parts().split_last() else { return Err(StorageError::IsDirectory) };
-        let mut dir = self.root.clone();
-        for part in parents {
-            dir = find(&dir, part)?.filter(|found| found.is_dir()).ok_or(StorageError::PathNotFound)?;
-        }
-        Ok(match find(&dir, last)? {
-            Some(found) => (found, true),
-            None => (dir.join(os_name(last)), false),
-        })
+        let (target, missing) = self.walk(path)?;
+        if missing > 1 { Err(StorageError::PathNotFound) } else { Ok((target, missing == 0)) }
     }
 
     /// # 契約
@@ -287,18 +286,20 @@ impl Namespace for NativeHost {
 
     /// # 契約
     /// - 拒む: 道筋をたどれなければその失敗。作るものが既にあれば `AlreadyExists`、消すものが無ければ `NotFound`、ファイルを消す先がディレクトリなら `IsDirectory`、ディレクトリを消す先がファイルなら `NotDirectory`、空でないディレクトリは `NotEmpty`、ホストの失敗はその失敗 @test(directory_changes_agree_between_the_native_and_fake_hosts)
-    /// - 後: ディレクトリを作るか、ファイルか空のディレクトリを消した @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 後: ディレクトリを (`CreateTree` なら上の無いディレクトリごと) 作るか、ファイルか空のディレクトリを消した @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 変える: 外のファイル
-    /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (create_dir・remove_file・remove_dir) が返すもので、その操作の後に sake の失敗の経路は無い。OS の操作が失敗したときに何を残すかは OS の約束に依る @test(directory_changes_agree_between_the_native_and_fake_hosts)
+    /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (create_dir・create_dir_all・remove_file・remove_dir) が返すもので、その操作の後に sake の失敗の経路は無い。OS の操作が失敗したときに何を残すかは OS の約束に依る @test(directory_changes_agree_between_the_native_and_fake_hosts)
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
-        let (target, existed) = match self.resolve(path) {
+        let found = if change == Change::CreateTree { self.walk(path).map(|(target, missing)| (target, missing == 0)) } else { self.resolve(path) };
+        let (target, existed) = match found {
             Err(StorageError::IsDirectory) => return Err(StorageError::AccessDenied),
             other => other?,
         };
         let result = match (change, existed) {
-            (Change::CreateDirectory, true) => return Err(StorageError::AlreadyExists),
+            (Change::CreateDirectory | Change::CreateTree, true) => return Err(StorageError::AlreadyExists),
             (Change::RemoveDirectory | Change::RemoveFile, false) => return Err(StorageError::NotFound),
             (Change::CreateDirectory, false) => fs::create_dir(&target),
+            (Change::CreateTree, false) => fs::create_dir_all(&target),
             (Change::RemoveFile, true) if target.is_dir() => return Err(StorageError::IsDirectory),
             (Change::RemoveFile, true) => fs::remove_file(&target),
             (Change::RemoveDirectory, true) if !target.is_dir() => return Err(StorageError::NotDirectory),
@@ -520,24 +521,6 @@ impl Screen for NativeHost {
             bench.frame(&frame);
         }
     }
-}
-
-impl Speaker for NativeHost {
-    // コマンドの実ホストは音の装置を持たない。鳴らした音はゲストへ何も返さないので、捨てても
-    // ゲストの振る舞いは変わらない (音を受け取るのは公開の接続 sake::session::Session の出力)。
-    /// # 契約
-    /// - 後: 何もしない (端末の実ホストには音の出力が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
-    fn sound(&mut self, _sound: Sound) {}
-}
-
-impl Browser for NativeHost {
-    // コマンドの実ホストは HTML を描く所を持たない。部品の変化はゲストへ何も返さないので、捨ててもゲストの振る舞いは
-    // 変わらない (受け取るのは公開の接続 sake::session::Session の出力)。
-    /// # 契約
-    /// - 後: 何もしない (端末の実ホストには HTML の表示先が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
-    fn page(&mut self, _page: Page) {}
 }
 
 impl Input for NativeHost {

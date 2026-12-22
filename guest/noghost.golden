@@ -1,0 +1,4 @@
+noghost: start
+first.error=0x000004d2
+again.error=0x000004d2
+noghost: end

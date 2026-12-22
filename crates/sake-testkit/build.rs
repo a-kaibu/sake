@@ -40,6 +40,8 @@ struct Guest {
     #[serde(default = "safeseh_default")]
     safeseh: bool,
     #[serde(default)]
+    gui: bool,
+    #[serde(default)]
     exports: Vec<String>,
     /// golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
     #[serde(default)]
@@ -166,7 +168,7 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 19] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "ws2_32", "imm32", "shlwapi", "d3d9", "msacm32"];
+const DLLS: [&str; 21] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "ws2_32", "imm32", "shlwapi", "d3d9", "msacm32", "dinput8", "d3dx9_35"];
 
 fn build() -> Result<(), String> {
     let (out, guest) = sake_guestbuild::dirs()?;
@@ -198,6 +200,9 @@ fn build() -> Result<(), String> {
         objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
         let exe = out.join(format!("{name}.exe"));
         let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
+        if entry.gui {
+            extra.push("/subsystem:windows");
+        }
         extra.extend(entry.exports.iter().map(String::as_str));
         link_exe(&objects, &libs, &exe, &extra)?;
     }

@@ -47,6 +47,10 @@ pub enum Role {
     Dialog(super::dialog::Modal),
 }
 
+// どのウィンドウもこの大きさを持つ (ウィンドウの表の節は十一個分をまとめて取る)。大きな中身の種類は Box に置く。
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(core::mem::size_of::<Role>() <= 48);
+
 /// 家族の関数。
 pub static APIS: [Api; 6] = [
     api!(User32, "GetWindow", get_window),
@@ -479,7 +483,7 @@ fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32
         Err(reply) => return Ok(reply),
     };
     let atom = window.atom;
-    let class = ctx.dll().classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
+    let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
     if class.encoding == ClassEncoding::Wide {
         return Err(unsupported(API, User32Case::WideClassName));
     }

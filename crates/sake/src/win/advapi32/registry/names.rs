@@ -57,14 +57,14 @@ pub(super) const fn segment(spelling: Spelling, empty: bool) -> Option<bool> {
 /// 子を探す。知らない子を通るかも確かめる。
 ///
 /// # 契約
-/// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`] の) キーの並べていない子なら `End`
+/// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`]・[`Known::Values`] の) キーの並べていない子なら `End`
 /// - 後: 大文字と小文字を区別せずに一致する子。無ければ `None`
 pub(super) fn child(registry: &Registry, api: &'static str, parent: KeyId, name: &str) -> Result<Option<KeyId>, End> {
     let node = registry.node(parent).ok_or(state("レジストリのキー"))?;
     match (node.children.get(&folded(name)), node.known) {
         (Some(id), _) => Ok(Some(*id)),
         (None, Known::All | Known::Names) => Ok(None),
-        (None, Known::Partial) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
+        (None, Known::Values | Known::Partial) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
     }
 }
 

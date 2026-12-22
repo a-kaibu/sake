@@ -22,7 +22,7 @@
 //! | begin | `begin <実行の識別>` |
 //! | halted | `halted` |
 //! | open | `open <道筋> <rwt> <never\|if-missing\|new> ok <ファイル> <0\|1>`、`open … err <失敗>` |
-//! | change | `change <道筋> <mkdir\|rmdir\|rmfile> ok`、`change … err <失敗>` |
+//! | change | `change <道筋> <mkdir\|mktree\|rmdir\|rmfile> ok`、`change … err <失敗>` |
 //! | list | `list <道筋> ok <数> <名前> <file <長さ>\|dir>…`、`list <道筋> err <失敗>` |
 //! | close | `close <ファイル>` |
 //! | submit | `submit <要求> <番号> <時刻> read <ファイル> <位置> <長さ>`、`… write <ファイル> <位置> <内容>` |
@@ -45,14 +45,15 @@
 //!
 //! 道筋は名前ごとに 16 進で書いて `/` でつなぐ。名前の無い道筋は `.` と書く。
 
+mod hex;
 mod listing;
 mod pending;
 mod relocation;
 mod outputs;
 
-pub use pending::inputs;
+pub use self::pending::inputs;
 
-
+use self::hex::{hex, unhex};
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
@@ -86,21 +87,6 @@ pub fn write(trace: &Trace) -> String {
 }
 
 /// # 契約
-/// - 後: 空なら `-`、そうでなければバイトごとに小文字 2 桁の 16 進を並べた語
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> String)]
-fn hex(bytes: &[u8]) -> String {
-    if bytes.is_empty() {
-        return "-".to_owned();
-    }
-    bytes.iter().fold(String::new(), |mut out, byte| {
-        out.push_str(&format!("{byte:02x}"));
-        out
-    })
-}
-
-/// # 契約
 /// - 後: `slot.generation.issuer` の語
 fn io(key: IoKey) -> String {
     format!("{}.{}.{}", key.slot, key.generation, key.issuer)
@@ -131,10 +117,11 @@ fn path(path: &HostPath) -> String {
 }
 
 /// # 契約
-/// - 後: 変更ごとに異なる名前 (mkdir, rmdir, rmfile)
+/// - 後: 変更ごとに異なる名前 (mkdir, mktree, rmdir, rmfile)
 const fn change(change: Change) -> &'static str {
     match change {
         Change::CreateDirectory => "mkdir",
+        Change::CreateTree => "mktree",
         Change::RemoveDirectory => "rmdir",
         Change::RemoveFile => "rmfile",
     }
@@ -545,25 +532,6 @@ impl<'a> Words<'a> {
     }
 }
 
-/// # 契約
-/// - 拒む: 空、奇数の長さ、16 進でない文字なら `None`
-/// - 後: `-` なら空、そうでなければ 2 桁ずつ読んだバイト列 (`hex` の逆)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str) -> Option<Vec<u8>>)]
-fn unhex(word: &str) -> Option<Vec<u8>> {
-    if word == "-" {
-        return Some(Vec::new());
-    }
-    if word.is_empty() || !word.len().is_multiple_of(2) {
-        return None;
-    }
-    word.as_bytes()
-        .chunks(2)
-        .map(|pair| core::str::from_utf8(pair).ok().and_then(|pair| u8::from_str_radix(pair, 16).ok()))
-        .collect()
-}
-
 /// やり取り一つの行を読む。`line` は行の番号。
 ///
 /// # 契約
@@ -598,9 +566,10 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             let path = words.path()?;
             let change = match words.word()? {
                 "mkdir" => Change::CreateDirectory,
+                "mktree" => Change::CreateTree,
                 "rmdir" => Change::RemoveDirectory,
                 "rmfile" => Change::RemoveFile,
-                _ => return Err(words.bad("mkdir か rmdir か rmfile")),
+                _ => return Err(words.bad("mkdir か mktree か rmdir か rmfile")),
             };
             let result = match words.word()? {
                 "ok" => Ok(()),

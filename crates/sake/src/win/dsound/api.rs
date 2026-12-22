@@ -7,7 +7,7 @@ use kome::{Instant, Resource};
 
 use super::stage::{Stage, ready_device};
 use super::{Buffer, Device, Kind, Object, Version};
-use super::version::{Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, buffer8, desc_shape, device_answers, duplicable, primary_flags};
+use super::version::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, device_answers, duplicable, primary_flags, verdict};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use super::Dsound;
@@ -15,7 +15,7 @@ use crate::guest::{PageLen, Va};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
-use crate::win::ole32::com::Interface;
+use crate::win::ole32::com::{IID_IUNKNOWN, Interface, guid};
 use crate::win::{Reply, state};
 
 /// 実装している dsound の関数。
@@ -28,28 +28,13 @@ pub static APIS: [Api; 3] = [
 pub(super) const DS_OK: u32 = 0;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
-pub(super) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
+pub(in crate::win) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 pub(super) const DSERR_CONTROLUNAVAIL: u32 = 0x8878_001E;
 pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
 pub(super) const DSERR_NODRIVER: u32 = 0x8878_0078;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
 pub(super) const DSERR_UNINITIALIZED: u32 = 0x8878_00AA;
 pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
-
-/// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
-///
-/// # 契約
-/// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> [u8; 16])]
-pub(super) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
-    let [a0, a1, a2, a3] = data1.to_le_bytes();
-    let [b0, b1] = data2.to_le_bytes();
-    let [c0, c1] = data3.to_le_bytes();
-    let [d0, d1, d2, d3, d4, d5, d6, d7] = data4;
-    [a0, a1, a2, a3, b0, b1, c0, c1, d0, d1, d2, d3, d4, d5, d6, d7]
-}
 
 /// IID_IDirectSound。
 pub(super) const IID_IDIRECTSOUND: [u8; 16] = guid(0x279A_FA83, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
@@ -61,8 +46,6 @@ pub(super) const IID_IDIRECTSOUNDBUFFER8: [u8; 16] = guid(0x6825_A449, 0x7524, 0
 pub(super) const IID_IDIRECTSOUNDBUFFER: [u8; 16] = guid(0x279A_FA85, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 /// IID_IDirectSoundNotify。
 pub(super) const IID_IDIRECTSOUNDNOTIFY: [u8; 16] = guid(0xB021_0783, 0x89CD, 0x11D0, [0xAF, 0x08, 0x00, 0xA0, 0xC9, 0x25, 0xCD, 0x16]);
-/// IID_IUnknown。
-pub(super) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
 
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 ///
@@ -654,20 +637,18 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         Desc::Unmeasured => return Err(unsupported(API, DsoundCase::BufferDescSize)),
     };
     let algorithm = match shape {
-        DescShape::Short => [0; 16],
-        DescShape::WithAlgorithm => dread(ctx, API, desc.wrapping_add(0x14), 16)?.try_into().map_err(|_| state("guid3DAlgorithm の 16 バイト"))?,
+        DescShape::Short => Algorithm::Default,
+        DescShape::WithAlgorithm => algorithm_of(&dread(ctx, API, desc.wrapping_add(0x14), 16)?.try_into().map_err(|_| state("guid3DAlgorithm の 16 バイト"))?),
     };
     let head = dread(ctx, API, desc, 0x14)?;
     let flags = u32_at(&head, 4);
-    if algorithm != [0; 16] {
-        if version == Version::Seven {
-            return Err(unsupported(API, DsoundCase::AlgorithmOnVersion7));
+    match verdict(version, flags & DSBCAPS_CTRL3D != 0, algorithm) {
+        Verdict::Accept => {}
+        Verdict::Unmeasured => return Err(unsupported(API, DsoundCase::UnmeasuredAlgorithm)),
+        Verdict::Invalid => {
+            dwrite(ctx, API, out, &0u32.to_le_bytes())?;
+            return Ok(Reply::Return(E_INVALIDARG));
         }
-        if flags & DSBCAPS_CTRL3D != 0 {
-            return Err(unsupported(API, DsoundCase::Ctrl3dAlgorithm));
-        }
-        dwrite(ctx, API, out, &0u32.to_le_bytes())?;
-        return Ok(Reply::Return(E_INVALIDARG));
     }
     let bytes = u32_at(&head, 8);
     let wfx = u32_at(&head, 16);

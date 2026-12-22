@@ -10,8 +10,8 @@ pub mod page;
 #[cfg(kani)]
 mod proofs;
 
-pub use page::{Browser, Page, PagePlace, PageView};
-pub use input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
+pub use self::page::{Browser, Page, PagePlace, PageView};
+pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 
@@ -100,6 +100,8 @@ pub enum Create {
 pub enum Change {
     /// ディレクトリを作る。
     CreateDirectory,
+    /// ディレクトリを、上の無いディレクトリごと作る。
+    CreateTree,
     /// ディレクトリを消す (空のときだけ)。
     RemoveDirectory,
     /// ファイルを消す。

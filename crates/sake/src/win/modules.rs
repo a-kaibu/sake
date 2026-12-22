@@ -189,6 +189,23 @@ impl Windows {
         guest && (self.core.libraries.contains_key(&name) || self.core.modules.iter().any(|loaded| loaded.name == name))
     }
 
+    /// import `imports` のうち、実行ファイルと同じ所の DLL の名前 (重ならず、現れた順)。
+    ///
+    /// # 契約
+    /// - 後: [`Windows::beside_exe`] の DLL の import のモジュールの名前を、重ならないように現れた順に @test(sake::dll dll::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&Self, &[crate::pe::Import]) -> Vec<String>)]
+    pub(super) fn beside_exe_imports(&self, imports: &[crate::pe::Import]) -> Vec<String> {
+        let mut needed: Vec<String> = Vec::new();
+        for import in imports {
+            if self.beside_exe(&import.module) && !needed.contains(&import.module) {
+                needed.push(import.module.clone());
+            }
+        }
+        needed
+    }
+
     /// `module` (実行ファイルと同じ所の DLL) と、その依存を読み込む。`chain` は読み込みの途中の DLL。
     ///
     /// # 契約
@@ -221,13 +238,7 @@ impl Windows {
         }
         let path = library.path.clone();
         chain.push(name.clone());
-        let mut needed: Vec<String> = Vec::new();
-        for import in &image.imports {
-            if self.beside_exe(&import.module) && !needed.contains(&import.module) {
-                needed.push(import.module.clone());
-            }
-        }
-        for dependency in &needed {
+        for dependency in &self.beside_exe_imports(&image.imports) {
             self.load_library(env, dependency, chain)?;
         }
         chain.pop();

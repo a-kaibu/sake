@@ -10,7 +10,13 @@
 //! - SPI_GETICONTITLELOGFONT は uiParam 0 でも 60 でも LOGFONTA を書く。
 //! - 無い操作 (0x7FFF) と 0x78・0x7A・0x7C は ERROR_CALL_NOT_IMPLEMENTED、0x5C は ERROR_INVALID_PARAMETER で FALSE。
 //!   0x12 は 0 を書いて ERROR_INVALID_SPI_VALUE で FALSE。
+//! - SPI_GETANIMATION (guest/spianim.c) は cbSize 8 と uiParam 8 だけ ANIMATIONINFO を書いて TRUE。cbSize 8 で uiParam が他
+//!   (Delphi の VCL の 0 など) なら iMinAnimate を 0 にして FALSE、cbSize が他か出力先が NULL なら何も書かずに FALSE。どれも
+//!   最後のエラーを変えない。
 //! - 読む操作に fWinIni (SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) を付けると、同じ値を書いて最後のエラーを変えずに FALSE。
+
+#[cfg(kani)]
+mod proofs;
 
 use std::borrow::Cow;
 
@@ -168,6 +174,35 @@ fn access_keys(ctx: &mut Ctx<'_, '_, User>, access: Access, param: u32, out: u32
     }
 }
 
+/// SPI_GETANIMATION の答えの形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AnimationShape {
+    /// ANIMATIONINFO を書いて TRUE。
+    Filled,
+    /// iMinAnimate を 0 にして、最後のエラーを変えずに FALSE。
+    Zeroed,
+    /// 何も書かず、最後のエラーを変えずに FALSE。
+    Refused,
+}
+
+/// SPI_GETANIMATION の uiParam `param` と cbSize `size` の答えの形 (Windows 実機 guest/spianim.golden。Delphi の VCL は
+/// uiParam 0 で呼ぶ)。
+///
+/// # 契約
+/// - 後: cbSize が 8 でなければ Refused、8 で uiParam も 8 なら Filled、8 で uiParam が他なら Zeroed @test(sake::guests spianim::the_default_host_matches_windows) @kani(user_animation_shape)
+///
+/// 篩型で絞らない: uiParam と cbSize はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, u32) -> AnimationShape)]
+#[must_use]
+pub(crate) const fn animation_shape(param: u32, size: u32) -> AnimationShape {
+    const ANIMATION_INFO_LEN: u32 = 8;
+    match (size == ANIMATION_INFO_LEN, param == ANIMATION_INFO_LEN) {
+        (false, _) => AnimationShape::Refused,
+        (true, true) => AnimationShape::Filled,
+        (true, false) => AnimationShape::Zeroed,
+    }
+}
+
 /// 操作の答えを決める。
 ///
 /// # 契約
@@ -184,7 +219,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
         return access_keys(ctx, access, param, out);
     }
     match action {
-        NONCLIENT if out == 0 => Ok(REFUSED),
+        NONCLIENT | ANIMATION if out == 0 => Ok(REFUSED),
         NONCLIENT => match read_size(ctx, out)? {
             344 => Ok(sized(&NONCLIENT_METRICS)),
             340 => Ok(sized(NONCLIENT_METRICS.get(..85).unwrap_or(&[]))),
@@ -194,8 +229,12 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
         ICON_TITLE_LOGFONT if out != 0 && ICON_TITLE_PARAMS.contains(&param) => Ok(Answer { offset: 0, words: Cow::Borrowed(&ICON_TITLE_FONT), ok: true, error: None }),
         ICON if out != 0 => fixed(ctx, param, out, &ICON_METRICS),
         MINIMIZED if out != 0 => fixed(ctx, param, out, &MINIMIZED_METRICS),
-        ANIMATION if out != 0 => fixed(ctx, param, out, &ANIMATION_INFO),
-        ICON_TITLE_LOGFONT | ICON | MINIMIZED | ANIMATION => Err(unsupported(API, User32Case::UnmeasuredStructCall)),
+        ANIMATION => Ok(match animation_shape(param, read_size(ctx, out)?) {
+            AnimationShape::Filled => sized(&ANIMATION_INFO),
+            AnimationShape::Zeroed => Answer { offset: 4, words: Cow::Borrowed(&[0]), ok: false, error: None },
+            AnimationShape::Refused => REFUSED,
+        }),
+        ICON_TITLE_LOGFONT | ICON | MINIMIZED => Err(unsupported(API, User32Case::UnmeasuredStructCall)),
         _ => {
             let Some(simple) = SPI_SIMPLE.iter().find(|simple| simple.action == action) else {
                 return Err(unsupported(API, User32Case::UnmeasuredAction));
@@ -237,7 +276,7 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
         }
         answer.ok = ok;
     }
-    let once = ctx.dll().metrics;
+    let once = ctx.dll().local.metrics;
     let called = match once.called() {
         Once::Pending if (SPI_FIRST.contains(&action) || accesskeys::FIRST.contains(&action)) && answer.ok && answer.error.is_none() => true,
         Once::Pending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredAction)),
@@ -253,7 +292,7 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
     if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableOut));
     }
-    ctx.dll_mut().metrics.done(nonclient);
+    ctx.dll_mut().local.metrics.done(nonclient);
     let value = u32::from(answer.ok);
     match (called || nonclient, answer.error) {
         (true, _) => ctx.fail(WinError::SUCCESS, value),

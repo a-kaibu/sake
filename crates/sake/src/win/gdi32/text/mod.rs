@@ -31,7 +31,7 @@ mod encoding;
 pub(in crate::win) mod measured;
 mod metrics;
 
-pub(crate) use metrics::memfont_extra;
+pub(crate) use self::metrics::memfont_extra;
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;

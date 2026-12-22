@@ -10,6 +10,7 @@ pub mod cases;
 pub mod api;
 pub mod device;
 pub mod errortext;
+mod mcitext;
 pub mod joystick;
 pub mod mci;
 pub mod mixer;
@@ -27,7 +28,7 @@ use kome::{ObjectId, ThreadId};
 use crate::win::ctx::DllState;
 use crate::win::user32::Hwnd;
 use crate::win::{Core, Windows};
-use device::Device;
+use self::device::Device;
 
 /// 通知の仕方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

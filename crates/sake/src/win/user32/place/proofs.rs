@@ -23,6 +23,23 @@ fn user_hidden_shape() {
     assert_eq!(hidden_shape(flags), expected);
 }
 
+/// 子の無いトップレベルだけを隠し、見えるものは前面でない活性のときだけ、隠れたものはいつでも受ける。
+#[kani::proof]
+#[kani::unwind(2)]
+fn user_hide_case() {
+    let lone_top: bool = kani::any();
+    let visible: bool = kani::any();
+    let active_behind: bool = kani::any();
+    let got = hide_case(lone_top, visible, active_behind);
+    if !lone_top || (visible && !active_behind) {
+        assert!(got == Err(User32Case::HideUnmeasured));
+    } else if visible {
+        assert!(got == Ok(Hiding::Shown));
+    } else {
+        assert!(got == Ok(Hiding::Hidden));
+    }
+}
+
 /// SetWindowLongA で書いた拡張の様式: 受けるなら WS_EX_ACCEPTFILES の他は前のまま、WS_EX_ACCEPTFILES は渡した通り。前と同じ値は
 /// いつでも受けて変えない。任意の様式。
 #[kani::proof]
@@ -81,3 +98,6 @@ fn user_shown_move_case() {
     };
     assert_eq!(got, expected);
 }
+
+use super::{Hiding, hide_case};
+use crate::win::cases::User32Case;

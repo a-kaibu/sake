@@ -11,7 +11,7 @@ use super::defproc::def_window_proc_a;
 use super::input::focus::{get_active_window, get_focus, set_focus};
 use super::input::api::{get_async_key_state, get_cursor_pos, get_foreground_window, get_key_state, send_input, clip_cursor, set_cursor_pos, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
-use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
+use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer, set_window_text_a};
 use super::{Hwnd, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
@@ -24,7 +24,7 @@ use kome::{ProcessId, ThreadId};
 use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 44] = [
+pub static APIS: [Api; 45] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -36,6 +36,7 @@ pub static APIS: [Api; 44] = [
     api!(User32, "GetWindowLongA", get_window_long_a),
     api!(User32, "SetWindowLongA", set_window_long_a),
     api!(User32, "SendMessageA", send_message_a),
+    api!(User32, "SendNotifyMessageA", send_notify_message_a),
     api!(User32, "CallWindowProcA", call_window_proc_a),
     api!(User32, "SetWindowTextA", set_window_text_a),
     api!(User32, "PostMessageA", post_message_a),
@@ -207,16 +208,16 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32, u32)) -> Result<Reply, End> {
     let found = match name(ctx, "UnregisterClassA", class_name)? {
         Ok(Ok(text)) => ctx.dll().find_class(&class_key(&text), instance),
-        Ok(Err(atom)) => ctx.dll().classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
+        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
     let Some(atom) = found else { return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, FALSE) };
-    let class = ctx.dll().classes.get(&atom).ok_or(state("消すクラスが無い"))?;
+    let class = ctx.dll().local.classes.get(&atom).ok_or(state("消すクラスが無い"))?;
     require_ansi("UnregisterClassA", class.encoding)?;
     if class.windows.alive() {
         return ctx.fail(WinError::CLASS_HAS_WINDOWS, FALSE);
     }
-    ctx.dll_mut().classes.remove(&atom);
+    ctx.dll_mut().local.classes.remove(&atom);
     Ok(Reply::Return(TRUE))
 }
 
@@ -256,10 +257,10 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
             let key = class_key(&text);
             module_class(ctx, API, &key, instance)?
         }
-        Ok(Err(atom)) => ctx.dll().classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
+        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
-    let Some(class) = found.and_then(|atom| ctx.dll().classes.get(&atom)) else {
+    let Some(class) = found.and_then(|atom| ctx.dll().local.classes.get(&atom)) else {
         return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
     };
     require_ansi(API, class.encoding)?;

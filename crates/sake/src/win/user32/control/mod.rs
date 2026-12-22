@@ -29,7 +29,7 @@ use crate::win::callback::{Arg, Then};
 use crate::win::{Reply, state};
 use super::dialog::template::ItemClass;
 use super::{Class, ClassEncoding, Hwnd, Role};
-use combo::List;
+use self::combo::List;
 
 /// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
 const CONTROL_PROC: &str = "ControlProc";
@@ -207,11 +207,11 @@ impl SystemClass {
 pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> Result<(u16, u32), End> {
     let key = super::class_key(class.name());
     let found = match class.atom() {
-        Some(atom) => ctx.dll().classes.contains_key(&atom).then_some(atom),
+        Some(atom) => ctx.dll().local.classes.contains_key(&atom).then_some(atom),
         None => ctx.dll().find_class(&key, 0),
     };
     if let Some(atom) = found {
-        let entry = ctx.dll().classes.get(&atom).ok_or(state("システムのクラスが無い"))?;
+        let entry = ctx.dll().local.classes.get(&atom).ok_or(state("システムのクラスが無い"))?;
         return Ok((atom, entry.proc_addr));
     }
     let proc_addr = match class {
@@ -232,7 +232,7 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         encoding: ClassEncoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
         style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
-    ctx.dll_mut().classes.insert(atom, entry);
+    ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))
 }
 
@@ -281,7 +281,7 @@ pub enum Kind {
     /// CBS_DROPDOWN の ComboBox。
     ComboBox {
         /// 一覧。
-        list: List,
+        list: Box<List>,
         /// 開いた一覧の高さ (画素)。
         dropped: i32,
     },
@@ -470,7 +470,7 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
                 return Err(User32Case::UnmeasuredControlStyle);
             }
             let style = (style & !WS_VSCROLL) | CBS_HASSTRINGS;
-            Ok(Plan { class: SystemClass::ComboBox, style, ex_style, kind: Kind::ComboBox { list: List::new(style & CBS_SORT != 0), dropped: 0 } })
+            Ok(Plan { class: SystemClass::ComboBox, style, ex_style, kind: Kind::ComboBox { list: Box::new(List::new(style & CBS_SORT != 0)), dropped: 0 } })
         }
         ItemClass::Named(name) if *name == PROGRESS_CLASS.encode_utf16().collect::<Vec<u16>>() => {
             if !comctl32 {
@@ -736,12 +736,12 @@ mod messages;
 pub(super) mod repaint;
 pub(super) mod order;
 mod own;
-pub use own::OwnControl;
-pub(super) use own::{own_control, own_dialog, send_dialog};
+pub use self::own::OwnControl;
+pub(super) use self::own::{own_control, own_dialog, send_dialog};
 pub(super) mod remove;
 
 mod top;
-pub(super) use top::create_top_static;
+pub(super) use self::top::create_top_static;
 
 #[cfg(kani)]
 mod proofs;

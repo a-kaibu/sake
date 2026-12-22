@@ -5,6 +5,7 @@ AdjustWindowRectEx@16
 AppendMenuA@16
 BeginPaint@8
 CallWindowProcA@20
+ChangeWindowMessageFilter@8
 CharLowerA@4
 CharLowerBuffA@8
 CharLowerW@4
@@ -21,6 +22,8 @@ ClipCursor@4
 CopyAcceleratorTableA@12
 CopyRect@8
 CreateCursor@28
+CreateMenu@0
+CreatePopupMenu@0
 CreateWindowExA@48
 DefWindowProcA@16
 DeleteMenu@12
@@ -28,6 +31,7 @@ DestroyCursor@4
 DestroyIcon@4
 DestroyWindow@4
 DialogBoxParamA@20
+DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DrawMenuBar@4
 EnableMenuItem@12
@@ -86,7 +90,10 @@ GetWindowRect@8
 GetWindowTextA@12
 GetWindowTextLengthA@4
 GetWindowThreadProcessId@8
+InSendMessage@0
+InSendMessageEx@4
 InflateRect@12
+InsertMenuA@20
 InsertMenuItemA@16
 IntersectRect@12
 InvalidateRect@12
@@ -110,10 +117,12 @@ LoadStringW@16
 MapDialogRect@8
 MapVirtualKeyExA@12
 MapWindowPoints@16
+ModifyMenuA@20
 MonitorFromPoint@12
 MonitorFromRect@8
 MonitorFromWindow@8
 MoveWindow@24
+MsgWaitForMultipleObjects@20
 OemToCharA@8
 OemToCharBuffA@12
 OffsetRect@12
@@ -133,6 +142,7 @@ ScreenToClient@8
 SendDlgItemMessageA@20
 SendInput@12
 SendMessageA@16
+SendNotifyMessageA@16
 SetCapture@4
 SetClassLongA@12
 SetCursor@4
@@ -152,6 +162,8 @@ SetWindowPos@28
 SetWindowTextA@8
 ShowCursor@4
 ShowWindow@8
+ShutdownBlockReasonCreate@8
+ShutdownBlockReasonDestroy@4
 SubtractRect@12
 SwapMouseButton@4
 SystemParametersInfoA@16

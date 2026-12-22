@@ -1,6 +1,9 @@
-//! 重なるウィンドウの様式の決め方 (CreateWindowExA)。
+//! 重なるウィンドウと見えるポップアップの様式の決め方 (CreateWindowExA)。
 
-use super::{OVERLAPPED_STYLES, WS_CAPTION};
+#[cfg(kani)]
+mod proofs;
+
+use super::{CAPTIONED_POPUP_BODY, OVERLAPPED_STYLES, WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME};
 
 /// 重なるウィンドウの様式 `style` の、作った後の様式 (WS_CLIPSIBLINGS を足す前)。
 ///
@@ -19,4 +22,36 @@ pub const fn overlapped_style(style: u32) -> Option<u32> {
         return None;
     }
     Some(style)
+}
+
+/// WS_VISIBLE で作るポップアップの様式 `style` (WS_VISIBLE を除いたもの) と大きさ `size` が測った形か。
+///
+/// # 契約
+/// - 後: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が題名の欄・システムメニュー・最小化のボタンちょうどで、大きさが 0 なら真 (guest/createvis.golden の visible) @test(sake::guests createvis::the_default_host_matches_windows) @kani(user_visible_popup_measured)
+///
+/// 篩型で絞らない: 様式と大きさはどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32, (u32, u32)) -> bool)]
+#[must_use]
+pub const fn visible_popup_measured(style: u32, size: (u32, u32)) -> bool {
+    style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == CAPTIONED_POPUP_BODY && size.0 == 0 && size.1 == 0
+}
+
+/// ポップアップの様式 `style` の拡張の様式と、WM_GETMINMAXINFO を送るか。
+///
+/// # 契約
+/// - 拒む: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、題名の欄だけのもの、題名の欄とシステムメニュー、それに最小化のボタンを足したもの、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外 (Windows で測っていない) なら `None`
+/// - 後: 枠の無いものは (0, 偽)。題名の欄のあるものは WS_EX_WINDOWEDGE と、大きさを変える枠があるときだけ真 (guest/popsized.golden の maximizable・captioned・thick・plain、題名の欄だけのものは guest/childnest.golden の parent、システムメニューとのものは guest/oncecapmove.golden の menu) @test(sake::guests popsized::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @kani(user_popup_frame)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32) -> Option<(u32, bool)>)]
+#[must_use]
+pub const fn popup_frame(style: u32) -> Option<(u32, bool)> {
+    let body = style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+    if body == 0 {
+        return Some((0, false));
+    }
+    if body & !WS_SYSMENU == WS_CAPTION || body & !(WS_MAXIMIZEBOX | WS_THICKFRAME) == CAPTIONED_POPUP_BODY {
+        return Some((WS_EX_WINDOWEDGE, body & WS_THICKFRAME != 0));
+    }
+    None
 }

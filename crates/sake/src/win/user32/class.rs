@@ -285,7 +285,7 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
         Err(reply) => return Ok(reply),
     };
     let atom = ctx.dll().find_class(&key, instance).ok_or(unsupported(API, User32Case::OtherClassForm))?;
-    let class = ctx.dll().classes.get(&atom).filter(|class| class.encoding == ClassEncoding::Wide)
+    let class = ctx.dll().local.classes.get(&atom).filter(|class| class.encoding == ClassEncoding::Wide)
         .ok_or(unsupported(API, User32Case::OtherClassForm))?;
     let fields = wide_info(class, class_name);
     if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), Va::new(wc)).or_fault()?, Ok([WNDCLASSEXW_LEN])) {
@@ -321,7 +321,7 @@ fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Optio
     }
     let atom = user.take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
     class.atom = atom;
-    user.classes.insert(atom, class);
+    user.local.classes.insert(atom, class);
     Ok(Some(atom))
 }
 
@@ -345,6 +345,21 @@ pub(super) fn require_ansi(api: &'static str, encoding: ClassEncoding) -> Result
     match encoding {
         ClassEncoding::Ansi => Ok(()),
         ClassEncoding::Wide => Err(unsupported(api, User32Case::WideClass)),
+    }
+}
+
+impl User {
+    /// 名前とモジュールでクラスを探す。
+    ///
+    /// # 契約
+    /// - 拒む: その名前とモジュールのクラスが無ければ `None`
+    /// - 後: そのクラスのアトム @test(the_gui_scenario_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self, &[u8], u32) -> Option<u16>)]
+    pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
+        self.local.classes.values().find(|class| class.key == key && class.instance == instance).map(|class| class.atom)
     }
 }
 
@@ -378,11 +393,11 @@ mod tests {
         let mut short = fields;
         short[0] = 44;
         assert_eq!(wide_input(short, owner, Some(owner)).unwrap().into_class(key), Err(WinError::code::<87>()));
-        assert_eq!(user.classes.len(), 1);
-        assert_eq!(user.classes.get(&atom), Some(&expected));
+        assert_eq!(user.local.classes.len(), 1);
+        assert_eq!(user.local.classes.get(&atom), Some(&expected));
         assert_eq!(user.take_atom(), atom.checked_add(1));
         assert!(user.windows.is_empty() && user.creating.is_empty());
-        assert_eq!(user.metrics, super::super::frame::MetricsOnce::default());
+        assert_eq!(user.local.metrics, super::super::frame::MetricsOnce::default());
     }
 
     #[test]

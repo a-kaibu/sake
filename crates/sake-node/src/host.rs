@@ -108,6 +108,7 @@ impl Namespace for JsHost {
             Change::CreateDirectory => 0,
             Change::RemoveDirectory => 1,
             Change::RemoveFile => 2,
+            Change::CreateTree => 3,
         };
         imports::change(&joined, number).map_err(|code| storage_error(i64::from(code)))
     }

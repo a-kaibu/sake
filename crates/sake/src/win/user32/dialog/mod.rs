@@ -20,10 +20,11 @@
 pub mod template;
 pub(super) mod items;
 pub(super) mod modal;
+mod end;
 mod show;
 mod units;
-pub use units::{centered, to_pixels};
-use units::{ansi, font_height};
+pub use self::units::{centered, to_pixels};
+use self::units::{ansi, font_height};
 pub(super) mod owner;
 #[cfg(test)]
 mod tests;
@@ -33,7 +34,7 @@ mod proofs;
 use crate::end::End;
 use crate::pe::Key;
 use crate::run::CodePage;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -43,11 +44,12 @@ use crate::win::{Reply, state};
 use kome::ThreadId;
 use super::control::{self, Control, Kind, SystemClass};
 use super::defproc::{UIS_INITIALIZE, WM_CHANGEUISTATE};
-use super::seq::{Check, Done, Effect, Param, Send, Step, WindowPos};
-use owner::Opening;
+use super::seq::{Check, Done, Param, Send, Step};
+use self::end::end_dialog;
+use self::owner::Opening;
 use super::input::WM_ACTIVATE;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
-use template::{Name, Template};
+use self::template::{Name, Template};
 use crate::win::gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
@@ -94,11 +96,6 @@ const WM_NCDESTROY: u32 = 0x0082;
 const DM_GETDEFID: u32 = 0x0400;
 /// DC_HASDEFID。
 const DC_HASDEFID: u32 = 0x534B;
-/// EndDialog が隠す SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW)。
-const SWP_END: u32 = 0x0097;
-/// 見えるダイアログを隠した WM_WINDOWPOSCHANGED の旗 (SWP_END に SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE と、隠した印。
-/// Windows 実機 guest/dxmenu.golden)。
-const SWP_ENDED: u32 = 0x2000_0000 | SWP_END | super::seq::SWP_NOCLIENTSIZE | super::seq::SWP_NOCLIENTMOVE;
 /// GetDialogBaseUnits (系の書体の 8 × 16。Windows 実機 guest/dialog.golden の base.units)。
 const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
 
@@ -276,7 +273,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
     let (atom, proc_addr) = control::ensure_class(ctx, shape.class)?;
     let thread = ctx.at().thread;
     let hwnd = ctx.dll_mut().take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    if let Some(class) = ctx.dll_mut().classes.get_mut(&atom) {
+    if let Some(class) = ctx.dll_mut().local.classes.get_mut(&atom) {
         class.windows = class.windows.created();
     }
     let window = Window {
@@ -301,6 +298,8 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         size_pending: false,
         caption_icons_asked: false,
         ime_status_open: false,
+        deactivations: 0,
+        shutdown_reason: false,
         props: Vec::new(),
         menu: None,
         title_icons: super::title_icons::TitleIcons::default(),
@@ -479,7 +478,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     // ダイアログを作ると、プロセスで最初の GetSystemMetrics の準備が済み (後の GetSystemMetrics は最後のエラーを変えない)、
     // WM_SETFONT の前に最後のエラーが 0 になる (準備の済んだ後のダイアログでも。Windows 実機 guest/oncedialog.golden)。最初の
     // SM_CXSIZE の準備は、それを済ませる子 ([`Kind::prepares`]) を作るときに済む (guest/dlgfirst.golden)。
-    ctx.dll_mut().metrics.done(false);
+    ctx.dll_mut().local.metrics.done(false);
     ctx.set_last_error(WinError::SUCCESS)?;
     control::send_dialog(ctx, own, control::WM_SETFONT, handle.0, 0, Then::Dialog { hwnd, step: DialogStep::Font })
 }
@@ -546,7 +545,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             };
             insert(ctx, instance, shape)?;
         }
-        ctx.dll_mut().metrics.control_created(prepares);
+        ctx.dll_mut().local.metrics.control_created(prepares);
         if let Some(error) = created_error {
             ctx.set_last_error(error)?;
         }
@@ -588,7 +587,7 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
             // プロセスで最初のダイアログは、WM_INITDIALOG の答えがどちらでも、その後で最後のエラーを 0 にする
             // (Windows 実機 guest/dlgcombo.golden・dlgowner.golden)。riched32.dll を先に読み込んでいればしない (dlgfirst.golden)。
             let rich = super::needs::table_loaded(ctx, "riched32");
-            if ctx.dll_mut().metrics.first_dialog(rich) {
+            if ctx.dll_mut().local.metrics.first_dialog(rich) {
                 ctx.set_last_error(WinError::SUCCESS)?;
             }
             if modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).is_none() {
@@ -604,53 +603,6 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
             super::destroy::begin_destroy(ctx, hwnd.0, ended)
         }
     }
-}
-
-/// # 契約
-/// - 拒む: ダイアログでないウィンドウか、持ち主のある見えるダイアログなら `End`
-/// - 後: 値を覚え (二度目は上書き)、開くときに止めた持ち主があれば (一度だけ) 動かして WM_ENABLE (真) を送り、(見えればフォーカスをダイアログへ戻してから) SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を送り、見えれば隠して WM_WINDOWPOSCHANGED を送って TRUE (最後のエラーは、見えるダイアログでは 0、隠れたダイアログでは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値を覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "EndDialog";
-    let at = ctx.at();
-    if let Err(reply) = super::api::window_or_fail(ctx, hwnd, FALSE)? {
-        return Ok(reply);
-    }
-    let handle = Hwnd(hwnd);
-    if modal(ctx.dll(), handle).is_none() {
-        return Err(unsupported(API, User32Case::EndNonDialog));
-    }
-    let shown = super::family::shown(ctx.dll(), handle);
-    let held = shown || super::family::holds_focus(ctx.dll(), handle);
-    let modal = modal_mut(ctx.dll_mut(), handle)?;
-    *modal = modal.ended_with(result);
-    let owner = modal.owner.take();
-    if held && owner.is_some() {
-        return Err(unsupported(API, User32Case::EndOwnedDialogHoldingFocus));
-    }
-    let pos = Param::Pos(WindowPos { hwnd: handle, after: 0, rect: [0; 4], flags: SWP_END });
-    let mut steps = owner::enable_steps(owner);
-    // フォーカスを中に持つダイアログは、フォーカスをダイアログへ戻してから隠す (Windows 実機 guest/dxmenu.golden の end・
-    // guest/dlgheld.golden)。
-    if held {
-        steps.push(Step::Focus(handle));
-    }
-    steps.push(Step::Send(Send { hwnd: handle, message: super::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
-    if shown {
-        let placed = Param::Placed { hwnd: handle, after: 0, flags: SWP_ENDED, since: None };
-        steps.push(Step::Effect(Effect::Hide(handle)));
-        steps.push(Step::Send(Send { hwnd: handle, message: super::input::WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: placed, check: Check::Nothing }));
-        steps.push(Step::Succeed);
-    }
-    // 活性のダイアログは、活性もフォーカスも何も送らずに失う。壊すときの非活性の列は送らない。
-    if ctx.dll().desktop.active == Some(handle) {
-        steps.push(Step::Effect(Effect::Deactivate(handle)));
-    }
-    super::seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
 /// # 契約

@@ -178,7 +178,7 @@ static void draw_and_dump(DEV *dev, SURFACE *rt, const char *tag, TLV *verts, DW
     dump(rt, tag);
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -192,7 +192,7 @@ int WINAPI entry(void) {
     createex = (void *)GetProcAddress(m, "DirectDrawCreateEx");
     dd7 = NULL;
     hr = createex(NULL, (void **)&dd7, &IID_DD7, NULL);
-    if (hr != 0) return 42;
+    if (hr != 0) ExitProcess(42);
     line("createex", (DWORD)hr);
     dd7->vtbl->set_cooperative_level(dd7, NULL, 8);
     d7 = NULL;
@@ -200,11 +200,11 @@ int WINAPI entry(void) {
     rt = render_target(dd7);
     line("setup", (DWORD)hr);
     line("surface", (DWORD)(size_t)rt != 0);
-    if (rt == NULL || hr != 0) return 42;
+    if (rt == NULL || hr != 0) ExitProcess(42);
     dev = NULL;
     hr = d7->vtbl->create_device(d7, &GUID_RGB, rt, &dev);
     line("dev", (DWORD)hr);
-    if (hr != 0) return 42;
+    if (hr != 0) ExitProcess(42);
 
     /* ライン: 水平の整数 (1,3)-(6,3) — 端の画素は入るか */
     v[0] = vert(F10, F30, 0x00ff0000);
@@ -278,5 +278,5 @@ int WINAPI entry(void) {
 
     line("dev-release", dev->vtbl->release(dev));
     ExitProcess(42);
-    return 42;
+    ExitProcess(42);
 }
