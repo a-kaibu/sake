@@ -80,11 +80,20 @@ critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+d2d_arcs	1	弧の記述の 7 語の全ての値
 d2d_channel_is_clamped	1	全ての値
 d2d_color_routes	1	全ての番号の組
+d2d_factory_arguments	1	種類と度合いの全ての値
+d2d_first_fault_stays	5	口への全ての三つの呼び出しの並び
+d2d_group_sources	4	塗り方と番号の全ての値、二つの図形の並び
+d2d_interfaces	31	測った 25 個の IID と 10 種類の物の全ての組
 d2d_invertible_diagonals	1	一方の対角が 1 の対角行列の、有限の全ての値
 d2d_leaning_fixes_its_center	7	原点の周りの全ての係数と、係数 0 の有限の全ての点
+d2d_objects_hold_their_parts	13	工場・図形・道のポインタの全ての値
+d2d_paths_open_once	3	線の数の全ての値と、開け閉めの前後の全ての呼び出し
 d2d_right_angles	6	0・90・180・270 度と一回り
+d2d_stroke_styles	8	記述の 7 語と並びの有無と個数の全ての値
+d2d_values_are_kept	49	図形の数と行列の語の全ての値
 d3d8_adapter_answers	90	任意の 32 ビットの装置の種類・形式・標本の数
 d3d8_back_counts	1	任意の数と任意の表への出し方
 d3d8_behaviors	1	任意の 32 ビットの旗
@@ -188,6 +197,8 @@ directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 �
 division_brackets_the_quotient	1	床と天井への除算 (win/division.rs)。0 でない全ての i8 の除数と全ての i8 の値 (最小値 ÷ -1 を除く)。i32・i64・i128 は同じマクロの本体 (試験 floor_and_ceil_bracket_the_quotient が確かめる)
 divisions_never_panic_and_stay_in_size	1	両方の幅、符号の有無、全ての 64 ビットの値の組
 dll_version_words	1	dllversion の words: 任意の cbSize と版。20 と 32 の大きさだけを受け、書く語の数は大きさの中
+double_floor	1	任意の 64 ビットのビット列
+double_narrows	1	任意の 64 ビットのビット列
 drive_names	5	3 バイトまでの全ての名前
 drive_root_forms	5	drive_root の長さ 0..4 の全バイト列。空・根・他のドライブ・C: の下・未測定の分け方。
 drive_strings_answers	1	任意の 32 ビットの大きさ
@@ -266,6 +277,21 @@ find_mark_groups	2	find::rules の mark_group と before: 任意の単位と二�
 find_same_weight	2	find::rules の same・after・same_alone: 任意の二つの字と前の様子。左右を入れ替えても同じ、同じ単位は同じ、平らな字は仲間で決まる
 find_window_lengths	3	find の Piece::width と units_of: 任意の一字の、16 ビットに収まる任意の位置
 findwin_title_fold	28	enumerate::folded_title: 1252 の任意の 2 バイトの題の二つ
+fixed3d_addresses	1	256 までの長さと任意の 16 ビットの番号と任意の扱い
+fixed3d_block_texels	5	任意の 16 バイトの塊の、五つの種類と全ての画素
+fixed3d_blocks	5	任意の端の色とアルファと全ての番号
+fixed3d_bounds	1	任意の 32 ビットのビット列
+fixed3d_bytes_return	5	任意の 8 ビットの段と 1 から 8 の桁数と、任意の色の語
+fixed3d_depths	1	任意の 32 ビットのビット列
+fixed3d_fans	40	扇の、二つから五つの頂点の多角形。長い多角形は guest/d3d8scene.c の縦断試験
+fixed3d_layouts	10	任意の 32 ビットの頂点の形
+fixed3d_pieces	74	五つの番号の並びと、全ての形
+fixed3d_products	1	任意の 8 ビットの値と割合
+fixed3d_shapes	4	任意の番号と 16 ビットまでの数
+fixed3d_strays	4	二つの段の座標の作り方の全て。組の番号は 0 から 7、頂点の組は 0 から 8 個
+fixed3d_turns	26	16 ビットの整数の三つの値の全て
+fixed3d_values	35	16 ビットの整数の値と任意の段の番号
+fixed3d_volumes	5	対角の行列の、8 ビットの整数の二つの成分の全て。一般の行列は guest/d3d8rules.c の縦断試験
 float_comparisons_agree_with_ieee	4	全ての倍精度の値の組 (NaN も)
 float_narrowing_agrees_with_ieee	4	全ての倍精度の値から単精度へ、最も近い偶数への丸め
 float_products_agree_with_ieee	4	全ての単精度の値の組。NaN と、0 と無限大の組を除く。最も近い偶数への丸め
@@ -703,6 +729,7 @@ user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式�
 user_control_prepares	1	任意の様式と、棒・Edit・押しボタン・文字と枠の Static
 user_cross_process_message	1	任意の番号
 user_cursor_shown_after	1	i32 の全ての数と真偽
+user_cursor_sight	1	i32 の全ての表示の数と、無いか任意のハンドルのカーソル
 user_derived_style	1	全ての様式とタブ・コンボボックスの様式
 user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の全ての覚え
 user_destroyed_menu_ending	1	ending: システムメニュー・サブメニュー・ウィンドウのメニューの真偽の全ての組

@@ -3,6 +3,88 @@
 
 [[check]]
 apis = [
+    "d2d1!D2D1CreateFactory",
+]
+clauses = []
+kani = "d2d_factory_arguments"
+domain = "種類と度合いの全ての値"
+
+[[check]]
+apis = [
+    "d2d1!D2D1CreateFactory", "d2d1!ID2D1DrawingStateBlock1::AddRef", "d2d1!ID2D1DrawingStateBlock1::GetFactory", "d2d1!ID2D1DrawingStateBlock1::QueryInterface",
+    "d2d1!ID2D1DrawingStateBlock1::Release", "d2d1!ID2D1EllipseGeometry::AddRef", "d2d1!ID2D1EllipseGeometry::GetFactory", "d2d1!ID2D1EllipseGeometry::QueryInterface",
+    "d2d1!ID2D1EllipseGeometry::Release", "d2d1!ID2D1Factory2::AddRef", "d2d1!ID2D1Factory2::QueryInterface", "d2d1!ID2D1Factory2::Release",
+    "d2d1!ID2D1GeometryGroup::AddRef", "d2d1!ID2D1GeometryGroup::GetFactory", "d2d1!ID2D1GeometryGroup::QueryInterface", "d2d1!ID2D1GeometryGroup::Release",
+    "d2d1!ID2D1GeometrySink::AddRef", "d2d1!ID2D1GeometrySink::QueryInterface", "d2d1!ID2D1GeometrySink::Release", "d2d1!ID2D1Multithread::AddRef",
+    "d2d1!ID2D1Multithread::QueryInterface", "d2d1!ID2D1Multithread::Release", "d2d1!ID2D1PathGeometry1::AddRef", "d2d1!ID2D1PathGeometry1::GetFactory",
+    "d2d1!ID2D1PathGeometry1::QueryInterface", "d2d1!ID2D1PathGeometry1::Release", "d2d1!ID2D1RectangleGeometry::AddRef", "d2d1!ID2D1RectangleGeometry::GetFactory",
+    "d2d1!ID2D1RectangleGeometry::QueryInterface", "d2d1!ID2D1RectangleGeometry::Release", "d2d1!ID2D1RoundedRectangleGeometry::AddRef", "d2d1!ID2D1RoundedRectangleGeometry::GetFactory",
+    "d2d1!ID2D1RoundedRectangleGeometry::QueryInterface", "d2d1!ID2D1RoundedRectangleGeometry::Release", "d2d1!ID2D1StrokeStyle1::AddRef", "d2d1!ID2D1StrokeStyle1::GetFactory",
+    "d2d1!ID2D1StrokeStyle1::QueryInterface", "d2d1!ID2D1StrokeStyle1::Release", "d2d1!ID2D1TransformedGeometry::AddRef", "d2d1!ID2D1TransformedGeometry::GetFactory",
+    "d2d1!ID2D1TransformedGeometry::QueryInterface", "d2d1!ID2D1TransformedGeometry::Release",
+]
+clauses = []
+kani = "d2d_interfaces"
+domain = "測った 25 個の IID と 10 種類の物の全ての組"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1DrawingStateBlock1::GetDescription", "d2d1!ID2D1DrawingStateBlock1::GetTextRenderingParams", "d2d1!ID2D1DrawingStateBlock1::SetDescription", "d2d1!ID2D1EllipseGeometry::GetEllipse",
+    "d2d1!ID2D1Factory2::CreateDrawingStateBlock", "d2d1!ID2D1Factory2::CreateEllipseGeometry", "d2d1!ID2D1Factory2::CreateRectangleGeometry", "d2d1!ID2D1Factory2::CreateRoundedRectangleGeometry",
+    "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1Factory2::GetDesktopDpi", "d2d1!ID2D1Factory2::ReloadSystemMetrics", "d2d1!ID2D1RectangleGeometry::GetRect",
+    "d2d1!ID2D1RoundedRectangleGeometry::GetRoundedRect", "d2d1!ID2D1TransformedGeometry::GetTransform",
+]
+clauses = []
+kani = "d2d_values_are_kept"
+domain = "図形の数と行列の語の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Factory2::CreateGeometryGroup", "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1PathGeometry1::Open", "d2d1!ID2D1TransformedGeometry::GetSourceGeometry",
+]
+clauses = []
+kani = "d2d_objects_hold_their_parts"
+domain = "工場・図形・道のポインタの全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Factory2::CreateGeometryGroup", "d2d1!ID2D1GeometryGroup::GetFillMode", "d2d1!ID2D1GeometryGroup::GetSourceGeometries", "d2d1!ID2D1GeometryGroup::GetSourceGeometryCount",
+]
+clauses = []
+kani = "d2d_group_sources"
+domain = "塗り方と番号の全ての値、二つの図形の並び"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Factory2::CreatePathGeometry", "d2d1!ID2D1GeometrySink::Close", "d2d1!ID2D1PathGeometry1::GetFigureCount", "d2d1!ID2D1PathGeometry1::GetSegmentCount",
+    "d2d1!ID2D1PathGeometry1::Open",
+]
+clauses = []
+kani = "d2d_paths_open_once"
+domain = "線の数の全ての値と、開け閉めの前後の全ての呼び出し"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Factory2::CreateStrokeStyle", "d2d1!ID2D1StrokeStyle1::GetDashCap", "d2d1!ID2D1StrokeStyle1::GetDashOffset", "d2d1!ID2D1StrokeStyle1::GetDashStyle",
+    "d2d1!ID2D1StrokeStyle1::GetDashes", "d2d1!ID2D1StrokeStyle1::GetDashesCount", "d2d1!ID2D1StrokeStyle1::GetEndCap", "d2d1!ID2D1StrokeStyle1::GetLineJoin",
+    "d2d1!ID2D1StrokeStyle1::GetMiterLimit", "d2d1!ID2D1StrokeStyle1::GetStartCap",
+]
+clauses = []
+kani = "d2d_stroke_styles"
+domain = "記述の 7 語と並びの有無と個数の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1GeometrySink::AddArc", "d2d1!ID2D1GeometrySink::AddBezier", "d2d1!ID2D1GeometrySink::AddBeziers", "d2d1!ID2D1GeometrySink::AddLine",
+    "d2d1!ID2D1GeometrySink::AddLines", "d2d1!ID2D1GeometrySink::AddQuadraticBezier", "d2d1!ID2D1GeometrySink::AddQuadraticBeziers", "d2d1!ID2D1GeometrySink::BeginFigure",
+    "d2d1!ID2D1GeometrySink::Close", "d2d1!ID2D1GeometrySink::EndFigure", "d2d1!ID2D1GeometrySink::SetFillMode", "d2d1!ID2D1GeometrySink::SetSegmentFlags",
+]
+clauses = []
+kani = "d2d_first_fault_stays"
+domain = "口への全ての三つの呼び出しの並び"
+
+[[check]]
+apis = [
     "d3d8!Direct3DCreate8",
 ]
 clauses = []
@@ -165,6 +247,15 @@ apis = [
 clauses = []
 kani = "d3d8_token_lengths"
 domain = "シェーダーの語の並びの長さ"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::DrawPrimitive", "d3d8!IDirect3DDevice8::DrawIndexedPrimitive", "d3d8!IDirect3DDevice8::DrawPrimitiveUP",
+    "d3d8!IDirect3DDevice8::DrawIndexedPrimitiveUP",
+]
+clauses = []
+kani = "fixed3d_shapes"
+domain = "種類と数から決まる頂点の数。画素は guest/d3d8scene.c と kikizake の d3d8draw の縦断試験"
 
 [[check]]
 apis = [
@@ -748,6 +839,12 @@ apis = ["d2d1!D2D1SinCos", "d2d1!D2D1Tan"]
 clauses = []
 kani = "real_plain_angles"
 domain = "計算せずに決まる角 (無限大・NaN・0) の判定と答えの全てのビットの並び。他の角の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!ID2D1GeometrySink::AddArc"]
+clauses = []
+kani = "d2d_arcs"
+domain = "弧の記述の 7 語の全ての値"
 
 [[check]]
 apis = ["d3d9!Direct3DCreate9"]
@@ -4436,6 +4533,13 @@ apis = ["user32!GetClipboardFormatNameA"]
 clauses = []
 kani = "clipboard_names_fit_the_buffer"
 domain = "4 バイトまでの任意の名前と任意の大きさ"
+
+[[check]]
+apis = ["user32!GetCursorInfo"]
+clauses = []
+kani = "user_cursor_sight"
+test = "sake::guests cursorinfo_matches_japanese_windows"
+domain = "全ての表示の数とカーソル"
 
 [[check]]
 apis = ["user32!GetDC", "user32!ReleaseDC"]
