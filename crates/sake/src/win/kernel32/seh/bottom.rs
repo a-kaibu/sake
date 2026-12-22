@@ -51,7 +51,7 @@ impl Windows {
         self.push_nested(env, thread, at, &mut block, Nested::Exception, establisher)?;
         let args = [Self::exception_return_gate(), at.wrapping_add(BLOCK_POINTERS)];
         let filter = self.kernel32.top_filter;
-        self.enter_guest(env, thread, at, &block, filter, &args)
+        self.enter_guest(env, thread, at, &block, filter, (&args, &[]))
     }
 
     /// 未処理の例外の関数が `value` を答えた。

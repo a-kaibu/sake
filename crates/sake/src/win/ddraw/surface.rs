@@ -3,6 +3,7 @@
 
 use crate::win::cases::DdrawCase;
 use crate::win::abi::{self, Guest};
+use super::faces::Faces;
 use super::api::*;
 use super::blit::{self, Format, Plane, Rect, Transfer};
 use super::desc::{BltFx, Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
@@ -130,7 +131,7 @@ pub(super) fn restore(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 #[flux_rs::spec(fn(&Surface, &str) -> Result<u32, End>)]
 fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End> {
     match surface.role {
-        Role::PrimaryChain { pixels, reserved: _ } | Role::Offscreen { pixels, reserved: _, video: _ } => Ok(pixels),
+        Role::PrimaryChain { pixels, reserved: _ } | Role::Offscreen { pixels, .. } => Ok(pixels),
         Role::Primary => Err(unsupported(api, DdrawCase::PrimaryDirectAccess)),
     }
 }
@@ -1313,8 +1314,8 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, 
 }
 
 /// # 契約
-/// - 拒む: 面でなければ `End`
-/// - 後: 面の caps を書いて DD_OK — オフスクリーンのシステムメモリの面は 0x10004040 @test(sake::guests ddsurfq::the_default_host_matches_windows)
+/// - 拒む: 面でないか、IDirectDrawSurface と IDirectDrawSurface7 の両方をゲストに渡した面なら `End`
+/// - 後: GetSurfaceDesc と同じ性質 (種類・場所・連鎖の位置) を、IDirectDrawSurface7 なら三つの 0 の続く DDSCAPS2 (16 バイト)、IDirectDrawSurface なら DDSCAPS (4 バイト) で書いて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows) @test(sake::guests ddtexmem::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -1323,9 +1324,10 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, 
 pub(super) fn surface_get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetCaps";
     let surface = surface(ctx.dll(), API, this)?;
-    // 実機: 作ったときの caps にビデオメモリ等の実態のビットが足される (ddsurfq.golden — 0x40 で作って 0x10004040)。
-    let caps = if surface.texture { 0x1000u32 } else { 0x1000_4040u32 };
-    write_out(ctx, API, out, &caps.to_le_bytes())?;
+    let words = surface.faces.caps_words().ok_or(unsupported(API, DdrawCase::CapsOfBothVersions))?;
+    let caps = [surface.caps(), 0, 0, 0];
+    let bytes: Vec<u8> = crate::guest::le_bytes(caps.get(..words).ok_or(state("GetCaps の語の数"))?);
+    write_out(ctx, API, out, &bytes)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1414,7 +1416,7 @@ pub(super) fn page_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32, u32
 fn lod_or_priority(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Reply, End> {
     let surface = surface(ctx.dll(), api, this)?;
     // 実機: オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG (ddsurfq.golden)。
-    Ok(Reply::Return(if surface.texture { E_INVALIDARG } else { DDERR_INVALIDOBJECT }))
+    Ok(Reply::Return(if surface.is_texture() { E_INVALIDARG } else { DDERR_INVALIDOBJECT }))
 }
 
 /// # 契約
@@ -1606,7 +1608,10 @@ pub(super) fn query_interface_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
     if wanted != IID_IDIRECTDRAWSURFACE7 && wanted != IID_IDIRECTDRAWSURFACE1 {
         return Ok(Reply::Return(E_NOINTERFACE));
     }
+    let asked = if wanted == IID_IDIRECTDRAWSURFACE7 { Faces::Seventh } else { Faces::First };
     lend(ctx, API, out, this)?;
+    let current = surface_mut(ctx.dll_mut(), API, this)?;
+    current.faces = current.faces.with(asked);
     Ok(Reply::Return(DD_OK))
 }
 

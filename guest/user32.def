@@ -25,6 +25,7 @@ CreateCursor@28
 CreateMenu@0
 CreatePopupMenu@0
 CreateWindowExA@48
+DefDlgProcA@16
 DefWindowProcA@16
 DeleteMenu@12
 DestroyCursor@4
@@ -98,6 +99,7 @@ InsertMenuItemA@16
 IntersectRect@12
 InvalidateRect@12
 InvertRect@8
+IsDialogMessageA@8
 IsIconic@4
 IsRectEmpty@4
 IsWindow@4
@@ -108,6 +110,7 @@ KillTimer@8
 LoadAcceleratorsA@8
 LoadBitmapA@8
 LoadCursorA@8
+LoadCursorFromFileA@4
 LoadIconA@8
 LoadImageA@24
 LoadKeyboardLayoutA@8
@@ -175,5 +178,6 @@ TranslateMessage@4
 UnionRect@12
 UnregisterClassA@8
 UpdateWindow@4
+WaitMessage@0
 wsprintfA
 wvsprintfA@12

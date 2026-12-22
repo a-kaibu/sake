@@ -1,0 +1,119 @@
+//! 列の中で状態を変える段。
+
+use crate::win::user32::Hwnd;
+use kome::ThreadId;
+
+/// 状態を変える段。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Effect {
+    /// 見えるようにし、Z 順の先頭に置き、描き直しを要るにする。
+    Show(Hwnd),
+    /// WM_INITDIALOG の後のダイアログを見える状態にする ([`Effect::Show`] と違い、WS_VISIBLE のゲストのクラスの子があってよい)。
+    ShowDialog(Hwnd),
+    /// 隠し、Z 順から外す。
+    Hide(Hwnd),
+    /// 子に WS_VISIBLE を立てる。それで見えるようになれば、全体の描き直しを求める。
+    ShowChild(Hwnd),
+    /// 子から WS_VISIBLE を下ろし、更新の領域を空にする。
+    HideChild(Hwnd),
+    /// ウィンドウの枠を描いたことにする (WM_NCPAINT を送った後)。
+    Framed(Hwnd),
+    /// 上にあったウィンドウが消えたか現れた長方形 (画面の座標) の、下のウィンドウの描き直しを求める。
+    Uncover {
+        /// 下のウィンドウ。
+        hwnd: Hwnd,
+        /// 長方形 (画面の座標)。
+        rect: crate::win::user32::Rect,
+    },
+    /// 活性化とフォーカスのやりとりの相手の、別のスレッドのウィンドウ ([`crate::win::user32::input::Desktop::partner`]) を替える。
+    Partner(Option<Hwnd>),
+    /// スレッドの今のカーソルを替える (WM_SETCURSOR の既定の処理)。
+    Point {
+        /// スレッド。
+        thread: ThreadId,
+        /// 新しいカーソル。
+        cursor: crate::win::user32::cursor::Hcursor,
+    },
+    /// 子を兄弟の並びの端へ動かす。
+    Reorder {
+        /// 子。
+        hwnd: Hwnd,
+        /// 並びのどちらの端か。
+        end: crate::win::user32::child::Edge,
+    },
+    /// ボタンの押した形を替える。
+    Press {
+        /// ボタン。
+        hwnd: Hwnd,
+        /// 押しているか。
+        pressed: bool,
+    },
+    /// チェックボックスの印を逆にする。
+    Toggle(Hwnd),
+    /// マウスを捕まえる。
+    Capture(Hwnd),
+    /// そのウィンドウがマウスを捕まえていればやめる。
+    Release(Hwnd),
+    /// 活性のウィンドウにし、Z 順の先頭に置く。
+    Activate(Hwnd),
+    /// 活性のウィンドウにし、Z 順の先頭に置くが、前面にはしない (他のアプリが前面のまま)。
+    ActivateBehind(Hwnd),
+    /// 前面でなかった活性のウィンドウを前面にする。
+    Foreground,
+    /// 活性のウィンドウを無くす (他のアプリへ移った)。
+    Deactivate,
+    /// 活性のウィンドウが終わる: 何も送らずに、活性とその中のフォーカスを無くす (隠れたままのダイアログの EndDialog。Windows
+    /// 実機 guest/dlgheld.golden の ended focus)。
+    Retire(Hwnd),
+    /// ウィンドウの並びが変わった: カーソルの下のウィンドウへ WM_MOUSEMOVE を作る。
+    Arranged,
+    /// クライアントの全体を更新の領域にして消去を求める (大きさが 0 だったクライアントを広げた。Windows 実機 guest/swpmove.golden)。
+    Invalidate(Hwnd),
+    /// 更新の領域を空にする (描き直しを済ませた)。
+    Validate(Hwnd),
+    /// メニューの行を、非活性の色で (`inactive`) か活性の色で描いたことにする (UAHMENU の旗)。
+    BarDrawn {
+        /// メニュー。
+        menu: u32,
+        /// 非活性の色で描くか。
+        inactive: bool,
+    },
+    /// 移す先の長方形 ([`crate::win::user32::User::placing`]) を忘れる (長方形の変わらない MoveWindow の WM_WINDOWPOSCHANGING の後)。
+    Unplace(Hwnd),
+    /// 拡張様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。DragAcceptFiles)。
+    ExStyle {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 新しい拡張様式。
+        value: u32,
+    },
+    /// WS_DISABLED を替える (WM_CANCELMODE と WM_ENABLE の間)。
+    Disabled {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 止めるか。
+        disabled: bool,
+    },
+    /// Z 順の先頭へ置く。
+    Raise(Hwnd),
+    /// 描いたウィンドウの面をホストへ見せる ([`crate::win::user32::paint::present`])。
+    Present(Hwnd),
+    /// 押しボタンを既定にするか、既定をやめる。
+    Default {
+        /// 押しボタン。
+        hwnd: Hwnd,
+        /// 既定か。
+        default: bool,
+    },
+    /// 大きさを変えずに、移す先の長方形 ([`crate::win::user32::User::placing`]) へ、子孫も一緒に動かす (位置だけの変わる MoveWindow・SetWindowPos)。
+    Slide(Hwnd),
+    /// 見せたダイアログの中の子を、WM_NCPAINT から描き直しの要るものにする。
+    Expose(Hwnd),
+    /// 見える親の中で、左上を変えずに大きさを `old` から変えた子の、変わった所を描き直しの要るものにする ([`crate::win::user32::exposure::resized`])。
+    Resized {
+        /// 子。
+        hwnd: Hwnd,
+        /// 前の長方形 (画面の座標)。
+        old: crate::win::user32::Rect,
+    },
+}

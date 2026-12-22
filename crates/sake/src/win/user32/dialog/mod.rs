@@ -25,6 +25,8 @@ mod show;
 mod units;
 pub use self::units::{centered, to_pixels};
 use self::units::{ansi, font_height};
+pub(super) mod message;
+pub(super) mod own_class;
 pub(super) mod owner;
 #[cfg(test)]
 mod tests;
@@ -34,7 +36,7 @@ mod proofs;
 use crate::end::End;
 use crate::pe::Key;
 use crate::run::CodePage;
-use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -44,7 +46,7 @@ use crate::win::{Reply, state};
 use kome::ThreadId;
 use super::control::{self, Control, Kind, SystemClass};
 use super::defproc::{UIS_INITIALIZE, WM_CHANGEUISTATE};
-use super::seq::{Check, Done, Param, Send, Step};
+use super::seq::{Done, Send, Step};
 use self::end::end_dialog;
 use self::owner::Opening;
 use super::input::WM_ACTIVATE;
@@ -179,7 +181,7 @@ fn put_word(extra: &mut [u8], offset: usize, value: u32) {
 fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
     match user.windows.get(&hwnd).map(|window| &window.role) {
         Some(Role::Dialog(modal)) => Some(modal),
-        Some(Role::Guest | Role::Control(_)) | None => None,
+        Some(Role::Guest | Role::Control(_) | Role::Screen) | None => None,
     }
 }
 
@@ -193,7 +195,7 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
     match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
         Some(Role::Dialog(modal)) => Ok(modal),
-        Some(Role::Guest | Role::Control(_)) | None => Err(state("ダイアログが無い")),
+        Some(Role::Guest | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
     }
 }
 
@@ -293,10 +295,10 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         update: crate::win::gdi32::surface::Region::default(),
         erase: false,
         unerased: false,
-        unframed: false,
-        surface: Vec::new(),
-        drawn: false,
+        canvas: crate::win::user32::canvas::Canvas::default(),
+        drawn: crate::win::user32::canvas::Drawn::default(),
         size_pending: false,
+        unframed: false,
         caption_icons_asked: false,
         ime_status_open: false,
         deactivations: 0,
@@ -528,7 +530,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let (own_text, edit_text) = if combo { (Vec::new(), text) } else { (text, Vec::new()) };
         let shape = Shape {
             class: plan.class, style: plan.style, ex_style, window, client, text: own_text,
-            family: Family::Child { parent: hwnd, id: item.id }, role: Role::Control(Control { kind, font: control_font }),
+            family: Family::Child { parent: hwnd, id: item.id }, role: Role::Control(Control::new(kind, control_font)),
         };
         let child = insert(ctx, instance, shape)?;
         if combo {
@@ -542,7 +544,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             let shape = Shape {
                 class: SystemClass::Edit, style: control::combo_edit_style(plan.style), ex_style: 0, window: edit, client: edit, text: edit_text,
                 family: Family::Child { parent: child, id: control::COMBO_EDIT_ID },
-                role: Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: true, selection: control::edit::Selection::default() }, font }),
+                role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true, selection: control::edit::Selection::default() }, font)),
             };
             insert(ctx, instance, shape)?;
         }
@@ -607,8 +609,8 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
 }
 
 /// # 契約
-/// - 拒む: ダイアログでないウィンドウなら `End`
-/// - 後: DWLP_MSGRESULT を 0 にし、DWLP_DLGPROC の手続きがあれば呼んで [`def_dlg_returned`] へ続ける。無ければ既定の処理 @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: ダイアログの欄の無いウィンドウなら `End`
+/// - 後: ゲストのクラスのウィンドウは [`own_class::default`]。ダイアログは DWLP_MSGRESULT を 0 にし、DWLP_DLGPROC の手続きがあれば呼んで [`def_dlg_returned`] へ続ける。無ければ既定の処理 @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
 ///
@@ -617,7 +619,7 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
 fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let handle = Hwnd(hwnd);
     if modal(ctx.dll(), handle).is_none() {
-        return Err(unsupported("DefDlgProcA", User32Case::DefDlgNonDialog));
+        return own_class::default(ctx, handle, message, wparam, lparam);
     }
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ダイアログが無い"))?;
     put_word(&mut window.extra, DWLP_MSGRESULT, 0);
@@ -704,11 +706,7 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
             Ok(Reply::Return(0))
         }
         // 背景はダイアログ自身に色を問うて塗る。
-        super::defproc::WM_ERASEBKGND => {
-            let thread = ctx.at().thread;
-            let ask = Send { hwnd, message: control::repaint::WM_CTLCOLORDLG, wparam: Param::Value(wparam), lparam: Param::Value(hwnd.0), check: Check::Fill { hwnd, dc: wparam } };
-            super::seq::run(ctx, thread, vec![Step::Send(ask)], Done::Value(TRUE))
-        }
+        super::defproc::WM_ERASEBKGND => own_class::erase(ctx, hwnd, wparam),
         // どちらも sake が送る番号 (sake-lint own-procedures) で、答えは DefWindowProcA のもの。
         WM_CHANGEUISTATE | WM_NCDESTROY => {
             if message == WM_NCDESTROY {

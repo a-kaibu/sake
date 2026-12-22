@@ -45,6 +45,8 @@ pub enum Role {
     Control(super::control::Control),
     /// ダイアログ (クラス #32770、手続きはホストの DefDlgProcA)。
     Dialog(super::dialog::Modal),
+    /// 動画を映すウィンドウ (クラス VideoRenderer、持ち主は動画のスレッド、[`super::screen`])。
+    Screen,
 }
 
 // どのウィンドウもこの大きさを持つ (ウィンドウの表の節は十一個分をまとめて取る)。大きな中身の種類は Box に置く。
@@ -109,7 +111,7 @@ pub(super) struct NotSibling;
 /// 親の語 (GetWindowLongA の GWL_HWNDPARENT の答え)。
 ///
 /// # 契約
-/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (guest/ownedpop.golden の long_parent・dlgowner.golden の hwndparent)、どちらも無ければ 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @kani(user_family_long_words)
+/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (guest/ownedpop.golden の long_parent、dlgowner.golden の parent・hwndparent)、どちらも無ければ 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @kani(user_family_long_words)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]

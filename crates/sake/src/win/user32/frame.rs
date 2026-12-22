@@ -59,29 +59,11 @@ pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 /// 枠の大きさを変えない拡張の様式: WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW (Windows 実機 guest/exbits.golden:
-/// AdjustWindowRectEx の長方形も、作った重なるウィンドウの長方形も拡張の様式 0 と同じで、GetWindowLongA はそのまま返す)。
-const FRAME_NEUTRAL_EX: u32 = 0x0000_0010 | 0x0001_0000 | 0x0004_0000;
-/// WS_EX_TOOLWINDOW。
-const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
-/// 最小化・最大化のボタンも大きさを変える枠も無い、題名の欄のある重なる道具のウィンドウ (guest/ownedtool.golden の form) の様式。
-const TOOL_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
-
-/// 測った道具のウィンドウか。
-///
-/// 様式 `style` が題名の欄・システムメニュー (と WS_CLIPSIBLINGS・WS_CLIPCHILDREN) だけで、拡張の様式
-/// `ex_style` が WS_EX_TOOLWINDOW (と作ると足される WS_EX_WINDOWEDGE) だけ。枠は題名の欄のある重なるウィンドウと同じで、
-/// WM_NCACTIVATE の既定の処理はアイコンを尋ねない (guest/ownedtool.golden)。
-///
-/// # 契約
-/// - 後: 上の答え @test(sake::guests ownedtool::the_default_host_matches_windows) @kani(user_tool_window)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
-#[must_use]
-#[flux_rs::spec(fn(u32, u32) -> bool)]
-pub const fn tool_window(style: u32, ex_style: u32) -> bool {
-    ex_style & !WS_EX_WINDOWEDGE == WS_EX_TOOLWINDOW && style & !(TOOL_STYLES | WS_VISIBLE) == 0 && style & WS_CAPTION == WS_CAPTION && style & WS_SYSMENU != 0
-}
-
+/// AdjustWindowRectEx の長方形も、作った重なるウィンドウの長方形も拡張の様式 0 と同じで、GetWindowLongA はそのまま返す) と
+/// WS_EX_TOPMOST (guest/bootdlg.golden の made.win)。
+const FRAME_NEUTRAL_EX: u32 = WS_EX_TOPMOST | 0x0000_0010 | 0x0001_0000 | 0x0004_0000;
+/// WS_EX_TOPMOST。
+pub(super) const WS_EX_TOPMOST: u32 = 0x0000_0008;
 /// GetSystemMetrics の番号の続き (`first` から `last`、両端を含む) の値と最後のエラー (`None` は変えない)。
 #[derive(Clone, Copy, Debug)]
 struct Metric {
@@ -766,8 +748,8 @@ pub struct Placement {
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`] と [`tool_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
-/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`] と WS_EX_WINDOWEDGE と [`tool_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
+/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -775,8 +757,8 @@ pub struct Placement {
 pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
     const API: &str = "CreateWindowExA";
     let overlapped = style & WS_POPUP == 0;
-    // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。
-    if (ex_style & !FRAME_NEUTRAL_EX != 0 && !tool_window(style, ex_style)) || (ex_style != 0 && !overlapped) {
+    // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
+    if (ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && !tool_window(style, ex_style)) || (ex_style != 0 && !overlapped) {
         return Err(unsupported(API, User32Case::ExtendedStyle));
     }
     let (style, ex_style, (left, top), (cx, cy)) = if overlapped {
@@ -864,6 +846,8 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
 }
 
 pub mod dialog;
+mod tool;
+pub use self::tool::tool_window;
 mod styles;
 pub use self::styles::{overlapped_style, popup_frame, visible_popup_measured};
 

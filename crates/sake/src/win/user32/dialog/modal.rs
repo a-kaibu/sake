@@ -17,7 +17,6 @@ use crate::win::user32::defproc::WM_DWMNCRENDERINGCHANGED;
 use crate::win::user32::msg::Dispatcher;
 use crate::win::user32::retrieve::{How, Out, Retrieve, retrieve_with};
 use crate::win::user32::seq::{self, Done, Effect, Send, Step};
-use crate::win::user32::control::button::Change;
 use crate::win::user32::{Filter, Hwnd, Message, Role, Target, TickCount, WM_QUIT, family};
 use crate::win::Reply;
 
@@ -73,7 +72,7 @@ pub(in crate::win::user32) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: Threa
         return Err(unsupported(API, User32Case::ModalKeyboard));
     }
     let target = Hwnd(message.hwnd);
-    if message.message == WM_LBUTTONDOWN && ctx.dll().root_of(target) == hwnd {
+    if message.message == WM_LBUTTONDOWN && ctx.dll().root(target) == Some(hwnd) {
         let steps = press(ctx.dll(), hwnd, target, message).map_err(|case| unsupported(API, case))?;
         return seq::run(ctx, thread, steps, Done::Modal(hwnd));
     }
@@ -95,10 +94,10 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
     }
     let default_of = |button: Hwnd| match user.window(button.0).map(|window| &window.role) {
         Some(Role::Control(Control { kind: Kind::PushButton { default, .. }, .. })) => Some(*default),
-        Some(Role::Control(_) | Role::Guest | Role::Dialog(_)) | None => None,
+        Some(Role::Control(_) | Role::Guest | Role::Dialog(_) | Role::Screen) | None => None,
     };
     let mut steps = Vec::new();
-    let become_default = |button: Hwnd, value: bool| [Step::Effect(Effect::Button { hwnd: button, change: Change::Default(value) }), Step::Effect(Effect::Invalidate(button))];
+    let become_default = |button: Hwnd, value: bool| [Step::Effect(Effect::Default { hwnd: button, default: value }), Step::Effect(Effect::Invalidate(button))];
     if let Some(already) = default_of(target) {
         for child in family::descendants(user, hwnd) {
             if child != target && default_of(child) == Some(true) {

@@ -14,7 +14,7 @@ use crate::win::gdi32::surface::Area;
 use crate::win::state;
 use crate::win::user32::{Filter, Hwnd, Message, TickCount, User};
 
-use super::{Kind, look, repaint};
+use super::{Kind, look, paint};
 
 /// 点滅の間隔 (GetCaretBlinkTime の既定、ナノ秒)。
 const BLINK: u64 = 530_000_000;
@@ -184,9 +184,8 @@ pub(in crate::win::user32) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> 
         None => None,
     };
     crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.caret = Some(Caret { lit, ..caret });
-    let root = ctx.dll().root_of(edit);
     let (user, _, env) = ctx.parts();
-    crate::win::user32::paint::present(user, env, root);
+    crate::win::user32::paint::present(user, env, edit);
     Ok(())
 }
 
@@ -198,7 +197,7 @@ pub(in crate::win::user32) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> 
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
-    let (window, control) = repaint::control(ctx.dll(), edit)?;
+    let (window, control) = paint::control(ctx.dll(), edit)?;
     if matches!(control.kind, Kind::RichEdit { .. }) {
         return crate::win::user32::richedit::text::caret_area(ctx, edit);
     }
@@ -207,7 +206,7 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
     let before = window.text.get(..end).ok_or(state("Edit の選択の終わりが文字の外"))?.to_vec();
     let font = Hgdi(control.font);
     let left = crate::win::user32::needs::edit_margin(ctx, font).map_err(|error| unsupported(API, crate::win::user32::dialog::font_case(error)))?;
-    let dc = repaint::canvas(ctx, edit)?;
+    let dc = paint::control_dc(ctx, edit, false)?;
     let size = crate::win::user32::needs::text_size(ctx, dc, &before)?;
     crate::win::user32::needs::discard_lent(ctx, dc);
     Ok(look::caret_area(size, i64::from(left), size.width))
@@ -221,7 +220,7 @@ fn area(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<Area, End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn invert(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, area: Area) -> Result<(), End> {
-    let dc = repaint::canvas(ctx, edit)?;
+    let dc = paint::control_dc(ctx, edit, false)?;
     crate::win::user32::needs::draw_look(ctx, dc, &[Op::Invert(area)])?;
     crate::win::user32::needs::discard_lent(ctx, dc);
     Ok(())

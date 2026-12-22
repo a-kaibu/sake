@@ -52,7 +52,7 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)
     }
     // 活性のダイアログは、活性もフォーカスも何も送らずに失う。壊すときの非活性の列は送らない。
     if ctx.dll().desktop.activation.active() == Some(handle) {
-        steps.push(Step::Effect(Effect::Deactivate(handle)));
+        steps.push(Step::Effect(Effect::Retire(handle)));
     }
     crate::win::user32::seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }

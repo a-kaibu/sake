@@ -11,7 +11,7 @@
 //! (build/cp932.rs)。golden も識別のハッシュに含める。GetSystemMetrics の表 (`OUT_DIR/metrics_table.rs`) と GetDeviceCaps の表
 //! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と中間調のパレット (`OUT_DIR/halftone_table.rs`、build/halftone.rs) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden (と guest/dibcaps.golden)・guest/palette.golden・guest/halftone.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden・guest/spiwork.golden から作る (build/spi.rs)。キー操作の補助の設定の表 (`OUT_DIR/access_keys_table.rs`) は guest/dxutwin.golden から作る。
 //! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
-//! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports.golden から作る (build/exports.rs)。
+//! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports*.golden から作る (build/exports.rs)。
 //! ASCII の文字の並べ方の重みの表 (`OUT_DIR/sortkey_table.rs`) も guest/sortkey.golden から作り、日本語の 2 バイトの文字の重みの表
 //! (`OUT_DIR/sortkey_japanese_table.rs`) は guest/sortkeyja.ja-golden から作る (build/sortkey.rs)。
 //! 932 の一つだけのバイトのキーの表 (`OUT_DIR/sortkey_lone_table.rs`) は guest/lonebyte.ja-golden から作る。
@@ -82,15 +82,17 @@ fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<Stri
     Ok(())
 }
 
-/// export の名前の表を guest/exports.golden と後から測った DLL の guest/exportsux.golden から書き、二つの golden のパスを返す。
-fn exports_table(guest: &Path, out: &Path) -> Result<(PathBuf, PathBuf), Box<dyn Error>> {
-    let first = guest.join("exports.golden");
-    let later = guest.join("exportsux.golden");
-    println!("cargo:rerun-if-changed={}", later.display());
-    let text = fs::read_to_string(&first)? + &fs::read_to_string(&later)?;
-    let table = exports::generate(&text).map_err(|error| format!("{}: {error}", first.display()))?;
+/// export の名前の表を guest/exports*.golden の全てから書き、それらの golden のパスを返す。
+fn exports_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let goldens = exports::goldens(guest)?;
+    let mut text = String::new();
+    for golden in &goldens {
+        println!("cargo:rerun-if-changed={}", golden.display());
+        text.push_str(&fs::read_to_string(golden)?);
+    }
+    let table = exports::generate(&text).map_err(|error| format!("{}/exports*.golden: {error}", guest.display()))?;
     fs::write(out.join("exports_table.rs"), literal::readable(&table))?;
-    Ok((first, later))
+    Ok(goldens)
 }
 
 /// 並べ方の重みの表を guest/sortkey.golden (ASCII)・guest/sortkeyja.ja-golden (日本語の 2 バイトの文字)・guest/lonebyte.ja-golden
@@ -190,7 +192,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let casemap = guest.join("casemap.golden");
     let table = ctype::generate(&fs::read_to_string(&ctype)?, &fs::read_to_string(&casemap)?).map_err(|error| format!("{}: {error}", ctype.display()))?;
     fs::write(out.join("ctype_table.rs"), literal::readable(&table))?;
-    let (exports_golden, exports_later) = exports_table(&guest, &out)?;
+    let exports_goldens = exports_table(&guest, &out)?;
     let oemchar = guest.join("oemchar.golden");
     emit(&out, &oemchar, "oem_table.rs", oem::generate)?;
     let dcstate = guest.join("dcstate.golden");
@@ -212,7 +214,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dxfont = dxfont_tables(&guest, &out)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, exports_golden, exports_later, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def")];
+    let mut files = vec![dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def")];
+    files.extend(exports_goldens);
     files.extend(dxfont);
     files.extend(sortkey_tables(&guest, &out)?);
     files.extend(d3d9_tables(&guest, &out)?);

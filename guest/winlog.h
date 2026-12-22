@@ -45,6 +45,7 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 #define WM_GETICON 0x007Fu
 #define WM_NCPAINT 0x0085u
 #define WM_NCACTIVATE 0x0086u
+#define WM_SYNCPAINT 0x0088u
 #define WM_PARENTNOTIFY 0x0210u
 #define WM_IME_SETCONTEXT 0x0281u
 #define WM_IME_NOTIFY 0x0282u
@@ -58,7 +59,7 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 
 static int depth;
 static int logging;
-/* 見えるウィンドウを他のプロセスが見に来る間は、その度に変わる最後のエラーと、題名の問い合わせ (WM_GETTEXT・WM_GETTEXTLENGTH) を書かない。 */
+/* 見えるウィンドウを他のプロセスが見に来る間は、その度に変わる最後のエラーと、題名の問い合わせ (WM_GETTEXT・WM_GETTEXTLENGTH) と合成器の描き直し (WM_SYNCPAINT) を書かない。 */
 static int watched_by_others;
 /* 画面の座標の長方形から引く点 (置き場が画面の大きさで変わるダイアログでは、そのクライアントの左上)。 */
 static POINT origin;
@@ -92,6 +93,18 @@ static inline void put_window(const char *name, HWND hwnd) {
         }
     }
     put("other");
+}
+
+/* 名前をつけたウィンドウならその名前、他は値。 */
+static inline void put_named(const char *name, DWORD value) {
+    int i;
+    for (i = 0; i < WATCHED; i++) {
+        if (value != 0 && (DWORD)watched[i] == value) {
+            put_window(name, (HWND)value);
+            return;
+        }
+    }
+    put_value(name, value);
 }
 
 /* WINDOWPOS の後ろの窓 (-2 から 1 は値、他は名前)。 */
@@ -132,7 +145,7 @@ static inline void indent(void) {
 }
 
 static inline int unlogged(UINT msg, LPARAM lparam) {
-    if (watched_by_others && (msg == WM_GETTEXT || msg == WM_GETTEXTLENGTH)) {
+    if (watched_by_others && (msg == WM_GETTEXT || msg == WM_GETTEXTLENGTH || msg == WM_SYNCPAINT)) {
         return 1;
     }
     return !logging || msg >= 0xC000u || msg == WM_GETOBJECT || msg == WM_IME_NOTIFY || msg == 0x0164u || (msg == WM_GETICON && lparam != 0);
@@ -208,7 +221,7 @@ static inline void put_arguments(UINT msg, WPARAM wparam, LPARAM lparam) {
         break;
     case WM_NCACTIVATE:
         put_value(" wparam", wparam);
-        put_value(" lparam", (DWORD)lparam);
+        put_named(" lparam", (DWORD)lparam);
         break;
     case WM_GETMINMAXINFO:
     case 0x0094u:

@@ -54,7 +54,7 @@ inner parent=child:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_pare
 focus=0
 peeked_all=0x00000001
 focus.inner.call
-  proc=parent msg=0x00000008 error=0x00000000 window=inner lparam=0x00000000
+  proc=parent msg=0x00000008 error=0x000004d2 window=inner lparam=0x00000000
   ret=parent msg=0x00000008 result=0x00000000
   proc=parent msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
   ret=parent msg=0x00000281 result=0x00000000
@@ -224,7 +224,7 @@ destroy.child.call
   ret=parent msg=0x00000210 result=0x00000000
   proc=child msg=0x00000018 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
   ret=child msg=0x00000018 result=0x00000000
-  proc=child msg=0x00000008 error=0x00000000 window=parent lparam=0x00000000
+  proc=child msg=0x00000008 error=0x000004d2 window=parent lparam=0x00000000
   ret=child msg=0x00000008 result=0x00000000
   proc=child msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
   ret=child msg=0x00000281 result=0x00000000
@@ -306,7 +306,7 @@ inner parent=child:=0x000004d2 owner=0:=0x000004d2 child=deep:=0x000004d2 long_p
 deep parent=inner:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=inner:=0x000004d2 id=0x00000000 style=0x56010000 ex_style=0x00000000 visible=0x00000000 window=0x00000076,0x0000006f,0x0000013e,0x000000d3 client=0x00000000,0x00000000,0x000000c8,0x00000064
 focus=parent
 focus.grandchild.call
-  proc=parent msg=0x00000008 error=0x00000000 window=inner lparam=0x00000000
+  proc=parent msg=0x00000008 error=0x000004d2 window=inner lparam=0x00000000
   ret=parent msg=0x00000008 result=0x00000000
   proc=parent msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
   ret=parent msg=0x00000281 result=0x00000000
@@ -363,7 +363,7 @@ destroy.child.focused.call
   ret=child msg=0x00000018 result=0x00000000
   proc=child msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
   ret=child msg=0x00000002 result=0x00000000
-  proc=inner msg=0x00000008 error=0x00000000 window=child lparam=0x00000000
+  proc=inner msg=0x00000008 error=0x000004d2 window=child lparam=0x00000000
   ret=inner msg=0x00000008 result=0x00000000
   proc=inner msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
   ret=inner msg=0x00000281 result=0x00000000
@@ -396,14 +396,6 @@ peeked_all=0x00000001
 destroy.parent.call
   proc=parent msg=0x00000090 error=0x00000000 wparam=0x00000000 lparam=0x00000000
   ret=parent msg=0x00000090 result=0x00000000
-  proc=parent msg=0x00000086 error=0x00000000 wparam=0x00000000 lparam=0x00000000
-  ret=parent msg=0x00000086 result=0x00000001
-  proc=parent msg=0x00000006 error=0x00000000 wparam=0x00000000 window=0
-  ret=parent msg=0x00000006 result=0x00000000
-  proc=parent msg=0x0000001c error=0x00000000 wparam=0x00000000
-  ret=parent msg=0x0000001c result=0x00000000
-  proc=parent msg=0x00000008 error=0x00000000 window=0 lparam=0x00000000
-  ret=parent msg=0x00000008 result=0x00000000
   proc=parent msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
   ret=parent msg=0x00000281 result=0x00000000
   proc=parent msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000

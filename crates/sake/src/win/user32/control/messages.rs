@@ -45,7 +45,7 @@ pub(super) fn progress_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
     };
     let (old, new) = (*old, clamp(wparam.cast_signed(), *low, *high));
     // 見える棒は、位置を替えるとすぐに描き直す (Windows 実機 guest/dlgstart.golden)。
-    let steps = if message == PBM_SETPOS { super::repaint::redraw_steps(ctx.dll(), hwnd)? } else { Vec::new() };
+    let steps = if message == PBM_SETPOS { super::paint::repaint_steps(ctx.dll(), hwnd)? } else { Vec::new() };
     if message == PBM_SETPOS && let Some(Role::Control(Control { kind: Kind::Progress { pos, .. }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
         *pos = new;
     }
@@ -101,24 +101,4 @@ pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32
         *image = lparam;
     }
     Ok(Reply::Return(old))
-}
-
-/// コントロールのフォントを覚える。
-///
-/// # 契約
-/// - 拒む: コントロールでなければ内部の不変条件の違反
-/// - 後: コントロールのフォントが `font`
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: フォントのハンドルはどの値でも (覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<(), End>)]
-pub(in crate::win::user32) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
-    if !ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_))) {
-        return Err(state("フォントを覚えるコントロールが無い"));
-    }
-    if let Some(Role::Control(control)) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
-        control.font = font;
-    }
-    Ok(())
 }

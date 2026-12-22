@@ -1,8 +1,5 @@
 //! システムのコントロールの規則の証明: クラスのアトム、ダイアログの符号、作り方の様式、位置の収め方、刻んだ線の大きさ。
 
-use super::super::dialog::template::ItemClass;
-use super::{Kind, SystemClass, clamp, created_size, plan};
-
 /// システムのクラスのアトムは互いに違い、ゲストのクラスの番号 (0xC000 から) と重ならない。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -24,7 +21,7 @@ fn user_control_dialog_codes() {
     let default: bool = kani::any();
     let multiline: bool = kani::any();
     let in_combo: bool = kani::any();
-    let Some(button) = Kind::PushButton { default, pressed: kani::any() }.dialog_code() else { panic!("押しボタンの符号が無い") };
+    let Some(button) = Kind::PushButton { default }.dialog_code() else { panic!("押しボタンの符号が無い") };
     assert_eq!(button & 0x2000, 0x2000);
     assert_eq!(button & 0x0030, if default { 0x0010 } else { 0x0020 });
     let Some(edit) = Kind::Edit { multiline, in_combo, selection: super::edit::Selection::default() }.dialog_code() else { panic!("Edit の符号が無い") };
@@ -88,6 +85,21 @@ fn user_control_etched_size() {
     assert_eq!(created_size(&Kind::TextStatic, cx, cy), (cx, cy));
 }
 
+/// マウスの引数の点は、下位と上位の 16 ビットを符号つきの x と y として、大きさの中かを決める。任意の引数と大きさ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_button_point() {
+    let (x, y): (i16, i16) = (kani::any(), kani::any());
+    let size: (u32, u32) = (kani::any(), kani::any());
+    let lparam = u32::from(y.cast_unsigned()) << 16 | u32::from(x.cast_unsigned());
+    let (x, y) = (i64::from(x), i64::from(y));
+    let inside = (0..i64::from(size.0)).contains(&x) && (0..i64::from(size.1)).contains(&y);
+    assert_eq!(super::button::point_inside(lparam, size), inside);
+}
+
+use super::super::dialog::template::ItemClass;
+use super::{Kind, SystemClass, clamp, created_size, plan};
+
 /// 四辺を内へ同じだけ動かした矩形。幅と高さは 2 倍だけ縮む。
 #[kani::proof]
 #[kani::unwind(5)]
@@ -105,29 +117,13 @@ fn user_look_nested() {
 /// 真ん中に置いた箱の、両側の余りの差は 1 以下。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_look_middle() {
+fn user_control_face() {
     let (room, size): (i32, i32) = (kani::any(), kani::any());
     let (room, size) = (i64::from(room), i64::from(size));
     let before = super::look::middle(room, size);
     let after = room - size - before;
     assert!((after - before).abs() <= 1);
     assert!(room < size || before >= 0);
-}
-
-/// WM_CTLCOLOR* の既定の色は測った五つの番号だけで、文字は必ず COLOR_WINDOWTEXT、背景は COLOR_WINDOW か COLOR_3DFACE。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_control_colors() {
-    use crate::win::user32::syscolor::Color;
-    let message: u32 = kani::any();
-    match super::repaint::colors(message) {
-        Some((text, back)) => {
-            assert_eq!(text, Color::WindowText);
-            assert_eq!(back == Color::Window, message == 0x0133 || message == 0x0134);
-            assert_eq!(back == Color::Face3d, message == 0x0135 || message == 0x0136 || message == 0x0138);
-        }
-        None => assert!(!(0x0133..=0x0136).contains(&message) && message != 0x0138),
-    }
 }
 
 /// BM_GETSTATE の印は互いに重ならず、三つの状態を読み戻せる。
@@ -145,23 +141,12 @@ fn user_button_state_bits() {
     assert_eq!(bits & !0x6D, 0);
 }
 
-/// ボタンの中の点は、符号つき 16 ビットの横と縦が 0 以上で大きさより小さい点だけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_button_inside() {
-    let (x, y): (i16, i16) = (kani::any(), kani::any());
-    let (width, height): (u32, u32) = (kani::any(), kani::any());
-    let lparam = u32::from(y.cast_unsigned()) << 16 | u32::from(x.cast_unsigned());
-    let within = x >= 0 && y >= 0 && i64::from(x) < i64::from(width) && i64::from(y) < i64::from(height);
-    assert_eq!(super::button::inside(lparam, (width, height)), within);
-}
-
 /// user32 が描くのに使う色の番号は、GetSysColor の表の中にあり、[`rgb`](crate::win::user32::syscolor::rgb) は表のその色。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_colors_are_in_the_table() {
     use crate::win::user32::syscolor::{Color, SYSTEM_COLORS, rgb};
-    let all = [Color::Window, Color::WindowFrame, Color::WindowText, Color::Face3d, Color::Shadow3d, Color::GrayText, Color::ButtonText, Color::Hilight3d, Color::DarkShadow3d, Color::Light3d];
+    let all = [Color::Window, Color::WindowFrame, Color::WindowText, Color::Face3d, Color::Shadow3d, Color::GrayText, Color::ButtonText, Color::Hilight3d, Color::DarkShadow3d, Color::Light3d, Color::Highlight, Color::HighlightText];
     let at: usize = kani::any();
     kani::assume(at < all.len());
     let index = usize::from(all[at].index());
@@ -180,7 +165,7 @@ fn user_control_preparations() {
     assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.prepares(style), Prepares::SizeAndDialog);
     assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any(), selection: super::edit::Selection::default() }.prepares(style), scrolled);
     assert_eq!(Kind::RichEdit { limit: kani::any(), whole: kani::any() }.prepares(style), scrolled);
-    assert_eq!(Kind::PushButton { default: kani::any(), pressed: kani::any() }.prepares(style), Prepares::Nothing);
+    assert_eq!(Kind::PushButton { default: kani::any() }.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::TextStatic.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::FrameStatic.prepares(style), Prepares::Nothing);
 }
@@ -236,19 +221,4 @@ fn user_caret_blinks_later() {
 fn user_caret_blink_message() {
     let [message, wparam, lparam]: [u32; 3] = kani::any();
     assert_eq!(super::caret::blinks(message, wparam, lparam), (message, wparam, lparam) == (0x0118, 0xFFFF, 0x8000_0118));
-}
-
-/// クラスのブラシは、表の番号 + 1 だけが番号と GetSysColor の表の色になり、0 と他の値はブラシのハンドル。任意の u32。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_class_brush_numbers() {
-    use crate::win::user32::syscolor::{SYSTEM_COLORS, numbered};
-    let brush: u32 = kani::any();
-    match numbered(brush) {
-        Some((index, color)) => {
-            assert_eq!(u32::from(index) + 1, brush);
-            assert_eq!(u32::from_le_bytes([color.red, color.green, color.blue, 0]), SYSTEM_COLORS[usize::from(index)] & 0x00FF_FFFF);
-        }
-        None => assert!(brush == 0 || brush as usize > SYSTEM_COLORS.len()),
-    }
 }

@@ -9,6 +9,7 @@
 //!   EM_SETSEL の ERROR_ACCESS_DENIED のままで、終わると 0。
 
 use crate::end::End;
+use crate::run::CodePage;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -76,7 +77,7 @@ pub(in crate::win::user32) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, mess
         WM_KILLFOCUS => super::caret::discard(ctx, edit)?,
         _ => {}
     }
-    let in_combo = matches!(super::repaint::control(ctx.dll(), edit)?.1.kind, Kind::Edit { in_combo: true, .. });
+    let in_combo = matches!(super::paint::control(ctx.dll(), edit)?.1.kind, Kind::Edit { in_combo: true, .. });
     let step = match message {
         WM_SETFOCUS => notice(ctx.dll(), edit, EN_SETFOCUS)?,
         WM_KILLFOCUS if !in_combo => notice(ctx.dll(), edit, EN_KILLFOCUS)?,
@@ -90,16 +91,18 @@ pub(in crate::win::user32) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, mess
     seq::run(ctx, thread, vec![step], Done::Value(0))
 }
 
-/// Edit `edit` の WM_IME_SETCONTEXT: 入力文脈を得るとき、自分に伏せ字の文字を問う。
+/// Edit `edit` の WM_IME_SETCONTEXT: 入力文脈を得るとき、日本語の IME のある Windows (guest/dlgfocus.ja-golden) では自分に伏せ字の
+/// 文字を問い、IME の無い Windows (guest/dlgfocus.golden) では問わない。
 ///
 /// # 契約
 /// - 拒む: 送れなければ `End`
-/// - 後: `active` なら自分へ EM_GETPASSWORDCHAR を送って 0、他は 0 @test(sake::guests dlgfocus::the_default_host_matches_windows)
+/// - 後: 日本語の Windows で `active` なら自分へ EM_GETPASSWORDCHAR を送って 0、他は 0 @test(sake::guests dlgfocus::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送る途中で止まる
 pub(super) fn context(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, active: bool) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let steps = if active { vec![Step::Send(Send::values(edit, EM_GETPASSWORDCHAR, 0, 0))] } else { Vec::new() };
+    let asks = active && ctx.core().code_page == CodePage::Japanese;
+    let steps = if asks { vec![Step::Send(Send::values(edit, EM_GETPASSWORDCHAR, 0, 0))] } else { Vec::new() };
     seq::run(ctx, thread, steps, Done::Value(0))
 }
 

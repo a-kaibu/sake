@@ -340,6 +340,15 @@ pub(in crate::win::gdi32) const fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -
     Ok(Reply::Return(TRUE))
 }
 
+/// クラスのブラシ (WNDCLASS の hbrBackground の 0 でない値)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ClassBrush {
+    /// ブラシのハンドル。
+    Handle(u32),
+    /// システムの色の番号 + 1 の表す色 (COLORREF)。
+    Color(u32),
+}
+
 /// DefWindowProcA の WM_ERASEBKGND: クラスのブラシ `brush` で、DC `dc` のクライアントの全体 (`width` × `height`、論理の
 /// 座標の左上から) を塗る (PATCOPY。FillRect と同じ)。
 ///
@@ -350,11 +359,15 @@ pub(in crate::win::gdi32) const fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -
 /// - 失敗: 変えうる ctx — `fill` に従う
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32, i32, i32) -> Result<(), End>)]
-pub(crate) fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: u32, width: i32, height: i32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, ClassBrush, i32, i32) -> Result<(), End>)]
+pub(crate) fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: ClassBrush, width: i32, height: i32) -> Result<(), End> {
     const API: &str = "DefWindowProcA";
     let target = draw_target(ctx, API, dc)?;
-    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;
+    let brush = match brush {
+        ClassBrush::Handle(brush) => ctx.dll().brush(Hgdi(brush)),
+        ClassBrush::Color(color) => crate::win::gdi32::surface::Rgb::from_colorref(color).map(Brush::Solid),
+    }
+    .ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;
     let (x0, y0) = target.dc.device(0, 0);
     let (x1, y1) = target.dc.device(width, height);
     fill(ctx, API, &target, Area { left: x0, top: y0, right: x1, bottom: y1 }, brush, PATCOPY)

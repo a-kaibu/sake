@@ -23,7 +23,7 @@ prop_compose! {
 }
 
 prop_compose! {
-    fn any_block()(kind in 0usize..4, stage in 0usize..2, words: [u32; 12]) -> Block {
+    fn any_block()(kind in 0usize..4, stage in 0usize..2, words: [u32; 12], call: [u32; 7]) -> Block {
         let [record, context, current, nested, dispatcher, target, first, second, next, handler, establisher, origin] = words;
         Block {
             kind: KINDS.get(kind).copied().unwrap_or(Kind::Exception),
@@ -32,6 +32,7 @@ prop_compose! {
             pointers: [first, second],
             frame: [next, handler, establisher],
             origin,
+            call,
         }
     }
 }

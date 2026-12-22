@@ -19,7 +19,6 @@ use super::control::WM_GETDLGCODE;
 use super::input::{WM_LBUTTONUP, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
 use super::retrieve::{HTCLIENT, MA_ACTIVATE, WM_MOUSEACTIVATE, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
 use super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
-use super::control::repaint::{WM_CTLCOLORBTN, WM_CTLCOLORDLG, WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC};
 use super::{Hwnd, Point, Rect, WM_TIMER};
 use crate::end::End;
 use crate::win::api::{FALSE, TRUE, unsupported};
@@ -27,6 +26,16 @@ use crate::win::callback::{Arg, Then};
 use crate::win::error::WinError;
 use crate::win::{Reply, access_violation, state};
 
+/// WM_CTLCOLORMSGBOX。
+const WM_CTLCOLORMSGBOX: u32 = 0x0132;
+/// WM_CTLCOLOREDIT。
+pub(super) const WM_CTLCOLOREDIT: u32 = 0x0133;
+/// WM_CTLCOLORLISTBOX。
+const WM_CTLCOLORLISTBOX: u32 = 0x0134;
+/// WM_CTLCOLORBTN。
+pub(super) const WM_CTLCOLORBTN: u32 = 0x0135;
+/// WM_CTLCOLORSTATIC。
+pub(super) const WM_CTLCOLORSTATIC: u32 = 0x0138;
 /// WM_ERASEBKGND。
 pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 /// WM_GETICON・WM_SETICON と ICON_SMALL・ICON_BIG・ICON_SMALL2。
@@ -70,6 +79,8 @@ const MOUSE: core::ops::RangeInclusive<u32> = 0x0200..=0x0209;
 const WM_RBUTTONUP: u32 = 0x0205;
 /// WM_MOUSEWHEEL。
 const WM_MOUSEWHEEL: u32 = 0x020A;
+/// 動画の再生の終わりか中断の知らせ (winmm の MCI_NOTIFY、guest/mcistop.golden)。
+const MM_MCINOTIFY: u32 = 0x03B9;
 /// MM_WOM_OPEN から MM_WOM_DONE (CALLBACK_WINDOW の音の通知。既定の処理は何もしない)。
 const MM_WOM: core::ops::RangeInclusive<u32> = 0x03BB..=0x03BD;
 /// HTNOWHERE。
@@ -339,25 +350,20 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             }
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
         }
+        super::across::WM_SYNCPAINT => super::across::sync_paint(ctx, handle, wparam),
         WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam),
-        // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
-        WM_ERASEBKGND => {
-            let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
-            if background == 0 {
-                return Ok(Reply::Return(0));
-            }
-            let (width, height) = client_rect.size();
-            super::needs::erase_background(ctx, wparam, background, width.cast_signed(), height.cast_signed())?;
-            Ok(Reply::Return(TRUE))
+        WM_CTLCOLORMSGBOX | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN | super::dialog::own_class::WM_CTLCOLORDLG | WM_CTLCOLORSTATIC => {
+            super::dialog::own_class::color_brush(ctx, message, wparam).map(Reply::Return).ok_or(unsupported(API, User32Case::OtherLowMessage))
         }
-        // BeginPaint と EndPaint と同じ: 消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
+        WM_ERASEBKGND => erase_client(ctx, atom, wparam, client_rect.size()),
+        // BeginPaint と EndPaint と同じ: 枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
             let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("描くウィンドウが無い"))?;
             if core::mem::take(&mut window.unframed) {
                 let update = window.update.clone();
                 let region = super::exposure::frame_region(ctx, handle, &update)?;
-                steps.push(super::exposure::frame_step(handle, region));
+                steps.push(super::child::frame_step(handle, region));
             }
             if erase {
                 steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }));
@@ -374,11 +380,6 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
                 return Err(unsupported(API, User32Case::NcHitTestOnFrame));
             }
             Ok(Reply::Return(HTNOWHERE))
-        }
-        WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN | WM_CTLCOLORDLG | WM_CTLCOLORSTATIC => {
-            let (text, back) = super::control::repaint::colors(message).ok_or(unsupported(API, User32Case::OtherLowMessage))?;
-            let brush = super::needs::color_dc(ctx, wparam, text, back).ok_or(unsupported(API, User32Case::ControlColorDc))?;
-            Ok(Reply::Return(brush))
         }
         // 何も送らない (Windows 実機 guest/dialog.golden・dxmenu.golden)。
         WM_CHANGEUISTATE if wparam == UIS_INITIALIZE && lparam == 0 => Ok(Reply::Return(0)),
@@ -407,10 +408,31 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
         | super::child::WM_PARENTNOTIFY | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
         | super::family::WM_CANCELMODE | super::family::WM_ENABLE | WM_GETDLGCODE | super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM | WM_LBUTTONUP => Ok(Reply::Return(0)),
-        message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
+        message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) || message == MM_MCINOTIFY => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
         _ => Err(unsupported(API, User32Case::OtherLowMessage)),
     }
+}
+
+/// WM_ERASEBKGND の既定の処理: クラス `atom` のブラシがあれば DC `dc` でクライアントの全体 (幅と高さ) を塗って 1、無ければ何もせず 0
+/// (Windows 実機 guest/showframed.golden・gui.golden)。システムの色の番号 + 1 のブラシはその色で塗る (guest/othershow.golden の pixel.inside)。
+///
+/// # 契約
+/// - 拒む: 塗れないブラシか DC なら `End`
+/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 塗る途中で止まる
+///
+/// 篩型で絞らない: 番号と大きさはどの値でも (表を引いて塗るだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u16, u32, (u32, u32)) -> Result<Reply, End>)]
+fn erase_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height): (u32, u32)) -> Result<Reply, End> {
+    let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
+    if background == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let brush = super::syscolor::class_brush(background);
+    super::needs::erase_background(ctx, dc, brush, width.cast_signed(), height.cast_signed())?;
+    Ok(Reply::Return(TRUE))
 }
 
 /// WM_IME_SETCONTEXT の既定の処理: WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0

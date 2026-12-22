@@ -1,14 +1,30 @@
 //! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
+use kome::IoOutcome;
+
 use crate::end::End;
+use crate::host::HostPath;
+use crate::win::kernel32::file::{Started, Unstarted, Writers};
+use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::surface::Region;
 
 use super::{Hwnd, User};
 
-/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system`。
+/// ウィンドウ `hwnd` の DC の描ける範囲: 子は `system` のうち見えている所 ([`User::child_area`])、他は `system` のまま。
+///
+/// # 契約
+/// - 後: 子なら `system` と見えている所の重なり、他は `system` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+fn drawable(user: &User, hwnd: Hwnd, system: Region) -> Region {
+    match user.child_area(hwnd) {
+        Some(area) => system.intersect(area),
+        None => system,
+    }
+}
+
+/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system` ([`drawable`] で子の見える所に狭める)。
 ///
 /// # 契約
 /// - 拒む: DC を作れなければ `Limit(Objects)`
@@ -16,6 +32,7 @@ use super::{Hwnd, User};
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Hgdi, End> {
+    let system = drawable(ctx.dll(), hwnd, system);
     let (win, _) = ctx.whole();
     win.gdi32.window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
 }
@@ -104,14 +121,15 @@ pub(super) fn lent_region(ctx: &mut Ctx<'_, '_, User>, region: Region) -> Result
     win.gdi32.insert(crate::win::gdi32::Object::Region(region)).ok_or(End::Limit(kome::Resource::Objects))
 }
 
-/// ウィンドウの DC の描ける範囲を `system` にする。
+/// ウィンドウ `hwnd` の DC の描ける範囲を `system` にする ([`drawable`] で子の見える所に狭める)。
 ///
 /// # 契約
 /// - 拒む: そういう DC が無ければ内部の不変条件の違反
 /// - 後: DC の描ける範囲が `system` @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
-pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, system: Region) -> Result<(), End> {
+pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, system: Region) -> Result<(), End> {
+    let system = drawable(ctx.dll(), hwnd, system);
     let (win, _) = ctx.whole();
     win.gdi32.dc_state_mut(dc).ok_or(crate::win::state("ウィンドウの DC が無い"))?.system = Some(system);
     Ok(())
@@ -178,11 +196,10 @@ pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::
 /// - 失敗: 変えうる ctx — [`crate::win::gdi32::erase_background`] に従う
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, i32, i32) -> Result<(), End>)]
-pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: u32, width: i32, height: i32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, crate::win::gdi32::ClassBrush, i32, i32) -> Result<(), End>)]
+pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: crate::win::gdi32::ClassBrush, width: i32, height: i32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    let brush = super::syscolor::numbered(brush).map_or(brush, |(index, color)| win.gdi32.system_brush(index, color).0);
     crate::win::gdi32::erase_background(&mut Ctx::new(win, env, at), dc, brush, width, height)
 }
 
@@ -338,55 +355,56 @@ pub(super) fn stream_contents(ctx: &mut Ctx<'_, '_, User>, api: &'static str, st
     crate::win::kernel32::global::block_contents(&Ctx::new(win, env, at), api, memory).map(Some)
 }
 
-/// ウィンドウ `hwnd` へ描く、フォント `font` (0 なら作ったときのフォント) を選んだ DC を gdi32 に作る。描ける範囲は `system`。
+/// システムの色の番号 `index` のブラシのハンドル。
 ///
 /// # 契約
-/// - 拒む: DC を作れなければ `Limit(Objects)`
-/// - 後: 新しいウィンドウの DC @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: 番号ごとに同じ、DeleteObject で消えないブラシ @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 ///
-/// 篩型で絞らない: フォントのハンドルはどの値でも (選ぶだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Region, u32) -> Result<Hgdi, End>)]
-pub(super) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region, font: u32) -> Result<Hgdi, End> {
-    let dc = window_dc(ctx, hwnd, system)?;
+/// 篩型で絞らない: 番号はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u8) -> u32)]
+pub(super) fn system_brush(ctx: &mut Ctx<'_, '_, User>, index: u8) -> u32 {
+    let color = crate::win::gdi32::surface::Rgb::from_colorref(super::syscolor::system_color(index)).unwrap_or(crate::win::gdi32::surface::Rgb { red: 0, green: 0, blue: 0 });
     let (win, _) = ctx.whole();
-    if font != 0 {
-        win.gdi32.dc_state_mut(dc).ok_or(crate::win::state("ウィンドウの DC が無い"))?.font = Hgdi(font);
-    }
-    Ok(dc)
+    win.gdi32.system_brush(index, color).0
 }
 
-/// WM_CTLCOLOR* の既定の処理: DC `dc` の文字と背景の色を替え、背景のシステムの色の消えないブラシを返す。
+/// DC `dc` に WM_SETFONT のフォント `font` を選ぶ (0 は選ばない)。
+///
+/// # 契約
+/// - 後: `font` が 0 でなければ DC のフォントが `font` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32))]
+pub(super) fn select_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) {
+    let (win, _) = ctx.whole();
+    win.gdi32.control_font(dc, font);
+}
+
+/// DC `dc` の文字の色と背景の色 (COLORREF)。
 ///
 /// # 契約
 /// - 拒む: DC でなければ `None`
-/// - 後: 文字の色が `text`、背景の色が `back` で、`back` のブラシのハンドル @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
+/// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, super::syscolor::Color, super::syscolor::Color) -> Option<u32>)]
-pub(super) fn color_dc(ctx: &mut Ctx<'_, '_, User>, dc: u32, text: super::syscolor::Color, back: super::syscolor::Color) -> Option<u32> {
-    use super::syscolor::rgb;
-    let (win, _) = ctx.whole();
-    let state = win.gdi32.dc_state_mut(Hgdi(dc))?;
-    state.attributes.text = rgb(text).colorref();
-    state.attributes.background = rgb(back).colorref();
-    Some(win.gdi32.system_brush(back.index(), rgb(back)).0)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<(u32, u32)>)]
+pub(super) fn dc_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(u32, u32)> {
+    ctx.view().gdi32.control_colors(dc)
 }
 
-/// DC `dc` の色と、WM_CTLCOLOR* の答えのブラシ `brush` が、既定の処理 ([`color_dc`]) の置くもののままか。
+/// DC `dc` の文字の色と背景の色を替える (COLORREF)。DC でなければ何もしない。
 ///
 /// # 契約
-/// - 拒む: DC が無ければ偽
-/// - 後: 文字の色が `text`、背景の色が `back`、`brush` がその背景の色の消えないブラシなら真 @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: DC の文字の色が `text`、背景の色が `background` @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
-#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, Hgdi, super::syscolor::Color, super::syscolor::Color) -> bool)]
-pub(super) fn default_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, brush: Hgdi, text: super::syscolor::Color, back: super::syscolor::Color) -> bool {
-    use super::syscolor::rgb;
+///
+/// 篩型で絞らない: 色はどの値でも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32, u32))]
+pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: u32, background: u32) {
     let (win, _) = ctx.whole();
-    let expected = win.gdi32.system_brush(back.index(), rgb(back));
-    win.gdi32.dc_state_mut(dc).is_some_and(|state| state.attributes.text == rgb(text).colorref() && state.attributes.background == rgb(back).colorref()) && brush == expected
+    win.gdi32.set_control_colors(dc, text, background);
 }
 
 /// DC `dc` の選んだフォントでの、文字列の寸法 ([`crate::win::gdi32::look::text_size`])。
@@ -428,4 +446,55 @@ pub(super) fn draw_look(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, ops: &[crate::win
 #[flux_rs::spec(fn(&[u8], &[u8], crate::run::CodePage) -> Option<core::cmp::Ordering>)]
 pub(super) fn text_order(first: &[u8], second: &[u8], code_page: crate::run::CodePage) -> Option<core::cmp::Ordering> {
     crate::win::kernel32::sortkey::text_order(first, second, code_page)
+}
+
+/// カーソルのファイルの名前の引数 `name` (既定の ANSI コードページ) を、kernel32 の今のディレクトリから記憶域の道筋にする。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
+/// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<HostPath, crate::win::Reply>, End>)]
+pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<HostPath, crate::win::Reply>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    match crate::win::kernel32::folders::read_path_in(&mut Ctx::new(win, env, at), api, name, Chars::Ansi)? {
+        Named::Path(path) => Ok(Ok(path)),
+        Named::Raise(reply) => Ok(Err(reply)),
+        Named::Fail(_) => Err(crate::win::api::unsupported(api, crate::win::cases::User32Case::UnmeasuredCursorFileName)),
+    }
+}
+
+/// 道筋 `path` のカーソルのファイル全体の読み込みを始める (kernel32 の [`read_whole`](crate::win::kernel32::file::read_whole))。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_whole` の拒むものなら `End`
+/// - 後: kernel32 の `read_whole` の答え @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 開いた後で止まる
+///
+/// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
+pub(super) fn read_cursor_file(ctx: &mut Ctx<'_, '_, User>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::kernel32::file::read_whole::<User>(&mut Ctx::new(win, env, at), path, Writers::Refused)
+}
+
+/// 全体を読んだカーソルのファイルの要求の終端から読んだバイト (kernel32 の
+/// [`whole_bytes`](crate::win::kernel32::file::whole_bytes))。
+///
+/// # 契約
+/// - 拒む: kernel32 の `whole_bytes` の拒むものなら `End`
+/// - 後: kernel32 の `whole_bytes` の答え (`expected` はファイルの表の長さ) @test(sake::guests curfile::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
+#[flux_rs::spec(fn(IoOutcome, u64, &[u8]) -> Result<Option<&[u8]>, End>)]
+pub(super) fn whole_cursor_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
+    crate::win::kernel32::file::whole_bytes(outcome, expected, data)
 }

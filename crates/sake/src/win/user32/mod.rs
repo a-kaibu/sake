@@ -12,6 +12,7 @@
 
 pub mod cases;
 mod accesskeys;
+mod across;
 pub mod api;
 mod class;
 mod defproc;
@@ -27,6 +28,7 @@ pub(crate) mod place;
 pub(crate) mod display;
 pub(super) mod desktop;
 pub(crate) mod cursor;
+pub(crate) mod curfile;
 pub(crate) mod icons;
 pub(crate) mod rescursor;
 pub(super) mod bitmap;
@@ -64,10 +66,13 @@ pub(crate) mod control;
 pub(crate) mod family;
 mod create;
 mod destroy;
-pub mod child;
 mod exposure;
 mod moving;
+pub(in crate::win) mod screen;
+pub mod child;
 mod form;
+mod canvas;
+mod shared;
 mod usage;
 mod message;
 mod postable;
@@ -76,6 +81,7 @@ mod timers;
 mod title_icons;
 pub(in crate::win) mod page;
 pub use self::timers::Timer;
+mod uncover;
 pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 
@@ -195,10 +201,10 @@ pub struct Window {
     pub unerased: bool,
     /// 次の WM_PAINT の処理が WM_ERASEBKGND の前に WM_NCPAINT を送るか (見せたダイアログや見える親の中で見せたゲストの子。Windows 実機 guest/dlgstart.golden・childseen.golden)。
     pub unframed: bool,
-    /// クライアントの面の画素 (32 ビット、上から下への行)。最初に描くまでは空。
-    pub surface: Vec<u8>,
+    /// 面。書くのは [`User::draw`] だけ。
+    pub canvas: canvas::Canvas,
     /// 前にホストへ見せてから面へ描いたか。
-    pub drawn: bool,
+    pub drawn: canvas::Drawn,
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
@@ -254,6 +260,9 @@ pub struct Local {
     /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
     pub caption_icons_loaded: bool,
+    /// プロセスで、作成の中で子を持ったウィンドウを一度でも作り終えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
+    /// guest/createend.golden)。
+    pub parent_created: bool,
     /// 登録したクラス (システムのクラスも、手続きの入口がプロセスの境界にあるのでプロセスごと)。アトムから
     /// (guest/childclass.golden)。
     pub classes: BTreeMap<u16, Class>,
@@ -272,7 +281,7 @@ pub struct User {
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
     pub queues: Queues,
-    /// MsgWaitForMultipleObjects で待っているスレッドの続き ([`msgwait`])。
+    /// MsgWaitForMultipleObjects か WaitMessage で待っているスレッドの続き ([`msgwait`])。
     pub msgwaits: BTreeMap<ThreadId, msgwait::MsgWait>,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
     pub sending: BTreeMap<ThreadId, sent::Sending>,
@@ -349,19 +358,6 @@ impl User {
             Family::Child { parent, .. } => Some(parent),
             Family::Top | Family::Owned { .. } => None,
         }
-    }
-
-    /// ウィンドウ `hwnd` の一番上の親 (子でなければ自分)。
-    ///
-    /// # 契約
-    /// - 後: 親を辿った、親の無いウィンドウ @test(sake::guests dxmenu::the_default_host_matches_windows)
-    #[must_use]
-    pub(in crate::win) fn root_of(&self, hwnd: Hwnd) -> Hwnd {
-        let mut root = hwnd;
-        while let Some(parent) = self.parent_of(root) {
-            root = parent;
-        }
-        root
     }
 
     /// 次のアトム。尽きたら `None`。
@@ -515,7 +511,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 41] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -528,8 +524,10 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
     &charprev::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
+    &dialog::message::APIS,
     &family::APIS,
     &cursor::APIS,
+    &curfile::APIS,
     &desktop::APIS,
     &display::APIS,
     &enumerate::APIS,

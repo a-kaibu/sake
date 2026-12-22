@@ -115,7 +115,7 @@ pub(crate) fn unhandled_cancel_mode(repo: &mut Repo) {
 
 /// 自己試験: DefDlgProcA の既定の処理が WM_INITDIALOG を扱わなくなる。
 pub(crate) fn unhandled_init_dialog(repo: &mut Repo) {
-    repo.edit(DIALOG_RS, |text| text.replace("        control::WM_SETFONT | WM_INITDIALOG | super::child::WM_PARENTNOTIFY => Ok(Reply::Return(0)),", "        control::WM_SETFONT | super::child::WM_PARENTNOTIFY => Ok(Reply::Return(0)),"));
+    repo.edit(DIALOG_RS, |text| text.replace("control::WM_SETFONT | WM_INITDIALOG | ", "control::WM_SETFONT | "));
 }
 
 /// 自己試験: DefWindowProcA が 0x0090 を扱わなくなる。

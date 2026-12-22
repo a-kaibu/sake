@@ -140,34 +140,10 @@ pub(super) fn standing(user: &User, hwnd: Hwnd, after: u32, flags: u32, since: O
     Ok(WindowPos { hwnd, after, rect: seq::position(told(user, window.family, window.window)?), flags })
 }
 
-/// ウィンドウ `hwnd` の長方形を `rect` に、クライアントの長方形を `client` に替え、子孫を、クライアントの左上が動いただけ動かす。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 子孫の長方形は、親のクライアントの左上からの位置と大きさを変えない (guest/topmove.golden) @test(sake::guests topmove::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&mut User, Hwnd, Rect, Rect) -> Result<(), End>)]
-pub(super) fn relocate(user: &mut User, hwnd: Hwnd, rect: Rect, client: Rect) -> Result<(), End> {
-    let window = user.windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
-    let (dx, dy) = (client.left.wrapping_sub(window.client.left), client.top.wrapping_sub(window.client.top));
-    window.window = rect;
-    window.client = client;
-    if (dx, dy) != (0, 0) {
-        for inner in super::family::descendants(user, hwnd) {
-            if let Some(window) = user.windows.get_mut(&inner) {
-                window.window = window.window.wrapped(dx, dy);
-                window.client = window.client.wrapped(dx, dy);
-            }
-        }
-    }
-    Ok(())
-}
-
 /// ウィンドウ `hwnd` を、大きさを変えずに [`super::User::placing`] の長方形へ動かす。
 ///
 /// # 契約
-/// - 拒む: 移す先かウィンドウが無ければ内部の不変条件の違反
+/// - 拒む: 移す先かウィンドウが無いか、動かした座標が 32 ビットを超えれば内部の不変条件の違反
 /// - 後: ウィンドウとクライアントと子孫が同じだけ動き、移す先を忘れる @test(sake::guests childmove::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — 移す先を取り出した後でウィンドウが無いと分かる
@@ -176,7 +152,7 @@ pub(super) fn slide(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     let rect = user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
     let window = user.window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;
     let client = window.client.wrapped(rect.left.wrapping_sub(window.window.left), rect.top.wrapping_sub(window.window.top));
-    relocate(user, hwnd, rect, client)
+    user.place(hwnd, rect, client).ok_or(state("動かす先が 32 ビットを超えた"))
 }
 
 /// MoveWindow の移す先 `given` (x、y、cx、cy) の、画面の座標の長方形。
@@ -253,11 +229,11 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
         steps.push(Step::Effect(Effect::Slide(handle)));
     }
     if let Some(parent) = shown_parent {
-        steps.extend([Step::Effect(Effect::Resized { hwnd: handle, old }), super::exposure::erase_step(parent)]);
+        steps.extend([Step::Effect(Effect::Resized { hwnd: handle, old }), super::child::erase(parent)]);
     }
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags, since: Some(client) }, Check::Nothing));
     if shown_parent.is_some() {
-        steps.push(Step::Effect(Effect::Present(ctx.dll().root_of(handle))));
+        steps.push(Step::Effect(Effect::Present(handle)));
     }
     if listed {
         steps.extend(super::caption::ask_icons(ctx.dll_mut(), handle));

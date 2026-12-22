@@ -58,6 +58,15 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
         super::control::remove::remove(ctx, control)?;
         return Ok(Reply::Return(done));
     }
+    if let Some((parent, id)) = super::control::remove::notifying(ctx.dll(), Hwnd(hwnd)) {
+        if super::control::own_control(ctx, Hwnd(hwnd))?.is_none_or(|control| super::control::hide::quiet_child(ctx.dll(), control).is_none()) {
+            return Err(unsupported(API, User32Case::DestroyBusyChild));
+        }
+        if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
+            window.life = Life::Destroying;
+        }
+        return send(ctx, parent, super::child::WM_PARENTNOTIFY, Arg::Value(super::child::notify(WM_DESTROY, id)), Arg::Value(hwnd), Then::Destroy { hwnd: Hwnd(hwnd), step: DestroyStep::ParentNotify, done });
+    }
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.life = Life::Destroying;
     }
@@ -96,7 +105,7 @@ pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: 
             super::needs::release_props(ctx, &window.props);
             nc_destroy_next(ctx, hwnd, done)
         }
-        DestroyStep::NcDestroy => {
+        DestroyStep::NcDestroy | DestroyStep::ParentNotify => {
             let window = ctx.dll_mut().forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
             super::needs::release_props(ctx, &window.props);
             match (window.life, super::family::owner(window.family)) {
@@ -226,7 +235,7 @@ pub(super) const fn nc_destroy_target(hwnd: Hwnd, leaf: Option<Hwnd>) -> (Hwnd, 
 /// (Windows 実機の DestroyWindow と SetWindowPos の SWP_HIDEWINDOW、guest/showagain.golden・guest/swphide.golden)。
 ///
 /// # 契約
-/// - 後: WM_WINDOWPOSCHANGING (位置 0、旗 0x97)・隠す・WM_WINDOWPOSCHANGED (今の位置と大きさ、旗 0x20001897、持ち主つきなら 0x1897) の 3 段 @test(sake::guests swphide::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows)
+/// - 後: WM_WINDOWPOSCHANGING (位置 0、旗 0x97)・隠す・WM_WINDOWPOSCHANGED (今の位置と大きさ、旗は持ち主の無いウィンドウなら 0x20001897、持ち主つき (`owned`) なら 0x1897) の 3 段 @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests swphide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd, Rect, bool) -> [super::seq::Step; 3])]
@@ -246,7 +255,7 @@ pub(super) fn hiding_steps(hwnd: Hwnd, rect: Rect, owned: bool) -> [super::seq::
 pub(super) const SWP_HIDE: u32 = 0x0097;
 /// 隠した後の WM_WINDOWPOSCHANGED の旗 (Windows 実機。EndDialog も同じ、guest/dxmenu.golden)。
 pub(super) const SWP_HIDDEN: u32 = 0x2000_1897;
-/// 持ち主つきのウィンドウを隠した後の WM_WINDOWPOSCHANGED の旗 (Windows 実機 guest/ownedform.golden の destroy.form)。
+/// 持ち主つきのウィンドウを隠した後の WM_WINDOWPOSCHANGED の旗 (0x20000000 が立たない。Windows 実機 guest/ownedform.golden の destroy.form)。
 const SWP_HIDDEN_OWNED: u32 = 0x0000_1897;
 
 /// ウィンドウを壊す前に隠す段 (Windows 実機: 見えれば隠してから、活性なら非活性にする。隠れた活性のウィンドウは

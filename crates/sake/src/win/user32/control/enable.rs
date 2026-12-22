@@ -12,7 +12,7 @@ use crate::win::user32::seq::{self, Done, Effect, Step};
 use crate::win::user32::{Hwnd, User, family};
 use crate::win::{Reply, state};
 
-use super::{Kind, repaint};
+use super::{Kind, paint};
 
 /// 種類 `kind` のコントロール `hwnd` の WM_ENABLE (`enabled` は使えるようになったか)。
 ///
@@ -35,7 +35,7 @@ pub(super) fn changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: &Kind, enab
             steps.extend([Step::Effect(Effect::Invalidate(hwnd)), Step::Effect(Effect::Invalidate(edit))]);
         }
     } else if shown {
-        steps = repaint::redraw_steps(ctx.dll(), hwnd)?;
+        steps = paint::repaint_steps(ctx.dll(), hwnd)?;
         steps.extend(steps.clone());
     }
     let thread = ctx.thread();

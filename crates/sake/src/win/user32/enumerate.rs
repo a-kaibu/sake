@@ -193,7 +193,7 @@ fn find_window_ex_a(ctx: &mut Ctx<'_, '_, User>, (parent, after, class_name, win
             None => true,
             Some(wanted) => {
                 // Edit は文字を自分で持つので、文字を持つ Edit の題 (ウィンドウの名前) は測っていない。
-                if super::control::edit::edits_text(&child.role) && !child.text.is_empty() {
+                if super::control::edits_text(&child.role) && !child.text.is_empty() {
                     return Err(unsupported(FIND, User32Case::FindEditTitle));
                 }
                 folded_title(&child.text, code_page).ok_or(unsupported(FIND, User32Case::FindTitleNonAsciiIn1252))? == *wanted

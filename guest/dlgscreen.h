@@ -14,8 +14,6 @@ IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT HDC WINAPI GetDC(HWND hwnd);
 IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
 
-#define MOST_WIDE 700
-#define MOST_HIGH 500
 
 static void screen_rect(const char *name, HWND hwnd) {
     RECT r;
@@ -48,9 +46,29 @@ static void position(const WINDOWPOS *pos) {
     put_hex((DWORD)(pos->insert_after != NULL));
 }
 
+/* 二つの行 `a` と `b` の、上の 8 ビットを除いた画素が同じか。 */
+static int same_row(const DWORD *a, const DWORD *b, DWORD wide) {
+    DWORD differs = 0, left = wide;
+    const DWORD *from = a, *to = b;
+    unsigned char equal;
+    __asm__("repe cmpsl\n\tsete %0" : "=q"(equal), "+S"(from), "+D"(to), "+c"(left) : : "cc", "memory");
+    if (equal) {
+        return 1;
+    }
+    for (; wide >= 8; wide -= 8, a += 8, b += 8) {
+        differs = (a[0] ^ b[0]) | (a[1] ^ b[1]) | (a[2] ^ b[2]) | (a[3] ^ b[3]) | (a[4] ^ b[4]) | (a[5] ^ b[5]) | (a[6] ^ b[6]) | (a[7] ^ b[7]);
+        if ((differs & 0xFFFFFFu) != 0) {
+            return 0;
+        }
+    }
+    for (; wide != 0; wide--) {
+        differs |= *a++ ^ *b++;
+    }
+    return (differs & 0xFFFFFFu) == 0;
+}
+
 /* ダイアログ `dialog` のクライアントの画素。行ごとに「色*数」を並べ、前の行と同じ行は数だけにする。 */
 static void pixels(HWND dialog, const char *name) {
-    static DWORD last[MOST_WIDE];
     BITMAPINFO256 info;
     RECT client;
     DWORD *bits = NULL;
@@ -81,14 +99,9 @@ static void pixels(HWND dialog, const char *name) {
     put(",");
     put_hex(high);
     put("\r\n");
-    for (y = 0; y < high && wide <= MOST_WIDE; y++) {
+    for (y = 0; y < high; y++) {
         const DWORD *row = bits + y * wide;
-        DWORD differs = y == 0;
-        for (x = 0; x < wide; x++) {
-            differs |= (row[x] ^ last[x]) & 0xFFFFFFu;
-            last[x] = row[x];
-        }
-        if (differs == 0) {
+        if (y != 0 && same_row(row - wide, row, wide)) {
             same++;
             continue;
         }
@@ -99,13 +112,16 @@ static void pixels(HWND dialog, const char *name) {
         x = 0;
         while (x < wide) {
             DWORD color = row[x] & 0xFFFFFFu;
-            DWORD run = 0;
+            DWORD run, from = x;
             char text[32];
             int n = 0, k;
+            while (x + 4 <= wide && (((row[x] ^ color) | (row[x + 1] ^ color) | (row[x + 2] ^ color) | (row[x + 3] ^ color)) & 0xFFFFFFu) == 0) {
+                x += 4;
+            }
             while (x < wide && (row[x] & 0xFFFFFFu) == color) {
-                run++;
                 x++;
             }
+            run = x - from;
             text[n++] = ' ';
             for (k = 20; k >= 0; k -= 4) {
                 DWORD nibble = color >> k & 15u;

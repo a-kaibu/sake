@@ -21,7 +21,7 @@ use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::{Op, Smoothing};
 use crate::win::gdi32::surface::Area;
-use crate::win::user32::control::{Control, Kind, repaint};
+use crate::win::user32::control::{Control, Kind, paint};
 use crate::win::user32::seq::{self, Done, Effect, Step};
 use crate::win::user32::syscolor::{Color, rgb};
 use crate::win::user32::{Hwnd, Role, User, needs};
@@ -178,7 +178,7 @@ fn content(user: &User, hwnd: Hwnd) -> Result<(&[u8], bool), End> {
     let window = user.window(hwnd.0).ok_or(state("RICHEDIT が無い"))?;
     match &window.role {
         Role::Control(Control { kind: Kind::RichEdit { whole, .. }, .. }) => Ok((&window.text, *whole)),
-        Role::Control(_) | Role::Guest | Role::Dialog(_) => Err(state("RICHEDIT でない")),
+        Role::Control(_) | Role::Guest | Role::Dialog(_) | Role::Screen => Err(state("RICHEDIT でない")),
     }
 }
 
@@ -260,7 +260,7 @@ pub(super) fn append(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, undo: u32, addr: u
         Err(reply) => return Ok(reply),
     };
     let (text, whole) = content(ctx.dll(), hwnd)?;
-    let Kind::RichEdit { limit, .. } = repaint::control(ctx.dll(), hwnd)?.1.kind else { return Err(state("RICHEDIT でない")) };
+    let Kind::RichEdit { limit, .. } = paint::control(ctx.dll(), hwnd)?.1.kind else { return Err(state("RICHEDIT でない")) };
     let long = text.len().saturating_add(added.len()) > crate::guest::host_len(limit);
     let torn = lines(&added).iter().any(|line| line.text.iter().any(|byte| BREAK.contains(byte)));
     if torn || long || (whole && !added.is_empty()) {
@@ -356,7 +356,7 @@ pub(super) fn set_format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, range: u32, ad
 /// 篩型で絞らない: ウィンドウの番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<[u8; _], End>)]
 fn logfont(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<[u8; LOGFONT_LEN], End> {
-    let font = Hgdi(repaint::control(ctx.dll(), hwnd)?.1.font);
+    let font = Hgdi(paint::control(ctx.dll(), hwnd)?.1.font);
     needs::logfont(ctx, font).ok_or(unsupported(API, User32Case::UnmeasuredRichEditMessage))
 }
 
@@ -415,7 +415,7 @@ fn page(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Page, End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn with_page<T>(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, work: impl FnOnce(&mut Ctx<'_, '_, User>, Hgdi, Page) -> Result<T, End>) -> Result<T, End> {
-    let dc = repaint::canvas(ctx, hwnd)?;
+    let dc = paint::control_dc(ctx, hwnd, false)?;
     let page = page(ctx, hwnd, dc)?;
     let answer = work(ctx, dc, page)?;
     needs::discard_lent(ctx, dc);

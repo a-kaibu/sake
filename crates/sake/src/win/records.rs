@@ -7,8 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::kernel32::affinity::Placement;
-
+use crate::win::kernel32::affinity::Placement;
 use crate::win::kernel32::priority::Priority;
 
 /// 一つのスレッドの記録。スレッドが終わっても、ハンドルが残る間は終了コードを答える。
@@ -80,7 +79,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 前: `id` は [`Records::mint`] が渡した ID @caller
-    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、優先度 0、走らせる CPU は [`Placement::START`] @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、走らせる CPU は [`Placement::START`]、優先度 0 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)

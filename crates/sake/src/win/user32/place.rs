@@ -10,9 +10,6 @@
 //! 隠れたウィンドウの枠を変える SetWindowPos (SWP_FRAMECHANGED。113f の体験版。guest/sysmenuthick.golden) は SetMenu・
 //! DrawMenuBar と同じ列 ([`crate::win::user32::menu::set`]) を、渡した旗と他のアプリのウィンドウの後ろの窓で送る ([`frame_request`])。
 
-#[cfg(kani)]
-mod proofs;
-
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -45,7 +42,7 @@ const HWND_TOPMOST: u32 = (-1i32).cast_unsigned();
 /// 位置も大きさも活性も変えない旗 (SWP_NOSIZE・SWP_NOMOVE・SWP_NOACTIVATE)。
 const SWP_ORDER_ONLY: u32 = 0x0013;
 /// HWND_NOTOPMOST。
-const HWND_NOTOPMOST: u32 = (-2i32).cast_unsigned();
+pub(super) const HWND_NOTOPMOST: u32 = (-2i32).cast_unsigned();
 /// HWND_TOP。
 const HWND_TOP: u32 = 0;
 /// HWND_BOTTOM。
@@ -106,7 +103,7 @@ pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32) -> Opt
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、(見えない親の同じ親のコントロール同士の重ね順と枠を変える組の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
+/// - 拒む: 別のスレッドのウィンドウの [`super::across::set_window_pos`] の拒むもの、(見えない親の同じ親のコントロール同士の重ね順と枠を変える組の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
 /// - 後: 見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
@@ -119,7 +116,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     const API: &str = "SetWindowPos";
     let thread = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
     if thread != at.thread {
-        return Err(unsupported(API, User32Case::OtherThreadsWindow));
+        return super::across::set_window_pos(ctx, thread, Hwnd(hwnd), after, [x, y, cx, cy].map(u32::cast_signed), flags);
     }
     // 見えないダイアログの中のコントロールの重ね順だけを替える (Windows 実機 guest/richedit.golden の order)。
     if flags == super::control::order::REORDER_FLAGS
@@ -160,7 +157,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if window.visible || window.window == window.client {
         return Err(unsupported(API, User32Case::VisibleOrFrameless));
     }
-    if !ctx.dll().desktop.activation.focused() || ctx.dll().desktop.activation.active().is_some() {
+    if !ctx.dll().desktop.activation.other_app_front() {
         return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
     }
     let handle = Hwnd(hwnd);
@@ -502,7 +499,7 @@ fn move_shown(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Resu
 }
 
 /// WS_CHILD。
-const WS_CHILD: u32 = 0x4000_0000;
+pub(super) const WS_CHILD: u32 = 0x4000_0000;
 /// # 契約
 /// - 拒む: 無いウィンドウなら `End`
 /// - 後: 自分と親から上の全てが見えれば TRUE、他は FALSE @test(sake::guests dialog::the_default_host_matches_windows)

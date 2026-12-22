@@ -178,7 +178,7 @@ impl Font {
     }
 
     /// # 契約
-    /// - 後: lfWidth の符号付きの値 @test(sake::guests textsys::the_default_host_matches_windows)
+    /// - 後: lfWidth の符号付きの値 @test(sake::guests glyphwidths::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
@@ -667,7 +667,7 @@ pub enum Source {
     /// AddFontMemResourceEx (ハンドルで外す)。
     Memory,
     /// AddFontResourceEx のファイル (道筋で外す)。
-    File(crate::host::HostPath),
+    File(crate::host::FoldedPath),
 }
 
 /// 登録したフォント。

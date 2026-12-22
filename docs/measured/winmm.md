@@ -22,3 +22,18 @@
   0x107 で、どちらも位置は動かない。
 - mmioRead: 負の数は 0、NULL の番号は -1。mmioClose の NULL は 5。
 - mmioStringToFOURCCA: 4 文字に足りない所は空白、4 文字を超えた所は見ない。MMIO_TOUPPER は先頭の 4 文字を大文字にする。
+
+## 動画の再生 mciSendCommandA (guest/mcistop.golden・mcivideo.golden、808、2026-12-21、体験版 7766)
+
+- MCI_OPEN (種類 mpegvideo と名前): 番号は 1 で、閉じれば同じ番号をまた使う。無いファイルは MCIERR_FILE_NOT_FOUND (0x113) で番号も書く。知らない
+  種類は 0x107 で番号は 0。成功は 0。
+- 映すウィンドウ (クラス VideoRenderer、様式 0x50000000) は、別のスレッドの、渡したウィンドウの子。MCI_WINDOW で現れ、MCI_CLOSE で消える。
+  渡したウィンドウが見えていれば MCI_WINDOW が隠し、MCI_PLAY が見せる。枠と背景は、見せる間に WM_NCPAINT と WM_ERASEBKGND で描く。
+- 終われば MM_MCINOTIFY (1)、待つ間に MCI_STOP・MCI_PLAY・MCI_CLOSE が来れば MM_MCINOTIFY (4)。
+- MCI_CLOSE: 渡したウィンドウが見えていれば WM_ERASEBKGND が届く。親は活性とフォーカスを映すウィンドウへ失い
+  (WM_NCACTIVATE (0)・WM_ACTIVATE (0)・WM_ACTIVATEAPP (0)・WM_KILLFOCUS・WM_IME_SETCONTEXT (0))、並べ替えの WM_WINDOWPOSCHANGING の後で
+  取り戻す (WM_ACTIVATEAPP (1)・WM_NCACTIVATE・WM_ACTIVATE (1)・WM_IME_SETCONTEXT (1)・WM_SETFOCUS)。先に渡したウィンドウを隠していれば、
+  渡したウィンドウには何も届かず、親に届くものは同じ。
+- 親が見えないか前面でなければ、活性のやりとりは前面にいるアプリに左右される (sake は断る)。
+- CI の実機 (Windows Server 2025) は前面を取れない: 取り戻すときの WM_NCACTIVATE の wParam は 0 で、並べ替えの WM_WINDOWPOSCHANGED が届かない
+  (scripts/ci/windows-2025/mcivideo.diff)。他の順は同じ。

@@ -14,6 +14,12 @@ mod scenario;
 /// (Windows 実機の C:\Windows\Fonts と同じファイル、[`sake_testkit::machine_fonts`]) で動かす。
 #[cfg(test)]
 fn matches_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<(), String> {
+    steps_matching_windows(index, behavior).map(|_steps| ())
+}
+
+/// [`matches_windows`] を確かめ、ゲストの命令の数を返す。
+#[cfg(test)]
+fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<u64, String> {
     let guest = sake_testkit::GUESTS.get(index).ok_or("一覧に無いゲスト")?;
     let golden = guest.golden.ok_or("golden が無い")?;
     let name = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
@@ -22,13 +28,13 @@ fn matches_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<(
         // Windows 実機 (CI) と同じく、実行ファイルは記憶域の根 (sake の C:\) にある (guest/childproc.c は自分を子として起こす)。
         let beside = [(guest.file, guest.exe)];
         let code_page = if guest.codepage == Some(932) { sake::run::CodePage::Japanese } else { sake::run::CodePage::Western };
-        scenario::matches_windows_with_files(program, (golden, code_page), guest.stderr.unwrap_or_default(), guest.exit, behavior, &beside)
+        scenario::steps_matching_windows(program, (golden, code_page), guest.stderr.unwrap_or_default(), guest.exit, behavior, &beside)
     })
 }
 
 /// 機械のフォント (Windows 実機の C:\Windows\Fonts と同じファイル、[`sake_testkit::machine_fonts`]) を渡して `run` を動かす。
 #[cfg(test)]
-fn with_machine_fonts(run: impl FnOnce(&[sake::run::MachineFont<'_>]) -> Result<(), String>) -> Result<(), String> {
+fn with_machine_fonts<T>(run: impl FnOnce(&[sake::run::MachineFont<'_>]) -> Result<T, String>) -> Result<T, String> {
     let files = sake_testkit::machine_fonts()?;
     let fonts: Vec<sake::run::MachineFont<'_>> = files.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
     run(&fonts)
@@ -44,12 +50,12 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
     with_machine_fonts(|fonts| scenario::matches_windows(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest.exit, sake_host_fake::Behavior::default()))
 }
 
-/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
+/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    let tested = ["charlower", "charprev", "charupper", "dlgpitch", "dxfont", "exename", "expandenv", "fontfam", "fontfilew", "fontsa", "fontsubst", "fontw", "loadstr", "lonebyte", "mbcs", "nls", "oemchar", "pathgrid", "sfxrich", "sortkeyja", "stringsort", "stringtail", "uilang"];
     for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
-        assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
+        let compared = format!("matches_japanese_windows(\"{name}\")");
+        assert!(include_str!("guests.rs").contains(&compared), "{name} の ja-golden を比べる試験が無い");
     }
 }
 
@@ -117,6 +123,30 @@ fn fontsubst_matches_japanese_windows() {
 #[test]
 fn fontw_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontw"), Ok(()));
+}
+
+/// `guest/kanawidth.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn kanawidth_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("kanawidth"), Ok(()));
+}
+
+/// `guest/glyphbold.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn glyphbold_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("glyphbold"), Ok(()));
+}
+
+/// `guest/glyphdense.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn glyphdense_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("glyphdense"), Ok(()));
+}
+
+/// `guest/glyphsizes.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn glyphsizes_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("glyphsizes"), Ok(()));
 }
 
 /// `guest/charlower.c` は日本語版 Windows 実機 (932) と同じ。
@@ -191,6 +221,42 @@ fn uilang_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("uilang"), Ok(()));
 }
 
+/// `guest/outlinetm.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn outlinetm_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("outlinetm"), Ok(()));
+}
+
+/// `guest/enumfonts.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn enumfonts_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("enumfonts"), Ok(()));
+}
+
+/// `guest/childnest.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn childnest_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("childnest"), Ok(()));
+}
+
+/// `guest/dlgfocus.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dlgfocus_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dlgfocus"), Ok(()));
+}
+
+/// `guest/dlgheld.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dlgheld_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dlgheld"), Ok(()));
+}
+
+/// `guest/hidfocus.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn hidfocus_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("hidfocus"), Ok(()));
+}
+
 /// 振る舞いの性質試験がかつて落とした (縮めた) ホストの振る舞いと、そのときのゲスト (名前が `guest` で始まるゲスト)。
 #[cfg(test)]
 struct Regression {
@@ -255,6 +321,28 @@ fn earlier_failing_behaviors_match_windows() {
     }
 }
 
+/// 振る舞いの性質試験 (8 回動かす) を作るゲストの、一回の命令の数の上限。参照実行器は一命令に 0.2 マイクロ秒ほどかかり、
+/// CI の混んだランナーではその数倍になる。1700 万命令のゲストは、試験の上限 (.config/nextest.toml の 30 秒) をときどき超えた。
+#[cfg(test)]
+const MOST_STEPS: u64 = 10_000_000;
+
+/// 実機と同じに動いたゲストの命令の数 `ran` が、性質試験で繰り返せる数に収まる。超えるゲストは二つに分ける。
+#[cfg(test)]
+fn short_enough(ran: Result<u64, String>) -> Result<(), String> {
+    match ran? {
+        steps if steps <= MOST_STEPS => Ok(()),
+        steps => Err(format!("{steps} 命令は性質試験で繰り返すには多い (上限 {MOST_STEPS})。確かめる範囲を減らさずにゲストを分ける")),
+    }
+}
+
+/// 上限を一つ超えた数を拒み、上限と、実機と違ったという誤りはそのまま返す。
+#[test]
+fn a_guest_too_long_to_repeat_is_refused() {
+    assert_eq!(short_enough(Ok(MOST_STEPS)), Ok(()));
+    assert!(short_enough(Ok(MOST_STEPS + 1)).is_err());
+    assert_eq!(short_enough(Err("違う".to_owned())), Err("違う".to_owned()));
+}
+
 /// ゲストごとの試験のモジュール。振る舞いの性質試験は、guest/guests.toml の behaviors の通りに作る。
 #[cfg(test)]
 macro_rules! scenarios {
@@ -271,7 +359,7 @@ macro_rules! scenarios {
 
             #[test]
             fn the_default_host_matches_windows() {
-                assert_eq!(super::matches_windows($index, sake_host_fake::Behavior::default()), Ok(()));
+                assert_eq!(super::short_enough(super::steps_matching_windows($index, sake_host_fake::Behavior::default())), Ok(()));
             }
 
             proptest! {

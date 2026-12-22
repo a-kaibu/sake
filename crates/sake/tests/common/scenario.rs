@@ -45,6 +45,11 @@ pub fn matches_windows_with_stderr<'p>(program: impl Into<Program<'p>>, golden: 
 /// [`matches_windows_with_stderr`] を、記憶域に初めからファイル `files` (道筋と中身) を置いて確かめる (Windows 実機の実行ファイルの
 /// ディレクトリには実行ファイルがある)。
 pub fn matches_windows_with_files<'p>(program: impl Into<Program<'p>>, golden: impl Measured, stderr: &[u8], exit: u32, behavior: Behavior, files: &[(&str, &[u8])]) -> Result<(), String> {
+    steps_matching_windows(program, golden, stderr, exit, behavior, files).map(|_steps| ())
+}
+
+/// [`matches_windows_with_files`] を確かめ、ゲストの命令の数を返す。
+pub fn steps_matching_windows<'p>(program: impl Into<Program<'p>>, golden: impl Measured, stderr: &[u8], exit: u32, behavior: Behavior, files: &[(&str, &[u8])]) -> Result<u64, String> {
     let (golden, code_page) = golden.measured();
     let mut host = FakeHost::new(behavior);
     for (path, contents) in files {
@@ -70,5 +75,5 @@ pub fn matches_windows_with_files<'p>(program: impl Into<Program<'p>>, golden: i
     if host.open_files() != 0 {
         return Err("資源が残った".to_owned());
     }
-    Ok(())
+    Ok(outcome.steps)
 }

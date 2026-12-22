@@ -14,7 +14,7 @@ use crate::win::user32::{User, Window};
 use crate::win::ctx::Ctx;
 use super::super::family::{self, Family};
 use super::super::seq::{Effect, Step};
-use super::super::{Role, exposure};
+use super::super::Role;
 use super::{Control, Kind, OwnControl};
 
 /// WS_VISIBLE。
@@ -74,5 +74,5 @@ pub(in crate::win::user32) fn show_steps(user: &User, control: OwnControl) -> Op
     let Family::Child { parent, .. } = window.family else { return None };
     let measured = !window.visible && family::shown(user, parent) && !super::super::child::clips_children(user, parent)
         && matches!(window.role, Role::Control(Control { kind: Kind::RichEdit { .. }, .. }));
-    measured.then(|| vec![Step::Effect(Effect::ShowChild(hwnd)), Step::Effect(Effect::Covered(hwnd)), exposure::erase_step(parent), Step::Effect(Effect::Present(user.root_of(hwnd)))])
+    measured.then(|| vec![Step::Effect(Effect::ShowChild(hwnd)), Step::Effect(Effect::Uncover { hwnd: parent, rect: window.window }), super::super::child::erase(parent), Step::Effect(Effect::Present(hwnd))])
 }

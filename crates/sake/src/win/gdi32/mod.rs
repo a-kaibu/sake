@@ -12,8 +12,9 @@ pub mod display;
 pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
-mod draw;
-pub(crate) use self::draw::erase_background;
+pub(crate) mod control;
+pub(in crate::win) mod draw;
+pub(crate) use self::draw::{ClassBrush, erase_background};
 pub mod object;
 pub(in crate::win) mod packed;
 pub mod palette;
@@ -46,7 +47,7 @@ pub struct Hgdi(pub u32);
 
 /// 標準のオブジェクトのハンドルの基 (GetStockObject の番号 i は基 + 4 (i + 1))。
 const STOCK_BASE: u32 = 0x0090_0000;
-/// 消えないシステムの色のブラシのハンドルの基 (色の番号 i は基 + 4 i)。
+/// システムの色のブラシのハンドルの基 (色の番号 i は基 + 4 i)。
 const SYSTEM_BRUSH_BASE: u32 = 0x0091_0000;
 /// 作ったオブジェクトの最初のハンドル。
 const FIRST_HANDLE: u32 = 0x0100_0004;
@@ -138,9 +139,86 @@ pub struct Device {
     pub format: Format,
     /// 画素の色 (幅 × 高さ、上の行から)。
     pub pixels: Vec<surface::Rgb>,
-    /// 32 ビットの BI_RGB の資源から読んだ画素の上の 8 ビット (LoadBitmapA。`None` は全て 0)。残したビットマップへの
-    /// 描画は上の 8 ビットの扱いを測っていないので断る。
-    pub spare: Option<Vec<u8>>,
+    /// 画素の上の 8 ビット。
+    pub spare: Spare,
+}
+
+/// 装置のビットマップの画素の、色に使わない上の 8 ビット。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Spare {
+    /// 全て 0。
+    Zero,
+    /// 32 ビットの BI_RGB の画素から読んだもの (LoadBitmapA と ImageList_Read)。残したビットマップへの描画は
+    /// 上の 8 ビットの扱いを測っていないので断る。
+    Kept(Vec<u8>),
+    /// WHITENESS で塗ったことのあるビットマップの画素ごとの値。`None` は、塗った後に値を測っていない描画で書いた画素。
+    Painted(Vec<Option<u8>>),
+}
+
+impl Device {
+    /// 画素の範囲 `range` を WHITENESS (`top` が 0xFF) か BLACKNESS (`top` が 0) で塗ったときの上の 8 ビットを覚える。
+    ///
+    /// Windows 実機 (guest/compatbits.golden の white と black): 塗った画素の 32 ビットは 0xFFFFFFFF と 0x00000000。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットの形式で `top` が 0 でないか塗ったことがあれば、範囲の画素の値が `top` @test(sake::guests compatbits::the_default_host_matches_windows) @kani(gdi_spare_painted)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
+    #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>, u8))]
+    fn paint_spare(&mut self, range: core::ops::Range<usize>, top: u8) {
+        if self.format == Format::Mono {
+            return;
+        }
+        if self.spare == Spare::Zero && top != 0 {
+            self.spare = Spare::Painted(vec![Some(0); self.pixels.len()]);
+        }
+        self.set_spare(range, Some(top));
+    }
+
+    /// 画素の範囲 `range` を、上の 8 ビットの値を測っていない描画で書いたことを覚える。
+    ///
+    /// # 契約
+    /// - 後: 塗ったことのあるビットマップなら範囲の画素の値は分からない。他は変えない @kani(gdi_spare_painted)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
+    #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>))]
+    fn forget_spare(&mut self, range: core::ops::Range<usize>) {
+        self.set_spare(range, None);
+    }
+
+    /// 塗ったことのあるビットマップの画素の範囲 `range` の値を `value` にする。
+    ///
+    /// # 契約
+    /// - 後: `Painted` なら範囲の画素の値が `value`。他は変えない @kani(gdi_spare_painted)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (ビットマップの外は書かない)
+    #[flux_rs::spec(fn(&mut Self, core::ops::Range<usize>, Option<u8>))]
+    fn set_spare(&mut self, range: core::ops::Range<usize>, value: Option<u8>) {
+        if let Spare::Painted(tops) = &mut self.spare
+            && let Some(slots) = tops.get_mut(range)
+        {
+            slots.fill(value);
+        }
+    }
+
+    /// `index` 番目の画素の上の 8 ビット。
+    ///
+    /// # 契約
+    /// - 拒む: 塗った後に値を測っていない描画で書いた画素なら `None`
+    /// - 後: 残した値か塗った値。他は 0 @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_spare_painted)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (ビットマップの外は 0)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<u8>)]
+    fn spare_of(&self, index: usize) -> Option<u8> {
+        match &self.spare {
+            Spare::Zero => Some(0),
+            Spare::Kept(tops) => Some(tops.get(index).copied().unwrap_or(0)),
+            Spare::Painted(tops) => tops.get(index).copied().unwrap_or(Some(0)),
+        }
+    }
 }
 
 /// DC が描く先。
@@ -494,7 +572,7 @@ impl Gdi {
         self.selected(handle, |state| state.palette)
     }
 
-    /// 標準のオブジェクトか (消せない)。
+    /// 標準のオブジェクトか、システムの色のブラシか (どちらも消せない)。
     ///
     /// # 契約
     /// - 後: 標準のオブジェクトの範囲にあり登録してあるか (消せない) @test(the_gdi_scenario_matches_windows)
@@ -510,20 +588,6 @@ impl Gdi {
     #[must_use]
     pub const fn default_bitmap(&self) -> Hgdi {
         stock(DEFAULT_BITMAP)
-    }
-
-    /// システムの色 `index` の消えないブラシ (色は `color`)。無ければ作る。標準のオブジェクトと同じく、DeleteObject は消さない。
-    ///
-    /// # 契約
-    /// - 後: その番号のブラシのハンドル (同じ番号はいつも同じハンドル) @test(sake::guests dxmenu::the_default_host_matches_windows) @kani(gdi_system_brush_handles)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号は利用者がシステムの色の表の中で選ぶ (番地は飽和しない)
-    #[flux_rs::spec(fn(&mut Self, u8, Rgb) -> Hgdi)]
-    pub(in crate::win) fn system_brush(&mut self, index: u8, color: Rgb) -> Hgdi {
-        let handle = system_brush_handle(index);
-        self.objects.entry(handle).or_insert(Object::Brush(Brush::Solid(color)));
-        handle
     }
 
     /// 白のブラシ (DC が作られたときに選ばれている)。
@@ -822,7 +886,7 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 13] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 15] = [
     &api::APIS,
     &attrs::APIS,
     &device::APIS,
@@ -835,6 +899,8 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 13] = [
     &text::draw::APIS,
     &text::font::APIS,
     &text::fontlist::APIS,
+    &text::outlinetm::APIS,
+    &text::glyphform::APIS,
     &text::fontfile::APIS,
 ];
 

@@ -4,6 +4,7 @@ joyGetDevCapsA@12
 joyGetNumDevs@0
 joyGetPosEx@8
 mciGetErrorStringA@12
+mciSendCommandA@16
 mciSendStringA@16
 mixerClose@4
 mixerGetControlDetailsA@12

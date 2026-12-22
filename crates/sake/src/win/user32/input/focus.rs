@@ -4,6 +4,7 @@
 mod proofs;
 
 use crate::end::End;
+use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
@@ -74,8 +75,8 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
 
 /// 隠れた活性でないウィンドウ `top` を活性にしてから、その中の `focus` へフォーカスを移す (SetFocus)。
 ///
-/// Windows 実機 (808) の順: 最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE、後ろは前面のアプリのウィンドウ)・
-/// WM_ACTIVATEAPP・WM_NCACTIVATE・WM_ACTIVATE の後で `focus` へ移す。DefWindowProcA は WM_ACTIVATE で `top` へフォーカスを当てる
+/// Windows 実機の順: 最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE、後ろは前面のアプリのウィンドウ)・
+/// WM_ACTIVATEAPP・WM_NCACTIVATE (日本語の Windows か、最後の入力を受けたプロセスでは前面になって 1、他では他のアプリが前面のままで 0)・WM_ACTIVATE の後で `focus` へ移す。DefWindowProcA は WM_ACTIVATE で `top` へフォーカスを当てる
 /// (`top` から `focus` へ移る) が、DefDlgProcA は当てない (フォーカスの無いところから移る。guest/dlgheld.golden)。`top` は
 /// 作ったときから並びの先頭にいるので、WM_WINDOWPOSCHANGED は届かない。
 ///
@@ -96,13 +97,20 @@ fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, focus: Hwnd) -> Resul
         return Err(unsupported(API, User32Case::ShowForegroundElsewhere));
     }
     let previous = take_activation(ctx, API, top)?;
+    // 前面へ来るかは、測った二つの Windows で違う (guest/hidfocus.ja-golden・hidfocus.golden)。
+    // 最後の入力を受けたプロセスは、どちらでも前面へ来る (guest/dlgstart.golden)。
+    let sent = ctx.dll().desktop.sender == Some(ctx.core().process);
+    let (activate, front) = match ctx.core().code_page {
+        CodePage::Western if !sent => (Effect::ActivateBehind(top), 0),
+        CodePage::Japanese | CodePage::Western => (Effect::Activate(top), 1),
+    };
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: top, message, wparam, lparam, check: Check::Nothing });
     let steps = vec![
         Step::Succeed,
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: top, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
-        Step::Effect(Effect::Activate(top)),
+        Step::Effect(activate),
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous)),
-        send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
+        send(WM_NCACTIVATE, Param::Value(front), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
     ];
     let thread = ctx.thread();

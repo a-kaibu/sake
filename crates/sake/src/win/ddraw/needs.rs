@@ -64,9 +64,7 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
 #[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Hwnd, F) -> Result<(), End>)]
 pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    let window = win.user32.windows.get_mut(&hwnd).ok_or(state("クリッパのウィンドウが無い"))?;
-    draw(&mut window.surface)?;
-    window.drawn = true;
+    win.user32.draw(hwnd, draw).ok_or(state("クリッパのウィンドウが無い"))??;
     crate::win::user32::paint::present(&mut win.user32, env, hwnd);
     Ok(())
 }

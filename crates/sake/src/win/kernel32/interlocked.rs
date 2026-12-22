@@ -1,8 +1,8 @@
-//! kernel32 の InterlockedIncrement・InterlockedDecrement・InterlockedExchange・InterlockedCompareExchange・
-//! InitializeSListHead。
+//! kernel32 の InterlockedIncrement・InterlockedDecrement・InterlockedExchange・InterlockedCompareExchange・InitializeSListHead。
 //!
 //! sake は関数の呼び出しの間に他のスレッドを進めないので、読んで書く一続きはそのまま不可分になる。
-//! Windows 実機 (guest/krkrboot.golden) で測った規則: 増減は新しい値を、交換と比べての交換は前の値を返し、32 ビットで回る。
+//! Windows 実機 (guest/krkrboot.golden) で測った規則: 増減は新しい値を、交換は前の値を返し、32 ビットで回る。
+//! 比べて換えるもの (guest/cmpxchg.golden) は、前の値が比べる値と同じときだけ書き、いつも前の値を返す。
 //! 4 の倍数でない番地も同じ。最後のエラーは変えない。
 //! InitializeSListHead は頭の 8 バイトを 0 にする (guest/sysmisc.golden の slist.*)。
 
@@ -92,27 +92,27 @@ fn interlocked_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (u32, 
     exchange(ctx, target, move |_| value, Answer::Old)
 }
 
-/// 今の値 `old` が `comparand` なら `value`、違えば `old` のまま。
+/// 語の値 `old` を `compare` と比べて換えた後の値。
 ///
 /// # 契約
-/// - 後: 上の値 @kani(interlocked_compared)
+/// - 後: `old` が `compare` と同じなら `value`、違えば `old` @test(sake::guests cmpxchg::the_default_host_matches_windows) @kani(interlocked_compared)
 ///
-/// 篩型で絞らない: 値はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> u32)]
-const fn compared(old: u32, value: u32, comparand: u32) -> u32 {
-    if old == comparand { value } else { old }
+/// 篩型で絞らない: 語はどの値でも (比べて選ぶだけ)
+#[flux_rs::sig(fn(u32, u32, u32) -> u32)]
+const fn compared(old: u32, compare: u32, value: u32) -> u32 {
+    if old == compare { value } else { old }
 }
 
 /// # 契約
 /// - 拒む: 読めないか書けなければアクセス違反の返事
-/// - 後: 前の値が `comparand` なら `value` を書き、前の値を返す (guest/krkrboot.golden の compare・compare.differs・compare.odd) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 後: 前の値が `compare` と同じなら `value` を書き、前の値を返す (guest/cmpxchg.golden) @test(sake::guests cmpxchg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn interlocked_compare_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value, comparand): (u32, u32, u32)) -> Result<Reply, End> {
-    exchange(ctx, target, move |old| compared(old, value, comparand), Answer::Old)
+fn interlocked_compare_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value, compare): (u32, u32, u32)) -> Result<Reply, End> {
+    exchange(ctx, target, move |old| compared(old, compare, value), Answer::Old)
 }
 
 /// SLIST_HEADER の大きさ (x86 は次の項目の 4 バイトと深さの 2 バイトと数の 2 バイト)。

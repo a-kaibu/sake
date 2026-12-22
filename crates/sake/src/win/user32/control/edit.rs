@@ -126,7 +126,7 @@ pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, text: Vec<u8>, i
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
-    let (window, control) = super::repaint::control(ctx.dll(), edit)?;
+    let (window, control) = super::paint::control(ctx.dll(), edit)?;
     let Kind::Edit { selection, .. } = control.kind else {
         return Err(state("選択を持つ Edit が無い"));
     };
@@ -149,7 +149,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
             }
             select(ctx.dll_mut(), edit, new)?;
             ctx.set_last_error(if focused { WinError::SUCCESS } else { WinError::ACCESS_DENIED })?;
-            let steps = if shown { super::repaint::line_steps(ctx.dll(), edit)? } else { Vec::new() };
+            let steps = if shown { super::paint::line_steps(ctx.dll(), edit)? } else { Vec::new() };
             seq::run(ctx, thread, steps, Done::Value(TRUE))
         }
         EM_GETSEL => {
@@ -168,29 +168,5 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
         }
         EM_GETPASSWORDCHAR if window.style & ES_PASSWORD == 0 => Ok(Reply::Return(0)),
         _ => Err(unmeasured()),
-    }
-}
-
-/// ウィンドウの役 `role` が文字を自分で持つ Edit の仲間 (Edit・ComboBox・RICHEDIT) か。
-///
-/// # 契約
-/// - 拒む: 他の役なら偽
-/// - 後: Edit・ComboBox・RICHEDIT のコントロールなら真 @test(sake::guests comboedit::the_default_host_matches_windows)
-#[must_use]
-pub(in crate::win::user32) const fn edits_text(role: &Role) -> bool {
-    matches!(role, Role::Control(Control { kind: Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::RichEdit { .. }, .. }))
-}
-
-impl User {
-    /// ウィンドウ `hwnd` がスレッド `thread` の作った生きた Edit のコントロール (ComboBox の中の Edit を含む) か。
-    ///
-    /// # 契約
-    /// - 拒む: 無いウィンドウ、他のスレッドのウィンドウ、作成か破棄の途中のウィンドウ、Edit でないウィンドウは偽
-    /// - 後: `thread` が作った生きた Edit のコントロールなら真 @test(sake::guests comboedit::the_default_host_matches_windows)
-    #[must_use]
-    pub(in crate::win) fn edit_control(&self, hwnd: Hwnd, thread: kome::ThreadId) -> bool {
-        self.windows.get(&hwnd).is_some_and(|window| {
-            window.thread == thread && window.life == crate::win::user32::Life::Alive && matches!(window.role, Role::Control(Control { kind: Kind::Edit { .. }, .. }))
-        })
     }
 }

@@ -1,0 +1,8 @@
+lcmapsize: start
+single.room len=0x00000001 got=0x00000000 error=0x000004d2
+single.room len=0x00000081 got=0x00000000 error=0x00000000
+single.count len=0x00000001 got=0x00000000 error=0x000004d2
+single.count len=0x00000081 got=0x00000000 error=0x00000000
+single.exact len=0x00000001 got=0x00000000 error=0x000004d2
+single.exact len=0x00000081 got=0x00000000 error=0x00000000
+lcmapsize: end
