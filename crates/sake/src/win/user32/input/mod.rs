@@ -12,6 +12,7 @@ pub(in crate::win::user32) mod api;
 mod apply;
 pub(crate) mod cases;
 pub(crate) mod keyboard;
+pub(crate) mod keynames;
 pub mod keys;
 pub(super) mod late;
 /// カーソルの位置と囲い。
@@ -137,7 +138,7 @@ pub struct Queued {
     pub message: Message,
     /// 種類。
     pub kind: Kind,
-    /// 付け足しの値 (取り出した後の GetMessageExtraInfo)。
+    /// SendInput の dwExtraInfo (装置からの入力は 0。GetMessageExtraInfo が答える)。
     pub extra: u32,
 }
 
@@ -171,6 +172,8 @@ pub struct Desktop {
     pub pointer: pointer::Pointer,
     /// 前面と活性のウィンドウ。
     pub activation: Activation,
+    /// 持ち主ごとの、最後に活性だった持たれるウィンドウ (GetLastActivePopup が読む)。
+    pub popups: crate::win::user32::threadinfo::Popups,
     /// 他のアプリへ移る前に活性だったウィンドウ。
     pub last_active: Option<Hwnd>,
     /// 見えるウィンドウの Z 順 (前から)。
@@ -232,6 +235,7 @@ impl Desktop {
             scans: scans::Scans::default(),
             pointer: pointer::Pointer::new(centre(screen)),
             activation: Activation::default(),
+            popups: crate::win::user32::threadinfo::Popups::default(),
             last_active: None,
             zorder: Vec::new(),
             front: None,
@@ -672,7 +676,7 @@ fn host_focus(user: &mut User, env: &mut Env<'_>, focused: bool) -> Result<(), E
         let Some(hwnd) = user.desktop.last_active.take().filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.visible)) else {
             return Ok(());
         };
-        user.desktop.activation.activate(hwnd);
+        user.activate(hwnd, false);
         let steps = activation_steps(user, hwnd, OTHER_APP_THREAD, Raise::Moved)?;
         deliver(user, env, hwnd, steps)
     } else {
@@ -695,7 +699,7 @@ pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>)
     let thread = user.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?.thread;
     super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
-    queue.incoming.extend(steps);
+    queue.receive(steps);
     let wake = queue.wake;
     super::msg::signal_from(env, thread, wake)
 }

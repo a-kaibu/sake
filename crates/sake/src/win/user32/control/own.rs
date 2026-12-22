@@ -4,7 +4,6 @@ use crate::end::End;
 use crate::win::api::Dll;
 use crate::win::callback::{Arg, Then};
 use crate::win::ctx::Ctx;
-use crate::win::user32::seq::Send;
 use crate::win::user32::{Hwnd, Role, User};
 use crate::win::Reply;
 
@@ -13,23 +12,6 @@ use crate::win::Reply;
 /// [`control_proc`](super::control_proc) の腕と照らす)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OwnControl(Hwnd);
-
-/// 種類がコントロールのウィンドウ (手続きをゲストが差し替えていてもよい)。作れるのは [`any_control`] だけ。これへ送るメッセージは、
-/// ゲストの手続きが元の手続きへ渡せば [`super::control_proc`] が受ける (sake-lint own-procedures が、`Send::any_control(` で送る番号を
-/// [`super::control_proc`] の腕と照らす)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AnyControl(Hwnd);
-
-impl AnyControl {
-    /// ウィンドウの番号。
-    ///
-    /// # 契約
-    /// - 後: [`any_control`] が確かめたウィンドウ @test(sake::guests editchild::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn hwnd(self) -> Hwnd {
-        self.0
-    }
-}
 
 /// 手続きが DefDlgProcA の入口のままのダイアログ。作れるのは [`own_dialog`] だけなので、これへ送るメッセージは
 /// ダイアログの手続きの後に必ず DefDlgProcA の既定の処理 (`dialog::default`) が受ける (sake-lint user-default が、
@@ -57,32 +39,6 @@ impl OwnDialog {
     pub const fn hwnd(self) -> Hwnd {
         self.0
     }
-}
-
-impl Send {
-    /// 手続きを差し替えていてもよいコントロールへ、値の引数で、結果を使わない。
-    ///
-    /// # 契約
-    /// - 後: 値の引数で、結果を確かめない送る段 (受けるのは今の手続き) @test(sake::guests editchild::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (写すだけ)
-    #[must_use]
-    #[flux_rs::spec(fn(AnyControl, u32, u32, u32) -> Send)]
-    pub const fn any_control(control: AnyControl, message: u32, wparam: u32, lparam: u32) -> Send {
-        Send::values(control.hwnd(), message, wparam, lparam)
-    }
-}
-
-/// ウィンドウ `hwnd` の種類がコントロールなら、その証 (手続きは問わない)。
-///
-/// # 契約
-/// - 拒む: コントロールでないか無いウィンドウなら `None`
-/// - 後: そのコントロール @test(sake::guests editchild::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Option<AnyControl>)]
-pub(in crate::win::user32) fn any_control(user: &User, hwnd: Hwnd) -> Option<AnyControl> {
-    user.window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_))).then_some(AnyControl(hwnd))
 }
 
 /// ウィンドウ `hwnd` がコントロールで、手続きがクラスの登録のまま ([`control_proc`](super::control_proc) に着く入口) なら、その証。

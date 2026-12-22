@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{calls, carried, chains, copies, guards, joins, lending, loops, opaque, picks, slices};
+use super::{calls, carried, chains, copies, guards, joins, kept, lending, loops, opaque, picks, ranges, slices, twice};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -188,7 +188,9 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::chosen,
     chains::bound,
     chains::coloured,
+    chains::combined,
     chains::deep,
+    chains::emptied,
     chains::divided,
     chains::filtered_flat_map,
     chains::fatal,
@@ -197,6 +199,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::flattened,
     chains::joined,
     chains::remembered,
+    kept::broken,
     chains::runs,
     chains::guarded,
     chains::numbered,
@@ -206,10 +209,11 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     picks::repeated,
     chains::selected,
     chains::twice,
-    chains::picked_bits,
-    chains::spread_bits,
+    ranges::picked_bits,
+    ranges::spread_bits,
     closure_tuple_filter,
     collected_default,
+    copies::argument,
     copies::cloned,
     copies::folded,
     copies::nested,
@@ -247,11 +251,14 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_wild_tuple,
     guards::literal_fields,
     guards::variants,
+    twice::guarded,
     impl_in_spec,
     inclusive_get,
     inclusive_get_between,
     joins::borrowed,
     joins::built,
+    lending::kept,
+    lending::kept_elsewhere,
     lending::lent,
     slices::stacked,
     slices::suffixed,

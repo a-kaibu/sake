@@ -1,7 +1,7 @@
 //! メモリの DIB からの転送: StretchDIBits・SetDIBitsToDevice。
 
 use super::blit::{ScaledBlit, paint_scaled};
-use super::pixel::Conversion;
+use super::pixel::{Conversion, Placing};
 use super::rows::{Rows, replace};
 use super::*;
 use crate::win::cases::Gdi32Case;
@@ -26,11 +26,12 @@ pub(super) fn dib_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32,
 }
 
 /// gdi32 の StretchDIBits: メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ規則
-/// (拡大は真ん中・縮小は伸縮のモードで畳む — 実機で測った)。走査線は画像の下から数える。
+/// (拡大は真ん中・縮小は伸縮のモードで畳む — 実機で測った)。走査線はメモリの先頭の行から数える (下から並ぶ DIB は画像の下、
+/// 上から並ぶ DIB は画像の上)。
 ///
 /// # 契約
-/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、`pattern` の拒むものは `End`
-/// - 後: 成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功
+/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、[`Conversion::row`] と `pattern` の拒むものは `End`
+/// - 後: 画素を転送先の形式の値 ([`Conversion`]) にしてから写し、転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功 @test(sake::guests gdistretch::the_default_host_matches_windows) @test(sake::guests dibnear::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素か見出しを読むために借りるか、帯を借りる
 ///
@@ -61,23 +62,25 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     if mode > 4 {
         return Err(unsupported(API, Gdi32Case::StretchModeAbove4));
     }
-    // 転送元の画素を上の行から並べて読む (走査線は画像の下から数える)。
+    // 転送元の画素を上の行から並べて読む (走査線はメモリの先頭の行から数える)。
     let row_bytes = src_width.checked_mul(4).ok_or(state("行の長さ"))?;
     let first = i64::from(ys.cast_signed());
-    let last = first.checked_add(sh).and_then(|end| end.checked_sub(1)).ok_or(state("走査線"))?;
-    // メモリの行の始め: 下向きなら上から並ぶので、一番上の走査線が初めに来る。
+    // 上から並ぶ DIB は、ys も上から数える (guest/ddbtops.golden の dibits)。
     let top_down = src_height < 0;
-    let memory = if top_down { i64::from(image_height).checked_sub(1).and_then(|bottom| bottom.checked_sub(last)).ok_or(state("走査線"))? } else { first };
     let place = |value: i64| u32::try_from(value).map_err(|_| state("画素の場所"));
-    let bytes = dib_rows(ctx, API, bits, place(memory)?, (place(sh)?, row_bytes))?;
+    let bytes = dib_rows(ctx, API, bits, place(first)?, (place(sh)?, row_bytes))?;
     let column = |value: Option<i64>| value.and_then(|value| usize::try_from(value).ok()).ok_or(state("画素の位置"));
     let left = i64::from(xs.cast_signed());
     let columns = column(Some(left))?..column(left.checked_add(sw))?;
+    let placing = Placing::between((width, height), (swidth, sheight));
+    let mut conversion = Conversion::of_memory(API, (Depth::Rgb32, &[]), (target.pixels.layout().depth(), target.pixels.palette()), placing);
+    let mut row = Vec::with_capacity(columns.len());
     let mut pixels = Vec::with_capacity(columns.len().saturating_mul(column(Some(sh))?));
     let mut add = |line: &[u8]| -> Result<(), End> {
         let quads = line.as_chunks::<4>().0.get(columns.clone()).ok_or(unsupported(API, Gdi32Case::UnreadablePixels))?;
-        pixels.extend(quads.iter().map(|quad| u32::from_le_bytes(*quad)));
-        Ok(())
+        row.clear();
+        row.extend(quads.iter().map(|quad| u32::from_le_bytes(*quad)));
+        conversion.row(&row, &mut pixels)
     };
     let lines = bytes.chunks_exact(crate::guest::host_len(row_bytes).max(1));
     if top_down { lines.into_iter().try_for_each(&mut add)? } else { lines.rev().try_for_each(&mut add)? }
@@ -87,7 +90,7 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
     let area = Area { left: dx, top: dy, right: dx.checked_add(dw).ok_or(state("矩形"))?, bottom: dy.checked_add(dh).ok_or(state("矩形"))? };
     let brush = selected_brush(ctx, &target.dc)?;
-    let pat = pattern(API, brush, &target)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
+    let pat = pattern(ctx.dll(), API, brush, &target)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     if !uses_source(code) {
         fill(ctx, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));
@@ -124,7 +127,7 @@ pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (
         return Ok(Reply::Return(scan.answer));
     }
     let span = source.layout.span(0, 0, source.layout.width()).ok_or(state("転送元の行"))?;
-    let mut conversion = Conversion::of_memory(API, (source.layout.depth(), &source.palette), (target.pixels.layout().depth(), target.pixels.palette()));
+    let mut conversion = Conversion::of_memory(API, (source.layout.depth(), &source.palette), (target.pixels.layout().depth(), target.pixels.palette()), Placing::Copied);
     let (mut raws, mut values) = (Vec::new(), Vec::new());
     let (dx, dy) = target.dc.device(x.cast_signed(), y.cast_signed());
     let flipped = source.layout.top_down();
@@ -235,8 +238,7 @@ fn read_source(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: 
             _ => return Err(unsupported(api, Gdi32Case::ColorsBeyondBitCount)),
         };
         let table = info.checked_add(40).ok_or(unsupported(api, Gdi32Case::UnreadableBitmapInfo))?;
-        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
-        bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
+        tile::color_table(ctx, api, table, count)?
     } else {
         Vec::new()
     };
