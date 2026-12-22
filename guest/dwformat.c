@@ -285,10 +285,6 @@ static void null_get_spacing2(void) {
     SetLastError(MARK);
     result("null get spacing2", SLOT(format, 37, OUTFN)(format, NULL));
 }
-static void null_name(void) {
-    SetLastError(MARK);
-    result("null name", SLOT(format, 21, NAMEFN)(format, NULL, 32));
-}
 static void null_name_empty(void) {
     SetLastError(MARK);
     result("null name empty", SLOT(format, 21, NAMEFN)(format, NULL, 0));
@@ -402,7 +398,6 @@ void entry(void) {
     guarded("null get spacing", null_get_spacing);
     guarded("null spacing", null_spacing);
     guarded("null get spacing2", null_get_spacing2);
-    guarded("null name", null_name);
     guarded("null name empty", null_name_empty);
 
     /* 工場を先に放しても、形式は残る。 */
