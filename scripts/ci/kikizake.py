@@ -19,6 +19,9 @@ SUITES = {
     "lines": ("gdiline", r".+", 673),
     "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", 421),
     "stretch": ("", r"scale-[xy]", 2),
+    "opengl": ("opengl", r"(?:pf|choose|ctx|defaults|set|matrix)-.+|errors-queue|begin-string|line-stipple-0|wgl-main-plane-palette"
+               r"|attrib-(?:\d+|more-(?:line-pushed-li|color|pixel).+)"
+               r"|edge-(?:attrib(?:-overflow)?|begin-query|transfer-map|other-call|pf-range)", 155),
 }
 
 
@@ -69,6 +72,16 @@ def compare(repo, suite, module, pattern, count):
         # CRT 起動をリンクしないので、Windows の strtod を明示的に呼ぶ。
         "__declspec(dllimport) double strtod(const char *, char **);\n"
         "double __strtod(const char *s, char **end) { return strtod(s, end); }\n"
+        # snprintf (glTexParameteriv などの名前を作る) も __ms_vsnprintf へ振り替わる。CRT の
+        # _vsnprintf と同じく、収まらないときは入るだけ書いて -1 を返す。
+        "typedef __builtin_va_list args;\n"
+        "__declspec(dllimport) int vsprintf(char *, const char *, args);\n"
+        "int __ms_vsnprintf(char *to, unsigned size, const char *format, args a) {\n"
+        "    static char whole[4096];\n"
+        "    int n = vsprintf(whole, format, a);\n"
+        "    for (int i = 0; i <= n && i < (int)size; i++) to[i] = whole[i];\n"
+        "    return n <= (int)size ? n : -1;\n"
+        "}\n"
         "extern int kz_main(int, char **);\n"
         "__declspec(dllimport) void __stdcall ExitProcess(unsigned);\n"
         "void start(void) { ExitProcess(kz_main(0, 0)); }\n"

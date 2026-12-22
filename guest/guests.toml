@@ -4068,6 +4068,15 @@ codepage = 1252
 tests = "exports"
 
 [[guest]]
+name = "exportsgl"
+about = "opengl32.dll・glu32.dll が export する名前を全て書くゲスト (`guest/exportsgl.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+tests = "exports"
+
+[[guest]]
 name = "exportsdi"
 about = "dinput.dll・dinput8.dll が export する名前を全て書くゲスト (`guest/exportsdi.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
