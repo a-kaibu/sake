@@ -39,10 +39,15 @@ use crate::win::gdi32::Gdi;
 
 include!(concat!(env!("OUT_DIR"), "/fontlist_table.rs"));
 
+mod wide;
+
+use self::wide::{WideListed, enum_font_families_ex_w};
+
 /// 書体の列挙の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Gdi32, "EnumFontFamiliesA", enum_font_families_a),
     api!(Gdi32, "EnumFontFamiliesExA", enum_font_families_ex_a),
+    api!(Gdi32, "EnumFontFamiliesExW", enum_font_families_ex_w),
     api!(Gdi32, "EnumFontsA", enum_fonts_a),
 ];
 
@@ -153,6 +158,8 @@ enum Table {
     Fonts,
     /// EnumFontFamiliesA の `FAMILY_ROWS_932`。
     Families,
+    /// EnumFontFamiliesExW の `WIDE_LISTS_932` の、この番号の列挙。
+    Wide(usize),
 }
 
 /// 途中の列挙: 呼び戻し、lParam、表、まだ渡していない書体の表の番号 (次に渡すものが最後)。
@@ -232,6 +239,10 @@ fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: Walk, last: u
     let (font, metrics, kind) = match walk.table {
         Table::Fonts => {
             let listed = rows_of(page).get(usize::from(index)).ok_or(state("書体の表に無い番号"))?;
+            (listed.enum_log_font(), listed.metrics(), listed.kind)
+        }
+        Table::Wide(list) => {
+            let listed = wide::listed(list, index).ok_or(state("W の書体の表に無い番号"))?;
             (listed.enum_log_font(), listed.metrics(), listed.kind)
         }
         Table::Families => {

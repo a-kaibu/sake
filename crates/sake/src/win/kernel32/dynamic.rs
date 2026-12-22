@@ -517,8 +517,8 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Ch
 /// 読み込んだ数を一つ減らす。
 ///
 /// # 契約
-/// - 拒む: 表の DLL の状態が無ければ `state` の失敗
-/// - 後: 表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL と実行ファイルは何もせずに TRUE。どれでもなければ FALSE と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 拒む: [`release_table`] と [`plug::free`] の拒むもの
+/// - 後: 表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL は [`plug::free`]、実行ファイルは何もせずに TRUE。どれでもなければ FALSE と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -531,18 +531,7 @@ fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
     if ctx.core().modules.iter().any(|loaded| loaded.base == handle) {
         return plug::free(ctx, handle);
     }
-    let Some(stem) = needs::table_named(ctx, handle) else {
-        return ctx.fail(WinError::MOD_NOT_FOUND, FALSE);
-    };
-    if class_dll_release_unmeasured(&ctx.dll().table_modules, &stem) {
-        return Err(unsupported("FreeLibrary", Kernel32Case::ClassDllRelease));
-    }
-    let module = ctx.dll_mut().table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;
-    if module.loads == 0 && !module.imported {
-        return ctx.fail(WinError::MOD_NOT_FOUND, FALSE);
-    }
-    module.loads = module.loads.saturating_sub(1);
-    Ok(Reply::Return(TRUE))
+    if release_table(ctx, "FreeLibrary", handle)? { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::MOD_NOT_FOUND, FALSE) }
 }
 
 /// 表の DLL `stem` が、読み込んだクラスだけの DLL ([`CLASS_DLLS`]) が数えた DLL か (riched32 の後の riched20 は読み込んで
@@ -763,6 +752,9 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
     if !module.null && module.loaded_table { ThreadCalls::Done } else { ThreadCalls::NotFound }
 }
 
+mod counts;
+pub(super) use self::counts::{count_found, release};
+use self::counts::release_table;
 mod leave;
 mod lock;
 mod plug;

@@ -144,6 +144,17 @@ fn class_dll_release_rule() {
     }
 }
 
+/// 放せるのは、数が残るか import に書かれた DLL だけ。数は一つ減り、0 より下がらない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn release_counts_down() {
+    let (loads, imported): (u32, bool) = (kani::any(), kani::any());
+    match super::counts::after_release(loads, imported) {
+        None => assert!(loads == 0 && !imported),
+        Some(left) => assert!((loads != 0 || imported) && left == if loads == 0 { 0 } else { loads - 1 }),
+    }
+}
+
 /// ローダの錠: 空いているか自分が持つときだけ入れ、深さは一つ増える。他のスレッドが持つときと、あふれるときは入らない。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -152,5 +163,19 @@ fn loader_lock_depth() {
     match super::lock::entered(depth, mine) {
         Some(next) => assert!((depth == 0 || mine) && next - 1 == depth),
         None => assert!((depth != 0 && !mine) || depth == u32::MAX),
+    }
+}
+
+/// GetModuleHandleExW の数え方: 外れない DLL は何も変わらず、数えるなら一つ増え、あふれるときだけ断る。留めれば数はそのままで外れない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn plug_counts() {
+    use crate::win::kernel32::library::Counting;
+    let (loads, pinned): (u32, bool) = (kani::any(), kani::any());
+    assert_eq!(super::plug::counted(loads, pinned, Counting::Unchanged), Some((loads, pinned)));
+    assert_eq!(super::plug::counted(loads, pinned, Counting::Pinned), Some((loads, true)));
+    match super::plug::counted(loads, pinned, Counting::Added) {
+        Some((after, still)) => assert!(still == pinned && u64::from(after) == u64::from(loads) + u64::from(!pinned)),
+        None => assert!(loads == u32::MAX && !pinned),
     }
 }

@@ -26,6 +26,7 @@ pub mod geom;
 mod division;
 mod exports;
 pub mod pixels;
+mod gdiplus;
 mod mpr;
 mod msvfw32;
 mod ws2_32;
@@ -44,10 +45,12 @@ mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
 pub mod advapi32;
+mod appcore;
 pub mod kernel32;
 pub mod handles;
 mod modules;
 mod launch;
+mod peb;
 mod procs;
 mod records;
 mod security;
@@ -138,8 +141,6 @@ impl TlsReason {
         }
     }
 }
-/// プロセス環境の中の位置。
-const PEB_IMAGE_BASE: u32 = 0x08;
 /// ゲストに見せるプロセス ID。
 const PROCESS_ID: u32 = 0x1000;
 /// 最初のプロセスを起こしたプロセスのプロセス ID ([`PROCESS_ID`] より前に作られた)。
@@ -396,6 +397,10 @@ pub struct Windows {
     combase: combase::Combase,
     /// shcore の状態 (無い)。
     shcore: shcore::Shcore,
+    /// kernel.appcore の状態 (無い)。
+    appcore: appcore::Appcore,
+    /// gdiplus の状態 (起動の印)。
+    gdiplus: gdiplus::Gdiplus,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
     /// msvfw32 の状態 (開いている HDRAWDIB)。
@@ -634,7 +639,9 @@ impl Windows {
             advapi32: advapi32::Advapi32::default(),
             combase: combase::Combase,
             shcore: shcore::Shcore,
+            gdiplus: gdiplus::Gdiplus::default(),
             mpr: mpr::Mpr,
+            appcore: appcore::Appcore,
             msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),

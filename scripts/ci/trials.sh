@@ -27,6 +27,7 @@ mkdir -p "$games" "$out" "$runs"
 
 python3 -B scripts/ci/test_trial_store.py
 python3 -B scripts/ci/test_trial_bench.py
+python3 -B scripts/ci/test_trial_install.py
 cargo build --release --locked -p sake-cli
 sake="$(pwd)/target/release/sake"
 
@@ -53,13 +54,15 @@ while IFS=$'\t' read -r sha codepage steps engine year exe layer cross screen ab
   fi
 done < docs/trials.tsv
 
-# 体験版 $1 のまっさらな写しを $runs/$1.$2 に作り、実行ファイル $3 の絶対パスを出す。
+# 体験版 $1 のまっさらな写しを $runs/$1.$2 に作り、インストーラーで入れる体験版は入れた後の置き方にして
+# (docs/trial-installs.tsv)、実行ファイル $3 の絶対パスを出す。
 fresh() {
   local sha="$1" kind="$2" exe="$3" work
   work="$runs/$sha.$kind"
   rm -rf "$work"
   mkdir -p "$work"
   cp -a "$games/$sha/." "$work/"
+  python3 -B scripts/ci/trial_install.py docs/trial-installs.tsv "$sha" "$work" || return 1
   printf '%s\n' "$(cd "$(dirname "$work/$exe")" && pwd)/$(basename "$exe")"
 }
 export -f fresh
@@ -76,7 +79,7 @@ bench_one() {
   local sha="$1" codepage="$2" steps="$3" screen="$4" exe="$5"
   local path start end input
   mapfile -t input < <(input_of "$sha")
-  path="$(fresh "$sha" bench "$exe")"
+  path="$(fresh "$sha" bench "$exe")" || return 1
   start="$(date +%s.%N)"
   (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$root/$out/$sha.sakeprof" --engine optimizing --codepage "$codepage" --screen "$screen" --fonts "$root/target/fonts" --steps "$steps" --virtual-clock "${input[@]}" --every 1000000 > "$root/$out/$sha.log" 2>&1) || true
   end="$(date +%s.%N)"
@@ -102,11 +105,11 @@ cross_one() {
   local sha="$1" codepage="$2" cross="$3" screen="$4" exe="$5"
   local path record verdict=ok input
   mapfile -t input < <(input_of "$sha")
-  path="$(fresh "$sha" record "$exe")"
+  path="$(fresh "$sha" record "$exe")" || return 1
   record="$root/$out/$sha.trace"
   (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$record.reference.sakeprof" --fonts "$root/target/fonts" --engine reference --codepage "$codepage" --screen "$screen" --steps "$cross" --virtual-clock --no-guest "${input[@]}" --record "$record" >/dev/null) || true
   for engine in baseline optimizing; do
-    path="$(fresh "$sha" "$engine" "$exe")"
+    path="$(fresh "$sha" "$engine" "$exe")" || return 1
     if (cd "$(dirname "$path")" && "$sake" prof replay "$path" "$record" -o "$record.$engine.sakeprof" --fonts "$root/target/fonts" --engine "$engine" --no-guest --cross > "$root/$out/$sha.$engine.cross.log" 2>&1); then
       echo "ok        $sha $engine は参照実行器と同じ (頭 $cross 命令)"
     else
