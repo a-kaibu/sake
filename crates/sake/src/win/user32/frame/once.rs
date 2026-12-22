@@ -2,7 +2,7 @@
 //!
 //! 番号ごとの値と最後のエラーは [`MEASURED_METRICS`]、最初の呼び出しの番号ごとの準備は guest/oncemetricall.golden の表を引く。
 
-use super::{FIRST_LEAVES, FIRST_PREPARES, MEASURED_METRICS, ONCE_CLEAN, ONCE_TRIGGERS, VARYING_METRICS};
+use super::{FIRST_LEAVES, FIRST_PREPARES, MEASURED_METRICS, ONCE_CLEAN, ONCE_TRIGGERS, VARYING_METRICS, on_screen};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{FirstUse, Measured, unsupported};
@@ -103,7 +103,7 @@ pub struct MetricsOnce {
 }
 
 /// GetSystemMetrics の一般の準備を先に済ませる実測の番号 (guest/metrics.c)。
-const SM_CXSCREEN: i32 = 0;
+pub(super) const SM_CXSCREEN: i32 = 0;
 /// 題名と幅の要求番号。生成表の SM_CYCAPTION は番号ではなく実測した高さ。
 const CAPTION_INDEX: i32 = 4;
 const SM_CXSIZE: i32 = 0x1E;
@@ -253,7 +253,7 @@ pub(super) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) 
     let Some(metric) = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index) else {
         return Err(unsupported(API, User32Case::IndexOutsideMeasured));
     };
-    let value = metric.value.cast_unsigned();
+    let value = on_screen(ctx.dll().desktop.screen, index, metric.value).cast_unsigned();
     let (called, sized) = metric_preparation(ctx.dll().local.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),

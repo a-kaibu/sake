@@ -1,20 +1,21 @@
-//! 画面の設定: EnumDisplaySettingsA と、試しの ChangeDisplaySettingsA (`change`)。
+//! 画面の設定: EnumDisplaySettingsA と、ChangeDisplaySettingsA (試しは `change`、画面を替えるのは `switch`)。
 //!
-//! 今の設定は 1024x768 の 32 ビット、64 Hz。番号の順の設定は 13 の大きさを 32・16・8 ビットの順に
+//! 今の設定は画面の大きさの 32 ビット、64 Hz。番号の順の設定は 13 の大きさを 32・16・8 ビットの順に
 //! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
-//! 全ての設定を読む。0xFFFFFFFD 番は大きさと 64 Hz だけの設定である。装置名は画面の装置の名前だけが通り、登録の設定は今の設定と同じ (guest/screendev.golden)。
+//! 全ての設定を読む。0xFFFFFFFD 番は大きさと 64 Hz だけの設定である。装置名は画面の装置の名前だけが通り、登録の設定は始めの画面 (切り替えなければ今の設定と同じ) (guest/screendev.golden)。
 
 pub(in crate::win::user32) mod change;
+pub(in crate::win::user32) mod switch;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
+use crate::run::Screen;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::adapters::{ADAPTER_NAME, NAME_LIMIT};
-use super::input::SCREEN;
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
 use self::change::change_display_settings_a;
 
@@ -29,7 +30,7 @@ pub static APIS: [Api; 2] = [
 
 /// ENUM_CURRENT_SETTINGS。
 const ENUM_CURRENT_SETTINGS: u32 = 0xFFFF_FFFF;
-/// ENUM_REGISTRY_SETTINGS (今の設定と同じ)。
+/// ENUM_REGISTRY_SETTINGS (始めの画面の設定)。
 const ENUM_REGISTRY_SETTINGS: u32 = 0xFFFF_FFFE;
 /// ENUM_REGISTRY_SETTINGS の一つ前の番号 (大きさと周波数だけの設定)。
 const ENUM_BARE_SETTINGS: u32 = 0xFFFF_FFFD;
@@ -103,19 +104,32 @@ struct Setting {
     size: (u32, u32),
 }
 
+/// 画面 `screen` の幅と高さ。
+///
+/// # 契約
+/// - 後: [`Screen::size`] の二つの語 @kani(user_display_settings)
+///
+/// 篩型で絞らない: 画面の種類ごとに決まった値を写すだけ
+#[flux_rs::spec(fn(Screen) -> (u32, u32))]
+const fn pixels(screen: Screen) -> (u32, u32) {
+    let (width, height) = screen.size();
+    (width.cast_unsigned(), height.cast_unsigned())
+}
+
 /// `index` 番の設定。
 ///
 /// # 契約
 /// - 拒む: 番号の順の 39 個でも、0xFFFFFFFD 以上でもない番号なら `None`
-/// - 後: 今の設定と登録の設定は同じ (名前 CDD、版 0x0401、32 ビット、今の大きさ)。その一つ前の番号は名前・版・ビット数の無い今の大きさ。番号の順の設定は名前 cdd と、その番号のビット数と大きさ @kani(user_display_settings)
+/// - 後: 今の設定は今の画面 `now`、登録の設定は始めの画面 `home` (CDS_FULLSCREEN の切り替えは登録に書かない) で、他の欄は同じ (名前 CDD、版 0x0401、32 ビット)。その一つ前の番号は名前・版・ビット数の無い今の大きさ。番号の順の設定は名前 cdd と、その番号のビット数と大きさ @kani(user_display_settings)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<Setting>)]
-fn setting(index: u32) -> Option<Setting> {
-    let current = (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned());
+#[flux_rs::spec(fn(u32, [Screen; 2]) -> Option<Setting>)]
+fn setting(index: u32, [now, home]: [Screen; 2]) -> Option<Setting> {
+    let current = |screen: Screen| Setting { name: b"CDD\0", versions: VERSIONS, fields: CURRENT_FIELDS, bits: BITS, size: pixels(screen) };
     match index {
-        ENUM_CURRENT_SETTINGS | ENUM_REGISTRY_SETTINGS => Some(Setting { name: b"CDD\0", versions: VERSIONS, fields: CURRENT_FIELDS, bits: BITS, size: current }),
-        ENUM_BARE_SETTINGS => Some(Setting { name: b"\0", versions: 0, fields: BARE_FIELDS, bits: 0, size: current }),
+        ENUM_CURRENT_SETTINGS => Some(current(now)),
+        ENUM_REGISTRY_SETTINGS => Some(current(home)),
+        ENUM_BARE_SETTINGS => Some(Setting { name: b"\0", versions: 0, fields: BARE_FIELDS, bits: 0, size: pixels(now) }),
         _ => {
             let (bits, size) = mode(index)?;
             Some(Setting { name: b"cdd\0", versions: VERSIONS, fields: MODE_FIELDS, bits, size })
@@ -126,7 +140,7 @@ fn setting(index: u32) -> Option<Setting> {
 /// 番号 `index` の画面の設定: dmFields とビット数と大きさ。
 ///
 /// # 契約
-/// - 拒む: 読めない装置名なら `End`
+/// - 拒む: 読めない装置名と、画面の大きさを替えた後の 0xFFFFFFFD 番なら `End`
 /// - 後: まず dmSize (124) と dmDriverExtra (0) を書く (失敗しても残る)。画面の装置 (NULL か、大文字と小文字を区別しない `\\.\DISPLAY1`) でない装置名は FALSE。設定 ([`setting`]) のある番号は DEVMODEA の dmDeviceName (終端まで)・dmSpecVersion から dmCollate まで (dmSize は 124、dmDriverExtra と dmPosition から先は 0)・dmFormName の終端・dmBitsPerPel から dmDisplayFrequency まで (64 Hz) を書いて TRUE。他の番号は FALSE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests screendev::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -146,7 +160,11 @@ fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode)
             return Ok(Reply::Return(FALSE));
         }
     }
-    let Some(setting) = setting(index) else {
+    let screens = [ctx.dll().desktop.screen, ctx.dll().desktop.home];
+    if index == ENUM_BARE_SETTINGS && screens[0] != screens[1] {
+        return Err(unsupported(API, User32Case::DisplayBareAfterChange));
+    }
+    let Some(setting) = setting(index, screens) else {
         return Ok(Reply::Return(FALSE));
     };
     let mut head = crate::guest::le_bytes(&[setting.versions, DEVMODE_SIZE, setting.fields]);

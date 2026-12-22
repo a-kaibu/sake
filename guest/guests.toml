@@ -3198,6 +3198,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "fullwin"
+about = "メニューつきの見えるウィンドウを、様式を変えて画面いっぱいに広げるゲスト (`guest/fullwin.c`、体験版 2199)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "screenhd"
+about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wideenv"
 about = "起動で環境を尋ねる W 版の関数 (GetEnvironmentVariableW・GetVersionExW・GetCurrentDirectoryW・GetTempPathW・GetComputerNameW) のゲスト (`guest/wideenv.c`、体験版 35b2)。"
 golden = true
