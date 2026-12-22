@@ -2,14 +2,6 @@
 
 3D の装置の無い Windows (windows-2025) の「GDI Generic」1.1.0。
 
-## 画素の形式と描画の文脈 (guest/pixfmt.golden・guest/pixopen.golden・guest/wglctx.golden)
-
-- 形式は 36 個。ChoosePixelFormat の離れ方は、二枚の面を求めて一枚 2、累積が足りない 3・余る 1、色の種類 2、色のビット 1、アルファが
-  無い 2・足りない 1、奥行きが足りない 7・余る 16 ビットごとに 1。ウィンドウ・ビットマップ・GDI の旗だけは満たさない形式を選ばない
-- opengl32 が載っていないとき、gdi32 は呼び出しの間だけ opengl32 を読み込む。成功しても最後のエラーは ERROR_INVALID_PARAMETER で、
-  選んだ形式は残らない
-- wglMakeCurrent の失敗は、消した DC のときを除いて今の文脈を外す。wglShareLists に同じ文脈を二つ渡すと Windows が落ちる
-
 ## 状態の変え方と読み方 (guest/glstate.golden・guest/glset.golden・guest/glcalc.golden)
 
 - 数の変え方: 浮動小数点数から整数は四捨五入 (半分は 0 から遠い方)。範囲の外と NaN は 0x80000000。glPixelStoref の真偽の値だけは 0 へ寄せる
@@ -24,3 +16,11 @@
 - 1 変数の評価器の 9 個と 2 変数の 9 個は、それぞれ最後に入っている一つを glDisable で切れない (glPopAttrib では切れる)
 - glBegin と glEnd の間: glGetError は GL_INVALID_OPERATION を答え、覚えていた誤りもそれに替わる。glGetString は誤りにならず答える。
   glFlush と glFinish も誤りにならない
+
+## 画素の形式と描画の文脈 (guest/pixfmt.golden・guest/pixopen.golden・guest/wglctx.golden)
+
+- 形式は 36 個。ChoosePixelFormat の離れ方は、二枚の面を求めて一枚 2、累積が足りない 3・余る 1、色の種類 2、色のビット 1、アルファが
+  無い 2・足りない 1、奥行きが足りない 7・余る 16 ビットごとに 1。ウィンドウ・ビットマップ・GDI の旗だけは満たさない形式を選ばない
+- opengl32 が載っていないとき、gdi32 は呼び出しの間だけ opengl32 を読み込む。成功しても最後のエラーは ERROR_INVALID_PARAMETER で、
+  選んだ形式は残らない
+- wglMakeCurrent の失敗は、消した DC のときを除いて今の文脈を外す。wglShareLists に同じ文脈を二つ渡すと Windows が落ちる
