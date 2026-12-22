@@ -18,7 +18,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
-use crate::win::drawing::{Corner, Filter, Pipeline, Shade, Sheet, Stroke, Triangle, Words};
+use crate::win::drawing::{Corner, Filter, Mesh, Pipeline, Shade, Sheet, Stroke, Words};
 use crate::win::single::trunc_i32;
 use crate::win::state;
 
@@ -221,22 +221,22 @@ pub(super) const fn numbers(kind: u32, index: usize) -> Option<[usize; 3]> {
     }
 }
 
-/// 頂点 `corners` を `kind` の並びで三角形に分ける。
+/// 頂点の数 `count` を `kind` の並びで三角形に分けた、頂点の番号。
 ///
 /// # 契約
 /// - 拒む: [`numbers`] の拒む種類なら `None`
 /// - 後: 頂点の足りる限りの、描く順の三角形 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (測っていない種類は拒む)
-#[flux_rs::spec(fn(u32, &[Corner]) -> Option<Vec<[Corner; _]>>)]
-fn triangles(kind: u32, corners: &[Corner]) -> Option<Vec<[Corner; 3]>> {
+#[flux_rs::spec(fn(u32, usize) -> Option<Vec<[usize; _]>>)]
+fn triangles(kind: u32, count: usize) -> Option<Vec<[usize; 3]>> {
     let mut made = Vec::new();
-    for index in 0..corners.len() {
-        let [a, b, c] = numbers(kind, index)?;
-        let (Some(a), Some(b), Some(c)) = (corners.get(a), corners.get(b), corners.get(c)) else {
+    for index in 0..count {
+        let chosen @ [_, _, last] = numbers(kind, index)?;
+        if last >= count {
             break;
-        };
-        made.push([*a, *b, *c]);
+        }
+        made.push(chosen);
     }
     Some(made)
 }
@@ -277,7 +277,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
     let vertex = Vertex::from_fvf(device.state.fvf).filter(|vertex| stride >= vertex.bytes()).ok_or(unsupported(api, D3d9Case::DrawVertex))?;
     let corners: Option<Vec<Corner>> = vertices.chunks_exact(stride).map(|bytes| corner(bytes, vertex)).collect();
     let corners = corners.ok_or(unsupported(api, D3d9Case::DrawVertex))?;
-    let triangles = triangles(kind, &corners).ok_or(unsupported(api, D3d9Case::DrawPrimitiveKind))?;
+    let triangles = triangles(kind, corners.len()).ok_or(unsupported(api, D3d9Case::DrawPrimitiveKind))?;
     let shape = ctx.dll().image(api, target)?.shape;
     // アルファの無い描く先のアルファの試験は測っていない。
     if !matches!((shape.format, pipeline.floor), (X8R8G8B8, None) | (A8R8G8B8, _)) {
@@ -294,12 +294,13 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
         }
         None => None,
     };
-    let shades: Option<Vec<Shade>> = triangles.iter().map(|corners| pipeline.shade(corners, sheet.as_ref())).collect();
+    let shades: Option<Vec<Shade>> = triangles.iter().map(|[a, b, c]| pipeline.shade(&[*corners.get(*a)?, *corners.get(*b)?, *corners.get(*c)?], sheet.as_ref())).collect();
     let shades = shades.ok_or(unsupported(api, D3d9Case::DrawVertex))?;
     let clip = viewport.drawn(shape);
+    let Some(mut mesh) = Mesh::new(&corners, clip) else { return Ok(()) };
     let drawing = ctx.dll_mut().image_mut(api, target)?.pixels.host_mut().ok_or(state("描く先の画素がホストに無い"))?;
-    for (corners, shade) in triangles.into_iter().zip(shades) {
-        if let Some(triangle) = Triangle::new(corners, pipeline.back) {
+    for (numbers, shade) in triangles.into_iter().zip(shades) {
+        if let Some(triangle) = mesh.triangle(numbers, pipeline.back) {
             drawing.add(Stroke::Triangle { triangle, shade, blend: pipeline.blend, floor: pipeline.floor, clip });
         }
     }

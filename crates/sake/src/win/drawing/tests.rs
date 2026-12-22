@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use proptest::prelude::*;
 
-use super::{Address, Blend, Corner, Drawing, Dye, Filter, HEAVIEST, MOST, RECENT, Shade, Sheet, Stroke, Triangle};
+use super::{Address, Blend, Corner, Drawing, Dye, Filter, HEAVIEST, MOST, Mesh, RECENT, Shade, Sheet, Stroke, Triangle};
 use crate::win::geom::Rect;
 
 /// 試す面の幅と高さ。
@@ -47,10 +47,15 @@ fn shade() -> impl Strategy<Value = Shade> {
     ]
 }
 
+/// 面の全てへ描く、頂点 `corners` の三角形。
+fn placed(corners: [Corner; 3]) -> Option<Triangle> {
+    Mesh::new(&corners, Rect { left: 0, top: 0, right: u32::from(SIZE.0), bottom: u32::from(SIZE.1) })?.triangle([0, 1, 2], true)
+}
+
 /// 面からはみ出す所にも頂点の在る三角形。
 fn triangle() -> impl Strategy<Value = Triangle> {
     let corner = (-3i16..10, -3i16..8, any::<[u8; 4]>(), 0u8..3, 0u8..3).prop_map(|(x, y, color, u, v)| Corner { x: i64::from(x).saturating_mul(256), y: i64::from(y).saturating_mul(256), place: [f32::from(x), f32::from(y)], color, glow: [0; 4], uv: [f32::from(u), f32::from(v)] });
-    prop::array::uniform3(corner).prop_filter_map("面積の無い三角形", |corners| Triangle::new(corners, true))
+    prop::array::uniform3(corner).prop_filter_map("面積の無い三角形", placed)
 }
 
 /// 一手。
@@ -112,7 +117,7 @@ proptest! {
 #[test]
 fn a_long_list_is_painted() {
     let place = |x: i16, y: i16| Corner { x: i64::from(x).saturating_mul(256), y: i64::from(y).saturating_mul(256), place: [f32::from(x), f32::from(y)], color: [9; 4], glow: [0; 4], uv: [0.0; 2] };
-    let triangle = Triangle::new([place(0, 0), place(9, 0), place(0, 9)], true).unwrap();
+    let triangle = placed([place(0, 0), place(9, 0), place(0, 9)]).unwrap();
     let clip = Rect { left: 0, top: 0, right: 1, bottom: 1 };
     let mut drawing = Drawing::new(SIZE.0, SIZE.1, false);
     let flat = Stroke::Triangle { triangle, shade: Shade::Flat([1, 2, 3, 4]), blend: Blend::Replace, floor: None, clip };

@@ -2,12 +2,15 @@
 //!
 //! CI の Windows の描画装置 (Microsoft Basic Render Driver) の規則 (guest/d3d9turn.golden の面の全体のハッシュと一致):
 //! - 頂点の位置は 1/256 画素へ、半分は偶数へ丸める。画素の値の平面も、丸めた位置から求める。
-//! - 平面の元 (初めの足し算の基準) は、切らない三角形なら一番左 (同じなら一番上) の頂点。
+//! - 平面の元 (初めの足し算の基準) は、切らない三角形なら [`super::mesh`] の選ぶ頂点。
 //! - 頂点が描く範囲の端を越える三角形は、越えた端だけで、左・右・上・下の順に切る。右と下は、最後の画素の中心から半画素の先まで
 //!   越えたことにならない。座標は範囲の端を -1 と 1 とし、切った点の値は、内の頂点から外の頂点へ向けて、両端の差だけを単精度で
 //!   求め、残りを一度だけ丸めて補間する。端までの隔たりも同じように補間し、点の位置は最後に範囲の中へ収める。
-//! - 切る多角形は一番左の頂点から始め、切ってできた多角形の初めの点から扇に分ける。扇の要が平面の元になる。
+//! - 切る多角形は同じ頂点から始め、切ってできた多角形の初めの点から扇に分ける。扇の要が平面の元になる。
 
+use std::num::NonZeroU16;
+
+use super::mesh::Triangle;
 use super::{Channels, Corner, GRID, edge, shares};
 use crate::win::single::{narrow, nearest_f32, trunc_i32};
 
@@ -66,7 +69,9 @@ impl Piece {
 
 /// 描く範囲の、横か縦の一方。
 #[derive(Clone, Copy, Debug)]
-struct Axis {
+pub(super) struct Axis {
+    /// 長さ。
+    len: f32,
     /// 長さの半分。
     half: f32,
     /// 1 画素の幅 (長さの半分の逆数)。
@@ -77,14 +82,14 @@ impl Axis {
     /// 長さ `len` の範囲。
     ///
     /// # 契約
-    /// - 前: `len` は正 @caller
     /// - 後: 0 番の画素の左の端が -1、最後の画素の右の端が 1 @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 長さはどの値でも (割るだけ)
-    #[flux_rs::spec(fn(u16) -> Self)]
-    fn of(len: u16) -> Self {
-        let half = f32::from(len) / 2.0;
-        Axis { half, scale: 1.0 / half }
+    /// 篩型で絞らない: 正の長さはどの値でも (割るだけ)
+    #[flux_rs::spec(fn(NonZeroU16) -> Self)]
+    pub(super) fn of(len: NonZeroU16) -> Self {
+        let len = f32::from(len.get());
+        let half = len / 2.0;
+        Axis { len, half, scale: 1.0 / half }
     }
 
     /// 画素の中心を整数とする位置 `at` の、範囲の端を -1 と 1 とする座標。
@@ -93,8 +98,8 @@ impl Axis {
     /// - 後: 冒頭の規則の順に単精度で求めた値 @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (引いて掛けるだけ)
-    #[flux_rs::spec(fn(&Self, f32) -> f32)]
-    fn inward(&self, at: f32) -> f32 {
+    #[flux_rs::spec(fn(Self, f32) -> f32)]
+    pub(super) fn inward(self, at: f32) -> f32 {
         ((at + 0.5) - self.half) * self.scale
     }
 
@@ -104,15 +109,15 @@ impl Axis {
     /// - 後: 0 から範囲の長さまでの最も近い整数で、半分は偶数 @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 座標はどの値でも (収めて掛けて足すだけ)
-    #[flux_rs::spec(fn(&Self, f32) -> f32)]
-    fn outward(&self, at: f32) -> f32 {
+    #[flux_rs::spec(fn(Self, f32) -> f32)]
+    fn outward(self, at: f32) -> f32 {
         ((at.clamp(-1.0, 1.0) * self.half + self.half) * 256.0).round_ties_even()
     }
 }
 
 /// 範囲の端。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Side {
+pub(super) enum Side {
     /// 左。
     Left,
     /// 右。
@@ -125,7 +130,7 @@ enum Side {
 
 impl Side {
     /// 切る順の全ての端。
-    const ALL: [Side; 4] = [Side::Left, Side::Right, Side::Top, Side::Bottom];
+    pub(super) const ALL: [Side; 4] = [Side::Left, Side::Right, Side::Top, Side::Bottom];
 
     /// 端ごとの値の並び `depths` の、この端の値。
     ///
@@ -143,20 +148,21 @@ impl Side {
         }
     }
 
-    /// 三角形 `corners` の頂点が、大きさ `size` の範囲のこの端を越えるか。
+    /// 頂点 `corner` が、範囲 `axes` のこの端を越えるか。
     ///
     /// # 契約
-    /// - 後: 左と上は画素の左上の角より前、右と下は最後の画素の次の中心より後に、頂点が一つでもあれば真 @test(only_the_passed_sides_cut) @test(sake::guests d3d9turn::the_default_host_matches_windows)
+    /// - 後: 左と上は画素の左上の角より前、右と下は最後の画素の次の中心より後なら真 @test(only_the_passed_sides_cut) @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, &[Corner; _], [u16; _]) -> bool)]
-    fn passed(self, corners: &[Corner; 3], [width, height]: [u16; 2]) -> bool {
-        corners.iter().any(|Corner { place: [x, y], .. }| match self {
-            Side::Left => *x < -0.5,
-            Side::Right => *x > f32::from(width),
-            Side::Top => *y < -0.5,
-            Side::Bottom => *y > f32::from(height),
-        })
+    /// 篩型で絞らない: 位置と範囲はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(Self, &Corner, &[Axis; _]) -> bool)]
+    pub(super) fn passed(self, corner: &Corner, [across, down]: &[Axis; 2]) -> bool {
+        let [x, y] = corner.place;
+        match self {
+            Side::Left => x < -0.5,
+            Side::Right => x > across.len,
+            Side::Top => y < -0.5,
+            Side::Bottom => y > down.len,
+        }
     }
 }
 
@@ -214,15 +220,14 @@ fn within(points: &[Point], side: Side) -> Vec<Point> {
     kept
 }
 
-/// 頂点 `corners` の三角形を、左上から始まる大きさ `size` の範囲で切った、塗る三角形。
+/// 三角形 `triangle` をその範囲で切った、塗る三角形。
 ///
 /// # 契約
-/// - 前: `size` はどちらも正 @caller
 /// - 後: 範囲の中で元の三角形と同じ所を一度ずつ覆う三角形 @test(cut_pieces_stay_inside_and_cover_the_same_pixels) @test(sake::guests d3d9turn::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Corner; _], [u16; _]) -> Vec<Piece>)]
-pub(super) fn pieces(corners: &[Corner; 3], size: [u16; 2]) -> Vec<Piece> {
-    let axes = size.map(Axis::of);
-    let [across, down] = &axes;
+#[flux_rs::spec(fn(&Triangle) -> Vec<Piece>)]
+pub(super) fn pieces(triangle: &Triangle) -> Vec<Piece> {
+    let (corners, axes) = (triangle.corners(), triangle.axes());
+    let [across, down] = axes;
     let mut points = corners.map(|Corner { x, y, place: [left, top], color, uv: [u, v], .. }| {
         let [blue, green, red, alpha] = shares(color);
         let at @ [x_at, y_at] = [across.inward(left), down.inward(top)];
@@ -233,15 +238,10 @@ pub(super) fn pieces(corners: &[Corner; 3], size: [u16; 2]) -> Vec<Piece> {
             carried: [blue, green, red, alpha, u, v],
         }
     }).to_vec();
-    let passed = Side::ALL.map(|side| side.passed(corners, size).then_some(side));
-    let whole = passed.iter().all(Option::is_none);
-    let first = corners.iter().enumerate().min_by(|(_, one), (_, other)| {
-        let ([x, y], [other_x, other_y]) = (one.place, other.place);
-        x.total_cmp(&other_x).then(if whole { y.total_cmp(&other_y) } else { std::cmp::Ordering::Equal })
-    }).map_or(0, |(index, _)| index);
-    points.rotate_left(first);
-    for side in passed.into_iter().flatten() {
-        points = within(&points, side);
+    for side in Side::ALL {
+        if corners.iter().any(|corner| side.passed(corner, axes)) {
+            points = within(&points, side);
+        }
     }
     let spots: Vec<Spot> = points.iter().map(|Point { given, at: [x, y], carried: [blue, green, red, alpha, u, v], .. }| {
         let at = given.unwrap_or_else(|| [across.outward(*x), down.outward(*y)]);

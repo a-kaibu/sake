@@ -1,9 +1,12 @@
 //! 切り分けた三角形の、元の三角形との関係を確かめる。
 
+use std::num::NonZeroU16;
+
 use proptest::prelude::*;
 
-use super::super::{Corner, GRID, edge};
-use super::{Piece, Side, Spot, pieces};
+use super::super::{Corner, GRID, Mesh, edge};
+use super::{Axis, Piece, Side, Spot, pieces};
+use crate::win::geom::Rect;
 
 /// 試す範囲の大きさ。
 const SIZE: [u16; 2] = [16, 12];
@@ -12,6 +15,13 @@ const SIZE: [u16; 2] = [16, 12];
 fn corner([x, y]: [i32; 2]) -> Corner {
     let place = [x, y].map(|at| f32::from(i16::try_from(at).unwrap()) / 256.0);
     Corner { x: i64::from(x), y: i64::from(y), place, color: [0; 4], glow: [0; 4], uv: place }
+}
+
+/// 位置 `places` の三角形を切り分けたもの。面積が無ければ空。
+fn cut(places: [[i32; 2]; 3]) -> Vec<Piece> {
+    let [right, bottom] = SIZE.map(u32::from);
+    let mut mesh = Mesh::new(&places.map(corner), Rect { left: 0, top: 0, right, bottom }).unwrap();
+    mesh.triangle([0, 1, 2], true).map(|triangle| pieces(&triangle)).unwrap_or_default()
 }
 
 /// 位置 `at` の塗る三角形の頂点。
@@ -48,7 +58,7 @@ proptest! {
     /// 切り分けた三角形は範囲の中にあり、互いに重ならず、辺から離れた画素を元の三角形と同じだけ覆う。どれも同じ頂点から始まる。
     #[test]
     fn cut_pieces_stay_inside_and_cover_the_same_pixels(places in [place(), place(), place()]) {
-        let made = pieces(&places.map(corner), SIZE);
+        let made = cut(places);
         let [a, b, c] = places.map(spot);
         let whole = Piece::new(a, b, c);
         // 右と下の半画素の帯に頂点があれば、その端では切らず、別の端で切った点を帯の中へ収めるので、形が半画素まで変わる。
@@ -75,7 +85,8 @@ proptest! {
 /// 端の上の頂点では切らず、越えた端だけで切る。右と下は半画素先からが外。
 #[test]
 fn only_the_passed_sides_cut() {
-    let passed = |place: [f32; 2]| Side::ALL.map(|side| side.passed(&[Corner { place, ..corner([0, 0]) }, corner([0, 0]), corner([256, 256])], SIZE));
+    let axes = SIZE.map(|len| Axis::of(NonZeroU16::new(len).unwrap()));
+    let passed = |place: [f32; 2]| Side::ALL.map(|side| side.passed(&Corner { place, ..corner([0, 0]) }, &axes));
     assert_eq!(passed([-0.5, -0.5]), [false; 4]);
     assert_eq!(passed([16.0, 12.0]), [false; 4]);
     assert_eq!(passed([-0.501, 3.0]), [true, false, false, false]);
@@ -83,6 +94,6 @@ fn only_the_passed_sides_cut() {
     assert_eq!(passed([3.0, -0.501]), [false, false, true, false]);
     assert_eq!(passed([3.0, 12.001]), [false, false, false, true]);
     // 切らない三角形の頂点はそのまま残る。
-    let made = pieces(&[[2_560, 2_560], [0, 256], [2_560, 256]].map(corner), SIZE);
+    let made = cut([[2_560, 2_560], [0, 256], [2_560, 256]]);
     assert_eq!(made.iter().map(|piece| piece.spots.map(|spot| spot.at)).collect::<Vec<_>>(), [[[0, 256], [2_560, 256], [2_560, 2_560]]]);
 }

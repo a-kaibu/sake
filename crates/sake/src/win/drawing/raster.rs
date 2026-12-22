@@ -7,6 +7,7 @@
 //!   (guest/d3d9shade.golden)。
 
 use self::columns::Columns;
+pub(in crate::win) use self::mesh::{Mesh, Triangle};
 use self::pieces::{Piece, Spot};
 use super::sample::{Plane, Sheet, Texture};
 use crate::guest::host_len;
@@ -381,9 +382,7 @@ impl Canvas<'_> {
     /// 篩型で絞らない: 範囲と下限のアルファはどの値でも (面の中だけを描き、比べるだけ)
     #[flux_rs::spec(fn(&mut Self, &Triangle, &Shade, Blend, Option<u8>, Rect<u32>))]
     pub(super) fn paint(&mut self, triangle: &Triangle, shade: &Shade, blend: Blend, floor: Option<u8>, clip: Rect<u32>) {
-        // 描く範囲は面の左上から始まるので、その右下の端が大きさになる。
-        let [right, bottom] = [(clip.right, self.width), (clip.bottom, self.height)].map(|(end, len)| u16::try_from(end).unwrap_or(len).clamp(1, len.max(1)));
-        for piece in pieces::pieces(&triangle.corners, [right, bottom]) {
+        for piece in pieces::pieces(triangle) {
             self.cover(&piece, shade, blend, floor, clip);
         }
     }
@@ -450,29 +449,6 @@ fn host_range(range: std::ops::Range<i64>) -> std::ops::Range<usize> {
         usize::from(u16::from_le_bytes([low, high]))
     });
     start..end.max(start)
-}
-
-/// 描く三角形。頂点は渡された順。
-#[derive(Clone, Copy, Debug)]
-pub(in crate::win) struct Triangle {
-    /// 頂点。
-    corners: [Corner; 3],
-}
-
-impl Triangle {
-    /// 三頂点の三角形。`back` が偽なら、面の上で反時計回りの三角形は描かない (D3DCULL_CCW)。
-    ///
-    /// # 契約
-    /// - 拒む: 面積が無いか、反時計回りで `back` が偽なら `None`
-    /// - 後: 同じ順の三頂点の三角形 @test(sake::guests d3d9draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置は [`crate::win::d3d9`] が 2^24 より小さくしている
-    #[flux_rs::spec(fn([Corner; _], bool) -> Option<Self>)]
-    pub(in crate::win) const fn new(corners: [Corner; 3], back: bool) -> Option<Self> {
-        let [a, b, c] = &corners;
-        let area = edge([a.x, a.y], [b.x, b.y], [c.x, c.y]);
-        if area > 0 || (area < 0 && back) { Some(Triangle { corners }) } else { None }
-    }
 }
 
 /// `a` から `b` への辺の、点 `at` での値 (右側が正)。
@@ -593,6 +569,7 @@ impl Piece {
 }
 
 mod columns;
+mod mesh;
 mod pieces;
 mod whole;
 
