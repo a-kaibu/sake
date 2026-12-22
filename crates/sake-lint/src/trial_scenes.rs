@@ -5,6 +5,7 @@
 //! - 台本は題名の画面で終わる (本編へ進む操作を書かない)。
 //! - リポジトリと CI の成果物は公開なので、記録を撮る scripts/ci/trial_windows.py は画面の絵を書かず (最初の版は成人向けの
 //!   画面の PNG を成果物に上げた)、trials.sh は sake の画面の絵を消し、ci.yml は絵を成果物に入れない。
+//! - 記録は窓の中身から撮る。画面から写すと、重なった別の窓や画面の外の端が、題名の画面として残る。
 //!
 //! 台本と記録の中身の形は scripts/ci/trial_scenes.py の check と test_trial_scenes.py が確かめる。
 
@@ -20,6 +21,8 @@ const SCENES: &str = "docs/trial-scenes/";
 const STAGES: &str = "docs/trial-stages.tsv";
 /// 記録を撮る台本。
 const RECORDER: &str = "scripts/ci/trial_windows.py";
+/// 窓の中身を写す行。
+const CONTENTS: &str = "            done = user32.PrintWindow(hwnd, memory, 3)\n";
 /// sake の側を動かす台本。
 const SCRIPT: &str = "scripts/ci/trials.sh";
 /// 成果物を上げるもの。
@@ -71,6 +74,9 @@ fn trial_scenes(repo: &Repo, report: &mut Report) {
             }
         }
     }
+    if !repo.text(RECORDER).contains(CONTENTS) {
+        report.add(RECORDER, 1, "画面いっぱいでない窓の中身を PrintWindow で写していない (画面から写すと、重なった窓とはみ出した端が記録に入る)");
+    }
     if !repo.text(UPLOADS[0]).contains(STEP) {
         report.add(UPLOADS[0], 1, "題名の画面を台帳と照らす段が無い (毎朝の全件検査で後退が見えない)");
     }
@@ -109,6 +115,11 @@ fn films(repo: &mut Repo) {
     repo.append(RECORDER, "open(os.path.join(out, 'film', f'{at}.png'), 'wb')\n");
 }
 
+/// 自己試験: 窓を画面から写す (体験版 113f の記録の左上に、重なった黒い窓が入った)。
+fn covered(repo: &mut Repo) {
+    repo.edit(RECORDER, |text| text.replacen("user32.PrintWindow(hwnd, memory, 3)", "gdi32.BitBlt(memory, 0, 0, width, height, source, left, top, 0x00CC0020)", 1));
+}
+
 /// 自己試験: CI が画面の絵を成果物に入れる。
 fn uploads(repo: &mut Repo) {
     repo.edit(".github/workflows/ci.yml", |text| text.replacen("            target/trials-out/*.log\n", "            target/trials-out/*.log\n            target/trials-out/stages/*/*.bmp\n", 1));
@@ -130,5 +141,5 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Ledger,
     about: "docs/trials.tsv の体験版は、題名の画面で終わる台本と Windows の記録と docs/trial-stages.tsv の行を全て持つか、判定しない理由だけを持つ。画面の絵は書かず、公開の成果物に入れない",
     check: trial_scenes,
-    breaks: &[no_row, unknown_row, no_record, plan_for_excluded, past_title, films, uploads, not_checked, keeps],
+    breaks: &[no_row, unknown_row, no_record, plan_for_excluded, past_title, films, covered, uploads, not_checked, keeps],
 };

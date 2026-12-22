@@ -106,12 +106,6 @@ class ScreenTest(unittest.TestCase):
             self.assertEqual(next((now for now, grid in seen if arrival.see(now, grid)), None), arrived, seen)
 
 
-    def test_a_window_past_the_edge_is_not_read_from_the_screen(self):
-        screen, work = (1024, 768), (0, 0, 1024, 720)
-        for client, whole in [((100, 50, 800, 600), True), ((0, 0, 1024, 768), True), ((-128, 40, 1280, 720), False), ((0, 23, 1024, 720), False), ((-1, 0, 800, 600), False), ((0, 0, 1024, 720), True)]:
-            self.assertEqual(windows.shown_whole(client, screen, work), whole, client)
-
-
 class RecordTest(unittest.TestCase):
     def setUp(self):
         self.scratch = tempfile.TemporaryDirectory()
