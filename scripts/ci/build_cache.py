@@ -21,8 +21,9 @@ LIST = "source-times.txt"
 # 一覧の中で、ディレクトリの行のハッシュの欄。
 FOLDER = "-"
 # 途中結果を引き継ぐビルドの設定。行番号の情報は、一つ直すたびに全ての試験の実行ファイルにリンクし直すので入れない
-# (試験の失敗の場所は panic の文に出る)。
-SETTINGS = {"CARGO_INCREMENTAL": "1", "CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_PROFILE_TEST_DEBUG": "0"}
+# (試験の失敗の場所は panic の文に出る)。crate の中の LTO は、変えていない所の機械語まで作り直すので使わない (main の PR 五つ分の変更の
+# 作り直しが 39 秒から 18 秒になり、試験の実行は一割ほど遅くなる)。
+SETTINGS = {"CARGO_INCREMENTAL": "1", "CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_PROFILE_TEST_DEBUG": "0", "CARGO_PROFILE_TEST_LTO": "off"}
 
 
 def tracked(root):
