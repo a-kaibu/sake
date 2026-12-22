@@ -10,7 +10,7 @@
 # - golden: guest/<name>.golden (Windows 実機の標準出力) があり、CI の Windows 実機と sake で比べる。
 # - exit: Windows 実機の終了コード (既定 42)。golden か exit のあるゲストは定数 <名前>_EXIT も作る。
 # - stderr: guest/<name>.stderr (Windows 実機の標準エラー) も比べる。
-# - codepage: sake (実ホスト) を動かす ANSI コードページ (CI の Windows は 1252。既定は sake の既定 932)。
+# - codepage: sake (実ホスト) を動かす ANSI コードページ (既定は CI の Windows の 1252。cargo test が golden と比べる実行と同じ)。
 # - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
 # - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、
@@ -2384,6 +2384,46 @@ name = "caret"
 about = "文字の挿入点を作り、動かし、壊すゲスト (`guest/caret.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "editchild"
+about = '''隠れたウィンドウの上の入力欄 (CreateWindowExA の "edit" の子) の手続き・文字・使えるか・見えるか・破棄のメッセージを書くゲスト (`guest/editchild.c`、体験版 4025)。'''
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "ddstack"
+about = "EnumDisplayModes の呼び返しの入口の下に残るスタックの語が、書いていない dmSize として成り立つかを書くゲスト (`guest/ddstack.c`、体験版 4025)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "writethru"
+about = "CreateFileA の FILE_FLAG_WRITE_THROUGH で作り、書き、読み直すゲスト (`guest/writethru.c`、体験版 4025)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "filelock"
+about = "ファイルの範囲の錠 (LockFile・UnlockFile) と、錠と読み書き・CopyFileA・SetEndOfFile の関係、FlushFileBuffers のゲスト (`guest/filelock.c`、体験版 4025)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dsguid"
+about = "DirectSoundCreate・DirectSoundCreate8・IDirectSound::Initialize に渡す装置の GUID の行列のゲスト (`guest/dsguid.c`、体験版 4025)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "imestatus"
+about = "IME の開閉・変換の状態・変換中の文字のフォントの答えと WM_IME_NOTIFY を書くゲスト (`guest/imestatus.c`、体験版 4025)。日本語版 Windows 実機 (808) の出力は guest/imestatus.ja-golden (CI の Windows は IME の無い 1252)。"
+exit = 42
 
 [[guest]]
 name = "sortkey932"
