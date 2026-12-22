@@ -131,7 +131,7 @@ fn object_of(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, report: Report) -> Re
 ///
 /// # 契約
 /// - 後: 開いたときに得た向きなら真 @test(sake::guests lfile::the_default_host_matches_windows)
-fn allows(open: &OpenFile, reading: bool) -> bool {
+const fn allows(open: &OpenFile, reading: bool) -> bool {
     if reading { open.readable() } else { open.writable() }
 }
 
