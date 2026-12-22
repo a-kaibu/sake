@@ -6,7 +6,7 @@
 mod scenes {
     use kome::Instant;
     use proptest::prelude::*;
-    use sake::host::{Button, Control, Frame, Input, InputEvent, Scan, Screen, Vk};
+    use sake::host::{Button, Control, Frame, Input, InputEvent, Scan, Screen, Shown, Vk};
     use sake_host_native::NativeHost;
     use sake_host_native::scenes::{Scenes, Stand};
 
@@ -16,7 +16,7 @@ mod scenes {
 
     /// 一色の画面。
     fn plain(window: u32, (left, top): (i32, i32), color: u8, ms: u64) -> Frame {
-        Frame { window, left, top, width: 64, height: 48, at: at(ms), pixels: vec![color; 64 * 48 * 4] }
+        Frame { window, left, top, width: 64, height: 48, at: at(ms), shown: Shown::Pixels(vec![color; 64 * 48 * 4]) }
     }
 
     fn arrive(name: &str, color: u8, still: u64, within: u64) -> String {
@@ -101,7 +101,7 @@ mod scenes {
         }
         assert!(scenes.ended() && scenes.last().is_none());
         assert_eq!(scenes.stand(), Stand::Late("arrive title 画面が出ていない".to_owned()));
-        scenes.frame(Frame { width: 32, pixels: vec![0; 32 * 48 * 4], ..plain(1, (0, 0), 0, 60) });
+        scenes.frame(Frame { width: 32, shown: Shown::Pixels(vec![0; 32 * 48 * 4]), ..plain(1, (0, 0), 0, 60) });
         assert_eq!(scenes.stand(), Stand::Late("arrive title 大きさが違う 32x48".to_owned()));
         assert!(scenes.arrivals().is_empty() && scenes.last().is_some());
     }
@@ -109,12 +109,13 @@ mod scenes {
     #[test]
     fn a_screen_is_the_same_within_the_limits() {
         // 記録より違う升を 2 つ (差 11 と 10)、全ての差の和を 3 色 x (11 + 10) = 63 にする。
-        let mut frame = plain(1, (0, 0), 9, 0);
+        let mut pixels = vec![9; 64 * 48 * 4];
         for (pixel, value) in [(0, 20), (1, 20), (64, 20), (65, 20), (2, 19), (3, 19), (66, 19), (67, 19)] {
-            for byte in frame.pixels.iter_mut().skip(pixel * 4).take(4) {
+            for byte in pixels.iter_mut().skip(pixel * 4).take(4) {
                 *byte = value;
             }
         }
+        let frame = Frame { shown: Shown::Pixels(pixels), ..plain(1, (0, 0), 9, 0) };
         for (same, arrived) in [("10 1 63", true), ("10 0 63", false), ("9 1 63", false), ("9 2 63", true), ("10 1 62", false), ("11 0 63", true)] {
             let mut scenes = Scenes::read(&format!("same {same}\narrive {}\n", arrive("title", 9, 5, 500))).unwrap();
             let _ = scenes.input(at(0));
@@ -127,7 +128,7 @@ mod scenes {
     /// 式で決めた画面 (大きさが升で割り切れない)。scripts/ci/test_trial_scenes.py が同じ画面から program.txt を作る。
     fn pattern() -> Frame {
         let pixels = (0_u32..50).flat_map(|y| (0_u32..70).flat_map(move |x| [x.saturating_mul(3).saturating_add(y), x.saturating_mul(y), y.saturating_mul(5).saturating_add(7), 0].map(|value| u8::try_from(value % 256).unwrap_or_default()))).collect();
-        Frame { width: 70, height: 50, pixels, ..plain(1, (0, 0), 0, 0) }
+        Frame { width: 70, height: 50, shown: Shown::Pixels(pixels), ..plain(1, (0, 0), 0, 0) }
     }
 
     #[test]
@@ -140,7 +141,7 @@ mod scenes {
         // 升に分けられない画面は着いた画面にならない。
         let mut scenes = Scenes::read(include_str!("scenes/program.txt")).unwrap();
         let _ = scenes.input(at(0));
-        scenes.frame(Frame { pixels: Vec::new(), ..pattern() });
+        scenes.frame(Frame { shown: Shown::Pixels(Vec::new()), ..pattern() });
         assert_eq!(scenes.stand(), Stand::Waiting("arrive title 大きさが違う 70x50".to_owned()));
     }
 

@@ -19,7 +19,7 @@ use sake_host_native::scenes::{Scenes, Stand};
 /// - 後: 頭の 54 バイトに画素を続けたもの @test(a_shot_is_a_top_down_bitmap)
 pub(crate) fn bitmap(frame: &Frame) -> Option<Vec<u8>> {
     const HEAD: u32 = 54;
-    let size = u32::try_from(frame.pixels.len()).ok()?;
+    let size = u32::try_from(frame.shown.bytes()).ok()?;
     let (width, height) = (i32::try_from(frame.width).ok()?, i32::try_from(frame.height).ok()?);
     let mut out = b"BM".to_vec();
     for value in [size.checked_add(HEAD)?, 0, HEAD, 40] {
@@ -32,7 +32,7 @@ pub(crate) fn bitmap(frame: &Frame) -> Option<Vec<u8>> {
     for value in [0, size, 0, 0, 0, 0_u32] {
         out.extend(value.to_le_bytes());
     }
-    out.extend(&frame.pixels);
+    out.extend(&*frame.shown.pixels());
     Some(out)
 }
 
@@ -68,7 +68,7 @@ pub(crate) fn files(scenes: &Scenes, end: &End, steps: u64) -> Vec<(String, Vec<
 #[cfg(test)]
 mod tests {
     use sake::end::End;
-    use sake::host::{Clock, Frame};
+    use sake::host::{Clock, Frame, Shown};
     use sake_host_native::scenes::Scenes;
     use sake_host_native::{NativeHost, millis};
 
@@ -82,7 +82,7 @@ mod tests {
     }
 
     fn frame(width: u32, height: u32, color: u8) -> Frame {
-        Frame { window: 1, left: 0, top: 0, width, height, at: at!(5), pixels: vec![color; usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap()] }
+        Frame { window: 1, left: 0, top: 0, width, height, at: at!(5), shown: Shown::Pixels(vec![color; usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap()]) }
     }
 
     #[test]

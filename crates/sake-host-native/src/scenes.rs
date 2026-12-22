@@ -177,11 +177,12 @@ fn goal<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Goal, String> {
 #[flux_rs::spec(fn(&Frame) -> Option<Vec<u8>>)]
 fn cells(frame: &Frame) -> Option<Vec<u8>> {
     let stride = host_len(frame.width.checked_mul(4)?);
-    if frame.width < CELLS_X || frame.height < CELLS_Y || frame.pixels.len() != stride.checked_mul(host_len(frame.height))? {
+    if frame.width < CELLS_X || frame.height < CELLS_Y || frame.shown.bytes() != stride.checked_mul(host_len(frame.height))? {
         return None;
     }
     let edge = |at: u32, count: u32, size: u32| Some(host_len(u32::try_from(u64::from(at).checked_mul(u64::from(size))?.checked_div(u64::from(count))?).ok()?));
-    let rows: Vec<&[u8]> = frame.pixels.chunks_exact(stride).collect();
+    let pixels = frame.shown.pixels();
+    let rows: Vec<&[u8]> = pixels.chunks_exact(stride).collect();
     let mut colors = Vec::with_capacity(COLORS);
     for cy in 0..CELLS_Y {
         let band = rows.get(edge(cy, CELLS_Y, frame.height)?..edge(cy.saturating_add(1), CELLS_Y, frame.height)?)?;
