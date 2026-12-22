@@ -4,6 +4,7 @@ cases! {
     /// d3d11 の、扱わない使い方。
     D3d11Case, D3d11 {
         BadPointer = "読み書きできない番地",
+        BufferBind = "口の種類の旗の無いバッファ",
         BufferFlags = "測っていないバッファの旗",
         BufferView = "バッファの見え方",
         ClassLinkage = "シェーダのクラスの結び付き",
@@ -16,6 +17,7 @@ cases! {
         FeatureLevel = "測っていない能力の段",
         ForcedSamples = "標本の数を決める塗り方",
         Format = "番号 0x85 より大きい形",
+        HalfRange = "定数の見せる範囲の、最初と数の片方だけの NULL",
         HugeTexture = "一辺が 16385 より長いテクスチャ",
         LayoutElements = "測っていない頂点の並び (同じ意味が二つ・同じ口で違う進み方・32 より多い要素)",
         LogicOp = "論理の演算の混ぜ方",
@@ -28,10 +30,11 @@ cases! {
         NotView = "種類の合う見え方でないオブジェクト",
         NullOut = "装置・段・文脈の出力先のどれかが NULL",
         OutsideResource = "資源の外へ出る箱",
+        OutsideSlots = "段の持つ口の外の番号",
         QueryData = "大きさ 0 の、NULL でない答えの出力先",
         QueryFlags = "旗のある問い合わせ",
         ReadOnlyDepth = "書くのを止めた深さの見え方",
-        ResourceSlots = "128 個の口の外のシェーダの資源",
+        SharedSlots = "測っていない重なり方の、描く先と順番の無い見え方",
         ShaderModel = "頂点と画素でない段か、5.0 より新しい版のシェーダ",
         TargetCount = "8 より多い描く先",
         TargetLayers = "枚か標本の数の違う描く先と深さ",

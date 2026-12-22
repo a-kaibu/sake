@@ -1,0 +1,20 @@
+start: 0x00000000 0x000004d2 count 0x00000005
+load 8: 0x00000001 0x000004d2 xaudio2_8.dll count 0x00000006
+missing name: 0x00000000 0x0000007f xaudio2_8.dll count 0x00000006
+first name: 0x00000001 0x00000000 xaudio2_8.dll xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000f
+second name: 0x00000001 0x000004d2 xaudio2_8.dll xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000f
+first name again: 0x00000001 0x000004d2 xaudio2_8.dll xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000f
+load 9: 0x00000001 0x000004d2 xaudio2_8.dll xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000f
+free 9: 0x00000001 0x000004d2 xaudio2_8.dll xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000f
+load 8 again: 0x00000001 0x000004d2 xaudio2_8.dll xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000f
+free 8: 0x00000001 0x000004d2 xaudio2_8.dll xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000f
+free 8 again: 0x00000001 0x00000000 count 0x00000005
+reload 8: 0x00000001 0x000004d2 xaudio2_8.dll count 0x00000006
+name after reload: 0x00000001 0x00000000 xaudio2_8.dll xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000f
+free reloaded 8: 0x00000001 0x00000000 count 0x00000005
+load 9 first: 0x00000001 0x00000000 xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000e
+load 8 after 9: 0x00000001 0x000004d2 xaudio2_8.dll xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000f
+name with 9 loaded: 0x00000001 0x000004d2 xaudio2_8.dll xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000f
+free 9 under 8: 0x00000001 0x000004d2 xaudio2_8.dll xaudio2_9.dll avrt.dll combase.dll mmdevapi.dll msvcp_win.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll count 0x0000000f
+free 8 at last: 0x00000001 0x00000000 count 0x00000005
+loadfwd: end

@@ -1,0 +1,37 @@
+// guest/accelkeys.c の資源: 普通・灰色・無効の項目を最上段と、普通・灰色・無効のポップアップと区切りの中に持つメニューの行と、システムメニューの SC_CLOSE と同じ番号の項目を持つメニューの行。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+KEYSMENU MENU
+BEGIN
+    MENUITEM "Top", 10
+    MENUITEM "GrayTop", 11, GRAYED
+    MENUITEM "OffTop", 12, INACTIVE
+    POPUP "Open"
+    BEGIN
+        MENUITEM "In", 20
+        MENUITEM "GrayIn", 21, GRAYED
+        MENUITEM "OffIn", 22, INACTIVE
+        MENUITEM SEPARATOR
+    END
+    POPUP "Shut", GRAYED
+    BEGIN
+        MENUITEM "Inside", 30
+    END
+    POPUP "Outer"
+    BEGIN
+        POPUP "Mid", GRAYED
+        BEGIN
+            MENUITEM "Deep", 40
+        END
+    END
+    POPUP "Idle", INACTIVE
+    BEGIN
+        MENUITEM "Within", 50
+    END
+END
+
+CLOSEBAR MENU
+BEGIN
+    MENUITEM "Quit", 0xF060
+END

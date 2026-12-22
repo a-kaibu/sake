@@ -124,7 +124,7 @@ static void input(HWND window) {
     raw("raw.flags", 1, 2, 0x8000u, NULL, 1, 12);
     raw("raw.count0", 1, 2, 0, NULL, 0, 12);
     raw("raw.size", 1, 2, 0, NULL, 1, 11);
-    raw("raw.window", 1, 2, 0, (HWND)4, 1, 12);
+    raw("raw.window", 1, 2, 0, (HWND)0xFFF0u, 1, 12);
     result("raw.null", (DWORD)RegisterRawInputDevices(NULL, 1, 12));
     registered(window);
     raw("raw.keyboard.remove", 1, 6, 1, NULL, 1, 12);
@@ -191,7 +191,7 @@ static void touch(HWND window) {
     result("touch.flags", (DWORD)RegisterTouchWindow(window, 4));
     result("touch.remove", (DWORD)UnregisterTouchWindow(window));
     result("touch.null", (DWORD)RegisterTouchWindow(NULL, 0));
-    result("touch.bad", (DWORD)RegisterTouchWindow((HWND)4, 0));
+    result("touch.bad", (DWORD)RegisterTouchWindow((HWND)0xFFF0u, 0));
 }
 
 static void updated(HWND window) {
@@ -233,7 +233,7 @@ static void windows(HWND window) {
     updated(window);
     result("validate.all", (DWORD)ValidateRect(window, NULL));
     updated(window);
-    result("validate.bad", (DWORD)ValidateRect((HWND)4, NULL));
+    result("validate.bad", (DWORD)ValidateRect((HWND)0xFFF0u, NULL));
     on_top(window, 30, 40);
     on_top(window, 20, 30);
     on_top(window, 69, 89);

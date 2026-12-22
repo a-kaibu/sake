@@ -329,7 +329,7 @@ pub(super) fn units(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va) -> Result<Ve
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>) -> fn(&[u16]) -> Option<Vec<u8>>)]
 pub(super) fn narrowing(ctx: &Ctx<'_, '_, Windowscodecs>) -> fn(&[u16]) -> Option<Vec<u8>> {
     match ctx.view().core.code_page {
-        CodePage::Western => |units| units.iter().map(|unit| western_fit(*unit)).collect(),
+        CodePage::Western => |units| Some(units.iter().map(|unit| western_fit(*unit)).collect()),
         CodePage::Japanese => |units| ansi(units, CodePage::Japanese),
     }
 }

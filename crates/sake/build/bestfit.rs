@@ -1,4 +1,4 @@
-//! 1252 の表に無い UTF-16 の単位を WideCharToMultiByte の既定の変換が似た文字のバイトにする表を、Windows 実機の出力
+//! ASCII の他の UTF-16 の単位を WideCharToMultiByte の既定の変換のバイト (似た文字のものも) の表を、Windows 実機の出力
 //! guest/bestfit.golden から作る。
 
 use crate::indexed::hex;
@@ -21,7 +21,7 @@ pub fn generate(golden: &str) -> Result<String, String> {
         return Err("似た文字のバイトになる単位の行が無い".to_owned());
     }
     Ok(crate::emit::debug_table(
-        "Windows 実機で測った、1252 の `WideCharToMultiByte` (旗 0) で `?` の他の一バイトになる 0x80 から 0x9f と 0x100 以上の単位とそのバイト (guest/bestfit.golden から build.rs が作る)。",
+        "Windows 実機で測った、1252 の `WideCharToMultiByte` (旗 0) で `?` の他の一バイトになる 0x80 以上の単位とそのバイト (guest/bestfit.golden から build.rs が作る)。",
         "const WESTERN_BEST_FIT",
         "(u16, u8)",
         &entries,

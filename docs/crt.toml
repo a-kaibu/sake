@@ -982,6 +982,18 @@ verified = ["waitaddr.golden: wake.all.nobody, wake.all.null, all.a, all.b, all.
 
 [[function]]
 module = "kernelbase"
+name = "GetOverlappedResult"
+contract = "OVERLAPPED の Internal が STATUS_PENDING なら、wait が FALSE のとき ERROR_IO_INCOMPLETE で FALSE、他は hEvent (NULL ならファイル) を待つ (待てなければ FALSE で最後のエラーは待ちのもの)。済んでいればハンドルを見ずに、InternalHigh を *count に書き、Internal の NTSTATUS を最後のエラーにして (成功は 0)、成功と情報の番号なら TRUE。測っていない番号は CrtCase::UnmeasuredOverlappedStatus で止める。"
+verified = ["asyncio.golden: made.success, made.success.bad_handle, made.end, made.cancelled, made.overflow, made.denied, made.broken_pipe, made.information, made.pending, made.pending.bad_handle, made.pending.wait_bad_handle, made.pending.wait_bad_event, made.pending.signalled, made.waited"]
+
+[[function]]
+module = "kernelbase"
+name = "GetOverlappedResultEx"
+contract = "GetOverlappedResult と同じ。待つのは milliseconds ミリ秒までで、0 なら待たずに ERROR_IO_INCOMPLETE、過ぎれば WAIT_TIMEOUT で FALSE (どちらも *count を書かない)。"
+verified = ["asyncio.golden: ex.success, ex.end, ex.pending.zero, ex.pending.time, ex.pending.bad_handle, ex.pending.signalled, ex.waited"]
+
+[[function]]
+module = "kernelbase"
 name = "QueueUserWorkItem"
 contract = "work(parameter) を裏のスレッドで呼ぶように頼んで TRUE。最後のエラーは変えない。フラグはどの値も受け、WT_EXECUTELONGFUNCTION ならふさがったスレッドを待たずにスレッドを足す。前の仕事が終わらなければスレッドを増やす (上限 500)。関数の戻り値は捨てる。記憶かスレッドを作れなければ FALSE と ERROR_NOT_ENOUGH_MEMORY。"
 verified = ["pool.golden: work.default, work.io, work.wait_thread, work.once, work.long, work.timer_thread, work.persistent, work.flag2, work.flag40, work.flag100, work.flag200, work.limit4, work.flag80000000, work.held, work.beside, work.released, work.crowd"]

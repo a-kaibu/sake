@@ -20,7 +20,7 @@ fn best_fit_lists_single_bytes_in_order() -> Result<(), String> {
             found.push((unit, byte));
         }
     }
-    for expected in [(0x81, 0x81), (0x20AC, 0x80), (0x0178, 0x9F), (0x0100, 0x41), (0xFF41, 0x61)] {
+    for expected in [(0x81, 0x81), (0xE9, 0xE9), (0x20AC, 0x80), (0x0178, 0x9F), (0x0100, 0x41), (0xFF41, 0x61)] {
         if !found.contains(&expected) {
             return Err(format!("{expected:?} が無い"));
         }

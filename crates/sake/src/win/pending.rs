@@ -60,6 +60,18 @@ pub enum Pending {
         /// 列が空になれば 0 にする語のビット。
         mark: u32,
     },
+    /// 完了ポートの知らせの待機。知らせを渡されるか、ポートが閉じるか、時間切れで解ける。
+    Port {
+        /// 待っているポート。
+        port: kernel32::ports::PortKey,
+        /// 受けたものを書く場所。
+        want: kernel32::ports::Want,
+    },
+    /// 位置を渡す読み書き (続きは [`kernel32::Kernel32::overlaps`])。
+    Overlapped {
+        /// kome の要求。
+        io: IoId,
+    },
     /// ローダの錠の待機。
     Loader {
         /// 錠が空いてから続ける所。
@@ -124,6 +136,16 @@ pub enum Pending {
         /// 終端したときに決まった答え。
         answer: Option<Answered>,
     },
+}
+
+impl Pending {
+    /// 完了ポートの知らせを受けて動いているスレッドが、この待ちの間は動いている数から外れるか。
+    ///
+    /// # 契約
+    /// - 後: ポートの知らせの待ち (求めた時に外してある) と、記憶域の転送の待ち (中身が記憶にあるファイルの読み書きは Windows ではスレッドを止めない) は偽、他は真 @test(sake::guests iocp::the_default_host_matches_windows)
+    pub(in crate::win) const fn leaves_port(self) -> bool {
+        !matches!(self, Pending::Port { .. } | Pending::Overlapped { .. } | Pending::Transfer { .. } | Pending::Whole { .. })
+    }
 }
 
 /// ファイル全体を読み終えてから答える関数の種類 (問い合わせはそれぞれの DLL の表に要求の番号で覚える)。
