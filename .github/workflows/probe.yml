@@ -15,10 +15,23 @@ jobs:
       - shell: pwsh
         run: scripts/ci/audio-device.ps1
       - run: |
+          curl -sSfL -o vg/vgamepad-0.2.0.tar.gz --create-dirs https://files.pythonhosted.org/packages/source/v/vgamepad/vgamepad-0.2.0.tar.gz
+          echo "6ac247e6441e194a0277b46f6f9abc02d7995de5ed8dc495b67eddd214364a88  vg/vgamepad-0.2.0.tar.gz" | sha256sum -c
+          tar xzf vg/vgamepad-0.2.0.tar.gz -C vg
+          mkdir -p out && cp vg/vgamepad-0.2.0/vgamepad/win/vigem/client/x86/ViGEmClient.dll out/
+          curl -fsSL -o x.cab https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/APR2007_xinput_x86.cab && mkdir -p out && MSYS2_ARG_CONV_EXCL="*" /c/Windows/System32/expand.exe x.cab "-F:xinput1_3.dll" out && ls -l out && sha256sum out/*.dll
+      - shell: pwsh
+        run: |
+          $msi = (Resolve-Path vg/vgamepad-0.2.0/vgamepad/win/vigem/install/x64/ViGEmBusSetup_x64.msi).Path
+          (Get-AuthenticodeSignature $msi).Status
+          $p = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/quiet', '/norestart' -Wait -PassThru
+          "msiexec $($p.ExitCode)"
+          Get-PnpDevice -FriendlyName '*ViGEm*', '*Virtual Gamepad*' -ErrorAction SilentlyContinue | Format-Table -AutoSize
+      - run: |
           export PATH="/c/Program Files/LLVM/bin:$PATH"
           bash scripts/ci/probe.sh . out $(tr -d '\r' < scripts/ci/probe.txt)
           cd out
           for g in $(tr -d '\r' < ../scripts/ci/probe.txt); do
-            code=0; timeout 60 ./$g.exe | head -c 3000000 > $g.txt || code=$?
+            code=0; timeout 240 ./$g.exe | head -c 3000000 > $g.txt || code=$?
             echo "@@BEGIN $g exit=$code"; gzip -9 -c $g.txt | base64 -w 1000; echo "@@END $g $(sha256sum < $g.txt)"
           done
