@@ -440,12 +440,14 @@ pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'
     let band = band_of(pixels, area)?;
     let mut bytes = read_target_band(ctx, pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
+    let (left, right) = (coord(area.left)?, coord(area.right)?);
+    let mut row = Vec::new();
     for y in coord(area.top)?..coord(area.bottom)? {
-        for x in coord(area.left)?..coord(area.right)? {
-            let old = band.get(&bytes, x, y).ok_or(state("帯の外の画素"))?;
-            let new = pixel(x, y, old)?;
-            band.put(&mut bytes, x, y, new).ok_or(state("帯の外の画素"))?;
+        band.read_row(&bytes, y, left..right, &mut row).ok_or(state("帯の外の画素"))?;
+        for (x, value) in (left..right).zip(row.iter_mut()) {
+            *value = pixel(x, y, *value)?;
         }
+        band.write_row(&mut bytes, y, left, &row).ok_or(state("帯の外の画素"))?;
     }
     write_band(ctx, pixels, band, &bytes)
 }

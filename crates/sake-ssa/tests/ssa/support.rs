@@ -4,7 +4,7 @@
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::decode::decode;
 use sake_cpu::{Cpu, Reg};
-use sake_harness::{Code, DATA, Rng, instruction_bytes};
+use sake_harness::{Code, DATA, Rng, instruction_bytes, sse_program};
 use sake_ssa::ir::Stop;
 use sake_ssa::lift::lift;
 use sake_ssa::support::{Support, Unlifted, support};
@@ -39,6 +39,18 @@ fn example(kind: Unlifted) -> &'static [u8] {
         Unlifted::Rdtsc => &[0x0F, 0x31],
         // CMPXCHG8B [ESI]
         Unlifted::Cmpxchg8b => &[0x0F, 0xC7, 0x0E],
+    }
+}
+
+/// 持ち上げた SSE・SSE2 の形 (`sse_program` の全ての形) は、持ち上がったままである。一つでも外れると、その命令の
+/// 度に翻訳したコードを出て参照実行器で実行する (e155 の体験版で 190 万回あった)。
+#[test]
+fn every_generated_sse_instruction_is_lifted() {
+    let mut rng = Rng::new(0x55E);
+    for _ in 0..20_000 {
+        let bytes = sse_program(&mut rng, 1);
+        let inst = decode(&bytes, CODE).unwrap();
+        assert_eq!(support(inst.op), Support::Body, "{bytes:02X?}: {:?}", inst.op);
     }
 }
 

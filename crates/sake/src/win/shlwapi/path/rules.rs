@@ -93,7 +93,8 @@ impl Buffer {
     /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&[u16]) -> Self)]
     pub(crate) fn new(text: &[u16]) -> Self {
-        let mut units = text.to_vec();
+        let mut units = Vec::with_capacity(text.len().saturating_add(1));
+        units.extend_from_slice(text);
         units.push(NUL);
         Buffer { units }
     }
