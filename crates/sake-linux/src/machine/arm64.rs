@@ -39,7 +39,7 @@ impl Default for Arm64 {
 ///
 /// # 契約
 /// - 拒む: カーネルが代わりに答える、CPU の識別と機能のレジスタを読む命令なら `Unsupported::Instruction`
-/// - 後: Linux が利用者のプロセスに送るシグナル @test(sake-linux::arm64 traps_end_with_the_signal_linux_chooses)
+/// - 後: Linux が利用者のプロセスに送るシグナル @test(sake-linux::arm64 arm64::programs_end_like_linux)
 ///
 /// 篩型で絞らない: 番地はどの値でも (そのまま渡すだけ)
 #[flux_rs::spec(fn(Trap, u64) -> Result<Signal, End>)]
@@ -74,11 +74,15 @@ impl Machine for Arm64 {
         VecRegion::default()
     }
 
+    ///
+    /// 篩型で絞らない: 旗の組だけを返す
     #[flux_rs::spec(fn(&Self) -> u64)]
     fn features(&self) -> u64 {
         FEATURES
     }
 
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), End>)]
     fn start(&mut self, entry: u64, pointer: u64) -> Result<(), End> {
         self.cpu = Cpu::new(entry);
@@ -86,11 +90,15 @@ impl Machine for Arm64 {
         Ok(())
     }
 
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&Self) -> u64)]
     fn pc(&self) -> u64 {
         self.cpu.pc
     }
 
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<VecRegion>, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<VecRegion>, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
         let cpu = &mut self.cpu;
@@ -123,10 +131,15 @@ impl Machine for Arm64 {
         Ok((stop, ran.steps))
     }
 
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, &mut ProcessMemory<VecRegion>, &Request) -> Result<Option<u64>, Failure>)]
     fn own_call(&mut self, _: &mut ProcessMemory<VecRegion>, _: &Request) -> Result<Option<u64>, Failure> {
         Ok(None)
     }
 
+    ///
+    /// 篩型で絞らない: 答えはどの値でも
     #[flux_rs::spec(fn(&mut Self, u64))]
     fn answer(&mut self, value: u64) {
         self.cpu.set(Gpr::X(Index::RESULT), Size::X, value);

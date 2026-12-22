@@ -1,6 +1,6 @@
 //! メモリの管理の、本物の Linux と比べにくい所の試験 (置ける数の上限)。残りは tests/native.rs が本物と比べる。
 
-use super::{Failure, ProcessMemory, read_executes};
+use super::{Failure, MACHINE_MEMORY, ProcessMemory, read_executes};
 use crate::abi::Abi;
 use crate::elf::{Image, StackMark};
 use crate::errno::Errno;
@@ -48,6 +48,29 @@ fn only_old_i386_programs_run_what_they_read() {
 }
 
 /// 本物の Arm64 の Linux 7.0 (`setarch -R`) で測った置き場所。本物は、上の端に vDSO の 8 ページを先に置いている。
+/// 量を数えるマッピングは、機械のメモリより多くを一度に書けるようにすると断られ、断られれば何も変わらない。
+#[test]
+fn more_than_the_machine_has_is_refused() {
+    let refused = Err(Failure::Errno(Errno::NoMemory));
+    let mut memory = empty(Abi::Arm64);
+    let (own, more) = (FIXED & !0x10, MACHINE_MEMORY + PAGE);
+    assert_eq!(memory.map(0x8000, PAGE, 1, FIXED, None), Ok(0x8000));
+    assert_eq!(memory.map(0, more, 3, own, None), refused);
+    assert_eq!(memory.map(0x8000, more, 3, FIXED, None), refused);
+    assert_eq!(memory.areas.count(), 1);
+    // 共有のものは、書けなくても数える。
+    assert_eq!(memory.map(0, more, 0, own & !3 | 1, None), refused);
+    let reserved = memory.map(0, more, 3, own | 0x4000, None).unwrap();
+    assert_eq!(memory.protect(reserved, more, 1), Ok(0));
+    assert_eq!(memory.protect(reserved, more, 3), Ok(0));
+    let closed = memory.map(0, more, 0, own, None).unwrap();
+    assert_eq!(memory.protect(closed, more, 3), refused);
+    assert_eq!(memory.protect(closed, MACHINE_MEMORY, 3), Ok(0));
+    let start = memory.break_start;
+    assert_eq!(memory.set_break(start + more), Ok(start));
+    assert_eq!(memory.set_break(start + MACHINE_MEMORY), Ok(start + MACHINE_MEMORY));
+}
+
 #[test]
 fn arm64_places_memory_where_linux_does() {
     let mut memory = empty(Abi::Arm64);

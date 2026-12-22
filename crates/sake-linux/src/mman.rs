@@ -36,6 +36,10 @@ const AREA_LIMIT: usize = 65_530;
 /// 触れた番地の周りに、一度に内容を置く幅 (番地の並びの区切り)。
 const WINDOW: u64 = 64 * PAGE_BYTES;
 
+/// この機械のメモリの量 (16 GiB。スワップは無い)。Linux は既定 (vm.overcommit_memory = 0) で、一度に書けるようにするページがこれを
+/// 超えるときだけ断る。
+const MACHINE_MEMORY: u64 = 1 << 34;
+
 /// mmap・mprotect の権限の旗。
 const PROT_READ: u32 = 1;
 const PROT_WRITE: u32 = 2;
@@ -54,6 +58,7 @@ const MAP_FIXED: u32 = 0x10;
 const MAP_ANONYMOUS: u32 = 0x20;
 const MAP_GROWSDOWN: u32 = 0x100;
 const MAP_LOCKED: u32 = 0x2000;
+const MAP_NORESERVE: u32 = 0x4000;
 const MAP_HUGETLB: u32 = 0x4_0000;
 const MAP_FIXED_NOREPLACE: u32 = 0x10_0000;
 
@@ -400,10 +405,10 @@ impl<R: Region> ProcessMemory<R> {
     /// mprotect(2)。
     ///
     /// # 契約
-    /// - 拒む: `at` がページの境でないか知らない権限なら EINVAL、範囲に対応の無い所があれば ENOMEM、伸びる端までの変更なら扱わない使い方
+    /// - 拒む: `at` がページの境でないか知らない権限なら EINVAL、範囲に対応の無い所があるか、機械のメモリより多くを書けるようにすれば ENOMEM、伸びる端までの変更なら扱わない使い方
     /// - 後: 範囲の権限は `rights` のもの @test(memory_calls_match_linux)
     /// - 変える: self
-    /// - 失敗: 変えうる self — 対応の無い所の前までは変わっている (Linux と同じ) @test(memory_calls_match_linux)
+    /// - 失敗: 変えうる self — 断る所の前までは変わっている (Linux と同じ) @test(memory_calls_match_linux)
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<u64, Failure>)]
@@ -433,7 +438,13 @@ impl<R: Region> ProcessMemory<R> {
             return Err(Errno::NoMemory.into());
         }
         let prot = self.asked(bits);
-        let covered = self.areas.protect(start, end, prot);
+        // 一つの範囲の、新しく書けるようにする部分が機械のメモリより多ければ、その前で止まる。
+        let too_large = self.areas.as_slice().iter().find(|area| {
+            let part = area.end.min(end).saturating_sub(area.start.max(start));
+            area.kind == Kind::Private && prot.allows(Access::Write) && !area.prot.allows(Access::Write) && part > MACHINE_MEMORY
+        });
+        let reach = too_large.map_or(end, |area| area.start.max(start));
+        let covered = self.areas.protect(start, reach, prot);
         if covered > start {
             self.space.protect(start, covered, prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;
         }
@@ -443,7 +454,7 @@ impl<R: Region> ProcessMemory<R> {
     /// mmap2(2) の、ファイルの無いマッピング。`file` は、引数の記述子が開いていればその向き。
     ///
     /// # 契約
-    /// - 拒む: Linux と同じ順に、開いていない記述子なら EBADF、長さが 0 か正しくない種類・番地なら EINVAL、低すぎる番地なら EPERM、上書きしない指定で塞がっていれば EEXIST、空きか資源が無ければ ENOMEM、標準の入出力なら [`refused_pipe`] の答え。大きなページ・メモリに留める・下へ伸びる指定は扱わない使い方
+    /// - 拒む: Linux と同じ順に、開いていない記述子なら EBADF、長さが 0 か正しくない種類・番地なら EINVAL、低すぎる番地なら EPERM、上書きしない指定で塞がっていれば EEXIST、空きか資源が無いか、機械のメモリより多くを書けるようにすれば ENOMEM、標準の入出力なら [`refused_pipe`] の答え。大きなページ・メモリに留める・下へ伸びる指定は扱わない使い方
     /// - 後: `bits` の権限の 0 のページを置いた番地 @test(memory_calls_match_linux)
     /// - 変える: self
     /// - 失敗: 変えうる self — 決まった番地へ置くとき、前の対応を外した後で資源が尽きる @test(memory_calls_match_linux)
@@ -486,11 +497,19 @@ impl<R: Region> ProcessMemory<R> {
         if flags & MAP_GROWSDOWN != 0 {
             return Err(if kind == MAP_SHARED { Errno::Invalid.into() } else { Failure::Unsupported(Case::GrowsDown) });
         }
+        let (prot, reserves) = (self.asked(bits), flags & MAP_NORESERVE == 0);
+        if reserves && (kind == MAP_SHARED || prot.allows(Access::Write)) && bytes > MACHINE_MEMORY {
+            return Err(Errno::NoMemory.into());
+        }
         if occupied {
             self.remove(start, end)?;
         }
-        let kind = if kind == MAP_SHARED { self.object() } else { Kind::Private };
-        self.areas.insert(Area { start, end, prot: self.asked(bits), kind });
+        let kind = match kind {
+            MAP_SHARED => self.object(),
+            _ if reserves => Kind::Private,
+            _ => Kind::Unreserved,
+        };
+        self.areas.insert(Area { start, end, prot, kind });
         Ok(start)
     }
 
@@ -593,7 +612,7 @@ impl<R: Region> ProcessMemory<R> {
         } else if new > old {
             let reach = new.saturating_add(PAGE_BYTES);
             let blocked = new > self.abi.task_end() || !self.is_clear(old, reach);
-            if blocked || self.areas.count() > self.area_limit {
+            if blocked || new.saturating_sub(old) > MACHINE_MEMORY || self.areas.count() > self.area_limit {
                 return Ok(now);
             }
             self.areas.insert(Area { start: old, end: new, prot: self.asked(PROT_READ | PROT_WRITE), kind: Kind::Private });

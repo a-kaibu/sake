@@ -6,7 +6,7 @@ use sake_guestmem::region::Region;
 
 use crate::calls::signal::SET;
 use crate::calls::{Service, direction};
-use crate::end::{Case, End, state};
+use crate::end::{Case, End};
 use crate::errno::Errno;
 use crate::input::{Arrival, Input, Span};
 use crate::mman::{Direction, Failure};
@@ -71,7 +71,7 @@ impl Watched {
 /// timespec の並び `bytes` の秒とナノ秒。
 ///
 /// # 契約
-/// - 拒む: 長さが違うか、負か、ナノ秒が 1 秒以上なら `None` @test(sake-linux::arm64 waiting_writes_back_the_time_left)
+/// - 拒む: 長さが違うか、負か、ナノ秒が 1 秒以上なら `None` @test(sake-linux::arm64 arm64::programs_end_like_linux)
 /// - 後: 秒とナノ秒
 #[flux_rs::spec(fn(&[u8]) -> Option<(u64, u64)>)]
 fn duration(bytes: &[u8]) -> Option<(u64, u64)> {
@@ -102,7 +102,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     ///
     /// # 契約
     /// - 拒む: 触れられない番地なら EFAULT、時間が負か 1 秒以上のナノ秒を持つか、止めるシグナルの並びの長さが 8 でなければ EINVAL、[`Service::watch`] が断ればその理由
-    /// - 後: [`Service::poll`] と同じ。待つ時間が 0 でなければ、残りの時間を `timeout` へ書く (書けなくても断らない)。外から届くシグナルは無いので、`mask` は読むだけ @test(sake-linux::arm64 waiting_writes_back_the_time_left)
+    /// - 後: [`Service::poll`] と同じ。待つ時間が 0 でなければ、残りの時間を `timeout` へ書く (書けなくても断らない)。外から届くシグナルは無いので、`mask` は読むだけ @test(sake-linux::arm64 arm64::programs_end_like_linux)
     /// - 変える: self.host, self.input, self.memory
     /// - 失敗: 変えうる self.host, self.input, self.memory — 待った後で断る
     ///
@@ -185,7 +185,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
         if !watches {
             let Some(limit) = limit else { return Err(Failure::Unsupported(Case::EndlessPoll)) };
             if limit != NOW {
-                let until = self.host.now().checked_add(limit).ok_or(state("時計の終わりを越えて待つ"))?;
+                // 時計の終わりを越える時刻は来ない。
+                let Some(until) = self.host.now().checked_add(limit) else { return Err(Failure::Unsupported(Case::EndlessPoll)) };
                 self.host.sleep_until(until);
             }
             return Ok(Arrival::Nothing);

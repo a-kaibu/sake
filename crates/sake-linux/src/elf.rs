@@ -290,6 +290,7 @@ fn segment(exe: &[u8], header: ProgramHeader, limit: u64) -> Result<Segment, Elf
 ///
 /// # 契約
 /// - 後: i386 は 32 ビットの 3、Arm64 は 64 ビットの 183 @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
+#[flux_rs::spec(fn(Abi) -> (u8{v: v == 1 || v == 2}, u16{v: v == 3 || v == 183}))]
 const fn identity(abi: Abi) -> (u8, u16) {
     match abi {
         Abi::I386 => (CLASS_32, EM_386),
@@ -301,7 +302,7 @@ const fn identity(abi: Abi) -> (u8, u16) {
 ///
 /// # 契約
 /// - 拒む: ELF でないか、動かせる CPU のものでなければ `None` @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
-/// - 後: ヘッダの名乗る種類
+/// - 後: ヘッダの名乗る種類 @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (先頭だけ読む)
 #[must_use]

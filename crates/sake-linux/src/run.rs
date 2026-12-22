@@ -61,7 +61,7 @@ struct Process<M: Machine> {
 /// 実行ファイル `exe` を、`machine` の CPU で、`contents` の引数と環境で、終わるまで実行する。
 ///
 /// # 契約
-/// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・入力なら、出力と終わり方は Linux と同じ @test(sort_orders_like_linux) @test(sake-linux::arm64 programs_end_like_linux)
+/// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・入力なら、出力と終わり方は Linux と同じ @test(sort_orders_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
 /// - 変える: host, input
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
@@ -115,8 +115,8 @@ impl<M: Machine> Process<M> {
     /// # 契約
     /// - 拒む: 扱わないもの、ホストか kome の失敗なら `End`
     /// - 後: プロセスが終わっていればその終わり方、続くなら `None`
-    /// - 変える: host, input, self
-    /// - 失敗: 変えうる host, input, self — 進める途中で止まる
+    /// - 変える: host, self
+    /// - 失敗: 変えうる host, self — 進める途中で止まる
     fn advance<H: Clock + Console + Control, I: Input>(&mut self, host: &mut H, input: &mut I, options: Options) -> Result<Option<End>, End> {
         let left = remaining(host, self.steps, options.step_limit)?;
         let (stop, steps) = self.machine.turn(&mut self.memory, host, left)?;

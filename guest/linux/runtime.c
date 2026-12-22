@@ -15,7 +15,14 @@ static void randoms(void) {
     hex("random-high", (word)call3(SYS_getrandom, (word)area, 16, 0x80000000));
     for (u32 len = 0; len < 70; len += 23) hex("random-len", (word)call3(SYS_getrandom, (word)area, len, 0));
     hex("random-large", (word)call3(SYS_getrandom, (word)area, 8192, 0));
-    for (word room = 0; room < 5000; room += 1111) hex("random-edge", (word)call3(SYS_getrandom, (word)(edge - room), 8192, 0));
+    for (word room = 0; room < 5000; room += 1111) {
+        word answer = (word)call3(SYS_getrandom, (word)(edge - room), 8192, 0);
+#ifdef __aarch64__
+        // Arm64 のカーネルは 16 バイトずつ写し、途中で止まった組を数えない。組の始まりはカーネルの作りで変わるので、一組に満たない差かを書く。
+        if (room) answer = answer <= room && room - answer < 16;
+#endif
+        hex("random-edge", answer);
+    }
     hex("random-none", (word)call3(SYS_getrandom, (word)edge, 0, 0));
     hex("random-nowhere", (word)call3(SYS_getrandom, 16, 4, 0));
     u32 used = 0;

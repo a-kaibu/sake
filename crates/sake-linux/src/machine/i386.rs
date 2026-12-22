@@ -42,7 +42,8 @@ impl<X: Executor> I386<'_, X> {
     /// 実行器 `executor` で動かす、始める前の CPU。
     ///
     /// # 契約
-    /// - 後: 記述子の無い CPU
+    /// - 後: 記述子の無い CPU。`executor` は動かすまで変わらない @test(thread_areas_match_linux)
+    /// - 変える: executor
     pub fn new(executor: &mut X) -> I386<'_, X> {
         I386 { executor, cpu: Cpu::new(0), segments: Segments::default() }
     }
@@ -93,12 +94,16 @@ impl<X: Executor> Machine for I386<'_, X> {
         self.executor.begin()
     }
 
+    ///
+    /// 篩型で絞らない: 旗の組だけを返す
     #[flux_rs::spec(fn(&Self) -> u64)]
     fn features(&self) -> u64 {
         let [.., features] = cpuid::leaf(FEATURE_LEAF);
         features.into()
     }
 
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), End>)]
     fn start(&mut self, entry: u64, pointer: u64) -> Result<(), End> {
         let mut cpu = Cpu::new(narrow(entry)?);
@@ -108,11 +113,15 @@ impl<X: Executor> Machine for I386<'_, X> {
         Ok(())
     }
 
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&Self) -> u64)]
     fn pc(&self) -> u64 {
         self.cpu.eip.into()
     }
 
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<X::Region>, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<X::Region>, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
         let I386 { executor, cpu, segments } = self;
@@ -156,6 +165,9 @@ impl<X: Executor> Machine for I386<'_, X> {
         Ok((stop, ran.steps))
     }
 
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
     fn own_call(&mut self, memory: &mut ProcessMemory<X::Region>, request: &Request) -> Result<Option<u64>, Failure> {
         let [at, ..] = request.arguments;
         match request.number {
@@ -165,6 +177,8 @@ impl<X: Executor> Machine for I386<'_, X> {
         }
     }
 
+    ///
+    /// 篩型で絞らない: 答えはどの値でも
     #[flux_rs::spec(fn(&mut Self, u64))]
     fn answer(&mut self, value: u64) {
         self.cpu.set_reg(Reg::Eax, low32(value));

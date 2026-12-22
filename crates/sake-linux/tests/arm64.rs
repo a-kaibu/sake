@@ -2,6 +2,9 @@
 //! (tests/arm64/native.txt) に持ち、どの機械でも sake の結果と比べる。Arm の Linux の上では、その機械で動かした結果
 //! とも比べ、無作為な操作の並びも確かめる (scripts/ci/arm64-linux.sh)。
 
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+mod real;
+
 #[cfg(test)]
 mod arm64 {
     use std::ffi::{CStr, CString};
@@ -17,6 +20,7 @@ mod arm64 {
     use sake_linux::run::{Options, run};
     use sake_linux::signals::number;
     use sake_linux::stack::{Contents, Identity};
+    use sake_process::space::PAGE_BYTES;
     use sake_testkit::linux::arm64 as guests;
 
     /// 本物の Arm の Linux での結果。
@@ -25,8 +29,8 @@ mod arm64 {
     const STEPS: u64 = 50_000_000;
     /// 環境。
     const ENVIRONMENT: [(&str, &str); 2] = [("LANG", "C"), ("LONG", "とても長い値 0123456789 0123456789 0123456789")];
-    /// これより長い出力は、長さと FNV-1a の値だけを比べる。
-    const SHOWN: usize = 20_000;
+    /// 記録では、これより長い出力は長さと FNV-1a の値だけを残す。
+    const SHOWN: usize = 4000;
 
     /// 一つの実行。
     struct Case {
@@ -42,9 +46,9 @@ mod arm64 {
         Case { name: format!("{program} {arguments:?}"), path: format!("/tmp/sake-arm64/{program}"), exe, arguments: arguments.to_vec(), input: input.to_vec() }
     }
 
-    /// 出力の見せ方。
-    fn shown(bytes: &[u8]) -> String {
-        if bytes.len() <= SHOWN {
+    /// 出力の見せ方。`limit` より長ければ、長さと値だけ。
+    fn shown(bytes: &[u8], limit: usize) -> String {
+        if bytes.len() <= limit {
             return format!("\"{}\"", bytes.escape_ascii());
         }
         let hash = bytes.iter().fold(0xCBF2_9CE4_8422_2325u64, |hash, byte| (hash ^ u64::from(*byte)).wrapping_mul(0x100_0000_01B3));
@@ -52,9 +56,9 @@ mod arm64 {
     }
 
     /// 記録の中の一つの実行の形。
-    fn entry(name: &str, identity: Identity, end: &str, out: &[u8], err: &[u8]) -> String {
+    fn entry(limit: usize, name: &str, identity: Identity, end: &str, out: &[u8], err: &[u8]) -> String {
         let Identity { user, group, process, parent } = identity;
-        format!("case {name}\nidentity {user} {group} {process} {parent}\nend {end}\nout {}\nerr {}\n", shown(out), shown(err))
+        format!("case {name}\nidentity {user} {group} {process} {parent}\nend {end}\nout {}\nerr {}\n", shown(out, limit), shown(err, limit))
     }
 
     /// sake で動かした終わり方と、標準出力と標準エラー。
@@ -83,7 +87,7 @@ mod arm64 {
         operations.iter().flat_map(|operation| operation.as_ref().iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>()).collect()
     }
 
-    const PAGE: u64 = 4096;
+    const PAGE: u64 = PAGE_BYTES;
     /// 利用者の番地の終わり、mmap の下へ向かう始まり、ゲストの実行ファイルの置かれる範囲。
     const END: u64 = 1 << 48;
     const BASE: u64 = END - (128 << 20);
@@ -111,7 +115,7 @@ mod arm64 {
             4 => (1u64..8).prop_map(pages),
             2 => (1u64..4).prop_map(|page| HUGE.wrapping_mul(page)),
             1 => Just(0u64),
-            1 => prop::sample::select(vec![0x4000_0000, END, END - PAGE, 1 << 55, u64::MAX - 0xFFE, u64::MAX - 0xFFF, u64::MAX]),
+            1 => prop::sample::select(vec![0x4000_0000, END, END - PAGE, 1 << 33, 1 << 40, 1 << 55, u64::MAX - 0xFFE, u64::MAX - 0xFFF, u64::MAX]),
         ];
         // 実行だけの権限 (4) は、読めなくする CPU とそうでない CPU がある。16 と 32 (BTI と MTE) も CPU で違う。
         let bits = prop_oneof![12 => 0u64..16, 1 => prop::sample::select(vec![1u64 << 32 | 1, 0x40, 1 << 63])].prop_map(|bits| if bits & 7 == 4 { bits | 1 } else { bits });
@@ -135,7 +139,7 @@ mod arm64 {
             }),
             3 => (address.clone(), len.clone()).prop_map(|(at, len)| [1, at & !0xFFF | at & 0x100, len, 0, 0, 0]),
             3 => (address.clone(), len, prop_oneof![9 => bits, 1 => Just(0x300_0001u64)]).prop_map(|(at, len, bits)| [2, at, len, bits, 0, 0]),
-            2 => prop_oneof![9 => 0u64..0x8000, 1 => 0u64..1 << 30, 1 => Just(1u64 << 47)].prop_map(|by| [3, by, 0, 0, 0, 0]),
+            2 => prop_oneof![9 => 0u64..0x8000, 1 => 0u64..1 << 30, 1 => prop::sample::select(vec![1u64 << 33, 1 << 40, 1 << 47])].prop_map(|by| [3, by, 0, 0, 0, 0]),
             3 => address.clone().prop_map(|at| [4, at, 0, 0, 0, 0]),
             3 => address.prop_map(|at| [if IMAGE.contains(&at) || (END - (1 << 20)..END).contains(&at) { 4 } else { 5 }, at, 0, 0, 0, 0]),
         ];
@@ -235,7 +239,7 @@ mod arm64 {
                 handled += 1;
                 continue;
             }
-            let seen = entry(&case.name, identity, &ending(&end), &out, &err);
+            let seen = entry(SHOWN, &case.name, identity, &ending(&end), &out, &err);
             if seen.trim_end() != wanted {
                 write!(wrong, "sake:\n{seen}Linux:\n{wanted}\n\n").unwrap();
             }
@@ -247,40 +251,21 @@ mod arm64 {
     /// この機械の Arm の Linux で動かす。
     #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
     mod native {
-        use std::io::Write as _;
-        use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
-        use std::os::unix::process::ExitStatusExt as _;
-        use std::process::{Command, Stdio};
+        use std::os::unix::fs::PermissionsExt as _;
+        use std::path::Path;
 
         use super::*;
+        use crate::real::{Ended, Finish, Tried, compile, ended};
 
-        type Tried<T> = Result<T, Box<dyn std::error::Error>>;
-
-        /// `case` を、どの機械でも同じ条件 (上限・既定のシグナルの処理・無作為化なし) の Linux で動かした記録の形と、そのときの識別。
-        fn native(case: &Case) -> Tried<(String, Identity)> {
-            let mut child = Command::new("/usr/bin/prlimit")
-                .args(["--stack=8388608:", "--core=1:", "--nofile=1024:", "/usr/bin/env", "--default-signal", "/usr/bin/setarch", "aarch64", "-R", &case.path])
-                .args(&case.arguments)
-                .env_clear()
-                .envs(ENVIRONMENT)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()?;
-            let own = std::fs::metadata("/proc/self")?;
-            let identity = Identity { user: own.uid(), group: own.gid(), process: child.id(), parent: std::process::id() };
-            let mut stdin = child.stdin.take().ok_or("標準入力が無い")?;
-            let output = std::thread::scope(|scope| {
-                // 読まずに終わるゲストもあるので、書けなくてもよい。
-                scope.spawn(move || drop(stdin.write_all(&case.input)));
-                child.wait_with_output()
-            })?;
-            let end = match (output.status.code(), output.status.signal()) {
-                (Some(code), _) => format!("exit {code}"),
-                (None, Some(signal)) => format!("signal {signal}"),
-                (None, None) => output.status.to_string(),
+        /// `case` を、どの機械でも同じ条件の Linux で動かした記録の形と、そのときの識別。
+        fn native(case: &Case, limit: usize) -> Tried<(String, Identity)> {
+            let Ended { end, out, err, identity } = ended("aarch64", &case.path, &case.arguments, &ENVIRONMENT, &case.input)?;
+            let end = match end {
+                Finish::Exited(code) => format!("exit {code}"),
+                Finish::Signaled(signal) => format!("signal {signal}"),
+                Finish::Other(status) => status,
             };
-            Ok((entry(&case.name, identity, &end, &output.stdout, &output.stderr), identity))
+            Ok((entry(limit, &case.name, identity, &end, &out, &err), identity))
         }
 
         /// `exe` を、記録と同じ場所に置く。
@@ -294,9 +279,9 @@ mod arm64 {
 
         /// この機械の Linux と sake の、記録の形の結果。ゲストの関数が処理する失敗なら無い。
         fn both(case: &Case) -> Tried<Option<(String, String)>> {
-            let (wanted, identity) = native(case)?;
+            let (wanted, identity) = native(case, usize::MAX)?;
             let (end, out, err) = sake(case, identity);
-            Ok((!is_handled(&end)).then(|| (entry(&case.name, identity, &ending(&end), &out, &err), wanted)))
+            Ok((!is_handled(&end)).then(|| (entry(usize::MAX, &case.name, identity, &ending(&end), &out, &err), wanted)))
         }
 
         /// 記録にある実行の全てを動かし、答えを target/tmp/arm64-native.txt に書き (記録の取り直しはこれを写す)、sake の答えと比べる。
@@ -306,7 +291,7 @@ mod arm64 {
             let mut answers = String::new();
             for case in &cases {
                 place(&case.path, case.exe).unwrap();
-                answers += &native(case).unwrap().0;
+                answers += &native(case, SHOWN).unwrap().0;
                 answers.push('\n');
             }
             std::fs::write(concat!(env!("CARGO_TARGET_TMPDIR"), "/arm64-native.txt"), &answers).unwrap();
@@ -343,13 +328,7 @@ mod arm64 {
         #[test]
         fn a_command_on_a_real_runtime_runs_like_linux() {
             let path = concat!(env!("CARGO_TARGET_TMPDIR"), "/arm64-command");
-            let source = concat!(env!("CARGO_MANIFEST_DIR"), "/../../guest/linux/runtime.rs");
-            let built = Command::new("rustc")
-                .args(["--edition=2024", "-Copt-level=2", "-Clinker=rust-lld", "-Ctarget-feature=+crt-static", "-Crelocation-model=static", "--target=aarch64-unknown-linux-musl", "-o", path, source])
-                .output()
-                .unwrap();
-            assert!(built.status.success(), "{}", String::from_utf8_lossy(&built.stderr));
-            let exe: &'static [u8] = std::fs::read(path).unwrap().leak();
+            let exe: &'static [u8] = compile("aarch64-unknown-linux-musl", "runtime", Path::new(path)).unwrap().leak();
             let lines = (0..2_000u32).map(|n| (n.wrapping_mul(2_654_435_761) % 100_003).to_string()).collect::<Vec<_>>().join("\n");
             for (arguments, input) in [(vec!["one", "", "とても長い引数"], lines.as_bytes()), (Vec::new(), &b"b\n\na"[..])] {
                 let case = Case { name: "command".to_owned(), path: path.to_owned(), exe, arguments, input: input.to_vec() };

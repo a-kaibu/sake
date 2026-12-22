@@ -55,6 +55,8 @@ pub trait Machine {
     ///
     /// # 契約
     /// - 後: 実行できる命令の組だけのビット @test(the_first_stack_is_the_one_linux_makes)
+    ///
+    /// 篩型で絞らない: 旗の組だけを返す
     #[flux_rs::spec(fn(&Self) -> u64)]
     fn features(&self) -> u64;
 
@@ -98,6 +100,9 @@ pub trait Machine {
     /// - 後: この CPU だけのものなら成功の答え、他は `None` @test(thread_areas_match_linux)
     /// - 変える: memory, self
     /// - 失敗: 変えうる memory, self — 前の部分を書いた後で断る
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, &mut ProcessMemory<Self::Region>, &Request) -> Result<Option<u64>, Failure>)]
     fn own_call(&mut self, memory: &mut ProcessMemory<Self::Region>, request: &Request) -> Result<Option<u64>, Failure>;
 
     /// システムコールの答えを戻す。

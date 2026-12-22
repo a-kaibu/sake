@@ -7,7 +7,7 @@ use crate::calls::Call;
 ///
 /// # 契約
 /// - 拒む: 実装していない番号なら `None`
-/// - 後: その番号のシステムコール @test(sort_orders_like_linux) @test(sake-linux::arm64 programs_end_like_linux)
+/// - 後: その番号のシステムコール @test(sort_orders_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
 ///
 /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 #[must_use]
@@ -76,7 +76,7 @@ const fn i386(number: u32) -> Option<Call> {
 ///
 /// # 契約
 /// - 拒む: 実装していない番号なら `None`
-/// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 programs_end_like_linux)
+/// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 arm64::programs_end_like_linux)
 ///
 /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 #[flux_rs::spec(fn(u32) -> Option<Call>)]

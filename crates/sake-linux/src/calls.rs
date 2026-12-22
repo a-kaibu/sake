@@ -32,7 +32,7 @@ const LAST_CALL: u32 = 461;
 /// 一度に読み書きできる長さの上限 (MAX_RW_COUNT)。
 const TRANSFER_LIMIT: u32 = 0x7FFF_F000;
 /// readv・writev の並びの数の上限 (UIO_MAXIOV)。
-const VECTOR_LIMIT: u64 = 1024;
+const VECTOR_LIMIT: u32 = 1024;
 /// パイプが一度に写す長さ。途中で触れられない番地に当たると、写し終えたこの長さの倍数だけが転送される。
 const PIPE_PIECE: usize = 4096;
 /// uname の欄の長さ (終わりの 0 を含む)。
@@ -357,10 +357,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
         if !opened {
             return Err(Errno::BadDescriptor.into());
         }
+        // Linux は、並びの個数を 32 ビットの数で受け取る。
+        let count = low32(count);
         if count > VECTOR_LIMIT {
             return Err(Errno::Invalid.into());
         }
-        let mut table = vec![0u8; host_len(low32(count)).saturating_mul(self.abi.word()).saturating_mul(2)];
+        let mut table = vec![0u8; host_len(count).saturating_mul(self.abi.word()).saturating_mul(2)];
         if self.memory.copy_in(at, &mut table)? < table.len() {
             return Err(Errno::BadAddress.into());
         }
@@ -392,7 +394,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     ///
     /// # 契約
     /// - 拒む: 終わりを越える範囲があれば EFAULT
-    /// - 後: `pieces` のどれも利用者の番地に収まる @test(sake-linux::arm64 transfers_past_the_end_do_nothing)
+    /// - 後: `pieces` のどれも利用者の番地に収まる @test(sake-linux::arm64 arm64::programs_end_like_linux)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
+    #[flux_rs::spec(fn(&Self, &[Piece]) -> Result<(), Errno>)]
     fn reach(&self, pieces: &[Piece]) -> Result<(), Errno> {
         if pieces.iter().all(|(start, len)| self.abi.reaches(*start, *len)) { Ok(()) } else { Err(Errno::BadAddress) }
     }
