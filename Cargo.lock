@@ -703,6 +703,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-win16"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+]
+
+[[package]]
 name = "sake-x64"
 version = "0.1.0"
 dependencies = [

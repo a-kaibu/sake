@@ -119,7 +119,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 11] = [
     |repo| repo.edit(WEEKLY, |text| text.replace("run: scripts/ci/arm64-oracle.sh", "run: true")),
     |repo| repo.edit(WEEKLY, |text| text.replace("needs.arm64.result", "needs.fuzz.result")),
     |repo| repo.edit(REPORT_SH, |text| text.replace(" && [ \"$arm64\" = success ]", "")),
-    |repo| repo.edit(WEEKLY, |text| text.replace("target: [decode, pe, gate]", "target: [decode, gate]")),
+    |repo| repo.edit(WEEKLY, |text| text.replace("target: [decode, pe, ", "target: [decode, ")),
     |repo| repo.append(FUZZ_MANIFEST, "[[bin]]\nname = \"extra\"\npath = \"fuzz_targets/extra.rs\""),
     |repo| repo.edit(WEEKLY, |text| text.replace("run: scripts/ci/weekly-report.sh", "run: true")),
     |repo| repo.edit(WEEKLY, |text| text.replace("  schedule:\n", "  push:\n")),

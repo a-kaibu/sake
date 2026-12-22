@@ -81,6 +81,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-win16]
+about = "16 ビットの Windows の実行ファイル (NE) の読み取り: セグメント・再配置・入口・名前・資源。OS・ホスト・kome を知らない純粋な計算"
+dependencies = ["flux-rs"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
 dependencies = ["flux-rs", "sake-cpu"]
