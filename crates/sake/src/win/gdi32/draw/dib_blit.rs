@@ -34,7 +34,7 @@ pub(super) fn dib_row(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32, 
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "StretchDIBits";
     if dc == 0 {
         return Ok(Reply::Return(0));
@@ -86,7 +86,7 @@ pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x,
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
     let area = Area { left: dx, top: dy, right: dx.checked_add(dw).ok_or(state("矩形"))?, bottom: dy.checked_add(dh).ok_or(state("矩形"))? };
     let brush = selected_brush(ctx, &target.dc)?;
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     if !uses_source(code) {
         fill(ctx, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));

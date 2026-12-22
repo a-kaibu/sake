@@ -22,7 +22,7 @@ pub(super) use self::vb::{create_vertex_buffer, draw_indexed_primitive_vb, draw_
 pub(super) use self::xyz::{compute_sphere_visibility, get_light, get_light_enable, get_material, light_enable, set_light, set_material};
 
 use crate::win::cases::DdrawCase;
-use super::{Device7 as Device7State, Kind};
+use super::{Device7 as Device7State, Rasterizer, Kind};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
@@ -30,13 +30,27 @@ use crate::win::api::unsupported;
 
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 
-/// 実機: HAL・T&L HAL の装置はこのマシンでは作れない (d3d7dev.golden の dev-hal・dev-tnl)。
+/// 実機: HAL・T&L HAL の装置は、ビデオメモリに無い描画先では作れない (d3d7hal.golden の system、d3d7dev.golden の dev-hal・dev-tnl)。
 pub(super) const DDERR_NO3D: u32 = 0x8876_02EB;
 
 /// 実機: DDSCAPS_3DDEVICE の無い面では装置を作れない (d3d7dev.golden の dev-plain)。
 pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 
-/// IDirect3DDevice7 のオブジェクトを読む。
+/// RGB Emulation の IDirect3DDevice7 のオブジェクトを読む。HAL・T&L HAL で測った操作は [`any_device7`] を使う。
+///
+/// # 契約
+/// - 拒む: オブジェクトが無いか、IDirect3DDevice7 でないか、HAL・T&L HAL の装置なら `End`
+/// - 後: 装置の状態への参照
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device7State, End>)]
+pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
+    let device = any_device7(ddraw, api, this)?;
+    if device.rasterizer == Rasterizer::Rgb { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
+}
+
+/// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを読む。
 ///
 /// # 契約
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
@@ -45,7 +59,7 @@ pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device7State, End>)]
-pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
+pub(super) fn any_device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
         Some(_) => Err(unsupported(api, DdrawCase::NotDirect3dDevice7)),
@@ -53,7 +67,22 @@ pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
     }
 }
 
-/// IDirect3DDevice7 のオブジェクトを書き換える。
+/// RGB Emulation の IDirect3DDevice7 のオブジェクトを書き換える。HAL・T&L HAL で測った操作は [`any_device7_mut`] を使う。
+///
+/// # 契約
+/// - 拒む: オブジェクトが無いか、IDirect3DDevice7 でないか、HAL・T&L HAL の装置なら `End`
+/// - 後: 装置の状態への可変の参照
+/// - 変える: ddraw
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
+pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
+    let device = any_device7_mut(ddraw, api, this)?;
+    if device.rasterizer == Rasterizer::Rgb { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
+}
+
+/// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを書き換える。
 ///
 /// # 契約
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
@@ -63,7 +92,7 @@ pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
-pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
+pub(super) fn any_device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
     match ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
         Some(_) => Err(unsupported(api, DdrawCase::NotDirect3dDevice7)),
