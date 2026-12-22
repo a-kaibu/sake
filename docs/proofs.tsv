@@ -290,6 +290,7 @@ fixed3d_bytes_return	5	任意の 8 ビットの段と 1 から 8 の桁数と、
 fixed3d_depths	1	任意の 32 ビットのビット列
 fixed3d_fans	40	扇の、二つから五つの頂点の多角形。長い多角形は guest/d3d8scene.c の縦断試験
 fixed3d_layouts	10	任意の 32 ビットの頂点の形
+fixed3d_pairs	1	全ての画素の番号と、描く先の始まりの組
 fixed3d_pieces	74	五つの番号の並びと、全ての形
 fixed3d_products	1	任意の 8 ビットの値と割合
 fixed3d_shapes	4	任意の番号と 16 ビットまでの数
@@ -309,6 +310,7 @@ fls_index_rules	1	Index::of の全 u32 と next_index の 0..4079 の全ての�
 flush_instruction_cache_true	1	memory::flush_answer: 任意のプロセスのハンドル・番地・長さ
 folders_delete_file_errors	1	記憶域の失敗
 folders_wide_errors	1	全てのエラーの値と記憶域の失敗
+font_list_shows	1	一覧の選び方の二つと、面が有るかの両方
 fpu_words_round_trip	9	全ての制御語・状態語・タグ語、積む値は全ての 80 ビットの値 (積む前の中身は FNINIT の 0)
 full_name_fresh_errors	10	full_name_fresh: version・usp10・user32 と 7 バイトまでの任意の名前
 gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別が番号の通りで、他の命令は積まないこと。命令の実行を除く
