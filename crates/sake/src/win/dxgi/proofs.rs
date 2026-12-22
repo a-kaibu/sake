@@ -68,7 +68,7 @@ fn dxgi_chain_descriptions() {
     let [width, height, format, stereo, samples, quality, usage, buffers, scaling, effect, alpha, flags] = desc;
     if check(desc).is_ok() {
         assert!(width != 0 && height != 0 && samples == 1 && (1..=16).contains(&buffers) && order(format).is_ok());
-        assert!(stereo == 0 && quality == 0 && usage == 0x30 && scaling == 0 && effect == 0 && alpha == 0 && flags == 0);
+        assert!(stereo == 0 && quality == 0 && usage == 0x30 && scaling == 0 && effect == 0 && alpha == 0 && matches!(flags, 0 | 2));
     }
 }
 

@@ -102,7 +102,7 @@ pub(super) fn check(desc: [u32; 12]) -> Result<(), Flaw> {
         (3, _) if buffers < 2 => return Err(Flaw::Early(INVALID_CALL)),
         _ => return Err(Flaw::Unmeasured(DxgiCase::ChainDesc)),
     }
-    if stereo != 0 || quality != 0 || usage != USAGE || alpha != 0 || flags != 0 || samples > 1 {
+    if stereo != 0 || quality != 0 || usage != USAGE || alpha != 0 || flags & !show::MODE_SWITCH != 0 || samples > 1 {
         return Err(Flaw::Unmeasured(DxgiCase::ChainDesc));
     }
     if samples == 0 {

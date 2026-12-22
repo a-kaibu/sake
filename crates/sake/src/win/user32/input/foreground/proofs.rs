@@ -10,9 +10,10 @@ fn user_foreground_bring() {
     let (visible, focused, behind, some): (bool, bool, bool, bool) = kani::any();
     let (active, hwnd): (u32, u32) = kani::any();
     let answer = bring_case(visible, focused, behind, some.then_some(Hwnd(active)), Hwnd(hwnd));
-    assert_eq!(answer.is_ok(), visible && focused && some);
+    assert_eq!(answer.is_ok(), visible && focused);
     if let Ok(bring) = answer {
-        assert_eq!(bring == Bring::Activate, active != hwnd);
-        assert_eq!(bring == Bring::Already, active == hwnd && !behind);
+        assert_eq!(bring == Bring::Claim, !some);
+        assert_eq!(bring == Bring::Activate, some && active != hwnd);
+        assert_eq!(bring == Bring::Already, some && active == hwnd && !behind);
     }
 }

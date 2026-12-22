@@ -392,6 +392,9 @@ static void scissors(void) {
 static void swap(void) {
     static const FULLSCREEN WINDOWED = {0, 0, 0, 0, 1}, RATED = {60, 1, 0, 0, 1};
     static const CHAIN GOOD = {190, 70, 0x1C, 0, 1, 0, 0x30, 1, 0, 0, 0, 0};
+    /* Unity の鎖 (画面の設定を切り替えてよい旗 DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH)。 */
+    static const FULLSCREEN UNRATED = {0, 1, 0, 0, 1};
+    static const CHAIN SWITCHING = {190, 70, 0x1C, 0, 1, 0, 0x30, 1, 0, 0, 0, 2};
     static const struct {
         const char *name;
         CHAIN desc;
@@ -577,6 +580,16 @@ static void swap(void) {
     pump("released");
     made = chain("after", device, window, &GOOD, NULL);
     describe("after", made);
+    put_value("chain.release", SLOT(COUNT, made, RELEASE)(made));
+    done();
+    SLOT(PLAIN_CALL, context, CONTEXT2_FLUSH)(context);
+    made = chain("switching", device, window, &SWITCHING, &UNRATED);
+    describe("switching", made);
+    pump("switching");
+    before();
+    after("switching.resize", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 2));
+    done();
+    describe("switching.resize", made);
     put_value("chain.release", SLOT(COUNT, made, RELEASE)(made));
     done();
     listening = 0;

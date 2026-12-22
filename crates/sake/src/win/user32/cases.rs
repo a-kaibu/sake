@@ -269,7 +269,7 @@ cases! {
         NegativeLength = "負の長さ",
         NegativePosition = "負の位置",
         NegativeSize = "負の大きさ",
-        NoActiveWindow = "活性のウィンドウが無いとき",
+        NoActiveWindow = "活性のウィンドウが無いとき、題名の欄がありメニューの無い重なるウィンドウでないものを前面にする",
         NoCursorOverWindow = "カーソルの無い (SetCursor(NULL)) スレッドのウィンドウの上の、表示の数が 0 以上のカーソルの様子",
         NonAsciiClassName = "ASCII でないクラスの名前",
         NonAsciiCodePageChar = "ASCII 以外の文字 (コードページの変換)",
