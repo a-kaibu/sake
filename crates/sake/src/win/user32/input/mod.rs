@@ -160,6 +160,9 @@ pub struct Desktop {
     pub last_active: Option<Hwnd>,
     /// 見えるウィンドウの Z 順 (前から)。
     pub zorder: Vec<Hwnd>,
+    /// 最前面でないウィンドウの重なりの先頭のウィンドウ (隠れたものも含む。先頭が既定の IME のウィンドウか、分からなければ無い。
+    /// [`super::stacking`])。
+    pub front: Option<Hwnd>,
     /// TrackMouseEvent (TME_LEAVE) で、ポインタが出たら WM_MOUSELEAVE を積むウィンドウ。
     pub tracking: Option<Hwnd>,
     /// SetCapture でマウスを受けるウィンドウ。
@@ -214,6 +217,7 @@ impl Desktop {
             activation: Activation::default(),
             last_active: None,
             zorder: Vec::new(),
+            front: None,
             tracking: None,
             capture: None,
             leaving: None,
@@ -238,10 +242,13 @@ impl Desktop {
     /// ウィンドウを忘れる。
     ///
     /// # 契約
-    /// - 後: Z 順から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.activation, self.last_active, self.zorder, self.tracking, self.leaving, self.capture
+    /// - 後: Z 順と重なりの先頭から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.activation, self.last_active, self.zorder, self.front, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.zorder.retain(|entry| *entry != hwnd);
+        if self.front == Some(hwnd) {
+            self.front = None;
+        }
         if self.tracking == Some(hwnd) {
             self.tracking = None;
         }

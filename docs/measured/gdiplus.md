@@ -45,6 +45,44 @@
   GDI+ が終わって始め直すと元の値に戻る。起きていないときに求めると落ちる。
 - NULL の並べ方は、番号や出力先の確かめで先に拒まれなければ落ちる (測る範囲の二つの関数だけは InvalidParameter)。
 
+## 書体の族とフォント (gdipfam・gdipfont・gdiplist の golden、CI の windows-2025、2026-12-22)
+
+答えと最後のエラー:
+
+- 始める前の GdipCreateFontFamilyFromName と GdipNewPrivateFontCollection は 18 で、出力先に触れない。NULL の引数は 2。GdipGetFamilyName の出力先だけは NULL でも 0。
+- GdipDeletePrivateFontCollection は、番地が NULL なら 2、NULL を指す番地なら 0。集まりを消すと NULL を書く。
+- 無い名前は 14 で、出力先に NULL を書く。機械の書体を初めて使うと最後のエラーが 0 になる。
+- GdipPrivateAddMemoryFont は、書体でない中身と em の大きさが 0 の書体でも 0 を返し、何も加えない。
+- GdipPrivateAddFontFile の答えと最後のエラー: 空の名前は 10 と 0x57、無いファイルとディレクトリは 10 と 2、ディレクトリの名前は 1 と 5、空のファイルは 0 と 0x3ee、
+  書体でないファイルと書体は 0 と 0。
+- ファイルから加えた族は、寸法か GdipIsStyleAvailable か GdipCreateFont で初めて使うと最後のエラーが 0 になる。名前・写し・消すのでは変わらない。
+- Windows は、メモリの書体を番地で、ファイルの書体を名前で覚えていて、同じ番地か名前に別の書体を置くと前の書体を答えることがある。測るときは毎回違う番地と名前を使う。
+
+族:
+
+- 名前は、どの言語の名前でも大文字と小文字を区別せずに一致すれば見付かる。同じ族は同じポインタ。
+- GdipGetFamilyName は言語の一致する名前、英語の名前、初めの名前の順に選び、31 語で切る。
+- 借りの数は、集まりが 1、名前で作るのと写しが 1 ずつ。並びと GdipGetFamily と GdipCreateFont は増やさない。集まりを消すと 1 ずつ減る。
+- 並びは大文字にした英語の名前の順。求める数が 0 以下なら 0 個。
+- 共通の族は Microsoft Sans Serif・Times New Roman・Courier New。
+
+寸法 (形の引数は答えを変えず、GdipIsStyleAvailable はどの形でも 1):
+
+- OS/2 表の fsSelection の 7 番の印があれば、上は sTypoAscender、下は -sTypoDescender (負なら 0)、行の間隔は二つと sTypoLineGap の和。
+- 無ければ、上は usWinAscent、下は usWinDescent を符号のある値で読んだ大きさ。両方 0 なら hhea 表の値。行の間隔は、hhea 表の上 (符号無し)・下の大きさ・間の和が
+  上と下の和を超える分を 0 から 32767 に収めて足した値。どれも下の 16 ビットだけ残る。
+
+フォント:
+
+- 大きさは 0 以下を断り、NaN と無限大は受け取る。単位は 0 と 2 から 6。形はどの値でもそのまま返る。
+- GdipGetFontHeightGivenDPI は、World と Pixel なら 大きさ × 行の間隔 / em。他の単位なら ((大きさ × dpi) / 1 インチの単位の数) × 行の間隔 / em。
+- GdipGetFontHeight は、World と Pixel なら同じ値で、他の単位なら 大きさ × ((96 / 1 インチの単位の数) / 長さの単位の画素の数) × 行の間隔 / em。このときグラフィックスが NULL なら落ちる。
+- GdipGetLogFont の高さは、画素の大きさに 0.5 を足して切り捨てた値の負で、あふれれば 0x80000000。画素の大きさは、World と Pixel なら長さの単位の画素の数を掛け、
+  他の単位なら 96 dpi で直す。太さは 700 か 400。渡した書体の文字の集合は 1。名前の終わりの 0 の後のバイトは変わらない。
+- GdipCreateFontFromLogfont は、DC でなければ 16 と最後のエラー 6。作ったフォントの単位は 0。高さ 0 は大きさ 16、1 と 2 は 2。MS Gothic の三つの族では、
+  高さの大きさが 32768 か 65536 以上なら 16。太さ - 400 (32 ビットで回る) が 150 を超えれば太字。名前の前の @ は読まない。
+- 太さ 0 で知らない名前かビットマップの書体の名前なら 16。文字の集合が 128 で日本語の無い書体の名前なら MS PGothic。
+
 ## 絵から作る GDI のビットマップ (gdiphbm.golden、CI の windows-2025、2026-12-22)
 
 - DIB は 32 ビットで、下の行から並ぶ。

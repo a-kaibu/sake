@@ -16,6 +16,9 @@ sake-cpu.workspace = true
 sake-wasm.workspace = true
 wasmi.workspace = true
 
+[dev-dependencies]
+sake-ssa.workspace = true
+
 [lints]
 workspace = true
 
