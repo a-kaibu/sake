@@ -354,6 +354,7 @@ gdiplus_wide_channels	9	8 ビットと 16 ビットの全ての値 (widened・na
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 guest_ranges_overlap	1	任意の番地と 32 ビットの長さの二つの範囲
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
+heap_largest_free	6	四つの空いた範囲と残りの全ての長さ
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
 high_products_are_floors	1	全ての 16 ビットの二つの値
 host_resize_has_no_continuation	1	u64 の全てのファイル・長さ・済んだ量

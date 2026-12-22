@@ -53,6 +53,7 @@ pub mod seq;
 mod queue;
 mod changes;
 pub(crate) mod msgwait;
+pub(crate) mod waited;
 pub(crate) mod filter;
 pub(crate) mod ghosting;
 mod shown;

@@ -10638,6 +10638,13 @@ verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.
 
 [[api]]
 module = "kernel32"
+name = "HeapCompact"
+contract = "空いた範囲と、初めの区画の確定していない残りの、一番長いもののバイト数 (0 でない)。ブロックは動かさず中身も変えない。測った旗 (1・2・4・8・0x10・0x40000・0x80000000) は答えを変えない。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags", "Kernel32Case::HeapWithoutFreeSpace"]
+verified = ["heapcompact.golden: process, fresh, forty, half, flags.1, flags.80000000, kept, empty, fixed.length"]
+
+[[api]]
+module = "kernel32"
 name = "HeapCreate"
 contract = "64 KiB の境の区画を取り、その先頭をハンドルにして返す (呼ぶたびに別のヒープ、プロセスのヒープとも違う。最後のエラーは変えない)。最大の大きさが 0 なら伸びるヒープ。他は初めの大きさと最大の大きい方だけを使い、最大の大きさが初めの大きさより小さくても作れる。"
 unsupported = ["Kernel32Case::OtherHeapOption", "Kernel32Case::SizeOver32Bits", "Kernel32Case::FixedHeapUnderOnePage", "Kernel32Case::SlotsExhausted"]
