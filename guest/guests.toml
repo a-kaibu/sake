@@ -2583,6 +2583,11 @@ about = "描く先のテクスチャと CreateRenderTarget の面へ DrawPrimiti
 golden = true
 
 [[guest]]
+name = "d3d9view"
+about = "Direct3D 9 の視野・視野の中の Clear・段の数 0 の描く先のテクスチャ・参照の無くなった描く先・テクスチャの段との StretchRect のゲスト (`guest/d3d9view.c`、体験版 e155)。"
+golden = true
+
+[[guest]]
 name = "dxfont"
 about = "D3DX の書体が使う usp10 (ScriptGetProperties・ScriptRecordDigitSubstitution・ScriptGetFontProperties・ScriptFreeCache) と GetFontLanguageInfo・GetTextMetricsW のゲスト (`guest/dxfont.c`、体験版 4907)。"
 golden = true
