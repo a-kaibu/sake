@@ -13,6 +13,13 @@ static void end(void) {
     put("\r\n");
 }
 
+static void copy_format(FORMAT *to, const FORMAT *from) {
+    int i;
+    for (i = 0; i < 32; i++) {
+        to->words[i] = from->words[i];
+    }
+}
+
 static void put_format(const FORMAT *format) {
     put_words(" format", (const BYTE *)format, 10);
 }
@@ -129,29 +136,29 @@ void entry(void) {
     open("open.flag", &mono, &wide, 0, 0x100);
     open("open.ima.encode", &mono, &ima, 0, NONREALTIME);
     open("open.ima.ms", &ima, &ms, 0, 0);
-    odd = mono;
+    copy_format(&odd, &mono);
     odd.words[6] = 3;
     open("open.align", &odd, &mono, 0, 0);
-    odd = mono;
+    copy_format(&odd, &mono);
     odd.words[4] = 1;
     open("open.average", &odd, &mono, 0, 0);
     open("open.average.to", &mono, &odd, 0, 0);
-    odd = mono;
+    copy_format(&odd, &mono);
     odd.words[7] = 24;
     odd.words[6] = 3;
     open("open.24", &odd, &mono, 0, 0);
-    odd = mono;
+    copy_format(&odd, &mono);
     odd.words[1] = 0;
     open("open.nochannel", &odd, &mono, 0, 0);
-    odd = mono;
+    copy_format(&odd, &mono);
     odd.words[2] = 0;
     open("open.norate", &odd, &mono, 0, 0);
     pcm_format(&odd, 4, 22050, 16);
     open("open.four", &odd, &mono, 0, 0);
-    odd = mono;
+    copy_format(&odd, &mono);
     odd.words[8] = 7;
     open("open.extra", &odd, &mono, 0, 0);
-    odd = mono;
+    copy_format(&odd, &mono);
     odd.words[0] = 0x7777;
     open("open.unknown", &odd, &mono, 0, 0);
     open("open.nullfrom", NULL, &mono, 0, 0);
