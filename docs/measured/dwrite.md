@@ -11,7 +11,9 @@
 
 - 出力先へまず NULL を書いてから引数を確かめる。知らない種類は E_INVALIDARG、IUnknown と IDWriteFactory から IDWriteFactory7 の他の IID は E_NOINTERFACE。
 - 共有の工場はプロセスに一つで、DLL も参照を一つ持つ。作ったものを全て放しても Release は 1 を返し、作り直すと同じポインタになる。独立の工場は毎回新しい。
-- どの版の工場も同じポインタ、IUnknown だけが別のポインタ。形式は工場を生かさない。
+- どの版の工場も同じポインタ、IUnknown だけが別のポインタ。
+- 工場の生きている形式は、いくつあっても合わせて一つだけ工場の参照を持つ (guest/dwowner.golden)。最初の形式で一つ増え、最後の形式を放すと一つ減る。描画の設定と数字の置き換えは持たない。
+- 照会 (QueryInterface) も出力先へまず NULL を書く。書けない出力先の照会は参照を増やさない。
 
 ## 描画の設定 (guest/dwparams.golden)
 
@@ -23,7 +25,7 @@
 
 - 方法 2 (NONE) は名前を見ない。0 と 3 は NLS に尋ね、1 と 4 は名前の形を見て、伝統の数字を知る 29 の言語なら NLS に尋ねない。
 - 形: `-` か `_` で区切った 1 から 8 文字の英数字で、最初の部分は英字だけ。長さの上限は無い。
-- NLS: Windows の地域の表の名前か、「言語 2・3 字、文字 4 字、国」の形の名前を受ける。`_` は一文字の部分か国の後だけに置ける。受けない名前は後ろの `-` から短くして探し、見つかれば成功で最後のエラーは ERROR_INVALID_PARAMETER。
+- NLS: Windows の地域の表の名前 (並べ方だけが違う `de-DE_phoneb` など 15 の地域も) か、「言語 2・3 字、文字 4 字、国」の形の名前を受ける。`_` は一文字の部分か国の後だけに置ける。受けない名前は後ろの `-` から短くして探し、見つかれば成功で最後のエラーは ERROR_INVALID_PARAMETER。
 - NLS は受けた名前を `-` と `_` を区別せずに覚えるので、`qa-bb` の後なら `qa_bb` も受ける。
 
 ## 最後のエラー (guest/dwfirst.golden・dwfirstloc.golden・dwfirstmon.golden)
@@ -34,4 +36,5 @@
 ## 読み込みと export (guest/loaddw.golden・loaddwu.golden・exportsdw.golden)
 
 - LoadLibraryA("dwrite.dll") で初めて読み込むと、user32 が先にあってもなくても最後のエラーは ERROR_INSUFFICIENT_BUFFER。user32 と gdi32 は一緒に読み込まれない。
+- 一緒に読み込まれるのは msvcp_win・rpcrt4・ucrtbase・bcryptPrimitives だけ (プロセスの全てのモジュールを列挙して確かめた)。FreeLibrary で放すと bcryptPrimitives だけが残る (guest/dwmods.golden)。
 - export は DWriteCreateFactory の一つだけ。
