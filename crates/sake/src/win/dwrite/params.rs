@@ -1,6 +1,7 @@
 //! 描画の設定 (IDWriteRenderingParams から IDWriteRenderingParams3) の値の範囲と、機械の既定の値と、値を読む方法。
 
 use super::cases::DwriteCase;
+use super::held::kind_at;
 use super::object::Kind;
 use super::{Dwrite, real};
 use crate::end::End;
@@ -126,11 +127,9 @@ impl Params {
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<Params, End>)]
-fn params(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<Params, End> {
-    match ctx.dll().objects.kind_ref(this) {
-        Some(Kind::Params(params)) => Ok(*params),
-        Some(Kind::Factory { .. } | Kind::Format(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
-    }
+pub(super) fn params(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<Params, End> {
+    let Kind::Params(params) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    Ok(*params)
 }
 
 /// IDWriteRenderingParams::GetGamma。
