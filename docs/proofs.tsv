@@ -83,12 +83,12 @@ d3d12_descriptor_flags_take_one_data_flag	1	全ての 32 ビットの旗
 d3d12_descriptors_round_trip	1	全ての 32 ビットの番号
 d3d12_filters_are_the_thirty_six	1	全ての 32 ビットのフィルター
 d3d12_increments_are_the_four	1	全ての 32 ビットの種類
-d3d12_levels_are_the_six	1	全ての 32 ビットの水準
+d3d12_levels_are_the_six	7	全ての 32 ビットの水準
 d3d12_overlap_is_symmetric	1	任意の空間・段・両端の二つの登録の範囲 (族は二つ)
 d3d12_range_flags_follow_the_kind	1	全ての 32 ビットの種類と旗
 d3d12_ranges_stay_in_the_registers	1	全ての 32 ビットの数・初めの登録・位置と、2 の 32 乗までの全ての続きの位置
 d3d12_root_flags_follow_the_masks	1	全ての 32 ビットの旗
-d3d12_sampler_words_round_trip	1	全ての 13 語と旗
+d3d12_sampler_words_round_trip	53	全ての 13 語と旗
 d3d12_versions_round_trip	1	全ての 32 ビットの番号
 d3d8_adapter_answers	90	任意の 32 ビットの装置の種類・形式・標本の数
 d3d8_back_counts	1	任意の数と任意の表への出し方

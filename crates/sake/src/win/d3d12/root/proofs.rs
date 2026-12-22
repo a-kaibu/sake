@@ -27,7 +27,7 @@ fn d3d12_descriptors_round_trip() {
 
 /// サンプラーの 13 語と旗は、欄に分けて戻しても変わらない。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(53)]
 fn d3d12_sampler_words_round_trip() {
     let words: [u32; 13] = kani::any();
     let flags: u32 = kani::any();
