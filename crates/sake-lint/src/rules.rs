@@ -364,6 +364,7 @@ pub const RULES: &[Rule] = &[
     crate::absent_dll::RULE,
     crate::block_limit::RULE,
     crate::apc_free::RULE,
+    crate::lent_objects::RULE,
     crate::top_family::RULE,
     crate::miss_links::RULE,
     crate::kept_links::RULE,

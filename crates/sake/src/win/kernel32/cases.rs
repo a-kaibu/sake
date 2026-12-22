@@ -292,6 +292,7 @@ cases! {
         UnreadableSecurityAttributes = "記述子の欄を読めないセキュリティ属性",
         UnreadableStartupInfo = "読めない STARTUPINFO",
         UnreadableString = "読めない文字列",
+        UnreadableWaitHandles = "読めない待つハンドルの並び",
         UnreadableWritableMemory = "読めない・書けないメモリ",
         UnservedSystemDll = "Windows 実機のシステムのディレクトリにあるが互換層が作らない DLL の読み込み",
         UnusablePatternChar = "型紙の使えない文字",

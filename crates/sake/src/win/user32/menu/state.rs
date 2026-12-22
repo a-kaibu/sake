@@ -197,7 +197,7 @@ pub(in crate::win::user32) fn refuse_size(ctx: &mut Ctx<'_, '_, User>, api: &'st
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って探すだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32, u32, bool) -> Result<Option<(u32, usize)>, End>)]
-fn locate(ctx: &Ctx<'_, '_, User>, api: &'static str, menu: u32, item: u32, by_position: bool) -> Result<Option<(u32, usize)>, End> {
+pub(super) fn locate(ctx: &Ctx<'_, '_, User>, api: &'static str, menu: u32, item: u32, by_position: bool) -> Result<Option<(u32, usize)>, End> {
     let menus = &ctx.dll().menus;
     if !by_position {
         let id = u16::try_from(item).map_err(|_| unsupported(api, User32Case::IndexOver16Bits))?;

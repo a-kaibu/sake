@@ -168,6 +168,13 @@
 
 - GetDC(GetDesktopWindow()) は画面の DC (GetDeviceCaps の PLANES 1、TECHNOLOGY DT_RASDISPLAY) を返す。ReleaseDC(デスクトップ, DC) は 1、同じ DC をもう一度返すと 0。ReleaseDC(NULL, デスクトップの DC) も 1。どれも最後のエラーを変えない。BITSPIXEL は画面の色の深さ (808 は 32)。
 
+## メニューを作って変える (guest/menuedit.golden、808、2026-12-21、体験版 2199)
+
+- CreateMenu・CreatePopupMenu は項目の無いメニューを作り、最後のエラーを変えない。
+- InsertMenuA の MF_BYPOSITION は、数を越えた位置と 0xffffffff なら末尾に足す。MF_BYCOMMAND は入れ子の下のメニューまで探してその前に入れ、見つからなければ呼んだメニューの末尾に足す。
+- MF_POPUP の項目の GetMenuItemID は 0xffffffff。GetMenuState の上のバイトは下のメニューの項目の数。区切りは state 0x803 (MF_SEPARATOR と MFS_GRAYED)・番号 0・文なし。
+- ModifyMenuA は同じ探し方で、項目を渡した旗・番号・文で置き換え、前の印は残らない。サブメニューの項目を文の項目に替えるとサブメニューは残り、別のサブメニューに替えると前のものを壊す。見つからなければ ERROR_MENU_ITEM_NOT_FOUND (0x5b0)、壊したメニューのハンドルは 0x579。
+
 ## モーダルのダイアログとシステムのコントロール (guest/dialog.golden、CI の Windows、code page 1252)
 
 - DialogBoxParamA の無いテンプレートは -1 と ERROR_RESOURCE_NAME_NOT_FOUND (0x716)。

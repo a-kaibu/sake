@@ -187,6 +187,14 @@ void entry(void) {
     obj = NULL;
     line("ddiface", ((SLOT2P)slots[SLOT_GETDDINTERFACE])(s1, &obj));
     line("ddiface-dd", (DWORD)(obj == (void *)dd7));
+    {
+        /* 返されたオブジェクトは参照が一つ増えている: 一度手放した後の数は、増やして減らした後の数より一つ少ない。 */
+        DWORD(WINAPI **slot)(void *) = *(DWORD(WINAPI ***)(void *))obj;
+        DWORD held;
+        slot[1](obj);
+        held = slot[2](obj);
+        line("ddiface-lent", held - slot[2](obj));
+    }
 
     /* PrivateData — 値の往復 */
     {

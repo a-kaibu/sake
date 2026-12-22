@@ -173,10 +173,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     return result;
 }
 
-/* 入力が届くのを待ってから、列のメッセージを全て取り出して配る。 */
-static void pump(const char *phase) {
+/* 入力が届くのを `millis` ミリ秒待ってから、列のメッセージを全て取り出して配る。 */
+static void pump_after(DWORD millis, const char *phase) {
     MSG msg;
-    WaitForSingleObject(idle, 200);
+    WaitForSingleObject(idle, millis);
     put(phase);
     put("\r\n");
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
@@ -197,6 +197,10 @@ static void pump(const char *phase) {
         line("translate", (DWORD)TranslateMessage(&msg));
         DispatchMessageA(&msg);
     }
+}
+
+static void pump(const char *phase) {
+    pump_after(200, phase);
 }
 
 static volatile LONG peer_state;
@@ -358,7 +362,9 @@ void entry(void) {
         swallow = 1;
         line("back.foreground", (DWORD)SetForegroundWindow(window));
         swallow = 0;
-        pump("after.back");
+        /* 別のスレッドから前面を取り戻した後の WM_MOUSEMOVE はシステムが後から作り、混んだ機械では 200 ミリ秒に
+         * 間に合わないことがある。 */
+        pump_after(2000, "after.back");
         put_handle("back.focus", (DWORD)GetFocus());
         put("\r\n");
         SetEvent(peer_go);
