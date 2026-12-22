@@ -318,6 +318,36 @@ pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i
     Ok(out)
 }
 
+/// 28.4 の折れ線を破線のペンでなぞる。位相は `start` から画素ごとに 1 進み、終わりの位相を返す。
+/// 画素の並びは実線と同じ (grid intersect quantization の線) — 灯く画素だけを書き、
+/// 消灯の画素は背景の規則に従う。
+///
+/// # 契約
+/// - 前: `points` は 28.4 固定小数点の連なった頂点、ペンは破線
+/// - 拒む: 座標の計算か帯の読み書きが失敗すれば `End`
+/// - 後: 隣り合う点を破線で書き、終わりの位相を返す
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[(i64, i64)], &PenDraw, u32) -> Result<u32, End>)]
+pub(super) fn paint_fixed_chain_dashed(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, points: &[(i64, i64)], pen: &PenDraw, start: u32) -> Result<u32, End> {
+    let mut phase = start;
+    for pair in points.windows(2) {
+        let (Some(&a), Some(&b)) = (pair.first(), pair.get(1)) else { continue };
+        let mut spots = giq_line_spots(a, b)?;
+        // 実機: 破線の位相は線の進む向きに沿って進む。giq の列挙は走査線順なので、
+        // 線分の向きへの射影で並べ直す (gdidash プローブの弧 — 頂上を右から左へ進む)。
+        let (dx, dy) = (b.0.saturating_sub(a.0), b.1.saturating_sub(a.1));
+        spots.sort_by_key(|&(x, y)| {
+            let (cx, cy) = (x.saturating_mul(16).saturating_sub(a.0), y.saturating_mul(16).saturating_sub(a.1));
+            cx.saturating_mul(dx).saturating_add(cy.saturating_mul(dy))
+        });
+        phase = paint_dashed_spots(ctx, target, &spots, pen, phase)?;
+    }
+    Ok(phase)
+}
+
 /// GDI の PolyBezier・PolyBezierTo の共通部。3 点ごとに区間を進め、分けた折れ線で結ぶ。
 ///
 /// # 契約

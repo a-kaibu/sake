@@ -207,6 +207,11 @@ about = "GDI の Polygon のゲスト (`guest/gdipoly.c`)。"
 golden = true
 
 [[guest]]
+name = "gdidash"
+about = "GDI の破線のペンの位相の規則のゲスト (`guest/gdidash.c`)。"
+golden = true
+
+[[guest]]
 name = "gdiround"
 about = "GDI の RoundRect のゲスト (`guest/gdiround.c`)。"
 golden = true

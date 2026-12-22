@@ -38,16 +38,22 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
         draw_insideframe_rectangle(ctx, API, &target, Area { left: l, top: t, right: r, bottom: b }, &pen, width)?;
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    // 実機: 破線のペンの枠は右上の角から位相 0 で始まり、反時計回りに (上辺を左へ・左辺を下へ・
+    // 下辺を右へ・右辺を上へ) 進む連続した破線 — 画素ごとに位相が 1 進み、角は一度だけ数える
+    // (membad プローブの dashrect/dashpos: 位相は幅にだけ依存し位置と高さに無関係。
+    // 上辺の左端の位相は (幅-1) — w38 で 14on/6off・w39 で 15on・w37 で 13on)。
+    let frame = cosmetic_frame(API, &pen)?;
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(ctx, &target.dc)?;
-    let inset = i64::from(frame.is_some());
+    let inset = i64::from(!matches!(frame, CosmeticFrame::Hollow));
     let area = Area { left: l.saturating_add(inset), top: t.saturating_add(inset), right: r.saturating_sub(1), bottom: b.saturating_sub(1) };
     if !matches!(brush, Brush::Hollow) {
         fill_shape(ctx, API, &target, area, brush)?;
     }
-    if let Some(color) = frame {
+    if matches!(frame, CosmeticFrame::Dashed) {
+        draw_dashed_frame(ctx, &target, (l, t, r, b), dash_pattern(pen.style), pen.color)?;
+    } else if let CosmeticFrame::Solid(color) = frame {
         // 枠は角を結ぶ閉じた折れ線: (l,t)→(r-1,t)→(r-1,b-1)→(l,b-1)→(l,t)。
         // 線の規則 (終点を含まない) で、角は辺の始点として一度ずつ灯る (kikizake lines の実機)。
         let right_edge = r.saturating_sub(1);
@@ -106,7 +112,18 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args
     let Some(geometry) = directed_arc(api, &target.dc, [left, top, right, bottom, sx, sy, ex, ey])? else {
         return Ok(Reply::Return(TRUE));
     };
-    let frame = pen_frame(ctx, api, &target.pixels, &target.dc)?;
+    // 実機: 弧は破線のペンで破線になる — 位相は DC に関わらず 0 から始まり、弧の画素の列に
+    // 沿って 1 画素ごとに進み、終わりの位相を DC に書き戻す
+    // (gdidash プローブの arczero/arcstart/arcback)。太いペンと幾何のペンは測っていない。
+    let pen = pen_draw(ctx, api, &target.pixels, &target.dc)?;
+    if pen.width > 1 {
+        return Err(unsupported(api, Gdi32Case::WidePen));
+    }
+    if pen.style & 0x0001_0000 != 0 {
+        return Err(unsupported(api, Gdi32Case::GeometricPen));
+    }
+    let dashed = !dash_pattern(pen.style).is_empty();
+    let frame = if pen.style == 5 || dashed { None } else { Some(pen.color) };
     let brush = selected_brush(ctx, &target.dc)?;
     let mut outline = geometry.flattened.clone();
     if kind == 2 {
@@ -121,7 +138,12 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args
             fill_fixed_rows(ctx, api, &target, &rows, brush)?;
         }
     }
-    if let Some(color) = frame {
+    if dashed {
+        let end = paint_fixed_chain_dashed(ctx, &target, &outline, &pen, 0)?;
+        if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
+            current.attributes.dash = end;
+        }
+    } else if let Some(color) = frame {
         paint_fixed_polyline(ctx, &target, &outline, color)?;
     }
     Ok(Reply::Return(TRUE))
@@ -167,12 +189,28 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
     let Some(geometry) = directed_arc(API, &target0.dc, [left, top, right, bottom, sx, sy, ex, ey])? else {
         return Ok(Reply::Return(TRUE));
     };
-    if let Some(color) = pen_frame(ctx, API, &target0.pixels, &target0.dc)? {
+    // 弧の破線は draw_arc_shape と同じ規則。位置を運ぶ種類なので位相は DC から続ける。
+    let arcto_pen = pen_draw(ctx, API, &target0.pixels, &target0.dc)?;
+    if arcto_pen.width > 1 {
+        return Err(unsupported(API, Gdi32Case::WidePen));
+    }
+    if arcto_pen.style & 0x0001_0000 != 0 {
+        return Err(unsupported(API, Gdi32Case::GeometricPen));
+    }
+    let arcto_dashed = !dash_pattern(arcto_pen.style).is_empty();
+    if arcto_pen.style != 5 {
         let pos = target0.dc.attributes.position;
         let (px, py) = target0.dc.device(pos[0], pos[1]);
         let mut line = vec![(px.saturating_mul(16), py.saturating_mul(16))];
         line.extend(geometry.flattened.iter().copied());
-        paint_fixed_polyline(ctx, &target0, &line, color)?;
+        if arcto_dashed {
+            let end = paint_fixed_chain_dashed(ctx, &target0, &line, &arcto_pen, target0.dc.attributes.dash)?;
+            if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
+                current.attributes.dash = end;
+            }
+        } else {
+            paint_fixed_polyline(ctx, &target0, &line, arcto_pen.color)?;
+        }
     }
     let end_fixed = if target0.dc.attributes.arc_direction == 2 { geometry.controls.first() } else { geometry.controls.last() };
     if let Some(&(xfix, yfix)) = end_fixed {
@@ -665,7 +703,7 @@ pub(in crate::win::gdi32) fn angle_arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, ra
     let (sx, sy) = (cx + r * ct0, cy - r * st0);
     let round = |v: f64| sake_cpu::integer::saturating_i32_from_i64(crate::win::gdi32::xform::round_half_up(v));
     let (dsx, dsy) = target.dc.device(round(sx), round(sy));
-    draw_styled_line(ctx, &target, dc, (px, py), (dsx, dsy), &pen)?;
+    let mut phase = draw_styled_line(ctx, &target, (px, py), (dsx, dsy), &pen, target.dc.attributes.dash)?;
     // 弧 — win32kfull の構築を平坦化する (28.4 の点の列)
     use sake_cpu::integer::{f32_from_f64, f64_from_i64, trunc_i32_from_f64, trunc_i64_from_f64};
     let (dcx, dcy) = {
@@ -699,9 +737,12 @@ pub(in crate::win::gdi32) fn angle_arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, ra
         let mut prev = (dsx, dsy);
         for pt in &chain {
             let dev = (crate::win::division::floor_div(pt.0, 16), crate::win::division::floor_div(pt.1, 16));
-            draw_styled_line(ctx, &target, dc, prev, dev, &pen)?;
+            phase = draw_styled_line(ctx, &target, prev, dev, &pen, phase)?;
             prev = dev;
         }
+    }
+    if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
+        current.attributes.dash = phase;
     }
     // 位置は終点 — 浮動小数点の終点を 1/16 に量子化してから床 (記録とは別の近似)
     let (es, ec) = crate::win::gdi32::pathrec::qtrig(start + sweep);

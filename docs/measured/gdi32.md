@@ -238,3 +238,28 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
   — 下から上の行順で赤 0000/8888・緑 5555/baba・青 4444/aaaa 相当)。単色ブラシの
   BAYER 規則でも画素ごとの snap でも説明できない — halftone のパイプラインは
   別の大きい機構で、BitmapBrushToMono は unsupported のままにしてある
+## 破線のペンの位相 (guest/gdidash.golden、このマシンで測定、2026-02)
+
+PS_DASH (18 点灯・6 消灯) の黒いペン・TRANSPARENT の背景で、白い面に引いて画素を写した縦断プローブで確定。
+参照実装 (kzwork) の「位相は常に 0」「弧は実線」はどちらも実機と合わない — 測定が覆した。
+
+- 位相は DC が持つ: LineTo は前の終わりの位相に続き、終わりの位相 (始まり + 画素数) を書き戻す。
+  MoveToEx は位相を 0 に戻す (chain/chainmove — 5 画素進めた後の 43 画素で位相 5 の位置から
+  点灯が始まり、MoveToEx を挟むと 0 に戻る)
+- 消灯の画素は背景が OPAQUE なら背景の色で塗る (kikizake lines の style-* と同じ規則)
+- Polyline は位相 0 から始まり、頂点をまたいで連続し、終わりの位相を DC に書き戻す
+  (plbase/plturn/plcont — DC の位相 4 の後でも 0 から。pladv — 23 画素消費の後の LineTo が
+  位相 23 から始まる)
+- PolylineTo は DC の位相に続き、終わりを書き戻す (pltstart — 位相 4 から始まる。
+  pltback — 24 画素で位相が一周して戻る)
+- Polygon の枠は最初の頂点で位相 0 から始まり、閉じる辺まで一周して終わりを書き戻す (pgloop/pgadv)
+- Rectangle の枠は右上の角から位相 0 で反時計回り (上辺を左へ・左辺を下へ・下辺を右へ・右辺を上へ) に
+  一周し、角は一度だけ数える。位相は幅にだけ依存し位置と高さに無関係で、DC へは書き戻さない
+  (rect/rectadv — 幅 32 で上辺の左端の位相は 31、18 点灯に収まる)
+- 弧 (Arc・Chord) も破線になる — 実線にしない。位相は DC に関わらず 0 から弧の画素の列に沿って
+  進み、終わりを DC に書き戻す (arczero ≡ arcstart — DC の位相 4 の後でも同じ。arcback —
+  弧だけの画素数 35 ≡ 11 (mod 24) の位相から後の LineTo が始まる。書き戻しは加算ではなく上書き)
+- 破線の画素の列挙は幾何の向き (始点から終点) — 走査線順の画素の列を線分の向きに合わせて
+  並べ直してから位相を当てる。当てないと点灯の総数は合っても分布がずれる
+- ExtCreatePen のペンと PS_ALTERNATE は消灯を背景で塗らない。CreatePen の 1-4 (DASH・DOT・
+  DASHDOT・DASHDOTDOT) だけが OPAQUE の背景で塗る (membad プローブの測定どおり)

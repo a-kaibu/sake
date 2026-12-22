@@ -240,14 +240,24 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     let Some(verts) = read_points(ctx, API, &target, points, count)? else {
         return Ok(Reply::Return(FALSE));
     };
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    // 実機: 破線のペンの枠は最初の頂点から位相 0 で始まり、頂点の順に連続する破線 —
+    // 上辺は 18on から始まる (membad プローブの dashpoly2)。線の基盤の位相の連続と同じ規則。
+    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
+    let frame = cosmetic_frame(API, &pen)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(ctx, &target, std::slice::from_ref(&verts), winding, &pat, hollow)?;
-    if let Some(color) = frame {
-        draw_loop(ctx, &target, &verts, color)?;
+    match frame {
+        CosmeticFrame::Dashed => {
+            let end = draw_dashed_loop(ctx, &target, &verts, &pen)?;
+            if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
+                current.attributes.dash = end;
+            }
+        }
+        CosmeticFrame::Solid(color) => draw_loop(ctx, &target, &verts, color)?,
+        CosmeticFrame::Hollow => {}
     }
     Ok(Reply::Return(TRUE))
 }
@@ -296,15 +306,24 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         loops.push(all.iter().skip(at).take(len).copied().collect());
         at = at.saturating_add(len);
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    // 破線は Polygon と同じ規則 — 図形ごとに位相 0 で始まる (多角形をまたぐ連続は未測定)。
+    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
+    let frame = cosmetic_frame(API, &pen)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(ctx, &target, &loops, winding, &pat, hollow)?;
-    if let Some(color) = frame {
-        for verts in &loops {
-            draw_loop(ctx, &target, verts, color)?;
+    for verts in &loops {
+        match frame {
+            CosmeticFrame::Dashed => {
+                let end = draw_dashed_loop(ctx, &target, verts, &pen)?;
+                if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
+                    current.attributes.dash = end;
+                }
+            }
+            CosmeticFrame::Solid(color) => draw_loop(ctx, &target, verts, color)?,
+            CosmeticFrame::Hollow => {}
         }
     }
     Ok(Reply::Return(TRUE))

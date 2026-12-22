@@ -173,6 +173,41 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
 }
 
 
+/// 化粧ペンで引く図形の枠の種類。破線・実線の色・枠なし (PS_NULL) のどれか。
+pub(in crate::win::gdi32) enum CosmeticFrame {
+    /// PS_NULL — 枠を引かない。
+    Hollow,
+    /// 実線の枠の色 (転送先の画素の値)。
+    Solid(u32),
+    /// 破線の枠 — 位相の規則は図形ごとに違う。
+    Dashed,
+}
+
+/// 図形の枠を引く化粧ペンの種類。太いペンと幾何のペンは測っていないので拒む。
+///
+/// # 契約
+/// - 拒む: 太いペンか幾何のペンなら `End`
+/// - 後: 枠の種類 (PS_NULL なら `Hollow`、破線なら `Dashed`、他は実線の色)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, &PenDraw) -> Result<CosmeticFrame, End>)]
+pub(in crate::win::gdi32) fn cosmetic_frame(api: &'static str, pen: &PenDraw) -> Result<CosmeticFrame, End> {
+    if pen.width > 1 {
+        return Err(unsupported(api, Gdi32Case::WidePen));
+    }
+    if pen.style & 0x0001_0000 != 0 {
+        return Err(unsupported(api, Gdi32Case::GeometricPen));
+    }
+    if pen.style == 5 {
+        return Ok(CosmeticFrame::Hollow);
+    }
+    if !dash_pattern(pen.style).is_empty() {
+        return Ok(CosmeticFrame::Dashed);
+    }
+    Ok(CosmeticFrame::Solid(pen.color))
+}
+
 /// 破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。
 ///
 /// # 契約
@@ -387,37 +422,116 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     Ok(())
 }
 
-/// 線の画素をペンの線の種類で書く。破線は位相を `target.dc` から読み、進んだ分を `dc` の属性へ書き戻す。
-/// 消灯の画素は、背景が OPAQUE なら背景の色で塗る (kikizake lines の style-* で実機から測った規則)。
+/// 矩形の枠を破線で描く。右上の角の画素から位相 0 で始まり、反時計回りに進む連続した破線
+/// (membad プローブの dashrect/dashpos で実機から測った規則)。角の画素は一度だけ数える。
 ///
 /// # 契約
-/// - 前: `target` は用意済み
-/// - 拒む: `line_spots` か帯を読み書きできなければ `End`
-/// - 後: 画素を線の種類で書き、破線なら DC の位相を進める
+/// - 前: `target` は用意済み。l < r・t < b
+/// - 拒む: 帯を読み書きできなければ `End`
+/// - 後: 枠の画素のうち破線の灯くものをペンの色で書く
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, u32, (i64, i64), (i64, i64), &PenDraw) -> Result<(), End>)]
-pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: u32, (x0, y0): (i64, i64), (x1, y1): (i64, i64), pen: &PenDraw) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, (i64, i64, i64, i64), &[u32], u32) -> Result<(), End>)]
+pub(super) fn draw_dashed_frame(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, box_: (i64, i64, i64, i64), pattern: &[u32], color: u32) -> Result<(), End> {
+    let (l, t, r, b) = box_;
+    let w = r.saturating_sub(l);
+    let h = b.saturating_sub(t);
+    let total = w.saturating_mul(2).saturating_add(h.saturating_mul(2)).saturating_sub(4);
+    let mut phase = 0u32;
+    for d in 0..total {
+        let lit = dash_lit(pattern, phase);
+        phase = phase.wrapping_add(1);
+        if !lit {
+            continue;
+        }
+        let (x, y) = if d < w {
+            (r.saturating_sub(1).saturating_sub(d), t)
+        } else if d < w.saturating_add(h).saturating_sub(1) {
+            (l, t.saturating_add(d).saturating_sub(w).saturating_add(1))
+        } else if d < w.saturating_mul(2).saturating_add(h).saturating_sub(2) {
+            (l.saturating_add(d).saturating_sub(w).saturating_sub(h).saturating_add(2), b.saturating_sub(1))
+        } else {
+            (r.saturating_sub(1), b.saturating_sub(2).saturating_sub(d.saturating_sub(w.saturating_mul(2).saturating_add(h).saturating_sub(2))))
+        };
+        paint_pixel(ctx, target, x, y, color)?;
+    }
+    Ok(())
+}
+
+/// 閉じた頂点の並びの枠を破線のペンで引く。位相は最初の頂点から 0 で始まり、線分の間だけ連続する。
+/// 終わりの位相を返す — 実機は多角形の破線の終わりの位相を DC に書き戻す (gdidash プローブの pgadv)。
+///
+/// # 契約
+/// - 拒む: 線の画素の計算か帯を読み書きできなければ `End`
+/// - 後: 閉じる辺を含めて一周、ペンの規則で引き、終わりの位相を返す
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[(i64, i64)], &PenDraw) -> Result<u32, End>)]
+pub(super) fn draw_dashed_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i64, i64)], pen: &PenDraw) -> Result<u32, End> {
+    let mut phase = 0u32;
+    let n = verts.len();
+    for i in 0..n {
+        let next = if i.checked_add(1) == Some(n) { 0 } else { i.checked_add(1).unwrap_or(0) };
+        let (Some(&from), Some(&to)) = (verts.get(i), verts.get(next)) else { continue };
+        phase = draw_styled_line(ctx, target, from, to, pen, phase)?;
+    }
+    Ok(phase)
+}
+
+/// 線の画素をペンの線の種類で書く。破線の位相は始点の `start` から画素ごとに 1 進み、終わりの位相を返す。
+/// 消灯の画素は、背景が OPAQUE なら背景の色で塗る (kikizake lines の style-* で実機から測った規則)。
+/// 位相の始まりと書き戻しは種類ごとに違う (gdidash プローブで実機から測った規則):
+/// LineTo・PolylineTo は DC の位相に続けて終わりを書き戻し、Polyline・多角形の枠は 0 から
+/// 始めて終わりを書き戻す。矩形の枠は右上の角から反時計回りに一周するだけで書き戻さない。
+///
+/// # 契約
+/// - 前: `target` は用意済み、`start` は始点の位相
+/// - 拒む: `line_spots` か帯を読み書きできなければ `End`
+/// - 後: 画素を線の種類で書いて、終わりの位相 (始点 + 画素数) を返す
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, (i64, i64), (i64, i64), &PenDraw, u32) -> Result<u32, End>)]
+pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), pen: &PenDraw, start: u32) -> Result<u32, End> {
     let spots = line_spots((x0, y0), (x1, y1))?;
     let pattern = dash_pattern(pen.style);
     if pen.style == 5 {
         // PS_NULL: 何も描かない (位置は呼び出し側が動かす)。
-        return Ok(());
+        return Ok(start);
     }
     if pattern.is_empty() {
         // 実線 (PS_INSIDEFRAME は線では実線と同じ)。
         for (x, y) in spots {
             paint_pixel(ctx, target, x, y, pen.color)?;
         }
-        return Ok(());
+        return Ok(start);
     }
+    paint_dashed_spots(ctx, target, &spots, pen, start)
+}
+
+/// 破線の画素の列を位相 `start` から順に書き、終わりの位相を返す。
+/// 消灯の画素は、背景が OPAQUE なら背景の色で塗る (kikizake lines の style-* で実機から測った規則)。
+///
+/// # 契約
+/// - 前: `target` は用意済み、ペンは破線 (模様は空でない)
+/// - 拒む: 色表が空の 8 ビット以下の DIB、帯を読み書きできなければ `End`
+/// - 後: 画素を破線の規則で書き、終わりの位相 (始点 + 画素数) を返す
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[(i64, i64)], &PenDraw, u32) -> Result<u32, End>)]
+pub(super) fn paint_dashed_spots(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, spots: &[(i64, i64)], pen: &PenDraw, start: u32) -> Result<u32, End> {
+    let pattern = dash_pattern(pen.style);
     let mode = target.dc.attributes.mode;
     let byte = |shift: u32| u8::try_from(target.dc.attributes.background.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
     let back = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
     let back = to_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported("LineTo", Gdi32Case::DibEmptyColorTable))?;
-    let start = target.dc.attributes.dash;
     // ExtCreatePen で作ったペン (と PS_ALTERNATE) は消灯の画素に背景を塗らない。
     // 塗るのは CreatePen で作った破線の 1..=4 だけ (kikizake lines-32 の style-7/8 群で測定)。
     let gaps_have_background = pen.style != 8 && !pen.ext;
@@ -430,10 +544,7 @@ pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: 
         }
     }
     let steps = u32::try_from(spots.len()).unwrap_or(u32::MAX);
-    if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
-        current.attributes.dash = start.saturating_add(steps);
-    }
-    Ok(())
+    Ok(start.saturating_add(steps))
 }
 
 /// GDI の LineTo: 現在の位置から線を引いて位置を終点にする。
@@ -474,12 +585,16 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u3
     let (x0, y0) = target.dc.device(target.dc.attributes.position[0], target.dc.attributes.position[1]);
     let (x1, y1) = target.dc.device(x.cast_signed(), y.cast_signed());
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &[(x0, y0), (x1, y1)], &pen)?;
+    let mut dash = target.dc.attributes.dash;
     if !wide {
-        draw_styled_line(ctx, &target, dc, (x0, y0), (x1, y1), &pen)?;
+        // 実機: LineTo の破線は DC の位相から始まり、終わりの位相を DC に書き戻す
+        // (gdidash プローブの chain/pltback — 線をまたいで位相が続く)。
+        dash = draw_styled_line(ctx, &target, (x0, y0), (x1, y1), &pen, dash)?;
     }
     // 位置を終点に (装置の座標ではなく論理のまま)。
     if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
         current.attributes.position = [x.cast_signed(), y.cast_signed()];
+        current.attributes.dash = dash;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -513,11 +628,17 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
     };
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &spots, &pen)?;
     if !wide {
+        // 実機: 折れ線の破線は DC の位相に関わらず 0 から始まり、線分の間だけ連続するが、
+        // 終わりの位相は DC に書き戻す (gdidash プローブの plcont/pladv)。
         let mut iter = spots.iter();
         let mut prev = *iter.next().ok_or(state("点の列"))?;
+        let mut phase = 0u32;
         for next in iter {
-            draw_styled_line(ctx, &target, dc, prev, *next, &pen)?;
+            phase = draw_styled_line(ctx, &target, prev, *next, &pen, phase)?;
             prev = *next;
+        }
+        if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
+            current.attributes.dash = phase;
         }
     }
     Ok(Reply::Return(TRUE))
@@ -558,10 +679,16 @@ pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
     whole.extend(spots.iter().copied());
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &whole, &pen)?;
     if !wide {
+        // 実機: PolylineTo の破線は DC の位相から始まり (LineTo と同じ)、終わりを書き戻す
+        // (gdidash プローブの pltstart/pltback)。
         let mut prev = (sx, sy);
+        let mut phase = target.dc.attributes.dash;
         for next in &spots {
-            draw_styled_line(ctx, &target, dc, prev, *next, &pen)?;
+            phase = draw_styled_line(ctx, &target, prev, *next, &pen, phase)?;
             prev = *next;
+        }
+        if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
+            current.attributes.dash = phase;
         }
     }
     // 位置は最後の点の論理の座標。

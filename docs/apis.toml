@@ -62,15 +62,15 @@ verified = ["gdipath.golden: anglearc.do, anglearc.neg, anglearc.nodc, anglearc.
 [[api]]
 module = "gdi32"
 name = "Arc"
-contract = "楕円の弧をペンで引く。径の方向は win32k と同じ単精度の逆正接表で象限へ分け、円の 3 次ベジェを 28.4 固定小数点へ写して hybrid forward differencing で平坦化し、grid intersect quantization の化粧線でなぞる。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
-verified = ["gdiarc.golden: arc, arc.small, null.arc"]
+contract = "楕円の弧をペンで引く。径の方向は win32k と同じ単精度の逆正接表で象限へ分け、円の 3 次ベジェを 28.4 固定小数点へ写して hybrid forward differencing で平坦化し、grid intersect quantization の化粧線でなぞる。破線のペンでは弧も破線になり、位相は DC に関わらず 0 から弧の画素に沿って 1 画素ごとに進み、終わりの位相を DC に書き戻す (gdidash の arczero/arcstart/arcback)。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
+unsupported = ["Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+verified = ["gdiarc.golden: arc, arc.small, null.arc", "gdidash.golden: (弧の破線 — 位相 0 からの開始と DC への書き戻し)"]
 
 [[api]]
 module = "gdi32"
 name = "ArcTo"
 contract = "楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で走査する。接続線も弧の固定小数点の始点へ grid intersect quantization で引き、最後の位置は弧の終点を画素へ丸めたもの。同じ始点と終点なら楕円全体を描く。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+unsupported = ["Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdiarc.golden: arcto, arcto.pos, arcto.k3, arcto.k3.pos, arcto.sweep.0x00000000, arcto.sweep.0x00000001, arcto.sweep.0x00000002, arcto.sweep.0x00000003, arcto.sweep.0x00000004, arcto.sweep.0x00000005, arcto.sweep.0x00000006, arcto.sweep.0x00000007, arcto.same, arcto.same.pos, arcto.corner, arcto.corner.pos, null.arcto"]
 
 [[api]]
@@ -90,9 +90,9 @@ verified = ["ovlstatic.golden: proc"]
 [[api]]
 module = "gdi32"
 name = "Chord"
-contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で、中は平坦化した形の走査線で塗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
-verified = ["gdiarc.golden: chord, null.chord"]
+contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で、破線のペンでは輪郭が破線になる (gdidash の chorddash)。中は平坦化した形の走査線で塗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
+unsupported = ["Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+verified = ["gdiarc.golden: chord, null.chord", "gdidash.golden: (弦の輪郭の破線)"]
 
 [[api]]
 module = "gdi32"
@@ -485,7 +485,7 @@ verified = ["movewin.golden: move, move.again, move.other, rects"]
 module = "gdi32"
 name = "Pie"
 contract = "楕円の弧と中心への半径で囲んだ中をブラシで塗り、輪郭をペンで引く。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で、中は平坦化した形の走査線で塗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+unsupported = ["Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdiarc.golden: pie, null.pie"]
 
 [[api]]
@@ -4754,9 +4754,9 @@ verified = ["casemap.golden: lcm.probe, lcm.size, lcm.size_minus1, lcm.minus1, l
 [[api]]
 module = "gdi32"
 name = "LineTo"
-contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進め、従う方向の有理数の位置を絶対の座標で真ん中ちょうどを下に丸める (ceil(v−1/2))。DC が NULL なら FALSE。太いペンでは Polyline と同じ widened outline を塗る。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。CreatePen の破線の消灯は OPAQUE なら背景の色で塗り、ExtCreatePen のペンと PS_ALTERNATE の消灯は塗らない。TRANSPARENT なら消灯を描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ (kikizake lines の実機の規則)。"
+contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。破線の位相は DC が持ち、線をまたいで続き、終わりの位相を書き戻す (gdidash の chain)。浅い線は主な方向に 1 ずつ進め、従う方向の有理数の位置を絶対の座標で真ん中ちょうどを下に丸める (ceil(v−1/2))。DC が NULL なら FALSE。太いペンでは Polyline と同じ widened outline を塗る。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。CreatePen の破線の消灯は OPAQUE なら背景の色で塗り、ExtCreatePen のペンと PS_ALTERNATE の消灯は塗らない。TRANSPARENT なら消灯を描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ (kikizake lines の実機の規則)。"
 unsupported = ["Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
-verified = ["gdiline.golden: horz, t0x000000020x00000001, dgap.n, dgap.e, agap.e, pos, null.dc"]
+verified = ["gdiline.golden: horz, t0x000000020x00000001, dgap.n, dgap.e, agap.e, pos, null.dc", "gdidash.golden: (LineTo の破線の位相 — 呼び出しをまたぐ持ち越し)"]
 
 [[api]]
 module = "user32"
@@ -4990,9 +4990,9 @@ verified = ["monitors.golden: window.inside.0, window.outside.0, window.outside.
 [[api]]
 module = "gdi32"
 name = "MoveToEx"
-contract = "出力先が NULL でなければ前のペンの位置を書き、位置を替えて TRUE (作ったときは 0, 0)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で FALSE。"
+contract = "出力先が NULL でなければ前のペンの位置を書き、位置を替えて TRUE (作ったときは 0, 0)。破線のペンの位相は 0 に戻る (gdidash の chainmove)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で FALSE。"
 unsupported = ["Gdi32Case::NotDc"]
-verified = ["dcstate.golden: moveto, moveto.again, moveto.null_old, moveto.null_dc"]
+verified = ["dcstate.golden: moveto, moveto.again, moveto.null_old, moveto.null_dc", "gdidash.golden: (MoveToEx は破線の位相を 0 に戻す)"]
 
 [[api]]
 module = "kernel32"
@@ -5206,29 +5206,29 @@ verified = ["gdipoly.golden: bezto, bezto.pos, bezto.few"]
 module = "gdi32"
 name = "PolyPolygon"
 contract = "複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::UnreadableCount", "Gdi32Case::PolygonUnderTwoVertices", "Gdi32Case::TooManyVertices", "Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::UnreadableCount", "Gdi32Case::PolygonUnderTwoVertices", "Gdi32Case::TooManyVertices", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
 verified = ["gditext.golden: pp, pp.null"]
 
 [[api]]
 module = "gdi32"
 name = "Polygon"
-contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺の x は有理数の交点ではなく X11 型の整数の増分規則で進め、ALTERNATE は active edge を x 順に対にし、WINDING は向きの数が 0 でない区間にする。各区間は左端を含み右端を含まず塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
-verified = ["gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero", "gdibadptr.golden: poly.control, poly.pts_null, poly.pts_wild, poly.pts_edge"]
+contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺の x は有理数の交点ではなく X11 型の整数の増分規則で進め、ALTERNATE は active edge を x 順に対にし、WINDING は向きの数が 0 でない区間にする。各区間は左端を含み右端を含まず塗る。辺は線の規則で引き閉じる辺も引く。破線の位相は最初の頂点から 0 で始まり、終わりを DC に書き戻す (gdidash の pgloop/pgadv)。頂点が 2 つより少ない、DC が NULL なら FALSE。"
+unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+verified = ["gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero", "gdibadptr.golden: poly.control, poly.pts_null, poly.pts_wild, poly.pts_edge", "gdidash.golden: (多角形の枠の破線 — 最初の頂点の位相 0 と DC への書き戻し)"]
 
 [[api]]
 module = "gdi32"
 name = "Polyline"
-contract = "点の列をペンで結ぶ。細いペンでは各セグメントは始点を含み終点を含まないので継ぎ目は描かれるが最後の終点は描かれない。太いペンでは 28.4 固定小数点の Hobby pen でキャップとジョインを組み立て、widened outline を WINDING で塗る。現在の位置は動かない。点が 2 つより少ない、DC が NULL なら FALSE。"
+contract = "点の列をペンで結ぶ。細いペンでは各セグメントは始点を含み終点を含まないので継ぎ目は描かれるが最後の終点は描かれない。太いペンでは 28.4 固定小数点の Hobby pen でキャップとジョインを組み立て、widened outline を WINDING で塗る。破線の位相は DC に関わらず 0 から始まり線分の間で連続し、終わりの位相を DC に書き戻す (gdidash の plbase/plturn/plcont/pladv)。現在の位置は動かない。点が 2 つより少ない、DC が NULL なら FALSE。"
 unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
-verified = ["gdiframe.golden: polyline, pos, null.poly, one"]
+verified = ["gdiframe.golden: polyline, pos, null.poly, one", "gdidash.golden: (折れ線の破線 — 位相 0 から・頂点をまたぐ連続・DC への書き戻し)"]
 
 [[api]]
 module = "gdi32"
 name = "PolylineTo"
-contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。太いペンでは Polyline と同じ widened outline を開始位置を含む全体の折れ線に使う。点が 1 つも無ければ FALSE。NULL の DC は FALSE。"
+contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。破線の位相は DC の位相に続き、終わりを書き戻す (gdidash の pltstart/pltback)。太いペンでは Polyline と同じ widened outline を開始位置を含む全体の折れ線に使う。点が 1 つも無ければ FALSE。NULL の DC は FALSE。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
-verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null", "gdibadptr.golden: plto.control, plto.pts_null, plto.pts_wild, plto.pts_edge"]
+verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null", "gdibadptr.golden: plto.control, plto.pts_null, plto.pts_wild, plto.pts_edge", "gdidash.golden: (PolylineTo の破線 — DC の位相に続き書き戻す)"]
 
 [[api]]
 module = "user32"
@@ -5310,9 +5310,9 @@ verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis
 [[api]]
 module = "gdi32"
 name = "Rectangle"
-contract = "枠をペンで中をブラシで塗る。左右・上下が逆なら正規化し、幅か高さが 0 なら何も描かず TRUE。中は枠の内側の [left+1,right−1)×[top+1,bottom−1) で、枠は角を結ぶ閉じた折れ線。DC が NULL なら FALSE。PS_NULL なら枠を引かず、中は左と上の縁までの [left,right−1)×[top,bottom−1) に広がる。PS_INSIDEFRAME の太さ 1 は実線と同じ。太い PS_INSIDEFRAME では中を太さだけ入った矩形に塗り、枠は外側から太さだけ入った直角の帯にする。幅か高さがちょうどペンの太さなら、潰れた中心線に沿う平らな端の太い線になり、両方ともちょうどなら中心の丸いペンの点になる (実機の掃引で測定)。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
-verified = ["gdiline.golden: rect, rect.inv, rect.nullpen"]
+contract = "枠をペンで中をブラシで塗る。左右・上下が逆なら正規化し、幅か高さが 0 なら何も描かず TRUE。中は枠の内側の [left+1,right−1)×[top+1,bottom−1) で、枠は角を結ぶ閉じた折れ線。破線の枠は右上の角から位相 0 で反時計回りに一周し、位相は幅にだけ依存し位置と高さに無関係で、DC へは書き戻さない (gdidash の rect/rectadv)。DC が NULL なら FALSE。PS_NULL なら枠を引かず、中は左と上の縁までの [left,right−1)×[top,bottom−1) に広がる。PS_INSIDEFRAME の太さ 1 は実線と同じ。太い PS_INSIDEFRAME では中を太さだけ入った矩形に塗り、枠は外側から太さだけ入った直角の帯にする。幅か高さがちょうどペンの太さなら、潰れた中心線に沿う平らな端の太い線になり、両方ともちょうどなら中心の丸いペンの点になる (実機の掃引で測定)。"
+unsupported = ["Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+verified = ["gdiline.golden: rect, rect.inv, rect.nullpen", "gdidash.golden: (矩形の枠の破線 — 右上の角から反時計回り・書き戻さない)"]
 
 [[api]]
 module = "gdi32"
