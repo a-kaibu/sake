@@ -9,116 +9,7 @@
  *   W 版の文字列なら "AB")。
  * - wrap.*: 32 ビットに収まらない幅と精度。
  */
-#include "out.h"
-
-typedef const unsigned short *LPCWSTR;
-IMPORT int __cdecl wsprintfA(char *out, const char *format, ...);
-IMPORT int __cdecl wsprintfW(unsigned short *out, LPCWSTR format, ...);
-
-#define ROOM 1100
-
-static char narrow[ROOM];
-static unsigned short wide[ROOM];
-static char lead[1200];
-static unsigned short wide_lead[1200];
-static unsigned short wide_format[64];
-
-static void clear(void) {
-    int i;
-    for (i = 0; i < ROOM; i++) {
-        ((volatile char *)narrow)[i] = '~';
-        ((volatile unsigned short *)wide)[i] = '~';
-    }
-}
-
-static void widen(const char *format) {
-    int i;
-    for (i = 0; format[i] != 0; i++) {
-        wide_format[i] = (unsigned char)format[i];
-    }
-    wide_format[i] = 0;
-}
-
-/* 一つの文字。空白は "_"、0 は "<0>"、他の表示できない文字は 16 進。 */
-static void unit(DWORD value) {
-    char one[2];
-    if (value > 0x20 && value < 0x7F) {
-        one[0] = (char)value;
-        one[1] = 0;
-        put(one);
-    } else if (value == 0x20) {
-        put("_");
-    } else if (value == 0) {
-        put("<0>");
-    } else {
-        put("<");
-        put_hex(value);
-        put(">");
-    }
-}
-
-/* [from, to) の出力をそのまま書く。W 版が A 版と違えば W 版も書く。 */
-static void shown(int from, int to, int count, int wide_count) {
-    int i;
-    int same = count == wide_count;
-    put(" count=");
-    put_hex((DWORD)count);
-    put(" [");
-    for (i = from; i < to; i++) {
-        unit((unsigned char)narrow[i]);
-        same = same && (unsigned char)narrow[i] == wide[i];
-    }
-    put("]");
-    if (!same) {
-        put(" W count=");
-        put_hex((DWORD)wide_count);
-        put(" [");
-        for (i = from; i < to; i++) {
-            unit(wide[i]);
-        }
-        put("]");
-    }
-    put("\r\n");
-}
-
-static void edge(const char *format, DWORD value, DWORD high) {
-    int length;
-    int count;
-    int wide_count;
-    widen(format);
-    for (length = 1016; length <= 1024; length++) {
-        clear();
-        count = wsprintfA(narrow, format, lead + 1199 - length, value, high);
-        wide_count = wsprintfW(wide, wide_format, wide_lead + 1199 - length, value, high);
-        put("edge.");
-        put(format);
-        put(".");
-        put_hex((DWORD)length);
-        shown(1014, 1028, count, wide_count);
-    }
-}
-
-static void one(const char *name, const char *format, DWORD a, DWORD b, DWORD c) {
-    int count;
-    int wide_count;
-    clear();
-    widen(format);
-    count = wsprintfA(narrow, format, a, b, c);
-    wide_count = wsprintfW(wide, wide_format, a, b, c);
-    put(name);
-    put(".");
-    put(format);
-    shown(0, 24, count, wide_count);
-}
-
-static void row(const char *name, const char *const *formats, int count, DWORD a, DWORD b, DWORD c) {
-    int i;
-    for (i = 0; i < count; i++) {
-        one(name, formats[i], a, b, c);
-    }
-}
-
-#define ALL(list) list, (int)(sizeof(list) / sizeof(list[0]))
+#include "printed.h"
 
 void entry(void) {
     static const char *const pointer[] = {"%p|%x", "%12p", "%-12p", "%012p", "%#p", "%#12p", "%.3p", "%.10p", "%12.10p", "%hp", "%lp", "%wp", "%I64p|%x"};
@@ -128,7 +19,6 @@ void entry(void) {
     static const char *const wrap[] = {"%4294967301d", "%4294967295d", "%2147483648d", "%.4294967299d", "%.4294967295d", "%.2147483648d", "%-4294967301d", "%04294967301d"};
     static const char *const wrap_text[] = {"%4294967301hs", "%4294967295hs", "%.4294967296hs", "%.4294967295hs", "%.2147483648hs"};
     char *fixed;
-    int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     fixed = (char *)VirtualAlloc((void *)0x20000000, 4096, 0x3000, 4);
     line("fixed", (DWORD)fixed);
@@ -137,10 +27,7 @@ void entry(void) {
     }
     fixed[0] = 'A';
     fixed[2] = 'B';
-    for (i = 0; i < 1199; i++) {
-        lead[i] = (char)('a' + i % 26);
-        wide_lead[i] = (unsigned char)lead[i];
-    }
+    leads();
     edge("%s%d", 789, 0);
     edge("%s%d", 0xFFFFFCEBu, 0);
     edge("%s%7d", 0xFFFFFCEBu, 0);
