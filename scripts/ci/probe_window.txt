@@ -1,1 +1,2 @@
-accelinit
+graybar
+enabletop
