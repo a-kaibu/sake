@@ -545,6 +545,7 @@ dependencies = [
 name = "sake-harness"
 version = "0.1.0"
 dependencies = [
+ "sake-arm64",
  "sake-cpu",
  "sake-guestmem",
  "sake-isa",
@@ -711,6 +712,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-arm64",
  "sake-cpu",
  "sake-harness",
  "sake-isa",
@@ -734,6 +736,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-arm64",
  "sake-cpu",
  "sake-guestmem",
  "sake-harness",
