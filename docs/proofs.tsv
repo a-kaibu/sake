@@ -384,7 +384,8 @@ user_button_state_bits	1	三つの状態の全ての組
 user_captioned_style	1	全ての 32 ビットの様式
 user_changes_follow_the_peeks	1	任意の印・取り出し・選び方・時刻
 user_changing_sizes	1	u32 の全ての旗と様式
-user_char_prev_offset	6	長さ 4 までの全てのバイトと二つの設定
+user_char_prev_units	8	長さ 1 から 6 の全ての印の並び
+user_char_prev_width	7	任意の二つの先頭のバイトの範囲と、長さ 1 から 5 の全てのバイト
 user_child_insets	1	任意の様式と拡張の様式
 user_child_notify	1	任意の知らせと番号
 user_child_rect	1	任意の左上・位置・大きさ
@@ -442,6 +443,9 @@ user_in_send_ex	1	一番内側の送り手の三つの形
 user_insert_menu_item_shape	1	u32 の全ての欄・種類・データ
 user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
 user_kept_style	1	任意の 32 ビットの様式
+user_key_name_fits	6	全ての 32 ビットの大きさと、4 バイトまでの全ての名前
+user_key_name_index	1	全ての 32 ビットの lParam
+user_key_scan_prefixes	1	全ての 16 ビットの走査コード
 user_letter_units	16	任意の ASCII の単位
 user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI のバイト数 (1 か 2) と ASCII のそのままを検査。資源の塊の読み込みと切り詰めを除く
 user_load_string_w_count	1	RT_STRING の任意の u16 長と正の i32 容量。終端の余地、出力単位数の上限と最大性。PE の探索・メモリ・最後のエラーは除く
@@ -491,6 +495,7 @@ user_system_menu_items	5	u16 の全ての番号
 user_timer_is_new_after_the_check	1	任意の時刻二つ
 user_timer_reply	1	user32 のタイマ
 user_tool_window	1	任意の様式と拡張の様式
+user_typed_ignored_bits	14	全ての 32 ビットの仮想キーと走査コード。キーの状態は全て離したもの
 user_uncover_local	1	任意の長方形・原点・点
 user_us_letters_and_space	14	米国配列の英字 26 キーと空白。Shift・Ctrl・Alt・Caps Lock の各状態は任意の u8、残りは 0。us_char の ASCII 値か変換なしを検査。キーの解放、列への投函、ゲストメモリを除く
 user_visible_move_case	5	visible_move_case: u32 の全ての様式と真偽

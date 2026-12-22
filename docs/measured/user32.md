@@ -352,6 +352,14 @@
 - IsIconic は最小化していないウィンドウで 0 (最後のエラーは変えない)、NULL と壊したウィンドウで 0 と ERROR_INVALID_WINDOW_HANDLE。
 - 名前が空の文字列のクラスの登録は 0 と ERROR_INVALID_NAME (0x7b)。
 
+## 文字の種類と、文字を進む・戻る関数 (guest/chartype・charpages・charedge.golden と ja-golden、CI の Windows と 808、2026-12-22)
+
+- IsCharAlphaA・IsCharAlphaW は CT_CTYPE1 の C1_ALPHA から仮名 (CT_CTYPE3 の C3_KATAKANA・C3_HIRAGANA の 262 単位) を除いたもの。日本語版の A の関数が真になるのは ASCII だけ。
+- CharNextW・CharPrevW が飛ばす印は、CT_CTYPE3 が C3_NONSPACING か C3_HIGHSURROGATE で C3_ALPHA でない単位。上位のサロゲートも印なので、CharNextW は上位のサロゲートを前の字と一緒に飛ばす。
+- CharPrevW は今が初め以前なら今を返す。初めまで全て印なら一つ前。間が 1 バイトのときは初めより前を返す。
+- CharNextExA・CharPrevExA が使えないコードページは、最後のエラーを ERROR_INVALID_PARAMETER にして 1 バイトずつ動く。CharPrevExA は今が初めから 1 バイトなら調べずに戻り、最後のエラーを変えない。コードページの表は 1252 と 932 で、既定の名前 (0 から 3) の他は同じ。
+- 文字とキーの 24 個の関数はどれも、プロセスで最初の GetSystemMetrics の準備を済ませない (guest/oncekeys.golden)。
+
 ## 日本語版 Windows のメニューの行の文字の幅 (guest/menuchars.ja-golden・menu.ja-golden、808、2026-12-21、体験版 4025・2199)
 
 - 808 のメニューの書体は Yu Gothic UI の 12 ピクセル (SPI_GETNONCLIENTMETRICS の lfMenuFont -12、太さ 400、96 dpi)。CI の Windows の書体と幅が違う文字がある (C・T・m・x・仮名など)。
@@ -389,6 +397,14 @@
 
 - ENUM_REGISTRY_SETTINGS は ENUM_CURRENT_SETTINGS と同じ値。装置名は `\\.\DISPLAY1` (大文字と小文字は同じ) が NULL と同じ
 - 無い装置名・空の名前・`DISPLAY1`・終わりを越えた番号は FALSE で、最後のエラーを変えず、dmSize (124) と dmDriverExtra (0) だけを書く
+
+## 米国の配列のキーの名前・字を打つキー・VK_PACKET (guest/keynames・keypacket.golden、CI の Windows、2026-12-22)
+
+- MapVirtualKey の A・W・Ex は同じ答え。種類 2 で文字の無いキーと、5 以上の種類は、最後のエラーを ERROR_INVALID_PARAMETER にする。種類 0・1・3・4 は対応が無くても最後のエラーを変えない。
+- 種類 0 は前置きの無い走査コードだが、Pause (E1 1D) だけは 0。種類 4 は 0xE11D。
+- ToUnicode・ToAscii は仮想キーの下位のバイトと走査コードの 0x8000 だけを見る。仮想キーの下位の語が VK_PACKET のときは、走査コードの下位のバイトが 0 なら文字 0 で 1 を返し (Ctrl と Alt を押していても)、他は 0 を返す。仮想キーの上位の語の文字は使わない。
+- GetKeyNameTextA は名前が無くても大きさが 0 でも終わりの 0 を書き、GetKeyNameTextW は書かない。負の大きさの最後のエラーも違う (A の -1 は 8、W は 998)。
+- ActivateKeyboardLayout は、入れてある配列が一つなら焦点のあるウィンドウにも WM_INPUTLANGCHANGE を送らない。入れていない配列 (日本語の 0x04110411 など) は最後のエラーを変えずに 0。
 
 ## 自分のクラスのダイアログの上のコントロール (guest/bootdlg.golden・ctlpaint.golden、CI の Windows、2026-12-21、体験版 2037)
 

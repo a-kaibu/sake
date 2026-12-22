@@ -121,7 +121,7 @@ fn user_message_filter() {
 }
 
 /// guest/keyboard.golden の A と空白の例を英字全体へ広げた ASCII の規則。
-/// Ctrl は下位 5 ビット、大小文字は 0x20 の差。各修飾の無関係なビットも任意。
+/// Ctrl は下位 5 ビット、大小文字は 0x20 の差。Ctrl と Shift の空白は文字にならない。各修飾の無関係なビットも任意。
 #[kani::proof]
 #[kani::unwind(14)]
 fn user_us_letters_and_space() {
@@ -133,7 +133,7 @@ fn user_us_letters_and_space() {
     bytes[0x11] = ctrl;
     bytes[0x12] = alt;
     bytes[0x14] = caps;
-    let expected = if ctrl >= 128 && alt >= 128 {
+    let expected = if ctrl >= 128 && (alt >= 128 || code == b' ' && shift >= 128) {
         None
     } else if code == b' ' {
         Some(b' ')
@@ -212,29 +212,115 @@ fn user_insert_menu_item_shape() {
     }
 }
 
-/// CharPrevA の戻る位置: 長さ 4 までの任意のバイトと両方の設定で、返す位置は初めから文字ごとに進んだ頭で、今より前
-/// (空なら 0) で、その文字の次の頭は今以上。
+/// 戻る文字のバイトの数: 任意の二つの先頭のバイトの範囲と長さ 1 から 5 のバイトで、今の 2 つ前から続く先頭のバイトの数の
+/// 偶奇で決めた頭は、初めから文字ごとに進んで次の頭が今以上になる文字の頭と同じ。
+#[kani::proof]
+#[kani::unwind(7)]
+fn user_char_prev_width() {
+    use crate::win::user32::charstep::{is_lead, prev_width};
+    let leads: [(u8, u8); 2] = kani::any();
+    let bytes: [u8; 5] = kani::any();
+    let len: usize = kani::any();
+    kani::assume((1..=5).contains(&len));
+    let mut head = 0usize;
+    loop {
+        let next = head + if is_lead(&leads, bytes[head]) { 2 } else { 1 };
+        if next >= len {
+            break;
+        }
+        head = next;
+    }
+    let mut run = 0usize;
+    while run + 1 < len && is_lead(&leads, bytes[len - 2 - run]) {
+        run += 1;
+    }
+    assert_eq!(head, len - prev_width(run as u32) as usize);
+}
+
+/// CharPrevW の戻る単位の数: 任意の印の並びで、戻った先は初めより前にならず、初めまで全て印でなければ印でない字の上で、
+/// 間は全て印。
+#[kani::proof]
+#[kani::unwind(8)]
+fn user_char_prev_units() {
+    use crate::win::user32::charstep::prev_units;
+    let marks: [bool; 6] = kani::any();
+    let len: usize = kani::any();
+    kani::assume((1..=6).contains(&len));
+    let mut run = 0usize;
+    while run < len && marks[len - 1 - run] {
+        run += 1;
+    }
+    let back = prev_units(len as u32, run as u32) as usize;
+    assert!((1..=len).contains(&back));
+    let landed = len - back;
+    let all_marks = marks[..len].iter().all(|mark| *mark);
+    assert_eq!(marks[landed], all_marks);
+    assert_eq!(back == 1, all_marks || !marks[len - 1]);
+    let mut at = landed + 1;
+    while at < len {
+        assert!(marks[at]);
+        at += 1;
+    }
+}
+
+/// 前置きの無い走査コード: 任意の走査コードで、前置き E1 だけが 0 になり、他は下位のバイト。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_key_scan_prefixes() {
+    let scan: u16 = kani::any();
+    let wanted = if scan / 256 == 0xE1 { 0 } else { u32::from(scan % 256) };
+    assert_eq!(super::layout::unprefixed(scan), wanted);
+}
+
+/// GetKeyNameText のキー: 任意の lParam で、走査コード・拡張キー・左右の印の他のビットは答えを変えず、左右を区別しない印は
+/// 右の三つのキーだけを左のものにする。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_key_name_index() {
+    use super::layout::name_index;
+    let key: u32 = kani::any();
+    let plain = (key >> 16) & 0x1FF;
+    let either = key & 0x0200_0000 != 0;
+    let wanted = match plain {
+        0x036 if either => 0x02A,
+        0x11D if either => 0x01D,
+        0x138 if either => 0x038,
+        other => other,
+    };
+    assert_eq!(u32::from(name_index(key)), wanted);
+}
+
+/// GetKeyNameText の切り方: 任意の大きさと 4 文字までの名前で、切った名前は初めの部分で、終わりの 0 と合わせて大きさに入り、
+/// 全体が入るときは切らない。
 #[kani::proof]
 #[kani::unwind(6)]
-fn user_char_prev_offset() {
-    use crate::win::user32::charprev::{char_width, prev_offset};
-    let bytes: [u8; 4] = kani::any();
+fn user_key_name_fits() {
+    let name: [u8; 4] = kani::any();
     let len: usize = kani::any();
     kani::assume(len <= 4);
-    let pages = if kani::any() { crate::run::CodePage::Japanese } else { crate::run::CodePage::Western };
-    let span = bytes.get(..len).unwrap_or_default();
-    let got = prev_offset(pages, span);
-    if len == 0 {
-        assert_eq!(got, 0);
-        return;
-    }
-    assert!(got < len);
-    let mut at = 0usize;
-    while at < got {
-        at += char_width(pages, span[at]);
-    }
-    assert_eq!(at, got);
-    assert!(got + char_width(pages, span[got]) >= len);
+    let room: u32 = kani::any();
+    let got = super::input::keynames::fitting(&name[..len], room);
+    assert_eq!(got, &name[..got.len()]);
+    assert!(room == 0 || got.len() < room as usize);
+    assert_eq!(got.len() == len, len == 0 || len < room as usize);
+}
+
+/// ToUnicode の引数の見ないビット: 任意の仮想キーと走査コードで、離した印があれば文字にならず、下位の語が VK_PACKET なら
+/// 走査コードの下位のバイトが 0 のときだけ文字 0、他は仮想キーの下位のバイトだけで決まる。
+#[kani::proof]
+#[kani::unwind(14)]
+fn user_typed_ignored_bits() {
+    let [vk, scan]: [u32; 2] = kani::any();
+    let keys = keys::Keys::default();
+    let got = super::input::keyboard::typed(vk, scan, &keys);
+    let wanted = if scan & 0x8000 != 0 {
+        None
+    } else if vk % 0x1_0000 == 0xE7 {
+        (scan % 256 == 0).then_some(0)
+    } else {
+        keys::us_char(Vk((vk % 256) as u8), &keys)
+    };
+    assert_eq!(got, wanted);
 }
 
 /// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33、特別な四つの値と 0x37 だけが列になる。0x37 の
@@ -296,8 +382,8 @@ fn user_set_keyboard_state_bits() {
     assert_eq!(super::input::keys::set_byte(byte), byte & 0x81);
 }
 
-/// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字・CharNextA の進み) は、日本語版 Windows 実機の
-/// 規則と同じ。任意の写し方と、先頭と次のバイト。
+/// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字) は、日本語版 Windows 実機の規則と同じ。任意の写し方と
+/// バイト。
 #[kani::proof]
 #[kani::unwind(16)]
 fn user_japanese_byte_maps() {
@@ -308,7 +394,7 @@ fn user_japanese_byte_maps() {
         2 => Mapping::Letter(Letter::Lower),
         _ => Mapping::Letter(Letter::Upper),
     };
-    super::bytemap::japanese_byte_maps_hold(mapping, kani::any(), kani::any());
+    super::bytemap::japanese_byte_maps_hold(mapping, kani::any());
 }
 
 /// LoadStringA の 932 の ANSI: 任意の UTF-16 の単位が一バイトか二バイトになり (変換できなければ既定の文字)、ASCII は

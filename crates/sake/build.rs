@@ -16,6 +16,8 @@
 //! (`OUT_DIR/sortkey_japanese_table.rs`) は guest/sortkeyja.ja-golden から作る (build/sortkey.rs)。
 //! 932 の ASCII でない文字の主の重みの表 (`OUT_DIR/sortkey932_table.rs`) は guest/sortkey932.txt (808 の日本語の Windows) から作る。
 //! OEM と ANSI のバイトの写しの表 (`OUT_DIR/oem_table.rs`) も guest/oemchar.golden から作る (build/oem.rs)。
+//! 米国の配列の走査コード・打つ仮想キー・キーの名前の表 (`OUT_DIR/keys_table.rs`) も guest/keynames.golden から作る (build/keys.rs)。
+//! コードページごとの先頭のバイトの表 (`OUT_DIR/charpages_table.rs`) も guest/charpages.golden から作る (build/charpages.rs)。
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
 //! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC) から作る (build/fontlist.rs)。
@@ -65,6 +67,10 @@ mod oem;
 mod sortkey;
 #[path = "build/spi.rs"]
 mod spi;
+#[path = "build/keys.rs"]
+mod keys;
+#[path = "build/charpages.rs"]
+mod charpages;
 
 use sha2::{Digest, Sha256};
 use std::{
@@ -219,7 +225,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dxfont = dxfont_tables(&guest, &out)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
+    let keynames = guest.join("keynames.golden");
+    emit(&out, &keynames, "keys_table.rs", keys::generate)?;
+    let charpages = guest.join("charpages.golden");
+    emit(&out, &charpages, "charpages_table.rs", charpages::generate)?;
+    let mut files = vec![keynames, charpages, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);

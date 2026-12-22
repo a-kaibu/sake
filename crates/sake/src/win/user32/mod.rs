@@ -61,7 +61,8 @@ mod proofs;
 mod geometry_tests;
 pub(super) mod resource;
 pub(super) mod bytemap;
-pub(super) mod charprev;
+pub(super) mod charstep;
+pub(super) mod chartype;
 pub(in crate::win) mod caption;
 pub(crate) mod dialog;
 pub(crate) mod control;
@@ -528,7 +529,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 42] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 44] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -538,7 +539,8 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 42] = [
     &api::APIS,
     &atoms::APIS,
     &bytemap::APIS,
-    &charprev::APIS,
+    &charstep::APIS,
+    &chartype::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
     &dialog::message::APIS,
@@ -554,6 +556,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 42] = [
     &input::buttons::APIS,
     &input::capture::APIS,
     &input::keyboard::APIS,
+    &input::keynames::APIS,
     &input::track::APIS,
     &menu::APIS,
     &menu::insert::APIS,

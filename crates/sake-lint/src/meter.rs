@@ -67,7 +67,7 @@ pub fn meter_frames(repo: &Repo, report: &mut Report) {
         let prefix = format!("{kind}::");
         for item in list.split(',').map(str::trim).filter_map(|item| item.strip_prefix(prefix.as_str())) {
             let pattern = format!("{kind}::{item}");
-            let measured = used.match_indices(&pattern).any(|(at, _)| !used[at.saturating_add(pattern.len())..].starts_with(|c: char| c.is_alphanumeric() || c == '_'));
+            let measured = used.match_indices(&pattern).any(|(at, _)| !used[at.saturating_add(pattern.len())..].starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_'));
             if !measured {
                 report.add(file, 1, format!("{pattern} は製品のコードのどこでも計られていない (記録に現れない名前を残さない)"));
             }

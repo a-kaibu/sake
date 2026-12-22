@@ -473,6 +473,12 @@ activate.process=0x04090409 error=0x000004d2
 activate.unknown=0x00000000 error=0x000004d2
 activate.flags=0x04090409 error=0x000004d2
 activate.short=0x04090409 error=0x000004d2
+activate.japanese=0x00000000 error=0x000004d2
+activate.japanese.short=0x00000000 error=0x000004d2
+activate.high=0x00000000 error=0x000004d2
+activate.other.high=0x00000000 error=0x000004d2
+list.minus=0x00000000 error=0x00000008
+list.null=0x00000001 error=0x000004d2
 layout.after=0x04090409
 activate.focus.same=0x04090409
 activate.focus.process=0x04090409

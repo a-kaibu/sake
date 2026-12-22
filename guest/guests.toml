@@ -3138,3 +3138,41 @@ name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "chartype"
+about = "文字の種類と文字を進む・戻る関数 (IsCharAlphaA・CharNextW・CharPrevW・CharNextExA・CharPrevExA・CharLowerBuffW など) のゲスト (`guest/chartype.c`)。全ての UTF-16 単位を何通りもの文字列で引くので一度の実行が重く (1500 万命令)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "charpages"
+about = "全てのコードページの先頭のバイト (CharNextExA・CharPrevExA) のゲスト (`guest/charpages.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "charedge"
+about = "使えないコードページと文字列の端の CharNextExA・CharPrevExA のゲスト (`guest/charedge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "keynames"
+about = "米国の配列の走査コード・字を打つキー・キーの名前・配列の一覧 (MapVirtualKeyW・VkKeyScanW・ToAscii・GetKeyNameTextA・GetKeyboardLayoutList など) のゲスト (`guest/keynames.c`)。全ての UTF-16 単位を打つキーを引くので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "keypacket"
+about = "VK_PACKET と、仮想キーと走査コードの上位のビットの ToUnicodeEx・ToAscii のゲスト (`guest/keypacket.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncekeys"
+about = "プロセスで最初の GetSystemMetrics の準備を文字とキーの関数が済ませないかを確かめるゲスト (`guest/oncekeys.c`)。"
+golden = true
+codepage = 1252

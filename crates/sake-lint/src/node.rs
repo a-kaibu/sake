@@ -66,7 +66,7 @@ fn called(text: &str) -> Vec<(String, usize)> {
     let mut names = Vec::new();
     for (at, line) in text.lines().enumerate() {
         for piece in line.split("exports.").skip(1) {
-            let name: String = piece.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+            let name: String = piece.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
             if name.starts_with("sake_") {
                 names.push((name, at.saturating_add(1)));
             }

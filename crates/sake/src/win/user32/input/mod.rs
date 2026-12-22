@@ -11,6 +11,7 @@ pub mod activation;
 pub(in crate::win::user32) mod api;
 mod apply;
 pub(crate) mod keyboard;
+pub(crate) mod keynames;
 pub mod keys;
 /// カーソルの位置と囲い。
 pub(in crate::win::user32) mod cursor;

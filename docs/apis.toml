@@ -8276,6 +8276,13 @@ verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.
 
 [[api]]
 module = "user32"
+name = "ActivateKeyboardLayout"
+contract = "米国の配列・米国の言語の番号 0x0409・HKL_PREV・HKL_NEXT なら前の配列 (米国の配列) の HKL、入れていない配列なら 0。焦点のあるウィンドウにもメッセージは届かない。最後のエラーは変えない。"
+unsupported = ["User32Case::OtherLayoutFlags"]
+verified = ["keynames.golden: activate.same, activate.next, activate.prev, activate.reorder, activate.process, activate.unknown, activate.flags, activate.short, activate.japanese, activate.japanese.short, activate.high, activate.other.high, layout.after, activate.focus.same, activate.focus.process, activate.focus.reset, activate.focus.received", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
 name = "AdjustWindowRect"
 contract = "拡張の様式を 0 にした AdjustWindowRectEx と同じ。"
 unsupported = ["User32Case::UnmeasuredStyleFrame", "Kernel32Case::UnreadablePlace", "User32Case::UnwritablePlace", "User32Case::FirstSharedMetricsCall"]
@@ -8348,6 +8355,13 @@ verified = ["charlower.golden: ab.0, ab.3, ab.2, ab.null0, ab.wide"]
 
 [[api]]
 module = "user32"
+name = "CharLowerBuffW"
+contract = "ちょうど長さの単位 (終わりの 0 の後ろも) を LCMapStringW の LCMAP_LOWERCASE と同じ写し (全ての単位) で同じ場所で小文字にし、長さを返す。長さ 0 は何もせずに 0 (NULL でも)。最後のエラーは変えない。"
+unsupported = ["User32Case::UnmeasuredNullNonzeroLength", "User32Case::UnreadableWritableMemory"]
+verified = ["chartype.golden: lowerbuff.others, lowerbuff.lengths, lowerbuff.five, lowerbuff.text, lowerbuff.zero, lowerbuff.null", "chartype.ja-golden: lowerbuff.others, lowerbuff.lengths, lowerbuff.five, lowerbuff.text, lowerbuff.zero, lowerbuff.null", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
 name = "CharLowerW"
 contract = "上位の語が 0 の引数は一つの文字で、その小文字を返す。他は終わりの 0 まで同じ場所で小文字にして元のポインタを返す。小文字は全ての単位で LCMapStringW の LCMAP_LOWERCASE (guest/casemap.golden) と同じ。最後のエラーは変えない。"
 unsupported = ["User32Case::UnreadableWritableMemory"]
@@ -8362,10 +8376,38 @@ verified = ["charlower.golden: next.plain, next.end, next.lead, next.lead_end", 
 
 [[api]]
 module = "user32"
+name = "CharNextExA"
+contract = "終わりの 0 ならその位置、先頭のバイトと 0 でない次のバイトなら二つ後ろ、他は一つ後ろ。先頭のバイトは WORD のコードページごとの表 (guest/charpages.golden。0 から 3 は設定のコードページ)。旗と上位の語は見ない。使えないコードページは先頭のバイトが無いものとし、最後のエラーを ERROR_INVALID_PARAMETER にする (終わりの 0 でも)。"
+unsupported = ["User32Case::UnmeasuredNull", "User32Case::UnreadableWritableMemory"]
+verified = ["charpages.golden: (0000 から ffff の全てのコードページと、lead.* の先頭のバイトの範囲)", "charpages.ja-golden: (0000 から ffff の全てのコードページと、lead.* の先頭のバイトの範囲)", "chartype.golden: acp.next40, acp.next81, acp.next00, p932.next40, p932.next00, p932.flags.next40, p1361.next40, p9999.next40", "chartype.ja-golden: acp.next40, acp.next81, acp.next00, p932.next40, p932.next00, p932.flags.next40, p1361.next40, p9999.next40", "charedge.golden: next.end, next.lead", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "CharNextW"
+contract = "終わりの 0 ならその位置、他は一つ後ろから続く印を全て飛ばした位置。印は CT_CTYPE3 が C3_NONSPACING か C3_HIGHSURROGATE で C3_ALPHA でない単位 (全ての単位)。最後のエラーは変えない。"
+unsupported = ["User32Case::UnmeasuredNull", "User32Case::UnreadableWritableMemory"]
+verified = ["chartype.golden: next.bare, next.a, next.kana, next.mark, marks.next, lead_marks.next, empty.next", "chartype.ja-golden: next.bare, next.a, next.kana, next.mark, marks.next, lead_marks.next, empty.next", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
 name = "CharPrevA"
 contract = "今が初め以前なら今。他は初めから文字ごとに進み (932 の先頭のバイトは次のバイトが終わりの 0 でも 2 バイト、他は 1 バイト。終わりの 0 でも止まらない)、次の文字の頭が今以上になる文字の頭を返す。最後のエラーは変えない。"
-unsupported = ["User32Case::UnmeasuredNull", "User32Case::LongCharPrevSpan", "User32Case::UnreadableWritableMemory"]
+unsupported = ["User32Case::UnmeasuredNull", "User32Case::UnreadableWritableMemory"]
 verified = ["charprev.golden: case, before", "charprev.ja-golden: case, before"]
+
+[[api]]
+module = "user32"
+name = "CharPrevExA"
+contract = "今が初め以前なら今、他は初めから文字ごと (先頭のバイトは次のバイトが 0 でも 2 バイト) に進み、次の文字の頭が今以上になる文字の頭。先頭のバイトは WORD のコードページごとの表 (guest/charpages.golden。0 から 3 は設定のコードページ)。旗と上位の語は見ない。使えないコードページは先頭のバイトが無いものとし、今が初めから 2 バイト以上後ろなら最後のエラーを ERROR_INVALID_PARAMETER にする。"
+unsupported = ["User32Case::UnmeasuredNull", "User32Case::UnreadableWritableMemory"]
+verified = ["charpages.golden: (全てのコードページの lead.* の範囲で CharNextExA と同じ)", "chartype.golden: acp.prev, acp.chain, p932.prev, p932.chain, p1361.prev, p1361.chain, p9999.prev, p9999.chain", "chartype.ja-golden: acp.prev, acp.chain, p932.prev, p932.chain, p1361.prev, p1361.chain, p9999.prev, p9999.chain", "charedge.golden: prev.same, prev.before, prev.one, prev.end", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "CharPrevW"
+contract = "今が初め以前なら今、他は今の前から続く印 (CharNextW と同じ) を飛ばした字の位置。初めまで全て印なら一つ前。最後のエラーは変えない。"
+unsupported = ["User32Case::UnmeasuredNull", "User32Case::OddCharPrevSpan", "User32Case::UnreadableWritableMemory"]
+verified = ["chartype.golden: prev.bare, prev.a, prev.kana, prev.mark, marks.prev, marks.prev.from1, lead_marks.prev, empty.prev", "chartype.ja-golden: prev.bare, prev.a, prev.kana, prev.mark, marks.prev, marks.prev.from1, lead_marks.prev, empty.prev", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"
@@ -8394,6 +8436,13 @@ name = "CharUpperBuffA"
 contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を CharUpperA と同じ写しで同じ場所で大文字にし、長さを返す。長さ 0 は何もせずに 0 (NULL でも)。最後のエラーは変えない。"
 unsupported = ["User32Case::UnmeasuredNullNonzeroLength", "User32Case::Cp932DoubleByteOrUnmapped", "User32Case::UnreadableWritableMemory"]
 verified = ["charupper.ja-golden: ab.0, ab.3, ab.2, ab.null0, ab.wide"]
+
+[[api]]
+module = "user32"
+name = "CharUpperBuffW"
+contract = "CharLowerBuffW の大文字の側 (LCMAP_UPPERCASE)。最後のエラーは変えない。"
+unsupported = ["User32Case::UnmeasuredNullNonzeroLength", "User32Case::UnreadableWritableMemory"]
+verified = ["chartype.golden: upperbuff.others, upperbuff.lengths, upperbuff.five, upperbuff.text, upperbuff.zero, upperbuff.null", "chartype.ja-golden: upperbuff.others, upperbuff.lengths, upperbuff.five, upperbuff.text, upperbuff.zero, upperbuff.null", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"
@@ -8895,6 +8944,20 @@ verified = ["input.golden: foreground.window, peer.foreground.window", "sdlwindo
 
 [[api]]
 module = "user32"
+name = "GetKeyNameTextA"
+contract = "走査コード (16 から 23 ビット)・拡張キー (24 ビット)・左右を区別しない印 (25 ビット。右の Shift・Ctrl・Alt を左のものにする) のキーの測った名前 (名前の無い文字のキーは Shift の無い文字)。他のビットは見ない。大きさ - 1 文字で切って 0 で終え、文字の数を返す。名前が無ければ 0。名前が無くても大きさ 0 でも終わりの 0 を書く。大きさ -1 は何も書かずに ERROR_NOT_ENOUGH_MEMORY、0x80000000 は終わりの 0 を書いて ERROR_NOACCESS で、どちらも 0。"
+unsupported = ["User32Case::KeyNameRoom", "User32Case::UnwritablePlace"]
+verified = ["keynames.golden: name.0.0001, name.0.0036, name.1.0001, name.1.001c, name.1.0054, name.2.0036, name.3.001d, name.3.0038, names.others, text.a.eight.a, text.ctrl.four.a, text.ctrl.one.a, text.ctrl.zero.a, text.ctrl.minus.a, text.ctrl.least.a, text.nothing.a, text.nothing.minus.a, text.high.a", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "GetKeyNameTextW"
+contract = "走査コード (16 から 23 ビット)・拡張キー (24 ビット)・左右を区別しない印 (25 ビット。右の Shift・Ctrl・Alt を左のものにする) のキーの測った名前 (名前の無い文字のキーは Shift の無い文字)。他のビットは見ない。大きさ - 1 文字で切って 0 で終え、文字の数を返す。名前が無ければ 0。名前が無いか大きさ 0 なら何も書かない。負の大きさは何も書かずに ERROR_NOACCESS で 0。"
+unsupported = ["User32Case::UnwritablePlace"]
+verified = ["keynames.golden: names.others, text.a.eight.w, text.ctrl.four.w, text.ctrl.one.w, text.ctrl.zero.w, text.ctrl.minus.w, text.ctrl.least.w, text.nothing.w, text.nothing.minus.w, text.high.w", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
 name = "GetKeyState"
 contract = "呼んだスレッドが取り出したキーとボタンのメッセージまでの状態。押していれば 0xFF80 (SHORT の負の値、EAX は符号拡張)、押すたびに反転する切り替えを 1 として足す。Shift・Ctrl・Alt は左右のどちらかを押していれば押している。"
 unsupported = ["User32Case::VirtualKeyAbove255"]
@@ -8906,6 +8969,13 @@ name = "GetKeyboardLayout"
 contract = "0 か呼んだスレッドの番号なら米国の配列の HKL 0x04090409。最後のエラーは変えない。"
 unsupported = ["User32Case::ForeignThreadId"]
 verified = ["keyboard.golden: layout, layout.self"]
+
+[[api]]
+module = "user32"
+name = "GetKeyboardLayoutList"
+contract = "配列は米国の配列の一つ。入れ物があれば HKL を一つ書き (後ろは触れない)、数 1 を返す。入れ物が NULL なら数だけを返す。入れ物があって数が 0 なら ERROR_NOACCESS、-1 なら ERROR_NOT_ENOUGH_MEMORY で、何も書かずに 0。"
+unsupported = ["User32Case::NegativeLayoutCount", "User32Case::UnwritablePlace"]
+verified = ["keynames.golden: list.count, list.all, list.item, list.zero, list.zero.item, list.one, list.one.item, list.minus, list.null", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"
@@ -9126,6 +9196,36 @@ verified = ["gdiframe.golden: invert, i0, i1, i2, invert.inv, ip, null.inv"]
 
 [[api]]
 module = "user32"
+name = "IsCharAlphaA"
+contract = "下位のバイトを ANSI コードページの一バイトの文字に読み、CT_CTYPE1 の C1_ALPHA があって仮名でなければ TRUE、他は FALSE。932 で真になるのは ASCII だけ。上位のバイトは見ない。最後のエラーは変えない。"
+verified = ["chartype.golden: alpha.a, alpha.a.values, alpha.a.high", "chartype.ja-golden: alpha.a, alpha.a.values, alpha.a.high", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "IsCharAlphaNumericA"
+contract = "下位のバイトを ANSI コードページの一バイトの文字に読み、IsCharAlphaA が真か C1_DIGIT があれば TRUE、他は FALSE。上位のバイトは見ない。最後のエラーは変えない。"
+verified = ["chartype.golden: alnum.a, alnum.a.values, alnum.a.high", "chartype.ja-golden: alnum.a, alnum.a.values, alnum.a.high", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "IsCharAlphaW"
+contract = "下位の語の CT_CTYPE1 に C1_ALPHA があって仮名 (C3_KATAKANA・C3_HIRAGANA) でなければ TRUE、他は FALSE (全ての単位)。上位の語は見ない。最後のエラーは変えない。"
+verified = ["chartype.golden: alpha.w.others, alpha.w.values, alpha.w.high", "chartype.ja-golden: alpha.w.others, alpha.w.values, alpha.w.high", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "IsCharLowerA"
+contract = "下位のバイトを ANSI コードページの一バイトの文字に読み、C1_LOWER があれば TRUE、他は FALSE。上位のバイトは見ない。最後のエラーは変えない。"
+verified = ["chartype.golden: lower.a, lower.a.values, lower.a.high", "chartype.ja-golden: lower.a, lower.a.values, lower.a.high", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "IsCharUpperA"
+contract = "下位のバイトを ANSI コードページの一バイトの文字に読み、C1_UPPER があれば TRUE、他は FALSE。上位のバイトは見ない。最後のエラーは変えない。"
+verified = ["chartype.golden: upper.a, upper.a.values, upper.a.high", "chartype.ja-golden: upper.a, upper.a.values, upper.a.high", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
 name = "IsDialogMessageA"
 contract = "メッセージの宛先がダイアログかその子孫なら、手続きへ配って TRUE。宛先が NULL (WM_QUIT) か他のウィンドウなら何もせず 0 で、最後のエラーを変えない (ダイアログを壊した後の NULL の宛先も)。"
 unsupported = ["User32Case::DialogInputMessage", "User32Case::DialogTimerProc", "User32Case::MessageToOtherThreadWindow"]
@@ -9286,10 +9386,29 @@ verified = ["dialog.golden: map.ok, map.4x8, map.image"]
 
 [[api]]
 module = "user32"
+name = "MapVirtualKeyA"
+contract = "米国の配列 (kbdus) で、仮想キーから走査コード (種類 0 は前置きの無い下位のバイト、4 は前置き E0・E1 つき)、走査コード (前置き E0・E1 つきも) から仮想キー (1 は左右を区別せず、3 は区別する)、仮想キーから Shift の無い文字 (2。英字は大文字、VK_CANCEL は 0x03)。対応が無ければ 0。0 から 4 でない種類と文字の無いキーの種類 2 は最後のエラーを ERROR_INVALID_PARAMETER にして 0。"
+verified = ["keynames.golden: map.0, map.1, map.2, map.3, map.4, map.5, map.6, map.others, map.failed, map.big, map.big_scan, map.big_char, map.big_ex, map.no_char, map.last_type", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
 name = "MapVirtualKeyExA"
-contract = "米国の配列 (kbdus) で、仮想キーから走査コード (拡張キーは下位の 8 ビット)、走査コードから左右を区別しない仮想キー、仮想キーから Shift の無い文字 (英字は大文字、VK_CANCEL は 0x03)、走査コードから左右を区別する仮想キー。走査コードは拡張キーでない表を引く (テンキーは NumLock を切ったときの移動のキー)。対応が無ければ 0。"
-unsupported = ["User32Case::KindNot0To3", "User32Case::NonUsLayout"]
-verified = ["keyboard.golden: map.vk_to_scan, map.scan_to_vk, map.vk_to_char, map.scan_to_vk_ex"]
+contract = "米国の配列 (kbdus) で、仮想キーから走査コード (種類 0 は前置きの無い下位のバイト、4 は前置き E0・E1 つき)、走査コード (前置き E0・E1 つきも) から仮想キー (1 は左右を区別せず、3 は区別する)、仮想キーから Shift の無い文字 (2。英字は大文字、VK_CANCEL は 0x03)。対応が無ければ 0。0 から 4 でない種類と文字の無いキーの種類 2 は最後のエラーを ERROR_INVALID_PARAMETER にして 0。"
+unsupported = ["User32Case::NonUsLayout"]
+verified = ["keyboard.golden: map.vk_to_scan, map.scan_to_vk, map.vk_to_char, map.scan_to_vk_ex", "keynames.golden: map.0, map.1, map.2, map.3, map.4, map.5, map.6, map.others, map.failed, map.big, map.big_scan, map.big_char, map.big_ex, map.no_char, map.last_type"]
+
+[[api]]
+module = "user32"
+name = "MapVirtualKeyExW"
+contract = "米国の配列 (kbdus) で、仮想キーから走査コード (種類 0 は前置きの無い下位のバイト、4 は前置き E0・E1 つき)、走査コード (前置き E0・E1 つきも) から仮想キー (1 は左右を区別せず、3 は区別する)、仮想キーから Shift の無い文字 (2。英字は大文字、VK_CANCEL は 0x03)。対応が無ければ 0。0 から 4 でない種類と文字の無いキーの種類 2 は最後のエラーを ERROR_INVALID_PARAMETER にして 0。"
+unsupported = ["User32Case::NonUsLayout"]
+verified = ["keynames.golden: map.0, map.1, map.2, map.3, map.4, map.5, map.6, map.others, map.failed, map.big, map.big_scan, map.big_char, map.big_ex, map.no_char, map.last_type", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "MapVirtualKeyW"
+contract = "米国の配列 (kbdus) で、仮想キーから走査コード (種類 0 は前置きの無い下位のバイト、4 は前置き E0・E1 つき)、走査コード (前置き E0・E1 つきも) から仮想キー (1 は左右を区別せず、3 は区別する)、仮想キーから Shift の無い文字 (2。英字は大文字、VK_CANCEL は 0x03)。対応が無ければ 0。0 から 4 でない種類と文字の無いキーの種類 2 は最後のエラーを ERROR_INVALID_PARAMETER にして 0。"
+verified = ["keynames.golden: map.0, map.1, map.2, map.3, map.4, map.5, map.6, map.others, map.failed, map.big, map.big_scan, map.big_char, map.big_ex, map.no_char, map.last_type", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"
@@ -9750,17 +9869,31 @@ verified = ["spianim.golden: vcl.0.8, again.0.8, sized.8.8, param.4.8, param.16.
 
 [[api]]
 module = "user32"
+name = "ToAscii"
+contract = "ToAsciiEx の米国の配列の形 (配列を渡さない)。最後のエラーは変えない。"
+unsupported = ["User32Case::MenuCheckMark", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace"]
+verified = ["keynames.golden: chars.0000, chars.0001, chars.0002, chars.0003, chars.0006, chars.0008, chars.000f, chars.others", "keypacket.golden: scans.packet, scans.a, scans.error, bits.packet, bits.a, high.packet.zero, high.packet.a, high.packet.bit8, high.a.high, high.a.scan.up.high, high.ctrl.alt.packet.a", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
 name = "ToAsciiEx"
-contract = "渡したキーの状態で米国の配列の文字にし (Shift・Caps Lock・Ctrl。Ctrl と Alt は文字にしない)、押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキー (走査コードの 0x8000) か文字にならなければ書かずに 0。"
-unsupported = ["User32Case::MenuCheckMark", "User32Case::VirtualKeyAbove255", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace", "User32Case::NonUsLayout"]
-verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl"]
+contract = "渡したキーの状態で米国の配列の文字にし (Shift・Caps Lock・Ctrl。Ctrl と Alt は文字にしない)、押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキー (走査コードの 0x8000) か文字にならなければ書かずに 0。仮想キーは下位のバイト、走査コードは離した印だけを見る。下位の語が VK_PACKET の仮想キーは、走査コードの下位のバイトが 0 なら文字 0、他は文字にならない。最後のエラーは変えない。"
+unsupported = ["User32Case::MenuCheckMark", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace", "User32Case::NonUsLayout"]
+verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl", "keynames.golden: chars.0000, chars.0001, chars.0002, chars.0003, chars.0006, chars.0008, chars.000f, chars.others", "keypacket.golden: scans.packet, scans.a, scans.error, bits.packet, bits.a, high.packet.zero, high.packet.a, high.packet.bit8, high.a.high, high.a.scan.up.high, high.ctrl.alt.packet.a"]
 
 [[api]]
 module = "user32"
 name = "ToUnicode"
 contract = "場所の全てを 0 にし、ToAsciiEx と同じ文字を UTF-16 の一文字で先頭に書いて 1、離したキーか文字にならなければ 0。"
-unsupported = ["User32Case::Mark", "User32Case::PlaceZeroOrOver256", "User32Case::VirtualKeyAbove255", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace"]
-verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl"]
+unsupported = ["User32Case::Mark", "User32Case::PlaceZeroOrOver256", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace"]
+verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl", "keynames.golden: chars.0000, chars.0001, chars.0002, chars.0003, chars.0006, chars.0008, chars.000f, chars.others"]
+
+[[api]]
+module = "user32"
+name = "ToUnicodeEx"
+contract = "ToUnicode に配列を渡す形 (米国の配列か NULL)。最後のエラーは変えない。"
+unsupported = ["User32Case::Mark", "User32Case::PlaceZeroOrOver256", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace", "User32Case::NonUsLayout"]
+verified = ["keynames.golden: chars.0000, chars.0001, chars.0002, chars.0003, chars.0006, chars.0008, chars.000f, chars.others", "keypacket.golden: scans.packet, scans.a, scans.error, bits.packet, bits.a, high.packet.zero, high.packet.a, high.packet.bit8, high.a.high, high.a.scan.up.high, high.ctrl.alt.packet.a", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"
@@ -9803,6 +9936,32 @@ name = "UpdateWindow"
 contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。手続きが描き直しを済ませずに戻って消去が残っていれば、続けて WM_ERASEBKGND を一度送る (更新の領域は残る)。無ければ何も送らずに TRUE。見える子孫も、親の WM_PAINT と消去の後に Z 順で同じように受ける。コントロールは親へ WM_CTLCOLORSTATIC か WM_CTLCOLORBTN を送って描く。子なら先に、親の更新の領域から子の下を除く。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::TopLevelControlPaint", "User32Case::DisabledControlPaint", "User32Case::ControlColorBrush", "User32Case::ControlColorChanged", "User32Case::ControlTextMarks", "User32Case::ControlTextLargerThanControl", "User32Case::UnmeasuredControlFace", "User32Case::UpdateChildOverParent"]
 verified = ["gui.golden: update, update.again, apart.update", "bootdlg.golden: update", "ctlpaint.golden: update", "enddisp.golden: update", "endstray.golden: first, second, rest", "paintkids.golden: update, rest, after"]
+
+[[api]]
+module = "user32"
+name = "VkKeyScanA"
+contract = "char の字を打つ仮想キー (下位のバイト) と修飾 (1 Shift・2 Ctrl、次のバイト)。打てない字は -1。0x80 以上のバイトは打てない。最後のエラーは変えない。"
+verified = ["keynames.golden: scan.a, scan.a.others", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "VkKeyScanExA"
+contract = "char の字を打つ仮想キー (下位のバイト) と修飾 (1 Shift・2 Ctrl、次のバイト)。打てない字は -1。0x80 以上のバイトは打てない。最後のエラーは変えない。"
+unsupported = ["User32Case::NonUsLayout"]
+verified = ["keynames.golden: scan.a, scan.a.others", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "VkKeyScanExW"
+contract = "WCHAR の字を打つ仮想キー (下位のバイト) と修飾 (1 Shift・2 Ctrl、次のバイト)。打てない字は -1。0xF000 は 0x0232。最後のエラーは変えない。"
+unsupported = ["User32Case::NonUsLayout"]
+verified = ["keynames.golden: scan.w, scan.w.others", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "VkKeyScanW"
+contract = "WCHAR の字を打つ仮想キー (下位のバイト) と修飾 (1 Shift・2 Ctrl、次のバイト)。打てない字は -1。0xF000 は 0x0232。最後のエラーは変えない。"
+verified = ["keynames.golden: scan.w, scan.w.others", "oncekeys.golden: before, error"]
 
 [[api]]
 module = "user32"

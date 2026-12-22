@@ -26,16 +26,20 @@ IMPORT BOOL WINAPI IsCharLowerA(char c);
 IMPORT BOOL WINAPI IsCharAlphaW(WCHAR c);
 IMPORT UINT WINAPI MapVirtualKeyA(UINT code, UINT type);
 IMPORT UINT WINAPI MapVirtualKeyW(UINT code, UINT type);
+IMPORT UINT WINAPI MapVirtualKeyExA(UINT code, UINT type, HANDLE layout);
 IMPORT UINT WINAPI MapVirtualKeyExW(UINT code, UINT type, HANDLE layout);
 IMPORT short WINAPI VkKeyScanA(char c);
 IMPORT short WINAPI VkKeyScanW(WCHAR c);
 IMPORT short WINAPI VkKeyScanExA(char c, HANDLE layout);
 IMPORT short WINAPI VkKeyScanExW(WCHAR c, HANDLE layout);
 IMPORT int WINAPI ToAscii(UINT vk, UINT scan, const BYTE *state, WORD *text, UINT flags);
+IMPORT int WINAPI ToAsciiEx(UINT vk, UINT scan, const BYTE *state, WORD *text, UINT flags, HANDLE layout);
+IMPORT int WINAPI ToUnicode(UINT vk, UINT scan, const BYTE *state, WCHAR *text, int len, UINT flags);
 IMPORT int WINAPI ToUnicodeEx(UINT vk, UINT scan, const BYTE *state, WCHAR *text, int len, UINT flags, HANDLE layout);
 IMPORT int WINAPI GetKeyNameTextA(LONG key, char *text, int size);
 IMPORT int WINAPI GetKeyNameTextW(LONG key, WCHAR *text, int size);
 IMPORT int WINAPI GetKeyboardLayoutList(int count, HANDLE *list);
+IMPORT HANDLE WINAPI GetKeyboardLayout(DWORD thread);
 IMPORT HANDLE WINAPI ActivateKeyboardLayout(HANDLE layout, UINT flags);
 
 #define MARK 1234u
@@ -65,6 +69,7 @@ void entry(void) {
     line("text", sum);
     sum = MapVirtualKeyA('A', 0);
     sum += MapVirtualKeyW('A', 0);
+    sum += MapVirtualKeyExA('A', 0, NULL);
     sum += MapVirtualKeyExW('A', 0, NULL);
     sum += (DWORD)VkKeyScanA('a');
     sum += (DWORD)VkKeyScanW('a');
@@ -72,10 +77,13 @@ void entry(void) {
     sum += (DWORD)VkKeyScanExW('a', NULL);
     line("keys", sum);
     sum = (DWORD)ToAscii('A', 0x1E, keys, &ascii, 0);
+    sum += (DWORD)ToAsciiEx('A', 0x1E, keys, &ascii, 0, NULL);
+    sum += (DWORD)ToUnicode('A', 0x1E, keys, wide, 8, 0);
     sum += (DWORD)ToUnicodeEx('A', 0x1E, keys, wide, 8, 0, NULL);
     sum += (DWORD)GetKeyNameTextA(0x001E0000, text, 8);
     sum += (DWORD)GetKeyNameTextW(0x001E0000, wide, 8);
     sum += (DWORD)(GetKeyboardLayoutList(8, list) != 0);
+    sum += (DWORD)(GetKeyboardLayout(0) == list[0]);
     sum += (DWORD)(ActivateKeyboardLayout(list[0], 0) == list[0]);
     line("names", sum);
     line("before", GetLastError());

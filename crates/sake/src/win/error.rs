@@ -144,6 +144,9 @@ impl WinError {
     /// NULL の出力先に書けなかった SystemParametersInfoA の ERROR_NOACCESS (guest/spi.golden の null)。番地 0 は
     /// 見張りのページにならない。
     pub const NULL_OUTPUT: WinError = WinError::NOACCESS;
+    /// 負の大きさの GetKeyNameText と、数が 0 で入れ物のある GetKeyboardLayoutList の ERROR_NOACCESS (guest/keynames.golden)。
+    /// 番地に触れる前に大きさで断るので、見張りのページにならない。
+    pub const KEYBOARD_ROOM: WinError = WinError::NOACCESS;
     /// STATUS_GUARD_PAGE_VIOLATION をそのまま最後のエラーにした値 (カーネルが受け取り先を確かめて見張りに
     /// 触れた関数。guest/guard.golden の api_out.error)
     const GUARD_PAGE_VIOLATION: WinError = WinError(0x8000_0001);

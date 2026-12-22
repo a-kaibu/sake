@@ -154,6 +154,18 @@ fn charprev_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("charprev"), Ok(()));
 }
 
+/// `guest/chartype.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn chartype_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("chartype"), Ok(()));
+}
+
+/// `guest/charpages.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn charpages_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("charpages"), Ok(()));
+}
+
 /// `guest/pathgrid.c` (shlwapi のパスの関数の A の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn pathgrid_matches_japanese_windows() {

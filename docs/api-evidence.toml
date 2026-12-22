@@ -2239,16 +2239,22 @@ kani = "user_message_filter_outcome"
 domain = "ChangeWindowMessageFilter の答え outcome のメッセージと指定の全 u32 と三つの状態。DisableProcessWindowsGhosting はどの状態も読まず書かない (const fn で ctx に触れない) ことはコードの形で、Windows との照合は guest/noghost.c の縦断試験。濾過の表の読み書き (binary search) は guest/msgfilter.c の縦断試験。"
 
 [[check]]
-apis = ["user32!CharPrevA"]
+apis = ["user32!CharPrevA", "user32!CharPrevExA", "user32!CharNextA", "user32!CharNextExA"]
 clauses = []
-kani = "user_char_prev_offset"
-domain = "CharPrevA の戻る位置"
+kani = "user_char_prev_width"
+domain = "任意の二つの先頭のバイトの範囲と長さ 1 から 5 のバイトで、戻る文字の頭が初めから進んだ文字の頭と同じこと。進む幅は同じ範囲の判定 is_lead を使う。コードページの表の引き方とゲストの読み取りを除く"
 
 [[check]]
-apis = ["user32!CharUpperW", "user32!CharLowerW"]
+apis = ["user32!CharPrevW", "user32!CharNextW"]
+clauses = []
+kani = "user_char_prev_units"
+domain = "長さ 1 から 6 の任意の印の並びで CharPrevW の戻る先。CharNextW は同じ印の判定を一単位ずつ進める。印の表の引き方とゲストの読み取りを除く"
+
+[[check]]
+apis = ["user32!CharUpperW", "user32!CharLowerW", "user32!CharUpperBuffW", "user32!CharLowerBuffW"]
 clauses = []
 kani = "user_letter_units"
-domain = "CharLowerW・CharUpperW の一つの単位"
+domain = "CharLowerW・CharUpperW・CharLowerBuffW・CharUpperBuffW の一つの単位"
 
 [[check]]
 apis = ["user32!ClientToScreen", "user32!ScreenToClient"]
@@ -2545,6 +2551,18 @@ kani = "user_activation_changes"
 domain = "前面と活性の変え方の任意の三つの並びと任意のハンドル"
 
 [[check]]
+apis = ["user32!GetKeyNameTextA", "user32!GetKeyNameTextW"]
+clauses = []
+kani = "user_key_name_fits"
+domain = "任意の大きさと 4 文字までの名前の切り方。名前の表の引き方とゲストの書き込みを除く"
+
+[[check]]
+apis = ["user32!GetKeyNameTextA", "user32!GetKeyNameTextW"]
+clauses = []
+kani = "user_key_name_index"
+domain = "任意の lParam の、名前の表の符号"
+
+[[check]]
 apis = ["user32!GetMenu"]
 clauses = []
 kani = "user_get_menu_field"
@@ -2700,6 +2718,12 @@ domain = "Sake の同じ i686 ゲストの Windows 実測 11 行と、固定版 
 # 標準出力 SHA-256: b3d887cda42429ae51759454859c3cc75a7ffa23d4082ef85d3eacefc1890744
 
 [[check]]
+apis = ["user32!MapVirtualKeyA", "user32!MapVirtualKeyW", "user32!MapVirtualKeyExA", "user32!MapVirtualKeyExW"]
+clauses = []
+kani = "user_key_scan_prefixes"
+domain = "任意の前置きつきの走査コードの、前置きの無い走査コード。表の引き方を除く"
+
+[[check]]
 apis = ["user32!MapWindowPoints"]
 clauses = []
 kani = "user_family_points_moved"
@@ -2760,11 +2784,11 @@ kani = "user_timer_is_new_after_the_check"
 domain = "MsgWaitForMultipleObjects の新しい入力"
 
 [[check]]
-apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharUpperA", "user32!CharUpperBuffA", "user32!CharNextA"]
+apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharUpperA", "user32!CharUpperBuffA"]
 clauses = []
 kani = "user_japanese_byte_maps"
 test = "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay"
-domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA の進み。文字列の写しとゲストの読み書きを除く"
+domain = "日本語の設定の全てのバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字。文字列の写しとゲストの読み書きを除く"
 
 [[check]]
 apis = ["user32!PostMessageA"]
@@ -2961,6 +2985,12 @@ apis = ["user32!SystemParametersInfoA"]
 clauses = []
 kani = "user_animation_shape"
 domain = "SystemParametersInfoA の SPI_GETANIMATION"
+
+[[check]]
+apis = ["user32!ToAscii", "user32!ToAsciiEx", "user32!ToUnicode", "user32!ToUnicodeEx"]
+clauses = []
+kani = "user_typed_ignored_bits"
+domain = "任意の仮想キーと走査コードの全 u32 (キーの状態は全て離したもの)。ゲストの読み書きを除く"
 
 [[check]]
 apis = ["user32!TranslateMessage", "user32!ToAsciiEx", "user32!ToUnicode"]
