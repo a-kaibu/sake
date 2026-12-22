@@ -4,7 +4,7 @@
  *
  * 1 バイトの字は先のバイト 0 の行にまとめる。外字 (0xF0 から 0xF9) と、CP932 に無い並びは飛ばす。
  */
-#include "glyphs.h"
+#include "glyphsteps.h"
 
 /* 高さと太さと形式の一組。step 字ごとに 1 字を尋ねる。 */
 static void sweep(HDC dc, int height, int weight, UINT format, DWORD step) {
