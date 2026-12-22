@@ -10,8 +10,9 @@ type-complexity-threshold = 400
 # あふれない。geom の Point は、成分が Double のときだけ四則を持つ。
 arithmetic-side-effects-allowed = [
     "win::d2d1::fine::Fine",
-    "win::d3dx9::math::float::Single",
-    "win::d3dx9::math::float::Wide",
+    "win::float::Single",
+    "win::float::Wide",
+    "win::float::double::Double",
     "win::geom::Point",
     "win::real::Real",
     "win::real::double::Double",
