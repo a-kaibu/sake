@@ -1,6 +1,6 @@
-//! 面とテクスチャの段の中身: 形 (D3DSURFACE_DESC)、置き場所、Lock。
+//! 面とテクスチャの段の中身: 形 (D3DSURFACE_DESC)、置き場所、Lock と GetDC。
 
-use super::bits::{X8R8G8B8, lockable};
+use super::bits::{A8R8G8B8, X8R8G8B8, lockable};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -8,6 +8,8 @@ use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
 use crate::win::abi::{self, Guest};
+use crate::win::gdi32::surface::{Depth, Layout};
+use crate::win::gdi32::{Dib, Lent};
 use crate::win::geom::Rect;
 use crate::win::state;
 
@@ -86,6 +88,17 @@ impl Shape {
         [self.format, 1, self.usage, self.pool, 0, 0, self.width, self.height]
     }
 
+    /// 面の全体の矩形。
+    ///
+    /// # 契約
+    /// - 後: 左上 0 の、幅と高さの矩形
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
+    #[flux_rs::spec(fn(Self) -> Rect<u32>)]
+    pub(super) const fn bounds(self) -> Rect<u32> {
+        Rect { left: 0, top: 0, right: self.width, bottom: self.height }
+    }
+
     /// 1 画素が 4 バイトの画素の行の幅 (バイト)。
     ///
     /// # 契約
@@ -120,20 +133,34 @@ pub(super) struct Image {
     pub(super) shape: Shape,
     /// 画素。
     pub(super) pixels: Pixels,
-    /// Lock しているか。
-    locked: bool,
+    /// Lock か GetDC で貸しているか。
+    hold: Hold,
+    /// CPU が Lock できる描く先の面として作ったか (CreateRenderTarget の引数)。
+    pub(super) lockable: bool,
+}
+
+/// 面の画素を CPU に貸している形。一度に一つだけ。
+#[derive(Debug, Default)]
+enum Hold {
+    /// 貸していない。
+    #[default]
+    Free,
+    /// Lock している。
+    Locked,
+    /// GetDC で DC を貸している。
+    Dc(Lent),
 }
 
 impl Image {
-    /// 画素 `pixels` を持つ、Lock していない面。
+    /// 画素 `pixels` を持つ、貸していない面。
     ///
     /// # 契約
-    /// - 後: 形 `shape` と画素 `pixels` の、Lock していない面
+    /// - 後: 形 `shape` と画素 `pixels` の、Lock も GetDC もしていない面
     ///
     /// 篩型で絞らない: 形はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(Shape, Pixels) -> Self)]
     pub(super) const fn new(shape: Shape, pixels: Pixels) -> Self {
-        Image { shape, pixels, locked: false }
+        Image { shape, pixels, hold: Hold::Free, lockable: false }
     }
 
     /// CPU が Lock できない色の面 (画素は 0)。
@@ -161,6 +188,22 @@ impl Image {
             Pixels::Host(_) | Pixels::Depth => None,
         }
     }
+
+    /// GetDC で DC を貸しているか。
+    ///
+    /// # 契約
+    /// - 後: DC を貸していれば真 @test(sake::guests d3d9tex::the_default_host_matches_windows)
+    pub(super) const fn drawn_on(&self) -> bool {
+        matches!(self.hold, Hold::Dc(_))
+    }
+
+    /// Lock も GetDC もしていないか。
+    ///
+    /// # 契約
+    /// - 後: 画素を貸していなければ真 @test(sake::guests d3d9tex::the_default_host_matches_windows)
+    pub(super) const fn idle(&self) -> bool {
+        matches!(self.hold, Hold::Free)
+    }
 }
 
 /// Lock の旗を、測った組か確かめる。
@@ -179,12 +222,12 @@ fn known_lock(api: &'static str, flags: u32) -> Result<(), End> {
 
 /// 面を Lock し、D3DLOCKED_RECT (行の幅と左上の画素の番地) を `out` に書く。
 ///
-/// 実機 (guest/d3d9init.golden): Lock した面をもう一度 Lock すると D3DERR_INVALIDCALL で何も書かず、Lock できない面は
-/// D3DERR_INVALIDCALL で 0 を二つ書く。
+/// 実機 (guest/d3d9init.golden、guest/d3d9tex.golden): Lock か GetDC をした面をもう一度 Lock すると D3DERR_INVALIDCALL で何も
+/// 書かず、Lock できない面は D3DERR_INVALIDCALL で 0 を二つ書く。書くための Lock は、テクスチャの一番大きい段の矩形を汚す。
 ///
 /// # 契約
-/// - 拒む: 面でない、測っていない旗、面の外の矩形、読めない矩形、書けない出力先なら `End`
-/// - 後: D3D_OK なら面は Lock され、`out` は行の幅と `rect` の左上の画素の番地。INVALIDCALL なら面は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 拒む: 面でない、Lock できる描く先の面、測っていない旗、面の外の矩形、読めない矩形、書けない出力先なら `End`
+/// - 後: D3D_OK なら面は Lock され、`out` は行の幅と `rect` の左上の画素の番地。READONLY も NO_DIRTY_UPDATE も無ければその矩形が汚れる。INVALIDCALL なら面は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9tex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `out` に書く途中で止まる
 /// - 順序: `out` に書いてから Lock した印を付ける
@@ -193,44 +236,47 @@ fn known_lock(api: &'static str, flags: u32) -> Result<(), End> {
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Spot, u32, u32, u32) -> Result<u32, End>)]
 pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: Spot, out: u32, rect: u32, flags: u32) -> Result<u32, End> {
     let image = spot.image(ctx.dll(), api)?;
-    if image.locked {
+    if !image.idle() {
         return Ok(INVALIDCALL);
     }
     let Some(base) = image.memory() else {
+        if image.lockable {
+            return Err(unsupported(api, D3d9Case::LockTarget));
+        }
         put_words(ctx, api, out, &[0, 0])?;
         return Ok(INVALIDCALL);
     };
     known_lock(api, flags)?;
     let (shape, pitch) = (image.shape, image.shape.pitch()?);
-    let corner = if rect == 0 {
-        0
+    let (corner, part) = if rect == 0 {
+        (0, shape.bounds())
     } else {
         let part: Rect<i32> = abi::read_value(ctx.process(), ctx.env(), Va::new(rect)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
-        if !lockable(&part, shape.width, shape.height) {
-            return Err(unsupported(api, D3d9Case::LockOutside));
-        }
-        corner_offset(&part, pitch).ok_or(state("Lock の左上の画素の位置"))?
+        let inside = lockable(&part, shape.width, shape.height).ok_or(unsupported(api, D3d9Case::LockOutside))?;
+        (corner_offset(inside, pitch).ok_or(state("Lock の左上の画素の位置"))?, inside)
     };
     let bits = base.get().checked_add(corner).ok_or(state("Lock の左上の画素の番地"))?;
     put_words(ctx, api, out, &[pitch, bits])?;
-    spot.image_mut(ctx.dll_mut(), api)?.locked = true;
+    spot.image_mut(ctx.dll_mut(), api)?.hold = Hold::Locked;
+    if flags & (LOCK_READONLY | LOCK_NO_DIRTY_UPDATE) == 0 {
+        spot.soil(ctx.dll_mut(), api, part)?;
+    }
     Ok(D3D_OK)
 }
 
 /// 矩形の左上の画素の、面の先頭からのバイト数。
 ///
 /// # 契約
-/// - 拒む: 左か上が負、または 32 ビットに収まらなければ `None`
+/// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: 上の行の数と行の幅の積と、左の画素の数の 4 倍の和 @test(sake::guests d3d9init::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 座標はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(&Rect<i32>, u32) -> Option<u32>)]
-fn corner_offset(rect: &Rect<i32>, pitch: u32) -> Option<u32> {
-    let rows = u32::try_from(rect.top).ok()?.checked_mul(pitch)?;
-    rows.checked_add(u32::try_from(rect.left).ok()?.checked_mul(PIXEL)?)
+#[flux_rs::spec(fn(Rect<u32>, u32) -> Option<u32>)]
+pub(super) fn corner_offset(rect: Rect<u32>, pitch: u32) -> Option<u32> {
+    rect.top.checked_mul(pitch)?.checked_add(rect.left.checked_mul(PIXEL)?)
 }
 
-/// 面の Lock を解く。Lock していなくても D3D_OK。
+/// 面の Lock を解く。Lock していなくても D3D_OK。貸した DC は変わらない。
 ///
 /// # 契約
 /// - 拒む: 面でなければ `End`
@@ -242,7 +288,61 @@ fn corner_offset(rect: &Rect<i32>, pitch: u32) -> Option<u32> {
 #[flux_rs::spec(fn(&mut D3d9, &str, Spot) -> Result<u32, End>)]
 pub(super) fn unlock_image(d3d: &mut D3d9, api: &'static str, spot: Spot) -> Result<u32, End> {
     let image = spot.image_mut(d3d, api)?;
-    image.locked = false;
+    if matches!(image.hold, Hold::Locked) {
+        image.hold = Hold::Free;
+    }
+    Ok(D3D_OK)
+}
+
+/// 面 `this` の画素を描く先にする DC を作り、ハンドルを `out` に書く。
+///
+/// 実機 (guest/d3d9tex.golden): Lock か GetDC をしている面と Lock できない面は D3DERR_INVALIDCALL で何も書かない。最後の
+/// エラーは変わらない。テクスチャの面なら全体が汚れる。GDI の描いた画素の 4 バイト目は 0 になる。
+///
+/// # 契約
+/// - 拒む: 面でない、Lock できる描く先の面、書けない出力先なら `End`。オブジェクトが尽きれば `Limit`
+/// - 後: D3D_OK なら面は DC を貸し、`out` はそのハンドル。INVALIDCALL なら何も変わらない @test(sake::guests d3d9tex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC を作った後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<u32, End>)]
+pub(super) fn lend_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, out: u32) -> Result<u32, End> {
+    let image = ctx.dll().image(api, this)?;
+    if image.lockable {
+        return Err(unsupported(api, D3d9Case::LockTarget));
+    }
+    let (Some(bits), true) = (image.memory(), image.idle()) else {
+        return Ok(INVALIDCALL);
+    };
+    let shape = image.shape;
+    let layout = Layout::borrowed(shape.width, shape.height, Depth::Rgb32, shape.pitch()?).ok_or(state("面の DC の並び"))?;
+    let lent = super::needs::surface_dc(ctx, Dib { bits, mapped: shape.bytes()?, layout, palette: Vec::new() })?;
+    let handle = lent.handle();
+    ctx.dll_mut().image_mut(api, this)?.hold = Hold::Dc(lent);
+    Spot::Surface(this).soil(ctx.dll_mut(), api, shape.bounds())?;
+    put_words(ctx, api, out, &[handle])?;
+    Ok(D3D_OK)
+}
+
+/// 面 `this` の貸した DC `hdc` を返す。
+///
+/// # 契約
+/// - 拒む: 面でなければ `End`
+/// - 後: `hdc` が貸している DC なら消えて D3D_OK、他は INVALIDCALL で何も変わらない @test(sake::guests d3d9tex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<u32, End>)]
+pub(super) fn return_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, hdc: u32) -> Result<u32, End> {
+    let hold = &mut ctx.dll_mut().image_mut(api, this)?.hold;
+    if !matches!(hold, Hold::Dc(lent) if lent.handle() == hdc) {
+        return Ok(INVALIDCALL);
+    }
+    if let Hold::Dc(lent) = std::mem::take(hold) {
+        super::needs::drop_surface_dc(ctx, &lent);
+    }
     Ok(D3D_OK)
 }
 
@@ -282,6 +382,30 @@ impl Spot {
             Spot::Level(this, level) => d3d.texture_mut(api, this)?.image_mut(level).ok_or(state("Lock するテクスチャの段が無い")),
         }
     }
+
+    /// 相手がテクスチャの一番大きい段なら、矩形 `part` を汚す (IDirect3DDevice9::UpdateTexture が写す所)。
+    ///
+    /// # 契約
+    /// - 拒む: 面かテクスチャでなければ `End`
+    /// - 後: テクスチャの一番大きい段なら `part` が汚れ、他は何も変わらない @test(sake::guests d3d9tex::the_default_host_matches_windows)
+    /// - 変える: d3d
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(Self, &mut D3d9, &str, Rect<u32>) -> Result<(), End>)]
+    fn soil(self, d3d: &mut D3d9, api: &'static str, part: Rect<u32>) -> Result<(), End> {
+        let texture = match self {
+            Spot::Level(this, 0) => Some(this),
+            Spot::Level(_, _) => None,
+            Spot::Surface(this) => d3d.largest_level(api, this)?,
+        };
+        if let Some(texture) = texture {
+            let texture = d3d.texture_mut(api, texture)?;
+            let bounds = texture.image(0).ok_or(state("段の無いテクスチャ"))?.shape.bounds();
+            texture.dirty.add(bounds, part);
+        }
+        Ok(())
+    }
 }
 
 /// 語 `words` を番地 `out` に小さい端で書く。
@@ -316,8 +440,8 @@ pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, api: &'stat
 /// 描く先 `target` の画素を SYSTEMMEM の面 `memory` に写す (GetRenderTargetData)。
 ///
 /// # 契約
-/// - 拒む: 面でない、形式と大きさの同じ X8R8G8B8 の Lock できない面から Lock していない SYSTEMMEM の面への写しでない、または書けなければ `End`
-/// - 後: `memory` の画素は `target` の画素 @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 拒む: 面でない、形式と大きさの同じ X8R8G8B8 か A8R8G8B8 の Lock できない面から Lock していない SYSTEMMEM の面への写しでない、または書けなければ `End`
+/// - 後: `memory` の画素は `target` の画素 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を書く途中で止まる
 ///
@@ -325,12 +449,12 @@ pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, api: &'stat
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<(), End>)]
 pub(super) fn copy_to_memory(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, target: u32, memory: u32) -> Result<(), End> {
     let into = ctx.dll().image(api, memory)?;
-    let (shape, base, locked) = (into.shape, into.memory(), into.locked);
+    let (shape, base, idle) = (into.shape, into.memory(), into.idle());
     let process = ctx.process();
     let (d3d, _, env) = ctx.parts();
     let from = d3d.image(api, target)?;
-    let alike = shape.format == X8R8G8B8 && from.shape == Shape { usage: from.shape.usage, pool: POOL_DEFAULT, ..shape } && shape.pool == POOL_SYSTEMMEM;
-    let (Pixels::Host(pixels), Some(base), true, false) = (&from.pixels, base, alike, locked) else {
+    let alike = matches!(shape.format, X8R8G8B8 | A8R8G8B8) && from.shape == Shape { usage: from.shape.usage, pool: POOL_DEFAULT, ..shape } && shape.pool == POOL_SYSTEMMEM;
+    let (Pixels::Host(pixels), Some(base), true, true) = (&from.pixels, base, alike, idle) else {
         return Err(unsupported(api, D3d9Case::CopyShape));
     };
     abi::write_bytes(process, env, base, pixels).or_unsupported(api, D3d9Case::UnwritableOut)

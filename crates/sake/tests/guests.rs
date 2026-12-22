@@ -93,7 +93,7 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
+    for (name, _) in sake_testkit::JAPANESE_GOLDENS {
         let compared = format!("matches_japanese_windows(\"{name}\")");
         assert!(include_str!("guests.rs").contains(&compared), "{name} の ja-golden を比べる試験が無い");
     }
@@ -115,6 +115,12 @@ fn dxfont_matches_japanese_windows() {
 #[test]
 fn fontfam_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontfam"), Ok(()));
+}
+
+/// `guest/imestatus.c` (IME の状態) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn imestatus_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("imestatus"), Ok(()));
 }
 
 /// `guest/menu.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
