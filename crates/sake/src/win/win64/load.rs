@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use kome::ProcessId;
+use sake_cpu::Flags;
 use sake_x64::{Cpu, Reg};
 
 use super::apis::Wide;
@@ -12,6 +13,7 @@ use crate::end::{End, Unsupported};
 use crate::guest::{PAGE, PageLen, Va, align_up};
 use crate::pe::{Image, Import, Symbol, Tls};
 use crate::win::env::abi::{self, Guest};
+use crate::win::handles::Object;
 use crate::win::kernel32::vm::Origin;
 use crate::win::flat::First;
 use crate::win::{Env, GATE_FIRST, GateTarget, Windows, peb, state};
@@ -31,6 +33,8 @@ pub(super) const LAST_ERROR: u32 = 0x68;
 const TEB_LEN: u32 = PAGE.wrapping_mul(2);
 /// 入口に着いたときの、スタックの上からの位置。呼び出し側が空ける 32 バイトと戻り先で、RSP は 16 の倍数より 8 小さい。
 const FIRST_FRAME: u32 = 40;
+/// 入口に着いたときのフラグ (guest/x64call.golden の entry.flags。kernel32 が入口を呼ぶ前の、結果が 0 の比較が残る)。
+const ENTRY_FLAGS: Flags = Flags::from_bits(Flags::IF | Flags::ZF | Flags::PF);
 /// x64 の C の呼び出しの初めの x87 の制御語 (精度は 53 ビット、例外は全て止めてある)。
 const THREAD_CONTROL: u16 = 0x027F;
 
@@ -70,12 +74,12 @@ impl Windows {
     /// - 失敗: 変えうる self, env — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
     ///
     /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, Image<u64>, String, &[u16]) -> Result<(), End>)]
-    pub(in crate::win) fn load_wide(&mut self, env: &mut Env<'_>, image: Image<u64>, exe_path: String, command: &[u16]) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Image<u64>, String, &[u16], Object) -> Result<(), End>)]
+    pub(in crate::win) fn load_wide(&mut self, env: &mut Env<'_>, image: Image<u64>, exe_path: String, command: &[u16], input: Object) -> Result<(), End> {
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let version = image.subsystem_version;
         let (base, tls) = self.place_executable(env, image, &[], Self::bind64)?;
-        let narrow = self.place_environment(env, version, base, exe_path, command)?;
+        let narrow = self.place_environment(env, version, base, exe_path, command, input)?;
         let environment = self.system_page(env)?.map_err(End::Limit)?;
         peb::fill(self.core.process, env, peb::WIDE, environment, base, self.kernel32.std_handles)?;
 
@@ -129,6 +133,7 @@ impl Windows {
         for (reg, value) in [(Reg::Rsp, sp), (Reg::Rcx, parameter), (Reg::Rdx, start)] {
             cpu.set_reg(reg, u64::from(value.get()));
         }
+        cpu.flags = ENTRY_FLAGS;
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.gs_base = u64::from(teb.get());
         Ok(WideTask { cpu, teb, levels: Vec::new() })
@@ -139,7 +144,7 @@ impl Windows {
     /// # 契約
     /// - 前: `dir` は置いた実行ファイルの TLS のディレクトリ @caller
     /// - 拒む: 知らせる関数があるか、初めの内容を読めないか、資源が尽きれば `End`
-    /// - 後: 初めの内容、0 の埋め草、8 バイトの境に指し先の表 @test(sake::guests x64call::the_default_host_matches_windows)
+    /// - 後: 初めの内容、0 の埋め草 (Windows は SizeOfZeroFill の分を消さず、前のヒープの内容が残る)、8 バイトの境に指し先の表 @test(sake::guests x64call::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 領域を取った後で止まる
     ///

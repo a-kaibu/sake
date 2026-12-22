@@ -33,11 +33,18 @@ run_on_sake() {
         name="${guests[$at]}"
         # rawread は上で比べた。実機で測った表だけのゲスト (guest/guests.toml の measured_only) は sake が同じ出力を作らない。
         if [ "$name" = rawread ] || [ "${on_sake[$name]}" != sake ]; then continue; fi
+        local program=()
+        if [ -f "$root/$name.stdin" ]; then program+=(--stdin "$root/$name.stdin"); fi
+        if [ "${given[$name]}" != - ]; then
+            local arguments
+            IFS=$'\x1f' read -ra arguments <<< "${given[$name]}"
+            program+=(-- "${arguments[@]}")
+        fi
         set +e
         # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。書体の一覧は、
         # 比べる記録と同じく実機で測った全て。
         # shellcheck disable=SC2086
-        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts --measured-font-list ${options[$name]} > "target/sake-$name.txt" 2> "target/sake-$name.err"
+        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts --measured-font-list ${options[$name]} "${program[@]}" > "target/sake-$name.txt" 2> "target/sake-$name.err"
         code=$?
         set -e
         check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err" || failed=1

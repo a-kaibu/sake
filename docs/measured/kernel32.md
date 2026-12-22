@@ -48,6 +48,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
 - d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ。dwrite はいつも 0x7A で、一緒に読み込まれるのは bcryptprimitives・msvcp_win・rpcrt4・ucrtbase (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
 - d3dcompiler_47 は、ucrtbase がまだ読み込まれていなければ 0、読み込まれていれば呼ぶ前の値のまま。一緒に読み込まれるのは cryptsp・msvcp_win・rpcrt4・ucrtbase (guest/loadd3dc.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
+- d3d12 は、先に何が読み込まれていても 0 (自分が既に読み込まれているときだけ、呼ぶ前の値のまま)。一緒に読み込まれるのは msvcp_win・ucrtbase (guest/loadd12set.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
 
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 
@@ -667,6 +668,11 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 他のスレッドが動いている間に入口から戻ると、最初のスレッドだけが終わる。TLS の関数は DLL_THREAD_DETACH で呼ばれ、持っていた mutex は WAIT_ABANDONED で解ける。プロセスは続く。
 - 最後のスレッドが開始関数から戻ると、そのスレッドで TLS の関数を DLL_PROCESS_DETACH で呼び、その戻り値でプロセスが終わる。
 - CI の Windows で d3d7dev・d3d7draw が入口から戻ると、約 2,000 回に 1 回、スレッドプールのスレッドが残ってプロセスが終わらなかった (cdb で見ると最初のスレッドは無く、残りは NtWaitForWorkViaWorkerFactory で待つ)。ゲストは ExitProcess で終わる。
+
+## x64 のプログラムの入口 (guest/x64call.golden、2026-12-22)
+
+- x64 の最初のスレッドは、RCX が PEB、RDX が入口の番地、RSP が 16 の倍数より 8 小さく、フラグ 0x246、x87 の制御語 0x27F、MXCSR 0x1F80 で入口に着く (guest/x64call.golden の entry.*)。
+- TLS のディレクトリの SizeOfZeroFill の分は 0 にならない (Windows Server 2025 の x64。初めの内容の直後の 0x20 バイトが 0 でなかった)。中身は実行ごとに変わるヒープの残りなので、golden には書かない。
 
 ## 実行中のゲストの DLL の読み込み (guest/loadplug.golden)
 

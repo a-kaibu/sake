@@ -1,7 +1,7 @@
 entry.rcx=0x00000001
 entry.rdx=0x00000001
 entry.rsp=0x00000008
-entry.flags=0x00000202
+entry.flags=0x00000246
 entry.control=0x0000027f
 entry.mxcsr=0x00001f80
 teb.self=0x00000001
@@ -15,7 +15,6 @@ params.flags=0x00000001
 params.output=0x00000001
 tls.value=0x00001235
 tls.index=0x00000000
-tls.fill=0x00000001
 module.a=0x00000001
 module.w=0x00000001
 module.none=0x00000000 0x00000000

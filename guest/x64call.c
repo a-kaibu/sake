@@ -111,7 +111,6 @@ __attribute__((used, noreturn)) static void begin(void) {
     counter++;
     line("tls.value", counter);
     line("tls.index", _tls_index);
-    line("tls.fill", zero((const unsigned char *)&counter + sizeof(counter), 0x20));
 
     line("module.a", GetModuleHandleA(NULL) == (HANDLE)&__ImageBase);
     line("module.w", GetModuleHandleW(NULL) == (HANDLE)&__ImageBase);
