@@ -20,13 +20,13 @@ static DWORD desc[64];
 static char held[4096];
 static DWORD filled_to;
 
-static void flush(void) {
+static inline void flush(void) {
     DWORD written = 0;
     WriteFile(out, held, filled_to, &written, NULL);
     filled_to = 0;
 }
 
-static void say(const char *text) {
+static inline void say(const char *text) {
     for (; *text != 0; text++) {
         if (filled_to == sizeof held) {
             flush();
@@ -35,7 +35,7 @@ static void say(const char *text) {
     }
 }
 
-static void hex(DWORD value) {
+static inline void hex(DWORD value) {
     char digits[10];
     DWORD at = 9;
     digits[9] = 0;
@@ -48,7 +48,7 @@ static void hex(DWORD value) {
 }
 
 /* 文字列 (NULL なら NULL と書く)。 */
-static void name(DWORD text) {
+static inline void name(DWORD text) {
     say(text == 0 ? " NULL" : " '");
     if (text != 0) {
         say((const char *)text);
@@ -56,7 +56,7 @@ static void name(DWORD text) {
     }
 }
 
-static void clear(void) {
+static inline void clear(void) {
     DWORD i;
     for (i = 0; i < 64; i++) {
         desc[i] = 0xCCCCCCCC;
@@ -64,7 +64,7 @@ static void clear(void) {
 }
 
 /* 答えと、`words` 語の構造体の書かれた語 (`strings` の桁の立つ語は文字列) を書く。後ろまで書かれれば MORE を付ける。 */
-static void show(const char *what, DWORD result, DWORD words, DWORD strings) {
+static inline void show(const char *what, DWORD result, DWORD words, DWORD strings) {
     DWORD i;
     say(what);
     hex(result);
@@ -79,7 +79,7 @@ static void show(const char *what, DWORD result, DWORD words, DWORD strings) {
     say(desc[words] == 0xCCCCCCCC ? "\r\n" : " MORE\r\n");
 }
 
-static void show_type(void *type, DWORD depth) {
+static inline void show_type(void *type, DWORD depth) {
     DWORD members, i, result;
     clear();
     result = CALL1(type, 0, desc);
@@ -109,7 +109,7 @@ static void show_type(void *type, DWORD depth) {
     }
 }
 
-static void show_variable(void *variable, void *buffer) {
+static inline void show_variable(void *variable, void *buffer) {
     DWORD i, bytes, start, result;
     clear();
     result = CALL1(variable, 0, desc);
@@ -135,7 +135,7 @@ static void show_variable(void *variable, void *buffer) {
     show_type((void *)CALL0(variable, 1), 0);
 }
 
-static void show_parameters(void *reflection, const char *what, DWORD slot, DWORD count) {
+static inline void show_parameters(void *reflection, const char *what, DWORD slot, DWORD count) {
     DWORD i;
     for (i = 0; i <= count; i++) {
         DWORD result;
@@ -146,7 +146,7 @@ static void show_parameters(void *reflection, const char *what, DWORD slot, DWOR
     }
 }
 
-static void reflect(const char *title, const void *code, DWORD size) {
+static inline void reflect(const char *title, const void *code, DWORD size) {
     void *reflection = NULL, *same = NULL;
     DWORD result, described, buffers, resources, inputs, outputs, patches, i, k, sizes[3];
     unsigned __int64 flags;
@@ -227,15 +227,6 @@ static void reflect(const char *title, const void *code, DWORD size) {
     hex(CALL0(reflection, 2));
     hex(CALL0(reflection, 2));
     say("\r\n");
-}
-
-/* 文字の並びが同じか。 */
-static int same_text(const char *one, const char *other) {
-    while (*one != 0 && *one == *other) {
-        one++;
-        other++;
-    }
-    return *one == *other;
 }
 
 #endif

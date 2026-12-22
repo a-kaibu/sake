@@ -1040,7 +1040,7 @@ static const struct {
 };
 
 /* 名前 `wanted` の入れ物 (大きさは `size` へ)。 */
-static const void *code_of(const char *wanted, DWORD *size) {
+static inline const void *code_of(const char *wanted, DWORD *size) {
     DWORD i, k;
     for (i = 0; i < sizeof SHADERS / sizeof SHADERS[0]; i++) {
         for (k = 0; wanted[k] != 0 && wanted[k] == SHADERS[i].name[k]; k++) {

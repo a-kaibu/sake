@@ -1,0 +1,739 @@
+== vs40 0 1
+ shader 0 : 10040 'Microsoft (R) HLSL Shader Compiler 10.1' 100 4 4 5 4 3d 6 0 0 9 0 0 0 0 0 14 3 14 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 0 : '$Globals' 0 2 10 0
+   by name 1
+   variable 0 : 'loose' 0 4 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 3 1 1 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'gone' 4 4 0 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 2 1 1 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 0 : 'Frame' 0 5 c0 0
+   by name 1
+   variable 0 : 'world' 0 40 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 2 3 4 4 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'view' 40 40 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 3 3 4 4 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'small' 80 1c 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 3 3 3 2 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'wide' a0 1c 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 2 3 2 3 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'unused' bc 4 0 1 ffffffff 0 ffffffff 0
+    default 40400000
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 3 1 1 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 0 : 'Lights' 0 6 180 0
+   by name 1
+   variable 0 : 'lights' 0 f8 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 a 4 5 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+     member 'at' 1
+    type 0 : 1 3 1 3 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+     member 'power' 1
+    type 0 : 0 3 1 1 0 0 c NULL
+     sub 0 0 0 1 0 0 1 NULL
+     member 'kind' 1
+    type 0 : 0 2 1 1 0 0 10 NULL
+     sub 0 0 0 1 0 0 1 NULL
+     member 'on' 1
+    type 0 : 0 1 1 1 0 0 14 NULL
+     sub 0 0 0 1 0 0 1 NULL
+     member 'pad' 1
+    type 0 : 1 3 1 2 2 0 20 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'one' 100 38 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 a 0 5 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+     member 'at' 1
+    type 0 : 1 3 1 3 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+     member 'power' 1
+    type 0 : 0 3 1 1 0 0 c NULL
+     sub 0 0 0 1 0 0 1 NULL
+     member 'kind' 1
+    type 0 : 0 2 1 1 0 0 10 NULL
+     sub 0 0 0 1 0 0 1 NULL
+     member 'on' 1
+    type 0 : 0 1 1 1 0 0 14 NULL
+     sub 0 0 0 1 0 0 1 NULL
+     member 'pad' 1
+    type 0 : 1 3 1 2 2 0 20 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'count' 138 4 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 13 1 1 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'flag' 13c 4 2 1 ffffffff 0 ffffffff 0
+    default ffffffff
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 1 1 1 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'tint' 140 10 2 1 ffffffff 0 ffffffff 0
+    default 3f800000 40000000 40400000 40800000
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 1 3 1 4 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'pair' 150 28 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 1 2 1 2 3 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 0 : 'Packed' 0 2 20 0
+   by name 1
+   variable 0 : 'a' 10 10 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 1 3 1 4 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'b' 4 4 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 3 1 1 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 0 : '$Globals' 0 0 1 0 0 0 0
+  resource 0 : 'Frame' 0 1 1 0 0 0 0
+  resource 0 : 'Packed' 0 2 1 0 0 0 0
+  resource 0 : 'Lights' 0 3 1 1 0 0 0
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'POSITION' 0 0 0 3 707 0 0
+  input 0 : 'TEXCOORD' 1 1 0 3 303 0 0
+  input 0 : 'SV_VertexID' 0 2 6 1 101 0 0
+  input 0 : 'BLENDINDICES' 0 3 0 2 10f 0 0
+  input 0 : 'BLENDWEIGHT' 7 4 0 3 101 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Position' 0 0 1 3 f 0 0
+  output 0 : 'TEXCOORD' 0 1 0 3 c03 0 0
+  output 0 : 'FOG' 0 1 0 3 b04 0 0
+  output 0 : 'KIND' 0 2 0 1 e01 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts a 3 1 0 0 0 0 0 a000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== ps40 0 1
+ shader 0 : 40 'Microsoft (R) HLSL Shader Compiler 10.1' 100 1 b 5 3 40 5 4 0 8 6 7 1 1 1 12 2 4 4 1 0 5 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 0 : 'Table' 1 2 30 0
+   by name 1
+   variable 0 : 'rows' 0 20 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 1 3 1 4 2 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'last' 20 4 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 3 1 1 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 0 : 'smp' 3 0 1 0 0 0 0
+  resource 0 : 'cmp' 3 5 1 3 0 0 0
+  resource 0 : 'Table' 1 0 1 0 0 0 0
+  resource 0 : 'diffuse' 2 1 1 c 5 4 ffffffff
+  resource 0 : 'ints' 2 2 1 4 3 4 ffffffff
+  resource 0 : 'cube' 2 3 1 8 5 9 ffffffff
+  resource 0 : 'vol' 2 4 1 c 5 8 ffffffff
+  resource 0 : 'line1' 2 5 1 0 1 3 ffffffff
+  resource 0 : 'ms' 2 6 1 c 5 6 4
+  resource 0 : 'list' 2 7 1 0 4 1 ffffffff
+  resource 0 : 'many' 2 9 3 d 5 4 ffffffff
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'SV_Position' 0 0 1 3 30f 0 0
+  input 0 : 'TEXCOORD' 0 1 0 3 303 0 0
+  input 0 : 'NORMAL' 0 2 0 3 707 0 0
+  input 0 : 'KIND' 0 3 0 2 101 0 0
+  input 0 : 'SV_IsFrontFace' 0 4 9 1 101 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Target' 0 0 40 3 f 0 0
+  output 0 : 'SV_Target' 2 2 40 3 f 0 0
+  output 0 : 'SV_Depth' 0 ffffffff 41 3 e01 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 2 2 5 0 0 0 0 0 a000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== gs40 0 1
+ shader 0 : 20040 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 2 3 10 1 0 0 5 0 0 0 0 0 0 2 0 1 1 0 0 1 2 5 7 7 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'SV_Position' 0 0 1 3 f0f 0 0
+  input 0 : 'SV_PrimitiveID' 0 ffffffff 7 1 101 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Position' 0 0 1 3 f 0 0
+  output 0 : 'TEXCOORD' 0 1 0 3 c03 0 0
+  output 0 : 'SV_RenderTargetArrayIndex' 0 2 4 1 e01 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 1 0 0 0 7 0 0 0 a000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== vs41 0 1
+ shader 0 : 10041 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 2 1 3 1 0 0 3 0 0 0 0 0 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'POSITION' 0 0 0 3 f0f 0 0
+  input 0 : 'SV_InstanceID' 0 1 8 1 101 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Position' 0 0 1 3 f 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 0 0 1 0 0 0 0 0 a100 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== ps41 0 1
+ shader 0 : 41 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 2 2 1 4 2 0 0 3 0 0 0 0 0 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 0 : 's' 3 0 1 0 0 0 0
+  resource 0 : 't' 2 0 1 c 5 4 ffffffff
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'A' 0 0 0 3 303 0 0
+  input 0 : 'SV_SampleIndex' 0 1 a 1 101 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Target' 0 0 40 3 f 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 0 0 1 0 0 1 0 0 a100 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== cs40 0 1
+ shader 0 : 50040 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 2 0 0 4 2 0 0 1 0 1 0 0 0 0 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 0 : 'q' 7 0 1 0 6 1 0
+  resource 0 : 'o' 8 0 1 0 6 1 0
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 0 0 0 0 0 0 0 0 a000 20 8 4 1 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== vs91 0 1
+ shader 0 : 10040 'Microsoft (R) HLSL Shader Compiler 10.1' 100 1 1 2 2 6 0 0 0 4 0 0 0 0 0 4 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 0 : '$Globals' 0 1 40 0
+   by name 1
+   variable 0 : 'm' 0 40 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 3 3 4 4 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 0 : '$Globals' 0 0 1 0 0 0 0
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'POSITION' 0 0 0 3 f0f 0 0
+  input 0 : 'TEXCOORD' 0 1 0 3 303 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Position' 0 0 1 3 f 0 0
+  output 0 : 'TEXCOORD' 0 1 0 3 c03 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 1 0 0 0 0 0 0 0 9100 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== ps93 0 1
+ shader 0 : 40 'Microsoft (R) HLSL Shader Compiler 10.1' 100 1 3 2 1 3 1 0 0 2 1 0 0 0 0 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 0 : '$Globals' 0 1 10 0
+   by name 1
+   variable 0 : 'k' 0 10 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 1 3 1 4 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 0 : 's' 3 0 1 0 0 0 0
+  resource 0 : 't' 2 0 1 c 5 4 ffffffff
+  resource 0 : '$Globals' 0 0 1 0 0 0 0
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'SV_Position' 0 0 1 3 f 0 0
+  input 0 : 'TEXCOORD' 0 1 0 3 303 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Target' 0 0 40 3 f 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 0 0 0 0 0 0 0 0 9300 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== ps50 0 1
+ shader 0 : 50 'Microsoft (R) HLSL Shader Compiler 10.1' 100 5 9 2 2 26 3 0 0 5 0 1 0 0 0 a 0 1 5 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 3
+  buffer 0 : '$ThisPointer' 2 2 10 0
+   by name 1
+   variable 0 : 'shape' 0 1 6 0 ffffffff 0 ffffffff 0
+    of 1 0 ffffffff ffffffff
+    type 0 : 7 25 1 4 0 0 0 'Shape'
+     sub 1 0 0 1 0 0 1 NULL
+   variable 0 : 'shapes' 1 2 6 0 ffffffff 0 ffffffff 0
+    of 1 1 2 ffffffff
+    type 0 : 7 25 1 4 2 0 0 'Shape'
+     sub 1 0 0 1 0 0 1 NULL
+  buffer 0 : 'Things' 0 4 30 0
+   by name 1
+   variable 0 : 'box' 0 8 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 2 0 1 0 'Box'
+     sub 0 0 1 1 0 0 1 NULL
+     member 'size' 1
+    type 0 : 1 3 1 2 0 0 0 'float2'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'ball' 10 4 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 1 0 1 0 'Ball'
+     sub 0 0 1 1 0 0 1 NULL
+     member 'r' 1
+    type 0 : 0 3 1 1 0 0 0 'float'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'wide' 18 8 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 27 1 1 0 0 0 'double'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'both' 20 10 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 1 27 1 2 0 0 0 'double2'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 0 : 'items' 3 1 10 0
+   by name 1
+   variable 0 : '$Element' 0 10 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 4 0 2 0 'Item'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'a' 1
+    type 0 : 1 3 1 3 0 0 0 'float3'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'b' 1
+    type 0 : 0 13 1 1 0 0 c 'dword'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 0 : 'app' 3 1 4 0
+   by name 1
+   variable 0 : '$Element' 0 4 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 3 1 1 0 0 0 'float'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 0 : 'out1' 3 1 10 0
+   by name 1
+   variable 0 : '$Element' 0 10 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 4 0 2 0 'Item'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'a' 1
+    type 0 : 1 3 1 3 0 0 0 'float3'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'b' 1
+    type 0 : 0 13 1 1 0 0 c 'dword'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 0 : 'smp' 3 0 1 0 0 0 0
+  resource 0 : 'items' 5 0 1 0 6 1 10
+  resource 0 : 'tex' 2 1 1 c 5 4 ffffffff
+  resource 0 : 'img' 4 1 1 0 4 4 ffffffff
+  resource 0 : 'app' 9 2 1 0 6 1 4
+  resource 0 : 'buf' 4 3 1 c 5 1 ffffffff
+  resource 0 : 'out1' 6 4 1 1 6 1 10
+  resource 0 : 'raw' 8 5 1 0 6 1 0
+  resource 0 : 'Things' 0 0 1 0 0 0 0
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'SV_Position' 0 0 1 3 f0f 0 0
+  input 0 : 'TEXCOORD' 0 1 0 3 303 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Target' 0 0 40 3 f 0 0
+  output 0 : 'SV_Coverage' 0 ffffffff 42 1 e01 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 6 0 3 0 0 1 3 0 b000 0 0 0 0 1 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== cs50 0 1
+ shader 0 : 50050 'Microsoft (R) HLSL Shader Compiler 10.1' 100 3 4 0 0 15 1 0 0 3 0 1 0 0 0 0 2 3 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 1 3 2
+  buffer 0 : 'C' 0 2 20 0
+   by name 1
+   variable 0 : 'n' 0 4 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 13 1 1 0 0 0 'dword'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'part' 10 4 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 36 1 1 0 0 0 'min16float'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 0 : 'eat' 3 1 4 0
+   by name 1
+   variable 0 : '$Element' 0 4 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 13 1 1 0 0 0 'dword'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 0 : 'ps' 3 1 18 0
+   by name 1
+   variable 0 : '$Element' 0 18 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 6 0 2 0 'P'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'a' 1
+    type 0 : 1 3 1 4 0 0 0 'float4'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'b' 1
+    type 0 : 0 2 1 1 2 0 10 'int'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 0 : 'eat' a 0 1 0 6 1 4
+  resource 0 : 'ps' b 1 1 1 6 1 18
+  resource 0 : 'vol' 4 2 1 c 5 8 ffffffff
+  resource 0 : 'C' 0 0 1 0 0 0 0
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 2 0 1 0 0 0 0 0 b000 1e 2 3 5 10 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== hs50 0 1
+ shader 0 : 30050 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 1 1 12 1 0 0 4 0 0 0 0 0 3 0 0 7 0 0 0 0 0 0 0 b 5 0 3 4 3 2 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'POSITION' 0 0 0 3 707 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'POSITION' 0 0 0 3 807 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 0 : 'SV_TessFactor' 0 0 d 3 e01 0 0
+  patch 0 : 'MIDDLE' 0 0 0 3 10e 0 0
+  patch 0 : 'SV_TessFactor' 1 1 d 3 e01 0 0
+  patch 0 : 'SV_TessFactor' 2 2 d 3 e01 0 0
+  patch 0 : 'SV_InsideTessFactor' 0 3 e 3 e01 0 0
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 7 0 1 0 b 0 0 0 b000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== ds50 0 1
+ shader 0 : 40050 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 1 1 4 1 0 0 3 0 0 0 0 0 2 0 0 1 0 0 0 0 0 0 0 0 6 0 9 0 0 3 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'POSITION' 0 0 0 3 707 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Position' 0 0 1 3 f 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 0 : 'SV_TessFactor' 0 0 b 3 1 0 0
+  patch 0 : 'SV_TessFactor' 1 1 b 3 1 0 0
+  patch 0 : 'SV_TessFactor' 2 2 b 3 1 0 0
+  patch 0 : 'SV_TessFactor' 3 3 b 3 1 0 0
+  patch 0 : 'SV_InsideTessFactor' 0 4 c 3 1 0 0
+  patch 0 : 'SV_InsideTessFactor' 1 5 c 3 1 0 0
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 1 0 0 0 0 0 0 0 b000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== gs50 0 1
+ shader 0 : 20050 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 1 3 6 0 0 0 5 0 0 0 0 0 0 0 0 1 0 0 0 0 2 1 2 1 0 3 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'POSITION' 0 0 0 3 f0f 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'AAA' 0 0 0 3 f 0 0
+  output 0 : 'BBB' 0 0 0 3 c03 1 0
+  output 0 : 'CCC' 0 1 0 1 e01 1 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 0 0 0 0 1 0 0 0 b000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== ps51 0 1
+ shader 0 : 51 'Microsoft (R) HLSL Shader Compiler 10.1' 500 2 5 2 1 6 1 0 0 3 1 0 0 0 0 2 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
+  buffer 0 : 'k' 0 1 10 0
+   by name 1
+   variable 0 : 'k' 0 10 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 4 0 1 0 'K'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'c' 1
+    type 0 : 1 3 1 4 0 0 0 'float4'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 0 : 'M' 0 1 10 0
+   by name 1
+   variable 0 : 'z' 0 4 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 0 3 1 1 0 0 0 'float'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 0 : 's' 3 0 1 0 0 0 0
+  resource 0 : 't' 2 2 4 c 5 4 ffffffff
+  resource 0 : 'u' 4 0 1 0 3 1 ffffffff
+  resource 0 : 'M' 0 7 1 1 0 0 0
+  resource 0 : 'k' 0 1 1 0 0 0 0
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'A' 0 0 0 3 303 0 0
+  input 0 : 'I' 0 1 0 1 101 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Target' 0 0 40 3 f 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 1 0 0 0 0 0 0 0 b000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== mini 0 1
+ shader 0 : 50 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 2 1 3 1 0 0 3 0 0 0 0 0 1 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'COLOR' 0 0 0 3 f0f 0 1
+  input 0 : 'I' 0 1 0 1 101 0 5
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Target' 0 0 40 3 f 0 1
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 0 0 1 0 0 0 0 0 b000 0 0 0 0 10 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== debug 0 1
+ shader 0 : 40 'Microsoft (R) HLSL Shader Compiler 10.1' 105 1 1 1 1 8 2 0 0 2 0 0 0 0 0 1 0 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 0 : '$Globals' 0 1 10 0
+   by name 1
+   variable 0 : 'k' 0 10 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 1 3 1 4 0 0 0 NULL
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 0 : '$Globals' 0 0 1 0 0 0 0
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'COLOR' 0 0 0 3 f0f 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Target' 0 0 40 3 f 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 3 0 1 0 0 0 0 0 a000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== ps90 0 1
+ shader 0 : 40 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 1 1 2 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'COLOR' 0 0 0 3 f0f 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Target' 0 0 40 3 f 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 1 0 0 0 0 0 0 0 9100 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== ps91 0 1
+ shader 0 : 40 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 1 1 2 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'COLOR' 0 0 0 3 f0f 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Target' 0 0 40 3 f 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 1 0 0 0 0 0 0 0 9100 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== vs93 0 1
+ shader 0 : 10040 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 1 1 2 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'COLOR' 0 0 0 3 f0f 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Position' 0 0 1 3 f 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 1 0 0 0 0 0 0 0 9300 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== early 0 1
+ shader 0 : 50 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 1 1 2 0 0 0 2 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'COLOR' 0 0 0 3 f0f 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Target' 0 0 40 3 f 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 1 0 0 0 0 0 0 0 b000 0 0 0 0 2 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== depth 0 1
+ shader 0 : 50 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 1 2 3 0 0 0 3 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'COLOR' 0 0 0 3 10f 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_DepthGreaterEqual' 0 ffffffff 43 3 e01 0 0
+  output 0 : 'SV_StencilRef' 0 ffffffff 45 1 e01 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 2 0 0 0 0 0 0 0 b000 0 0 0 0 200 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== empty 0 1
+ shader 0 : 10050 'Microsoft (R) HLSL Shader Compiler 10.1' 100 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 0 0 0 0 0 0 0 0 b000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== kin 0 1
+ shader 0 : 50 'Microsoft (R) HLSL Shader Compiler 10.1' 100 4 6 1 1 35 3 0 0 2 2 0 0 0 0 21 0 0 7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 0 : '$ThisPointer' 2 4 10 0
+   by name 1
+   variable 0 : 'one' 0 1 6 0 ffffffff 0 ffffffff 0
+    of 1 0 ffffffff ffffffff
+    type 0 : 7 25 1 4 0 0 0 'One'
+     sub 1 0 0 1 0 0 1 NULL
+   variable 0 : 'two' 4 1 6 0 ffffffff 0 ffffffff 0
+    of 1 4 ffffffff ffffffff
+    type 0 : 7 25 1 4 0 0 0 'Two'
+     sub 1 0 0 1 0 0 1 NULL
+   variable 0 : 'many' 1 3 6 0 ffffffff 0 ffffffff 0
+    of 1 1 2 3
+    type 0 : 7 25 1 4 3 0 0 'One'
+     sub 1 0 0 1 0 0 1 NULL
+   variable 0 : 'more' 5 2 6 0 ffffffff 0 ffffffff 0
+    of 1 5 6 ffffffff
+    type 0 : 7 25 1 4 2 0 0 'Two'
+     sub 1 0 0 1 0 0 1 NULL
+  buffer 0 : 'K' 0 9 100 0
+   by name 1
+   variable 0 : 'base' 0 4 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 1 0 1 0 'Base'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'b' 1
+    type 0 : 0 3 1 1 0 0 0 'float'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'mid' 10 8 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 2 0 2 0 'Mid'
+     sub 0 1 1 1 0 0 1 NULL
+     member '$super' 1
+    type 0 : 5 0 1 1 0 1 0 'Base'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'b' 1
+    type 0 : 0 3 1 1 0 0 0 'float'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'm' 1
+    type 0 : 0 3 1 1 0 0 4 'float'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'leaf' 20 c 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 3 0 2 0 'Leaf'
+     sub 0 1 1 1 0 0 1 NULL
+     member '$super' 1
+    type 0 : 5 0 1 2 0 2 0 'Mid'
+     sub 0 1 1 1 0 0 1 NULL
+     member '$super' 1
+    type 0 : 5 0 1 1 0 1 0 'Base'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'b' 1
+    type 0 : 0 3 1 1 0 0 0 'float'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'm' 1
+    type 0 : 0 3 1 1 0 0 4 'float'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'l' 1
+    type 0 : 0 3 1 1 0 0 8 'float'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'again' 30 c 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 3 0 2 0 'Leaf'
+     sub 0 1 1 1 0 0 1 NULL
+     member '$super' 1
+    type 0 : 5 0 1 2 0 2 0 'Mid'
+     sub 0 1 1 1 0 0 1 NULL
+     member '$super' 1
+    type 0 : 5 0 1 1 0 1 0 'Base'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'b' 1
+    type 0 : 0 3 1 1 0 0 0 'float'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'm' 1
+    type 0 : 0 3 1 1 0 0 4 'float'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'l' 1
+    type 0 : 0 3 1 1 0 0 8 'float'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'mids' 40 18 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 2 2 2 0 'Mid'
+     sub 0 1 1 1 0 0 1 NULL
+     member '$super' 1
+    type 0 : 5 0 1 1 0 1 0 'Base'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'b' 1
+    type 0 : 0 3 1 1 0 0 0 'float'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'm' 1
+    type 0 : 0 3 1 1 0 0 4 'float'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'v' 60 10 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 1 3 1 4 0 0 0 'float4'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'w' 70 10 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 1 3 1 4 0 0 0 'float4'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'p' 80 40 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 3 3 4 4 0 0 0 'float4x4'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'q' c0 40 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 2 3 4 4 0 0 0 'float4x4'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 0 : 'Z' 0 2 30 0
+   by name 1
+   variable 0 : 'odd' 0 1c 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 5 0 1 7 0 2 0 '<unnamed>'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'v' 1
+    type 0 : 1 3 1 4 0 0 0 'float4'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'inner' 1
+    type 0 : 5 0 1 3 0 2 10 'Leaf'
+     sub 0 1 1 1 0 0 1 NULL
+     member '$super' 1
+    type 0 : 5 0 1 2 0 2 0 'Mid'
+     sub 0 1 1 1 0 0 1 NULL
+     member '$super' 1
+    type 0 : 5 0 1 1 0 1 0 'Base'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'b' 1
+    type 0 : 0 3 1 1 0 0 0 'float'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'm' 1
+    type 0 : 0 3 1 1 0 0 4 'float'
+     sub 0 0 0 1 0 0 1 NULL
+     member 'l' 1
+    type 0 : 0 3 1 1 0 0 8 'float'
+     sub 0 0 0 1 0 0 1 NULL
+   variable 0 : 'last' 20 10 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 1 3 1 4 0 0 0 'float4'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 0 : 'Same' 0 1 10 0
+   by name 1
+   variable 0 : 'tex_1' 0 10 2 0 ffffffff 0 ffffffff 0
+    of 1 ffffffff ffffffff ffffffff
+    type 0 : 1 3 1 4 0 0 0 'float4'
+     sub 0 0 0 1 0 0 1 NULL
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 0 : 'smp' 3 0 1 0 0 0 0
+  resource 0 : 'tex[1]' 2 1 1 c 5 4 ffffffff
+  resource 0 : 'tex[2]' 2 2 1 c 5 4 ffffffff
+  resource 0 : 'K' 0 0 1 0 0 0 0
+  resource 0 : 'Z' 0 1 1 0 0 0 0
+  resource 0 : 'Same' 0 2 1 0 0 0 0
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'COLOR' 0 0 0 3 f0f 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Target' 0 0 40 3 f 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 8 0 0 0 0 0 7 0 b000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+== ps20 8876086c 0
+== lib50 80070057 0

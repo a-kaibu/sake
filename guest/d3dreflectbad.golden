@@ -1,0 +1,99 @@
+IUnknown 80070057 4d2 kept
+11 of 43 80070057 4d2 kept
+11 of 42 80070057 4d2 kept
+11 of 47 0 4d2 made 0
+12 0 4d2 made 0
+10 80070057 4d2 kept
+101 80070057 4d2 kept
+zero 80070057 4d2 kept
+ bind12 0 : 's' 3 0 1 0 0 0 0 1 0
+ bind12 0 : 't' 2 2 4 c 5 4 ffffffff 3 0
+ bind12 0 : 'u' 4 0 1 0 3 1 ffffffff 0 0
+ bind12 0 : 'M' 0 7 1 1 0 0 0 0 0
+ bind12 0 : 'k' 0 1 1 0 0 0 0 2 1
+ bind12 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+ desc12 0 : 51 'Microsoft (R) HLSL Shader Compiler 10.1' 500 2 5 2 1 6 1 0 0 3 1 0 0 0 0 2 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
+ query IUnknown 0 same
+ query 11 of 43 80004002 null
+ query 11 of 42 80004002 null
+ query 11 of 47 0 same
+ query 12 0 same
+ query 10 80004002 null
+ query 101 80004002 null
+ query zero 80004002 null
+null out 80004005 4d2 kept
+null out bad iid 80070057 4d2 kept
+null data 8876086c 4d2 kept
+null data bad iid 8876086c 4d2 kept
+size 0 8876086c 4d2 kept
+size 0 bad iid 8876086c 4d2 kept
+size less 8876086c 4d2 kept
+size more 8876086c 4d2 kept
+flipped 80004005 4d2 kept
+flipped bad iid 80004005 4d2 kept
+not dxbc 8876086c 4d2 kept
+ps20 8876086c 4d2 kept
+lib50 80070057 4d2 kept
+## no RDEF and STAT
+== no RDEF and STAT 0 1
+ shader 0 : 10040 NULL 0 0 0 5 4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'POSITION' 0 0 0 3 707 0 0
+  input 0 : 'TEXCOORD' 1 1 0 3 303 0 0
+  input 0 : 'SV_VertexID' 0 2 6 1 101 0 0
+  input 0 : 'BLENDINDICES' 0 3 0 2 10f 0 0
+  input 0 : 'BLENDWEIGHT' 7 4 0 3 101 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Position' 0 0 1 3 f 0 0
+  output 0 : 'TEXCOORD' 0 1 0 3 c03 0 0
+  output 0 : 'FOG' 0 1 0 3 b04 0 0
+  output 0 : 'KIND' 0 2 0 1 e01 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 0 0 0 0 0 0 - 0 a000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+## no RDEF and STAT
+== no RDEF and STAT 0 1
+ shader 0 : 20050 NULL 0 0 0 1 3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'POSITION' 0 0 0 3 f0f 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'AAA' 0 0 0 3 f 0 0
+  output 0 : 'BBB' 0 0 0 3 c03 1 0
+  output 0 : 'CCC' 0 1 0 1 e01 1 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 0 0 0 0 0 0 - 0 b000 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+## no RDEF and STAT
+== no RDEF and STAT 0 1
+ shader 0 : 50050 NULL 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 0 0 0 0 0 0 - 0 b000 1e 2 3 5 10 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+## no RDEF and STAT
+== no RDEF and STAT 0 1
+ shader 0 : 10040 NULL 0 0 0 2 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  buffer 80004005 : cccccccc cccccccc cccccccc cccccccc cccccccc
+  resource 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc
+  input 0 : 'POSITION' 0 0 0 3 f0f 0 0
+  input 0 : 'TEXCOORD' 0 1 0 3 303 0 0
+  input 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  output 0 : 'SV_Position' 0 0 1 3 f 0 0
+  output 0 : 'TEXCOORD' 0 1 0 3 c03 0 0
+  output 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+  patch 80070057 : cccccccc cccccccc cccccccc cccccccc cccccccc cccc cccccccc cccccccc
+ counts 0 0 0 0 0 0 - 0 9100 0 0 0 0 0 0
+ absent 80004005 80004005 80004005 80070057 80004005
+ refs 0 1 3 2 1 0
+## only ISGN
+== only ISGN 80070057 0
