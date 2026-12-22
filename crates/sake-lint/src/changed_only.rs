@@ -8,6 +8,7 @@
 //! - 変更の起点 (`CHECK_BASE`) を読む検査のジョブは、その前に scripts/ci/check-base.sh で起点を決める。PR と push の他の run
 //!   では空で、検査は空なら全てを走らせる。
 //! - 途中結果を引き継ぐジョブは、戻した後に `build_cache.py fresh` で時刻を直し、全てを走らせる run だけが一から作って残す。
+//! - Windows のジョブの Python は、どの段でも UTF-8 で書く (既定の 1252 では、選んだ数を日本語で出す行で落ちる)。
 //! - 毎朝の run (nightly.yml) は ci.yml を全件で走らせ、試験と証明の表を作り直し、どれが落ちても Issue にする。
 //! - 選び方の自己試験 (test_affected.py・test_build_cache.py) を CI が走らせる。
 //! - Windows でだけ作られる製品のコードは sake-host-native にだけ置く: sake の実ホストを Windows で動かすのは、この crate
@@ -50,6 +51,9 @@ const NIGHTLY_LINES: [(&str, &str); 6] = [
 const EVERYTHING: &str = "    *) base=\"\" ;;\n";
 /// Windows でだけ作られる製品のコードを置ける所。
 const WINDOWS_HOME: &str = "crates/sake-host-native/";
+
+/// Windows のジョブの全ての段の Python の文字コード。
+const UTF8: &str = "      PYTHONUTF8: \"1\"\n";
 
 /// ジョブの本文 (`  名前:` から次のジョブまで)。
 fn job<'a>(text: &'a str, name: &str) -> &'a str {
@@ -106,6 +110,9 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
             report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・残す (keep、全てを走らせる run だけ) の順でない"));
         }
     }
+    if !job(ci, "windows").split_once("    steps:\n").is_some_and(|(settings, _)| settings.contains(UTF8)) {
+        report.add(CI, 1, "Windows のジョブの全ての段の Python を UTF-8 にしない (PYTHONUTF8、既定の 1252 は日本語の行で落ちる)");
+    }
     if !ci.contains(SELF_TESTS) {
         report.add(CI, 1, "CI が検査の選び方の自己試験を走らせていない");
     }
@@ -138,7 +145,7 @@ fn in_job(repo: &mut Repo, name: &str, from: &str, to: &str) {
 pub(crate) const RULE: Rule = Rule {
     id: "changed-only",
     kind: crate::Kind::Structure,
-    about: "PR と main の push は変えた所に関わる検査だけを走らせ (scripts/ci/affected.py)、main の全ての検査は毎朝走らせる: ジョブは scope の答えで走って scope の失敗は run の失敗になり、選ぶ検査は変更の起点を決めてから走り、途中結果は時刻を直してから使って全てを走らせる run だけが残し、毎朝の run は全件を走らせて選ぶための表を作り直し、落ちれば Issue にする。選び方の自己試験を CI が走らせ、Windows でだけ作られる製品のコードは sake-host-native にだけ置く",
+    about: "PR と main の push は変えた所に関わる検査だけを走らせ (scripts/ci/affected.py)、main の全ての検査は毎朝走らせる: ジョブは scope の答えで走って scope の失敗は run の失敗になり、選ぶ検査は変更の起点を決めてから走り、途中結果は時刻を直してから使って全てを走らせる run だけが残し、毎朝の run は全件を走らせて選ぶための表を作り直し、落ちれば Issue にする。選び方の自己試験を CI が走らせ、Windows のジョブの Python は UTF-8 で書き、Windows でだけ作られる製品のコードは sake-host-native にだけ置く",
     check: changed_only,
     breaks: &[
         |repo| repo.edit(CI, |text| text.replace(ANSWER, "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" | tee jobs.txt\n")),
@@ -152,6 +159,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| in_job(repo, "lint", " -B scripts/ci/build_cache.py fresh", " --version"),
         |repo| in_job(repo, "windows", "        if: env.CHECK_BASE != ''\n", ""),
         |repo| in_job(repo, "test", "\"!cancelled() && env.CHECK_BASE == ''\"", "\"!cancelled()\""),
+        |repo| in_job(repo, "windows", UTF8, ""),
         |repo| repo.edit(CI, |text| text.replace(SELF_TESTS, "        run: true\n")),
         |repo| repo.edit(CHECK_BASE, |text| text.replace(EVERYTHING, "    *) base=\"HEAD^\" ;;\n")),
         |repo| repo.edit(NIGHTLY, |text| text.replace(MORNING, "    - cron: \"0 18 * * 1-6\"\n")),

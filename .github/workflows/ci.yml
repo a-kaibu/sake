@@ -446,6 +446,8 @@ jobs:
     timeout-minutes: 30
     env:
       SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+      # 既定の Windows の Python は標準出力を 1252 で書き、日本語の行で落ちる。
+      PYTHONUTF8: "1"
     defaults:
       run:
         shell: bash
