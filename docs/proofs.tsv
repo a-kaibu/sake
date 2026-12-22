@@ -118,6 +118,7 @@ f80_log_and_exp_never_panic	1	全ての 80 ビットの値と方向での FYL2X�
 f80_mul_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
 f80_scale_never_panics	1	全ての 80 ビットの値の組と丸めの方向での FSCALE。±0 でずらした正規化数はそのまま。値は実機の比較
 f80_sqrt_never_panics	1	全ての 80 ビットの値、全ての精度と丸めの方向。整数の平方根は任意の値に置き換える (値は TestFloat の比較と isqrt_is_the_floor_root)
+fields_do_not_carry	7	6 バイトの全ての内容、全ての位置・番地・書き方、足し込むかどうか
 fields_never_pass_the_end	8	6 バイトまでの全てのバイト列と全ての位置
 file_attribute_bits_of_files	1	一時ファイルかの両方
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。

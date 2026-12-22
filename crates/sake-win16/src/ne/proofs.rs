@@ -4,6 +4,17 @@ use super::relocations::chain;
 use super::resources::span;
 use super::{MAX_SEGMENTS, SegmentNumber, Source, full, sector_at};
 
+impl kani::Arbitrary for Source {
+    fn any() -> Source {
+        match kani::any::<u8>() % 4 {
+            0 => Source::LowByte,
+            1 => Source::Segment,
+            2 => Source::Far,
+            _ => Source::Offset,
+        }
+    }
+}
+
 /// 作れた番号は、どの数の表でも表の中を指す。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -54,12 +65,7 @@ fn resource_spans_stay_in_the_file() {
 #[kani::unwind(6)]
 fn sites_never_overlap() {
     let contents: [u8; 5] = kani::any();
-    let source = match kani::any::<u8>() % 4 {
-        0 => Source::LowByte,
-        1 => Source::Segment,
-        2 => Source::Far,
-        _ => Source::Offset,
-    };
+    let source: Source = kani::any();
     let width = source.width();
     let mut taken = [false; 5];
     if let Ok(sites) = chain(&contents, &mut taken, kani::any(), source) {
