@@ -15,8 +15,8 @@ use crate::win::abi::{self, Guest};
 use crate::win::ctx::Ctx;
 use crate::guest::Va;
 use crate::win::user32::User;
-use super::api::{name, window_or_fail};
-use super::{Hwnd, class_key};
+use super::api::window_or_fail;
+use super::{Encoding, Hwnd, class_key};
 use crate::end::End;
 use crate::win::api::{Api, At, TRUE, api, unsupported};
 use crate::win::kernel32::atoms::{Named, read_atom_name};
@@ -24,11 +24,12 @@ use crate::win::error::WinError;
 use crate::win::{Reply, access_violation};
 
 /// プロパティと登録したメッセージ。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(User32, "SetPropA", set_prop_a),
     api!(User32, "GetPropA", get_prop_a),
     api!(User32, "RemovePropA", remove_prop_a),
     api!(User32, "RegisterWindowMessageA", register_window_message_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "RegisterWindowMessageW", register_window_message_w),
     api!(User32, "RegisterClipboardFormatA", register_clipboard_format_a),
     api!(User32, "RegisterClipboardFormatW", register_clipboard_format_w),
 ];
@@ -215,6 +216,23 @@ pub(crate) fn release_props(atoms: &mut crate::win::kernel32::atoms::Atoms, prop
     }
 }
 
+/// user32 の表 (クラスと登録したメッセージの番号) の次の番号と、その次に覚える値。`next` は覚えた値 (0 はまだ一つも取っていない)。
+///
+/// # 契約
+/// - 前: `next` は 0 か [`super::FIRST_ATOM`] 以上 @caller
+/// - 拒む: 0xFFFF まで取り終えれば `None` @kani(user_next_atom)
+/// - 後: 最初は [`super::FIRST_ATOM`]、次からは前の番号の次。覚える値はその番号の次 @kani(user_next_atom) @test(sake::guests msgwide::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (あふれは `None`)
+#[flux_rs::spec(fn(u16) -> Option<(u16, u16)>)]
+pub(super) const fn next_atom(next: u16) -> Option<(u16, u16)> {
+    let atom = if next == 0 { super::FIRST_ATOM } else { next };
+    match atom.checked_add(1) {
+        Some(following) => Some((atom, following)),
+        None => None,
+    }
+}
+
 /// RegisterWindowMessageA。
 ///
 /// # 契約
@@ -227,7 +245,22 @@ pub(crate) fn release_props(atoms: &mut crate::win::kernel32::atoms::Atoms, prop
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn register_window_message_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
-    register_name("RegisterWindowMessageA", ctx, at, text)
+    register_name("RegisterWindowMessageA", Encoding::Ansi, ctx, at, text)
+}
+
+/// RegisterWindowMessageW。
+///
+/// # 契約
+/// - 拒む: [`register_name`] の拒むもの
+/// - 後: 名前の表は RegisterWindowMessageA と同じで、同じ名前には同じ番号。空の名前は最後のエラーを変えずに 0 @test(sake::guests msgwide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn register_window_message_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    register_name("RegisterWindowMessageW", Encoding::Wide, ctx, at, text)
 }
 
 /// RegisterClipboardFormatA。実機 (guest/delphiapp.golden) では RegisterWindowMessageA と同じ表で、同じ名前には同じ番号、
@@ -243,10 +276,10 @@ fn register_window_message_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Re
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn register_clipboard_format_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
-    register_name("RegisterClipboardFormatA", ctx, at, text)
+    register_name("RegisterClipboardFormatA", Encoding::Ansi, ctx, at, text)
 }
 
-/// RegisterWindowMessageA と RegisterClipboardFormatA の共通の登録。
+/// RegisterWindowMessageA・RegisterWindowMessageW・RegisterClipboardFormatA の共通の登録。
 ///
 /// # 契約
 /// - 拒む: MAKEINTATOM、256 バイトを超えるか ASCII でない名前、クラスと同じ名前なら `End`。番号が尽きれば `Limit`
@@ -255,9 +288,9 @@ fn register_clipboard_format_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> 
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&str, &mut Ctx<User>, At, u32) -> Result<Reply, End>)]
-fn register_name(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, text: u32) -> Result<Reply, End> {
-    let text = match name(ctx, api, text)? {
+#[flux_rs::spec(fn(&str, Encoding, &mut Ctx<User>, At, u32) -> Result<Reply, End>)]
+fn register_name(api: &'static str, encoding: Encoding, ctx: &mut Ctx<'_, '_, User>, _at: At, text: u32) -> Result<Reply, End> {
+    let text = match super::class::class_name(ctx, api, encoding, text)? {
         Ok(Ok(text)) => text,
         Ok(Err(_)) => return Err(unsupported(api, User32Case::IntAtomName)),
         Err(reply) => return Ok(reply),

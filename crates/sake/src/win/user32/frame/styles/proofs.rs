@@ -13,7 +13,8 @@ fn user_visible_popup_measured() {
 }
 
 /// ポップアップの様式は、枠の無いものと、題名の欄・システムメニュー・最小化のボタンに最大化のボタンと大きさを変える枠を
-/// 足したものだけを受け、題名の欄があれば WS_EX_WINDOWEDGE、大きさを変える枠があるときだけ WM_GETMINMAXINFO を送る。
+/// 足したものだけを受け、題名の欄があれば WS_EX_WINDOWEDGE、大きさを変える枠があるときだけ WM_GETMINMAXINFO を送る。渡せる拡張の
+/// 様式は 0 と、題名の欄・システムメニュー・最小化のボタンだけのポップアップの WS_EX_APPWINDOW で、渡したまま残る。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_popup_frame() {
@@ -28,6 +29,9 @@ fn user_popup_frame() {
         Some(_) => panic!("測っていない拡張の様式"),
         None => assert!(body != 0 && body & !(0x0001_0000 | 0x0004_0000) != 0x00C0_0000 | 0x0008_0000 | 0x0002_0000),
     }
+    let ex_style: u32 = kani::any();
+    let measured = ex_style == 0 || (ex_style == 0x0004_0000 && body == 0x00C0_0000 | 0x0008_0000 | 0x0002_0000);
+    assert_eq!(crate::win::user32::frame::popup_ex(style, ex_style), measured.then_some(ex_style));
 }
 
 /// 重なるウィンドウの様式は、様式 0 か WS_DLGFRAME だけなら題名の欄 (WS_CAPTION) を足し、題名の欄のある測った様式はそのまま、他は受けない。
