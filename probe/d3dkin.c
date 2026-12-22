@@ -2,7 +2,7 @@
 #define SHADERS_ONLY
 #include "d3drefl.c"
 static const DWORD OF12[4] = {0x5A58797D, 0x478DA72C, 0xC6EFA28B, 0x8EE8EFB0};
-static void *types[96];
+static void *types[200];
 static DWORD count;
 static DWORD find(DWORD type) {
     DWORD i;
@@ -14,7 +14,7 @@ static void gather(DWORD type) {
     DWORD i, members;
     put(" t");
     hex(find(type) == 0xFFFFFFFF ? count : find(type));
-    if (find(type) != 0xFFFFFFFF || count == 96) {
+    if (find(type) != 0xFFFFFFFF || count == 200) {
         return;
     }
     types[count++] = (void *)type;
@@ -27,6 +27,10 @@ static void gather(DWORD type) {
         gather(CALL1(type, 1, i));
     }
     put(")");
+    if (CALL0(type, 5) != 0) { put(" sub"); gather(CALL0(type, 5)); }
+    if (CALL0(type, 6) != 0) { put(" base"); gather(CALL0(type, 6)); }
+    members = CALL0(type, 7);
+    for (i = 0; i < members; i++) { put(" face"); gather(CALL1(type, 8, i)); }
 }
 static void answer(DWORD result) {
     if (result < 2) {
@@ -112,7 +116,6 @@ static void kinds(const char *title) {
             hex(face == 0 ? 0xF0F0 : face == notype ? 0xEEEE : find(face));
         }
         put(" past"); hex(CALL1(t, 1, 99) == notype); hex(CALL1(t, 2, "none") == notype); name(CALL1(t, 3, 99));
-        put(" null"); hex(CALL1(t, 4, 0)); hex(CALL1(t, 9, 0)); hex(CALL1(t, 10, 0));
         put(" none"); hex(CALL1(t, 4, notype)); hex(CALL1(t, 9, notype)); hex(CALL1(t, 10, notype));
         put("\r\n   equal "); for (k = 0; k < count; k++) answer(CALL1(t, 4, types[k]));
         put("\r\n   is    "); for (k = 0; k < count; k++) answer(CALL1(t, 9, types[k]));
