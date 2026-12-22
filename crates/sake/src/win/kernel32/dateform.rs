@@ -40,8 +40,8 @@ pub static APIS: [Api; 4] = [
 
 /// LOCALE_USE_CP_ACP (地域のコードページの代わりに既定の ANSI コードページを使う)。
 const USE_DEFAULT_CODE_PAGE: u32 = 0x4000_0000;
-/// 書式の長さの上限と、A 版が最後のエラーを変え始める長さ (終わりの 0 を含まない単位の数)。
-const FORMAT_LIMIT: usize = 256;
+/// 書式と答えの長さの上限と、A 版が最後のエラーを変え始める長さ (終わりの 0 を含まない単位の数)。
+const TEXT_LIMIT: usize = 256;
 const HEAP_ANSWER: usize = 128;
 /// 地域の番号の予約のビット。
 const RESERVED_LOCALE: u32 = 0xFFF0_0000;
@@ -214,7 +214,7 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
         Err(reply) => return Ok(reply),
     };
     let length = pattern.as_ref().map_or(0, Vec::len);
-    if length >= FORMAT_LIMIT {
+    if length >= TEXT_LIMIT {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let [year, month, _, day, hour, minute, second, milliseconds] = fields;
@@ -234,6 +234,9 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
             time.render(&pattern.unwrap_or_else(|| language.time_format()), language, twenty_four, omit)
         }
     };
+    if text.len() >= TEXT_LIMIT {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
     let first_eras = eras && !ctx.dll().eras_read;
     ctx.dll_mut().eras_read |= eras;
     if first_eras || (chars == Chars::Ansi && text.len() >= HEAP_ANSWER) {

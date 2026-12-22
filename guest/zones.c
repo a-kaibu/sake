@@ -170,7 +170,7 @@ static void keyed(void) {
     static const char *const KEYS[] = {
         "UTC+13", "UTC+12", "Central Pacific Standard Time", "E. Australia Standard Time", "AUS Central Standard Time", "Tokyo Standard Time", "Singapore Standard Time", "SE Asia Standard Time", "Myanmar Standard Time", "Nepal Standard Time",
         "India Standard Time", "West Asia Standard Time", "Afghanistan Standard Time", "Arabian Standard Time", "Arab Standard Time", "South Africa Standard Time", "W. Central Africa Standard Time", "UTC", "Cape Verde Standard Time", "UTC-02",
-        "SA Eastern Standard Time", "SA Western Standard Time", "SA Pacific Standard Time", "US Mountain Standard Time", "Hawaiian Standard Time", "tokyo STANDARD time",
+        "SA Eastern Standard Time", "SA Western Standard Time", "SA Pacific Standard Time", "US Mountain Standard Time", "Hawaiian Standard Time", "tokyo STANDARD time", "Tokyo Standard Time", "Tokyo Standard Time", "TOKYO Standard Time", "UTC+13",
     };
     static const WORD16 YEARS[] = {2026, 1990, 0, 60000};
     static DYNAMIC dynamic;

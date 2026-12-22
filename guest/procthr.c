@@ -43,6 +43,7 @@ IMPORT DWORD WINAPI GetThreadErrorMode(void);
 IMPORT BOOL WINAPI SetThreadErrorMode(DWORD mode, DWORD *old);
 IMPORT BOOL WINAPI GetProcessTimes(HANDLE process, TIMES *created, TIMES *exited, TIMES *kernel, TIMES *user);
 IMPORT BOOL WINAPI GetThreadTimes(HANDLE thread, TIMES *created, TIMES *exited, TIMES *kernel, TIMES *user);
+IMPORT void WINAPI GetSystemTimePreciseAsFileTime(unsigned long long *time);
 IMPORT BOOL WINAPI GetSystemTimes(TIMES *idle, TIMES *kernel, TIMES *user);
 IMPORT BOOL WINAPI SetThreadStackGuarantee(DWORD *bytes);
 IMPORT void WINAPI GetCurrentThreadStackLimits(DWORD *low, DWORD *high);
@@ -502,7 +503,8 @@ static void ended(void) {
     WaitForSingleObject(thread, 0xFFFFFFFFu);
     SetLastError(MARK);
     answer(" times", (DWORD)GetThreadTimes(thread, &created, &exited, &kernel, &user));
-    GetSystemTimeAsFileTime((unsigned long long *)&now);
+    /* 終わった時刻は刻みより細かいので、同じ細かさの今と比べる。 */
+    GetSystemTimePreciseAsFileTime((unsigned long long *)&now);
     put_value(" exited_after_created", later(&exited, &created));
     put_value(" now_after_exited", later(&now, &exited));
     GetProcessTimes(GetCurrentProcess(), &process, &exited, &kernel, &user);

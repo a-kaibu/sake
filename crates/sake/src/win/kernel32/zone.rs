@@ -343,7 +343,7 @@ fn get_dynamic_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u
 ///
 /// # 契約
 /// - 拒む: [`FIXED_ZONES`] に無い、空でない鍵の名前は `Unsupported`。読み書きできなければアクセス違反の返事
-/// - 後: NULL の地域はホストの時差、鍵の名前の地域はその時差の決まりを書いて TRUE (夏時間の無い地域なので年によらない)。空の鍵の名前は出力に触れず ERROR_FILE_NOT_FOUND で FALSE @test(sake::guests zones::the_default_host_matches_windows)
+/// - 後: NULL の地域はホストの時差、鍵の名前の地域はその時差の決まりを書いて TRUE (夏時間の無い地域なので年によらない。前に渡した鍵の名前と違えば読み直し、最後のエラーを 0 にする)。空の鍵の名前は出力に触れず ERROR_FILE_NOT_FOUND で FALSE @test(sake::guests zones::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -362,7 +362,12 @@ fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, z
         if key.is_empty() {
             return ctx.fail(WinError::FILE_NOT_FOUND, FALSE);
         }
-        named_bias(&key).ok_or_else(|| unsupported("GetTimeZoneInformationForYear", Kernel32Case::UnnamedTimeZone))?
+        let bias = named_bias(&key).ok_or_else(|| unsupported("GetTimeZoneInformationForYear", Kernel32Case::UnnamedTimeZone))?;
+        if ctx.dll().last_zone != key {
+            ctx.dll_mut().last_zone = key;
+            ctx.set_last_error(WinError::SUCCESS)?;
+        }
+        bias
     };
     Ok(ctx.write_or_raise(Va::new(out), &plain_info(bias))?.err().unwrap_or(Reply::Return(TRUE)))
 }

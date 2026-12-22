@@ -125,6 +125,8 @@ pub struct Kernel32 {
     pub(in crate::win) eras_read: bool,
     /// 時差の決まりを渡した変換が成功した (初めての成功は最後のエラーを 0 にする)。
     pub(in crate::win) zones_used: bool,
+    /// GetTimeZoneInformationForYear が最後に読んだ鍵の名前 (同じ名前は読み直さない)。
+    pub(in crate::win) last_zone: Vec<u16>,
     /// 実行ファイルのパスとコマンド行。
     pub(in crate::win) process_text: process::Process,
     /// 環境変数。
@@ -181,6 +183,7 @@ impl Kernel32 {
             missing_languages: message::MissingLanguages::default(),
             eras_read: false,
             zones_used: false,
+            last_zone: Vec::new(),
             process_text: process::Process::default(),
             environment: environ::Environment::default(),
             console: console::Console::default(),

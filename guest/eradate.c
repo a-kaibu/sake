@@ -307,6 +307,32 @@ static void first_years(void) {
     }
 }
 
+/* 答えの長さの上限: 書式は 256 単位より短く、曜日の名前で答えが 256 単位の前後になる。 */
+static void widest(void) {
+    static char pattern[300];
+    static WCHAR wide_pattern[300];
+    static char room[600];
+    static WCHAR wide_room[600];
+    DWORD count;
+    DWORD k;
+    for (count = 243; count < 252; count++) {
+        for (k = 0; k < count + 4; k++) {
+            pattern[k] = k < count ? 'x' : 'd';
+            wide_pattern[k] = (unsigned char)pattern[k];
+        }
+        pattern[count + 4] = 0;
+        wide_pattern[count + 4] = 0;
+        put_value("widest", count);
+        SetLastError(MARK);
+        put_value(" a", (DWORD)GetDateFormatA(0x0409, 0, &MOMENTS[17], pattern, room, 600));
+        put_value(" error", GetLastError());
+        SetLastError(MARK);
+        put_value(" w", (DWORD)GetDateFormatW(0x0409, 0, &MOMENTS[17], wide_pattern, wide_room, 600));
+        put_value(" error", GetLastError());
+        put("\r\n");
+    }
+}
+
 /* 書式の中の ASCII でない文字。A 版は地域のコードページ (1252・932) のバイト、W 版は番号。 */
 static void foreign(void) {
     static const WCHAR WIDE[] = {'y', 0x5E74, 'M', 0x6708, 0xD840, 0xDC0B, 0xD800, 'd', 0x200E, 0xFF59, 0x0130, 0};
@@ -383,6 +409,7 @@ void entry(void) {
     no_room();
     foreign();
     lengths();
+    widest();
     separators();
     first_years();
     put("eradate: end\r\n");

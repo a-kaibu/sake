@@ -74,6 +74,7 @@ static void ids(void) {
     static const DWORD LOCALES[] = {
         0x0409, 0x0411, 0x007F, 0x0400, 0x0800, 0, 0x0009, 0x0011, 0x0809, 0x0407, 0x0007, 0x0804, 0x0404, 0x0004, 0x7C04, 0x0412, 0x10411, 0x40411, 0x10407, 0x0C00, 0x1000, 0x1400, 0x0401, 0x0C0A, 0x040A, 0x1009, 0x2009, 0x0C04,
         0x1004, 0x1404, 0xFFFF, 0x0003, 0x00FF, 0x3C09, 0x20409, 0x100409, 0x80000409u, 0xFFFFFFFFu, 0x0416, 0x0816, 0x0419, 0x040C, 0x0410, 0x042A, 0x041E,
+        0x0060, 0x0460, 0x0084, 0x0484, 0x008C, 0x2000, 0x2400, 0x4C00, 0x5000, 0x0092, 0x1007F,
     };
     static const char *const NAMES[] = {
         "en-US", "EN-us", "ja-JP", "ja", "en", "", "de", "de-DE", "de-DE_phoneb", "ja-JP_radstr", "zh-Hans", "zh-Hant", "zh-CHS", "zh-CN", "zh-TW", "ko-KR", "xx-YY", "xx", "en-", "en_US", "-US", "en-US-x", "qps-ploc", "en-DE",
@@ -127,6 +128,26 @@ static void ids(void) {
         answer(" bad_and_size", (DWORD)LCIDToLocaleName(0xFFFF, wide, size, 0));
         SetLastError(MARK);
         answer(" bad_flags", (DWORD)LCIDToLocaleName(0x0409, wide, size, 1));
+        put("\r\n");
+    }
+}
+
+/* 表に無い名前の形: 0x1000 (形は正しい) か ERROR_INVALID_PARAMETER か。 */
+static void forms(void) {
+    static const char *const NAMES[] = {
+        "ab", "abc", "abcd", "abcde", "abcdef", "abcdefg", "abcdefgh", "qq-a", "qq-ab", "qq-abc", "qq-abcd", "qq-abcde", "qq-abcdefgh", "qq-abcdefghi", "12", "1a", "a1", "123", "12-AB", "1-AB", "a-AB", "qq-1", "qq-12", "qq-123",
+        "qq-1234", "qq-12345", "qq-12345678", "qq-AB-CD", "qq--AB", "qq-AB-", "qq_", "_", "-", "--", "qq-A B", "qq-\xE9", "qq.AB", "qq+AB", "zh-CHT", "zh-chs", "zh_CHS", "qq-CHS", "en-CHS", "zh-ABC", "zh-HANS", "zh-Hans-CN", "sr-SP-Cyrl", "qq-AB-abcdefghi",
+        "qq-AB-abcdefgh", "!x-sys-default-locale2", "!X-SYS-DEFAULT-LOCALE", "!en", "qq-AB_abcdef", "qq-AB_abcdefg", "qq_AB_posix", "C", "POSIX", "x", "x-", "x-a", "i-klingon", "en-u-co-phonebk", "de-DE-u-co-phonebk", "de-DE-phoneb", "de_DE_phoneb",
+        "de-DE_PHONEB", "ja_JP", "JA", "en-US_", "en-US-", "a-b", "a-", "-a", "ab-c-", "abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abc",
+        "abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcd", "root", "und", "und-JP", "art-x-a", "en-GB-oed", "ab-abc-abc", "ab-Abcd-AB", "ab-AB-1abc", "ab-AB-abcd", "ab-a-ab", "ab-x-a",
+    };
+    DWORD i;
+    for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
+        put("locale_form [");
+        put(NAMES[i]);
+        put("]");
+        SetLastError(MARK);
+        answer(" lcid", LocaleNameToLCID(widened(NAMES[i]), 0));
         put("\r\n");
     }
 }
@@ -230,6 +251,44 @@ static void legal(void) {
         answer(" null", (DWORD)CheckNameLegalDOS8Dot3A("abcdefgh.txt", NULL, i, NULL, &good));
         put("\r\n");
     }
+    /* 誤りの重なり: 名前か答えの番地が NULL で、入れ物が短いか NULL。 */
+    for (i = 0; i < 4; i++) {
+        char oem[16];
+        BOOL good = 0x5A;
+        put_value("legal wrong", i);
+        SetLastError(MARK);
+        answer(" short", (DWORD)CheckNameLegalDOS8Dot3A((i & 1) == 0 ? "a|b" : NULL, oem, 5, NULL, (i & 2) == 0 ? &good : NULL));
+        SetLastError(MARK);
+        answer(" null", (DWORD)CheckNameLegalDOS8Dot3W((i & 1) == 0 ? L"a|b" : NULL, NULL, 5, NULL, (i & 2) == 0 ? &good : NULL));
+        put("\r\n");
+    }
+    /* 一つの単位の名前の、OEM の大文字のバイト。使えない単位は 0。全て使えない 16 単位の行は書かない。 */
+    for (i = 0; i < 0x10000; i += 16) {
+        unsigned char bytes[16];
+        DWORD k;
+        BOOL any = FALSE;
+        for (k = 0; k < 16; k++) {
+            WCHAR name[2] = {0, 0};
+            char oem[16];
+            BOOL good = FALSE;
+            name[0] = (WCHAR)(i + k);
+            CheckNameLegalDOS8Dot3W(name, oem, 13, NULL, &good);
+            bytes[k] = good ? (unsigned char)oem[0] : 0;
+            any = any || bytes[k] != 0;
+        }
+        if (any) {
+            put_value("legal units", i);
+            put(" oem=");
+            for (k = 0; k < 16; k++) {
+                static const char DIGITS[] = "0123456789abcdef";
+                char text[3] = {0, 0, 0};
+                text[0] = DIGITS[bytes[k] >> 4];
+                text[1] = DIGITS[bytes[k] & 15];
+                put(text);
+            }
+            put("\r\n");
+        }
+    }
     SetLastError(MARK);
     answer("legal null_name", (DWORD)CheckNameLegalDOS8Dot3A(NULL, NULL, 0, NULL, (BOOL *)(void *)wide));
     SetLastError(MARK);
@@ -241,6 +300,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("localeids: start\r\n");
     ids();
+    forms();
     compares();
     legal();
     SetLastError(MARK);

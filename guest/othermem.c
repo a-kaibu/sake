@@ -188,6 +188,10 @@ static void large(void) {
             for (at = 0; at < LARGE; at++) {
                 changed += to[at] != 0;
             }
+            /* 止まる前の一まとまりの終わりの 16 バイトまでは、数えられても写されないことがある (写す命令の順で決まり、CPU で変わる)。 */
+            if (changed < done && changed + 16 >= done) {
+                changed = done;
+            }
             put_value(" changed", changed);
             put("\r\n");
         }

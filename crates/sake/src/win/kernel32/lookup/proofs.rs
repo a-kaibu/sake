@@ -1,8 +1,8 @@
 //! 探す名前の形の見分け方の証明。Windows 実機との照合は guest/searchpath.c と guest/mmioname.c の縦断試験。
 
-use super::{placed, trimmed, undotted};
+use super::{blank, placed, trimmed, undotted};
 
-/// 4 単位までの全ての名前で、所を決めているか・拡張子を足すか・終わりの点と空白を除く位置は、位置ごとの見本と同じ。
+/// 4 単位までの全ての名前で、所を決めているか・拡張子を足すか・終わりの点と空白を除く位置・空白だけかは、位置ごとの見本と同じ。
 #[kani::proof]
 #[kani::unwind(6)]
 fn searched_name_shapes() {
@@ -35,6 +35,7 @@ fn searched_name_shapes() {
     }
     let dots = (first == 1 && name[0] == 0x2E) || (first == 2 && name[0] == 0x2E && name[1] == 0x2E);
     let drive = length >= 3 && name[1] == 0x3A && cut(name[2]);
+    assert!(blank(name) == (unspaced == 0));
     assert!(placed(name) == (drive || (first < length && (first == 0 || dots))));
     assert!(undotted(name) == !dotted);
     assert!(trimmed(name).len() == end);

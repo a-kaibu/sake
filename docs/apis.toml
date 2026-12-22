@@ -10911,7 +10911,7 @@ verified = ["procthr.golden: boost"]
 module = "kernel32"
 name = "SetThreadAffinityMask"
 contract = "動いているスレッド (止めて作ったもの・自分の疑似ハンドルを含む) に、プロセスのマスク 0xF の中の 0 でないマスクを与えると、前のマスク (始めは 0xF) を返して覚え、最後のエラーを変えない。0 か外のビットを含むマスクは 0 と ERROR_INVALID_PARAMETER で、マスクを変えない。無いハンドルは 0 と ERROR_INVALID_HANDLE。望みの CPU がマスクから外れれば、測った順でマスクの中の CPU へ移す。sake のスレッドの進め方はマスクで変わらない。"
-unsupported = ["Kernel32Case::EndedThread", "Kernel32Case::MaskForNonThread", "Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryKeyHandle"]
+unsupported = ["Kernel32Case::EndedThread", "Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["affinity.golden: pin.first, pin.again, pin.zero, pin.outside, pin.after_refused, pin.pseudo, pin.pseudo.again, pin.invalid, worker.wait", "idealproc.golden: affinity.0, affinity.8, affinity.6", "idealmove.golden: (全ての行)"]
 
 [[api]]

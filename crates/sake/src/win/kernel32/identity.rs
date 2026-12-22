@@ -72,7 +72,7 @@ pub(super) const fn numbered(id: u32) -> u32 {
 ///
 /// # 契約
 /// - 拒む: THREAD_ALL_ACCESS の外の権利と、他のプロセスのスレッドの番号は `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: 自分のプロセスの記録のあるスレッドの番号 (下位 2 ビットは見ない) なら、求めた権利のハンドルを返し、最後のエラーを変えない。他の番号は ERROR_INVALID_PARAMETER で NULL @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 後: 自分のプロセスの記録のあるスレッドの番号 (下位 2 ビットは見ない) なら、求めた権利のハンドルを返し、最後のエラーを変えない。権利が 0 なら ERROR_ACCESS_DENIED、他の番号は ERROR_INVALID_PARAMETER で NULL @test(sake::guests procthr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを作る途中で止まる
 ///
@@ -82,6 +82,9 @@ fn open_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u3
     const API: &str = "OpenThread";
     if access & !ThreadRef::ALL_ACCESS != 0 {
         return Err(unsupported(API, Kernel32Case::RightsBeyondAllAccess));
+    }
+    if access == 0 {
+        return ctx.fail(WinError::ACCESS_DENIED, 0);
     }
     let id = numbered(id);
     if ctx.core().records.exit(id).is_none() {

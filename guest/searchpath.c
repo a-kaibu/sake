@@ -251,7 +251,7 @@ static void search(LPCSTR places, LPCSTR name, LPCSTR extension, DWORD size) {
     put(" a:");
     show(result, error);
     put(" part=");
-    put(part == (char *)0x55555555u ? "kept" : part == NULL ? "null" : part >= text_a && part < text_a + ROOM ? part : "outside");
+    put_path(part == (char *)0x55555555u ? "kept" : part == NULL ? "null" : part >= text_a && part < text_a + ROOM ? part : "outside");
     fill();
     SetLastError(MARK);
     result = SearchPathW(widened(wide_one, places), widened(wide_two, name), widened(wide_three, extension), size, text_w, &part_w);
@@ -260,7 +260,7 @@ static void search(LPCSTR places, LPCSTR name, LPCSTR extension, DWORD size) {
     put(" w:");
     show(result, error);
     put(" part=");
-    put(part_w == (WCHAR *)0x55555555u ? "kept" : part_w == NULL ? "null" : part_w >= text_w && part_w < text_w + ROOM ? text_a + (part_w - text_w) : "outside");
+    put_path(part_w == (WCHAR *)0x55555555u ? "kept" : part_w == NULL ? "null" : part_w >= text_w && part_w < text_w + ROOM ? text_a + (part_w - text_w) : "outside");
     put("\r\n");
 }
 

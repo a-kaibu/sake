@@ -8,8 +8,8 @@
 //! - 所の並びの中の空の所は現在のディレクトリ。並びが空ならどこも探さない。使えない名前と DOS のデバイスの名前の所は飛ばす。DOS のデバイスの名前は見つからない。
 //! - 拡張子は、名前の最後の部分に点が無いときだけ足す。名前の終わりの点と空白は捨て、所の終わりは点一つだけを捨てる (空白で終わる所には何も無い)。
 //! - 見つけた名前は、探した所と書いた名前の綴りのまま繋ぐ (記憶域の綴りに直さない)。
-//! - W 版は、見つからないか入れ物が足りなければ名前の部分の番地を NULL にする。足りない入れ物には空の名前を書き、所を渡さずに
-//!   見つからないときも書く。A 版はどちらの出力にも触らない。
+//! - W 版は、見つからないか入れ物が足りなければ名前の部分の番地を NULL にする。足りない入れ物には空の名前を書き、既定の並びを
+//!   探して見つからないときも書く。A 版はどちらの出力にも触らない。
 
 #[cfg(kani)]
 mod proofs;
@@ -55,6 +55,17 @@ fn placed(name: &[u16]) -> bool {
     let cut = |at: usize| name.get(at).is_some_and(|unit| separator(*unit));
     let dots = name.iter().take_while(|unit| **unit == DOT).count();
     (name.get(1) == Some(&COLON) && cut(2)) || (dots <= 2 && cut(dots))
+}
+
+/// 名前 `name` に空白の他の文字が無いか。
+///
+/// # 契約
+/// - 後: 空か、全ての単位が空白なら真 @test(blank_names_are_refused) @kani(searched_name_shapes)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u16]) -> bool)]
+fn blank(name: &[u16]) -> bool {
+    name.iter().all(|unit| *unit == SPACE)
 }
 
 /// 名前 `name` の最後の部分に点が無いか (拡張子を足すか)。
@@ -302,7 +313,7 @@ struct Search {
 ///
 /// # 契約
 /// - 拒む: [`read_units`] と [`locate`] の拒むもの、答えの文字がコードページに無ければ `Unsupported`
-/// - 後: 名前が NULL か空なら 0 と ERROR_INVALID_PARAMETER、見つからなければ 0 と ERROR_FILE_NOT_FOUND。見つかれば、入れ物に収まるなら名前と終わりの 0 を書いて名前の部分の番地を `part` に書き長さを返し、収まらなければ終わりの 0 を含めた長さを返す (最後のエラーは変えない)。W 版の失敗と不足は `part` を NULL にし、不足 (大きさ 0 を除く) と既定の並びでの失敗は空の名前を書く @test(sake::guests searchpath::the_default_host_matches_windows)
+/// - 後: 名前が NULL か、空か、空白だけなら 0 と ERROR_INVALID_PARAMETER、見つからなければ 0 と ERROR_FILE_NOT_FOUND。見つかれば、入れ物に収まるなら名前と終わりの 0 を書いて名前の部分の番地を `part` に書き長さを返し、収まらなければ終わりの 0 を含めた長さを返す (最後のエラーは変えない)。W 版の失敗と不足は `part` を NULL にし、不足 (大きさ 0 を除く) と既定の並びを探した失敗は空の名前を書く @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -315,7 +326,7 @@ fn search_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     }
     let code_page = ctx.core().code_page;
     let name = match read_units(ctx, api, chars, code_page, search.name)? {
-        Ok(Some(name)) if !name.is_empty() => name,
+        Ok(Some(name)) if !blank(&name) => name,
         Ok(Some(_) | None) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
         Err(reply) => return Ok(reply),
     };
@@ -329,7 +340,7 @@ fn search_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     };
     let buffer = Va::new(search.buffer);
     let Some(found) = locate(ctx, api, places.as_deref(), &name, &extension)? else {
-        if wide && places.is_none() && name.get(1) != Some(&COLON) && search.size != 0 && let Err(reply) = ctx.write_or_raise(buffer, &[0; 2])? {
+        if wide && places.is_none() && name.get(1) != Some(&COLON) && !placed(&name) && search.size != 0 && let Err(reply) = ctx.write_or_raise(buffer, &[0; 2])? {
             return Ok(reply);
         }
         return ctx.fail(WinError::FILE_NOT_FOUND, 0);
@@ -485,7 +496,7 @@ fn need_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) ->
 
 #[cfg(test)]
 mod tests {
-    use super::{place_dir, placed, trimmed, undotted};
+    use super::{blank, place_dir, placed, trimmed, undotted};
 
     fn units(text: &str) -> Vec<u16> {
         text.encode_utf16().collect()
@@ -498,6 +509,13 @@ mod tests {
         }
         for name in ["a", "a\\b", ".a", "..a\\b", "", ".", "..", "...\\a", "c:a"] {
             assert!(!placed(&units(name)), "{name:?}");
+        }
+    }
+
+    #[test]
+    fn blank_names_are_refused() {
+        for (name, empty) in [("", true), (" ", true), ("   ", true), (" a", false), (".", false), ("\t", false)] {
+            assert_eq!(blank(&units(name)), empty, "{name:?}");
         }
     }
 
