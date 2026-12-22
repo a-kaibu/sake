@@ -64,17 +64,22 @@ pub(in crate::win) fn open(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, target:
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: ウィンドウの面が絵の画素 (絵の大きさはウィンドウのクライアントの大きさ) で、画面に見えていればホストへ見せた @test(sake::guests mcivideo::the_default_host_matches_windows)
+/// - 後: 画面に見えていれば、いちばん上の親の面の中のウィンドウの所が絵の画素 (絵の大きさはウィンドウのクライアントの大きさ) で、ホストへ見せた。見えなければ何もしない @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(in crate::win) fn show(ctx: &mut Ctx<'_, '_, User>, screen: Hwnd, picture: &Rc<Frame>) -> Result<(), End> {
     let (user, _, env) = ctx.parts();
-    let window = user.windows.get_mut(&screen).ok_or(state("映すウィンドウが無い"))?;
-    window.surface = picture.bgrx().into_flattened();
-    window.drawn = true;
-    if super::family::shown(user, screen) {
-        super::paint::present(user, env, screen);
+    if user.window(screen.0).is_none() {
+        return Err(state("映すウィンドウが無い"));
     }
+    if !super::family::shown(user, screen) {
+        return Ok(());
+    }
+    user.draw(screen, |pixels| {
+        *pixels = picture.bgrx().into_flattened();
+        Ok::<(), End>(())
+    }).ok_or(state("映すウィンドウの親が無い"))??;
+    super::paint::present(user, env, screen);
     Ok(())
 }
 
