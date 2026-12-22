@@ -1432,6 +1432,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "olebmp"
+about = "24 ビットと 32 ビットの BMP を、大きさと fRunmode の引数ごとに OleLoadPicture で読み、消したビットマップの絵を放すゲスト (`guest/olebmp.c`、体験版 4907)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dibcaps"
 about = "ビットマップを選んだメモリ DC の GetDeviceCapsを確かめるゲスト (`guest/dibcaps.c`)。"
 golden = true
@@ -3143,6 +3149,21 @@ golden = true
 [[guest]]
 name = "d3d9perf"
 about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダーの検査 (Direct3DShaderValidatorCreate9) のゲスト (`guest/d3d9perf.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9rule"
+about = "シェーダーの検査 (Direct3DShaderValidatorCreate9) に、vs_2_0 の繰り返し・ps_1_1・ps_2_0 の決まりに合う列と合わない列を渡すゲスト (`guest/d3d9rule.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9make"
+about = "CreateVertexShader・CreatePixelShader の答えと、作ったシェーダーの GetFunction・GetDevice のゲスト (`guest/d3d9make.c`、体験版 4907)。"
+golden = true
+
+[[guest]]
+name = "d3d9flip"
+about = "裏の面が二つと三つの装置の Present のゲスト (`guest/d3d9flip.c`、体験版 4907)。"
 golden = true
 
 [[guest]]
