@@ -67,6 +67,8 @@ static void null_source(void) {
     void *font = (void *)MARK;
     result("null source", SLOT(fallback, 3, MAPFN)(fallback, NULL, 0, 1, NULL, NULL, 400, 0, 5, &covered, &font, &scale));
 }
+static void past_end(void) { mapped(S_PLAIN, COUNT(S_PLAIN), 6, 1, collection, GOTHIC, 400); }
+static void over_end(void) { mapped(S_PLAIN, COUNT(S_PLAIN), 5, 9, collection, GOTHIC, 400); }
 static void maps(void) {
     static const WCHAR *const FAMILIES[] = {GOTHIC, ABSENT, EMPTY, NULL};
     DWORD i;
@@ -84,10 +86,10 @@ static void maps(void) {
     mapped(S_PLAIN, COUNT(S_PLAIN), 0, 2, NULL, GOTHIC, 700);
     mapped(S_THAI, COUNT(S_THAI), 1, 2, NULL, GOTHIC, 700);
     mapped(S_PLAIN, COUNT(S_PLAIN), 0, 0, NULL, GOTHIC, 400);
-    mapped(S_PLAIN, COUNT(S_PLAIN), 6, 1, NULL, GOTHIC, 400);
-    mapped(S_PLAIN, COUNT(S_PLAIN), 5, 9, NULL, GOTHIC, 400);
-    mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, NULL, GOTHIC, 0);
-    mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, NULL, GOTHIC, 1000);
+    guarded("past end", past_end);
+    guarded("over end", over_end);
+    mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, GOTHIC, 0);
+    mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, GOTHIC, 1000);
     guarded("null source", null_source);
 }
 static void colors(void) {
