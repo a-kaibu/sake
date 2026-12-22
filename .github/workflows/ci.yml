@@ -6,7 +6,7 @@ on:
   pull_request:
     # closed: 閉じた (マージした) PR の run を、同じ concurrency の組で取り消すためだけに受ける。全てのジョブは
     # closed では動かない (sake-lint の ci-queue)。
-    # 下書きの PR では早い検査 (lint・clippy・test・windows) だけを走らせ、重いジョブは飛ばす。GitHub は下書きをマージできないので、
+    # 下書きの PR では、手元で確かめられない Windows の照合だけを走らせ、他は飛ばす。GitHub は下書きをマージできないので、
     # マージの前には必ず ready_for_review の run が全てのジョブを走らせる (下書きかは scope が今の PR に問う)。下書きのまま全てを走らせるには workflow_dispatch。
     types: [opened, synchronize, reopened, ready_for_review, closed]
   # 手で起動した run と、毎朝の run (nightly.yml) は、変更によらず全てを走らせる。
@@ -34,7 +34,7 @@ env:
 
 jobs:
   scope:
-    # この変更で要るジョブ (scripts/ci/affected.py)。lint と test はいつも始め、中で変えた所だけを選ぶ。
+    # この変更で要るジョブ (scripts/ci/affected.py)。lint と test は、下書きの PR のほかはいつも始め、中で変えた所だけを選ぶ。
     name: scope
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
@@ -45,6 +45,7 @@ jobs:
       pull-requests: read
     outputs:
       ready: ${{ steps.ready.outputs.ready }}
+      checked: ${{ steps.ready.outputs.checked }}
       windows: ${{ steps.jobs.outputs.windows }}
       trials: ${{ steps.jobs.outputs.trials }}
       cross: ${{ steps.jobs.outputs.cross }}
@@ -57,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,7 +83,8 @@ jobs:
 
   lint:
     name: lint
-    if: github.event.action != 'closed'
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:
@@ -92,7 +94,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # 複数コミットの push でも変更前の API 台帳と比較する。
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -143,7 +145,8 @@ jobs:
   clippy:
     # リンターとは作るものが重ならない (検査だけの .rmeta) ので、並べて走らせる。
     name: clippy
-    if: github.event.action != 'closed'
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:
@@ -152,7 +155,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -196,7 +199,8 @@ jobs:
     # リンター以外の全ての試験。一つのジョブで一度だけビルドする: 四つに分けていたときは、どの分割も同じ crate を作り直して
     # 時間の半分をビルドに使い、枠を四つ塞いでいた。
     name: test
-    if: github.event.action != 'closed'
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -205,7 +209,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -439,7 +443,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -509,7 +513,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -558,7 +562,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}

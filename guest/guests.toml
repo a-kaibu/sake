@@ -4594,3 +4594,8 @@ name = "restyle"
 about = "見えるウィンドウの様式から WS_VISIBLE を外して隠し、置き直して見せ直すゲスト (`guest/restyle.c`、体験版 9e38)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "pool"
+about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.c`): QueueUserWorkItem、タイマーの列、待ちの登録 (RegisterWaitForSingleObject) の、動くスレッド・引数・消し方・最後のエラー。"
+golden = true
