@@ -89,6 +89,17 @@ class Trimmed(unittest.TestCase):
             left = {path.relative_to(build).as_posix() for path in build.rglob("*") if path.is_file()}
             self.assertEqual(files - left, {"1/out/abort-1", "2/out/sake-2.exe"})
 
+    def test_other_targets_are_kept_only_where_they_are_shipped(self):
+        for host, wanted in ((False, {"wasm32-unknown-unknown", "release", "debug"}), (True, {"debug"})):
+            with self.subTest(host=host), tempfile.TemporaryDirectory() as scratch:
+                root = Path(scratch)
+                (root / "crates").mkdir()
+                for name in ("wasm32-unknown-unknown/release", "release", "debug"):
+                    (root / "target" / name / "build/sake").mkdir(parents=True)
+                    (root / "target" / name / "build/sake/made").write_text("12345", encoding="utf-8")
+                self.assertEqual(build_cache.trim(root, host=host), 10 if host else 0)
+                self.assertEqual({path.name for path in (root / "target").iterdir()}, wanted)
+
     def test_only_the_newest_copy_of_each_compilation_is_kept(self):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)

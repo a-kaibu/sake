@@ -13774,6 +13774,13 @@ verified = ["fonts.golden: krkr, krkr.again, height.0, height.16.width.7, width.
 
 [[api]]
 module = "gdi32"
+name = "CreateFontIndirectExW"
+contract = "ENUMLOGFONTEXDVW の LOGFONTW から CreateFontIndirectW と同じフォントを作る。全体の名前・形・文字集合の名前と、16 までの軸の値は答えを変えない。軸の数が 16 を超えれば最後のエラーを変えずに NULL。読めなければ access violation。"
+unsupported = ["Gdi32Case::NegativeLength", "Gdi32Case::WideNameNotInAnsi", "Gdi32Case::WideNameOver32AnsiBytes"]
+verified = ["fontexw.golden: made, type, face, metrics, deleted"]
+
+[[api]]
+module = "gdi32"
 name = "CreateFontIndirectW"
 contract = "LOGFONTW の名前の前の 28 バイトを値を確かめずにそのまま覚え、名前 (最初の NUL まで) を既定の ANSI コードページのバイトにして多くても 32 バイトを覚えた新しいフォントのハンドルを返す (GetObjectA は 32 バイトちょうどの名前を NUL 無しで返す)。NULL は最後のエラーを変えずに NULL。読めなければ access violation。"
 unsupported = ["Gdi32Case::WideNameNotInAnsi", "Gdi32Case::WideNameOver32AnsiBytes"]
@@ -13946,6 +13953,13 @@ verified = ["widefont.ja-golden: enum.0x00000080, enum.0x00000088, enum.0x000000
 
 [[api]]
 module = "gdi32"
+name = "EnumFontFamiliesW"
+contract = "測った名前 (NULL・空・Arial・無い名前。大文字と小文字は区別しない) の書体を順に呼び戻し (ENUMLOGFONTW、TrueType なら NEWTEXTMETRICW・他は TEXTMETRICW、FontType、lParam) へ渡す。NULL は家族ごとに一つ。呼び戻しが 0 を返すと止めて 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1。DC でないハンドルは ERROR_INVALID_HANDLE で 0、他は最後のエラーを変えない。CI の Windows の 1252 の設定だけを測った。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadableName", "Gdi32Case::NameWithoutNul", "Gdi32Case::UnmeasuredCharsetAndName"]
+verified = ["fontfamw.golden: all, all.font, empty, arial, arial.font, missing, upper, stop.first, stop.third, screen.all, answer.five, null.dc, other.dc"]
+
+[[api]]
+module = "gdi32"
 name = "EnumFontsA"
 contract = "どの名前と DC でも、同じ引数の EnumFontFamiliesA と同じ書体を同じ順に同じ引数 (FontType、LOGFONTA、TEXTMETRICA と NEWTEXTMETRICA の残り、lParam) で呼び戻しへ渡し、答え (0 で止めて 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1) も同じ。最後のエラーは変えない。932 の設定だけを日本語の Windows 11 の 808 の PC で測った (guest/fontsa.ja-golden)。 @test(sake::guests fontsa_matches_japanese_windows)"
 unsupported = [
@@ -13955,6 +13969,13 @@ unsupported = [
     "Gdi32Case::UnmeasuredCharsetAndName",
 ]
 verified = ["fontsa.ja-golden: all, screen, empty, arial, upper, missing, stop.first, stop.third, answer.five", "enumfonts.ja-golden: memory"]
+
+[[api]]
+module = "gdi32"
+name = "EnumFontsW"
+contract = "測った名前 (NULL・空・Arial・無い名前。大文字と小文字は区別しない) の書体を順に呼び戻し (ENUMLOGFONTW、TrueType なら NEWTEXTMETRICW・他は TEXTMETRICW、FontType、lParam) へ渡す。NULL は EnumFontFamiliesW の行に、可変の書体 (Cascadia) の形ごとの行を加える。呼び戻しが 0 を返すと止めて 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1。DC でないハンドルは ERROR_INVALID_HANDLE で 0、他は最後のエラーを変えない。CI の Windows の 1252 の設定だけを測った。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadableName", "Gdi32Case::NameWithoutNul", "Gdi32Case::UnmeasuredCharsetAndName"]
+verified = ["fontfamw.golden: fonts.all, fonts.all.font, fonts.arial, fonts.empty, fonts.missing, fonts.null.dc, fonts.stop.third"]
 
 [[api]]
 module = "gdi32"
@@ -13994,9 +14015,16 @@ verified = ["gdirgn.golden: extselect.or, ext:"]
 [[api]]
 module = "gdi32"
 name = "ExtTextOutA"
-contract = "選択肢つきで文字列を描いて TRUE: ETO_OPAQUE は渡した矩形を背景の色で塗り (角はどちらの順でも)、ETO_CLIPPED は文字を矩形で切る。dx の列は文字ごとのペンの進み。揃えと不透明は TextOutA と同じ。最後のエラーは変えない。"
-unsupported = ["Gdi32Case::DrawNonMemoryFont", "Gdi32Case::NonAsciiChar", "Gdi32Case::UnreadableString", "Gdi32Case::UnreadableRectangle", "Gdi32Case::UnreadableDx", "Gdi32Case::OtherTextOutOptions", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide"]
-verified = ["gdidraw.golden: e.plain, e.opaque, e.clipped, e.both, e.dx, x.extnull"]
+contract = "選択肢つきで文字列を描いて TRUE: ETO_OPAQUE は渡した矩形を背景の色で塗り (角はどちらの順でも)、ETO_CLIPPED は文字を矩形で切る (矩形が NULL ならどちらも見ない)。dx の列は文字ごとのペンの進み (SetTextCharacterExtra を足す)、ETO_PDY なら横と縦の組で、縦は上が正。負の進みで重なる文字は、ClearType の三色の濃さの和 (6 まで) を、三色の窓で作れる 115 の濃さの一番近いものへ寄せて混ぜる。揃えと不透明は TextOutA と同じ。dx の無い ETO_PDY は何もせず FALSE。最後のエラーは、空でない文字列を ETO_PDY 無しで描くと 0、他は変えない。"
+unsupported = ["Gdi32Case::DrawNonMemoryFont", "Gdi32Case::NonAsciiChar", "Gdi32Case::UnreadableString", "Gdi32Case::UnreadableRectangle", "Gdi32Case::UnreadableDx", "Gdi32Case::OtherTextOutOptions", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::SystemTextDepth", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnmeasuredWideFont", "Gdi32Case::GlyphWithoutStrike", "Gdi32Case::MissingStrikeGlyph", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph"]
+verified = ["gdidraw.golden: e.plain, e.opaque, e.clipped, e.both, e.dx, x.extnull", "textpace.golden: plain, narrow, back, final, both, rising, falling, pairs.none, pairs.none.empty, one, right, center.bottom, right.pairs, center.pairs, center, center.left, current, current.pairs, current.right.pairs, extra, extra.steps, extra.pairs, less, less.steps, least, least.steps, lesser", "textpaceb.golden: plain, narrow, back, final, both, rising, falling, center, center.left, less, least"]
+
+[[api]]
+module = "gdi32"
+name = "ExtTextOutW"
+contract = "UTF-16 の文字列かグリフの番号 (ETO_GLYPH_INDEX) を選択肢つきで描いて TRUE。ETO_OPAQUE は渡した矩形を背景の色で塗り (角はどちらの順でも)、ETO_CLIPPED は文字を矩形で切る (矩形が NULL ならどちらも見ない)。dx の列は文字ごとのペンの進み (SetTextCharacterExtra を足す)、ETO_PDY なら横と縦の組で、縦は上が正。負の進みで重なる文字は、ClearType の三色の濃さの和 (6 まで) を、三色の窓で作れる 115 の濃さの一番近いものへ寄せて混ぜる。揃えと不透明は TextOutW と同じ。dx の無い ETO_PDY と、NULL の数のある文字列は、何もせず FALSE。DC でないハンドルは ERROR_INVALID_HANDLE で FALSE。最後のエラーは、空でない文字列を ETO_GLYPH_INDEX・ETO_IGNORELANGUAGE・ETO_PDY のどれも無く描くと 0、他は変えない。"
+unsupported = ["Gdi32Case::NegativeLength", "Gdi32Case::DrawNonMemoryFont", "Gdi32Case::UnreadableString", "Gdi32Case::UnreadableRectangle", "Gdi32Case::UnreadableDx", "Gdi32Case::OtherTextOutOptions", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::SystemTextDepth", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnmeasuredWideFont", "Gdi32Case::GlyphWithoutStrike", "Gdi32Case::MissingStrikeGlyph", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph"]
+verified = ["textoutw.golden: plain, opaque, clipped, both, turned, rect.unused, steps, steps.opaque, pairs, opaque.empty, opaque.null, opaque.no.rect, clipped.no.rect, empty, null, null.counted, 0x00000400 option, 0x00001000 option, glyphs, glyphs.both, glyphs.beyond, center.baseline, current, current.steps, current.right, extra, extra.steps, transparent, transparent.both", "textoutg.golden: plain, opaque, clipped, both, steps, pairs, glyphs, glyphs.both, center.baseline, extra, transparent", "textoutp.golden: plain, opaque, clipped, both, steps, pairs, glyphs, glyphs.both, glyphs.beyond, center.baseline, extra, transparent", "textpace.golden: narrow.w, falling.w", "textpaceb.golden: narrow.w, falling.w"]
 
 [[api]]
 module = "gdi32"
@@ -14099,23 +14127,86 @@ verified = ["dcstate.golden: brushorg.get.first, brushorg.get"]
 [[api]]
 module = "gdi32"
 name = "GetCharABCWidthsA"
-contract = "first から last までの ABC (前の隙間 0・幅・後の隙間 0) を ABC の列に書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ReversedRange", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::GlyphWithoutOutline"]
-verified = ["gditext.golden: abc.AB, abc.null"]
+contract = "first から last までの文字の前の隙間・字の幅・後ろの隙間 (三つの和が送り幅)を書いて TRUE (最後のエラーは変えない)。A の範囲は両端の上のバイトが同じで、SHIFTJIS_CHARSET でなければ 0xFF まで。上のバイトが 932 の先のバイトなら 2 バイトの字、他は下のバイトだけの字で、字の無い番号は U+30FB。受け取れない範囲は ERROR_INVALID_PARAMETER で FALSE。DC でないハンドルは FALSE で、範囲によって ERROR_INVALID_PARAMETER か ERROR_INVALID_HANDLE。面に無い字は、メモリのフォントなら 0 番のグリフの値で、機械のフォントなら別のフォントの字を使うので止める。"
+unsupported = ["Gdi32Case::GlyphWithoutOutline", "Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide"]
+verified = ["gditext.golden: abc.AB, abc.null", "textwide.golden: 0x00000041 0x00000045 abc.a, 0x00000020 0x00000020 abc.a, 0x00000045 0x00000041 abc.a"]
+
+[[api]]
+module = "gdi32"
+name = "GetCharABCWidthsFloatA"
+contract = "first から last までの文字の前の隙間・字の幅・後ろの隙間 (三つの和が送り幅) (ABCFLOAT)を書いて TRUE (最後のエラーは変えない)。A の範囲は両端の上のバイトが同じで、SHIFTJIS_CHARSET でなければ 0xFF まで。上のバイトが 932 の先のバイトなら 2 バイトの字、他は下のバイトだけの字で、字の無い番号は U+30FB。受け取れない範囲は ERROR_INVALID_PARAMETER で FALSE。DC でないハンドルは FALSE で、範囲によって ERROR_INVALID_PARAMETER か ERROR_INVALID_HANDLE。面に無い字は、メモリのフォントなら 0 番のグリフの値で、機械のフォントなら別のフォントの字を使うので止める。"
+unsupported = ["Gdi32Case::GlyphWithoutOutline", "Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide"]
+verified = ["textwide.golden: 0x00000041 0x00000045 abcf.a, 0x00000020 0x00000020 abcf.a, 0x00000045 0x00000041 abcf.a"]
 
 [[api]]
 module = "gdi32"
 name = "GetCharABCWidthsFloatW"
 contract = "一つの文字の前の隙間・字の幅・後ろの隙間を ABCFLOAT に書いて TRUE。平滑化しない 8 ビットの DIB では、命令で升目へ合わせた輪郭の両端に一番近い画素の境 (半分は輪郭の外の側) から測る。最後のエラーは変えない。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::UnmeasuredWideFont"]
-verified = ["widefont.ja-golden: latin.abc, kanji.abc, kana.abc"]
+unsupported = ["Gdi32Case::GlyphWithoutOutline", "Gdi32Case::NotDc", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::UnmeasuredWideFont", "Gdi32Case::NonDefaultFont", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnwritableOut", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph"]
+verified = ["widefont.ja-golden: latin.abc, kanji.abc, kana.abc", "textwide.golden: 0x00000041 0x00000045 abcf.w, 0x00000020 0x00000020 abcf.w, 0x00000045 0x00000041 abcf.w"]
+
+[[api]]
+module = "gdi32"
+name = "GetCharABCWidthsI"
+contract = "グリフの番号の並び (NULL なら first からの続き) の前の隙間・字の幅・後ろの隙間を書いて TRUE。面に無い番号は 0 番のグリフの値。0 個は DC も見ずに、最後のエラーを変えずに FALSE。DC でないハンドルは ERROR_INVALID_HANDLE で FALSE。成功は最後のエラーを変えない。"
+unsupported = ["Gdi32Case::GlyphWithoutOutline", "Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide", "Gdi32Case::UnreadableString"]
+verified = ["textwide.golden: abci.beyond, abci.first, abci.list, abci.none"]
+
+[[api]]
+module = "gdi32"
+name = "GetCharABCWidthsW"
+contract = "first から last までの文字の前の隙間・字の幅・後ろの隙間 (三つの和が送り幅)を書いて TRUE (最後のエラーは変えない)。範囲は逆でなければよく、番号は下の 16 ビットだけを見る。受け取れない範囲は ERROR_INVALID_PARAMETER で FALSE。DC でないハンドルは FALSE で、範囲によって ERROR_INVALID_PARAMETER か ERROR_INVALID_HANDLE。面に無い字は、メモリのフォントなら 0 番のグリフの値で、機械のフォントなら別のフォントの字を使うので止める。"
+unsupported = ["Gdi32Case::GlyphWithoutOutline", "Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide"]
+verified = ["textwide.golden: 0x00000041 0x00000045 abc.w, 0x00000020 0x00000020 abc.w, 0x00000045 0x00000041 abc.w"]
 
 [[api]]
 module = "gdi32"
 name = "GetCharWidth32A"
-contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は glyph 0 の幅、0xffff を越える番号は FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは 0x20-0x7E の各々の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ReversedRange", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ControlCharacter"]
-verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana, j16w.lead, j16w.invalid80, j16w.invalida0, j16w.fwA, j16w.kanji, j16w.over.fail, j16w.be, j16w.le, j16w.kana, j16w.ascii", "sysfont.golden: pn10.widths, pn13.widths, gn10.widths, uin20.widths"]
+contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は U+30FB の幅 (メモリのフォントに無ければ 0 番のグリフの幅)。逆の範囲と、両端の上のバイトの違う範囲は ERROR_INVALID_PARAMETER で FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは 0x20-0x7E の各々の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ControlCharacter", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide"]
+verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana, j16w.lead, j16w.invalid80, j16w.invalida0, j16w.fwA, j16w.kanji, j16w.over.fail, j16w.be, j16w.le, j16w.kana, j16w.ascii", "sysfont.golden: pn10.widths, pn13.widths, gn10.widths, uin20.widths", "textwide.golden: 0x00000041 0x00000045 width32.a, 0x00000020 0x00000020 width32.a, 0x00000045 0x00000041 width32.a"]
+
+[[api]]
+module = "gdi32"
+name = "GetCharWidth32W"
+contract = "first から last までの文字の送り幅 (画素の整数)を書いて TRUE (最後のエラーは変えない)。範囲は逆でなく 0xFFFF まで。受け取れない範囲は ERROR_INVALID_PARAMETER で FALSE。DC でないハンドルは FALSE で、範囲によって ERROR_INVALID_PARAMETER か ERROR_INVALID_HANDLE。面に無い字は、メモリのフォントなら 0 番のグリフの値で、機械のフォントなら別のフォントの字を使うので止める。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide"]
+verified = ["textwide.golden: 0x00000041 0x00000045 width32.w, 0x00000020 0x00000020 width32.w, 0x00000045 0x00000041 width32.w"]
+
+[[api]]
+module = "gdi32"
+name = "GetCharWidthA"
+contract = "first から last までの文字の送り幅 (画素の整数)を書いて TRUE (最後のエラーは変えない)。A の範囲は両端の上のバイトが同じで、SHIFTJIS_CHARSET でなければ 0xFF まで。上のバイトが 932 の先のバイトなら 2 バイトの字、他は下のバイトだけの字で、字の無い番号は U+30FB。受け取れない範囲は ERROR_INVALID_PARAMETER で FALSE。DC でないハンドルは FALSE で、範囲によって ERROR_INVALID_PARAMETER か ERROR_INVALID_HANDLE。面に無い字は、メモリのフォントなら 0 番のグリフの値で、機械のフォントなら別のフォントの字を使うので止める。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide"]
+verified = ["textwide.golden: 0x00000041 0x00000045 width.a, 0x00000020 0x00000020 width.a, 0x00000045 0x00000041 width.a"]
+
+[[api]]
+module = "gdi32"
+name = "GetCharWidthFloatA"
+contract = "first から last までの文字の送り幅 (画素の 16 分の 1 の値の float)を書いて TRUE (最後のエラーは変えない)。A の範囲は両端の上のバイトが同じで、SHIFTJIS_CHARSET でなければ 0xFF まで。上のバイトが 932 の先のバイトなら 2 バイトの字、他は下のバイトだけの字で、字の無い番号は U+30FB。受け取れない範囲は ERROR_INVALID_PARAMETER で FALSE。DC でないハンドルは FALSE で、範囲によって ERROR_INVALID_PARAMETER か ERROR_INVALID_HANDLE。面に無い字は、メモリのフォントなら 0 番のグリフの値で、機械のフォントなら別のフォントの字を使うので止める。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide"]
+verified = ["textwide.golden: 0x00000041 0x00000045 widthf.a, 0x00000020 0x00000020 widthf.a, 0x00000045 0x00000041 widthf.a"]
+
+[[api]]
+module = "gdi32"
+name = "GetCharWidthFloatW"
+contract = "first から last までの文字の送り幅 (画素の 16 分の 1 の値の float)を書いて TRUE (最後のエラーは変えない)。範囲は逆でなく 0xFFFF まで。受け取れない範囲は ERROR_INVALID_PARAMETER で FALSE。DC でないハンドルは FALSE で、範囲によって ERROR_INVALID_PARAMETER か ERROR_INVALID_HANDLE。面に無い字は、メモリのフォントなら 0 番のグリフの値で、機械のフォントなら別のフォントの字を使うので止める。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide"]
+verified = ["textwide.golden: 0x00000041 0x00000045 widthf.w, 0x00000020 0x00000020 widthf.w, 0x00000045 0x00000041 widthf.w"]
+
+[[api]]
+module = "gdi32"
+name = "GetCharWidthI"
+contract = "グリフの番号の並び (NULL なら first からの続き) の送り幅を書いて TRUE。面に無い番号は 0 番のグリフの値。0 個は DC も見ずに TRUE。DC でないハンドルは ERROR_INVALID_HANDLE で FALSE。成功は最後のエラーを変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide", "Gdi32Case::UnreadableString"]
+verified = ["textwide.golden: widthi.beyond, widthi.first, widthi.list, widthi.none"]
+
+[[api]]
+module = "gdi32"
+name = "GetCharWidthW"
+contract = "first から last までの文字の送り幅 (画素の整数)を書いて TRUE (最後のエラーは変えない)。範囲は逆でなく 0xFFFF まで。受け取れない範囲は ERROR_INVALID_PARAMETER で FALSE。DC でないハンドルは FALSE で、範囲によって ERROR_INVALID_PARAMETER か ERROR_INVALID_HANDLE。面に無い字は、メモリのフォントなら 0 番のグリフの値で、機械のフォントなら別のフォントの字を使うので止める。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::TooWide"]
+verified = ["textwide.golden: 0x00000041 0x00000045 width.w, 0x00000020 0x00000020 width.w, 0x00000045 0x00000041 width.w"]
 
 [[api]]
 module = "gdi32"
@@ -14208,10 +14299,31 @@ verified = ["screen.golden: gamma, gamma.error, gamma.identity, gamma.ramp"]
 
 [[api]]
 module = "gdi32"
+name = "GetFontData"
+contract = "フォントのファイルの表の、頼んだ位置からの中身を書いて、書いた長さを返す (出力先が NULL か大きさ 0 なら、位置からの残りの長さ)。表 0 は面の目録からファイルの終わりまで、表 ttcf は TTC のファイルの全体。無い表と、表の終わりを過ぎる位置は最後のエラーを変えずに GDI_ERROR。DC でないハンドルは ERROR_INVALID_HANDLE で GDI_ERROR。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::TooWide"]
+verified = ["texttable.golden: 0x64616568 table.size, 0x70616d63 table.size, 0x322f534f table.size, 0x6e72656b table.size, 0x00000000 table.size, 0x66637474 table.size, read, bytes, offset, null.sized, zero.sized, size.at, beyond"]
+
+[[api]]
+module = "gdi32"
 name = "GetFontLanguageInfo"
 contract = "測ったフォントの印。最後のエラーは変えない。"
 unsupported = ["Gdi32Case::UnmeasuredLanguageInfo"]
 verified = ["dxfont.golden: arial14, arial15b, gothic"]
+
+[[api]]
+module = "gdi32"
+name = "GetFontUnicodeRanges"
+contract = "GLYPHSET (長さ、旗 0、字の数、範囲の数、文字対応表の区間ごとの初めの字と数) を、出力先が NULL でなければ書いて、その長さを返す。DC でないハンドルは最後のエラーを変えずに 0。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredFontFacts", "Gdi32Case::TooWide"]
+verified = ["texttable.golden: ranges.size, ranges"]
+
+[[api]]
+module = "gdi32"
+name = "GetGlyphIndicesW"
+contract = "UTF-16 の字ごとのグリフの番号 (面に無い字は 0、GGI_MARK_NONEXISTING_GLYPHS なら 0xFFFF) を書いて、字の数を返す。DC でないハンドル、NULL の文字列か出力先、0 個は GDI_ERROR。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TooWide"]
+verified = ["texttable.golden: 0x00000000 indices, 0x00000001 indices, 0x00000002 indices, indices.count, indices.nothing, indices.none, indices.null"]
 
 [[api]]
 module = "gdi32"
@@ -14226,6 +14338,20 @@ name = "GetGlyphOutlineW"
 contract = "MS PGothic・MS UI Gothic・MS Gothic (msgothic.ttc) の、単位行列の GGO_BITMAP・GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP・GGO_GRAY8_BITMAP。TrueType の命令を白黒の描画の向きで実行した輪郭を縦横 1・2・4・8 倍の標本で走査変換し (細い所は輪郭の先端を除いて標本を補い、列は上から順に見る)、画素の濃さは灯った標本の数。太さ 700 は右へ 1 画素ずらして足して上限で止める。GLYPHMETRICS の高さと原点は行の箱の外を切った値で、必要な大きさと書く行は切らない。NULL の DC と既定のフォントと足りないバッファは何も書かずに GDI_ERROR。バッファ NULL か大きさ 0 は GLYPHMETRICS だけ、大きいバッファは後ろを 0 で埋める。輪郭の無い字は必要な大きさ 0 で 1 × 1 の箱。最後のエラーは変えない。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherGlyphFormat", "Gdi32Case::OtherGlyphMatrix", "Gdi32Case::BlankGlyphBuffer", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableGlyphMetrics", "Gdi32Case::UnwritableBitmap", "Gdi32Case::TooWide"]
 verified = ["glyphadvance.golden: (全て)", "glyphsizes.ja-golden: height", "glyphdense.ja-golden: height", "glyphsizes.golden: height", "glyphlarge.golden: height", "glyphwidths.golden: height", "glyphwhole.golden: height", "glyphdense.golden: height", "fonttrial.golden: null.dc, stock, glyph, short", "glyphhash.golden: (CP932 の全ての字の GRAY8 の 24 画素)", "glyphforms.golden: (CP932 の 16 字ごとの GRAY8・GRAY4・GRAY2 の 20・24・36・48・64 画素と太さ 700)", "glyphbits.golden: (CP932 の全ての字の BITMAP の 24 画素)"]
+
+[[api]]
+module = "gdi32"
+name = "GetKerningPairsA"
+contract = "詰め幅の表 (kern) の無いフォントは、最後のエラーを変えずに 0。0 個の出力先が NULL でなければ ERROR_INVALID_PARAMETER で 0。DC でないハンドルは最後のエラーを変えずに 0。詰め幅の表のあるフォントは止める。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredFontFacts"]
+verified = ["texttable.golden: kerning.a"]
+
+[[api]]
+module = "gdi32"
+name = "GetKerningPairsW"
+contract = "詰め幅の表 (kern) の無いフォントは、最後のエラーを変えずに 0。0 個の出力先が NULL でなければ ERROR_INVALID_PARAMETER で 0。DC でないハンドルは最後のエラーを変えずに 0。詰め幅の表のあるフォントは止める。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredFontFacts"]
+verified = ["texttable.golden: kerning.w, kerning.w.none, kerning.w.some"]
 
 [[api]]
 module = "gdi32"
@@ -14404,6 +14530,20 @@ verified = ["gditext.golden: tce.default, tce.now, tce.nullget"]
 
 [[api]]
 module = "gdi32"
+name = "GetTextCharset"
+contract = "選んだフォントの文字集合を返す。DC でないハンドルは DEFAULT_CHARSET。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredFontFacts"]
+verified = ["texttable.golden: charset"]
+
+[[api]]
+module = "gdi32"
+name = "GetTextCharsetInfo"
+contract = "選んだフォントの文字集合を返し、出力先が NULL でなければ FONTSIGNATURE (OS/2 の ulUnicodeRange の四つと ulCodePageRange の二つ) を書く。旗は見ない。DC でないハンドルは DEFAULT_CHARSET と 0 の印。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredFontFacts"]
+verified = ["texttable.golden: charset.info, charset.info.flags, charset.info.null"]
+
+[[api]]
+module = "gdi32"
 name = "GetTextColor"
 contract = "文字の色を返す (既定は黒)。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnwritableRect", "Gdi32Case::ScreenDc"]
@@ -14418,6 +14558,13 @@ verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.wid
 
 [[api]]
 module = "gdi32"
+name = "GetTextExtentExPointW"
+contract = "文字ごとの終わりの幅を lpDx に、最大の幅を超えない頭からの字の数を収まる数に、全体の幅と行の高さを SIZE に書いて TRUE で、最後のエラーは 0。収まる数の出力先が NULL なら最大の幅を見ず、全ての字の幅を書く。最大の幅が負で、収まる数の出力先があれば、何も書かずに最後のエラーを 0 にして FALSE。空の文字列は 0 と (0, 0) を書いて TRUE で、最後のエラーは変えない。NULL の DC は最後のエラーを変えずに FALSE、DC でない生きたオブジェクトは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::ControlCharacter", "Gdi32Case::TooWide", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+verified = ["textspan.golden: 0x00000000 ex, 0x00000001 ex, 0x00000014 ex, 0x00000028 ex, 0x00002710 ex, 0xffffffff ex, ex.no.fit, ex.no.steps, ex.empty, extra.ex"]
+
+[[api]]
+module = "gdi32"
 name = "GetTextExtentPoint32A"
 contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (正負の高さ 1 から 256 は実測表、高さ 0 は -18、太字は +1) にする。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは各々の文字の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値の和と、空でなければ em の画素の数 (ASCII の印字できる文字だけ、文字の間隔は 0 だけ測った)。 機械のフォントの LTSH の値より小さい大きさのグリフの幅は、比ではなく埋め込みのビットマップか字形の命令で決まり、等幅の面の全角は半角の二つ分。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide"]
@@ -14426,9 +14573,16 @@ verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello,
 [[api]]
 module = "gdi32"
 name = "GetTextExtentPoint32W"
-contract = "機械のフォント (msgothic.ttc の三つの面) で、文字ごとの hmtx の送り幅を画素にした値の和 (太さ 700 は 1 文字ごとに 1 を足さない) と em の画素の数を SIZE に書いて TRUE (長さ 0 は 0, 0)。NULL の DC は 0 と ERROR_INVALID_PARAMETER で何も書かない。空でない文字列の成功は最後のエラーを 0 にし、空なら変えない。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide"]
-verified = ["fonttrial.golden: script, mixed, empty, ascii, null.dc", "widefont.ja-golden: latin.abc, kanji.abc, kana.abc"]
+contract = "UTF-16 の文字列の幅 (文字ごとの送り幅と SetTextCharacterExtra の和。間隔が負でも、幅のある字は 1 画素は進む) と行の高さを SIZE に書いて TRUE で、最後のエラーは 0。空の文字列は DC も見ずに (0, 0) を書いて TRUE で、最後のエラーは変えない。DC でないハンドルは FALSE で、ASCII だけの文字列なら ERROR_INVALID_PARAMETER、他は NULL なら最後のエラーを変えず、NULL でなければ ERROR_INVALID_HANDLE。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::ControlCharacter", "Gdi32Case::TooWide", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+verified = ["fonttrial.golden: script, mixed, empty, ascii, null.dc", "widefont.ja-golden: latin.abc, kanji.abc, kana.abc", "textspan.golden: point32.w"]
+
+[[api]]
+module = "gdi32"
+name = "GetTextExtentPointW"
+contract = "UTF-16 の文字列の幅 (文字ごとの送り幅と SetTextCharacterExtra の和。間隔が負でも、幅のある字は 1 画素は進む) と行の高さを SIZE に書いて TRUE で、最後のエラーは 0。空の文字列は DC も見ずに (0, 0) を書いて TRUE で、最後のエラーは変えない。DC でないハンドルは FALSE で、ASCII だけの文字列なら ERROR_INVALID_PARAMETER、他は NULL なら最後のエラーを変えず、NULL でなければ ERROR_INVALID_HANDLE。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::ControlCharacter", "Gdi32Case::TooWide", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+verified = ["textspan.golden: point.w, point.w.kana, point.w.none, extra.point.w"]
 
 [[api]]
 module = "gdi32"
@@ -14436,6 +14590,13 @@ name = "GetTextFaceA"
 contract = "フォントの名前 (既定は System、メモリのフォントの論理のフォントはその書体の名前) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは選んだ名前が面の名前 1 の綴り (英語の MS PGothic・MS Gothic・MS UI Gothic、日本語の ＭＳ ゴシック など) と同じとき、その名前のバイトのまま。 日本語の Windows で機械に無い書体の名前と空の名前に SHIFTJIS_CHARSET を頼むと、FIXED_PITCH か幅を決めない FF_MODERN なら ＭＳ ゴシック、FF_ROMAN なら ＭＳ Ｐ明朝、他は ＭＳ Ｐゴシックを選ぶ。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ZeroSize", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::NonAsciiCharacter"]
 verified = ["gditext.golden: face.len, face.short, face.null", "sysfont.golden: pn10.face, gn10.face, uin10.face", "fontw.ja-golden: trial", "facefall.ja-golden: (全ての行)"]
+
+[[api]]
+module = "gdi32"
+name = "GetTextFaceW"
+contract = "書体の名前を UTF-16 で大きさ -1 までの長さと NUL で書いて、NUL も数えた長さを返す (出力先が NULL なら必要な長さ)。出力先が NULL でなく大きさが 0 以下なら ERROR_INVALID_PARAMETER で 0。DC でないハンドルは最後のエラーを変えずに 0。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::TooWide"]
+verified = ["texttable.golden: face, face.negative, face.null, face.one, face.short, face.size, face.zero"]
 
 [[api]]
 module = "gdi32"
@@ -14934,16 +15095,16 @@ verified = ["gdistretch.golden: copy, expand, shrink, part, topdown, hshrink, he
 [[api]]
 module = "gdi32"
 name = "TextOutA"
-contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は ERROR_INVALID_HANDLE で FALSE。長さ 0 は、メモリのフォントを選んだ DC か、ビットマップを選んだメモリ DC で SYSTEM_FONT・DEFAULT_GUI_FONT を選んだときだけ、文字列も画素も読まずに TRUE (位置・フォント・最後のエラーを変えない)。機械のフォント (MS ゴシック) は ClearType の規則で描く: 23 画素から (太字の合成は 100、そのままは 200 画素まで)、輪郭を横 6・縦 5 倍の標本に走査変換し、三色の窓の濃さで文字の色と下の色をガンマ 1.2 の空間で混ぜる。不透明の箱は文字の範囲の左右 1 画素と文字の像の列まで広がる。それ以外のフォントは長さ 0 でも DrawNonMemoryFont で止める。TA_UPDATECP なら左揃えは右端・右揃えは左端へ横の位置だけ移し、無ければ位置は進まない。最後のエラーは、機械のフォントで空でない文字列を描けば 0、他は変えない。 SHIFTJIS_CHARSET の機械のフォント (msgothic.ttc) で、縦横の画素の数に埋め込みビットマップのあるもの (7 から 22) は、932 の文字の像の点を文字の色で置く (濃淡は無い。文字の無い組は U+30FB)。"
-unsupported = ["Gdi32Case::DrawNonMemoryFont", "Gdi32Case::NonAsciiChar", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::SystemTextDepth", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::GlyphWithoutStrike", "Gdi32Case::MissingStrikeGlyph", "Gdi32Case::UnreadableStrike"]
+contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は ERROR_INVALID_HANDLE で FALSE。長さ 0 は、メモリのフォントを選んだ DC か、ビットマップを選んだメモリ DC で SYSTEM_FONT・DEFAULT_GUI_FONT を選んだときだけ、文字列も画素も読まずに TRUE (位置・フォント・最後のエラーを変えない)。機械のフォント (MS ゴシック) は ClearType の規則で描く: 23 画素から (太字の合成は 100、そのままは 200 画素まで)、輪郭を横 6・縦 5 倍の標本に走査変換し、三色の窓の濃さで文字の色と下の色をガンマ 1.2 の空間で混ぜる。不透明の箱は文字の範囲の左右 1 画素と文字の像の列まで広がる。それ以外のフォントは長さ 0 でも DrawNonMemoryFont で止める。TA_UPDATECP なら左揃えは右端・右揃えは左端へ横の位置だけ移し、無ければ位置は進まない。最後のエラーは、空でない文字列を描けば 0、他は変えない。 SHIFTJIS_CHARSET の機械のフォント (msgothic.ttc) で、縦横の画素の数に埋め込みビットマップのあるもの (7 から 22) は、932 の文字の像の点を文字の色で置く (濃淡は無い。文字の無い組は U+30FB)。"
+unsupported = ["Gdi32Case::DrawNonMemoryFont", "Gdi32Case::NonAsciiChar", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::SystemTextDepth", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::GlyphWithoutStrike", "Gdi32Case::MissingStrikeGlyph", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph"]
 verified = ["textsys.golden: letters.0x00000028.0x00000000, letters.0x00000028.0x00000064, letters.0x00000028.0x00000190, letters.0x00000028.0x00000226, letters.0x00000028.0x00000258, letters.0x00000028.0x000002bc, letters.0x00000028.0x00000384, letters.0x00000017.0x00000190, letters.0x00000017.0x000002bc, letters.0x00000018.0x00000190, letters.0x00000018.0x000002bc, letters.0x0000001f.0x00000190, letters.0x0000001f.0x000002bc, letters.0x00000020.0x00000190, letters.0x00000020.0x000002bc, letters.0x00000030.0x00000190, letters.0x00000030.0x000002bc, letters.0x00000032.0x00000190, letters.0x00000032.0x000002bc, letters.0x00000033.0x00000190, letters.0x00000033.0x000002bc, letters.0x0000003c.0x00000190, letters.0x0000003c.0x000002bc, letters.0x00000040.0x00000190, letters.0x00000040.0x000002bc, letters.0x00000041.0x00000190, letters.0x00000041.0x000002bc, letters.0x00000042.0x00000190, letters.0x00000042.0x000002bc, letters.0x00000048.0x00000190, letters.0x00000048.0x000002bc, letters.0x00000060.0x00000190, letters.0x00000060.0x000002bc, letters.0x00000064.0x00000190, letters.0x00000064.0x000002bc, kanji.0x0000003c.0x000002bc, kanji.0x0000003c.0x00000190, kanji.0x00000018.0x000002bc, kanji.0x00000018.0x00000190, opaque.0x00000018.0x00000190, opaque.0x00000018.0x000002bc, clear.0x00000018.0x00000190, clear.0x00000018.0x000002bc, opaque.0x0000003c.0x00000190, opaque.0x0000003c.0x000002bc, clear.0x0000003c.0x000002bc, clear.0x0000003c.0x00000190, clear.0x00000020.0x000002bc, opaque.0x00000017.0x00000190, opaque.0x00000020.0x00000190, errors, picture.0x00000017.0x00000190, picture.0x00000018.0x000002bc", "gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font", "gditextzero.golden: system.text.ret, system.text.error, system.text.changed_pixels, system.text.same_position, system.text.same_font, gui.text.ret, gui.text.error, gui.text.changed_pixels, gui.text.same_position, gui.text.same_font, deleted.text.ret, deleted.text.error, deleted.text.changed_pixels, deleted.text.same_position, deleted.text.same_font, system.null.ret, system.null.error, deleted.select_null, deleted.select_error", "strikes.golden: size"]
 
 [[api]]
 module = "gdi32"
 name = "TextOutW"
-contract = "UTF-16 の文字列を描いて TRUE。8 ビットの DIB では、機械のフォントの輪郭を命令で升目へ合わせ、平滑化せずに文字の色で描く。不透明なら文字の範囲を先に背景の色で塗る。最後のエラーは 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnmeasuredWideFont"]
-verified = ["widefont.ja-golden: latin.drawn, latin_on_gray.drawn, moved.drawn, two.drawn, signs.drawn, digits.drawn, katakana.drawn, marks.drawn, dense.drawn, dots.drawn, mixed.drawn, latin.error, latin_on_gray.error, moved.error, two.error, signs.error, digits.error, katakana.error, marks.error, dense.error, dots.error, mixed.error, latin.other, latin_on_gray.other, moved.other, two.other, signs.other, digits.other, katakana.other, marks.other, dense.other, dots.other, mixed.other"]
+contract = "UTF-16 の文字列を描いて TRUE。8 ビットの DIB では、機械のフォントの輪郭を命令で升目へ合わせ、平滑化せずに文字の色で描く。不透明なら文字の範囲を先に背景の色で塗る。メモリのフォントと、機械のフォントの 23 画素からの ClearType と 22 画素までの埋め込みのビットマップも、TextOutA と同じ規則で描く。長さ 0 は DC も見ずに TRUE で、最後のエラーを変えない。DC でないハンドルは ERROR_INVALID_HANDLE で FALSE。空でない文字列は最後のエラーを 0 にする。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnmeasuredWideFont", "Gdi32Case::DrawNonMemoryFont", "Gdi32Case::SystemTextDepth", "Gdi32Case::GlyphWithoutStrike", "Gdi32Case::MissingStrikeGlyph", "Gdi32Case::UnreadableStrike", "Gdi32Case::LinkedFontGlyph"]
+verified = ["widefont.ja-golden: latin.drawn, latin_on_gray.drawn, moved.drawn, two.drawn, signs.drawn, digits.drawn, katakana.drawn, marks.drawn, dense.drawn, dots.drawn, mixed.drawn, latin.error, latin_on_gray.error, moved.error, two.error, signs.error, digits.error, katakana.error, marks.error, dense.error, dots.error, mixed.error, latin.other, latin_on_gray.other, moved.other, two.other, signs.other, digits.other, katakana.other, marks.other, dense.other, dots.other, mixed.other", "textoutw.golden: textout, textout.empty, textout.null", "textoutg.golden: textout", "textoutp.golden: textout"]
 
 [[api]]
 module = "gdi32"
@@ -19301,9 +19462,9 @@ verified = ["acmuser.golden: remove, remove.bad, remove.flag, remove.null, remov
 [[api]]
 module = "msacm32"
 name = "acmFormatSuggest"
-contract = "知らない旗は MMSYSERR_INVALFLAG、NULL の形式は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。他は 開いた駆動部か、駆動部を決めなければ順に聞いた駆動部の答えで、勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
+contract = "知らない旗は MMSYSERR_INVALFLAG、NULL の形式は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、種類を 0 に決めるか、種類を決めずに、開いた駆動部か、駆動部を決めなければ PCM でない元の、最も大きい形式に足りない写す先は MMSYSERR_INVALPARAM (どれも最後のエラーは変えない)。どの駆動部も扱わない種類の元は、開いた駆動部なら ACMERR_NOTPOSSIBLE、決めなければ MMSYSERR_NODRIVER。他は 開いた駆動部か、駆動部を決めなければ順に聞いた駆動部の答えで、勧めがあれば写して MMSYSERR_NOERROR、無ければ断るまでに駆動部が書いた欄だけを写す。 アプリが足した駆動部には ACMDM_ の知らせで聞く。"
 unsupported = ["Msacm32Case::OtherCodec", "Msacm32Case::OwnMemory", "Msacm32Case::SuggestedShape", "Msacm32Case::UnmeasuredOwnSuggest", "Msacm32Case::UnreadableArgs", "Msacm32Case::UnwritableOut"]
-verified = ["acmstream.golden: suggest.mono, suggest.eight, suggest.wide, suggest.ima, suggest.ms, suggest.small, suggest.tiny, suggest.zero, suggest.flag", "acmadmin.golden: suggest, suggest.pcm, suggest.ima, suggest.ms, suggest.keep, suggest.nullfrom, suggest.nullto", "acmedge.golden: suggest.bad, suggest.id, suggest.closed, same, channels, rate, bits.8, pcm, pcm.four, ima, ms.rate", "acmleft.golden: driver", "acmuser.golden: suggest, suggest.any, suggest.any.long, suggest.other, suggest.pcm, suggest.pcm.tag, suggest.rate, suggest.short, suggest.tag, suggest.tag.short"]
+verified = ["acmstream.golden: suggest.mono, suggest.eight, suggest.wide, suggest.ima, suggest.ms, suggest.small, suggest.tiny, suggest.zero, suggest.flag", "acmadmin.golden: suggest, suggest.pcm, suggest.ima, suggest.ms, suggest.keep, suggest.nullfrom, suggest.nullto", "acmedge.golden: suggest.bad, suggest.id, suggest.closed, same, channels, rate, bits.8, pcm, pcm.four, ima, ms.rate", "acmleft.golden: driver", "acmforeign.golden: any, any.18, any.17, pcm, pcm.18, pcm.16, pcm.15, pcm.zero, pcm.channels, pcm.rate, pcm.bits, pcm.all, channels, ima, ms, same, other", "acmuser.golden: suggest, suggest.any, suggest.any.long, suggest.other, suggest.pcm, suggest.pcm.tag, suggest.rate, suggest.short, suggest.tag, suggest.tag.short"]
 
 [[api]]
 module = "msacm32"

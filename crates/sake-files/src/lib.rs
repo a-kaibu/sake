@@ -22,7 +22,9 @@
 extern crate flux_core;
 
 mod contents;
+mod directory;
 mod linux;
+mod listing;
 mod name;
 mod open;
 mod path;
@@ -37,6 +39,7 @@ mod touch;
 mod tree;
 
 pub use crate::contents::FileId;
+pub use crate::listing::Listed;
 pub use crate::name::Names;
 pub use crate::open::{Create, LastLink, Open, Whence};
 pub use crate::path::{From, Path, Replace};
@@ -117,6 +120,8 @@ pub enum Case {
     KeepingRename,
     /// 時刻を頼まれた値にする。
     Times,
+    /// ディレクトリの列挙。
+    Listing,
 }
 
 /// 操作が答えを返せない理由。

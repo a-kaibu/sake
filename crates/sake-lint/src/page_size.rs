@@ -73,7 +73,7 @@ fn page_size(repo: &Repo, report: &mut Report) {
         if path.starts_with(GUESTMEM) {
             continue;
         }
-        let Ok(file) = syn::parse_file(text) else { continue };
+        let Ok(file) = report.parsed(text) else { continue };
         let mut consts = Consts { found: Vec::new() };
         consts.visit_file(&file);
         for (line, message) in consts.found {

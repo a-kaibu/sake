@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::directory::Directory;
 use crate::name::{Name, Part, Step, parts};
 use crate::shown::{Kind, Stat};
 use crate::store::PAGE;
@@ -54,43 +55,6 @@ pub(crate) enum Body {
     Directory(Directory),
     /// シンボリックリンクと、その指す名前。
     Link(Box<[u8]>),
-}
-
-/// ディレクトリの中身。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Directory {
-    entries: BTreeMap<Name, NodeId>,
-    /// `..` の指すディレクトリ。消された後も指し続ける。
-    parent: NodeId,
-    /// 中のディレクトリの数。
-    directories: u64,
-}
-
-impl Directory {
-    /// 名前の指すもの。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ `None`
-    /// - 後: その名前のものの番号。無ければ `None`
-    fn entry(&self, name: &Name) -> Option<NodeId> {
-        self.entries.get(name).copied()
-    }
-
-    /// `parent` の中の、空のディレクトリ。
-    ///
-    /// # 契約
-    /// - 後: 名前は無く、`..` は `parent`
-    const fn new(parent: NodeId) -> Directory {
-        Directory { entries: BTreeMap::new(), parent, directories: 0 }
-    }
-
-    /// 名前が一つも無いか。
-    ///
-    /// # 契約
-    /// - 後: 中に名前が無ければ真
-    pub(crate) fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
 }
 
 /// 木の中の一つのもの。
@@ -310,6 +274,28 @@ impl Tree {
         Ok(matches!(self.node(id)?.body, Body::Directory(_)))
     }
 
+    /// ものの種類。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ内部の食い違い
+    /// - 後: 中身の種類
+    pub(crate) fn kind(&self, id: NodeId) -> Answer<Kind> {
+        Ok(match self.node(id)?.body {
+            Body::File => Kind::File,
+            Body::Directory(_) => Kind::Directory,
+            Body::Link(_) => Kind::Link,
+        })
+    }
+
+    /// 名前を失ったか (使われているので残っているもの)。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ内部の食い違い
+    /// - 後: 指す名前が無ければ真
+    pub(crate) fn is_nameless(&self, id: NodeId) -> Answer<bool> {
+        Ok(self.node(id)?.names == 0)
+    }
+
     /// `who` が `want` の全てをしてよいか。
     ///
     /// # 契約
@@ -442,7 +428,7 @@ impl Tree {
         self.nodes.insert(id, Node { body, mode, owner: Identity { user: who.user, group }, names: 1, times: Times::new(self.now), holds: 0 });
         self.written(at.parent)?;
         let parent = self.directory_mut(at.parent)?;
-        parent.entries.insert(name, id);
+        parent.insert(name, id, None);
         parent.directories = parent.directories.saturating_add(inner);
         Ok(id)
     }
@@ -542,7 +528,7 @@ impl Tree {
     /// - 変える: self.nodes
     /// - 失敗: 変えうる self.nodes — 内部の食い違いのときだけ
     pub(crate) fn unname(&mut self, parent: NodeId, name: &Name) -> Answer<Option<NodeId>> {
-        let id = self.directory_mut(parent)?.entries.remove(name).ok_or(Failure::Broken("外す名前が無い"))?;
+        let id = self.directory_mut(parent)?.remove(name).ok_or(Failure::Broken("外す名前が無い"))?;
         let node = self.node_mut(id)?;
         node.names = node.names.checked_sub(1).ok_or(Failure::Broken("名前の数が足りない"))?;
         self.altered(id)?;
@@ -582,12 +568,12 @@ impl Tree {
     pub(crate) fn name(&mut self, parent: NodeId, name: Name, id: NodeId) -> Answer<()> {
         let node = self.node_mut(id)?;
         node.names = node.names.saturating_add(1);
-        self.directory_mut(parent)?.entries.insert(name, id);
+        self.directory_mut(parent)?.insert(name, id, None);
         self.altered(id)?;
         self.written(parent)
     }
 
-    /// 名前を付け替える。ディレクトリなら `..` も変える。
+    /// 名前を付け替える。ディレクトリなら `..` も変える。`place` は、先に外した、置き換える名前の位置。
     ///
     /// # 契約
     /// - 前: `from` の名前はあり、`to` の名前は無い @caller
@@ -595,9 +581,12 @@ impl Tree {
     /// - 後: 元の名前は無く、新しい名前が同じものを指す
     /// - 変える: self.nodes
     /// - 失敗: 変えうる self.nodes — 内部の食い違いのときだけ
-    pub(crate) fn rename(&mut self, from: (NodeId, &Name), to: (NodeId, Name)) -> Answer<()> {
-        let id = self.directory_mut(from.0)?.entries.remove(from.1).ok_or(Failure::Broken("付け替える名前が無い"))?;
-        self.directory_mut(to.0)?.entries.insert(to.1, id);
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (行き先のディレクトリが付けたもの)
+    #[flux_rs::spec(fn(&mut Self, (NodeId, &Name), (NodeId, Name), Option<i64>) -> Result<(), Failure>)]
+    pub(crate) fn rename(&mut self, from: (NodeId, &Name), to: (NodeId, Name), place: Option<i64>) -> Answer<()> {
+        let id = self.directory_mut(from.0)?.remove(from.1).ok_or(Failure::Broken("付け替える名前が無い"))?;
+        self.directory_mut(to.0)?.insert(to.1, id, place);
         self.altered(id)?;
         self.written(from.0)?;
         self.written(to.0)?;
@@ -633,7 +622,7 @@ impl Tree {
         let (mut at, mut names) = (id, Vec::new());
         while at != Tree::ROOT {
             let parent = self.parent(at)?;
-            let name = self.directory(parent)?.entries.iter().find(|(_, inner)| **inner == at).map(|(name, _)| name);
+            let name = self.directory(parent)?.name_of(at);
             names.push(name.ok_or(Failure::Refused(Refusal::NoEntry))?);
             at = parent;
         }
@@ -705,24 +694,24 @@ impl Tree {
     #[flux_rs::spec(fn(&Self, &Rules, NodeId, u64, u64) -> Result<Stat, Failure>)]
     pub(crate) fn stat(&self, rules: &Rules, id: NodeId, content: u64, held: u64) -> Answer<Stat> {
         let node = self.node(id)?;
-        let mut held = held;
-        let (kind, links, size) = match &node.body {
-            Body::File => (Kind::File, node.names, content),
+        let (mut held, kind) = (held, self.kind(id)?);
+        let (links, size) = match &node.body {
+            Body::File => (node.names, content),
             Body::Link(to) => {
                 if to.len() > rules.link_inline {
                     held = LINK_PAGE;
                 }
-                (Kind::Link, node.names, length(to.len())?)
+                (node.names, length(to.len())?)
             }
             Body::Directory(directory) => {
-                let entries = length(directory.entries.len())?;
+                let entries = length(directory.len())?;
                 let links = match rules.directory_links {
                     DirectoryLinks::Entries => entries.saturating_add(2),
                     // (消されたディレクトリは、`.` の数も失う)
                     DirectoryLinks::Directories if node.names == 0 => 0,
                     DirectoryLinks::Directories => directory.directories.saturating_add(2),
                 };
-                (Kind::Directory, links, rules.directory_size.each.saturating_mul(entries).saturating_add(rules.directory_size.empty))
+                (links, rules.directory_size.each.saturating_mul(entries).saturating_add(rules.directory_size.empty))
             }
         };
         Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size, held, times: node.times })
@@ -745,10 +734,10 @@ impl Tree {
         for (at, node) in &self.nodes {
             let Body::Directory(directory) = &node.body else { continue };
             let mut inner = 0_u64;
-            for id in directory.entries.values() {
-                count(&mut names, *id);
-                inner = inner.saturating_add(u64::from(self.is_directory(*id)?));
-                if self.is_directory(*id)? && self.parent(*id)? != *at {
+            for id in directory.nodes() {
+                count(&mut names, id);
+                inner = inner.saturating_add(u64::from(self.is_directory(id)?));
+                if self.is_directory(id)? && self.parent(id)? != *at {
                     return Err(Failure::Broken("ディレクトリの親が、名前を持つ所と違う"));
                 }
             }
