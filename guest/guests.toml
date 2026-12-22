@@ -985,6 +985,26 @@ about = "頂点・矩形・ラスタの位置・多角形の模様と、光の�
 golden = true
 
 [[guest]]
+name = "gltexel"
+about = "テクスチャの画像の形式・要素の型・画素の変え方の組を確かめるゲスト (`guest/gltexel.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexown"
+about = "テクスチャの名前と物を分け合う文脈どうしの、消した後を確かめるゲスト (`guest/gltexown.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexread"
+about = "glGetTexImage と画素の変え方の、決めた時と確かめる命令の順を確かめるゲスト (`guest/gltexread.c`)。"
+golden = true
+
+[[guest]]
+name = "glindex"
+about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`guest/glindex.c`)。"
+golden = true
+
+[[guest]]
 name = "gldither"
 about = "GL の色の番号の形式の面に、端数のある番号がどう入るかを確かめるゲスト (`guest/gldither.c`)。"
 golden = true
