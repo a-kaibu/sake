@@ -4,9 +4,10 @@
 //! 7 から 12 は例外の隠し (並びはフラグと同じ)、13・14 は丸めの方向 (x87 の RC と同じ番号)、15 は FTZ。
 //! 16 から 31 は予約で、立てて書くと #GP。
 
+use crate::alu::Update;
 use crate::f80::{Exceptions, Rounding};
 use crate::ieee::{self, Ieee, IntWidth, Mode, Size};
-use crate::inst::sse::{Binary, Float, Lanes};
+use crate::inst::sse::{Binary, Float};
 use crate::state::RegBits;
 
 pub mod lanes;
@@ -67,6 +68,10 @@ pub fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
         Float::Sqrt => ieee::sqrt(size, b, mode),
         Float::Rcp => Ieee::exact(u64::from(ieee::reciprocal(single())), Exceptions::NONE),
         Float::Rsqrt => Ieee::exact(u64::from(ieee::reciprocal_root(single())), Exceptions::NONE),
+        Float::Compare(predicate) => {
+            let (order, raised) = ieee::compare(size, a, b, predicate.signaling(), mode.daz);
+            Ieee::exact(if predicate.holds(order) { lane_mask(size) } else { 0 }, raised)
+        }
     }
 }
 
@@ -328,19 +333,33 @@ impl Sse {
         }
     }
 
-    /// 浮動小数点の演算 (ADDSS・SUBSD・MULPS・SQRTPD など): XMM `dst` を、二つ目のオペランド `src` との演算 `op` の値にする。
+    /// 二つの 128 ビットの値から一つを作る命令: XMM `dst` を、二つ目のオペランド `src` との演算 `op` の値にする。
     ///
     /// # 契約
     /// - 前: RCP・RSQRT は単精度 @caller
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
-    /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の `lanes` の欄を結果にした (スカラーの上の欄はそのまま) @test(sse_instructions_match_the_cpu)
+    /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` を結果にした (スカラーの上の欄はそのまま) @test(sse_instructions_match_the_cpu) @test(sake-ssa::ssa lift::sse_blocks_match_the_reference)
     /// - 変える: self.mxcsr, self.xmm
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    #[flux_rs::spec(fn(&mut Self, Float, Lanes, dst: RegBits, u128) -> Result<(), Exceptions>)]
-    pub fn float(&mut self, op: Float, lanes: Lanes, dst: RegBits, src: u128) -> Result<(), Exceptions> {
-        let value = self.mxcsr.binary(Binary::Float(op, lanes), self.reg(dst), src)?;
+    #[flux_rs::spec(fn(&mut Self, Binary, dst: RegBits, u128) -> Result<(), Exceptions>)]
+    pub fn binary(&mut self, op: Binary, dst: RegBits, src: u128) -> Result<(), Exceptions> {
+        let value = self.mxcsr.binary(op, self.reg(dst), src)?;
         self.set_xmm(dst, value);
         Ok(())
+    }
+
+    /// COMISS・COMISD (`signaling`)・UCOMISS・UCOMISD: XMM `a` の最下位の欄と、二つ目のオペランド `b` の最下位の欄を比べたフラグの変更。
+    ///
+    /// # 契約
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
+    /// - 後: 起きた例外を MXCSR のフラグへ足し、[`Mxcsr::compare_flags`] の更新を返す @test(sse_instructions_match_the_cpu)
+    /// - 変える: self.mxcsr
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: `b` は生のビットの並び
+    #[flux_rs::spec(fn(&mut Self, Size, bool, a: RegBits, u128) -> Result<Update, Exceptions>)]
+    pub fn compare_flags(&mut self, size: Size, signaling: bool, a: RegBits, b: u128) -> Result<Update, Exceptions> {
+        self.mxcsr.compare_flags(size, signaling, self.reg(a), b)
     }
 
     /// CVTSI2SS・CVTSI2SD: XMM `dst` の最下位の欄を、符号付きの 32 ビットの整数 `value` を丸めた値にする。

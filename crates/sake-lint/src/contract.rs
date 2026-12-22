@@ -18,6 +18,7 @@ const LEDGER: &str = "docs/invariants.toml";
 /// 契約を求める範囲: 製品の crate。試験・検査・計測・lint の crate は外す。
 pub(crate) const SCOPE: &[&str] = &[
     "crates/sake/src/",
+    "crates/sake-arm64/src/",
     "crates/sake-cli/src/",
     "crates/sake-cpu/src/",
     "crates/sake-crt/src/",
@@ -42,7 +43,7 @@ pub(crate) fn scope(repo: &Repo) -> Vec<(&str, &str)> {
     SCOPE
         .iter()
         .flat_map(|prefix| repo.under(prefix, ".rs"))
-        .filter(|(path, _)| !path.ends_with("/tests.rs") && !path.ends_with("/proofs.rs"))
+        .filter(|(path, _)| !path.ends_with("/tests.rs") && !path.ends_with("/proofs.rs") && !path.contains("/proofs/"))
         .collect()
 }
 
@@ -214,7 +215,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // `&mut` で受け取った引数を返す値の欄へ入れるのは、呼んだ側へ貸すこと (「変える」に要る)。
     |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("    /// - 変える: backings, region\n    pub fn new(kernel", "    /// - 変える: region\n    pub fn new(kernel", 1)),
     // 初めて使うときに `get_or_insert_with` で作る欄も、「変える」に要る。
-    |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("self.engine, self.hand, self.heads, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.engine, self.hand, self.heads, self.stats, self.sync — 上限で空にした置き場", "self.engine, self.hand, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.engine, self.hand, self.stats, self.sync — 上限で空にした置き場", 1)),
+    |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("self.engine, self.shapes, self.hand, self.heads, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.engine, self.shapes, self.hand, self.heads, self.stats, self.sync — 上限で空にした置き場", "self.engine, self.shapes, self.hand, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.engine, self.shapes, self.hand, self.stats, self.sync — 上限で空にした置き場", 1)),
     // 範囲の外の trait で縛った型の引数 (`meter: &mut R`、`R: Meter`) の上のメソッドは、その引数を変えうる。
     |repo| repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps\n", "/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, stats.interpreted, steps\n", 1)),
     // 文書を消す。

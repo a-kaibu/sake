@@ -182,7 +182,7 @@ impl<B: Bus> Ctx<'_, B> {
                     Size::Single => (Convert::IntsToSingles, Span::Mm),
                     Size::Double => (Convert::IntsToDoubles, Span::Xmm),
                 };
-                let (value, results, count) = converted(kind, old, ints, self.old.sse.mxcsr.mode());
+                let (value, results, count) = converted(kind, ints, self.old.sse.mxcsr.mode());
                 let kept = old & !narrow_to(span, u128::MAX);
                 self.settle_into(dst, narrow_to(span, value) | kept, first(&results, count))
             }
@@ -196,7 +196,7 @@ impl<B: Bus> Ctx<'_, B> {
                     Size::Single => narrow_to(Span::Mm, self.xmm(src, 8, false)?),
                     Size::Double => self.xmm(src, 16, true)?,
                 };
-                let (ints, results, count) = converted(kind, 0, value, self.old.sse.mxcsr.mode());
+                let (ints, results, count) = converted(kind, value, self.old.sse.mxcsr.mode());
                 self.settle(first(&results, count))?;
                 Ok(self.write_mm(dst, low(ints)))
             }

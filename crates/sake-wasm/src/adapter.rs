@@ -13,6 +13,8 @@
 //!   引数を受け、結果の一語目 ([`pack`]) を返す。約束に合わない呼び出しなら負。演算の番号で振り分ける
 //!   汎用の口を通らない (呼び出し境界の特殊化)。
 //! - `sake.jit_high() -> i64`: 直前の演算の結果の二語目 (二語の演算、掛け算と割り算だけが呼ぶ)。
+//! - `sake.jit_float(op, control, a, a の符号と指数, b, b の符号と指数) -> i64`: 80 ビットの値の x87 の計算
+//!   ([`crate::float`]) の値。残り ([`crate::float::Answer::meta`]) は `jit_high` が返す。
 //! - `sake.jit_load(addr, len) -> i64`: `len` が 1・2・4 の読み出し。値 (下位 32 ビット)、
 //!   失敗なら 1 << 32、約束に合わない呼び出しなら負。
 //! - `sake.jit_store(addr, len, value, running) -> i32`: `len` が 1・2・4 の書き込み。`running` は
@@ -38,14 +40,15 @@ use crate::helpers;
 
 /// 受け口が import する、演算でない関数の名前 (module の名前、関数の名前)。関数の番号の順。演算の口
 /// ([`host_name`]) はこの後に [`ARITH`] の順に並ぶ。
-pub const HOST_IMPORTS: [(&str, &str); 5] =
-    [("sake", "jit_load"), ("sake", "jit_store"), ("env", "load_block"), ("env", "store_block"), ("sake", "jit_high")];
+pub const HOST_IMPORTS: [(&str, &str); 6] =
+    [("sake", "jit_load"), ("sake", "jit_store"), ("env", "load_block"), ("env", "store_block"), ("sake", "jit_high"), ("sake", "jit_float")];
 
 const LOAD: u32 = 0;
 const STORE: u32 = 1;
 const LOAD_BLOCK: u32 = 2;
 const STORE_BLOCK: u32 = 3;
 const HIGH: u32 = 4;
+const FLOAT: u32 = 5;
 
 /// 演算の import (メモリのアクセスでないもの)。受け口はこの順に演算の口を import する
 /// (Import::ALL からメモリのアクセスを除いた全てと同じ順であることは tests/adapter.rs が確かめる)。
@@ -405,19 +408,20 @@ fn arith(body: &mut Function, import: Import) {
 /// 受け口の module。ブロックの import と同じ名前・型の関数を、[`Import::ALL`] の順に export する。
 ///
 /// # 契約
-/// - 後: 受け口の module: ブロックの import と同じ名前・型の関数を Import::ALL の順に export し、ホストの口 (HOST_IMPORTS と演算の口) を import する @test(exports_every_import_with_its_type) @test(arith_lists_every_operation_in_order)
+/// - 後: 受け口の module: ブロックの import と同じ名前・型の関数を Import::ALL の順に、その後に `float` を export し、ホストの口 (HOST_IMPORTS と演算の口) を import する @test(exports_every_import_with_its_type) @test(arith_lists_every_operation_in_order)
 #[must_use]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 #[flux_rs::spec(fn() -> Vec<u8>)]
 pub fn module() -> Vec<u8> {
     let mut types = TypeSection::new();
-    let host_types: [(&[ValType], &[ValType]); 5] = [
+    let host_types: [(&[ValType], &[ValType]); 6] = [
         (&[ValType::I32; 2], &[ValType::I64]),
         (&[ValType::I32; 4], &[ValType::I32]),
         (&[ValType::I32; 2], &[ValType::I32]),
         (&[ValType::I32; 2], &[ValType::I32]),
         (&[], &[ValType::I64]),
+        (&crate::float::PARAMS, &[ValType::I64]),
     ];
     let mut imports = ImportSection::new();
     let mut ty = 0u32;
@@ -437,7 +441,9 @@ pub fn module() -> Vec<u8> {
     let mut exports = ExportSection::new();
     let mut code = CodeSection::new();
     let imported = u32::try_from(HOST_IMPORTS.len().saturating_add(ARITH.len())).unwrap_or(0);
+    let mut last = 0u32;
     for (index, import) in (0u32..).zip(Import::ALL) {
+        last = index.saturating_add(1);
         crate::emit::import_type(&mut types, import);
         functions.function(ty.saturating_add(index));
         exports.export(import.name(), ExportKind::Func, imported.saturating_add(index));
@@ -482,6 +488,18 @@ pub fn module() -> Vec<u8> {
         body.instruction(&Instruction::End);
         code.function(&body);
     }
+    types.ty().function(crate::float::PARAMS, crate::float::RESULTS);
+    functions.function(ty.saturating_add(last));
+    exports.export(crate::float::EXPORT, ExportKind::Func, imported.saturating_add(last));
+    let mut body = Function::new([]);
+    for at in (0u32..).take(crate::float::PARAMS.len()) {
+        body.instruction(&Instruction::LocalGet(at));
+    }
+    body.instruction(&Instruction::Call(FLOAT));
+    body.instruction(&Instruction::Call(HIGH));
+    body.instruction(&Instruction::I32WrapI64);
+    body.instruction(&Instruction::End);
+    code.function(&body);
     let mut module = Module::new();
     module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
     module.finish()

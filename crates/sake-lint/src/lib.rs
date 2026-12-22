@@ -83,7 +83,7 @@ mod apc_free;
 mod last_input;
 mod lent_objects;
 mod miss_links;
-mod mmx_tier;
+mod simd_tier;
 mod kept_links;
 mod link_sets;
 mod then_snapshots;
@@ -128,6 +128,7 @@ mod verified;
 mod weekly;
 mod words;
 mod workspace_features;
+mod x87_tier;
 
 use std::collections::BTreeMap;
 use std::path::Path;

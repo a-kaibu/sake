@@ -354,7 +354,7 @@ impl<'ast> Visit<'ast> for Functions {
 /// 篩型で確かめる製品のファイル。
 pub(crate) fn files(repo: &Repo) -> Vec<(&str, &str)> {
     let mut files = contract::scope(repo);
-    files.extend(EXTRA.iter().flat_map(|prefix| repo.under(prefix, ".rs")).filter(|(path, _)| !path.ends_with("/tests.rs") && !path.ends_with("/proofs.rs")));
+    files.extend(EXTRA.iter().flat_map(|prefix| repo.under(prefix, ".rs")).filter(|(path, _)| !path.ends_with("/tests.rs") && !path.ends_with("/proofs.rs") && !path.contains("/proofs/")));
     files
 }
 
