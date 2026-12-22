@@ -570,6 +570,7 @@
 - 見えて活性のウィンドウの 0x233 は、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の間に WM_NCPAINT (画面に見える枠と、描き直しを待つ領域) と WM_ERASEBKGND (DC は待つ領域だけに描ける。待つ領域が無くても送る) を送る。InvalidateRect が消去を求めていなくても、待つ領域は背景で消える。クライアントの他の画素は残り、WM_PAINT は後で来る。最後のエラーは変えない。
 - HWND_TOP は、もう先頭にあるウィンドウには SWP_NOZORDER が付く。既定の IME のウィンドウは、スレッドで最初の最上位のウィンドウを持ち主にして、そのすぐ上にある。SWP_NOOWNERZORDER なら、ウィンドウだけがその上へ出る。付けなければ組ごと動くので、持ち主は IME のウィンドウの下になり、もう一度呼んでも SWP_NOZORDER は付かない。作る・見せる・活性にするときも組ごと動く。二つ目のウィンドウは組にならない。
 - 0x33 が最後のエラーを 0 にするのは、組のあるウィンドウだけ。
+- golden は前面を取れた実行の記録。初めに input が前面を取った後の CI の実機では、見せても前面にならず (WM_NCACTIVATE は 0)、その間の HWND_TOP などに SWP_NOZORDER が付く (scripts/ci/windows-2025/movequiet.diff・reframeshown.diff)。
 
 ## 見えるフォームの移動と大きさの変更・WindowFromPoint (guest/formmove・qlieform.golden、808、2026-12-22、体験版 b502)
 
