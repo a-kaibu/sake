@@ -2710,7 +2710,7 @@ golden = true
 
 [[guest]]
 name = "d3d8draw"
-about = "Direct3D 8 の描く関数の答え・流れと番号のバッファ・曲面・走査線・表の写し・マウスの印を使うゲスト (`guest/d3d8draw.c`)。"
+about = "Direct3D 8 の描く関数の答え・流れと番号のバッファの画素を使うゲスト (`guest/d3d8draw.c`)。"
 golden = true
 
 [[guest]]
@@ -2741,6 +2741,11 @@ golden = true
 [[guest]]
 name = "d3d8reset"
 about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8rules"
+about = "Direct3D 8 の標本・段・混ぜ・霧・切り取りの規則を一つずつ効かせて描き、画素を読むゲスト (`guest/d3d8rules.c`)。"
 golden = true
 
 [[guest]]

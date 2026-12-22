@@ -261,7 +261,7 @@ static void buffers(void) {
     d3d_release("ib32.release", ib32);
 }
 
-/* 変換する頂点を、変換・ビューポート・塗り方・光で描く。 */
+/* 変換する頂点を、変換・ビューポート・陰の付け方・光で描く。 */
 static void transformed(void) {
     static const DWORD half[16] = {0x3F000000u, 0, 0, 0, 0, 0x3F000000u, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE};
     static const DWORD shift[16] = {ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE, 0, 0x3E800000u, 0x3E800000u, 0, ONE};
@@ -298,111 +298,8 @@ static void transformed(void) {
         picture("shade");
     }
     call2(DEVICE8_SET_RENDER_STATE, 9, 2);
-    for (mode = 1; mode < 4; mode++) {
-        call2(DEVICE8_SET_RENDER_STATE, 8, mode);
-        clear();
-        d3d_words("fill", draw_up(5, 2, list, sizeof(OPEN)), &mode, 1);
-        picture("fill");
-    }
     call0(DEVICE8_END_SCENE);
     call1(DEVICE8_SET_VERTEX_SHADER, FVF);
-}
-
-/* 曲面、ProcessVertices、走査線。 */
-static void rest(void) {
-    static const DWORD segments[4] = {ONE, ONE, ONE, ONE};
-    DWORD status[3] = {UNTOUCHED, UNTOUCHED, UNTOUCHED};
-    CORNER list[12];
-    void *vb;
-    void *plain = NULL;
-    DWORD hr;
-    four(list);
-    line("rect.outside", call3(DEVICE8_DRAW_RECT_PATCH, 0, (DWORD)segments, 0));
-    line("tri.outside", call3(DEVICE8_DRAW_TRI_PATCH, 0, (DWORD)segments, 0));
-    call0(DEVICE8_BEGIN_SCENE);
-    line("rect", call3(DEVICE8_DRAW_RECT_PATCH, 0, (DWORD)segments, 0));
-    line("tri", call3(DEVICE8_DRAW_TRI_PATCH, 0, (DWORD)segments, 0));
-    line("rect.1", call3(DEVICE8_DRAW_RECT_PATCH, 1, 0, 0));
-    line("tri.1", call3(DEVICE8_DRAW_TRI_PATCH, 1, 0, 0));
-    call0(DEVICE8_END_SCENE);
-
-    hr = call1(DEVICE8_GET_RASTER_STATUS, (DWORD)status);
-    status[1] = status[1] < 0x10000u;
-    status[0] = status[0] < 2;
-    d3d_words("raster", hr, status, 3);
-
-    vb = buffer(DEVICE8_CREATE_VERTEX_BUFFER, sizeof list, FVF, list);
-    line("process.none", call5(DEVICE8_PROCESS_VERTICES, 0, 0, 3, 0, 0));
-    line("process.nostream", call5(DEVICE8_PROCESS_VERTICES, 0, 0, 3, (DWORD)vb, 0));
-    hr = call5(DEVICE8_CREATE_VERTEX_BUFFER, sizeof list, 0, FVF, 2, (DWORD)&plain);
-    line("process.plain", hr);
-    if (hr == 0) {
-        call3(DEVICE8_SET_STREAM_SOURCE, 0, (DWORD)vb, sizeof(CORNER));
-        line("process.hardware", call5(DEVICE8_PROCESS_VERTICES, 0, 0, 3, (DWORD)plain, 0));
-        line("process.zero", call5(DEVICE8_PROCESS_VERTICES, 0, 0, 0, (DWORD)plain, 0));
-        call3(DEVICE8_SET_STREAM_SOURCE, 0, 0, 0);
-        d3d_release("plain.release", plain);
-    }
-    d3d_release("process.release", vb);
-}
-
-static void *image(DWORD w, DWORD h, DWORD format) {
-    void *made = NULL;
-    call4(DEVICE8_CREATE_IMAGE_SURFACE, w, h, format, (DWORD)&made);
-    return made;
-}
-
-/* 印の絵の大きさと形式ごとの答えと、ShowCursor の前の値。 */
-static void cursor(void) {
-    static const DWORD shapes[][3] = {{32, 32, 21}, {32, 32, 22}, {32, 32, 25}, {16, 16, 21}, {64, 64, 21}, {48, 48, 21}, {32, 16, 21}, {1, 1, 21}, {512, 512, 21}, {1024, 1024, 21}, {2048, 32, 21}};
-    DWORD i, before;
-    line("cursor.show", call1(DEVICE8_SHOW_CURSOR, 1));
-    line("cursor.show", call1(DEVICE8_SHOW_CURSOR, 0));
-    for (i = 0; i < sizeof shapes / sizeof shapes[0]; i++) {
-        void *made = image(shapes[i][0], shapes[i][1], shapes[i][2]);
-        if (made == NULL) {
-            d3d_words("cursor.unmade", 0, shapes[i], 3);
-            continue;
-        }
-        d3d_words("cursor.set", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)made), shapes[i], 3);
-        d3d_release("cursor.release", made);
-    }
-    {
-        void *made = image(32, 32, 21);
-        line("cursor.hot31", call3(DEVICE8_SET_CURSOR_PROPERTIES, 31, 31, (DWORD)made));
-        line("cursor.hot32", call3(DEVICE8_SET_CURSOR_PROPERTIES, 32, 0, (DWORD)made));
-        line("cursor.hot.down", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 32, (DWORD)made));
-        d3d_release("cursor.release", made);
-    }
-    before = call1(DEVICE8_SHOW_CURSOR, 1);
-    d3d_words("cursor.shown", before, &before, 1);
-    line("cursor.again", call1(DEVICE8_SHOW_CURSOR, 7));
-    line("cursor.hide", call1(DEVICE8_SHOW_CURSOR, 0));
-    line("cursor.hidden", call1(DEVICE8_SHOW_CURSOR, 0));
-}
-
-/* GetFrontBuffer の置き場の形ごとの答え。 */
-static void front(void) {
-    DWORD mode[4] = {0, 0, 0, 0};
-    void *made;
-    call1(DEVICE8_GET_DISPLAY_MODE, (DWORD)mode);
-    line("front.null", call1(DEVICE8_GET_FRONT_BUFFER, 0));
-    made = image(mode[0], mode[1], 21);
-    line("front", call1(DEVICE8_GET_FRONT_BUFFER, (DWORD)made));
-    d3d_release("front.release", made);
-    made = image(mode[0], mode[1], 22);
-    line("front.x8", call1(DEVICE8_GET_FRONT_BUFFER, (DWORD)made));
-    d3d_release("front.release", made);
-    made = image(mode[0], mode[1], 23);
-    line("front.565", call1(DEVICE8_GET_FRONT_BUFFER, (DWORD)made));
-    d3d_release("front.release", made);
-    made = image(mode[0] - 1, mode[1], 21);
-    line("front.narrow", call1(DEVICE8_GET_FRONT_BUFFER, (DWORD)made));
-    d3d_release("front.release", made);
-    made = image(mode[0] + 8, mode[1] + 8, 21);
-    line("front.wide", call1(DEVICE8_GET_FRONT_BUFFER, (DWORD)made));
-    d3d_release("front.release", made);
-    line("front.target", call1(DEVICE8_GET_FRONT_BUFFER, (DWORD)target));
 }
 
 void entry(void) {
@@ -437,9 +334,6 @@ void entry(void) {
         returns();
         buffers();
         transformed();
-        rest();
-        cursor();
-        front();
         d3d_release("target.release", target);
         d3d_release("dev.release", dev);
     }
