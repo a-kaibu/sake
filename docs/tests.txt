@@ -1480,8 +1480,6 @@ sake::guests fgchain::any_working_host_matches_windows
 sake::guests fgchain::the_default_host_matches_windows
 sake::guests fileattr::any_working_host_matches_windows
 sake::guests fileattr::the_default_host_matches_windows
-sake::guests filelink::any_working_host_matches_windows
-sake::guests filelink::the_default_host_matches_windows
 sake::guests filelock::any_working_host_matches_windows
 sake::guests filelock::the_default_host_matches_windows
 sake::guests filemap2::any_working_host_matches_windows
@@ -1490,8 +1488,6 @@ sake::guests filemap::any_working_host_matches_windows
 sake::guests filemap::the_default_host_matches_windows
 sake::guests filemapro::any_working_host_matches_windows
 sake::guests filemapro::the_default_host_matches_windows
-sake::guests filemore::any_working_host_matches_windows
-sake::guests filemore::the_default_host_matches_windows
 sake::guests filesec::any_working_host_matches_windows
 sake::guests filesec::the_default_host_matches_windows
 sake::guests fileshare::any_working_host_matches_windows
@@ -2039,8 +2035,6 @@ sake::guests rdtsc::any_working_host_matches_windows
 sake::guests rdtsc::the_default_host_matches_windows
 sake::guests registry::any_working_host_matches_windows
 sake::guests registry::the_default_host_matches_windows
-sake::guests regmore::any_working_host_matches_windows
-sake::guests regmore::the_default_host_matches_windows
 sake::guests regopen::any_working_host_matches_windows
 sake::guests regopen::the_default_host_matches_windows
 sake::guests regslash::any_working_host_matches_windows
@@ -2109,8 +2103,6 @@ sake::guests setmenu::any_working_host_matches_windows
 sake::guests setmenu::the_default_host_matches_windows
 sake::guests setmenuerr::any_working_host_matches_windows
 sake::guests setmenuerr::the_default_host_matches_windows
-sake::guests shellfile::any_working_host_matches_windows
-sake::guests shellfile::the_default_host_matches_windows
 sake::guests shfolder::any_working_host_matches_windows
 sake::guests shfolder::the_default_host_matches_windows
 sake::guests shlmisc::any_working_host_matches_windows
@@ -2228,8 +2220,6 @@ sake::guests swpmove::any_working_host_matches_windows
 sake::guests swpmove::the_default_host_matches_windows
 sake::guests swpnoz::any_working_host_matches_windows
 sake::guests swpnoz::the_default_host_matches_windows
-sake::guests syncex::any_working_host_matches_windows
-sake::guests syncex::the_default_host_matches_windows
 sake::guests sysfont::any_working_host_matches_windows
 sake::guests sysfont::the_default_host_matches_windows
 sake::guests sysmenustyle::any_working_host_matches_windows
@@ -2320,8 +2310,6 @@ sake::guests vprotimg::any_working_host_matches_windows
 sake::guests vprotimg::the_default_host_matches_windows
 sake::guests vquery::any_working_host_matches_windows
 sake::guests vquery::the_default_host_matches_windows
-sake::guests waitex::any_working_host_matches_windows
-sake::guests waitex::the_default_host_matches_windows
 sake::guests waitmany::any_working_host_matches_windows
 sake::guests waitmany::the_default_host_matches_windows
 sake::guests waitmsg::any_working_host_matches_windows
