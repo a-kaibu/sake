@@ -3,6 +3,9 @@
 割り込みの間隔は機械で一つで、他のプロセスが timeBeginPeriod で細かくしている間は、頼んでいないプロセスの待ちも早く
 解ける (CI の runner で Sleep(1) が 2 ミリ秒で解けた)。その間の測りは既定の分解能の測りではない。間隔が変わるたびに
 値を出し、時間内に既定へ戻らなければ失敗する。
+
+`--after` は測った直後に一度だけ問い、既定でなければ失敗する。測る前の確認の直後に他のプロセスが細かくすると、確認を
+通った測りも既定の分解能の測りにならない (PR #223 の CI で sleep1.run が 0 になった)。
 """
 
 import sys
@@ -52,6 +55,10 @@ def self_test():
 
 if __name__ == "__main__":
     self_test()
+    if sys.argv[1:] == ["--after"]:
+        now = current()
+        print(f"測った直後の時計の割り込みの間隔 (100 ナノ秒): {now}")
+        sys.exit(0 if now == DEFAULT else 1)
     settled, history = settle(current, time.sleep)
     print("時計の割り込みの間隔 (100 ナノ秒):", " ".join(f"{at}秒={value}" for at, value in history))
     if not settled:

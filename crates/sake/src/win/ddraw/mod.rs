@@ -247,7 +247,7 @@ pub(crate) enum Chain {
 }
 
 /// 面の状態。
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(crate) struct Surface {
     /// 作った DirectDraw。
     pub(crate) device: u32,
@@ -270,7 +270,7 @@ pub(crate) struct Surface {
     /// Flip の連鎖の中の位置。
     pub(crate) chain: Chain,
     /// GetDC が返した DC (開いていれば)。
-    pub(crate) dc: Option<u32>,
+    pub(crate) dc: Option<crate::win::gdi32::Lent>,
     /// DDSCAPS_3DDEVICE を指定して作った面か。
     pub(crate) d3d: bool,
     /// 深度の面として作られたか (DDSCAPS_ZBUFFER)。
@@ -284,6 +284,31 @@ pub(crate) struct Surface {
 }
 
 impl Surface {
+    /// 同じ画素の番地を見る写し (DuplicateSurface)。画素の確保と、元の面が貸した DC は持たない。
+    ///
+    /// # 契約
+    /// - 後: 画素の確保と貸した DC の他は同じ面 @test(sake::guests ddrest::the_default_host_matches_windows)
+    pub(crate) fn duplicate(&self) -> Self {
+        Surface {
+            device: self.device,
+            uniqueness: self.uniqueness,
+            private_data: self.private_data.clone(),
+            role: self.role,
+            plane: self.plane,
+            locks: self.locks.clone(),
+            key: self.key,
+            palette: self.palette,
+            clipper: self.clipper,
+            chain: self.chain,
+            dc: None,
+            d3d: self.d3d,
+            faces: self.faces,
+            zbuffer: self.zbuffer,
+            zbuf: self.zbuf,
+            owns_backing: false,
+        }
+    }
+
     /// 画素の番地と確保した長さ (連鎖の主面かオフスクリーン面)。画素を持たない主面は `None`。
     ///
     /// # 契約
