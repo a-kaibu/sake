@@ -28,10 +28,7 @@ CheckMenuItem@12
 ClientToScreen@8
 ClipCursor@4
 CopyAcceleratorTableA@12
-CopyAcceleratorTableW@12
 CopyRect@8
-CreateAcceleratorTableA@8
-CreateAcceleratorTableW@8
 CreateCursor@28
 CreateMenu@0
 CreatePopupMenu@0
@@ -39,7 +36,6 @@ CreateWindowExA@48
 DefDlgProcA@16
 DefWindowProcA@16
 DeleteMenu@12
-DestroyAcceleratorTable@4
 DestroyCursor@4
 DestroyIcon@4
 DestroyWindow@4
@@ -128,7 +124,6 @@ IsWindowVisible@4
 IsZoomed@4
 KillTimer@8
 LoadAcceleratorsA@8
-LoadAcceleratorsW@8
 LoadBitmapA@8
 LoadCursorA@8
 LoadCursorFromFileA@4
@@ -200,7 +195,6 @@ ToUnicode@24
 ToUnicodeEx@28
 TrackMouseEvent@4
 TranslateAcceleratorA@12
-TranslateAcceleratorW@12
 TranslateMessage@4
 UnionRect@12
 UnregisterClassA@8
