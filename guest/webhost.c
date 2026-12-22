@@ -25,6 +25,7 @@ IMPORT HRESULT WINAPI OleInitialize(LPVOID reserved);
 IMPORT void WINAPI OleUninitialize(void);
 IMPORT HANDLE WINAPI GlobalAlloc(UINT flags, SIZE_T size);
 IMPORT DWORD WINAPI GetTickCount(void);
+IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 IMPORT BOOL WINAPI TranslateMessage(const MSG *msg);
@@ -209,26 +210,12 @@ static HRESULT WINAPI place_OnPosRectChange(COM self, const RECT *rect) {
 REPLY1(frame_GetBorder, E_NOTIMPL)
 REPLY1(frame_RequestBorderSpace, E_NOTIMPL)
 REPLY1(frame_SetBorderSpace, E_NOTIMPL)
-/* 部品が渡した文を、文字の番号で標準エラーへ書く。 */
-static void said(const WCHAR *text) {
-    if (text != NULL) {
-        HANDLE kept = out;
-        out = GetStdHandle(STD_ERROR_HANDLE);
-        for (; *text != 0; text++) {
-            put_hex(*text);
-            put(" ");
-        }
-        put("\r\n");
-        out = kept;
-    }
-}
 static HRESULT WINAPI frame_SetActiveObject(COM self, COM object, const WCHAR *name) {
     callback("frame_SetActiveObject object=");
     put_hex((DWORD)(object != NULL));
     put(" name=");
     put_hex((DWORD)(name != NULL));
     ended();
-    said(name);
     return E_NOTIMPL;
 }
 REPLY2(frame_InsertMenus, E_NOTIMPL)
@@ -237,7 +224,6 @@ REPLY1(frame_RemoveMenus, E_NOTIMPL)
 static HRESULT WINAPI frame_SetStatusText(COM self, const WCHAR *text) {
     callback(text == NULL ? "frame_SetStatusText null" : *text == 0 ? "frame_SetStatusText empty" : "frame_SetStatusText text");
     ended();
-    said(text);
     return S_OK;
 }
 REPLY1V(frame_EnableModeless, E_NOTIMPL)
@@ -472,6 +458,7 @@ static void pump(DWORD milliseconds) {
     DWORD started = GetTickCount();
     while (GetTickCount() - started < milliseconds) {
         pump_one();
+        Sleep(1);
     }
 }
 

@@ -508,29 +508,33 @@ proptest! {
 
     /// 組み込んだ C のランタイムの DLL のどのバイトが変わっても、ランタイムの識別が変わる (ソースのハッシュが同じでも、組み込みの DLL だけが違うランタイムを見分ける。レビュー c874c9f §1.4)。
     #[test]
-    fn the_runtime_identity_changes_with_any_byte_of_the_embedded_crt(at in any::<prop::sample::Index>(), flip in 1u8..=255) {
-        let ours = trace::embedded(&sake_crt::RUNTIMES);
+    fn the_runtime_identity_changes_with_any_byte_of_the_embedded_crt(which in any::<prop::sample::Index>(), at in any::<prop::sample::Index>(), flip in 1u8..=255) {
+        let ours = trace::embedded(&sake_crt::EMBEDDED);
         let named = format!(" crt {ours} ");
         prop_assert!(trace::runtime().contains(&named));
-        let (name, bytes) = sake_crt::RUNTIMES[0];
+        let slot = which.index(sake_crt::EMBEDDED.len());
+        let (name, bytes) = sake_crt::EMBEDDED[slot];
         let mut changed = bytes.to_vec();
         let position = at.index(changed.len());
         changed[position] ^= flip;
-        let theirs = trace::embedded(&[(name, &changed)]);
-        prop_assert_ne!(&theirs, &ours);
+        let mut others = sake_crt::EMBEDDED;
+        others[slot] = (name, &changed);
+        prop_assert_ne!(&trace::embedded(&others), &ours);
         // 名前だけが違っても違う。
-        prop_assert_ne!(trace::embedded(&[("msvcr71.dll", bytes)]), ours);
+        others[slot] = ("msvcr71.dll", bytes);
+        prop_assert_ne!(trace::embedded(&others), ours);
     }
 }
 
 /// 組み込んだ C のランタイムの DLL だけが違うランタイムの記録は、再生を断る。
 #[test]
 fn a_trace_of_another_embedded_crt_is_refused() {
-    let ours = trace::embedded(&sake_crt::RUNTIMES);
-    let (name, bytes) = sake_crt::RUNTIMES[0];
-    let mut changed = bytes.to_vec();
+    let ours = trace::embedded(&sake_crt::EMBEDDED);
+    let mut changed = sake_crt::WEB_BROWSER.to_vec();
     changed[0] ^= 1;
-    let theirs = trace::embedded(&[(name, &changed)]);
+    let mut others = sake_crt::EMBEDDED;
+    others[2].1 = &changed;
+    let theirs = trace::embedded(&others);
     let (_, recorded) = record(HEADLESS, Behavior::default(), Options::default());
     let mut other = recorded;
     other.header.runtime = trace::runtime().replace(&ours, &theirs);
