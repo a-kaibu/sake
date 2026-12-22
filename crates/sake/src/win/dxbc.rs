@@ -2,6 +2,8 @@
 //!
 //! 入れ物を読む規則 (部分の並び方の確かめ方) は DLL ごとに違うので、読む DLL が持つ。
 
+/// 計算値の欄の始まり (名前の後)。
+const SUM: usize = 4;
 /// 計算値が覆う所の始まり (名前と計算値の後)。
 const COVERED: usize = 20;
 /// 前書きの大きさ (部分の番地の並びの始まり)。
@@ -120,7 +122,7 @@ fn words_of(bytes: &[u8]) -> [u32; 16] {
 ///
 /// 篩型で絞らない: バイトはどの値でも
 #[flux_rs::spec(fn(&[u8]) -> [u8; 16])]
-pub(in crate::win) fn checksum(container: &[u8]) -> [u8; 16] {
+fn checksum(container: &[u8]) -> [u8; 16] {
     let data = container.get(COVERED..).unwrap_or(&[]);
     let mut state = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476];
     let (blocks, rest) = data.as_chunks::<BLOCK>();
@@ -153,6 +155,17 @@ pub(in crate::win) fn checksum(container: &[u8]) -> [u8; 16] {
     sum
 }
 
+/// 入れ物 `container` (先頭から全部) の計算値の欄が、中身の計算値と合うか。
+///
+/// # 契約
+/// - 後: 名前の後ろの 16 バイトが [`checksum`] と同じか。欄まで届かない入れ物なら偽 @test(sake::guests d3dparts::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: バイトはどの値でも
+#[flux_rs::spec(fn(&[u8]) -> bool)]
+pub(in crate::win) fn intact(container: &[u8]) -> bool {
+    container.get(SUM..COVERED) == Some(checksum(container).as_slice())
+}
+
 /// 部分 (名前と中身) の並び `parts` を入れ物に組み立てる。
 ///
 /// # 契約
@@ -164,7 +177,7 @@ pub(in crate::win) fn checksum(container: &[u8]) -> [u8; 16] {
 pub(in crate::win) fn assemble(parts: &[([u8; 4], &[u8])]) -> Option<Vec<u8>> {
     let mut container = packed(parts)?;
     let sum = checksum(&container);
-    for (to, from) in container.iter_mut().skip(4).zip(sum) {
+    for (to, from) in container.iter_mut().skip(SUM).zip(sum) {
         *to = from;
     }
     Some(container)

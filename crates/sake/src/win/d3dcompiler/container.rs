@@ -11,7 +11,7 @@ use crate::win::abi::{self, Guest as _};
 use crate::win::api::unsupported;
 use crate::win::cases::D3dcompilerCase;
 use crate::win::ctx::Ctx;
-use crate::win::dxbc::checksum;
+use crate::win::dxbc::intact;
 
 use super::D3dcompiler;
 use super::api::{E_FAIL, INVALID_CALL};
@@ -19,8 +19,6 @@ use super::part::Tag;
 
 /// 頭のバイト数。
 const HEAD: u32 = 32;
-/// 検査和が覆う範囲の始まり (印と検査和の後ろ)。
-const SUMMED: usize = 20;
 
 /// 入れ物の中の区画。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,7 +126,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> R
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Err(reply)),
     };
-    if bytes.get(SUMMED..).map(checksum).as_ref().map(<[u8; 16]>::as_slice) != bytes.get(4..SUMMED) {
+    if !intact(&bytes) {
         return Ok(Err(Reply::Return(E_FAIL)));
     }
     Ok(Ok(Container { data, total: size, chunks }))
