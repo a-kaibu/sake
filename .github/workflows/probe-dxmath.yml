@@ -26,7 +26,7 @@ jobs:
           mkdir -p target
           cd guest
           llvm-dlltool -m i386 -k -d kernel32.def -l ../target/kernel32.lib
-          sed "s/#define ROUNDS 20/#define ROUNDS 600/" dxmath.c > dxmathn.c
+          sed "s/#define ROUNDS 20/#define ROUNDS 1200/; s/for (round = 0; round < ROUNDS/for (round = 600; round < ROUNDS/" dxmath.c > dxmathn.c
           sed "s/#define ROUNDS 20/#define ROUNDS 5000/" dxnear.c > dxnearn.c
           for g in dxmath dxnear dxmathn dxnearn; do
             clang --target=i686-pc-windows-msvc -march=i686 -mno-sse -Os -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -Wall -Wextra -Werror -c $g.c -o ../target/$g.obj

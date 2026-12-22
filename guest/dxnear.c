@@ -168,7 +168,7 @@ static void over_length(DWORD *to, const DWORD *from, DWORD words) {
     DWORD scale = long_enough ? over_root(square) : 0;
     DWORD i;
     for (i = 0; i < words; i++) {
-        to[i] = long_enough ? mul(from[i], scale) : 0;
+        to[i] = long_enough ? mul(scale, from[i]) : 0;
     }
 }
 
@@ -492,8 +492,8 @@ static DWORD rule(const char *name, DWORD *to, DWORD *determinant_of) {
         over_length(to, first, 4);
     } else if (is(name, "D3DXPlaneIntersectLine")) {
         const DWORD *from = input(a[2]), *end = input(a[3]);
-        DWORD start = add(add(mul(first[0], from[0]), mul(first[2], from[2])), mul(first[1], from[1]));
-        DWORD last = add(add(mul(first[0], end[0]), mul(first[2], end[2])), mul(first[1], end[1]));
+        DWORD start = add(add(mul(first[0], from[0]), mul(first[2], from[2])), add(mul(first[1], from[1]), 0));
+        DWORD last = add(add(mul(first[0], end[0]), mul(first[2], end[2])), add(mul(first[1], end[1]), 0));
         DWORD slope = sub(start, last) ^ SIGN;
         /* 平行でも、面までの距離の計算の旗が残る。 */
         DWORD distance = add(start, first[3]);
@@ -505,6 +505,8 @@ static DWORD rule(const char *name, DWORD *to, DWORD *determinant_of) {
             return 0;
         }
         at = mul(distance, over(slope));
+        /* 四つ目の欄は 0 で、無限大を掛けた旗だけが残る。 */
+        mul(at, 0);
         for (i = 0; i < 3; i++) {
             to[i] = sub(from[i], mul(sub(end[i], from[i]), at));
         }
@@ -515,9 +517,9 @@ static DWORD rule(const char *name, DWORD *to, DWORD *determinant_of) {
         to[3] = single(cos);
         i = single(sin);
         over_length(unit, first, 3);
-        to[0] = single(mul_memory(wide(unit[0]), i));
-        to[1] = single(mul_memory(wide(unit[1]), i));
-        to[2] = single(mul_memory(wide(unit[2]), i));
+        to[0] = single(wide_mul(wide(unit[0]), wide(i)));
+        to[1] = single(wide_mul(wide(unit[1]), wide(i)));
+        to[2] = single(wide_mul(wide(unit[2]), wide(i)));
     } else if (is(name, "D3DXQuaternionNormalize") || is(name, "D3DXVec4Normalize")) {
         DWORD square = add(add(mul(first[0], first[0]), mul(first[1], first[1])), add(mul(first[2], first[2]), mul(first[3], first[3])));
         DWORD near = near_root(square);

@@ -59,7 +59,7 @@ pub(super) fn over_length<const N: usize>(floats: Floats, values: [Single; N], [
         return [floats.zero().after(raised); N];
     }
     let scale = reciprocal_length(square).after(raised);
-    values.map(|value| value * scale)
+    values.map(|value| scale * value)
 }
 
 /// 三成分のベクトルの正規化。

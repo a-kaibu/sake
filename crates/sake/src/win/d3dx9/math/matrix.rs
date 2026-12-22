@@ -186,10 +186,11 @@ fn minor([a0, a1]: [Single; 2], [b0, b1]: [Single; 2]) -> Single {
 pub(super) fn determinant([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]]: Matrix) -> Single {
     // 2 行と 3 行の小行列式。
     let (ij, ik, il) = (minor([i, j], [m, n]), minor([i, k], [m, o]), minor([i, l], [m, p]));
-    let (jk, jl, kl) = (minor([j, k], [n, o]), minor([j, l], [n, p]), p * k - o * l);
-    let first = (f * kl - jl * g) + h * jk;
+    // 1 列と 3 列の小行列式は、列を入れ替えた (符号の逆の) 形で求める。
+    let (jk, lj, kl) = (minor([j, k], [n, o]), minor([l, j], [p, n]), p * k - o * l);
+    let first = (f * kl + lj * g) + h * jk;
     let second = (h * ik - g * il) + e * kl;
-    let third = (h * ij + e * jl) - f * il;
+    let third = (h * ij - e * lj) - f * il;
     let fourth = (e * jk - f * ik) + g * ij;
     (first * a + third * c) - (b * second + d * fourth)
 }

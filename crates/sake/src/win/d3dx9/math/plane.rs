@@ -72,7 +72,7 @@ pub(super) fn left_lanes(lanes: [Single; 4]) -> Raised {
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
 #[flux_rs::spec(fn([Single; 4], [Single; 3], [Single; 3]) -> Result<[Single; 3], Raised>)]
 pub(super) fn intersect_line([a, b, c, d]: [Single; 4], from: [Single; 3], to: [Single; 3]) -> Result<[Single; 3], Raised> {
-    let along = |[x, y, z]: [Single; 3]| (a * x + c * z) + b * y;
+    let along = |[x, y, z]: [Single; 3]| (a * x + c * z) + (b * y + b.like(0));
     let (start, end) = (along(from), along(to));
     let slope = -(start - end);
     // 平行でも、面までの距離の計算の旗が残る。
@@ -82,6 +82,8 @@ pub(super) fn intersect_line([a, b, c, d]: [Single; 4], from: [Single; 3], to: [
         return Err(raised.with(Raised::of(&[distance])));
     }
     let at = distance * refined(slope).after(raised);
+    // 四つ目の欄は 0 で、`at` が無限大なら 0 × 無限大の旗だけが残る。
+    let at = at.after(Raised::of(&[at * at.like(0)]));
     let ([fx, fy, fz], [tx, ty, tz]) = (from, to);
     Ok([fx - (tx - fx) * at, fy - (ty - fy) * at, fz - (tz - fz) * at])
 }

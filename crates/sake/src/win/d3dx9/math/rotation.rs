@@ -165,7 +165,7 @@ pub(super) fn quaternion_axis(floats: Floats, axis: [Single; 3], angle: Single) 
     let (sin, cos) = half.sin_cos(Angle::First);
     let cos = cos.single();
     let sin = sin.single();
-    let [x, y, z] = normalize3(floats, axis).map(|value| (value.wide() * sin).single());
+    let [x, y, z] = normalize3(floats, axis).map(|value| (value.wide() * sin.wide()).single());
     [x, y, z, cos]
 }
 
