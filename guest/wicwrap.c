@@ -170,7 +170,7 @@ void entry(void) {
     /* 索引でない形式の元のパレットと、読む前に変えた元の解像度 */
     {
         DWORD colors[2] = {0xff000000u, 0xff0000ffu};
-        void *object;
+        void *object = NULL;
         CALL2(palette, PALETTE_CUSTOM, colors, 2);
         CALL7(wic, NEW_BITMAP_MEMORY, 2, 2, &formats[F_BGRA].guid, 8, 16, data, &bits);
         CALL1(bits, SET_PALETTE, palette);
@@ -198,7 +198,74 @@ void entry(void) {
             RELEASE(object);
             SetLastError(MARK);
         }
+        for (i = 0; i < 5; i++) {
+            DWORD size = 0;
+            CALL4(bits, SET_RESOLUTION, 0, 0x40520000, 0, 0x40520000);
+            CALL3(wic, NEW_BITMAP_SOURCE, bits, 1, &object);
+            SetLastError(MARK);
+            put("asked ");
+            put_hex(i);
+            put("\r\n");
+            if (i == 0) {
+                CALL2(object, GET_SIZE, &size, &size);
+            } else if (i == 1) {
+                high("  resolution", object);
+            } else if (i == 2) {
+                show("  palette", CALL1(object, COPY_PALETTE, palette));
+            } else if (i == 3) {
+                show("  set", CALL1(object, SET_PALETTE, palette));
+            } else {
+                show("  set", CALL4(object, SET_RESOLUTION, 0, 0, 0, 0));
+            }
+            line("  source", references(bits));
+            CALL4(bits, SET_RESOLUTION, 0, 0x40590000, 0, 0x40590000);
+            high("  resolution", object);
+            line("  source", references(bits));
+            RELEASE(object);
+            SetLastError(MARK);
+        }
         RELEASE(bits);
+    }
+
+    /* 変換器が答えるパレット */
+    {
+        DWORD colors[4] = {0xff000000u, 0xff0000ffu, 0xff00ff00u, 0xffffffffu};
+        static const int to[] = {F_BGRA, F_GRAY8, F_IDX8, F_IDX4};
+        void *other = made(NEW_PALETTE), *got = made(NEW_PALETTE);
+        CALL2(palette, PALETTE_CUSTOM, colors, 3);
+        CALL2(other, PALETTE_CUSTOM, colors, 4);
+        CALL7(wic, NEW_BITMAP_MEMORY, 2, 2, &formats[F_IDX8].guid, 2, 4, data, &index);
+        CALL1(index, SET_PALETTE, palette);
+        for (i = 0; i < 4; i++) {
+            void *given[2];
+            DWORD j;
+            given[0] = NULL;
+            given[1] = other;
+            for (j = 0; j < 2; j++) {
+                converter = made(NEW_CONVERTER);
+                put(formats[to[i]].name);
+                put(j == 0 ? " none\r\n" : " given\r\n");
+                show("  init", CALL7(converter, INITIALIZE, index, &formats[to[i]].guid, 0, given[j], 0, 0, 0));
+                palette_of("  palette", converter, got);
+                line("  held", references(other));
+                RELEASE(converter);
+            }
+        }
+        /* 元のパレットを変換器の後で変える */
+        converter = made(NEW_CONVERTER);
+        CALL7(converter, INITIALIZE, index, &formats[F_BGRA].guid, 0, NULL, 0, 0, 0);
+        colors[0] = 0xff112233u;
+        colors[1] = 0xff445566u;
+        colors[2] = 0xff778899u;
+        CALL2(palette, PALETTE_CUSTOM, colors, 3);
+        CALL1(index, SET_PALETTE, palette);
+        SetLastError(MARK);
+        copy("changed", converter);
+        RELEASE(converter);
+        RELEASE(index);
+        RELEASE(other);
+        RELEASE(got);
+        SetLastError(MARK);
     }
     RELEASE(palette);
     line("wic.last", RELEASE(wic));
