@@ -34,7 +34,7 @@ pub(in crate::win::user32) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, pla
     if style != 0 || ex_style != 0 || !placement.overlapped {
         return Err(unsupported(API, User32Case::OtherTopStaticStyle));
     }
-    let text = match super::control_text(ctx, API, title)? {
+    let text = match super::messages::control_text(ctx, API, title)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -43,7 +43,7 @@ pub(in crate::win::user32) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, pla
         return Err(unsupported(API, User32Case::TopStaticAmongWindows));
     }
     let insets = super::super::frame::insets(API, placement.style, placement.ex_style, false)?;
-    let window = super::super::frame::track(placement.rect, &super::super::frame::min_max(insets)).ok_or(state("MINMAXINFO の大きさ"))?;
+    let window = super::super::frame::track(placement.rect, &super::super::frame::min_max(ctx.dll().desktop.screen, insets)).ok_or(state("MINMAXINFO の大きさ"))?;
     let shape = super::super::dialog::Shape {
         class: SystemClass::Static, style: placement.style, ex_style: placement.ex_style, window, client: insets.client(window), text,
         family: super::super::Family::Top, role: Role::Control(Control::new(Kind::TextStatic, 0)),

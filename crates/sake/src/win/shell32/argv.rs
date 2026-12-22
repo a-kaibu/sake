@@ -193,7 +193,7 @@ fn command_line_to_argv_w(ctx: &mut Ctx<'_, '_, Shell32>, (line, count): (u32, u
     }
     let mut units = read_units(ctx.process(), ctx.env(), line, Length::Terminated)?.ok_or(unsupported(API, Shell32Case::UnreadableCommandLine))?;
     units.pop();
-    let arguments = if units.is_empty() { vec![needs::exe_path(ctx)] } else { split(&units) };
+    let arguments = if units.is_empty() { vec![needs::exe_path_wide(ctx)] } else { split(&units) };
     // 番地の表の大きさは置く所に依らないので、大きさを先に決めてから置く。
     let size = block(0, &arguments).map(|bytes| bytes.len()).and_then(|len| u32::try_from(len).ok()).ok_or(state("引数のブロックの大きさ"))?;
     let base = needs::heap_block(ctx, size)?.ok_or(unsupported(API, Shell32Case::HeapExhausted))?;

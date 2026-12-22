@@ -161,10 +161,28 @@ impl DescForm {
     ///
     /// 篩型で絞らない: 二つの値のどちらでも (表を選ぶだけ)
     #[flux_rs::spec(fn(DescForm) -> u32)]
-    const fn size(self) -> u32 {
+    pub(super) const fn size(self) -> u32 {
         match self {
             Self::Second => 0x7c,
             Self::First => 0x6c,
+        }
+    }
+
+    /// EnumDisplayModes の枠のうち、呼び返しへ渡す記述と引数と戻り先の他の分のバイト数。
+    ///
+    /// 呼び返しに入ったときのスタックポインタは、EnumDisplayModes に入ったときより版 1・2 で 0x280、版 4・7 で 0x1c0 だけ低い
+    /// (Windows 実機 guest/ddresidue.golden)。呼び返しが書かずに読む語 (体験版 4025 の dmSize) は、この深さで決まる。
+    ///
+    /// # 契約
+    /// - 拒む: 失敗しない
+    /// - 後: 記述の大きさと、引数二つと戻り先 (12) を足すと、測った深さになる @kani(ddraw_callback_depth) @test(sake::guests ddresidue::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 二つの値のどちらでも (表を選ぶだけ)
+    #[flux_rs::spec(fn(DescForm) -> u32)]
+    pub(super) const fn frame(self) -> u32 {
+        match self {
+            Self::Second => 0x138,
+            Self::First => 0x208,
         }
     }
 }
@@ -463,7 +481,7 @@ fn mode_at(next: usize, refresh: Refresh) -> Option<((u32, u32, u32), u32)> {
 ///
 /// # 契約
 /// - 拒む: 記述を組めなければ `End`
-/// - 後: 番号のモードの記述で呼び返しを呼び、続きは次の番号。全て渡し終えていれば DD_OK @test(sake::guests ddenum::the_default_host_matches_windows)
+/// - 後: 番号のモードの記述で、[`DescForm::frame`] の分だけ深い所の呼び返しを呼び、続きは次の番号。全て渡し終えていれば DD_OK @test(sake::guests ddenum::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -475,7 +493,7 @@ fn call_mode(next: usize, listing: Listing, target: u32, context: u32) -> Result
     };
     // 記述は GetDisplayMode と同じ配置 (ddcaps.golden で測定) — 大きさ・flags・縦横と画素の形式。レートがあれば旗は同じまま欄だけが入る。
     let desc = mode_desc(mode, rate, listing.form)?;
-    let args = vec![Arg::Block(desc), Arg::Value(context)];
+    let args = vec![Arg::Frame(listing.form.frame()), Arg::Block(desc), Arg::Value(context)];
     Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumModes { target, context, next: next.wrapping_add(1), listing } }))
 }
 

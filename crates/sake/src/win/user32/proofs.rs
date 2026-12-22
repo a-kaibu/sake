@@ -1,8 +1,5 @@
 //! user32 の座標計算、メッセージの選択と文字変換。ゲストの読み書きとウィンドウの検索は範囲外。
 
-use super::{Filter, Hwnd, Point, Rect, Target, frame::Insets, input::keys, monitors, rects};
-use crate::host::Vk;
-
 /// # 契約
 /// - 後: a と b の正確な差の下位 32 ビットを非負の値で返す
 fn displacement(a: i32, b: i32) -> i64 {
@@ -100,12 +97,12 @@ fn user_monitor_overlap() {
     let [left, top, right, bottom]: [i32; 4] = kani::any();
     let rect = Rect { left, top, right, bottom };
     let inside = left.cast_unsigned() < 1024 && top.cast_unsigned() < 768;
-    assert_eq!(monitors::screen().contains(left, top), inside);
+    assert_eq!(SCREEN.contains(left, top), inside);
     let (l, r) = (left.clamp(0, 1024), right.clamp(0, 1024));
     let (t, b) = (top.clamp(0, 768), bottom.clamp(0, 768));
     let overlap = l < r && t < b;
-    assert_eq!(monitors::clipped(rect), overlap.then_some(Rect { left: l, top: t, right: r, bottom: b }));
-    assert_eq!(monitors::on_screen(rect), if left < right && top < bottom { overlap } else { inside });
+    assert_eq!(monitors::clipped(SCREEN, rect), overlap.then_some(Rect { left: l, top: t, right: r, bottom: b }));
+    assert_eq!(monitors::on_screen(SCREEN, rect), if left < right && top < bottom { overlap } else { inside });
 }
 
 /// 実機の PeekMessageA で確認した番号の規則。閉区間への射影が元の番号と一致するかを
@@ -374,20 +371,23 @@ fn user_get_menu_field() {
     assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
-/// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの
-/// 無いウィンドウ) でだけ、まだ尋ねていないウィンドウが尋ねる。任意の番号・様式・ウィンドウの形。
+/// WM_STYLECHANGED の既定の処理が送るもの: 様式と拡張様式では、題名の欄とメニューがあるウィンドウはアイコンを尋ねた後ならいつもメニューの行の
+/// 知らせ (尋ねる前は拒む)、題名の欄だけのウィンドウはまだ尋ねていなければアイコンを尋ね、題名の欄の無いウィンドウと他の番号は値が変わらなければ
+/// 何も送らない。任意の番号・様式・ウィンドウの形。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_style_change_asks() {
+    use crate::win::cases::User32Case;
+    use crate::win::user32::caption::{GWL_EXSTYLE, GWL_STYLE, StyleAnswer, style_change_answer};
     let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
-    let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu, asked);
-    let extended = index == crate::win::user32::caption::GWL_EXSTYLE;
-    match answer {
-        Ok(true) => assert!(extended && captioned && !menu && !asked),
-        Ok(false) => assert!((old == new && (!extended || !captioned)) || (extended && captioned && asked && (!menu || old == new))),
-        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && !extended),
-        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(extended && ((!captioned && old != new) || (captioned && menu && (old != new || !asked)))),
+    let measured = index == GWL_EXSTYLE || index == GWL_STYLE;
+    match style_change_answer(index, [old, new], captioned, menu, asked) {
+        Ok(StyleAnswer::InitMenu) => assert!(measured && captioned && menu && asked),
+        Ok(StyleAnswer::AskIcons) => assert!(measured && captioned && !menu && !asked),
+        Ok(StyleAnswer::Nothing) => assert!((measured && captioned && !menu && asked) || (old == new && !(measured && captioned))),
+        Err(User32Case::StyleChangedOtherIndex) => assert!(!measured && old != new),
+        Err(User32Case::StyleChangedOtherWindow) => assert!(measured && ((captioned && menu && !asked) || (!captioned && old != new))),
         Err(_) => panic!("他の拒む形は無い"),
     }
 }
@@ -444,16 +444,11 @@ fn user_changing_sizes() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_move_window_case() {
-    use crate::win::cases::User32Case;
-    let visible: bool = kani::any();
     let style: u32 = kani::any();
     let repaint: bool = kani::any();
-    let result = crate::win::user32::place::move_window_case(visible, style, repaint);
-    let measured = !visible && style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0 && repaint;
+    let result = crate::win::user32::place::move_window_case(style, repaint);
+    let measured = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0 && repaint;
     assert_eq!(result.is_ok(), measured);
-    if visible {
-        assert_eq!(result, Err(User32Case::MoveVisibleWindow));
-    }
 }
 
 /// CallWindowProcA は NULL と W のクラスの手続きを受けず、他は渡した番地を呼ぶ。任意の番地と文字種。
@@ -563,3 +558,10 @@ fn user_class_fields() {
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }
+
+use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, input::keys, monitors, rects};
+use crate::host::Vk;
+use crate::run::Screen;
+
+/// 既定の画面の長方形。
+const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);

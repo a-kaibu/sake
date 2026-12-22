@@ -74,19 +74,19 @@ pub(super) fn keys_since(ctx: &Ctx<'_, '_, Dinput8>, since: u64) -> [u8; 256] {
     ctx.view().user32.desktop.scans.since(since)
 }
 
-/// 協調レベルを結び付けられるウィンドウか: 生きていて親も持ち主も無いウィンドウ。
+/// 協調レベルを結び付けられるウィンドウか: 親の無いウィンドウ (持ち主はあってよい)。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウと、親か持ち主のあるウィンドウなら `End`
-/// - 後: 結び付けられる @test(sake::guests dinput8::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウなら `End`
+/// - 後: 子ウィンドウなら偽、他は真 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>, &str, Hwnd) -> Result<(), End>)]
-pub(super) fn top_window(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, hwnd: Hwnd) -> Result<(), End> {
+#[flux_rs::spec(fn(&Ctx<Dinput8>, &str, Hwnd) -> Result<bool, End>)]
+pub(super) fn attachable(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, hwnd: Hwnd) -> Result<bool, End> {
     match ctx.view().user32.window(hwnd.0).map(|window| &window.family) {
-        Some(Family::Top) => Ok(()),
-        Some(Family::Owned { .. } | Family::Child { .. }) => Err(unsupported(api, Dinput8Case::WindowNotTop)),
+        Some(Family::Top | Family::Owned { .. }) => Ok(true),
+        Some(Family::Child { .. }) => Ok(false),
         None => Err(unsupported(api, Dinput8Case::MissingWindow)),
     }
 }

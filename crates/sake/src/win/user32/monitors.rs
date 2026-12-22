@@ -18,7 +18,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use super::input::SCREEN;
+use super::desktop::desktop_rect;
 use super::{Rect, rects};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -70,22 +70,14 @@ const fn default_of(flags: u32) -> Option<Default> {
     }
 }
 
-/// 画面の矩形。
-///
-/// # 契約
-/// - 後: (0, 0) から画面の大きさまで @test(the_monitors_scenario_translated_matches_windows)
-pub(super) const fn screen() -> Rect {
-    Rect { left: 0, top: 0, right: SCREEN.x, bottom: SCREEN.y }
-}
-
 /// 列挙と検索に共通する画面内の範囲。列挙では空を点に読み替えない。
 ///
 /// # 契約
 /// - 拒む: 画面との交差が空なら `None` @test(exhaustive_monitor_edges)
 /// - 後: 画面と重なる部分 @test(exhaustive_monitor_edges)
-pub(super) fn clipped(rect: Rect) -> Option<Rect> {
+pub(super) fn clipped(screen: Rect, rect: Rect) -> Option<Rect> {
     let edges = |r: Rect| [r.left, r.top, r.right, r.bottom];
-    let overlap = rects::intersection(edges(rect), edges(screen()));
+    let overlap = rects::intersection(edges(rect), edges(screen));
     let [left, top, right, bottom] = overlap;
     (!rects::empty(overlap)).then_some(Rect { left, top, right, bottom })
 }
@@ -94,11 +86,11 @@ pub(super) fn clipped(rect: Rect) -> Option<Rect> {
 ///
 /// # 契約
 /// - 後: 空でなければ画面との重なりが空でないか、空なら左上の点を画面が含むか @test(exhaustive_monitor_edges)
-pub(super) fn on_screen(rect: Rect) -> bool {
+pub(super) fn on_screen(screen: Rect, rect: Rect) -> bool {
     if rects::empty([rect.left, rect.top, rect.right, rect.bottom]) {
-        screen().contains(rect.left, rect.top)
+        screen.contains(rect.left, rect.top)
     } else {
-        clipped(rect).is_some()
+        clipped(screen, rect).is_some()
     }
 }
 
@@ -129,11 +121,12 @@ fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (u
     if dc != 0 {
         return Err(unsupported(API, User32Case::EnumWithDc));
     }
+    let screen = desktop_rect(ctx.dll().desktop.screen);
     let rect = if clip == 0 {
-        screen()
+        screen
     } else {
         match ctx.read_or_raise::<Rect>(Va::new(clip))? {
-            Ok(rect) => match clipped(rect) {
+            Ok(rect) => match clipped(screen, rect) {
                 Some(rect) => rect,
                 None => return Ok(Reply::Return(TRUE)),
             },
@@ -165,9 +158,10 @@ fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, (monitor, info): (u32, u32)) 
     if size != INFO_SIZE && size != INFO_EX_SIZE {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let work = super::spi::work_area().ok_or(unsupported(API, User32Case::UnmeasuredWorkArea))?;
+    let screen = ctx.dll().desktop.screen;
+    let work = super::spi::work_area(screen).ok_or(unsupported(API, User32Case::UnmeasuredWorkArea))?;
     let mut bytes = Vec::with_capacity(52);
-    bytes.extend_from_slice(&screen().bytes());
+    bytes.extend_from_slice(&desktop_rect(screen).bytes());
     bytes.extend_from_slice(&work.bytes());
     bytes.extend_from_slice(&FLAG_PRIMARY.to_le_bytes());
     if size == INFO_EX_SIZE {
@@ -205,7 +199,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    let found = screen().contains(x.cast_signed(), y.cast_signed());
+    let found = desktop_rect(ctx.dll().desktop.screen).contains(x.cast_signed(), y.cast_signed());
     answer(ctx, found, flags)
 }
 
@@ -222,7 +216,10 @@ fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (u32, u32)) -> 
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
     match ctx.read_or_raise::<Rect>(Va::new(rect))? {
-        Ok(rect) => answer(ctx, on_screen(rect), flags),
+        Ok(rect) => {
+            let found = on_screen(desktop_rect(ctx.dll().desktop.screen), rect);
+            answer(ctx, found, flags)
+        }
         Err(reply) => Ok(reply),
     }
 }
@@ -245,6 +242,6 @@ fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (u32, u32)) -
     let Some(window) = ctx.dll().window(hwnd) else {
         return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
     };
-    let found = on_screen(window.window);
+    let found = on_screen(desktop_rect(ctx.dll().desktop.screen), window.window);
     answer(ctx, found, flags)
 }

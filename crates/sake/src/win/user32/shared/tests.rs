@@ -25,7 +25,7 @@ fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> W
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: Vec::new(), user_data: 0,
         extra: Vec::new(), life: Life::Alive, visible: false, update: crate::win::gdi32::surface::Region::default(), erase: false, unerased: false,
         canvas: crate::win::user32::canvas::Canvas::default(),
-        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, unframed: false, deactivations: 0, props: Vec::new(), menu: None, big_icon: 0, system_menu: None,
+        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, ime_status_open: false, unframed: false, deactivations: 0, props: Vec::new(), menu: None, big_icon: 0, system_menu: None,
         shutdown_reason: false, family, children, role: Role::Guest,
     }
 }
@@ -33,7 +33,7 @@ fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> W
 /// 動かしたウィンドウの孫まで同じだけ動き、クライアントの大きさだけを替えれば動かない。座標があふれるなら何も変えない。
 #[test]
 fn placing_a_window_carries_its_children() {
-    let mut user = User::default();
+    let mut user = User::new(crate::run::Screen::Xga);
     user.windows.insert(Hwnd(2), window(rect(10, 20, 100, 50), 0, Family::Top, vec![Hwnd(4)]));
     user.windows.insert(Hwnd(4), window(rect(15, 30, 40, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, vec![Hwnd(6)]));
     user.windows.insert(Hwnd(6), window(rect(16, 31, 5, 5), 0, Family::Child { parent: Hwnd(4), id: 2 }, Vec::new()));
@@ -49,7 +49,7 @@ fn placing_a_window_carries_its_children() {
 /// WS_EX_TOPMOST のウィンドウはいつも他の前にあり、同じ組の中では後から上げたものが前。
 #[test]
 fn topmost_windows_stay_in_front() {
-    let mut user = User::default();
+    let mut user = User::new(crate::run::Screen::Xga);
     for (hwnd, ex_style) in [(2, 0), (4, WS_EX_TOPMOST), (6, 0), (8, WS_EX_TOPMOST)] {
         user.windows.insert(Hwnd(hwnd), window(rect(0, 0, 10, 10), ex_style, Family::Top, Vec::new()));
     }
@@ -61,27 +61,33 @@ fn topmost_windows_stay_in_front() {
     assert_eq!([raise(2), raise(4)], [vec![8, 4, 2, 6], vec![4, 8, 2, 6]]);
 }
 
-/// 見えるコントロールの上の点は、捕まえていなければ宛先を決めない (親へ届いたことにしない)。子の外と、隠れた子の上は親。見えるゲストのクラスの子の
-/// 上はその子。
+/// 見えるゲストのクラスの子とボタンの上の点はその子、子の外と、隠れた子と文字の Static (マウスを通す) の上は親。捕まえていれば捕まえたウィンドウ。
 #[test]
-fn a_point_over_a_shown_child_has_no_parent_target() {
-    let mut user = User::default();
+fn a_point_over_a_shown_child_finds_its_window() {
+    let mut user = User::new(crate::run::Screen::Xga);
     user.windows.insert(Hwnd(2), Window { visible: true, ..window(rect(0, 0, 100, 50), 0, Family::Top, vec![Hwnd(4)]) });
     user.windows.insert(Hwnd(4), Window { visible: true, ..window(rect(10, 10, 20, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, Vec::new()) });
     user.raise(Hwnd(2));
-    assert_eq!(mouse_target(&user, Point { x: 10, y: 15 }, false).ok(), Some(Some((Hwnd(4), false))));
+    assert_eq!(mouse_target(&user, Point { x: 10, y: 15 }, false), Some((Hwnd(4), false)));
+    if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
+        child.role = Role::Control(Control::new(Kind::PushButton { default: false }, 0));
+    }
+    let target = |user: &User, x: i32| mouse_target(user, Point { x, y: 15 }, false);
+    assert_eq!([target(&user, 9), target(&user, 10), target(&user, 30), target(&user, 100)], [Some((Hwnd(2), false)), Some((Hwnd(4), false)), Some((Hwnd(2), false)), None]);
     if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
         child.role = Role::Control(Control::new(Kind::TextStatic, 0));
     }
-    let target = |user: &User, x: i32| mouse_target(user, Point { x, y: 15 }, false).ok();
-    assert_eq!([target(&user, 9), target(&user, 10), target(&user, 30), target(&user, 100)], [Some(Some((Hwnd(2), false))), None, Some(Some((Hwnd(2), false))), Some(None)]);
+    assert_eq!(target(&user, 10), Some((Hwnd(2), false)));
+    if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
+        child.role = Role::Guest;
+    }
     user.desktop.capture = Some(Hwnd(2));
-    assert_eq!(target(&user, 10), Some(Some((Hwnd(2), true))));
+    assert_eq!(target(&user, 10), Some((Hwnd(2), true)));
     user.desktop.capture = None;
     if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
         child.visible = false;
     }
-    assert_eq!(target(&user, 10), Some(Some((Hwnd(2), false))));
+    assert_eq!(target(&user, 10), Some((Hwnd(2), false)));
 }
 
 /// 点ごとの定義で作った親の面と子の写しが、行の切れでまとめて写したものと、はみ出しと負の位置も含めて一致する。
@@ -127,7 +133,7 @@ fn rows_outside_either_surface_are_refused() {
 /// 子に描いた画素は、いちばん上の親の面の子の所に入り、親をホストへ見せるときに一度だけ渡る。親の外と拒んだ描き方は残らない。
 #[test]
 fn a_child_draws_on_the_surface_the_host_sees() {
-    let mut user = User::default();
+    let mut user = User::new(crate::run::Screen::Xga);
     user.windows.insert(Hwnd(2), window(rect(10, 20, 3, 2), 0, Family::Top, vec![Hwnd(4)]));
     user.windows.insert(Hwnd(4), window(rect(12, 20, 2, 1), 0, Family::Child { parent: Hwnd(2), id: 1 }, Vec::new()));
     assert_eq!(user.take_drawn(Hwnd(2)), None);

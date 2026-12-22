@@ -7,20 +7,25 @@ extern crate flux_core;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
 use std::ffi::OsString;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Pending, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::len64;
 use sake::text::Wtf8;
 
 mod disk;
+mod device;
+mod errors;
 mod program;
 
+use self::device::Device;
+use self::errors::storage_error;
 pub use self::program::ProgramFiles;
+use self::program::storage_root;
 
 /// OS の機能を使うホスト。
 #[derive(Debug)]
@@ -31,8 +36,8 @@ pub struct NativeHost {
     next_token: u64,
     finished: VecDeque<Finished>,
     runs: Runs,
-    /// ベンチの台本の駆動 (`sake run --bench`)。無ければ入力の機器が無い。
-    bench: Option<sake::host::bench::Driver>,
+    /// 入力の機器。
+    device: Device,
 }
 
 /// 時刻の源。
@@ -49,24 +54,6 @@ enum Time {
 /// (NScripter の体験版で約 1 億) に合わせ、時刻で待つ繰り返し (フェード・ウェイト) の命令の数を実時間の実行と
 /// 同じ程度にする。
 pub const VIRTUAL_STEP: Duration = Duration::from_nanos(10);
-
-/// ゲストの結果へ対応づける OS の失敗。`io::ErrorKind` は種類が増えうるので、表に無いものは
-/// 全て [`StorageError::Failed`] (実行を止める) にする。
-const KNOWN_ERRORS: [(io::ErrorKind, StorageError); 6] = [
-    (io::ErrorKind::NotFound, StorageError::NotFound),
-    (io::ErrorKind::DirectoryNotEmpty, StorageError::NotEmpty),
-    (io::ErrorKind::PermissionDenied, StorageError::AccessDenied),
-    (io::ErrorKind::AlreadyExists, StorageError::AlreadyExists),
-    (io::ErrorKind::IsADirectory, StorageError::IsDirectory),
-    (io::ErrorKind::NotADirectory, StorageError::PathNotFound),
-];
-
-/// # 契約
-/// - 後: 知っている入出力の失敗の種類なら対応する記憶域の失敗、他は `Failed`
-fn storage_error(error: &io::Error) -> StorageError {
-    let kind = error.kind();
-    KNOWN_ERRORS.iter().find(|(known, _)| *known == kind).map_or(StorageError::Failed, |(_, mapped)| *mapped)
-}
 
 /// 記憶域の名前 (WTF-8) の OS の名前。バイトの名前の OS (Unix) は WTF-8 のバイトそのまま、Windows は UTF-16 の
 /// 単位の並び (対になっていないサロゲートも損なわない)。
@@ -133,15 +120,6 @@ fn find(dir: &Path, name: &Wtf8) -> Result<Option<PathBuf>, StorageError> {
     Ok(None)
 }
 
-/// 記憶域の根。`Path::parent` は名前だけの実行ファイルに空の道筋を返し、空の道筋のディレクトリは読めないので、
-/// 空の道筋は現在のディレクトリ `.` にする。
-///
-/// # 契約
-/// - 後: `root` が空なら `.`、そうでなければ `root` @test(an_empty_root_is_the_current_directory)
-fn storage_root(root: PathBuf) -> PathBuf {
-    if root.as_os_str().is_empty() { PathBuf::from(".") } else { root }
-}
-
 impl NativeHost {
     /// 今の時刻。
     ///
@@ -167,7 +145,7 @@ impl NativeHost {
             next_token: 1,
             finished: VecDeque::new(),
             runs: Runs::default(),
-            bench: None,
+            device: Device::Absent,
         }
     }
 
@@ -178,7 +156,18 @@ impl NativeHost {
     /// - 変える: なし
     #[must_use]
     pub fn with_bench(mut self) -> NativeHost {
-        self.bench = Some(sake::host::bench::Driver::default());
+        self.device = Device::Bench(sake::host::bench::Driver::default());
+        self
+    }
+
+    /// 時刻を決めた入力の台本 ([`sake::trace::text::inputs`]) を入力の機器にする。
+    ///
+    /// # 契約
+    /// - 後: `script` の入力をその時刻に届けるホスト @test(a_script_delivers_its_inputs_at_their_times)
+    /// - 変える: なし
+    #[must_use]
+    pub fn with_script(mut self, script: Pending) -> NativeHost {
+        self.device = Device::Script(script);
         self
     }
 
@@ -520,9 +509,9 @@ impl Screen for NativeHost {
     // 振る舞いは変わらない (画面を受け取るのは公開の接続 sake::session::Session の出力)。
     /// # 契約
     /// - 後: ベンチの駆動があればクライアントの左上を伝え、画素は捨てる (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: self.bench
+    /// - 変える: self.device
     fn frame(&mut self, frame: Frame) {
-        if let Some(bench) = &mut self.bench {
+        if let Some(bench) = self.device.bench() {
             bench.frame(&frame);
         }
     }
@@ -538,21 +527,29 @@ impl Speaker for NativeHost {
 }
 
 impl Input for NativeHost {
-    // コマンドの実ホストの入力の機器はベンチの駆動だけ (他の入力は公開の接続 sake::session::Session::input で渡す)。
+    // コマンドの実ホストの入力の機器はベンチの駆動と時刻を決めた台本だけ (他の入力は公開の接続 sake::session::Session::input で渡す)。
     /// # 契約
-    /// - 拒む: ベンチの駆動が無いか、時刻 `now` までに届くクリックが無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 後: ベンチの駆動の、時刻 `now` までに届く一番早い出来事 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
-    /// - 変える: self.bench
+    /// - 拒む: 入力の機器が無いか、時刻 `now` までに届く入力が無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 入力の機器の、時刻 `now` までに届く一番早い出来事 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host) @test(a_script_delivers_its_inputs_at_their_times)
+    /// - 変える: self.device
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
-        self.bench.as_mut().and_then(|bench| bench.input(now))
+        match &mut self.device {
+            Device::Absent => None,
+            Device::Bench(driver) => driver.input(now),
+            Device::Script(script) => script.take(now),
+        }
     }
 
     /// # 契約
-    /// - 拒む: ベンチの駆動が無いか、積んだクリックが無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 後: ベンチの駆動の次の出来事の時刻 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
+    /// - 拒む: 入力の機器が無いか、これから届く入力が無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 入力の機器の次の出来事の時刻 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host) @test(a_script_delivers_its_inputs_at_their_times)
     /// - 変える: なし
     fn next_input(&mut self) -> Option<Instant> {
-        self.bench.as_ref().and_then(sake::host::bench::Driver::next_input)
+        match &self.device {
+            Device::Absent => None,
+            Device::Bench(driver) => driver.next_input(),
+            Device::Script(script) => script.next_due(),
+        }
     }
 }
 
@@ -560,15 +557,15 @@ impl Console for NativeHost {
     /// # 契約
     /// - 拒む: 標準出力か標準エラーへ書けなければその失敗 @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: 全て書いて流し出し、ベンチの駆動があれば標準出力の文字を読ませた @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: self.bench
-    /// - 失敗: 変えうる self.bench — ベンチの駆動に標準出力の文字を読ませた後で書き込みが失敗しうる。標準出力か標準エラーには一部が出ていることがある @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 変える: self.device
+    /// - 失敗: 変えうる self.device — ベンチの駆動に標準出力の文字を読ませた後で書き込みが失敗しうる。標準出力か標準エラーには一部が出ていることがある @test(the_command_records_replays_and_minimizes_a_native_run)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         let now = self.elapsed();
         if matches!(stream, Stream::Out)
-            && let Some(bench) = self.bench.as_mut()
+            && let Some(bench) = self.device.bench()
         {
             bench.write(now, bytes);
         }
@@ -598,7 +595,10 @@ impl Control for NativeHost {
     /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
     /// - 変える: なし
     fn halted(&mut self) -> bool {
-        self.bench.as_ref().is_some_and(sake::host::bench::Driver::ended)
+        match &self.device {
+            Device::Bench(driver) => driver.ended(),
+            Device::Absent | Device::Script(_) => false,
+        }
     }
 }
 

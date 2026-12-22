@@ -89,6 +89,12 @@ pub enum Dll {
     Imm32,
     /// シェルの軽い道具 (自動補完)。
     Shlwapi,
+    /// 文字の種類とグリフ (Uniscribe)。
+    Usp10,
+    /// Direct3D 9。
+    D3d9,
+    /// 音の圧縮の管理。
+    Msacm32,
     /// 端末のセッション。
     Wtsapi32,
     /// 視覚のテーマ。
@@ -97,7 +103,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 26] = [Dll::Advapi32, Dll::Combase, Dll::Comctl32, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
+    pub const ALL: [Dll; 29] = [Dll::Advapi32, Dll::Combase, Dll::Comctl32, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -130,6 +136,9 @@ impl Dll {
             Dll::Ws2_32 => "ws2_32",
             Dll::Imm32 => "imm32",
             Dll::Shlwapi => "shlwapi",
+            Dll::Usp10 => "usp10",
+            Dll::D3d9 => "d3d9",
+            Dll::Msacm32 => "msacm32",
             Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
         }
@@ -169,22 +178,28 @@ impl Dll {
             Dll::Ws2_32 => &super::ws2_32::TABLES,
             Dll::Imm32 => &super::imm32::TABLES,
             Dll::Shlwapi => &super::shlwapi::TABLES,
+            Dll::Usp10 => &super::usp10::TABLES,
+            Dll::D3d9 => &super::d3d9::TABLES,
+            Dll::Msacm32 => &super::msacm32::TABLES,
             Dll::Uxtheme => &super::uxtheme::TABLES,
             Dll::Wtsapi32 => &super::wtsapi32::TABLES,
         }
     }
 
-    /// 読み込んでいないこの DLL を名前で読み込んだ後の最後のエラー。Windows の wtsapi32 は初期化の途中で
-    /// ERROR_FILE_NOT_FOUND を残し (guest/wtsnotif.golden の load.error)、他は 0 (guest/dynamic.golden)。
+    /// 読み込んでいないこの DLL を名前だけで読み込んだ後の最後のエラー (変わらなければ `None`)。Windows の wtsapi32 は初期化の途中で
+    /// ERROR_FILE_NOT_FOUND を残し (guest/wtsnotif.golden の load.error)、usp10 は変えず (guest/loadusp.golden の bare)、他は 0
+    /// (guest/dynamic.golden)。
     ///
     /// # 契約
-    /// - 後: wtsapi32 は ERROR_FILE_NOT_FOUND、他は ERROR_SUCCESS @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
+    /// - 拒む: 最後のエラーを変えない usp10 は `None`
+    /// - 後: wtsapi32 は ERROR_FILE_NOT_FOUND、他は ERROR_SUCCESS @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
     #[must_use]
-    pub const fn error_after_load(self) -> WinError {
+    pub const fn error_after_load(self) -> Option<WinError> {
         match self {
-            Dll::Wtsapi32 => WinError::FILE_NOT_FOUND,
-            Dll::Advapi32 | Dll::Combase | Dll::Comctl32 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr
-            | Dll::Msvfw32 | Dll::Ole32 | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shcore | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => WinError::SUCCESS,
+            Dll::Usp10 => None,
+            Dll::Wtsapi32 => Some(WinError::FILE_NOT_FOUND),
+            Dll::Advapi32 | Dll::Combase | Dll::Comctl32 | Dll::D3d9 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
+            | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shcore | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => Some(WinError::SUCCESS),
         }
     }
 

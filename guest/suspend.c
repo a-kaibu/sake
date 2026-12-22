@@ -258,6 +258,11 @@ static void floating(void) {
     CloseHandle(thread);
 }
 
+/* 呼んだところのスタックポインタ。 */
+__attribute__((naked)) static DWORD own_stack(void) {
+    __asm__("movl %esp, %eax\n\tret");
+}
+
 static void others(void) {
     HANDLE event = CreateEventA(NULL, TRUE, FALSE, NULL);
     SetLastError(1234u);
@@ -269,7 +274,7 @@ static void others(void) {
     SetLastError(1234u);
     result("self.context", (DWORD)ask(GetCurrentThread(), 0x10007));
     ranges();
-    line("  esp_near", (DWORD)&event - context[49] < 0x400u);
+    line("  esp_near", own_stack() - context[49] < 0x400u);
     line("  eip_outside", context[46] >= 0x70000000u);
     CloseHandle(event);
 }

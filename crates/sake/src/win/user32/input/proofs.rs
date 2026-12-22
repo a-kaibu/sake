@@ -89,30 +89,16 @@ fn user_scan_events() {
     assert_eq!(scans.since(since).get(usize::from(index)), Some(&expected));
 }
 
-/// GetActiveWindow は呼んだスレッドの活性のウィンドウだけを返す。任意のハンドル。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_active_word() {
-    let (hwnd, own): (u32, bool) = (kani::any(), kani::any());
-    let word = super::api::active_word(Some(Hwnd(hwnd)), own);
-    assert_eq!(word, if own { hwnd } else { 0 });
-    assert_eq!(super::api::active_word(None, own), 0);
-}
-
-/// 任意の捕まえたウィンドウと点の下のウィンドウで、宛先が Windows 実機の規則 (guest/capture.golden) の通りで、見える子の上だけを断ること。
+/// 任意の捕まえたウィンドウと点の下のウィンドウで、宛先が Windows 実機の規則 (guest/capture.golden) の通りであること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_mouse_aim() {
-    let (captured, inside, held, child): (bool, bool, bool, bool) = kani::any();
+    let (captured, inside, held): (bool, bool, bool) = kani::any();
     let (owner, front) = (Hwnd(kani::any()), Hwnd(kani::any()));
-    let found = super::aim(captured.then_some(owner), inside.then_some(front), held, child);
-    let refused = !captured && inside && child;
-    assert_eq!(found.is_err(), refused);
-    if let Ok(target) = found {
-        let owned = captured && (inside || held);
-        assert_eq!(target.is_some(), owned || !captured && inside);
-        assert!(target.is_none_or(|(hwnd, mark)| mark == owned && hwnd == if owned { owner } else { front }));
-    }
+    let target = super::under::aim(captured.then_some(owner), inside.then_some(front), held);
+    let owned = captured && (inside || held);
+    assert_eq!(target.is_some(), owned || !captured && inside);
+    assert!(target.is_none_or(|(hwnd, mark)| mark == owned && hwnd == if owned { owner } else { front }));
 }
 
 /// 任意の二つの動き: ホストの位置の差 (dinput.dll の読む動き) と相対の動きは同じ合計に足され、読んだ合計からの差は、読んだ後の動きだけになる。
@@ -120,11 +106,13 @@ fn user_mouse_aim() {
 #[kani::unwind(1)]
 fn user_pointer_travel() {
     use super::pointer::{Pointer, Travel, unaccelerated};
-    let mut pointer = Pointer::default();
+    let start = Point { x: kani::any(), y: kani::any() };
+    let mut pointer = Pointer::new(start);
     let to = Point { x: kani::any(), y: kani::any() };
     let more = Travel { x: kani::any(), y: kani::any(), wheel: kani::any() };
     pointer.host_moved(to);
     let read = pointer.travel();
+    assert_eq!(read, Travel { x: unaccelerated(to.x.wrapping_sub(start.x)), y: unaccelerated(to.y.wrapping_sub(start.y)), wheel: 0 });
     pointer.moved(more);
     assert_eq!(pointer.travel().since(read), more);
     let next = Point { x: kani::any(), y: kani::any() };
@@ -159,7 +147,7 @@ fn user_pointer_buttons() {
         1 => Button::Right,
         _ => Button::Middle,
     };
-    let mut pointer = Pointer::default();
+    let mut pointer = Pointer::new(Point { x: 0, y: 0 });
     let mut expected = [0u8; 3];
     for _ in 0..2 {
         let button = any();

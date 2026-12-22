@@ -1,0 +1,8 @@
+LIBRARY msacm32.dll
+EXPORTS
+acmDriverEnum@12
+acmDriverOpen@12
+acmDriverClose@8
+acmDriverDetailsA@12
+acmFormatTagDetailsA@12
+acmGetVersion@0

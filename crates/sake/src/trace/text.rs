@@ -45,22 +45,23 @@
 //!
 //! 道筋は名前ごとに 16 進で書いて `/` でつなぐ。名前の無い道筋は `.` と書く。
 
+mod hex;
 mod listing;
 mod relocation;
 mod outputs;
 
-
+use self::hex::{hex, unhex};
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Transfer, Vk};
-use crate::run::{CodePage, Speakers};
+use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Pending, Ready, Scan, StorageError, Stream, Transfer, Vk};
+use crate::run::{CodePage, Screen, Speakers};
 use crate::text::Wtf8;
 
 /// 記録をテキストにする。
 ///
 /// # 契約
-/// - 後: 形式の行、見出し (runtime, image, executor, step-limit, limits, speakers, codepage)、やり取り一つに一行、end、steps の順のテキスト。`parse` で読むと同じ記録に戻る @test(any_recorded_run_replays_the_same)
+/// - 後: 形式の行、見出し (runtime, image, executor, step-limit, limits, speakers, codepage, screen)、やり取り一つに一行、end、steps の順のテキスト。`parse` で読むと同じ記録に戻る @test(any_recorded_run_replays_the_same)
 #[must_use]
 pub fn write(trace: &Trace) -> String {
     let mut out = String::new();
@@ -73,6 +74,7 @@ pub fn write(trace: &Trace) -> String {
     out.push_str(&format!("limits {}\n", header.limits));
     out.push_str(&format!("speakers {}\n", header.speakers.name()));
     out.push_str(&format!("codepage {}\n", header.code_page.name()));
+    out.push_str(&format!("screen {}\n", header.screen.name()));
     for event in &trace.events {
         out.push_str(&line(event));
         out.push('\n');
@@ -80,21 +82,6 @@ pub fn write(trace: &Trace) -> String {
     out.push_str(&format!("end {}\n", trace.end));
     out.push_str(&format!("steps {}\n", trace.steps));
     out
-}
-
-/// # 契約
-/// - 後: 空なら `-`、そうでなければバイトごとに小文字 2 桁の 16 進を並べた語
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> String)]
-fn hex(bytes: &[u8]) -> String {
-    if bytes.is_empty() {
-        return "-".to_owned();
-    }
-    bytes.iter().fold(String::new(), |mut out, byte| {
-        out.push_str(&format!("{byte:02x}"));
-        out
-    })
 }
 
 /// # 契約
@@ -542,25 +529,6 @@ impl<'a> Words<'a> {
     }
 }
 
-/// # 契約
-/// - 拒む: 空、奇数の長さ、16 進でない文字なら `None`
-/// - 後: `-` なら空、そうでなければ 2 桁ずつ読んだバイト列 (`hex` の逆)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str) -> Option<Vec<u8>>)]
-fn unhex(word: &str) -> Option<Vec<u8>> {
-    if word == "-" {
-        return Some(Vec::new());
-    }
-    if word.is_empty() || !word.len().is_multiple_of(2) {
-        return None;
-    }
-    word.as_bytes()
-        .chunks(2)
-        .map(|pair| core::str::from_utf8(pair).ok().and_then(|pair| u8::from_str_radix(pair, 16).ok()))
-        .collect()
-}
-
 /// やり取り一つの行を読む。`line` は行の番号。
 ///
 /// # 契約
@@ -678,6 +646,27 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
     Ok(event)
 }
 
+/// 時刻を決めた入力の台本を読む: 記録の `input <ナノ秒> <入力>` の行だけを並べたもの。空の行と `#` で始まる行は読まない。
+///
+/// # Errors
+///
+/// 入力の届く `input` の行でない行。
+///
+/// # 契約
+/// - 拒む: 空でも `#` で始まるのでもない行が、入力の届く `input` の行でなければ `Format` @test(sake-host-native::bench bench::a_script_refuses_a_line_that_is_not_an_input)
+/// - 後: 書いた時刻に届く入力 (同じ時刻のものは書いた順) @test(sake-host-native::bench bench::a_script_delivers_its_inputs_at_their_times)
+/// - 失敗: 何も変えない @test(sake-host-native::bench bench::a_script_refuses_a_line_that_is_not_an_input)
+pub fn inputs(text: &str) -> Result<Pending, ReplayError> {
+    let mut pending = Pending::default();
+    for (line, text) in (1..).zip(text.lines()).filter(|(_, text)| !text.is_empty() && !text.starts_with('#')) {
+        let Event::Input { now, event: Some(event) } = event(text, line)? else {
+            return Err(ReplayError::Format { line, reason: "入力の届く input の行でない" });
+        };
+        pending.add(now, event);
+    }
+    Ok(pending)
+}
+
 /// `key` で始まる行の残り。
 ///
 /// # 契約
@@ -698,7 +687,7 @@ fn field<'a, I: Iterator<Item = (usize, &'a str)>>(lines: &mut I, key: &str) -> 
 /// テキストから記録を読む。
 ///
 /// # 契約
-/// - 拒む: 形式の行が違えば `Version`、見出し (runtime, image, executor, step-limit, limits, speakers, codepage) の順や形、やり取りの行、end と steps の行が違うか後に行があれば `Format` @test(the_text_format_is_refused_line_by_line)
+/// - 拒む: 形式の行が違えば `Version`、見出し (runtime, image, executor, step-limit, limits, speakers, codepage, screen) の順や形、やり取りの行、end と steps の行が違うか後に行があれば `Format` @test(the_text_format_is_refused_line_by_line)
 /// - 後: `write` の書いたテキストを読んだ記録 @test(any_recorded_run_replays_the_same)
 /// - 失敗: 何も変えない @test(the_text_format_is_refused_line_by_line)
 pub fn parse(text: &str) -> Result<Trace, ReplayError> {
@@ -719,6 +708,8 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
     let speakers = Speakers::from_name(speakers).ok_or(ReplayError::Format { line, reason: "音の出力装置の名前でない" })?;
     let (line, code_page) = field(&mut lines, "codepage")?;
     let code_page = CodePage::from_name(code_page).ok_or(ReplayError::Format { line, reason: "コードページの番号でない" })?;
+    let (line, screen) = field(&mut lines, "screen")?;
+    let screen = Screen::from_name(screen).ok_or(ReplayError::Format { line, reason: "画面の大きさでない" })?;
     let mut events = Vec::new();
     let end = loop {
         let (at, text) = lines.next().ok_or(ReplayError::Format { line: 0, reason: "終わり方の行が無い" })?;
@@ -732,5 +723,5 @@ pub fn parse(text: &str) -> Result<Trace, ReplayError> {
     if let Some((at, _)) = lines.next() {
         return Err(ReplayError::Format { line: at.saturating_add(1), reason: "命令の数の後に行がある" });
     }
-    Ok(Trace { header: Header { runtime, image, executor, step_limit, limits, speakers, code_page }, events, end, steps })
+    Ok(Trace { header: Header { runtime, image, executor, step_limit, limits, speakers, code_page, screen }, events, end, steps })
 }

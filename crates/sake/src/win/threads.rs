@@ -1,5 +1,6 @@
 //! スレッドの作成と、スレッド環境の最後のエラー。
 
+use crate::guest::PageLen;
 use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::{After, Arg, Callback, Ending, FlsDone, Then};
@@ -11,6 +12,26 @@ const THREAD_CONTROL: u16 = 0x027F;
 pub(super) const FIRST_FRAME: u32 = 16;
 /// 開始関数に着いたときの EFLAGS (割り込みの許し・ZF・PF)。
 const START_FLAGS: u32 = 0x246;
+
+impl ThreadState {
+    /// GetThreadContext に見せるレジスタ。
+    ///
+    /// Windows のスレッドはシステムの入口 (EAX が開始関数、EBX が引数、EFLAGS が始めの値) から始まる。sake は知らせる関数の無い
+    /// スレッドを開始関数から直に始めるので、始めの状態のままのスレッドは、同じ役の知らせの入口にいるものとして見せる。
+    ///
+    /// # 契約
+    /// - 後: 開始関数の始めで EAX も開始関数を指し、ESP がスタックの底のままなら、EIP が知らせの入口で EFLAGS が始めの値、他は今のレジスタ @test(sake::guests suspend::the_default_host_matches_windows)
+    pub(super) fn seen(&self) -> Cpu {
+        let mut cpu = self.cpu;
+        if cpu.eip == self.start && cpu.reg(sake_cpu::Reg::Eax) == self.start && cpu.reg(sake_cpu::Reg::Esp) % GRANULE == GRANULE - FIRST_FRAME {
+            cpu.eip = Windows::attach_gate();
+        }
+        if cpu.eip == Windows::attach_gate() {
+            cpu.flags = sake_cpu::Flags::INITIAL;
+        }
+        cpu
+    }
+}
 
 impl Windows {
     /// 入口 `gate` から引数 `parameter` で始まる、DLL の通知や時計のスレッド (戻る所の無いスレッド) と、
@@ -47,7 +68,7 @@ impl Windows {
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32, u32, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
     pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack: u32, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
-        let Some(stack_len) = align_up(stack.max(PAGE), GRANULE) else { return Ok(Err(Resource::BackingBytes)) };
+        let Some(stack_len) = PageLen::granules(stack) else { return Ok(Err(Resource::BackingBytes)) };
         let stack_base = match self.allocate(env, stack_len, super::kernel32::vm::Origin::Stack)? {
             Ok(base) => base,
             Err(resource) => return Ok(Err(resource)),
@@ -93,7 +114,7 @@ impl Windows {
         }
 
         let id = self.core.records.mint();
-        let top = stack_base.wrapping_add(stack_len);
+        let top = stack_base.wrapping_add(stack_len.get());
         // 開始関数から見て、復帰先 (境界の入口 0) と引数が積んである。その上に例外ハンドラの連なりの
         // 底の登録 (次は連なりの終わり、ハンドラは底のハンドラ) を置く (guest/seh.golden の initial)。
         let esp = top.wrapping_add(FIRST_FRAME.wrapping_neg());
@@ -170,7 +191,7 @@ impl Windows {
         abi::read_into(self.core.process, env, Va::new(dir.start), &mut data).or_fault()?.map_err(|_| state("TLS の初めの内容を読めない"))?;
         let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
         let table_at = align_up(content, 4).ok_or(state("TLS の内容の長さ"))?;
-        let Some(len) = table_at.checked_add(4).and_then(|end| align_up(end, GRANULE)) else { return Ok(Err(Resource::BackingBytes)) };
+        let Some(len) = table_at.checked_add(4).and_then(PageLen::granules) else { return Ok(Err(Resource::BackingBytes)) };
         let block = match self.allocate(env, len, super::kernel32::vm::Origin::ThreadTls)? {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),
@@ -182,7 +203,7 @@ impl Windows {
             .and_then(|()| abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_TLS_POINTER), table.get()))
             .or_fault()?
             .map_err(|_| state("TLS の領域へ書けない"))?;
-        Ok(Ok((block, len)))
+        Ok(Ok((block, len.get())))
     }
 
     /// TLS の関数の表 (実行ファイルの今の中身、0 の前まで)。
