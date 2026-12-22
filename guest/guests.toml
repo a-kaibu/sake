@@ -6102,3 +6102,27 @@ name = "brushorg"
 about = "DC へ別のビットマップを選んだ後のブラシの原点を読むゲスト (`guest/brushorg.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "stockfont"
+about = "点の文字の標準のフォント (OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT) の寸法・幅・画素のゲスト (`guest/stockfont.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "childmove"
+about = "見えるウィンドウの中の隠れた子を MoveWindow で動かし、SW_SHOWNORMAL などで見せるゲスト (`guest/childmove.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clipchild"
+about = "見える子のあるウィンドウの更新の領域を、消去を求めて足すゲスト (`guest/clipchild.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "minimize"
+about = "枠つきのウィンドウを最小化して戻すゲスト (`guest/minimize.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
