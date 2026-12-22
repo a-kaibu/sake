@@ -113,6 +113,8 @@ dsound_playback_cursor	1	再生中のバイト位置。非ループは任意の 
 dsound_primary_access	1	primary_access: 全ての 32 ビットの協調レベル
 dsound_primary_flags	33	旗 u32 全域・記述の形 2 通り
 dsound_stage	1	装置の段 2 通り
+dxbc_parts_stand_where_the_header_says	17	4 バイトと 3 バイトの二つの部分の、任意の名前と中身
+dxbc_words_keep_the_bytes	17	任意の 7 バイト
 event_mark_counts	1	2 つの変え方
 expand_fit_rule	1	expand::fit: 任意の UTF-16 の単位の数・バイトの数・書き先の大きさ。三つの答えと 32 ビットの終わり
 f80_add_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
