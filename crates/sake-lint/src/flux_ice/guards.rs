@@ -128,7 +128,7 @@ fn parted_then_guarded_none(node: &ExprMatch) -> bool {
     parts && guarded_none
 }
 
-fn name(expr: &Expr) -> Option<&Ident> {
+pub(super) fn name(expr: &Expr) -> Option<&Ident> {
     let Expr::Path(path) = expr else { return None };
     path.path.get_ident()
 }

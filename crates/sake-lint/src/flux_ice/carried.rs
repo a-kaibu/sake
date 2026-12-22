@@ -3,6 +3,7 @@
 use syn::visit::Visit;
 use syn::{Block, Expr, ExprAssign, ExprReference, Ident, Stmt};
 
+use super::guards::name;
 use crate::Report;
 
 const WHY: &str = "for の中で &mut で貸した変数を、後の if let の中で欄へ移すと Flux が合流で止まる (E0999 error jumping to join point。先に Option を take で取り出し、貸した後で条件なしに戻す)";
@@ -19,11 +20,6 @@ pub(super) fn check(path: &str, text: &str, report: &mut Report) {
 struct Carried<'a> {
     path: &'a str,
     report: &'a mut Report,
-}
-
-fn name(expr: &Expr) -> Option<&Ident> {
-    let Expr::Path(path) = expr else { return None };
-    path.path.get_ident()
 }
 
 /// `&mut 変数` で貸した変数。
