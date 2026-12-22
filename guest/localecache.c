@@ -7,6 +7,7 @@
  * - `fresh`: 形ごとに、区切りの全ての組 (右端の区切りがビット 0 で、1 が `_`) を初めて尋ねた答え。
  * - `again`: `_` の名前・`-` の名前・`_` の名前・大文字の `_` の名前・国の無い名前を許した `_` の名前の順の答え。
  * - `flags`: 誤りの旗、国の無い名前を許す旗で尋ねた後の `_` の名前。
+ * - `known`: 番号のある地域の、初めて尋ねる `_` の名前・`-` の名前・`_` の名前 (番号)。
  * - `many`: 多くの名前を覚えさせた後の、始めと途中と終わりの名前。
  */
 #include "out.h"
@@ -150,6 +151,32 @@ static void flags(void) {
     }
 }
 
+static DWORD id_of(const char *text) {
+    WCHAR wide[64];
+    DWORD i;
+    for (i = 0; i == 0 || text[i - 1] != 0; i++) {
+        wide[i] = (unsigned char)text[i];
+    }
+    return LocaleNameToLCID(wide, 0);
+}
+
+static void known(void) {
+    static const char *const JOINED[] = {"it_IT", "fr_ca", "PT_BR", "zh_Hans_HK", "sr-Latn_RS", "uz_Cyrl-UZ", "az_Latn", "de_DE_phoneb", "hu-HU-technl", "ka-GE_modern", "es_ES-tradnl", "x_IV_mathan"};
+    static const char *const HYPHEN[] = {"it-IT", "fr-CA", "pt-BR", "zh-Hans-HK", "sr-Latn-RS", "uz-Cyrl-UZ", "az-Latn", "de-DE_phoneb", "hu-HU_technl", "ka-GE_modern", "es-ES_tradnl", "x-IV_mathan"};
+    DWORD i;
+    for (i = 0; i < COUNT(JOINED); i++) {
+        put("known [");
+        put(JOINED[i]);
+        put("]=");
+        put_hex(id_of(JOINED[i]));
+        put(" ");
+        put_hex(id_of(HYPHEN[i]));
+        put(" ");
+        put_hex(id_of(JOINED[i]));
+        put("\r\n");
+    }
+}
+
 static void numbered(char *name, DWORD index, char join) {
     DWORD i;
     name[0] = 'q';
@@ -194,6 +221,7 @@ void entry(void) {
     fresh();
     again();
     flags();
+    known();
     many();
     put("localecache: end\r\n");
     ExitProcess(42);
