@@ -276,7 +276,7 @@ void entry(void) {
     put_value(" error", GetLastError());
     put("\r\n");
     SetLastError(MARK);
-    put_value("menu.gone", (DWORD)GetMenu((HWND)0x1234));
+    put_value("menu.gone", (DWORD)GetMenu((HWND)0xFFF0u));
     put_value(" error", GetLastError());
     put("\r\n");
     line("zoomed.again", (DWORD)IsZoomed(window));
@@ -297,7 +297,7 @@ void entry(void) {
     put_value(" error", GetLastError());
     put("\r\n");
     SetLastError(MARK);
-    put_value("parent.gone", (DWORD)GetParent((HWND)0x1234));
+    put_value("parent.gone", (DWORD)GetParent((HWND)0xFFF0u));
     put_value(" error", GetLastError());
     put("\r\n");
     put("foreground: begin\r\n");

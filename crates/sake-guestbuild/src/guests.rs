@@ -70,6 +70,8 @@ pub struct Guest {
     /// コンソールの無い実行ファイル。
     #[serde(default)]
     pub gui: bool,
+    /// 求める Windows の版 (サブシステムの版。無ければ 6.0)。枠の太さなどはこの版で変わる。
+    pub windows: Option<String>,
     /// 実行ファイルの export (lld-link の引数)。
     #[serde(default)]
     pub exports: Vec<String>,
@@ -85,6 +87,11 @@ pub struct Guest {
     /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
     #[serde(default = "behaviors_default")]
     pub behaviors: bool,
+    /// ゲストのコマンド行の引数 (実行ファイルの名前の後)。
+    #[serde(default)]
+    pub arguments: Vec<String>,
+    /// ゲストの標準入力のパイプの中身 (無ければ標準入力は NUL)。
+    pub stdin: Option<String>,
 }
 
 /// lld-link の既定の /SAFESEH で作る。SEH のハンドラを置くゲストは表を持たない像として作る: lld-link は
@@ -150,6 +157,10 @@ pub fn read(guest: &Path) -> Result<Vec<Guest>, String> {
         if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{tests}.rs")).is_file()) {
             return Err(format!("{}: {} は own なのに crates/sake/tests/{tests}.rs が無い", path.display(), entry.name));
         }
+        // CI の Windows のジョブは引数を 0x1F で区切った一行で受け取る。
+        if entry.arguments.iter().any(|argument| argument.is_empty() || argument.contains(|ch: char| ch.is_ascii_control())) {
+            return Err(format!("{}: {} の arguments に空か制御文字を含む引数がある", path.display(), entry.name));
+        }
         if entry.stderr && !entry.golden {
             return Err(format!("{}: {} は stderr があるのに golden が無い", path.display(), entry.name));
         }
@@ -170,7 +181,7 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 33] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "dinput8", "d3dx9_35", "ws2_32", "imm32", "shlwapi", "dxgi", "d3d11", "hid", "winhttp", "msvfw32", "psapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "d2d1", "dwrite", "d3dcompiler_47"];
+const DLLS: [&str; 35] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "dinput8", "d3dx9_35", "ws2_32", "imm32", "shlwapi", "dxgi", "d3d11", "d3d12", "hid", "winhttp", "msvfw32", "psapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "d2d1", "dwrite", "msimg32", "d3dcompiler_47"];
 
 /// import ライブラリと、DLL のゲストを `out` に作り、実行ファイルに結合するライブラリを返す。
 ///
@@ -213,9 +224,8 @@ pub fn executable(guest: &Path, out: &Path, libs: &[PathBuf], entry: &Guest) -> 
     objects.extend(resources(guest, out, name)?);
     let exe = out.join(format!("{name}.exe"));
     let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
-    if entry.gui {
-        extra.push("/subsystem:windows");
-    }
+    let subsystem = [if entry.gui { "/subsystem:windows" } else { "/subsystem:console" }, entry.windows.as_deref().unwrap_or("6.0")].join(",");
+    extra.push(&subsystem);
     extra.extend(entry.exports.iter().map(String::as_str));
     link_exe(Machine::X86, &objects, libs, &exe, &extra)?;
     Ok(exe)

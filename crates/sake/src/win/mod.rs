@@ -47,12 +47,14 @@ pub mod pixels;
 mod fixed3d;
 mod gdiplus;
 mod mpr;
+mod msimg32;
 mod msvfw32;
 mod ws2_32;
 mod imm32;
 mod d3d;
 mod d3d8;
 mod d3d9;
+mod d3d12;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
@@ -104,12 +106,12 @@ use kome::{
 use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
-use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
+use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{Stream, Transfer};
 use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
-use self::error::{STATUS_ACCESS_VIOLATION, WinError};
+use self::error::WinError;
 use self::handles::Handles;
 
 /// 利用者の領域の最初のアドレス (それより下は、無効なポインタを捕まえるために空けておく)。
@@ -235,6 +237,8 @@ pub struct Windows {
     d2d1: d2d1::D2d1,
     /// D3DX 9 の状態。
     d3dx9: d3dx9::D3dx9,
+    /// Direct3D 12 の装置と根の署名の読み手。
+    d3d12: d3d12::D3d12,
     /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
     /// DirectShow のフィルタグラフ。
@@ -268,6 +272,8 @@ pub struct Windows {
     gdiplus: gdiplus::Gdiplus,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
+    /// msimg32 の状態 (自分の物は無い)。
+    msimg32: msimg32::Msimg32,
     /// msvfw32 の状態 (開いている HDRAWDIB)。
     msvfw32: msvfw32::Msvfw32,
     /// ws2_32 の状態 (始めた数)。
@@ -341,6 +347,8 @@ pub struct Core {
     pub(in crate::win) image_base: u32,
     /// 実行ファイルのイメージの大きさ (バイト) と export (プロファイラーが名前を付けるのに使う)。
     pub(in crate::win) image_size: u32,
+    /// 実行ファイルの求める Windows の版 (枠の太さなどを決める。[`user32::frame::FrameEra`])。
+    pub(in crate::win) subsystem_version: crate::pe::SubsystemVersion,
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
     pub(in crate::win) image_resources: user32::resource::ModuleResources,
@@ -415,6 +423,7 @@ impl Windows {
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d2d1: d2d1::D2d1::default(),
             d3dx9: d3dx9::D3dx9::default(),
+            d3d12: d3d12::D3d12::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
@@ -432,6 +441,7 @@ impl Windows {
             gdiplus: gdiplus::Gdiplus::default(),
             mpr: mpr::Mpr,
             appcore: appcore::Appcore,
+            msimg32: msimg32::Msimg32,
             msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
@@ -456,7 +466,8 @@ impl Windows {
         win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
-        win.load(env, image, format!("C:\\{}", program.name.get()), &command)?;
+        let input = win.standard_input(program.stdin);
+        win.load(env, image, format!("C:\\{}", program.name.get()), &command, input)?;
         Ok(win)
     }
 

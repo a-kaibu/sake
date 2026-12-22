@@ -15,7 +15,7 @@ import sys
 
 MAIN = "refs/heads/main"
 # 名前の終わりだけが run ごとに変わるもの: ci.yml が残す途中結果と選ぶための表 (run の番号) と、rust-cache (Cargo.lock のハッシュ)。
-GROUPS = re.compile(r"(target-[a-z-]+|maps)-\d+|(v0-rust-.+)-[0-9a-f]+")
+GROUPS = re.compile(r"(target-[a-z0-9-]+|maps)-\d+|(v0-rust-.+)-[0-9a-f]+")
 
 
 def group(cache):
