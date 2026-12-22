@@ -96,6 +96,8 @@
 //! - 列挙の中の列挙と配列を一緒に分ける腕に条件を付けて並べる (`Packed::Bin(VectorBin::And | .., [a, b]) if a == b => ..` と
 //!   `Packed::Pick(_, [a, b]) if a == b => ..`): flux-refineck の type_env.rs が「unexpected types」で止まった (128 ビットの値の簡約、
 //!   sake-ssa の ir/vector.rs)。演算ごとの関数に分け、腕の中の if で分ける。
+//! - 繰り返しを `Result` に入れて返す (`fn checked(text: &str) -> Result<impl Iterator<Item = &str>, String>`): flux-infer の projections.rs が
+//!   「impossible case reached」で止まった (実機の出力の行、build/fold.rs)。集めた `Vec` を返す。
 //! - Option を並べた繰り返しを flatten して写す (`self.slots.iter().flatten().copied()`): flux-infer の projections.rs が
 //!   止まった (開いているハンドル、win/handles.rs)。for 文で Vec に積む。
 //! - self のメソッドに self の欄の欄を渡して `?` で抜ける (`self.switch_to(self.procs.root)?;`): flux-refineck の
@@ -325,6 +327,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         // cargo flux が見るのは印のある crate の、試験でない所だけ。
         if fluxed(repo, path) && !path.ends_with("/tests.rs") {
             copies::check(path, text, report);
+            for (at, _) in text.lines().enumerate().filter(|(_, line)| line.contains(") -> Result<impl ")) {
+                report.add(path, at.saturating_add(1), "繰り返しを Result に入れて返すと Flux が ICE で止まる (impossible case reached。集めた Vec を返す)");
+            }
         }
         lending::check(path, text, report);
         let lines: Vec<&str> = text.lines().collect();

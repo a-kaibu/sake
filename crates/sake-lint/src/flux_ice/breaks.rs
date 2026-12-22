@@ -181,11 +181,13 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     borrowed_loop,
     chains::coloured,
     chains::deep,
+    chains::divided,
     chains::filtered_flat_map,
     chains::flattened,
     chains::joined,
     chains::remembered,
     chains::numbered,
+    chains::prefixed,
     chains::selected,
     closure_tuple_filter,
     collected_default,
@@ -238,6 +240,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     restore_read,
     returned_filter,
     guarded_pair,
+    fallible_lines,
     self_field_call,
     sliced,
     split_filter,
@@ -347,4 +350,9 @@ fn returned_filter(repo: &mut Repo) {
 /// 自己試験: 128 ビットの値の簡約で、列挙の中の列挙と配列を一緒に分ける腕に条件を付ける。
 fn guarded_pair(repo: &mut Repo) {
     repo.edit("crates/sake-ssa/src/ir/vector.rs", |text| text.replacen("Packed::Pick(_, [a, b]) => if a == b { Folded::Same(a.0) } else { Folded::New(self) },", &format!("Packed::Pick(_, [a, b]){}Folded::Same(a.0),", " if a == b => "), 1));
+}
+
+/// 自己試験: 出力の行の繰り返しを Result に入れて返す (PR #237 の後の main の flux の失敗)。
+fn fallible_lines(repo: &mut Repo) {
+    repo.edit("crates/sake/build/fold.rs", |text| format!("{text}\nfn broken(text: &str){}Iterator<Item = &str>, String> {{\n    Ok(text.lines())\n}}\n", " -> Result<impl "));
 }
