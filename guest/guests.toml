@@ -4527,3 +4527,8 @@ safeseh = false
 name = "fiberproc"
 about = "ウィンドウの手続きの中でのファイバーの切り替えの縦断シナリオのゲスト (`guest/fiberproc.c`): 手続きの途中で別のファイバーへ移って同じウィンドウへ送り、入れ子の順と入れ子でない順で戻る。"
 golden = true
+
+[[guest]]
+name = "pool"
+about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.c`): QueueUserWorkItem、タイマーの列、待ちの登録 (RegisterWaitForSingleObject) の、動くスレッド・引数・消し方・最後のエラー。"
+golden = true
