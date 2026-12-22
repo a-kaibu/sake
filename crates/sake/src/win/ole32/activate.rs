@@ -93,11 +93,12 @@ impl Class {
     /// サーバの DLL を載せる動作。
     ///
     /// # 契約
-    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、測っていないクラスは [`Deed::Unmeasured`] @test(sake::guests wmimods::the_default_host_matches_windows)
+    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`] @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self) -> Deed)]
     const fn deed(self) -> Deed {
         match self {
-            Class::DirectSound | Class::DirectSound8 | Class::FilterGraph => Deed::Unmeasured,
+            Class::DirectSound | Class::DirectSound8 => Deed::SoundClass,
+            Class::FilterGraph => Deed::GraphClass,
             Class::WbemLocator => Deed::WmiLocator,
             Class::MMDeviceEnumerator => Deed::SoundEnumerator,
         }

@@ -2,7 +2,7 @@
 //!
 //! 一緒に読み込まれる DLL の初期化が残す値なので、先に読み込まれている DLL で変わる。808 で、35 個の DLL の全ての二つの組を、新しい
 //! プロセスで順に読み込んで測った (guest/loadpairs.golden)。後から足した七つも、その 35 個との組を同じに測った
-//! (guest/loaddx.golden)。d2d1 も同じ (guest/loadd2d.golden)。
+//! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)。
 
 use crate::end::End;
 use crate::win::api::{Dll, unsupported};
@@ -85,6 +85,7 @@ const fn rule(dll: Dll) -> Left {
     match dll {
         Dll::Advapi32 | Dll::Appcore | Dll::Avrt | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Usp10 | Dll::Version | Dll::Xinput9_1_0 => Left::Kept,
         Dll::Combase | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),
+        Dll::Dwrite => Left::Always(WinError::INSUFFICIENT_BUFFER),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
         Dll::D2d1 | Dll::D3d11 | Dll::D3d8 | Dll::D3d9 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Msacm32 | Dll::Quartz | Dll::Uxtheme | Dll::Winmm | Dll::Xinput1_3 => Left::Always(WinError::SUCCESS),
         Dll::D3dx9 => Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None),

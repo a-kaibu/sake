@@ -17,7 +17,7 @@ const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-static CLOSURES: [(&str, &[&str]); 72] = [
+static CLOSURES: [(&str, &[&str]); 73] = [
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
     ("amstream", &[
         "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
@@ -65,6 +65,7 @@ static CLOSURES: [(&str, &[&str]); 72] = [
         "shcore", "ucrtbase", "umpdc", "winmmbase",
     ]),
     ("dwmapi", &["combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "rpcrt4", "ucrtbase", "user32", "win32u"]),
+    ("dwrite", &["bcryptprimitives", "msvcp_win", "rpcrt4", "ucrtbase"]),
     ("dxgi", &["gdi32", "gdi32full", "imm32", "msvcp_win", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
     ("gdi32", &["gdi32full", "imm32", "msvcp_win", "ucrtbase", "user32", "win32u"]),
     ("gdiplus", &["combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "rpcrt4", "ucrtbase", "user32", "win32u"]),
@@ -200,24 +201,29 @@ pub(in crate::win) enum Deed {
     SoundPrepare,
     /// 暗号のサービスの提供者を取った。
     CryptProvider,
+    /// COM のクラスで DirectSound か DirectSound8 を作った (最後の CoUninitialize の後も残る)。
+    SoundClass,
+    /// COM のクラスでフィルタグラフを作った (最後の CoUninitialize の後に別のスレッドが降ろす)。
+    GraphClass,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 28] = [
+    const ALL: [Deed; 30] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
-        Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::Unmeasured,
+        Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::SoundClass, Deed::GraphClass,
+        Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u32{v: v >= 1 && v <= 0x8000000})]
+    #[flux_rs::sig(fn(Deed) -> u32{v: v >= 1 && v <= 0x20000000})]
     const fn bit(self) -> u32 {
         match self {
             Deed::Window => 1,
@@ -248,6 +254,8 @@ impl Deed {
             Deed::SoundMix => 0x200_0000,
             Deed::SoundPrepare => 0x400_0000,
             Deed::CryptProvider => 0x800_0000,
+            Deed::SoundClass => 0x1000_0000,
+            Deed::GraphClass => 0x2000_0000,
         }
     }
 
@@ -298,6 +306,14 @@ impl Deed {
             Deed::SoundMix => &["resourcepolicyclient"],
             Deed::SoundPrepare => &["powrprof", "umpdc"],
             Deed::CryptProvider => &["bcryptprimitives", "cryptbase", "cryptsp", "rsaenh"],
+            Deed::SoundClass => &[
+                "advapi32", "cfgmgr32", "combase", "dsound", "msdmo", "msvcp_win", "msvcrt", "oleaut32", "powrprof", "resampledmo", "rpcrt4",
+                "sechost", "shcore", "ucrtbase", "umpdc", "winmmbase",
+            ],
+            Deed::GraphClass => &[
+                "advapi32", "bcrypt", "combase", "gdi32", "gdi32full", "imm32", "mfperfhelper", "msctf", "msvcp_win", "msvcrt", "ole32",
+                "oleaut32", "quartz", "rpcrt4", "sechost", "shcore", "shlwapi", "ucrtbase", "user32", "win32u", "winmm", "ws2_32",
+            ],
             Deed::Unmeasured => &[],
         }
     }
@@ -331,14 +347,19 @@ impl Deeds {
     /// 最後の CoUninitialize がクラスのサーバを降ろした後の印。
     ///
     /// # 契約
-    /// - 後: `known` なら WMI の場所を探す物と接続をしていないことになり、他は変わらない。`known` でなければ、どちらかをしていたときだけ
-    ///   [`Deed::Unmeasured`] をしたことになる @kani(companion_deeds) @test(sake::guests wmimods::the_default_host_matches_windows)
+    /// - 後: `known` なら WMI の場所を探す物と接続をしていないことになる。`known` でなければ、どちらかをしていたときだけ
+    ///   [`Deed::Unmeasured`] をしたことになる。フィルタグラフを作っていたら、いつ降りるかが決まっていないので、作っていないことにして
+    ///   [`Deed::Unmeasured`] をしたことにする。他は変わらない @kani(companion_deeds) @test(sake::guests wmimods::the_default_host_matches_windows)
     /// - 変える: self
     pub(in crate::win) const fn unload_servers(&mut self, known: bool) {
         let servers = Deed::WmiLocator.bit() | Deed::WmiConnection.bit();
         if known {
             self.0 &= !servers;
         } else if self.0 & servers != 0 {
+            self.mark(Deed::Unmeasured);
+        }
+        if self.done(Deed::GraphClass) {
+            self.0 &= !Deed::GraphClass.bit();
             self.mark(Deed::Unmeasured);
         }
     }
@@ -367,7 +388,7 @@ impl Deeds {
 /// - 拒む: 測っていない DLL は `None`
 /// - 後: 測った集まり @test(the_closures_are_sorted_and_name_real_modules)
 #[flux_rs::spec(fn(&str) -> Option<&[&str]>)]
-fn closure(stem: &str) -> Option<&'static [&'static str]> {
+pub(in crate::win) fn closure(stem: &str) -> Option<&'static [&'static str]> {
     let at = CLOSURES.binary_search_by_key(&stem, |(name, _)| *name).ok()?;
     CLOSURES.get(at).map(|(_, loads)| *loads)
 }
@@ -435,6 +456,17 @@ impl Windows {
             }
         }
         false
+    }
+
+    /// 表の DLL `stem` が読み込まれているか (読み込まれた DLL や動作が一緒に読み込んだものも)。
+    ///
+    /// # 契約
+    /// - 後: [`Windows::table_loaded`] か [`Windows::companion`] なら真 @test(sake::guests dwmods::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&Self, &str) -> bool)]
+    pub(in crate::win) fn table_present(&self, stem: &str) -> bool {
+        self.table_loaded(stem) || self.companion(stem)
     }
 
     /// 読み込まれている DLL `stem` のハンドル (表の DLL も一緒に読み込まれた DLL も、初めてならページを置く)。

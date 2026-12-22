@@ -123,18 +123,19 @@ impl Windows {
         if brings_user32(&stem) {
             keep_user32(&mut self.kernel32.table_modules);
         }
+        together::keep_stays(&mut self.kernel32.table_modules, &stem);
         self.kernel32.table_modules.entry(stem).or_default().imported = true;
     }
 
     /// 表の DLL `stem` を import したか読み込んだままか (ページは置かない)。
     ///
     /// # 契約
-    /// - 後: import に書かれたか読み込まれたままなら真 @test(sake::guests dialog::the_default_host_matches_windows)
+    /// - 後: import に書かれたか、読み込まれたままなら真 @test(sake::guests dialog::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&Self, &str) -> bool)]
     pub(in crate::win) fn table_loaded(&self, stem: &str) -> bool {
-        self.kernel32.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)
+        self.kernel32.loaded(stem)
     }
 
     /// 読み込んだ表の DLL のハンドル (初めてならページを置く)。読み込んでいなければ `None`。
@@ -142,7 +143,7 @@ impl Windows {
     /// # 契約
     /// - 前: `stem` は互換層が作る DLL の名前 @caller
     /// - 拒む: ページを置けなければ `Resource` の失敗
-    /// - 後: import に書かれたか読み込まれたままなら、その DLL のハンドル @test(sake::guests dynamic::the_default_host_matches_windows)
+    /// - 後: import に書かれたか、読み込まれたままなら、その DLL のハンドル @test(sake::guests dynamic::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる env — ページを置く途中で止まる
     ///
@@ -198,7 +199,11 @@ impl Windows {
     pub(in crate::win) fn table_path(&self, base: u32) -> TablePath<'_> {
         match self.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)) {
             Some((_, TableModule { path: Some(path), imported, loads, .. })) if *imported || *loads != 0 => TablePath::Known(path),
-            Some((stem, module)) if module.imported || module.loads != 0 || self.companion(stem) => TablePath::Unmeasured,
+            Some((stem, _)) if !self.table_loaded(stem) && self.companion(stem) => match together::brought(&self.kernel32.table_modules, stem) {
+                Some(path) => TablePath::Known(path),
+                None => TablePath::Unmeasured,
+            },
+            Some((_, module)) if module.imported || module.loads != 0 => TablePath::Unmeasured,
             Some(_) | None => TablePath::NotTable,
         }
     }
@@ -270,6 +275,7 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
     if brings_user32(stem) {
         keep_user32(&mut kernel32.table_modules);
     }
+    together::keep_stays(&mut kernel32.table_modules, stem);
     Ok(true)
 }
 
@@ -612,7 +618,7 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
             None => ctx.fail(not_found(&symbol), 0),
         };
     }
-    let loaded_table = |ctx: &Ctx<'_, '_, Kernel32>, stem: &str| ctx.dll().table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0);
+    let loaded_table = |ctx: &Ctx<'_, '_, Kernel32>, stem: &str| needs::table_present(ctx, stem);
     let stem = if let Some(loaded) = ctx.core().modules.iter().find(|loaded| loaded.base == handle) {
         let module = loaded.name.clone();
         if let Some(addr) = needs::find_export(ctx, &module, &symbol)? {
@@ -712,7 +718,7 @@ fn disable_thread_library_calls(ctx: &mut Ctx<'_, '_, Kernel32>, (module,): (Va,
     let module = module.get();
     let exe = module != 0 && module == ctx.core().image_base;
     let guest = ctx.core().modules.iter().position(|loaded| loaded.base == module);
-    let loaded_table = needs::table_named(ctx, module).is_some_and(|stem| ctx.dll().table_modules.get(&stem).is_some_and(|table| table.imported || table.loads != 0));
+    let loaded_table = needs::table_named(ctx, module).is_some_and(|stem| needs::table_present(ctx, &stem));
     match thread_calls_answer(HandleKind { null: module == 0, exe, exe_tls: ctx.core().tls.is_some(), guest: guest.is_some(), loaded_table }) {
         ThreadCalls::Unmeasured => Err(unsupported("DisableThreadLibraryCalls", Kernel32Case::ExeWithTlsCallbacks)),
         ThreadCalls::Done => Ok(Reply::Return(TRUE)),
@@ -769,6 +775,7 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
 }
 
 mod counts;
+mod together;
 pub(super) use self::counts::{count_found, release};
 use self::counts::release_table;
 mod leave;

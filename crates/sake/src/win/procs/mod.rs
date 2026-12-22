@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, appcore, avrt, combase, crt, hid, mpr, psapi, shcore, shlwapi, winhttp, comctl32, user32, ddraw, dsound, dxgi, kernel32, ole32, oleaut32, shell32, state, uxtheme, winmm, ws2_32, d3d9, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, usp10, xinput1_4, d3d8, d2d1};
+use super::{Core, Windows, appcore, avrt, combase, crt, hid, mpr, psapi, shcore, shlwapi, winhttp, comctl32, user32, ddraw, dsound, dwrite, dxgi, kernel32, ole32, oleaut32, shell32, state, uxtheme, winmm, ws2_32, d3d9, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, usp10, xinput1_4, d3d8, d2d1};
 use crate::end::End;
 use super::handles::Object;
 use super::kernel32::mapping;
@@ -58,6 +58,7 @@ pub(super) struct Parked {
     pub(super) ddraw: ddraw::Ddraw,
     pub(super) dsound: dsound::Dsound,
     pub(super) dxgi: dxgi::Dxgi,
+    pub(super) dwrite: dwrite::Dwrite,
     pub(super) ole32: ole32::Ole32,
     pub(super) oleaut32: oleaut32::Oleaut32,
     pub(super) shell32: shell32::Shell32,
@@ -94,6 +95,7 @@ impl Parked {
             ddraw: ddraw::Ddraw::default(),
             dsound: dsound::Dsound::default(),
             dxgi: dxgi::Dxgi::default(),
+            dwrite: dwrite::Dwrite::default(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
             shell32: shell32::Shell32::default(),
@@ -128,7 +130,7 @@ impl Windows {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d8: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, xinput1_4: _, shlwapi: _, user32: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d8: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, xinput1_4: _, shlwapi: _, user32: _,
             // システム全体のもの。
             gdi32: _, advapi32: _, imm32: _, wtsapi32: _, version: _, procs: _,
             // 状態の無いもの。空の型の値で並べるので、状態 (欄) を足すとコンパイルが通らず、上のどちらかへ移すことになる。
@@ -147,6 +149,7 @@ impl Windows {
         core::mem::swap(&mut self.ddraw, &mut parked.ddraw);
         core::mem::swap(&mut self.dsound, &mut parked.dsound);
         core::mem::swap(&mut self.dxgi, &mut parked.dxgi);
+        core::mem::swap(&mut self.dwrite, &mut parked.dwrite);
         core::mem::swap(&mut self.ole32, &mut parked.ole32);
         core::mem::swap(&mut self.oleaut32, &mut parked.oleaut32);
         core::mem::swap(&mut self.shell32, &mut parked.shell32);

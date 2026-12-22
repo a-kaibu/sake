@@ -65,6 +65,8 @@ pub enum Dll {
     Dsound,
     /// 画面のアダプタと、画面へ出す鎖。
     Dxgi,
+    /// DirectWrite。
+    Dwrite,
     /// GDI。
     Gdi32,
     /// 人が触る装置。
@@ -129,7 +131,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 42] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::D2d1, Dll::D3d11, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
+    pub const ALL: [Dll; 43] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::D2d1, Dll::D3d11, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dwrite, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -150,6 +152,7 @@ impl Dll {
             Dll::Dinput8 => "dinput8",
             Dll::Dsound => "dsound",
             Dll::Dxgi => "dxgi",
+            Dll::Dwrite => "dwrite",
             Dll::Gdi32 => "gdi32",
             Dll::Hid => "hid",
             Dll::Gdiplus => "gdiplus",
@@ -205,6 +208,7 @@ impl Dll {
             Dll::Dinput8 => &super::dinput8::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
             Dll::Dxgi => &super::dxgi::TABLES,
+            Dll::Dwrite => &super::dwrite::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
             Dll::Hid => &super::hid::TABLES,
             Dll::Gdiplus => &super::gdiplus::TABLES,

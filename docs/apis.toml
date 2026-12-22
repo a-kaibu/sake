@@ -8658,6 +8658,609 @@ unsupported = [
 verified = ["dsound.golden: snp-null0, snp-null1, snp-valid1, snp-end, snp-outside, snp-stoppos, snp-nullevent, snp-dup, snp-dupevent, snp-playing-set, snp-playing-clear, snp-signal-setup, ntfy-wait-pos, ntfy-wait-stop, nat-wait-stop, pos0-wait, startpos-wait, loop-wait1, loop-wait2, jump-wait, back-wait1, back-wait2, norel-wait, use-clear, use-set"]
 
 [[api]]
+module = "dwrite"
+name = "DWriteCreateFactory"
+contract = "まず出力先を NULL にする。知らない種類は E_INVALIDARG (プロセスで初めて投げるなら最後のエラーは 0)、IUnknown と IDWriteFactory から IDWriteFactory7 の他の IID は E_NOINTERFACE。共有の種類はプロセスで一つの工場で、DLL 自身も参照を一つ持つ。独立の種類は毎回新しい工場。成功は最後のエラーを変えない @test(sake::guests dwfactory::the_default_host_matches_windows)"
+unsupported = [
+]
+verified = ["dwfactory.golden: type, unknown, factory, shared, isolated, null", "dwfirst.golden: second, type"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory1::CreateCustomRenderingParams"
+contract = "合わせ方が既定 (0) の、渡された値の描画の設定。受けない値は E_INVALIDARG @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: form, gamma, contrast, level, geometry, mode, gray, fit", "dwfirst.golden: custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory2::CreateCustomRenderingParams"
+contract = "渡された値の描画の設定。受けない値は E_INVALIDARG @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: form, gamma, contrast, level, geometry, mode, gray, fit", "dwfirst.golden: custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory3::CreateCustomRenderingParams"
+contract = "描画の方法を新しい並び (0 から 7) で受けた、渡された値の描画の設定。受けない値は E_INVALIDARG @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: form, gamma, contrast, level, geometry, mode, gray, fit", "dwfirst.golden: custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwfactory::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfactory.golden: shared, isolated, release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::CreateCustomRenderingParams"
+contract = "灰色のコントラストが 1、合わせ方が既定 (0) の、渡された値の描画の設定。受けない値は E_INVALIDARG @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: form, gamma, contrast, level, geometry, mode, gray, fit", "dwfirst.golden: custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::CreateMonitorRenderingParams"
+contract = "画面の HMONITOR か NULL なら、機械の既定の値の描画の設定。画面のものを初めて作るなら最後のエラーは 0。他のハンドルは HRESULT_FROM_WIN32(ERROR_INVALID_MONITOR_HANDLE) で、最後のエラーもその番号 @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests dwfirst::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: monitor", "dwfirstmon.golden: monitor, default, custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::CreateNumberSubstitution"
+contract = "まず出力先を NULL にする。知らない方法、NLS に無い名前、文脈か伝統の置き換えの受けない形の名前は投げて E_INVALIDARG、置き換えない方法の他の NULL の名前は投げずに E_INVALIDARG。他は新しい数字の置き換え。NLS が名前を短くして受けるか受けなければ、最後のエラーは ERROR_INVALID_PARAMETER (受けずに初めて投げるなら 0) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests dwfirst::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwlocale.golden: (地域の名前と方法の行列)", "dwparams.golden: substitution", "dwfirst.golden: method, locale, japanese, none"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::CreateRenderingParams"
+contract = "機械の既定の値の描画の設定。描画の設定を初めて作るなら最後のエラーは 0 @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: default", "dwfirst.golden: gamma"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::CreateTextFormat"
+contract = "まず出力先を NULL にする。NULL のファミリーか地域、受けない太さ・傾き・幅・大きさ (Design::accepted)、受けない地域の名前 (tagged) は E_INVALIDARG。成功なら地域の名前の英字を小文字にした新しい形式で、工場の生きている形式は合わせて一つ工場の参照を持つ。値が範囲にある呼び出しは、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::GuestCollection",
+    "DwriteCase::LongString",
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: weight, style, stretch, size, family, locale, null", "dwlocale.golden: (地域の名前の行列の CreateTextFormat の列)", "dwfirstloc.golden: locale, format"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+]
+verified = ["dwfactory.golden: query, unknown, other"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfactory.golden: shared, isolated, release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteNumberSubstitution::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwfactory::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: params, substitution"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteNumberSubstitution::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+]
+verified = ["dwparams.golden: substitution"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteNumberSubstitution::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: params, substitution"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteRenderingParams::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwfactory::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: params, substitution"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteRenderingParams::GetClearTypeLevel"
+contract = "ClearType の強さ (小数) @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: default, custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteRenderingParams::GetEnhancedContrast"
+contract = "強めるコントラスト (小数) @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: default, custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteRenderingParams::GetGamma"
+contract = "ガンマ (小数) @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: default, custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteRenderingParams::GetGrayscaleEnhancedContrast"
+contract = "灰色の滑らかさのコントラスト (小数) @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: default, custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteRenderingParams::GetGridFitMode"
+contract = "格子への合わせ方 @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: default, custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteRenderingParams::GetPixelGeometry"
+contract = "画素の並び @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: default, custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteRenderingParams::GetRenderingMode"
+contract = "古い並びの描画の方法 (Params::old_mode) @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: default, custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteRenderingParams::GetRenderingMode1"
+contract = "新しい並びの描画の方法 @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: default, custom"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteRenderingParams::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+]
+verified = ["dwparams.golden: unknown, params, other"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteRenderingParams::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwparams.golden: params, substitution"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat2::GetLineSpacing"
+contract = "五つの値を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::GuestFallback",
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: spacing2"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat2::SetLineSpacing"
+contract = "受ける五つの値なら据えて S_OK。NULL と受けない値は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: spacing2"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwfactory::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetAutomaticFontAxes"
+contract = "自動で決める軸 @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: automatic"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetFlowDirection"
+contract = "行の進む向き @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: flow"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetFontAxisValueCount"
+contract = "据えた軸の値の数 (CreateTextFormat の形式は 0) @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: axis"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetFontFallback"
+contract = "NULL (機械の代わりのフォント) を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: fallback"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetFontFamilyName"
+contract = "ファミリーの名前 (渡されたまま)を name で写す @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+    "DwriteCase::NullNameBuffer",
+]
+verified = ["dwformat.golden: family"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetFontFamilyNameLength"
+contract = "ファミリーの名前 (渡されたまま)の、終わりの 0 を含めない長さ @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+    "DwriteCase::NullNameBuffer",
+]
+verified = ["dwformat.golden: family"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetFontSize"
+contract = "大きさ (小数) @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+    "DwriteCase::NullNameBuffer",
+]
+verified = ["dwformat.golden: size"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetFontStretch"
+contract = "幅 @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+    "DwriteCase::NullNameBuffer",
+]
+verified = ["dwformat.golden: stretch"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetFontStyle"
+contract = "傾き @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+    "DwriteCase::NullNameBuffer",
+]
+verified = ["dwformat.golden: style"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetFontWeight"
+contract = "太さ @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+    "DwriteCase::NullNameBuffer",
+]
+verified = ["dwformat.golden: weight"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetIncrementalTabStop"
+contract = "タブの幅 (小数) @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+    "DwriteCase::NullNameBuffer",
+]
+verified = ["dwformat.golden: tab"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetLastLineWrapping"
+contract = "最後の行を折り返すか @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: last"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetLineSpacing"
+contract = "決め方・高さ・基線を順に書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: spacing"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetLocaleName"
+contract = "地域の名前 (英字は小文字)を name で写す @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+    "DwriteCase::NullNameBuffer",
+]
+verified = ["dwformat.golden: locale"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetLocaleNameLength"
+contract = "地域の名前 (英字は小文字)の、終わりの 0 を含めない長さ @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+    "DwriteCase::NullNameBuffer",
+]
+verified = ["dwformat.golden: locale"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetOpticalAlignment"
+contract = "光学的な揃え @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: optical"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetParagraphAlignment"
+contract = "段落の揃え @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: paragraph"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetReadingDirection"
+contract = "読む向き @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: reading"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetTextAlignment"
+contract = "行の中の揃え @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: text"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetTrimming"
+contract = "切り方の三つの語と、NULL の切った印を書いて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: trimming"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetVerticalGlyphOrientation"
+contract = "縦書きの字の向き @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: vertical"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetWordWrapping"
+contract = "折り返し @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: word"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
+unsupported = [
+]
+verified = ["dwformat.golden: unknown, format, other"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetAutomaticFontAxes"
+contract = "受ける値なら自動で決める軸を据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: automatic"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetFlowDirection"
+contract = "受ける値なら行の進む向きを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: flow"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetFontFallback"
+contract = "NULL (機械の代わりのフォント) を据えて S_OK @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::GuestFallback",
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: fallback"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetIncrementalTabStop"
+contract = "0 より大きければタブの幅を据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: tab"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetLastLineWrapping"
+contract = "受ける値なら最後の行を折り返すかを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: last"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetLineSpacing"
+contract = "受ける値なら、前に置く割合とフォントの間隔の使い方を 0 にして据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: spacing"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetOpticalAlignment"
+contract = "受ける値なら光学的な揃えを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: optical"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetParagraphAlignment"
+contract = "受ける値なら段落の揃えを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: paragraph"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetReadingDirection"
+contract = "受ける値なら読む向きを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: reading"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetTextAlignment"
+contract = "受ける値なら行の中の揃えを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: text"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetTrimming"
+contract = "受ける切り方なら据えて S_OK。NULL の切り方と受けない切り方は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::GuestTrimmingSign",
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: trimming"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetVerticalGlyphOrientation"
+contract = "受ける値なら縦書きの字の向きを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: vertical"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::SetWordWrapping"
+contract = "受ける値なら折り返しを据えて S_OK、他は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwformat.golden: word"]
+
+[[api]]
 module = "dxgi"
 name = "CreateDXGIFactory"
 contract = "答える面があれば参照 1 で S_OK、無ければ E_NOINTERFACE で NULL を書く。"
@@ -12367,9 +12970,9 @@ verified = ["locales.golden: enum.installed returned, enum.supported returned, e
 [[api]]
 module = "kernel32"
 name = "EnumSystemLocalesEx"
-contract = "LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL で、実機の 913 の地域を表の順に (名前, 旗, lParam) で呼び戻す。国の無い地域の旗は 0x11、国のある地域と不変の地域 (空の名前) は 0x21。呼び戻しが FALSE なら止めて TRUE。NULL の呼び戻しは 0 と ERROR_INVALID_PARAMETER。最後のエラーは変えない。"
+contract = "LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL で実機の 913 の地域を、LOCALE_ALTERNATE_SORTS で並べ方だけが違う 15 の地域を、表の順に (名前, 旗, lParam) で呼び戻す。国の無い地域の旗は 0x11、国のある地域と不変の地域 (空の名前) は 0x21。呼び戻しが FALSE なら止めて TRUE。NULL の呼び戻しは 0 と ERROR_INVALID_PARAMETER。最後のエラーは変えない。"
 unsupported = ["Kernel32Case::UnmeasuredLocaleFlags", "Kernel32Case::ReservedLocaleArgument"]
-verified = ["localesex.golden: loc.aa, loc.ja-JP, loc.zu-ZA, all, stop, stop.calls, null"]
+verified = ["localesex.golden: loc.aa, loc.ja-JP, loc.zu-ZA, all, stop, stop.calls, null", "localealt.golden: 0x00000004"]
 
 [[api]]
 module = "kernel32"
@@ -12570,15 +13173,15 @@ verified = ["envw.golden: free, free.again"]
 [[api]]
 module = "kernel32"
 name = "FreeLibrary"
-contract = "表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。起動のときに読み込んだゲストの DLL と実行ファイルは読み込んだまま TRUE。実行中に読み込んだゲストの DLL は数を一つ減らし、どの読み込みからも import を辿って着かなくなった DLL に、放した DLL から import を並びの順に深さ優先で辿る順で DLL_PROCESS_DETACH を知らせて外す (最後のエラーは DllMain の残したもの)。他のスレッドの DllMain の途中なら終わるまで待つ。読み込んでいないハンドルは FALSE と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。riched32 の最後の読み込みと、riched32 が一緒に読み込んだ (import していない) DLL を放すのは測っていないので止める。最後の数を放すと、ksproxy.ax は最後のエラーを ERROR_INVALID_HANDLE、msdmo は 0 にする。"
-unsupported = ["Kernel32Case::ClassDllRelease", "Kernel32Case::ImportCycle"]
+contract = "表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。起動のときに読み込んだゲストの DLL と実行ファイルは読み込んだまま TRUE。実行中に読み込んだゲストの DLL は数を一つ減らし、どの読み込みからも import を辿って着かなくなった DLL に、放した DLL から import を並びの順に深さ優先で辿る順で DLL_PROCESS_DETACH を知らせて外す (最後のエラーは DllMain の残したもの)。他のスレッドの DllMain の途中なら終わるまで待つ。読み込んでいないハンドルは FALSE と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。riched32 の最後の読み込みと、riched32 が一緒に読み込んだ (import していない) DLL を放すのと、他の DLL が一緒に読み込んだだけの DLL (dwrite の rpcrt4) を放すのは、測っていないので止める。最後の数を放すと、ksproxy.ax は最後のエラーを ERROR_INVALID_HANDLE、msdmo は 0 にする。"
+unsupported = ["Kernel32Case::ClassDllRelease", "Kernel32Case::CompanionRelease", "Kernel32Case::ImportCycle"]
 verified = ["dynamic.golden: ddraw.free.first, ddraw.free.second, ddraw.free.again, kernel32.free, msvcrt.free, missing.free", "loadplug.golden: free.top1, free.top4, free.stale, free.base, both.free, held.free_base, held.free_top, then.free_top, four.free", "loaddmo.golden: Msdmo.dll.free.first, Msdmo.dll.free.third, Ksproxy.ax.free.second"]
 
 [[api]]
 module = "kernel32"
 name = "FreeLibraryAndExitThread"
 contract = "FreeLibrary と同じにモジュールの読み込んだ数を一つ減らし (読み込んでいないハンドルと NULL は無視する)、ExitThread と同じに呼んだスレッドを code で終える。呼び出し元へは戻らない。"
-unsupported = ["Kernel32Case::ClassDllRelease", "Kernel32Case::GuestDllUnloadedByExit", "Kernel32Case::ImportCycle"]
+unsupported = ["Kernel32Case::ClassDllRelease", "Kernel32Case::CompanionRelease", "Kernel32Case::GuestDllUnloadedByExit", "Kernel32Case::ImportCycle"]
 verified = ["crtthread.golden: leave.exe, leave.null, leave.ddraw, leave.ddraw.kept, leave.ddraw_last, leave.ddraw_last.kept"]
 
 [[api]]

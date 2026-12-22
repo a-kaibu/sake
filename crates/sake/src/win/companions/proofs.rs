@@ -14,13 +14,14 @@ fn companion_deeds() {
     assert!(!Deeds::NONE.done(asked));
     let mut unloaded = deeds;
     unloaded.unload_servers(true);
-    let server = matches!(asked, Deed::WmiLocator | Deed::WmiConnection);
-    assert_eq!(unloaded.done(asked), !server && deeds.done(asked));
+    let server = matches!(asked, Deed::WmiLocator | Deed::WmiConnection | Deed::GraphClass);
+    let graph = asked == Deed::Unmeasured && deeds.done(Deed::GraphClass);
+    assert_eq!(unloaded.done(asked), !server && (graph || deeds.done(asked)));
     let mut unsure = deeds;
     unsure.unload_servers(false);
     assert_eq!(
         unsure.done(asked),
-        deeds.done(asked) || asked == Deed::Unmeasured && (deeds.done(Deed::WmiLocator) || deeds.done(Deed::WmiConnection))
+        asked != Deed::GraphClass && (graph || deeds.done(asked) || asked == Deed::Unmeasured && (deeds.done(Deed::WmiLocator) || deeds.done(Deed::WmiConnection)))
     );
     let others = Deeds(kani::any());
     let marked = deeds;

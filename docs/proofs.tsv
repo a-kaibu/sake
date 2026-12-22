@@ -166,7 +166,7 @@ d3d9_texture_memory	1	texture_memory_left: 任意の 64 ビットの使った量
 d3d9_transform_states	1	任意の 32 ビットの番号
 d3d9_versions	1	任意の 32 ビットの番号
 d3d9_viewport_areas	1	area・whole: 任意の 32 ビットの視野と面の大きさと画素
-d3d9_whole_rounding	1	nearest: 任意の 32 ビットの分子
+d3d9_whole_rounding	1	nearest: 255 × 255 までの全ての分子
 d3dx_blob_answers	1	任意の番地と長さ
 d3dx_bulk_elements	1	任意の個数と番地
 d3dx_elements_within	1	任意の 16 ビットの幅と、15 個までの並びの番号
@@ -251,6 +251,28 @@ dsound_primary_flags	33	旗 u32 全域・記述の形 2 通り
 dsound_stage	1	装置の段 2 通り
 duplicate_options	1	options_of の全ての u32 の旗。
 duplicate_sizes	1	blocks の duplicate_size: 任意の長さ。終わりの 0 まで入る大きさで、32 ビットに収まらなければ拒む
+dwrite_choice_steps	3	九つの性質と任意の 32 ビットの値の、二つの続く設定
+dwrite_design_ranges	1	四つの値の全ての 32 ビットの語
+dwrite_factory_ids	17	全ての 128 ビットの IID
+dwrite_first_works	5	任意の五つの仕事の並び
+dwrite_float_ranges	1	全ての 32 ビットの語
+dwrite_format_answers	3	受ける全ての選び方と五つの方法
+dwrite_format_ids	17	全ての 128 ビットの IID
+dwrite_format_words	21	全ての 32 ビットの語の並び
+dwrite_four_times	3	全ての正の単精度の語
+dwrite_locale_shapes	9	5 種の単位の 7 単位までの全ての名前
+dwrite_locale_stages	1	五つの所と、任意の区切りと数え方
+dwrite_locale_tags	9	5 種の単位の 7 単位までの全ての名前
+dwrite_locale_units	1	全ての 16 ビットの単位と、100 未満の数え方
+dwrite_name_copy	1	全ての 32 ビットの長さと大きさ
+dwrite_name_lengths	1	全ての usize の長さ
+dwrite_params_answers	1	七つの値の全ての 32 ビットの語と八つの方法
+dwrite_params_ids	17	全ての 128 ビットの IID
+dwrite_params_ranges	1	七つの値の全ての 32 ビットの語と二つの並び
+dwrite_spacing_ranges	1	五つの値の全ての 32 ビットの語
+dwrite_substitution_ids	17	全ての 128 ビットの IID
+dwrite_substitution_methods	1	全ての 32 ビットの番号
+dwrite_trimming_ranges	1	三つの値の全ての 32 ビットの語
 dxgi_chain_descriptions	1	説明の 12 語の全ての値
 dxgi_chain_formats	1	全ての 32 ビットの形の番号
 dxgi_every_object_is_an_unknown	1	オブジェクトの全ての形と、名前のある全ての IID

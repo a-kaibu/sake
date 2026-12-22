@@ -50,6 +50,12 @@
 
 - VT_LPWSTR の文字列は CoTaskMemFree と同じく返し、16 バイトを全て 0 にして S_OK。最後のエラーは変えない。
 
+## クラスを作った後の DLL (commods.golden、808、2026-12-22、体験版 a3fd)
+
+- DirectSound と DirectSound8 は dsound と、それと一緒に読み込まれる DLL を載せ、最後の CoUninitialize の後も残る。
+- FilterGraph は quartz と、それと一緒に読み込まれる DLL と、msctf を載せる。最後の CoUninitialize から戻った後に別のスレッドが quartz・
+  mfperfhelper・winmm・ws2_32・shlwapi・shcore・advapi32 を降ろすので、直後の集まりは見る時で変わる (golden には書かない)。
+
 ## WMI (wmi.golden・wmimods.golden、808、2026-12-22、体験版 35b2)
 
 - 場所を探す物 (CLSID_WbemLocator) は文脈 1 と 0x17 で作れ、作るごとに新しい。IWbemLocator と IUnknown は同じポインタ。

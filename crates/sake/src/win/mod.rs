@@ -24,6 +24,7 @@ mod hid;
 mod winhttp;
 mod companions;
 mod psapi;
+pub mod dwrite;
 pub mod encoding;
 mod env;
 pub mod error;
@@ -257,6 +258,8 @@ pub struct Windows {
     dsound: dsound::Dsound,
     /// dxgi と d3d11 の状態 (オブジェクトの表)。
     dxgi: dxgi::Dxgi,
+    /// DirectWrite のオブジェクト。
+    dwrite: dwrite::Dwrite,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
     /// ole32 の状態。
@@ -441,6 +444,7 @@ impl Windows {
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
             dxgi: dxgi::Dxgi::default(),
+            dwrite: dwrite::Dwrite::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),

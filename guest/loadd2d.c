@@ -1,17 +1,17 @@
 /*
- * d2d1.dll を名前で読み込んだ直後の最後のエラーと、一緒に読み込まれる DLL。測り方と行の読み方は guest/loadset.h。
+ * d2d1.dll と dwrite.dll を名前で読み込んだ直後の最後のエラーと、一緒に読み込まれる DLL。測り方と行の読み方は guest/loadset.h。
  */
 #include "out.h"
 
-/* 初めの一つが測る DLL、後は guest/loaddx.c の一覧。 */
+/* 初めの二つが測る DLL、後は guest/loaddx.c の一覧。 */
 static const char *const NAMES[] = {
-    "d2d1.dll", "d3d8.dll", "d3dx9_35.dll", "d3dx9_43.dll", "ksproxy.ax", "ksuser.dll", "msdmo.dll", "olepro32.dll", "advapi32.dll", "avrt.dll",
-    "combase.dll", "comctl32.dll", "d3d11.dll", "d3d9.dll", "ddraw.dll", "dinput.dll", "dinput8.dll", "dsound.dll", "dxgi.dll", "gdi32.dll",
-    "gdiplus.dll", "hid.dll", "imm32.dll", "kernel.appcore.dll", "kernel32.dll", "mpr.dll", "msacm32.dll", "msvfw32.dll", "ole32.dll", "oleaut32.dll",
-    "psapi.dll", "quartz.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "usp10.dll", "uxtheme.dll", "version.dll", "winhttp.dll",
-    "winmm.dll", "ws2_32.dll", "wtsapi32.dll",
+    "d2d1.dll", "dwrite.dll", "d3d8.dll", "d3dx9_35.dll", "d3dx9_43.dll", "ksproxy.ax", "ksuser.dll", "msdmo.dll", "olepro32.dll", "advapi32.dll",
+    "avrt.dll", "combase.dll", "comctl32.dll", "d3d11.dll", "d3d9.dll", "ddraw.dll", "dinput.dll", "dinput8.dll", "dsound.dll", "dxgi.dll",
+    "gdi32.dll", "gdiplus.dll", "hid.dll", "imm32.dll", "kernel.appcore.dll", "kernel32.dll", "mpr.dll", "msacm32.dll", "msvfw32.dll", "ole32.dll",
+    "oleaut32.dll", "psapi.dll", "quartz.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "usp10.dll", "uxtheme.dll", "version.dll",
+    "winhttp.dll", "winmm.dll", "ws2_32.dll", "wtsapi32.dll",
 };
-#define MEASURED 1u
+#define MEASURED 2u
 #define ENDING "loadd2d: end\r\n"
 
 static const char *const BESIDE[] = {

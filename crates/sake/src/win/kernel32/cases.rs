@@ -32,6 +32,7 @@ cases! {
         CloseWaitedMutex = "スレッドが待っている mutex を閉じる",
         ColonInName = "名前の中のコロン (ストリーム)",
         CommandLineTooLong = "32767 文字より長いコマンド行",
+        CompanionRelease = "他の DLL が一緒に読み込んだだけの DLL (dwrite の rpcrt4) の FreeLibrary",
         CompositeAcrossBuffer = "MB_COMPOSITE で分けた文字が、列の途中で入れ物の境目にかかる",
         CompositeCheckCombining = "WC_COMPOSITECHECK で前に文字のある結合する記号を含む列",
         ConcurrentSyncReadWrite = "同じファイルへの同時の同期読み書き",

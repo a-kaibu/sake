@@ -40,7 +40,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - d3d8 と ksproxy.ax は 0。d3dx9_35 と d3dx9_43 は 0x36B7 で、user32 が先なら変えない。ksuser と msdmo は 2 で、combase が先なら変えない。
   olepro32 は 0xCB で、oleaut32 が先なら 0、oleaut32 と ole32 が先なら変えない。その後に読み込む上の DLL の値は、七つと一緒に読み込まれる DLL から上の規則で
   決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
-- d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
+- d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ。dwrite はいつも 0x7A で、一緒に読み込まれるのは bcryptprimitives・msvcp_win・rpcrt4・ucrtbase (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
 
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 
@@ -557,7 +557,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
 
 - EnumSystemLocalesEx(LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL): 913 の地域を列挙の順に、中立なら 0x11、特定なら 0x21 の
-  旗で呼ぶ。NULL の呼び戻しは ERROR_INVALID_PARAMETER。
+  旗で呼ぶ。LOCALE_ALTERNATE_SORTS は並べ方だけが違う 15 の地域を旗 4 で呼ぶ (guest/localealt.golden)。NULL の呼び戻しは ERROR_INVALID_PARAMETER。
 - GetLocaleInfoEx: 名前は大文字と小文字を区別しない。NULL と !x-sys-default-locale は利用者の既定。大きさ 0 は要る
   単位の数、足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、知らない種類は ERROR_INVALID_FLAGS。
 - GetLocaleInfoEx の中立の名前 "ja"・"en" (guest/localedef.golden の def.ja.*・def.en.*): ja-JP・en-US と違うのは六つの種類
