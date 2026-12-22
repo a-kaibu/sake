@@ -152,6 +152,8 @@ impl WinError {
     pub const CANNOT_COPY: WinError = WinError(266);
     /// ERROR_DIRECTORY
     pub const DIRECTORY: WinError = WinError(267);
+    /// ERROR_PARTIAL_COPY (途中までしか写せない ReadProcessMemory・WriteProcessMemory、guest/othermem.golden)
+    pub const PARTIAL_COPY: WinError = WinError(299);
     /// ERROR_NOT_OWNER
     pub const NOT_OWNER: WinError = WinError(288);
     /// ERROR_MR_MID_NOT_FOUND
@@ -171,6 +173,9 @@ impl WinError {
     /// 閉じた検索のハンドルをもう一度 FindClose したときの ERROR_NOACCESS (guest/findfile.golden)。
     /// バッファに触れられなかったのではない。
     pub const CLOSED_FIND: WinError = WinError::NOACCESS;
+    /// 書けないページから始まる WriteProcessMemory の ERROR_NOACCESS (guest/othermem.golden の first protection)。
+    /// 触れずに権限を見て断るので、見張りのページでも別の値にならない。
+    pub const UNWRITABLE_PAGE: WinError = WinError::NOACCESS;
     /// NULL の出力先に書けなかった SystemParametersInfoA の ERROR_NOACCESS (guest/spi.golden の null)。番地 0 は
     /// 見張りのページにならない。
     pub const NULL_OUTPUT: WinError = WinError::NOACCESS;
@@ -210,6 +215,8 @@ impl WinError {
     pub const ALLOTTED_SPACE_EXCEEDED: WinError = WinError(1344);
     /// ERROR_INVALID_FLAGS
     pub const INVALID_FLAGS: WinError = WinError(1004);
+    /// ERROR_WORKING_SET_QUOTA (留められる数を超える VirtualLock、guest/othermem.golden の lock limit)
+    pub const WORKING_SET_QUOTA: WinError = WinError(1453);
     /// ERROR_DC_NOT_FOUND (消した表示の装置の DC の ReleaseDC、guest/createdc.golden の lower.release_after_delete)
     pub const DC_NOT_FOUND: WinError = WinError(1425);
     /// ERROR_NO_UNICODE_TRANSLATION

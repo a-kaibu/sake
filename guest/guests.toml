@@ -2614,6 +2614,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "pagemarks"
+about = "ページごとの印 (実行だけの権限・留めたページ・書く間だけの権限) の縦断シナリオのゲスト (`guest/pagemarks.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "rawptrk"
 about = "触れない番地を渡した kernel32 の関数の縦断シナリオのゲスト (`guest/rawptrk.c`)。"
 golden = true

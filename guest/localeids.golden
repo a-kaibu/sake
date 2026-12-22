@@ -67,7 +67,7 @@ locale_name [de-DE_phoneb] lcid=0x00010407 error=0x000004d2 neutral=0x00010407 e
 locale_name [ja-JP_radstr] lcid=0x00040411 error=0x000004d2 neutral=0x00040411 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
 locale_name [zh-Hans] lcid=0x00000804 error=0x000004d2 neutral=0x00000004 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
 locale_name [zh-Hant] lcid=0x00000c04 error=0x000004d2 neutral=0x00007c04 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
-locale_name [zh-CHS] lcid=0x00001000 error=0x000004d2 neutral=0x00001000 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
+locale_name [zh-CHS] lcid=0x00000000 error=0x00000057 neutral=0x00000000 error=0x00000057 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
 locale_name [zh-CN] lcid=0x00000804 error=0x000004d2 neutral=0x00000804 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
 locale_name [zh-TW] lcid=0x00000404 error=0x000004d2 neutral=0x00000404 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
 locale_name [ko-KR] lcid=0x00000412 error=0x000004d2 neutral=0x00000412 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
@@ -77,7 +77,7 @@ locale_name [en-] lcid=0x00000000 error=0x00000057 neutral=0x00000000 error=0x00
 locale_name [en_US] lcid=0x00000409 error=0x000004d2 neutral=0x00000409 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
 locale_name [-US] lcid=0x00000000 error=0x00000057 neutral=0x00000000 error=0x00000057 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
 locale_name [en-US-x] lcid=0x00001000 error=0x000004d2 neutral=0x00001000 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
-locale_name [qps-ploc] lcid=0x00001000 error=0x000004d2 neutral=0x00001000 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
+locale_name [qps-ploc] lcid=0x00000501 error=0x000004d2 neutral=0x00000501 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
 locale_name [en-DE] lcid=0x00001000 error=0x000004d2 neutral=0x00001000 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
 locale_name [!x-sys-default-locale] lcid=0x00000409 error=0x000004d2 neutral=0x00000409 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
 locale_name [en-001] lcid=0x00001000 error=0x000004d2 neutral=0x00001000 error=0x000004d2 flag1=0x00000000 error=0x00000057 flag80000000=0x00000000 error=0x00000057
@@ -99,31 +99,31 @@ lcid size=0x00000006 result=0x00000006 error=0x000004d2[en-US] default=0x0000000
 lcid size=0xffffffff result=0x00000000 error=0x00000057[~~~~] default=0x00000000 error=0x00000057[~~~~] null=0x00000000 error=0x00000057 default_null=0x00000000 error=0x00000057 bad_and_size=0x00000000 error=0x00000057 bad_flags=0x00000000 error=0x00000057
 locale_form [ab] lcid=0x00001000 error=0x000004d2
 locale_form [abc] lcid=0x00001000 error=0x000004d2
-locale_form [abcd] lcid=0x00001000 error=0x000004d2
-locale_form [abcde] lcid=0x00001000 error=0x000004d2
-locale_form [abcdef] lcid=0x00001000 error=0x000004d2
-locale_form [abcdefg] lcid=0x00001000 error=0x000004d2
-locale_form [abcdefgh] lcid=0x00001000 error=0x000004d2
-locale_form [qq-a] lcid=0x00001000 error=0x000004d2
+locale_form [abcd] lcid=0x00000000 error=0x00000057
+locale_form [abcde] lcid=0x00000000 error=0x00000057
+locale_form [abcdef] lcid=0x00000000 error=0x00000057
+locale_form [abcdefg] lcid=0x00000000 error=0x00000057
+locale_form [abcdefgh] lcid=0x00000000 error=0x00000057
+locale_form [qq-a] lcid=0x00000000 error=0x00000057
 locale_form [qq-ab] lcid=0x00001000 error=0x000004d2
-locale_form [qq-abc] lcid=0x00001000 error=0x000004d2
+locale_form [qq-abc] lcid=0x00000000 error=0x00000057
 locale_form [qq-abcd] lcid=0x00001000 error=0x000004d2
-locale_form [qq-abcde] lcid=0x00001000 error=0x000004d2
-locale_form [qq-abcdefgh] lcid=0x00001000 error=0x000004d2
+locale_form [qq-abcde] lcid=0x00000000 error=0x00000057
+locale_form [qq-abcdefgh] lcid=0x00000000 error=0x00000057
 locale_form [qq-abcdefghi] lcid=0x00000000 error=0x00000057
-locale_form [12] lcid=0x00001000 error=0x000004d2
-locale_form [1a] lcid=0x00001000 error=0x000004d2
-locale_form [a1] lcid=0x00001000 error=0x000004d2
-locale_form [123] lcid=0x00001000 error=0x000004d2
-locale_form [12-AB] lcid=0x00001000 error=0x000004d2
-locale_form [1-AB] lcid=0x00001000 error=0x000004d2
+locale_form [12] lcid=0x00000000 error=0x00000057
+locale_form [1a] lcid=0x00000000 error=0x00000057
+locale_form [a1] lcid=0x00000000 error=0x00000057
+locale_form [123] lcid=0x00000000 error=0x00000057
+locale_form [12-AB] lcid=0x00000000 error=0x00000057
+locale_form [1-AB] lcid=0x00000000 error=0x00000057
 locale_form [a-AB] lcid=0x00001000 error=0x000004d2
-locale_form [qq-1] lcid=0x00001000 error=0x000004d2
-locale_form [qq-12] lcid=0x00001000 error=0x000004d2
+locale_form [qq-1] lcid=0x00000000 error=0x00000057
+locale_form [qq-12] lcid=0x00000000 error=0x00000057
 locale_form [qq-123] lcid=0x00001000 error=0x000004d2
-locale_form [qq-1234] lcid=0x00001000 error=0x000004d2
-locale_form [qq-12345] lcid=0x00001000 error=0x000004d2
-locale_form [qq-12345678] lcid=0x00001000 error=0x000004d2
+locale_form [qq-1234] lcid=0x00000000 error=0x00000057
+locale_form [qq-12345] lcid=0x00000000 error=0x00000057
+locale_form [qq-12345678] lcid=0x00000000 error=0x00000057
 locale_form [qq-AB-CD] lcid=0x00001000 error=0x000004d2
 locale_form [qq--AB] lcid=0x00000000 error=0x00000057
 locale_form [qq-AB-] lcid=0x00000000 error=0x00000057
@@ -135,14 +135,14 @@ locale_form [qq-A B] lcid=0x00000000 error=0x00000057
 locale_form [qq-\xe9] lcid=0x00000000 error=0x00000057
 locale_form [qq.AB] lcid=0x00000000 error=0x00000057
 locale_form [qq+AB] lcid=0x00000000 error=0x00000057
-locale_form [zh-CHT] lcid=0x00001000 error=0x000004d2
-locale_form [zh-chs] lcid=0x00001000 error=0x000004d2
-locale_form [zh_CHS] lcid=0x00001000 error=0x000004d2
-locale_form [qq-CHS] lcid=0x00001000 error=0x000004d2
-locale_form [en-CHS] lcid=0x00001000 error=0x000004d2
-locale_form [zh-ABC] lcid=0x00001000 error=0x000004d2
+locale_form [zh-CHT] lcid=0x00000000 error=0x00000057
+locale_form [zh-chs] lcid=0x00000000 error=0x00000057
+locale_form [zh_CHS] lcid=0x00000000 error=0x00000057
+locale_form [qq-CHS] lcid=0x00000000 error=0x00000057
+locale_form [en-CHS] lcid=0x00000000 error=0x00000057
+locale_form [zh-ABC] lcid=0x00000000 error=0x00000057
 locale_form [zh-HANS] lcid=0x00000804 error=0x000004d2
-locale_form [zh-Hans-CN] lcid=0x00001000 error=0x000004d2
+locale_form [zh-Hans-CN] lcid=0x00000804 error=0x000004d2
 locale_form [sr-SP-Cyrl] lcid=0x00001000 error=0x000004d2
 locale_form [qq-AB-abcdefghi] lcid=0x00000000 error=0x00000057
 locale_form [qq-AB-abcdefgh] lcid=0x00001000 error=0x000004d2
@@ -151,15 +151,15 @@ locale_form [!X-SYS-DEFAULT-LOCALE] lcid=0x00000409 error=0x000004d2
 locale_form [!en] lcid=0x00000000 error=0x00000057
 locale_form [qq-AB_abcdef] lcid=0x00001000 error=0x000004d2
 locale_form [qq-AB_abcdefg] lcid=0x00001000 error=0x000004d2
-locale_form [qq_AB_posix] lcid=0x00001000 error=0x000004d2
+locale_form [qq_AB_posix] lcid=0x00000000 error=0x00000057
 locale_form [C] lcid=0x00000000 error=0x00000057
-locale_form [POSIX] lcid=0x00001000 error=0x000004d2
+locale_form [POSIX] lcid=0x00000000 error=0x00000057
 locale_form [x] lcid=0x00000000 error=0x00000057
 locale_form [x-] lcid=0x00000000 error=0x00000057
 locale_form [x-a] lcid=0x00001000 error=0x000004d2
 locale_form [i-klingon] lcid=0x00001000 error=0x000004d2
 locale_form [en-u-co-phonebk] lcid=0x00001000 error=0x000004d2
-locale_form [de-DE-u-co-phonebk] lcid=0x00001000 error=0x000004d2
+locale_form [de-DE-u-co-phonebk] lcid=0x00010407 error=0x000004d2
 locale_form [de-DE-phoneb] lcid=0x00010407 error=0x000004d2
 locale_form [de_DE_phoneb] lcid=0x00010407 error=0x000004d2
 locale_form [de-DE_PHONEB] lcid=0x00010407 error=0x000004d2
@@ -171,14 +171,14 @@ locale_form [a-b] lcid=0x00001000 error=0x000004d2
 locale_form [a-] lcid=0x00000000 error=0x00000057
 locale_form [-a] lcid=0x00000000 error=0x00000057
 locale_form [ab-c-] lcid=0x00000000 error=0x00000057
-locale_form [abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abc] lcid=0x00001000 error=0x000004d2
-locale_form [abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcd] lcid=0x00001000 error=0x000004d2
-locale_form [root] lcid=0x00001000 error=0x000004d2
+locale_form [abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abc] lcid=0x00000000 error=0x00000057
+locale_form [abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcdefgh-abcd] lcid=0x00000000 error=0x00000057
+locale_form [root] lcid=0x00000000 error=0x00000057
 locale_form [und] lcid=0x00001000 error=0x000004d2
 locale_form [und-JP] lcid=0x00001000 error=0x000004d2
 locale_form [art-x-a] lcid=0x00001000 error=0x000004d2
 locale_form [en-GB-oed] lcid=0x00001000 error=0x000004d2
-locale_form [ab-abc-abc] lcid=0x00001000 error=0x000004d2
+locale_form [ab-abc-abc] lcid=0x00000000 error=0x00000057
 locale_form [ab-Abcd-AB] lcid=0x00001000 error=0x000004d2
 locale_form [ab-AB-1abc] lcid=0x00001000 error=0x000004d2
 locale_form [ab-AB-abcd] lcid=0x00001000 error=0x000004d2

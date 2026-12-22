@@ -462,4 +462,8 @@ localetab: start
 0x00000092 [ku-Arab-IQ] 0x00000492 neutral [ku] 0x00000492 0x00000092
 0x00000492 [ku-Arab-IQ] 0x00000492 neutral [ku-Arab-IQ] 0x00000492 0x00000492
 0x00007c92 [ku-Arab-IQ] 0x00000492 neutral [ku-Arab] 0x00000492 0x00007c92
+0x00000501 [qps-ploc] 0x00000501 neutral [qps-ploc] 0x00000501 0x00000501
+0x00000901 [qps-Latn-x-sh] 0x00000901 neutral [qps-Latn-x-sh] 0x00000901 0x00000901
+0x000005fe [qps-ploca] 0x000005fe neutral [qps-ploca] 0x000005fe 0x000005fe
+0x000009ff [qps-plocm] 0x000009ff neutral [qps-plocm] 0x000009ff 0x000009ff
 localetab: end

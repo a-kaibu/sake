@@ -155,6 +155,8 @@ sake win::kernel32::sortkey::primary::tests::the_measured_pairs_order_like_windo
 sake win::kernel32::sortkey::tests::single_byte_keys_match_the_general_encoder
 sake win::kernel32::sortkey::tests::the_japanese_yen_sorts_where_measured
 sake win::kernel32::tempname::tests::every_temp_number_uses_short_uppercase_hex
+sake win::kernel32::vm::pagemarks::tests::locks_are_counted_by_page
+sake win::kernel32::vm::pagemarks::tests::marks_follow_the_protection
 sake win::kernel32::vm::tests::alloc_kinds_accept_only_reserve_and_commit
 sake win::kernel32::vm::tests::every_protect_value_has_one_meaning
 sake win::kernel32::vm::tests::pages_cover_partial_pages_on_both_ends
@@ -1863,6 +1865,8 @@ sake::guests ownedpop::any_working_host_matches_windows
 sake::guests ownedpop::the_default_host_matches_windows
 sake::guests ownedtool::any_working_host_matches_windows
 sake::guests ownedtool::the_default_host_matches_windows
+sake::guests pagemarks::any_working_host_matches_windows
+sake::guests pagemarks::the_default_host_matches_windows
 sake::guests paintkids::any_working_host_matches_windows
 sake::guests paintkids::the_default_host_matches_windows
 sake::guests palette::any_working_host_matches_windows

@@ -182,7 +182,6 @@ cases! {
         UnmeasuredViewFree = "測っていない見え方の VirtualFree",
         UnopenableLibrary = "開けない・共有できない・大きすぎる・読み込みの途中で変わった DLL のファイル",
         ViewsInOtherProcesses = "他のプロセスにも見え方のある SEC_RESERVE の写像の確定",
-        PageExecute = "PAGE_EXECUTE",
         PageCache = "PAGE_NOCACHE、PAGE_WRITECOMBINE (見張りとの組の PAGE_GUARD|PAGE_NOCACHE は無効)",
         PageWriteCopy = "PAGE_WRITECOPY、PAGE_EXECUTE_WRITECOPY",
         PartialDecommitZero = "領域の途中からの長さ 0 の MEM_DECOMMIT",

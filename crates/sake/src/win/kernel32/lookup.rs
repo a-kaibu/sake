@@ -450,20 +450,19 @@ fn search_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size
 ///
 /// # 契約
 /// - 拒む: 環境変数 `NoDefaultCurrentDirectoryInExePath` があるとき、[`read_text`] の拒むもの
-/// - 後: その環境変数が無ければ名前を読まずに TRUE、あれば名前が `\` を含むか。最後のエラーは変えない @test(sake::guests searchpath::the_default_host_matches_windows)
+/// - 後: その環境変数が無ければ TRUE、あれば名前が `\` を含むか。最後のエラーは変えない @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32) -> Result<Reply, End>)]
 fn need_current_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, name: u32) -> Result<Reply, End> {
-    if ctx.dll().environment.value(b"NoDefaultCurrentDirectoryInExePath").is_none() {
-        return Ok(Reply::Return(1));
-    }
-    Ok(match read_text(ctx, api, name, chars)? {
-        Ok(name) => Reply::Return(u32::from(name.units().contains(&BACKSLASH))),
-        Err(reply) => reply,
-    })
+    let name = match read_text(ctx, api, name, chars)? {
+        Ok(name) => name,
+        Err(reply) => return Ok(reply),
+    };
+    let always = ctx.dll().environment.value(b"NoDefaultCurrentDirectoryInExePath").is_none();
+    Ok(Reply::Return(u32::from(always || name.units().contains(&BACKSLASH))))
 }
 
 /// `NeedCurrentDirectoryForExePathA(名前)`。

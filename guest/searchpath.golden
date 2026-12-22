@@ -143,8 +143,8 @@ long [abcdefg~1.txt] size=0x00000257 a: result=0x0000000d error=0x000004d2 text=
 short [abcdefg~1.txt] size=0x00000257 a: result=0x0000000d error=0x000004d2 text=abcdefg~1.txt w: result=0x0000000d error=0x000004d2 text=abcdefg~1.txt
 long [abé.txt] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=Abé.Txt w: result=0x00000007 error=0x000004d2 text=Abé.Txt
 short [abé.txt] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=abé.txt w: result=0x00000007 error=0x000004d2 text=abé.txt
-long [é.txt] size=0x00000257 a: result=0x00000005 error=0x000004d2 text=é.Txt w: result=0x00000005 error=0x000004d2 text=é.Txt
-short [é.txt] size=0x00000257 a: result=0x00000005 error=0x000004d2 text=é.txt w: result=0x00000005 error=0x000004d2 text=é.txt
+long [É.txt] size=0x00000257 a: result=0x00000005 error=0x000004d2 text=É.Txt w: result=0x00000005 error=0x000004d2 text=É.Txt
+short [É.txt] size=0x00000257 a: result=0x00000005 error=0x000004d2 text=É.txt w: result=0x00000005 error=0x000004d2 text=É.txt
 search [.] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
 search [<here>] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
 search [<here>] [AB.tmp] [.exe] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\AB.tmp part=AB.tmp w: result=0x00000007 error=0x000004d2 text=<here>\AB.tmp part=AB.tmp

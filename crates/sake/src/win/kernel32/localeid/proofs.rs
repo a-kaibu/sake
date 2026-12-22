@@ -1,6 +1,6 @@
 //! 地域の番号と名前の形の見分け方の証明。Windows 実機との照合は guest/localeids.c と guest/localetab.c の縦断試験。
 
-use super::{folded, is_default, well_formed};
+use super::{Place, folded, is_default, next_place};
 
 /// 既定の地域を指す番号は、実機で既定の地域になった 17 個だけ。
 #[kani::proof]
@@ -22,24 +22,30 @@ fn folded_name_units() {
     assert!((folded(one) == folded(two)) == same);
 }
 
-/// 10 単位までの全ての名前で、形の正しさは位置ごとの見本と同じ。
+/// 全ての所と部分: 置ける部分は RFC 5646 の並びだけで、一文字の部分だけが続きを要る。
 #[kani::proof]
-#[kani::unwind(12)]
-fn locale_name_shapes() {
-    let units: [u16; 10] = kani::any();
-    let name = kani::slice::any_slice_of_array(&units);
-    let length = name.len();
-    let joiner = |at: usize| name[at] == 0x2D || name[at] == 0x5F;
-    let mut good = length >= 2;
-    // 前の区切りの次の位置。
-    let mut begin = 0;
-    for at in 0..length {
-        if joiner(at) {
-            good &= at > begin && at + 1 < length;
-            begin = at + 1;
-        } else {
-            good &= u8::try_from(name[at]).is_ok_and(|byte| byte.is_ascii_alphanumeric()) && at - begin < 8;
-        }
+#[kani::unwind(1)]
+fn locale_name_places() {
+    let place = match kani::any::<u8>() {
+        0 => Place::Start,
+        1 => Place::Language,
+        2 => Place::Script,
+        3 => Place::Single,
+        _ => Place::Open,
+    };
+    let (len, letters, digits): (usize, bool, bool) = (kani::any(), kani::any(), kani::any());
+    kani::assume(!(letters && digits) || len == 0);
+    let next = next_place(place, len, letters, digits);
+    let free = matches!(place, Place::Single | Place::Open);
+    assert_eq!(next.is_some(), match place {
+        Place::Single | Place::Open => len >= 1 && len <= 8,
+        Place::Start => letters && len >= 1 && len <= 3,
+        Place::Language => letters && matches!(len, 1 | 2 | 4) || digits && len == 3,
+        Place::Script => letters && matches!(len, 1 | 2) || digits && len == 3,
+    });
+    if let Some(next) = next {
+        assert_eq!(next == Place::Single, !free && len == 1);
+        assert_eq!(next == Place::Language, place == Place::Start && len > 1);
+        assert_eq!(next == Place::Script, place == Place::Language && len == 4);
     }
-    assert!(well_formed(name) == good);
 }

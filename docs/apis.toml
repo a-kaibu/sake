@@ -10796,6 +10796,13 @@ verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read
 
 [[api]]
 module = "kernel32"
+name = "ReadProcessMemory"
+contract = "57344 バイトずつ写し、写した数を書いて TRUE。一まとまりの写し元のどこかが確定していないか、触れないか、見張りのあるページなら、そのまとまりは写さずに (見張りも外さず) ERROR_PARTIAL_COPY。写す先に書けなければ、その前まで写して ERROR_PARTIAL_COPY。ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_VM_READ が無ければ ERROR_ACCESS_DENIED で、どちらも数は 0。写す先が写し元の後ろに重なる長い写しは、写したばかりの内容をまた写す。数の受け取り先は NULL でもよく、書けなければアクセス違反。"
+unsupported = ["Kernel32Case::ChildProcessSettings"]
+verified = ["othermem.golden: handle, read, page protection, both unreadable, large read end, large overlap", "rawptrk.golden: ReadProcessMemory.from, ReadProcessMemory.to, ReadProcessMemory.count, ReadProcessMemory.both, ReadProcessMemory.kernel"]
+
+[[api]]
+module = "kernel32"
 name = "ReleaseMutex"
 contract = "持ち主なら持った数を一つ減らして TRUE (0 になれば他のスレッドが持てる)。最後のエラーは変えない。持ち主でなければ FALSE と ERROR_NOT_OWNER、mutex でないハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["CoreCase::PseudoHandle"]
@@ -11162,9 +11169,16 @@ verified = ["versionmask.golden: v5.1, v6.0, v6.1, v6.2, v6.2sp1, v6.3, v10.0, q
 [[api]]
 module = "kernel32"
 name = "VirtualAlloc"
-contract = "MEM_RESERVE・MEM_COMMIT・その両方と、それに MEM_TOP_DOWN を足したもの (アドレスが NULL なら最も高い空き、そうでなければ足さないときと同じ)。予約は 64 KiB に揃えた先頭から、ページに揃えた終わりまで。アドレスが NULL の MEM_COMMIT は予約して確定する。確定したページは 0 で埋まり、既に確定したページは内容を保って権限だけ変わる。予約の無い範囲・領域をまたぐ確定・使用中の範囲の予約は ERROR_INVALID_ADDRESS、大きさ 0・不正な種類・不正な保護は ERROR_INVALID_PARAMETER、資源の不足は ERROR_NOT_ENOUGH_MEMORY。PAGE_GUARD は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE と組めて (予約にも付く)、PAGE_NOACCESS・PAGE_GUARD だけ・PAGE_NOCACHE との組は ERROR_INVALID_PARAMETER。見張りのページは下の権限が許す触れ方で一度だけ STATUS_GUARD_PAGE_VIOLATION (引数は触れ方とアドレス) を起こし、そのページの見張りが外れる。下の権限が許さない触れ方は見張りを残して STATUS_ACCESS_VIOLATION。SEC_RESERVE の写像の見え方の中の MEM_COMMIT は写像のページを確定し、その見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY、PAGE_READWRITE は ERROR_INVALID_PARAMETER)、同じ写像の他の見え方はそれぞれの見え方の権限で見せる。既に確定したページは求めた権限になる。見え方の外にかかる範囲と見え方の中の MEM_RESERVE は ERROR_INVALID_ADDRESS。"
-unsupported = ["Kernel32Case::OtherAllocationType", "Kernel32Case::PageCache", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageExecute", "Kernel32Case::AddressOutsideUserRange", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::UnmeasuredViewCommit", "Kernel32Case::ViewsInOtherProcesses"]
+contract = "MEM_RESERVE・MEM_COMMIT・その両方と、それに MEM_TOP_DOWN を足したもの (アドレスが NULL なら最も高い空き、そうでなければ足さないときと同じ)。予約は 64 KiB に揃えた先頭から、ページに揃えた終わりまで。アドレスが NULL の MEM_COMMIT は予約して確定する。確定したページは 0 で埋まり、既に確定したページは内容を保って権限だけ変わる。予約の無い範囲・領域をまたぐ確定・使用中の範囲の予約は ERROR_INVALID_ADDRESS、大きさ 0・不正な種類・不正な保護 (PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY を含む)・初めの 64 KiB の中の番地は ERROR_INVALID_PARAMETER、資源の不足は ERROR_NOT_ENOUGH_MEMORY。PAGE_GUARD は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE と組めて (予約にも付く)、PAGE_NOACCESS・PAGE_GUARD だけ・PAGE_NOCACHE との組は ERROR_INVALID_PARAMETER。見張りのページは下の権限が許す触れ方で一度だけ STATUS_GUARD_PAGE_VIOLATION (引数は触れ方とアドレス) を起こし、そのページの見張りが外れる。下の権限が許さない触れ方は見張りを残して STATUS_ACCESS_VIOLATION。SEC_RESERVE の写像の見え方の中の MEM_COMMIT は写像のページを確定し、その見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY、PAGE_READWRITE は ERROR_INVALID_PARAMETER)、同じ写像の他の見え方はそれぞれの見え方の権限で見せる。既に確定したページは求めた権限になる。見え方の外にかかる範囲と見え方の中の MEM_RESERVE は ERROR_INVALID_ADDRESS。"
+unsupported = ["Kernel32Case::OtherAllocationType", "Kernel32Case::PageCache", "Kernel32Case::AddressOutsideUserRange", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::UnmeasuredViewCommit", "Kernel32Case::ViewsInOtherProcesses"]
 verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern", "guard.golden: alloc.rw_guard:, alloc.ro_guard:, alloc.rx_guard:, alloc.rwx_guard:, alloc.noaccess_guard:, alloc.guard_only:, alloc.guard_nocache:, alloc.reserve_guard:", "filemap.golden: reserve.commit:", "filemap2.golden: reserve.commit_readonly:, reserve.reserve_only:, reserve.commit_copy_view:, reserve.commit_writecopy:, reserve.commit_all:, reserve.commit_past:", "valloctop.golden: bottom, top, second, top.above_bottom, second.below_top, second.above_bottom, commit_only, reserve, reserve.commit, again, top.again_same, at, top_down_only"]
+
+[[api]]
+module = "kernel32"
+name = "VirtualAllocEx"
+contract = "ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_VM_OPERATION が無ければ ERROR_ACCESS_DENIED で 0。他は VirtualAlloc と同じ。"
+unsupported = ["Kernel32Case::ChildProcessSettings", "Kernel32Case::OtherAllocationType", "Kernel32Case::PageCache", "Kernel32Case::AddressOutsideUserRange", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::UnmeasuredViewCommit", "Kernel32Case::ViewsInOtherProcesses"]
+verified = ["othermem.golden: handle, alloc committed"]
 
 [[api]]
 module = "kernel32"
@@ -11175,10 +11189,31 @@ verified = ["headless.golden: free.ok", "vquery.golden: virtual.decommit, virtua
 
 [[api]]
 module = "kernel32"
+name = "VirtualFreeEx"
+contract = "ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_VM_OPERATION が無ければ ERROR_ACCESS_DENIED で FALSE。他は VirtualFree と同じ。"
+unsupported = ["Kernel32Case::ChildProcessSettings", "Kernel32Case::PartialDecommitZero", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::FreeForeignAllocation", "Kernel32Case::UnmeasuredViewFree"]
+verified = ["othermem.golden: handle, alloc committed"]
+
+[[api]]
+module = "kernel32"
+name = "VirtualLock"
+contract = "範囲のページを全て読んでから留めて TRUE。大きさ 0 は ERROR_INVALID_PARAMETER、確定していないか触れないページは ERROR_NOACCESS、見張りのページは見張りを外して STATUS_GUARD_PAGE_VIOLATION、合わせて 44 ページを超えれば ERROR_WORKING_SET_QUOTA で、何も留めない。"
+unsupported = []
+verified = ["othermem.golden: lock", "pagemarks.golden: lock"]
+
+[[api]]
+module = "kernel32"
 name = "VirtualProtect"
-contract = "VirtualAlloc の領域の確定したページの権限を変え、受け取り先へ先頭のページの前の権限を書いて TRUE。アドレスと大きさはページの境へ広げる。無効な権限か大きさ 0 は ERROR_INVALID_PARAMETER で受け取り先は 0、予約だけのページを含む範囲は ERROR_INVALID_ADDRESS で受け取り先は PAGE_NOACCESS。成功でも失敗でも最後のエラーは変えるのは失敗のときだけ。PAGE_GUARD の組は VirtualAlloc と同じで、前の権限には見張りの PAGE_GUARD も入る。写像の見え方のページは、読み書きの見え方で PAGE_READONLY・PAGE_WRITECOPY (書くまで共有になり、書けばそのページだけ写る) にでき、PAGE_EXECUTE_READWRITE は ERROR_INVALID_PARAMETER。書くまで共有の見え方の写していないページへの PAGE_READWRITE は ERROR_INVALID_PARAMETER、写したページへの PAGE_WRITECOPY は読み書きのまま。見え方の失敗の受け取り先は PAGE_NOACCESS。"
-unsupported = ["Kernel32Case::AddressInForeignAllocation", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageExecute", "Kernel32Case::PageCache", "Kernel32Case::UnmeasuredViewProtect"]
+contract = "VirtualAlloc の領域の確定したページの権限を変え、受け取り先へ先頭のページの前の権限を書いて TRUE。アドレスと大きさはページの境へ広げる。無効な権限 (自分だけのメモリへの PAGE_WRITECOPY・PAGE_EXECUTE_WRITECOPY を含む) か大きさ 0 は ERROR_INVALID_PARAMETER で受け取り先は 0、PAGE_EXECUTE のページは PAGE_EXECUTE_READ と同じに読めて走る、予約だけのページを含む範囲は ERROR_INVALID_ADDRESS で受け取り先は PAGE_NOACCESS。成功でも失敗でも最後のエラーは変えるのは失敗のときだけ。PAGE_GUARD の組は VirtualAlloc と同じで、前の権限には見張りの PAGE_GUARD も入る。写像の見え方のページは、読み書きの見え方で PAGE_READONLY・PAGE_WRITECOPY (書くまで共有になり、書けばそのページだけ写る) にでき、PAGE_EXECUTE_READWRITE は ERROR_INVALID_PARAMETER。書くまで共有の見え方の写していないページへの PAGE_READWRITE は ERROR_INVALID_PARAMETER、写したページへの PAGE_WRITECOPY は読み書きのまま。見え方の失敗の受け取り先は PAGE_NOACCESS。"
+unsupported = ["Kernel32Case::AddressInForeignAllocation", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageCache", "Kernel32Case::UnmeasuredViewProtect"]
 verified = ["vquery.golden: protect.readonly.ret, protect.exec.ret, protect.span.ret, protect.invalid.ret, protect.zero.ret, protect.reserved.ret, protect.unaligned.ret", "guard.golden: protect.guard01:, protect.guard2:, protect.again_guard:, protect.drop_guard:, protect.noaccess_guard:, protect.guard_only:, protect.guard_nocache:, protect.exec_guard:", "filemap.golden: view.protect_ro:, view.protect_exec:, view.protect_writecopy:", "filemap2.golden: copy.written.protect_writecopy.ret, copy.unwritten.protect_rw.ret"]
+
+[[api]]
+module = "kernel32"
+name = "VirtualProtectEx"
+contract = "ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_VM_OPERATION が無ければ ERROR_ACCESS_DENIED で FALSE、受け取り先は 0。書けない受け取り先は ERROR_NOACCESS。他は VirtualProtect と同じ。"
+unsupported = ["Kernel32Case::ChildProcessSettings", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageCache", "Kernel32Case::UnmeasuredViewProtect"]
+verified = ["othermem.golden: handle", "rawptrk.golden: VirtualProtectEx.old"]
 
 [[api]]
 module = "kernel32"
@@ -11196,6 +11231,20 @@ unsupported = [
     "Kernel32Case::AddressInSystem",
 ]
 verified = ["vquery.golden: stack.ret, stack.error, stack.base_is_page, stack.ends_at_top, stack.reserve_below_top, stack.allocation_protect, stack.state, stack.protect, stack.type, virtual.reserve.state, virtual.readonly.size, virtual.tail.size, virtual.between.state, virtual.decommitted.state, virtual.released.state, virtual.noaccess.allocation_protect, virtual.execute.protect, image.header.allocation_protect, image.code.protect, image.constant.protect, free.zero.size_at_least, outside.top.error, outside.kernel.allocation, outside.kernel_last.size, outside.highest.error, length.short.error, length.long.ret, buffer.null.ret, buffer.readonly.error", "guard.golden: query.page0:, query.page2:, query.page3:, query.page0_after_read:, query.page1_after_write:, api_out.ret, api_out.error, query.page0_after_api_out:", "imgwrite.golden: data.before.size, data.before.protect, data.before_middle.base, zero.before.protect, data.guard.protect, data.untouched.size, data.written.protect, data.between.protect, data.by_api.protect, data.same_value.protect, zero.untouched.protect, zero.written.protect", "imgiat.golden: region, iat", "filemap.golden: view.write.query:, view.read.query:, view.copy.query:, view.copy.query_written:, view.copy.query_second:, reserve.view.query:, view.protect_writecopy.query_written:", "apistub.golden: state, protect, type, allocation_protect, target.state"]
+
+[[api]]
+module = "kernel32"
+name = "VirtualQueryEx"
+contract = "長さが 28 より短ければ ERROR_BAD_LENGTH、ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_QUERY_INFORMATION・PROCESS_QUERY_LIMITED_INFORMATION のどちらも無く、PROCESS_VM_OPERATION と PROCESS_VM_WRITE が揃ってもいなければ ERROR_ACCESS_DENIED で 0。他は VirtualQuery と同じ。"
+unsupported = ["Kernel32Case::ChildProcessSettings", "Kernel32Case::AddressInHeap", "Kernel32Case::AddressInEnvironmentCopy", "Kernel32Case::AddressInTls", "Kernel32Case::AddressInComObject", "Kernel32Case::AddressInDibPixels", "Kernel32Case::AddressInSurfacePixels", "Kernel32Case::AddressInScriptTables", "Kernel32Case::RelocatedWritablePage", "Kernel32Case::AddressInSystem"]
+verified = ["othermem.golden: handle, alloc committed"]
+
+[[api]]
+module = "kernel32"
+name = "VirtualUnlock"
+contract = "範囲のページが全て留めてあれば、留めるのをやめて TRUE。大きさ 0 は ERROR_INVALID_PARAMETER、留めていないページがあれば何も変えずに ERROR_NOT_LOCKED。返したページと、触れない権限か見張りを付けたページは留めていない。"
+unsupported = []
+verified = ["othermem.golden: unlock", "pagemarks.golden: unlock"]
 
 [[api]]
 module = "kernel32"
@@ -11263,6 +11312,13 @@ unsupported = [
     "Kernel32Case::ConcurrentSyncReadWrite",
 ]
 verified = ["filemapro.golden: same.view_sees, same.view_sees2, same.shared_page_sees, same.view_sees_past_end", "headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text", "filelock.golden: write.a, write.b.locked, write.b.over, write.b.empty, write.b.free, end.write.b", "writethru.golden: new.wrote, over.wrote, empty.wrote, append.wrote, truncate.wrote"]
+
+[[api]]
+module = "kernel32"
+name = "WriteProcessMemory"
+contract = "始めのページが書ければ ReadProcessMemory と同じに写す。実行と読むだけのページなら、同じ権限の続く間を書く間だけ書けるようにして戻し、見張りもあれば何も書かずに数 0 で TRUE。始めのページに書けなければ ERROR_NOACCESS、利用者の範囲の外なら ERROR_INVALID_PARAMETER。ハンドルが違えば ERROR_INVALID_HANDLE、ページの権限を問えないハンドルは ERROR_ACCESS_DENIED で、どれも数には触れない。PROCESS_VM_WRITE が無ければ数を 0 にして ERROR_ACCESS_DENIED。"
+unsupported = ["Kernel32Case::ChildProcessSettings", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageCache", "Kernel32Case::UnmeasuredViewProtect"]
+verified = ["othermem.golden: handle, write, page protection, first protection, large write end", "rawptrk.golden: WriteProcessMemory.to, WriteProcessMemory.from, WriteProcessMemory.count, WriteProcessMemory.kernel", "pagemarks.golden: across, rights, code before, outside"]
 
 [[api]]
 module = "kernel32"

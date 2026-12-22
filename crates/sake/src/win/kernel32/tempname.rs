@@ -123,6 +123,10 @@ fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
+    // W 版は接頭辞を読む前に、渡したディレクトリを入れ物へ写す (guest/rawptrk.golden の GetTempFileNameW.prefix)。
+    if chars == Chars::Wide && let Err(reply) = ctx.write_or_raise(Va::new(buffer), &terminated(dir.units()))? {
+        return Ok(reply);
+    }
     let prefix = match read_text(ctx, api, prefix, chars)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
@@ -130,25 +134,19 @@ fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
     if chars == Chars::Ansi && prefix.units().iter().any(|unit| *unit >= 0x80) {
         return Err(unsupported(api, Kernel32Case::NonAsciiTempPrefix));
     }
-    let refuse = |ctx: &mut Ctx<'_, '_, Kernel32>| {
-        if chars == Chars::Wide && let Err(reply) = ctx.write_or_raise(Va::new(buffer), &terminated(dir.units()))? {
-            return Ok(reply);
-        }
-        ctx.fail(WinError::DIRECTORY, 0)
-    };
     let empty = dir.units().is_empty();
     let place: &[u16] = if empty { &[BACKSLASH] } else { dir.units() };
     let path = match resolve_wide(&Wide::new(place.to_vec()), &ctx.dll().current_dir) {
         Ok(path) => path,
-        Err(PathError::Guest(_)) => return refuse(ctx),
+        Err(PathError::Guest(_)) => return ctx.fail(WinError::DIRECTORY, 0),
         Err(PathError::Unsupported(case)) => return Err(unsupported(api, case)),
     };
     match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Err(StorageError::IsDirectory) => {}
-        Err(StorageError::NotFound | StorageError::PathNotFound) => return refuse(ctx),
+        Err(StorageError::NotFound | StorageError::PathNotFound) => return ctx.fail(WinError::DIRECTORY, 0),
         Ok(opened) => {
             ctx.env().host.close(opened.file);
-            return refuse(ctx);
+            return ctx.fail(WinError::DIRECTORY, 0);
         }
         Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
     }

@@ -84,14 +84,31 @@ static void every(HANDLE process) {
     put("\r\n");
 }
 
+/* `from` から `count` バイトのうち `kept` でないものの数。4 バイトずつ飛ばす。 */
+static DWORD differing(const char *from, DWORD count, unsigned char kept) {
+    const DWORD *words = (const DWORD *)from;
+    DWORD same = kept * 0x01010101u;
+    DWORD changed = 0;
+    DWORD i;
+    DWORD k;
+    for (i = 0; i < count / 4; i++) {
+        if (words[i] == same) {
+            continue;
+        }
+        for (k = 0; k < 4; k++) {
+            changed += (unsigned char)from[4 * i + k] != kept;
+        }
+    }
+    return changed;
+}
+
 static void copy(BOOL write, DWORD at, DWORD size, BOOL counted) {
     DWORD done = 0xCDCDCDCDu;
     DWORD i;
-    DWORD changed = 0;
     DWORD result;
     DWORD error;
-    for (i = 0; i < sizeof buffer; i++) {
-        buffer[i] = write ? 'w' : '~';
+    for (i = 0; i < sizeof buffer / 4; i++) {
+        ((DWORD *)buffer)[i] = write ? 0x77777777u : 0x7E7E7E7Eu;
     }
     put(write ? "write" : "read");
     put_value(" at", at);
@@ -103,10 +120,7 @@ static void copy(BOOL write, DWORD at, DWORD size, BOOL counted) {
     put_value(" error", error);
     put_value(" done", done);
     if (!write) {
-        for (i = 0; i < sizeof buffer; i++) {
-            changed += buffer[i] != '~';
-        }
-        put_value(" changed", changed);
+        put_value(" changed", differing(buffer, sizeof buffer, '~'));
     }
     put("\r\n");
 }
@@ -165,8 +179,8 @@ static void large(void) {
     DWORD i;
     DWORD k;
     DWORD old;
-    for (i = 0; i < LARGE; i++) {
-        from[i] = 1;
+    for (i = 0; i < LARGE / 4; i++) {
+        ((DWORD *)from)[i] = 0x01010101u;
     }
     for (i = 0; i < sizeof ENDS / sizeof ENDS[0]; i++) {
         for (k = 0; k < 4; k++) {
@@ -175,9 +189,9 @@ static void large(void) {
             DWORD done = 0xCDCDCDCDu;
             DWORD changed = 0;
             DWORD at;
-            for (at = 0; at < LARGE; at++) {
-                to[at] = 0;
-            }
+            /* 返して確保し直せば 0 で埋まる。 */
+            VirtualFree(to, LARGE, 0x4000u);
+            VirtualAlloc(to, LARGE, 0x1000u, 4);
             VirtualProtect(wall + ENDS[i], PAGE, 1, &old);
             put_value(k < 2 ? "large read end" : "large write end", ENDS[i]);
             put((k & 1) == 0 ? " from" : " to");
@@ -185,9 +199,11 @@ static void large(void) {
             answer(" result", (DWORD)(k < 2 ? ReadProcessMemory(SELF, from + start, to + start, LARGE - start, &done) : WriteProcessMemory(SELF, to + start, from + start, LARGE - start, &done)));
             put_value(" done", done);
             VirtualProtect(wall + ENDS[i], PAGE, 4, &old);
-            for (at = 0; at < LARGE; at++) {
-                changed += to[at] != 0;
+            /* 始めと終わりのバイトが両方変わったページは全て変わり、始めが変わらなければ何も変わっていない。 */
+            for (at = PAGE; at < LARGE; at += PAGE) {
+                changed += to[at] == 0 ? 0 : to[at + PAGE - 1] != 0 ? PAGE : differing(to + at, PAGE, 0);
             }
+            changed += differing(to, PAGE, 0);
             /* 止まる前の一まとまりの終わりの 16 バイトまでは、数えられても写されないことがある (写す命令の順で決まり、CPU で変わる)。 */
             if (changed < done && changed + 16 >= done) {
                 changed = done;
@@ -200,8 +216,8 @@ static void large(void) {
     for (k = 0; k < 2; k++) {
         DWORD done = 0xCDCDCDCDu;
         DWORD sum = 0;
-        for (i = 0; i < 0x20000; i++) {
-            to[i] = (char)(i >> 8);
+        for (i = 0; i < 0x20000 / 4; i++) {
+            ((DWORD *)to)[i] = (i >> 6 & 0xFF) * 0x01010101u;
         }
         put_value("large overlap", k);
         SetLastError(MARK);

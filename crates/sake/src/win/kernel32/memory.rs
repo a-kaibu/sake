@@ -55,7 +55,7 @@ const fn flush_answer(_process: u32, _base: u32, _size: u32) -> u32 {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, protect): (u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, protect): (u32, u32, u32, u32)) -> Result<Reply, End> {
     match needs::virtual_alloc(ctx, addr, size, kind, protect)? {
         Ok(base) => Ok(Reply::Return(base)),
         Err(error) => ctx.fail(error, 0),
@@ -70,7 +70,7 @@ fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, protect): (
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (u32, u32, u32)) -> Result<Reply, End> {
+pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (u32, u32, u32)) -> Result<Reply, End> {
     match needs::virtual_free(ctx, addr, size, kind)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(error) => ctx.fail(error, FALSE),
@@ -85,7 +85,7 @@ fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (u32, u32, 
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u32, u32)) -> Result<Reply, End> {
+pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u32, u32)) -> Result<Reply, End> {
     if length < crate::win::kernel32::vm::BasicInfo::LEN {
         return ctx.fail(WinError::BAD_LENGTH, 0);
     }
@@ -108,7 +108,7 @@ fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u3
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, Va)) -> Result<Reply, End>)]
-fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (u32, u32, u32, Va)) -> Result<Reply, End> {
+pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (u32, u32, u32, Va)) -> Result<Reply, End> {
     if let Err(fault) = abi::probe(ctx.process(), ctx.env(), old, 4, Access::Write).or_fault()? {
         return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE);
     }

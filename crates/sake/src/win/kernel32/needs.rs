@@ -11,6 +11,7 @@ use crate::win::kernel32::vm::Origin;
 use crate::pe::Symbol;
 use crate::win::error::WinError;
 use crate::win::kernel32::vm::BasicInfo;
+use crate::win::kernel32::vm::look::Look;
 use crate::win::{GateTarget, Reply, Start, TlsReason, state};
 
 use super::Kernel32;
@@ -385,6 +386,50 @@ pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u3
 pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, (WinError, u32)>, End> {
     let (win, env) = ctx.whole();
     win.virtual_protect(env, addr, size, protect_value)
+}
+
+/// 番地 `addr` のページの見え方 (触れない)。
+///
+/// # 契約
+/// - 拒む: マッピングが 32 ビットに収まらないか、`PAGE_*` に無い権限なら `End`
+/// - 後: [`crate::win::Windows::look`] の答え @test(sake::guests othermem::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 調べるためにプロセス全体を借りるだけで、確保の状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Look, End>)]
+pub(super) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Look, End> {
+    let (win, env) = ctx.whole();
+    win.look(env, addr)
+}
+
+/// `addr` から `size` バイトが全て読めるか (触れない)。
+///
+/// # 契約
+/// - 拒む: [`look`] の拒むもの
+/// - 後: [`crate::win::Windows::readable`] の答え @test(sake::guests othermem::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 調べるためにプロセス全体を借りるだけで、確保の状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<bool, End>)]
+pub(super) fn readable(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32) -> Result<bool, End> {
+    let (win, env) = ctx.whole();
+    win.readable(env, addr, size)
+}
+
+/// `addr` から `size` バイトのページを留める (`hold`) か、留めるのをやめる。
+///
+/// # 契約
+/// - 拒む: 一度に留められる数を超えるか、留めていないページをやめるなら、何も変えずに偽
+/// - 後: 範囲のページは全て留めたページ (`hold`) か、全て留めたページではない @test(sake::guests othermem::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, bool) -> bool)]
+pub(super) fn hold_pages(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, hold: bool) -> bool {
+    let (win, _) = ctx.whole();
+    if hold { win.lock_pages(addr, size) } else { win.unlock_pages(addr, size) }
 }
 
 /// 利用者の範囲の確保の長さの和 (GlobalMemoryStatus の仮想の空き)。

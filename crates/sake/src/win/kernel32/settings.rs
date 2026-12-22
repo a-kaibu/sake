@@ -191,6 +191,27 @@ pub(super) const fn granted(access: u32, right: u32) -> Result<(), WinError> {
     if access & right != 0 { Ok(()) } else { Err(WinError::ACCESS_DENIED) }
 }
 
+/// 自分のプロセスを指すハンドル `handle` の権利。
+///
+/// # 契約
+/// - 拒む: 子のプロセスのハンドルは `Unsupported`
+/// - 後: 疑似ハンドルなら全ての権利、自分のプロセスのハンドルならそれを開いた権利、プロセスでなければ ERROR_INVALID_HANDLE @test(sake::guests procthr::the_default_host_matches_windows) @test(sake::guests othermem::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Result<u32, WinError>, End>)]
+pub(super) fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<u32, WinError>, End> {
+    if handle == CURRENT_PROCESS {
+        return Ok(Ok(u32::MAX));
+    }
+    match ctx.core().handles.get(Handle(handle)) {
+        Some(Object::Process(access)) => Ok(Ok(access)),
+        Some(Object::ChildProcess(_)) => Err(unsupported(api, Kernel32Case::ChildProcessSettings)),
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Key(_) | Object::Change(_)) | None => {
+            Ok(Err(WinError::INVALID_HANDLE))
+        }
+    }
+}
+
 /// ハンドル `handle` が `right` のどれかの権利で指す、自分のプロセス。
 ///
 /// # 契約
@@ -200,16 +221,7 @@ pub(super) const fn granted(access: u32, right: u32) -> Result<(), WinError> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32, u32) -> Result<Result<(), WinError>, End>)]
 pub(super) fn own_process(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, right: u32) -> Result<Result<(), WinError>, End> {
-    if handle == CURRENT_PROCESS {
-        return Ok(Ok(()));
-    }
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Process(access)) => Ok(granted(access, right)),
-        Some(Object::ChildProcess(_)) => Err(unsupported(api, Kernel32Case::ChildProcessSettings)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Key(_) | Object::Change(_)) | None => {
-            Ok(Err(WinError::INVALID_HANDLE))
-        }
-    }
+    Ok(own_access(ctx, api, handle)?.and_then(|access| granted(access, right)))
 }
 
 /// `SetErrorMode(旗)`。

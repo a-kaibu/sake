@@ -205,12 +205,12 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
     let Some(plan) = plan else {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     };
-    let fields = match moment(ctx, request.moment)? {
-        Ok(fields) => fields,
-        Err(reply) => return Ok(reply),
-    };
     let pattern = match read_units(ctx, api, Chars::Wide, code_page, wide_at)? {
         Ok(pattern) => pattern.or(narrow),
+        Err(reply) => return Ok(reply),
+    };
+    let fields = match moment(ctx, what, request.moment)? {
+        Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
     let length = pattern.as_ref().map_or(0, Vec::len);
@@ -308,30 +308,43 @@ fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, code_
     Ok(ctx.write_or_raise(out, &bytes)?.err().unwrap_or(Reply::Return(needed)))
 }
 
-/// SYSTEMTIME の番地 `moment` の欄 (年・月・曜日・日・時・分・秒・ミリ秒)。
+/// バイトの列の 16 ビットの語を、順に `fields` へ入れる。
+///
+/// # 契約
+/// - 後: 語のある欄はその値、他の欄は前のまま @test(sake::guests datefmt::the_default_host_matches_windows)
+/// - 変える: fields
+///
+/// 篩型で絞らない: 語はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut [u64], &[u8]))]
+fn put_words(fields: &mut [u64], bytes: &[u8]) {
+    for (field, pair) in fields.iter_mut().zip(bytes.as_chunks::<2>().0) {
+        *field = u64::from(u16::from_le_bytes(*pair));
+    }
+}
+
+/// SYSTEMTIME の番地 `moment` の欄 (年・月・曜日・日・時・分・秒・ミリ秒)。時刻は後ろの半分だけを使う。
 ///
 /// # 契約
 /// - 拒む: 読めなければアクセス違反の返事
-/// - 後: 番地の 8 つの欄。NULL なら壁時計の今の地方時 @test(sake::guests datefmt::the_default_host_matches_windows)
+/// - 後: 番地の 8 つの欄 (時刻なら後ろの 4 つを読み、前の 4 つは 0)。NULL なら壁時計の今の地方時 @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<[u64; 8], Reply>, End>)]
-fn moment(ctx: &mut Ctx<'_, '_, Kernel32>, moment: u32) -> Result<Result<[u64; 8], Reply>, End> {
-    let bytes = if moment == 0 {
-        super::clock::local_now(ctx)
-    } else {
-        match ctx.read_or_raise::<[u8; 16]>(Va::new(moment))? {
-            Ok(bytes) => bytes,
-            Err(reply) => return Ok(Err(reply)),
-        }
-    };
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, What, u32) -> Result<Result<[u64; 8], Reply>, End>)]
+fn moment(ctx: &mut Ctx<'_, '_, Kernel32>, what: What, moment: u32) -> Result<Result<[u64; 8], Reply>, End> {
     let mut fields = [0_u64; 8];
-    for (field, pair) in fields.iter_mut().zip(bytes.as_chunks::<2>().0) {
-        *field = u64::from(u16::from_le_bytes(*pair));
+    if what == What::Time && moment != 0 {
+        return Ok(ctx.read_or_raise::<[u8; 8]>(Va::new(moment.wrapping_add(8)))?.map(|bytes| {
+            put_words(fields.split_at_mut(4).1, &bytes);
+            fields
+        }));
     }
-    Ok(Ok(fields))
+    let bytes = if moment == 0 { Ok(super::clock::local_now(ctx)) } else { ctx.read_or_raise::<[u8; 16]>(Va::new(moment))? };
+    Ok(bytes.map(|bytes| {
+        put_words(&mut fields, &bytes);
+        fields
+    }))
 }
 
 /// `GetDateFormatA(地域, 旗, 日付, 書式, 入れ物, 大きさ)`。

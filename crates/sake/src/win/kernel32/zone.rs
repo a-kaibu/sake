@@ -237,7 +237,7 @@ const fn cut_day(weekday: u64, week: u64, first: u64, length: u64) -> Option<u64
 /// 二つの変換の手順。`zone` は決まりの番地 (NULL なら今の地方時)、`from` と `to` は SYSTEMTIME の番地。
 ///
 /// # 契約
-/// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
+/// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事 (時刻を決まりより先に読む。guest/rawptrk.golden の zone_and_from)
 /// - 後: 冒頭の規則で変えた時刻を `to` に書いて TRUE。初めての成功は最後のエラーを 0 にし、後は変えない。誤った時刻・切り替え・表せない答えは出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::guests zones::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -245,6 +245,10 @@ const fn cut_day(weekday: u64, week: u64, first: u64, length: u64) -> Option<u64
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Way, (u32, u32, u32)) -> Result<Reply, End>)]
 fn convert(ctx: &mut Ctx<'_, '_, Kernel32>, way: Way, (zone, from, to): (u32, u32, u32)) -> Result<Reply, End> {
+    let fields = match ctx.read_or_raise::<[u8; 16]>(Va::new(from))? {
+        Ok(bytes) => cut_at(bytes.as_chunks::<4>().0, 0),
+        Err(reply) => return Ok(reply),
+    };
     let zone = if zone == 0 {
         Zone { bias: ctx.env().host.wall().bias, standard: ([0; 8], 0), daylight: ([0; 8], 0) }
     } else {
@@ -252,10 +256,6 @@ fn convert(ctx: &mut Ctx<'_, '_, Kernel32>, way: Way, (zone, from, to): (u32, u3
             Ok(bytes) => Zone::of(&bytes),
             Err(reply) => return Ok(reply),
         }
-    };
-    let fields = match ctx.read_or_raise::<[u8; 16]>(Va::new(from))? {
-        Ok(bytes) => cut_at(bytes.as_chunks::<4>().0, 0),
-        Err(reply) => return Ok(reply),
     };
     let answer = from_fields(&fields).and_then(|ticks| shifted(ticks, zone.bias_at(way, &fields, ticks)?, way));
     let Some(ticks) = answer else {

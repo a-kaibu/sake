@@ -35,6 +35,7 @@ pub(super) mod library;
 mod localeid;
 pub(super) mod localename;
 mod ordinal;
+mod othermem;
 mod dosname;
 mod lock;
 pub(super) mod lstr;
@@ -92,6 +93,8 @@ use crate::win::handles::Handle;
 pub struct Kernel32 {
     /// 利用者の範囲の確保 (VirtualAlloc の領域、イメージ、スタック、ヒープなど): 先頭から確保へ。
     pub(in crate::win) allocations: BTreeMap<u32, vm::Allocation>,
+    /// 確定したページの、kome の権限で表せない印 (実行だけの権限・留めたページ)。
+    pub(in crate::win) page_marks: vm::pagemarks::Marks,
     pub(in crate::win) std_handles: [Handle; 3],
     /// 並べ方の準備 (CompareStringA の最初の呼び出し)。
     pub(in crate::win) sorting: compare::Sorting,
@@ -168,6 +171,7 @@ impl Kernel32 {
     pub(in crate::win) fn new() -> Self {
         Self {
             allocations: BTreeMap::new(),
+            page_marks: vm::pagemarks::Marks::default(),
             std_handles: [Handle(0); 3],
             sorting: compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
@@ -215,7 +219,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 78] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 79] = [
     &dateform::APIS,
     &longname::APIS,
     &lookup::APIS,
@@ -255,6 +259,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 78] = [
     &localeid::APIS,
     &localename::APIS,
     &ordinal::APIS,
+    &othermem::APIS,
     &dosname::APIS,
     &lock::APIS,
     &lstr::APIS,

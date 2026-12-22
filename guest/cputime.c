@@ -92,7 +92,8 @@ void entry(void) {
     for (i = 0; i < 2; i++) {
         WaitForSingleObject(threads[i], INFINITE);
         GetThreadTimes(threads[i], &created, &exited, &kernel, &user);
-        put_value(i == 0 ? "sleeper used" : "worker used", user.low + kernel.low != 0);
+        /* 眠るだけのスレッドも、目を覚ます間に時計が進めば一目盛りになる。 */
+        put_value(i == 0 ? "sleeper used" : "worker used", user.low + kernel.low > (i == 0 ? TICK : 0));
         put_value(" remainder", (user.low % TICK) | (kernel.low % TICK));
         put_value(" exited", exited.high != 0);
         newline();

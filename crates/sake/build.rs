@@ -24,7 +24,8 @@
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
 //! 作る (build/localenames.rs)。
 //! 地域の番号と名前の表 (`OUT_DIR/locale_ids_table.rs`) は guest/localetab.golden から、8.3 の名前の OEM の大文字の表
-//! (`OUT_DIR/oem_upper_table.rs`) は guest/localeids.golden から作る (build/localeids.rs)。
+//! (`OUT_DIR/oem_upper_table.rs`) は guest/localeids.golden から、番号の表に無い書き方の表
+//! (`OUT_DIR/locale_alias_table.rs`) は guest/localeform.golden から作る (build/localeids.rs)。
 //!
 //! 音の圧縮の駆動部の表 (`OUT_DIR/acm_table.rs`) は guest/dxsound.golden から作る (build/acm.rs)。
 //! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
@@ -82,7 +83,7 @@ use std::{
 };
 
 /// golden `golden` を `generate` で表にして `OUT_DIR/<name>` に書き、golden が変われば作り直すよう cargo に伝える。
-fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<String, String>) -> Result<(), Box<dyn Error>> {
+fn emit(out: &Path, golden: &Path, name: &str, generate: impl Fn(&str) -> Result<String, String>) -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={}", golden.display());
     let table = generate(&fs::read_to_string(golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
     fs::write(out.join(name), literal::readable(&table))?;
@@ -231,6 +232,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &localetab, "locale_ids_table.rs", localeids::generate)?;
     let ids_golden = guest.join("localeids.golden");
     emit(&out, &ids_golden, "oem_upper_table.rs", localeids::oem_upper)?;
+    println!("cargo::rerun-if-changed={}", localetab.display());
+    let numbers = std::fs::read_to_string(&localetab)?;
+    emit(&out, &guest.join("localeform.golden"), "locale_alias_table.rs", |golden| localeids::aliases(golden, &numbers))?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
     let dxsound = guest.join("dxsound.golden");

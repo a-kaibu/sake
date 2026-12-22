@@ -1,5 +1,6 @@
 //! 地域の番号と名前の表 (`OUT_DIR/locale_ids_table.rs`) を guest/localetab.golden から、8.3 の名前の OEM の大文字の表
-//! (`OUT_DIR/oem_upper_table.rs`) を guest/localeids.golden から作る。
+//! (`OUT_DIR/oem_upper_table.rs`) を guest/localeids.golden から、番号の表に無い書き方の表 (`OUT_DIR/locale_alias_table.rs`) を
+//! guest/localeform.golden から作る。
 //!
 //! guest/localetab.golden の行 (書き方は guest/localetab.c):
 //! - `<番号> [<名前>] <戻り> neutral [<名前>] <戻り> <国の無い名前を許す戻り>`: LCIDToLocaleName の答えと、それを
@@ -8,6 +9,10 @@
 //!
 //! guest/localeids.golden の行 (書き方は guest/localeids.c):
 //! - `legal units=<始めの単位> oem=<16 バイト>`: 一つの単位の名前の CheckNameLegalDOS8Dot3W のバイト。使えなければ 0。
+//!
+//! guest/localeform.golden の行 (書き方は guest/localeform.c):
+//! - `listed [<名前>] <番号> <国の無い名前を許す番号>` と `alias [<名前>] <番号> <国の無い名前を許す番号>`: LocaleNameToLCID の答え。
+//!   番号の表に無い名前が、番号のある地域の別の書き方。
 //!
 //! 表は実機の出力だけから作る。同じ番号の行があるか、表に無い地域を指すなら、ビルドを失敗させる。
 
@@ -64,6 +69,27 @@ pub fn generate(golden: &str) -> Result<String, String> {
         return Err("地域の行が無い".to_owned());
     }
     Ok(table("guest/localetab.golden の番号の順の地域。", "static NUMBERED", "Numbered", &rows))
+}
+
+/// guest/localeform.golden から `ALIASES` (`numbers` の表に無い、番号のある地域の名前) を作る。
+pub fn aliases(golden: &str, numbers: &str) -> Result<String, String> {
+    let known: Vec<&str> = numbers.lines().filter_map(row).map(|row| row.own).collect();
+    let mut rows: Vec<String> = Vec::new();
+    for line in golden.lines().map(str::trim_end) {
+        let Some(rest) = line.strip_prefix("listed [").or_else(|| line.strip_prefix("alias [")) else { continue };
+        let wrong = || format!("形の違う行: {line}");
+        let (name, ids) = rest.split_once("] ").ok_or_else(wrong)?;
+        let mut ids = ids.split(' ');
+        let (id, neutral) = (word(ids.next().ok_or_else(wrong)?)?, word(ids.next().ok_or_else(wrong)?)?);
+        let same = |known: &&str| known.replace('_', "-").eq_ignore_ascii_case(&name.replace('_', "-"));
+        if !known.iter().any(same) {
+            rows.push(format!("Alias {{ name: {name:?}, specific_id: {id:#06x}, id: {neutral:#06x} }}"));
+        }
+    }
+    if rows.is_empty() {
+        return Err("別の書き方の行が無い".to_owned());
+    }
+    Ok(table("guest/localeform.golden の、番号の表に無い書き方。", "static ALIASES", "Alias", &rows))
 }
 
 /// guest/localeids.golden から `OEM_UPPER` (UTF-16 の単位の順の、OEM の大文字のバイト) を作る。

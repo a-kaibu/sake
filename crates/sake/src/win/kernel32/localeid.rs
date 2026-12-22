@@ -44,7 +44,18 @@ struct Numbered {
     specific_id: u32,
 }
 
+/// 番号のある地域の、[`NUMBERED`] に無い書き方 (文字の種類を足した名前や、並べ方を区切りの後に書いた名前)。
+struct Alias {
+    /// 名前。
+    name: &'static str,
+    /// 国のある地域の番号。
+    specific_id: u32,
+    /// 国の無い名前を許すときの番号。
+    id: u32,
+}
+
 include!(concat!(env!("OUT_DIR"), "/locale_ids_table.rs"));
+include!(concat!(env!("OUT_DIR"), "/locale_alias_table.rs"));
 
 /// LOCALE_ALLOW_NEUTRAL_NAMES。
 const ALLOW_NEUTRAL: u32 = 0x0800_0000;
@@ -56,6 +67,8 @@ const CUSTOM_DEFAULT: u32 = 0xC00;
 const SYSTEM_DEFAULT_NAME: &str = "!x-sys-default-locale";
 /// 名前の部分の長さの上限 (RFC 5646)。
 const SUBTAG_LIMIT: usize = 8;
+/// 名前の長さの上限 (終わりの 0 を含めて LOCALE_NAME_MAX_LENGTH の 85。guest/localeform.golden の limit)。
+const NAME_LIMIT: usize = 84;
 /// GetSystemDefaultLocaleName が書き始める入れ物の大きさ。
 const DEFAULT_ROOM: u32 = 5;
 
@@ -109,37 +122,91 @@ fn same_name(name: &[u16], known: &str) -> bool {
     name.len() == known.len() && name.iter().zip(known.bytes()).all(|(unit, byte)| folded(*unit) == folded(u16::from(byte)))
 }
 
+/// 地域の名前を部分ごとに読んでいる所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// 名前の始め。
+    Start,
+    /// 言語の後。
+    Language,
+    /// 文字の種類の後。
+    Script,
+    /// 一文字の部分の後で、続きが要る。
+    Single,
+    /// 地域か、一文字の部分に続く部分の後で、どの部分も続けられる。
+    Open,
+}
+
+/// `place` で、文字だけの (`letters`)、数字だけの (`digits`)、`len` 単位の部分を読んだ後の所。
+///
+/// # 契約
+/// - 拒む: そこに置けない部分は `None` @kani(locale_name_places)
+/// - 後: 始めは 1 文字か、2 か 3 文字の言語。言語の後は 4 文字の種類、言語か種類の後は 2 文字か 3 数字の地域か 1 文字。地域か 1 文字の後は 1 から [`SUBTAG_LIMIT`] 単位のどの部分でも (guest/localeform.golden の shape・longer) @kani(locale_name_places) @test(sake::guests localeform::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長さはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Place, usize, bool, bool) -> Option<Place>)]
+const fn next_place(place: Place, len: usize, letters: bool, digits: bool) -> Option<Place> {
+    match (place, len) {
+        (Place::Start | Place::Language | Place::Script, 1) if letters => Some(Place::Single),
+        (Place::Start, 2 | 3) if letters => Some(Place::Language),
+        (Place::Language, 4) if letters => Some(Place::Script),
+        (Place::Language | Place::Script, 2) if letters => Some(Place::Open),
+        (Place::Language | Place::Script, 3) if digits => Some(Place::Open),
+        (Place::Single | Place::Open, 1..=SUBTAG_LIMIT) => Some(Place::Open),
+        (Place::Start | Place::Language | Place::Script | Place::Single | Place::Open, _) => None,
+    }
+}
+
 /// 表に無い名前 `name` が、地域の名前の形をしているか。
 ///
 /// # 契約
-/// - 後: 2 単位以上で、`-` か `_` で分けた各々の部分が ASCII の英数字 1 個から [`SUBTAG_LIMIT`] 個までなら真 @kani(locale_name_shapes) @test(sake::guests localeids::the_default_host_matches_windows)
+/// - 後: [`NAME_LIMIT`] 単位以下で、`-` か `_` で分けた ASCII の英数字の部分を始めから [`next_place`] で全て読め、一文字の部分で終わらず、地域の直後の最後の部分が `posix` でもなければ真 @test(unknown_names_need_the_tag_shape) @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localeform::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> bool)]
 fn well_formed(name: &[u16]) -> bool {
-    let mut run = 0_usize;
-    for &unit in name {
-        match folded(unit) {
-            0x2D if run == 0 => return false,
-            0x2D => run = 0,
-            0x30..=0x39 | 0x61..=0x7A if run < SUBTAG_LIMIT => run = run.saturating_add(1),
-            _ => return false,
-        }
+    if name.len() > NAME_LIMIT || posix(name) {
+        return false;
     }
-    run != 0 && name.len() >= 2
+    let mut place = Place::Start;
+    for part in name.split(|unit| folded(*unit) == 0x2D) {
+        let letters = part.iter().all(|unit| matches!(folded(*unit), 0x61..=0x7A));
+        let digits = part.iter().all(|unit| matches!(*unit, 0x30..=0x39));
+        if !part.iter().all(|unit| matches!(folded(*unit), 0x30..=0x39 | 0x61..=0x7A)) {
+            return false;
+        }
+        let Some(next) = next_place(place, part.len(), letters, digits) else { return false };
+        place = next;
+    }
+    place != Place::Single
+}
+
+/// 名前 `name` が、`言語-地域-posix` か。
+///
+/// # 契約
+/// - 後: 部分が三つで最後が `posix` なら真 (guest/localeids.golden の qq_AB_posix) @test(unknown_names_need_the_tag_shape)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u16]) -> bool)]
+fn posix(name: &[u16]) -> bool {
+    let mut parts = name.split(|unit| folded(*unit) == 0x2D).skip(2);
+    parts.next().is_some_and(|part| same_name(part, "posix")) && parts.next().is_none()
 }
 
 /// 名前 `name` の地域の番号。
 ///
 /// # 契約
 /// - 拒む: 表に無く、形の正しくない名前は `None`
-/// - 後: 表の名前は、`neutral` ならその番号、でなければ国のある地域の番号。表に無い正しい形の名前は [`UNNUMBERED`] @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localetab::the_default_host_matches_windows)
+/// - 後: 表の名前 (別の書き方を含む) は、`neutral` ならその番号、でなければ国のある地域の番号。表に無い正しい形の名前は [`UNNUMBERED`] @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localetab::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
 #[flux_rs::spec(fn(&[u16], bool) -> Option<u32>)]
 fn id_of(name: &[u16], neutral: bool) -> Option<u32> {
-    match NUMBERED.iter().find(|known| same_name(name, known.name)) {
-        Some(known) => Some(if neutral { known.id } else { known.specific_id }),
+    if let Some(known) = NUMBERED.iter().find(|known| same_name(name, known.name)) {
+        return Some(if neutral { known.id } else { known.specific_id });
+    }
+    match ALIASES.iter().find(|alias| same_name(name, alias.name)) {
+        Some(alias) => Some(if neutral { alias.id } else { alias.specific_id }),
         None => well_formed(name).then_some(UNNUMBERED),
     }
 }
@@ -309,8 +376,12 @@ mod tests {
 
     #[test]
     fn unknown_names_need_the_tag_shape() {
-        for (name, good) in [("xx", true), ("xx-YY", true), ("a-b-c-d", true), ("", false), ("a", false), ("en-", false), ("-US", false), ("abcdefgh", true), ("abcdefghi", false), ("en-US ", false)] {
+        for (name, good) in [("xx", true), ("xx-YY", true), ("a-b-c-d", true), ("", false), ("a", false), ("en-", false), ("-US", false), ("abcdefgh", false), ("en-US ", false), ("abcd", false), ("qq-abcd", true), ("qq-abcd-123", true), ("qq-1234", false), ("qq-abc", false), ("qq-1", false), ("qq-u", false), ("qq-u-1", true), ("1-ab", false), ("x-abcdefgh", true), ("x-abcdefghi", false), ("en-US-posix", false), ("en-US-posix-a", true)] {
             assert_eq!(well_formed(&units(name)), good, "{name:?}");
+        }
+        for (count, good) in [(84, true), (85, false)] {
+            let long: String = "qq-xz".chars().chain("-aaaaaaa".chars().cycle()).take(count).collect();
+            assert_eq!(well_formed(&units(&long)), good, "{count}");
         }
     }
 }

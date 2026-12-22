@@ -2493,8 +2493,8 @@ domain = "名前の全ての単位の組の同じさ"
 [[check]]
 apis = ["kernel32!LocaleNameToLCID"]
 clauses = []
-kani = "locale_name_shapes"
-domain = "10 単位までの名前の形の正しさ"
+kani = "locale_name_places"
+domain = "全ての所で、名前の部分の長さと種類が置けるか"
 
 [[check]]
 apis = ["kernel32!LockFile", "kernel32!UnlockFile", "kernel32!ReadFile", "kernel32!WriteFile", "kernel32!CopyFileA"]
@@ -2596,6 +2596,12 @@ apis = ["kernel32!ReadFile", "kernel32!SetEndOfFile", "kernel32!WriteFile", "ker
 clauses = []
 kani = "report_values"
 domain = "任意の転送量と、結果の伝え方の全て"
+
+[[check]]
+apis = ["kernel32!ReadProcessMemory"]
+clauses = []
+kani = "pieces_stay_in_a_page"
+domain = "全ての番地と残りの長さ"
 
 [[check]]
 apis = ["kernel32!RemoveVectoredExceptionHandler", "kernel32!RemoveVectoredContinueHandler", "kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
@@ -2775,11 +2781,23 @@ test = "sake::guests valloctop::the_default_host_matches_windows"
 domain = "MEM_TOP_DOWN で一つの空きの中の最も高い先頭を選ぶこと。空きを順に辿ることは縦断試験"
 
 [[check]]
+apis = ["kernel32!VirtualAllocEx", "kernel32!VirtualFreeEx", "kernel32!VirtualProtectEx"]
+clauses = []
+kani = "handle_rights"
+domain = "全ての権利の組"
+
+[[check]]
 apis = ["kernel32!VirtualFree"]
 clauses = []
 kani = "view_frees_follow_the_measured_table"
 test = "sake win::kernel32::vm::view::tests::view_unmaps_and_frees_match_the_golden"
 domain = "見え方の中の VirtualFree の種類・先頭か・SEC_RESERVE かの全ての組。見え方でない確保を除く"
+
+[[check]]
+apis = ["kernel32!VirtualLock", "kernel32!VirtualUnlock"]
+clauses = []
+kani = "protect_values_round_trip"
+domain = "PAGE_* の全ての値の見張りと権限"
 
 [[check]]
 apis = ["kernel32!VirtualProtect", "kernel32!VirtualAlloc"]
@@ -2793,6 +2811,12 @@ apis = ["kernel32!VirtualQuery"]
 clauses = []
 kani = "load_touch_marks_writable_pages"
 domain = "VirtualQuery が断る再配置で書き換えたページ"
+
+[[check]]
+apis = ["kernel32!VirtualQueryEx"]
+clauses = []
+kani = "memory_rights"
+domain = "全ての権利の組"
 
 [[check]]
 apis = ["kernel32!WaitForMultipleObjects"]
@@ -2835,6 +2859,12 @@ apis = ["kernel32!WriteFile", "kernel32!CreateFileMappingA", "kernel32!CreateFil
 clauses = []
 kani = "mapped_writes_stay_inside_the_backing"
 domain = "任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身"
+
+[[check]]
+apis = ["kernel32!WriteProcessMemory"]
+clauses = []
+kani = "writing_by_protection"
+domain = "全ての PAGE_* の値"
 
 [[check]]
 apis = ["kernel32!_lclose"]
