@@ -48,6 +48,9 @@ pub(crate) enum Behaviors {
     None,
 }
 
+/// 資源の宣言の、プロセスの ANSI コードページを日本語にする項目の終わり。
+const JAPANESE_MANIFEST: &str = ">ja-JP</activeCodePage>";
+
 /// golden のゲストごとに crates/sake/tests/guests.rs が作る試験。
 const SCENARIO_TESTS: [&str; 2] = ["the_default_host_matches_windows", "any_working_host_matches_windows"];
 /// その試験の binary。
@@ -97,6 +100,12 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
             report.add(path, 1, format!("{GUESTS_TOML} に無く、ビルドも Windows 実機との比較もされない"));
         }
     }
+    // プロセスのコードページを日本語にする宣言 (activeCodePage) を持つ実行ファイルは、Windows では CI でも 932 で動く。
+    for (at, guest) in &guests {
+        if repo.text(&format!("guest/{}.rc", guest.name)).contains(JAPANESE_MANIFEST) && guest.codepage != Some(932) {
+            report.add(GUESTS_TOML, *at, format!("guest/{}.rc がプロセスのコードページを日本語にするのに codepage = 932 でない (Windows と違うコードページで比べる)", guest.name));
+        }
+    }
     // guests.rs の試験は macro が作るので、ソースからは数えられない。一覧の golden のゲストごとに docs/tests.txt にある。
     let listed: Vec<&str> = repo.text(crate::scope::TESTS_TXT).lines().collect();
     let mut wanted = Vec::new();
@@ -132,7 +141,7 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "guests-listed",
     kind: crate::Kind::Ledger,
-    about: "guest/ のゲストの源はどれも guest/guests.toml にあり (ビルドと Windows 実機の比較の唯一の出所)、golden のゲストの試験 (guests.rs が作る、own なら自分の試験) が docs/tests.txt にあり、sake-testkit は実行ファイルの定数を手で書かない",
+    about: "guest/ のゲストの源はどれも guest/guests.toml にあり (ビルドと Windows 実機の比較の唯一の出所)、golden のゲストの試験 (guests.rs が作る、own なら自分の試験) が docs/tests.txt にあり、プロセスのコードページを日本語にするゲストは codepage = 932 で、sake-testkit は実行ファイルの定数を手で書かない",
     check: guests_listed,
     breaks: &[
         |repo| repo.append("guest/unlisted.c", "void entry(void) {}"),
@@ -141,6 +150,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(crate::scope::TESTS_TXT, |text| text.replacen("sake::guests accel::the_default_host_matches_windows\n", "", 1)),
         |repo| repo.edit(GUESTS_TOML, |text| text.replacen("name = \"accel\"\n", "name = \"accel\"\nown = true\n", 1)),
         |repo| repo.edit(crate::scope::TESTS_TXT, |text| text.replacen("sake::guests accel::the_default_host_matches_windows\n", "sake::guests accel::the_default_host_matches_windows\nsake::guests accel::other\n", 1)),
+        |repo| repo.edit(GUESTS_TOML, |text| text.replacen("codepage = 932\n", "", 1)),
         |repo| repo.append(TESTKIT_RS, "pub const OTHER: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/other.exe\"));"),
     ],
 };

@@ -28,7 +28,7 @@ pub struct Queue {
     /// 同期のキーの状態。
     pub keys: input::keys::Keys,
     /// キーボードのフォーカス。
-    pub focus: Option<Hwnd>,
+    pub focus: seq::Focus,
     /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
     pub packet: u16,
     /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
@@ -56,7 +56,7 @@ impl Queue {
             incoming: VecDeque::new(),
             replying: Replies::new(),
             keys: input::keys::Keys::default(),
-            focus: None,
+            focus: seq::Focus::default(),
             packet: 0,
             click: None,
             caret: None,
@@ -335,8 +335,8 @@ impl Queues {
     pub fn forget_window(&mut self, hwnd: Hwnd) {
         for (_, queue) in &mut self.slots {
             queue.forget_window(hwnd.0);
-            if queue.focus == Some(hwnd) {
-                queue.focus = None;
+            if queue.focus.hwnd() == Some(hwnd) {
+                queue.focus.take();
             }
             if queue.click.is_some_and(|click| click.hwnd == hwnd) {
                 queue.click = None;

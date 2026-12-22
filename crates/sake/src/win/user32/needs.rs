@@ -251,8 +251,8 @@ pub(super) fn table_loaded(ctx: &Ctx<'_, '_, User>, stem: &str) -> bool {
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる (オブジェクトの表には足さない)
 ///
 /// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, i32, u32, &[u8]) -> Result<Hgdi, End>)]
-pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: u32, face: &[u8]) -> Result<Hgdi, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, i32, Option<u16>, &[u8]) -> Result<Hgdi, End>)]
+pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: Option<u16>, face: &[u8]) -> Result<Hgdi, End> {
     let code_page = ctx.core().code_page;
     let (win, _) = ctx.whole();
     win.gdi32.dialog_font(height, weight, face, code_page).ok_or(End::Limit(kome::Resource::Objects))

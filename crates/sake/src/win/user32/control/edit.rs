@@ -142,7 +142,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
             }
             let shown = crate::win::user32::family::shown(ctx.dll(), edit);
             let thread = ctx.at().thread;
-            let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus) == Some(edit);
+            let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(edit);
             // 見える Edit では、フォーカスを失った後に選択を解くときだけを測った (Windows 実機 guest/dlgstart.golden)。
             if shown && (focused || new.from != new.to) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));

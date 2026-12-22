@@ -27,7 +27,8 @@ fn build() -> Result<(), String> {
         let libs: Vec<_> = imports.iter().chain(&["sake"]).map(|module| out.join(format!("{module}.lib"))).collect();
         link_dll(&[obj], &libs, &crt.join(format!("{name}.def")), &dll, &implib, entry, &[base])?;
     }
-    Ok(())
+    let embedded: Vec<String> = RUNTIMES.iter().map(|(name, ..)| format!("(\"{name}.dll\", include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}.dll\")))")).collect();
+    std::fs::write(out.join("embedded.rs"), format!("&[{}]", embedded.join(", "))).map_err(|error| format!("embedded.rs: {error}"))
 }
 
 fn main() -> std::process::ExitCode {

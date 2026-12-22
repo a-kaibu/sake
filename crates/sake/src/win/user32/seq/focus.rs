@@ -11,6 +11,37 @@ use crate::win::user32::{Hwnd, User};
 
 use super::{API, Done, ISC_SHOWUIALL, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS, run};
 
+/// スレッドのキーボードのフォーカス。
+///
+/// フォーカスを得るウィンドウには WM_IME_SETCONTEXT と WM_SETFOCUS が要るので、ウィンドウを入れられるのは、その段を作る
+/// このファイルだけ (欄を外へ見せない)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Focus(Option<Hwnd>);
+
+impl Focus {
+    /// フォーカスのあるウィンドウ。
+    ///
+    /// # 契約
+    /// - 拒む: なし
+    /// - 後: 持つウィンドウ。無ければ `None` @test(sake::guests childnest::the_default_host_matches_windows)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> Option<Hwnd>)]
+    pub const fn hwnd(self) -> Option<Hwnd> {
+        self.0
+    }
+
+    /// 段を送らずにフォーカスを外し (壊したウィンドウと、送り終えたウィンドウ)、持っていたウィンドウを返す。
+    ///
+    /// # 契約
+    /// - 拒む: なし
+    /// - 後: フォーカスは無い。返すのは前のウィンドウ @test(sake::guests childnest::the_default_host_matches_windows)
+    /// - 変える: self
+    #[flux_rs::spec(fn(&mut Self) -> Option<Hwnd>)]
+    pub const fn take(&mut self) -> Option<Hwnd> {
+        self.0.take()
+    }
+}
+
 /// フォーカスを `hwnd` へ移す段。
 ///
 /// # 契約
@@ -21,14 +52,14 @@ use super::{API, Done, ISC_SHOWUIALL, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCU
 pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     super::super::msg::ensure_queue_in(ctx, thread)?;
     // 借りた欄を読みながら同じ欄へ書くと Flux が止まるので、先に写す。
-    let focused = super::super::msg::queue(ctx.dll_mut(), thread)?.focus;
+    let focused = super::super::msg::queue(ctx.dll_mut(), thread)?.focus.hwnd();
     match focused {
         Some(current) if current == hwnd => Ok(Vec::new()),
         Some(current) => {
             if super::super::needs::ime_detached(ctx, hwnd) || super::super::needs::ime_detached(ctx, current) {
                 return Err(unsupported(API, User32Case::FocusDetached));
             }
-            super::super::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);
+            super::super::msg::queue(ctx.dll_mut(), thread)?.focus = Focus(Some(hwnd));
             if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
                 window.ime_status_open = false;
             }
@@ -41,7 +72,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
             ])
         }
         None => {
-            super::super::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);
+            super::super::msg::queue(ctx.dll_mut(), thread)?.focus = Focus(Some(hwnd));
             ctx.dll_mut().local.metrics.focused();
             if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
                 window.ime_status_open = window.visible;
@@ -64,7 +95,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 pub(in crate::win::user32) fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
-    let before = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus);
+    let before = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd());
     run(ctx, thread, vec![Step::Focus(hwnd)], Done::Value(before.map_or(0, |before| before.0)))
 }
 

@@ -302,7 +302,7 @@ pub(super) fn lineage(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
 #[must_use]
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 pub(super) fn holds_focus(user: &User, hwnd: Hwnd) -> bool {
-    let focus = user.window(hwnd.0).and_then(|window| user.queues.get(&window.thread)).and_then(|queue| queue.focus);
+    let focus = user.window(hwnd.0).and_then(|window| user.queues.get(&window.thread)).and_then(|queue| queue.focus.hwnd());
     focus.is_some_and(|focus| lineage(user, focus).contains(&hwnd))
 }
 
@@ -611,7 +611,7 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
             vec![Step::Send(Send::control(own, WM_ENABLE, TRUE, 0))]
         }
         (false, false) => {
-            if ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
+            if ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus.hwnd()) == Some(handle) {
                 return Err(unsupported(API, User32Case::DisableFocusedControl));
             }
             set_disabled(ctx, handle, true)?;

@@ -278,7 +278,7 @@ impl super::User {
         }
         let Some(active) = self.desktop.activation.active() else { return Ok(None) };
         let thread = self.window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
-        match self.queues.get(&thread).and_then(|queue| queue.focus) {
+        match self.queues.get(&thread).and_then(|queue| queue.focus.hwnd()) {
             Some(focus) => Ok(Some((thread, focus))),
             None => Err(unsupported(INPUT, User32Case::KeyToActiveWithoutFocus)),
         }
@@ -727,7 +727,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::Deactivate(hwnd) => {
             if super::family::holds_focus(user, hwnd) {
                 let thread = user.window(hwnd.0).map(|window| window.thread).ok_or(state("フォーカスを外すウィンドウが無い"))?;
-                super::msg::queue(user, thread)?.focus = None;
+                super::msg::queue(user, thread)?.focus.take();
             }
             user.desktop.activation.deactivate();
         }

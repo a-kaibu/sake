@@ -420,7 +420,7 @@ fn hide_steps(user: &User, hwnd: Hwnd, parent: Hwnd) -> Result<Vec<Step>, User32
 #[must_use]
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 pub(super) fn focused(user: &User, hwnd: Hwnd) -> bool {
-    user.window(hwnd.0).and_then(|window| user.queues.get(&window.thread)).is_some_and(|queue| queue.focus == Some(hwnd))
+    user.window(hwnd.0).and_then(|window| user.queues.get(&window.thread)).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd))
 }
 
 /// SetWindowPos の後ろの窓 `after` と旗 `flags` が、子を並びの端へ動かす測った形なら、その端。

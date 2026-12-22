@@ -32,6 +32,7 @@ use crate::win::{Reply, state};
 
 mod focus;
 pub(super) use self::focus::refocus;
+pub use self::focus::Focus;
 use self::focus::{drop_focus, focus, unfocus};
 
 /// WM_SETFOCUS。
@@ -548,7 +549,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::Focus(hwnd) => focus(ctx, thread, hwnd)?,
             Step::FocusIfNone(hwnd) => {
                 let active = ctx.dll().desktop.activation.active() == Some(hwnd);
-                let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
+                let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.hwnd().is_none());
                 if active && none { focus(ctx, thread, hwnd)? } else { Vec::new() }
             }
             Step::Unfocus => unfocus(ctx, thread),

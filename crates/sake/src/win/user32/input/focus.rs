@@ -58,7 +58,7 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
     own_window(ctx, API, hwnd)?;
     let handle = Hwnd(hwnd);
     crate::win::user32::msg::ensure_queue_in(ctx, at.thread)?;
-    let current = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?.focus;
+    let current = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?.focus.hwnd();
     let line = crate::win::user32::family::lineage(ctx.dll(), handle);
     let top = line.last().copied().unwrap_or(handle);
     let way = way(current, ctx.dll().desktop.activation.active(), handle, top);
@@ -115,7 +115,7 @@ fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, focus: Hwnd) -> Resul
 /// - 変える: なし
 pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let at = ctx.at();
-    let focus = ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus);
+    let focus = ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus.hwnd());
     Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
 }
 

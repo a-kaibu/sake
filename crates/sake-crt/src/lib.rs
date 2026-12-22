@@ -21,7 +21,9 @@ pub const WEB_BROWSER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/sakeweb
 pub const RUNTIMES: [(&str, &[u8]); 2] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE)];
 
 /// 組み込む DLL の全て (実行の記録が、同じ中身のビルドかを確かめる)。
-pub const EMBEDDED: [(&str, &[u8]); 3] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE), ("sakeweb.dll", WEB_BROWSER)];
+///
+/// build.rs がビルドする DLL の一覧から作るので、足した DLL が識別から漏れることは無い。
+pub const EMBEDDED: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/embedded.rs"));
 
 /// 組み込み DLL と共有できる export 名。実際に PE の export にある名前だけをローダが借りる。
 pub const STATIC_EXPORT_NAMES: [(&str, &[&str]); 1] = [("msvcrt.dll", &["_read"])];

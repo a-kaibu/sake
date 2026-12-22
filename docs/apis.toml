@@ -1842,6 +1842,7 @@ unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::OldDirectDrawQueriedTwice",
 ]
 verified = ["ddver.golden: dd4-qi-dd7, dd4-qi-dd2, dd4-qi-dd4, dd4-same, dd4-qi-bogus"]
 
@@ -2145,6 +2146,7 @@ unsupported = [
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
+    "DdrawCase::D3d7OtherInterface",
 ]
 verified = ["ddraw.golden: query.old, query.old.release"]
 
@@ -4518,6 +4520,7 @@ unsupported = [
     "Gdi32Case::NotDibBitmap",
     "Gdi32Case::SurfaceNot32",
     "Gdi32Case::NotDc",
+    "Gdi32Case::UnwritablePixelMemory",
 ]
 verified = ["gdiblend.golden: blend.perpixel, blend.both, repro, zero.width, neg.width, shrink, beyond, enlarge"]
 
@@ -4551,6 +4554,7 @@ unsupported = [
     "Gdi32Case::DestNot32",
     "Gdi32Case::SourceNot32Or24",
     "Gdi32Case::NotDc",
+    "Gdi32Case::UnwritablePixelMemory",
 ]
 verified = ["gditrans.golden: basic, bit24, zero.width, neg.width, enlarge, beyond, null.dc, shrink, grow, grow35"]
 
@@ -4703,6 +4707,7 @@ unsupported = [
     "Gdi32Case::FontSizeOneTo26OrAbove124",
     "Gdi32Case::BrushSizeBelow8",
     "Gdi32Case::UnwritableOut",
+    "Gdi32Case::RegionGetObject",
 ]
 verified = ["dibpal.golden: object, header, rest", "gdi.golden: dib32, dib24, dib8, dib565.getobject", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object", "stock.golden: size, object, object.8, object.12, object.16, object.24, object.32, font, font.59, font.28, font.61", "fonts.golden: size.null, size.null0, size.0, size.27, size.28, size.29, size.59, size.61, size.92, size.124", "devbitmap.golden: object.dibsection, object.size32, object.size100, object.size23, object.size1, object.size0", "dialog.golden: font.after"]
 
@@ -4802,7 +4807,7 @@ verified = ["gdiget.golden: textcolor.def, textcolor.set"]
 module = "gdi32"
 name = "GetTextExtentExPointA"
 contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。メモリフォントでは ASCII に加え、SHIFTJIS_CHARSET の cp932 も測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (1 から 256 は実測表、太字は +1) にする。累積幅はバイトの番号ごとで、2 バイト文字の両方のバイトに同じ値を書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::FontSizeUndetermined"]
 verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc", "gdifont.golden: a16x.9.fit, a16x.18.fit, a16x.27.fit, a16x.99.fit, j16x.cp9.fit, j16x.cp13.fit, j16x.cp18.fit, j16x.cp27.fit, j16x.cp99.fit"]
 
 [[api]]
@@ -7602,7 +7607,7 @@ verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY"]
 module = "sake"
 name = "ControlProc"
 contract = "sake が作るシステムのコントロール (Static・Button・Edit・ComboBox・msctls_progress32) の手続き。WM_SETTEXT (ComboBox と中の Edit) は文字を替えて TRUE、WM_GETTEXT・WM_GETTEXTLENGTH は文字 (ComboBox は中の Edit の文字)、WM_SETFONT は文字を描くコントロールだけがフォントを覚え、WM_GETFONT は覚えたフォント (像の Static・刻んだ線・枠は 0)、WM_GETDLGCODE は種類ごとの値 (Static 0x100、押しボタン 0x2020、既定の押しボタン 0x2010、複数行の Edit 0x8d、ComboBox の中の Edit 0x89、ComboBox 0x81、進み具合の棒 0)、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、CB_ADDSTRING は終わりに足した位置、CB_GETCOUNT は数、PBM_SETPOS は範囲に収めた位置に替えて前の位置、PBM_GETPOS は今の位置、像の Static の STM_SETIMAGE (IMAGE_BITMAP) は前の像 (初めは 0) を返して最後のエラーを変えず左上を動かさずにビットマップの大きさにする (SS_REALSIZEIMAGE でも)、STM_GETIMAGE は今の像。 RICHEDIT は WM_GETFONT 0、WM_GETTEXTLENGTH、EM_GETLIMITTEXT (初めは 0x7FFF)、WM_SETFONT は ERROR_INVALID_HANDLE で 1 (見える RICHEDIT は止める)、EM_EXLIMITTEXT (wParam 0) は上限を替えて 0、WM_DESTROY・WM_NCDESTROY は 0。"
-unsupported = ["User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage", "User32Case::UnmeasuredStaticImage", "User32Case::UnmeasuredRichEditMessage", "User32Case::RichEditTextFlows"]
+unsupported = ["User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage", "User32Case::UnmeasuredStaticImage", "User32Case::UnmeasuredRichEditMessage", "User32Case::RichEditTextFlows", "User32Case::UnmeasuredControlLook", "User32Case::ControlTextWraps", "User32Case::CustomControlColors", "User32Case::CancelModeWithCapture", "User32Case::DisabledButtonPress", "User32Case::ButtonDragOutside", "Gdi32Case::ClassBrushNotBrush", "Gdi32Case::DibEmptyColorTable"]
 verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.text, cb.add, cb.add2, cb.count, pb.set, pb.get, enable.off, enable.on", "dialog.golden: (init の child の font・code の値)", "dialog.golden: image.loaded, image", "richedit.golden: rich.font, setfont, rich.font_is_dialog, exlimit, rich.limit"]
 
 [[api]]
@@ -8265,6 +8270,7 @@ unsupported = [
     "User32Case::ChildInShownParent",
     "User32Case::ChildClassSystem",
     "User32Case::ChildClassMenu",
+    "User32Case::VisibleControlRepaint",
 ]
 verified = [
     "createvis.golden: create.call, window, state, rects, peek",
@@ -8290,14 +8296,14 @@ verified = [
 module = "user32"
 name = "DefDlgProcA"
 contract = "DWLP_MSGRESULT を 0 にしてダイアログの手続き (DWLP_DLGPROC) を呼ぶ。答えが 0 なら既定の処理: WM_SETFONT・WM_INITDIALOG は 0、WM_GETFONT はテンプレートのフォント、DM_GETDEFID は既定の押しボタンの番号に DC_HASDEFID を上位に付けた値、WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0、WM_NCDESTROY はテンプレートのフォントを消してから DefWindowProcA、他は DefWindowProcA。答えが 0 でなければ WM_CTLCOLOR*・WM_COMPAREITEM・WM_VKEYTOITEM・WM_CHARTOITEM・WM_QUERYDRAGICON・WM_INITDIALOG は答えを、他は DWLP_MSGRESULT を返す。"
-unsupported = ["User32Case::DefDlgNonDialog", "User32Case::GetDefIdWithoutDefault", "User32Case::UnmeasuredUiState"]
+unsupported = ["User32Case::DefDlgNonDialog", "User32Case::GetDefIdWithoutDefault", "User32Case::UnmeasuredUiState", "User32Case::DialogFocusElsewhere", "User32Case::DialogWithoutTabStop"]
 verified = ["dialog.golden: defid, font.present, font.object, font.height, font.weight, font.face"]
 
 [[api]]
 module = "user32"
 name = "DefWindowProcA"
 contract = "WM_WINDOWPOSCHANGING は SWP_NOSIZE が無ければ重なるウィンドウに WM_GETMINMAXINFO を送り、答えの範囲に移す先の大きさを収めて 0。WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON は大きい (ICON_BIG) か小さい (ICON_SMALL) アイコンを替えて前のアイコンを返す (無ければ 0)。小さいアイコンが無くて大きいアイコンがある間は、大きいアイコンから作った別のハンドルの小さいアイコンを持ち、元が変わったときに作り直して、元が資源のアイコンなら最後のエラーを 0、システムのアイコンなら ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に小さいアイコン、ICON_SMALL2 に小さいアイコンか作ったアイコン (どれも無ければ 0)。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシで塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_CANCELMODE (マウスを捕まえていないとき)・WM_ENABLE・WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。メニューの行の無い、題名の欄とシステムメニューのあるウィンドウの WM_NCACTIVATE は、見えるかどうかによらずウィンドウで最初の一度だけ WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (プロセスで最初の一度は最後のエラーを 0 に)、二度目からは何も送らずに TRUE。WM_STYLECHANGED は様式が変わらなければ 0。拡張様式が変わった題名の欄のあるメニューの無いウィンドウで、まだ WM_GETICON を送っていなければ (枠の変化・WM_NCACTIVATE・WM_STYLECHANGED で共通の一度)、ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って 0 (プロセスで最初の一度は最後のエラーを 0 に)。ImmAssociateContext で入力文脈を外したウィンドウの WM_IME_SETCONTEXT は WM_IME_NOTIFY を送らずに 0。WM_CTLCOLOR* は DC の文字と背景の色をシステムの色にしてシステムの色のブラシを返す。WM_MOUSEACTIVATE は親に送った答えか、親が無ければクライアントで MA_ACTIVATE。WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0。"
-unsupported = ["User32Case::TruncateDoubleByteTitle", "User32Case::CancelModeWithCapture", "User32Case::WindowPosSizeOtherStyle", "User32Case::StyleChangedOtherIndex", "User32Case::StyleChangedOtherWindow", "User32Case::OtherSetIcon", "User32Case::OtherGetIcon", "User32Case::OtherLowMessage", "User32Case::ResourceIdTitle", "User32Case::NameOver256Bytes", "User32Case::DestroyDyingWindow", "User32Case::ActivateInactiveWindow", "Gdi32Case::ClassBrushNotBrush", "User32Case::NcActivateHiddenWithMenu", "User32Case::PartialNcPaintWithMenu", "User32Case::NcPaintInactiveWithMenu", "User32Case::DrawWithoutMenuBar", "User32Case::DrawDestroyedMenuBar", "User32Case::DrawUnlaidMenuBar", "User32Case::DrawTopItemWithMark", "User32Case::DrawGrayTopItem", "User32Case::LayOutGrayTopItem", "User32Case::DrawItemOutOfRange", "User32Case::ClassCursorSetCursor", "User32Case::NcHitTestOnFrame", "User32Case::NcCalcSizeOtherWparam", "User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "User32Case::NcCalcSizeMenuWindow", "User32Case::UnmeasuredCharWidth", "User32Case::DestroyedMenu", "User32Case::MenuWithoutItems", "User32Case::ItemOverflowsRow", "User32Case::TooManyItems", "User32Case::DestroyedWhileMeasuring", "User32Case::RemovedWhileMeasuring", "User32Case::UahMeasureNotMenu", "User32Case::UahMeasureOutOfRange", "User32Case::NonDefaultAnswer", "User32Case::UahMeasureChanged", "User32Case::ControlColorDc", "User32Case::MouseActivateOffClient", "User32Case::UnmeasuredUiState"]
+unsupported = ["User32Case::TruncateDoubleByteTitle", "User32Case::CancelModeWithCapture", "User32Case::WindowPosSizeOtherStyle", "User32Case::StyleChangedOtherIndex", "User32Case::StyleChangedOtherWindow", "User32Case::OtherSetIcon", "User32Case::OtherGetIcon", "User32Case::OtherLowMessage", "User32Case::ResourceIdTitle", "User32Case::NameOver256Bytes", "User32Case::DestroyDyingWindow", "User32Case::ActivateInactiveWindow", "Gdi32Case::ClassBrushNotBrush", "User32Case::NcActivateHiddenWithMenu", "User32Case::PartialNcPaintWithMenu", "User32Case::NcPaintInactiveWithMenu", "User32Case::DrawWithoutMenuBar", "User32Case::DrawDestroyedMenuBar", "User32Case::DrawUnlaidMenuBar", "User32Case::DrawTopItemWithMark", "User32Case::DrawGrayTopItem", "User32Case::LayOutGrayTopItem", "User32Case::DrawItemOutOfRange", "User32Case::ClassCursorSetCursor", "User32Case::NcHitTestOnFrame", "User32Case::NcCalcSizeOtherWparam", "User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "User32Case::NcCalcSizeMenuWindow", "User32Case::UnmeasuredCharWidth", "User32Case::DestroyedMenu", "User32Case::MenuWithoutItems", "User32Case::ItemOverflowsRow", "User32Case::TooManyItems", "User32Case::DestroyedWhileMeasuring", "User32Case::RemovedWhileMeasuring", "User32Case::UahMeasureNotMenu", "User32Case::UahMeasureOutOfRange", "User32Case::NonDefaultAnswer", "User32Case::UahMeasureChanged", "User32Case::ControlColorDc", "User32Case::MouseActivateOffClient", "User32Case::UnmeasuredUiState", "User32Case::IconHandlesExhausted"]
 verified = ["movewin.golden: move, move.again, move.other", "dragaccept.golden: on, framed.drawmenubar, activated.ncactivate, styled.on, styled.ncactivate", "translateaccel.golden: defproc.command, defproc.initmenu, defproc.initmenupopup, defproc.uninitmenupopup", "menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small", "ncactcap.golden: hidden_empty.off, hidden_empty.on, hidden_sized.off, hidden_sized.on, shown_empty.on, shown_empty.off", "dxclick.golden: msg"]
 
 [[api]]
@@ -8502,7 +8508,7 @@ verified = ["delphiapp.golden: missing, found, lower, atom, other_instance, gone
 module = "user32"
 name = "GetClassInfoExA"
 contract = "NULL のモジュールで、riched32 を読み込んでいれば RICHEDIT・RichEdit20A の WNDCLASSEXA (cbSize はそのまま、様式 0x4088・手続き・追加のバイト 4・背景 6・照会した名前のポインタ、他は 0) を書いてアトムを返し、最後のエラーは変えない。読み込む前の RichEdit のクラスと RICHEDIT50W は書かずに ERROR_CLASS_DOES_NOT_EXIST で 0。"
-unsupported = ["User32Case::ModuleClassInfoEx", "User32Case::UnmeasuredGlobalClassQuery", "User32Case::GlobalClassShadowed", "User32Case::UnwritableWndClassExA"]
+unsupported = ["User32Case::ModuleClassInfoEx", "User32Case::UnmeasuredGlobalClassQuery", "User32Case::GlobalClassShadowed", "User32Case::UnwritableWndClassExA", "User32Case::UnreadableOrWrongCbSize"]
 verified = ["richedit.golden: class.RichEdit, class.RICHEDIT, class.RichEdit20A, class.RICHEDIT50W"]
 
 [[api]]
@@ -8692,7 +8698,7 @@ verified = ["insertmenu.golden: string.null, string.full, string.short, string.o
 module = "user32"
 name = "GetMessageA"
 contract = "PeekMessageA (PM_REMOVE) と同じ宛先・番号の選び方と順で取り出す。無ければ、列に何か入るか、選び方に合うタイマの次の期限まで待つ。WM_QUIT なら 0、他は TRUE。無いウィンドウは -1 と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::MouseActivateAnswer"]
+unsupported = ["User32Case::MouseActivateAnswer", "User32Case::HitTransparent"]
 verified = ["window.golden: get.range, get.rest, get.timer, get.wait, get.thread, get.quit", "input.golden: quit"]
 
 [[api]]
@@ -9260,7 +9266,7 @@ verified = ["dialog.golden: settext, settext.error, settext.missing, settext.mis
 module = "user32"
 name = "SetFocus"
 contract = "既にフォーカスがあれば何も送らずそのウィンドウを返す。活性のウィンドウでフォーカスが無ければ WM_IME_SETCONTEXT (1, ISC_SHOWUIALL)・WM_SETFOCUS (0) を送り、0 を返す。"
-unsupported = ["User32Case::NullFocus", "User32Case::FocusDisabled", "User32Case::InactiveAmongShown", "User32Case::FocusDetached"]
+unsupported = ["User32Case::NullFocus", "User32Case::FocusDisabled", "User32Case::InactiveAmongShown", "User32Case::FocusDetached", "User32Case::ShowForegroundElsewhere"]
 verified = ["input.golden: focus.set, focus.after"]
 
 [[api]]

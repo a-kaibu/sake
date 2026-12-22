@@ -114,7 +114,7 @@ gdi_coverage_level	1	全ての 32 ビットの重みつきの数
 gdi_deleted_font_object	1	DC に選んだままか否かの両方。消したフォントの GetObjectA の答え (0 か拒む)。オブジェクトの表の探索を除く
 gdi_device_pixels_spare	10	draw::device_pixels: 幅と高さ 1..=4、上の 8 ビットの有無、形式、ハンドル (全 u32)
 gdi_dialog_charset	1	両方のコードページ
-gdi_dialog_pitch	1	三つの訳と両方のコードページと幅の全ての組
+gdi_dialog_pitch	1	三つの訳と両方のコードページとテンプレートの形と幅の全ての組
 gdi_dib_section_rest	1	7 つのビット数と u32 の全ての幅・高さ・行の幅
 gdi_dib_usage	1	u32 の全ての使い方
 gdi_display_driver_name	9	7 バイトの全ての名前

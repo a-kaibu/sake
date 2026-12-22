@@ -18,6 +18,7 @@ backing-removes	意味
 bench-gate	意味	
 block-limit	番人	BlockLimit の型を全段へ渡す (F01)。規則は既定の上限を他で数で書くことを止める
 cache-evicts-unused	意味	
+case-owners	意味	
 child-uses	体裁	同じファイルで宣言した子の module からの use は self:: から書く
 ci-queue	方針	CI の待ち行列 (取り消し・下書きの PR は早い検査だけ・PR の変異試験は一つのジョブで残りは夜間・増分ビルド・Kani は crate ごとに一度のコンパイル)
 clippy-disallowed	方針	型と関数の禁止を clippy の設定で当てる (旧 ARCH007・kome-observe を移した)

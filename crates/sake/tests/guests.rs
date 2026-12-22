@@ -47,10 +47,16 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    let tested = ["charlower", "charprev", "charupper", "dxfont", "exename", "expandenv", "fontfam", "fontfilew", "fontsa", "fontsubst", "fontw", "loadstr", "lonebyte", "mbcs", "nls", "oemchar", "pathgrid", "sfxrich", "sortkeyja", "stringsort", "stringtail", "uilang"];
+    let tested = ["charlower", "charprev", "charupper", "dlgpitch", "dxfont", "exename", "expandenv", "fontfam", "fontfilew", "fontsa", "fontsubst", "fontw", "loadstr", "lonebyte", "mbcs", "nls", "oemchar", "pathgrid", "sfxrich", "sortkeyja", "stringsort", "stringtail", "uilang"];
     for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
         assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
     }
+}
+
+/// `guest/dlgpitch.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dlgpitch_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dlgpitch"), Ok(()));
 }
 
 /// `guest/dxfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。

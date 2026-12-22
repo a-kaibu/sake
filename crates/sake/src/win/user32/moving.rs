@@ -225,14 +225,16 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     let target = target(ctx.dll(), window, given)?;
     let (kept, old, client) = (kept(window.window, target), window.window, window.client);
     let shown_parent = match window.family {
-        Family::Child { parent, .. } if super::family::shown(ctx.dll(), handle) => {
+        Family::Child { parent, .. } => if super::family::shown(ctx.dll(), handle) {
             let class_style = ctx.dll().local.classes.get(&window.atom).map_or(0, |class| class.style);
             let plain = window.children.is_empty() && !super::family::holds_focus(ctx.dll(), handle) && !super::child::clips_children(ctx.dll(), parent);
             resize_shown_case(kept, class_style, repaint != 0, plain).map_err(|case| unsupported(API, case))?;
             Some(parent)
-        }
+        } else {
+            None
+        },
         Family::Top | Family::Owned { .. } if window.visible => return Err(unsupported(API, User32Case::MoveVisibleWindow)),
-        Family::Child { .. } | Family::Top | Family::Owned { .. } => None,
+        Family::Top | Family::Owned { .. } => None,
     };
     let listed = super::family::listed(window.family);
     ctx.dll_mut().placing.insert(handle, target);

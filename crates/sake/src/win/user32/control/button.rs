@@ -132,7 +132,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
             return Err(state("ボタンでないコントロール"));
         }
     };
-    let focused = user.queues.get(&window.thread).and_then(|queue| queue.focus) == Some(hwnd);
+    let focused = user.queues.get(&window.thread).and_then(|queue| queue.focus.hwnd()) == Some(hwnd);
     let shown = Shown { checked, pressed, focused };
     let draw = repaint::redraw_steps(user, hwnd)?;
     let state_step = |change| Step::Effect(Effect::Button { hwnd, change });

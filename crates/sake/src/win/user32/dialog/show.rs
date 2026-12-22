@@ -54,7 +54,7 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         return Err(unsupported(API, User32Case::DialogShowInactive));
     }
     let first = super::first_tab_stop(user, hwnd);
-    let focus = user.queues.get(&thread).and_then(|queue| queue.focus);
+    let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd());
     let refocus = match (focus, first) {
         (focus, first) if focus == first => None,
         // WM_INITDIALOG が 0 でない値を返したら、子孫のゲストのウィンドウにあるフォーカスを最初の WS_TABSTOP の子へ移す。

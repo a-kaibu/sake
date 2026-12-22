@@ -308,7 +308,7 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, par
     let (message, _) = asks(window, &control.kind).map_err(|case| unsupported(API, case))?;
     let (text, back) = colors(message).ok_or(state("コントロールの色の問い"))?;
     let enabled = window.style & crate::win::user32::family::WS_DISABLED == 0;
-    let focused = ctx.dll().queues.get(&window.thread).and_then(|queue| queue.focus) == Some(hwnd);
+    let focused = ctx.dll().queues.get(&window.thread).and_then(|queue| queue.focus.hwnd()) == Some(hwnd);
     let size = window.client.size();
     let (words, kind, font) = (window.text.clone(), control.kind.clone(), Hgdi(control.font));
     let prefix = window.style & SS_NOPREFIX == 0;

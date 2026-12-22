@@ -957,6 +957,7 @@ sake::guests dlgnull::any_working_host_matches_windows
 sake::guests dlgnull::the_default_host_matches_windows
 sake::guests dlgowner::any_working_host_matches_windows
 sake::guests dlgowner::the_default_host_matches_windows
+sake::guests dlgpitch_matches_japanese_windows
 sake::guests dlgrich::any_working_host_matches_windows
 sake::guests dlgrich::the_default_host_matches_windows
 sake::guests dlgstart::any_working_host_matches_windows
