@@ -252,6 +252,7 @@ sake-cpu::exec contract::unmasked_exceptions_record_the_opcode_after_prefixes
 sake-cpu::exec contract::unsupported_and_undefined_instructions_are_different
 sake-cpu::exec contract::x87_waits_raise_the_pending_float_error
 sake-cpu::iced any_bytes_agree_with_iced
+sake-cpu::iced every_prefixed_two_byte_opcode_agrees_with_iced_at_every_length
 sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced
 sake-cpu::iced every_two_byte_start_agrees_with_iced
 sake-cpu::iced every_x87_encoding_is_decoded_or_invalid
