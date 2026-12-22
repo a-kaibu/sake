@@ -50,10 +50,9 @@ static HWND planted(DWORD ex_style, DWORD style, int x, int y, int cx, int cy, H
 
 static void plant(void) {
     WNDCLASSA wc;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     wc.style = 0;
     wc.proc = tree_proc;
-    wc.class_extra = 8;
+    wc.class_extra = 0;
     wc.window_extra = 8;
     wc.instance = GetModuleHandleA(NULL);
     wc.icon = NULL;
