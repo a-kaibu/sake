@@ -16,11 +16,12 @@
 //!   一から作り直し、一件 260 秒かかっていた)。
 //! - Kani の証明は crate ごとに一度の `cargo kani` で解く (scripts/ci/kani.py)。証明ごとに `--harness` で呼ぶと、その
 //!   たびに crate 全体をコンパイルし直す (2026-12-21、証明 190 本で 1 本 10 秒、二つのジョブで 23 分ずつかかっていた)。
-//! - 下書きの PR では早い検査 ([`LIGHT`]) だけを走らせ、重いジョブは飛ばす (2026-12-21、100 回の run のうち 52 回が次の
+//! - 下書きの PR では、手元で確かめられない Windows の照合 ([`DRAFT`]) だけを走らせ、他は飛ばす (2026-12-22、三十のスレッドの途中の push が
+//!   枠 20 を塞ぎ、マージを待つ PR が待っていた。こた「ci詰まってるよ！」。重いジョブだけを飛ばしていた 2026-12-21 は、100 回の run のうち 52 回が次の
 //!   push で取り消され、動いている PR の半分は下書きだった)。GitHub は下書きをマージできず、下書きを外すと
 //!   `ready_for_review` の run が全てのジョブを走らせるので、全ての検査を通らずに main に入る道は無い。
 //!   下書きかは scope が今の PR に問う (scripts/ci/ready.sh)。知らせの中身で決めると、push の直後に下書きを外したとき、push の run
-//!   だけが残って重いジョブが一度も走らなかった (2026-12-22)。
+//!   だけが残って重いジョブが一度も走らなかった (2026-12-22)。早いジョブ ([`EARLY`]) も同じ答えを待つ。
 //! - main の push では早いジョブだけを走らせる (2026-12-22、続けてマージすると、PR が走らせたばかりの重いジョブを main がもう一度
 //!   走らせ、枠 20 のうち 5 つを塞いで PR の run が 5〜10 分待っていた)。合わさった main は毎朝の run が全件で確かめる。
 //! - 配布の実行ファイルがある道具はそれを使い ([`TOOLS`])、PR ごとにソースから作らない (cargo-mutants のキャッシュは
@@ -55,9 +56,12 @@ const OPEN: &str = "github.event.action != 'closed'";
 const TYPES: &str = "    types: [opened, synchronize, reopened, ready_for_review, closed]\n";
 /// 下書きの PR でジョブを動かさない条件。
 const READY: &str = "needs.scope.outputs.ready == 'true'";
+/// 下書きの PR で早いジョブを動かさない条件 (main の push では動かす)。
+const CHECKED: &str = "needs.scope.outputs.checked == 'true'";
 /// scope が下書きかを今の PR に問う段と、その答え。
-const ASKED: [&str; 2] = [
+const ASKED: [&str; 3] = [
     "      ready: ${{ steps.ready.outputs.ready }}\n",
+    "      checked: ${{ steps.ready.outputs.checked }}\n",
     "      - id: ready\n        env:\n          GH_TOKEN: ${{ github.token }}\n          PR_NUMBER: ${{ github.event.pull_request.number }}\n        run: scripts/ci/ready.sh\n",
 ];
 /// 知らせの中身の下書きの印 (run が始まった後に外したことが分からない)。
@@ -65,12 +69,16 @@ const STALE: &str = "github.event.pull_request.draft";
 const READY_SH: &str = "scripts/ci/ready.sh";
 /// 今の下書きの印を問う呼び出し。
 const NOW: &str = "gh api \"repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER\" --jq '.draft | not'";
+/// 早いジョブは下書きの PR でだけ飛ばす。
+const EARLY_SKIPPED: [&str; 2] = ["\nchecked=true\n", "\n    checked=\"$ready\"\n"];
 /// main の push で重いジョブを飛ばす所。
 const PUSHED: &str = "if [ \"$GITHUB_EVENT_NAME\" = push ]; then\n    ready=false\n";
 /// PR では走らず、main の run だけが走らせるジョブの条件。
 const MAIN_ONLY: &str = "&& github.ref == 'refs/heads/main'";
-/// 下書きの PR でも走らせる早いジョブ。
-const LIGHT: [&str; 5] = ["scope", "lint", "clippy", "test", "windows"];
+/// 下書きの PR でも走らせるジョブ。
+const DRAFT: [&str; 2] = ["scope", "windows"];
+/// main の push でも走らせる早いジョブ。
+const EARLY: [&str; 3] = ["lint", "clippy", "test"];
 /// 配布の実行ファイルを入れる台本と、その呼び方。
 const TOOLS: [&str; 3] = ["scripts/ci/nextest.sh", "scripts/ci/cargo-mutants.sh", "scripts/ci/z3.sh"];
 const PREBUILT: &str = "\ninstall_prebuilt ";
@@ -161,7 +169,7 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
         }
     }
     drafts(&found, report);
-    if ASKED.iter().any(|part| !ci.contains(part)) || ci.contains(STALE) || !repo.text(READY_SH).contains(NOW) {
+    if ASKED.iter().any(|part| !ci.contains(part)) || ci.contains(STALE) || !repo.text(READY_SH).contains(NOW) || EARLY_SKIPPED.iter().any(|line| !repo.text(READY_SH).contains(line)) {
         report.add(CI, 1, format!("下書きかを {READY_SH} で今の PR に問わない (知らせの中身では、push の直後に下書きを外した PR の重いジョブが一度も走らずに緑になる)"));
     }
     if !repo.text(READY_SH).contains(PUSHED) {
@@ -202,14 +210,20 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 下書きの PR で走るのは早いジョブだけ。早いジョブは下書きでも走る。
+/// 下書きの PR で走るのは Windows の照合だけ。早いジョブは、下書きの PR でだけ飛ばす。
 fn drafts(found: &[(&str, usize, Vec<&str>)], report: &mut Report) {
     for (name, line, body) in found {
         let condition = body.iter().find_map(|row| row.strip_prefix("    if: ")).unwrap_or_default();
         let skipped = condition.contains(READY) || condition.contains(MAIN_ONLY);
-        match (LIGHT.contains(name), skipped) {
+        if EARLY.contains(name) {
+            if !condition.contains(CHECKED) || skipped {
+                report.add(CI, *line, format!("早いジョブ {name} が、下書きの PR でだけ飛ばす形でない (`{CHECKED}`)"));
+            }
+            continue;
+        }
+        match (DRAFT.contains(name), skipped || condition.contains(CHECKED)) {
             (false, false) => report.add(CI, *line, format!("重いジョブ {name} が下書きの PR でも走る (`{READY}`)")),
-            (true, true) => report.add(CI, *line, format!("早いジョブ {name} が下書きの PR で走らない")),
+            (true, true) => report.add(CI, *line, format!("ジョブ {name} が下書きの PR で走らない (手元で確かめられない)")),
             (false, true) | (true, false) => {}
         }
     }
@@ -299,9 +313,24 @@ fn event_draft(repo: &mut Repo) {
     repo.edit(CI, |text| text.replacen(READY, &format!("{READY} && !{STALE}"), 1));
 }
 
-/// 自己試験: 早いジョブが下書きの PR で走らない。
-fn light_skipped(repo: &mut Repo) {
-    repo.edit(CI, |text| text.replacen(&format!("    if: {OPEN}\n"), &format!("    if: {OPEN} && {READY}\n"), 1));
+/// 自己試験: 早いジョブが下書きの PR でも走る。
+fn early_on_draft(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replacen(&format!(" && {CHECKED}"), "", 1));
+}
+
+/// 自己試験: 早いジョブが main の push で走らない (PR の引き継ぐ途中結果が古くなる)。
+fn early_not_on_push(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replacen(CHECKED, READY, 1));
+}
+
+/// 自己試験: scope が、下書きの PR でも早いジョブを走らせると答える。
+fn early_always(repo: &mut Repo) {
+    repo.edit(READY_SH, |text| text.replace(EARLY_SKIPPED[1], "\n"));
+}
+
+/// 自己試験: Windows の照合が下書きの PR で走らない。
+fn windows_skipped(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replacen(&format!("    if: {OPEN} && needs.scope.outputs.windows"), &format!("    if: {OPEN} && {READY} && needs.scope.outputs.windows"), 1));
 }
 
 /// 自己試験: 変異試験の道具をソースから作る。
@@ -400,5 +429,5 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Structure,
     about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の push は実行中を止めず、待っている古い run だけを置き換える)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、main の push でも早い検査だけを走らせ、配布の実行ファイルがある道具はソースから作らず、書庫のパッケージは時間を限って取り寄せ (scripts/ci/apt.sh)、変異試験は PR では走らせず毎朝が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き (任意の値は Vec に集めず配列に選ぶ)、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
     check: ci_queue,
-    breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, stale_draft, heavy_on_push, unasked_draft, event_draft, light_skipped, tool_from_source, apt_direct, apt_unlimited, no_cancel, ref_group, main_per_commit, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, mutants_debug, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, kani_collected],
+    breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, stale_draft, heavy_on_push, unasked_draft, event_draft, early_on_draft, early_not_on_push, early_always, windows_skipped, tool_from_source, apt_direct, apt_unlimited, no_cancel, ref_group, main_per_commit, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, mutants_debug, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, kani_collected],
 };
