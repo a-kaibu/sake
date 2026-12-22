@@ -202,6 +202,29 @@
   送る。
 - WS_EX_CLIENTEDGE のクライアントは四辺で 2 だけ内。
 
+## システムのクラスの手続きを受け継いだクラス (guest/richview・richja・rich20・rich20ja・stdctl・ctltwo.golden、808、2026-12-22、体験版 c02c)
+
+Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替えて RegisterClassA で登録し、元の手続きを CallWindowProcA で呼ぶ。
+
+- 要らない縦の棒を外すのは、RICHEDIT (riched32) は WM_NCCREATE の中、RichEdit20A (riched20) は WM_CREATE の中。
+- WM_SETTEXT の後の EM_GETMODIFY は、RICHEDIT は -1、RichEdit20A は 0。RTF でない SF_RTF の後は、RICHEDIT は -1、RichEdit20A は前のまま。
+- 一つだけの CR と LF を WM_GETTEXTLENGTH は、RICHEDIT は 1 バイト、RichEdit20A は CR LF の 2 バイトに数える。
+- EM_STREAMIN の SF_TEXT は 0xFFE バイトずつ、呼び返しが 0 バイトを渡すまで呼ぶ。SF_RTF は 0xFFC バイトを一度呼び、RTF でなければ文書を空にして dwError を -16、戻りを 0 にする。
+- 作ったばかりのボタンは、親へ WM_QUERYUISTATE を、自分へ WM_CHANGEUISTATE (UIS_INITIALIZE) を送る。
+
+## 版 6 のクラスを初めて問う GetClassInfoA の最後のエラー (guest/clsinit・clsrich・ctltwo.golden、808、2026-12-22、体験版 c02c)
+
+Common-Controls 6 の manifest のあるプロセスだけの規則。同じクラスを二度目に問うときは変えない。
+
+- プロセスで最初に問うクラスは 0、他のクラスは ERROR_CLASS_DOES_NOT_EXIST (0x583)。どちらも在ると答える。InitCommonControls の後でも、無いクラスを先に問うても同じ。
+- riched20.dll を読み込んでいれば、最初のクラスは ERROR_MOD_NOT_FOUND (0x7E)。RichEdit20A を問うこと、棒の無い RichEdit20A を作ること、題名の欄のあるウィンドウを作ること、PeekMessageA では変わらない (clsrich の 12 通りの組)。
+- 縦の棒のある RichEdit20A (様式 0x44200844、拡張様式 0 と、様式 0x44210844、拡張様式 0x200) を作った後は、最初のクラスから 0x583。様式 0x44010000、拡張様式 0x200 では 0x7E のまま。
+
+## ゲストのクラスの子の中の子 (guest/nestchild・ctltwo・childlate.golden、808、2026-12-22、体験版 c02c)
+
+- 子の中の子も、作成の列は子と同じ。作成と破棄の WM_PARENTNOTIFY は、測ったゲストのクラスではすぐ上の親だけに届いた。
+- 見える親の中の隠れた子の SetWindowPos (旗 0x13) は、並びだけを替える。
+
 ## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
 
 - 番号 0x20000 以上は、宛先を確かめる前に ERROR_INVALID_PARAMETER で FALSE。0x400 から 0x1FFFF はそのまま積み、最後のエラーを変えない。
