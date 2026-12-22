@@ -1,11 +1,13 @@
 //! 画素を塗る順と、切り抜きの積み方。色の出し方は [`Source`] が持つ。
 
-use super::blend::{over, restored, scaled};
+use super::blend::{laid, over, restored, scaled, softened};
 use super::cover::{Cover, Edges, bounds, raised, upright};
+use super::figure::{Figure, Outline};
 use super::image::{Area, Image, Pixel};
 use super::matrix::Matrix;
 use super::picture::Picture;
 use super::ramp::Ramp;
+use super::scan::Mask;
 use crate::win::cases::D2d1Case;
 use crate::win::real::Real;
 
@@ -15,6 +17,8 @@ const FAR: Real = Real::of(16_777_216.0);
 /// 描く決まり。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Canvas {
+    /// 描画先の幅と高さ。
+    pub(super) pixels: [u32; 2],
     /// 積んだ切り抜きの全てに入る範囲。
     pub(super) area: Area,
     /// 1/96 インチの座標から画素への行列。
@@ -51,27 +55,34 @@ impl Source {
     }
 }
 
-/// 塗る長方形の、変換した後の置き方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 塗る形。
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Form {
+    /// 縁が横と縦の向きの長方形。
+    Upright(Cover),
+    /// 画素ごとの、覆う割合の表。
+    Shape(Mask),
+}
+
+/// 塗る形の、変換した後の置き方。
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Placed {
-    /// 画素の座標の長方形。
-    bounds: Edges,
+    /// 形。
+    form: Form,
     /// 色を歩く始めの画素 (横、縦)。
     pub(super) origin: [u32; 2],
     /// 塗りうる画素の、右と下の端。
     pub(super) end: [u32; 2],
     /// 切り抜きの全てに入る範囲。
     area: Area,
-    /// 縁を滑らかにするか。
-    smooth: bool,
 }
 
 impl Canvas {
     /// 長方形 `rect` の置き方。
     ///
     /// # 契約
-    /// - 拒む: 斜めの行列は `SkewedDrawing`、縁の積があふれる長方形は `WideDrawing`
-    /// - 後: 塗る物があればその置き方。数が一つでも有限でないか、画素が無ければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    /// - 拒む: 縁の積があふれる長方形と、[`Canvas::shape`] の断る遠い長方形は `WideDrawing`
+    /// - 後: 塗る物があればその置き方で、斜めの行列なら図形の置き方。数が一つでも有限でないか、画素が無ければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (有限でなければ `None`)
     #[flux_rs::spec(fn(&Self, [Real; 4]) -> Result<Option<Placed>, D2d1Case>)]
@@ -80,14 +91,15 @@ impl Canvas {
             return Ok(None);
         }
         if !upright(self.matrix) {
-            return Err(D2d1Case::SkewedDrawing);
+            return self.shape(&Figure::of(Outline::rectangle(rect)));
         }
         let bounds = bounds(self.matrix, rect);
         let [left, top, right, bottom] = bounds;
         if !(left.abs().larger(right.abs()) * top.abs().larger(bottom.abs())).is_finite() {
             return Err(D2d1Case::WideDrawing);
         }
-        let Area { left: first, top: above, right: last, bottom: below } = Cover::new(bounds, self.smooth).area().intersect(self.area);
+        let cover = Cover::new(bounds, self.smooth);
+        let Area { left: first, top: above, right: last, bottom: below } = cover.area().intersect(self.area);
         if first >= last || above >= below {
             return Ok(None);
         }
@@ -95,23 +107,65 @@ impl Canvas {
             let edge = edge.larger(-FAR).smaller(FAR);
             (if self.smooth { edge.floored() } else { raised(edge - Real::HALF) }).max(0).cast_unsigned().max(least)
         };
-        Ok(Some(Placed { bounds, origin: [start(left, self.area.left), start(top, self.area.top)], end: [last, below], area: self.area, smooth: self.smooth }))
+        Ok(Some(Placed { form: Form::Upright(cover), origin: [start(left, self.area.left), start(top, self.area.top)], end: [last, below], area: self.area }))
+    }
+
+    /// 図形 `figure` の置き方。
+    ///
+    /// # 契約
+    /// - 拒む: [`Figure::polygons`] の断る遠い図形は `WideDrawing`
+    /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dshape::the_default_host_matches_windows) @test(sake::guests d2dgeom::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &Figure) -> Result<Option<Placed>, D2d1Case>)]
+    pub(super) fn shape(&self, figure: &Figure) -> Result<Option<Placed>, D2d1Case> {
+        let polygons = figure.polygons(self.matrix, self.smooth, self.pixels)?;
+        let Some(area) = super::scan::reach(&polygons).map(|area| area.intersect(self.area)) else { return Ok(None) };
+        let [width, height] = area.sides();
+        if width == 0 || height == 0 {
+            return Ok(None);
+        }
+        let mask = Mask::new(&polygons, figure.winding, self.smooth, area);
+        Ok(Some(Placed { form: Form::Shape(mask), origin: [area.left, area.top], end: [area.right, area.bottom], area }))
     }
 }
 
 impl Placed {
-
-    /// 置いた長方形を、`image` の画素に `source` で塗る。
+    /// 縁が横と縦の向きの長方形か。
     ///
     /// # 契約
-    /// - 後: 範囲の中の画素に、覆う割合を掛けた色を重ねる @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    /// - 後: [`Canvas::place`] の置き方なら `true` @test(sake::guests d2dshape::the_default_host_matches_windows)
+    pub(super) const fn upright(&self) -> bool {
+        matches!(self.form, Form::Upright(..))
+    }
+
+    /// 画素 (`x`, `y`) を覆う割合 (255 で全て)。
+    ///
+    /// # 契約
+    /// - 後: 形の割合。形の外は 0 @test(sake::guests d2dshape::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(&Self, u32, u32) -> u8)]
+    fn level(&self, x: u32, y: u32) -> u8 {
+        match &self.form {
+            Form::Upright(cover) => cover.level(x, y),
+            Form::Shape(mask) => mask.level(x, y),
+        }
+    }
+
+    /// 置いた形を、`image` の画素に `source` で塗る。
+    ///
+    /// # 契約
+    /// - 後: 範囲の中の画素に、覆う割合を掛けた色を重ねる。縁が横と縦の向きの長方形は最も近いバイト、他の図形は 256 で割る掛け方 @test(sake::guests d2dpaint::the_default_host_matches_windows)
     /// - 変える: image
     pub(super) fn fill(&self, image: &mut Image, source: &Source) {
-        let cover = Cover::new(self.bounds, self.smooth);
-        for (x, y) in cover.area().intersect(self.area).places() {
-            let level = cover.level(x, y);
+        let area = match &self.form {
+            Form::Upright(cover) => cover.area(),
+            Form::Shape(mask) => mask.area(),
+        };
+        for (x, y) in area.intersect(self.area).places() {
+            let level = self.level(x, y);
             if let Some(below) = image.color(x, y).filter(|_| level != 0) {
-                image.paint(x, y, over(scaled(source.at(x, y), level), below));
+                let color = source.at(x, y);
+                image.paint(x, y, if self.upright() { over(scaled(color, level), below) } else { laid(softened(color, level), below) });
             }
         }
     }

@@ -3,7 +3,7 @@
 //! 色の並びを 0 から 1 の整った並びに直し、線の長さから決めた 2 の冪の数の色の表にして、隣の二色を 256 段の重みで混ぜる
 //! (guest/d2dpaint.golden の gradient の行の全ての画素で確かめた)。
 
-use super::blend::{part, scaled, share, byte};
+use super::blend::{byte, faded, part, scaled, share};
 use super::brush::Look;
 use super::color::{Route, converted};
 use super::cover::moved;
@@ -56,8 +56,10 @@ enum Path {
     Across(Walk),
     /// 縦だけに変わる: 初めの行と、行ごとの 24.8 の位置。
     Down(u32, Vec<i32>),
-    /// 斜めに変わる: 横の係数、縦の係数、原点の値。
+    /// 画素ごとに計算する: 横の係数、縦の係数、原点の値。
     Slope([Real; 3]),
+    /// 画素ごとに、進みの積を丸めずに計算する: 横と縦の係数、原点の値。
+    Joined([Real; 3]),
 }
 
 /// 線形グラデーション。
@@ -69,8 +71,10 @@ pub(super) struct Ramp {
     length: u32,
     /// 範囲の外の塗り方 (D2D1_EXTEND_MODE)。
     extend: u32,
-    /// 濃さのバイト。
-    level: u8,
+    /// 濃さ。
+    opacity: Real,
+    /// 縁が横と縦の向きの長方形に塗るか。そうでなければ、重みと混ぜた色の端数を切り捨てる。
+    upright: bool,
     /// 歩き。
     path: Path,
 }
@@ -376,11 +380,11 @@ impl Path {
     ///
     /// # 契約
     /// - 拒む: 位置が固定小数点に入らなければ `WideSampling`
-    /// - 後: 横だけなら 16.16、縦だけなら [`BAND`] 行ごとに数え直して足し進めた 24.8、他は画素ごとの計算 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    #[flux_rs::spec(fn([Real; 3], u32, &Placed) -> Result<Path, D2d1Case>)]
-    fn new([across, down, origin]: [Real; 3], length: u32, placed: &Placed) -> Result<Path, D2d1Case> {
+    /// - 後: 縁が横と縦の向きの長方形で、横だけなら 16.16、縦だけなら [`BAND`] 行ごとに数え直して足し進めた 24.8、他は画素ごとの計算 @test(sake::guests d2dpaint::the_default_host_matches_windows) @test(sake::guests d2dshape::the_default_host_matches_windows)
+    #[flux_rs::spec(fn([Real; 3], (u32, u32), &Placed) -> Result<Path, D2d1Case>)]
+    fn new([across, down, origin]: [Real; 3], (length, extend): (u32, u32), placed: &Placed) -> Result<Path, D2d1Case> {
         let ([left, top], [right, bottom], size) = (placed.origin, placed.end, count(length));
-        match (across.is_zero(), down.is_zero()) {
+        match (across.is_zero() || !placed.upright(), down.is_zero() || !placed.upright()) {
             (false, true) => Ok(Path::Across(Walk::new([left, right], across * size, origin * size - Real::HALF)?)),
             (true, false) => {
                 let mut rows = Vec::new();
@@ -397,10 +401,12 @@ impl Path {
             }
             (true, true) | (false, false) => {
                 let path = [across, down, origin];
+                let falling = |along: Real, beside: Real| along.below(Real::ZERO) && beside.is_zero();
+                let joined = !placed.upright() && extend == CLAMP && length == 2 && (falling(across, down) || falling(down, across));
                 for corner in [[left, top], [right, top], [left, bottom], [right, bottom]] {
                     fixed(slope(path, corner, size) * WEIGHTS)?;
                 }
-                Ok(Path::Slope(path))
+                Ok(if joined { Path::Joined(path) } else { Path::Slope(path) })
             }
         }
     }
@@ -442,7 +448,7 @@ impl Ramp {
         }
         let stops = if gamma == 0 { stops } else { stops.into_iter().map(|Stop { at, color }| Stop { at, color: converted(Route::Decode, color.map(share)) }).collect() };
         let even = Even::new(stops).ok_or(D2d1Case::GradientPosition)?;
-        let level = byte(share(look.opacity));
+        let (opacity, upright) = (share(look.opacity), placed.upright());
         let [[x, y], [far, low]] = [start, end];
         let ends = if x.equals(far) && y.equals(low) { None } else { Some(axis(product(look.matrix, canvas.matrix), start, end)) };
         let found = ends.and_then(|(from, to, length)| {
@@ -450,13 +456,13 @@ impl Ramp {
             coefficients(from, to, length, extend).map(|path| (path, length))
         });
         let one = || if extend == CLAMP { vec![pixel(even.middle(), gamma)] } else { even.pieces(1, gamma) };
-        let Some((path, length)) = found else { return Ok(Ramp { texels: one(), length: 1, extend, level, path: Path::Still }) };
+        let Some((path, length)) = found else { return Ok(Ramp { texels: one(), length: 1, extend, opacity, upright, path: Path::Still }) };
         let texels = match (extend, length.checked_sub(2)) {
             (CLAMP, None) => one(),
             (CLAMP, Some(inner)) => core::iter::once(pixel(even.before, gamma)).chain(even.pieces(inner, gamma)).chain([pixel(even.after, gamma)]).collect(),
             (_, _) => even.pieces(length, gamma),
         };
-        Ok(Ramp { texels, length, extend, level, path: Path::new(path, length, placed)? })
+        Ok(Ramp { texels, length, extend, opacity, upright, path: Path::new(path, (length, extend), placed)? })
     }
 
     /// 表の `at` 番目の色。外は [`Ramp`] の外の塗り方で決まる色。
@@ -470,10 +476,23 @@ impl Ramp {
         self.texels.get(crate::guest::host_len(table_place(at, self.length, self.extend))).copied().unwrap_or([0; 4])
     }
 
+    /// 色の表の位置 `place` の、色の番号と重み。
+    ///
+    /// # 契約
+    /// - 後: 整数の部分と、256 段の重み。縁が横と縦の向きの長方形なら最も近い重み、他は切り捨てた重み @test(sake::guests d2dshape::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
+    #[flux_rs::spec(fn(&Self, Real) -> (i32, u8))]
+    fn placed(&self, place: Real) -> (i32, u8) {
+        let whole = place.floored();
+        let bias = if self.upright { Real::HALF } else { Real::ZERO };
+        split(whole.wrapping_mul(256).wrapping_add(((place - Real::from_int(whole)) * WEIGHTS + bias).floored()))
+    }
+
     /// 画素 (`x`, `y`) の色。
     ///
     /// # 契約
-    /// - 後: 隣の二色を 256 段の重みで混ぜ、濃さを掛けた色 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    /// - 後: 隣の二色を 256 段の重みで混ぜ、濃さを掛けた色。縁が横と縦の向きの長方形の他は、重みと混ぜた色の端数を切り捨てる @test(sake::guests d2dpaint::the_default_host_matches_windows) @test(sake::guests d2dshape::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&Self, u32, u32) -> [u8; 4])]
@@ -482,14 +501,31 @@ impl Ramp {
             Path::Still => (0, 0),
             Path::Across(walk) => walk.weighted(x),
             Path::Down(top, rows) => split(rows.get(crate::guest::host_len(y.wrapping_sub(*top))).copied().unwrap_or(0)),
-            Path::Slope(path) => {
-                let place = slope(*path, [x, y], count(self.length));
-                let whole = place.floored();
-                split(whole.wrapping_mul(256).wrapping_add(((place - Real::from_int(whole)) * WEIGHTS + Real::HALF).floored()))
+            Path::Slope(path) => self.placed(slope(*path, [x, y], count(self.length))),
+            Path::Joined([across, down, origin]) => {
+                let (step, at) = if across.is_zero() { (*down, y) } else { (*across, x) };
+                self.placed(step.times_plus(count(at) + Real::HALF, *origin) * count(self.length) - Real::HALF)
             }
         };
-        scaled(between(self.texel(at), self.texel(at.wrapping_add(1)), weight), self.level)
+        let ends = [self.texel(at), self.texel(at.wrapping_add(1))];
+        if self.upright {
+            let [first, second] = ends;
+            return scaled(between(first, second, weight), byte(self.opacity));
+        }
+        faded(weighted_sum(ends.map(|end| end.map(u32::from)), weight), self.opacity)
     }
+}
+
+/// 二つの色 `ends` を重み `weight` / 256 で混ぜた、256 倍の色。
+///
+/// # 契約
+/// - 後: 丸めない重み付きの和 @kani(d2d_weighted_sums)
+///
+/// 篩型で絞らない: 数はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn([[u32; 4]; 2], u8) -> [u32; 4])]
+pub(super) fn weighted_sum([[a, b, c, d], [e, f, g, h]]: [[u32; 4]; 2], weight: u8) -> [u32; 4] {
+    let mix = |from: u32, to: u32| from.wrapping_mul(256_u32.wrapping_sub(u32::from(weight))).wrapping_add(to.wrapping_mul(u32::from(weight)));
+    [mix(a, e), mix(b, f), mix(c, g), mix(d, h)]
 }
 
 /// 24.8 の位置の、整数と重み。

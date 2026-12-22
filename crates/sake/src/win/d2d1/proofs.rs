@@ -3,6 +3,7 @@
 use super::brush::{Linear, Look, Stops};
 use super::color::{Level, Route, clamped};
 use super::factory::{DPI, PLAIN_STATE, error_after_creation, known_factory, known_fill, raw, reals};
+use super::figure::Outline;
 use super::ids::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, Wanted, answered, wanted};
 use super::matrix::{invertible, leaning, sine_cosine};
 use super::object::{Body, Group, Object, Thing};
@@ -237,7 +238,7 @@ fn d2d_objects_hold_their_parts() {
     assert!(!Body::Block(PLAIN_STATE).is_geometry());
     assert!(held(Object::Factory).is_empty());
     assert!(held(Object::Sink(path)) == [path]);
-    assert!(held(Object::Made(factory, Body::Path(Path::New))) == [factory]);
+    assert!(held(Object::Made(factory, Body::Path(Path::New, Outline::empty()))) == [factory]);
     assert!(held(Object::Made(factory, Body::Transformed(source, matrix))) == [factory, source]);
     assert!(held(Object::Made(factory, group)) == [factory, source, source]);
     assert!(held(Object::Device(factory)) == [factory]);

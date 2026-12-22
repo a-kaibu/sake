@@ -10,7 +10,6 @@ cases! {
         LostWindow = "無くなったウィンドウの描画先の EndDraw",
         NullPointer = "NULL の IID・出力先・記述",
         TextParams = "文字の描き方 (IDWriteRenderingParams) の指定",
-        SkewedDrawing = "斜めの変換で描く長方形とビットマップ",
         UnmeasuredFormat = "作れるか測っていない画素の形式",
         UnmeasuredSupport = "IsSupported の、使い方か機能の度合いの指定と、合わせた描画先",
         UnmeasuredInterface = "オブジェクトが答えるか測っていない IID",

@@ -9,6 +9,7 @@
 //! ウィンドウから読み戻した guest/d2dpaint.golden と全ての画素で照らす。
 
 mod api;
+mod arc;
 mod bitmap;
 mod blend;
 mod brush;
@@ -17,6 +18,9 @@ mod color;
 mod cover;
 mod draw;
 mod factory;
+mod figure;
+mod fine;
+mod flat;
 mod form;
 mod geometry;
 mod ids;
@@ -31,6 +35,9 @@ mod picture;
 mod proofs;
 mod queue;
 mod ramp;
+mod scan;
+mod smooth;
+mod strip;
 mod scene;
 mod sink;
 mod state;

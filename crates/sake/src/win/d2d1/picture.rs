@@ -1,11 +1,12 @@
 //! ビットマップの画素の引き方。横と縦を 16.16 の固定小数点で歩く (guest/d2dpaint.golden の bitmap.* の行の全ての画素で確かめた)。
 
-use super::blend::{byte, scaled, share};
-use super::cover::Edges;
+use super::blend::{byte, faded, scaled, share};
+use super::cover::{Edges, moved};
 use super::form::count;
 use super::image::{Image, Pixel};
 use super::matrix::{Matrix, inverse, product};
 use super::paint::{Canvas, Placed};
+use super::ramp::weighted_sum;
 use crate::win::cases::D2d1Case;
 use crate::win::real::Real;
 
@@ -108,14 +109,24 @@ pub(super) struct Drawing {
 pub(super) struct Picture {
     /// 描く頼み。
     drawing: Drawing,
-    /// 濃さのバイト。
-    level: u8,
-    /// 描く先の横の歩き。
-    across: Walk,
-    /// 描く先の縦の歩き。
-    down: Walk,
-    /// 描く先の横が、ビットマップの縦か。
-    turned: bool,
+    /// 描く先の画素から位置への歩き。
+    route: Route,
+}
+
+/// 描く先の画素から、ビットマップの位置への歩き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Route {
+    /// 横と縦を別々に歩く。
+    Upright {
+        /// 描く先の横の歩き。
+        across: Walk,
+        /// 描く先の縦の歩き。
+        down: Walk,
+        /// 描く先の横が、ビットマップの縦か。
+        turned: bool,
+    },
+    /// 画素ごとに、描く先の画素からビットマップの画素への行列で移す。
+    Slanted(Matrix),
 }
 
 /// 長さ `extent` (1/96 インチ)、画素の数 `pixels` の向きで、`first` から `second` までを引く範囲。
@@ -191,6 +202,9 @@ impl Drawing {
         }
         let Some([xu, xv, yu, yv, u, v]) = back(canvas.matrix, taken) else { return Ok(None) };
         let [wide, tall] = self.image.pixels().map(count);
+        if !placed.upright() {
+            return Ok(Some(Picture { drawing: self, route: Route::Slanted([xu, xv, yu, yv, u, v]) }));
+        }
         let turned = !(xv.is_zero() && yu.is_zero());
         let ([left, top], [right, bottom]) = (placed.origin, placed.end);
         let centre = if self.linear { Real::HALF } else { Real::ZERO };
@@ -200,8 +214,7 @@ impl Drawing {
         } else {
             (walk([left, right], xu, u, wide)?, walk([top, bottom], yv, v, tall)?)
         };
-        let level = byte(share(self.opacity));
-        Ok(Some(Picture { drawing: self, level, across, down, turned }))
+        Ok(Some(Picture { drawing: self, route: Route::Upright { across, down, turned } }))
     }
 }
 
@@ -239,25 +252,51 @@ impl Picture {
         [blue, green, red, if self.drawing.opaque { 255 } else { alpha }]
     }
 
+    /// 描く先の画素 (`x`, `y`) を行列 `matrix` で移した位置の色。
+    ///
+    /// # 契約
+    /// - 後: 混ぜるなら、端数を切り捨てた重みで縦に混ぜた二つを横に混ぜ、[`faded`] で濃さを掛けた色 @test(sake::guests d2dshape::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (外は端に寄せる)
+    #[flux_rs::spec(fn(&Self, [Real; 6], [u32; 2]) -> [u8; 4])]
+    fn slanted(&self, matrix: Matrix, place: [u32; 2]) -> Pixel {
+        let place = moved(matrix, place.map(|at| count(at) + Real::HALF));
+        let opacity = share(self.drawing.opacity);
+        if !self.drawing.linear {
+            let [x, y] = place.map(Real::floored);
+            return faded(self.texel(x, y).map(|value| u32::from(value) << 8), opacity);
+        }
+        let [(x, along), (y, below)] = place.map(|at| {
+            let (at, whole) = (at - Real::HALF, (at - Real::HALF).floored());
+            let [weight, ..] = ((at - Real::from_int(whole)) * Real::of(256.0)).floored().to_le_bytes();
+            (whole, weight)
+        });
+        let pair = |x: i32| weighted_sum([self.texel(x, y), self.texel(x, y.wrapping_add(1))].map(|texel| texel.map(u32::from)), below).map(|value| value >> 1);
+        faded(weighted_sum([pair(x), pair(x.wrapping_add(1))], along).map(|value| value >> 7), opacity)
+    }
+
     /// 描く先の画素 (`x`, `y`) の色。
     ///
     /// # 契約
-    /// - 後: 引いた色に濃さを掛けた色。混ぜるなら、向きを保つ行列は縦から、入れ替える行列は横から混ぜる @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    /// - 後: 引いた色に濃さを掛けた色。混ぜるなら、向きを保つ行列は縦から、入れ替える行列は横から混ぜ、斜めの行列は [`Picture::slanted`] @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&Self, u32, u32) -> [u8; 4])]
     pub(super) fn at(&self, x: u32, y: u32) -> Pixel {
-        let (column, row) = (&self.across, &self.down);
+        let (column, row, turned) = match &self.route {
+            Route::Upright { across, down, turned } => (across, down, *turned),
+            Route::Slanted(matrix) => return self.slanted(*matrix, [x, y]),
+        };
         let color = if self.drawing.linear {
             let ((first, first_weight), (second, second_weight)) = (column.weighted(x), row.weighted(y));
             // 描く先の縦に並ぶ二つを先に混ぜ、続けて横を混ぜる。
-            let texel = |along: i32, beside: i32| if self.turned { self.texel(beside, along) } else { self.texel(along, beside) };
+            let texel = |along: i32, beside: i32| if turned { self.texel(beside, along) } else { self.texel(along, beside) };
             let pair = |along: i32| between(texel(along, second), texel(along, second.wrapping_add(1)), second_weight);
             between(pair(first), pair(first.wrapping_add(1)), first_weight)
         } else {
             let (first, second) = (column.position(x) >> 16, row.position(y) >> 16);
-            if self.turned { self.texel(second, first) } else { self.texel(first, second) }
+            if turned { self.texel(second, first) } else { self.texel(first, second) }
         };
-        scaled(color, self.level)
+        scaled(color, byte(share(self.drawing.opacity)))
     }
 }
