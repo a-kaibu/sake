@@ -75,12 +75,12 @@ struct Packet {
 /// 流れの、映像と音の組。
 fn packets(data: &[u8]) -> Vec<Packet> {
     let mut found = Vec::new();
-    let mut at = 0;
-    while let Some(head) = data.get(at..at + 6).and_then(|head| <[u8; 6]>::try_from(head).ok()) {
+    let mut at = 0_usize;
+    while let Some(head) = data.get(at..at.saturating_add(6)).and_then(|head| <[u8; 6]>::try_from(head).ok()) {
         let [_, _, _, id, high, low] = head;
-        let to = at + if id == 0xba { 12 } else { 6 + usize::from(u16::from_be_bytes([high, low])) };
+        let to = at.saturating_add(if id == 0xba { 12 } else { usize::from(u16::from_be_bytes([high, low])).saturating_add(6) });
         if matches!(id, 0xc0 | 0xe0) {
-            found.push(Packet { id, from: at + 6, to });
+            found.push(Packet { id, from: at.saturating_add(6), to });
         }
         at = to;
     }
@@ -94,12 +94,12 @@ fn later(data: &[u8], id: u8, by: u32) -> Vec<u8> {
         let body = out.get_mut(packet.from..packet.to).unwrap_or_default();
         let stuffing = body.iter().take_while(|byte| **byte == 0xff).count();
         let sized = if body.get(stuffing).is_some_and(|byte| byte >> 6 == 1) { 2 } else { 0 };
-        let Some([a, b, c, d, e]) = body.get_mut(stuffing + sized..).and_then(<[u8]>::first_chunk_mut::<5>) else { continue };
+        let Some([a, b, c, d, e]) = body.get_mut(stuffing.saturating_add(sized)..).and_then(<[u8]>::first_chunk_mut::<5>) else { continue };
         if matches!(*a >> 4, 2 | 3) {
             let old = u32::from(*a >> 1 & 3) << 30 | u32::from(*b) << 22 | u32::from(*c >> 1) << 15 | u32::from(*d) << 7 | u32::from(*e >> 1);
             // 32 ビットまでの時刻を 2・8・7・8・7 に分け、2・7・7 の後に印の 1 を置く。
             let bits = |shift: u32, width: u32| {
-                let [low, ..] = ((old + by) >> shift & ((1 << width) - 1)).to_le_bytes();
+                let [low, ..] = (old.wrapping_add(by) >> shift & !(u32::MAX << width)).to_le_bytes();
                 low
             };
             (*a, *b, *c, *d, *e) = (*a & 0xf0 | bits(30, 2) << 1 | 1, bits(22, 8), bits(15, 7) << 1 | 1, bits(7, 8), bits(0, 7) << 1 | 1);

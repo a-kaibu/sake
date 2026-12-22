@@ -26,7 +26,7 @@ cases! {
         NullInterfaceOut = "照会の出力先か IID が NULL",
         OpenEndedMediaTime = "終わりの無い媒体の時刻",
         OpenModeCreateFlags = "開き方の S・R・T・D (CreateFile の印)",
-        OtherNotice = "EC_COMPLETE の他の知らせ",
+        OtherNotice = "測っていない知らせか、フィルタの NULL",
         OtherPixelFormat = "RGB24・RGB32・YUY2 の他の形で絵を受ける描き手",
         OtherRate = "1 倍でない速さ",
         PrecisionOver512 = "512 を超える浮動小数点数の精度",

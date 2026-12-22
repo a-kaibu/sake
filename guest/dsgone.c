@@ -1,7 +1,8 @@
 /*
  * 映像の描き手がグラフから外れるときに IMediaEventSink::Notify へ送る EC_WINDOW_DESTROYED (0x15) のゲスト (体験版 47d8)。
  * BGI.exe が静的に持つ描き手の基底のクラス (CBaseVideoRenderer::JoinFilterGraph) は、グラフから外されるときに自分を渡して送る。
- * グラフを持ったまま送ったときの答え・知らせ・参照の数と、解放の途中で送ったときの答えを書く。
+ * グラフを持ったまま送ったときの答え・知らせ・参照の数と、解放のときに外す順と、その途中で送ったときの答えを書く。フィルタの NULL は Windows が
+ * 確かめずに読んで落ちる (日本語版 Windows 実機) ので送らない。
  */
 #include "dsscene.h"
 
@@ -30,7 +31,9 @@ static void heard(void) {
     f(MAIN, "messages", notices - before); end(MAIN);
     drain();
 }
-static void scene(const char *name, BOOL play) {
+/* 解放までに済ませること: 足すだけ・時計を決める・源とつなぐ・つないで終わりまで流す。 */
+typedef enum { ALONE, CLOCKED, CONNECTED, PLAYED } DEPTH;
+static void scene(const char *name, DEPTH depth) {
     static void *table[sizeof filter_table / sizeof filter_table[0]];
     DWORD i;
     say(name);
@@ -49,13 +52,14 @@ static void scene(const char *name, BOOL play) {
     heard();
     gone("Notify again", video.sink, &video.face[FILTER]);
     heard();
-    gone("Notify nobody", video.sink, NULL);
-    heard();
-    if (play) {
+    if (depth == CLOCKED) { res("SetDefaultSyncSource", CALL1(graph, 10)); heard(); }
+    if (depth == CONNECTED || depth == PLAYED) {
         res("AddFilter source", CALL3(graph, 3, &source.face[FILTER], NULL));
         res("Render", CALL2(graph, 12, &source.face[PIN]));
         gone("Notify connected", video.sink, &video.face[FILTER]);
         heard();
+    }
+    if (depth == PLAYED) {
         res("Run", CALL1(control, 7));
         settle();
         until_finished();
@@ -79,8 +83,10 @@ void entry(void) {
     only_accepted = TRUE;
     make_window();
     res("CoInitialize", CoInitialize(NULL));
-    scene("---- never connected", FALSE);
-    scene("---- after the movie", TRUE);
+    scene("---- never connected", ALONE);
+    scene("---- a clock", CLOCKED);
+    scene("---- connected", CONNECTED);
+    scene("---- after the movie", PLAYED);
     CoUninitialize();
     ExitProcess(42);
 }

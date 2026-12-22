@@ -9,6 +9,7 @@
 #define EC_STREAM_ERROR_STILLPLAYING 7
 #define EC_CLOCK_CHANGED 0x0D
 #define EC_PAUSED 0x0E
+#define EC_WINDOW_DESTROYED 0x15
 
 typedef struct NOTICE {
     struct NOTICE *next;
@@ -103,10 +104,20 @@ static void *const EVENT_TABLE[] = {
     (void *)event_free, (void *)event_window, (void *)event_absent, (void *)event_absent,
 };
 
+/* フィルタの知らせ。描き手の窓の終わり (EC_WINDOW_DESTROYED) はグラフの中で受け、並べもせず窓へも伝えない。 */
 static HRESULT WINAPI sink_notify(void *self, LONG code, LONG first, LONG second) {
-    if (code != EC_COMPLETE) { CrtUnsupported("IMediaEventSink::Notify", "EC_COMPLETE の他の知らせ"); }
-    (void)first; (void)second;
-    renderer_done(GRAPH_OF(self));
-    return S_OK;
+    (void)second;
+    switch (code) {
+    case EC_COMPLETE:
+        renderer_done(GRAPH_OF(self));
+        return S_OK;
+    case EC_WINDOW_DESTROYED:
+        /* Windows は渡されたフィルタを確かめずに読んで落ちる。 */
+        if (first == 0) { CrtUnsupported("IMediaEventSink::Notify", "測っていない知らせか、フィルタの NULL"); }
+        return S_OK;
+    default:
+        CrtUnsupported("IMediaEventSink::Notify", "測っていない知らせか、フィルタの NULL");
+        return E_NOTIMPL;
+    }
 }
 static void *const SINK_TABLE[] = {(void *)graph_query, (void *)graph_add, (void *)graph_release, (void *)sink_notify};
