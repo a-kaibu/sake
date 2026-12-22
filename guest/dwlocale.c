@@ -7,6 +7,8 @@
 typedef HRESULT(WINAPI *CREATEFORMAT)(void *self, const WCHAR *family, void *collection, DWORD weight, DWORD style, DWORD stretch, DWORD size, const WCHAR *locale, void **got);
 typedef HRESULT(WINAPI *SUBSTITUTE)(void *self, DWORD method, const WCHAR *locale, DWORD ignore, void **got);
 
+IMPORT DWORD WINAPI EnumSystemLocalesEx(void *proc, DWORD flags, DWORD param, void *reserved);
+
 static const WCHAR ARIAL[] = {'A', 'r', 'i', 'a', 'l', 0};
 static const WCHAR ALPHABET[6] = {'a', '1', '-', '_', ' ', '.'};
 
@@ -214,6 +216,48 @@ static void long_names(DWORD size, WCHAR joint) {
     }
 }
 
+/* 名前を受けたことが、`_` で区切った同じ名前を受けるかに効くか。同じ言語は一つの組だけで使う。 */
+static const struct {
+    DWORD method;
+    const char *name;
+} ORDER[] = {
+    {0, "qa_bb"}, {0, "qa-bb"}, {0, "qa_bb"}, {0, "QA_bB"},
+    {2, "qb-bb"}, {0, "qb_bb"},
+    {1, "qc-bb"}, {0, "qc_bb"},
+    {0, "qd-bb-bbbbbbbbb"}, {0, "qd_bb"},
+    {0, "qe-bb-c-bbbbbbbbb"}, {0, "qe_bb"}, {0, "qe_bb_c"}, {0, "qe_bb-bbbbbbbbb"}, {0, "qe-bb"}, {0, "qe_bb-bbbbbbbbb"},
+    {0, "qf-b"}, {0, "qf_b"}, {0, "qf-b_c"}, {0, "qf_b_c"},
+    {1, "en-qg"}, {0, "en_qg"}, {1, "en-qg"}, {0, "en-qg"}, {0, "en_qg"},
+    {1, "en_qh"}, {1, "en_qh-b1"}, {1, "EN-b1"}, {4, "hi-b1"}, {4, "hi_b1"}, {4, "ja-b1"}, {4, "ja_JP"},
+    {1, "mn-Mong-b1"}, {1, "mn-Mong_b1"}, {1, "mn-Cyrl-b1"}, {1, "mn-b1"}, {1, "hi-Latn-b1"}, {1, "ks-Arab-b1"},
+    {1, "qi-bbbb_bb"}, {0, "qi-bbbb_bb"}, {0, "qi-bbbb-bb"}, {0, "qi-bbbb_bb"},
+    {3, "de_DE_phoneb"}, {0, "de-DE-phoneb"}, {0, "zh-CHS"}, {0, "ja-JP_radstr"},
+};
+
+/* 同じ名前の形式を先に作っても、置き換えは変わらない。 */
+static void after_format(void) {
+    void *got;
+    length_of = 0;
+    text("qj-bb");
+    line("format", (DWORD)SLOT(factory, 15, CREATEFORMAT)(factory, ARIAL, NULL, 400, 0, 5, F_ONE, name, &got));
+}
+
+static DWORD tail_of;
+
+static DWORD WINAPI each(const WCHAR *given, DWORD flags, DWORD param) {
+    static const char *const TAILS[] = {"", "-b1", "-bbbbb"};
+    (void)flags;
+    (void)param;
+    length_of = 0;
+    while (*given != 0) {
+        push(*given);
+        given++;
+    }
+    text(TAILS[tail_of]);
+    check();
+    return 1;
+}
+
 static void error_of(const char *given, DWORD method) {
     void *got = (void *)MARK;
     HRESULT hr;
@@ -237,6 +281,19 @@ void entry(void) {
             put(BAD[i]);
             error_of(BAD[i], method);
         }
+    }
+    put("order\r\n");
+    for (i = 0; i < COUNT(ORDER); i++) {
+        put_hex(ORDER[i].method);
+        put(" ");
+        put(ORDER[i].name);
+        error_of(ORDER[i].name, ORDER[i].method);
+    }
+    after_format();
+    error_of("qj_bb", 0);
+    for (tail_of = 0; tail_of < 3; tail_of++) {
+        begin("locales");
+        EnumSystemLocalesEx((void *)each, 3, 0, NULL);
     }
     short_names();
     parts();
