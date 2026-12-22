@@ -366,8 +366,22 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — 書く途中で止まる
     pub(super) fn set_last_error(&self, env: &mut Env<'_>, thread: ThreadId, error: WinError) -> Result<(), End> {
+        self.keep_guest_error(env, thread, error.number())
+    }
+
+    /// スレッドの最後のエラーコードの欄へ、ゲストの渡した番号 `number` をそのまま書く (ws2_32 の WSASetLastError)。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無い、またはスレッド環境へ書けなければ `End`
+    /// - 後: スレッドの最後のエラーコードは `number` @test(sake::guests netaddr::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 書く途中で止まる
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (ゲストの値を写すだけ)
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
+    pub(super) fn keep_guest_error(&self, env: &mut Env<'_>, thread: ThreadId, number: u32) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_LAST_ERROR), error.number()).or_fault()?
+        abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_LAST_ERROR), number).or_fault()?
             .map_err(|_| state("スレッド環境へ書けない"))
     }
 
@@ -401,4 +415,12 @@ impl Windows {
         self.set_last_error(env, thread, error)?;
         Ok(Reply::Return(value))
     }
+}
+
+/// 試験のための、一つのプロセスの互いに違うスレッド。
+#[cfg(test)]
+pub(in crate::win) fn some_threads<const N: usize>() -> [ThreadId; N] {
+    let mut kernel = kome::Kernel::new(crate::host::Runs::default().next(), kome::Limits::DEFAULT).unwrap().0;
+    let process = kernel.create_process(kome::AddrWidth::Bits32, kome::PageSize::new(4096).unwrap()).unwrap().0;
+    [(); N].map(|()| kernel.create_thread(process, kome::Start::Ready).unwrap().0)
 }

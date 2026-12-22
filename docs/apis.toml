@@ -7560,9 +7560,9 @@ verified = ["coinit.golden: init.first, init.second, init.reserved, init.again"]
 [[api]]
 module = "ole32"
 name = "CoTaskMemAlloc"
-contract = "プロセスのヒープのブロックを取って先頭を返す (IMalloc::Alloc と同じ)。取れなければ NULL。最後のエラーは変えない。"
+contract = "プロセスのヒープのブロックを取って先頭を返す (IMalloc::Alloc と同じ)。取れれば最後のエラーは変えず、取れなければ NULL と ERROR_NOT_ENOUGH_MEMORY。"
 unsupported = []
-verified = ["comdsound.golden: alloc"]
+verified = ["comdsound.golden: alloc", "guidtext.golden: alloc.huge error"]
 
 [[api]]
 module = "ole32"
@@ -7570,6 +7570,13 @@ name = "CoTaskMemFree"
 contract = "CoTaskMemAlloc のブロックを解放する (IMalloc::Free と同じ)。NULL は何もしない。最後のエラーは変えない。"
 unsupported = ["Ole32Case::NotHeapBlock"]
 verified = ["comdsound.golden: free.error, free_null.error"]
+
+[[api]]
+module = "ole32"
+name = "CoTaskMemRealloc"
+contract = "IMalloc::Realloc と同じ。"
+unsupported = ["Ole32Case::NotHeapBlock"]
+verified = ["guidtext.golden: realloc.null error, realloc.grow error, realloc.shrink error, realloc.huge error, realloc.after_huge error, realloc.zero error, realloc.null_huge error, realloc.null_zero error"]
 
 [[api]]
 module = "ole32"
@@ -7595,6 +7602,13 @@ verified = ["olepicture.golden: stream"]
 
 [[api]]
 module = "ole32"
+name = "IIDFromString"
+contract = "NULL の文字列は 0 の GUID を書いて S_OK。38 字でなければ何も書かず E_INVALIDARG。38 字で { から始まらなければ何も書かず CO_E_IIDSTRING。{ から始まれば CLSIDFromString と同じに部品ごとに読めたところまで書き、正しい形なら S_OK、他は CO_E_IIDSTRING。ProgID は引かず、最後のエラーは変えない。"
+unsupported = ["Ole32Case::UnreadableText", "Ole32Case::UnwritableOut"]
+verified = ["guidtext.golden: from.guid, from.lower, from.short, from.long, from.space, from.unclosed, from.wrong_close, from.brace, from.bare, from.bare38, from.other_open, from.data1.first, from.data1.middle, from.data2.end, from.data3.end, from.byte0, from.byte7, from.empty, from.null, from.progid, from.progid38, from.space_only"]
+
+[[api]]
+module = "ole32"
 name = "IMalloc::AddRef"
 contract = "いつも 1 を返す。最後のエラーは変えない。"
 unsupported = ["Ole32Case::NotMalloc"]
@@ -7603,9 +7617,9 @@ verified = ["shmalloc.golden: ref.add, ref.add2"]
 [[api]]
 module = "ole32"
 name = "IMalloc::Alloc"
-contract = "プロセスのヒープの、8 バイトの境の頼んだ大きさのブロック (0 でも NULL でない)。最後のエラーは変えない。"
+contract = "プロセスのヒープの、8 バイトの境の頼んだ大きさのブロック (0 でも NULL でない)。取れれば最後のエラーは変えず、取れなければ NULL と ERROR_NOT_ENOUGH_MEMORY。"
 unsupported = ["Ole32Case::NotMalloc"]
-verified = ["shmalloc.golden: alloc.16, alloc.aligned8, alloc.0"]
+verified = ["shmalloc.golden: alloc.16, alloc.aligned8, alloc.0", "guidtext.golden: malloc.alloc.huge error"]
 
 [[api]]
 module = "ole32"
@@ -7638,9 +7652,9 @@ verified = ["shmalloc.golden: heap_minimize"]
 [[api]]
 module = "ole32"
 name = "IMalloc::Realloc"
-contract = "ブロックを頼んだ大きさへ伸縮し、動けば前の中身を写す。NULL は新しいブロック。最後のエラーは変えない。"
-unsupported = ["Ole32Case::NotMalloc", "Ole32Case::ReallocToZero", "Ole32Case::NotHeapBlock"]
-verified = ["shmalloc.golden: realloc.64, realloc.size, realloc.kept, realloc.null"]
+contract = "ブロックを頼んだ大きさへ伸縮し、動けば前の中身を写す。NULL は新しいブロック (0 バイトでも)。ブロックを 0 バイトにすると解放して NULL。最後のエラーは変えない。取れなければ NULL と ERROR_NOT_ENOUGH_MEMORY で、前のブロックは残る。"
+unsupported = ["Ole32Case::NotMalloc", "Ole32Case::NotHeapBlock"]
+verified = ["shmalloc.golden: realloc.64, realloc.size, realloc.kept, realloc.null", "guidtext.golden: malloc.realloc.null error, malloc.realloc.grow error, malloc.realloc.huge error, malloc.realloc.after_huge error, malloc.realloc.zero error, malloc.realloc.null_huge error, malloc.realloc.null_zero error"]
 
 [[api]]
 module = "ole32"
@@ -7660,6 +7674,13 @@ verified = ["olepicture.golden: picture.release"]
 
 [[api]]
 module = "ole32"
+name = "IsEqualGUID"
+contract = "二つの GUID の 16 バイトの全てが同じなら 1、他は 0。最後のエラーは変えない。"
+unsupported = ["Ole32Case::UnreadableGuid"]
+verified = ["guidtext.golden: equal.same, equal.copy, equal.one_byte"]
+
+[[api]]
+module = "ole32"
 name = "OleInitialize"
 contract = "予約の引数が NULL なら、呼んだスレッドの COM の初期化の回数を CoInitialize(NULL) と同じく一つ足して同じ答え (初めては S_OK と最後のエラー 0、二度目からは S_FALSE で最後のエラーを変えない) を返し、OLE の初期化の回数を一つ足す。"
 unsupported = ["Ole32Case::OleReservedArg", "Ole32Case::InitCountExhausted"]
@@ -7671,6 +7692,27 @@ name = "OleUninitialize"
 contract = "OLE の初期化の回数があれば一つ減らし、COM の初期化の回数を CoUninitialize と同じく一つ減らす (最後の一回は最後のエラーを ERROR_MOD_NOT_FOUND にする)。OLE も COM も初期化していないスレッドは何もしない。"
 unsupported = ["Ole32Case::OleUninitializeWithoutOle"]
 verified = ["oleinit.golden: ole.uninit.first, ole.uninit.second, ole.uninit.extra"]
+
+[[api]]
+module = "ole32"
+name = "StringFromCLSID"
+contract = "GUID の {8-4-4-4-12} の大文字の十六進と終わりの 0 を、CoTaskMemFree で返せる 78 バイトの新しいブロックに書いて、その番地を出力先に書き S_OK。最後のエラーは変えない。"
+unsupported = ["Ole32Case::UnreadableGuid", "Ole32Case::HeapExhausted", "Ole32Case::UnwritableOut", "Ole32Case::NullOrUnwritableOut"]
+verified = ["guidtext.golden: clsid, clsid.zero"]
+
+[[api]]
+module = "ole32"
+name = "StringFromGUID2"
+contract = "入れ物の大きさ (符号のある字の数) が 39 以上なら GUID の {8-4-4-4-12} の大文字の十六進と終わりの 0 を書いて 39、小さければ何も書かず 0。最後のエラーは変えない。"
+unsupported = ["Ole32Case::UnreadableGuid", "Ole32Case::UnwritableOut"]
+verified = ["guidtext.golden: guid2.39, guid2.44, guid2.38, guid2.1, guid2.0, guid2.minus, guid2.least, guid2.counted, guid2.zero"]
+
+[[api]]
+module = "ole32"
+name = "StringFromIID"
+contract = "GUID の {8-4-4-4-12} の大文字の十六進と終わりの 0 を、CoTaskMemFree で返せる 78 バイトの新しいブロックに書いて、その番地を出力先に書き S_OK。最後のエラーは変えない。"
+unsupported = ["Ole32Case::UnreadableGuid", "Ole32Case::HeapExhausted", "Ole32Case::UnwritableOut", "Ole32Case::NullOrUnwritableOut"]
+verified = ["guidtext.golden: iid"]
 
 [[api]]
 module = "oleaut32"
@@ -10222,10 +10264,59 @@ verified = ["wsastart.golden: cleanup.before, start.v2_2, start.v1_1"]
 
 [[api]]
 module = "ws2_32"
+name = "WSASetLastError"
+contract = "呼び出したスレッドの最後のエラーを、引数の 32 ビットの値にする (SetLastError と同じ欄)。"
+unsupported = []
+verified = ["netaddr.golden: set.get, set.wsa, set.minus, ordinal.WSASetLastError"]
+
+[[api]]
+module = "ws2_32"
 name = "WSAStartup"
 contract = "WSADATA に使う版 (頼んだ版、2.2 より上なら 2.2)・最高の版 2.2・説明 WinSock 2.0・状態 Running・ソケットの最大数と UDP の最大の大きさ (1.1 だけ 0x7FFF と 0xFFBB、他は 0) を書く。主の版 0 は WSAVERNOTSUPPORTED を返し、始めた数に入れない。プロセスで最初の成功は最後のエラーを 0 にし、他は変えない。"
 unsupported = ["Ws2_32Case::UnmeasuredWinsockVersion", "Ws2_32Case::NullWsaData", "Ws2_32Case::RestartAfterCleanup", "Ws2_32Case::UnwritableWsaData"]
 verified = ["wsastart.golden: start.v2_2, start.v2_2.data, start.v2_2.description, start.v2_2.status, start.v1_1, start.v1_1.data, start.v2_0, start.v2_0.data, start.v0_0, start.v0_0.data, start.v3_3, start.v3_3.data"]
+
+[[api]]
+module = "ws2_32"
+name = "htonl"
+contract = "引数の四つのバイトを逆の順にした値。WSAStartup の前にも働き、最後のエラーは変えない。"
+unsupported = []
+verified = ["netaddr.golden: order.before.01020304, order.before.80ff7f01, order.before.ffffffff, order.started.01020304, ordinal.htonl"]
+
+[[api]]
+module = "ws2_32"
+name = "htons"
+contract = "引数の下位の 16 ビットの二つのバイトを入れ替えた 16 ビットの値 (上位の 16 ビットは見ない)。WSAStartup の前にも働き、最後のエラーは変えない。"
+unsupported = []
+verified = ["netaddr.golden: order.before.01020304, order.before.0000abcd, order.before.abcd0000, order.started.01020304, ordinal.htons"]
+
+[[api]]
+module = "ws2_32"
+name = "inet_addr"
+contract = "IPv4 の住所の文字列を、下位のバイトが最初の部品の値にする。部品は . で区切った 1 つから 4 つで、十進か、0 に数字の続く八進か、0x の十六進。最後の部品は残りのバイトを全て持つ。部品の値は 32 ビットで折り返し、一桁を足して前の値より小さくなれば断る。後は終わりか空白 (0x09-0x0D・0x20) で、空白の後は何でも良い。空白一つだけは 0。他は INADDR_NONE。最後のエラーは変えない。NULL は INADDR_NONE で最後のエラーを WSAEFAULT にする。"
+unsupported = ["Ws2_32Case::UnreadableAddressText", "Ws2_32Case::LongAddressText"]
+verified = ["netaddr.golden: null, space.after, space.before, e0, e3, e17, e18, e21, ordinal.inet_addr"]
+
+[[api]]
+module = "ws2_32"
+name = "inet_ntoa"
+contract = "呼び出したスレッドの入れ物 (スレッドの続く間は同じ番地) に a.b.c.d の十進の文字列を書いてその番地を返し、最後のエラーを 0 にする。WSAStartup の前と WSACleanup の後にも働く。"
+unsupported = ["Ws2_32Case::HeapExhausted", "Ws2_32Case::TextBufferFreed"]
+verified = ["netaddr.golden: ntoa.before.00000000, ntoa.before.ffffffff, ntoa.started.64ff0a09, ntoa.cleaned.0ac8630b, ntoa.same_place, ntoa.first_now, ntoa.other_thread_same_place, ntoa.after_other, ordinal.inet_ntoa"]
+
+[[api]]
+module = "ws2_32"
+name = "ntohl"
+contract = "htonl と同じ。"
+unsupported = []
+verified = ["netaddr.golden: order.before.01020304, order.before.80ff7f01, order.started.01020304, ordinal.ntohl"]
+
+[[api]]
+module = "ws2_32"
+name = "ntohs"
+contract = "htons と同じ。"
+unsupported = []
+verified = ["netaddr.golden: order.before.01020304, order.before.0000abcd, order.before.abcd0000, order.started.01020304, ordinal.ntohs"]
 
 [[api]]
 module = "wtsapi32"

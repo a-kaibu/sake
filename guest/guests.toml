@@ -3138,3 +3138,23 @@ name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "exportsnet"
+about = "通信と暗号の DLL (ws2_32・wsock32・wininet・winhttp・crypt32・bcrypt) が export する名前を全て書くゲスト (`guest/exportsnet.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "netaddr"
+about = "ws2_32 のバイト順と IPv4 の住所の文字列 (htonl・htons・ntohl・ntohs・inet_addr・inet_ntoa) と WSASetLastError を格子で問うゲスト (`guest/netaddr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "guidtext"
+about = "ole32 の GUID の文字列 (StringFromGUID2・StringFromCLSID・StringFromIID・IIDFromString)・IsEqualGUID・CoTaskMemRealloc を問うゲスト (`guest/guidtext.c`)。"
+golden = true
+codepage = 1252

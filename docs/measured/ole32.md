@@ -21,6 +21,16 @@
 - 成功の後の最後のエラーは、quartz.dll を初めて載せる呼び出しだけ、DLL を探した跡の 0x36B7 が残ることがある (実行のたびに違う)。他は 0。E_NOINTERFACE の後も 0。
 - 最後の Release は最後のエラーを 0 にする。照会と他の Release は変えない。
 
+## GUID の文字列と割り当て器の伸縮 (guidtext.golden、CI の windows-2025、2026-12-22、masu の移植)
+
+- StringFromGUID2 は大文字の `{8-4-4-4-12}` と終わりの 0 を書いて 39。入れ物の大きさは符号のある字の数で、39 より小さければ (38・1・0・負) 何も書かず 0
+- StringFromCLSID・StringFromIID は 78 バイトのブロック (IMalloc::GetSize が 0x4E)
+- IIDFromString は 38 字でなければ E_INVALIDARG (終わりの空白も)、38 字で `{` で始まらなければ CO_E_IIDSTRING (0x800401F4)、どちらも何も書かない。
+  他の書く分は CLSIDFromString と同じで、失敗の番号だけが違う。NULL は 0 の GUID と S_OK
+- ここまでのどれも最後のエラーを変えない (COM を初期化していなくても働く)
+- CoTaskMemRealloc と IMalloc::Realloc は同じ: ブロックを 0 バイトにすると解放して NULL (最後のエラーは変えない)、NULL の 0 バイトは大きさ 0 のブロック。
+  大きすぎれば NULL と ERROR_NOT_ENOUGH_MEMORY で、前のブロックは残る。CoTaskMemAlloc・IMalloc::Alloc も取れなければ NULL と ERROR_NOT_ENOUGH_MEMORY
+
 ## OLE の初期化 (oleinit.golden、808)
 
 - OleInitialize(NULL) は COM の初期化の回数を CoInitialize(NULL) と同じく足す: 初めては S_OK と最後のエラー 0、二度目は S_FALSE で
