@@ -598,6 +598,20 @@
   - キーは、フォーカスのコントロールへ WM_GETDLGCODE に仮想キーと MSG を渡して聞く。Tab と Shift + Tab は WS_TABSTOP のコントロールへ、並びの端で折り返す。矢印は WS_GROUP で区切った組の中を回り (並びの端も越える)、移す間だけ押しボタンに BM_SETDONTCLICK を立てる。移す先の候補が静的なコントロールなら移さない。
   - Enter は、フォーカスが既定の押しボタンならその WM_COMMAND、他は DM_GETDEFID の番号 (無ければ IDOK) の WM_COMMAND。
 
+## 見える VCL のフォームのメニューの行・子・点の下のウィンドウ (guest/formshow・formstay・formbare・flatform.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
+
+- 手続きが WM_WINDOWPOSCHANGING の WINDOWPOS に SWP_NOMOVE を足せば今の左上を、SWP_NOSIZE を足せば今の大きさを保つ。両方を足せば何も変わらず、
+  WM_WINDOWPOSCHANGED も来ない。
+- 見えるウィンドウの大きさを変える列の旗には SWP_NOREDRAW が付かない。隠れたウィンドウには付く。
+- もう見えて活性の持ち主つきのウィンドウへの ShowWindow(SW_SHOWNORMAL) は何も送らず、最後のエラーも変えない。
+- クライアントを覆う子のあるフォームにも WM_PAINT は来るが、rcPaint は空である (WS_CLIPCHILDREN が子の下を除く)。
+- 描き直しを待つ領域はクライアントと共に動く。縮んだクライアントやウィンドウの外に残っても、枠と共に描かせる。
+- 子の枠の描き直しの領域は、全ての先祖のクライアントとの重なりになる。縮んだ親の外の、子の前の枠は描かせない。
+- WindowFromPoint は、点の下の見える子へ降りて尋ね、止めた子 (WS_DISABLED) は飛ばす。子の枠の点も手続きに尋ねる。子が HTTRANSPARENT を答えると
+  親へ尋ね直す。大きさを変える枠では、手続きに尋ねない題名の欄の内側が右へ 1 画素広く、題名の欄の左右は尋ねる。
+- EnableWindow は、ゲストのクラスの子にもコントロールと同じ列 (止めるときは WM_CANCELMODE と WM_ENABLE、動かすときは WM_ENABLE) を送る。
+- GetUpdateRect は、待ちの領域を囲む長方形をクライアントの座標で書いて TRUE、待ちが無ければ四つの 0 を書いて FALSE を返し、最後のエラーは変えない。
+
 ## 見えるウィンドウの枠を変える SetWindowPos と重なりの先頭 (guest/reframeshown.golden、CI の windows-2025、2026-12-22、体験版 113f)
 
 - 見えて活性のウィンドウの 0x233 は、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の間に WM_NCPAINT (画面に見える枠と、描き直しを待つ領域) と WM_ERASEBKGND (DC は待つ領域だけに描ける。待つ領域が無くても送る) を送る。InvalidateRect が消去を求めていなくても、待つ領域は背景で消える。クライアントの他の画素は残り、WM_PAINT は後で来る。最後のエラーは変えない。

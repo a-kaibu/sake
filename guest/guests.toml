@@ -2470,19 +2470,19 @@ codepage = 1252
 
 [[guest]]
 name = "formmenu"
-about = "メニューの項目の全ての欄 (種類・状態・番号・サブメニュー) を InsertMenuItemA で足し、RemoveMenu・DestroyMenu で外して壊すゲスト (`guest/formmenu.c`、体験版 9ecf)。"
+about = "メニューの項目の全ての欄を InsertMenuItemA で足し、隠れた VCL のフォームのメニューの行を作り直し、フォームを動かして平らなスクロールバーを置くゲスト (`guest/formmenu.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 
 [[guest]]
 name = "formbar"
-about = "隠れたフォームのメニューの行の項目を足し引きし、付けたままのメニューを壊して作り直すゲスト (`guest/formbar.c`、体験版 9ecf)。"
+about = "隠れたフォームのメニューの行の項目を足し引きし、付けたままのメニューを壊して作り直し、大きさを変えるゲスト (`guest/formbar.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 
 [[guest]]
 name = "vclform"
-about = "WM_NCCREATE の中で SetMenu と GetSystemMenu を呼び、空のメニューを差し替える VCL のフォームのゲスト (`guest/vclform.c`、体験版 9ecf)。"
+about = "WM_NCCREATE の中で SetMenu と GetSystemMenu を呼び、空のメニューの差し替え・アイコン・移動・子を試す VCL のフォームのゲスト (`guest/vclform.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 
@@ -4492,6 +4492,47 @@ about = "Lock できる A8R8G8B8 の裏の面の装置・SetDialogBoxMode・三�
 golden = true
 behaviors = false
 codepage = 1252
+
+[[guest]]
+name = "ddenumex"
+about = "DirectDrawEnumerateExA の旗ごとの呼び戻しと、装置の GUID で作る DirectDraw 本体のゲスト (`guest/ddenumex.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "formshow"
+about = "メニューと子のある VCL のフォームを見せ、見えるフォームのメニューの行を替えるゲスト (`guest/formshow.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "formstay"
+about = "見える VCL のフォームのメニューの行と大きさを替え、点の下のウィンドウと描き直しの範囲を見るゲスト (`guest/formstay.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "formbare"
+about = "子の無い見えるフォームのメニューの行を替え、描き直しの待ちを GetUpdateRect で見るゲスト (`guest/formbare.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flatform"
+about = "コモンコントロール版 5.82 の平らなスクロールバーと、手続きが WINDOWPOS の旗を足す SetWindowPos のゲスト (`guest/flatform.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fiber"
+about = "ファイバーの縦断シナリオのゲスト (`guest/fiber.c`): 変換・切り替え・ファイバーごとの FLS とスタック・浮動小数点の制御・スレッドの終わり。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "fiberproc"
+about = "ウィンドウの手続きの中でのファイバーの切り替えの縦断シナリオのゲスト (`guest/fiberproc.c`): 手続きの途中で別のファイバーへ移って同じウィンドウへ送り、入れ子の順と入れ子でない順で戻る。"
+golden = true
 
 [[guest]]
 name = "showmissing"

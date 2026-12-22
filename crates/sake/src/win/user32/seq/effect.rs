@@ -19,6 +19,8 @@ pub enum Effect {
     Show(Hwnd),
     /// 見えるようにし、Z 順の先頭に置くが、描き直しを求めない (SWP_NOREDRAW と、様式の書き換え。Windows 実機 guest/bgiwin.golden)。
     Reveal(Hwnd),
+    /// [`Effect::Show`] と同じだが、WS_VISIBLE の子も一緒に見せる (子を描く列を続けて送る)。
+    ShowFamily(Hwnd),
     /// 隠し、Z 順から外す。
     Hide(Hwnd),
     /// 様式の書き換えで隠す。前に得た DC の描ける範囲は残る ([`crate::win::user32::place::style::StyleHidden`])。
