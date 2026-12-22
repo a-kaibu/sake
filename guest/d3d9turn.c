@@ -62,15 +62,10 @@ static void turn(const char *name, const TURNED *shape, void *texture, DWORD col
     digest_of(frame, wide, high);
 }
 
-/* 測定用: 四角形の中央の 64x64 画素の重み。 */
-static void window_of(const TURNED *shape) {
+/* 測定用: 左上が (left, top) の 64x64 画素の重み。 */
+static void window_at(DWORD left, DWORD top) {
     DWORD locked[2];
-    DWORD x, y, left, top;
-    float cx = (shape->place[0] + shape->place[6]) / 2, cy = (shape->place[1] + shape->place[7]) / 2;
-    left = cx < 32 ? 0 : (DWORD)(int)cx - 32;
-    top = cy < 32 ? 0 : (DWORD)(int)cy - 32;
-    if (left > wide - 64) { left = wide - 64; }
-    if (top > high - 64) { top = high - 64; }
+    DWORD x, y;
     line("window.left", left);
     line("window.top", top);
     SLOT(CALL3, memory, SURFACE9_LOCK_RECT)(memory, (DWORD)locked, 0, 0x10);
@@ -88,14 +83,28 @@ static void window_of(const TURNED *shape) {
     SLOT(CALL0, memory, SURFACE9_UNLOCK_RECT)(memory);
 }
 
-/* 測定用: 描く先の大きさと、少しずつずらした位置。 */
-static void moved(const TURNED *shape, float x, float y, void *ramp) {
+static DWORD kept_in(float at, DWORD len) {
+    if (at < 32) { return 0; }
+    return at > (float)(int)(len - 32) ? len - 64 : (DWORD)(int)at - 32;
+}
+
+/* 測定用: 少しずらした位置。 */
+static void moved(const TURNED *shape, float x, float y, void *ramp, DWORD shown) {
     TURNED at = *shape;
     DWORD i;
     for (i = 0; i < 8; i++) { at.place[i] += i & 1 ? y : x; }
     d3d_words("place", 0, (const DWORD *)at.place, 8);
     turn("weights", &at, ramp, 0xFFFFFFFFu);
-    window_of(&at);
+    if (shown) {
+        window_at(kept_in((at.place[0] + at.place[6]) / 2, wide), kept_in((at.place[1] + at.place[7]) / 2, high));
+    }
+}
+
+/* 測定用: 0 から 1 の乱数。 */
+static float random(void) {
+    static DWORD seed = 20261222;
+    seed = seed * 1664525u + 1013904223u;
+    return (float)(int)(seed >> 12) / 1048576.0f;
 }
 
 static void *surfaces[5];
@@ -125,28 +134,47 @@ void entry(void) {
         line("turn", i);
         render_state(0x1B, 0);
         turn("weights", &TURNS[i], ramps[TURNS[i].side >> 8], 0xFFFFFFFFu);
-        window_of(&TURNS[i]);
+        if (i == 0) {
+            window_at(0, 0); window_at(64, 0); window_at(100, 0); window_at(0, 64); window_at(64, 64); window_at(100, 64); window_at(0, 120); window_at(64, 120); window_at(100, 120);
+        }
         render_state(0x1B, 1);
         turn("noise", &TURNS[i], noises[TURNS[i].side >> 8], 0xFFFFFFFFu);
     }
     render_state(0x1B, 0);
-    for (i = 1; i < 7; i++) {
-        moved(&TURNS[5], 3.37f * (float)(int)i, -1.71f * (float)(int)i, ramps[1]);
-        moved(&TURNS[7], -2.63f * (float)(int)i, 5.19f * (float)(int)i, ramps[1]);
-    }
-    for (i = 0; i < 12; i++) {
-        /* 傾き (右の辺の上下のずれ) と、右・下・左へはみ出す長さ。 */
-        static const float rests[12][4] = {{0, 0.5f, 0, 0}, {0, 1, 0, 0}, {0, 5, 0, 0}, {0, 30, 0, 0}, {0, 0, 0.5f, 0}, {0, 0, 7.3f, 0},
-                                           {0, 0, 0, 0.5f}, {0, 0, 0, 40}, {3, 0.5f, 0, 0}, {3, 2, 0, 0}, {3, 0, 0.5f, 0}, {3, 40, 0, 0}};
+    for (i = 0; i < 32; i++) {
+        /* 傾き (右の辺の上下のずれ) と、左・右・上・下へはみ出す長さ。 */
+        static const float rests[32][5] = {
+            {3, 0, 0.55f, 0, 0}, {3, 0, 0.625f, 0, 0}, {3, 0, 0.75f, 0, 0}, {3, 0, 0.9f, 0, 0}, {3, 0, 0.99f, 0, 0}, {3, 0, 1, 0, 0}, {3, 0, 0.501f, 0, 0},
+            {3, 0, 0, 0, 0.55f}, {3, 0, 0, 0, 0.75f}, {3, 0, 0, 0, 0.99f}, {3, 0, 0, 0, 1}, {3, 0, 0, 0, 0.501f},
+            {3, 0.01f, 0, 0, 0}, {3, 0.1f, 0, 0, 0}, {3, 0.25f, 0, 0, 0}, {3, 0.4f, 0, 0, 0}, {3, 0.75f, 0, 0, 0},
+            {3, 0, 0, 0.01f, 0}, {3, 0, 0, 0.1f, 0}, {3, 0, 0, 0.25f, 0}, {3, 0, 0, 0.4f, 0}, {3, 0, 0, 0.75f, 0},
+            {3, 0, 0.25f, 0, 5}, {3, 0, 0.5f, 0, 5}, {3, 0, 5, 0, 0.25f}, {3, 0, 5, 0, 0.5f}, {3, 0.25f, 0, 5, 0}, {3, 5, 0, 0.25f, 0},
+            {0, 0, 0.75f, 0, 0}, {0, 0, 0, 0, 0.75f}, {0, 0.25f, 0, 0, 0}, {0, 0, 0, 0.25f, 0}};
         const float *rest = rests[i];
-        float right = rest[1] == 0 ? 700.3f : 799.5f + rest[1], low = rest[2] == 0 ? 520.6f : 599.5f + rest[2];
-        float left = rest[3] == 0 ? right - 233.7f : -0.5f - rest[3], up = low - 171.9f;
+        float left = rest[1] == 0 ? 466.6f : -0.5f - rest[1], up = rest[3] == 0 ? 348.7f : -0.5f - rest[3];
+        float right = rest[2] == 0 ? left + 233.7f : 799.5f + rest[2], low = rest[4] == 0 ? up + 171.9f : 599.5f + rest[4];
         TURNED at = {{0}, 0.7890625f, 0.640625f, 256};
-        at.place[0] = left; at.place[1] = up;
-        at.place[2] = rest[3] == 0 ? right : left + 233.7f; at.place[3] = up + rest[0];
-        at.place[4] = left - rest[0]; at.place[5] = low;
-        at.place[6] = at.place[2] - rest[0]; at.place[7] = low + rest[0];
-        moved(&at, 0, 0, ramps[1]);
+        if (rest[2] != 0) { left = right - 233.7f; }
+        if (rest[4] != 0) { up = low - 171.9f; }
+        /* 傾けても、はみ出す長さは右 (下) の二つの頂点の大きい方で決まる。 */
+        at.place[0] = left + rest[0]; at.place[1] = up;
+        at.place[2] = right; at.place[3] = up + rest[0];
+        at.place[4] = left; at.place[5] = low - rest[0];
+        at.place[6] = right - rest[0]; at.place[7] = low;
+        line("rest", i);
+        moved(&at, 0, 0, ramps[1], 1);
+    }
+    for (i = 0; i < 160; i++) {
+        TURNED at = {{0}, 0, 0, 256};
+        DWORD k;
+        /* 四つに一つは面の中だけ、他は外へも出る。 */
+        float over = i % 4 == 0 ? 0 : 150, size = i % 3 == 0 ? 60 : 400;
+        float x = random() * (800 + 2 * over - size) - over, y = random() * (600 + 2 * over - size) - over;
+        for (k = 0; k < 8; k++) { at.place[k] = (k & 1 ? y : x) + random() * size; }
+        at.u = random();
+        at.v = random();
+        d3d_words("uv", i, (const DWORD *)&at.u, 2);
+        moved(&at, 0, 0, ramps[1], i < 48);
     }
     for (i = 0; i < 5; i++) {
         static const WORD sizes[5][2] = {{640, 480}, {1024, 768}, {1280, 720}, {256, 256}, {801, 601}};
@@ -161,11 +189,11 @@ void entry(void) {
         SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)surfaces[i]);
         frame = surfaces[i];
         memory = copies[i];
-        moved(&TURNS[0], 0, 0, ramps[1]);
-        moved(&TURNS[1], x / 2, y / 2, ramps[0]);
-        moved(&TURNS[5], x, y, ramps[1]);
-        moved(&TURNS[6], x, 40 - TURNS[6].place[7], ramps[0]);
-        moved(&TURNS[7], x, y, ramps[1]);
+        moved(&TURNS[0], 0, 0, ramps[1], 0);
+        moved(&TURNS[1], x / 2, y / 2, ramps[0], 0);
+        moved(&TURNS[5], x, y, ramps[1], 0);
+        moved(&TURNS[6], x, 40 - TURNS[6].place[7], ramps[0], 0);
+        moved(&TURNS[7], x, y, ramps[1], 0);
     }
     SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, 0);
     ExitProcess(42);

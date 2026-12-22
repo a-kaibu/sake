@@ -1,13 +1,13 @@
 //! 三角形を描く範囲で切り、塗る三角形 ([`Piece`]) に分ける。
 //!
 //! CI の Windows の描画装置 (Microsoft Basic Render Driver) の規則 (guest/d3d9turn.golden の面の全体のハッシュと一致):
-//! - 頂点の位置は、描く範囲の端を -1 と 1 とする座標へ写し、範囲の外へ出る三角形はその端で切る。切った点の値は、外の頂点から内の頂点へ
-//!   向けて補間する。
-//! - 画素の位置へ戻してから 1/256 画素へ、半分は偶数へ丸める。画素の値の平面も、丸めた位置から求める。
+//! - 頂点の位置は 1/256 画素へ、半分は偶数へ丸める。画素の値の平面も、丸めた位置から求める。
+//! - 描く範囲の外へ出る三角形は、範囲の端を -1 と 1 とする座標の上で、左・右・上・下の順に切る。切った点の値は、内の頂点から外の頂点へ
+//!   向けて、両端の差だけを単精度で求め、残りを一度だけ丸めて補間する。端までの隔たりも同じように補間する。
 //! - 切ってできた多角形は、一番左 (同じなら一番上) の点から扇に分ける。
 
 use super::{Channels, Corner, GRID, edge, shares};
-use crate::win::single::trunc_i32;
+use crate::win::single::{narrow_f32, nearest_f32, trunc_i32};
 
 /// 頂点の持つ値 (青・緑・赤・アルファ、テクスチャの横と縦の座標) の数。
 const CARRIED: usize = 6;
@@ -37,15 +37,18 @@ impl Piece {
     ///
     /// # 契約
     /// - 拒む: 面積が無ければ `None`
-    /// - 後: 時計回りの同じ三頂点。初めの頂点は、縦に並べた (同じ高さなら渡した順の) 中の頂点が上と下を結ぶ辺の左に在ればその頂点、右に在れば上の頂点 @test(pieces_start_from_the_left_side) @test(sake::guests d3d9turn::the_default_host_matches_windows)
+    /// - 後: 時計回りの同じ三頂点。縦に並べた (同じ高さなら渡した順の) 中の頂点が上と下を結ぶ辺の左に在れば、初めの頂点はその頂点。
+    ///   右に在れば、上と下の頂点のうちの左の方で、下の辺が水平か二つが同じ横の位置なら上の頂点 @test(pieces_start_from_the_left_side) @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置は [`Corner`] が 2^24 より小さくしている
     #[flux_rs::spec(fn([Spot; _]) -> Option<Self>)]
     pub(super) fn new(mut spots: [Spot; 3]) -> Option<Self> {
         spots.sort_by_key(|Spot { at: [_, y], .. }| *y);
         let [top, middle, bottom] = spots;
+        let ([left, _], [_, level], [right, floor]) = (top.at, middle.at, bottom.at);
         match edge(top.at, bottom.at, middle.at).cmp(&0) {
             std::cmp::Ordering::Greater => Some(Piece { spots: [middle, top, bottom] }),
+            std::cmp::Ordering::Less if level < floor && right < left => Some(Piece { spots: [bottom, top, middle] }),
             std::cmp::Ordering::Less => Some(Piece { spots: [top, middle, bottom] }),
             std::cmp::Ordering::Equal => None,
         }
@@ -98,63 +101,68 @@ impl Axis {
     }
 }
 
-/// 範囲の端を -1 と 1 とする座標に置いた頂点。
-#[derive(Clone, Copy, Debug)]
-struct Point {
-    /// 横と縦の座標。
-    at: [f32; 2],
-    /// 頂点の値。
-    carried: [f32; CARRIED],
-}
-
 /// 範囲の端。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Side {
-    /// 上。
-    Top,
-    /// 下。
-    Bottom,
     /// 左。
     Left,
     /// 右。
     Right,
+    /// 上。
+    Top,
+    /// 下。
+    Bottom,
 }
 
 impl Side {
     /// 切る順の全ての端。
-    const ALL: [Side; 4] = [Side::Top, Side::Bottom, Side::Left, Side::Right];
+    const ALL: [Side; 4] = [Side::Left, Side::Right, Side::Top, Side::Bottom];
+
+    /// 端ごとの値の並び `depths` の、この端の値。
+    ///
+    /// # 契約
+    /// - 後: 切る順の、この端の番号の値 @test(cut_pieces_stay_inside_and_cover_the_same_pixels)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (選ぶだけ)
+    #[flux_rs::spec(fn(Self, &[f32; _]) -> f32)]
+    const fn of(self, [left, right, top, bottom]: &[f32; 4]) -> f32 {
+        match self {
+            Side::Left => *left,
+            Side::Right => *right,
+            Side::Top => *top,
+            Side::Bottom => *bottom,
+        }
+    }
+}
+
+/// 切る多角形の頂点。
+#[derive(Clone, Copy, Debug)]
+struct Point {
+    /// 1/[`GRID`] 画素を 1 として丸めた、画素の角を整数とする位置。切ってできた点は、切り終えてから求める。
+    given: Option<[f32; 2]>,
+    /// 範囲の端を -1 と 1 とする、横と縦の座標。
+    at: [f32; 2],
+    /// 端 ([`Side::ALL`] の順) までの、内を正とする隔たり。
+    depths: [f32; 4],
+    /// 頂点の値。
+    carried: [f32; CARRIED],
 }
 
 impl Point {
-    /// 端 `side` までの、内を正とする隔たり。
+    /// 自らと、端 `side` の外の `outer` を結ぶ辺の、端の上の点。
     ///
     /// # 契約
-    /// - 後: 端の上で 0、反対の端で 2 @test(cut_pieces_stay_inside_and_cover_the_same_pixels)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (足すだけ)
-    #[flux_rs::spec(fn(&Self, Side) -> f32)]
-    fn depth(&self, side: Side) -> f32 {
-        let [x, y] = self.at;
-        match side {
-            Side::Top => 1.0 + y,
-            Side::Bottom => 1.0 - y,
-            Side::Left => 1.0 + x,
-            Side::Right => 1.0 - x,
-        }
-    }
-
-    /// 端 `side` の外の自らと内の `inner` を結ぶ辺の、端の上の点。
-    ///
-    /// # 契約
-    /// - 前: 自らは端の外、`inner` は端の内か上 @caller
-    /// - 後: 外から内へ向けて補間した座標と値 @test(sake::guests d3d9turn::the_default_host_matches_windows)
+    /// - 前: 自らは端の内か上、`outer` は端の外 @caller
+    /// - 後: 冒頭の規則の順に補間した座標・隔たり・値 @test(sake::guests d3d9turn::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &Self, Side) -> Self)]
-    fn cut(&self, inner: &Self, side: Side) -> Self {
-        let outside = self.depth(side);
-        let share = outside / (outside - inner.depth(side));
-        let mut made = *self;
-        for (made, inner) in made.at.iter_mut().chain(&mut made.carried).zip(inner.at.iter().chain(&inner.carried)) {
-            *made = share.mul_add(*inner - *made, *made);
+    fn cut(&self, outer: &Self, side: Side) -> Self {
+        let inside = side.of(&self.depths);
+        let (share, whole) = (f64::from(inside), f64::from(inside - side.of(&outer.depths)));
+        let between = |from: f32, to: f32| narrow_f32(f64::from(from) + share * f64::from(to - from) / whole);
+        let mut made = Point { given: None, ..*self };
+        let pairs = made.at.iter_mut().zip(&outer.at).chain(made.depths.iter_mut().zip(&outer.depths)).chain(made.carried.iter_mut().zip(&outer.carried));
+        for (made, outer) in pairs {
+            *made = between(*made, *outer);
         }
         made
     }
@@ -168,13 +176,13 @@ impl Point {
 fn within(points: &[Point], side: Side) -> Vec<Point> {
     let mut kept = Vec::with_capacity(points.len().saturating_add(1));
     for (here, next) in points.iter().zip(points.iter().cycle().skip(1)) {
-        let inside = here.depth(side) >= 0.0;
+        let inside = side.of(&here.depths) >= 0.0;
         if inside {
             kept.push(*here);
         }
-        match (inside, next.depth(side) >= 0.0) {
-            (true, false) => kept.push(next.cut(here, side)),
-            (false, true) => kept.push(here.cut(next, side)),
+        match (inside, side.of(&next.depths) >= 0.0) {
+            (true, false) => kept.push(here.cut(next, side)),
+            (false, true) => kept.push(next.cut(here, side)),
             (true, true) | (false, false) => {}
         }
     }
@@ -188,18 +196,25 @@ fn within(points: &[Point], side: Side) -> Vec<Point> {
 /// - 後: 範囲の中で元の三角形と同じ所を一度ずつ覆う三角形 @test(cut_pieces_stay_inside_and_cover_the_same_pixels) @test(sake::guests d3d9turn::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&[Corner; _], [u16; _]) -> Vec<Piece>)]
 pub(super) fn pieces(corners: &[Corner; 3], size: [u16; 2]) -> Vec<Piece> {
-    let [across, down] = size.map(Axis::of);
-    let mut points = corners.map(|Corner { place: [x, y], color, uv: [u, v], .. }| {
+    let axes = size.map(Axis::of);
+    let [across, down] = &axes;
+    let mut points = corners.map(|Corner { x, y, place: [left, top], color, uv: [u, v], .. }| {
         let [blue, green, red, alpha] = shares(color);
-        Point { at: [across.inward(x), down.inward(y)], carried: [blue, green, red, alpha, u, v] }
+        let at @ [x_at, y_at] = [across.inward(left), down.inward(top)];
+        Point {
+            given: Some([x, y].map(|at| nearest_f32(at.saturating_add(GRID / 2)))),
+            at,
+            depths: [1.0 + x_at, 1.0 - x_at, 1.0 + y_at, 1.0 - y_at],
+            carried: [blue, green, red, alpha, u, v],
+        }
     }).to_vec();
-    for side in Side::ALL {
-        if points.iter().any(|point| point.depth(side) < 0.0) {
+    if corners.iter().any(|corner| corner.place.iter().zip(size).any(|(at, len)| *at < -0.5 || *at > f32::from(len))) {
+        for side in Side::ALL {
             points = within(&points, side);
         }
     }
-    let mut spots: Vec<Spot> = points.iter().map(|Point { at: [x, y], carried: [blue, green, red, alpha, u, v] }| {
-        let at = [across.outward(*x), down.outward(*y)];
+    let mut spots: Vec<Spot> = points.iter().map(|Point { given, at: [x, y], carried: [blue, green, red, alpha, u, v], .. }| {
+        let at = given.unwrap_or_else(|| [across.outward(*x), down.outward(*y)]);
         Spot { at: at.map(|at| i64::from(trunc_i32(at)).saturating_sub(GRID / 2)), place: at.map(|at| at / 256.0), color: [*blue, *green, *red, *alpha], uv: [*u, *v] }
     }).collect();
     if let [a, b, c] = spots.as_slice() {
