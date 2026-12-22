@@ -1,0 +1,11 @@
+LIBRARY parts64.dll
+EXPORTS
+parts_value DATA
+parts_add
+parts_split
+parts_by_ordinal @7 NONAME
+parts_crowded
+parts_waves
+parts_deep
+parts_open
+parts_tail
