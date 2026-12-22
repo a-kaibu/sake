@@ -1,0 +1,15 @@
+// guest/fullwin.c の資源: 項目の少ないメニューの行。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+IDR_MENU MENU
+BEGIN
+    POPUP "File"
+    BEGIN
+        MENUITEM "Save", 40002
+    END
+    POPUP "Help"
+    BEGIN
+        MENUITEM "About", 40003
+    END
+END

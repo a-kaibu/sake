@@ -1,6 +1,6 @@
 //! 実ゲームの体験版の継続ベンチが、外 (VN Mirror Archive) を読まず GitHub Packages の固定した層だけで動くことを保つ。
 //!
-//! - docs/trials.tsv の行は 9 欄 (sha256 codepage steps engine year exe layer cross about) で、layer は
+//! - docs/trials.tsv の行は 10 欄 (sha256 codepage steps engine year exe layer cross screen about) で、layer は
 //!   `sha256:<64 桁の 16 進>` (置き場に置いた層のダイジェスト。CI は中身をこれで照らす)。
 //! - 行ごとに継続ベンチの基準 docs/trial-bench/<sha>.tsv がある。基準だけ残った体験版も無い。
 //! - CI が動かす scripts/ci/trials.sh は外から取らない (`prof fetch` も目録の URL も書かない)。取るのは
@@ -42,7 +42,7 @@ const CLOCK: &str = "--virtual-clock";
 /// 外から取る手掛かり。
 const OUTSIDE: [&str; 3] = ["prof fetch", "a-kaibu.github.io/mirror", "huggingface.co"];
 /// 欄の数。
-const FIELDS: usize = 9;
+const FIELDS: usize = 10;
 
 /// 層のダイジェストか (`sha256:` と 64 桁の小文字の 16 進)。
 fn pinned(layer: &str) -> bool {
@@ -57,8 +57,8 @@ pub fn trials_store(repo: &Repo, report: &mut Report) {
             continue;
         }
         let fields: Vec<&str> = line.split('\t').collect();
-        let [sha, _, _, _, _, _, layer, _, _] = fields.as_slice() else {
-            report.add(LIST, line_no, format!("欄が {} ある ({FIELDS} 欄: sha256 codepage steps engine year exe layer cross about)", fields.len()));
+        let [sha, _, _, _, _, _, layer, _, _, _] = fields.as_slice() else {
+            report.add(LIST, line_no, format!("欄が {} ある ({FIELDS} 欄: sha256 codepage steps engine year exe layer cross screen about)", fields.len()));
             continue;
         };
         if !pinned(layer) {

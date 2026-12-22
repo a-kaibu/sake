@@ -17,20 +17,23 @@ use crate::win::ddraw::Ddraw;
 use crate::guest::{Va, host_len};
 use crate::win::api::unsupported;
 use crate::win::ole32::com::{IID_IUNKNOWN, guid};
-use crate::win::user32::{Hwnd, input::SCREEN};
+use crate::win::user32::Hwnd;
 
 use crate::win::{Env, Reply, state};
 use kome::ProcessId;
 
-/// 画面の並び (実機: 1024×768、行の幅 4096)。
+/// 画面の並び (実機: 1024×768 なら行の幅 4096)。
 ///
 /// # 契約
 /// - 拒む: 画面の大きさが面にできなければ `End` (内部の不変条件の違反)
-/// - 後: 画面の大きさの 32 ビットの面の並び (行の幅 4096)
+/// - 後: 画面の大きさの 32 ビットの面の並び (行の幅は幅の 4 倍)
 /// - 失敗: 何も変えない
-pub(super) fn screen() -> Result<Plane, End> {
-    let width = u32::try_from(SCREEN.x).map_err(|_| state("画面の幅"))?;
-    let height = u32::try_from(SCREEN.y).map_err(|_| state("画面の高さ"))?;
+///
+/// 篩型で絞らない: 大きさはどの値でも (負の値は断る)
+#[flux_rs::spec(fn((i32, i32)) -> Result<Plane, End>)]
+pub(super) fn screen(size: (i32, i32)) -> Result<Plane, End> {
+    let width = u32::try_from(size.0).map_err(|_| state("画面の幅"))?;
+    let height = u32::try_from(size.1).map_err(|_| state("画面の高さ"))?;
     Plane::surface(width, height, Format::Rgb32).ok_or(state("画面の大きさ"))
 }
 
