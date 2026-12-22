@@ -1,8 +1,8 @@
 /*
  * SystemParametersInfoA と WNetGetUniversalNameA の後に読み込まれている DLL (体験版 9ecf は両方の後に ddraw を名前で読み込む)。
  *
- * 子は、呼ぶ関数の DLL だけを名前で読み込んでから呼ぶ (guest/madeset.h)。lines・work・saver・filter・toggle・sticky は、プロセスで最初の
- * 操作一つだけ (SPI_GETWHEELSCROLLLINES・SPI_GETWORKAREA・SPI_GETSCREENSAVEACTIVE と、キー操作の補助を読む三つ)。every は、sake の
+ * 子は、呼ぶ関数の DLL だけを名前で読み込んでから呼ぶ (guest/madeset.h)。lines・work・saver・sticky は、プロセスで最初の
+ * 操作一つだけ (SPI_GETWHEELSCROLLLINES・SPI_GETWORKAREA・SPI_GETSCREENSAVEACTIVE・SPI_GETSTICKYKEYS)。every は、sake の
  * 答える読む操作の全てと、読んだ値をそのまま書き戻す操作。network は在る手元のドライブの道筋を UNC の名前にする。made は、最後に
  * 呼んだ関数の答え。
  */
@@ -17,8 +17,8 @@ typedef DWORD(WINAPI *NETWORKFN)(LPCSTR local, DWORD level, void *buffer, DWORD 
 
 #define COUNT_OF(list) (sizeof(list) / sizeof(list)[0])
 
-enum { LINES, WORK, SAVER, FILTER, TOGGLE, STICKY, EVERY, NETWORK };
-static const char *const LABELS[] = {"lines", "work", "saver", "filter", "toggle", "sticky", "every", "network"};
+enum { LINES, WORK, SAVER, STICKY, EVERY, NETWORK };
+static const char *const LABELS[] = {"lines", "work", "saver", "sticky", "every", "network"};
 #define RELEASES(which) 0
 #define ENDING "spimods: end\r\n"
 
@@ -41,7 +41,7 @@ static const DWORD PLAIN[] = {
 };
 
 /* cbSize で始まる構造を読む操作: 番号、大きさ、書き戻す操作 (無ければ 0)。 */
-static const DWORD SIZED[][3] = {{0x32, 24, 0x33}, {0x34, 8, 0x35}, {0x3A, 8, 0x3B}, {0x29, 344, 0}, {0x2B, 20, 0}, {0x2D, 76, 0}, {0x48, 8, 0}};
+static const DWORD SIZED[][3] = {{0x3A, 8, 0x3B}, {0x32, 24, 0x33}, {0x34, 8, 0x35}, {0x29, 344, 0}, {0x2B, 20, 0}, {0x2D, 76, 0}, {0x48, 8, 0}};
 
 static SETTINGFN setting(void) {
     return (SETTINGFN)GetProcAddress(LoadLibraryA("user32.dll"), "SystemParametersInfoA");
@@ -76,11 +76,9 @@ static HRESULT make(DWORD which, void **object) {
     case WORK:
     case SAVER:
         return setting()(FIRST[which], 0, value, 0);
-    case FILTER:
-    case TOGGLE:
     case STICKY:
-        value[0] = SIZED[which - FILTER][1];
-        return setting()(SIZED[which - FILTER][0], value[0], value, 0);
+        value[0] = SIZED[0][1];
+        return setting()(SIZED[0][0], value[0], value, 0);
     case EVERY:
         return every(setting());
     default:
