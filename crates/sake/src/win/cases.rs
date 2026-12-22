@@ -36,6 +36,7 @@ pub use super::msacm32::cases::Msacm32Case;
 pub use super::usp10::cases::Usp10Case;
 pub use super::d3dx9::cases::D3dx9Case;
 pub use super::dinput8::cases::Dinput8Case;
+pub use super::opengl32::cases::Opengl32Case;
 pub use super::quartz::cases::QuartzCase;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
@@ -144,6 +145,8 @@ pub enum Case {
     D3dx9(D3dx9Case),
     /// dinput8 の使い方。
     Dinput8(Dinput8Case),
+    /// opengl32 の使い方。
+    Opengl32(Opengl32Case),
     /// quartz の使い方。
     Quartz(QuartzCase),
     /// shlwapi の使い方。

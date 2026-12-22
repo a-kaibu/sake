@@ -1,0 +1,96 @@
+use crate::error::GlError;
+use crate::names::Side;
+
+use super::{DESCRIPTOR_LEN, Number, Wanted};
+
+const GOLDEN: &str = include_str!("../../../../guest/pixfmt.golden");
+
+fn hex(text: &str) -> u32 {
+    u32::from_str_radix(text.strip_prefix("0x").unwrap(), 16).unwrap()
+}
+
+#[test]
+fn the_table_is_the_measured_one() {
+    let measured = GOLDEN.lines().filter_map(|line| line.strip_prefix("format."));
+    let ours = Number::all().map(|number| {
+        let words = number.format().descriptor().as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect::<Vec<_>>();
+        (number.get(), words)
+    });
+    let measured = measured.map(|line| {
+        let mut words = line.split(' ').map(hex);
+        (words.next().unwrap(), words.collect::<Vec<_>>())
+    });
+    assert!(measured.eq(ours));
+}
+
+/// 求めの 40 バイトの欄の名前。`choose.<欄>.<値>` は、その欄だけを変えた答え。
+const FIELDS: [&str; 20] = [
+    "type", "color", "red", "red_shift", "green", "green_shift", "blue", "blue_shift", "alpha", "alpha_shift", "accum", "accum_red",
+    "accum_green", "accum_blue", "accum_alpha", "depth", "stencil", "aux", "layer", "reserved",
+];
+
+/// ゲストの `choose.<名前>.<値>` の求め。求めを変えない行 (DC だけが違う) は元の求め。
+fn wanted(name: &str, value: u32) -> [u8; DESCRIPTOR_LEN] {
+    let mut want = [0; DESCRIPTOR_LEN];
+    want[0] = 40;
+    want[2] = 1;
+    want[4] = 0x24;
+    want[9] = 24;
+    want[23] = 16;
+    if let Some((slot, _)) = want[8..].iter_mut().zip(FIELDS).find(|(_, field)| *field == name) {
+        *slot = value.to_le_bytes()[0];
+        return want;
+    }
+    match name {
+        "base" | "screen" | "memory" | "dib" => {}
+        "size" => want[..2].copy_from_slice(&value.to_le_bytes()[..2]),
+        "version" => want[2..4].copy_from_slice(&value.to_le_bytes()[..2]),
+        "flags" => want[4..8].copy_from_slice(&value.to_le_bytes()),
+        "index_flags" => {
+            want[4..8].copy_from_slice(&value.to_le_bytes());
+            want[8] = 1;
+            want[9] = 8;
+        }
+        "mask" => want[28..].as_chunks_mut::<4>().0[usize::try_from(value).unwrap()].fill(0xFF),
+        "zero" => want.fill(0),
+        "ones" => want.fill(0xFF),
+        // 描く先・色・奥行き・(二枚の面、アルファ、累積) のバイト。
+        "grid" => {
+            let [other, depth, color, target] = value.to_le_bytes();
+            want[4] = 0x20 | [0, 4, 8][usize::from(target)] | (other & 1);
+            want[9] = color;
+            want[16] = if other & 2 == 0 { 0 } else { 8 };
+            want[18] = if other & 4 == 0 { 0 } else { 32 };
+            want[23] = depth;
+        }
+        other => panic!("知らない求め {other}"),
+    }
+    want
+}
+
+#[test]
+fn the_measured_choices_follow() {
+    let mut seen = 0;
+    for line in GOLDEN.lines().filter_map(|line| line.strip_prefix("choose.")) {
+        let (key, rest) = line.split_once('=').unwrap();
+        let (name, value) = key.split_once('.').unwrap();
+        if matches!(name, "null" | "not_dc") {
+            continue;
+        }
+        assert_eq!(Wanted::read(&wanted(name, hex(value))).choose().get(), hex(rest.split(' ').next().unwrap()), "{line}");
+        seen += 1;
+    }
+    assert_eq!(seen, 703);
+}
+
+#[test]
+fn sides_follow_the_buffers() {
+    let words = |ask: &dyn Fn(Side) -> Result<Side, GlError>| Side::ALL.iter().filter(|side| ask(**side) == Ok(**side)).map(|side| side.word()).collect::<Vec<_>>();
+    let [single, double] = [1, 3].map(|number| Number::new(number).unwrap().format());
+    assert_eq!([single.shown(), double.shown()], [Side::Front, Side::Back]);
+    assert_eq!(words(&|side| single.drawn(side)), [0, 0x400, 0x404, 0x406, 0x408]);
+    assert_eq!(words(&|side| double.drawn(side)), [0, 0x400, 0x402, 0x404, 0x405, 0x406, 0x408]);
+    assert_eq!(words(&|side| single.read(side)), [0x400, 0x404, 0x406]);
+    assert_eq!(words(&|side| double.read(side)), [0x400, 0x402, 0x404, 0x405, 0x406]);
+    assert_eq!([Side::None, Side::FrontAndBack, Side::Back].map(|side| single.read(side)), [Err(GlError::InvalidEnum), Err(GlError::InvalidEnum), Err(GlError::InvalidOperation)]);
+}

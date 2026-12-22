@@ -1,0 +1,99 @@
+use super::{Light, LightScalar, Lighting, Material, MaterialValue, Scales, Tracked, color_component};
+use crate::error::GlError;
+use crate::format::{Format, Number};
+use crate::matrix::Matrix;
+use crate::names::Face;
+
+fn format(number: u32) -> Format {
+    Number::new(number).unwrap().format()
+}
+
+#[test]
+fn integer_colors_follow_the_measured_scale() {
+    assert_eq!([0, i32::MAX, i32::MIN].map(|v| color_component(v).to_bits()), [0x2f80_0005, 0x3f80_0005, 0xbf80_0005]);
+}
+
+#[test]
+fn emission_is_kept_in_the_channels_scale() {
+    let kept = |number, value| Scales::new(format(number)).round_trip([value; 4]).map(f32::to_bits);
+    // 霧の色の 0.668 は 8 ビットで 0x3f2b020d、0.941 は 5 ビットで 0x3f70e560 に読める (fog-rects-*)。アルファは 8 ビット。
+    assert_eq!(kept(1, 0.668), [0x3f2b_020d; 4]);
+    assert_eq!(kept(19, 0.941)[..3], [0x3f70_e560; 3]);
+    let mut lighting = Lighting::new(format(1));
+    lighting.set_material(Face::Front, MaterialValue::Color(Tracked::Emission, [0.668; 4]), false, Scales::new(format(1))).unwrap();
+    assert_eq!(lighting.materials, [Material { emission: [f32::from_bits(0x3f2b_020d); 4], ..Material::START }, Material::START]);
+}
+
+#[test]
+fn lights_start_as_the_specification_says() {
+    let lighting = Lighting::new(format(1));
+    let [first, others @ ..] = lighting.lights;
+    assert_eq!((first.ambient, first.diffuse, first.specular), ([0.0, 0.0, 0.0, 1.0], [1.0; 4], [1.0; 4]));
+    assert!(others.iter().all(|light| light.diffuse == [0.0, 0.0, 0.0, 1.0] && light.specular == light.diffuse));
+    // 初めの場面の環境光は、赤が 8 ビットなら 0x3e4ccccf、違えば 0x3e4ccccd に読める (defaults-*)。
+    let ambient = |number| Lighting::new(format(number)).scene.map(f32::to_bits);
+    assert_eq!(ambient(1), [0x3e4c_cccf, 0x3e4c_cccf, 0x3e4c_cccf, 0x3f80_0000]);
+    assert_eq!(ambient(19), [0x3e4c_cccd, 0x3e4c_cccd, 0x3e4c_cccd, 0x3f80_0000]);
+    assert_eq!((first.position, first.direction, first.cutoff), ([0.0, 0.0, 1.0, 0.0], [0.0, 0.0, -1.0], 180.0));
+}
+
+#[test]
+fn light_scalars_have_ranges() {
+    let ranges = [(LightScalar::SpotExponent, 128.0), (LightScalar::SpotCutoff, 90.0), (LightScalar::ConstantAttenuation, 1e30), (LightScalar::LinearAttenuation, 1e30), (LightScalar::QuadraticAttenuation, 1e30)];
+    for (which, most) in ranges {
+        let mut light = Light::start(true);
+        light.set(which, most).unwrap();
+        let kept = light;
+        assert_eq!(light.set(which, -1.0), Err(GlError::InvalidValue));
+        assert_eq!((light, light.get(which)), (kept, most));
+        assert_eq!(LightScalar::ALL.iter().filter(|other| light.get(**other) == most).count(), 1);
+    }
+    let mut light = Light::start(true);
+    assert_eq!([90.5, 179.0, 181.0].map(|cutoff| light.set(LightScalar::SpotCutoff, cutoff)), [Err(GlError::InvalidValue); 3]);
+    assert_eq!((light.set(LightScalar::SpotCutoff, 180.0), light.set(LightScalar::SpotExponent, 128.5)), (Ok(()), Err(GlError::InvalidValue)));
+}
+
+#[test]
+fn light_positions_follow_the_xy_path() {
+    let mut light = Light::start(true);
+    let shifted = Matrix::translation(1.0, 2.0, 3.0);
+    light.place([5.0, 6.0, 7.0, 0.0], &shifted);
+    assert_eq!(light.position, [5.0, 6.0, 7.0, 0.0]);
+    // x と y を混ぜる行列では、向きの光 (w が 0) にも x と y の平行移動が足される。
+    let Matrix([a, _, c, d]) = shifted;
+    let mixed = Matrix([a, [1.0, 1.0, 0.0, 0.0], c, d]);
+    light.place([5.0, 6.0, 7.0, 0.0], &mixed);
+    assert_eq!(light.position, [12.0, 8.0, 7.0, 0.0]);
+}
+
+#[test]
+fn spot_directions_turn_with_the_inverse() {
+    let mut light = Light::start(true);
+    light.aim([1.0, 2.0, 4.0], &Matrix::IDENTITY.scaled(2.0, 2.0, 2.0));
+    assert_eq!(light.direction, [0.5, 1.0, 2.0]);
+    light.aim([1.0, 2.0, 4.0], &Matrix::IDENTITY.scaled(0.0, 1.0, 1.0));
+    assert_eq!(light.direction, [1.0, 2.0, 4.0]);
+}
+
+/// 今の色が追う色は glMaterial で変わらず、追わない面と色は変わる。
+#[test]
+fn tracked_colors_ignore_material_calls() {
+    let scales = Scales::new(format(1));
+    let (red, blue) = ([1.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 1.0]);
+    let mut lighting = Lighting::new(format(1));
+    lighting.tracking = (Face::Front, Tracked::Diffuse);
+    lighting.track(red, scales);
+    lighting.set_material(Face::FrontAndBack, MaterialValue::Color(Tracked::AmbientAndDiffuse, blue), true, scales).unwrap();
+    assert_eq!(lighting.materials, [Material { ambient: blue, diffuse: red, ..Material::START }, Material { ambient: blue, diffuse: blue, ..Material::START }]);
+    lighting.set_material(Face::FrontAndBack, MaterialValue::Color(Tracked::Diffuse, blue), false, scales).unwrap();
+    assert_eq!(lighting.materials.map(|material| material.diffuse), [blue; 2]);
+    assert_eq!(lighting.set_material(Face::Back, MaterialValue::Shininess(128.5), false, scales), Err(GlError::InvalidValue));
+    lighting.set_material(Face::Back, MaterialValue::Shininess(128.0), false, scales).unwrap();
+    lighting.set_material(Face::Front, MaterialValue::Indexes([1.0, 2.0, 3.0]), false, scales).unwrap();
+    assert_eq!(lighting.materials.map(|material| (material.shininess, material.indexes)), [(0.0, [1.0, 2.0, 3.0]), (128.0, [0.0, 1.0, 1.0])]);
+    lighting.tracking = (Face::Back, Tracked::Specular);
+    lighting.track(red, scales);
+    lighting.tracking = (Face::FrontAndBack, Tracked::Emission);
+    lighting.track(blue, scales);
+    assert_eq!(lighting.materials.map(|material| (material.specular, material.emission)), [([0.0, 0.0, 0.0, 1.0], blue), (red, blue)]);
+}

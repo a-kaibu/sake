@@ -49,6 +49,9 @@ pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
         return Ok(false);
     };
     module.loads = loads;
+    if loads == 0 && !module.imported {
+        needs::unload_table(ctx, &stem);
+    }
     Ok(true)
 }
 

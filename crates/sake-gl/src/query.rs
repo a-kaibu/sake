@@ -1,0 +1,456 @@
+//! 文脈の値を読む呼び出し (glGet・glIsEnabled・glGetLight・glGetMaterial)。
+//! 値と型は kikizake の opengl の defaults-*・set-values-* の goldens (Windows 実機) と guest/glstate.golden。
+
+use crate::command::LightVector;
+use crate::context::{ATTRIB_DEPTH, Context, MODELVIEW_DEPTH, OTHER_DEPTH};
+use crate::enable::Cap;
+use crate::error::GlError;
+use crate::format::{Buffers, Format, Kind, STENCIL_BITS};
+use crate::light::{LIGHTS, LightScalar, MaterialColor, Scales};
+use crate::matrix::{Matrix, narrow};
+use crate::names::{Face, HintTarget};
+use crate::pixel::Store;
+use crate::state::{Area, MAX_VIEWPORT};
+use crate::value::Value;
+
+/// 数 `value` の整数の値。
+///
+/// # 契約
+/// - 後: 同じ数。`i32` を超えたら最も大きい整数 @test(the_first_values_are_the_measured_ones)
+fn count(value: usize) -> Value {
+    Value::Int(i32::try_from(value).unwrap_or(i32::MAX))
+}
+
+/// 語 `value` の整数の値 (glGetIntegerv は符号付きで返す)。
+///
+/// # 契約
+/// - 後: 同じ 32 ビット @test(the_first_values_are_the_measured_ones)
+const fn word(value: u32) -> Value {
+    Value::Int(value.cast_signed())
+}
+
+/// ビット数の値。
+///
+/// # 契約
+/// - 後: 同じ数 @test(the_first_values_are_the_measured_ones)
+fn bits(value: u8) -> Value {
+    Value::Int(i32::from(value))
+}
+
+/// 範囲の四つの値。
+///
+/// # 契約
+/// - 後: 左、下、幅、高さ @test(changed_values_are_read_back)
+fn area(area: Area) -> Vec<Value> {
+    vec![Value::Int(area.x), Value::Int(area.y), word(area.width), word(area.height)]
+}
+
+/// 行列の十六の値 (列の順)。
+///
+/// # 契約
+/// - 後: 列ごとに上から @test(changed_values_are_read_back)
+fn matrix(matrix: &Matrix) -> Vec<Value> {
+    matrix.0.iter().flatten().copied().map(Value::Float).collect()
+}
+
+/// 並びの全てを `kind` の値にする。
+///
+/// # 契約
+/// - 後: 同じ順の値 @test(changed_values_are_read_back)
+fn each<const N: usize>(values: [f32; N], kind: fn(f32) -> Value) -> Vec<Value> {
+    values.into_iter().map(kind).collect()
+}
+
+/// 実装の限りの値 (どの文脈でも同じ)。
+///
+/// # 契約
+/// - 拒む: 限りの名前でなければ `None`
+/// - 後: 測った値 @test(the_first_values_are_the_measured_ones)
+///
+/// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+#[flux_rs::spec(fn(u32) -> Option<Vec<Value>>)]
+fn limit(name: u32) -> Option<Vec<Value>> {
+    Some(match name {
+        // GL_POINT_SIZE_RANGE・GL_LINE_WIDTH_RANGE と、その刻み。
+        0xb12 | 0xb22 => vec![Value::Float(0.5), Value::Float(10.0)],
+        0xb13 | 0xb23 => vec![Value::Float(0.125)],
+        // GL_MAX_LIST_NESTING
+        0xb31 => vec![Value::Int(64)],
+        // GL_MAX_EVAL_ORDER
+        0xd30 => vec![Value::Int(30)],
+        0xd31 => vec![count(LIGHTS)],
+        // GL_MAX_CLIP_PLANES
+        0xd32 => vec![Value::Int(6)],
+        // GL_MAX_TEXTURE_SIZE
+        0xd33 => vec![Value::Int(1024)],
+        // GL_MAX_PIXEL_MAP_TABLE
+        0xd34 => vec![Value::Int(65536)],
+        // GL_MAX_ATTRIB_STACK_DEPTH・GL_MAX_CLIENT_ATTRIB_STACK_DEPTH
+        0xd35 | 0xd3b => vec![count(ATTRIB_DEPTH)],
+        0xd36 => vec![count(MODELVIEW_DEPTH)],
+        // GL_MAX_NAME_STACK_DEPTH
+        0xd37 => vec![Value::Int(128)],
+        0xd38 | 0xd39 => vec![count(OTHER_DEPTH)],
+        0xd3a => vec![word(MAX_VIEWPORT); 2],
+        // GL_SUBPIXEL_BITS
+        0xd50 => vec![Value::Int(3)],
+        _ => return None,
+    })
+}
+
+/// 画素の形式で決まる値。
+///
+/// # 契約
+/// - 拒む: 形式の名前でなければ `None`
+/// - 後: 形式の値 @test(the_first_values_are_the_measured_ones)
+///
+/// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+#[flux_rs::spec(fn(Format, u32) -> Option<Vec<Value>>)]
+fn of_format(format: Format, name: u32) -> Option<Vec<Value>> {
+    let indexed = matches!(format.kind, Kind::Index);
+    let [(red, _), (green, _), (blue, _)] = format.channels();
+    let (_, [accum_red, accum_green, accum_blue, accum_alpha]) = format.accum();
+    Some(vec![match name {
+        // GL_INDEX_MODE・GL_RGBA_MODE・GL_DOUBLEBUFFER・GL_STEREO
+        0xc30 => Value::Bool(indexed),
+        0xc31 => Value::Bool(!indexed),
+        0xc32 => Value::Bool(matches!(format.buffers, Buffers::Double)),
+        0xc33 => Value::Bool(false),
+        // GL_AUX_BUFFERS
+        0xc00 => Value::Int(0),
+        // GL_INDEX_BITS。色の形式ではどの深さでも 8。
+        0xd51 => bits(if indexed { format.color.bits() } else { 8 }),
+        0xd52 => bits(red),
+        0xd53 => bits(green),
+        0xd54 => bits(blue),
+        0xd55 => bits(format.alpha_bits()),
+        0xd56 => bits(format.depth.bits()),
+        0xd57 => bits(STENCIL_BITS),
+        0xd58 => bits(accum_red),
+        0xd59 => bits(accum_green),
+        0xd5a => bits(accum_blue),
+        0xd5b => bits(accum_alpha),
+        _ => return None,
+    }])
+}
+
+/// 画像の並びの値。`at` は GL_UNPACK_SWAP_BYTES・GL_PACK_SWAP_BYTES からの番号。
+///
+/// # 契約
+/// - 拒む: 番号が 6 以上なら `None`
+/// - 後: glPixelStore で入れた値 @test(changed_values_are_read_back)
+///
+/// 篩型で絞らない: どの番号でも (範囲の外は拒む)
+#[flux_rs::spec(fn(&Store, u32) -> Option<Vec<Value>>)]
+fn of_store(store: &Store, at: u32) -> Option<Vec<Value>> {
+    Some(vec![match at {
+        0 => Value::Bool(store.swap),
+        1 => Value::Bool(store.lsb_first),
+        2 => word(store.row_length),
+        3 => word(store.skip_rows),
+        4 => word(store.skip_pixels),
+        5 => word(store.alignment.bytes()),
+        _ => return None,
+    }])
+}
+
+impl Context {
+    /// glGet の値。
+    ///
+    /// # 契約
+    /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、知らない名前は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
+    /// - 後: 名前の今の値 (数と型は名前で決まる) @test(the_first_values_are_the_measured_ones) @test(changed_values_are_read_back)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<Vec<Value>, GlError>)]
+    pub fn get(&self, name: u32) -> Result<Vec<Value>, GlError> {
+        if self.drawing.is_some() {
+            return Err(GlError::InvalidOperation);
+        }
+        if let Some(cap) = Cap::new(name) {
+            return Ok(vec![Value::Bool(self.groups.enables.has(cap))]);
+        }
+        limit(name)
+            .or_else(|| of_format(self.format, name))
+            .or_else(|| of_store(&self.unpack, name.checked_sub(0xcf0)?))
+            .or_else(|| of_store(&self.pack, name.checked_sub(0xd00)?))
+            .or_else(|| self.of_vertices(name))
+            .or_else(|| self.of_fragments(name))
+            .or_else(|| self.of_transfer(name))
+            .ok_or(GlError::InvalidEnum)
+    }
+
+    /// 頂点と行列と光の値。
+    ///
+    /// # 契約
+    /// - 拒む: この組の名前でなければ `None`
+    /// - 後: 名前の今の値 @test(the_first_values_are_the_measured_ones) @test(changed_values_are_read_back)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Vec<Value>>)]
+    fn of_vertices(&self, name: u32) -> Option<Vec<Value>> {
+        let groups = &self.groups;
+        let [front, back] = groups.polygon.modes;
+        let (tracked_face, tracked) = groups.lighting.tracking;
+        let one = |value: Value| vec![value];
+        Some(match name {
+            0xb00 => each(groups.current.color, Value::Color),
+            0xb01 => one(Value::Float(groups.current.index)),
+            0xb02 => each(groups.current.normal, Value::Color),
+            0xb11 => one(Value::Float(groups.point_size)),
+            0xb21 => one(Value::Float(groups.line.width)),
+            0xb25 => one(word(u32::from(groups.line.pattern))),
+            0xb26 => one(bits(groups.line.factor)),
+            0xb40 => vec![word(front.word()), word(back.word())],
+            0xb43 => one(Value::Bool(groups.current.edge)),
+            0xb45 => one(word(groups.polygon.cull.word())),
+            0xb46 => one(word(groups.polygon.front.word())),
+            0xb51 => one(Value::Bool(groups.lighting.local_viewer)),
+            0xb52 => one(Value::Bool(groups.lighting.two_sided)),
+            0xb53 => each(groups.lighting.scene, Value::Color),
+            0xb54 => one(word(groups.shade.word())),
+            0xb55 => one(word(tracked_face.word())),
+            0xb56 => one(word(tracked.word())),
+            0xb70 => each(groups.viewport.depth, Value::Color),
+            0xba0 => one(word(groups.matrix.word())),
+            0xba2 => area(groups.viewport.area),
+            0xba3 => one(count(self.matrices.modelview.depth())),
+            0xba4 => one(count(self.matrices.projection.depth())),
+            0xba5 => one(count(self.matrices.texture.depth())),
+            0xba6 => matrix(&self.matrices.modelview.top),
+            0xba7 => matrix(&self.matrices.projection.top),
+            0xba8 => matrix(&self.matrices.texture.top),
+            0xbb0 => one(count(self.attribute_depth())),
+            0x2a00 => one(Value::Float(groups.polygon.offset_units)),
+            0x8038 => one(Value::Float(groups.polygon.offset_factor)),
+            _ => return None,
+        })
+    }
+
+    /// 面と、面に書く前の比べの値。
+    ///
+    /// # 契約
+    /// - 拒む: この組の名前でなければ `None`
+    /// - 後: 名前の今の値。霧の色は成分の倍率を往復させた値 @test(the_first_values_are_the_measured_ones) @test(changed_values_are_read_back)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Vec<Value>>)]
+    fn of_fragments(&self, name: u32) -> Option<Vec<Value>> {
+        let groups = &self.groups;
+        let (source, dest) = groups.color.blend;
+        let (alpha, reference) = groups.color.alpha;
+        let [fail, depth_fail, pass] = groups.stencil.operations;
+        let one = |value: Value| vec![value];
+        Some(match name {
+            0xb61 => one(Value::Float(groups.fog.index)),
+            0xb62 => one(Value::Float(groups.fog.density)),
+            0xb63 => one(Value::Float(groups.fog.start)),
+            0xb64 => one(Value::Float(groups.fog.end)),
+            0xb65 => one(word(groups.fog.mode.word())),
+            0xb66 => each(Scales::new(self.format).round_trip(groups.fog.color), Value::Color),
+            0xb72 => one(Value::Bool(groups.depth.write)),
+            0xb73 => one(Value::Color(narrow(groups.depth.clear))),
+            0xb74 => one(word(groups.depth.compare.word())),
+            0xb80 => each(groups.clear_accum, Value::Color),
+            0xb91 => one(bits(groups.stencil.clear)),
+            0xb92 => one(word(groups.stencil.compare.word())),
+            0xb93 => one(bits(groups.stencil.mask)),
+            0xb94 => one(word(fail.word())),
+            0xb95 => one(word(depth_fail.word())),
+            0xb96 => one(word(pass.word())),
+            0xb97 => one(bits(groups.stencil.reference)),
+            0xb98 => one(bits(groups.stencil.write)),
+            0xbc1 => one(word(alpha.word())),
+            0xbc2 => one(Value::Float(reference)),
+            0xbe0 => one(word(dest.word())),
+            0xbe1 => one(word(source.word())),
+            0xbf0 => one(word(groups.color.logic.word())),
+            0xc01 => one(word(groups.color.draw.word())),
+            0xc02 => one(word(groups.read.word())),
+            0xc10 => area(groups.scissor),
+            0xc20 => one(Value::Float(groups.color.clear_index)),
+            0xc21 => one(word(groups.color.index_mask)),
+            0xc22 => each(groups.color.clear, Value::Color),
+            0xc23 => groups.color.mask.map(bits).to_vec(),
+            _ => {
+                let (_, mode) = HintTarget::ALL.iter().zip(groups.hints).find(|(target, _)| target.word() == name)?;
+                one(word(mode.word()))
+            }
+        })
+    }
+
+    /// 画像の画素の変え方の値。
+    ///
+    /// # 契約
+    /// - 拒む: この組の名前でなければ `None`
+    /// - 後: 名前の今の値 @test(the_first_values_are_the_measured_ones) @test(changed_values_are_read_back)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Vec<Value>>)]
+    fn of_transfer(&self, name: u32) -> Option<Vec<Value>> {
+        let transfer = &self.groups.transfer;
+        let [red, green, blue, alpha] = transfer.color;
+        let [zoom_x, zoom_y] = transfer.zoom;
+        Some(vec![match name {
+            0xd10 => Value::Bool(transfer.map_color),
+            0xd11 => Value::Bool(transfer.map_stencil),
+            0xd12 => Value::Int(transfer.index_shift),
+            0xd13 => Value::Int(transfer.index_offset),
+            0xd14 => Value::Float(red.scale),
+            0xd15 => Value::Float(red.bias),
+            0xd16 => Value::Float(zoom_x),
+            0xd17 => Value::Float(zoom_y),
+            0xd18 => Value::Float(green.scale),
+            0xd19 => Value::Float(green.bias),
+            0xd1a => Value::Float(blue.scale),
+            0xd1b => Value::Float(blue.bias),
+            0xd1c => Value::Float(alpha.scale),
+            0xd1d => Value::Float(alpha.bias),
+            0xd1e => Value::Float(transfer.depth.scale),
+            0xd1f => Value::Float(transfer.depth.bias),
+            _ => return None,
+        }])
+    }
+
+    /// 機能が入っているか (glIsEnabled)。
+    ///
+    /// # 契約
+    /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、機能でない語は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
+    /// - 後: 入っていれば真 @test(changed_values_are_read_back)
+    pub fn enabled(&self, cap: u32) -> Result<bool, GlError> {
+        if self.drawing.is_some() {
+            return Err(GlError::InvalidOperation);
+        }
+        Ok(self.groups.enables.has(Cap::new(cap).ok_or(GlError::InvalidEnum)?))
+    }
+
+    /// 光の値 (glGetLight)。
+    ///
+    /// # 契約
+    /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、光か名前でない語は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
+    /// - 後: 目の座標の位置と向き、色、数。整数では色だけを広げる @test(lights_and_materials_are_read_back)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+    #[flux_rs::spec(fn(&Self, u32, u32) -> Result<Vec<Value>, GlError>)]
+    pub fn light(&self, light: u32, name: u32) -> Result<Vec<Value>, GlError> {
+        if self.drawing.is_some() {
+            return Err(GlError::InvalidOperation);
+        }
+        let slot = light.checked_sub(Cap::Light0.word()).and_then(|index| self.groups.lighting.lights.get(usize::try_from(index).ok()?));
+        let light = slot.ok_or(GlError::InvalidEnum)?;
+        Ok(match LightVector::new(name) {
+            Some(LightVector::Ambient) => each(light.ambient, Value::Color),
+            Some(LightVector::Diffuse) => each(light.diffuse, Value::Color),
+            Some(LightVector::Specular) => each(light.specular, Value::Color),
+            Some(LightVector::Position) => each(light.position, Value::Float),
+            Some(LightVector::SpotDirection) => each(light.direction, Value::Float),
+            None => vec![Value::Float(light.get(LightScalar::new(name).ok_or(GlError::InvalidEnum)?))],
+        })
+    }
+
+    /// 材質の値 (glGetMaterial)。
+    ///
+    /// # 契約
+    /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、表か裏でない面と名前でない語は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
+    /// - 後: その面の値。整数では色だけを広げる @test(lights_and_materials_are_read_back)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+    #[flux_rs::spec(fn(&Self, u32, u32) -> Result<Vec<Value>, GlError>)]
+    pub fn material(&self, face: u32, name: u32) -> Result<Vec<Value>, GlError> {
+        if self.drawing.is_some() {
+            return Err(GlError::InvalidOperation);
+        }
+        let [front, back] = &self.groups.lighting.materials;
+        let material = match Face::new(face) {
+            Some(Face::Front) => front,
+            Some(Face::Back) => back,
+            Some(Face::FrontAndBack) | None => return Err(GlError::InvalidEnum),
+        };
+        let color = |which| Ok(each(material.color(which), Value::Color));
+        match name {
+            0x1200 => color(MaterialColor::Ambient),
+            0x1201 => color(MaterialColor::Diffuse),
+            0x1202 => color(MaterialColor::Specular),
+            0x1600 => color(MaterialColor::Emission),
+            0x1601 => Ok(vec![Value::Float(material.shininess)]),
+            0x1603 => Ok(each(material.indexes, Value::Float)),
+            _ => Err(GlError::InvalidEnum),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::command::{Command, Given};
+    use crate::context::Context;
+    use crate::error::GlError;
+    use crate::format::Number;
+    use crate::pixel::StoreValue;
+    use crate::value::Value;
+
+    fn context(format: u32) -> Context {
+        Context::new(Number::new(format).unwrap().format(), 184, 121)
+    }
+
+    fn integers(context: &Context, name: u32) -> Vec<i32> {
+        context.get(name).unwrap().into_iter().map(Value::integer).collect()
+    }
+
+    #[test]
+    fn the_first_values_are_the_measured_ones() {
+        let window = context(1);
+        assert_eq!(integers(&window, 0xba2), [0, 0, 184, 121]);
+        assert_eq!(integers(&window, 0xd3a), [16384, 16384]);
+        assert_eq!([0xd31, 0xd35, 0xd36, 0xd38, 0xd50, 0xd51, 0xd52, 0xd55, 0xd57].map(|name| integers(&window, name)), [[8], [16], [32], [10], [3], [8], [8], [0], [8]]);
+        assert_eq!(integers(&window, 0xb00), [2_147_482_496; 4]);
+        assert_eq!([0xc30, 0xc31, 0xc32].map(|name| window.get(name).unwrap()), [[Value::Bool(false)], [Value::Bool(true)], [Value::Bool(false)]]);
+        assert_eq!(window.get(0xb71).unwrap(), [Value::Bool(false)]);
+    }
+
+    #[test]
+    fn changed_values_are_read_back() {
+        let mut now = context(1);
+        let start = now.clone();
+        now.unpack.set(StoreValue::RowLength, 7).unwrap();
+        now.pack.set(StoreValue::Alignment, 1).unwrap();
+        for command in [
+            Command::Scissor([-1, 2, 3, 4]), Command::Hint(0xc54, 0x1102), Command::PolygonOffset([2.0, 3.0]), Command::PixelTransfer(0xd1c, 0.5), Command::PixelZoom([1.0, -1.0]), Command::BlendFunc(0x302, 0x303),
+            Command::Enable(0xbe2, true), Command::Fog(0xb66, Given::Many([0.5; 4])), Command::MatrixMode(0x1701), Command::PushMatrix, Command::PushAttrib(1), Command::ColorMask([0, 5, 1, 0]),
+        ] {
+            now.apply(&command).unwrap();
+        }
+        let expected: [(u32, &[i32]); 14] = [
+            (0xcf2, &[7]), (0xd05, &[1]), (0xcf5, &[4]), (0xc10, &[-1, 2, 3, 4]), (0xc54, &[0x1102]), (0x8038, &[2]), (0x2a00, &[3]), (0xd17, &[-1]), (0xbe0, &[0x303]), (0xbe1, &[0x302]), (0xba4, &[2]), (0xbb0, &[1]),
+            (0xc23, &[0, 5, 1, 0]), (0xba0, &[0x1701]),
+        ];
+        for (name, values) in expected {
+            assert_eq!(integers(&now, name), values, "{name:#x}");
+        }
+        assert_eq!((now.enabled(0xbe2), start.enabled(0xbe2)), (Ok(true), Ok(false)));
+        assert_eq!(now.get(0xba7).unwrap().len(), 16);
+        let changed = (0xb00..0xe00).filter(|name| now.get(*name) != start.get(*name)).count();
+        assert_eq!(changed, 14);
+    }
+
+    #[test]
+    fn lights_and_materials_are_read_back() {
+        let mut now = context(1);
+        now.apply(&Command::Light(0x4002, 0x1203, Given::Many([1.0, 2.5, 3.0, 1.0]))).unwrap();
+        assert_eq!(now.light(0x4002, 0x1203).unwrap().into_iter().map(Value::integer).collect::<Vec<_>>(), [1, 3, 3, 1]);
+        assert_eq!((0x1200..=0x1209).map(|name| now.light(0x4000, name).unwrap().len()).collect::<Vec<_>>(), [4, 4, 4, 4, 3, 1, 1, 1, 1, 1]);
+        now.apply(&Command::Material(0x405, 0x1601, Given::One(9.0))).unwrap();
+        assert_eq!([0x404, 0x405].map(|face| now.material(face, 0x1601).unwrap()), [[Value::Float(0.0)], [Value::Float(9.0)]]);
+        assert_eq!([0x1200, 0x1201, 0x1202, 0x1600, 0x1603].map(|name| now.material(0x404, name).unwrap().len()), [4, 4, 4, 4, 3]);
+    }
+
+    #[test]
+    fn reading_fails_as_measured() {
+        let mut now = context(1);
+        assert_eq!([0, 0xaff, 0xe00].map(|name| now.get(name)), [const { Err(GlError::InvalidEnum) }; 3]);
+        assert_eq!(now.enabled(0x8074), Err(GlError::InvalidEnum));
+        assert_eq!([now.light(0x4008, 0x1200), now.light(0x4000, 0x120a), now.material(0x408, 0x1200), now.material(0x404, 0x1602)], [const { Err(GlError::InvalidEnum) }; 4]);
+        now.apply(&Command::Begin(0)).unwrap();
+        assert_eq!([now.get(0xb00), now.light(0x4000, 0x1200), now.material(0x404, 0x1200)], [const { Err(GlError::InvalidOperation) }; 3]);
+        assert_eq!(now.enabled(0xbd0), Err(GlError::InvalidOperation));
+    }
+}

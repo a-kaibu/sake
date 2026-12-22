@@ -71,6 +71,8 @@ pub enum Dll {
     Ole32,
     /// OLE の画像。
     Oleaut32,
+    /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
+    Opengl32,
     /// DirectShow のフィルタグラフ。
     Quartz,
     /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
@@ -103,7 +105,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 29] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
+    pub const ALL: [Dll; 30] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Opengl32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -127,6 +129,7 @@ impl Dll {
             Dll::Msvfw32 => "msvfw32",
             Dll::Ole32 => "ole32",
             Dll::Oleaut32 => "oleaut32",
+            Dll::Opengl32 => "opengl32",
             Dll::Quartz => "quartz",
             Dll::Sake => "sake",
             Dll::Shell32 => "shell32",
@@ -169,6 +172,7 @@ impl Dll {
             Dll::Msvfw32 => &super::msvfw32::TABLES,
             Dll::Ole32 => &super::ole32::TABLES,
             Dll::Oleaut32 => &super::oleaut32::TABLES,
+            Dll::Opengl32 => &super::opengl32::TABLES,
             Dll::Quartz => &super::quartz::TABLES,
             Dll::Sake => &super::crt::TABLES,
             Dll::Shell32 => &super::shell32::TABLES,
@@ -187,16 +191,16 @@ impl Dll {
     }
 
     /// 読み込んでいないこの DLL を名前だけで読み込んだ後の最後のエラー (変わらなければ `None`)。Windows の wtsapi32 は初期化の途中で
-    /// ERROR_FILE_NOT_FOUND を残し (guest/wtsnotif.golden の load.error)、usp10 は変えず (guest/loadusp.golden の bare)、他は 0
+    /// ERROR_FILE_NOT_FOUND を残し (guest/wtsnotif.golden の load.error)、usp10 は変えず (guest/loadusp.golden の bare)、opengl32 も変えず (guest/pixopen.golden の open.load.library)、他は 0
     /// (guest/dynamic.golden)。
     ///
     /// # 契約
-    /// - 拒む: 最後のエラーを変えない usp10 は `None`
-    /// - 後: wtsapi32 は ERROR_FILE_NOT_FOUND、他は ERROR_SUCCESS @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
+    /// - 拒む: 最後のエラーを変えない usp10 と opengl32 は `None`
+    /// - 後: wtsapi32 は ERROR_FILE_NOT_FOUND、他は ERROR_SUCCESS @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
     #[must_use]
     pub const fn error_after_load(self) -> Option<WinError> {
         match self {
-            Dll::Usp10 => None,
+            Dll::Opengl32 | Dll::Usp10 => None,
             Dll::Wtsapi32 => Some(WinError::FILE_NOT_FOUND),
             Dll::Advapi32 | Dll::Appcore | Dll::Comctl32 | Dll::D3d9 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Gdiplus | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
             | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => Some(WinError::SUCCESS),
@@ -296,19 +300,19 @@ pub(crate) struct At {
 /// 一度だけの準備との関わり ([`FirstUse`]) を四つ目に書ける (書かなければ測っていない関数)。sake の口の行も、user32 の関数の
 /// 互換層の側 (kernelbase.dll の PeekMessageA の遅い道など) なら書ける。他の DLL の行は関わらない。
 macro_rules! api {
-    (User32, $name:literal, $handler:ident) => {
+    (User32, $name:literal, $handler:expr) => {
         $crate::win::api::api!(@row User32, $name, $handler, $crate::win::api::FirstUse::UNMEASURED)
     };
-    (User32, $name:literal, $handler:ident, $first:expr) => {
+    (User32, $name:literal, $handler:expr, $first:expr) => {
         $crate::win::api::api!(@row User32, $name, $handler, $first)
     };
-    (Sake, $name:literal, $handler:ident, $first:expr) => {
+    (Sake, $name:literal, $handler:expr, $first:expr) => {
         $crate::win::api::api!(@row Sake, $name, $handler, $first)
     };
-    ($dll:ident, $name:literal, $handler:ident) => {
+    ($dll:ident, $name:literal, $handler:expr) => {
         $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::FirstUse::Outside)
     };
-    (@row $dll:ident, $name:literal, $handler:ident, $first:expr) => {
+    (@row $dll:ident, $name:literal, $handler:expr, $first:expr) => {
         Api {
             module: $crate::win::api::Dll::$dll,
             name: $name,

@@ -440,6 +440,7 @@ impl Windows {
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
+        self.opengl32.thread_exited(thread);
         self.kernel32.loader.forget(thread);
         if matches!(entry.pending, Some((Pending::Loader { .. }, _))) {
             self.loader_waited()?;

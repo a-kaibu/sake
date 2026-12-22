@@ -1,0 +1,21 @@
+//! Windows の OpenGL 1.1 のソフトウェアの実装 (GL_RENDERER が「GDI Generic」) と同じ値を出す計算。
+//!
+//! 3D の装置の無い機械で opengl32.dll が見せるもの (docs/measured/opengl32.md)。ゲストのメモリも DC も知らない。
+
+#[cfg(flux)]
+extern crate flux_core;
+
+pub mod command;
+pub mod component;
+pub mod context;
+pub mod enable;
+pub mod error;
+pub mod fog;
+pub mod format;
+pub mod light;
+pub mod matrix;
+pub mod names;
+pub mod pixel;
+pub mod query;
+pub mod state;
+pub mod value;

@@ -15,6 +15,7 @@ pub mod ddraw;
 pub mod d3dx9;
 pub mod dinput;
 pub mod dinput8;
+mod opengl32;
 pub mod quartz;
 pub mod dsound;
 mod env;
@@ -380,6 +381,8 @@ pub struct Windows {
     d3dx9: d3dx9::D3dx9,
     /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
+    /// opengl32 の状態 (描画の文脈と、スレッドごとの今の文脈)。
+    opengl32: opengl32::Opengl32,
     /// DirectShow のフィルタグラフ。
     quartz: quartz::Quartz,
     dsound: dsound::Dsound,
@@ -625,6 +628,7 @@ impl Windows {
             ddraw: ddraw::Ddraw::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
+            opengl32: opengl32::Opengl32::default(),
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
             kernel32: kernel32::Kernel32::new(),

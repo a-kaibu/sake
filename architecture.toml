@@ -51,6 +51,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-gl]
+about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
+dependencies = ["flux-rs", "libm"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
 dependencies = ["flux-rs", "sake-cpu"]
@@ -65,7 +75,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "sake-cpu", "sake-crt", "sake-guestmem", "sake-meter", "sake-mpeg1", "sha2"]
+dependencies = ["flux-rs", "kome", "libm", "sake-cpu", "sake-crt", "sake-gl", "sake-guestmem", "sake-meter", "sake-mpeg1", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []

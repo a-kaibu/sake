@@ -87,6 +87,17 @@ pub(super) fn table_named(ctx: &Ctx<'_, '_, Kernel32>, base: u32) -> Option<Stri
     ctx.view().table_named(base)
 }
 
+/// 表の DLL `stem` をプロセスが放した。読み込んでいる間だけ続く状態を捨てる。
+///
+/// # 契約
+/// - 後: opengl32 なら、選んだ画素の形式と文脈が無い。他の DLL は何も変えない @test(sake::guests pixopen::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn unload_table(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) {
+    if stem == crate::win::api::Dll::Opengl32.name() {
+        ctx.whole().0.opengl32.unload();
+    }
+}
+
 /// 実行ファイル自身の export `symbol` のアドレス。無ければ `None`。転送なら転送先を引く。
 ///
 /// # 契約

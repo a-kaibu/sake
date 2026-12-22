@@ -19,6 +19,7 @@ pub mod object;
 pub(in crate::win) mod packed;
 pub mod palette;
 pub mod pen;
+mod pixelformat;
 pub mod regions;
 pub mod surface;
 pub(crate) mod text;
@@ -311,6 +312,15 @@ impl DcState {
     #[must_use]
     pub const fn without_clips(&self) -> Self {
         DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+    }
+
+    /// 描く先。
+    ///
+    /// # 契約
+    /// - 後: DC を作ったときの描く先で、メモリ DC なら今選んでいるビットマップ @test(sake::guests pixopen::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn surface(&self) -> Surface {
+        self.surface
     }
 
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
@@ -886,7 +896,7 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 16] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 17] = [
     &api::APIS,
     &attrs::APIS,
     &device::APIS,
@@ -894,6 +904,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 16] = [
     &object::APIS,
     &palette::APIS,
     &pen::APIS,
+    &pixelformat::APIS,
     &regions::APIS,
     &text::APIS,
     &text::draw::APIS,

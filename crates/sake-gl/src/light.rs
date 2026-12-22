@@ -1,0 +1,400 @@
+//! 光と材質の状態 (glLight・glLightModel・glMaterial・glColorMaterial、kikizake の opengl の light-*、Windows 実機)。
+
+use crate::error::GlError;
+use crate::format::Format;
+use crate::matrix::{Matrix, narrow};
+use crate::names::{Face, gl_enum};
+
+/// 光の数 (GL_MAX_LIGHTS)。
+pub const LIGHTS: usize = 8;
+/// 赤が 8 ビットの形式の、初めの場面の環境光 (0.2 より 2 ulp 大きい)。
+const AMBIENT_8: f32 = f32::from_bits(0x3e4c_cccf);
+/// 整数の色の成分に掛ける倍率 (2^-32 より 5 ulp 大きい)。
+const INT_SCALE: f32 = f32::from_bits(0x2f80_0005);
+
+/// 整数の色の成分 (glLightiv・glMaterialiv・glLightModeliv)。
+///
+/// # 契約
+/// - 後: `2 value + 1` を単精度に丸めて倍率を掛けた値。最も大きい整数はほぼ 1、最も小さい整数はほぼ -1 @test(integer_colors_follow_the_measured_scale)
+///
+/// 篩型で絞らない: ゲストの渡すどの整数でも
+#[must_use]
+#[flux_rs::spec(fn(i32) -> f32)]
+pub fn color_component(value: i32) -> f32 {
+    narrow(2.0 * f64::from(value) + 1.0) * INT_SCALE
+}
+
+/// 色の成分の倍率: 形式の成分の最も大きい値。無いアルファは 8 ビットとして扱う。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Scales([f32; 4]);
+
+impl Scales {
+    /// 形式 `format` の倍率。
+    ///
+    /// # 契約
+    /// - 後: 赤・緑・青・アルファの `2^ビット数 - 1` @test(emission_is_kept_in_the_channels_scale)
+    #[must_use]
+    pub fn new(format: Format) -> Scales {
+        let [(red, _), (green, _), (blue, _)] = format.channels();
+        let alpha = if format.alpha_bits() == 0 { 8 } else { format.alpha_bits() };
+        Scales([red, green, blue, alpha].map(|bits| f32::from(u8::MAX.checked_shr(u8::BITS.saturating_sub(u32::from(bits))).unwrap_or(0))))
+    }
+
+    /// 色を成分の倍率に掛け、逆数を掛けて戻した値 (環境光・放射・霧の色はこの形で覚える)。
+    ///
+    /// # 契約
+    /// - 後: 成分ごとの `(v * 倍率) * (1 / 倍率)` @test(emission_is_kept_in_the_channels_scale)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの色でも
+    #[must_use]
+    #[flux_rs::spec(fn(Self, [f32; 4]) -> [f32; 4])]
+    pub fn round_trip(self, color: [f32; 4]) -> [f32; 4] {
+        let Scales([a, b, c, d]) = self;
+        let [red, green, blue, alpha] = color;
+        let one = |value: f32, scale: f32| (value * scale) * scale.recip();
+        [one(red, a), one(green, b), one(blue, c), one(alpha, d)]
+    }
+}
+
+gl_enum! {
+    /// 材質の色のうち、今の色が追うもの (glColorMaterial)。
+    Tracked {
+        /// 環境光。
+        Ambient = 0x1200,
+        /// 拡散光。
+        Diffuse = 0x1201,
+        /// 鏡面光。
+        Specular = 0x1202,
+        /// 放射。
+        Emission = 0x1600,
+        /// 環境光と拡散光。
+        AmbientAndDiffuse = 0x1602,
+    }
+}
+
+impl Tracked {
+    /// 色 `color` を含むか。
+    ///
+    /// # 契約
+    /// - 後: 同じ色か、環境光と拡散光の組がその一つを含む @test(tracked_colors_ignore_material_calls)
+    const fn covers(self, color: MaterialColor) -> bool {
+        match self {
+            Tracked::Ambient => matches!(color, MaterialColor::Ambient),
+            Tracked::Diffuse => matches!(color, MaterialColor::Diffuse),
+            Tracked::Specular => matches!(color, MaterialColor::Specular),
+            Tracked::Emission => matches!(color, MaterialColor::Emission),
+            Tracked::AmbientAndDiffuse => matches!(color, MaterialColor::Ambient | MaterialColor::Diffuse),
+        }
+    }
+}
+
+/// 材質の四つの色。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MaterialColor {
+    /// 環境光。
+    Ambient,
+    /// 拡散光。
+    Diffuse,
+    /// 鏡面光。
+    Specular,
+    /// 放射。
+    Emission,
+}
+
+impl MaterialColor {
+    /// 四つの色の全て。
+    const ALL: [MaterialColor; 4] = [MaterialColor::Ambient, MaterialColor::Diffuse, MaterialColor::Specular, MaterialColor::Emission];
+}
+
+/// glMaterial の引数。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MaterialValue {
+    /// 色 (一つか、環境光と拡散光)。
+    Color(Tracked, [f32; 4]),
+    /// 鏡面の鋭さ (0 から 128)。
+    Shininess(f32),
+    /// 色の番号 (環境光・拡散光・鏡面光)。
+    Indexes([f32; 3]),
+}
+
+/// 一つの面の材質。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Material {
+    /// 環境光。
+    pub ambient: [f32; 4],
+    /// 拡散光。
+    pub diffuse: [f32; 4],
+    /// 鏡面光。
+    pub specular: [f32; 4],
+    /// 放射。
+    pub emission: [f32; 4],
+    /// 鏡面の鋭さ。
+    pub shininess: f32,
+    /// 色の番号。
+    pub indexes: [f32; 3],
+}
+
+impl Material {
+    /// 初めの材質 (仕様の表 6.8)。
+    pub const START: Material = Material {
+        ambient: [0.2, 0.2, 0.2, 1.0],
+        diffuse: [0.8, 0.8, 0.8, 1.0],
+        specular: [0.0, 0.0, 0.0, 1.0],
+        emission: [0.0, 0.0, 0.0, 1.0],
+        shininess: 0.0,
+        indexes: [0.0, 1.0, 1.0],
+    };
+
+    /// 色 `which` の値。
+    ///
+    /// # 契約
+    /// - 後: 覚えている色 @test(tracked_colors_ignore_material_calls)
+    #[must_use]
+    pub const fn color(&self, which: MaterialColor) -> [f32; 4] {
+        match which {
+            MaterialColor::Ambient => self.ambient,
+            MaterialColor::Diffuse => self.diffuse,
+            MaterialColor::Specular => self.specular,
+            MaterialColor::Emission => self.emission,
+        }
+    }
+
+    /// 色 `which` を `color` にする。
+    ///
+    /// # 契約
+    /// - 後: その色だけが変わる。放射は成分の倍率を往復させた値 @test(emission_is_kept_in_the_channels_scale)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの色でも
+    #[flux_rs::spec(fn(&mut Self, MaterialColor, [f32; 4], Scales))]
+    fn paint(&mut self, which: MaterialColor, color: [f32; 4], scales: Scales) {
+        match which {
+            MaterialColor::Ambient => self.ambient = color,
+            MaterialColor::Diffuse => self.diffuse = color,
+            MaterialColor::Specular => self.specular = color,
+            MaterialColor::Emission => self.emission = scales.round_trip(color),
+        }
+    }
+}
+
+gl_enum! {
+    /// 光の一つの数の値。
+    LightScalar {
+        /// 鏡のような光の鋭さ (0 から 128)。
+        SpotExponent = 0x1205,
+        /// 光の円錐の角度 (0 から 90、または 180)。
+        SpotCutoff = 0x1206,
+        /// 距離によらない弱まり。
+        ConstantAttenuation = 0x1207,
+        /// 距離に比例する弱まり。
+        LinearAttenuation = 0x1208,
+        /// 距離の二乗に比例する弱まり。
+        QuadraticAttenuation = 0x1209,
+    }
+}
+
+/// 一つの光。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Light {
+    /// 環境光。
+    pub ambient: [f32; 4],
+    /// 拡散光。
+    pub diffuse: [f32; 4],
+    /// 鏡面光。
+    pub specular: [f32; 4],
+    /// 目の座標の位置。
+    pub position: [f32; 4],
+    /// 目の座標の円錐の向き。
+    pub direction: [f32; 3],
+    /// 鋭さ。
+    pub exponent: f32,
+    /// 円錐の角度。
+    pub cutoff: f32,
+    /// 距離の 0 次・1 次・2 次の弱まり。
+    pub attenuation: [f32; 3],
+}
+
+impl Light {
+    /// 初めの光。`first` は GL_LIGHT0 (拡散光と鏡面光が白)。
+    ///
+    /// # 契約
+    /// - 後: 仕様の表 6.9 の初めの値 @test(lights_start_as_the_specification_says)
+    #[must_use]
+    pub const fn start(first: bool) -> Light {
+        let black = [0.0, 0.0, 0.0, 1.0];
+        let shine = if first { [1.0; 4] } else { black };
+        Light { ambient: black, diffuse: shine, specular: shine, position: [0.0, 0.0, 1.0, 0.0], direction: [0.0, 0.0, -1.0], exponent: 0.0, cutoff: 180.0, attenuation: [1.0, 0.0, 0.0] }
+    }
+
+    /// 数の値を変える。
+    ///
+    /// # 契約
+    /// - 拒む: 負の値、128 を超える鋭さ、90 を超えて 180 でない角度は [`GlError::InvalidValue`] @test(light_scalars_have_ranges)
+    /// - 後: その値だけが変わる @test(light_scalars_have_ranges)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(light_scalars_have_ranges)
+    pub fn set(&mut self, which: LightScalar, value: f32) -> Result<(), GlError> {
+        let [constant, linear, quadratic] = &mut self.attenuation;
+        let (slot, most, special) = match which {
+            LightScalar::SpotExponent => (&mut self.exponent, 128.0, None),
+            LightScalar::SpotCutoff => (&mut self.cutoff, 90.0, Some(180.0)),
+            LightScalar::ConstantAttenuation => (constant, f32::INFINITY, None),
+            LightScalar::LinearAttenuation => (linear, f32::INFINITY, None),
+            LightScalar::QuadraticAttenuation => (quadratic, f32::INFINITY, None),
+        };
+        if value < 0.0 || (value > most && special != Some(value)) {
+            return Err(GlError::InvalidValue);
+        }
+        *slot = value;
+        Ok(())
+    }
+
+    /// 数の値。
+    ///
+    /// # 契約
+    /// - 後: [`Light::set`] で入れた値 @test(light_scalars_have_ranges)
+    #[must_use]
+    pub const fn get(&self, which: LightScalar) -> f32 {
+        let [constant, linear, quadratic] = self.attenuation;
+        match which {
+            LightScalar::SpotExponent => self.exponent,
+            LightScalar::SpotCutoff => self.cutoff,
+            LightScalar::ConstantAttenuation => constant,
+            LightScalar::LinearAttenuation => linear,
+            LightScalar::QuadraticAttenuation => quadratic,
+        }
+    }
+
+    /// 位置を、物の座標の行列 `modelview` で目の座標にして覚える。
+    ///
+    /// # 契約
+    /// - 後: 列ごとに単精度で足した積。x と y だけを混ぜる行列では、x と y の平行移動に w を掛けない @test(light_positions_follow_the_xy_path)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの位置でも
+    #[flux_rs::spec(fn(&mut Self, [f32; 4], &Matrix))]
+    pub fn place(&mut self, position: [f32; 4], modelview: &Matrix) {
+        let [x, y, z, w] = position;
+        let Matrix([cx, cy, cz, [tx, ty, tz, tw]]) = *modelview;
+        let shift = if modelview.mixes_only_xy() { 1.0 } else { w };
+        let add = |sum: [f32; 4], column: [f32; 4], by: f32| {
+            let ([a, b, c, d], [e, f, g, h]) = (sum, column);
+            [a + e * by, b + f * by, c + g * by, d + h * by]
+        };
+        self.position = add(add(add([tx * shift, ty * shift, tz * w, tw * w], cx, x), cy, y), cz, z);
+    }
+
+    /// 円錐の向きを、物の座標の行列 `modelview` の逆で目の座標にして覚える。
+    ///
+    /// # 契約
+    /// - 後: 法線と同じ変え方。逆の無い行列なら渡されたまま @test(spot_directions_turn_with_the_inverse)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの向きでも
+    #[flux_rs::spec(fn(&mut Self, [f32; 3], &Matrix))]
+    pub fn aim(&mut self, direction: [f32; 3], modelview: &Matrix) {
+        self.direction = modelview.normal(direction).unwrap_or(direction);
+    }
+}
+
+/// 光の計算の状態 (GL_LIGHTING_BIT の、面の中の色の他)。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lighting {
+    /// 場面の環境光。
+    pub scene: [f32; 4],
+    /// 目の位置を使って鏡面光を計算するか。
+    pub local_viewer: bool,
+    /// 裏の面を裏の材質で照らすか。
+    pub two_sided: bool,
+    /// 表と裏の材質。
+    pub materials: [Material; 2],
+    /// 今の色が追う面と色 (glColorMaterial)。
+    pub tracking: (Face, Tracked),
+    /// 光。
+    pub lights: [Light; LIGHTS],
+}
+
+impl Lighting {
+    /// 初めの状態。
+    ///
+    /// # 契約
+    /// - 後: 仕様の表 6.8・6.9 の初めの値。場面の環境光は 0.2 で、赤が 8 ビットの形式だけは 2 ulp 大きい @test(lights_start_as_the_specification_says)
+    #[must_use]
+    pub const fn new(format: Format) -> Lighting {
+        let ambient = if matches!(format.channels(), [(8, _), _, _]) { AMBIENT_8 } else { 0.2 };
+        let other = Light::start(false);
+        Lighting {
+            scene: [ambient, ambient, ambient, 1.0],
+            local_viewer: false,
+            two_sided: false,
+            materials: [Material::START; 2],
+            tracking: (Face::FrontAndBack, Tracked::AmbientAndDiffuse),
+            lights: [Light::start(true), other, other, other, other, other, other, other],
+        }
+    }
+
+    /// 今の色 `color` を、追う材質の色に写す (GL_COLOR_MATERIAL が入っているとき、色か追う面を変えるたびに)。
+    ///
+    /// # 契約
+    /// - 後: glColorMaterial の面の追う色だけが `color` になる @test(tracked_colors_ignore_material_calls)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの色でも
+    #[flux_rs::spec(fn(&mut Self, [f32; 4], Scales))]
+    pub fn track(&mut self, color: [f32; 4], scales: Scales) {
+        let (face, tracked) = self.tracking;
+        for material in faces(&mut self.materials, face) {
+            for which in MaterialColor::ALL.into_iter().filter(|which| tracked.covers(*which)) {
+                material.paint(which, color, scales);
+            }
+        }
+    }
+
+    /// 材質を変える (glMaterial)。`tracking` は GL_COLOR_MATERIAL が入っているか。
+    ///
+    /// # 契約
+    /// - 拒む: 0 から 128 でない鋭さは [`GlError::InvalidValue`] @test(tracked_colors_ignore_material_calls)
+    /// - 後: `face` の材質の値。今の色が追っている色は変えない @test(tracked_colors_ignore_material_calls)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(tracked_colors_ignore_material_calls)
+    pub fn set_material(&mut self, face: Face, value: MaterialValue, tracking: bool, scales: Scales) -> Result<(), GlError> {
+        if let MaterialValue::Shininess(shininess) = value
+            && !(0.0..=128.0).contains(&shininess)
+        {
+            return Err(GlError::InvalidValue);
+        }
+        let (tracked_face, tracked) = self.tracking;
+        let [front, back] = &mut self.materials;
+        for (side, material) in [(Face::Front, front), (Face::Back, back)] {
+            if face != Face::FrontAndBack && face != side {
+                continue;
+            }
+            let held = tracking && (tracked_face == Face::FrontAndBack || tracked_face == side);
+            match value {
+                MaterialValue::Color(colors, color) => {
+                    for which in MaterialColor::ALL.into_iter().filter(|which| colors.covers(*which) && !(held && tracked.covers(*which))) {
+                        material.paint(which, color, scales);
+                    }
+                }
+                MaterialValue::Shininess(shininess) => material.shininess = shininess,
+                MaterialValue::Indexes(indexes) => material.indexes = indexes,
+            }
+        }
+        Ok(())
+    }
+}
+
+/// `face` の材質。
+///
+/// # 契約
+/// - 後: 表・裏・両方のうち `face` の材質 @test(tracked_colors_ignore_material_calls)
+fn faces(materials: &mut [Material; 2], face: Face) -> &mut [Material] {
+    match face {
+        Face::Front => materials.get_mut(..1).unwrap_or_default(),
+        Face::Back => materials.get_mut(1..).unwrap_or_default(),
+        Face::FrontAndBack => materials,
+    }
+}
+
+#[cfg(test)]
+mod tests;

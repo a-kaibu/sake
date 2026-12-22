@@ -10,6 +10,8 @@ use crate::run::Screen;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::kernel32::vm::Origin;
+use crate::win::opengl32::Opengl32;
+use crate::win::opengl32::formats::Aim;
 use crate::win::state;
 use crate::win::user32::Hwnd;
 
@@ -128,4 +130,36 @@ pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32
 #[flux_rs::spec(fn(&Ctx<Gdi>) -> Screen)]
 pub(super) const fn screen(ctx: &Ctx<'_, '_, Gdi>) -> Screen {
     ctx.view().user32.desktop.screen
+}
+
+/// 画素の形式の関数の中身を、opengl32 の状態と、ハンドル `dc` が指すものを渡して呼ぶ。
+///
+/// opengl32 が載っていなければ、Windows の gdi32 は呼び出しの間だけ読み込んで放すので、`call` は初めの状態を使い、変えた
+/// 状態は残らない (guest/pixfmt.golden)。
+///
+/// # 契約
+/// - 後: `call` の値。opengl32 が載っていれば `call` の変えた状態が残る @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn with_pixel_formats<T>(ctx: &mut Ctx<'_, '_, Gdi>, dc: super::Hgdi, call: impl FnOnce(&mut Opengl32, Aim) -> T) -> T {
+    let (win, _) = ctx.whole();
+    let aim = crate::win::opengl32::needs::aim_of(win, dc);
+    if win.table_loaded("opengl32") { call(&mut win.opengl32, aim) } else { call(&mut Opengl32::default(), aim) }
+}
+
+/// SetPixelFormat を呼んだことを覚える。
+///
+/// # 契約
+/// - 後: プロセスの終わりまで [`pixel_format_asked`] が真 (opengl32 を放しても残る) @test(sake::guests pixopen::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) const fn ask_pixel_format(ctx: &mut Ctx<'_, '_, Gdi>) {
+    let (win, _) = ctx.whole();
+    win.opengl32.asked = true;
+}
+
+/// プロセスで SetPixelFormat を一度でも呼んだか (それまでの GetPixelFormat は、失敗しても最後のエラーを変えない)。
+///
+/// # 契約
+/// - 後: [`ask_pixel_format`] の後なら真 @test(sake::guests pixopen::the_default_host_matches_windows)
+pub(super) const fn pixel_format_asked(ctx: &Ctx<'_, '_, Gdi>) -> bool {
+    ctx.view().opengl32.asked
 }

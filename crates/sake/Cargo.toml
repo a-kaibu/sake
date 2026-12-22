@@ -12,6 +12,7 @@ description = "既存のアプリケーションバイナリを別の OS・CPU �
 flux-rs.workspace = true
 sake-guestmem.workspace = true
 sake-mpeg1.workspace = true
+sake-gl.workspace = true
 kome.workspace = true
 sake-crt.workspace = true
 sake-cpu.workspace = true

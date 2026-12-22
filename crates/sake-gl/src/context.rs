@@ -1,0 +1,223 @@
+//! 描画の文脈: 状態と、行列の積み場と、状態の積み場と、最初の誤り。
+
+use crate::enable::Mask;
+use crate::error::GlError;
+use crate::format::Format;
+use crate::matrix::{Matrix, Stack};
+use crate::names::{MatrixMode, Primitive};
+use crate::pixel::Store;
+use crate::state::Groups;
+
+/// 物の座標の行列の積み場の深さ (GL_MAX_MODELVIEW_STACK_DEPTH)。
+pub const MODELVIEW_DEPTH: usize = 32;
+/// 投影とテクスチャの行列の積み場の深さ。
+pub const OTHER_DEPTH: usize = 10;
+/// 状態の積み場の深さ (GL_MAX_ATTRIB_STACK_DEPTH)。
+pub const ATTRIB_DEPTH: usize = 16;
+
+/// 行列の積み場。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Matrices {
+    /// 物の座標から目の座標へ。
+    pub modelview: Stack<MODELVIEW_DEPTH>,
+    /// 投影。
+    pub projection: Stack<OTHER_DEPTH>,
+    /// テクスチャの座標。
+    pub texture: Stack<OTHER_DEPTH>,
+}
+
+/// 描画の文脈。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Context {
+    /// 画素の形式。
+    pub format: Format,
+    /// 組ごとの状態。
+    pub groups: Groups,
+    /// 行列。
+    pub matrices: Matrices,
+    /// 渡す画像の、ゲストのメモリの並び (GL_UNPACK_*)。
+    pub unpack: Store,
+    /// 受け取る画像の、ゲストのメモリの並び (GL_PACK_*)。
+    pub pack: Store,
+    /// glBegin から glEnd までの間、つなぎ方。
+    pub drawing: Option<Primitive>,
+    /// 積んだ状態 (glPushAttrib)。
+    saved: Vec<(Mask, Groups)>,
+    /// 前の glGetError から後の最初の誤り。
+    error: Option<GlError>,
+}
+
+impl Context {
+    /// 形式 `format` の、幅 `width`・高さ `height` の面に初めて付けた文脈。
+    ///
+    /// # 契約
+    /// - 後: 初めの状態、単位行列、空の積み場、誤り無し @test(only_the_first_error_is_kept)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(Format, u32, u32) -> Context)]
+    pub fn new(format: Format, width: u32, height: u32) -> Context {
+        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, pack: Store::START, drawing: None, saved: Vec::new(), error: None }
+    }
+
+    /// 誤り `error` を記録する。
+    ///
+    /// # 契約
+    /// - 後: 覚えている誤りが無ければ `error` を覚える。あれば何も変えない @test(only_the_first_error_is_kept)
+    /// - 変える: self
+    pub fn record(&mut self, error: GlError) {
+        self.error.get_or_insert(error);
+    }
+
+    /// 覚えている誤りを取り出す (glGetError)。
+    ///
+    /// # 契約
+    /// - 後: 覚えている誤り。その後は無い @test(only_the_first_error_is_kept)
+    /// - 変える: self
+    pub const fn take_error(&mut self) -> Option<GlError> {
+        self.error.take()
+    }
+
+    /// 今の種類の行列を `next` の値にする。
+    ///
+    /// # 契約
+    /// - 後: [`MatrixMode`] の選ぶ積み場の今の行列だけが `next` の返す値になる @test(steps_change_the_selected_matrix)
+    /// - 変える: self
+    pub fn step(&mut self, next: impl FnOnce(&Matrix) -> Matrix) {
+        let top = match self.groups.matrix {
+            MatrixMode::Modelview => &mut self.matrices.modelview.top,
+            MatrixMode::Projection => &mut self.matrices.projection.top,
+            MatrixMode::Texture => &mut self.matrices.texture.top,
+        };
+        *top = next(top);
+    }
+
+    /// 今の種類の行列を積む (glPushMatrix)。
+    ///
+    /// # 契約
+    /// - 拒む: 積み場が一杯なら [`GlError::StackOverflow`]
+    /// - 後: 選んだ積み場が一つ深くなる @test(steps_change_the_selected_matrix)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(steps_change_the_selected_matrix)
+    pub fn push_matrix(&mut self) -> Result<(), GlError> {
+        match self.groups.matrix {
+            MatrixMode::Modelview => self.matrices.modelview.push(),
+            MatrixMode::Projection => self.matrices.projection.push(),
+            MatrixMode::Texture => self.matrices.texture.push(),
+        }
+    }
+
+    /// 今の種類の行列を戻す (glPopMatrix)。
+    ///
+    /// # 契約
+    /// - 拒む: 積んだ行列が無ければ [`GlError::StackUnderflow`]
+    /// - 後: 選んだ積み場が一つ浅くなる @test(steps_change_the_selected_matrix)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(steps_change_the_selected_matrix)
+    pub fn pop_matrix(&mut self) -> Result<(), GlError> {
+        match self.groups.matrix {
+            MatrixMode::Modelview => self.matrices.modelview.pop(),
+            MatrixMode::Projection => self.matrices.projection.pop(),
+            MatrixMode::Texture => self.matrices.texture.pop(),
+        }
+    }
+
+    /// 状態の積み場の深さ。
+    ///
+    /// # 契約
+    /// - 後: 積んだ数 (0 から [`ATTRIB_DEPTH`]) @test(attributes_come_back_in_order)
+    ///
+    /// 篩型で絞らない: 深さの上限は [`Context::push_attributes`] が守る
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> usize)]
+    pub const fn attribute_depth(&self) -> usize {
+        self.saved.len()
+    }
+
+    /// 状態を積む (glPushAttrib)。
+    ///
+    /// # 契約
+    /// - 拒む: 積み場が一杯なら [`GlError::StackOverflow`]
+    /// - 後: 今の状態と `mask` を積む。今の状態は同じ @test(attributes_come_back_in_order)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(attributes_come_back_in_order)
+    pub fn push_attributes(&mut self, mask: Mask) -> Result<(), GlError> {
+        if self.saved.len() >= ATTRIB_DEPTH {
+            return Err(GlError::StackOverflow);
+        }
+        self.saved.push((mask, self.groups));
+        Ok(())
+    }
+
+    /// 最後に積んだ状態の、積んだときの組を戻す (glPopAttrib)。
+    ///
+    /// # 契約
+    /// - 拒む: 積んだ状態が無ければ [`GlError::StackUnderflow`]
+    /// - 後: 積んだときの `mask` の組だけが戻る @test(attributes_come_back_in_order)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(attributes_come_back_in_order)
+    pub fn pop_attributes(&mut self) -> Result<(), GlError> {
+        let (mask, saved) = self.saved.pop().ok_or(GlError::StackUnderflow)?;
+        self.groups.restore(&saved, mask);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ATTRIB_DEPTH, Context};
+    use crate::enable::Mask;
+    use crate::error::GlError;
+    use crate::format::Number;
+    use crate::matrix::Matrix;
+    use crate::names::MatrixMode;
+
+    fn context() -> Context {
+        Context::new(Number::new(1).unwrap().format(), 16, 16)
+    }
+
+    #[test]
+    fn only_the_first_error_is_kept() {
+        let mut context = context();
+        assert_eq!(context.take_error(), None);
+        context.record(GlError::InvalidEnum);
+        context.record(GlError::InvalidValue);
+        assert_eq!((context.take_error(), context.take_error()), (Some(GlError::InvalidEnum), None));
+    }
+
+    #[test]
+    fn steps_change_the_selected_matrix() {
+        let moved = Matrix::translation(1.0, 2.0, 3.0);
+        for (mode, limit) in [(MatrixMode::Modelview, 32), (MatrixMode::Projection, 10), (MatrixMode::Texture, 10)] {
+            let mut context = context();
+            context.groups.matrix = mode;
+            assert_eq!(context.pop_matrix(), Err(GlError::StackUnderflow));
+            for _ in 1..limit {
+                context.push_matrix().unwrap();
+            }
+            assert_eq!(context.push_matrix(), Err(GlError::StackOverflow));
+            context.step(|_| moved);
+            let tops = [context.matrices.modelview.top, context.matrices.projection.top, context.matrices.texture.top];
+            assert_eq!(tops.iter().filter(|top| **top == moved).count(), 1);
+            let depths = [context.matrices.modelview.depth(), context.matrices.projection.depth(), context.matrices.texture.depth()];
+            assert_eq!(depths.iter().filter(|depth| **depth == limit).count(), 1);
+            context.pop_matrix().unwrap();
+        }
+    }
+
+    #[test]
+    fn attributes_come_back_in_order() {
+        let mut context = context();
+        assert_eq!(context.pop_attributes(), Err(GlError::StackUnderflow));
+        for size in 0..ATTRIB_DEPTH {
+            context.groups.point_size = f32::from(u8::try_from(size).unwrap());
+            context.push_attributes(Mask(0x2)).unwrap();
+        }
+        assert_eq!(context.push_attributes(Mask(0x2)), Err(GlError::StackOverflow));
+        context.groups.line.width = 9.0;
+        context.pop_attributes().unwrap();
+        assert_eq!((context.attribute_depth(), context.groups.point_size, context.groups.line.width), (15, 15.0, 9.0));
+        context.pop_attributes().unwrap();
+        assert_eq!(context.groups.point_size, 14.0);
+    }
+}
