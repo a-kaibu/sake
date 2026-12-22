@@ -165,8 +165,9 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         let mut sent = false;
         for (at, line) in text.lines().enumerate() {
             sent |= line.contains("take_last_input()") || line.contains("key(VK_SHIFT)");
-            if earlier_input && !sent && line.contains("SetForegroundWindow(") && line.trim_start().starts_with("line(") {
-                report.add(&path, at.saturating_add(1), "CI の順で前のゲストが入力を送るのに、前面を確かめる前に入力を送っていない (take_last_input)。Windows 実機は 0 を返す");
+            let brings = line.contains("SetForegroundWindow(") && line.trim_start().starts_with("line(");
+            if earlier_input && !sent && (brings || line.contains(FOREGROUND_THREAD)) {
+                report.add(&path, at.saturating_add(1), "CI の順で前のゲストが入力を送るのに、前面を確かめる前に入力を送っていない (take_last_input)。Windows 実機は前面を渡さない");
             }
         }
         earlier_input |= text.contains("SendInput(") || text.contains("take_last_input()");
@@ -186,6 +187,8 @@ const TIMER_CALLS: [&str; 3] = [
 ];
 /// 並べて動かすものが互いに乱さないための手順: ビルドの終わりを待ってから実機の時刻を測り、sake の組は自分の写しで動かす。
 const SEPARATE: [&str; 3] = ["\nwait \"$release\" || released=$?\n", "local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts"];
+/// 前面のスレッドの、入力の持ち主を問う呼び出し。
+const FOREGROUND_THREAD: &str = "GetGUIThreadInfo(0,";
 /// sake-guest が全てのゲストを書き出す所。
 const GUEST_BIN_WRITES: &str = "sake_testkit::GUESTS.iter().try_for_each(|guest| std::fs::write(dir.join(format!(\"{}.exe\", guest.name)), guest.exe))";
 

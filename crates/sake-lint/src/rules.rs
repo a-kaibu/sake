@@ -456,7 +456,7 @@ pub const RULES: &[Rule] = &[
     evidence::PROOFS_RULE,
     Rule {
         id: "golden-on-windows", kind: crate::Kind::Ledger,
-        about: "guest/ の .golden はどれも guest/guests.toml で golden = true で、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは先に入力を送ってから SetForegroundWindow を呼ぶ",
+        about: "guest/ の .golden はどれも guest/guests.toml で golden = true で、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは先に入力を送ってから、SetForegroundWindow を呼ぶか前面のスレッドを GetGUIThreadInfo で問う",
         check: evidence::golden_on_windows,
         breaks: &[
             |repo| repo.append("guest/other.golden", "x"),
@@ -473,6 +473,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("local root=\"target/sake-guest-$worker\"", "local root=\"$out\"")),
             |repo| repo.edit(evidence::GUEST_BIN, |text| text.replace("dir.join(format!(\"{}.exe\", guest.name))", "dir.join(format!(\"{}.dat\", guest.name))")),
             |repo| repo.edit("guest/track.c", |text| text.replace("    line(\"last_input\", take_last_input());\n", "")),
+            |repo| repo.edit("guest/threadinfo.c", |text| text.replace("    put_hex(take_last_input());\n", "")),
         ],
     },
 ];
