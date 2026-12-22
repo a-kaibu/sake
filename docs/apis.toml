@@ -9224,6 +9224,20 @@ verified = ["gdipcap.golden: plain.clone, arrow.clone.changed, arrow.clone.refus
 
 [[api]]
 module = "gdiplus"
+name = "GdipCloneFont"
+contract = "フォントか出力先が NULL なら InvalidParameter。他は同じ族・大きさ・形・単位の新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.clone, clone, clone.same, clone.font"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCloneFontFamily"
+contract = "族か出力先が NULL なら InvalidParameter。族の借りを一つ増やし、同じポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.clone, clone, clone.same, clone.null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipCloneImage"
 contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は、画素・パレット・貸し出しを分け合う絵のポインタを書いて Ok。GdipBitmapLockBits・GdipBitmapSetPixel (拒む呼び出しも) と、正しい GdipSetImagePalette で、呼ばれた絵が分かれる。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
@@ -9277,6 +9291,34 @@ name = "GdipCreateCustomLineCap"
 contract = "起きていなければ GdiplusNotInitialized、出力先か両方の道が NULL なら InvalidParameter。塗りの道が一点か二点か、線の道が一点なら InvalidParameter、塗りの道が縦の軸を 2^-23 以上の深さで横切らなければ NotImplemented で、どちらも NULL を書く。他は端を作って Ok。範囲の外の底の端は LineCapFlat になる。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
 verified = ["gdipcap.golden: shape, random, base, both.bad, empty, create.none"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFont"
+contract = "族か出力先が NULL か、大きさが 0 以下か (NaN と無限大は受け取る)、単位が 0 と 2 から 6 の他なら InvalidParameter。形はどの値でもそのまま持つ。ファイルから加えた族を初めて使えば最後のエラーは 0。他は新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.family, null.out, 41400000, 7fc00000", "gdipfam.golden: font"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFontFamilyFromName"
+contract = "始める前なら GdiplusNotInitialized、名前か出力先が NULL なら InvalidParameter。集まり (NULL なら機械の書体) から、どれかの言語の名前が大文字と小文字を区別せずに一致する族を選び、借りを一つ増やしてポインタを書いて Ok。無ければ NULL を書いて FontFamilyNotFound。機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnlistedFont", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfam.golden: early.name, null.name, absent, empty.find, by", "gdiplist.golden: alias, found"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFontFromLogfontA"
+contract = "DC か LOGFONT か出力先が NULL なら InvalidParameter。DC でなければ ERROR_INVALID_HANDLE で出力先に NULL を書いて NotTrueTypeFont。既定のコードページのバイトの名前・太さ・文字の集合から GDI の選ぶ TrueType の書体を選び、無ければ NULL を書いて NotTrueTypeFont。大きさは高さの大きさ (0 は 16、2 より小さければ 2)、単位は World、形は太さ - 400 が 150 を超えれば太字に斜体・下線・打ち消し線の印を足したもので、新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredFaceName", "GdiplusCase::UnmeasuredLogFont", "GdiplusCase::UnmeasuredLogFontDc", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfont.golden: log", "gdiplist.golden: face"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFontFromLogfontW"
+contract = "DC か LOGFONT か出力先が NULL なら InvalidParameter。DC でなければ ERROR_INVALID_HANDLE で出力先に NULL を書いて NotTrueTypeFont。UTF-16の名前・太さ・文字の集合から GDI の選ぶ TrueType の書体を選び、無ければ NULL を書いて NotTrueTypeFont。大きさは高さの大きさ (0 は 16、2 より小さければ 2)、単位は World、形は太さ - 400 が 150 を超えれば太字に斜体・下線・打ち消し線の印を足したもので、新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredLogFont", "GdiplusCase::UnmeasuredLogFontDc", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfont.golden: log", "gdiplist.golden: face"]
 
 [[api]]
 module = "gdiplus"
@@ -9511,6 +9553,20 @@ verified = ["gdipcap.golden: arrow.delete, delete.null"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipDeleteFont"
+contract = "フォントが NULL なら InvalidParameter、他はフォントを消して Ok。族の借りは変わらない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.delete, font.delete, clone.delete"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDeleteFontFamily"
+contract = "族が NULL なら InvalidParameter。他は借りを一つ減らして Ok。渡した書体の族は、借りが 0 になれば無くなる。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.delete, by.delete, family.delete"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipDeleteGraphics"
 contract = "描く先が NULL なら InvalidParameter、他は消して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -9536,6 +9592,13 @@ name = "GdipDeletePen"
 contract = "ペンが NULL なら InvalidParameter、他は消して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdippen.golden: pen.delete, pen.delete_null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDeletePrivateFontCollection"
+contract = "ポインタの番地が NULL なら InvalidParameter。指す集まりを消して族の借りを一つずつ減らし、NULL を書いて Ok。指す値が NULL なら何も消さない。"
+unsupported = ["GdiplusCase::InstalledCollection", "GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.drop, null.drop.held"]
 
 [[api]]
 module = "gdiplus"
@@ -9630,6 +9693,20 @@ verified = ["gdipbrush.golden: solid, hatch, type.null", "gdipline.golden: line,
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetCellAscent"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の単位の上の高さを 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.ascent, ascent.null, cells"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetCellDescent"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の単位の下の深さを 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.descent, descent.null, cells"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipGetCompositingQuality"
 contract = "描く先か出力先が NULL なら InvalidParameter、他は色の混ぜ方の質を書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -9676,6 +9753,97 @@ name = "GdipGetCustomLineCapWidthScale"
 contract = "端か出力先が NULL なら InvalidParameter、他は幅の倍率を書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipcap.golden: set.scale, scale.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetEmHeight"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の大きさを 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.em, em.null, cells"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFamily"
+contract = "フォントか出力先が NULL なら InvalidParameter。フォントを作った族のポインタを書いて Ok。族の借りは増えない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.getfamily, out.family"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFamilyName"
+contract = "族が NULL なら InvalidParameter、出力先が NULL なら Ok。言語の下の 16 ビットの名前、無ければ英語の名前、それも無ければ名前表で初めの名前を、31 語までと終わりの 0 で書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredNameLanguage"]
+verified = ["gdipfam.golden: null.familyname, name, name.null", "gdiplist.golden: named"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontCollectionFamilyCount"
+contract = "集まりか出力先が NULL なら InvalidParameter。族の数を書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfam.golden: null.count, count.null", "gdiplist.golden: count"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontCollectionFamilyList"
+contract = "集まりか並びか数の出力先が NULL なら InvalidParameter。英語の名前を大文字にした順の族のポインタを、求めた数まで (0 以下なら 0 個) 並びに書き、書いた数を書いて Ok。借りは増えない。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfam.golden: null.list, list, list.nofound, list.nolist", "gdiplist.golden: found, family"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontHeight"
+contract = "フォントか出力先が NULL なら InvalidParameter。大きさを、World と Pixel ならそのまま、他の単位なら 96 dpi の画素をグラフィックスの長さの単位で割って直し、行の間隔を掛けて em で割った単精度の値を書いて Ok。"
+unsupported = ["GdiplusCase::NullGraphics", "GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.height, out.height, nowhere.height"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontHeightGivenDPI"
+contract = "フォントか出力先が NULL なら InvalidParameter。大きさを、World と Pixel ならそのまま、他の単位なら渡した解像度の画素に直し、行の間隔を掛けて em で割った単精度の値を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.dpi, out.dpi"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontSize"
+contract = "フォントか出力先が NULL なら InvalidParameter。作ったときの大きさを書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.size, out.size"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontStyle"
+contract = "フォントか出力先が NULL なら InvalidParameter。作ったときの形の値をそのまま書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.style, out.style"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontUnit"
+contract = "フォントか出力先が NULL なら InvalidParameter。作ったときの単位を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.unit, out.unit"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetGenericFontFamilyMonospace"
+contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Courier New のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdiplist.golden: mono"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetGenericFontFamilySansSerif"
+contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Microsoft Sans Serif のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdiplist.golden: sans"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetGenericFontFamilySerif"
+contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Times New Roman のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdiplist.golden: serif"]
 
 [[api]]
 module = "gdiplus"
@@ -9826,6 +9994,13 @@ verified = ["gdipline.golden: mode, rect_i.get, rect_i.null_out"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetLineSpacing"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の単位の行の間隔を 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.line, line.null, cells"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipGetLineTransform"
 contract = "筆か行列が NULL なら InvalidParameter、他は行列を筆の行列に替えて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -9837,6 +10012,20 @@ name = "GdipGetLineWrapMode"
 contract = "筆か出力先が NULL なら InvalidParameter、他は塗り方の番号を書いて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdipline.golden: wrap.set, wrap.get, wrap.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLogFontA"
+contract = "フォント・グラフィックス・出力先のどれかが NULL なら InvalidParameter。高さは、大きさを画素に直して 0.5 を足して切り捨てた値の負 (32 ビットからあふれれば 0x80000000)、太さは太字なら 700 で他は 400、斜体・下線・打ち消し線は形の印、文字の集合は渡した書体なら 1 で機械の書体は測った値。名前は既定のコードページのバイトで、終わりの 0 の後のバイトには触れない。"
+unsupported = ["GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredFaceName"]
+verified = ["gdipfont.golden: null.loga, nowhere.loga"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLogFontW"
+contract = "フォント・グラフィックス・出力先のどれかが NULL なら InvalidParameter。高さは、大きさを画素に直して 0.5 を足して切り捨てた値の負 (32 ビットからあふれれば 0x80000000)、太さは太字なら 700 で他は 400、斜体・下線・打ち消し線は形の印、文字の集合は渡した書体なら 1 で機械の書体は測った値。名前はUTF-16で、終わりの 0 の後のバイトには触れない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.logw, out.logw, nowhere.logw"]
 
 [[api]]
 module = "gdiplus"
@@ -10169,6 +10358,13 @@ verified = ["gdipmat.golden: m4 invertible, m7 invertible, m13 invertible, inver
 
 [[api]]
 module = "gdiplus"
+name = "GdipIsStyleAvailable"
+contract = "族か出力先が NULL なら InvalidParameter。ファイルから加えた族を初めて使えば最後のエラーは 0。どの形の値でも 1 を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.style, style.null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipMultiplyLineTransform"
 contract = "行列が NULL なら筆によらず何もせずに Ok、筆が NULL か行列に逆が無ければ InvalidParameter で何も変えない。他は行列を掛けて Ok。順は 0 が前、他は全て後。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -10194,6 +10390,34 @@ name = "GdipMultiplyTextureTransform"
 contract = "行列が NULL なら筆によらず何もせずに Ok。筆が NULL か、逆の無い行列なら InvalidParameter。他は行列を掛けて Ok で、順は 0 の他の全ての値で後。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdiptex.golden: turn, multiply.flat, multiply.null, multiply.null_order, null.multiply, null.multiply_null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipNewInstalledFontCollection"
+contract = "始める前なら GdiplusNotInitialized、出力先が NULL なら InvalidParameter。機械の書体の集まりのポインタを書いて Ok。いつも同じポインタで、初めてなら最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipfam.golden: null.installed", "gdipfont.golden: nowhere.height"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipNewPrivateFontCollection"
+contract = "始める前なら GdiplusNotInitialized、出力先が NULL なら InvalidParameter。空の集まりのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipfam.golden: early.private, null.private, private, empty"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipPrivateAddFontFile"
+contract = "集まりか名前が NULL なら InvalidParameter。空の名前は ERROR_INVALID_PARAMETER で FileNotFound、無いファイルとディレクトリは ERROR_FILE_NOT_FOUND で FileNotFound、名前がディレクトリなら ERROR_ACCESS_DENIED で GenericError、空のファイルは ERROR_FILE_INVALID で Ok。他は最後のエラーを 0 にし、書体の族を集まりに加えて Ok。書体でない中身は何も加えずに Ok。"
+unsupported = ["GdiplusCase::FontFileReadFailed", "GdiplusCase::ObjectsRunOut", "GdiplusCase::SameFamily", "GdiplusCase::UnknownObject", "GdiplusCase::UnopenableFontFile", "GdiplusCase::UnreadableFont"]
+verified = ["gdipfam.golden: null.file, private, gathered"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipPrivateAddMemoryFont"
+contract = "集まりか中身が NULL か、大きさが 0 以下なら InvalidParameter。他は中身の書体の族を集まりに加えて Ok。書体でない中身と、em の大きさが 0 の書体は何も加えずに Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::SameFamily", "GdiplusCase::UnknownObject", "GdiplusCase::UnreadableFont"]
+verified = ["gdipfam.golden: null.memory, add.null, add.none, add.negative, add.trash, gathered"]
 
 [[api]]
 module = "gdiplus"

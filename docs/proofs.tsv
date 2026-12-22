@@ -391,6 +391,8 @@ gdiplus_covered_samples	1	標本の範囲の全 i32 と、長さ 2^31 までの�
 gdiplus_deep_products	5	0 から 8192 の全ての値と割合 (scaled)。
 gdiplus_drawn_pairs	1	5 画素の全ての色と位置、番地の全ての余り (drawn)。
 gdiplus_edge_crossings	1	両端の位置と行の全ての i8 (Edge::between・crossing)。
+gdiplus_font_cells	4	表の寸法の全ての値 (Cells::of)。
+gdiplus_font_sizes	1	全ての大きさの bit・形・単位の u32 (Font::of)。
 gdiplus_format_numbers	1	番号とその最大の全 u32 の組 (numbered)。
 gdiplus_format_stops	4	始めの幅と二つの位置の全てのビット列と、空の並び (Format::set_stops)。
 gdiplus_hatch_styles	1	GpHatchStyle と二つの色の全 u32 (Hatch::of)。
@@ -401,6 +403,8 @@ gdiplus_line_focus	1	頂の場所と高さの全てのビット列 (Focus::of)�
 gdiplus_line_modes	1	LinearGradientMode の全 u32 (mode_angle)。
 gdiplus_line_short_blends	3	空と一つの並びの全ての値と位置 (Blend::of_factors・of_colors)。
 gdiplus_line_wraps	1	塗り方の番号の全 u32 (wraps と Line::rewrap。他の欄は変わらない)。
+gdiplus_logfont_heights	1	全ての i32 の高さと、全ての高さを測った族か (em_of)。
+gdiplus_logfont_weights	1	全ての i32 の太さ (is_bold)。
 gdiplus_matrix_elements	7	行列の六つの要素の全てのビット列 (Matrix::of と elements が NaN でもビットのまま往復する)。
 gdiplus_matrix_handles_differ	1	行列・道・筆・線の端のポインタの、渡した数の全ての組 (next_handle)。番号が尽きるときを除く
 gdiplus_matrix_order	1	GpMatrixOrder の全 u32 (Order::of)。
