@@ -123,6 +123,16 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
     shared_kind(handle) == Some(Kind::Cursor)
 }
 
+/// 共有のカーソル `cursor` のハンドル。
+///
+/// # 契約
+/// - 拒む: 共有のハンドルの並びに無ければ `None`
+/// - 後: LoadCursorA(NULL, 番号) の返すハンドル @test(sake::guests classcursor::the_default_host_matches_windows)
+#[must_use]
+pub fn shared_cursor(cursor: super::cursor::Shared) -> Option<Hcursor> {
+    handle_of(Kind::Cursor, cursor.number())
+}
+
 /// 共有のアイコン (LoadIconA(NULL, ..) のハンドル) の番号。
 ///
 /// # 契約

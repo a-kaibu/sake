@@ -111,7 +111,7 @@ impl Pcm {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, u64) -> u64)]
-    fn bytes_in(self, nanos: u64) -> u64 {
+    pub(super) fn bytes_in(self, nanos: u64) -> u64 {
         let frames = u128::from(nanos).saturating_mul(u128::from(self.rate)) / NANOS;
         u64::try_from(frames.saturating_mul(u128::from(self.block))).unwrap_or(u64::MAX)
     }
@@ -123,7 +123,7 @@ impl Pcm {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self, u64) -> u64)]
-    fn nanos_for(self, bytes: u64) -> u64 {
+    pub(super) fn nanos_for(self, bytes: u64) -> u64 {
         let frames = u128::from(bytes).div_ceil(u128::from(self.block));
         let nanos = frames.saturating_mul(NANOS).div_ceil(u128::from(self.rate));
         u64::try_from(nanos).unwrap_or(u64::MAX)

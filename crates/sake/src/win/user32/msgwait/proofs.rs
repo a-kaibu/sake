@@ -88,3 +88,13 @@ fn user_msgwait_masks() {
     let mask: u32 = kani::any();
     assert!(crate::win::user32::msgwait::measured_mask(mask) == (mask == 0x04FF || mask == 0x0001 || mask == 0x0008 || mask == 0x00FF));
 }
+
+/// 新しい入力の答えは、WaitMessage がいつも TRUE、MsgWaitForMultipleObjects が対象の数。任意の数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_wait_message_answer() {
+    use crate::win::user32::msgwait::Caller;
+    let count: u32 = kani::any();
+    assert_eq!(Caller::WaitMessage.input(count), 1);
+    assert_eq!(Caller::MsgWait.input(count), count);
+}

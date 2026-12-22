@@ -57,11 +57,17 @@ impl Windows {
     /// # 契約
     /// - 前: `thread` は音のサービスのスレッド @caller
     /// - 拒む: 担当するサービスの拒むものなら `End`
-    /// - 後: DirectSound のスレッドなら通知を、winmm のスレッドなら音の通知を進める
+    /// - 後: DirectSound のスレッドなら通知を、動画のスレッドなら動画を、winmm の他のスレッドなら音の通知を進める
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — サービスの途中で止まる
     fn wave_service(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
-        if self.dsound.services.contains_key(&thread) { dsound::notify::service(self, env, thread) } else { winmm::api::service(self, env, thread) }
+        if self.dsound.services.contains_key(&thread) {
+            dsound::notify::service(self, env, thread)
+        } else if self.winmm.movies.serves(thread) {
+            winmm::mcimovie::service(self, env, thread)
+        } else {
+            winmm::api::service(self, env, thread)
+        }
     }
 
     /// 実行器が境界の `addr` で止まった。関数を処理するか、スレッドを終わらせる。
@@ -301,6 +307,7 @@ impl Windows {
             let answer = match reader {
                 Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
@@ -388,6 +395,7 @@ impl Windows {
             match reader {
                 Whole::Profile => drop(self.kernel32.profile_reads.remove(&io)),
                 Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
+                Whole::Movie => self.winmm.movies.forget_read(io),
                 Whole::VersionInfo => drop(self.version.reads.remove(&io)),
                 Whole::Image => drop(self.kernel32.launches.remove(&io)),
             }
@@ -458,6 +466,7 @@ impl Windows {
                 dsound::playback::close(buffer, env, *target);
             }
         }
+        self.winmm.movies.release(env);
         for (handle, wave) in &mut self.winmm.waves {
             if !wave.closed {
                 wave.closed = true;

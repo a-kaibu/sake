@@ -21,6 +21,7 @@ cases! {
         CharOutsideBmp = "基本多言語面の外の文字",
         ChildProcessImage = "子のプロセスの実行ファイルの読めないイメージ",
         ChildProcessWow64 = "IsWow64Process に渡した子のプロセスのハンドル",
+        ChildThreadHandle = "SetThreadIdealProcessor に渡した子のプロセスのスレッドのハンドル",
         ChildThreadPriority = "SetThreadPriority・GetThreadPriority に渡した子のプロセスのスレッドのハンドル",
         ClassDllCompanionLookup = "クラスだけを作る DLL (riched32) を読み込んだ後の、一緒に読み込まれたかを測っていないシステムの DLL の名前",
         ClassDllRelease = "クラスだけを作る DLL (riched32) の最後の FreeLibrary か、それが一緒に読み込んだ DLL (riched20) の FreeLibrary",

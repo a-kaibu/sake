@@ -19,6 +19,7 @@
 //!   ComboBox は DLGC_WANTCHARS | DLGC_WANTARROWS、msctls_progress32 は 0。
 //! - CB_ADDSTRING は足した位置 (0 から)、CB_GETCOUNT は数。PBM_SETPOS は前の位置、PBM_GETPOS は今の位置。
 
+use super::usage::Usage;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -123,6 +124,8 @@ pub enum SystemClass {
     RichEdit,
     /// RichEdit20A (riched32 が一緒に読み込む riched20、[`super::richedit`])。
     RichEdit20A,
+    /// VideoRenderer (動画を映す quartz のウィンドウ、[`super::screen`])。
+    Screen,
 }
 
 impl SystemClass {
@@ -144,6 +147,7 @@ impl SystemClass {
             Self::Progress => b"msctls_progress32",
             Self::RichEdit => b"RICHEDIT",
             Self::RichEdit20A => b"RichEdit20A",
+            Self::Screen => b"VideoRenderer",
         }
     }
 
@@ -165,7 +169,7 @@ impl SystemClass {
             Self::Static => Some(0x8082),
             Self::ComboBox => Some(0x8085),
             Self::Progress => Some(0x80A0),
-            Self::RichEdit | Self::RichEdit20A => None,
+            Self::RichEdit | Self::RichEdit20A | Self::Screen => None,
         }
     }
 
@@ -181,7 +185,7 @@ impl SystemClass {
         match self {
             Self::Dialog => 30,
             Self::RichEdit | Self::RichEdit20A => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress => 0,
+            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::Screen => 0,
         }
     }
 }
@@ -208,7 +212,7 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     }
     let proc_addr = match class {
         SystemClass::Dialog => super::needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?,
-        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit | SystemClass::RichEdit20A => {
+        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::Screen => {
             super::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?
         }
     };
@@ -218,11 +222,11 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     };
     let (style, background) = match class {
         SystemClass::RichEdit | SystemClass::RichEdit20A => (super::richedit::CLASS_STYLE, super::richedit::CLASS_BACKGROUND),
-        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress => (0, 0),
+        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {
         encoding: ClassEncoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
-        style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: 0,
+        style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))
@@ -395,17 +399,22 @@ impl Kind {
         }
     }
 
-    /// ダイアログの子として作ると済む、プロセスで一度だけの準備 (Windows 実機 guest/dlgfirst.golden・dlgcombo.golden・
-    /// dlgrich.golden・oncedialog.golden)。
+    /// 様式 `style` のダイアログの子として作ると済む、プロセスで一度だけの準備 (Windows 実機 guest/dlgfirst.golden・dlgcombo.golden・
+    /// dlgrich.golden・oncedialog.golden・childdlgerr.golden)。
     ///
     /// # 契約
-    /// - 後: 進み具合の棒は最初の SM_CXSIZE と最初のダイアログの準備、コンボボックスと RICHEDIT は最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows)
+    /// - 後: 進み具合の棒は最初の SM_CXSIZE と最初のダイアログの準備、RICHEDIT と、WS_VSCROLL のある Edit・コンボボックスは最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows) @test(sake::guests childdlgerr::the_default_host_matches_windows) @kani(user_control_prepares)
+    ///
+    /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
     #[must_use]
-    pub const fn prepares(&self) -> super::frame::dialog::Prepares {
+    #[flux_rs::spec(fn(&Self, u32) -> super::frame::dialog::Prepares)]
+    pub const fn prepares(&self, style: u32) -> super::frame::dialog::Prepares {
+        use super::frame::dialog::Prepares;
         match self {
-            Self::Progress { .. } => super::frame::dialog::Prepares::SizeAndDialog,
-            Self::ComboBox { .. } | Self::RichEdit { .. } => super::frame::dialog::Prepares::Size,
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } => super::frame::dialog::Prepares::Nothing,
+            Self::Progress { .. } => Prepares::SizeAndDialog,
+            Self::RichEdit { .. } => Prepares::Size,
+            Self::Edit { .. } | Self::ComboBox { .. } => if style & WS_VSCROLL != 0 { Prepares::Size } else { Prepares::Nothing },
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } => Prepares::Nothing,
         }
     }
 

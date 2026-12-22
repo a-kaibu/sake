@@ -24,6 +24,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
+use super::child::WM_PARENTNOTIFY;
 use super::control::{self, Control, Kind, SystemClass};
 use super::family::Family;
 use super::{Hwnd, Rect, Role, class_key};
@@ -44,8 +45,6 @@ const WNDCLASSEXA_LEN: u32 = 48;
 const RICHEDIT50W: &[u8] = b"RICHEDIT50W";
 /// WM_CREATE (WM_PARENTNOTIFY の wParam の下の語)。
 const WM_CREATE: u32 = 0x0001;
-/// WM_PARENTNOTIFY。
-pub(super) const WM_PARENTNOTIFY: u32 = 0x0210;
 /// WM_GETTEXTLENGTH。
 const WM_GETTEXTLENGTH: u32 = 0x000E;
 /// WM_DESTROY。
@@ -204,7 +203,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     let client = super::dialog::inset(window, super::dialog::child_edge(style, ex_style));
     let kind = Kind::RichEdit { limit: DEFAULT_LIMIT };
     let created_error = kind.created_error();
-    let prepares = kind.prepares();
+    let prepares = kind.prepares(style);
     let shape = super::dialog::Shape {
         class, style, ex_style, window, client, text: Vec::new(),
         family: Family::Child { parent: dialog.hwnd(), id: menu }, role: Role::Control(Control { kind, font: 0 }),
