@@ -6,6 +6,7 @@ use super::bits::{A8R8G8B8, X8R8G8B8, lockable};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
@@ -428,6 +429,22 @@ impl Spot {
 pub(super) fn put_words(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32, words: &[u32]) -> Result<(), End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(api, D3d9Case::UnwritableOut)
+}
+
+/// 語 `words` を番地 `out` に小さい端で書く。書けなければ、実機と同じアクセス違反の例外にする。
+///
+/// # 契約
+/// - 拒む: ホストが止めれば `End`
+/// - 後: `out` からの全ての語。書けない番地なら呼び出したスレッドの例外の答え @test(sake::guests d3d9bind::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリに書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, &[u32]) -> Result<Result<(), Reply>, End>)]
+pub(super) fn put_or_raise(ctx: &mut Ctx<'_, '_, D3d9>, out: u32, words: &[u32]) -> Result<Result<(), Reply>, End> {
+    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let at = ctx.at();
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_raise(at)
 }
 
 /// 番地 `from` の `N` 語。

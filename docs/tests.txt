@@ -1606,6 +1606,8 @@ sake::guests d3d8scene::the_default_host_matches_windows
 sake::guests d3d8state::any_working_host_matches_windows
 sake::guests d3d8state::the_default_host_matches_windows
 sake::guests d3d9alpha::the_default_host_matches_windows
+sake::guests d3d9bind::any_working_host_matches_windows
+sake::guests d3d9bind::the_default_host_matches_windows
 sake::guests d3d9block::any_working_host_matches_windows
 sake::guests d3d9block::the_default_host_matches_windows
 sake::guests d3d9caps::any_working_host_matches_windows

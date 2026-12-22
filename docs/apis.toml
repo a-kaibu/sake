@@ -4869,9 +4869,9 @@ verified = ["d3d9param.golden: palette.get.0x00000000, palette.same.0x00000000"]
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::GetPixelShader"
-contract = "据えた画素シェーダー (無ければ NULL) を書き、その参照が一つ増える。"
-unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnwritableOut"]
-verified = ["d3d9run.golden: get, same"]
+contract = "据えた画素シェーダー (無ければ NULL) を書き、その参照が一つ増える。書けない出力先ならアクセス違反の例外。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9bind.golden: get, same"]
 
 [[api]]
 module = "d3d9"
@@ -4988,9 +4988,9 @@ verified = ["d3d9own.golden: form.first, form.declared, form.null, form.released
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::GetVertexShader"
-contract = "据えた頂点シェーダー (無ければ NULL) を書き、その参照が一つ増える。"
-unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnwritableOut"]
-verified = ["d3d9run.golden: get, same"]
+contract = "据えた頂点シェーダー (無ければ NULL) を書き、その参照が一つ増える。書けない出力先ならアクセス違反の例外。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9bind.golden: get, same"]
 
 [[api]]
 module = "d3d9"
@@ -5137,7 +5137,7 @@ module = "d3d9"
 name = "IDirect3DDevice9::SetPixelShader"
 contract = "画素シェーダーが据わる (NULL なら固定の計算に戻る)。見せる参照は変わらず、前に据えていた参照の無いシェーダーは消える。"
 unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotShader"]
-verified = ["d3d9run.golden: set, refs"]
+verified = ["d3d9bind.golden: set, refs"]
 
 [[api]]
 module = "d3d9"
@@ -5242,7 +5242,7 @@ module = "d3d9"
 name = "IDirect3DDevice9::SetVertexShader"
 contract = "頂点シェーダーが据わる (NULL なら固定の計算に戻る)。見せる参照は変わらず、前に据えていた参照の無いシェーダーは消える。"
 unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotShader"]
-verified = ["d3d9run.golden: set, refs"]
+verified = ["d3d9bind.golden: set, refs"]
 
 [[api]]
 module = "d3d9"

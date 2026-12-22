@@ -227,7 +227,7 @@ pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
     }
 }
 
-/// 他の DLL の面 (DirectDraw の主面、Direct3D 9 と DXGI の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
+/// 他の DLL の面 (DirectDraw の主面と DXGI の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
