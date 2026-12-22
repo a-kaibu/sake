@@ -14,16 +14,16 @@ impl FrameLen {
     ///
     /// 篩型で絞らない: 長さはどの値でも (余りを足すだけ)
     #[flux_rs::spec(fn(u32, u16) -> Option<FrameLen>)]
-    pub(super) const fn covering(bytes: u32, block: u16) -> Option<FrameLen> {
-        let block = if block == 0 { 1 } else { block as u32 };
-        match bytes.checked_next_multiple_of(block) {
-            Some(len) => Some(FrameLen(len)),
-            None => None,
-        }
+    pub(super) fn covering(bytes: u32, block: u16) -> Option<FrameLen> {
+        let block = u32::from(block).max(1);
+        bytes.checked_next_multiple_of(block).map(FrameLen)
     }
 
     /// # 契約
-    /// - 後: バイト数
+    /// - 後: バイト数 @kani(dsound_frame_len)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (取り出すだけ)
+    #[flux_rs::spec(fn(FrameLen) -> u32)]
     pub(crate) const fn get(self) -> u32 {
         self.0
     }
@@ -36,10 +36,7 @@ impl FrameLen {
 ///
 /// 篩型で絞らない: 位置はどの値でも (余りを引くだけ)
 #[flux_rs::spec(fn(u32, u16) -> u32)]
-pub(super) const fn start(position: u32, block: u16) -> u32 {
-    let block = if block == 0 { 1 } else { block as u32 };
-    match position.checked_rem(block) {
-        Some(rest) => position.saturating_sub(rest),
-        None => position,
-    }
+pub(super) fn start(position: u32, block: u16) -> u32 {
+    let block = u32::from(block).max(1);
+    position.saturating_sub(position.checked_rem(block).unwrap_or(0))
 }

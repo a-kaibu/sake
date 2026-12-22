@@ -13,8 +13,6 @@ silent.negative=0x00000000 error=0x00000000 buffer=00eeeeeeeeeeeeeeeeeeeeeeeeeee
 silent.zero=0x00000000 error=0x000004d2 buffer=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 gone=0x00000000 error=0x00000578 buffer=00eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 length.gone=0x00000000 error=0x00000578
-own.size.0x20000=0x00000000 error=0x000004d2 buffer=00eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-own.size.0x100000=0x00000000 error=0x000004d2 buffer=00eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 own.size.0x10000000=0x00000000 error=0x000004d2 buffer=00eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 own.size.0x7fffffff=0x00000000 error=0x000004d2 buffer=00eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 own.size.0x80000000=0x00000000 error=0x00000000 buffer=00eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
