@@ -246,10 +246,10 @@ pub(super) enum Signal {
 /// 名前つきのイベントかセマフォ (`kind`) を開く (`OpenEventA`・`OpenEventW`・`OpenSemaphoreA`)。
 ///
 /// # 契約
-/// - 拒む: ALL_ACCESS の他の権利、継ぐ印、NULL か空の名前、別の種類の名前 (Windows で測っていない) は `Unsupported`
+/// - 拒む: ALL_ACCESS の他の権利と継ぐ印 (Windows で測っていない) は `Unsupported`
 /// - 後: 名前の合図 (別のプロセスが作ったものも) をもう一つ保持した新しいハンドル (最後のエラーは変えない)、無い名前は
-///   ERROR_FILE_NOT_FOUND で NULL (guest/semname.golden、guest/childproc.golden の子の `OpenEventA`)。kome の資源が尽きれば
-///   ERROR_NO_SYSTEM_RESOURCES で NULL @test(sake::guests semname::the_default_host_matches_windows) @test(sake::guests childproc::the_default_host_matches_windows)
+///   ERROR_FILE_NOT_FOUND で NULL (guest/semname.golden、guest/childproc.golden の子の `OpenEventA`)、NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE で NULL (guest/openw.golden)。kome の資源が尽きれば
+///   ERROR_NO_SYSTEM_RESOURCES で NULL @test(sake::guests semname::the_default_host_matches_windows) @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests openw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -262,8 +262,10 @@ pub(super) fn open_signal(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (a
     if inherit != 0 {
         return Err(unsupported(api, Kernel32Case::UnmeasuredInherit));
     }
-    let Name::Text(text) = name else {
-        return Err(unsupported(api, Kernel32Case::UnmeasuredOpenName));
+    let text = match name {
+        Name::Null => return ctx.fail(WinError::INVALID_PARAMETER, 0),
+        Name::Empty => return ctx.fail(WinError::INVALID_HANDLE, 0),
+        Name::Text(text) => text,
     };
     let found = ctx.dll().objects.find(&text);
     let opened = match (found, kind) {
@@ -271,7 +273,7 @@ pub(super) fn open_signal(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (a
         (Some(Shared::Event(object)), Signal::Event) => another_signal_handle(ctx, object, Object::Event, Shared::Event)?,
         (Some(Shared::Semaphore(object)), Signal::Semaphore) => another_signal_handle(ctx, object, Object::Semaphore, Shared::Semaphore)?,
         (Some(Shared::Event(_) | Shared::Semaphore(_) | Shared::Mutex(_) | Shared::Section(_)), Signal::Event | Signal::Semaphore) => {
-            return Err(unsupported(api, Kernel32Case::UnmeasuredOpenName));
+            return ctx.fail(WinError::INVALID_HANDLE, 0);
         }
     };
     match opened {

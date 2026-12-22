@@ -510,8 +510,8 @@ fn open_file_mapping_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name):
 /// 名前 `name` の写像を開く (OpenFileMappingA・OpenFileMappingW)。
 ///
 /// # 契約
-/// - 拒む: 測っていない権利か継承する印、空の名前なら `End`
-/// - 後: 名前が NULL なら ERROR_INVALID_PARAMETER、無ければ ERROR_FILE_NOT_FOUND、イベント・mutex・セマフォの名前なら ERROR_INVALID_HANDLE で NULL。写像なら権利 ([`open_rights`]) の新しいハンドルを返し、最後のエラーは変えない (guest/filemap.golden の named.open*・named.gone、guest/filemap2.golden の open.*・views_only.open・unmapped.open) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 拒む: 測っていない権利か継承する印なら `End`
+/// - 後: 名前が NULL なら ERROR_INVALID_PARAMETER、無ければ ERROR_FILE_NOT_FOUND、空の名前とイベント・mutex・セマフォの名前なら ERROR_INVALID_HANDLE で NULL。写像なら権利 ([`open_rights`]) の新しいハンドルを返し、最後のエラーは変えない (guest/filemap.golden の named.open*・named.gone、guest/filemap2.golden の open.*・views_only.open・unmapped.open) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -524,7 +524,7 @@ fn open_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (access, inh
     }
     match name {
         Name::Null => ctx.fail(WinError::INVALID_PARAMETER, 0),
-        Name::Empty => Err(unsupported(api, Kernel32Case::EmptyMappingName)),
+        Name::Empty => ctx.fail(WinError::INVALID_HANDLE, 0),
         Name::Text(text) => match ctx.dll().objects.find(&text) {
             None => ctx.fail(WinError::FILE_NOT_FOUND, 0),
             Some(Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_)) => ctx.fail(WinError::INVALID_HANDLE, 0),

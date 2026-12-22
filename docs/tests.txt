@@ -2255,6 +2255,8 @@ sake::guests noghost::any_working_host_matches_windows
 sake::guests noghost::the_default_host_matches_windows
 sake::guests notify::any_working_host_matches_windows
 sake::guests notify::the_default_host_matches_windows
+sake::guests nuldevice::any_working_host_matches_windows
+sake::guests nuldevice::the_default_host_matches_windows
 sake::guests oemchar::any_working_host_matches_windows
 sake::guests oemchar::the_default_host_matches_windows
 sake::guests oemchar_matches_japanese_windows
@@ -2312,6 +2314,8 @@ sake::guests oncesetcursor::any_working_host_matches_windows
 sake::guests oncesetcursor::the_default_host_matches_windows
 sake::guests oncesetitem::any_working_host_matches_windows
 sake::guests oncesetitem::the_default_host_matches_windows
+sake::guests openw::any_working_host_matches_windows
+sake::guests openw::the_default_host_matches_windows
 sake::guests othershow::any_working_host_matches_windows
 sake::guests othershow::the_default_host_matches_windows
 sake::guests othertext::any_working_host_matches_windows
@@ -2319,6 +2323,10 @@ sake::guests othertext::the_default_host_matches_windows
 sake::guests otherwin::any_working_host_matches_windows
 sake::guests otherwin::the_default_host_matches_windows
 sake::guests outlinetm_matches_japanese_windows
+sake::guests overlap::any_working_host_matches_windows
+sake::guests overlap::the_default_host_matches_windows
+sake::guests overlapedge::any_working_host_matches_windows
+sake::guests overlapedge::the_default_host_matches_windows
 sake::guests ovlstatic::any_working_host_matches_windows
 sake::guests ovlstatic::the_default_host_matches_windows
 sake::guests ovlzero::any_working_host_matches_windows
@@ -2344,6 +2352,8 @@ sake::guests pathgrid_matches_japanese_windows
 sake::guests pathgridw::the_default_host_matches_windows
 sake::guests perfcounter::any_working_host_matches_windows
 sake::guests perfcounter::the_default_host_matches_windows
+sake::guests pipe::any_working_host_matches_windows
+sake::guests pipe::the_default_host_matches_windows
 sake::guests pointer::any_working_host_matches_windows
 sake::guests pointer::the_default_host_matches_windows
 sake::guests pool::any_working_host_matches_windows
@@ -2520,6 +2530,10 @@ sake::guests srwlock::any_working_host_matches_windows
 sake::guests srwlock::the_default_host_matches_windows
 sake::guests sse::any_working_host_matches_windows
 sake::guests sse::the_default_host_matches_windows
+sake::guests stdinnul::any_working_host_matches_windows
+sake::guests stdinnul::the_default_host_matches_windows
+sake::guests stdinpipe::any_working_host_matches_windows
+sake::guests stdinpipe::the_default_host_matches_windows
 sake::guests stdio::any_working_host_matches_windows
 sake::guests stdio::the_default_host_matches_windows
 sake::guests stock::any_working_host_matches_windows

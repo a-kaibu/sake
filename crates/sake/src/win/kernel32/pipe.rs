@@ -341,9 +341,9 @@ fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count,
     const API: &str = "PeekNamedPipe";
     let end = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Pipe(end)) => end,
-        Some(Object::Null | Object::ConsoleOutput(_)) => return Err(unsupported(API, Kernel32Case::ConsoleHandle)),
+        Some(Object::ConsoleOutput(_)) => return Err(unsupported(API, Kernel32Case::ConsoleHandle)),
         Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::File(_)) => return ctx.fail(WinError::INVALID_FUNCTION, FALSE),
+        Some(Object::File(_) | Object::Null) => return ctx.fail(WinError::INVALID_FUNCTION, FALSE),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
             return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }

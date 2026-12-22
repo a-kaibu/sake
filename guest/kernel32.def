@@ -209,6 +209,7 @@ LocalReAlloc@12
 LocalSize@4
 LocalUnlock@4
 LockFile@20
+LockFileEx@24
 LockResource@4
 MapViewOfFile@20
 MapViewOfFileEx@24
@@ -217,7 +218,9 @@ MoveFileExA@12
 MulDiv@12
 MultiByteToWideChar@24
 OpenEventA@12
+OpenEventW@12
 OpenFileMappingA@12
+OpenFileMappingW@12
 OpenMutexA@12
 OpenMutexW@12
 OpenProcess@12
@@ -276,6 +279,7 @@ TryAcquireSRWLockShared@4
 TryEnterCriticalSection@4
 UnhandledExceptionFilter@4
 UnlockFile@20
+UnlockFileEx@20
 UnmapViewOfFile@4
 UnregisterWait@4
 UnregisterWaitEx@8
