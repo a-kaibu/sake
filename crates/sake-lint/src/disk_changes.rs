@@ -103,7 +103,7 @@ pub fn disk_changes_noted(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 名前を移した変化を伝えない。
 pub(crate) fn silent_move(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/relocate.rs", |text| text.replacen("            notify::renamed(core, env, (folded_from, folded_to), kind, replaced, archived)?;\n", "", 1));
+    repo.edit("crates/sake/src/win/kernel32/relocate.rs", |text| text.replacen("            notify::renamed(core, env, (folded_from, folded_to), kind, over, archived)?;\n", "", 1));
 }
 
 /// 自己試験: 一時のファイルを作った変化を伝えない。
