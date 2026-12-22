@@ -13,6 +13,7 @@ typedef struct {
 } CPINFO;
 
 IMPORT DWORD WINAPI GetACP(void);
+IMPORT BOOL WINAPI IsValidCodePage(DWORD cp);
 IMPORT BOOL WINAPI GetCPInfo(DWORD cp, CPINFO *info);
 
 /* _setmbcp の名前 (msvcrt の mbctype.h)。 */
@@ -38,7 +39,7 @@ int _setmbcp(int code_page) {
     if (code_page == MB_CP_SBCS) {
         memset(mb_lead, 0, sizeof mb_lead);
         mb_code_page = MB_CP_SBCS;
-    } else if (!GetCPInfo((DWORD)code_page, &info)) {
+    } else if (!IsValidCodePage((DWORD)code_page) || !GetCPInfo((DWORD)code_page, &info)) {
         set_errno(EINVAL);
         result = -1;
     } else {

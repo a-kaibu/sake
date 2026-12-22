@@ -1,4 +1,4 @@
-/* ひな型 (text.h・digits.h・radix.h) に渡す、16 ビットの単位の文字列 (WCHAR) の型と名前。使い終わったら unnamed.h を取り込む。 */
+/* ひな型 (text.h・digits.h・radix.h・print.h) に渡す、16 ビットの単位の文字列 (WCHAR) の型と名前。使い終わったら unnamed.h を取り込む。 */
 #define UNIT WCHAR
 #define PLAIN WCHAR
 #define CHARACTER WCHAR
@@ -43,3 +43,40 @@
 #define ULTO _ultow
 #define I64TO _i64tow
 #define UI64TO _ui64tow
+#define SINK UnitSink
+#define PUT_ONE put_unit
+#define PUT_MANY put_unit_run
+#define PUT_BYTES bytes_to_units
+#define PUT_UNITS units_to_units
+#define PUT_PIECE put_unit_piece
+#define READ_DIGITS read_unit_count
+#define READ_SPEC read_unit_spec
+#define STRICT_LETTER strict_unit_letter
+#define OUTPUT output_units
+#define PUT_END end_units
+#define MEMORY unit_memory
+#define BOUNDED bounded_units
+#define CHECKED checked_units
+#define SPRINTF _swprintf
+#define VSPRINTF vswprintf
+#define SNPRINTF _snwprintf
+#define VSNPRINTF _vsnwprintf
+#define SCPRINTF _scwprintf
+#define VSCPRINTF _vscwprintf
+#define SPRINTF_S swprintf_s
+#define VSPRINTF_S vswprintf_s
+#define SNPRINTF_S _snwprintf_s
+#define VSNPRINTF_S _vsnwprintf_s
+#define CPY_S wcscpy_s
+#define CAT_S wcscat_s
+#define NCPY_S wcsncpy_s
+#define NCAT_S wcsncat_s
+#define TOK_S wcstok_s
+#define NEXT_PART next_unit_part
+#define APPEND append_units
+#define WRITE_CHECKED write_units_checked
+#define ITO_S _itow_s
+#define LTO_S _ltow_s
+#define ULTO_S _ultow_s
+#define I64TO_S _i64tow_s
+#define UI64TO_S _ui64tow_s

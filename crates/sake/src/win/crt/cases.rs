@@ -4,9 +4,7 @@ cases! {
     /// crt の、扱わない使い方。
     CrtCase, Crt {
         ArgAbove2Pow63 = "絶対値が 2^63 以上の引数",
-        CommitStream = "書き出しを OS に確かめる流れ (開き方の c)",
         ConsoleStdHandleSwap = "コンソールのアプリケーションの標準の番号の差し替え",
-        CtrlZTextFile = "^Z で終わるファイルを読み書きの文字の形で開くこと",
         DaylightSavingZone = "夏時間の規則のある時間帯",
         JmpBufWithUnwind = "後始末の関数を持つ jmp_buf (C++ の巻き戻し)",
         KindOutsideTable = "文字の種類の表の外の値",
@@ -17,16 +15,13 @@ cases! {
         MbCpOemOrLocale = "_MB_CP_OEM・_MB_CP_LOCALE",
         NonCLocale = "C のロケール以外",
         NonRegularFile = "通常のファイル以外の番号",
-        NullBufferOrLengthOverIntMax = "NULL のバッファか INT_MAX を超える長さ",
-        OpenModeCreateFlags = "開き方の S・R・T・D (CreateFile の印)",
-        PrecisionOver512 = "512 を超える浮動小数点数の精度",
+        OpenModeCoding = "開き方の ccs (文字の符号化)",
         RuntimeErrorBoxNotConsole = "コンソールでないアプリケーションの実行時のエラーの窓",
         TimeAfter2038 = "2038 年 1 月 19 日より後の時刻",
         TimeBefore1970 = "1970 年より前の時刻",
         TimeNearEpochOr2038End = "1970 年の 3 日目まで と 2038 年の最後の 3 日の時刻",
         TzVariable = "環境変数 TZ の時間帯",
         UnmeasuredRuntimeError = "測っていない実行時のエラーの番号",
-        WideConversion = "広い文字の変換 (C・S・lc・ls・w)",
         WildcardExpansion = "ワイルドカードを含む引数の展開 (dowildcard)",
     }
 }

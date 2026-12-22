@@ -3497,6 +3497,24 @@ kani = "msvcrt_bytes_reads_ten"
 domain = "長さ 3 までの任意の列。OS の文字の種類の表は任意。"
 
 [[check]]
+apis = ["msvcrt!_beginthreadex", "msvcrt!atof", "msvcrt!getenv", "msvcrt!gmtime", "msvcrt!localtime", "msvcrt!qsort", "msvcrt!raise", "msvcrt!setlocale", "msvcrt!strtod"]
+clauses = []
+kani = "msvcrt_other_refuses"
+domain = "NULL と範囲の外の番号・大きさの引数の誤り、gmtime の -43200 秒より前、localtime の負の時刻。"
+
+[[check]]
+apis = ["msvcrt!_fdopen", "msvcrt!fopen", "msvcrt!freopen"]
+clauses = []
+kani = "msvcrt_open_mode"
+domain = "長さ 4 までの任意の開き方を、測った字の組の決まりと比べる。文字の符号化の名前 (ccs=) を除く。"
+
+[[check]]
+apis = ["msvcrt!_fileno", "msvcrt!fclose", "msvcrt!ferror", "msvcrt!fgetc", "msvcrt!fgets", "msvcrt!fputc", "msvcrt!fputs", "msvcrt!fread", "msvcrt!fseek", "msvcrt!ftell", "msvcrt!fwrite", "msvcrt!setvbuf", "msvcrt!ungetc"]
+clauses = []
+kani = "msvcrt_stream_refuses"
+domain = "NULL の流れと列、任意の数・大きさ・基準・形の引数の誤り。32 ビットに収まらない積は、一つの大きさが 15 まで。"
+
+[[check]]
 apis = ["msvcrt!_i64toa", "msvcrt!_i64tow", "msvcrt!_ui64toa", "msvcrt!_ui64tow"]
 clauses = []
 kani = "msvcrt_divide"
@@ -3509,16 +3527,46 @@ kani = "msvcrt_bytes_writes"
 domain = "大きさ 63 までの値 (基数 10 は負も) と 2 から 37 の任意の基数。割り算の命令は C の割り算に置き換える。"
 
 [[check]]
+apis = ["msvcrt!_i64toa_s", "msvcrt!_itoa_s", "msvcrt!_ltoa_s", "msvcrt!_ui64toa_s", "msvcrt!_ultoa_s", "msvcrt!strcat_s", "msvcrt!strcpy_s", "msvcrt!strncat_s", "msvcrt!strncpy_s", "msvcrt!strtok_s"]
+clauses = []
+kani = "msvcrt_bytes_safe_refuses"
+domain = "NULL と 0 の大きさ、2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く。"
+
+[[check]]
+apis = ["msvcrt!_i64toa_s", "msvcrt!_itoa_s", "msvcrt!_ltoa_s", "msvcrt!_ui64toa_s", "msvcrt!_ultoa_s"]
+clauses = []
+kani = "msvcrt_bytes_safe_writes"
+domain = "大きさ 63 までの値 (基数 10 は負も)、2 から 36 の任意の基数、8 までの大きさを、_i64toa と比べる。割り算の命令は C の割り算に置き換える。"
+
+[[check]]
 apis = ["msvcrt!_i64tow", "msvcrt!_itow", "msvcrt!_ltow", "msvcrt!_ui64tow", "msvcrt!_ultow"]
 clauses = []
 kani = "msvcrt_units_writes"
 domain = "大きさ 63 までの値 (基数 10 は負も) と 2 から 37 の任意の基数。割り算の命令は C の割り算に置き換える。"
 
 [[check]]
+apis = ["msvcrt!_i64tow_s", "msvcrt!_itow_s", "msvcrt!_ltow_s", "msvcrt!_ui64tow_s", "msvcrt!_ultow_s", "msvcrt!wcscat_s", "msvcrt!wcscpy_s", "msvcrt!wcsncat_s", "msvcrt!wcsncpy_s", "msvcrt!wcstok_s"]
+clauses = []
+kani = "msvcrt_units_safe_refuses"
+domain = "NULL と 0 の大きさ、2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く。"
+
+[[check]]
+apis = ["msvcrt!_i64tow_s", "msvcrt!_itow_s", "msvcrt!_ltow_s", "msvcrt!_ui64tow_s", "msvcrt!_ultow_s"]
+clauses = []
+kani = "msvcrt_units_safe_writes"
+domain = "大きさ 63 までの値 (基数 10 は負も)、2 から 36 の任意の基数、8 までの大きさを、_i64tow と比べる。割り算の命令は C の割り算に置き換える。"
+
+[[check]]
 apis = ["msvcrt!_isctype"]
 clauses = []
 kani = "msvcrt_kinds_stop"
 domain = "-128 から 255 の外の全ての値。"
+
+[[check]]
+apis = ["msvcrt!_mkdir", "msvcrt!remove"]
+clauses = []
+kani = "msvcrt_folder_fails"
+domain = "OS のエラー 2・3・5・183 の失敗と、NULL の名前。"
 
 [[check]]
 apis = ["msvcrt!_read", "kernel32!ReadFile"]
@@ -3532,9 +3580,51 @@ test = "sake::rawread direct_regular_read_matches_native_modes"
 domain = "i386 の b/t/w/c の個別プロセスを、参照実行器・両方の Wasm 段で照合。Kani は _read が使う ReadFile の実装の終端データの選択だけ。C の番号・errno・CRLF・CTRL-Z と実際の書込みはこの縦断照合の範囲。"
 
 [[check]]
+apis = ["msvcrt!_scprintf", "msvcrt!_scwprintf", "msvcrt!_snprintf", "msvcrt!_snprintf_s", "msvcrt!_snwprintf", "msvcrt!_snwprintf_s", "msvcrt!_swprintf", "msvcrt!_vscprintf", "msvcrt!_vscwprintf", "msvcrt!_vsnprintf", "msvcrt!_vsnprintf_s", "msvcrt!_vsnwprintf", "msvcrt!_vsnwprintf_s", "msvcrt!fprintf", "msvcrt!printf", "msvcrt!sprintf", "msvcrt!sprintf_s", "msvcrt!swprintf", "msvcrt!swprintf_s", "msvcrt!vfprintf", "msvcrt!vsprintf", "msvcrt!vsprintf_s", "msvcrt!vswprintf", "msvcrt!vswprintf_s"]
+clauses = []
+kani = "msvcrt_hex_digits"
+domain = "%a の数字: 任意の仮数を 1・6・12・13・15 桁で書いて読み戻す。"
+
+[[check]]
+apis = ["msvcrt!_scprintf", "msvcrt!_scwprintf", "msvcrt!_snprintf", "msvcrt!_snprintf_s", "msvcrt!_snwprintf", "msvcrt!_snwprintf_s", "msvcrt!_swprintf", "msvcrt!_vscprintf", "msvcrt!_vscwprintf", "msvcrt!_vsnprintf", "msvcrt!_vsnprintf_s", "msvcrt!_vsnwprintf", "msvcrt!_vsnwprintf_s", "msvcrt!fprintf", "msvcrt!printf", "msvcrt!sprintf", "msvcrt!sprintf_s", "msvcrt!swprintf", "msvcrt!swprintf_s", "msvcrt!vfprintf", "msvcrt!vsprintf", "msvcrt!vsprintf_s", "msvcrt!vswprintf", "msvcrt!vswprintf_s"]
+clauses = []
+kani = "msvcrt_hex_power"
+domain = "%a の指数: 有限の任意の 64 ビットの値を精度 0 で書いて読み戻す。"
+
+[[check]]
+apis = ["msvcrt!_scprintf", "msvcrt!_scwprintf", "msvcrt!_snprintf", "msvcrt!_snprintf_s", "msvcrt!_snwprintf", "msvcrt!_snwprintf_s", "msvcrt!_swprintf", "msvcrt!_vscprintf", "msvcrt!_vscwprintf", "msvcrt!_vsnprintf", "msvcrt!_vsnprintf_s", "msvcrt!_vsnwprintf", "msvcrt!_vsnwprintf_s", "msvcrt!fprintf", "msvcrt!printf", "msvcrt!sprintf", "msvcrt!sprintf_s", "msvcrt!swprintf", "msvcrt!swprintf_s", "msvcrt!vfprintf", "msvcrt!vsprintf", "msvcrt!vsprintf_s", "msvcrt!vswprintf", "msvcrt!vswprintf_s"]
+clauses = []
+kani = "msvcrt_whole"
+domain = "整数の変換 d i u o x X p: 大きさ 511 までの値、精度 5 まで、印の任意の組。割り算の命令は C の割り算に置き換える。"
+
+[[check]]
+apis = ["msvcrt!_scprintf", "msvcrt!_scwprintf", "msvcrt!_snprintf", "msvcrt!_snprintf_s", "msvcrt!_snwprintf", "msvcrt!_snwprintf_s", "msvcrt!_swprintf", "msvcrt!_vscprintf", "msvcrt!_vscwprintf", "msvcrt!_vsnprintf", "msvcrt!_vsnprintf_s", "msvcrt!_vsnwprintf", "msvcrt!_vsnwprintf_s", "msvcrt!fprintf", "msvcrt!printf", "msvcrt!sprintf", "msvcrt!sprintf_s", "msvcrt!swprintf", "msvcrt!swprintf_s", "msvcrt!vfprintf", "msvcrt!vsprintf", "msvcrt!vsprintf_s", "msvcrt!vswprintf", "msvcrt!vswprintf_s"]
+clauses = []
+kani = "msvcrt_wide_choice"
+domain = "c と s の引数の型: h・l・w の任意の組と、大文字か、書式の字の型。"
+
+[[check]]
+apis = ["msvcrt!_scprintf", "msvcrt!_snprintf", "msvcrt!_snprintf_s", "msvcrt!_vscprintf", "msvcrt!_vsnprintf", "msvcrt!_vsnprintf_s", "msvcrt!fprintf", "msvcrt!printf", "msvcrt!sprintf", "msvcrt!sprintf_s", "msvcrt!vfprintf", "msvcrt!vsprintf", "msvcrt!vsprintf_s"]
+clauses = []
+kani = "msvcrt_piece"
+domain = "一つの変換の並べ方: 幅 8・前置き 2・足す 0 が 3・本文 2 まで、12 字までの任意の大きさの入れ物。"
+
+[[check]]
 apis = ["msvcrt!_setmbcp"]
 clauses = []
 kani = "crt_setmbcp_unsupported_matches_the_pair"
+
+[[check]]
+apis = ["msvcrt!_setmode"]
+clauses = []
+kani = "msvcrt_setmode_answers"
+domain = "任意の番号と形と前の印 (開いている番号は一つまで)。"
+
+[[check]]
+apis = ["msvcrt!_snprintf", "msvcrt!_snprintf_s", "msvcrt!_vsnprintf", "msvcrt!_vsnprintf_s", "msvcrt!sprintf_s", "msvcrt!vsprintf_s"]
+clauses = []
+kani = "msvcrt_bounded"
+domain = "変換の無い長さ 3 までの書式、4 までの大きさ、4 までの数と _TRUNCATE、任意の前の中身。"
 
 [[check]]
 apis = ["msvcrt!_strdup", "msvcrt!strcat", "msvcrt!strcpy", "msvcrt!strncat", "msvcrt!strncpy"]
@@ -3571,6 +3661,12 @@ apis = ["msvcrt!_wcsdup", "msvcrt!wcscat", "msvcrt!wcscpy", "msvcrt!wcsncat", "m
 clauses = []
 kani = "msvcrt_units_copies"
 domain = "長さ 2 までの元の列、長さ 3 までの足す列、4 までの数、任意の前の中身。確保 (allocate) の中を除く。"
+
+[[check]]
+apis = ["msvcrt!_wcserror", "msvcrt!_wcserror_s", "msvcrt!strerror_s"]
+clauses = []
+kani = "msvcrt_error_texts"
+domain = "任意の番号。_s は 4 までの大きさと、NULL と 0 の大きさ。"
 
 [[check]]
 apis = ["msvcrt!_wcsicmp", "msvcrt!_wcslwr", "msvcrt!_wcsnicmp", "msvcrt!_wcstoi64", "msvcrt!_wcstoui64", "msvcrt!_wcsupr", "msvcrt!_wtoi", "msvcrt!_wtoi64", "msvcrt!_wtol", "msvcrt!wcstol", "msvcrt!wcstoul"]
@@ -3621,6 +3717,24 @@ kani = "msvcrt_bsearch"
 domain = "6 個までの任意の並んだバイトと任意の鍵。"
 
 [[check]]
+apis = ["msvcrt!calloc", "msvcrt!malloc", "msvcrt!realloc"]
+clauses = []
+kani = "msvcrt_heap_refuses"
+domain = "領域を取れないときの任意の大きさ。calloc の積は、一つの大きさが 15 まで。"
+
+[[check]]
+apis = ["msvcrt!fclose", "msvcrt!fgetc", "msvcrt!fputc", "msvcrt!fseek", "msvcrt!ungetc"]
+clauses = []
+kani = "msvcrt_stream_states"
+domain = "使っていない流れ、書けない流れ、読めない流れ、文字列の流れの、印と errno と知らせ。"
+
+[[check]]
+apis = ["msvcrt!fflush"]
+clauses = []
+kani = "msvcrt_flush_commits"
+domain = "緩衝の無い流れの、書き出しの確かめ (FlushFileBuffers) の有無と成り行き、任意の OS のエラー。"
+
+[[check]]
 apis = ["msvcrt!floor", "msvcrt!ceil", "msvcrt!_ftol"]
 clauses = []
 kani = "f80_conversions_never_panic"
@@ -3645,10 +3759,28 @@ kani = "f80_scale_never_panics"
 domain = "C の実装が使う x87 の FSCALE の sake-cpu の実装が全ての値の組で止まらず、±0 でずらせばそのままなこと。double への丸め、非正規化数の切り捨て、errno は guest/floatlib.c の縦断試験。"
 
 [[check]]
+apis = ["msvcrt!memcpy_s", "msvcrt!memmove", "msvcrt!memmove_s"]
+clauses = []
+kani = "msvcrt_safe_memory"
+domain = "4 バイトまでの大きさと 5 バイトまでの数の任意の中身。重なりは 1 バイト先へ 3 バイトまで。"
+
+[[check]]
+apis = ["msvcrt!strcat_s", "msvcrt!strncat_s"]
+clauses = []
+kani = "msvcrt_bytes_safe_appends"
+domain = "4 までの大きさ、任意の前の中身、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE。"
+
+[[check]]
 apis = ["msvcrt!strchr", "msvcrt!strrchr", "msvcrt!strstr"]
 clauses = []
 kani = "msvcrt_bytes_finds"
 domain = "長さ 3 までの任意の列、長さ 2 までの探す列、任意の単位。"
+
+[[check]]
+apis = ["msvcrt!strcpy_s", "msvcrt!strncpy_s"]
+clauses = []
+kani = "msvcrt_bytes_safe_copies"
+domain = "4 までの大きさ、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE、任意の前の中身。"
 
 [[check]]
 apis = ["msvcrt!strcspn", "msvcrt!strlen", "msvcrt!strnlen", "msvcrt!strpbrk", "msvcrt!strspn"]
@@ -3663,16 +3795,34 @@ kani = "msvcrt_bytes_tokens"
 domain = "長さ 3 までの任意の列と 1 つまでの区切りの、続けた三回の呼び出し。スレッドごとのデータの置き方を除く。"
 
 [[check]]
+apis = ["msvcrt!strtok_s"]
+clauses = []
+kani = "msvcrt_bytes_safe_tokens"
+domain = "長さ 3 までの任意の列と 1 つまでの区切りの続けた二回の呼び出しを、strtok と比べる。"
+
+[[check]]
 apis = ["msvcrt!strtol", "msvcrt!strtoul"]
 clauses = []
 kani = "msvcrt_bytes_reads"
 domain = "長さ 3 までの任意の列。基数はバイトで 0 と 2 から 36 の全て、16 ビットの単位で 0・2・8・10・16・36。OS の文字の種類の表は任意。"
 
 [[check]]
+apis = ["msvcrt!wcscat_s", "msvcrt!wcsncat_s"]
+clauses = []
+kani = "msvcrt_units_safe_appends"
+domain = "4 までの大きさ、任意の前の中身、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE。"
+
+[[check]]
 apis = ["msvcrt!wcschr", "msvcrt!wcsrchr", "msvcrt!wcsstr"]
 clauses = []
 kani = "msvcrt_units_finds"
 domain = "長さ 3 までの任意の列、長さ 2 までの探す列、任意の単位。"
+
+[[check]]
+apis = ["msvcrt!wcscpy_s", "msvcrt!wcsncpy_s"]
+clauses = []
+kani = "msvcrt_units_safe_copies"
+domain = "4 までの大きさ、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE、任意の前の中身。"
 
 [[check]]
 apis = ["msvcrt!wcscspn", "msvcrt!wcslen", "msvcrt!wcsnlen", "msvcrt!wcspbrk", "msvcrt!wcsspn"]
@@ -3685,6 +3835,12 @@ apis = ["msvcrt!wcstok"]
 clauses = []
 kani = "msvcrt_units_tokens"
 domain = "長さ 3 までの任意の列と 1 つまでの区切りの、続けた三回の呼び出し。スレッドごとのデータの置き方を除く。"
+
+[[check]]
+apis = ["msvcrt!wcstok_s"]
+clauses = []
+kani = "msvcrt_units_safe_tokens"
+domain = "長さ 3 までの任意の列と 1 つまでの区切りの続けた二回の呼び出しを、wcstok と比べる。"
 
 [[check]]
 apis = ["msvcrt!wcstol", "msvcrt!wcstoul"]

@@ -258,7 +258,7 @@ pub const RULES: &[Rule] = &[
     crate::measured_indices::RULE,
     crate::nls_table::RULE,
     crate::crt::RULE,
-    crate::crt::EXTENDED_RULE,
+    crate::crt::EXTENDED_RULE, crate::crt_quiet::RULE,
     crate::meter::RULE,
     crate::cost::RULE,
     crate::hot::RULE,

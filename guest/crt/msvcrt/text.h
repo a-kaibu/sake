@@ -179,15 +179,12 @@ UNIT *PBRK(const UNIT *s, const UNIT *set) {
     return *s != 0 ? (UNIT *)s : NULL;
 }
 
-/* 続きの位置はスレッドごとのデータに覚える。先頭の区切りを飛ばし、区切りか終端までを返す。区切りには終端を書いて続きを
- * その次に覚える。列が無ければ NULL。 */
-UNIT *TOK(UNIT *text, const UNIT *delims) {
-    ThreadData *data = thread_data();
-    UNIT *start = text != NULL ? text : data->TOKEN;
+/* start から次の列を探す。先頭の区切りを飛ばし、区切りか終端までを返す。区切りには終端を書き、続きの位置を *next に置く。列が無ければ NULL。 */
+static UNIT *NEXT_PART(UNIT *start, const UNIT *delims, UNIT **next) {
     UNIT *end;
     start += SPN(start, delims);
     if (*start == 0) {
-        data->TOKEN = start;
+        *next = start;
         return NULL;
     }
     end = start + CSPN(start, delims);
@@ -195,8 +192,23 @@ UNIT *TOK(UNIT *text, const UNIT *delims) {
         *end = 0;
         end++;
     }
-    data->TOKEN = end;
+    *next = end;
     return start;
+}
+
+/* 続きの位置はスレッドごとのデータに覚える。 */
+UNIT *TOK(UNIT *text, const UNIT *delims) {
+    UNIT **next = &thread_data()->TOKEN;
+    return NEXT_PART(text != NULL ? text : *next, delims, next);
+}
+
+/* 続きの位置は呼ぶ側が持つ。 */
+UNIT *TOK_S(UNIT *text, const UNIT *delims, UNIT **next) {
+    if (next == NULL || delims == NULL || (text == NULL && *next == NULL)) {
+        invalid_parameter();
+        return NULL;
+    }
+    return NEXT_PART(text != NULL ? text : *next, delims, next);
 }
 
 /* ASCII の大文字と小文字だけを、その場で写す。 */
@@ -231,9 +243,77 @@ UNIT *DUP(const UNIT *s) {
         return NULL;
     }
     n = (LEN(s) + 1) * sizeof(UNIT);
-    copy = (UNIT *)allocate(n);
+    copy = (UNIT *)malloc(n);
     if (copy != NULL) {
         memcpy(copy, s, n);
     }
     return copy;
+}
+
+/* ---- 入れ物の大きさを確かめる写し ---- */
+
+/* size 単位の to の at 番目から、from を多くとも count 単位と終わりの 0 を写す。入らなければ to を空の文字列にして ERANGE。ただし count が
+ * UNLIMITED (_TRUNCATE) なら、入るだけを残して STRUNCATE。 */
+static int APPEND(UNIT *to, size_t size, size_t at, const UNIT *from, size_t count) {
+    for (; at < size; at++, from++, count -= count != UNLIMITED) {
+        if (count == 0) {
+            to[at] = 0;
+            return 0;
+        }
+        to[at] = *from;
+        if (*from == 0) {
+            return 0;
+        }
+    }
+    if (count == UNLIMITED) {
+        to[size - 1] = 0;
+        return STRUNCATE;
+    }
+    to[0] = 0;
+    refuse(ERANGE);
+    return ERANGE;
+}
+
+/* count は、写す単位の数の上限。 */
+int NCPY_S(UNIT *to, size_t size, const UNIT *from, size_t count) {
+    if (to == NULL && size == 0 && count == 0) {
+        return 0;
+    }
+    if (to == NULL || size == 0) {
+        invalid_parameter();
+        return EINVAL;
+    }
+    if (from == NULL && count != 0) {
+        to[0] = 0;
+        invalid_parameter();
+        return EINVAL;
+    }
+    return APPEND(to, size, 0, from, count);
+}
+
+/* to の終わりの 0 が size 単位の中に無ければ引数の誤り。 */
+int NCAT_S(UNIT *to, size_t size, const UNIT *from, size_t count) {
+    size_t at;
+    if (to == NULL && size == 0 && count == 0) {
+        return 0;
+    }
+    if (to == NULL || size == 0) {
+        invalid_parameter();
+        return EINVAL;
+    }
+    at = NLEN(to, size);
+    if ((from == NULL && count != 0) || at == size) {
+        to[0] = 0;
+        invalid_parameter();
+        return EINVAL;
+    }
+    return APPEND(to, size, at, from, count);
+}
+
+int CPY_S(UNIT *to, size_t size, const UNIT *from) {
+    return NCPY_S(to, size, from, WHOLE);
+}
+
+int CAT_S(UNIT *to, size_t size, const UNIT *from) {
+    return NCAT_S(to, size, from, WHOLE);
 }

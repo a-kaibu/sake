@@ -47,7 +47,11 @@ void qsort(void *base, size_t count, size_t width, Compare compare) {
     char *lo_stack[STACK_SIZE];
     char *hi_stack[STACK_SIZE];
     int top = 0;
-    if (base == NULL || count < 2 || width == 0 || compare == NULL) {
+    if ((base == NULL && count != 0) || width == 0 || compare == NULL) {
+        invalid_parameter();
+        return;
+    }
+    if (count < 2) {
         return;
     }
     lo = (char *)base;

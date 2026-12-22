@@ -6,9 +6,8 @@
 
 /* 開いた番号を流れに結ぶ。開けなければ NULL、扱わない使い方なら *unsupported に理由の番号。 */
 #define STOP_NONE 0
-#define STOP_MODE 1
+#define STOP_CODED 1
 #define STOP_STD 2
-#define STOP_CTRLZ 3
 
 static FILE *open_stream(const char *name, const char *mode, FILE *stream, int *unsupported) {
     int flags;
@@ -16,13 +15,16 @@ static FILE *open_stream(const char *name, const char *mode, FILE *stream, int *
     int fd;
     int parsed = parse_mode(mode, &flags, &stream_flags);
     *unsupported = STOP_NONE;
-    if (parsed != MODE_OK) {
-        *unsupported = parsed == MODE_FLAGS ? STOP_MODE : STOP_NONE;
+    if (parsed == MODE_BAD) {
         return NULL;
     }
     fd = open_fd(name, flags);
     if (fd < 0) {
-        *unsupported = fd == OPEN_STD_SWAP ? STOP_STD : fd == OPEN_CTRLZ ? STOP_CTRLZ : STOP_NONE;
+        *unsupported = fd == OPEN_STD_SWAP ? STOP_STD : STOP_NONE;
+        return NULL;
+    }
+    if (parsed == MODE_CODED) {
+        *unsupported = STOP_CODED;
         return NULL;
     }
     stream->_flag = stream_flags;
@@ -33,21 +35,29 @@ static FILE *open_stream(const char *name, const char *mode, FILE *stream, int *
 }
 
 FILE *fopen(const char *name, const char *mode) {
-    FILE *stream = take_stream();
+    FILE *stream;
     FILE *result;
     int unsupported;
+    if (mode == NULL) {
+        invalid_parameter();
+        return NULL;
+    }
+    /* 名前の NULL は、mode の誤りと違って知らせを出さない。 */
+    if (name == NULL) {
+        set_errno(EINVAL);
+        return NULL;
+    }
+    stream = take_stream();
     if (stream == NULL) {
         set_errno(EMFILE);
         return NULL;
     }
     result = open_stream(name, mode, stream, &unsupported);
     unlock_stream(stream);
-    if (unsupported == STOP_MODE) {
-        CrtUnsupported("fopen", "開き方の S・R・T・D (CreateFile の印)");
+    if (unsupported == STOP_CODED) {
+        CrtUnsupported("fopen", "開き方の ccs (文字の符号化)");
     } else if (unsupported == STOP_STD) {
         CrtUnsupported("fopen", "コンソールのアプリケーションの標準の番号の差し替え");
-    } else if (unsupported == STOP_CTRLZ) {
-        CrtUnsupported("fopen", "^Z で終わるファイルを読み書きの文字の形で開くこと");
     }
     return result;
 }
@@ -77,6 +87,10 @@ static int close_stream(FILE *stream) {
 
 int fclose(FILE *stream) {
     int result;
+    if (stream == NULL) {
+        invalid_parameter();
+        return EOF;
+    }
     lock_stream(stream);
     result = close_stream(stream);
     unlock_stream(stream);
@@ -89,6 +103,10 @@ int fclose(FILE *stream) {
 FILE *freopen(const char *name, const char *mode, FILE *stream) {
     FILE *result = NULL;
     int unsupported = STOP_NONE;
+    if (name == NULL || mode == NULL || stream == NULL) {
+        invalid_parameter();
+        return NULL;
+    }
     lock_stream(stream);
     if (in_use(stream) && close_stream(stream) == CLOSE_STD_SWAP) {
         unsupported = STOP_STD;
@@ -98,12 +116,10 @@ FILE *freopen(const char *name, const char *mode, FILE *stream) {
         result = open_stream(name, mode, stream, &unsupported);
     }
     unlock_stream(stream);
-    if (unsupported == STOP_MODE) {
-        CrtUnsupported("freopen", "開き方の S・R・T・D (CreateFile の印)");
+    if (unsupported == STOP_CODED) {
+        CrtUnsupported("freopen", "開き方の ccs (文字の符号化)");
     } else if (unsupported == STOP_STD) {
         CrtUnsupported("freopen", "コンソールのアプリケーションの標準の番号の差し替え");
-    } else if (unsupported == STOP_CTRLZ) {
-        CrtUnsupported("freopen", "^Z で終わるファイルを読み書きの文字の形で開くこと");
     }
     return result;
 }
@@ -112,15 +128,19 @@ FILE *_fdopen(int fd, const char *mode) {
     int flags;
     int stream_flags;
     FILE *stream;
+    if (mode == NULL) {
+        invalid_parameter();
+        return NULL;
+    }
     if (!fd_valid(fd)) {
-        set_errno(EBADF);
+        refuse(EBADF);
         return NULL;
     }
     switch (parse_mode(mode, &flags, &stream_flags)) {
     case MODE_OK:
         break;
-    case MODE_FLAGS:
-        CrtUnsupported("_fdopen", "開き方の S・R・T・D (CreateFile の印)");
+    case MODE_CODED:
+        CrtUnsupported("_fdopen", "開き方の ccs (文字の符号化)");
         return NULL;
     default:
         return NULL;
@@ -137,10 +157,18 @@ FILE *_fdopen(int fd, const char *mode) {
 }
 
 int _fileno(FILE *stream) {
+    if (stream == NULL) {
+        invalid_parameter();
+        return -1;
+    }
     return stream->_file;
 }
 
 int ferror(FILE *stream) {
+    if (stream == NULL) {
+        invalid_parameter();
+        return 0;
+    }
     return stream->_flag & IOERR;
 }
 
@@ -154,6 +182,10 @@ static int put_char(int c, FILE *stream) {
 
 int fgetc(FILE *stream) {
     int c;
+    if (stream == NULL) {
+        invalid_parameter();
+        return EOF;
+    }
     lock_stream(stream);
     c = get_char(stream);
     unlock_stream(stream);
@@ -170,6 +202,10 @@ int getc(FILE *stream) {
 
 int fputc(int c, FILE *stream) {
     int result;
+    if (stream == NULL) {
+        invalid_parameter();
+        return EOF;
+    }
     lock_stream(stream);
     result = put_char(c, stream);
     unlock_stream(stream);
@@ -178,6 +214,10 @@ int fputc(int c, FILE *stream) {
 
 int ungetc(int c, FILE *stream) {
     int result = EOF;
+    if (stream == NULL) {
+        invalid_parameter();
+        return EOF;
+    }
     if (c == EOF) {
         return EOF;
     }
@@ -214,7 +254,11 @@ int ungetc(int c, FILE *stream) {
 char *fgets(char *text, int count, FILE *stream) {
     char *p = text;
     char *result = text;
-    if (count <= 0) {
+    if ((text == NULL && count != 0) || count < 0 || stream == NULL) {
+        invalid_parameter();
+        return NULL;
+    }
+    if (count == 0) {
         return NULL;
     }
     lock_stream(stream);
@@ -282,6 +326,13 @@ static size_t read_locked(void *buffer, size_t size, size_t num, FILE *stream) {
 
 size_t fread(void *buffer, size_t size, size_t num, FILE *stream) {
     size_t result;
+    if (size == 0 || num == 0) {
+        return 0;
+    }
+    if (buffer == NULL || stream == NULL || num > 0xFFFFFFFFu / size) {
+        invalid_parameter();
+        return 0;
+    }
     lock_stream(stream);
     result = read_locked(buffer, size, num, stream);
     unlock_stream(stream);
@@ -337,6 +388,13 @@ static size_t write_locked(const void *buffer, size_t size, size_t num, FILE *st
 
 size_t fwrite(const void *buffer, size_t size, size_t num, FILE *stream) {
     size_t result;
+    if (size == 0 || num == 0) {
+        return 0;
+    }
+    if (buffer == NULL || stream == NULL || num > 0xFFFFFFFFu / size) {
+        invalid_parameter();
+        return 0;
+    }
     lock_stream(stream);
     result = write_locked(buffer, size, num, stream);
     unlock_stream(stream);
@@ -344,9 +402,14 @@ size_t fwrite(const void *buffer, size_t size, size_t num, FILE *stream) {
 }
 
 int fputs(const char *text, FILE *stream) {
-    size_t length = strlen(text);
+    size_t length;
     size_t done;
     int lent;
+    if (text == NULL || stream == NULL) {
+        invalid_parameter();
+        return EOF;
+    }
+    length = strlen(text);
     lock_stream(stream);
     lent = lend_buffer(stream);
     done = write_locked(text, 1, length, stream);
@@ -362,8 +425,8 @@ int fflush(FILE *stream) {
     }
     lock_stream(stream);
     result = flush_stream(stream);
-    if (result == 0 && (stream->_flag & IOCOMMIT) != 0) {
-        CrtUnsupported("fflush", "書き出しを OS に確かめる流れ (開き方の c)");
+    if (result == 0 && (stream->_flag & IOCOMMIT) != 0 && commit_fd(stream->_file) != 0) {
+        result = EOF;
     }
     unlock_stream(stream);
     return result;
@@ -371,8 +434,12 @@ int fflush(FILE *stream) {
 
 int fseek(FILE *stream, long offset, int origin) {
     int result;
+    if (stream == NULL || origin < 0 || origin > 2) {
+        invalid_parameter();
+        return -1;
+    }
     lock_stream(stream);
-    if (!in_use(stream) || origin < 0 || origin > 2) {
+    if (!in_use(stream)) {
         set_errno(EINVAL);
         unlock_stream(stream);
         return -1;
@@ -396,6 +463,10 @@ int fseek(FILE *stream, long offset, int origin) {
 
 long ftell(FILE *stream) {
     long result;
+    if (stream == NULL) {
+        invalid_parameter();
+        return -1;
+    }
     lock_stream(stream);
     result = tell_stream(stream);
     unlock_stream(stream);
@@ -406,7 +477,8 @@ long ftell(FILE *stream) {
 #define IOLBF 0x0040
 
 int setvbuf(FILE *stream, char *buffer, int type, size_t size) {
-    if (type != IONBF && (size < 2 || size > 0x7FFFFFFFu || (type != IOFBF && type != IOLBF))) {
+    if (stream == NULL || (type != IONBF && (size < 2 || size > INT_MAX || (type != IOFBF && type != IOLBF)))) {
+        invalid_parameter();
         return -1;
     }
     size &= ~(size_t)1;

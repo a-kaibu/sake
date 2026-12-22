@@ -4619,3 +4619,105 @@ about = "ベクタ化されたハンドラが見る OutputDebugStringA の例外
 golden = true
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "crtbad"
+about = "msvcrt.dll の流れ・時刻・合図・割り当てなどの関数の、NULL と範囲の外の引数を確かめるゲスト (`guest/crtbad.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtmode"
+about = "msvcrt.dll の fopen が読む開き方の字の並びを確かめるゲスト (`guest/crtmode.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtopened"
+about = "msvcrt.dll の fopen の開き方と、開いた流れの性質を確かめるゲスト (`guest/crtopened.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtsafe"
+about = "msvcrt.dll の、大きさを受け取るバイトの文字列の関数 (strcpy_s など)を確かめるゲスト (`guest/crtsafe.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcssafe"
+about = "msvcrt.dll の、大きさを受け取る 16 ビットの単位の文字列の関数 (wcscpy_s など)を確かめるゲスト (`guest/wcssafe.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtsafenum"
+about = "msvcrt.dll の、大きさを受け取る整数の書き出し (_itoa_s など)を確かめるゲスト (`guest/crtsafenum.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcssafenum"
+about = "msvcrt.dll の、大きさを受け取る 16 ビットの単位の整数の書き出し (_itow_s など)を確かめるゲスト (`guest/wcssafenum.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtsafemem"
+about = "msvcrt.dll の memcpy_s・memmove_s・strerror_s・_wcserror・_wcserror_sを確かめるゲスト (`guest/crtsafemem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtsnprintf"
+about = "msvcrt.dll の、大きさを受け取る書式の関数 (_snprintf・sprintf_s など)を確かめるゲスト (`guest/crtsnprintf.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcssnprintf"
+about = "msvcrt.dll の、大きさを受け取る 16 ビットの単位の書式の関数 (_snwprintf・swprintf_s など)を確かめるゲスト (`guest/wcssnprintf.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtprintgrid"
+about = "msvcrt.dll の書式の読み取り (字の 3 個までの全ての並び)を確かめるゲスト (`guest/crtprintgrid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsprintgrid"
+about = "msvcrt.dll の 16 ビットの単位の書式の読み取り (字の 3 個までの全ての並び)を確かめるゲスト (`guest/wcsprintgrid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtprintletter"
+about = "msvcrt.dll の書式の全ての英字と大きさの字を確かめるゲスト (`guest/crtprintletter.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsprintletter"
+about = "msvcrt.dll の 16 ビットの単位の書式の全ての英字と大きさの字を確かめるゲスト (`guest/wcsprintletter.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtcounted"
+about = "msvcrt.dll の書式の計数つきの文字列 (%Z)を確かめるゲスト (`guest/crtcounted.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtprintmore"
+about = "msvcrt.dll の書式の 16 進の浮動小数点数・書きかけの入れ物・swprintf の仲間を確かめるゲスト (`guest/crtprintmore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtprintlong"
+about = "msvcrt.dll の書式の有限でない数・長い精度・桁のあふれる幅と精度を確かめるゲスト (`guest/crtprintlong.c`)。"
+golden = true
+codepage = 1252

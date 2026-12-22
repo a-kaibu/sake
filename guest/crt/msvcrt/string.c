@@ -14,7 +14,8 @@ void *memcpy(void *to, const void *from, size_t n) {
 void *memmove(void *to, const void *from, size_t n) {
     unsigned char *d = (unsigned char *)to;
     const unsigned char *s = (const unsigned char *)from;
-    if (d <= s || d >= s + n) {
+    /* 書き先が元の中から始まるときだけ、後ろから写す。 */
+    if ((size_t)d - (size_t)s >= n) {
         while (n-- != 0) {
             *d++ = *s++;
         }
@@ -26,6 +27,39 @@ void *memmove(void *to, const void *from, size_t n) {
         }
     }
     return to;
+}
+
+/* 入らなければ to の size バイトを 0 で埋めて断る。数が 0 なら他の引数を見ない。 */
+int memcpy_s(void *to, size_t size, const void *from, size_t count) {
+    if (count == 0) {
+        return 0;
+    }
+    if (to == NULL) {
+        invalid_parameter();
+        return EINVAL;
+    }
+    if (from == NULL || size < count) {
+        int error = from == NULL ? EINVAL : ERANGE;
+        memset(to, 0, size);
+        refuse(error);
+        return error;
+    }
+    memcpy(to, from, count);
+    return 0;
+}
+
+/* 入らなければ何も書かずに断る。 */
+int memmove_s(void *to, size_t size, const void *from, size_t count) {
+    if (count == 0) {
+        return 0;
+    }
+    if (to == NULL || from == NULL || size < count) {
+        int error = to == NULL || from == NULL ? EINVAL : ERANGE;
+        refuse(error);
+        return error;
+    }
+    memmove(to, from, count);
+    return 0;
 }
 
 void *memset(void *to, int value, size_t n) {

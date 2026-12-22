@@ -503,6 +503,7 @@ module_path_written	5	GetModuleFileNameA・W が書くパスの切り詰めと�
 move_errors	1	移すときの全ての記憶域の失敗
 move_flags_replace	1	MoveFileExA の旗の全ての 32 ビットの値。名前と記憶域を除く
 msvcrt_append_digit	4	msvcrt の C (CBMC)。基数 16 の、任意の 64 ビットの値と 32・64 ビットの二つの上限
+msvcrt_bounded	6	msvcrt の C (CBMC)。変換の無い長さ 3 までの書式、4 までの大きさ、4 までの数と _TRUNCATE、任意の前の中身
 msvcrt_bsearch	8	msvcrt の C (CBMC)。6 個までの任意の並んだバイトと任意の鍵
 msvcrt_bytes_compares	6	msvcrt の C (CBMC)。長さ 3 までの任意の列の組と 4 までの数
 msvcrt_bytes_copies	9	msvcrt の C (CBMC)。長さ 2 までの元の列、長さ 3 までの足す列、4 までの数、任意の前の中身。確保 (allocate) の中を除く
@@ -513,14 +514,32 @@ msvcrt_bytes_reads	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。基�
 msvcrt_bytes_reads_far	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。基数は reads と同じ。OS の文字の種類の表は任意
 msvcrt_bytes_reads_ten	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。OS の文字の種類の表は任意
 msvcrt_bytes_refuses	5	msvcrt の C (CBMC)。NULL の列と、0 と 2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く
+msvcrt_bytes_safe_appends	6	msvcrt の C (CBMC)。4 までの大きさ、任意の前の中身、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE
+msvcrt_bytes_safe_copies	6	msvcrt の C (CBMC)。4 までの大きさ、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE、任意の前の中身
+msvcrt_bytes_safe_refuses	5	msvcrt の C (CBMC)。NULL と 0 の大きさ、2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く
+msvcrt_bytes_safe_tokens	5	msvcrt の C (CBMC)。長さ 3 までの任意の列と 1 つまでの区切りの続けた二回の呼び出しを、strtok と比べる
+msvcrt_bytes_safe_writes	9	msvcrt の C (CBMC)。大きさ 63 までの値 (基数 10 は負も)、2 から 36 の任意の基数、8 までの大きさを、_i64toa と比べる。割り算の命令は C の割り算に置き換える
 msvcrt_bytes_spans	5	msvcrt の C (CBMC)。長さ 3 までの任意の列と長さ 2 までの任意の集合、任意の数
 msvcrt_bytes_tokens	5	msvcrt の C (CBMC)。長さ 3 までの任意の列と 1 つまでの区切りの、続けた三回の呼び出し。スレッドごとのデータの置き方を除く
 msvcrt_bytes_writes	8	msvcrt の C (CBMC)。大きさ 63 までの値 (基数 10 は負も) と 2 から 37 の任意の基数。割り算の命令は C の割り算に置き換える
 msvcrt_divide	4	msvcrt の C (CBMC)。任意の 64 ビットの値を 16 で割る。割り算の命令は C の割り算に置き換える
+msvcrt_error_texts	135	msvcrt の C (CBMC)。任意の番号。_s は 4 までの大きさと、NULL と 0 の大きさ
+msvcrt_flush_commits	5	msvcrt の C (CBMC)。緩衝の無い流れの、書き出しの確かめ (FlushFileBuffers) の有無と成り行き、任意の OS のエラー
+msvcrt_folder_fails	48	msvcrt の C (CBMC)。OS のエラー 2・3・5・183 の失敗と、NULL の名前
 msvcrt_folds	4	msvcrt の C (CBMC)。全ての値 (確かめずに写す _tolower・_toupper は大きさ 0x10000 まで)
+msvcrt_heap_refuses	5	msvcrt の C (CBMC)。領域を取れないときの任意の大きさ。calloc の積は、一つの大きさが 15 まで
+msvcrt_hex_digits	17	msvcrt の C (CBMC)。%a の数字: 任意の仮数を 1・6・12・13・15 桁で書いて読み戻す
+msvcrt_hex_power	8	msvcrt の C (CBMC)。%a の指数: 有限の任意の 64 ビットの値を精度 0 で書いて読み戻す
 msvcrt_kinds	4	msvcrt の C (CBMC)。-128 から 255 の全ての値と任意の印
 msvcrt_kinds_stop	4	msvcrt の C (CBMC)。-128 から 255 の外の全ての値
+msvcrt_open_mode	7	msvcrt の C (CBMC)。長さ 4 までの任意の開き方を、測った字の組の決まりと比べる。文字の符号化の名前 (ccs=) を除く
+msvcrt_other_refuses	5	msvcrt の C (CBMC)。NULL と範囲の外の番号・大きさの引数の誤り、gmtime の -43200 秒より前、localtime の負の時刻
+msvcrt_piece	13	msvcrt の C (CBMC)。一つの変換の並べ方: 幅 8・前置き 2・足す 0 が 3・本文 2 まで、12 字までの任意の大きさの入れ物
 msvcrt_quotients	4	msvcrt の C (CBMC)。絶対値は全ての値、商と余りは -32 から 31 の組
+msvcrt_safe_memory	6	msvcrt の C (CBMC)。4 バイトまでの大きさと 5 バイトまでの数の任意の中身。重なりは 1 バイト先へ 3 バイトまで
+msvcrt_setmode_answers	5	msvcrt の C (CBMC)。任意の番号と形と前の印 (開いている番号は一つまで)
+msvcrt_stream_refuses	5	msvcrt の C (CBMC)。NULL の流れと列、任意の数・大きさ・基準・形の引数の誤り。32 ビットに収まらない積は、一つの大きさが 15 まで
+msvcrt_stream_states	5	msvcrt の C (CBMC)。使っていない流れ、書けない流れ、読めない流れ、文字列の流れの、印と errno と知らせ
 msvcrt_unit_digits	18	msvcrt の C (CBMC)。全ての単位の数字の値
 msvcrt_unit_kinds	4	msvcrt の C (CBMC)。全ての単位と任意の印、OS の表の任意の答え
 msvcrt_units_compares	6	msvcrt の C (CBMC)。長さ 3 までの任意の列の組と 4 までの数
@@ -531,9 +550,16 @@ msvcrt_units_reads	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。基�
 msvcrt_units_reads_far	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。基数は reads と同じ。OS の文字の種類の表は任意
 msvcrt_units_reads_ten	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。OS の文字の種類の表は任意
 msvcrt_units_refuses	5	msvcrt の C (CBMC)。NULL の列と、0 と 2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く
+msvcrt_units_safe_appends	6	msvcrt の C (CBMC)。4 までの大きさ、任意の前の中身、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE
+msvcrt_units_safe_copies	6	msvcrt の C (CBMC)。4 までの大きさ、長さ 3 までの任意の列、4 までの数と WHOLE・_TRUNCATE、任意の前の中身
+msvcrt_units_safe_refuses	5	msvcrt の C (CBMC)。NULL と 0 の大きさ、2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く
+msvcrt_units_safe_tokens	5	msvcrt の C (CBMC)。長さ 3 までの任意の列と 1 つまでの区切りの続けた二回の呼び出しを、wcstok と比べる
+msvcrt_units_safe_writes	9	msvcrt の C (CBMC)。大きさ 63 までの値 (基数 10 は負も)、2 から 36 の任意の基数、8 までの大きさを、_i64tow と比べる。割り算の命令は C の割り算に置き換える
 msvcrt_units_spans	5	msvcrt の C (CBMC)。長さ 3 までの任意の列と長さ 2 までの任意の集合、任意の数
 msvcrt_units_tokens	5	msvcrt の C (CBMC)。長さ 3 までの任意の列と 1 つまでの区切りの、続けた三回の呼び出し。スレッドごとのデータの置き方を除く
 msvcrt_units_writes	8	msvcrt の C (CBMC)。大きさ 63 までの値 (基数 10 は負も) と 2 から 37 の任意の基数。割り算の命令は C の割り算に置き換える
+msvcrt_whole	12	msvcrt の C (CBMC)。整数の変換 d i u o x X p: 大きさ 511 までの値、精度 5 まで、印の任意の組。割り算の命令は C の割り算に置き換える
+msvcrt_wide_choice	2	msvcrt の C (CBMC)。c と s の引数の型: h・l・w の任意の組と、大文字か、書式の字の型
 msvfw32_clipped	1	始め・長さ・大きさの全ての 32 ビットの値
 msvfw32_closing	1	全ての 32 ビットのハンドルと開いているかどうか
 msvfw32_draw_flags	1	旗の全ての 32 ビットの値

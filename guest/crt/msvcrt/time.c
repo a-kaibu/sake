@@ -72,12 +72,18 @@ static void calendar_of(long seconds, int *tm) {
 #define LOCAL_MIN (-43200L)
 
 /* msvcrt の gmtime と同じ: 1970 年 1 月 1 日からの秒 (32 ビット) の UTC の欄を、スレッドごとの置き場に書いて
- * 返す。localtime と置き場を分け合い、次の呼び出しが上書きする。-43200 秒より前は NULL と EINVAL。
+ * 返す。localtime と置き場を分け合い、次の呼び出しが上書きする。timer の NULL は引数の誤り。-43200 秒より前は
+ * 知らせを出さずに NULL と EINVAL。
  * -43200 秒から -1 秒は 1970 年 1 月 1 日 (木曜、年の中の 0 日目) のまま、時・分・秒を 0 へ向けて切り捨てた
  * 割り算で負にする (Windows 実機: -1 秒は 0 時 0 分 -1 秒)。 */
 int *gmtime(const long *timer) {
     int *tm = thread_data()->calendar;
-    long value = *timer;
+    long value;
+    if (timer == NULL) {
+        invalid_parameter();
+        return NULL;
+    }
+    value = *timer;
     if (value < LOCAL_MIN) {
         set_errno(EINVAL);
         return NULL;

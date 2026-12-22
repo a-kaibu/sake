@@ -10,26 +10,26 @@
 [[function]]
 module = "msvcrt"
 name = "malloc"
-contract = "n バイトの塊を返す。8 バイトの境に揃える。0 バイトも NULL でない塊を返す。0x7FFFFFF0 から印の大きさを引いた値より大きい要求と、領域が取れない時は NULL。"
-verified = ["crt.golden: malloc.zero, malloc.huge, malloc.misaligned, malloc.failed, malloc.damaged"]
+contract = "n バイトの塊を返す。8 バイトの境に揃える。0 バイトも NULL でない塊を返す。0x7FFFFFF0 から印の大きさを引いた値より大きい要求と、領域が取れない時は NULL。 NULL のときは errno を ENOMEM にする。"
+verified = ["crt.golden: malloc.zero, malloc.huge, malloc.misaligned, malloc.failed, malloc.damaged", "crtbad.golden: malloc_huge"]
 
 [[function]]
 module = "msvcrt"
 name = "free"
 contract = "malloc・calloc・realloc・_strdup の返した塊を空きに戻し、隣の空きとつなぐ。NULL は何もしない。"
-verified = ["crt.golden: malloc.zero, malloc.damaged"]
+verified = ["crt.golden: malloc.zero, malloc.damaged", "crtbad.golden: free_null"]
 
 [[function]]
 module = "msvcrt"
 name = "calloc"
-contract = "count * size バイトを 0 で埋めて返す。count * size が 0x7FFFFFF0 を越えるなら NULL。"
-verified = ["crt.golden: calloc.zeroed, calloc.overflow"]
+contract = "count * size バイトを 0 で埋めて返す。count * size が 0x7FFFFFF0 を越えるなら引数の誤りの知らせと ENOMEM で NULL。取れなければ知らせずに ENOMEM で NULL。"
+verified = ["crt.golden: calloc.zeroed, calloc.overflow", "crtbad.golden: calloc_huge, calloc_most"]
 
 [[function]]
 module = "msvcrt"
 name = "realloc"
-contract = "NULL は malloc と同じ。大きさ 0 は塊を解放して NULL。今の塊に収まれば同じ指し先、収まらなければ新しい塊へ中身を写して元を解放する。取れなければ NULL を返し元の塊は残す。"
-verified = ["crt.golden: realloc.kept, realloc.zero, realloc.null"]
+contract = "NULL は malloc と同じ。大きさ 0 は塊を解放して NULL。今の塊に収まれば同じ指し先、収まらなければ新しい塊へ中身を写して元を解放する。取れなければ NULL を返し元の塊は残す。 取れないときは errno を ENOMEM にする。"
+verified = ["crt.golden: realloc.kept, realloc.zero, realloc.null", "crtbad.golden: realloc_null, realloc_huge"]
 
 [[function]]
 module = "msvcrt"
@@ -202,8 +202,8 @@ verified = ["crt.golden: atol.under", "crtdigits.golden: narrow.12, narrow.1e", 
 [[function]]
 module = "msvcrt"
 name = "qsort"
-contract = "Windows の msvcrt と同じ手順で並べる (比べる関数を呼ぶ順と回数、等しい要素の並びが同じ): 8 個以下は最大を末尾へ移す選択、長い範囲は先頭・中央・末尾を並べて中央を軸に分け、長い側を積んで短い側から続ける。2 個未満は比べない。"
-verified = ["crt.golden: qsort.small.calls, qsort.small.order, qsort.ties.calls, qsort.ties.order, qsort.spread.calls, qsort.spread.order, qsort.empty.calls"]
+contract = "Windows の msvcrt と同じ手順で並べる (比べる関数を呼ぶ順と回数、等しい要素の並びが同じ): 8 個以下は最大を末尾へ移す選択、長い範囲は先頭・中央・末尾を並べて中央を軸に分け、長い側を積んで短い側から続ける。2 個未満は比べない。 要素があるときの NULL の列、0 の幅、NULL の比べる関数 (要素が無くても) は引数の誤り (EINVAL とデバッガへの文)。"
+verified = ["crt.golden: qsort.small.calls, qsort.small.order, qsort.ties.calls, qsort.ties.order, qsort.spread.calls, qsort.spread.order, qsort.empty.calls", "crtbad.golden: qsort_empty, qsort_base, qsort_width, qsort_compare, qsort_none"]
 
 [[function]]
 module = "msvcrt"
@@ -311,13 +311,13 @@ verified = ["crtstart.golden: initterm.calls"]
 module = "msvcrt"
 name = "_onexit"
 contract = "終わりに呼ぶ関数を登録し、その関数を返す (領域が取れなければ NULL)。atexit と同じ表に入る。"
-verified = ["crtstart.golden: onexit.same, exit.onexit"]
+verified = ["crtstart.golden: onexit.same, exit.onexit", "crtbad.golden: onexit_null"]
 
 [[function]]
 module = "msvcrt"
 name = "atexit"
 contract = "終わりに呼ぶ関数を登録し、0 を返す (領域が取れなければ -1)。"
-verified = ["crtstart.golden: atexit.first, atexit.second, exit.first, exit.second"]
+verified = ["crtstart.golden: atexit.first, atexit.second, exit.first, exit.second", "crtbad.golden: atexit_null"]
 
 [[function]]
 module = "msvcrt"
@@ -346,8 +346,8 @@ verified = ["crtstart.golden: (exit と同じ表を使わない道)"]
 [[function]]
 module = "msvcrt"
 name = "getenv"
-contract = "_environ から名前を大文字と小文字を区別せずに探し、= の後の値の指し先を返す。無ければ NULL。"
-verified = ["crtstart.golden: getenv.later, getenv.missing"]
+contract = "_environ から名前を大文字と小文字を区別せずに探し、= の後の値の指し先を返す。無ければ NULL。 NULL は引数の誤り (EINVAL とデバッガへの文)で NULL。"
+verified = ["crtstart.golden: getenv.later, getenv.missing", "crtbad.golden: getenv_null"]
 
 [[function]]
 module = "msvcrt"
@@ -358,38 +358,38 @@ verified = ["stdio.golden: iob.stdin.file, iob.stdout.file, iob.stderr.file, iob
 [[function]]
 module = "msvcrt"
 name = "fopen"
-contract = "開き方 r・w・a に +・b・t・c・n を続けて読み、共有を許してファイルを開く。b も t も無ければ _fmode の形。流れは使っていない _iob から、無ければ確保する (512 まで、越えれば EMFILE)。開けなければ NULL と OS のエラーから移した errno、知らない開き方の初めの文字は NULL と EINVAL。S・R・T・D と、^Z で終わるファイルを文字の形の読み書きで開くことと、コンソールのアプリケーションの標準の番号の差し替えは止める。"
-verified = ["stdio.golden: write.open, missing.null, missing.errno, mode.null, mode.errno"]
+contract = "空白の後の開き方 r・w・a に、+・b・t・c・n・S・R・T・D・N・空白と読み飛ばす w・a を続けて読み、共有を許してファイルを開く。同じ組 (+、b と t、c と n、S と R、T、D) の字が二つあれば、その後には空白しか置けない。b も t も無ければ _fmode の形。S・R・T・D は CreateFileA の印 (順に読む・飛び飛びに読む・短い間・閉じるときに消す) になる。文字の形の読み書きで開いたファイルが ^Z で終わるなら、その一つを切り落とす。流れは使っていない _iob から、無ければ確保する (512 まで、越えれば EMFILE)。開けなければ NULL と OS のエラーから移した errno。読めない開き方と NULL の開き方は引数の誤り (EINVAL とデバッガへの文)で NULL、NULL の名前は知らせずに EINVAL で NULL。開けたファイルの ccs= (文字の符号化) と、コンソールのアプリケーションの標準の番号の差し替えは止める。"
+verified = ["stdio.golden: write.open, missing.null, missing.errno, mode.null, mode.errno", "crtbad.golden: fopen_name, fopen_mode, fopen_letter, fopen_empty, fopen_missing", "crtmode.golden: first, r, r+, rb, r,ccs, rccs", "crtopened.golden: r, w, a, r+, rw, rS, rR, rT, wcn, wnc, tail.r+.3, tail.r.3, twice.rNN+, twice.rSS+"]
 
 [[function]]
 module = "msvcrt"
 name = "freopen"
-contract = "流れを閉じ (書きかけを書き出す)、同じ FILE で開き直して返す。開き方と失敗は fopen と同じ。"
-verified = ["stdio.golden: freopen.same, freopen.fputs, freopen.bytes"]
+contract = "流れを閉じ (書きかけを書き出す)、同じ FILE で開き直して返す。開き方と失敗は fopen と同じ。 NULL の引数は、流れを閉じずに引数の誤り (EINVAL とデバッガへの文)で NULL。"
+verified = ["stdio.golden: freopen.same, freopen.fputs, freopen.bytes", "crtbad.golden: freopen_name"]
 
 [[function]]
 module = "msvcrt"
 name = "_fdopen"
-contract = "開いている番号に新しい流れを結ぶ (番号の形は変えない)。開いていない番号は NULL と EBADF。"
-verified = ["stdio.golden: fdopen.ok, fdopen.same_fd, fdopen.next"]
+contract = "開いている番号に新しい流れを結ぶ (番号の形は変えない)。開いていない番号は NULL と EBADF。 読めない開き方は引数の誤り (EINVAL とデバッガへの文)、開いていない番号は EBADF とデバッガへの文で NULL。"
+verified = ["stdio.golden: fdopen.ok, fdopen.same_fd, fdopen.next", "crtbad.golden: fdopen_minus, fdopen_closed, fdopen_mode, fdopen_null"]
 
 [[function]]
 module = "msvcrt"
 name = "fclose"
-contract = "書きかけを書き出し、確保した緩衝を返し、番号を閉じる。書き出しか閉じることに失敗すれば EOF、他は 0。"
-verified = ["stdio.golden: write.close, read.close"]
+contract = "書きかけを書き出し、確保した緩衝を返し、番号を閉じる。書き出しか閉じることに失敗すれば EOF、他は 0。 NULL は引数の誤り (EINVAL とデバッガへの文)で EOF、使っていない流れは errno を変えずに EOF。"
+verified = ["stdio.golden: write.close, read.close", "crtbad.golden: fclose_null, fclose_free", "crtopened.golden: r, w, rc"]
 
 [[function]]
 module = "msvcrt"
 name = "ferror"
-contract = "流れのエラーの印 (0x20) を返す。"
-verified = ["stdio.golden: readonly.ferror"]
+contract = "流れのエラーの印 (0x20) を返す。 NULL は引数の誤り (EINVAL とデバッガへの文)で 0。"
+verified = ["stdio.golden: readonly.ferror", "crtbad.golden: ferror_null"]
 
 [[function]]
 module = "msvcrt"
 name = "fflush"
-contract = "書きかけを書き出して 0、書けなければエラーの印を立てて EOF。NULL は全ての流れ。読み書きの流れは書いた後の印を下ろす。"
-verified = ["stdio.golden: update.flush, stdout.fflush"]
+contract = "書きかけを書き出して 0、書けなければエラーの印を立てて EOF。NULL は全ての流れ。読み書きの流れは書いた後の印を下ろす。 開き方に c のある流れは、書き出した後に FlushFileBuffers で確かめ、失敗は EBADF で EOF。"
+verified = ["stdio.golden: update.flush, stdout.fflush", "crtopened.golden: flush.rc, flush.wc, flush.r+c, flush.w"]
 
 [[function]]
 module = "msvcrt"
@@ -400,62 +400,62 @@ verified = ["stdio.golden: stdin.getchar, stdin.second, stdin.cr, stdin.lf, stdi
 [[function]]
 module = "msvcrt"
 name = "fgetc"
-contract = "緩衝の次の一文字 (0〜255)。緩衝が空なら番号から緩衝の大きさだけ読む (初めに 4096 バイトの緩衝を確保する)。終わりは EOF と終わりの印、書いている流れは EOF とエラーの印。"
-verified = ["stdio.golden: read.getc_at_end, z.getc, big.lf, unget.first"]
+contract = "緩衝の次の一文字 (0〜255)。緩衝が空なら番号から緩衝の大きさだけ読む (初めに 4096 バイトの緩衝を確保する)。終わりは EOF と終わりの印、書いている流れは EOF とエラーの印。 NULL は引数の誤り (EINVAL とデバッガへの文)で EOF、読めない流れは errno を変えずに EOF。"
+verified = ["stdio.golden: read.getc_at_end, z.getc, big.lf, unget.first", "crtbad.golden: fgetc_null, fgetc_free, fgetc_write, fgetc_string"]
 
 [[function]]
 module = "msvcrt"
 name = "getc"
 contract = "fgetc と同じ。"
-verified = ["stdio.golden: big.rest"]
+verified = ["stdio.golden: big.rest", "crtbad.golden: getc_null"]
 
 [[function]]
 module = "msvcrt"
 name = "fgets"
-contract = "count - 1 文字まで、LF を含めて読み、0 で終える。一文字も読めなければ NULL。"
-verified = ["stdio.golden: read.line, seek.set.line, seek.cur.line"]
+contract = "count - 1 文字まで、LF を含めて読み、0 で終える。一文字も読めなければ NULL。 数が 0 なら引数を見ずに NULL。NULL の列と流れと負の数は引数の誤り (EINVAL とデバッガへの文)で NULL。"
+verified = ["stdio.golden: read.line, seek.set.line, seek.cur.line", "crtbad.golden: fgets_text, fgets_none, fgets_zero, fgets_minus, fgets_stream"]
 
 [[function]]
 module = "msvcrt"
 name = "fputc"
-contract = "緩衝に一文字を書き、書いた文字を返す。緩衝が一杯なら書き出す。読むだけの流れは EOF とエラーの印。"
-verified = ["stdio.golden: write.fputc, readonly.fputc"]
+contract = "緩衝に一文字を書き、書いた文字を返す。緩衝が一杯なら書き出す。読むだけの流れは EOF とエラーの印。 NULL は引数の誤り (EINVAL とデバッガへの文)で EOF。書けない流れは知らせずに EBADF、文字列の流れは ERANGE で EOF。"
+verified = ["stdio.golden: write.fputc, readonly.fputc", "crtbad.golden: fputc_null, fputc_free, fputc_read, fputc_string"]
 
 [[function]]
 module = "msvcrt"
 name = "fputs"
-contract = "文字列を書き、0 を返す。全てを書けなければ EOF。stdout と stderr が端末なら、呼び出しの間だけ緩衝を借りて最後に書き出す。"
-verified = ["stdio.golden: write.fputs, append.fputs, stdout.fputs"]
+contract = "文字列を書き、0 を返す。全てを書けなければ EOF。stdout と stderr が端末なら、呼び出しの間だけ緩衝を借りて最後に書き出す。 NULL の列と流れは引数の誤り (EINVAL とデバッガへの文)で EOF。"
+verified = ["stdio.golden: write.fputs, append.fputs, stdout.fputs", "crtbad.golden: fputs_text, fputs_stream"]
 
 [[function]]
 module = "msvcrt"
 name = "fread"
-contract = "緩衝にある分を写し、緩衝の大きさ以上の残りは緩衝の大きさの倍数だけ直に読む。読めた要素の数を返し、終わりなら終わりの印。"
-verified = ["stdio.golden: write.bytes, z.count, z.text, update.read, update.reread"]
+contract = "緩衝にある分を写し、緩衝の大きさ以上の残りは緩衝の大きさの倍数だけ直に読む。読めた要素の数を返し、終わりなら終わりの印。 大きさか数が 0 なら引数を見ずに 0。NULL と 32 ビットに収まらない積は引数の誤り (EINVAL とデバッガへの文)で 0。"
+verified = ["stdio.golden: write.bytes, z.count, z.text, update.read, update.reread", "crtbad.golden: fread_zero, fread_none, fread_text, fread_stream, fread_free, fread_huge"]
 
 [[function]]
 module = "msvcrt"
 name = "fwrite"
-contract = "緩衝の空きに写し、緩衝の大きさ以上の残りは書き出してから倍数だけ直に書く。書けた要素の数を返す。"
-verified = ["stdio.golden: write.fwrite, update.write"]
+contract = "緩衝の空きに写し、緩衝の大きさ以上の残りは書き出してから倍数だけ直に書く。書けた要素の数を返す。 大きさか数が 0 なら引数を見ずに 0。NULL と 32 ビットに収まらない積は引数の誤り (EINVAL とデバッガへの文)で 0。書けない流れは知らせずに EBADF で 0。"
+verified = ["stdio.golden: write.fwrite, update.write", "crtbad.golden: fwrite_zero, fwrite_none, fwrite_text, fwrite_stream, fwrite_free, fwrite_huge"]
 
 [[function]]
 module = "msvcrt"
 name = "fseek"
-contract = "今の位置からは ftell の位置に足し、書きかけを書き出して番号の位置を動かす。終わりの印を下ろし、読み書きの流れは読む・書く印も下ろす。負の位置と知らない動かし方は -1 と EINVAL。"
-verified = ["stdio.golden: seek.set, seek.cur, seek.end, seek.negative, seek.negative.errno, seek.method, seek.method.errno, update.seek"]
+contract = "今の位置からは ftell の位置に足し、書きかけを書き出して番号の位置を動かす。終わりの印を下ろし、読み書きの流れは読む・書く印も下ろす。負の位置と知らない動かし方は -1 と EINVAL。 NULL と 0・1・2 でない基準は引数の誤り (EINVAL とデバッガへの文)、使っていない流れは知らせずに EINVAL で -1。"
+verified = ["stdio.golden: seek.set, seek.cur, seek.end, seek.negative, seek.negative.errno, seek.method, seek.method.errno, update.seek", "crtbad.golden: fseek_null, fseek_origin, fseek_minus, fseek_free"]
 
 [[function]]
 module = "msvcrt"
 name = "ftell"
-contract = "番号の位置から緩衝に残った分を引いた位置。文字の形では緩衝の LF を CR LF と数え、読んだ緩衝が CR LF の境で切れたときも元のファイルの位置を返す。"
-verified = ["stdio.golden: write.tell_lines, write.tell, read.tell, z.tell, big.tell_before_lf, big.tell_after_lf, big.tell_end, unget.tell, seek.end.tell, append.tell"]
+contract = "番号の位置から緩衝に残った分を引いた位置。文字の形では緩衝の LF を CR LF と数え、読んだ緩衝が CR LF の境で切れたときも元のファイルの位置を返す。 NULL は引数の誤り (EINVAL とデバッガへの文)で -1。"
+verified = ["stdio.golden: write.tell_lines, write.tell, read.tell, z.tell, big.tell_before_lf, big.tell_after_lf, big.tell_end, unget.tell, seek.end.tell, append.tell", "crtbad.golden: ftell_null"]
 
 [[function]]
 module = "msvcrt"
 name = "ungetc"
-contract = "読む流れの緩衝に一文字を戻し、その文字を返す。EOF と、緩衝の先頭に戻せないときは EOF。終わりの印を下ろす。"
-verified = ["stdio.golden: unget.push, unget.again, unget.eof"]
+contract = "読む流れの緩衝に一文字を戻し、その文字を返す。EOF と、緩衝の先頭に戻せないときは EOF。終わりの印を下ろす。 NULL は (EOF を戻すときも) 引数の誤り (EINVAL とデバッガへの文)で EOF。"
+verified = ["stdio.golden: unget.push, unget.again, unget.eof", "crtbad.golden: ungetc_null, ungetc_eof, ungetc_both, ungetc_write"]
 
 [[function]]
 module = "msvcrt"
@@ -466,39 +466,39 @@ verified = ["stdio.golden: setbuf.next"]
 [[function]]
 module = "msvcrt"
 name = "setvbuf"
-contract = "今の緩衝を書き出して返し、緩衝なし (_charbuf の 2 バイト)、渡した緩衝、確保した緩衝のどれかにする。大きさは偶数に切り下げ、2 未満や知らない形は -1。"
-verified = ["stdio.golden: setvbuf.small, setvbuf.mine, setvbuf.first, setvbuf.bufsiz, setvbuf.cnt, setvbuf.base_is_mine, setvbuf.none, setvbuf.none.bufsiz, setvbuf.none.next"]
+contract = "今の緩衝を書き出して返し、緩衝なし (_charbuf の 2 バイト)、渡した緩衝、確保した緩衝のどれかにする。大きさは偶数に切り下げ、2 未満や知らない形は -1。 NULL の流れ、知らない形、2 より小さいか INT_MAX を越える大きさは引数の誤り (EINVAL とデバッガへの文)。"
+verified = ["stdio.golden: setvbuf.small, setvbuf.mine, setvbuf.first, setvbuf.bufsiz, setvbuf.cnt, setvbuf.base_is_mine, setvbuf.none, setvbuf.none.bufsiz, setvbuf.none.next", "crtbad.golden: setvbuf_null, setvbuf_mode, setvbuf_zero, setvbuf_one, setvbuf_huge"]
 
 [[function]]
 module = "msvcrt"
 name = "_fileno"
-contract = "流れの番号。"
-verified = ["stdio.golden: fileno.stdout"]
+contract = "流れの番号。 NULL は引数の誤り (EINVAL とデバッガへの文)で -1。"
+verified = ["stdio.golden: fileno.stdout", "crtbad.golden: fileno_null"]
 
 [[function]]
 module = "msvcrt"
 name = "_read"
-contract = "通常のファイルの番号から現在位置のバイトを読む。二進の形ではそのまま、文字の形では CR LF を LF にし、^Z で終わる。長さ 0 と終わりでは 0 で出力先を変えない。閉じた番号と書き出し専用の番号は、出力先を書き換えず -1 と EBADF。標準の番号・端末・パイプ・番号の範囲外、NULL のバッファや INT_MAX を超える長さは止める。同じ番号の並行操作は実測していない。"
+contract = "通常のファイルの番号から現在位置のバイトを読む。二進の形ではそのまま、文字の形では CR LF を LF にし、^Z で終わる。長さ 0 と終わりでは 0 で出力先を変えない。閉じた番号と書き出し専用の番号は、出力先を書き換えず -1 と EBADF。開いていない番号は EBADF とデバッガへの文、INT_MAX を超える長さと NULL のバッファは引数の誤り (EINVAL とデバッガへの文)で -1。標準の番号・端末・パイプは止める。同じ番号の並行操作は実測していない。"
 # i386 の実機で b/t/w/c を個別に走らせ、許可した数値と行の順序だけを rawread.golden に投影した。
-verified = ["rawread.golden: b.zero, b.zero.untouched, b.first, b.first.bytes, b.first.bounds, b.second, b.second.bytes, b.second.bounds, b.eof, b.eof.untouched, t.first, t.first.prefix, t.first.bounds, t.eof, t.eof.untouched, t.seek, t.again, t.again.prefix, t.again.bounds, err.ret, err.errno, err.untouched"]
+verified = ["rawread.golden: b.zero, b.zero.untouched, b.first, b.first.bytes, b.first.bounds, b.second, b.second.bytes, b.second.bounds, b.eof, b.eof.untouched, t.first, t.first.prefix, t.first.bounds, t.eof, t.eof.untouched, t.seek, t.again, t.again.prefix, t.again.bounds, err.ret, err.errno, err.untouched", "crtbad.golden: read_fd, read_closed, read_text, read_huge"]
 
 [[function]]
 module = "msvcrt"
 name = "_setmode"
-contract = "番号を文字の形 (_O_TEXT) か二進の形 (_O_BINARY) にして前の形を返す。開いていない番号は -1 と EBADF、他の形は -1 と EINVAL。"
-verified = ["stdio.golden: setmode.binary, setmode.text, setmode.bad, setmode.bad.errno"]
+contract = "番号を文字の形 (_O_TEXT) か二進の形 (_O_BINARY) にして前の形を返す。開いていない番号は EBADF、他の形は EINVAL で、デバッガへ文を出して -1。"
+verified = ["stdio.golden: setmode.binary, setmode.text, setmode.bad, setmode.bad.errno", "crtbad.golden: setmode_fd, setmode_closed, setmode_mode, setmode_zero"]
 
 [[function]]
 module = "msvcrt"
 name = "printf"
-contract = "標準出力へ vfprintf と同じ規則で書き、書いた文字数を返す。"
-verified = ["printf.golden: count, c"]
+contract = "標準出力へ vfprintf と同じ規則で書き、書いた文字数を返す。 NULL の書式は引数の誤り (EINVAL とデバッガへの文)で -1。"
+verified = ["printf.golden: count, c", "crtbad.golden: printf_null, printf_n"]
 
 [[function]]
 module = "msvcrt"
 name = "fprintf"
-contract = "msvcrt の _output と同じ規則で書き、書いた文字の数 (LF は一文字) を返す。印 - + 空白 # 0、幅と精度 (* の負の幅は左寄せ、負の精度は無いのと同じ)、大きさ h・l・ll・I64・I32・I (L は読み飛ばし、ll は I64 と同じ)、変換 d i u o x X p c s % e E f g G。% と知らない変換の文字は幅を使わずにその文字だけを書く。%n は何も書き込まず、そこで書き出しをやめて -1 と EINVAL。精度があれば 0 の印を外し、値 0 の # は前置きを付けない。p は大文字の 8 桁。NULL の s は (null)。浮動小数点数は有効数字 17 桁の列 (正確な展開を 18 桁目で四捨五入) を求める桁で四捨五入し (0.5 は 0 から遠い方へ、17 桁より先は 0)、指数は 3 桁、無限大と NaN は 1#INF・1#IND・1#QNAN・1#SNAN の列を同じく丸める (%.2f の無限大は 1.#J)。g は丸めた後の指数で f と e を選び、# が無ければ後ろの 0 を除く。# があり書式の精度が 0 なら (g の精度 0 は 1 と読むが) 小数点を足す (%#.0g の 5 は 5.)。stdout と stderr が端末なら呼び出しの間だけ緩衝を借りる。精度 512 を超える浮動小数点数と広い文字 (C S lc ls w) は止める。"
-verified = ["printf.golden: d, d.min, u, x, o, width, neg.width, sign, prec, star, hex.zero, short, long, i64, i64.min, i32, L, p, s, s.null, percent, unknown, n, hn, lf, ll, f, f.neg_zero, f.prec, f.half, f.small, f.long, f.int, f.carry, f.flags, e, e.prec, e.range, g, g.more, g.prec, g.width, special, special.e"]
+contract = "msvcrt の _output と同じ規則で書き、書いた文字の数 (LF は一文字) を返す。印 - + 空白 # 0、幅と精度 (* の負の幅は左寄せ、負の精度は無いのと同じ)、大きさ h・l・w・ll・I64・I32・I・z・t・j (L・F・N は読み飛ばし、ll と j は I64 と同じ、I・z・t の次が整数の変換でなければその字だけを書く)、変換 d i u o x X p c C s S Z % e E f g G a A。% と知らない変換の文字は幅を使わずにその文字だけを書く。%n は何も書き込まず、そこで書き出しをやめて -1 と EINVAL。精度があれば 0 の印を外し、値 0 の # は前置きを付けない。p は大文字の 8 桁。NULL の s は (null)。浮動小数点数は有効数字 17 桁の列 (正確な展開を 18 桁目で四捨五入) を求める桁で四捨五入し (0.5 は 0 から遠い方へ、17 桁より先は 0)、指数は 3 桁、無限大と NaN は 1#INF・1#IND・1#QNAN・1#SNAN の列を同じく丸める (%.2f の無限大は 1.#J)。g は丸めた後の指数で f と e を選び、# が無ければ後ろの 0 を除く。# があり書式の精度が 0 なら (g の精度 0 は 1 と読むが) 小数点を足す (%#.0g の 5 は 5.)。stdout と stderr が端末なら呼び出しの間だけ緩衝を借りる。数の精度は 512 までで、越える精度は 512 と読む。広い文字 (C S lc ls w) は 0xFF までを一バイトにし、書けない文字は EILSEQ で、一つの字なら飛ばし、列なら -1。NULL の流れと書式は引数の誤り、読むだけの流れは EBADF で -1。"
+verified = ["printf.golden: d, d.min, u, x, o, width, neg.width, sign, prec, star, hex.zero, short, long, i64, i64.min, i32, L, p, s, s.null, percent, unknown, n, hn, lf, ll, f, f.neg_zero, f.prec, f.half, f.small, f.long, f.int, f.carry, f.flags, e, e.prec, e.range, g, g.more, g.prec, g.width, special, special.e", "crtbad.golden: fprintf_stream, fprintf_format, fprintf_read"]
 
 [[function]]
 module = "msvcrt"
@@ -509,20 +509,20 @@ verified = ["printf.golden: vfprintf"]
 [[function]]
 module = "msvcrt"
 name = "sprintf"
-contract = "fprintf と同じ規則で列へ書き、終端を置く。返す数は終端を数えない書いた文字の数。%n は書き込まずに -1。あふれる大きさは確かめない。"
-verified = ["crt.golden: sprintf.plain.result, sprintf.plain.cmp, sprintf.plain.nul, sprintf.int.result, sprintf.int.hash, sprintf.base.result, sprintf.base.hash, sprintf.text.result, sprintf.text.hash, sprintf.float.result, sprintf.float.hash, sprintf.sizes.result, sprintf.sizes.hash, sprintf.n.result, sprintf.n.zero, sprintf.null_s.result, sprintf.null_s.hash"]
+contract = "_snprintf に INT_MAX の大きさを渡したのと同じ。NULL の列と書式は引数の誤り (EINVAL とデバッガへの文)で -1。"
+verified = ["crt.golden: sprintf.plain.result, sprintf.plain.cmp, sprintf.plain.nul, sprintf.int.result, sprintf.int.hash, sprintf.base.result, sprintf.base.hash, sprintf.text.result, sprintf.text.hash, sprintf.float.result, sprintf.float.hash, sprintf.sizes.result, sprintf.sizes.hash, sprintf.n.result, sprintf.n.zero, sprintf.null_s.result, sprintf.null_s.hash", "crtbad.golden: sprintf_text, sprintf_format, sprintf_n", "crtprintmore.golden: broken.ab%n"]
 
 [[function]]
 module = "msvcrt"
 name = "vsprintf"
 contract = "sprintf と同じ規則で、束ねた可変引数を列へ書く。"
-verified = ["crt.golden: vsprintf.mixed.result, vsprintf.mixed.cmp"]
+verified = ["crt.golden: vsprintf.mixed.result, vsprintf.mixed.cmp", "crtbad.golden: vsprintf_text"]
 
 [[function]]
 module = "msvcrt"
 name = "_beginthreadex"
-contract = "スレッドのデータ (errno と rand の種 1) を先に確保し、CreateThread で作ったスレッドのハンドルを返す。スレッドはデータを結んでから start(argument) を呼び、その値で _endthreadex する。作れなければ 0 と OS のエラーから移した errno (確保できなければ ENOMEM)。スレッドの中の例外は msvcrt の _XcptFilter (signal の関数) を通さずに、プロセスの例外の扱いへ渡る。"
-verified = ["threadexit.golden: begin.ok, begin.id, begin, begin.code, begin.errno.here, begin.rand.here"]
+contract = "スレッドのデータ (errno と rand の種 1) を先に確保し、CreateThread で作ったスレッドのハンドルを返す。スレッドはデータを結んでから start(argument) を呼び、その値で _endthreadex する。作れなければ 0 と OS のエラーから移した errno (確保できなければ ENOMEM)。スレッドの中の例外は msvcrt の _XcptFilter (signal の関数) を通さずに、プロセスの例外の扱いへ渡る。 NULL の開始関数は引数の誤り (EINVAL とデバッガへの文)で -1。"
+verified = ["threadexit.golden: begin.ok, begin.id, begin, begin.code, begin.errno.here, begin.rand.here", "crtbad.golden: beginthreadex_null"]
 
 [[function]]
 module = "msvcrt"
@@ -551,8 +551,8 @@ verified = ["crtstart.golden: mb_cur_max"]
 [[function]]
 module = "msvcrt"
 name = "setlocale"
-contract = "分類 LC_ALL (0) から LC_TIME (5) の locale が NULL (問い合わせ) か \"C\" なら \"C\" を返す (どの分類も \"C\" のまま)。範囲の外の分類は NULL を返し、errno を変えない。C のロケール以外は止める。"
-verified = ["locale.golden: setlocale.query.-1, setlocale.query.0, setlocale.query.5, setlocale.query.6, setlocale.c.0, setlocale.c.5, setlocale.after"]
+contract = "分類 LC_ALL (0) から LC_TIME (5) の locale が NULL (問い合わせ) か \"C\" なら \"C\" を返す (どの分類も \"C\" のまま)。範囲の外の分類は NULL を返し、errno を変えない。C のロケール以外は止める。 範囲の外の種類は引数の誤り (EINVAL とデバッガへの文)で NULL。"
+verified = ["locale.golden: setlocale.query.-1, setlocale.query.0, setlocale.query.5, setlocale.query.6, setlocale.c.0, setlocale.c.5, setlocale.after", "crtbad.golden: setlocale_low, setlocale_high"]
 
 [[function]]
 module = "msvcrt"
@@ -564,7 +564,7 @@ verified = ["locale.golden: lconv.same, lconv.text, lconv.numbers"]
 module = "msvcrt"
 name = "strerror"
 contract = "番号 0 から 42 の文 (msvcrt の _sys_errlist) を、負と 43 以上は \"Unknown error\" を、スレッドごとの一つの緩衝に写して返す (次の呼び出しが同じ緩衝に書く)。"
-verified = ["locale.golden: strerror.-2, strerror.0, strerror.42, strerror.43, strerror.big, strerror.same_buffer, strerror.overwritten, strerror.thread_buffer"]
+verified = ["locale.golden: strerror.-2, strerror.0, strerror.42, strerror.43, strerror.big, strerror.same_buffer, strerror.overwritten, strerror.thread_buffer", "crtbad.golden: strerror_low, strerror_high"]
 
 [[function]]
 module = "msvcrt"
@@ -587,26 +587,26 @@ verified = ["locks.golden: recursive, waits.same"]
 [[function]]
 module = "msvcrt"
 name = "atof"
-contract = "空白 (isspace)、符号、小数点を含む数字の列、指数 (e・E・d・D、符号、数字) を読み、読めない続きは捨てる。数字が無ければ符号の無い 0。16 進数・inf・nan は読まない。msvcrt の __strgtold12 と同じく、有効数字の先頭 24 桁を 80 ビットの仮数にし、10 の指数が 0 でなければ下の 16 ビットを捨てて 10 の冪 (80 ビットで切り捨てた表) を 8 進数の桁ごとに掛け (掛け算は下の語の積を捨てて 80 ビットへ最も近い偶数に丸める)、double へは「ちょうど中は切り捨て」で丸める (非正規化数は先にずらし、96 ビットの外へ出たビットは捨てる)。あふれれば無限大、消えれば 0。errno は変えない。"
-verified = ["atof.golden: f00, f01, f05, f08, f09, f12, f15, f16, f20, f21, f24, f26, f28, f29, f30, f31, f33, f35, f39, f40, f41, f42, f46, f47, f53, f54, w, r"]
+contract = "空白 (isspace)、符号、小数点を含む数字の列、指数 (e・E・d・D、符号、数字) を読み、読めない続きは捨てる。数字が無ければ符号の無い 0。16 進数・inf・nan は読まない。msvcrt の __strgtold12 と同じく、有効数字の先頭 24 桁を 80 ビットの仮数にし、10 の指数が 0 でなければ下の 16 ビットを捨てて 10 の冪 (80 ビットで切り捨てた表) を 8 進数の桁ごとに掛け (掛け算は下の語の積を捨てて 80 ビットへ最も近い偶数に丸める)、double へは「ちょうど中は切り捨て」で丸める (非正規化数は先にずらし、96 ビットの外へ出たビットは捨てる)。あふれれば無限大、消えれば 0。errno は変えない。 NULL は引数の誤り (EINVAL とデバッガへの文)で 0。"
+verified = ["atof.golden: f00, f01, f05, f08, f09, f12, f15, f16, f20, f21, f24, f26, f28, f29, f30, f31, f33, f35, f39, f40, f41, f42, f46, f47, f53, f54, w, r", "crtbad.golden: atof_null"]
 
 [[function]]
 module = "msvcrt"
 name = "strtod"
-contract = "atof と同じ列を読み、end が NULL でなければ読み終えた位置を置く。数字が一つも無ければ変換は無く、終わりは列の先頭 (空白と符号の前)。指数に数字が無ければ指数は読みに入れない (終わりは e・E・d・D の前)。16 進数・inf・nan は読まない (0x10 は 0 と x の残り)。無限大になるあふれと 0 になる消える値は ERANGE。"
-verified = ["crt.golden: strtod.plain.high, strtod.plain.end, strtod.spaced.end, strtod.exponent_empty.end, strtod.exponent_sign.end, strtod.exponent_bad.end, strtod.exponent_no_digit.end, strtod.dot_only.end, strtod.no_digits.end, strtod.empty.end, strtod.sign_only.end, strtod.hex_like.end, strtod.over.errno, strtod.under.errno, strtod.trailing_space.end, strtod.dot_lead.end, strtod.dot_trail.end, strtod.d_exponent.end"]
+contract = "atof と同じ列を読み、end が NULL でなければ読み終えた位置を置く。数字が一つも無ければ変換は無く、終わりは列の先頭 (空白と符号の前)。指数に数字が無ければ指数は読みに入れない (終わりは e・E・d・D の前)。16 進数・inf・nan は読まない (0x10 は 0 と x の残り)。無限大になるあふれと 0 になる消える値は ERANGE。 NULL は終わりを NULL にし、引数の誤り (EINVAL とデバッガへの文)で 0。"
+verified = ["crt.golden: strtod.plain.high, strtod.plain.end, strtod.spaced.end, strtod.exponent_empty.end, strtod.exponent_sign.end, strtod.exponent_bad.end, strtod.exponent_no_digit.end, strtod.dot_only.end, strtod.no_digits.end, strtod.empty.end, strtod.sign_only.end, strtod.hex_like.end, strtod.over.errno, strtod.under.errno, strtod.trailing_space.end, strtod.dot_lead.end, strtod.dot_trail.end, strtod.d_exponent.end", "crtbad.golden: strtod_null"]
 
 [[function]]
 module = "msvcrt"
 name = "signal"
 contract = "合図 SIGINT・SIGBREAK・SIGABRT・SIGTERM (プロセスに一つ) と SIGFPE・SIGILL・SIGSEGV (スレッドごと、新しいスレッドは SIG_DFL) に関数を置き、前の関数を返す。知らない合図と SIG_ACK・SIG_SGE は SIG_ERR を返し、errno は変えない。SIGINT か SIGBREAK に初めて置くときコンソールの制御の知らせを SetConsoleCtrlHandler で受け、失敗すれば SIG_ERR と EINVAL。"
-verified = ["signal.golden: signal.int.first, signal.int.second, raise.int.reset, thread.fpe_default, thread.int_shared, thread.fpe_kept, raise.ignored, signal.unknown, signal.ack, signal.sge"]
+verified = ["signal.golden: signal.int.first, signal.int.second, raise.int.reset, thread.fpe_default, thread.int_shared, thread.fpe_kept, raise.ignored, signal.unknown, signal.ack, signal.sge", "crtbad.golden: signal_odd, signal_segv, signal_one"]
 
 [[function]]
 module = "msvcrt"
 name = "raise"
-contract = "合図の関数を SIG_DFL に戻してから呼び (SIGFPE には二つ目の引数 _FPE_EXPLICITGEN 0x8C)、0 を返す。SIG_IGN なら何もせず 0、知らない合図は -1 と EINVAL。SIG_DFL の合図はプロセスを終了コード 3 で終える。"
-verified = ["signal.golden: raise.int, raise.int.reset, raise.fpe, raise.ill, raise.segv, raise.abrt, raise.break, raise.ignored, raise.unknown"]
+contract = "合図の関数を SIG_DFL に戻してから呼び (SIGFPE には二つ目の引数 _FPE_EXPLICITGEN 0x8C)、0 を返す。SIG_IGN なら何もせず 0、知らない合図は -1 と EINVAL。SIG_DFL の合図はプロセスを終了コード 3 で終える。 扱わない番号は引数の誤り (EINVAL とデバッガへの文)で -1。"
+verified = ["signal.golden: raise.int, raise.int.reset, raise.fpe, raise.ill, raise.segv, raise.abrt, raise.break, raise.ignored, raise.unknown", "crtbad.golden: raise_odd, raise_one"]
 
 [[function]]
 module = "msvcrt"
@@ -629,14 +629,14 @@ verified = ["clock.golden: time.between, time.stored, time.null"]
 [[function]]
 module = "msvcrt"
 name = "gmtime"
-contract = "1970 年 1 月 1 日からの秒 (32 ビット) の UTC の年 (1900 年から)・月 (0 から)・日・時・分・秒・曜日 (日曜が 0)・年の中の日 (0 から) を、スレッドごとの置き場に書いて返す。夏時間の欄は 0。localtime と置き場を分け合い、次の呼び出しが上書きする。-43200 秒 (12 時間) より前は NULL と EINVAL。-43200 秒から -1 秒は 1970 年 1 月 1 日のまま時・分・秒を 0 へ向けて切り捨てた割り算で負にする。"
-verified = ["calendar.golden: gm.zero, gm.day_end, gm.leap_1972, gm.leap_2000, gm.march_2000, gm.end_2000, gm.last, gm.minus_one, gm.minus_day, gm.most_negative, buffer.gmtime_again"]
+contract = "1970 年 1 月 1 日からの秒 (32 ビット) の UTC の年 (1900 年から)・月 (0 から)・日・時・分・秒・曜日 (日曜が 0)・年の中の日 (0 から) を、スレッドごとの置き場に書いて返す。夏時間の欄は 0。localtime と置き場を分け合い、次の呼び出しが上書きする。-43200 秒 (12 時間) より前は NULL と EINVAL。-43200 秒から -1 秒は 1970 年 1 月 1 日のまま時・分・秒を 0 へ向けて切り捨てた割り算で負にする。 NULL は引数の誤り (EINVAL とデバッガへの文)で NULL。"
+verified = ["calendar.golden: gm.zero, gm.day_end, gm.leap_1972, gm.leap_2000, gm.march_2000, gm.end_2000, gm.last, gm.minus_one, gm.minus_day, gm.most_negative, buffer.gmtime_again", "crtbad.golden: gmtime_null, gmtime_low, gmtime_edge"]
 
 [[function]]
 module = "msvcrt"
 name = "localtime"
-contract = "GetTimeZoneInformation の Bias と StandardBias (分) だけずらした gmtime の欄を、gmtime と同じ置き場に書いて返す。夏時間の欄は 0。負の時刻は NULL で errno は変えない。環境変数 TZ の時間帯、夏時間の規則のある時間帯、1970 年の 3 日目まで と 2038 年の最後の 3 日の時刻は止める (Windows で測っていない)。"
-verified = ["calendar.golden: local.minus_one, local.four_days.shifted, local.leap_2000.shifted, local.y2026.shifted, local.late.shifted, buffer.localtime_shared"]
+contract = "GetTimeZoneInformation の Bias と StandardBias (分) だけずらした gmtime の欄を、gmtime と同じ置き場に書いて返す。夏時間の欄は 0。負の時刻は NULL で errno は変えない。環境変数 TZ の時間帯、夏時間の規則のある時間帯、1970 年の 3 日目まで と 2038 年の最後の 3 日の時刻は止める (Windows で測っていない)。 NULL は読めない番地の例外。"
+verified = ["calendar.golden: local.minus_one, local.four_days.shifted, local.leap_2000.shifted, local.y2026.shifted, local.late.shifted, buffer.localtime_shared", "crtbad.golden: localtime_null, localtime_low"]
 
 [[function]]
 module = "msvcrt"
@@ -647,20 +647,20 @@ verified = ["tangent.golden: zero, minus_zero, tiny, denormal, quarter_pi, half_
 [[function]]
 module = "msvcrt"
 name = "_mkdir"
-contract = "CreateDirectoryA でディレクトリを作り、成功は 0。失敗は -1 で、OS のエラーを msvcrt の表で errno へ写す (既にあれば EEXIST、途中が無ければ ENOENT)。"
-verified = ["folders.golden: crt.mkdir, crt.mkdir_again, crt.mkdir_missing_parent"]
+contract = "CreateDirectoryA でディレクトリを作り、成功は 0。失敗は -1 で、OS のエラーを msvcrt の表で errno へ写す (既にあれば EEXIST、途中が無ければ ENOENT)。 NULL は空の名前と同じ (ENOENT)。"
+verified = ["folders.golden: crt.mkdir, crt.mkdir_again, crt.mkdir_missing_parent", "crtbad.golden: mkdir_null, mkdir_empty"]
 
 [[function]]
 module = "msvcrt"
 name = "remove"
-contract = "DeleteFileA でファイルを消し、成功は 0。失敗は -1 で、OS のエラーを msvcrt の表で errno へ写す (無いか途中が無ければ ENOENT、ディレクトリなら EACCES)。"
-verified = ["folders.golden: crt.remove_directory, crt.remove, crt.remove_again, crt.remove_missing_parent"]
+contract = "DeleteFileA でファイルを消し、成功は 0。失敗は -1 で、OS のエラーを msvcrt の表で errno へ写す (無いか途中が無ければ ENOENT、ディレクトリなら EACCES)。 NULL は空の名前と同じ (ENOENT)。"
+verified = ["folders.golden: crt.remove_directory, crt.remove, crt.remove_again, crt.remove_missing_parent", "crtbad.golden: remove_null, remove_empty, remove_missing"]
 
 [[function]]
 module = "msvcrt"
 name = "_setmbcp"
 contract = "多バイトのコードページを変えて 0 を返す。_MB_CP_ANSI は GetACP のコードページ、0 は一バイトだけ。先行バイトは GetCPInfo の LeadByte の範囲で、先行バイトの無いコードページ (MaxCharSize 1) は 0 にする。無いコードページは -1 と EINVAL で変えない。始まりは _MB_CP_ANSI と同じ (932 なら 932、1252 なら 0)。"
-verified = ["mbcs.golden: start.same_as_acp, start.lead.81, set, get, leads, ansi.same_as_acp", "mbcs.ja-golden: start.same_as_acp, start.lead.81"]
+verified = ["mbcs.golden: start.same_as_acp, start.lead.81, set, get, leads, ansi.same_as_acp", "mbcs.ja-golden: start.same_as_acp, start.lead.81", "crtbad.golden: setmbcp_odd"]
 
 [[function]]
 module = "msvcrt"
@@ -1159,6 +1159,270 @@ module = "msvcrt"
 name = "bsearch"
 contract = "残りの数が偶数なら前寄りの中央から比べ、等しい要素の番地か NULL を返す。要素があるときの NULL の列、0 の幅、NULL の比べる関数は (要素が無くても) 引数の誤りで NULL。"
 verified = ["crtdigits.golden: find.4.3, find.9.7, find.same", "crtnull.golden: bsearch_empty, bsearch_base, bsearch_width, bsearch_key, bsearch_compare, bsearch_none"]
+
+[[function]]
+module = "msvcrt"
+name = "strcpy_s"
+contract = "size 単位の入れ物に終端の 0 まで写して 0 を返す。NULL の入れ物と 0 の大きさ、NULL の元は EINVAL、入りきらなければ ERANGE。失敗は書いた分を残して先頭だけ 0 にし、番号を errno に置いてデバッガへ文を出し、その番号を返す。"
+verified = ["crtsafe.golden: copy.2.3, copy.3.2, copy_to, copy_from, copy_huge"]
+
+[[function]]
+module = "msvcrt"
+name = "wcscpy_s"
+contract = "strcpy_s と同じ規則で、単位は 16 ビット。"
+verified = ["wcssafe.golden: copy.2.3, copy.3.2, copy_to, copy_from, copy_huge"]
+
+[[function]]
+module = "msvcrt"
+name = "strcat_s"
+contract = "size 単位の入れ物にある列の終端の後へ写して 0 を返す。大きさの中に終端が無ければ EINVAL。他の失敗は strcpy_s と同じ。"
+verified = ["crtsafe.golden: cat.0.0, cat.6.3, cat_to, cat_from, cat_from_full"]
+
+[[function]]
+module = "msvcrt"
+name = "wcscat_s"
+contract = "strcat_s と同じ規則で、単位は 16 ビット。"
+verified = ["wcssafe.golden: cat.0.0, cat.6.3, cat_to, cat_from, cat_from_full"]
+
+[[function]]
+module = "msvcrt"
+name = "strncpy_s"
+contract = "size 単位の入れ物に最大 count 単位と終端を写して 0 を返す。count が 0 なら空の列にし、count と大きさが 0 の NULL の入れ物は 0。count が _TRUNCATE (-1) なら入るだけを写し、切ったら errno を変えずに 80 (STRUNCATE)。失敗は strcpy_s と同じ。"
+verified = ["crtsafe.golden: ncopy.2.3, ncopy_to, ncopy_all_none, ncopy_from_none, ncopy_minus"]
+
+[[function]]
+module = "msvcrt"
+name = "wcsncpy_s"
+contract = "strncpy_s と同じ規則で、単位は 16 ビット。"
+verified = ["wcssafe.golden: ncopy.2.3, ncopy_to, ncopy_all_none, ncopy_from_none, ncopy_minus"]
+
+[[function]]
+module = "msvcrt"
+name = "strncat_s"
+contract = "size 単位の入れ物にある列の終端の後へ strncpy_s と同じ規則で足す。大きさの中に終端が無ければ EINVAL。"
+verified = ["crtsafe.golden: ncat.0.0.0, ncat_to, ncat_all_none, ncat_from_none, ncat_huge"]
+
+[[function]]
+module = "msvcrt"
+name = "wcsncat_s"
+contract = "strncat_s と同じ規則で、単位は 16 ビット。"
+verified = ["wcssafe.golden: ncat.0.0.0, ncat_to, ncat_all_none, ncat_from_none, ncat_huge"]
+
+[[function]]
+module = "msvcrt"
+name = "strtok_s"
+contract = "strtok と同じ規則で切り、続きの位置を next に置く。NULL の next と区切り、続きの無い NULL の列は引数の誤りで NULL。"
+verified = ["crtsafe.golden: token., token_next, token_set, token_first, token_empty_set"]
+
+[[function]]
+module = "msvcrt"
+name = "wcstok_s"
+contract = "strtok_s と同じ規則で、単位は 16 ビット。"
+verified = ["wcssafe.golden: token., token_next, token_set, token_first, token_empty_set"]
+
+[[function]]
+module = "msvcrt"
+name = "_itoa_s"
+contract = "size 字の入れ物に _itoa と同じ字を書いて 0 を返す。NULL、0 の大きさ、2 から 36 でない基数は EINVAL、符号と終端を含めて入りきらなければ空の列にして ERANGE。どちらもデバッガへ文を出す。"
+verified = ["crtsafenum.golden: int.0.ffffffff, int_null, int_null_zero, int_huge"]
+
+[[function]]
+module = "msvcrt"
+name = "_itow_s"
+contract = "_itoa_s と同じ規則で、単位は 16 ビット。"
+verified = ["wcssafenum.golden: int.0.ffffffff, int_null, int_null_zero, int_huge"]
+
+[[function]]
+module = "msvcrt"
+name = "_ltoa_s"
+contract = "size 字の入れ物に _ltoa と同じ字を書いて 0 を返す。NULL、0 の大きさ、2 から 36 でない基数は EINVAL、符号と終端を含めて入りきらなければ空の列にして ERANGE。どちらもデバッガへ文を出す。"
+verified = ["crtsafenum.golden: long.0.ffffffff, long_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_ltow_s"
+contract = "_ltoa_s と同じ規則で、単位は 16 ビット。"
+verified = ["wcssafenum.golden: long.0.ffffffff, long_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_ultoa_s"
+contract = "size 字の入れ物に _ultoa と同じ字を書いて 0 を返す。NULL、0 の大きさ、2 から 36 でない基数は EINVAL、符号と終端を含めて入りきらなければ空の列にして ERANGE。どちらもデバッガへ文を出す。"
+verified = ["crtsafenum.golden: ulong.0.ffffffff, ulong_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_ultow_s"
+contract = "_ultoa_s と同じ規則で、単位は 16 ビット。"
+verified = ["wcssafenum.golden: ulong.0.ffffffff, ulong_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_i64toa_s"
+contract = "size 字の入れ物に _i64toa と同じ字を書いて 0 を返す。NULL、0 の大きさ、2 から 36 でない基数は EINVAL、符号と終端を含めて入りきらなければ空の列にして ERANGE。どちらもデバッガへ文を出す。"
+verified = ["crtsafenum.golden: i64.0.ffffffff, i64_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_i64tow_s"
+contract = "_i64toa_s と同じ規則で、単位は 16 ビット。"
+verified = ["wcssafenum.golden: i64.0.ffffffff, i64_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_ui64toa_s"
+contract = "size 字の入れ物に _ui64toa と同じ字を書いて 0 を返す。NULL、0 の大きさ、2 から 36 でない基数は EINVAL、符号と終端を含めて入りきらなければ空の列にして ERANGE。どちらもデバッガへ文を出す。"
+verified = ["crtsafenum.golden: u64.0.ffffffff, u64_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_ui64tow_s"
+contract = "_ui64toa_s と同じ規則で、単位は 16 ビット。"
+verified = ["wcssafenum.golden: u64.0.ffffffff, u64_null"]
+
+[[function]]
+module = "msvcrt"
+name = "memcpy_s"
+contract = "size バイトの入れ物に count バイトを写して 0 を返す。count が 0 なら何も見ずに 0。入れ物が NULL なら EINVAL。元が NULL か、入りきらなければ、入れ物を size バイトの 0 で埋めて EINVAL か ERANGE。どちらもデバッガへ文を出す。"
+verified = ["crtsafemem.golden: copy.0.0, copy.3.5, memcpy_to, memcpy_to_none, memcpy_from, memcpy_from_none, memcpy_from_more"]
+
+[[function]]
+module = "msvcrt"
+name = "memmove_s"
+contract = "重なってもよい memcpy_s。元が NULL か入りきらなければ、入れ物に触れずに EINVAL か ERANGE。"
+verified = ["crtsafemem.golden: move.0.0, move.3.5, overlap.0.0, memmove_to, memmove_from, memmove_from_none"]
+
+[[function]]
+module = "msvcrt"
+name = "strerror_s"
+contract = "strerror と同じ文を size 字の入れ物に入るだけ書いて 0 を返す。NULL と 0 の大きさは引数の誤りで EINVAL。"
+verified = ["crtsafemem.golden: error.80000000.0, error_null, error_null_zero"]
+
+[[function]]
+module = "msvcrt"
+name = "_wcserror"
+contract = "strerror と同じ文を、16 ビットの単位でスレッドごとの緩衝に書いて返す。"
+verified = ["crtsafemem.golden: werror.ffffffff"]
+
+[[function]]
+module = "msvcrt"
+name = "_wcserror_s"
+contract = "strerror_s と同じ規則で、単位は 16 ビット。"
+verified = ["crtsafemem.golden: werror.ffffffff, werror_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_snprintf"
+contract = "書式の文を count 字まで書き、字の数を返す。大きさがちょうどなら終端を置かずに ERANGE、足りなければ書けるだけ書いて ERANGE と -1。count が 0 の NULL は数えるだけ。他の NULL は引数の誤りで -1。幅と精度は * の後にも数字を続けて読み、数の精度の上限は 512。%a・%A は 16 進の指数の形、%Z は計数つきの文字列。%n と、長さが奇数の %wZ は引数の誤りで -1。知らない変換の字は、その字だけを書く。"
+verified = ["crtsnprintf.golden: long.0.0, letter.c.61, text.s.0, whole.d.0, real.f.0, wide.I64d.0, count_text, count_format, count_minus", "crtprintgrid.golden: %, %x05, %5.x", "crtprintletter.golden: %d, %Z, %hwZ, %zd, %jd", "crtcounted.golden: %Z.3, %wZ.4", "crtprintmore.golden: hex.a.0, broken.ab%n", "crtprintlong.golden: long.f.0, huge.4294967297d.0"]
+
+[[function]]
+module = "msvcrt"
+name = "_vsnprintf"
+contract = "_snprintf と同じ規則で、束ねた可変引数を受け取る。"
+verified = ["crtsnprintf.golden: list.0.0"]
+
+[[function]]
+module = "msvcrt"
+name = "_snwprintf"
+contract = "_snprintf と同じ規則で、書式と書き先の単位は 16 ビット。%c と %s は広い字、%C と %S は狭い字を受け取る。"
+verified = ["wcssnprintf.golden: long.0.0, letter.c.61, text.s.0, whole.d.0, real.f.0, wide.I64d.0, count_text, count_format, count_minus", "wcsprintgrid.golden: %, %x05, %5.x", "wcsprintletter.golden: %d, %Z, %hwZ, %zd, %jd"]
+
+[[function]]
+module = "msvcrt"
+name = "_vsnwprintf"
+contract = "_snwprintf と同じ規則で、束ねた可変引数を受け取る。"
+verified = ["wcssnprintf.golden: list.0.0"]
+
+[[function]]
+module = "msvcrt"
+name = "sprintf_s"
+contract = "size 字の入れ物へ書いて字の数を返す。入りきらなければ空の列と ERANGE、NULL・0 の大きさ・INT_MAX を越える大きさ (-1 を除く)・指定の途中で終わる書式・知らない変換の字・%a・%n は EINVAL で、どちらもデバッガへ文を出して -1。大きさが -1 でなければ入れ物の最後の字を 0 にする。"
+verified = ["crtsnprintf.golden: size.0.0, size_text, size_text_zero, size_format, size_huge, size_minus", "crtprintletter.golden: %a, %b, %I, %z", "crtprintgrid.golden: %, %%", "crtprintmore.golden: room.%s.1, broken.ab%q"]
+
+[[function]]
+module = "msvcrt"
+name = "vsprintf_s"
+contract = "sprintf_s と同じ規則で、束ねた可変引数を受け取る。"
+verified = ["crtsnprintf.golden: list.0.0"]
+
+[[function]]
+module = "msvcrt"
+name = "swprintf_s"
+contract = "sprintf_s と同じ規則で、書式と書き先の単位は 16 ビット。%c と %s は広い字、%C と %S は狭い字を受け取る。"
+verified = ["wcssnprintf.golden: size.0.0, size_text, size_text_zero, size_format, size_huge, size_minus", "wcsprintletter.golden: %a, %b, %I, %z", "wcsprintgrid.golden: %, %%"]
+
+[[function]]
+module = "msvcrt"
+name = "vswprintf_s"
+contract = "swprintf_s と同じ規則で、束ねた可変引数を受け取る。"
+verified = ["wcssnprintf.golden: list.0.0"]
+
+[[function]]
+module = "msvcrt"
+name = "_snprintf_s"
+contract = "sprintf_s と同じ規則で最大 count 字を書く。count が入れ物より小さいか _TRUNCATE (-1) のときの入りきらない文は、切って終端を置き、errno を変えずに -1。NULL・大きさ 0・数 0 は 0。"
+verified = ["crtsnprintf.golden: both.0.0, both_text, both_text_zero, both_text_count, both_text_size, both_format, both_huge, both_minus", "crtprintmore.golden: room.%s.1"]
+
+[[function]]
+module = "msvcrt"
+name = "_vsnprintf_s"
+contract = "_snprintf_s と同じ規則で、束ねた可変引数を受け取る。"
+verified = ["crtsnprintf.golden: list.0.0"]
+
+[[function]]
+module = "msvcrt"
+name = "_snwprintf_s"
+contract = "_snprintf_s と同じ規則で、書式と書き先の単位は 16 ビット。%c と %s は広い字、%C と %S は狭い字を受け取る。"
+verified = ["wcssnprintf.golden: both.0.0, both_text, both_text_zero, both_text_count, both_text_size, both_format, both_huge, both_minus"]
+
+[[function]]
+module = "msvcrt"
+name = "_vsnwprintf_s"
+contract = "_snwprintf_s と同じ規則で、束ねた可変引数を受け取る。"
+verified = ["wcssnprintf.golden: list.0.0"]
+
+[[function]]
+module = "msvcrt"
+name = "_scprintf"
+contract = "_snprintf に NULL と 0 を渡したのと同じ: 書式の文の字の数を返す。NULL の書式は引数の誤りで -1。"
+verified = ["crtsnprintf.golden: long.0.0, long_format"]
+
+[[function]]
+module = "msvcrt"
+name = "_vscprintf"
+contract = "_scprintf と同じ規則で、束ねた可変引数を受け取る。"
+verified = ["crtsnprintf.golden: long.0.0, list.0.0"]
+
+[[function]]
+module = "msvcrt"
+name = "_scwprintf"
+contract = "_scprintf と同じ規則で、書式の単位は 16 ビット。"
+verified = ["wcssnprintf.golden: long.0.0, long_format"]
+
+[[function]]
+module = "msvcrt"
+name = "_vscwprintf"
+contract = "_scwprintf と同じ規則で、束ねた可変引数を受け取る。"
+verified = ["wcssnprintf.golden: long.0.0, list.0.0"]
+
+[[function]]
+module = "msvcrt"
+name = "swprintf"
+contract = "大きさを受け取らない _snwprintf (INT_MAX の大きさと同じ)。NULL の列と書式は引数の誤りで -1。"
+verified = ["crtprintmore.golden: swprintf., swprintf.%s-%d, swprintf_text, swprintf_format"]
+
+[[function]]
+module = "msvcrt"
+name = "_swprintf"
+contract = "swprintf と同じ。"
+verified = ["crtprintmore.golden: _swprintf., _swprintf.%s-%d, plain_text, plain_format"]
+
+[[function]]
+module = "msvcrt"
+name = "vswprintf"
+contract = "swprintf と同じ規則で、束ねた可変引数を受け取る。"
+verified = ["crtprintmore.golden: vswprintf., vswprintf.%s-%d, vswprintf_text, vswprintf_format"]
 
 [[function]]
 module = "kernelbase"

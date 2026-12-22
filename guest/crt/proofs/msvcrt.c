@@ -27,15 +27,19 @@ void set_errno(int value) {
     data.error = value;
 }
 
-void invalid_parameter(void) {
+void refuse(int error) {
     invalid_calls++;
-    set_errno(EINVAL);
+    set_errno(error);
+}
+
+void invalid_parameter(void) {
+    refuse(EINVAL);
 }
 
 /* 確保は一度だけ使う場所を渡すか、断る。 */
 static u64 block[2];
 
-void *allocate(size_t n) {
+void *malloc(size_t n) {
     __CPROVER_assert(n <= sizeof(block), "証明の列の写しが収まる");
     return nondet_int() ? (void *)block : NULL;
 }
@@ -61,23 +65,29 @@ BOOL WINAPI GetStringTypeW(DWORD kind, const WCHAR *text, int count, WCHAR *type
     return TRUE;
 }
 
-/* 引数の誤りとして一度知らせ、答えが wanted であること。 */
-#define REFUSED(wanted)                                                                                  \
-    do {                                                                                                 \
-        invalid_calls = 0;                                                                               \
-        data.error = 0;                                                                                  \
-        __CPROVER_assert((wanted) && invalid_calls == 1 && data.error == EINVAL, "引数の誤りとして一度知らせる"); \
+/* 番号 error の引数の誤りとして一度知らせ、答えが wanted であること。 */
+#define REFUSED_AS(number, wanted) \
+    do { \
+        invalid_calls = 0; \
+        data.error = 0; \
+        __CPROVER_assert((wanted) && invalid_calls == 1 && data.error == (number), "引数の誤りとして一度知らせる"); \
     } while (0)
+#define REFUSED(wanted) REFUSED_AS(EINVAL, wanted)
 
 #define PROVES(name) bytes_##name
 #include "../msvcrt/bytes.h"
+#define set_of_none ""
 #include "text.h"
+#include "safe.h"
 #include "../msvcrt/unnamed.h"
 #undef PROVES
 
+#undef set_of_none
 #define PROVES(name) units_##name
 #include "../msvcrt/units.h"
+#define set_of_none ((const WCHAR[1]){0})
 #include "text.h"
+#include "safe.h"
 #include "../msvcrt/unnamed.h"
 #undef PROVES
 
@@ -385,4 +395,91 @@ void msvcrt_bsearch(void) {
     REFUSED(bsearch(&key, NULL, 1, 1, by_byte) == NULL);
     REFUSED(bsearch(&key, items, count, 0, by_byte) == NULL);
     REFUSED(bsearch(&key, items, count, 1, NULL) == NULL);
+}
+
+/* cbmc::proof */
+void msvcrt_bytes_safe_copies(void) {
+    bytes_safe_copies();
+}
+
+/* cbmc::proof */
+void msvcrt_bytes_safe_appends(void) {
+    bytes_safe_appends();
+}
+
+/* cbmc::proof */
+void msvcrt_bytes_safe_tokens(void) {
+    bytes_safe_tokens();
+}
+
+/* cbmc::proof */
+void msvcrt_bytes_safe_refuses(void) {
+    bytes_safe_refuses();
+}
+
+/* cbmc::proof */
+void msvcrt_bytes_safe_writes(void) {
+    bytes_safe_writes();
+}
+
+/* cbmc::proof */
+void msvcrt_units_safe_copies(void) {
+    units_safe_copies();
+}
+
+/* cbmc::proof */
+void msvcrt_units_safe_appends(void) {
+    units_safe_appends();
+}
+
+/* cbmc::proof */
+void msvcrt_units_safe_tokens(void) {
+    units_safe_tokens();
+}
+
+/* cbmc::proof */
+void msvcrt_units_safe_refuses(void) {
+    units_safe_refuses();
+}
+
+/* cbmc::proof */
+void msvcrt_units_safe_writes(void) {
+    units_safe_writes();
+}
+
+/* cbmc::proof */
+void msvcrt_safe_memory(void) {
+    unsigned char to[4];
+    unsigned char before[4];
+    unsigned char from[4];
+    size_t size = nondet_size();
+    size_t count = nondet_size();
+    size_t at;
+    int answer;
+    int moves = nondet_int();
+    __CPROVER_assume(size <= 4 && count <= 5);
+    for (at = 0; at < 4; at++) {
+        before[at] = (unsigned char)nondet_dword();
+        to[at] = before[at];
+        from[at] = (unsigned char)nondet_dword();
+    }
+    __CPROVER_assert(memcpy_s(NULL, size, NULL, 0) == 0 && memmove_s(NULL, size, NULL, 0) == 0, "数が 0 なら引数を見ない");
+    invalid_calls = 0;
+    answer = moves ? memmove_s(to, size, from, count) : memcpy_s(to, size, from, count);
+    __CPROVER_assert(answer == (count <= size ? 0 : ERANGE) && invalid_calls == (count > size), "入らなければ ERANGE");
+    for (at = 0; at < 4; at++) {
+        unsigned char wanted = count <= size ? (at < count ? from[at] : before[at]) : (moves || at >= size ? before[at] : 0);
+        __CPROVER_assert(to[at] == wanted, "入れば写し、入らなければ memcpy_s は大きさだけ 0 にし、memmove_s は触れない");
+    }
+    REFUSED(memcpy_s(NULL, size, from, 1) == EINVAL);
+    REFUSED(memmove_s(to, size, NULL, 1) == EINVAL);
+    REFUSED(memcpy_s(to, size, NULL, 1) == EINVAL && (size == 0 || to[size - 1] == 0));
+    for (at = 0; at < 4; at++) {
+        to[at] = from[at];
+    }
+    __CPROVER_assume(count <= 3);
+    __CPROVER_assert(memmove_s(to + 1, 3, to, count) == 0, "重なってもよい");
+    for (at = 0; at < count; at++) {
+        __CPROVER_assert(to[at + 1] == from[at], "重なる前の中身を写す");
+    }
 }

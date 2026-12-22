@@ -1,28 +1,12 @@
 /*
  * msvcrt.dll の文字列と数の関数に、NULL と範囲の外の引数を渡したときの答え。
- *
- * 行ごとに新しいスレッドで一度だけ呼ぶ。`行=答え errno` (答えのポインタは NULL なら 0、他は `p`)。例外なら `行 raise=例外の番号` でスレッドを終える。
- * 引数の誤りの知らせ (OutputDebugStringA) は `debug:<文>` と書いて続ける。
+ * 行の形は crtcase.h。
  */
 #include "row.h"
 #include "crt.h"
+#include "crtcase.h"
 
 typedef unsigned short WCHAR;
-typedef struct {
-    DWORD code;
-    DWORD flags;
-    void *next;
-    void *address;
-    DWORD count;
-    DWORD information[15];
-} ExceptionRecord;
-typedef struct {
-    ExceptionRecord *record;
-    void *context;
-} ExceptionPointers;
-
-IMPORT void *WINAPI AddVectoredExceptionHandler(DWORD first, long(WINAPI *handler)(ExceptionPointers *));
-IMPORT __declspec(noreturn) void WINAPI ExitThread(DWORD code);
 
 IMPORT int _strnicmp(const char *a, const char *b, size_t n);
 IMPORT int _strcmpi(const char *a, const char *b);
@@ -60,19 +44,11 @@ IMPORT long _wtol(const WCHAR *text);
 IMPORT long long _wtoi64(const WCHAR *text);
 IMPORT void *bsearch(const void *key, const void *base, size_t count, size_t width, int(__cdecl *compare)(const void *, const void *));
 
-static int pointer;
-
-static DWORD given(const void *got) {
-    pointer = got != NULL;
-    return 0;
-}
-
 static char text[80];
 static WCHAR wide[80];
 static const WCHAR A[2] = {'a', 0};
 static int __cdecl same(const void *a, const void *b) { (void)a; (void)b; return 0; }
 
-#define ROW(name, call) static DWORD name(void) { return (DWORD)(call); }
 ROW(stricmp_left, _stricmp(NULL, "a"))
 ROW(stricmp_right, _stricmp("a", NULL))
 ROW(strcmpi_left, _strcmpi(NULL, "a"))
@@ -145,12 +121,6 @@ ROW(toupper_100, toupper(0x161))
 ROW(tolower_low, tolower(-191))
 ROW(toupper_low, toupper(-159))
 
-typedef struct Case {
-    const char *label;
-    DWORD (*call)(void);
-} Case;
-
-#define NAMED(name) {#name, name}
 static const Case CASES[] = {
     NAMED(stricmp_left), NAMED(stricmp_right), NAMED(strcmpi_left), NAMED(strnicmp_zero), NAMED(strnicmp_left), NAMED(strnicmp_huge),
     NAMED(memicmp_zero), NAMED(memicmp_left), NAMED(memicmp_l_left), NAMED(memicmp_huge), NAMED(strlwr), NAMED(strupr), NAMED(strrev),
@@ -164,57 +134,10 @@ static const Case CASES[] = {
     NAMED(tolower_100), NAMED(toupper_100), NAMED(tolower_low), NAMED(toupper_low),
 };
 
-static long WINAPI raised(ExceptionPointers *pointers) {
-    if (pointers->record->code == 0x40010006u) {
-        const char *message = (const char *)pointers->record->information[1];
-        add_text(" debug:");
-        for (; *message != 0; message++) {
-            add(*message == '\n' ? '/' : *message);
-        }
-        return 0;
-    }
-    add_text(" raise=");
-    add_number(pointers->record->code);
-    finish();
-    ExitThread(1);
-}
-
-static DWORD WINAPI worker(LPVOID argument) {
-    const Case *row_case = argument;
-    DWORD got;
-    add_text(row_case->label);
-    *_errno() = 99;
-    SetLastError(MARK);
-    pointer = 0;
-    got = row_case->call();
-    {
-        DWORD error = GetLastError();
-        add('=');
-        if (pointer) {
-            add('p');
-        } else {
-            add_number(got);
-        }
-        add_error(error);
-    }
-    if (*_errno() != 99) {
-        add_text(" errno ");
-        add_number((DWORD)*_errno());
-    }
-    finish();
-    return 0;
-}
-
 void entry(void) {
-    DWORD at;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("crtnull: start\r\n");
-    AddVectoredExceptionHandler(1, raised);
-    for (at = 0; at < sizeof(CASES) / sizeof(CASES[0]); at++) {
-        HANDLE thread = CreateThread(NULL, 0, worker, (void *)&CASES[at], 0, NULL);
-        WaitForSingleObject(thread, 0xFFFFFFFFu);
-        CloseHandle(thread);
-    }
+    run_cases(CASES, sizeof(CASES) / sizeof(CASES[0]));
     put("crtnull: end\r\n");
     ExitProcess(42);
 }

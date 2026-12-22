@@ -1,4 +1,4 @@
-/* ひな型 (text.h・digits.h・radix.h) に渡す、バイトの文字列 (char) の型と名前。使い終わったら unnamed.h を取り込む。 */
+/* ひな型 (text.h・digits.h・radix.h・print.h) に渡す、バイトの文字列 (char) の型と名前。使い終わったら unnamed.h を取り込む。 */
 #define UNIT char
 #define PLAIN unsigned char
 #define CHARACTER int
@@ -43,3 +43,40 @@
 #define ULTO _ultoa
 #define I64TO _i64toa
 #define UI64TO _ui64toa
+#define SINK ByteSink
+#define PUT_ONE put_byte
+#define PUT_MANY put_byte_run
+#define PUT_BYTES bytes_to_bytes
+#define PUT_UNITS units_to_bytes
+#define PUT_PIECE put_byte_piece
+#define READ_DIGITS read_byte_count
+#define READ_SPEC read_byte_spec
+#define STRICT_LETTER strict_byte_letter
+#define OUTPUT output_bytes
+#define PUT_END end_bytes
+#define MEMORY byte_memory
+#define BOUNDED bounded_bytes
+#define CHECKED checked_bytes
+#define SPRINTF sprintf
+#define VSPRINTF vsprintf
+#define SNPRINTF _snprintf
+#define VSNPRINTF _vsnprintf
+#define SCPRINTF _scprintf
+#define VSCPRINTF _vscprintf
+#define SPRINTF_S sprintf_s
+#define VSPRINTF_S vsprintf_s
+#define SNPRINTF_S _snprintf_s
+#define VSNPRINTF_S _vsnprintf_s
+#define CPY_S strcpy_s
+#define CAT_S strcat_s
+#define NCPY_S strncpy_s
+#define NCAT_S strncat_s
+#define TOK_S strtok_s
+#define NEXT_PART next_byte_part
+#define APPEND append_bytes
+#define WRITE_CHECKED write_bytes_checked
+#define ITO_S _itoa_s
+#define LTO_S _ltoa_s
+#define ULTO_S _ultoa_s
+#define I64TO_S _i64toa_s
+#define UI64TO_S _ui64toa_s
