@@ -1093,7 +1093,7 @@ null glyphs em=41800000
 face 1
 glyph 16109
 size em=3f800000
-  SetFillMode 1 error=0
+  SetFillMode 1 error=4660
   BeginFigure 0 3c400000,bc400000
   AddLines 1 3e8e0000,bf300000
   AddLines 1 3eb60000,bf300000
@@ -1107,7 +1107,7 @@ size em=3f800000
   AddLines 1 3e5c0000,be940000
   AddLines 1 3ed60000,be940000
   EndFigure 1
- hr=00000000 error=0 calls=14
+ hr=00000000 error=4660 calls=14
 size em=41400000
   SetFillMode 1 error=4660
   BeginFigure 0 3e100000,be100000
