@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-mpeg1", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner"]
+members = ["crates/sake-isa", "crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-mpeg1", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -18,6 +18,7 @@ libm = "0.2.16"
 kome = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
 # 契約の解析 (sake-lint だけが使う開発用の crate)。kome と同じ revision。
 kome-contract = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
+sake-isa = { path = "crates/sake-isa" }
 sake-cpu = { path = "crates/sake-cpu" }
 sake-ssa = { path = "crates/sake-ssa" }
 sake-testkit = { path = "crates/sake-testkit" }

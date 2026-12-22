@@ -353,7 +353,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
             match perform(&machine, bus, &mut sse, &mut x87, &mut wide, effect)? {
                 Ok(value) => *machine.loaded.get_mut(at).ok_or(BROKEN)? = value,
                 Err(Fault::Memory(fault)) => {
-                    let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| fault.reported_for(inst.op));
+                    let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| inst.op.reported(fault));
                     return Ok(Ran { steps: done, cpu: Cpu { fpu: x87.now, ..now }, fault: Some(Fault::Memory(fault)), rewritten: false });
                 }
                 // #XM は MXCSR の例外のフラグを残す (命令の中で書く作用は止まりうる作用より後なので、XMM は命令の前のまま)。
