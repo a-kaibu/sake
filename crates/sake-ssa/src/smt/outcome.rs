@@ -11,7 +11,7 @@
 //! - XMM は (XMM の番号 × 4 + 欄) から 32 ビットへの配列 `xmm`、MXCSR は値 `mxcsr`。浮動小数点の作用の成否・
 //!   結果の下位と上位の欄・後の MXCSR は、作用の種類の番号と入力 (一つ目のオペランドの下位二つの欄、二つ目の
 //!   オペランドの二つの値、MXCSR) の未解釈の関数 (`fok`・`flo`・`fhi`・`fmx`)。同じ種類と入力なら同じ結果になる
-//!   ことだけを置く。
+//!   ことだけを置く。CVTDQ2PD は必ず成功して MXCSR を変えず、半分ごとの結果は整数だけの関数。
 //! - x87 の状態は 32 ビットの印 `x87` で表す。x87 の命令の計算の成否・後の状態・返す値・書くか・書く値の二つの欄は、命令の
 //!   番地と入力 (前の状態、読んだ値の二つの欄、メモリの相手の実効アドレス、EFLAGS) の未解釈の関数 (`xok`・`xst`・`xval`・`xw`・`xl0`・`xl1`)、待つ
 //!   確かめの成否は前の状態の未解釈の関数 `xwait`。同じ命令と入力なら同じ結果になることだけを置く。書く命令は、書くなら
@@ -32,7 +32,7 @@ use crate::ir::{Arith, Block, Effect, Float, Input, Node, Value};
 /// 浮動小数点の作用の種類の番号 (違う種類は違う番号、8 ビット)。
 ///
 /// # 契約
-/// - 後: 作用の形 (スカラーの演算・整数からの変換・整数への変換)、演算、大きさ、切り捨てかを区別する 8 ビットの番号 @test(outcome_finds_a_wrong_transformation_in_shard_0)
+/// - 後: 作用の形 (スカラーの演算・整数からの変換 (一つと二つ)・整数への変換)、演算、大きさ、切り捨てかを区別する 8 ビットの番号 @test(outcome_finds_a_wrong_transformation_in_shard_0)
 ///
 /// 篩型で絞らない: 8 ビットに収まることはビットごとの積和の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
 #[flux_rs::spec(fn(Float) -> u32)]
@@ -54,6 +54,7 @@ pub(super) fn float_code(float: Float) -> u32 {
         Float::Scalar { op, size: s, dst: _, low: _, high: _ } => (arith(op) << 1) | size(s),
         Float::Packed { op, size: s, dst: _, src: _ } => 0x40 | (arith(op) << 1) | size(s),
         Float::FromInt { size: s, dst: _, value: _ } => 0x10 | size(s),
+        Float::FromInts { dst: _, values: _ } => 0x18,
         Float::ToInt { size: s, truncate, low: _, high: _ } => 0x20 | (u32::from(truncate) << 1) | size(s),
     }
 }
@@ -87,7 +88,7 @@ fn succeeds(p: char, k: usize, effect: Effect) -> String {
         Effect::LoadWide { addr, span } => ('r', addr, span.bytes().saturating_mul(8)),
         Effect::StoreWide { addr, chunk } => ('w', addr, chunk.span().bytes().saturating_mul(8)),
         Effect::Trap { when, trap: _ } => return alloc::format!("(= {p}{} #x00000000)", when.0),
-        Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } => return String::from("true"),
+        Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr => return String::from("true"),
         Effect::Float(_) => return alloc::format!("{p}fok{k}"),
         Effect::X87Wait => return alloc::format!("(xwait {p}f{k})"),
         Effect::X87(step) => {
@@ -122,7 +123,7 @@ fn access_code(effect: Effect) -> u32 {
         Effect::Float(float) => 16 | (float_code(float) << 16),
         Effect::X87Wait => 128,
         Effect::X87(_) => 256,
-        Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } => 0,
+        Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr => 0,
     }
 }
 
@@ -138,7 +139,7 @@ const fn fault_addr(effect: Effect) -> Option<Value> {
             Some(_) => Some(step.addr),
             None => None,
         },
-        Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait => None,
+        Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait => None,
     }
 }
 
@@ -266,7 +267,7 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
         }
         let x87 = match *effect {
             Effect::X87(_) => alloc::format!("{p}xst{k}"),
-            Effect::Load { .. } | Effect::Store { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait => f.clone(),
+            Effect::Load { .. } | Effect::Store { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait => f.clone(),
         };
         if let Effect::Float(float) = *effect {
             float_definitions(out, p, k, (&x, &mx), float).map_err(fmt)?;
@@ -306,7 +307,11 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                 };
                 (m, written, alloc::format!("{p}fmx{k}"))
             }
-            Effect::Float(Float::Packed { dst, .. }) => {
+            Effect::Mxcsr => {
+                writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {mx})").map_err(fmt)?;
+                (m, x, mx)
+            }
+            Effect::Float(Float::Packed { dst, .. } | Float::FromInts { dst, values: _ }) => {
                 let mut written = x;
                 for (at, name) in [(0, "flo"), (1, "fhi"), (2, "flou"), (3, "fhiu")] {
                     written = alloc::format!("(store {written} {} {p}{name}{k})", xmm_index(dst, at));
@@ -372,6 +377,14 @@ fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&str, &str),
         Float::Scalar { dst, low, high, op: _, size: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(low), v(high)])),
         Float::FromInt { dst, value, size: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(value), zero])),
         Float::ToInt { low, high, size: _, truncate: _ } => Some(([zero.clone(), zero], [v(low), v(high)])),
+        // CVTDQ2PD: 必ず成功し、MXCSR に依らず変えない。半分ごとの値は整数だけの関数。
+        Float::FromInts { dst: _, values: [low, high] } => {
+            writeln!(out, "(define-fun {p}fok{k} () Bool true)\n(define-fun {p}fmx{k} () (_ BitVec 32) {mx})")?;
+            for (name, half, value) in [("flo", "", low), ("fhi", "", low), ("flo", "u", high), ("fhi", "u", high)] {
+                writeln!(out, "(define-fun {p}{name}{half}{k} () (_ BitVec 32) ({name} #x{code:02x} {zero} {zero} {} {zero} {zero}))", v(value))?;
+            }
+            None
+        }
         // パック: 下位の 64 ビットの組に関数を当てた後の MXCSR で上位の組に当てる。成否は両方、結果は組ごと。
         Float::Packed { dst, src: [s0, s1, s2, s3], op: _, size: _ } => {
             let low = alloc::format!("#x{code:02x} {} {} {} {} {mx}", lane(dst, 0), lane(dst, 1), v(s0), v(s1));

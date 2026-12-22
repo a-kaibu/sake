@@ -96,6 +96,12 @@ impl Tier<'_> {
             }
             Effect::XmmLoad { xmm, lane } => self.xmm_load(k, xmm, lane),
             Effect::XmmStore { xmm, lane, value } => self.xmm_store(k, xmm, lane, value),
+            // MXCSR はブロックが変えないので、入口で写した状態の記憶の値がいつも今の値。
+            Effect::Mxcsr => {
+                self.konst(0);
+                self.op(Instruction::I32Load(at(abi::MXCSR, 2)));
+                self.yielded(k);
+            }
             Effect::Float(float) => self.float(k, float, before, step),
             // 待つ確かめは、すぐ後の命令の入口の確かめと同じ。
             Effect::X87Wait if self.mmx.plan.any => self.mmx_enter(before, step),
