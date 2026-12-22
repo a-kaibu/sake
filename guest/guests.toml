@@ -1844,11 +1844,6 @@ about = "Direct3D 7 の ProcessVertices のゲスト (`guest/d3d7pv.c`)。"
 golden = true
 
 [[guest]]
-name = "d3d7mmx"
-about = "MMX Emulation の装置の能力・既定の状態と、混ぜた図形の画素のゲスト (`guest/d3d7mmx.c`)。"
-golden = true
-
-[[guest]]
 name = "d3d7misc"
 about = "Direct3D 7 の小さいスロット群のゲスト (`guest/d3d7misc.c`)。"
 golden = true

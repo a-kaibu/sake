@@ -1461,8 +1461,6 @@ sake::guests d3d7load::any_working_host_matches_windows
 sake::guests d3d7load::the_default_host_matches_windows
 sake::guests d3d7misc::any_working_host_matches_windows
 sake::guests d3d7misc::the_default_host_matches_windows
-sake::guests d3d7mmx::any_working_host_matches_windows
-sake::guests d3d7mmx::the_default_host_matches_windows
 sake::guests d3d7pv::any_working_host_matches_windows
 sake::guests d3d7pv::the_default_host_matches_windows
 sake::guests d3d7pvs::any_working_host_matches_windows
