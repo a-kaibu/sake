@@ -260,6 +260,11 @@ fdsa_deletes	1	fdsa の Array::holds: 任意の構造体と番号
 fdsa_inserts	1	fdsa の Array::insert: 任意の構造体と番号。位置の掛け算の比べは数が 12 ビットの範囲
 fdsa_round_trip	17	fdsa の構造体の任意の 16 バイト
 fdsa_starts	1	fdsa の started: 大きさ・伸ばす数・数が 8 ビットの範囲の全ての組と任意の番地
+fiber_acts	1	切り替えと消去のすること。ファイバーの様子の全ての場合。様子の求め方とスタックの入れ替えを除く
+fiber_conversion	1	ファイバーにする・戻す・確かめる答え。今のファイバーの有無と番地、フラグの全ての値。記録を取ることとスレッド環境に書くことを除く
+fiber_flags	1	ファイバーを作るフラグの全ての u32。作ること・切り替えを除く
+fiber_floats	1	離れるファイバーの持つ制御の値。持つかと x87・SSE の全ての値。続けるときの読み込みを除く
+fiber_stack_sizes	1	ファイバーのスタックの確定と予約の大きさ、実行ファイルのヘッダの値の全ての u32。予約の丸めと取ることを除く
 fields_do_not_carry	7	6 バイトの全ての内容、全ての位置・番地・書き方、足し込むかどうか
 fields_never_pass_the_end	8	6 バイトまでの全てのバイト列と全ての位置
 file_attribute_bits_of_files	1	一時ファイルかの両方

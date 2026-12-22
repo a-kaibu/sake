@@ -2464,6 +2464,18 @@ kani = "sort_order_follows_primary_weights"
 domain = "主の重みだけの一文字がキーに足すものは主の重みだけで違い、大文字は小文字と同じ主の重み。キーの比べ方は guest/sortkey.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!ConvertFiberToThread", "kernel32!ConvertThreadToFiber", "kernel32!ConvertThreadToFiberEx", "kernel32!IsThreadAFiber"]
+clauses = []
+kani = "fiber_conversion"
+domain = "今のファイバーの有無と番地、フラグの全ての値"
+
+[[check]]
+apis = ["kernel32!ConvertThreadToFiber", "kernel32!ConvertThreadToFiberEx", "kernel32!CreateFiberEx"]
+clauses = []
+kani = "fiber_flags"
+domain = "フラグの全ての値"
+
+[[check]]
 apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
@@ -2486,6 +2498,12 @@ apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!CreateMutexW
 clauses = []
 kani = "object_name_namespaces"
 domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/semname.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!CreateFiber", "kernel32!CreateFiberEx"]
+clauses = []
+kani = "fiber_stack_sizes"
+domain = "確定と予約の大きさの全ての値と、ヘッダの全ての値"
 
 [[check]]
 apis = ["kernel32!CreateFileA", "kernel32!CreateFileW"]
@@ -2573,6 +2591,12 @@ apis = ["kernel32!CreateWaitableTimerA"]
 clauses = []
 kani = "waitable_signal_mode"
 domain = "手動か自動かの合図の種類"
+
+[[check]]
+apis = ["kernel32!DeleteFiber", "kernel32!SwitchToFiber"]
+clauses = []
+kani = "fiber_acts"
+domain = "渡されたファイバーの様子の全ての場合"
 
 [[check]]
 apis = ["kernel32!DeleteFileA", "kernel32!RemoveDirectoryA"]
@@ -3264,6 +3288,12 @@ apis = ["kernel32!SetWaitableTimer"]
 clauses = []
 kani = "waitable_expiry_on_the_grid"
 domain = "期限から時計の割り込みへの切り上げ"
+
+[[check]]
+apis = ["kernel32!SwitchToFiber"]
+clauses = []
+kani = "fiber_floats"
+domain = "制御の値を持つかと、x87・SSE の制御の値の全ての値"
 
 [[check]]
 apis = ["kernel32!SystemTimeToFileTime"]

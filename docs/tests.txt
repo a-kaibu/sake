@@ -1694,6 +1694,10 @@ sake::guests expandenv_matches_japanese_windows
 sake::guests facefall_matches_japanese_windows
 sake::guests fgchain::any_working_host_matches_windows
 sake::guests fgchain::the_default_host_matches_windows
+sake::guests fiber::any_working_host_matches_windows
+sake::guests fiber::the_default_host_matches_windows
+sake::guests fiberproc::any_working_host_matches_windows
+sake::guests fiberproc::the_default_host_matches_windows
 sake::guests fileattr::any_working_host_matches_windows
 sake::guests fileattr::the_default_host_matches_windows
 sake::guests filelock::any_working_host_matches_windows
