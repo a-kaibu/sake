@@ -198,7 +198,7 @@ impl Areas {
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[flux_rs::spec(fn<F>(&mut Self, u64, u64, F))]
-    fn rewrite(&mut self, start: u64, end: u64, change: impl Fn(Area) -> Option<Area>) {
+    fn rewrite<F: Fn(Area) -> Option<Area>>(&mut self, start: u64, end: u64, change: F) {
         if start >= end {
             return;
         }
@@ -209,7 +209,15 @@ impl Areas {
             let below = Area { end: area.end.min(start), ..*area };
             let inside = Area { start: area.start.max(start), end: area.end.min(end), ..*area };
             let above = Area { start: area.start.max(end), ..*area };
-            parts.extend([Some(below), change(inside), Some(above)].into_iter().flatten().filter(|part| part.start < part.end));
+            if below.start < below.end {
+                parts.push(below);
+            }
+            if let Some(changed) = change(inside) {
+                parts.push(changed);
+            }
+            if above.start < above.end {
+                parts.push(above);
+            }
         }
         let count = parts.len();
         self.list.splice(first..first.saturating_add(touched), parts);

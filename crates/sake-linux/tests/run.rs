@@ -4,7 +4,7 @@ use sake::host::StorageError;
 use sake::run::Reference;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_linux::end::{Case, End, Unsupported};
-use sake_linux::input::Input;
+use sake_linux::input::{Input, Whole};
 use sake_linux::run::{Options, Outcome, run};
 use sake_linux::stack::{Contents, Identity};
 use sake_testkit::linux;
@@ -60,7 +60,7 @@ fn a_failing_input_stops_the_run() {
 #[test]
 fn the_step_limit_stops_an_endless_program() {
     // jmp $
-    let (outcome, _) = start(&image(&[0xEB, 0xFE]), &mut &[][..], Options { step_limit: 1234, ..Options::default() });
+    let (outcome, _) = start(&image(&[0xEB, 0xFE]), &mut Whole(&[]), Options { step_limit: 1234, ..Options::default() });
     assert_eq!((outcome.end, outcome.steps), (End::StepLimit, 1234));
 }
 
@@ -76,7 +76,7 @@ fn uses_without_an_answer_stop_with_their_name() {
     ];
     for (operation, call, case) in cases {
         let input: Vec<u8> = operation.iter().flat_map(|word| word.to_le_bytes()).collect();
-        let (outcome, _) = start(linux::MEMORY, &mut &input[..], Options::default());
+        let (outcome, _) = start(linux::MEMORY, &mut Whole(&input), Options::default());
         assert_eq!(outcome.end, End::Unsupported(Unsupported::Use { call, case }));
     }
 }
@@ -85,7 +85,7 @@ fn uses_without_an_answer_stop_with_their_name() {
 #[test]
 fn only_touched_pages_take_room() {
     let input: Vec<u8> = [[0u32, 0, 0x7000_0000, 3, 0x22, u32::MAX], [4, 0xF7FF_D000, 0, 0, 0, 0]].iter().flatten().flat_map(|word| word.to_le_bytes()).collect();
-    let (outcome, out) = start(linux::MEMORY, &mut &input[..], Options::default());
+    let (outcome, out) = start(linux::MEMORY, &mut Whole(&input), Options::default());
     assert_eq!(outcome.end, End::Exited(0));
     assert!(out.ends_with(b"answer 87ffe000\nanswer 00000001\n"), "{}", String::from_utf8_lossy(&out));
     assert!(outcome.peak_guest_bytes < 0x10_0000, "{}", outcome.peak_guest_bytes);
@@ -96,7 +96,7 @@ fn unknown_calls_stop_with_their_number() {
     // mov eax, 5; int 0x80 (open)
     let code = [0xB8, 5, 0, 0, 0, 0xCD, 0x80];
     let exe = image(&code);
-    let (outcome, _) = start(&exe, &mut &[][..], Options::default());
+    let (outcome, _) = start(&exe, &mut Whole(&[]), Options::default());
     assert_eq!(outcome.end, End::Unsupported(Unsupported::Call(5)));
     assert_eq!(outcome.steps, 2);
 }

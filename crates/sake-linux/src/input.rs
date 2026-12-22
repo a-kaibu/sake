@@ -28,19 +28,22 @@ pub trait Input {
     fn consume(&mut self, count: usize);
 }
 
-/// 初めに全て届いている入力。
-impl Input for &[u8] {
+/// 初めに全て届いている入力 (まだ読んでいない残り)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Whole<'a>(pub &'a [u8]);
+
+impl Input for Whole<'_> {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (届いた分を渡すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<&[u8], StorageError>)]
     fn arrived(&mut self) -> Result<&[u8], StorageError> {
-        Ok(self)
+        Ok(self.0)
     }
 
     ///
     /// 篩型で絞らない: 長さの上限は届いた分で決まり、型の上では見えない
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn consume(&mut self, count: usize) {
-        *self = self.get(count..).unwrap_or(&[]);
+        self.0 = self.0.get(count..).unwrap_or(&[]);
     }
 }

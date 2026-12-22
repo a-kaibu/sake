@@ -14,6 +14,7 @@ use sake::run::{Executor, Reference};
 use sake_harness::Scratch;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_linux::end::{End, Signal};
+use sake_linux::input::Whole;
 use sake_linux::run::{Options, run};
 use sake_linux::stack::{Contents, Identity};
 use sake_testkit::linux;
@@ -89,7 +90,7 @@ impl Placed {
     }
 
     /// sake で動かした結果。
-    fn sake<X: Executor>(&self, mut executor: X, identity: Identity, arguments: &[&str], mut input: &[u8]) -> Tried<Seen> {
+    fn sake<X: Executor>(&self, mut executor: X, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
         let path = CString::new(self.path.as_str())?;
         let arguments: Vec<CString> = arguments.iter().map(|text| CString::new(*text)).collect::<Result<_, _>>()?;
         let mut words: Vec<&CStr> = vec![&path];
@@ -100,7 +101,7 @@ impl Placed {
         // この機械の、置ける最も低い番地。
         let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse()?;
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, &mut input, &mut executor, self.exe, contents, Options { lowest, ..Options::default() });
+        let outcome = run(&mut host, &mut Whole(input), &mut executor, self.exe, contents, Options { lowest, ..Options::default() });
         let end = match outcome.end {
             End::Exited(code) => Finish::Exited(i32::from(code)),
             End::Signaled(signal) => Finish::Signaled(number(signal)),
