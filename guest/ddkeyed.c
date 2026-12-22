@@ -79,7 +79,7 @@ static void keyed(const struct form *from, const struct form *to, const struct f
     release(source);
 }
 
-/* 32×6 の面の中の重なる転送。画素は番号で、行 1 から 4 を書く。 */
+/* 32×6 の面の中の重なる、同じ大きさと縮小の転送。画素は番号で、行 1 から 4 を書く。拡大は guest/ddwithin.c。 */
 static void overlapped(const struct form *form) {
     static const DWORD MOVES[][8] = {
         {9, 1, 25, 5, 8, 1, 24, 5},
@@ -91,7 +91,6 @@ static void overlapped(const struct form *form) {
         {8, 2, 24, 6, 8, 1, 24, 5},
         {8, 0, 24, 4, 8, 1, 24, 5},
         {9, 2, 25, 6, 8, 1, 24, 5},
-        {4, 0, 28, 6, 8, 1, 20, 4},
         {8, 1, 20, 4, 4, 0, 28, 6},
     };
     DWORD bytes = form->format[2] / 8;

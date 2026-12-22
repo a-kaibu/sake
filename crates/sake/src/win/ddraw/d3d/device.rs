@@ -10,7 +10,7 @@ use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, a
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
-use super::super::blit::Plane;
+use super::super::plane::Plane;
 use crate::win::api::unsupported;
 use crate::win::{Reply, state};
 
@@ -36,6 +36,7 @@ fn rasterizer_of(guid: &[u8]) -> Result<Rasterizer, u32> {
 /// 描画先 `target` と描く仕組みで装置を作れない理由。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D、作れれば `None` @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態を見るだけ
@@ -509,7 +510,7 @@ pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, poin
     let (Some(right), Some(bottom)) = (x.checked_add(width), y.checked_add(height)) else {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     };
-    let to = super::super::blit::Rect { left: x, top: y, right, bottom };
+    let to = super::super::plane::Rect { left: x, top: y, right, bottom };
     if !dst_plane.contains(to) {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }

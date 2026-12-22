@@ -4,7 +4,8 @@ use kome::ProcessId;
 
 use super::api::*;
 use super::between::{self, Refusal, Shape, Side, Way};
-use super::blit::{self, Format, Means, Mirror, Plane, Rect, Source, Transfer, Within};
+use super::blit::{self, Means, Mirror, Source, Transfer, Within};
+use super::plane::{Format, Plane, Rect};
 use super::desc::{BltFx, Layout};
 use super::tint::Key;
 use super::surface::{DDERR_INVALIDOBJECT, E_FAIL, pixels_of};
@@ -422,7 +423,7 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
 /// 面 `this` の矩形 `to` を塗る。
 ///
 /// # 契約
-/// - 拒む: ビデオメモリの写しの面 (DuplicateSurface) は E_FAIL、[`between::paints`] の拒む形式のエラー、`paint` の拒むものなら `End`
+/// - 拒む: ビデオメモリの写しの面 (DuplicateSurface) は E_FAIL、[`between::painted`] の拒む形式のエラー、`paint` の拒むものなら `End`
 /// - 後: `paint` で塗って DD_OK @test(sake::guests ddpaint::the_default_host_matches_windows) @test(sake::guests ddmix::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `paint` に従う
@@ -435,9 +436,10 @@ fn fill(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, value: Paint, clip: &
     if lent(target) {
         return Ok(Reply::Return(E_FAIL));
     }
-    if let Err(refusal) = between::paints(&Side::of(target)) {
-        return refused(API, refusal);
-    }
+    let value = match between::painted(&Side::of(target), value.0) {
+        Ok(value) => Paint(value),
+        Err(refusal) => return refused(API, refusal),
+    };
     paint(ctx, this, to, value, clip)?;
     Ok(Reply::Return(DD_OK))
 }
@@ -487,6 +489,7 @@ fn send(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, u
         aligned: cornered(from) && cornered(to),
         keyed: key.is_some(),
         mirrored: mirror != Mirror::default(),
+        folded: this == source && from.overlap(to).is_some() && (to.width() > from.width() || to.height() > from.height()),
     };
     let way = match between::way(&onto, &side, shape) {
         Ok(way) => way,

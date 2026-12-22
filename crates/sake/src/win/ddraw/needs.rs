@@ -105,7 +105,7 @@ pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Hgdi,
 /// - 拒む: オブジェクトが尽きれば `Limit`
 /// - 後: 新しい画面の DC のハンドル @test(sake::guests ddrefs::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — オブジェクトの表に置けずに止まる
 pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>) -> Result<Hgdi, End> {
     ctx.whole().0.gdi32.screen_dc().ok_or(End::Limit(Resource::Objects))
 }

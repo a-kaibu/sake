@@ -23,6 +23,33 @@ pub(crate) enum SurfaceVersion {
     Seventh,
 }
 
+/// 表 `rows` の、IID `iid` の行の値。
+///
+/// # 契約
+/// - 拒む: どの行とも違えば `None`
+/// - 後: 同じ IID の行の値 @test(sake::guests ddfaces::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: IID はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&[(V, [u8; 16])], &[u8; 16]) -> Option<V>)]
+fn named<V: Copy>(rows: &[(V, [u8; 16])], iid: &[u8; 16]) -> Option<V> {
+    for (version, known) in rows {
+        if known == iid {
+            return Some(*version);
+        }
+    }
+    None
+}
+
+/// 面のインターフェイスの IID。IUnknown は IDirectDrawSurface。
+const SURFACES: [(SurfaceVersion, [u8; 16]); 6] = [
+    (SurfaceVersion::First, IID_IUNKNOWN),
+    (SurfaceVersion::First, guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60])),
+    (SurfaceVersion::Second, guid(0x5780_5885, 0x6EEC, 0x11CF, [0x94, 0x41, 0xA8, 0x23, 0x03, 0xC1, 0x0E, 0x27])),
+    (SurfaceVersion::Third, guid(0xDA04_4E00, 0x69B2, 0x11D0, [0xA1, 0xD5, 0x00, 0xAA, 0x00, 0xB8, 0xDF, 0xBB])),
+    (SurfaceVersion::Fourth, guid(0x0B2B_8630, 0xAD35, 0x11D0, [0x8E, 0xA6, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B])),
+    (SurfaceVersion::Seventh, guid(0x0667_5A80, 0x3B9B, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B])),
+];
+
 impl SurfaceVersion {
     /// 問い合わせの IID の版。
     ///
@@ -33,19 +60,7 @@ impl SurfaceVersion {
     /// 篩型で絞らない: IID はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&[u8; 16]) -> Option<SurfaceVersion>)]
     pub(super) fn of_iid(iid: &[u8; 16]) -> Option<Self> {
-        const FIRST: [u8; 16] = guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
-        const SECOND: [u8; 16] = guid(0x5780_5885, 0x6EEC, 0x11CF, [0x94, 0x41, 0xA8, 0x23, 0x03, 0xC1, 0x0E, 0x27]);
-        const THIRD: [u8; 16] = guid(0xDA04_4E00, 0x69B2, 0x11D0, [0xA1, 0xD5, 0x00, 0xAA, 0x00, 0xB8, 0xDF, 0xBB]);
-        const FOURTH: [u8; 16] = guid(0x0B2B_8630, 0xAD35, 0x11D0, [0x8E, 0xA6, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
-        const SEVENTH: [u8; 16] = guid(0x0667_5A80, 0x3B9B, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
-        match *iid {
-            IID_IUNKNOWN | FIRST => Some(Self::First),
-            SECOND => Some(Self::Second),
-            THIRD => Some(Self::Third),
-            FOURTH => Some(Self::Fourth),
-            SEVENTH => Some(Self::Seventh),
-            _ => None,
-        }
+        named(&SURFACES, iid)
     }
 
     /// 仮想関数の表。
@@ -122,6 +137,15 @@ pub(crate) enum DrawVersion {
     Seventh,
 }
 
+/// DirectDraw のインターフェイスの IID。IUnknown は IDirectDraw。
+const DRAWS: [(DrawVersion, [u8; 16]); 5] = [
+    (DrawVersion::First, IID_IUNKNOWN),
+    (DrawVersion::First, guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60])),
+    (DrawVersion::Second, guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56])),
+    (DrawVersion::Fourth, guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5])),
+    (DrawVersion::Seventh, guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B])),
+];
+
 impl DrawVersion {
     /// 問い合わせの IID の版。
     ///
@@ -132,17 +156,7 @@ impl DrawVersion {
     /// 篩型で絞らない: IID はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&[u8; 16]) -> Option<DrawVersion>)]
     pub(super) fn of_iid(iid: &[u8; 16]) -> Option<Self> {
-        const FIRST: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
-        const SECOND: [u8; 16] = guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
-        const FOURTH: [u8; 16] = guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
-        const SEVENTH: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
-        match *iid {
-            IID_IUNKNOWN | FIRST => Some(Self::First),
-            SECOND => Some(Self::Second),
-            FOURTH => Some(Self::Fourth),
-            SEVENTH => Some(Self::Seventh),
-            _ => None,
-        }
+        named(&DRAWS, iid)
     }
 
     /// 仮想関数の表。
@@ -244,26 +258,25 @@ pub(crate) enum Direct3dVersion {
     Seventh,
 }
 
+/// IDirect3D の版の IID と、それを渡す DirectDraw の作り方。
+const DIRECT3DS: [((Maker, Direct3dVersion), [u8; 16]); 4] = [
+    ((Maker::Old, Direct3dVersion::First), guid(0x3BBA_0080, 0x2421, 0x11CF, [0xA3, 0x1A, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56])),
+    ((Maker::Old, Direct3dVersion::Second), guid(0x6AAE_1EC1, 0x662A, 0x11D0, [0x88, 0x9D, 0x00, 0xAA, 0x00, 0xBB, 0xB7, 0x6A])),
+    ((Maker::Old, Direct3dVersion::Third), guid(0xBB22_3240, 0xE72B, 0x11D0, [0xA9, 0xB4, 0x00, 0xAA, 0x00, 0xC0, 0x99, 0x3E])),
+    ((Maker::Ex, Direct3dVersion::Seventh), guid(0xF504_9E77, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8])),
+];
+
 impl Direct3dVersion {
     /// `maker` で作った DirectDraw が、IID `iid` で渡す版。
     ///
     /// # 契約
-    /// - 後: DirectDrawCreate の DirectDraw なら 1・2・3、DirectDrawCreateEx の DirectDraw なら 7 だけ。ほかは `None` @test(sake::guests ddshare::the_default_host_matches_windows)
+    /// - 拒む: ほかの IID か、`maker` で作った DirectDraw の渡さない版は `None`
+    /// - 後: DirectDrawCreate の DirectDraw なら 1・2・3、DirectDrawCreateEx の DirectDraw なら 7 だけ @test(sake::guests ddshare::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: IID はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&[u8; 16], Maker) -> Option<Direct3dVersion>)]
     pub(super) fn of_iid(iid: &[u8; 16], maker: Maker) -> Option<Self> {
-        const FIRST: [u8; 16] = guid(0x3BBA_0080, 0x2421, 0x11CF, [0xA3, 0x1A, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
-        const SECOND: [u8; 16] = guid(0x6AAE_1EC1, 0x662A, 0x11D0, [0x88, 0x9D, 0x00, 0xAA, 0x00, 0xBB, 0xB7, 0x6A]);
-        const THIRD: [u8; 16] = guid(0xBB22_3240, 0xE72B, 0x11D0, [0xA9, 0xB4, 0x00, 0xAA, 0x00, 0xC0, 0x99, 0x3E]);
-        const SEVENTH: [u8; 16] = guid(0xF504_9E77, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
-        match (maker, *iid) {
-            (Maker::Old, FIRST) => Some(Self::First),
-            (Maker::Old, SECOND) => Some(Self::Second),
-            (Maker::Old, THIRD) => Some(Self::Third),
-            (Maker::Ex, SEVENTH) => Some(Self::Seventh),
-            (Maker::Old | Maker::Ex, _) => None,
-        }
+        named(&DIRECT3DS, iid).and_then(|(by, version)| (by == maker).then_some(version))
     }
 
     /// 仮想関数の表。
@@ -292,22 +305,23 @@ pub(crate) enum TextureVersion {
     Second,
 }
 
+/// IDirect3DTexture の版の IID と、それを渡す面の DirectDraw の作り方。
+const TEXTURES: [((Maker, TextureVersion), [u8; 16]); 2] = [
+    ((Maker::Old, TextureVersion::First), guid(0x2CDC_D9E0, 0x25A0, 0x11CF, [0xA3, 0x1A, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56])),
+    ((Maker::Old, TextureVersion::Second), guid(0x9328_1502, 0x8CF8, 0x11D0, [0x89, 0xAB, 0x00, 0xA0, 0xC9, 0x05, 0x41, 0x29])),
+];
+
 impl TextureVersion {
     /// `maker` で作った DirectDraw の面が、IID `iid` で渡す版。
     ///
     /// # 契約
-    /// - 後: DirectDrawCreate の DirectDraw の面なら 1 と 2。ほかは `None` @test(sake::guests ddfaces::the_default_host_matches_windows)
+    /// - 拒む: ほかの IID か、DirectDrawCreateEx で作った DirectDraw の面は `None`
+    /// - 後: DirectDrawCreate の DirectDraw の面なら 1 と 2 @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: IID はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&[u8; 16], Maker) -> Option<TextureVersion>)]
     pub(super) fn of_iid(iid: &[u8; 16], maker: Maker) -> Option<Self> {
-        const FIRST: [u8; 16] = guid(0x2CDC_D9E0, 0x25A0, 0x11CF, [0xA3, 0x1A, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
-        const SECOND: [u8; 16] = guid(0x9328_1502, 0x8CF8, 0x11D0, [0x89, 0xAB, 0x00, 0xA0, 0xC9, 0x05, 0x41, 0x29]);
-        match (maker, *iid) {
-            (Maker::Old, FIRST) => Some(Self::First),
-            (Maker::Old, SECOND) => Some(Self::Second),
-            (Maker::Old | Maker::Ex, _) => None,
-        }
+        named(&TEXTURES, iid).and_then(|(by, version)| (by == maker).then_some(version))
     }
 
     /// 仮想関数の表。
@@ -438,6 +452,8 @@ impl<V: Copy + PartialEq> Faces<V> {
     ///
     /// # 契約
     /// - 後: [`Faces::add`] した番地
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn others(&self) -> Vec<u32> {
         self.others.all()

@@ -2,7 +2,8 @@
 
 use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, surface};
-use super::super::blit::{self, Rect};
+use super::super::blit;
+use super::super::plane::Rect;
 use super::super::raster;
 use super::super::transfer::{read_surface_band, write_band};
 use super::render::{drawn_depth, parse_vertices, remap_by_indices, render};

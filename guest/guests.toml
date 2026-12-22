@@ -209,8 +209,18 @@ about = "EnumSurfaces と EnumAttachedSurfaces の旗と引数のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "ddslots"
+about = "面の五つの版の全ての方法のゲスト (`guest/ddslots.c`)。"
+golden = true
+
+[[guest]]
 name = "ddsearch"
-about = "EnumSurfaces の記述の照合と、作れる面の列挙のゲスト (`guest/ddsearch.c`)。"
+about = "EnumSurfaces の記述の欄ごとの照合のゲスト (`guest/ddsearch.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistable"
+about = "作れる面の列挙のゲスト (`guest/ddlistable.c`)。"
 golden = true
 
 [[guest]]
@@ -235,7 +245,17 @@ golden = true
 
 [[guest]]
 name = "ddcross"
-about = "形式と置き場所の違う面の間の転送のゲスト (`guest/ddcross.c`)。"
+about = "ビデオメモリの中の、形式の違う面の間の転送のゲスト (`guest/ddcross.c`)。"
+golden = true
+
+[[guest]]
+name = "ddupload"
+about = "システムメモリからビデオメモリへの、形式の違う面の間の転送のゲスト (`guest/ddupload.c`)。"
+golden = true
+
+[[guest]]
+name = "ddreadback"
+about = "ビデオメモリからシステムメモリへの、形式の違う面の間の転送のゲスト (`guest/ddreadback.c`)。"
 golden = true
 
 [[guest]]

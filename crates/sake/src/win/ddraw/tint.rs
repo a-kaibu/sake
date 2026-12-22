@@ -1,6 +1,6 @@
 //! 表示装置が転送でする、画素の形式の変換とキーの照らし方。どちらも画素一つの値だけの規則で、面もメモリも知らない。
 
-use super::blit::Format;
+use super::plane::Format;
 
 /// 画素の値の中の、一つの色の場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

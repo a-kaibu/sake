@@ -5,12 +5,14 @@
 use super::api::{DD_OK, DDERR_INVALIDCAPS, DDSD_BACKBUFFERCOUNT, DDSD_CAPS, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH, E_INVALIDARG, read_in, read_word, surface};
 use super::create::{Body, DDSD_CKSRCBLT, DDSD_KEPT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, KNOWN_CAPS3, plan};
 use super::desc::{DESC_LEN, Layout, PixelFormat, SurfaceDesc};
+use super::formats::colors;
 use super::faces::{DrawVersion, SurfaceVersion};
 use super::make::root_plane;
 use super::query::{DescForm, MODES};
 use super::refs::{children, core_of, draw_version, retain, surface_face};
 use super::surface::describe;
 use super::{DDSCAPS_PRIMARYSURFACE, DDSCAPS_VIDEOMEMORY, Kind, Owner, Surface};
+use crate::win::pixels::Masks;
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::Reply;
@@ -139,9 +141,9 @@ const FORMAT_ROUNDS: u32 = 219;
 /// 「作れる面」の列挙が試す形式。
 const TRIED: [PixelFormat; 4] = [
     PixelFormat { size: 0, flags: 0x60, four_cc: 0, bits: 8, masks: [0; 4] },
-    PixelFormat { size: 0, flags: DDPF_RGB, four_cc: 0, bits: 16, masks: [0xf800, 0x7e0, 0x1f, 0] },
-    PixelFormat { size: 0, flags: DDPF_RGB, four_cc: 0, bits: 24, masks: [0xff_0000, 0xff00, 0xff, 0] },
-    PixelFormat { size: 0, flags: DDPF_RGB, four_cc: 0, bits: 32, masks: [0xff_0000, 0xff00, 0xff, 0] },
+    PixelFormat { size: 0, flags: DDPF_RGB, four_cc: 0, bits: 16, masks: colors(Masks::RGB565, 0) },
+    PixelFormat { size: 0, flags: DDPF_RGB, four_cc: 0, bits: 24, masks: colors(Masks::RGB888, 0) },
+    PixelFormat { size: 0, flags: DDPF_RGB, four_cc: 0, bits: 32, masks: colors(Masks::RGB888, 0) },
 ];
 
 /// 作れる面の列挙の残り: 大きさごとに、作れる形式の記述の組を `rounds` 回ずつ渡す。
@@ -229,6 +231,7 @@ impl Walk {
 /// 並べた面の末尾から、もう無い面を除いて取り出した、まだある面。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: まだある最後の面の番地。無ければ `None` @test(sake::guests ddenumref::the_default_host_matches_windows)
 /// - 変える: rest
 ///
@@ -326,8 +329,8 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, co
 /// - 拒む: 画面の大きさが面にできないか、大きすぎる面なら `End`
 /// - 後: 大きさの無い記述は、主面のほかは表示モードの大きさを順に試す。RGB の形式の記述は、その形式に代えて [`TRIED`] を [`FORMAT_ROUNDS`] 回ずつ試す
 ///   (大きさの欄だけは指定のまま)。CreateSurface の断る組は渡さない @test(sake::guests ddsearch::the_default_host_matches_windows) @test(sake::guests ddfound::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画面の大きさを読むために借りる
+/// - 変える: なし
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 記述はどの値でも (計画に渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, DrawVersion, &SurfaceDesc) -> Result<Creatable, End>)]
@@ -364,8 +367,8 @@ fn creatable(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, aske
 /// # 契約
 /// - 拒む: 画面の大きさが面にできないか、大きすぎる面なら `End`
 /// - 後: CreateSurface の断る記述なら `None`。作れれば、作った面の記述。ビデオメモリの面の行の幅の欄は 0 で、テクスチャの段と、形式の大きさの欄があれば DDSD_FVF の旗は指定のまま @test(sake::guests ddsearch::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画面の大きさを読むために借りる
+/// - 変える: なし
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 記述はどの値でも (計画に渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, DrawVersion, &SurfaceDesc) -> Result<Option<Vec<u8>>, End>)]
@@ -389,7 +392,7 @@ fn offered(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, desc: 
 /// - 拒む: 参照の数か区画が尽きれば `Limit`
 /// - 後: 作った面の列挙で結果が 0 なら DD_OK、さもなければ残りの面で [`call_surface`] @test(sake::guests ddcaps::the_default_host_matches_windows) @test(sake::guests ddenumref::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`call_surface`] に従う
+/// - 失敗: 変えうる ctx — [`call_surface`] に従う @test(sake::guests ddenumref::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, Walk, u32) -> Result<Reply, End>)]

@@ -10,12 +10,14 @@ pub mod api;
 mod ask;
 mod between;
 mod create;
+mod formats;
 mod make;
 pub(crate) mod faces;
 mod gamma;
 mod needs;
 pub mod d3d;
 pub mod blit;
+pub mod plane;
 mod desc;
 pub(crate) mod query;
 #[cfg(kani)]
@@ -32,7 +34,7 @@ pub mod vtables;
 
 use std::collections::BTreeMap;
 
-use self::blit::{Format, Plane, Rect};
+use self::plane::{Format, Plane, Rect};
 use self::create::Plan;
 use self::desc::{Caps2, PixelFormat};
 use self::faces::{Direct3dVersion, DrawVersion, Faces, Known, Maker, SurfaceVersion, TextureVersion};
@@ -339,7 +341,7 @@ pub(crate) struct Surface {
     pub(crate) plane: Plane,
     /// Lock している矩形 (NULL で Lock した全体も面いっぱいの矩形に直して入れる)。
     pub(crate) locks: Vec<Rect>,
-    /// 転送元の色のキー (DDCKEY_SRCBLT)。渡されたままの値で、画素のビットに絞るのは転送のとき ([`blit::Key`])。
+    /// 転送元の色のキー (DDCKEY_SRCBLT)。渡されたままの値で、画素のビットに絞るのは転送のとき ([`tint::Key`])。
     pub(crate) key: Option<u32>,
     /// 付けた色表。
     pub(crate) palette: Option<u32>,

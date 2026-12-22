@@ -4,7 +4,8 @@
 //! CPU は形式を変えず、表示装置は変える。二つの置き場所の間は、同じ形式なら CPU、違えば表示装置への転送路 (同じ大きさだけ) が写す。
 
 use super::api::E_NOTIMPL;
-use super::blit::{Cell, Format, Means};
+use super::blit::Means;
+use super::plane::{Cell, Format};
 use super::desc::PixelFormat;
 use super::surface::E_FAIL;
 use super::tint::Tint;
@@ -121,6 +122,8 @@ pub(super) struct Shape {
     pub(super) keyed: bool,
     /// 鏡映があるか。
     pub(super) mirrored: bool,
+    /// 一つの面の中の、二つの矩形の重なる拡大か。
+    pub(super) folded: bool,
 }
 
 /// 写し方。
@@ -195,13 +198,16 @@ const fn processor(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result
 /// 実機: 鏡映は効かない。色表の番号は灰色として読む。A4R4G4B4 と 16 ビットの面の間は、同じ大きさならビットのまま写る。
 ///
 /// # 契約
-/// - 拒む: 番号の面への変換と、A4R4G4B4 への変換は E_FAIL。A4R4G4B4 か番号の面からのキー付きの転送と、深度の面と色の面の間と、YUV などの形式は測れない使い方 @test(sake::guests ddcross::the_default_host_matches_windows)
+/// - 拒む: 番号の面への変換と、A4R4G4B4 への変換は E_FAIL。A4R4G4B4 か番号の面からのキー付きの転送と、一つの面の中の重なる拡大と、深度の面と色の面の間と、YUV などの形式は測れない使い方 @test(sake::guests ddcross::the_default_host_matches_windows)
 /// - 後: 表示装置の写し方
 ///
 /// 篩型で絞らない: 形式はどれでも (照らすだけ)
 #[flux_rs::spec(fn(&Side, &Side, Shape, bool) -> Result<Way, Refusal>)]
 fn device(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
     const FAILED: Result<Way, Refusal> = Err(Refusal::Answer(E_FAIL));
+    if shape.folded {
+        return Err(Refusal::Unmeasured(DdrawCase::DeviceGrowOverItself));
+    }
     let raw = Ok(Way::Device { means: Means::Device, tint: None });
     if (onto.cloth(), from.cloth()) == (Cloth::Depth, Cloth::Depth) && same && !shape.keyed {
         return raw;
@@ -262,17 +268,24 @@ fn crossing(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, R
     Err(Refusal::Answer(E_FAIL))
 }
 
-/// 面 `side` を一つの値で塗れるか。
+/// 面 `side` を値 `raw` で塗ると、画素に書かれる値。
+///
+/// 実機: 表示装置は、ビデオメモリの X8R8G8B8 の使わない 8 ビットに 0 を書く。CPU は値のまま書く。
 ///
 /// # 契約
-/// - 拒む: システムメモリの、色でも深度でもない面は E_NOTIMPL。ビデオメモリのそれは測れない使い方 @test(sake::guests ddblocks::the_default_host_matches_windows)
-/// - 後: 塗れる
+/// - 拒む: システムメモリの、色でも深度でもない面は E_NOTIMPL。ビデオメモリのそれと、X1R5G5B5 の使わないビットの立つ値は測れない使い方 @test(sake::guests ddblocks::the_default_host_matches_windows)
+/// - 後: 書く値 @test(sake::guests ddblocks::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 形式はどれでも (照らすだけ)
-#[flux_rs::spec(fn(&Side) -> Result<(), Refusal>)]
-pub(super) const fn paints(side: &Side) -> Result<(), Refusal> {
+/// 篩型で絞らない: 形式と値はどれでも (照らすだけ)
+#[flux_rs::spec(fn(&Side, u32) -> Result<u32, Refusal>)]
+pub(super) const fn painted(side: &Side, raw: u32) -> Result<u32, Refusal> {
     match (side.cloth(), side.video) {
-        (Cloth::Color | Cloth::Depth, _) => Ok(()),
+        (Cloth::Color, true) => match side.format {
+            Format::Rgb32 => Ok(raw & 0x00ff_ffff),
+            Format::Rgb555 if raw & 0x8000 != 0 => Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
+            Format::Rgb555 | Format::Rgb24 | Format::Argb32 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444 | Format::Indexed8 | Format::Raw(_) => Ok(raw),
+        },
+        (Cloth::Color, false) | (Cloth::Depth, _) => Ok(raw),
         (Cloth::Loose | Cloth::Pair | Cloth::Planar | Cloth::Block, false) => Err(Refusal::Answer(E_NOTIMPL)),
         (Cloth::Loose | Cloth::Pair | Cloth::Planar | Cloth::Block, true) => Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
     }

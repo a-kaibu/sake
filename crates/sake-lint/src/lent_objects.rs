@@ -13,7 +13,7 @@ const WRITE: &str = "write_out(ctx, ";
 /// 番地の語を直に書いてよい、作ったばかりのオブジェクトの名前 (参照の数 1 のまま渡す)。同じ関数が `new_object` を呼ぶか、作る関数の答え。
 const CREATED: [&str; 3] = ["addr", "legacy", "front"];
 /// オブジェクトでない数の名前。
-const SCALARS: [&str; 13] = ["value", "caps", "hwnd", "needed", "total_v", "free_v", "uniqueness", "token", "memory", "total", "dword", "object", "dc.0"];
+const SCALARS: [&str; 14] = ["value", "caps", "hwnd", "needed", "total_v", "free_v", "uniqueness", "token", "memory", "total", "dword", "object", "dc.0", "screen"];
 
 /// 行が `write_out` で書く語の名前 (`&名前.to_le_bytes()` の形でなければ無い)。
 fn written(line: &str) -> Option<&str> {
@@ -30,7 +30,7 @@ fn lent_objects(repo: &Repo, report: &mut Report) {
             let Some(name) = written(line) else { continue };
             let number = name.starts_with(|c: char| c.is_ascii_digit());
             // `lend` の本体だけは `object` を書く。
-            let own = name != "object" || path.ends_with("ddraw/api.rs");
+            let own = name != "object" || path.ends_with("ddraw/refs.rs");
             if number || own && (CREATED.contains(&name) || SCALARS.contains(&name)) {
                 continue;
             }

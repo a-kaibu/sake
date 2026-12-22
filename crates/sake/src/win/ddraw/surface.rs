@@ -6,7 +6,7 @@ use super::api::*;
 use super::query::DescForm;
 use super::search::{Walk, call_surface};
 use super::refs::{core_of, drop_ref, lend, retain, surface_face, surface_version};
-use super::blit::{Cell, Format, Plane, Rect};
+use super::plane::{Cell, Format, Plane, Rect};
 use super::create::{DDSCAPS_EXECUTEBUFFER, DDSCAPS2_MIPMAPSUBLEVEL, DDSD_CKSRCBLT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, DDSD_ZBUFFERBITDEPTH};
 use super::faces::SurfaceVersion;
 use super::desc::{Caps2, ColorKey, Layout, SurfaceDesc};
@@ -179,7 +179,7 @@ const fn overlaps(a: Rect, b: Rect) -> bool {
 /// - 拒む: 幅か高さが i32 に入らなければ `End`
 /// - 後: 左上が原点で面いっぱいの矩形
 /// - 失敗: 何も変えない
-fn full_rect(plane: &super::blit::Plane) -> Result<Rect, End> {
+fn full_rect(plane: &super::plane::Plane) -> Result<Rect, End> {
     Ok(Rect { left: 0, top: 0, right: i32::try_from(plane.width()).map_err(|_| state("面の幅"))?, bottom: i32::try_from(plane.height()).map_err(|_| state("面の高さ"))? })
 }
 
@@ -304,6 +304,7 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect): (u32, u32)) -> 
 /// SetColorKey の旗 `flags` を拒むエラー。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: 知らない旗があるか、転送と重ね合わせのどのキーも指さなければ DDERR_INVALIDPARAMS、転送元のキーのほかを指せば DDERR_NOCOLORKEYHW。
 ///   DDCKEY_SRCBLT と DDCKEY_COLORSPACE だけなら `None` @kani(ddraw_color_key_flags) @test(sake::guests ddflags::the_default_host_matches_windows)
 ///
@@ -814,6 +815,7 @@ pub(super) fn chain_ring(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, front: u32
 /// AddAttachedSurface が面 `depth` を面 `target` に付けない理由。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: もう付けた面なら DDERR_SURFACEALREADYATTACHED。深度でない面、深度の付いた面への二つ目、システムメモリの面へのビデオメモリの深度、テクスチャでない面と大きさの違う深度は DDERR_CANNOTATTACHSURFACE。付けられれば `None` @test(sake::guests dddepth::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態を見るだけ
@@ -834,7 +836,7 @@ fn unattachable(target: &Surface, (at, depth): (u32, &Surface)) -> Option<u32> {
 /// - 拒む: 面でない引数なら `End`
 /// - 後: NULL は DDERR_INVALIDPARAMS、付けられない面は [`unattachable`] のエラー。ほかは渡された版の番地を貼り付けてその参照を一つ増やし DD_OK @test(sake::guests ddowner::the_default_host_matches_windows) @test(sake::guests dddepth::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 参照を増やした後で止まる
 /// - 順序: 付けられることを確かめてから参照を増やす
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -1045,7 +1047,7 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> R
 /// - 拒む: 面でなければ `End`。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS
 /// - 後: DC を消して (画素のメモリは面のものなので解放しない) DD_OK
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — DC を消した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
@@ -1295,16 +1297,19 @@ fn read_guid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, key: u32) -> Resul
 }
 
 /// # 契約
-/// - 拒む: 面でなければ `End`
+/// - 拒む: 面でないか、持ち主や中身の寿命を変える旗なら `End`
 /// - 後: ユーザーのデータを鍵に貼り付けて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。面は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, data, size, _flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, data, size, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetPrivateData";
     surface(ctx.dll(), API, this)?;
+    if flags != 0 {
+        return Err(unsupported(API, DdrawCase::OtherFlags));
+    }
     let key_bytes = read_guid(ctx, API, key)?;
     let bytes = read_in(ctx, API, data, size)?;
     surface_mut(ctx.dll_mut(), API, this)?.private_data.insert(key_bytes, bytes);
@@ -1313,7 +1318,7 @@ pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, data, s
 
 /// # 契約
 /// - 拒む: 面でなければ `End`
-/// - 後: 鍵のデータを写して DD_OK。無ければ 0x887600ff @test(sake::guests ddsurfq::the_default_host_matches_windows)
+/// - 後: 鍵のデータと大きさを写して DD_OK。無ければ DDERR_NOTFOUND、渡された大きさが足りなければ要る大きさだけを書いて DDERR_MOREDATA @test(sake::guests ddsurfq::the_default_host_matches_windows) @test(sake::guests ddslots::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -1327,8 +1332,13 @@ pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, out, si
         return Ok(Reply::Return(DDERR_NOTFOUND));
     };
     let bytes = bytes.clone();
+    let needed = u32::try_from(bytes.len()).map_err(|_| crate::win::state("面に付けたデータの大きさ"))?;
+    let room = read_word(ctx, API, size)?;
+    write_out(ctx, API, size, &needed.to_le_bytes())?;
+    if room < needed {
+        return Ok(Reply::Return(DDERR_MOREDATA));
+    }
     write_out(ctx, API, out, &bytes)?;
-    write_out(ctx, API, size, &u32::try_from(bytes.len()).unwrap_or(0).to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 

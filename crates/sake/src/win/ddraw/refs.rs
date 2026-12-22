@@ -468,7 +468,11 @@ pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u3
 /// 作った物の持ち主の DirectDraw のインターフェイス。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: 面・色表・クリッパ・装置・頂点バッファの、作ったインターフェイス。どの DirectDraw の子でもなければ `None`
+///
+/// 篩型で絞らない: 種類を見るだけ
+#[flux_rs::spec(fn(&Kind) -> Option<u32>)]
 const fn maker_of(kind: &Kind) -> Option<u32> {
     match kind {
         Kind::Surface(Surface { owner, .. }) | Kind::Palette(Palette { owner, .. }) | Kind::Clipper(Clipper { owner: Some(owner), .. }) | Kind::VertexBuffer7(super::VertexBuffer7 { owner, .. }) => Some(owner.face),

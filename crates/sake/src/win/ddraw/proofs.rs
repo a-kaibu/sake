@@ -343,7 +343,7 @@ fn ddraw_ways_keep_the_pixel_size() {
     use super::between::{Shape, Side, Way, way};
     use super::tint::Tint;
     let (onto, from) = (Side::any(), Side::any());
-    let shape = Shape { level: kani::any(), whole: kani::any(), aligned: kani::any(), keyed: kani::any(), mirrored: kani::any() };
+    let shape = Shape { level: kani::any(), whole: kani::any(), aligned: kani::any(), keyed: kani::any(), mirrored: kani::any(), folded: kani::any() };
     match way(&onto, &from, shape) {
         Ok(Way::Pixels) => assert_eq!(onto.format, from.format),
         Ok(Way::Units) => assert!(onto.format == from.format && shape.level && !shape.keyed && !shape.mirrored),
@@ -466,13 +466,15 @@ fn ddraw_surface_plans_are_consistent() {
     let (flags, caps, caps2, width, height): (u32, u32, u32, u32, u32) = kani::any();
     let (back_buffers, mipmaps, low, high): (u32, u32, u32, u32) = kani::any();
     let format = match kani::any::<u8>() {
-        0 => PixelFormat { size: 32, flags: 0x40, four_cc: 0, bits: 16, masks: [0xf800, 0x7e0, 0x1f, 0] },
+        0 => PixelFormat { size: 32, flags: 0x40, four_cc: 0, bits: 16, masks: super::formats::colors(crate::win::pixels::Masks::RGB565, 0) },
         _other => PixelFormat { size: 32, flags: 0x400, four_cc: 0, bits: 16, masks: [0, 0xffff, 0, 0] },
     };
     let desc = SurfaceDesc { flags, caps: Caps2 { caps, caps2, caps3: 0, caps4: 0 }, width, height, back_buffers, mipmaps, src_blt: ColorKey { low, high }, format, ..SurfaceDesc::default() };
     let Ok(made) = plan(version, &desc, kani::any()) else { return };
-    let place = made.caps.caps & 0x3000_4800;
-    assert!(place == 0x800 || place == 0x1000_4000 || place == 0x2000_4000);
+    let system = made.caps.caps & super::DDSCAPS_SYSTEMMEMORY != 0;
+    let (local, remote) = (made.caps.caps & super::DDSCAPS_LOCALVIDMEM != 0, made.caps.caps & super::DDSCAPS_NONLOCALVIDMEM != 0);
+    assert!(system != (made.caps.caps & super::DDSCAPS_VIDEOMEMORY != 0));
+    assert!(if system { !local && !remote } else { local != remote });
     if let Body::Pixels(Pixels { width, height, format: _, align }) = made.body {
         assert!((1..=0xffff).contains(&width) && (1..=0xffff).contains(&height) && align.is_power_of_two());
     }
@@ -484,5 +486,5 @@ fn ddraw_surface_plans_are_consistent() {
 }
 
 use super::api::ClipperRefusal;
-use super::blit::Format;
-use super::blit::Rect;
+use super::plane::Format;
+use super::plane::Rect;

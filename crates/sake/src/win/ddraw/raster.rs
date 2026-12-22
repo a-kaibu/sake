@@ -5,7 +5,7 @@
 //! (実機の固定小数点の振る舞い — 全画素で一致)。
 use crate::win::division::{ceil_div, floor_div};
 
-use super::blit::{Format, Plane};
+use super::plane::{Format, Plane};
 use crate::win::pixels::{Masks, Widen};
 use super::desc::{Layout, Tlvertex};
 

@@ -11,7 +11,8 @@ mod ddraw {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
-    use sake::win::ddraw::blit::{Format, Means, Mirror, Plane, Rect, Scale, Source, Transfer, Within, clear_high_bits, fill, scale_index, stretch, within};
+    use sake::win::ddraw::blit::{Means, Mirror, Scale, Source, Transfer, Within, clear_high_bits, fill, scale_index, stretch, within};
+    use sake::win::ddraw::plane::{Format, Plane, Rect};
     use sake::win::ddraw::tint::{Key, Tint};
     use sake::win::geom::Point;
     use sake_testkit::{DDRAW, DDRAW_EXIT, DDRAW_GOLDEN};

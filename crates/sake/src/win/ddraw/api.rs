@@ -4,7 +4,7 @@
 use crate::win::cases::DdrawCase;
 use crate::win::abi::{self, Guest};
 
-use super::blit::Rect;
+use super::plane::Rect;
 use super::ask::{direct_draw_create, direct_draw_create_ex};
 use super::refs::{core_of, new_object, owned_by};
 use super::{Clipper, Device, Entries, Kind, Palette, Surface};
@@ -46,6 +46,7 @@ pub(super) const DDERR_INVALIDCAPS: u32 = 0x8876_0064;
 pub(super) const DDERR_INVALIDPIXELFORMAT: u32 = 0x8876_0091;
 
 pub(super) const DDERR_NOTFOUND: u32 = 0x8876_00FF;
+pub(super) const DDERR_MOREDATA: u32 = 0x8876_02B2;
 
 const DDSCL_NORMAL: u32 = 0x8;
 const DDSCL_FULLSCREEN: u32 = 0x1;

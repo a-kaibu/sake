@@ -45,7 +45,38 @@ static void scale(void *surface, DWORD down, DWORD from, DWORD to, DWORD at, DWO
     put("\r\n");
 }
 
+/* 両方の向きの重なる拡大: 32×6 の面の 12×3 を 24×6 にする。書く前の画素は番号。 */
+static void both(const struct form *form) {
+    DWORD ends[8] = {4, 0, 28, 6, 8, 1, 20, 4};
+    DWORD bytes = form->format[2] / 8;
+    void *surface = made(form, PLAIN | VIDEO, 32, 6);
+    BYTE *pixels = open_pixels(surface);
+    HRESULT hr;
+    DWORD x;
+    DWORD y;
+    for (y = 0; y < 6; y++) {
+        for (x = 0; x < 32; x++) {
+            store(pixels + y * got[4] + x * bytes, bytes, y * 32 + x);
+        }
+    }
+    close_pixels(surface);
+    hr = ((BLT)SLOT(surface, 5))(surface, ends, surface, ends + 4, BLT_WAIT, NULL);
+    put(form->name);
+    word("both", (DWORD)hr);
+    pixels = open_pixels(surface);
+    for (y = 0; y < 6; y++) {
+        put(" ");
+        for (x = 0; x < 32; x++) {
+            digits(load(pixels + y * got[4] + x * bytes, bytes));
+        }
+    }
+    close_pixels(surface);
+    put("\r\n");
+    release(surface);
+}
+
 void entry(void) {
+    static const struct form RGB565 = IS_RGB565;
     static const DWORD SIZES[][2] = {{2, 5}, {3, 6}, {3, 7}, {4, 8}, {5, 9}, {5, 16}, {7, 16}, {8, 20}, {12, 24}, {12, 17}, {16, 31}, {24, 12}, {17, 12}, {16, 7}, {9, 5}, {6, 3}, {12, 12}};
     /* 転送元と転送先の始まりと、直角の向きの間。初めの四つは重なり、後の四つは重ならない。 */
     static const DWORD PLACES[][3] = {{8, 4, 0}, {4, 8, 0}, {8, 8, 0}, {8, 4, 1}, {8, 4, 2}, {8, 4, 20}, {0, 32, 0}, {32, 0, 0}};
@@ -65,6 +96,8 @@ void entry(void) {
         }
     }
     release(surface);
+    both(&RGB565);
+    both(&RGB32);
     end_all();
     put("ddwithin: exit\r\n");
     ExitProcess(42);
