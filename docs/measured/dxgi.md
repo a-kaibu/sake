@@ -1,0 +1,26 @@
+# DXGI の、Windows 実機で測った規則
+
+実機の出力 (`guest/<名前>.golden`、808 実機、体験版 35b2) から決めた規則。規則を変えるときは golden を測り直す。
+CI のランナーとの違いは `scripts/ci/windows-2025/<名前>.diff` に置く。
+
+## 工場・アダプタ・出力 (dxgifirst・d3d11output)
+
+- CreateDXGIFactory と CreateDXGIFactory1 は答える面があれば参照 1、無ければ工場を作らず E_NOINTERFACE で NULL を書く。
+- EnumAdapters は尋ねるごとに新しい、工場の参照を一つ持つオブジェクトを返す。終わりは NULL を書いて DXGI_ERROR_NOT_FOUND、出力先 NULL は DXGI_ERROR_INVALID_CALL。
+- sake のアダプタは Windows の Microsoft Basic Render Driver の値。0 番だけが画面の出力を持ち、1 番はソフトウェアの旗 (2) を持つ。専用のメモリは 0。
+- IUnknown は DXGI のオブジェクトでは主な面、Direct3D 11 のオブジェクトでは別の面。
+- SetPrivateData は物ごとに一つで、どの面から尋ねても同じ。足りない置き場は DXGI_ERROR_MORE_DATA で要る大きさを書く。
+- 最初の GetContainingOutput の後の最後のエラーは機械で違う (808 は触らず、CI のランナーは 0)。
+
+## 画面の鎖 (d3d11swap・d3d11output)
+
+- CreateSwapChainForHwnd は装置・窓・説明のどれかが NULL なら出力先に触れず DXGI_ERROR_INVALID_CALL。画面へ出せない形・深さの形・標本 0は E_INVALIDARG、数 0・17 と合わない出し方は DXGI_ERROR_INVALID_CALL で、NULL を書く。
+  作りかけて拒む誤りだけが最後のエラーを 2 にする。よければ最後のエラーを変えない。同じ窓に二つ目も作れる。
+- GetFullscreenDesc は渡した説明を返し、渡さなければ刷新の速さは 0/1。GetWindowAssociation は MakeWindowAssociation の後も NULL。旗 8 は DXGI_ERROR_INVALID_CALL。
+- GetBuffer は 0 番だけ。裏の面の最初の中身は決まっていない (808 で走らせるたびに変わる) ので、ゲストは塗ってから読む。
+- Present は隠れた窓でも S_OK で出した数を増やし、最後のエラーは 0。DXGI_PRESENT_TEST は何もしない。待つ数 5 は DXGI_ERROR_INVALID_CALL。中身と結び付けは残る。
+- ResizeTarget は SetWindowPos(窓, NULL, 位置, 中の寸法に合わせた窓の寸法, SWP_NOMOVE|SWP_NOZORDER) と同じ列: 0x46・0x24・0x83・0x85・0x14・0x47・5。
+  縮めるだけなら WM_PAINT は来ない。同じ大きさなら 0x46 と 0x24 だけで最後のエラーを変えず、他は 0 にする。説明 NULL は DXGI_ERROR_INVALID_CALL。
+- ResizeBuffers はゲストが裏の面か、その見え方を持つ間は DXGI_ERROR_INVALID_CALL。文脈に結び付いているだけなら通り、結び付きは外れる。0 の数・形は前のまま、0 の寸法は窓の中の寸法 (高さ 0 は 8)。画面へ出せない形は E_INVALIDARG。
+- SetFullscreenState(FALSE, NULL) は最後のエラーを変えず S_OK、GetFullscreenState は 0 と NULL。出力の無いアダプタの装置の鎖では GetContainingOutput と GetFrameStatistics が DXGI_ERROR_UNSUPPORTED。
+- カーソルが窓の上にあると WM_SETCURSOR と WM_NCMOUSEMOVE が割り込む。ゲストはマウスのメッセージを数えない。

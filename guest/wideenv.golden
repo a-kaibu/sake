@@ -1,0 +1,103 @@
+wideenv: start
+env.set=0x00000001
+env.set_empty=0x00000001
+env.same=0x00000005 error=0x000004d2
+env.same text=Value$
+env.lower=0x00000005 error=0x000004d2
+env.lower text=Value$
+env.exact=0x00000005 error=0x000004d2
+env.exact text=Value$
+env.short=0x00000006 error=0x000004d2
+env.short text=$
+env.one=0x00000006 error=0x000004d2
+env.one text=$
+env.query=0x00000006 error=0x000004d2
+env.query text=
+env.missing=0x00000000 error=0x000000cb
+env.missing text=
+env.missing_query=0x00000000 error=0x000000cb
+env.missing_query text=
+env.empty=0x00000000 error=0x000004d2
+env.empty text=$
+env.empty_one=0x00000000 error=0x000004d2
+env.empty_one text=$
+env.empty_query=0x00000001 error=0x000004d2
+env.empty_query text=
+env.equals=0x00000000 error=0x000000cb
+env.equals text=
+env.no_name=0x00000000 error=0x000000cb
+env.no_name text=
+env.foreign=0x00000000 error=0x000000cb
+env.foreign text=
+version.plain=0x00000001 error=0x000004d2
+  size=0x00000114
+  major=0x00000006
+  minor=0x00000002
+  build=0x000023f0
+  platform=0x00000002
+  csd=0xcccc0000
+  csd_bytes=0x00000002
+  last_written=0x00000015
+  tail=0xcccccccc
+  tail2=0xcccccccc
+version.ex=0x00000001 error=0x000004d2
+  size=0x0000011c
+  major=0x00000006
+  minor=0x00000002
+  build=0x000023f0
+  platform=0x00000002
+  csd=0xcccc0000
+  csd_bytes=0x00000002
+  last_written=0x0000011b
+  tail=0x00000000
+  tail2=0x00010300
+version.odd=0x00000000 error=0x0000007a
+  size=0x00000113
+  major=0xcccccccc
+  minor=0xcccccccc
+  build=0xcccccccc
+  platform=0xcccccccc
+  csd=0xcccccccc
+  csd_bytes=0x00000000
+  last_written=0x00000000
+  tail=0xcccccccc
+  tail2=0xcccccccc
+version.zero=0x00000000 error=0x0000007a
+  size=0x00000000
+  major=0xcccccccc
+  minor=0xcccccccc
+  build=0xcccccccc
+  platform=0xcccccccc
+  csd=0xcccccccc
+  csd_bytes=0x00000000
+  last_written=0x00000000
+  tail=0xcccccccc
+  tail2=0xcccccccc
+dir.full=0x00000001 error=0x000004d2
+dir.same=0x00000001
+dir.query=0x00000001 error=0x000004d2
+dir.short=0x00000001 error=0x000004d2
+dir.short.first=0x00000023
+dir.exact=0x00000001 error=0x000004d2
+dir.exact.end=0x00000000
+temp.full=0x00000008 error=0x000004d2
+temp.full text=C:\Sake\$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+temp.exact=0x00000008 error=0x000004d2
+temp.exact text=C:\Sake\$
+temp.short=0x00000009 error=0x000004d2
+temp.short text=C:\Sake$
+temp.query=0x00000009 error=0x000004d2
+temp.query text=
+computer.ansi=0x00000001
+computer.full=0x00000001 error=0x000000cb
+computer.length=0x00000001
+computer.counts=0x00000001
+computer.same=0x00000001
+computer.short=0x00000000 error=0x0000006f
+computer.short.size=0x00000001
+computer.short.first=0x00000023
+computer.query=0x00000000 error=0x0000006f
+computer.query.size=0x00000001
+computer.exact=0x00000001 error=0x000000cb
+computer.exact.size=0x00000001
+wideenv: end

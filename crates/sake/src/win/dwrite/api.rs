@@ -18,7 +18,7 @@ use crate::win::ole32::com::S_OK;
 
 /// 実装している dwrite の関数。
 pub static APIS: [Api; 1] = [
-    api!(Dwrite, "DWriteCreateFactory", dwrite_create_factory),
+    api!(Dwrite, "DWriteCreateFactory", dwrite_create_factory, loads Unmeasured),
 ];
 
 /// E_INVALIDARG。

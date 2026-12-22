@@ -16,32 +16,34 @@ pub(in crate::win) enum Generic {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Digits {
     /// 言語 (LANGID)。
-    pub(super) language: u16,
+    pub(in crate::win::gdiplus) language: u16,
     /// 置き換え方 (`StringDigitSubstitute`)。知らない番号も残る。
-    pub(super) substitute: u32,
+    pub(in crate::win::gdiplus) substitute: u32,
 }
 
 /// 文字の並べ方。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Format {
     /// 旗 (`StringFormatFlags`)。知らないビットも残る。
-    pub(super) flags: u32,
+    pub(in crate::win::gdiplus) flags: u32,
     /// 行の向きの位置 (`StringAlignment`)。
-    pub(super) align: u32,
+    pub(in crate::win::gdiplus) align: u32,
     /// 行の並ぶ向きの位置 (`StringAlignment`)。
-    pub(super) line_align: u32,
+    pub(in crate::win::gdiplus) line_align: u32,
     /// & の扱い (`HotkeyPrefix`)。
-    pub(super) hotkey: u32,
+    pub(in crate::win::gdiplus) hotkey: u32,
     /// 入りきらない文字の削り方 (`StringTrimming`)。
-    pub(super) trimming: u32,
+    pub(in crate::win::gdiplus) trimming: u32,
     /// 数字の置き換え。
-    pub(super) digits: Digits,
+    pub(in crate::win::gdiplus) digits: Digits,
     /// 始めのタブの幅。
-    pub(super) first_stop: Real,
+    pub(in crate::win::gdiplus) first_stop: Real,
     /// タブの位置。
-    pub(super) stops: Vec<Real>,
+    pub(in crate::win::gdiplus) stops: Vec<Real>,
     /// 測る文字の範囲 (始まりと長さ)。
     pub(super) ranges: Vec<[i32; 2]>,
+    /// 活字の並べ方の写しか。余白と字の間の広げ方が違い、値を替えても残る。
+    pub(in crate::win::gdiplus) typographic: bool,
 }
 
 /// 位置の番号の最大 (StringAlignmentFar)。
@@ -76,7 +78,7 @@ impl Format {
     /// 篩型で絞らない: 旗はゲストの値でどの値でも
     #[flux_rs::spec(fn(u32) -> Format)]
     pub(super) const fn new(flags: u32) -> Format {
-        Format { flags, align: 0, line_align: 0, hotkey: 0, trimming: TRIM_CHARACTER, digits: Digits { language: 0, substitute: 0 }, first_stop: Real::ZERO, stops: Vec::new(), ranges: Vec::new() }
+        Format { flags, align: 0, line_align: 0, hotkey: 0, trimming: TRIM_CHARACTER, digits: Digits { language: 0, substitute: 0 }, first_stop: Real::ZERO, stops: Vec::new(), ranges: Vec::new(), typographic: false }
     }
 
     /// 作ったときの共有の並べ方。
@@ -86,7 +88,7 @@ impl Format {
     pub(in crate::win::gdiplus) fn shared(which: Generic) -> Format {
         match which {
             Generic::Default => Format::new(0),
-            Generic::Typographic => Format { trimming: 0, ..Format::new(TYPOGRAPHIC_FLAGS) },
+            Generic::Typographic => Format { trimming: 0, typographic: true, ..Format::new(TYPOGRAPHIC_FLAGS) },
         }
     }
 

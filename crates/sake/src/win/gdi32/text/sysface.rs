@@ -336,6 +336,19 @@ pub struct FontFile {
     pub(super) bytes: Rc<[u8]>,
 }
 
+/// 横に書く字の形も幅も、頼まれなければ替えない特徴 (GSUB・GPOS の FeatureTag)。
+const SETTLED: [u32; 4] = [u32::from_be_bytes(*b"ccmp"), u32::from_be_bytes(*b"jp90"), u32::from_be_bytes(*b"vert"), u32::from_be_bytes(*b"mark")];
+
+/// GSUB か GPOS の表 `table` の特徴が、全て [`SETTLED`] か。
+///
+/// # 契約
+/// - 後: 他の特徴があるか、特徴の並びを読めなければ偽 @test(the_gothic_faces_do_not_reshape)
+fn settled(table: &Reader<'_>) -> bool {
+    let Some(list) = table.u16(6).map(usize::from) else { return false };
+    let Some(count) = table.u16(list).map(usize::from) else { return false };
+    (0..count).all(|index| table.u32(list.saturating_add(2).saturating_add(index.saturating_mul(6))).is_some_and(|tag| SETTLED.contains(&tag)))
+}
+
 /// TTC の見出しの印。
 const TTC_TAG: u32 = u32::from_be_bytes(*b"ttcf");
 
@@ -414,7 +427,8 @@ pub(super) fn family_names(name: Reader<'_>) -> Option<Families> {
     let mut every: Vec<Vec<u16>> = Vec::new();
     let mut english = Vec::new();
     let mut japanese = None;
-    for Spelling { language, id: _, units } in spellings(name, 1..=1)? {
+    let read = spellings(name, 1..=1)?;
+    for Spelling { language, id: _, units } in read {
         if language == 0x409 {
             english.clone_from(&units);
         }
@@ -549,6 +563,16 @@ impl FontFile {
         Some(FontFile { machine: None, faces, strikes: bitmaps, bytes: bytes.into() })
     }
 
+    /// 面 `face` が、字の並びで形か幅を替えるか。
+    ///
+    /// # 契約
+    /// - 後: kern の表があるか、GSUB か GPOS に [`SETTLED`] の他の特徴があるか、表を読めなければ真 @test(the_gothic_faces_do_not_reshape) @test(sake::guests gdipmeas::the_default_host_matches_windows)
+    pub(in crate::win) fn reshapes(&self, face: &Face) -> bool {
+        let Some(tables) = tables_at(&self.bytes, face.directory) else { return true };
+        let changes = |tag| tables.get(tag).is_some_and(|table| !settled(&table));
+        tables.get(*b"kern").is_some() || changes(*b"GSUB") || changes(*b"GPOS")
+    }
+
     /// 面 `face` のグリフ `glyph` の送り幅が大きさに比例し始める em の画素の数 (LTSH の yPels)。
     ///
     /// # 契約
@@ -565,6 +589,35 @@ impl FontFile {
         self.bytes.get(table.checked_add(4)?.checked_add(usize::from(glyph))?).copied()
     }
 
+    /// 面 `face` のグリフ `glyph` の、glyf の表のバイト。
+    ///
+    /// # 契約
+    /// - 拒む: loca か glyf を読めなければ `None`
+    /// - 後: 輪郭の無いグリフは長さ 0 @test(the_outlines_keep_their_control_points)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<&[u8]>)]
+    fn record(&self, face: &Face, glyph: u16) -> Option<&[u8]> {
+        let tables = tables_at(&self.bytes, face.directory)?;
+        let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
+        let index = usize::from(glyph);
+        let start = glyph_offset(&loca, index, face.long_offsets)?;
+        let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
+        glyf.bytes.get(start..end)
+    }
+
+    /// 面 `face` のグリフ `glyph` に輪郭があるか。
+    ///
+    /// # 契約
+    /// - 拒む: [`FontFile::record`] の拒むものなら `None`
+    /// - 後: 空白の字は偽 @test(sake::guests gdipmeas::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<bool>)]
+    pub(in crate::win) fn has_outline(&self, face: &Face, glyph: u16) -> Option<bool> {
+        self.record(face, glyph).map(|record| !record.is_empty())
+    }
+
     /// 面 `face` のグリフ `glyph` の字のファイルの中身。
     ///
     /// # 契約
@@ -574,12 +627,7 @@ impl FontFile {
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Written>)]
     fn program(&self, face: &Face, glyph: u16) -> Option<Written<'_>> {
-        let tables = tables_at(&self.bytes, face.directory)?;
-        let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
-        let index = usize::from(glyph);
-        let start = glyph_offset(&loca, index, face.long_offsets)?;
-        let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
-        let bytes = glyf.bytes.get(start..end)?;
+        let bytes = self.record(face, glyph)?;
         if bytes.is_empty() {
             return Some(Written { left: 0, contours: Vec::new(), code: &[] });
         }

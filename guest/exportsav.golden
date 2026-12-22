@@ -1,0 +1,23 @@
+exportsav: start
+avrt.dll functions=0x00000014 names=0x00000014
+ AvCreateTaskIndex
+ AvQuerySystemResponsiveness
+ AvQueryTaskIndexValue
+ AvRevertMmThreadCharacteristics
+ AvRtCreateThreadOrderingGroup
+ AvRtCreateThreadOrderingGroupExA
+ AvRtCreateThreadOrderingGroupExW
+ AvRtDeleteThreadOrderingGroup
+ AvRtJoinThreadOrderingGroup
+ AvRtLeaveThreadOrderingGroup
+ AvRtWaitOnThreadOrderingGroup
+ AvSetMmMaxThreadCharacteristicsA
+ AvSetMmMaxThreadCharacteristicsW
+ AvSetMmThreadCharacteristicsA
+ AvSetMmThreadCharacteristicsW
+ AvSetMmThreadPriority
+ AvSetMultimediaMode
+ AvTaskIndexYield
+ AvTaskIndexYieldCancel
+ AvThreadOpenTaskIndex
+exportsav: end

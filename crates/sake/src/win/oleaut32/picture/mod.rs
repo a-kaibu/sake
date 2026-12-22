@@ -1,9 +1,9 @@
-//! OLE の絵: oleaut32 の `OleLoadPicture` (ole32 の流れ [`crate::win::ole32::stream`] の JPEG を読んだ IPicture)。
+//! OLE の絵: oleaut32 の `OleLoadPicture` (ole32 の流れ [`crate::win::ole32::stream`] の JPEG と BMP を読んだ IPicture)。
 //!
-//! 全て Windows 実機 (guest/olepicture.golden) で測った。
-//! - OleLoadPicture(流れ, 0, FALSE, IID_IPicture, &絵): 流れの全てを JPEG として読み ([`jpeg`])、S_OK で最後の
-//!   エラーを 0 にする。流れの参照は増やさない (後の Release が 0 を返す)。絵は下から上の 24 ビットの DIB の
-//!   ビットマップ (灰色の JPEG も 24 ビットで B=G=R) で、HIMETRIC の大きさは画素の数を 96 DPI で換算して丸めた値
+//! 全て Windows 実機 (guest/olepicture.golden・guest/olebmp.golden) で測った。
+//! - OleLoadPicture(流れ, 大きさ, 実行の形, IID_IPicture, &絵): 流れの全てを JPEG ([`jpeg`]) か BMP ([`bmp`]) として読み、S_OK で最後の
+//!   エラーを 0 にする。流れの参照は増やさない (後の Release が 0 を返す)。絵は下から上の DIB の
+//!   ビットマップ (JPEG は灰色も 24 ビットで B=G=R、BMP は元のビットの数) で、HIMETRIC の大きさは画素の数を 96 DPI で換算して丸めた値
 //!   (MulDiv(画素, 2540, 96))。
 //! - IPicture の get_Type は PICTYPE_BITMAP (1)、get_Width・get_Height は HIMETRIC の大きさ、get_Handle は
 //!   ビットマップのハンドル。
@@ -11,7 +11,10 @@
 //!   転送先をそのままで転送元の上下を返す) を測り、どちらも絵をそのまま写して S_OK、最後のエラーは変えない。
 //! - 絵の Release は参照が 0 になるとビットマップを消し (後の GetObjectA は 0)、最後のエラーは変えない。get_* も最後の
 //!   エラーを変えない。
+//! - ゲストが先にビットマップを DeleteObject で消していても、絵の Release は 0 を返し、最後のエラーは変えない。
+//! - BMP は、大きさに 0 を渡しても流れの大きさを渡しても、実行の形が FALSE でも TRUE でも同じ絵になる。
 
+mod bmp;
 pub mod jpeg;
 
 use crate::win::cases::Oleaut32Case;
@@ -21,6 +24,7 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::ole32::com::{Counted, Interface, S_OK, Slot, com_out};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::surface::{Depth, Layout};
 use crate::win::ctx::Ctx;
 use crate::win::{Reply, state};
 use crate::win::oleaut32::Oleaut32;
@@ -29,7 +33,7 @@ use crate::guest::Va;
 
 /// OLE の絵の関数。
 pub static APIS: [Api; 1] = [
-    api!(Oleaut32, "OleLoadPicture", ole_load_picture),
+    api!(Oleaut32, "OleLoadPicture", ole_load_picture, loads Unmeasured),
 ];
 
 /// IPicture (ocidl.h の宣言の順)。
@@ -97,11 +101,62 @@ fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
     Ok(value)
 }
 
+/// 絵の画素 (下から上の DIB)。
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Dib {
+    /// 大きさと行の並び。
+    layout: Layout,
+    /// 並びの通りの画素。
+    pixels: Vec<u8>,
+}
+
+/// 上から下へ `row` バイトずつ並ぶ画素 `rows` を、下から上の並び `layout` にする (行の終わりは 0 で埋める)。
+///
 /// # 契約
-/// - 拒む: 流れでない、lSize が 0 でない、fRunmode が TRUE、IID_IPicture でない (Windows で測っていない)、読めない IID、
-///   JPEG として扱えない中身 ([`jpeg::decode`] の理由)、NULL か書けない出力先なら `End`。場所やオブジェクトが尽きれば `Limit`
-/// - 後: 流れの HGLOBAL の全てを JPEG として読み、下から上の 24 ビットの DIB のビットマップの絵を参照 1 で作って出力先へ書き、
-///   最後のエラーを 0 にして S_OK。流れの参照は変えない @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 拒む: `row` が行の幅に収まらないか、行の数が高さと違えば `None`
+/// - 後: 下の行から、`layout` の行の幅ずつ @test(sake::guests olepicture::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (合わなければ拒む)
+#[flux_rs::spec(fn(Layout, usize, &[u8]) -> Option<Vec<u8>>)]
+fn bottom_up(layout: Layout, row: usize, rows: &[u8]) -> Option<Vec<u8>> {
+    if row == 0 || row.checked_mul(crate::guest::host_len(layout.height()))? != rows.len() {
+        return None;
+    }
+    let mut pixels = vec![0; crate::guest::host_len(layout.bytes())];
+    for (line, target) in rows.chunks_exact(row).rev().zip(pixels.chunks_exact_mut(crate::guest::host_len(layout.stride()))) {
+        target.get_mut(..row)?.copy_from_slice(line);
+    }
+    Some(pixels)
+}
+
+/// JPEG のデータ `bytes` の絵。
+///
+/// # 契約
+/// - 拒む: [`jpeg::decode`] の理由か、DIB に収まらない大きさなら `End`
+/// - 後: 下から上の 24 ビットの画素 @test(sake::guests olepicture::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読めなければ拒む)
+#[flux_rs::spec(fn(&str, &[u8]) -> Result<Dib, End>)]
+fn jpeg_dib(api: &'static str, bytes: &[u8]) -> Result<Dib, End> {
+    let image = jpeg::decode(bytes).map_err(|refusal| match refusal {
+        jpeg::Refusal::Unsupported(why) => unsupported(api, why),
+        jpeg::Refusal::Invariant(why) => state(why),
+    })?;
+    let too_large = || unsupported(api, Oleaut32Case::PictureTooLarge);
+    let (Ok(width), Ok(height)) = (i32::try_from(image.width), i32::try_from(image.height)) else {
+        return Err(too_large());
+    };
+    let layout = Layout::new(width, height, Depth::Rgb24).ok_or_else(too_large)?;
+    let row = crate::guest::host_len(image.width).checked_mul(3).ok_or_else(too_large)?;
+    let pixels = bottom_up(layout, row, &image.bgr).ok_or(state("絵の画素の数"))?;
+    Ok(Dib { layout, pixels })
+}
+
+/// # 契約
+/// - 拒む: 流れでない、IID_IPicture でない、読めない IID、BMP の lSize が 0 でも流れの大きさでもない、JPEG の lSize が 0 でないか fRunmode が TRUE、
+///   JPEG か BMP として扱えない中身 ([`jpeg::decode`] と [`bmp::decode`] の理由)、NULL か書けない出力先なら `End`。場所やオブジェクトが尽きれば `Limit`
+/// - 後: 流れの HGLOBAL の全てを JPEG か BMP として読み、下から上の DIB のビットマップの絵を参照 1 で作って出力先へ書き、
+///   最後のエラーを 0 にして S_OK。流れの参照は変えない @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olebmp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ビットマップや絵を作った後で書けずに止まる
 ///
@@ -112,12 +167,6 @@ fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, ii
     let Some(memory) = crate::win::oleaut32::needs::hglobal(ctx, stream) else {
         return Err(unsupported(API, Oleaut32Case::StreamNotFromHglobal));
     };
-    if size != 0 {
-        return Err(unsupported(API, Oleaut32Case::NonzeroSizeArg));
-    }
-    if run_mode != 0 {
-        return Err(unsupported(API, Oleaut32Case::RunMode));
-    }
     let mut guid = [0u8; 16];
     if abi::read_into(ctx.process(), ctx.env(), Va::new(iid), &mut guid).or_fault()?.is_err() {
         return Err(unsupported(API, Oleaut32Case::UnreadableIid));
@@ -130,12 +179,17 @@ fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, ii
     if abi::read_into(ctx.process(), ctx.env(), Va::new(data), &mut bytes).or_fault()?.is_err() {
         return Err(state("動かせるブロックの中身を読めない"));
     }
-    let image = jpeg::decode(&bytes).map_err(|refusal| match refusal {
-        jpeg::Refusal::Unsupported(why) => unsupported(API, why),
-        jpeg::Refusal::Invariant(why) => state(why),
-    })?;
-    let bitmap = crate::win::oleaut32::needs::picture_dib(ctx, API, image.width, image.height, &image.bgr)?;
-    let picture = Picture { bitmap, pixels: (image.width, image.height), himetric: (himetric(API, image.width)?, himetric(API, image.height)?) };
+    let is_bmp = bytes.starts_with(&bmp::MAGIC);
+    if size != 0 && !(is_bmp && size == len) {
+        return Err(unsupported(API, Oleaut32Case::PartialSizeArg));
+    }
+    if run_mode != 0 && !is_bmp {
+        return Err(unsupported(API, Oleaut32Case::RunMode));
+    }
+    let dib = if is_bmp { bmp::decode(&bytes).map_err(|why| unsupported(API, why))? } else { jpeg_dib(API, &bytes)? };
+    let bitmap = crate::win::oleaut32::needs::picture_dib(ctx, dib.layout, &dib.pixels)?;
+    let (width, height) = (dib.layout.width(), dib.layout.height());
+    let picture = Picture { bitmap, pixels: (width, height), himetric: (himetric(API, width)?, himetric(API, height)?) };
     let addr = ctx.com_object(&IPICTURE)?;
     ctx.dll_mut().pictures.counted_insert(addr, picture);
     com_out(ctx.process(), ctx.env(), API, out, &addr.to_le_bytes())?;
@@ -158,7 +212,7 @@ fn picture(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32) -> Result<
 
 /// # 契約
 /// - 拒む: 絵でなければ `End`
-/// - 後: 参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 後: 参照を一つ減らして残りの数を返す。0 になればビットマップを消す (ゲストが先に消していれば何もしない)。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olebmp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 外した後で消す途中で止まる
 ///

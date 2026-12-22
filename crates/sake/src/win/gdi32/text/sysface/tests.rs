@@ -6,9 +6,7 @@ use crate::win::gdi32::text::cleartype::Dropout;
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
 pub(in crate::win::gdi32::text) fn gothic() -> FontFile {
-    let fonts = sake_testkit::machine_fonts().unwrap();
-    let (_, bytes) = fonts.into_iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    FontFile::parse(&bytes).unwrap()
+    FontFile::parse(&sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap()
 }
 
 /// UTF-16 の綴り。
@@ -137,6 +135,15 @@ fn the_scan_control_comes_from_the_prep_program() {
         assert_eq!(ScanControl::read(&other), None, "{at}");
     }
     assert_eq!(ScanControl::read(&program[..33]), None);
+}
+
+/// 三つの面は、字の並びで形も幅も替えないこと。替える特徴を持つメイリオは替えること。
+#[test]
+fn the_gothic_faces_do_not_reshape() {
+    let file = gothic();
+    assert_eq!(file.faces.iter().map(|face| file.reshapes(face)).collect::<Vec<_>>(), [false; 3]);
+    let other = FontFile::parse(&sake_testkit::machine_font("meiryo.ttc").unwrap()).unwrap();
+    assert!(other.faces.iter().all(|face| other.reshapes(face)));
 }
 
 /// LTSH の yPels を fontTools 4.69 で読んだ値と比べること: 等幅の面は表が無く、MS UI Gothic のかなは全て 1、MS PGothic のかなは字ごと。
