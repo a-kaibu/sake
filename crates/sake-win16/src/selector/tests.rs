@@ -57,3 +57,27 @@ fn a_full_table_refuses() {
     assert_eq!((table.place(block(0, 0x1_0001)), table.find(0xFFFF)), (Err(Full), None));
     assert_eq!(table.place(block(0, 0x1_0000)).map(Selector::get), Ok(0xFFFF));
 }
+
+#[test]
+fn replacing_keeps_the_first_selector() {
+    let mut table = Selectors::default();
+    for base in [0x10_0000, 0x20_0000, 0x30_0000] {
+        assert!(table.place(block(base, 0x1_8000)).is_ok());
+    }
+    assert_eq!(table.release(0x37), Ok(()));
+    // 縮めた残りは空き、頭は同じまま新しい番地を指す。
+    assert_eq!(table.replace(0x27, block(0x40_0000, 0x1_0000)), Ok(Ok(())));
+    assert_eq!((table.find(0x27), table.find(0x2F)), (data(0x40_0000, 0xFFFF), None));
+    // 後ろの空きへ、次の塊の手前まで伸びる。
+    assert_eq!(table.replace(0x27, block(0x50_0000, 0x4_0001)), Ok(Err(Full)));
+    assert_eq!((table.find(0x27), table.find(0x2F)), (data(0x40_0000, 0xFFFF), None));
+    assert_eq!(table.replace(0x27, block(0x50_0000, 0x4_0000)), Ok(Ok(())));
+    assert_eq!((table.find(0x27), table.find(0x3F)), (data(0x50_0000, 0x3_FFFF), data(0x53_0000, 0xFFFF)));
+    assert_eq!(table.find(0x47), data(0x30_0000, 0x1_7FFF));
+    // 続きのセレクターと、配っていない値と、GDT を指す値は塊の頭ではない。
+    for value in [0x2F, 0x57, 0x23] {
+        assert_eq!(table.replace(value, block(0, 1)), Err(NotHead));
+    }
+    assert_eq!(table.release(0x27), Ok(()));
+    assert_eq!((table.find(0x3F), table.find(0x47)), (None, data(0x30_0000, 0x1_7FFF)));
+}
