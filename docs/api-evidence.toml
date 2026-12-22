@@ -5918,6 +5918,36 @@ kani = "wts_registrations"
 domain = "任意の 32 ビットの種類と、登録の任意の 32 ビットの数と全ての範囲の組"
 
 [[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_cell"
+domain = "行列の欄の番地の計算"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_rows"
+domain = "話者の番号から行列の行への写し"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_speakers"
+domain = "配置ごとの話者の数と中央の話者"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_spread_rows"
+domain = "均して鳴らす行の数"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioInitialize", "xaudio2_8!X3DAudioInitialize", "xaudio2_9!X3DAudioInitialize"]
+clauses = []
+kani = "x3d_low_channel"
+domain = "低音の話者の欄の番号"
+
+[[check]]
 apis = ["xinput1_3!XInputGetKeystroke", "xinput1_4!XInputGetKeystroke"]
 clauses = []
 kani = "xinput_absent_strokes"

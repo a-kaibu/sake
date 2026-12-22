@@ -34,16 +34,16 @@ impl AfterLoad {
 impl Dll {
     /// 読み込んでいないこの DLL を名前だけで読み込んだ後の最後のエラー。Windows の wtsapi32 は初期化の途中で
     /// ERROR_FILE_NOT_FOUND を、xinput1_4 は ERROR_SXS_KEY_NOT_FOUND を、dwrite は ERROR_INSUFFICIENT_BUFFER を残し (guest/wtsnotif.golden の load.error、guest/xinput.golden、guest/loaddw.golden・loaddwu.golden)、usp10 と
-    /// xinput9_1_0 は変えず (guest/loadusp.golden の bare、guest/xinputoff.golden)、d3dx9 は
+    /// xinput9_1_0 は変えず (guest/loadusp.golden の bare、guest/xinputoff.golden)、xaudio2_8 と xaudio2_9 も変えず、x3daudio1_7 は ERROR_SXS_KEY_NOT_FOUND を残し (guest/x3dplace.golden)、d3dx9 は
     /// 一緒に読み込む user32 がまだなら ERROR_SXS_KEY_NOT_FOUND (guest/loaddx35.golden・loaddx35u.golden)、他は 0 (guest/dynamic.golden)。
     ///
     /// # 契約
-    /// - 後: usp10 と xinput9_1_0 は変えず、wtsapi32 は ERROR_FILE_NOT_FOUND、xinput1_4 は ERROR_SXS_KEY_NOT_FOUND、dwrite は ERROR_INSUFFICIENT_BUFFER、d3dx9 は user32 しだい、他は ERROR_SUCCESS @test(sake::guests loaddw::the_default_host_matches_windows) @test(sake::guests loaddwu::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loaddx35::the_default_host_matches_windows) @test(sake::guests loaddx35u::the_default_host_matches_windows) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests d2dload::the_default_host_matches_windows)
+    /// - 後: usp10・xaudio2_8・xaudio2_9・xinput9_1_0 は変えず、wtsapi32 は ERROR_FILE_NOT_FOUND、x3daudio1_7 と xinput1_4 は ERROR_SXS_KEY_NOT_FOUND、dwrite は ERROR_INSUFFICIENT_BUFFER、d3dx9 は user32 しだい、他は ERROR_SUCCESS @test(sake::guests loaddw::the_default_host_matches_windows) @test(sake::guests loaddwu::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loaddx35::the_default_host_matches_windows) @test(sake::guests loaddx35u::the_default_host_matches_windows) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests d2dload::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win) const fn error_after_load(self) -> AfterLoad {
         match self {
-            Dll::Usp10 | Dll::Xinput9_1_0 => AfterLoad::Kept,
-            Dll::Xinput1_4 => AfterLoad::Set(WinError::SXS_KEY_NOT_FOUND),
+            Dll::Usp10 | Dll::Xaudio2_8 | Dll::Xaudio2_9 | Dll::Xinput9_1_0 => AfterLoad::Kept,
+            Dll::X3daudio1_7 | Dll::Xinput1_4 => AfterLoad::Set(WinError::SXS_KEY_NOT_FOUND),
             Dll::D3dx9 => AfterLoad::WithUser32,
             Dll::Dwrite => AfterLoad::Set(WinError::INSUFFICIENT_BUFFER),
             Dll::Wtsapi32 => AfterLoad::Set(WinError::FILE_NOT_FOUND),

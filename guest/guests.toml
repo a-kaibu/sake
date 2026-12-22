@@ -4683,3 +4683,21 @@ name = "purecall"
 about = "純粋仮想関数の呼び出しの例外の縦断シナリオのゲスト (`guest/purecall.c`)。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "x3dplace"
+about = "X3DAudio (x3daudio1_7・xaudio2_9) のハンドルと、話者の配置ごとの音の振り分けを確かめるゲスト (`guest/x3dplace.c`)。"
+golden = true
+
+[[guest]]
+name = "exportsxaudio"
+about = "XAudio2 と X3DAudio と XAPOFX の DLL が export する名前を全て書くゲスト (`guest/exportsxaudio.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "x3dscene"
+about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
+golden = true

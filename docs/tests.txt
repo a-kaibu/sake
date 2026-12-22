@@ -397,6 +397,8 @@ sake-cpu f80::tests::isqrt_is_the_floor_root
 sake-cpu f80::trig::tests::reduced_arguments_drift_like_the_66_bit_pi
 sake-cpu f80::trig::tests::reduced_arguments_stay_within_a_quarter_of_pi
 sake-cpu f80::trig::tests::small_zero_and_huge_arguments_follow_the_measured_rules
+sake-cpu f80::trig::tests::the_full_pi_matches_the_host_libm
+sake-cpu f80::trig::tests::the_full_pi_reaches_the_last_bit_of_a_double
 sake-cpu f80::trig::tests::the_smallest_series_argument_is_two_to_the_minus_68
 sake-cpu f80::trig::tests::trig_matches_the_host_libm_within_an_ulp
 sake-cpu f80::wide::tests::inexact_bits_join_the_low_half_when_rounding
@@ -1177,6 +1179,7 @@ sake::exportsdx43 only_d3dx9_43_is_listed_with_its_declared_names
 sake::exportsnet every_dll_lists_its_declared_names
 sake::exportsux only_uxtheme_is_listed_with_its_declared_names
 sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
+sake::exportsxaudio every_audio_dll_lists_its_declared_names
 sake::exportsxinput only_xinput_is_listed_with_its_declared_names
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
@@ -2732,6 +2735,10 @@ sake::guests wtsnotif::any_working_host_matches_windows
 sake::guests wtsnotif::the_default_host_matches_windows
 sake::guests wvsprintf::any_working_host_matches_windows
 sake::guests wvsprintf::the_default_host_matches_windows
+sake::guests x3dplace::any_working_host_matches_windows
+sake::guests x3dplace::the_default_host_matches_windows
+sake::guests x3dscene::any_working_host_matches_windows
+sake::guests x3dscene::the_default_host_matches_windows
 sake::guests x87::any_working_host_matches_windows
 sake::guests x87::the_default_host_matches_windows
 sake::guests x87wrap::any_working_host_matches_windows

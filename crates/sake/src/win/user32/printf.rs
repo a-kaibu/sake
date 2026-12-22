@@ -25,7 +25,6 @@ use crate::win::user32::{Encoding, User};
 use crate::win::{Env, state};
 use crate::win::api::At;
 use kome::ProcessId;
-use sake_cpu::Reg;
 
 /// 書式で文字を書く関数。
 pub static APIS: [Api; 3] = [
@@ -691,14 +690,11 @@ fn render(format: &[u16], stack: &mut Stack<'_, '_>) -> Result<Result<Written, R
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn wsprintf(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding) -> Result<Reply, End> {
-    let at = ctx.at();
-    let process = ctx.process();
-    let esp = ctx.core().threads.get(&ctx.thread()).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
-    let [buffer, format] = match abi::read_value::<[u32; 2]>(process, ctx.env(), Va::new(esp).wrapping_add(4)).or_raise(at)? {
+    let [buffer, format] = match ctx.stacked()? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    write(ctx, (encoding.pick("wsprintfA", "wsprintfW"), encoding), (Va::new(buffer), Va::new(format), Va::new(esp).wrapping_add(12)))
+    write(ctx, (encoding.pick("wsprintfA", "wsprintfW"), encoding), (Va::new(buffer), Va::new(format), ctx.stack_args()?.wrapping_add(8)))
 }
 
 /// `wvsprintfA(出力, 書式, 引数の列)`。引数は `arguments` から順に並ぶ 32 ビットの語。
