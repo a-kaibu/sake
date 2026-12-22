@@ -33,6 +33,9 @@ static void hide_user(void) {
     while (text[i + k] != 0 && text[i + k] != '\\') {
         k++;
     }
+    if (k == 0) {
+        return;
+    }
     text[i] = '*';
     do {
         i++;
