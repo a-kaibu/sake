@@ -293,6 +293,4 @@ xinput1_3.dll loaded error=0x00000000
   disabled error=0x000004d2
   state.disabled user=0x00000000 got=0x0000048f error=0x000004d2 written=0x00000000 sum=0x46aab800
   enabled error=0x000004d2
-xinput1_2.dll missing error=0x0000007e
-xinput1_1.dll missing error=0x0000007e
 xinput: end

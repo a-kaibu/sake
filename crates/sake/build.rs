@@ -8,7 +8,7 @@
 //! 含めたファイルの一覧は `OUT_DIR/build-files.txt` に書く (試験が、取りこぼしが無いことを確かめる)。
 //!
 //! CP932 の変換の表 (`OUT_DIR/cp932_table.rs`) とコードページの表 (`OUT_DIR/pages_table.rs`) も、Windows 実機の出力 guest/cp932.golden から作る
-//! (build/cp932.rs)。golden も識別のハッシュに含める。GetSystemMetrics の表 (`OUT_DIR/metrics_table.rs`) と GetDeviceCaps の表
+//! (build/cp932.rs)。1252 の似た文字の表 (`OUT_DIR/bestfit_table.rs`、build/bestfit.rs) は guest/bestfit.golden から作る。golden も識別のハッシュに含める。GetSystemMetrics の表 (`OUT_DIR/metrics_table.rs`) と GetDeviceCaps の表
 //! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と中間調のパレット (`OUT_DIR/halftone_table.rs`、build/halftone.rs) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden (と guest/dibcaps.golden)・guest/palette.golden・guest/halftone.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden・guest/spiwork.golden から作る (build/spi.rs)。キー操作の補助の設定の表 (`OUT_DIR/access_keys_table.rs`) は guest/dxutwin.golden から作る。
 //! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
 //! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports*.golden から作る (build/exports.rs)。
@@ -39,6 +39,8 @@ mod exports;
 mod fontlist;
 #[path = "build/literal.rs"]
 mod literal;
+#[path = "build/bestfit.rs"]
+mod bestfit;
 #[path = "build/cp932.rs"]
 mod cp932;
 #[path = "build/ctype.rs"]
@@ -188,6 +190,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let palette = guest.join("palette.golden");
     let table = indexed::default_palette(&fs::read_to_string(&palette)?).map_err(|error| format!("{}: {error}", palette.display()))?;
     fs::write(out.join("palette_table.rs"), literal::readable(&table))?;
+    emit(&out, &guest.join("bestfit.golden"), "bestfit_table.rs", bestfit::generate)?;
     emit(&out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;
     let stock = guest.join("stock.golden");
     let table = indexed::stock_objects(&fs::read_to_string(&stock)?).map_err(|error| format!("{}: {error}", stock.display()))?;
@@ -223,7 +226,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dxfont = dxfont_tables(&guest, &out)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
+    let mut files = vec![dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);

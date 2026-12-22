@@ -206,8 +206,6 @@ void entry(void) {
     SetCurrentDirectoryA("..");
     RemoveDirectoryA("mmiodir");
     named("folder", ".");
-    named("search.windows", "win.ini");
-    named("search.system", "winmm.dll");
     named("null", NULL);
     handle = NULL;
 

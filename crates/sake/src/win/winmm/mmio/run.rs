@@ -338,7 +338,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Winmm>, job: &Job, asked: Asked, file: File, val
         return Ok(Reply::Return(job.handle));
     }
     if job.start.flags & PARSE != 0 && (asked.wide || job.device == Device::Disk) {
-        let bytes = if asked.wide { needs::wide_text(ctx, &job.name).ok_or(unsupported(api, WinmmCase::UnmeasuredBestFit))? } else { placed(&job.name, 0) };
+        let bytes = if asked.wide { needs::wide_text(ctx, &job.name).ok_or(unsupported(api, WinmmCase::UnmeasuredAnsiName))? } else { placed(&job.name, 0) };
         abi::write_bytes(ctx.process(), ctx.env(), Va::new(asked.name), &bytes).or_unsupported(api, WinmmCase::UnwritableBuffer)?;
     }
     Ok(Reply::Return(ASKED))

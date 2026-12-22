@@ -276,7 +276,7 @@ fn choose(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, file: &mut File, name
 /// mmioOpenA (`wide` でない) と mmioOpenW の処理。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗は `OtherMmioFlags`、読めない MMIOINFO、[`choose`] の拒むもの、大きさが負か、調べる・消す・完全な名前にする旗のメモリのファイルは `OtherMmioOpen`、HMMIO の値を使い切ると `Unsupported`。[`advance`] の拒むもの
+/// - 拒む: 測っていない旗は `OtherMmioFlags`、読めない MMIOINFO、[`choose`] の拒むもの、調べる・消す・完全な名前にする旗のメモリのファイルは `OtherMmioOpen`、HMMIO の値を使い切ると `Unsupported`。[`advance`] の拒むもの
 /// - 後: 手続きを決めて開く。読めない名前は access violation @test(sake::guests mmiofile::the_default_host_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows) @test(sake::guests mmiomem::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
@@ -307,7 +307,7 @@ fn open(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, wide: bool, (name, info
         Err(raised) => return Ok(raised),
     };
     let device = choose(ctx, api, &mut file, &text)?;
-    if device == Device::Memory && (file.size.cast_signed() < 0 || flags & ASKING != 0) {
+    if device == Device::Memory && flags & ASKING != 0 {
         return Err(unsupported(api, WinmmCase::OtherMmioOpen));
     }
     let mmio = &mut ctx.dll_mut().mmio;
@@ -465,7 +465,7 @@ fn mmio_flush(ctx: &mut Ctx<'_, '_, Winmm>, (handle, flags): (u32, u32)) -> Resu
 }
 
 /// # 契約
-/// - 拒む: MMIO_READ・MMIO_WRITE・MMIO_READWRITE 以外の旗、読めない MMIOINFO、[`begin`] の拒むものは `Unsupported`
+/// - 拒む: 読み書きの指定 (下の 2 ビット) 以外の旗、読めない MMIOINFO、[`begin`] の拒むものは `Unsupported`
 /// - 後: 入れ物を先へ進めて 0 か mmio のエラー。NULL と閉じた番号は 5 @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
@@ -474,7 +474,9 @@ fn mmio_flush(ctx: &mut Ctx<'_, '_, Winmm>, (handle, flags): (u32, u32)) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn mmio_advance(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "mmioAdvance";
-    if flags > 2 {
+    /// 読み書きの指定の欄 (MMIO_READ・MMIO_WRITE・MMIO_READWRITE と 3)。
+    const MMIO_RWMODE: u32 = 3;
+    if flags > MMIO_RWMODE {
         return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
     let given = if info == 0 { None } else { Some((info, read_info(ctx, API, info)?)) };

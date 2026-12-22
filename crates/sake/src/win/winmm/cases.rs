@@ -49,7 +49,7 @@ cases! {
         ThreeOrMoreChannels = "3 チャンネル以上",
         TimeEventCallback = "TIME_CALLBACK_EVENT_SET・TIME_CALLBACK_EVENT_PULSE・TIME_KILL_SYNCHRONOUS",
         UnknownNotification = "知らない種類の通知",
-        UnmeasuredBestFit = "1252 の表に無い、似た文字のありうる名前",
+        UnmeasuredAnsiName = "1252 の制御文字かサロゲートのある UTF-16 の名前",
         UnmeasuredControlDetailsForm = "測っていない形の MIXERCONTROLDETAILS",
         UnmeasuredControlsSize = "測っていない大きさの MIXERLINECONTROLSA か MIXERCONTROLA",
         UnmeasuredLineInfoQuery = "測っていない MIXER_GETLINEINFOF の引き方",

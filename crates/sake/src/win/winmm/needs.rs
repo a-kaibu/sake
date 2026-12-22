@@ -10,11 +10,12 @@ use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::user32::{Hwnd, Message, TickCount};
 use crate::host::HostPath;
+use crate::run::CodePage;
 use crate::win::api::unsupported;
 use crate::win::cases::WinmmCase;
 use crate::win::kernel32::file::{Started, Unstarted};
 use crate::win::error::WinError;
-use crate::win::kernel32::codepage::{ansi, wide};
+use crate::win::kernel32::codepage::{ansi, western_fit, wide};
 use crate::win::kernel32::folders::{Chars, Named, read_name_units};
 use crate::win::kernel32::{heap, lookup};
 use crate::win::user32::screen;
@@ -283,8 +284,8 @@ pub(super) fn find_file(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: &
 /// 関数 `api` の UTF-16 の名前の引数 `name` を、既定の ANSI のコードページのバイトにして読む。
 ///
 /// # 契約
-/// - 拒む: kernel32 の `read_name_units` の拒むもの。1252 の表に無い、似た文字のありうる文字 (Windows で測っていない) は `UnmeasuredBestFit`
-/// - 後: 1252 の表に無い U+2E80 から U+FEFF の文字は `?` にしたバイト。読めない名前は access violation の答え @test(sake::guests mmiowide::the_default_host_matches_windows)
+/// - 拒む: kernel32 の `read_name_units` の拒むもの。1252 の制御文字とサロゲート (Windows で測っていない) は `UnmeasuredAnsiName`
+/// - 後: 似た文字への置き換えもするバイト (無い文字は `?`)。読めない名前は access violation の答え @test(sake::guests mmiowide::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
@@ -298,19 +299,11 @@ pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, na
         Err(reply) => return Ok(Err(reply)),
     };
     let code_page = ctx.core().code_page;
-    let known: Vec<u16> = units.units().iter().map(|unit| if replaced(*unit) && ansi(&[*unit], code_page).is_none() { u16::from(b'?') } else { *unit }).collect();
-    ansi(&known, code_page).map(Ok).ok_or(unsupported(api, WinmmCase::UnmeasuredBestFit))
-}
-
-/// 1252 の表に無ければ既定の文字 `?` になる文字か (他の文字には、似た文字への置き換えがありうる)。
-///
-/// # 契約
-/// - 後: U+2E80 から U+FEFF (漢字・かな・私用領域など) なら真 @test(sake::guests mmiowide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u16) -> bool)]
-const fn replaced(unit: u16) -> bool {
-    matches!(unit, 0x2E80..=0xFEFF)
+    let bytes = match code_page {
+        CodePage::Western => units.units().iter().map(|unit| western_fit(*unit)).collect(),
+        CodePage::Japanese => ansi(units.units(), code_page),
+    };
+    bytes.map(Ok).ok_or(unsupported(api, WinmmCase::UnmeasuredAnsiName))
 }
 
 /// 既定の ANSI のコードページのバイト `bytes` を UTF-16 の終わりの 0 まで書けるバイトにする。

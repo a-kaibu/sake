@@ -782,10 +782,7 @@ impl<'a> Machine<'a> {
     /// 篩型で絞らない: 引数はどの値でも (渡すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, First, u32) -> Result<u32, Stop>)]
     fn direct(&mut self, message: u32, first: First, count: u32) -> Step<u32> {
-        if !self.align()? {
-            return Ok(FAILED);
-        }
-        let got = self.tell(message, first, count)?;
+        let got = if self.align()? { self.tell(message, first, count)? } else { FAILED };
         self.file.buffer_at = self.file.disk_at;
         Ok(got)
     }

@@ -140,8 +140,6 @@ void entry(void) {
     library("xinput1_4.dll");
     library("xinput9_1_0.dll");
     library("xinput1_3.dll");
-    library("xinput1_2.dll");
-    library("xinput1_1.dll");
     put("xinput: end\r\n");
     ExitProcess(42);
 }
