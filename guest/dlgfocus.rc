@@ -11,4 +11,6 @@ BEGIN
     CONTROL "", 101, "ComboBox", 0x50210042, 75, 157, 196, 24
     CONTROL "", 102, "Edit", 0x50810080, 75, 180, 196, 12
     CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+    CONTROL "", 103, "ComboBox", 0x50210002, 5, 5, 100, 60
+    CONTROL "", 104, "ComboBox", 0x50210042, 5, 25, 100, 60
 END

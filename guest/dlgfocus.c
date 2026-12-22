@@ -177,6 +177,45 @@ static void pick(WPARAM index) {
     put("\r\n");
 }
 
+/* CB_SETCURSEL の最後のエラー: 項目の無い一覧、選んでいない一覧、選んだ一覧で、一覧の外の番号と -1 と中の番号。 */
+static void cursel(const char *label, HWND box, WPARAM index) {
+    LRESULT result;
+    DWORD error;
+    char got[16];
+    SetLastError(MARK);
+    result = SendMessageA(box, CB_SETCURSEL, index, 0);
+    error = GetLastError();
+    put(label);
+    put(" ");
+    put_hex(index);
+    put(" result=");
+    put_hex((DWORD)result);
+    put(" error=");
+    put_hex(error);
+    put(" text=");
+    got[0] = 0;
+    SendMessageA(box, 0x000Du, sizeof got, (LPARAM)got);
+    put(got);
+    put("\r\n");
+}
+
+static void cursels(HWND box) {
+    static const char *const names[3] = {"one", "two", "three"};
+    int i;
+    cursel("empty", box, 5);
+    cursel("empty", box, 0xFFFFFFFFu);
+    for (i = 0; i < 3; i++) {
+        SendMessageA(box, CB_ADDSTRING, 0, (LPARAM)names[i]);
+        cursel("added", box, 5);
+    }
+    cursel("choose", box, 1);
+    cursel("outside", box, 5);
+    cursel("outside", box, 5);
+    cursel("choose", box, 2);
+    cursel("clear", box, 0xFFFFFFFFu);
+    cursel("clear", box, 0xFFFFFFFFu);
+}
+
 static void selects(int who) {
     select(who, 2, 4);
     select(who, 4, 2);
@@ -225,6 +264,8 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         windows[PLAIN] = GetDlgItem(hwnd, 102);
         text(COMBO, "abcdef");
         text(PLAIN, "ghijkl");
+        cursels(GetDlgItem(hwnd, 103));
+        cursels(GetDlgItem(hwnd, 104));
         windows[HELD] = CreateWindowExA(0, "SakeHeld", NULL, 0x40000000u, 10, 10, 100, 40, hwnd, NULL, GetModuleHandleA(NULL), NULL);
         procs[COMBO] = (WNDPROC)SetWindowLongA(windows[COMBO], GWL_WNDPROC, (LONG)combo_proc);
         procs[EDIT] = (WNDPROC)SetWindowLongA(windows[EDIT], GWL_WNDPROC, (LONG)edit_proc);
@@ -255,6 +296,11 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         text(COMBO, "outer");
         text(COMBO, "");
         text(COMBO, "");
+        procs[EDIT] = (WNDPROC)SetWindowLongA(GetWindow(GetDlgItem(hwnd, 103), GW_CHILD), GWL_WNDPROC, (LONG)edit_proc);
+        put("inner\r\n");
+        cursel("outside", GetDlgItem(hwnd, 103), 5);
+        cursel("choose", GetDlgItem(hwnd, 103), 1);
+        cursel("outside", GetDlgItem(hwnd, 103), 5);
         put("end\r\n");
         logging = 1;
         EndDialog(hwnd, 7);
