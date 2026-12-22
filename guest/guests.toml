@@ -4030,3 +4030,23 @@ about = "DirectWrite の描画の設定と数字の置き換えの答えの行�
 golden = true
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "loaddw"
+about = "loaddx43 を dwrite.dll から先に行うゲスト (`guest/loaddw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loaddwu"
+about = "loaddw を user32 と gdi32 を import して行うゲスト (`guest/loaddwu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exportsdw"
+about = "dwrite.dll が export する名前を全て書くゲスト (`guest/exportsdw.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
