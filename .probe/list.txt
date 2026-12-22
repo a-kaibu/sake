@@ -1,0 +1,2 @@
+flatform kernel32 user32 comctl32
+d3d7twice kernel32 ddraw
