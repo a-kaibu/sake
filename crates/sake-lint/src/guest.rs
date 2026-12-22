@@ -68,6 +68,42 @@ pub(crate) fn raw_width_error(repo: &mut Repo) {
     repo.edit(WIDTH_GUEST, |text| text.replace(&format!("    {WIDTH_ERROR};\n"), "    put_error();\n"));
 }
 
+/// 他のプロセスが動かす値の性質を、限られた回数のうちに成り立つかで確かめる関数 (guest/again.h)。
+const AGAIN: &str = "again(";
+/// 同じゲストが両方を呼ぶと、割り込みの遅れで一度だけ外れて見える性質を比べる呼び出しの組。
+const SHARED_ANSWERS: [(&str, &str); 2] = [("GetTickCount()", "timeGetTime()"), ("GetTempFileNameA(", "+ 1u")];
+/// 自己試験に使う、他のプロセスが動かす値のゲスト。
+const SHARED_GUESTS: [&str; 2] = ["guest/tickcount.c", "guest/tmpname.c"];
+
+/// 他のプロセスが動かす値を比べるゲストは、一度の答えをそのまま書かない。
+pub fn shared_answers(repo: &Repo, report: &mut Report) {
+    for guest in SHARED_GUESTS {
+        if !SHARED_ANSWERS.iter().any(|&pair| compares(repo.text(guest), pair)) {
+            report.add(guest, 1, "他のプロセスが動かす値を比べるゲストが、規則の見る形でない");
+        }
+    }
+    for (path, text) in repo.under(GUEST_DIR, ".c") {
+        if !text.contains(AGAIN) && let Some((first, second)) = SHARED_ANSWERS.iter().find(|&&pair| compares(text, pair)) {
+            report.add(path, 1, format!("{first} と {second} の比べた答えは、他のプロセスや割り込みの遅れで一度だけ外れる: {AGAIN}…) (guest/again.h) で確かめる"));
+        }
+    }
+}
+
+/// ゲストの文 `text` が、組 `pair` の両方を使うか。
+fn compares(text: &str, (first, second): (&str, &str)) -> bool {
+    text.contains(first) && text.contains(second)
+}
+
+/// 自己試験: 続けて頼んだ二つの番号を一度だけ比べる。
+pub(crate) fn single_temp_numbers(repo: &mut Repo) {
+    repo.edit("guest/tmpname.c", |text| text.replace("again(adjacent)", "adjacent()"));
+}
+
+/// 自己試験: 二つの時計を一度だけ比べる。
+pub(crate) fn single_clocks(repo: &mut Repo) {
+    repo.edit("guest/tickcount.c", |text| text.replace("again(near)", "near()"));
+}
+
 /// SEH のゲストの約束 ([`seh_images`] と [`unwind_saves`])。
 pub fn seh(repo: &Repo, report: &mut Report) {
     seh_images(repo, report);

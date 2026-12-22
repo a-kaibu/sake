@@ -121,6 +121,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[crate::guest::raw_width_error],
     },
     Rule {
+        id: "guest-shared-answers", kind: crate::Kind::Structure,
+        about: "他のプロセスや割り込みの遅れで変わる値 (一時ファイルの番号、GetTickCount と timeGetTime の差) を比べるゲストは、一度の答えではなく again (guest/again.h) で限られた回数のうちに成り立つかを書く",
+        check: crate::guest::shared_answers,
+        breaks: &[crate::guest::single_temp_numbers, crate::guest::single_clocks],
+    },
+    Rule {
         id: "guest-seh", kind: crate::Kind::Structure,
         about: "SEH のハンドラを積むゲストは /SAFESEH:NO で作るか SafeSEH の表か NO_SEH の像を確かめるゲストで、RtlUnwind は EBX・ESI・EDI を保つ unwind_to で、登録のハンドラは ESP を戻す call_handler で呼ぶ",
         check: crate::guest::seh,
