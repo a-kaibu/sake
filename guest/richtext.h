@@ -11,7 +11,12 @@
 #define EM_LIMITTEXT 0x00C5u
 #define EM_GETLIMITTEXT 0x00D5u
 #define EM_EXLIMITTEXT 0x0435u
+#define EM_GETEVENTMASK 0x043Bu
 #define EM_SETBKGNDCOLOR 0x0443u
+#define EM_SETEVENTMASK 0x0445u
+#define EM_AUTOURLDETECT 0x045Bu
+#define ENM_LINK 0x04000000u
+#define WM_UPDATEUISTATE 0x0128u
 #define EM_STREAMIN 0x0449u
 #define SF_TEXT 1u
 #define SF_RTF 2u
@@ -55,6 +60,27 @@ static inline void state(const char *name) {
     put_value(" limit", limit);
     put_value(" modified", modified);
     put("\r\n");
+}
+
+/* 体験版 c02c が RichEdit20A に、作ってから文書を読むまでに送るメッセージ。 */
+static inline void prepare_rich20(void) {
+    tell("reflected", CN_PARENTNOTIFY, 1, 0);
+    tell("settext.null", WM_SETTEXT, 0, 0);
+    state("cleared");
+    tell("setfont", WM_SETFONT, (WPARAM)GetStockObject(17), 1);
+    state("fonted");
+    tell("limit.zero", EM_LIMITTEXT, 0, 0);
+    state("limited");
+    tell("modify.off", EM_SETMODIFY, 0, 0);
+    tell("background", EM_SETBKGNDCOLOR, 0, 0xFFFFFF);
+    tell("mask", EM_GETEVENTMASK, 0, 0);
+    tell("mask.link", EM_SETEVENTMASK, 0, ENM_LINK);
+    tell("mask", EM_GETEVENTMASK, 0, 0);
+    tell("url", EM_AUTOURLDETECT, 1, 0);
+    call_begin("keep");
+    call_end("keep", (DWORD)SetWindowPos(viewer, NULL, 0, 0, 0, 0, 0x13u));
+    tell("limit.wide", EM_EXLIMITTEXT, 0, 0x7FFFFFFE);
+    state("widened");
 }
 
 static inline DWORD CALLBACK feed(DWORD cookie, unsigned char *buffer, LONG size, LONG *count) {
