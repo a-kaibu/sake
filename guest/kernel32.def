@@ -1,5 +1,7 @@
 LIBRARY kernel32.dll
 EXPORTS
+AddVectoredContinueHandler@8
+AddVectoredExceptionHandler@8
 AreFileApisANSI@0
 CancelIo@4
 CancelWaitableTimer@4
@@ -13,6 +15,7 @@ CreateEventA@16
 CreateEventW@16
 CreateFileA@28
 CreateFileMappingA@24
+CreateFileMappingW@24
 CreateFileW@28
 CreateMutexA@12
 CreateMutexW@12
@@ -234,6 +237,8 @@ ReleaseMutex@4
 ReleaseSemaphore@12
 RemoveDirectoryA@4
 RemoveDirectoryW@4
+RemoveVectoredContinueHandler@4
+RemoveVectoredExceptionHandler@4
 ResetEvent@4
 ResumeThread@4
 RtlUnwind@16

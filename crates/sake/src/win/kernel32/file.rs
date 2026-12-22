@@ -21,6 +21,7 @@ use crate::svc::files::{FileKey, Share, Span};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::mapping::{Cut, USER_MAPPED_FILE, cut, held, written};
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
@@ -54,8 +55,8 @@ fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (u32,)) -> Result<R
 }
 
 /// # 契約
-/// - 拒む: 疑似ハンドル、ファイルでないカーネルのオブジェクトかコンソールかレジストリのハンドル (Windows で測っていない)、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
-/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、書けないハンドルは ERROR_ACCESS_DENIED で FALSE。他は長さを今の位置にする要求を出してスレッドを待たせ、済めば位置を変えず最後のエラーも変えずに TRUE @test(sake::guests setend::the_default_host_matches_windows)
+/// - 拒む: 疑似ハンドル、ファイルでないカーネルのオブジェクトかコンソールかレジストリのハンドル (Windows で測っていない)、同じファイルへの同時の同期読み書き、写像の残るファイルを写像より長い所まで縮めることなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
+/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、書けないハンドルは ERROR_ACCESS_DENIED、写像の残るファイルをその大きさより縮めるなら ERROR_USER_MAPPED_FILE で FALSE。他は長さを今の位置にする要求を出してスレッドを待たせ、済めば位置を変えず最後のエラーも変えずに TRUE @test(sake::guests setend::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待機を登録した後で要求を出す途中で止まる
 ///
@@ -82,7 +83,13 @@ fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result
     if open.busy() {
         return Err(unsupported(API, Kernel32Case::ConcurrentSyncReadWrite));
     }
-    let (token, len) = (open.token(), open.position());
+    let (token, len, path) = (open.token(), open.position(), open.path().clone());
+    let size = ctx.core().files.length(key).ok_or(state("開いたファイルの長さが無い"))?;
+    match cut(held(ctx, &path), size, len) {
+        Cut::Free => {}
+        Cut::Refused => return ctx.fail(USER_MAPPED_FILE, FALSE),
+        Cut::Unmeasured => return Err(unsupported(API, Kernel32Case::CutBehindMapping)),
+    }
     let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Resize { file: token, len }), Some(key))? else {
         return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE);
     };
@@ -229,8 +236,10 @@ fn transfer(
         (Request::Read { buffer, len }, Some((_, token, offset)), _) => {
             (Outgoing::Storage(Transfer::Read { file: token, offset, len }), Direction::Read { buffer })
         }
-        (Request::Write { data }, Some((_, token, offset)), _) => {
-            (Outgoing::Storage(Transfer::Write { file: token, offset, data: crate::host::Payload::new(data) }), Direction::Write)
+        (Request::Write { data }, Some((key, token, offset)), _) => {
+            let data = crate::host::Payload::new(data);
+            written(ctx, key, offset, &data)?;
+            (Outgoing::Storage(Transfer::Write { file: token, offset, data }), Direction::Write)
         }
         (Request::Write { data }, None, Some(stream)) => (Outgoing::Console { stream, data }, Direction::Write),
         (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),

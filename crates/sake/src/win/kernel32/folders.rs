@@ -26,6 +26,7 @@ use crate::win::kernel32::fullpath::{full_units, name_error};
 use crate::win::kernel32::look::Kind;
 use crate::win::kernel32::{Kernel32, notify};
 use crate::win::kernel32::stat::file_time;
+use crate::win::kernel32::mapping::follow_move;
 use crate::svc::attributes::{self, Attributes, Marks};
 
 pub(super) mod wide;
@@ -358,10 +359,12 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
                 Change::RemoveFile => {
                     core.files.removed(&folded, Entry::File, now);
                     notify::removed(core, env, &folded, Kind::File)?;
+                    follow_move(ctx, &folded, None);
                 }
                 Change::RemoveDirectory => {
                     core.files.removed(&folded, Entry::Directory, now);
                     notify::removed(core, env, &folded, Kind::Directory)?;
+                    follow_move(ctx, &folded, None);
                 }
             }
             Ok(Reply::Return(TRUE))

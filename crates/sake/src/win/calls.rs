@@ -332,6 +332,7 @@ impl Windows {
             let at = api::At { thread, eip };
             let answer = match reader {
                 Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Section => super::kernel32::mapping::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
@@ -363,6 +364,10 @@ impl Windows {
                 None => return Err(state("記憶域が出していない失敗の番号")),
             },
         };
+        if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.kernel32.mappings.largest_on(open.path()).is_some()) {
+            // 写像には書く要求を出すときに同じ内容を書いた (kernel32::mapping::written)。
+            return Err(api::unsupported("WriteFile", crate::win::cases::Kernel32Case::MappedFileWriteFailed));
+        }
         let mut done = u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?;
         let mut error = failure;
         if let Direction::Read { buffer } = direction
@@ -420,18 +425,42 @@ impl Windows {
             }
         }
         if let Some((Pending::Whole { io, file, reader, answer }, _)) = entry.pending {
-            // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは互換層が開いたものなので閉じる。
+            // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは、互換層が開いたものなら閉じる。
             self.core.transfers.remove(&io);
-            match reader {
-                Whole::Profile => drop(self.kernel32.profile_reads.remove(&io)),
-                Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
-                Whole::CursorFile | Whole::Library => {}
-                Whole::Movie => self.winmm.movies.forget_read(io),
-                Whole::VersionInfo => drop(self.version.reads.remove(&io)),
-                Whole::Image => drop(self.kernel32.launches.remove(&io)),
-            }
+            // 写像の元のファイルはゲストのハンドルなので、要求だけを終えて閉じない。
+            let ours = match reader {
+                Whole::Profile => {
+                    self.kernel32.profile_reads.remove(&io);
+                    true
+                }
+                Whole::FontFile => {
+                    self.gdi32.font_reads.remove(&io);
+                    true
+                }
+                Whole::Section => {
+                    self.kernel32.section_reads.remove(&io);
+                    false
+                }
+                Whole::CursorFile | Whole::Library => true,
+                Whole::Movie => {
+                    self.winmm.movies.forget_read(io);
+                    true
+                }
+                Whole::VersionInfo => {
+                    self.version.reads.remove(&io);
+                    true
+                }
+                Whole::Image => {
+                    self.kernel32.launches.remove(&io);
+                    true
+                }
+            };
             if answer.is_none() {
-                self.core.files.finish_reading(file, 0, env.host);
+                if ours {
+                    self.core.files.finish_reading(file, 0, env.host);
+                } else {
+                    self.core.files.end(file, 0, None, env.host);
+                }
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
@@ -444,6 +473,9 @@ impl Windows {
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
+        if super::user32::clipboard::thread_quits(&mut self.user32, thread) && alive {
+            return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));
+        }
         self.kernel32.loader.forget(thread);
         if matches!(entry.pending, Some((Pending::Loader { .. }, _))) {
             self.loader_waited()?;
@@ -526,10 +558,11 @@ impl Windows {
         self.release_host(env);
         self.core.records.clear();
         self.kernel32.allocations.clear();
-        // ファイルのフォントの登録と版の情報の問い合わせの表はシステム全体なので、このプロセスの要求の分だけを外す。
+        // ファイルのフォントの登録と版の情報の問い合わせと、読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
         for io in self.core.transfers.keys() {
             self.gdi32.font_reads.remove(io);
             self.version.reads.remove(io);
+            self.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();
         self.kernel32.profile_reads.clear();
