@@ -5,7 +5,7 @@
 //!
 //! 測った決まり (guest/strgrid.golden・strgridw.golden・strgrid.ja-golden):
 //! - NULL の引数の答えは NULL。最後のエラーは変えない。
-//! - StrStr は、初めの字は単位のまま、続く字は大小を区別する並べ方で比べる。空の探す側は NULL。A の 932 はどの関数も先頭の
+//! - StrStr は、初めの字は単位のまま、続く字は大小を区別する並べ方で比べる (W は列で、A は一字ずつ単独で)。空の探す側は NULL。A の 932 はどの関数も先頭の
 //!   バイトと次のバイトを一つの字として歩き、2 バイト目からは見つけない。
 //! - StrStrI は並べ方で同じとみなす字を区別しない。空の探す側は、無視される字 (U+00AD など) の初めの所を返し、無ければ NULL。
 //! - StrRStrI は、終わりの位置より前から始まる最後のものを返す (見つかった列は終わりの位置を越えてよい)。空の探す側は NULL。
@@ -106,7 +106,7 @@ fn listed(runs: &[ClassRun], unit: u16) -> Option<u16> {
     Some(run.class.saturating_add(if run.rising { step } else { 0 }))
 }
 
-/// 並べ方の設定 `locale` の、単位 `unit` の仲間 (`first` が単位なら大小を区別する仲間)。
+/// 並べ方の設定 `locale` の、単位 `unit` の仲間 (`first` が StrStr のものなら大小を区別する仲間)。
 ///
 /// # 契約
 /// - 後: 日本語の設定は guest/strfoldja.txt と strsameja.txt、英語の設定は guest/strfold0.golden から strfold7.golden と strsame.golden の表の値 (無ければ自分) @test(sake win::shlwapi::find::tests::the_tables_hold_the_measured_classes)
@@ -116,7 +116,7 @@ fn listed(runs: &[ClassRun], unit: u16) -> Option<u16> {
 fn class(locale: CodePage, first: First, unit: u16) -> u16 {
     let japanese = locale == CodePage::Japanese;
     let same = match first {
-        First::Unit => listed(if japanese { &SAME_JAPANESE } else { &SAME_WESTERN }, unit),
+        First::Alone | First::Unit => listed(if japanese { &SAME_JAPANESE } else { &SAME_WESTERN }, unit),
         First::Class => None,
     };
     let own = if japanese { same.or_else(|| listed(&FOLDED_JAPANESE, unit)) } else { same };
@@ -213,7 +213,7 @@ enum Found {
     Unmeasured,
 }
 
-/// `text` の中の、`wanted` と同じ初めの列の位置 (`first` が単位なら StrStr、仲間なら StrStrI)。
+/// `text` の中の、`wanted` と同じ初めの列の位置 (`first` の [`First::Class`] は StrStrI、他は StrStr)。
 ///
 /// # 契約
 /// - 後: 空の `wanted` は、StrStrI なら初めの無視される字の位置 (無ければ無い)、StrStr なら無い。他は [`begins`] が真の最も前の位置で、それより前に決まらない所があれば `Unmeasured` @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
@@ -221,7 +221,7 @@ enum Found {
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[Piece], &[Piece], First, CodePage) -> Found)]
 fn find_first(text: &[Piece], wanted: &[Piece], first: First, locale: CodePage) -> Found {
-    if wanted.is_empty() && first == First::Unit {
+    if wanted.is_empty() && first != First::Class {
         return Found::Missing;
     }
     let units: Vec<Letter> = text.iter().map(|piece| letter(locale, first, piece.unit)).collect();
@@ -365,14 +365,14 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
 ///
 /// # 契約
 /// - 拒む: [`run`] の拒む使い方は `Unsupported`
-/// - 後: [`run`] の `Op::First(First::Unit)` @test(sake::guests strgrid::the_default_host_matches_windows) @test(sake::guests strgrid_matches_japanese_windows)
+/// - 後: [`run`] の `Op::First(First::Alone)` @test(sake::guests strgrid::the_default_host_matches_windows) @test(sake::guests strgrid_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`run`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (u32, u32)) -> Result<Reply, End>)]
 fn str_str_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, wanted): (u32, u32)) -> Result<Reply, End> {
-    run(ctx, "StrStrA", Family::Ansi, Op::First(First::Unit), text, wanted)
+    run(ctx, "StrStrA", Family::Ansi, Op::First(First::Alone), text, wanted)
 }
 
 /// StrStrW (初めの部分文字列)。

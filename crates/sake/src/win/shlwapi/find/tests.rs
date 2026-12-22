@@ -57,8 +57,8 @@ fn cell(found: Found) -> char {
     }
 }
 
-/// golden `golden` の全ての行を、字に分ける `split` と設定 `locale` の規則と比べ、比べた行の数を返す。
-fn compare(golden: &str, sets: &[[u16; 4]], digits: usize, locale: CodePage, split: impl Fn(&[u16]) -> Vec<Piece>) -> usize {
+/// golden `golden` の全ての行を、字に分ける `split`・StrStr の比べ方 `exact`・設定 `locale` の規則と比べ、比べた行の数を返す。
+fn compare(golden: &str, sets: &[[u16; 4]], digits: usize, exact: First, locale: CodePage, split: impl Fn(&[u16]) -> Vec<Piece>) -> usize {
     let mut rows = 0usize;
     for line in golden.lines().filter(|line| line.starts_with('s') && line.contains('=')) {
         let (head, rest) = line.split_once('=').expect("= がある");
@@ -76,7 +76,7 @@ fn compare(golden: &str, sets: &[[u16; 4]], digits: usize, locale: CodePage, spl
                 .iter()
                 .map(|needle| {
                     cell(match name {
-                        "ss" => find_first(&pieces, needle, First::Unit, locale),
+                        "ss" => find_first(&pieces, needle, exact, locale),
                         "si" => find_first(&pieces, needle, First::Class, locale),
                         "rN" => find_last(&pieces, None, needle, locale),
                         _ => find_last(&pieces, Some(name[1..].parse().expect("終わりの位置")), needle, locale),
@@ -105,13 +105,13 @@ fn bytes(code_page: CodePage) -> impl Fn(&[u16]) -> Vec<Piece> {
 #[test]
 fn the_rules_match_the_windows_grids() {
     let wide = include_str!("../../../../../../guest/strgridw.golden");
-    assert_eq!(compare(wide, &WIDE_SETS, 4, CodePage::Western, pieces_of_units), 341 * 6);
+    assert_eq!(compare(wide, &WIDE_SETS, 4, First::Unit, CodePage::Western, pieces_of_units), 341 * 6);
     let wide_japanese = include_str!("../../../../../../guest/strgridw.ja-golden");
-    assert_eq!(compare(wide_japanese, &WIDE_SETS, 4, CodePage::Japanese, pieces_of_units), 341 * 6);
+    assert_eq!(compare(wide_japanese, &WIDE_SETS, 4, First::Unit, CodePage::Japanese, pieces_of_units), 341 * 6);
     let western = include_str!("../../../../../../guest/strgrid.golden");
-    assert_eq!(compare(western, &ANSI_SETS, 2, CodePage::Western, bytes(CodePage::Western)), 341 * 3);
+    assert_eq!(compare(western, &ANSI_SETS, 2, First::Alone, CodePage::Western, bytes(CodePage::Western)), 341 * 3);
     let japanese = include_str!("../../../../../../guest/strgrid.ja-golden");
-    assert_eq!(compare(japanese, &ANSI_SETS, 2, CodePage::Japanese, bytes(CodePage::Japanese)), 341 * 3);
+    assert_eq!(compare(japanese, &ANSI_SETS, 2, First::Alone, CodePage::Japanese, bytes(CodePage::Japanese)), 341 * 3);
 }
 
 /// 仲間の出力 `text` の、`unit` の仲間 (無い単位は自分)。

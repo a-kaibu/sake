@@ -1,7 +1,8 @@
 //! 部分文字列を探す関数の規則 (ゲストのメモリに触れない純な関数)。
 //!
 //! どの関数も、並べ方 (CompareString) で同じ列かを見る。StrStr は大小を区別し、StrStrI・StrRStrI は区別しない
-//! (NORM_IGNORECASE)。Windows 実機で測った決まり:
+//! (NORM_IGNORECASE)。StrStrA だけは列でなく一字ずつを単独で比べるので、`\u{AD}` は `\u{AD}` か列の終わりとだけ同じになる。
+//! Windows 実機で測った決まり:
 //! - 字は [`Letter`] の値で決まる: 同じとみなす仲間 (大小を区別しない表は guest/strfold0.c から strfold7.c が全ての単位を総当たりで、
 //!   区別する表は guest/strsame.c が測った)、字の働き ([`Weight`]、guest/strkind.c)、印の組 ([`MarkGroup`]) と前の字の種類
 //!   ([`Before`]、guest/strmark.c・strmarkc.c)。日本語版と英語版で違うので、表は設定ごとに持つ。
@@ -85,10 +86,12 @@ pub(crate) enum Previous {
     Marked,
 }
 
-/// 初めの字の選び方。
+/// 初めの字の選び方と、続く字の比べ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum First {
-    /// 単位が同じ (StrStr)。
+    /// 単位が同じ所で、続く字を一字ずつ単独で比べる (StrStrA)。
+    Alone,
+    /// 単位が同じ (StrStrW)。
     Unit,
     /// 仲間が同じ (StrStrI・StrRStrI)。
     Class,
@@ -181,7 +184,7 @@ fn loose_at(letters: &[Letter], from: usize) -> bool {
 ///
 /// # 契約
 /// - 拒む: 測っていない組 (仲間の違う結合する字か広がる字、測っていない字か印の後の印) は `None`
-/// - 後: 平らな字どうしと、前の字の無い印は仲間で決まる。字の後の印は [`MarkGroup`] の決まり @kani(find_same_weight) @test(sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters)
+/// - 後: 平らな字どうしは仲間で決まる。前の字の無い印は、印とだけ同じ。字の後の印は [`MarkGroup`] の決まり @kani(find_same_weight) @test(sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters)
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Previous, Letter, Letter) -> Option<bool>)]
@@ -197,7 +200,7 @@ pub(crate) fn same(previous: Previous, a: Letter, b: Letter) -> Option<bool> {
         (Weight::Plain | Weight::Ignored, Weight::Plain | Weight::Ignored) => return Some(false),
     };
     let kind = match previous {
-        Previous::Start => return Some(a.class == b.class),
+        Previous::Start => return Some(matches!(other.weight, Weight::Mark(_))),
         Previous::Marked | Previous::Letter(Before::Unmeasured) => return None,
         Previous::Letter(kind) => kind,
     };
@@ -217,8 +220,9 @@ pub(crate) fn same(previous: Previous, a: Letter, b: Letter) -> Option<bool> {
 #[flux_rs::spec(fn(Previous, Letter, Letter) -> Previous)]
 pub(crate) fn after(previous: Previous, a: Letter, b: Letter) -> Previous {
     match (a.weight, b.weight) {
-        (Weight::Mark(_), _) | (_, Weight::Mark(_)) => match previous {
+        (Weight::Mark(mark), _) | (_, Weight::Mark(mark)) => match previous {
             Previous::Start => Previous::Start,
+            Previous::Letter(Before::Base(..)) if mark.copies() => previous,
             Previous::Letter(..) | Previous::Marked => Previous::Marked,
         },
         (Weight::Plain, Weight::Plain) if a.before == b.before => Previous::Letter(a.before),
@@ -226,22 +230,58 @@ pub(crate) fn after(previous: Previous, a: Letter, b: Letter) -> Previous {
     }
 }
 
+/// 単独で比べた二つの字 `a`・`b` が同じか。
+///
+/// # 契約
+/// - 後: 前に字の無い [`same`] の答えで、結合する字と広がる字も仲間で決まる @kani(find_same_weight)
+///
+/// 篩型で絞らない: 字はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Letter, Letter) -> bool)]
+pub(crate) fn same_alone(a: Letter, b: Letter) -> bool {
+    same(Previous::Start, a, b).unwrap_or(a.class == b.class)
+}
+
+/// 列 `text` の初めが、一字ずつ単独で比べて `wanted` と同じか (StrStrA)。
+///
+/// `text` の終わりの 0 は無視される字と同じなので、`wanted` のその所が無視される字なら、そこで終わって同じになる
+/// (guest/strgrid.golden の `%aa` と `%aa%ada`)。
+///
+/// # 契約
+/// - 後: 全ての字が [`same_alone`] で同じか、`text` の終わりまで同じで `wanted` の次の字が無視されるなら真 @kani(find_equal_one) @kani(find_equal_two) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
+///
+/// 篩型で絞らない: 列はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[Letter], &[Letter]) -> bool)]
+fn begins_alone(text: &[Letter], wanted: &[Letter]) -> bool {
+    let mut at = 0usize;
+    while let Some(&sought) = wanted.get(at) {
+        let Some(&letter) = text.get(at) else { return sought.weight == Weight::Ignored };
+        if !same_alone(letter, sought) {
+            return false;
+        }
+        at = at.saturating_add(1);
+    }
+    true
+}
+
 /// 列 `text` の初めの `wanted` と同じ数の字が、`wanted` と同じか (`text` が短ければ終わりまで)。
 ///
 /// # 契約
 /// - 拒む: 答えが測っていない重みで決まるなら `None`
-/// - 後: 初めの字が `first` の選び方で違えば偽。他は、無視される字を除いた列が [`same`] で一字ずつ同じで長さも同じなら真。どちらかが空なら真 @kani(find_equal_one) @kani(find_equal_two) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
+/// - 後: 初めの字が `first` の選び方で違えば偽。[`First::Alone`] は [`begins_alone`]。他は、無視される字を除いた列が [`same`] で一字ずつ同じで長さも同じなら真。どちらかが空なら真 @kani(find_equal_one) @kani(find_equal_two) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[Letter], &[Letter], First) -> Option<bool>)]
 pub(crate) fn begins(text: &[Letter], wanted: &[Letter], first: First) -> Option<bool> {
     let (Some(head), Some(sought)) = (text.first(), wanted.first()) else { return Some(true) };
     let candidate = match first {
-        First::Unit => head.unit == sought.unit,
+        First::Alone | First::Unit => head.unit == sought.unit,
         First::Class => head.class == sought.class,
     };
     if !candidate {
         return Some(false);
+    }
+    if first == First::Alone {
+        return Some(begins_alone(text, wanted));
     }
     let window = text.get(..wanted.len()).unwrap_or(text);
     let (mut at, mut to) = (0usize, 0usize);
