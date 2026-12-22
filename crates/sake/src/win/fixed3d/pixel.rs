@@ -247,6 +247,8 @@ pub(in crate::win) struct Output {
     pub(in crate::win) blend: Option<Blend>,
     /// 書く段 (D3DRS_COLORWRITEENABLE)。
     pub(in crate::win) lanes: u32,
+    /// ビューポートの手前と奥の奥行。書く深度をこの間で止める。
+    pub(in crate::win) range: [f32; 2],
 }
 
 /// 描く先。
@@ -359,10 +361,11 @@ impl Output {
         let bytes = target.format.bytes();
         let start = row.saturating_mul(target.pitch).saturating_add(column.saturating_mul(bytes));
         let Some(pixel) = target.pixels.get_mut(start..start.saturating_add(bytes)) else { return };
+        let [near, far] = self.range;
         let mut tested = || {
             let Some(depths) = target.depths.as_mut() else { return true };
             let stored = depths.pixels.get_mut(row.saturating_mul(depths.pitch).saturating_add(column));
-            stored.is_some_and(|stored| self.passes(stored, depths.grain.depth(input.depth())))
+            stored.is_some_and(|stored| self.passes(stored, depths.grain.depth(input.depth().max(near).min(far))))
         };
         // アルファの試験が無ければ、隠れた画素の色は求めない。
         let made = if let Some(test) = self.alpha {

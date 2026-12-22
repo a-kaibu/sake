@@ -300,13 +300,23 @@ impl<'a> Stage<'a> {
         Some(Stage { color: Combine::of(color.0, color.1)?, alpha: Combine::of(alpha.0, alpha.1)?, texture, coordinates, bump, luminance })
     }
 
+    /// 次の段のテクスチャを掛けるか (PREMODULATE)。
+    ///
+    /// # 契約
+    /// - 後: 色かアルファの演算が PREMODULATE なら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    fn premodulates(&self) -> bool {
+        let ahead = Operation::First { ahead: true };
+        self.color.operation == ahead || self.alpha.operation == ahead
+    }
+
     /// 段を使うか。
     ///
     /// # 契約
     /// - 後: 色の演算が DISABLE でなければ真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self) -> bool)]
     fn is_on(&self) -> bool {
-        self.color.operation != Operation::Disable
+        self.color.operation != Operation::Disable && (self.texture.is_some() || !self.color.uses(Source::Texture))
     }
 
     /// 演算がテクスチャを読むか。
@@ -446,8 +456,7 @@ impl<'a> Chain<'a> {
         let mut steps: Vec<Step<'a>> = Vec::new();
         let mut moved = None;
         for (index, stage) in stages.iter().enumerate() {
-            // 色の引数がテクスチャの段にテクスチャが無ければ、DISABLE と同じく手順を終える。
-            if !stage.is_on() || (stage.texture.is_none() && stage.color.uses(Source::Texture)) {
+            if !stage.is_on() {
                 break;
             }
             let next = stages.get(index.saturating_add(1)).filter(|next| next.is_on());
@@ -462,13 +471,16 @@ impl<'a> Chain<'a> {
                     Work::Repeat
                 }
                 (false, next) => {
-                    let ahead = [stage.color, stage.alpha].iter().any(|combine| combine.operation == Operation::First { ahead: true });
-                    let ahead = next.filter(|_| ahead).and_then(|next| next.texture.as_ref()).map(|texture| (index.saturating_add(1), texture));
+                    let ahead = next.filter(|_| stage.premodulates()).and_then(|next| next.texture.as_ref()).map(|texture| (index.saturating_add(1), texture));
                     Work::Combine { opacity: stage.opacity(index), ahead }
                 }
             };
             steps.push(Step { index, stage, moved, sampled: stage.uses_texture() || matches!(work, Work::Move), work });
             moved = bump.then_some(stage);
+            // 次の段のテクスチャを掛ける段の次にテクスチャが無ければ、次の段からは使わない。
+            if stage.premodulates() && next.is_some_and(|next| next.texture.is_none()) {
+                break;
+            }
         }
         Chain { steps, shines, factor }
     }
