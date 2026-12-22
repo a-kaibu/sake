@@ -632,6 +632,7 @@ sake-lint flux_ice::chains::tests::shapes_flux_accepts_are_left_alone
 sake-lint flux_ice::copies::tests::only_the_shapes_flux_stops_on_are_reported
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
 sake-lint flux_ice::joins::tests::joins_that_stop_flux_are_found
+sake-lint flux_ice::kept::tests::a_pair_kept_only_the_first_time_is_found
 sake-lint flux_ice::lending::tests::only_a_read_in_a_lending_call_before_a_write_is_found
 sake-lint flux_ice::loops::tests::an_all_inside_the_filter_is_not_found
 sake-lint flux_ice::loops::tests::only_a_refill_inside_a_fallible_range_is_found
@@ -1283,6 +1284,7 @@ sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports a_shortened_export_list_is_refused
 sake::exports every_table_function_is_exported_by_windows
 sake::exportsav avrt_is_listed_with_its_declared_names
+sake::exportsd3d12 only_d3d12_is_listed_with_its_declared_names
 sake::exportsd3d8 only_d3d8_is_listed_with_its_declared_names
 sake::exportsd3dc only_d3dcompiler_47_is_listed_with_its_declared_names
 sake::exportsd3dx only_d3dx9_35_is_listed_with_its_declared_names
@@ -1633,6 +1635,12 @@ sake::guests d3d11use::any_working_host_matches_windows
 sake::guests d3d11use::the_default_host_matches_windows
 sake::guests d3d11views::any_working_host_matches_windows
 sake::guests d3d11views::the_default_host_matches_windows
+sake::guests d3d12back::any_working_host_matches_windows
+sake::guests d3d12back::the_default_host_matches_windows
+sake::guests d3d12dev::any_working_host_matches_windows
+sake::guests d3d12dev::the_default_host_matches_windows
+sake::guests d3d12root::any_working_host_matches_windows
+sake::guests d3d12root::the_default_host_matches_windows
 sake::guests d3d7atest::any_working_host_matches_windows
 sake::guests d3d7atest::the_default_host_matches_windows
 sake::guests d3d7blend::any_working_host_matches_windows
@@ -2494,8 +2502,14 @@ sake::guests loadaudio::any_working_host_matches_windows
 sake::guests loadaudio::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
+sake::guests loadd12set::any_working_host_matches_windows
+sake::guests loadd12set::the_default_host_matches_windows
 sake::guests loadd2d::any_working_host_matches_windows
 sake::guests loadd2d::the_default_host_matches_windows
+sake::guests loadd3d12::any_working_host_matches_windows
+sake::guests loadd3d12::the_default_host_matches_windows
+sake::guests loadd3d12u::any_working_host_matches_windows
+sake::guests loadd3d12u::the_default_host_matches_windows
 sake::guests loadd3dc::any_working_host_matches_windows
 sake::guests loadd3dc::the_default_host_matches_windows
 sake::guests loaddmo::any_working_host_matches_windows

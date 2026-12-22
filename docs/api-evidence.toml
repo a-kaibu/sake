@@ -1956,6 +1956,114 @@ kani = "d3d11_viewports"
 domain = "範囲の六つの単精度の値の全て"
 
 [[check]]
+apis = ["d3d12!D3D12CreateDevice"]
+clauses = []
+kani = "d3d12_levels_are_the_six"
+domain = "全ての水準の成否と失敗の値。装置の数と最後のエラーは guest/d3d12dev.c の縦断試験"
+
+[[check]]
+apis = ["d3d12!D3D12CreateRootSignatureDeserializer", "d3d12!D3D12CreateVersionedRootSignatureDeserializer"]
+clauses = []
+kani = "d3d12_descriptors_round_trip"
+domain = "全ての記述子の種類の番号"
+
+[[check]]
+apis = ["d3d12!D3D12CreateRootSignatureDeserializer", "d3d12!D3D12CreateVersionedRootSignatureDeserializer"]
+clauses = []
+kani = "d3d12_sampler_words_round_trip"
+domain = "サンプラーの全ての語と欄の写し"
+
+[[check]]
+apis = ["d3d12!D3D12EnableExperimentalFeatures"]
+clauses = []
+kani = "d3d12_one_feature_is_enableable"
+domain = "任意の IID"
+
+[[check]]
+apis = ["d3d12!D3D12GetDebugInterface"]
+clauses = []
+kani = "d3d12_debug_kinds_answer"
+domain = "任意の IID"
+
+[[check]]
+apis = ["d3d12!D3D12GetInterface"]
+clauses = []
+kani = "d3d12_classes_make_their_kinds"
+domain = "任意の二つのクラス"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeRootSignature", "d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_filters_are_the_thirty_six"
+domain = "全てのフィルターの検査の結果"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeRootSignature", "d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_overlap_is_symmetric"
+domain = "二つの登録の範囲の重なり"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeRootSignature", "d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_ranges_stay_in_the_registers"
+domain = "表の中の範囲一つの登録と次の位置"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeRootSignature", "d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_root_flags_follow_the_masks"
+domain = "全ての根の旗の検査の結果"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeRootSignature", "d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "dxbc_parts_stand_where_the_header_says"
+domain = "二つの部分の入れ物の前書きと並び。計算値は guest/d3d12root.c の縦断試験"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeVersionedRootSignature", "d3d12!ID3D12VersionedRootSignatureDeserializer::GetRootSignatureDescAtVersion"]
+clauses = []
+kani = "d3d12_versions_round_trip"
+domain = "全ての版の番号"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_descriptor_flags_take_one_data_flag"
+domain = "全ての記述子の旗の検査の結果"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_range_flags_follow_the_kind"
+domain = "全ての種類と範囲の旗の検査の結果"
+
+[[check]]
+apis = ["d3d12!ID3D12Device::GetDescriptorHandleIncrementSize"]
+clauses = []
+kani = "d3d12_increments_are_the_four"
+domain = "全ての種類の間隔"
+
+[[check]]
+apis = ["d3d12!ID3D12Device::GetNodeCount", "d3d12!ID3D12Device::GetDeviceRemovedReason", "d3d12!ID3D12Device::GetDescriptorHandleIncrementSize"]
+clauses = []
+kani = "d3d12_only_the_device_has_device_methods"
+domain = "8 種類"
+
+[[check]]
+apis = ["d3d12!ID3D12Object::QueryInterface", "d3d12!D3D12GetInterface", "d3d12!D3D12CreateDevice"]
+clauses = []
+kani = "d3d12_interfaces_answer_with_a_face"
+domain = "8 種類と任意の IID"
+
+[[check]]
+apis = ["d3d12!ID3D12RootSignatureDeserializer::GetRootSignatureDesc", "d3d12!ID3D12VersionedRootSignatureDeserializer::GetRootSignatureDescAtVersion", "d3d12!ID3D12VersionedRootSignatureDeserializer::GetUnconvertedRootSignatureDesc"]
+clauses = []
+kani = "d3d12_places_follow_the_version"
+domain = "任意の三つの番地・塊の版・頼む版"
+
+[[check]]
 apis = ["d3d9!Direct3DCreate9"]
 clauses = []
 kani = "d3d9_versions"
@@ -2496,7 +2604,7 @@ kani = "dinput_version"
 domain = "二つの世代と任意の 32 ビットの版"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dcompiler!ID3DBlob::AddRef", "d3dcompiler!ID3DBlob::QueryInterface", "d3dcompiler!ID3D11ShaderReflection::AddRef"]
+apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dcompiler!ID3DBlob::AddRef", "d3dcompiler!ID3DBlob::QueryInterface", "d3dcompiler!ID3D11ShaderReflection::AddRef", "d3d12!ID3D12Object::AddRef"]
 clauses = []
 kani = "ole_reference_added"
 domain = "参照の数の全ての u32"
@@ -2514,7 +2622,7 @@ kani = "dinput_wanted_faces"
 domain = "GUID の全ての 16 バイトと四つの種類"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dcompiler!ID3DBlob::Release", "d3dcompiler!ID3D11ShaderReflection::Release"]
+apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dcompiler!ID3DBlob::Release", "d3d12!ID3D12Object::Release", "d3dcompiler!ID3D11ShaderReflection::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"

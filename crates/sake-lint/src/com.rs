@@ -11,6 +11,8 @@ use crate::{Repo, Report};
 pub(crate) const VTABLES_RS: &str = "crates/sake/src/win/ddraw/vtables.rs";
 /// インターフェイスの一覧。
 pub(crate) const COM_RS: &str = "crates/sake/src/win/ole32/com.rs";
+/// 互換層。
+const WIN_DIR: &str = "crates/sake/src/win/";
 /// ゲストのヘッダ。
 pub(crate) const DDRAW_H: &str = "guest/ddraw.h";
 /// Direct3D 8 の仮想関数の表。
@@ -132,6 +134,24 @@ pub(crate) fn com_vtables(repo: &Repo, report: &mut Report) {
     for (files, path, header) in PAIRS {
         pair(repo, report, files, path, header);
     }
+    listed_everywhere(repo, report);
+}
+
+/// ヘッダと組にしない DLL も含めて、互換層のどのファイルの表も一覧にある。一覧に無い表のオブジェクトは、作る時に初めて止まる
+/// (PR #280 で main を取り込んだときに、Direct3D 12 の 12 個の表が一覧から落ちた)。
+fn listed_everywhere(repo: &Repo, report: &mut Report) {
+    let listed = repo.text(COM_RS);
+    for (path, text) in repo.under(WIN_DIR, ".rs") {
+        for (at, line) in text.lines().enumerate() {
+            if let Some((left, kind)) = line.split_once(": ")
+                && let Some((_, item)) = left.split_once("static ")
+                && kind.starts_with("Interface = ")
+                && !listed.contains(&format!("::{item},"))
+            {
+                report.add(path, at.saturating_add(1), format!("{item} が com.rs の INTERFACES に無い"));
+            }
+        }
+    }
 }
 
 /// 一つの表とヘッダの組を確かめる。
@@ -238,7 +258,7 @@ fn exchanged(text: &str, first: &str, second: &str) -> String {
 
 pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
     id: "com-vtables", kind: crate::Kind::Ledger,
-    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/d3d8.h・guest/d3d9.h・guest/dxgi.h・guest/d3d11.h・guest/wmi.h・guest/wasapi.h・guest/d2d.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
+    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/d3d8.h・guest/d3d9.h・guest/dxgi.h・guest/d3d11.h・guest/wmi.h・guest/wasapi.h・guest/d2d.h) と同じ並びで、行の名前は表のインターフェイスのもので、互換層のどの表も com.rs の一覧にある",
     check: com_vtables,
     breaks: &[
         swapped,
@@ -269,5 +289,6 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         }),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,\n", "", 1)),
         |repo| repo.edit(D2D_H, |text| text.replacen("    SINK_END_FIGURE,\n", "", 1)),
+        |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d12::vtables::ID3D12DEVICE,\n", "", 1)),
     ],
 };
