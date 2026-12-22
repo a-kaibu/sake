@@ -32,6 +32,17 @@ pub static APIS: [Api; 9] = [
 
 /// 米国の配列の HKL。
 const HKL_US: u32 = 0x0409_0409;
+
+/// 入力の言語 (配列の下の語)。クリップボードの CF_LOCALE に入る。
+///
+/// # 契約
+/// - 後: 米国の英語 0x0409 @test(sake::guests clipboard2::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値は一つだけ
+#[flux_rs::spec(fn() -> u32)]
+pub(in crate::win::user32) const fn language() -> u32 {
+    HKL_US & 0xFFFF
+}
 /// 米国の配列の名前 (0 で終わる)。
 const NAME_US: &[u8; 9] = b"00000409\0";
 /// LoadKeyboardLayoutA の扱う印 (KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL)。

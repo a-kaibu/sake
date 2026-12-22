@@ -177,6 +177,7 @@ fn collected_default(repo: &mut Repo) {
 
 pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
+    borrowed_closure,
     borrowed_loop,
     chains::coloured,
     chains::combined,
@@ -236,6 +237,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     rest_middle,
     rest_while_let,
     restore_read,
+    returned_filter,
     self_field_call,
     sliced,
     split_filter,
@@ -323,4 +325,14 @@ fn variant_write(repo: &mut Repo) {
 /// 自己試験: MM の集まりの番号を、範囲の filter の繰り返しで返す。
 fn ranged_filter(repo: &mut Repo) {
     repo.edit("crates/sake-wasm/src/tier/mmx.rs", |text| format!("{text}\nfn broken(set: u8) -> impl Iterator<Item = u8> {{ (0u8..8){}mm| set & bit(*mm) != 0) }}\n", ".filter(move |"));
+}
+
+/// 自己試験: 写像の裏の道筋を、引数の閉包を参照で渡して付け替える (PR #181 の flux の失敗)。
+fn borrowed_closure(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/mapping.rs", |text| format!("{text}\nfn broken(value: Option<u32>, change: impl Fn(u32) -> Option<u32>) -> Option<u32> {{\n    value{}change)\n}}\n", ".and_then(&"));
+}
+
+/// 自己試験: ファイルを裏にする写像を、外の道筋を持ち込む閉包の filter で返す (PR #181 の flux の失敗)。
+fn returned_filter(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/mapping.rs", |text| format!("{text}\nfn broken(all: &BTreeMap<u32, u32>, least: u32) -> impl Iterator<Item = &u32> {{\n    all.values(){}value| **value >= least)\n}}\n", ".filter(move |"));
 }
