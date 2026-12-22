@@ -574,6 +574,30 @@ kani = "d3dx_written_registers"
 domain = "任意の登録と印への三つの書き込み"
 
 [[check]]
+apis = ["d3dx9!D3DXColorAdjustContrast", "d3dx9!D3DXColorAdjustSaturation", "d3dx9!D3DXMatrixAffineTransformation2D", "d3dx9!D3DXMatrixDeterminant", "d3dx9!D3DXMatrixInverse", "d3dx9!D3DXMatrixLookAtLH", "d3dx9!D3DXMatrixLookAtRH", "d3dx9!D3DXMatrixMultiply", "d3dx9!D3DXMatrixMultiplyTranspose", "d3dx9!D3DXMatrixOrthoLH", "d3dx9!D3DXMatrixOrthoOffCenterLH", "d3dx9!D3DXMatrixOrthoOffCenterRH", "d3dx9!D3DXMatrixOrthoRH", "d3dx9!D3DXMatrixPerspectiveFovLH", "d3dx9!D3DXMatrixPerspectiveFovRH", "d3dx9!D3DXMatrixPerspectiveLH", "d3dx9!D3DXMatrixPerspectiveOffCenterLH", "d3dx9!D3DXMatrixPerspectiveOffCenterRH", "d3dx9!D3DXMatrixPerspectiveRH", "d3dx9!D3DXMatrixRotationAxis", "d3dx9!D3DXMatrixRotationQuaternion", "d3dx9!D3DXMatrixRotationX", "d3dx9!D3DXMatrixRotationY", "d3dx9!D3DXMatrixRotationYawPitchRoll", "d3dx9!D3DXMatrixRotationZ", "d3dx9!D3DXMatrixScaling", "d3dx9!D3DXMatrixTransformation2D", "d3dx9!D3DXMatrixTranslation", "d3dx9!D3DXMatrixTranspose", "d3dx9!D3DXPlaneFromPointNormal", "d3dx9!D3DXPlaneFromPoints", "d3dx9!D3DXPlaneIntersectLine", "d3dx9!D3DXPlaneNormalize", "d3dx9!D3DXPlaneTransform", "d3dx9!D3DXPlaneTransformArray", "d3dx9!D3DXQuaternionInverse", "d3dx9!D3DXQuaternionMultiply", "d3dx9!D3DXQuaternionNormalize", "d3dx9!D3DXQuaternionRotationAxis", "d3dx9!D3DXQuaternionRotationYawPitchRoll", "d3dx9!D3DXVec2Normalize", "d3dx9!D3DXVec2Transform", "d3dx9!D3DXVec2TransformArray", "d3dx9!D3DXVec2TransformCoord", "d3dx9!D3DXVec2TransformCoordArray", "d3dx9!D3DXVec2TransformNormal", "d3dx9!D3DXVec2TransformNormalArray", "d3dx9!D3DXVec3Normalize", "d3dx9!D3DXVec3Project", "d3dx9!D3DXVec3Transform", "d3dx9!D3DXVec3TransformArray", "d3dx9!D3DXVec3TransformCoord", "d3dx9!D3DXVec3TransformCoordArray", "d3dx9!D3DXVec3TransformNormal", "d3dx9!D3DXVec3TransformNormalArray", "d3dx9!D3DXVec3Unproject", "d3dx9!D3DXVec4Normalize", "d3dx9!D3DXVec4Transform", "d3dx9!D3DXVec4TransformArray"]
+clauses = []
+kani = "d3dx_raised_joins"
+domain = "任意の二つの旗の組"
+
+[[check]]
+apis = ["d3dx9!D3DXMatrixInverse", "d3dx9!D3DXMatrixMultiplyTranspose", "d3dx9!D3DXMatrixTranspose"]
+clauses = []
+kani = "d3dx_lanes"
+domain = "任意の 16 語の行列"
+
+[[check]]
+apis = ["d3dx9!D3DXPlaneTransformArray", "d3dx9!D3DXVec2TransformArray", "d3dx9!D3DXVec2TransformCoordArray", "d3dx9!D3DXVec2TransformNormalArray", "d3dx9!D3DXVec3TransformArray", "d3dx9!D3DXVec3TransformCoordArray", "d3dx9!D3DXVec3TransformNormalArray", "d3dx9!D3DXVec4TransformArray"]
+clauses = []
+kani = "d3dx_bulk_elements"
+domain = "任意の個数と番地"
+
+[[check]]
+apis = ["d3dx9!D3DXQuaternionInverse", "d3dx9!D3DXQuaternionMultiply", "d3dx9!D3DXQuaternionRotationYawPitchRoll"]
+clauses = []
+kani = "d3dx_signs"
+domain = "任意の単精度のビットと旗"
+
+[[check]]
 apis = ["d3dx9!ID3DXBuffer::GetBufferPointer", "d3dx9!ID3DXBuffer::GetBufferSize"]
 clauses = []
 kani = "d3dx_blob_answers"
