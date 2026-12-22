@@ -13,6 +13,8 @@ pub enum Signal {
     IllegalInstruction,
     /// ブレークポイントか単一ステップ。
     Trap,
+    /// 揃っていない番地 (Arm64)。
+    Bus,
     /// 計算の例外 (整数の割り算、x87、SSE)。
     FloatingPoint,
     /// 触れられない番地か、許されない命令。
@@ -25,9 +27,23 @@ pub enum Unsupported {
     /// 参照実行器が扱わない命令。
     Instruction {
         /// 命令のアドレス。
-        eip: u32,
+        pc: u64,
         /// 命令の先頭から読めたバイト列。
         bytes: Vec<u8>,
+    },
+    /// 番地の全てを同じに読み書きできないセグメントを、セグメントレジスタへ読み込んだ。
+    Segment {
+        /// 命令のアドレス。
+        pc: u64,
+        /// セレクタ。
+        selector: u16,
+    },
+    /// 命令の失敗を、ゲストの関数が処理する。
+    Handler {
+        /// 命令のアドレス。
+        pc: u64,
+        /// シグナル。
+        signal: Signal,
     },
     /// 実装していないシステムコール。値は番号。
     Call(u32),
@@ -55,6 +71,22 @@ pub enum Case {
     PipeMapping,
     /// 伸びるマッピングの端までの権限の変更 (`PROT_GROWSDOWN`・`PROT_GROWSUP`)。
     GrowingProtection,
+    /// 使っているセグメントを、番地の全てを同じに読み書きできないものへ替える (`set_thread_area`)。
+    PartialSegment,
+    /// パイプに届いている長さ・待たない読み書き・知らせと、端末の組に無い命令 (`ioctl`)。
+    PipeControl,
+    /// 起きるはずの無いことを限りなく待つか、届いたバイトを読まずに入力の終わりを待つ (`poll`)。
+    EndlessPoll,
+    /// 他のプロセスの資源の上限 (`prlimit64`)。
+    OtherProcess,
+    /// 資源の上限を替える (`prlimit64`)。
+    ChangeLimit,
+    /// 名前の読み書きでない命令 (`prctl`)。
+    ProcessControl,
+    /// 区間の番地を入れたまま、やり直せる区間を届ける (`rseq`)。
+    ActiveSection,
+    /// 使った CPU の時間か、他のプロセスか記述子の指す時計 (`clock_gettime`)。
+    OtherClock,
 }
 
 /// 実行の終わり方。

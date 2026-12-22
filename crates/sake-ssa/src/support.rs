@@ -50,6 +50,10 @@ pub enum Unlifted {
     Cpuid,
     /// RDTSC (時計は実行の統括が持つ)。
     Rdtsc,
+    /// CMPXCHG8B (8 バイトの読み書きと二つのレジスタの組は参照実行器が行う)。
+    CmpxchgPair,
+    /// セグメントレジスタの MOV (セレクタは参照実行器の状態、記述子の表は実行の統括が持つ)。
+    Segment,
 }
 }
 
@@ -116,7 +120,9 @@ pub const fn support(op: Op) -> Support {
                 Support::Stops(Unlifted::Mmx)
             }
         }
+        Op::CmpxchgPair { .. } => Support::Stops(Unlifted::CmpxchgPair),
         Op::Cpuid => Support::Stops(Unlifted::Cpuid),
         Op::Rdtsc => Support::Stops(Unlifted::Rdtsc),
+        Op::StoreSegment { .. } | Op::LoadSegment { .. } => Support::Stops(Unlifted::Segment),
     }
 }

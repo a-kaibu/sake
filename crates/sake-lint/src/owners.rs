@@ -180,7 +180,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(STAGES, |text| text.replacen("extent.take(inst.op)", "if crate::translate::ends_block(inst.op) { Reach::Last } else { Reach::Inside }", 1)),
         |repo| repo.edit(STAGES, |text| text.replacen("match step_decoded(cpu, bus, decoded) {", "match sake_cpu::exec::step(cpu, bus) {", 1)),
         |repo| repo.edit("crates/sake-wasm/src/dispatch/load.rs", |text| text.replacen("self.build(bus, next, gate, shape, meter)", "super::stages::lift(bus, next, gate, &crate::compiler::Compiler::default(), &mut self.stats, meter)", 1)),
-        |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("match self.build(bus, eip, gate, remembered, meter) {", "match lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.stats, meter) {", 1)),
+        |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("|| self.build(bus, eip, gate, remembered, meter)", "|| lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.stats, meter)", 1)),
         |repo| repo.edit("crates/sake-wasm/src/float.rs", |text| text.replacen("rounded.raised_under(control)", "rounded.raised", 1)),
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
         |repo| repo.edit("crates/sake/src/win/user32/msg.rs", |text| text.replacen("return super::imewnd::missing(ctx, hwnd, FALSE)", "return ctx.fail(crate::win::error::WinError::INVALID_WINDOW_HANDLE, FALSE)", 1)),

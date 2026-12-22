@@ -1,6 +1,6 @@
 //! 実行ファイルの解析。
 
-use super::{ElfError, Feature, Image, Malformed, Segment, StackMark, parse, protection};
+use super::{ElfError, Feature, Image, Malformed, Segment, StackMark, machine, parse, protection};
 use kome::Prot;
 use proptest::prelude::*;
 use crate::abi::Abi;
@@ -37,6 +37,21 @@ fn image(abi: Abi, headers: &[[u64; 6]], len: usize) -> Vec<u8> {
     let from = exe.len();
     exe.extend((from..len).map(|at| u8::try_from(at % 251).unwrap()));
     exe
+}
+
+#[test]
+fn the_machine_is_read_from_the_header() {
+    for abi in ABIS {
+        let exe = image(abi, &[], 0x200);
+        assert_eq!(machine(&exe), Some(abi));
+        // 印・クラス・並び・CPU のどれかが違えば、どちらでもない。
+        for at in [0, 3, 4, 5, 18, 19] {
+            let mut other = exe.clone();
+            other[at] ^= 0x40;
+            assert_eq!(machine(&other), None, "{abi:?} {at}");
+        }
+        assert_eq!(machine(&exe[..19]), None);
+    }
 }
 
 #[test]

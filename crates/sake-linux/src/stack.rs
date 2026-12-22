@@ -5,8 +5,7 @@
 
 use std::ffi::CStr;
 
-use kome::AddrWidth;
-use sake::guest::{le_bytes, len64};
+use sake::guest::len64;
 
 use crate::abi::Abi;
 use crate::elf::{Image, program_header_len};
@@ -35,8 +34,6 @@ pub struct Contents<'a> {
     pub environment: &'a [&'a CStr],
     /// 使う人。
     pub identity: Identity,
-    /// AT_RANDOM の指す 16 バイト。
-    pub random: [u8; 16],
 }
 
 /// 作ったスタック。
@@ -168,22 +165,7 @@ impl Down {
     }
 }
 
-/// `words` の、幅 `width` の語の並び。
-///
-/// # 契約
-/// - 拒む: 幅に収まらない語があれば `None`
-/// - 後: 下の桁から並べたバイト列 @test(sake-linux stack::tests::the_stack_reads_back_what_was_given)
-///
-/// 篩型で絞らない: 語はどの値でも (収まるかを確かめる)
-#[flux_rs::spec(fn(&[u64], AddrWidth) -> Option<Vec<u8>>)]
-fn encode(words: &[u64], width: AddrWidth) -> Option<Vec<u8>> {
-    match width {
-        AddrWidth::Bits32 => words.iter().map(|word| u32::try_from(*word).ok()).collect::<Option<Vec<u32>>>().map(|words| le_bytes(&words)),
-        AddrWidth::Bits64 => Some(le_bytes(words)),
-    }
-}
-
-/// `abi` のプロセスの、イメージ `image` の最初のスタック。`features` は CPU の機能の語 (AT_HWCAP。i386 では CPUID の番号 1 の EDX)。
+/// `abi` のプロセスの、イメージ `image` の最初のスタック。`features` は CPU の機能の語 (AT_HWCAP。i386 では CPUID の番号 1 の EDX)、`random` は AT_RANDOM の指す 16 バイト。
 ///
 /// # 契約
 /// - 拒む: 文字列が一つの上限か合計の上限を超えれば `None` @test(sake-linux stack::tests::too_long_arguments_are_refused)
@@ -191,9 +173,9 @@ fn encode(words: &[u64], width: AddrWidth) -> Option<Vec<u8>> {
 ///
 /// 篩型で絞らない: 番地はどの値でも (スタックの終わりから引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(Abi, &Image, Contents, u64) -> Option<Stack>)]
-pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64) -> Option<Stack> {
-    let Contents { path, arguments, environment, identity, random } = contents;
+#[flux_rs::spec(fn(Abi, &Image, Contents, u64, [u8; 16]) -> Option<Stack>)]
+pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64, random: [u8; 16]) -> Option<Stack> {
+    let Contents { path, arguments, environment, identity } = contents;
     let mut total = 0u64;
     for text in arguments.iter().chain(environment) {
         let len = text.to_bytes_with_nul().len();
@@ -247,7 +229,7 @@ pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64) -
     words.extend(environment_at);
     words.push(0);
     words.extend(arch.iter().chain(&common).flat_map(|(kind, value)| [u64::from(kind.number()), *value]));
-    let table = encode(&words, abi.width())?;
+    let table = abi.encode(&words);
     let pointer = down.at()?.checked_sub(len64(table.len()))? & !15;
     down.fill_to(pointer.checked_add(len64(table.len()))?);
     down.push(&table)?;
@@ -267,16 +249,13 @@ mod tests {
     }
 
     fn contents<'a>(arguments: &'a [&'a CStr], environment: &'a [&'a CStr]) -> Contents<'a> {
-        Contents { path: c"/bin/x", arguments, environment, identity: Identity { user: 1, group: 2, process: 3, parent: 4 }, random: [7; 16] }
+        Contents { path: c"/bin/x", arguments, environment, identity: Identity { user: 1, group: 2, process: 3, parent: 4 } }
     }
 
     /// `at` の語と、`at` の文字列を読む道具。
     fn word(abi: Abi, stack: &Stack, at: u64) -> u64 {
         let from = &stack.bytes[usize::try_from(at.strict_sub(stack.pointer)).unwrap()..];
-        match abi.width() {
-            AddrWidth::Bits32 => u64::from(u32::from_le_bytes(*from.first_chunk().unwrap())),
-            AddrWidth::Bits64 => u64::from_le_bytes(*from.first_chunk().unwrap()),
-        }
+        abi.decode(&from[..abi.word()])[0]
     }
 
     fn text(stack: &Stack, at: u64) -> &CStr {
@@ -290,7 +269,7 @@ mod tests {
             let (arguments, environment) = (own(&arguments), own(&environment));
             let arguments: Vec<&CStr> = arguments.iter().map(AsRef::as_ref).collect();
             let environment: Vec<&CStr> = environment.iter().map(AsRef::as_ref).collect();
-            let stack = initial(abi, &image(), contents(&arguments, &environment), 0x1234).unwrap();
+            let stack = initial(abi, &image(), contents(&arguments, &environment), 0x1234, [7; 16]).unwrap();
             prop_assert_eq!(stack.pointer % 16, 0);
             prop_assert_eq!(usize::try_from(abi.task_end().strict_sub(stack.pointer)).unwrap(), stack.bytes.len());
             let mut at = stack.pointer;
@@ -320,9 +299,9 @@ mod tests {
     fn too_long_arguments_are_refused() {
         let longest = std::ffi::CString::new(vec![b'a'; STRING_LIMIT - 1]).unwrap();
         let longer = std::ffi::CString::new(vec![b'a'; STRING_LIMIT]).unwrap();
-        assert!(initial(Abi::Arm64, &image(), contents(&[&longest], &[]), 0).is_some());
-        assert!(initial(Abi::Arm64, &image(), contents(&[&longer], &[]), 0).is_none());
-        assert!(initial(Abi::Arm64, &image(), contents(&vec![longest.as_c_str(); 15], &[]), 0).is_some());
-        assert!(initial(Abi::Arm64, &image(), contents(&vec![longest.as_c_str(); 16], &[]), 0).is_none());
+        assert!(initial(Abi::Arm64, &image(), contents(&[&longest], &[]), 0, [7; 16]).is_some());
+        assert!(initial(Abi::Arm64, &image(), contents(&[&longer], &[]), 0, [7; 16]).is_none());
+        assert!(initial(Abi::Arm64, &image(), contents(&vec![longest.as_c_str(); 15], &[]), 0, [7; 16]).is_some());
+        assert!(initial(Abi::Arm64, &image(), contents(&vec![longest.as_c_str(); 16], &[]), 0, [7; 16]).is_none());
     }
 }

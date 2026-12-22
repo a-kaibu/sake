@@ -2,6 +2,11 @@
 //! 区別する。
 //! (対応範囲の外の命令と、定義されていない命令の例外は別の止まり方である。) 値の意味は checks/x86-oracle が実機と比べて確かめる。
 
+/// CMPXCHG8B。
+#[cfg(test)]
+#[path = "exec/pair.rs"]
+mod pair;
+
 // 補助の関数も試験の一部として、試験に許した書き方 (unwrap・添字) を使う。
 #[cfg(test)]
 mod contract {
@@ -11,18 +16,18 @@ use sake_cpu::alu::DivideError;
 use sake_cpu::{Cpu, Flags, Reg};
 
 /// 0x1000 から 0x2FFF に読み書きできるメモリがあり、0x3000 から 0x3FFF は読み出しだけできる。
-struct Ram {
-    bytes: Vec<u8>,
+pub(super) struct Ram {
+    pub(super) bytes: Vec<u8>,
     stores: usize,
     fetches: usize,
 }
 
-const BASE: u32 = 0x1000;
-const READ_ONLY: u32 = 0x3000;
+pub(super) const BASE: u32 = 0x1000;
+pub(super) const READ_ONLY: u32 = 0x3000;
 const END: u32 = 0x4000;
 
 impl Ram {
-    fn new(code: &[u8]) -> Ram {
+    pub(super) fn new(code: &[u8]) -> Ram {
         let mut bytes = vec![0; usize::try_from(END - BASE).unwrap()];
         bytes[..code.len()].copy_from_slice(code);
         Ram { bytes, stores: 0, fetches: 0 }
@@ -45,7 +50,7 @@ impl Ram {
         Ok(start..start + len)
     }
 
-    fn u32_at(&self, addr: u32) -> u32 {
+    pub(super) fn u32_at(&self, addr: u32) -> u32 {
         let start = usize::try_from(addr - BASE).unwrap();
         u32::from_le_bytes(self.bytes[start..start + 4].try_into().unwrap())
     }
@@ -73,7 +78,7 @@ impl Bus for Ram {
     }
 }
 
-fn fresh() -> Cpu {
+pub(super) fn fresh() -> Cpu {
     let mut cpu = Cpu::new(BASE);
     cpu.set_reg(Reg::Esp, 0x2000);
     cpu
@@ -277,11 +282,11 @@ fn unsupported_and_undefined_instructions_are_different() {
     let mut ram = Ram::new(&[0x0F, 0x0B]);
     let mut cpu = fresh();
     assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::InvalidOpcode)));
-    // CMPXCHG8B は、この実行器の対応範囲に無い (CPUID も CX8 を名乗らない)。
-    let mut ram = Ram::new(&[0x0F, 0xC7, 0x0E]);
+    // RDRAND EAX は、この実行器の対応範囲に無い (CPUID も名乗らない)。
+    let mut ram = Ram::new(&[0x0F, 0xC7, 0xF0]);
     let mut cpu = fresh();
     let Err(Exit::Unsupported(unsupported)) = step(&mut cpu, &mut ram) else { panic!() };
-    assert_eq!((unsupported.eip, &unsupported.bytes[..3]), (BASE, &[0x0F, 0xC7, 0x0E][..]));
+    assert_eq!((unsupported.eip, &unsupported.bytes[..3]), (BASE, &[0x0F, 0xC7, 0xF0][..]));
     // hlt は利用者のコードには許されない。
     let mut ram = Ram::new(&[0xF4]);
     let mut cpu = fresh();
@@ -306,8 +311,8 @@ fn fetching_past_the_end_of_memory_faults_as_execute() {
     assert!(matches!(exit, Exit::Fault(MemFault { access: Access::Execute, .. })), "{exit:?}");
 }
 
-/// CPUID は実装した命令だけを機能として名乗る: 名乗る FPU (FLD1)・TSC (RDTSC)・CMOV (CMOVE)・MMX (EMMS)・SSE (MOVAPS) は
-/// 解読でき、名乗らない CX8 (CMPXCHG8B) は扱わない命令になる。番号 0 は最大の番号 1 と
+/// CPUID は実装した命令だけを機能として名乗る: 名乗る FPU (FLD1)・TSC (RDTSC)・CX8 (CMPXCHG8B)・CMOV (CMOVE)・
+/// MMX (EMMS)・SSE (MOVAPS) は解読できる。番号 0 は最大の番号 1 と
 /// 製造者の名前、範囲の外の番号は番号 1 と同じ表。
 #[test]
 fn cpuid_reports_only_the_implemented_features() {

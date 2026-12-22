@@ -175,18 +175,18 @@ process_globals = []
 
 [component.sake-cli]
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["flux-rs", "sake", "sake-bench", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof"]
+dependencies = ["flux-rs", "getrandom", "sake", "sake-bench", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/mac.rs", "src/main.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/linux/input.rs", "src/mac.rs", "src/main.rs", "tests/prof.rs"]
 io_paths = []
-real_time = []
+real_time = ["src/linux/input.rs"]
 thread_locals = []
 process_globals = ["src/main.rs"]
 executable = true
 
 [component.sake-linux]
-about = "Linux Personality: 静的リンクの i386 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-process"]
+about = "Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
+dependencies = ["flux-rs", "kome", "sake", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-process"]
 unsafe = false
 host_io = ["tests/native.rs"]
 io_paths = []

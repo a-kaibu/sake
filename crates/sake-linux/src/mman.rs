@@ -6,6 +6,7 @@
 use kome::{Access, Prot, Resource};
 use sake::guest::len64;
 use sake_guestmem::region::Region;
+use sake_cpu::alu::low32;
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Areas, Kind, highest_gap, lowest_gap};
 use sake_process::space::{PAGE_BYTES, Space, is_accessible, page_down, page_up, within_page};
@@ -289,13 +290,16 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `End`
-    /// - 後: 先頭から読めた長さ。スタックの下に触れたら伸ばして続ける @test(sort_orders_like_linux)
+    /// - 後: 先頭から読めた長さ。利用者の番地の終わりを越える範囲なら 0。スタックの下に触れたら伸ばして続ける @test(sort_orders_like_linux)
     /// - 変える: out, self
     /// - 失敗: 変えうる out, self — 前の部分を読んだ後で止まる
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &mut [u8]) -> Result<usize, End>)]
     pub(crate) fn copy_in(&mut self, at: u64, out: &mut [u8]) -> Result<usize, End> {
+        if !self.abi.reaches(at, len64(out.len())) {
+            return Ok(0);
+        }
         let mut done = 0usize;
         while done < out.len() {
             let Some(from) = at.checked_add(len64(done)) else { break };
@@ -315,13 +319,16 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `End`
-    /// - 後: 先頭から書けた長さ。スタックの下に触れたら伸ばして続ける @test(sort_orders_like_linux)
+    /// - 後: 先頭から書けた長さ。利用者の番地の終わりを越える範囲なら 0。スタックの下に触れたら伸ばして続ける @test(sort_orders_like_linux)
     /// - 変える: self
     /// - 失敗: 変えうる self — 前の部分を書いた後で止まる
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<usize, End>)]
     pub(crate) fn copy_out(&mut self, at: u64, data: &[u8]) -> Result<usize, End> {
+        if !self.abi.reaches(at, len64(data.len())) {
+            return Ok(0);
+        }
         let mut done = 0usize;
         while done < data.len() {
             let Some(to) = at.checked_add(len64(done)) else { break };
@@ -394,13 +401,14 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// # 契約
     /// - 拒む: `at` がページの境でないか知らない権限なら EINVAL、範囲に対応の無い所があれば ENOMEM、伸びる端までの変更なら扱わない使い方
-    /// - 後: 範囲の権限は `bits` のもの @test(memory_calls_match_linux)
+    /// - 後: 範囲の権限は `rights` のもの @test(memory_calls_match_linux)
     /// - 変える: self
     /// - 失敗: 変えうる self — 対応の無い所の前までは変わっている (Linux と同じ) @test(memory_calls_match_linux)
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, u32) -> Result<u64, Failure>)]
-    pub fn protect(&mut self, at: u64, len: u64, bits: u32) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<u64, Failure>)]
+    pub fn protect(&mut self, at: u64, len: u64, rights: u64) -> Result<u64, Failure> {
+        let bits = low32(rights);
         let growing = bits & (PROT_GROWSDOWN | PROT_GROWSUP);
         if growing == PROT_GROWSDOWN | PROT_GROWSUP {
             return Err(Errno::Invalid.into());
@@ -415,7 +423,7 @@ impl<R: Region> ProcessMemory<R> {
         // 長さをページへ切り上げると 64 ビットを溢れる範囲は、権限を見る前に断られる。
         let Some(end) = start.checked_add(page_up(len)).filter(|_| len <= page_down(u64::MAX)) else { return Err(Errno::NoMemory.into()) };
         let bits = bits & !growing;
-        if bits & !(PROT_READ | PROT_WRITE | PROT_EXEC | PROT_SEM) != 0 {
+        if u64::from(low32(rights)) != rights || bits & !(PROT_READ | PROT_WRITE | PROT_EXEC | PROT_SEM) != 0 {
             return Err(Errno::Invalid.into());
         }
         if growing != 0 {

@@ -286,6 +286,36 @@ fn segment(exe: &[u8], header: ProgramHeader, limit: u64) -> Result<Segment, Elf
     Ok(Segment { start, contents, zeroes: memory_end.saturating_sub(start.saturating_add(shown)), prot })
 }
 
+/// `abi` の、ELF のクラスと CPU の番号。
+///
+/// # 契約
+/// - 後: i386 は 32 ビットの 3、Arm64 は 64 ビットの 183 @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
+const fn identity(abi: Abi) -> (u8, u16) {
+    match abi {
+        Abi::I386 => (CLASS_32, EM_386),
+        Abi::Arm64 => (CLASS_64, EM_AARCH64),
+    }
+}
+
+/// 実行ファイル `exe` の種類。
+///
+/// # 契約
+/// - 拒む: ELF でないか、動かせる CPU のものでなければ `None` @test(sake-linux elf::tests::the_machine_is_read_from_the_header)
+/// - 後: ヘッダの名乗る種類
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (先頭だけ読む)
+#[must_use]
+#[flux_rs::spec(fn(&[u8]) -> Option<Abi>)]
+pub fn machine(exe: &[u8]) -> Option<Abi> {
+    if exe.get(..4) != Some(b"\x7FELF") || exe.get(5) != Some(&DATA_LITTLE) {
+        return None;
+    }
+    [Abi::I386, Abi::Arm64].into_iter().find(|abi| {
+        let (class, number) = identity(*abi);
+        exe.get(4) == Some(&class) && half(exe, 18) == Some(number)
+    })
+}
+
 /// `abi` の実行ファイル `exe` を読む。区画は、利用者の番地の終わりより前に置けるものだけを受け付ける。
 ///
 /// # 契約
@@ -299,13 +329,8 @@ pub fn parse(exe: &[u8], abi: Abi) -> Result<Image, ElfError> {
     if head.get(..4) != Some(b"\x7FELF") {
         return Err(Malformed::Magic.into());
     }
-    let (class, machine) = match abi {
-        Abi::I386 => (CLASS_32, EM_386),
-        Abi::Arm64 => (CLASS_64, EM_AARCH64),
-    };
     let kind = half(head, 16);
-    let native = head.get(4) == Some(&class) && head.get(5) == Some(&DATA_LITTLE) && half(head, 18) == Some(machine);
-    if !native || (kind != Some(ET_EXEC) && kind != Some(ET_DYN)) {
+    if machine(exe) != Some(abi) || (kind != Some(ET_EXEC) && kind != Some(ET_DYN)) {
         return Err(Malformed::Machine.into());
     }
     let width = abi.width();
