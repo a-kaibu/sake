@@ -3,6 +3,7 @@
 cases! {
     /// comctl32 の、扱わない使い方。
     Comctl32Case, Comctl32 {
+        FlatWithoutVersion6 = "コモンコントロール版 6 を求める manifest の無い実行ファイルの平らなスクロールバー",
         NullStream = "NULL の IStream からの ImageList_Read",
         NullSizeOut = "ImageList_GetIconSize の NULL の出力先",
         OtherListHead = "0x10FF・0x21・0x20 の他の印か、大きさか持てる数が 0 の画像の並びの見出し",

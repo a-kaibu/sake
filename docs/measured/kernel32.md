@@ -202,6 +202,14 @@
 - 手動・自動のイベントを非通知にして TRUE。既に非通知でも TRUE。最後のエラーは変えない (SetEvent も同じ)。
 - 閉じたハンドルと mutex のハンドルは FALSE と ERROR_INVALID_HANDLE。
 
+## SRW ロック・条件変数・一度だけの初期化 (guest/srwlock.golden・oncefatal.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- SRWLOCK の語は、空きが 0、排他が 1、共有が持つ数の 16 倍に 1 を足した値。排他を待つスレッドがある間、新しい共有は (TryAcquire も) 入れない。待つスレッドは並んだ順に入る。
+- ReleaseSRWLockExclusive は持ち方を確かめずに 1 を引く (空きは 0xFFFFFFFF、共有 1 つは 0x10)。例外は上がらない。ReleaseSRWLockShared は、空きなら STATUS_RESOURCE_NOT_OWNED (0xC0000264) の続けられない例外、排他の 1 なら 16 を引いて 0xFFFFFFF1。
+- SleepConditionVariableCS・SRW は、起こされれば TRUE で最後のエラーは 0、時間切れなら FALSE と ERROR_TIMEOUT。二度入ったクリティカルセクションは一度だけ抜ける。SRW の旗は 0 と 1 だけで、他は錠に触れずに ERROR_INVALID_PARAMETER。WakeConditionVariable は先に眠ったスレッドから起こす。
+- INIT_ONCE の語の下の 2 ビットは、0 が始めていない、1 が同期の途中、2 が終えた (残りが文脈)、3 が非同期の途中。InitOnceExecuteOnce の文脈の置き場が NULL なら、関数にも NULL が渡り、語の文脈は 0。関数が失敗すれば待っていたスレッドがやり直す。
+- InitOnceExecuteOnce が始められないか終えられないと、プロセスがその番号で終わる: 文脈の下の 2 ビットが立つと 0xC00000F1、語が非同期の途中だと 0xC00000F0、関数が語を途中でなくすと 0xC0000001。ベクタ化された例外のハンドラだけが、続けられない・引数一つ (スタックの中の、語の最後のバイトの番地) の記録を見る。SEH の連なりと処理されない例外のフィルタは呼ばれない。ハンドラが「続ける」を答えると、続ける時のハンドラの後で FALSE が返る。
+
 ## SetEndOfFile (guest/setend.golden、808、2026-12-20)
 
 - 長さを今の位置にする: 縮める (10 バイトを位置 4 で 4 に)、同じ長さ、伸ばす (位置 0x20 で 0x20 に、増えたバイトは 0) のどれも TRUE で、位置は動かさず、最後のエラーは変えない。
@@ -262,6 +270,13 @@
 - 他に読み込まれる DLL は実行ファイルの import の組で変わる (kernel32 と user32 だけの実行ファイルと、体験版 206195984562 と同じ advapi32・comctl32・comdlg32・gdi32・shell32・ole32 を import する実行ファイルでは、shlwapi・combase・shcore などの有無が違う)。
 - 体験版と同じ import でコモンコントロール版 6 の manifest を付けても同じ出力だった (manifest は要求する特権が無いと昇格を求められる、エラー 740)。
 - Windows の更新で 808 の kernel32.dll の export は関数 0x686 個になった (exports.golden を取った時は 0x680)。
+
+## system32 の msdmo・ksuser・ksproxy.ax・olepro32 (guest/loaddmo.golden・guest/exportsdm.golden、808、2026-12-21、体験版 b502)
+
+- どれも名前だけの LoadLibraryA で読め、GetModuleFileNameA は `C:\Windows\SYSTEM32\` に渡した名前の綴りをつないだ道。拡張子を省いた名前は `.dll` を足して探すので `Ksproxy` は ERROR_MOD_NOT_FOUND (在るのは `.ax`)。
+- 最後のエラー: Msdmo を初めて (数が 0 から) 読むと 2、Ksproxy.ax は 0、Ksuser と olepro32 は変えない。読み込み済みなら変えない。
+- FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは scripts/ci/windows-2025/loaddmo.diff に置く。
+- 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。
 
 ## ソートキー (sortkey.golden、日本語版は 808 の出力)
 

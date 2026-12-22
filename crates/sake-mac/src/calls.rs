@@ -3,6 +3,7 @@
 
 use sake::host::{Console, Stream};
 use sake_cpu::Flags;
+use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Shown, Status, Whence};
 use sake_guestmem::region::Region;
@@ -146,18 +147,6 @@ const fn int(value: u64) -> i32 {
     i32::from_le_bytes([a, b, c, d])
 }
 
-/// 引数の下の 32 ビット (C の unsigned int)。
-///
-/// # 契約
-/// - 後: 下の 32 ビットの値
-///
-/// 篩型で絞らない: 引数はどの値でも (上の 32 ビットは捨てる)
-#[flux_rs::spec(fn(u64) -> u32)]
-const fn word(value: u64) -> u32 {
-    let [a, b, c, d, ..] = value.to_le_bytes();
-    u32::from_le_bytes([a, b, c, d])
-}
-
 /// 引数の下の 16 ビット (権限)。
 ///
 /// # 契約
@@ -252,13 +241,13 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
     /// - 失敗: 変えうる cpu, self — 処理の途中で止まる @test(sake-mac::macos macos::unknown_calls_stop_with_their_number)
     pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
         let [mut a, mut b, mut c, mut d, e] = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8].map(|reg| cpu.reg(reg));
-        let asked = word(cpu.reg(Reg::Rax));
+        let asked = low32(cpu.reg(Reg::Rax));
         let mut number = asked & NUMBER;
         if asked.saturating_sub(number) != BSD {
             return Err(End::Unsupported(Unsupported::Call(asked)));
         }
         if number == INDIRECT {
-            number = word(a);
+            number = low32(a);
             [a, b, c, d] = [b, c, d, e];
         }
         if number == 1 {
@@ -293,7 +282,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             3 => self.read(int(a), b, c, None),
             4 => self.write(int(a), b, c, None),
             5 => {
-                let how = opening(word(b), mode(c))?;
+                let how = opening(low32(b), mode(c))?;
                 let path = self.text(a)?;
                 Ok(signed(self.files.open(Path::here(&path), how)?.into()))
             }
@@ -565,7 +554,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
                 Ok((flags.into(), 0))
             }
             // (カーネルは、変えられる旗を取り出す前に 1 を足す)
-            4 => Ok(self.files.set_status(fd, status(word(value).wrapping_add(1))).map(|()| DONE)?),
+            4 => Ok(self.files.set_status(fd, status(low32(value).wrapping_add(1))).map(|()| DONE)?),
             _ => match self.files.stat_open(fd)? {
                 Shown::Node(_) if command > COMMANDS => Err(Stop::Errno(NOT_TERMINAL)),
                 Shown::Pipe { .. } if command > COMMANDS => Err(Refusal::BadDescriptor.into()),

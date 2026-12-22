@@ -35,6 +35,9 @@
 //! import: 記憶 `env.state` (記憶 0、ブロックと同じ状態の記憶)、記憶 `env.guest` (記憶 1、ホストの記憶)、
 //! 表 `env.links` (表 0) と表 `env.blocks` (表 1、ホストが欄を足すたびに伸ばす)。export: `chain`・`flags`・`call`・`warm`。
 //! 表を import するのはこの module だけ (lint link-table-owner)。
+//!
+//! 64 ビットの番地のブロック ([`crate::wide`]) のつなぎの module ([`wide_module`]) は `chain(remaining: i64, pc: i64) -> code`
+//! だけを export する。欄と印の引き方は同じ形で、番地の幅と式の定数だけが違う ([`Key`])。
 
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
@@ -103,8 +106,8 @@ const CHAIN_TYPE: u32 = 0;
 const RUN_TYPE: u32 = 1;
 /// 引数: 残りの実行量 (i64)。
 const REMAINING: u32 = 0;
-/// 引数: 次の EIP (i32)。
-const EIP: u32 = 1;
+/// 引数: 次の番地 (32 ビットなら i32、64 ビットなら i64)。
+const PC: u32 = 1;
 /// 局所変数: 欄の番号 (i32)。
 const SLOT: u32 = 2;
 
@@ -235,17 +238,57 @@ fn call_body() -> Function {
     body
 }
 
-/// 積んだ欄の番号の印 (状態の記憶の LINK_TAGS から) が EIP と違うか。
+/// 64 ビットの番地のブロックが import する `chain` の型 (残りの実行量, 次の番地) -> 返る理由 ([`RESULTS`])。
+pub const WIDE_PARAMS: [ValType; 2] = [ValType::I64; 2];
+
+/// 番地の幅ごとに違う、欄と印の引き方。
+#[derive(Clone, Copy)]
+enum Key {
+    /// 32 ビット ([`abi::link_slot`]、印は 4 バイトずつ)。
+    Narrow,
+    /// 64 ビット ([`abi::Linked::slot`]、印は 8 バイトずつ)。
+    Wide,
+}
+
+/// 番地 PC の欄の番号を積む。
 ///
 /// # 契約
-/// - 後: 積んだ欄の番号を消費し、その欄の印が EIP と違えば 1、同じなら 0 を積む命令を書く @test(two_blocks_on_one_slot_both_stay_linked)
+/// - 後: 番地の型の [`abi::Linked::slot`] と同じ式の値を i32 で積む命令を書く @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(x64_runs_match_the_reference_at_every_budget)
 /// - 変える: body
-fn tag_differs(body: &mut Function) {
-    body.instruction(&Instruction::I32Const(2));
+fn slot_of(body: &mut Function, key: Key) {
+    body.instruction(&Instruction::LocalGet(PC));
+    match key {
+        Key::Narrow => {
+            body.instruction(&Instruction::I32Const(abi::LINK_HASH.cast_signed()));
+            body.instruction(&Instruction::I32Mul);
+            body.instruction(&Instruction::I32Const(abi::LINK_SHIFT.cast_signed()));
+            body.instruction(&Instruction::I32ShrU);
+        }
+        Key::Wide => {
+            body.instruction(&Instruction::I64Const(abi::WIDE_LINK_HASH.cast_signed()));
+            body.instruction(&Instruction::I64Mul);
+            body.instruction(&Instruction::I64Const(i64::from(abi::WIDE_LINK_SHIFT)));
+            body.instruction(&Instruction::I64ShrU);
+            body.instruction(&Instruction::I32WrapI64);
+        }
+    }
+}
+
+/// 積んだ欄の番号の印 (状態の記憶の LINK_TAGS から) が番地 PC と違うか。
+///
+/// # 契約
+/// - 後: 積んだ欄の番号を消費し、その欄の印が PC と違えば 1、同じなら 0 を積む命令を書く @test(two_blocks_on_one_slot_both_stay_linked)
+/// - 変える: body
+fn tag_differs(body: &mut Function, key: Key) {
+    let (log, load, differs) = match key {
+        Key::Narrow => (2, Instruction::I32Load(crate::emit::at(LINK_TAGS, 2)), Instruction::I32Ne),
+        Key::Wide => (3, Instruction::I64Load(crate::emit::at(LINK_TAGS, 3)), Instruction::I64Ne),
+    };
+    body.instruction(&Instruction::I32Const(log));
     body.instruction(&Instruction::I32Shl);
-    body.instruction(&Instruction::I32Load(crate::emit::at(LINK_TAGS, 2)));
-    body.instruction(&Instruction::LocalGet(EIP));
-    body.instruction(&Instruction::I32Ne);
+    body.instruction(&load);
+    body.instruction(&Instruction::LocalGet(PC));
+    body.instruction(&differs);
 }
 
 /// つながらないときに返す: Next。
@@ -256,6 +299,73 @@ fn tag_differs(body: &mut Function) {
 fn give_up(body: &mut Function) {
     body.instruction(&Instruction::I32Const(Code::Next.number()));
     body.instruction(&Instruction::Return);
+}
+
+/// `chain` の本体。
+///
+/// # 契約
+/// - 後: 実行量が残り、PC の欄 (Linked::slot と同じ式) かその相方の欄 (link_partner と同じ式) の印が PC で、その欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す本体 @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(x64_runs_match_the_reference_at_every_budget)
+fn chain_body(key: Key) -> Function {
+    let mut body = Function::new([(1, ValType::I32)]);
+    // 実行量が尽きていれば移らない。
+    body.instruction(&Instruction::LocalGet(REMAINING));
+    body.instruction(&Instruction::I64Eqz);
+    body.instruction(&Instruction::If(BlockType::Empty));
+    give_up(&mut body);
+    body.instruction(&Instruction::End);
+    // 欄の番号 (abi::Linked::slot と同じ式) と、欄の印。
+    slot_of(&mut body, key);
+    body.instruction(&Instruction::LocalTee(SLOT));
+    tag_differs(&mut body, key);
+    // PC の欄の印が違えば、組の相方の欄 (abi::link_partner と同じ式) の印を見る。
+    body.instruction(&Instruction::If(BlockType::Empty));
+    body.instruction(&Instruction::LocalGet(SLOT));
+    body.instruction(&Instruction::I32Const(1));
+    body.instruction(&Instruction::I32Xor);
+    body.instruction(&Instruction::LocalTee(SLOT));
+    tag_differs(&mut body, key);
+    body.instruction(&Instruction::If(BlockType::Empty));
+    give_up(&mut body);
+    body.instruction(&Instruction::End);
+    body.instruction(&Instruction::End);
+    // 欄が空なら移らない。
+    body.instruction(&Instruction::LocalGet(SLOT));
+    body.instruction(&Instruction::TableGet(LINKS));
+    body.instruction(&Instruction::RefIsNull);
+    body.instruction(&Instruction::If(BlockType::Empty));
+    give_up(&mut body);
+    body.instruction(&Instruction::End);
+    body.instruction(&Instruction::LocalGet(REMAINING));
+    body.instruction(&Instruction::LocalGet(SLOT));
+    body.instruction(&Instruction::ReturnCallIndirect { type_index: RUN_TYPE, table_index: LINKS });
+    body.instruction(&Instruction::End);
+    body
+}
+
+/// 64 ビットの番地のブロックのつなぎの module。
+///
+/// # 契約
+/// - 後: つなぎの表 `env.links` を import し、`chain(残りの実行量, 次の番地)` を export する module @test(x64_runs_match_the_reference_at_every_budget)
+#[must_use]
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
+#[flux_rs::spec(fn() -> Vec<u8>)]
+pub fn wide_module() -> Vec<u8> {
+    let mut types = TypeSection::new();
+    types.ty().function(WIDE_PARAMS, RESULTS);
+    types.ty().function([ValType::I64], [ValType::I32]);
+    let mut imports = ImportSection::new();
+    crate::emit::import_memories(&mut imports);
+    imports.import("env", "links", EntityType::Table(table_type()));
+    let mut functions = FunctionSection::new();
+    functions.function(CHAIN_TYPE);
+    let mut exports = ExportSection::new();
+    exports.export(EXPORT, ExportKind::Func, 0);
+    let mut code = CodeSection::new();
+    code.function(&chain_body(Key::Wide));
+    let mut module = Module::new();
+    module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
+    module.finish()
 }
 
 /// つなぎの module。
@@ -274,8 +384,7 @@ pub fn module() -> Vec<u8> {
     types.ty().function(CALL_PARAMS, CALL_RESULTS);
     types.ty().function(WARM_PARAMS, WARM_RESULTS);
     let mut imports = ImportSection::new();
-    imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
-    imports.import("env", "guest", EntityType::Memory(crate::emit::SHARED_MEMORY));
+    crate::emit::import_memories(&mut imports);
     imports.import("env", "links", EntityType::Table(table_type()));
     imports.import("env", "blocks", EntityType::Table(blocks_table_type()));
     let mut functions = FunctionSection::new();
@@ -288,45 +397,8 @@ pub fn module() -> Vec<u8> {
     exports.export(FLAGS_EXPORT, ExportKind::Func, 1);
     exports.export(CALL_EXPORT, ExportKind::Func, 2);
     exports.export(WARM_EXPORT, ExportKind::Func, 3);
-    let mut body = Function::new([(1, ValType::I32)]);
-    // 実行量が尽きていれば移らない。
-    body.instruction(&Instruction::LocalGet(REMAINING));
-    body.instruction(&Instruction::I64Eqz);
-    body.instruction(&Instruction::If(BlockType::Empty));
-    give_up(&mut body);
-    body.instruction(&Instruction::End);
-    // 欄の番号 (abi::link_slot と同じ式) と、欄の印。
-    body.instruction(&Instruction::LocalGet(EIP));
-    body.instruction(&Instruction::I32Const(abi::LINK_HASH.cast_signed()));
-    body.instruction(&Instruction::I32Mul);
-    body.instruction(&Instruction::I32Const(abi::LINK_SHIFT.cast_signed()));
-    body.instruction(&Instruction::I32ShrU);
-    body.instruction(&Instruction::LocalTee(SLOT));
-    tag_differs(&mut body);
-    // EIP の欄の印が違えば、組の相方の欄 (abi::link_partner と同じ式) の印を見る。
-    body.instruction(&Instruction::If(BlockType::Empty));
-    body.instruction(&Instruction::LocalGet(SLOT));
-    body.instruction(&Instruction::I32Const(1));
-    body.instruction(&Instruction::I32Xor);
-    body.instruction(&Instruction::LocalTee(SLOT));
-    tag_differs(&mut body);
-    body.instruction(&Instruction::If(BlockType::Empty));
-    give_up(&mut body);
-    body.instruction(&Instruction::End);
-    body.instruction(&Instruction::End);
-    // 欄が空なら移らない。
-    body.instruction(&Instruction::LocalGet(SLOT));
-    body.instruction(&Instruction::TableGet(LINKS));
-    body.instruction(&Instruction::RefIsNull);
-    body.instruction(&Instruction::If(BlockType::Empty));
-    give_up(&mut body);
-    body.instruction(&Instruction::End);
-    body.instruction(&Instruction::LocalGet(REMAINING));
-    body.instruction(&Instruction::LocalGet(SLOT));
-    body.instruction(&Instruction::ReturnCallIndirect { type_index: RUN_TYPE, table_index: LINKS });
-    body.instruction(&Instruction::End);
     let mut code = CodeSection::new();
-    code.function(&body);
+    code.function(&chain_body(Key::Narrow));
     code.raw(FLAGS_BODY);
     code.function(&call_body());
     code.function(&warm_body());
