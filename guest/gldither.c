@@ -5,6 +5,7 @@
  * - mask.off・mask.on: 番号の書き込みの旗を 6 にして、番号 9 の面に番号 5.5 で消す。
  * - draw.off・draw.on: 番号の画像を描く。
  * - masked・inside: 書き込みの旗ごとに、ディザを掛けて消す (inside ははさみの内側だけ)。
+ * - exact: 4 ビットの面で、はさみの左の端と幅ごとに、足されたディザの値。
  */
 #include "glbits.h"
 
@@ -101,7 +102,46 @@ static void masked(const char *name, int bits, BOOL is_565, int index) {
     wglMakeCurrent(NULL, NULL);
 }
 
+/* 4 ビットの面の、番号の一番下のビットだけを消したときに、画素ごとに足されたディザの値 (16 分のいくつか) を書き出す。 */
+static void exact(int left, int width) {
+    static BYTE added[HEIGHT * 12];
+    HBITMAP bitmap;
+    BYTE *pixels;
+    HDC dc = gl_surface(4, FALSE, 12, HEIGHT, &bitmap, &pixels);
+    PIXELFORMATDESCRIPTOR format;
+    int i;
+    int x;
+    int y;
+    DescribePixelFormat(dc, 35, sizeof format, &format);
+    line("exact.left", (DWORD)left);
+    line("exact.width", (DWORD)width);
+    line("made", (DWORD)(SetPixelFormat(dc, 35, &format) && wglMakeCurrent(dc, wglCreateContext(dc))));
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(left, 0, width, HEIGHT);
+    glIndexMask(1);
+    for (i = 0; i < HEIGHT * 12; i++) {
+        ((volatile BYTE *)added)[i] = 0;
+    }
+    for (i = 1; i < 16; i++) {
+        for (x = 0; x < 8 * HEIGHT; x++) {
+            ((volatile BYTE *)pixels)[x] = 0;
+        }
+        glClearIndex(2.0f + (float)i * 0.0625f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glFinish();
+        GdiFlush();
+        for (y = 0; y < HEIGHT; y++) {
+            for (x = 0; x < 12; x++) {
+                added[y * 12 + x] += ((volatile BYTE *)pixels)[y * 8 + x / 2] >> (x & 1 ? 0 : 4) & 1;
+            }
+        }
+    }
+    dump("exact", added, 12, HEIGHT);
+    wglMakeCurrent(NULL, NULL);
+}
+
 void entry(void) {
+    int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     run("dib32", 32, FALSE, 9);
     run("dib24", 24, FALSE, 17);
@@ -116,5 +156,8 @@ void entry(void) {
     masked("plain8", 8, FALSE, 25);
     masked("plain16", 16, FALSE, 19);
     masked("plain565", 16, TRUE, 19);
+    for (i = 0; i < 12; i++) {
+        exact(i & 3, 9 - i / 4 * 3);
+    }
     ExitProcess(42);
 }

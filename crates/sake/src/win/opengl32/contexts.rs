@@ -312,9 +312,9 @@ impl Opengl32 {
         };
         if let Some(held) = held {
             let format = held.format.format();
-            // ラスタの位置は、面が前に使われたときの高さの一番下へ戻る。
-            let (_, before) = self.surfaces.get(&target).map_or((width, height), Frame::size);
-            held.state.get_or_insert_with(|| Box::new(Context::new(format, width, height))).groups.current.raster.lower(before);
+            // 初めの窓も、ラスタの位置の戻る所も、面が前に使われたときの大きさで決まる。
+            let (across, before) = self.surfaces.get(&target).map_or((width, height), Frame::size);
+            held.state.get_or_insert_with(|| Box::new(Context::new(format, across, before))).groups.current.raster.lower(before);
         }
         if let Some(number) = chosen {
             self.fit(target, number, (width, height));
