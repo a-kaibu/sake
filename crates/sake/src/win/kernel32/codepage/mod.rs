@@ -188,7 +188,7 @@ pub(in crate::win) enum Length {
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 #[flux_rs::spec(fn(&str, u32) -> Result<Length, End>)]
-fn length(api: &'static str, value: u32) -> Result<Length, End> {
+pub(in crate::win::kernel32) fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -1 => Ok(Length::Terminated),
         count if count > 0 => Ok(Length::Counted(value)),
@@ -295,17 +295,21 @@ pub(crate) fn encode_into(units: &[u16], best_fit: bool, default: u8, capacity: 
     let mut filled = Filled { bytes: Vec::new(), short: false, used: false };
     for unit in units {
         let encoded = cp932::encode(*unit, best_fit);
-        let (bytes, len) = match encoded {
-            Encoded::One(byte) => ([byte, 0], 1),
-            Encoded::Two(lead, trail) => ([lead, trail], 2),
-            Encoded::Default => ([default, 0], 1),
+        let (first, second) = match encoded {
+            Encoded::One(byte) => (byte, None),
+            Encoded::Two(lead, trail) => (lead, Some(trail)),
+            Encoded::Default => (default, None),
         };
+        let len = if second.is_some() { 2 } else { 1 };
         if capacity.is_some_and(|room| filled.bytes.len().saturating_add(len) > room) {
             filled.short = true;
             return filled;
         }
         filled.used |= encoded == Encoded::Default;
-        filled.bytes.extend(bytes.iter().take(len));
+        filled.bytes.push(first);
+        if let Some(trail) = second {
+            filled.bytes.push(trail);
+        }
     }
     filled
 }
@@ -749,6 +753,18 @@ pub(crate) fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
         CodePage::Western => Some(bytes.iter().map(|byte| western_unit(*byte)).collect()),
         CodePage::Japanese => cp932::decode(bytes, Invalid::Fail).ok(),
     }
+}
+
+/// SHIFTJIS_CHARSET のフォントで描くか測るバイト列を UTF-16 にする (文字が無い列は MultiByteToWideChar の置き換えの文字)。
+///
+/// # 契約
+/// - 拒む: なし (置き換える変換は全ての列に文字を返す)。変換が失敗したと答えれば `None`
+/// - 後: 932 の旗の無い MultiByteToWideChar と同じ文字 (文字の無い組は U+30FB) @test(sake::guests strikes::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Vec<u16>>)]
+pub(crate) fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
+    cp932::decode(bytes, Invalid::Replace).ok()
 }
 
 /// UTF-16 の文字列を既定の ANSI コードページ `code_page` のバイトにする。

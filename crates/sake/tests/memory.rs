@@ -24,7 +24,7 @@ mod memory {
     use proptest::prelude::*;
     use sake::guest::Va;
     use sake::mem::{Backings, Memory, Reclaimed, UnknownBacking};
-    use sake_guestmem::backing::Backing;
+    use sake_guestmem::backing::{Backing, Filled};
     use sake_guestmem::region::{Region, RegionSource, VecRegion};
 
     /// 一つの書き込み: どのゲストの頁の、どこから、何バイト (頁 0x10 から 0x11 へ跨ぐこともある)。
@@ -475,6 +475,53 @@ mod memory {
             // 同じ表のまま、番地を渡さずに作り直したアクセスは速い経路を開かない。
             let plain = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
             prop_assert!(plain.fast().is_none());
+        }
+    }
+
+    /// 表の全ての項目の写し。
+    fn whole(memory: &Memory<'_>) -> Vec<u8> {
+        let mut out = vec![0; sake_guestmem::tlb::TLB_WORDS.checked_mul(4).unwrap()];
+        assert!(memory.fast().unwrap().table.copy_to(&mut out));
+        out
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 200, ..ProptestConfig::default() })]
+
+        /// 外れた頁を載せた答えが一つの項目なら、載せる前の写しのその項目だけを写し直したものは、表の全てを写したものと
+        /// 同じ (コードの頁を守る・忘れる・対応を変える操作を間に挟んでも)。合わせた後の二度目の載せは、いつも一つの項目。
+        #[test]
+        fn a_table_copied_entry_by_entry_equals_the_whole_copy(
+            steps in prop::collection::vec((0usize..5, any::<bool>(), 0u8..8, 0usize..5, 0usize..4), 1..30),
+        ) {
+            let mut layout = layout(Box::new(VecRegion::default()));
+            for (page, write, change, other, prot) in steps {
+                if change == 0 {
+                    // 無い頁の権限は変えられない (拒まれて何も変わらない)。
+                    let changed = layout.backings.protect(&mut layout.kernel, layout.process, one_page(SEEN[other]), PROTS[prot]);
+                    prop_assert_eq!(changed.is_ok(), other != 4);
+                }
+                let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region).with_blocks(Some(0));
+                if change == 1 {
+                    memory.protect_code(sake_guestmem::Page::numbered(SEEN[other]).unwrap());
+                } else if change == 2 {
+                    memory.release_code();
+                }
+                let addr = SEEN[page] << 12;
+                if memory.fast().is_none() {
+                    memory.missed(addr, write);
+                }
+                for again in [false, true] {
+                    let mut copy = whole(&memory);
+                    let filled = memory.missed(addr, write);
+                    if let Filled::Only(slot) = filled {
+                        let at = usize::try_from(slot).unwrap().checked_mul(12).unwrap();
+                        prop_assert!(memory.fast().unwrap().table.copy_entry(slot, copy[at..].first_chunk_mut().unwrap()));
+                        prop_assert_eq!(copy, whole(&memory));
+                    }
+                    prop_assert!(!again || matches!(filled, Filled::Only(_)), "二度目の載せが {:?}", filled);
+                }
+            }
         }
     }
 }

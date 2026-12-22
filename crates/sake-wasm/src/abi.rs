@@ -236,7 +236,7 @@ pub const fn link_slot(eip: u32) -> u32 {
 
 /// 何も載っていない表 (どの語も [`TLB_NEVER`])。表を持たないメモリで、ブロックの全てのアクセスを
 /// 遅い経路へ回す。
-pub const NEVER_TABLE: [u32; TLB_WORDS] = [TLB_NEVER; TLB_WORDS];
+pub static NEVER_TABLE: [u32; TLB_WORDS] = [TLB_NEVER; TLB_WORDS];
 
 /// 呼び出しごとに状態の記憶へ書く、`env.guest` の中の番地。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

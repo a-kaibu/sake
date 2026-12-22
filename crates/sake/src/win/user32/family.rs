@@ -22,9 +22,9 @@ use super::{ClassEncoding, Hwnd};
 pub enum Family {
     /// 親の無いウィンドウ (持ち主も無い)。
     Top,
-    /// 親の無い、持ち主のあるウィンドウ。
+    /// 親の無い、持ち主のあるウィンドウ (WS_CHILD の無い様式で hWndParent を渡したもの)。
     Owned {
-        /// 持ち主 (親の無いウィンドウ)。
+        /// 持ち主 (子でないウィンドウ)。
         owner: Hwnd,
     },
     /// 子のウィンドウ (WS_CHILD)。
@@ -45,6 +45,8 @@ pub enum Role {
     Control(super::control::Control),
     /// ダイアログ (クラス #32770、手続きはホストの DefDlgProcA)。
     Dialog(super::dialog::Modal),
+    /// 動画を映すウィンドウ (クラス VideoRenderer、持ち主は動画のスレッド、[`super::screen`])。
+    Screen,
 }
 
 // どのウィンドウもこの大きさを持つ (ウィンドウの表の節は十一個分をまとめて取る)。大きな中身の種類は Box に置く。
@@ -106,10 +108,10 @@ pub(super) fn sibling(siblings: &[Hwnd], hwnd: Hwnd, cmd: u32) -> Result<Option<
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct NotSibling;
 
-/// 親の語 (GetWindowLongA の GWL_HWNDPARENT と GetParent の答え)。
+/// 親の語 (GetWindowLongA の GWL_HWNDPARENT の答え)。
 ///
 /// # 契約
-/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (Windows 実機 guest/dlgowner.golden の parent・hwndparent)、他は 0 (guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @kani(user_family_long_words)
+/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (guest/ownedpop.golden の long_parent、dlgowner.golden の parent・hwndparent)、どちらも無ければ 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @kani(user_family_long_words)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
@@ -119,6 +121,39 @@ pub(super) const fn parent_word(family: Family) -> u32 {
         Family::Child { parent, .. } => parent.0,
         Family::Owned { owner } => owner.0,
         Family::Top => 0,
+    }
+}
+
+/// GetParent の答え: 様式 `style` のウィンドウの親か持ち主。
+///
+/// # 契約
+/// - 後: 子は親の番号。持ち主のあるウィンドウは、WS_POPUP なら持ち主の番号 (Windows 実機 guest/ownedpop.golden の parent)、重なるウィンドウなら 0。どちらも無ければ 0 @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_get_parent)
+///
+/// 篩型で絞らない: 番号と様式はどの値でも (写すだけ)
+#[must_use]
+#[flux_rs::spec(fn(Family, u32) -> u32)]
+pub(super) const fn parent_answer(family: Family, style: u32) -> u32 {
+    match family {
+        Family::Owned { owner } => {
+            if style & super::frame::WS_POPUP == 0 { 0 } else { owner.0 }
+        }
+        Family::Child { .. } | Family::Top => parent_word(family),
+    }
+}
+
+/// GetWindow の GW_OWNER の答え。
+///
+/// # 契約
+/// - 拒む: 持ち主が無ければ `None`
+/// - 後: 持ち主のあるウィンドウは持ち主、子と持ち主の無いウィンドウは `None` (Windows 実機 guest/ownedpop.golden の owner) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_get_parent)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[must_use]
+#[flux_rs::spec(fn(Family) -> Option<Hwnd>)]
+pub(super) const fn owner(family: Family) -> Option<Hwnd> {
+    match family {
+        Family::Owned { owner } => Some(owner),
+        Family::Child { .. } | Family::Top => None,
     }
 }
 
@@ -140,23 +175,11 @@ pub(super) const fn id_word(family: Family) -> u32 {
 /// EnumWindows と FindWindowA が見るウィンドウか (親の無いウィンドウだけ。子は親の下に隠れる)。
 ///
 /// # 契約
-/// - 後: 親の無いウィンドウなら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_long_words)
+/// - 後: 親の無いウィンドウ (持ち主があってもよい) なら真 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_family_long_words)
 #[must_use]
 #[flux_rs::spec(fn(Family) -> bool)]
 pub(super) const fn listed(family: Family) -> bool {
     matches!(family, Family::Top | Family::Owned { .. })
-}
-
-/// ウィンドウ `hwnd` が他のウィンドウの持ち主か。
-///
-/// # 契約
-/// - 後: 持ち主が `hwnd` のウィンドウがあれば真 @test(sake::guests dlgowner::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[must_use]
-#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
-pub(super) fn owns(user: &User, hwnd: Hwnd) -> bool {
-    user.windows.values().any(|window| window.family == Family::Owned { owner: hwnd })
 }
 
 /// WS_DISABLED を `disabled` に合わせた様式 (EnableWindow)。
@@ -195,6 +218,61 @@ pub(super) fn clipped_name(name: &[u8], room: usize) -> Vec<u8> {
     let mut bytes: Vec<u8> = name.iter().take(room).copied().collect();
     bytes.push(0);
     bytes
+}
+
+/// 画面の座標の長方形 `rect` の左上の、家族の位置 `family` のウィンドウが WM_MOVE と WINDOWPOS で使う座標。
+///
+/// # 契約
+/// - 拒む: 子の親が無ければ `None`
+/// - 後: 子は親のクライアントの左上からの位置 (32 ビットで回る。guest/childwin.golden の WM_MOVE)、他は画面の座標のまま @test(sake::guests childwin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 座標はどの値でも (引くだけ)
+#[flux_rs::spec(fn(&User, Family, super::Rect) -> Option<super::Point>)]
+pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option<super::Point> {
+    let corner = super::Point { x: rect.left, y: rect.top };
+    match family {
+        Family::Child { parent, .. } => user.window(parent.0).map(|parent| parent.client.to_client(corner)),
+        Family::Top | Family::Owned { .. } => Some(corner),
+    }
+}
+
+/// ウィンドウ `hwnd` の子に、WS_VISIBLE のゲストのクラスのウィンドウがあるか (コントロールの描き直しは [`super::control`] が扱う)。
+///
+/// # 契約
+/// - 後: 上の答え。無いウィンドウは偽 @test(sake::guests childdlg::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
+pub(super) fn has_shown_guest_child(user: &User, hwnd: Hwnd) -> bool {
+    let Some(window) = user.windows.get(&hwnd) else { return false };
+    for child in &window.children {
+        if user.windows.get(child).is_some_and(|child| child.visible && child.role == Role::Guest) {
+            return true;
+        }
+    }
+    false
+}
+
+/// `hwnd` が持ち主のウィンドウの一つと、その他にもあるか。
+///
+/// # 契約
+/// - 拒む: 持ち主にしたウィンドウが無ければ `None`
+/// - 後: 番号の最も小さい、持ち主が `hwnd` のウィンドウと、他にも在れば真 @test(sake::guests ownedpop::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Option<(Hwnd, bool)>)]
+pub(super) fn owned(user: &User, hwnd: Hwnd) -> Option<(Hwnd, bool)> {
+    let mut first = None;
+    for (candidate, window) in &user.windows {
+        if owner(window.family) != Some(hwnd) {
+            continue;
+        }
+        match first {
+            None => first = Some(*candidate),
+            Some(found) => return Some((found, true)),
+        }
+    }
+    first.map(|found| (found, false))
 }
 
 /// `hwnd` の子孫 (子、その子… を Z 順の上から深さ優先に、親を子より先に)。
@@ -315,7 +393,7 @@ fn origin(user: &User, hwnd: u32) -> Option<(i32, i32)> {
 
 /// # 契約
 /// - 拒む: 子でない (親の無い) ウィンドウの兄弟と GW_ENABLEDPOPUP などの他の指定なら `End`
-/// - 後: 子の兄弟は親の子の並びの最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は持ち主 (子と持ち主の無いウィンドウは NULL)。無ければ NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
+/// - 後: 子の兄弟は親の子の並びの最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は [`owner`] (子と持ち主の無いウィンドウは NULL)。無ければ NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -329,8 +407,7 @@ fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (u32, u32)) -> Result<Re
     };
     let found = match (cmd, window.family) {
         (GW_CHILD, _) => window.children.first().copied(),
-        (GW_OWNER, Family::Owned { owner }) => Some(owner),
-        (GW_OWNER, Family::Top | Family::Child { .. }) => None,
+        (GW_OWNER, family) => owner(family),
         (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Child { parent, .. }) => {
             let parent = ctx.dll().windows.get(&parent).ok_or(state("子の親が無い"))?;
             sibling(&parent.children, Hwnd(hwnd), cmd).map_err(|NotSibling| state("親の子の並びに子が無い"))?

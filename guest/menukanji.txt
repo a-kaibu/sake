@@ -1,0 +1,6 @@
+menukanji: start
+screen=0x00000001
+class=0x00000001
+chars=0x000002fd
+kanji=0x00001bcd
+menukanji: end

@@ -1,7 +1,4 @@
-//! DirectDraw の色のキーの検査。呼び出しとメモリ転送全体ではなく docs/proofs.tsv の範囲。
-
-use super::api::ClipperRefusal;
-use super::blit::Rect;
+//! DirectDraw の色のキーの検査と、モードの列挙の旗の性質。呼び出しとメモリ転送全体ではなく docs/proofs.tsv の範囲。
 
 /// WAIT の有無、転送元・宛先の全指定、転送元のキーの有無と値。記録と同じ数値で照合する。
 #[kani::proof]
@@ -63,4 +60,122 @@ fn ddraw_clipper_refusals() {
 fn ddraw_distances_cover_every_coordinate() {
     let (from, to): (i32, i32) = kani::any();
     assert_eq!(super::blit::distance(from, to), u32::try_from(i64::from(to) - i64::from(from)).ok());
+}
+
+/// 面のメモリの場所: 任意の性質で、装置の側かシステムかが矛盾する組と作れる組を分け、作った面の性質は名指した場所の旗を含む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_named_memory() {
+    use super::memory::{Memory, Named, named};
+    let caps: u32 = kani::any();
+    let (system, video) = (caps & 0x800 != 0, caps & 0x4000 != 0);
+    let (local, nonlocal) = (caps & 0x1000_0000 != 0, caps & 0x2000_0000 != 0);
+    match named(caps) {
+        Named::At(memory) => {
+            assert_eq!(memory == Memory::System, system);
+            assert_eq!(memory == Memory::NonLocal, nonlocal);
+            assert!(!(system && (video || local || nonlocal)) && !(local && nonlocal) && (video || !(local || nonlocal)));
+            let kept = memory.caps();
+            assert_eq!(kept & caps & 0x3000_4800, caps & 0x3000_4800);
+            assert_eq!((kept & 0x3000_4800, kept & 0x3000_0000 == 0), (kept, kept & 0x4000 == 0));
+        }
+        Named::Invalid => assert!((system && video && !local && !nonlocal) || (!system && ((local && nonlocal && video) || (local != nonlocal && !video)))),
+        Named::Unmeasured => assert!((system && (local || nonlocal)) || (local && nonlocal && !video)),
+    }
+}
+
+/// 面の種類: 任意の旗で、作れるのは旗の無い面とオフスクリーンとテクスチャの一つだけで、作った面は名指した旗を返す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_surface_kind() {
+    use super::memory::Shaped;
+    let kind: u32 = kani::any();
+    let shaped = super::memory::shaped(kind);
+    assert_eq!(matches!(shaped, Shaped::As(_)), kind == 0 || kind == 0x40 || kind == 0x1000);
+    assert_eq!(shaped == Shaped::Invalid, kind == 0x1040);
+    if let Shaped::As(shape) = shaped {
+        assert_eq!(shape.caps(), kind);
+    }
+}
+
+/// 渡した版: 任意の二つの版で、合わせた版は順序に依らず、GetCaps の語の数は両方の版を渡したときだけ決まらない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_faces_join() {
+    use super::faces::Faces;
+    let pick = |which: u8| match which { 0 => Faces::First, 1 => Faces::Seventh, _other => Faces::Both };
+    let (left, right) = (pick(kani::any()), pick(kani::any()));
+    let joined = left.with(right);
+    assert_eq!(joined, right.with(left));
+    assert_eq!(joined.caps_words().is_none(), left != right || left == Faces::Both);
+    if let Some(words) = joined.caps_words() {
+        assert_eq!(words, if left == Faces::First { 1 } else { 4 });
+    }
+}
+
+/// HAL の装置の caps: 任意の列挙の値で、D3DDEVCAPS_HWTRANSFORMANDLIGHT (0x10000) だけを立て、他のビットは変えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_hardware_transform() {
+    let caps: [u8; 236] = kani::any();
+    let out = super::tables::with_transform(&caps);
+    let at: usize = kani::any();
+    kani::assume(at < 236);
+    assert_eq!(out[at], if at == 2 { caps[at] | 1 } else { caps[at] });
+}
+
+/// EnumDisplayModes の旗: 任意の旗で、測った 0 から 3 だけを受け、レートを渡すかは DDEDM_REFRESHRATES (1) だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_mode_flags() {
+    use super::query::Refresh;
+    let flags: u32 = kani::any();
+    match Refresh::of_flags(flags) {
+        Some(Refresh::Each) => assert!(flags < 4 && flags & 1 == 1),
+        Some(Refresh::Unasked) => assert!(flags < 4 && flags & 1 == 0),
+        None => assert!(flags >= 4),
+    }
+}
+
+/// EnumDisplayModes の呼び返しの深さ: どちらの形の記述でも、枠・記述・引数二つと戻り先の和が、実機で測った深さになる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_callback_depth() {
+    use super::query::DescForm;
+    let (form, depth) = if kani::any() { (DescForm::First, 0x280) } else { (DescForm::Second, 0x1c0) };
+    assert_eq!(form.frame() + form.size() + 12, depth);
+    assert_eq!(form.frame() % 4, 0);
+}
+
+/// モードの記述の語: 任意の縦横と周波数で、縦横・行のバイト数・周波数・深さが実機の位置にあり、どの語も短い形 (0x6c) に収まり、
+/// 二つの形の違いは大きさの語だけ。
+#[kani::proof]
+#[kani::unwind(13)]
+fn ddraw_mode_words() {
+    use super::query::{DescForm, mode_words};
+    let (width, height, rate): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let second = mode_words((width, height, 32), rate, DescForm::Second);
+    let first = mode_words((width, height, 32), rate, DescForm::First);
+    assert_eq!((second[0], first[0]), ((0, 0x7c), (0, 0x6c)));
+    assert_eq!((second[2], second[3], second[4], second[5]), ((8, height), (12, width), (16, width.wrapping_mul(4)), (24, rate)));
+    assert_eq!(second[8], (0x54, 32));
+    for index in 1..second.len() {
+        assert_eq!(second[index], first[index]);
+        assert!(second[index - 1].0 + 4 <= second[index].0 && second[index].0 + 4 <= 0x6c);
+    }
+}
+
+use super::api::ClipperRefusal;
+use super::blit::Rect;
+/// 貸した DC の有無とハンドルの全ての組。記録と同じ数値で照合する (DDERR_NODC・DDERR_INVALIDPARAMS)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_returnable_dc() {
+    let lent: Option<u32> = kani::any();
+    let hdc: u32 = kani::any();
+    let expected = match lent {
+        None => Err(0x8876_024A),
+        Some(dc) => if dc == hdc { Ok(()) } else { Err(0x8007_0057) },
+    };
+    assert_eq!(super::surface::returnable(lent, hdc), expected);
 }

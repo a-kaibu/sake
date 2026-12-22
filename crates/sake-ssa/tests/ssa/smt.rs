@@ -137,7 +137,9 @@ fn wrong_sse_transformations_are_found(seeds: core::ops::Range<u64>) {
             }
             push("広い読み出しの欄を変える", changed);
         }
-        if let Some(at) = find(|effect| matches!(effect, Effect::XmmLoad { .. })) {
+        // 誰も値を使わない読み出し (欄の外へずらすシフトなど) は、読む XMM を変えても結果が同じなので選ばない。
+        let used = |at: usize| block.nodes.iter().any(|node| matches!(node, Node::Load(k) if k.index() == at));
+        if let Some(at) = block.effects.iter().take(reachable).enumerate().position(|(at, effect)| matches!(effect, Effect::XmmLoad { .. }) && used(at)) {
             let mut changed = block.clone();
             if let Effect::XmmLoad { xmm, .. } = &mut changed.effects[at] {
                 *xmm ^= 1;

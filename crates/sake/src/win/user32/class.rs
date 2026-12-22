@@ -5,11 +5,21 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::abi::{self, Guest};
 use super::api::{NAME_LIMIT, SYSTEM_CLASSES, name};
-use super::{Class, ClassEncoding, User};
+use super::usage::Usage;
+use super::{Class, User};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::unsupported;
 use crate::win::error::WinError;
+
+/// クラスを登録した手続きの文字種。呼び出す側の API の文字種とは限らない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClassEncoding {
+    /// WNDCLASSA。
+    Ansi,
+    /// WNDCLASSEXW。
+    Wide,
+}
 
 /// クラスの名前を比べるための形 (ASCII の大文字)。
 ///
@@ -112,7 +122,7 @@ const fn ansi_fields_of_ex(fields: [u32; 12]) -> Option<([u32; 10], u32)> {
 
 /// # 契約
 /// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、クラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::menu_name`] の拒むメニューの名前、アトムで指定した名前、256 バイトを超える名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
-/// - 後: 同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を、CS_SAVEBITS は作る間と壊す間のメッセージも変えない。メニューの名前は資源の名前か ASCII でない名前のバイトとして覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests savebits::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
+/// - 後: 空の名前なら ERROR_INVALID_NAME で 0 (Windows 実機 guest/ownedpop.golden)。同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を、CS_SAVEBITS は作る間と壊す間のメッセージも変えない。メニューの名前は資源の名前か ASCII でない名前のバイトとして覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests savebits::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メニューの名前・名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
 /// - 順序: メニューの名前と名前を確かめてからアトムを取り、クラスを登録する
@@ -144,9 +154,12 @@ fn register_ansi(ctx: &mut Ctx<'_, '_, User>, api: &'static str, fields: [u32; 1
         Ok(Err(_)) => return Err(unsupported(api, User32Case::ClassNameByAtom)),
         Err(reply) => return Ok(reply),
     };
+    if text.is_empty() {
+        return ctx.fail(WinError::INVALID_NAME, 0);
+    }
     let class = Class {
         encoding: ClassEncoding::Ansi, key: class_key(&text), name: text.clone(), atom: 0, instance, proc_addr, style, window_extra,
-        icon, icon_small, icon_replaced: false, background, cursor, menu_name, windows: 0,
+        icon, icon_small, icon_replaced: false, background, cursor, menu_name, windows: Usage::default(),
     };
     register(ctx, api, class)
 }
@@ -191,7 +204,7 @@ impl WideInput {
         }
         Ok(Class {
             encoding: ClassEncoding::Wide, name: key.clone(), key, atom: 0, instance: self.instance, proc_addr: self.proc_addr,
-            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: 0,
+            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
         })
     }
 }
@@ -380,7 +393,7 @@ mod tests {
         assert_eq!(user.find_class(&key, 0x0050_0000), None);
         let expected = Class {
             encoding: ClassEncoding::Wide, key: key.clone(), name: key.clone(), atom, instance: owner, proc_addr: proc,
-            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: 0,
+            style: 0, window_extra: 0, icon: 0, icon_small: 0, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
         };
         for (api, encoding) in [("RegisterClassExW", ClassEncoding::Wide), ("RegisterClassA", ClassEncoding::Ansi)] {
             let duplicate = Class { encoding, atom: 0, proc_addr: 0x0040_1080, ..expected.clone() };

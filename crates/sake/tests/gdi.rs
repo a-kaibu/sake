@@ -9,14 +9,14 @@ mod gdi {
     use proptest::prelude::*;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::run::Options;
     use sake::win::gdi32::surface::{Area, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
     use sake_testkit::{GDI, GDI_EXIT, GDI_GOLDEN};
 
     #[test]
     fn the_gdi_scenario_matches_windows() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, GDI, Options::default());
+        let outcome = host.run(GDI, Options::default());
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         assert_eq!(outcome.end, End::Exited { code: GDI_EXIT, exception: None }, "{stdout}");
         assert_eq!(stdout, String::from_utf8_lossy(GDI_GOLDEN));
@@ -152,6 +152,34 @@ mod gdi {
             prop_assert!(band.get(&bytes, x, bottom).is_none());
             prop_assert!(band.get(&bytes, layout.width(), top).is_none());
             prop_assert!(layout.band(top, rows.wrapping_add(1)).is_none());
+        }
+
+        /// 行の読み書きは、画素ごとの読み書きと同じ値・同じバイト。帯の外の列と行、空の列、足りないバイト列は拒む。
+        #[test]
+        fn rows_are_their_pixels(width in 1i32..40, rows in 1i32..8, top_down: bool, depth in prop::sample::select(vec![Depth::Indexed1, Depth::Indexed4, Depth::Indexed8, Depth::Rgb555, Depth::Rgb565, Depth::Rgb24, Depth::Rgb32]), y: u8, cut in any::<(u8, u8)>(), one_row: bool, fill in prop::collection::vec(any::<u8>(), 1280), raws in prop::collection::vec(any::<u32>(), 40)) {
+            let layout = Layout::new(width, if top_down { rows.wrapping_neg() } else { rows }, depth).unwrap();
+            let y = u32::from(y).checked_rem(layout.height()).unwrap();
+            let left = u32::from(cut.0).checked_rem(layout.width()).unwrap();
+            let right = left.wrapping_add(1).wrapping_add(u32::from(cut.1).checked_rem(layout.width().wrapping_sub(left)).unwrap());
+            let band = if one_row { layout.span(y, left, right) } else { layout.band(0, layout.height()) }.unwrap();
+            let mut bytes = fill[..usize::try_from(band.len).unwrap()].to_vec();
+            let mut row = vec![7; 3];
+            band.read_row(&bytes, y, left..right, &mut row).unwrap();
+            prop_assert_eq!(&row, &(left..right).map(|x| band.get(&bytes, x, y).unwrap()).collect::<Vec<_>>());
+            let raws = &raws[..row.len()];
+            let mut each = bytes.clone();
+            for (x, raw) in (left..right).zip(raws) {
+                band.put(&mut each, x, y, *raw).unwrap();
+            }
+            band.write_row(&mut bytes, y, left, raws).unwrap();
+            prop_assert_eq!(&bytes, &each);
+            prop_assert!(band.read_row(&bytes, y, left..left, &mut row).is_none());
+            prop_assert!(band.write_row(&mut bytes, y, left, &[]).is_none());
+            prop_assert!(band.read_row(&bytes, layout.height(), left..right, &mut row).is_none());
+            prop_assert!(band.read_row(&bytes, y, left..layout.width().wrapping_add(9), &mut row).is_none());
+            prop_assert!(band.write_row(&mut bytes, layout.height(), left, raws).is_none());
+            prop_assert!(band.read_row(&[], y, left..right, &mut row).is_none());
+            prop_assert_eq!(bytes, each);
         }
 
         /// 一行の列 `left..right` の帯は、その列の画素のバイトだけを持ち (行の他の画素を含まない)、

@@ -11,12 +11,12 @@ mod window {
     use proptest::prelude::*;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, Outcome, run};
+    use sake::run::{Options, Outcome};
     use sake_testkit::{WINDOW, WINDOW_EXIT, WINDOW_GOLDEN};
 
     fn window(behavior: Behavior) -> (Outcome, FakeHost) {
         let mut host = FakeHost::new(behavior);
-        let outcome = run(&mut host, WINDOW, Options::default());
+        let outcome = host.run(WINDOW, Options::default());
         (outcome, host)
     }
 

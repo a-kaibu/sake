@@ -6,9 +6,8 @@ use kome::Resource;
 use crate::end::End;
 use crate::guest::{PageLen, Va};
 use crate::win::ctx::Ctx;
-use crate::win::gdi32::{Bitmap as GdiBitmap, Dib, Hgdi, Object as GdiObject, Surface as GdiSurface};
+use crate::win::gdi32::{Dib, Lent};
 use crate::win::kernel32::vm::Origin;
-use crate::win::state;
 use crate::win::user32::{Hwnd, Window};
 
 use super::Ddraw;
@@ -51,7 +50,7 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
     ctx.view().user32.window(hwnd.0)
 }
 
-/// ウィンドウ `hwnd` の面を `draw` で書き換え、描いた印を付けてホストへ見せる (user32 の描画)。
+/// ウィンドウ `hwnd` の面を `draw` で書き換えてホストへ見せる ([`crate::win::user32::paint::draw_over`])。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
@@ -64,50 +63,27 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
 #[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Hwnd, F) -> Result<(), End>)]
 pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    let window = win.user32.windows.get_mut(&hwnd).ok_or(state("クリッパのウィンドウが無い"))?;
-    draw(&mut window.surface)?;
-    window.drawn = true;
-    crate::win::user32::paint::present(&mut win.user32, env, hwnd);
-    Ok(())
+    crate::win::user32::paint::draw_over(&mut win.user32, env, hwnd, draw)
 }
 
-/// 面の画素 `dib` を描く先にするメモリ DC を作る (gdi32 のオブジェクトの表)。
+/// 面の画素 `dib` を描く先にするメモリ DC を借りる ([`crate::win::gdi32::Gdi::lend`])。
 ///
 /// # 契約
 /// - 拒む: オブジェクトが尽きれば `Limit`
-/// - 後: DIB のビットマップを選んだ DC のハンドル @test(sake::guests dddc::the_default_host_matches_windows)
+/// - 後: DIB のビットマップを選んだ DC @test(sake::guests dddc::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — ビットマップを入れた後で DC を入れられなければ、ビットマップを外してから止まる
-/// - 順序: ビットマップを入れてから DC を入れる
-pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Hgdi, End> {
+/// - 失敗: 変えうる ctx — [`crate::win::gdi32::Gdi::lend`] が途中で止まる
+pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Lent, End> {
     let (win, _) = ctx.whole();
-    let bitmap = win.gdi32.insert(GdiObject::Bitmap(GdiBitmap::Dib(dib), None)).ok_or(End::Limit(Resource::Objects))?;
-    let dc = win.gdi32.new_dc(GdiSurface::Bitmap(bitmap), None);
-    let Some(dc) = win.gdi32.insert(GdiObject::Dc(dc)) else {
-        win.gdi32.remove(bitmap);
-        return Err(End::Limit(Resource::Objects));
-    };
-    Ok(dc)
+    win.gdi32.lend(dib).ok_or(End::Limit(Resource::Objects))
 }
 
-/// DC `hdc` に選んだビットマップ。DC でないかビットマップを選んでいなければ `None`。
+/// [`surface_dc`] で借りた DC を返す。
 ///
 /// # 契約
-/// - 拒む: なし
-/// - 後: DC の選んだビットマップのハンドル @test(sake::guests dddc::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-pub(super) fn dc_bitmap(ctx: &Ctx<'_, '_, Ddraw>, hdc: Hgdi) -> Option<Hgdi> {
-    ctx.view().gdi32.dc_ref(hdc).and_then(super::super::gdi32::DcState::bitmap)
-}
-
-/// [`surface_dc`] で作った DC `hdc` とそのビットマップ `bitmap` を消す。
-///
-/// # 契約
-/// - 前: `bitmap` は [`dc_bitmap`] が `hdc` について返したもの @caller
-/// - 後: DC とビットマップが無い @test(sake::guests dddc::the_default_host_matches_windows)
+/// - 後: DC と面のビットマップが無い @test(sake::guests dddc::the_default_host_matches_windows)
 /// - 変える: ctx
-pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, hdc: Hgdi, bitmap: Hgdi) {
+pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, lent: &Lent) {
     let (win, _) = ctx.whole();
-    win.gdi32.retire_dc(hdc);
-    win.gdi32.remove(bitmap);
+    win.gdi32.take_back(lent);
 }

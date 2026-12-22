@@ -1,5 +1,8 @@
 //! システムの色 (user32 の `GetSysColor`)。表は Windows 実機の guest/dcstate.golden から build.rs が作る。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::end::End;
@@ -9,6 +12,18 @@ use crate::win::Reply;
 use crate::win::gdi32::surface::Rgb;
 
 include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
+
+/// システムの色の番号 `index` の色 (COLORREF)。
+///
+/// # 契約
+/// - 後: 表の中の番号は GetSysColor の答え、外は 0 @test(sake::guests dcstate::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表の外は 0)
+#[must_use]
+#[flux_rs::spec(fn(u8) -> u32)]
+pub(in crate::win) fn system_color(index: u8) -> u32 {
+    SYSTEM_COLORS.get(usize::from(index)).copied().unwrap_or(0)
+}
 
 /// システムの色の関数。
 pub static APIS: [Api; 1] = [
@@ -88,4 +103,17 @@ impl Color {
 pub fn rgb(color: Color) -> Rgb {
     let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(color.index())).copied().unwrap_or(0).to_le_bytes();
     Rgb { red, green, blue }
+}
+
+/// クラスの 0 でないブラシ `background` の表すもの。
+///
+/// # 契約
+/// - 後: システムの色の番号 + 1 (1 から色の表の長さまで) ならその色、他はブラシのハンドル @kani(user_class_brush) @test(sake::guests othershow::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> crate::win::gdi32::ClassBrush)]
+pub(super) fn class_brush(background: u32) -> crate::win::gdi32::ClassBrush {
+    use crate::win::gdi32::ClassBrush;
+    let color = background.checked_sub(1).and_then(|index| usize::try_from(index).ok()).and_then(|index| SYSTEM_COLORS.get(index));
+    color.map_or(ClassBrush::Handle(background), |&color| ClassBrush::Color(color))
 }

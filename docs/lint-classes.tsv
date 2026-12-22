@@ -30,6 +30,7 @@ crt-ledger	意味
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める
 deadlines-caught-up	番人	Timekeeper の権利の型。規則は Runtime::advance の外で時刻を進めることを止める
+disk-changes-noted	意味	
 dll-layout	意味	
 doc-paths	体裁	文書の道の古さ (誤りではなく文書の手入れ)
 dup	方針	DRY (こた 2026-11-21)
@@ -43,12 +44,16 @@ flux-ice	意味
 flux-scope	方針	Flux を全ての crate で
 flux-signed	方針	全ての関数に篩型 (こた 2026-12-19)
 function-size	体裁	関数の長さ
+gdi-rows	番人	面の帯 Band の read_row・write_row。規則は描画が画素ごとの get・put で行の位置を計算し直すことを止める (get・put は性質試験が参照に使う)
 geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の型を作ることを止める
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
 guest-seh	意味	
+guest-shared-answers	意味	
+guest-stack-depth	意味	
 guest-stdout	体裁	ゲストの書き方の決まり
 guest-text	番人	ゲストの UTF-16 は sake::text の Wide・Wtf8 (String を作らない型) で持ち、HostPath と Listed::name は Wtf8。規則は型に String への道を足すこと、String に戻すこと、単位を一つずつ char にすることを止める
+guest-width-error	意味	
 guests-listed	意味	
 hot-path	意味	
 invariants-ledger	意味	
@@ -57,6 +62,7 @@ jit-shadow	意味
 jit-store	番人	Stored::of でだけ作る。規則は書き換えの検出を通らない書き込みを止める
 jit-tier	意味	
 kome-pinned	意味	
+last-input	意味	
 lent-objects	意味	
 libraries-shared	番人	run::Library の中身 Rc<[u8]> と互換層の Contents::Beside (実行ファイルの横の DLL を写さずに分け持つ)
 link-sets	意味	
@@ -64,9 +70,10 @@ link-table-owner	意味
 links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
 measured-tables	意味	
-merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルを置かない
+merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルと道具の配布物を置かない
 meter-frames	意味	
 miss-keeps-links	意味	
+mmx-in-tier	意味	
 mutants-ledger	方針	変異試験
 nested-locks	意味	
 nls-table	意味	
@@ -77,6 +84,7 @@ no-skipped-tests	方針	試験を外さない
 node-contract	意味	
 node-guests	意味	
 oracle-tests	意味	
+outside-locks	意味	
 own-procedures	番人	sake の手続きのままのウィンドウは control::OwnControl・OwnDialog (own_control・own_dialog だけが作る)。規則はそれへ送る番号を ControlProc と DefDlgProcA の既定の処理の腕と照らす
 owned-state	番人	状態は一人の持ち主が &mut で変える。規則は決めた crate で cell・sync・thread を使うことを止める (crate ごとの禁止は clippy の全体の設定では書けない)
 owners	番人	可視性で囲えない名前 (別の crate の公開の関数、先祖でないモジュール) の持ち主の表。型か可視性で囲えるものは足さない
@@ -100,8 +108,10 @@ simd-exact	意味
 ssa-ledger	意味	
 ssa-listed	番人	listed! のマクロが一覧を作る。規則は手書きの一覧を止める
 ssa-validated	意味	
+surface-caps	番人	ddraw の Surface::caps と memory.rs の Memory・Shape。規則は面の性質を数で書くことを止める
 teb-offsets	意味	
 test-budget	方針	試験の上限
+test-build-once	方針	CI を短くする (こた 2026-12-21)。試験のビルドで同じ仕事を繰り返さない
 testfloat-covers	意味	
 then-snapshots	番人	ddraw::query::Listed (呼び返しの前に並べた面へは live で照らし直してからだけ届く)
 top-family	意味	

@@ -9,26 +9,36 @@
 
 pub mod activation;
 pub(in crate::win::user32) mod api;
+mod apply;
 pub(crate) mod keyboard;
 pub mod keys;
+/// カーソルの位置と囲い。
+pub(in crate::win::user32) mod cursor;
 #[cfg(kani)]
 mod proofs;
+pub mod pointer;
 pub mod scans;
 pub(crate) mod buttons;
 pub(crate) mod capture;
+pub(in crate::win::user32) mod focus;
+pub(in crate::win::user32) mod foreground;
+mod show;
+mod steps;
 pub(crate) mod track;
+mod under;
 
 use crate::win::cases::User32Case;
 use kome::ThreadId;
 
 use self::activation::Activation;
+pub use self::apply::apply;
+pub use self::steps::{Raise, activation_steps, deactivation_steps};
 use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
-use super::seq::{Check, Effect, Send, Param, Step, WindowPos};
+use super::seq::Step;
 use super::{Hwnd, Message, Point, TickCount};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::unsupported;
-use crate::win::gdi32::surface::{Area, Region};
 use crate::win::{Env, state};
 use super::User;
 
@@ -138,6 +148,8 @@ pub struct Desktop {
     pub keys: Keys,
     /// 走査コードごとのキーの最後の出来事 (DirectInput が読む)。
     pub scans: scans::Scans,
+    /// マウスの動きの合計とボタンの最後の出来事 (DirectInput が読む)。
+    pub pointer: pointer::Pointer,
     /// 前面と活性のウィンドウ。
     pub activation: Activation,
     /// 他のアプリへ移る前に活性だったウィンドウ。
@@ -152,6 +164,9 @@ pub struct Desktop {
     /// 積んでいないウィンドウ。Windows 実機では、ポインタの下の他のアプリがその動きを受け、離れの知らせは
     /// このアプリのウィンドウが次にマウスのメッセージを受ける前に届く (guest/track.golden)。
     pub leaving: Option<Hwnd>,
+    /// 活性化とフォーカスのやりとりをしている相手の、別のスレッドのウィンドウ。やりとりの間の WM_SETFOCUS と
+    /// WM_KILLFOCUS の wParam になる (Windows 実機 guest/mcivideo.golden: 動画の装置を閉じるとき)。
+    pub partner: Option<Hwnd>,
     serial: u64,
 }
 
@@ -161,12 +176,14 @@ impl Default for Desktop {
             cursor: Point { x: SCREEN.x / 2, y: SCREEN.y / 2 },
             keys: Keys::default(),
             scans: scans::Scans::default(),
+            pointer: pointer::Pointer::default(),
             activation: Activation::default(),
             last_active: None,
             zorder: Vec::new(),
             tracking: None,
             capture: None,
             leaving: None,
+            partner: None,
             serial: 0,
         }
     }
@@ -187,7 +204,7 @@ impl Desktop {
     /// ウィンドウを忘れる。
     ///
     /// # 契約
-    /// - 後: Z 順から外し、活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
+    /// - 後: Z 順から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.activation, self.last_active, self.zorder, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.zorder.retain(|entry| *entry != hwnd);
@@ -201,19 +218,24 @@ impl Desktop {
             self.capture = None;
         }
         self.lose_active(hwnd);
+        self.activation.withdraw(hwnd);
         if self.last_active == Some(hwnd) {
             self.last_active = None;
         }
     }
 
-    /// Z 順の先頭へ置く。
+    /// フォーカスのやりとりの相手 ([`Desktop::partner`]) の番号。
     ///
     /// # 契約
-    /// - 後: Z 順の先頭にあり、他の並びは保つ (一度だけ現れる) @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.zorder
-    pub fn raise(&mut self, hwnd: Hwnd) {
-        self.zorder.retain(|entry| *entry != hwnd);
-        self.zorder.insert(0, hwnd);
+    /// - 後: 相手がいればその番号、いなければ 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn partner_word(&self) -> u32 {
+        match self.partner {
+            Some(partner) => partner.0,
+            None => 0,
+        }
     }
 
     /// 今の MK_* の組 (非同期の状態)。
@@ -244,23 +266,6 @@ impl Desktop {
     const fn take_serial(&mut self) -> u64 {
         self.serial = self.serial.wrapping_add(1);
         self.serial
-    }
-}
-
-impl super::User {
-    /// 画面の点の下の、見えるウィンドウ (Z 順の前から。子の上なら最も内の子)。
-    ///
-    /// # 契約
-    /// - 拒む: 点の下に見えるウィンドウが無ければ `None`
-    /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のものの、点を含む見える子を内へ辿った先 @test(the_input_scenario_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
-    #[must_use]
-    pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
-        let under = |hwnds: &[Hwnd]| hwnds.iter().copied().find(|hwnd| self.window(hwnd.0).is_some_and(|window| window.visible && window.window.contains(pt.x, pt.y)));
-        let mut found = under(&self.desktop.zorder)?;
-        while let Some(child) = self.window(found.0).and_then(|window| under(&window.children)) {
-            found = child;
-        }
-        Some(found)
     }
 }
 
@@ -421,14 +426,9 @@ const BUTTONS: u32 = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON;
 ///
 /// # 契約
 /// - 拒む: 宛先が無ければ `None`
-/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows)
-fn mouse_target(user: &User, pt: Point, button: bool) -> Option<(Hwnd, bool)> {
-    let under = user.window_at(pt);
-    match user.desktop.capture {
-        Some(hwnd) if under.is_some() || button || user.desktop.mk() & BUTTONS != 0 => Some((hwnd, true)),
-        Some(_) => None,
-        None => under.map(|hwnd| (hwnd, false)),
-    }
+/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows) @test(a_point_over_a_shown_child_finds_its_window)
+pub(super) fn mouse_target(user: &User, pt: Point, button: bool) -> Option<(Hwnd, bool)> {
+    under::aim(user.desktop.capture, user.window_at(pt), button || user.desktop.mk() & BUTTONS != 0)
 }
 
 /// ボタンのメッセージの番号 (押したか離したか)。
@@ -501,20 +501,24 @@ pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEven
 /// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
 pub fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
     match event {
-        InputEvent::Move { x, y } => move_cursor(user, env, x, y),
+        InputEvent::Move { x, y } => {
+            user.desktop.pointer.host_moved(Point { x, y });
+            move_cursor(user, env, x, y)
+        }
         InputEvent::Button { button, down } => {
+            user.desktop.pointer.press(button, down);
             user.desktop.keys.press_async(button_vk(button), None, down);
             let pt = user.desktop.cursor;
             let Some((hwnd, captured)) = mouse_target(user, pt, true) else { return Ok(()) };
             deliver_leaving(user, env)?;
             if down {
-                let root = user.root_of(hwnd);
+                let root = user.root(hwnd).ok_or(state("押したウィンドウの一番上の親が無い"))?;
                 if !user.desktop.activation.focused() || user.desktop.activation.active() != Some(root) {
                     return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));
                 }
                 // 他のアプリが前面なら、押した時に前面になる (Windows 実機 guest/dxclick.golden)。
                 if user.desktop.activation.behind() {
-                    let steps = api::foreground_steps(user, root);
+                    let steps = foreground::foreground_steps(user, root);
                     deliver(user, env, root, steps)?;
                 }
             }
@@ -523,6 +527,7 @@ pub fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Re
             queue_input(user, env, hwnd, (button_message(button, down), mk, lparam), Kind::Mouse { button: Some((button, down)), captured })
         }
         InputEvent::Wheel { delta } => {
+            user.desktop.pointer.moved(pointer::Travel { x: 0, y: 0, wheel: i32::from(delta) });
             let pt = user.desktop.cursor;
             let Some(hit) = user.window_at(pt) else { return Ok(()) };
             let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
@@ -537,6 +542,22 @@ pub fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Re
         InputEvent::Focus { focused } => host_focus(user, env, focused),
         InputEvent::Ime(_) => Err(unsupported(INPUT, User32Case::ImeInput)),
     }
+}
+
+/// マウスを `to` へ動かす (SendInput の MOUSEEVENTF_ABSOLUTE)。動きは今のカーソルの位置からの差。
+///
+/// # 契約
+/// - 拒む: [`move_cursor`] の拒むもの
+/// - 後: 動きの合計に足し、カーソルを動かした @test(sake::guests dinput5::the_default_host_matches_windows)
+/// - 変える: env, user
+/// - 失敗: 変えうる env, user — 動きを足した後で積む途中で止まる
+///
+/// 篩型で絞らない: 位置はどの値でも (差を足して画面の内へ収めるだけ)
+#[flux_rs::spec(fn(&mut User, &mut Env, Point) -> Result<(), End>)]
+pub(super) fn move_to(user: &mut User, env: &mut Env<'_>, to: Point) -> Result<(), End> {
+    let from = user.desktop.cursor;
+    user.desktop.pointer.carried(from, to);
+    move_cursor(user, env, to.x, to.y)
 }
 
 /// # 契約
@@ -561,60 +582,6 @@ fn key(user: &mut User, env: &mut Env<'_>, vk: Vk, scan: Scan, down: bool, packe
     queue_input(user, env, focus, (message, u32::from(generic.0), lparam), Kind::Key { side, down, packet })
 }
 
-/// 活性化の変化 (Z 順の WINDOWPOS)。
-///
-/// # 契約
-/// - 後: Z 順の変化の WINDOWPOS の段の引数
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> Param)]
-const fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
-    Param::Pos(WindowPos { hwnd, after: 0, rect, flags })
-}
-
-/// `hwnd` を活性にする段 (他のアプリか別のスレッドから戻る。Windows 実機の SetForegroundWindow)。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_WINDOWPOSCHANGING・活性にする・WM_WINDOWPOSCHANGED・WM_ACTIVATEAPP・WM_NCACTIVATE・WM_ACTIVATE・フォーカス・並べ直しの、Windows と同じ順の段 @test(the_gui_scenario_matches_windows)
-/// - 失敗: 何も変えない @test(the_gui_scenario_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32) -> Result<Vec<Step>, End>)]
-pub fn activation_steps(user: &User, hwnd: Hwnd, previous_thread: u32) -> Result<Vec<Step>, End> {
-    let window = user.window(hwnd.0).ok_or(state("活性にするウィンドウが無い"))?;
-    let rect = window.window;
-    let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
-    let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam, lparam, check: Check::Nothing });
-    Ok(vec![
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), zorder_pos(hwnd, [0; 4], SWP_ZORDER)),
-        Step::Effect(Effect::Activate(hwnd)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), zorder_pos(hwnd, size, SWP_ZORDER_CHANGED)),
-        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous_thread)),
-        send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
-        send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
-        Step::FocusIfNone(hwnd),
-        Step::Effect(Effect::Arranged),
-    ])
-}
-
-/// `hwnd` を非活性にする段 (他のアプリか別のスレッド `next_thread` へ移る)。
-///
-/// # 契約
-/// - 後: WM_NCACTIVATE (0 は扱わない)・WM_ACTIVATE・WM_ACTIVATEAPP・フォーカスを外すの、Windows と同じ順の段 @test(the_gui_scenario_matches_windows)
-#[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Hwnd, u32) -> Vec<Step>)]
-pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
-    vec![
-        Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported(User32Case::NcActivateRefused) }),
-        Step::Send(Send::values(hwnd, WM_ACTIVATE, 0, 0)),
-        Step::Send(Send::values(hwnd, WM_ACTIVATEAPP, 0, next_thread)),
-        Step::Unfocus,
-    ]
-}
-
 /// ホストのウィンドウのフォーカスが変わった: 他のアプリへ移る・戻る。
 ///
 /// # 契約
@@ -627,13 +594,16 @@ fn host_focus(user: &mut User, env: &mut Env<'_>, focused: bool) -> Result<(), E
     if user.desktop.activation.focused() == focused {
         return Ok(());
     }
+    if user.desktop.activation.coming().is_some() {
+        return Err(unsupported(INPUT, User32Case::ForegroundComing));
+    }
     user.desktop.activation.set_focused(focused);
     if focused {
         let Some(hwnd) = user.desktop.last_active.take().filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.visible)) else {
             return Ok(());
         };
         user.desktop.activation.activate(hwnd);
-        let steps = activation_steps(user, hwnd, OTHER_APP_THREAD)?;
+        let steps = activation_steps(user, hwnd, OTHER_APP_THREAD, Raise::Moved)?;
         deliver(user, env, hwnd, steps)
     } else {
         let Some(hwnd) = user.desktop.activation.active() else { return Ok(()) };
@@ -658,90 +628,6 @@ pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>)
     queue.incoming.extend(steps);
     let wake = queue.wake;
     super::msg::signal_from(env, thread, wake)
-}
-
-/// `window` のクライアントの全体を更新の領域にして消去を求める。
-///
-/// # 契約
-/// - 後: 更新の領域はクライアントの全体、消去を求める
-/// - 変える: window
-fn invalidate_all(window: &mut super::Window) {
-    let (width, height) = window.client.size();
-    window.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
-    window.erase = true;
-}
-
-/// 状態を変える段を処理する。
-///
-/// # 契約
-/// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える (壊れたウィンドウは何もしない)、ホストへ見せる、マウスの捕まえを替える、ボタンの状態を替える、子孫と一緒に移す @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
-pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
-    match effect {
-        Effect::Show(hwnd) => {
-            let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
-            window.visible = true;
-            invalidate_all(window);
-            window.style |= super::api::WS_VISIBLE;
-            user.desktop.raise(hwnd);
-        }
-        Effect::Hide(hwnd) => {
-            let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
-            window.visible = false;
-            window.update = Region::default();
-            window.erase = false;
-            window.style &= !super::api::WS_VISIBLE;
-            user.desktop.zorder.retain(|entry| *entry != hwnd);
-        }
-        Effect::Activate(hwnd) => {
-            user.desktop.activation.activate(hwnd);
-            user.desktop.raise(hwnd);
-        }
-        Effect::ActivateBehind(hwnd) => {
-            user.desktop.activation.activate_behind(hwnd);
-            user.desktop.raise(hwnd);
-        }
-        Effect::Raise(hwnd) => user.desktop.raise(hwnd),
-        Effect::Foreground => user.desktop.activation.bring_front(),
-        Effect::Deactivate => user.desktop.activation.deactivate(),
-        Effect::Arranged => mouse_move(user, env)?,
-        Effect::Invalidate(hwnd) => {
-            invalidate_all(user.windows.get_mut(&hwnd).ok_or(state("描き直すウィンドウが無い"))?);
-        }
-        Effect::Validate(hwnd) => {
-            if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.update = Region::default();
-            }
-        }
-        Effect::BarDrawn { menu, inactive } => {
-            if let Some(entry) = user.menus.get_mut(menu) {
-                entry.bar.inactive = inactive;
-            }
-        }
-        Effect::Unplace(hwnd) => {
-            user.placing.remove(&hwnd);
-        }
-        Effect::ExStyle { hwnd, value } => {
-            if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.ex_style = value;
-            }
-        }
-        Effect::Present(hwnd) => super::paint::present(user, env, hwnd),
-        Effect::Capture(hwnd) => {
-            user.desktop.capture = hwnd;
-            mouse_move(user, env)?;
-        }
-        Effect::Button { hwnd, change } => super::control::button::change(user, hwnd, change)?,
-        Effect::Move(hwnd) => user.place_tree(hwnd)?,
-        Effect::Disabled { hwnd, disabled } => {
-            if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.style = super::family::disabled_style(window.style, disabled);
-            }
-        }
-    }
-    Ok(())
 }
 
 /// スレッド `thread` の Windows のスレッドの番号が `id` か。

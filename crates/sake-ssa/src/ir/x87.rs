@@ -8,6 +8,7 @@
 use sake_cpu::f80::Integer;
 use sake_cpu::inst::x87::{Operand, Real, StatusTo, X87};
 
+use super::mmx::LiftedMmx;
 use super::Value;
 
 /// 持ち上げる x87 の命令 ([`crate::lift::x87_lifted`] が真の命令だけ)。作るのは [`Lifted::new`] だけなので、
@@ -115,12 +116,22 @@ impl Lifted {
     }
 }
 
-/// 一つの x87 の命令の計算 (参照実行器の x87 の命令と同じ意味)。
+/// x87 の状態の上で動く命令: x87 の命令か、x87 のレジスタに重なる MM レジスタの MMX の命令。一つのブロックの中では
+/// 片方だけ ([`super::Block::well_formed`]): 最適化の段は x87 のレジスタを f64、MM レジスタを v128 の局所変数で持つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unit {
+    /// x87 の命令。
+    X87(Lifted),
+    /// MMX の命令。
+    Mmx(LiftedMmx),
+}
+
+/// 一つの x87 か MMX の命令の計算 (参照実行器の命令と同じ意味)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct X87Step {
     /// 命令 (メモリの相手の番地の式は使わない: 読む値は `src`、相手の実効アドレスは `offset`、書く番地は `addr`)。
-    pub op: Lifted,
-    /// 命令の番地 (FIP に入る)。
+    pub op: Unit,
+    /// 命令の番地 (x87 の命令なら FIP に入る)。
     pub at: u32,
     /// 命令のバイト数。
     pub len: u8,
@@ -148,13 +159,17 @@ impl X87Step {
     ///
     /// # 契約
     /// - 拒む: 書かない命令なら `None`
-    /// - 後: FST・FIST の 32・64 ビットの浮動小数点数と 32・64 ビットの整数は 32・64、FIST の 16 ビットの整数と FNSTSW・FNSTCW のメモリの形は 16 @test(an_x87_store_writes_only_its_own_bytes)
+    /// - 後: FST・FIST の 32・64 ビットの浮動小数点数と 32・64 ビットの整数は 32・64、FIST の 16 ビットの整数と FNSTSW・FNSTCW のメモリの形は 16、MMX の命令は LiftedMmx::stored_bits @test(an_x87_store_writes_only_its_own_bytes)
     ///
     /// 篩型で絞らない: ビット数は形ごとの定数
     #[must_use]
     #[flux_rs::spec(fn(Self) -> Option<u32>)]
     pub const fn stored_bits(self) -> Option<u32> {
-        match self.op.0 {
+        let op = match self.op {
+            Unit::X87(op) => op.0,
+            Unit::Mmx(op) => return op.stored_bits(),
+        };
+        match op {
             X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(_, Integer::I32), .. } => Some(32),
             X87::Store { dst: Operand::Real(_, Real::F64) | Operand::Int(_, Integer::I64), .. } => Some(64),
             X87::Store { dst: Operand::Int(_, Integer::I16), .. } | X87::StoreStatus(StatusTo::Mem(_)) | X87::StoreControl(_) => Some(16),
@@ -195,13 +210,16 @@ impl X87Step {
     }
 
     /// 作用の値 (`Node::Load(作用の番号)`) を返すか: FCOMI の形は命令の後の EFLAGS の STATUS のビット、FNSTSW AX は
-    /// 状態語。
+    /// 状態語、32 ビットのレジスタへ書く MMX の命令はその値。
     ///
     /// # 契約
-    /// - 後: FCOMI・FCOMIP・FUCOMI・FUCOMIP と FNSTSW AX なら真 @test(x87_blocks_match_the_reference)
+    /// - 後: FCOMI・FCOMIP・FUCOMI・FUCOMIP と FNSTSW AX、レジスタへ書く MMX の命令 (LiftedMmx::target) なら真 @test(x87_blocks_match_the_reference) @test(mmx_blocks_match_the_reference)
     #[must_use]
     pub const fn yields(self) -> bool {
-        matches!(self.op.0, X87::CompareFlags { .. } | X87::StoreStatus(StatusTo::Ax))
+        match self.op {
+            Unit::X87(op) => matches!(op.0, X87::CompareFlags { .. } | X87::StoreStatus(StatusTo::Ax)),
+            Unit::Mmx(op) => op.target().is_some(),
+        }
     }
 
     /// 使う値 (`src` の二つ、実効アドレス、書く番地、EFLAGS)。

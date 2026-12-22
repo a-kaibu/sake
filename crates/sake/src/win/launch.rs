@@ -35,6 +35,7 @@ impl Core {
             gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
             handles: Handles::default(),
             files: Files::default(),
+            watches: crate::svc::watches::Watches::default(),
             patched_pages: BTreeSet::new(),
             threads: BTreeMap::new(),
             records: records::Records::new(super::main_thread_id(pid)),
@@ -53,6 +54,7 @@ impl Core {
             libraries,
             modules: Vec::new(),
             periods: winmm::timer::Periods::default(),
+            clock_shown: None,
             message_filter: user32::filter::MessageFilter::default(),
             start,
         }
@@ -82,10 +84,13 @@ impl Windows {
         self.core.image_size = image.size();
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
+        let needed = self.beside_exe_imports(&image.imports);
+        self.core.modules.reserve_exact(needed.len().saturating_add(1));
         self.load_library(env, userland::USERLAND, &mut Vec::new())?;
-        for module in &self.beside_exe_imports(&image.imports) {
+        for module in &needed {
             self.load_library(env, module, &mut Vec::new())?;
         }
+        self.number_placed(std::iter::once(userland::USERLAND).chain(needed.iter().map(String::as_str)))?;
         let placed = self.place_image(env, image)?;
         let base = placed.base;
         self.core.image_base = base.get();
@@ -142,8 +147,7 @@ impl Windows {
         let expected = self.core.files.length(file).ok_or(state("読んでいる実行ファイルが表に無い"))?;
         let bytes = super::kernel32::file::whole_bytes(outcome, expected, data)?.ok_or(unsupported(api, Kernel32Case::UnopenableExecutable))?;
         let image = crate::pe::parse(bytes).map_err(|_| unsupported(api, Kernel32Case::ChildProcessImage))?;
-        self.core.files.end(file, expected, false, env.host);
-        self.core.files.close(file, env.host);
+        self.core.files.finish_reading(file, expected, env.host);
 
         let parent = self.core.process;
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;

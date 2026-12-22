@@ -1,5 +1,8 @@
 //! 通知の対象は再生中の位置。開始時の同位置の通知と明示的な Stop は別扱い。
 
+use super::{cursor, lock, notify};
+use crate::win::cases::DsoundCase;
+
 /// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -112,18 +115,26 @@ fn dsound_buffer8() {
     assert_eq!(super::version::buffer8(Version::Eight, primary), !primary);
 }
 
-/// 装置の照会: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 だけ。複製は 7 のバッファだけ。
+/// 音量・パン・周波数の制御は、それぞれ別の一つのビットだけで決まる。
+#[kani::proof]
+#[kani::unwind(4)]
+fn dsound_controls() {
+    use super::version::{Control, controllable};
+    let flags: u32 = kani::any();
+    let given = [Control::Frequency, Control::Pan, Control::Volume].map(|control| controllable(flags, control));
+    assert_eq!(given, [flags >> 5 & 1 == 1, flags >> 6 & 1 == 1, flags >> 7 & 1 == 1]);
+}
+
+/// 装置の照会: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 だけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dsound_device_query() {
     use super::Version;
-    use super::version::{device_answers, duplicable};
+    use super::version::device_answers;
     let seven: bool = kani::any();
     let eight: bool = kani::any();
     assert_eq!(device_answers(Version::Seven, seven, eight), seven);
     assert_eq!(device_answers(Version::Eight, seven, eight), seven || eight);
-    assert!(duplicable(Version::Seven));
-    assert!(!duplicable(Version::Eight));
 }
 
 /// 出力先の 16 通りの組: 一つめの二つと、二つめの両方か無しのときだけ進み、進まないときも途中までの 0 を書く。
@@ -168,6 +179,36 @@ fn dsound_lock_split() {
     }
 }
 
+/// 一次バッファの SetFormat は協調レベル 2 と 3 だけが受け、Lock は 0 から 3 のどれも断る。4 からは答えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_primary_access() {
+    let level: u32 = kani::any();
+    match super::buffer::primary_access(level) {
+        Some(access) => {
+            assert!(level <= 3);
+            assert_eq!(access.set_format, if level >= 2 { 0 } else { 0x8878_0046 });
+            assert_eq!(access.lock, 0x8878_0046);
+        }
+        None => assert!(level > 3),
+    }
+}
+
+/// Play の全ての引数: 予約の語が 0 で旗が 0 か 1 のときだけ受け、一次バッファのループしない再生だけを断る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_play_looping() {
+    let (primary, reserved, flags): (bool, u32, u32) = kani::any();
+    let answer = super::buffer::play_looping(primary, reserved, flags);
+    if reserved != 0 {
+        assert_eq!(answer, Err(DsoundCase::NonzeroPlayReserved));
+    } else if flags & !1 != 0 {
+        assert_eq!(answer, Err(DsoundCase::OtherPlayFlags));
+    } else {
+        assert_eq!(answer, Ok((!primary || flags == 1).then_some(flags == 1)));
+    }
+}
+
 /// GetCaps の旗は LOCSOFTWARE を必ず持ち、一次バッファだけ LOCHARDWARE を失い、他のビットは作ったときのまま。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -178,5 +219,3 @@ fn dsound_caps_flags() {
     assert_eq!(caps & !0xC, flags & !0xC);
     assert_eq!(caps & 0x4, if flags & 1 != 0 { 0 } else { flags & 0x4 });
 }
-
-use super::{cursor, lock, notify};

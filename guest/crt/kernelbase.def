@@ -11,3 +11,5 @@ IsDebuggerPresent
 TlsGetValue
 TlsSetValue
 PeekMessageA
+GetTickCount
+timeGetTime

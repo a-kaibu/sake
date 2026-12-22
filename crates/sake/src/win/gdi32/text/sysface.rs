@@ -4,9 +4,10 @@
 //! 面ごとに名前 1 (ファミリ) の全ての言語の綴り・文字の対応 (cmap)・寸法の欄 (head・OS/2・post)・送り幅 (hhea と hmtx)
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
-use super::cleartype::Dropout;
-use super::strike::{self, Bitmap};
-use super::ttf::{OutlinePoint, Reader, character_map, glyph_offset, outline, tables_at};
+use super::bytecode::{Machine, Ppem, Program};
+use super::cleartype::{Dropout, Point};
+use super::strike::Strikes;
+use super::ttf::{OutlinePoint, Reader, Tables, character_map, glyph_offset, instructions, outline, tables_at};
 use std::rc::Rc;
 
 /// OS/2 の PANOSE の初めの二つ。
@@ -25,6 +26,48 @@ pub struct CharRange {
     pub first: u16,
     /// usLastCharIndex。
     pub last: u16,
+}
+
+/// GetOutlineTextMetricsA の寸法の欄 (em の単位のまま)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OutlineUnits {
+    /// OS/2 の PANOSE の 10 バイト。
+    pub panose: [u8; 10],
+    /// OS/2 の fsType。
+    pub embedding: u16,
+    /// OS/2 の fsSelection。
+    pub selection: u16,
+    /// hhea の caretSlopeRise・caretSlopeRun。
+    pub slope: [i16; 2],
+    /// post の italicAngle (16.16 の度)。
+    pub italic_angle: u32,
+    /// OS/2 の sTypoAscender・sTypoDescender・sTypoLineGap。
+    pub typo: [i16; 3],
+    /// head の xMin・yMin・xMax・yMax。
+    pub bounds: [i16; 4],
+    /// hhea の ascender・descender・lineGap。
+    pub mac: [i16; 3],
+    /// head の lowestRecPPEM。
+    pub lowest_ppem: u16,
+    /// OS/2 の下付き (大きさの x・y、ずれの x・y)。
+    pub subscript: [i16; 4],
+    /// OS/2 の上付き (大きさの x・y、ずれの x・y)。
+    pub superscript: [i16; 4],
+    /// OS/2 の取り消し線の太さと位置。
+    pub strikeout: [i16; 2],
+    /// post の下線の位置と太さ。
+    pub underline: [i16; 2],
+}
+
+/// 名前表の (3, 1) の綴り一つ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spelling {
+    /// 言語。
+    pub language: u16,
+    /// 名前の番号 (1 はファミリ、2 は形、3 は識別、4 は全体)。
+    pub id: u16,
+    /// 綴り。
+    pub units: Vec<u16>,
 }
 
 /// 一つの面。
@@ -60,6 +103,12 @@ pub struct Face {
     pub left_bearing: i16,
     /// グリフの送り幅 (hmtx の advanceWidth、hhea の numberOfHMetrics の数。後ろのグリフは最後の値)。
     pub advances: Vec<u16>,
+    /// 埋め込みビットマップの表 ([`FontFile::strikes`]) の添字。無い面は `None`。
+    pub bitmaps: Option<usize>,
+    /// GetOutlineTextMetricsA の寸法の欄。
+    pub outline: OutlineUnits,
+    /// 名前表の (3, 1) の番号 1 から 4 の綴り。
+    pub spellings: Vec<Spelling>,
     /// 目録の位置 (ファイルの頭から)。
     pub(super) directory: usize,
     /// グリフの位置の表 (loca) が 4 バイトの形 (head の indexToLocFormat が 1) か。
@@ -68,6 +117,8 @@ pub struct Face {
     pub(super) behaviors: Vec<(u16, u16)>,
     /// 埋め込みのビットマップの em の画素の数 (EBLC の ppemY)。無ければ空。
     pub(super) strikes: Vec<u8>,
+    /// 送り幅が大きさに比例し始める大きさの表 (LTSH) の、ファイルの頭からの位置。無い面は `None`。
+    pub(super) linear: Option<usize>,
     /// 細い所の標本の補い方の決まり (prep の頭)。測った形の prep でなければ `None`。
     pub(super) scan_control: Option<ScanControl>,
 }
@@ -175,8 +226,31 @@ impl Face {
     /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) fn draws_plain_outlines(&self, ppem: u32) -> bool {
-        let behavior = self.behaviors.iter().find(|(most, _)| u32::from(*most) >= ppem);
-        behavior.is_some_and(|(_, behavior)| *behavior == SMOOTH_OUTLINE) && !self.has_strike(ppem)
+        self.behavior(ppem) == Some(SMOOTH_OUTLINE) && !self.has_strike(ppem)
+    }
+
+    /// gasp がその大きさに決める描き方。
+    ///
+    /// # 契約
+    /// - 拒む: 範囲が届かなければ `None`
+    /// - 後: 最初に届く範囲の rangeGaspBehavior @test(the_small_sizes_use_bitmaps_and_instructions)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<u16>)]
+    fn behavior(&self, ppem: u32) -> Option<u16> {
+        self.behaviors.iter().find(|(most, _)| u32::from(*most) >= ppem).map(|(_, behavior)| *behavior)
+    }
+
+    /// em が `ppem` 画素の大きさで、gasp が灰色のなめらかさ (GASP_DOGRAY) を許すか。
+    ///
+    /// # 契約
+    /// - 拒む: gasp の範囲が届かなければ `None`
+    /// - 後: 届いた範囲の GASP_DOGRAY @test(the_small_sizes_use_bitmaps_and_instructions)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<bool>)]
+    pub(super) fn grays(&self, ppem: u32) -> Option<bool> {
+        self.behavior(ppem).map(|behavior| behavior & GASP_DOGRAY != 0)
     }
 
     /// em が `ppem` 画素の大きさの埋め込みのビットマップがあるか。
@@ -193,6 +267,9 @@ impl Face {
 
 /// gasp の GASP_GRIDFIT・GASP_DOGRAY・GASP_SYMMETRIC_SMOOTHING で GASP_SYMMETRIC_GRIDFIT の無い値: ClearType は格子に合わせず縦も平滑化する。
 const SMOOTH_OUTLINE: u16 = 0x000B;
+
+/// gasp の GASP_DOGRAY。
+const GASP_DOGRAY: u16 = 2;
 
 /// gasp の範囲の並び。
 ///
@@ -223,13 +300,36 @@ fn strikes(eblc: Reader<'_>) -> Option<Vec<u8>> {
     (0..count).map(|index| eblc.bytes.get(index.checked_mul(48)?.checked_add(53)?).copied()).collect()
 }
 
+/// 命令を実行したグリフ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Hinted {
+    /// 輪郭ごとの点 (1/64 画素、y は上向き)。
+    pub(super) contours: Vec<Vec<Point>>,
+    /// 細い所の標本の補い方。
+    pub(super) dropout: Dropout,
+    /// 命令の決めた送り幅の画素の数。
+    pub(super) advance: i32,
+}
+
+/// グリフの、命令を実行する前の輪郭。
+struct Written<'a> {
+    /// 輪郭の箱の左の端 (em の単位)。
+    left: i16,
+    /// 輪郭ごとの点 (制御点も)。
+    contours: Vec<Vec<OutlinePoint>>,
+    /// 命令のバイト。
+    code: &'a [u8],
+}
+
 /// 一つのフォントのファイル: 中身と面。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FontFile {
     /// 面 (TTC の目録の順)。
     pub faces: Vec<Face>,
-    /// 中身 (グリフの輪郭は使うときに [`FontFile::contours`] で読む)。
-    bytes: Rc<[u8]>,
+    /// 埋め込みビットマップの表 (同じ表を指す面は一つを分け合う)。
+    pub strikes: Vec<Strikes>,
+    /// 中身 (グリフの輪郭は使うときに読む)。
+    pub(super) bytes: Rc<[u8]>,
 }
 
 /// TTC の見出しの印。
@@ -257,6 +357,36 @@ fn directories(bytes: &[u8]) -> Option<Vec<usize>> {
     Some(dirs)
 }
 
+/// 名前表の (3, 1) の番号 1 から 4 の綴り。
+///
+/// # 契約
+/// - 拒む: レコードか綴りを読めなければ `None`
+/// - 後: 名前表の順の (言語・番号・綴り) @test(the_collection_faces_are_named_in_every_language)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(Reader) -> Option<Vec<Spelling>>)]
+fn spellings(name: Reader<'_>) -> Option<Vec<Spelling>> {
+    let count = usize::from(name.u16(2)?);
+    let storage = usize::from(name.u16(4)?);
+    let mut found = Vec::new();
+    for index in 0..count {
+        let at = index.checked_mul(12)?.checked_add(6)?;
+        let (platform, encoding, id) = (name.u16(at)?, name.u16(at.checked_add(2)?)?, name.u16(at.checked_add(6)?)?);
+        if (platform, encoding) != (3, 1) || !matches!(id, 1..=4) {
+            continue;
+        }
+        let language = name.u16(at.checked_add(4)?)?;
+        let length = usize::from(name.u16(at.checked_add(8)?)?);
+        let base = storage.checked_add(usize::from(name.u16(at.checked_add(10)?)?))?;
+        let mut units = Vec::new();
+        for k in 0..length.checked_div(2)? {
+            units.push(name.u16(base.checked_add(k.checked_mul(2)?)?)?);
+        }
+        found.push(Spelling { language, id, units });
+    }
+    Some(found)
+}
+
 /// 名前表の名前 1 の (3, 1) の綴り。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Families {
@@ -277,23 +407,12 @@ pub(super) struct Families {
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(Reader) -> Option<Families>)]
 pub(super) fn family_names(name: Reader<'_>) -> Option<Families> {
-    let count = usize::from(name.u16(2)?);
-    let storage = usize::from(name.u16(4)?);
     let mut every: Vec<Vec<u16>> = Vec::new();
     let mut english = Vec::new();
     let mut japanese = None;
-    for index in 0..count {
-        let at = index.checked_mul(12)?.checked_add(6)?;
-        let key = (name.u16(at)?, name.u16(at.checked_add(2)?)?, name.u16(at.checked_add(6)?)?);
-        if key != (3, 1, 1) {
+    for Spelling { language, id, units } in spellings(name)? {
+        if id != 1 {
             continue;
-        }
-        let language = name.u16(at.checked_add(4)?)?;
-        let length = usize::from(name.u16(at.checked_add(8)?)?);
-        let base = storage.checked_add(usize::from(name.u16(at.checked_add(10)?)?))?;
-        let mut units = Vec::new();
-        for k in 0..length.checked_div(2)? {
-            units.push(name.u16(base.checked_add(k.checked_mul(2)?)?)?);
         }
         if language == 0x409 {
             english.clone_from(&units);
@@ -307,6 +426,32 @@ pub(super) fn family_names(name: Reader<'_>) -> Option<Families> {
     }
     let japanese = japanese.unwrap_or_else(|| english.clone());
     Some(Families { every, english, japanese })
+}
+
+/// GetOutlineTextMetricsA の寸法の欄を、OS/2・head・hhea・post の表から読む。
+///
+/// # 契約
+/// - 拒む: 欄が表に収まらなければ `None`
+/// - 後: 表の値のまま @test(the_pgothic_outline_units_are_read)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(Reader, Reader, Reader, Reader) -> Option<OutlineUnits>)]
+fn outline_units(os2: Reader<'_>, head: Reader<'_>, hhea: Reader<'_>, post: Reader<'_>) -> Option<OutlineUnits> {
+    Some(OutlineUnits {
+        panose: *os2.bytes.get(32..42)?.first_chunk::<10>()?,
+        embedding: os2.u16(8)?,
+        selection: os2.u16(62)?,
+        slope: [hhea.i16(18)?, hhea.i16(20)?],
+        italic_angle: post.u32(4)?,
+        typo: [os2.i16(68)?, os2.i16(70)?, os2.i16(72)?],
+        bounds: [head.i16(36)?, head.i16(38)?, head.i16(40)?, head.i16(42)?],
+        mac: [hhea.i16(4)?, hhea.i16(6)?, hhea.i16(8)?],
+        lowest_ppem: head.u16(46)?,
+        subscript: [os2.i16(10)?, os2.i16(12)?, os2.i16(14)?, os2.i16(16)?],
+        superscript: [os2.i16(18)?, os2.i16(20)?, os2.i16(22)?, os2.i16(24)?],
+        strikeout: [os2.i16(26)?, os2.i16(28)?],
+        underline: [post.i16(8)?, post.i16(10)?],
+    })
 }
 
 /// hmtx の送り幅の並び (hhea の numberOfHMetrics の数)。
@@ -325,17 +470,39 @@ fn advances(hhea: Reader<'_>, hmtx: Reader<'_>) -> Option<Vec<u16>> {
     (0..count).map(|index| hmtx.u16(index.checked_mul(4)?)).collect()
 }
 
+/// 面の埋め込みビットマップの表の添字。前の面と同じ表なら分け合い、初めての表なら `strikes` に足す。
+///
+/// # 契約
+/// - 拒む: EBLC か EBDT が無ければ `None`
+/// - 後: 中身の同じ表の添字。無ければ写しを終わりに足した添字 @test(the_faces_share_one_copy_of_the_strikes)
+/// - 変える: strikes
+///
+/// 篩型で絞らない: 表はどの長さでも (比べて写すだけ)
+#[flux_rs::spec(fn(&Tables, &mut Vec<Strikes>) -> Option<usize>)]
+fn shared_strikes(tables: &Tables<'_>, strikes: &mut Vec<Strikes>) -> Option<usize> {
+    let places = tables.get(*b"EBLC")?.bytes;
+    let images = tables.get(*b"EBDT")?.bytes;
+    for (index, known) in strikes.iter().enumerate() {
+        if known.places == places && known.images == images {
+            return Some(index);
+        }
+    }
+    strikes.push(Strikes { places: places.to_vec(), images: images.to_vec() });
+    strikes.len().checked_sub(1)
+}
+
 impl FontFile {
     /// ファイルの中身から面を読む。
     ///
     /// # 契約
     /// - 拒む: 目録・名前表・cmap・head・OS/2・post・hhea・hmtx を読めない面があれば `None`
-    /// - 後: 目録の順の面 (名前・文字の対応・寸法の欄・送り幅) @test(the_collection_faces_are_named_in_every_language)
+    /// - 後: 目録の順の面 (名前・文字の対応・寸法の欄・送り幅・埋め込みビットマップ) @test(the_collection_faces_are_named_in_every_language)
     ///
     /// 篩型で絞らない: 中身はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&[u8]) -> Option<FontFile>)]
     pub fn parse(bytes: &[u8]) -> Option<FontFile> {
         let mut faces = Vec::new();
+        let mut bitmaps = Vec::new();
         for dir in directories(bytes)? {
             let tables = tables_at(bytes, dir)?;
             let Families { every: names, english, japanese } = family_names(tables.get(*b"name")?)?;
@@ -348,47 +515,107 @@ impl FontFile {
             let panose = Panose { family: *os2.bytes.get(32)?, serif: *os2.bytes.get(33)? };
             let fixed_pitch = tables.get(*b"post")?.u32(12)? != 0;
             let advances = advances(tables.get(*b"hhea")?, tables.get(*b"hmtx")?)?;
+            let outline = outline_units(os2, tables.get(*b"head")?, tables.get(*b"hhea")?, tables.get(*b"post")?)?;
+            let spellings = spellings(tables.get(*b"name")?)?;
             let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, CharRange { first: os2.u16(64)?, last: os2.u16(66)? });
             let behaviors = tables.get(*b"gasp").map_or(Some(Vec::new()), behaviors)?;
             let strikes = tables.get(*b"EBLC").map_or(Some(Vec::new()), strikes)?;
+            let linear = tables.position(*b"LTSH");
             let scan_control = tables.get(*b"prep").and_then(|prep| ScanControl::read(prep.bytes));
             let long_offsets = head.i16(50)? == 1;
             let left_bearing = tables.get(*b"hhea")?.i16(12)?;
-            faces.push(Face { names, left_bearing, english, japanese, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, directory: dir, long_offsets, behaviors, strikes, scan_control });
+            faces.push(Face { names, left_bearing, english, japanese, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, outline, spellings, directory: dir, long_offsets, behaviors, strikes, linear, scan_control, bitmaps: shared_strikes(&tables, &mut bitmaps) });
         }
-        Some(FontFile { faces, bytes: bytes.into() })
+        Some(FontFile { faces, strikes: bitmaps, bytes: bytes.into() })
     }
 
-    /// 面 `face` のグリフ `glyph` の輪郭 (制御点も)。
+    /// 面 `face` のグリフ `glyph` の送り幅が大きさに比例し始める em の画素の数 (LTSH の yPels)。
+    ///
+    /// # 契約
+    /// - 拒む: LTSH が無いか、番号のグリフが無ければ `None`
+    /// - 後: yPels の値 @test(the_linear_sizes_are_read)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<u8>)]
+    pub(super) fn linear_from(&self, face: &Face, glyph: u16) -> Option<u8> {
+        let table = face.linear?;
+        if glyph >= (Reader { bytes: &self.bytes }).u16(table.checked_add(2)?)? {
+            return None;
+        }
+        self.bytes.get(table.checked_add(4)?.checked_add(usize::from(glyph))?).copied()
+    }
+
+    /// 面 `face` のグリフ `glyph` の字のファイルの中身。
     ///
     /// # 契約
     /// - 拒む: loca か glyf を読めないか、複合のグリフなら `None`
-    /// - 後: 輪郭ごとの点。長さ 0 のグリフは輪郭なし @test(the_outlines_keep_their_control_points)
+    /// - 後: 箱の左の端と、輪郭ごとの点と命令のバイト。長さ 0 のグリフは左の端が 0 で、輪郭も命令もなし @test(the_outlines_keep_their_control_points)
     ///
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Vec<Vec<OutlinePoint>>>)]
-    pub(super) fn contours(&self, face: &Face, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Written>)]
+    fn program(&self, face: &Face, glyph: u16) -> Option<Written<'_>> {
         let tables = tables_at(&self.bytes, face.directory)?;
         let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
         let index = usize::from(glyph);
         let start = glyph_offset(&loca, index, face.long_offsets)?;
         let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
         let bytes = glyf.bytes.get(start..end)?;
-        if bytes.is_empty() { Some(Vec::new()) } else { outline(bytes).map(|(_, contours)| contours) }
+        if bytes.is_empty() {
+            return Some(Written { left: 0, contours: Vec::new(), code: &[] });
+        }
+        let ((left, ..), contours) = outline(bytes)?;
+        Some(Written { left, contours, code: instructions(bytes)? })
     }
 
-    /// 面 `face` のグリフ `glyph` の、em が `ppem` 画素の大きさの埋め込みのビットマップ。
+    /// 面 `face` のグリフ `glyph` の送り幅の両端の横の座標 (em の単位)。`left` は輪郭の箱の左の端。
     ///
     /// # 契約
-    /// - 拒む: 面にその大きさが無いか、[`strike::bitmap`] の拒むものなら `None`
-    /// - 後: [`strike::bitmap`] の値 @test(every_menu_letter_matches_the_other_reader) @test(the_letters_without_a_bitmap_are_refused)
+    /// - 拒む: hmtx に無いグリフなら `None`
+    /// - 後: 左の端から hmtx の左の余白だけ左と、そこから送り幅だけ右 @test(the_advance_starts_at_the_left_bearing)
     ///
-    /// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, &Face, u32, u16) -> Option<Bitmap>)]
-    pub(super) fn bitmap(&self, face: &Face, ppem: u32, glyph: u16) -> Option<Bitmap> {
-        let size = face.strikes.iter().position(|strike| u32::from(*strike) == ppem)?;
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16, i16) -> Option<[i64; 2]>)]
+    fn sides(&self, face: &Face, glyph: u16, left: i16) -> Option<[i64; 2]> {
+        let metrics = tables_at(&self.bytes, face.directory)?.get(*b"hmtx")?;
+        let (index, whole) = (usize::from(glyph), face.advances.len());
+        // 送り幅の数より後ろのグリフは、最後の送り幅と、左の余白だけの並び。
+        let bearing = match index.checked_sub(whole) {
+            None => index.checked_mul(4)?.checked_add(2)?,
+            Some(after) => whole.checked_mul(4)?.checked_add(after.checked_mul(2)?)?,
+        };
+        let start = i64::from(left).checked_sub(i64::from(metrics.i16(bearing)?))?;
+        let advance = face.advances.get(index).or(face.advances.last())?;
+        Some([start, start.checked_add(i64::from(*advance))?])
+    }
+
+    /// 面 `face` のグリフ `glyph` の輪郭 (制御点も)。
+    ///
+    /// # 契約
+    /// - 拒む: [`FontFile::program`] の拒むものなら `None`
+    /// - 後: 輪郭ごとの点。長さ 0 のグリフは輪郭なし @test(the_outlines_keep_their_control_points)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Vec<Vec<OutlinePoint>>>)]
+    pub(super) fn contours(&self, face: &Face, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
+        self.program(face, glyph).map(|written| written.contours)
+    }
+
+    /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの命令を実行した輪郭と、細い所の標本の補い方。
+    ///
+    /// # 契約
+    /// - 拒む: 命令・CVT の表を読めないか、[`FontFile::program`] か [`FontFile::sides`] の拒むグリフか、[`Machine`] の拒む命令なら `None`
+    /// - 後: 輪郭ごとの点と、命令の決めた送り幅。長さ 0 のグリフは輪郭なし @test(the_hinted_outline_is_that_of_freetype) @test(sake::guests kanawidth_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16, Ppem) -> Option<Hinted>)]
+    pub(super) fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
         let tables = tables_at(&self.bytes, face.directory)?;
-        strike::bitmap(&tables.get(*b"EBLC")?, &tables.get(*b"EBDT")?, size, glyph)
+        let (fpgm, prep, cvt) = (tables.get(*b"fpgm")?, tables.get(*b"prep")?, tables.get(*b"cvt ")?);
+        let Written { left, contours, code } = self.program(face, glyph)?;
+        let sides = self.sides(face, glyph, left)?;
+        let mut machine = Machine::prepared(Program { functions: fpgm.bytes, prepare: prep.bytes, controls: cvt.bytes }, face.upm, size)?;
+        let contours = machine.fit(&contours, sides, code)?;
+        Some(Hinted { contours, dropout: machine.dropout()?, advance: machine.advance()? })
     }
 }
 

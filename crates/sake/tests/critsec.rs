@@ -20,7 +20,7 @@ mod critsec {
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, CrtCase, Kernel32Case};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, program};
     use sake_testkit::{CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN};
 
@@ -96,7 +96,7 @@ mod critsec {
                 calls.push(Call { dll: Dll::Kernel32, function: "DeleteCriticalSection", args: vec![section] });
             }
             let mut host = FakeHost::new(Behavior::default());
-            let outcome = run(&mut host, &program(&calls, &[]), Options { step_limit: 200_000, ..Options::default() });
+            let outcome = host.run(&program(&calls, &[]), Options { step_limit: 200_000, ..Options::default() });
             match model(&ops) {
                 // 削除は自分が持つセクションにもでき、値を返さない (0)。
                 Ok(code) => prop_assert_eq!(outcome.end, End::Exited { code: if delete { 0 } else { code }, exception: None }),
@@ -115,7 +115,7 @@ mod critsec {
         let outcome = |op: Op| {
             let calls = [Call { dll: Dll::Kernel32, function: op.function(), args: vec![Arg::Data(0x100)] }];
             let mut host = FakeHost::new(Behavior::default());
-            run(&mut host, &program(&calls, &[]), Options::default()).end
+            host.run(&program(&calls, &[]), Options::default()).end
         };
         assert!(matches!(outcome(Op::Enter), End::Unsupported(Unsupported::Api { case: Case::Kernel32(Kernel32Case::UninitializedCriticalSection), .. })));
         assert!(matches!(outcome(Op::Leave), End::Unsupported(Unsupported::Api { case: Case::Crt(CrtCase::LeaveByNonOwner), .. })));

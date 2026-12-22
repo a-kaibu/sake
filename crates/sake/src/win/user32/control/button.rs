@@ -1,70 +1,61 @@
-//! ボタンのコントロール (押しボタンとチェック ボックス) の状態のメッセージ (BM_*) と、左ボタンでの押下。
+//! 押しボタンとチェックボックスのメッセージ: 印・押した形・フォーカスと、WM_COMMAND の知らせ。
 //!
-//! Windows 実機 (guest/dxmenu.golden): 押すと、マウスを捕まえ、フォーカスを得て (失う側と得る側が描き直す)、押された絵に
-//! する。離すと、元の絵に戻し、チェック ボックスは印を替えて描き直し、親へ WM_COMMAND (番号、BN_CLICKED) を送る。
+//! Windows 実機 (guest/ctlpaint.golden) の順:
+//! - BM_SETCHECK は印が変わるときだけその場で描き直す。答えは 0。
+//! - WM_LBUTTONDOWN は、フォーカスが無ければ移し、マウスを捕まえて押した形で描き直す。WM_LBUTTONUP は押した形をやめて描き直し、
+//!   自動のチェックボックスなら印を替えて描き直し、親へ WM_COMMAND (番号、自分) を送る。BM_CLICK はその二つを続けて行う。
+//! - 捕まえている間に中を動くポインタの WM_MOUSEMOVE は、押した形のまま描き直す (guest/dxmenu.golden)。
+//! - フォーカスを失うボタンは、その場の描き直しの他に、更新の領域に入る (親へ WM_PAINT が後で届く)。
 
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
-use crate::win::user32::accel::WM_COMMAND;
-use crate::win::user32::input::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
-use crate::win::user32::seq::{self, Done, Effect, Send, Step};
-use crate::win::user32::{Family, Hwnd, Role};
 use crate::win::{Reply, state};
-
+use super::super::family::{self, Family};
+use super::super::seq::{self, Done, Effect, Send, Step, WM_KILLFOCUS, WM_SETFOCUS};
+use super::super::{Hwnd, Role};
+use super::super::accel::WM_COMMAND;
+use super::super::input::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
 use super::{BS_DEFPUSHBUTTON, Control, Kind};
-use super::repaint;
+use super::paint;
 
 /// BM_GETCHECK。
-pub(in crate::win::user32) const BM_GETCHECK: u32 = 0x00F0;
+pub(super) const BM_GETCHECK: u32 = 0x00F0;
 /// BM_SETCHECK。
-pub(in crate::win::user32) const BM_SETCHECK: u32 = 0x00F1;
+pub(super) const BM_SETCHECK: u32 = 0x00F1;
 /// BM_GETSTATE。
-pub(in crate::win::user32) const BM_GETSTATE: u32 = 0x00F2;
-/// 関数の名前 (扱わない使い方の報告)。
+pub(super) const BM_GETSTATE: u32 = 0x00F2;
+/// BM_CLICK。
+pub(super) const BM_CLICK: u32 = 0x00F5;
+/// WM_CAPTURECHANGED。
+pub(super) const WM_CAPTURECHANGED: u32 = 0x0215;
+/// BST_CHECKED。
+const BST_CHECKED: u32 = 1;
+/// ボタンの処理の名前 (止めたときの文)。
 const API: &str = "ControlProc";
 
-/// ボタンの状態の替え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Change {
-    /// 押されて見えるか。
-    Pressed(bool),
-    /// チェック ボックスの印があるか。
-    Checked(bool),
-    /// 既定の押しボタンか (様式の BS_DEFPUSHBUTTON も)。
-    Default(bool),
-}
-
-/// `change` が替える欄と、その新しい値。
+/// 押しボタン `hwnd` を既定にするか、既定をやめる (様式の BS_DEFPUSHBUTTON も。壊れていれば何もしない)。
 ///
 /// # 契約
-/// - 拒む: その状態を持たないウィンドウなら `None`
-/// - 後: ボタンの種類の、替える欄 @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: なし
-const fn slot(role: &mut Role, change: Change) -> Option<(&mut bool, bool)> {
-    match (role, change) {
-        (Role::Control(Control { kind: Kind::PushButton { pressed, .. } | Kind::CheckBox { pressed, .. }, .. }), Change::Pressed(value)) => Some((pressed, value)),
-        (Role::Control(Control { kind: Kind::CheckBox { checked, .. }, .. }), Change::Checked(value)) => Some((checked, value)),
-        (Role::Control(Control { kind: Kind::PushButton { default, .. }, .. }), Change::Default(value)) => Some((default, value)),
-        (Role::Control(_) | Role::Guest | Role::Dialog(_), Change::Pressed(_) | Change::Checked(_) | Change::Default(_)) => None,
-    }
-}
-
-/// ボタン `hwnd` の状態を替える (壊れていれば何もしない)。
-///
-/// # 契約
-/// - 拒む: ボタンでないコントロール、印の無い押しボタンの印、押しボタンでないものの既定なら内部の不変条件の違反
-/// - 後: 印か押された見かけか既定だけを替えた @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: user.windows
+/// - 拒む: 押しボタンでなければ内部の不変条件の違反
+/// - 後: 既定の印と様式の BS_DEFPUSHBUTTON が `default` @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: user
 /// - 失敗: 何も変えない
-pub(in crate::win::user32) fn change(user: &mut User, hwnd: Hwnd, change: Change) -> Result<(), End> {
-    let Some(window) = user.windows.get_mut(&hwnd) else { return Ok(()) };
-    let (slot, value) = slot(&mut window.role, change).ok_or(state("状態を替えるボタンが無い"))?;
-    *slot = value;
-    if let Change::Default(value) = change {
-        window.style = window.style & !BS_DEFPUSHBUTTON | if value { BS_DEFPUSHBUTTON } else { 0 };
+pub(in crate::win::user32) fn set_default(user: &mut User, hwnd: Hwnd, default: bool) -> Result<(), End> {
+    let Some(window) = user.window(hwnd.0) else {
+        return Ok(());
+    };
+    let Role::Control(Control { kind: Kind::PushButton { .. }, .. }) = &window.role else {
+        return Err(state("既定にする押しボタンが無い"));
+    };
+    let style = window.style & !BS_DEFPUSHBUTTON | if default { BS_DEFPUSHBUTTON } else { 0 };
+    if let Some(window) = user.windows.get_mut(&hwnd) {
+        window.style = style;
+    }
+    if let Some(Control { kind: Kind::PushButton { default: slot }, .. }) = user.control_mut(hwnd) {
+        *slot = default;
     }
     Ok(())
 }
@@ -97,90 +88,112 @@ impl Shown {
     }
 }
 
-/// 左ボタンを離したとき、または捕まえたままポインタが動いたとき、点 (クライアントの座標の `lparam`) がボタンの中か。
+/// マウスの引数 `lparam` の点が、大きさ (`width`, `height`) のクライアントの中か。
 ///
 /// # 契約
-/// - 後: 符号つき 16 ビットの横と縦が、0 以上で大きさ `size` より小さければ真 @kani(user_button_inside)
+/// - 後: 符号つき 16 ビットの x と y が共に 0 以上で大きさより小さければ真 @kani(user_button_point)
 ///
-/// 篩型で絞らない: 点はどの値でも (比べるだけ)
+/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, (u32, u32)) -> bool)]
-pub fn inside(lparam: u32, (width, height): (u32, u32)) -> bool {
+pub(super) fn point_inside(lparam: u32, (width, height): (u32, u32)) -> bool {
     let [x0, x1, y0, y1] = lparam.to_le_bytes();
-    let within = |value: i16, room: u32| u32::try_from(value).is_ok_and(|value| value < room);
-    within(i16::from_le_bytes([x0, x1]), width) && within(i16::from_le_bytes([y0, y1]), height)
+    let (x, y) = (u16::from_le_bytes([x0, x1]), u16::from_le_bytes([y0, y1]));
+    x < 0x8000 && y < 0x8000 && u32::from(x) < width && u32::from(y) < height
+}
+
+/// 押す段: フォーカスを移し、捕まえ、押した形で描く。
+///
+/// # 契約
+/// - 後: フォーカスが無ければ移す段、捕まえる段、押した形にする段、描き直す段 @test(sake::guests ctlpaint::the_default_host_matches_windows)
+fn press_steps(hwnd: Hwnd) -> Vec<Step> {
+    vec![Step::Focus(hwnd), Step::Effect(Effect::Capture(hwnd)), Step::Effect(Effect::Press { hwnd, pressed: true }), Step::Repaint(hwnd)]
+}
+
+/// ボタンの中で放す段: 捕まえと押した形をやめ、自動のチェックボックスは印を替え、親へ知らせる。
+///
+/// # 契約
+/// - 拒む: 親の無いボタンなら内部の不変条件の違反
+/// - 後: 放して描く段、自動のチェックボックスなら印を替えて描く段、WM_COMMAND の段 @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+fn release_steps(user: &User, hwnd: Hwnd, kind: &Kind) -> Result<Vec<Step>, End> {
+    let Some(Family::Child { parent, id }) = user.window(hwnd.0).map(|window| window.family) else {
+        return Err(state("親の無いボタン"));
+    };
+    let mut steps = vec![Step::Effect(Effect::Press { hwnd, pressed: false }), Step::Repaint(hwnd)];
+    if matches!(kind, Kind::CheckBox { automatic: true, .. }) {
+        steps.push(Step::Effect(Effect::Toggle(hwnd)));
+        steps.push(Step::Repaint(hwnd));
+    }
+    steps.push(Step::Effect(Effect::Release(hwnd)));
+    steps.push(Step::Send(Send::values(parent, WM_COMMAND, id & 0xFFFF, hwnd.0)));
+    Ok(steps)
 }
 
 /// ボタン `hwnd` のメッセージ。
 ///
 /// # 契約
-/// - 拒む: 押しボタンか見えるボタンの BM_SETCHECK、0 と 1 でない印、使えないボタンか他のウィンドウが捕まえている間の押下、押したまま外へ出たポインタなら `End`
-/// - 後: BM_GETCHECK は印 (押しボタンは 0)、BM_GETSTATE は [`Shown::bits`]、BM_SETCHECK は印を替えて 0。押下と離しはモジュールの説明の段を送って 0 @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 拒む: BST_CHECKED より大きい BM_SETCHECK、見えないか使えないボタンか他のウィンドウが捕まえている間のマウスのメッセージと BM_CLICK、押したまま外へ出たポインタなら `End`。ボタンでなければ内部の不変条件の違反
+/// - 後: モジュールの説明の順の列。BM_GETCHECK は印、BM_GETSTATE は [`Shown::bits`] @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始めた後で止まる
+/// - 失敗: 変えうる ctx — 列を始めた後で描く途中で止まる
 ///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
-pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
+/// 篩型で絞らない: メッセージの番号と引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u32)) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let user = ctx.dll();
-    let (window, control) = repaint::control(user, hwnd)?;
-    let (checked, pressed) = match control.kind {
-        Kind::PushButton { pressed, .. } => (None, pressed),
-        Kind::CheckBox { checked, pressed } => (Some(checked), pressed),
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => {
-            return Err(state("ボタンでないコントロール"));
+    let (window, control) = paint::control(user, hwnd)?;
+    let (kind, pressed) = (control.kind.clone(), control.pressed);
+    let checked = match kind {
+        Kind::CheckBox { checked, .. } => Some(checked),
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => None,
+    };
+    let steps = match message {
+        BM_GETCHECK => return Ok(Reply::Return(u32::from(checked == Some(true)))),
+        BM_GETSTATE => {
+            let focused = user.queues.get(&window.thread).is_some_and(|queue| queue.focus == Some(hwnd));
+            return Ok(Reply::Return(Shown { checked, pressed, focused }.bits()));
+        }
+        BM_SETCHECK => {
+            if wparam > BST_CHECKED {
+                return Err(unsupported(API, User32Case::IndeterminateCheck));
+            }
+            match checked {
+                Some(old) if old != (wparam == BST_CHECKED) => vec![Step::Effect(Effect::Toggle(hwnd)), Step::Repaint(hwnd)],
+                Some(_) | None => return Ok(Reply::Return(0)),
+            }
+        }
+        WM_SETFOCUS => vec![Step::Repaint(hwnd)],
+        WM_KILLFOCUS => {
+            let mut steps = vec![Step::Repaint(hwnd)];
+            if family::shown(user, hwnd) {
+                steps.push(Step::Effect(Effect::Invalidate(hwnd)));
+            }
+            steps
+        }
+        _ => {
+            if !family::shown(user, hwnd) {
+                return Err(unsupported(API, User32Case::HiddenButtonClick));
+            }
+            let captured = user.desktop.capture;
+            match message {
+                WM_LBUTTONDOWN | BM_CLICK if window.style & family::WS_DISABLED != 0 || captured.is_some_and(|other| other != hwnd) => {
+                    return Err(unsupported(API, User32Case::DisabledButtonPress));
+                }
+                WM_LBUTTONDOWN => press_steps(hwnd),
+                BM_CLICK => {
+                    let mut steps = press_steps(hwnd);
+                    steps.extend(release_steps(user, hwnd, &kind)?);
+                    steps
+                }
+                WM_LBUTTONUP | WM_MOUSEMOVE if !pressed => return Ok(Reply::Return(0)),
+                WM_LBUTTONUP | WM_MOUSEMOVE if !point_inside(lparam, window.client.size()) => return Err(unsupported(API, User32Case::ButtonDragOutside)),
+                WM_LBUTTONUP => release_steps(user, hwnd, &kind)?,
+                WM_MOUSEMOVE => vec![Step::Repaint(hwnd)],
+                _ => return Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
+            }
         }
     };
-    let focused = user.queues.get(&window.thread).and_then(|queue| queue.focus) == Some(hwnd);
-    let shown = Shown { checked, pressed, focused };
-    let draw = repaint::redraw_steps(user, hwnd)?;
-    let state_step = |change| Step::Effect(Effect::Button { hwnd, change });
-    match message {
-        BM_GETCHECK => Ok(Reply::Return(u32::from(checked == Some(true)))),
-        BM_GETSTATE => Ok(Reply::Return(shown.bits())),
-        BM_SETCHECK => {
-            let value = match (checked, wparam) {
-                (Some(_), 0) => false,
-                (Some(_), 1) => true,
-                (Some(_) | None, _) => return Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
-            };
-            // 見えないボタンには描き直す段が無い。見えるボタンの描き直しは測っていない。
-            if !draw.is_empty() {
-                return Err(unsupported(API, User32Case::VisibleControlRepaint));
-            }
-            seq::run(ctx, thread, vec![state_step(Change::Checked(value))], Done::Value(0))
-        }
-        WM_LBUTTONDOWN => {
-            if window.style & crate::win::user32::family::WS_DISABLED != 0 || user.desktop.capture.is_some_and(|captured| captured != hwnd) {
-                return Err(unsupported(API, User32Case::DisabledButtonPress));
-            }
-            let mut steps = vec![Step::Effect(Effect::Capture(Some(hwnd))), Step::Focus(hwnd), state_step(Change::Pressed(true))];
-            steps.extend(draw);
-            seq::run(ctx, thread, steps, Done::Value(0))
-        }
-        WM_LBUTTONUP | WM_MOUSEMOVE => {
-            if user.desktop.capture != Some(hwnd) {
-                return Ok(Reply::Return(0));
-            }
-            if !inside(lparam, window.client.size()) {
-                return Err(unsupported(API, User32Case::ButtonDragOutside));
-            }
-            // 捕まえている間のポインタの動きは、押された見かけのまま描き直す。
-            if message == WM_MOUSEMOVE {
-                return seq::run(ctx, thread, draw, Done::Value(0));
-            }
-            let Family::Child { parent, id } = window.family else { return Err(state("親の無いボタン")) };
-            let mut steps = vec![state_step(Change::Pressed(false))];
-            steps.extend(draw.iter().copied());
-            if let Some(checked) = checked {
-                steps.push(state_step(Change::Checked(!checked)));
-                steps.extend(draw);
-            }
-            steps.push(Step::Effect(Effect::Capture(None)));
-            steps.push(Step::Send(Send::values(parent, WM_COMMAND, id & 0xFFFF, hwnd.0)));
-            seq::run(ctx, thread, steps, Done::Value(0))
-        }
-        _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
-    }
+    seq::run(ctx, thread, steps, Done::Value(0))
 }

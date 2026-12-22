@@ -1,6 +1,6 @@
 //! CoCreateInstance の、オブジェクトを作る前に決まる答え (`refusal`・`Context::of`・`Refusal::answer`) の性質。Windows 実機との照合は guest/comdsound.c。
 
-use super::{Context, Refusal, refusal};
+use super::{Class, Context, Refusal, refusal};
 use crate::win::error::WinError;
 
 /// 全ての引数で: 測った文脈だけを受け、初期化していないスレッドは必ず CO_E_NOTINITIALIZED、作ってよいのは拒む理由が
@@ -33,5 +33,15 @@ fn ole32_activation() {
         if let Refusal::NotRegistered(error) = refused {
             assert_eq!(error == WinError::INVALID_PARAMETER, word == 4);
         }
+    }
+}
+
+/// 三つのクラスの全て: 集約を断るのは、成功の後に ERROR_SXS_KEY_NOT_FOUND を残す DirectSound の二つだけ。
+#[kani::proof]
+#[kani::unwind(4)]
+fn ole32_class_rules() {
+    for (class, sound) in [(Class::DirectSound, true), (Class::DirectSound8, true), (Class::FilterGraph, false)] {
+        assert_eq!(class.refuses_aggregation(), sound);
+        assert_eq!(class.error_after(), if sound { WinError::SXS_KEY_NOT_FOUND } else { WinError::SUCCESS });
     }
 }

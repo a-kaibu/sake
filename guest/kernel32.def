@@ -37,8 +37,13 @@ FileTimeToDosDateTime@12
 FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
 FindClose@4
+FindCloseChangeNotification@4
+FindFirstChangeNotificationA@12
 FindFirstFileA@8
+FindFirstFileW@8
+FindNextChangeNotification@4
 FindNextFileA@8
+FindNextFileW@8
 FindResourceA@12
 FindResourceW@12
 FlsAlloc@4
@@ -97,6 +102,7 @@ GetProcessHeap@0
 GetStartupInfoA@4
 GetStartupInfoW@4
 GetStdHandle@4
+GetStringTypeA@20
 GetStringTypeW@16
 GetSystemDefaultLCID@0
 GetSystemDefaultLangID@0
@@ -114,6 +120,7 @@ GetTickCount@0
 GetTickCount64@0
 GetTimeZoneInformation@4
 GetUserDefaultLCID@0
+GetUserDefaultLangID@0
 GetUserDefaultLocaleName@8
 GetUserDefaultUILanguage@0
 GetVersion@0
@@ -162,6 +169,7 @@ LeaveCriticalSection@4
 LoadLibraryA@4
 LoadLibraryExA@12
 LoadLibraryExW@12
+LoadLibraryW@4
 LoadResource@8
 LocalAlloc@8
 LocalFileTimeToFileTime@8
@@ -211,6 +219,7 @@ SetFilePointerEx@20
 SetHandleCount@4
 SetLastError@4
 SetThreadAffinityMask@8
+SetThreadIdealProcessor@8
 SetThreadPriority@8
 SetUnhandledExceptionFilter@4
 SetWaitableTimer@24

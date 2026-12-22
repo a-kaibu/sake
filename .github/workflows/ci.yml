@@ -16,12 +16,12 @@ permissions:
 
 concurrency:
   # PR は PR ごとに一つだけ走らせ、新しい push と閉じた (マージした) PR が実行中の run を取り消す (古いコミットの
-  # 結果は誰も使わず、同時実行の枠 20 を塞ぐだけ)。main は全てのコミットを最後まで確かめるので、push の組は
-  # コミットごとに分ける (ref の組だと、待っている古い run を新しい push の run が取り消す。concurrency は組ごとに
-  # 待ちを一つしか持たない)。
+  # 結果は誰も使わず、同時実行の枠 20 を塞ぐだけ)。main の push は ref の一つの組にする: 走っている run は最後まで走り、
+  # 待っている古いコミットの run だけを新しい push の run が置き換える (concurrency は組ごとに待ちを一つしか持たない。
+  # こた 2026-12-22「飛ばす」。どのコミットで壊れたかは、要るときに workflow_dispatch で後から確かめる)。
   # PR の組は ref でなく番号で分ける: マージで閉じた PR の run の github.ref は合流先 (refs/heads/main) になり、
-  # ref の組だと main の push の run を取り消していた。
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('{0}@{1}', github.ref, github.sha) }}
+  # ref の組だと main の push の実行中の run を取り消していた。
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -106,7 +106,7 @@ jobs:
 
   mutants:
     # PR ごとの最小の変異試験 (こた 2026-12-20「mutation は最低限にして 夜間バッチでもいい」): 差分の行の変異が
-    # 30 件以下なら一つのジョブで全て当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった
+    # 10 件以下なら一つのジョブで全て当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった
     # 変異を拒む (scripts/ci/mutants.py pr)。超える分と main に入った全ての差分は夜間 (nightly.yml) が当てる。
     # 全体の変異は週次 (weekly.yml) が回す。
     name: mutants
@@ -129,7 +129,7 @@ jobs:
           scripts/ci/z3.sh
           scripts/ci/nextest.sh
           scripts/ci/cargo-mutants.sh
-      - name: 差分の変異 (30 件まで)
+      - name: 差分の変異 (10 件まで)
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/ci/mutants.py pr "$BASE"

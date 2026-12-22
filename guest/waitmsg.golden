@@ -1,0 +1,19 @@
+waitmsg: start
+post.new=0x00000001 error=0x000004d2 waited=0x00000000
+post.again=0x00000001 error=0x000004d2 waited=0x00000000
+post.peeked=0x00000001 error=0x000004d2 waited=0x00000001
+post.peeked got=0x00008000
+proc=0x00008000 posted=0x00000000
+post.peeked got=0x00008000
+proc=0x00008000 posted=0x00000000
+post.drained=0x00000001 error=0x000004d2 waited=0x00000001
+post.drained got=0x00008000
+proc=0x00008000 posted=0x00000000
+timer.fire=0x00000001 error=0x000004d2 waited=0x00000000
+sent=0x00000001 error=0x000004d2 waited=0x00000000
+proc=0x00008001 posted=0x00000000
+sent.rest got=0x00008000
+proc=0x00008000 posted=0x00000000
+quit.new=0x00000001 error=0x000004d2 waited=0x00000000
+quit got=0x00000012
+waitmsg: end

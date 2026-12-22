@@ -1,11 +1,13 @@
 //! コントロールの絵: 種類・大きさ・状態・文字の寸法から、描くもの ([`Op`]) の並びを決める。描くのは gdi32 の
 //! [`crate::win::gdi32::look`]。
 //!
-//! Windows 実機 (guest/dxmenu.golden の pixels、視覚の様式の無いコントロール) の形:
-//! - 押しボタン: 外の縁は上と左が COLOR_3DHILIGHT・下と右が COLOR_3DDKSHADOW、内の縁は COLOR_3DLIGHT と COLOR_3DSHADOW。既定の
-//!   押しボタンはその外に COLOR_WINDOWFRAME の枠があり、縁は 1 だけ内になる。フォーカスの点線は 4 だけ内。文字は、下線の 1 行を足した高さの真ん中。
-//! - チェック ボックス: 左の、高さの真ん中に 13 × 13 の沈んだ箱。文字は左から [`check_text`]、フォーカスの点線は文字の左 1 から右 1 まで、
-//!   高さの全体。無効なら箱の内は COLOR_3DFACE、印は COLOR_3DSHADOW、文字は右下に 1 ずれた COLOR_3DHILIGHT の上の COLOR_3DSHADOW。
+//! Windows 実機 (guest/dxmenu.golden・guest/ctlpaint.golden の pixels、視覚の様式の無いコントロール) の形:
+//! - 押しボタン: 外の縁は上と左が COLOR_3DHILIGHT・下と右が COLOR_3DDKSHADOW、内の縁は COLOR_3DLIGHT と COLOR_3DSHADOW。押している間は
+//!   上と左が COLOR_3DDKSHADOW と COLOR_3DSHADOW、下と右が COLOR_3DHILIGHT と COLOR_3DLIGHT (guest/ctlpaint.golden)。既定の
+//!   押しボタンはその外に COLOR_WINDOWFRAME の枠があり、縁は 1 だけ内になり、押している間の縁は COLOR_3DSHADOW の一重。
+//!   フォーカスの点線は縁から 3 だけ内。文字は、下線の 1 行を足した高さの真ん中で、押している間は右と下へ 1 ずれる。
+//! - チェック ボックス: 左の、高さの真ん中に 13 × 13 の沈んだ箱。文字は左から [`check_text`]、フォーカスの点線は文字を
+//!   左と上に 1、右に 1、下に 2 だけ囲み、コントロールの中に収める。無効なら箱の内は COLOR_3DFACE、印は COLOR_3DSHADOW、文字は右下に 1 ずれた COLOR_3DHILIGHT の上の COLOR_3DSHADOW。
 //!   使えないボタンの文字は、フォントの品質によらず白黒の画素。フォーカスの点線は、COLOR_3DFACE との排他的論理和。
 //! - 組の枠: 文字の高さの半分から下の、刻んだ線の矩形。文字は左から 9 で、その左右 2 までは線を消す。
 //! - コンボボックス: 沈んだ縁 (2) の内をブラシで塗り、右に 17 の幅の浮いたボタンと下向きの三角 ([`arrow_of`])。
@@ -18,6 +20,17 @@ use crate::win::user32::syscolor::{Color, rgb};
 
 use super::SM_CXVSCROLL;
 use super::button::Shown;
+
+/// Static の文字の揃え方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Align {
+    /// 左 (SS_LEFT)。
+    Left,
+    /// 真ん中 (SS_CENTER)。
+    Center,
+    /// 右 (SS_RIGHT)。
+    Right,
+}
 
 /// 描くコントロールの種類と状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,8 +55,8 @@ pub enum Look {
     },
     /// 組の枠。
     Group,
-    /// 左揃えの一行の文字の Static。
-    Text,
+    /// 一行の文字の Static。
+    Text(Align),
     /// コンボボックスの縁とボタン。
     Combo {
         /// 使えるか。
@@ -83,9 +96,11 @@ pub struct Paints {
 }
 
 /// 箱の辺。
-const BOX: i64 = 13;
+pub(super) const BOX: i64 = 13;
 /// チェック ボックスの箱と文字の間の、「0」の幅の半分のほかの幅。
 const CHECK_GAP: i64 = 2;
+/// 押しボタンの縁からフォーカスの点線まで。
+const FOCUS_INSET: i64 = 3;
 /// 組の枠の文字の左端。
 pub(super) const GROUP_TEXT: i64 = 9;
 /// 組の枠の文字の左右の、線を消す幅。
@@ -124,7 +139,7 @@ pub const fn arrow_of(height: u32) -> Option<Arrow> {
 /// 「0」の幅が `digit` のフォントの、チェック ボックスの文字の左端。
 ///
 /// # 契約
-/// - 後: 箱の幅 13 と 2 と、`digit` の半分 (切り捨て) の和。guest/dxmenu.golden は 4 で 17、guest/dxmenuja.golden は 6 で 18 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+/// - 後: 箱の幅 13 と 2 と、`digit` の半分 (切り捨て) の和。guest/dxmenu.golden は 4 で 17、guest/dxmenuja.golden と guest/ctlpaint.golden は 6 で 18、guest/ctlpaint.golden は 8 で 19 @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (飽和する)
 #[flux_rs::spec(fn(i64) -> i64)]
@@ -195,7 +210,7 @@ fn write_disabled(ops: &mut Vec<Op>, label: &Label, at: (i64, i64)) {
 /// 大きさ `size` の箱を、幅か高さ `room` の真ん中に置いた端 (割り算は切り捨て)。
 ///
 /// # 契約
-/// - 後: (`room` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_look_middle)
+/// - 後: (`room` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_control_face)
 ///
 /// 篩型で絞らない: 長さはどの値でも (飽和する)
 #[flux_rs::spec(fn(i64, i64) -> i64)]
@@ -222,10 +237,13 @@ fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, de
         whole
     };
     ops.push(Op::Brush(body, paints.brush));
-    if pressed {
+    if pressed && default {
         for part in edges(body) {
             ops.push(Op::Fill(part, rgb(Color::Shadow3d)));
         }
+    } else if pressed {
+        edge(ops, body, Color::DarkShadow3d, Color::Hilight3d);
+        edge(ops, nested(body, 1), Color::Shadow3d, Color::Light3d);
     } else {
         edge(ops, body, Color::Hilight3d, Color::DarkShadow3d);
         edge(ops, nested(body, 1), Color::Light3d, Color::Shadow3d);
@@ -234,7 +252,7 @@ fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, de
     let at = (middle(whole.right, label.size.width).saturating_add(shift), middle(whole.bottom, label.size.height.saturating_add(UNDERLINE)).saturating_add(shift));
     write(ops, label, at, rgb(Color::ButtonText), Smoothing::Font);
     if focused {
-        ops.push(Op::Dots(nested(whole, 4), rgb(Color::Face3d)));
+        ops.push(Op::Dots(nested(body, FOCUS_INSET), rgb(Color::Face3d)));
     }
 }
 
@@ -269,8 +287,8 @@ fn check_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, show
         write_disabled(ops, label, at);
     }
     if focused {
-        let right = left.saturating_add(label.size.width).saturating_add(1);
-        ops.push(Op::Dots(Area { left: left.saturating_sub(1), top: 0, right: right.min(whole.right), bottom: whole.bottom }, rgb(Color::Face3d)));
+        let around = Area { left: left.saturating_sub(1), top: at.1.saturating_sub(1), right: left.saturating_add(label.size.width).saturating_add(1), bottom: at.1.saturating_add(label.size.height).saturating_add(2) };
+        ops.push(Op::Dots(around.intersect(whole), rgb(Color::Face3d)));
     }
 }
 
@@ -345,9 +363,15 @@ pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paint
         Look::Push { default, pressed, focused } => push_button(&mut ops, whole, label, paints, default, pressed, focused),
         Look::Check { shown, enabled, left } => check_box(&mut ops, whole, label, paints, shown, enabled, left),
         Look::Group => group_box(&mut ops, whole, label, paints),
-        Look::Text => {
+        Look::Text(align) => {
             ops.push(Op::Brush(whole, paints.brush));
-            write(&mut ops, label, (0, 0), paints.text, Smoothing::Font);
+            let spare = whole.right.saturating_sub(label.size.width);
+            let left = match align {
+                Align::Left => 0,
+                Align::Center => spare.wrapping_div(2),
+                Align::Right => spare,
+            };
+            write(&mut ops, label, (left, 0), paints.text, Smoothing::Font);
         }
         Look::Combo { enabled, arrow } => combo_box(&mut ops, whole, paints.brush, enabled, arrow),
         Look::EditBack => ops.push(Op::Brush(whole, paints.brush)),

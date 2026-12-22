@@ -349,7 +349,11 @@ fn source(table: &Table) -> Result<String, String> {
         };
         writeln!(out, "    {text},").map_err(fail)?;
     }
-    out.push_str("];\n");
+    out.push_str("];\n\n");
+    for (byte, single) in (0..=u8::MAX).zip(table.single) {
+        let not = if matches!(single, Single::Lead) { "" } else { "!" };
+        writeln!(out, "const _: () = assert!({not}is_lead(0x{byte:02x}));").map_err(fail)?;
+    }
     if table.pairs.len() != table.alone_loose.len() {
         return Err("先頭のバイトの数が alone と dbcs で違う".to_owned());
     }
@@ -371,6 +375,25 @@ fn source(table: &Table) -> Result<String, String> {
         writeln!(out, "    (0x{unit:04x}, [0x{first:04x}, 0x{second:04x}]),").map_err(fail)?;
     }
     out.push_str("];\n");
+    Ok(out)
+}
+
+/// 変換できる符号 (1 バイトか、先頭のバイト × 256 + 続きのバイト) と、その UTF-16。
+pub fn decoded(golden: &str) -> Result<BTreeMap<u16, u16>, String> {
+    let table = read(golden)?;
+    let mut out = BTreeMap::new();
+    for (byte, single) in (0..=u8::MAX).zip(table.single) {
+        if let Single::Char(unit) = single {
+            out.insert(u16::from(byte), unit);
+        }
+    }
+    for (lead, row) in &table.pairs {
+        for (trail, pair) in (0..=u8::MAX).zip(row) {
+            if let Pair::Char(unit) = pair {
+                out.insert(u16::from_be_bytes([*lead, trail]), *unit);
+            }
+        }
+    }
     Ok(out)
 }
 
