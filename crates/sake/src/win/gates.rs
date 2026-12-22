@@ -1,6 +1,6 @@
 //! 境界の入口: import と、互換層がゲストに渡す入口のアドレス。
 
-use super::{GATE_FIRST, GATE_LAST, GATE_SLOT, Windows, api, kernel32, win16};
+use super::{GATE_FIRST, GATE_LAST, GATE_SLOT, Windows, api, kernel32, win16, win64};
 use super::api::Api;
 use crate::end::{End, Unsupported};
 use crate::pe::{Import, Symbol};
@@ -36,6 +36,10 @@ pub(super) enum GateTarget {
     Segmented,
     /// 16 ビットのプログラムの手続きの、32 ビットの側から呼ぶ入口。
     Procedure(win16::Procedure),
+    /// x64 のコードが呼ぶ関数。
+    Wide(Box<win64::Wide>),
+    /// x64 のコードが呼んだ 32 ビットの関数の戻り先 ([`Windows::resume_wide`])。
+    WideReturn,
 }
 
 /// 境界の入口の表の `index` 番目のアドレス。
@@ -52,6 +56,22 @@ fn gate_at(index: usize) -> Option<u32> {
 }
 
 impl Windows {
+    /// 境界の番地 `addr` の入口。
+    ///
+    /// # 契約
+    /// - 拒む: どの入口でもない番地なら `None`
+    /// - 後: その番地の入口 @test(a_built_program_calls_functions_in_order)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<&GateTarget>)]
+    pub(super) fn target_at(&self, addr: u32) -> Option<&GateTarget> {
+        let offset = addr.wrapping_sub(GATE_FIRST);
+        if !offset.is_multiple_of(GATE_SLOT) {
+            return None;
+        }
+        usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index))
+    }
+
     /// import を、読み込んだ DLL の export か境界の入口へ結びつけ、そのアドレスを返す。
     ///
     /// # 契約

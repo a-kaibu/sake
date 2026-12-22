@@ -93,6 +93,8 @@ impl Windows {
         {
             return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
         }
+        // x64 のコードの例外も、間にある 32 ビットの関数のハンドラには 32 ビットの形で配る。
+        self.leave_wide(thread);
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         self.dispatch(env, thread, cpu.reg(Reg::Esp), ExceptionRecord::of(exception), &encode(&cpu, exception.eip))
     }
