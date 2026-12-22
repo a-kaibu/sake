@@ -2533,3 +2533,15 @@ name = "childsnap"
 about = "子のプロセスのいるときのプロセスの一覧の写しを確かめるゲスト (`guest/childsnap.c`): 子の待つ間・終わった後・ハンドルを閉じた後の子の項目と、子から見た自分と親の項目。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "fullwin"
+about = "メニューつきの見えるウィンドウを、様式を変えて画面いっぱいに広げるゲスト (`guest/fullwin.c`、体験版 2199)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "screenhd"
+about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
+golden = true
+codepage = 1252

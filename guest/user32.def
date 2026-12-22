@@ -5,6 +5,7 @@ AdjustWindowRectEx@16
 AppendMenuA@16
 BeginPaint@8
 CallWindowProcA@20
+ChangeDisplaySettingsA@8
 ChangeWindowMessageFilter@8
 CharLowerA@4
 CharLowerBuffA@8
