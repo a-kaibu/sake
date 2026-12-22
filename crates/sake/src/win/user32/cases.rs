@@ -395,6 +395,8 @@ cases! {
         ResourceIdTitle = "資源の番号の題名",
         ResourceNameHashNotDecimal = "# の後が 16 ビットの十進の数でない資源の名前",
         ResourceNameWithHash = "# で始まる資源の名前",
+        RevealInPlace = "隠れたウィンドウの左上か大きさを変えずに、活性にせずに見せる HWND_NOTOPMOST の SetWindowPos",
+        RevealMovesVisible = "見えるウィンドウの長方形を変える、SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOCOPYBITS の SetWindowPos",
         RevertSystemMenu = "元に戻す GetSystemMenu(TRUE)",
         RewriteExtendedStyle = "今の拡張様式に WS_EX_TOPMOST を足す他の拡張様式の書き換え (測っていない)",
         RewriteModuleParentId = "モジュール・親・番号の書き換え",

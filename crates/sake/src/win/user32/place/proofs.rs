@@ -258,16 +258,40 @@ fn user_ex_style_rewrite() {
     }
 }
 
-/// 変えるのは伸びない大きさだけで、同じ大きさは変えない。
+/// 同じ大きさは変えず、クラスの様式が両方の向きの描き直しなら全体を描き直し、どちらも無ければ伸びない大きさだけを変える。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_fit_size() {
     use super::fit::{Fit, fit};
-    let (old, new): ((u32, u32), (u32, u32)) = kani::any();
-    match fit(old, new) {
-        None => assert!(new.0 > old.0 || new.1 > old.1),
-        Some(Fit::Same) => assert_eq!(old, new),
-        Some(Fit::Shrunk) => assert!(old != new && new.0 <= old.0 && new.1 <= old.1),
+    let (class, old, new): (u32, (u32, u32), (u32, u32)) = kani::any();
+    let grown = new.0 > old.0 || new.1 > old.1;
+    match fit(class, old, new) {
+        Ok(Fit::Same) => assert_eq!(old, new),
+        Ok(Fit::Whole) => assert!(old != new && class & 3 == 3),
+        Ok(Fit::Shrunk) => assert!(old != new && class & 3 == 0 && !grown),
+        Err(User32Case::FitGrown) => assert!(class & 3 == 0 && grown),
+        Err(User32Case::FitOtherStyle) => assert!(old != new && matches!(class & 3, 1 | 2)),
+        Err(_) => unreachable!(),
+    }
+}
+
+/// 隠れたウィンドウは左上と大きさの両方を変えるときだけ見せ、見えるウィンドウは同じ長方形だけを通す。任意の長方形。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_reveal_shape() {
+    use super::reveal::{Reveal, reveal_shape};
+    let [left, top, right, bottom, x, y, w, h]: [i32; 8] = kani::any();
+    let from = Rect { left, top, right, bottom };
+    let to = Rect { left: x, top: y, right: x.wrapping_add(w), bottom: y.wrapping_add(h) };
+    let visible: bool = kani::any();
+    let moved = (left, top) != (x, y);
+    let sized = (right.wrapping_sub(left), bottom.wrapping_sub(top)) != (w, h);
+    match reveal_shape(visible, from, to) {
+        Ok(Reveal::Same) => assert!(visible && from == to),
+        Ok(Reveal::Shown) => assert!(!visible && moved && sized),
+        Err(User32Case::RevealMovesVisible) => assert!(visible && (moved || sized)),
+        Err(User32Case::RevealInPlace) => assert!(!visible && !(moved && sized)),
+        Err(_) => unreachable!(),
     }
 }
 

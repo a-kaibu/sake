@@ -16,6 +16,8 @@ cases! {
         FrameStatistics = "出力のあるアダプタの鎖の、出した画面の統計",
         LaterBuffer = "二枚目からの裏の面",
         LaterInterface = "Windows 10 以後に足されたインターフェイスの照会",
+        ModeFlags = "測っていない旗の GetDisplayModeList",
+        ModeFormat = "画面へ出せるかを測っていない形の GetDisplayModeList",
         NotAdapter = "アダプタでないオブジェクト",
         NotChain = "画面へ出す鎖でないオブジェクト",
         NotDevice = "装置でないオブジェクト",

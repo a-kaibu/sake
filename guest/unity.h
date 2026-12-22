@@ -33,6 +33,7 @@ IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI ValidateRect(HWND hwnd, const RECT *rect);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT HWND WINAPI GetForegroundWindow(void);
+IMPORT UINT WINAPI SendInput(UINT count, const void *inputs, int size);
 IMPORT BOOL WINAPI IsIconic(HWND hwnd);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetFocus(void);
@@ -94,11 +95,25 @@ static inline void place(const char *name, HWND window, HWND after, int x, int y
     state(name, window);
 }
 
-/* クラスを登録し、隠れたウィンドウを作って記録を始める。 */
+/* 前面にする。二度目は、もう前面のときの答え。 */
+static inline void take_front(HWND window) {
+    call_begin("front");
+    call_end("front", (DWORD)SetForegroundWindow(window));
+    state("front", window);
+    call_begin("front.again");
+    call_end("front.again", (DWORD)SetForegroundWindow(window));
+}
+
+/*
+ * 前面を取れるのは最後の入力を送ったプロセスなので、初めにマウスを 1 画素だけ動かす。クラスを登録し、隠れたウィンドウを作って記録を始める。
+ */
 static inline HWND open_window(void) {
     static const WCHAR NAME[] = {'S', 'a', 'k', 'e', 'U', 'n', 'i', 't', 'y', 0};
+    /* INPUT_MOUSE、dx、dy、mouseData、MOUSEEVENTF_MOVE、time、dwExtraInfo。 */
+    static const DWORD NUDGE[7] = {0, 1, 0, 0, 1, 0, 0};
     WNDCLASSEXW wc;
     HWND window;
+    line("input", SendInput(1, NUDGE, sizeof(NUDGE)));
     wc.size = sizeof(wc);
     wc.style = 0x2Bu;
     wc.proc = unity_proc;

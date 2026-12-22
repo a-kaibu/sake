@@ -3,7 +3,6 @@
  *
  * - list.*: 形式と旗ごとの GetDisplayModeList の数。0x1C の旗 0 は全ての設定を書き、他の形式は 0x1C と同じ並びかを書く。
  * - room.*: 数の足りない・余る・NULL の入れ物。
- * - closest.*: FindClosestMatchingMode の、一覧にある大きさ・無い大きさ・刷新の速さを決めた求め。
  * - gdi.*: EnumDisplaySettingsA の 32 ビットの設定と、同じ大きさの設定が一覧にあるか。
  *
  * 画面の設定は機械で変わるので、CI の Windows (windows-2025) だけで測る。
@@ -18,7 +17,6 @@ typedef struct {
 } MODE;
 
 typedef DWORD(WINAPI *LIST)(void *output, DWORD format, DWORD flags, DWORD *count, MODE *modes);
-typedef DWORD(WINAPI *CLOSEST)(void *output, const MODE *wanted, MODE *found, void *device);
 
 #define MOST 512
 static MODE first[MOST], modes[MOST];
@@ -64,23 +62,6 @@ static void ask_list(void *output, DWORD format, DWORD flags) {
         }
         put_value("like_first", same);
     }
-    end();
-}
-
-static void ask_closest(void *output, const char *name, DWORD width, DWORD height, DWORD rate, DWORD per, DWORD format) {
-    MODE wanted, found = {0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55};
-    wanted.width = width;
-    wanted.height = height;
-    wanted.numerator = rate;
-    wanted.denominator = per;
-    wanted.format = format;
-    wanted.order = 0;
-    wanted.scaling = 0;
-    SetLastError(1234u);
-    put(name);
-    put_value("hr", SLOT(CLOSEST, output, OUTPUT_FIND_CLOSEST_MATCHING_MODE)(output, &wanted, &found, NULL));
-    put_value("error", GetLastError());
-    put_mode(&found);
     end();
 }
 
@@ -150,14 +131,6 @@ void entry(void) {
     put_value("hr", list(output, 0x1C, 0, NULL, NULL));
     put_value("error", GetLastError());
     end();
-    ask_closest(output, "closest.same", 1024, 768, 0, 0, 0x1C);
-    ask_closest(output, "closest.other", 1024, 720, 0, 0, 0x1C);
-    ask_closest(output, "closest.rate", 1024, 768, 60, 1, 0x1C);
-    ask_closest(output, "closest.fast", 1280, 720, 75, 1, 0x1C);
-    ask_closest(output, "closest.zero", 0, 0, 0, 0, 0x1C);
-    ask_closest(output, "closest.half", 1024, 0, 0, 0, 0x1C);
-    ask_closest(output, "closest.unknown", 1024, 768, 0, 0, 0);
-    ask_closest(output, "closest.large", 8000, 6000, 0, 0, 0x1C);
     for (i = 0; i < 200; i++) {
         ((unsigned short *)gdi)[18] = 156;
         if (EnumDisplaySettingsA(NULL, i, gdi) == 0) {

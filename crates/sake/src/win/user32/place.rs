@@ -55,6 +55,7 @@ use crate::win::Reply;
 pub(super) use self::asked::{asking, requested};
 
 mod offscreen;
+pub(in crate::win::user32) mod reveal;
 #[cfg(kani)]
 mod proofs;
 
@@ -133,8 +134,8 @@ pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32, standi
 }
 
 /// # 契約
-/// - 拒む: 別のスレッドのウィンドウの [`super::across::set_window_pos`] の拒むもの、(見えない親の同じ親のコントロール同士の重ね順、枠を変える組、[`move_shown`]・[`moving::move_plain`]・[`super::reshape::reshape`]・[`show_quiet`]・[`move_dialog`]・[`hidden::replace`]・[`make_topmost`]・[`place_hidden`] の組の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
-/// - 後: 画面の外で準備する形は [`offscreen`]。見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。SWP_NOZORDER は [`move_shown`]、[`MOVE_FLAGS`] は見えれば [`super::reshape::reshape`] (SWP_NOMOVE と SWP_NOSIZE を足したものも)、隠れていれば [`moving::move_plain`]、[`SHOW_QUIET`] は [`show_quiet`]、見える持ち主つきのフォームの HWND_TOP は [`super::form::raise`]。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 拒む: 別のスレッドのウィンドウの [`super::across::set_window_pos`] の拒むもの、(見えない親の同じ親のコントロール同士の重ね順、枠を変える組、[`move_shown`]・[`moving::move_plain`]・[`super::reshape::reshape`]・[`show_quiet`]・[`move_dialog`]・[`hidden::replace`]・[`make_topmost`]・[`place_hidden`]・[`reveal::reveal`] の組の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
+/// - 後: 画面の外で準備する形は [`offscreen`]。見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。SWP_NOZORDER は [`move_shown`]、[`MOVE_FLAGS`] は見えれば [`super::reshape::reshape`] (SWP_NOMOVE と SWP_NOSIZE を足したものも)、隠れていれば [`moving::move_plain`] ([`moving::SLIDE_FLAGS`] も)、[`reveal::REVEAL_FLAGS`] は [`reveal::reveal`]、[`SHOW_QUIET`] は [`show_quiet`]、見える持ち主つきのフォームの HWND_TOP は [`super::form::raise`]。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -189,7 +190,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     match flags {
         SWP_NOZORDER => return move_shown(ctx, Hwnd(hwnd), given),
         MOVE_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd).is_some_and(|window| window.visible) => return super::reshape::reshape(ctx, hwnd, given, flags),
-        MOVE_FLAGS => return moving::move_plain(ctx, API, hwnd, given, true),
+        MOVE_FLAGS | moving::SLIDE_FLAGS => return moving::move_plain(ctx, API, hwnd, given, flags),
         SHOW_QUIET => return show_quiet(ctx, Hwnd(hwnd), given),
         _ => {}
     }
@@ -208,6 +209,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     if after != HWND_NOTOPMOST {
         return Err(unsupported(API, User32Case::OtherZOrder));
+    }
+    if flags == reveal::REVEAL_FLAGS {
+        return reveal::reveal(ctx, Hwnd(hwnd), given);
     }
     if let Some(shape) = hidden_shape(flags) {
         return place_hidden(ctx, Hwnd(hwnd), given, shape);

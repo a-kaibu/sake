@@ -11,7 +11,7 @@ use crate::win::user32::seq::{self, Check, Done, Effect, Param, Step};
 use crate::win::user32::{Hwnd, Rect, User};
 
 /// CS_VREDRAW | CS_HREDRAW。
-const CS_REDRAW: u32 = 0x0003;
+pub(super) const CS_REDRAW: u32 = 0x0003;
 
 /// 見えるウィンドウの MoveWindow の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

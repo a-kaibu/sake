@@ -2,7 +2,7 @@
  * Unity 5.6 のプレイヤーが、見えて前面のウィンドウの画面へ出す鎖を毎枚合わせ直す順 (体験版 35b2 の VBB.exe) の縦断シナリオ。
  *
  * - chain.*: 見えるウィンドウの CreateSwapChainForHwnd。
- * - target.*: 今と同じ大きさ・小さい・大きい ResizeTarget の間にウィンドウへ届くメッセージ。
+ * - target.*: 10 画素だけ違う大きさ (fit)・今と同じ大きさ・小さい・大きい ResizeTarget の間にウィンドウへ届くメッセージ。
  * - full.*: SetFullscreenState(0)。
  * - buffers.*: ResizeBuffers。
  * - present.*: 中と同じ大きさの Present。
@@ -38,6 +38,7 @@ static void frame(const char *names[4], HWND window, void *made, DWORD width, DW
 }
 
 void entry(void) {
+    static const char *FIT[] = {"target.fit", "full.fit", "buffers.fit", "present.fit"};
     static const char *SAME[] = {"target.same", "full.same", "buffers.same", "present.same"};
     static const char *SMALL[] = {"target.small", "full.small", "buffers.small", "present.small"};
     static const char *LARGE[] = {"target.large", "full.large", "buffers.large", "present.large"};
@@ -48,15 +49,18 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("unityswap: start\r\n");
     window = open_window();
+    /* 作った直後の置き場は画面で変わる。 */
+    place("move", window, NULL, 0, 0, 0, 0, SWP_SLIDE);
     place("show", window, HWND_TOPLESS, 0, 8, 406, 329, SWP_REVEAL);
-    call_begin("front");
-    call_end("front", (DWORD)SetForegroundWindow(window));
+    take_front(window);
     open_device();
     SLOT(QUERY, device, QUERY_INTERFACE)(device, &IID_DXGI_DEVICE, &dxgi);
     SLOT(GET, dxgi, DXGI_DEVICE3_GET_ADAPTER)(dxgi, &adapter);
     SLOT(QUERY, adapter, FACTORY2_GET_PARENT)(adapter, &IID_DXGI_FACTORY2, &factory);
     call_begin("chain");
     call_end("chain", SLOT(CREATE_CHAIN, factory, FACTORY2_CREATE_SWAP_CHAIN_FOR_HWND)(factory, device, window, &desc, FULL, NULL, &made));
+    drain();
+    frame(FIT, window, made, 400, 300);
     drain();
     frame(SAME, window, made, 400, 300);
     drain();

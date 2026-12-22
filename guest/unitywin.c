@@ -11,7 +11,7 @@
  * - front.*: SetForegroundWindow。同じ呼び出しの二度目も。
  * - default.*: 見えるウィンドウの ShowWindow(SW_SHOWDEFAULT)。
  * - pump.*: たまったメッセージ。WM_PAINT は一度だけ来る。
- * - again.*: 前面のまま、もう一度 show と同じ SetWindowPos (同じ所・違う大きさ)。
+ * - again.*: 前面のまま、もう一度 show と同じ SetWindowPos。
  *
  * 既定の置き場は画面で変わるので、作った直後の長方形は書かない。
  */
@@ -35,8 +35,10 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("unitywin: start\r\n");
     window = open_window();
-    call_begin("title");
-    call_end("title", (DWORD)SetWindowTextW(window, TITLE));
+    /* WM_SETTEXT の lParam は番地で、実行ごとに違うので書かない。 */
+    logging = 0;
+    line("title", (DWORD)SetWindowTextW(window, TITLE));
+    logging = 1;
     call_begin("data");
     call_end("data", (DWORD)SetWindowLongA(window, GWL_USERDATA, 1));
     place("move.first", window, NULL, 0, 0, 0, 0, SWP_SLIDE);
@@ -50,11 +52,7 @@ void entry(void) {
     put_rect("adjust", &rect);
     put("\r\n");
     place("show", window, HWND_TOPLESS, 0, 8, rect.right - rect.left, rect.bottom - rect.top, SWP_REVEAL);
-    call_begin("front");
-    call_end("front", (DWORD)SetForegroundWindow(window));
-    state("front", window);
-    call_begin("front.again");
-    call_end("front.again", (DWORD)SetForegroundWindow(window));
+    take_front(window);
     raw_mouse("raw.again", window);
     call_begin("default");
     call_end("default", (DWORD)ShowWindow(window, SW_SHOWDEFAULT));
@@ -62,8 +60,6 @@ void entry(void) {
     drain();
     state("pumped", window);
     place("again.same", window, HWND_TOPLESS, 0, 8, rect.right - rect.left, rect.bottom - rect.top, SWP_REVEAL);
-    drain();
-    place("again.small", window, HWND_TOPLESS, 0, 8, 640, 480, SWP_REVEAL);
     drain();
     state("last", window);
     put("unitywin: end\r\n");

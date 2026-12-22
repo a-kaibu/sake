@@ -1,10 +1,12 @@
 //! DXGI のオブジェクトの面・参照と、画面へ出す鎖の説明の検査。呼び出しとメモリの転送は除く (docs/proofs.tsv の範囲)。
 
 use super::iid::Iid;
+use super::modes::{Listing, listing};
 use super::object::{Face, Lowered, Shape, lower};
 use super::private::{Fetch, fetch};
 use super::swap::show::shown;
 use super::swap::{Flaw, Order, check, order};
+use crate::win::cases::DxgiCase;
 
 /// どの形も IUnknown に答え、主な面は照会できる。DXGI の形の IUnknown は主な面で、他は別の面。
 #[kani::proof]
@@ -78,4 +80,20 @@ fn dxgi_window_pixels() {
     let window = [blue, green, red, 0];
     assert_eq!(shown(Order::Rgba, [red, green, blue, clear]), window);
     assert_eq!(shown(Order::Bgra, [blue, green, red, clear]), window);
+}
+
+/// 測った形と旗だけに答え、立体の旗は形に依らず断る。任意の形と旗。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dxgi_mode_listing() {
+    let (format, flags): (u32, u32) = kani::any();
+    let full = matches!(format, 10 | 24 | 28 | 29 | 87 | 91);
+    match listing(format, flags) {
+        Ok(Listing::Invalid) => assert!(flags == 4),
+        Ok(Listing::Full) => assert!(flags != 4 && flags <= 8 && full),
+        Ok(Listing::Empty) => assert!(flags != 4 && flags <= 8 && !full),
+        Err(DxgiCase::ModeFlags) => assert!(flags > 4 && flags != 8),
+        Err(DxgiCase::ModeFormat) => assert!((flags < 4 || flags == 8) && !full),
+        Err(_) => unreachable!(),
+    }
 }
