@@ -5,11 +5,11 @@ use std::collections::VecDeque;
 use crate::system::{Payload, Ticks};
 use crate::video::{Rate, Start, next_start};
 
-/// 要素ストリームの中の位置に書かれた、まだ絵に結びつけていない時刻。
+/// 溜めている要素ストリームの中の位置に書かれた、まだ絵に結びつけていない時刻。
 #[derive(Clone, Debug, Default)]
 pub(super) struct Marks {
-    /// 位置 (要素ストリームの初めから) と時刻。位置の順。
-    left: VecDeque<(u64, Ticks)>,
+    /// 位置 (溜めている要素ストリームの初めから) と時刻。位置の順。
+    left: VecDeque<(usize, Ticks)>,
 }
 
 impl Marks {
@@ -18,7 +18,10 @@ impl Marks {
     /// # 契約
     /// - 後: 時刻のある組だけを、位置の順の最後に足す @test(a_time_belongs_to_the_first_picture_of_its_packet)
     /// - 変える: self
-    pub(super) fn put(&mut self, at: u64, start: Option<Ticks>) {
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, usize, Option<Ticks>))]
+    pub(super) fn put(&mut self, at: usize, start: Option<Ticks>) {
         self.left.extend(start.map(|start| (at, start)));
     }
 
@@ -28,12 +31,29 @@ impl Marks {
     /// - 拒む: `at` までに始まる組に、まだ使っていない時刻が無ければ `None`
     /// - 後: `at` までに始まる組の時刻のうち最後のもの。`at` までの時刻は残らない @test(a_time_belongs_to_the_first_picture_of_its_packet)
     /// - 変える: self
-    pub(super) fn take(&mut self, at: u64) -> Option<Ticks> {
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&mut Self, usize) -> Option<Ticks>)]
+    pub(super) fn take(&mut self, at: usize) -> Option<Ticks> {
         let mut last = None;
         while let Some((_, start)) = self.left.pop_front_if(|(from, _)| *from <= at) {
             last = Some(start);
         }
         last
+    }
+
+    /// 溜めている要素ストリームの、初めの `count` バイトを捨てた。
+    ///
+    /// # 契約
+    /// - 後: 位置は残りの初めから数える。捨てた所で始まる組の時刻は、残りの初めにある @test(a_time_belongs_to_the_first_picture_of_its_packet)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (引くだけ)
+    #[flux_rs::spec(fn(&mut Self, usize))]
+    pub(super) fn forget(&mut self, count: usize) {
+        for (at, _) in &mut self.left {
+            *at = at.saturating_sub(count);
+        }
     }
 }
 
@@ -59,7 +79,7 @@ pub fn last_shown(payloads: &[Payload], rate: Rate) -> Option<Ticks> {
     let mut marks = Marks::default();
     let mut data = Vec::new();
     for payload in payloads {
-        marks.put(u64::try_from(data.len()).ok()?, payload.start);
+        marks.put(data.len(), payload.start);
         data.extend_from_slice(&payload.data);
     }
     let mut shown: Option<Shown> = None;
@@ -78,7 +98,7 @@ pub fn last_shown(payloads: &[Payload], rate: Rate) -> Option<Ticks> {
         if start != Start::Picture {
             continue;
         }
-        let time = marks.take(u64::try_from(after.saturating_sub(4)).ok()?);
+        let time = marks.take(after.saturating_sub(4));
         // 絵の種類は、開始符号の後の 10 ビットの番号の次の 3 ビット。
         if data.get(after.saturating_add(1)).is_some_and(|byte| byte >> 3 & 7 == 3) {
             show(time);

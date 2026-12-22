@@ -19,7 +19,13 @@ fn a_time_belongs_to_the_first_picture_of_its_packet() {
     assert_eq!((marks.take(90), marks.take(150)), (None, None));
     // 絵の始まらない組の時刻は、次の組の時刻に替わる。
     assert_eq!(marks.take(300), ticks(40));
-    assert_eq!((marks.take(399), marks.take(400)), (None, ticks(50)));
+    // 初めの 350 バイトを捨てると、400 から始まる組は 50 から始まる。
+    marks.forget(350);
+    assert_eq!((marks.take(49), marks.take(50)), (None, ticks(50)));
+    // 捨てた所で始まる組の時刻は、残りの初めの絵の時刻になる。
+    marks.put(10, ticks(60));
+    marks.forget(20);
+    assert_eq!(marks.take(0), ticks(60));
 }
 
 /// 種類 `kind` (1 = I、2 = P、3 = B) の絵の頭。

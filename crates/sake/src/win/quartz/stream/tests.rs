@@ -19,7 +19,7 @@ fn examined(data: &[u8]) -> Result<(Stream, Facts), Unplayable> {
         stream.end()?;
     }
     let tail = stream.facts()?.map_or(0, |facts| facts.tail);
-    let from = data.len().saturating_sub(usize::try_from(tail).unwrap_or(usize::MAX));
+    let from = data.len().saturating_sub(usize::try_from(tail).unwrap_or(0));
     for part in data.get(from..).unwrap_or_default().chunks(PART) {
         stream.tail(part)?;
     }
@@ -195,7 +195,7 @@ fn reading_goes_on_while_any_side_is_hungry() -> Result<(), Unplayable> {
     }
     // 映像の溜まりだけでも音の溜まりだけでも、続きを読む。
     assert!(copies > 1);
-    let unread = |stream: &Stream| (stream.flow.video.opened().map(super::Video::unread), stream.flow.audio.opened().map(super::Audio::unread));
+    let unread = |stream: &Stream| (stream.going.video.opened().map(super::Video::unread), stream.going.audio.opened().map(super::Audio::unread));
     let (video, audio) = unread(&stream);
     assert!(video > Some(super::PICTURES_AHEAD) && audio > Some(super::SOUNDS_AHEAD));
     while stream.sound(usize::MAX)? != Progress::Wants {}

@@ -11,7 +11,8 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::super::family;
-use super::super::place::{MOVE_FLAGS, SWP_NOMOVE, shift_steps};
+use super::super::place::moving::shift_steps;
+use super::super::place::{MOVE_FLAGS, SWP_NOMOVE};
 use super::super::seq::{self, Done, Send, Step};
 use super::super::{Hwnd, Rect, Role};
 use super::{Edge, placed};
@@ -89,7 +90,7 @@ pub(in crate::win::user32) fn heighten(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, 
 /// 篩型で絞らない: 長方形と旗はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4], u32, Rect) -> Result<Vec<Step>, End>)]
 fn moving(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: [i32; 4], flags: u32, target: Rect) -> Result<Vec<Step>, End> {
-    let now = ctx.dll().window(hwnd.0).ok_or(state("動かす子が無い"))?.window;
+    ctx.dll().window(hwnd.0).ok_or(state("動かす子が無い"))?;
     ctx.dll_mut().placing.insert(hwnd, target);
-    Ok(shift_steps(hwnd, given, flags, now, target))
+    Ok(shift_steps(hwnd, given, flags).to_vec())
 }

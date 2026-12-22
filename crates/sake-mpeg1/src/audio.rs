@@ -251,6 +251,9 @@ impl Audio {
     /// # 契約
     /// - 後: [`Audio::next_frame`] が続きを読む @test(pieces_decode_to_the_same_samples)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (溜めるだけ)
+    #[flux_rs::spec(fn(&mut Self, &[u8]))]
     pub fn feed(&mut self, data: &[u8]) {
         self.stream.drain(..self.at.min(self.stream.len()));
         self.at = 0;
@@ -261,7 +264,10 @@ impl Audio {
     ///
     /// # 契約
     /// - 後: 次のフレームの位置の後の長さ @test(pieces_decode_to_the_same_samples)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn unread(&self) -> usize {
         self.stream.len().saturating_sub(self.at)
     }

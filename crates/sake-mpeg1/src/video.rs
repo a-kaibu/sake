@@ -133,8 +133,6 @@ pub struct Video {
     stream: Vec<u8>,
     /// 次に見る開始符号の位置。
     at: usize,
-    /// `stream` の初めの、要素ストリームの中の位置。
-    base: u64,
     marks: Marks,
     sequence: Sequence,
     tables: Tables,
@@ -196,7 +194,7 @@ impl Video {
             return Err(Broken::Header);
         }
         let sequence = Sequence::read(stream.get(at..).ok_or(Broken::Cut)?)?;
-        Ok(Video { stream, at, base: 0, marks: Marks::default(), sequence, tables: Tables::new(), references: References::default() })
+        Ok(Video { stream, at, marks: Marks::default(), sequence, tables: Tables::new(), references: References::default() })
     }
 
     /// 組 `payloads` で始まる要素ストリームの復号器。
@@ -204,12 +202,15 @@ impl Video {
     /// # 契約
     /// - 拒む: [`Video::open`] と同じ
     /// - 後: 組の時刻を覚えた [`Video::open`] の復号器 @test(pictures_carry_the_times_of_their_packets)
+    ///
+    /// 篩型で絞らない: 組はどの長さでも (読むだけ)
+    #[flux_rs::spec(fn(&[Payload]) -> Result<Video, Broken>)]
     pub fn timed(payloads: &[Payload]) -> Result<Video, Broken> {
         let mut video = Video::open(payloads.iter().flat_map(|payload| payload.data.iter().copied()).collect())?;
-        let mut at = 0_u64;
+        let mut at = 0_usize;
         for payload in payloads {
             video.marks.put(at, payload.start);
-            at = at.saturating_add(u64::try_from(payload.data.len()).map_err(|_| Broken::Cut)?);
+            at = at.saturating_add(payload.data.len());
         }
         Ok(video)
     }
@@ -219,7 +220,10 @@ impl Video {
     /// # 契約
     /// - 拒む: 渡された分にまだ無ければ `None`
     /// - 後: 次の組の頭の、開始符号の後の 25 ビット @test(pictures_carry_the_times_of_their_packets)
+    ///
+    /// 篩型で絞らない: 符号は読んだままの値
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub fn group_time(&self) -> Option<u32> {
         let mut from = self.at;
         loop {
@@ -247,26 +251,21 @@ impl Video {
     /// - 変える: self
     pub fn feed(&mut self, payload: &Payload) {
         let used = self.at.min(self.stream.len());
-        self.base = self.position(used);
+        self.marks.forget(used);
         self.stream.drain(..used);
         self.at = 0;
-        self.marks.put(self.position(self.stream.len()), payload.start);
+        self.marks.put(self.stream.len(), payload.start);
         self.stream.extend_from_slice(&payload.data);
-    }
-
-    /// `stream` の中の位置 `at` の、要素ストリームの中の位置。
-    ///
-    /// # 契約
-    /// - 後: 捨てた長さと `at` の和 @test(pictures_carry_the_times_of_their_packets)
-    fn position(&self, at: usize) -> u64 {
-        self.base.saturating_add(u64::try_from(at).unwrap_or(u64::MAX))
     }
 
     /// 渡されて、まだ読んでいないバイト数。
     ///
     /// # 契約
     /// - 後: 次に見る開始符号の位置の後の長さ @test(pieces_decode_to_the_same_pictures)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn unread(&self) -> usize {
         self.stream.len().saturating_sub(self.at)
     }
@@ -399,7 +398,7 @@ impl Video {
             from = at;
         }
         let frame = Rc::new(painter.finish()?);
-        let start = self.marks.take(self.position(at.saturating_sub(4)));
+        let start = self.marks.take(at.saturating_sub(4));
         let picture = Picture { frame, start };
         Ok(match coding {
             Coding::Both(..) => Some(picture),

@@ -110,6 +110,9 @@ const fn interface(face: Face) -> &'static Interface {
 /// - 後: 参照 1 の新しいフィルタグラフの IGraphBuilder @test(sake::guests graphmidi::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+///
+/// 篩型で絞らない: 引数が無い
+#[flux_rs::spec(fn(&mut Ctx<Quartz>) -> Result<u32, End>)]
 pub(super) fn music_builder(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<u32, End> {
     let addr = ctx.com_object(interface(Face::Builder))?;
     ctx.dll_mut().graphs.insert(Face::Builder, addr, Graph::default());

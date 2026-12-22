@@ -271,19 +271,28 @@ class Others(Case):
         self.assertEqual(affected.flux_files(self.change({MENU: "x", "crates/sake/tests/menu.rs": "y", "crates/sake/src/proofs.rs": "z"})), [MENU])
         self.assertEqual(affected.flux_files(self.change({"crates/sake/build/fold.rs": "x", "crates/sake/build.rs": "y"})), ["crates/sake/build.rs", "crates/sake/build/fold.rs"])
         self.assertEqual(affected.flux_files(self.change({"README.md": "x"})), [])
-        self.assertIsNone(affected.flux_files(self.change({"scripts/ci/flux.sh": "x"})))
+        for script in ("scripts/ci/flux.sh", "scripts/ci/flux-tool.sh"):
+            self.assertIsNone(affected.flux_files(self.change({script: "x"})))
 
     def test_flux_trusts_exactly_the_sources_it_does_not_check(self):
         change = self.change({MENU: "x"})
         flags = affected.flux_flags(change, affected.flux_files(change))
         self.assertEqual(flags, [f"-Finclude=glob:{MENU}", "-Finclude-trusted=glob:crates/sake/src/lib.rs", "-Finclude-trusted=glob:crates/sake/tests/**",
-                                 "-Finclude-trusted=glob:crates/sake-bench/**", "-Finclude-trusted=glob:crates/sake-cpu/**", "-Finclude-trusted=glob:crates/sake-guestmem/**", "-Finclude-trusted=glob:target/**"])
+                                 "-Finclude-trusted=glob:crates/sake-bench/**", "-Finclude-trusted=glob:crates/sake-cpu/**", "-Finclude-trusted=glob:crates/sake-guestmem/**"])
+
+    def test_flux_checks_the_generated_tables_only_when_their_generator_changed(self):
+        for source, checked in ((MENU, False), ("crates/sake/build.rs", True), ("crates/sake/build/fold.rs", True), ("crates/sake/src/build.rs", False)):
+            with self.subTest(source):
+                change = self.change({source: "x"})
+                flags = affected.flux_flags(change, affected.flux_files(change))
+                self.assertEqual("-Finclude=glob:target/**" in flags, checked)
+                self.assertNotIn("-Finclude-trusted=glob:target/**", flags)
 
     def test_every_job_has_an_answer(self):
         names = set(affected.jobs(None, None, None))
         for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux"}),
                               ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "kani", "flux"}),
-                              ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross"}), ({"docs/bench.json": "x"}, {"bench"}),
+                              ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/a/plan.txt": "x"}, {"trials", "stages"}), ({"docs/trial-stages.tsv": "x"}, {"trials", "stages"}), ({"docs/bench.json": "x"}, {"bench"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"})):
             with self.subTest(files):
                 change = self.change(files)
@@ -315,7 +324,12 @@ class Others(Case):
         rules = "crates/sake-lint/src/rules.rs"
         self.commit({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n];\n"})
         self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    b::RULE, c::ONE, c::TWO,\n];\n", "docs/a.md": "x"})), ["docs/a.md"])
-        self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    Rule { id: 1 },\n];\n"})), [rules])
+        self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    helper(),\n];\n"})), [rules])
+        # 一つのファイルに並べた規則は、変えた規則だけ。
+        table = "pub static RULES: [Rule; 2] = [\n    Rule {\n        id: \"a\", kind: X,\n        check: a,\n    },\n    Rule {\n        id: \"b\",\n        check: b,\n    },\n];\n\nfn shared() {\n    1;\n}\n"
+        self.commit({rules: table})
+        self.assertEqual(affected.lint_changed(self.change({rules: (edited := table.replace("check: b", "check: c"))})), ["rule:b"])
+        self.assertEqual(affected.lint_changed(self.change({rules: edited.replace("    1;", "    2;")})), [rules])
 
 
 class Names(unittest.TestCase):

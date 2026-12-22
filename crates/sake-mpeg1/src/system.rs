@@ -25,7 +25,10 @@ impl Ticks {
     /// # 契約
     /// - 拒む: 64 ビットを越えれば `None`
     /// - 後: 二つの数の和 @test(the_last_picture_is_the_last_shown)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (越えれば断る)
     #[must_use]
+    #[flux_rs::spec(fn(Self, u64) -> Option<Ticks>)]
     pub const fn after(self, count: u64) -> Option<Ticks> {
         match self.0.checked_add(count) {
             Some(sum) => Some(Ticks(sum)),
@@ -94,13 +97,13 @@ impl Splitter {
     /// - 拒む: 初めの 4 バイトがパックの頭 (00 00 01 BA) でなければ [`Broken::Header`]、組の頭が仕様の外なら [`Broken`]
     /// - 後: 終わりまで来た組の中身を、番号が最初に現れた映像と音につなぐ。渡す区切りに依らない @test(any_cut_of_the_stream_splits_the_same)
     /// - 変える: self
-    /// - 失敗: 変えうる self — 壊れた組の手前まで分ける
+    /// - 失敗: 変えうる self — 壊れた組の手前まで分ける @test(packets_split_by_their_stream)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<(), Broken>)]
     pub fn feed(&mut self, data: &[u8]) -> Result<(), Broken> {
         self.rest.extend_from_slice(data);
-        self.split(false)
+        self.separate(false)
     }
 
     /// 渡し終えた。途中で終わる最後の組は、ある分だけを使う。
@@ -109,9 +112,9 @@ impl Splitter {
     /// - 拒む: パックの頭が無ければ [`Broken::Header`]、組の頭が途中で終わるか仕様の外なら [`Broken`]
     /// - 後: 渡された全ての組の中身を分け終える @test(packets_split_by_their_stream)
     /// - 変える: self
-    /// - 失敗: 変えうる self — 壊れた組の手前まで分ける
+    /// - 失敗: 変えうる self — 壊れた組の手前まで分ける @test(packets_split_by_their_stream)
     pub fn finish(&mut self) -> Result<(), Broken> {
-        self.split(true)
+        self.separate(true)
     }
 
     /// 同じ映像と音のストリームを、途中からの中身で分け直すもの。
@@ -129,7 +132,10 @@ impl Splitter {
     /// # 契約
     /// - 拒む: まだ見ていなければ `None`
     /// - 後: 22 ビットの速さ @test(the_heads_tell_the_speed_and_the_streams)
+    ///
+    /// 篩型で絞らない: 速さは読んだままの値
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub const fn speed(&self) -> Option<u32> {
         self.speed
     }
@@ -168,7 +174,7 @@ impl Splitter {
     /// - 後: 分けた組は溜まりから消える @test(any_cut_of_the_stream_splits_the_same)
     /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた組の手前まで分ける
-    fn split(&mut self, ended: bool) -> Result<(), Broken> {
+    fn separate(&mut self, ended: bool) -> Result<(), Broken> {
         let whole = std::mem::take(&mut self.rest);
         if !self.begun {
             if whole.len() < 4 && !ended {
@@ -246,13 +252,9 @@ impl Unit<'_> {
         let Some((&id, body)) = after.split_first() else { return Ok(None) };
         if id == 0xba {
             // 時刻の 5 バイトの後に、印に挟まれた 22 ビットの速さ。
-            return Ok(match body.split_first_chunk::<8>() {
-                Some(([_, _, _, _, _, high, middle, low], next)) => {
-                    Some((Unit::Pack(u32::from(high & 0x7f) << 15 | u32::from(*middle) << 7 | u32::from(low >> 1)), next))
-                }
-                None if ended => Some((Unit::Other, body)),
-                None => None,
-            });
+            let Some((head, next)) = body.split_first_chunk::<8>() else { return Ok(if ended { Some((Unit::Other, body)) } else { None }) };
+            let [_, _, _, _, _, high, middle, low] = *head;
+            return Ok(Some((Unit::Pack(u32::from(high & 0x7f) << 15 | u32::from(middle) << 7 | u32::from(low >> 1)), next)));
         }
         // 詰め物・私用のストリーム・システムヘッダ (BB〜BF、F0〜FF) も長さを持つ。他は次の開始符号まで。
         if !(0xbb..=0xff).contains(&id) {

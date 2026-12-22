@@ -42,6 +42,9 @@ impl<'a> Bits<'a> {
     ///
     /// # 契約
     /// - 後: 読みかけのバイトは数えない @test(reads_are_the_big_endian_number)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) const fn whole_bytes_left(&self) -> usize {
         if self.used == 0 { self.rest.len() } else { self.rest.len().saturating_sub(1) }
     }

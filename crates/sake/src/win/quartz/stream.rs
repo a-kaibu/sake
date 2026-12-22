@@ -11,6 +11,8 @@ use std::rc::Rc;
 
 use sake_mpeg1::{Audio, Broken, Channels, Frame, Payload, Splitter, Ticks, Video, last_shown, sound_end};
 
+use crate::win::division::floor_div;
+
 /// 映像の、読まずに溜めておくバイト数。
 const PICTURES_AHEAD: usize = 0x4_0000;
 /// 音の、読まずに溜めておくバイト数 (384 kbit/s で半秒より長い)。
@@ -62,6 +64,50 @@ pub(super) enum Progress<T> {
     Cut,
 }
 
+/// 組を続けて渡す、要素ストリームの復号器。
+trait Decoder: Sized {
+    /// 組 `payloads` で始まる流れの復号器。頭のヘッダがまだ揃わなければ [`Broken::Cut`]。
+    fn open(payloads: &[Payload]) -> Result<Self, Broken>;
+    /// 続きの組を渡す。
+    fn more(&mut self, payload: &Payload);
+}
+
+impl Decoder for Video {
+    /// # 契約
+    /// - 拒む: 頭のヘッダが揃わないか壊れていれば [`Broken`]
+    /// - 後: 組の時刻を覚えた復号器 @test(times_are_the_measured_ones)
+    #[flux_rs::spec(fn(&[Payload]) -> Result<Video, Broken>)]
+    fn open(payloads: &[Payload]) -> Result<Video, Broken> {
+        Video::timed(payloads)
+    }
+
+    /// # 契約
+    /// - 後: 続きを復号できる @test(a_stream_in_pieces_gives_every_picture_and_sample)
+    /// - 変える: self
+    #[flux_rs::spec(fn(&mut Video, &Payload))]
+    fn more(&mut self, payload: &Payload) {
+        self.feed(payload);
+    }
+}
+
+impl Decoder for Audio {
+    /// # 契約
+    /// - 拒む: 頭のヘッダが揃わないか壊れていれば [`Broken`]
+    /// - 後: 組の中身をつないだ復号器 @test(a_stream_in_pieces_gives_every_picture_and_sample)
+    #[flux_rs::spec(fn(&[Payload]) -> Result<Audio, Broken>)]
+    fn open(payloads: &[Payload]) -> Result<Audio, Broken> {
+        Audio::open(payloads.iter().flat_map(|payload| payload.data.iter().copied()).collect())
+    }
+
+    /// # 契約
+    /// - 後: 続きを復号できる @test(a_stream_in_pieces_gives_every_picture_and_sample)
+    /// - 変える: self
+    #[flux_rs::spec(fn(&mut Audio, &Payload))]
+    fn more(&mut self, payload: &Payload) {
+        self.feed(&payload.data);
+    }
+}
+
 /// 映像か音の要素ストリームの復号。
 #[derive(Clone, Debug)]
 enum Track<D> {
@@ -71,20 +117,20 @@ enum Track<D> {
     Open(D),
 }
 
-impl<D> Track<D> {
-    /// 続きの組 `payload` を、開いていれば `feed` で渡し、まだなら溜めて `open` で開いてみる。
+impl<D: Decoder> Track<D> {
+    /// 続きの組 `payload` を、開いていれば渡し、まだなら溜めて開いてみる。
     ///
     /// # 契約
     /// - 拒む: 頭のヘッダが壊れていれば [`Broken`]
     /// - 後: 頭のヘッダが揃えば `Open` @test(facts_are_ready_when_both_headers_are)
     /// - 変える: self
     /// - 失敗: 変えうる self — 組を溜めた後で開けない
-    fn push(&mut self, payload: Payload, open: fn(&[Payload]) -> Result<D, Broken>, feed: fn(&mut D, &Payload)) -> Result<(), Broken> {
+    fn put(&mut self, payload: Payload) -> Result<(), Broken> {
         match self {
-            Track::Open(decoder) => feed(decoder, &payload),
+            Track::Open(decoder) => decoder.more(&payload),
             Track::Waiting(waiting) => {
                 waiting.push(payload);
-                match open(waiting) {
+                match D::open(waiting) {
                     Ok(decoder) => *self = Track::Open(decoder),
                     Err(Broken::Cut) => {}
                     Err(broken) => return Err(broken),
@@ -119,7 +165,7 @@ impl Moment {
     /// - 後: 差の 1000/9 倍に 500/9 を足して切り捨てた値 @test(times_are_the_measured_ones)
     fn between(origin: Ticks, at: Ticks) -> Option<Moment> {
         let ticks = i64::try_from(at.count()).ok()?.checked_sub(i64::try_from(origin.count()).ok()?)?;
-        Some(Moment(ticks.checked_mul(1_000)?.checked_add(500)?.div_euclid(9)))
+        Some(Moment(floor_div(ticks.checked_mul(1_000)?.checked_add(500)?, 9)))
     }
 }
 
@@ -166,8 +212,10 @@ pub(super) struct Facts {
 /// 頭と終わりの塊を調べている途中。
 #[derive(Clone, Debug, Default)]
 struct Heads {
-    /// 映像と音の、最初に書かれた時刻。
-    starts: (Option<Ticks>, Option<Ticks>),
+    /// 映像に最初に書かれた時刻。
+    picture: Option<Ticks>,
+    /// 音に最初に書かれた時刻。
+    sound: Option<Ticks>,
     /// 終わりの塊を分けるもの。
     tail: Option<Splitter>,
 }
@@ -185,7 +233,14 @@ enum Stage {
 #[derive(Clone, Debug)]
 pub(super) struct Stream {
     stage: Stage,
-    flow: Flow,
+    going: Flow,
+}
+
+/// 復号した絵と、見せる時刻。
+#[derive(Clone, Debug)]
+struct Shown {
+    frame: Rc<Frame>,
+    from: Moment,
 }
 
 /// 流れの初めからの復号の途中。
@@ -198,8 +253,8 @@ struct Flow {
     ended: bool,
     /// 終わりの符号だけの組が来たか。
     lone_end: bool,
-    /// 最後に復号した絵と、その時刻。
-    shown: Option<(Rc<Frame>, Moment)>,
+    /// 最後に復号した絵。
+    shown: Option<Shown>,
     /// 復号して、まだ渡していない PCM。
     ready: VecDeque<u8>,
     /// 最初の音の時刻。無音を足した後は `None`。
@@ -222,7 +277,7 @@ impl Default for Stream {
     /// # 契約
     /// - 後: 何も渡していない @test(facts_are_ready_when_both_headers_are)
     fn default() -> Stream {
-        Stream { stage: Stage::Examined(Heads::default()), flow: Flow::default() }
+        Stream { stage: Stage::Examined(Heads::default()), going: Flow::default() }
     }
 }
 
@@ -234,8 +289,11 @@ impl Stream {
     /// - 後: 終わりまで来た組の中身が、映像と音の復号に渡る @test(a_stream_in_pieces_gives_every_picture_and_sample)
     /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた組の手前まで渡す
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+    #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<(), Unplayable>)]
     pub(super) fn feed(&mut self, data: &[u8]) -> Result<(), Unplayable> {
-        self.flow.splitter.feed(data)?;
+        self.going.splitter.feed(data)?;
         self.hand_over()
     }
 
@@ -247,8 +305,8 @@ impl Stream {
     /// - 変える: self
     /// - 失敗: 変えうる self — 終わりにした後で、最後の組を渡せない
     pub(super) fn end(&mut self) -> Result<(), Unplayable> {
-        self.flow.ended = true;
-        self.flow.splitter.finish()?;
+        self.going.ended = true;
+        self.going.splitter.finish()?;
         self.hand_over()
     }
 
@@ -262,10 +320,10 @@ impl Stream {
     /// - 変える: self
     /// - 失敗: 変えうる self — 映像を渡した後で音を渡せない
     fn hand_over(&mut self) -> Result<(), Unplayable> {
-        let Flow { splitter, video, audio, lone_end, quiet, .. } = &mut self.flow;
+        let Flow { splitter, video, audio, lone_end, quiet, .. } = &mut self.going;
         let (pictures, sounds) = (splitter.take_video(), splitter.take_audio());
         let first = |payloads: &[Payload]| payloads.iter().find_map(|payload| payload.start);
-        if let Stage::Examined(Heads { starts: (picture, sound), .. }) = &mut self.stage {
+        if let Stage::Examined(Heads { picture, sound, .. }) = &mut self.stage {
             *picture = picture.or(first(&pictures));
             *sound = sound.or(first(&sounds));
         }
@@ -276,11 +334,11 @@ impl Stream {
             if payload.data == SEQUENCE_END {
                 *lone_end = true;
             } else {
-                video.push(payload, Video::timed, Video::feed)?;
+                video.put(payload)?;
             }
         }
         for payload in sounds {
-            audio.push(payload, |payloads| Audio::open(payloads.iter().flat_map(|payload| payload.data.iter().copied()).collect()), |audio, payload| audio.feed(&payload.data))?;
+            audio.put(payload)?;
         }
         Ok(())
     }
@@ -290,8 +348,8 @@ impl Stream {
     /// # 契約
     /// - 後: 開いた全ての復号器に、決めた量より多く溜まっている @test(reading_goes_on_while_any_side_is_hungry)
     pub(super) fn full(&self) -> bool {
-        let pictures = self.flow.video.opened().map(|video| video.unread() > PICTURES_AHEAD);
-        let sounds = self.flow.audio.opened().map(|audio| audio.unread() > SOUNDS_AHEAD);
+        let pictures = self.going.video.opened().map(|video| video.unread() > PICTURES_AHEAD);
+        let sounds = self.going.audio.opened().map(|audio| audio.unread() > SOUNDS_AHEAD);
         [pictures, sounds].into_iter().flatten().reduce(|one, other| one && other).unwrap_or(false)
     }
 
@@ -317,7 +375,7 @@ impl Stream {
     pub(super) fn picture(&mut self) -> Result<Progress<Moment>, Unplayable> {
         let facts = self.known()?;
         let (origin, period) = (facts.origin, facts.pictures.as_ref().map_or(Moment(0), |pictures| pictures.period));
-        let flow = &mut self.flow;
+        let flow = &mut self.going;
         let made = match &mut flow.video {
             Track::Open(video) => video.next_picture()?,
             Track::Waiting(_) => None,
@@ -332,11 +390,11 @@ impl Stream {
         };
         let from = match (picture.start, &flow.shown) {
             (Some(start), _) => Moment::between(origin, start),
-            (None, Some((_, before))) => before.0.checked_add(period.0).map(Moment),
+            (None, Some(before)) => before.from.0.checked_add(period.0).map(Moment),
             (None, None) => None,
         }
         .ok_or(Unplayable::Untimed)?;
-        flow.shown = Some((picture.frame, from));
+        flow.shown = Some(Shown { frame: picture.frame, from });
         Ok(Progress::Made(from))
     }
 
@@ -346,7 +404,7 @@ impl Stream {
     /// - 拒む: まだ一つも復号していなければ `None`
     /// - 後: [`Stream::picture`] が最後に復号した絵 @test(a_stream_in_pieces_gives_every_picture_and_sample)
     pub(super) fn frame(&self) -> Option<&Frame> {
-        self.flow.shown.as_ref().map(|(frame, _)| &**frame)
+        self.going.shown.as_ref().map(|shown| &*shown.frame)
     }
 
     /// 次の PCM (16 ビット、二つの並びなら左・右の順) を、多くて `most` バイト。
@@ -356,13 +414,16 @@ impl Stream {
     /// - 後: 流れの時刻 0 からの標本の続き。最初の音の時刻までは無音。`most` が 0 でなければ、出せたバイトは空でない @test(a_stream_in_pieces_gives_every_picture_and_sample) @test(the_sound_waits_for_its_time)
     /// - 変える: self
     /// - 失敗: 変えうる self — 壊れたフレームの手前まで進む
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (多くて出せるだけ)
+    #[flux_rs::spec(fn(&mut Self, usize) -> Result<Progress<Vec<u8>>, Unplayable>)]
     pub(super) fn sound(&mut self, most: usize) -> Result<Progress<Vec<u8>>, Unplayable> {
         let origin = self.known()?.origin;
-        let flow = &mut self.flow;
+        let flow = &mut self.going;
         if let (Track::Open(audio), Some(start)) = (&flow.audio, flow.quiet.take()) {
             let header = audio.header();
             let Moment(late) = Moment::between(origin, start).ok_or(Unplayable::Untimed)?;
-            let samples = late.checked_mul(i64::from(header.rate)).and_then(|count| usize::try_from(count.div_euclid(SECOND)).ok()).ok_or(Unplayable::Untimed)?;
+            let samples = late.checked_mul(i64::from(header.rate)).and_then(|count| usize::try_from(floor_div(count, SECOND)).ok()).ok_or(Unplayable::Untimed)?;
             flow.ready.extend(std::iter::repeat_n(0, samples.saturating_mul(usize::from(count_of(header.channels))).saturating_mul(2)));
         }
         if flow.ready.is_empty() {
@@ -383,7 +444,7 @@ impl Stream {
     /// - 拒む: 画素が正方形でないか、一秒 60 枚なら [`Unplayable::Shape`]
     /// - 後: 並びの頭と最初の絵の組の頭の内容。どちらかがまだ無ければ `None` @test(facts_are_ready_when_both_headers_are)
     fn pictures(&self) -> Result<Option<Pictures>, Unplayable> {
-        let Some(video) = self.flow.video.opened() else { return Ok(None) };
+        let Some(video) = self.going.video.opened() else { return Ok(None) };
         let Some(time_code) = video.group_time() else { return Ok(None) };
         let sequence = video.sequence();
         let code = usize::try_from(sequence.rate_code).ok().and_then(|code| code.checked_sub(1));
@@ -401,9 +462,10 @@ impl Stream {
     /// 音の形。
     ///
     /// # 契約
-    /// - 後: 最初のフレームの速さと並びの数。音の頭がまだ無ければ `None` @test(facts_are_ready_when_both_headers_are)
+    /// - 拒む: 音の頭がまだ無ければ `None`
+    /// - 後: 最初のフレームの速さと並びの数 @test(facts_are_ready_when_both_headers_are)
     fn sounds(&self) -> Option<Sounds> {
-        self.flow.audio.opened().map(|audio| Sounds { rate: audio.header().rate, channels: count_of(audio.header().channels) })
+        self.going.audio.opened().map(|audio| Sounds { rate: audio.header().rate, channels: count_of(audio.header().channels) })
     }
 
     /// ファイルの終わりの塊の続き `data` を渡す。塊は組の途中から始まってよい。
@@ -413,9 +475,12 @@ impl Stream {
     /// - 後: [`Facts::length`] に数える @test(the_length_is_the_measured_one)
     /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた組の手前まで渡す
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+    #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<(), Unplayable>)]
     pub(super) fn tail(&mut self, data: &[u8]) -> Result<(), Unplayable> {
         let Stage::Examined(heads) = &mut self.stage else { return Err(Unplayable::Unexamined) };
-        heads.tail.get_or_insert_with(|| self.flow.splitter.resumed()).feed(data)?;
+        heads.tail.get_or_insert_with(|| self.going.splitter.resumed()).feed(data)?;
         Ok(())
     }
 
@@ -430,7 +495,7 @@ impl Stream {
         if let Stage::Examined(_) = self.stage {
             self.stage = Stage::Known(self.facts()?.ok_or(Unplayable::Untimed)?);
         }
-        self.flow = Flow::default();
+        self.going = Flow::default();
         Ok(())
     }
 
@@ -447,14 +512,14 @@ impl Stream {
             Stage::Examined(heads) => heads,
         };
         let (pictures, sounds) = (self.pictures()?, self.sounds());
-        if !self.flow.ended && (pictures.is_none() || sounds.is_none()) {
+        if !self.going.ended && (pictures.is_none() || sounds.is_none()) {
             return Ok(None);
         }
-        let declared = self.flow.splitter.declared();
+        let declared = self.going.splitter.declared();
         if (declared.video && pictures.is_none()) || (declared.audio && sounds.is_none()) || (pictures.is_none() && sounds.is_none()) {
             return Err(Unplayable::Absent);
         }
-        let (picture, sound) = heads.starts;
+        let (picture, sound) = (heads.picture, heads.sound);
         if (pictures.is_some() && picture.is_none()) || (sounds.is_some() && sound.is_none()) {
             return Err(Unplayable::Untimed);
         }
@@ -464,13 +529,13 @@ impl Stream {
             Some(mut tail) => {
                 // 途中で終わる最後の組も、ある分だけ数える。
                 tail.finish()?;
-                let rate = self.flow.video.opened().map(|video| video.sequence().rate);
+                let rate = self.going.video.opened().map(|video| video.sequence().rate);
                 let picture = rate.and_then(|rate| last_shown(&tail.take_video(), rate));
                 let last = picture.max(sound_end(&tail.take_audio())).ok_or(Unplayable::Untimed)?;
                 Moment::between(origin, last).ok_or(Unplayable::Untimed)?
             }
         };
-        let speed = self.flow.splitter.speed().ok_or(Unplayable::Broken)?;
+        let speed = self.going.splitter.speed().ok_or(Unplayable::Broken)?;
         Ok(Some(Facts { pictures, sounds, tail: speed.saturating_mul(TAIL_BYTES), length, origin }))
     }
 }
@@ -479,6 +544,9 @@ impl Stream {
 ///
 /// # 契約
 /// - 後: 1 か 2 @test(facts_are_ready_when_both_headers_are)
+///
+/// 篩型で絞らない: 二つの値の表
+#[flux_rs::spec(fn(Channels) -> u16)]
 const fn count_of(channels: Channels) -> u16 {
     match channels {
         Channels::One => 1,
