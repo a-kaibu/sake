@@ -8461,7 +8461,14 @@ module = "sake"
 name = "RaiseStatus"
 contract = "sake の kernelbase.dll だけが呼ぶ。番号 status の、続けられない・引数なしの例外を、呼んだ所を例外の番地にして上げる (Windows の RtlRaiseStatus)。"
 unsupported = []
-verified = ["srwlock.golden: srw.free.release_exclusive, srw.free.release_shared"]
+verified = ["srwlock.golden: srw.free.release_shared"]
+
+[[api]]
+module = "sake"
+name = "ReportFailure"
+contract = "sake の kernelbase.dll の InitOnceExecuteOnce だけが呼ぶ。番号 status の、続けられない・引数 address 一つの例外の記録を、ベクタ化された例外のハンドラだけに見せて (SEH の連なりと処理されない例外のフィルタへは進まない)、プロセスを status で終える (Windows の RtlReportFatalFailure)。"
+unsupported = []
+verified = ["oncefatal.golden: scenario, vectored, parameter, exit"]
 
 [[api]]
 module = "sake"

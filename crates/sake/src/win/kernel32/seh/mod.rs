@@ -208,6 +208,8 @@ enum Kind {
     Final,
     /// ゲストが底のハンドラを直接呼んだ: 行き先 (`target`) は呼び出し元へ戻る所、`origin` は戻った ESP。
     Called,
+    /// 続けられない失敗の知らせ (RtlReportFatalFailure): ベクタ化された例外のハンドラだけに見せて、プロセスを例外の番号で終える。
+    Fatal,
 }
 
 /// 配送の今の呼び出し。
@@ -280,7 +282,7 @@ impl Block {
     const fn saved_ebp(&self) -> u32 {
         match self.kind {
             Kind::Unwind | Kind::Final => self.context.wrapping_add(context::CONTEXT_BYTES),
-            Kind::Exception | Kind::Called => self.record,
+            Kind::Exception | Kind::Called | Kind::Fatal => self.record,
         }
     }
 
@@ -297,6 +299,7 @@ impl Block {
             Kind::Unwind => 2,
             Kind::Final => 3,
             Kind::Called => 4,
+            Kind::Fatal => 5,
         };
         let stage = match self.stage {
             Stage::Handler => 1,
@@ -331,6 +334,7 @@ impl Block {
             2 => Kind::Unwind,
             3 => Kind::Final,
             4 => Kind::Called,
+            5 => Kind::Fatal,
             _ => return None,
         };
         let stage = match stage {

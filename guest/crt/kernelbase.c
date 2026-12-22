@@ -58,6 +58,8 @@ IMPORT BOOL WINAPI ParkEnter(volatile DWORD *address, DWORD expected, DWORD desi
 IMPORT BOOL WINAPI ParkWait(volatile DWORD *address, DWORD milliseconds, DWORD mark);
 IMPORT void WINAPI ParkWake(volatile DWORD *address, DWORD how, DWORD mark);
 IMPORT void WINAPI RaiseStatus(DWORD status);
+/* 番号 `status`・引数 `address` の例外をベクタ化されたハンドラだけに見せて、プロセスを `status` で終える。 */
+IMPORT void WINAPI ReportFailure(DWORD status, volatile DWORD *address);
 IMPORT BOOL WINAPI TlsExpand(DWORD index, LPVOID value);
 IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, UINT flags);
 
@@ -97,6 +99,10 @@ IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, 
  * RtlEnterCriticalSection・RtlLeaveCriticalSection へ転送され、EAX に STATUS_SUCCESS (0) が残る。
  */
 #define STATUS_SUCCESS 0
+#define STATUS_PENDING 0x103u
+#define STATUS_UNSUCCESSFUL 0xC0000001u
+#define STATUS_INVALID_PARAMETER_2 0xC00000F0u
+#define STATUS_INVALID_PARAMETER_3 0xC00000F1u
 #define ERROR_GEN_FAILURE 31u
 #define ERROR_INVALID_PARAMETER 87u
 #define ERROR_TIMEOUT 1460u
@@ -549,51 +555,44 @@ BOOL WINAPI SleepConditionVariableSRW(volatile DWORD *variable, volatile DWORD *
 
 typedef BOOL(WINAPI *ONCE_FUNCTION)(volatile DWORD *once, LPVOID parameter, LPVOID *context);
 
-static BOOL refuse(DWORD error) {
-    set_teb(TEB_LAST_ERROR, error);
+/* 失敗の `status` を最後のエラーにして FALSE (RtlNtStatusToDosError)。 */
+static BOOL refuse_status(DWORD status) {
+    set_teb(TEB_LAST_ERROR, status == STATUS_UNSUCCESSFUL ? ERROR_GEN_FAILURE : ERROR_INVALID_PARAMETER);
     return FALSE;
 }
 
-/* 終えた初期化の文脈を渡す。 */
-static BOOL already_done(DWORD word, BOOL *pending, LPVOID *context) {
-    *pending = FALSE;
-    if (context) {
-        *context = (LPVOID)(word & ~ONCE_STATE);
-    }
-    return TRUE;
-}
-
-void WINAPI InitOnceInitialize(volatile DWORD *once) {
-    *once = 0;
-}
-
-BOOL WINAPI InitOnceBeginInitialize(volatile DWORD *once, DWORD flags, BOOL *pending, LPVOID *context) {
+/*
+ * 初期化を始める (ntdll の RtlRunOnceBeginInitialize)。呼んだスレッドが初期化するなら STATUS_PENDING、終えていれば文脈を
+ * 渡して STATUS_SUCCESS、他は失敗の番号。
+ */
+static DWORD begin_once(volatile DWORD *once, DWORD flags, LPVOID *context) {
     BOOL async = flags & INIT_ONCE_ASYNC ? TRUE : FALSE;
     if ((flags & ~(INIT_ONCE_CHECK_ONLY | INIT_ONCE_ASYNC)) || flags == (INIT_ONCE_CHECK_ONLY | INIT_ONCE_ASYNC)) {
-        return refuse(ERROR_INVALID_PARAMETER);
+        return STATUS_INVALID_PARAMETER_2;
     }
     for (;;) {
         DWORD old = *once;
         DWORD phase = old & ONCE_STATE;
         if (phase == ONCE_DONE) {
-            return already_done(old, pending, context);
+            if (context) {
+                *context = (LPVOID)(old & ~ONCE_STATE);
+            }
+            return STATUS_SUCCESS;
         }
         if (flags & INIT_ONCE_CHECK_ONLY) {
-            return refuse(ERROR_GEN_FAILURE);
+            return STATUS_UNSUCCESSFUL;
         }
         if (phase == ONCE_FRESH) {
             if (swap_word(once, old, async ? ONCE_ASYNC : ONCE_RUNNING)) {
-                *pending = TRUE;
-                return TRUE;
+                return STATUS_PENDING;
             }
             continue;
         }
         if (async != (phase == ONCE_ASYNC ? TRUE : FALSE)) {
-            return refuse(ERROR_INVALID_PARAMETER);
+            return STATUS_INVALID_PARAMETER_2;
         }
         if (async) {
-            *pending = TRUE;
-            return TRUE;
+            return STATUS_PENDING;
         }
         if (ParkEnter(once, old, old | ONCE_WAITED, FALSE)) {
             ParkWait(once, INFINITE, 0u);
@@ -601,49 +600,63 @@ BOOL WINAPI InitOnceBeginInitialize(volatile DWORD *once, DWORD flags, BOOL *pen
     }
 }
 
-BOOL WINAPI InitOnceComplete(volatile DWORD *once, DWORD flags, LPVOID context) {
-    DWORD value = (DWORD)context;
-    DWORD next = value | ONCE_DONE;
+/* 始めた初期化を終える (ntdll の RtlRunOnceComplete)。STATUS_SUCCESS か失敗の番号。 */
+static DWORD complete_once(volatile DWORD *once, DWORD flags, DWORD value) {
+    DWORD next = flags & INIT_ONCE_INIT_FAILED ? 0u : value | ONCE_DONE;
     BOOL async = flags & INIT_ONCE_ASYNC ? TRUE : FALSE;
-    if ((flags & ~(INIT_ONCE_ASYNC | INIT_ONCE_INIT_FAILED)) || (value & ONCE_STATE)) {
-        return refuse(ERROR_INVALID_PARAMETER);
+    if ((flags & ~(INIT_ONCE_ASYNC | INIT_ONCE_INIT_FAILED)) || flags == (INIT_ONCE_ASYNC | INIT_ONCE_INIT_FAILED)) {
+        return STATUS_INVALID_PARAMETER_2;
     }
-    if (flags & INIT_ONCE_INIT_FAILED) {
-        if (value != 0 || async) {
-            return refuse(ERROR_INVALID_PARAMETER);
-        }
-        next = 0;
+    if ((value & ONCE_STATE) || (next == 0 && value != 0)) {
+        return STATUS_INVALID_PARAMETER_3;
     }
     for (;;) {
         DWORD old = *once;
         DWORD phase = old & ONCE_STATE;
         if (phase == ONCE_FRESH || phase == ONCE_DONE) {
-            return refuse(ERROR_GEN_FAILURE);
+            return STATUS_UNSUCCESSFUL;
         }
         if (async != (phase == ONCE_ASYNC ? TRUE : FALSE)) {
-            return refuse(ERROR_INVALID_PARAMETER);
+            return STATUS_INVALID_PARAMETER_2;
         }
         if (swap_word(once, old, next)) {
             if (phase == ONCE_RUNNING && (old & ONCE_WAITED)) {
                 ParkWake(once, PARK_ALL, 0u);
             }
-            return TRUE;
+            return STATUS_SUCCESS;
         }
     }
 }
 
+void WINAPI InitOnceInitialize(volatile DWORD *once) {
+    *once = 0;
+}
+
+BOOL WINAPI InitOnceBeginInitialize(volatile DWORD *once, DWORD flags, BOOL *pending, LPVOID *context) {
+    DWORD status = begin_once(once, flags, context);
+    if (status != STATUS_SUCCESS && status != STATUS_PENDING) {
+        return refuse_status(status);
+    }
+    *pending = status == STATUS_PENDING ? TRUE : FALSE;
+    return TRUE;
+}
+
+BOOL WINAPI InitOnceComplete(volatile DWORD *once, DWORD flags, LPVOID context) {
+    DWORD status = complete_once(once, flags, (DWORD)context);
+    return status == STATUS_SUCCESS ? TRUE : refuse_status(status);
+}
+
+/* 始められないか終えられなければ、Windows と同じくプロセスを終える (RtlRunOnceExecuteOnce)。 */
 BOOL WINAPI InitOnceExecuteOnce(volatile DWORD *once, ONCE_FUNCTION function, LPVOID parameter, LPVOID *context) {
-    BOOL pending = FALSE;
-    if (!InitOnceBeginInitialize(once, 0, &pending, context)) {
-        return FALSE;
+    DWORD status = begin_once(once, 0, context);
+    BOOL made = TRUE;
+    if (status == STATUS_PENDING) {
+        /* 文脈を受け取らない呼び出しでは、関数にも NULL を渡し、語の文脈は 0 になる。 */
+        made = function(once, parameter, context) ? TRUE : FALSE;
+        status = made ? complete_once(once, 0, context ? (DWORD)*context : 0u) : complete_once(once, INIT_ONCE_INIT_FAILED, 0u);
     }
-    if (!pending) {
-        return TRUE;
+    if (status != STATUS_SUCCESS) {
+        ReportFailure(status, once);
     }
-    /* 文脈を受け取らない呼び出しでは、関数にも NULL を渡し、語の文脈は 0 になる。 */
-    if (!function(once, parameter, context)) {
-        InitOnceComplete(once, INIT_ONCE_INIT_FAILED, 0);
-        return FALSE;
-    }
-    return InitOnceComplete(once, 0, context ? *context : 0);
+    return made;
 }

@@ -34,6 +34,7 @@ IMPORT BOOL WINAPI CreateProcessA(LPCSTR application, char *command, LPVOID proc
                                   PROCESS_INFORMATION *information);
 IMPORT BOOL WINAPI GetExitCodeProcess(HANDLE process, DWORD *code);
 IMPORT LPVOID WINAPI AddVectoredExceptionHandler(DWORD first, Filter handler);
+IMPORT LPVOID WINAPI AddVectoredContinueHandler(DWORD first, Filter handler);
 IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
 IMPORT void WINAPI InitOnceInitialize(DWORD *once);
 IMPORT BOOL WINAPI InitOnceExecuteOnce(DWORD *once, ONCE function, LPVOID parameter, LPVOID *context);
@@ -46,9 +47,9 @@ IMPORT BOOL WINAPI InitOnceComplete(DWORD *once, DWORD flags, LPVOID context);
 #define SILENT 3u
 
 /* 子が知らせるもの (WM_APP に足す番号)。 */
-enum { CALLBACK_RAN, VECTORED, FRAMED, FILTERED, RETURNED, WORD_AFTER, TELLS };
+enum { CALLBACK_RAN, VECTORED, PARAMETER, CONTINUED, FRAMED, FILTERED, RETURNED, WORD_AFTER, TELLS };
 
-static const char *const tells[TELLS] = {"  callback", "  vectored", "  framed", "  filtered", "  returned", "  word"};
+static const char *const tells[TELLS] = {"  callback", "  vectored", "  parameter", "  continued", "  framed", "  filtered", "  returned", "  word"};
 
 IMPORT DWORD WINAPI MsgWaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL all, DWORD ms, DWORD mask);
 
@@ -66,8 +67,18 @@ static void tell_record(DWORD what, const ExceptionRecord *record) {
     tell(what, record->code, record->flags << 16 | record->params);
 }
 
+static DWORD scenario;
+
+/* 例外の引数 (一つ目が INIT_ONCE の番地か) と前の記録の有無も知らせ、最後の場合だけ「続ける」を答える。 */
 static LONG WINAPI vectored(Pointers *pointers) {
-    tell_record(VECTORED, pointers->record);
+    const ExceptionRecord *record = pointers->record;
+    tell_record(VECTORED, record);
+    tell(PARAMETER, record->params != 0 && record->info[0] == (DWORD)&once, record->record != NULL);
+    return scenario == 7 ? -1 : 0;
+}
+
+static LONG WINAPI continued(Pointers *pointers) {
+    tell_record(CONTINUED, pointers->record);
     return 0;
 }
 
@@ -109,7 +120,14 @@ static DWORD WINAPI resets(DWORD *which, LPVOID parameter, LPVOID *context) {
     return (DWORD)parameter;
 }
 
-static DWORD scenario;
+/* 語を、どのスレッドも初期化してよい印に変えてから成功する。 */
+static DWORD WINAPI turns_async(DWORD *which, LPVOID parameter, LPVOID *context) {
+    (void)parameter;
+    tell(CALLBACK_RAN, 0, 0);
+    *which = 3;
+    *context = NULL;
+    return 1;
+}
 
 static void body(void) {
     LPVOID context = NULL;
@@ -119,7 +137,9 @@ static void body(void) {
         InitOnceBeginInitialize(&once, 2, &pending, &context);
     }
     SetLastError(0x1234u);
-    if (scenario == 0) {
+    if (scenario == 6) {
+        returned = InitOnceExecuteOnce(&once, turns_async, NULL, &context);
+    } else if (scenario == 0) {
         returned = InitOnceExecuteOnce(&once, odd_context, NULL, &context);
     } else if (scenario <= 2) {
         returned = InitOnceExecuteOnce(&once, completes, (LPVOID)(scenario - 1), &context);
@@ -136,6 +156,7 @@ static void child(DWORD which) {
     Registration frame;
     scenario = which;
     AddVectoredExceptionHandler(1, vectored);
+    AddVectoredContinueHandler(1, continued);
     SetUnhandledExceptionFilter(filtered);
     attempt(&frame, framed, body);
     ExitProcess(7);
@@ -228,7 +249,7 @@ void entry(void) {
     class.class_name = "oncefatal";
     RegisterClassA(&class);
     parent = CreateWindowExA(0, "oncefatal", "oncefatal", WS_POPUP, 0, 0, 10, 10, NULL, NULL, class.instance, NULL);
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < 8; i++) {
         run(i);
     }
     DestroyWindow(parent);

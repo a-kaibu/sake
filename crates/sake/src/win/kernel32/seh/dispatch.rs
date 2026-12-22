@@ -108,10 +108,24 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, ExceptionRecord, &[u8; 716]) -> Result<(), End>)]
     pub(super) fn dispatch(&mut self, env: &mut Env<'_>, thread: ThreadId, sp: u32, record: ExceptionRecord, context: &[u8; 716]) -> Result<(), End> {
+        self.dispatch_as(env, thread, Kind::Exception, sp, (record, context))
+    }
+
+    /// スタックの `sp` の下へ CONTEXT `context` と記録 `record` と種類 `kind` の配送の状態を置き、ベクタ化された例外のハンドラから配る。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
+    /// - 後: `sp` の下の 4 バイトの境に CONTEXT、その下に記録と配送の状態を置いて、ベクタ化された例外のハンドラから配る。置けなければ (スタックが尽きた) プロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows)
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックへ書いた後で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Kind, u32, (ExceptionRecord, &[u8; 716])) -> Result<(), End>)]
+    pub(super) fn dispatch_as(&mut self, env: &mut Env<'_>, thread: ThreadId, kind: Kind, sp: u32, (record, context): (ExceptionRecord, &[u8; 716])) -> Result<(), End> {
         let ctx = sp.wrapping_sub(CONTEXT_BYTES) & !3;
         let rec = ctx.wrapping_sub(RECORD_BYTES);
         let at = rec.wrapping_sub(BLOCK_BYTES);
-        let block = Block::new(Kind::Exception, rec, ctx, 0);
+        let block = Block::new(kind, rec, ctx, 0);
         let pieces: [(u32, &[u8]); 3] = [(ctx, context.as_slice()), (rec, &record.bytes()), (at, &block.bytes(at))];
         if abi::write_pieces(self.core.process, env, &pieces).or_fault()?.is_err() {
             return self.terminate(env, record);
@@ -493,6 +507,7 @@ impl Windows {
             (Kind::Exception | Kind::Called, Stage::Filter) => self.filter_returned(env, thread, at, block, record, cpu.reg(Reg::Eax)),
             (Kind::Unwind | Kind::Final, Stage::Handler) => self.unwind_returned(env, thread, at, block, record, disposition),
             (Kind::Unwind | Kind::Final, Stage::Filter) => Err(state("巻き戻しが未処理の例外の関数を呼んだ")),
+            (Kind::Fatal, Stage::Handler | Stage::Filter) => Err(state("続けられない失敗の知らせが連なりへ進んだ")),
             (Kind::Called, Stage::Handler) => Err(state("底のハンドラの呼び出しがハンドラを呼んだ")),
             (_, Stage::Vectored) => self.vectored_returned(env, thread, at, block, record, cpu.reg(Reg::Eax)),
             (_, Stage::Continuing) => self.continuing_returned(env, thread, at, block, cpu.reg(Reg::Eax)),

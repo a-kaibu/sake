@@ -10,3 +10,4 @@ ParkEnter@16
 ParkWait@12
 ParkWake@12
 RaiseStatus@4
+ReportFailure@8

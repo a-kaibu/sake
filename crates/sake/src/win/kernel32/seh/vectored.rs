@@ -156,12 +156,12 @@ const fn continues(answer: u32) -> bool {
 }
 
 impl Windows {
-    /// `after` より後のベクタ化された例外のハンドラを呼ぶ。残りが無ければ連なりへ進む。
+    /// `after` より後のベクタ化された例外のハンドラを呼ぶ。残りが無ければ連なりへ進む (続けられない失敗の知らせはプロセスを終える)。
     ///
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 次のハンドラがあれば EXCEPTION_POINTERS を渡して移り、無ければ連なりの先頭から探す @test(sake::guests vectored::the_default_host_matches_windows)
+    /// - 後: 次のハンドラがあれば EXCEPTION_POINTERS を渡して移り、無ければ連なりの先頭から探す。続けられない失敗の知らせなら、連なりへ進まずにプロセスを例外の番号で終える @test(sake::guests vectored::the_default_host_matches_windows) @test(sake::guests oncefatal::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     ///
@@ -170,6 +170,9 @@ impl Windows {
     pub(super) fn vectored_after(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, after: Option<u32>) -> Result<(), End> {
         if let Some(entry) = self.kernel32.vectored.following(List::Exceptions, after) {
             return self.call_vectored(env, thread, at, block, Stage::Vectored, entry);
+        }
+        if block.kind == Kind::Fatal {
+            return self.terminate(env, record);
         }
         let mut block = block;
         block.stage = Stage::Handler;

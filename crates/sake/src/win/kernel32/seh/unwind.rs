@@ -30,6 +30,8 @@ const _: () = assert!(RAISE_SITE < GATE_SLOT);
 pub enum Request {
     /// 呼び出し元へ戻る所で、この記録の例外を配る。
     Raise(RaisedRecord),
+    /// 続けられない失敗として、この記録をベクタ化された例外のハンドラだけに見せてプロセスを終える。
+    Fail(RaisedRecord),
     /// 巻き戻す。
     Unwind {
         /// 行き先の登録 (0 は連なりの全て)。
@@ -117,6 +119,23 @@ pub(in crate::win) const fn raise_status(ctx: &mut Ctx<'_, '_, Kernel32>, (statu
     Ok(Reply::Seh(Request::Raise(RaisedRecord(record))))
 }
 
+/// `ReportFailure(status, address)`: kernelbase.dll の関数の中で、続けられない失敗を知らせてプロセスを終える (Windows の
+/// RtlRunOnceExecuteOnce が呼ぶ RtlReportFatalFailure)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 番号 `status`、続けられない印、引数 `address` 一つの記録を、ベクタ化された例外のハンドラだけに見せて、プロセスを `status` で終える @test(sake::guests oncefatal::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号と番地はどの値でも (記録に写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+pub(in crate::win) const fn report_failure(ctx: &mut Ctx<'_, '_, Kernel32>, (status, address): (u32, u32)) -> Result<Reply, End> {
+    let info = [address, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let record = ExceptionRecord { code: status, flags: EXCEPTION_NONCONTINUABLE, record: 0, address: ctx.at().eip, params: 1, info };
+    Ok(Reply::Seh(Request::Fail(RaisedRecord(record))))
+}
+
 /// 行き先の登録 `target` まで巻き戻し、`value` を返す。
 ///
 /// # 契約
@@ -152,7 +171,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 例外なら呼び出し元へ戻る所の CONTEXT で配る。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す。渡された記録が読めなければ読み込み、書けなければ書き込みの access violation を上げる @test(sake::guests seh::the_default_host_matches_windows) @test(unwinding_with_a_read_only_record_keeps_the_runtime_whole)
+    /// - 後: 例外なら呼び出し元へ戻る所の CONTEXT で配り、続けられない失敗ならベクタ化された例外のハンドラだけに見せてプロセスを終える。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す。渡された記録が読めなければ読み込み、書けなければ書き込みの access violation を上げる @test(sake::guests seh::the_default_host_matches_windows) @test(unwinding_with_a_read_only_record_keeps_the_runtime_whole)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn seh(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, request: Request) -> Result<(), End> {
@@ -161,6 +180,7 @@ impl Windows {
         cpu.set_reg(Reg::Esp, frame.esp);
         match request {
             Request::Raise(RaisedRecord(record)) => self.dispatch(env, thread, sp, record, &encode(&cpu, frame.ret)),
+            Request::Fail(RaisedRecord(record)) => self.dispatch_as(env, thread, Kind::Fatal, sp, (record, &encode(&cpu, frame.ret))),
             Request::Unwind { target, record, value } => {
                 cpu.set_reg(Reg::Eax, value);
                 let ctx = sp.wrapping_sub(CONTEXT_BYTES) & !3;
@@ -220,7 +240,7 @@ impl Windows {
             if reg == block.target || (reg == NO_HANDLER && block.target == NO_HANDLER) {
                 return match block.kind {
                     Kind::Final => self.final_arrived(env, block),
-                    Kind::Unwind | Kind::Exception | Kind::Called => self.continue_from(env, thread, block.context),
+                    Kind::Unwind | Kind::Exception | Kind::Called | Kind::Fatal => self.continue_from(env, thread, block.context),
                 };
             }
             if reg == NO_HANDLER {

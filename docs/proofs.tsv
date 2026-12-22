@@ -291,7 +291,7 @@ kernelbase_debugger_present	4	kernelbase.c の IsDebuggerPresent (CBMC)。PEB �
 kernelbase_last_error	4	kernelbase.c の SetLastError・GetLastError (CBMC)。任意の 32 ビットのエラーコードと TEB の他の欄。TEB は 4 KiB の配列で置き、fs の読み書き (インラインアセンブリ) を除く
 kernelbase_once_begin	4	kernelbase.c の InitOnceBeginInitialize (CBMC)。一貫した任意の語・任意の旗・最後のエラー。待つ間に始めたスレッドが終えるか失敗する。並行に動く他のスレッドの割り込みを除く
 kernelbase_once_complete	4	kernelbase.c の InitOnceComplete (CBMC)。一貫した任意の語・任意の旗と文脈
-kernelbase_once_execute	4	kernelbase.c の InitOnceExecuteOnce (CBMC)。始めていないか終えた任意の語、関数の任意の答えと下の 2 ビットの無い任意の文脈、文脈を受け取るか
+kernelbase_once_execute	4	kernelbase.c の InitOnceExecuteOnce (CBMC)。他のスレッドの途中でない一貫した任意の語、関数の任意の答えと任意の文脈、文脈を受け取るか、関数が語を他の一貫した語へ変えるか
 kernelbase_peek_message	8	kernelbase.c の PeekMessageA (CBMC)。任意の hwnd・番号の範囲・旗・印・最後のエラー・MSG と PeekMessageHost の任意の答え。互換層の PeekMessageHost の中身 (Rust 側、ゲスト peekquiet と user_message_filter) と fs の読み書きを除く
 kernelbase_srw_acquire	4	kernelbase.c の AcquireSRWLockExclusive・Shared (CBMC)。一貫した任意の語。入れなければ一度待ち、その間に持ち主が手放す。並行に動く他のスレッドの割り込みを除く
 kernelbase_srw_release	4	kernelbase.c の ReleaseSRWLockExclusive・Shared (CBMC)。取り方と合う一貫した任意の語と、誰も持っていない語。取り方の違う手放しは guest/srwlock.c の縦断試験、並行に動く他のスレッドを除く

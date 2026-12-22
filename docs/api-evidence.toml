@@ -2135,7 +2135,7 @@ clauses = []
 kani = "kernelbase_once_complete"
 
 [[check]]
-apis = ["kernelbase!InitOnceExecuteOnce"]
+apis = ["kernelbase!InitOnceExecuteOnce", "sake!ReportFailure"]
 clauses = []
 kani = "kernelbase_once_execute"
 

@@ -391,6 +391,16 @@ void WINAPI RaiseStatus(DWORD status) {
     raised_status = status;
 }
 
+static int failure_calls;
+static DWORD failure_status;
+static volatile DWORD *failure_address;
+
+void WINAPI ReportFailure(DWORD status, volatile DWORD *address) {
+    failure_calls++;
+    failure_status = status;
+    failure_address = address;
+}
+
 /* 一貫した錠の語: 空き、排他、共有 (2^20 未満のスレッド) と、待つスレッドの印。 */
 static DWORD consistent_lock(void) {
     DWORD word = nondet_dword();
@@ -615,11 +625,13 @@ void kernelbase_once_complete(void) {
     __CPROVER_assert(park_wakes == 0, "断れば起こさない");
 }
 
-/* 一度だけの初期化で呼ばれる関数。文脈を受け取らない呼び出しでは `context` は NULL。 */
+/* 一度だけの初期化で呼ばれる関数。文脈を受け取らない呼び出しでは `context` は NULL。語を他の一貫した語へ変えることもある。 */
 static int once_runs;
 static BOOL once_wanted;
 static BOOL once_answer;
 static DWORD once_context;
+static BOOL once_meddles;
+static DWORD once_meddled;
 
 static BOOL WINAPI initialize_once(volatile DWORD *once, LPVOID parameter, LPVOID *context) {
     __CPROVER_assert((*once & ONCE_STATE) == ONCE_RUNNING && parameter == (LPVOID)0x77u && (context != 0) == once_wanted, "初期化の途中の語・渡した引数・渡した文脈の置き場で呼ぶ");
@@ -627,26 +639,44 @@ static BOOL WINAPI initialize_once(volatile DWORD *once, LPVOID parameter, LPVOI
     if (context) {
         *context = (LPVOID)once_context;
     }
+    if (once_meddles) {
+        *once = once_meddled;
+    }
     return once_answer;
 }
 
 /* cbmc::proof */
 void kernelbase_once_execute(void) {
-    volatile DWORD once = nondet_int() ? (nondet_dword() & ~ONCE_STATE) | ONCE_DONE : 0u;
+    volatile DWORD once = consistent_once();
     DWORD before = once;
+    DWORD word;
     LPVOID context = 0;
     BOOL wanted = nondet_int() ? TRUE : FALSE;
     BOOL got;
+    /* 他のスレッドの途中を待つことは kernelbase_once_begin が確かめる。 */
+    __CPROVER_assume((before & ONCE_STATE) != ONCE_RUNNING);
     once_wanted = wanted;
     once_answer = nondet_int();
-    once_context = nondet_dword() & ~ONCE_STATE;
+    once_context = nondet_dword();
+    once_meddles = nondet_int() ? TRUE : FALSE;
+    once_meddled = consistent_once();
     got = InitOnceExecuteOnce(&once, initialize_once, (LPVOID)0x77u, wanted ? &context : 0);
-    __CPROVER_assert(once_runs == (before == 0 ? 1 : 0), "終えていなければ一度だけ呼ぶ");
-    if (before != 0) {
-        __CPROVER_assert(got && once == before && (!wanted || (DWORD)context == (before & ~ONCE_STATE)), "終えていれば覚えた文脈を渡す");
+    word = wanted ? once_context : 0u;
+    __CPROVER_assert(once_runs == (before == 0 ? 1 : 0), "始めていなければ一度だけ呼ぶ");
+    __CPROVER_assert(failure_calls == 0 || failure_address == &once, "終わる理由の引数は語の番地");
+    if ((before & ONCE_STATE) == ONCE_ASYNC) {
+        __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_INVALID_PARAMETER_2 && once == before, "非同期で始まっていればプロセスを終える");
+    } else if (before != 0) {
+        __CPROVER_assert(failure_calls == 0 && got && once == before && (!wanted || (DWORD)context == (before & ~ONCE_STATE)), "終えていれば覚えた文脈を渡す");
+    } else if (once_answer && (word & ONCE_STATE)) {
+        __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_INVALID_PARAMETER_3, "文脈の下の 2 ビットが立てばプロセスを終える");
+    } else if (once_meddles && (once_meddled & ONCE_STATE) == ONCE_ASYNC) {
+        __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_INVALID_PARAMETER_2, "関数が語を非同期に変えればプロセスを終える");
+    } else if (once_meddles && (once_meddled & ONCE_STATE) != ONCE_RUNNING) {
+        __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_UNSUCCESSFUL, "関数が語を途中でなくせばプロセスを終える");
     } else if (once_answer) {
-        __CPROVER_assert(got && once == ((wanted ? once_context : 0u) | ONCE_DONE) && (!wanted || (DWORD)context == once_context), "成功なら文脈を覚える");
+        __CPROVER_assert(failure_calls == 0 && got && once == (word | ONCE_DONE) && (!wanted || (DWORD)context == once_context), "成功なら文脈を覚える");
     } else {
-        __CPROVER_assert(!got && once == 0, "失敗なら始めていない所へ戻る");
+        __CPROVER_assert(failure_calls == 0 && !got && once == 0, "失敗なら始めていない所へ戻る");
     }
 }
