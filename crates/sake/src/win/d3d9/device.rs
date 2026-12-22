@@ -20,7 +20,6 @@ use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
 use crate::win::d3d::IDENTITY;
 use crate::win::error::WinError;
-use crate::win::state;
 
 /// D3DUSAGE_RENDERTARGET。
 pub(super) const USAGE_RENDERTARGET: u32 = 1;
@@ -33,6 +32,40 @@ pub(super) const TARGETS: u32 = 4;
 /// 1.0 のビット。
 pub(super) const ONE: u32 = 0x3F80_0000;
 
+/// 装置の裏の面の連なり。
+#[derive(Debug)]
+pub(super) struct Backs {
+    /// 0 番の裏の面。Present が表へ出す。
+    pub(super) first: u32,
+    /// Present で画素を回す連なり。裏の面が一つなら無い。
+    pub(super) flip: Option<Flip>,
+}
+
+/// 裏の面が二つ以上の連なりの、0 番の後。
+#[derive(Debug)]
+pub(super) struct Flip {
+    /// 1 番からの裏の面。
+    pub(super) later: Vec<u32>,
+    /// 表に出ている面の画素。
+    pub(super) front: Pixels,
+}
+
+impl Backs {
+    /// 1 番からの裏の面。
+    ///
+    /// # 契約
+    /// - 後: 番号の順の番地。裏の面が一つなら空 @test(sake::guests d3d9flip::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[u32])]
+    pub(super) const fn later(&self) -> &[u32] {
+        match &self.flip {
+            Some(flip) => flip.later.as_slice(),
+            None => &[],
+        }
+    }
+}
+
 /// IDirect3DDevice9 の状態。
 #[derive(Debug)]
 pub(super) struct Device {
@@ -41,9 +74,9 @@ pub(super) struct Device {
     /// D3DDEVICE_CREATION_PARAMETERS (アダプター、装置の種類、窓、振る舞いの旗)。
     creation: [u32; 4],
     /// 表へ出す先の窓。
-    window: u32,
+    pub(super) window: u32,
     /// 裏の面のオブジェクト。
-    backs: Vec<u32>,
+    pub(super) backs: Backs,
     /// 自動の深度の面のオブジェクト。
     pub(super) depth: Option<u32>,
     /// 描く先の面のオブジェクト。
@@ -65,22 +98,7 @@ impl Device {
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn surfaces(&self) -> Vec<u32> {
-        self.backs.iter().copied().chain(self.depth).collect()
-    }
-
-    /// ただ一つの裏の面のオブジェクトと、写す先の窓。
-    ///
-    /// # 契約
-    /// - 拒む: 裏の面が一つでなければ `None`
-    /// - 後: 裏の面の番地と、D3DPRESENT_PARAMETERS の窓
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<(u32, u32)>)]
-    pub(super) const fn only_back(&self) -> Option<(u32, u32)> {
-        match self.backs.as_slice() {
-            [back] => Some((*back, self.window)),
-            _ => None,
-        }
+        std::iter::once(self.backs.first).chain(self.backs.later().iter().copied()).chain(self.depth).collect()
     }
 }
 
@@ -153,14 +171,14 @@ impl Present {
     /// 十四語から。窓でない装置、標本を重ねる面、測っていない値なら `None`。
     ///
     /// # 契約
-    /// - 拒む: 窓に描かない、標本の数か質が 0 でない、形式が 0・X8R8G8B8・A8R8G8B8 でない、表への出し方が DISCARD か COPY でない、深度の形式が D16・D24X8・D24S8 でない、更新の速さが 0 でなければ `None`
+    /// - 拒む: 窓に描かない、標本の数か質が 0 でない、形式が 0・X8R8G8B8・A8R8G8B8 でない、表への出し方が、裏の面が三つまでの DISCARD か一つの COPY でない、深度の形式が D16・D24X8・D24S8 でない、更新の速さが 0 でなければ `None`
     /// - 後: 語の並びの順の欄 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_present_round_trip)
     ///
     /// 篩型で絞らない: 語はどの値でも (測っていない値は拒む)
     #[flux_rs::spec(fn([u32; 14]) -> Option<Self>)]
     pub(super) fn from_words(words: [u32; 14]) -> Option<Self> {
         let [width, height, format, count, samples, quality, swap, window, windowed, depth, depth_format, flags, refresh, interval] = words;
-        let known = matches!(format, 0 | X8R8G8B8 | A8R8G8B8) && matches!(swap, 1 | 3) && count <= 3 && windowed == 1;
+        let known = matches!(format, 0 | X8R8G8B8 | A8R8G8B8) && matches!((swap, count), (1, 0..=3) | (3, 0 | 1)) && windowed == 1;
         let plain = (samples, quality, refresh) == (0, 0, 0);
         let depth = AutoDepth::from_words(depth, depth_format)?;
         (known && plain).then_some(Present { width, height, format, count, swap, window, depth, flags, interval })
@@ -233,16 +251,17 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
     let settled = asked.settled(client, display);
     let made = ctx.com_object(&super::vtables::IDIRECT3DDEVICE9)?;
     let shape = Shape { format: settled.format, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: settled.width, height: settled.height };
-    let mut backs = Vec::with_capacity(host_len(settled.count));
-    for _ in 0..settled.count {
-        backs.push(implicit(ctx, made, Image::hosted(shape)?)?);
+    let first = implicit(ctx, made, Image::hosted(shape)?)?;
+    let mut later = Vec::new();
+    for _ in 1..settled.count {
+        later.push(implicit(ctx, made, Image::hosted(shape)?)?);
     }
+    let flip = if later.is_empty() { None } else { Some(Flip { later, front: Image::hosted(shape)?.pixels }) };
     let depth = match settled.depth {
         AutoDepth::Made(format) => Some(implicit(ctx, made, Image::new(Shape { format: format.word(), usage: USAGE_DEPTHSTENCIL, ..shape }, Pixels::Depth))?),
         AutoDepth::Absent { .. } => None,
     };
-    let target = *backs.first().ok_or(state("裏の面の無い装置"))?;
-    let device = Device { factory: this, creation: [adapter, kind, focus, behavior], window, backs, depth, target, viewport: Viewport::whole(shape), transforms: BTreeMap::new(), state: State::new(depth.is_some()) };
+    let device = Device { factory: this, creation: [adapter, kind, focus, behavior], window, backs: Backs { first, flip }, depth, target: first, viewport: Viewport::whole(shape), transforms: BTreeMap::new(), state: State::new(depth.is_some()) };
     ctx.dll_mut().adopt(made, 1, Kind::Device(Box::new(device)));
     retain(ctx.dll_mut(), API, this)?;
     if behavior & FPU_PRESERVE == 0 {
@@ -319,7 +338,7 @@ pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32))
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<Reply, End>)]
-fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
+pub(super) fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
     retain(ctx.dll_mut(), api, object)?;
     put_words(ctx, api, out, &[object])?;
     Ok(Reply::Return(D3D_OK))
@@ -407,9 +426,9 @@ pub(super) fn get_number_of_swap_chains(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, index, kind, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetBackBuffer";
-    let back = match (chain, kind, ctx.dll().device(API, this)?.backs.get(host_len(index))) {
-        (0, 0, Some(back)) => *back,
-        (_, _, Some(_) | None) => return Err(unsupported(API, D3d9Case::BackBufferIndex)),
+    let backs = &ctx.dll().device(API, this)?.backs;
+    let (0, 0, Some(back)) = (chain, kind, std::iter::once(backs.first).chain(backs.later().iter().copied()).nth(host_len(index))) else {
+        return Err(unsupported(API, D3d9Case::BackBufferIndex));
     };
     give(ctx, API, back, out)
 }
