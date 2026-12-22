@@ -43,6 +43,8 @@ mod literal;
 mod cp932;
 #[path = "build/ctype.rs"]
 mod ctype;
+#[path = "build/d3d8.rs"]
+mod d3d8;
 #[path = "build/d3d9.rs"]
 mod d3d9;
 #[path = "build/dxfont.rs"]
@@ -127,15 +129,15 @@ fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Err
     Ok([fontenum, fontenum_932, fontfam])
 }
 
-/// Direct3D 9 のアダプターと装置の答えの表を guest/d3d9caps.golden と guest/d3d9init.golden から書き、二つの golden のパスを返す。
-fn d3d9_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
-    let caps = guest.join("d3d9caps.golden");
-    let init = guest.join("d3d9init.golden");
+/// Direct3D `version` のアダプターと装置の答えの表を、guest の `caps` と `init` の golden から `generate` で作って書き、二つの golden のパスを返す。
+fn direct3d_tables(guest: &Path, out: &Path, version: &str, generate: fn(&str, &str) -> Result<String, String>) -> Result<[PathBuf; 2], Box<dyn Error>> {
+    let caps = guest.join(format!("{version}caps.golden"));
+    let init = guest.join(format!("{version}init.golden"));
     for golden in [&caps, &init] {
         println!("cargo:rerun-if-changed={}", golden.display());
     }
-    let table = d3d9::generate(&fs::read_to_string(&caps)?, &fs::read_to_string(&init)?).map_err(|error| format!("{}: {error}", caps.display()))?;
-    fs::write(out.join("d3d9_table.rs"), literal::readable(&table))?;
+    let table = generate(&fs::read_to_string(&caps)?, &fs::read_to_string(&init)?).map_err(|error| format!("{}: {error}", caps.display()))?;
+    fs::write(out.join(format!("{version}_table.rs")), literal::readable(&table))?;
     Ok([caps, init])
 }
 
@@ -217,13 +219,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dxsound = guest.join("dxsound.golden");
     emit(&out, &dxsound, "acm_table.rs", acm::generate)?;
     let dxfont = dxfont_tables(&guest, &out)?;
+    let d3d8state = guest.join("d3d8state.golden");
+    emit(&out, &d3d8state, "d3d8_state.rs", d3d8::generate_state)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
+    let mut files = vec![d3d8state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);
-    files.extend(d3d9_tables(&guest, &out)?);
+    files.extend(direct3d_tables(&guest, &out, "d3d8", d3d8::generate)?);
+    files.extend(direct3d_tables(&guest, &out, "d3d9", d3d9::generate)?);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {

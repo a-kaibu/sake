@@ -30,6 +30,8 @@ mod mpr;
 mod msvfw32;
 mod ws2_32;
 mod imm32;
+mod d3d;
+mod d3d8;
 mod d3d9;
 mod msacm32;
 mod usp10;
@@ -400,6 +402,8 @@ pub struct Windows {
     imm32: imm32::Imm32,
     /// Direct3D 9 のオブジェクト。
     d3d9: d3d9::D3d9,
+    /// d3d8.dll の状態 (win/d3d8/)。
+    d3d8: d3d8::D3d8,
     /// msacm32 の状態 (開いている HACMDRIVER)。
     msacm32: msacm32::Msacm32,
     /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
@@ -631,6 +635,7 @@ impl Windows {
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
             d3d9: d3d9::D3d9::default(),
+            d3d8: d3d8::D3d8::default(),
             msacm32: msacm32::Msacm32::default(),
             usp10: usp10::Usp10::default(),
             wtsapi32: wtsapi32::Wtsapi32::default(),

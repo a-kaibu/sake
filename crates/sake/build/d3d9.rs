@@ -33,14 +33,14 @@ const USES: [(u32, u32); 18] = [
     (0x80001, 1), (0x20000, 3), (0x40000, 3), (0x10000, 3), (0x4000, 3), (0x0010_0000, 3),
 ];
 /// 書かれなかった語の印。
-const UNTOUCHED: u32 = 0xCCCC_CCCC;
+pub const UNTOUCHED: u32 = 0xCCCC_CCCC;
 /// D3DCAPS9 の語の数。
 const CAPS: usize = 76;
 /// 測った標本の数 (0 から 16)。
 const COUNTS: usize = 17;
 
 /// `,` で区切った 16 進の語。
-fn commas(text: &str) -> Result<Vec<u32>, String> {
+pub fn commas(text: &str) -> Result<Vec<u32>, String> {
     text.split(',').map(hex).collect()
 }
 
@@ -57,7 +57,7 @@ fn answer(digit: char) -> Result<&'static str, String> {
 }
 
 /// HRESULT `hr` の答えの字句。
-fn answer_of(hr: u32) -> Result<&'static str, String> {
+pub fn answer_of(hr: u32) -> Result<&'static str, String> {
     match hr {
         0 => Ok("Answer::Ok"),
         0x8876_086A => Ok("Answer::NotAvailable"),
@@ -68,18 +68,18 @@ fn answer_of(hr: u32) -> Result<&'static str, String> {
 }
 
 /// 桁の並びの答えの字句。`count` 桁でなければ失敗する。
-fn answers(text: &str, count: usize) -> Result<Vec<&'static str>, String> {
+pub fn answers(text: &str, count: usize) -> Result<Vec<&'static str>, String> {
     let found = text.chars().map(answer).collect::<Result<Vec<_>, _>>()?;
     if found.len() == count { Ok(found) } else { Err(format!("答えが {count} 桁でない: {text}")) }
 }
 
 /// 名前 `prefix` の後ろの残りの行。
-fn after<'a>(golden: &'a str, prefix: &'a str) -> impl Iterator<Item = &'a str> {
+pub fn after<'a>(golden: &'a str, prefix: &'a str) -> impl Iterator<Item = &'a str> {
     golden.lines().filter_map(move |line| line.strip_prefix(prefix))
 }
 
 /// 空白で区切った初めの `N` 個の語と、その残り。
-fn keys<const N: usize>(line: &str) -> Result<([u32; N], &str), String> {
+pub fn keys<const N: usize>(line: &str) -> Result<([u32; N], &str), String> {
     let mut rest = line;
     let mut found = [0; N];
     for key in &mut found {
@@ -91,7 +91,7 @@ fn keys<const N: usize>(line: &str) -> Result<([u32; N], &str), String> {
 }
 
 /// 今の表示モードの四語。
-fn display(golden: &str) -> Result<Vec<u32>, String> {
+pub fn display(golden: &str) -> Result<Vec<u32>, String> {
     let line = after(golden, "display=0x00000000 ").next().ok_or("display の行が無い")?;
     match commas(line)?.as_slice() {
         [w, h, rate, format, UNTOUCHED] => Ok(vec![*w, *h, *rate, *format]),
@@ -99,14 +99,14 @@ fn display(golden: &str) -> Result<Vec<u32>, String> {
     }
 }
 
-/// 旗 0 と D3DENUM_WHQL_LEVEL の D3DADAPTER_IDENTIFIER9 の、三つの文字列と DriverVersion の上位の語から後ろの字句。
-fn identifiers(golden: &str) -> Result<Vec<String>, String> {
+/// 旗 0 と D3DENUM_WHQL_LEVEL の D3DADAPTER_IDENTIFIER8・9 の、`count` 個の文字列と DriverVersion の上位の語から後ろの字句。
+pub fn identifiers(golden: &str, count: usize) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
     for flags in [0, 2] {
         let mut lines = golden.lines().skip_while(|line| *line != format!("identifier.0x00000000 {flags:#010x}=0x00000000"));
         lines.next().ok_or_else(|| format!("旗 {flags} の identifier の行が無い"))?;
         let mut texts = Vec::new();
-        for _ in 0..3 {
+        for _ in 0..count {
             let line = lines.next().unwrap_or("");
             let text = line.strip_prefix(" text=").and_then(|rest| rest.strip_suffix(" after=0x00000000")).ok_or_else(|| format!("text の行でない: {line}"))?;
             texts.push(text);
@@ -114,8 +114,8 @@ fn identifiers(golden: &str) -> Result<Vec<String>, String> {
         let line = lines.next().unwrap_or("");
         let words = commas(line.strip_prefix(" numbers=0x00000000 ").ok_or_else(|| format!("numbers の行でない: {line}"))?)?;
         let (Some(own), Some(past)) = (words.get(..10), words.get(10..)) else { return Err(format!("語の足りない numbers の行: {line}")) };
-        if past != [UNTOUCHED, UNTOUCHED] {
-            return Err(format!("D3DADAPTER_IDENTIFIER9 の外を書いた numbers の行: {line}"));
+        if past.is_empty() || past.iter().any(|word| *word != UNTOUCHED) {
+            return Err(format!("構造体の外を書いた numbers の行: {line}"));
         }
         found.push(format!("Identifier {{ flags: {flags}, texts: {texts:?}, words: {own:?} }}"));
     }
@@ -147,29 +147,30 @@ fn modes(golden: &str) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
-/// 装置の種類ごとの GetDeviceCaps の字句。
-fn caps(golden: &str) -> Result<Vec<String>, String> {
+/// 装置の種類ごとの GetDeviceCaps の字句。`count` 語の後ろは書かれなかった印だけ。
+pub fn caps(golden: &str, count: usize) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
     for line in after(golden, "caps.0x") {
         let (kind, rest) = line.split_once('=').ok_or_else(|| format!("= の無い caps の行: {line}"))?;
         let kind = hex(&format!("0x{kind}"))?;
         let ([hr], words) = keys(rest)?;
         let words = commas(words)?;
-        if words.len() != CAPS || words.contains(&UNTOUCHED) {
-            return Err(format!("76 語を全て書いていない D3DCAPS9: {line}"));
+        let (Some(own), Some(past)) = (words.get(..count), words.get(count..)) else { return Err(format!("語の足りない caps の行: {line}")) };
+        if own.contains(&UNTOUCHED) || past.iter().any(|word| *word != UNTOUCHED) {
+            return Err(format!("{count} 語をちょうど書いていない caps の行: {line}"));
         }
-        found.push(format!("Caps {{ kind: {kind}, answer: {}, words: {words:?} }}", answer_of(hr)?));
+        found.push(format!("Caps {{ kind: {kind}, answer: {}, words: {own:?} }}", answer_of(hr)?));
     }
     Ok(found)
 }
 
-/// CheckDeviceType の ((装置の種類、アダプターの形式)、[`DISPLAY`] ごとの全画面と窓の答え) の字句。
-fn types(golden: &str) -> Result<Vec<String>, String> {
+/// CheckDeviceType の ((装置の種類、アダプターの形式)、`columns` 個の形式ごとの全画面と窓の答え) の字句。
+pub fn types(golden: &str, columns: usize) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
     for line in after(golden, "type.0x") {
         let line = format!("0x{}", line.replace("adapter=", ""));
         let ([kind, adapter], digits) = keys(&line)?;
-        let got = answers(digits, DISPLAY.len().saturating_mul(2))?;
+        let got = answers(digits, columns.saturating_mul(2))?;
         let pairs: Vec<String> = got.chunks(2).map(|both| format!("[{}]", both.join(", "))).collect();
         found.push(format!("(({kind}, {adapter}), [{}])", pairs.join(", ")));
     }
@@ -177,7 +178,7 @@ fn types(golden: &str) -> Result<Vec<String>, String> {
 }
 
 /// `prefix` の行の、三つの語の組と `count` 桁の答えの字句。
-fn checks(golden: &str, prefix: &str, count: usize) -> Result<Vec<String>, String> {
+pub fn checks(golden: &str, prefix: &str, count: usize) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
     for line in after(golden, prefix) {
         let line = format!("0x{line}");
@@ -215,7 +216,7 @@ fn conversions(golden: &str) -> Result<Vec<String>, String> {
 }
 
 /// 振る舞いの旗ごとの、HAL の D3DCAPS9 と違う語の字句。
-fn devices(init: &str) -> Result<Vec<String>, String> {
+pub fn devices(init: &str) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
     let mut differ = Vec::new();
     for line in init.lines().map(str::trim_start) {
@@ -244,10 +245,10 @@ pub fn generate(golden: &str, init: &str) -> Result<String, String> {
     let (display, depth, uses) = (DISPLAY.len(), DEPTHS.len(), USES.len());
     let tables: [(&str, &str, String, Vec<String>); 9] = [
         ("CheckDeviceFormatConversion の、HAL の X8R8G8B8 へ写す元の形式と答え。", "static CONVERSIONS", "(u32, Answer)".to_owned(), conversions(golden)?),
-        ("旗ごとの D3DADAPTER_IDENTIFIER9。", "static IDENTIFIERS", "Identifier".to_owned(), identifiers(golden)?),
+        ("旗ごとの D3DADAPTER_IDENTIFIER9。", "static IDENTIFIERS", "Identifier<3>".to_owned(), identifiers(golden, 3)?),
         ("形式ごとの表示モード。", "static MODES", "(u32, &[[u32; 4]])".to_owned(), modes(golden)?),
-        ("装置の種類ごとの GetDeviceCaps。", "static ADAPTER_CAPS", "Caps".to_owned(), caps(golden)?),
-        ("CheckDeviceType の、装置の種類とアダプターの形式ごとの、DISPLAY_FORMATS の順の全画面と窓の答え。", "static TYPES", format!("((u32, u32), [[Answer; 2]; {display}])"), types(golden)?),
+        ("装置の種類ごとの GetDeviceCaps。", "static ADAPTER_CAPS", "Caps".to_owned(), caps(golden, CAPS)?),
+        ("CheckDeviceType の、装置の種類とアダプターの形式ごとの、DISPLAY_FORMATS の順の全画面と窓の答え。", "static TYPES", format!("((u32, u32), [[Answer; 2]; {display}])"), types(golden, DISPLAY.len())?),
         ("CheckDeviceFormat の、装置の種類とアダプターの形式と形式ごとの、USES の順の答え。", "static FORMATS", format!("((u32, u32, u32), [Answer; {uses}])"), checks(golden, "format.0x", uses)?),
         ("CheckDepthStencilMatch の、装置の種類とアダプターの形式と描く先の形式ごとの、DEPTH_FORMATS の順の答え。", "static DEPTHS", format!("((u32, u32, u32), [Answer; {depth}])"), checks(golden, "depth.0x", depth)?),
         ("CheckDeviceMultiSampleType の、装置の種類と形式と窓かごとの、標本の数の順の答えと質の数。", "static SAMPLES", format!("((u32, u32, bool), [(Answer, u32); {COUNTS}])"), samples(golden)?),
