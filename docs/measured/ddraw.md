@@ -2,243 +2,6 @@
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。
 
-## DirectDraw の COM の同一性 (2025-12 測定 — ddver プローブで計測。実装は全 QI に同じオブジェクトを返す)
-
-- 面の QI は版ごとに**別のポインタ**を返す: S7 を二度問い合わせると同じポインタ (安定)、
-  しかし S1 と S7 は別、S7 は元のインターフェイスとも別
-- v2 で作った面の元のインターフェイスは **S1 と同じポインタ** (dd2s1-orig=1)
-- v4 で作った面の元は S1 とも S7 とも別 — IID_IDirectDrawSurface4 での QI は失敗するのに
-  元の界面は存在する (おそらく S4 の vtable を持つが QI では辿れない)
-- 実装は全ての QI に同じオブジェクトを返す — 合わせるには面の状態を共有する界面ごとの
-  オブジェクトが要る大規模なオブジェクトモデルの変更。ゲームはポインタの同一性を
-  比較しないのが普通なので優先度は低い
-- IDirectDraw 本体の版の行列は実装済み — LegacyVersioned のオブジェクトが版ごとに別れる
-
-## ライティング (d3d7light) — 実装済みの規則
-
-- 方向光 (type 3) と点光 (type 1) とスポット (type 2) を実装
-- **法線は正規化しない** — 生の内積を使う (lit-nzhalf: (0,0,-0.5) は半分の明るさ)。
-  **光の方向は正規化する** (lit-dirhalf: direction (0,0,0.5) でも白)
-- 拡散は max(0, n・-d) をチャンネルごとに 源×光の色×dot — 源はステート 145 で
-  既定 1 (COLOR1) = 頂点の diffuse。材料の diffuse は既定では使われない (lit-matred)
-- 環境光はステート 139 (既定 0) × 材料の ambient — 向きに無関係に加わる (lit-amb-back)
-- 8 ビットへの変換は ×256 の切り捨てで 255 に被る (0.5→128・1/√2→181 — ブレンドの
-  因子 ONE=256 と同じスケール)
-- **enable は番号に紐づく** — SetLight で据え直しても灯いたまま (lit-dirhalf)
-- GetLightEnable は灯いていれば **0x80** を返す (1 ではない — RGB エミュレーションの癖)
-- SetLight は方向光で方向が零なら E_INVALIDARG
-- **法線は world×view の 3x3 の逆行列で変換される** (正規化なし — lit-ztwo: z を 2 倍にすると法線の z は 0.5 になり半分の明るさ)。余因子展開の逆行列で三者一致。specular (29)・emissive は未測定
-
-## 鏡面と放射 (d3d7light の spec-/emis- 系列) — 実装済みの規則
-
-- 鏡面はハーフベクトル h = normalize(l + v) で max(0, n・h)^power。**視線 v は頂点ごとに
-  normalize(-位置)** — 平行視線や反射ベクトルのモデルでは値が合わない (spec-tilt で決定的)
-- specular = 材料の specular × 光の specular × (n・h)^power — 材料と光の両方が掛かる
-- 源のステート 147 は読める (既定 0) が、1-3 に変えても値が変わらない — 常に材料が源
-- ステート 32 (LOCALVIEWER) は E_INVALIDARG — エミュレーションに切り替えは無い
-- power 0 は 1 として効く (spec-p0 は spec-p1 と同じ)
-- 放射は材料の emissive をそのまま足す — 0.5 の緑は 0x0400 (×256 切り捨てで一致)
-- **測定の罠**: 光の specular は初期化で零——点灯しないと見えないので最初に白くすること。
-  pl ブロックは方向光を消したまま戻さない — 後続の測定は自分で灯し直すこと
-- **量子化キャンペーン済み (2025-12)**: 一様な掃引 (法線 (0,0,-k) で 3 頂点の nh を一致させ
-  補間の歪みを消す設計) と材料スケールの増幅で測定。177 行中 175 行は浮動小数点の実装と
-  一致する — 8 ビット量子化の仮説は否定。残る 2 行 (spa-k50-p4-s2・s4) は実機が 1 ステップ高く、
-  変換を丸めにすると今度は sl-in・spa-k50-p4-s8 が外れる — 補間の重みの量子化との相互作用の
-  深井戸として掃引から外した。測定の教訓: 緑チャンネルは 6 ビットで細かいが、隣り合う c8 が
-  同じ 565 に潰れることが多い — 材料を 2 の冪で割増しする増幅で分解能を稼げる
-
-## 点光 (d3d7light の pl- 系列) — 実装済みの規則
-
-- 点光 (type 1) は頂点へのベクトルを正規化し、方向光と同じく max(0, n・-d) —
-  ずれた頂点では cosine で落ちる (pl-att0 の 0.816 = 1/d が証拠)
-- 減衰は 1/(att0 + att1・d + att2・d²) — 生の距離 (range で正規化しない)。
-  att2 は d² を使うので正確な測定が効く (d² = 1.5・4.5 で一致)
-- 距離が range を超えると灯かない (pl-range15)。分母 0 でも灯かない (pl-attzero)
-- 測定の設計: ±0.5 の対称三角形は 3 頂点が光から等距離で補間を無効化できる。
-  ±0.25 の小さい三角形は fill rule で画素が灯らない罠
-
-## スポット光 (d3d7light の sl- 系列) — 実装済みの規則
-
-- 型は type 2。位置・減衰・range は点光と同じで、cone の係数が掛かる
-- **theta・phi は半角にして効く** — 実効の半角は theta/2 (theta=phi の掃引で
-  70 度は灯かず 90 度で灯く境界が、頂点の角度 35.26 度の倍と一致)
-- 遷移帯は **cos の空間で補間**して falloff を指数に:
-  ((cos(a) - cos(phi/2))/(cos(theta/2) - cos(phi/2)))^falloff — 角度空間の補間は
-  falloff 1・2・0.5 の三点 (sl-in・sl-in2・sl-inhalf) で外れる。cos なら全て一致
-- theta > phi は SetLight が E_INVALIDARG で**据え直されない** (sl-swapset)
-- 測定の罠: プローブで光を据え直すたびに direction を戻すこと — sl-dirx が
-  倒したまま後続のケースを全部黒くした
-
-## 変換のパイプライン (d3d7vert) — 実装済みの規則
-
-- XYZ 系の頂点 (位置ビット 0x2) は world(1)×view(2)×projection(3) の合成行列を掛け、w で割り
-  ビューポートに写す。合成は逐次単精度 (MultiplyTransform と同じ規則)
-- **D3DVIEWPORT7 の x・y・幅・高さは DWORD の整数** (z だけ浮動小数点ビット) —
-  initial_viewport が整数で埋めることからも確定的。f32::from_bits すると全く描かれない罠
-- **ライティング (ステート 137) は既定で有効** — 法線の無い頂点は真っ黒になる。
-  プローブは必ず set_render_state(dev, 137, 0) せよ。法線つきのライティングは方向光・点光まで三者一致済み
-- DIFFUSE の無い XYZ 頂点は白で描かれる。SPECULAR はパースするが色には未適用
-- カリングは変換後の画面空間で効く (ndc-rev は消える)。z は clip 空間で 0<=z<=w に切る — 境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る (znear/zfar/zpersp/zline)
-- 透視の確認: w=2z・z/w=0.5 で遠面を避けないと三角形ごと消える (proj-w の測定参照)
-
-## Direct3D 7 のクリップ状態と面 (d3d7clip.golden で確定)
-
-- D3DCLIPSTATUS は 8 DWORD (flags/status + xyz の extents 6 つ) だが、RGB エミュレーションは EXTENTS2 だけを扱う。GetClipStatus は flags=2 と status と x/y の 4 つの extents だけを書き、z の 2 つは出力先に残る
-- 既定は status 0x01fff000・minx/miny=2048.0・maxx/maxy=0。SetClipStatus は flags のビット 1 で status・ビット 2 で x/y を選んで更新し、flags 0 は何もしない。flags に 0x3 の外のビットがあれば E_INVALIDARG。順序の逆転や NaN は検査しない
-- クリップ面の vtable は SetClipPlane が先・GetClipPlane が後。0 から 31 の未設定の面は 0。実機は index を検査しないが、32 以上の get は初期化されていないメモリを読むので oracle に入れない
-
-## Direct3D 7 — ComputeSphereVisibility (2025-12-10 測定、d3d7csv.golden)
-
-- 球ごとに 1 DWORD。面は左・右・上・下・前・奥の順で idx 0-5: 交わりは 1<<idx、完全に外はさらに 0x1000<<idx
-  (外は union|intersect の両方が立つ — D3DSTATUS の CLIPUNION/CLIPINTERSECTION と同じ並び)
-- 錐台は world×view×projection の合成が効く — 平行移動を world/view/proj のどれに入れても同じ
-- 特異な行列 (零行列) でもエラーにならず全て内側 (0) — NaN の比較が全て偽になる振る舞いと一致
-- 交わりの判定は二乗の比較 (d² < r²) と読める — 負の半径 -1 で前・奥が交わり扱いになる実機の癖を再現
-- 数 0・フラグ非零も DD_OK。中心は 12 バイト、半径は 4 バイトの配列
-
-## DirectDraw 7 — 照会 (2025-12-11 測定、ddcaps.golden)
-
-- GetCaps は DDCAPS の大きさが **0x13c・0x16c・0x17c** (DX3/5/7 時代の構造) のときだけ成功 — 他の大きさ・NULL・
-  大きさ欄の合わない構造は全て E_INVALIDARG。装置側と HEL 側で能力の値が違う (参照機の表を query.rs に写した)
-- GetDisplayMode は参照機の表示 2560×1440・32bpp。dwFlags=0x4100e。形式は DDPIXELFORMAT が構造の **0x48** 始まり
-  (size@0x48・flags 0x40@0x4c・bpp 32@0x54) — 0x4c 始まりと勘違いすると pf flags がずれる
-- EnumSurfaces は探索の旗 (ALL/MATCH/NOMATCH) だけでは E_INVALIDARG — CANBECREATED か DOESEXIST の組み合わせが要る。
-  呼び返し NULL も E_INVALIDARG。面は**作ったのと逆の順**で列挙する
-- EnumSurfaces (2026-12-21 808 測定、ddenumref.golden) は呼び返しの前に面を **AddRef して渡す** (呼び返しの中で
-  参照数は一つ多い。手放すのは呼び返し側の務めで、Release しなければ面は残る)。呼び返しの中で**まだ渡していない面を
-  0 まで手放すと、その面は飛ばして**列挙を続ける (内部の失敗にしない)。sake は並べた面を番地と作った順の番号
-  (`ddraw::query::Listed`) で持ち、渡す直前に照らし直す
-- GetFourCCCodes は DD_OK を返すだけで個数を変えない
-
-## レガシー DirectDraw v1 (2025-12-12 測定、ddlegacy.golden)
-
-- `DirectDrawCreate` (非 Ex・3引数) は v1 インターフェイスを返す。**v1 オブジェクトに v7 を問い合わせると通る** (qi-v7) — ただし
-  v7 の参照は別に数え、解放すると v1 が生きていても 0 に戻る (qi-v7-rel=0)。実装では本体の参照を内部扱い (0 始まり) にし、
-  古いインターフェイスの残る本体は壊さずに残す
-- **v1 の面の QueryInterface は v1 自身以外 (v7 の IID でも未知でも) 全て E_INVALIDARG** — E_NOINTERFACE ではない実機の癖
-- v1 の GetCaps は**引数が2つのポインタ** (driver と HEL) — 1つで呼ぶと実機でクラッシュする (0xc0000005)。
-  有効な大きさは v7 と同じ 0x13c/0x16c/0x17c
-- v1 の DDSURFACEDESC は **0x6c** — caps が1語で texture_stage 等がない。CreateSurface は大きさが 0x6c でなければ E_INVALIDARG、
-  Lock も小さい記述を要求し小さい記述を返す。GetSurfaceDesc は v2 の先頭 0x6c と同じ並び
-- v1 の Blt は転送元 NULL・塗りつぶし無しで E_INVALIDARG
-- プローブの教訓: **画素の生ポインタは出力に印刷しない** (実機とエミュレーションで番地が違うので三者一致しない) — nonzero の真偽にする
-
-## DirectDraw のクリッパ・パレットの小さいスロット (2025-12-12 測定、ddobj.golden)
-
-- QueryInterface: クリッパは自身か IUnknown で参照を増やして返し NULL 出力は E_INVALIDARG・未知は E_NOINTERFACE。
-  **パレットは未知の IID で E_NOINTERFACE でなく E_FAIL**、正しい IID に NULL の出力先は実機でクラッシュ
-- Initialize は両方とも引数に関わらず DDERR_ALREADYINITIALIZED (0x88760005)
-- IsClipListChanged はリストの無い新しいクリッパでも **1** を書く
-- SetClipList に NULL は DD_OK でリストを外す。CreatePalette は協調レベルが要る
-- **ddraw.h の IID の第二フィールドは 0xA733** (0x87f3 は別系列で誤り) — IID_IDirectDraw/Palette/Clipper/Surface 全部
-- プローブの教訓: stdcall は callee が引数を掃除 — 型より多く積むと呼び出し後にスタックが壊れて後続がクラッシュする
-
-## Direct3D 7 — 状態ブロック (2025-12-10 測定、d3d7sb.golden)
-
-- トークンは **1 からの連番**で、begin/end と create が同じ番号を分け合う
-- **録画の間は SetRenderState が装置に効かない** — ブロックにだけ録られる (sb-mid: 録画の最中に読んでも 0)
-- apply は録られたステートだけを戻し、録っていないステートは触らない (sb-unrec)
-- create/capture の種類: 1 (ALL) は全部、**3 (VERTEX) は頂点の系、2 (PIXEL) はそれ以外** — ambient (139) は VERTEX に入り PIXEL に入らない (sb-capvres vs sb-capres で決定的)
-- 種類 0 の create は DD_OK・4 以上は E_INVALIDARG
-- 消したトークンの apply は**何もせず DD_OK**・もう一度消すと 0x88760834。begin の重ねは 0x88760835・end だけは 0x88760836
-- **割り当てたことのないトークン (9999) の apply は実機でクラッシュ** — プローブに残せない。実装は契約違反として End
-- 頂点の系の分類 (29/32/137/139/140/141/145-148) は 139 だけ測定済みで、他はドキュメントベース — 要追測定
-- 変換・光・テクスチャステージの録画は未測定 — レンダーステートだけの実装
-
-## Direct3D 7 — ProcessVerticesStrided (2025-12-10 測定、d3d7pvs.golden)
-
-- 第5引数は**源の FVF** — D3DDRAWPRIMITIVESTRIDEDDATA (position・normal・diffuse・specular・texture[8] の {指し先, ストライド} の 96 バイト) のどの配列を読むかを決める
-- 変換・+2⁻²⁰ バイアス・DONOTCOPYDATA の規則は ProcessVertices と同じ — 出力のビットが dst0-3 で一致
-- **位置は FVF に無関係に必ず読む** — FVF 0 でも正しく変換される
-- **色の無い源 (FVF 0 や XYZ のみ) の行き先の diffuse は 0xffffffff** — 書き残しでなく白の既定
-- ストライドは要素ごとに効く (位置 16・色 8 のストライドで詰め物を読まないことを確認)
-- 構造や位置の指し先の NULL は実機で**クラッシュ** — プローブには残せない
-- 実装は Strided が平らなバイト列を組み立てて ProcessVertices のコアに渡す共有の形 (process_vertices_core)
-
-## Direct3D 7 — フォグ (2025-12-10 測定、d3d7fog.golden)
-
-- 既定: FOGENABLE(28)=0・FOGCOLOR(34)=0・FOGTABLEMODE(35)=0・START(36)=0.0・END(37)=1.0・DENSITY(38)=1.0
-- 頂点フォグ (TABLEMODE=NONE): 係数は specular の alpha/255。0 は霧いっぱい・255 は素通し
-- 表フォグの z は**透視除算後の画面深度 z/w** — 視空間の z ではない (tlproj/tlw2 で決定的。
-  w を 2 に固定する投影で z/w=0.25 の係数になる)。XYZRHW では頂点の z がそのまま深度で、rhw は無関係
-- **係数は頂点ごとに計算して補間する** — 画素の z に関数を被せるのではない (tes-0-1 が決定的:
-  exp の傾斜で中央は w0*1+(1-w0)*exp(-1)≈0.76、画素ごとなら exp(-0.375)≈0.69 になるところ)
-- linear は (end-z)/(end-start)、exp は exp(-z*density)、exp2 は exp(-(z*density)^2)、[0,1] に被る
-- 適用はテクスチャの後・描画先とのブレンドの前。チャンネルは trunc(f*pixel+(1-f)*fog)
-- 表フォグの係数の補間は重みの量子化 (色と同じ 15 ビット) を通る
-
-## Direct3D 7 — 小スロット群 (2025-12-10 測定、d3d7misc.golden)
-
-- ValidateDevice は既定の状態でパス 1。NULL の出力は実機でクラッシュ (プローブ不可)
-- GetDirect3D は装置を作った IDirect3D7 を返す
-- 装置の QueryInterface は IID_IDirect3DDevice7 のみ自身を返し、他は E_NOINTERFACE
-- VB の Optimize はフラグ 0 で DD_OK、NULL 装置は DDERR_INVALIDOBJECT、フラグ非零は E_INVALIDARG
-- PreLoad は NULL でも頂点バッファでも DD_OK
-
-## Direct3D 7 の調査メモ (2026-02)
-
-- **実装済み**: EnumDevices (`086c478`)、CreateDevice+レンダーステート (`b3e54fa`)、
-  BeginScene・EndScene・GetRenderTarget・Clear (`3d771d7`)。全て三者一致
-  (d3d7enum・d3d7dev・d3d7draw)
-- **装置作成の要点**: RGB Emulation のみ成功、HAL・T&L は測定マシンで DDERR_NO3D。
-  面には DDSCAPS_3DDEVICE が要る (無ければ DDERR_INVALIDSURFACETYPE)。装置を解放しても
-  IDirect3D7 の参照は減らない (実機のリーク的挙動)
-- **Clear の色変換**: 565 では桁の上のビットを取る**切り捨て** (四捨五入ではない —
-  d3d7blend で決定的に判明。赤 240 は 29 ではなく 30)。32 ビットは桁そのまま
-- **DrawPrimitive 実装済み** (三角形リストとストリップ、TLVERTEX — 三者一致 d3d7tri)。
-  走査変換は raster.rs、測定データテーブルは tables.rs (file-size の lint で d3d.rs から分離)
-- **塗り規則**: 頂点は画素中心の座標 (整数の座標が中心)。中心が中か境界上なら灯る —
-  辺の関数の符号が面積と同じか 0。斜辺の画素も灯る。時計回りは既定カリングで描かない、
-  シーン外でも DD_OK で描く、FVF 0 は E_FAIL、未知の種類・頂点数 0・3 でない数も DD_OK。
-  ストリップは奇数の三角形で後ろ二つを入れ替えて巻きを保つ
-- **グーロー内挿は二段階の固定小数点** (全 28 画素で一致): 重み = 辺の関数の比を
-  WEIGHT_BITS (15) の固定小数点へ**半分は上**で量子化 → 8 ビットの桁を混ぜて →
-  幅へ**半分は下**で丸める。桁数は**奇数でなければならない** — 5/6 の重みは奇数桁で
-  切り上がり (剰余 4/6)、それで緑が 52 でなく 53 に入る。正確な有理数算術では一致しない
-  (52 になる)。共有辺の tie-break は未検証 — 隣り合う三角形の測定はない
-- **フォグ実装済み** (d3d7fog): 頂点フォグは specular alpha を係数として補間し、
-  表フォグ linear/exp/exp2 は頂点の画面深度 z から係数を頂点ごとに計算して補間する
-  (exp の傾斜は画素ごとの exp ではない)。フォグはテクスチャの後・ブレンドの前に掛かり、
-  チャンネルは切り捨て。XYZRHW+DIFFUSE+SPECULAR の頂点は変換済みとして描く
-- **プロセス終了の罠**: Direct3D 7 を使ったプローブは `return 42` では実機で終了時に止まる
-  (出力は最後まで出る)。d3d7tri は `ExitProcess(42)` を明示して回避済み。d3d7draw など
-  古いプローブにも同じ停滞があるので、測り直すときは同じ終わらせ方を検討する
-- **DrawPrimitive のライン実装済み** (LINELIST・LINESTRIP — 三者一致 d3d7line)。
-  規則: 長い軸に沿って整数の位置を ceil・floor の両端込みで歩き、短い軸は正確な rational の
-  補間を半分は下で丸める。縮んだ線 (両端が同じ点) は画素をひとつも灯さない。整数の端は
-  両方入る (両端込み)。ラインはカリングの影響を受けない
-- **精度系の未解決問題** (target/handoff-d3d7line-precision.txt に測定を保全):
-  ラインのグーロー内挿は符号の反転する非単調な誤差を示し (x=2 で実機は正確値より低く
-  x=5 で高い)、スパンウォーカの内部精度に依存するとみられる。三角形でも同じ問題:
-  端数の座標では画素中心がちょうど辺の上の点が除かれるが、整数の座標では灯る —
-  辺の関数を増分的に評価する際の蓄積誤差とみられる。整数の幾何ではどの精度でも一致する
-  ため実害は限られる。解くには端数の入力を体系的に変えた測定キャンペーンが要る
-- カリングのレンダーステート (22) は実装済み: 1=描く・2=時計回りのみ・3=反時計回りのみ。
-  tcullnone・tcullcw で三者一致済み
-- **EnumTextureFormats・GetCaps・SetRenderTarget 実装済み** (三者一致 d3d7fmt・d3d7rt)。
-  テクスチャの形式は 10 個 (32・16 ビットの RGB・パレット 4/8・輝度 8・A8L8)。GetCaps は
-  列挙の caps と同じバイト。SetRenderTarget はフラグを見ず、NULL は 0x88760082、
-  3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE
-- **アルファブレンド実装済み** (三者一致 d3d7blend)。ALPHABLENDENABLE はステート **27** (15 は
-  ALPHATESTENABLE — 最初のプローブはこれを間違えた)。規則: 描画先を読んで形式の桁を左に詰めて
-  広げ、(s×fs + d×fd)>>8 — zero-alpha でも描画先は 1 暗くなる。加算は 255 に飽和。書き戻しは
-  切り捨て。不正な因子 (99) は ONE と同じ。DESTALPHA は 565 にアルファが無いので 255。
-  色の因子 (SRCCOLOR・INVSRCCOLOR・DESTCOLOR・INVDESTCOLOR) も同じ算術で説明できる (実装済み)。
-  SAT (11) は min(ソースα, 255-描画先α) — 565 では描画先αが 255 なので常に 0。
-  BOTHSRCALPHA (12)・BOTHINVSRCALPHA (13) を src に据えると dst の因子は据えた値に関わらず連動する。
-  **因子の ONE は 256 として掛かり正確に素通しする** — アルファの計算から来る 255 は最下位ビットを
-  落とすが、ONE では落ちない (satdst で決定的に区別できた)。14 は未測定
-
-## テクスチャのステージのステート (d3d7tss)
-
-- Get/SetTextureStageState は完全に無検査 — 段 99・ステート 99・0 すべて DD_OK。NULL の出力先は実機でクラッシュ (測定不能なので unsupported)
-- 既定: COLOROP は段 0 = MODULATE (4)・他 = DISABLE (1)。ALPHAOP は段 0 = SELECTARG1 (2)。COLORARG1 = TEXTURE (2)・COLORARG2 = CURRENT (1)。アドレッシングは WRAP (1)、フィルタは POINT (1)
-- アドレッシング: WRAP は小数部 (rem_euclid で負も 0 以上に)、MIRROR は周期 2 の三角波 (負は正に写ってから反射)、CLAMP は [0,1]。ADDRESS (12) はレガシーで両軸に展開
-- COLOROP: MODULATE は (a×b)>>8、MODULATE2X はその二倍 (飽和)、ADD は飽和の和、SELECTARG1/2 は引数そのまま (変調の桁落ちなし)、DISABLE は拡散色
-- 線形フィルタ: テクセルの中心は (i+0.5)/幅 — 真ん中では半々に混ぜる。精密な丸め規則は未測定 (近似実装)
-- **点標本は整数の境界で下のテクセルに倒れる** (filter-point-half): u=0.5 ちょうどで x1 (x2 ではない)。内挿の量子化がわずかに下に出るためと思われ、1 ulp のバイアスで再現している — 厳密な機構は未解明
-- アルファのパイプライン実装済み (d3d7tex32): ALPHAOP 既定の SELECTARG1 では画素のアルファはテクスチャから来る (拡散色ではない!)。MODULATE は (ta×da)>>8。565 テクスチャではアルファ 255 扱い — テクスチャを敷くと拡散色のアルファは効かなくなるので注意
-
 ## 32 ビットのテクスチャ (d3d7tex32)
 
 - A8R8G8B8 (DDPF_RGB|DDPF_ALPHAPIXELS) のテクスチャ面は作れる。チャンネルは 8 ビットそのまま (565 のような桁詰めの損失なし)
@@ -299,3 +62,240 @@
   動きを付けて画素を混ぜるので、プローブは見せてから待つ
 - **オブジェクトを返す Get 系は参照を一つ増やす** (ddsurfq の ddiface-lent、d3d7misc の gd3d-lent、ddclipfree の found.release)。
   sake では `lend` だけがこれを書く (lint `lent-objects`)
+
+## Direct3D 7 — ComputeSphereVisibility (2025-12-10 測定、d3d7csv.golden)
+
+- 球ごとに 1 DWORD。面は左・右・上・下・前・奥の順で idx 0-5: 交わりは 1<<idx、完全に外はさらに 0x1000<<idx
+  (外は union|intersect の両方が立つ — D3DSTATUS の CLIPUNION/CLIPINTERSECTION と同じ並び)
+- 錐台は world×view×projection の合成が効く — 平行移動を world/view/proj のどれに入れても同じ
+- 特異な行列 (零行列) でもエラーにならず全て内側 (0) — NaN の比較が全て偽になる振る舞いと一致
+- 交わりの判定は二乗の比較 (d² < r²) と読める — 負の半径 -1 で前・奥が交わり扱いになる実機の癖を再現
+- 数 0・フラグ非零も DD_OK。中心は 12 バイト、半径は 4 バイトの配列
+
+## Direct3D 7 — ProcessVerticesStrided (2025-12-10 測定、d3d7pvs.golden)
+
+- 第5引数は**源の FVF** — D3DDRAWPRIMITIVESTRIDEDDATA (position・normal・diffuse・specular・texture[8] の {指し先, ストライド} の 96 バイト) のどの配列を読むかを決める
+- 変換・+2⁻²⁰ バイアス・DONOTCOPYDATA の規則は ProcessVertices と同じ — 出力のビットが dst0-3 で一致
+- **位置は FVF に無関係に必ず読む** — FVF 0 でも正しく変換される
+- **色の無い源 (FVF 0 や XYZ のみ) の行き先の diffuse は 0xffffffff** — 書き残しでなく白の既定
+- ストライドは要素ごとに効く (位置 16・色 8 のストライドで詰め物を読まないことを確認)
+- 構造や位置の指し先の NULL は実機で**クラッシュ** — プローブには残せない
+- 実装は Strided が平らなバイト列を組み立てて ProcessVertices のコアに渡す共有の形 (process_vertices_core)
+
+## Direct3D 7 — フォグ (2025-12-10 測定、d3d7fog.golden)
+
+- 既定: FOGENABLE(28)=0・FOGCOLOR(34)=0・FOGTABLEMODE(35)=0・START(36)=0.0・END(37)=1.0・DENSITY(38)=1.0
+- 頂点フォグ (TABLEMODE=NONE): 係数は specular の alpha/255。0 は霧いっぱい・255 は素通し
+- 表フォグの z は**透視除算後の画面深度 z/w** — 視空間の z ではない (tlproj/tlw2 で決定的。
+  w を 2 に固定する投影で z/w=0.25 の係数になる)。XYZRHW では頂点の z がそのまま深度で、rhw は無関係
+- **係数は頂点ごとに計算して補間する** — 画素の z に関数を被せるのではない (tes-0-1 が決定的:
+  exp の傾斜で中央は w0*1+(1-w0)*exp(-1)≈0.76、画素ごとなら exp(-0.375)≈0.69 になるところ)
+- linear は (end-z)/(end-start)、exp は exp(-z*density)、exp2 は exp(-(z*density)^2)、[0,1] に被る
+- 適用はテクスチャの後・描画先とのブレンドの前。チャンネルは trunc(f*pixel+(1-f)*fog)
+- 表フォグの係数の補間は重みの量子化 (色と同じ 15 ビット) を通る
+
+## Direct3D 7 — 小スロット群 (2025-12-10 測定、d3d7misc.golden)
+
+- ValidateDevice は既定の状態でパス 1。NULL の出力は実機でクラッシュ (プローブ不可)
+- GetDirect3D は装置を作った IDirect3D7 を返す
+- 装置の QueryInterface は IID_IDirect3DDevice7 のみ自身を返し、他は E_NOINTERFACE
+- VB の Optimize はフラグ 0 で DD_OK、NULL 装置は DDERR_INVALIDOBJECT、フラグ非零は E_INVALIDARG
+- PreLoad は NULL でも頂点バッファでも DD_OK
+
+## Direct3D 7 — 状態ブロック (2025-12-10 測定、d3d7sb.golden)
+
+- トークンは **1 からの連番**で、begin/end と create が同じ番号を分け合う
+- **録画の間は SetRenderState が装置に効かない** — ブロックにだけ録られる (sb-mid: 録画の最中に読んでも 0)
+- apply は録られたステートだけを戻し、録っていないステートは触らない (sb-unrec)
+- create/capture の種類: 1 (ALL) は全部、**3 (VERTEX) は頂点の系、2 (PIXEL) はそれ以外** — ambient (139) は VERTEX に入り PIXEL に入らない (sb-capvres vs sb-capres で決定的)
+- 種類 0 の create は DD_OK・4 以上は E_INVALIDARG
+- 消したトークンの apply は**何もせず DD_OK**・もう一度消すと 0x88760834。begin の重ねは 0x88760835・end だけは 0x88760836
+- **割り当てたことのないトークン (9999) の apply は実機でクラッシュ** — プローブに残せない。実装は契約違反として End
+- 頂点の系の分類 (29/32/137/139/140/141/145-148) は 139 だけ測定済みで、他はドキュメントベース — 要追測定
+- 変換・光・テクスチャステージの録画は未測定 — レンダーステートだけの実装
+
+## Direct3D 7 のクリップ状態と面 (d3d7clip.golden で確定)
+
+- D3DCLIPSTATUS は 8 DWORD (flags/status + xyz の extents 6 つ) だが、RGB エミュレーションは EXTENTS2 だけを扱う。GetClipStatus は flags=2 と status と x/y の 4 つの extents だけを書き、z の 2 つは出力先に残る
+- 既定は status 0x01fff000・minx/miny=2048.0・maxx/maxy=0。SetClipStatus は flags のビット 1 で status・ビット 2 で x/y を選んで更新し、flags 0 は何もしない。flags に 0x3 の外のビットがあれば E_INVALIDARG。順序の逆転や NaN は検査しない
+- クリップ面の vtable は SetClipPlane が先・GetClipPlane が後。0 から 31 の未設定の面は 0。実機は index を検査しないが、32 以上の get は初期化されていないメモリを読むので oracle に入れない
+
+## Direct3D 7 の調査メモ (2026-02)
+
+- **実装済み**: EnumDevices (`086c478`)、CreateDevice+レンダーステート (`b3e54fa`)、
+  BeginScene・EndScene・GetRenderTarget・Clear (`3d771d7`)。全て三者一致
+  (d3d7enum・d3d7dev・d3d7draw)
+- **装置作成の要点**: RGB Emulation のみ成功、HAL・T&L は測定マシンで DDERR_NO3D。
+  面には DDSCAPS_3DDEVICE が要る (無ければ DDERR_INVALIDSURFACETYPE)。装置を解放しても
+  IDirect3D7 の参照は減らない (実機のリーク的挙動)
+- **Clear の色変換**: 565 では桁の上のビットを取る**切り捨て** (四捨五入ではない —
+  d3d7blend で決定的に判明。赤 240 は 29 ではなく 30)。32 ビットは桁そのまま
+- **DrawPrimitive 実装済み** (三角形リストとストリップ、TLVERTEX — 三者一致 d3d7tri)。
+  走査変換は raster.rs、測定データテーブルは tables.rs (file-size の lint で d3d.rs から分離)
+- **塗り規則**: 頂点は画素中心の座標 (整数の座標が中心)。中心が中か境界上なら灯る —
+  辺の関数の符号が面積と同じか 0。斜辺の画素も灯る。時計回りは既定カリングで描かない、
+  シーン外でも DD_OK で描く、FVF 0 は E_FAIL、未知の種類・頂点数 0・3 でない数も DD_OK。
+  ストリップは奇数の三角形で後ろ二つを入れ替えて巻きを保つ
+- **グーロー内挿は二段階の固定小数点** (全 28 画素で一致): 重み = 辺の関数の比を
+  WEIGHT_BITS (15) の固定小数点へ**半分は上**で量子化 → 8 ビットの桁を混ぜて →
+  幅へ**半分は下**で丸める。桁数は**奇数でなければならない** — 5/6 の重みは奇数桁で
+  切り上がり (剰余 4/6)、それで緑が 52 でなく 53 に入る。正確な有理数算術では一致しない
+  (52 になる)。共有辺の tie-break は未検証 — 隣り合う三角形の測定はない
+- **フォグ実装済み** (d3d7fog): 頂点フォグは specular alpha を係数として補間し、
+  表フォグ linear/exp/exp2 は頂点の画面深度 z から係数を頂点ごとに計算して補間する
+  (exp の傾斜は画素ごとの exp ではない)。フォグはテクスチャの後・ブレンドの前に掛かり、
+  チャンネルは切り捨て。XYZRHW+DIFFUSE+SPECULAR の頂点は変換済みとして描く
+- **プロセス終了の罠**: Direct3D 7 を使ったプローブは `return 42` では実機で終了時に止まる
+  (出力は最後まで出る)。d3d7tri は `ExitProcess(42)` を明示して回避済み。d3d7draw など
+  古いプローブにも同じ停滞があるので、測り直すときは同じ終わらせ方を検討する
+- **DrawPrimitive のライン実装済み** (LINELIST・LINESTRIP — 三者一致 d3d7line)。
+  規則: 長い軸に沿って整数の位置を ceil・floor の両端込みで歩き、短い軸は正確な rational の
+  補間を半分は下で丸める。縮んだ線 (両端が同じ点) は画素をひとつも灯さない。整数の端は
+  両方入る (両端込み)。ラインはカリングの影響を受けない
+- **精度系の未解決問題** (target/handoff-d3d7line-precision.txt に測定を保全):
+  ラインのグーロー内挿は符号の反転する非単調な誤差を示し (x=2 で実機は正確値より低く
+  x=5 で高い)、スパンウォーカの内部精度に依存するとみられる。三角形でも同じ問題:
+  端数の座標では画素中心がちょうど辺の上の点が除かれるが、整数の座標では灯る —
+  辺の関数を増分的に評価する際の蓄積誤差とみられる。整数の幾何ではどの精度でも一致する
+  ため実害は限られる。解くには端数の入力を体系的に変えた測定キャンペーンが要る
+- カリングのレンダーステート (22) は実装済み: 1=描く・2=時計回りのみ・3=反時計回りのみ。
+  tcullnone・tcullcw で三者一致済み
+- **EnumTextureFormats・GetCaps・SetRenderTarget 実装済み** (三者一致 d3d7fmt・d3d7rt)。
+  テクスチャの形式は 10 個 (32・16 ビットの RGB・パレット 4/8・輝度 8・A8L8)。GetCaps は
+  列挙の caps と同じバイト。SetRenderTarget はフラグを見ず、NULL は 0x88760082、
+  3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE
+- **アルファブレンド実装済み** (三者一致 d3d7blend)。ALPHABLENDENABLE はステート **27** (15 は
+  ALPHATESTENABLE — 最初のプローブはこれを間違えた)。規則: 描画先を読んで形式の桁を左に詰めて
+  広げ、(s×fs + d×fd)>>8 — zero-alpha でも描画先は 1 暗くなる。加算は 255 に飽和。書き戻しは
+  切り捨て。不正な因子 (99) は ONE と同じ。DESTALPHA は 565 にアルファが無いので 255。
+  色の因子 (SRCCOLOR・INVSRCCOLOR・DESTCOLOR・INVDESTCOLOR) も同じ算術で説明できる (実装済み)。
+  SAT (11) は min(ソースα, 255-描画先α) — 565 では描画先αが 255 なので常に 0。
+  BOTHSRCALPHA (12)・BOTHINVSRCALPHA (13) を src に据えると dst の因子は据えた値に関わらず連動する。
+  **因子の ONE は 256 として掛かり正確に素通しする** — アルファの計算から来る 255 は最下位ビットを
+  落とすが、ONE では落ちない (satdst で決定的に区別できた)。14 は未測定
+
+## DirectDraw 7 — 照会 (2025-12-11 測定、ddcaps.golden)
+
+- GetCaps は DDCAPS の大きさが **0x13c・0x16c・0x17c** (DX3/5/7 時代の構造) のときだけ成功 — 他の大きさ・NULL・
+  大きさ欄の合わない構造は全て E_INVALIDARG。装置側と HEL 側で能力の値が違う (参照機の表を query.rs に写した)
+- GetDisplayMode は参照機の表示 2560×1440・32bpp。dwFlags=0x4100e。形式は DDPIXELFORMAT が構造の **0x48** 始まり
+  (size@0x48・flags 0x40@0x4c・bpp 32@0x54) — 0x4c 始まりと勘違いすると pf flags がずれる
+- EnumSurfaces は探索の旗 (ALL/MATCH/NOMATCH) だけでは E_INVALIDARG — CANBECREATED か DOESEXIST の組み合わせが要る。
+  呼び返し NULL も E_INVALIDARG。面は**作ったのと逆の順**で列挙する
+- EnumSurfaces (2026-12-21 808 測定、ddenumref.golden) は呼び返しの前に面を **AddRef して渡す** (呼び返しの中で
+  参照数は一つ多い。手放すのは呼び返し側の務めで、Release しなければ面は残る)。呼び返しの中で**まだ渡していない面を
+  0 まで手放すと、その面は飛ばして**列挙を続ける (内部の失敗にしない)。sake は並べた面を番地と作った順の番号
+  (`ddraw::query::Listed`) で持ち、渡す直前に照らし直す
+- GetFourCCCodes は DD_OK を返すだけで個数を変えない
+
+## DirectDraw の COM の同一性 (2025-12 測定 — ddver プローブで計測。実装は全 QI に同じオブジェクトを返す)
+
+- 面の QI は版ごとに**別のポインタ**を返す: S7 を二度問い合わせると同じポインタ (安定)、
+  しかし S1 と S7 は別、S7 は元のインターフェイスとも別
+- v2 で作った面の元のインターフェイスは **S1 と同じポインタ** (dd2s1-orig=1)
+- v4 で作った面の元は S1 とも S7 とも別 — IID_IDirectDrawSurface4 での QI は失敗するのに
+  元の界面は存在する (おそらく S4 の vtable を持つが QI では辿れない)
+- 実装は全ての QI に同じオブジェクトを返す — 合わせるには面の状態を共有する界面ごとの
+  オブジェクトが要る大規模なオブジェクトモデルの変更。ゲームはポインタの同一性を
+  比較しないのが普通なので優先度は低い
+- IDirectDraw 本体の版の行列は実装済み — LegacyVersioned のオブジェクトが版ごとに別れる
+
+## DirectDraw のクリッパ・パレットの小さいスロット (2025-12-12 測定、ddobj.golden)
+
+- QueryInterface: クリッパは自身か IUnknown で参照を増やして返し NULL 出力は E_INVALIDARG・未知は E_NOINTERFACE。
+  **パレットは未知の IID で E_NOINTERFACE でなく E_FAIL**、正しい IID に NULL の出力先は実機でクラッシュ
+- Initialize は両方とも引数に関わらず DDERR_ALREADYINITIALIZED (0x88760005)
+- IsClipListChanged はリストの無い新しいクリッパでも **1** を書く
+- SetClipList に NULL は DD_OK でリストを外す。CreatePalette は協調レベルが要る
+- **ddraw.h の IID の第二フィールドは 0xA733** (0x87f3 は別系列で誤り) — IID_IDirectDraw/Palette/Clipper/Surface 全部
+- プローブの教訓: stdcall は callee が引数を掃除 — 型より多く積むと呼び出し後にスタックが壊れて後続がクラッシュする
+
+## スポット光 (d3d7light の sl- 系列) — 実装済みの規則
+
+- 型は type 2。位置・減衰・range は点光と同じで、cone の係数が掛かる
+- **theta・phi は半角にして効く** — 実効の半角は theta/2 (theta=phi の掃引で
+  70 度は灯かず 90 度で灯く境界が、頂点の角度 35.26 度の倍と一致)
+- 遷移帯は **cos の空間で補間**して falloff を指数に:
+  ((cos(a) - cos(phi/2))/(cos(theta/2) - cos(phi/2)))^falloff — 角度空間の補間は
+  falloff 1・2・0.5 の三点 (sl-in・sl-in2・sl-inhalf) で外れる。cos なら全て一致
+- theta > phi は SetLight が E_INVALIDARG で**据え直されない** (sl-swapset)
+- 測定の罠: プローブで光を据え直すたびに direction を戻すこと — sl-dirx が
+  倒したまま後続のケースを全部黒くした
+
+## テクスチャのステージのステート (d3d7tss)
+
+- Get/SetTextureStageState は完全に無検査 — 段 99・ステート 99・0 すべて DD_OK。NULL の出力先は実機でクラッシュ (測定不能なので unsupported)
+- 既定: COLOROP は段 0 = MODULATE (4)・他 = DISABLE (1)。ALPHAOP は段 0 = SELECTARG1 (2)。COLORARG1 = TEXTURE (2)・COLORARG2 = CURRENT (1)。アドレッシングは WRAP (1)、フィルタは POINT (1)
+- アドレッシング: WRAP は小数部 (rem_euclid で負も 0 以上に)、MIRROR は周期 2 の三角波 (負は正に写ってから反射)、CLAMP は [0,1]。ADDRESS (12) はレガシーで両軸に展開
+- COLOROP: MODULATE は (a×b)>>8、MODULATE2X はその二倍 (飽和)、ADD は飽和の和、SELECTARG1/2 は引数そのまま (変調の桁落ちなし)、DISABLE は拡散色
+- 線形フィルタ: テクセルの中心は (i+0.5)/幅 — 真ん中では半々に混ぜる。精密な丸め規則は未測定 (近似実装)
+- **点標本は整数の境界で下のテクセルに倒れる** (filter-point-half): u=0.5 ちょうどで x1 (x2 ではない)。内挿の量子化がわずかに下に出るためと思われ、1 ulp のバイアスで再現している — 厳密な機構は未解明
+- アルファのパイプライン実装済み (d3d7tex32): ALPHAOP 既定の SELECTARG1 では画素のアルファはテクスチャから来る (拡散色ではない!)。MODULATE は (ta×da)>>8。565 テクスチャではアルファ 255 扱い — テクスチャを敷くと拡散色のアルファは効かなくなるので注意
+
+## ライティング (d3d7light) — 実装済みの規則
+
+- 方向光 (type 3) と点光 (type 1) とスポット (type 2) を実装
+- **法線は正規化しない** — 生の内積を使う (lit-nzhalf: (0,0,-0.5) は半分の明るさ)。
+  **光の方向は正規化する** (lit-dirhalf: direction (0,0,0.5) でも白)
+- 拡散は max(0, n・-d) をチャンネルごとに 源×光の色×dot — 源はステート 145 で
+  既定 1 (COLOR1) = 頂点の diffuse。材料の diffuse は既定では使われない (lit-matred)
+- 環境光はステート 139 (既定 0) × 材料の ambient — 向きに無関係に加わる (lit-amb-back)
+- 8 ビットへの変換は ×256 の切り捨てで 255 に被る (0.5→128・1/√2→181 — ブレンドの
+  因子 ONE=256 と同じスケール)
+- **enable は番号に紐づく** — SetLight で据え直しても灯いたまま (lit-dirhalf)
+- GetLightEnable は灯いていれば **0x80** を返す (1 ではない — RGB エミュレーションの癖)
+- SetLight は方向光で方向が零なら E_INVALIDARG
+- **法線は world×view の 3x3 の逆行列で変換される** (正規化なし — lit-ztwo: z を 2 倍にすると法線の z は 0.5 になり半分の明るさ)。余因子展開の逆行列で三者一致。specular (29)・emissive は未測定
+
+## レガシー DirectDraw v1 (2025-12-12 測定、ddlegacy.golden)
+
+- `DirectDrawCreate` (非 Ex・3引数) は v1 インターフェイスを返す。**v1 オブジェクトに v7 を問い合わせると通る** (qi-v7) — ただし
+  v7 の参照は別に数え、解放すると v1 が生きていても 0 に戻る (qi-v7-rel=0)。実装では本体の参照を内部扱い (0 始まり) にし、
+  古いインターフェイスの残る本体は壊さずに残す
+- **v1 の面の QueryInterface は v1 自身以外 (v7 の IID でも未知でも) 全て E_INVALIDARG** — E_NOINTERFACE ではない実機の癖
+- v1 の GetCaps は**引数が2つのポインタ** (driver と HEL) — 1つで呼ぶと実機でクラッシュする (0xc0000005)。
+  有効な大きさは v7 と同じ 0x13c/0x16c/0x17c
+- v1 の DDSURFACEDESC は **0x6c** — caps が1語で texture_stage 等がない。CreateSurface は大きさが 0x6c でなければ E_INVALIDARG、
+  Lock も小さい記述を要求し小さい記述を返す。GetSurfaceDesc は v2 の先頭 0x6c と同じ並び
+- v1 の Blt は転送元 NULL・塗りつぶし無しで E_INVALIDARG
+- プローブの教訓: **画素の生ポインタは出力に印刷しない** (実機とエミュレーションで番地が違うので三者一致しない) — nonzero の真偽にする
+
+## 変換のパイプライン (d3d7vert) — 実装済みの規則
+
+- XYZ 系の頂点 (位置ビット 0x2) は world(1)×view(2)×projection(3) の合成行列を掛け、w で割り
+  ビューポートに写す。合成は逐次単精度 (MultiplyTransform と同じ規則)
+- **D3DVIEWPORT7 の x・y・幅・高さは DWORD の整数** (z だけ浮動小数点ビット) —
+  initial_viewport が整数で埋めることからも確定的。f32::from_bits すると全く描かれない罠
+- **ライティング (ステート 137) は既定で有効** — 法線の無い頂点は真っ黒になる。
+  プローブは必ず set_render_state(dev, 137, 0) せよ。法線つきのライティングは方向光・点光まで三者一致済み
+- DIFFUSE の無い XYZ 頂点は白で描かれる。SPECULAR はパースするが色には未適用
+- カリングは変換後の画面空間で効く (ndc-rev は消える)。z は clip 空間で 0<=z<=w に切る — 境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る (znear/zfar/zpersp/zline)
+- 透視の確認: w=2z・z/w=0.5 で遠面を避けないと三角形ごと消える (proj-w の測定参照)
+
+## 点光 (d3d7light の pl- 系列) — 実装済みの規則
+
+- 点光 (type 1) は頂点へのベクトルを正規化し、方向光と同じく max(0, n・-d) —
+  ずれた頂点では cosine で落ちる (pl-att0 の 0.816 = 1/d が証拠)
+- 減衰は 1/(att0 + att1・d + att2・d²) — 生の距離 (range で正規化しない)。
+  att2 は d² を使うので正確な測定が効く (d² = 1.5・4.5 で一致)
+- 距離が range を超えると灯かない (pl-range15)。分母 0 でも灯かない (pl-attzero)
+- 測定の設計: ±0.5 の対称三角形は 3 頂点が光から等距離で補間を無効化できる。
+  ±0.25 の小さい三角形は fill rule で画素が灯らない罠
+
+## 鏡面と放射 (d3d7light の spec-/emis- 系列) — 実装済みの規則
+
+- 鏡面はハーフベクトル h = normalize(l + v) で max(0, n・h)^power。**視線 v は頂点ごとに
+  normalize(-位置)** — 平行視線や反射ベクトルのモデルでは値が合わない (spec-tilt で決定的)
+- specular = 材料の specular × 光の specular × (n・h)^power — 材料と光の両方が掛かる
+- 源のステート 147 は読める (既定 0) が、1-3 に変えても値が変わらない — 常に材料が源
+- ステート 32 (LOCALVIEWER) は E_INVALIDARG — エミュレーションに切り替えは無い
+- power 0 は 1 として効く (spec-p0 は spec-p1 と同じ)
+- 放射は材料の emissive をそのまま足す — 0.5 の緑は 0x0400 (×256 切り捨てで一致)
+- **測定の罠**: 光の specular は初期化で零——点灯しないと見えないので最初に白くすること。
+  pl ブロックは方向光を消したまま戻さない — 後続の測定は自分で灯し直すこと
+- **量子化キャンペーン済み (2025-12)**: 一様な掃引 (法線 (0,0,-k) で 3 頂点の nh を一致させ
+  補間の歪みを消す設計) と材料スケールの増幅で測定。177 行中 175 行は浮動小数点の実装と
+  一致する — 8 ビット量子化の仮説は否定。残る 2 行 (spa-k50-p4-s2・s4) は実機が 1 ステップ高く、
+  変換を丸めにすると今度は sl-in・spa-k50-p4-s8 が外れる — 補間の重みの量子化との相互作用の
+  深井戸として掃引から外した。測定の教訓: 緑チャンネルは 6 ビットで細かいが、隣り合う c8 が
+  同じ 565 に潰れることが多い — 材料を 2 の冪で割増しする増幅で分解能を稼げる
