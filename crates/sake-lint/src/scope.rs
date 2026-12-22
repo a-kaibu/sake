@@ -372,9 +372,13 @@ pub(crate) const WORKSPACE_TOML: &str = "Cargo.toml";
 /// 試験が何千万回も呼ぶ、突き合わせの相手の crate と、壊し方ごとにリポジトリ全体を解き直すリンター
 /// (試験でも最適化する。リンターを外すと壊し方の試験が CI で 30 秒を超える)。
 const HOT_DEV_DEPS: [&str; 4] = ["iced-x86", "sake-lint", "syn", "proc-macro2"];
-/// 翻訳したブロックを動かす実行器の crate (命令ごとに互いを呼ぶ)。一つでも最適化と自己検査の設定から漏れると、翻訳した試験が
+/// 翻訳したブロックを動かす実行器の crate (命令ごとに互いを呼ぶ)。一つでも [`INTERPRETER_PROFILE`] から漏れると、翻訳した試験が
 /// 数倍遅くなり、遅い CI の機械で一つの試験の上限を超える。
 const INTERPRETER: [&str; 3] = ["wasmi", "wasmi_core", "wasmi_ir"];
+/// 実行器の作り方: 最適化し、自己検査を外し、単位をまたぐ呼び出しを埋め込めるように一つの単位で作る。
+const INTERPRETER_PROFILE: &str = "opt-level = 2\ndebug-assertions = false\ncodegen-units = 1\n";
+/// 実行器の命令の回し方。末尾の呼び出しの最適化に頼る既定の形は、その最適化が効かないビルドでスタックがあふれる。
+const INTERPRETER_LOOP: &str = "wasmi = { version = \"2.0\", features = [\"simd\", \"portable-dispatch\"] }";
 /// z3 への問いの終わり (ビット列用の解き方 qfbv)。
 const SMT_CHECK: &str = "const CHECK: &str = \"(check-sat-using qfbv)\\n\";";
 /// z3 を呼ぶ試験の道具。
@@ -392,9 +396,12 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
         }
     }
     for name in INTERPRETER {
-        if !workspace.contains(&format!("[profile.test.package.{name}]\nopt-level = 2\ndebug-assertions = false\n")) {
-            report.add(WORKSPACE_TOML, 1, format!("{name} を試験で配られる形と同じに作っていない ([profile.test.package.{name}] の opt-level = 2 と debug-assertions = false)"));
+        if !workspace.contains(&format!("[profile.test.package.{name}]\n{INTERPRETER_PROFILE}")) {
+            report.add(WORKSPACE_TOML, 1, format!("{name} を試験で速い形に作っていない ([profile.test.package.{name}] の opt-level = 2・debug-assertions = false・codegen-units = 1)"));
         }
+    }
+    if !workspace.contains(INTERPRETER_LOOP) {
+        report.add(WORKSPACE_TOML, 1, format!("wasmi の命令の回し方が輪に決まっていない (`{INTERPRETER_LOOP}`)"));
     }
     let smt = repo.text(crate::ssa::SMT_RS);
     if !smt.contains(SMT_CHECK) {
@@ -447,6 +454,8 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_ir]\nopt-level = 2\n", "[profile.test.package.wasmi_ir]\n")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_core]\nopt-level = 2\ndebug-assertions = false\n", "[profile.test.package.wasmi_core]\nopt-level = 2\n")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("codegen-units = 1\n[profile.test.package.wasmi_ir]", "[profile.test.package.wasmi_ir]")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace(", \"portable-dispatch\"", "")),
         |repo| repo.edit(crate::ssa::SMT_RS, |text| text.replace("float::asked(&out, CHECK)", "float::asked(&out, \"(check-sat)\\n\")")),
         |repo| repo.edit(SMT_HARNESS, |text| text.replace("queries.chunks(size)", "queries.chunks(queries.len().max(1))")),
     ],
