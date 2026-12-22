@@ -9026,6 +9026,20 @@ verified = ["menuradio.golden: radio.command, radio.position, radio.again, radio
 
 [[api]]
 module = "user32"
+name = "ChildWindowFromPoint"
+contract = "親のクライアントの座標の点を含む最初の子 (隠れた子・無効の子も)、無ければ親、点が親のクライアントの外なら NULL。最後のエラーは変えず、子へ何も送らない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL。"
+unsupported = []
+verified = ["winpoint.golden: (plain の列)", "realpoint.golden: plain"]
+
+[[api]]
+module = "user32"
+name = "ChildWindowFromPointEx"
+contract = "ChildWindowFromPoint の探索で、CWP_SKIPINVISIBLE は WS_VISIBLE の無い子、CWP_SKIPDISABLED は WS_DISABLED の子、CWP_SKIPTRANSPARENT は WS_EX_TRANSPARENT の子を飛ばす。他のビットは見ない。"
+unsupported = []
+verified = ["winpoint.golden: (flags の列)"]
+
+[[api]]
+module = "user32"
 name = "ClientToScreen"
 contract = "点にクライアントの左上の画面の座標を 32 ビットで足して TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE (点は変えない)。読み書きできなければ access violation。"
 unsupported = []
@@ -9352,6 +9366,13 @@ verified = ["gui.golden: paint.end", "owndc.golden: own.paint.end", "endstray.go
 
 [[api]]
 module = "user32"
+name = "EnumChildWindows"
+contract = "呼んだときの子孫を親が先の深さ優先で Z 順に呼び返しへ (ウィンドウ、データ) で渡す。途中で壊されたものは飛ばす。0 を返せば止めて FALSE、終われば最後の呼び返しの答え、子が無ければ FALSE。最後のエラーは変えない。親が NULL かデスクトップなら EnumWindows と同じ。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::ComboListWindow"]
+verified = ["wintree.golden: children, children.stop1, children.stop3, children.null, children.desktop, children.killed"]
+
+[[api]]
+module = "user32"
 name = "EnumDisplayMonitors"
 contract = "DC 無しだけ。画面は一つ (0x00010001、0,0-1024,768)。画面と範囲 (NULL なら画面全体) の重なりが空でなければ呼び返しを (画面、NULL、重なりの RECT、データ) で一度呼び、呼び返しの答えをそのまま返す (FALSE は FALSE、5 は 5)。重なりが空 (逆さの範囲も) なら呼ばずに TRUE。最後のエラーは変えない。範囲を読めなければ access violation。"
 unsupported = ["User32Case::EnumWithDc"]
@@ -9367,9 +9388,9 @@ verified = ["screen.golden: current, mode, mode.end, registry, named.registry, n
 [[api]]
 module = "user32"
 name = "EnumWindows"
-contract = "このプロセスのウィンドウ (sake にプロセスの外のウィンドウは無い) を新しく作った順 (Z 順) に、呼び返しへ (ウィンドウ、データ) で渡す。呼び返しが 0 を返せば止めて FALSE、全て呼べば TRUE。壊したウィンドウは来ない。最後のエラーは変えない。"
-unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::WindowDestroyedInCallback", "User32Case::ComboListWindow"]
-verified = ["krkrmisc.golden: enum.all, enum.stop, enum.gone"]
+contract = "このプロセスのウィンドウ (sake にプロセスの外のウィンドウは無い) を新しく作った順 (Z 順) に、呼び返しへ (ウィンドウ、データ) で渡す。呼び返しが 0 を返せば止めて FALSE、全て呼べば最後の呼び返しの答え (ウィンドウが無ければ TRUE)。壊したウィンドウは来ない (呼び返しの中で壊したものも)。最後のエラーは変えない。"
+unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::ComboListWindow"]
+verified = ["krkrmisc.golden: enum.all, enum.stop, enum.gone", "wintree.golden: windows, windows.killed"]
 
 [[api]]
 module = "user32"
@@ -9424,6 +9445,13 @@ name = "GetActiveWindow"
 contract = "呼んだスレッドが作った活性のウィンドウ、無ければ NULL。最後のエラーは変えない。"
 unsupported = []
 verified = ["dxmenu.golden: active", "bootdlg.golden: made, shown, ready"]
+
+[[api]]
+module = "user32"
+name = "GetAncestor"
+contract = "GA_PARENT は子なら親、他はデスクトップ。GA_ROOT は WS_CHILD の親を辿った一番上。GA_ROOTOWNER はさらに WS_POPUP の持ち主も辿った一番上 (重なるウィンドウの持ち主へは進まない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、他の番号は ERROR_INVALID_PARAMETER で NULL。デスクトップは最後のエラーを変えずに NULL。"
+unsupported = []
+verified = ["wintree.golden: ancestor.zero, ancestor.parent, ancestor.root, ancestor.rootowner, ancestor.four"]
 
 [[api]]
 module = "user32"
@@ -9750,6 +9778,13 @@ verified = ["frame.golden: metric.cxscreen, metric.cyscreen, metric.cxscreen.aga
 
 [[api]]
 module = "user32"
+name = "GetTopWindow"
+contract = "最初の子、無ければ最後のエラーを変えずに NULL。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL。"
+unsupported = ["User32Case::TopLevelSibling"]
+verified = ["wintree.golden: top"]
+
+[[api]]
+module = "user32"
 name = "GetWindow"
 contract = "子の GW_HWNDFIRST・GW_HWNDLAST・GW_HWNDNEXT・GW_HWNDPREV は親の子の並び (作った順) の最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は持ち主 (子と持ち主の無いウィンドウは NULL)。無ければ NULL (最後のエラーは変えない)。無いウィンドウは NULL と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["User32Case::TopLevelSibling", "User32Case::OtherGetWindowCommand"]
@@ -9894,6 +9929,13 @@ name = "IsCharUpperA"
 contract = "下位のバイトを ANSI コードページの一バイトの文字に読み、C1_UPPER があれば TRUE、他は FALSE。上位のバイトは見ない。最後のエラーは変えない。"
 unsupported = []
 verified = ["chartype.golden: upper.a, upper.a.values, upper.a.high", "chartype.ja-golden: upper.a, upper.a.values, upper.a.high", "oncekeys.golden: before, error"]
+
+[[api]]
+module = "user32"
+name = "IsChild"
+contract = "WS_CHILD の親を辿って渡した親に着けば TRUE、着かなければ FALSE (持ち主とデスクトップは親と見ない)。どちらかが無いウィンドウなら ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = []
+verified = ["wintree.golden: child, child.null, child.of, child.desktop"]
 
 [[api]]
 module = "user32"

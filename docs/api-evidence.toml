@@ -2583,6 +2583,11 @@ kani = "menu_radio_marks"
 domain = "受ける全ての種類と状態での、選んだ項目と他の項目の印。範囲の探し方は除く"
 
 [[check]]
+apis = ["user32!ChildWindowFromPoint", "user32!ChildWindowFromPointEx", "user32!RealChildWindowFromPoint"]
+clauses = []
+kani = "user_child_point_skips"
+
+[[check]]
 apis = ["user32!ClientToScreen", "user32!ScreenToClient"]
 clauses = []
 kani = "user_client_coordinates"
@@ -2850,6 +2855,11 @@ apis = ["user32!GetActiveWindow"]
 clauses = []
 kani = "user_active_word"
 domain = "活性のウィンドウと呼んだスレッドの組の答え"
+
+[[check]]
+apis = ["user32!GetAncestor"]
+clauses = []
+kani = "user_ancestor_step"
 
 [[check]]
 apis = ["user32!GetClassInfoA", "user32!CreateWindowExA", "user32!UnregisterClassA"]

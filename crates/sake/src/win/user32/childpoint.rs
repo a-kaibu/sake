@@ -1,0 +1,123 @@
+//! 点の下の子のウィンドウ (user32 の `ChildWindowFromPoint`・`ChildWindowFromPointEx`・`RealChildWindowFromPoint`)。
+//!
+//! Windows 実機 (guest/winpoint.golden・guest/realpoint.golden) で測った規則:
+//! - 点は親のクライアントの座標。親のクライアントの外なら 0、中なら点を含む最初の子 (Z 順の上から、子の子は見ない)、無ければ親。
+//!   右と下の辺は含まない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0、他は最後のエラーを変えない。
+//! - ChildWindowFromPointEx の旗は、CWP_SKIPINVISIBLE が WS_VISIBLE の無い子、CWP_SKIPDISABLED が WS_DISABLED の子、
+//!   CWP_SKIPTRANSPARENT が WS_EX_TRANSPARENT の子を飛ばす。他のビットは見ない。ChildWindowFromPoint は旗が 0 と同じ。
+//! - どの関数も子の手続きへ何も送らない (WM_NCHITTEST に HTTRANSPARENT を返す子も答えになる)。
+
+#[cfg(kani)]
+mod proofs;
+
+use crate::end::End;
+use crate::win::api::{Api, api};
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
+use crate::win::Reply;
+
+use super::family::WS_DISABLED;
+use super::{Hwnd, Point};
+
+/// 点の下の子の関数。
+pub static APIS: [Api; 3] = [
+    api!(User32, "ChildWindowFromPoint", child_window_from_point),
+    api!(User32, "ChildWindowFromPointEx", child_window_from_point_ex),
+    api!(User32, "RealChildWindowFromPoint", real_child_window_from_point),
+];
+
+/// CWP_SKIPINVISIBLE。
+const SKIP_INVISIBLE: u32 = 1;
+/// CWP_SKIPDISABLED。
+const SKIP_DISABLED: u32 = 2;
+/// CWP_SKIPTRANSPARENT。
+const SKIP_TRANSPARENT: u32 = 4;
+/// WS_EX_TRANSPARENT。
+const WS_EX_TRANSPARENT: u32 = 0x20;
+
+/// 旗 `flags` が、WS_VISIBLE の有無が `visible` で様式 `style`・拡張の様式 `ex_style` の子を飛ばすか。
+///
+/// # 契約
+/// - 後: CWP_SKIPINVISIBLE と WS_VISIBLE の無い子、CWP_SKIPDISABLED と WS_DISABLED の子、CWP_SKIPTRANSPARENT と WS_EX_TRANSPARENT の子なら真 @kani(user_child_point_skips)
+///
+/// 篩型で絞らない: 旗と様式はどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32, bool, u32, u32) -> bool)]
+const fn skipped(flags: u32, visible: bool, style: u32, ex_style: u32) -> bool {
+    (flags & SKIP_INVISIBLE != 0 && !visible)
+        || (flags & SKIP_DISABLED != 0 && style & WS_DISABLED != 0)
+        || (flags & SKIP_TRANSPARENT != 0 && ex_style & WS_EX_TRANSPARENT != 0)
+}
+
+/// 親 `parent` のクライアントの点 `at` の下の子 (旗 `flags` の飛ばす子の他) か親。
+///
+/// # 契約
+/// - 拒む: 親が無いか、点が親のクライアントの外なら `None`
+/// - 後: 点を含む、飛ばさない最初の子。無ければ親 @test(sake::guests winpoint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 点と旗はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&User, Hwnd, Point, u32) -> Option<Hwnd>)]
+fn under(user: &User, parent: Hwnd, at: Point, flags: u32) -> Option<Hwnd> {
+    let window = user.windows.get(&parent)?;
+    let (x, y) = (window.client.left.wrapping_add(at.x), window.client.top.wrapping_add(at.y));
+    if !window.client.contains(x, y) {
+        return None;
+    }
+    let hit = window.children.iter().find(|child| {
+        user.windows.get(child).is_some_and(|child| child.window.contains(x, y) && !skipped(flags, child.visible, child.style, child.ex_style))
+    });
+    Some(hit.copied().unwrap_or(parent))
+}
+
+/// 点の下の子の関数の答え。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: [`under`] の子か親、点が親の外なら 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests winpoint::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, (u32, u32), u32) -> Result<Reply, End>)]
+fn answer(ctx: &mut Ctx<'_, '_, User>, parent: u32, (x, y): (u32, u32), flags: u32) -> Result<Reply, End> {
+    if let Err(reply) = super::api::window_or_fail(ctx, parent, 0)? {
+        return Ok(reply);
+    }
+    let at = Point { x: x.cast_signed(), y: y.cast_signed() };
+    Ok(Reply::Return(under(ctx.dll(), Hwnd(parent), at, flags).map_or(0, |hwnd| hwnd.0)))
+}
+
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: どの子も飛ばさない [`answer`] @test(sake::guests winpoint::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn child_window_from_point(ctx: &mut Ctx<'_, '_, User>, (parent, x, y): (u32, u32, u32)) -> Result<Reply, End> {
+    answer(ctx, parent, (x, y), 0)
+}
+
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 渡した旗の子を飛ばす [`answer`] @test(sake::guests winpoint::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn child_window_from_point_ex(ctx: &mut Ctx<'_, '_, User>, (parent, x, y, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    answer(ctx, parent, (x, y), flags)
+}
+
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: WS_VISIBLE の無い子を飛ばす [`answer`] @test(sake::guests winpoint::the_default_host_matches_windows) @test(sake::guests realpoint::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn real_child_window_from_point(ctx: &mut Ctx<'_, '_, User>, (parent, x, y): (u32, u32, u32)) -> Result<Reply, End> {
+    answer(ctx, parent, (x, y), SKIP_INVISIBLE)
+}

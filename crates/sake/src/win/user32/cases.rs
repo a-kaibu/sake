@@ -454,7 +454,6 @@ cases! {
         WheelOver16Bits = "16 ビットを超えるホイールの量",
         WideClass = "W で登録したクラス",
         WideClassName = "W で登録したクラスの GetClassNameA",
-        WindowDestroyedInCallback = "呼び返しの中で壊されたウィンドウ",
         WindowExtraOver1024 = "1024 バイトを超えるウィンドウの追加のバイト",
         WindowPosRewritten = "手続きが書き換えた WINDOWPOS",
         WindowPosSizeOtherStyle = "大きさの変わりうる子のウィンドウの WM_WINDOWPOSCHANGING の既定の処理 (測っていない)",

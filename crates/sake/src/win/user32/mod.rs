@@ -41,6 +41,9 @@ pub(crate) mod spi;
 pub(crate) mod monitors;
 pub(crate) mod atoms;
 pub(crate) mod enumerate;
+mod ancestry;
+mod childpoint;
+mod wininfo;
 pub(crate) mod wintext;
 pub(crate) mod syscolor;
 mod syscommand;
@@ -325,7 +328,7 @@ pub struct User {
     pub ime: ime::Switches,
     /// メニュー。
     pub menus: menu::Menus,
-    /// スレッドごとの、途中の EnumWindows (入れ子の順)。
+    /// スレッドごとの、途中のウィンドウの列挙 (入れ子の順)。
     pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
     quiet: peek::Quiet,
@@ -545,8 +548,11 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 48] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 51] = [
     &accel::APIS,
+    &ancestry::APIS,
+    &childpoint::APIS,
+    &wininfo::APIS,
     &filter::APIS,
     &ghosting::APIS,
     &shutdown::APIS,

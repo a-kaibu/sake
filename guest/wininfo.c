@@ -116,6 +116,14 @@ static void words(int index) {
     answer("  window", "get", got);
 }
 
+/* 決まった番号の語は、その番号の GetWindowLongA の下の語と等しいかだけを書く (番地とハンドルは実行ごとに違う)。 */
+static void fixed_word(const char *name, unsigned short got, DWORD error, int index) {
+    put(name);
+    put(got == 0 ? "=zero" : got == ((DWORD)GetWindowLongA(tree[LEFT], index == -6 ? -6 : index) & 0xFFFFu) ? "=same" : "=other");
+    put(" error=");
+    put_hex(error);
+}
+
 void entry(void) {
     static const DWORD sizes[] = {0, 59, 61, 60, 0xFFFFFFFFu};
     static const DWORD thread_sizes[] = {0, 47, 49, 48};
@@ -145,6 +153,19 @@ void entry(void) {
     words(-1);
     words(-2);
     words(-32);
+    for (i = 0; i < 7; i++) {
+        static const int fixed[] = {-4, -6, -8, -12, -16, -20, -21};
+        SetWindowLongA(tree[LEFT], -21, 0x12345678);
+        SetWindowLongA(tree[LEFT], -12, 0x0BAD1234);
+        put_hex((DWORD)fixed[i]);
+        fixed_word("  get", GetWindowWord(tree[LEFT], fixed[i]), GetLastError(), fixed[i]);
+        SetLastError(MARK);
+        fixed_word("  set", SetWindowWord(tree[LEFT], fixed[i], 0x4321), GetLastError(), fixed[i]);
+        put("  long");
+        put_hex(fixed[i] == -21 || fixed[i] == -12 ? (DWORD)GetWindowLongA(tree[LEFT], fixed[i]) : 0);
+        put("\r\n");
+        SetLastError(MARK);
+    }
     SetLastError(MARK);
     answer("window.gone", "get", GetWindowWord(tree[GONE], 0));
     SetLastError(MARK);

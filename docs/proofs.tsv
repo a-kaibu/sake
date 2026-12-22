@@ -439,6 +439,7 @@ user_access_actions	1	任意の 32 ビットの操作の番号と大きさ
 user_across_reveal	1	任意の後ろの窓・旗・様式・メニューの有無・見え方・他のアプリが前面か
 user_activation_changes	4	前面と活性の変え方の任意の三つの並びと任意のハンドル
 user_active_word	1	任意のハンドルと、呼んだスレッドのものか否か
+user_ancestor_step	1	ancestry::ancestor・above: 任意の番号・様式・子の番号と 0 でない親と持ち主。一段の上がり方。親を辿る繰り返しとウィンドウの表の探索を除く
 user_animation_shape	1	SPI_GETANIMATION の uiParam と cbSize の答えの形
 user_ansi_class_ex_words	1	全ての 12 語
 user_ansi_class_gate	1	クラスの文字種の 2 通り。A の照会・作成・解除の共通の拒否。名前とアトムからの到達と順序は試験で別に確認。
@@ -454,6 +455,7 @@ user_char_prev_offset	7	任意の二つの先頭のバイトの範囲と、長�
 user_char_prev_units	8	長さ 1 から 6 の全ての印の並び
 user_child_insets	1	任意の様式と拡張の様式
 user_child_notify	1	任意の知らせと番号
+user_child_point_skips	1	childpoint::skipped: 任意の旗と様式と WS_VISIBLE の有無。子の並びの探索と点の内外を除く
 user_child_rect	1	任意の左上・位置・大きさ
 user_child_reorder_edge	1	任意の後ろの窓と旗
 user_child_window_menu	1	任意の様式とメニューの正しさ。WS_POPUP の無い WS_CHILD だけが ERROR_CHILD_WINDOW_MENU か ERROR_INVALID_MENU_HANDLE を持つこと。ウィンドウの表の探索を除く
