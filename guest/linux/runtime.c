@@ -78,7 +78,8 @@ static void restartable(void) {
     u32 at = (u32)own;
     hex("undo-none", (u32)call4(SYS_rseq, at, 32, 1, 5));
     hex("undo-zero", (u32)call4(SYS_rseq, 0, 0, 1, 0));
-    hex("flags", (u32)call4(SYS_rseq, at, 32, 2, 5));
+    // (どの版にも無い旗。2 は 6.19 から意味を持つ)
+    hex("flags", (u32)call4(SYS_rseq, at, 32, 0x40000000, 5));
     hex("short", (u32)call4(SYS_rseq, at, 28, 0, 5));
     hex("crooked", (u32)call4(SYS_rseq, at + 16, 32, 0, 5));
     own[1] = own[5] = own[6] = 0x77777777;
@@ -101,7 +102,9 @@ static void restartable(void) {
 
 static void clocks(void) {
     static u32 before[4], after[4];
-    for (u32 clock = 0; clock < 20; clock++) {
+    for (u32 round = 0; round < 20; round++) {
+        // (16 から 23 は 6.17 から補助の時計。どの版にも無い番号を使う)
+        u32 clock = round < 16 ? round : round + 100;
         // 使った CPU の時間と、電池で動く時計のある機械だけにあるもの。
         if (clock == 2 || clock == 3 || clock == 8 || clock == 9) continue;
         hex("clock", (u32)call3(SYS_clock_gettime, clock, (u32)before, 0));
@@ -160,8 +163,20 @@ static void identities(void) {
     }
 }
 
+// 書けない並びを届けると、断らずに終わらせる (6.19 からは EFAULT)。
+static void unwritable(void) {
+    static u8 fixed[4096] __attribute__((aligned(4096)));
+    hex("protect", (u32)call3(SYS_mprotect, (u32)fixed, 4096, 1));
+    call4(SYS_rseq, (u32)fixed, 32, 0, 5);
+    text("alive\n");
+}
+
+// 引数があれば、書けない並びだけを届ける。
 int start(u32 *stack) {
-    (void)stack;
+    if (stack[0] > 1) {
+        unwritable();
+        return 0;
+    }
     u32 process = (u32)call3(SYS_getpid, 0, 0, 0);
     randoms();
     limits(process);
@@ -170,10 +185,5 @@ int start(u32 *stack) {
     clocks();
     files();
     identities();
-    // 書けない並びを届けると、断らずに終わらせる。
-    static u8 fixed[4096] __attribute__((aligned(4096)));
-    hex("protect", (u32)call3(SYS_mprotect, (u32)fixed, 4096, 1));
-    call4(SYS_rseq, (u32)fixed, 32, 0, 5);
-    text("alive\n");
     return 0;
 }

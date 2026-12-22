@@ -356,10 +356,21 @@ fn startup_calls_match_linux() {
     assert_eq!(place(linux::STARTUP).unwrap().compare(&[], &[]).unwrap().end, Finish::Exited(0));
 }
 
-/// glibc が始めに使うシステムコールの答えが、この機械の Linux の通り。最後は、書けない並びを届けて SIGSEGV で終わる。
+/// glibc が始めに使うシステムコールの答えが、この機械の Linux の通り。
 #[test]
 fn runtime_calls_match_linux() {
-    assert_eq!(place(linux::RUNTIME).unwrap().compare(&[], &[]).unwrap().end, Finish::Signaled(11));
+    assert_eq!(place(linux::RUNTIME).unwrap().compare(&[], &[]).unwrap().end, Finish::Exited(0));
+}
+
+/// 書けない並びを rseq へ届けると SIGSEGV で終わる。Linux 6.19 からは EFAULT を返すので、名乗る版と同じ動きの、それより前の Linux でだけ照合する
+/// (sake の答えは tests/run.rs がどの機械でも確かめる)。
+#[test]
+fn an_unwritable_section_ends_like_an_older_linux() {
+    let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap();
+    let version: Vec<u32> = release.split(|c: char| !c.is_ascii_digit()).take(2).map(|part| part.parse().unwrap()).collect();
+    if version < vec![6, 19] {
+        assert_eq!(place(linux::RUNTIME).unwrap().compare(&["unwritable"], &[]).unwrap().end, Finish::Signaled(11));
+    }
 }
 
 /// シグナルの設定と poll の操作の並び (guest/linux/signal.c)。

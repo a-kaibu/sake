@@ -3,7 +3,7 @@
 use sake::host::StorageError;
 use sake::run::Reference;
 use sake_host_fake::{Behavior, FakeHost};
-use sake_linux::end::{Case, End, Unsupported};
+use sake_linux::end::{Case, End, Signal, Unsupported};
 use sake_linux::input::{Arrival, Input, Span, Whole};
 use sake_linux::run::{Options, Outcome, run};
 use sake_linux::stack::{Contents, Identity};
@@ -115,6 +115,15 @@ fn pipe_controls_without_an_answer_stop_with_their_name() {
         let (outcome, _) = start(&image(&code), &mut Whole(&[]), Options::default());
         assert_eq!(outcome.end, End::Unsupported(Unsupported::Use { call: 54, case: Case::PipeControl }), "{command:#x}");
     }
+}
+
+/// 書けない所 (命令のページ) に区間の並びを届けると、名乗る版の Linux と同じく SIGSEGV で終わる。
+#[test]
+fn an_unwritable_section_ends_the_program() {
+    // mov eax, 386; mov ebx, 0x08048000; mov ecx, 32; xor edx, edx; mov esi, 5; int 0x80
+    let code = [0xB8, 0x82, 1, 0, 0, 0xBB, 0, 0x80, 4, 8, 0xB9, 32, 0, 0, 0, 0x31, 0xD2, 0xBE, 5, 0, 0, 0, 0xCD, 0x80];
+    let (outcome, _) = start(&image(&code), &mut Whole(&[]), Options::default());
+    assert_eq!(outcome.end, End::Signaled(Signal::Segmentation));
 }
 
 #[test]
