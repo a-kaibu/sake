@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 
+import affected
 import kani
 
 NAMES = ["proofs::first", "win::gdi32::proofs::second", "win::gdi32::proofs::third"]
@@ -84,14 +85,16 @@ class Sources(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "偽の cargo と cbmc は Linux で動かす")
 class Driver(Sources):
-    def drive(self, ledger, dropped="", cbmc="VERIFICATION SUCCESSFUL"):
+    def drive(self, ledger, *base, dropped="", cbmc="VERIFICATION SUCCESSFUL"):
         """偽の cargo・cbmc で kani.py を動かし、結果と cargo の呼び出しを返す。"""
         self.write("docs/proofs.tsv", ledger)
         (self.root / "scripts/ci").mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(kani.__file__, self.root / "scripts/ci/kani.py")
+        for module in (kani, affected):
+            shutil.copyfile(module.__file__, self.root / "scripts/ci" / Path(module.__file__).name)
         self.write("bin/cargo", f"#!{sys.executable}\nimport json, os, sys\nargs = sys.argv[1:]\n"
-                   "open(os.environ['SPY'], 'a').write(' '.join(args[:3]) + '\\n')\n"
-                   f"names = [n for n in {NAMES!r} if n != {dropped!r}]\ncount = len(names)\n"
+                   "picked = [name for at, name in enumerate(args) if args[at - 1] == '--harness']\n"
+                   "open(os.environ['SPY'], 'a').write(' '.join(args[:3] + picked) + '\\n')\n"
+                   f"names = [n for n in picked or {NAMES!r} if n != {dropped!r}]\ncount = len(names)\n"
                    "json.dump({'verification_results': {'summary': {'total_harnesses': count, 'executed': count, 'successful': count, 'failed': 0,"
                    " 'status': 'completed'}, 'results': [{'harness_id': n, 'status': 'Success', 'duration_ms': 1} for n in names]}},"
                    " open(args[args.index('--export-json') + 1], 'w'))\n")
@@ -101,7 +104,7 @@ class Driver(Sources):
         spy = self.root / "calls"
         spy.write_text("", encoding="utf-8")
         env = dict(os.environ, PATH=f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}", KANI_HOME=str(self.root / "home"), SPY=str(spy))
-        done = subprocess.run([sys.executable, "-B", str(self.root / "scripts/ci/kani.py")], env=env, text=True, capture_output=True, timeout=30, check=False)
+        done = subprocess.run([sys.executable, "-B", str(self.root / "scripts/ci/kani.py"), *base], env=env, text=True, capture_output=True, timeout=30, check=False)
         return done, spy.read_text(encoding="utf-8").splitlines()
 
     LEDGER = "first\t1\t全て\nsecond\t1\t全て\nthird\t1\t全て\nin_c\t4\t全て\n"
@@ -111,6 +114,29 @@ class Driver(Sources):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(calls, ["kani -p a"])
         self.assertIn("4 個の証明が成功した", done.stdout)
+
+    def test_a_change_runs_only_the_proofs_that_reach_it_in_one_call(self):
+        def git(*args):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=self.root, check=True, capture_output=True)
+        git("init", "-q")
+        self.write("crates/a/src/lib.rs", "fn f() {\n    1;\n}\n\nfn g() {\n    1;\n}\n")
+        git("add", ".")
+        git("commit", "-qm", "前")
+        self.write("crates/a/src/lib.rs", "fn f() {\n    2;\n}\n\nfn g() {\n    1;\n}\n")
+        git("commit", "-qam", "後")
+        f, g = "crates/a/src/lib.rs|f", "crates/a/src/lib.rs|g"
+        affected.write_map(self.root / affected.KANI_MAP, {f"a {NAMES[0]}": {f}, f"a {NAMES[1]}": {f, g}, f"a {NAMES[2]}": {g}}, "x")
+        done, calls = self.drive(self.LEDGER, "HEAD^")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(calls, [f"kani -p a {NAMES[0]} {NAMES[1]}"])
+        self.assertIn("2 個の証明が成功した", done.stdout)
+        # 表に無い証明 (表を作った後に足したもの) は、いつも解く。
+        affected.write_map(self.root / affected.KANI_MAP, {f"a {NAMES[0]}": {g}, f"a {NAMES[1]}": {g}}, "x")
+        _, calls = self.drive(self.LEDGER, "HEAD^")
+        self.assertEqual(calls, [f"kani -p a {NAMES[2]}"])
+        (self.root / affected.KANI_MAP).unlink()
+        done, calls = self.drive(self.LEDGER, "HEAD^")
+        self.assertEqual(calls, ["kani -p a"])
 
     def test_a_dropped_proof_a_failed_c_proof_and_an_unlisted_proof_fail(self):
         for title, given in {"dropped": {"ledger": self.LEDGER, "dropped": NAMES[1]},
