@@ -11082,7 +11082,7 @@ verified = ["waveinfo.golden: volume.first, volume.mapper, volume.past, volume.n
 [[api]]
 module = "winmm"
 name = "waveOutMessage"
-contract = "駆動の側のメッセージ。3 は 0x60000、4 と 5 は MMSYSERR_NODRIVER、0x10 は HWAVEOUT なら音量を一つ目の引数の先へ書いて MMSYSERR_NOERROR (番号なら MMSYSERR_NODRIVER)、0x80D は番号 0 なら 0x80 を書いて MMSYSERR_NOERROR (HWAVEOUT なら MMSYSERR_NOTSUPPORTED)、0・0x15・0x17・0x815・0x4000・0xFFFF は MMSYSERR_NOTSUPPORTED。無い装置は MMSYSERR_BADDEVICEID。"
+contract = "駆動の側のメッセージ。3 は 0x60000 (WAVE_MAPPER で開いた HWAVEOUT は 1)、4 と 5 は MMSYSERR_NODRIVER、0x10 は HWAVEOUT なら音量を一つ目の引数の先へ書いて MMSYSERR_NOERROR (番号なら MMSYSERR_NODRIVER)、0x80D は番号 0 なら 0x80 を書いて MMSYSERR_NOERROR (HWAVEOUT なら MMSYSERR_NOTSUPPORTED)、0・0x15・0x17・0x815・0x4000・0xFFFF は MMSYSERR_NOTSUPPORTED。無い装置は MMSYSERR_BADDEVICEID。"
 unsupported = ["WinmmCase::UnmeasuredWaveMessage", "WinmmCase::UnwritableWaveAnswer"]
 verified = ["waveinfo.golden: message.device, message.handle, message.mapper, message.past, message.other, message.reopened, message.closed"]
 

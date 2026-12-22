@@ -41,7 +41,7 @@ fn wave_messages() {
     match told(named, message) {
         Some(Told::Volume) => assert!(message == 0x10 && named == Named::Handle(route)),
         Some(Told::NameLen) => assert!(message == 0x80D && named == Named::Route(Route::Device)),
-        Some(Told::Value(value)) => assert!(matches!(value, 6 | 8) || (message == 3 && value == 0x6_0000)),
-        None => assert!(named == Named::Route(Route::Mapper) || !matches!(message, 0 | 3 | 4 | 5 | 0x10 | 0x15 | 0x17 | 0x815 | 0x4000 | 0xFFFF)),
+        Some(Told::Value(value)) => assert!(matches!(value, 6 | 8) || (message == 3 && value == if named == Named::Handle(Route::Mapper) { 1 } else { 0x6_0000 })),
+        None => assert!(matches!(named, Named::Route(Route::Mapper) | Named::Handle(Route::Mapper)) || !matches!(message, 0 | 3 | 4 | 5 | 0x10 | 0x15 | 0x17 | 0x815 | 0x4000 | 0xFFFF)),
     }
 }
