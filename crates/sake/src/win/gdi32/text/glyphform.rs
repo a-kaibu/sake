@@ -1,8 +1,9 @@
 //! GetGlyphOutlineW: 機械のフォントの字の形 (GGO_BITMAP と GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP・GGO_GRAY8_BITMAP)。
 //!
-//! Windows (guest/glyphhash.golden・glyphforms.golden の CP932 の全ての字、guest/fonttrial.golden の字の画素) で測った規則:
-//! - 命令を実行した輪郭 ([`super::hinted`]) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、GGO_BITMAP は 1) の標本の升目に置いて走査し
-//!   ([`super::cleartype::Scan`])、画素の濃さは灯った標本の数 (0 から k²)。細い所の標本は SCANTYPE 1 (先端を除く) で補う。
+//! Windows (guest/glyphhash.golden・glyphforms.golden の CP932 の全ての字、guest/fonttrial.golden・guest/fontbold.golden の字の画素) で
+//! 測った規則:
+//! - 命令を実行した輪郭 ([`super::bytecode`]) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、GGO_BITMAP は 1) の標本の升目に置いて走査し
+//!   ([`super::cleartype::Scan`])、画素の濃さは灯った標本の数 (0 から k²)。細い所の標本はフォントの選ぶ SCANTYPE で補う。
 //! - 黒い箱は輪郭の点 (制御点も) の範囲の標本を含む画素。GLYPHMETRICS の高さと原点は行の箱 (上がりと下がり) の外を切った値で、
 //!   必要な大きさと書かれる行は切らない。
 //! - 太さ 700 は濃さを右へ 1 画素ずらして足し、k² で止める。黒い箱も 1 画素広がる。
