@@ -46,6 +46,7 @@ fn pages(areas: &Areas) -> Model {
         }
         below = Some(*area);
     }
+    assert_eq!(areas.count(), areas.as_slice().len());
     pages
 }
 
