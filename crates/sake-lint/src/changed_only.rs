@@ -53,8 +53,9 @@ const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n  
 /// 残す前に、試験の実行ファイルを消す。
 const TRIMMED: &str = " -B scripts/ci/build_cache.py trim\n";
 /// 選んだ試験のある crate だけを作る。
-const PICKED: [(&str, &str); 2] = [
-    (AFFECTED, "        packages |= {f\"--package={binary.partition('::')[0]}\", f\"--test={name}\" if name else \"--lib\"}\n"),
+const PICKED: [(&str, &str); 3] = [
+    (AFFECTED, "        target = f\"--bin={name.removeprefix('bin/')}\" if name.startswith(\"bin/\") else f\"--test={name}\" if name else \"--lib\"\n"),
+    (AFFECTED, "        packages |= {f\"--package={binary.partition('::')[0]}\", target}\n"),
     ("scripts/ci/test.sh", "    mapfile -t packages < \"$chosen/packages\"\n"),
 ];
 /// 引き継ぐ途中結果のビルドは、crate の中の LTO をしない。
@@ -225,6 +226,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(BUILD_CACHE, |text| text.replace("else before[path][0] for", "else 0 for")),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace(NO_LTO, "\"CARGO_PROFILE_TEST_LTO\": \"thin\"")),
         |repo| repo.edit(AFFECTED, |text| text.replace("{f\"--package={binary.partition('::')[0]}\", ", "{\"--workspace\", ")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("f\"--bin={name.removeprefix('bin/')}\" if name.startswith(\"bin/\") else ", "")),
         |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("mapfile -t packages < ", "mapfile -t -O 1 packages < ")),
         |repo| in_job(repo, "windows", UTF8, ""),
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"bench\": matches(", "        \"bench\": bool(proofs) or matches(")),
