@@ -6,7 +6,7 @@
 
 use super::texture::Filter;
 use crate::guest::host_len;
-use crate::win::single::floor_i32;
+use crate::win::single::{floor_i32, narrow};
 
 /// 段の間の割合の分け方。
 pub(super) const PARTS: u32 = 32;
@@ -35,16 +35,30 @@ pub(super) struct Seat {
     pub(super) shrunk: bool,
 }
 
+/// 底を 2 とする対数の、整数の部分と残り。
+///
+/// # 契約
+/// - 後: 残りは 1 以上 2 未満の仮数の対数。0 と無限大も、指数の桁のとおりに分ける @test(sake::guests d3d8lod::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも (ビットのまま読む)
+#[flux_rs::spec(fn(f32) -> (f32, f32))]
+fn logarithm(value: f32) -> (f32, f32) {
+    let bits = value.to_bits();
+    let [_, _, _, high] = (bits << 1).to_le_bytes();
+    (f32::from(high) - 127.0, narrow(libm::log2(f64::from(f32::from_bits(bits & 0x7F_FFFF | 0x3F80_0000)))))
+}
+
 impl Mips {
-    /// 足跡の長さ `length` (一番大きい段のテクセルの単位) の画素の読む段。`last` は一番小さい段の番号。
+    /// 足跡の長さが `value` の `share` 乗 (一番大きい段のテクセルの単位) の画素の読む段。`last` は一番小さい段の番号。
     ///
     /// # 契約
     /// - 後: 冒頭の規則の段。番号は `last` 以下で、混ぜるなら次の段も `last` 以下 @test(sake::guests d3d8mip::the_default_host_matches_windows) @kani(fixed3d_seats)
     ///
     /// 篩型で絞らない: 長さはどの値でも (段の端で止まる)
-    #[flux_rs::spec(fn(Self, f32, usize) -> Seat)]
-    pub(super) fn seat(self, length: f32, last: usize) -> Seat {
-        self.settled(libm::log2f(length) + self.bias, last)
+    #[flux_rs::spec(fn(Self, (f32, f32), usize) -> Seat)]
+    pub(super) fn seat(self, (value, share): (f32, f32), last: usize) -> Seat {
+        let (power, rest) = logarithm(value);
+        self.settled((power * share + self.bias) + rest * share, last)
     }
 
     /// 段の間の位置 `place` の画素の読む段。

@@ -41,16 +41,16 @@ const fn number(value: f32) -> f32 {
 }
 
 impl Footprint {
-    /// 大きさ `size` のテクスチャの上の、右と下への変化の長い方 (テクセルの単位)。
+    /// 大きさ `size` のテクスチャの上の、右と下への変化の長い方の、長さの二乗 (テクセルの単位)。
     ///
     /// # 契約
-    /// - 後: 二つの長さの大きい方 @test(sake::guests d3d8mip::the_default_host_matches_windows)
+    /// - 後: 二つの二乗の大きい方 @test(sake::guests d3d8mip::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 足跡はどの値でも
     #[flux_rs::spec(fn(Self, [f32; _]) -> f32)]
     pub(super) fn longest(self, [width, height]: [f32; 2]) -> f32 {
         let square = |[u, v]: [f32; 2]| (u * width) * (u * width) + (v * height) * (v * height);
-        square(self.across).max(square(self.down)).sqrt()
+        square(self.across).max(square(self.down))
     }
 
     /// 大きさ `size` のテクスチャの上の、長い軸。`most` は D3DTSS_MAXANISOTROPY。

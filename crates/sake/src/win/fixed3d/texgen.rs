@@ -298,22 +298,23 @@ pub(super) fn turned([nx, ny, nz]: [f32; 3], back: &Matrix) -> [f32; 3] {
 /// 篩型で絞らない: 値はどの値でも
 #[flux_rs::spec(fn(&[f32; _]) -> [f32; _])]
 pub(super) fn undone(matrix: &Matrix) -> Matrix {
-    let [x, y, z, w] = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]].map(|row| solved(matrix, row));
+    let [a0, b0, c0, d0, a1, b1, c1, d1, a2, b2, c2, d2, a3, b3, c3, d3] = matrix.map(f64::from);
+    let (a, b, c, d) = ([a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]);
+    let whole = volume([a, b, c, d]);
+    let [x, y, z, w] = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]
+        .map(|row| [[row, b, c, d], [a, row, c, d], [a, b, row, d], [a, b, c, row]].map(|columns| narrow(volume(columns) / whole)));
     let ([xx, yx, zx, wx], [xy, yy, zy, wy], [xz, yz, zz, wz], [xw, yw, zw, ww]) = (x, y, z, w);
     [xx, xy, xz, xw, yx, yy, yz, yw, zx, zy, zz, zw, wx, wy, wz, ww]
 }
 
-/// 行列 `matrix` を掛けると `row` になる列。
+/// 行列 `matrix` を掛けると、与えた列になる列。
 ///
 /// # 契約
-/// - 後: 倍精度のクラメルの式の解を単精度へ丸めた値 @test(sake::guests d3d8rules::the_default_host_matches_windows)
+/// - 後: 逆行列 ([`undone`]) を単精度で掛けた値 @test(sake::guests d3d8rules::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
 #[flux_rs::spec(fn(&[f32; _], [f32; _]) -> [f32; _])]
-pub(super) fn solved(matrix: &Matrix, row: [f32; 4]) -> [f32; 4] {
-    let [a0, b0, c0, d0, a1, b1, c1, d1, a2, b2, c2, d2, a3, b3, c3, d3] = matrix.map(f64::from);
-    let (a, b, c, d) = ([a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]);
-    let row = row.map(f64::from);
-    let whole = volume([a, b, c, d]);
-    [[row, b, c, d], [a, row, c, d], [a, b, row, d], [a, b, c, row]].map(|columns| narrow(volume(columns) / whole))
+pub(super) fn solved(matrix: &Matrix, [a, b, c, d]: [f32; 4]) -> [f32; 4] {
+    let [xx, xy, xz, xw, yx, yy, yz, yw, zx, zy, zz, zw, wx, wy, wz, ww] = undone(matrix);
+    [[xx, xy, xz, xw], [yx, yy, yz, yw], [zx, zy, zz, zw], [wx, wy, wz, ww]].map(|[x, y, z, w]| x * a + y * b + z * c + w * d)
 }

@@ -2,7 +2,7 @@
 //!
 //! 節: D3D9.CULL、D3D9.RASTER.CLIP、D3D8.CLIP.START (切る三角形は一番左の頂点から始める。前に切った三角形の頂点は、切り取りの空間の座標のまま比べる)。
 
-use super::clip::{self, Corner};
+use super::clip::{self, Corner, Side};
 use super::color::Rgba;
 use super::cover::{Cover, places, snap};
 use super::draw::{Brush, Fill};
@@ -53,6 +53,30 @@ fn pieces(polygon: &[Vertex]) -> Vec<[Vertex; 3]> {
     pieces
 }
 
+/// 画面の端で切り始める頂点の選び方 (D3D8.CLIP.PIECE)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Lead {
+    /// 三つの頂点の一番左。
+    Three,
+    /// 初めの二つの頂点の左の方。
+    Two,
+}
+
+impl Lead {
+    /// `corners` を、選ぶ頂点から始まるように回す。
+    ///
+    /// # 契約
+    /// - 後: 並びの向きは変わらない。同じ所なら前の頂点から始める @test(sake::guests d3d8planes::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self, [Vertex; _], &View) -> [Vertex; _])]
+    fn turned(self, corners: [Vertex; 3], view: &View) -> [Vertex; 3] {
+        match (self, corners) {
+            (Lead::Three, corners) => turned(corners, |vertex| vertex.left(view)),
+            (Lead::Two, [a, b, c]) if b.left(view) < a.left(view) => [b, c, a],
+            (Lead::Two, corners) => corners,
+        }
+    }
+}
+
 impl Brush<'_> {
     /// 三角形を描く。
     ///
@@ -78,24 +102,26 @@ impl Brush<'_> {
             return;
         };
         if ![a, b, c].iter().any(|corner| self.bounds.iter().any(|side| side.beyond(corner.place) < 0.0)) {
-            self.spatial(target, *corners, flat);
+            self.spatial(target, *corners, Lead::Three, flat);
             return;
         }
         let polygon: Vec<Vertex> = clip::in_bounds(&[a, b, c], &self.bounds).into_iter().map(|corner| Vertex::cornered(corner, &self.pipeline.view, 0.0)).collect();
-        for piece in pieces(&polygon) {
-            self.spatial(target, piece, flat);
+        // 左の端の外に頂点の無い多角形の、二つ目からの三角形は、扇の最後の頂点を見ずに切り始める。
+        let is_left = polygon.iter().any(|vertex| vertex.clip.is_some_and(|place| Side::Left.beyond(place) < 0.0));
+        for (at, piece) in pieces(&polygon).into_iter().enumerate() {
+            self.spatial(target, piece, if at == 0 || is_left { Lead::Three } else { Lead::Two }, flat);
         }
     }
 
-    /// 手前と奥の面の間にある、変換する頂点の三角形を描く。
+    /// 手前と奥の面の間にある、変換する頂点の三角形を描く。`lead` は画面の端で切り始める頂点の選び方。
     ///
     /// # 契約
     /// - 後: 画面の外へ出ていれば切った部分を描いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
-    #[flux_rs::spec(fn(&Self, &mut Target, [Vertex; _], Option<[f32; _]>))]
-    fn spatial(&self, target: &mut Target<'_>, corners: [Vertex; 3], flat: Option<Rgba>) {
+    #[flux_rs::spec(fn(&Self, &mut Target, [Vertex; _], Lead, Option<[f32; _]>))]
+    fn spatial(&self, target: &mut Target<'_>, corners: [Vertex; 3], lead: Lead, flat: Option<Rgba>) {
         let view = &self.pipeline.view;
-        let from = turned(corners, |vertex| vertex.left(view)).map(|vertex| Corner { place: vertex.clip.unwrap_or_default(), values: vertex.values, edge: vertex.edge });
+        let from = lead.turned(corners, view).map(|vertex| Corner { place: vertex.clip.unwrap_or_default(), values: vertex.values, edge: vertex.edge });
         let Some(polygon) = clip::in_space(&from, view, self.pipeline.winds()) else {
             self.perspective(target, corners, Near::Scaled, flat);
             return;
