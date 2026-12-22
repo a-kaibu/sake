@@ -82,6 +82,12 @@ impl WinError {
     pub const BAD_LENGTH: WinError = WinError(24);
     /// ERROR_SHARING_VIOLATION
     pub const SHARING_VIOLATION: WinError = WinError(32);
+    /// ERROR_LOCK_VIOLATION (他が錠を掛けた範囲、guest/filelock.golden)
+    pub const LOCK_VIOLATION: WinError = WinError(33);
+    /// ERROR_NOT_LOCKED (掛けていない範囲の錠を外す、guest/filelock.golden)
+    pub const NOT_LOCKED: WinError = WinError(158);
+    /// ERROR_INVALID_LOCK_RANGE (64 ビットをあふれる範囲、guest/filelock.golden)
+    pub const INVALID_LOCK_RANGE: WinError = WinError(307);
     /// ERROR_FILE_EXISTS
     pub const FILE_EXISTS: WinError = WinError(80);
     /// ERROR_INVALID_PARAMETER
@@ -116,6 +122,8 @@ impl WinError {
     pub const ALREADY_EXISTS: WinError = WinError(183);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
+    /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
+    pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
@@ -160,6 +168,22 @@ impl WinError {
             sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => WinError::NOACCESS,
         }
     }
+    /// ERROR_INVALID_USER_BUFFER (ファイルへ書く中身を読めない、guest/filelock.golden の nobuffer.free)
+    const INVALID_USER_BUFFER: WinError = WinError(1784);
+
+    /// ファイルへ書く中身を読めなかった WriteFile の最後のエラー: 見張りのページなら
+    /// [`WinError::GUARD_PAGE_VIOLATION`]、他は [`WinError::INVALID_USER_BUFFER`] (ファイルシステムが中身を写す途中で気付くので、
+    /// カーネルが受け取り先を確かめる [`WinError::of_buffer`] と違う)。
+    ///
+    /// # 契約
+    /// - 後: 見張りに触れたなら GUARD_PAGE_VIOLATION、他は INVALID_USER_BUFFER @test(sake::guests filelock::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of_written(fault: sake_cpu::exec::MemFault) -> WinError {
+        match fault.cause {
+            sake_cpu::exec::Cause::Guard => WinError::GUARD_PAGE_VIOLATION,
+            sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => WinError::INVALID_USER_BUFFER,
+        }
+    }
     /// ERROR_NOT_A_REPARSE_POINT
     pub const NOT_A_REPARSE_POINT: WinError = WinError(4390);
     /// ERROR_FILE_INVALID (空のファイルの LoadCursorFromFileA、guest/curfile.golden の empty)
@@ -178,6 +202,8 @@ impl WinError {
     pub const MESSAGE_SYNC_ONLY: WinError = WinError(1159);
     /// ERROR_INVALID_MONITOR_HANDLE
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
+    /// ERROR_INVALID_THREAD_ID
+    pub const INVALID_THREAD_ID: WinError = WinError(1444);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
     /// ERROR_INVALID_MENU_HANDLE
@@ -216,6 +242,8 @@ impl WinError {
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
     /// ERROR_RESOURCE_ENUM_USER_STOP (資源の列挙を呼び戻しが止めた。ExtractIconA が番号のアイコンで列挙を止める)。
     pub const RESOURCE_ENUM_USER_STOP: WinError = WinError(15106);
+    /// WSAEFAULT (NULL の文字列の inet_addr。guest/netaddr.golden の null)
+    pub const WSA_FAULT: WinError = WinError(10014);
     /// WSANOTINITIALISED (WSAStartup の前か、全て WSACleanup した後の WSACleanup。guest/wsastart.golden)
     pub const WSA_NOT_INITIALISED: WinError = WinError(10093);
 }

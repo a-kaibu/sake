@@ -5,6 +5,14 @@ allow-indexing-slicing-in-tests = true
 allow-panic-in-tests = true
 # ハンドラは引数を u32 の組で受ける (最大 14 個)。組の長さは複雑さではないので閾値を上げる。
 type-complexity-threshold = 400
+# 数の型の四則で、整数の桁あふれを止める規則の対象ではない。GDI+ の Real と Double は IEEE の単精度と倍精度で、あふれは無限大になる。d3dx9 の Single と
+# Wide は SSE と x87 の丸めの規則で計算し、桁あふれも 0 での割り算も値と旗になる。
+arithmetic-side-effects-allowed = [
+    "win::d3dx9::math::float::Single",
+    "win::d3dx9::math::float::Wide",
+    "win::gdiplus::real::Real",
+    "win::gdiplus::real::double::Double",
+]
 # 型・API の禁止は clippy で書く (lint の文字列の検査ではなく、名前の解決で当てる)。sake-lint の
 # clippy-disallowed が、ここに全ての欄があることを確かめる。
 disallowed-types = [

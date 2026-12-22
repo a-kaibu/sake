@@ -1,9 +1,10 @@
-//! ゲストの C を i686 の Windows の実行ファイルと DLL にする道具。build.rs から使う。
+//! ゲストの C を i686 の Windows の実行ファイルと DLL、i386 の Linux の実行ファイルにする道具。build.rs から使う。
 //!
-//! 使う道具は clang、lld-link、llvm-dlltool、llvm-rc で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
+//! 使う道具は clang、lld-link、ld.lld、llvm-dlltool、llvm-rc で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
 //! ものを使う。道具が無ければ失敗を返す (呼び出し側はビルドを失敗させ、試験を黙って省かない)。
 
 use std::env;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -27,6 +28,56 @@ pub fn run(command: &mut Command) -> Result<(), String> {
     let shown = format!("{command:?}");
     let status = command.status().map_err(|error| format!("{shown}: 起動できない: {error}"))?;
     if status.success() { Ok(()) } else { Err(format!("{shown}: {status}")) }
+}
+
+/// `made` を `command` で作る。前に同じコマンドで作った `made` が全ての材料 `from` より新しければ、作り直さない: ゲストは
+/// 数百あり、一つ直すたびに全てを作り直すと、CI の実機との比較の時間の半分がビルドになる。
+///
+/// # Errors
+///
+/// コマンドが失敗したか、控えを書けない。
+fn make(made: &Path, from: &[PathBuf], command: &mut Command) -> Result<(), String> {
+    let at = |path: &Path| path.metadata().and_then(|kept| kept.modified());
+    let name = made.file_name().ok_or_else(|| format!("{}: 名前が無い", made.display()))?;
+    let note = made.with_file_name(format!("{}.made-by", name.display()));
+    let shown = format!("{command:?}");
+    if !from.is_empty()
+        && fs::read_to_string(&note).is_ok_and(|kept| kept == shown)
+        && let Ok(last) = at(made)
+        && from.iter().all(|path| at(path).is_ok_and(|changed| changed < last))
+    {
+        return Ok(());
+    }
+    // 途中で止まったものを、次のビルドが出来上がったものと取り違えないように、控えを先に消す。
+    if note.exists() {
+        fs::remove_file(&note).map_err(|error| format!("{}: {error}", note.display()))?;
+    }
+    run(command)?;
+    fs::write(&note, shown).map_err(|error| format!("{}: {error}", note.display()))
+}
+
+/// clang の -MD が書く `作るもの: 材料 材料 ..` の材料。長い行は `\` で折り、名前の空白には `\` を付ける。
+fn taken(rule: &str) -> Vec<PathBuf> {
+    let whole = rule.replace("\\\r\n", " ").replace("\\\n", " ");
+    let Some((_, files)) = whole.split_once(": ") else { return Vec::new() };
+    let mut found = Vec::new();
+    let mut path = String::new();
+    for word in files.split_whitespace() {
+        if let Some(front) = word.strip_suffix('\\') {
+            path.extend([front, " "]);
+        } else {
+            path.push_str(word);
+            found.push(PathBuf::from(std::mem::take(&mut path)));
+        }
+    }
+    found
+}
+
+/// `dir` の拡張子 `extension` のファイル。
+fn with_extension(dir: &Path, extension: &str) -> Result<Vec<PathBuf>, String> {
+    let failed = |error: std::io::Error| format!("{}: {error}", dir.display());
+    let paths = fs::read_dir(dir).map_err(failed)?.map(|entry| Ok(entry.map_err(failed)?.path())).collect::<Result<Vec<PathBuf>, String>>()?;
+    Ok(paths.into_iter().filter(|path| path.extension().is_some_and(|found| found == extension)).collect())
 }
 
 /// `items` の一つ一つに `work` を、計算機の並列の数だけ並べて行う (clang と lld-link の起動がビルドの時間のほとんどを占める)。
@@ -63,7 +114,11 @@ pub fn each<T: Sync>(items: &[T], work: impl Fn(&T) -> Result<(), String> + Sync
 /// clang が失敗した。
 pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
     let obj = out.join(format!("{name}.obj"));
-    run(Command::new(tool("clang"))
+    let source = dir.join(format!("{name}.c"));
+    // 取り込んだファイルは、前に作ったときに clang が書いた一覧で読む (無ければ作り直す)。
+    let list = out.join(format!("{name}.d"));
+    let from = fs::read_to_string(&list).map_or_else(|_| Vec::new(), |text| taken(&text));
+    make(&obj, &from, Command::new(tool("clang"))
         .args([
             "--target=i686-pc-windows-msvc",
             "-march=i686",
@@ -73,15 +128,47 @@ pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
             "-fno-builtin",
             "-fno-stack-protector",
             "-mno-stack-arg-probe",
+            // オブジェクトに作った時刻を書かない (同じ材料から同じ中身を作る)。
+            "-mno-incremental-linker-compatible",
             "-Wall",
             "-Wextra",
             "-Werror",
             "-c",
         ])
-        .arg(dir.join(format!("{name}.c")))
+        .args(["-MD", "-MF"])
+        .arg(&list)
+        .arg(&source)
         .arg("-o")
         .arg(&obj))?;
     Ok(obj)
+}
+
+/// Linux の実行ファイルの、スタックの実行の印 (PT_GNU_STACK)。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StackMark {
+    /// スタックは実行できない。
+    Data,
+    /// 印が無い (古い道具で作った実行ファイルの形。読めるページは全て実行できる)。
+    Absent,
+}
+
+/// `dir/<名前>.c` を、静的に結合した i386 の Linux の実行ファイル `exe` にする。C のランタイムを使わない。
+///
+/// # Errors
+///
+/// clang か ld.lld が失敗した。
+pub fn linux_exe(dir: &Path, name: &str, mark: StackMark, exe: &Path) -> Result<(), String> {
+    let obj = exe.with_extension("o");
+    run(Command::new(tool("clang"))
+        .args(["--target=i386-linux-gnu", "-march=i686", "-mno-sse", "-Os", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-pic", "-fomit-frame-pointer", "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Werror", "-c"])
+        .arg(dir.join(format!("{name}.c")))
+        .arg("-o")
+        .arg(&obj))?;
+    let mark = match mark {
+        StackMark::Data => "noexecstack",
+        StackMark::Absent => "nognustack",
+    };
+    run(Command::new(tool("ld.lld")).args(["-m", "elf_i386", "-static", "--build-id=none", "-z", mark, "-o"]).arg(exe).arg(&obj))
 }
 
 /// `dir/<名前>.rc` があれば、資源のファイル `out/<名前>.res` にする (無ければ `None`)。.rc は UTF-8 で書き、
@@ -96,7 +183,9 @@ pub fn resources(dir: &Path, out: &Path, name: &str) -> Result<Option<PathBuf>, 
         return Ok(None);
     }
     let res = out.join(format!("{name}.res"));
-    run(Command::new(tool("llvm-rc")).args(["/nologo", "/C", "65001", "/I"]).arg(out).arg("/FO").arg(&res).arg(&rc))?;
+    // .rc は他の .rc と、作った DLL を取り込む。
+    let from = [with_extension(dir, "rc")?, with_extension(out, "dll")?].concat();
+    make(&res, &from, Command::new(tool("llvm-rc")).args(["/nologo", "/C", "65001", "/I"]).arg(out).arg("/FO").arg(&res).arg(&rc))?;
     Ok(Some(res))
 }
 
@@ -106,7 +195,7 @@ pub fn resources(dir: &Path, out: &Path, name: &str) -> Result<Option<PathBuf>, 
 ///
 /// llvm-dlltool が失敗した。
 pub fn import_library(def: &Path, lib: &Path) -> Result<(), String> {
-    run(Command::new(tool("llvm-dlltool")).args(["-m", "i386", "-k", "-d"]).arg(def).arg("-l").arg(lib))
+    make(lib, &[def.to_path_buf()], Command::new(tool("llvm-dlltool")).args(["-m", "i386", "-k", "-d"]).arg(def).arg("-l").arg(lib))
 }
 
 /// DLL の初期化の関数。
@@ -129,7 +218,8 @@ pub fn link_dll(objects: &[PathBuf], libs: &[PathBuf], def: &Path, dll: &Path, i
         DllEntry::DllMain => "/entry:DllMain",
         DllEntry::Absent => "/noentry",
     };
-    run(Command::new(tool("lld-link"))
+    let from = [objects, libs, &[def.to_path_buf()]].concat();
+    make(dll, &from, Command::new(tool("lld-link"))
         .args(["/nologo", "/machine:x86", "/dll", entry, "/nodefaultlib", "/dynamicbase", "/Brepro"])
         .arg(format!("/def:{}", def.display()))
         .arg(format!("/out:{}", dll.display()))
@@ -145,7 +235,8 @@ pub fn link_dll(objects: &[PathBuf], libs: &[PathBuf], def: &Path, dll: &Path, i
 ///
 /// lld-link が失敗した。
 pub fn link_exe(objects: &[PathBuf], libs: &[PathBuf], exe: &Path, extra: &[&str]) -> Result<(), String> {
-    run(Command::new(tool("lld-link"))
+    let from = [objects, libs].concat();
+    make(exe, &from, Command::new(tool("lld-link"))
         .args(["/nologo", "/machine:x86", "/subsystem:console", "/entry:entry", "/nodefaultlib", "/fixed:no", "/dynamicbase", "/Brepro"])
         .arg(format!("/out:{}", exe.display()))
         .args(extra)
@@ -153,17 +244,19 @@ pub fn link_exe(objects: &[PathBuf], libs: &[PathBuf], exe: &Path, extra: &[&str
         .args(libs))
 }
 
-/// build.rs の出力先 (`OUT_DIR`) と、リポジトリの guest/ の道筋。道具の場所と guest/ が変われば
-/// ビルドし直すように cargo へ伝える。
+/// build.rs の出力先 (`OUT_DIR`) と、リポジトリの guest/ の道筋。道具の場所と、guest/ の下の
+/// `watched` (`""` は guest/ の全て) が変わればビルドし直すように cargo へ伝える。
 ///
 /// # Errors
 ///
 /// cargo が `OUT_DIR` か `CARGO_MANIFEST_DIR` を渡していない。
-pub fn dirs() -> Result<(PathBuf, PathBuf), String> {
+pub fn dirs(watched: &[&str]) -> Result<(PathBuf, PathBuf), String> {
     let out = PathBuf::from(env::var_os("OUT_DIR").ok_or("OUT_DIR が無い")?);
     let guest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").ok_or("CARGO_MANIFEST_DIR が無い")?).join("../../guest");
     println!("cargo::rerun-if-env-changed=SAKE_LLVM_BIN");
-    println!("cargo::rerun-if-changed={}", guest.display());
+    for name in watched {
+        println!("cargo::rerun-if-changed={}", guest.join(name).display());
+    }
     Ok((out, guest))
 }
 

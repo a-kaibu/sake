@@ -2,11 +2,11 @@
 
 use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, read_words, write_out, write_words};
-use super::super::Device7 as Device7State;
+use super::super::{Device7 as Device7State, Rasterizer};
 use super::super::raster;
 use super::clip::{ClipVertex, clip_project};
 use super::render::render;
-use super::{device7, device7_mut, fvf_stride, mat_mul};
+use super::{any_device7, device7, device7_mut, fvf_stride, mat_mul};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
@@ -28,6 +28,7 @@ struct XyzVertex {
 }
 
 /// XYZ 系の描画に渡す引数の束 — メモリの頂点と、索引描画なら索引の場所と数。
+#[derive(Clone, Copy)]
 pub(super) struct XyzDrawArgs {
     pub(super) api: &'static str,
     pub(super) this: u32,
@@ -41,7 +42,7 @@ pub(super) struct XyzDrawArgs {
 
 /// # 契約
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、方向光でも点光でもスポットでもない灯った光、
-///   読めない頂点か索引、0 でないフラグなら `End`
+///   読めない頂点か索引、画面座標の DrawPrimitive でない描画の 0 でないフラグなら `End`。HAL の装置は [`super::hal::draw`] に従う
 /// - 後: XYZ 系の頂点を world・view・projection の順に写し、clip 空間で z を切り、
 ///   w で割ってビューポートに写して描く。ライティング (137) が有効で法線が無ければ黒
 ///   (実機: d3d7vert.golden)。DIFFUSE が無ければ白。未知の種類は何もせず DD_OK
@@ -53,13 +54,16 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
     const D3DPT_LINESTRIP: u32 = 3;
     const D3DPT_TRIANGLELIST: u32 = 4;
     const D3DPT_TRIANGLESTRIP: u32 = 5;
-    if flags != 0 {
+    // 実機: 画面座標の頂点の DrawPrimitive は、旗のどの値でも同じに描く (d3d7halcopy.golden の flag*)。
+    if flags != 0 && (indices.is_some() || fvf & 0x0e != 0x04) {
         return Err(unsupported(api, DdrawCase::NonzeroFlag));
+    }
+    if any_device7(ctx.dll(), api, this)?.rasterizer != Rasterizer::Rgb {
+        return super::hal::draw(ctx, args);
     }
     // XYZRHW は変換済み — x・y・z・rhw、diffuse・specular・uv の順で読み、そのまま画面へ描く。
     // 頂点フォグでは specular の alpha が係数になる (実機: d3d7fog.golden)
     if fvf & 0x0e == 0x04 {
-        let _ = device7(ctx.dll(), api, this)?;
         if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
             return Ok(Reply::Return(DD_OK));
         }

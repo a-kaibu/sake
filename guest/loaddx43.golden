@@ -1,0 +1,14 @@
+loaddx43: start
+loaded.before=0x00000000 error=0x0000007e
+load=0x00000001 error=0x000036b7
+loaded.after=0x00000001 error=0x000004d2
+user32=0x00000001 error=0x000004d2
+gdi32=0x00000001 error=0x000004d2
+create_effect=0x00000001 error=0x000004d2
+no_such=0x00000000 error=0x0000007f
+case=0x00000000 error=0x0000007f
+again=0x00000001 error=0x000004d2
+other_version=0x00000001 error=0x000004d2
+free=0x00000001 error=0x000004d2
+still=0x00000001 error=0x000004d2
+loaddx43: end

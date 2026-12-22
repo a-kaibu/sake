@@ -118,7 +118,7 @@ fn restore_read(repo: &mut Repo) {
 
 /// 自己試験: 符号付きで詰める演算を、組の配列の for 文の中の for 文で書く。
 fn nested_tuples(repo: &mut Repo) {
-    repo.edit("crates/sake-cpu/src/exec/sse/lanes.rs", |text| {
+    repo.edit("crates/sake-cpu/src/sse/lanes.rs", |text| {
         format!("{text}\nfn broken(op: Mix, a: u128, b: u128, per: u32) -> u128 {{\n    let mut value = 0u128;\n    match op {{\n        Mix::PackUnsigned => {{\n            for (offset, source) in [(0, a), (per, b)] {{\n                for index in 0..per {{\n                    value = with_lane(value, Lane::B, offset + index, lane(source, Lane::B, index));\n                }}\n            }}\n        }}\n        _ => {{}}\n    }}\n    value\n}}\n")
     });
 }
@@ -144,7 +144,7 @@ fn named_length(repo: &mut Repo) {
 
 /// 自己試験: 欄ごとの演算の注釈に impl Trait を書く。
 fn impl_in_spec(repo: &mut Repo) {
-    repo.edit("crates/sake-cpu/src/exec/sse/lanes.rs", |text| {
+    repo.edit("crates/sake-cpu/src/sse/lanes.rs", |text| {
         text.replacen("#[flux_rs::spec(fn(Lane, u128, u128, F) -> u128)]", "#[flux_rs::spec(fn(Lane, u128, u128, impl Fn(u64, u64) -> u64) -> u128)]", 1)
     });
 }
@@ -177,14 +177,17 @@ fn collected_default(repo: &mut Repo) {
 
 pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
+    borrowed_closure,
     borrowed_loop,
     chains::coloured,
     chains::deep,
+    chains::divided,
     chains::filtered_flat_map,
     chains::flattened,
     chains::joined,
     chains::remembered,
     chains::numbered,
+    chains::prefixed,
     chains::selected,
     closure_tuple_filter,
     collected_default,
@@ -192,6 +195,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     copies::folded,
     copies::nested,
     copies::numbered,
+    copies::ranged,
     copies::skipped,
     dyn_fn_argument,
     dyn_integers,
@@ -212,6 +216,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_none,
     guards::guarded_none_fields,
     guards::guarded_none_tuple,
+    guards::guarded_beside_whole_arm,
     guards::guarded_wild_arm,
     guards::guarded_wild_tuple,
     guards::literal_fields,
@@ -225,6 +230,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     named_length,
     nested_tuples,
     optional_array,
+    matched_field,
     ranged_filter,
     reassigned,
     rest_arm,
@@ -232,6 +238,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     rest_middle,
     rest_while_let,
     restore_read,
+    returned_filter,
     self_field_call,
     sliced,
     split_filter,
@@ -266,7 +273,7 @@ fn filter_then_all(repo: &mut Repo) {
 
 /// 自己試験: 篩型の注釈の参照に寿命を書く (PR #95 の flux の失敗)。
 fn lifetime_in_sig(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32)"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32)"].concat()));
+    repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32"].concat()));
 }
 
 /// 自己試験: SSE の未解釈の関数の値の名前を、閉包の trait object の引数で受け取る。
@@ -316,7 +323,24 @@ fn variant_write(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: ModRM の基底がスタックのレジスタかを、直に欄へ書く (PR #254 の flux の失敗)。
+fn matched_field(repo: &mut Repo) {
+    repo.edit("crates/sake-cpu/src/decode.rs", |text| {
+        text.replacen("cur.stack_based = on_the_stack(base);", &["cur.stack_based = ", "matches!(base, Some(Reg::Esp | Reg::Ebp));"].concat(), 1)
+    });
+}
+
 /// 自己試験: MM の集まりの番号を、範囲の filter の繰り返しで返す。
 fn ranged_filter(repo: &mut Repo) {
     repo.edit("crates/sake-wasm/src/tier/mmx.rs", |text| format!("{text}\nfn broken(set: u8) -> impl Iterator<Item = u8> {{ (0u8..8){}mm| set & bit(*mm) != 0) }}\n", ".filter(move |"));
+}
+
+/// 自己試験: 写像の裏の道筋を、引数の閉包を参照で渡して付け替える (PR #181 の flux の失敗)。
+fn borrowed_closure(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/mapping.rs", |text| format!("{text}\nfn broken(value: Option<u32>, change: impl Fn(u32) -> Option<u32>) -> Option<u32> {{\n    value{}change)\n}}\n", ".and_then(&"));
+}
+
+/// 自己試験: ファイルを裏にする写像を、外の道筋を持ち込む閉包の filter で返す (PR #181 の flux の失敗)。
+fn returned_filter(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/mapping.rs", |text| format!("{text}\nfn broken(all: &BTreeMap<u32, u32>, least: u32) -> impl Iterator<Item = &u32> {{\n    all.values(){}value| **value >= least)\n}}\n", ".filter(move |"));
 }

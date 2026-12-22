@@ -103,7 +103,7 @@ fn params(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<Par
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_gamma(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::ReturnFloat(params(ctx, "IDWriteRenderingParams::GetGamma", this)?.gamma))
+    Ok(Reply::ReturnSingle(params(ctx, "IDWriteRenderingParams::GetGamma", this)?.gamma))
 }
 
 /// IDWriteRenderingParams::GetEnhancedContrast。
@@ -117,7 +117,7 @@ pub(super) fn get_gamma(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::ReturnFloat(params(ctx, "IDWriteRenderingParams::GetEnhancedContrast", this)?.contrast))
+    Ok(Reply::ReturnSingle(params(ctx, "IDWriteRenderingParams::GetEnhancedContrast", this)?.contrast))
 }
 
 /// IDWriteRenderingParams::GetClearTypeLevel。
@@ -131,7 +131,7 @@ pub(super) fn get_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_clear_type_level(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::ReturnFloat(params(ctx, "IDWriteRenderingParams::GetClearTypeLevel", this)?.level))
+    Ok(Reply::ReturnSingle(params(ctx, "IDWriteRenderingParams::GetClearTypeLevel", this)?.level))
 }
 
 /// IDWriteRenderingParams::GetPixelGeometry。
@@ -173,7 +173,7 @@ pub(super) fn get_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,))
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_grayscale_enhanced_contrast(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::ReturnFloat(params(ctx, "IDWriteRenderingParams::GetGrayscaleEnhancedContrast", this)?.gray))
+    Ok(Reply::ReturnSingle(params(ctx, "IDWriteRenderingParams::GetGrayscaleEnhancedContrast", this)?.gray))
 }
 
 /// IDWriteRenderingParams::GetGridFitMode。

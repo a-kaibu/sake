@@ -64,7 +64,7 @@ fn d3d9_depth_formats() {
     }
 }
 
-/// Lock できる矩形は、面の中の空でない矩形だけ。
+/// Lock できる矩形は、面の中の空でない矩形だけで、同じ座標のまま返す。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_lock_rects() {
@@ -72,7 +72,13 @@ fn d3d9_lock_rects() {
     let (width, height): (u32, u32) = (kani::any(), kani::any());
     let (left, top, right, bottom) = (i64::from(rect.left), i64::from(rect.top), i64::from(rect.right), i64::from(rect.bottom));
     let inside = left >= 0 && top >= 0 && left < right && top < bottom && right <= i64::from(width) && bottom <= i64::from(height);
-    assert_eq!(lockable(&rect, width, height), inside);
+    match lockable(&rect, width, height) {
+        Some(part) => {
+            assert!(inside);
+            assert!((i64::from(part.left), i64::from(part.top), i64::from(part.right), i64::from(part.bottom)) == (left, top, right, bottom));
+        }
+        None => assert!(!inside),
+    }
 }
 
 /// Clear の矩形は、両方に入る点だけを持つ。

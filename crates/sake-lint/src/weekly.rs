@@ -11,7 +11,7 @@ pub(crate) const FUZZ_MANIFEST: &str = "fuzz/Cargo.toml";
 pub(crate) const MUTANTS: &str = ".cargo/mutants.toml";
 /// 変異させる製品のコード。
 /// 週次のジョブが走らせる段。
-const STEPS: [&str; 3] = ["run: scripts/ci/fuzz.sh ${{ matrix.target }}", "run: scripts/ci/mutants.sh ${{ matrix.shard }}", "run: scripts/ci/weekly-report.sh"];
+const STEPS: [&str; 4] = ["run: scripts/ci/arm64-oracle.sh ${{ github.run_id }}", "run: scripts/ci/fuzz.sh ${{ matrix.target }}", "run: scripts/ci/mutants.sh ${{ matrix.shard }}", "run: scripts/ci/weekly-report.sh"];
 /// 変異試験の一つの shard。
 const MUTANTS_SH: &str = "scripts/ci/mutants.sh";
 /// 週次の報告。
@@ -74,7 +74,7 @@ pub fn weekly_checks(repo: &Repo, report: &mut Report) {
     for prefix in crate::contract::SCOPE {
         let product = format!("{prefix}**/*.rs");
         let examined = mutants.lines().any(|line| line.starts_with("examine_globs = ") && line.contains(&format!("\"{product}\"")));
-        let wasm_only = WASM_ONLY.contains(&prefix);
+        let wasm_only = WASM_ONLY.contains(prefix);
         if examined == wasm_only {
             let why = if wasm_only { "wasm32 でだけ作る crate を変異させる (変異が試験に届かず、全て生き残る)" } else { "変異させない" };
             report.add(MUTANTS, 1, format!("変異試験が {product} を{why} (examine_globs)"));
@@ -93,7 +93,7 @@ fn shard_manifest(repo: &Repo, report: &mut Report) {
             report.add(WEEKLY, 1, format!("{what} へ matrix の shard の数 ({shards}) を渡していない (`{step}`)"));
         }
     }
-    for (needle, why) in [("            mutants.out/manifest.txt\n", "shard の manifest を成果物に残していない"), ("          MUTANTS_RESULT: ${{ needs.mutants.result }}\n", "報告へ変異試験のジョブの結果を渡していない")] {
+    for (needle, why) in [("            mutants.out/manifest.txt\n", "shard の manifest を成果物に残していない"), ("          MUTANTS_RESULT: ${{ needs.mutants.result }}\n", "報告へ変異試験のジョブの結果を渡していない"), ("          ARM64_RESULT: ${{ needs.arm64.result }}\n", "報告へ Arm の公式のモデルとの突き合わせの結果を渡していない")] {
         if !weekly.contains(needle) {
             report.add(WEEKLY, 1, why);
         }
@@ -105,6 +105,7 @@ fn shard_manifest(repo: &Repo, report: &mut Report) {
     for (needle, why) in [
         ("        missing=\"$missing $shard\"", "報告が欠けた shard を数えていない"),
         ("[ -z \"$missing\" ] && [ \"$tested\" -gt 0 ] && [ \"$fuzz\" = success ] && [ \"$mutants\" = success ]", "報告が、欠けた shard・空の結果・ジョブの失敗を「何も無い」としている"),
+        ("[ \"$arm64\" = success ]; then", "報告が Arm の公式のモデルとの違いを「何も無い」としている"),
         ("fuzz=${FUZZ_RESULT:?", "報告が fuzz のジョブの結果の無いことを成功としている"),
     ] {
         if !script.contains(needle) {
@@ -114,8 +115,11 @@ fn shard_manifest(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験: 週次のジョブの対象・報告・予定・変異試験の範囲を一つずつ崩す。
-pub(crate) const BREAKS: [fn(&mut Repo); 8] = [
-    |repo| repo.edit(WEEKLY, |text| text.replace("target: [decode, pe, gate]", "target: [decode, gate]")),
+pub(crate) const BREAKS: [fn(&mut Repo); 11] = [
+    |repo| repo.edit(WEEKLY, |text| text.replace("run: scripts/ci/arm64-oracle.sh", "run: true")),
+    |repo| repo.edit(WEEKLY, |text| text.replace("needs.arm64.result", "needs.fuzz.result")),
+    |repo| repo.edit(REPORT_SH, |text| text.replace(" && [ \"$arm64\" = success ]", "")),
+    |repo| repo.edit(WEEKLY, |text| text.replace("target: [decode, pe, ", "target: [decode, ")),
     |repo| repo.append(FUZZ_MANIFEST, "[[bin]]\nname = \"extra\"\npath = \"fuzz_targets/extra.rs\""),
     |repo| repo.edit(WEEKLY, |text| text.replace("run: scripts/ci/weekly-report.sh", "run: true")),
     |repo| repo.edit(WEEKLY, |text| text.replace("  schedule:\n", "  push:\n")),

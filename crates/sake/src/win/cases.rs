@@ -11,6 +11,7 @@
 
 pub use super::kernel32::cases::Kernel32Case;
 pub use super::user32::cases::User32Case;
+pub use super::user32::clipboard::cases::ClipboardCase;
 pub use super::gdi32::cases::Gdi32Case;
 pub use super::gdiplus::cases::GdiplusCase;
 pub use super::ddraw::cases::DdrawCase;
@@ -31,6 +32,7 @@ pub use super::wtsapi32::cases::Wtsapi32Case;
 pub use super::uxtheme::cases::UxthemeCase;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::comctl32::cases::Comctl32Case;
+pub use super::d3d8::cases::D3d8Case;
 pub use super::d3d9::cases::D3d9Case;
 pub use super::msacm32::cases::Msacm32Case;
 pub use super::usp10::cases::Usp10Case;
@@ -105,6 +107,8 @@ pub enum Case {
     Kernel32(Kernel32Case),
     /// user32 の使い方。
     User32(User32Case),
+    /// user32 のクリップボードの使い方。
+    Clipboard(ClipboardCase),
     /// gdi32 の使い方。
     Gdi32(Gdi32Case),
     /// gdiplus の使い方。
@@ -153,6 +157,8 @@ pub enum Case {
     Shlwapi(ShlwapiCase),
     /// usp10 の使い方。
     Usp10(Usp10Case),
+    /// d3d8 の使い方。
+    D3d8(D3d8Case),
     /// d3d9 の使い方。
     D3d9(D3d9Case),
     /// msacm32 の使い方。

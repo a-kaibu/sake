@@ -9,7 +9,7 @@ use super::blit::{self, Format, Plane, Rect, Transfer};
 use super::desc::{BltFx, Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
 use super::{Chain, Clipper, Kind, Palette, Role, Surface};
 use crate::win::gdi32::surface::{Depth, Layout as GdiLayout, Quad};
-use crate::win::gdi32::{Dib, Hgdi};
+use crate::win::gdi32::{Dib, Lent};
 use crate::end::End;
 use crate::win::geom::Point;
 use crate::win::ctx::Ctx;
@@ -588,7 +588,7 @@ fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Tr
     const API: &str = "IDirectDrawSurface7::Blt";
     let target = surface(ctx.dll(), API, this)?;
     let clipper = target.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
-    let Kind::Clipper(Clipper { hwnd, device: _, rects: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
+    let Kind::Clipper(Clipper { hwnd, rects: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
     let hwnd = hwnd.ok_or(unsupported(API, DdrawCase::ClipperWithoutWindowToPrimary))?;
     let window = super::needs::window_of(ctx, hwnd).ok_or(unsupported(API, DdrawCase::ClipperDestroyedWindowToPrimary))?;
     if !window.visible {
@@ -1065,7 +1065,7 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
         return Err(unsupported(API, DdrawCase::AttachNonDepth));
     }
     // 深度の面の参照を増やせることと貼り付ける先が面であることを確かめてから、貼り付けて参照を増やす (拒むときは何も変えない)。
-    let refs = retained(ctx.dll(), API, attached)?;
+    let refs = retained(ctx.dll(), API, attached, 1)?;
     surface_mut(ctx.dll_mut(), API, this)?.zbuf = Some(attached);
     set_refs(ctx.dll_mut(), attached, refs);
     Ok(Reply::Return(DD_OK))
@@ -1233,9 +1233,25 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> R
     };
     let dib = Dib { bits: Va::new(pixels), mapped: plane.bytes(), layout, palette: colors };
     let dc = super::needs::surface_dc(ctx, dib)?;
-    write_out(ctx, API, out, &dc.0.to_le_bytes())?;
-    surface_mut(ctx.dll_mut(), API, this)?.dc = Some(dc.0);
+    write_out(ctx, API, out, &dc.handle().to_le_bytes())?;
+    surface_mut(ctx.dll_mut(), API, this)?.dc = Some(dc);
     Ok(Reply::Return(DD_OK))
+}
+
+/// 面の貸した DC `lent` を、ハンドル `hdc` で返せるか (実機: dddc.golden)。
+///
+/// # 契約
+/// - 拒む: DC を貸していなければ DDERR_NODC、貸していて違うハンドルなら DDERR_INVALIDPARAMS
+/// - 後: `Ok` なら `hdc` は貸した DC @kani(ddraw_returnable_dc) @test(sake::guests dddc::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Option<u32>, u32) -> Result<(), u32>)]
+pub(super) const fn returnable(lent: Option<u32>, hdc: u32) -> Result<(), u32> {
+    match lent {
+        None => Err(DDERR_NODC),
+        Some(dc) if dc != hdc => Err(DDERR_INVALIDPARAMS),
+        Some(_) => Ok(()),
+    }
 }
 
 /// # 契約
@@ -1248,23 +1264,12 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> R
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::ReleaseDC";
-    let current = surface(ctx.dll(), API, this)?;
-    // 実機 (dddc.golden): DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。
-    match current.dc {
-        None => return Ok(Reply::Return(DDERR_NODC)),
-        Some(dc) if dc != hdc => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
-        Some(_) => {}
+    let lent = surface(ctx.dll(), API, this)?.dc.as_ref().map(Lent::handle);
+    if let Err(error) = returnable(lent, hdc) {
+        return Ok(Reply::Return(error));
     }
-    let Some(bitmap) = super::needs::dc_bitmap(ctx, Hgdi(hdc)) else {
-        return Err(unsupported(API, DdrawCase::NotSurfaceDc));
-    };
-    surface_mut(ctx.dll_mut(), API, this)?;
-    // ここから先は失敗しない (面と DC とビットマップは全て確かめた)。
-    super::needs::drop_surface_dc(ctx, Hgdi(hdc), bitmap);
-    if let Some(object) = ctx.dll_mut().objects.get_mut(&this)
-        && let Kind::Surface(surface) = &mut object.kind
-    {
-        surface.dc = None;
+    if let Some(lent) = surface_mut(ctx.dll_mut(), API, this)?.dc.take() {
+        super::needs::drop_surface_dc(ctx, &lent);
     }
     Ok(Reply::Return(DD_OK))
 }

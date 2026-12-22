@@ -1,6 +1,6 @@
 //! d3d9.dll の関数 (Direct3DCreate9) と、IDirect3D9 のアダプターへの問いの方法。答えは [`super::adapter`] の表。
 
-use super::adapter::{Answer, DISPLAY_MODE, adapter_caps, conversion, depth_match, device_format, device_type, identifier, mode, mode_count, samples};
+use super::adapter::{Answer, DISPLAY_MODE, IDENTIFIER, IDENTIFIERS, adapter_caps, conversion, depth_match, device_format, device_type, mode, mode_count, samples};
 use super::image::put_words;
 use super::object::{Kind, new_object};
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -11,6 +11,7 @@ use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::identified;
 use crate::win::error::WinError;
 use crate::win::user32::monitors::PRIMARY;
 
@@ -101,7 +102,7 @@ pub(super) fn get_adapter_identifier(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter
     if adapter != 0 || flags == 1 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let bytes = identifier(flags).ok_or(unsupported(API, D3d9Case::IdentifierFlags))?;
+    let bytes: [u8; IDENTIFIER] = identified(&IDENTIFIERS, flags).ok_or(unsupported(API, D3d9Case::IdentifierFlags))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(API, D3d9Case::UnwritableOut)?;
     Ok(Reply::Return(D3D_OK))
 }

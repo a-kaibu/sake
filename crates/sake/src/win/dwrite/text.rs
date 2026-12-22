@@ -417,7 +417,7 @@ pub(super) fn set_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this, wid
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_incremental_tab_stop(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::ReturnFloat(format(ctx, "IDWriteTextFormat::GetIncrementalTabStop", this)?.tab))
+    Ok(Reply::ReturnSingle(format(ctx, "IDWriteTextFormat::GetIncrementalTabStop", this)?.tab))
 }
 
 /// IDWriteTextFormat::GetFontWeight。
@@ -473,7 +473,7 @@ pub(super) fn get_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::ReturnFloat(format(ctx, "IDWriteTextFormat::GetFontSize", this)?.design.size))
+    Ok(Reply::ReturnSingle(format(ctx, "IDWriteTextFormat::GetFontSize", this)?.design.size))
 }
 
 /// IDWriteTextFormat::GetFontFamilyNameLength。

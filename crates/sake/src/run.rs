@@ -57,7 +57,7 @@ enum Idle {
 }
 
 const WORKER: WorkerId = WorkerId::new(0);
-const GATE: Gate = Gate { first: GATE_FIRST, last: GATE_LAST };
+const GATE: Option<Gate> = Some(Gate { first: GATE_FIRST, last: GATE_LAST });
 /// 実行権を返すたびには時計を読まず、この数の命令を実行するごとに読む ([`Runtime::advance_when_due`])。
 /// 最適化の段の実行で 1 ミリ秒に満たない量 (遅い参照実行でも数ミリ秒で、Windows の GetTickCount の刻み
 /// 15.6 ミリ秒より細かい)。
@@ -186,7 +186,7 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(FloatPending) -> u32)]
-pub(crate) const fn float_status(pending: FloatPending) -> u32 {
+const fn float_status(pending: FloatPending) -> u32 {
     let unmasked = pending.unmasked;
     if unmasked.contains(Exceptions::INVALID) && pending.stack_fault {
         return STATUS_FLOAT_STACK_CHECK;
@@ -231,7 +231,7 @@ const fn simd_status(unmasked: Exceptions) -> u32 {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, Trap, u32) -> Result<Exception, End>)]
-fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
+pub(crate) fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
     let plain = |code| Ok(Exception { code, eip, detail: Detail::Plain });
     match trap {
         Trap::DivideError(sake_cpu::alu::DivideError::ByZero) => plain(STATUS_INTEGER_DIVIDE_BY_ZERO),
