@@ -284,6 +284,13 @@
 - WaitForSingleObject は WAIT_FAILED と ERROR_ACCESS_DENIED。CloseHandle は TRUE、二度目は ERROR_INVALID_HANDLE。
 - 失敗した Process32Next の後の項目の中身は、実行ごとに変わる (スタックの残り) ので golden に入れていない。
 
+## ローダの錠 (guest/loaderlock.golden)
+
+- 他のスレッドの DllMain の途中でも、GetModuleHandleA・GetModuleFileNameA・GetProcAddress・読み込んである OS の DLL の LoadLibraryA と
+  FreeLibrary は待たない。
+- ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
+  終わるスレッドの FLS の後始末の関数は、錠を待たずに先に呼ばれる (held.fls_cleaned が 0)。
+
 ## 体験版 47d8 の UCRT とセクション (secmany・modex・crtthread・valloctop.golden、808、2026-12-21)
 
 - クリティカルセクションで待つと SpinCount は DYNAMIC_SPIN の印があるときだけ一つ減る (固定の 4000 と 1 はそのまま)。NO_DEBUG_INFO の
@@ -298,13 +305,6 @@
 - FreeLibraryAndExitThread は NULL でもスレッドを code で終える。読み込んだ数は一つ減る。
 - MEM_TOP_DOWN: 最も高い空き (前の上からの確保のすぐ下) に置く。MEM_COMMIT だけでも予約して確定する。放した後の同じ大きさの確保は同じ
   番地。番地を渡せば効かない。MEM_TOP_DOWN だけは 87。
-
-## ローダの錠 (guest/loaderlock.golden)
-
-- 他のスレッドの DllMain の途中でも、GetModuleHandleA・GetModuleFileNameA・GetProcAddress・読み込んである OS の DLL の LoadLibraryA と
-  FreeLibrary は待たない。
-- ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
-  終わるスレッドの FLS の後始末の関数は、錠を待たずに先に呼ばれる (held.fls_cleaned が 0)。
 
 ## 例外のハンドラが呼ばれたときのレジスタとスタック (guest/sehframe.golden、808 と CI の Windows、2026-12-21、体験版 9ecf)
 

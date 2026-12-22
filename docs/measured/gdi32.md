@@ -78,6 +78,13 @@
 
 guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..40 の 1600 件の枠掃引 (`target/kz/rrv2-real.txt`) と、44x44 固定箱の掃引 (`rr4-real.txt`)、`rrc2-real.txt` が全件 byte 完全一致。規則は win32k の `NtGdiRoundRect` の移植: 角の直径を矩形の幅・高さに対する比へ換算して 1 に制限し、楕円の半軸を float32 で縮めて最も近い 28.4 固定小数点へ丸め、4 つの象限ベジェと直線でパスを作って HFD/GIQ/走査線で描く。null.dc=FALSE、角 0x0 は TRUE (直矩形になる)。
 
+## SetDIBitsToDevice の色の変換と、画素の無い CreateDIBSection (dibdevice.golden、2026-12-21、日本語版 Windows 808)
+
+- 24 ビットと 8 ビットの DIB を 32 ビットの DIB セクションへ写せる。biClrUsed が 10 の 8 ビットの DIB の、10 以上の番号の画素は黒。
+- 高さが負の DIB を全部の走査線で渡すと、像は上下が逆になる。
+- CreateDIBSection は、幅が 0 以下か高さが 0 なら NULL を返し、ppvBits へ NULL を書き、最後のエラーは変えない。
+- SelectObject(DC, NULL) は NULL を返し、何も選ばず、最後のエラーを変えない。
+
 ## W 版の書体と文字の関数 (guest/widefont.ja-golden、808、2026-12-21、体験版 47d8)
 
 高さ 64・幅 32・太さ 100・文字集合 DEFAULT_CHARSET・出力の精度 4・品質 PROOF の「ＭＳ ゴシック」を、色の表が白から黒へ並ぶ 8 ビットの DIB に選んで測った。
@@ -88,13 +95,6 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - GetCharABCWidthsFloatW: 値は全て整数。字の左端は命令で合わせた輪郭の左端から 1/2 画素を引いて切り上げ、右端は 1/2 画素を足して切り捨て (半分は輪郭の外の側)。灯した画素の端とも、合わせる前の輪郭の端とも一致しない文字がある。最後のエラーは変えない。
 - GetTextExtentPoint32W: 半角は 32、全角は 64、高さは 64。最後のエラーは 0。
 - 921 文字 (ASCII、半角の片仮名、JIS の記号・仮名・ギリシャ・キリル・罫線、第一・第二水準から等間隔の漢字) の画素の要約と幅が全て sake と一致する。
-
-## SetDIBitsToDevice の色の変換と、画素の無い CreateDIBSection (dibdevice.golden、2026-12-21、日本語版 Windows 808)
-
-- 24 ビットと 8 ビットの DIB を 32 ビットの DIB セクションへ写せる。biClrUsed が 10 の 8 ビットの DIB の、10 以上の番号の画素は黒。
-- 高さが負の DIB を全部の走査線で渡すと、像は上下が逆になる。
-- CreateDIBSection は、幅が 0 以下か高さが 0 なら NULL を返し、ppvBits へ NULL を書き、最後のエラーは変えない。
-- SelectObject(DC, NULL) は NULL を返し、何も選ばず、最後のエラーを変えない。
 
 ## テキスト計測 (gditext.golden で確定)
 

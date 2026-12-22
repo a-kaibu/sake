@@ -68,8 +68,8 @@ GetGlyphOutlineW@28
 GetMapMode@4
 GetObjectA@12
 GetObjectType@4
-GetOutlineTextMetricsW@12
 GetOutlineTextMetricsA@12
+GetOutlineTextMetricsW@12
 GetPaletteEntries@16
 GetPixel@12
 GetPolyFillMode@4
