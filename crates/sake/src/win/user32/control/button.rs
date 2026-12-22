@@ -169,10 +169,9 @@ fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u3
     match (message, hold) {
         (WM_LBUTTONDOWN | WM_LBUTTONDBLCLK, None) => Ok(press(Hold::Mouse, inside)),
         (WM_LBUTTONUP, Some(Hold::Mouse)) => release_steps(user, hwnd, &kind, pressed),
-        (WM_LBUTTONUP, None) => Ok(Vec::new()),
         (WM_KEYDOWN, None) if wparam == VK_SPACE => Ok(press(Hold::Key, true)),
         (WM_KEYUP, Some(Hold::Key)) if wparam == VK_SPACE => release_steps(user, hwnd, &kind, pressed),
-        (WM_KEYDOWN | WM_KEYUP, None) => Ok(Vec::new()),
+        (WM_LBUTTONUP | WM_KEYDOWN | WM_KEYUP, None) => Ok(Vec::new()),
         _ => Err(unsupported(API, User32Case::HeldButtonInput)),
     }
 }

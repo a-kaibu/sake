@@ -311,7 +311,7 @@ const fn dispatch(message: Message) -> Step {
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(Shift) -> [Step; 2])]
-fn shift_steps(shift: Shift) -> [Step; 2] {
+const fn shift_steps(shift: Shift) -> [Step; 2] {
     [ask(shift.to, WM_GETDLGCODE, 0, 0), Step::Dialog(Act::To(shift))]
 }
 
@@ -320,7 +320,7 @@ fn shift_steps(shift: Shift) -> [Step; 2] {
 /// # 契約
 /// - 後: 子ごとに符号を聞いて [`Act::Strip`] へ進む段 (`from` が子でなければ並びの初めから) @test(sake::guests dlgspy::the_default_host_matches_windows)
 fn strip_steps(user: &User, dialog: Hwnd, from: Hwnd) -> Vec<Step> {
-    let children = user.window(dialog.0).map(|window| window.children.clone()).unwrap_or_default();
+    let children = user.window(dialog.0).map_or_else(Vec::new, |window| window.children.clone());
     let first = children.iter().position(|child| *child == from).unwrap_or(0);
     let mut steps = Vec::new();
     for child in children.iter().skip(first).chain(children.iter().take(first)) {

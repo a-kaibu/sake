@@ -47,7 +47,6 @@ pub(super) const fn route(message: u32) -> Route {
         0x0201 => Route::Click,
         0x0100 => Route::Key,
         0x0102 => Route::Char,
-        0x0101 | 0x0202 | 0x0203 => Route::Dispatch,
         0x0103..=0x0109 | 0x00A1..=0x00AD | 0x0204..=0x020E => Route::Unmeasured,
         _ => Route::Dispatch,
     }

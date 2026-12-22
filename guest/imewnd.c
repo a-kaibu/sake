@@ -16,14 +16,19 @@ IMPORT BOOL WINAPI ImmReleaseContext(HWND hwnd, HANDLE context);
 IMPORT HWND WINAPI ImmGetDefaultIMEWnd(HWND hwnd);
 IMPORT BOOL WINAPI ImmSetOpenStatus(HANDLE context, BOOL open);
 IMPORT BOOL WINAPI ImmSetConversionStatus(HANDLE context, DWORD conversion, DWORD sentence);
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
+IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT BOOL WINAPI WINNLSEnableIME(HWND hwnd, BOOL enable);
 
 #define MARK 1234u
 #define CLASS_NAME "SakeImeWnd"
+#define WM_IME_SETCONTEXT 0x0281u
 #define WM_IME_CONTROL 0x0283u
+#define WM_IME_REQUEST 0x0288u
 #define IMC_CLOSESTATUSWINDOW 0x21u
 #define IMC_OPENSTATUSWINDOW 0x22u
 
+/* 書くメッセージ (0 は書かない、1 は全て、2 は IME のメッセージだけ。前面を取れるかで変わる活性化のメッセージを除く)。 */
 static int logging;
 static HWND first;
 
@@ -66,12 +71,14 @@ static void control(const char *name, HWND ime, WPARAM what) {
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (logging) {
+    if (logging == 1 || (logging == 2 && msg >= WM_IME_SETCONTEXT && msg <= WM_IME_REQUEST)) {
         DWORD error = GetLastError();
         put("  msg=");
         put_hex(msg);
         put(" wparam=");
         put_hex((DWORD)wparam);
+        put(" lparam=");
+        put_hex((DWORD)lparam);
         put(" error=");
         put_hex(error);
         put("\r\n");
@@ -140,6 +147,32 @@ void entry(void) {
     control("show.close", ime, IMC_CLOSESTATUSWINDOW);
     control("show.open", ime, IMC_OPENSTATUSWINDOW);
     control("null.open", NULL, IMC_OPENSTATUSWINDOW);
+    logging = 2;
+    ShowWindow(second, 5);
+    SetFocus(second);
+    put("focused:\r\n");
+    control("focus.close", ime, IMC_CLOSESTATUSWINDOW);
+    control("focus.open", ime, IMC_OPENSTATUSWINDOW);
+    enable("focus.disable", second, FALSE);
+    enable("focus.other", hwnd, TRUE);
+    enable("focus.other.off", hwnd, FALSE);
+    control("off.close", ime, IMC_CLOSESTATUSWINDOW);
+    control("off.open", ime, IMC_OPENSTATUSWINDOW);
+    enable("focus.enable", second, TRUE);
+    SetLastError(MARK);
+    context = ImmGetContext(second);
+    value("focus.context.null", context == NULL);
+    SetLastError(MARK);
+    value("focus.on", (DWORD)ImmSetOpenStatus(context, TRUE));
+    SetLastError(MARK);
+    value("focus.on.again", (DWORD)ImmSetOpenStatus(context, TRUE));
+    SetLastError(MARK);
+    value("focus.convert", (DWORD)ImmSetConversionStatus(context, 0x19, 8));
+    SetLastError(MARK);
+    value("focus.off", (DWORD)ImmSetOpenStatus(context, FALSE));
+    SetLastError(MARK);
+    value("focus.convert.off", (DWORD)ImmSetConversionStatus(context, 0, 0));
+    ImmReleaseContext(second, context);
     enable("destroy.enable", hwnd, TRUE);
     logging = 0;
     DestroyWindow(second);
