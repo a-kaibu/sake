@@ -74,12 +74,17 @@ fn list(dir: &Path, chosen: &[&str], before: Before) -> Result<String, String> {
     Ok(table)
 }
 
-/// `command` を、標準入力に `stdin` を書き終えて閉じたパイプ (無ければこの道具の標準入力) を渡して動かす。
+/// 読み書きできる NUL の装置。
 ///
-/// scripts/ci/windows.sh は `/dev/null` を渡す: シェルの開く NUL は読み書きでき、書く記録 (guest/nuldevice.golden の null.write) を
-/// 取ったときと同じ。`Stdio::null()` は読むだけの NUL を渡す。
+/// 標準入力の記録 (guest/nuldevice.golden の null.write など) は、読み書きできる NUL で取った。`Stdio::null()` とシェルの `< /dev/null`
+/// は読むだけの NUL を渡し、書くと ERROR_ACCESS_DENIED になるので、この道具が自分で開く。
+fn null_device() -> std::io::Result<File> {
+    File::options().read(true).write(true).open("NUL")
+}
+
+/// `command` を、標準入力に `stdin` を書き終えて閉じたパイプ (無ければ [`null_device`]) を渡して動かす。
 fn fed(command: &mut Command, stdin: Option<&str>) -> std::io::Result<ExitStatus> {
-    let Some(text) = stdin else { return command.status() };
+    let Some(text) = stdin else { return command.stdin(null_device()?).status() };
     let mut child = command.stdin(Stdio::piped()).spawn()?;
     if let Some(mut pipe) = child.stdin.take() {
         pipe.write_all(text.as_bytes())?;
