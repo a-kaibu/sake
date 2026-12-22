@@ -116,7 +116,7 @@ static void class_info(const char *name, HINSTANCE instance, LPCSTR class_name, 
         put_value(" proc", info->proc != NULL);
         put_value(" class_extra", (DWORD)info->class_extra);
         put_value(" window_extra", (DWORD)info->window_extra);
-        put_value(" instance", (DWORD)info->instance);
+        put_value(" instance", info->instance == NULL ? 0 : info->instance == module ? 1 : 2);
         put_value(" icon", info->icon != NULL);
         put_value(" cursor", info->cursor == LoadCursorA(NULL, (LPCSTR)32512) ? 1 : info->cursor == LoadCursorA(NULL, (LPCSTR)32513) ? 2 : info->cursor == NULL ? 0 : 3);
         put_value(" background", (DWORD)info->background);

@@ -2877,6 +2877,11 @@ about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映し�
 golden = true
 
 [[guest]]
+name = "nestchild"
+about = "隠れたウィンドウの中に子のウィンドウを四段作り、断られた作成と途中の段からの破棄をするゲスト (`guest/nestchild.c`、体験版 c02c)。"
+golden = true
+
+[[guest]]
 name = "childwin"
 about = "自分の重なるウィンドウの隠れた子の作成・断られた作成・破棄のゲスト (`guest/childwin.c`、体験版 7766)。"
 golden = true

@@ -111,7 +111,7 @@ pub(super) const fn notify(event: u32, id: u32) -> u32 {
     id << 16 | event & 0xFFFF
 }
 
-/// 親への WM_PARENTNOTIFY の段。
+/// 親への WM_PARENTNOTIFY の段。親が子のウィンドウでも、その上の先祖へは知らせない (guest/nestchild.golden)。
 ///
 /// # 契約
 /// - 後: 親 `parent` に、子 `child` の `event` を [`notify`] の wParam で知らせる段 @test(sake::guests childwin::the_default_host_matches_windows)
@@ -125,8 +125,8 @@ const fn tell_parent(parent: Hwnd, child: Hwnd, event: u32, id: u32) -> Step {
 /// CreateWindowExA で WS_CHILD のウィンドウを作る親 `parent` のクライアントの左上。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・子のウィンドウ・作成か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの生きた親の無いウィンドウの、クライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・作成か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
+/// - 後: 呼んだスレッドの生きたウィンドウ (子でもよい) の、クライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests nestchild::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, ThreadId, u32) -> Result<(i32, i32), User32Case>)]
@@ -134,9 +134,6 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
     let window = user.window(parent).ok_or(User32Case::MissingParent)?;
     if window.thread != thread {
         return Err(User32Case::OtherThreadParent);
-    }
-    if !super::family::listed(window.family) {
-        return Err(User32Case::ChildOfChild);
     }
     match window.life {
         Life::Alive => Ok((window.client.left, window.client.top)),
