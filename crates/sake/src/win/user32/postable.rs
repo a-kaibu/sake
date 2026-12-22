@@ -13,6 +13,9 @@ use crate::run::CodePage;
 use crate::win::cases::User32Case;
 use crate::win::error::WinError;
 
+#[cfg(kani)]
+mod proofs;
+
 /// 投函できる最大の番号。これを超えると ERROR_INVALID_PARAMETER。
 pub(super) const LAST_MESSAGE: u32 = 0x0001_FFFF;
 /// WM_DDE_FIRST (WM_DDE_INITIATE)。
