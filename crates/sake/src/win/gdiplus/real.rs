@@ -6,8 +6,9 @@
 
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
+use sake_cpu::alu::low32;
 use sake_cpu::f80::{F80, Function, Rounding, Trig};
-use sake_cpu::ieee::{self, Mode, Size};
+use sake_cpu::ieee::{self, IntWidth, Mode, Size};
 
 use crate::win::ctx::FromArg;
 
@@ -77,7 +78,7 @@ impl Real {
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) fn to_int(self) -> u32 {
         let down = Mode { rounding: Rounding::Down, ..Mode::NEAREST };
-        ieee::to_int(Size::Single, u64::from((self + Real::HALF).0), down, false).0
+        low32(ieee::to_int(Size::Single, u64::from((self + Real::HALF).0), down, false, IntWidth::Dword).0)
     }
 
     /// 絶対値。
