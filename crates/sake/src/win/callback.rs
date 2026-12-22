@@ -63,6 +63,13 @@ pub enum Then {
         /// 戻ってきたメッセージ。
         step: CreateStep,
     },
+    /// WindowFromPoint の送った WM_NCHITTEST の答え ([`crate::win::user32::frompoint`])。
+    FromPoint {
+        /// 尋ねたウィンドウ。
+        hwnd: Hwnd,
+        /// 画面の点。
+        pt: crate::win::user32::Point,
+    },
     /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
     Clipboard(Box<crate::win::user32::clipboard::ClipStep>),
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
@@ -195,13 +202,6 @@ pub enum Then {
         wparam: u32,
         /// 引数。
         lparam: u32,
-    },
-    /// WindowFromPoint の WM_NCHITTEST の答え ([`crate::win::user32::frompoint::answered`])。
-    FromPoint {
-        /// 尋ねたウィンドウ。
-        hwnd: Hwnd,
-        /// 画面の点。
-        pt: crate::win::user32::Point,
     },
     /// DestroyWindow の続き。
     Destroy {

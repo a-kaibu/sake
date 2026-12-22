@@ -7,7 +7,8 @@
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::folders::{Chars, Kind, Named, kind_of, read_path_ending};
+use crate::win::kernel32::folders::{Chars, Named, read_path_ending};
+use crate::win::kernel32::look::{Kind, kind_of};
 use crate::win::Reply;
 use crate::end::End;
 use crate::svc::attributes::{Attributes, Marks, TEMPORARY};
@@ -21,30 +22,6 @@ pub static APIS: [Api; 2] = [
     api!(Kernel32, "SetFileAttributesW", set_file_attributes_w),
 ];
 
-/// # 契約
-/// - 拒む: [`set_file_attributes`] の拒むもの
-/// - 後: ANSI の名前の [`set_file_attributes`] @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`set_file_attributes`] の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, bits): (u32, u32)) -> Result<Reply, End> {
-    set_file_attributes(ctx, "SetFileAttributesA", (name, Chars::Ansi), bits)
-}
-
-/// # 契約
-/// - 拒む: [`set_file_attributes`] の拒むもの
-/// - 後: UTF-16 の名前の [`set_file_attributes`] @test(sake::guests sfxfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`set_file_attributes`] の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, bits): (u32, u32)) -> Result<Reply, End> {
-    set_file_attributes(ctx, "SetFileAttributesW", (name, Chars::Wide), bits)
-}
-
 /// 名前 `name` の属性を `bits` にする。
 ///
 /// # 契約
@@ -54,8 +31,8 @@ fn set_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, bits): (u32, u3
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, Chars), u32) -> Result<Reply, End>)]
-fn set_file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (name, chars): (u32, Chars), bits: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (u32, u32)) -> Result<Reply, End>)]
+fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, bits): (u32, u32)) -> Result<Reply, End> {
     let (path, ending) = match read_path_ending(ctx, api, name, chars)? {
         (Named::Path(path), ending) => (path, ending),
         (Named::Fail(error), _) => return ctx.fail(error, FALSE),
@@ -79,6 +56,34 @@ fn set_file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (name
         }
         None => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     }
+}
+
+/// SetFileAttributesA: ANSI の名前の [`set`]。
+///
+/// # 契約
+/// - 拒む: [`set`] と同じ
+/// - 後: [`set`] と同じ @test(sake::guests fileattr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`set`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32)) -> Result<Reply, End> {
+    set(ctx, "SetFileAttributesA", Chars::Ansi, args)
+}
+
+/// SetFileAttributesW: UTF-16 の名前の [`set`]。
+///
+/// # 契約
+/// - 拒む: [`set`] と同じ
+/// - 後: [`set`] と同じ @test(sake::guests findex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`set`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn set_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (u32, u32)) -> Result<Reply, End> {
+    set(ctx, "SetFileAttributesW", Chars::Wide, args)
 }
 
 /// 種類 `kind` の、覚えていない名前の印 (作った直後の印)。

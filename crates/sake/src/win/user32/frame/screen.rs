@@ -1,6 +1,7 @@
 //! 画面の大きさに付いて動く GetSystemMetrics の値と、WM_GETMINMAXINFO の初めの値。
 
-use super::{Insets, Rect, MAX_TRACK, MIN_TRACK, SM_CXMAXTRACK_INDEX, SM_CXSCREEN, SM_CYMAXTRACK_INDEX};
+use super::once::SM_CXSCREEN;
+use super::{Insets, Rect, MAX_TRACK, MIN_TRACK, SM_CXMAXTRACK_INDEX, SM_CYMAXTRACK_INDEX};
 use crate::run::Screen;
 
 /// 既定の画面で測った GetSystemMetrics の番号 `index` の値 `value` の、画面 `screen` での値。画面の幅か高さに付いて動く番号は差だけ動き、

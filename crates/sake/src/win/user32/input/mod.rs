@@ -10,6 +10,7 @@
 pub mod activation;
 pub(in crate::win::user32) mod api;
 mod apply;
+pub(crate) mod cases;
 pub(crate) mod keyboard;
 pub(in crate::win::user32) mod focus;
 pub mod keys;
@@ -20,8 +21,10 @@ pub(in crate::win::user32) mod cursor;
 mod proofs;
 pub mod pointer;
 pub mod scans;
+pub(in crate::win::user32) mod send;
 pub(crate) mod buttons;
 pub(crate) mod capture;
+pub mod raw;
 pub(in crate::win::user32) mod foreground;
 mod show;
 mod steps;
@@ -30,10 +33,11 @@ pub(crate) mod track;
 mod under;
 
 use crate::run::Screen;
-use crate::win::cases::User32Case;
+use crate::win::cases::{InputCase, User32Case};
 use kome::ThreadId;
 
 use self::activation::Activation;
+use self::raw::{Origin, Raw};
 pub(in crate::win::user32) use self::target::mouse_target;
 pub use self::apply::apply;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
@@ -118,6 +122,8 @@ pub enum Kind {
     },
     /// TrackMouseEvent の WM_MOUSELEAVE (当たりを確かめず、カーソルも決めない)。
     Leave,
+    /// 登録した機器の生の入力 (WM_INPUT。当たりを確かめない)。
+    Raw(Raw),
 }
 
 /// 入力の列の一つ。
@@ -129,6 +135,8 @@ pub struct Queued {
     pub message: Message,
     /// 種類。
     pub kind: Kind,
+    /// 付け足しの値 (取り出した後の GetMessageExtraInfo)。
+    pub extra: u32,
 }
 
 /// 二度押しの判定のための、最後に押したボタン。
@@ -387,19 +395,20 @@ pub fn point_lparam(pt: Point) -> u32 {
 ///
 /// # 契約
 /// - 拒む: 宛先のウィンドウが無ければ内部の不変条件の違反。kome の失敗なら `End`
-/// - 後: 宛先のスレッドの入力の列へ通し番号を付けて積み、そのスレッドを起こす。同じウィンドウへの続く WM_MOUSEMOVE は置き換え、同じキーの続く自動の繰り返しは繰り返しの数を足す
+/// - 後: 宛先のスレッドの入力の列へ通し番号を付けて (WM_INPUT の lParam は番号から作る生の入力のハンドル) 積み、そのスレッドを起こす。同じウィンドウへの続く WM_MOUSEMOVE は置き換え、同じキーの続く自動の繰り返しは繰り返しの数を足す
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 通し番号を取り、待ち行列を作った後で止まる
 /// - 順序: 列へ積んでからスレッドを起こす
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut User, &mut Env, Hwnd, (u32, u32, u32), Kind) -> Result<(), End>)]
-fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam, lparam): (u32, u32, u32), kind: Kind) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut User, &mut Env, Hwnd, (u32, u32, u32), Kind, u32) -> Result<(), End>)]
+fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam, lparam): (u32, u32, u32), kind: Kind, extra: u32) -> Result<(), End> {
     let thread = user.window(hwnd.0).ok_or(state("入力の宛先のウィンドウが無い"))?.thread;
     let pt = user.desktop.cursor;
     let time = TickCount::at(env.kernel.now());
     let serial = user.desktop.take_serial();
-    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind };
+    let lparam = if let Kind::Raw(_) = kind { raw::handle(serial) } else { lparam };
+    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind, extra };
     super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
     queue.push_input(entry);
@@ -407,80 +416,25 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
     super::msg::signal_from(env, thread, wake)
 }
 
-/// 離れを追跡しているウィンドウがカーソルの下に無ければ、追跡を終えて WM_MOUSELEAVE (0, 0) を積む (TrackMouseEvent の
-/// TME_LEAVE を頼んだ時。Windows 実機: ポインタがどのウィンドウの上になくても直ぐに積む)。
-///
-/// # 契約
-/// - 拒む: `queue_input` の拒むもの
-/// - 後: 追跡しているウィンドウがカーソルの下の最も前のウィンドウでなければ、追跡を終えてそのウィンドウへ WM_MOUSELEAVE を積む。他は何もしない @test(the_track_scenario_translated_matches_windows)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 追跡を終えた後で `queue_input` が止まる
-pub(super) fn leave(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
-    let Some(tracked) = user.desktop.tracking else { return Ok(()) };
-    if user.window_at(user.desktop.cursor) == Some(tracked) {
-        return Ok(());
-    }
-    user.desktop.tracking = None;
-    queue_input(user, env, tracked, (WM_MOUSELEAVE, 0, 0), Kind::Leave)
-}
-
-/// WM_MOUSELEAVE。
-const WM_MOUSELEAVE: u32 = 0x02A3;
-
-/// ポインタが動いた後の離れ: 追跡しているウィンドウから、このアプリの別のウィンドウの上へ出たなら追跡を終えて
-/// WM_MOUSELEAVE を積む。どのウィンドウの上でもない所へ出たなら、追跡を終えて離れを届けずに覚える ([`Desktop::leaving`])。
-///
-/// # 契約
-/// - 拒む: `queue_input` の拒むもの
-/// - 後: 追跡しているウィンドウがカーソルの下に無ければ追跡を終え、下にこのアプリの別のウィンドウがあれば WM_MOUSELEAVE を積み、無ければ届けていない離れとして覚える @test(the_track_scenario_translated_matches_windows)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 追跡を終えた後で `queue_input` が止まる
-fn moved_out(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
-    let Some(tracked) = user.desktop.tracking else { return Ok(()) };
-    match user.window_at(user.desktop.cursor) {
-        Some(hwnd) if hwnd == tracked => Ok(()),
-        Some(_) => {
-            user.desktop.tracking = None;
-            queue_input(user, env, tracked, (WM_MOUSELEAVE, 0, 0), Kind::Leave)
-        }
-        None => {
-            user.desktop.tracking = None;
-            user.desktop.leaving = Some(tracked);
-            Ok(())
-        }
-    }
-}
-
-/// 届けていない離れがあれば、その WM_MOUSELEAVE を積む (このアプリのウィンドウがマウスのメッセージを受ける前)。
-///
-/// # 契約
-/// - 拒む: `queue_input` の拒むもの
-/// - 後: 届けていない離れを消し、あればそのウィンドウへ WM_MOUSELEAVE を積む @test(the_track_scenario_translated_matches_windows)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 離れを消した後で `queue_input` が止まる
-fn deliver_leaving(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
-    match user.desktop.leaving.take() {
-        Some(left) => queue_input(user, env, left, (WM_MOUSELEAVE, 0, 0), Kind::Leave),
-        None => Ok(()),
-    }
-}
-
 /// カーソルの下のウィンドウ (捕まえていればそのウィンドウ) へ WM_MOUSEMOVE を積む (宛先が無ければ何もしない)。
-/// 離れを追跡しているウィンドウから出ていれば、先に離れを扱う ([`moved_out`])。
+/// 離れを追跡しているウィンドウから出ていれば、先に離れを扱う ([`track::moved_out`])。
 ///
 /// # 契約
 /// - 拒む: `queue_input` の拒むもの
 /// - 後: 離れを扱い、宛先 ([`mouse_target`]) があれば届けていない離れの WM_MOUSELEAVE と WM_MOUSEMOVE をこの順に積む。無ければ離れを扱うだけ @test(the_track_scenario_translated_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — `queue_input` の失敗
-pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
-    moved_out(user, env)?;
+///
+/// 篩型で絞らない: 付け足しの値はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut User, &mut Env, u32) -> Result<(), End>)]
+pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>, extra: u32) -> Result<(), End> {
+    track::moved_out(user, env)?;
     let pt = user.desktop.cursor;
     let Some((hwnd, captured)) = mouse_target(user, pt, false)? else { return Ok(()) };
-    deliver_leaving(user, env)?;
+    track::deliver_leaving(user, env)?;
     let lparam = client_lparam(user, hwnd, pt)?;
     let mk = user.desktop.mk();
-    queue_input(user, env, hwnd, (WM_MOUSEMOVE, mk, lparam), Kind::Mouse { button: None, captured })
+    queue_input(user, env, hwnd, (WM_MOUSEMOVE, mk, lparam), Kind::Mouse { button: None, captured }, extra)
 }
 
 /// ボタンのメッセージの番号 (押したか離したか)。
@@ -511,23 +465,41 @@ const fn button_vk(button: Button) -> Vk {
     }
 }
 
-/// カーソルを動かす。動いたら、下のウィンドウへ WM_MOUSEMOVE を積む。
+/// 機器の動きでカーソルを動かす。動いたら、下のウィンドウへ WM_MOUSEMOVE を積む。登録したプロセスへは生の入力を先に積む。
 ///
 /// # 契約
 /// - 拒む: `queue_input` の拒むもの
-/// - 後: 画面の内へ収めた位置へカーソルを動かし、動いたなら下のウィンドウへ WM_MOUSEMOVE を積む。同じ位置なら何もしない @test(the_input_scenario_matches_windows)
+/// - 後: 画面の内へ収めた位置へカーソルを動かし、動いたなら下のウィンドウへ WM_MOUSEMOVE を積む (生の入力の登録が普通のメッセージを断れば積まない)。生の入力は収める前の動き。同じ位置への動きなら何もしない @test(the_input_scenario_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — カーソルを動かした後で積む途中で止まる @test(the_input_scenario_matches_windows)
 /// - 順序: カーソルを動かしてから積む @test(the_input_scenario_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut User, &mut Env, i32, i32) -> Result<(), End>)]
-fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
-    if !late::put(user, x, y) {
+#[flux_rs::spec(fn(&mut User, &mut Env, i32, i32, Origin) -> Result<(), End>)]
+fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32, origin: Origin) -> Result<(), End> {
+    let from = user.desktop.cursor;
+    let moved = Raw::Mouse { origin, buttons: 0, dx: x.wrapping_sub(from.x), dy: y.wrapping_sub(from.y) };
+    if moved == (Raw::Mouse { origin, buttons: 0, dx: 0, dy: 0 }) {
+        return Ok(());
+    }
+    let legacy = raw::sent(user, env, raw::USAGE_MOUSE, moved)?;
+    if !late::put(user, x, y) || !legacy {
         return Ok(());
     }
     user.desktop.moved = None;
-    mouse_move(user, env)
+    mouse_move(user, env, origin.extra())
+}
+
+/// 画面の内へ収めた点。
+///
+/// # 契約
+/// - 後: 画面 `screen` の内の、最も近い点 @test(the_input_scenario_matches_windows) @kani(user_cursor_on_screen)
+///
+/// 篩型で絞らない: 座標はどの値でも (収めるだけ)
+#[flux_rs::spec(fn(Screen, i32, i32) -> Point)]
+fn on_screen(screen: Screen, x: i32, y: i32) -> Point {
+    let (width, height) = screen.size();
+    Point { x: x.clamp(0, width.saturating_sub(1)), y: y.clamp(0, height.saturating_sub(1)) }
 }
 
 /// ホストからの入力の機器の出来事一つを処理する ([`inject_event`])。
@@ -539,32 +511,35 @@ fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(),
 /// - 失敗: 変えうる env, win — [`inject_event`] の失敗 @test(the_input_scenario_matches_windows)
 pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
     win.quiet_ended(env)?;
-    inject_event(&mut win.user32, env, event)
+    inject_event(&mut win.user32, env, event, Origin::Device)
 }
 
 /// 入力の機器の出来事一つを処理する。
 ///
 /// # 契約
 /// - 拒む: 活性でないウィンドウでのボタンを押す、Alt か F10 のキー、フォーカスの無い活性のウィンドウへのキー、IME の入力なら `End` @test(the_input_scenario_matches_windows)
-/// - 後: 移動・ボタン・ホイール・キー・文字・ホストのフォーカスを Windows と同じ非同期の状態とメッセージにして積む @test(the_input_scenario_matches_windows)
+/// - 後: 移動・ボタン・ホイール・キー・文字・ホストのフォーカスを Windows と同じ非同期の状態とメッセージにして積む。登録したプロセスへの生の入力は同じ出来事の普通のメッセージの前 @test(the_input_scenario_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 非同期のキーの状態を変えた後で拒むか、積む途中で止まる @test(the_input_scenario_matches_windows)
 /// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
-pub fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
+pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent, origin: Origin) -> Result<(), End> {
     if !matches!(event, InputEvent::Move { .. }) {
         late::overdue(user, env)?;
     }
     match event {
         InputEvent::Move { x, y } => {
             user.desktop.pointer.host_moved(Point { x, y });
-            move_cursor(user, env, x, y)
+            move_cursor(user, env, x, y, origin)
         }
         InputEvent::Button { button, down } => {
             user.desktop.pointer.press(button, down);
             user.desktop.keys.press_async(button_vk(button), None, down);
+            if !raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::button_flags(button, down), dx: 0, dy: 0 })? {
+                return Ok(());
+            }
             let pt = user.desktop.cursor;
             let Some((hwnd, captured)) = mouse_target(user, pt, true)? else { return Ok(()) };
-            deliver_leaving(user, env)?;
+            track::deliver_leaving(user, env)?;
             if down {
                 let root = user.root(hwnd).ok_or(state("押したウィンドウの一番上の親が無い"))?;
                 if !user.desktop.activation.focused() || user.desktop.activation.active() != Some(root) {
@@ -582,23 +557,29 @@ pub fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Re
             }
             let lparam = client_lparam(user, hwnd, pt)?;
             let mk = user.desktop.mk();
-            queue_input(user, env, hwnd, (button_message(button, down), mk, lparam), Kind::Mouse { button: Some((button, down)), captured })
+            queue_input(user, env, hwnd, (button_message(button, down), mk, lparam), Kind::Mouse { button: Some((button, down)), captured }, origin.extra())
         }
         InputEvent::Wheel { delta } => {
+            if !raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::wheel_flags(delta), dx: 0, dy: 0 })? {
+                return Ok(());
+            }
             user.desktop.pointer.moved(pointer::Travel { x: 0, y: 0, wheel: i32::from(delta) });
             let pt = user.desktop.cursor;
             let Some(hit) = user.window_at(pt) else { return Ok(()) };
             let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
             let wparam = u32::from(delta.cast_unsigned()) << 16 | user.desktop.mk();
-            queue_input(user, env, focus, (WM_MOUSEWHEEL, wparam, point_lparam(pt)), Kind::Wheel { hit })
+            queue_input(user, env, focus, (WM_MOUSEWHEEL, wparam, point_lparam(pt)), Kind::Wheel { hit }, origin.extra())
         }
         InputEvent::Key { vk, scan, down } => {
             user.desktop.scans.press(scan, down);
-            key(user, env, vk, scan, down, None)
+            let legacy = raw::sent(user, env, raw::USAGE_KEYBOARD, Raw::Key { origin, vk, scan, down })?;
+            key(user, env, KeyEvent { vk, scan, down, packet: None, legacy }, origin.extra())
         }
-        InputEvent::Text { unit, down } => key(user, env, VK_PACKET, Scan { code: 0, extended: false }, down, Some(unit)),
+        InputEvent::Text { unit, down } => {
+            key(user, env, KeyEvent { vk: VK_PACKET, scan: Scan { code: 0, extended: false }, down, packet: Some(unit), legacy: true }, origin.extra())
+        }
         InputEvent::Focus { focused } => host_focus(user, env, focused),
-        InputEvent::Ime(_) => Err(unsupported(INPUT, User32Case::ImeInput)),
+        InputEvent::Ime(_) => Err(unsupported(INPUT, InputCase::ImeInput)),
     }
 }
 
@@ -616,7 +597,22 @@ fn notifies_measured(user: &User, hwnd: Hwnd, root: Hwnd, button: Button) -> boo
     }
 }
 
-/// マウスを `to` へ動かす (SendInput の MOUSEEVENTF_ABSOLUTE)。動きは今のカーソルの位置からの差。
+/// キーの出来事一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct KeyEvent {
+    /// 仮想キー。
+    vk: Vk,
+    /// 走査コード。
+    scan: Scan,
+    /// 押したか。
+    down: bool,
+    /// VK_PACKET の文字。
+    packet: Option<u16>,
+    /// 普通のメッセージを積むか (生の入力の登録が断らなければ真)。
+    legacy: bool,
+}
+
+/// マウスを `to` へ動かす (SendInput の MOUSEEVENTF_MOVE)。動きは今のカーソルの位置からの差。
 ///
 /// # 契約
 /// - 拒む: [`move_cursor`] の拒むもの
@@ -625,33 +621,36 @@ fn notifies_measured(user: &User, hwnd: Hwnd, root: Hwnd, button: Button) -> boo
 /// - 失敗: 変えうる env, user — 動きを足した後で積む途中で止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (差を足して画面の内へ収めるだけ)
-#[flux_rs::spec(fn(&mut User, &mut Env, Point) -> Result<(), End>)]
-pub(super) fn move_to(user: &mut User, env: &mut Env<'_>, to: Point) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut User, &mut Env, Point, Origin) -> Result<(), End>)]
+pub(super) fn move_to(user: &mut User, env: &mut Env<'_>, to: Point, origin: Origin) -> Result<(), End> {
     let from = user.desktop.cursor;
     user.desktop.pointer.carried(from, to);
-    move_cursor(user, env, to.x, to.y)
+    move_cursor(user, env, to.x, to.y, origin)
 }
 
 /// # 契約
 /// - 拒む: Alt か F10 のキー、フォーカスの無い活性のウィンドウへのキーなら `End`
-/// - 後: 非同期のキーの状態を変え、このアプリが前面ならフォーカスのウィンドウへ WM_KEYDOWN・WM_KEYUP を積む
+/// - 後: 非同期のキーの状態を変え、`legacy` でこのアプリが前面ならフォーカスのウィンドウへ WM_KEYDOWN・WM_KEYUP を積む
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 非同期のキーの状態を変えた後で拒む
 /// - 順序: 前の状態を読んでから非同期の状態を変え、その後でメッセージを積む
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut User, &mut Env, Vk, Scan, bool, Option<u16>) -> Result<(), End>)]
-fn key(user: &mut User, env: &mut Env<'_>, vk: Vk, scan: Scan, down: bool, packet: Option<u16>) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut User, &mut Env, KeyEvent, u32) -> Result<(), End>)]
+fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, legacy }: KeyEvent, extra: u32) -> Result<(), End> {
     let (generic, side) = keys::sides(vk, scan);
     let was_down = user.desktop.keys.down(side.unwrap_or(generic));
     user.desktop.keys.press_async(generic, side, down);
     if user.desktop.keys.down(VK_MENU) || generic == VK_F10 || generic == VK_MENU {
         return Err(unsupported(INPUT, User32Case::AltOrF10Key));
     }
+    if !legacy {
+        return Ok(());
+    }
     let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
     let message = if down { WM_KEYDOWN } else { WM_KEYUP };
     let lparam = keys::key_lparam(scan, false, was_down && down, down);
-    queue_input(user, env, focus, (message, u32::from(generic.0), lparam), Kind::Key { side, down, packet })
+    queue_input(user, env, focus, (message, u32::from(generic.0), lparam), Kind::Key { side, down, packet }, extra)
 }
 
 /// ホストのウィンドウのフォーカスが変わった: 他のアプリへ移る・戻る。

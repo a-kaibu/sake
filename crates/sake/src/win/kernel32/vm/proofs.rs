@@ -1,8 +1,9 @@
 //! `PAGE_*` と `MEM_*` の値の解釈 (`protect`・`alloc_kind`) と上から探す空きの先頭 (`top_of_gap`) の、全ての 32 ビットの値についての性質。Windows 実機との照合は
 //! guest/guard.c・guest/vquery.c・guest/valloctop.c の縦断試験。
 
-use super::{AllocKind, Kind, MEM_COMMIT, MEM_RESERVE, MEM_TOP_DOWN, PAGE_GUARD, PAGE_NOCACHE, PageProtect, Protect, Protection, Side, alloc_kind, protect, top_of_gap};
-use crate::guest::GRANULE;
+use super::fixed::{Fixed, next_fixed};
+use super::{AllocKind, Kind, MEM_COMMIT, MEM_RESERVE, MEM_TOP_DOWN, PAGE_GUARD, PAGE_NOCACHE, PageProtect, Protect, Protection, Side, USER_LIMIT, alloc_kind, protect, top_of_gap};
+use crate::guest::{GRANULE, PAGE};
 
 /// 扱える値は値・kome の権限との行き来で元に戻り、見張りは PAGE_NOACCESS に付かず、PAGE_GUARD|PAGE_NOCACHE は
 /// 無効 (guest/guard.golden の alloc.noaccess_guard・alloc.guard_only・alloc.guard_nocache)。
@@ -27,6 +28,35 @@ fn protect_values_round_trip() {
     }
     assert_eq!(protect(PAGE_GUARD), Protect::Invalid);
     assert_eq!(protect(PAGE_GUARD | 0x01), Protect::Invalid);
+}
+
+/// 決まった範囲は、含む番地と先頭・最後が合い、範囲の外からは次の範囲の先頭まで空く。確定の答えだけが権限を持つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn fixed_areas_partition() {
+    let addr: u32 = kani::any();
+    kani::assume(addr <= USER_LIMIT);
+    match Fixed::at(addr) {
+        Some(area) => {
+            assert!(area.first() <= addr && addr <= area.last());
+            assert_eq!(Fixed::at(area.first()), Some(area));
+            assert_eq!(Fixed::at(area.last()), Some(area));
+            assert!(area.first() % PAGE == 0 && (area.last() + 1) % PAGE == 0 && area.last() <= USER_LIMIT);
+            let committed: bool = kani::any();
+            let info = area.info(addr / PAGE * PAGE, PAGE, committed);
+            assert_eq!(info.allocation, area.first());
+            assert_eq!(info.state == MEM_COMMIT, committed);
+            assert_eq!(info.protect != 0, committed);
+        }
+        None => {
+            let next = next_fixed(addr);
+            assert!(addr < next && next <= USER_LIMIT + 1);
+            assert!(next > USER_LIMIT || Fixed::at(next).is_some_and(|area| area.first() == next));
+            let between: u32 = kani::any();
+            kani::assume(addr <= between && between < next);
+            assert_eq!(Fixed::at(between), None);
+        }
+    }
 }
 
 /// 扱える種類は、種類と探し方から元の値へ戻る。MEM_COMMIT・MEM_RESERVE・MEM_TOP_DOWN だけの値は、確保の種類が

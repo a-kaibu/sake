@@ -6,17 +6,18 @@
 extern crate flux_core;
 
 use std::collections::{BTreeMap, VecDeque};
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::ffi::OsString;
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
 use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
-use sake::guest::{host_len, len64};
+use sake::guest::len64;
 use sake::text::Wtf8;
 
+mod disk;
 mod device;
 mod errors;
 mod sinks;
@@ -33,7 +34,7 @@ use self::program::storage_root;
 pub struct NativeHost {
     root: PathBuf,
     time: Time,
-    open: BTreeMap<FileToken, File>,
+    open: BTreeMap<FileToken, disk::Disk>,
     next_token: u64,
     finished: VecDeque<Finished>,
     runs: Runs,
@@ -205,8 +206,8 @@ impl NativeHost {
     /// # 契約
     /// - 拒む: 開いていない識別なら `NotFound`。位置を移せないか読み書きできなければその失敗
     /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ、長さを変える要求なら長さを変えて 0
-    /// - 変える: self.open, 外のファイル
-    /// - 失敗: 変えうる self.open, 外のファイル — 位置を移した後か、書く途中で止まる
+    /// - 変える: self.open
+    /// - 失敗: 変えうる self.open — 位置を移した後か、書く途中で止まる
     ///
     /// 篩型で絞らない: 転送の大きさはどの値でも (ホストへ渡すだけ)
     #[flux_rs::spec(fn(&mut Self, &Transfer) -> io::Result<(u64, Vec<u8>)>)]
@@ -214,21 +215,15 @@ impl NativeHost {
         let missing = || io::Error::from(io::ErrorKind::NotFound);
         match transfer {
             Transfer::Read { file, offset, len } => {
-                let file = self.open.get_mut(file).ok_or_else(missing)?;
-                file.seek(SeekFrom::Start(*offset))?;
-                let mut data = Vec::new();
-                file.take(u64::from(*len)).read_to_end(&mut data)?;
-                data.truncate(host_len(*len));
+                let data = self.open.get_mut(file).ok_or_else(missing)?.read(*offset, *len)?;
                 Ok((len64(data.len()), data))
             }
             Transfer::Write { file, offset, data } => {
-                let file = self.open.get_mut(file).ok_or_else(missing)?;
-                file.seek(SeekFrom::Start(*offset))?;
-                file.write_all(data.bytes())?;
+                self.open.get_mut(file).ok_or_else(missing)?.write(*offset, data.bytes())?;
                 Ok((len64(data.bytes().len()), Vec::new()))
             }
             Transfer::Resize { file, len } => {
-                self.open.get_mut(file).ok_or_else(missing)?.set_len(*len)?;
+                self.open.get_mut(file).ok_or_else(missing)?.resize(*len)?;
                 Ok((0, Vec::new()))
             }
         }
@@ -259,7 +254,7 @@ impl Namespace for NativeHost {
         let len = file.metadata().map_err(|error| storage_error(&error))?.len();
         let token = FileToken(self.next_token);
         self.next_token = self.next_token.saturating_add(1);
-        self.open.insert(token, file);
+        self.open.insert(token, disk::Disk::new(file));
         Ok(Opened { file: token, existed, len })
     }
 
@@ -394,7 +389,7 @@ impl Namespace for NativeHost {
 impl Transfers for NativeHost {
     /// # 契約
     /// - 後: 受けた時点で転送し、その終端 (失敗なら運んだ量 0 と失敗の番号) を取り出す列の終わりへ足す @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: self.finished, self.open, 外のファイル
+    /// - 変える: self.finished, self.open
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, _now: Instant) {
         let (outcome, data) = match self.transfer(&transfer) {
             Ok((transferred, data)) => (IoOutcome::Done { transferred }, data),

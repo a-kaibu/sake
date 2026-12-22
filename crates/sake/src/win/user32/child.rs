@@ -222,6 +222,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         children: Vec::new(),
         role: Role::Guest,
     };
+    ctx.parts().1.deeds.mark(crate::win::companions::Deed::Window);
     let user = ctx.dll_mut();
     user.windows.insert(hwnd, window);
     user.windows.get_mut(&parent).ok_or(state("子の親が無い"))?.children.push(hwnd);

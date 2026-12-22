@@ -8,7 +8,8 @@ use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, r
 use super::richedit::get_class_info_ex_a;
 use super::create::{create_window_ex_a, create_window_ex_w};
 use super::defproc::{def_window_proc_a, def_window_proc_w};
-use super::input::api::{get_async_key_state, get_key_state, send_input, show_window, translate_message};
+use super::input::send::send_input;
+use super::input::api::{get_async_key_state, get_key_state, show_window, translate_message};
 use super::input::focus::{get_active_window, get_focus, set_focus};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};

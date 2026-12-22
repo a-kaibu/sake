@@ -145,11 +145,8 @@ fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, _, _, _): (u32, u32, u32, u3
     if hwnd == 0 {
         return super::imewnd::missing(ctx, hwnd, FALSE);
     }
+    super::validate::own_window(ctx, API, hwnd)?;
     let thread = ctx.thread();
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.thread != thread {
-        return Err(unsupported(API, User32Case::OtherThreadsWindow));
-    }
     let mut caret = own(ctx, API)?;
     caret.create(Hwnd(hwnd));
     ctx.dll_mut().carets.insert(thread, caret);

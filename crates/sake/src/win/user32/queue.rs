@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 
 use kome::{ObjectId, ThreadId};
 
-use super::changes::{Changes, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE};
+use super::changes::{Changes, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT};
 use super::input::{Kind, Queued, WM_KEYDOWN, WM_MOUSEMOVE};
 use super::{Hwnd, Message, input, seq};
 
@@ -37,10 +37,12 @@ pub struct Queue {
     pub packet: u16,
     /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
     pub click: Option<input::Click>,
+    /// 最後に取り出したメッセージの付け足しの値 (GetMessageExtraInfo)。
+    pub extra: u32,
 }
 
 // スレッドの列はまとめて確保される (空きの分も)。一部のスレッドだけが持つものは User の表に置く。
-const _: () = assert!(size_of::<Queue>() <= 456);
+const _: () = assert!(size_of::<Queue>() <= 464);
 
 impl Queue {
     /// 空の列。
@@ -66,6 +68,7 @@ impl Queue {
             ime_started: false,
             packet: 0,
             click: None,
+            extra: 0,
         }
     }
 
@@ -155,19 +158,24 @@ impl Queue {
         &self.input
     }
 
-    /// 入力 `entry` を積む。同じウィンドウへの続く WM_MOUSEMOVE は置き換え、同じキーの続く自動の繰り返しは前の入力の
+    /// 入力 `entry` を積む。同じウィンドウへの続く WM_MOUSEMOVE は (間に WM_INPUT があっても) 最後の一つにし、同じキーの続く自動の繰り返しは前の入力の
     /// 繰り返しの数を足す。
     ///
     /// # 契約
-    /// - 後: 入力を積むか前の入力へ重ね、入力の種類の印 (キーは QS_KEY、マウスの動きは QS_MOUSEMOVE、ボタンとホイールは QS_MOUSEBUTTON、TrackMouseEvent の WM_MOUSELEAVE は投函なので QS_POSTMESSAGE・QS_ALLPOSTMESSAGE) を立てる @test(the_input_scenario_matches_windows)
+    /// - 後: 入力を積むか前の入力へ重ね、入力の種類の印 ([`bits`]) を立てる @test(the_input_scenario_matches_windows)
     /// - 変える: self.input, self.changes
     ///
     /// 篩型で絞らない: 入力はどの値でも (積むだけ)
     #[flux_rs::spec(fn(&mut Queue, Queued))]
     pub fn push_input(&mut self, entry: Queued) {
         let message = entry.message;
+        if message.message == WM_MOUSEMOVE
+            && let Some(last) = self.input.iter().rposition(|queued| !matches!(queued.kind, Kind::Raw(_)))
+            && self.input.get(last).is_some_and(|queued| queued.message.message == WM_MOUSEMOVE && queued.message.hwnd == message.hwnd)
+        {
+            self.input.remove(last);
+        }
         match self.input.back_mut() {
-            Some(last) if message.message == WM_MOUSEMOVE && last.message.message == WM_MOUSEMOVE && last.message.hwnd == message.hwnd => *last = entry,
             Some(last)
                 if message.message == WM_KEYDOWN
                     && last.message.message == WM_KEYDOWN
@@ -180,12 +188,23 @@ impl Queue {
             }
             Some(_) | None => self.input.push_back(entry),
         }
-        self.changes.mark(match entry.kind {
-            Kind::Key { .. } => QS_KEY,
-            Kind::Mouse { button: None, .. } => QS_MOUSEMOVE,
-            Kind::Mouse { button: Some(_), .. } | Kind::Wheel { .. } => QS_MOUSEBUTTON,
-            Kind::Leave => QS_POSTMESSAGE | QS_ALLPOSTMESSAGE,
-        });
+        self.changes.mark(bits(entry.kind));
+    }
+
+    /// 列にある投函と入力の種類 (QS_*)。
+    ///
+    /// # 契約
+    /// - 後: 投函か WM_QUIT があれば QS_POSTMESSAGE・QS_ALLPOSTMESSAGE、入力は各々の種類の印の和 @test(sake::guests rawmsg::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 印はどの値でも (重ねるだけ)
+    #[flux_rs::spec(fn(&Queue) -> u32)]
+    #[must_use]
+    pub fn present(&self) -> u32 {
+        let mut all = if self.posted.is_empty() && self.quit.is_none() { 0 } else { QS_POSTMESSAGE | QS_ALLPOSTMESSAGE };
+        for queued in &self.input {
+            all |= bits(queued.kind);
+        }
+        all
     }
 
     /// 列にあるキーの宛先を、今のフォーカスにする (フォーカスが無ければ替えない)。
@@ -250,6 +269,23 @@ impl Queue {
     pub fn forget_window(&mut self, hwnd: u32) {
         self.posted.retain(|message| message.hwnd != hwnd);
         self.input.retain(|queued| queued.message.hwnd != hwnd);
+    }
+}
+
+/// 入力の種類 `kind` の印 (QS_*)。
+///
+/// # 契約
+/// - 後: キーは QS_KEY、マウスの動きは QS_MOUSEMOVE、ボタンとホイールは QS_MOUSEBUTTON、生の入力は QS_RAWINPUT、TrackMouseEvent の WM_MOUSELEAVE は投函なので QS_POSTMESSAGE・QS_ALLPOSTMESSAGE @test(the_input_scenario_matches_windows) @test(sake::guests rawmsg::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 印は種類ごとに決まる値
+#[flux_rs::spec(fn(Kind) -> u32)]
+const fn bits(kind: Kind) -> u32 {
+    match kind {
+        Kind::Key { .. } => QS_KEY,
+        Kind::Mouse { button: None, .. } => QS_MOUSEMOVE,
+        Kind::Mouse { button: Some(_), .. } | Kind::Wheel { .. } => QS_MOUSEBUTTON,
+        Kind::Leave => QS_POSTMESSAGE | QS_ALLPOSTMESSAGE,
+        Kind::Raw(_) => QS_RAWINPUT,
     }
 }
 
