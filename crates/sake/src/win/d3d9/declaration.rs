@@ -1,8 +1,8 @@
 //! 頂点の宣言 (IDirect3DVertexDeclaration9) と状態のブロック (IDirect3DStateBlock9) を作ること。
 
-use super::image::{get_words, put_words};
-use super::object::{Kind, new_child};
-use super::{D3D_OK, D3d9};
+use super::image::get_words;
+use super::object::{Kind, give_child};
+use super::D3d9;
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::unsupported;
@@ -57,9 +57,7 @@ pub(super) fn create_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, elem
     if !ended {
         return Err(unsupported(API, D3d9Case::DeclarationElement));
     }
-    let made = new_child(ctx, API, this, Kind::Declaration { device: this })?;
-    put_words(ctx, API, out, &[made])?;
-    Ok(Reply::Return(D3D_OK))
+    give_child(ctx, API, this, Kind::Declaration { device: this }, out)
 }
 
 /// IDirect3DDevice9::CreateStateBlock。
@@ -78,7 +76,5 @@ pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out):
     if kind != BLOCK_ALL {
         return Err(unsupported(API, D3d9Case::BlockType));
     }
-    let made = new_child(ctx, API, this, Kind::StateBlock { device: this })?;
-    put_words(ctx, API, out, &[made])?;
-    Ok(Reply::Return(D3D_OK))
+    give_child(ctx, API, this, Kind::StateBlock { device: this }, out)
 }
