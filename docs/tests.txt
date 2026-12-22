@@ -354,6 +354,7 @@ sake-cpu fpu::lazy::tests::lazy_c1_is_what_the_reference_writes
 sake-cpu fpu::tests::empty_bits_and_the_top_field_are_per_register
 sake-cpu fpu::tests::fpu_registers_follow_the_stack_top
 sake-cpu fpu::tests::x87_parts_round_trip
+sake-cpu inst::sse::tests::predicates_hold_for_the_orders_of_the_manual
 sake-cpu segmented::tests::exceptions_have_the_architectural_vectors
 sake-cpu segmented::tests::real_segments_are_sixteen_times_the_selector
 sake-cpu segmented::tests::segment_limits_and_rights_refuse_the_same_accesses_as_the_manual
@@ -626,6 +627,7 @@ sake-ssa::ssa atomic::deduplication_does_not_reuse_a_load_across_a_locked_instru
 sake-ssa::ssa atomic::lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it
 sake-ssa::ssa atomic::lock_makes_an_instruction_atomic
 sake-ssa::ssa atomic::lock_ranges_keep_their_exact_effect_boundaries
+sake-ssa::ssa codes::vector_codes_tell_every_operation_apart
 sake-ssa::ssa faults::effects_say_which_float_state_they_touch
 sake-ssa::ssa faults::loads_are_reused_across_x87_steps_that_do_not_write
 sake-ssa::ssa faults::narrow_loads_are_known_to_fit_their_width
@@ -692,6 +694,7 @@ sake-wasm::adapter adapter::each_arith_call_through_the_adapter_computes_once
 sake-wasm::adapter adapter::every_result_fits_its_field
 sake-wasm::adapter adapter::every_trap_round_trips_through_its_code
 sake-wasm::adapter adapter::exports_every_import_with_its_type
+sake-wasm::adapter adapter::float_through_the_adapter_matches
 sake-wasm::adapter adapter::memory_matches_ram
 sake-wasm::caller the_caller_answers_missing_for_an_empty_or_outside_slot
 sake-wasm::caller the_caller_copies_the_state_around_the_block_it_calls
@@ -726,6 +729,9 @@ sake-wasm::differential cold::cold_runs_stop_before_an_unlifted_instruction
 sake-wasm::differential cold::every_run_matches_the_reference_from_cold_to_optimized
 sake-wasm::differential cold::fallbacks_count_each_reason_once
 sake-wasm::differential cold::rewriting_programs_match_from_cold_to_optimized
+sake-wasm::differential compare::a_mask_is_not_taken_for_a_number
+sake-wasm::differential compare::comparisons_and_shifts_by_a_register_stay_in_the_module
+sake-wasm::differential compare::comparisons_run_the_same_as_the_reference_on_special_values
 sake-wasm::differential compiler::byte_input_matches_the_lift_from_memory
 sake-wasm::differential compiler::compiled_exit_eip_and_steps_match_each_exit_kind
 sake-wasm::differential compiler::every_compiler_pass_selection_matches_the_reference
@@ -745,6 +751,18 @@ sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential fast::repeated_moves_and_stores_are_done_at_once
 sake-wasm::differential fast::repeated_moves_and_stores_run_the_same
 sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same
+sake-wasm::differential float::a_block_leaving_for_its_precision_is_rebuilt_for_it
+sake-wasm::differential float::a_deferred_c1_is_settled_at_the_entry_of_an_extended_block
+sake-wasm::differential float::an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked
+sake-wasm::differential float::an_exact_tiny_store_is_refused_only_while_underflow_is_unmasked
+sake-wasm::differential float::blocks_with_wide_instructions_take_the_extended_form
+sake-wasm::differential float::extended_blocks_run_the_same_as_the_reference
+sake-wasm::differential float::extended_blocks_stay_in_the_module_at_every_precision_and_rounding
+sake-wasm::differential float::float_answers_match_the_reference_instructions
+sake-wasm::differential float::float_numbers_round_trip
+sake-wasm::differential float::single_precision_blocks_stay_in_the_module_without_calls
+sake-wasm::differential float::single_precision_results_round_once_like_the_reference
+sake-wasm::differential float::wide_instructions_stay_in_the_module_at_every_precision_and_rounding
 sake-wasm::differential keep::a_host_write_to_a_linked_block_between_runs_runs_the_new_code
 sake-wasm::differential keep::a_memory_without_a_stamp_relinks_every_run
 sake-wasm::differential keep::a_new_gate_stops_blocks_linked_before_it
@@ -819,6 +837,11 @@ sake-wasm::differential tier::registers_the_loop_keeps_are_not_written_back
 sake-wasm::differential tier::sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier
 sake-wasm::differential tier::the_fast_path_bases_are_read_once_per_block
 sake-wasm::differential tier::x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier
+sake-wasm::differential vector::a_result_rounded_up_to_the_smallest_normal_raises_underflow
+sake-wasm::differential vector::an_alpha_blend_stays_in_the_module
+sake-wasm::differential vector::conversions_of_plain_values_stay_in_the_module
+sake-wasm::differential vector::conversions_run_the_same_as_the_reference_on_special_values
+sake-wasm::differential vector::every_integer_instruction_stays_in_the_module
 sake-wasm::differential x87::x87_carried_c1_reads_the_values_before_the_homes_change
 sake-wasm::differential x87::x87_loops_run_the_same_as_the_reference
 sake-wasm::differential x87::x87_memory_signaling_nan_keeps_the_quiet_operand_payload
