@@ -7,6 +7,7 @@
 pub mod cases;
 pub mod api;
 mod arc;
+mod brushorigin;
 mod charset;
 mod colorref;
 mod colorspace;
@@ -45,6 +46,7 @@ use kome::ThreadId;
 
 use crate::guest::Va;
 use crate::win::user32::Hwnd;
+use self::brushorigin::BrushOrigin;
 use self::text::font::Font;
 use self::pen::Pen;
 use self::surface::{Layout, Quad, Region, Rgb};
@@ -220,10 +222,8 @@ pub struct Attributes {
     pub mode: u32,
     /// 文字の色 (SetTextColor の値そのまま)。
     pub text: u32,
-    /// ブラシの原点 (GetBrushOrgEx の答え)。
-    pub brush_origin: [i32; 2],
-    /// 模様を並べる原点。SetBrushOrgEx でブラシの原点と同じになり、別のビットマップを選ぶと (0, 0) に戻る (guest/brushorg.golden)。
-    pub pattern_origin: [i32; 2],
+    /// ブラシの原点。
+    pub brush_origin: BrushOrigin,
     /// ペンの位置。
     pub position: [i32; 2],
     /// 伸縮の形 (SetStretchBltMode の値そのまま。作ったときは BLACKONWHITE = 1)。
@@ -257,7 +257,7 @@ const OPAQUE: u32 = 2;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], pattern_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1, brush_color: 0x00FF_FFFF, pen_color: 0, layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
+    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: BrushOrigin::INITIAL, position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1, brush_color: 0x00FF_FFFF, pen_color: 0, layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。

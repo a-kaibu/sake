@@ -59,7 +59,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: DC でなければ `None`、戻す先が無ければ `Some(false)` で何も変えない
-    /// - 後: 戻せれば状態を戻して `Some(true)` @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
+    /// - 後: 戻せれば状態を戻して `Some(true)`。模様を並べる原点は、保存する前に失っていても、戻したブラシの原点になる @test(sake::guests brushorg::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
     /// - 変える: self.objects
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -79,6 +79,7 @@ impl Gdi {
         let old = dc.state.bitmap();
         let restored = dc.saved.get_mut(index)?;
         std::mem::swap(&mut dc.state, restored);
+        dc.state.attributes.brush_origin = dc.state.attributes.brush_origin.restored();
         let dropped = dc.saved.drain(index..).skip(1).filter_map(|state| state.bitmap()).collect::<Vec<_>>();
         for bitmap in old.into_iter().chain(dropped) {
             self.release_unused(handle, bitmap);
@@ -117,7 +118,7 @@ impl Gdi {
         let old = state.bitmap()?;
         state.surface = Surface::Bitmap(bitmap);
         if old != bitmap {
-            state.attributes.pattern_origin = [0, 0];
+            state.attributes.brush_origin = state.attributes.brush_origin.reselected();
         }
         self.set_owner(bitmap, Some(dc));
         self.release_unused(dc, old);

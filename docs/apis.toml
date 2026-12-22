@@ -5623,7 +5623,7 @@ module = "gdi32"
 name = "RestoreDC"
 contract = "積んだ DC の状態に戻す。負の数はさかのぼる数、正の数は絶対の深さ。戻した深さとその上は捨てる。無い深さと 0 は FALSE。保存中のビットマップは元の DC に予約される。NULL の DC は FALSE。"
 unsupported = ["Gdi32Case::NotDc"]
-verified = ["gditext.golden: rs.back, rs.abs, rs.gone, rs.zero, rs.null, rs.color, rs.align"]
+verified = ["brushorg.golden: restored, lost.restored, lost.back", "gditext.golden: rs.back, rs.abs, rs.gone, rs.zero, rs.null, rs.color, rs.align"]
 
 [[api]]
 module = "gdi32"
@@ -5649,16 +5649,15 @@ verified = ["gdi.golden: clip.reset, clip.reset.again, dib32.unclipped", "gdirgn
 [[api]]
 module = "gdi32"
 name = "SelectObject"
-contract = "ビットマップ・ブラシ・ペン・論理フォントを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN、フォントはメモリ DC も画面の DC も SYSTEM_FONT)。別の DC に選んである (保存中を含む) 装置のビットマップと消したフォントは選ばずに NULL。最後のエラーは変えない。標準のパレットは ERROR_INVALID_FUNCTION、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE、DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL。NULL のオブジェクトは何も選ばずに NULL (最後のエラーは変えない)。"
+contract = "ビットマップ・ブラシ・ペン・論理フォントを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN、フォントはメモリ DC も画面の DC も SYSTEM_FONT)。別の DC に選んである (保存中を含む) ビットマップと消したフォントは選ばずに NULL。最後のエラーは変えない。標準のパレットは ERROR_INVALID_FUNCTION、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE、DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL。NULL のオブジェクトは何も選ばずに NULL (最後のエラーは変えない)。"
 unsupported = [
     "Gdi32Case::NotDc",
-    "Gdi32Case::BitmapSelectedInOtherDc",
     "Gdi32Case::UnselectableHandle",
     "Gdi32Case::SelectedPalette",
     "Gdi32Case::DeletedSelectedPen",
     "Gdi32Case::BitmapIntoWindowDc",
 ]
-verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept", "stock.golden: select.old_is_black, select.white.old_is_ours", "devbitmap.golden: select.ok, select.other, restore", "fontselect.golden: memory.first, memory.again, memory.second, memory.stock10, memory.stock15, memory.stock17, memory.back, delete.reselect, deleted.select, null.dc, screen.first, screen.back, memory.keep, dead.dc", "dibdevice.golden: select.null, select.null.error, select.kept"]
+verified = ["brushorg.golden: other, saved.other, back, busy.select", "gdi.golden: select.old, brush.previous, fillrect.brush.kept", "stock.golden: select.old_is_black, select.white.old_is_ours", "devbitmap.golden: select.ok, select.other, restore", "fontselect.golden: memory.first, memory.again, memory.second, memory.stock10, memory.stock15, memory.stock17, memory.back, delete.reselect, deleted.select, null.dc, screen.first, screen.back, memory.keep, dead.dc", "dibdevice.golden: select.null, select.null.error, select.kept"]
 
 [[api]]
 module = "gdi32"
@@ -5705,9 +5704,9 @@ verified = ["dcstate.golden: bkmode.first, bkmode.second, bkmode.zero, bkmode.th
 [[api]]
 module = "gdi32"
 name = "SetBrushOrgEx"
-contract = "出力先が NULL でなければ前のブラシの原点を書き、原点を替えて TRUE (作ったときは 0, 0)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で FALSE。"
+contract = "出力先が NULL でなければ前のブラシの原点を書き、原点を替えて TRUE (作ったときは 0, 0)。模様と網かけのブラシはこの原点から並び、別のビットマップを選ぶと (答えは変わらずに) (0, 0) から並ぶ。違う値を置くか RestoreDC で戻すとまた使われ、同じ値を置いても使われないまま。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で FALSE。"
 unsupported = ["Gdi32Case::NotDc"]
-verified = ["dcstate.golden: brushorg.set, brushorg.set.again, brushorg.set.null_old, brushorg.null_dc"]
+verified = ["brushorg.golden: set, same.again, other, equal.set, lost.set", "dcstate.golden: brushorg.set, brushorg.set.again, brushorg.set.null_old, brushorg.null_dc"]
 
 [[api]]
 module = "gdi32"

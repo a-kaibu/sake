@@ -92,16 +92,14 @@ const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
 }
 
 /// # 契約
-/// - 後: 属性の中の `which` の欄
-/// - 変える: attributes
-/// - 失敗: 何も変えない
+/// - 後: `which` の API の答える点 @test(sake::guests dcstate::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn(&mut Attributes, Point) -> &mut [i32; 2])]
-const fn point_of(attributes: &mut Attributes, which: Point) -> &mut [i32; 2] {
+/// 篩型で絞らない: 欄を写すだけ
+#[flux_rs::spec(fn(Attributes, Point) -> [i32; 2])]
+const fn point_of(attributes: Attributes, which: Point) -> [i32; 2] {
     match which {
-        Point::BrushOrigin => &mut attributes.brush_origin,
-        Point::Position => &mut attributes.position,
+        Point::BrushOrigin => attributes.brush_origin.told(),
+        Point::Position => attributes.position,
     }
 }
 
@@ -321,8 +319,7 @@ fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u3
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    let mut attributes = dc_ref_of(ctx.dll(), api, dc)?.attributes;
-    let previous = *point_of(&mut attributes, which);
+    let previous = point_of(dc_ref_of(ctx.dll(), api, dc)?.attributes, which);
     if old != 0
         && let Err(reply) = ctx.write_or_raise(Va::new(old), &point_bytes(previous))?
     {
@@ -330,11 +327,13 @@ fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u3
     }
     let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let point = [x.cast_signed(), y.cast_signed()];
-    *point_of(&mut current.attributes, which) = point;
     match which {
-        Point::BrushOrigin => current.attributes.pattern_origin = point,
-        // 破線の位相は位置を動かすと 0 に戻る (kikizake lines の style-* で測った規則)。
-        Point::Position => current.attributes.dash = 0,
+        Point::BrushOrigin => current.attributes.brush_origin = current.attributes.brush_origin.placed(point),
+        Point::Position => {
+            current.attributes.position = point;
+            // 破線の位相は位置を動かすと 0 に戻る (kikizake lines の style-* で測った規則)。
+            current.attributes.dash = 0;
+        }
     }
     Ok(Reply::Return(TRUE))
 }
@@ -350,11 +349,11 @@ fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u3
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 2], Point) -> Result<Reply, End>)]
 fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2], which: Point) -> Result<Reply, End> {
-    let mut attributes = dc_ref_of(ctx.dll(), api, dc)?.attributes;
+    let attributes = dc_ref_of(ctx.dll(), api, dc)?.attributes;
     if out == 0 {
         return Err(unsupported(api, Gdi32Case::NullOut));
     }
-    let point = *point_of(&mut attributes, which);
+    let point = point_of(attributes, which);
     Ok(ctx.write_or_raise(Va::new(out), &point_bytes(point))?.err().unwrap_or(Reply::Return(TRUE)))
 }
 

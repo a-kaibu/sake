@@ -377,11 +377,11 @@ fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, pixels: &Pixels, attribut
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
             let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, Gdi32Case::PaletteBackgroundColor))?;
             let [fore, back] = hatch_raw(color, back, inks.depth, inks.palette).ok_or(empty)?;
-            Pattern::Hatch { fore: inks.stored(fore), back: inks.stored(back), style, origin: attributes.pattern_origin }
+            Pattern::Hatch { fore: inks.stored(fore), back: inks.stored(back), style, origin: attributes.brush_origin.used() }
         }
         Brush::Tile(handle) => {
             let tile = gdi.tile(handle).ok_or(state("ブラシの模様が無い"))?;
-            Pattern::Tile { cells: tile_cells(api, tile, &inks, attributes)?, size: [tile.width, tile.height], origin: attributes.pattern_origin, depth: inks.depth }
+            Pattern::Tile { cells: tile_cells(api, tile, &inks, attributes)?, size: [tile.width, tile.height], origin: attributes.brush_origin.used(), depth: inks.depth }
         }
     }))
 }

@@ -218,6 +218,14 @@ CreateEllipticRgn・CreateRoundRectRgn の行ごとの区間と、枠のペン�
 - FrameRgn は、領域の点のうち、左右に幅、上下に高さだけ動かした領域の全てには入らない点を塗る。
 - MaskBlt のマスクが NULL なら、全ての画素を前景の ROP だけで写す (模様の読み方も、その ROP の PatBlt と同じ)。
 
+## 模様と網かけのブラシを並べる原点 (guest/brushorg.golden、CI の Windows、2026-12-22)
+
+- SetBrushOrgEx の原点は、DC へ別のビットマップを選ぶと使われなくなり、模様は (0, 0) から並ぶ。GetBrushOrgEx の答えは変わらない。同じビットマップを選び直しても、ブラシ・ペン・フォントを選んでも変わらない。
+- 使われるように戻すのは、GetBrushOrgEx の答えと違う値への SetBrushOrgEx と、RestoreDC。同じ値を置いても使われないまま。SaveDC の前に使われなくなっていても、RestoreDC の後は保存したブラシの原点から並ぶ。
+- 既定のビットマップを選んでいる間に置いた原点も、次のビットマップを選ぶと使われない。
+- 1・8・32 ビットの DIB と白黒の装置のビットマップで同じ。
+- 別の DC に選んであるビットマップを選ぶと NULL で、選んでいたビットマップも原点も最後のエラーも変わらない。
+
 ## 機械のフォント msgothic.ttc (guest/sysfont.golden、Windows 実機 808 と CI の Windows、2026-12-20)
 
 MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-16・-20・-24・12・16 で選んだ 31 組 (SHIFTJIS_CHARSET を含む) の全てで:

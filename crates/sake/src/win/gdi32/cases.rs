@@ -5,7 +5,6 @@ cases! {
     Gdi32Case, Gdi32 {
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
         BitmapSelectedInDc = "DC に選んであるビットマップ",
-        BitmapSelectedInOtherDc = "別の DC に選んであるビットマップ",
         BltOutsideSourceBitmap = "転送元のビットマップの外を含む転送",
         BlendSurface = "白黒・色表・5-6-5 の面のアルファと透過の転送",
         BrushSelectedInDc = "DC に選んであるブラシ",
