@@ -1,0 +1,26 @@
+# rust-toolchain.toml のコンパイラを用意する。
+#
+# rustup は 5 つの部品を取り寄せて開くのに、ジョブごとに 9〜11 秒かかる。main の run が開いたものを残し、他の run は 3 秒ほどで戻す。
+# 途中結果 (開いて 4〜6 GB) を戻すのは、CPU でなくディスクへの書き込みを待っていた (19〜42 秒)。機械は一回で捨てるので、書いたものをメモリに
+# 置いたまま進め、ディスクへ写すのを急がない。メモリが足りなければ、カーネルが写して空ける。
+#
+# `[0-9]*` は版の番号の名前だけで、機械に初めから入っている stable や、Kani と fuzz の nightly は含まない。
+name: rust
+description: rust-toolchain.toml のコンパイラを、残したものから戻すか、取り寄せる
+runs:
+  using: composite
+  steps:
+    - run: sudo sysctl -q -w vm.dirty_background_ratio=60 vm.dirty_ratio=80 vm.dirty_expire_centisecs=60000 vm.dirty_writeback_centisecs=60000
+      shell: bash
+    - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      id: kept
+      with:
+        path: ~/.rustup/toolchains/[0-9]*
+        key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}
+    - run: rustup show active-toolchain || rustup toolchain install
+      shell: bash
+    - if: steps.kept.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/.rustup/toolchains/[0-9]*
+        key: rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}
