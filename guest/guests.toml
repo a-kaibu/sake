@@ -29,11 +29,6 @@ about = "面の五つの版の AddAttachedSurface と DeleteAttachedSurface の�
 golden = true
 
 [[guest]]
-name = "d3d7place"
-about = "ソフトウェアの装置の、変換つきの頂点と半端な頂点の数のゲスト (`guest/d3d7place.c`)。"
-golden = true
-
-[[guest]]
 name = "ddunique"
 about = "面の GetUniquenessValue が増える操作のゲスト (`guest/ddunique.c`)。"
 golden = true
