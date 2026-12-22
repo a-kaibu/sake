@@ -10,15 +10,25 @@ use crate::{Repo, Report};
 const GUEST_DIR: &str = "guest/";
 /// 入口。
 const ENTRY: &str = "void entry(void) {";
+/// 入口から戻ることを問うゲストの入口と、その中身の関数。
+const NAKED: &str = "__declspec(naked) void entry(void) {";
+const NAKED_BODY: &str = "DWORD body(void) {";
+/// 戻る入口をコンパイルエラーにする宣言 (-Werror=invalid-noreturn)。戻ると、DLL の作ったスレッドが残る間、実機の
+/// プロセスが終わらない (guest/entryret.golden)。
+const WIN_H: &str = "guest/win.h";
+const NEVER_RETURNS: &str = "__declspec(noreturn) void entry(void);\n";
 /// 標準出力のハンドルを取る文。
 const STDOUT: &str = "out = GetStdHandle(STD_OUTPUT_HANDLE);";
 /// 書く関数 (out.h)。
 const WRITES: [&str; 3] = ["put(", "line(", "put_hex("];
 
-/// 入口は、書く前に標準出力のハンドルを取る。
-pub fn stdout_first(repo: &Repo, report: &mut Report) {
+/// 入口は戻れない型で、書く前に標準出力のハンドルを取る。
+pub fn entries(repo: &Repo, report: &mut Report) {
+    if !repo.text(WIN_H).contains(NEVER_RETURNS) {
+        report.add(WIN_H, 1, "入口を戻れない型 (noreturn) で宣言していない (入口から戻るゲストは実機で終わらないことがある)");
+    }
     for (path, text) in repo.under(GUEST_DIR, ".c") {
-        let Some(start) = text.find(ENTRY) else { continue };
+        let Some(start) = text.find(if text.contains(NAKED) { NAKED_BODY } else { ENTRY }) else { continue };
         let body = text.get(start..).unwrap_or("");
         let first_write = WRITES.iter().filter_map(|write| body.find(write)).min();
         let line = text.get(..start).map_or(0, |before| before.lines().count()).saturating_add(1);
@@ -102,6 +112,16 @@ pub(crate) fn single_temp_numbers(repo: &mut Repo) {
 /// 自己試験: 二つの時計を一度だけ比べる。
 pub(crate) fn single_clocks(repo: &mut Repo) {
     repo.edit("guest/tickcount.c", |text| text.replace("again(near)", "near()"));
+}
+
+/// 自己試験: 入口から戻るゲストの中身が標準出力のハンドルを取らない。
+pub(crate) fn missing_stdout_naked(repo: &mut Repo) {
+    repo.edit("guest/entryret.c", |text| text.replace(&format!("    {STDOUT}\n"), ""));
+}
+
+/// 自己試験: 入口の宣言から noreturn を外す。
+pub(crate) fn returning_entry(repo: &mut Repo) {
+    repo.edit(WIN_H, |text| text.replace(NEVER_RETURNS, "void entry(void);\n"));
 }
 
 /// SEH のゲストの約束 ([`seh_images`] と [`unwind_saves`])。

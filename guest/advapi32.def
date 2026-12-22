@@ -1,6 +1,11 @@
 LIBRARY advapi32.dll
 EXPORTS
+AllocateAndInitializeSid@44
+CheckTokenMembership@12
+FreeSid@4
+GetTokenInformation@20
 GetUserNameA@8
+OpenProcessToken@12
 RegCloseKey@4
 RegCreateKeyExA@36
 RegDeleteKeyA@8

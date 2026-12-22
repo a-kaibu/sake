@@ -182,7 +182,7 @@ static void dump(SURFACE *surface, const char *tag) {
     surface->vtbl->unlock(surface, NULL);
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -366,5 +366,5 @@ int WINAPI entry(void) {
     dev->vtbl->end_scene(dev);
     (void)rt;
     ExitProcess(42);
-    return 42;
+    ExitProcess(42);
 }

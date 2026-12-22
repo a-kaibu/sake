@@ -10,7 +10,7 @@
 
 pub(super) mod ansi;
 
-use ansi::get_string_type_a;
+use self::ansi::get_string_type_a;
 
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};

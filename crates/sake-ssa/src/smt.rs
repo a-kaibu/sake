@@ -21,8 +21,8 @@ mod outcome;
 /// 長く続くブロック (smt の試験の種 95) で 37 秒かかった (qfbv は 0.1 秒)。
 const CHECK: &str = "(check-sat-using qfbv)\n";
 
-pub use integer::{Linear, linear_equivalence};
-pub use outcome::outcome;
+pub use self::integer::{Linear, linear_equivalence};
+pub use self::outcome::outcome;
 
 /// 問いにできない (形の違う) 二つのブロック。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

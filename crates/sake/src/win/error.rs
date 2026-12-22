@@ -86,6 +86,12 @@ impl WinError {
     pub const FILE_EXISTS: WinError = WinError(80);
     /// ERROR_INVALID_PARAMETER
     pub const INVALID_PARAMETER: WinError = WinError(87);
+    /// ERROR_INVALID_SID
+    pub const INVALID_SID: WinError = WinError(1337);
+    /// ERROR_OLD_WIN_VERSION
+    pub const OLD_WIN_VERSION: WinError = WinError(1150);
+    /// ERROR_BAD_ARGUMENTS
+    pub const BAD_ARGUMENTS: WinError = WinError(160);
     /// ERROR_CAN_NOT_COMPLETE (GetOutlineTextMetricsA の文字列が入らない)
     pub const CAN_NOT_COMPLETE: WinError = WinError(1003);
     /// ERROR_GEN_FAILURE

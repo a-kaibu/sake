@@ -22,7 +22,7 @@ mod ops;
 mod wrap;
 
 use crate::body::Body;
-pub(crate) use wrap::{FLOAT_LOCALS, wrap, wrap_with};
+pub(crate) use self::wrap::{FLOAT_LOCALS, wrap, wrap_with};
 use crate::head::Head;
 
 use std::collections::BTreeMap;

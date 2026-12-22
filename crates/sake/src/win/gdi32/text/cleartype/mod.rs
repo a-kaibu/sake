@@ -12,14 +12,14 @@ mod bits;
 mod blend;
 mod scan;
 
-pub(super) use bits::{FULL, Image, Levels};
-pub(super) use blend::mix;
+pub(super) use self::bits::{FULL, Image, Levels};
+pub(super) use self::blend::mix;
 
 use super::sysface::Face;
 use super::ttf::OutlinePoint;
 use crate::win::division::floor_div;
-use bits::{ACROSS, DOWN, Samples};
-pub(super) use scan::{Dropout, Point, Scan};
+use self::bits::{ACROSS, DOWN, Samples};
+pub(super) use self::scan::{Dropout, Point, Scan};
 
 /// 太字の合成の大きさ (画素): em の画素の数 `ppem` の (右へ重ねる画素, 縮めて上へ重ねる標本の行)。
 ///

@@ -27,7 +27,7 @@ use crate::win::{Env, Reply};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
-use cp932::{Encoded, Invalid};
+use self::cp932::{Encoded, Invalid};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
